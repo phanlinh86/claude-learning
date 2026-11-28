@@ -1,0 +1,34 @@
+{
+  "hall": {
+    "tint": "#ffe8b0",
+    "tintAlpha": 0.06,
+    "sky": "#a8dcf0",
+    "music": "warm",
+    "banner": "#e9b632",
+    "title": "The Sorting Hall"
+  },
+  "paint": {
+    "tint": "#8fa4ba",
+    "tintAlpha": 0.12,
+    "sky": "#a9bccc",
+    "music": "soft",
+    "banner": "#4f9fd0",
+    "title": "The Paint Shop"
+  },
+  "garden": {
+    "tint": "#f2a2b2",
+    "tintAlpha": 0.15,
+    "sky": "#e9a3b4",
+    "music": "breezy",
+    "banner": "#b86fb0",
+    "title": "The Gear Garden"
+  },
+  "dock": {
+    "tint": "#3a4e8c",
+    "tintAlpha": 0.22,
+    "sky": "#203070",
+    "music": "lullaby",
+    "banner": "#6f7fd6",
+    "title": "The Moonlit Dock"
+  }
+}

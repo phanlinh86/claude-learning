@@ -1,0 +1,10 @@
+{
+  "apb5":        { "easy": { "acornsPerBattery": 5 } },
+  "apb4":        { "easy": { "acornsPerBattery": 4 } },
+  "hurt3_apb5":  { "easy": { "hurtTime": 3.0, "acornsPerBattery": 5 } },
+  "bat5":        { "easy": { "batteries": 5, "maxBatteries": 5 } },
+  "bounce600":   { "easy": { "counterBounceVy": -600 } },
+  "hurt2_apb4":  { "easy": { "hurtTime": 2.0, "acornsPerBattery": 4 } },
+  "hurt2_bat5":  { "easy": { "hurtTime": 2.0, "batteries": 5, "maxBatteries": 5 } },
+  "hurt2_bat5_apb5": { "easy": { "hurtTime": 2.0, "batteries": 5, "maxBatteries": 5, "acornsPerBattery": 5 } }
+}

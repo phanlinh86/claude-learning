@@ -1,0 +1,16 @@
+{
+  "name": "Rusty's Acorn Works",
+  "short_name": "Acorn Works",
+  "description": "Fly Rusty the fox through the friendly robots' acorn factory!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3fb8b0",
+  "theme_color": "#3fb8b0",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

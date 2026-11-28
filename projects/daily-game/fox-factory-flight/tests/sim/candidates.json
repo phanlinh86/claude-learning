@@ -1,0 +1,9 @@
+{
+  "e_hurt3": { "easy": { "hurtTime": 3.0 } },
+  "e_bat5": { "easy": { "batteries": 5, "maxBatteries": 5 } },
+  "e_apb5": { "easy": { "acornsPerBattery": 5 } },
+  "e_wind": { "easy": { "gustStrength": 0.75, "windDriftMax": 45 } },
+  "e_gs75": { "easy": { "gustStrength": 0.75 } },
+  "e_combo": { "easy": { "hurtTime": 3.0, "acornsPerBattery": 5 } },
+  "e_combo_w": { "easy": { "hurtTime": 3.0, "acornsPerBattery": 5, "gustStrength": 0.75 } }
+}

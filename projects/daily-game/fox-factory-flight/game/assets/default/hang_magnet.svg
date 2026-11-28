@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200" width="120" height="200">
+<circle cx="60" cy="13" r="7" fill="none" stroke="#333e47" stroke-width="7"/>
+<circle cx="60" cy="13" r="7" fill="none" stroke="#a9b7c1" stroke-width="3"/>
+<clipPath id="k1"><rect x="54" y="19" width="12" height="93" rx="5"/></clipPath>
+<rect x="54" y="19" width="12" height="93" rx="5" fill="#8796a2"/>
+<g clip-path="url(#k1)"><g transform="translate(-2 0)"><rect x="54" y="19" width="12" height="93" rx="5" fill="#a9b7c1"/></g>
+<rect x="56.5" y="22" width="2.5" height="86" rx="1.2" fill="#e6eef3"/>
+</g>
+<rect x="54" y="19" width="12" height="93" rx="5" fill="none" stroke="#56646f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k2"><rect x="44" y="106" width="32" height="12" rx="4"/></clipPath>
+<rect x="44" y="106" width="32" height="12" rx="4" fill="#4a5762"/>
+<g clip-path="url(#k2)"><g transform="translate(-2 -2)"><rect x="44" y="106" width="32" height="12" rx="4" fill="#5d6c78"/></g>
+</g>
+<rect x="44" y="106" width="32" height="12" rx="4" fill="none" stroke="#333e47" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k3"><path d="M20,152 A40,40 0 0 1 100,152 L100,188 L77,188 L77,152 A17,17 0 0 0 43,152 L43,188 L20,188 Z"/></clipPath>
+<path d="M20,152 A40,40 0 0 1 100,152 L100,188 L77,188 L77,152 A17,17 0 0 0 43,152 L43,188 L20,188 Z" fill="#bd3c36"/>
+<g clip-path="url(#k3)"><g transform="translate(-3 -4)"><path d="M20,152 A40,40 0 0 1 100,152 L100,188 L77,188 L77,152 A17,17 0 0 0 43,152 L43,188 L20,188 Z" fill="#e2534c"/></g>
+<rect x="14" y="170" width="34" height="24" fill="#a9b7c1"/><rect x="72" y="170" width="34" height="24" fill="#a9b7c1"/><rect x="14" y="184" width="34" height="8" fill="#8796a2"/><rect x="72" y="184" width="34" height="8" fill="#8796a2"/><rect x="14" y="169" width="96" height="2.5" fill="#862521" opacity="0.6"/>
+<path d="M28,140 A33,33 0 0 1 50,118" fill="none" stroke="#ffa8a0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><rect x="21" y="173" width="3" height="10" rx="1.5" fill="#e6eef3"/><rect x="79" y="173" width="3" height="10" rx="1.5" fill="#e6eef3"/>
+</g>
+<path d="M20,152 A40,40 0 0 1 100,152 L100,188 L77,188 L77,152 A17,17 0 0 0 43,152 L43,188 L20,188 Z" fill="none" stroke="#862521" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20,170 L43,170 M77,170 L100,170" fill="none" stroke="#862521" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+</svg>

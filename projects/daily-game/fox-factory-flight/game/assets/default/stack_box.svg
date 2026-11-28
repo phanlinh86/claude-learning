@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 70" width="150" height="70">
+<clipPath id="k1"><rect x="10" y="10" width="130" height="58" rx="5"/></clipPath>
+<rect x="10" y="10" width="130" height="58" rx="5" fill="#c8ac78"/>
+<g clip-path="url(#k1)"><g transform="translate(-3 -4)"><rect x="10" y="10" width="130" height="58" rx="5" fill="#e3cb9c"/></g>
+<path d="M10,26 L140,26" stroke="#c8ac78" stroke-width="2.5"/>
+<rect x="16" y="14" width="30" height="3" rx="1.5" fill="#fff3d8"/>
+</g>
+<rect x="10" y="10" width="130" height="58" rx="5" fill="none" stroke="#8b7145" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="62" y="10" width="26" height="58" fill="#a9dcd2" stroke="#5f9c90" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.95"/>
+<rect x="66" y="14" width="3" height="50" fill="#e9fbf6" opacity="0.8"/>
+<path d="M30,52 L30,38 M24,44 L30,36 L36,44" fill="none" stroke="#8b7145" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M112,52 L112,38 M106,44 L112,36 L118,44" fill="none" stroke="#8b7145" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" />
+</svg>
