@@ -3,8 +3,9 @@
  *   const wx = new RAW.Weather({ width: 960, height: 540, seed });
  *   wx.setLevel(zone, { instant })   // 0 hall, 1 paint, 2 garden, 3 dock (smooth ≈1.5 s hand-over)
  *   wx.update(dt, scrollSpeed)       // px/s of the kitchen scroll
- *   wx.gust('up'|'down') / wx.calm() // forward world gust / gustEnd events
- *   wx.steam(x, y)                   // one soft puff rising from (x, y)
+ *   wx.gust('up'|'down'|'back'|'fwd') / wx.calm()   // forward world gust / gustEnd events (ANY zone)
+ *                                    // back = headwind, blows LEFT; fwd = tailwind, blows RIGHT
+ *   wx.steam(x, y)                   // one soft air puff rising from a vent at (x, y)
  *   wx.burst(kind, x, y, n)          // 'sparkle' | 'bit' | 'dust'
  *   wx.particles → [{ sprite, x, y, size, rot, flipX, alpha, layer }]   (+ private fields)
  *
@@ -22,6 +23,9 @@
   var PAR = { outside: 0.08, room: 0.35, front: 1.1 };   // scroll parallax per layer (DESIGN.md §4)
 
   // ambient emitters per zone: n = steady count, size px, alpha range
+  // gust direction → unit vector (screen, y down)
+  var DIRV = { up: [0, -1], down: [0, 1], back: [-1, 0], fwd: [1, 0] };
+
   var ZONES = [
     [ // 0 hall: dust motes in the sunbeams
       { kind: 'mote', sprite: 'dust', layer: 'room', n: 40, size: [4, 9], alpha: [0.35, 0.8], fall: [-4, 6] },
@@ -31,7 +35,7 @@
       { kind: 'rain', sprite: 'raindrop', layer: 'outside', n: 60, size: [6, 9], alpha: [0.45, 0.75], fall: [520, 680] },
       { kind: 'rain', sprite: 'raindrop', layer: 'outside', n: 24, size: [9, 12], alpha: [0.6, 0.85], fall: [700, 860] }
     ],
-    [ // 2 garden: autumn acorns tumbling past outside (streaks only during gusts, see _streaks)
+    [ // 2 garden: blown autumn oak leaves tumbling past outside
       { kind: 'oacorn', sprite: 'outside_acorn', layer: 'outside', n: 18, size: [12, 20], alpha: [0.85, 1], fall: [30, 60] }
     ],
     [ // 3 dock: 3 depth layers outside (far = tiny/slow/faint, near = big/faster)
@@ -52,7 +56,10 @@
     this.particles = [];
     this.zone = -1;
     this.windK = 0;          // 0..1 eased gust strength
-    this.windDir = 0;        // −1 up, +1 down
+    this.windDir = 0;        // vertical component: −1 up, +1 down (kept for older callers)
+    this.windX = 0;          // horizontal component: −1 blows left (headwind), +1 right (tailwind)
+    this.windY = 0;          // = windDir
+    this.dir = '';           // current/last gust direction
     this._windTarget = 0;
     this._streakAcc = 0;
     this.t = 0;
@@ -78,10 +85,13 @@
       var em = this.emitters[i];
       while (em.live < em.def.n && this._ambient(em, true)) { /* fill */ }
     }
-    if (zone !== 2) { this._windTarget = 0; }
   };
 
-  Weather.prototype.gust = function (dir) { this._windTarget = 1; this.windDir = dir === 'up' ? -1 : 1; };
+  Weather.prototype.gust = function (dir) {
+    var v = DIRV[dir] || DIRV.down;
+    this._windTarget = 1; this.dir = dir;
+    this.windX = v[0]; this.windY = this.windDir = v[1];
+  };
   Weather.prototype.calm = function () { this._windTarget = 0; };
 
   Weather.prototype._add = function (p) {
@@ -155,16 +165,27 @@
         if (e.acc > 4) e.acc = 4;
       }
     }
-    // wind streaks (zone 2, while gusting)
-    if (this.zone === 2 && this.windK > 0.3) {
-      this._streakAcc += dt * 10 * this.windK;
+    // wind streaks in the room, ANY zone while gusting, flying along the gust direction.
+    // Sideways gusts: streaks enter from the upwind edge. Up/down gusts: they rise/fall and drift a little
+    // left with the scroll (relative air). The sprite is horizontal, so rot = direction of motion; leftward
+    // streaks use flipX −1 so the curl is never upside down.
+    if (this.windK > 0.3) {
+      this._streakAcc += dt * 11 * this.windK;
       while (this._streakAcc >= 1) {
         this._streakAcc -= 1;
-        this._add({ sprite: 'wind', layer: 'room', kind: 'streak', x: W + PAD * 0.5, y: r.range(70, 440),
-          vx: -r.range(420, 560), vy: this.windDir * r.range(40, 80), size: r.range(80, 130), life: 0, maxLife: r.range(1.4, 2.0),
-          a0: r.range(0.55, 0.8), alpha: 0, rot: 0, par: 0, flipX: 1 });
+        var sp = r.range(420, 560), sx, sy, vx, vy;
+        if (this.windX < 0) { sx = W + PAD * 0.5; sy = r.range(70, 440); vx = -sp; vy = r.range(-30, 30); }
+        else if (this.windX > 0) { sx = -PAD * 0.5; sy = r.range(70, 440); vx = sp * 0.9; vy = r.range(-30, 30); }
+        else {
+          sp *= 0.75;
+          sx = r.range(-40, W + 80); vx = -r.range(40, 90);
+          if (this.windY < 0) { sy = 470; vy = -sp; } else { sy = 40; vy = sp; }
+        }
+        this._add({ sprite: 'wind', layer: 'room', kind: 'streak', x: sx, y: sy, vx: vx, vy: vy, size: r.range(80, 130), life: 0,
+          maxLife: r.range(1.4, 2.0), a0: r.range(0.55, 0.8), alpha: 0, rot: 0, par: 0, flipX: vx < 0 ? -1 : 1 });
       }
     } else this._streakAcc = 0;
+    var g = this.windK, gxw = this.windX * g, gyw = this.windY * g;   // signed lean for the outside particles
 
     for (i = this.particles.length - 1; i >= 0; i--) {
       p = this.particles[i];
@@ -176,28 +197,33 @@
         if (p.kind === 'mote') {
           // brownian-ish wander in the sunbeam, slow twinkle
           p.vx = approach(p.vx, Math.sin(p.ph * 0.7 + p.spin * 3) * 10, 0.8, dt);
-          p.x += (p.vx - scrollSpeed * par) * dt;
-          p.y += (p.vy * 0.3 + Math.sin(p.ph * 0.9 + p.spin) * 6) * dt;
+          p.x += (p.vx + gxw * 70 - scrollSpeed * par) * dt;
+          p.y += (p.vy * 0.3 + Math.sin(p.ph * 0.9 + p.spin) * 6 + gyw * 45) * dt;
           if (p.y < 50) p.y = 450; else if (p.y > 460) p.y = 60;
           p.alpha = p.a0 * p.fade * (0.75 + 0.25 * Math.sin(p.ph * 2.1 + p.spin * 5));
         } else if (p.kind === 'rain') {
-          p.x += (p.vx - scrollSpeed * par) * dt; p.y += p.vy * dt;
+          // drizzle slants harder with a headwind, straightens/reverses with a tailwind, speeds up/slows up/down
+          var rvx = p.vx + gxw * 0.45 * p.vy, rvy = p.vy * (1 + 0.25 * gyw);
+          p.x += (rvx - scrollSpeed * par) * dt; p.y += rvy * dt;
+          p.rot = Math.atan2(-rvx, rvy);
           p.alpha = p.a0 * p.fade;
           if (p.y > H + 30) { if (p.dying) dead = true; else { p.y = r.range(-60, -10); p.x = r.range(-PAD, W + PAD); } }
         } else if (p.kind === 'oacorn') {
-          // tumbling acorn blown left; faster and higher-tumble in a gust
-          var g = this.windK;
-          p.x += (p.vx * (1 + 1.6 * g) - scrollSpeed * par) * dt;
-          p.y += (p.vy * 0.4 + Math.sin(p.ph * 2.2 + p.spin) * 40 + this.windDir * g * 60) * dt;
+          // tumbling oak leaf drifting left on the breeze; any gust makes it tumble faster, a headwind blows
+          // it left harder, a tailwind carries it right, up/down gusts lift or drop it
+          p.x += (p.vx * (1 + 0.6 * g) + gxw * 300 - scrollSpeed * par) * dt;
+          p.y += (p.vy * 0.4 + Math.sin(p.ph * 2.2 + p.spin) * 40 + gyw * 90) * dt;
           p.rot += (2 + 4 * g) * (p.spin >= 0 ? 1 : -1) * dt;
           p.flipX = Math.cos(p.ph * (2.5 + 2 * g) + p.spin * 3);
           p.alpha = p.a0 * p.fade;
           if (p.y > 470) p.y = 40; else if (p.y < 20) p.y = 450;
           if (p.x < -PAD) { if (p.dying) dead = true; else { p.x = W + PAD; p.y = r.range(40, 420); } }
+          else if (p.x > W + PAD) { if (p.dying) dead = true; else { p.x = -PAD; p.y = r.range(40, 420); } }
         } else if (p.kind === 'snow') {
+          // near flakes feel the gust most (depth 0.2 / 0.55 / 1); an up-gust makes them hang in the air
           var sway = Math.sin(p.ph * (0.8 + 0.6 * p.depth) + p.spin * 4) * 14 * p.depth;
-          p.x += (sway - 10 * p.depth - scrollSpeed * par * (0.5 + 0.5 * p.depth)) * dt;
-          p.y += p.vy * dt;
+          p.x += (sway - 10 * p.depth + gxw * 120 * p.depth - scrollSpeed * par * (0.5 + 0.5 * p.depth)) * dt;
+          p.y += p.vy * (1 + gyw * 0.9 * p.depth) * dt;
           p.rot += p.spin * 0.6 * dt;
           p.alpha = p.a0 * p.fade;
           if (p.y > H + 20) { if (p.dying) dead = true; else { p.y = -20; p.x = r.range(-PAD, W + PAD); } }
@@ -211,14 +237,15 @@
         if (k >= 1) dead = true;
         else if (p.kind === 'steam') {
           p.vy = approach(p.vy, -35, 1.2, dt);
-          p.x += (p.vx - scrollSpeed * par) * dt; p.y += p.vy * dt;
+          p.x += (p.vx + gxw * 80 - scrollSpeed * par) * dt; p.y += (p.vy + gyw * 30) * dt;   // puffs lean in a gust
           p.size += p.grow * dt; p.rot += p.spin * dt;
           p.alpha = p.a0 * Math.min(1, k * 6) * (1 - k) * (1 - k);
         } else if (p.kind === 'streak') {
           p.x += p.vx * dt; p.y += p.vy * dt;
-          p.rot = Math.atan(p.vy / p.vx);           // along its motion (sprite is horizontal)
+          // along its motion (sprite is horizontal, flipX −1 when moving left)
+          p.rot = p.vx < 0 ? Math.atan2(-p.vy, -p.vx) : Math.atan2(p.vy, p.vx);
           p.alpha = p.a0 * Math.min(1, k * 5, (1 - k) * 4) * Math.min(1, this.windK * 1.5);
-          if (p.x < -PAD) dead = true;
+          if (p.x < -PAD || p.x > W + PAD || p.y < -60 || p.y > H + 60) dead = true;
         } else {
           var dr = Math.exp(-p.drag * dt);
           p.vx *= dr; p.vy = p.vy * dr + p.g * dt;

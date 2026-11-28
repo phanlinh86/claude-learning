@@ -18,8 +18,8 @@ const arg = k => { const a = process.argv.find(s => s.startsWith('--' + k)); ret
 const QUICK = !!arg('quick');
 const TAGS = (arg('tags') || 'base,rec,code').split(',');
 const DIFFS = ['easy', 'normal', 'hard'];
-const CAP = 300;       // s: five levels (Sunny → Rainy → Windy → Snowy → Sunny day 2)
-const REACH_S = 250;   // s: covers Sunny, Rainy, Windy (gusts) and most of Snowy
+const CAP = 300;       // s: five chapters (Hall → Paint → Garden → Dock → Hall round 2)
+const REACH_S = 250;   // s: covers Hall, Paint, Garden and most of Dock (gusts in all)
 
 /* ------------------------------------------------------------------ the recommended changes (passed through World `config`) */
 const REC = {
@@ -116,7 +116,7 @@ function fairness(rs) {
     allS += r.t; allB += r.bumps.length;
     z2S += r.zone2Secs; gS += r.gusts * 4.0; sS += r.steamExits * 1.5;
     for (const b of r.bumps) {
-      if (b.zone === 2) { z2B++; if (b.gustOn || (b.sinceGust >= 0 && b.sinceGust <= 4.0)) gB++; }
+      z2B++; if (b.gustOn || (b.sinceGust >= 0 && b.sinceGust <= 4.0)) gB++;   // every zone has gusts now
       if (!b.inSteam && b.sinceSteam >= 0 && b.sinceSteam <= 1.5) sB++;
     }
   }
@@ -140,7 +140,7 @@ function fairness(rs) {
     for (const diff of DIFFS) {
       if (!CONFIGS[tag][diff]) continue;
       line(`\n### ${tag} / ${diff}\n`);
-      line('| player | n | survival med (p10–p90) s | finishes Sunny (60 s) | reach Rainy / Windy / Snowy / Day 2 | score med (p10–p90) | 1st point s | acorns/min | bumps/min | batteries back/min | taps/min | at ceiling |');
+      line('| player | n | survival med (p10–p90) s | finishes Hall (60 s) | reach Paint / Garden / Dock / Round 2 | score med (p10–p90) | 1st point s | acorns/min | bumps/min | batteries back/min | taps/min | at ceiling |');
       line('|---|---|---|---|---|---|---|---|---|---|---|---|');
       for (const p of [...HUMANS, ...BOTS, ...EXPLOITS]) {
         const rs = rounds.filter(r => r.diff === diff && r.player === p);
@@ -157,8 +157,8 @@ function fairness(rs) {
         const c = causes(rs), g = k => Object.keys(c.by).filter(k).reduce((s, x) => s + c.by[x], 0);
         line(`| ${LABEL[p].label} | ${c.n} | ${pct(g(k => k === 'counter'), c.n)} | ${pct(g(k => k === 'stack (top)'), c.n)} | ${pct(g(k => k.startsWith('stack') && k !== 'stack (top)'), c.n)} | ${pct(g(k => k === 'hanger head (under)'), c.n)} | ${pct(g(k => k.startsWith('hanger head') && k !== 'hanger head (under)'), c.n)} | ${pct(g(k => k.startsWith('hanger chain') || k.startsWith('hanger handle')), c.n)} | ${pct(g(k => k.startsWith('vent')), c.n)} | ${LABEL[p].kind === 'human' ? pct(c.lapse * c.n, c.n) : '–'} |`);
       }
-      line('\nGust and steam fairness (bumps per second; "gust" = during a gust or ≤ 1.5 s after it, "calm" = rest of Windy Sunset):\n');
-      line('| player | gusts seen | gust window | calm garden | steam exits | ≤ 1.5 s after steam | overall |');
+      line('\nGust and steam fairness (bumps per second; "gust" = from the start of a gust to 4 s later (≈ the gust + 1.5 s), "calm" = the rest, all chapters):\n');
+      line('| player | gusts seen | gust window | calm | steam exits | ≤ 1.5 s after steam | overall |');
       line('|---|---|---|---|---|---|---|');
       for (const p of [...HUMANS, 'bot0.85', 'bot1']) {
         const rs = rounds.filter(r => r.diff === diff && r.player === p);

@@ -11,6 +11,11 @@
  * when sooner); acorns on the way are a reward; staying mid-room is a tiny preference. It taps when
  * the best "tap now" plan beats the best "wait" plan. Lower skill adds perception noise, a reaction
  * delay, a thinner safety margin and now-and-then lapses (looks away for a moment).
+ *
+ * Wind: before each decision it builds a forecast table from w.windAt(τ) (exact for the current warning or
+ * gust, and a new gust always comes ≥ 1.5 s after its warning, longer than the horizon): the vertical push
+ * gy(τ), the scroll distance S(τ) = ∫ baseSpeed·mul dτ (a headwind slows the obstacles, a tailwind brings
+ * them sooner) and Rusty's own x drift (the world's drift spring, integrated). Plans use them per step.
  */
 (function (RAW) {
   'use strict';
@@ -76,9 +81,35 @@
     }
   };
 
+  /** Wind forecast per sim step: gy[i], X[i] = Rusty's x relative to the shapes as seen now (drift + scroll). */
+  Bot.prototype._forecast = function () {
+    var w = this.world, c = w.cfg, p = w.fox, h = this.simStep, N = Math.ceil(this.horizon / h);
+    var F = this._F || (this._F = { gy: [], X: [], tmp: {} }), wa = F.tmp;
+    var base = Math.max(w.baseSpeed !== undefined ? w.baseSpeed : w.scrollSpeed, 1);
+    var sub = 4, hh = h / sub, d = 2 * Math.PI * c.windDriftHz, D = c.windDriftMax;
+    var drift = p.drift || 0, dv = p.driftV || 0, S = 0, x0 = p.x - drift, maxMul = 1;
+    for (var i = 0; i < N; i++) {
+      for (var j = 0; j < sub; j++) {
+        var tau = i * h + (j + 0.5) * hh;
+        w.windAt(tau, wa);
+        S += base * wa.mul * hh;
+        var tg = wa.sx * D * wa.k * Math.min(1, c.gustStrength);
+        dv += (-d * d * (drift - tg) - 2 * c.windDriftDamp * d * dv) * hh;
+        drift = clamp(drift + dv * hh, -D, D);
+        if (wa.mul > maxMul) maxMul = wa.mul;
+      }
+      w.windAt(i * h + h, wa);
+      F.gy[i] = wa.gy;                 // the world applies gy of the step it is in
+      F.X[i] = x0 + drift + S;
+    }
+    F.n = N; F.maxMul = maxMul; F.base = base;
+    return F;
+  };
+
   Bot.prototype._decide = function (k, delay) {
     var w = this.world, c = w.cfg, p = w.fox;
-    var speed = Math.max(w.scrollSpeed, 1);
+    var F = this._forecast();
+    var speed = F.base * F.maxMul;
     var reach = speed * this.horizon + 120;
     var all = w.hitShapes(), shapes = [], acorns = [], vents = [], i, s;
     for (i = 0; i < all.length; i++) {
@@ -93,7 +124,7 @@
     for (i = 0; i < w.obstacles.length; i++) if (w.obstacles[i].kind === 'vent') vents.push(w.obstacles[i]);
     var noise = k > 0 ? this.rng.gauss() * 12 * k : 0;
     var ctx = {
-      w: w, c: c, speed: speed, shapes: shapes, acorns: acorns, vents: vents,
+      w: w, c: c, speed: speed, F: F, shapes: shapes, acorns: acorns, vents: vents,
       y0: p.y + noise, vy0: p.vy, x0: p.x, since0: w.sinceFlap,
       r: c.foxR - c.hitForgive, margin: 8, gy: w.wind.gy, steamDamp: Math.exp(-c.steamDrag * this.simStep), firstAt: Math.round((delay || 0) / this.simStep),
       nextAt: Math.round((delay || 0) / this.simStep) + Math.max(1, Math.round(this.thinkEvery / this.simStep)), taken: new Array(acorns.length)
@@ -115,8 +146,8 @@
     for (i = 0; i < N; i++) {
       var t = i * h;
       if ((i === ctx.firstAt && first) || (i >= ctx.nextAt && y > yT && vy > -80 && since > 0.2)) { vy = c.flapVy; since = 0; }
-      var X = ctx.x0 + ctx.speed * (t + h);
-      var a = c.gravity + ctx.gy;
+      var X = ctx.F.X[i];
+      var a = c.gravity + ctx.F.gy[i];
       for (j = 0; j < ctx.vents.length; j++) {
         var o = ctx.vents[j];
         if (Math.abs(X - o.x) > c.steamHalfW + c.foxR * 0.5) continue;

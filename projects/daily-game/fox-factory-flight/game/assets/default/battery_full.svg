@@ -1,14 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 40" width="64" height="40">
-<rect fill="#2f6e3a" stroke="#2f6e3a" stroke-width="4.27" stroke-linejoin="round" stroke-linecap="round" x="52" y="14" width="8" height="12" rx="3"/>
-<rect fill="#f4f7f9" stroke="#2f6e3a" stroke-width="5.33" stroke-linejoin="round" stroke-linecap="round" x="5" y="5" width="48" height="30" rx="8"/>
-<rect x="11" y="11" width="11" height="18" rx="3" fill="#5fd16a"/>
-<rect x="11" y="22" width="11" height="7" rx="3" fill="#41ad4e"/>
-<rect x="13" y="13" width="3" height="6" rx="1.5" fill="#ffffff" opacity="0.7"/>
-<rect x="24.5" y="11" width="11" height="18" rx="3" fill="#5fd16a"/>
-<rect x="24.5" y="22" width="11" height="7" rx="3" fill="#41ad4e"/>
-<rect x="26.5" y="13" width="3" height="6" rx="1.5" fill="#ffffff" opacity="0.7"/>
-<rect x="38" y="11" width="11" height="18" rx="3" fill="#5fd16a"/>
-<rect x="38" y="22" width="11" height="7" rx="3" fill="#41ad4e"/>
-<rect x="40" y="13" width="3" height="6" rx="1.5" fill="#ffffff" opacity="0.7"/>
-<rect x="10" y="7.5" width="22" height="2.4" rx="1.2" fill="#ffffff" opacity="0.9"/>
+<rect x="52" y="13" width="9" height="14" rx="3" fill="#a9b7c1" stroke="#56646f" stroke-width="5.33" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="4" y="5" width="50" height="30" rx="7" fill="#f4f7f9" stroke="#6f7d88" stroke-width="5.33" stroke-linejoin="round" stroke-linecap="round" />
+<clipPath id="k1"><rect x="9.5" y="10.5" width="39" height="19" rx="3"/></clipPath>
+<rect x="9.5" y="10.5" width="39" height="19" rx="3" fill="#3fae4e"/>
+<g clip-path="url(#k1)"><g transform="translate(0 -3)"><rect x="9.5" y="10.5" width="39" height="19" rx="3" fill="#5ccf6a"/></g>
+<rect x="12" y="12.5" width="14" height="3" rx="1.5" fill="#c9f5c7"/>
+</g>
+<rect x="9.5" y="10.5" width="39" height="19" rx="3" fill="none" stroke="#2c6e37" stroke-width="0.01" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M32,11 L23,21.5 L29,21.5 L26,29 L35,18.5 L29,18.5 Z" fill="#f6cf47" stroke="#977318" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
 </svg>

@@ -3,7 +3,8 @@
  *
  * Conventions
  *  - Logical stage 960×540 px, y DOWN, px / seconds / radians.
- *  - Every entity x is SCREEN x inside the 960 frame. Rusty stays near FOX_X = 260; the kitchen
+ *  - Every entity x is SCREEN x inside the 960 frame. Rusty stays near FOX_X = 260 (fox.x moves: bump knock +
+ *    head/tailwind drift ±windDriftMax; always use fox.x / prevX, never the constant); the factory
  *    scrolls LEFT at w.scrollSpeed px/s; w.scroll = total distance (parallax).
  *  - Rotations: positive = clockwise on screen = Rusty's nose DOWN (he faces right).
  *    Hanger ang: positive = the head swings to the RIGHT (head.x = x + sin(ang)·R).
@@ -137,7 +138,7 @@
     hangDrive: 0.075,               // rad/s², tiny resonant draught → steady ±≈0.07 rad sway
     hangAmp0: [0.03, 0.08],         // rad, starting amplitude
     hangMax: 0.25,                  // rad, hard clamp (small amplitude)
-    windSwing: 0.6,                 // rad/s², sideways nudge at full gust strength
+    windSwing: 0.6,                 // rad/s², sideways push on hangers per gustAccel of wind.gx
 
     // --- vents and steam
     steamH: [240, 290],             // px, column height above the spout line (COUNTER_Y − 120)
@@ -147,13 +148,32 @@
     steamDrag: 1.8,                 // 1/s, vy damping inside the column (soft cushion)
     steamPuffEvery: 0.22,           // s, renderer emits a puff each time o.puffs increments
 
-    // --- wind gusts (zone 2 only)
-    gustEvery: [6, 9],              // s between gust starts
-    firstGust: [4, 6],              // s into zone 2 before the first gust
-    gustWarn: 1.0,                  // s of warning (gustWarn event) before the push
-    gustLen: 2.5,                   // s, gust duration
-    gustEase: 0.5,                  // s, ease in / ease out (smoothstep)
-    gustAccel: 200,                 // px/s², vertical push at full strength
+    // --- wind gusts (every zone; DESIGN.md §5, MECHANICS.md §6)
+    // One row per zone. every = s from one gust START to the next (× gustRate); len = s of push;
+    // accel = × gustAccel (the push at full strength, px/s²); scroll = headwind/tailwind change of the
+    // scroll speed at full strength (fraction); dirs = allowed directions (each gust differs from the last).
+    gustZone: [
+      { every: [13, 17], len: 2.2, accel: 0.6, scroll: 0, dirs: ['up', 'down'] },                    // hall: rare, gentle
+      { every: [9, 12], len: 2.5, accel: 0.8, scroll: 0.22, dirs: ['up', 'down', 'back', 'fwd'] },     // paint
+      { every: [7, 9.5], len: 2.8, accel: 1.0, scroll: 0.28, dirs: ['up', 'down', 'back', 'fwd'] },    // garden
+      { every: [6.5, 9], len: 3.0, accel: 1.05, scroll: 0.3, dirs: ['up', 'down', 'back', 'fwd'] }     // dock
+    ],
+    firstGust: 6,                   // s, no push in the first 6 s of a chapter (first warning ≥ 4.5 s)
+    firstGustJitter: 3,             // s, + U(0, this) so the first gust is not on a fixed beat
+    gustEndPad: 1,                  // s, a gust must end this long before the chapter ends
+    gustWarn: 1.5,                  // s of warning (gustWarn event, fan spin-up, lamps blink) before the push
+    gustEase: 0.5,                  // s, ease in / ease out (smoothstep) of k
+    gustAccel: 200,                 // px/s², push at full strength before the zone factor (12–16 % of gravity)
+    gustStrength: 1,                // × accel, scroll change and drift (Easy gentler)
+    gustRate: 1,                    // × gustZone.every (Easy: rarer)
+    windDriftMax: 40,               // px, how far a full head/tailwind pushes Rusty from FOX_X
+    windDriftHz: 0.45,              // Hz, drift spring (she leans into the wind and is slowly pushed)
+    windDriftDamp: 0.85,            // damping ratio of the drift spring (almost no overshoot)
+    fanIdle: 0.35,                  // cycles/s, wall fans idling while calm (positive = blowing right/up)
+    fanMax: 2.6,                    // cycles/s at full gust (5 blades: 13 blade passes/s, no strobe at 60 fps)
+    fanSpinUp: 2.6,                 // 1/s, fan rate easing during warn/gust (≈98 % of fanMax after 1.5 s)
+    fanSpinDown: 0.9,               // 1/s, easing back to idle after the gust
+    windFlutter: 0.3,               // × windSwing: turbulence that rocks hangers during up/down gusts
 
     // --- night lamp
     lampRadius: 180,                // px
@@ -168,7 +188,7 @@
       scrollSpeed: 140, beatGap: 380, gapMin: 230,
       gravity: 850, flapVy: -350, maxFall: 290, tiltVyFull: 300,   // rise ≈ 72 px, apex 0.41 s, slow parachute fall
       hurtTime: 2.5, counterBounceVy: -520, batteries: 4, maxBatteries: 4, acornsPerBattery: 6,
-      lampRadius: 215, gustAccel: 150, hitForgive: 4, acornForgive: 8,
+      lampRadius: 215, gustStrength: 0.6, gustRate: 1.25, windDriftMax: 30, hitForgive: 4, acornForgive: 8,
       weights: { hang: 0.36, stack: 0.42, gate: 0.2, vent: 0.18 },
       acornGroupChance: 0.8, hangDrive: 0.06
     },
@@ -176,7 +196,7 @@
     hard: {
       scrollSpeed: 220, beatGap: 300, gapMin: 175,
       gravity: 1350, flapVy: -440, maxFall: 600,    // rise 71.7 px, apex 0.33 s
-      lampRadius: 160, gustAccel: 230, hitForgive: 0, acornForgive: 2, acornsPerBattery: 30,
+      lampRadius: 160, gustAccel: 230, gustRate: 0.9, hitForgive: 0, acornForgive: 2, acornsPerBattery: 30,
       weights: { hang: 0.28, stack: 0.32, gate: 0.4, vent: 0.22 },
       acornGroupChance: 0.55
     }
@@ -275,10 +295,12 @@
     this.sinceFlap = 1e9;
     this.fox = {
       x: c.foxX, y: c.readyY, prevX: c.foxX, prevY: c.readyY, vy: 0, rot: 0, prevRot: 0,
-      prop: 0, propRate: c.propIdle, squash: 1, squashV: 0, knock: 0, knockV: 0, hurtT: 0, state: 'fly'
+      prop: 0, propRate: c.propIdle, squash: 1, squashV: 0, knock: 0, knockV: 0, drift: 0, driftV: 0, hurtT: 0, state: 'fly'
     };
-    this.wind = { gy: 0, target: 0, warnT: 0, dir: '', k: 0, gustT: 0, nextT: 0, phase: 'calm' };
-    this.stats = { flaps: 0, acorns: 0, bumps: 0, passed: 0, steam: 0, cleanLevels: 0, bestRun: 0 };
+    this.baseSpeed = c.readyScroll;  // scroll speed before the head/tailwind factor
+    this.wind = { phase: 'calm', dir: '', k: 0, gx: 0, gy: 0, warnT: 0, gustT: 0, nextT: 1e9, fan: c.fanIdle, fanPh: 0,
+      last: '', len: 0, accel: 0, scrollK: 0, sx: 0, sy: 0, mul: 1 };
+    this.stats = { flaps: 0, acorns: 0, bumps: 0, passed: 0, steam: 0, cleanLevels: 0, bestRun: 0, gusts: 0 };
     this._levelChanged();
     this._derive();
   };
@@ -326,7 +348,7 @@
     for (var i = 0; i < 3; i++) this.addAcorn(c.visibleRight + 50 + i * c.acornSpacing, c.readyY - 18 - (i === 1 ? 10 : 0));
   };
 
-  /** Debug / URL ?level=N: jump to a level (keeps the run, clears wind). */
+  /** Debug / URL ?level=N: jump to a level (keeps the run; clears wind: gustEnd if one was blowing). */
   World.prototype.gotoLevel = function (i) {
     this.level = Math.max(0, i | 0);
     this.levelT = 0;
@@ -337,12 +359,18 @@
   };
 
   World.prototype._levelChanged = function () {
-    var c = this.cfg, wd = this.wind;
-    if (this.zone === 2) {
-      wd.nextT = this.rng.range(c.firstGust[0], c.firstGust[1]);
-    } else {
-      wd.nextT = 1e9;  // an active gust finishes; no new ones
-    }
+    var c = this.cfg;
+    this._clearWind();
+    // time until the first PUSH of this chapter (its warning comes gustWarn earlier)
+    this.wind.nextT = c.firstGust + this.rng.range(0, c.firstGustJitter);
+  };
+
+  /** Stop any gust at once (gotoLevel / reset / powering down). Emits gustEnd if one was active. */
+  World.prototype._clearWind = function () {
+    var wd = this.wind, was = wd.phase !== 'calm';
+    wd.phase = 'calm'; wd.dir = ''; wd.k = 0; wd.gx = 0; wd.gy = 0; wd.warnT = 0; wd.gustT = 0;
+    wd.sx = 0; wd.sy = 0; wd.mul = 1; wd.nextT = 1e9;
+    if (was) this._emit('gustEnd', {});
   };
 
   /* --------------------------------------------------------------- update */
@@ -377,7 +405,7 @@
     p.y = c.readyY + Math.sin(w * this.readyT) * c.readyBobAmp;
     p.vy = Math.cos(w * this.readyT) * c.readyBobAmp * w;
     p.rot = approach(p.rot, Math.sin(w * this.readyT + 0.6) * 0.05, 8, h);
-    this.scrollSpeed = c.readyScroll;
+    this.scrollSpeed = this.baseSpeed = c.readyScroll;
     this.scroll += c.readyScroll * h;
     this._propeller(h, false);
     this._springs(h);
@@ -393,12 +421,13 @@
     this.levelT += h;
     if (this.levelT >= this.levelLen) this._levelUp();
 
-    // scroll
-    this.scrollSpeed = approach(this.scrollSpeed, this._targetSpeed(), c.scrollEase, h);
+    // wind first (it changes the scroll speed), then scroll = eased base speed × head/tailwind factor
+    this._wind(h);
+    this.baseSpeed = approach(this.baseSpeed, this._targetSpeed(), c.scrollEase, h);
+    this.scrollSpeed = this.baseSpeed * this.wind.mul;
     var ds = this.scrollSpeed * h;
     this.scroll += ds;
 
-    this._wind(h);
     this._moveObstacles(h, ds);
     this._moveAcorns(h, ds);
     if (this.cursor !== null) this.cursor -= ds;
@@ -456,6 +485,7 @@
     this.sinceFlap += h;
     this.scrollSpeed = approach(this.scrollSpeed, 0, c.downScrollDecel, h);
     if (this.scrollSpeed < 0.5) this.scrollSpeed = 0;
+    this.baseSpeed = this.scrollSpeed;
     var ds = this.scrollSpeed * h;
     this.scroll += ds;
     this._wind(h);
@@ -483,7 +513,8 @@
   };
 
   World.prototype._stepOver = function (h) {
-    this.scrollSpeed = 0;
+    this.scrollSpeed = this.baseSpeed = 0;
+    this._fan(h);
     this._moveObstacles(h, 0);
     this._moveAcorns(h, 0);
     this._propeller(h, true);
@@ -535,41 +566,93 @@
     var k = TAU * c.knockHz;
     p.knockV += (-k * k * p.knock - 2 * c.knockDamp * k * p.knockV) * h;
     p.knock += p.knockV * h;
-    p.x = c.foxX + p.knock;
+    // wind drift: a damped spring whose rest point the head/tailwind moves to FOX_X ∓ windDriftMax·k
+    // (she leans into the wind and is slowly pushed back; springs home when it is calm)
+    var wd = this.wind, D = c.windDriftMax, target = wd.sx * D * wd.k * Math.min(1, c.gustStrength);
+    var d = TAU * c.windDriftHz;
+    p.driftV += (-d * d * (p.drift - target) - 2 * c.windDriftDamp * d * p.driftV) * h;
+    p.drift += p.driftV * h;
+    if (p.drift > D) { p.drift = D; if (p.driftV > 0) p.driftV = 0; }
+    if (p.drift < -D) { p.drift = -D; if (p.driftV < 0) p.driftV = 0; }
+    p.x = c.foxX + p.knock + p.drift;
   };
 
-  /* ---------------------------------------------------------------- wind */
+  /* ---------------------------------------------------------------- wind
+   * phase calm → warn (gustWarn s, fan spins up toward the new direction) → gust (len s, k eased in/out)
+   * → calm. wind.nextT = s until the next PUSH while calm. Sign conventions (screen, y down):
+   *   gy > 0 pushes DOWN, gy < 0 UP;  gx > 0 blows RIGHT (tailwind 'fwd'), gx < 0 LEFT (headwind 'back');
+   *   sx / sy = −1, 0, +1 direction of the current gust;  fan > 0 = blowing right/up, < 0 = left/down. */
+  var DIR = { up: [0, -1], down: [0, 1], back: [-1, 0], fwd: [1, 0] };
+  World.DIR = DIR;
+  World.prototype._gustRow = function () { var g = this.cfg.gustZone; return g[this.zone % g.length]; };
+  World.prototype._gustK = function (g, len) {
+    var e = this.cfg.gustEase;
+    return g <= 0 || g >= len ? 0 : Math.min(smooth01(g / e), smooth01((len - g) / e));
+  };
+
   World.prototype._wind = function (h) {
-    var c = this.cfg, wd = this.wind;
+    var c = this.cfg, wd = this.wind, row = this._gustRow();
     if (wd.phase === 'calm') {
       wd.nextT -= h;
-      if (wd.nextT <= c.gustWarn && this.zone === 2 && this.phase === 'playing' &&
-          this.levelT + wd.nextT + c.gustLen < this.levelLen) {
-        wd.phase = 'warn';
-        wd.dir = this.rng.chance(0.5) ? 'up' : 'down';
-        wd.warnT = Math.max(0, wd.nextT);
-        this._emit('gustWarn', { dir: wd.dir });
-      } else if (wd.nextT <= c.gustWarn && this.zone === 2) {
-        wd.nextT = 1e9;   // too close to the level end: skip
+      if (wd.nextT <= c.gustWarn) {
+        if (this.phase === 'playing' && this.levelT + Math.max(0, wd.nextT) + row.len + c.gustEndPad < this.levelLen) {
+          var dirs = [], i;
+          for (i = 0; i < row.dirs.length; i++) if (row.dirs[i] !== wd.last) dirs.push(row.dirs[i]);
+          wd.phase = 'warn';
+          wd.dir = wd.last = this.rng.pick(dirs.length ? dirs : row.dirs);
+          wd.warnT = Math.max(0, wd.nextT);
+          wd.len = row.len;
+          wd.accel = c.gustAccel * row.accel * c.gustStrength;
+          wd.scrollK = row.scroll * c.gustStrength;
+          this._emit('gustWarn', { dir: wd.dir, in: wd.warnT, len: wd.len });
+        } else wd.nextT = 1e9;   // would blow past the chapter end (or powering down): none until the next chapter
       }
     } else if (wd.phase === 'warn') {
       wd.warnT -= h;
-      if (wd.warnT <= 0) {
-        wd.warnT = 0;
-        wd.phase = 'gust'; wd.gustT = 0;
-        wd.target = (wd.dir === 'up' ? -1 : 1) * c.gustAccel;
-        this._emit('gust', { dir: wd.dir });
+      if (wd.warnT <= 1e-9) {
+        wd.warnT = 0; wd.phase = 'gust'; wd.gustT = 0;
+        wd.sx = DIR[wd.dir][0]; wd.sy = DIR[wd.dir][1];
+        this.stats.gusts++;
+        this._emit('gust', { dir: wd.dir, len: wd.len });
       }
-    } else if (wd.phase === 'gust') {
+    } else {
       wd.gustT += h;
-      wd.k = Math.min(smooth01(wd.gustT / c.gustEase), smooth01((c.gustLen - wd.gustT) / c.gustEase));
-      if (wd.gustT >= c.gustLen) {
-        wd.phase = 'calm'; wd.k = 0; wd.target = 0; wd.dir = '';
-        wd.nextT = this.zone === 2 ? this.rng.range(c.gustEvery[0], c.gustEvery[1]) - c.gustLen : 1e9;
+      if (wd.gustT >= wd.len) {
+        wd.phase = 'calm'; wd.dir = ''; wd.k = 0; wd.sx = 0; wd.sy = 0;
+        wd.nextT = this.rng.range(row.every[0], row.every[1]) * c.gustRate - wd.len;
         this._emit('gustEnd', {});
       }
     }
-    wd.gy = wd.target * wd.k;
+    wd.k = wd.phase === 'gust' ? this._gustK(wd.gustT, wd.len) : 0;
+    wd.gx = wd.sx * wd.accel * wd.k;
+    wd.gy = wd.sy * wd.accel * wd.k;
+    wd.mul = 1 + wd.sx * wd.scrollK * wd.k;    // back: slower scroll (headwind), fwd: faster (tailwind)
+    this._fan(h);
+  };
+
+  /** Wall-fan spin (signed cycles/s) and its phase wind.fanPh (cycles) for the renderer. */
+  World.prototype._fan = function (h) {
+    var c = this.cfg, wd = this.wind, sg = 0;
+    if (wd.phase !== 'calm') { var d = DIR[wd.dir]; sg = d[0] !== 0 ? d[0] : -d[1]; }
+    var target = sg ? sg * c.fanMax : c.fanIdle;
+    wd.fan = approach(wd.fan, target, sg ? c.fanSpinUp : c.fanSpinDown, h);
+    wd.fanPh += wd.fan * h;
+    if (wd.fanPh > 1e6 || wd.fanPh < -1e6) wd.fanPh = 0;
+  };
+
+  /** Forecast of the CURRENT warning/gust τ s from now: { k, gx, gy, mul, sx, sy } (a new gust always
+   * comes with ≥ gustWarn s of warning, so within a shorter horizon this is exact). Used by the bot. */
+  World.prototype.windAt = function (tau, out) {
+    var wd = this.wind, k = 0, sx = 0, sy = 0;
+    out = out || {};
+    if (wd.phase !== 'calm') {
+      var g = wd.phase === 'gust' ? wd.gustT + tau : tau - wd.warnT;
+      k = this._gustK(g, wd.len);
+      sx = DIR[wd.dir][0]; sy = DIR[wd.dir][1];
+    }
+    out.k = k; out.sx = sx; out.sy = sy;
+    out.gx = sx * wd.accel * k; out.gy = sy * wd.accel * k; out.mul = 1 + sx * wd.scrollK * k;
+    return out;
   };
 
   /* ------------------------------------------------------------ obstacles */
@@ -582,8 +665,9 @@
         var L = o.len + c.hangCom, w2 = c.hangG / L;
         o.swingT += h;
         var acc = -w2 * Math.sin(o.ang) - c.hangDamp * o.angVel +
-          c.hangDrive * Math.sin(o.omega * o.swingT + o.drivePh) -
-          c.windSwing * wd.k * (wd.target !== 0 ? 1 : 0);
+          c.hangDrive * Math.sin(o.omega * o.swingT + o.drivePh) +
+          c.windSwing * wd.gx / c.gustAccel +                                           // side wind pushes the head along gx
+          c.windSwing * c.windFlutter * wd.k * Math.sin(TAU * 0.7 * wd.gustT + o.drivePh); // turbulence in any gust
         o.angVel += acc * h;
         o.ang += o.angVel * h;
         if (o.ang > c.hangMax) { o.ang = c.hangMax; if (o.angVel > 0) o.angVel *= -0.3; }
@@ -602,9 +686,17 @@
       l.x -= ds;
       l.phase += TAU * c.acornBobHz * h;
       l.rot += l.spin * h;
-      l.vy += c.acornWind * wd.gy * h;
-      l.vy *= Math.exp(-c.acornDrag * h);
-      l.baseY = clamp(l.baseY + l.vy * h, c.acornYMin, c.acornYMax);
+      // light nuts in moving air: accel = acornWind·(gx, gy), linear drag → they drift and settle
+      var dr = Math.exp(-c.acornDrag * h);
+      l.vx = (l.vx + c.acornWind * wd.gx * h) * dr;
+      l.vy = (l.vy + c.acornWind * wd.gy * h) * dr;
+      if (l.vx * l.vx + l.vy * l.vy > 0.04) {
+        var nx = l.x + l.vx * h, ny = l.baseY + l.vy * h;
+        if (ny < c.acornYMin) { ny = c.acornYMin; if (l.vy < 0) l.vy = 0; }      // keep them in the flyable band
+        if (ny > c.acornYMax) { ny = c.acornYMax; if (l.vy > 0) l.vy = 0; }
+        if (this._acornBlocked(nx, ny)) { l.vx = 0; l.vy = 0; }   // never blown into a crate / claw: it stops beside it
+        else { l.x = nx; l.baseY = ny; }
+      }
       l.y = l.baseY + Math.sin(l.phase) * c.acornBobAmp;
     }
   };
@@ -713,9 +805,7 @@
     this.restT = 0;
     p.state = 'sleep';
     p.vy = Math.min(p.vy, 0) * 0.3 + c.downHopVy;
-    this.wind.target = 0; this.wind.k = 0; this.wind.gy = 0;
-    if (this.wind.phase !== 'calm') { this.wind.phase = 'calm'; this.wind.dir = ''; this._emit('gustEnd', {}); }
-    this.wind.nextT = 1e9;
+    this._clearWind();
     this._emit('down', {});
   };
 
@@ -808,7 +898,7 @@
   World.prototype.addAcorn = function (x, y, sprite) {
     var c = this.cfg;
     var l = { id: this.nextId++, sprite: sprite || this.rng.pick(GEOM.acornSprites), x: x, y: y, prevX: x, prevY: y,
-      baseY: y, vy: 0, phase: this.rng.range(0, TAU), rot: this.rng.range(-0.5, 0.5), prevRot: 0,
+      baseY: y, vx: 0, vy: 0, phase: this.rng.range(0, TAU), rot: this.rng.range(-0.5, 0.5), prevRot: 0,
       spin: this.rng.sign() * this.rng.range(c.acornSpin[0], c.acornSpin[1]) };
     l.y = l.baseY + Math.sin(l.phase) * c.acornBobAmp; l.prevY = l.y; l.prevRot = l.rot;
     this.acorns.push(l);
@@ -947,6 +1037,32 @@
     }
     return this.addAcorn(x, y);
   };
+  /** A drifting acorn (centre x,y, incl. bob) would touch an obstacle shape. */
+  World.prototype._acornBlocked = function (x, y) {
+    var c = this.cfg, G = GEOM, q = this._tmp, r = c.acornR + c.acornBobAmp + 2, i, j, o;
+    for (i = 0; i < this.obstacles.length; i++) {
+      o = this.obstacles[i];
+      if (Math.abs(o.x - x) > o.halfW + r + 70) continue;
+      if (o.kind === 'hang') {
+        var R = o.len + G.hang.headDist, hx = o.x + Math.sin(o.ang) * R, hy = c.railY + Math.cos(o.ang) * R, rr = r + G.hang.headR;
+        if ((x - hx) * (x - hx) + (y - hy) * (y - hy) < rr * rr) return true;
+        if (y > hy + r) continue;                       // below the head: the arm/chain are above it
+        nearSeg(x, y, o.x, c.railY, hx, hy, q);
+        if (q.d < r + G.hang.handleR) return true;
+      } else if (o.kind === 'stack') {
+        for (j = 0; j < o.pieces.length; j++) {
+          var pc = o.pieces[j];
+          nearRect(x, y, o.x + pc.dx - pc.w / 2 + G.pieceInsetX, pc.y - pc.h + G.pieceInsetTop, pc.w - 2 * G.pieceInsetX, pc.h - G.pieceInsetTop, q);
+          if (q.d < r) return true;
+        }
+      } else {
+        var K = G.vent;
+        nearRect(x, y, o.x - K.w / 2 + K.inset, c.counterY - K.h + K.inset, K.w - 2 * K.inset, K.h - K.inset, q);
+        if (q.d < r) return true;
+      }
+    }
+    return false;
+  };
   World.prototype._acornFree = function (x, y) {
     var c = this.cfg, G = GEOM, q = this._tmp, r = c.acornR + c.acornClear + c.acornBobAmp;
     for (var i = 0; i < this.obstacles.length; i++) {
@@ -998,7 +1114,7 @@
   World.prototype.getState = function () {
     return JSON.parse(JSON.stringify({
       phase: this.phase, difficulty: this.difficulty, seed: this.seed, alpha: this.alpha,
-      t: this.t, scroll: this.scroll, scrollSpeed: this.scrollSpeed,
+      t: this.t, scroll: this.scroll, scrollSpeed: this.scrollSpeed, baseSpeed: this.baseSpeed,
       level: this.level, zone: this.zone, loop: this.loop, zoneName: this.zoneName, levelT: this.levelT, levelLen: this.levelLen,
       dayT: this.dayT, darkness: this.darkness, lamp: this.lamp,
       fox: this.fox, batteries: this.batteries, maxBatteries: this.maxBatteries,

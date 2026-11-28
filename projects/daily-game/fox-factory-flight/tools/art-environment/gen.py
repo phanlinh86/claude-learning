@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Environment art generator for Rusty's Acorn Works.
+"""Environment art generator for Rusty's Acorn Works (a friendly toy factory).
 
 Writes 100 % original SVGs into game/assets/default/ (see docs/DESIGN.md §3-4):
-  levels/<zone>/outside.svg  960x540, opaque, tileable
-  levels/palette.json
-  room/wall.svg 1200x540 (two transparent windows per tile), room/counter.svg 600x70,
-  room/curtain.svg 120x300, room/frost.svg 300x220
+  levels/<zone>/outside.svg  960x540, opaque, tileable  (hall, paint, garden, dock)
+  levels/palette.json        tint / tintAlpha / sky / music / banner / title per zone
+  room/wall.svg    1200x540  factory wall, two transparent windows + two empty fan housings per tile
+  room/counter.svg  600x70   conveyor-belt floor
+  room/fan.svg      120x120  fan blades + hub (the renderer spins it in each housing)
+  room/curtain.svg  120x300  pennant streamer, pivot top-centre (60,0)
+  room/frost.svg    300x220  frosted window corner (dock)
   particles/*.svg
 
 Run:  python3 tools/art-environment/gen.py
@@ -35,8 +38,9 @@ def mix(a, b, t):
     return tohex([a[i] + (b[i] - a[i]) * t for i in range(3)])
 
 
-def dark(c, f=0.25):
-    return mix(c, "#2a1a10", f)
+def dark(c, f=0.3, base="#1c2a30"):
+    """Darker shade of the fill for outlines (cool, never pure black)."""
+    return mix(c, base, f)
 
 
 def light(c, f=0.25):
@@ -45,7 +49,7 @@ def light(c, f=0.25):
 
 def f1(v):
     s = "%.1f" % v
-    return s[:-2] if s.endswith(".0") else s
+    return "0" if s in ("-0.0", "0.0") else (s[:-2] if s.endswith(".0") else s)
 
 
 def svg(w, h, body, defs=""):
@@ -63,7 +67,7 @@ def write(rel, text):
 
 
 def wrap(el, x, half, W):
-    """Return el (absolute coords around x) plus copies shifted by ±W when it crosses an edge."""
+    """el (absolute coords around x) plus copies shifted by ±W when it crosses a tile edge."""
     out = el
     if x + half > W:
         out += '<g transform="translate(%d 0)">%s</g>' % (-W, el)
@@ -76,7 +80,11 @@ def circle(cx, cy, r, fill, extra=""):
     return '<circle cx="%s" cy="%s" r="%s" fill="%s"%s/>' % (f1(cx), f1(cy), f1(r), fill, extra)
 
 
-def blob_path(cx, cy, rx, ry, bumps, rng, jag=0.18):
+def rect(x, y, w, h, fill, extra=""):
+    return '<rect x="%s" y="%s" width="%s" height="%s" fill="%s"%s/>' % (f1(x), f1(y), f1(w), f1(h), fill, extra)
+
+
+def blob_path(cx, cy, rx, ry, bumps, rng, jag=0.14):
     """A soft bumpy blob (cloud / canopy) as a closed path of quadratic bumps."""
     pts = []
     for i in range(bumps):
@@ -87,726 +95,820 @@ def blob_path(cx, cy, rx, ry, bumps, rng, jag=0.18):
     for i in range(bumps):
         p0, p1 = pts[i], pts[(i + 1) % bumps]
         mx, my = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
-        # push control outwards for a bump
         ox, oy = mx - cx, my - cy
         ln = math.hypot(ox, oy) or 1
-        c = (mx + ox / ln * 0.35 * math.hypot(p1[0] - p0[0], p1[1] - p0[1]),
-             my + oy / ln * 0.35 * math.hypot(p1[0] - p0[0], p1[1] - p0[1]))
-        d += " Q%s %s %s %s" % (f1(c[0]), f1(c[1]), f1(p1[0]), f1(p1[1]))
+        L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        d += " Q%s %s %s %s" % (f1(mx + ox / ln * 0.35 * L), f1(my + oy / ln * 0.35 * L), f1(p1[0]), f1(p1[1]))
     return d + "Z"
 
 
-# ---------------------------------------------------------------- zones
-ZONES = {
-    "sunny": dict(
-        sky=["#6fc3ef", "#9fd8f4", "#d9f1f7"], sun=("#fff6c9", "#ffe27a"), sunpos=(170, 165),
-        cloud="#ffffff", cloudSh="#d6ecf6", cloudA=1.0,
-        houseFar=["#c9d7e2", "#d7d0e0", "#e2d6c6"], roofFar=["#9fb1c9", "#b6a3bf", "#c79c8c"],
-        house=["#f1d9b0", "#e9c3a8", "#d9e2c7", "#f0e2c4"], roof=["#c96f55", "#8a7aa8", "#6f8fb0", "#b7855a"],
-        win="#bfe3f2", winLit=False,
-        tree="#5fae4e", treeSh="#3f8a3d", trunk="#8a5a3a",
-        hedge="#4f9a48", hedgeSh="#3a7c3a", hedgeHi="#78c063",
-        fence="#fbf3e2", fenceSh="#d8cbb0",
-        lawn="#8ccf5f", lawnSh="#6fb24c", flowers=["#ffffff", "#ffd54a", "#f59ab0"],
-        puddles=False, snow=False, stars=False, bend=0.0,
-        tint="#ffe3a3", tintAlpha=0.06, music="warm", banner="#f2b33d", skyKey="#8fd3f4"),
-    "rainy": dict(
-        sky=["#6d7f95", "#8d9cad", "#b3bdc6"], sun=None,
-        cloud="#9aa6b3", cloudSh="#7a8796", cloudA=1.0,
-        houseFar=["#97a3ae", "#a39fac", "#a8a197"], roofFar=["#76849a", "#857891", "#8f7468"],
-        house=["#c8b89c", "#bba08e", "#aab79f", "#c4b89f"], roof=["#9a5a48", "#6c6488", "#55718c", "#8c6a4a"],
-        win="#7f93a3", winLit=False,
-        tree="#3f7c46", treeSh="#2c5f36", trunk="#5e4030",
-        hedge="#376e3d", hedgeSh="#285530", hedgeHi="#4f8c52",
-        fence="#d9d6cc", fenceSh="#a9a69c",
-        lawn="#5f9a4e", lawnSh="#4a7f40", flowers=["#e8e4f0", "#d9c86a"],
-        puddles=True, snow=False, stars=False, bend=0.0,
-        tint="#8a9bb0", tintAlpha=0.14, music="soft", banner="#5c8db8", skyKey="#8d9cad"),
-    "windy": dict(
-        sky=["#6a5b9e", "#e7799a", "#ffb36b"], sun=("#ffe7a8", "#ff9f4a"), sunpos=(520, 226),
-        cloud="#f6a3a8", cloudSh="#c97a9a", cloudA=0.9,
-        houseFar=["#9b7aa6", "#a77c9a", "#b38a8e"], roofFar=["#7c5f93", "#8a5f86", "#935f72"],
-        house=["#e6b48a", "#d99a84", "#cbb08a", "#e3bf8f"], roof=["#a24f42", "#6e5486", "#5f6a90", "#94603f"],
-        win="#ffd59a", winLit=False,
-        tree="#e0812f", treeSh="#b65a24", trunk="#6a4230",
-        hedge="#8f9a3e", hedgeSh="#6c7a30", hedgeHi="#b9b34f",
-        fence="#f6dcc0", fenceSh="#c9a58a",
-        lawn="#b5a84a", lawnSh="#958a3a", flowers=["#f2c14e", "#e86a3a"],
-        puddles=False, snow=False, stars=False, bend=1.0,
-        tint="#ff9a5c", tintAlpha=0.18, music="breezy", banner="#e8704a", skyKey="#f59e6b"),
-    "snowy": dict(
-        sky=["#121a44", "#22306a", "#3d4f8e"], sun=None, moon=(720, 165),
-        cloud="#3b4a82", cloudSh="#2c3a6c", cloudA=0.75,
-        houseFar=["#2f3b6c", "#363d6e", "#3a3f6a"], roofFar=["#e3ebf7", "#e3ebf7", "#e3ebf7"],
-        house=["#5a5e8a", "#5f5778", "#4f6380", "#665e7e"], roof=["#e9f0fa", "#e9f0fa", "#e9f0fa", "#e9f0fa"],
-        win="#ffd36b", winLit=True,
-        tree="#2f5a5a", treeSh="#244848", trunk="#4a3a40",
-        hedge="#2e5552", hedgeSh="#234342", hedgeHi="#eef4fb",
-        fence="#c9d2e6", fenceSh="#98a3c2",
-        lawn="#dfe8f6", lawnSh="#b9c7e2", flowers=[],
-        puddles=False, snow=True, stars=True, bend=0.0,
-        tint="#3a4e8c", tintAlpha=0.22, music="lullaby", banner="#6f7fd6", skyKey="#22306a"),
-}
+def ridge(y0, waves, W, bottom, step=8):
+    """Closed path of a periodic hill line: y = y0 + sum(a*sin(2πkx/W + ph)); integer k => tiles."""
+    d = ""
+    for i in range(0, W + step, step):
+        x = min(i, W)
+        y = y0 + sum(a * math.sin(2 * math.pi * k * x / W + ph) for a, k, ph in waves)
+        d += ("M" if i == 0 else "L") + "%s %s " % (f1(x), f1(y))
+    return d + "L%d %d L0 %d Z" % (W, bottom, bottom)
+
+
+def ridge_y(x, y0, waves, W):
+    return y0 + sum(a * math.sin(2 * math.pi * k * x / W + ph) for a, k, ph in waves)
+
+
+def gear_path(cx, cy, R, n, depth, rot=0.0):
+    """A gear outline: n trapezoid teeth of height depth on a circle of radius R."""
+    pts = []
+    st = 2 * math.pi / n
+    for i in range(n):
+        a = rot + i * st
+        for frac, r in ((0.0, R), (0.12, R + depth), (0.42, R + depth), (0.54, R)):
+            aa = a + frac * st
+            pts.append((cx + math.cos(aa) * r, cy + math.sin(aa) * r))
+    return "M" + " L".join("%s %s" % (f1(x), f1(y)) for x, y in pts) + "Z"
+
+
+def grad_v(id_, stops):
+    s = "".join('<stop offset="%s" stop-color="%s"/>' % (o, c) for o, c in stops)
+    return '<linearGradient id="%s" x1="0" y1="0" x2="0" y2="1">%s</linearGradient>' % (id_, s)
+
+
+def glow(id_, col, a0=0.6):
+    return ('<radialGradient id="%s"><stop offset="0" stop-color="%s" stop-opacity="%s"/>'
+            '<stop offset="0.4" stop-color="%s" stop-opacity="%.2f"/>'
+            '<stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>' % (id_, col, a0, col, a0 * 0.45, col))
+
 
 W_OUT, H_OUT = 960, 540
-HORIZON = 300      # where far houses stand
-HEDGE_TOP = 300
-FENCE_TOP = 318
-LAWN_Y = 352
+G = ' stroke-linejoin="round" stroke-linecap="round"'
 
 
-def gen_outside(name, z, seed):
-    rng = random.Random(seed)
+def cloud(x, y, rx, ry, top, under, rng, op=1.0):
+    g = '<g opacity="%.2f">' % op
+    g += '<path d="%s" fill="%s"/>' % (blob_path(x, y + ry * 0.22, rx, ry * 0.85, 11, rng), under)
+    g += '<path d="%s" fill="%s"/>' % (blob_path(x - rx * 0.06, y - ry * 0.05, rx * 0.9, ry * 0.75, 11, rng), top)
+    return g + '</g>'
+
+
+def oak(x, base, s, cols, rng, sw=3):
+    """A round-topped oak: short sturdy trunk with two branch stubs and a lobed canopy."""
+    leaf, sh, hi, trunk = cols
+    to = dark(trunk, 0.35)
+    th = 70 * s
+    el = '<g%s>' % G
+    el += '<path d="M%s %s Q%s %s %s %s L%s %s Q%s %s %s %sZ" fill="%s" stroke="%s" stroke-width="%s"/>' % (
+        f1(x - 11 * s), f1(base), f1(x - 6 * s), f1(base - th * 0.5), f1(x - 7 * s), f1(base - th),
+        f1(x + 7 * s), f1(base - th), f1(x + 6 * s), f1(base - th * 0.5), f1(x + 11 * s), f1(base), trunk, to, sw)
+    el += '<path d="M%s %s q%s %s %s %s" fill="none" stroke="%s" stroke-width="%s"/>' % (
+        f1(x), f1(base - th * 0.55), f1(-14 * s), f1(-6 * s), f1(-22 * s), f1(-22 * s), trunk, f1(6 * s))
+    cx, cy = x, base - th - 34 * s
+    rx, ry = 70 * s, 54 * s
+    el += '<path d="%s" fill="%s" stroke="%s" stroke-width="%s"/>' % (blob_path(cx, cy, rx, ry, 12, rng, 0.12), leaf, sh, sw)
+    el += '<path d="%s" fill="%s"/>' % (blob_path(cx + rx * 0.16, cy + ry * 0.3, rx * 0.72, ry * 0.5, 10, rng, 0.1), sh)
+    el += '<path d="%s" fill="%s" opacity="0.85"/>' % (blob_path(cx - rx * 0.32, cy - ry * 0.36, rx * 0.34, ry * 0.24, 8, rng, 0.1), hi)
+    return el + '</g>', rx + 6
+
+
+# ---------------------------------------------------------------- hall: morning oak forest + sunrise
+def gen_hall():
+    rng = random.Random(101)
     W, H = W_OUT, H_OUT
-    defs = ('<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">'
-            '<stop offset="0" stop-color="%s"/><stop offset="0.55" stop-color="%s"/>'
-            '<stop offset="1" stop-color="%s"/></linearGradient>' % tuple(z["sky"]))
-    b = []
-    b.append('<rect width="%d" height="%d" fill="url(#sky)"/>' % (W, H))
-
-    # stars
-    if z["stars"]:
-        for i in range(70):
-            x, y = rng.uniform(0, W), rng.uniform(10, 280)
-            r = rng.choice([1, 1, 1.4, 1.8])
-            a = rng.uniform(0.45, 0.95)
-            b.append(wrap(circle(x, y, r, "#fff7dc", ' opacity="%.2f"' % a), x, r, W))
-        for i in range(6):  # a few twinkle crosses
-            x, y = rng.uniform(20, W - 20), rng.uniform(30, 240)
-            b.append('<path d="M%s %sv10M%s %sh10" stroke="#fff7dc" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>'
-                     % (f1(x), f1(y - 5), f1(x - 5), f1(y)))
-
-    # sun / moon
-    if z.get("sun"):
-        sx, sy = z["sunpos"]
-        core, glow = z["sun"]
-        defs += ('<radialGradient id="sunglow"><stop offset="0" stop-color="%s" stop-opacity="0.85"/>'
-                 '<stop offset="0.35" stop-color="%s" stop-opacity="0.45"/>'
-                 '<stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>' % (core, glow, glow))
-        R = 46 if name == "sunny" else 62
-        b.append(circle(sx, sy, R * 3.2, "url(#sunglow)"))
-        b.append(circle(sx, sy, R, glow))
-        b.append(circle(sx - R * 0.12, sy - R * 0.12, R * 0.82, core))
-    if z.get("moon"):
-        mx, my = z["moon"]
-        defs += ('<radialGradient id="moonglow"><stop offset="0" stop-color="#fff4cf" stop-opacity="0.45"/>'
-                 '<stop offset="1" stop-color="#fff4cf" stop-opacity="0"/></radialGradient>')
-        b.append(circle(mx, my, 120, "url(#moonglow)"))
-        b.append(circle(mx, my, 38, "#fff1c2", ' stroke="#e6d39a" stroke-width="3"'))
-        b.append(circle(mx + 10, my - 8, 7, "#f0dfa6"))
-        b.append(circle(mx - 12, my + 10, 5, "#f0dfa6"))
-        b.append(circle(mx + 6, my + 16, 4, "#f0dfa6"))
-        b.append(circle(mx - 14, my - 14, 9, "#fffbe8", ' opacity="0.7"'))
-
-    # clouds (soft, bumpy, with a one-step shadow underside)
-    nclouds = {"sunny": 5, "rainy": 8, "windy": 5, "snowy": 4}[name]
-    for i in range(nclouds):
-        x = (i + rng.uniform(0.1, 0.9)) * W / nclouds
-        y = rng.uniform(140, 225) if name != "rainy" else rng.uniform(110, 210)
-        if z.get("moon") and abs(x - z["moon"][0]) < 170:
-            x = (z["moon"][0] + 200 + x) % W  # keep the moon clear
-        rx = rng.uniform(60, 95) * (1.4 if name == "rainy" else 1.0)
-        ry = rx * (0.32 if name == "windy" else 0.42)
-        if name == "windy":
-            rx *= 1.5
-        g = '<g opacity="%.2f">' % z["cloudA"]
-        g += '<path d="%s" fill="%s"/>' % (blob_path(x, y + ry * 0.25, rx, ry * 0.9, 11, rng), z["cloudSh"])
-        g += '<path d="%s" fill="%s"/>' % (blob_path(x - rx * 0.05, y, rx * 0.92, ry * 0.8, 11, rng), z["cloud"])
-        g += '</g>'
-        b.append(wrap(g, x, rx * 1.4, W))
-    if name == "rainy":  # a low heavy band of cloud across the whole width
-        d = "M0 120 "
-        for i in range(25):
-            x0 = i * 40
-            d += "Q%d %d %d 120 " % (x0 + 20, 96 if i % 2 else 104, x0 + 40)
-        d += "L960 0 L0 0Z"
-        b.append('<path d="%s" fill="#7a8796" opacity="0.7"/>' % d)
-
-    # far houses (atmospheric, simple)
-    fx = 0
-    k = 0
-    while fx < W:
-        w = rng.uniform(70, 110)
-        h = rng.uniform(34, 56)
-        x = fx + w / 2
-        col = z["houseFar"][k % 3]
-        rc = z["roofFar"][k % 3]
-        top = HORIZON - h
-        el = '<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>' % (f1(x - w / 2), f1(top), f1(w), f1(h + 30), col)
-        el += '<path d="M%s %sL%s %sL%s %sZ" fill="%s"/>' % (f1(x - w / 2 - 6), f1(top + 2), f1(x), f1(top - h * 0.55),
-                                                             f1(x + w / 2 + 6), f1(top + 2), rc)
-        if z["winLit"]:
-            el += '<rect x="%s" y="%s" width="9" height="9" rx="1.5" fill="#ffd36b" opacity="0.8"/>' % (f1(x - 14), f1(top + 12))
-        el += '<rect x="%s" y="%s" width="9" height="16" fill="%s"/>' % (f1(x + w * 0.22), f1(top - h * 0.5), col)
-        b.append(wrap(el, x, w / 2 + 8, W))
-        fx += w + rng.uniform(-8, 6)
-        k += 1
-
-    # near houses (outlined)
-    nh = 4
-    for i in range(nh):
-        x = (i + 0.5) * W / nh + rng.uniform(-40, 40)
-        w = rng.uniform(120, 150)
-        h = rng.uniform(62, 76)
-        col = z["house"][i % 4]
-        rc = z["roof"][i % 4]
-        ol = dark(col, 0.35)
-        rol = dark(rc, 0.3) if not z["snow"] else "#a9b6d0"
-        base = HORIZON + 12
-        top = base - h
-        el = '<g stroke-linejoin="round" stroke-linecap="round">'
-        # chimney
-        el += '<rect x="%s" y="%s" width="14" height="34" fill="%s" stroke="%s" stroke-width="3"/>' % (
-            f1(x + w * 0.2), f1(top - 40), dark(col, 0.15), ol)
-        el += '<rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s" stroke-width="3"/>' % (
-            f1(x - w / 2), f1(top), f1(w), f1(h + 20), col, ol)
-        el += '<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>' % (
-            f1(x + w * 0.18), f1(top + 2), f1(w * 0.3 - 2), f1(h + 18), dark(col, 0.1))  # one-step shadow
-        roofd = 'M%s %sL%s %sL%s %sZ' % (f1(x - w / 2 - 10), f1(top + 3), f1(x), f1(top - h * 0.6), f1(x + w / 2 + 10), f1(top + 3))
-        el += '<path d="%s" fill="%s" stroke="%s" stroke-width="3"/>' % (roofd, rc, rol)
-        if z["snow"]:
-            # snow drip edge
-            el += '<path d="M%s %s Q%s %s %s %s Q%s %s %s %s" fill="none" stroke="#ffffff" stroke-width="5"/>' % (
-                f1(x - w / 2 - 8), f1(top + 3), f1(x - w / 4), f1(top + 9), f1(x), f1(top + 4), f1(x + w / 4), f1(top + 10), f1(x + w / 2 + 8), f1(top + 3))
-            el += '<rect x="%s" y="%s" width="18" height="7" rx="3.5" fill="#ffffff"/>' % (f1(x + w * 0.2 - 2), f1(top - 44))
-        # windows
-        for wx in (x - w * 0.28, x + w * 0.08):
-            wy = top + 14
-            if z["winLit"]:
-                el += circle(wx + 11, wy + 11, 22, "url(#litglow)", ' stroke="none"')
-                el += '<rect x="%s" y="%s" width="22" height="22" rx="2" fill="#ffd36b" stroke="%s" stroke-width="3"/>' % (f1(wx), f1(wy), ol)
-                el += '<rect x="%s" y="%s" width="10" height="9" fill="#ffe9a8"/>' % (f1(wx + 2), f1(wy + 2))
-            else:
-                el += '<rect x="%s" y="%s" width="22" height="22" rx="2" fill="%s" stroke="%s" stroke-width="3"/>' % (f1(wx), f1(wy), z["win"], ol)
-                el += '<path d="M%s %sl6 -6" stroke="#ffffff" stroke-width="2.5" opacity="0.7"/>' % (f1(wx + 5), f1(wy + 12))
-            el += '<path d="M%s %sv22M%s %sh22" stroke="%s" stroke-width="2"/>' % (f1(wx + 11), f1(wy), f1(wx), f1(wy + 11), ol)
-        el += '</g>'
-        b.append(wrap(el, x, w / 2 + 14, W))
-    if z["winLit"]:
-        defs += ('<radialGradient id="litglow"><stop offset="0" stop-color="#ffd36b" stop-opacity="0.55"/>'
-                 '<stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>')
-
-    # trees
-    trees = [(300, 1.0), (790, 0.75)]
-    for tx, s in trees:
-        base = HEDGE_TOP + 30
-        th = 120 * s
-        bend = z["bend"]
-        el = '<g stroke-linejoin="round" stroke-linecap="round">'
-        if z["snow"]:
-            # snowy evergreen with snow shelves
-            tw = 62 * s
-            el += '<rect x="%s" y="%s" width="%s" height="40" fill="%s" stroke="%s" stroke-width="3"/>' % (
-                f1(tx - 6 * s), f1(base - 34), f1(12 * s), z["trunk"], dark(z["trunk"], 0.3))
-            for j in range(3):
-                yb = base - 26 - j * 40 * s
-                wj = tw * (1 - j * 0.24)
-                el += '<path d="M%s %sL%s %sL%s %sZ" fill="%s" stroke="%s" stroke-width="3"/>' % (
-                    f1(tx - wj), f1(yb), f1(tx), f1(yb - 62 * s), f1(tx + wj), f1(yb), z["tree"], z["treeSh"])
-                el += '<path d="M%s %sQ%s %s %s %sQ%s %s %s %s" fill="none" stroke="#f4f8ff" stroke-width="6"/>' % (
-                    f1(tx - wj + 4), f1(yb - 2), f1(tx - wj / 2), f1(yb + 4), f1(tx), f1(yb - 1),
-                    f1(tx + wj / 2), f1(yb + 5), f1(tx + wj - 4), f1(yb - 2))
-            el += '<path d="M%s %sL%s %sL%s %sZ" fill="#f4f8ff"/>' % (
-                f1(tx - 9 * s), f1(base - 26 - 80 * s - 50 * s), f1(tx), f1(base - 26 - 80 * s - 64 * s), f1(tx + 9 * s), f1(base - 26 - 80 * s - 50 * s))
-            half = tw + 6
-        else:
-            lean = 28 * s * bend
-            tdx = 6 * s
-            el += '<path d="M%s %s Q%s %s %s %s L%s %s Q%s %s %s %sZ" fill="%s" stroke="%s" stroke-width="3"/>' % (
-                f1(tx - 9 * s), f1(base), f1(tx - 8 * s + lean * 0.2), f1(base - th * 0.5), f1(tx - tdx + lean), f1(base - th),
-                f1(tx + tdx + lean), f1(base - th), f1(tx + 8 * s + lean * 0.3), f1(base - th * 0.5), f1(tx + 9 * s), f1(base),
-                z["trunk"], dark(z["trunk"], 0.3))
-            cx, cy = tx + lean * 1.5, base - th - 20 * s
-            rx, ry = (78 * s, 62 * s) if not bend else (86 * s, 50 * s)
-            el += '<path d="%s" fill="%s" stroke="%s" stroke-width="3"/>' % (blob_path(cx, cy, rx, ry, 13, rng, 0.12), z["tree"], z["treeSh"])
-            el += '<path d="%s" fill="%s"/>' % (blob_path(cx + rx * 0.18, cy + ry * 0.28, rx * 0.7, ry * 0.55, 11, rng, 0.1), z["treeSh"])
-            el += '<path d="%s" fill="%s" opacity="0.8"/>' % (blob_path(cx - rx * 0.3, cy - ry * 0.35, rx * 0.35, ry * 0.25, 9, rng, 0.1), light(z["tree"], 0.25))
-            if name == "sunny":  # a few apples
-                for a in range(4):
-                    ax, ay = cx + rng.uniform(-rx * 0.6, rx * 0.6), cy + rng.uniform(-ry * 0.4, ry * 0.5)
-                    el += circle(ax, ay, 5 * s + 1, "#e8553f", ' stroke="#b33a2a" stroke-width="2"')
-            half = rx * 1.3 + lean * 1.5
-        el += '</g>'
-        b.append(wrap(el, tx, half, W))
-
-    # hedge: bumps on a period of 48 px (960/48 = 20) so it tiles
-    d = "M0 %d " % (HEDGE_TOP + 70)
-    d += "L0 %d " % (HEDGE_TOP + 12)
-    hi = ""
-    for i in range(20):
-        x0 = i * 48
-        dy = 10 if i % 3 else 16
-        d += "Q%d %d %d %d " % (x0 + 24, HEDGE_TOP + 12 - dy * 2, x0 + 48, HEDGE_TOP + 12)
-        hi += '<path d="M%d %d Q%d %d %d %d" fill="none" stroke="%s" stroke-width="%d" stroke-linecap="round"/>' % (
-            x0 + 10, HEDGE_TOP + 8, x0 + 22, HEDGE_TOP + 12 - dy * 1.6, x0 + 36, HEDGE_TOP + 6, z["hedgeHi"], 7 if z["snow"] else 4)
-    d += "L960 %d Z" % (HEDGE_TOP + 70)
-    b.append('<path d="%s" fill="%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % (d, z["hedge"], z["hedgeSh"]))
-    b.append('<rect x="0" y="%d" width="960" height="30" fill="%s" opacity="0.6"/>' % (HEDGE_TOP + 34, z["hedgeSh"]))
-    b.append(hi)
-
-    # fence: pickets on a 32 px period (960/32 = 30)
-    fc, fs = z["fence"], z["fenceSh"]
-    b.append('<rect x="-4" y="%d" width="968" height="8" fill="%s" stroke="%s" stroke-width="2.5"/>' % (FENCE_TOP + 10, fc, fs))
-    b.append('<rect x="-4" y="%d" width="968" height="8" fill="%s" stroke="%s" stroke-width="2.5"/>' % (FENCE_TOP + 28, fc, fs))
-    pk = ""
+    defs = grad_v("sky", [(0, "#79c6ec"), (0.42, "#b6e1f2"), (0.62, "#e8f2df"), (0.78, "#fff0c4"), (1, "#ffe7ad")])
+    defs += glow("sun", "#fff2b8", 0.75)
+    defs += glow("ray", "#fffbe6", 0.35)
+    b = ['<rect width="%d" height="%d" fill="url(#sky)"/>' % (W, H)]
+    sx, sy = 590, 292
+    b.append(circle(sx, sy, 230, "url(#sun)"))
+    # soft wide rays (wedges, very light)
+    for i in range(9):
+        a = -math.pi + (i + 0.5) * math.pi / 9
+        a0, a1 = a - 0.05, a + 0.05
+        b.append('<path d="M%d %d L%s %s L%s %sZ" fill="#fffbe6" opacity="0.12"/>' % (
+            sx, sy, f1(sx + math.cos(a0) * 300), f1(sy + math.sin(a0) * 300), f1(sx + math.cos(a1) * 300), f1(sy + math.sin(a1) * 300)))
+    b.append(circle(sx, sy, 50, "#ffe58c", ' stroke="#f2cf6a" stroke-width="4"'))
+    b.append(circle(sx - 6, sy - 6, 40, "#fff3c2"))
+    for x, y, rx in [(120, 150, 80), (360, 110, 64), (800, 140, 92), (960 - 20, 210, 50), (250, 225, 46)]:
+        b.append(wrap(cloud(x, y, rx, rx * 0.4, "#fffdf6", "#f3dcd2", rng), x, rx * 1.3, W))
+    far = [(10, 2, 0.4), (6, 5, 1.3), (3, 9, 2.0)]
+    b.append('<path d="%s" fill="#b9dcc0"/>' % ridge(300, far, W, H))
+    # far oak tops along the far hill (tiny lobed bumps)
+    for i in range(24):
+        x = i * 40 + rng.uniform(0, 20)
+        y = ridge_y(x, 300, far, W) + 6
+        r = rng.uniform(12, 18)
+        b.append(wrap('<path d="%s" fill="#a3cfaa"/>' % blob_path(x, y - r * 0.6, r, r * 0.8, 8, rng, 0.1), x, r * 1.4, W))
+    mid = [(9, 1, 2.2), (7, 3, 0.2), (4, 7, 1.0)]
+    b.append('<path d="%s" fill="#8fc890"/>' % ridge(338, mid, W, H))
+    b.append(rect(0, 322, W, 30, "#ffffff", ' opacity="0.22"'))  # morning mist
+    cols = ("#5fae5c", "#468e4b", "#8acb74", "#8a6a4a")
+    for x, s in [(70, 0.82), (250, 1.0), (430, 0.74), (610, 0.95), (800, 0.86)]:
+        base = 410 + rng.uniform(-6, 6)
+        el, half = oak(x, base, s, cols, rng)
+        b.append(wrap(el, x, half, W))
+    near = [(6, 2, 0.6), (4, 5, 2.1)]
+    b.append('<path d="%s" fill="#9fd477"/>' % ridge(404, near, W, H))
+    b.append('<path d="%s" fill="#86c062" opacity="0.6"/>' % ridge(430, [(4, 3, 1.0)], W, H))
+    # winding dirt path (periodic)
+    d = "M0 470 C160 450 320 500 480 470 C640 440 800 490 960 470 L960 484 C800 504 640 454 480 484 C320 514 160 464 0 484Z"
+    b.append('<path d="%s" fill="#e8d3a2" stroke="#c9b07e" stroke-width="2.5"/>' % d)
     for i in range(30):
-        x0 = i * 32 + 6
-        pk += '<path d="M%d %d L%d %d L%d %d L%d %d L%d %dZ" fill="%s" stroke="%s" stroke-width="2.5" stroke-linejoin="round"/>' % (
-            x0, FENCE_TOP + 46, x0, FENCE_TOP + 6, x0 + 9, FENCE_TOP - 2, x0 + 18, FENCE_TOP + 6, x0 + 18, FENCE_TOP + 46, fc, fs)
-        pk += '<rect x="%d" y="%d" width="5" height="38" fill="%s"/>' % (x0 + 12, FENCE_TOP + 7, fs)
-        if z["snow"]:
-            pk += '<path d="M%d %d L%d %d L%d %d" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' % (
-                x0 + 1, FENCE_TOP + 5, x0 + 9, FENCE_TOP - 1, x0 + 17, FENCE_TOP + 5)
-    b.append(pk)
-    if z["snow"]:
-        b.append('<rect x="-4" y="%d" width="968" height="4" rx="2" fill="#ffffff"/>' % (FENCE_TOP + 9))
-        b.append('<rect x="-4" y="%d" width="968" height="4" rx="2" fill="#ffffff"/>' % (FENCE_TOP + 27))
+        x, y = rng.uniform(0, W), rng.uniform(420, 530)
+        b.append(wrap('<path d="M%s %s l3 -9 l3 8 l3 -11 l3 12" fill="none" stroke="#6faa4c" stroke-width="2.4"%s/>' % (f1(x - 6), f1(y), G), x, 8, W))
+    for i in range(16):
+        x, y = rng.uniform(0, W), rng.uniform(424, 520)
+        c = ["#ffffff", "#ffe066", "#f7b6cf"][i % 3]
+        el = "".join(circle(x + math.cos(a * 1.2566) * 3.6, y + math.sin(a * 1.2566) * 3.6, 3, c) for a in range(5))
+        el += circle(x, y, 2.2, "#e9b63a" if c != "#ffe066" else "#d9963a")
+        b.append(wrap(el, x, 8, W))
+    write("levels/hall/outside.svg", svg(W, H, "".join(b), defs))
 
-    # lawn / snow ground with a gentle wavy top on a 120 px period
-    d = "M0 540 L0 %d " % LAWN_Y
-    for i in range(8):
-        x0 = i * 120
-        d += "Q%d %d %d %d " % (x0 + 60, LAWN_Y - 6, x0 + 120, LAWN_Y)
-    d += "L960 540Z"
-    b.append('<path d="%s" fill="%s"/>' % (d, z["lawn"]))
-    b.append('<rect x="0" y="%d" width="960" height="6" fill="%s" opacity="0.7"/>' % (LAWN_Y, z["lawnSh"]))
-    # grass tufts / flowers / puddles
-    for i in range(26):
-        x, y = rng.uniform(0, W), rng.uniform(LAWN_Y + 14, 520)
-        if z["snow"]:
-            b.append(wrap('<path d="M%s %s q14 -8 28 0" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round"/>' % (f1(x - 14), f1(y), z["lawnSh"]), x, 16, W))
-        else:
-            b.append(wrap('<path d="M%s %s l4 -10 l3 9 l4 -12 l3 13" fill="none" stroke="%s" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' % (f1(x - 7), f1(y), z["lawnSh"]), x, 10, W))
-    for i in range(len(z["flowers"]) * 6):
-        x, y = rng.uniform(0, W), rng.uniform(LAWN_Y + 8, 420)
-        c = z["flowers"][i % len(z["flowers"])]
-        el = ""
-        for a in range(5):
-            ang = a * 2 * math.pi / 5
-            el += circle(x + math.cos(ang) * 4, y + math.sin(ang) * 4, 3.4, c)
-        el += circle(x, y, 2.6, "#f7b733" if c != "#ffd54a" else "#e98a2a")
-        b.append(wrap(el, x, 9, W))
-    if z["puddles"]:
-        for x, y, rx in [(140, 366, 40), (470, 372, 54), (760, 364, 34), (930, 374, 46)]:
-            el = '<ellipse cx="%d" cy="%d" rx="%d" ry="%d" fill="#8fa3b6" stroke="#5f7489" stroke-width="3"/>' % (x, y, rx, rx * 0.22)
-            el += '<ellipse cx="%d" cy="%d" rx="%d" ry="%d" fill="none" stroke="#c9d6e2" stroke-width="2" opacity="0.8"/>' % (x - rx * 0.2, y - 1, rx * 0.35, rx * 0.07)
-            b.append(wrap(el, x, rx + 3, W))
-    if z["snow"]:
-        # soft blue shadow drifts at the fence foot
-        b.append('<rect x="0" y="%d" width="960" height="10" fill="#c3d0ea" opacity="0.8"/>' % (LAWN_Y + 4))
 
-    write("levels/%s/outside.svg" % name, svg(W, H, "".join(b), defs))
+# ---------------------------------------------------------------- paint: noon drizzle, rainbow, paint silos
+def silo(x, base, w, h, col, cap, drip, ladder=True):
+    o = dark(col, 0.38)
+    el = '<g%s>' % G
+    el += rect(x - w / 2, base - h, w, h, col, ' stroke="%s" stroke-width="3"' % o)
+    el += rect(x + w * 0.16, base - h + 2, w * 0.3, h - 3, dark(col, 0.12))       # one-step shade
+    el += rect(x - w * 0.36, base - h + 6, 5, h * 0.6, light(col, 0.35), ' rx="2.5" opacity="0.8"')
+    for k in (0.33, 0.66):  # hoops
+        el += '<path d="M%s %sH%s" stroke="%s" stroke-width="2.5"/>' % (f1(x - w / 2), f1(base - h * k), f1(x + w / 2), o)
+    # dome cap
+    el += '<path d="M%s %s Q%s %s %s %s Z" fill="%s" stroke="%s" stroke-width="3"/>' % (
+        f1(x - w / 2 - 4), f1(base - h), f1(x), f1(base - h - w * 0.75), f1(x + w / 2 + 4), f1(base - h), cap, dark(cap, 0.38))
+    # paint drips from the cap rim
+    dd = "M%s %s" % (f1(x - w / 2 - 2), f1(base - h - 2))
+    for i, (dx, ln) in enumerate([(0.12, 16), (0.34, 9), (0.55, 22), (0.8, 12)]):
+        xx = x - w / 2 + w * dx
+        dd += " L%s %s Q%s %s %s %s Q%s %s %s %s" % (f1(xx - 4), f1(base - h + 2), f1(xx - 4), f1(base - h + ln + 4),
+                                                     f1(xx), f1(base - h + ln + 4), f1(xx + 4), f1(base - h + ln + 4), f1(xx + 4), f1(base - h + 2))
+    dd += " L%s %s Z" % (f1(x + w / 2 + 2), f1(base - h - 2))
+    el += '<path d="%s" fill="%s" stroke="%s" stroke-width="2"/>' % (dd, drip, dark(drip, 0.3))
+    if ladder:
+        lx = x - w / 2 + 8
+        el += '<path d="M%s %sV%sM%s %sV%s" stroke="%s" stroke-width="2"/>' % (f1(lx), f1(base - h + 26), f1(base), f1(lx + 9), f1(base - h + 26), f1(base), o)
+        for yy in range(int(base - h + 32), int(base), 10):
+            el += '<path d="M%s %dH%s" stroke="%s" stroke-width="1.8"/>' % (f1(lx), yy, f1(lx + 9), o)
+    return el + '</g>'
+
+
+def gen_paint():
+    rng = random.Random(202)
+    W, H = W_OUT, H_OUT
+    defs = grad_v("sky", [(0, "#8ea4ba"), (0.35, "#a9bccc"), (0.7, "#cbd8de"), (1, "#dfe7e4")])
+    b = ['<rect width="%d" height="%d" fill="url(#sky)"/>' % (W, H)]
+    # pastel rainbow (soft, translucent)
+    bands = ["#f2a1a8", "#f4c7a0", "#f3e494", "#ade0a2", "#9ccbee", "#bba8e2"]
+    for i, c in enumerate(bands):
+        r = 330 - i * 13
+        b.append('<path d="M%d 440 A%d %d 0 0 1 %d 440" fill="none" stroke="%s" stroke-width="13.5" opacity="0.62"/>' % (480 - r, r, r, 480 + r, c))
+    # a soft cloud blanket across the top (periodic bumps) + loose clouds
+    d = "M0 0 L0 74 "
+    for i in range(12):
+        x0 = i * 80
+        d += "Q%d %d %d 74 " % (x0 + 40, 108 if i % 2 else 96, x0 + 80)
+    d += "L960 0Z"
+    b.append('<path d="%s" fill="#8796a8"/>' % d)
+    b.append('<path d="%s" fill="#97a5b5" transform="translate(0 -12)"/>' % d)
+    for x, y, rx in [(160, 150, 74), (560, 120, 60), (850, 168, 84)]:
+        b.append(wrap(cloud(x, y, rx, rx * 0.42, "#e9eef2", "#b9c4cf", rng, 0.95), x, rx * 1.3, W))
+    far = [(8, 2, 1.0), (5, 5, 0.4)]
+    b.append('<path d="%s" fill="#a9c9a6"/>' % ridge(332, far, W, H))
+    silos = [(90, 76, 150, "#5fb8ae", "#e9e3cf", "#f2a7bf"), (180, 60, 112, "#b39ad6", "#f3dc7a", "#7fb6e0"),
+             (350, 84, 170, "#f2d36b", "#7fb6e0", "#b39ad6"), (445, 58, 120, "#7fb6e0", "#f2a7bf", "#9fd69a"),
+             (640, 80, 160, "#f2a7bf", "#9fd69a", "#5fb8ae"), (735, 62, 116, "#9fd69a", "#b39ad6", "#f2d36b"),
+             (885, 70, 138, "#e9e3cf", "#5fb8ae", "#f2a7bf")]
+    # little catwalk bridges between silo pairs
+    for (x0, w0, h0, *_), (x1, w1, h1, *__) in [(silos[0], silos[1]), (silos[2], silos[3]), (silos[4], silos[5])]:
+        yb = 372 - min(h0, h1) + 24
+        b.append('<rect x="%s" y="%s" width="%s" height="7" fill="#8f9fa8" stroke="#61727b" stroke-width="2.5"/>' % (f1(x0), f1(yb), f1(x1 - x0)))
+        for xx in range(int(x0 + 10), int(x1), 10):
+            b.append('<path d="M%d %sv-10" stroke="#61727b" stroke-width="1.8"/>' % (xx, f1(yb)))
+        b.append('<path d="M%s %sH%s" stroke="#61727b" stroke-width="2"/>' % (f1(x0), f1(yb - 10), f1(x1)))
+    for x, w, h, col, cap, drip in silos:
+        b.append(wrap(silo(x, 372, w, h, col, cap, drip), x, w / 2 + 6, W))
+    near = [(5, 2, 2.0), (3, 6, 0.8)]
+    b.append('<path d="%s" fill="#93c47e"/>' % ridge(374, near, W, H))
+    b.append('<path d="%s" fill="#80b56d"/>' % ridge(420, [(5, 3, 0.3), (3, 7, 1.7)], W, H))
+    # puddles with sky reflections
+    for x, y, rx in [(130, 444, 46), (420, 470, 60), (700, 440, 40), (905, 476, 52)]:
+        el = '<ellipse cx="%d" cy="%d" rx="%d" ry="%s" fill="#b8c9d6" stroke="#8399ab" stroke-width="2.5"/>' % (x, y, rx, f1(rx * 0.2))
+        el += '<ellipse cx="%s" cy="%d" rx="%s" ry="%s" fill="none" stroke="#e8f0f5" stroke-width="2" opacity="0.8"/>' % (f1(x - rx * 0.2), y - 1, f1(rx * 0.36), f1(rx * 0.06))
+        b.append(wrap(el, x, rx + 3, W))
+    for i in range(28):
+        x, y = rng.uniform(0, W), rng.uniform(392, 530)
+        b.append(wrap('<path d="M%s %s l3 -9 l3 8 l3 -11 l3 12" fill="none" stroke="#5f9a52" stroke-width="2.4"%s/>' % (f1(x - 6), f1(y), G), x, 8, W))
+    for i in range(14):  # paint-dot flowers
+        x, y = rng.uniform(0, W), rng.uniform(396, 520)
+        c = ["#f2a7bf", "#f3dc7a", "#b39ad6", "#ffffff"][i % 4]
+        b.append(wrap(circle(x, y, 4.5, c, ' stroke="%s" stroke-width="1.6"' % dark(c, 0.3)) + circle(x - 1.3, y - 1.3, 1.4, "#ffffff"), x, 7, W))
+    write("levels/paint/outside.svg", svg(W, H, "".join(b), defs))
+
+
+# ---------------------------------------------------------------- garden: sunset, gear trees, windmills
+def gear_tree(x, base, s, col, trunk, rng, teeth=10, rot=0.2):
+    o = dark(col, 0.38)
+    el = '<g%s>' % G
+    th = 64 * s
+    el += rect(x - 6 * s, base - th, 12 * s, th, trunk, ' stroke="%s" stroke-width="3"' % dark(trunk, 0.38))
+    R = 40 * s
+    cy = base - th - R + 6 * s
+    el += '<path d="%s" fill="%s" stroke="%s" stroke-width="3"/>' % (gear_path(x, cy, R, teeth, 9 * s, rot), col, o)
+    el += circle(x + R * 0.15, cy + R * 0.18, R * 0.72, dark(col, 0.14))
+    el += circle(x, cy, R * 0.62, light(col, 0.12), ' stroke="%s" stroke-width="2.5"' % o)
+    el += circle(x, cy, R * 0.2, dark(col, 0.25), ' stroke="%s" stroke-width="2.5"' % o)
+    el += '<path d="M%s %s a%s %s 0 0 1 %s %s" fill="none" stroke="%s" stroke-width="3" opacity="0.8"/>' % (
+        f1(x - R * 0.45), f1(cy - R * 0.1), f1(R * 0.45), f1(R * 0.45), f1(R * 0.3), f1(-R * 0.35), light(col, 0.45))
+    # a small companion gear meshing on one side
+    r2 = R * 0.45
+    side = 1 if rng.random() < 0.5 else -1
+    gx, gy = x + side * (R + r2 + 4 * s), cy + R * 0.55
+    el += '<path d="%s" fill="%s" stroke="%s" stroke-width="2.5"/>' % (gear_path(gx, gy, r2, 7, 6 * s, rot + 0.3), light(col, 0.18), o)
+    el += circle(gx, gy, r2 * 0.35, dark(col, 0.2))
+    return el + '</g>', R + 2 * r2 + 16 * s
+
+
+def windmill(x, base, s, body, roof, sail, ang):
+    o = dark(body, 0.4)
+    el = '<g%s>' % G
+    h, wb, wt = 120 * s, 46 * s, 26 * s
+    el += '<path d="M%s %s L%s %s L%s %s L%s %sZ" fill="%s" stroke="%s" stroke-width="3"/>' % (
+        f1(x - wb / 2), f1(base), f1(x - wt / 2), f1(base - h), f1(x + wt / 2), f1(base - h), f1(x + wb / 2), f1(base), body, o)
+    el += '<path d="M%s %s L%s %s L%s %s L%s %sZ" fill="%s"/>' % (
+        f1(x + wb * 0.1), f1(base - 2), f1(x + wt * 0.12), f1(base - h + 2), f1(x + wt / 2 - 2), f1(base - h + 2), f1(x + wb / 2 - 2), f1(base - 2), dark(body, 0.12))
+    el += '<path d="M%s %s Q%s %s %s %s Z" fill="%s" stroke="%s" stroke-width="3"/>' % (
+        f1(x - wt / 2 - 5), f1(base - h), f1(x), f1(base - h - 34 * s), f1(x + wt / 2 + 5), f1(base - h), roof, dark(roof, 0.38))
+    el += '<path d="M%s %s v-%s a%s %s 0 0 1 %s 0 v%sZ" fill="%s" stroke="%s" stroke-width="2.5"/>' % (
+        f1(x - 7 * s), f1(base), f1(18 * s), f1(7 * s), f1(7 * s), f1(14 * s), f1(18 * s), dark(body, 0.35), o)
+    el += circle(x, base - h * 0.55, 6 * s, "#fbe7a0", ' stroke="%s" stroke-width="2.5"' % o)   # round window
+    hx_, hy = x, base - h - 4 * s
+    for i in range(4):
+        a = ang + i * math.pi / 2
+        L = 78 * s
+        ca, sa = math.cos(a), math.sin(a)
+        px, py = -sa, ca
+        p1 = (hx_ + ca * 12 * s, hy + sa * 12 * s)
+        p2 = (hx_ + ca * L, hy + sa * L)
+        wdt = 15 * s
+        poly = [p1, p2, (p2[0] + px * wdt, p2[1] + py * wdt), (p1[0] + px * wdt * 0.7, p1[1] + py * wdt * 0.7)]
+        el += '<path d="M%s %s L%s %s" stroke="%s" stroke-width="%s"/>' % (f1(hx_), f1(hy), f1(p2[0]), f1(p2[1]), dark(sail, 0.5), f1(4 * s))
+        el += '<path d="M%s Z" fill="%s" stroke="%s" stroke-width="2.5"/>' % (" L".join("%s %s" % (f1(a_), f1(b_)) for a_, b_ in poly), sail, dark(sail, 0.4))
+        for t in (0.4, 0.65, 0.9):  # lattice
+            qx, qy = hx_ + ca * L * t, hy + sa * L * t
+            el += '<path d="M%s %s l%s %s" stroke="%s" stroke-width="1.6"/>' % (f1(qx), f1(qy), f1(px * wdt), f1(py * wdt), dark(sail, 0.3))
+    el += circle(hx_, hy, 7 * s, "#d9b65a", ' stroke="#9a7a32" stroke-width="2.5"')
+    return el + '</g>', 82 * s
+
+
+def gen_garden():
+    rng = random.Random(303)
+    W, H = W_OUT, H_OUT
+    defs = grad_v("sky", [(0, "#7468b3"), (0.3, "#b77fb8"), (0.55, "#e9a3b4"), (0.78, "#f7cfa4"), (1, "#fbe2b0")])
+    defs += glow("sun", "#ffe6a6", 0.7)
+    b = ['<rect width="%d" height="%d" fill="url(#sky)"/>' % (W, H)]
+    for i in range(14):  # first evening stars high up
+        x, y = rng.uniform(0, W), rng.uniform(12, 90)
+        b.append(wrap(circle(x, y, rng.choice([1.2, 1.6]), "#fff4dc", ' opacity="0.7"'), x, 2, W))
+    sx, sy = 330, 318
+    b.append(circle(sx, sy, 210, "url(#sun)"))
+    b.append(circle(sx, sy, 58, "#ffe39a", ' stroke="#f4c97a" stroke-width="4"'))
+    b.append(circle(sx - 8, sy - 8, 46, "#fff1c4"))
+    for x, y, rx in [(120, 196, 110), (520, 160, 90), (790, 210, 120)]:  # long thin sunset clouds
+        b.append(wrap(cloud(x, y, rx, rx * 0.2, "#f9c4c4", "#c995b9", rng, 0.9), x, rx * 1.2, W))
+    far = [(9, 2, 0.5), (5, 4, 2.0), (3, 9, 0.9)]
+    b.append('<path d="%s" fill="#a98bb6"/>' % ridge(318, far, W, H))
+    # windmills on the far hill
+    for x, s, ang in [(140, 0.78, 0.3), (600, 0.92, 0.9), (820, 0.66, 0.1)]:
+        base = ridge_y(x, 318, far, W) + 22
+        el, half = windmill(x, base, s, "#f1e1cc", "#8e7fbf", "#fbf4e6", ang)
+        b.append(wrap(el, x, half, W))
+    mid = [(7, 3, 1.4), (4, 5, 0.2)]
+    b.append('<path d="%s" fill="#97a576"/>' % ridge(352, mid, W, H))
+    trees = [(60, 0.8, "#5aa38b"), (250, 1.0, "#c9b153"), (430, 0.75, "#62a7b9"), (700, 0.95, "#5aa38b"), (900, 0.7, "#b98fc9")]
+    for x, s, col in trees:
+        base = 410 + rng.uniform(-4, 4)
+        el, half = gear_tree(x, base, s, col, "#8a6a52", rng, teeth=9 + int(s * 4), rot=rng.uniform(0, 1))
+        b.append(wrap(el, x, half, W))
+    near = [(5, 2, 0.7), (3, 6, 2.2)]
+    b.append('<path d="%s" fill="#86a668"/>' % ridge(408, near, W, H))
+    # flower beds (periodic stripes of round blooms) and little round topiaries
+    for row, (y, cols) in enumerate([(440, ["#f6d6e6", "#f3e08a"]), (474, ["#c9b6ee", "#ffffff"]), (506, ["#f6d6e6", "#f3e08a"])]):
+        b.append('<rect x="0" y="%d" width="960" height="14" rx="7" fill="#6f8f57"/>' % (y - 4))
+        for i in range(32):
+            x = i * 30 + (15 if row % 2 else 0) + 8
+            c = cols[i % 2]
+            b.append(wrap(circle(x, y, 5.5, c, ' stroke="%s" stroke-width="1.8"' % dark(c, 0.35)) + circle(x, y, 1.8, "#e9b63a"), x, 8, W))
+    write("levels/garden/outside.svg", svg(W, H, "".join(b), defs))
+
+
+# ---------------------------------------------------------------- dock: night, moon, snow, sleepy train yard
+def snow_pine(x, base, s, rng):
+    el = '<g%s>' % G
+    el += rect(x - 4 * s, base - 16 * s, 8 * s, 18 * s, "#4a3a48")
+    for j in range(3):
+        yb = base - 12 * s - j * 26 * s
+        wj = 34 * s * (1 - j * 0.24)
+        el += '<path d="M%s %sL%s %sL%s %sZ" fill="#2f5d66" stroke="#244852" stroke-width="2.5"/>' % (
+            f1(x - wj), f1(yb), f1(x), f1(yb - 40 * s), f1(x + wj), f1(yb), )
+        el += '<path d="M%s %s Q%s %s %s %s Q%s %s %s %s" fill="none" stroke="#eef4fd" stroke-width="%s"/>' % (
+            f1(x - wj + 3), f1(yb - 1), f1(x - wj / 2), f1(yb + 3), f1(x), f1(yb - 2), f1(x + wj / 2), f1(yb + 3), f1(x + wj - 3), f1(yb - 1), f1(4 * s))
+    el += '<path d="M%s %sL%s %sL%s %sZ" fill="#eef4fd"/>' % (f1(x - 6 * s), f1(base - 92 * s), f1(x), f1(base - 104 * s), f1(x + 6 * s), f1(base - 92 * s))
+    return el + '</g>'
+
+
+def boxcar(x, base, w, col):
+    o = dark(col, 0.4)
+    h = 46
+    el = '<g%s>' % G
+    el += rect(x - w / 2, base - h - 10, w, h, col, ' rx="5" stroke="%s" stroke-width="3"' % o)
+    el += rect(x + w * 0.2, base - h - 8, w * 0.28, h - 4, dark(col, 0.12))
+    el += rect(x - w * 0.18, base - h - 2, w * 0.36, h - 16, dark(col, 0.18), ' rx="2" stroke="%s" stroke-width="2"' % o)
+    el += '<path d="M%s %s l%s %s M%s %s l%s %s" stroke="%s" stroke-width="2"/>' % (
+        f1(x - w * 0.18), f1(base - h - 2), f1(w * 0.36), f1(h - 16), f1(x + w * 0.18), f1(base - h - 2), f1(-w * 0.36), f1(h - 16), o)
+    el += rect(x - w / 2 - 3, base - h - 16, w + 6, 9, "#f4f8ff", ' rx="4.5"')  # snow on the roof
+    for wx in (x - w * 0.3, x + w * 0.3):
+        el += circle(wx, base - 7, 8, "#3c4558", ' stroke="#262d3c" stroke-width="2.5"') + circle(wx, base - 7, 2.5, "#9aa6bf")
+    return el + '</g>'
+
+
+def loco(x, base):
+    body, cab = "#4f86c0", "#3f6fa6"
+    o = dark(body, 0.4)
+    el = '<g%s>' % G
+    # boiler (round nose at the right, facing right)
+    el += '<path d="M%s %s H%s A26 26 0 0 1 %s %s H%sZ" fill="%s" stroke="%s" stroke-width="3"/>' % (
+        f1(x - 30), f1(base - 66), f1(x + 46), f1(x + 46), f1(base - 14), f1(x - 30), body, o)
+    el += rect(x - 30, base - 40, 80, 24, dark(body, 0.12))
+    el += '<path d="M%s %sH%s" stroke="%s" stroke-width="4"/>' % (f1(x - 28), f1(base - 52), f1(x + 54), "#d9b65a")
+    # cab
+    el += rect(x - 78, base - 92, 52, 80, cab, ' rx="6" stroke="%s" stroke-width="3"' % dark(cab, 0.4))
+    el += rect(x - 68, base - 82, 30, 24, "#ffd77a", ' rx="4" stroke="%s" stroke-width="2.5"' % dark(cab, 0.4))  # warm cab light
+    el += rect(x - 84, base - 100, 64, 12, "#f4f8ff", ' rx="6"')
+    # chimney with a snow cap and a tiny sleepy puff
+    el += rect(x + 14, base - 90, 16, 26, "#3a4458", ' stroke="#262d3c" stroke-width="2.5"')
+    el += rect(x + 10, base - 96, 24, 9, "#f4f8ff", ' rx="4.5"')
+    el += circle(x + 32, base - 112, 7, "#dde6f4", ' opacity="0.7"') + circle(x + 44, base - 124, 9, "#dde6f4", ' opacity="0.55"')
+    # face on the front: closed sleepy eyes, small smile, rosy cheek
+    fx, fy = x + 58, base - 42
+    el += circle(fx, fy, 19, "#dfe7f2", ' stroke="%s" stroke-width="2.5"' % o)
+    el += '<path d="M%s %s q4 3 8 0 M%s %s q4 3 8 0" fill="none" stroke="#3a4458" stroke-width="2.4"/>' % (f1(fx - 11), f1(fy - 5), f1(fx + 2), f1(fy - 5))
+    el += '<path d="M%s %s q4 4 8 0" fill="none" stroke="#3a4458" stroke-width="2.2"/>' % (f1(fx - 4), f1(fy + 6))
+    el += circle(fx + 11, fy + 3, 3.4, "#f2a9b8", ' opacity="0.85"')
+    # cow-catcher + wheels
+    el += '<path d="M%s %s L%s %s L%s %sZ" fill="#8b97ad" stroke="#5a6478" stroke-width="2.5"/>' % (f1(x + 60), f1(base - 16), f1(x + 82), f1(base - 2), f1(x + 60), f1(base - 2))
+    for wx, r in [(x - 60, 11), (x - 10, 13), (x + 26, 13)]:
+        el += circle(wx, base - r + 2, r, "#3c4558", ' stroke="#262d3c" stroke-width="2.5"') + circle(wx, base - r + 2, 3, "#d9b65a")
+    el += '<path d="M%s %sH%s" stroke="#9aa6bf" stroke-width="3"/>' % (f1(x - 10), f1(base - 11), f1(x + 26))
+    return el + '</g>'
+
+
+def gen_dock():
+    rng = random.Random(404)
+    W, H = W_OUT, H_OUT
+    defs = grad_v("sky", [(0, "#101a44"), (0.45, "#203070"), (0.75, "#34478a"), (1, "#45599a")])
+    defs += glow("moong", "#fff2c8", 0.42) + glow("lamp", "#ffd77a", 0.7)
+    b = ['<rect width="%d" height="%d" fill="url(#sky)"/>' % (W, H)]
+    for i in range(80):
+        x, y = rng.uniform(0, W), rng.uniform(8, 290)
+        r = rng.choice([1, 1, 1.3, 1.8])
+        b.append(wrap(circle(x, y, r, "#fff6dc", ' opacity="%.2f"' % rng.uniform(0.45, 0.95)), x, r, W))
+    for i in range(7):
+        x, y = rng.uniform(30, W - 30), rng.uniform(30, 250)
+        b.append('<path d="M%s %sq1 4 5 5q-4 1 -5 5q-1 -4 -5 -5q4 -1 5 -5z" fill="#fff6dc" opacity="0.85"/>' % (f1(x), f1(y - 5)))
+    mx, my = 700, 150
+    b.append(circle(mx, my, 130, "url(#moong)"))
+    b.append(circle(mx, my, 40, "#fff1c2", ' stroke="#e6d39a" stroke-width="3"'))
+    for dx, dy, r in [(12, -10, 7), (-13, 9, 5.5), (6, 17, 4), (-6, -18, 3.5)]:
+        b.append(circle(mx + dx, my + dy, r, "#f0dfa6"))
+    b.append(circle(mx - 15, my - 13, 10, "#fffbe8", ' opacity="0.6"'))
+    for x, y, rx in [(160, 200, 70), (430, 150, 54), (880, 230, 66)]:
+        b.append(wrap(cloud(x, y, rx, rx * 0.32, "#3d5091", "#2f3f78", rng, 0.8), x, rx * 1.3, W))
+    far = [(12, 2, 0.8), (7, 3, 2.4), (3, 8, 0.4)]
+    b.append('<path d="%s" fill="#b6c5e3"/>' % ridge(286, far, W, H))
+    for i in range(10):
+        x = i * 96 + rng.uniform(0, 40)
+        b.append(wrap(snow_pine(x, ridge_y(x, 286, far, W) + 14, rng.uniform(0.45, 0.6), rng), x, 24, W))
+    mid = [(8, 2, 2.6), (5, 5, 1.1)]
+    b.append('<path d="%s" fill="#d5e0f2"/>' % ridge(312, mid, W, H))
+    b.append('<path d="%s" fill="#c3d0ea" opacity="0.8"/>' % ridge(324, [(4, 4, 0.2)], W, H))
+    # the train yard is lifted 40 px so it shows above the window sill (openings end at y 390)
+    b.append(rect(0, 470, W, 70, "#e6eef9"))
+    b.append('<g transform="translate(0 -40)">')
+    # station shed with warm windows
+    sx = 160
+    el = '<g%s>' % G
+    el += rect(sx - 70, 318, 140, 60, "#7a6a8e", ' stroke="#54496a" stroke-width="3"')
+    el += '<path d="M%d 320 L%d 292 L%d 292 L%d 320Z" fill="#f4f8ff" stroke="#b8c6e0" stroke-width="3"/>' % (sx - 82, sx - 60, sx + 60, sx + 82)
+    for wx in (sx - 48, sx - 14, sx + 20):
+        el += circle(wx + 11, 344, 20, "url(#lamp)") + rect(wx, 334, 22, 20, "#ffd77a", ' rx="3" stroke="#54496a" stroke-width="2.5"')
+    el += rect(sx + 48, 332, 14, 46, "#54496a", ' rx="2"')
+    el += '</g>'
+    b.append(el)
+    # ground snow
+    b.append('<path d="%s" fill="#e6eef9"/>' % ridge(376, [(3, 3, 0.4), (2, 7, 1.2)], W, H))
+    # two tracks (ties on a 24 px period, rails full width)
+    for ty in (410, 470):
+        ties = "".join('<rect x="%d" y="%d" width="12" height="9" rx="2" fill="#8b7a8e"/>' % (i * 24 + 6, ty - 2) for i in range(40))
+        b.append(ties)
+        b.append(rect(0, ty - 1, W, 4, "#9aa6bf") + rect(0, ty + 5, W, 4, "#9aa6bf"))
+        b.append(rect(0, ty + 9, W, 5, "#c7d3ea", ' opacity="0.8"'))
+    # sleepy train on the back track + a parked car on the front track
+    b.append(loco(470, 412))
+    b.append(boxcar(340, 412, 92, "#8a6fa8"))
+    b.append(boxcar(232, 412, 92, "#5c9f97"))
+    b.append(boxcar(820, 472, 104, "#c9a855"))
+    # lamp posts with a warm halo (periodic)
+    for lx in (60, 600, 940):
+        el = circle(lx, 330, 34, "url(#lamp)")
+        el += rect(lx - 3, 334, 6, 64, "#3a4458")
+        el += circle(lx, 330, 8, "#ffe39a", ' stroke="#3a4458" stroke-width="3"')
+        el += rect(lx - 9, 318, 18, 6, "#f4f8ff", ' rx="3"')
+        b.append(wrap(el, lx, 36, W))
+    for i in range(24):  # soft snow mounds
+        x, y = rng.uniform(0, W), rng.uniform(430, 530)
+        if 404 < y < 418 or 464 < y < 480:
+            continue
+        b.append(wrap('<path d="M%s %s q14 -8 28 0" fill="none" stroke="#c3d0ea" stroke-width="3" stroke-linecap="round"/>' % (f1(x - 14), f1(y)), x, 16, W))
+    b.append('</g>')
+    write("levels/dock/outside.svg", svg(W, H, "".join(b), defs))
 
 
 # ---------------------------------------------------------------- wall
-WALL_W = 1200
-# window geometry (per 600 px half-tile), shared with the report
-WIN_OPEN = [(110, 490), (710, 1090)]
+WALL_W, WALL_H = 1200, 540
+# Window openings (transparent) and fan housings in the 1200-wide tile.
+# The old kitchen windows (110-490 / 710-1090) would cover the required fan centres
+# (150 / 750), so the windows sit centred between the fans: 300-600 and 900-1200.
+WIN_OPEN = [(300, 600), (900, 1200)]
 WIN_Y = (120, 390)
 FRAME = 16
+CURTAIN_PIVOTS = [p for x0, x1 in WIN_OPEN for p in (x0 - 12, x1 + 12)]   # left, right, left, right; y = 98
+FANS = [(150, 300), (750, 300)]
+FAN_R = 54
+LAMPS = [(150, 228), (750, 228)]
+PANEL = "#e4efe2"     # pale mint-cream
+PANEL_B = "#dbe8dc"
+SEAM = "#b9cec3"
+RIVET = "#b0c6bb"
+TEAL = "#5aa69c"
+TEALO = "#3f7f77"
+STEEL = "#9fb2b4"
+STEELO = "#687f83"
 
 
-def herb_pot(x, base, kind, rng):
-    """A little herb pot standing on a sill at bottom y = base. Muted greens so they never read as collectible acorns."""
-    pot_cols = ["#e9e4d8", "#d77d5f", "#9db4c8", "#e6c86e"]
-    pc = pot_cols[kind % 4]
-    po = dark(pc, 0.35)
-    g = '<g stroke-linejoin="round" stroke-linecap="round">'
-    acorn = "#7d9a6a"
-    acorno = "#56704a"
-    # plant
-    if kind % 3 == 0:  # bushy (round acorns)
-        for i in range(7):
-            lx = x + rng.uniform(-16, 16)
-            ly = base - 30 - rng.uniform(4, 22)
-            g += '<ellipse cx="%s" cy="%s" rx="8" ry="6" fill="%s" stroke="%s" stroke-width="2.5" transform="rotate(%d %s %s)"/>' % (
-                f1(lx), f1(ly), acorn, acorno, rng.randint(-40, 40), f1(lx), f1(ly))
-    elif kind % 3 == 1:  # spiky chives
-        for i in range(8):
-            a = -1.2 + i * 0.34
-            g += '<path d="M%s %s q%s %s %s %s" fill="none" stroke="%s" stroke-width="3.5"/>' % (
-                f1(x), f1(base - 26), f1(math.sin(a) * 8), -18, f1(math.sin(a) * 20), f1(-34 + abs(a) * 6), acorno)
-    else:  # sprigs
-        for sx in (-8, 0, 9):
-            g += '<path d="M%s %s v-30" stroke="%s" stroke-width="2.5"/>' % (f1(x + sx), f1(base - 26), acorno)
-            for j in range(3):
-                yy = base - 34 - j * 8
-                g += '<ellipse cx="%s" cy="%s" rx="5" ry="3" fill="%s" stroke="%s" stroke-width="1.8"/>' % (f1(x + sx - 4), f1(yy), acorn, acorno)
-                g += '<ellipse cx="%s" cy="%s" rx="5" ry="3" fill="%s" stroke="%s" stroke-width="1.8"/>' % (f1(x + sx + 4), f1(yy - 3), acorn, acorno)
-    # pot (tapered) + rim + shade
-    g += '<path d="M%s %s L%s %s L%s %s L%s %sZ" fill="%s" stroke="%s" stroke-width="3"/>' % (
-        f1(x - 15), f1(base - 24), f1(x + 15), f1(base - 24), f1(x + 11), f1(base), f1(x - 11), f1(base), pc, po)
-    g += '<path d="M%s %s L%s %s L%s %s L%s %sZ" fill="%s"/>' % (
-        f1(x + 4), f1(base - 22), f1(x + 13), f1(base - 22), f1(x + 10), f1(base - 2), f1(x + 2), f1(base - 2), dark(pc, 0.12))
-    g += '<rect x="%s" y="%s" width="36" height="8" rx="3" fill="%s" stroke="%s" stroke-width="3"/>' % (f1(x - 18), f1(base - 30), light(pc, 0.12), po)
-    g += '</g>'
-    return g
-
-
-def jar(x, base, w, h, glass, lid, fill_col, fill_h):
-    o = dark(glass, 0.45)
-    g = '<g stroke-linejoin="round">'
-    g += '<rect x="%s" y="%s" width="%s" height="%s" rx="5" fill="%s" stroke="%s" stroke-width="3"/>' % (f1(x - w / 2), f1(base - h), f1(w), f1(h), glass, o)
-    g += '<rect x="%s" y="%s" width="%s" height="%s" rx="3" fill="%s"/>' % (f1(x - w / 2 + 3), f1(base - fill_h), f1(w - 6), f1(fill_h - 3), fill_col)
-    g += '<rect x="%s" y="%s" width="4" height="%s" rx="2" fill="#ffffff" opacity="0.6"/>' % (f1(x - w / 2 + 5), f1(base - h + 7), f1(h * 0.45))
-    g += '<rect x="%s" y="%s" width="%s" height="8" rx="2" fill="%s" stroke="%s" stroke-width="3"/>' % (f1(x - w / 2 - 2), f1(base - h - 6), f1(w + 4), lid, dark(lid, 0.35))
-    g += '</g>'
-    return g
+def rivets(x0, x1, y, step, W):
+    out = ""
+    x = x0
+    while x <= x1:
+        out += circle(x, y, 2.6, RIVET) + circle(x - 0.8, y - 0.8, 1, "#f4f9f4")
+        x += step
+    return out
 
 
 def gen_wall():
-    rng = random.Random(1207)
-    W, H = WALL_W, 540
-    paper = "#e8d7a2"       # muted butter
-    stripe = "#e1cd92"
-    motif = "#b9c08e"       # sage sprig
-    motif2 = "#d9b98a"
-    wood = "#b98a55"
-    woodo = "#7e5a34"
-    woodh = "#d4a873"
-    defs = (
-        '<pattern id="paper" x="0" y="0" width="60" height="60" patternUnits="userSpaceOnUse">'
-        '<rect width="60" height="60" fill="%s"/>'
-        '<rect x="0" y="0" width="18" height="60" fill="%s"/>'
-        '<path d="M39 14 q3 -6 0 -10 q-3 4 0 10z M39 14 q6 -2 8 -7 q-6 0 -8 7z M39 14 q-6 -2 -8 -7 q6 0 8 7z" fill="%s"/>'
-        '<circle cx="39" cy="46" r="2.2" fill="%s"/>'
-        '<circle cx="9" cy="30" r="1.6" fill="%s"/>'
-        '</pattern>' % (paper, stripe, motif, motif2, motif2)
-        + '<linearGradient id="wallshade" x1="0" y1="0" x2="0" y2="1">'
-          '<stop offset="0" stop-color="#5a3a20" stop-opacity="0.16"/>'
-          '<stop offset="0.25" stop-color="#5a3a20" stop-opacity="0"/>'
-          '<stop offset="0.8" stop-color="#5a3a20" stop-opacity="0"/>'
-          '<stop offset="1" stop-color="#5a3a20" stop-opacity="0.12"/></linearGradient>'
-        + '<linearGradient id="copper" x1="0" y1="0" x2="0" y2="1">'
-          '<stop offset="0" stop-color="#f0b07a"/><stop offset="0.45" stop-color="#c97a45"/>'
-          '<stop offset="1" stop-color="#94512b"/></linearGradient>'
-        + '<pattern id="tiles" x="0" y="0" width="30" height="20" patternUnits="userSpaceOnUse">'
-          '<rect width="30" height="20" fill="#cbd4b8"/>'
-          '<rect x="1.5" y="1.5" width="27" height="17" rx="2" fill="#e6ead9"/>'
-          '<rect x="3" y="3" width="10" height="3" rx="1.5" fill="#ffffff" opacity="0.6"/>'
-          '</pattern>'
-    )
+    W, H = WALL_W, WALL_H
+    defs = ('<linearGradient id="wallshade" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0" stop-color="#2c4a48" stop-opacity="0.13"/><stop offset="0.22" stop-color="#2c4a48" stop-opacity="0"/>'
+            '<stop offset="0.82" stop-color="#2c4a48" stop-opacity="0"/><stop offset="1" stop-color="#2c4a48" stop-opacity="0.1"/>'
+            '</linearGradient>'
+            + '<radialGradient id="hole" cx="0.5" cy="0.45" r="0.55"><stop offset="0" stop-color="#1f2a30"/>'
+              '<stop offset="0.75" stop-color="#2c3a41"/><stop offset="1" stop-color="#3b4b52"/></radialGradient>'
+            + '<pattern id="hz" x="0" y="0" width="24" height="12" patternUnits="userSpaceOnUse">'
+              '<rect width="24" height="12" fill="#f2cf4a"/><path d="M0 12 L12 0 H24 L12 12Z" fill="#3b4548"/></pattern>'
+            + '<pattern id="hz2" x="0" y="0" width="30" height="12" patternUnits="userSpaceOnUse">'
+              '<rect width="30" height="12" fill="#e6cd6a"/><path d="M0 12 L12 0 H27 L15 12Z" fill="#6b7a7b"/></pattern>'
+            + '<pattern id="truss" x="0" y="0" width="60" height="34" patternUnits="userSpaceOnUse">'
+              '<rect width="60" height="34" fill="#a9c4bf"/><path d="M0 30 L30 4 L60 30" fill="none" stroke="#93b1ab" stroke-width="5"/>'
+              '<rect y="0" width="60" height="5" fill="#93b1ab"/><rect y="28" width="60" height="6" fill="#93b1ab"/></pattern>')
     b = []
-    # wall shape = full rect minus the window openings (evenodd => holes stay transparent)
     holes = "".join("M%d %dH%dV%dH%dZ" % (x0, WIN_Y[0], x1, WIN_Y[1], x0) for x0, x1 in WIN_OPEN)
     wall_d = "M0 0H%dV%dH0Z" % (W, H) + holes
-    b.append('<path d="%s" fill="url(#paper)" fill-rule="evenodd"/>' % wall_d)
+    b.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % (wall_d, PANEL))
+    # alternate panels a touch darker (period 600, seams at x 250 / 850 and hidden under the frames at 0/600)
+    for (px0, px1), (x0, x1) in zip([(250, 600), (850, 1200)], WIN_OPEN):
+        hole = "M%d %dH%dV%dH%dZ" % (x0, WIN_Y[0], x1, WIN_Y[1], x0)
+        b.append('<path d="M%d 104H%dV420H%dZ%s" fill="%s" fill-rule="evenodd"/>' % (px0, px1, px0, hole, PANEL_B))
+    # ceiling truss band (y 0-34) and the header band (y 46-104)
+    b.append('<rect x="0" y="0" width="%d" height="34" fill="url(#truss)"/>' % W)
+    b.append(rect(0, 46, W, 58, "#d3e3d8"))
+    b.append('<path d="M0 104H%d M0 420H%d M250 104V420 M850 104V420" stroke="%s" stroke-width="3"/>' % (W, W, SEAM))
+    b.append('<path d="M0 105.5H%d M0 421.5H%d M251.5 106V420 M851.5 106V420" stroke="#f6fbf6" stroke-width="1.5"/>' % (W, W))
+    for y in (110, 414):
+        b.append(rivets(15, W - 15, y, 30, W))
+    for x in (244, 256, 844, 856):
+        for y in range(140, 400, 40):
+            b.append(circle(x, y, 2.4, RIVET))
+    # lower dado (y 420-540): a darker mint kick panel with a soft hazard band
+    b.append(rect(0, 424, W, 116, "#c6dbd0"))
+    b.append(rect(0, 438, W, 12, "#9fcabd"))
+    b.append(rect(0, 440, W, 3, "#c9e6dc"))
+    b.append('<path d="M0 438H%d M0 450H%d" stroke="#6fa597" stroke-width="2"/>' % (W, W))
+    b.append(rivets(15, W - 15, 444, 60, W))
+    b.append(rect(0, 452, W, 6, "#b3cbc0"))
+    # vertical drain pipes in the dado only (keeps the play band calm)
+    for px in (40, 640):
+        b.append('<rect x="%d" y="452" width="14" height="88" fill="%s" stroke="%s" stroke-width="3"/>' % (px, "#8ccbbd", "#5c9a8c"))
+        b.append(rect(px + 3, 452, 3, 88, "#c4ece2"))
     b.append('<path d="%s" fill="url(#wallshade)" fill-rule="evenodd"/>' % wall_d)
 
-    # backsplash tiles behind the counter (y 432-540) with a wooden trim rail
-    b.append('<rect x="0" y="432" width="%d" height="108" fill="url(#tiles)"/>' % W)
-    b.append('<rect x="-4" y="424" width="%d" height="10" fill="%s" stroke="%s" stroke-width="3"/>' % (W + 8, woodh, woodo))
+    # header pipe (y 70-82) with flanges, valves and gauges
+    b.append('<rect x="-4" y="68" width="%d" height="14" fill="#7fbfb0" stroke="#4f8c80" stroke-width="3"/>' % (W + 8))
+    b.append(rect(-4, 71, W + 8, 3, "#c4ece2"))
+    b.append(rect(-4, 82, W + 8, 4, "#2c4a48", ' opacity="0.12"'))
+    for fx in range(75, W, 150):
+        b.append('<rect x="%d" y="64" width="10" height="22" rx="2" fill="#6fae9f" stroke="#4f8c80" stroke-width="3"/>' % (fx - 5))
+    for gx in (225, 825):
+        g = '<g%s>' % G
+        g += rect(gx - 4, 78, 8, 8, STEEL, ' stroke="%s" stroke-width="2.5"' % STEELO)
+        g += circle(gx, 74 + 22, 15, "#f7f4e6", ' stroke="#c9a54e" stroke-width="4"')
+        g += '<path d="M%d %d a11 11 0 0 1 22 0" fill="none" stroke="#9fd3a2" stroke-width="4"/>' % (gx - 11, 96)
+        g += '<path d="M%d 96 L%d 88" stroke="#4a5458" stroke-width="2.5"/>' % (gx, gx + 6)
+        g += circle(gx, 96, 2.8, "#4a5458")
+        g += '</g>'
+        b.append(g)
+    for vx in (60, 660):
+        g = '<g%s>' % G
+        g += rect(vx - 3, 54, 6, 14, STEEL, ' stroke="%s" stroke-width="2"' % STEELO)
+        g += circle(vx, 52, 10, "none", ' stroke="#5aa69c" stroke-width="4"')
+        g += '<path d="M%d 52h20M%d 42v20" stroke="#5aa69c" stroke-width="3"/>' % (vx - 10, vx)
+        g += circle(vx, 52, 3.5, "#e2c15a")
+        g += '</g>'
+        b.append(g)
 
-    # crown moulding at the very top
-    b.append('<rect x="-4" y="0" width="%d" height="14" fill="%s"/>' % (W + 8, wood))
-    b.append('<rect x="-4" y="12" width="%d" height="5" fill="%s"/>' % (W + 8, woodo))
-    b.append('<rect x="-4" y="2" width="%d" height="3" fill="%s"/>' % (W + 8, woodh))
-
-    # --- windows
+    # --- windows (frames may cross the tile seam -> wrap)
     for x0, x1 in WIN_OPEN:
         y0, y1 = WIN_Y
-        fx0, fx1, fy0, fy1 = x0 - FRAME, x1 + FRAME, y0 - FRAME, y1
+        fx0, fx1, fy0, fy1 = x0 - FRAME, x1 + FRAME, y0 - FRAME, y1 + 4
         cx = (x0 + x1) / 2
-        # soft shadow cast on the wallpaper around the frame
-        b.append('<path d="M%d %dH%dV%dH%dZM%d %dH%dV%dH%dZ" fill="#5a3a20" opacity="0.10" fill-rule="evenodd"/>' % (
-            fx0 - 2, fy0 + 4, fx1 + 6, fy1 + 30, fx0 - 2, x0, y0, x1, y1, x0))
-        # frame ring
+        g = ""
+        g += '<path d="M%d %dH%dV%dH%dZM%d %dH%dV%dH%dZ" fill="#2c4a48" opacity="0.10" fill-rule="evenodd"/>' % (
+            fx0 + 2, fy0 + 6, fx1 + 6, fy1 + 26, fx0 + 2, x0, y0, x1, y1, x0)
         ring = "M%d %dH%dV%dH%dZM%d %dH%dV%dH%dZ" % (fx0, fy0, fx1, fy1, fx0, x0, y0, x1, y1, x0)
-        b.append('<path d="%s" fill="%s" fill-rule="evenodd" stroke="%s" stroke-width="4" stroke-linejoin="round"/>' % (ring, wood, woodo))
-        # one-step shading: lighter top/left face, darker right inner face
-        b.append('<rect x="%d" y="%d" width="%d" height="4" fill="%s"/>' % (fx0 + 3, fy0 + 3, fx1 - fx0 - 6, woodh))
-        b.append('<rect x="%d" y="%d" width="5" height="%d" fill="%s"/>' % (x1 - 1, y0, y1 - y0, dark(wood, 0.18)))
-        b.append('<rect x="%d" y="%d" width="%d" height="5" fill="%s"/>' % (x0, y0 - 1, x1 - x0, dark(wood, 0.18)))
-        # mullions (cross)
-        mx, my = cx, (y0 + y1) / 2
-        b.append('<rect x="%s" y="%d" width="10" height="%d" fill="%s" stroke="%s" stroke-width="3"/>' % (f1(mx - 5), y0, y1 - y0, wood, woodo))
-        b.append('<rect x="%d" y="%s" width="%d" height="10" fill="%s" stroke="%s" stroke-width="3"/>' % (x0, f1(my - 5), x1 - x0, wood, woodo))
-        b.append('<rect x="%s" y="%s" width="12" height="12" fill="%s"/>' % (f1(mx - 6), f1(my - 6), wood))
-        b.append('<rect x="%s" y="%d" width="3" height="%d" fill="%s"/>' % (f1(mx - 3), y0 + 2, y1 - y0 - 4, woodh))
-        # curtain rod with finials (curtains pivot here)
-        b.append('<rect x="%d" y="94" width="%d" height="7" rx="3.5" fill="url(#copper)" stroke="#7a4424" stroke-width="2.5"/>' % (fx0 - 16, fx1 - fx0 + 32))
-        for ex in (fx0 - 18, fx1 + 18):
-            b.append(circle(ex, 97.5, 8, "#c97a45", ' stroke="#7a4424" stroke-width="2.5"'))
-            b.append(circle(ex - 2, 95, 2.5, "#f3c497"))
+        g += '<path d="%s" fill="%s" fill-rule="evenodd" stroke="%s" stroke-width="4" stroke-linejoin="round"/>' % (ring, TEAL, TEALO)
+        g += rect(fx0 + 3, fy0 + 3, fx1 - fx0 - 6, 4, light(TEAL, 0.35))
+        g += rect(x0, y0 - 1, x1 - x0, 5, dark(TEAL, 0.2))
+        g += rect(x1 - 1, y0, 5, y1 - y0, dark(TEAL, 0.2))
+        for rx_ in (fx0 + 8, fx1 - 8):
+            for ry_ in (fy0 + 8, fy1 - 8):
+                g += circle(rx_, ry_, 2.6, "#8fd0c4")
+        # factory mullions: two verticals + one horizontal = six panes
+        for mx in (x0 + (x1 - x0) / 3, x0 + 2 * (x1 - x0) / 3):
+            g += '<rect x="%s" y="%d" width="8" height="%d" fill="%s" stroke="%s" stroke-width="2.5"/>' % (f1(mx - 4), y0, y1 - y0, TEAL, TEALO)
+            g += rect(mx - 2, y0 + 2, 2.5, y1 - y0 - 4, light(TEAL, 0.35))
+        my = (y0 + y1) / 2
+        g += '<rect x="%d" y="%s" width="%d" height="8" fill="%s" stroke="%s" stroke-width="2.5"/>' % (x0, f1(my - 4), x1 - x0, TEAL, TEALO)
         # sill
-        sx0, sx1 = fx0 - 14, fx1 + 14
-        b.append('<rect x="%d" y="%d" width="%d" height="26" fill="#5a3a20" opacity="0.14"/>' % (sx0 + 4, y1 + 14, sx1 - sx0))
-        b.append('<rect x="%d" y="%d" width="%d" height="8" rx="2" fill="%s" stroke="%s" stroke-width="3"/>' % (sx0, y1 - 2, sx1 - sx0, woodh, woodo))
-        b.append('<rect x="%d" y="%d" width="%d" height="14" rx="2" fill="%s" stroke="%s" stroke-width="3"/>' % (sx0 + 6, y1 + 5, sx1 - sx0 - 12, wood, woodo))
-        b.append('<rect x="%d" y="%d" width="%d" height="4" fill="%s"/>' % (sx0 + 9, y1 + 14, sx1 - sx0 - 18, dark(wood, 0.15)))
-        # herb pots on the sill (bottom at y1-2)
-        for i, px in enumerate((x0 + 46, x0 + 110, x1 - 60)):
-            b.append(herb_pot(px, y1 - 1, (i + (0 if x0 < 600 else 1)) % 4 + (i == 2) * 0, rng))
+        g += '<rect x="%d" y="%d" width="%d" height="9" rx="2" fill="%s" stroke="%s" stroke-width="3"/>' % (fx0 - 10, fy1 - 2, fx1 - fx0 + 20, STEEL, STEELO)
+        g += rect(fx0 - 7, fy1, fx1 - fx0 + 14, 2.5, "#d6e2e3")
+        # bunting hooks at the curtain pivots (y 98)
+        for hx_ in (x0 - 12, x1 + 12):
+            g += circle(hx_, 98, 5.5, "#e2c15a", ' stroke="#a88a32" stroke-width="2.5"')
+        b.append(wrap(g, cx, (fx1 - fx0) / 2 + 14, W))
 
-    # --- clock in the middle gap (x = 600), up high
-    cx, cy, r = 600, 78, 27
-    b.append(circle(cx + 2, cy + 4, r + 4, "#5a3a20", ' opacity="0.13"'))
-    b.append(circle(cx, cy, r + 4, "#d77d5f", ' stroke="#9a4f38" stroke-width="4"'))
-    b.append(circle(cx, cy, r - 3, "#fbf3df", ' stroke="#c9b48a" stroke-width="2"'))
-    for i in range(12):
-        a = i * math.pi / 6
-        rr = r - 8 if i % 3 else r - 10
-        b.append('<path d="M%s %sL%s %s" stroke="#9a7a58" stroke-width="%s" stroke-linecap="round"/>' % (
-            f1(cx + math.cos(a) * rr), f1(cy + math.sin(a) * rr), f1(cx + math.cos(a) * (r - 6)), f1(cy + math.sin(a) * (r - 6)),
-            "3" if i % 3 == 0 else "2"))
-    b.append('<path d="M%d %dL%d %d" stroke="#5c4632" stroke-width="3.5" stroke-linecap="round"/>' % (cx, cy, cx + 9, cy - 9))
-    b.append('<path d="M%d %dL%d %d" stroke="#5c4632" stroke-width="3" stroke-linecap="round"/>' % (cx, cy, cx - 3, cy + 15))
-    b.append(circle(cx, cy, 3.5, "#d77d5f"))
-    b.append(circle(cx - 10, cy - 12, 4, "#ffffff", ' opacity="0.7"'))
-    # a small hanging tea towel below the clock area? keep the band calm: only a tiny hook rail lower on the wall
-    # little row of cookbooks on a low ledge above the backsplash (centre gap)
-    ledge = ""
-    ledge += '<rect x="548" y="410" width="104" height="8" rx="2" fill="%s" stroke="%s" stroke-width="3"/>' % (woodh, woodo)
-    bx = 556
-    for wdt, hgt, col in [(12, 30, "#c9675a"), (10, 26, "#7f9fb4"), (14, 32, "#e3b75a"), (11, 24, "#9ab07f"), (13, 29, "#b48aa8")]:
-        ledge += '<rect x="%d" y="%d" width="%d" height="%d" rx="1.5" fill="%s" stroke="%s" stroke-width="2.5"/>' % (bx, 410 - hgt, wdt, hgt, col, dark(col, 0.35))
-        ledge += '<rect x="%d" y="%d" width="%d" height="3" fill="%s"/>' % (bx + 2, 410 - hgt + 6, wdt - 4, light(col, 0.35))
-        bx += wdt + 2
-    ledge += jar(634, 410, 18, 22, "#e9eef0", "#d77d5f", "#e8c98a", 14)
-    b.append(ledge)
+    # --- fan housings (empty dark circles; the renderer spins room/fan.svg inside) + OFF lamps
+    for (cx, cy), (lx, ly) in zip(FANS, LAMPS):
+        g = '<g%s>' % G
+        g += circle(cx + 3, cy + 6, 70, "#2c4a48", ' opacity="0.12"')
+        g += circle(cx, cy, 67, STEEL, ' stroke="%s" stroke-width="4"' % STEELO)
+        g += '<path d="M%d %d a62 62 0 0 1 %d %d" fill="none" stroke="#d6e2e3" stroke-width="3" opacity="0.9"/>' % (cx - 50, cy - 36, 86, -26)
+        for i in range(8):
+            a = math.pi / 8 + i * math.pi / 4
+            g += circle(cx + math.cos(a) * 61, cy + math.sin(a) * 61, 2.8, "#d6e2e3", ' stroke="%s" stroke-width="1.5"' % STEELO)
+        g += circle(cx, cy, FAN_R + 2, "#566c71")
+        g += circle(cx, cy, FAN_R, "url(#hole)")
+        # lamp plate on the rim + grey glass (OFF)
+        g += rect(lx - 16, ly - 13, 32, 24, STEEL, ' rx="7" stroke="%s" stroke-width="3"' % STEELO)
+        g += circle(lx, ly, 10, "#b8c2c4", ' stroke="#6b7a7d" stroke-width="2.5"')
+        g += circle(lx - 3, ly - 3, 3, "#eef3f3")
+        g += '</g>'
+        b.append(g)
 
-    # --- high open shelf over the seam gap (centre x = 1200 == 0)
-    shelf = '<g>'
-    shelf += '<rect x="1140" y="104" width="120" height="10" rx="2" fill="%s" stroke="%s" stroke-width="3"/>' % (woodh, woodo)
-    shelf += '<rect x="1144" y="112" width="112" height="4" fill="%s" opacity="0.6"/>' % dark(wood, 0.2)
-    for bx2 in (1154, 1246):
-        shelf += '<path d="M%d 114 v14 l10 -14z" fill="%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % (bx2 if bx2 < 1200 else bx2 - 10, wood, woodo)
-    shelf += circle(1164, 84, 20, "#9fbfd2", ' stroke="%s" stroke-width="3"' % dark("#9fbfd2", 0.35))
-    shelf += circle(1164, 84, 12, "none", ' stroke="%s" stroke-width="2"' % dark("#9fbfd2", 0.18))
-    shelf += jar(1198, 104, 22, 32, "#e9eef0", "#d77d5f", "#e6c57a", 21)   # pasta
-    shelf += jar(1226, 104, 18, 24, "#e9eef0", "#8fa77f", "#c96a52", 13)   # beans
-    shelf += jar(1248, 104, 16, 28, "#e9eef0", "#e3b75a", "#f4efe0", 18)   # flour
-    shelf += '</g>'
-    b.append(wrap(shelf, 1200, 64, W))
-
-    # --- copper hanging rail across the full width at y 34-46 (centre y = 40), brackets every 300 px
-    b.append('<rect x="-4" y="46" width="%d" height="5" fill="#5a3a20" opacity="0.16"/>' % (W + 8))
+    # --- crane rail I-beam (y 34-46) with yellow-black stripes, brackets every 300 px
     for bxp in (150, 450, 750, 1050):
-        b.append('<path d="M%d 22 h16 v8 h-5 v20 h-6 v-20 h-5z" fill="#a8683c" stroke="#6e3c20" stroke-width="3" stroke-linejoin="round"/>' % (bxp - 8))
-        b.append(circle(bxp, 26, 2.4, "#f3c497"))
-    b.append('<rect x="-4" y="34" width="%d" height="12" fill="url(#copper)"/>' % (W + 8))
-    b.append('<path d="M-4 34H%dM-4 46H%d" stroke="#7a4424" stroke-width="3"/>' % (W + 4, W + 4))
-    b.append('<rect x="-4" y="37" width="%d" height="2.5" fill="#ffd9b0" opacity="0.8"/>' % (W + 8))
-
+        b.append('<path d="M%d 26 h18 v8 h-5 v12 h-8 v-12 h-5z" fill="%s" stroke="%s" stroke-width="2.5" stroke-linejoin="round"/>' % (bxp - 9, STEEL, STEELO))
+    b.append(rect(-4, 46, W + 8, 5, "#2c4a48", ' opacity="0.16"'))
+    b.append('<rect x="-4" y="37" width="%d" height="6" fill="url(#hz)"/>' % (W + 8))
+    b.append(rect(-4, 34, W + 8, 3.5, "#7f9295") + rect(-4, 42.5, W + 8, 3.5, "#7f9295"))
+    b.append('<path d="M-4 34H%dM-4 46H%d" stroke="#56686b" stroke-width="2"/>' % (W + 4, W + 4))
+    b.append(rect(-4, 34.6, W + 8, 1.2, "#d6e2e3"))
     write("room/wall.svg", svg(W, H, "".join(b), defs))
 
 
-# ---------------------------------------------------------------- counter
+# ---------------------------------------------------------------- conveyor floor
 def gen_counter():
     W, H = 600, 70
-    top = "#e2b57a"
-    topo = "#9c6b3c"
-    edge = "#c68e52"
-    cab = "#8fa77f"
-    cabo = "#5f7752"
-    cabh = "#a9bf98"
-    knob = "#e0b04a"
     b = []
-    b.append('<rect x="0" y="0" width="%d" height="%d" fill="%s"/>' % (W, H, dark(cab, 0.3)))  # carcass
-    # drawers: 3 per tile on a 200 px period
-    for i in range(3):
-        x0 = i * 200 + 8
-        b.append('<rect x="%d" y="25" width="184" height="50" rx="4" fill="%s" stroke="%s" stroke-width="4"/>' % (x0, cab, cabo))
-        b.append('<rect x="%d" y="33" width="168" height="34" rx="3" fill="none" stroke="%s" stroke-width="2.5"/>' % (x0 + 8, cabo))
-        b.append('<rect x="%d" y="30" width="172" height="3" fill="%s"/>' % (x0 + 6, cabh))
-        b.append('<rect x="%d" y="35" width="6" height="30" fill="%s" opacity="0.7"/>' % (x0 + 166, dark(cab, 0.15)))
-        kx = x0 + 92
-        b.append('<rect x="%d" y="44" width="36" height="9" rx="4.5" fill="%s" stroke="%s" stroke-width="3"/>' % (kx - 18, knob, dark(knob, 0.4)))
-        b.append('<rect x="%d" y="46" width="14" height="2.5" rx="1.2" fill="#fff1c0"/>' % (kx - 13))
-    # top: 10 px lighter lip + front edge band
-    b.append('<rect x="-4" y="0" width="%d" height="20" fill="%s"/>' % (W + 8, edge))
-    b.append('<rect x="-4" y="0" width="%d" height="10" fill="%s"/>' % (W + 8, top))
-    b.append('<rect x="-4" y="1" width="%d" height="2.5" fill="#f6d8a8"/>' % (W + 8))
-    b.append('<path d="M-4 10H%dM-4 20H%d" stroke="%s" stroke-width="2.5"/>' % (W + 4, W + 4, topo))
-    b.append('<rect x="-4" y="21" width="%d" height="4" fill="#3a2a1a" opacity="0.25"/>' % (W + 8))
-    # butcher-block seams on the front band (period 75)
-    for i in range(8):
-        x = i * 75 + 30
-        b.append('<path d="M%d 11v8" stroke="%s" stroke-width="2" opacity="0.6"/>' % (x, topo))
-    rng = random.Random(77)
-    for i in range(10):
-        x = rng.uniform(0, W)
-        w = rng.uniform(30, 70)
-        el = '<path d="M%s 6h%s" stroke="%s" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>' % (f1(x), f1(w), topo)
-        b.append(wrap(el, x + w / 2, w / 2 + 2, W))
-        x2 = rng.uniform(0, W)
-        el = '<path d="M%s 15h%s" stroke="%s" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>' % (f1(x2), f1(w * 0.7), topo)
-        b.append(wrap(el, x2 + w * 0.35, w * 0.35 + 2, W))
+    b.append(rect(0, 0, W, H, "#3e4a4f"))
+    # belt top: 10 px dark rubber lip with cleats every 30 px
+    b.append(rect(-4, 0, W + 8, 11, "#4a565b"))
+    b.append(rect(-4, 1, W + 8, 2, "#7b8a8f"))
+    for i in range(20):
+        b.append('<rect x="%d" y="3" width="4" height="7" rx="1.5" fill="#5d6b70"/>' % (i * 30 + 13))
+    b.append('<path d="M-4 11H%d" stroke="#283236" stroke-width="2.5"/>' % (W + 4))
+    # side frame with rollers (period 50)
+    b.append(rect(-4, 12, W + 8, 32, "#8fa7a6"))
+    b.append(rect(-4, 13, W + 8, 3, "#c4d6d4"))
+    b.append(rect(-4, 40, W + 8, 4, "#6b8384"))
+    for i in range(12):
+        x = i * 50 + 25
+        b.append(circle(x, 28, 11, "#5f7576", ' stroke="#455a5b" stroke-width="3"'))
+        b.append(circle(x, 28, 4, "#c9d6d6", ' stroke="#455a5b" stroke-width="2"'))
+        b.append('<path d="M%d 20 a9 9 0 0 1 8 5" fill="none" stroke="#a9bebe" stroke-width="2"/>' % (x - 4))
+    for i in range(6):  # bolts between rollers
+        b.append(circle(i * 100 + 50 + 25, 18, 2.2, "#6b8384") + circle(i * 100 + 50 + 25, 38, 2.2, "#6b8384"))
+    # yellow safety stripe and dark base
+    b.append('<path d="M-4 44H%d" stroke="#455a5b" stroke-width="2.5"/>' % (W + 4))
+    stripes = rect(0, 46, W, 12, "#f2cf4a")
+    for i in range(25):
+        x = i * 24
+        stripes += '<path d="M%d 58 L%d 46 H%d L%d 58Z" fill="#3b4548"/>' % (x, x + 12, x + 24, x + 12)
+    b.append(stripes)
+    b.append('<path d="M-4 46H%dM-4 58H%d" stroke="#2c3438" stroke-width="2"/>' % (W + 4, W + 4))
+    b.append(rect(0, 59, W, 11, "#4a585c"))
+    b.append(rect(0, 59, W, 2, "#6b7b80"))
     write("room/counter.svg", svg(W, H, "".join(b)))
 
 
-# ---------------------------------------------------------------- curtain
+# ---------------------------------------------------------------- fan blades
+def gen_fan():
+    W = H = 120
+    c = 60
+    blade, bo, bs = "#dcebe5", "#86a9a0", "#bfd5ce"
+    b = ['<g%s>' % G]
+    n = 5
+    for i in range(n):
+        a = i * 360 / n
+        # one soft swept blade pointing up from the hub
+        d = "M60 50 C48 40 42 22 50 10 C56 4 70 4 76 12 C80 22 72 40 64 50Z"
+        sh = "M66 46 C72 36 76 22 72 14 C76 22 72 38 64 50Z"
+        b.append('<g transform="rotate(%d 60 60)"><path d="%s" fill="%s" stroke="%s" stroke-width="3.5"/>'
+                 '<path d="%s" fill="%s"/><path d="M53 16 C52 22 54 30 58 38" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.8"/></g>'
+                 % (a, d, blade, bo, sh, bs))
+    b.append(circle(c, c, 15, "#e2c15a", ' stroke="#a88a32" stroke-width="3.5"'))
+    b.append(circle(c + 2, c + 2, 9, "#c9a54a"))
+    b.append(circle(c, c, 5.5, "#f6e3a0", ' stroke="#a88a32" stroke-width="2"'))
+    b.append(circle(c - 5, c - 6, 2.6, "#fff6d4"))
+    b.append('</g>')
+    write("room/fan.svg", svg(W, H, "".join(b)))
+
+
+# ---------------------------------------------------------------- pennant streamer ("curtain")
 def gen_curtain():
     W, H = 120, 300
-    base = "#e59a8a"   # dusty rose
-    band = "#cf7f70"
-    o = "#a85a4e"
-    defs = ('<pattern id="ging" x="0" y="0" width="16" height="16" patternUnits="userSpaceOnUse">'
-            '<rect width="16" height="16" fill="#fbeee6"/>'
-            '<rect x="0" y="0" width="8" height="16" fill="%s" opacity="0.55"/>'
-            '<rect x="0" y="0" width="16" height="8" fill="%s" opacity="0.55"/>'
-            '</pattern>'
-            '<linearGradient id="folds" x1="0" y1="0" x2="1" y2="0">' % (base, base))
-    # fold shading as a repeating gradient across the width
-    n = 5
-    for i in range(n * 2 + 1):
-        t = i / (n * 2)
-        defs += '<stop offset="%.3f" stop-color="#7a3a30" stop-opacity="%s"/>' % (t, "0" if i % 2 == 0 else "0.22")
-    defs += '</linearGradient>'
-    # outline: gathered top (narrow), flares down, wavy hem
-    hem = ""
-    pts = [(14, 288), (32, 296), (50, 289), (70, 297), (88, 289), (106, 296)]
-    d = "M38 8 C30 60 6 150 4 284 "
-    for i, (x, y) in enumerate(pts):
-        d += "Q%d %d %d %d " % (x - 9, y + (6 if i % 2 else -2), x, y)
-    d += "Q112 292 116 284 C114 150 90 60 82 8 Z"
-    clip = '<clipPath id="cc"><path d="%s"/></clipPath>' % d
-    defs += clip
-    b = []
-    b.append('<path d="%s" fill="url(#ging)"/>' % d)
-    b.append('<g clip-path="url(#cc)"><rect x="0" y="0" width="120" height="300" fill="url(#folds)"/>'
-             '<path d="M70 10 C78 80 98 170 106 296 L120 296 L120 0Z" fill="#7a3a30" opacity="0.12"/></g>')
-    b.append('<path d="%s" fill="none" stroke="%s" stroke-width="4" stroke-linejoin="round"/>' % (d, o))
-    # fold lines
-    for fx in (46, 60, 74):
-        b.append('<path d="M%d 22 C%d 100 %d 200 %d 286" fill="none" stroke="%s" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>' % (
-            fx, fx + (fx - 60) * 0.3, fx + (fx - 60) * 1.0, fx + (fx - 60) * 1.6, o))
-    # ruffled header gathered at top
-    b.append('<path d="M30 2 Q36 16 44 6 Q52 18 60 6 Q68 18 76 6 Q84 16 90 2 Z" fill="%s" stroke="%s" stroke-width="3.5" stroke-linejoin="round"/>' % (band, o))
-    b.append('<rect x="34" y="0" width="52" height="7" rx="3.5" fill="%s" stroke="%s" stroke-width="3"/>' % (band, o))
-    # rings
-    for rx in (42, 60, 78):
-        b.append(circle(rx, 2, 3.5, "#d9945a", ' stroke="#8a5530" stroke-width="2"'))
-    write("room/curtain.svg", svg(W, H, "".join(b), defs))
+    cols = ["#7fd1c3", "#f6d65a", "#8cc0ec", "#c4a8e8", "#f4a9c0", "#a6dc8a"]
+    b = ['<g%s>' % G]
+    # cord: gentle S down from the pivot (60,0)
+    pts = []
+    for i in range(0, 61):
+        t = i / 60
+        y = 4 + t * 236
+        x = 60 + math.sin(t * math.pi * 1.6) * 6 * t
+        pts.append((x, y))
+    d = "M" + " L".join("%s %s" % (f1(x), f1(y)) for x, y in pts)
+    b.append('<path d="%s" fill="none" stroke="#7a8d8f" stroke-width="2.6"/>' % d)
+    b.append(circle(60, 4, 4.5, "#e2c15a", ' stroke="#a88a32" stroke-width="2"'))
+    # small pennants hang off the cord, pointing alternately left/right and slightly down
+    for k in range(6):
+        t = (k + 0.7) / 6.6
+        x, y = pts[int(t * 60)]
+        side = -1 if k % 2 == 0 else 1
+        c = cols[k % len(cols)]
+        o = dark(c, 0.4)
+        tipx, tipy = x + side * 30, y + 18
+        d = "M%s %s L%s %s L%s %sZ" % (f1(x), f1(y - 9), f1(x), f1(y + 10), f1(tipx), f1(tipy))
+        b.append('<path d="%s" fill="%s" stroke="%s" stroke-width="2.6"/>' % (d, c, o))
+        b.append('<path d="M%s %s L%s %s L%s %sZ" fill="%s"/>' % (f1(x + side * 2), f1(y + 3), f1(x + side * 2), f1(y + 8), f1(tipx - side * 5), f1(tipy - 1.5), dark(c, 0.14)))
+        b.append(circle(x + side * 7, y - 2, 2.2, "#ffffff", ' opacity="0.75"'))
+        b.append(circle(x, y, 2.4, "#7a8d8f"))
+    # ribbon tail at the end
+    ex, ey = pts[-1]
+    b.append('<path d="M%s %s q-10 10 -4 20 q6 8 -2 16" fill="none" stroke="#f4a9c0" stroke-width="5"/>' % (f1(ex), f1(ey)))
+    b.append('<path d="M%s %s q10 8 6 18 q-4 8 4 14" fill="none" stroke="#7fd1c3" stroke-width="5"/>' % (f1(ex), f1(ey)))
+    b.append(circle(ex, ey, 4.5, "#e2c15a", ' stroke="#a88a32" stroke-width="2"'))
+    b.append('</g>')
+    write("room/curtain.svg", svg(W, H, "".join(b)))
 
 
 # ---------------------------------------------------------------- frost
 def gen_frost():
-    """Soft frosted corner: a milky gradient, a scalloped frost crust along the corner and
-    small six-armed crystals. No long radial lines (they read as cobwebs)."""
+    """Frosted window corner: milky glow, a crust of soft rounded frost bubbles along the corner,
+    small six-armed crystals and twinkle dots. Origin = the corner (0,0)."""
     W, H = 300, 220
-    rng = random.Random(42)
-    defs = ('<radialGradient id="fr" cx="0" cy="0" r="1" gradientTransform="scale(1 1)">'
-            '<stop offset="0" stop-color="#ffffff" stop-opacity="0.7"/>'
-            '<stop offset="0.45" stop-color="#eef6ff" stop-opacity="0.3"/>'
-            '<stop offset="1" stop-color="#eef6ff" stop-opacity="0"/></radialGradient>')
+    rng = random.Random(4242)
+    defs = ('<radialGradient id="fr" cx="0" cy="0" r="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.72"/>'
+            '<stop offset="0.5" stop-color="#e6f1ff" stop-opacity="0.28"/><stop offset="1" stop-color="#e6f1ff" stop-opacity="0"/></radialGradient>')
     b = ['<rect width="%d" height="%d" fill="url(#fr)"/>' % (W, H)]
-    # scalloped crust: a quarter-ellipse edge made of bumps
-    for layer, (rx, ry, op) in enumerate([(190, 140, 0.28), (130, 96, 0.38), (78, 58, 0.5)]):
-        n = 9
-        d = "M0 0 L%s 0 " % f1(rx)
-        prev = (rx, 0.0)
-        for i in range(1, n + 1):
-            t = (math.pi / 2) * i / n
-            p = (rx * math.cos(t), ry * math.sin(t))
-            mx, my = (prev[0] + p[0]) / 2, (prev[1] + p[1]) / 2
-            k = 1.16 + rng.uniform(-0.04, 0.06)
-            d += "Q%s %s %s %s " % (f1(mx * k), f1(my * k), f1(p[0]), f1(p[1]))
-            prev = p
-        d += "Z"
-        b.append('<path d="%s" fill="#ffffff" opacity="%.2f"/>' % (d, op))
-    # crystals
+    for rx, ry, op, n in [(176, 130, 0.22, 26), (118, 88, 0.34, 20), (66, 50, 0.5, 14)]:
+        g = '<g fill="#ffffff" opacity="%.2f">' % op
+        g += '<path d="M0 0 L%s 0 A%s %s 0 0 1 0 %sZ"/>' % (f1(rx), f1(rx), f1(ry), f1(ry))
+        for i in range(n):
+            t = (math.pi / 2) * (i + 0.5) / n
+            r = rng.uniform(7, 13) * (rx / 120)
+            g += circle(rx * math.cos(t), ry * math.sin(t), r, "#ffffff")
+        b.append(g + '</g>')
+
     def crystal(cx, cy, r, op):
-        g = '<g stroke="#ffffff" stroke-width="%s" stroke-linecap="round" opacity="%.2f">' % (f1(max(1.2, r / 7)), op)
+        g = '<g stroke="#ffffff" stroke-width="%s" stroke-linecap="round" opacity="%.2f">' % (f1(max(1.3, r / 6)), op)
         for i in range(6):
-            a = i * math.pi / 3 + 0.2
+            a = i * math.pi / 3 + 0.5
             g += '<path d="M%s %sL%s %s"/>' % (f1(cx), f1(cy), f1(cx + math.cos(a) * r), f1(cy + math.sin(a) * r))
-            px, py = cx + math.cos(a) * r * 0.55, cy + math.sin(a) * r * 0.55
-            for sgn in (-1, 1):
-                bb = a + sgn * 0.75
-                g += '<path d="M%s %sL%s %s"/>' % (f1(px), f1(py), f1(px + math.cos(bb) * r * 0.32), f1(py + math.sin(bb) * r * 0.32))
-        return g + '</g>'
-    spots = [(34, 28, 12), (86, 18, 8), (22, 78, 9), (70, 58, 10), (140, 26, 7), (30, 130, 7),
-             (120, 70, 6), (176, 16, 5), (14, 170, 5), (96, 100, 5)]
-    for cx, cy, r in spots:
-        b.append(crystal(cx, cy, r, 0.85 if r > 7 else 0.6))
-    for i in range(26):
-        x, y = rng.uniform(0, 210), rng.uniform(0, 160)
-        if (x / 210) ** 2 + (y / 160) ** 2 < 1:
-            b.append(circle(x, y, rng.choice([1.2, 1.6, 2.2]), "#ffffff", ' opacity="0.75"'))
+            px, py = cx + math.cos(a) * r * 0.6, cy + math.sin(a) * r * 0.6
+            g += '<path d="M%s %sL%s %sL%s %s" fill="none"/>' % (
+                f1(px + math.cos(a + 0.9) * r * 0.3), f1(py + math.sin(a + 0.9) * r * 0.3), f1(px), f1(py),
+                f1(px + math.cos(a - 0.9) * r * 0.3), f1(py + math.sin(a - 0.9) * r * 0.3))
+        return g + circle(cx, cy, r * 0.18, "#ffffff") + '</g>'
+    for cx, cy, r in [(30, 34, 13), (92, 22, 9), (20, 92, 9), (66, 70, 7), (150, 30, 7), (36, 146, 7), (124, 84, 5.5), (196, 18, 5), (12, 184, 5)]:
+        b.append(crystal(cx, cy, r, 0.9 if r > 8 else 0.65))
+    for i in range(30):
+        x, y = rng.uniform(0, 220), rng.uniform(0, 165)
+        if (x / 220) ** 2 + (y / 165) ** 2 < 1:
+            b.append(circle(x, y, rng.choice([1.1, 1.5, 2]), "#ffffff", ' opacity="0.8"'))
     write("room/frost.svg", svg(W, H, "".join(b), defs))
 
 
 # ---------------------------------------------------------------- particles
 def gen_particles():
     write("particles/dust.svg", svg(16, 16,
-        '<circle cx="8" cy="8" r="8" fill="url(#g)"/>',
-        '<radialGradient id="g"><stop offset="0" stop-color="#fffbe6" stop-opacity="1"/>'
-        '<stop offset="0.35" stop-color="#fff1b8" stop-opacity="0.7"/>'
-        '<stop offset="1" stop-color="#ffe7a0" stop-opacity="0"/></radialGradient>'))
+        '<circle cx="8" cy="8" r="8" fill="url(#g)"/><circle cx="8" cy="8" r="1.8" fill="#fffdf0"/>',
+        '<radialGradient id="g"><stop offset="0" stop-color="#fffbea" stop-opacity="0.95"/>'
+        '<stop offset="0.4" stop-color="#fff3c4" stop-opacity="0.55"/><stop offset="1" stop-color="#ffeeb0" stop-opacity="0"/></radialGradient>'))
     write("particles/raindrop.svg", svg(10, 30,
-        '<path d="M8 2 L2.5 27" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/>'
-        '<circle cx="2.6" cy="26.6" r="1.9" fill="#eef6ff"/>',
-        '<linearGradient id="g" x1="8" y1="2" x2="2.5" y2="27" gradientUnits="userSpaceOnUse">'
-        '<stop offset="0" stop-color="#dbe9f7" stop-opacity="0"/><stop offset="1" stop-color="#eef6ff" stop-opacity="0.95"/></linearGradient>'))
+        '<path d="M7.5 2 L3 26" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round"/>'
+        '<ellipse cx="3" cy="26" rx="2.1" ry="2.5" fill="#f2f8ff"/>',
+        '<linearGradient id="g" x1="7.5" y1="2" x2="3" y2="26" gradientUnits="userSpaceOnUse">'
+        '<stop offset="0" stop-color="#e2eefa" stop-opacity="0"/><stop offset="1" stop-color="#f2f8ff" stop-opacity="0.95"/></linearGradient>'))
     arms = ""
     for i in range(6):
         a = i * math.pi / 3 - math.pi / 2
-        x2, y2 = 12 + math.cos(a) * 10, 12 + math.sin(a) * 10
-        arms += '<path d="M12 12L%s %s" />' % (f1(x2), f1(y2))
-        for t, l in ((0.55, 3.6),):
-            px, py = 12 + math.cos(a) * 10 * t, 12 + math.sin(a) * 10 * t
-            for s in (-1, 1):
-                b2 = a + s * 0.8
-                arms += '<path d="M%s %sL%s %s"/>' % (f1(px), f1(py), f1(px + math.cos(b2) * l), f1(py + math.sin(b2) * l))
+        arms += '<path d="M12 12L%s %s"/>' % (f1(12 + math.cos(a) * 10), f1(12 + math.sin(a) * 10))
+        px, py = 12 + math.cos(a) * 6.2, 12 + math.sin(a) * 6.2
+        arms += '<path d="M%s %sL%s %sL%s %s" fill="none"/>' % (
+            f1(px + math.cos(a + 0.85) * 3.4), f1(py + math.sin(a + 0.85) * 3.4), f1(px), f1(py),
+            f1(px + math.cos(a - 0.85) * 3.4), f1(py + math.sin(a - 0.85) * 3.4))
     write("particles/snowflake.svg", svg(24, 24,
-        '<circle cx="12" cy="12" r="12" fill="url(#g)"/>'
-        '<g stroke="#ffffff" stroke-width="2" stroke-linecap="round">%s</g>'
-        '<circle cx="12" cy="12" r="2.4" fill="#ffffff"/>' % arms,
-        '<radialGradient id="g"><stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>'
-        '<stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>'))
+        '<circle cx="12" cy="12" r="12" fill="url(#g)"/><g stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">%s</g>'
+        '<circle cx="12" cy="12" r="2.3" fill="#ffffff"/>' % arms,
+        '<radialGradient id="g"><stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>'))
+    # air puff: pale blue-white cluster of soft round lobes with a faint cool rim
     write("particles/steam.svg", svg(64, 64,
-        '<circle cx="32" cy="36" r="26" fill="url(#g)"/>'
-        '<circle cx="22" cy="28" r="16" fill="url(#g)"/>'
-        '<circle cx="42" cy="26" r="15" fill="url(#g)"/>'
-        '<circle cx="32" cy="20" r="13" fill="url(#g)"/>'
-        '<circle cx="32" cy="32" r="22" fill="none" stroke="#9db8c9" stroke-opacity=".45" stroke-width="2"/>',
-        '<radialGradient id="g"><stop offset="0" stop-color="#eef6fb" stop-opacity="0.85"/>'
-        '<stop offset="0.55" stop-color="#e2eef6" stop-opacity="0.45"/>'
-        '<stop offset="1" stop-color="#d8e7f1" stop-opacity="0"/></radialGradient>'))
+        '<circle cx="32" cy="38" r="24" fill="url(#g)"/><circle cx="20" cy="30" r="15" fill="url(#g)"/>'
+        '<circle cx="44" cy="28" r="15" fill="url(#g)"/><circle cx="32" cy="20" r="13" fill="url(#g)"/>'
+        '<path d="M14 40 C10 28 22 18 32 20 C42 16 54 26 50 40" fill="none" stroke="#a9c8dc" stroke-opacity="0.5" stroke-width="2" stroke-linecap="round"/>'
+        '<path d="M24 24 q4 -4 9 -3" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="2.4" stroke-linecap="round"/>',
+        '<radialGradient id="g"><stop offset="0" stop-color="#f4faff" stop-opacity="0.9"/>'
+        '<stop offset="0.55" stop-color="#e2effa" stop-opacity="0.5"/><stop offset="1" stop-color="#d6e8f6" stop-opacity="0"/></radialGradient>'))
     write("particles/wind.svg", svg(120, 16,
-        '<path d="M4 10 C30 4 60 14 86 8 C100 5 108 6 112 9 C116 12 110 15 106 12" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>'
-        '<path d="M24 13 C44 10 60 14 76 12" fill="none" stroke="url(#g)" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>',
-        '<linearGradient id="g" x1="0" y1="0" x2="1" y2="0">'
-        '<stop offset="0" stop-color="#6f9fc0" stop-opacity="0"/><stop offset="0.5" stop-color="#6f9fc0" stop-opacity="0.9"/>'
-        '<stop offset="1" stop-color="#6f9fc0" stop-opacity="0.6"/></linearGradient>'))
-    star = "M16 2 Q18.5 13.5 30 16 Q18.5 18.5 16 30 Q13.5 18.5 2 16 Q13.5 13.5 16 2Z"
+        '<path d="M4 9 C28 3 56 13 84 7 C98 4 108 5 112 8 C116 11 111 14 106 11" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>'
+        '<path d="M22 13 C42 10 58 14 74 12" fill="none" stroke="url(#g)" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>',
+        '<linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5f9fb4" stop-opacity="0"/>'
+        '<stop offset="0.5" stop-color="#5f9fb4" stop-opacity="0.9"/><stop offset="1" stop-color="#5f9fb4" stop-opacity="0.6"/></linearGradient>'))
+    star = "M16 2 Q18.6 13.4 30 16 Q18.6 18.6 16 30 Q13.4 18.6 2 16 Q13.4 13.4 16 2Z"
     write("particles/sparkle.svg", svg(32, 32,
-        '<circle cx="16" cy="16" r="15" fill="url(#g)"/>'
-        '<path d="%s" fill="#ffd54a" stroke="#e0a21c" stroke-width="2" stroke-linejoin="round"/>'
-        '<path d="M16 8 Q17 15 22 16 Q17 17 16 22 Q15 17 10 16 Q15 15 16 8Z" fill="#fff4b8"/>' % star,
-        '<radialGradient id="g"><stop offset="0" stop-color="#fff2a8" stop-opacity="0.6"/>'
-        '<stop offset="1" stop-color="#fff2a8" stop-opacity="0"/></radialGradient>'))
+        '<circle cx="16" cy="16" r="15" fill="url(#g)"/><path d="%s" fill="#ffd94f" stroke="#d9a21c" stroke-width="2" stroke-linejoin="round"/>'
+        '<path d="M16 8 Q17 15 22 16 Q17 17 16 22 Q15 17 10 16 Q15 15 16 8Z" fill="#fff6c0"/>' % star,
+        '<radialGradient id="g"><stop offset="0" stop-color="#fff3ad" stop-opacity="0.6"/><stop offset="1" stop-color="#fff3ad" stop-opacity="0"/></radialGradient>'))
+    # bit: a crumb of acorn cap (brown dome fragment with a cross-hatch texture)
     write("particles/bit.svg", svg(16, 16,
-        '<path d="M2 13 C2 6 7 2 14 2 C14 9 9 14 2 13Z" fill="#4cb944" stroke="#2f8a2e" stroke-width="1.6" stroke-linejoin="round"/>'
-        '<path d="M3.5 12 L11 5" stroke="#d9f5c8" stroke-width="1.3" stroke-linecap="round"/>'))
-    # outside_acorn: a small maple-ish autumn acorn
-    pts = []
-    for i in range(10):
-        a = -math.pi / 2 + i * 2 * math.pi / 10
-        r = 8.6 if i % 2 == 0 else 4.4
-        if i in (4, 6):
-            r = 6.4
-        pts.append((10 + math.cos(a) * r, 9.5 + math.sin(a) * r))
-    d = "M" + " L".join("%s %s" % (f1(x), f1(y)) for x, y in pts) + "Z"
+        '<path d="M2 11 C2 5 6 2 10 2.5 C13.5 3 15 6 14 10 C11 12.5 6 13 2 11Z" fill="#9a6a3e" stroke="#6b4526" stroke-width="1.5" stroke-linejoin="round"/>'
+        '<path d="M5 6 L9 10 M8 4 L12 8 M4 9 L8 4.5 M7.5 11 L12 5" stroke="#7a5030" stroke-width="1" stroke-linecap="round"/>'
+        '<circle cx="6" cy="5" r="1.2" fill="#c99a68"/>'))
+    # outside_acorn: a blown autumn oak leaf (rounded lobes) with a vein
+    lobes = [(10, 1.2), (13.5, 3.5), (16.5, 4.5), (15, 7.5), (18, 9.5), (15.5, 12), (17, 15), (12.5, 15.5), (10, 18.5),
+             (7.5, 15.5), (3, 15), (4.5, 12), (2, 9.5), (5, 7.5), (3.5, 4.5), (6.5, 3.5)]
+    d = "M%s %s" % lobes[0]
+    for i in range(len(lobes)):
+        p0, p1 = lobes[i], lobes[(i + 1) % len(lobes)]
+        mx, my = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
+        ox, oy = mx - 10, my - 10
+        ln = math.hypot(ox, oy) or 1
+        d += " Q%s %s %s %s" % (f1(mx + ox / ln * 1.6), f1(my + oy / ln * 1.6), f1(p1[0]), f1(p1[1]))
     write("particles/outside_acorn.svg", svg(20, 20,
-        '<path d="%s" fill="#e8822e" stroke="#b85a1a" stroke-width="1.5" stroke-linejoin="round"/>'
-        '<path d="M10 9.5 L10 19 M10 10 L5 6 M10 10 L15 6" stroke="#f7c27a" stroke-width="1.2" stroke-linecap="round"/>' % d))
+        '<path d="%sZ" fill="#e8832f" stroke="#a9551c" stroke-width="1.4" stroke-linejoin="round"/>'
+        '<path d="M10 3 L10 19.5 M10 8 L6 6 M10 8 L14 6 M10 12 L5.5 10.5 M10 12 L14.5 10.5" stroke="#f8c37c" stroke-width="1.1" stroke-linecap="round"/>' % d))
+
+
+# ---------------------------------------------------------------- palette
+PALETTE = {
+    "hall": {"tint": "#ffe8b0", "tintAlpha": 0.06, "sky": "#a8dcf0", "music": "warm", "banner": "#e9b632", "title": "The Sorting Hall"},
+    "paint": {"tint": "#8fa4ba", "tintAlpha": 0.12, "sky": "#a9bccc", "music": "soft", "banner": "#4f9fd0", "title": "The Paint Shop"},
+    "garden": {"tint": "#f2a2b2", "tintAlpha": 0.15, "sky": "#e9a3b4", "music": "breezy", "banner": "#b86fb0", "title": "The Gear Garden"},
+    "dock": {"tint": "#3a4e8c", "tintAlpha": 0.22, "sky": "#203070", "music": "lullaby", "banner": "#6f7fd6", "title": "The Moonlit Dock"},
+}
 
 
 def gen_palette():
-    pal = {}
-    for k, z in ZONES.items():
-        pal[k] = {"tint": z["tint"], "tintAlpha": z["tintAlpha"], "sky": z["skyKey"], "music": z["music"], "banner": z["banner"]}
-    write("levels/palette.json", json.dumps(pal, indent=2) + "\n")
+    write("levels/palette.json", json.dumps(PALETTE, indent=2) + "\n")
 
 
 if __name__ == "__main__":
-    for i, (name, z) in enumerate(ZONES.items()):
-        gen_outside(name, z, 100 + i)
+    gen_hall()
+    gen_paint()
+    gen_garden()
+    gen_dock()
     gen_wall()
     gen_counter()
+    gen_fan()
     gen_curtain()
     gen_frost()
     gen_particles()
     gen_palette()
+    print("window openings:", WIN_OPEN, "y", WIN_Y, "curtain pivots x:", CURTAIN_PIVOTS, "y 98")
+    print("fan housings:", FANS, "r", FAN_R, "lamps:", LAMPS)

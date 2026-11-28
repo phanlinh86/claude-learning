@@ -75,8 +75,10 @@ test('contract: CONFIG / DIFFICULTY / state fields', () => {
   for (const k of ['t', 'scroll', 'scrollSpeed', 'level', 'zone', 'loop', 'levelT', 'levelLen', 'dayT', 'darkness', 'lamp', 'fox', 'batteries',
     'maxBatteries', 'score', 'acornCount', 'passed', 'levelBumps', 'wind', 'obstacles', 'acorns', 'stats', 'phase']) assert.ok(k in s, 'missing ' + k);
   for (const k of ['x', 'y', 'vy', 'prevY', 'rot', 'prevRot', 'prop', 'squash', 'hurtT', 'state']) assert.ok(k in s.fox, 'fox.' + k);
-  for (const k of ['gy', 'target', 'warnT', 'dir']) assert.ok(k in s.wind, 'wind.' + k);
-  for (const k of ['flaps', 'acorns', 'bumps', 'passed', 'steam', 'cleanLevels', 'bestRun']) assert.ok(k in s.stats, 'stats.' + k);
+  for (const k of ['phase', 'dir', 'k', 'gx', 'gy', 'warnT', 'gustT', 'nextT', 'fan']) assert.ok(k in s.wind, 'wind.' + k);
+  assert.ok(['calm', 'warn', 'gust'].includes(s.wind.phase) && ['', 'up', 'down', 'back', 'fwd'].includes(s.wind.dir));
+  assert.ok('prevX' in s.fox, 'fox.prevX');
+  for (const k of ['flaps', 'acorns', 'bumps', 'passed', 'steam', 'cleanLevels', 'bestRun', 'gusts']) assert.ok(k in s.stats, 'stats.' + k);
   for (const k of ['x', 'y', 'r']) assert.ok(k in s.lamp);
   assert.strictEqual(s.maxBatteries, 4); assert.strictEqual(s.batteries, 4);   // easy: 4 (playtest)
   // obstacle / acorn fields once a few beats exist
@@ -410,39 +412,235 @@ test('levels: change every levelLen s, zone cycles, round 2 is ≈8 % faster', (
   assert.strictEqual(of(w.drainEvents(), 'levelUp').length, 1);
 });
 
-test('zone 2: gusts every 6–9 s with a 1 s warning, ±gustAccel eased in/out, nudge Rusty', () => {
-  const w = quiet('normal', { gravity: 0, hangDrive: 0 }), c = w.cfg;
-  w.gotoLevel(2); w.drainEvents();
-  let maxGy = 0, maxJump = 0, last = 0, pushed = 0;
-  const ev = [];
-  let t = 0;
-  for (let i = 0; i < Math.round(59 / H); i++) {
+/** Run a parked Rusty through one chapter and record wind events with their times. */
+function windChapter(diff, level, secsLen, config, each) {
+  const w = quiet(diff, Object.assign({ gravity: 0, hangDrive: 0 }, config || {}));
+  w.gotoLevel(level); w.drainEvents();
+  const ev = []; let t = 0;
+  for (let i = 0; i < Math.round((secsLen || 59.9) / H); i++) {
     w.fox.y = 250; w.fox.vy = 0;
+    if (each) each(w, t);
     w.update(H); t += H;
     for (const e of w.drainEvents()) ev.push(Object.assign({ at: t }, e));
-    maxGy = Math.max(maxGy, Math.abs(w.wind.gy));
-    maxJump = Math.max(maxJump, Math.abs(w.wind.gy - last)); last = w.wind.gy;
-    if (w.wind.gy !== 0) pushed = Math.max(pushed, Math.abs(w.fox.vy));
   }
-  const warns = ev.filter(e => e.type === 'gustWarn'), gusts = ev.filter(e => e.type === 'gust'), ends = ev.filter(e => e.type === 'gustEnd');
-  assert.ok(gusts.length >= 5 && gusts.length <= 9, 'gusts ' + gusts.length);
-  assert.strictEqual(warns.length, gusts.length);
-  for (let i = 0; i < gusts.length; i++) {
-    near(gusts[i].at - warns[i].at, c.gustWarn, 2 * H, 'warning lead');
-    assert.ok(['up', 'down'].includes(gusts[i].dir)); assert.strictEqual(gusts[i].dir, warns[i].dir);
-    near(ends[i].at - gusts[i].at, c.gustLen, 2 * H, 'gust length');
-    if (i) { const gap = gusts[i].at - gusts[i - 1].at; assert.ok(gap >= 6 - 0.05 && gap <= 9 + 0.05, 'gap ' + gap); }
+  return { w, ev };
+}
+const DIRS = [['up', 'down'], ['up', 'down', 'back', 'fwd'], ['up', 'down', 'back', 'fwd'], ['up', 'down', 'back', 'fwd']];
+
+test('wind: gusts in every zone, only the allowed directions, each different from the last, never overlapping the chapter end', () => {
+  for (const diff of ['easy', 'normal', 'hard']) {
+    const seen = [new Set(), new Set(), new Set(), new Set()], count = [0, 0, 0, 0];
+    for (const seed of [1, 2, 3, 4, 5, 6]) for (let z = 0; z < 4; z++) {
+      const w0 = mk(diff, seed, { gravity: 0, hangDrive: 0 }, { noSpawn: true }); w0.flap(); w0.drainEvents();
+      w0.gotoLevel(z); w0.drainEvents();
+      const ev = []; let t = 0;
+      for (let i = 0; i < Math.round(59.99 / H); i++) { w0.fox.y = 250; w0.fox.vy = 0; w0.update(H); t += H; for (const e of w0.drainEvents()) ev.push(Object.assign({ at: t }, e)); }
+      const c = w0.cfg, row = c.gustZone[z];
+      const gusts = of(ev, 'gust'), warns = of(ev, 'gustWarn'), ends = of(ev, 'gustEnd');
+      assert.ok(gusts.length >= 1, diff + ' zone ' + z + ' seed ' + seed + ': no gust');
+      assert.strictEqual(warns.length, gusts.length); assert.strictEqual(ends.length, gusts.length);
+      count[z] += gusts.length;
+      for (let i = 0; i < gusts.length; i++) {
+        assert.ok(DIRS[z].includes(gusts[i].dir), 'zone ' + z + ' dir ' + gusts[i].dir);
+        assert.strictEqual(gusts[i].dir, warns[i].dir);
+        seen[z].add(gusts[i].dir);
+        if (i) assert.notStrictEqual(gusts[i].dir, gusts[i - 1].dir, 'direction changes every gust');
+        assert.ok(gusts[i].at >= c.firstGust - 1e-6, 'no gust in the first ' + c.firstGust + ' s: ' + gusts[i].at);
+        near(ends[i].at - gusts[i].at, row.len, 2 * H, 'gust length');
+        assert.ok(ends[i].at <= 60 - c.gustEndPad + 1e-6, 'ends before the chapter end ' + ends[i].at);
+        if (i) { const gap = gusts[i].at - gusts[i - 1].at; assert.ok(gap >= row.every[0] * c.gustRate - 0.05 && gap <= row.every[1] * c.gustRate + 0.05, 'gap ' + gap); }
+      }
+      assert.strictEqual(w0.stats.gusts, gusts.length, 'stats.gusts');
+    }
+    for (let z = 0; z < 4; z++) assert.deepStrictEqual([...seen[z]].sort(), [...DIRS[z]].sort(), diff + ' zone ' + z + ' directions seen');
+    assert.ok(count[0] < count[2] && count[0] < count[3], diff + ': the hall is calmest ' + count);
   }
-  assert.ok(gusts[0].at >= 4 && gusts[0].at <= 6 + 0.05, 'first gust ' + gusts[0].at);
-  near(maxGy, c.gustAccel, 1); assert.ok(maxGy <= c.gustAccel + 1e-9);
-  assert.ok(maxJump < c.gustAccel * 0.05, 'eased (max per-step change ' + maxJump + ')');
-  assert.ok(pushed > 0, 'Rusty is pushed');
-  assert.ok(ev.filter(e => e.type === 'gustWarn' || e.type === 'gust').every(e => e.at + c.gustLen < 60), 'no gust over the level end');
-  // no gusts outside zone 2
-  const w0 = quiet('normal', { gravity: 0 });
-  const e0 = secs(w0, 59, park(250));
-  assert.strictEqual(of(e0, 'gust').length + of(e0, 'gustWarn').length, 0);
-  assert.strictEqual(w0.wind.gy, 0);
+  // hall on Easy is mild: peak push ≤ 10 % of gravity, no scroll change, no drift
+  const e = mk('easy').cfg;
+  assert.ok(e.gustAccel * e.gustZone[0].accel * e.gustStrength <= 0.1 * e.gravity, 'easy hall push');
+  assert.strictEqual(e.gustZone[0].scroll, 0);
+  // later zones are stronger and more frequent
+  const n = mk('normal').cfg;
+  for (let z = 1; z < 4; z++) { assert.ok(n.gustZone[z].accel >= n.gustZone[z - 1].accel); assert.ok(n.gustZone[z].every[1] <= n.gustZone[z - 1].every[1]); }
+  assert.ok(e.gustStrength < n.gustStrength && e.gustRate > n.gustRate, 'easy is gentler');
+});
+
+test('wind: warning 1.5 s before the push; fan spins up toward the new direction; k eased; up/down push Rusty', () => {
+  const { w, ev } = windChapter('normal', 2, 59.9, {}, null);
+  const c = w.cfg;
+  const warns = of(ev, 'gustWarn'), gusts = of(ev, 'gust');
+  assert.strictEqual(c.gustWarn, 1.5);
+  for (let i = 0; i < gusts.length; i++) near(gusts[i].at - warns[i].at, 1.5, 2 * H, 'warning lead');
+  // fan sign + gy sign per direction, watched step by step
+  const w2 = quiet('normal', { gravity: 0, hangDrive: 0 }); w2.gotoLevel(2); w2.drainEvents();
+  const rows = []; let maxGy = 0, maxJump = 0, lastGy = 0, warnFan = null, prevPh = 'calm', pushed = 0;
+  for (let i = 0; i < Math.round(59 / H); i++) {
+    w2.fox.vy = 0; w2.fox.y = 250;
+    w2.update(H); w2.drainEvents();
+    const wd = w2.wind;
+    if (wd.phase === 'warn' && wd.warnT < 0.05) warnFan = wd.fan;        // end of the warning: spun up
+    if (wd.phase === 'gust' && prevPh === 'warn') rows.push({ dir: wd.dir, fan: warnFan });
+    if (wd.phase === 'gust' && wd.k > 0.99) {
+      const s = { up: [0, -1], down: [0, 1], back: [-1, 0], fwd: [1, 0] }[wd.dir];
+      assert.ok(Math.sign(wd.gx) === s[0] && Math.sign(wd.gy) === s[1], wd.dir + ' gx/gy signs ' + wd.gx + ',' + wd.gy);
+      assert.ok(Math.sign(wd.fan) === (s[0] || -s[1]), 'fan sign ' + wd.dir + ' ' + wd.fan);
+      if (s[1]) pushed = Math.max(pushed, Math.abs(w2.fox.vy));
+    }
+    maxGy = Math.max(maxGy, Math.abs(wd.gy)); maxJump = Math.max(maxJump, Math.abs(wd.gy - lastGy)); lastGy = wd.gy;
+    if (wd.phase === 'calm') assert.ok(wd.gx === 0 && wd.gy === 0 && wd.k === 0 && wd.dir === '');
+    prevPh = wd.phase;
+  }
+  assert.ok(rows.length >= 4);
+  for (const r of rows) {
+    const sg = { up: 1, fwd: 1, down: -1, back: -1 }[r.dir];
+    assert.ok(Math.sign(r.fan) === sg && Math.abs(r.fan) > 0.8 * c.fanMax, 'fan spun up toward ' + r.dir + ': ' + r.fan);
+  }
+  const full = c.gustAccel * c.gustZone[2].accel * c.gustStrength;
+  assert.ok(maxGy <= full + 1e-9 && maxGy > 0.99 * full, 'peak ' + maxGy);
+  assert.ok(maxJump < full * 0.05, 'eased, max per-step change ' + maxJump);
+  assert.ok(pushed > 0 || !rows.some(r => r.dir === 'up' || r.dir === 'down'), 'Rusty is pushed');
+  // a real up-gust lifts a gliding Rusty compared with calm air
+  const lift = dir => {
+    const w3 = quiet('normal', { hangDrive: 0 }); w3.gotoLevel(1); w3.drainEvents();
+    w3.wind.phase = 'warn'; w3.wind.dir = dir; w3.wind.warnT = 0; w3.wind.len = 2.5; w3.wind.accel = 200; w3.wind.scrollK = 0.2;
+    w3.update(H); w3.fox.y = 150; w3.fox.vy = 0;
+    secs(w3, 1.2); return w3.fox.y;
+  };
+  assert.ok(lift('up') < lift('down') - 40, 'up vs down ' + lift('up') + ' / ' + lift('down'));
+});
+
+/** force a horizontal gust right now in zone 1 (paint) and watch drift/scroll */
+function sideGust(dir, diff) {
+  const w = quiet(diff || 'normal', { gravity: 0, hangDrive: 0 }); w.gotoLevel(1); w.drainEvents();
+  secs(w, 2, park(250));
+  w.baseSpeed = w._targetSpeed();                // at full base speed, so any change is the wind's
+  const base = w.baseSpeed;
+  return { w, base };
+}
+function forceGust(w, dir) {
+  const c = w.cfg, row = c.gustZone[w.zone];
+  Object.assign(w.wind, { phase: 'warn', dir, last: dir, warnT: c.gustWarn, len: row.len, accel: c.gustAccel * row.accel * c.gustStrength, scrollK: row.scroll * c.gustStrength });
+}
+test('wind: headwind slows the scroll and drifts Rusty left (within windDriftMax), then she springs back; tailwind the opposite', () => {
+  for (const diff of ['easy', 'normal']) for (const dir of ['back', 'fwd']) {
+    const { w, base } = sideGust(dir, diff), c = w.cfg, sg = dir === 'back' ? -1 : 1;
+    forceGust(w, dir);
+    let minMul = 9, maxMul = 0, minX = 1e9, maxX = -1e9, prevOk = true, scrollDuring = 0, t = 0;
+    const ev = secs(w, c.gustWarn + w.wind.len + 0.01, w2 => {
+      w2.fox.y = 250; w2.fox.vy = 0;
+      if (w2.wind.phase === 'warn') assert.strictEqual(w2.wind.mul, 1, 'no change during the warning');
+      near(w2.baseSpeed, base, 1e-6);
+      minMul = Math.min(minMul, w2.wind.mul); maxMul = Math.max(maxMul, w2.wind.mul);
+      minX = Math.min(minX, w2.fox.x); maxX = Math.max(maxX, w2.fox.x);
+      if (w2.fox.prevX === undefined) prevOk = false;
+      if (w2.wind.phase === 'gust') { scrollDuring += w2.scrollSpeed * H; t += H; }
+    });
+    assert.strictEqual(of(ev, 'gust').length, 1); assert.strictEqual(of(ev, 'gustEnd').length, 1);
+    assert.ok(prevOk);
+    const k = c.gustZone[1].scroll * c.gustStrength;
+    if (sg < 0) { near(minMul, 1 - k, 0.01, diff + ' headwind slows'); assert.ok(scrollDuring < base * t * 0.97); }
+    else { near(maxMul, 1 + k, 0.01, diff + ' tailwind speeds up'); assert.ok(scrollDuring > base * t * 1.03); }
+    const dx = sg < 0 ? c.foxX - minX : maxX - c.foxX;
+    assert.ok(dx > 0.5 * c.windDriftMax && dx <= c.windDriftMax + 1e-9, diff + ' ' + dir + ' drift ' + dx);
+    assert.ok(minX >= c.foxX - c.windDriftMax - 1e-9 && maxX <= c.foxX + c.windDriftMax + 1e-9, 'in bounds');
+    // calm again: springs back home, scroll back to base
+    secs(w, 2.5, park(250));
+    near(w.fox.x, c.foxX, 1.5, 'springs back'); near(w.scrollSpeed, base, 1);
+    // collisions use fox.x: put a stack where the drifted fox is, not at FOX_X
+  }
+  const w = quiet('normal', { gravity: 0, hangDrive: 0 }); w.gotoLevel(1); w.drainEvents();
+  w.fox.drift = -40; w.fox.driftV = 0; w.update(H);
+  const xs = w.fox.x; assert.ok(xs < C.foxX - 30, 'drifted ' + xs);
+  const o = w.spawn('stack', { x: xs - 60, pieces: [{ sprite: 'crate', dx: 0 }] });
+  w.fox.y = 400; w.fox.drift = -40; w.fox.driftV = 0;
+  const ev = steps(w, 1, () => { o.x = xs - 60; w.fox.y = 400; w.fox.vy = 0; });
+  assert.strictEqual(of(ev, 'bump').length, 1, 'bump at the drifted x (crate is left of FOX_X − 75)');
+  w.addAcorn(w.fox.x, 250); w.fox.y = 250; const e2 = steps(w, 1, park(250));
+  assert.strictEqual(of(e2, 'acorn').length, 1, 'pickup at the drifted x');
+});
+
+test('wind: acorns drift physically with gx/gy but stay in the flyable band and out of obstacles', () => {
+  for (const dir of ['up', 'down', 'back', 'fwd']) {
+    const w = quiet('normal', { gravity: 0, hangDrive: 0 }), c = w.cfg; w.gotoLevel(3); w.drainEvents();
+    const ls = []; for (let i = 0; i < 9; i++) ls.push(w.addAcorn(1500 + i * 60, 80 + i * 42));
+    forceGust(w, dir);
+    const x0 = ls.map(l => l.x), y0 = ls.map(l => l.baseY);
+    let scrolled = 0;
+    secs(w, c.gustWarn + w.wind.len + 2, w2 => {
+      scrolled += w2.scrollSpeed * H;
+      for (const l of ls) { assert.ok(l.baseY >= c.acornYMin - 1e-9 && l.baseY <= c.acornYMax + 1e-9, 'band ' + l.baseY); }
+    });
+    const ddx = ls.map((l, i) => l.x - x0[i]), ddy = ls.map((l, i) => l.baseY - y0[i]);
+    const mdx = ddx.reduce((a, b) => a + b) / ls.length + scrolled * 0, mdy = ddy.reduce((a, b) => a + b) / ls.length;
+    // relative to the scroll: compare with a still-air acorn moved by the same scroll
+    const rel = ls.map((l, i) => l.x - (x0[i] - scrolled));
+    const mrel = rel.reduce((a, b) => a + b) / ls.length;
+    if (dir === 'up') assert.ok(mdy < -15, 'drift up ' + mdy);
+    if (dir === 'down') assert.ok(mdy > 15, 'drift down ' + mdy);
+    if (dir === 'back') assert.ok(mrel < -15, 'drift left ' + mrel);
+    if (dir === 'fwd') assert.ok(mrel > 15, 'drift right ' + mrel);
+    void mdx;
+    // they settle after the gust (drag)
+    for (const l of ls) assert.ok(Math.hypot(l.vx, l.vy) < 15, 'settling ' + l.vx + ',' + l.vy);
+  }
+  // an acorn is never blown into a crate
+  const w = quiet('normal', { gravity: 0, hangDrive: 0 }); w.gotoLevel(2); w.drainEvents();
+  const o = w.spawn('stack', { x: 1600, pieces: [{ sprite: 'crate', dx: 0 }, { sprite: 'gear', dx: 0 }] });
+  const l = w.addAcorn(1600, 210);
+  forceGust(w, 'down');
+  secs(w, 4, () => { o.x = 1600; l.x = 1600; });
+  assert.ok(!w._acornBlocked(l.x, l.baseY), 'stopped above the stack at ' + l.baseY);
+  assert.ok(l.baseY > 215, 'but it did drift down ' + l.baseY);
+});
+
+test('wind: hangers swing with a side wind (gx) and rock gently in any gust', () => {
+  const run = (dir, z) => {
+    const w = quiet('normal', { hangDrive: 0, gravity: 0 }); w.gotoLevel(z); w.drainEvents();
+    const o = w.spawn('hang', { x: 2000, len: 30, still: true });
+    if (dir) forceGust(w, dir);
+    let mean = 0, n = 0, mx = 0;
+    secs(w, 1.5 + 2.4, w2 => { o.x = 2000; w2.fox.y = 250; if (w2.wind.phase === 'gust') { mean += o.ang; n++; } mx = Math.max(mx, Math.abs(o.ang)); });
+    return { mean: n ? mean / n : 0, mx, max: w.cfg.hangMax };
+  };
+  const b = run('back', 2), f = run('fwd', 2), u = run('up', 0), none = run(null, 0);
+  assert.ok(b.mean < -0.02 && f.mean > 0.02, 'pushed along gx ' + b.mean + ' / ' + f.mean);
+  assert.ok(u.mx > 0.005 && u.mx < 0.1, 'gentle rock in an up gust ' + u.mx);
+  assert.ok(none.mx < 1e-9, 'still without wind');
+  assert.ok(b.mx <= b.max + 1e-9 && f.mx <= f.max + 1e-9);
+});
+
+test('wind: gotoLevel / reset / powering down clear it', () => {
+  const w = quiet('normal', { gravity: 0 }); w.gotoLevel(2); w.drainEvents();
+  forceGust(w, 'back'); secs(w, 2.5, park(250));
+  assert.strictEqual(w.wind.phase, 'gust');
+  w.gotoLevel(3);
+  const ev = w.drainEvents();
+  assert.strictEqual(ev.map(e => e.type).join(), 'gustEnd,levelUp');
+  assert.strictEqual(w.wind.phase, 'calm'); assert.strictEqual(w.wind.k, 0); assert.strictEqual(w.wind.gx, 0); assert.strictEqual(w.wind.mul, 1);
+  forceGust(w, 'fwd'); secs(w, 2, park(250)); w.reset();
+  assert.strictEqual(w.wind.phase, 'calm'); assert.strictEqual(w.fox.x, C.foxX); assert.strictEqual(w.stats.gusts, 0);
+  const w2 = quiet('normal', { hangDrive: 0 }); w2.gotoLevel(2); w2.drainEvents(); forceGust(w2, 'up'); secs(w2, 2, park(250));
+  w2.batteries = 1; w2.fox.y = 445; const e2 = steps(w2, 1);
+  assert.ok(of(e2, 'down').length === 1 && of(e2, 'gustEnd').length === 1 && w2.wind.phase === 'calm');
+  const e3 = secs(w2, 8); assert.strictEqual(of(e3, 'gustWarn').length, 0, 'no new gusts while powered down');
+});
+
+test('wind: determinism across frame rates with gusts in every zone', () => {
+  function run(seed, frame) {
+    const w = mk('normal', seed, { batteries: 99, maxBatteries: 99 });
+    const n = Math.round(250 / frame); let t = 0, g = 0;
+    for (let i = 0; i < n; i++) {
+      const step = Math.round(t / H);
+      if (step % 36 === 0 || (step % 47 === 0 && w.fox.y > 300)) w.flap();
+      w.update(frame); t += frame; g += of(w.drainEvents(), 'gust').length;
+    }
+    return { g, s: JSON.stringify(w.getState(), (k, v) => (k === 'alpha' ? undefined : typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v)) };
+  }
+  const a = run(8, 1 / 60);
+  assert.ok(a.g >= 15, 'gusts happened ' + a.g);
+  assert.strictEqual(a.s, run(8, 1 / 60).s);
+  assert.strictEqual(a.s, run(8, 1 / 120).s, '120 Hz');
+  assert.strictEqual(a.s, run(8, 1 / 30).s, '30 Hz');
 });
 
 test('day-night: darkness ≈0 morning, 0.08 rain, 0.25 sunset, 0.62 night, bounded; lamp ahead of the nose', () => {
@@ -469,8 +667,8 @@ test('acorns: bob and spin slowly, drift with the wind and settle', () => {
   secs(w, 3, () => { l.x = 2000; lo = Math.min(lo, l.y); hi = Math.max(hi, l.y); });
   assert.ok(hi - lo > c.acornBobAmp && hi - lo <= 2 * c.acornBobAmp + 1e-9, 'bob ' + (hi - lo));
   assert.ok(Math.abs(l.rot - r0) > 0.5 && Math.abs(l.rot - r0) < 3, 'slow spin ' + (l.rot - r0));
-  w.wind.target = -200; w.wind.k = 1; w.wind.phase = 'gust'; w.wind.gustT = 1; w.wind.dir = 'up';
-  const b0 = l.baseY; secs(w, 1, () => { l.x = 2000; });
+  w.gotoLevel(1); w.drainEvents(); forceGust(w, 'up');
+  const b0 = l.baseY; secs(w, c.gustWarn + 1, () => { l.x = 2000; });
   assert.ok(b0 - l.baseY > 10, 'drifts up in an up-gust ' + (b0 - l.baseY));
 });
 
@@ -531,7 +729,8 @@ test('weather: per-zone particles, fields, ≤ 260 particles over 10 minutes of 
     t += dt;
     const nz = Math.floor(t / 60) % 4;
     if (nz !== z) { z = nz; wx.setLevel(z); }
-    if (z === 2) { if (Math.floor(t) % 8 === 0) wx.gust(Math.floor(t / 8) % 2 ? 'up' : 'down'); if (Math.floor(t) % 8 === 3) wx.calm(); }
+    // a gust in EVERY zone, cycling through all four directions (streaks + leaning particles)
+    if (Math.floor(t) % 6 === 0) wx.gust(['up', 'back', 'down', 'fwd'][Math.floor(t / 6) % 4]); if (Math.floor(t) % 6 === 4) wx.calm();
     steamT += dt; while (steamT > 0.22 / 3) { steamT -= 0.22 / 3; wx.steam(500, 350); }
     burstT += dt; if (burstT > 0.5) { burstT = 0; wx.burst('sparkle', 300, 200, 20); wx.burst('bit', 300, 200, 12); wx.burst('dust', 260, 440, 8); }
     wx.update(dt, 185);
@@ -550,6 +749,24 @@ test('weather: per-zone particles, fields, ≤ 260 particles over 10 minutes of 
   for (const l of layers) assert.ok(['outside', 'room', 'front'].includes(l));
   const all = ['dust', 'raindrop', 'snowflake', 'steam', 'wind', 'sparkle', 'bit', 'outside_acorn'];
   for (const s of sprites) assert.ok(all.includes(s), 'sprite ' + s);
+  // streaks in every zone during a gust, moving along the gust direction
+  for (let zz = 0; zz < 4; zz++) for (const d of ['up', 'down', 'back', 'fwd']) {
+    const ww = new RAW.Weather({ seed: 5 + zz }); ww.setLevel(zz, { instant: true }); ww.gust(d);
+    for (let i = 0; i < 90; i++) ww.update(1 / 60, 160);
+    const st = ww.particles.filter(p => p.kind === 'streak');
+    assert.ok(st.length >= 5 && st.every(p => p.sprite === 'wind' && p.layer === 'room'), 'zone ' + zz + ' ' + d + ' streaks ' + st.length);
+    const v = { up: [0, -1], down: [0, 1], back: [-1, 0], fwd: [1, 0] }[d];
+    const mv = st.reduce((a, p) => [a[0] + p.vx, a[1] + p.vy], [0, 0]).map(x => x / st.length);
+    assert.ok((v[0] ? mv[0] * v[0] : mv[1] * v[1]) > 250, d + ' streak motion ' + mv);
+    for (const p of st) { const dx = Math.cos(p.rot) * p.flipX, dy = Math.sin(p.rot) * p.flipX; /* renderer: rotate(rot) then scale(flipX, 1) */ assert.ok(dx * p.vx + dy * p.vy > 0.9 * Math.hypot(p.vx, p.vy), 'sprite points along motion'); }
+    ww.calm(); for (let i = 0; i < 240; i++) ww.update(1 / 60, 160);
+    assert.strictEqual(ww.particles.filter(p => p.kind === 'streak').length, 0, 'streaks gone after calm');
+  }
+  // leaves (garden) and snow (dock) lean with a side gust
+  const lean = (zz, d, kind) => { const ww = new RAW.Weather({ seed: 2 }); ww.setLevel(zz, { instant: true }); const ps = ww.particles.filter(p => p.kind === kind); const x0 = ps.map(p => p.x);
+    if (d) ww.gust(d); for (let i = 0; i < 30; i++) ww.update(1 / 60, 0); const dd = ps.map((p, i) => p.x - x0[i]).filter(v => Math.abs(v) < 600); return dd.reduce((a, b) => a + b, 0) / dd.length; };   // ignore wrap-arounds
+  assert.ok(lean(2, 'fwd', 'oacorn') > lean(2, null, 'oacorn') + 20 && lean(2, 'back', 'oacorn') < lean(2, null, 'oacorn') - 20, 'leaves lean');
+  assert.ok(lean(3, 'fwd', 'snow') > lean(3, null, 'snow') + 3 && lean(3, 'back', 'snow') < lean(3, null, 'snow') - 3, 'snow leans');
   // instant setLevel fills the zone at once
   const w2 = new RAW.Weather({ seed: 1 }); w2.setLevel(3, { instant: true });
   assert.ok(w2.particles.filter(p => p.sprite === 'snowflake').length >= 70);

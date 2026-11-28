@@ -206,7 +206,7 @@ function playRound(job) {
   const r = {
     diff, seed, player, tag: job.tag || 'base', patch: patch.join(','), died: false, t: 0, score: 0, acorns: 0, passed: 0, bumps: [], counterCost: 0, counterFree: 0,
     batteryGains: 0, firstPoint: null, level: 0, flaps: 0, ceilingT: 0, cleanLevels: 0, gusts: 0, steamExits: 0, gustSecs: 0, zone2Secs: 0,
-    levelTimes: []
+    levelTimes: [], zoneSecs: [0, 0, 0, 0], zoneDeaths: [0, 0, 0, 0], diedZone: -1, firstChapter: false
   };
   let frames = 0, lastGust = -1e9, lastSteamExit = -1e9, inSteam = false, lastLevelT = 0;
   const maxFrames = Math.round((cap + 40) / dt);
@@ -216,7 +216,8 @@ function playRound(job) {
     if (w.phase === 'playing') {
       if (w.t >= cap) break;
       if (w.fox.y - w.cfg.foxR <= w.cfg.ceilingY + 0.5) r.ceilingT += dt;
-      if (w.zone === 2) { r.zone2Secs += dt; if (w.wind.phase === 'gust') r.gustSecs += dt; }
+      r.zone2Secs += dt; if (w.wind.phase === 'gust') r.gustSecs += dt;   // (name kept) gusts now blow in every zone
+      r.zoneSecs[w.zone] += dt;
       const st = w.steamAt(w.fox.x, w.fox.y).inside;
       if (inSteam && !st) { lastSteamExit = w.t; r.steamExits++; }
       inSteam = st;
@@ -232,7 +233,8 @@ function playRound(job) {
           sinceGust: +(w.t - lastGust).toFixed(2), gustOn: w.wind.phase === 'gust', sinceSteam: +(w.t - lastSteamExit).toFixed(2), inSteam });
       }
       if (e.type === 'counter') { if (e.cost && !patch.includes('freeCounter')) { r.counterCost++; r.bumps.push({ t: +w.t.toFixed(2), kind: 'counter', part: 'counter', paused: lapse(pl), zone: w.zone, rel: 'top', sinceGust: +(w.t - lastGust).toFixed(2), gustOn: w.wind.phase === 'gust', sinceSteam: +(w.t - lastSteamExit).toFixed(2), inSteam }); } else r.counterFree++; }
-      if (e.type === 'down') r.died = true;
+      if (e.type === 'down') { r.died = true; r.diedZone = w.zone; }
+      if (e.type === 'levelUp' && e.level === 1 && !e.skip) r.firstChapter = true;
     }
   }
   r.t = +Math.min(w.t, cap).toFixed(2);
@@ -292,11 +294,12 @@ function reach(diff, seed, config, secs) {
     w.fox.y = 250; w.fox.vy = 0; w.update(h);
     const gy = w.wind.gy;   // the world updates wind before Rusty inside the same step
     kets.length = 0;
-    for (const o of w.obstacles) if (o.kind === 'vent' && Math.abs(c.foxX - o.x) <= c.steamHalfW + c.foxR * 0.5) kets.push(o);
+    const fx = w.fox.x;   // the wind drifts Rusty's x (player-independent), so use it, not FOX_X
+    for (const o of w.obstacles) if (o.kind === 'vent' && Math.abs(fx - o.x) <= c.steamHalfW + c.foxR * 0.5) kets.push(o);
     // free mask at Rusty's x for this step (centre positions)
     let run = 0, bestRun = 0;
     for (let y = 0; y < NY; y++) {
-      const ok = y >= yLo && y <= yHi && !W.prototype._collide.call(w, c.foxX, y, r + 0.5);   // +0.5 px: rounding y can never hide a touch
+      const ok = y >= yLo && y <= yHi && !W.prototype._collide.call(w, fx, y, r + 0.5);   // +0.5 px: rounding y can never hide a touch
       free[y] = ok ? 1 : 0;
       run = ok ? run + 1 : 0; if (run > bestRun) bestRun = run;
     }
