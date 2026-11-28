@@ -12,7 +12,7 @@ const fs = require('fs'), path = require('path');
     await p.setViewportSize({ width: s, height: s });
     const k = name === 'icon-512.png' ? 0.92 : 1.16;   // home-screen icons: full-bleed (iOS rounds the corners); the maskable 512 keeps the badge in the safe zone
     await p.setContent(`<html><body style="margin:0;width:${s}px;height:${s}px;display:grid;place-items:center;overflow:hidden;
-      background:radial-gradient(circle at 50% 38%,#fff6d8,#ffd36b 55%,#c48a24)">
+      background:radial-gradient(circle at 50% 38%,#f2fff9,#9edfcc 55%,#36aca4)">
       <img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" style="width:${s * k}px;height:${s * k}px;display:block"></body></html>`);
     await p.waitForTimeout(80);
     await p.screenshot({ path: path.join(out, name) });

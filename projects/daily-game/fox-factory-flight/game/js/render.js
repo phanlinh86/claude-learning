@@ -126,7 +126,7 @@
             if (wx) { wx.burst('sparkle', e.x, e.y, 7); wx.burst('bit', e.x, e.y, 4); }
             { const live = this.texts.find(t => t.plus && t.t < 0.6);   // acorns caught a few frames apart: one "+N", not "+11"
               if (live) { live.plus++; live.text = '+' + live.plus; live.t = 0; live.size = Math.min(38, live.size + 2); }
-              else this.texts.push({ x: e.x, y: e.y - 40, text: '+1', plus: 1, t: 0, life: 0.8, col: '#3fae4a', size: 30 }); }
+              else this.texts.push({ x: e.x + 36, y: Math.max(-this.oy + 100, e.y - 96), text: '+1', plus: 1, t: 0, life: 0.8, col: '#e0662a', size: 32 }); }
             this.rings.push({ x: e.x, y: e.y, r: 16, t: 0, life: 0.35, col: '255,236,140', w: 4 });
             this.flyers.push({ x: e.x, y: e.y, sprite: e.sprite, t: 0, life: 0.55 });
             break;
@@ -135,7 +135,8 @@
             if (e.type === 'counter' && e.cost === false) break;
             this.shake = 0.28; this.flash = 0.18;
             if (wx) wx.burst('dust', e.x, e.y, 8);
-            this.texts.push({ x: w.fox.x + 30, y: Math.max(-this.oy + 100, w.fox.y - 105), text: e.type === 'counter' ? 'Boing!' : 'Bonk!', t: 0, life: 0.9, col: '#e5483c', size: 32 });
+            this.texts = this.texts.filter(t => !t.follow);
+            this.texts.push({ follow: true, dx: 34, dy: -108, x: 0, y: 0, text: e.type === 'counter' ? 'Boing!' : 'Bonk!', t: 0, life: 0.9, col: '#e5483c', size: 32 });
             break;
           case 'battery': this.texts.push({ x: w.fox.x, y: w.fox.y - 70, text: 'Battery +1!', t: 0, life: 1.3, col: '#2f9e44', size: 30 }); break;
           case 'steam': break;
@@ -143,7 +144,7 @@
           case 'gust': if (wx) wx.gust(e.dir); break;
           case 'gustEnd': if (wx) wx.calm(); this.gustWarn = null; break;
           case 'levelUp': this.showBanner(e.zone); if (e.clean && !e.skip) this.texts.push({ x: 480, y: 210, text: 'No bumps! +5', t: 0, life: 1.8, col: '#f2b33d', size: 38 }); break;
-          case 'down': this.texts.push({ x: w.fox.x, y: w.fox.y - 70, text: 'Zzz…', t: 0, life: 1.6, col: '#6f7fd6', size: 32 }); break;
+          case 'down': this.texts = this.texts.filter(t => !t.follow); this.texts.push({ follow: true, dx: 46, dy: -96, x: 0, y: 0, text: 'Zzz…', t: 0, life: 1.6, col: '#6f7fd6', size: 32 }); break;
         }
       }
     }
@@ -224,7 +225,10 @@
         const x = lerp(l.prevX, l.x, a), y = lerp(l.prevY, l.y, a), r = lerp(l.prevRot, l.rot, a);
         if (x < -this.ox - 60 || x > LW + this.ox + 60) continue;
         g.save(); g.translate(x, y); g.rotate(r);
-        if (custAcorn) { const [fw, fh] = A.fit('acorn', 48, 48); this._draw('custom:acorn', -fw / 2, -fh / 2, fw, fh); }
+        if (custAcorn) {
+          const hg = g.createRadialGradient(0, 0, 0, 0, 0, 30); hg.addColorStop(0, 'rgba(255,250,220,.55)'); hg.addColorStop(1, 'rgba(255,250,220,0)');
+          g.fillStyle = hg; g.beginPath(); g.arc(0, 0, 30, 0, TAU); g.fill();
+          const [fw, fh] = A.fit('acorn', 48, 48); this._draw('custom:acorn', -fw / 2, -fh / 2, fw, fh); }
         else this._draw('acorn_' + l.sprite, -22, -22, 44, 44);
         g.restore();
       }
@@ -260,6 +264,7 @@
       if (parts) this._particles('outside');
       this._tile('room_wall', 1200, 540, scroll * PAR.wall, 0);
       this._logical();
+      this._wallScroll = scroll * PAR.wall;
       this._windowDecor(scroll * PAR.wall, zone);
       this._robots(scroll);
     }
@@ -268,7 +273,7 @@
       const g = this.g, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       const L = -this.ox, Rr = LW + this.ox, edge = Rr - e * (Rr - L + 160);
       if (edge <= L - 150) return;
-      const curl = 30 + 90 * Math.sin(Math.PI * Math.min(1, k * 1.1));   // width of the lifted page's back
+      const curl = 60 + 160 * Math.sin(Math.PI * Math.min(1, k * 1.1));   // width of the lifted page's back
       g.save();
       g.beginPath(); g.rect(L - 10, -this.oy - 10, edge - L + 10, this.VH + 20); g.clip();
       this._scenery(prev, scroll, false);
@@ -288,6 +293,14 @@
       g.beginPath(); g.moveTo(edge, top); g.quadraticCurveTo(edge - curl * 1.15, top + H * 0.5, edge, top + H); g.lineTo(edge - curl, top + H); g.quadraticCurveTo(edge - curl * 0.7, top + H * 0.5, edge - curl, top); g.closePath();
       g.fill();
       g.strokeStyle = 'rgba(150,120,80,.45)'; g.lineWidth = 2; g.stroke();
+      // "Chapter N" on the back of the page while it is wide enough to read
+      if (curl > 150) {
+        const z = this.vis.cur, al = Math.min(1, (curl - 150) / 50);
+        g.save(); g.beginPath(); g.rect(edge - curl * 0.8, top, curl * 0.8, H); g.clip();
+        this._text('Chapter ' + (z + 1), edge - curl * 0.48, 230, 22, '#8a6420', al, '#fff8e8');
+        this._text('✦', edge - curl * 0.48, 262, 20, ZONE_INFO[z].banner, al, '#fff8e8');
+        g.restore();
+      }
     }
     /* Little sorting robots wave from the back of the factory floor (decor, no collisions). */
     _robots(scroll) {
@@ -343,14 +356,7 @@
           const x = base + fx; if (x < -this.ox - 80 || x > LW + this.ox + 80) return;
           g.save(); g.translate(x, FAN_Y); g.rotate(ph + i * 0.6); this._draw('room_fan', -54, -54, 108, 108); g.restore();
           // warning lamp: blinks amber before the wind changes, glows mint while it blows
-          const on = warn ? (Math.floor(this.t * 6) % 2 === 0) : gust;
-          if (on) {
-            const col = warn ? '255,184,40' : '120,235,190';
-            const gr = g.createRadialGradient(x, LAMP_Y, 0, x, LAMP_Y, 30);
-            gr.addColorStop(0, 'rgba(' + col + ',.9)'); gr.addColorStop(0.35, 'rgba(' + col + ',.55)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
-            g.fillStyle = gr; g.beginPath(); g.arc(x, LAMP_Y, 30, 0, TAU); g.fill();
-            g.fillStyle = 'rgb(' + col + ')'; g.beginPath(); g.arc(x, LAMP_Y, 8, 0, TAU); g.fill();
-          }
+          this._lamp(x, warn, gust, wd.dir);
         });
         CURTAINS.forEach((cx, i) => {
           const x = base + cx; if (x < -this.ox - 140 || x > LW + this.ox + 140) return;
@@ -361,6 +367,23 @@
         });
       }
     }
+    /* Fan warning lamp: blinks amber before the wind changes, glows cyan with a little direction arrow while it blows
+     * (blue–orange is safe for the common colour-blindnesses; the arrow is a shape cue). */
+    _lamp(x, warn, gust, dir) {
+      const g = this.g, on = warn ? (Math.floor(this.t * 6) % 2 === 0) : gust;
+      if (!on) return;
+      const col = warn ? '255,176,0' : '0,170,200';
+      const gr = g.createRadialGradient(x, LAMP_Y, 0, x, LAMP_Y, 36);
+      gr.addColorStop(0, 'rgba(' + col + ',.95)'); gr.addColorStop(0.35, 'rgba(' + col + ',.6)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, LAMP_Y, 36, 0, TAU); g.fill();
+      g.fillStyle = 'rgb(' + col + ')'; g.beginPath(); g.arc(x, LAMP_Y, 9, 0, TAU); g.fill();
+      g.strokeStyle = '#1d4f5a'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, LAMP_Y, 9, 0, TAU); g.stroke();
+      if (gust && DIR_ANG[dir] != null) {
+        g.save(); g.translate(x, LAMP_Y); g.rotate(DIR_ANG[dir]); g.scale(0.3, 0.3); g.fillStyle = '#fff';
+        g.beginPath(); g.moveTo(0, -22); g.lineTo(18, 0); g.lineTo(7, 0); g.lineTo(7, 20); g.lineTo(-7, 20); g.lineTo(-7, 0); g.lineTo(-18, 0); g.closePath(); g.fill();
+        g.restore();
+      }
+    }
     _mir(x, y, w, h, fx, fy) {
       const g = this.g; g.save(); g.translate(x, y); g.scale(fx, fy); this._draw('room_frost', 0, 0, w, h); g.restore();
     }
@@ -369,8 +392,8 @@
       // plain wallpaper (same 60 px stripe + sprig pattern as room/wall.svg), scrolling with the wall
       if (!this._paper) {
         const c = document.createElement('canvas'); c.width = c.height = 60; const q = c.getContext('2d');
-        q.fillStyle = '#e4efe2'; q.fillRect(0, 0, 60, 60); q.fillStyle = '#d3e3d4'; q.fillRect(0, 0, 3, 60); q.fillRect(0, 0, 60, 3);
-        q.fillStyle = '#a9bdb0'; q.beginPath(); q.arc(10, 10, 2.2, 0, TAU); q.arc(50, 10, 2.2, 0, TAU); q.arc(10, 50, 2.2, 0, TAU); q.arc(50, 50, 2.2, 0, TAU); q.fill();
+        q.fillStyle = '#e4efe2'; q.fillRect(0, 0, 60, 60); q.fillStyle = '#dae8db'; q.fillRect(0, 0, 3, 60); q.fillRect(0, 0, 60, 3);
+        q.fillStyle = '#b9cdc0'; for (const [cx, cy] of [[10, 10], [50, 10], [10, 50], [50, 50]]) { q.beginPath(); q.arc(cx, cy, 2.2, 0, TAU); q.fill(); }
         this._paper = c;
       }
       const g = this.g, pat = g.createPattern(this._paper, 'repeat');
@@ -381,16 +404,20 @@
       g.fillStyle = '#56646f'; g.fillRect(-this.ox, -4, this.VW, 6);   // steel beam edge
     }
     _bandBottom(s) {
-      const L = this._layer('room_counter', 600, 70); if (!L) return;
-      const g = this.g, p = this.px, sh = Math.round(40 * p), sy = Math.round(30 * p);
-      let start = -mod(s, 600); while (start > -this.ox) start -= 600;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      const y0 = Math.round((this.oy + LH) * p);
-      for (let Y = y0; Y < this.c.height; Y += sh)
-        for (let X = Math.round((start + this.ox) * p); X < this.c.width; X += L.width) g.drawImage(L, 0, sy, L.width, sh, X, Y, L.width, sh);
-      const gr = g.createLinearGradient(0, y0, 0, y0 + 120 * p);
-      gr.addColorStop(0, 'rgba(51,62,71,0)'); gr.addColorStop(1, 'rgba(51,62,71,.85)');
-      g.fillStyle = gr; g.fillRect(0, y0, this.c.width, this.c.height - y0);
+      // a solid machine base under the conveyor (the belt tile already has the safety stripe), bolts scroll with it
+      const g = this.g;
+      this._logical();
+      const y0 = LH, x0 = -this.ox - 2, wv = this.VW + 4, hh = this.VH - this.oy - LH + 2;
+      g.fillStyle = '#3e4c56'; g.fillRect(x0, y0, wv, hh);
+      g.fillStyle = '#2f3a42'; g.fillRect(x0, y0, wv, 10);
+      g.fillStyle = '#56646f';
+      for (let row = 0, yy = y0 + 40; yy < y0 + hh; row++, yy += 120) {
+        const gap = row === 0 ? 80 : 120, off = mod(s, gap);
+        for (let x = x0 - off; x < x0 + wv + gap; x += gap) { g.beginPath(); g.arc(x, yy, 3, 0, TAU); g.fill(); }
+      }
+      const gr = g.createLinearGradient(0, y0, 0, y0 + 160);
+      gr.addColorStop(0, 'rgba(36,44,50,0)'); gr.addColorStop(1, 'rgba(36,44,50,.9)');
+      g.fillStyle = gr; g.fillRect(x0, y0, wv, hh);
     }
     _rail() {
       const g = this.g, x0 = -this.ox - 10, x1 = LW + this.ox + 10;
@@ -435,14 +462,14 @@
       // faint warm column so the steam reads as a lift zone, even between puffs
       const top = COUNTER_Y - 120 - o.steamH;
       const gr = g.createLinearGradient(0, COUNTER_Y - 120, 0, top);
-      gr.addColorStop(0, 'rgba(225,240,250,.38)'); gr.addColorStop(1, 'rgba(225,240,250,0)');
+      gr.addColorStop(0, 'rgba(140,200,235,.45)'); gr.addColorStop(1, 'rgba(140,200,235,0)');
       g.fillStyle = gr; g.fillRect(x - 40, top, 80, o.steamH);
       // rising chevrons: "this lifts you up"
-      g.strokeStyle = 'rgba(122,160,185,.55)'; g.lineWidth = 2.5; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(40,120,165,.8)'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
       const off = (this.t * 40) % 60;
       for (let yy = COUNTER_Y - 140 - off; yy > top + 20; yy -= 60) {
         g.globalAlpha = Math.min(1, (yy - top) / 80);
-        g.beginPath(); g.moveTo(x - 10, yy + 6); g.lineTo(x, yy - 4); g.lineTo(x + 10, yy + 6); g.stroke();
+        g.beginPath(); g.moveTo(x - 14, yy + 7); g.lineTo(x, yy - 5); g.lineTo(x + 14, yy + 7); g.stroke();
       }
       g.globalAlpha = 1;
       this._draw('vent', x - 70, COUNTER_Y - 120, 140, 120);
@@ -454,7 +481,7 @@
       // shadow on the counter: smaller and fainter the higher he flies
       const hgt = Math.max(0, COUNTER_Y - y - 40), k = Math.max(0.25, 1 - hgt / 420);
       g.fillStyle = 'rgba(50,35,20,' + (0.22 * k).toFixed(3) + ')'; g.beginPath(); g.ellipse(x, COUNTER_Y + 4, 34 * k + 6, 6 * k + 1, 0, 0, TAU); g.fill();
-      if (p.hurtT > 0 && p.state !== 'sleep' && Math.floor(p.hurtT * 10) % 2 === 1) g.globalAlpha = 0.6;
+      if (p.hurtT > 0 && p.state !== 'sleep' && Math.floor(p.hurtT * 10) % 2 === 1) g.globalAlpha = 0.75;
       const sq = p.squash || 1, sxk = 1 + (1 - sq) * 0.8;
       g.save(); g.translate(x, y); g.rotate(rot); g.scale(sxk, sq);
       if (A.custom.fox) {
@@ -474,7 +501,9 @@
 
     /* Night: a soft dark overlay with a hole where Rusty's headlamp shines; acorns glow; obstacles get a light rim. */
     _night(w, a) {
-      const d = w.darkness || 0; if (d < 0.01) return;
+      let d = w.darkness || 0;
+      if (this.vis.prev >= 0 && this.vis.cur === 3) d *= this.vis.k;   // the dark arrives with the turned page
+      if (d < 0.01) return;
       const g = this.g, dk = this.dk, dg = this.dg, s = dk.width / this.VW;
       const p = w.fox, x = lerp(p.prevX != null ? p.prevX : p.x, p.x, a), y = lerp(p.prevY, p.y, a);
       const L = w.lamp || { x: x + 60, y, r: 180 };
@@ -501,6 +530,14 @@
       const glow = (cx, cy, r, col, al) => { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(' + col + ',' + al + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); };
       glow(L.x + (x - p.x), L.y + (y - p.y), L.r * 0.7, '255,214,120', (0.16 * k).toFixed(3));
       for (const l of w.acorns) glow(lerp(l.prevX, l.x, a), lerp(l.prevY, l.y, a), 34, '170,255,150', (0.32 * k).toFixed(3));
+      const wd = w.wind || {}, warnOn = wd.phase === 'warn' && Math.floor(this.t * 6) % 2 === 0, gustOn = wd.phase === 'gust';
+      if ((warnOn || gustOn) && !RAW.Assets.custom.wall) {   // the fan lamps shine through the night
+        const sw = this._wallScroll || 0; let base = -mod(sw, 1200); while (base > -this.ox) base -= 1200;
+        for (; base < LW + this.ox; base += 1200) for (const fx of FANS) {
+          const x = base + fx; if (x < -this.ox - 60 || x > LW + this.ox + 60) continue;
+          glow(x, LAMP_Y, 40, warnOn ? '255,176,0' : '0,170,200', (0.75 * k).toFixed(3));
+        }
+      }
       g.globalCompositeOperation = 'source-over';
       if (k > 0.3) {   // obstacles get a soft warm glow that follows their shape, so they stay readable in the dark
         g.shadowColor = 'rgba(255,230,170,' + (0.55 * k).toFixed(3) + ')'; g.shadowBlur = 10 * this.px;
@@ -549,7 +586,9 @@
       g.globalAlpha = 1;
       for (const t of this.texts) {
         const k = t.t / t.life, pop = Math.min(1, t.t / 0.12);
-        this._text(t.text, t.x, t.y - k * 30, Math.round(t.size * (0.7 + 0.3 * pop)), t.col, k > 0.7 ? (1 - k) / 0.3 : 1);
+        const f = this.world && this.world.fox;
+        const tx = t.follow && f ? f.x + t.dx : t.x, ty = t.follow && f ? Math.max(-this.oy + 100, f.y + t.dy) : t.y;
+        this._text(t.text, tx, ty - k * 30, Math.round(t.size * (0.7 + 0.3 * pop)), t.col, k > 0.7 ? (1 - k) / 0.3 : 1);
       }
     }
     _gustArrow(w, a) {
@@ -558,12 +597,12 @@
       const g = this.g, dir = wd.dir || gw.dir, ang = DIR_ANG[dir] || 0;
       const fx = lerp(w.fox.prevX != null ? w.fox.prevX : w.fox.x, w.fox.x, a), fy = lerp(w.fox.prevY, w.fox.y, a);
       const off = { up: [0, -78], down: [0, 78], back: [-92, -46], fwd: [100, -46] }[dir] || [0, -78];
-      const x = fx + off[0] + (dir === 'up' || dir === 'down' ? 96 : 0), y = Math.max(70, Math.min(430, fy + off[1]));
-      const al = wd.phase === 'warn' ? 0.5 + 0.5 * Math.sin(this.t * 14) : Math.max(0, 0.7 * (wd.k || 0));
+      const x = fx + off[0] + (dir === 'up' || dir === 'down' ? 96 : 0), y = Math.max(180, Math.min(430, fy + off[1]));   // stay below the HUD wind sign
+      const al = wd.phase === 'warn' ? 0.65 + 0.35 * Math.sin(this.t * 14) : 0.55 + 0.4 * (wd.k || 0);
       g.save(); g.translate(x, y); g.rotate(ang); g.scale(1.6, 1.6);
       g.globalAlpha = Math.max(0, al);
       g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 6 * this.px;
-      g.fillStyle = '#ffffff'; g.strokeStyle = '#1d6763'; g.lineWidth = 3.5; g.lineJoin = 'round';
+      g.fillStyle = '#ffd25a'; g.strokeStyle = '#1a605b'; g.lineWidth = 4.5; g.lineJoin = 'round';
       g.beginPath(); g.moveTo(0, -22); g.lineTo(18, 0); g.lineTo(7, 0); g.lineTo(7, 20); g.lineTo(-7, 20); g.lineTo(-7, 0); g.lineTo(-18, 0); g.closePath();
       g.fill(); g.shadowBlur = 0; g.stroke();
       g.restore(); g.globalAlpha = 1;
@@ -602,12 +641,12 @@
       if (wd && (wd.phase === 'warn' || wd.phase === 'gust') && DIR_ANG[wd.dir] != null) {
         const sx2 = 480, sy2 = by + 40, blink = wd.phase === 'warn' && Math.floor(this.t * 6) % 2 === 1;
         g.fillStyle = blink ? 'rgba(255,214,90,.95)' : 'rgba(255,247,230,.85)'; g.strokeStyle = '#1a605b'; g.lineWidth = 2.5;
-        g.beginPath(); g.roundRect ? g.roundRect(sx2 - 60, sy2 - 18, 120, 36, 12) : g.rect(sx2 - 60, sy2 - 18, 120, 36); g.fill(); g.stroke();
-        g.save(); g.translate(sx2 - 34, sy2); g.rotate(DIR_ANG[wd.dir]); g.scale(0.62, 0.62);
+        g.beginPath(); g.roundRect ? g.roundRect(sx2 - 80, sy2 - 20, 160, 40, 13) : g.rect(sx2 - 80, sy2 - 20, 160, 40); g.fill(); g.stroke();
+        g.save(); g.translate(sx2 - 54, sy2); g.rotate(DIR_ANG[wd.dir]); g.scale(0.7, 0.7);
         g.fillStyle = '#36aca4'; g.strokeStyle = '#1a605b'; g.lineWidth = 4; g.lineJoin = 'round';
         g.beginPath(); g.moveTo(0, -22); g.lineTo(18, 0); g.lineTo(7, 0); g.lineTo(7, 20); g.lineTo(-7, 20); g.lineTo(-7, 0); g.lineTo(-18, 0); g.closePath(); g.fill(); g.stroke();
         g.restore();
-        this._text({ up: 'Lift!', down: 'Push!', back: 'Slow!', fwd: 'Whoosh!' }[wd.dir], sx2 + 14, sy2 + 1, 18, '#1a605b', 1, '#fff7e6');
+        this._text({ up: 'Lift!', down: 'Push!', back: 'Slow!', fwd: 'Whoosh!' }[wd.dir], sx2 + 18, sy2 + 1, 20, '#1a605b', 1, '#fff7e6');
       }
       if (w.batteries < w.maxBatteries) {
         const per = (w.cfg && w.cfg.acornsPerBattery) || 15, left2 = per - (w.acornCount % per);

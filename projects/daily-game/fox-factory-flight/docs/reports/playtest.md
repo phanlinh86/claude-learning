@@ -1,151 +1,172 @@
-# Biscuit's Kitchen Flight — high-speed playtest report
+# Rusty's Acorn Works — high-speed playtest report (2026-11-28)
 
 Playtester: headless simulation, report-only (nothing in `game/` was edited).
-Code: `tests/sim/harness.js` (player models, one round, static checks) and `tests/sim/run.js` (runner, 2 worker processes).
-Run: `node tests/sim/run.js --reach` (≈25 min, 10 556 jobs: **8 400 rounds** + 1 800 first-obstacle checks + 72 no-hit proofs; `--quick` takes ≈3 min).
-Raw output: `tests/sim/out/summary.md` (every table below and more) and `rounds-<tag>.json`.
-Note: `tests/sim/out/` is **not covered by `.gitignore` yet** (only `tests/out/` is). Add `tests/sim/out/` before committing.
+It replaces the old report, which was copied from `pup-kitchen-flight` when this game was forked.
 
-## 1. What was simulated
+**Short version**
+- Easy is close to target and needs **one** change: a 4-year-old model finishes chapter 1 in **70 %** of runs (target ≥ 70 %, 95 % low bound 63 %). With `counterBounceVy −520 → −600` that becomes **78 %** (low bound 72 %). The 6-year-old model finishes in **100 %**.
+- Normal is a bit too easy: a casual adult reaches chapter 3 in **64 %** of runs (target ≈ 50 %). With `acornsPerBattery 25 → 35` that becomes **50 %**.
+- No wind direction is unfair. In a gust window, the bump rate stays within 0.7–1.2× of calm for the human models on Easy and Normal.
+- The wind is meaningful. On Normal, a casual adult's taps that were tuned to the gust would cost **0.5–1.1 extra bumps per gust** if the same taps were made in calm air. Players tap ≈ 0.5 more times in each down-gust.
+- Exploits: spam-tapping, hugging the ceiling and doing nothing all lose fast on every difficulty. A **reckless acorn-chaser** (adult timing, ignores obstacles) does well, but only on Easy: it scores 91 % of what a casual adult scores there. This comes from Easy's quick battery refills. No config change fixes it without hurting the 4-year-old (§6). Raising Easy's `cleanBonus 5 → 20` cuts the gap to 85 %, and survival does not change.
 
-Every round runs the real `BKF.World` at 60 Hz frames (the world's fixed 1/120 s steps inside), capped at **300 s** (five levels: Sunny → Rainy → Windy → Snowy → Sunny day 2). Players may **only call `world.flap()`**.
+## 1. How it was simulated
 
-| model | how it plays |
+Each round runs the real `RAW.World` from `game/js/world.js` at 60 Hz frames, with the world's fixed 1/120 s steps inside. Player models may **only call `world.flap()`**. A round is capped at **300 s**: chapters 1–4, then round 2 starts with chapter 1 again. Bot seeds are 1001+ and human-model seeds are 1+, so every candidate config is compared on the **same seeds**.
+
+| model | how it plays (`tests/sim/harness.js`) |
 |---|---|
-| bots 0.3 / 0.5 / 0.7 / 0.85 / 1 | `BKF.Bot`, 40 seeds each |
-| **4-year-old** | predictive player with a tap latency of **450–700 ms** (it plans with its own worst case, so the spread is its timing error). It looks again every 150 ms, its sense of height drifts (σ 18 px), 22 % of taps turn into a 2–3 tap **burst**, and it has an **attention lapse every ≈12 s that lasts 1–2 s** with no taps. 200 seeds. |
-| **6-year-old** | latency 300–450 ms, looks every 100 ms, σ 12 px, 10 % bursts, a lapse every ≈25 s lasting 0.6–1.2 s. 200 seeds. |
-| **casual adult** | latency 200–300 ms, looks every 60 ms, σ 6 px, 3 % bursts, a lapse every ≈60 s lasting 0.3–0.6 s. 200 seeds. |
-| spam-tapper | taps every 80–150 ms, no matter what. 100 seeds. |
-| ceiling-hugger | taps whenever he is not pressed against the ceiling. 100 seeds. |
-| reckless leaf-chaser | adult timing, but it **ignores obstacles** and only chases leaves (the "bump-through and refill" exploit). 100 seeds. |
-| do-nothing | one tap to start, then nothing (the counter-bounce exploit). 100 seeds. |
+| bots 0.3 / 0.5 / 0.7 / 0.85 / 1 | `RAW.Bot` (it reads `w.windAt` and forecasts the wind) |
+| **4-year-old** | Tap latency 450–700 ms (it plans with its own worst case). It looks every 150 ms and misjudges height by σ 18 px. 22 % of its taps become 2–3 tap bursts. It has an attention lapse every ≈ 12 s that lasts 1–2 s. It reacts to the wind it can see but does not forecast it. |
+| **6-year-old** | Latency 300–450 ms, looks every 100 ms, σ 12 px, 10 % bursts, a lapse every ≈ 25 s that lasts 0.6–1.2 s |
+| **casual adult** | Latency 200–300 ms, looks every 60 ms, σ 6 px, 3 % bursts, a lapse every ≈ 60 s that lasts 0.3–0.6 s |
+| spam-tapper | Taps every 80–150 ms no matter what |
+| ceiling-hugger | Taps whenever Rusty is not pressed against the ceiling |
+| reckless acorn-chaser | Adult timing, but it is **blind to obstacles** (it still avoids the floor) and chases acorns |
+| do-nothing | Taps once to start, then never again |
 
-The human models share one rule: a plan that touches something costs a lot, a soft margin (18–25 px, larger for the kids) costs a little, leaves are a reward, and the counter counts as a solid floor. These are models, not children. Read the kid numbers as "a clumsy, slow, distractible player". They do not predict exactly what a real 4-year-old will do. The bot ladder gives a second, model-free view.
+These are models, not children. Read the kid numbers as "a slow, clumsy, distractible player", not as a forecast of one real child.
 
-Static checks (independent of any player):
-- **First 3 s empty:** across 300 seeds × 3 difficulties, I recorded the first time any obstacle edge enters the 16:9 frame (x < 960) or a 2.2:1 phone (x < 1074).
-- **Nothing impossible:** this is an exact reachability search over Biscuit's state (y at 1 px × vy at 10 px/s, a tap decision every 50 ms = `flapCooldown`, the real wind gusts and steam lift, the real swinging hangers), run on a "ghost" copy of the same seed, for **250 s** (Sunny → most of Snowy), 8 seeds × 3 difficulties × 2 configs. The obstacle layout never depends on the player (the RNG only drives generation and wind), so the ghost sees exactly what a player sees. Every surviving state is a real tap sequence, so "alive at 250 s" proves that a path with **no hits at all** exists.
+Scripts, all in `tests/sim/` (the output goes to `tests/sim/out/`, which is gitignored):
 
-## 2. Baseline (current game)
+| script | what it gives | run time here (2 cores) |
+|---|---|---|
+| `run.js --quick --tags=base` | All models × 3 difficulties (990 rounds), bump causes, first obstacle on screen | 3 min |
+| `wind.js` | For every gust, a **calm twin** of the world, cloned at the warning, gets the same taps with the wind off. "Wind-added bumps" = bumps in the windy world minus bumps in the twin. Also bump rates per chapter, gust vs calm. | 3 min (quick) |
+| `dirstats.js <tag>` (new) | Bumps per minute in calm vs each gust direction, all chapters pooled; what got hit | instant |
+| `windpath.js` (new) | Closed loop: the world **and the player** are cloned at the warning, and the player keeps playing the calm twin. Compares height at the same factory position and the taps. `--control` and `--nudge=1` are the checks. | 1–2 min |
+| `sweep.js --cfgfile=…` (new) | Before/after table for candidate configs on the same seeds | 2–15 min |
+| `candidates-easy.json`, `candidates-easy2.json`, `candidates-bounce.json`, `candidates-normal.json`, `proposed.json` | The candidate configs that were tried, and the proposal | — |
 
-### Survival, score, reach
+In total, ≈ **12 000 rounds** were played, plus ≈ 5 000 cloned gust twins.
 
-| difficulty | player | survival med (p10–p90) | finishes Sunny | reach Rainy / Windy / Snowy / Day 2 | score med (p10–p90) | bumps/min | batteries back/min |
-|---|---|---|---|---|---|---|---|
-| Easy | 4-year-old | **19 s** (12–34) | **2 %** | 2 / 0 / 0 / 0 % | 14 (4–36) | 9.1 | 0.9 |
-| Easy | 6-year-old | 56 s (19–170) | **48 %** | 48 / 21 / 8 / 4 % | 65 (14–218) | 4.6 | 2.4 |
-| Easy | casual adult | 300 s (300–300) | 100 % | 100 / 98 / 97 / 97 % | 442 (409–465) | 0.7 | 0.6 |
-| Easy | bot 0.3 | 142 s (33–300) | 80 % | 80 / 60 / 23 / 13 % | 191 | 3.8 | 2.6 |
-| Easy | bot 0.85 (title demo) | 300 s | 100 % | 100 / 95 / 88 / 88 % | 443 | 1.1 | 1.0 |
-| Normal | 6-year-old | 27 s (15–56) | 9 % | 9 / 1 / 0 / 0 % | 31 | 7.5 | 1.7 |
-| Normal | casual adult | **300 s** (300–300) | 100 % | 100 / 99 / 96 / **94 %** | 474 (434–506) | 1.1 | **1.0** |
-| Normal | bot 0.5 / 0.85 / 1 | 155 / 300 / 300 s | 88 / 95 / 100 % | day 2: 30 / 55 / 100 % | 242 / 452 / 508 | 3.1 / 2.1 / 0.1 | 2.3 / 1.7 / 0.1 |
-| Hard | casual adult | 124 s (32–300) | 73 % | 73 / 53 / 26 / 20 % | 220 (45–523) | 3.4 | 2.2 |
-| Hard | bot 0.5 / 0.85 / 1 | 85 / 153 / 300 s | 63 / 93 / 100 % | day 2: 5 / 28 / 100 % | 137 / 262 / 580 | 4.3 / 3.1 / 0.3 | 2.5 / 2.2 / 0.3 |
+## 2. Baseline: the current game
 
-Other baseline numbers (all difficulties):
-- **Time to first point:** median 6.1 s (Easy), 5.2 s (Normal), 4.5 s (Hard). The 3 intro leaves sit at x ≈ 1150 (offscreen on the widest phone), so they take ≈6 s to reach Biscuit. On a 16:9 screen they come into view after ≈1.5 s, so a child sees something coming early.
-- **Leaves per minute:** 33 (4 y), 54 (6 y), 62–65 (adult and bots) on Easy; about the same on Normal and Hard.
-- **Level pacing:** a level is exactly 60.0 s in every run (time-based, in the target 45–90 s). A level holds 24 obstacle passes on Easy, 34 on Normal and 46 on Hard.
+Medians are shown with the p10–p90 range in brackets. "Ch.2 / 3 / 4" = % of runs that reach that chapter. Rows marked † come from the 200-seed runs (`sweep-final-*.md`); the other rows use 50 seeds (`run.js --quick`; bots 12 seeds).
 
-### What causes the bumps (baseline)
+### Easy
+| player | survival s | finish ch.1 | reach ch.2 / 3 / 4 / round 2 | score | 1st point s | bumps/min |
+|---|---|---|---|---|---|---|
+| 4-year-old † | 105 (32–297) | **70 %** | 70 / 43 / 29 / 17 % | 112 (24–354) | 6.6 | 8.0 |
+| 6-year-old † | 300 (300–300) | **100 %** | 100 / 99 / 99 / 99 % | 388 (362–413) | 6.5 | 2.7 |
+| casual adult | 300 | 100 % | 100 / 100 / 100 / 100 % | 416 (387–444) | 6.5 | 0.5 |
+| bots 0.3 → 1 | 300 | 100 % | 100 % | 410–427 | 6.5 | 2.2 → 0.0 |
+| spam-tapper | 31 (25–45) | 0 % | 0 % | 8 (6–13) | 10.8 | 7.4 |
+| ceiling-hugger | 31 (25–45) | 0 % | 0 % | 8 (6–13) | 10.8 | 7.4 |
+| reckless chaser | 300 (58–300) | 89 % | 89 / 77 / 69 / 58 % | 380 (64–431) | 6.4 | 7.7 |
+| do-nothing | 9 | 0 % | 0 % | 1 | — | 25 |
 
-| difficulty | player | bumps | counter | stack top | stack side | hanger underside | hanger side/top | chain/handle | kettle | in or ≤ 0.8 s after a lapse |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Easy | 4-year-old | 663 | **65 %** | 15 % | 2 % | 11 % | 6 % | 1 % | 0 % | **53 %** |
-| Easy | 6-year-old | 1205 | **50 %** | 28 % | 2 % | 13 % | 4 % | 2 % | 0 % | 42 % |
-| Easy | casual adult | 642 | 45 % | 24 % | 3 % | 19 % | 5 % | 2 % | 1 % | 68 % |
-| Normal | casual adult | 1080 | 44 % | 13 % | 4 % | 22 % | 10 % | 5 % | 2 % | 44 % |
-| Hard | casual adult | 1548 | 39 % | 7 % | 4 % | 29 % | 9 % | 11 % | 1 % | 16 % |
-| Hard | bot 1 | 51 | 0 % | 0 % | 0 % | 47 % | 8 % | 43 % | 2 % | – |
+### Normal
+| player | survival s | finish ch.1 | reach ch.2 / 3 / 4 / round 2 | score | 1st point s | bumps/min |
+|---|---|---|---|---|---|---|
+| casual adult † | 195 (47–300) | 82 % | 82 / **64** / 52 / 40 % | 277 (64–478) | 5.2 | 2.0 |
+| 6-year-old † | 23 (14–39) | 0 % | 0 % | 23 (10–50) | 5.2 | 7.9 |
+| 4-year-old | 15 (11–23) | 0 % | 0 % | 11 (5–22) | 5.3 | 11.1 |
+| bot 0.5 † | 65 (24–174) | 53 % | 53 / 22 / 9 / 3 % | 94 (27–266) | 5.1 | 3.5 |
+| bot 0.85 † | 143 (46–300) | 85 % | 85 / 59 / 39 / 24 % | 216 (65–482) | 5.1 | 2.6 |
+| bot 1 † | 300 | 100 % | 100 % | 506 (478–535) | 5.1 | 0.2 |
+| spam / ceiling | 20 (16–24) | 0 % | 0 % | 6 | 9.1 | 9.2 |
+| reckless chaser | 17 (14–21) | 0 % | 0 % | 17 | 5.1 | 10.6 |
 
-### Findings (baseline)
+### Hard (no target; for reference)
+| player | survival s | finish ch.1 | reach ch.2 / 3 / 4 / round 2 | score | bumps/min |
+|---|---|---|---|---|---|
+| casual adult | 79 (37–226) | 66 % | 66 / 24 / 18 / 6 % | 128 (51–390) | 3.0 |
+| bot 0.5 / 0.85 / 1 | 48 / 56 / 300 | 25 / 42 / 100 % | — | 78 / 88 / 583 | 4.7 / 3.3 / 0.3 |
+| kids | 14–18 | 0 % | 0 % | 11–19 | 9–13 |
+| spam / ceiling / reckless | 15–17 | 0 % | 0 % | 8–16 | — |
 
-1. **Easy is not easy enough for a 4-year-old.** Only 2 % of runs finish Sunny Morning (median 19 s). The cause is clear: **65 % of the batteries are lost on the counter**, and half of all bumps happen in or just after an attention lapse. From mid-room, Biscuit hits the counter **≈0.6 s** after the last tap (gravity 1250, terminal 520). Every 1–2 s pause is one bounce, and when the 1.5 s blink ends mid-pause it costs a second battery. Refills don't save him: a 4-year-old collects 33 leaves a minute, which is about 2 refills, while losing about 9 batteries a minute.
-2. **The 6-year-old is borderline on Easy.** 48 % reach Rainy Noon (target: usually). Again the counter is the top cause (50 %).
-3. **Normal does not challenge a casual adult.** 94 % reach day 2 and the median is the 300 s cap. The adult loses 1.1 batteries a minute and gets **1.0 back**, so the leaf refills cancel almost every mistake.
-4. **Hard is fair but soft for adults** (20 % reach day 2). Bots 0.5–0.85 behave sensibly.
-5. **First 3 s are empty: yes.** The first obstacle enters the 2.2:1 phone view at **≥ 3.70 s** and the 16:9 frame at **≥ 4.27 s** (every seed, every difficulty).
-6. **Nothing is impossible.** A no-hit path exists for 250 s on **24/24** seed × difficulty runs. The narrowest free band for Biscuit's centre is **178 px (Easy), 146 px (Normal), 119 px (Hard)**, against a 71 px hop rise. Even the tightest diagonal gate on Hard is 1.7 hops tall. The safe state set never drops below 421 distinct states. The few bumps of bot 1 (≤ 0.3/min, all on hanger heads or chains) come from its planner treating swinging hangers as frozen; a no-hit path exists in every one of those runs.
-7. **Gusts and steam are fair.** The bump rate during a gust or ≤ 1.5 s after it equals the calm Windy rate: adult Normal 0.023 vs 0.022 /s, Hard 0.065 vs 0.068 /s, bot 1 0.008 vs 0.005 /s. The rate ≤ 1.5 s after leaving steam is at or below the overall rate (adult Normal 0.021 vs 0.019 /s, bot 0.85 Easy 0.000). No hits come right after a gust or steam.
-8. **Exploits: none on the baseline.**
-   - Spam-tapping and ceiling-hugging behave the same: Biscuit is pinned at the top and every hanger's chain catches him. 100 % of their bumps are chain/handle. He survives **22 s** on Easy and 17–19 s on Normal/Hard, scoring 5–8 against 440+ for skilled play.
-   - The counter bounce can't be farmed: do-nothing lasts **5 s**.
-   - Bumping through obstacles for leaves (reckless) lasts 26 s on Easy and scores 26.
+**Time to the first point** (an acorn or an obstacle passed): Easy 6.5 s, Normal 5.2 s, Hard 4.5 s after the first tap, for every model that plays at all. The first obstacle enters a 16:9 frame at 4.3–4.5 s at the earliest (3.7 s on a 2.2:1 phone), so the empty-start rule (≥ 3 s) holds on every seed.
 
-## 3. Recommended changes (config only)
+**Chapter pacing:** every chapter is exactly 60 s (level-up times in `rounds-base.json`). The % of runs reaching each chapter is in the tables. On Easy, the 4-year-old loses most runs in chapters 1–2: deaths by chapter were 21 / 13 / 7 / 5 / 2 out of 50. On Normal, the adult's deaths are spread across all chapters (6 / 10 / 7 / 5 / 4), so the difficulty ramps smoothly and no chapter is a wall.
 
-Every change goes in `BKF.DIFFICULTY` (or in the base `CONFIG` for Normal). I simulated them through the World `config` option, which merges on top of the difficulty, so the result is identical. Format: `key: old → new`.
+**What costs batteries** (share of all bumps): on Easy, the 4-year-old's bumps are **57 % the conveyor floor**, and **47 % happen in or just after an attention lapse**. The 6-year-old's are 39 % floor, 28 % stack tops and 14 % hanger undersides. For the adult on Normal: 41 % floor, 18 % hanger underside, 14 % chain/handle.
 
-**Easy** (`DIFFICULTY.easy`):
-- `gravity: 1250 → 850`
-- `flapVy: -420 → -350` (same hop: rise 70.6 px; apex 0.34 → 0.41 s: a floatier, more readable arc)
-- `maxFall: 520 → 290` (a fall from a standstill at mid-room to the counter takes ≈0.85 s instead of ≈0.6 s, and ≈1.07 s from the top of a hop instead of ≈0.72 s)
-- `tiltVyFull: 520 → 300` (looks only: keeps the same nose-down tilt at the new, slower fall speed)
-- `hurtTime: 1.5 → 2.5` (a 1–2 s pause now costs one battery, not two)
-- `counterBounceVy: -380 → -520` (the counter boing throws him ≈160 px back up, toward mid-room)
-- `batteries: 3 → 4`, `maxBatteries: 3 → 4` (the HUD already loops over `maxBatteries`)
-- `leavesPerBattery: 15 → 6`
-- `scrollSpeed: 150 → 140`
+## 3. Wind: bumps per minute, calm vs each gust direction
 
-**Normal** (base `CONFIG`, or `DIFFICULTY.normal`):
-- `gapMin: 200 → 180`
-- `leavesPerBattery: 15 → 25`
+Each window runs from the start of the push to 1 s after it ends. Closed loop, all chapters pooled (`dirstats.js`). Each cell shows bumps/min, the ratio to calm, and the number of gusts.
 
-**Hard** (`DIFFICULTY.hard`):
-- `leavesPerBattery: 15 → 30`
+| diff | player | calm | up | down | back (headwind) | fwd (tailwind) |
+|---|---|---|---|---|---|---|
+| Easy | 4-year-old | 8.10 | 7.31 (0.90×, 115) | 6.31 (0.78×, 106) | 8.61 (1.06×, 53) | 7.21 (0.89×, 50) |
+| Easy | 6-year-old | 2.79 | 2.93 (1.05×) | 2.50 (0.90×) | 2.44 (0.87×) | 2.13 (0.76×) |
+| Easy | casual adult | 0.47 | 0.26 | 0.66 | 0.49 | 0.34 |
+| Normal | casual adult | 1.97 | 2.26 (1.15×, 240) | 1.40 (0.71×, 231) | 1.58 (0.80×, 152) | 2.20 (1.11×, 124) |
+| Normal | bot 0.85 | 2.66 | 2.56 (0.97×) | 2.14 (0.81×) | 4.44 (1.67×, 18 gusts only) | 0.00 (20) |
+| Hard | casual adult | 2.69 | 3.20 (1.19×) | 3.13 (1.16×) | 2.19 (0.82×) | 3.25 (1.21×) |
+| Hard | 4- / 6-year-old | 11.4 / 8.1 | 1.44× / 1.31× | 1.58× / 1.61× | — | — |
 
-### Before / after (same seeds and models)
+With the proposed Easy config, 100 seeds each: 4-year-old up / down / back / fwd = 1.04 / 0.92 / 0.84 / 0.86×, 6-year-old 0.97 / 0.97 / 1.00 / 0.99×.
 
-| difficulty | player | survival med | finishes Sunny | reach Rainy | reach Day 2 | score med | bumps/min | back/min |
-|---|---|---|---|---|---|---|---|---|
-| Easy | **4-year-old** | 19 → **108 s** | **2 % → 71 %** ✅ (target ≥ 60 %) | 2 → 71 % | 0 → 11 % | 14 → 122 | 9.1 → 8.3 | 0.9 → 6.4 |
-| Easy | **6-year-old** | 56 → **300 s** | 48 → 99 % | **48 % → 99 %** ✅ (target: usually) | 4 → 99 % | 65 → 391 | 4.6 → 2.8 | 2.4 → 2.8 |
-| Easy | casual adult | 300 → 300 s | 100 → 100 % | 100 → 100 % | 97 → 100 % | 442 → 414 | 0.7 → 0.5 | 0.6 → 0.4 |
-| Easy | bot 0.3 | 142 → 300 s | 80 → 100 % | | 13 → 100 % | 191 → 409 | 3.8 → 2.1 | |
-| Normal | **casual adult** | 300 → **197 s** (49–300) | 100 → 86 % | 100 → 86 % | **94 % → 44 %** ✅ (challenged) | 474 → 292 | 1.1 → 2.0 | 1.0 → 1.3 |
-| Normal | bot 0.85 | 300 → 141 s | 95 → 90 % | | 55 → 15 % | 452 → 211 | 2.1 → 2.5 | 1.7 → 1.4 |
-| Normal | bot 1 | 300 → 300 s | 100 → 100 % | | 100 → 100 % | 508 → 506 | 0.1 → 0.2 | |
-| Hard | **casual adult** | 124 → **60 s** (27–160) | 73 → 50 % | | **20 % → 2 %** ✅ (hard) | 220 → 96 | 3.4 → 3.4 | 2.2 → 1.2 |
-| Hard | bot 0.85 | 153 → 104 s | 93 → 83 % | | 28 → 3 % | 262 → 172 | 3.1 → 2.8 | 2.2 → 1.3 |
-| Hard | bot 1 | 300 → 300 s | 100 → 100 % | | 100 → 100 % | 580 → 580 | 0.3 → 0.3 | |
+### Fairness checks, per direction
+- **`down` near the floor:** not unfair. The floor's share of bumps in down-gust windows matches up-gust windows: Easy 4-year-old 61 % vs 54 % (proposed config: 51 % vs 47 %, n ≈ 130 each), Normal adult 32 % vs 34 %. Players tap more in a down gust (+0.4 to +0.8 taps per gust, `windpath.js`), and the 1.5 s warning is enough for them to do it.
+- **`fwd` (tailwind) and gaps arriving too fast:** not unfair. Only 8–25 % of bumps in a fwd window happen within 0.6 s of the push starting, which is the "no time to react" case. The rate is 0.76–1.11× calm on Easy and Normal, and 1.21× for the adult on Hard, which is acceptable there.
+- **`back` (headwind) drifting Rusty into a hanger:** no evidence of a problem. Bump rates in a back window are 0.80–1.06× calm. Hangers make up 60 % of the adult's back-window bumps on Normal, against 43 % in general, but that is only 15 bumps. The headwind's slower scroll gives more time per gap, which offsets the 30–40 px drift.
+- **Hard, kids:** gusts there raise bump rates by 1.3–1.6×. Hard is not a kids' mode, so this is fine.
+- **Side note on the bot (not a player issue):** `RAW.Bot` skill 1 bumps more in Normal **up** gusts (0.97/min vs 0.13 calm; only 5 bumps in 86 gusts), probably near hanger undersides. Low priority for whoever owns `bot.js`.
+- **Acorns:** no acorn was ever blown somewhere it can't be reached without a bump (`wind.js` ghost scan: 0 % of ≈ 2 700 acorns per difficulty, in gusts or calm).
 
-Checks on the recommended config:
-- **Still fair.** A no-hit path exists for 250 s on **24/24** seeds. The narrowest band is 178 px (Easy), **127 px (Normal, was 146)** and 119 px (Hard), all ≥ 1.7 hops. Bot 1 still survives 300 s everywhere (≤ 0.3 bumps/min).
-- **First 3 s still empty:** the first obstacle enters the phone view at 3.69 s (Easy), 3.72 s (Normal) and 3.74 s (Hard).
-- **Gusts and steam still fair:** 4-year-old on Easy: 0.140 /s in the gust window vs 0.142 /s calm, and 0.075 /s after steam vs 0.138 /s overall. Adult on Normal: 0.032 vs 0.032 /s.
-- **Calmer thumbs:** taps per minute on Easy drop from ≈105 to ≈78 because the arc is floatier.
-- **Spamming does not beat skilled play.** Spam and ceiling-hugging last 31 s on Easy (was 22 s; the longer blink helps a little), 18 s on Normal and 17 s on Hard, scoring 6–8 against 290–580 for skilled play. Do-nothing lasts 9 s on Easy (the counter bounce is still not a strategy).
-- **Soft exploit introduced on Easy (accepted on purpose):** with a refill every 6 leaves, the **reckless leaf-chaser** who ignores obstacles lasts a median **182 s** (was 26 s). It scores **243 against ≈400** for careful play, so it never wins, and "chase the leaves, bonk, get a battery back" is a fine way for a 4-year-old to play. It doesn't work on Normal (17 s) or Hard (15 s). If you don't want it, the optional code change below fixes it.
-- Battery refills on Easy for the 4-year-old went from 0.3 to **12.7 per run**. The "bonk → leaves → battery back" loop is now what keeps a little child going. That is on purpose: the HUD's refill moment becomes a frequent reward.
+### Does the wind change the path on Normal? Yes
+- **Open-loop counterfactual** (`wind.js`): replay the casual adult's taps from a gust in the calm twin. Taps that were tuned to the gust would then cost **0.50 / 0.68 / 0.82 / 0.93 extra bumps per gust** in chapters 1–4 (bot 1: 0.77–1.07). So the wind forces a different line, and one that would be wrong in calm air. For a reaction-only 4-year-old on Easy chapter 1 this is just 0.01, so there the wind is felt and seen but asks for little.
+- **Closed loop** (`windpath.js`, 30 seeds): the player cloned into a windless twin taps differently. In a down gust it taps **+0.46 times** (adult) or **+0.83 times** (bot 1); in an up gust −0.17 / +0.25. With the 1 px nudge check (`--nudge=1`) the difference is ≈ 0.0. Heights at the same factory position differ by a median 124 px (adult) per gust, against 78 px from the 1 px nudge alone. The flight is chaotic, so the height number is only a weak signal; the tap counts and the counterfactual are the evidence. `--control` (a twin that keeps the wind) gives exactly 0, which confirms the cloning.
+- None of this makes the game harder overall: bump rates in gust windows stay ≈ calm (table above). The wind changes how you fly, not how often you crash, as intended.
 
-### Optional code change (not a config key today): a soft counter on Easy
+## 4. Targets
 
-**Idea:** on Easy, the counter only boings and costs no battery. This needs a new key, for example `counterCost: true` in CONFIG and `false` in `DIFFICULTY.easy`, checked in `_stepPlaying` where `cost` is computed. The harness emulated it (tag `code`) with the floaty physics above, but with **the original 3 batteries** and `leavesPerBattery: 10`:
+| target | baseline | proposed | |
+|---|---|---|---|
+| Easy ch.1 completed by the 4-year-old ≥ 70 % | 70 % (95 % low 63 %; 58 % on seeds 1–50) | **78 %** (low 72 %) | borderline → met |
+| Easy ch.1 completed by the 6-year-old ≥ 95 % | 100 % (low 98 %) | 100 % | met |
+| Normal: a casual adult reaches ch.3 ≈ 50 % | 64 % | **50 %** | met |
+| No exploit that scores well without dodging | spam / ceiling / idle lose fast; the reckless chaser on Easy gets 91 % of the adult's score | 85 % | partly; see §6 |
 
-| Easy | 4-year-old | 6-year-old | reckless leaf-chaser | do-nothing |
+## 5. Proposed config changes (minimal), with before/after evidence
+
+All three changes are in `tests/sim/proposed.json`, and in `REC` in `run.js`. Seeds are identical before and after.
+
+**1. `DIFFICULTY.easy.counterBounceVy: −520 → −600`** (rise after a floor bump 159 → 212 px). Why: most of the 4-year-old's lost batteries are a lapse that ends on the conveyor floor. A higher bounce sends Rusty back to mid-room while she still blinks, so one lapse costs one battery, not two. The reckless chaser never touches the floor, so this change does not help it.
+
+| Easy, 200 seeds | finish ch.1 | reach ch.2 / 3 / 4 / round 2 | survival med | score med |
 |---|---|---|---|---|
-| finishes Sunny | 57 % (median 77 s) | 96 % reach Rainy | 27 % (median 40 s, score 42) | 2 % (20 s) |
-| bumps/min | **4.6** (counter share 0 %) | 1.8 | 6.8 | 9.3 |
+| 4-year-old, before | 70 % (63 %) | 70 / 43 / 29 / 17 % | 105 s | 112 |
+| 4-year-old, after | **78 % (72 %)** | 78 / 57 / 42 / 37 % | 155 s | 179 |
+| 6-year-old, before → after | 100 % → 100 % | 99 → 100 % round 2 | 300 s | 388 → 392 |
+| reckless chaser, before → after | 89 % → 89 % | identical | 300 s | 380 → 380 |
 
-This halves the 4-year-old's bump rate and removes the reckless soft exploit. With 3 batteries it falls just short of the 60 % target. Adding it **on top of** the recommended config (4 batteries, refill every 6) should clear the target with a much smaller refill treadmill. I didn't simulate that exact mix; re-run `run.js` after adding the key.
+The alternatives that were tried all hit the target but also boost the reckless chaser (see `sweep-easy1.md` and `sweep-easy2.md`):
+- `acornsPerBattery 6 → 5`: 81 %; chaser 97 %.
+- `→ 4`: 89 %; chaser 97 %.
+- `hurtTime 3 + apb 5`: 89 %; chaser 99 %.
+- `batteries 5`: 82 %; chaser 99 %.
 
-## 4. If you apply the config changes
+Bounce values −650 and −700 add only +2 and +5 points over −600.
 
-These unit tests hard-code today's numbers and will need new expected values (verified on a scratch copy: 24/27 pass, exactly these 3 fail):
-- `tests/unit/run.js:81` asserts Easy has 3 batteries. Make it 4 on Easy, or test on Normal.
-- `tests/unit/run.js:348–358`, "one back every 15 leaves" (on Normal). Expect `[[25, 2], [50, 3]]` with 75 leaves, or pass `{ leavesPerBattery: 15 }`.
-- `tests/unit/run.js:407` asserts the Easy target speed is 150. Make it 140.
+**2. `DIFFICULTY.normal.acornsPerBattery: 25 → 35`**. Why: on Normal, refills are what carry a casual adult through chapters 3–4. Making them rarer brings chapter 3 to about half the time and leaves chapter 1 almost unchanged. `gapMin 180 → 170` gave the same 50 %, but it changes the geometry, so the refill change is the safer one.
 
-Also update the numbers in `docs/MECHANICS.md` §2 (flight table), §3 and §8, and the REQUIREMENT line "Start with 3 batteries (max 3); every 15 leaves" (Easy 4/6, Normal 3/25, Hard 3/30).
+| Normal, 200 seeds | finish ch.1 | reach ch.2 / 3 / 4 / round 2 | survival med | score med |
+|---|---|---|---|---|
+| casual adult, before | 82 % | 82 / **64** / 52 / 40 % | 195 s | 277 |
+| casual adult, after | 80 % | 80 / **50** / 37 / 20 % | 119 s | 180 |
+| bot 0.5, before → after | 53 → 44 % | ch.3 22 → 14 % | 65 → 57 s | 94 → 79 |
+| bot 0.85, before → after | 85 → 78 % | ch.3 59 → 47 % | 143 → 112 s | 216 → 167 |
+| bot 1, before → after | 100 → 100 % | unchanged (300 s) | 300 s | 506 |
 
-## 5. How to reproduce
+`hurtTime 1.5 → 1.2` changed nothing (64 → 68 %). `acornsPerBattery 50` overshoots (37 %).
 
-```
-cd projects/daily-game/pup-kitchen-flight
-node tests/sim/run.js --quick            # ≈3 min, fewer seeds
-node tests/sim/run.js --reach            # full: ≈25 min on 2 cores
-node tests/sim/run.js --tags=base        # only the current game
-```
-To try other numbers, edit `REC` (or `CODE`) at the top of `tests/sim/run.js`. Player models live in `PLAYERS` in `tests/sim/harness.js`.
+**3. (Optional, score only) `DIFFICULTY.easy.cleanBonus: 5 → 20`** (the base `CONFIG.cleanBonus` stays 5). Why: it rewards dodging on Easy, where bumps barely matter for survival. Kids are not affected: a clean chapter is rare for them (6-year-old 0.21 per run).
+
+| Easy, 100 seeds | score before | score after |
+|---|---|---|
+| casual adult (2.4 clean chapters per run) | 416 | 448 |
+| reckless chaser (0 clean chapters) | 380 (91 % of the adult) | 380 (85 %) |
+
+## 6. Exploits
+- **Spam-tapping and hugging the ceiling: no exploit.** Both pin Rusty to the ceiling, where the hangers' chains and handles are, and every one of their bumps is a chain or handle. They last 31 s (Easy) or 17–20 s (Normal and Hard) and score 6–8. The two models give identical results because they end up flying the same way.
+- **Do-nothing: no exploit.** It lasts 4–9 s and scores 0–1. The floor bounce does not keep Rusty alive.
+- **Reckless acorn-chaser: works on Easy only.** It ignores every obstacle, rides each bump's 2.5 s blink, and its refills (one battery per 6 acorns, ≈ 7 per minute) keep up with its ≈ 7.7 bumps per minute. It needs adult timing for the acorns and the floor, and on Normal and Hard it dies in ≈ 15–17 s. On Easy, every config change that would slow its refills hurts the 4-year-old more, because that model is a weaker flyer and needs the refills (`sweep-easy2.md`: `bounce 600 + apb 8` drops the 4-year-old to 55 %). This is the price of a forgiving kids' mode, so I recommend keeping it. Use the optional `cleanBonus` change to make dodging pay off in score. A real fix would need a code change, which is out of scope here. For example, an obstacle you bump would no longer give its +1 pass point, or acorns caught while blinking would not count toward a refill.
+
+## 7. Not covered
+- Not re-run with the proposals: the exact no-hit reachability proof (`run.js --reach` or `wind.js --reach`). None of the three changes touches geometry or generation, so the old proof still applies.
+- Hard was left untouched (no target). A casual adult reaches chapter 3 in 24 % of runs there.
+- The `unit` tests in `tests/unit/` were not run. The proposals do not change what the bot needs to survive 10 minutes on Normal: bot 1 still has 0.2 bumps per minute, and the refill rate only matters after a bump.
+- These are simulated players. The real check is a real child on a real iPad.

@@ -187,12 +187,13 @@
     easy: {   // floaty and forgiving (playtest: a 4-year-old model finishes Sunny Morning 2 % → 71 %)
       scrollSpeed: 140, beatGap: 380, gapMin: 230,
       gravity: 850, flapVy: -350, maxFall: 290, tiltVyFull: 300,   // rise ≈ 72 px, apex 0.41 s, slow parachute fall
-      hurtTime: 2.5, counterBounceVy: -520, batteries: 4, maxBatteries: 4, acornsPerBattery: 6,
+      hurtTime: 2.5, counterBounceVy: -600,   // playtest: 4-year-old clears chapter 1 70 % → 78 %
+      batteries: 4, maxBatteries: 4, acornsPerBattery: 6,
       lampRadius: 215, gustStrength: 0.6, gustRate: 1.25, windDriftMax: 30, hitForgive: 4, acornForgive: 8,
       weights: { hang: 0.36, stack: 0.42, gate: 0.2, vent: 0.18 },
       acornGroupChance: 0.8, hangDrive: 0.06
     },
-    normal: { gapMin: 180, acornsPerBattery: 25 },   // playtest: a casual adult reached day 2 in 94 % of runs → 44 %
+    normal: { gapMin: 180, acornsPerBattery: 35 },   // playtest 2026-11-28: a casual adult reached chapter 3 in 64 % → 50 %
     hard: {
       scrollSpeed: 220, beatGap: 300, gapMin: 175,
       gravity: 1350, flapVy: -440, maxFall: 600,    // rise 71.7 px, apex 0.33 s

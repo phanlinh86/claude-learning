@@ -1,8 +1,10 @@
-// Visual QA capture: every screen at 4 sizes, every zone mid-play, zone crossfade, motion contact sheets
-// (frame-exact, 50 ms apart, by stepping the game by hand), custom pictures, colour-blind simulations,
-// and a numeric "does any overlay cover Rusty" check. Output: tests/out/visual/*.png + overlap.json.
-// Run: node tests/visual/capture.js   (uses the installed Chromium; never runs `playwright install`)
-const { chromium, devices } = require('playwright');
+// Visual QA capture for Rusty's Acorn Works.
+// Every screen at 3 sizes, every chapter mid-play, the wind warn phase + each gust direction, the page turn,
+// frame-exact motion contact sheets (the loop is frozen with setSpeed(0) and Game.step(1/120) is run by hand),
+// custom pictures (generated fox photo, acorn png, wall photo) and colour-blind simulations.
+// Output: tests/out/visual/*.png.   Run: NODE_PATH=/opt/npm-tools/node_modules node tests/visual/capture.js
+// ONLY=screens,chapters,wind,page,motion,custom  limits the run. Never runs `playwright install`.
+const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const GAME = 'file://' + path.resolve(__dirname, '../../game/index.html');
 const OUT = path.resolve(__dirname, '../out/visual'); fs.mkdirSync(OUT, { recursive: true });
@@ -12,24 +14,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const SIZES = {
   desk: { viewport: { width: 1280, height: 720 } },
-  iphone: devices['iPhone 13 landscape'],
-  ipadL: devices['iPad Pro 11 landscape'],
-  ipadP: devices['iPad Pro 11']
+  phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
+  ipadP: { viewport: { width: 1024, height: 1366 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 };
+const PHONE_UP = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true };
 
-async function open(b, size, q) {
-  const ctx = await b.newContext({ ...SIZES[size] });
+async function open(b, size, q, opts) {
+  const ctx = await b.newContext(opts || SIZES[size]);
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(size + ': ' + e));
   p.on('console', m => { if (m.type() === 'error') errs.push(size + ' console: ' + m.text()); });
   await p.goto(GAME + BASE + (q || ''));
-  await p.waitForFunction(() => window.RAW && RAW.debug && RAW.debug.mode !== 'boot' && RAW.debug.world, null, { timeout: 15000 });
-  await sleep(600);
+  await p.waitForFunction(() => window.RAW && RAW.debug && RAW.debug.mode !== 'boot' && RAW.debug.world, null, { timeout: 20000 });
+  await sleep(700);
+  p._ctx = ctx;
   return p;
 }
+const close = p => p._ctx.close();
 const shot = (p, name, opt) => p.screenshot({ path: OUT + '/' + name + '.png', ...(opt || {}) });
 
-// freeze the real-time loop and advance the game by hand: n × 50 ms (stepped at 1/60 s like main.js)
 async function freeze(p) { await p.evaluate(() => RAW.debug.setSpeed(0)); await sleep(60); }
 async function adv(p, ms) {
   await p.evaluate(ms => {
@@ -39,17 +42,21 @@ async function adv(p, ms) {
   }, ms);
   await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
-// css-pixel clip around Rusty (logical box w×h centred on the fox + offset)
 async function foxClip(p, w, h, dx, dy) {
   return p.evaluate(([w, h, dx, dy]) => {
-    const R = RAW.Game.renderer, pu = RAW.debug.world.fox, s = R.cssScale;
-    let x = (pu.x + dx - w / 2 + R.ox) * s, y = (pu.y + dy - h / 2 + R.oy) * s;
+    const R = RAW.Game.renderer, f = RAW.debug.world.fox, s = R.cssScale;
+    let x = (f.x + dx - w / 2 + R.ox) * s, y = (f.y + dy - h / 2 + R.oy) * s;
     x = Math.max(0, x); y = Math.max(0, y);
     return { x, y, width: Math.min(w * s, innerWidth - x), height: Math.min(h * s, innerHeight - y) };
   }, [w, h, dx || 0, dy || 0]);
 }
+// logical stage rect → css clip
+async function stageClip(p, x, y, w, h) {
+  return p.evaluate(([x, y, w, h]) => { const R = RAW.Game.renderer, s = R.cssScale;
+    const X = Math.max(0, (x + R.ox) * s), Y = Math.max(0, (y + R.oy) * s);
+    return { x: X, y: Y, width: Math.min(w * s, innerWidth - X), height: Math.min(h * s, innerHeight - Y) }; }, [x, y, w, h]);
+}
 
-// compose a contact sheet from PNG buffers (in a blank page)
 let tool;
 async function sheet(name, bufs, labels, cols) {
   cols = cols || Math.min(bufs.length, 4);
@@ -58,10 +65,8 @@ async function sheet(name, bufs, labels, cols) {
     .g{display:grid;grid-template-columns:repeat(${cols},auto);gap:6px;padding:6px;width:max-content}
     figure{margin:0}img{display:block;max-width:${cols > 3 ? 420 : 560}px}figcaption{padding:2px 4px}</style><div class="g">${imgs}</div>`);
   await tool.waitForFunction(() => [...document.images].every(i => i.complete));
-  const el = await tool.$('.g');
-  await el.screenshot({ path: OUT + '/' + name + '.png' });
+  await (await tool.$('.g')).screenshot({ path: OUT + '/' + name + '.png' });
 }
-// colour-blind simulation (Machado 2009, severity 1.0) on a PNG buffer, in linear RGB
 const CB = {
   deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881],
   protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998]
@@ -81,12 +86,26 @@ async function cbSim(buf, kind, name) {
     }
     g.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1];
   }, [buf.toString('base64'), CB[kind]]);
-  const ob = Buffer.from(out, 'base64'); fs.writeFileSync(OUT + '/' + name + '.png', ob); return ob;
+  fs.writeFileSync(OUT + '/' + name + '.png', Buffer.from(out, 'base64'));
 }
 
-async function playBot(p, skill) { await p.evaluate(s => { RAW.debug.setBot(true, s); }, skill == null ? 1 : skill); }
-async function gotoZone(p, z, lt) {
-  await p.evaluate(([z, lt]) => { RAW.debug.gotoLevel(z); RAW.debug.world.levelT = lt; }, [z, lt]);
+const bot = (p, s) => p.evaluate(s => RAW.debug.setBot(true, s), s == null ? 1 : s);
+const goZone = (p, z, lt) => p.evaluate(([z, lt]) => { RAW.debug.gotoLevel(z); RAW.debug.world.levelT = lt; }, [z, lt]);
+async function startPlay(b, size, q) {
+  const p = await open(b, size, '&autostart=1&diff=easy' + (q || ''));
+  await p.evaluate(() => RAW.debug.world.flap()); await bot(p, 1); await sleep(3000);
+  return p;
+}
+// force the next gust to `dir`: start a warning now, override its direction; returns after `warnMs` into the warning
+async function forceWarn(p, dir) {
+  await p.evaluate(dir => {
+    const w = RAW.debug.world, wd = w.wind;
+    if (wd.phase !== 'calm') { wd.phase = 'calm'; wd.k = 0; wd.sx = 0; wd.sy = 0; }
+    wd.nextT = w.cfg.gustWarn + 0.001; wd.last = '';
+    RAW.Game.step(1 / 120);
+    wd.dir = wd.last = dir;
+    if (RAW.Game.renderer.gustWarn) RAW.Game.renderer.gustWarn.dir = dir;
+  }, dir);
 }
 
 const ONLY = process.env.ONLY || '';
@@ -100,223 +119,195 @@ const run = k => !ONLY || ONLY.split(',').includes(k);
     let p = await open(b, size);
     await sleep(3000); await shot(p, `scr_${size}_title`);
     for (const [id, nm] of [['scrHow', 'how'], ['scrSettings', 'settings'], ['scrCustom', 'custom']]) {
-      await p.evaluate(id => RAW.UI.open(id, 'scrTitle'), id); await sleep(400); await shot(p, `scr_${size}_${nm}`);
+      await p.evaluate(id => RAW.UI.open(id, 'scrTitle'), id); await sleep(500); await shot(p, `scr_${size}_${nm}`);
       await p.evaluate(() => RAW.UI.show('scrTitle'));
     }
-    await p.close();
+    await close(p);
     p = await open(b, size, '&autostart=1&diff=easy');
-    await sleep(700); await shot(p, `scr_${size}_ready`);
-    await p.evaluate(() => { RAW.debug.world.flap(); }); await playBot(p, 1);
-    await sleep(4500); await shot(p, `scr_${size}_playing`);
+    await sleep(800); await shot(p, `scr_${size}_ready`);
+    await p.evaluate(() => RAW.debug.world.flap()); await bot(p, 1);
+    await sleep(4500); await shot(p, `scr_${size}_play`);
     await p.evaluate(() => RAW.Game.pause()); await sleep(400); await shot(p, `scr_${size}_pause`);
     await p.evaluate(() => RAW.Game.resume());
     await p.evaluate(() => { RAW.debug.setBot(false); const w = RAW.debug.world; w.batteries = 1; w.fox.hurtT = 0; w.fox.y = 455; w.fox.vy = 400; });
     await p.waitForFunction(() => RAW.debug.mode === 'over', null, { timeout: 15000 }).catch(() => errs.push(size + ': no game over'));
     await sleep(900); await shot(p, `scr_${size}_over`);
-    await p.close();
+    await close(p);
   }
-  // rotate card: phone held upright
   if (run('screens')) {
-    const ctx = await b.newContext({ ...devices['iPhone 13'] });
-    const p = await ctx.newPage(); p.on('pageerror', e => errs.push('rot: ' + e));
-    await p.goto(GAME + BASE + '&autostart=1'); await p.waitForFunction(() => RAW.debug && RAW.debug.mode === 'ready');
-    await sleep(800); await shot(p, 'scr_iphoneP_rotate');
-    await p.click('#btnRotateOk'); await sleep(600); await shot(p, 'scr_iphoneP_upright_ready');
-    await ctx.close();
+    const p = await open(b, 'phoneUp', '&autostart=1', PHONE_UP);
+    await sleep(800); await shot(p, 'scr_phoneUp_rotate');
+    const has = await p.evaluate(() => !document.getElementById('rotate').classList.contains('hidden'));
+    if (!has) errs.push('rotate card not shown on an upright phone');
+    else { await p.click('#btnRotateOk'); await sleep(700); await shot(p, 'scr_phoneUp_upright_ready'); }
+    await close(p);
   }
 
-  // ---------------------------------------------------------------- 2. zones mid-play, night, crossfade
-  if (run('zones')) for (const size of ['desk', 'iphone', 'ipadP']) {
-    const p = await open(b, size, '&autostart=1&diff=easy');
-    await p.evaluate(() => RAW.debug.world.flap()); await playBot(p, 1); await sleep(3500);
-    const plan = [[0, 25], [1, 25], [2, 25], [3, 20], [3, 35], [3, 50]];
-    for (const [z, lt] of plan) {
-      await gotoZone(p, z, lt); await sleep(2600);
-      await p.evaluate(lt => { RAW.debug.world.levelT = Math.max(RAW.debug.world.levelT, lt); }, lt); await sleep(500);
-      const buf = await shot(p, `zone${z}_${size}_t${lt}`);
-      const d = await p.evaluate(() => RAW.debug.world.darkness);
-      if (size === 'desk') console.log('zone', z, 'levelT', lt, 'darkness', d.toFixed(3));
-      if (size === 'desk') { await cbSim(buf, 'deutan', `cb_deutan_zone${z}_t${lt}`); await cbSim(buf, 'protan', `cb_protan_zone${z}_t${lt}`); }
+  // ---------------------------------------------------------------- 2. chapters mid-play
+  if (run('chapters')) for (const size of Object.keys(SIZES)) {
+    const p = await startPlay(b, size);
+    for (const [z, lt] of [[0, 25], [1, 25], [2, 25], [3, 15], [3, 40]]) {
+      await goZone(p, z, lt); await sleep(3000);
+      const buf = await shot(p, `ch${z}_${size}_t${lt}`);
+      if (size === 'desk') { await cbSim(buf, 'deutan', `cb_deutan_ch${z}_t${lt}`); await cbSim(buf, 'protan', `cb_protan_ch${z}_t${lt}`); }
     }
-    if (size === 'desk') {
-      // crossfades 0→1 and 2→3
-      for (const [from, to] of [[0, 1], [2, 3]]) {
-        await gotoZone(p, from, 20); await sleep(2500);
-        await p.evaluate(to => RAW.debug.gotoLevel(to), to);
-        const t0 = Date.now(), bufs = [];
-        for (const ms of [300, 800, 1300]) { await sleep(Math.max(0, ms - (Date.now() - t0))); bufs.push(await p.screenshot()); }
-        await sheet(`xfade_${from}to${to}`, bufs, ['0.3 s', '0.8 s', '1.3 s'], 3);
-      }
-    }
-    await p.close();
+    await close(p);
   }
 
-  // ---------------------------------------------------------------- 3. motion bursts (frame-exact, 50 ms)
+  // ---------------------------------------------------------------- 3. wind: warn + each gust direction
+  if (run('wind')) for (const size of ['desk', 'phone']) {
+    const p = await startPlay(b, size);
+    await goZone(p, 2, 8); await sleep(2800);
+    await freeze(p);
+    for (const dir of ['up', 'down', 'back', 'fwd']) {
+      await p.evaluate(() => { const w = RAW.debug.world; w.levelT = 8; w.batteries = w.maxBatteries; w.fox.y = 270; w.fox.vy = 0; w.obstacles.length = 0; });
+      await forceWarn(p, dir);
+      await adv(p, 400);
+      const wb = []; const wl = [];
+      for (let i = 0; i < 4; i++) { await adv(p, i ? 90 : 0); wb.push(await p.screenshot()); wl.push('warn ' + (await p.evaluate(() => RAW.debug.world.wind.phase + ' ' + RAW.debug.world.wind.dir))); }
+      if (dir === 'up') { fs.writeFileSync(OUT + `/wind_${size}_warn_on.png`, wb[0]); fs.writeFileSync(OUT + `/wind_${size}_warn_off.png`, wb[1]); await sheet(`wind_${size}_warn`, wb, wl, 2); if (size === 'desk') { await cbSim(wb[0], 'deutan', 'cb_deutan_warn'); await cbSim(wb[0], 'protan', 'cb_protan_warn'); } }
+      await adv(p, 1500);   // into the gust
+      let st = await p.evaluate(() => { const wd = RAW.debug.world.wind; return wd.phase + ' ' + wd.dir; });
+      for (let i = 0; i < 20 && !/gust/.test(st); i++) { await adv(p, 100); st = await p.evaluate(() => { const wd = RAW.debug.world.wind; return wd.phase + ' ' + wd.dir; }); }
+      await adv(p, 1200);   // near full strength
+      st = await p.evaluate(() => { const wd = RAW.debug.world.wind; return wd.phase + ' ' + wd.dir + ' k=' + wd.k.toFixed(2); });
+      const buf = await p.screenshot(); fs.writeFileSync(OUT + `/wind_${size}_gust_${dir}.png`, buf);
+      if (size === 'desk' && dir === 'back') { await cbSim(buf, 'deutan', 'cb_deutan_gust'); await cbSim(buf, 'protan', 'cb_protan_gust'); }
+      console.log(size, dir, st);
+      await p.evaluate(() => { const wd = RAW.debug.world.wind; wd.phase = 'calm'; wd.dir = ''; wd.k = 0; wd.sx = 0; wd.sy = 0; wd.nextT = 1e9; RAW.Game.renderer.gustWarn = null; RAW.debug.weather.calm(); });
+      await adv(p, 600);
+    }
+    // a gust in the dark dock
+    await p.evaluate(() => RAW.debug.setSpeed(1)); await goZone(p, 3, 30); await sleep(2600); await freeze(p);
+    await p.evaluate(() => { const w = RAW.debug.world; w.levelT = 30; w.fox.y = 270; w.fox.vy = 0; });
+    await forceWarn(p, 'down'); await adv(p, 300); await shot(p, `wind_${size}_dock_warn`);
+    await adv(p, 2600); await shot(p, `wind_${size}_dock_gust_down`);
+    await close(p);
+  }
+
+  // ---------------------------------------------------------------- 4. page turn between chapters
+  if (run('page')) for (const size of ['desk', 'ipadP']) {
+    const p = await startPlay(b, size);
+    for (const [from, to] of [[0, 1], [2, 3]]) {
+      await goZone(p, from, 20); await sleep(2600); await freeze(p);
+      await p.evaluate(to => RAW.debug.gotoLevel(to), to);
+      const bufs = [], lab = [];
+      for (const ms of [200, 350, 350, 350]) { await adv(p, ms); bufs.push(await p.screenshot()); lab.push(Math.round(1000 * (bufs.length === 1 ? 0.2 : 0.2 + 0.35 * (bufs.length - 1))) + ' ms'); }
+      fs.writeFileSync(OUT + `/page_${size}_${from}to${to}_mid.png`, bufs[1]);
+      await sheet(`page_${size}_${from}to${to}`, bufs, lab, 2);
+      await p.evaluate(() => RAW.debug.setSpeed(1));
+    }
+    await close(p);
+  }
+
+  // ---------------------------------------------------------------- 5. motion sheets (desk, frame-exact)
   if (run('motion')) {
-    const p = await open(b, 'desk', '&autostart=1&diff=easy');
-    await p.evaluate(() => RAW.debug.world.flap()); await playBot(p, 1); await sleep(4000);
-    // a) puff
+    const p = await startPlay(b, 'desk');
+    // a) flap
     await p.evaluate(() => { RAW.debug.setBot(false); const w = RAW.debug.world; w.obstacles.length = 0; w.fox.y = 280; w.fox.vy = 120; });
     await freeze(p); await adv(p, 300);
     let bufs = [], lab = [];
     await p.evaluate(() => RAW.debug.world.flap());
-    for (let i = 0; i < 10; i++) { await adv(p, i ? 50 : 0); bufs.push(await p.screenshot({ clip: await foxClip(p, 240, 240, 10, -20) })); lab.push((i * 50) + ' ms'); }
-    await sheet('motion_puff', bufs, lab, 5);
-    // b) acorn pickup
-    await p.evaluate(() => { const w = RAW.debug.world, pu = w.fox; pu.y = 280; pu.vy = 0;
-      const l = w.acorns[0]; if (!l) return 'noacorn';
-      Object.assign(l, { x: pu.x + 34, prevX: pu.x + 34, y: pu.y + 4, prevY: pu.y + 4 }); pu.vy = 0; });
-    await adv(p, 0); bufs = [await p.screenshot({ clip: await foxClip(p, 520, 420, 120, -80) })]; lab = ['before'];
-    for (let i = 1; i < 10; i++) { await adv(p, 50); if (i % 1 === 0) { bufs.push(await p.screenshot({ clip: await foxClip(p, 520, 420, 120, -80) })); lab.push(i * 50 + ' ms'); } }
-    await sheet('motion_acorn', bufs, lab, 5);
-    // whole-frame view of the acorn flyer reaching the score
-    // c) bump into a stack (shake, blink, Bonk!)
+    for (let i = 0; i < 10; i++) { await adv(p, i ? 50 : 0); bufs.push(await p.screenshot({ clip: await foxClip(p, 240, 260, 10, -20) })); lab.push(i * 50 + ' ms'); }
+    await sheet('motion_flap', bufs, lab, 5);
+    // b) acorn pickup (+N: three acorns in a row)
+    await p.evaluate(() => { const w = RAW.debug.world, f = w.fox; f.y = 280; f.vy = 0; w.acorns.length = 0;
+      w.addAcorn(f.x + 40, f.y, 'round'); w.addAcorn(f.x + 90, f.y, 'long'); w.addAcorn(f.x + 140, f.y, 'twin'); });
+    bufs = []; lab = [];
+    for (let i = 0; i < 12; i++) { await adv(p, i ? 80 : 0); await p.evaluate(() => { const f = RAW.debug.world.fox; f.y = 280; f.vy = 0; }); bufs.push(await p.screenshot({ clip: await foxClip(p, 560, 440, 120, -110) })); lab.push(i * 80 + ' ms'); }
+    await sheet('motion_acorn', bufs, lab, 4);
+    // c) bump a hanger: Bonk!
     await adv(p, 1500);
-    await p.evaluate(() => { const w = RAW.debug.world, pu = w.fox; pu.hurtT = 0; pu.y = 420; pu.vy = 0;
-      const o = w.obstacles.find(o => o.kind === 'stack') || w.obstacles.find(o => o.kind === 'hang');
-      if (o) { o.x = pu.x + 45; o.prevX = o.x; } });
+    await p.evaluate(() => { const w = RAW.debug.world, f = w.fox; f.hurtT = 0; f.y = 200; f.vy = 0; w.obstacles.length = 0; w.batteries = w.maxBatteries;
+      w.spawn('hang', { x: f.x + 70, sprite: 'claw', len: 20, ang: 0 }); });
     bufs = []; lab = [];
-    for (let i = 0; i < 12; i++) { await adv(p, i ? 50 : 0); bufs.push(await p.screenshot({ clip: { x: 0, y: 120, width: 900, height: 600 } })); lab.push(i * 50 + ' ms'); }
+    for (let i = 0; i < 12; i++) { await adv(p, i ? 60 : 0); bufs.push(await p.screenshot({ clip: await stageClip(p, 60, 0, 600, 420) })); lab.push(i * 60 + ' ms'); }
     await sheet('motion_bump', bufs, lab, 4);
-    // later blink frames
+    // d) conveyor: Boing!
+    await adv(p, 2600);
+    await p.evaluate(() => { const w = RAW.debug.world, f = w.fox; w.obstacles.length = 0; w.batteries = w.maxBatteries; f.hurtT = 0; f.y = 430; f.vy = 380; });
     bufs = []; lab = [];
-    for (let i = 0; i < 8; i++) { await adv(p, 100); bufs.push(await p.screenshot({ clip: await foxClip(p, 260, 240, 0, -20) })); lab.push(650 + i * 100 + ' ms'); }
-    await sheet('motion_bump_blink', bufs, lab, 4);
-    // d) counter bounce
-    await adv(p, 1600);
-    await p.evaluate(() => { const w = RAW.debug.world, pu = w.fox; w.obstacles.length = 0; w.batteries = 3; w.phase = 'playing'; pu.hurtT = 0; pu.y = 430; pu.vy = 380; });
+    for (let i = 0; i < 12; i++) { await adv(p, 60); bufs.push(await p.screenshot({ clip: await stageClip(p, 60, 180, 600, 360) })); lab.push((i + 1) * 60 + ' ms'); }
+    await sheet('motion_conveyor', bufs, lab, 4);
+    // e) power-down nap
+    await adv(p, 2600);
+    await p.evaluate(() => { const w = RAW.debug.world, f = w.fox; w.obstacles.length = 0; w.batteries = 1; f.hurtT = 0; f.y = 430; f.vy = 380; });
     bufs = []; lab = [];
-    for (let i = 0; i < 12; i++) { await adv(p, 50); bufs.push(await p.screenshot({ clip: { x: 100, y: 300, width: 700, height: 420 } })); lab.push((i + 1) * 50 + ' ms'); }
-    await sheet('motion_counter', bufs, lab, 4);
-    // e) power-down and game over
-    await adv(p, 1600);
-    await p.evaluate(() => { const w = RAW.debug.world, pu = w.fox; w.obstacles.length = 0; w.batteries = 1; pu.hurtT = 0; pu.y = 430; pu.vy = 380; });
-    bufs = []; lab = [];
-    for (let i = 0; i < 12; i++) { await adv(p, 150); bufs.push(await p.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 720 } })); lab.push((i + 1) * 150 + ' ms ' + (await p.evaluate(() => RAW.debug.world.phase + '/' + RAW.debug.mode))); }
-    await sheet('motion_powerdown', bufs, lab, 4);
-    await p.evaluate(() => RAW.debug.setSpeed(1)); await sleep(1200); await shot(p, 'motion_powerdown_end');
-    await p.close();
+    for (let i = 0; i < 12; i++) { await adv(p, 150); bufs.push(await p.screenshot()); lab.push((i + 1) * 150 + ' ms ' + (await p.evaluate(() => RAW.debug.world.phase + '/' + RAW.debug.mode))); }
+    await sheet('motion_nap', bufs, lab, 4);
+    await p.evaluate(() => RAW.debug.setSpeed(1)); await sleep(1500); await shot(p, 'motion_nap_over');
+    await close(p);
   }
-  // f) wind gust + g) vent steam
   if (run('motion') || run('vent')) {
-    const p = await open(b, 'desk', '&autostart=1&diff=easy');
-    await p.evaluate(() => RAW.debug.world.flap()); await playBot(p, 1); await sleep(3000);
-    await gotoZone(p, 2, 10); await sleep(2500);
-    await freeze(p);
-    await p.evaluate(() => { const w = RAW.debug.world; w.wind.phase = 'calm'; w.wind.nextT = 1.0; });
-    let bufs = [], lab = [];
-    for (let i = 0; i < 16; i++) { await adv(p, 250); bufs.push(await p.screenshot()); lab.push((i + 1) * 250 + ' ms ' + (await p.evaluate(() => RAW.debug.world.wind.phase + ' k=' + (RAW.debug.world.wind.k || 0).toFixed(2) + ' ' + RAW.debug.world.wind.dir))); }
-    await sheet('motion_gust', bufs, lab, 4);
-    fs.writeFileSync(OUT + '/gust_peak.png', bufs[7]);
-    // vent: paint zone, wait for one to be on screen
-    await p.evaluate(() => RAW.debug.setSpeed(2)); await gotoZone(p, 1, 5);
-    await p.waitForFunction(() => RAW.debug.world.obstacles.some(o => o.kind === 'vent' && o.x > 380 && o.x < 760), null, { timeout: 90000, polling: 50 }).catch(() => errs.push('no vent seen'));
-    await freeze(p); bufs = []; lab = [];
-    for (let i = 0; i < 8; i++) { await adv(p, 100); bufs.push(await p.screenshot({ clip: { x: 200, y: 0, width: 1080, height: 720 } })); lab.push((i + 1) * 100 + ' ms'); }
+    const p = await startPlay(b, 'desk');
+    await goZone(p, 1, 6); await sleep(2600); await freeze(p);
+    await p.evaluate(() => { const w = RAW.debug.world, f = w.fox; RAW.debug.setBot(false); w.obstacles.length = 0; w.batteries = w.maxBatteries;
+      w.spawn('vent', { x: f.x + 220 }); f.y = 330; f.vy = 0; w.wind.nextT = 1e9; });
+    const bufs = [], lab = [];
+    for (let i = 0; i < 12; i++) {
+      await adv(p, 100);
+      await p.evaluate(() => { const f = RAW.debug.world.fox; if (f.y > 380) { f.vy = -200; } });
+      bufs.push(await p.screenshot({ clip: await stageClip(p, 100, 60, 640, 480) })); lab.push((i + 1) * 100 + ' ms y=' + (await p.evaluate(() => Math.round(RAW.debug.world.fox.y))));
+    }
     await sheet('motion_vent', bufs, lab, 4);
-    // same vent at night (glow rims)
-    await p.evaluate(() => RAW.debug.setSpeed(1));
-    await p.close();
+    await close(p);
   }
 
-  // ---------------------------------------------------------------- 4. custom pictures (via Change Pictures + file chooser)
+  // ---------------------------------------------------------------- 6. custom pictures
   if (run('custom')) {
     const p = await open(b, 'desk');
-    // generate a photo-like opaque PNG, a transparent cut-out and a wall photo
     const pics = await p.evaluate(() => {
       const mk = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c.toDataURL('image/png').split(',')[1]; };
-      const photo = mk(640, 480, (g, w, h) => {   // "photo": sky/grass gradient, a brown dog-ish blob, noise
-        let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9cc7e8'); gr.addColorStop(0.6, '#d9e6c8'); gr.addColorStop(1, '#6b8f4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#8a5a34'; g.beginPath(); g.ellipse(320, 280, 170, 140, 0, 0, 7); g.fill();
-        g.fillStyle = '#5a3a20'; g.beginPath(); g.ellipse(190, 190, 50, 90, -0.4, 0, 7); g.fill(); g.beginPath(); g.ellipse(450, 190, 50, 90, 0.4, 0, 7); g.fill();
-        g.fillStyle = '#111'; [[260, 250], [380, 250]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); });
-        g.beginPath(); g.ellipse(320, 320, 28, 20, 0, 0, 7); g.fill();
-        const d = g.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 30; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } g.putImageData(d, 0, 0);
+      const noise = (g, w, h, a) => { const d = g.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * a; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } g.putImageData(d, 0, 0); };
+      const fox = mk(640, 480, (g, w, h) => {   // opaque "photo" of a fox on grass
+        let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#a7cbe6'); gr.addColorStop(0.55, '#cfe0b8'); gr.addColorStop(1, '#5d8a3f'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#d8661f'; g.beginPath(); g.ellipse(320, 300, 160, 130, 0, 0, 7); g.fill();
+        g.beginPath(); g.moveTo(190, 230); g.lineTo(200, 90); g.lineTo(280, 190); g.fill(); g.beginPath(); g.moveTo(450, 230); g.lineTo(440, 90); g.lineTo(360, 190); g.fill();
+        g.fillStyle = '#fbeedd'; g.beginPath(); g.ellipse(320, 360, 90, 60, 0, 0, 7); g.fill();
+        g.fillStyle = '#1b1310'; [[265, 270], [375, 270]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); });
+        g.beginPath(); g.ellipse(320, 330, 20, 14, 0, 0, 7); g.fill();
+        noise(g, w, h, 26);
       });
-      const cut = mk(400, 400, (g) => {   // transparent cut-out: a yellow cat-ish sticker / acorn
-        g.fillStyle = '#f2c230'; g.strokeStyle = '#8a5a00'; g.lineWidth = 10;
-        g.beginPath(); g.moveTo(80, 120); g.lineTo(120, 30); g.lineTo(170, 100); g.lineTo(230, 100); g.lineTo(280, 30); g.lineTo(320, 120);
-        g.quadraticCurveTo(380, 300, 200, 370); g.quadraticCurveTo(20, 300, 80, 120); g.closePath(); g.fill(); g.stroke();
-        g.fillStyle = '#222'; g.beginPath(); g.arc(150, 190, 18, 0, 7); g.arc(250, 190, 18, 0, 7); g.fill();
+      const acorn = mk(300, 300, (g) => {   // transparent png acorn
+        g.lineWidth = 10; g.strokeStyle = '#5a3416'; g.fillStyle = '#b4713a';
+        g.beginPath(); g.ellipse(150, 175, 80, 95, 0, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#6e4a26'; g.beginPath(); g.ellipse(150, 105, 100, 50, 0, Math.PI, 0); g.lineTo(250, 115); g.lineTo(50, 115); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#5a3416'; g.fillRect(142, 30, 16, 40);
       });
-      const wall = mk(1600, 900, (g, w, h) => {   // a busy family-room photo: stripes, frames, a window
+      const wall = mk(1600, 900, (g, w, h) => {   // busy living-room photo
         for (let x = 0; x < w; x += 80) { g.fillStyle = (x / 80) % 2 ? '#c96f5a' : '#e9b9a4'; g.fillRect(x, 0, 80, h); }
         g.fillStyle = '#4c6a8a'; g.fillRect(500, 150, 600, 380); g.fillStyle = '#fff'; g.fillRect(790, 150, 20, 380); g.fillRect(500, 330, 600, 20);
         g.fillStyle = '#3d2a1c'; g.fillRect(0, 700, w, 200);
         for (let i = 0; i < 6; i++) { g.fillStyle = ['#2b5', '#e44', '#36c', '#fb0', '#a3c', '#0aa'][i]; g.fillRect(80 + i * 250, 600, 120, 100); }
+        noise(g, w, h, 18);
       });
-      return { photo, cut, wall };
+      return { fox, acorn, wall };
     });
     for (const k of Object.keys(pics)) fs.writeFileSync(OUT + '/in_' + k + '.png', Buffer.from(pics[k], 'base64'));
-    await p.evaluate(() => RAW.UI.open('scrCustom', 'scrTitle')); await sleep(300);
+    await p.evaluate(() => RAW.UI.open('scrCustom', 'scrTitle')); await sleep(400);
+    await shot(p, 'custom_screen_default');
     const choose = async (idx, file) => {
       const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('#slotGrid .slot').nth(idx).locator('[data-act=pick]').click()]);
       await fc.setFiles(OUT + '/' + file);
       await p.waitForFunction(i => RAW.Assets.hasCustom(RAW.Assets.SLOTS[i].id), idx, { timeout: 8000 }).catch(() => errs.push('custom slot ' + idx + ' not applied'));
-      await sleep(400);
+      await sleep(500);
     };
-    await choose(0, 'in_photo.png'); await choose(1, 'in_cut.png');
-    await shot(p, 'custom_screen_2pics');
-    await p.locator('.btn-back').last().click(); await sleep(200);
-    await p.evaluate(() => RAW.Game.startGame()); await sleep(600); await shot(p, 'custom_ready_photo_fox');
-    await p.evaluate(() => RAW.debug.world.flap()); await playBot(p, 1); await sleep(4500); await shot(p, 'custom_play_photo_fox');
-    await gotoZone(p, 3, 40); await sleep(3000); await shot(p, 'custom_play_night');
-    // cut-out fox + wall
-    await p.evaluate(() => RAW.Game.pause()); await p.evaluate(() => RAW.Game.toTitle());
-    await p.evaluate(() => RAW.UI.open('scrCustom', 'scrTitle')); await sleep(300);
-    await choose(0, 'in_cut.png'); await choose(2, 'in_wall.png');
+    await choose(0, 'in_fox.png'); await choose(1, 'in_acorn.png'); await choose(2, 'in_wall.png');
     await shot(p, 'custom_screen_3pics');
-    await p.locator('.btn-back').last().click(); await sleep(200);
-    await p.evaluate(() => RAW.Game.startGame()); await p.evaluate(() => RAW.debug.world.flap()); await playBot(p, 1);
-    await sleep(4500); await shot(p, 'custom_play_wall_cut');
-    for (const z of [1, 2, 3]) { await gotoZone(p, z, z === 3 ? 40 : 20); await sleep(2800); await shot(p, 'custom_wall_zone' + z); }
-    // iPhone with custom wall (cover crop)
-    await p.close();
-  }
-
-  // ---------------------------------------------------------------- 5. overlay-vs-Rusty numeric check + HUD close-ups
-  const overlap = {};
-  if (run('hud')) for (const size of ['desk', 'iphone', 'ipadP']) {
-    const p = await open(b, size, '&autostart=1&diff=easy');
-    await sleep(500);
-    const r = await p.evaluate(() => {
-      const R = RAW.Game.renderer, w = RAW.debug.world, g = R.g, pu = w.fox;
-      const F = s => '900 ' + s + 'px "Arial Rounded MT Bold","Segoe UI Black","Trebuchet MS",system-ui,sans-serif';
-      const box = (txt, x, y, s) => { g.font = F(s); const m = g.measureText(txt).width + s * 0.22; return [x - m / 2, y - s * 0.6, x + m / 2, y + s * 0.6]; };
-      const foxBox = [pu.x - 52, pu.y - 64, pu.x + 52, pu.y + 40];   // sprite incl. propeller, body ±52
-      const touch = RAW.Game.isTouch;
-      const items = {
-        ready: box(touch ? 'Tap to fly!' : 'Tap, click or Space to fly!', 560, 330, 34),
-        readySub: box('Catch the herb acorns, dodge the pots!', 560, 374, 20),
-        banner: box('Sunny Morning', 600, 150, 44), bannerLong: box('Windy Sunset', 600, 150, 44),
-        score: box('888', 480, 12 - R.oy + 26, 48)
-      };
-      const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-      // fox range: ready hover y and full flight band 52..442
-      const res = { foxReady: foxBox, items };
-      for (const k in items) { res[k + '_vsReady'] = hit(items[k], foxBox); res[k + '_vsBand'] = hit(items[k], [pu.x - 52, 24, pu.x + 52, 470]); }
-      return res;
-    });
-    overlap[size] = r;
-    await p.close();
-  }
-  if (run('hud')) fs.writeFileSync(OUT + '/overlap.json', JSON.stringify(overlap, null, 1));
-  // HUD close-up with a missing battery (desk + iphone), and colour-blind sims of the HUD
-  if (run('hud')) for (const size of ['desk', 'iphone']) {
-    const p = await open(b, size, '&autostart=1&diff=easy');
-    await p.evaluate(() => RAW.debug.world.flap()); await playBot(p, 1); await sleep(3500);
-    await p.evaluate(() => { RAW.debug.world.batteries = 2; });
-    await sleep(400);
-    const vp = p.viewportSize();
-    const buf = await p.screenshot({ clip: { x: 0, y: 0, width: vp.width, height: Math.round(vp.height * 0.25) } });
-    fs.writeFileSync(OUT + `/hud_${size}.png`, buf);
-    await cbSim(buf, 'deutan', `cb_deutan_hud_${size}`); await cbSim(buf, 'protan', `cb_protan_hud_${size}`);
-    await p.evaluate(() => { RAW.debug.world.batteries = 1; }); await sleep(250);
-    await p.screenshot({ path: OUT + `/hud_${size}_low.png`, clip: { x: 0, y: 0, width: vp.width, height: Math.round(vp.height * 0.25) } });
-    // night HUD
-    await gotoZone(p, 3, 45); await sleep(2800);
-    await p.screenshot({ path: OUT + `/hud_${size}_night.png`, clip: { x: 0, y: 0, width: vp.width, height: Math.round(vp.height * 0.25) } });
-    await p.close();
+    await p.locator('#scrCustom .btn-back').click(); await sleep(300);
+    await p.evaluate(() => RAW.Game.startGame()); await sleep(700); await shot(p, 'custom_ready');
+    await p.evaluate(() => RAW.debug.world.flap()); await bot(p, 1); await sleep(4500); await shot(p, 'custom_play_ch0');
+    for (const [z, lt] of [[1, 20], [2, 20], [3, 40]]) { await goZone(p, z, lt); await sleep(3000); await shot(p, 'custom_play_ch' + z); }
+    await close(p);
+    const q = await open(b, 'phone', '&autostart=1&diff=easy');
+    // custom pictures persist in storage only per context; set them again via the API
+    await q.evaluate(async pics => {
+      const toFile = (b64, n) => { const bin = atob(b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new File([a], n, { type: 'image/png' }); };
+      await RAW.Assets.setCustom('fox', toFile(pics.fox, 'fox.png')); await RAW.Assets.setCustom('acorn', toFile(pics.acorn, 'a.png')); await RAW.Assets.setCustom('wall', toFile(pics.wall, 'w.png'));
+      RAW.Game.picturesChanged();
+    }, pics);
+    await q.evaluate(() => RAW.debug.world.flap()); await bot(q, 1); await sleep(4000); await shot(q, 'custom_phone_play');
+    await close(q);
   }
 
   await b.close();

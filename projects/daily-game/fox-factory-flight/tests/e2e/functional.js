@@ -1,6 +1,7 @@
 // Functional QA suite for Rusty's Acorn Works (Playwright + Chromium, file:// URL).
-// Run from the project folder:  node tests/e2e/functional.js        (≈ 3–4 min; prints PASS/FAIL per check)
-// Optional: node tests/e2e/functional.js --only=inputs,scoring      (run some sections)
+// Run from the project folder:  node tests/e2e/functional.js        (≈ 7 min; prints PASS/FAIL per check)
+// Sections: menus, focus, inputs, scoring, settings, pictures, layout, wind, autopause, text, soak
+// Optional: node tests/e2e/functional.js --only=wind,scoring        (run some sections)
 //           --soak=60                                               (seconds of the high-speed bot run)
 // Exit code 1 when any check fails. The suite never changes the game; it drives it through the
 // test hooks of docs/DESIGN.md §6 (URL params + window.RAW.debug) and real input events.
@@ -52,7 +53,7 @@ const mode = p => p.evaluate(() => RAW.debug.mode);
 const waitMode = (p, m, t) => p.waitForFunction(m => RAW.debug.mode === m, m, { timeout: t || 8000 }).then(() => true, () => false);
 const counts = p => p.evaluate(() => ({ calls: RAW.Game._flapCalls, flaps: RAW.debug.world.stats.flaps, starts: RAW.Game._startCalls, mode: RAW.debug.mode, phase: RAW.debug.world.phase }));
 const current = p => p.evaluate(() => RAW.UI.current);
-// keep Rusty floating still in an empty kitchen (no gravity, no obstacles)
+// keep Rusty floating still in an empty factory (no gravity, no obstacles)
 const calm = p => p.evaluate(() => {
   const w = RAW.debug.world; w.noSpawn = true; w.obstacles.length = 0; w.acorns.length = 0;
   w.cfg.gravity = 0; w.fox.vy = 0; w.fox.y = 250; w.fox.prevY = 250; w.fox.hurtT = 0; w.batteries = 3;
@@ -156,6 +157,8 @@ async function section(name, fn) {
     await p.keyboard.press('Space'); await sleep(100); await calm(p);
     check('game over reached', await forceOver(p));
     check('game over screen shown', await current(p) === 'scrOver' && await p.isVisible('#scrOver'));
+    const ot = await p.textContent('#scrOver .over-title');
+    check('game over title fits the factory story (no kitchen "Soup\'s on!")', !/soup|kitchen|pot|ladle/i.test(ot), ot);
     await sleep(800);
     await p.click('#btnOverMenu'); await sleep(200);
     check('game over → Menu → title', await mode(p) === 'title');
@@ -389,22 +392,30 @@ async function section(name, fn) {
     const hudLeft = await p.evaluate(() => RAW.debug.world.batteries);
     check('battery count restored for the next checks', hudLeft === 3);
 
-    // level change
+    // chapter change: +5 for a clean chapter, storybook page turn, "Chapter N" + title banner
     const lv = await p.evaluate(() => { const w = RAW.debug.world; w.levelBumps = 0; const s = w.score; w.levelT = w.levelLen - 0.05; return s; });
-    await sleep(500);
-    r = await p.evaluate(() => { const w = RAW.debug.world, R = RAW.Game.renderer; return { level: w.level, zone: w.zone, score: w.score, banner: R.banner && R.banner.text, vis: R.vis.cur, wx: RAW.debug.weather.zone, len: w.levelLen }; });
-    check('level change after levelLen (60 s)', r.level === 1 && r.zone === 1 && r.len === 60, r);
-    check('clean level: +5 bonus', r.score === lv + 5, { before: lv, after: r.score });
-    check('level change: banner "Rainy Noon"', r.banner === 'Rainy Noon', r);
-    check('level change: renderer + weather switch to paint', r.vis === 1 && r.wx === 1, r);
+    await p.waitForFunction(() => RAW.debug.world.level === 1, null, { timeout: 3000 });
+    let turn = await p.evaluate(() => { const v = RAW.Game.renderer.vis; return { prev: v.prev, cur: v.cur, k: v.k }; });
+    await sleep(150);
+    r = await p.evaluate(() => { const w = RAW.debug.world, R = RAW.Game.renderer; return { level: w.level, zone: w.zone, score: w.score, banner: R.banner && R.banner.text, sub: R.banner && R.banner.sub, vis: R.vis.cur, k: R.vis.k, prev: R.vis.prev, wx: RAW.debug.weather.zone, len: w.levelLen, txt: R.texts.map(t => t.text) }; });
+    check('chapter change after levelLen (60 s)', r.level === 1 && r.zone === 1 && r.len === 60, r);
+    check('clean chapter: +5 bonus and "No bumps! +5" text', r.score === lv + 5 && r.txt.includes('No bumps! +5'), { before: lv, r });
+    check('chapter change: banner "Chapter 2" + "The Paint Shop"', r.banner === 'The Paint Shop' && r.sub === 'Chapter 2', r);
+    check('chapter change: storybook page turn running (prev hall → paint, 0 < k < 1)', turn.prev === 0 && turn.cur === 1 && turn.k < 1 && r.prev === 0 && r.k > turn.k && r.k < 1, { turn, r });
+    check('chapter change: renderer + weather switch to paint', r.vis === 1 && r.wx === 1, r);
+    await p.waitForFunction(() => RAW.Game.renderer.vis.k === 1, null, { timeout: 5000 }).catch(() => {});
+    r = await p.evaluate(() => { const v = RAW.Game.renderer.vis, b = RAW.Game.renderer.banner; return { prev: v.prev, k: v.k, bt: b && b.t }; });
+    check('page turn finishes (k = 1, prev cleared) ≈1.5 s after the change', r.k === 1 && r.prev === -1 && r.bt > 1.3 && r.bt < 2.0, r);
+    await p.waitForFunction(() => !RAW.Game.renderer.banner, null, { timeout: 5000 }).catch(() => {});
+    check('chapter banner gone after ~2.4 s', await p.evaluate(() => RAW.Game.renderer.banner === null));
     const lv2 = await p.evaluate(() => { const w = RAW.debug.world; w.levelBumps = 1; const s = w.score; w.levelT = w.levelLen - 0.05; return s; });
     await sleep(400);
-    r = await p.evaluate(() => ({ level: RAW.debug.world.level, score: RAW.debug.world.score, banner: RAW.Game.renderer.banner && RAW.Game.renderer.banner.text }));
-    check('level with a bump: no bonus, banner "Windy Sunset"', r.level === 2 && r.score === lv2 && r.banner === 'Windy Sunset', { lv2, r });
+    r = await p.evaluate(() => ({ level: RAW.debug.world.level, score: RAW.debug.world.score, banner: RAW.Game.renderer.banner && RAW.Game.renderer.banner.text, sub: RAW.Game.renderer.banner && RAW.Game.renderer.banner.sub }));
+    check('chapter with a bump: no bonus, banner "Chapter 3" "The Gear Garden"', r.level === 2 && r.score === lv2 && r.banner === 'The Gear Garden' && r.sub === 'Chapter 3', { lv2, r });
     await p.evaluate(() => RAW.debug.gotoLevel(3));
     await sleep(1200);
-    r = await p.evaluate(() => { const w = RAW.debug.world; return { zone: w.zone, dark: w.darkness, vis: RAW.Game.renderer.vis.cur, wx: RAW.debug.weather.zone, banner: RAW.Game.renderer.banner && RAW.Game.renderer.banner.text }; });
-    check('gotoLevel(3): Snowy Night, darkness > 0.5', r.zone === 3 && r.dark > 0.5 && r.vis === 3 && r.wx === 3 && r.banner === 'Snowy Night', r);
+    r = await p.evaluate(() => { const w = RAW.debug.world; return { zone: w.zone, dark: w.darkness, vis: RAW.Game.renderer.vis.cur, wx: RAW.debug.weather.zone, banner: RAW.Game.renderer.banner && RAW.Game.renderer.banner.text, sub: RAW.Game.renderer.banner && RAW.Game.renderer.banner.sub }; });
+    check('gotoLevel(3): "Chapter 4" The Moonlit Dock, darkness > 0.5', r.zone === 3 && r.dark > 0.5 && r.vis === 3 && r.wx === 3 && r.banner === 'The Moonlit Dock' && r.sub === 'Chapter 4', r);
     await p.evaluate(() => { RAW.debug.world.levelT = 40; });
     await sleep(200);
     r = await p.evaluate(() => RAW.debug.world.darkness);
@@ -412,7 +423,7 @@ async function section(name, fn) {
     await p.evaluate(() => RAW.debug.gotoLevel(4));
     await sleep(300);
     r = await p.evaluate(() => ({ zone: RAW.debug.world.zone, loop: RAW.debug.world.loop, dark: RAW.debug.world.darkness, banner: RAW.Game.renderer.banner }));
-    check('after the night: round 2 hall, light again, "Day 2" banner', r.zone === 0 && r.loop === 1 && r.dark < 0.05 && r.banner && r.banner.sub === 'Day 2', r);
+    check('after the dock: round 2 hall, light again, banner "Chapter 1 · Round 2"', r.zone === 0 && r.loop === 1 && r.dark < 0.05 && r.banner && r.banner.text === 'The Sorting Hall' && r.banner.sub === 'Chapter 1 · Round 2', r);
 
     // 0 batteries → down → over
     await p.evaluate(() => RAW.debug.gotoLevel(0));
@@ -470,6 +481,29 @@ async function section(name, fn) {
     check('?mute=1 then M: sound on, nothing muted saved', await p.evaluate(() => !RAW.Audio.muted) && JSON.parse((await ls())['raw:settings']).muted === false);
     await p.goto(GAME + '?seed=7'); await p.waitForFunction(() => RAW.debug && RAW.debug.mode === 'title');
     check('after a ?mute=1 visit a normal load is not muted', await p.evaluate(() => !RAW.Audio.muted));
+    // volume (extras.js): raw:volume, survives a reload, the − / + buttons step by 10 %
+    await p.click('#btnSettings'); await sleep(200);
+    check('Settings has a Volume row (default 100 %)', await p.isVisible('#setVolume') && await p.textContent('#setVolumeVal') === '100%');
+    await p.click('.vol-step[data-d="-1"]'); await p.click('.vol-step[data-d="-1"]'); await p.click('.vol-step[data-d="-1"]'); await sleep(100);
+    check('Volume − three times → 70 %, saved as raw:volume 0.70', await p.textContent('#setVolumeVal') === '70%' && (await ls())['raw:volume'] === '0.70', await ls());
+    await p.evaluate(() => { const r = document.getElementById('setVolume'); r.value = 35; r.dispatchEvent(new Event('input', { bubbles: true })); });
+    check('Volume slider → 35 % (snapped to 5) saved', (await ls())['raw:volume'] === '0.35');
+    await p.reload(); await p.waitForFunction(() => RAW.debug && RAW.debug.mode === 'title');
+    await p.click('#btnSettings'); await sleep(200);
+    check('Volume persists across reload (35 %)', await p.textContent('#setVolumeVal') === '35%' && await p.evaluate(() => Math.abs(DailyExtras.volume() - 0.35) < 1e-6));
+    const vplay = await p.evaluate(() => { RAW.Audio.unlock(); return RAW.Audio.volume != null ? RAW.Audio.volume : (RAW.Audio.opts && RAW.Audio.opts.volume); });
+    check('saved volume applied to RAW.Audio', vplay != null && Math.abs(vplay - 0.35) < 1e-6, vplay);
+    await p.evaluate(() => DailyExtras.setVolume(1)); await p.keyboard.press('Escape');
+    // test flags never written into settings
+    const before = (await ls())['raw:settings'];
+    for (const qy of ['diff=hard', 'speed=4', 'mute=1&diff=normal', 'level=2&bot=1']) {
+      await p.goto(GAME + '?' + qy + '&autostart=1'); await p.waitForFunction(() => RAW.debug && RAW.debug.mode !== 'boot');
+      await sleep(300);
+      await p.evaluate(() => { RAW.Game.pause && RAW.Game.pause(); RAW.Game.setSetting('sfx', true); });   // any real save while a flag is on
+      const st = JSON.parse((await ls())['raw:settings']);
+      check(`?${qy}: flags not saved (difficulty/muted unchanged)`, st.difficulty === JSON.parse(before).difficulty && st.muted === JSON.parse(before).muted && !('speed' in st) && !('bot' in st) && !('level' in st), st);
+    }
+    await p.goto(GAME + '?seed=7'); await p.waitForFunction(() => RAW.debug && RAW.debug.mode === 'title');
 
     // best score per difficulty (an untouched run: no test flags)
     await p.evaluate(() => { localStorage.removeItem('raw:best_easy'); localStorage.removeItem('raw:best_normal'); localStorage.removeItem('raw:best_hard'); });
@@ -552,7 +586,10 @@ async function section(name, fn) {
       return toastAfter();
     };
     await p.click('#btnCustomize'); await sleep(200);
-    check('Change Pictures: 3 slots (Rusty, Acorns, Kitchen wall)', await p.evaluate(() => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|')) === 'Rusty|Acorns|Kitchen wall');
+    check('Change Pictures: 3 slots (Rusty, Acorns, Factory wall)', await p.evaluate(() => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|')) === 'Rusty|Acorns|Factory wall');
+    // the default "Factory wall" preview should show the outside view through the windows (window opening at preview x≈150, y≈80)
+    const pv = await p.evaluate(() => { const c = document.querySelector('#slotGrid .slot:nth-child(3) .prev canvas'); if (!c) return 'no canvas'; try { return c.getContext('2d').getImageData(150, 80, 1, 1).data[3]; } catch (e) { return 'tainted'; } });
+    check('Factory wall preview shows the outside view in the windows (not see-through)', pv === 255 || pv === 'tainted', pv);
     let t = await pick(0, { name: 'fox.png', mimeType: 'image/png', buffer: png });
     let r = await p.evaluate(() => ({ has: !!RAW.Assets.custom.fox, shape: RAW.Storage.get('shape_fox'), w: RAW.Assets.custom.fox && RAW.Assets.custom.fox.width, tag: document.querySelector('#slotGrid .slot:nth-child(1) .tag').textContent }));
     check('transparent PNG → Rusty custom, kept whole (fit)', r.has && r.shape === 'fit' && r.w === 300 && /Your picture/.test(r.tag) && /saved/.test(t), { r, t });
@@ -589,7 +626,7 @@ async function section(name, fn) {
     r = await p.evaluate(() => ({ keys: [...window._keys], cw: Object.keys(RAW.Game.renderer._bgCache).some(k => k.startsWith('cw@')), defFox: [...window._keys].some(k => /^fox_/.test(k)), defAcorn: [...window._keys].some(k => /^acorn_/.test(k)) }));
     check('game draws custom Rusty (not the default fox)', r.keys.includes('custom:fox') && !r.defFox, r.keys);
     check('game draws custom acorns (not the default acorn art)', r.keys.includes('custom:acorn') && !r.defAcorn, r.keys);
-    check('game draws the custom kitchen wall', r.cw, r);
+    check('game draws the custom factory wall', r.cw, r);
     // persistence
     await p.reload(); await p.waitForFunction(() => RAW.debug && RAW.debug.mode === 'title');
     check('custom pictures survive a reload', await p.evaluate(() => !!(RAW.Assets.custom.fox && RAW.Assets.custom.acorn && RAW.Assets.custom.wall)));
@@ -613,15 +650,17 @@ async function section(name, fn) {
 
   // ------------------------------------------------------------------ layout
   await section('layout', async () => {
+    const T = (w, h, dpr) => ({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true });
     const configs = [
-      ['1280×720@1', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }],
-      ['1920×1080@2', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 }],
-      ['2560×1440@1', { viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 }],
-      ['800×600', { viewport: { width: 800, height: 600 }, deviceScaleFactor: 1 }],
+      ['desktop 1280×720@1', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }],
+      ['desktop 1920×1080@2', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 }],
+      ['phone 844×390@3 (touch)', T(844, 390, 3)],
+      ['phone 844×390@2 (touch)', T(844, 390, 2)],
+      ['iPad 1024×768@2 (touch)', T(1024, 768, 2)],
+      ['iPad 768×1024@2 portrait (touch)', T(768, 1024, 2)],
+      ['iPad Pro 1366×1024@2 (touch)', T(1366, 1024, 2)],
       ['iPhone 13 landscape', devices['iPhone 13 landscape']],
-      ['iPhone SE landscape', devices['iPhone SE landscape']],
-      ['iPad Pro 11 landscape', devices['iPad Pro 11 landscape']],
-      ['iPad Pro 11 portrait', devices['iPad Pro 11']]
+      ['iPhone SE landscape', devices['iPhone SE landscape']]
     ];
     const measure = p => p.evaluate(() => {
       const W = innerWidth, H = innerHeight, scr = document.querySelector('.screen:not(.hidden)');
@@ -642,7 +681,7 @@ async function section(name, fn) {
       const screens = [['title', () => {}], ['How to Play', () => RAW.UI.open('scrHow', 'scrTitle')], ['Settings', () => RAW.UI.open('scrSettings', 'scrTitle')],
         ['Change Pictures', () => RAW.UI.open('scrCustom', 'scrTitle')], ['Pause', () => { RAW.Game.startGame(); RAW.Game.pause(); }],
         ['Pause→Settings', () => RAW.UI.open('scrSettings', 'scrPause')],
-        ['Game Over', () => { RAW.Game.startGame(); RAW.Game.world.score = 188; RAW.Game.gameOver(); RAW.UI.showGameOver({ score: 188, best: 1888, newBest: true, acorns: 120, passed: 60, bumps: 12, clean: 3, reached: 'Snowy Night (day 2)' }); }]];
+        ['Game Over', () => { RAW.Game.startGame(); RAW.Game.world.score = 188; RAW.Game.gameOver(); RAW.UI.showGameOver({ score: 188, best: 1888, newBest: true, acorns: 120, passed: 60, bumps: 12, clean: 3, reached: 'The Moonlit Dock (round 2)' }); }]];
       const issues = [];
       for (const [sn, fn] of screens) {
         await p.evaluate(fn); await sleep(450);
@@ -663,6 +702,20 @@ async function section(name, fn) {
       });
       check(`layout ${name}: HUD buttons inside the screen`, hud.every(h => h.ok), hud);
       if (opts.hasTouch) check(`layout ${name}: HUD buttons ≥ 44 px for fingers`, hud.every(h => h.w >= 44), hud);
+      if (opts.hasTouch) {
+        // simulated notch / home indicator: Chromium has no env(safe-area-*), so feed the probe the iPhone values
+        const safe = await p.evaluate(() => {
+          const st = document.createElement('style'); st.id = 'qaSafe'; st.textContent = '#safeProbe{padding:47px 47px 21px 47px!important}'; document.head.appendChild(st);
+          RAW.Game.relayout(); const R = RAW.Game.renderer, k = R.cssScale, sf = R.safe;
+          const left = Math.max(-R.ox + 14 + sf.l, -R.ox + 14), top = -R.oy + 12 + sf.t;
+          const pillL = (left - 8 + R.ox) * k, pillT = (top - 6 + R.oy) * k;
+          const rule = [...document.styleSheets].flatMap(ss => { try { return [...ss.cssRules]; } catch (e) { return []; } }).map(r => r.cssText).filter(t => /#hud/.test(t) && /safe-area-inset-right/.test(t) && /safe-area-inset-top/.test(t)).length;
+          st.remove(); RAW.Game.relayout();
+          return { pillL: Math.round(pillL), pillT: Math.round(pillT), rule };
+        });
+        check(`layout ${name}: canvas HUD (batteries) moves inside the safe area`, safe.pillL >= 47 && safe.pillT >= 47, safe);
+        check(`layout ${name}: DOM HUD buttons keep env(safe-area) top/right`, safe.rule >= 1, safe);
+      }
       const back = await p.evaluate(() => { const c = document.getElementById('game'); return { w: c.width, h: c.height, dpr: devicePixelRatio, px: RAW.Game.renderer.px }; });
       check(`layout ${name}: canvas backing store capped (≤ ~1920×1080 device px)`, back.w * back.h <= 1920 * 1080 * 1.05, back);
       check(`layout ${name}: rotate card not shown`, !(await p.isVisible('#rotate')));
@@ -670,29 +723,175 @@ async function section(name, fn) {
       await p.context().close();
     }
     // iPhone held upright
-    const ph = await open({ ...devices['iPhone 13'] }, 'mute=1&seed=1');
+    const ph = await open(T(390, 844, 3), 'mute=1&seed=1');
     await sleep(400);
-    check('iPhone portrait: title has no rotate card', !(await ph.isVisible('#rotate')));
+    check('phone 390×844 portrait: title has no rotate card', !(await ph.isVisible('#rotate')));
     await ph.evaluate(() => RAW.UI.open('scrSettings', 'scrTitle')); await sleep(400);
     let m = await measure(ph);
-    check('iPhone portrait: Settings fits', m.inside && m.vscroll <= 2 && !m.bad.length && m.hscroll <= 0, m);
+    check('phone 390×844 portrait: Settings fits', m.inside && m.vscroll <= 2 && !m.bad.length && m.hscroll <= 0, m);
     await ph.evaluate(() => RAW.UI.back());
     const pl = ph.locator('#btnPlay').boundingBox ? await ph.locator('#btnPlay').boundingBox() : null;
     await ph.touchscreen.tap(pl.x + pl.width / 2, pl.y + pl.height / 2); await sleep(400);
-    check('iPhone portrait: Play shows the "turn sideways" card', await ph.isVisible('#rotate') && await mode(ph) === 'ready');
+    check('phone 390×844 portrait: Play shows the "turn sideways" card', await ph.isVisible('#rotate') && await mode(ph) === 'ready');
     const t1 = await ph.evaluate(() => RAW.debug.world.readyT); await sleep(400);
-    check('iPhone portrait: game frozen behind the rotate card', await ph.evaluate(() => RAW.debug.world.readyT) === t1);
+    check('phone 390×844 portrait: game frozen behind the rotate card', await ph.evaluate(() => RAW.debug.world.readyT) === t1);
     const ok = await ph.locator('#btnRotateOk').boundingBox();
     const f0 = await counts(ph);
     await ph.touchscreen.tap(ok.x + ok.width / 2, ok.y + ok.height / 2); await sleep(400);
     const f1 = await counts(ph);
-    check('iPhone portrait: "Play upright anyway" hides the card without puffing', !(await ph.isVisible('#rotate')) && f1.calls === f0.calls && f1.phase === 'ready', { f0, f1 });
+    check('phone 390×844 portrait: "Play upright anyway" hides the card without puffing', !(await ph.isVisible('#rotate')) && f1.calls === f0.calls && f1.phase === 'ready', { f0, f1 });
     await ph.touchscreen.tap(190, 500); await sleep(200);
-    check('iPhone portrait: tap then plays upright', await mode(ph) === 'playing');
+    check('phone 390×844 portrait: tap then plays upright', await mode(ph) === 'playing');
     const hud = await ph.evaluate(() => ['btnPause', 'btnMuteHud'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
-    check('iPhone portrait: HUD buttons inside the screen', hud);
-    check('iPhone portrait: zero console errors', ph.errs.length === 0, ph.errs);
+    check('phone 390×844 portrait: HUD buttons inside the screen', hud);
+    check('phone 390×844 portrait: zero console errors', ph.errs.length === 0, ph.errs);
     await ph.context().close();
+  });
+
+  // ------------------------------------------------------------------ wind gusts (the twist)
+  await section('wind', async () => {
+    const p = await open({}, 'mute=1&seed=7');
+    // headless worlds: a whole round (4 chapters × 60 s) per difficulty, Rusty held in the middle of an empty factory
+    const sim = await p.evaluate(() => {
+      const out = {};
+      for (const diff of ['easy', 'normal', 'hard']) {
+        for (const seed of [1, 2, 3]) {
+          const w = new RAW.World({ seed, difficulty: diff, level: 0 }); w.reset(); w.noSpawn = true; w.flap();
+          const c = w.cfg, h = 1 / 120, gusts = [], warns = []; let last = null, maxDrift = 0, fanMax = 0;
+          for (let i = 0; i < 4 * 60 * 120 + 30; i++) {
+            w.fox.y = 250; w.fox.vy = 0; w.batteries = w.maxBatteries; w.fox.hurtT = 0; w.obstacles.length = 0;
+            w.update(h);
+            for (const e of w.drainEvents()) {
+              if (e.type === 'gustWarn') warns.push({ dir: e.dir, lt: w.levelT, lv: w.level, t: w.t });
+              if (e.type === 'gust') { gusts.push({ dir: e.dir, lt: w.levelT, lv: w.level, t: w.t, len: e.len }); }
+            }
+            maxDrift = Math.max(maxDrift, Math.abs(w.fox.x - c.foxX));
+            fanMax = Math.max(fanMax, Math.abs(w.wind.fan || 0));
+          }
+          const k = diff + seed;
+          const byLv = [0, 1, 2, 3].map(l => gusts.filter(g => g.lv === l));
+          const warnLead = gusts.map(g => { const wr = warns.filter(x => x.t <= g.t + 1e-6 && x.dir === g.dir).pop(); return wr ? +(g.t - wr.t).toFixed(3) : null; });
+          out[k] = {
+            n: gusts.length, perLv: byLv.map(a => a.length), dirs: byLv.map(a => [...new Set(a.map(g => g.dir))].sort().join(',')),
+            repeat: gusts.some((g, i) => i > 0 && g.lv === gusts[i - 1].lv && g.dir === gusts[i - 1].dir),
+            first: byLv.map(a => a.length ? +a[0].lt.toFixed(2) : null),
+            lateEnd: gusts.filter(g => g.lt + g.len + c.gustEndPad > c.levelLen + 1e-6).length,
+            warnLead: [Math.min(...warnLead.filter(x => x != null)), Math.max(...warnLead.filter(x => x != null))], noWarn: warnLead.filter(x => x == null).length,
+            maxDrift: +maxDrift.toFixed(2), D: c.windDriftMax, fanMax: +fanMax.toFixed(2), firstGust: c.firstGust, gustWarn: c.gustWarn
+          };
+        }
+      }
+      return out;
+    });
+    const all = Object.values(sim);
+    check('wind: a gust happens in chapter 1 (The Sorting Hall) on every difficulty/seed', all.every(s => s.perLv[0] >= 1), Object.fromEntries(Object.entries(sim).map(([k, s]) => [k, s.perLv])));
+    check('wind: gusts in every chapter (1–4)', all.every(s => s.perLv.every(n => n >= 1)), Object.fromEntries(Object.entries(sim).map(([k, s]) => [k, s.perLv])));
+    check('wind: chapter 1 uses only up/down', all.every(s => /^(down|up|down,up)$/.test(s.dirs[0])), all.map(s => s.dirs[0]));
+    check('wind: later chapters also use back/fwd (headwind / tailwind)', all.some(s => s.dirs.slice(1).some(d => /back/.test(d))) && all.some(s => s.dirs.slice(1).some(d => /fwd/.test(d))), all.map(s => s.dirs));
+    check('wind: a gust never repeats the previous direction', all.every(s => !s.repeat), all.map(s => s.repeat));
+    check('wind: no push in the first firstGust (6 s) of a chapter', all.every(s => s.first.every(f => f == null || f >= s.firstGust - 0.01)), all.map(s => s.first));
+    check('wind: every push is announced gustWarn (1.5 s) ahead', all.every(s => s.noWarn === 0 && Math.abs(s.warnLead[0] - s.gustWarn) < 0.02 && Math.abs(s.warnLead[1] - s.gustWarn) < 0.02), all.map(s => s.warnLead));
+    check('wind: no gust still blowing at chapter end', all.every(s => s.lateEnd === 0), all.map(s => s.lateEnd));
+    check('wind: side drift of fox.x stays within ±windDriftMax', all.every(s => s.maxDrift <= s.D + 0.01 && s.maxDrift > 1), all.map(s => [s.maxDrift, s.D]));
+    check('wind: wall fans spin faster in gusts (|fan| > 1 cycle/s)', all.every(s => s.fanMax > 1), all.map(s => s.fanMax));
+
+    // live game: a real gust arrives in chapter 1 (bot, speed 8, Easy)
+    await load(p, 'mute=1&seed=11&autostart=1&bot=1&speed=8');
+    const live = await p.waitForFunction(() => { const w = RAW.debug.world; return w && w.level === 0 && w.stats.gusts >= 1 ? { gusts: w.stats.gusts, lt: w.levelT } : (w && w.level > 0 ? { gusts: 0, level: w.level } : null); }, null, { timeout: 30000, polling: 50 }).then(h => h.jsonValue(), () => null);
+    check('live game: a gust blows in chapter 1', live && live.gusts >= 1, live);
+
+    // forced gusts in the live game: HUD wind sign + fan lamps, drift on back / fwd
+    await startPlaying(p);
+    const shot = async () => {
+      const b = await p.screenshot({ type: 'png' });
+      return 'data:image/png;base64,' + b.toString('base64');
+    };
+    // freeze the picture: pause, hide the pause menu, fix renderer.t (lamp blink phase "on", sign not blinking)
+    const freeze = (phase, dir) => p.evaluate(([phase, dir]) => {
+      const G = RAW.Game, w = G.world, wd = w.wind;
+      if (G.mode !== 'paused') G.pause();
+      document.getElementById('scrPause').classList.add('hidden');
+      wd.phase = phase; wd.dir = phase === 'calm' ? '' : dir; G.renderer.t = 0;
+      G.renderer.gustWarn = phase === 'calm' ? null : { dir, t: 0 };
+    }, [phase, dir]);
+    // where are the HUD sign and the lamps on screen? (logical → CSS px)
+    const geo = await p.evaluate(() => {
+      const R = RAW.Game.renderer, w = RAW.debug.world, k = R.cssScale, sf = R.safe || { t: 0 };
+      const top = -R.oy + 12 + sf.t, sy = top + 58 + 40;
+      const toCss = (x, y) => [(x + R.ox) * k, (y + R.oy) * k];
+      const s = w.scroll * 0.35; let base = -(((s % 1200) + 1200) % 1200); while (base > -R.ox) base -= 1200;
+      const lamps = []; for (let b = base; b < 960 + R.ox; b += 1200) for (const fx of [150, 750]) { const x = b + fx; if (x > -R.ox + 20 && x < 960 + R.ox - 20) lamps.push(toCss(x, 228)); }
+      return { sign: toCss(480, sy), signW: 120 * k, signH: 36 * k, lamps, k };
+    });
+    const diff = (a, b, x, y, ww, hh) => p.evaluate(async ([a, b, x, y, ww, hh]) => {
+      const ld = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+      const [A, B] = await Promise.all([ld(a), ld(b)]);
+      const s = A.width / innerWidth, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(ww * s)); c.height = Math.max(1, Math.round(hh * s));
+      const g = c.getContext('2d'); let n = 0;
+      g.drawImage(A, -Math.round(x * s), -Math.round(y * s)); const da = g.getImageData(0, 0, c.width, c.height).data;
+      g.clearRect(0, 0, c.width, c.height); g.drawImage(B, -Math.round(x * s), -Math.round(y * s)); const db = g.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 0; i < da.length; i += 4) if (Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]) > 60) n++;
+      return n / (da.length / 4);
+    }, [a, b, x, y, ww, hh]);
+    await freeze('calm'); await sleep(120); const calmShot = await shot();
+    await sleep(150); const calmShot2 = await shot();
+    const ctl = await diff(calmShot, calmShot2, 0, 0, 400, 200);
+    check('pixel probe control: a frozen calm frame does not change', ctl < 0.002, ctl);
+    await freeze('warn', 'up'); await sleep(120); const warnShot = await shot();
+    await freeze('gust', 'up'); await sleep(120); const gustShot = await shot();
+    const sg = geo.sign, sw = geo.signW, sh = geo.signH;
+    const signWarn = await diff(calmShot, warnShot, sg[0] - sw / 2, sg[1] - sh / 2, sw, sh);
+    const signGust = await diff(calmShot, gustShot, sg[0] - sw / 2, sg[1] - sh / 2, sw, sh);
+    check('HUD wind sign appears during warn (pixels change at the sign)', signWarn > 0.3, { signWarn, geo });
+    check('HUD wind sign stays during the gust', signGust > 0.3, { signGust });
+    const L = 34 * geo.k;
+    const lampDiffs = [];
+    for (const [lx, ly] of geo.lamps) lampDiffs.push(+(await diff(calmShot, warnShot, lx - L / 2, ly - L / 2, L, L)).toFixed(3));
+    check('fan warning lamps light up during warn (every visible lamp)', geo.lamps.length >= 1 && lampDiffs.every(d => d > 0.15), { lampDiffs, lamps: geo.lamps });
+    const lampGust = [];
+    for (const [lx, ly] of geo.lamps) lampGust.push(+(await diff(calmShot, gustShot, lx - L / 2, ly - L / 2, L, L)).toFixed(3));
+    check('fan lamps glow during the gust', lampGust.every(d => d > 0.15), lampGust);
+    const lampWarnVsGust = [];
+    for (const [lx, ly] of geo.lamps) lampWarnVsGust.push(+(await diff(warnShot, gustShot, lx - L / 2, ly - L / 2, L, L)).toFixed(3));
+    check('lamp colour differs between warn (amber) and gust (mint)', lampWarnVsGust.every(d => d > 0.1), lampWarnVsGust);
+    const signDirs = {};
+    for (const d of ['down', 'back', 'fwd']) { await freeze('warn', d); await sleep(120); const s2 = await shot(); signDirs[d] = +(await diff(warnShot, s2, sg[0] - sw / 2, sg[1] - sh / 2, sw, sh)).toFixed(3); }
+    check('HUD sign is different for each direction (up/down/back/fwd)', Object.values(signDirs).every(v => v > 0.03), signDirs);
+    await freeze('calm'); await p.evaluate(() => { RAW.Game.resume(); });
+    await sleep(100);
+
+    // drift on a forced headwind (back) and tailwind (fwd): bounded, springs home afterwards
+    const force = (P, dir) => P.evaluate(([dir]) => {
+      const w = RAW.debug.world, wd = w.wind, c = w.cfg;
+      w.noSpawn = true; w.obstacles.length = 0; w.cfg.gravity = 0; w.fox.vy = 0; w.fox.y = 250;
+      wd.phase = 'warn'; wd.dir = wd.last = dir; wd.warnT = 0.05; wd.len = 3; wd.accel = c.gustAccel * 1.05 * c.gustStrength; wd.scrollK = 0.3 * c.gustStrength;
+      window._dr = { min: 1e9, max: -1e9, minS: 1e9, maxS: -1e9 };
+      clearInterval(window._drI);
+      window._drI = setInterval(() => { const w = RAW.debug.world, d = window._dr; w.fox.y = 250; w.fox.vy = 0; d.min = Math.min(d.min, w.fox.x); d.max = Math.max(d.max, w.fox.x); d.minS = Math.min(d.minS, w.scrollSpeed / w.baseSpeed); d.maxS = Math.max(d.maxS, w.scrollSpeed / w.baseSpeed); }, 10);
+    }, [dir]);
+    for (const [q, label] of [['', 'Easy'], ['diff=hard', 'Hard']]) {
+      if (q) { await p.context().close(); }
+      const pp = q ? await open({}, undefined) : p;
+      if (q) { await startPlaying(pp, q); }
+      const P = pp;
+      for (const dir of ['back', 'fwd']) {
+        await force(P, dir);
+        await sleep(3300);
+        const mid = await P.evaluate(() => ({ min: window._dr.min, max: window._dr.max, minS: window._dr.minS, maxS: window._dr.maxS, D: RAW.debug.world.cfg.windDriftMax, X: RAW.debug.world.cfg.foxX, phase: RAW.debug.world.wind.phase }));
+        await sleep(3500);
+        const home = await P.evaluate(() => { clearInterval(window._drI); return { x: RAW.debug.world.fox.x, X: RAW.debug.world.cfg.foxX }; });
+        if (dir === 'back') {
+          check(`${label}: headwind (back) pushes Rusty left, within windDriftMax`, mid.min < mid.X - 5 && mid.min >= mid.X - mid.D - 0.5 && mid.max <= mid.X + 3, mid);
+          check(`${label}: headwind slows the scroll`, mid.minS < 0.95 && mid.maxS <= 1.001, mid);
+        } else {
+          check(`${label}: tailwind (fwd) pushes Rusty right, within windDriftMax`, mid.max > mid.X + 5 && mid.max <= mid.X + mid.D + 0.5 && mid.min >= mid.X - 3, mid);
+          check(`${label}: tailwind speeds the scroll up`, mid.maxS > 1.05 && mid.minS >= 0.999, mid);
+        }
+        check(`${label}: after the ${dir} gust Rusty springs back home (±2 px)`, Math.abs(home.x - home.X) <= 2, home);
+      }
+      check(`wind ${label}: zero console errors`, P.errs.length === 0, P.errs);
+      if (P !== p) await P.context().close();
+    }
   });
 
   // ------------------------------------------------------------------ blur / visibility auto-pause
@@ -743,11 +942,46 @@ async function section(name, fn) {
     await p.context().close();
   });
 
+  // ------------------------------------------------------------------ leftover kitchen words a player can see
+  await section('text', async () => {
+    const fs = require('fs'), root = path.resolve(__dirname, '../../game');
+    const BAD = /\b(kitchen|grandma|herbs?|soup|pots?|ladles?|kettles?|steamy|leaf|leaves|biscuit|pup|sunny morning|rainy noon|windy sunset|snowy night|nose lamp|day 2)\b/i;
+    const HE = /\b(he|his|him|himself)\b/i;   // Rusty is "she"
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const visible = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<[^>]*\b(?:alt|title|aria-label|content)="([^"]*)"[^>]*>/g, ' $1 ').replace(/<[^>]+>/g, ' ');
+    const hits = [];
+    visible.split(/\n/).forEach((l, i) => { if (BAD.test(l) || HE.test(l)) hits.push('index.html: ' + l.trim().slice(0, 90)); });
+    const man = fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8');
+    if (BAD.test(man) || HE.test(man)) hits.push('manifest: ' + man.match(BAD) + man.match(HE));
+    // user-visible strings in the scripts: string literals passed to _text / toast / textContent / innerHTML / labels
+    for (const f of fs.readdirSync(path.join(root, 'js'))) {
+      fs.readFileSync(path.join(root, 'js', f), 'utf8').split(/\n/).forEach((l, i) => {
+        const code = l.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
+        if (!/_text\(|toast\(|textContent\s*=|innerHTML|fillText\(|name:\s*'|text:\s*'|title:/.test(code)) return;
+        const strs = (code.match(/'[^']*'|"[^"]*"|`[^`]*`/g) || []).join(' ');
+        if (BAD.test(strs) || HE.test(strs)) hits.push(`js/${f}:${i + 1}: ${strs.slice(0, 90)}`);
+      });
+    }
+    check('no kitchen-game words or "he/his" for Rusty in player-visible text', hits.length === 0, hits);
+    // and the live DOM of every screen
+    const p = await open({}, 'mute=1&seed=1');
+    const dom = await p.evaluate(() => [...document.querySelectorAll('.screen, #rotate')].map(e => e.textContent).join(' '));
+    const m = dom.match(BAD) || dom.match(HE);
+    check('no leftover kitchen words in the DOM of every screen', !m, m && m[0]);
+    await p.context().close();
+  });
+
   // ------------------------------------------------------------------ long high-speed bot run
   await section('soak', async () => {
     const p = await open({}, undefined);
-    await load(p, 'speed=16&bot=1&skill=0.3&autorestart=1&autostart=1&mute=1&seed=5&diff=normal');   // Easy is tuned so a skill-0.3 bot rarely dies   // without autostart the bot only plays the title demo; skill 1 never dies in 16 game-minutes
+    await load(p, 'bot=1&speed=16&autorestart=1&skill=0.3&autostart=1&mute=1&seed=5&diff=normal');   // Easy is tuned so a skill-0.3 bot rarely dies   // without autostart the bot only plays the title demo; skill 1 never dies in 16 game-minutes
     await sleep(500);
+    await p.evaluate(() => {
+      const G = RAW.Game, h = G.handleEvents; window._soak = { gusts: {}, warns: 0, levelUps: 0, maxDrift: 0, maxDx: 0, D: 0 };
+      G.handleEvents = function (evts) { for (const e of evts) { if (e.type === 'gust') window._soak.gusts[e.dir] = (window._soak.gusts[e.dir] || 0) + 1; if (e.type === 'gustWarn') window._soak.warns++; if (e.type === 'levelUp' && !e.skip) window._soak.levelUps++; } return h.apply(this, arguments); };
+      setInterval(() => { const w = G.world; if (!w || !w.fox) return; const S = window._soak; S.D = w.cfg.windDriftMax; S.maxDrift = Math.max(S.maxDrift, Math.abs(w.fox.drift || 0)); S.maxDx = Math.max(S.maxDx, Math.abs(w.fox.x - w.cfg.foxX)); }, 16);
+    });
     let maxP = 0, maxFx = 0, modes = new Set(), bad = [];
     const t0 = Date.now();
     while (Date.now() - t0 < SOAK_S * 1000) {
@@ -766,7 +1000,26 @@ async function section(name, fn) {
     check('soak: world state sane (fox on screen, batteries 0..3, entity counts bounded)', bad.length === 0, bad.slice(0, 3));
     check('soak: stats sane (scores/times/levels per game)', st.scores.length === st.games && st.scores.every(x => Number.isInteger(x) && x >= 0) && st.times.every(x => x > 0) && st.levels.every(x => Number.isInteger(x) && x >= 0) && st.flaps > 0, { scores: st.scores.slice(0, 8), times: st.times.slice(0, 8) });
     check('soak: bot runs never save a best score', ls.length === 0, ls);
+    const so = await p.evaluate(() => window._soak);
+    console.log('   soak wind: ' + JSON.stringify(so));
+    check('soak: gusts blew during the run (every gust announced)', Object.values(so.gusts).reduce((a, b) => a + b, 0) >= 5 && so.warns >= Object.values(so.gusts).reduce((a, b) => a + b, 0), so);
+    check('soak: wind drift of fox.x stayed within ±windDriftMax (knock-back adds ≤ 25 px)', so.maxDrift <= so.D + 0.01 && so.maxDx <= so.D + 25, so);
+    check('soak: errors array of the game stays empty', st.errors.length === 0, st.errors.slice(0, 2));
     await p.context().close();
+    // the exact flags of the brief (skill 1 bot, Easy): it should fly through every chapter and round 2
+    const q = await open({}, undefined);
+    await load(q, 'bot=1&speed=16&autorestart=1&autostart=1');
+    const seen = new Set(); let maxLevel = 0;
+    const t1 = Date.now();
+    while (Date.now() - t1 < Math.max(20, SOAK_S / 2) * 1000) {
+      await sleep(500);
+      const s = await q.evaluate(() => { const w = RAW.debug.world; return { z: w.zone, l: w.level, k: RAW.Game.renderer.vis.k }; });
+      seen.add(s.z); maxLevel = Math.max(maxLevel, s.l);
+    }
+    const st2 = await q.evaluate(() => JSON.parse(JSON.stringify(RAW.debug.stats)));
+    check('soak (?bot=1&speed=16&autorestart=1): all 4 chapters reached, then round 2', seen.size === 4 && maxLevel >= 4, { seen: [...seen], maxLevel, games: st2.games });
+    check('soak (?bot=1&speed=16&autorestart=1): zero console errors', q.errs.length === 0 && st2.errors.length === 0, { errs: q.errs.slice(0, 3), st: st2.errors.slice(0, 2) });
+    await q.context().close();
   });
 
   await browser.close();

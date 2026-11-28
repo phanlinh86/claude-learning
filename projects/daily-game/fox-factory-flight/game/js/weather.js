@@ -2,7 +2,7 @@
  *
  *   const wx = new RAW.Weather({ width: 960, height: 540, seed });
  *   wx.setLevel(zone, { instant })   // 0 hall, 1 paint, 2 garden, 3 dock (smooth ≈1.5 s hand-over)
- *   wx.update(dt, scrollSpeed)       // px/s of the kitchen scroll
+ *   wx.update(dt, scrollSpeed)       // px/s of the factory scroll
  *   wx.gust('up'|'down'|'back'|'fwd') / wx.calm()   // forward world gust / gustEnd events (ANY zone)
  *                                    // back = headwind, blows LEFT; fwd = tailwind, blows RIGHT
  *   wx.steam(x, y)                   // one soft air puff rising from a vent at (x, y)

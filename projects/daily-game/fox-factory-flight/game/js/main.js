@@ -53,7 +53,7 @@
       return { top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0 };
     },
     relayout() { this.renderer.resize(this.readInsets()); this.syncRotate(); },
-    /* phones held upright: the jungle is tiny, so ask to turn sideways (once dismissed, never again this session) */
+    /* phones held upright: the factory is tiny, so ask to turn sideways (once dismissed, never again this session) */
     syncRotate() {
       const el = document.getElementById('rotate'); if (!el) return;
       const on = this.isTouch && this.renderer.portrait && Math.min(window.innerWidth, window.innerHeight) < 600 && (this.mode === 'playing' || this.mode === 'ready') && !this._rotOk && !this.botMode;

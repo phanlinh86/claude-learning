@@ -1,0 +1,6 @@
+{
+  "n_apb35":  { "normal": { "acornsPerBattery": 35 } },
+  "n_apb50":  { "normal": { "acornsPerBattery": 50 } },
+  "n_gap170": { "normal": { "gapMin": 170 } },
+  "n_hurt12": { "normal": { "hurtTime": 1.2 } }
+}

@@ -123,7 +123,7 @@
       $('overScore').textContent = info.score;
       $('overBest').textContent = info.best;
       $('newBest').classList.toggle('hidden', !info.newBest);
-      const sc = info.score;   // medals by score: a calm Sunny Morning run on Easy earns bronze
+      const sc = info.score;   // medals by score: a calm Sorting Hall run on Easy earns bronze
       const m = sc >= 180 ? 'platinum' : sc >= 100 ? 'gold' : sc >= 50 ? 'silver' : sc >= 20 ? 'bronze' : 'none';
       $('medal').className = 'medal ' + m;
       $('medalName').textContent = m === 'none' ? 'Score 20 for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
@@ -161,7 +161,8 @@
           const c = document.createElement('canvas'); c.width = 320; c.height = 180;
           c.style.width = '100%'; c.style.height = '100%';
           const g = c.getContext('2d');
-          { const im = A.img.outside_sunny; if (im) g.drawImage(im, 0, 0, 320, 180); }
+          { const im = A.img.outside_hall; if (im) g.drawImage(im, 0, 0, 320, 180); }
+          { const im = A.img.room_fan; if (im) { g.drawImage(im, 50 - 18, 100 - 18, 36, 36); g.drawImage(im, 250 - 18, 100 - 18, 36, 36); } }
           { const im = A.img.room_wall; if (im) g.drawImage(im, 0, 0, 960, 540, 0, 0, 320, 180); }
           { const im = A.img.room_counter; if (im) g.drawImage(im, 0, 0, 600, 70, 0, 156.7, 320 * 600 / 960, 23.3); if (im) g.drawImage(im, 0, 0, 600, 70, 200, 156.7, 200, 23.3); }
           prev.appendChild(c);

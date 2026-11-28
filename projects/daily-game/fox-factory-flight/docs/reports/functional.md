@@ -1,73 +1,88 @@
-# Functional QA: Biscuit's Kitchen Flight
+# Functional QA: Rusty's Acorn Works
 
-Suite: `tests/e2e/functional.js` (Playwright + Chromium, file:// URL). Run it with `node tests/e2e/functional.js`. A full run takes about 5 minutes. To run only some sections, use `--only=menus,focus,inputs,scoring,settings,pictures,layout,autopause,soak`. To change the length of the bot run, use `--soak=60`.
-The suite prints PASS/FAIL for each check and exits 1 on any failure. It writes no files.
+Date: 2026-11-28. Tester: functional QA agent (report only: nothing changed in `game/`, `app/` or `tools/`).
+Suite: `node tests/e2e/functional.js` (Playwright Chromium, file://, `--allow-file-access-from-files`), about 7 min.
+Run part of it with `--only=menus,focus,inputs,scoring,settings,pictures,layout,wind,autopause,text,soak` and set the soak length with `--soak=N`.
 
-## Summary
+## Results summary
 
-| Run | Checks | Passed | Failed |
-|---|---|---|---|
-| Full run 1 | 227 | 222 | 5 |
-| Full run 2 | 227 | 221 | 6 (the extra failure is bug 1 showing up as a console error) |
-
-Every failure comes from a real game bug listed below; none is a flaky test. The second run had one more failure because bug 1 is a race at boot: it sometimes adds a console error to a random page's "zero console errors" check.
-
-| Section | Result |
+| Run | Result |
 |---|---|
-| menus: boot, title bot demo, How to Play / Settings / Change Pictures / Pause / Pause→Settings / Restart / Main Menu / Game Over open and close, Esc/P pause and resume | all pass except the boot-race check (bug 1) |
-| focus: Space/Enter on focused Play / Play Again start exactly once without a puff; the 0.7 s restart lock holds for Enter, Space and click; a focused Menu/How/Settings button does its own job; a HUD button focused by a click does not take Space | all pass |
-| inputs: Space, ↑, W, Enter, mouse click (2 places) each puff exactly once (counted at `Game.flap`, so the 50 ms world cooldown cannot hide a double input); held Space/↑ puff once; right click, M, HUD mute and HUD pause never puff; touch on iPhone 13 and iPad Pro 11 landscape: taps puff once, HUD taps never puff, no ghost click | all pass |
-| scoring: leaf +1, pass +1 (once), bump costs exactly one battery with a 1.5 s blink and no second cost while still overlapping, counter bump costs one / free during the blink, battery back on the 15th leaf (never above 3), level change after 60 s, +5 only for a clean level, banner, renderer and weather zone, `gotoLevel(3)` darkness > 0.5 (0.62 deep night), round 2 "Day 2", last battery → down → over, no puff while down, Game Over shows score/best/medal, medal thresholds | all pass |
-| settings: sound, music and difficulty persist across reload; M mutes and the mute persists; `?mute=1` is never saved; best is saved per difficulty with NEW!; no best is saved for `?bot=1`, `?speed=`, `?level=`, `?diff=` or `debug.setSpeed`; reset best needs two taps and disarms after 3 s | all pass |
-| pictures: transparent PNG → whole picture; opaque JPEG → round 512 sticker; 5000×4000 JPEG → wall 1600×1280; 5000×4000 PNG → Biscuit 512×410; a .txt file and a corrupt PNG show an error toast and keep the old picture; Round/Whole buttons work; the game draws `custom:pup`, `custom:leaf` and the custom wall; pictures survive a reload; Reset and Reset all restore the defaults and clear storage | all pass |
-| layout: 1280×720@1, 1920×1080@2, 2560×1440@1, 800×600, iPhone 13 landscape, iPhone SE landscape, iPad Pro 11 landscape and portrait, iPhone 13 portrait. Checked: every menu fits, HUD buttons on screen and ≥ 44 px on touch, canvas covers the viewport, no horizontal scroll, backing store ≤ 1920×1080, rotate card | desktop and iPad pass; **iPhone 13 and iPhone SE landscape fail** (bugs 3, 4); iPhone portrait rotate card works |
-| autopause: blur and visibilitychange pause while playing; stays paused when the tab comes back; nothing happens in Get Ready, on the over frames, on the Game Over screen or on the title | all pass except the powered-down float (bug 2) |
-| soak: 60 s at `?speed=16&bot=1&skill=0.3&autorestart=1&autostart=1` | pass: 10–11 games, scores 5–458, up to level 4, max 163 particles (cap 260), at most 7 juice effects, zero errors, no best saved |
+| `node tests/e2e/functional.js` (full) | **296 passed, 6 failed** (4 distinct issues; two of them each fail two checks) |
+| `node tests/unit/run.js` | 33/33 passed |
+| `node shared/daily-mobile/test_extras.js projects/daily-game/fox-factory-flight` | 28 checks passed, `EXTRAS PASSED` |
+| `node tests/e2e/smoke.js` | PASS |
 
-Notes on test setup (these are not bugs):
-- `?bot=1&autorestart=1` without `autostart=1` stays on the title, so the bot only plays the attract demo. The suite adds `autostart=1`.
-- At skill 1 the bot never dies in 16 game-minutes, which matches the design ("survive 10 minutes"), so the soak test uses `skill=0.3` to finish several games.
+The full run was 294 passed and 6 failed. The run with only `soak` added 2 more checks, for the exact `?bot=1&speed=16&autorestart=1` flags. Both passed, so the total is 296.
 
-## Bugs
+### What the suite covers now (changes from the forked kitchen suite)
+- **Menus and boot:** title, bot demo, How to Play, Settings and Change Pictures (Back and Esc for each), Play → ready, pause and resume (Esc, P, the HUD button and Resume), Settings from the pause menu, Restart, Main Menu, the game over screen, Play Again and Menu. A new check looks at the game-over title text.
+- **Inputs:** Space, ↑, W, Enter, mouse click (upper and lower screen), held keys puff once, right click does not puff. Touch taps use real `hasTouch` devices (iPhone 13 and iPad Pro 11 landscape). Taps on the HUD mute and pause buttons never puff, and no ghost click lands after a tap.
+- **Scoring:** acorn +1, pass +1 once per obstacle, a bump costs one battery and then blinks, the conveyor floor bounce, batteries back after N acorns, medals.
+- **Chapters (rewritten):** a clean chapter gives +5 and shows "No bumps! +5". The banner reads `Chapter 2` / `The Paint Shop`, `Chapter 3` / `The Gear Garden`, `Chapter 4` / `The Moonlit Dock`, then `Chapter 1 · Round 2` / `The Sorting Hall`. The storybook page turn checks: `vis.prev` = old chapter and 0 < k < 1 right after `levelUp`, then k = 1 and `prev` = −1 after about 1.5 s. The banner clears after about 2.4 s.
+- **Wind (new section, 31 checks):**
+  - **Headless worlds:** 3 difficulties × 3 seeds, each playing a full round of 4 × 60 s. Every chapter has at least one gust, including chapter 1. Chapter 1 uses only up and down; later chapters add back and fwd. No gust repeats the direction before it. No push comes before 6 s into a chapter. Every push has a `gustWarn` exactly 1.5 s before it. No gust is still blowing at chapter end. |fox.x − foxX| never goes past `windDriftMax`. The fans spin up.
+  - **Live game:** a real gust blows in chapter 1 (bot, speed 8).
+  - **Pixel probes:** the frame is frozen (paused, menu hidden, `renderer.t` fixed), with a control check that a frozen frame does not change. The HUD wind sign appears during warn and during the gust, and looks different for each of the four directions. Every visible fan warning lamp lights during warn and glows during the gust, with a different colour for each.
+  - **Forced back and fwd gusts on Easy and Hard:** Rusty drifts left or right and stays within `windDriftMax`. The scroll gets slower or faster. She springs back to within 2 px of home afterwards.
+- **Pause:** auto-pause on window blur and on `visibilitychange`; no pause in Get Ready, while powering down, in the frames before game over, or on the title.
+- **Settings:** sound, music, difficulty and mute persist under `raw:settings`. Volume is new: the − and + buttons and the slider write `raw:volume`, which survives a reload and reaches `RAW.Audio.volume`. The flags `?mute=1`, `?diff=hard`, `?speed=4`, `?mute=1&diff=normal` and `?level=2&bot=1` are never saved into settings.
+- **Best score:** best per difficulty, NEW!, runs that use test flags (bot, speed, level, diff, `setSpeed`) never save a best, and Reset needs two taps.
+- **Change Pictures:** pictures are made in the page and picked through the file chooser (`setFiles`). Tested: a transparent PNG for Rusty (kept whole), a JPEG photo for the acorns (round sticker), a 5000×4000 JPEG for the factory wall (scaled down to 1600×1280), a 5000×4000 PNG (Rusty ≤ 512 px), a .txt file, a broken PNG, the shape buttons, the game drawing the custom art, keeping it after a reload, Reset for one slot, and Reset all. New: the slot names are Rusty / Acorns / Factory wall, and the default wall preview is checked.
+- **Layout:**
+  - **Sizes and screens:** 1280×720@1, 1920×1080@2, 844×390 at DPR 3 and DPR 2 (`hasTouch` + `isMobile`), 1024×768@2, 768×1024@2, 1366×1024@2, iPhone 13 landscape (750×342) and iPhone SE landscape. Every menu must fit with no scrolling and no cut-off controls. The HUD buttons must be inside the screen and at least 44 px on touch. The canvas backing store is capped.
+  - **Safe area:** a simulated notch inset of 47/47/21/47 px, fed through `#safeProbe`, moves the canvas battery HUD inside the safe area. The DOM HUD keeps its `env(safe-area-inset-*)` rule.
+  - **Upright phone (390×844@3):** the "turn sideways" card appears and the game is frozen behind it. "Play upright anyway" hides it without a puff, and the game then plays upright.
+- **Focus and double triggers:** Space and Enter on a focused Play, How to Play, Settings, Play Again or Menu button each do one thing. The restart lock means Enter, Space or click within 0.7 s of game over do nothing. A HUD button focused by a click does not take or double a later Space.
+- **Leftover kitchen words (new `text` section):** a static scan of `index.html` (visible text plus `alt`/`title`/`aria-label`), the manifest and the user-visible string literals in `game/js/*.js`, plus the live DOM of every screen. It looks for kitchen-game words and for "he/his/him" used for Rusty.
+- **Soak:**
+  - `?bot=1&speed=16&autorestart=1&skill=0.3&diff=normal` for 60 s: 25 games, zero console errors, particles ≤ 260, effects ≤ 120, sane state. 59 gusts (up 28, down 26, back 3, fwd 2), all announced. Drift reached at most 40 = `windDriftMax`.
+  - The exact `?bot=1&speed=16&autorestart=1` (skill 1, Easy) passes all 4 chapters into round 2 with zero errors.
 
-### 1. P2: TypeError at boot when the late zone art loads before the first resize
-- **What happens:** the console shows `TypeError: Cannot read properties of undefined (reading 'outside_rainy@1.0000')`. It is intermittent; the suite caught it in roughly 1 of 3 page loads that use autostart, and once on iPhone 13. That zone is then not prewarmed (a small hitch at the first level change), and the error makes "zero console errors" fail.
-- **Cause:** `Renderer` never initialises `this._bgCache` in its constructor (`game/js/render.js:29-40`); only `resize()` sets it (`render.js:59`). `Assets.loadAll()` starts loading the rainy/windy/snowy outside art in the background and calls `BKF.Game.renderer.prewarm(1)` when it finishes (`game/js/assets.js:117`). Boot still awaits `loadCustom()` before `relayout()` (`game/js/main.js:32-35`), so the idle callback can run first, and `_layer()` reads `this._bgCache[ck]` (`render.js:81`) while it is undefined.
-- **Repro:** this always fails: `new BKF.Renderer(document.createElement('canvas'))._layer('room_wall',1200,540)` throws. Natural repro: reload `index.html?autostart=1&mute=1` a few times and watch the console.
-- **Fix:** in the constructor add `this._bgCache = {};` (for example next to `this.custom = null;` at render.js:39). Optionally, also have `prewarm()` return early when `!this._bgCache`.
+## Issues
 
-### 2. P3: The pause menu can open while Biscuit is powering down (blur, Esc, P or the HUD pause button)
-- **What happens:** after the last battery is lost, the world is in phase `down` for about 1.2–1.8 s while Biscuit floats to the counter. During that time, switching apps, pressing Esc/P or tapping ⏸ opens the Pause menu over the "Zzz…" float. Resuming then plays the rest of the fall and the game over. Nothing breaks, but it delays the game over and contradicts the rule that the down/over frames cannot be paused. `pause()` already blocks the over frames (`deadT >= 0`), just not `down`.
-- **Repro:** play, lose the last battery, and press Esc (or blur the window) before Game Over appears. The Pause screen shows `{mode:'paused', phase:'down'}`.
-- **Location:** `game/js/main.js:104-106`.
-- **Fix:** `if (this.world && (this.world.phase === 'down' || this.world.phase === 'over' || this.deadT >= 0)) return;`. Also hide `#hud` on the `down` event (`main.js:255`, `BKF.UI.setHud(false)`), so the ⏸ button is not offered while it does nothing.
+### P2-1: The game-over title still says "Soup's on!" (kitchen game)
+- **Repro:** play until the last battery is gone. The game over panel heading reads "Soup's on!". Checks: `menus: game over title fits the factory story` and both `text` checks.
+- **Where:** `game/index.html:67` (`<h2 class="over-title">Soup's on!</h2>`).
+- **Fix:** change it to a factory or bedtime line that fits Rusty taking a nap, e.g. `<h2 class="over-title">Nap time, Rusty!</h2>` or `Shift's over!`. No other player-visible kitchen words or "he/his" were found in `index.html`, `manifest.webmanifest` or the user-visible strings in `game/js/*.js`.
 
-### 3. P2: Change Pictures on landscape phones: Done and Reset all are below the fold, and the Kitchen wall card overflows
-- **What happens:** on iPhone 13 landscape the panel needs 23 px of scrolling and on iPhone SE landscape 36 px. **Done** and **Reset all** are cut off at the bottom edge, so a parent has to discover that the panel scrolls. On every landscape screen, desktop included, the 3 cards are laid out 2 + 1, and the third card (Kitchen wall) is only a quarter of the width. Its Choose…/Reset buttons spill outside the card (visible on the iPhone 13 and SE screenshots).
-- **Cause:** a rule left over from a 6-slot sister game: `style.css:363-368`, `@media (min-aspect-ratio:1/1){ .slot{grid-column:span 6} .slot:nth-child(n+3){grid-column:span 3} }`. The comment there still mentions "Zippy and the jungle friends".
-- **Repro:** iPhone 13 landscape → Change Pictures.
-- **Fix:** replace that block with three equal cards in one row, which also gets rid of the second row (enough to fit the panel):
-  ```css
-  @media (min-aspect-ratio: 1/1){ .slot,.slot:nth-child(n+3){grid-column:span 4} }
-  ```
+### P2-2: On iPhone landscape the Settings panel scrolls sideways and cuts off Difficulty and Reset
+- **Repro:** iPhone SE landscape (568×320) → Settings. The panel is 162 px too wide, and the Easy/Normal/Hard buttons and the best-score Reset are off the panel. On iPhone 13 landscape (750×342) it is 5 px too wide, so it scrolls sideways. The same happens for Settings opened from the pause menu. The 844×390 phone, the iPads and desktop are fine, which is why `test_extras.js` (which tests 844×390) passes.
+- **Cause:** for short screens the settings rows become a 2-column grid (`game/css/style.css:296`). The Volume row that `extras.js` adds (slider up to 180 px plus − and +) lands in column 1 and makes that column 399 px wide.
+- **Fix:** in `game/css/style.css` inside the `@media (max-height:430px)` block at lines 293–300, add `#scrSettings .set-volume{grid-column:1/-1}`. Tried in the browser: the sideways scroll goes to 0 px on both phones. iPhone 13 then fits exactly, and the SE still needs 4 px of vertical scroll. For the SE also trim `#scrSettings .set{min-height:38px}` or set the grid `gap` to 4px.
 
-### 4. P3: iPhone SE landscape (568×320): the How to Play OK button is cut off by 17 px, and the title icon is 6 px off the top
-- **What happens:** "OK, let's play!" sits partly under the bottom edge, so the panel has to be scrolled. On the title, `.title-wrap` starts at y = −6, so the propeller of the bobbing pup icon is clipped. The buttons are fine.
-- **Location:** `style.css:320-332` (`@media (max-height:430px)` How rules) and `style.css:241-245` (title).
-- **Fix:** inside `@media (max-height:340px)`, use `#scrHow .how-grid{grid-template-columns:1fr 1fr}` with `#scrHow .how p{font-size:12px;line-height:1.2}` and `#scrHow .panel h2{font-size:calc(var(--u)*2.6)}`, or hide the 4th tip on such screens. For the title, add `.title-icon{width:calc(var(--u)*5.5);height:calc(var(--u)*5.5)}` (or `display:none`) under `max-height:340px`.
+### P3-1: The default "Factory wall" preview in Change Pictures has empty windows
+- **Repro:** title → Change Pictures. The third card's preview shows the wall with see-through windows: the pixel at (150, 80) of the preview canvas has alpha 0. Check: `Factory wall preview shows the outside view in the windows`.
+- **Where:** `game/js/ui.js:164` reads `A.img.outside_sunny`. That key is from the kitchen game; the assets are now `outside_hall/paint/garden/dock` (`game/js/assets.js:15`).
+- **Fix:** `const im = A.img.outside_hall;`
 
-### 5. P3: Small cleanups found while reading the code
-- `game/js/assets.js:1-2` contains a stale duplicate header that names "Zippy's Jungle Boop".
-- The custom-wall cache in `render.js:99-104` adds one full-screen canvas for every picture change (the key includes `Assets._ver`) and only frees them on resize. Changing the wall many times without resizing keeps several screen-sized canvases in memory. **Fix:** delete the old `cw@` keys in `picturesChanged()` (`main.js:170`), or clear `renderer._bgCache` there.
-- `assets.js:129`: when a stored picture fails to decode, `customSrc[slot]` is left stale. **Fix:** also `delete this.customSrc[s.id]`.
+### P3-2: README.md and CLAUDE.md still describe Biscuit's Kitchen Flight (and the play link points at pup-kitchen-flight)
+- **Repro:** open `README.md`. The title, the story ("Grandma is making soup…"), the **Play** URL (`…/pup-kitchen-flight/game/`), the zone names, `window.BKF`, `BiscuitsKitchenFlight.exe` and `%APPDATA%\BiscuitsKitchenFlight` are all wrong. `CLAUDE.md` likewise still says `window.BKF`, the `bkf:` prefix, ports 48011…, and `bkStore*` bindings.
+- **Where:** `README.md:1-35`, `CLAUDE.md` (whole file).
+- **Fix:** rewrite both for Rusty's Acorn Works:
+  - Play URL `…/projects/daily-game/fox-factory-flight/game/`.
+  - Chapters: The Sorting Hall, The Paint Shop, The Gear Garden, The Moonlit Dock.
+  - Wind in every chapter.
+  - `window.RAW`, `raw:` prefix, `RustysAcornWorks.exe`, ports 48913/48923/48933/48943, and `rawStoreAll/rawStoreSet/rawStoreDel/rawFullscreen/rawQuit`.
 
-## Windows wrapper review (`app/main.go`), report only
+### P3-3: A CSS selector typo means one Settings rule never applies
+- **Where:** `game/css/style.css:298`: `#scrSettings   #scrSettings .menu{margin-top:6px}`. This matches nothing, because `#scrSettings` is not inside itself.
+- **Fix:** `#scrSettings .menu{margin-top:6px}`. This also helps P2-2 a little on short screens.
 
-This is a code review only; the wrapper was not built or run here.
-- **Bindings:** `bkStoreAll`, `bkStoreSet`, `bkStoreDel`, `bkFullscreen` and `bkQuit` match what `storage.js` and `main.js` expect: `bkStoreAll` → map, `Set`/`Del` → bool, and `false` triggers the JS rollback. The key regex `^[a-zA-Z0-9_\-]{1,64}$` accepts every key the game uses (`settings`, `best_easy`, `img_pup`, `shape_pup`…). The 12 MB value cap is well above a 1600 px JPEG data URL (< 1.5 MB measured).
-- **Data dir:** `%APPDATA%\BiscuitsKitchenFlight\data`, falling back to `%TEMP%`. Writes are atomic (tmp + rename) under a mutex. One issue: when the temp fallback's `MkdirAll` also fails, the error is ignored and every save then silently returns false. That is acceptable, because the JS shows "Not enough room…" for pictures.
-- **Port fallback:** tries 48011/48021/48031/48041, then `:0`. That works. One issue: the comment at lines 218–220 is duplicated (P3).
-- **P3:** `bkFullscreen` returns the *requested* state before the dispatched `fsc.set` runs, which is fine for the JS. But F11 is also handled by the page: `main.js:180` calls `setFullscreen(!this.fullscreen)`. If the window is maximised and `GetWindowPlacement` fails, the restore uses a zeroed placement. Consider checking the return value of `procGetWindowPlace.Call` and skipping `SetWindowPlacement` when it is 0.
-- **P3:** the browser fallback (no WebView2) opens the URL without `?app=1`, so storage is localStorage on `http://127.0.0.1:<port>`. When a fixed port is taken and `:0` is used, the saves are lost on the next run because the origin changes. This is already noted in the comments and is rare.
-- **P3 (security, minor):** the loopback HTTP server serves the game to any local process. It is static and read-only, so this is fine. The bindings exist only inside the WebView, and the WebView only navigates to the embedded game, which has no external links.
-- No issues with `singleInstance` (mutex + FindWindow + restore only if minimised), the DPI manifest (PerMonitorV2) or start-maximised.
+### P3-4 (comments only, not player-visible): kitchen words left in code comments
+- Examples: `game/js/render.js:57` ("kitchen nearer the thumb"), `render.js:454` ("the higher he flies"), `world.js:9` ("he faces right"), `world.js:48,97,135`, `ui.js:126` ("Sunny Morning"), `weather.js:5`, and `main.js:76` ("the jungle is tiny").
+- **Fix:** rename them when you next touch those files (Rusty is "she"). This is harmless to players.
+
+## app/main.go review (Windows wrapper)
+- **Bindings match:** `rawStoreAll`, `rawStoreSet`, `rawStoreDel`, `rawFullscreen` and `rawQuit` (`app/main.go:276-284`) match exactly what `game/js/storage.js:9-56` (`rawStoreAll/Set/Del`) and `game/js/main.js` (`rawFullscreen` at the `setFullscreen` function, `rawQuit` at `quit()`, `rawStoreSet` for `isApp`) and `ui.js:72` (`rawQuit` shows Quit) use.
+- **Ports:** 48913, 48923, 48933 and 48943, then any free port. Different from the kitchen game's ports, so the two exes do not share a browser-fallback origin.
+- **Names:** `%APPDATA%\RustysAcornWorks\data`, the mutex `Local\RustysAcornWorks.SingleInstance`, the window title and the WebView2 data path are all renamed. `go.mod` is `module rustysacornworks`. `tools/build.sh` writes `dist/RustysAcornWorks.exe`.
+- **Store keys:** `keyRe ^[a-zA-Z0-9_\-]{1,64}$` accepts every key the game writes (`settings`, `volume`, `best_easy|normal|hard`, `img_fox|acorn|wall`, `shape_fox|acorn`). The 12 MB value cap is well above the stored picture sizes (the 1600×1280 wall JPEG is under 1.5 MB).
+- **Minor (P3, optional):**
+  - When WebView2 is missing, the fallback opens the browser on the `127.0.0.1` port, which serves only while the message box is open. That is acceptable, and the message says so.
+  - `singleInstance` finds the window by its title, so it would not find it if the title ever changed. Keep the title constant.
+- Not run: the exe itself (no Windows here).
+
+## Notes
+- The forked `tests/visual` and `tests/sim` were not part of this task and were not checked.
+- `docs/reports/functional.md` replaces the forked kitchen report.

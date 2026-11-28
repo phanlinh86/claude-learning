@@ -22,15 +22,10 @@ const CAP = 300;       // s: five chapters (Hall → Paint → Garden → Dock �
 const REACH_S = 250;   // s: covers Hall, Paint, Garden and most of Dock (gusts in all)
 
 /* ------------------------------------------------------------------ the recommended changes (passed through World `config`) */
-const REC = {
-  easy: {
-    gravity: 850, flapVy: -350, maxFall: 290, tiltVyFull: 300,   // floatier hop: same ≈72 px rise, apex 0.41 s, falls ≈45 % slower
-    hurtTime: 2.5, counterBounceVy: -520,                       // a 1–2 s pause costs one battery, not two or three
-    batteries: 4, maxBatteries: 4, acornsPerBattery: 6,         // more slack and faster refills for little ones
-    scrollSpeed: 140
-  },
-  normal: { gapMin: 180, acornsPerBattery: 25 },                // a casual adult usually reaches the night, rarely day 2
-  hard: { acornsPerBattery: 30 }                                // refills stop out-pacing bumps
+const REC = {   // docs/reports/playtest.md (2026-11-28): key old → new
+  easy: { counterBounceVy: -600, cleanBonus: 20 },   // −520 → −600 (a lapse into the floor bounces back to mid-room); 5 → 20 (reward dodging)
+  normal: { acornsPerBattery: 35 },                   // 25 → 35 (a casual adult reaches chapter 3 ≈ half the time)
+  hard: {}
 };
 /* Optional CODE change (not a config key today), emulated by the harness: on Easy the counter is a free
  * trampoline (it bounces but costs no battery). Shown as tag `code` (Easy only) with the floaty physics and

@@ -18,7 +18,7 @@ canvas#game{display:block;background:#2d968f;touch-action:none;cursor:pointer}
 
 /* ---------- screens ---------- */
 .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;animation:fadeIn .25s ease}
-.screen.dim{background:rgba(16,50,30,.42)}
+.screen.dim{background:rgba(18,58,64,.45)}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes pop{0%{transform:scale(.85);opacity:0}70%{transform:scale(1.03)}100%{transform:scale(1);opacity:1}}
 
@@ -181,7 +181,7 @@ canvas#game{background:#2d968f}
 .panel h2{color:#e0662a}
 .panel.wide{width:calc(var(--u)*80)}
 .action-btn{position:absolute;z-index:4;width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;border:calc(var(--u)*.5) solid #fff;
-  background:conic-gradient(rgba(255,211,77,.80) var(--charge,100%), rgba(98,67,191,.62) 0);color:#fff;font-size:calc(var(--u)*5);font-family:var(--font);box-shadow:0 calc(var(--u)*.5) calc(var(--u)*1.2) rgba(0,0,0,.3);
+  background:conic-gradient(rgba(255,211,77,.80) var(--charge,100%), rgba(29,103,99,.62) 0);color:#fff;font-size:calc(var(--u)*5);font-family:var(--font);box-shadow:0 calc(var(--u)*.5) calc(var(--u)*1.2) rgba(0,0,0,.3);
   touch-action:none;transition:opacity .2s;display:flex;align-items:center;justify-content:center;padding:0}
 .action-btn:active{transform:scale(.94)}
 .action-btn img{width:62%;height:62%;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
@@ -266,7 +266,7 @@ body.touch .btn:focus-visible,body.touch .btn:focus{outline:none}
 
 /* QA fixes (docs/reports/visual_qa.md) */
 @media (max-height:430px){.slot .btns{gap:4px}.slot .btn{padding-left:6px!important;padding-right:6px!important;font-size:13px!important;min-width:0}}
-.icon-btn{background:rgba(30,45,70,.62)!important}
+.icon-btn{background:rgba(29,103,99,.72)!important}
 .icon-btn svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
 #scrCustom:not(.hidden) ~ #toast{bottom:auto!important;top:calc(env(safe-area-inset-top,0px) + 12px)}
 .btn-small{font-size:max(15px, calc(var(--u)*1.8))}
@@ -274,9 +274,9 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 .slot .tag,.slot .shape button{font-size:max(11px, 1em)}
 
 /* ---------- additions ---------- */
-.logo{-webkit-text-stroke-color:#1f4a2e;text-shadow:0 calc(var(--u)*.7) 0 #1f4a2e, 0 calc(var(--u)*1.2) calc(var(--u)*1.4) rgba(0,0,0,.35)}
+.logo{-webkit-text-stroke-color:#1d5a63;text-shadow:0 calc(var(--u)*.7) 0 #1d5a63, 0 calc(var(--u)*1.2) calc(var(--u)*1.4) rgba(0,0,0,.35)}
 .tagline,.best-line{text-shadow:0 2px 0 #1d6763,0 0 calc(var(--u)*.6) #1d6763}
-.best-line{background:rgba(25,70,40,.6)}
+.best-line{background:rgba(20,78,86,.65)}
 .how-ico img{width:calc(var(--u)*3.4)} .how-ico{flex:0 0 calc(var(--u)*8);overflow:hidden} .how-ico img:only-child{width:calc(var(--u)*7)}
 @media (orientation:portrait){   }
 
@@ -295,13 +295,16 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
   #scrSettings .panel h2{margin-bottom:4px;font-size:calc(var(--u)*3.4)}
   #scrSettings .settings{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}
   #scrSettings .set{padding:4px 12px;min-height:40px}
-  #scrSettings   #scrSettings .menu{margin-top:6px}
+  #scrSettings .menu{margin-top:6px}
+  #scrSettings .set-volume{grid-column:1/-1}
+  #scrSettings .settings{gap:4px}
+  #scrSettings .set{min-height:38px}
   #scrSettings .menu .btn{min-height:44px;padding-top:0;padding-bottom:0}
 }
 /* P3-7 portrait title: tagline off the screen edges, window shows above the logo, demo calmer */
 .tagline{padding:0 16px}
 @media (orientation:portrait){
-  #scrTitle{background:rgba(40,30,70,.25)}
+  #scrTitle{background:rgba(18,58,64,.25)}
   #scrTitle .title-wrap{margin-top:8vh}
 }
 /* P3-8 Change Pictures tag on one line on phones */
@@ -350,7 +353,7 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 .how-ico{margin-right:calc(var(--u)*.6)}
 
 /* rotate-to-landscape card (phones held upright) */
-#rotate{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(16,50,30,.86);color:#fff;text-align:center;font-family:var(--font)}
+#rotate{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(18,58,64,.92);color:#fff;text-align:center;font-family:var(--font)}
 #rotate .box{max-width:80vw}
 #rotate .phone{width:64px;height:110px;border:6px solid #fff;border-radius:14px;margin:0 auto 24px;animation:rot 2.2s ease-in-out infinite}
 @keyframes rot{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
@@ -358,8 +361,8 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 #rotate .btn{font-size:18px;min-width:0}
 
 /* ---------- inherited title/tagline fixes ---------- */
-#scrTitle{background:radial-gradient(ellipse 62% 48% at 50% 38%,rgba(20,50,30,.42),rgba(20,50,30,.2) 65%,rgba(20,50,30,0) 100%)}
-.tagline{display:inline-block;background:rgba(25,70,40,.6);border-radius:99px;padding:.25em .9em}
+#scrTitle{background:radial-gradient(ellipse 62% 48% at 50% 38%,rgba(18,58,64,.40),rgba(18,58,64,.18) 65%,rgba(18,58,64,0) 100%)}
+.tagline{display:inline-block;background:rgba(20,78,86,.65);border-radius:99px;padding:.25em .9em}
 .how-ico{flex:0 0 calc(var(--u)*10);overflow:visible;gap:calc(var(--u)*.4)}
 .how-ico img{width:calc(var(--u)*4.4)!important;height:auto}
 #hud{transition:opacity .25s}
