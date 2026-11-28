@@ -1,16 +1,16 @@
 /* RAW.Audio — every sound is synthesized with WebAudio (no audio files, nothing to license).
  * SFX: a propeller "fwip" per puff, a acorn chime that climbs the scale as the run grows, a soft "bonk-boing" bump,
- * a charge-up arpeggio for a battery, a steam hiss, a wind whoosh; a cozy kitchen groove per weather level
+ * a charge-up arpeggio for a battery, an air-vent hiss, a fan ding + wind whoosh; a toy-factory groove per storybook chapter
  * (music box over a soft pad; rain plinks, breezy whistles, a 6/8 lullaby with bells at night). Unlocks on the first gesture (iOS). */
 (function (RAW) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
   // per weather level: root (MIDI), bar chords (semitones), tempo (beats/min), beats per bar, lead wave, extras
   const ZONE_MUSIC = [
-    { root: 67, prog: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], bpm: 100, beats: 4, lead: 'triangle', plink: true, whistle: true },  // Sunny Morning: bright, G
-    { root: 65, prog: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], bpm: 92, beats: 4, lead: 'sine', plink: true },                  // Rainy Noon: soft plinks, F
-    { root: 69, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -1, 2]], bpm: 108, beats: 4, lead: 'triangle', bounce: true, whistle: true }, // Windy Sunset: breezy, A minor
-    { root: 62, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 84, beats: 6, lead: 'sine', bell: true }                       // Snowy Night: 6/8 lullaby with bells, D
+    { root: 67, prog: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], bpm: 100, beats: 4, lead: 'triangle', plink: true, whistle: true },  // Sorting Hall: bright, G
+    { root: 65, prog: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], bpm: 92, beats: 4, lead: 'sine', plink: true },                  // Paint Shop: soft plinks, F
+    { root: 69, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -1, 2]], bpm: 108, beats: 4, lead: 'triangle', bounce: true, whistle: true }, // Gear Garden: breezy, A minor
+    { root: 62, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 84, beats: 6, lead: 'sine', bell: true }                       // Moonlit Dock: 6/8 lullaby with bells, D
   ];
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
@@ -118,7 +118,7 @@
         case 'battery': [0, 4, 7, 12, 16].forEach((s, i) => T(NOTE(72 + s), 0.14, { type: 'square', vol: 0.04, at: i * 0.06 })); break;   // charge-up
         case 'low': [0, 1].forEach(i => T(NOTE(81), 0.08, { type: 'sine', vol: 0.07, at: i * 0.18 })); break;
         case 'steam': this.noise(0.5, { vol: 0.04, freq: 4000, q: 0.6, slideTo: 2500 }); break;   // vent hiss
-        case 'gustWarn': this.noise(0.9, { vol: 0.05, freq: 500, slideTo: 1400, q: 0.7 }); break;
+        case 'gustWarn': [0, 1, 2].forEach(i => T(NOTE(i % 2 ? 79 : 84), 0.12, { type: 'triangle', vol: 0.08, at: i * 0.22 })); this.noise(0.9, { vol: 0.04, freq: 500, slideTo: 1400, q: 0.7, at: 0.5 }); break;   // robot "ding-dong-ding", then the fans spin up
         case 'gust': this.noise(1.6, { vol: 0.06, freq: 700, slideTo: 380, q: 0.5 }); break;
         case 'level': this.noise(0.45, { vol: 0.05, freq: 2500, slideTo: 900, q: 0.6 }); [0, 7, 12].forEach((s, i) => T(NOTE(79 + s), 0.3, { type: 'sine', vol: 0.1, at: 0.2 + i * 0.12 })); break;
         case 'down': T(NOTE(76), 0.9, { type: 'sine', vol: 0.12, slideTo: NOTE(52), attack: 0.02 }); T(NOTE(64), 0.6, { type: 'triangle', vol: 0.05, at: 0.2, slideTo: NOTE(48) }); break;   // power down
@@ -129,7 +129,7 @@
 
     // ---------- music ----------
     setLevel(zone, loop) { this.zone = ((zone || 0) % 4 + 4) % 4; this.loop = loop || 0; },
-    _waveBed() {   // kitchen hum / weather outside: soft low noise that swells and ebbs (music bus)
+    _waveBed() {   // factory hum / weather outside: soft low noise that swells and ebbs (music bus)
       const c = this.ctx; if (!c || this._waves) return;
       const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 0.4;

@@ -1,5 +1,3 @@
-/* RAW.Assets — loads the default SVG art (Zippy's Jungle Boop), player-chosen pictures, and caches pre-rasterized sprites.
- * Sprites are rasterized once at (logical size × render scale) so drawing stays fast and crisp. */
 /* RAW.Assets — loads the default SVG art (Rusty's Acorn Works), player-chosen pictures, and caches pre-rasterized sprites.
  * Sprites are rasterized once at (logical size × render scale) so drawing stays fast and crisp. */
 (function (RAW) {
@@ -8,10 +6,11 @@
   const D = 'assets/default/';
   const files = { icon: D + 'icon.svg', battery_full: D + 'battery_full.svg', battery_empty: D + 'battery_empty.svg', vent: D + 'vent.svg' };
   ['0', '1', '2', 'hurt', 'sleep'].forEach(f => { files['fox_' + f] = D + 'fox_' + f + '.svg'; });
+  ['0', '1'].forEach(f => { files['robot_' + f] = D + 'robot_' + f + '.svg'; });
   ['round', 'long', 'twin'].forEach(f => { files['acorn_' + f] = D + 'acorn_' + f + '.svg'; });
   ['claw', 'magnet', 'bucket'].forEach(f => { files['hang_' + f] = D + 'hang_' + f + '.svg'; });
   ['crate', 'gear', 'can', 'box'].forEach(f => { files['stack_' + f] = D + 'stack_' + f + '.svg'; });
-  ['wall', 'counter', 'curtain', 'frost'].forEach(f => { files['room_' + f] = D + 'room/' + f + '.svg'; });
+  ['wall', 'counter', 'curtain', 'frost', 'fan'].forEach(f => { files['room_' + f] = D + 'room/' + f + '.svg'; });
   ['dust', 'raindrop', 'snowflake', 'steam', 'wind', 'sparkle', 'bit', 'outside_acorn'].forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
   ZONES.forEach(z => { files['outside_' + z] = D + 'levels/' + z + '/outside.svg'; });
   const SEASONS = ZONES;
@@ -19,7 +18,7 @@
   const SLOTS = [
     { id: 'fox', name: 'Rusty', kind: 'char' },
     { id: 'acorn', name: 'Acorns', kind: 'char' },
-    { id: 'wall', name: 'Kitchen wall', kind: 'bg' }
+    { id: 'wall', name: 'Factory wall', kind: 'bg' }
   ];
 
   function loadImage(src) {

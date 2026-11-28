@@ -1,6 +1,6 @@
 /* RAW.Renderer — draws Rusty's Acorn Works on a canvas.
  * The 960×540 logical stage is fitted with "contain"; the letterbox is filled by drawing the tileable
- * kitchen layers wider, so obstacles can be seen sliding in on wide phones.
+ * factory layers wider, so obstacles can be seen sliding in on wide phones.
  * Order: outside → outside particles → wall (transparent windows) → curtains/frost → room particles → rail
  *        → hangers → stacks/vents → acorns → Rusty → counter → darkness + lamp → tint → front particles
  *        → juice → HUD → banner.  Rendering is interpolated between fixed simulation steps (w.alpha). */
@@ -9,14 +9,17 @@
   const LW = 960, LH = 540, COUNTER_Y = 470, RAIL_Y = 40;
   const TAU = Math.PI * 2;
   const ZONE_INFO = [
-    { key: 'hall', name: 'Sunny Morning', tint: '#ffe3a3', tintA: 0.06, banner: '#f2b33d', wall: '#e8d7a2' },
-    { key: 'paint', name: 'Rainy Noon', tint: '#8a9bb0', tintA: 0.14, banner: '#5c8db8', wall: '#e8d7a2' },
-    { key: 'garden', name: 'Windy Sunset', tint: '#ff9a5c', tintA: 0.18, banner: '#e8704a', wall: '#e8d7a2' },
-    { key: 'dock', name: 'Snowy Night', tint: '#3a4e8c', tintA: 0.22, banner: '#6f7fd6', wall: '#e8d7a2' }
+    { key: 'hall', name: 'The Sorting Hall', tint: '#ffe8b0', tintA: 0.06, banner: '#e9b632', wall: '#e4efe2' },
+    { key: 'paint', name: 'The Paint Shop', tint: '#8fa4ba', tintA: 0.12, banner: '#4f9fd0', wall: '#e4efe2' },
+    { key: 'garden', name: 'The Gear Garden', tint: '#f2a2b2', tintA: 0.15, banner: '#b86fb0', wall: '#e4efe2' },
+    { key: 'dock', name: 'The Moonlit Dock', tint: '#3a4e8c', tintA: 0.22, banner: '#6f7fd6', wall: '#e4efe2' }
   ];
-  // windows in room/wall.svg (1200 wide tile): curtain pivots and opening corners
-  const CURTAINS = [98, 502, 698, 1102];
-  const OPENINGS = [[110, 490], [710, 1090]], WIN_Y0 = 120, WIN_Y1 = 390;
+  // room/wall.svg (1200 wide tile): pennant pivots, window openings, fan housings + warning lamps
+  const CURTAINS = [288, 612, 888, 1212];
+  const OPENINGS = [[300, 600], [900, 1200]], WIN_Y0 = 120, WIN_Y1 = 390;
+  const FANS = [150, 750], FAN_Y = 300, LAMP_Y = 228;
+  const DIR_ANG = { up: 0, fwd: Math.PI / 2, down: Math.PI, back: -Math.PI / 2 };   // arrow rotation (arrow drawn pointing up)
+  const PAGE_T = 1.5;   // s, storybook page turn between chapters
   const PART_AR = { raindrop: 3, wind: 16 / 120 };   // height / width for non-square particles
   const PAR = { outside: 0.08, wall: 0.35, counter: 1 };
 
@@ -74,7 +77,10 @@
       else this.vis = { cur: zone, prev: this.vis.cur, k: 0 };
       this.prewarm(zone); this.prewarm((zone + 1) % 4);
     }
-    showBanner(zone) { this.banner = { text: ZONE_INFO[mod(zone, 4)].name, t: 0, zone: mod(zone, 4), sub: (this.world && this.world.loop > 0) ? 'Day ' + (this.world.loop + 1) : '' }; }
+    showBanner(zone) {
+      const z = mod(zone, 4), loop = this.world ? this.world.loop || 0 : 0;
+      this.banner = { text: ZONE_INFO[z].name, t: 0, zone: z, sub: 'Chapter ' + (z + 1) + (loop > 0 ? ' · Round ' + (loop + 1) : '') };
+    }
 
     /* Background layers rasterized pixel-exact at the current scale, in idle time where possible. */
     _layer(key, w, h) {
@@ -146,7 +152,7 @@
       this.t += dt;
       const w = this.world, wx = this.weather;
       if (wx && w) wx.update(dt, w.scrollSpeed);
-      if (this.vis.k < 1) { this.vis.k = Math.min(1, this.vis.k + dt / 1.5); if (this.vis.k >= 1) this.vis.prev = -1; }
+      if (this.vis.k < 1) { this.vis.k = Math.min(1, this.vis.k + dt / PAGE_T); if (this.vis.k >= 1) this.vis.prev = -1; }
       for (const a of [this.texts, this.rings, this.flyers]) { for (let i = a.length - 1; i >= 0; i--) { a[i].t += dt; if (a[i].t >= a[i].life) a.splice(i, 1); } }
       this.shake = Math.max(0, this.shake - dt); this.flash = Math.max(0, this.flash - dt);
       if (this.banner) { this.banner.t += dt; if (this.banner.t > 2.4) this.banner = null; }
@@ -188,17 +194,12 @@
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.fillStyle = zi.wall; g.fillRect(0, 0, this.c.width, this.c.height);
 
-      // 1. outside (crossfade between zones) + outside particles
+      // 1. outside + outside particles, 2. wall with transparent windows, fans and pennants.
+      //    Between chapters the old chapter is a storybook page that turns away (right → left), revealing the new one.
       const cw = this._customWall();
       if (!cw) {
-        if (vis.prev >= 0) this._tile('outside_' + ZONE_INFO[vis.prev].key, 960, 540, scroll * PAR.outside, 0);
-        this._tile('outside_' + zi.key, 960, 540, scroll * PAR.outside, 0, vis.prev >= 0 ? vis.k : null);
-        this._logical();
-        this._particles('outside');
-        // 2. wall with transparent windows
-        this._tile('room_wall', 1200, 540, scroll * PAR.wall, 0);
-        this._logical();
-        this._windowDecor(scroll * PAR.wall);
+        this._scenery(z, scroll, true);
+        if (vis.prev >= 0 && vis.k < 1) this._pageTurn(vis.prev, scroll, vis.k);
       } else {
         this._tileC(cw, cw.tw, scroll * PAR.wall, 0);
         this._logical();
@@ -253,6 +254,54 @@
       if (this.flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(255,120,100,' + (this.flash / 0.18 * 0.16).toFixed(3) + ')'; g.fillRect(0, 0, this.c.width, this.c.height); }
     }
 
+    _scenery(zone, scroll, parts) {
+      this._tile('outside_' + ZONE_INFO[zone].key, 960, 540, scroll * PAR.outside, 0);
+      this._logical();
+      if (parts) this._particles('outside');
+      this._tile('room_wall', 1200, 540, scroll * PAR.wall, 0);
+      this._logical();
+      this._windowDecor(scroll * PAR.wall, zone);
+      this._robots(scroll);
+    }
+    /* The old chapter stays on the left of a curling page edge that sweeps right → left (eased). */
+    _pageTurn(prev, scroll, k) {
+      const g = this.g, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const L = -this.ox, Rr = LW + this.ox, edge = Rr - e * (Rr - L + 160);
+      if (edge <= L - 150) return;
+      const curl = 30 + 90 * Math.sin(Math.PI * Math.min(1, k * 1.1));   // width of the lifted page's back
+      g.save();
+      g.beginPath(); g.rect(L - 10, -this.oy - 10, edge - L + 10, this.VH + 20); g.clip();
+      this._scenery(prev, scroll, false);
+      this._logical();
+      const pv = ZONE_INFO[prev]; g.globalAlpha = pv.tintA; g.fillStyle = pv.tint; g.fillRect(L - 10, -this.oy - 10, edge - L + 20, this.VH + 20); g.globalAlpha = 1;
+      g.restore();
+      this._logical();
+      const top = -this.oy - 10, H = this.VH + 20;
+      // shadow cast on the new page, right of the edge
+      let gr = g.createLinearGradient(edge, 0, edge + 70, 0);
+      gr.addColorStop(0, 'rgba(40,50,60,.32)'); gr.addColorStop(1, 'rgba(40,50,60,0)');
+      g.fillStyle = gr; g.fillRect(edge, top, 70, H);
+      // the back of the lifted page: cream paper, shaded toward the fold
+      gr = g.createLinearGradient(edge - curl, 0, edge, 0);
+      gr.addColorStop(0, '#fff8e8'); gr.addColorStop(0.7, '#f3e6c8'); gr.addColorStop(1, '#d9c7a0');
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(edge, top); g.quadraticCurveTo(edge - curl * 1.15, top + H * 0.5, edge, top + H); g.lineTo(edge - curl, top + H); g.quadraticCurveTo(edge - curl * 0.7, top + H * 0.5, edge - curl, top); g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(150,120,80,.45)'; g.lineWidth = 2; g.stroke();
+    }
+    /* Little sorting robots wave from the back of the factory floor (decor, no collisions). */
+    _robots(scroll) {
+      const g = this.g, par = 0.55, span = 760, s = scroll * par;
+      let start = -mod(s, span) + 120;
+      while (start > -this.ox) start -= span;
+      for (let x = start; x < LW + this.ox + 60; x += span) {
+        const n = Math.round((x + s) / span), fr = Math.floor(this.t * 2 + n) % 2;
+        g.save(); g.translate(x, COUNTER_Y + 2); g.scale(0.62, 0.62);
+        this._draw('robot_' + fr, -45, -110, 90, 110);
+        g.restore();
+      }
+    }
+
     _particles(layer) {
       const wx = this.weather; if (!wx) return;
       const g = this.g, base = g.globalAlpha;
@@ -262,19 +311,21 @@
         const s = RAW.Assets.sprite('p_' + p.sprite, p.sprite === 'wind' ? 120 : p.sprite === 'raindrop' ? 10 : 32, p.sprite === 'wind' ? 16 : p.sprite === 'raindrop' ? 30 : 32);
         if (!s) continue;
         g.globalAlpha = Math.min(1, p.alpha) * base;
-        if (p.rot || p.flipX) {
-          g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); if (p.flipX) g.scale(-1, 1);
+        if (p.rot || (p.flipX != null && p.flipX !== 1)) {
+          g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); if (p.flipX != null && p.flipX !== 1) g.scale(p.flipX || 1, 1);
           g.drawImage(s, -w / 2, -h / 2, w, h); g.restore();
         } else g.drawImage(s, p.x - w / 2, p.y - h / 2, w, h);
       }
       g.globalAlpha = base;
     }
 
-    /* Curtains at every window edge (sway in the wind) and frost corners at night. */
-    _windowDecor(s) {
-      const g = this.g, w = this.world, vis = this.vis;
-      const k = w.wind ? (w.wind.k || 0) : 0, dir = w.wind && w.wind.dir === 'up' ? -1 : 1;
-      const frostA = (vis.cur === 3 ? (vis.prev >= 0 ? vis.k : 1) : 0) + (vis.prev === 3 ? 1 - vis.k : 0);
+    /* Fans in their housings (spin with the wind, lamps blink before a change), pennants at every window edge
+     * (sway with the wind) and frost corners on the dock windows. */
+    _windowDecor(s, zone) {
+      const g = this.g, w = this.world, wd = w.wind || {};
+      const k = wd.k || 0, sx = wd.sx != null ? wd.sx : (wd.dir === 'back' ? -1 : wd.dir === 'fwd' ? 1 : 0);
+      const frostA = zone === 3 ? 1 : 0;
+      const ph = (wd.fanPh || 0) * TAU, warn = wd.phase === 'warn', gust = wd.phase === 'gust';
       let start = -mod(s, 1200);
       while (start > -this.ox) start -= 1200;
       for (let base = start; base < LW + this.ox; base += 1200) {
@@ -288,12 +339,24 @@
           }
           g.globalAlpha = 1;
         }
+        FANS.forEach((fx, i) => {
+          const x = base + fx; if (x < -this.ox - 80 || x > LW + this.ox + 80) return;
+          g.save(); g.translate(x, FAN_Y); g.rotate(ph + i * 0.6); this._draw('room_fan', -54, -54, 108, 108); g.restore();
+          // warning lamp: blinks amber before the wind changes, glows mint while it blows
+          const on = warn ? (Math.floor(this.t * 6) % 2 === 0) : gust;
+          if (on) {
+            const col = warn ? '255,184,40' : '120,235,190';
+            const gr = g.createRadialGradient(x, LAMP_Y, 0, x, LAMP_Y, 30);
+            gr.addColorStop(0, 'rgba(' + col + ',.9)'); gr.addColorStop(0.35, 'rgba(' + col + ',.55)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
+            g.fillStyle = gr; g.beginPath(); g.arc(x, LAMP_Y, 30, 0, TAU); g.fill();
+            g.fillStyle = 'rgb(' + col + ')'; g.beginPath(); g.arc(x, LAMP_Y, 8, 0, TAU); g.fill();
+          }
+        });
         CURTAINS.forEach((cx, i) => {
           const x = base + cx; if (x < -this.ox - 140 || x > LW + this.ox + 140) return;
-          const right = i % 2 === 1;
-          const sway = Math.sin(this.t * (1.3 + i * 0.17) + i) * (0.015 + k * 0.12) + k * 0.08 * (right ? -1 : 1) * 0.5;
-          g.save(); g.translate(x, 98); g.rotate(sway); if (right) g.scale(-1, 1);
-          this._draw('room_curtain', -60 + 34, 0, 120, 300 * (1 - k * 0.04));   // gathered toward the frame edge
+          const sway = Math.sin(this.t * (1.3 + i * 0.17) + i) * (0.02 + k * 0.1) - sx * k * 0.35 + (wd.sy || 0) * 0 ;
+          g.save(); g.translate(x, 98); g.rotate(sway);
+          this._draw('room_curtain', -60, 0, 120, 300 * (1 - (wd.dir === 'up' ? k * 0.12 : 0)));
           g.restore();
         });
       }
@@ -306,9 +369,8 @@
       // plain wallpaper (same 60 px stripe + sprig pattern as room/wall.svg), scrolling with the wall
       if (!this._paper) {
         const c = document.createElement('canvas'); c.width = c.height = 60; const q = c.getContext('2d');
-        q.fillStyle = '#e8d7a2'; q.fillRect(0, 0, 60, 60); q.fillStyle = '#e1cd92'; q.fillRect(0, 0, 18, 60);
-        q.fillStyle = '#b9c08e'; q.fill(new Path2D('M39 14 q3 -6 0 -10 q-3 4 0 10z M39 14 q6 -2 8 -7 q-6 0 -8 7z M39 14 q-6 -2 -8 -7 q6 0 8 7z'));
-        q.fillStyle = '#d9b98a'; q.beginPath(); q.arc(39, 46, 2.2, 0, TAU); q.arc(9, 30, 1.6, 0, TAU); q.fill();
+        q.fillStyle = '#e4efe2'; q.fillRect(0, 0, 60, 60); q.fillStyle = '#d3e3d4'; q.fillRect(0, 0, 3, 60); q.fillRect(0, 0, 60, 3);
+        q.fillStyle = '#a9bdb0'; q.beginPath(); q.arc(10, 10, 2.2, 0, TAU); q.arc(50, 10, 2.2, 0, TAU); q.arc(10, 50, 2.2, 0, TAU); q.arc(50, 50, 2.2, 0, TAU); q.fill();
         this._paper = c;
       }
       const g = this.g, pat = g.createPattern(this._paper, 'repeat');
@@ -316,7 +378,7 @@
       g.save(); g.translate(-mod(s, 60), 0);
       g.fillStyle = pat; g.fillRect(-this.ox - 60, -this.oy - 2, this.VW + 120, this.oy + 2);
       g.restore();
-      g.fillStyle = '#7a4222'; g.fillRect(-this.ox, -4, this.VW, 6);   // crown moulding
+      g.fillStyle = '#56646f'; g.fillRect(-this.ox, -4, this.VW, 6);   // steel beam edge
     }
     _bandBottom(s) {
       const L = this._layer('room_counter', 600, 70); if (!L) return;
@@ -327,14 +389,14 @@
       for (let Y = y0; Y < this.c.height; Y += sh)
         for (let X = Math.round((start + this.ox) * p); X < this.c.width; X += L.width) g.drawImage(L, 0, sy, L.width, sh, X, Y, L.width, sh);
       const gr = g.createLinearGradient(0, y0, 0, y0 + 120 * p);
-      gr.addColorStop(0, 'rgba(79,102,68,0)'); gr.addColorStop(1, 'rgba(79,102,68,.85)');
+      gr.addColorStop(0, 'rgba(51,62,71,0)'); gr.addColorStop(1, 'rgba(51,62,71,.85)');
       g.fillStyle = gr; g.fillRect(0, y0, this.c.width, this.c.height - y0);
     }
     _rail() {
       const g = this.g, x0 = -this.ox - 10, x1 = LW + this.ox + 10;
-      g.fillStyle = '#7a4222'; g.fillRect(x0, 34, x1 - x0, 12);
-      g.fillStyle = '#d98a5a'; g.fillRect(x0, 36, x1 - x0, 8);
-      g.fillStyle = '#f6c9a0'; g.fillRect(x0, 37, x1 - x0, 2);
+      g.fillStyle = '#333e47'; g.fillRect(x0, 34, x1 - x0, 12);
+      g.fillStyle = '#5d6c78'; g.fillRect(x0, 36, x1 - x0, 8);
+      g.fillStyle = '#a9b7c1'; g.fillRect(x0, 37, x1 - x0, 2);
     }
 
     _hanger(o, x, a, only) {
@@ -363,7 +425,7 @@
       const g = this.g;
       if (only) { for (const p of o.pieces) this._draw('stack_' + p.sprite, x + (p.dx || 0) - p.w / 2, p.y - p.h, p.w, p.h); return; }
       // contact shadow on the counter
-      g.fillStyle = 'rgba(60,40,20,.18)'; g.beginPath(); g.ellipse(x, COUNTER_Y + 3, o.halfW * 0.9, 6, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(20,30,40,.22)'; g.beginPath(); g.ellipse(x, COUNTER_Y + 3, o.halfW * 0.9, 6, 0, 0, TAU); g.fill();
       for (const p of o.pieces) this._draw('stack_' + p.sprite, x + (p.dx || 0) - p.w / 2, p.y - p.h, p.w, p.h);
     }
     _vent(o, x, only) {
@@ -410,7 +472,7 @@
       g.restore(); g.globalAlpha = 1;
     }
 
-    /* Night: a soft dark overlay with a hole where Rusty's nose lamp shines; acorns glow; obstacles get a light rim. */
+    /* Night: a soft dark overlay with a hole where Rusty's headlamp shines; acorns glow; obstacles get a light rim. */
     _night(w, a) {
       const d = w.darkness || 0; if (d < 0.01) return;
       const g = this.g, dk = this.dk, dg = this.dg, s = dk.width / this.VW;
@@ -493,9 +555,12 @@
     _gustArrow(w, a) {
       const gw = this.gustWarn, wd = w.wind; if (!gw || !wd) return;
       if (wd.phase !== 'warn' && wd.phase !== 'gust') return;
-      const g = this.g, up = (wd.dir || gw.dir) === 'up', x = w.fox.x + 110, y = w.fox.y + (up ? -60 : 60);
+      const g = this.g, dir = wd.dir || gw.dir, ang = DIR_ANG[dir] || 0;
+      const fx = lerp(w.fox.prevX != null ? w.fox.prevX : w.fox.x, w.fox.x, a), fy = lerp(w.fox.prevY, w.fox.y, a);
+      const off = { up: [0, -78], down: [0, 78], back: [-92, -46], fwd: [100, -46] }[dir] || [0, -78];
+      const x = fx + off[0] + (dir === 'up' || dir === 'down' ? 96 : 0), y = Math.max(70, Math.min(430, fy + off[1]));
       const al = wd.phase === 'warn' ? 0.5 + 0.5 * Math.sin(this.t * 14) : Math.max(0, 0.7 * (wd.k || 0));
-      g.save(); g.translate(x, y); g.scale(1.6, up ? 1.6 : -1.6);
+      g.save(); g.translate(x, y); g.rotate(ang); g.scale(1.6, 1.6);
       g.globalAlpha = Math.max(0, al);
       g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 6 * this.px;
       g.fillStyle = '#ffffff'; g.strokeStyle = '#1d6763'; g.lineWidth = 3.5; g.lineJoin = 'round';
@@ -532,6 +597,18 @@
       const mx = bx + (w.dayT || 0) * bw;
       g.fillStyle = '#fff'; g.strokeStyle = '#1d6763'; g.lineWidth = 2.5; g.beginPath(); g.arc(mx, by + 4, 7, 0, TAU); g.fill(); g.stroke();
       // acorns until the next battery (only when a battery is missing)
+      // the wind sign under the chapter bar: which way the fans blow next
+      const wd = w.wind;
+      if (wd && (wd.phase === 'warn' || wd.phase === 'gust') && DIR_ANG[wd.dir] != null) {
+        const sx2 = 480, sy2 = by + 40, blink = wd.phase === 'warn' && Math.floor(this.t * 6) % 2 === 1;
+        g.fillStyle = blink ? 'rgba(255,214,90,.95)' : 'rgba(255,247,230,.85)'; g.strokeStyle = '#1a605b'; g.lineWidth = 2.5;
+        g.beginPath(); g.roundRect ? g.roundRect(sx2 - 60, sy2 - 18, 120, 36, 12) : g.rect(sx2 - 60, sy2 - 18, 120, 36); g.fill(); g.stroke();
+        g.save(); g.translate(sx2 - 34, sy2); g.rotate(DIR_ANG[wd.dir]); g.scale(0.62, 0.62);
+        g.fillStyle = '#36aca4'; g.strokeStyle = '#1a605b'; g.lineWidth = 4; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(0, -22); g.lineTo(18, 0); g.lineTo(7, 0); g.lineTo(7, 20); g.lineTo(-7, 20); g.lineTo(-7, 0); g.lineTo(-18, 0); g.closePath(); g.fill(); g.stroke();
+        g.restore();
+        this._text({ up: 'Lift!', down: 'Push!', back: 'Slow!', fwd: 'Whoosh!' }[wd.dir], sx2 + 14, sy2 + 1, 18, '#1a605b', 1, '#fff7e6');
+      }
       if (w.batteries < w.maxBatteries) {
         const per = (w.cfg && w.cfg.acornsPerBattery) || 15, left2 = per - (w.acornCount % per);
         this._text('🔋 in ' + left2 + ' acorns', left + w.maxBatteries * 27 - 4, top + 50, 15, '#2f6e3a', 0.9, '#fff7e6');
@@ -542,13 +619,13 @@
       const col = ZONE_INFO[b.zone].banner, y = 170;
       const sz = Math.round(44 * (0.85 + 0.15 * Math.min(1, k / 0.25)));
       this._text(b.text, 600, y, sz, col, al, '#fffaf0');
-      if (b.sub) this._text(b.sub, 600, y + 40, 24, '#7a4222', al, '#fffaf0');
+      if (b.sub) this._text(b.sub, 600, y - 40, 24, '#3f5a52', al, '#fffaf0');
     }
     _readyPrompt(w) {
       const g = this.g, p = w.fox, bob = Math.sin(this.t * 4) * 6;
       const isTouch = RAW.Game && RAW.Game.isTouch;
       this._text(isTouch ? 'Tap to fly!' : 'Tap, click or Space to fly!', 560, 330 + bob, 34, '#1d6763', 1, '#fffaf0');
-      this._text('Catch the herb acorns, dodge the pots!', 560, 374, 20, '#7a4222', 0.95, '#fffaf0');
+      this._text('Catch the acorns, ride the fan winds!', 560, 374, 20, '#3f5a52', 0.95, '#fffaf0');
       // a little tapping hand: a circle pulse
       const k = (this.t % 1);
       g.strokeStyle = 'rgba(29,103,99,' + (1 - k).toFixed(3) + ')'; g.lineWidth = 4;

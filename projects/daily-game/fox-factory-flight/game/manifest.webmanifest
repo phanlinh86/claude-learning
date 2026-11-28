@@ -1,7 +1,7 @@
 {
   "name": "Rusty's Acorn Works",
-  "short_name": "Kitchen Flight",
-  "description": "Fly Rusty the robot fox through Grandma's kitchen!",
+  "short_name": "Acorn Works",
+  "description": "Fly Rusty the fox through the friendly robots' acorn factory!",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

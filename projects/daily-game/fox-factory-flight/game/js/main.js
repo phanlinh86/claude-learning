@@ -132,7 +132,7 @@
       RAW.UI.showGameOver({
         score: w.score, best: (this.botMode || this.runTainted) ? prev : Math.max(prev, w.score), newBest: newBest && w.score > 0,
         acorns: w.acornCount || 0, passed: w.passed || 0, bumps: s.bumps || 0, clean: s.cleanLevels || 0, time: this.runT || 0,
-        reached: names[(w.zone || 0) % 4] + ((w.loop || 0) > 0 ? ' (day ' + (w.loop + 1) + ')' : '')
+        reached: names[(w.zone || 0) % 4] + ((w.loop || 0) > 0 ? ' (round ' + (w.loop + 1) + ')' : '')
       });
       if (newBest && w.score > 0) RAW.Audio.play('best');
       const st = this.stats;
