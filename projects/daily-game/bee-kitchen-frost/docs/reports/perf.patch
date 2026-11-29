@@ -1,0 +1,53 @@
+--- a/projects/daily-game/bee-kitchen-frost/game/js/render.js
++++ b/projects/daily-game/bee-kitchen-frost/game/js/render.js
+@@ -153,7 +153,8 @@
+       zone = mod(zone, 4);
+       const key = SEASON_INFO[zone].key, jobs = this._warmJobs || (this._warmJobs = []);
+       const add = (id, fn) => { if (!jobs.some(j => j.id === id)) jobs.push({ id, fn }); };
+-      add('ground_' + key, () => this._force(this._ground(zone)));
++      if (BKF.Assets.custom.ground) add('ground_' + key, () => this._force(this._ground(zone)));
++      else add('ground_' + key, this._groundStrip(zone));   // the full-screen SVG in 4 bands: no single long task
+       add('sea', () => this._force(this._layer('sea', 240, 240)));
+       add('props_' + key, () => {
+         const A = BKF.Assets, list = [[zone >= 2 ? 'maker_frost' : 'maker', 216, 180]];
+@@ -172,6 +173,28 @@
+       add('parts_' + key, () => BKF.Assets.warm(ps.concat(['smoke', 'dust', 'ripple', 'sparkle', 'spark', 'droplet']).map(p => ['p_' + p].concat(partBox(p, 0)))));
+       this._pumpWarm();
+     }
++    /* One idle job that rasterizes the zone's ground layer one horizontal band per call (clip + whole-SVG draw;
++     * Skia only rasterizes inside the clip) and re-queues itself until the layer is complete. A 960×540 ground at
++     * a 1920×1080 backing store was one 80–150 ms task at 4× CPU; a band is ≤ ~38 ms. The layer only enters the
++     * cache when all bands are drawn, so a frame never shows a half-drawn ground (it falls back to _ground()). */
++    _groundStrip(zone) {
++      const key = 'ground_' + SEASON_INFO[zone].key, N = 4;
++      let job = null;
++      const step = () => {
++        const ck = key + '@' + this.px.toFixed(4), src = BKF.Assets.img[key];
++        if (this._bgCache[ck] || !src) { job = null; return; }
++        if (!job || job.ck !== ck) {   // first band, or the scale changed since the last band: start over
++          const c = document.createElement('canvas'); c.width = Math.round(LW * this.px); c.height = Math.round(LH * this.px);
++          job = { ck, c, g: c.getContext('2d'), next: 0 };
++        }
++        const W = job.c.width, H = job.c.height, y0 = Math.floor(H * job.next / N), y1 = Math.floor(H * (job.next + 1) / N), g = job.g;
++        g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip(); g.drawImage(src, 0, 0, W, H); g.restore();
++        try { g.getImageData(0, y0, 1, 1); } catch (e) { /* ignore */ }
++        if (++job.next >= N) { this._bgCache[ck] = job.c; job = null; }
++        else this._warmJobs.unshift({ id: key, fn: step });   // next band in the next idle slot
++      };
++      return step;
++    }
+     _pumpWarm() {
+       if (!this._warmJobs || !this._warmJobs.length) { if (!this._warmT) this._bgStale = null; return; }   // all new layers ready
+       if (this._warmT) return;
+@@ -487,8 +510,9 @@
+       const grow = t < 0.35 ? 0.4 + 0.6 * Math.sin(t / 0.35 * Math.PI / 2) : 1;
+       const wob = t < 1.2 ? Math.sin(t * 22) * 0.09 * (1 - t / 1.2) : Math.sin(this.t * 3) * 0.02;
+       const sw = 92 * grow * (1 + wob), sh = 92 * grow * (1 - wob);
+-      g.save(); g.globalAlpha = 0.95; g.translate(x, y); g.rotate(Math.sin(this.t * 0.8) * 0.15);
+-      if (!this._draw('shield', -sw / 2, -sh / 2, sw, sh)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, sw / 2, sh / 2, 0, 0, TAU); g.stroke(); }
++      // one 92 px raster (prewarmed), squashed by the transform: a size per frame was a new SVG raster per frame
++      g.save(); g.globalAlpha = 0.95; g.translate(x, y); g.rotate(Math.sin(this.t * 0.8) * 0.15); g.scale(sw / 92, sh / 92);
++      if (!this._draw('shield', -46, -46, 92, 92)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, 46, 46, 0, 0, TAU); g.stroke(); }
+       g.restore();
+     }
+ 

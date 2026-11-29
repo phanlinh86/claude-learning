@@ -1,0 +1,20 @@
+
+=== 2026-11-29T12:13:34.861Z n=40
+shipped       
+   kid4/easy: co 100% loop 98% t 62s blk/m 0.81 p/m 0.60
+   adult/normal: co 98% loop 73% t 44s blk/m 2.01 p/m 1.30
+   adult/hard: co 93% loop 5% t 44s blk/m 2.56 p/m 2.28
+   bot0.8/normal: co 100% loop 100% t 44s blk/m 2.15 p/m 0.37
+   bot1/normal: co 100% loop 100% t 44s blk/m 1.20 p/m 0.10
+goal+2        
+   kid4/easy: co 100% loop 98% t 62s blk/m 0.81 p/m 0.60
+   adult/normal: co 98% loop 65% t 48s blk/m 1.87 p/m 1.29
+   adult/hard: co 93% loop 0% t 47s blk/m 2.44 p/m 2.25
+   bot0.8/normal: co 100% loop 100% t 47s blk/m 2.04 p/m 0.36
+   bot1/normal: co 100% loop 100% t 48s blk/m 1.23 p/m 0.13
+goal+2 jel-2  
+   kid4/easy: co 100% loop 98% t 62s blk/m 0.81 p/m 0.60
+   adult/normal: co 100% loop 80% t 47s blk/m 2.11 p/m 1.17
+   adult/hard: co 93% loop 0% t 47s blk/m 2.44 p/m 2.25
+   bot0.8/normal: co 100% loop 98% t 47s blk/m 2.06 p/m 0.41
+   bot1/normal: co 100% loop 100% t 46s blk/m 1.15 p/m 0.12
