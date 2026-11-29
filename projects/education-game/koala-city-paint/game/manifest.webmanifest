@@ -1,0 +1,16 @@
+{
+  "name": "Kiki's Sea Painting · Koala Kiki Tô Màu Đại Dương",
+  "short_name": "Sea Painting",
+  "description": "Paint sea pictures with Kiki the baby sea turtle: colours, shapes, counting, letters. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2E8FA8",
+  "theme_color": "#2E8FA8",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
