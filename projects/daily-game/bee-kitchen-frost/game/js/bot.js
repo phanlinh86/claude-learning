@@ -7,11 +7,14 @@
  * Model (skill 0..1):
  *  - Re-plans every `react` s = 0.05 (skill 1) … 0.6 s (skill 0), ±20 %. Between plans it acts on what it
  *    saw at the last plan (jelly positions are a stale snapshot) — that is the reaction delay.
- *  - Goal = the best flake: short walk, far from jellies, not about to expire; flying maker flakes count at
- *    their landing spot (a player reads the shadow). A honey wins when a heart is missing.
+ *  - Goal = the best flake: short flight, far from jellies, not about to melt; fluttering flakes count at
+ *    their landing spot (a player reads the shadow; the flake is catchable on the way down). A honey pot wins
+ *    when a heart is missing.
  *  - Danger: every harmful jelly (chase/wander, and entering ones a little) within dangerR pushes the
  *    steering direction away. dangerR 60 → 130 px and weight 0.15 → 2.4 with skill.
  *  - Aim noise up to 24 px at skill 0 (a sloppy finger).
+ *  - With a shield bubble up it is a little braver (avoidance × shieldBrave), like a player who knows the
+ *    next bump is free.
  */
 (function (BKF) {
   'use strict';
@@ -29,6 +32,7 @@
     this.dangerR = 60 + 70 * s;
     this.avoidW = 0.15 + 2.25 * s;
     this.noise = (1 - s) * 24;
+    this.shieldBrave = 0.55;     // × avoidance while the bubble is up
     this.stats = { plans: 0, levels: 0, overs: 0, goals: 0 };
     this._think = 0;
     this._goal = null;           // { x, y, id }
@@ -72,7 +76,7 @@
       if (md < bestC) best = { x: w.honey.x, y: w.honey.y, id: -1 };
     }
     if (!best) {
-      // nothing to grab: drift to the open meadow below the maker, away from jellies
+      // nothing to grab: drift to the open floor below the maker
       best = { x: 480 + (T.x < 480 ? -120 : 120), y: 460, id: 0 };
     }
     if (!this._goal || this._goal.id !== best.id) {
@@ -101,10 +105,11 @@
     // danger push from the (stale) jelly snapshot; brave while blinking safe
     var rx = 0, ry = 0, any = false;
     if (w.invulnT < 0.4) {
+      var brave = w.bubble && w.bubble.on ? this.shieldBrave : 1;
       for (var i = 0; i < this._snap.length; i++) {
         var c = this._snap[i], cx = T.x - c.x, cy = T.y - c.y, cd = hyp(cx, cy);
         if (cd < this.dangerR && cd > 1e-6) {
-          var f = (1 - cd / this.dangerR) * this.avoidW * c.h;
+          var f = (1 - cd / this.dangerR) * this.avoidW * c.h * brave;
           rx += cx / cd * f; ry += cy / cd * f; any = true;
         }
       }

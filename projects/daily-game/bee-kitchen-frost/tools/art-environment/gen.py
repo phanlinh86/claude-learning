@@ -2,15 +2,15 @@
 """Environment art generator for Bizzy's Frosty Kitchen.
 
 Writes (into game/assets/default/):
-  levels/<zone>/ground.svg      0 0 960 540, opaque top-down island
-  levels/sea.svg                  0 0 240 240, opaque, tiles in x and y
+  levels/<zone>/ground.svg      0 0 960 540, opaque top-down kitchen floor per depth zone
+  levels/sea.svg                0 0 240 240, opaque, tiles in x and y (muted kitchen floor tiles)
   levels/palette.json
-  props/maker.svg, props/maker_frost.svg            0 0 240 200
+  props/maker.svg, props/maker_frost.svg            0 0 240 200 (Frostie the ice-maker)
   props/{jar,cube,bun}_<zone>.svg
   particles/*.svg
 
 100 % original geometry, Python stdlib only. Usage: python3 tools/art-environment/gen.py
-The script also checks the island contract (coast encloses ARENA + 20 px, sea at the
+The script checks the floor contract (floor covers ARENA + 20 px, flat surround at the
 stage edges) and fails loudly if a change breaks it.
 """
 import json
@@ -21,13 +21,14 @@ import random
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'game', 'assets', 'default'))
 
-SEASON_NAMES = ['counter', 'fridge', 'freezer', 'icebox']
-SEA = '#4cb8c4'          # flat sea colour: ground.svg edges == sea.svg base
-SEA_SHALLOW = '#79cfd2'
-SEA_FOAM = '#e9f8f4'
+ZONES = ['counter', 'fridge', 'freezer', 'icebox']
+SEA = '#7f8794'          # shared surround colour: ground.svg edges == sea.svg base
 ARENA = (40, 92, 920, 512)          # x0, y0, x1, y1
-VOL_C = (480, 305)                  # maker footprint circle centre
-VOL_R = 104
+MAKER_C = (480, 305)                # maker footprint circle centre
+MAKER_R = 100
+FLOOR = (18, 68, 942, 532)          # floor rect (ARENA + >= 20 px)
+RIM = (6, 44, 954, 538)             # outer edge of the rim (>= 2 px of flat surround left)
+OLD_PARTICLES = ['blossom', 'butterfly', 'leaf', 'sunmote']
 
 
 # ---------------------------------------------------------------- svg helpers
@@ -63,6 +64,11 @@ def ellipse(x, y, rx, ry, fill, extra=''):
     return '<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"%s/>' % (f2(x), f2(y), f2(rx), f2(ry), fill, extra)
 
 
+def rect(x0, y0, x1, y1, r, fill, extra=''):
+    return '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"%s/>' % (
+        f2(x0), f2(y0), f2(x1 - x0), f2(y1 - y0), f2(r), fill, extra)
+
+
 def path(d, fill, extra=''):
     return '<path d="%s" fill="%s"%s/>' % (d, fill, extra)
 
@@ -74,6 +80,12 @@ def stroke(col, w, extra=''):
 def rad_grad(gid, stops, cx=0.5, cy=0.5, r=0.5):
     s = ''.join('<stop offset="%s" stop-color="%s" stop-opacity="%s"/>' % (f2(o), c, f2(a)) for o, c, a in stops)
     return '<radialGradient id="%s" cx="%s" cy="%s" r="%s">%s</radialGradient>' % (gid, f2(cx), f2(cy), f2(r), s)
+
+
+def lin_grad(gid, stops, x1=0, y1=0, x2=0, y2=1):
+    s = ''.join('<stop offset="%s" stop-color="%s" stop-opacity="%s"/>' % (f2(o), c, f2(a)) for o, c, a in stops)
+    return '<linearGradient id="%s" x1="%s" y1="%s" x2="%s" y2="%s">%s</linearGradient>' % (
+        gid, f2(x1), f2(y1), f2(x2), f2(y2), s)
 
 
 def poly_d(pts, close=True):
@@ -93,626 +105,730 @@ def smooth_d(pts):
     return ''.join(out) + 'Z'
 
 
-# ---------------------------------------------------------------- island shapes
-def rounded_rect_samples(x0, y0, x1, y1, r, step):
-    """Points + outward normals along a rounded rect, clockwise (y down)."""
-    segs = []
-    L = 0
-    # (kind, data, length)
-    parts = [
-        ('line', ((x0 + r, y0), (x1 - r, y0), (0, -1))),
-        ('arc', ((x1 - r, y0 + r), -math.pi / 2, 0)),
-        ('line', ((x1, y0 + r), (x1, y1 - r), (1, 0))),
-        ('arc', ((x1 - r, y1 - r), 0, math.pi / 2)),
-        ('line', ((x1 - r, y1), (x0 + r, y1), (0, 1))),
-        ('arc', ((x0 + r, y1 - r), math.pi / 2, math.pi)),
-        ('line', ((x0, y1 - r), (x0, y0 + r), (-1, 0))),
-        ('arc', ((x0 + r, y0 + r), math.pi, 1.5 * math.pi)),
-    ]
-    for kind, d in parts:
-        ln = math.dist(d[0], d[1]) if kind == 'line' else r * (d[2] - d[1])
-        segs.append((kind, d, L, ln))
-        L += ln
-    n = int(L / step)
-    out = []
-    for i in range(n):
-        s = i * L / n
-        for kind, d, s0, ln in segs:
-            if s0 <= s < s0 + ln or (kind, d) == (segs[-1][0], segs[-1][1]):
-                t = (s - s0) / ln if ln else 0
-                if kind == 'line':
-                    (ax, ay), (bx, by), nrm = d
-                    out.append((ax + (bx - ax) * t, ay + (by - ay) * t, nrm[0], nrm[1], s / L))
-                else:
-                    (cx, cy), a0, a1 = d
-                    a = a0 + (a1 - a0) * t
-                    out.append((cx + r * math.cos(a), cy + r * math.sin(a), math.cos(a), math.sin(a), s / L))
-                break
-    return out
-
-
-def wobble_outline(base, amp_fn, terms):
-    """Displace samples outward by amp(x,y,nx,ny) * (0..1 smooth periodic)."""
-    gmax = sum(abs(a) for a, k, ph in terms)
+def blob_d(cx, cy, rx, ry, rnd, n=9, jit=0.18):
     pts = []
-    for x, y, nx, ny, u in base:
-        g = sum(a * math.sin(2 * math.pi * k * u + ph) for a, k, ph in terms) / gmax
-        d = amp_fn(x, y, nx, ny) * (0.5 + 0.5 * g)
-        pts.append((x + nx * d, y + ny * d))
-    return pts
-
-
-def point_in_poly(px, py, pts):
-    inside = False
-    n = len(pts)
     for i in range(n):
-        x1, y1 = pts[i]
-        x2, y2 = pts[(i + 1) % n]
-        if (y1 > py) != (y2 > py):
-            xi = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
-            if px < xi:
-                inside = not inside
-    return inside
+        a = 2 * math.pi * i / n
+        k = 1 + rnd.uniform(-jit, jit)
+        pts.append((cx + rx * k * math.cos(a), cy + ry * k * math.sin(a)))
+    return smooth_d(pts)
 
 
-def coast_points():
-    # coast base = ARENA offset by 22 (corners rounded r 26: still >= 20 px from ARENA)
-    base = rounded_rect_samples(18, 70, 942, 532.5, 22, 8)
-
-    def amp(x, y, nx, ny):
-        # room to the stage edge, keeping >= 7 px of flat sea (shallow ring is 4.5 px)
-        room = min(x - 0, 960 - x, y - 0, 540 - y) - 8
-        top = 14 if ny < -0.5 else 9
-        return max(0.0, min(top, room))
-
-    terms = [(1, 3, 0.4), (0.8, 5, 1.9), (0.6, 8, 4.1), (0.35, 13, 2.2)]
-    return wobble_outline(base, amp, terms)
+def star4_d(cx, cy, r, w):
+    """Thin four-point twinkle (not a six-arm flake)."""
+    return ('M%s %sQ%s %s %s %sQ%s %s %s %sQ%s %s %s %sQ%s %s %s %sZ' % (
+        f2(cx), f2(cy - r), f2(cx + w), f2(cy - w), f2(cx + r), f2(cy),
+        f2(cx + w), f2(cy + w), f2(cx), f2(cy + r), f2(cx - w), f2(cy + w), f2(cx - r), f2(cy),
+        f2(cx - w), f2(cy - w), f2(cx), f2(cy - r)))
 
 
-def meadow_points():
-    base = rounded_rect_samples(36, 88, 924, 516, 10, 14)
-
-    def amp(x, y, nx, ny):
-        return 8 if ny < -0.5 else 6
-
-    terms = [(1, 4, 2.0), (0.7, 7, 0.3), (0.5, 11, 5.0), (0.3, 17, 1.0)]
-    return wobble_outline(base, amp, terms)
+# ---------------------------------------------------------------- floor helpers
+def free(x, y, pad=0):
+    """True when (x,y) is on the floor and clear of the maker footprint."""
+    if math.hypot(x - MAKER_C[0], y - MAKER_C[1]) < MAKER_R + 14 + pad:
+        return False
+    return FLOOR[0] + 6 < x < FLOOR[2] - 6 and FLOOR[1] + 6 < y < FLOOR[3] - 6
 
 
-def check_contract(coast, meadow):
-    x0, y0, x1, y1 = ARENA
-    bad = []
-    # points on ARENA offset by 20 px (a rect with r-20 corners) must be inside the coast
-    samples = []
-    for k in range(0, 101):
-        u = k / 100
-        samples += [(x0 + (x1 - x0) * u, y0 - 20), (x0 + (x1 - x0) * u, y1 + 20),
-                    (x0 - 20, y0 + (y1 - y0) * u), (x1 + 20, y0 + (y1 - y0) * u)]
-    for cx, cy in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
-        for k in range(24):
-            a = 2 * math.pi * k / 24
-            samples.append((cx + 19.6 * math.cos(a), cy + 19.6 * math.sin(a)))
-    for px, py in samples:
-        if not point_in_poly(px, py, coast):
-            bad.append(('coast', px, py))
-    # ARENA must be inside the meadow
-    for k in range(0, 201):
-        u = k / 200
-        for px, py in ((x0 + (x1 - x0) * u, y0), (x0 + (x1 - x0) * u, y1),
-                       (x0, y0 + (y1 - y0) * u), (x1, y0 + (y1 - y0) * u)):
-            if not point_in_poly(px, py, meadow):
-                bad.append(('meadow', px, py))
-    # coast must stay >= 7 px from the stage edges
-    for x, y in coast:
-        if min(x, 960 - x, y, 540 - y) < 7:
-            bad.append(('edge', x, y))
-    if bad:
-        raise SystemExit('island contract broken: %r' % bad[:8])
-
-
-# ---------------------------------------------------------------- zone styles
-GROUND = {
-    'counter': dict(meadow='#a8cc8c', dk='#98bf7e', lt='#b6d69a', edge='#93b97a', tuft='#8db475',
-                   sand='#efdcae', sand_dk='#e1c995', wet='#d9c391',
-                   flowers=[('#f4dfe6', '#e9c27c'), ('#f7f2dd', '#e7c873'), ('#e9dcef', '#e6c57d')], nflow=54),
-    'fridge': dict(meadow='#98c47c', dk='#88b66d', lt='#a7cf8b', edge='#83ae68', tuft='#7ea865',
-                   sand='#f1dca4', sand_dk='#e3c98c', wet='#d9c088',
-                   flowers=[('#f6f3e4', '#ecc86a')], nflow=28),
-    'freezer': dict(meadow='#c9bb7f', dk='#bead73', lt='#d3c78e', edge='#b0a167', tuft='#ab9b62',
-                   sand='#ead7a8', sand_dk='#dcc493', wet='#d2bb8b',
-                   leaves=['#cf9a64', '#d6b06a', '#bf8f5e', '#c9a36f'], nflow=0),
-    'icebox': dict(meadow='#cfdbe5', dk='#bfcddb', lt='#dde6ee', edge='#b9c8d6', tuft='#a6b5a8',
-                   sand='#ddd6c6', sand_dk='#cec6b4', wet='#c3bba9', nflow=0),
-}
-
-
-def ground_svg(zone, coast, meadow):
-    st = GROUND[zone]
-    rnd = random.Random('bkf-ground-' + zone)
-    coast_d = smooth_d(coast[::3])
-    meadow_d = smooth_d(meadow[::2])
-    defs = ('<clipPath id="m"><path d="%s"/></clipPath><clipPath id="i"><path d="%s"/></clipPath>' % (meadow_d, coast_d))
-    b = [path('M0 0H960V540H0Z', SEA)]
-    # shallow water ring + foam on the coast line
-    b.append(path(coast_d, st['sand'], stroke(SEA_SHALLOW, 9)))
-    # wet sand band just inside the coast (clipped to the island)
-    b.append('<path d="%s" fill="none" stroke="%s" stroke-width="10" stroke-opacity="0.6" clip-path="url(#i)"/>'
-             % (coast_d, st['wet']))
-    b.append(path(coast_d, 'none', stroke(SEA_FOAM, 2.4, ' stroke-opacity="0.9"')))
-    # beach details: tiny pebbles / shells on the sand band
-    beach = []
-    shells = []
-    for i in range(0, len(coast), 3):
-        x, y = coast[i]
-        mx, my = meadow[min(len(meadow) - 1, int(i * len(meadow) / len(coast)))]
-        t = rnd.uniform(0.35, 0.75)
-        px, py = x + (mx - x) * t, y + (my - y) * t
-        if rnd.random() < 0.28:
-            beach.append((px, py, rnd.uniform(1.2, 2.2)))
-        elif rnd.random() < 0.05:
-            shells.append((px, py))
-    b.append('<g fill="%s">' % st['sand_dk'] + ''.join(
-        '<circle cx="%s" cy="%s" r="%s"/>' % (f(x), f(y), f(r)) for x, y, r in beach) + '</g>')
-    for x, y in shells:
-        b.append(path('M%s %sq3 -5 6 0z' % (f(x - 3), f(y + 1.5)), '#f6ead3', stroke(st['sand_dk'], 1)))
-
-    # meadow
-    b.append(path(meadow_d, st['meadow'], stroke(st['edge'], 3)))
-    g = ['<g clip-path="url(#m)">']
-    # soft mottling blobs (never in the maker footprint)
-    blobs = []
-    tries = 0
-    while len(blobs) < 26 and tries < 2000:
-        tries += 1
-        x, y = rnd.uniform(30, 930), rnd.uniform(80, 525)
-        rx, ry = rnd.uniform(40, 95), rnd.uniform(20, 42)
-        if math.hypot(x - VOL_C[0], (y - VOL_C[1]) * 1.0) < VOL_R + rx + 6:
+def scatter(rnd, n, pad=0, tries=4000, x0=None, x1=None, y0=None, y1=None, minsep=0, pts=None):
+    out = [] if pts is None else pts
+    x0 = FLOOR[0] + 10 if x0 is None else x0
+    x1 = FLOOR[2] - 10 if x1 is None else x1
+    y0 = FLOOR[1] + 10 if y0 is None else y0
+    y1 = FLOOR[3] - 10 if y1 is None else y1
+    start = len(out)
+    for _ in range(tries):
+        if len(out) - start >= n:
+            break
+        x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+        if not free(x, y, pad):
             continue
-        blobs.append((x, y, rx, ry, rnd.choice([st['lt'], st['dk']])))
-    for x, y, rx, ry, c in blobs:
-        g.append(ellipse(x, y, rx, ry, c, ' opacity="0.55" transform="rotate(%s %s %s)"'
-                         % (f(rnd.uniform(-12, 12)), f(x), f(y))))
+        if minsep and any(math.hypot(x - a, y - b) < minsep for a, b in out):
+            continue
+        out.append((x, y))
+    return out[start:]
 
-    def free(x, y, pad=0):
-        if math.hypot(x - VOL_C[0], y - VOL_C[1]) < VOL_R + 8 + pad:
-            return False
-        return point_in_poly(x, y, meadow)
 
-    # grass tufts
-    tufts = []
-    n_tuft = 150 if zone != 'icebox' else 70
-    while len(tufts) < n_tuft:
-        x, y = rnd.uniform(40, 920), rnd.uniform(92, 515)
-        if free(x, y):
-            tufts.append((x, y, rnd.uniform(0.8, 1.25)))
-    td = ''.join('M%s %sl-%s -%sM%s %sl0 -%sM%s %sl%s -%s' % (
-        f(x - 1.5), f(y), f(2.6 * s), f(5.5 * s), f(x), f(y), f(7 * s), f(x + 1.5), f(y), f(2.6 * s), f(5.5 * s))
-        for x, y, s in tufts)
-    g.append(path(td, 'none', stroke(st['tuft'], 1.6)))
+def footprint_patch(gid, col, alpha=0.92):
+    """Soft plain disc under Frostie that hides floor texture (keeps the footprint calm)."""
+    defs = rad_grad(gid, [(0, col, alpha), (0.72, col, alpha), (1, col, 0)])
+    return defs, circle(MAKER_C[0], MAKER_C[1] + 6, MAKER_R + 30, 'url(#%s)' % gid)
 
-    if zone == 'icebox':
-        # snow drifts: soft lighter mounds with a blue-grey lower rim
-        for _ in range(16):
-            for _t in range(200):
-                x, y = rnd.uniform(60, 900), rnd.uniform(105, 505)
-                if free(x, y, 40):
-                    break
-            w = rnd.uniform(30, 60)
-            h = rnd.uniform(7, 12)
-            g.append(path('M%s %sQ%s %s %s %sZ' % (f(x - w), f(y), f(x), f(y - 2 * h), f(x + w), f(y)), st['lt']))
-            g.append(path('M%s %sQ%s %s %s %s' % (f(x - w * 0.8), f(y + 1), f(x), f(y + 4), f(x + w * 0.8), f(y + 1)),
-                          'none', stroke(st['dk'], 2)))
-        # sparse frosty sparkles (tiny, low contrast)
-        dots = []
-        while len(dots) < 60:
-            x, y = rnd.uniform(40, 920), rnd.uniform(92, 515)
-            if free(x, y):
-                dots.append((x, y))
-        g.append('<g fill="#eef4f8">' + ''.join('<circle cx="%s" cy="%s" r="1.6"/>' % (f(x), f(y)) for x, y in dots) + '</g>')
-    if zone == 'freezer':
-        leaves = []
-        while len(leaves) < 46:
-            x, y = rnd.uniform(40, 920), rnd.uniform(92, 515)
-            if free(x, y):
-                leaves.append((x, y, rnd.uniform(0, 360), rnd.choice(st['leaves'])))
-        for x, y, a, c in leaves:
-            g.append(path('M%s %sq4.5 -6 0 -12q-4.5 6 0 12z' % (f(x), f(y)), c,
-                          ' opacity="0.7" transform="rotate(%s %s %s)"' % (f(a), f(x), f(y - 6))))
-    # flowers (pale, tiny, low contrast)
-    flowers = []
-    while len(flowers) < st['nflow']:
-        x, y = rnd.uniform(44, 916), rnd.uniform(96, 510)
-        if free(x, y):
-            flowers.append((x, y, rnd.choice(st['flowers'])))
-    by_col = {}
-    for x, y, (pc, cc) in flowers:
-        by_col.setdefault(pc, []).append((x, y))
-        by_col.setdefault(cc + '_c', []).append((x, y))
-    for col, pts in by_col.items():
-        if col.endswith('_c'):
-            g.append('<g fill="%s">' % col[:-2] + ''.join(
-                '<circle cx="%s" cy="%s" r="1"/>' % (f(x), f(y)) for x, y in pts) + '</g>')
-        else:
-            g.append('<g fill="%s">' % col + ''.join(
-                ''.join('<circle cx="%s" cy="%s" r="1.7"/>' % (f(x + 2 * math.cos(a)), f(y + 2 * math.sin(a)))
-                        for a in (0.3, 1.55, 2.8, 4.05, 5.3)) for x, y in pts) + '</g>')
-    # small flat pebbles
-    peb = []
-    while len(peb) < 26:
-        x, y = rnd.uniform(44, 916), rnd.uniform(96, 510)
-        if free(x, y):
-            peb.append((x, y, rnd.uniform(2.2, 3.6)))
-    g.append('<g fill="%s" opacity="0.8">' % st['dk'] + ''.join(
-        '<ellipse cx="%s" cy="%s" rx="%s" ry="%s"/>' % (f(x), f(y), f(r), f(r * 0.65)) for x, y, r in peb) + '</g>')
-    g.append('</g>')
-    b += g
+
+def check_contract():
+    fx0, fy0, fx1, fy1 = FLOOR
+    ax0, ay0, ax1, ay1 = ARENA
+    assert ax0 - fx0 >= 20 and ay0 - fy0 >= 20 and fx1 - ax1 >= 20 and fy1 - ay1 >= 20, 'floor too small'
+    rx0, ry0, rx1, ry1 = RIM
+    assert min(rx0, ry0, 960 - rx1, 540 - ry1) >= 2, 'rim touches the stage edge'
+    assert rx0 < fx0 and ry0 < fy0 and rx1 > fx1 and ry1 > fy1, 'rim must surround the floor'
+
+
+# ---------------------------------------------------------------- zone grounds
+def frame(zone_rim, zone_rim_dk, zone_rim_lt, floor_fill):
+    """Surround + rim + floor base. Returns body list."""
+    rx0, ry0, rx1, ry1 = RIM
+    fx0, fy0, fx1, fy1 = FLOOR
+    b = [path('M0 0H960V540H0Z', SEA)]
+    # soft contact shadow of the slab on the surround (stays inside RIM + 1)
+    b.append(rect(rx0, ry0 + 2, rx1, ry1, 20, '#6f7784'))
+    b.append(rect(rx0, ry0, rx1, ry1 - 2, 20, zone_rim, stroke(zone_rim_dk, 2)))
+    # light top lip of the rim
+    b.append(path('M%s %sQ%s %s %s %sL%s %sQ%s %s %s %s' % (
+        f(rx0 + 20), f(ry0 + 3), f(rx0 + 4), f(ry0 + 3), f(rx0 + 3), f(ry0 + 18),
+        f(rx1 - 3), f(ry0 + 18), f(rx1 - 4), f(ry0 + 3), f(rx1 - 20), f(ry0 + 3)),
+        'none', stroke(zone_rim_lt, 2.5, ' stroke-opacity="0.8"')))
+    b.append(rect(fx0, fy0, fx1, fy1, 10, floor_fill))
+    return b
+
+
+def floor_clip():
+    fx0, fy0, fx1, fy1 = FLOOR
+    return '<clipPath id="fl"><rect x="%d" y="%d" width="%d" height="%d" rx="10"/></clipPath>' % (
+        fx0, fy0, fx1 - fx0, fy1 - fy0)
+
+
+def floor_inner_shadow(col, op):
+    fx0, fy0, fx1, fy1 = FLOOR
+    return rect(fx0 + 1, fy0 + 1, fx1 - 1, fy1 - 1, 10, 'none', stroke(col, 5, ' stroke-opacity="%s"' % f2(op)))
+
+
+def ground_counter():
+    rnd = random.Random('bkf-counter')
+    fx0, fy0, fx1, fy1 = FLOOR
+    defs = floor_clip()
+    b = frame('#ece0c8', '#b8a684', '#faf4e6', '#c9a476')
+    # cream tile border on the rim: grout lines every 24 px
+    rx0, ry0, rx1, ry1 = RIM
+    g = []
+    for x in range(rx0 + 24, rx1 - 10, 24):
+        g.append('M%d %dV%d' % (x, ry0 + 2, fy0 - 1))
+        g.append('M%d %dV%d' % (x, fy1 + 1, ry1 - 3))
+    for y in range(ry0 + 24, ry1 - 10, 24):
+        g.append('M%d %dH%d' % (rx0 + 1, y, fx0 - 1))
+        g.append('M%d %dH%d' % (fx1 + 1, y, rx1 - 1))
+    g.append('M%d %dH%d' % (rx0 + 12, ry0 + 12, rx1 - 12))
+    b.append(path(''.join(g), 'none', stroke('#d6c6a6', 1.6)))
+    b.append(rect(fx0 - 2, fy0 - 2, fx1 + 2, fy1 + 2, 11, 'none', stroke('#a88a62', 2.2)))
+    # honey wood planks
+    c = ['<g clip-path="url(#fl)">']
+    tones = ['#c9a476', '#c49e6f', '#cea97c', '#c6a172']
+    h = 42
+    y = fy0
+    row = 0
+    seams = []
+    grain = []
+    knots = []
+    while y < fy1:
+        c.append(path('M%d %dH%dV%dH%dZ' % (fx0, y, fx1, y + h, fx0), tones[row % 4]))
+        seams.append('M%d %dH%d' % (fx0, y, fx1))
+        x = fx0 + rnd.uniform(-160, 0)
+        while x < fx1:
+            ln = rnd.uniform(180, 300)
+            x += ln
+            if fx0 + 20 < x < fx1 - 20:
+                seams.append('M%s %dv%d' % (f(x), y + 1, h - 1))
+        for _ in range(3):
+            gy = y + rnd.uniform(8, h - 8)
+            gx = rnd.uniform(fx0, fx1 - 140)
+            gl = rnd.uniform(70, 170)
+            if all(free(gx + t * gl, gy) for t in (0, 0.33, 0.66, 1)):
+                grain.append('M%s %sq%s %s %s 0' % (f(gx), f(gy), f(gl / 2), f(rnd.uniform(-3, 3)), f(gl)))
+        if rnd.random() < 0.5:
+            kx, ky = rnd.uniform(fx0 + 30, fx1 - 30), y + h / 2
+            if free(kx, ky, 10):
+                knots.append((kx, ky))
+        y += h
+        row += 1
+    c.append(path(''.join(grain), 'none', stroke('#b48d5f', 1.6, ' stroke-opacity="0.55"')))
+    for kx, ky in knots:
+        c.append(ellipse(kx, ky, 7, 3.6, 'none', stroke('#b08a5c', 1.6, ' stroke-opacity="0.6"')))
+        c.append(ellipse(kx, ky, 2.6, 1.4, '#b08a5c', ' opacity="0.6"'))
+    c.append(path(''.join(seams), 'none', stroke('#a9845a', 1.8, ' stroke-opacity="0.7"')))
+    # a few flour dustings (very soft, cream)
+    for x, y in scatter(rnd, 5, pad=40, minsep=150):
+        c.append(path(blob_d(x, y, rnd.uniform(18, 30), rnd.uniform(8, 13), rnd, 11, 0.12), '#e3cfa8', ' opacity="0.3"'))
+    pd, pc = footprint_patch('fp', '#c9a476')
+    defs += pd
+    c.append(pc)
+    c.append(floor_inner_shadow('#8f6f48', 0.35))
+    c.append('</g>')
+    b += c
     return svg(960, 540, b, defs)
 
 
-# ---------------------------------------------------------------- sea tile
+def ground_fridge():
+    rnd = random.Random('bkf-fridge')
+    fx0, fy0, fx1, fy1 = FLOOR
+    defs = floor_clip() + lin_grad('gl', [(0, '#e6eef2', 1), (1, '#d2dde4', 1)])
+    defs += lin_grad('lamp', [(0, '#ffffff', 0.55), (1, '#ffffff', 0)])
+    b = frame('#f1f4f5', '#aebcc5', '#ffffff', 'url(#gl)')
+    rx0, ry0, rx1, ry1 = RIM
+    # plastic frame grooves
+    b.append(rect(rx0 + 6, ry0 + 6, rx1 - 6, ry1 - 7, 15, 'none', stroke('#d5dee3', 1.6)))
+    b.append(rect(fx0 - 2, fy0 - 2, fx1 + 2, fy1 + 2, 11, 'none', stroke('#9fb0bb', 2.2)))
+    c = ['<g clip-path="url(#fl)">']
+    # lamp glow from the back wall
+    c.append(path('M%d %dH%dV%dH%dZ' % (fx0, fy0, fx1, fy0 + 90, fx0), 'url(#lamp)'))
+    # faint shelf ribs (moulded glass ridges), front-to-back
+    ribs_l, ribs_d = [], []
+    for x in range(fx0 + 66, fx1 - 30, 88):
+        ribs_d.append('M%d %dV%d' % (x, fy0 + 4, fy1 - 4))
+        ribs_l.append('M%d %dV%d' % (x + 2, fy0 + 4, fy1 - 4))
+    c.append(path(''.join(ribs_d), 'none', stroke('#c3d0d8', 2)))
+    c.append(path(''.join(ribs_l), 'none', stroke('#f4f8fa', 1.6)))
+    # diagonal frosted sheen bands
+    for x in (120, 400, 700):
+        c.append(path('M%d %dL%d %dL%d %dL%d %dZ' % (x, fy0, x + 70, fy0, x - 150, fy1, x - 220, fy1),
+                      '#ffffff', ' opacity="0.16"'))
+    # condensation dots
+    dots = scatter(rnd, 70, pad=10)
+    c.append('<g fill="#c2d0d9" opacity="0.7">' + ''.join(
+        '<circle cx="%s" cy="%s" r="%s"/>' % (f(x), f(y), f(rnd.uniform(1.2, 2.4))) for x, y in dots) + '</g>')
+    c.append('<g fill="#ffffff" opacity="0.8">' + ''.join(
+        '<circle cx="%s" cy="%s" r="0.9"/>' % (f(x - 0.7), f(y - 0.7)) for x, y in dots) + '</g>')
+    # front edge of the glass shelf: a slightly darker band
+    c.append(path('M%d %dH%dV%dH%dZ' % (fx0, fy1 - 14, fx1, fy1, fx0), '#bccad3', ' opacity="0.55"'))
+    pd, pc = footprint_patch('fp', '#dce5ea', 0.85)
+    defs += pd
+    c.append(pc)
+    c.append(floor_inner_shadow('#8ea2ae', 0.3))
+    c.append('</g>')
+    b += c
+    return svg(960, 540, b, defs)
+
+
+def ground_freezer():
+    rnd = random.Random('bkf-freezer')
+    fx0, fy0, fx1, fy1 = FLOOR
+    defs = floor_clip()
+    b = frame('#a3b8c6', '#6f8799', '#d4e2ea', '#bcd2de')
+    rx0, ry0, rx1, ry1 = RIM
+    # drawer wall: inner lip shading
+    b.append(rect(fx0 - 5, fy0 - 5, fx1 + 5, fy1 + 4, 13, 'none', stroke('#8ea5b5', 4)))
+    b.append(rect(fx0 - 2, fy0 - 2, fx1 + 2, fy1 + 2, 11, 'none', stroke('#7d95a7', 2)))
+    # frost crust along the rim top
+    fr = []
+    x = rx0 + 18
+    while x < rx1 - 30:
+        w = rnd.uniform(26, 60)
+        if x + w > rx1 - 20:
+            break
+        fr.append('M%s %sq%s %s %s 0' % (f(x), f(ry0 + 4), f(w / 2), f(rnd.uniform(6, 12)), f(w)))
+        x += w + rnd.uniform(8, 30)
+    b.append(path(''.join(fr), 'none', stroke('#eef5f9', 3, ' stroke-opacity="0.8"')))
+    c = ['<g clip-path="url(#fl)">']
+    # mottled frost blobs
+    for x, y in scatter(rnd, 22, pad=40, minsep=90):
+        col = rnd.choice(['#c8dce6', '#b3cad8'])
+        c.append(path(blob_d(x, y, rnd.uniform(45, 85), rnd.uniform(20, 36), rnd, 11, 0.12), col, ' opacity="0.55"'))
+    # frost ridges: soft wavy scrape lines
+    ridges = []
+    for _ in range(60):
+        x, y = rnd.uniform(fx0, fx1 - 100), rnd.uniform(fy0 + 10, fy1 - 10)
+        ln = rnd.uniform(50, 120)
+        if not all(free(x + t * ln, y) for t in (0, 0.5, 1)):
+            continue
+        ridges.append((x, y, ln))
+        if len(ridges) >= 26:
+            break
+    # frost ridges = a raised crest: light line on top, faint shadow just below, gentle arc
+    d1 = ''.join('M%s %sq%s %s %s 0' % (f(x), f(y), f(ln / 2), f(-6), f(ln)) for x, y, ln in ridges)
+    d2 = ''.join('M%s %sq%s %s %s 0' % (f(x + 3), f(y + 2.5), f(ln / 2 - 3), f(-5), f(ln - 6)) for x, y, ln in ridges)
+    c.append(path(d2, 'none', stroke('#9fb8c8', 2, ' stroke-opacity="0.55"')))
+    c.append(path(d1, 'none', stroke('#e8f2f7', 2.4, ' stroke-opacity="0.75"')))
+    # a few frozen peas (small, muted, in little clusters)
+    for x, y in scatter(rnd, 7, pad=20, minsep=140):
+        for _ in range(rnd.randint(1, 3)):
+            px, py = x + rnd.uniform(-9, 9), y + rnd.uniform(-5, 5)
+            c.append(circle(px, py, 4.2, '#a5bf93', stroke('#7f9a72', 1.4)))
+            c.append(circle(px - 1.3, py - 1.4, 1.2, '#d9e8cf'))
+            c.append(circle(px + 1, py - 3.2, 1.2, '#f2f8fb', ' opacity="0.9"'))
+    pd, pc = footprint_patch('fp', '#bfd4df', 0.9)
+    defs += pd
+    c.append(pc)
+    c.append(floor_inner_shadow('#6f8899', 0.35))
+    c.append('</g>')
+    b += c
+    return svg(960, 540, b, defs)
+
+
+def ground_icebox():
+    rnd = random.Random('bkf-icebox')
+    fx0, fy0, fx1, fy1 = FLOOR
+    defs = floor_clip() + lin_grad('ig', [(0, '#525c8a', 1), (1, '#5d6896', 1)])
+    b = frame('#4a5282', '#353b66', '#7a85b6', 'url(#ig)')
+    rx0, ry0, rx1, ry1 = RIM
+    # ice-brick wall: joints on the rim
+    j = []
+    for x in range(rx0 + 40, rx1 - 20, 56):
+        j.append('M%d %dV%d' % (x, ry0 + 3, fy0 - 3))
+        j.append('M%d %dV%d' % (x + 28, fy1 + 2, ry1 - 4))
+    for y in range(ry0 + 52, ry1 - 30, 48):
+        j.append('M%d %dH%d' % (rx0 + 1, y, fx0 - 2))
+        j.append('M%d %dH%d' % (fx1 + 2, y, rx1 - 1))
+    b.append(path(''.join(j), 'none', stroke('#3c4373', 1.8)))
+    b.append(path(''.join(j), 'none', stroke('#6a75a8', 1, ' stroke-opacity="0.6" transform="translate(1.5 1.5)"')))
+    b.append(rect(fx0 - 2, fy0 - 2, fx1 + 2, fy1 + 2, 11, 'none', stroke('#353b66', 2.4)))
+    c = ['<g clip-path="url(#fl)">']
+    # packed snow drifts (soft lighter and darker blobs)
+    for x, y in scatter(rnd, 24, pad=40, minsep=85):
+        col = rnd.choice(['#636e9e', '#535d89'])
+        c.append(path(blob_d(x, y, rnd.uniform(50, 90), rnd.uniform(20, 34), rnd, 11, 0.12), col, ' opacity="0.5"'))
+    # wind-carved snow ridges (sastrugi)
+    rid = []
+    for _ in range(80):
+        x, y = rnd.uniform(fx0, fx1 - 90), rnd.uniform(fy0 + 10, fy1 - 10)
+        ln = rnd.uniform(40, 100)
+        if all(free(x + t * ln, y) for t in (0, 0.5, 1)):
+            rid.append('M%s %sq%s %s %s %s' % (f(x), f(y), f(ln / 2), f(-7), f(ln), f(rnd.uniform(-2, 2))))
+        if len(rid) >= 24:
+            break
+    c.append(path(''.join(rid), 'none', stroke('#7782b2', 2, ' stroke-opacity="0.6"')))
+    # tiny glints: four-point twinkles + dots, low contrast
+    gl = scatter(rnd, 22, pad=10, minsep=50)
+    c.append('<g fill="#b9c3ec" opacity="0.75">' + ''.join(
+        path(star4_d(x, y, rnd.uniform(3, 4.6), 0.8), 'inherit') for x, y in gl) + '</g>')
+    dots = scatter(rnd, 80, pad=5)
+    c.append('<g fill="#8b96c4" opacity="0.7">' + ''.join(
+        '<circle cx="%s" cy="%s" r="%s"/>' % (f(x), f(y), f(rnd.uniform(0.9, 1.6))) for x, y in dots) + '</g>')
+    pd, pc = footprint_patch('fp', '#58638f', 0.9)
+    defs += pd
+    c.append(pc)
+    c.append(floor_inner_shadow('#262b52', 0.45))
+    c.append('</g>')
+    b += c
+    return svg(960, 540, b, defs)
+
+
+GROUNDS = {'counter': ground_counter, 'fridge': ground_fridge, 'freezer': ground_freezer, 'icebox': ground_icebox}
+
+
+# ---------------------------------------------------------------- surround tile
 def sea_svg():
-    rnd = random.Random('bkf-sea')
+    """Muted kitchen floor tiles: 4x4 soft checker of 60 px tiles, tiles in x and y."""
+    rnd = random.Random('bkf-tiles')
     T = 240
     b = [path('M0 0H240V240H0Z', SEA)]
-    waves = []
-    # jittered grid so the spacing is even and the tile reads as random
-    for gy in range(4):
-        for gx in range(3):
-            x = gx * 80 + rnd.uniform(10, 70) + (40 if gy % 2 else 0)
-            y = gy * 60 + rnd.uniform(10, 50)
-            w = rnd.uniform(10, 16)
-            waves.append((x % T, y % T, w))
-    d = []
-    for x, y, w in waves:
-        for dx in (-T, 0, T):
-            for dy in (-T, 0, T):
-                xx, yy = x + dx, y + dy
-                if -30 < xx < T + 30 and -12 < yy < T + 12:
-                    d.append('M%s %sq%s -5 %s 0t%s 0' % (f(xx - w), f(yy), f(w / 2), f(w), f(w)))
-    b.append(path(''.join(d), 'none', stroke('#7dd3d8', 2.4, ' stroke-opacity="0.7"')))
+    alt = []
+    for ty in range(4):
+        for tx in range(4):
+            if (tx + ty) % 2:
+                alt.append('M%d %dh60v60h-60Z' % (tx * 60, ty * 60))
+    b.append(path(''.join(alt), '#838b97'))
+    # soft bevel highlight on each tile (top-left edges)
+    hl = ''.join('M%d %dh56M%d %dv56' % (tx * 60 + 2, ty * 60 + 2.5, tx * 60 + 2.5, ty * 60 + 2)
+                 for ty in range(4) for tx in range(4))
+    b.append(path(hl, 'none', stroke('#8f97a3', 1.4, ' stroke-opacity="0.8"')))
+    # grout: lines on every tile edge, including 0 and 240 (half on each side -> seamless)
+    gr = ''.join('M%d -2V242' % x for x in range(0, 241, 60)) + ''.join('M-2 %dH242' % y for y in range(0, 241, 60))
+    b.append(path(gr, 'none', ' stroke="#78808d" stroke-width="2.2"'))
+    # speckles (wrapped)
     dots = []
-    for _ in range(10):
+    for _ in range(26):
         x, y = rnd.uniform(0, T), rnd.uniform(0, T)
         for dx in (-T, 0, T):
             for dy in (-T, 0, T):
-                if -4 < x + dx < T + 4 and -4 < y + dy < T + 4:
+                if -3 < x + dx < T + 3 and -3 < y + dy < T + 3:
                     dots.append((x + dx, y + dy))
-    b.append('<g fill="#9fe0e1" opacity="0.6">' + ''.join(
-        '<circle cx="%s" cy="%s" r="1.5"/>' % (f(x), f(y)) for x, y in dots) + '</g>')
+    b.append('<g fill="#77808c" opacity="0.7">' + ''.join(
+        '<circle cx="%s" cy="%s" r="1.3"/>' % (f(x), f(y)) for x, y in dots) + '</g>')
     return svg(T, T, b)
 
 
-# ---------------------------------------------------------------- maker
-def maker_svg(winter):
+# ---------------------------------------------------------------- Frostie the ice-maker
+def maker_svg(frost):
     sw = 4.4   # ~4 px at 0.9 scale
-    ol = '#5b3324'
-    body = '#c57552'
-    shade = '#a65d41'
-    skirt = '#8e5540'
-    hi = '#df9a76'
-    cone = ('M14 184C40 168 64 122 80 64Q84 54 92 52L148 52Q156 54 160 64'
-            'C176 122 200 168 226 184Q232 190 222 193Q120 206 18 193Q8 190 14 184Z')
-    defs = ('<clipPath id="c"><path d="%s"/></clipPath>' % cone
-            + rad_grad('g', [(0, '#ffe2c2', 1), (0.45, '#ffb48f', 1), (0.8, '#f08a7a', 1), (1, '#b2584a', 1)], 0.5, 0.65, 0.6)
-            + rad_grad('h', [(0, '#ffc9a6', 0.55), (1, '#ffc9a6', 0)]))
-    b = [ellipse(120, 191, 108, 11, '#2e3a22', ' opacity="0.16"')]
-    b.append(path(cone, body, stroke(ol, sw)))
+    ol = '#4f8a7a'
+    body = '#a9dcc9'
+    shade = '#8fcab5'
+    hi = '#d4f0e5'
+    chrome, chrome_dk, chrome_ol = '#dfe7ea', '#b5c3c9', '#75868f'
+    # chubby retro fridge: rounded dome top, 180 wide, base at y 184
+    body_d = 'M30 170Q30 184 46 184L194 184Q210 184 210 170L210 112Q210 66 160 64L80 64Q30 66 30 112Z'
+    defs = ('<clipPath id="c"><path d="%s"/></clipPath>' % body_d
+            + rad_grad('glow', [(0, '#eaf8ff', 0.95), (0.5, '#cdeefc', 0.5), (1, '#cdeefc', 0)])
+            + rad_grad('mouth', [(0, '#ffffff', 1), (0.6, '#d9f3ff', 1), (1, '#9fd3ea', 1)], 0.5, 0.6, 0.6))
+    b = [ellipse(120, 190, 100, 9, '#24304a', ' opacity="0.2"')]
+    for x in (54, 162):
+        b.append(rect(x, 176, x + 24, 192, 6, chrome_dk, stroke(chrome_ol, 3.4)))
+    b.append(path(body_d, body, stroke(ol, sw)))
     cl = ['<g clip-path="url(#c)">']
-    # right-hand shadow side
-    cl.append(path('M130 52C150 110 168 160 240 200L240 0Z', shade))
-    # chocolate skirt at the base
-    cl.append(path('M0 168Q60 158 120 162Q180 158 240 168L240 210L0 210Z', skirt))
-    cl.append(path('M0 168Q60 158 120 162Q180 158 240 168', 'none', stroke('#a06450', 2.4)))
-    # soft gullies down the slope
-    for d in ('M100 60Q94 96 82 128', 'M144 62Q150 92 160 118'):
-        cl.append(path(d, 'none', stroke(shade if 'M100' in d else '#8f4f38', 3, ' stroke-opacity="0.7"')))
-    # highlight on the lit left slope
-    cl.append(path('M88 66Q80 100 66 132Q74 128 84 104Q92 84 94 66Z', hi, ' opacity="0.85"'))
-    if not winter:
-        # green patches (moss / grass) on the lower slopes
-        for d in ('M14 190Q24 172 44 170Q60 168 66 182Q70 194 40 196Z',
-                  'M176 180Q190 168 208 172Q226 178 228 190Q200 198 178 194Z',
-                  'M62 150Q70 140 82 144Q88 152 80 158Q68 160 62 150Z',
-                  'M164 140Q174 134 182 142Q184 152 172 154Q162 150 164 140Z'):
-            cl.append(path(d, '#8fbf6e', stroke('#6a9a50', 2.6)))
-        cl.append(path('M22 186Q34 178 48 178', 'none', stroke('#a9d388', 2.4)))
-        cl.append(path('M186 182Q198 176 212 180', 'none', stroke('#a9d388', 2.4)))
-    else:
-        # snow cap with a soft wavy hem, plus snowy base drifts
-        cap = ('M70 96C74 84 78 72 82 62Q86 52 94 50L146 50Q154 52 158 62C162 72 166 84 172 98'
-               'Q162 92 154 100Q146 92 136 98Q128 90 120 96Q110 90 102 98Q94 92 86 100Q78 92 70 96Z')
-        cl.append(path(cap, '#f3f7fb', stroke('#9fb3c4', 2.6)))
-        cl.append(path('M130 54Q150 70 162 88Q156 90 152 94Q146 74 128 56Z', '#d7e3ee'))
-        for d in ('M4 194Q30 174 60 182Q74 188 70 198Z', 'M172 196Q186 176 214 178Q236 184 238 196Z'):
-            cl.append(path(d, '#eef4f9', stroke('#9fb3c4', 2.4)))
+    cl.append(path('M176 60Q214 80 214 130L214 190L192 190Q204 140 176 60Z', shade))
+    cl.append(path('M44 118Q42 88 70 76Q54 94 54 120Z', hi, ' opacity="0.9"'))
+    # door split between the little top freezer door and the main door
+    cl.append(path('M0 98H240', 'none', stroke(ol, 3.4)))
+    cl.append(path('M0 101.5H240', 'none', stroke(hi, 2, ' stroke-opacity="0.8"')))
+    # chrome kick plate
+    cl.append(path('M0 166H240V200H0Z', chrome, stroke(chrome_ol, 2.6)))
+    cl.append(path('M60 174H180', 'none', stroke(chrome_dk, 2.2)))
     cl.append('</g>')
     b += cl
-    b.append(path(cone, 'none', stroke(ol, sw)))
-    # spout: rim lip, glowing mouth (soft pink-orange, no flames)
-    b.append(ellipse(120, 50, 32, 11, '#7a4433', stroke(ol, sw)))
-    b.append(ellipse(120, 51, 25, 7.5, 'url(#g)'))
-    b.append(ellipse(120, 44, 34, 12, 'url(#h)'))
-    b.append(path('M92 48Q120 40 148 48', 'none', stroke('#e8a283' if not winter else '#ffffff', 2.2, ' stroke-opacity="0.9"')))
+    b.append(path(body_d, 'none', stroke(ol, sw)))
+    # top-door handle (short, horizontal, right) + little badge (left)
+    b.append(rect(150, 80, 186, 88, 4, chrome, stroke(chrome_ol, 2.8)))
+    b.append(path('M156 82.5H180', 'none', stroke('#ffffff', 1.6)))
+    b.append(ellipse(64, 84, 9, 4, chrome, stroke(chrome_ol, 2.2)))
+    # cream face panel on the main door
+    b.append(rect(48, 108, 192, 160, 24, '#f6f0dc', stroke('#c4b88f', 3)))
+    b.append(path('M62 115Q120 110 178 115', 'none', stroke('#ffffff', 2.4, ' stroke-opacity="0.9"')))
     # sleepy happy face
-    face = '#4a281c'
-    for ex in (98, 142):
-        b.append(path('M%s 118Q%s 127 %s 118' % (f(ex - 9), f(ex), f(ex + 9)), 'none', stroke(face, 4)))
-    for cx in (84, 156):
-        b.append(ellipse(cx, 134, 9, 5.5, '#f2958a', ' opacity="0.75"'))
-    b.append(path('M111 134Q120 143 129 134', 'none', stroke(face, 3.6)))
+    face = '#3f2a24'
+    for ex in (96, 144):
+        b.append(path('M%s 128Q%s 137 %s 128' % (f(ex - 10), f(ex), f(ex + 10)), 'none', stroke(face, 4)))
+        b.append(path('M%s 131l-3 3M%s 131l3 3' % (f(ex - 8), f(ex + 8)), 'none', stroke(face, 2.2)))
+    for cx in (78, 162):
+        b.append(ellipse(cx, 142, 10, 6, '#f4a3a0', ' opacity="0.8"'))
+        b.append(circle(cx - 3, 140, 1.8, '#ffffff', ' opacity="0.7"'))
+    b.append(path('M110 142Q120 152 130 142', '#c96b6b', stroke(face, 3.4)))
+    # spout chimney on top + frosty glow
+    b.append(ellipse(120, 66, 28, 7, chrome_dk, stroke(chrome_ol, 3)))
+    b.append(path('M103 49V66Q120 72 137 66V49Z', chrome, stroke(chrome_ol, 3.4)))
+    b.append(path('M108 54V64', 'none', stroke('#ffffff', 2.2)))
+    b.append(path('M131 54V64', 'none', stroke(chrome_dk, 2.2)))
+    b.append(ellipse(120, 49, 18, 6, chrome, stroke(chrome_ol, 3.4)))
+    b.append(ellipse(120, 49.5, 12.5, 3.6, 'url(#mouth)'))
+    b.append(ellipse(120, 40, 34, 16, 'url(#glow)'))
+    if frost:
+        fw, fo = '#f2f9fd', '#9dbccd'
+        cap = ('M32 98Q34 68 80 64L160 64Q206 68 208 98Q202 90 196 93Q192 84 184 86Q178 78 168 80'
+               'Q160 74 150 77L90 77Q80 74 72 80Q62 78 56 86Q48 84 44 93Q38 90 32 98Z')
+        b.append(path(cap, fw, stroke(fo, 2.6)))
+        b.append(path('M150 68Q194 70 204 90Q198 86 192 88Q180 74 150 68Z', '#d9e9f2'))
+        b.append(rect(150, 80, 186, 88, 4, chrome, stroke(chrome_ol, 2.8)))
+        b.append(path('M150 80Q168 76 186 80', 'none', stroke(fw, 3)))
+        ic0 = ''.join('M%s 99L%d %dL%s 99Z' % (f(x - 3), x, 99 + ln, f(x + 3)) for x, ln in ((50, 7), (86, 5), (120, 6), (196, 8)))
+        b.append(path(ic0, '#e3f2fa', stroke(fo, 1.6)))
+        b.append(ellipse(120, 66, 28, 7, fw, stroke(fo, 2.4)))
+        b.append(path('M104 50Q120 44 136 50', 'none', stroke(fw, 3.4)))
+        # icicles hanging from the face panel and the kick plate edge
+        ic = ''
+        for x, ln in ((70, 9), (98, 6), (120, 10), (142, 6), (170, 9)):
+            ic += 'M%s 160L%d %dL%s 160Z' % (f(x - 3.5), x, 160 + ln, f(x + 3.5))
+        for x, ln in ((40, 11), (196, 12)):
+            ic += 'M%d 166L%d %dL%d 166Z' % (x - 4, x, 166 + ln, x + 4)
+        b.append(path(ic, '#e3f2fa', stroke(fo, 1.8)))
+        # frost on the corners of the main door
+        b.append(path('M32 160Q38 146 50 150Q46 160 52 166L32 166Z', fw, ' opacity="0.85"'))
+        b.append(path('M208 160Q202 146 190 150Q194 160 188 166L208 166Z', fw, ' opacity="0.85"'))
+        b.append(path('M38 132l4 -4M40 124l3 -3M202 132l-4 -4', 'none', stroke('#ffffff', 2)))
     return svg(240, 200, b, defs)
 
 
 # ---------------------------------------------------------------- props
 def shadow(cx, cy, rx, ry):
-    return ellipse(cx, cy, rx, ry, '#2e3a22', ' opacity="0.18"')
+    return ellipse(cx, cy, rx, ry, '#24304a', ' opacity="0.2"')
 
 
-PALM = {
-    'counter': dict(fr='#86c46e', fr_dk='#68a756', ol='#3f7a3a', rib='#5b9a4b', nuts=False, snow=False, flowers=True),
-    'fridge': dict(fr='#4fae5a', fr_dk='#3d9449', ol='#2a6a36', rib='#36873f', nuts=True, snow=False, flowers=False),
-    'freezer': dict(fr='#a3b356', fr_dk='#8c9a45', ol='#5f6a2c', rib='#7d8a3b', nuts=True, snow=False, flowers=False,
-                   gold=('#d3b24e', '#7f6624', '#b0922f')),
-    'icebox': dict(fr='#5e9a68', fr_dk='#4b8255', ol='#2f5a3a', rib='#447a4e', nuts=False, snow=True, flowers=False),
-}
-
-
-def frond(bx, by, ang, ln, droop, w):
-    a = math.radians(ang)
-    tx, ty = bx + ln * math.cos(a), by + ln * math.sin(a) + droop
-    # control point of the arch: along the direction, lifted (the frond rises, then droops)
-    mx, my = bx + 0.55 * ln * math.cos(a), by + 0.55 * ln * math.sin(a) - abs(droop) * 0.35
-    dx, dy = tx - bx, ty - by
-    L = math.hypot(dx, dy)
-    nx, ny = -dy / L, dx / L
-    p1 = (mx + nx * w, my + ny * w)
-    p2 = (mx - nx * w, my - ny * w)
-    leaf = 'M%s %sQ%s %s %s %sQ%s %s %s %sZ' % (f(bx), f(by), f(p1[0]), f(p1[1]), f(tx), f(ty),
-                                                f(p2[0]), f(p2[1]), f(bx), f(by))
-    rib = 'M%s %sQ%s %s %s %s' % (f(bx), f(by), f(mx), f(my), f(tx), f(ty))
-
-    def q(t, p):   # point on base->p->tip quadratic
-        return ((1 - t) ** 2 * bx + 2 * (1 - t) * t * p[0] + t * t * tx,
-                (1 - t) ** 2 * by + 2 * (1 - t) * t * p[1] + t * t * ty)
-    # feathery leaflet cuts from the midrib to both edges
-    cuts = []
-    for t in (0.35, 0.55, 0.75):
-        m = q(t, (mx, my))
-        for p in (p1, p2):
-            e = q(t + 0.08, p)
-            cuts.append('M%s %sL%s %s' % (f(m[0]), f(m[1]), f(e[0]), f(e[1])))
-    up = p1 if p1[1] < p2[1] else p2
-    snow = 'M%s %sQ%s %s %s %sQ%s %s %s %sZ' % (f(bx), f(by), f(up[0]), f(up[1]), f(tx), f(ty),
-                                                f(mx), f(my), f(bx), f(by))
-    return leaf, rib, ''.join(cuts), snow
-
-
-def jar_svg(zone):
-    st = PALM[zone]
+def jar_counter():
     sw = 4.6
-    b = [shadow(60, 146, 26, 5)]
-    trunk = 'M50 147Q48 120 56 90Q62 66 65 50L74 51Q72 70 68 92Q62 120 66 147Q58 150 50 147Z'
-    b.append(path(trunk, '#b98a5a', stroke('#7a5434', sw)))
-    rings = ''.join('M%s %sq5 3 %s -1' % (f(x), f(y), f(w)) for x, y, w in
-                    ((52, 136, 13), (53, 122, 12), (55, 108, 11), (58, 94, 10), (61, 80, 10), (64, 66, 9)))
-    b.append(path(rings, 'none', stroke('#946a42', 2.4)))
-    b.append(path('M55 140Q53 116 60 92', 'none', stroke('#d4a979', 2.4, ' stroke-opacity="0.8"')))
-    cx, cy = 67, 46
-    back = [(-155, 44, 10, 10), (-25, 44, 10, 10), (-115, 36, -2, 9), (-65, 36, -2, 9)]
-    front = [(-90, 30, 0, 8.5), (180, 48, 20, 11), (0, 46, 20, 11), (152, 42, 22, 10), (28, 42, 22, 10),
-             (124, 32, 18, 9), (58, 32, 18, 9)]
-    gold = st.get('gold')
-    for i, (ang, ln, dr, w) in enumerate(back):
-        leaf, rib, cuts, snow = frond(cx, cy, ang, ln, dr, w)
-        b.append(path(leaf, st['fr_dk'], stroke(st['ol'], sw)))
-        b.append(path(cuts, 'none', stroke(st['ol'], 1.6)))
-    for i, (ang, ln, dr, w) in enumerate(front):
-        leaf, rib, cuts, snow = frond(cx, cy, ang, ln, dr, w)
-        g = gold and i in (1, 4, 5)
-        fill, ol, rb = (gold[0], gold[1], gold[2]) if g else (st['fr'], st['ol'], st['rib'])
-        b.append(path(leaf, fill, stroke(ol, sw)))
-        b.append(path(cuts, 'none', stroke(rb, 1.6)))
-        b.append(path(rib, 'none', stroke(rb, 2)))
-    if st['snow']:
-        # soft snow lumps resting on the arch of the side fronds
-        for ang, ln, dr, w in front[1:5]:
-            a = math.radians(ang)
-            px = cx + 0.52 * ln * math.cos(a)
-            py = cy + 0.52 * ln * math.sin(a) - 2
-            rot = max(-30, min(30, math.degrees(math.atan2(math.sin(a) * 0.4, math.cos(a))) if math.cos(a) > 0
-                               else -math.degrees(math.atan2(math.sin(a) * 0.4, -math.cos(a)))))
-            b.append(path('M%s %sQ%s %s %s %sQ%s %s %s %sZ' % (f(px - 12), f(py + 2), f(px), f(py - 9), f(px + 12), f(py + 2),
-                                                             f(px), f(py + 5), f(px - 12), f(py + 2)),
-                          '#f3f7fb', stroke('#9fb3c4', 1.8) + ' transform="rotate(%s %s %s)"' % (f(rot), f(px), f(py))))
-    b.append(circle(cx, cy, 7, st['fr_dk'], stroke(st['ol'], 3)))
-    if st['snow']:
-        b.append(ellipse(cx, cy - 3, 8, 4.5, '#f3f7fb', stroke('#9fb3c4', 1.6)))
-    if st['nuts']:
-        for nx, ny in ((62, 56), (76, 56), (69, 61)):
-            b.append(circle(nx, ny, 6.2, '#7b4a2b', stroke('#4c2b18', 3)))
-            b.append(circle(nx - 2, ny - 2, 1.8, '#a7744d'))
-    if st['flowers']:
-        for fx, fy in ((42, 146), (78, 146)):
-            for a in range(5):
-                aa = a * 2 * math.pi / 5
-                b.append(circle(fx + 3.2 * math.cos(aa), fy - 3 + 3.2 * math.sin(aa), 2.6, '#f6c9d7', stroke('#c98aa0', 1)))
-            b.append(circle(fx, fy - 3, 1.8, '#f0c75e'))
-    if st['snow']:
-        b.append(ellipse(58, 145, 18, 4.5, '#f3f7fb', stroke('#9fb3c4', 1.8)))
+    ol = '#8c6a48'
+    b = [shadow(60, 145, 38, 5)]
+    body = 'M32 145Q20 145 20 130L20 74Q20 56 36 52L84 52Q100 56 100 74L100 130Q100 145 88 145Z'
+    b.append(path(body, '#efe2c8', stroke(ol, sw)))
+    b.append(path('M84 54Q98 58 98 76L98 130Q98 143 88 143L74 143Q88 120 84 54Z', '#dccaa8'))
+    b.append(path('M28 72Q28 62 36 60', 'none', stroke('#fffaf0', 3.4)))
+    b.append(path('M27 82V120', 'none', stroke('#fffaf0', 3.4)))
+    # muted blue-grey band
+    b.append(path('M21 126H99', 'none', stroke('#9fb0b8', 5)))
+    # cookie motif
+    b.append(circle(60, 96, 19, '#c99460', stroke('#8a5c34', 3.4)))
+    b.append(path('M50 92Q60 84 70 92', 'none', stroke('#dcae7c', 2.4)))
+    for x, y in ((52, 98), (64, 90), (68, 102), (57, 106), (60, 96)):
+        b.append(circle(x, y, 2.4, '#6e4426'))
+    # lid + knob
+    b.append(path('M24 54Q28 36 60 34Q92 36 96 54Q60 60 24 54Z', '#d6b483', stroke(ol, sw)))
+    b.append(path('M36 46Q48 40 60 40', 'none', stroke('#ead0a6', 2.6)))
+    b.append(circle(60, 30, 8, '#d6b483', stroke(ol, sw)))
+    b.append(circle(57, 27, 2.2, '#efdcb8'))
     return svg(120, 150, b)
 
 
-ROCK = {
-    'counter': dict(top='moss', moss='#9cc77a', moss_ol='#6f9b55'),
-    'fridge': dict(top='moss', moss='#80b866', moss_ol='#5a8f47'),
-    'freezer': dict(top='leaves', moss='#b5ad62', moss_ol='#8a8445'),
-    'icebox': dict(top='snow'),
-}
+def jar_fridge():
+    sw = 4.6
+    ol = '#8aa0ac'
+    b = [shadow(60, 145, 34, 5)]
+    body = ('M44 145Q30 145 30 130L30 84Q30 72 40 64Q48 58 48 46L48 32L72 32L72 46Q72 58 80 64'
+            'Q90 72 90 84L90 130Q90 145 76 145Z')
+    b.append(path(body, '#f8faf8', stroke(ol, sw)))
+    b.append(path('M74 64Q88 74 88 86L88 130Q88 143 76 143L68 143Q80 110 74 64Z', '#e2e9ec'))
+    b.append(path('M37 88V126', 'none', stroke('#ffffff', 3.6)))
+    # label band (no text): pale blue with a little milk drop
+    b.append(path('M31 98H89V120H31Z', '#cfe0e8', stroke('#9db6c3', 2.4)))
+    b.append(path('M60 102Q66 110 66 113A6 6 0 0 1 54 113Q54 110 60 102Z', '#ffffff', stroke('#9db6c3', 2)))
+    # cap
+    b.append(rect(45, 20, 75, 34, 5, '#93b2c2', stroke('#5f8191', 3.6)))
+    b.append(path('M50 25H66', 'none', stroke('#bdd3de', 2.2)))
+    return svg(120, 150, b)
 
 
-def cube_svg(zone):
-    st = ROCK[zone]
-    sw = 5.4
-    ol = '#7b6149'
-    body = '#cdae86'
-    shade = '#ae8f6b'
-    hi = '#e6d2b2'
-    big = 'M14 74Q8 56 18 40Q28 18 50 16Q72 14 82 32Q92 48 86 74Q50 80 14 74Z'
-    small = 'M76 76Q74 62 84 58Q94 58 96 68Q98 76 90 78Z'
-    defs = '<clipPath id="r"><path d="%s"/></clipPath>' % big
-    b = [shadow(52, 76, 44, 5)]
-    b.append(path(big, body, stroke(ol, sw)))
-    b.append('<g clip-path="url(#r)">')
-    b.append(path('M58 16Q90 30 88 76L100 80L100 0Z', shade))
-    b.append(path('M8 66Q50 72 92 64L100 90L0 90Z', shade, ' opacity="0.6"'))
-    b.append(path('M24 40Q30 26 46 22Q34 32 30 46Z', hi))
-    b.append(path('M48 46Q56 50 60 60', 'none', stroke(shade, 2.6)))
-    if st['top'] == 'moss':
-        b.append(path('M20 36Q30 18 50 17Q68 16 78 28Q66 30 58 26Q48 34 38 30Q30 38 20 36Z', st['moss'],
-                      stroke(st['moss_ol'], 2.6)))
-    elif st['top'] == 'leaves':
-        b.append(path('M24 32Q34 18 50 17Q66 16 76 28Q62 28 50 26Q36 32 24 32Z', st['moss'], stroke(st['moss_ol'], 2.4)))
-    else:
-        b.append(path('M12 44Q20 18 50 14Q78 14 88 40Q78 34 70 40Q62 32 52 38Q42 32 32 40Q22 36 12 44Z', '#f3f7fb',
-                      stroke('#9fb3c4', 2.6)))
-        b.append(path('M60 18Q80 22 86 36Q78 32 70 36Q66 26 60 18Z', '#d7e3ee'))
-    b.append('</g>')
-    b.append(path(big, 'none', stroke(ol, sw)))
-    b.append(path(small, shade, stroke(ol, sw - 1)))
-    b.append(path('M80 66Q83 61 88 60', 'none', stroke(hi, 2)))
-    if st['top'] == 'leaves':
-        for x, y, a, c in ((40, 22, 30, '#d18a4a'), (60, 21, -40, '#c9a14e')):
-            b.append(path('M%s %sq5 -6 0 -12q-5 6 0 12z' % (f(x), f(y + 6)), c,
-                          stroke('#8f5a2c', 1.4) + ' transform="rotate(%s %s %s)"' % (f(a), f(x), f(y))))
-    if zone == 'icebox':
-        b.append(path('M77 62Q84 54 93 60Q90 62 86 61Q80 63 77 62Z', '#f3f7fb', stroke('#9fb3c4', 1.6)))
-    return svg(100, 80, b, defs)
+def jar_freezer():
+    sw = 4.4
+    b = [shadow(60, 145, 34, 5)]
+    pops = [(-12, 40, 34, '#f1bfa8', '#c48a72'), (12, 80, 34, '#f2e3b6', '#bfa874'), (0, 60, 20, '#bfe0d0', '#7ea895')]
+    for rot, cx, top, fill, ol in pops:
+        g = '<g transform="rotate(%d %d 120)">' % (rot, cx)
+        g += path('M%d 100V128' % cx, 'none', stroke('#c9a77a', 6))
+        g += rect(cx - 13, top, cx + 13, 104, 13, fill, stroke(ol, sw))
+        g += path('M%d %dV%d' % (cx - 6, top + 10, top + 44), 'none', stroke('#ffffff', 3, ' stroke-opacity="0.75"'))
+        g += path('M%d %dq6 5 12 0q6 5 12 0' % (cx - 12, top + 8), 'none', stroke('#ffffff', 2.4, ' stroke-opacity="0.8"'))
+        g += '</g>'
+        b.append(g)
+    cup = 'M26 96L94 96L86 145L34 145Z'
+    b.append(path(cup, '#c6d7e1', stroke('#6f8a9c', sw)))
+    b.append(path('M80 98L92 98L85 143L74 143Z', '#adc3d0'))
+    b.append(path('M26 96L94 96', 'none', stroke('#eef5f9', 3)))
+    b.append(path('M36 108L40 136', 'none', stroke('#ffffff', 3)))
+    b.append(path('M30 120H90', 'none', stroke('#a5bccb', 2.4)))
+    return svg(120, 150, b)
 
 
-BUSH = {
-    'counter': dict(c='#86c26c', dk='#6ca657', ol='#447a3a', hi='#a3d488', bloom=('#f7c8d8', '#e79bb4', '#f0c75e', 9)),
-    'fridge': dict(c='#56a95c', dk='#43904b', ol='#2b6634', hi='#73c074', bloom=('#fbf6e6', '#d8cfb0', '#efc75a', 5)),
-    'freezer': dict(c='#de9a50', dk='#c27b3c', ol='#8a5226', hi='#efb871', bloom=None),
-    'icebox': dict(c='#558f63', dk='#457a52', ol='#2c5638', hi='#6ea67a', bloom=None),
-}
+def jar_icebox():
+    sw = 4.2
+    ol = '#4e5898'
+    b = [shadow(60, 145, 36, 5)]
+
+    def prism(cx, w, top, rot, fill, fac):
+        tip = top - w * 0.9
+        d = 'M%s 144L%s %sL%s %sL%s %sL%s 144Z' % (f(cx - w), f(cx - w), f(top), f(cx), f(tip), f(cx + w), f(top), f(cx + w))
+        fd = 'M%s 144L%s %sL%s %sL%s 144Z' % (f(cx + 1), f(cx + 1), f(tip + 4), f(cx + w - 2), f(top + 2), f(cx + w - 2))
+        hl = 'M%s %sL%s %s' % (f(cx - w + 5), f(top + 8), f(cx - w + 5), f(140))
+        return ('<g transform="rotate(%d %s 144)">' % (rot, f(cx)) + path(d, fill, stroke(ol, sw)) + path(fd, fac)
+                + path(hl, 'none', stroke('#f1f3ff', 2.6, ' stroke-opacity="0.9"')) + path(d, 'none', stroke(ol, sw))
+                + '</g>')
+    b.append(prism(40, 12, 80, -16, '#aab6ec', '#8c99d8'))
+    b.append(prism(82, 11, 88, 15, '#aab6ec', '#8c99d8'))
+    b.append(prism(60, 16, 48, 0, '#bcc6f2', '#9aa6e0'))
+    b.append(path(star4_d(52, 60, 6, 1.2), '#ffffff'))
+    b.append(path('M24 145Q34 132 50 136Q60 128 72 136Q88 132 98 145Z', '#e4e8fb', stroke('#7c86c2', 2.6)))
+    return svg(120, 150, b)
 
 
-def bun_svg(zone):
-    st = BUSH[zone]
-    sw = 4.8
-    lobes = [(28, 54, 20), (50, 44, 25), (72, 54, 20), (40, 62, 18), (62, 62, 18), (50, 66, 16)]
-    b = [shadow(50, 77, 42, 5)]
-    # union outline trick: stroke every lobe, then fill every lobe on top
-    b.append('<g fill="%s"%s>' % (st['ol'], stroke(st['ol'], sw * 2)) +
-             ''.join(circle(x, y, r, st['ol']) for x, y, r in lobes) + '</g>')
-    b.append(''.join(circle(x, y, r, st['c']) for x, y, r in lobes))
+def iso_box(top, left, right, cols, ol, sw):
+    tc, lc, rc = cols
+    return (path(poly_d(left), lc, stroke(ol, sw)) + path(poly_d(right), rc, stroke(ol, sw))
+            + path(poly_d(top), tc, stroke(ol, sw)))
+
+
+def cube_counter():
+    sw = 5
+    b = [shadow(50, 75, 46, 5)]
+    b.append(ellipse(50, 64, 47, 12, '#f2ede2', stroke('#a9a191', sw)))
+    b.append(ellipse(50, 62, 34, 7, '#e6dfd0'))
+    top = [(14, 36), (54, 22), (86, 34), (46, 48)]
+    left = [(14, 36), (46, 48), (46, 66), (14, 54)]
+    right = [(46, 48), (86, 34), (86, 52), (46, 66)]
+    b.append(iso_box(top, left, right, ('#f7e4a4', '#ebcd7e', '#dcbb6a'), '#a8823e', 4.4))
+    b.append(path('M46 32q8 -7 16 -2q5 5 -3 7', 'none', stroke('#fff6d6', 3)))
+    b.append(path('M20 41L42 49', 'none', stroke('#fff4cc', 2.4)))
+    return svg(100, 80, b)
+
+
+def cube_fridge():
+    b = [shadow(50, 74, 46, 5)]
+    A, B, C = (6, 34), (44, 16), (95, 52)
+    top = [A, B, C]
+    front = [A, C, (95, 70), (6, 58)]
+    ol = '#a27b2c'
+    b.append(path(poly_d(front), '#e3bb57', stroke(ol, 4.6)))
+    b.append(path(poly_d(top), '#f1d073', stroke(ol, 4.6)))
+    for x, y, r in ((28, 50, 5.5), (56, 58, 4.2), (78, 64, 3), (16, 52, 2.6), (44, 62, 2.4)):
+        b.append(ellipse(x, y, r, r * 0.8, '#c99c3c'))
+    for x, y, r in ((36, 30, 4.4), (58, 40, 3.2), (24, 36, 2.6)):
+        b.append(ellipse(x, y, r, r * 0.6, '#ddb555'))
+    b.append(path('M16 34L40 23', 'none', stroke('#fbe6a6', 2.6)))
+    return svg(100, 80, b)
+
+
+def cube_freezer():
+    b = [shadow(50, 75, 42, 5)]
+    top = [(50, 6), (90, 22), (50, 38), (10, 22)]
+    left = [(10, 22), (50, 38), (50, 74), (10, 58)]
+    right = [(50, 38), (90, 22), (90, 58), (50, 74)]
+    b.append(iso_box(top, left, right, ('#eef8fd', '#c7e2ef', '#a9cde0'), '#6c9cb5', 4.8))
+    b.append(path('M18 34V56M25 38V45', 'none', stroke('#ffffff', 3.4)))
+    b.append(path('M36 16L58 14', 'none', stroke('#ffffff', 3)))
+    b.append(path('M36 40Q42 52 38 62', 'none', stroke('#e3f2f9', 2.2)))
+    for x, y in ((66, 52), (76, 44), (70, 62)):
+        b.append(circle(x, y, 2, '#e8f5fb'))
+    return svg(100, 80, b)
+
+
+def cube_icebox():
+    b = [shadow(50, 75, 46, 5)]
+    top = [(50, 12), (92, 30), (50, 46), (8, 30)]
+    left = [(8, 30), (50, 46), (50, 72), (8, 56)]
+    right = [(50, 46), (92, 30), (92, 56), (50, 72)]
+    b.append(iso_box(top, left, right, ('#aeb9ea', '#8995d1', '#7682c2'), '#434c8e', 4.6))
+    b.append(path('M8 30Q20 20 34 24Q44 14 58 18Q72 16 84 26Q74 30 64 28Q52 34 40 30Q26 36 8 30Z', '#e6eafb',
+                  stroke('#7c86c2', 2.2)))
+    b.append(path('M62 54L68 46L74 52L80 44M24 46L30 54', 'none', stroke('#c9d0f4', 2)))
+    b.append(path('M14 38V50', 'none', stroke('#c9d0f4', 2.6)))
+    return svg(100, 80, b)
+
+
+def bun_counter():
+    sw = 4.6
+    ol = '#8a5a30'
+    b = [shadow(50, 74, 42, 5)]
+    b.append(ellipse(50, 54, 42, 20, '#c58a52', stroke(ol, sw)))
+    b.append(ellipse(50, 46, 40, 18, '#dba86b', stroke(ol, sw)))
+    # swirl
+    pts = []
+    for i in range(70):
+        t = i / 69
+        a = t * 3.3 * 2 * math.pi
+        r = 3 + t * 33
+        pts.append((50 + r * math.cos(a), 46 + 0.46 * r * math.sin(a)))
+    b.append(path(poly_d(pts, False), 'none', stroke('#a66a38', 3.4)))
+    b.append(path(poly_d([(x, y - 1.6) for x, y in pts[8:]], False), 'none', stroke('#e8bd84', 1.6, ' stroke-opacity="0.8"')))
+    # icing drizzle
+    b.append(path('M22 40Q30 50 36 38Q44 52 52 38Q58 52 66 40Q72 50 78 42', 'none', stroke('#f8efdc', 3.4)))
+    b.append(path('M18 58Q50 70 82 58', 'none', stroke('#a96f3c', 2.2, ' stroke-opacity="0.8"')))
+    b = [b[0], '<g transform="translate(0,-4)">'] + b[1:] + ['</g>']
+    return svg(100, 80, b)
+
+
+def bun_fridge():
+    sw = 4.6
+    ol = '#5c8a4c'
+    lobes = [(30, 52, 19), (50, 44, 23), (70, 52, 19), (40, 60, 17), (60, 60, 17), (50, 64, 15)]
+    b = [shadow(50, 75, 40, 5)]
+    b.append('<g%s>' % stroke(ol, sw * 2) + ''.join(circle(x, y, r, ol) for x, y, r in lobes) + '</g>')
+    b.append(''.join(circle(x, y, r, '#abd092') for x, y, r in lobes))
     clip = ''.join('<circle cx="%s" cy="%s" r="%s"/>' % (x, y, r) for x, y, r in lobes)
     defs = '<clipPath id="b">%s</clipPath>' % clip
     b.append('<g clip-path="url(#b)">')
-    b.append(path('M0 62Q50 76 100 60L100 90L0 90Z', st['dk']))
-    b.append(path('M54 30Q80 36 94 56L100 0Z', st['dk'], ' opacity="0.55"'))
-    for x, y, r in ((40, 34, 7), (24, 44, 5), (60, 30, 4)):
-        b.append(ellipse(x, y, r, r * 0.7, st['hi']))
-    # leafy inner arcs
-    b.append(path('M20 60q5 -5 10 -1M60 48q6 -4 10 1M44 72q6 -5 12 -1M72 66q4 -4 8 0', 'none', stroke(st['dk'], 2.2)))
-    if zone == 'icebox':
-        b.append(path('M8 50Q14 30 30 32Q36 18 50 18Q66 18 72 32Q88 30 92 50Q84 44 76 48Q70 40 62 44Q54 36 46 42'
-                      'Q38 36 32 44Q24 40 18 48Q12 44 8 50Z', '#f3f7fb', stroke('#9fb3c4', 2.4)))
+    b.append(path('M0 60Q50 74 100 58L100 90L0 90Z', '#8fbb76'))
+    b.append(circle(50, 44, 12, '#c6e3ad'))
+    # leaf veins
+    b.append(path('M50 30Q46 44 50 56M50 44Q40 46 32 42M50 46Q60 48 68 44M30 52Q34 60 40 64M70 52Q66 60 60 64',
+                  'none', stroke('#7ea866', 2.2)))
+    b.append(path('M24 46Q28 38 36 38M62 32Q70 34 74 42', 'none', stroke('#d7eec3', 2.4)))
     b.append('</g>')
-    if zone == 'freezer':
-        for x, y, a, c in ((26, 50, 20, '#b8582f'), (60, 32, -30, '#c27a3a'), (76, 58, 60, '#b8582f'), (44, 66, -70, '#c27a3a')):
-            b.append(path('M%s %sq4 -5 0 -10q-4 5 0 10z' % (f(x), f(y + 5)), c,
-                          stroke(st['ol'], 1.2) + ' transform="rotate(%s %s %s)"' % (f(a), f(x), f(y))))
-    if st['bloom']:
-        pc, po, cc, n = st['bloom']
-        rnd = random.Random('bun-' + zone)
-        spots = [(34, 40), (58, 34), (70, 50), (44, 56), (24, 54), (62, 64), (48, 42), (80, 58), (36, 68)][:n]
-        for x, y in spots:
-            x += rnd.uniform(-2, 2)
-            y += rnd.uniform(-2, 2)
-            for a in range(5):
-                aa = a * 2 * math.pi / 5 + 0.3
-                b.append(circle(x + 3 * math.cos(aa), y + 3 * math.sin(aa), 2.5, pc, stroke(po, 0.9)))
-            b.append(circle(x, y, 1.6, cc))
-    # lift the bun 8 units (the shadow stays on the ground) so the bottom outline is never cut by the viewBox
-    b = [b[0], '<g transform="translate(0,-8)">'] + b[1:] + ['</g>']
+    b = [b[0], '<g transform="translate(0,-6)">'] + b[1:] + ['</g>']
     return svg(100, 80, b, defs)
+
+
+def bun_freezer():
+    sw = 4.4
+    ol = '#7a95a6'
+    b = [shadow(50, 75, 42, 5)]
+    bag = 'M16 30Q14 24 22 24L78 22Q86 22 85 30L90 64Q91 74 80 74L20 74Q9 74 11 64Z'
+    b.append(path(bag, '#e2edf2', stroke(ol, sw)))
+    b.append(path('M76 26Q86 28 87 40L90 64Q90 72 80 72L72 72Q84 50 76 26Z', '#cad9e2'))
+    # muted green band + pea window
+    b.append(path('M12 60Q50 64 90 58L90 66Q90 73 80 73L20 73Q11 73 11 66Z', '#a9c59b'))
+    b.append(ellipse(50, 44, 24, 12, '#f4f9fb', stroke('#9db4c2', 2.4)))
+    for x, y in ((38, 44), (46, 40), (54, 46), (62, 42), (46, 49), (56, 37)):
+        b.append(circle(x, y, 4.4, '#9fc28a', stroke('#6f985e', 1.4)))
+        b.append(circle(x - 1.3, y - 1.4, 1.2, '#d7ebc9'))
+    # crimped top seal
+    b.append(path('M16 30L84 28', 'none', stroke('#b9cbd6', 3)))
+    b.append(path('M20 26l4 4l4 -4l4 4l4 -4l4 4l4 -4l4 4l4 -4l4 4l4 -4l4 4l4 -4l4 4l4 -4l4 4',
+                  'none', stroke('#9db4c2', 1.4)))
+    # frost
+    b.append(path('M22 36Q26 32 30 34M70 62l4 -3M20 50l3 -2', 'none', stroke('#ffffff', 2.4)))
+    b = [b[0], '<g transform="translate(0,-2)">'] + b[1:] + ['</g>']
+    return svg(100, 80, b)
+
+
+def bun_icebox():
+    b = [shadow(50, 74, 46, 5)]
+    mound = ('M5 72Q4 58 16 54Q18 40 32 40Q40 26 54 30Q66 22 76 34Q90 36 90 50Q98 56 95 72Z')
+    b.append(path('M62 30L70 12M66 22L74 18', 'none', stroke('#7a6458', 3)))
+    b.append(path(mound, '#e2e6fb', stroke('#6a73b2', 4.6)))
+    b.append(path('M74 36Q88 38 88 52Q95 58 93 70L60 70Q86 58 74 36Z', '#bcc3ea'))
+    b.append(path('M8 70Q30 62 50 66Q72 62 93 70Z', '#c6ccef'))
+    b.append(path('M22 50Q26 44 32 44M42 36Q48 32 54 33', 'none', stroke('#ffffff', 3)))
+    b.append(path('M50 46Q58 52 56 60M24 60Q30 58 34 62', 'none', stroke('#b6bde6', 2.2)))
+    b.append(path(star4_d(38, 54, 4.6, 1.1), '#ffffff'))
+    b.append(path(star4_d(72, 48, 3.4, 0.9), '#ffffff'))
+    b.append(path('M5 72Q50 76 95 72', 'none', stroke('#6a73b2', 4.6)))
+    return svg(100, 80, b)
+
+
+PROPS = {
+    'jar': {'counter': jar_counter, 'fridge': jar_fridge, 'freezer': jar_freezer, 'icebox': jar_icebox},
+    'cube': {'counter': cube_counter, 'fridge': cube_fridge, 'freezer': cube_freezer, 'icebox': cube_icebox},
+    'bun': {'counter': bun_counter, 'fridge': bun_fridge, 'freezer': bun_freezer, 'icebox': bun_icebox},
+}
 
 
 # ---------------------------------------------------------------- particles
 def particles():
     out = {}
-    out['blossom'] = svg(20, 20, [
-        path('M8.6 2.6Q10 4.4 11.4 2.6C16 5 16.5 12.5 10 18C3.5 12.5 4 5 8.6 2.6Z', '#f8c3d3', stroke('#e08aa6', 1.3)),
-        path('M10 16Q9 11 10 8', 'none', stroke('#f2a3bb', 1)),
-        ellipse(7.5, 8, 1.6, 2.6, '#fde3ec')])
-    wings = ''.join([
-        path('M12 10C8 2 2 1 2 6C2 10 6 11 12 10Z', '#fbe7a0', stroke('#c99a3c', 1.3)),
-        path('M12 10C16 2 22 1 22 6C22 10 18 11 12 10Z', '#fbe7a0', stroke('#c99a3c', 1.3)),
-        path('M12 10C8 12 4 16 6 18C8 19 11 15 12 10Z', '#f6d27a', stroke('#c99a3c', 1.3)),
-        path('M12 10C16 12 20 16 18 18C16 19 13 15 12 10Z', '#f6d27a', stroke('#c99a3c', 1.3)),
-        circle(6, 6, 1.4, '#f2a35a'), circle(18, 6, 1.4, '#f2a35a')])
-    out['butterfly'] = svg(24, 20, [wings, ellipse(12, 11, 1.4, 5, '#6b4a3a'),
-                                    path('M12 6Q10 2 8.5 1.5M12 6Q14 2 15.5 1.5', 'none', stroke('#6b4a3a', 0.9))])
-    out['sunmote'] = svg(16, 16, [circle(8, 8, 8, 'url(#s)'), circle(8, 8, 2.2, '#fffbe6')],
-                         rad_grad('s', [(0, '#fff6c8', 0.95), (0.45, '#ffe58a', 0.55), (1, '#ffe58a', 0)]))
-    out['leaf'] = svg(20, 20, [
-        path('M10 19L10 15C6 16 2 14 2 10Q5 10 6 8Q3 5 5 3Q8 4 10 1Q12 4 15 3Q17 5 14 8Q15 10 18 10C18 14 14 16 10 15Z',
-             '#e0883e', stroke('#9a4f22', 1.3)),
-        path('M10 15L10 5M10 11L6 8M10 11L14 8', 'none', stroke('#b5622a', 1)),
-        ellipse(7, 7, 1.4, 2, '#f2ae66')])
-    arm = ''.join('M12 12L%s %sM%s %sL%s %sM%s %sL%s %s' % (
-        f(12 + 10 * math.cos(a)), f(12 + 10 * math.sin(a)),
-        f(12 + 6 * math.cos(a)), f(12 + 6 * math.sin(a)), f(12 + 6 * math.cos(a) + 3 * math.cos(a + 0.9)),
-        f(12 + 6 * math.sin(a) + 3 * math.sin(a + 0.9)),
-        f(12 + 6 * math.cos(a)), f(12 + 6 * math.sin(a)), f(12 + 6 * math.cos(a) + 3 * math.cos(a - 0.9)),
-        f(12 + 6 * math.sin(a) + 3 * math.sin(a - 0.9))) for a in [i * math.pi / 3 - math.pi / 2 for i in range(6)])
-    out['snowflake'] = svg(24, 24, [path(arm, 'none', stroke('#a9c4dc', 3.4)), path(arm, 'none', stroke('#ffffff', 1.7)),
-                                    circle(12, 12, 2.2, '#ffffff')])
+    out['mote'] = svg(16, 16, [circle(8, 8, 8, 'url(#s)'), circle(8, 8, 2, '#fffaf0')],
+                      rad_grad('s', [(0, '#fff3d8', 0.95), (0.45, '#f6deb0', 0.5), (1, '#f6deb0', 0)]))
+    wisp = 'M24 62C12 52 34 44 24 32C14 20 34 14 26 2'
+    out['steam'] = svg(48, 64, [
+        path(wisp, 'none', stroke('#ffffff', 14, ' stroke-opacity="0.18"')),
+        path(wisp, 'none', stroke('#ffffff', 8, ' stroke-opacity="0.3"')),
+        path(wisp, 'none', stroke('#ffffff', 3.4, ' stroke-opacity="0.55"'))])
+    out['mist'] = svg(96, 48, [
+        ellipse(48, 28, 46, 18, 'url(#m)'),
+        ellipse(32, 28, 24, 11, '#f1f7fb', ' opacity="0.35"'), ellipse(60, 24, 26, 12, '#f4f9fc', ' opacity="0.35"'),
+        ellipse(48, 32, 30, 9, '#e6f0f6', ' opacity="0.3"')],
+        rad_grad('m', [(0, '#eef6fb', 0.55), (0.6, '#e4eff6', 0.3), (1, '#e4eff6', 0)]))
+    arm = ''.join('M12 12L%s %s' % (f(12 + 8.5 * math.cos(a)), f(12 + 8.5 * math.sin(a)))
+                  for a in [i * math.pi / 3 - math.pi / 2 for i in range(6)])
+    out['snowflake'] = svg(24, 24, [circle(12, 12, 11, 'url(#w)'), path(arm, 'none', stroke('#ffffff', 2.2, ' stroke-opacity="0.9"')),
+                                    circle(12, 12, 3.4, '#ffffff')],
+                           rad_grad('w', [(0, '#ffffff', 0.7), (0.5, '#eef5ff', 0.3), (1, '#eef5ff', 0)]))
+    out['glint'] = svg(24, 24, [circle(12, 12, 8, 'url(#g)'), path(star4_d(12, 12, 11.5, 1.4), '#ffffff'),
+                                path(star4_d(12, 12, 5, 0.8), '#ffffff', ' transform="rotate(45 12 12)"'),
+                                circle(12, 12, 1.8, '#ffffff')],
+                        rad_grad('g', [(0, '#d6ecff', 0.9), (1, '#d6ecff', 0)]))
     out['smoke'] = svg(64, 64, [
         circle(32, 32, 30, 'url(#k)'),
-        circle(24, 36, 14, '#f6efe6', ' opacity="0.75"'), circle(38, 30, 15, '#f8f2ea', ' opacity="0.8"'),
-        circle(32, 40, 12, '#ebe2d8', ' opacity="0.6"'), circle(36, 26, 7, '#ffffff', ' opacity="0.55"')],
-        rad_grad('k', [(0, '#efe6dc', 0.7), (0.6, '#e6dcd2', 0.4), (1, '#e6dcd2', 0)]))
-    out['dust'] = svg(32, 32, [circle(16, 16, 15, 'url(#d)'), circle(12, 18, 6, '#f1e1bd', ' opacity="0.6"'),
-                               circle(19, 15, 6.5, '#f4e7c8', ' opacity="0.6"')],
-                      rad_grad('d', [(0, '#e8d3a6', 0.75), (0.6, '#e8d3a6', 0.35), (1, '#e8d3a6', 0)]))
+        circle(24, 36, 14, '#eef7fc', ' opacity="0.75"'), circle(38, 30, 15, '#f4fafd', ' opacity="0.8"'),
+        circle(32, 40, 12, '#dbeaf4', ' opacity="0.6"'), circle(36, 26, 7, '#ffffff', ' opacity="0.6"')],
+        rad_grad('k', [(0, '#e4f1f9', 0.75), (0.6, '#d6e8f3', 0.4), (1, '#d6e8f3', 0)]))
+    out['dust'] = svg(32, 32, [circle(16, 16, 15, 'url(#d)'), circle(12, 18, 6, '#ece6dc', ' opacity="0.6"'),
+                               circle(19, 15, 6.5, '#f2ede6', ' opacity="0.6"')],
+                      rad_grad('d', [(0, '#e2dbcf', 0.75), (0.6, '#e2dbcf', 0.35), (1, '#e2dbcf', 0)]))
     star = 'M16 1Q18 14 31 16Q18 18 16 31Q14 18 1 16Q14 14 16 1Z'
-    out['sparkle'] = svg(32, 32, [circle(16, 16, 9, 'url(#p)'), path(star, '#fff3b0', stroke('#f2c14e', 1.4)),
+    out['sparkle'] = svg(32, 32, [circle(16, 16, 9, 'url(#p)'), path(star, '#fff6c4', stroke('#e8bf52', 1.4)),
                                   circle(16, 16, 3, '#ffffff')],
-                         rad_grad('p', [(0, '#fff8d0', 0.9), (1, '#fff8d0', 0)]))
-    out['spark'] = svg(12, 12, [circle(6, 6, 6, 'url(#q)'), circle(6, 6, 3, '#fff2c4')],
-                       rad_grad('q', [(0, '#ffd38a', 1), (0.6, '#ffb26b', 0.6), (1, '#ffb26b', 0)]))
+                         rad_grad('p', [(0, '#fff8d8', 0.9), (1, '#fff8d8', 0)]))
+    out['spark'] = svg(12, 12, [circle(6, 6, 6, 'url(#q)'), circle(6, 6, 2.8, '#ffffff')],
+                       rad_grad('q', [(0, '#e6f6ff', 1), (0.6, '#a9dcf5', 0.6), (1, '#a9dcf5', 0)]))
     out['ripple'] = svg(48, 24, [ellipse(24, 12, 21, 9, 'none', stroke('#ffffff', 2.6, ' stroke-opacity="0.8"')),
-                                 ellipse(24, 12, 14, 5.5, 'none', stroke('#ffffff', 1.4, ' stroke-opacity="0.45"'))])
+                                 ellipse(24, 12, 14, 5.5, 'none', stroke('#dff1fb', 1.4, ' stroke-opacity="0.55"'))])
+    drop = 'M8 1.5Q14.5 10 14.5 13.5A6.5 6.5 0 0 1 1.5 13.5Q1.5 10 8 1.5Z'
+    out['droplet'] = svg(16, 20, [path(drop, '#bfe4f6', stroke('#5f9dbf', 1.3)),
+                                  path('M5 12Q5 9.5 7 8', 'none', stroke('#ffffff', 1.4)),
+                                  circle(10.5, 15, 1.2, '#e6f6fd')])
     return out
 
 
 # ---------------------------------------------------------------- palette
 PALETTE = {
-    'counter': {'banner': '#f28fb0', 'accent': '#7cc46a', 'tint': '#fff0f5', 'tintAlpha': 0.05, 'sea': SEA, 'hud': '#3f6f57'},
-    'fridge': {'banner': '#f5b335', 'accent': '#2fb3a6', 'tint': '#fff4c8', 'tintAlpha': 0.07, 'sea': SEA, 'hud': '#2f6a5f'},
-    'freezer': {'banner': '#e0773a', 'accent': '#c4552d', 'tint': '#ffdcae', 'tintAlpha': 0.07, 'sea': SEA, 'hud': '#6b4a35'},
-    'icebox': {'banner': '#6fa8dc', 'accent': '#9d8ee0', 'tint': '#e8f1ff', 'tintAlpha': 0.08, 'sea': SEA, 'hud': '#3d5675'},
+    'counter': {'banner': '#e9a94f', 'accent': '#c98a4b', 'tint': '#fff2da', 'tintAlpha': 0.06, 'sea': SEA, 'hud': '#7a5232'},
+    'fridge': {'banner': '#86bcd8', 'accent': '#5aa2c2', 'tint': '#eef8ff', 'tintAlpha': 0.06, 'sea': SEA, 'hud': '#3f6478'},
+    'freezer': {'banner': '#5ea6d6', 'accent': '#7fc6e4', 'tint': '#dcf1ff', 'tintAlpha': 0.08, 'sea': SEA, 'hud': '#2f5876'},
+    'icebox': {'banner': '#7d80d8', 'accent': '#a5aaf0', 'tint': '#d6dbff', 'tintAlpha': 0.1, 'sea': SEA, 'hud': '#333a6e'},
 }
 
 
 def main():
-    coast = coast_points()
-    meadow = meadow_points()
-    check_contract(coast, meadow)
+    check_contract()
     sizes = {}
-    for s in SEASON_NAMES:
-        sizes['levels/%s/ground.svg' % s] = write('levels/%s/ground.svg' % s, ground_svg(s, coast, meadow))
-        sizes['props/jar_%s.svg' % s] = write('props/jar_%s.svg' % s, jar_svg(s))
-        sizes['props/cube_%s.svg' % s] = write('props/cube_%s.svg' % s, cube_svg(s))
-        sizes['props/bun_%s.svg' % s] = write('props/bun_%s.svg' % s, bun_svg(s))
+    for z in ZONES:
+        sizes['levels/%s/ground.svg' % z] = write('levels/%s/ground.svg' % z, GROUNDS[z]())
+        for k in ('jar', 'cube', 'bun'):
+            sizes['props/%s_%s.svg' % (k, z)] = write('props/%s_%s.svg' % (k, z), PROPS[k][z]())
     sizes['levels/sea.svg'] = write('levels/sea.svg', sea_svg())
     sizes['props/maker.svg'] = write('props/maker.svg', maker_svg(False))
     sizes['props/maker_frost.svg'] = write('props/maker_frost.svg', maker_svg(True))
     for k, v in particles().items():
         sizes['particles/%s.svg' % k] = write('particles/%s.svg' % k, v)
     write('levels/palette.json', json.dumps(PALETTE, indent=2) + '\n')
+    for k in OLD_PARTICLES:
+        p = os.path.join(OUT, 'particles', k + '.svg')
+        if os.path.exists(p):
+            os.remove(p)
+            print('removed  particles/%s.svg' % k)
     for k in sorted(sizes):
         print('%7d  %s' % (sizes[k], k))
     for k in sizes:

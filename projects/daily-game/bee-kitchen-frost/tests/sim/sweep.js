@@ -8,11 +8,10 @@ const R = require('./run.js');
 const P = require('./players.js');
 const BKF = R.load();
 
-const base = R.TUNINGS.after;
+const base = R.TUNINGS.shipped;
 function cand(name, config, diff, proto) { return { name, proto: proto || {}, config: Object.assign({}, config), diff: { easy: Object.assign({}, diff.easy), normal: Object.assign({}, diff.normal), hard: Object.assign({}, diff.hard) } }; }
 const CANDIDATES = process.env.NOBASE ? [] : [
-  cand('before', {}, { easy: {}, normal: {}, hard: {} }),
-  cand('after', base.config, base.diff, base.proto)
+  cand('shipped', base.config, base.diff)
 ];
 // extra candidates can be passed as JSON files: node sweep.js 40 cand1.json cand2.json
 const N = +(process.argv[2] || 40);
@@ -31,9 +30,9 @@ for (const c of CANDIDATES) {
     const sp = rs.filter(r => r.zones[0].cleared).length / rs.length;
     const yr = rs.filter(r => r.cleared >= 4).length / rs.length;
     const ts = rs.flatMap(r => r.zones.filter(s => s.cleared).map(s => s.playT));
-    const flakes = rs.reduce((a, r) => a + r.zones.reduce((b, s) => b + s.flakes, 0), 0), coco = rs.reduce((a, r) => a + r.zones.reduce((b, s) => b + s.coco, 0), 0);
+    const blocks = rs.reduce((a, r) => a + r.zones.reduce((b, s) => b + s.blocks, 0), 0);
     const pin = rs.reduce((a, r) => a + r.zones.reduce((b, s) => b + s.pinches, 0), 0), pt = rs.reduce((a, r) => a + r.playT, 0);
-    row.push(`${m}/${d}: sp ${Math.round(sp * 100)}% yr ${Math.round(yr * 100)}% t ${q(ts, 0.5).toFixed(0)}s coco ${Math.round(coco / Math.max(1, flakes) * 100)}% p/m ${(pin / (pt / 60)).toFixed(2)}`);
+    row.push(`${m}/${d}: co ${Math.round(sp * 100)}% loop ${Math.round(yr * 100)}% t ${q(ts, 0.5).toFixed(0)}s blk/m ${(blocks / (pt / 60)).toFixed(2)} p/m ${(pin / (pt / 60)).toFixed(2)}`);
   }
   const s = row.join('\n   ');
   console.log(s); lines.push(s);

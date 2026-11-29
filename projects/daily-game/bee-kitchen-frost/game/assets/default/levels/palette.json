@@ -1,34 +1,34 @@
 {
   "counter": {
-    "banner": "#f28fb0",
-    "accent": "#7cc46a",
-    "tint": "#fff0f5",
-    "tintAlpha": 0.05,
-    "sea": "#4cb8c4",
-    "hud": "#3f6f57"
+    "banner": "#e9a94f",
+    "accent": "#c98a4b",
+    "tint": "#fff2da",
+    "tintAlpha": 0.06,
+    "sea": "#7f8794",
+    "hud": "#7a5232"
   },
   "fridge": {
-    "banner": "#f5b335",
-    "accent": "#2fb3a6",
-    "tint": "#fff4c8",
-    "tintAlpha": 0.07,
-    "sea": "#4cb8c4",
-    "hud": "#2f6a5f"
+    "banner": "#86bcd8",
+    "accent": "#5aa2c2",
+    "tint": "#eef8ff",
+    "tintAlpha": 0.06,
+    "sea": "#7f8794",
+    "hud": "#3f6478"
   },
   "freezer": {
-    "banner": "#e0773a",
-    "accent": "#c4552d",
-    "tint": "#ffdcae",
-    "tintAlpha": 0.07,
-    "sea": "#4cb8c4",
-    "hud": "#6b4a35"
+    "banner": "#5ea6d6",
+    "accent": "#7fc6e4",
+    "tint": "#dcf1ff",
+    "tintAlpha": 0.08,
+    "sea": "#7f8794",
+    "hud": "#2f5876"
   },
   "icebox": {
-    "banner": "#6fa8dc",
-    "accent": "#9d8ee0",
-    "tint": "#e8f1ff",
-    "tintAlpha": 0.08,
-    "sea": "#4cb8c4",
-    "hud": "#3d5675"
+    "banner": "#7d80d8",
+    "accent": "#a5aaf0",
+    "tint": "#d6dbff",
+    "tintAlpha": 0.1,
+    "sea": "#7f8794",
+    "hud": "#333a6e"
   }
 }

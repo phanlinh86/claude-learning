@@ -7,13 +7,14 @@ Writes every character / flake / pickup / HUD / icon SVG into game/assets/defaul
     python3 tools/art-characters/gen.py
 
 Contract (docs/DESIGN.md, section 4):
-  bizzy_*.svg   viewBox 0 0 120 120, drawn 72x72, ground point (60,114), faces right
+  bizzy_*.svg   viewBox 0 0 120 120, drawn 72x72, ground anchor (60,114), body
+                centre ~(60,64), faces right, no shadow (the renderer draws it)
   jelly_*.svg   viewBox 0 0 100 80,  drawn 56x45, ground point (50,76), symmetric
-  coco_*.svg   viewBox 0 0 120 100, drawn 64x53, body centre (60,50), faces right
   flake_*.svg   viewBox 0 0 64 64,   drawn 40x40, centre (32,32)
-  honey.svg    viewBox 0 0 64 64,   drawn 36x36, centre (32,32)
-  heart_*.svg  viewBox 0 0 40 36,   drawn 26x24
-  icon.svg     viewBox 0 0 256 256
+  honey.svg     viewBox 0 0 64 64,   drawn 36x36, centre (32,32)
+  shield.svg    viewBox 0 0 120 120, drawn 92x92, centre (60,60)
+  heart_*.svg   viewBox 0 0 40 36,   drawn 26x24
+  icon.svg      viewBox 0 0 256 256
 
 Style: outline = darker shade of the fill (never pure black), ~3.5-4 px at
 drawn size, one shadow shape + one highlight per part, round joins/caps.
@@ -23,6 +24,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "game", "assets", "default"))
+OBSOLETE = ("coco_1.svg", "coco_2.svg")
 
 
 # ------------------------------------------------------------------ helpers --
@@ -38,7 +40,7 @@ def svg(w, h, body, defs=""):
 
 
 def write(name, content):
-    for bad in ("<text", "<script", "<image", "href=\"http", "font"):
+    for bad in ("<text", "<script", "<image", "href=\"http", "font", "<filter", "#000\"", "#000000"):
         assert bad not in content, (name, bad)
     with open(os.path.join(OUT, name), "w", encoding="utf-8") as fh:
         fh.write(content)
@@ -60,17 +62,17 @@ def line(d, col, w, extra=""):
             f'stroke-linecap="round" stroke-linejoin="round"{extra}/>')
 
 
-def outlined(shapes, fill, ol, sw):
-    """Union outline: every shape stroked thick in `ol` first, then all filled.
-    `shapes` are (tag-without-paint) strings like '<ellipse cx=.. />'."""
-    under = "".join(s.replace("/>", f' fill="{ol}" stroke="{ol}" stroke-width="{f(sw * 2)}" '
-                                     f'stroke-linejoin="round" stroke-linecap="round"/>') for s in shapes)
-    over = "".join(s.replace("/>", f' fill="{fill}"/>') for s in shapes)
-    return under + over
+def oline(d, col, ol, w, sw):
+    """A stroked line with an outline: thick dark stroke under a thinner one."""
+    return line(d, ol, w + 2 * sw) + line(d, col, w)
 
 
-def g(body, tf=""):
-    return f'<g transform="{tf}">{body}</g>' if tf else body
+def g(body, tf="", extra=""):
+    return f'<g transform="{tf}"{extra}>{body}</g>' if (tf or extra) else body
+
+
+def clip(cid, shape, body):
+    return f'<clipPath id="{cid}">{shape}</clipPath><g clip-path="url(#{cid})">{body}</g>'
 
 
 def spiral(cx, cy, r, turns, col, w):
@@ -85,399 +87,416 @@ def spiral(cx, cy, r, turns, col, w):
     return line(d, col, w)
 
 
-def zz(x, y, s, col, ol, w):
-    d = f"M{f(x)},{f(y)} h{f(s)} l{f(-s)},{f(s)} h{f(s)}"
-    return line(d, ol, w + 2.6) + line(d, col, w)
+def polar(cx, cy, r, deg):
+    a = math.radians(deg)
+    return cx + r * math.cos(a), cy + r * math.sin(a)
+
+
+def pts(ps):
+    return " ".join(f"{f(x)},{f(y)}" for x, y in ps)
 
 
 # -------------------------------------------------------------------- Bizzy --
-T = dict(
-    fur="#f7f5f0", fur_sh="#dcd8d2", fur_hl="#ffffff", fur_ol="#7b7884",
-    ink="#2b2d3a", ink_sh="#1f2029", ink_hl="#4b4f63", ink_ol="#15161f",
-    red="#e8423f", red_sh="#b92f31", red_hl="#ff7d70", red_ol="#8c1d22",
-    blush="#ff9aa6", eye="#15161f", eye_w="#ffffff", mouth="#c8404a", tongue="#ff8f9c",
+B = dict(
+    yel="#ffc93c", yel_sh="#f0a21f", yel_hl="#fff0a6", yel_ol="#a8650f",
+    brn="#5a3a22", brn_hl="#7d5636", brn_ol="#3a2414",
+    red="#e8423f", red_sh="#b92f31", red_hl="#ff8a78", red_ol="#8c1d22",
+    wing="#e8f6ff", wing_far="#cfe6f7", wing_ol="#6f9fc4", wing_vein="#a9cde6",
+    eye="#3a2414", eye_w="#ffffff", blush="#ff8f86", mouth="#9c3a2a", tongue="#ff8f9c",
 )
-SW_T = 6.4                     # 0.6 px/unit -> 3.85 px drawn
-BODY = (60, 85, 30, 25)      # cx, cy, rx, ry  (bottom y 109.5)
-HEAD = (62, 45, 33, 28.5)      # top y 16.5, bottom y 73.5
-SH_BACK, SH_FRONT = (37, 74), (85, 74)
+SW_B = 6.4                      # 0.6 px/unit -> 3.85 px drawn
+ABD = (46, 76, 30, 24)          # abdomen cx, cy, rx, ry: x 16..76, y 52..100
+HEAD = (74, 50, 27)             # head cx, cy, r:          x 47..101, y 23..77
+HINGE = (44, 54)                # wing root (top of the abdomen, behind the head)
+NECK = (66, 74)                 # head tilt pivot
 
 
-def bizzy_arm(shoulder, rot, front):
-    sx, sy = shoulder
-    fill = T["ink"] if front else T["ink_sh"]
-    a = ell(sx, sy + 11, 8, 12.5, fill, T["ink_ol"], SW_T)
-    hl = ell(sx + 3, sy + 6, 2.6, 4.5, T["ink_hl"]) if front else ""
-    return g(a + hl, f"rotate({f(rot)} {f(sx)} {f(sy)})")
+def bz_wing(angle, near, scale=1.0):
+    """Wing hinged at HINGE; angle in degrees from straight up (negative = back)."""
+    hx, hy = HINGE
+    if not near:
+        hx, hy = hx + 8, hy - 3
+        angle += 14
+    L = 21 * scale
+    fill = B["wing"] if near else B["wing_far"]
+    o = ell(hx, hy - L, 12.5 * scale, L, fill, B["wing_ol"], SW_B * 0.75,
+            extra=' fill-opacity="0.9"')
+    o += line(f"M{f(hx)},{f(hy - 3)} Q{f(hx - 3 * scale)},{f(hy - L)} {f(hx)},{f(hy - 1.75 * L)}",
+              B["wing_vein"], 2.2)
+    if near:
+        o += ell(hx + 4.5 * scale, hy - 1.35 * L, 3 * scale, 6.5 * scale, "#ffffff",
+                 extra=' opacity="0.9"')
+    return g(o, f"rotate({f(angle)} {f(hx)} {f(hy)})")
 
 
-def bizzy_leg(cx, cy, front, sit=False):
-    fill = T["ink"] if front else T["ink_sh"]
-    if sit:   # leg stuck out forward, sole visible
-        o = ell(cx, cy, 12, 9.5, fill, T["ink_ol"], SW_T)
-        o += ell(cx + 2, cy + 0.5, 6, 5.2, "#5b5f72")
-        for dx in (-3.5, 2, 7):
-            o += ell(cx + dx, cy - 5, 1.8, 1.6, "#5b5f72")
-        return o
-    o = ell(cx, cy, 9.8, 8.5, fill, T["ink_ol"], SW_T)
-    if front:
-        o += ell(cx + 3, cy - 4, 3, 2.2, T["ink_hl"])
+def bz_abdomen():
+    cx, cy, rx, ry = ABD
+    shape = f'<ellipse cx="{cx}" cy="{cy}" rx="{rx - 1}" ry="{ry - 1}"/>'
+    o = ell(cx, cy, rx, ry, B["yel"], B["yel_ol"], SW_B)
+    inner = ell(cx, cy, rx, ry, B["yel_sh"]) + ell(cx + 5, cy - 6, rx - 1, ry - 2, B["yel"])
+    # two brown stripes (curved bands across the fuzzy abdomen)
+    for x0 in (24, 41):
+        inner += line(f"M{x0 + 5},{cy - ry - 4} Q{x0 - 4},{cy} {x0 + 4},{cy + ry + 4}", B["brn"], 9)
+        inner += line(f"M{x0 + 3},{cy - ry + 6} Q{x0 - 2},{cy - 12} {x0 - 1},{cy - 6}", B["brn_hl"], 2.2)
+    o += clip("abd", shape, inner)
+    # re-stroke so the stripes do not eat into the outline
+    o += ell(cx, cy, rx, ry, "none", B["yel_ol"], SW_B)
+    # fuzzy highlight on the round (stinger-free) bottom
+    o += ell(26, 63, 4.5, 2.6, B["yel_hl"], rot=-35)
     return o
 
 
-def bizzy_body(dy=0):
-    cx, cy, rx, ry = BODY
-    cy += dy
-    o = ell(cx, cy, rx, ry, T["fur"], T["fur_ol"], SW_T)
-    # one-step shadow: lower-left crescent (light from upper right)
-    o += (f'<clipPath id="bc"><ellipse cx="{cx}" cy="{f(cy)}" rx="{rx - 2}" ry="{f(ry - 2)}"/></clipPath>'
-          f'<g clip-path="url(#bc)">{ell(cx + 9, cy - 7, rx, ry, T["fur_sh"])}'
-          f'{ell(cx + 9, cy - 7, rx, ry, T["fur"])}</g>')
-    # belly patch highlight
-    o += ell(cx + 9, cy - 6, 8, 6, T["fur_hl"], rot=-20)
-    return o
-
-
-def bizzy_scarf_tail(phase, dy=0):
-    # tail trails behind (left) from the knot; phase -1..1 flutters it
-    kx, ky = 40, 75 + dy
-    tx, ty = 20 - 3 * phase, 95 + dy + 3 * phase
-    d = (f"M{kx},{f(ky - 4)} Q{f(kx - 12)},{f(ky + 2 + 2 * phase)} {f(tx)},{f(ty - 4)} "
-         f"L{f(tx + 2)},{f(ty + 5)} L{f(tx + 7)},{f(ty + 1)} "
-         f"Q{f(kx - 6)},{f(ky + 12)} {kx + 4},{f(ky + 5)} Z")
-    return path(d, T["red_sh"], T["red_ol"], SW_T * 0.85)
-
-
-def bizzy_scarf_band(dy=0):
-    d = (f"M34,{69 + dy} Q62,{84 + dy} 89,{67 + dy} L90,{75 + dy} "
-         f"Q62,{92 + dy} 33,{77 + dy} Z")
-    o = path(d, T["red"], T["red_ol"], SW_T * 0.85)
-    o += line(f"M40,{f(77.5 + dy)} Q62,{f(88 + dy)} 84,{f(76.5 + dy)}", T["red_sh"], 3.2)
-    o += line(f"M70,{f(78 + dy)} Q78,{f(76 + dy)} 84,{f(72 + dy)}", T["red_hl"], 2.4)
-    # knot on the shoulder side
-    o += ell(40, 76 + dy, 6.5, 6, T["red"], T["red_ol"], SW_T * 0.7)
-    o += ell(41.5, 74 + dy, 2, 1.6, T["red_hl"])
-    return o
-
-
-def bizzy_head(expr, dy=0, rot=0):
-    hx, hy, rx, ry = HEAD
-    hy += dy
+def bz_legs(pose):
     o = ""
-    # ears (behind the head)
-    for (ex, ey, r) in ((37, 21, 11), (84, 18, 11.5)):
-        o += ell(ex, ey + dy, r, r, T["ink"], T["ink_ol"], SW_T)
-        o += ell(ex + 1.5, ey + dy + 1.5, r * 0.45, r * 0.45, T["ink_hl"])
-    o += ell(hx, hy, rx, ry, T["fur"], T["fur_ol"], SW_T)
-    o += (f'<clipPath id="hc"><ellipse cx="{hx}" cy="{f(hy)}" rx="{rx - 2}" ry="{f(ry - 2)}"/></clipPath>'
-          f'<g clip-path="url(#hc)">{ell(hx, hy, rx, ry, T["fur_sh"])}'
-          f'{ell(hx + 7, hy - 5, rx - 1, ry - 1, T["fur"])}</g>')
-    o += ell(hx + 14, hy - 17, 7, 3.6, T["fur_hl"], rot=18)
-    # eye patches (3/4 view: face centre shifted right)
-    pL, pR = (53, 46 + dy), (79, 45 + dy)
-    o += ell(*pL, 9.5, 11.5, T["ink"], rot=28)
-    o += ell(*pR, 8.8, 11, T["ink"], rot=-26)
-    eL, eR = (54.5, 44 + dy), (79.5, 43 + dy)
+    if pose == "sleep":
+        return o
+    for (x, y, rot, near) in ((40, 98, 12, False), (56, 98, -8, True)):
+        dx = {"walk1": 2, "walk2": -2}.get(pose, 0) * (1 if near else -1)
+        col = B["brn"] if near else B["brn_ol"]
+        o += oline(f"M{x},{y - 4} L{x + dx - 1},{y + 5}", col, B["brn_ol"], 4.2, 1.9)
+        o += ell(x + dx - 1, y + 6.5, 3.6, 2.6, col, B["brn_ol"], 1.9)
+    return o
+
+
+def bz_arm(pose, near):
+    """Little brown arm stub. Shoulders sit just under the head on the abdomen."""
+    sx, sy = (80, 81) if near else (64, 85)
+    rot = {"idle": -20, "walk1": -30, "walk2": -10, "happy": -125,
+           "hurt": -75, "sleep": 30}[pose]
+    if not near:
+        rot = {"happy": 140, "hurt": 70}.get(pose, rot + 25)
+    col = B["brn"] if near else B["brn_ol"]
+    o = oline(f"M{sx},{sy} L{sx},{sy + 7}", col, B["brn_ol"], 5, 1.9)
+    o += ell(sx, sy + 8.5, 4, 4, col, B["brn_ol"], 1.9)
+    if near:
+        o += ell(sx + 1, sy + 7.3, 1.4, 1.2, B["brn_hl"])
+    return g(o, f"rotate({f(rot)} {sx} {sy})")
+
+
+def bz_scarf(phase):
+    """Red knitted scarf around the neck; the tail trails back and flutters."""
+    o = ""
+    kx, ky = 56, 72                       # knot on the back of the neck
+    # two short scarf ends hanging back from the knot, swinging with `phase`
+    for (ln, ang, col) in ((19, 52, B["red_sh"]), (16, 78, B["red"])):
+        a = ang + 10 * phase
+        ex, ey = polar(kx, ky, ln, 180 - a)
+        nx, ny = polar(0, 0, 4.2, 90 - a)          # half-width normal
+        d = (f"M{f(kx + nx)},{f(ky + ny)} L{f(ex + nx * 0.9)},{f(ey + ny * 0.9)} "
+             f"L{f(ex - nx * 0.9)},{f(ey - ny * 0.9)} L{f(kx - nx)},{f(ky - ny)} Z")
+        o += path(d, col, B["red_ol"], SW_B * 0.75)
+        # fringe
+        fx, fy = polar(ex, ey, 3.5, 180 - a)
+        o += line(f"M{f(ex + nx * 0.5)},{f(ey + ny * 0.5)} L{f(fx + nx * 0.5)},{f(fy + ny * 0.5)} "
+                  f"M{f(ex - nx * 0.5)},{f(ey - ny * 0.5)} L{f(fx - nx * 0.5)},{f(fy - ny * 0.5)}",
+                  B["red_ol"], 1.8)
+    return o
+
+
+def bz_collar():
+    """Front band of the scarf, drawn over the bottom of the head like a collar."""
+    kx, ky = 56, 72
+    band = "M51,69 Q74,89 98,70 L99,78 Q74,97 50,77 Z"
+    o = ""
+    o += path(band, B["red"], B["red_ol"], SW_B * 0.8)
+    o += line("M56,80 Q74,93 95,79", B["red_sh"], 2.4)
+    o += line("M78,82 Q88,80 94,74", B["red_hl"], 2)
+    for x, y in ((63, 79), (73, 83), (84, 82), (93, 76)):        # knit ribs
+        o += line(f"M{x},{y - 1} L{x + 0.6},{y + 4.5}", B["red_sh"], 1.5)
+    o += ell(kx, ky + 1, 6.8, 6.2, B["red"], B["red_ol"], SW_B * 0.7)
+    o += ell(kx + 1.5, ky - 1, 2.2, 1.6, B["red_hl"])
+    return o
+
+
+def bz_antennae(droop=False):
+    o = ""
+    for (bx, by, tx, ty, cx, cy) in ((64, 27, 58, 9, 56, 18), (84, 28, 92, 10, 92, 20)):
+        if droop:
+            tx, ty, cx, cy = tx - 8, ty + 10, cx - 4, cy + 2
+        d = f"M{bx},{by} Q{cx},{cy} {tx},{ty}"
+        o += oline(d, B["brn"], B["brn_ol"], 3.2, 1.8)
+        o += ell(tx, ty, 4.6, 4.6, B["brn"], B["brn_ol"], 2.2)
+        o += ell(tx + 1.2, ty - 1.3, 1.5, 1.3, B["brn_hl"])
+    return o
+
+
+def bz_head(expr, droop=False):
+    hx, hy, r = HEAD
+    o = bz_antennae(droop)
+    o += ell(hx, hy, r, r, B["yel"], B["yel_ol"], SW_B)
+    o += clip("hd", f'<circle cx="{hx}" cy="{hy}" r="{r - 1}"/>',
+              ell(hx, hy, r, r, B["yel_sh"]) + ell(hx + 4, hy - 5, r - 1, r - 2, B["yel"]))
+    o += ell(hx + 10, hy - 17, 7, 3.4, B["yel_hl"], rot=20)
+    # fuzzy tuft on the crown
+    o += path(f"M{hx - 6},{hy - r + 2} q2,-6 5,-1 q3,-6 6,0", B["yel"], B["yel_ol"], 2.4)
+    # face (3/4 view: shifted towards the front, right)
+    eL, eR = (71, 51), (89, 50)
     if expr == "open":
         for (x, y) in (eL, eR):
-            o += ell(x, y, 4.8, 5.2, T["eye_w"])
-            o += ell(x + 1.2, y + 0.6, 3.2, 3.7, T["eye"])
-            o += ell(x + 2.2, y - 0.9, 1.3, 1.3, T["eye_w"])
+            o += ell(x, y, 5.2, 6.6, B["eye"])
+            o += ell(x + 1.6, y - 2.4, 2.1, 2.3, B["eye_w"])
+            o += ell(x - 1.5, y + 2.8, 1, 1, B["eye_w"], extra=' opacity="0.8"')
     elif expr == "happy":
         for (x, y) in (eL, eR):
-            o += line(f"M{f(x - 4.8)},{f(y + 2.5)} Q{f(x)},{f(y - 5.5)} {f(x + 4.8)},{f(y + 2.5)}", T["eye_w"], 3)
+            o += line(f"M{f(x - 5)},{f(y + 2.5)} Q{f(x)},{f(y - 6)} {f(x + 5)},{f(y + 2.5)}", B["eye"], 3.2)
     elif expr == "dizzy":
-        o += spiral(eL[0], eL[1], 5.2, 1.7, T["eye_w"], 1.9)
-        o += spiral(eR[0], eR[1], 5.0, 1.7, T["eye_w"], 1.9)
+        o += spiral(eL[0], eL[1], 5.6, 1.7, B["eye"], 2.2)
+        o += spiral(eR[0], eR[1], 5.4, 1.7, B["eye"], 2.2)
     else:  # sleep
         for (x, y) in (eL, eR):
-            o += line(f"M{f(x - 4.5)},{f(y)} Q{f(x)},{f(y + 4.5)} {f(x + 4.5)},{f(y)}", T["eye_w"], 2.8)
-    # blush
-    o += ell(44, 60 + dy, 5, 3, T["blush"], extra=' opacity="0.75"')
-    o += ell(90, 58 + dy, 4, 2.8, T["blush"], extra=' opacity="0.75"')
-    # nose
-    nx, ny = 68.5, 55 + dy
-    o += path(f"M{f(nx - 5)},{f(ny - 2)} Q{nx},{f(ny - 4)} {f(nx + 5)},{f(ny - 2)} "
-              f"Q{f(nx + 4)},{f(ny + 3)} {nx},{f(ny + 3.6)} Q{f(nx - 4)},{f(ny + 3)} {f(nx - 5)},{f(ny - 2)} Z",
-              T["ink"])
-    o += ell(nx + 1.5, ny - 1.6, 1.6, 0.9, T["ink_hl"])
-    # mouth
-    my = ny + 4
+            o += line(f"M{f(x - 5)},{f(y)} Q{f(x)},{f(y + 4.5)} {f(x + 5)},{f(y)}", B["eye"], 2.8)
+    o += ell(63, 61, 5, 3.2, B["blush"], extra=' opacity="0.75"')
+    o += ell(96, 60, 3.6, 3, B["blush"], extra=' opacity="0.75"')
+    mx, my = 81, 62
     if expr == "happy":
-        o += path(f"M{f(nx - 6)},{f(my + 1)} Q{nx},{f(my + 2)} {f(nx + 6)},{f(my + 0.5)} "
-                  f"Q{f(nx + 5)},{f(my + 9)} {nx},{f(my + 9)} Q{f(nx - 5)},{f(my + 9)} {f(nx - 6)},{f(my + 1)} Z",
-                  T["mouth"], T["ink"], 1.6)
-        o += path(f"M{f(nx - 3)},{f(my + 6.4)} Q{nx},{f(my + 4)} {f(nx + 3)},{f(my + 6.2)} "
-                  f"Q{nx},{f(my + 8.6)} {f(nx - 3)},{f(my + 6.4)} Z", T["tongue"])
+        o += path(f"M{mx - 6},{my - 1} Q{mx},{my} {mx + 6},{my - 1.5} "
+                  f"Q{mx + 5},{my + 7} {mx},{my + 7} Q{mx - 5},{my + 7} {mx - 6},{my - 1} Z",
+                  B["mouth"], B["brn_ol"], 1.5)
+        o += path(f"M{mx - 3},{my + 4.6} Q{mx},{my + 2.6} {mx + 3},{my + 4.4} "
+                  f"Q{mx},{my + 6.6} {mx - 3},{my + 4.6} Z", B["tongue"])
     elif expr == "dizzy":
-        o += line(f"M{f(nx - 6)},{f(my + 4)} q2,-2.5 4,0 q2,2.5 4,0 q2,-2.5 4,0", T["ink"], 1.9)
+        o += line(f"M{mx - 6},{my + 1} q2,-2.5 4,0 q2,2.5 4,0 q2,-2.5 4,0", B["brn_ol"], 2)
     elif expr == "sleep":
-        o += ell(nx, my + 3.2, 2.2, 2.0, T["mouth"], T["ink"], 1.4)
+        o += ell(mx, my + 1.5, 2.2, 2, B["mouth"], B["brn_ol"], 1.4)
     else:
-        o += line(f"M{nx},{f(my - 0.6)} q-1.5,3.6 -5,2.2 M{nx},{f(my - 0.6)} q1.5,3.6 5,2.2", T["ink"], 1.9)
-    return g(o, f"rotate({f(rot)} 62 {f(74 + dy)})" if rot else "")
+        o += line(f"M{mx - 4.5},{my - 0.5} Q{mx},{my + 4.5} {mx + 4.5},{my - 0.5}", B["brn_ol"], 2.2)
+    return o
+
+
+WINGS = {"idle": -38, "walk1": -8, "walk2": -78, "happy": -20, "hurt": -55, "sleep": -82}
+TAIL = {"idle": 0, "walk1": -1, "walk2": 1, "happy": -0.6, "hurt": 0.6, "sleep": 1}
+EXPR = {"idle": "open", "walk1": "open", "walk2": "open", "happy": "happy",
+        "hurt": "dizzy", "sleep": "sleep"}
+
+
+def bizzy_parts(pose):
+    sleep = pose == "sleep"
+    ws = 0.8 if sleep else 1.0
+    o = bz_wing(WINGS[pose], False, ws)
+    o += bz_arm(pose, False)
+    o += bz_legs(pose)
+    o += bz_abdomen()
+    o += bz_wing(WINGS[pose], True, ws)
+    o += bz_scarf(TAIL[pose])
+    head = bz_head(EXPR[pose], droop=sleep) + bz_collar()
+    o += g(head, f"rotate(10 {NECK[0]} {NECK[1]})") if sleep else head
+    o += bz_arm(pose, True)
+    return o
 
 
 def bizzy(pose):
     """pose: idle | walk1 | walk2 | happy | hurt | sleep"""
-    legs = {"idle": ((46, 105.5), (73, 105.5)),
-            "walk1": ((40, 105.5), (79, 101.5)),
-            "walk2": ((47, 101), (69, 105.5))}
-    arms = {"idle": (16, -16), "walk1": (36, -36), "walk2": (-4, 6),
-            "happy": (128, -128), "hurt": (70, -70), "sleep": (10, 30)}
-    tail = {"idle": 0, "walk1": 1, "walk2": -1, "happy": 0.6, "hurt": -0.6, "sleep": 0}
-    expr = {"idle": "open", "walk1": "open", "walk2": "open", "happy": "happy",
-            "hurt": "dizzy", "sleep": "sleep"}[pose]
-    ab, af = arms[pose]
-    o = ""
+    o = bizzy_parts(pose)
     if pose == "sleep":
-        dy = 4.5   # sat down: body rests on the ground at y 114
-        o += bizzy_arm((SH_BACK[0], SH_BACK[1] + dy), ab, False)
-        o += bizzy_body(dy)
-        o += bizzy_leg(41, 106.5, False, sit=True)
-        o += bizzy_leg(80, 106.5, True, sit=True)
-        o += bizzy_scarf_tail(tail[pose], dy)
-        o += bizzy_scarf_band(dy)
-        o += bizzy_head(expr, dy + 2, rot=-7)
-        o += bizzy_arm((SH_FRONT[0], SH_FRONT[1] + dy), af, True)
-        o += zz(94, 6, 8, "#cfe3ff", "#5a7aa8", 2.6)
-        o += zz(105, 0, 5.5, "#cfe3ff", "#5a7aa8", 2.0)
-        return svg(120, 120, o)
-    lb, lf = legs.get(pose, legs["idle"])
-    o += bizzy_arm(SH_BACK, ab, False)
-    o += bizzy_body()
-    o += bizzy_leg(*lb, False)
-    o += bizzy_leg(*lf, True)
-    o += bizzy_scarf_tail(tail[pose])
-    o += bizzy_scarf_band()
-    o += bizzy_head(expr)
-    o += bizzy_arm(SH_FRONT, af, True)
+        # same body, settled on the ground: abdomen bottom 100 -> 113.5
+        o = g(o, "translate(0 13.5)")
     return svg(120, 120, o)
 
 
 # -------------------------------------------------------------------- jelly --
-C = dict(
-    shell="#a3abb5", shell_sh="#7f8893", shell_hl="#d3d9df", shell_ol="#4e5661", spot="#8d96a1",
-    claw="#ff8a3d", claw_sh="#e2672a", claw_hl="#ffc08f", claw_ol="#a2441a",
-    eye_w="#ffffff", eye="#2b2d3a", brow="#3c434d", blush="#ff9e9e",
+J = dict(
+    pink="#e8478a", pink_sh="#c02a6c", pink_core="#f77aae", pink_hl="#ffd0e4", pink_ol="#8e1b4f",
+    cream="#fff4dc", cream_sh="#efd9ae", cream_ol="#b98c55",
+    eye_w="#ffffff", eye="#4a1030", brow="#6e1240", blush="#ffb0c8",
 )
-SW_C = 6.6   # 0.56 px/unit -> 3.7 px drawn
+SW_J = 6.6   # 0.56 px/unit -> 3.7 px drawn
+GROUND_J = 76
 
 
-def jelly_claw(cx, cy, side, open_, down=False):
-    """side -1 = left, +1 = right. A round pincer with a wedge mouth."""
-    o = ""
-    # arm from shell to claw
-    ax = 50 + side * 22
-    o += line(f"M{ax},{50} Q{f(cx - side * 4)},{f(cy + 10)} {f(cx)},{f(cy + 4)}", C["claw_ol"], 7 + 2 * SW_C * 0.7)
-    o += line(f"M{ax},{50} Q{f(cx - side * 4)},{f(cy + 10)} {f(cx)},{f(cy + 4)}", C["claw"], 7)
-    r = 11.5
-    gap = 52 if open_ else 10
-    base = -90 + side * 18 if not down else 90 - side * 25   # mouth direction
-    a1 = math.radians(base + gap / 2)
-    a2 = math.radians(base - gap / 2 + 360)
-    p1 = (cx + r * math.cos(a1), cy + r * math.sin(a1))
-    p2 = (cx + r * math.cos(a2), cy + r * math.sin(a2))
-    inner = (cx + 2.5 * math.cos(math.radians(base)), cy + 2.5 * math.sin(math.radians(base)))
-    d = (f"M{f(inner[0])},{f(inner[1])} L{f(p1[0])},{f(p1[1])} "
-         f"A{r},{r} 0 1 1 {f(p2[0])},{f(p2[1])} Z")
-    o += path(d, C["claw"], C["claw_ol"], SW_C * 0.8)
-    o += ell(cx - side * 3, cy + 4, 5, 3.5, C["claw_sh"], rot=side * 20)
-    o += ell(cx + side * 3.5, cy - 3.5 if not down else cy + 1, 2.6, 1.8, C["claw_hl"], rot=side * -30)
+def dome(w, h):
+    L, R, Bt, T = 50 - w / 2, 50 + w / 2, GROUND_J - 1, GROUND_J - 1 - h
+    return (f"M{f(L + 7)},{f(Bt)} Q{f(L)},{f(Bt)} {f(L)},{f(Bt - 8)} "
+            f"C{f(L)},{f(T + h * 0.3)} {f(50 - w * 0.3)},{f(T)} 50,{f(T)} "
+            f"C{f(50 + w * 0.3)},{f(T)} {f(R)},{f(T + h * 0.3)} {f(R)},{f(Bt - 8)} "
+            f"Q{f(R)},{f(Bt)} {f(R - 7)},{f(Bt)} Z")
+
+
+def jelly_body(w, h, face, tilt=0):
+    T = GROUND_J - 1 - h
+    d = dome(w, h)
+    o = path(d, J["pink"], J["pink_ol"], SW_J)
+    inner = ell(50, GROUND_J + h * 0.15, w * 0.62, h * 0.42, J["pink_sh"])      # bottom shade
+    inner += ell(50, T + h * 0.5, w * 0.3, h * 0.3, J["pink_core"], extra=' opacity="0.8"')  # glow
+    for s in (-1, 1):                                                          # mould ridges
+        x = 50 + s * w * 0.27
+        inner += line(f"M{f(x - s * 2)},{f(T + h * 0.3)} Q{f(x + s * 3)},{f(T + h * 0.65)} "
+                      f"{f(x + s * 1)},{f(GROUND_J)}", J["pink_sh"], 2.4, extra=' opacity="0.7"')
+    o += clip(f"jd", f'<path d="{d}"/>', inner)
+    o += path(d, "none", J["pink_ol"], SW_J)
+    # glossy highlight (upper left) + small sparkle
+    o += line(f"M{f(50 - w * 0.36)},{f(T + h * 0.52)} Q{f(50 - w * 0.33)},{f(T + h * 0.2)} "
+              f"{f(50 - w * 0.14)},{f(T + h * 0.1)}", J["pink_hl"], 4)
+    o += ell(50 + w * 0.3, T + h * 0.3, 2, 2, J["pink_hl"])
+    # cream dollop on top
+    dx = tilt
+    dol = (ell(50 + dx * 0.4, T + 1, 13, 5.5, J["cream"], J["cream_ol"], SW_J * 0.55) +
+           ell(50 + dx * 0.7, T - 4, 9, 4.6, J["cream"], J["cream_ol"], SW_J * 0.55) +
+           path(f"M{f(45 + dx)},{f(T - 6)} Q{f(50 + dx * 1.4)},{f(T - 14)} {f(53 + dx * 1.6)},{f(T - 11)} "
+                f"Q{f(55 + dx)},{f(T - 6)} {f(45 + dx)},{f(T - 6)} Z", J["cream"], J["cream_ol"], SW_J * 0.5))
+    dol += ell(50 + dx * 0.4, T + 2.8, 9, 2, J["cream_sh"])
+    dol += ell(46 + dx * 0.7, T - 5, 3, 1.4, "#ffffff")
+    o += dol
+    # face
+    ey = T + h * 0.5
+    sp = max(11, w * 0.17)
+    for s in (-1, 1):
+        ex = 50 + s * sp
+        o += ell(ex, ey, 6.4, 6.8, J["eye_w"], J["pink_ol"], 2)
+        if face == "dizzy":
+            o += spiral(ex, ey, 5, 1.6, J["eye"], 1.8)
+        else:
+            o += ell(ex + s * -1.4, ey + 1.2, 3.6, 4, J["eye"])
+            o += ell(ex + s * -1.4 + 1.1, ey - 0.4, 1.3, 1.3, J["eye_w"])
+            # grumpy brow: outer end high, inner end low
+            o += line(f"M{f(ex + s * 7)},{f(ey - 10)} L{f(ex - s * 5)},{f(ey - 6.5)}", J["brow"], 3.2)
+        o += ell(50 + s * (sp + 9), ey + 7, 4, 2.4, J["blush"], extra=' opacity="0.8"')
+    my = ey + 9
+    if face == "dizzy":
+        o += line(f"M{f(43.5)},{f(my)} q2.2,-2.4 4.3,0 q2.2,2.4 4.3,0 q2.2,-2.4 4.3,0", J["brow"], 2.4)
+    else:
+        o += line(f"M45,{f(my + 1.5)} Q50,{f(my - 3)} 55,{f(my + 1.5)}", J["brow"], 2.6)  # pout
     return o
 
 
 def jelly(frame):
-    """frame: 1 | 2 | dizzy"""
-    o = ""
-    # legs: three per side, thin orange sticks; frames alternate lift
-    for side in (-1, 1):
-        for i, (bx, by) in enumerate(((27, 58), (31, 64), (37, 68))):
-            lift = 0
-            if frame == 1:
-                lift = 3 if i % 2 == 0 else 0
-            elif frame == 2:
-                lift = 0 if i % 2 == 0 else 3
-            x0 = 50 + side * (50 - bx)
-            kx = 50 + side * (50 - bx + 10 - i * 2)
-            ky = by + 2 - lift
-            fx = 50 + side * (50 - bx + 9 - i * 3)
-            fy = 76 - lift
-            d = f"M{f(x0)},{by} L{f(kx)},{f(ky)} L{f(fx)},{f(fy)}"
-            o += line(d, C["claw_ol"], 4.2 + 2 * SW_C * 0.55)
-            o += line(d, C["claw_sh"] if i == 0 else C["claw"], 4.2)
-    # shell (pebble)
-    o += ell(50, 51, 31, 21, C["shell"], C["shell_ol"], SW_C)
-    o += (f'<clipPath id="sc"><ellipse cx="50" cy="51" rx="29" ry="19"/></clipPath>'
-          f'<g clip-path="url(#sc)">{ell(50, 51, 31, 21, C["shell_sh"])}{ell(53, 46, 30, 19, C["shell"])}</g>')
-    o += ell(63, 38, 7, 3.4, C["shell_hl"], rot=12)
-    for (sx, sy, r) in ((33, 47, 2.8), (40, 60, 2.2), (67, 59, 2.6), (59, 48, 1.8)):
-        o += ell(sx, sy, r, r * 0.8, C["spot"])
-    # claws
-    if frame == "dizzy":
-        o += jelly_claw(13, 63, -1, False, down=True) + jelly_claw(87, 63, 1, False, down=True)
+    """frame: 1 (squashed wide) | 2 (stretched tall) | dizzy (slumped)"""
+    if frame == 1:
+        o = jelly_body(84, 42, "grump")
+    elif frame == 2:
+        o = jelly_body(66, 54, "grump")
     else:
-        op = frame == 1
-        o += jelly_claw(13, 30, -1, op) + jelly_claw(87, 30, 1, op)
-    # eye stalks + eyes
-    for side in (-1, 1):
-        sx, ex = 50 + side * 8, 50 + side * 12
-        o += line(f"M{sx},36 L{ex},17", C["shell_ol"], 4 + 2 * SW_C * 0.55)
-        o += line(f"M{sx},36 L{ex},17", C["shell"], 4)
-        o += ell(ex, 14, 7.2, 7.2, C["eye_w"], C["shell_ol"], SW_C * 0.7)
-        if frame == "dizzy":
-            o += spiral(ex, 14, 5, 1.6, C["eye"], 1.7)
-        else:
-            o += ell(ex - side * 1.2, 15.5, 3.6, 3.8, C["eye"])
-            o += ell(ex - side * 1.2 + 1.2, 14.2, 1.3, 1.3, C["eye_w"])
-            # grumpy brow: inner end low
-            o += line(f"M{ex - side * 7},{f(7.5)} L{ex + side * 6},{f(3.5)}", C["brow"], 3.2)
-    # face on the shell
-    o += ell(37, 55, 4, 2.4, C["blush"], extra=' opacity="0.8"')
-    o += ell(63, 55, 4, 2.4, C["blush"], extra=' opacity="0.8"')
-    if frame == "dizzy":
-        o += line("M43,57 q2.3,-2.5 4.6,0 q2.3,2.5 4.6,0 q2.3,-2.5 4.6,0", C["brow"], 2.4)
-    else:
-        o += line("M44,58 Q50,53 56,58", C["brow"], 2.6)   # small pout
+        o = jelly_body(90, 36, "dizzy", tilt=-5)
     return svg(100, 80, o)
 
 
-# -------------------------------------------------------------------- Coco --
-P = dict(
-    grn="#3cc24a", grn_sh="#2a9a3a", grn_hl="#8fe68a", grn_ol="#1b6a28",
-    blue="#2f7de0", blue_ol="#174f9a",
-    yel="#ffd23a", yel_sh="#f0ad1e", yel_hl="#fff0a0", yel_ol="#a8730c",
-    red="#ec3b3f", red_sh="#c02a30", red_ol="#8c1d22",
-    beak="#f5ead2", beak_sh="#d6c6a4", beak_ol="#7f6d4c",
-    eye="#2b2d3a", eye_w="#ffffff", cheek="#ffffff", feet="#9aa3ad", feet_ol="#4e5661",
-)
-SW_P = 7.0   # 0.533 px/unit -> 3.7 px drawn
-
-
-def coco_wing(up, near):
-    """Wing hinged at the shoulder (60,44). up=True raised, else lowered."""
-    # drawn as the raised wing; the lowered wing is the same shape flipped
-    # about the shoulder line y=46 (so geometry is identical between frames)
-    d = ("M50,48 C44,36 36,22 26,8 C30,6 36,6 40,9 C42,5 48,4 52,8 "
-         "C55,5 61,6 63,11 C68,20 70,34 68,48 Z")
-    tips = "M20,0 L66,0 L66,17 C56,15 44,18 30,22 Z"
-    fill = P["grn"] if near else P["grn_sh"]
-    cid = "wn" if near else "wf"
-    o = path(d, fill, P["grn_ol"], SW_P)
-    o += (f'<clipPath id="{cid}"><path d="{d}"/></clipPath>'
-          f'<g clip-path="url(#{cid})">{path(tips, P["blue"])}'
-          f'{line("M40,9 C42,14 43,17 44,19 M52,8 C53,12 54,15 54,17", P["blue_ol"], 1.8)}</g>')
-    if near:
-        o += line("M57,42 C55,34 52,28 48,22", P["grn_hl"], 2.6)
-    tf = "" if up else "matrix(1 0 0 -1 0 94)"
-    o = g(o, tf)
-    return o if near else g(o, "translate(9 -3)")
-
-
-def coco(frame):
-    up = frame == 1
-    o = ""
-    # far wing (opposite phase, peeks out behind)
-    o += coco_wing(up, False)
-    # tail: three red feathers trailing back-left
-    for (dx, dy, l) in ((0, -3, 1.0), (0, 4, 0.9), (2, 9, 0.75)):
-        tx, ty = 34 - 30 * l, 60 + dy + 10 * l
-        d = (f"M40,{54 + dy * 0.3} Q{f(26 - 4 * l)},{f(56 + dy)} {f(tx)},{f(ty)} "
-             f"Q{f(26)},{f(66 + dy)} 42,{62 + dy * 0.3} Z")
-        o += path(d, P["red"] if dy != 4 else P["red_sh"], P["red_ol"], SW_P * 0.8)
-    o += line("M38,58 Q26,60 12,63", P["red_sh"], 1.8)
-    # body
-    o += ell(60, 52, 25, 16, P["grn"], P["grn_ol"], SW_P, rot=-14)
-    o += (f'<clipPath id="pc"><ellipse cx="60" cy="52" rx="23" ry="14" transform="rotate(-14 60 52)"/></clipPath>'
-          f'<g clip-path="url(#pc)">{ell(60, 52, 25, 16, P["grn_sh"], rot=-14)}'
-          f'{ell(62, 47, 25, 14, P["grn"], rot=-14)}</g>')
-    # feet tucked
-    o += ell(56, 68, 4, 2.6, P["feet"], P["feet_ol"], 2.2)
-    o += ell(64, 67, 4, 2.6, P["feet"], P["feet_ol"], 2.2)
-    # head (yellow)
-    o += ell(84, 37, 15.5, 14.5, P["yel"], P["yel_ol"], SW_P)
-    o += (f'<clipPath id="ph"><ellipse cx="84" cy="37" rx="13.5" ry="12.5"/></clipPath>'
-          f'<g clip-path="url(#ph)">{ell(84, 37, 15.5, 14.5, P["yel_sh"])}{ell(87, 34, 15, 14, P["yel"])}</g>')
-    o += ell(88, 27.5, 4.5, 2.4, P["yel_hl"], rot=-15)
-    # cheek patch + beak
-    o += ell(92, 42, 5.5, 4.5, P["cheek"], extra=' opacity="0.9"')
-    o += path("M96,32 C104,31 110,36 109,45 C108,49 105,50 104,47 C103,43 101,42 97,43 Z",
-              P["beak"], P["beak_ol"], SW_P * 0.6)
-    o += path("M97,43 C101,42 103,44 104,47 C102,49 99,48 97,46 Z", P["beak_sh"])
-    # eye
-    o += ell(88, 34, 4.4, 4.8, P["eye_w"], P["yel_ol"], 1.4)
-    o += ell(89.2, 34.6, 2.7, 3.1, P["eye"])
-    o += ell(90, 33.3, 1, 1, P["eye_w"])
-    # near wing
-    o += coco_wing(up, True)
-    return svg(120, 100, o)
-
-
 # ------------------------------------------------------------------- flakes --
-N = [("#e8383c", "#9c1f26", "#ff8f8a"),   # 0 red quarter
-     ("#2f7de0", "#174f9a", "#8fc0ff"),   # 1 blue eighth
-     ("#2fae4a", "#17702c", "#8fe39a"),   # 2 green beamed pair
-     ("#9b4fd6", "#5e2590", "#d4a6ff")]   # 3 purple half
-SW_N = 6.0   # 0.625 px/unit -> 3.75 px drawn
+N = [("#ff8a1e", "#a84a08", "#ffd7a3"),   # 0 orange six-arm star
+     ("#2f7de0", "#174f9a", "#a8d2ff"),   # 1 blue hexagon plate
+     ("#2fae4a", "#17702c", "#a6ecb0"),   # 2 green fern / dendrite
+     ("#9b4fd6", "#5e2590", "#dcb6ff")]   # 3 purple ring (hollow centre)
+SW_N = 3.0   # outline half-width in units (0.625 px/unit) -> ~3.3-3.8 px total edge
+HALO_C = "#fff6dc"
 HALO = ('<radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">'
-        '<stop offset="0" stop-color="#fff6dc" stop-opacity="0.95"/>'
-        '<stop offset="0.62" stop-color="#fff6dc" stop-opacity="0.85"/>'
-        '<stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></radialGradient>')
+        f'<stop offset="0" stop-color="{HALO_C}" stop-opacity="0.95"/>'
+        f'<stop offset="0.7" stop-color="{HALO_C}" stop-opacity="0.85"/>'
+        f'<stop offset="1" stop-color="{HALO_C}" stop-opacity="0"/></radialGradient>')
 
 
-def flake_head(cx, cy):
-    return f'<ellipse cx="{cx}" cy="{cy}" rx="10" ry="7.6" transform="rotate(-24 {cx} {cy})"/>'
-
-
-def stem(x, y0, y1, w=5):
-    return f'<rect x="{f(x - w / 2)}" y="{y0}" width="{w}" height="{y1 - y0}" rx="2"/>'
+def strokes(ds, fill, ol, w):
+    """Several stroke paths outlined as a union (all dark strokes, then all fills)."""
+    return ("".join(line(d, ol, w + 2 * SW_N) for d in ds) +
+            "".join(line(d, fill, w) for d in ds))
 
 
 def flake(kind):
     fill, ol, hl = N[kind]
-    shapes = []
-    hls = ""
-    if kind in (0, 1, 3):
-        hx, hy = 27, 45
-        shapes += [flake_head(hx, hy), stem(35.5, 12, 45)]
-        if kind == 1:
-            shapes.append('<path d="M33,12 C36,20 46,20 46,30 C46,35 44,38 42,40 '
-                          'C43,34 41,28 33,26 Z"/>')
-        hls += ell(hx - 3, hy - 2.5, 3.2, 1.8, hl, rot=-24)
-        hls += f'<rect x="34.5" y="15" width="1.8" height="16" rx="0.9" fill="{hl}"/>'
-    else:
-        shapes += [flake_head(19, 47), flake_head(43, 43), stem(27.5, 16, 47), stem(51.5, 12, 43),
-                   '<path d="M25,14 L54,9 L54,19 L25,24 Z"/>']
-        hls += ell(16, 44.5, 3.2, 1.8, hl, rot=-24) + ell(40, 40.5, 3.2, 1.8, hl, rot=-24)
-        hls += line("M28,16 L51,12", hl, 1.8)
+    cx = cy = 32
     o = f'<circle cx="32" cy="32" r="31" fill="url(#halo)"/>'
-    o += outlined(shapes, fill, ol, SW_N / 2 + 0.2)
-    if kind == 3:   # hollow head
-        o += f'<ellipse cx="27" cy="45" rx="5.2" ry="2.6" transform="rotate(-24 27 45)" fill="#fff6dc"/>'
-        hls = hls.replace(ell(24, 42.5, 3.2, 1.8, hl, rot=-24), "")
-    o += hls
+    if kind == 0:          # bold six-point stellar star with etched rays
+        star = []
+        for i in range(12):
+            star.append(polar(cx, cy, 23.5 if i % 2 == 0 else 13, -90 + i * 30))
+        o += (f'<polygon points="{pts(star)}" fill="{fill}" stroke="{ol}" '
+              f'stroke-width="{f(1.5 * SW_N)}" stroke-linejoin="round"/>')
+        for i in range(6):
+            x1, y1 = polar(cx, cy, 17, -90 + i * 60)
+            o += line(f"M{cx},{cy} L{f(x1)},{f(y1)}", hl, 1.8)
+            bx, by = polar(cx, cy, 11.5, -90 + i * 60)
+            for sgn in (-1, 1):
+                tx, ty = polar(bx, by, 3.6, -90 + i * 60 + sgn * 60)
+                o += line(f"M{f(bx)},{f(by)} L{f(tx)},{f(ty)}", hl, 1.5)
+        o += ell(cx, cy, 4.2, 4.2, fill, hl, 2)
+    elif kind == 1:        # solid hexagon plate with an etched inner hexagon
+        outer = [polar(cx, cy, 21, -90 + i * 60) for i in range(6)]
+        o += (f'<polygon points="{pts(outer)}" fill="{fill}" stroke="{ol}" '
+              f'stroke-width="{f(2 * SW_N + 0.6)}" stroke-linejoin="round"/>')
+        for (x, y) in outer:   # little rounded nubs on the corners
+            o += ell(x, y, 4.2, 4.2, fill, ol, 2.4)
+        o += (f'<polygon points="{pts(outer)}" fill="{fill}"/>')
+        inner = [polar(cx, cy, 11, -90 + i * 60) for i in range(6)]
+        o += f'<polygon points="{pts(inner)}" fill="none" stroke="{hl}" stroke-width="2.4" stroke-linejoin="round"/>'
+        for i in range(6):
+            x0, y0 = polar(cx, cy, 11, -90 + i * 60)
+            x1, y1 = polar(cx, cy, 17, -90 + i * 60)
+            o += line(f"M{f(x0)},{f(y0)} L{f(x1)},{f(y1)}", hl, 2)
+        o += path(f"M{f(outer[5][0] + 3)},{f(outer[5][1] + 2)} L{f(outer[0][0])},{f(outer[0][1] + 4)}",
+                  ol="#ffffff", sw=2.4, extra=' opacity="0.85"')
+    elif kind == 2:        # fern / dendrite: thinner arms with three branch pairs
+        ds = []
+        for i in range(6):
+            a = -60 + i * 60    # rotated 30 deg vs the star so silhouettes differ
+            x1, y1 = polar(cx, cy, 24, a)
+            ds.append(f"M{cx},{cy} L{f(x1)},{f(y1)}")
+            for (r0, ln) in ((10, 5), (15.5, 5), (20.5, 3.6)):
+                bx, by = polar(cx, cy, r0, a)
+                for s in (-1, 1):
+                    tx, ty = polar(bx, by, ln, a + s * 42)
+                    ds.append(f"M{f(bx)},{f(by)} L{f(tx)},{f(ty)}")
+        o += strokes(ds, fill, ol, 2.8)
+        o += ell(cx, cy, 5, 5, fill, ol, 2)
+        o += ell(cx, cy, 2.2, 2.2, hl)
+    else:                  # ring flake: thick ring, hollow centre, six knobbed spikes
+        ds = []
+        for i in range(6):
+            a = -90 + i * 60
+            x0, y0 = polar(cx, cy, 15, a)
+            x1, y1 = polar(cx, cy, 22, a)
+            ds.append(f"M{f(x0)},{f(y0)} L{f(x1)},{f(y1)}")
+        o += strokes(ds, fill, ol, 5)
+        for i in range(6):
+            x1, y1 = polar(cx, cy, 23, -90 + i * 60)
+            o += ell(x1, y1, 4.2, 4.2, fill, ol, 2.2)
+        o += f'<circle cx="32" cy="32" r="12.5" fill="none" stroke="{ol}" stroke-width="{f(9 + 2 * SW_N)}"/>'
+        o += f'<circle cx="32" cy="32" r="12.5" fill="none" stroke="{fill}" stroke-width="9"/>'
+        o += f'<circle cx="32" cy="32" r="5.6" fill="{HALO_C}"/>'
+        o += path("M22.5,26 A11,11 0 0 1 30,20.8", ol=hl, sw=2.4)
     return svg(64, 64, o, HALO)
 
 
 # ------------------------------------------------------------------- honey --
 def honey():
-    M = dict(f="#ffb428", sh="#f0891a", blush="#ff6a3d", ol="#a8520e", hl="#fff1b8",
-             leaf="#4caf50", leaf_sh="#2e8a36", leaf_ol="#1e5e25", stem="#7a5230")
-    # kidney-shaped, tilted: fat bottom-left, stem shoulder top-right
-    body = ("M12,47 C5,38 9,24 21,17 C32,10 46,9 52,14 C56,18 54,23 51,27 "
-            "C47,33 47,42 41,50 C35,57 19,57 12,47 Z")
-    o = path(body, M["f"], M["ol"], 6.2)
-    o += (f'<clipPath id="mc"><path d="{body}"/></clipPath><g clip-path="url(#mc)">'
-          f'{ell(20, 46, 24, 16, M["sh"], rot=-40)}{ell(27, 37, 24, 17, M["f"], rot=-40)}'
-          f'{ell(43, 18, 13, 9, M["blush"], rot=-30, extra=" opacity=\"0.8\"")}</g>')
-    # tiny heart highlight
-    hx, hy = 26, 26
-    o += path(f"M{hx},{hy + 3.5} C{hx - 5.5},{hy} {hx - 4.5},{hy - 4.5} {hx},{hy - 2} "
-              f"C{hx + 4.5},{hy - 4.5} {hx + 5.5},{hy} {hx},{hy + 3.5} Z", M["hl"])
-    o += line("M49,14 Q51,9 54,7", M["stem"], 3.2)
-    o += path("M52,9 C52,3 44,0 37,3 C40,9 47,11 52,9 Z", M["leaf"], M["leaf_ol"], 3.2)
-    o += line("M50,8 C46,6 42,4 39,4", M["leaf_sh"], 1.4)
+    H = dict(pot="#f2a41c", pot_sh="#d9800f", pot_hl="#ffd98a", pot_ol="#97540a",
+             rim="#c9741a", rim_ol="#7a3f08", hon="#ffcf3f", hon_ol="#b5770c",
+             label="#fff3d8", label_ol="#c49a5e", heart="#ff4d6a", heart_ol="#a8213b")
+    body = "M14,30 C10,38 11,50 20,55 C26,58 38,58 44,55 C53,50 54,38 50,30 Z"
+    o = path(body, H["pot"], H["pot_ol"], 5.6)
+    o += clip("hp", f'<path d="{body}"/>',
+              ell(25, 50, 22, 12, H["pot_sh"]) + ell(36, 40, 22, 14, H["pot"]))
+    o += ell(43, 37, 2.8, 6, H["pot_hl"], rot=12)
+    # rim / neck
+    o += f'<rect x="11" y="22" width="42" height="10" rx="5" fill="{H["rim"]}" stroke="{H["rim_ol"]}" stroke-width="4.4"/>'
+    o += line("M16,25 L47,25", "#e99a3c", 2)
+    # golden honey overflowing the rim with a drip
+    drip = ("M12,22 C12,15 22,12 32,12 C42,12 52,15 52,22 C52,26 49,27 47,25 "
+            "C45,24 43,26 42,29 C41,35 36,35 36,30 C36,26 33,25 30,27 C27,29 22,28 20,25 "
+            "C18,23 14,26 12,22 Z")
+    o += path(drip, H["hon"], H["hon_ol"], 3.8)
+    o += ell(26, 16, 6, 2, "#fff4b8", rot=-6)
+    o += ell(39, 36, 1.6, 1.6, "#fff4b8")
+    # label with a tiny heart
+    o += ell(30, 45, 9.5, 7.5, H["label"], H["label_ol"], 2.4)
+    hx, hy = 30, 45
+    o += path(f"M{hx},{hy + 4} C{hx - 6},{hy} {hx - 5},{hy - 5} {hx},{hy - 2.2} "
+              f"C{hx + 5},{hy - 5} {hx + 6},{hy} {hx},{hy + 4} Z", H["heart"], H["heart_ol"], 1.2)
     return svg(64, 64, o)
+
+
+# ------------------------------------------------------------------ shield --
+def shield():
+    defs = ('<linearGradient id="rim" x1="0.1" y1="0" x2="0.9" y2="1">'
+            '<stop offset="0" stop-color="#ffa8d4"/><stop offset="0.5" stop-color="#8fc4ff"/>'
+            '<stop offset="1" stop-color="#8ef0c8"/></linearGradient>'
+            '<radialGradient id="film" cx="0.42" cy="0.38" r="0.62">'
+            '<stop offset="0" stop-color="#ffffff" stop-opacity="0.04"/>'
+            '<stop offset="0.75" stop-color="#d8f0ff" stop-opacity="0.12"/>'
+            '<stop offset="1" stop-color="#c6b8ff" stop-opacity="0.3"/></radialGradient>')
+    o = '<circle cx="60" cy="60" r="54" fill="url(#film)"/>'
+    o += '<circle cx="60" cy="60" r="54" fill="none" stroke="#5f86b8" stroke-width="1.6" opacity="0.55"/>'
+    o += '<circle cx="60" cy="60" r="52.4" fill="none" stroke="url(#rim)" stroke-width="4.6" opacity="0.95"/>'
+    o += line("M22,44 A42,42 0 0 1 48,19", "#ffffff", 5, extra=' opacity="0.9"')
+    o += line("M95,78 A40,40 0 0 1 82,94", "#ffffff", 3.4, extra=' opacity="0.65"')
+    o += ell(54, 16.5, 2.6, 2.6, "#ffffff", extra=' opacity="0.9"')
+    return svg(120, 120, o, defs)
 
 
 # ------------------------------------------------------------------ hearts --
@@ -487,8 +506,7 @@ HEART = "M20,32 C9,25 3,18 3,11.5 C3,6 7,3 11.5,3 C15.5,3 18.5,5.5 20,9 C21.5,5.
 def heart(full):
     if full:
         o = path(HEART, "#ff4d6a", "#a8213b", 5.4)
-        o += (f'<clipPath id="hc"><path d="{HEART}"/></clipPath><g clip-path="url(#hc)">'
-              f'{ell(14, 24, 18, 14, "#d9344f")}{ell(18, 16, 19, 14, "#ff4d6a")}</g>')
+        o += clip("ht", f'<path d="{HEART}"/>', ell(14, 24, 18, 14, "#d9344f") + ell(18, 16, 19, 14, "#ff4d6a"))
         o += ell(11.5, 10, 4, 2.6, "#ffb3c1", rot=-30)
     else:
         o = path(HEART, "#efe2e6", "#9e8890", 5.4, extra=' fill-opacity="0.85"')
@@ -498,16 +516,16 @@ def heart(full):
 
 # -------------------------------------------------------------------- icon --
 def icon():
-    o = '<circle cx="128" cy="128" r="120" fill="#3cc8c8" stroke="#1f8a8f" stroke-width="10"/>'
-    o += '<circle cx="128" cy="128" r="100" fill="none" stroke="#86e3df" stroke-width="6" opacity="0.8"/>'
-    o += ell(150, 70, 34, 18, "#5fd8d4", rot=-25, extra=' opacity="0.7"')
-    # Bizzy's head + scarf, scaled up
-    head = bizzy_scarf_band() + bizzy_head("open")
-    o += g(head, "translate(10 58) scale(1.75)")
-    # a red quarter flake bubble at the top-right
-    nb = flake(0).split(">", 1)[1].rsplit("</svg>", 1)[0]
-    o += g(nb, "translate(160 30) scale(1.2)")
-    return svg(256, 256, o)
+    o = '<circle cx="128" cy="128" r="120" fill="#8fd3f4" stroke="#3b8fc0" stroke-width="10"/>'
+    o += '<circle cx="128" cy="128" r="100" fill="none" stroke="#c8ecff" stroke-width="6" opacity="0.85"/>'
+    o += ell(92, 66, 36, 16, "#bfe7fb", rot=-30, extra=' opacity="0.8"')
+    # Bizzy's head + scarf + near wing, scaled up (the parts share Bizzy's geometry)
+    bee = bz_wing(-30, False) + bz_wing(-30, True) + bz_head("open") + bz_collar()
+    o += g(bee, "translate(-6 50) scale(1.95)")
+    # an orange star flake at the top-right
+    fl = flake(0).split("</defs>", 1)[1].rsplit("</svg>", 1)[0]
+    o += g(fl, "translate(150 26) scale(1.35)")
+    return svg(256, 256, o, HALO)
 
 
 # -------------------------------------------------------------------- main --
@@ -518,14 +536,17 @@ def main():
     write("jelly_1.svg", jelly(1))
     write("jelly_2.svg", jelly(2))
     write("jelly_dizzy.svg", jelly("dizzy"))
-    write("coco_1.svg", coco(1))
-    write("coco_2.svg", coco(2))
     for k in range(4):
         write(f"flake_{k}.svg", flake(k))
     write("honey.svg", honey())
+    write("shield.svg", shield())
     write("heart_full.svg", heart(True))
     write("heart_empty.svg", heart(False))
     write("icon.svg", icon())
+    for n in OBSOLETE:
+        p = os.path.join(OUT, n)
+        if os.path.exists(p):
+            os.remove(p)
     print("wrote character SVGs to", OUT)
 
 

@@ -33,7 +33,7 @@ Human.prototype._plan = function () {
   this._snap = [];
   if (!this._ignore) for (const k of w.jellies) if (k.state === 'chase' || k.state === 'wander') this._snap.push({ x: k.x, y: k.y });
   if (this._wanderT > 0) return;                                   // keep wandering
-  if (r.chance(o.wanderP || 0)) {                                  // "look, a butterfly!"
+  if (r.chance(o.wanderP || 0)) {                                  // "look, a snowflake!"
     this._wanderT = this._r(o.wanderTime || [2, 4]);
     const A = this.BKF.ARENA;
     this._goal = { id: -9, x: r.range(A.x + 40, A.x + A.w - 40), y: r.range(A.y + 40, A.y + A.h - 30) };
@@ -126,8 +126,8 @@ Scripted.prototype.step = function (dt) {
   switch (this.kind) {
     case 'idle': w.clearTarget(); break;                                          // never touches the screen
     case 'corner': w.setTarget(A.x + 20, A.y + A.h - 20); break;                  // finger in the bottom-left corner
-    case 'spout': w.setTarget(480, 196); break;                                  // finger on the spout mouth
-    case 'hugRock': {                                                             // stand behind this zone's cube/jar
+    case 'spout': w.setTarget(480, 196); break;                                  // finger on the spout (under Frostie)
+    case 'hugRock': {                                                             // stand behind this zone's first prop
       const o = w.obstacles.filter(x => x.kind !== 'maker')[0];
       w.setTarget(o.cx, o.cy - o.r - 20); break;
     }
@@ -141,7 +141,7 @@ Scripted.prototype.step = function (dt) {
       if (this._t <= 0) { this._t = 0.33; this._p = { x: this.rng.range(A.x, A.x + A.w), y: this.rng.range(A.y, A.y + A.h) }; }
       w.setTarget(this._p.x, this._p.y); break;
     }
-    case 'zigzag': {                                                              // sweep the meadow row by row
+    case 'zigzag': {                                                              // sweep the floor row by row
       if (!this._p || hyp(this._p.x - T.x, this._p.y - T.y) < 30) {
         this._a++; const row = this._a % 6, left = (this._a >> 0) % 2 === 0;
         this._p = { x: left ? A.x + 40 : A.x + A.w - 40, y: A.y + 40 + row * 68 };
