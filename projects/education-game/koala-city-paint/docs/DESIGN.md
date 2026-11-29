@@ -132,14 +132,14 @@ Script order unchanged: rng, i18n, pictures, content, world, weather, bot, stora
 ### 5.1 Content (`content.js` → `KC.Content`) — as Nini's, with:
 - `KC.AGE_TOPICS` unchanged (`4: ['colors','shapes','count','animals']`).
 - **`colors` → mode `matchDot`**: template kind `parts`; `round.palette = null` (no cans); `round.dots = { partId: colour }`
-  — **every** paintable part of the picture gets a dot (2 colours at age 3 / 3 at age 4 / 4 at age 5+; if the template has
+  — **every** paintable part of the picture gets a dot (2 colours at age 3 / 3 at age 4 / 4 at age 5+, **plus one spare dot** in a clash-free extra colour when the steps would use every dot — QA: the last ask must still be a choice; if the template has
   more parts than colours, the extra parts get no dot and are painted by the finish sweep with `def`); all dot colours in a
   round are different and follow the colour-blind pairing rule. Steps: warm-up 1, else 2–3 (age 3 ≤ 2); each step's
   `color` = one dotted part's colour, `targets = [that part]`, `promptKey 'p.colors' {color}`. Dotted parts not asked are
   painted with their dot colour in the finish sweep. The first chapter (level 0) rounds 0–1 use 2 dots at ages ≤ 4.
-- `shapes` (tapPart, brush preloaded; age 5 `pickTap` with 4 paint cans), `size` (age 3), `count` (`p.count {n, color,
+- `shapes` (tapPart, brush preloaded; age 5 `pickTap` with paint cans: 3 in level-0 rounds 0–1, else 4), `size` (age 3), `count` (`p.count {n, color,
   spot}` — spot = the template's `spotName`), `letters`, `lower`, `initial`, `add`, `sub`, `oddeven` — as Nini's.
-- **`animals`**: `p.animals {animal, color}`; i18n renders the animal's **clue** (sound or trait) from the animal id —
+- **`animals`**: one spare animal at ages ≤ 4 (3 at age 3, 4 at age 4; steps ≤ animals − 1; never bird + duck together at ≤ 4); `p.animals {animal, color}`; i18n renders the animal's **clue** (sound or trait) from the animal id —
   e.g. "Who says meow? Paint the cat!" / "Ai kêu meo meo? Bé tô con mèo nhé!".
 - `round.surprise`: `null | 'pigeon' | 'pot'`.
 

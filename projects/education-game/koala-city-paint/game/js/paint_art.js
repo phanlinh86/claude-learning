@@ -240,7 +240,7 @@
       ctx.save();
       ctx.translate(p.cx + (wobOf[p.id] || 0), p.cy);
       ctx.globalAlpha *= fade;
-      drawDot(ctx, s.dot, DOT_R * backOut(pop), { seed: hash(p.id), time: time, jig: s.dotJig });
+      drawDot(ctx, s.dot, DOT_R * (opt.dotScale > 1 ? Math.min(1.3, opt.dotScale) : 1) * backOut(pop), { seed: hash(p.id), time: time, jig: s.dotJig });
       ctx.restore();
     }
     // deco (eyes, windows, wheels…) on top of the fills

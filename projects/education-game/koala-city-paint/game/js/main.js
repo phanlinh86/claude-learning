@@ -294,7 +294,7 @@
       case 'already': {
         KC.Audio.play('soft');
         const now = performance.now();
-        if (now - lastSoftSay > 2500 && canInterrupt()) { lastSoftSay = now; speak(T('already')); }
+        if (now - lastSoftSay > 2500 && canInterrupt()) { lastSoftSay = now; const s0 = step(); speak(T(s0 && s0.mode === 'matchDot' ? 'already.dot' : 'already')); }
         break;
       }
       case 'paint': {
@@ -369,7 +369,9 @@
         }
         KC.UI.setDots(world.roundsPerLevel || 4, ((e.round != null ? e.round : world.round) % (world.roundsPerLevel || 4)) + 1);
         const now = performance.now();
-        if (now - lastPraise > 1200) { lastPraise = now; speak(T(e.stars >= 3 ? 'great' : 'praise')); }   // queued
+        const rpl = world.roundsPerLevel || 4, lastPic = ((e.round != null ? e.round : world.round) % rpl) === rpl - 1;
+        // playtest P2: the paint + alive lines already celebrate; the extra praise only on the chapter's last picture
+        if (lastPic && e.stars >= 3 && now - lastPraise > 1200) { lastPraise = now; speak(T('great')); }   // queued
         break;
       }
       case 'talk': KC.UI.fadeBubble(false); KC.UI.say(''); KC.UI.setDots(world.roundsPerLevel || 4, world.roundsPerLevel || 4); openTalk(e.talk || world.talk); break;
@@ -597,7 +599,6 @@
       partScreen(id) { return pt(world.partTap ? world.partTap(id) : null); },
       shellScreen(color) { return circ(world.shellHit ? world.shellHit(color) : null); },
       kikiScreen() { return box(world.kikiHit ? world.kikiHit() : null); },
-      kikiScreen() { return box(world.kikiHit ? world.kikiHit() : null); },   // DESIGN §5.5 spelling
       pigeonScreen() { return circ(world.pigeonHit ? world.pigeonHit() : null); },
       potScreen() { return circ(world.potHit ? world.potHit() : null); },
       answer() { return world.answer ? world.answer() : null; },

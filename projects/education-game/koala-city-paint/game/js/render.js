@@ -212,11 +212,12 @@
     /* ---------- the round ---------- */
     _game(w, o, a) {
       const L = this._L;
-      this._pot(w.pot, a);
-      this._kiki(w.kiki, w.kiki && w.kiki.mood, L.kiki);
       const C = L.canvas;
       const night = clamp(this._amb.lamps || 0, 0, 1);
       if (PA()) { try { PA().drawCanvasFrame(this.g, C, { glow: w.canvasGlow || 0, time: this.time, night: night > 0.5, nightK: night, groundY: L.groundY }); } catch (e) { /* skip */ } }
+      // the easel (with its legs) first, then the pot and Kiki in front of the legs (visual P1-1), then the picture
+      this._pot(w.pot, a);
+      this._kiki(w.kiki, w.kiki && w.kiki.mood, L.kiki);
       if (w.picture && w.state !== 'talk' && w.state !== 'levelDone') this._picture(w, a);
       this._shells(w, a);
       this._splats(w.splats);
@@ -247,13 +248,13 @@
       if (sx !== 1 || sy !== 1) g.scale(sx, sy);
       g.translate(-C.w / 2, -C.h);
       g.scale(C.s, C.s);
-      try { PA().drawPicture(g, w.picture, this._stateFor(w, a), { time: this.time, alpha: al }); } catch (e) { /* skip */ }
+      try { PA().drawPicture(g, w.picture, this._stateFor(w, a), { time: this.time, alpha: al, dotScale: 15 / (24 * (C.s || 1)) }); } catch (e) { /* skip */ }   // dotScale: dots ≥ ~30 px on phones (visual P2-2)
       const gl = clamp(ip(P, 'glow', a) || 0, 0, 1);
       if (gl > 0.01) {   // alive 'glow': the picture lights up (windows on, a warm shine)
         g.globalCompositeOperation = 'lighter';
         const rg = g.createRadialGradient(300, 220, 20, 300, 220, 360);
-        rg.addColorStop(0, `rgba(255,236,170,${0.42 * gl})`); rg.addColorStop(1, 'rgba(255,236,170,0)');
-        g.fillStyle = rg; g.fillRect(-40, -40, 680, 480);
+        rg.addColorStop(0, `rgba(255,226,150,${0.2 * gl})`); rg.addColorStop(1, 'rgba(255,226,150,0)');
+        g.fillStyle = rg; g.fillRect(0, 0, 600, 400);
         g.globalCompositeOperation = 'source-over';
       }
       g.restore();

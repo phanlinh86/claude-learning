@@ -306,3 +306,12 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 }
 /* the done panel: "Our pictures" is drawn on the water right above the gallery now (visual P3-5) */
 .done-sub { display: none; }
+
+/* ---------- Kiki Paints the City: QA fixes ---------- */
+/* VI title on iPad portrait: no lonely last word ("Phố") (visual P3-7) */
+.logo span { text-wrap: balance; }
+#logo2 { max-width: 100%; }
+/* landscape phones: Talk time panel starts below the HUD (visual P3-8) */
+@media (orientation: landscape) and (max-height: 430px) {
+  #scrTalk { padding-top: calc(var(--sa-t) + 70px); }
+}

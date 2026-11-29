@@ -155,7 +155,9 @@ test('content: every topic × age × lang × 4 rounds × 14 seeds is valid (inde
     if (r.palette) cols.forEach(c => assert.ok(r.palette.includes(c)));
     if (topic === 'colors') {
       const parts = pic.parts.filter(q => q.role === 'part'), ids = Object.keys(r.dots), dc = Object.values(r.dots);
-      assert.strictEqual(ids.length, Math.min(DOTS[age], parts.length), tag + ' every part dotted up to the colour count');
+      const wd = Math.min(DOTS[age], parts.length);
+      assert.ok(ids.length === wd || ids.length === wd + 1, tag + ' every part dotted up to the colour count (+1 spare)');
+      assert.ok(r.steps.length < ids.length, tag + ' the last ask still has a spare dot');
       assert.strictEqual(new Set(dc).size, dc.length, tag + ' dot colours distinct');
       ids.forEach(id => assert.strictEqual(byId[id].role, 'part'));
       assert.strictEqual(new Set(r.steps.map(x => x.targets[0])).size, r.steps.length, tag + ' every step a different dotted part');
@@ -173,7 +175,7 @@ test('content: every topic × age × lang × 4 rounds × 14 seeds is valid (inde
       assert.strictEqual(new Set(names).size, names.length, tag + ' distinct ' + role);
     }
     if (topic === 'shapes') assert.strictEqual(pic.parts.filter(q => q.role === 'shape').length, age <= 3 ? 2 : age === 4 ? 3 : 4, tag + ' shapes n');
-    if (topic === 'animals') assert.strictEqual(pic.parts.filter(q => q.role === 'animal').length, age <= 3 ? 2 : age === 4 ? 3 : 4, tag + ' animals n');
+    if (topic === 'animals') assert.strictEqual(pic.parts.filter(q => q.role === 'animal').length, age <= 3 ? 3 : 4, tag + ' animals n (one spare at ages ≤ 4)');
     if (topic === 'size') { const a = pic.parts.filter(q => q.role === 'animal'); assert.strictEqual(a.length, 2); assert.strictEqual(a[0].nameValue, a[1].nameValue); assert.deepStrictEqual(a.map(q => q.size).sort(), ['big', 'small']); }
     if (topic === 'initial') { const ini = pic.parts.filter(q => q.role === 'animal').map(q => C.initialOf(q.nameValue, lang)); assert.strictEqual(new Set(ini).size, ini.length, tag + ' initials'); }
     if (topic === 'count') {
@@ -208,10 +210,10 @@ test('content: easy first chapter — level 0 ages ≤ 5: ≤ 2 steps; rounds 0�
     if (age <= 5) assert.ok(r.steps.length <= 2, tag + ' ≤ 2 steps');
     if (r.palette && ri <= 1 && age <= 5) assert.strictEqual(r.palette.length, 3, tag + ' easy cans');
     if (r.palette && ri >= 2) assert.strictEqual(r.palette.length, 4, tag + ' normal cans');
-    if (r.dots) assert.strictEqual(nDots(r), Math.min(ri <= 1 && age <= 4 ? 2 : DOTS[age], nParts(r)), tag + ' dots');
+    if (r.dots) { const want = Math.min(ri <= 1 && age <= 4 ? 2 : DOTS[age], nParts(r)); assert.ok(nDots(r) === want || nDots(r) === want + 1, tag + ' dots'); assert.ok(r.steps.length < nDots(r), tag + ' a spare dot'); }
     const later = C.makeRound(topic, { age, lang: 'en', rng: rngFor(seed * 31 + ri), roundIndex: ri, level: 1 });
     if (later.palette) assert.strictEqual(later.palette.length, 4, tag + ' chapter 2 normal');
-    if (later.dots) assert.strictEqual(nDots(later), Math.min(DOTS[age], nParts(later)), tag + ' chapter 2 dots');
+    if (later.dots) { const want = Math.min(DOTS[age], nParts(later)); assert.ok(nDots(later) === want || nDots(later) === want + 1, tag + ' chapter 2 dots'); }
   }
 });
 

@@ -1,33 +1,30 @@
-# Kiki's Sea Painting · Koala Kiki Tô Màu Đại Dương (education game, 2026-11-07)
+# Kiki Paints the City · Koala Kiki Tô Màu Thành Phố (education game, 2026-11-29)
 
 ## Goal
-Tap-to-paint game for ages 3–7 (default 4) with Kiki the baby sea turtle painter on the seabed, seasons seen through the
-water (spring → summer → autumn → winter), EN/VI voice. Requirement: `REQUIREMENT.md`. Mechanic family *trace* (tap a
-paint shell, tap a part of a line drawing; the colour fills inside its lines; the finished picture comes alive).
+Tap-to-paint game for ages 3–7 (default 4) with Kiki the little koala painter on a busy city sidewalk, times of day
+(morning → noon → sunset → starry night), EN/VI voice. Requirement: `REQUIREMENT.md`. Mechanic family *trace*: tap a
+part of a line drawing — a paint blob flies from Kiki's brush, splats and the colour fills inside the lines; colours
+are paint-by-dot (`matchDot`); the finished picture comes alive (drive / hop / fly / float / glow).
 
 ## Stack
 - HTML5 canvas + plain JS on `window.KC` in `game/` (classic scripts, no build step; GitHub Pages serves it as is).
-- Started as a copy of `../owl-toy-train/` (state machine, voice, input, storage, loud audio with volume, ui, main, tests),
-  namespace `KC`, storage prefix `sp:`. New: the paint world (`world.js`: shells, brush flights with dip / dab, fills from
-  the tap point, wobble springs, finish sweep, alive motions swim / scuttle / sail / bob / float, pigeon + flower surprises),
-  `pictures.js` (line-drawing templates as SVG path data + hit shapes), `paint_art.js` (canvas, shell frame, paint shells,
-  brush, splash, Talk icons, ghost hand), sea `content.js`, seasonal `weather.js`.
-- Render (`render.js`): env recipe from `tools/env_scenes.js` (water gradient → rays → far → mid → ground + sand fill →
-  caustic → surface, seasons crossfade), pot → Kiki (mood frames, blink, talk flaps, bob) → canvas frame → picture (w.pic
-  transform about its bottom-centre) → shells → splats → pigeon → brush (in Kiki's flipper at rest, grip points from
-  `docs/art/kiki_hand.json`) → hint hand → particles. Title: Kiki waving + a painted fish; done: the session gallery.
+- Fork of `../turtle-sea-paint/` (state machine, voice, input, storage, loud audio with volume, ui, main, tests),
+  namespace `KC`, storage prefix `kc:`. New: matchDot steps + paint dots, ballistic paint blobs (`w.blobs`), city
+  `pictures.js` / `paint_art.js` (wooden easel, paint cans, dots, blobs), city `content.js` (one spare choice per ask),
+  times-of-day `weather.js`, pigeon + flower-pot surprises.
+- Render (`render.js`): env recipe from `tools/env_scenes.js` (sky gradient → stars → sun/moon → clouds → far → mid →
+  ground + road fill → night lamp glows), easel → pot → Kiki (in front of the easel legs) → picture (w.pic transform
+  about its bottom-centre, glow overlay) → cans → splats → blobs → pigeon → brush (Kiki's paw, `docs/art/kiki_hand.json`)
+  → hint hand → particles. Title: Kiki waving + a painted bus; done: the session gallery.
 - Script order: rng, i18n, pictures, content, world, weather, bot, storage, assets, audio, voice, input, paint_art, render, ui, main.
-- Tests: `tests/unit` (node), `tests/e2e` (Playwright smoke + functional with real CDP touch taps), `tests/sim`
-  (headless playtests), `tests/visual/screens.js` (screenshots).
 
 ## Rules
 - Keep all code inside this folder; `docs/DESIGN.md` is the contract, `docs/MECHANICS.md` the tuned numbers (`KC.CONFIG`),
   `docs/VOICE.md` the event → line table main.js follows.
 - Kid-friendly and original only; no fail states; needPaint / notThis / already are never mistakes; kind words name what
-  was tapped, then the goal.
+  was tapped, then the goal. Every colour / animal ask keeps ≥ 1 spare choice (playtest P1).
 - Every text key in both `en` and `vi`; the helper is "Kiki" (VI titles "Koala Kiki"; TTS says "Ki Ki" in Vietnamese).
-- URL test flags never saved; storage prefix `sp:`. Loud audio chain + volume setting (skill rule); all sound synthesized.
-- Prompts are protected: the guard in `speakPrompt` (main.js) lasts until the prompt has actually been spoken; feedback
-  may interrupt, praise / hints queue, praise is skipped when one started < 1.2 s ago.
+- URL test flags never saved; storage prefix `kc:`. Loud audio chain + volume setting (skill rule); all sound synthesized.
+- Prompts are protected; feedback may interrupt, praise / hints queue; the roundDone praise only on a chapter's last 3★ picture.
 - Taps reach the world only through `KC.Input` (HUD, bubble and menus never reach the canvas).
 - Test: `node tests/unit/run.js && node tests/unit/i18n_voice.test.js && node tests/unit/pictures.test.js && node tests/e2e/smoke.js`.

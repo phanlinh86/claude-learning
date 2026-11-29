@@ -286,11 +286,13 @@
       prog(0);
       raf = rq(tick);
     }
-    function stop() {
+    function stop(e) {
       if (!holding) return;
+      var done = e && (e.type === 'pointerup' || e.type === 'touchend' || e.type === 'mouseup') && Date.now() - start >= ms;
       holding = false; pid = null;
       cq(raf);
       prog(0);
+      if (done) { try { if (onDone) onDone(); } catch (er) { if (W.console) W.console.error(er); } }   // lifted right after 2 s, before a frame ran
     }
     function outside(cx, cy) {
       var r = el.getBoundingClientRect(), pad = 24;
@@ -305,7 +307,7 @@
         begin(e, e.pointerId);
       });
       on('pointermove', function (e) { if (holding && e.pointerId === pid && outside(e.clientX, e.clientY)) stop(); });
-      on('pointerup', function (e) { if (e.pointerId === pid) stop(); });
+      on('pointerup', function (e) { if (e.pointerId === pid) stop(e); });
       on('pointercancel', function (e) { if (e.pointerId === pid) stop(); });
       on('pointerleave', function (e) { if (e.pointerId === pid && e.pointerType === 'mouse') stop(); });
       on('lostpointercapture', function (e) { if (e.pointerId === pid) stop(); });
@@ -315,10 +317,10 @@
         var t = e.touches[0];
         if (t && outside(t.clientX, t.clientY)) stop();
       }, { passive: true });
-      on('touchend', function (e) { if (e.cancelable) e.preventDefault(); stop(); }, { passive: false });
+      on('touchend', function (e) { if (e.cancelable) e.preventDefault(); stop(e); }, { passive: false });
       on('touchcancel', stop);
       on('mousedown', function (e) { if (e.button === 0) begin(e, 'mouse'); });
-      on('mouseup', stop);
+      on('mouseup', function (e) { stop(e); });
       on('mouseleave', stop);
     }
     // keyboard: hold Enter / Space

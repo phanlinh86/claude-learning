@@ -234,6 +234,15 @@
         dots = {};
         for (i = 0; i < nD; i++) dots[ps[i].id] = dc[i];
         k = stepsFor(rng, age, ri, nD);
+        // playtest P1: the last ask must still be a real choice — keep ≥ 1 spare dot. Add a dot in a clash-free extra
+        // colour to an undotted part; when none fits, ask one step fewer.
+        if (k >= nD) {
+          var spare = ps.slice(nD), pool = (age >= COLOR_SAFE_BELOW ? COLORS5 : COLORS).filter(function (c) {
+            return dc.indexOf(c) < 0 && (age >= COLOR_SAFE_BELOW || !clash(dc.concat([c])));
+          });
+          if (spare.length && pool.length) { var xc = rng.pick(pool); dots[spare[0].id] = xc; dc = dc.concat([xc]); }
+          else k = Math.max(1, nD - 1);
+        }
         var asked = rng.sample(ps.slice(0, nD), k);   // every step a different dotted part
         for (i = 0; i < k; i++) {
           var dp = asked[i], dcol = dots[dp.id];
@@ -271,10 +280,20 @@
           rng.shuffle(KC.CITY_ANIMALS.slice()).forEach(function (a) { var c = initialOf(a, lang); if (c && !byI[c]) byI[c] = a; });
           ans = rng.shuffle(Object.keys(byI).map(function (c) { return byI[c]; })).slice(0, nA);
           nA = ans.length;
-        } else ans = rng.sample(KC.CITY_ANIMALS, nA);
+        } else {
+          // playtest P1: one spare animal at ages ≤ 4 so the last ask is still a choice; bird + duck look alike unpainted
+          if (age <= 4) nA += 1;
+          var pool2 = KC.CITY_ANIMALS.slice();
+          ans = rng.sample(pool2, nA);
+          if (age <= 4 && ans.indexOf('bird') >= 0 && ans.indexOf('duck') >= 0) {
+            var others = pool2.filter(function (a) { return ans.indexOf(a) < 0; });
+            ans[ans.indexOf('duck')] = rng.pick(others);
+          }
+        }
         tid = pickTemplate(rng, 'scene', nA, false, prev); pic = Pics().build(tid, { animals: ans });
         ps = rng.shuffle(uniqueParts(pic, 'animal').slice());
         k = stepsFor(rng, age, ri, topic === 'initial' ? Math.min(2, ps.length) : ps.length);
+        if (topic === 'animals') k = Math.max(1, Math.min(k, ps.length - 1, age <= 3 ? 2 : 3));
         cols = colourSet(rng, age, k);
         for (i = 0; i < k; i++) {
           if (topic === 'animals') steps.push(S('tapPart', [ps[i].id], cols[i], 'p.animals', { animal: ps[i].nameValue, color: cols[i] }, 'animal', ps[i].nameValue, 'animal'));
@@ -469,7 +488,8 @@
       if (!r.dots) return 'matchDot round without dots';
       var rp = pic.parts.filter(function (q) { return q.role === 'part'; }), dIds = Object.keys(r.dots), dCols = [];
       var wantD = Math.min(paletteSize('colors', r.age, r.roundIndex, r.level), rp.length);
-      if (dIds.length !== wantD) return dIds.length + ' dots ≠ ' + wantD;
+      if (dIds.length !== wantD && dIds.length !== wantD + 1) return dIds.length + ' dots ≠ ' + wantD + ' (+1 spare)';
+      if (n >= dIds.length) return 'no spare dot: the last ask has no choice';
       for (i = 0; i < dIds.length; i++) {
         var dp2 = byId[dIds[i]], c2 = r.dots[dIds[i]];
         if (!dp2 || dp2.role !== 'part') return 'dot on ' + dIds[i];
@@ -563,7 +583,7 @@
       }
       case 'count': {
         var rr = { 3: [1, 4], 4: [1, 5], 5: [2, 8], 6: [3, 10], 7: [3, 10] }[age];
-        a = rng.int(rr[0], rr[1]); params = { n: a, spot: 'bubble' }; show = { kind: 'dots', n: a };
+        a = rng.int(rr[0], rr[1]); params = { n: a, spot: 'balloon' }; show = { kind: 'dots', n: a };
         var near = range(Math.max(1, a - 3), a + 3).filter(function (x) { return x !== a; });
         ch = choicesFrom(rng, a, near, 3, function (x) { return { kind: 'number', n: x }; }); break;
       }

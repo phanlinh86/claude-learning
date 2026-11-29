@@ -275,8 +275,8 @@
     var roof = R([[196, 84], [396, 84], [452, 206], [146, 206]], [34, 34, 6, 6]);
     var body = R([[70, 192], [530, 192], [566, 238], [566, 300], [34, 300], [34, 238]], [24, 30, 16, 20, 20, 16]);
     var wheels = [E(162, 304, 46), E(440, 304, 46)];
-    var deco = [{ sh: R([[208, 102], [266, 102], [266, 192], [168, 192]], [14, 6, 4, 4]), fill: GLASS, stroke: NAVY, width: 5, part: 'roof' },
-      { sh: R([[334, 102], [384, 102], [428, 192], [334, 192]], [6, 14, 4, 4]), fill: GLASS, stroke: NAVY, width: 5, part: 'roof' },
+    var deco = [{ sh: R([[208, 102], [248, 102], [248, 192], [168, 192]], [14, 6, 4, 4]), fill: GLASS, stroke: NAVY, width: 5, part: 'roof' },
+      { sh: R([[352, 102], [384, 102], [428, 192], [352, 192]], [6, 14, 4, 4]), fill: GLASS, stroke: NAVY, width: 5, part: 'roof' },
       line([[200, 168], [226, 122]], 5, false, 'rgba(255,255,255,0.95)'),
       line([[232, 214], [232, 292]], 4, false, SOFT), line([[368, 214], [368, 292]], 4, false, SOFT),
       { sh: rect(244, 216, 266, 226, 4), fill: '#FFFFFF', stroke: NAVY, width: 3 }, { sh: rect(380, 216, 402, 226, 4), fill: '#FFFFFF', stroke: NAVY, width: 3 },
