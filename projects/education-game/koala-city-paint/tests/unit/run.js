@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiki's Sea Painting — headless unit tests for rng / content / world / weather / bot (+ the real pictures.js, or the stub).
+// Kiki Paints the City — headless unit tests for rng / content / world / weather / bot (+ the real pictures.js, or the stub).
 // Run from the game folder:   node tests/unit/run.js [name part]      (exit 1 on any failure)
 // (tests/unit/i18n_voice.test.js is the voice engineer's suite and runs on its own.)
 'use strict';
@@ -24,7 +24,10 @@ const AGE_TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', '
   5: ['shapes', 'count', 'letters', 'animals'], 6: ['lower', 'initial', 'add', 'count'], 7: ['initial', 'add', 'sub', 'oddeven'] };
 const CLASH = [['blue', 'purple'], ['red', 'green'], ['yellow', 'orange'], ['green', 'orange']];
 const HEX = { red: '#E84A4A', blue: '#3C8DE8', yellow: '#FFD23F', green: '#4CC26B', orange: '#FF9A2E', purple: '#8E44AD', pink: '#FF8FC0' };
-const WATER = { spring: ['#7FD3D8', '#2E8FA8'], summer: ['#5CC8E8', '#1E78B4'], autumn: ['#7CC0B8', '#2F6F86'], winter: ['#A9D8EC', '#3C6E9A'] };
+const SKY = { morning: ['#BFE3F2', '#FFF0D6'], noon: ['#79C3EC', '#D8F0FA'], sunset: ['#F7A97B', '#FFE3B0'], night: ['#1F2A52', '#46527E'] };
+const ALIVE = ['drive', 'hop', 'fly', 'float', 'glow'];
+const PARTICLES = ['mote', 'sparkle', 'petal', 'leaf_a', 'leaf_b', 'star', 'firefly', 'feather', 'dot', 'splash', 'puff', 'confetti_a', 'confetti_b'];
+const DOTS = { 3: 2, 4: 3, 5: 4, 6: 4, 7: 4 };   // paint-dot colours per age (DESIGN §5.1)
 const ICON_KINDS = ['blob', 'shape', 'animal', 'number', 'letter', 'dots', 'size'];
 const VIEWPORTS = [
   { W: 1556, H: 720, ins: null, name: 'iPhone landscape' },
@@ -130,9 +133,9 @@ test('content: every topic × age × lang × 4 rounds × 14 seeds is valid (inde
       if (s.mode !== 'count') {
         assert.strictEqual(s.targets.length, 1);
         const T = byId[s.targets[0]];
-        assert.strictEqual(pic.parts.filter(q => q.role === T.role && String(q.nameValue) === String(T.nameValue) && (q.size || '') === (T.size || '')).length, 1, tag + ' unique target');
-        // the step names its target
-        if (topic === 'colors') assert.strictEqual(s.params.part, T.nameValue);
+        if (s.mode !== 'matchDot') assert.strictEqual(pic.parts.filter(q => q.role === T.role && String(q.nameValue) === String(T.nameValue) && (q.size || '') === (T.size || '')).length, 1, tag + ' unique target');
+        // the step names its target (colours: by its dot)
+        if (topic === 'colors') { assert.deepStrictEqual(Object.keys(s.params), ['color'], tag); assert.strictEqual(s.params.color, s.color); assert.strictEqual(r.dots[T.id], s.color, tag + ' target dot'); assert.strictEqual(s.part, T.nameValue); assert.strictEqual(s.nameKind, 'color'); }
         if (topic === 'shapes') assert.strictEqual(s.params.shape, T.nameValue);
         if (topic === 'animals') assert.strictEqual(s.params.animal, T.nameValue);
         if (topic === 'size') { assert.strictEqual(s.params.size, T.size); assert.strictEqual(s.params.animal, T.nameValue); }
@@ -144,14 +147,21 @@ test('content: every topic × age × lang × 4 rounds × 14 seeds is valid (inde
       }
     }
     assert.strictEqual(new Set(cols).size, cols.length, tag + ' step colours distinct');
-    const modeWant = { colors: 'pickColor', shapes: age >= 5 ? 'pickTap' : 'tapPart', count: 'count', oddeven: 'count' }[topic] || 'tapPart';
+    const modeWant = { colors: 'matchDot', shapes: age >= 5 ? 'pickTap' : 'tapPart', count: 'count', oddeven: 'count' }[topic] || 'tapPart';
     r.steps.forEach(s => assert.strictEqual(s.mode, modeWant, tag + ' mode'));
-    // palettes
-    if (topic === 'colors') assert.strictEqual(r.palette.length, age <= 3 ? 2 : age === 4 ? 3 : 4, tag + ' palette');
-    else if (topic === 'shapes' && age >= 5) assert.strictEqual(r.palette.length, 4, tag + ' palette');
+    // palettes / paint dots
+    if (topic === 'shapes' && age >= 5) assert.strictEqual(r.palette.length, 4, tag + ' palette');
     else assert.strictEqual(r.palette, null, tag + ' no palette');
     if (r.palette) cols.forEach(c => assert.ok(r.palette.includes(c)));
-    const all = new Set(cols.concat(r.palette || []));
+    if (topic === 'colors') {
+      const parts = pic.parts.filter(q => q.role === 'part'), ids = Object.keys(r.dots), dc = Object.values(r.dots);
+      assert.strictEqual(ids.length, Math.min(DOTS[age], parts.length), tag + ' every part dotted up to the colour count');
+      assert.strictEqual(new Set(dc).size, dc.length, tag + ' dot colours distinct');
+      ids.forEach(id => assert.strictEqual(byId[id].role, 'part'));
+      assert.strictEqual(new Set(r.steps.map(x => x.targets[0])).size, r.steps.length, tag + ' every step a different dotted part');
+      if (ri === 0) assert.strictEqual(r.steps.length, 1);
+    } else assert.ok(!r.dots, tag + ' no dots');
+    const all = new Set(cols.concat(r.palette || []).concat(r.dots ? Object.values(r.dots) : []));
     all.forEach(c => assert.ok(HEX[c], tag + ' colour'));
     if (age < 5) {
       assert.ok(!all.has('pink'), tag + ' no pink < 5');
@@ -190,15 +200,18 @@ test('content: short rounds (long chapter) — 1 step at ages ≤ 4, ≤ 2 from 
   }
 });
 
-test('content: easy first chapter — level 0 ages ≤ 5: ≤ 2 steps; rounds 0–1: 2 shells (ages ≤ 4), 3 shells (age 5)', () => {
+test('content: easy first chapter — level 0 ages ≤ 5: ≤ 2 steps; rounds 0–1: 2 paint dots (ages ≤ 4), 3 paint cans (age-5 shapes)', () => {
+  const nDots = r => Object.keys(r.dots).length, nParts = r => r.pic.parts.filter(q => q.role === 'part').length;
   for (const age of AGES) for (const topic of KC.AGE_POOLS[age]) for (let ri = 0; ri < 4; ri++) for (let seed = 1; seed <= 8; seed++) {
     const r = C.makeRound(topic, { age, lang: seed % 2 ? 'en' : 'vi', rng: rngFor(seed * 31 + ri), roundIndex: ri, level: 0 }), tag = `${topic} ${age} r${ri} s${seed}`;
     assert.strictEqual(C.validate(r), null, tag);
     if (age <= 5) assert.ok(r.steps.length <= 2, tag + ' ≤ 2 steps');
-    if (r.palette && ri <= 1 && age <= 5) assert.strictEqual(r.palette.length, age <= 4 ? 2 : 3, tag + ' easy palette');
-    if (r.palette && ri >= 2) assert.strictEqual(r.palette.length, topic === 'colors' ? (age <= 3 ? 2 : age === 4 ? 3 : 4) : 4, tag + ' normal palette');
+    if (r.palette && ri <= 1 && age <= 5) assert.strictEqual(r.palette.length, 3, tag + ' easy cans');
+    if (r.palette && ri >= 2) assert.strictEqual(r.palette.length, 4, tag + ' normal cans');
+    if (r.dots) assert.strictEqual(nDots(r), Math.min(ri <= 1 && age <= 4 ? 2 : DOTS[age], nParts(r)), tag + ' dots');
     const later = C.makeRound(topic, { age, lang: 'en', rng: rngFor(seed * 31 + ri), roundIndex: ri, level: 1 });
-    if (later.palette) assert.strictEqual(later.palette.length, topic === 'colors' ? (age <= 3 ? 2 : age === 4 ? 3 : 4) : 4, tag + ' chapter 2 normal');
+    if (later.palette) assert.strictEqual(later.palette.length, 4, tag + ' chapter 2 normal');
+    if (later.dots) assert.strictEqual(nDots(later), Math.min(DOTS[age], nParts(later)), tag + ' chapter 2 dots');
   }
 });
 
@@ -218,14 +231,18 @@ test('content: a session never repeats a picture template while the pool has unu
   }
 });
 
-test('pictures: scene alive follows the animals (crab → scuttle, jellyfish → float, else swim); every alive kind is valid', () => {
-  for (const id of KC.Pictures.list('scene')) {
-    assert.strictEqual(KC.Pictures.build(id, { animals: ['crab', 'crab'], sizes: ['big', 'small'] }).alive, 'scuttle', id);
-    assert.strictEqual(KC.Pictures.build(id, { animals: ['jellyfish'] }).alive, 'float', id);
-    assert.strictEqual(KC.Pictures.build(id, { animals: ['fish', 'whale', 'crab'] }).alive, 'swim', id);
-    assert.strictEqual(KC.Pictures.build(id, { animals: ['crab', 'fish', 'crab'] }).alive, 'scuttle', id);
+test('pictures × world: every template / scene build comes alive as one of drive / hop / fly / float / glow', () => {
+  assert.deepStrictEqual(KC.World.ALIVE_KINDS, ALIVE);
+  const A = KC.CITY_ANIMALS;
+  for (const kind of ['parts', 'shapes', 'count', 'scene', 'labels']) for (const id of KC.Pictures.list(kind)) {
+    assert.ok(ALIVE.includes(KC.World.aliveKind(KC.Pictures.TEMPLATES[id].alive)), id);
+    if (kind === 'scene') for (let k = 1; k <= 3; k++) {
+      const pic = KC.Pictures.build(id, { animals: A.slice(k, k + 2) });
+      assert.ok(ALIVE.includes(KC.World.aliveKind(pic.alive)), id + ' ' + pic.alive);
+    }
   }
-  assert.ok(KC.Pictures.list('scene').length >= 4 && KC.Pictures.list('labels').length >= 4);
+  assert.strictEqual(KC.World.aliveKind('nonsense'), 'drive');
+  assert.ok(KC.Pictures.list('scene').length >= 3 && KC.Pictures.list('labels').length >= 2);
 });
 
 test('content: deterministic by seed; consecutive rounds differ (template / targets)', () => {
@@ -386,6 +403,32 @@ test('world: full bot sessions finish for every age (4 viewports, EN + VI), no s
   }
 });
 
+test('world: every round is completable through the world API — 11 topics × 5 ages × 24 seeds (random viewports, chapters, EN / VI)', () => {
+  let n = 0;
+  for (const age of AGES) for (const topic of TOPICS) for (let seed = 1; seed <= 24; seed++) {
+    const v = VIEWPORTS[(seed * 7 + age) % VIEWPORTS.length], tag = `${topic} age ${age} s${seed} ${v.name}`;
+    const w = new KC.World({ seed: seed * 101 + age * 7 + topic.length, age, lang: seed % 2 ? 'vi' : 'en', config: { surpriseTypes: seed % 3 ? ['pot'] : ['pigeon'] } });
+    w.setViewport(v.W, v.H, v.ins); w.newSession(); w.drainEvents();
+    w.levels = [topic, topic, topic, topic]; w.startLevel(seed % 4); w.round = seed % 4; w._surpriseRound = w.round;
+    w._beginRound();
+    assert.strictEqual(C.validate(w.cur), null, tag);
+    let k = 0;
+    while (w.state === 'round' && k++ < 4000) {
+      if (w.interactive) {
+        const a = w.answer(); assert.ok(a, tag + ' answer');
+        const p = a.shell ? w.shellHit(a.shell) : w.partTap(a.part); assert.ok(p, tag + ' tap point');
+        const r = tapAt(w, p.x, p.y); assert.ok(r === 'pick' || r === 'paint', tag + ' tap → ' + r);
+      }
+      w.update(1 / 20);
+    }
+    assert.strictEqual(w.state, 'roundDone', tag + ' finished');
+    assert.ok(w.parts.every(p => p.done && /^#[0-9A-F]{6}$/i.test(p.color) && p.dot === null), tag + ' all painted');
+    assert.strictEqual(w.roundStars, 3, tag);
+    n++;
+  }
+  assert.ok(n >= 1300, n + ' rounds');
+});
+
 test('world: phases enter → paint → finish → alive → clear; events in order; ask first after enter', () => {
   const w = mkWorld({ age: 4 });
   w.levels = ['colors', 'colors', 'colors', 'colors']; w.startLevel(0); evs(w);
@@ -393,18 +436,20 @@ test('world: phases enter → paint → finish → alive → clear; events in or
   assert.strictEqual(w.phase, 'enter');
   assert.ok(w.pic.y > 300, 'starts below');
   const seen = []; let prevY = w.pic.y;
-  let e = evs(w); assert.ok(types(e).includes('round') && types(e).includes('bubbles'));
+  let e = evs(w); assert.ok(types(e).includes('round'));
   until(w, () => { if (w.phase === 'enter') { assert.ok(w.pic.y <= prevY + 1e-6 || w.pic.y < 6); prevY = w.pic.y; } return w.phase === 'paint'; });
-  assert.strictEqual(w.pic.y, 0); assert.ok(w.shells.every(s => s.pop === 1), 'shells popped');
+  assert.strictEqual(w.pic.y, 0); assert.strictEqual(w.shells.length, 0, 'no paint cans in a colours round');
+  assert.ok(w.parts.filter(p => p.dot).every(p => p.dotPop === 1), 'dots popped');
   e = evs(w);
-  const ask = e.find(x => x.type === 'ask'); assert.ok(ask && ask.first && ask.promptKey === 'p.colors' && ask.step === 0);
-  assert.ok(e.filter(x => x.type === 'shellPop').length === 0 || true);
+  const ask = e.find(x => x.type === 'ask'); assert.ok(ask && ask.first && ask.promptKey === 'p.colors' && ask.step === 0 && ask.mode === 'matchDot');
+  assert.strictEqual(e.filter(x => x.type === 'dotPop').length, w.parts.filter(p => p.dot).length, 'one dotPop per dot');
   solveStep(w);
   until(w, () => w.phase === 'finish' || w.phase === 'alive');
   seen.push(...types(evs(w)));
   until(w, () => w.state === 'roundDone');
   seen.push(...types(evs(w)));
-  for (const k of ['pick', 'paint', 'filled', 'stepDone', 'finish', 'alive', 'roundDone']) assert.ok(seen.includes(k), 'missing ' + k);
+  for (const k of ['flick', 'splat', 'paint', 'filled', 'stepDone', 'finish', 'alive', 'roundDone']) assert.ok(seen.includes(k), 'missing ' + k);
+  assert.ok(seen.indexOf('splat') < seen.indexOf('paint'), 'splat, then paint');
   assert.ok(seen.indexOf('finish') < seen.indexOf('alive') && seen.indexOf('alive') < seen.indexOf('roundDone'));
   assert.ok(w.parts.length === 0 || true);
   assert.strictEqual(w.phase, 'clear');
@@ -429,7 +474,7 @@ test('world: a tap paints; a drag (≥ 64 px) or a long press (> 1 s) paints not
   so = evs(w).find(x => x.type === 'soft'); assert.ok(so && so.target === null, 'soft on the empty water');
   w.pointerDown(p.x, p.y); run(w, 0.8); assert.strictEqual(w.pointerUp(p.x + 50, p.y), 'paint', '0.8 s + 50 px is still a tap');
   assert.ok(w.st[a.part].painted);
-  const w2 = roundOf(mkWorld({ age: 4 }), 'colors', 1), sh = w2.shellHit(w2.stepInfo.color); evs(w2);
+  const w2 = roundOf(mkWorld({ age: 5 }), 'shapes', 1), sh = w2.shellHit(w2.stepInfo.color); evs(w2);
   w2.pointerDown(sh.x, sh.y); run(w2, 1.1); w2.pointerUp(sh.x, sh.y);
   so = evs(w2).find(x => x.type === 'soft'); assert.ok(so && so.target === 'shell' && so.color === w2.stepInfo.color);
   run(w2, 0.03); assert.ok(Math.abs(w2.shellByColor(w2.stepInfo.color).wob) > 0.3, 'shell wobbles'); assert.strictEqual(w2.brush.color, null, 'not picked');
@@ -440,44 +485,56 @@ test('world: a tap paints; a drag (≥ 64 px) or a long press (> 1 s) paints not
   w3.cancelDrag(); assert.strictEqual(w3.pointerUp(1, 1), null);
 });
 
-test('world: pickColor — needPaint / wrong shell / pick + follow ask / notThis / paint fills in 0.7 s / already', () => {
-  const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
-  const s = w.stepInfo, T = s.targets[0], other = w.parts.find(p => p.id !== T);
-  assert.strictEqual(s.mode, 'pickColor');
-  assert.ok(w.st[T].glow > 0.3 || (run(w, 0.5), w.st[T].glow > 0.3), 'target glows');
-  evs(w);
-  assert.strictEqual(tapPart(w, T), 'needPaint');
-  let e = evs(w); assert.strictEqual(e.find(x => x.type === 'needPaint').color, s.color);
-  assert.strictEqual(w.misses, 0, 'needPaint is not a mistake');
-  const wrongC = w.shells.find(q => q.color !== s.color).color;
-  assert.strictEqual(tapShell(w, wrongC), 'wrong');
-  e = evs(w); const wr = e.find(x => x.type === 'wrong');
-  assert.deepStrictEqual([wr.kind, wr.got.nameValue, wr.want.nameValue, wr.streak], ['color', wrongC, s.color, 1]);
-  assert.strictEqual(w.misses, 1); assert.strictEqual(w.brush.color, null, 'a wrong shell does not load the brush');
-  run(w, 0.05); assert.ok(Math.abs(w.shellByColor(wrongC).wob) > 1, 'shell wobbles');
-  assert.strictEqual(tapShell(w, s.color), 'pick');
-  e = evs(w);
-  assert.ok(e.find(x => x.type === 'pick' && x.color === s.color));
-  const fol = e.find(x => x.type === 'ask' && x.follow); assert.ok(fol && fol.promptKey === 'p.tapPart' && fol.params.part === s.nameValue);
-  assert.strictEqual(w.prompt().promptKey, 'p.tapPart');
-  assert.strictEqual(tapShell(w, wrongC), 'notThis', 'another shell after the right one: not a mistake');
-  assert.strictEqual(tapShell(w, s.color), 'pick');
-  assert.strictEqual(tapPart(w, other.id), 'notThis');
-  assert.strictEqual(w.misses, 1);
-  assert.strictEqual(tapPart(w, T), 'paint');
-  e = evs(w); assert.ok(!e.find(x => x.type === 'paint'), 'paint lands when the brush arrives');
-  run(w, CFG.brushFlyMax + 0.01);
-  e = evs(w); const pe = e.find(x => x.type === 'paint'); assert.ok(pe && pe.partId === T && pe.color === s.color && pe.hex === HEX[s.color]);
-  assert.ok(w.st[T].t > 0 && w.st[T].t < 1);
-  run(w, CFG.fillTime * 0.5); const mid = w.st[T].t; assert.ok(mid > 0.6 && mid < 1, 'ease-out ' + mid);
-  run(w, CFG.fillTime * 0.55);
-  e = evs(w); assert.ok(e.find(x => x.type === 'filled' && x.partId === T)); assert.strictEqual(w.st[T].t, 1);
-  assert.ok(e.find(x => x.type === 'stepDone' && x.step === 0));
-  until(w, () => w.interactive);
-  e = evs(w); assert.ok(e.find(x => x.type === 'ask' && x.step === 1 && !x.follow));
-  assert.strictEqual(w.brush.color, null, 'rinsed for the next colour');
-  assert.strictEqual(tapPart(w, T), 'already');
-  assert.strictEqual(w.misses, 1);
+test('world: matchDot — brush preloaded; wrong dotted part = wrong {kind dot}; undotted = notThis; already; fill from the landing point', () => {
+  let checked = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const w = roundOf(mkWorld({ age: 5, seed }), 'colors', 2);
+    const s = w.stepInfo, T = s.targets[0];
+    assert.strictEqual(s.mode, 'matchDot');
+    assert.strictEqual(w.brush.color, s.color, 'loaded at the ask'); assert.strictEqual(w.brush.hex, HEX[s.color]);
+    assert.strictEqual(w.st[T].dot, HEX[s.color]); assert.strictEqual(w.st[T].dotName, s.color);
+    assert.deepStrictEqual(w.answer(), { part: T });
+    assert.deepStrictEqual(w.prompt(), { promptKey: 'p.colors', params: { color: s.color }, mode: 'matchDot', step: 0 });
+    evs(w);
+    const otherDot = w.parts.find(p => p.dot && p.id !== T), undotted = w.parts.find(p => !p.dot);
+    if (otherDot) {
+      assert.strictEqual(tapPart(w, otherDot.id), 'wrong');
+      const wr = evs(w).find(x => x.type === 'wrong');
+      assert.deepStrictEqual([wr.kind, wr.partId, wr.got.nameKind, wr.got.nameValue, wr.got.part, wr.want.nameKind, wr.want.nameValue, wr.streak],
+        ['dot', otherDot.id, 'color', otherDot.dotName, otherDot.nameValue, 'color', s.color, 1]);
+      assert.strictEqual(w.misses, 1);
+      run(w, 0.04); assert.ok(Math.abs(otherDot.wob) > 1 && Math.abs(otherDot.dotJig) > 0.05, 'part wobbles, dot jiggles');
+      run(w, 1); assert.ok(Math.abs(otherDot.dotJig) < 0.01, 'the jiggle settles');
+    }
+    if (undotted) { const m = w.misses; assert.strictEqual(tapPart(w, undotted.id), 'notThis'); assert.strictEqual(w.misses, m, 'undotted: not a mistake'); checked++; }
+    const tp = w.partTap(T);
+    assert.strictEqual(tapPart(w, T), 'paint');
+    let e = evs(w); assert.ok(!e.find(x => x.type === 'paint'), 'paint lands with the blob');
+    assert.ok(e.find(x => x.type === 'flick' && x.color === s.color));
+    assert.strictEqual(w.blobs.length, 1); assert.strictEqual(w.brush.state, 'flick');
+    run(w, CFG.blobTimeMax + 0.02);
+    e = evs(w);
+    const sp = e.find(x => x.type === 'splat'), pe = e.find(x => x.type === 'paint');
+    assert.ok(sp && sp.partId === T && sp.color === s.color && sp.x === tp.x && sp.y === tp.y, 'splat at the tap point');
+    assert.ok(pe && pe.color === s.color && pe.hex === HEX[s.color] && e.indexOf(sp) < e.indexOf(pe));
+    const q = w.screenToPic(tp.x, tp.y); assert.ok(Math.abs(w.st[T].ox - q.x) < 1e-9 && Math.abs(w.st[T].oy - q.y) < 1e-9, 'fill origin = landing point');
+    assert.ok(w.st[T].dot, 'the dot stays until the fill covers it');
+    run(w, CFG.fillTime); assert.strictEqual(w.st[T].dot, null, 'dot cleared once painted'); assert.strictEqual(w.st[T].t, 1);
+    // finish: dotted-unasked parts get their dot colour, undotted parts their default
+    const dotOf = {}; w.parts.forEach(p => { dotOf[p.id] = p.dot; });
+    const asked = new Set(w.cur.steps.map(x => x.targets[0]));
+    while (w.state === 'round' && w.phase === 'paint') { if (w.interactive) solveStep(w); else run(w, 0.05); }
+    until(w, () => w.phase === 'alive');
+    for (const p of w.parts) {
+      if (asked.has(p.id)) assert.strictEqual(p.color, HEX[w.cur.dots[p.id]], p.id + ' asked');
+      else if (w.cur.dots[p.id]) assert.strictEqual(p.color, HEX[w.cur.dots[p.id]], p.id + ' dotted → its dot colour');
+      else assert.strictEqual(p.color, p.src.def, p.id + ' undotted → def');
+      assert.strictEqual(p.dot, null);
+    }
+  }
+  // the warm-up at age 3 shows 2 dots and asks one
+  const w3 = roundOf(mkWorld({ age: 3 }), 'colors', 0);
+  assert.strictEqual(w3.parts.filter(p => p.dot).length, 2); assert.strictEqual(w3.cur.steps.length, 1);
 });
 
 test('world: wrong answers bounce with no state loss; hint after 2 misses (shell, then part); cooldown 6 s', () => {
@@ -555,7 +612,7 @@ test('world: oddeven — wrong parity is a mistake, need = number of right label
   assert.ok(e.find(x => x.type === 'stepDone'));
 });
 
-test('world: tapPart — wrong animal / size wobble; Kiki repeats the prompt; empty water = no progress (not a mistake)', () => {
+test('world: tapPart — wrong animal / size wobble; Kiki repeats the prompt; empty sidewalk = no progress (not a mistake)', () => {
   const w = roundOf(mkWorld({ age: 3, seed: 2 }), 'size', 1);
   const s = w.stepInfo, other = w.parts.find(p => p.role === 'animal' && p.id !== s.targets[0]);
   evs(w);
@@ -583,7 +640,7 @@ test('world: a child who only taps the sand / water still finishes (no-progress 
   }
 });
 
-test('world: the swimming pigeon never steals a press on a shell or an unpainted part; painted parts / water → pigeon', () => {
+test('world: the flying pigeon never steals a press on a shell or an unpainted part; painted parts / water → pigeon', () => {
   for (const v of [VIEWPORTS[0], VIEWPORTS[4], VIEWPORTS[8]]) {
     const w = roundOf(mkWorld({ age: 4, surprise: true, vp: v, seed: 3 }), 'count', 2, 'pigeon');
     const s = w.stepInfo;
@@ -597,7 +654,7 @@ test('world: the swimming pigeon never steals a press on a shell or an unpainted
           const q = w.partTap(spot), before = w._claimedCount();
           assert.strictEqual(w.pointerDown(q.x, q.y), 'press', v.name + ' a right spot under the pigeon wins');
           assert.strictEqual(w.pointerUp(q.x, q.y), 'paint');
-          assert.strictEqual(w._claimedCount(), before + 1); assert.strictEqual(w.pigeon.state, 'swim');
+          assert.strictEqual(w._claimedCount(), before + 1); assert.strictEqual(w.pigeon.state, 'fly');
           hitOne = true; if (process.env.SP_DBG) console.log("pigeon-steal checked on", v.name); break;
         }
       }
@@ -640,11 +697,13 @@ test('world: idle nudges 12 s → ×1.5 → … ≤ 30 s; the 2nd idle hints; a 
 test('world: manual hint + answer() + hooks; hint() outside paint → null', () => {
   const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
   const s = w.stepInfo;
-  assert.deepStrictEqual(w.answer(), { shell: s.color });
-  assert.deepStrictEqual(w.hint(), { target: 'shell', id: s.color });
-  assert.deepStrictEqual(w.hint(), { target: 'shell', id: s.color }, 'idempotent');
-  tapShell(w, s.color);
-  assert.deepStrictEqual(w.answer(), { part: s.targets[0] });
+  assert.deepStrictEqual(w.answer(), { part: s.targets[0] }, 'matchDot: {part}, no shell');
+  assert.deepStrictEqual(w.hint(), { target: 'part', id: s.targets[0] });
+  assert.deepStrictEqual(w.hint(), { target: 'part', id: s.targets[0] }, 'idempotent');
+  const w5 = roundOf(mkWorld({ age: 5 }), 'shapes', 1), s5 = w5.stepInfo;
+  assert.deepStrictEqual(w5.answer(), { shell: s5.color }, 'pickTap: the can first');
+  tapShell(w5, s5.color);
+  assert.deepStrictEqual(w5.answer(), { part: s5.targets[0] });
   const fresh = mkWorld({ age: 4 }); assert.strictEqual(fresh.hint(), null);
   assert.ok(w.kikiHit().w > 100 && w.potHit() === null && w.pigeonHit() === null);
 });
@@ -673,7 +732,7 @@ test('world: rotation / resize mid-fill, mid-flight and mid-enter keep progress 
   until(w, () => w.phase === 'enter'); run(w, 0.3); w.setViewport(720, 1556, null); until(w, () => w.interactive); assert.strictEqual(w.pic.y, 0);
 });
 
-test('world: surprises — one per chapter (never the warm-up), pigeon swims + tap, flower pot opens; no score change', () => {
+test('world: surprises — one per chapter (never the warm-up), pigeon flies + loop on tap, flower pot opens; no score change', () => {
   const seen = {};
   for (let seed = 1; seed <= 12; seed++) {
     const w = new KC.World({ seed, age: 4 }), bot = new KC.Bot(w, { skill: 1, seed });
@@ -687,24 +746,32 @@ test('world: surprises — one per chapter (never the warm-up), pigeon swims + t
     for (const k in per) assert.strictEqual(per[k].length, 1, 'one surprise round per chapter');
     const kinds = Object.values(per).map(x => x[0][1]); for (let i = 1; i < kinds.length; i++) assert.notStrictEqual(kinds[i], kinds[i - 1], 'rotates');
   }
-  assert.ok(seen.pigeon && seen.flower);
-  // pigeon
+  assert.ok(seen.pigeon && seen.pot);
+  // pigeon: flies across flapping; a tap → coo + loop-the-loop (rot goes all the way round) + zooms off
   const w = roundOf(mkWorld({ age: 4, surprise: true }), 'animals', 1, 'pigeon');
   evs(w); until(w, () => w.pigeonHit());
-  const f = w.pigeon, x0 = f.x; run(w, 0.5); assert.ok((f.x - x0) * f.dir > 50, 'swims');
+  const f = w.pigeon, x0 = f.x; let fl = [1, -1];
+  run(w, 0.5, () => { fl = [Math.min(fl[0], f.flap), Math.max(fl[1], f.flap)]; }); assert.ok((f.x - x0) * f.dir > 50, 'flies');
+  assert.ok(fl[0] < -0.9 && fl[1] > 0.9, 'flaps');
   const fh = w.pigeonHit(), st = w.stars, m = w.misses;
   assert.strictEqual(w.pointerDown(fh.x, fh.y), 'pigeon'); w.pointerUp(fh.x, fh.y);
-  assert.ok(types(evs(w)).includes('pigeonTap')); assert.strictEqual(w.pigeon.state, 'happy'); assert.strictEqual(w.pigeonHit(), null);
+  const pt = evs(w).find(x => x.type === 'pigeonTap'); assert.ok(pt && pt.x === fh.x);
+  assert.strictEqual(w.pigeon.state, 'happy'); assert.strictEqual(w.pigeonHit(), null);
+  let rmax = 0, ymin = 1e9; const y0 = f.y, top = Math.max(w.layout.bubble.y + w.layout.bubble.h, w.layout.hud.y + w.layout.hud.h);
+  run(w, CFG.pigeonLoopTime + 0.02, () => { rmax = Math.max(rmax, Math.abs(f.rot)); ymin = Math.min(ymin, f.y); });
+  assert.ok(rmax > 5.5, 'a full loop ' + rmax.toFixed(2)); assert.ok(ymin < y0 - 40, 'loops up');
+  assert.ok(ymin - 0.375 * CFG.pigeonW > top - 30 || f.R === 24, 'the loop stays below the bubble / HUD');
+  assert.strictEqual(f.loop, -1); assert.ok(Math.abs(f.y - y0) < 2 + CFG.pigeonBob, 'back to the lane after the loop');
   assert.strictEqual(w.stars, st); assert.strictEqual(w.misses, m);
-  // flower
-  const w2 = roundOf(mkWorld({ age: 4, surprise: true, vp: VIEWPORTS[0] }), 'colors', 1, 'flower');
-  assert.ok(w2.pot, 'pot on the sand'); const ch = w2.potHit();
+  // pot
+  const w2 = roundOf(mkWorld({ age: 4, surprise: true, vp: VIEWPORTS[0] }), 'colors', 1, 'pot');
+  assert.ok(w2.pot, 'pot on the sidewalk'); const ch = w2.potHit();
   assert.strictEqual(w2.pointerDown(ch.x, ch.y), 'pot'); w2.pointerUp(ch.x, ch.y);
   run(w2, 0.4); assert.ok(w2.pot.open > 0.8); const e = evs(w2).find(x => x.type === 'flowerTap'); assert.ok(e && e.taps === 1);
   run(w2, CFG.potOpenTime + 1); assert.ok(w2.pot.open < 0.1, 'closes again');
-  // portrait with 4 shells: no room for the pot → the pigeon comes instead
-  const w3 = roundOf(mkWorld({ age: 5, surprise: true, vp: VIEWPORTS[2] }), 'colors', 1, 'flower');
-  if (w3.pot) assert.strictEqual(w3.surprise, 'flower'); else assert.strictEqual(w3.surprise, 'pigeon');   // tall portrait: the shells get the full row, the pot may fit
+  // portrait with 4 cans: no room for the pot → the pigeon comes instead
+  const w3 = roundOf(mkWorld({ age: 5, surprise: true, vp: VIEWPORTS[2] }), 'shapes', 1, 'pot');
+  if (w3.pot) assert.strictEqual(w3.surprise, 'pot'); else assert.strictEqual(w3.surprise, 'pigeon');   // tall portrait: the shells get the full row, the pot may fit
 });
 
 test('world: chapter time limit — after ≥ 3 rounds and > 75 s → Talk; re-ask every 12 s, glow after 2, stop after 3, give up', () => {
@@ -727,26 +794,44 @@ test('world: chapter time limit — after ≥ 3 rounds and > 75 s → Talk; re-a
   assert.strictEqual(w2.talkAnswer(w2.talk.answer), false, 'only once');
 });
 
-test('world: alive kinematics per kind — finite, leave the screen, physical shapes (swim / scuttle / sail / bob / float)', () => {
-  for (const kind of ['swim', 'scuttle', 'sail', 'bob', 'float']) for (const v of [VIEWPORTS[0], VIEWPORTS[4], VIEWPORTS[2]]) {
+test('world: alive kinematics per kind — finite, leave the screen, physical shapes, fly / float / hop never behind the bubble / HUD', () => {
+  for (const kind of ALIVE) for (const v of [VIEWPORTS[0], VIEWPORTS[1], VIEWPORTS[4], VIEWPORTS[2], VIEWPORTS[8], VIEWPORTS[12]]) {
     const w = roundOf(mkWorld({ age: 4, vp: v }), 'animals', 0);
     while (w.state === 'round' && w.phase === 'paint') { if (w.interactive) solveStep(w); else run(w, 0.05); }
     until(w, () => w.phase === 'alive');
-    w.picture.alive = kind; w._alive.kind = kind;
-    const trace = [];
-    until(w, () => { trace.push({ x: w.pic.x, y: w.pic.y, rot: w.pic.rot, sy: w.pic.sy, wig: w.pic.wig, a: w.pic.alpha, t: w.phaseTime }); return w.state !== 'round'; });
-    const C2 = w.layout.canvas, L = w.layout;
-    trace.forEach(p => assert.ok([p.x, p.y, p.rot, p.sy, p.wig].every(Number.isFinite)));
-    const last = trace.filter(p => p.a > 0).pop();
+    w.picture.alive = kind; w._alive.kind = kind; evs(w);
+    const trace = [], E = [];
+    until(w, () => { trace.push({ x: w.pic.x, y: w.pic.y, rot: w.pic.rot, sx: w.pic.sx, sy: w.pic.sy, wig: w.pic.wig, a: w.pic.alpha, g: w.pic.glow, t: w.phaseTime, top: w._picTop() }); E.push(...evs(w)); return w.state !== 'round'; });
+    const C2 = w.layout.canvas, L = w.layout, tag = kind + ' ' + v.name;
+    trace.forEach(p => assert.ok([p.x, p.y, p.rot, p.sx, p.sy, p.wig, p.g].every(Number.isFinite), tag));
+    const mv = trace.filter(p => p.a > 0), last = mv[mv.length - 1];
     const gone = C2.x + last.x > L.W || C2.y + last.y + C2.h < 0 || C2.x + last.x + C2.w < 0;
-    assert.ok(gone, `${kind} ${v.name} still on screen at the end (${last.x.toFixed(0)}, ${last.y.toFixed(0)})`);
+    assert.ok(gone, `${tag} still on screen at the end (${last.x.toFixed(0)}, ${last.y.toFixed(0)})`);
     assert.ok(trace[trace.length - 1].a === 0, 'hidden after the move');
-    const mv = trace.filter(p => p.a > 0);
-    if (kind === 'swim') { assert.ok(mv.some(p => p.x < -5), 'anticipation'); assert.ok(Math.max(...mv.map(p => Math.abs(p.wig))) > 0.08, 'tail beat'); for (let i = 1; i < mv.length; i++) if (mv[i].t > 0.3) assert.ok(mv[i].x >= mv[i - 1].x - 1e-6, 'accelerates right'); }
-    if (kind === 'scuttle') { assert.ok(mv.some(p => p.y < -20) && mv.every(p => p.y <= 1e-6), 'hops up only'); assert.ok(Math.min(...mv.map(p => p.sy)) < 0.92, 'landing squash'); }
-    if (kind === 'sail') assert.ok(Math.max(...mv.map(p => p.rot)) > 0.05 && Math.min(...mv.map(p => p.rot)) < -0.05, 'rocks');
-    if (kind === 'bob') assert.ok(mv.some(p => p.y > 8), 'dips first');
-    if (kind === 'float') assert.ok(Math.max(...mv.map(p => Math.abs(p.x))) > 20, 'drifts');
+    // never behind the bubble / HUD (fly / float / hop): the top edge stays below every keep box it overlaps
+    if (kind === 'fly' || kind === 'float' || kind === 'hop') for (const p of mv) {
+      const lim = w._keepTop(C2.x + p.x, C2.x + p.x + C2.w);
+      assert.ok(p.top >= lim + CFG.aliveKeepGap - 0.5, `${tag} behind the bubble / HUD at t ${p.t.toFixed(2)}: top ${p.top.toFixed(1)} < ${lim}`);
+    }
+    if (kind === 'drive') {
+      assert.ok(mv.some(p => p.x < -5) && Math.min(...mv.map(p => p.sy)) < 0.95, 'squat + pull-back first');
+      for (let i = 1; i < mv.length; i++) if (mv[i].t > 0.35) assert.ok(mv[i].x >= mv[i - 1].x - 1e-6, 'accelerates right');
+      assert.ok(mv.every(p => p.y <= 1e-6) && mv.some(p => p.y < -2), 'bounces on its wheels');
+      const puffs = E.filter(e => e.type === 'puff'); assert.strictEqual(puffs.length, 3, '3 exhaust puffs'); puffs.forEach(e => assert.ok(Number.isFinite(e.x) && Number.isFinite(e.y)));
+    }
+    if (kind === 'hop') {
+      assert.ok(mv.some(p => p.y < -Math.min(20, 0.6 * CFG.hopH * Math.max(0.25, w._alive.free / 160))) && mv.every(p => p.y <= 1e-6), tag + ' hops up only ' + Math.min(...mv.map(p => p.y)).toFixed(1) + ' / ' + Math.max(...mv.map(p => p.y)).toFixed(2) + ' free ' + w._alive.free.toFixed(0));
+      assert.ok(Math.min(...mv.map(p => p.sy)) < 0.92, 'landing squash');
+      assert.deepStrictEqual(E.filter(e => e.type === 'hop').map(e => e.n), [1, 2, 3], '3 hops');
+    }
+    if (kind === 'fly') { const s = mv.map(p => p.sy); assert.ok(Math.max(...s) - Math.min(...s) > 0.025, 'flaps'); assert.ok(last.x > 0 && last.y <= 0, 'up-right'); }
+    if (kind === 'float') { assert.ok(Math.max(...mv.map(p => Math.abs(p.x))) > 20, 'drifts'); assert.ok(Math.max(...mv.map(p => p.rot)) > 0.03, 'sways'); }
+    if (kind === 'glow') {
+      assert.ok(mv.some(p => p.g > 0.99), 'lights on'); assert.ok(mv.every(p => p.x <= 1e-6), 'leaves left');
+      assert.ok(Math.max(...mv.filter(p => p.t < 1.1).map(p => p.sy)) > 1.04, 'happy bounce');
+      assert.ok(E.find(e => e.type === 'sparkles'));
+    }
+    if (kind !== 'glow') assert.ok(mv.every(p => p.g === 0), 'glow only for glow');
   }
 });
 
@@ -775,11 +860,12 @@ test('world: determinism — same seed → same events; inputs replayed at 1/30,
 
 test('world: interpolation twins + alpha; speed mode (dt = 1 s per call) still finishes', () => {
   const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
-  tapShell(w, w.stepInfo.color); tapPart(w, w.stepInfo.targets[0]);
-  w.update(H * 1.5);
+  tapPart(w, w.stepInfo.targets[0]);
+  w.update(H * 2.5);
   assert.ok(w.alpha > 0.45 && w.alpha < 0.55);
-  assert.ok(w.brush._px !== w.brush.x || w.brush._py !== w.brush.y, 'brush twins');
-  run(w, 0.3); const p = w.st[w.parts.find(q => q.painted).id]; w.update(H); assert.ok(p._pt < p.t, 'fill twin');
+  assert.ok(w.blobs.length === 1 && (w.blobs[0]._px !== w.blobs[0].x || w.blobs[0]._py !== w.blobs[0].y), 'blob twins');
+  assert.ok(w.brush._pangle !== w.brush.angle, 'brush twins (flick)');
+  run(w, 0.55); const p = w.st[w.parts.find(q => q.painted).id]; w.update(H); assert.ok(p._pt < p.t, 'fill twin');
   const w2 = new KC.World({ seed: 3, age: 6 }), bot = new KC.Bot(w2, { skill: 0.9, seed: 1 });
   w2.setViewport(960, 720); w2.newSession();
   let n = 0; while (w2.state !== 'sessionDone' && n++ < 2000) { bot.step(1); w2.update(1); }
@@ -799,19 +885,51 @@ test('world: setAge / setLang apply at the next session; newSession rotates chap
   w3.newSession({ lastTopics: first }); assert.notStrictEqual(w3.levels[0], first[0]);
 });
 
-test('world: brush — flies in an arc to the shell, dips, loads; flies to the part, dabs, returns to Kiki', () => {
-  const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
-  const s = w.stepInfo, sh = w.shellByColor(s.color), R = w.layout.brush;
-  assert.ok(Math.abs(w.brush.x - R.x) < 4 && w.brush.state === 'rest');
-  tapShell(w, s.color);
-  let minY = 1e9, sawDip = false;
-  run(w, 0.6, () => { minY = Math.min(minY, w.brush.y); if (w.brush.state === 'dip') sawDip = true; });
-  assert.ok(sawDip, 'dips'); assert.ok(minY < Math.min(R.y, sh.y) - 10, 'arc above the straight line');
-  assert.ok(types(evs(w)).includes('dip'));
-  tapPart(w, s.targets[0]);
-  let sawDab = false; run(w, 0.35, () => { if (w.brush.state === 'dab') sawDab = true; });
-  assert.ok(sawDab);
-  run(w, 0.8); assert.ok(Math.abs(w.brush.x - R.x) < 6 && w.brush.state === 'rest', 'back in Kiki\'s flipper');
+test('world: paint blob — ballistic from the brush tip, lands EXACTLY on the tap point, apex ≥ 60 px above the higher end; brush flick', () => {
+  // the solver over many geometries (up / down / level / long throws)
+  const r = rngFor(5);
+  for (let k = 0; k < 3000; k++) {
+    const x0 = r.float(0, 1600), y0 = r.float(100, 1500), tx = r.float(0, 1600), ty = r.float(100, 1500), s = KC.World.solveBlob(x0, y0, tx, ty, {});
+    assert.ok(s.T >= CFG.blobTime - 1e-9 && s.T <= CFG.blobTimeMax + 1e-9 && s.g >= CFG.blobG - 1e-9, 'T / g ' + s.T + ' ' + s.g);
+    const X = x0 + s.vx * s.T, Y = y0 + s.vy * s.T + 0.5 * s.g * s.T * s.T;
+    assert.ok(Math.abs(X - tx) < 1e-6 && Math.abs(Y - ty) < 1e-6, 'lands on the target');
+    let top = 1e9; for (let i = 0; i <= 200; i++) { const t = s.T * i / 200; top = Math.min(top, y0 + s.vy * t + 0.5 * s.g * t * t); }
+    assert.ok(top <= Math.min(y0, ty) - CFG.blobApex + 0.5, 'apex ' + (Math.min(y0, ty) - top).toFixed(1));
+  }
+  const lv = KC.World.solveBlob(0, 500, 400, 500, {});
+  assert.strictEqual(lv.g, CFG.blobG, 'a level throw: real gravity, a slightly longer flight'); assert.ok(lv.T > CFG.blobTime && lv.T < 0.44);
+  const up = KC.World.solveBlob(0, 500, 300, 400, {}); assert.ok(up.T <= CFG.blobTimeMax && up.g >= CFG.blobG);
+  // in the world: every viewport, every part; positions follow the parabola; the brush flicks and comes back to rest
+  for (const v of [VIEWPORTS[0], VIEWPORTS[2], VIEWPORTS[4], VIEWPORTS[8]]) {
+    const w = roundOf(mkWorld({ age: 4, vp: v }), 'animals', 1), R0 = w.layout.brush;
+    const s = w.stepInfo, T = s.targets[0], tp = w.partTap(T);
+    assert.strictEqual(w.brush.state, 'rest');
+    const bx = w.brush.x, by = w.brush.y;
+    tapPart(w, T);
+    const b = w.blobs[0];
+    assert.ok(b && b.x === bx && b.y === by && b.tx === tp.x && b.ty === tp.y && b.hex === HEX[s.color] && b.r === CFG.blobR, 'leaves the brush tip');
+    let minY = 1e9, sawFlick = false, angMin = 9, n = 0, landedAt = -1; const t0 = w.time;
+    run(w, 0.6, () => {
+      if (w.blobs.length) { const q = w.blobs[0]; minY = Math.min(minY, q.y); assert.ok(q.stretch >= 1 && q.stretch <= 1.6 && Number.isFinite(q.angle)); n++; }
+      else if (landedAt < 0) landedAt = w.time - t0;
+      if (w.brush.state === 'flick') { sawFlick = true; angMin = Math.max(angMin === 9 ? 0 : angMin, Math.abs(w.brush.angle + 0.5)); }
+      for (const e of w.drainEvents()) if (e.type === 'splat') { assert.strictEqual(e.x, tp.x); assert.strictEqual(e.y, tp.y); }
+    });
+    assert.ok(minY <= Math.min(by, tp.y) - CFG.blobApex + 1, v.name + ' apex above both ends');
+    assert.ok(Math.abs(landedAt - b.T) < 2 * H, v.name + ' lands at T ' + landedAt + ' / ' + b.T);
+    assert.ok(sawFlick && angMin > 0.3, 'the brush whips ' + angMin);
+    assert.ok(Math.abs(w.brush.x - R0.x) < 6 && w.brush.state === 'rest', 'back at rest in Kiki\'s paw');
+    assert.ok(w.st[T].filling || w.st[T].done, 'fill started on landing');
+  }
+  // fast taps: one blob per tap (count), all land, capped at blobMax
+  const w = roundOf(mkWorld({ age: 4, seed: 3 }), 'count', 2), s = w.stepInfo;
+  for (let i = 0; i < s.need; i++) tapPart(w, s.targets[i]);
+  assert.strictEqual(w.blobs.length, Math.min(s.need, CFG.blobMax));
+  run(w, 0.5); const e = evs(w);
+  assert.strictEqual(e.filter(x => x.type === 'splat').length, s.need); assert.strictEqual(w.blobs.length, 0);
+  // rotation mid-flight lands the blob at once (its paint still counts)
+  const w2 = roundOf(mkWorld({ age: 4 }), 'animals', 1), T2 = w2.stepInfo.targets[0]; tapPart(w2, T2); run(w2, 0.1);
+  w2.setViewport(720, 1556, null); assert.strictEqual(w2.blobs.length, 0); assert.ok(w2.st[T2].filling);
 });
 
 test('world: assist — 2 taps without progress hint; after 6 (age ≤ 4) / 5 (age ≥ 5) the next canvas tap does the right thing', () => {
@@ -829,37 +947,76 @@ test('world: assist — 2 taps without progress hint; after 6 (age ≤ 4) / 5 (a
     const e = evs(w); assert.ok(e.find(x => x.type === 'assist' && x.id === s.targets[0]));
     assert.ok(w.st[s.targets[0]].painted);
   }
-  const w = roundOf(mkWorld({ age: 4 }), 'colors', 1), s = w.stepInfo, wr = w.shells.find(q => q.color !== s.color).color;
-  for (let k = 0; k < 6; k++) tapShell(w, wr);
-  assert.strictEqual(tapShell(w, wr), 'pick', 'assist picks the right paint'); assert.strictEqual(w.brush.color, s.color); assert.strictEqual(w.misses, 6);
+  const w = roundOf(mkWorld({ age: 4 }), 'colors', 2), s = w.stepInfo, wr = w.parts.find(q => q.dot && q.id !== s.targets[0]);
+  for (let k = 0; k < 6; k++) assert.strictEqual(tapPart(w, wr.id), 'wrong');
+  assert.strictEqual(tapPart(w, wr.id), 'paint', 'assist paints the right dot'); assert.ok(w.st[s.targets[0]].painted && !wr.painted); assert.strictEqual(w.misses, 6);
+  const w5 = roundOf(mkWorld({ age: 5 }), 'shapes', 1), s5 = w5.stepInfo, wc = w5.shells.find(q => q.color !== s5.color).color;
+  for (let k = 0; k < 5; k++) tapShell(w5, wc);
+  assert.strictEqual(tapShell(w5, wc), 'pick', 'assist picks the right paint can'); assert.strictEqual(w5.brush.color, s5.color);
 });
 
 // ======================================================================= weather
-test('weather: seasons (DESIGN §3 water), crossfade 2.5 s, particles per season, cap 120, splash + bubbles', () => {
-  const wx = new KC.Weather({ width: 1556, height: 720, seed: 3, groundY: 702 });
-  ['spring', 'summer', 'autumn', 'winter'].forEach((m, i) => {
+test('weather: times of day (DESIGN §3 skies + §5.3 ambient), crossfade 2.5 s, particles per mood, stars, cap 120', () => {
+  assert.deepStrictEqual(KC.Weather.SPRITES, PARTICLES);
+  const keep = [{ x: 1396, y: 0, w: 160, h: 96 }, { x: 24, y: 18, w: 560, h: 122 }];
+  const wx = new KC.Weather({ width: 1556, height: 720, seed: 3, groundY: 702, keep });
+  const WANT = { morning: { sun: 1, moon: 0, stars: 0, lamps: 0, skyLilac: 0, kinds: ['mote'] }, noon: { sun: 1, moon: 0, stars: 0, lamps: 0, skyLilac: 0, clouds: 1, kinds: ['glint', 'petal'] },
+    sunset: { sun: 1, moon: 0, skyLilac: 1, kinds: ['leaf', 'mote'] }, night: { sun: 0, moon: 1, stars: 1, lamps: 1, skyLilac: 0, kinds: ['twinkle', 'firefly'] } };
+  ['morning', 'noon', 'sunset', 'night'].forEach((m, i) => {
     wx.setWeather(i, { instant: true });
-    assert.strictEqual(wx.ambient.mood, m);
-    assert.strictEqual(wx.ambient.waterTop, WATER[m][0]); assert.strictEqual(wx.ambient.waterBottom, WATER[m][1]);
+    const A = wx.ambient;
+    assert.strictEqual(A.mood, m); assert.strictEqual(A.moodIndex, i);
+    assert.strictEqual(A.skyTop, SKY[m][0]); assert.strictEqual(A.skyBottom, SKY[m][1]);
+    for (const k of ['sun', 'moon', 'stars', 'lamps', 'skyLilac', 'clouds']) if (WANT[m][k] !== undefined) assert.strictEqual(A[k], WANT[m][k], m + ' ' + k);
+    for (const k of ['skyLilac', 'sun', 'moon', 'stars', 'lamps', 'light', 'clouds']) assert.ok(A[k] >= 0 && A[k] <= 1, m + ' ' + k);
+    assert.ok(A.sunX >= 0 && A.sunX <= 1556 && A.sunY >= 0 && A.sunY <= 720 && A.tint && /^rgba\(/.test(A.tint));
     for (let k = 0; k < 600; k++) wx.update(1 / 60);
     const kinds = new Set(wx.particles.map(p => p.kind));
-    assert.ok(kinds.has('bubble') && kinds.has('plankton'), m + ' bubbles + plankton');
-    assert.ok(kinds.has({ spring: 'petal', summer: 'glint', autumn: 'leaf', winter: 'snow' }[m]), m + ' season particle');
-    wx.particles.forEach(p => assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && p.alpha >= 0 && p.alpha <= 1.0001 && Weather_SPR.includes(p.sprite), m + ' ' + p.sprite));
+    WANT[m].kinds.forEach(k => assert.ok(kinds.has(k), m + ' ' + k));
+    wx.particles.forEach(p => assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && p.alpha >= 0 && p.alpha <= 1.0001 && PARTICLES.includes(p.type) && p.type === p.sprite && p.r === p.size / 2, m + ' ' + p.type));
+    if (m === 'night') wx.particles.filter(p => p.kind === 'firefly').forEach(p => assert.ok(p.y >= 702 - 320 && p.y <= 702 - 40, 'fireflies near the lamps'));
+    if (m === 'noon') wx.particles.filter(p => p.kind === 'petal').forEach(p => assert.ok(p.y <= 702 + 1, 'petals settle on the sidewalk'));
   });
-  assert.strictEqual(wx.ambient.ice, 1); wx.setWeather(1, { instant: true }); assert.strictEqual(wx.ambient.ice, 0); assert.strictEqual(wx.ambient.rays, 1);
-  wx.setWeather(3); for (let k = 0; k < 75; k++) wx.update(1 / 60); assert.ok(wx.ambient.envMix > 0.3 && wx.ambient.envMix < 0.7 && wx.ambient.envFrom === 'summer');
-  for (let k = 0; k < 90; k++) wx.update(1 / 60); assert.strictEqual(wx.ambient.waterTop, WATER.winter[0]);
-  for (let k = 0; k < 40; k++) { wx.addSplash(400, 300, 'blue', 12); wx.addBubbles(500, 400, 8); }
+  // sun high at noon, low at morning / sunset; morning left, sunset right
+  const sun = i => { wx.setWeather(i, { instant: true }); return [wx.ambient.sunX, wx.ambient.sunY]; };
+  const [mo, no, su] = [sun(0), sun(1), sun(2)];
+  assert.ok(no[1] < mo[1] && no[1] < su[1] && mo[0] < no[0] && no[0] < su[0], 'the sun crosses the sky');
+  // stars: fixed, in the top 45 %, clear of the HUD / bubble, twinkling
+  assert.ok(wx.stars.length >= 30);
+  for (const st of wx.stars) {
+    assert.ok(st.y <= 0.45 * 720 && st.x >= 0 && st.x <= 1556);
+    for (const K of keep) assert.ok(!(st.x > K.x - 16 && st.x < K.x + K.w + 16 && st.y > K.y - 16 && st.y < K.y + K.h + 16), 'star under the HUD / bubble');
+  }
+  const s0 = JSON.stringify(wx.stars.map(q => [q.x, q.y])); wx.update(0.5); assert.strictEqual(JSON.stringify(wx.stars.map(q => [q.x, q.y])), s0, 'fixed positions');
+  assert.ok(wx.stars.every(q => q.tw >= 0.2 && q.tw <= 1) && new Set(wx.stars.map(q => q.tw.toFixed(2))).size > 5, 'twinkle');
+  // crossfade noon → night
+  wx.setWeather(1, { instant: true }); wx.setWeather(3);
+  for (let k = 0; k < 75; k++) wx.update(1 / 60);
+  assert.ok(wx.ambient.envMix > 0.3 && wx.ambient.envMix < 0.7 && wx.ambient.envFrom === 'noon' && wx.ambient.moon > 0.2 && wx.ambient.moon < 0.8);
+  for (let k = 0; k < 90; k++) wx.update(1 / 60); assert.strictEqual(wx.ambient.skyTop, SKY.night[0]); assert.strictEqual(wx.ambient.moon, 1);
+  // splash droplets fall with gravity; puffs drift back + up and grow; the feather see-saws down slowly
+  wx.particles = [];
+  wx.addSplash(400, 300, 'blue', 8);
+  const d = wx.particles.filter(p => p.kind === 'dot'); assert.strictEqual(d.length, 8); assert.ok(d.every(p => p.color === HEX.blue && p.vy < 0), 'thrown up');
+  const vy0 = d.map(p => p.vy); wx.update(0.2); assert.ok(d.every((p, i) => p.vy > vy0[i]), 'gravity');
+  wx.update(1); assert.ok(wx.particles.every(p => p.kind !== 'dot'), 'droplets are short-lived');
+  wx.particles = []; wx.addPuffs(600, 500, 3);
+  const pf = wx.particles.filter(p => p.type === 'puff'); assert.strictEqual(pf.length, 3); const pf0 = pf.map(p => [p.x, p.y, p.size]);
+  wx.update(0.5); pf.forEach((p, i) => assert.ok(p.x < pf0[i][0] && p.y < pf0[i][1] && p.size > pf0[i][2], 'puff drifts back, up, grows'));
+  wx.particles = []; wx.addFeather(700, 200);
+  const fe = wx.particles[0]; assert.strictEqual(fe.type, 'feather'); let fmin = 1e9, rots = [];
+  for (let k = 0; k < 150; k++) { wx.update(1 / 60); if (!wx.particles.includes(fe)) break; fmin = Math.min(fmin, fe.y); rots.push(fe.rot); }
+  assert.ok(fmin < 200, 'pops up first'); assert.ok(fe.y > 200 && fe.y < 330, 'falls slowly ' + fe.y.toFixed(0)); assert.ok(Math.max(...rots) > 0.5 && Math.min(...rots) < -0.5, 'see-saws');
+  for (let k = 0; k < 40; k++) { wx.addSplash(400, 300, 'red', 12); wx.addPuffs(500, 400, 3); }
   assert.ok(wx.particles.length <= 120);
-  assert.ok(wx.particles.some(p => p.kind === 'dot' && p.color === HEX.blue));
-  for (let k = 0; k < 120; k++) wx.update(1 / 60);
-  assert.ok(wx.particles.every(p => p.kind !== 'dot'), 'splash dots are short-lived');
   wx.setParty(true, { instant: true }); wx.burst(700, 300, { kind: 'confetti', n: 30 }); for (let k = 0; k < 60; k++) wx.update(1 / 60);
   assert.ok(wx.particles.length <= 120 && wx.ambient.party === 1);
-  wx.resize(720, 1556, 1500); assert.ok(wx.particles.every(p => p.x <= 760));
+  wx.resize(720, 1556, 1500); assert.ok(wx.particles.every(p => p.x <= 760)); assert.ok(wx.stars.every(q => q.y <= 0.45 * 1556 && q.x <= 720));
+  // deterministic
+  const a = new KC.Weather({ width: 1280, height: 720, seed: 9 }), b2 = new KC.Weather({ width: 1280, height: 720, seed: 9 });
+  for (const q of [a, b2]) { q.setWeather(2); for (let k = 0; k < 300; k++) q.update(1 / 60); }
+  assert.strictEqual(JSON.stringify(a.particles), JSON.stringify(b2.particles));
 });
-const Weather_SPR = KC.Weather.SPRITES;
 
 // ======================================================================= bot
 test('bot: drives only the input API; skill 1 makes no mistakes; skill 0.3 still finishes', () => {

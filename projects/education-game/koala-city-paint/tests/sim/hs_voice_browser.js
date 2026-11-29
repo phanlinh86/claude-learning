@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiki's Sea Painting — VOICE-FAITHFUL browser playtest (report-only). The real page runs at ?speed=1 with the voice ON, but on a
+// Kiki Paints the City — VOICE-FAITHFUL browser playtest (report-only). The real page runs at ?speed=1 with the voice ON, but on a
 // VIRTUAL CLOCK (performance.now / Date.now / setTimeout / setInterval / rAF all driven by +STEP ms per real frame) and with a
 // FAKE speechSynthesis whose utterances last 250 ms + chars / (15·rate) s (≈ 13.5 chars/s at Kiki's rate 0.9, iOS-like).
 // So every guard in main.js (promptUntil, canInterrupt, lastPraise …) and the Voice queue (MAXQ, STALE_MS, interrupt) behave

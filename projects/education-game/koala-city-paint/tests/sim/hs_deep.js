@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiki's Sea Painting — DEEP high-speed headless playtest (report-only; never edits game/js).
+// Kiki Paints the City — DEEP high-speed headless playtest (report-only; never edits game/js).
 //   node tests/sim/hs_deep.js [--n 300] [--ages 3,4,5,6,7] [--models typical,slow3,tapper,spammer2,shellsOnly,confused,dragger]
 //                             [--config '{…}'] [--jobs 4] [--tag name]
 // Adds to hs_playtest.js: new child models (spammer with double taps, a child who only taps the paint shells, a colour-
@@ -144,7 +144,7 @@ function runOne(o) {
             endStep();
             step = { level: w.level, topic: w.topic, mode: e.mode, ri: e.round, t0: w.time, lastProg: w.time, maxGap: 0 };
             S.promptSeq.push(e.promptKey + JSON.stringify(e.params || {}));
-            if (e.color && (e.mode === 'pickColor')) S.colorSeq.push(e.color);
+            if (e.color && (e.mode === 'matchDot')) S.colorSeq.push(e.color);
           }
           break;
         case 'wrong': if (R) R.wrong++; break;
@@ -160,7 +160,7 @@ function runOne(o) {
         case 'assist': if (R) R.assist++; S.assists++; break;
         case 'pigeon': S.pigeonShown++; break;
         case 'pigeonTap': S.pigeonTap++; break;
-        case 'flower': S.flowerShown++; break;
+        case 'pot': S.flowerShown++; break;
         case 'flowerTap': if (e.taps === 1) S.flowerTap++; break;
         case 'roundDone':
           endStep();

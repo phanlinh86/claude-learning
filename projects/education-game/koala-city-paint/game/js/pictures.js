@@ -1,35 +1,43 @@
-/* Kiki's Sea Painting — KC.Pictures: the line drawings the child paints (character artist B, DESIGN §3 / §4.2).
+/* Kiki Paints the City — KC.Pictures: the line drawings the child paints (character artist B, DESIGN §3 / §4.2).
  * Pure data + pure functions, node-safe (no DOM). Every picture is authored in a 600 × 400 box, outline navy #33405E.
+ * All art is original: chunky toddler-colouring-book shapes (side-view vehicles, front-facing buildings, chibi city animals),
+ * no brands, liveries, logos or text.
  *
- *   KC.Pictures.TEMPLATES          id → { id, kind, alive, spotName?, maxSlots? }
+ *   KC.Pictures.TEMPLATES          id → { id, kind, alive, spotName?, maxSlots?, maxN? }
  *   KC.Pictures.list(kind)         template ids of a kind: 'parts' | 'shapes' | 'count' | 'scene' | 'labels'
  *   KC.Pictures.build(id, opt)     → pic (pure, deterministic)
- *       parts : opt none
+ *       parts : opt none                                                         → 3–4 named parts (KC.PART_NAMES)
  *       shapes: opt.shapes = [shape per slot] (1..maxSlots, KC.SHAPES)          → parts s0.. role 'shape' + body (role 'part')
  *       count : opt.n (1..12), opt.seed                                          → parts spot0.. role 'spot' + figure
  *       scene : opt.animals = [animal per slot] (1..4), opt.sizes? ['big'|'small'] → parts a0.. role 'animal'
  *       labels: opt.labels = [text per bubble] (2..5), opt.kind ('letter'|'number'|…) → parts l0.. role 'label'
  *   KC.Pictures.hit(pic, x, y, pad)  → part id | null. Pass 1: parts that strictly contain the point, smallest area wins
  *       (= the one drawn on top). Pass 2 (only if pass 1 found nothing): the hit shapes grown by pad, smallest area wins.
- *   KC.Pictures.validate(pic)      → null | reason
+ *   KC.Pictures.validate(pic)      → null | reason. Besides sizes / box / names it checks the paint-dot disc: every part's
+ *       (cx, cy) has a DOT_R = 28 px disc that is fully on that part and not covered by a smaller part (shape slots: a disc of
+ *       min(28, 0.2 · min(w, h)) — a star r 48 cannot hold 28); in 'parts' pictures no deco line / fill reaches into it.
  *   KC.Pictures.shapeD(shape, cx, cy, r) → SVG path string of a shape (icons); KC.Pictures.animalIcon(animal) → mini pic
  *       of one animal centred on (0,0) fitting 200 × 160 (icons / Talk time).
  *
  * pic = { id, kind, alive, w:600, h:400, spotName?, parts:[part], deco:[{d, fill?, stroke?, width?, part?}], under:[{d, fill}] }
  * part = { id, d, hit, area, bbox:[x0,y0,x1,y1], cx, cy, role, nameKind, nameValue, size?, text?, def }
+ *   (cx, cy) = the safe tap point = where the paint dot (matchDot) and the label text sit.
  *   hit = {type:'ellipse', cx, cy, rx, ry} | {type:'poly', pts:[[x,y]…]} | {type:'multi', list:[hit…]}  (multi = a part made of
- *   several pieces, e.g. both crab claws). Parts are sorted by area, largest first = draw order (small parts on top).
+ *   several pieces, e.g. both wheels). Parts are sorted by area, largest first = draw order (small parts on top).
  *   deco.part (optional) = the part id the detail belongs to (moves with that part's wobble).
+ * alive: 'drive' (vehicles) | 'hop' (animals) | 'fly' (birds) | 'float' (balloons, kites, toy boat) | 'glow' (buildings, trees).
  */
 (function (KC) {
   'use strict';
 
   var W = 600, H = 400, NAVY = '#33405E', TAU = Math.PI * 2;
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  var CITY_ANIMALS = ['fish', 'crab', 'octopus', 'starfish', 'jellyfish', 'seahorse', 'whale', 'dolphin'];
-  var PART_NAMES = ['body', 'tail', 'fin', 'shell', 'claws', 'legs', 'hull', 'sail', 'flag', 'bell', 'tentacles', 'spots',
-    'belly', 'head', 'arms', 'hat', 'tower', 'propeller', 'roof', 'rock', 'snailshell'];
-  var MIN_PART = 70, MIN_PIECE = 26, MIN_SHAPE = 60, MIN_SPOT = 60, MIN_LABEL = 104, SAFE_MARGIN = 8, MAX_PARTS = 14;
+  var CITY_ANIMALS = ['cat', 'dog', 'bird', 'duck', 'mouse', 'rabbit', 'squirrel', 'frog'];
+  var PART_NAMES = ['body', 'roof', 'wheels', 'door', 'windows', 'wall', 'awning', 'ladder', 'cab', 'umbrella', 'cart',
+    'balloon', 'stripes', 'basket', 'kite', 'tail', 'bows', 'trunk', 'leaves', 'seat', 'chimney', 'boat', 'sail', 'flag'];
+  var ALIVE = ['drive', 'hop', 'fly', 'float', 'glow'];
+  var MIN_PART = 70, MIN_PIECE = 26, MIN_SHAPE = 60, MIN_SPOT = 60, MIN_LABEL = 104, SAFE_MARGIN = 8, MAX_PARTS = 14, DOT_R = 28;
+  var GLASS = '#E6F1F8', LIGHT = '#FFF1B8', CREAMY = '#FFF8EC', SOFT = 'rgba(51,64,94,0.45)';
 
   // ================================================================ geometry
   // shapes: {t:'E', cx, cy, rx, ry, rot} · {t:'S', pts} smooth closed (Catmull-Rom) · {t:'R', pts, r} rounded polygon
@@ -38,6 +46,7 @@
   function S(pts) { return orient({ t: 'S', pts: pts }); }
   function R(pts, r) { return orient({ t: 'R', pts: pts, r: r == null ? 12 : r }); }
   function L(pts, smooth, closed) { return { t: 'L', pts: pts, smooth: !!smooth, closed: !!closed }; }
+  function rect(x0, y0, x1, y1, r) { return R([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], r == null ? 10 : r); }
   function f1(n) { return Math.round(n * 10) / 10; }
   function signedArea(p) { var a = 0; for (var i = 0; i < p.length; i++) { var q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
   function orient(sh) {   // positive shoelace (clockwise on screen) so union sub-paths never cut holes (nonzero rule)
@@ -49,7 +58,6 @@
   }
   function radiusAt(sh, i) { return Array.isArray(sh.r) ? sh.r[i] : sh.r; }
   function ellPt(cx, cy, rx, ry, deg) { var a = deg * Math.PI / 180; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; }
-  function ellBottom(e, x) { var u = (x - e.cx) / e.rx; return e.cy + e.ry * Math.sqrt(Math.max(0, 1 - u * u)); }
 
   function bez(p0, c1, c2, p1, t) {
     var m = 1 - t;
@@ -114,6 +122,14 @@
         var q = k[i];
         for (j = 0; j <= 4; j++) { var t = j / 4, m = 1 - t; out.push([m * m * q.a[0] + 2 * m * t * q.P[0] + t * t * q.b[0], m * m * q.a[1] + 2 * m * t * q.P[1] + t * t * q.b[1]]); }
       }
+    } else if (sh.t === 'L') {   // a polyline (deco lines): for the paint-dot clearance check
+      n = sh.pts.length;
+      var segs2 = sh.closed ? n : n - 1;
+      for (i = 0; i < segs2; i++) {
+        var A = sh.pts[i], B = sh.pts[(i + 1) % n], g2 = sh.smooth && n > 2 ? crSeg(sh.pts, i, sh.closed) : null;
+        for (j = 0; j < 10; j++) out.push(g2 ? bez(g2[0], g2[1], g2[2], g2[3], j / 10) : [A[0] + (B[0] - A[0]) * j / 10, A[1] + (B[1] - A[1]) * j / 10]);
+      }
+      if (!sh.closed) out.push(sh.pts[n - 1]);
     }
     return out.map(function (p) { return [f1(p[0]), f1(p[1])]; });
   }
@@ -147,6 +163,7 @@
     return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
   }
   function polyDist(pts, x, y) { var d = Infinity; for (var i = 0; i < pts.length; i++) d = Math.min(d, segDist(x, y, pts[i], pts[(i + 1) % pts.length])); return d; }
+  function lineDist(pts, x, y) { var d = Infinity; for (var i = 0; i + 1 < pts.length; i++) d = Math.min(d, segDist(x, y, pts[i], pts[i + 1])); return pts.length === 1 ? Math.hypot(x - pts[0][0], y - pts[0][1]) : d; }
   function hitTest(h, x, y, pad) {
     pad = pad || 0;
     if (!h) return false;
@@ -182,13 +199,18 @@
   function eye(x, y, r, look) {
     look = look == null ? 0.2 : look;
     return [{ sh: E(x, y, r), fill: '#FFFFFF', stroke: NAVY, width: Math.max(3, r * 0.2) },
-            { sh: E(x + r * look, y + r * 0.1, r * 0.56), fill: NAVY },
-            { sh: E(x + r * look - r * 0.2, y - r * 0.14, r * 0.2), fill: '#FFFFFF' }];
+            { sh: E(x + r * look, y + r * 0.1, r * 0.58), fill: NAVY },
+            { sh: E(x + r * look - r * 0.22, y - r * 0.14, r * 0.22), fill: '#FFFFFF' }];
   }
   function smile(x, y, w, width) { return { sh: L([[x - w / 2, y], [x, y + w * 0.34], [x + w / 2, y]], true), stroke: NAVY, width: width || 5 }; }
   function cheek(x, y, r) { return { sh: E(x, y, r, r * 0.72), fill: 'rgba(255,120,135,0.42)' }; }
   function line(pts, width, smooth, color) { return { sh: L(pts, smooth), stroke: color || NAVY, width: width || 5 }; }
   function ring(x, y, r, fill, width) { return { sh: E(x, y, r), fill: fill || '#FFFFFF', stroke: NAVY, width: width || 4 }; }
+  function pane(x0, y0, x1, y1, r, part) {   // a window pane: light glass, navy frame, one white shine stroke
+    var w = x1 - x0, h = y1 - y0;
+    return [{ sh: rect(x0, y0, x1, y1, r == null ? 10 : r), fill: GLASS, stroke: NAVY, width: 5, part: part },
+            { sh: L([[x0 + w * 0.2, y0 + h * 0.62], [x0 + w * 0.42, y0 + h * 0.24]]), stroke: 'rgba(255,255,255,0.95)', width: 5, part: part }];
+  }
   function shine(x, y, r) { return { sh: L([[x - r * 0.55, y + r * 0.1], [x - r * 0.42, y - r * 0.38], [x - r * 0.05, y - r * 0.58]], true), stroke: 'rgba(255,255,255,0.95)', width: Math.max(4, r * 0.16) }; }
   function ribbon(c, w0, w1) {   // closed outline around a centre line, width w0 → w1, rounded tip
     var n = c.length, left = [], right = [];
@@ -207,265 +229,463 @@
     return p;
   }
   function starR(cx, cy, Ro, Ri, rt, ri) { var r = []; for (var i = 0; i < 10; i++) r.push(i % 2 ? ri : rt); return R(starPts(cx, cy, Ro, Ri), r); }
-  function mirrorX(sh, axis) { return xf(sh, { fx: -1, ox: axis, oy: 0, k: 1, cx: axis, cy: 0 }); }
-  function wave(y0, amp, x0, x1, n) { var p = []; for (var i = 0; i <= n; i++) p.push([x0 + (x1 - x0) * i / n, y0 + (i % 2 ? -amp : amp)]); return p; }
-  function waterUnder(y0, fill) {   // wavy water band along the bottom (non-paintable)
-    var top = wave(y0, 7, 0, 600, 12), pts = top.concat([[600, 400], [0, 400]]), r = top.map(function () { return 14; }).concat([0, 0]);
-    r[0] = 0; r[top.length - 1] = 0;
-    return { sh: R(pts, r), fill: fill || '#DCEFF4' };
+  function lumpy(cx, cy, rx, ry, n, dip, ph) {   // a cloud / tree-canopy outline: n bumps
+    var p = [];
+    for (var i = 0; i < n * 2; i++) { var a = (i / (n * 2)) * TAU + (ph || 0), k = i % 2 ? 1 - dip : 1; p.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
+    return S(p);
   }
+  function flowerSh(cx, cy, r, petals) {   // a scalloped flower inside the circle r
+    var p = [], n = petals || 6;
+    for (var i = 0; i < n * 2; i++) { var a = -Math.PI / 2 + i * Math.PI / n, k = i % 2 ? 0.74 : 1; p.push([cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k]); }
+    return S(p);
+  }
+  function wheelDeco(x, y, r, part) {   // tyre rim line, kept outside the 28-px paint-dot disc at the hub
+    return [{ sh: E(x, y, Math.max(DOT_R + 4, r * 0.72)), stroke: SOFT, width: 4, part: part }];
+  }
+  function ground(y, fill) { return { sh: rect(0, y, 600, 400, 0), fill: fill || '#EFE8DC' }; }
+  function shadow(cx, y, rx) { return { sh: E(cx, y, rx, 10), fill: 'rgba(51,64,94,0.10)' }; }
 
-  // ================================================================ creature / object designs (600 × 400 picture coords)
-  // design = { pieces: [{ name, shapes:[sh], safe:[x,y], def }], deco: [deco], under?: [under], skip?: [piece names left out
-  //            of the one-part figure] }
+  // ================================================================ designs (600 × 400 picture coords)
+  // design = { pieces: [{ name, shapes:[sh], safe:[x,y], def, line? }], deco: [deco], under?: [under], safe?: [x,y] }
+  //   pieces are listed bottom → top. As a one-part figure (scene animals, count / label figures) the pieces are united; a
+  //   piece with line !== false (default: every piece but the first) gets its outline drawn on top as a deco line.
+  //   design.safe = the figure's safe point (default: the first piece's).
   var D = {};
 
-  D.fish = function () {
-    var body = E(320, 205, 165, 112);
-    var tail = R([[172, 252], [157, 205], [172, 158], [62, 74], [34, 96], [94, 205], [34, 314], [62, 336]], [0, 0, 0, 26, 24, 30, 24, 26]);
-    var fin = R([[226, 114], [297, 94], [376, 101], [336, 50], [258, 22], [210, 32]], [0, 0, 0, 30, 30, 22]);
-    var deco = [].concat(eye(408, 178, 30),
-      [smile(456, 240, 38), cheek(400, 238, 15),
-       line([[364, 126], [348, 205], [364, 284]], 5, true),
-       { sh: R([[232, 254], [304, 218], [328, 246], [304, 272]], [4, 22, 22, 22]), stroke: NAVY, width: 5 },
-       line([[206, 162], [222, 178], [238, 162]], 4, true, 'rgba(51,64,94,0.55)'),
-       line([[250, 150], [266, 166], [282, 150]], 4, true, 'rgba(51,64,94,0.55)'),
-       line([[228, 196], [244, 212], [260, 196]], 4, true, 'rgba(51,64,94,0.55)'),
-       line([[80, 140], [130, 180]], 4, false, 'rgba(51,64,94,0.45)'), line([[80, 270], [130, 230]], 4, false, 'rgba(51,64,94,0.45)'),
-       ring(526, 150, 15), ring(556, 108, 10)]);
+  // ---------------------------------------------------------------- vehicles (face RIGHT, drive off to the right)
+  D.bus = function () {
+    var body = R([[40, 150], [560, 150], [560, 330], [40, 330]], [0, 0, 26, 26]);
+    var roof = R([[40, 166], [40, 100], [72, 70], [528, 70], [560, 100], [560, 166]], [0, 18, 30, 30, 18, 0]);
+    var door = rect(462, 172, 540, 320, [10, 10, 4, 4]);
+    var wheels = [E(150, 332, 44), E(398, 332, 44)];
+    var deco = [].concat(pane(66, 184, 176, 240, 10, 'body'), pane(194, 184, 304, 240, 10, 'body'), pane(322, 184, 432, 240, 10, 'body'),
+      pane(474, 184, 528, 246, 8, 'door'),
+      [{ sh: E(548, 296, 10), fill: LIGHT, stroke: NAVY, width: 4, part: 'body' },
+       { sh: E(52, 296, 9), fill: '#FFE0C0', stroke: NAVY, width: 4, part: 'body' },
+       { sh: rect(500, 56, 540, 72, 5), fill: '#C9CDD6', stroke: NAVY, width: 4, part: 'roof' }],
+      wheelDeco(150, 332, 44, 'wheels'), wheelDeco(398, 332, 44, 'wheels'));
+    return { pieces: [
+      { name: 'body', shapes: [body], safe: [290, 284], def: '#F3D9A4' },
+      { name: 'roof', shapes: [roof], safe: [300, 118], def: '#F2EEE6' },
+      { name: 'door', shapes: [door], safe: [501, 284], def: '#C9DDE6' },
+      { name: 'wheels', shapes: wheels, safe: [150, 332], def: '#8A8F9C' }], deco: deco, under: [shadow(300, 378, 270)] };
+  };
+
+  D.car = function () {
+    var roof = R([[196, 84], [396, 84], [452, 206], [146, 206]], [34, 34, 6, 6]);
+    var body = R([[70, 192], [530, 192], [566, 238], [566, 300], [34, 300], [34, 238]], [24, 30, 16, 20, 20, 16]);
+    var wheels = [E(162, 304, 46), E(440, 304, 46)];
+    var deco = [{ sh: R([[208, 102], [266, 102], [266, 192], [168, 192]], [14, 6, 4, 4]), fill: GLASS, stroke: NAVY, width: 5, part: 'roof' },
+      { sh: R([[334, 102], [384, 102], [428, 192], [334, 192]], [6, 14, 4, 4]), fill: GLASS, stroke: NAVY, width: 5, part: 'roof' },
+      line([[200, 168], [226, 122]], 5, false, 'rgba(255,255,255,0.95)'),
+      line([[232, 214], [232, 292]], 4, false, SOFT), line([[368, 214], [368, 292]], 4, false, SOFT),
+      { sh: rect(244, 216, 266, 226, 4), fill: '#FFFFFF', stroke: NAVY, width: 3 }, { sh: rect(380, 216, 402, 226, 4), fill: '#FFFFFF', stroke: NAVY, width: 3 },
+      { sh: E(554, 252, 10), fill: LIGHT, stroke: NAVY, width: 4 }, { sh: E(46, 252, 9), fill: '#FFE0C0', stroke: NAVY, width: 4 }]
+      .concat(wheelDeco(162, 304, 46, 'wheels'), wheelDeco(440, 304, 46, 'wheels'));
+    deco.forEach(function (d) { if (!d.part) d.part = 'body'; });
+    return { pieces: [
+      { name: 'body', shapes: [body], safe: [300, 252], def: '#BFD7EA' },
+      { name: 'roof', shapes: [roof], safe: [300, 150], def: '#F2EEE6' },
+      { name: 'wheels', shapes: wheels, safe: [162, 304], def: '#8A8F9C' }], deco: deco, under: [shadow(300, 352, 250)] };
+  };
+
+  D.fire_truck = function () {
+    var body = R([[30, 168], [404, 168], [404, 322], [30, 322]], [12, 0, 0, 24]);
+    var cab = R([[392, 112], [506, 112], [570, 198], [570, 322], [392, 322]], [16, 30, 12, 24, 0]);
+    var ladder = [rect(36, 102, 300, 150, 10), rect(282, 120, 388, 188, 18)];
+    var wheels = [E(118, 324, 44), E(482, 324, 44)];
+    var deco = [{ sh: R([[410, 130], [498, 130], [546, 198], [410, 198]], [10, 14, 4, 4]), fill: GLASS, stroke: NAVY, width: 5, part: 'cab' },
+      line([[426, 182], [446, 146]], 5, false, 'rgba(255,255,255,0.95)'),
+      { sh: R([[432, 114], [432, 96], [446, 86], [462, 86], [476, 96], [476, 114]], [0, 8, 8, 8, 8, 0]), fill: LIGHT, stroke: NAVY, width: 4, part: 'cab' },
+      { sh: E(560, 288, 9), fill: LIGHT, stroke: NAVY, width: 4, part: 'cab' },
+      { sh: rect(52, 186, 152, 292, 10), stroke: SOFT, width: 4, part: 'body' },
+      { sh: E(102, 239, 30), fill: '#FFFFFF', stroke: NAVY, width: 4, part: 'body' }, { sh: E(102, 239, 12), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'body' },
+      { sh: rect(280, 206, 380, 292, 10), stroke: SOFT, width: 4, part: 'body' },
+      line([[300, 250], [360, 250]], 4, false, SOFT),
+      line([[70, 150], [70, 168]], 6, false), line([[260, 150], [260, 168]], 6, false)];
+    deco[1].part = 'cab'; deco[8].part = 'body'; deco[9].part = deco[10].part = 'ladder';
+    for (var x = 56; x + 26 <= 270; x += 44) deco.push({ sh: rect(x, 114, x + 26, 138, 6), fill: CREAMY, stroke: NAVY, width: 4, part: 'ladder' });
+    deco = deco.concat(wheelDeco(118, 324, 44, 'wheels'), wheelDeco(482, 324, 44, 'wheels'));
+    return { pieces: [
+      { name: 'body', shapes: [body], safe: [215, 250], def: '#F2B8A8' },
+      { name: 'cab', shapes: [cab], safe: [448, 254], def: '#F6CDB8' },
+      { name: 'ladder', shapes: ladder, safe: [335, 154], def: '#E5E1D8' },
+      { name: 'wheels', shapes: wheels, safe: [118, 324], def: '#8A8F9C' }], deco: deco, under: [shadow(300, 370, 270)] };
+  };
+
+  D.ice_cream = function () {
+    var dome = [];
+    for (var a = 180; a <= 360; a += 22.5) dome.push(ellPt(300, 150, 192, 118, a));
+    for (var i = 1; i < 8; i++) dome.push([492 - i * 384 / 8, i % 2 ? 170 : 150]);
+    var umbrella = S(dome);
+    var cart = rect(140, 200, 460, 330, 22);
+    var wheels = [E(206, 340, 44), E(394, 340, 44)];
+    var deco = [line([[300, 36], [204, 152]], 4, true, SOFT), line([[300, 36], [396, 152]], 4, true, SOFT),
+      { sh: rect(293, 150, 307, 204, 4), fill: '#D8CBB6', stroke: NAVY, width: 4 },
+      { sh: E(300, 30, 10), fill: CREAMY, stroke: NAVY, width: 4 },
+      { sh: rect(158, 218, 442, 300, 14), stroke: SOFT, width: 4 },
+      { sh: R([[356, 250], [408, 250], [382, 306]], [6, 6, 4]), fill: '#E8C99A', stroke: NAVY, width: 4 },
+      { sh: E(382, 244, 26, 22), fill: '#FFF4E8', stroke: NAVY, width: 4 },
+      line([[364, 268], [394, 290]], 3, false, 'rgba(51,64,94,0.5)'), line([[400, 268], [376, 290]], 3, false, 'rgba(51,64,94,0.5)'),
+      line([[140, 236], [96, 214]], 9, false), { sh: E(92, 212, 13, 10), fill: CREAMY, stroke: NAVY, width: 4 }];
+    deco.forEach(function (d, k) { d.part = k < 4 ? 'umbrella' : 'cart'; });
+    deco[2].part = 'cart';
+    deco = deco.concat(wheelDeco(206, 340, 44, 'wheels'), wheelDeco(394, 340, 44, 'wheels'));
+    return { pieces: [
+      { name: 'cart', shapes: [cart], safe: [262, 266], def: '#F6E3C4' },
+      { name: 'umbrella', shapes: [umbrella], safe: [300, 98], def: '#F5D5DA' },
+      { name: 'wheels', shapes: wheels, safe: [206, 340], def: '#8A8F9C' }], deco: deco, under: [shadow(300, 384, 230)] };
+  };
+
+  D.scooter = function () {
+    var cowl = S([[52, 266], [64, 218], [116, 194], [244, 194], [314, 222], [338, 266], [312, 306], [80, 306]]);
+    var floor = rect(250, 270, 440, 304, 14);
+    var column = R([[402, 304], [430, 96], [482, 96], [478, 304]], [8, 10, 10, 8]);
+    var seat = S([[96, 170], [118, 140], [178, 136], [262, 142], [306, 160], [314, 190], [300, 210], [104, 210]]);
+    var wheels = [E(150, 330, 48), E(462, 330, 48)];
+    var deco = [line([[420, 92], [520, 84]], 11), { sh: E(526, 84, 12, 9), fill: CREAMY, stroke: NAVY, width: 4 },
+      { sh: E(490, 140, 15), fill: LIGHT, stroke: NAVY, width: 4 },
+      { sh: L([[100, 300], [114, 276], [150, 266], [186, 276], [200, 300]], true), stroke: NAVY, width: 5 },
+      { sh: L([[412, 300], [426, 276], [462, 266], [498, 276], [512, 300]], true), stroke: NAVY, width: 5 },
+      line([[272, 287], [420, 287]], 4, false, SOFT), { sh: E(68, 258, 9), fill: '#FFE0C0', stroke: NAVY, width: 4 }];
     deco.forEach(function (d) { d.part = 'body'; });
-    deco[deco.length - 4].part = deco[deco.length - 3].part = 'tail';
-    deco[deco.length - 1].noFig = deco[deco.length - 2].noFig = true;   // mouth bubbles: only on the big fish picture
+    deco = deco.concat(wheelDeco(150, 330, 48, 'wheels'), wheelDeco(462, 330, 48, 'wheels'));
     return { pieces: [
-      { name: 'body', shapes: [body], safe: [392, 272], def: '#9FD6E6' },
-      { name: 'tail', shapes: [tail], safe: [110, 196], def: '#F7C59F' },
-      { name: 'fin', shapes: [fin], safe: [268, 62], def: '#C9B6E4' }], deco: deco };
+      { name: 'body', shapes: [cowl, floor, column], safe: [200, 244], def: '#CFE6D6' },
+      { name: 'seat', shapes: [seat], safe: [200, 172], def: '#E9D6C2' },
+      { name: 'wheels', shapes: wheels, safe: [150, 330], def: '#8A8F9C' }], deco: deco, under: [shadow(306, 380, 230)] };
   };
 
-  D.crab = function () {
-    var shell = E(300, 250, 150, 92);
-    function claw(m) {
-      var c = S([[70, 132], [56, 92], [76, 56], [118, 40], [156, 56], [130, 86], [164, 96], [168, 132], [142, 162], [100, 168]]);
-      var arm = R([[173, 201], [189, 188], [158, 136], [134, 150]], 8);
-      return m ? [mirrorX(c, 300), mirrorX(arm, 300)] : [c, arm];
-    }
-    function leg(a, tip, m) {
-      var A = ellPt(300, 250, 150, 92, a - 9), B = ellPt(300, 250, 150, 92, a + 9), dx = tip[0] - (A[0] + B[0]) / 2, dy = tip[1] - (A[1] + B[1]) / 2, l = Math.hypot(dx, dy);
-      var nx = -dy / l * 16, ny = dx / l * 16;
-      var t1 = [tip[0] + nx, tip[1] + ny], t2 = [tip[0] - nx, tip[1] - ny];
-      if (Math.hypot(t1[0] - A[0], t1[1] - A[1]) > Math.hypot(t2[0] - A[0], t2[1] - A[1])) { var tt = t1; t1 = t2; t2 = tt; }
-      var sh = R([A, t1, t2, B], [0, 12, 12, 0]);
-      return m ? mirrorX(sh, 300) : sh;
-    }
-    var legsL = [[146, [98, 356]], [166, [56, 322]], [188, [40, 266]]];
-    var legs = [];
-    legsL.forEach(function (q) { legs.push(leg(q[0], q[1], false)); legs.push(leg(q[0], q[1], true)); });
-    var deco = [line([[266, 172], [256, 120]], 8), line([[334, 172], [344, 120]], 8)].concat(
-      eye(254, 104, 25, 0.1), eye(346, 104, 25, 0.1),
-      [smile(300, 288, 54), cheek(238, 276, 16), cheek(362, 276, 16),
-       line([[220, 205], [236, 195]], 4, false, 'rgba(51,64,94,0.5)'), line([[380, 205], [364, 195]], 4, false, 'rgba(51,64,94,0.5)'),
-       line([[296, 210], [304, 210]], 5, false, 'rgba(51,64,94,0.5)')]);
-    deco.forEach(function (d) { d.part = 'shell'; });
-    var mid = function (q) { var A = ellPt(300, 250, 150, 92, q[0]); return [f1((A[0] * 0.42 + q[1][0] * 0.58)), f1((A[1] * 0.42 + q[1][1] * 0.58))]; };
+  D.tram = function () {
+    var body = rect(30, 142, 570, 332, 30);
+    var roof = R([[70, 152], [70, 100], [100, 76], [500, 76], [530, 100], [530, 152]], [0, 16, 26, 26, 16, 0]);
+    var door = rect(388, 162, 474, 332, [10, 10, 0, 0]);
+    var deco = [].concat(pane(56, 164, 156, 232, 12, 'body'), pane(174, 164, 274, 232, 12, 'body'), pane(292, 164, 370, 232, 12, 'body'),
+      [{ sh: R([[490, 164], [540, 164], [558, 232], [490, 232]], [10, 12, 8, 8]), fill: GLASS, stroke: NAVY, width: 5, part: 'body' }],
+      pane(400, 176, 462, 246, 8, 'door'),
+      [line([[40, 252], [380, 252]], 4, false, SOFT), line([[482, 252], [562, 252]], 4, false, SOFT),
+       { sh: E(560, 296, 9), fill: LIGHT, stroke: NAVY, width: 4, part: 'body' },
+       { sh: rect(268, 62, 332, 78, 5), fill: '#C9CDD6', stroke: NAVY, width: 4, part: 'roof' },
+       { sh: L([[286, 64], [326, 36], [290, 14]]), stroke: NAVY, width: 5, part: 'roof' }, line([[262, 14], [330, 14]], 5),
+       { sh: E(96, 338, 17), fill: '#5B6170', stroke: NAVY, width: 4 }, { sh: E(150, 338, 17), fill: '#5B6170', stroke: NAVY, width: 4 },
+       { sh: E(452, 338, 17), fill: '#5B6170', stroke: NAVY, width: 4 }, { sh: E(506, 338, 17), fill: '#5B6170', stroke: NAVY, width: 4 }]);
+    deco.forEach(function (d) { if (!d.part) d.part = 'body'; });
+    deco[deco.length - 5].part = 'roof';
     return { pieces: [
-      { name: 'shell', shapes: [shell], safe: [300, 246], def: '#F4B9A4' },
-      { name: 'claws', shapes: claw(false).concat(claw(true)), safe: [104, 108], def: '#F6D49E' },
-      { name: 'legs', shapes: legs, safe: mid(legsL[1]), def: '#E9C2B8' }], deco: deco };
+      { name: 'body', shapes: [body], safe: [180, 290], def: '#F3E2B4' },
+      { name: 'roof', shapes: [roof], safe: [300, 116], def: '#F2EEE6' },
+      { name: 'door', shapes: [door], safe: [431, 292], def: '#C9DDE6' }], deco: deco,
+      under: [{ sh: rect(0, 352, 600, 362, 4), fill: '#D9D2C5' }, shadow(300, 356, 280)] };
   };
 
-  D.sailboat = function () {
+  // ---------------------------------------------------------------- buildings (glow)
+  D.house = function () {
+    var wall = rect(110, 188, 490, 378, 8);
+    var roof = R([[76, 206], [524, 206], [300, 46]], [14, 14, 26]);
+    var chimney = [R([[384, 60], [448, 60], [448, 154], [384, 108]], [2, 2, 0, 0]), rect(374, 34, 458, 62, 6)];
+    var door = rect(262, 262, 338, 378, [34, 34, 0, 0]);
+    var deco = [].concat(pane(146, 228, 226, 298, 8, 'wall'), pane(374, 228, 454, 298, 8, 'wall'),
+      [line([[186, 230], [186, 296]], 4, false, NAVY), line([[148, 263], [224, 263]], 4, false, NAVY),
+       line([[414, 230], [414, 296]], 4, false, NAVY), line([[376, 263], [452, 263]], 4, false, NAVY),
+       { sh: E(324, 300, 6), fill: CREAMY, stroke: NAVY, width: 3, part: 'door' },
+       { sh: rect(140, 298, 232, 311, 5), fill: '#E8DCC8', stroke: NAVY, width: 4, part: 'wall' },
+       { sh: rect(368, 298, 460, 311, 5), fill: '#E8DCC8', stroke: NAVY, width: 4, part: 'wall' },
+       { sh: E(440, 20, 13, 10), fill: '#F4F4F6', stroke: 'rgba(51,64,94,0.5)', width: 3 }, { sh: E(470, 12, 9, 7), fill: '#F4F4F6', stroke: 'rgba(51,64,94,0.5)', width: 3 }]);
+    deco.forEach(function (d, k) { if (!d.part && k < 12) d.part = 'wall'; });
+    return { pieces: [
+      { name: 'wall', shapes: [wall], safe: [186, 345], def: '#F6E6CC' },
+      { name: 'roof', shapes: [roof], safe: [300, 138], def: '#E8B8A0' },
+      { name: 'door', shapes: [door], safe: [300, 336], def: '#D8B48A' },
+      { name: 'chimney', shapes: chimney, safe: [416, 90], def: '#D9B7A4' }], deco: deco,
+      under: [{ sh: rect(0, 370, 600, 400, 0), fill: '#E4EED8' }, { sh: rect(286, 376, 314, 400, 0), fill: '#E9E2D6' }] };
+  };
+
+  D.shop = function () {
+    var wall = rect(60, 36, 540, 372, 12);
+    var aw = [[36, 128], [564, 128], [564, 194]], ar = [8, 8, 4];
+    for (var k = 7; k >= 0; k--) { aw.push([36 + 66 * k + 33, 218]); ar.push(30); aw.push([36 + 66 * k, 194]); ar.push(k ? 3 : 4); }
+    var awning = R(aw, ar);
+    var windows = rect(92, 240, 340, 352, 10);
+    var door = rect(380, 236, 508, 372, [10, 10, 0, 0]);
+    var deco = [];
+    [0, 2, 4, 6].forEach(function (k) { deco.push({ sh: rect(36 + 66 * k, 130, 102 + 66 * k, 194, 0), fill: 'rgba(255,255,255,0.78)', part: 'awning' }); });
+    deco.push(line([[38, 194], [562, 194]], 4, false, SOFT));
+    deco[deco.length - 1].part = 'awning';
+    deco = deco.concat([
+      line([[110, 300], [150, 258]], 6, false, 'rgba(255,255,255,0.95)'), line([[128, 330], [190, 264]], 6, false, 'rgba(255,255,255,0.8)'),
+      { sh: rect(80, 352, 352, 366, 5), fill: '#E8DCC8', stroke: NAVY, width: 4, part: 'wall' }],
+      pane(400, 254, 488, 304, 8, 'door'),
+      [{ sh: E(494, 320, 6), fill: CREAMY, stroke: NAVY, width: 3, part: 'door' },
+       { sh: E(84, 60, 7), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'wall' }, { sh: E(516, 60, 7), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'wall' }]);
+    deco[5].part = deco[6].part = 'windows';
+    return { pieces: [
+      { name: 'wall', shapes: [wall], safe: [300, 84], def: '#F2E2D0' },
+      { name: 'awning', shapes: [awning], safe: [267, 162], def: '#F5D5DA' },
+      { name: 'windows', shapes: [windows], safe: [222, 300], def: '#E3F0F6' },
+      { name: 'door', shapes: [door], safe: [444, 336], def: '#D8B48A' }], deco: deco,
+      under: [{ sh: rect(0, 366, 600, 400, 0), fill: '#E9E2D6' }] };
+  };
+
+  D.tree = function () {
+    var leaves = lumpy(300, 122, 232, 104, 9, 0.12, 0.2);
+    var trunk = R([[260, 386], [340, 386], [326, 232], [334, 206], [266, 206], [274, 232]], [10, 10, 6, 4, 4, 6]);
+    var seat = rect(386, 306, 510, 378, 22);
+    var deco = [line([[400, 214], [400, 306]], 5), line([[496, 186], [496, 306]], 5),
+      { sh: L([[146, 84], [160, 95], [174, 84]], true), stroke: SOFT, width: 4 },
+      { sh: L([[426, 64], [440, 75], [454, 64]], true), stroke: SOFT, width: 4 },
+      { sh: L([[212, 170], [226, 181], [240, 170]], true), stroke: SOFT, width: 4 },
+      { sh: L([[358, 166], [372, 177], [386, 166]], true), stroke: SOFT, width: 4 },
+      { sh: L([[104, 146], [118, 157], [132, 146]], true), stroke: SOFT, width: 4 },
+      { sh: L([[470, 124], [484, 135], [498, 124]], true), stroke: SOFT, width: 4 },
+      { sh: L([[284, 264], [290, 300]], true), stroke: SOFT, width: 4, part: 'trunk' }];
+    deco.forEach(function (d, k) { if (!d.part) d.part = k < 2 || k === 9 ? 'seat' : 'leaves'; });
+    return { pieces: [
+      { name: 'leaves', shapes: [leaves], safe: [300, 112], def: '#CFE6C0' },
+      { name: 'trunk', shapes: [trunk], safe: [300, 330], def: '#D8B48A' },
+      { name: 'seat', shapes: [seat], safe: [448, 342], def: '#EED9B8' }], deco: deco,
+      under: [{ sh: rect(0, 372, 600, 400, 0), fill: '#E4EED8' }] };
+  };
+
+  // ---------------------------------------------------------------- floaters
+  D.balloon = function () {
+    var env = S([[300, 8], [400, 28], [452, 108], [442, 190], [384, 258], [342, 292], [258, 292], [216, 258], [158, 190], [148, 108], [200, 28]]);
+    var stripes = S([[300, 12], [350, 60], [364, 150], [342, 240], [300, 290], [258, 240], [236, 150], [250, 60]]);
+    var basket = [rect(244, 330, 356, 394, [4, 4, 16, 16]), rect(232, 312, 368, 340, 8)];
+    var deco = [line([[262, 290], [248, 318]], 5), line([[338, 290], [352, 318]], 5), line([[300, 292], [300, 316]], 4, false, SOFT),
+      { sh: rect(284, 300, 316, 314, 4), fill: '#C9CDD6', stroke: NAVY, width: 4 },
+      line([[268, 342], [268, 388]], 4, false, SOFT), line([[332, 342], [332, 388]], 4, false, SOFT),
+      { sh: L([[178, 92], [194, 60], [222, 40]], true), stroke: 'rgba(255,255,255,0.9)', width: 7 }];
+    deco.forEach(function (d, k) { d.part = k >= 4 && k < 6 ? 'basket' : 'balloon'; });
+    return { pieces: [
+      { name: 'balloon', shapes: [env], safe: [194, 150], def: '#F6D9C4' },
+      { name: 'stripes', shapes: [stripes], safe: [300, 150], def: '#F7EBC8' },
+      { name: 'basket', shapes: basket, safe: [300, 362], def: '#D8B48A' }], deco: deco };
+  };
+
+  D.kite = function () {
+    var kite = R([[380, 18], [500, 132], [380, 292], [260, 132]], 18);
+    var tail = ribbon([[382, 282], [404, 318], [446, 336], [488, 318], [530, 330], [566, 362]], 76, 16);
+    var p0 = [380, 132], p1 = [40, 372], dx = p1[0] - p0[0], dy = p1[1] - p0[1], ang = Math.atan2(dy, dx), bows = [], knots = [];
+    function bowAt(t) {   // a ribbon bow: two teardrop loops across the string + a round knot
+      var kx = p0[0] + dx * t, ky = p0[1] + dy * t, a = ang + Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      var loop = [[8, -9], [30, -31], [60, -37], [84, -22], [90, 0], [84, 22], [60, 37], [30, 31], [8, 9]];
+      [1, -1].forEach(function (sg) {
+        bows.push(S(loop.map(function (q) { var u = q[0] * sg, v = q[1]; return [kx + u * ca - v * sa, ky + u * sa + v * ca]; })));
+      });
+      bows.push(E(kx, ky, 15));
+      knots.push([kx, ky, kx - 56 * ca, ky - 56 * sa]);
+    }
+    bowAt(0.42); bowAt(0.72);
+    var deco = [line([[380, 24], [380, 286]], 5, false, SOFT), line([[266, 132], [494, 132]], 5, false, SOFT),
+      { sh: L([p0, p1]), stroke: NAVY, width: 4 },
+      { sh: E(42, 372, 16, 12), fill: '#E8D6BE', stroke: NAVY, width: 4 },
+      { sh: L([[392, 86], [420, 58], [452, 54]], true), stroke: 'rgba(255,255,255,0.9)', width: 7 }];
+    knots.forEach(function (k) { deco.push({ sh: E(k[0], k[1], 15), stroke: NAVY, width: 5 }); });
+    deco.forEach(function (d, k) { d.part = k < 2 || k === 4 ? 'kite' : 'bows'; });
+    return { pieces: [
+      { name: 'kite', shapes: [kite], safe: [420, 172], def: '#F5D5DA' },
+      { name: 'tail', shapes: [tail], safe: [404, 316], def: '#F7EBC8' },
+      { name: 'bows', shapes: bows, safe: [f1(knots[0][2]), f1(knots[0][3])], def: '#D2E6F4' }], deco: deco };
+  };
+
+  D.toy_boat = function () {
     var hull = R([[92, 262], [508, 262], [452, 342], [148, 342]], [12, 12, 36, 36]);
     var sail = R([[312, 96], [312, 248], [492, 248]], [10, 10, 16]), jib = R([[288, 118], [288, 248], [158, 248]], [10, 10, 16]);
     var flag = R([[306, 10], [396, 20], [378, 48], [398, 80], [306, 84]], [4, 10, 6, 10, 4]);
-    var deco = [{ sh: R([[294, 4], [306, 4], [306, 264], [294, 264]], 3), fill: '#D8B48A', stroke: NAVY, width: 5 },
-      ring(220, 302, 12, '#FFFFFF', 4), ring(300, 302, 12, '#FFFFFF', 4), ring(380, 302, 12, '#FFFFFF', 4),
-      line([[118, 280], [482, 280]], 4, false, 'rgba(51,64,94,0.45)'),
-      line([[330, 140], [330, 230]], 4, false, 'rgba(51,64,94,0.35)'), line([[270, 160], [270, 230]], 4, false, 'rgba(51,64,94,0.35)')];
-    deco[1].part = deco[2].part = deco[3].part = deco[4].part = 'hull';
+    var deco = [{ sh: rect(294, 4, 306, 264, 3), fill: '#D8B48A', stroke: NAVY, width: 5 },
+      ring(180, 300, 13, GLASS, 4), ring(420, 300, 13, GLASS, 4)];
+    deco[1].part = deco[2].part = 'boat';
     return { pieces: [
-      { name: 'hull', shapes: [hull], safe: [300, 324], def: '#D9B68C' },
-      { name: 'sail', shapes: [sail, jib], safe: [372, 214], def: '#F5E7CB' },
-      { name: 'flag', shapes: [flag], safe: [338, 48], def: '#9FD6E6' }],
-      deco: deco, under: [waterUnder(352)] };
+      { name: 'boat', shapes: [hull], safe: [300, 302], def: '#D9B68C' },
+      { name: 'sail', shapes: [sail, jib], safe: [358, 202], def: '#F5E7CB' },
+      { name: 'flag', shapes: [flag], safe: [340, 47], def: '#D2E6F4' }],
+      deco: deco, under: [{ sh: R([[0, 336], [80, 330], [160, 340], [240, 330], [320, 340], [400, 330], [480, 340], [600, 332], [600, 400], [0, 400]], [0, 30, 30, 30, 30, 30, 30, 0, 0, 0]), fill: '#DCEFF4' }] };
   };
 
-  D.jellyfish = function () {
-    var pts = [];
-    for (var a = 180; a <= 360; a += 22.5) pts.push(ellPt(300, 182, 152, 150, a));
-    pts = pts.concat([[440, 204], [410, 190], [375, 210], [338, 192], [300, 210], [262, 192], [225, 210], [190, 190], [160, 204]]);
-    var bell = S(pts);
-    var tent = [205, 265, 335, 395].map(function (x0, i) {
-      var s = 1, o = (i - 1.5) * 6;
-      return ribbon([[x0, 196], [x0 + 14 * s + o * 0.4, 240], [x0 - 12 * s + o, 284], [x0 + 12 * s + o * 1.6, 328], [x0 + o * 2.2, 366]], 36, 26);
-    });
-    var spots = [E(206, 128, 36), E(300, 88, 36), E(394, 128, 36)];
-    var deco = [].concat(eye(258, 160, 23), eye(342, 160, 23), [smile(300, 190, 40), cheek(232, 190, 13), cheek(368, 190, 13)]);
-    deco.forEach(function (d) { d.part = 'bell'; });
-    return { pieces: [
-      { name: 'bell', shapes: [bell], safe: [300, 148], def: '#D8C8F0' },
-      { name: 'tentacles', shapes: tent, safe: [258, 300], def: '#F7D3E2' },
-      { name: 'spots', shapes: spots, safe: [300, 88], def: '#FFF0BE' }], deco: deco };
+  // ---------------------------------------------------------------- city animals (face RIGHT, chibi: big head)
+  D.cat = function () {
+    var tail = ribbon([[96, 252], [54, 240], [34, 200], [46, 162], [74, 150]], 30, 22);
+    var body = E(150, 212, 92, 58), paws = [E(176, 262, 24, 13), E(232, 258, 24, 13)];
+    var ears = [R([[106, 86], [112, 12], [168, 52]], [6, 12, 6]), R([[190, 52], [246, 12], [252, 86]], [6, 12, 6])];
+    var head = E(178, 118, 88, 74);
+    var deco = [{ sh: R([[120, 70], [122, 34], [150, 56]], [4, 6, 4]), fill: 'rgba(242,170,180,0.75)' },
+      { sh: R([[208, 56], [236, 34], [238, 70]], [4, 6, 4]), fill: 'rgba(242,170,180,0.75)' }].concat(
+      eye(146, 112, 18, 0.25), eye(212, 112, 18, 0.25),
+      [{ sh: R([[170, 134], [194, 134], [182, 146]], [4, 4, 4]), fill: '#F2A0A8', stroke: NAVY, width: 3 },
+       { sh: L([[160, 152], [171, 160], [182, 150], [193, 160], [204, 152]], true), stroke: NAVY, width: 4 },
+       line([[118, 140], [80, 132]], 4), line([[118, 152], [80, 158]], 4), line([[242, 140], [280, 132]], 4), line([[242, 152], [280, 158]], 4),
+       line([[166, 52], [170, 70]], 5, false, SOFT), line([[182, 48], [182, 68]], 5, false, SOFT), line([[198, 52], [194, 70]], 5, false, SOFT),
+       cheek(128, 140, 13), cheek(232, 140, 13)]);
+    return { pieces: [{ name: 'body', shapes: [body], def: '#F2D7B6' }, { name: 'tail', shapes: [tail], line: false },
+      { name: 'paws', shapes: paws }, { name: 'ears', shapes: ears, line: false }, { name: 'head', shapes: [head] }],
+      safe: [178, 168], deco: deco };
   };
 
-  D.whale = function () {
-    var body = S([[536, 236], [512, 304], [432, 348], [312, 356], [204, 334], [136, 290], [104, 236], [112, 206], [150, 212], [222, 176], [318, 140], [434, 138], [508, 178]]);
-    var tail = S([[112, 222], [80, 188], [36, 160], [20, 118], [52, 116], [90, 144], [96, 98], [124, 66], [146, 100], [140, 168], [150, 214]]);
-    var belly = S([[512, 262], [508, 300], [430, 342], [312, 350], [210, 328], [192, 304], [246, 286], [336, 270], [436, 264]]);
-    var deco = [].concat(eye(446, 222, 22),
-      [line([[528, 262], [502, 274], [474, 268]], 5, true), cheek(468, 250, 13),
-       line([[262, 304], [400, 312]], 4, true, 'rgba(51,64,94,0.45)'), line([[300, 326], [430, 326]], 4, true, 'rgba(51,64,94,0.45)'),
-       line([[444, 136], [444, 104]], 6), line([[444, 112], [418, 84]], 6, true), line([[444, 112], [470, 84]], 6, true),
-       ring(412, 72, 11, '#E6F6FB'), ring(476, 72, 11, '#E6F6FB'), ring(444, 58, 12, '#E6F6FB')]);
-    deco[0].part = deco[1].part = deco[2].part = deco[3].part = deco[4].part = 'body';
-    deco[5].part = deco[6].part = 'belly';
-    return { pieces: [
-      { name: 'body', shapes: [body], safe: [316, 206], def: '#AFC6DE' },
-      { name: 'belly', shapes: [belly], safe: [360, 318], def: '#F3E6D6' },
-      { name: 'tail', shapes: [tail], safe: [74, 146], def: '#9CCAD6' }], deco: deco };
+  D.dog = function () {
+    var tail = ribbon([[74, 214], [52, 190], [46, 160], [58, 136]], 28, 20);
+    var body = E(150, 214, 90, 56), paws = [E(176, 262, 24, 13), E(230, 258, 24, 13)];
+    var head = E(178, 118, 82, 72);
+    var ears = [E(104, 128, 26, 52, 0.35), E(252, 128, 26, 52, -0.35)];
+    var deco = [{ sh: E(146, 102, 26, 22), fill: 'rgba(168,124,84,0.28)' }].concat(eye(146, 104, 16, 0.25), eye(212, 104, 16, 0.25),
+      [{ sh: E(188, 150, 40, 28), fill: 'rgba(255,255,255,0.8)', stroke: NAVY, width: 4 },
+       { sh: E(188, 136, 15, 11), fill: NAVY }, { sh: E(183, 132, 5, 3), fill: '#FFFFFF' },
+       { sh: L([[166, 158], [177, 166], [188, 156], [199, 166], [210, 158]], true), stroke: NAVY, width: 4 },
+       { sh: E(188, 172, 9, 10), fill: '#F5A3B5', stroke: NAVY, width: 3 },
+       cheek(128, 140, 12), cheek(240, 140, 12),
+       { sh: R([[110, 182], [240, 182], [236, 196], [114, 196]], 6), fill: '#F7EBC8', stroke: NAVY, width: 4 }, ring(176, 206, 8, LIGHT, 3)]);
+    return { pieces: [{ name: 'body', shapes: [body], def: '#E9D2B4' }, { name: 'tail', shapes: [tail], line: false },
+      { name: 'paws', shapes: paws }, { name: 'head', shapes: [head] }, { name: 'ears', shapes: ears }],
+      safe: [178, 152], deco: deco };
   };
 
-  D.octopus = function () {
-    var head = E(300, 168, 130, 110);
-    var hat = [E(300, 94, 102, 18), R([[226, 94], [374, 94], [352, 26], [248, 26]], [4, 4, 18, 18])];
-    var arms = [[190, -58, -1], [246, -26, 1], [300, 0, -1], [354, 26, -1], [410, 58, 1]].map(function (q) {
-      var x0 = q[0], dx = q[1], c = q[2], y0 = ellBottom(head, x0) - 8;
-      return ribbon([[x0, y0], [x0 + dx * 0.35 + 8 * c, 306], [x0 + dx * 0.75 - 6 * c, 344], [x0 + dx, 370], [x0 + dx + 22 * (dx >= 0 ? 1 : -1), 360]], 40, 24);
-    });
-    var deco = [].concat(eye(252, 164, 28), eye(348, 164, 28),
-      [smile(300, 212, 52), cheek(212, 204, 17), cheek(388, 204, 17)]);
-    deco.forEach(function (d) { d.part = 'head'; });
-    deco.push({ sh: R([[240, 64], [360, 64], [364, 80], [236, 80]], 3), fill: 'rgba(51,64,94,0.18)', part: 'hat' });
-    return { pieces: [
-      { name: 'head', shapes: [head], safe: [300, 196], def: '#F6C2A6' },
-      { name: 'arms', shapes: arms, safe: [300, 334], def: '#F3D5BF' },
-      { name: 'hat', shapes: hat, safe: [300, 52], def: '#BCE2E8' }], deco: deco, skip: ['hat'] };
+  D.bird = function () {
+    var tail = R([[76, 160], [16, 136], [22, 196], [80, 210]], [6, 14, 14, 6]);
+    var tuft = [S([[150, 72], [146, 44], [162, 26], [182, 30], [172, 42], [176, 66]])];
+    var body = E(160, 150, 100, 88);
+    var deco = [{ sh: E(136, 176, 54, 36, -0.35), fill: 'rgba(255,255,255,0.35)', stroke: NAVY, width: 5 },
+      { sh: L([[104, 176], [126, 196], [150, 202]], true), stroke: SOFT, width: 4 }].concat(
+      eye(206, 122, 18, 0.3),
+      [{ sh: R([[252, 134], [296, 148], [252, 164]], [6, 6, 6]), fill: '#FFC36B', stroke: NAVY, width: 4 },
+       cheek(222, 160, 13),
+       line([[138, 236], [134, 266]], 6), line([[178, 236], [182, 266]], 6),
+       line([[118, 268], [150, 268]], 6), line([[166, 268], [198, 268]], 6)]);
+    return { pieces: [{ name: 'body', shapes: [body], def: '#CFE0EE' }, { name: 'tail', shapes: [tail], line: false },
+      { name: 'tuft', shapes: tuft, line: false }], safe: [170, 150], deco: deco };
   };
 
-  D.submarine = function () {
-    var body = R([[78, 166], [472, 166], [472, 326], [78, 326]], 80);
-    var tower = R([[226, 174], [226, 82], [364, 82], [364, 174]], [0, 22, 22, 0]);
-    var prop = [E(488, 246, 24), E(514, 194, 28, 48), E(514, 298, 28, 48)];
-    var deco = [{ sh: L([[322, 84], [322, 42], [366, 42]]), stroke: NAVY, width: 11 },
-      ring(160, 246, 28, '#E3F4F8', 5), ring(254, 246, 28, '#E3F4F8', 5), ring(348, 246, 28, '#E3F4F8', 5),
-      shine(160, 246, 28), shine(254, 246, 28), shine(348, 246, 28),
-      ring(488, 246, 8, NAVY, 3), line([[250, 112], [340, 112]], 4, false, 'rgba(51,64,94,0.45)')];
-    deco.forEach(function (d, i) { d.part = i === 7 ? 'propeller' : i === 8 ? 'tower' : 'body'; });
-    deco[0].part = 'tower';
-    return { pieces: [
-      { name: 'body', shapes: [body], safe: [300, 300], def: '#E8D19C' },
-      { name: 'tower', shapes: [tower], safe: [294, 140], def: '#B8D6E2' },
-      { name: 'propeller', shapes: prop, safe: [516, 184], def: '#C7BBDD' }], deco: deco };
+  D.duck = function () {
+    var body = S([[26, 160], [74, 180], [150, 172], [230, 182], [284, 218], [264, 264], [180, 284], [90, 276], [44, 236]]);
+    var neck = R([[198, 120], [258, 120], [268, 200], [194, 204]], 14);
+    var head = E(232, 98, 60, 56);
+    var deco = [{ sh: R([[278, 96], [326, 100], [334, 118], [280, 126]], [6, 12, 12, 6]), fill: '#FFC36B', stroke: NAVY, width: 4 },
+      line([[284, 112], [330, 112]], 3, false, 'rgba(51,64,94,0.5)')].concat(eye(240, 86, 15, 0.3),
+      [cheek(252, 118, 11),
+       { sh: S([[96, 212], [150, 196], [200, 214], [160, 246], [110, 244]]), fill: 'rgba(255,255,255,0.35)', stroke: NAVY, width: 5 },
+       line([[120, 226], [168, 222]], 4, true, SOFT)]);
+    return { pieces: [{ name: 'body', shapes: [body], def: '#FFF0BE' }, { name: 'neck', shapes: [neck], line: false },
+      { name: 'head', shapes: [head] }], safe: [150, 230], deco: deco };
   };
 
-  D.seahorse = function () {
-    var head = E(330, 90, 58, 46), snout = R([[372, 78], [436, 76], [450, 88], [436, 100], [374, 106]], [4, 10, 10, 10, 4]);
-    var torso = S([[290, 112], [348, 122], [384, 176], [388, 240], [354, 292], [300, 308], [264, 278], [254, 214], [268, 150]]);
-    var tail = ribbon([[300, 282], [324, 320], [312, 354], [272, 368], [240, 350], [242, 324], [266, 316]], 46, 24);
-    var fin = S([[270, 166], [216, 148], [194, 192], [206, 240], [260, 254]]);
-    var deco = [].concat(eye(338, 82, 19, 0.3),
-      [cheek(362, 104, 11),
-       { sh: R([[296, 52], [308, 18], [322, 44], [338, 16], [352, 48]], [2, 6, 3, 6, 2]), fill: '#FFFFFF', stroke: NAVY, width: 5 },
-       line([[350, 170], [374, 176]], 4, false, 'rgba(51,64,94,0.5)'), line([[356, 206], [382, 208]], 4, false, 'rgba(51,64,94,0.5)'),
-       line([[352, 242], [378, 240]], 4, false, 'rgba(51,64,94,0.5)'), line([[208, 180], [258, 186]], 4, false, 'rgba(51,64,94,0.4)'),
-       line([[206, 214], [256, 214]], 4, false, 'rgba(51,64,94,0.4)')]);
-    deco.forEach(function (d, i) { d.part = i >= 8 ? 'fin' : 'body'; });
-    return { pieces: [
-      { name: 'body', shapes: [torso, head, snout], safe: [318, 212], def: '#F8D49E' },
-      { name: 'tail', shapes: [tail], safe: [292, 362], def: '#F4C39B' },
-      { name: 'fin', shapes: [fin], safe: [226, 198], def: '#BFE0CF' }], deco: deco };
+  D.mouse = function () {
+    var ears = [E(144, 78, 46), E(230, 70, 46)];
+    var body = E(142, 222, 84, 54), feet = [E(120, 272, 22, 11), E(186, 270, 22, 11)];
+    var head = S([[120, 150], [140, 104], [190, 88], [244, 102], [300, 150], [294, 172], [242, 198], [180, 208], [132, 192]]);
+    var deco = [{ sh: L([[62, 232], [30, 212], [24, 176], [48, 160]], true), stroke: NAVY, width: 7 },
+      { sh: E(144, 80, 28), fill: 'rgba(242,170,180,0.75)' }, { sh: E(230, 72, 28), fill: 'rgba(242,170,180,0.75)' }].concat(
+      eye(184, 136, 15, 0.3), eye(236, 132, 15, 0.3),
+      [{ sh: E(298, 156, 10), fill: '#F2A0A8', stroke: NAVY, width: 3 },
+       smile(244, 172, 30, 4), cheek(206, 168, 12),
+       line([[270, 160], [306, 146]], 3), line([[270, 168], [306, 176]], 3)]);
+    return { pieces: [{ name: 'body', shapes: [body], def: '#DCD7E2' }, { name: 'feet', shapes: feet }, { name: 'ears', shapes: ears, line: false },
+      { name: 'head', shapes: [head] }], safe: [168, 196], deco: deco };
   };
 
-  D.snail = function () {
-    var shell = E(348, 170, 128, 120), head = E(130, 250, 58, 55);
-    var body = S([[170, 276], [260, 282], [400, 280], [500, 286], [548, 318], [518, 350], [400, 356], [200, 356], [150, 340], [134, 300]]);
-    var sp = [];
-    for (var i = 0; i <= 36; i++) { var a = i / 36 * Math.PI * 3.3, r = 10 + i * 2.6; sp.push([348 + Math.cos(a + 1) * r, 172 + Math.sin(a + 1) * r * 0.94]); }
-    var deco = [{ sh: L(sp, true), stroke: NAVY, width: 6, part: 'snailshell' },
-      line([[112, 206], [96, 152]], 8), line([[150, 206], [166, 152]], 8)].concat(eye(94, 140, 19), eye(168, 140, 19),
-      [smile(140, 268, 36), cheek(102, 262, 11),
-       line([[220, 330], [500, 330]], 4, true, 'rgba(51,64,94,0.35)')]);
-    deco.forEach(function (d, i) { if (i) d.part = i === deco.length - 1 ? 'body' : 'head'; });
-    return { pieces: [
-      { name: 'snailshell', shapes: [shell], safe: [300, 110], def: '#F2C7A2' },
-      { name: 'body', shapes: [body], safe: [452, 322], def: '#D6E6C4' },
-      { name: 'head', shapes: [head], safe: [124, 236], def: '#CDE3BC' }], deco: deco };
+  D.rabbit = function () {
+    var ears = [E(156, 66, 25, 68, -0.14), E(216, 62, 25, 68, 0.14)];
+    var tail = E(58, 228, 28);
+    var body = E(142, 236, 86, 52), feet = [E(170, 282, 28, 12), E(230, 278, 26, 12)];
+    var head = E(188, 150, 76, 64);
+    var deco = [{ sh: E(156, 68, 12, 48, -0.14), fill: 'rgba(242,170,180,0.75)' }, { sh: E(216, 64, 12, 48, 0.14), fill: 'rgba(242,170,180,0.75)' }].concat(
+      eye(160, 144, 15, 0.25), eye(218, 144, 15, 0.25),
+      [{ sh: E(190, 168, 9, 7), fill: '#F2A0A8', stroke: NAVY, width: 3 },
+       { sh: L([[174, 180], [182, 186], [190, 178], [198, 186], [206, 180]], true), stroke: NAVY, width: 4 },
+       { sh: rect(183, 186, 197, 200, 3), fill: '#FFFFFF', stroke: NAVY, width: 3 },
+       cheek(140, 172, 12), cheek(240, 172, 12),
+       { sh: L([[48, 214], [56, 224], [50, 236]], true), stroke: SOFT, width: 3 }]);
+    return { pieces: [{ name: 'body', shapes: [body], def: '#F2ECE6' }, { name: 'tail', shapes: [tail], line: false },
+      { name: 'feet', shapes: feet }, { name: 'ears', shapes: ears, line: false }, { name: 'head', shapes: [head] }],
+      safe: [186, 158], deco: deco };
   };
 
-  D.starfish = function () {
-    var star = starR(300, 214, 186, 100, 32, 24);
-    var spots = [];
-    for (var k = 0; k < 5; k++) { var a = (-90 + 72 * k) * Math.PI / 180; spots.push(E(300 + 100 * Math.cos(a), 214 + 100 * Math.sin(a), 36)); }
-    var deco = [].concat(eye(270, 204, 20), eye(330, 204, 20), [smile(300, 238, 40), cheek(256, 236, 12), cheek(344, 236, 12)]);
-    deco.forEach(function (d) { d.part = 'arms'; });
-    return { pieces: [
-      { name: 'arms', shapes: [star], safe: [300, 212], def: '#F7C79E' },
-      { name: 'spots', shapes: spots, safe: [300, 114], def: '#FFF0C4' }], deco: deco };
+  D.squirrel = function () {
+    var tail = S([[120, 250], [62, 222], [36, 160], [48, 88], [100, 40], [164, 44], [178, 82], [138, 108], [118, 160], [148, 222]]);
+    var body = E(196, 238, 68, 56), feet = [E(170, 288, 24, 10), E(230, 288, 24, 10)];
+    var ears = [R([[180, 116], [184, 70], [210, 104]], [4, 8, 4]), R([[228, 102], [250, 66], [256, 112]], [4, 8, 4])];
+    var head = E(218, 150, 70, 60);
+    var deco = [{ sh: L([[150, 64], [110, 70], [78, 112], [72, 168], [100, 214]], true), stroke: SOFT, width: 5 }].concat(
+      eye(200, 144, 14, 0.3), eye(242, 142, 14, 0.3),
+      [{ sh: E(232, 166, 8, 6), fill: NAVY }, smile(232, 176, 24, 4), cheek(196, 170, 11), cheek(262, 166, 10),
+       { sh: E(222, 236, 22, 24), fill: '#D8B48A', stroke: NAVY, width: 4 },
+       { sh: R([[198, 226], [246, 226], [240, 210], [204, 210]], [8, 8, 10, 10]), fill: '#A88452', stroke: NAVY, width: 4 },
+       line([[222, 210], [226, 200]], 4),
+       { sh: E(194, 246, 13, 9), fill: 'rgba(255,255,255,0.6)', stroke: NAVY, width: 3 }, { sh: E(250, 246, 13, 9), fill: 'rgba(255,255,255,0.6)', stroke: NAVY, width: 3 }]);
+    return { pieces: [{ name: 'tail', shapes: [tail], def: '#E9C2A0' }, { name: 'body', shapes: [body] }, { name: 'feet', shapes: feet },
+      { name: 'ears', shapes: ears, line: false }, { name: 'head', shapes: [head] }], safe: [216, 160], deco: deco };
   };
 
-  D.lighthouse = function () {
-    var rock = R([[56, 394], [70, 344], [124, 308], [204, 290], [300, 286], [398, 290], [478, 308], [530, 344], [544, 394]], [4, 30, 40, 40, 40, 40, 40, 30, 4]);
-    var tower = R([[244, 306], [356, 306], [338, 112], [262, 112]], 6);
-    var roof = R([[224, 118], [376, 118], [348, 66], [300, 28], [252, 66]], [10, 10, 22, 22, 22]);
-    var deco = [{ sh: R([[268, 126], [332, 126], [332, 162], [268, 162]], 6), fill: '#FFF0B0', stroke: NAVY, width: 5, part: 'tower' },
-      { sh: R([[284, 254], [316, 254], [316, 306], [284, 306]], [14, 14, 0, 0]), fill: 'rgba(51,64,94,0.12)', stroke: NAVY, width: 5, part: 'tower' },
-      line([[256, 196], [344, 196]], 5, false), line([[251, 232], [349, 232]], 5, false),
-      { sh: R([[262, 140], [120, 96], [120, 184]], 6), fill: 'rgba(255,224,120,0.42)' },
-      { sh: R([[338, 140], [480, 96], [480, 184]], 6), fill: 'rgba(255,224,120,0.42)' },
-      line([[150, 340], [190, 330]], 4, false, 'rgba(51,64,94,0.4)'), line([[410, 330], [452, 342]], 4, false, 'rgba(51,64,94,0.4)'),
-      ring(300, 26, 8, '#FFFFFF', 4)];
-    deco[2].part = deco[3].part = 'tower'; deco[6].part = deco[7].part = 'rock'; deco[8].part = 'roof';
-    return { pieces: [
-      { name: 'rock', shapes: [rock], safe: [420, 352], def: '#C8C2B6' },
-      { name: 'tower', shapes: [tower], safe: [300, 214], def: '#F2D3C6' },
-      { name: 'roof', shapes: [roof], safe: [300, 84], def: '#9FC9D8' }], deco: deco, under: [waterUnder(358)] };
+  D.frog = function () {
+    var legs = [E(70, 254, 44, 30, -0.4), E(250, 254, 44, 30, 0.4)];
+    var body = E(160, 228, 104, 58), feet = [E(118, 286, 28, 12), E(202, 286, 28, 12)];
+    var head = E(160, 152, 106, 62);
+    var bumps = [E(108, 100, 36), E(212, 100, 36)];
+    var deco = [].concat(eye(108, 100, 22, 0.2), eye(212, 100, 22, 0.2),
+      [{ sh: L([[100, 166], [160, 192], [220, 166]], true), stroke: NAVY, width: 6 },
+       cheek(88, 170, 14), cheek(232, 170, 14),
+       { sh: E(150, 128, 8), fill: SOFT }, { sh: E(170, 128, 8), fill: SOFT },
+       { sh: E(160, 246, 50, 28), fill: 'rgba(255,255,255,0.4)' },
+       { sh: E(84, 220, 8), fill: 'rgba(51,64,94,0.22)' }, { sh: E(236, 220, 8), fill: 'rgba(51,64,94,0.22)' }]);
+    return { pieces: [{ name: 'legs', shapes: legs, def: '#CFE6C0' }, { name: 'body', shapes: [body] }, { name: 'feet', shapes: feet },
+      { name: 'head', shapes: [head] }, { name: 'bumps', shapes: bumps }], safe: [160, 204], deco: deco };
   };
 
-  D.dolphin = function () {
-    var body = S([[570, 214], [548, 230], [500, 236], [430, 268], [330, 290], [226, 278], [150, 248], [106, 214], [116, 192], [160, 196],
-      [240, 160], [336, 132], [430, 132], [488, 156], [520, 186], [552, 198]]);
-    var tail = S([[122, 222], [88, 196], [40, 180], [24, 150], [60, 146], [96, 170], [86, 126], [104, 92], [134, 118], [140, 168], [156, 206]]);
-    var fin = [R([[372, 136], [304, 140], [266, 150], [272, 98], [296, 60], [322, 82]], [0, 0, 0, 16, 18, 20]),
-               R([[380, 262], [324, 280], [282, 338], [300, 346], [360, 312]], [0, 0, 14, 14, 10])];
-    var deco = [].concat(eye(468, 188, 20),
-      [line([[560, 220], [520, 226], [490, 220]], 5, true), cheek(474, 214, 12), ring(436, 150, 7, '#FFFFFF', 4),
-       line([[180, 236], [300, 262], [430, 250]], 4, true, 'rgba(51,64,94,0.35)')]);
-    deco.forEach(function (d) { d.part = 'body'; });
-    return { pieces: [
-      { name: 'body', shapes: [body], safe: [380, 196], def: '#B5C9DE' },
-      { name: 'fin', shapes: fin, safe: [298, 106], def: '#C9B6E4' },
-      { name: 'tail', shapes: [tail], safe: [68, 168], def: '#9CCAD6' }], deco: deco };
+  // ---------------------------------------------------------------- figures for count / labels
+  D.balloon_cart = function () {
+    var box = rect(206, 296, 394, 380, 14), roof = R([[196, 304], [404, 304], [384, 282], [216, 282]], [4, 4, 8, 8]);
+    var wheels = [E(240, 378, 16), E(360, 378, 16)];
+    var deco = [line([[220, 312], [380, 312]], 4, false, SOFT), ring(240, 378, 6, '#C9CDD6', 3), ring(360, 378, 6, '#C9CDD6', 3)];
+    return { pieces: [{ name: 'cart', shapes: [box], def: '#F6E3C4' }, { name: 'roof', shapes: [roof] }, { name: 'wheels', shapes: wheels }],
+      safe: [300, 340], deco: deco };
   };
-
-  // ---- non-animal figures (count / labels / shapes bodies)
-  D.chest = function () {
-    var base = R([[150, 250], [450, 250], [450, 388], [150, 388]], 16);
-    var lid = R([[160, 252], [440, 252], [424, 186], [176, 186]], [0, 0, 34, 34]);
-    var deco = [line([[204, 190], [200, 386]], 7), line([[396, 190], [400, 386]], 7), line([[152, 254], [448, 254]], 6),
-      { sh: R([[280, 270], [320, 270], [320, 318], [280, 318]], 8), fill: '#F6E1A4', stroke: NAVY, width: 5 },
-      ring(300, 290, 6, NAVY, 2)];
-    return { pieces: [{ name: 'chest', shapes: [base, lid], safe: [300, 350], def: '#D8B48A' }], deco: deco };
+  D.flower_boxes = function () {
+    var a = rect(36, 186, 564, 246, 10), b = rect(36, 330, 564, 390, 10);
+    var deco = [line([[56, 208], [544, 208]], 4, false, SOFT), line([[56, 352], [544, 352]], 4, false, SOFT)];
+    return { pieces: [{ name: 'box', shapes: [a, b], def: '#E3B9A0' }], safe: [300, 216], deco: deco };
   };
-  D.rock = function () {
-    var rock = S([[168, 244], [160, 180], [192, 120], [252, 80], [322, 70], [392, 96], [432, 152], [442, 212], [430, 246], [300, 252]]);
-    var deco = [line([[150, 250], [140, 200], [156, 150], [144, 110]], 9, true, '#9DBFA4'),
-      line([[452, 250], [462, 196], [448, 150], [460, 118]], 9, true, '#9DBFA4'),
-      line([[230, 140], [262, 120]], 4, false, 'rgba(51,64,94,0.4)'), line([[340, 190], [380, 176]], 4, false, 'rgba(51,64,94,0.4)')];
-    return { pieces: [{ name: 'rock', shapes: [rock], safe: [300, 170], def: '#C8C2B6' }], deco: deco };
+  D.apple_tree = function () {
+    var canopy = lumpy(300, 150, 286, 146, 11, 0.07, 0.15);
+    var trunk = R([[262, 396], [338, 396], [326, 280], [274, 280]], [8, 8, 4, 4]);
+    var deco = [{ sh: L([[288, 316], [292, 352]], true), stroke: SOFT, width: 4 }];
+    return { pieces: [{ name: 'leaves', shapes: [canopy], def: '#CFE6C0' }, { name: 'trunk', shapes: [trunk] }], safe: [300, 360], deco: deco };
   };
-  D.buoy = function () {
-    var body = R([[244, 302], [356, 302], [374, 356], [356, 392], [244, 392], [226, 356]], [18, 18, 16, 18, 18, 16]);
-    var post = R([[286, 258], [314, 258], [314, 306], [286, 306]], 8);
-    var deco = [line([[232, 340], [368, 340]], 5), line([[232, 370], [368, 370]], 5), ring(300, 254, 10, '#FFF0B0', 4)];
-    return { pieces: [{ name: 'buoy', shapes: [body, post], safe: [300, 322], def: '#F2C9B8' }], deco: deco };
+  D.bakery_case = function () {
+    var frame = rect(24, 16, 576, 394, 18);
+    var deco = [{ sh: rect(36, 172, 564, 184, 4), fill: '#E8D6BE', stroke: NAVY, width: 4 }, { sh: rect(36, 316, 564, 328, 4), fill: '#E8D6BE', stroke: NAVY, width: 4 },
+      line([[40, 30], [96, 30]], 5, false, 'rgba(255,255,255,0.9)')];
+    return { pieces: [{ name: 'case', shapes: [frame], def: '#F6E6CC' }], safe: [300, 362], deco: deco };
+  };
+  D.lamp_post = function () {
+    var post = rect(290, 262, 310, 372, 6), base = rect(264, 356, 336, 394, 12);
+    var lantern = rect(258, 200, 342, 272, 14), cap = R([[250, 206], [350, 206], [300, 176]], [6, 6, 8]);
+    var deco = [{ sh: rect(274, 214, 326, 260, 8), fill: LIGHT, stroke: NAVY, width: 4 }, line([[300, 214], [300, 260]], 4)];
+    return { pieces: [{ name: 'post', shapes: [post, base], def: '#9AA6B8' }, { name: 'lantern', shapes: [lantern] }, { name: 'cap', shapes: [cap] }],
+      safe: [300, 237], deco: deco };
+  };
+  D.sign_rail = function () {
+    var beam = rect(14, 22, 586, 92, 16), caps = [E(14, 57, 10), E(586, 57, 10)];
+    var deco = [line([[34, 40], [566, 40]], 4, false, 'rgba(255,255,255,0.6)'), line([[34, 76], [566, 76]], 4, false, SOFT)];
+    return { pieces: [{ name: 'beam', shapes: [beam], def: '#D8B48A' }, { name: 'caps', shapes: caps, line: false }], safe: [300, 57], deco: deco };
+  };
+  D.bus_stop = function () {
+    var roof = R([[10, 96], [590, 96], [570, 30], [30, 30]], [8, 8, 20, 20]);
+    var posts = [rect(26, 92, 52, 392, 6), rect(548, 92, 574, 392, 6)];
+    var deco = [line([[40, 80], [560, 80]], 4, false, SOFT)];
+    return { pieces: [{ name: 'roof', shapes: [roof], def: '#BFD7EA' }, { name: 'posts', shapes: posts }], safe: [300, 63], deco: deco };
+  };
+  D.facade = function () {
+    var wall = rect(40, 40, 560, 392, 12), top = rect(26, 22, 574, 58, 10);
+    var deco = [{ sh: rect(262, 318, 338, 392, [30, 30, 0, 0]), fill: '#E8D6BE', stroke: NAVY, width: 5 }];
+    return { pieces: [{ name: 'wall', shapes: [wall], def: '#F2E2D0' }, { name: 'top', shapes: [top] }], safe: [300, 290], deco: deco };
   };
 
   // ---------------------------------------------------------------- design → parts
   function decoOut(list, X) {
     return list.map(function (q) {
-      var o = { d: dOf(X ? xf(q.sh, X) : q.sh) };
+      var sh = X ? xf(q.sh, X) : q.sh, o = { d: dOf(sh) };
       if (q.fill) o.fill = q.fill;
       if (q.stroke) { o.stroke = q.stroke; o.width = f1((q.width || 5) * (X ? Math.max(0.6, Math.min(1, X.k)) : 1)); }
       if (q.part) o.part = q.part;
+      // geometry for the paint-dot clearance check (not enumerable: never serialised, never drawn)
+      Object.defineProperty(o, '_g', { value: { pts: sample(sh), area: sh.t !== 'L' && !!q.fill, w: o.width || 0 }, enumerable: false });
       return o;
     });
   }
@@ -480,22 +700,21 @@
   }
   function designBox(d) {   // bbox of all pieces (picture coords)
     var polys = [];
-    d.pieces.forEach(function (pc) { if (!d.skip || d.skip.indexOf(pc.name) < 0) pc.shapes.forEach(function (s) { polys.push(sample(s)); }); });
+    d.pieces.forEach(function (pc) { pc.shapes.forEach(function (s) { polys.push(sample(s)); }); });
     return bboxOf(polys);
   }
-  /* The whole design as ONE paintable part (scene animals, count / label figures, shape-template bodies): union of the
-     pieces; the inner pieces' outlines come back as deco lines so the drawing still reads (fish tail, fin…). */
+  /* The whole design as ONE paintable part (scene animals, count / label figures): union of the pieces; the outlines of
+     the pieces with a line come back as deco lines so the drawing still reads (head over body, ears…). */
   function figure(d, id, X, info, decoPart) {
-    var pcs = d.pieces.filter(function (pc) { return !d.skip || d.skip.indexOf(pc.name) < 0; });
     var all = [], lines = [];
-    pcs.forEach(function (pc, i) {
-      pc.shapes.forEach(function (s) { var t = xf(s, X); all.push(t); if (i > 0) lines.push({ d: dOf(t), stroke: NAVY, width: f1(Math.max(3.5, 5 * Math.min(1, X.k * 1.4))), part: decoPart || id }); });
+    d.pieces.forEach(function (pc, i) {
+      var ln = pc.line == null ? i > 0 : pc.line;
+      pc.shapes.forEach(function (s) { var t = xf(s, X); all.push(t); if (ln) lines.push({ sh: s, stroke: NAVY, width: Math.max(3.5, 5 * Math.min(1, X.k * 1.4)) / Math.max(0.6, Math.min(1, X.k)) }); });
     });
-    var base = pcs[0], sp = base.safe;
+    var sp = d.safe || d.pieces[0].safe;
     var safe = [X.fx * (sp[0] - X.ox) * X.k + X.cx, (sp[1] - X.oy) * X.k + X.cy];
-    var keep = d.deco.filter(function (q) { return !q.noFig && (!q.part || !d.skip || d.skip.indexOf(q.part) < 0); });
-    var deco = lines.concat(decoOut(keep, X).map(function (q) { q.part = decoPart || id; return q; }));
-    var p = makePart(id, all, { safe: info.safe || safe, role: info.role, nameKind: info.nameKind, nameValue: info.nameValue, def: info.def || base.def, size: info.size });
+    var deco = decoOut(lines.concat(d.deco), X).map(function (q) { q.part = decoPart || id; return q; });
+    var p = makePart(id, all, { safe: info.safe || safe, role: info.role, nameKind: info.nameKind, nameValue: info.nameValue, def: info.def || d.pieces[0].def, size: info.size });
     return { part: p, deco: deco };
   }
   // place a design so its bbox centre lands on (cx, cy) and it fits w × h
@@ -514,16 +733,16 @@
       case 'oval': return E(cx, cy, r * 1.06, r * 0.72);
       case 'diamond': return P([[0, -1.1], [0.82, 0], [0, 1.1], [-0.82, 0]], r * 0.16);
       case 'triangle': return P([[0, -1.04], [1.0, 0.68], [-1.0, 0.68]], r * 0.2);
-      case 'star': return starR(cx, cy + r * 0.06, r * 1.1, r * 0.52, r * 0.12, r * 0.05);
+      case 'star': return starR(cx, cy + r * 0.06, r * 1.1, r * 0.54, r * 0.12, r * 0.05);
       case 'heart': return S([[0, 0.98], [-0.5, 0.52], [-0.96, 0.02], [-0.92, -0.56], [-0.5, -0.86], [0, -0.52], [0.5, -0.86], [0.92, -0.56], [0.96, 0.02], [0.5, 0.52]]
         .map(function (q) { return [cx + q[0] * r, cy + q[1] * r]; }));
       default: return E(cx, cy, r);
     }
   }
-  function shapeSafe(shape, cx, cy, r) {
-    if (shape === 'triangle') return [cx, cy + r * 0.18];
-    if (shape === 'heart') return [cx, cy + r * 0.05];
-    if (shape === 'star') return [cx, cy + r * 0.08];
+  function shapeSafe(shape, cx, cy, r) {   // the centre of the biggest inscribed circle
+    if (shape === 'triangle') return [cx, cy + r * 0.1];
+    if (shape === 'heart') return [cx, cy + r * 0.02];
+    if (shape === 'star') return [cx, cy + r * 0.06];
     return [cx, cy];
   }
   function shapeD(shape, cx, cy, r) { return dOf(shapeGeo(shape, cx || 0, cy || 0, r || 50)); }
@@ -532,9 +751,9 @@
   var TEMPLATES = {}, ORDER = { parts: [], shapes: [], count: [], scene: [], labels: [] };
   function tpl(t) { TEMPLATES[t.id] = t; ORDER[t.kind].push(t.id); }
 
-  // ---- parts: one design → its named pieces
-  [['fish', 'swim'], ['crab', 'scuttle'], ['sailboat', 'sail'], ['jellyfish', 'float'], ['whale', 'swim'], ['octopus', 'bob'],
-   ['submarine', 'swim'], ['seahorse', 'float'], ['snail', 'scuttle'], ['starfish', 'bob'], ['lighthouse', 'bob'], ['dolphin', 'swim']]
+  // ---- parts: one design → its named pieces (3–4 parts each)
+  [['bus', 'drive'], ['car', 'drive'], ['fire_truck', 'drive'], ['ice_cream', 'drive'], ['house', 'glow'], ['shop', 'glow'],
+   ['balloon', 'float'], ['kite', 'float'], ['scooter', 'drive'], ['tram', 'drive'], ['tree', 'glow'], ['toy_boat', 'float']]
     .forEach(function (q) {
       tpl({ id: q[0], kind: 'parts', alive: q[1], make: function () {
         var d = D[q[0]]();
@@ -558,51 +777,44 @@
       return { parts: parts, deco: deco, under: b.under || [], onBody: onBody };
     } });
   }
-  shapesTpl('sub_windows', 'swim', function () {
-    var body = [R([[40, 150], [530, 150], [530, 342], [40, 342]], 96), R([[214, 158], [214, 70], [340, 70], [340, 158]], [0, 22, 22, 0]),
-      E(548, 246, 22, 54)];
-    return { part: makePart('body', body, { safe: [190, 322], nameKind: 'thing', nameValue: 'submarine', def: '#E8D19C' }),
-      deco: [{ d: dOf(L([[302, 72], [302, 30], [348, 30]])), stroke: NAVY, width: 11, part: 'body' },
-        { d: dOf(L([[238, 100], [316, 100]])), stroke: 'rgba(51,64,94,0.45)', width: 4, part: 'body' }] };
-  }, { 1: [[285, 246, 64]], 2: [[200, 246, 60], [370, 246, 60]], 3: [[150, 246, 54], [285, 246, 54], [420, 246, 54]],
-       4: [[114, 246, 48], [229, 246, 48], [344, 246, 48], [459, 246, 48]] }, '#E3F4F8', true);
-  shapesTpl('sandcastle', 'bob', function () {
-    var sh = [R([[50, 120], [200, 120], [200, 372], [50, 372]], 6), R([[400, 120], [550, 120], [550, 372], [400, 372]], 6),
-      R([[180, 162], [420, 162], [420, 372], [180, 372]], 6)];
-    [[50, 120], [107, 120], [165, 120], [400, 120], [457, 120], [515, 120]].forEach(function (q) { sh.push(R([[q[0], q[1] + 6], [q[0] + 35, q[1] + 6], [q[0] + 35, q[1] - 34], [q[0], q[1] - 34]], 6)); });
-    [[180, 162], [283, 162], [385, 162]].forEach(function (q) { sh.push(R([[q[0], q[1] + 6], [q[0] + 35, q[1] + 6], [q[0] + 35, q[1] - 30], [q[0], q[1] - 30]], 6)); });
-    return { part: makePart('body', sh, { safe: [300, 352], nameKind: 'thing', nameValue: 'castle', def: '#F1D9A8' }),
-      deco: [{ d: dOf(L([[300, 132], [300, 66]])), stroke: NAVY, width: 6, part: 'body' },
-        { d: dOf(R([[303, 66], [346, 78], [303, 92]], 4)), fill: '#FFFFFF', stroke: NAVY, width: 5, part: 'body' }],
-      under: decoOut([{ sh: R([[0, 362], [600, 362], [600, 400], [0, 400]], 0), fill: '#F4E7CB' }]) };
-  }, { 1: [[300, 262, 66]], 2: [[125, 230, 60], [475, 230, 60]], 3: [[125, 220, 56], [300, 262, 56], [475, 220, 56]],
-       4: [[125, 212, 52], [240, 290, 50], [360, 290, 50], [475, 212, 52]],
-       5: [[125, 190, 48], [300, 220, 48], [475, 190, 48], [192, 312, 48], [408, 312, 48]] }, '#FBE6B4', true);
-  shapesTpl('rock_wall', 'bob', function () {
-    var mound = S([[40, 372], [34, 280], [64, 170], [134, 96], [236, 62], [364, 62], [466, 96], [536, 170], [566, 280], [560, 372], [300, 384]]);
-    return { part: makePart('body', [mound], { safe: [300, 364], nameKind: 'thing', nameValue: 'wall', def: '#D3CCC0' }),
-      deco: [{ d: dOf(L([[70, 300], [96, 290]])), stroke: 'rgba(51,64,94,0.4)', width: 4, part: 'body' },
-        { d: dOf(L([[500, 300], [530, 292]])), stroke: 'rgba(51,64,94,0.4)', width: 4, part: 'body' },
-        { d: dOf(L([[28, 380], [16, 330], [30, 280], [18, 236]], true)), stroke: '#9DBFA4', width: 9 },
-        { d: dOf(L([[578, 380], [588, 330], [574, 286], [586, 246]], true)), stroke: '#9DBFA4', width: 9 }],
-      under: decoOut([{ sh: R([[0, 366], [600, 366], [600, 400], [0, 400]], 0), fill: '#F4E7CB' }]) };
-  }, { 1: [[300, 220, 70]], 2: [[210, 226, 62], [390, 226, 62]], 3: [[166, 240, 56], [300, 172, 56], [434, 240, 56]],
-       4: [[230, 168, 52], [370, 168, 52], [190, 292, 52], [410, 292, 52]],
-       5: [[180, 170, 48], [300, 150, 48], [420, 170, 48], [240, 290, 48], [360, 290, 48]] }, '#ECE1D2', true);
-  shapesTpl('flag_boat', 'sail', function () {
-    var hull = R([[40, 296], [560, 296], [500, 378], [100, 378]], [12, 12, 36, 36]);
-    var deco = [{ sh: R([[64, 24], [76, 24], [76, 298], [64, 298]], 3), fill: '#D8B48A', stroke: NAVY, width: 5 },
-      { sh: R([[524, 24], [536, 24], [536, 298], [524, 298]], 3), fill: '#D8B48A', stroke: NAVY, width: 5 },
-      { sh: L([[70, 40], [300, 72], [530, 40]], true), stroke: NAVY, width: 4 },
-      { sh: L([[90, 326], [510, 326]]), stroke: 'rgba(51,64,94,0.45)', width: 4, part: 'body' }];
-    return { part: makePart('body', [hull], { safe: [300, 350], nameKind: 'thing', nameValue: 'boat', def: '#D9B68C' }),
-      deco: decoOut(deco), under: decoOut([waterUnder(370)]),
-      slotDeco: function (s) {   // a string from the rope to the flag top
-        var ropeY = 40 + 32 * (1 - Math.pow((s[0] - 300) / 230, 2));
-        return decoOut([{ sh: L([[s[0], ropeY], [s[0], s[1] - s[2] * 0.95]]), stroke: NAVY, width: 4 }]);
-      } };
-  }, { 1: [[300, 170, 66]], 2: [[200, 170, 60], [400, 170, 60]], 3: [[170, 168, 54], [300, 178, 54], [430, 168, 54]],
-       4: [[136, 166, 48], [246, 178, 48], [356, 178, 48], [466, 166, 48]] }, '#F9DCC6', false);
+  shapesTpl('apartment', 'glow', function () {
+    var body = [rect(110, 44, 490, 386, 10), rect(96, 24, 504, 56, 8)];
+    return { part: makePart('body', body, { safe: [140, 346], nameKind: 'thing', nameValue: 'building', def: '#F2E2D0' }),
+      deco: decoOut([{ sh: rect(270, 338, 330, 386, [24, 24, 0, 0]), fill: '#E8D6BE', stroke: NAVY, width: 5, part: 'body' },
+        { sh: L([[112, 60], [488, 60]]), stroke: SOFT, width: 4, part: 'body' }]),
+      under: decoOut([ground(380, '#E9E2D6')]) };
+  }, { 1: [[300, 190, 72]], 2: [[206, 190, 64], [394, 190, 64]], 3: [[200, 136, 56], [400, 136, 56], [300, 266, 56]],
+       4: [[206, 130, 54], [394, 130, 54], [206, 262, 54], [394, 262, 54]],
+       5: [[184, 128, 48], [300, 128, 48], [416, 128, 48], [226, 254, 48], [374, 254, 48]] }, CREAMY, true);
+  shapesTpl('bus_windows', 'drive', function () {
+    var body = [R([[28, 104], [572, 104], [572, 326], [28, 326]], [40, 40, 24, 24])];
+    return { part: makePart('body', body, { safe: [64, 276], nameKind: 'thing', nameValue: 'bus', def: '#F3D9A4' }),
+      deco: decoOut([{ sh: E(140, 328, 40), fill: '#6B7180', stroke: NAVY, width: 5, part: 'body' }, { sh: E(140, 328, 16), fill: '#C9CDD6', stroke: NAVY, width: 4, part: 'body' },
+        { sh: E(460, 328, 40), fill: '#6B7180', stroke: NAVY, width: 5, part: 'body' }, { sh: E(460, 328, 16), fill: '#C9CDD6', stroke: NAVY, width: 4, part: 'body' },
+        { sh: E(558, 290, 9), fill: LIGHT, stroke: NAVY, width: 4, part: 'body' }, { sh: L([[40, 280], [560, 280]]), stroke: SOFT, width: 4, part: 'body' }]),
+      under: decoOut([shadow(300, 372, 270)]) };
+  }, { 1: [[300, 194, 66]], 2: [[200, 194, 62], [400, 194, 62]], 3: [[150, 196, 56], [300, 196, 56], [450, 196, 56]],
+       4: [[110, 198, 50], [236, 198, 50], [364, 198, 50], [490, 198, 50]] }, GLASS, true);
+  shapesTpl('shop_signs', 'glow', function () {
+    var body = [rect(40, 24, 560, 384, 12)];
+    return { part: makePart('body', body, { safe: [300, 256], nameKind: 'thing', nameValue: 'shop', def: '#F2E2D0' }),
+      deco: decoOut([{ sh: rect(64, 270, 254, 384, [10, 10, 0, 0]), fill: GLASS, stroke: NAVY, width: 5, part: 'body' },
+        { sh: rect(282, 262, 366, 384, [10, 10, 0, 0]), fill: '#E8D6BE', stroke: NAVY, width: 5, part: 'body' },
+        { sh: rect(394, 270, 536, 384, [10, 10, 0, 0]), fill: GLASS, stroke: NAVY, width: 5, part: 'body' },
+        { sh: L([[90, 330], [130, 290]]), stroke: 'rgba(255,255,255,0.95)', width: 6, part: 'body' },
+        { sh: L([[420, 330], [460, 290]]), stroke: 'rgba(255,255,255,0.95)', width: 6, part: 'body' }]),
+      under: decoOut([ground(378, '#E9E2D6')]) };
+  }, { 1: [[300, 140, 72]], 2: [[190, 140, 64], [410, 140, 64]], 3: [[150, 140, 56], [300, 140, 56], [450, 140, 56]],
+       4: [[112, 140, 52], [236, 140, 52], [364, 140, 52], [488, 140, 52]] }, CREAMY, true);
+  shapesTpl('bakery', 'glow', function () {
+    var body = [rect(70, 150, 530, 392, 8), R([[40, 168], [560, 168], [300, 22]], [10, 10, 20])];
+    return { part: makePart('body', body, { safe: [100, 344], nameKind: 'thing', nameValue: 'bakery', def: '#F6E6CC' }),
+      deco: decoOut([{ sh: R([[420, 92], [420, 40], [462, 40], [462, 116]], [0, 4, 4, 0]), fill: '#D9B7A4', stroke: NAVY, width: 5, part: 'body' },
+        { sh: L([[72, 168], [528, 168]]), stroke: SOFT, width: 4, part: 'body' }]),
+      under: decoOut([ground(386, '#E9E2D6')]) };
+  }, { 1: [[300, 262, 72]], 2: [[190, 262, 62], [410, 262, 62]], 3: [[300, 112, 48], [180, 270, 58], [420, 270, 58]],
+       4: [[300, 112, 48], [160, 250, 52], [300, 270, 52], [440, 250, 52]],
+       5: [[300, 110, 48], [160, 222, 48], [440, 222, 48], [230, 330, 48], [370, 330, 48]] }, CREAMY, true);
 
   // ---- count: a figure + n spots in spot areas, laid out from the seed
   function rngOf(seed) {
@@ -624,8 +836,22 @@
     });
     return cells;
   }
-  function countTpl(id, alive, spotName, fig, areas, def) {
-    var ext = spotName === 'starfish' ? 1.12 : 1;
+  /* spot looks: shape(x, y, r) → geometry inside the hit circle r; deco(x, y, r) → details; under(x, y, r) → strings
+     drawn beneath everything; ext = how far the look reaches past r (cell spacing). */
+  var SPOTS = {
+    balloon: { ext: 1.16, shape: function (x, y, r) { return E(x, y, r, r * 1.1); },
+      deco: function (x, y, r) { return [shine(x, y, r), { sh: R([[x - r * 0.18, y + r * 1.24], [x + r * 0.18, y + r * 1.24], [x, y + r * 1.06]], 3), fill: NAVY }]; },
+      under: function (x, y, r, to) { return [{ sh: ribbon([[x, y + r * 1.2], [(x + to[0]) / 2 + (x < to[0] ? 8 : -8), (y + r * 1.2 + to[1]) / 2], to], 3, 3), fill: NAVY }]; } },
+    flower: { ext: 1.0, shape: function (x, y, r) { return flowerSh(x, y, r, 6); },
+      deco: function (x, y, r) { return [{ sh: E(x, y, r * 0.3), fill: LIGHT, stroke: NAVY, width: 3 }]; },
+      under: function (x, y, r, to) { return [{ sh: rect(x - 3, y + r * 0.6, x + 3, to[1], 2), fill: '#8FB98A' }, { sh: E(x + r * 0.35, (y + r + to[1]) / 2, r * 0.3, r * 0.14, -0.5), fill: '#A8CFA0' }]; } },
+    apple: { ext: 1.1, shape: function (x, y, r) { return S([[x, y - r * 0.68], [x + r * 0.5, y - r * 0.94], [x + r * 0.96, y - r * 0.5], [x + r * 0.96, y + r * 0.3], [x + r * 0.56, y + r * 0.9], [x, y + r * 0.84], [x - r * 0.56, y + r * 0.9], [x - r * 0.96, y + r * 0.3], [x - r * 0.96, y - r * 0.5], [x - r * 0.5, y - r * 0.94]]); },
+      deco: function (x, y, r) { return [shine(x, y + r * 0.1, r * 0.9), line([[x, y - r * 0.66], [x + r * 0.08, y - r * 1.06]], 5), { sh: E(x + r * 0.34, y - r * 0.96, r * 0.26, r * 0.12, -0.4), fill: '#A8CFA0', stroke: NAVY, width: 3 }]; } },
+    bun: { ext: 1.0, shape: function (x, y, r) { return S([[x - r, y + r * 0.56], [x - r * 0.96, y - r * 0.12], [x - r * 0.62, y - r * 0.7], [x, y - r * 0.9], [x + r * 0.62, y - r * 0.7], [x + r * 0.96, y - r * 0.12], [x + r, y + r * 0.56], [x, y + r * 0.72]]); },
+      deco: function (x, y, r) { return [line([[x - r * 0.5, y - r * 0.2], [x - r * 0.2, y - r * 0.5]], 4, false, SOFT), line([[x - r * 0.1, y - r * 0.14], [x + r * 0.22, y - r * 0.46]], 4, false, SOFT), line([[x + r * 0.32, y - r * 0.06], [x + r * 0.6, y - r * 0.36]], 4, false, SOFT)]; } }
+  };
+  function countTpl(id, alive, spotName, fig, areas, def, to) {
+    var look = SPOTS[spotName], ext = look.ext;
     tpl({ id: id, kind: 'count', alive: alive, spotName: spotName, maxN: 12, make: function (opt) {
       var n = (opt && opt.n) | 0, rnd = rngOf(opt && opt.seed);
       if (n < 1 || n > 12) throw new Error('pictures: count n must be 1..12');
@@ -634,17 +860,16 @@
       if (cells.length < n) throw new Error('pictures: ' + id + ' cannot fit ' + n + ' spots');
       for (var i = cells.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = cells[i]; cells[i] = cells[j]; cells[j] = t; }
       var pick = cells.slice(0, n).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
-      var f = fig(), parts = [f.part], deco = f.deco.slice();
+      var f = fig(), parts = [f.part], deco = f.deco.slice(), under = (f.under || []).slice();
       pick.forEach(function (c, k) {
-        var m = r * ext + 7, x = c[0] + m + rnd() * Math.max(0, c[2] - 2 * m), y = c[1] + m + rnd() * Math.max(0, c[3] - 2 * m);
-        var sid = 'spot' + k, g = spotName === 'starfish' ? starR(x, y + r * 0.06, r * 1.12, r * 0.56, r * 0.2, r * 0.1) : E(x, y, r);
-        var p = makePart(sid, [g], { safe: [x, y], role: 'spot', nameKind: 'spot', nameValue: spotName, def: def });
-        if (spotName === 'starfish') p.hit = { type: 'ellipse', cx: f1(x), cy: f1(y), rx: f1(r), ry: f1(r) };
+        var mx = r * ext + 7, my = r * ext + 7, x = c[0] + mx + rnd() * Math.max(0, c[2] - 2 * mx), y = c[1] + my + rnd() * Math.max(0, c[3] - 2 * my);
+        var sid = 'spot' + k, p = makePart(sid, [look.shape(x, y, r)], { safe: [x, y], role: 'spot', nameKind: 'spot', nameValue: spotName, def: def });
+        p.hit = { type: 'ellipse', cx: f1(x), cy: f1(y), rx: f1(r), ry: f1(r) };
         parts.push(p);
-        if (spotName !== 'starfish') deco = deco.concat(decoOut([shine(x, y, r)]).map(function (q) { q.part = sid; return q; }));
-        else deco = deco.concat(decoOut([{ sh: E(x, y + 2, r * 0.18), fill: 'rgba(51,64,94,0.25)' }]).map(function (q) { q.part = sid; return q; }));
+        deco = deco.concat(decoOut(look.deco(x, y, r)).map(function (q) { q.part = sid; return q; }));
+        if (look.under) under = under.concat(decoOut(look.under(x, y, r, to ? to(x, y, r, c) : [x, y + r])));
       });
-      return { parts: parts, deco: deco, under: f.under || [] };
+      return { parts: parts, deco: deco, under: under };
     } });
   }
   function designFig(name, id, box, extra) {
@@ -655,28 +880,30 @@
       return f;
     };
   }
-  countTpl('whale_bubbles', 'swim', 'bubble', designFig('whale', 'whale', [60, 214, 540, 394]), [[24, 8, 552, 200]], '#DDF1F8');
-  countTpl('fish_flowers', 'swim', 'flower', designFig('fish', 'fish', [16, 70, 330, 330]), [[344, 10, 248, 382]], '#F4ECF6');
-  countTpl('octopus_bubbles', 'bob', 'bubble', designFig('octopus', 'octopus', [192, 140, 408, 394]),
-    [[10, 10, 176, 384], [414, 10, 176, 384], [192, 6, 216, 128]], '#DDF1F8');
-  countTpl('chest_flowers', 'float', 'flower', designFig('chest', 'chest', [150, 222, 450, 392]),
-    [[24, 8, 552, 200], [10, 214, 134, 180], [456, 214, 134, 180]], '#F4ECF6');
-  countTpl('rock_starfish', 'bob', 'starfish', designFig('rock', 'rock', [204, 24, 396, 214], decoOut([{ sh: R([[0, 300], [600, 300], [600, 400], [0, 400]], 0), fill: '#F6EBD3' }])),
-    [[14, 252, 572, 144], [10, 10, 188, 236], [402, 10, 188, 236]], '#F9DDB8');
-
-  // ---- scene: up to 4 sea animals on a backdrop. slots[n] = [[cx, cy, fitW, fitH, facing]…]
-  /* How the finished scene comes alive follows the animals in it (majority; a tie keeps the template's own motion when it
-     is among the tied ones, else 'swim'): crabs scuttle, jellyfish and seahorses float, octopus / starfish bob, the rest swim. */
-  var ANIMAL_ALIVE = { crab: 'scuttle', jellyfish: 'float', seahorse: 'float', octopus: 'bob', starfish: 'bob' };
-  function aliveOf(animals, dflt) {
-    var votes = {}, best = 0, kinds = [];
-    animals.forEach(function (a) { var k = ANIMAL_ALIVE[a] || 'swim'; votes[k] = (votes[k] || 0) + 1; });
-    for (var k in votes) { if (votes[k] > best) { best = votes[k]; kinds = [k]; } else if (votes[k] === best) kinds.push(k); }
-    return kinds.length === 1 ? kinds[0] : kinds.indexOf(dflt) >= 0 ? dflt : kinds.indexOf('swim') >= 0 ? 'swim' : kinds.sort()[0];
+  function placed(name, id) {   // a figure drawn exactly where it was authored
+    return function () { return figure(D[name](), id, { fx: 1, ox: 0, oy: 0, k: 1, cx: 0, cy: 0 }, { nameKind: 'thing', nameValue: name }); };
   }
-  function sceneTpl(id, under, slots, alive) {
-    alive = alive || 'swim';
-    tpl({ id: id, kind: 'scene', alive: alive, maxSlots: 4, slots: slots, make: function (opt) {
+  countTpl('balloon_seller', 'float', 'balloon', placed('balloon_cart', 'cart'), [[16, 6, 568, 250]], '#FBE4CC', function () { return [300, 284]; });
+  countTpl('flower_boxes', 'glow', 'flower', function () {
+    var f = placed('flower_boxes', 'boxes')();
+    f.under = decoOut([{ sh: rect(0, 0, 600, 400, 0), fill: '#F3E6DA' },
+      { sh: rect(90, 20, 250, 176, 12), fill: '#E3EEF4' }, { sh: rect(350, 20, 510, 176, 12), fill: '#E3EEF4' },
+      { sh: rect(90, 252, 250, 324, 12), fill: '#E3EEF4' }, { sh: rect(350, 252, 510, 324, 12), fill: '#E3EEF4' }]);
+    return f;
+  }, [[40, 96, 520, 88], [40, 250, 520, 78]], '#FCE3EC', function (x, y, r, c) { return [x, c[1] + c[3] < 200 ? 190 : 334]; });
+  countTpl('apple_tree', 'glow', 'apple', placed('apple_tree', 'tree'), [[60, 30, 480, 236]], '#FBE0D8');
+  countTpl('bakery_buns', 'glow', 'bun', placed('bakery_case', 'case'), [[40, 28, 520, 142], [40, 188, 520, 126]], '#F6E1B8');
+
+  // ---- scene: up to 4 city animals on a backdrop. slots[n] = [[cx, cy, fitW, fitH, facing]…]
+  /* How the finished scene comes alive follows the animals in it (a strict majority of birds flies away, else they hop). */
+  var ANIMAL_ALIVE = { bird: 'fly' };
+  function aliveOf(animals) {
+    var fly = 0;
+    animals.forEach(function (a) { if (ANIMAL_ALIVE[a] === 'fly') fly++; });
+    return fly * 2 > animals.length ? 'fly' : 'hop';
+  }
+  function sceneTpl(id, under, slots) {
+    tpl({ id: id, kind: 'scene', alive: 'hop', maxSlots: 4, slots: slots, make: function (opt) {
       var an = (opt && opt.animals) || CITY_ANIMALS.slice(0, 2), sizes = opt && opt.sizes, set = slots[an.length];
       if (!set) throw new Error('pictures: ' + id + ' has no layout for ' + an.length + ' animals');
       if (sizes && sizes.length !== an.length) throw new Error('pictures: sizes must match animals');
@@ -685,70 +912,78 @@
         if (!D[a] || CITY_ANIMALS.indexOf(a) < 0) throw new Error('pictures: unknown animal ' + a);
         var s = set[i], k = sizes ? (sizes[i] === 'big' ? 1.18 : 0.73) : 1, d = D[a]();
         var X = fitX(d, s[0], s[1], s[2] * k, s[3] * k, s[4]);
+        if (sizes) X.cy = s[1] + s[3] * (1 - k) / 2;   // big and small stand on the same line
         var f = figure(d, 'a' + i, X, { role: 'animal', nameKind: 'animal', nameValue: a, size: sizes ? sizes[i] : null });
         parts.push(f.part); deco = deco.concat(f.deco);
       });
-      return { parts: parts, deco: deco, under: decoOut(under), alive: aliveOf(an, alive) };
+      return { parts: parts, deco: deco, under: decoOut(under), alive: aliveOf(an) };
     } });
   }
-  var SAND = '#F4E7CB', WEED = '#DDEBDD', ROCKC = '#E7E2EA', CORAL = '#F4DDD6';
-  function sandBand(y) { var top = wave(y, 6, 0, 600, 8), r = top.map(function () { return 30; }); r[0] = r[top.length - 1] = 0; return { sh: R(top.concat([[600, 400], [0, 400]]), r.concat([0, 0])), fill: SAND }; }
-  function kelp(x, h, s) { return { sh: ribbon([[x, 400], [x + 14 * s, 400 - h * 0.35], [x - 10 * s, 400 - h * 0.7], [x + 6 * s, 400 - h]], 26, 14), fill: WEED }; }
-  sceneTpl('reef', [sandBand(352), { sh: S([[0, 360], [18, 300], [60, 280], [96, 330], [90, 370]]), fill: CORAL },
-    { sh: S([[600, 360], [582, 296], [544, 286], [508, 330], [516, 370]]), fill: CORAL }, kelp(300, 70, 1)], {
-    1: [[300, 200, 420, 300, 1]], 2: [[166, 200, 240, 220, 1], [440, 206, 240, 220, -1]],
-    3: [[106, 250, 180, 150, 1], [300, 130, 180, 150, 1], [494, 250, 180, 150, -1]],
-    4: [[150, 112, 210, 150, 1], [450, 104, 210, 150, -1], [166, 296, 210, 150, 1], [434, 300, 210, 150, -1]] });
-  sceneTpl('kelp', [sandBand(360), kelp(16, 300, 1), kelp(46, 200, -1), kelp(584, 280, -1), kelp(554, 190, 1)], {
-    1: [[300, 196, 400, 300, -1]], 2: [[180, 150, 230, 210, 1], [420, 262, 230, 210, -1]],
-    3: [[170, 112, 180, 150, 1], [430, 150, 180, 150, -1], [300, 300, 180, 150, 1]],
-    4: [[180, 104, 200, 150, 1], [420, 112, 200, 150, -1], [180, 292, 200, 150, -1], [420, 298, 200, 150, 1]] });
-  sceneTpl('rocks', [sandBand(344), { sh: S([[200, 400], [214, 352], [270, 334], [330, 340], [380, 372], [390, 400]]), fill: ROCKC },
-    { sh: S([[0, 220], [30, 210], [44, 260], [40, 330], [0, 340]]), fill: ROCKC }, { sh: S([[600, 200], [572, 196], [556, 250], [566, 320], [600, 330]]), fill: ROCKC }], {
-    1: [[300, 190, 420, 300, 1]], 2: [[174, 230, 240, 220, 1], [430, 168, 240, 220, -1]],
-    3: [[116, 140, 180, 150, 1], [300, 268, 180, 150, 1], [486, 140, 180, 150, -1]],
-    4: [[148, 110, 210, 150, 1], [452, 116, 210, 150, -1], [170, 290, 210, 150, 1], [430, 288, 210, 150, -1]] }, 'scuttle');
-  sceneTpl('lagoon', [sandBand(356), kelp(300, 64, -1), { sh: S([[0, 372], [12, 318], [52, 300], [84, 340], [76, 376]]), fill: CORAL },
-    { sh: S([[600, 230], [574, 226], [560, 290], [570, 350], [600, 356]]), fill: ROCKC }, kelp(560, 150, 1)], {
-    1: [[300, 196, 420, 300, -1]], 2: [[176, 232, 240, 220, -1], [430, 150, 240, 220, 1]],
-    3: [[300, 108, 180, 150, -1], [118, 270, 180, 150, 1], [482, 268, 180, 150, -1]],
-    4: [[160, 112, 210, 150, -1], [440, 106, 210, 150, 1], [150, 294, 210, 150, -1], [446, 290, 210, 150, 1]] });
+  var GRASS = '#E4EED8', PAVE = '#ECE6DC', WOOD = '#EAD9C4', WOOD_DK = '#D9C3A8', WATER = '#DCEFF4', REED = '#D5E6D0';
+  var SL = {   // shared slot layouts
+    a: { 1: [[300, 200, 420, 300, 1]], 2: [[170, 210, 240, 220, 1], [434, 210, 240, 220, -1]],
+         3: [[110, 256, 180, 150, 1], [300, 136, 180, 150, 1], [490, 256, 180, 150, -1]],
+         4: [[150, 110, 210, 150, 1], [450, 110, 210, 150, -1], [160, 296, 210, 150, 1], [440, 296, 210, 150, -1]] },
+    b: { 1: [[300, 200, 420, 300, -1]], 2: [[176, 206, 240, 220, 1], [428, 206, 240, 220, -1]],
+         3: [[130, 136, 180, 150, 1], [470, 136, 180, 150, -1], [300, 290, 180, 150, 1]],
+         4: [[156, 108, 210, 150, 1], [444, 112, 210, 150, -1], [156, 294, 210, 150, -1], [444, 296, 210, 150, 1]] }
+  };
+  sceneTpl('park_bench', [{ sh: rect(0, 330, 600, 400, 0), fill: GRASS },
+    { sh: rect(70, 186, 530, 210, 8), fill: WOOD_DK }, { sh: rect(70, 222, 530, 246, 8), fill: WOOD_DK },
+    { sh: rect(54, 270, 546, 298, 8), fill: WOOD }, { sh: rect(96, 186, 116, 360, 4), fill: WOOD_DK }, { sh: rect(484, 186, 504, 360, 4), fill: WOOD_DK },
+    { sh: E(40, 340, 46, 30), fill: '#D5E6CC' }, { sh: E(566, 336, 40, 26), fill: '#D5E6CC' }], SL.a);
+  sceneTpl('street_corner', [{ sh: rect(0, 318, 600, 400, 0), fill: PAVE }, { sh: rect(0, 318, 600, 330, 0), fill: '#DDD5C8' },
+    { sh: rect(0, 384, 600, 400, 0), fill: '#D6D3D8' },
+    { sh: rect(20, 250, 70, 330, 12), fill: '#F2D6CC' }, { sh: E(45, 248, 30, 16), fill: '#F2D6CC' }, { sh: rect(10, 274, 80, 290, 6), fill: '#EBC9BD' },
+    { sh: rect(552, 60, 566, 330, 4), fill: '#DCDDE3' }, { sh: E(559, 52, 24, 18), fill: '#FFF1C8' }], SL.b);
+  sceneTpl('park_pond', [{ sh: rect(0, 250, 600, 400, 0), fill: GRASS }, { sh: E(300, 330, 290, 66), fill: WATER },
+    { sh: E(470, 346, 40, 12), fill: '#C9E2C9' }, { sh: E(140, 352, 34, 10), fill: '#C9E2C9' },
+    { sh: ribbon([[18, 330], [26, 280], [16, 220]], 14, 8), fill: REED }, { sh: ribbon([[40, 330], [36, 290], [48, 240]], 12, 8), fill: REED },
+    { sh: ribbon([[580, 330], [572, 276], [584, 224]], 14, 8), fill: REED }, { sh: ribbon([[560, 330], [566, 290], [552, 248]], 12, 8), fill: REED }], SL.a);
+  (function () {
+    var fence = [{ sh: rect(0, 320, 600, 400, 0), fill: GRASS }, { sh: rect(0, 196, 600, 214, 4), fill: WOOD_DK }, { sh: rect(0, 280, 600, 298, 4), fill: WOOD_DK }];
+    for (var x = 12; x < 600; x += 66) fence.push({ sh: R([[x, 330], [x + 40, 330], [x + 40, 170], [x + 20, 148], [x, 170]], [4, 4, 4, 8, 4]), fill: WOOD });
+    fence.push({ sh: E(70, 340, 16), fill: '#F7DDE6' }, { sh: E(530, 344, 16), fill: '#FBEFC8' }, { sh: E(300, 352, 14), fill: '#E6DFF5' });
+    sceneTpl('garden_fence', fence, SL.b);
+  })();
 
-  // ---- labels: big bubbles / balloons with text. pos[n] = [[cx, cy, r]…]
-  function labelsTpl(id, alive, fig, pos, def, trail) {
+  // ---- labels: big round signs / balloons / lanterns with text. pos[n] = [[cx, cy, r]…]
+  function labelsTpl(id, alive, fig, pos, def, trail, under) {
     tpl({ id: id, kind: 'labels', alive: alive, make: function (opt) {
       var labels = (opt && opt.labels) || ['A', 'B', 'C'], set = pos[labels.length], kind = (opt && opt.kind) || 'letter';
       if (!set) throw new Error('pictures: ' + id + ' has no layout for ' + labels.length + ' labels');
-      var f = fig(), parts = [f.part], deco = f.deco.slice();
+      var f = fig(), parts = [f.part], deco = f.deco.slice(), und = (f.under || []).slice();
       labels.forEach(function (t, i) {
         var s = set[i], v = kind === 'number' && /^-?\d+$/.test(String(t)) ? Number(t) : String(t);
         parts.push(makePart('l' + i, [E(s[0], s[1], s[2])], { safe: [s[0], s[1]], role: 'label', nameKind: kind, nameValue: v, def: def, text: t }));
         deco = deco.concat(decoOut([shine(s[0], s[1], s[2])]).map(function (q) { q.part = 'l' + i; return q; }));
-        if (trail) deco = deco.concat(trail(s, i));
+        if (trail) deco = deco.concat(trail(s, i).map(function (q) { q.part = 'l' + i; return q; }));
+        if (under) und = und.concat(under(s, i));
       });
-      return { parts: parts, deco: deco, under: f.under || [] };
+      return { parts: parts, deco: deco, under: und };
     } });
   }
-  labelsTpl('fish_bubbles', 'swim', designFig('fish', 'fish', [14, 232, 250, 394]), {
-    2: [[220, 110, 66], [420, 130, 66]], 3: [[160, 104, 62], [330, 94, 62], [470, 226, 62]],
-    4: [[110, 100, 58], [250, 88, 58], [390, 100, 58], [440, 250, 58]],
-    5: [[100, 92, 54], [238, 78, 54], [376, 92, 54], [500, 160, 54], [380, 262, 54]] }, '#E2F3F8',
-    function () { return []; });
-  labelsTpl('buoy_balloons', 'float', designFig('buoy', 'buoy', [226, 250, 374, 394]), {
-    2: [[200, 120, 64], [400, 120, 64]], 3: [[160, 120, 62], [300, 86, 62], [440, 120, 62]],
-    4: [[126, 132, 56], [252, 86, 56], [382, 86, 56], [500, 140, 56]],
-    5: [[92, 200, 54], [172, 84, 54], [300, 70, 54], [428, 84, 54], [508, 200, 54]] }, '#FBE4CC',
-    function (s) { return decoOut([{ sh: L([[s[0], s[1] + s[2]], [(s[0] + 300) / 2 + (s[0] < 300 ? 10 : -10), (s[1] + s[2] + 258) / 2], [300, 254]], true), stroke: NAVY, width: 3 },
-      { sh: R([[s[0] - 8, s[1] + s[2] + 10], [s[0] + 8, s[1] + s[2] + 10], [s[0], s[1] + s[2] - 2]], 3), fill: NAVY }]); });
-  labelsTpl('whale_spout', 'swim', designFig('whale', 'whale', [80, 262, 520, 396]), {
-    2: [[210, 120, 66], [390, 120, 66]], 3: [[150, 116, 62], [300, 90, 62], [450, 116, 62]],
-    4: [[90, 120, 56], [230, 88, 56], [370, 88, 56], [510, 120, 56]],
-    5: [[80, 110, 54], [205, 70, 54], [330, 70, 54], [455, 110, 54], [300, 196, 54]] }, '#E2F3F8');
-  labelsTpl('jelly_lanterns', 'float', designFig('jellyfish', 'jellyfish', [236, 262, 364, 396]), {
-    2: [[180, 124, 64], [420, 124, 64]], 3: [[130, 136, 60], [300, 92, 60], [470, 136, 60]],
-    4: [[100, 156, 56], [232, 88, 56], [368, 88, 56], [500, 156, 56]],
-    5: [[76, 204, 54], [178, 86, 54], [300, 64, 54], [422, 86, 54], [524, 204, 54]] }, '#F4E6F8',
-    function (s) { return decoOut([{ sh: L([[s[0], s[1] + s[2]], [(s[0] + 300) / 2 + (s[0] < 300 ? 14 : s[0] > 300 ? -14 : 0), (s[1] + s[2] + 264) / 2 + 6], [300, 264]], true), stroke: NAVY, width: 3 }]); });
+  labelsTpl('lamp_balloons', 'float', placed('lamp_post', 'lamp'), {
+    2: [[190, 120, 64], [410, 120, 64]], 3: [[160, 130, 62], [300, 84, 62], [440, 130, 62]],
+    4: [[110, 150, 56], [236, 84, 56], [364, 84, 56], [490, 150, 56]],
+    5: [[86, 214, 54], [168, 90, 54], [300, 66, 54], [432, 90, 54], [514, 214, 54]] }, '#FBE4CC',
+    function (s) { return decoOut([{ sh: R([[s[0] - 8, s[1] + s[2] + 10], [s[0] + 8, s[1] + s[2] + 10], [s[0], s[1] + s[2] - 2]], 3), fill: NAVY }]); },
+    function (s) { return decoOut([{ sh: ribbon([[s[0], s[1] + s[2] + 6], [(s[0] + 300) / 2 + (s[0] < 300 ? 10 : s[0] > 300 ? -10 : 0), (s[1] + s[2] + 196) / 2], [300, 196]], 3, 3), fill: NAVY }]); });
+  labelsTpl('shop_signs_round', 'glow', placed('sign_rail', 'rail'), {
+    2: [[190, 222, 70], [410, 222, 70]], 3: [[120, 230, 64], [300, 240, 64], [480, 230, 64]],
+    4: [[86, 222, 58], [228, 262, 58], [372, 262, 58], [514, 222, 58]],
+    5: [[72, 196, 54], [186, 290, 54], [300, 196, 54], [414, 290, 54], [528, 196, 54]] }, '#F6E6CC',
+    function (s) { return decoOut([line([[s[0] - s[2] * 0.42, 92], [s[0] - s[2] * 0.42, s[1] - s[2] * 0.9]], 4), line([[s[0] + s[2] * 0.42, 92], [s[0] + s[2] * 0.42, s[1] - s[2] * 0.9]], 4)]); });
+  labelsTpl('bus_stop_lanterns', 'glow', placed('bus_stop', 'stop'), {
+    2: [[200, 214, 68], [400, 214, 68]], 3: [[146, 220, 62], [300, 250, 62], [454, 220, 62]],
+    4: [[124, 204, 56], [246, 270, 56], [368, 204, 56], [478, 290, 56]],
+    5: [[110, 190, 54], [204, 300, 54], [300, 190, 54], [396, 300, 54], [490, 190, 54]] }, '#FFF1C8',
+    function (s) { return decoOut([line([[s[0], 96], [s[0], s[1] - s[2]]], 4), { sh: rect(s[0] - 14, s[1] - s[2] - 8, s[0] + 14, s[1] - s[2] + 6, 4), fill: '#C9CDD6', stroke: NAVY, width: 3 }]); });
+  labelsTpl('window_letters', 'glow', placed('facade', 'facade'), {
+    2: [[190, 170, 70], [410, 170, 70]], 3: [[140, 160, 64], [300, 160, 64], [460, 160, 64]],
+    4: [[160, 140, 58], [440, 140, 58], [160, 280, 58], [440, 280, 58]],
+    5: [[140, 140, 54], [300, 140, 54], [460, 140, 54], [160, 270, 54], [440, 270, 54]] }, GLASS,
+    function (s) { return decoOut([{ sh: rect(s[0] - s[2] * 0.9, s[1] + s[2] + 2, s[0] + s[2] * 0.9, s[1] + s[2] + 14, 5), fill: '#E8D6BE', stroke: NAVY, width: 4 }]); });
 
   // ================================================================ build / validate
   function build(id, opt) {
@@ -781,11 +1016,39 @@
     }
     return best;
   }
+  function dotRadius(p) {   // the paint-dot / label disc a part must hold at (cx, cy)
+    if (p.role !== 'shape') return DOT_R;
+    var b = p.bbox; return Math.min(DOT_R, 0.2 * Math.min(b[2] - b[0], b[3] - b[1]));
+  }
+  /** null if the disc of radius r at the part's (cx, cy) is fully on the part and not covered by a smaller part. */
+  function discClear(pic, p, r) {
+    if (hit(pic, p.cx, p.cy, 0) !== p.id) return 'centre';
+    for (var ring2 = 0; ring2 < 3; ring2++) {
+      var rr = r * [0.5, 0.8, 1][ring2], n = ring2 === 2 ? 24 : 12;
+      for (var k = 0; k < n; k++) {
+        var a = k / n * TAU, x = p.cx + Math.cos(a) * rr, y = p.cy + Math.sin(a) * rr, h = hit(pic, x, y, 0);
+        if (h !== p.id) return (h ? 'covered by ' + h : 'leaves the part') + ' at ' + f1(x) + ',' + f1(y);
+      }
+    }
+    return null;
+  }
+  /** null if no deco line / fill reaches into a part's paint-dot disc ('parts' pictures). */
+  function decoClear(pic, p, r) {
+    for (var i = 0; i < pic.deco.length; i++) {
+      var g = pic.deco[i]._g; if (!g || !g.pts.length) continue;
+      var need = r + (g.w || 0) / 2;
+      if (g.area && inPoly(g.pts, p.cx, p.cy)) return 'deco ' + i + ' covers it';
+      var d = g.area ? polyDist(g.pts, p.cx, p.cy) : lineDist(g.pts, p.cx, p.cy);
+      if (d < need) return 'deco ' + i + ' reaches in (' + f1(d) + ' < ' + f1(need) + ')';
+    }
+    return null;
+  }
   function validate(pic) {
     if (!pic || !Array.isArray(pic.parts) || !pic.parts.length) return 'no parts';
     if (pic.w !== W || pic.h !== H) return 'box must be 600x400';
     if (pic.parts.length > MAX_PARTS) return 'too many parts';
-    var ids = {}, i, j, p;
+    if (ALIVE.indexOf(pic.alive) < 0) return 'bad alive ' + pic.alive;
+    var ids = {}, i, j, p, why;
     for (i = 0; i < pic.parts.length; i++) {
       p = pic.parts[i];
       if (ids[p.id]) return 'duplicate part ' + p.id;
@@ -798,12 +1061,15 @@
       if (b[0] < 3 || b[1] < 3 || b[2] > W - 3 || b[3] > H - 3) return p.id + ': outside the box ' + b.join(',');
       var w = b[2] - b[0], h = b[3] - b[1];
       var min = p.role === 'shape' ? MIN_SHAPE : p.role === 'spot' ? MIN_SPOT : p.role === 'label' ? MIN_LABEL : MIN_PART;
-      if (w < min || h < min) return p.id + ': too small ' + f1(w) + 'x' + f1(h);
+      if (w < min - 0.5 || h < min - 0.5) return p.id + ': too small ' + f1(w) + 'x' + f1(h);
       if (pic.kind === 'parts') for (j = 0; j < polys.length; j++) if (thickness(polys[j]) < MIN_PIECE) return p.id + ': piece too thin ' + f1(thickness(polys[j]));
       if (hit(pic, p.cx, p.cy, 0) !== p.id) return p.id + ': safe point hits ' + hit(pic, p.cx, p.cy, 0);
       var deep = 0;
       polys.forEach(function (q) { if (inPoly(q, p.cx, p.cy)) deep = Math.max(deep, polyDist(q, p.cx, p.cy)); });
       if (deep < SAFE_MARGIN) return p.id + ': safe point too close to the edge (' + f1(deep) + ')';
+      var dr = dotRadius(p);
+      if ((why = discClear(pic, p, dr))) return p.id + ': no ' + f1(dr) + '-px dot disc at the safe point (' + why + ')';
+      if (pic.kind === 'parts' && (why = decoClear(pic, p, dr))) return p.id + ': dot disc not clear — ' + why;
     }
     var targets = pic.parts.filter(function (q) { return q.role === 'shape' || q.role === 'spot' || q.role === 'label' || q.role === 'animal'; });
     for (i = 0; i < targets.length; i++) for (j = i + 1; j < targets.length; j++)
@@ -819,7 +1085,7 @@
   }
 
   function animalIcon(animal) {   // one animal centred on (0, 0) fitting 200 × 160 (Talk time / previews)
-    var d = D[animal] && CITY_ANIMALS.indexOf(animal) >= 0 ? D[animal]() : D.fish();
+    var d = D[animal] && CITY_ANIMALS.indexOf(animal) >= 0 ? D[animal]() : D.cat();
     var f = figure(d, 'a', fitX(d, 0, 0, 200, 160, 1), { role: 'animal', nameKind: 'animal', nameValue: animal });
     return { id: 'icon_' + animal, kind: 'icon', parts: [f.part], deco: f.deco, under: [] };
   }
@@ -828,5 +1094,5 @@
   KC.CITY_ANIMALS = CITY_ANIMALS;
   KC.PART_NAMES = PART_NAMES;
   KC.Pictures = { TEMPLATES: TEMPLATES, list: list, build: build, hit: hit, validate: validate, shapeD: shapeD, animalIcon: animalIcon,
-    hitTest: hitTest, rngOf: rngOf, PART_NAMES: PART_NAMES, MIN_PART: MIN_PART, NAVY: NAVY };
+    hitTest: hitTest, rngOf: rngOf, PART_NAMES: PART_NAMES, ALIVE: ALIVE, DOT_R: DOT_R, MIN_PART: MIN_PART, NAVY: NAVY };
 })(typeof window !== 'undefined' ? (window.KC = window.KC || {}) : (global.KC = global.KC || {}));

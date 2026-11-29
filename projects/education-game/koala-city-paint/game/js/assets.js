@@ -1,4 +1,4 @@
-/* KC.Assets (Kiki's Sea Painting) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
+/* KC.Assets (Kiki Paints the City) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
  * sprite(name, px) returns a canvas whose longest side is ≥ px device pixels (rounded up to a size
  * bucket, so a handful of bitmaps serve every zoom level). exact(name, w, h) = one exact-size raster (tiled env layers). */
 (function (KC) {
@@ -8,10 +8,10 @@
   ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'paint', 'point', 'full_wave'].forEach(f => { files['kiki_' + f] = D + 'characters/kiki_' + f + '.svg'; });
   ['pigeon', 'pigeon_happy', 'pot', 'pot_open', 'flower'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
-  ['spring', 'summer', 'autumn', 'winter'].forEach(m => ['far', 'mid', 'ground', 'surface'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
-  files.rays = D + 'env/rays.svg'; files.caustic = D + 'env/caustic.svg';
+  ['morning', 'noon', 'sunset', 'night'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
+  ['sun', 'moon', 'cloud_a', 'cloud_b', 'glow'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });
   // particles (Weather.SPRITES); the weather's 'star' sprite is stored as 'pstar' (the HUD star is 'star')
-  ['bubble', 'petal', 'leaf_a', 'leaf_b', 'snow', 'sparkle', 'star', 'plankton', 'dot', 'confetti_a', 'confetti_b']
+  ['bubble', 'mote', 'petal', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'firefly', 'feather', 'dot', 'splash', 'puff', 'confetti_a', 'confetti_b']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 
   function loadImage(src) {

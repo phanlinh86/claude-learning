@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiki's Sea Painting — the REAL page at ?speed=8&bot=1&autostart=1&autorestart=1 in iPhone portrait / landscape and iPad
+// Kiki Paints the City — the REAL page at ?speed=8&bot=1&autostart=1&autorestart=1 in iPhone portrait / landscape and iPad
 // landscape / portrait, per age; plays until N sessions finished (autorestart). Checks console / page errors, the voice log
 // (KC.debug.voiceLog: "{" / undefined, English words in VI mode, back-to-back repeats), chapter rotation between sessions,
 // frame stats.   NODE_PATH=$(npm root -g) node tests/sim/hs_browser_vp.js [--ages 3,4,5,6,7] [--sessions 2] [--vp a,b]

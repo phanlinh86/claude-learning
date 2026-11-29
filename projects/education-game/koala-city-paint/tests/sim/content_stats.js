@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiki's Sea Painting — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the
+// Kiki Paints the City — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the
 // way the world calls makeRound): validity, steps per round, templates used + repeats in a row, palette / step colours,
 // count N + spots, targets per role, make time.   node tests/sim/content_stats.js [chapters=300]
 'use strict';

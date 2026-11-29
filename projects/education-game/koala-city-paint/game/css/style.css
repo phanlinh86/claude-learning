@@ -1,13 +1,13 @@
-/* Kiki's Sea Painting — mobile-first shell (iPhone / iPad Safari, portrait + landscape). Sea palette: sea-foam rims,
+/* Kiki Paints the City — mobile-first shell (iPhone / iPad Safari, portrait + landscape). City palette: warm wood rims,
  * deep-teal ink, cream panels (answer colours stay for the paint only). */
 :root {
-  --ink: #23455a;
+  --ink: #3E3550;
   --cream: #fbfdff;
   --green: #45b864; --green-d: #2a8343;
   --orange: #ff9a2e; --orange-d: #c4650c;
   --blue: #3c8de8; --blue-d: #1f5ba8;
-  --sky: #2E8FA8;
-  --rim: #8FD0D2; --rim-d: #4E9EA4; --deep: #1F6E8C; --foam: #EAF8F6;
+  --sky: #7A68A6;
+  --rim: #E9C98F; --rim-d: #B98A55; --deep: #6B5A8E; --foam: #FFF6E6;
   --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px);
   --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
   --u: min(1vw, 1vh);            /* 1 % of the short side */
@@ -83,7 +83,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .chip.on { background: var(--blue); color: #fff; box-shadow: 0 3px 0 var(--blue-d); }
 
 .gear-btn { position: relative; width: 60px; height: 60px; border-radius: 50%; background: rgba(255, 255, 255, .7); display: grid; place-items: center; }
-.gear-btn .gear { width: 30px; fill: #3f6b78; }
+.gear-btn .gear { width: 30px; fill: #6b5a7e; }
 .gear-btn .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .gear-btn .ring circle { fill: none; stroke: var(--orange); stroke-width: 5; stroke-linecap: round;
   stroke-dasharray: 132; stroke-dashoffset: calc(132 * (1 - var(--p, 0))); }
@@ -126,7 +126,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .hud-dots i.now { background: #fff; box-shadow: 0 0 0 3px #ffc531 inset; }
 .icon-btn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, .85); display: grid; place-items: center;
   box-shadow: 0 3px 0 rgba(0, 0, 0, .12); }
-.icon-btn svg { width: 26px; fill: #2f5c6c; }
+.icon-btn svg { width: 26px; fill: #5a4a6e; }
 
 /* ---------- speech bubble ---------- */
 .bubble { position: absolute; z-index: 4; display: flex; align-items: center; background: #fff; border-radius: 26px;

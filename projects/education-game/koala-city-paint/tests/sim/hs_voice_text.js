@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiki's Sea Painting — browser high-speed run (report-only): full sessions per age × EN / VI at ?speed=8&bot=1&autostart=1&mute=1
+// Kiki Paints the City — browser high-speed run (report-only): full sessions per age × EN / VI at ?speed=8&bot=1&autostart=1&mute=1
 // capturing EVERY line Kiki would say (KC.debug.voiceLog, uncapped) and checking the TEXT: unfilled {params}, "undefined" /
 // "NaN" / "null", "màu màu", English words in VI lines, identical lines back to back, very long lines, lines per round.
 // Then measures frame time at speed 1 on iPhone landscape (852×393 @3x) for --fps seconds.

@@ -1,4 +1,4 @@
-/* Kiki's Sea Painting — KC.Voice: Kiki the baby sea turtle talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Kiki Paints the City — KC.Voice: Kiki the little koala painter talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   KC.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   KC.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -42,7 +42,7 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Kiki is a cheerful baby sea turtle painter: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
+  // Kiki is a cheerful little koala painter: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese tones smear.
   var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;
 

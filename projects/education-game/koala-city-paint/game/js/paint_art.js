@@ -1,22 +1,31 @@
-/* Kiki's Sea Painting — KC.PaintArt (character artist B), DESIGN §3 / §4.2. Everything here is drawn by code on a 2D canvas.
+/* Kiki Paints the City — KC.PaintArt (character artist B), DESIGN §3 / §4.2. Everything here is drawn by code on a 2D canvas.
  *
- *   drawCanvasFrame(ctx, box, opt)       the rope-and-sand framed cream board; box = {x, y, w, h} (= layout.canvas inner
- *                                        area, the picture box); opt {glow 0..1, night 0..1, time}
+ *   drawCanvasFrame(ctx, box, opt)       the wooden easel board: warm wood frame with grain, two brass clips, a ledge, easel
+ *                                        legs down to the sidewalk, a clip-lamp on top; box = {x, y, w, h} (= layout.canvas
+ *                                        inner area, the picture box); opt {glow 0..1, night 0..1 (lamp lit + a warm cone over
+ *                                        the board), groundY? (feet of the legs; default ≈ 0.3·h below the board), time}
  *   drawPicture(ctx, pic, st, opt)       origin = picture top-left (600 × 400 picture px; the caller scales). st = { partId:
- *       { color: name|hex|null, t 0..1, ox, oy, glow 0..1, wob px, sparkle 0..1 } } (an array of objects with `id` works too).
+ *       { color: name|hex|null, t 0..1, ox, oy, glow 0..1, wob px, sparkle 0..1, dot: name|hex|null, dotPop 0..1, dotJig 0..1 } }
+ *       (an array of objects with `id` works too).
  *       Order: under → every part (area desc = small parts on top): navy outline (drawn under its fill, so the visible line
  *       is 6 px) + white fill + colour (radial grow from (ox, oy) with a wobbly wet edge, clipped; at t = 1 full fill +
- *       highlight upper-left + shade lower-right) → glow rims (gold halo + pulsing dashed gold outline) → deco → label text
- *       → sparkles. opt {time (s), alpha}
- *   drawPaintShell(ctx, color, r, opt)   open pot shell holding a paint blob, origin = centre, ≈ 2r wide;
+ *       highlight upper-left + shade lower-right) → glow rims (gold halo + pulsing dashed gold outline) → paint dots (on parts
+ *       with t < 0.5: a wobbly splotch r 24 at (cx, cy), 3 px white rim, 2 px navy hairline, 2 satellite drops; scales in with
+ *       dotPop (overshoot), jiggles with dotJig, fades out as the fill passes t 0 → 0.5) → deco → label text → sparkles.
+ *       opt {time (s), alpha}
+ *   drawPaintShell(ctx, color, r, opt)   a PAINT CAN (name kept): silver tin, wire handle, a thick paint blob bulging out of the
+ *                                        top, a drip down the front; origin = centre, ≈ 2r wide;
  *                                        opt {lift 0..1, wob px, glow 0..1, selected bool|0..1, dim bool|0..1, time}
- *   drawBrush(ctx, color, size, angle, opt)  origin = bristle tip; angle 0 = handle straight up (radians, clockwise);
- *                                        size = total length; color null → clean cream bristles; opt {drip 0..1}
+ *   drawBrush(ctx, color, size, angle, opt)  chunky painter's brush; origin = bristle tip; angle 0 = handle straight up
+ *                                        (radians, clockwise); size = total length; color null → clean bristles; opt {drip 0..1}
+ *   drawBlob(ctx, color, r, stretch, angle)  a flying paint blob at the origin: round head leading along angle (0 = right),
+ *                                        tail stretched behind (stretch 1 = round … 3)
+ *   drawDot(ctx, color, r, opt)          one paint dot at the origin (opt {seed 0..1, time, jig 0..1})
  *   drawSplash(ctx, color, r, t)         paint splash burst at the origin, t 0..1
- *   drawIcon(ctx, thing, size)           centred on the origin in a size × size box. thing.kind: 'blob' {color} · 'shape'
- *       {shape, color?} · 'animal' {animal, color?} · 'number' {n} · 'letter' {text} · 'dots' {n} · 'size' {size, animal, color?}
+ *   drawIcon(ctx, thing, size)           centred on the origin in a size × size box. thing.kind: 'blob' {color} · 'dot' {color}
+ *       · 'shape' {shape, color?} · 'animal' {animal, color?} · 'number' {n} · 'letter' {text} · 'dots' {n} · 'size' {size, animal, color?}
  *   drawGhostHand(ctx, size, t)          friendly pointing hand, origin = fingertip (finger points UP), t = 0..1 tap phase
- *   Helpers: pal(color) → {base, dark, light} | null, PALETTE (fallback table), FONT, NAVY, clearCache().
+ *   Helpers: pal(color) → {base, dark, light} | null, PALETTE (fallback table), FONT, NAVY, CREAM, DOT_R, clearCache().
  * Path2D objects are cached per path string (node: nothing is drawn, nothing is cached).
  */
 (function (KC) {
@@ -31,7 +40,7 @@
     purple: { base: '#8E44AD', dark: '#6840A8', light: '#D2BDF3' },
     pink:   { base: '#FF8FC0', dark: '#C9558A', light: '#FFCCE2' }
   };
-  var NAVY = '#33405E', NAVY_DK = '#1E2740', CREAM = '#F8EAD3', LW = 6;   // warmer board: white parts stand out (visual P3-1)
+  var NAVY = '#33405E', NAVY_DK = '#1E2740', CREAM = '#FFF8EC', LW = 6, DOT_R = 24;   // board colour: DESIGN §3
   var FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
   var TAU = Math.PI * 2;
 
@@ -138,6 +147,36 @@
     }
     ctx.restore();
   }
+  function backOut(v) { v = clamp01(v); var c = 1.9; return 1 + (c + 1) * Math.pow(v - 1, 3) + c * Math.pow(v - 1, 2); }
+  function splotch(ctx, r, seed, time) {   // a wobbly paint-dot outline around the origin
+    var n = 28;
+    ctx.beginPath();
+    for (var i = 0; i <= n; i++) {
+      var a = i / n * TAU, k = 1 + 0.045 * Math.sin(a * 4 + seed * 11) + 0.025 * Math.sin(a * 7 - seed * 7 + time * 1.2);
+      var x = Math.cos(a) * r * k, y = Math.sin(a) * r * k;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  }
+  /** One paint dot at the origin: colour splotch, 3 px white rim, 2 px navy hairline, 2 satellite drops, a shine. */
+  function drawDot(ctx, color, r, opt) {
+    opt = opt || {};
+    var c = pal(color); if (!c || !(r > 0)) return;
+    var seed = opt.seed == null ? 0.3 : opt.seed, time = opt.time || 0, jig = clamp01(opt.jig);
+    ctx.save(); ctx.lineJoin = 'round';
+    if (jig > 0) { var q = 1 + 0.14 * jig * Math.sin(time * 34); ctx.scale(q, 2 - q); ctx.rotate(0.12 * jig * Math.sin(time * 27)); }
+    var k = r / DOT_R, rim = 3 * k, hair = 2 * k;
+    var drops = [[seed * 6.28 + 0.7, 1.36, 0.15], [seed * 6.28 + 1.45, 1.28, 0.1]];
+    function all(rad, extra) {
+      splotch(ctx, rad + extra, seed, time); ctx.fill();
+      drops.forEach(function (d) { ctx.beginPath(); ctx.arc(Math.cos(d[0]) * r * d[1], Math.sin(d[0]) * r * d[1], r * d[2] + extra, 0, TAU); ctx.fill(); });
+    }
+    ctx.fillStyle = NAVY; all(r, rim + hair);
+    ctx.fillStyle = '#FFFFFF'; all(r, rim);
+    ctx.fillStyle = c.base; all(r, 0);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.34, r * 0.3, r * 0.15, -0.6, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
   function sparkleStar(ctx, x, y, r, a) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     ctx.beginPath();
@@ -192,7 +231,19 @@
       if (ctx.setLineDash) ctx.setLineDash([]);
       ctx.restore();
     }
-    // deco (eyes, mouths, scales…) on top of the fills
+    // paint dots (matchDot): on unpainted parts, above the glow rims, below the deco
+    for (i = 0; i < parts.length; i++) {
+      p = parts[i]; s = S[p.id];
+      if (!s || !s.dot) continue;
+      var t0 = clamp01(s.t), fade = 1 - smooth01(t0 / 0.5), pop = s.dotPop == null ? 1 : clamp01(s.dotPop);
+      if (fade <= 0 || pop <= 0) continue;
+      ctx.save();
+      ctx.translate(p.cx + (wobOf[p.id] || 0), p.cy);
+      ctx.globalAlpha *= fade;
+      drawDot(ctx, s.dot, DOT_R * backOut(pop), { seed: hash(p.id), time: time, jig: s.dotJig });
+      ctx.restore();
+    }
+    // deco (eyes, windows, wheels…) on top of the fills
     (pic.deco || []).forEach(function (q) {
       var dp = P2(q.d); if (!dp) return;
       var wb = q.part ? wobOf[q.part] || 0 : 0;
@@ -231,87 +282,112 @@
     ctx.restore();
   }
 
-  // ================================================================ CANVAS FRAME
-  var SAND = { a: '#EDD6A8', b: '#D9B880', line: '#A88452', rope: '#D2B07A', ropeDk: '#A98450', ropeHi: '#F2DDB2' };
-  function scallop(ctx, s, rot) {   // a little scallop shell, hinge at the origin pointing down (before rotation)
-    ctx.save(); ctx.rotate(rot);
-    ctx.beginPath(); ctx.moveTo(0, s * 0.35);
-    for (var i = 0; i <= 5; i++) {
-      var a = Math.PI * (1.12 + i * 0.152), a2 = Math.PI * (1.12 + (i + 0.5) * 0.152);
-      var x = Math.cos(a) * s, y = Math.sin(a) * s + s * 0.35;
-      if (i === 0) ctx.lineTo(x, y); else ctx.quadraticCurveTo(Math.cos(a2 - Math.PI * 0.076) * s * 1.1, Math.sin(a2 - Math.PI * 0.076) * s * 1.1 + s * 0.35, x, y);
+  // ================================================================ CANVAS FRAME (wooden easel board)
+  var WOOD = { base: '#C89B6A', dark: '#9C7046', light: '#DDB688', line: '#7A5534', grain: 'rgba(122,85,52,0.28)' };
+  var BRASS = { base: '#D9A441', dark: '#9A6E1E', light: '#F3D27A' };
+  function woodFill(ctx, x0, y0, x1, y1, vertical) {
+    var g = vertical ? ctx.createLinearGradient(x0, 0, x1, 0) : ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, WOOD.light); g.addColorStop(0.45, WOOD.base); g.addColorStop(1, WOOD.dark);
+    return g;
+  }
+  function leg(ctx, x0, y0, x1, y1, w) {   // a tapered easel leg from (x0, y0) to the foot (x1, y1)
+    var dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx * w / 2, y0 + ny * w / 2); ctx.lineTo(x1 + nx * w * 0.36, y1 + ny * w * 0.36);
+    ctx.quadraticCurveTo(x1, y1 + w * 0.3, x1 - nx * w * 0.36, y1 - ny * w * 0.36);
+    ctx.lineTo(x0 - nx * w / 2, y0 - ny * w / 2); ctx.closePath();
+    ctx.fillStyle = woodFill(ctx, Math.min(x0, x1) - w, 0, Math.max(x0, x1) + w, 0, true); ctx.fill();
+    ctx.lineWidth = Math.max(2, w * 0.12); ctx.strokeStyle = WOOD.line; ctx.stroke();
+  }
+  function clip(ctx, cx, cy, s) {   // a brass bulldog clip biting the top of the board
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); rr(ctx, -s * 0.62, -s * 0.5, s * 1.24, s * 0.86, s * 0.2);
+    var g = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.4); g.addColorStop(0, BRASS.light); g.addColorStop(0.55, BRASS.base); g.addColorStop(1, BRASS.dark);
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = Math.max(1.5, s * 0.09); ctx.strokeStyle = BRASS.dark; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-s * 0.44, -s * 0.14); ctx.lineTo(s * 0.44, -s * 0.14); ctx.strokeStyle = 'rgba(154,110,30,0.7)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -s * 0.62, s * 0.3, Math.PI * 1.05, Math.PI * 1.95); ctx.lineWidth = Math.max(2, s * 0.12); ctx.strokeStyle = '#8E95A3'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); rr(ctx, -s * 0.48, -s * 0.42, s * 0.42, s * 0.14, s * 0.07); ctx.fill();
+    ctx.restore();
+  }
+  function lamp(ctx, cx, top, s, on) {   // the little clip-lamp on the top of the easel; on 0..1
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (on > 0) {
+      var hg = ctx.createRadialGradient(cx, top - s * 0.5, 0, cx, top - s * 0.5, s * 2.4);
+      hg.addColorStop(0, 'rgba(255,217,138,' + (0.75 * on).toFixed(3) + ')'); hg.addColorStop(1, 'rgba(255,217,138,0)');
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, top - s * 0.5, s * 2.4, 0, TAU); ctx.fill();
     }
-    ctx.closePath();
-    ctx.fillStyle = '#F7D8C8'; ctx.fill(); ctx.lineWidth = Math.max(1.5, s * 0.09); ctx.strokeStyle = '#B07D6A'; ctx.stroke();
-    ctx.lineWidth = Math.max(1, s * 0.06); ctx.strokeStyle = 'rgba(176,125,106,0.6)';
-    for (var j = 1; j < 5; j++) { var b = Math.PI * (1.12 + j * 0.152); ctx.beginPath(); ctx.moveTo(0, s * 0.35); ctx.lineTo(Math.cos(b) * s * 0.85, Math.sin(b) * s * 0.85 + s * 0.35); ctx.stroke(); }
-    ctx.fillStyle = '#E9BFAE'; ctx.beginPath(); rr(ctx, -s * 0.22, s * 0.22, s * 0.44, s * 0.24, s * 0.08); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = Math.max(3, s * 0.16); ctx.strokeStyle = '#5B6170';
+    ctx.beginPath(); ctx.moveTo(cx - s * 0.9, top + s * 0.1); ctx.quadraticCurveTo(cx - s * 0.9, top - s * 1.3, cx, top - s * 1.25); ctx.stroke();
+    // shade (a dome tipped towards the board)
+    ctx.save(); ctx.translate(cx + s * 0.15, top - s * 1.05); ctx.rotate(0.35);
+    ctx.beginPath(); ctx.moveTo(-s * 0.62, s * 0.28); ctx.quadraticCurveTo(-s * 0.58, -s * 0.5, 0, -s * 0.52); ctx.quadraticCurveTo(s * 0.58, -s * 0.5, s * 0.62, s * 0.28); ctx.closePath();
+    var sg = ctx.createLinearGradient(-s * 0.6, 0, s * 0.6, 0); sg.addColorStop(0, '#8FA6A0'); sg.addColorStop(1, '#5E746F');
+    ctx.fillStyle = sg; ctx.fill(); ctx.lineWidth = Math.max(1.5, s * 0.08); ctx.strokeStyle = '#3E4E4A'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, s * 0.3, s * 0.4, s * 0.14, 0, 0, TAU);
+    ctx.fillStyle = on > 0 ? mix('#E9E4D8', '#FFF6D0', on) : '#E9E4D8'; ctx.fill(); ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
   function drawCanvasFrame(ctx, box, opt) {
     opt = opt || {};
-    var x = box.x, y = box.y, w = box.w, h = box.h, F = Math.max(14, Math.min(34, Math.min(w, h) * 0.055));
-    var X = x - F, Y = y - F, WW = w + 2 * F, HH = h + 2 * F, R0 = F * 1.3;
-    ctx.save();
+    var x = box.x, y = box.y, w = box.w, h = box.h, F = Math.max(14, Math.min(30, Math.min(w, h) * 0.05));
+    var X = x - F, Y = y - F, WW = w + 2 * F, HH = h + 2 * F, R0 = F * 0.7, night = clamp01(opt.night);
+    var foot = opt.groundY != null ? Math.max(Y + HH + F, opt.groundY) : Y + HH + Math.min(h * 0.3, 130);
+    var lw = Math.max(12, F * 0.9);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // easel legs (behind the board) + their soft shadow on the sidewalk
+    ctx.fillStyle = 'rgba(40,36,30,0.18)'; ctx.beginPath(); ctx.ellipse(x + w / 2, foot + 2, WW * 0.42, Math.max(6, F * 0.45), 0, 0, TAU); ctx.fill();
+    leg(ctx, x + w / 2, Y + F * 0.5, x + w / 2, foot - 2, lw * 0.85);                          // back leg
+    leg(ctx, X + WW * 0.24, Y + HH * 0.55, X + WW * 0.1, foot, lw);
+    leg(ctx, X + WW * 0.76, Y + HH * 0.55, X + WW * 0.9, foot, lw);
     if (opt.glow > 0) {
       var gl = clamp01(opt.glow);
       ctx.beginPath(); rr(ctx, X - 6, Y - 6, WW + 12, HH + 12, R0 + 6);
       ctx.lineWidth = 18; ctx.strokeStyle = 'rgba(255,214,90,' + (0.45 * gl).toFixed(3) + ')'; ctx.stroke();
     }
-    // soft drop shadow on the seabed
-    ctx.fillStyle = 'rgba(20,50,70,0.22)'; ctx.beginPath(); rr(ctx, X + 4, Y + 10, WW, HH, R0); ctx.fill();
-    // sandy driftwood board
-    var g = ctx.createLinearGradient(X, Y, X, Y + HH); g.addColorStop(0, SAND.a); g.addColorStop(1, SAND.b);
-    ctx.fillStyle = g; ctx.beginPath(); rr(ctx, X, Y, WW, HH, R0); ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = SAND.line; ctx.stroke();
-    // twisted rope along the frame
-    var rp = F * 0.5, rw = F * 0.46;
-    ctx.beginPath(); rr(ctx, X + rp, Y + rp, WW - 2 * rp, HH - 2 * rp, R0 * 0.75);
-    ctx.lineWidth = rw + 3; ctx.strokeStyle = SAND.ropeDk; ctx.stroke();
-    ctx.lineWidth = rw; ctx.strokeStyle = SAND.rope; ctx.stroke();
-    if (ctx.setLineDash) {
-      ctx.setLineDash([rw * 0.35, rw * 0.55]); ctx.lineWidth = rw; ctx.strokeStyle = 'rgba(169,132,80,0.55)'; ctx.stroke();
-      ctx.setLineDash([rw * 0.3, rw * 0.6]); ctx.lineDashOffset = rw * 0.45; ctx.lineWidth = rw * 0.3; ctx.strokeStyle = 'rgba(242,221,178,0.8)'; ctx.stroke();
-      ctx.setLineDash([]); ctx.lineDashOffset = 0;
-    }
-    // cream board with a soft inner shadow
-    ctx.beginPath(); rr(ctx, x, y, w, h, F * 0.55); ctx.fillStyle = CREAM; ctx.fill();
+    // drop shadow + wooden frame with grain
+    ctx.fillStyle = 'rgba(40,36,30,0.22)'; ctx.beginPath(); rr(ctx, X + 4, Y + 9, WW, HH, R0); ctx.fill();
+    ctx.beginPath(); rr(ctx, X, Y, WW, HH, R0); ctx.fillStyle = woodFill(ctx, X, Y, X, Y + HH, false); ctx.fill();
     ctx.save(); ctx.clip();
-    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(160,120,70,0.14)'; ctx.beginPath(); rr(ctx, x - 2, y - 2, w + 4, h + 4, F * 0.55); ctx.stroke();
+    ctx.strokeStyle = WOOD.grain; ctx.lineWidth = 2;
+    for (var gy = 0; gy < 3; gy++) {
+      var yy = Y + F * (0.3 + gy * 0.22);
+      ctx.beginPath(); ctx.moveTo(X, yy); ctx.bezierCurveTo(X + WW * 0.3, yy - 3, X + WW * 0.6, yy + 4, X + WW, yy - 1); ctx.stroke();
+      var yb = Y + HH - F * (0.3 + gy * 0.22);
+      ctx.beginPath(); ctx.moveTo(X, yb); ctx.bezierCurveTo(X + WW * 0.35, yb + 3, X + WW * 0.7, yb - 4, X + WW, yb + 1); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,240,210,0.35)'; ctx.fillRect(X, Y, WW, Math.max(3, F * 0.18));
     ctx.restore();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(168,132,82,0.8)'; ctx.beginPath(); rr(ctx, x, y, w, h, F * 0.55); ctx.stroke();
-    // shells in the corners
-    var sc = F * 1.05;
-    [[X + F * 0.55, Y + F * 0.55, -0.8], [X + WW - F * 0.55, Y + F * 0.55, 0.8], [X + F * 0.55, Y + HH - F * 0.55, -2.35], [X + WW - F * 0.55, Y + HH - F * 0.55, 2.35]]
-      .forEach(function (q) { ctx.save(); ctx.translate(q[0], q[1]); scallop(ctx, sc, q[2] + Math.PI); ctx.restore(); });
-    if (opt.night > 0) { ctx.fillStyle = 'rgba(20,30,70,' + (0.18 * clamp01(opt.night)).toFixed(3) + ')'; ctx.beginPath(); rr(ctx, X, Y, WW, HH, R0); ctx.fill(); }
+    ctx.lineWidth = 3; ctx.strokeStyle = WOOD.line; ctx.beginPath(); rr(ctx, X, Y, WW, HH, R0); ctx.stroke();
+    // the cream board, a soft inner shadow + bevel line
+    ctx.beginPath(); rr(ctx, x, y, w, h, F * 0.3); ctx.fillStyle = CREAM; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(122,85,52,0.13)'; ctx.beginPath(); rr(ctx, x - 3, y - 3, w + 6, h + 6, F * 0.3); ctx.stroke();
+    ctx.restore();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(122,85,52,0.7)'; ctx.beginPath(); rr(ctx, x, y, w, h, F * 0.3); ctx.stroke();
+    // the ledge the board rests on
+    var ly = Y + HH - F * 0.15, lh = F * 0.9;
+    ctx.beginPath(); rr(ctx, X - F * 0.5, ly, WW + F, lh, lh * 0.35); ctx.fillStyle = woodFill(ctx, 0, ly, 0, ly + lh, false); ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = WOOD.line; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,240,210,0.45)'; ctx.fillRect(X - F * 0.3, ly + 2, WW + F * 0.6, Math.max(2, lh * 0.16));
+    // brass clips
+    var cs = Math.max(14, F * 1.05);
+    clip(ctx, X + WW * 0.3, Y + F * 0.45, cs); clip(ctx, X + WW * 0.7, Y + F * 0.45, cs);
+    // the clip-lamp: always there, lit at night (a warm cone over the board)
+    if (night > 0) {
+      var cg = ctx.createRadialGradient(x + w / 2, Y, 0, x + w / 2, Y, Math.max(w, h) * 0.95);
+      cg.addColorStop(0, 'rgba(255,217,138,' + (0.30 * night).toFixed(3) + ')'); cg.addColorStop(0.6, 'rgba(255,217,138,' + (0.12 * night).toFixed(3) + ')');
+      cg.addColorStop(1, 'rgba(255,217,138,0)');
+      ctx.save(); ctx.beginPath(); ctx.moveTo(x + w / 2 - F, Y); ctx.lineTo(X - F, Y + HH + F); ctx.lineTo(X + WW + F, Y + HH + F); ctx.lineTo(x + w / 2 + F, Y); ctx.closePath();
+      ctx.fillStyle = cg; ctx.fill(); ctx.restore();
+    }
+    lamp(ctx, x + w / 2, Y + F * 0.2, Math.max(16, F * 1.2), night);
     ctx.restore();
   }
 
-  // ================================================================ PAINT SHELL
-  var SHELL = { fill: '#F8E6D6', inner: '#FFF5EC', rib: 'rgba(196,146,120,0.55)', line: '#A97862', lid: '#F1D8C6' };
-  function fan(ctx, r, up) {   // scalloped half-shell; up = lid (opens upward), else the dish
-    var n = 7, i, a0 = up ? Math.PI * 1.08 : Math.PI * 0.08, a1 = up ? Math.PI * 1.92 : Math.PI * 0.92, cy = up ? r * 0.18 : -r * 0.1;
-    ctx.beginPath();
-    if (up) {
-      ctx.moveTo(-r * 0.22, cy + r * 0.02);
-      for (i = 0; i <= n; i++) {
-        var a = a0 + (a1 - a0) * i / n, x = Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.92;
-        if (!i) ctx.lineTo(x, y);
-        else { var am = a0 + (a1 - a0) * (i - 0.5) / n; ctx.quadraticCurveTo(Math.cos(am) * r * 1.1, cy + Math.sin(am) * r * 1.02, x, y); }
-      }
-      ctx.lineTo(r * 0.22, cy + r * 0.02); ctx.closePath();
-    } else {
-      ctx.moveTo(-r * 0.98, cy);
-      ctx.quadraticCurveTo(-r * 0.5, cy + r * 0.12, 0, cy + r * 0.1); ctx.quadraticCurveTo(r * 0.5, cy + r * 0.12, r * 0.98, cy);
-      for (i = n; i >= 0; i--) {
-        var b = a0 + (a1 - a0) * i / n, bx = Math.cos(b) * r * 0.98, by = cy + Math.sin(b) * r * 0.8;
-        if (i === n) ctx.lineTo(bx, by);
-        else { var bm = a0 + (a1 - a0) * (i + 0.5) / n; ctx.quadraticCurveTo(Math.cos(bm) * r * 1.08, cy + Math.sin(bm) * r * 0.9, bx, by); }
-      }
-      ctx.closePath();
-    }
-  }
+  // ================================================================ PAINT CAN (drawPaintShell keeps its name)
+  var TIN = { a: '#EEF1F5', b: '#C3CAD5', c: '#8E97A6', line: '#5F6878' };
   function drawPaintShell(ctx, color, r, opt) {
     opt = opt || {};
     var c = pal(color) || { base: '#DDDDDD', dark: '#999999', light: '#F2F2F2' };
@@ -319,9 +395,8 @@
     var sel = opt.selected === true ? 1 : clamp01(opt.selected), dim = opt.dim === true ? 1 : clamp01(opt.dim), glow = clamp01(opt.glow);
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // shadow on the sand
-    ctx.fillStyle = 'rgba(30,50,60,' + (0.22 * (1 - 0.45 * lift)).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(0, r * 0.82, r * (0.9 - 0.15 * lift), r * 0.16, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(40,36,30,' + (0.22 * (1 - 0.45 * lift)).toFixed(3) + ')';   // shadow on the sidewalk
+    ctx.beginPath(); ctx.ellipse(0, r * 0.84, r * (0.86 - 0.15 * lift), r * 0.15, 0, 0, TAU); ctx.fill();
     ctx.translate(wob, -r * 0.24 * lift); ctx.rotate(wob * 0.02);
     var sc = 1 + 0.06 * lift + 0.04 * sel; ctx.scale(sc, sc);
     if (dim) ctx.globalAlpha *= 1 - 0.55 * dim;
@@ -331,45 +406,40 @@
       hg.addColorStop(0, 'rgba(255,220,100,' + (0.55 * gg).toFixed(3) + ')'); hg.addColorStop(1, 'rgba(255,220,100,0)');
       ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, TAU); ctx.fill();
     }
-    // lid (behind, wide open)
-    ctx.save(); ctx.translate(0, -r * 0.3); ctx.scale(0.92, 0.82);
-    fan(ctx, r * 0.92, true); ctx.fillStyle = SHELL.lid; ctx.fill(); ctx.lineWidth = r * 0.07; ctx.strokeStyle = SHELL.line; ctx.stroke();
-    ctx.save(); ctx.clip(); ctx.strokeStyle = SHELL.rib; ctx.lineWidth = r * 0.05;
-    for (var i = 1; i < 7; i++) { var a = Math.PI * (1.08 + 0.84 * i / 7); ctx.beginPath(); ctx.moveTo(0, r * 0.17); ctx.lineTo(Math.cos(a) * r, r * 0.17 + Math.sin(a) * r); ctx.stroke(); }
-    var lg = ctx.createRadialGradient(-r * 0.25, -r * 0.4, 0, -r * 0.25, -r * 0.4, r * 0.6);
-    lg.addColorStop(0, 'rgba(255,255,255,0.55)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = lg; ctx.fillRect(-r, -r, 2 * r, r * 1.2);
-    ctx.restore(); ctx.restore();
-    // the paint blob
-    var bs = 1 + 0.06 * sel;
-    // a big blob (≈ 1.3× the first version) with a dark rim: the colour reads, also yellow on sand (visual P2-9)
-    var bx = bs * 1.36, by = bs * 1.6;
-    ctx.save(); ctx.translate(0, -r * 0.02); ctx.scale(bx, by);
+    var lw = Math.max(2, r * 0.07), cw = r * 0.8, top = -r * 0.26, bot = r * 0.76, ery = r * 0.2;
+    // wire handle (behind)
+    ctx.beginPath(); ctx.moveTo(-cw * 0.98, top + r * 0.08); ctx.bezierCurveTo(-cw * 0.95, -r * 1.25, cw * 0.95, -r * 1.25, cw * 0.98, top + r * 0.08);
+    ctx.lineWidth = Math.max(2.5, r * 0.08); ctx.strokeStyle = TIN.line; ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, r * 0.035); ctx.strokeStyle = TIN.a; ctx.stroke();
+    // tin body
+    ctx.beginPath(); ctx.moveTo(-cw, top); ctx.lineTo(-cw, bot - ery * 0.6); ctx.ellipse(0, bot - ery * 0.6, cw, ery, 0, Math.PI, 0, true); ctx.lineTo(cw, top); ctx.closePath();
+    var tg = ctx.createLinearGradient(-cw, 0, cw, 0); tg.addColorStop(0, TIN.b); tg.addColorStop(0.28, TIN.a); tg.addColorStop(0.7, TIN.b); tg.addColorStop(1, TIN.c);
+    ctx.fillStyle = tg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = TIN.line; ctx.stroke();
+    // two rolled rings + a cream band with a colour swatch (no text)
+    ctx.lineWidth = Math.max(1.5, r * 0.04); ctx.strokeStyle = 'rgba(95,104,120,0.6)';
+    [top + r * 0.2, bot - r * 0.2].forEach(function (yy) { ctx.beginPath(); ctx.ellipse(0, yy, cw, ery * 0.55, 0, 0.1, Math.PI - 0.1); ctx.stroke(); });
+    ctx.beginPath(); rr(ctx, -cw * 0.62, top + r * 0.38, cw * 1.24, r * 0.4, r * 0.08); ctx.fillStyle = '#FFF6E6'; ctx.fill(); ctx.lineWidth = Math.max(1.5, r * 0.035); ctx.strokeStyle = TIN.line; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, top + r * 0.58, r * 0.13, 0, TAU); ctx.fillStyle = c.base; ctx.fill(); ctx.strokeStyle = c.dark; ctx.stroke();
+    // open rim
+    ctx.beginPath(); ctx.ellipse(0, top, cw, ery, 0, 0, TAU); ctx.fillStyle = TIN.c; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = TIN.line; ctx.stroke();
+    // the paint: a full surface + a thick blob bulging out of the can
+    ctx.beginPath(); ctx.ellipse(0, top + r * 0.02, cw * 0.86, ery * 0.78, 0, 0, TAU); ctx.fillStyle = c.base; ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(-r * 0.7, r * 0.06);
-    ctx.bezierCurveTo(-r * 0.72, -r * 0.3, -r * 0.3, -r * 0.42, 0, -r * 0.38);
-    ctx.bezierCurveTo(r * 0.36, -r * 0.44, r * 0.74, -r * 0.28, r * 0.7, r * 0.06);
-    ctx.closePath();
-    ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(2.5, r * 0.08) / bx; ctx.strokeStyle = c.dark; ctx.stroke();
+    ctx.moveTo(-cw * 0.86, top + r * 0.02);
+    ctx.bezierCurveTo(-cw * 0.9, top - r * 0.36, -cw * 0.3, top - r * 0.5, 0, top - r * 0.42);
+    ctx.bezierCurveTo(cw * 0.36, top - r * 0.52, cw * 0.92, top - r * 0.34, cw * 0.86, top + r * 0.02);
+    ctx.quadraticCurveTo(0, top + r * 0.2, -cw * 0.86, top + r * 0.02); ctx.closePath();
+    ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(2, r * 0.06); ctx.strokeStyle = c.dark; ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.beginPath(); ctx.ellipse(-r * 0.28, -r * 0.22, r * 0.18, r * 0.08, -0.3, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(r * 0.05, -r * 0.3, r * 0.045, 0, TAU); ctx.fill();
-    ctx.restore();
-    // dish (front)
-    ctx.save(); ctx.translate(0, r * 0.1);
-    fan(ctx, r, false);
-    var dg = ctx.createLinearGradient(0, -r * 0.1, 0, r * 0.75); dg.addColorStop(0, SHELL.inner); dg.addColorStop(1, SHELL.fill);
-    ctx.fillStyle = dg; ctx.fill(); ctx.lineWidth = r * 0.075; ctx.strokeStyle = SHELL.line; ctx.stroke();
-    ctx.save(); ctx.clip(); ctx.strokeStyle = SHELL.rib; ctx.lineWidth = r * 0.05;
-    for (var j = 1; j < 7; j++) { var b = Math.PI * (0.08 + 0.84 * j / 7); ctx.beginPath(); ctx.moveTo(0, -r * 0.35); ctx.lineTo(Math.cos(b) * r * 1.1, -r * 0.1 + Math.sin(b) * r); ctx.stroke(); }
-    ctx.restore();
-    ctx.restore();
-    // a paint drip over the rim
-    ctx.fillStyle = c.base; ctx.strokeStyle = c.dark; ctx.lineWidth = r * 0.045;
-    ctx.beginPath(); ctx.moveTo(r * 0.2, r * 0.04); ctx.quadraticCurveTo(r * 0.21, r * 0.28, r * 0.28, r * 0.3); ctx.quadraticCurveTo(r * 0.36, r * 0.28, r * 0.36, r * 0.04); ctx.fill(); ctx.stroke();
-    // hinge
-    ctx.fillStyle = '#E7C3AE'; ctx.beginPath(); rr(ctx, -r * 0.16, r * 0.6, r * 0.32, r * 0.16, r * 0.07); ctx.fill(); ctx.lineWidth = r * 0.05; ctx.strokeStyle = SHELL.line; ctx.stroke();
-    if (sel > 0) {   // selected: a white ring with a navy edge (gold looked like the yellow paint)
-      ctx.beginPath(); ctx.ellipse(0, r * 0.12, r * 1.14, r * 0.94, 0, 0, TAU);
+    ctx.beginPath(); ctx.ellipse(-r * 0.26, top - r * 0.24, r * 0.17, r * 0.07, -0.25, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.08, top - r * 0.32, r * 0.045, 0, TAU); ctx.fill();
+    // a drip down the front
+    ctx.beginPath(); ctx.moveTo(r * 0.12, top + r * 0.1);
+    ctx.lineTo(r * 0.12, top + r * 0.34); ctx.quadraticCurveTo(r * 0.12, top + r * 0.46, r * 0.21, top + r * 0.46); ctx.quadraticCurveTo(r * 0.3, top + r * 0.46, r * 0.3, top + r * 0.34);
+    ctx.lineTo(r * 0.3, top + r * 0.12); ctx.closePath();
+    ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(1.2, r * 0.035); ctx.strokeStyle = c.dark; ctx.stroke();
+    if (sel > 0) {   // selected: a white dashed ring with a navy edge
+      ctx.beginPath(); ctx.ellipse(0, r * 0.1, r * 1.12, r * 1.02, 0, 0, TAU);
       ctx.strokeStyle = 'rgba(51,64,94,' + (0.9 * sel).toFixed(3) + ')'; ctx.lineWidth = r * 0.16; ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,' + sel.toFixed(3) + ')'; ctx.lineWidth = r * 0.09;
       if (ctx.setLineDash) { ctx.setLineDash([r * 0.26, r * 0.1]); ctx.lineDashOffset = -time * 30; }
@@ -379,45 +449,71 @@
     ctx.restore();
   }
 
-  // ================================================================ BRUSH
+  // ================================================================ BRUSH (a chunky painter's brush)
   function drawBrush(ctx, color, size, angle, opt) {
     opt = opt || {};
     var s = size, c = pal(color);
     ctx.save(); ctx.rotate(angle || 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    var lw = Math.max(1.5, s * 0.018);
-    // handle (wood, slight taper, cream end cap)
+    var lw = Math.max(1.6, s * 0.02);
+    // wooden handle: fat, tapering to a rounded end with a hanging hole
     ctx.beginPath();
-    ctx.moveTo(-s * 0.05, -s * 0.4); ctx.lineTo(-s * 0.034, -s * 0.94); ctx.quadraticCurveTo(0, -s * 1.0, s * 0.034, -s * 0.94); ctx.lineTo(s * 0.05, -s * 0.4); ctx.closePath();
-    var hg = ctx.createLinearGradient(-s * 0.05, 0, s * 0.05, 0); hg.addColorStop(0, '#E2A970'); hg.addColorStop(0.45, '#C98B4E'); hg.addColorStop(1, '#9C6634');
+    ctx.moveTo(-s * 0.068, -s * 0.42); ctx.bezierCurveTo(-s * 0.09, -s * 0.62, -s * 0.05, -s * 0.82, -s * 0.05, -s * 0.93);
+    ctx.quadraticCurveTo(0, -s * 1.0, s * 0.05, -s * 0.93); ctx.bezierCurveTo(s * 0.05, -s * 0.82, s * 0.09, -s * 0.62, s * 0.068, -s * 0.42); ctx.closePath();
+    var hg = ctx.createLinearGradient(-s * 0.08, 0, s * 0.08, 0); hg.addColorStop(0, '#E7B27A'); hg.addColorStop(0.45, '#C98B4E'); hg.addColorStop(1, '#9C6634');
     ctx.fillStyle = hg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = '#6E4626'; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,240,215,0.6)'; ctx.fillRect(-s * 0.026, -s * 0.9, s * 0.014, s * 0.46);
-    ctx.fillStyle = '#F4EBDD'; ctx.beginPath(); ctx.ellipse(0, -s * 0.95, s * 0.036, s * 0.03, 0, 0, TAU); ctx.fill(); ctx.stroke();
-    // ferrule (neutral silver-grey)
-    ctx.beginPath(); rr(ctx, -s * 0.064, -s * 0.42, s * 0.128, s * 0.15, s * 0.02);
-    var fg = ctx.createLinearGradient(-s * 0.064, 0, s * 0.064, 0); fg.addColorStop(0, '#E4E8EE'); fg.addColorStop(0.5, '#BCC3CE'); fg.addColorStop(1, '#8E97A6');
+    ctx.fillStyle = 'rgba(255,240,215,0.55)'; ctx.beginPath(); ctx.ellipse(-s * 0.035, -s * 0.66, s * 0.012, s * 0.2, 0.04, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#6E4626'; ctx.beginPath(); ctx.arc(0, -s * 0.9, s * 0.016, 0, TAU); ctx.fill();
+    // ferrule: wide grey metal with crimp lines
+    ctx.beginPath(); rr(ctx, -s * 0.092, -s * 0.44, s * 0.184, s * 0.15, s * 0.024);
+    var fg = ctx.createLinearGradient(-s * 0.092, 0, s * 0.092, 0); fg.addColorStop(0, '#E4E8EE'); fg.addColorStop(0.5, '#BCC3CE'); fg.addColorStop(1, '#8E97A6');
     ctx.fillStyle = fg; ctx.fill(); ctx.strokeStyle = '#5F6878'; ctx.stroke();
-    ctx.strokeStyle = 'rgba(95,104,120,0.6)'; ctx.beginPath(); ctx.moveTo(-s * 0.06, -s * 0.37); ctx.lineTo(s * 0.06, -s * 0.37); ctx.moveTo(-s * 0.06, -s * 0.32); ctx.lineTo(s * 0.06, -s * 0.32); ctx.stroke();
-    // bristles (teardrop to the tip)
+    ctx.strokeStyle = 'rgba(95,104,120,0.65)'; ctx.beginPath(); ctx.moveTo(-s * 0.085, -s * 0.395); ctx.lineTo(s * 0.085, -s * 0.395); ctx.moveTo(-s * 0.085, -s * 0.35); ctx.lineTo(s * 0.085, -s * 0.35); ctx.stroke();
+    // bristles: a flat chunky tuft with a rounded tip
     function bristles() {
-      ctx.beginPath(); ctx.moveTo(-s * 0.062, -s * 0.28);
-      ctx.bezierCurveTo(-s * 0.08, -s * 0.15, -s * 0.03, -s * 0.05, 0, 0);
-      ctx.bezierCurveTo(s * 0.03, -s * 0.05, s * 0.08, -s * 0.15, s * 0.062, -s * 0.28); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(-s * 0.088, -s * 0.29);
+      ctx.bezierCurveTo(-s * 0.1, -s * 0.16, -s * 0.07, -s * 0.03, -s * 0.02, 0);
+      ctx.quadraticCurveTo(0, s * 0.008, s * 0.02, 0);
+      ctx.bezierCurveTo(s * 0.07, -s * 0.03, s * 0.1, -s * 0.16, s * 0.088, -s * 0.29); ctx.closePath();
     }
     bristles(); ctx.fillStyle = '#F2E4C8'; ctx.fill();
     if (c) {
       ctx.save(); bristles(); ctx.clip();
-      ctx.fillStyle = c.base; ctx.beginPath(); ctx.moveTo(-s * 0.1, -s * 0.15); ctx.quadraticCurveTo(0, -s * 0.2, s * 0.1, -s * 0.14); ctx.lineTo(s * 0.1, s * 0.02); ctx.lineTo(-s * 0.1, s * 0.02); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-s * 0.022, -s * 0.11, s * 0.01, s * 0.04, 0.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = c.base; ctx.beginPath(); ctx.moveTo(-s * 0.12, -s * 0.16); ctx.quadraticCurveTo(-s * 0.04, -s * 0.21, 0, -s * 0.17); ctx.quadraticCurveTo(s * 0.05, -s * 0.13, s * 0.12, -s * 0.18);
+      ctx.lineTo(s * 0.12, s * 0.03); ctx.lineTo(-s * 0.12, s * 0.03); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-s * 0.034, -s * 0.1, s * 0.012, s * 0.045, 0.2, 0, TAU); ctx.fill();
       ctx.restore();
     }
     ctx.strokeStyle = 'rgba(120,96,60,0.45)'; ctx.lineWidth = lw * 0.7;
-    ctx.beginPath(); ctx.moveTo(-s * 0.025, -s * 0.26); ctx.lineTo(-s * 0.01, -s * 0.06); ctx.moveTo(s * 0.025, -s * 0.26); ctx.lineTo(s * 0.01, -s * 0.06); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-s * 0.04, -s * 0.27); ctx.lineTo(-s * 0.02, -s * 0.07); ctx.moveTo(s * 0.04, -s * 0.27); ctx.lineTo(s * 0.02, -s * 0.07); ctx.moveTo(0, -s * 0.28); ctx.lineTo(0, -s * 0.05); ctx.stroke();
     bristles(); ctx.lineWidth = lw; ctx.strokeStyle = c ? c.dark : '#9C8256'; ctx.stroke();
     if (c && opt.drip > 0) {
-      var dr = clamp01(opt.drip), dy = s * 0.05 + s * 0.08 * dr, rd = s * 0.028 * (0.6 + 0.4 * dr);
+      var dr = clamp01(opt.drip), dy = s * 0.05 + s * 0.08 * dr, rd = s * 0.03 * (0.6 + 0.4 * dr);
       ctx.fillStyle = c.base; ctx.strokeStyle = c.dark;
       ctx.beginPath(); ctx.moveTo(-rd * 0.5, s * 0.0); ctx.quadraticCurveTo(-rd, dy - rd, 0, dy + rd); ctx.quadraticCurveTo(rd, dy - rd, rd * 0.5, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // ================================================================ FLYING PAINT BLOB
+  /** A paint blob in flight, centred on the origin: a round head leading along `angle` (radians, 0 = moving right), a tail
+   *  stretched behind it; stretch 1 = round, 2 = twice as long (the caller derives it from the speed). */
+  function drawBlob(ctx, color, r, stretch, angle) {
+    var c = pal(color) || { base: '#DDDDDD', dark: '#999999', light: '#F2F2F2' };
+    var k = Math.max(1, Math.min(3, +stretch || 1)), tail = r * (1 + 1.6 * (k - 1)), rh = r / Math.sqrt(0.6 + 0.4 * k);
+    ctx.save(); ctx.rotate(angle || 0); ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (k < 1.08) { ctx.arc(0, 0, r, 0, TAU); tail = 0; } else {
+    ctx.moveTo(-tail, 0);
+    ctx.bezierCurveTo(-tail * 0.55, -rh * 0.35, -rh * 0.4, -rh, rh * 0.15, -rh);
+    ctx.bezierCurveTo(rh * 0.75, -rh, rh * 1.08, -rh * 0.5, rh * 1.08, 0);
+    ctx.bezierCurveTo(rh * 1.08, rh * 0.5, rh * 0.75, rh, rh * 0.15, rh);
+    ctx.bezierCurveTo(-rh * 0.4, rh, -tail * 0.55, rh * 0.35, -tail, 0);
+    }
+    ctx.closePath();
+    if (!tail) rh = r;
+    ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(1.5, r * 0.12); ctx.strokeStyle = c.dark; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath(); ctx.ellipse(rh * 0.3, -rh * 0.42, rh * 0.32, rh * 0.16, -0.2, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -481,6 +577,7 @@
         ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(2, s * 0.04); ctx.strokeStyle = c.dark; ctx.stroke();
         ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(-s * 0.14, -s * 0.18, s * 0.1, s * 0.05, -0.4, 0, TAU); ctx.fill();
         break;
+      case 'dot': drawDot(ctx, thing.color, s * 0.3, { seed: 0.3, time: 0 }); break;
       case 'shape': {
         var d = KC.Pictures && KC.Pictures.shapeD ? KC.Pictures.shapeD(thing.shape, 0, 0, s * 0.38) : null, p = d && P2(d);
         if (!p) break;
@@ -507,13 +604,13 @@
       case 'letter': bubbleBack(ctx, s * 0.44); bigText(ctx, String(thing.text), s); break;
       case 'dots': {
         var n = Math.max(0, Math.min(20, thing.n | 0)), per = n <= 3 ? n : n <= 4 ? 2 : n <= 6 ? 3 : n <= 10 ? 5 : 5;
-        // big sea bubbles (light blue, white rim, a shine) — the same look as the count pictures (visual P2-8)
+        // round cream counters with a navy rim and a shine (neutral: never an answer colour)
         var rows = Math.ceil(n / Math.max(1, per)), gap = s * 0.86 / Math.max(per, rows, 2), r = gap * 0.42;
         for (var i = 0; i < n; i++) {
           var row = Math.floor(i / per), inRow = Math.min(per, n - row * per), col = i - row * per;
           var x = (col - (inRow - 1) / 2) * gap, y = (row - (rows - 1) / 2) * gap;
           var bg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-          bg.addColorStop(0, '#D4E8FB'); bg.addColorStop(1, '#A6CCF5');
+          bg.addColorStop(0, '#FFF8E2'); bg.addColorStop(1, '#F6DFA8');
           ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
           ctx.lineWidth = Math.max(2, r * 0.14); ctx.strokeStyle = NAVY; ctx.stroke();
           ctx.lineWidth = Math.max(1.5, r * 0.1); ctx.strokeStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, r * 0.84, 0, TAU); ctx.stroke();
@@ -547,7 +644,7 @@
       ctx.ellipse(-s * 0.27, s * 0.46, s * 0.07, s * 0.15, -0.6, 0, TAU);
     }
     ctx.globalAlpha *= 0.95;
-    // a navy edge + soft shadow: the cream hand reads on the cream shells and the sand (visual P2-4)
+    // a navy edge + soft shadow: the cream hand reads on the cream board and the sidewalk
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
     hand(); ctx.lineWidth = s * 0.07 + 6; ctx.strokeStyle = NAVY; ctx.stroke();
@@ -558,8 +655,8 @@
     ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(s * 0.18, s * 0.5); ctx.moveTo(0, s * 0.62); ctx.lineTo(s * 0.18, s * 0.62); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.beginPath(); ctx.ellipse(-s * 0.03, s * 0.12, s * 0.025, s * 0.07, 0, 0, TAU); ctx.fill();
-    // cuff: Kiki's sea-foam teal with a cream beret stripe
-    ctx.fillStyle = '#5FB3B3'; ctx.strokeStyle = '#2C6467'; ctx.lineWidth = s * 0.04;
+    // cuff: Kiki's soft koala grey with a cream painter's-cap stripe
+    ctx.fillStyle = '#A9AFBA'; ctx.strokeStyle = '#5B6170'; ctx.lineWidth = s * 0.04;
     ctx.beginPath(); rr(ctx, -s * 0.24, s * 0.76, s * 0.44, s * 0.14, s * 0.05); ctx.fill(); ctx.stroke();
     ctx.lineWidth = 3; ctx.strokeStyle = NAVY; ctx.stroke();
     ctx.fillStyle = '#F4EBDD'; ctx.fillRect(-s * 0.2, s * 0.81, s * 0.36, s * 0.035);
@@ -568,7 +665,7 @@
 
   KC.PaintArt = {
     drawCanvasFrame: drawCanvasFrame, drawPicture: drawPicture, drawPaintShell: drawPaintShell, drawBrush: drawBrush,
-    drawSplash: drawSplash, drawIcon: drawIcon, drawGhostHand: drawGhostHand,
-    pal: pal, PALETTE: FALLBACK_PALETTE, FONT: FONT, NAVY: NAVY, CREAM: CREAM, clearCache: clearCache
+    drawSplash: drawSplash, drawIcon: drawIcon, drawGhostHand: drawGhostHand, drawBlob: drawBlob, drawDot: drawDot,
+    pal: pal, PALETTE: FALLBACK_PALETTE, FONT: FONT, NAVY: NAVY, CREAM: CREAM, DOT_R: DOT_R, clearCache: clearCache
   };
 })(typeof window !== 'undefined' ? (window.KC = window.KC || {}) : (global.KC = global.KC || {}));

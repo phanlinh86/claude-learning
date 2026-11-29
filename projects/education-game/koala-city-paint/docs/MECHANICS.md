@@ -1,7 +1,7 @@
-# Kiki's Sea Painting — Mechanics (`KC.CONFIG`, layout, motion, render contract, events, playtest tuning)
+# Kiki Paints the City — Mechanics (`KC.CONFIG`, layout, motion, render contract, events, playtest tuning)
 
 Owner: mechanics engineer. Code: `game/js/{rng,content,world,weather,bot}.js`. Contract: `docs/DESIGN.md` §2, §5.1–5.5.
-Tests: `node tests/unit/run.js` (36 tests, ≈ 60 s, ≈ 7 000 generated rounds + full sessions; `node tests/unit/run.js <name part>`
+Tests: `node tests/unit/run.js` (37 tests, ≈ 60 s, ≈ 7 000 generated rounds + 1 320 rounds played through the world API + full sessions; `node tests/unit/run.js <name part>`
 runs a subset; uses the real `game/js/pictures.js`, or `tests/unit/stub_pictures.js` when it is missing / `SP_STUB_PICTURES=1`).
 Sims (report-only, `tests/sim/`): `node tests/sim/hs_playtest.js [--n 100] [--ages 3,4] [--models typical,slow3,…] [--jobs 2]
 [--config '{…}'] [--tag x]` (→ `tests/sim/out/hs_<tag>.md`), `node tests/sim/determinism.js`, `node tests/sim/content_stats.js
@@ -22,12 +22,12 @@ Sims (report-only, `tests/sim/`): `node tests/sim/hs_playtest.js [--n 100] [--ag
 the next `newSession`), `newSession({lastTopics})`, `levels`, `startLevel(i)`, `update(dt)`, `drainEvents()`, `skipTalk()`,
 `resetNudges()` (after a pause), `talkAnswer(choiceId)` → bool, `hint()` → `{target:'shell'|'part', id}` | null (manual hint, e.g. a
 bubble tap), `prompt()` → `{promptKey, params, mode, step, follow?}` in enter / paint (after the right shell of a colour step:
-`p.tapPart`), else null. Fields: `layout, hudKeep, state, phase, level, topic, round, roundsPerLevel, step, stepInfo (the step
+matchDot: `{promptKey 'p.colors', params {color}}`), else null. Fields: `layout, hudKeep, state, phase, level, topic, round, roundsPerLevel, step, stepInfo (the step
 object), stars, levelStars, roundStars, misses, talk, talkAnswered, alpha, stateTime, phaseTime, tapMoveMin (default 64),
 interactive (round + paint + the step not finished), weather (= level % 4), picture, parts, st, shells, brush, pic, kiki,
-hintHand, pigeon, pot, splats, canvasGlow, gallery, pictures (count)`.
+hintHand, pigeon, pot, splats, blobs, canvasGlow, gallery, pictures (count)`.
 **Input (one active pointer; extra fingers are dropped upstream):** `pointerDown(x, y)` → `'pigeon'` | `'pot'` (they react on the
-press) | `'press'` | null; `pointerMove(x, y)`; `pointerUp(x, y)` → `'pick'` | `'wrong'` | `'paint'` | `'needPaint'` | `'notThis'` |
+press) | `'press'` | null; `pointerMove(x, y)`; `pointerUp(x, y)` → `'pick'` (pickTap only) | `'wrong'` | `'paint'` | `'needPaint'` (pickTap only) | `'notThis'` |
 `'already'` | `'pokeKiki'` | null. A **tap** = press + release within `tapTime` 1.0 s and < `tapMovePx` 64 px (max(64, tapMoveMin));
 it is handled at the PRESS point. A drag or a long press paints nothing; it emits `soft` (§8) and gives what is under the press
 point a tiny wobble (part 3 px, shell 4 px) — not a mistake, not a no-progress tap. While a step is interactive a press on a
@@ -37,9 +37,11 @@ part reaches the pigeon. `cancelDrag()` (touchcancel / pause) drops the press.
 **Test hooks (logical px):** `partTap(id)` → `{x, y}` safe point inside the part (authored safe point when a 12 px ring around it
 stays on the part, else the deepest sample point; cached per round), `shellHit(color)` → `{x, y, r}` (r = hit radius 76),
 `kikiHit()` → `{x, y (centre), w, h}`, `pigeonHit()` → `{x, y, r}` | null (only while it can be tapped: swimming, on screen, not
-under HUD / bubble), `potHit()` → `{x, y, r}` | null, `answer()` → `{shell: colour}` | `{part: id}` | null (what to tap next),
-`picToScreen(x, y)`, `screenToPic(X, Y)`. Static: `World.logicalSize(cssW, cssH)`, `World.computeLayout(W, H, ins, cfg, plan)`,
-`World.kickFor`, `World.safePoint`.
+under HUD / bubble), `potHit()` → `{x, y, r}` | null, `answer()` → `{part: id}` (matchDot / tapPart / count) | `{shell: colour}` (pickTap before the can)
+| null (what to tap next), `picToScreen(x, y)`, `screenToPic(X, Y)`. Static: `World.logicalSize(cssW, cssH)`,
+`World.computeLayout(W, H, ins, cfg, plan)`, `World.kickFor`, `World.safePoint`, `World.solveBlob(x0, y0, tx, ty, cfg)` → `{vx, vy, g, T}`,
+`World.ALIVE_KINDS` (drive hop fly float glow), `World.aliveKind(k)` (maps the sea names swim → drive, scuttle → hop, bob → fly, sail →
+glow; unknown → drive).
 
 ### States and phases
 `menu → intro (2.5 s) → round → roundDone (phase 'clear', 0.4 s) → … → talk → levelDone (1.8 s) → … → sessionDone`.
@@ -49,43 +51,52 @@ the chapter passed 75 s. Talk re-asks every 12 s (`talkAsk {n}`), the answer glo
 
 ## 3. Render contract (what render.js reads; everything else is internal)
 ```
-w.layout   W, H, ins, portrait, tall, groundY, frame (16), bubble {x,y,w,h}, hud {x,y,w,h}, keep[] (debug),
-           canvas {x, y, w, h, s}  — the INNER picture box (w = 600 s, h = 400 s); drawCanvasFrame(box) draws the shell frame
-                                     ≤ frame px OUTSIDE it
-           palette {y, slots[{x, y, r}], hitR, n}, kiki {x, y (FEET), h, w}, brush {x, y} (resting tip),
-           pot null | {x, y (bottom anchor), w, h}, fishY (pigeon lane)
+w.layout   W, H, ins, portrait, tall, groundY (sidewalk line), frame (16), bubble {x,y,w,h}, hud {x,y,w,h}, keep[] (debug),
+           canvas {x, y, w, h, s}  — the INNER picture box (w = 600 s, h = 400 s); drawCanvasFrame(box) draws the easel board
+                                     ≤ frame px OUTSIDE it (+ legs down to the sidewalk)
+           palette {y, slots[{x, y, r}], hitR, n} (paint cans: age-5+ shapes only), kiki {x, y (FEET), h, w}, brush {x, y}
+           (resting tip), pot null | {x, y (bottom anchor), w, h}, fishY (pigeon lane)
 w.picture  = round.pic (KC.Pictures.build result) — pass to PaintArt.drawPicture
-w.st       partId → { color (hex | null), t 0..1 (fill, eased), _pt, ox, oy (fill origin, picture px), glow 0..1, wob (px), _pwob,
-           sparkle 0..1, painted }   ← pass as `st` (lerp t / wob with alpha). Same objects as w.parts[].
+w.st       partId → { color (hex | null), t 0..1 (fill, eased), _pt, ox, oy (fill origin = where the blob landed, picture px),
+           glow 0..1, wob (px), _pwob, sparkle 0..1, painted,
+           dot (hex | null — matchDot paint dot; null once the fill is done), dotName (palette name | null),
+           dotPop 0..~1.1 (scale-in, easeOutBack), _pdotPop, dotJig (signed scale offset after a wrong tap: draw the dot at
+           r·dotPop·(1 + dotJig)), _pdotJig }   ← pass as `st` (lerp t / wob / dotPop / dotJig with alpha). Same objects as w.parts[].
 w.pic      { x, y, _px, _py (screen offset of the picture box from canvas x/y), rot, _prot (rad), sx, sy, _psx, _psy, wig, _pwig
-           (rad skew), alpha, _palpha } about the picture's BOTTOM-CENTRE:
+           (rad skew), alpha, _palpha, glow 0..1, _pglow (alive 'glow': windows / the whole picture brighten) } about the
+           picture's BOTTOM-CENTRE:
              translate(C.x + x + C.w/2, C.y + y + C.h) → rotate(rot) → transform(1, 0, −tan(wig), 1, 0, 0) → scale(sx, sy)
              → translate(−C.w/2, −C.h) → scale(C.s). Identity in paint / finish. Draw UNCLIPPED (it leaves the canvas in alive).
-w.shells[] { color (name), hex, x, y, r, pop 0..~1.1 (scale, easeOutBack), lift 0..~0.8 (× ≈ 18 px up; 0.35 while selected),
-           wob (px, horizontal), glow 0..1 (hint), dim 0..1 (finish / alive), selected, _ppop, _plift, _pwob }
-           → PaintArt.drawPaintShell(ctx, hex, r·pop, {lift, wob, glow, selected, dim})
+w.shells[] (paint cans, pickTap only) { color (name), hex, x, y, r, pop 0..~1.1, lift 0..~0.8 (× ≈ 18 px up), wob (px), glow 0..1,
+           dim 0..1, selected, _ppop, _plift, _pwob } → PaintArt.drawPaintShell(ctx, hex, r·pop, {lift, wob, glow, selected, dim})
 w.brush    { color (name | null), hex, x, y (bristle TIP), angle (rad, brush drawn tip at origin + handle UP; + = clockwise;
-           rest −0.5), dip 0..1 (bristle squash), state 'rest'|'fly'|'dip'|'dab', size 120, _px, _py, _pangle, _pdip }
-           → PaintArt.drawBrush(ctx, hex, size, angle, {drip: dip}). In 'rest' render may snap the tip to Kiki's hand point
-           (docs/art/kiki_hand.json) — layout.brush is the fallback.
-w.splats[] { x, y, color, hex, r, t 0..1 }  → PaintArt.drawSplash(ctx, hex, r, t) at (x, y)
+           rest −0.5), dip 0..1, state 'rest'|'flick'|'fly'|'dip'|'dab', size 120, _px, _py, _pangle, _pdip }
+           → PaintArt.drawBrush(ctx, hex, size, angle, {drip: dip}). 'flick' (0.12 s) = the whip that throws a blob: the tip moves
+           ≤ 18 px toward the target and the handle swings ≤ 0.7 rad. In 'rest' AND 'flick' render may anchor the tip at Kiki's
+           hand point (docs/art/kiki_hand.json) + (B.x − layout.brush.x, B.y − layout.brush.y) — layout.brush is the fallback.
+w.blobs[]  { x, y, _px, _py (screen, centre), vx, vy (px/s), color (name), hex, r 17, t, T (s), tx, ty (landing = the tap point),
+           g, angle (rad, along the velocity), stretch 1..1.6 } → PaintArt.drawBlob(ctx, hex, r, stretch, angle) at the lerped
+           position; ≤ 8 at once. Blobs start at the world's brush tip (B.x, B.y).
+w.splats[] { x, y, color, hex, r, t 0..1 }  → PaintArt.drawSplash(ctx, hex, r, t) at (x, y) (created when a blob lands)
 w.canvasGlow 0..1 (finish + the first 0.6 s of alive) → drawCanvasFrame opt.glow
 w.hintHand null | { x, y (fingertip now), x0, y0 (target), t 0..1 (1.2 s cycle), press 0..1, alpha, target 'shell'|'part', id }
-           → PaintArt.drawGhostHand(ctx, size, press)
 w.kiki     { x, y (feet), h, mood idle|talk|happy|cheer|think|oops|wave|paint|point, moodT, blink (bool), look −1..1 }
-w.pigeon    null | { x, y, _px, _py (centre), dir ±1 (+1 = swims / faces right), state 'swim'|'happy', t, wig, _pwig (rad tail
-           wag), size (120 px wide; pigeon.svg 160×120 → height 0.75 size) }
-w.pot     null | { x, y (bottom-centre), w 112, h 98, open 0..1.15 (lid spring; > 0.5 → pot_open.svg + flower), _popen, glow, taps }
+w.pigeon   null | { x, y, _px, _py (centre), dir ±1 (+1 = flies / faces right), state 'fly'|'happy', t, flap −1..1 (wing beat,
+           +1 = wings up; 3.2 Hz flying, 7 Hz happy), _pflap, rot, _prot (rad: translate → rotate(rot) → scale(dir, 1); a full
+           −dir·2π turn during the loop), loop 0..1 | −1, wig, _pwig (rad tail flick), size (120 px wide; pigeon.svg 160×120 →
+           height 0.75 size); state 'happy' → pigeon_happy.svg }
+w.pot      null | { x, y (bottom-centre on the sidewalk), w 112, h 98, open 0..1.15 (flower spring; > 0.5 → pot_open.svg; the
+           bloom scale = open), _popen, glow, taps }
 w.talk     { topic, promptKey, params, show: thing | null, choices [{id, thing, value}], answer, answerId, glowAnswer }
 ```
-`KC.Weather` (§9) gives `ambient` + `particles[]`.
+`KC.Weather` (§9) gives `ambient` + `particles[]` + `stars[]`.
 
 ## 4. Layout (`setViewport` → `w.layout`; recomputed per round: palette size n, pot)
 | field | landscape | portrait |
 |---|---|---|
 | groundY | H − ins.bottom − 18 | H − ins.bottom − 30 |
 | bubble | (ins.left+24, ins.top+18), w = min(560, W − ins.right − 200 − x), h 122 | (ins.left+24, ins.top+110), full width − 48, h 124 |
-| palette row | centre y = groundY − 8 − 58; centred on the canvas, x ≥ Kiki's right + 12; gap 24…40; a flower round keeps the pot room on the right (slides the Kiki + canvas group left when needed) | centre y = groundY − 14 − 58; right of Kiki; same gaps |
+| palette row | centre y = groundY − 8 − 58; centred on the canvas, x ≥ Kiki's right + 12; gap 24…40; a pot round keeps the pot room on the right (slides the Kiki + canvas group left when needed) | centre y = groundY − 14 − 58; right of Kiki; same gaps |
 | palette column (landscape, `landColumn`) | used when its canvas scale beats the row's by ≥ 2 % (`columnMinGain`): shells stacked at x = middle of (canvas frame right … right safe edge) (≥ frame + 24 + r, ≤ safe right − 24 − r), centred on the canvas centre y inside [HUD bottom + 8, groundY − 8], gap 24…40, planned for max(n, 4) shells; the pot stands on the sand under the column when it fits, else left of Kiki (the canvas gives up 126 px of width); the canvas: top as the row, bottom = groundY − 16 − 16 | – |
 | Kiki | h 250, w 0.72 h, feet (group-left + w/2, groundY − 6): the group Kiki + 8 + frame + canvas is centred between the side margins (24) | h ≤ 210 (206 with the 4-shell plan; min 170), at the left edge (14) beside the palette |
 | canvas (inner) | s = min((paletteTop − 16 − 16 − top)/400, width/600, 1.25), top = bubble bottom + 16 + 16 | s = min(…, (W − 40 − 32)/600 ≈ 1.08), bottom = min(palette top − 20, Kiki top − 10) − 16 (anchored low: the water band above it is the pigeon's lane) |
@@ -103,152 +114,169 @@ the pigeon. 5 shells (unused) only fit portrait by overlapping Kiki's corner.
 
 ## 5. Motion (all integrated per 1/120 s sub-step)
 - **Picture enter (1.1 s):** y offset from 0.6 H, damped spring ω 8, ζ 0.6 (≈ 2 px left at 1.1 s → snapped to 0), sway
-  0.07 rad · sin(2π·0.9 t)·(1 − u)², alpha in 0.25 s; `bubbles` at the start. Shells pop in from 0.35 s, 0.1 s apart, easeOutBack
-  0.35 s (`shellPop` each).
-- **Brush:** flies on an arc (smoothstep along the line + apex 34 + 0.06·d px), T = clamp(0.16 + d/3500, 0.16, 0.3) s; the handle
-  tilts against the velocity. At a shell: `dip` 0.24 s (14 px into the paint, colour loaded at mid-dip, event `dip`); at a part: `dab`
-  0.16 s (7 px) — the fill starts and `paint` fires on contact; holds 0.12 s, flies back to Kiki (rest: breathing bob 2.5 px,
-  0.45 Hz). A new tap while the brush is busy fires the pending contact at once and re-routes (fast tappers never lose a paint).
-- **Fill:** t = easeOutCubic(u), u over `fillTime` 0.7 s (finish sweep 0.5 s) from the tap point; `filled` at t = 1 + sparkle 1 → 0
-  in 0.8 s. A right dab kicks the part wobble 2.5 px.
-- **Wobbles:** part `wob` — damped spring ω 30, ζ 0.2, a wrong tap kicks a 6 px first peak (sign random); shell `wob` ω 26, ζ 0.18,
-  8 px; shell `lift` spring ω 14, ζ 0.45 → 0.35 while it is the loaded colour, a pick kicks a 0.8 peak (0.25 for "again").
-- **Finish:** every still-white part (sorted by cx, left → right) starts its `def` fill 0.12 s after the previous (`sweep` each);
-  the brush follows the sweep (follow-spring, dabbing); duration max(1.2, (n − 1)·0.12 + 0.5 + 0.25) s, until every fill is done.
-- **Alive (2.4 s: motion 2.0 s, then the empty canvas for a beat; distances: off the right edge / above the top):**
-  swim — anticipation (−16 px pull-back in 0.25 s), tail beat skew 0.11 rad at 2.8 Hz with ±2.5 % squash, constant thrust
-  x = ½·a·t² (exits at ≈ 1.8 s), 7 px bob, nose up 0.04 rad, `bubbles` every 0.22 s; scuttle — crouch (sy 0.9) 0.18 s, then
-  sideways parabolic hops every 0.26 s (30 px high, 72 % air time) with a landing squash sy 0.88 / sx 1.09 and a ±0.05 rad tilt,
-  `hop {n}` per hop; sail — rocking 0.075 rad at 0.9 Hz about the keel + 5 px bob, glide x ∝ t^2.2; bob — a 14 px buoyant dip,
-  then it drifts off up-right, accelerating (x = dx·k, y = −rise·k, k ∝ t²) with a 1.6 Hz pulse (±6 % sy), 0.04 rad sway and a
-  0.05 rad lean; float — x = dx·u^1.6 + a 36 px sway (fading), y = −rise·u^1.6, 0.07 rad sway at 0.55 Hz, bubbles. Both leave
-  over the RIGHT edge (dx = W − canvas.x + 80); rise = clamp(canvas top − frame − bubble bottom + ¼ canvas h, 60, 0.35 dy), so
-  the picture rises at most a quarter of its height above the bubble's bottom while it slides away (visual P2-1).
-- **Pigeon:** crosses at 150 px/s (≈ 8–10 s across), bob 10 px at 0.7 Hz, tail wag 0.2 rad; tapped → 'happy', 420 px/s and rises
-  60 px; comes back once (5 s later) when nobody tapped it. **Pot:** lid spring ω 9, ζ 0.45 (overshoot ≈ 1.1), open 2.2 s per tap,
-  idle glow pulse 0.35 ± 0.25.
+  0.07 rad · sin(2π·0.9 t)·(1 − u)², alpha in 0.25 s. **Paint dots** pop in left → right from 0.3 s, 0.1 s apart, easeOutBack
+  0.35 s (`dotPop` each; ≤ 4 dots → all in by 0.95 s; any left are popped when paint starts). Paint cans (pickTap) pop the same way
+  from 0.35 s (`shellPop`).
+- **Paint flight (every right tap, DESIGN §5.2):** the brush flicks (state 'flick', 0.12 s: a sin pulse pushes the tip 18 px toward
+  the target and swings the handle 0.7 rad) and a blob leaves the brush tip at once. Ballistic: `World.solveBlob` takes T = 0.32 s and
+  g = 2600 px/s²; when the apex would be < 60 px above the HIGHER end it first stretches T (≤ 0.45 s), then raises g (×1.04 steps) —
+  so a level throw is a real-gravity 0.43 s lob and a 370 px upward throw a 0.45 s flick (g ≈ 8 000) that hangs at its apex and drops
+  60 px onto the part. Position is analytic (x = x0 + vx t, y = y0 + vy t + ½ g t²), so it lands EXACTLY on the tap point at t = T
+  (tested for 3 000 random geometries + every viewport). Landing: `splat` + `paint` events, a splash (34 px), the part wobble kick
+  (2.5 px) and the fill starts from the landing point. Fast taps: one blob per tap (≤ 8, the oldest lands early); a resize, the
+  finish or a new round lands every blob in flight at once (their paint still counts).
+- **Brush (pickTap cans + the finish sweep):** flies on an arc (smoothstep along the line + apex 34 + 0.06·d px), T = clamp(0.16 +
+  d/3500, 0.16, 0.3) s; at a can: `dip` 0.24 s (14 px, colour loaded at mid-dip, event `dip`), then back to Kiki (rest: breathing
+  bob 2.5 px, 0.45 Hz). A part tap while the brush is still at the can throws the blob from where the brush is.
+- **Fill:** t = easeOutCubic(u), u over `fillTime` 0.7 s (finish sweep 0.5 s) from the landing point; `filled` at t = 1 + sparkle
+  1 → 0 in 0.8 s; the part's paint dot is cleared then (paint_art fades it while t < 0.5).
+- **Wobbles:** part `wob` — damped spring ω 30, ζ 0.2, a wrong tap kicks a 6 px first peak (sign random); dot `dotJig` ω 24, ζ 0.16,
+  a wrong tap on that dot kicks a 0.22 first peak (≈ 0.5 s to settle); can `wob` ω 26, ζ 0.18, 8 px; can `lift` ω 14, ζ 0.45.
+- **Finish:** every still-white part (sorted by cx, left → right) starts its fill 0.12 s after the previous (`sweep` each): a dotted
+  part that was not asked gets its DOT colour, an undotted part its template `def`; the brush follows the sweep (follow-spring,
+  dabbing); duration max(1.2, (n − 1)·0.12 + 0.5 + 0.25) s, until every fill is done.
+- **Alive (2.4 s: motion 2.0 s, then the empty easel for a beat):**
+  **drive** — squat on the springs 0.3 s (sy 0.93, sx 1.045, a 12 px pull-back), then x = ½·a·t² off the right edge (exits ≈ 1.85 s),
+  wheel bounce 3.5 px·|sin(2π·2.6 t)|, a launch lean (rot −0.03, skew −0.05, decaying e^−4t) and the springs settling (±2.5 % at 5 Hz);
+  3 `puff` events 0.05 / 0.25 / 0.45 s after the launch at the back bumper;
+  **hop** — crouch 0.2 s (sy 0.9), then 3 sideways parabolic hops (period 0.6 s, 78 % air, step dx/2.6) with a stretch in the air
+  (sy +6 %), a ±0.06 rad tilt and a landing squash sy 0.88 / sx 1.09; `hop {n: 1..3}` at each take-off; in tight space under the
+  bubble / HUD the hop height (60 px), tilt and stretch shrink together (≥ 25 %);
+  **fly** — crouch 0.18 s, then x = dx·k, y = −rise·k, k ∝ t^1.8 (up-right), wing beats 3.5 Hz: sy ±5 % and a 6 px lift per beat
+  (smaller in tight space), nose up 0.05 rad;
+  **float** — x = dx·u^1.6 + a 36 px sway (fading), y = −rise·u^1.6, 0.05 rad sway at 0.55 Hz;
+  **glow** — `pic.glow` 0 → 1 in 0.5 s (smoothstep; `sparkles {x,y,w,h,n}` at 0.18 s), a happy squash-stretch bounce 0.45–1.1 s (sy ±9 %,
+  1.5 cycles, decaying), then it slides off LEFT like a page (x = −(C.x + C.w + 80)·k², skew 0.12, sx −12 %).
+  **Keep-out (visual P2-1 → DESIGN §5.2):** fly / float / hop never go behind the bubble or the HUD: rise = (canvas top − the lowest
+  keep box bottom in the top half − 6 px) − the sway / pulse allowance (C.w/2·sin 0.06 + 0.06·C.h), ≤ 0.35·(C.y + C.h + 80); every
+  sub-step the transformed picture's highest corner is clamped ≥ 6 px below every keep box it overlaps horizontally (tested on 6
+  viewports). On phone landscape (canvas right under the bubble) that leaves ≈ 0 rise: those pictures drift off to the right.
+- **Pigeon:** crosses the sky lane at 150 px/s (≈ 8–10 s), flapping 3.2 Hz (each down-stroke lifts the body 3 px), bob 10 px at
+  0.7 Hz, a 0.05 rad roll; tapped → 'happy' (coo): a loop-the-loop in 0.8 s (radius 55 px, kept ≥ 20 px below the bubble / HUD, min
+  24; drifting forward 90 px/s; θ eased, rot = −dir·θ so the body follows the tangent; wings 7 Hz), then it zooms off at 420 px/s
+  rising 60 px; comes back once (5 s later) when nobody tapped it. **Pot:** flower spring ω 9, ζ 0.45 (overshoot ≈ 1.1 = the pop),
+  open 2.2 s per tap, idle glow pulse 0.35 ± 0.25.
 - **Kiki:** moods with timers (happy 0.9, cheer 1.6, oops 0.8, think 1.4, talk 1.0, wave 1.4, paint 0.7, point 1.2 / hint 3 s);
-  blink 0.13 s every 2.2–5 s; `look` follows hint hand > pigeon > flying brush > canvas centre (rate 6/s).
+  blink 0.13 s every 2.2–5 s; `look` follows hint hand > pigeon > the blob's landing point > the flying brush > canvas centre (rate 6/s).
 
 ## 6. `KC.CONFIG` (tuned values)
 | group | key = value | why |
 |---|---|---|
 | flow | `roundsPerLevel 4`, `chapterTimeLimit 75`, `chapterMinRounds 3`, `introTime 2.5`, `clearTime 0.4`, `levelDoneTime 1.8`, `talkAfterAnswer 1.6`, `talkAskTime 12`, `talkGlowAfterAsks 2`, `talkMaxAsks 3`, `talkGiveUp 12` | skill rules; give-up = no hung sessions |
-| short rounds | `shortBudget [∞, 34, 54, 70]` | a round starting later than this many s into the chapter is "short": 1 step at ages ≤ 4, ≤ 2 from 5 (slow3 age-3 chapter 116 → 103 s, session 7.8 → 7.0 min; typical unchanged ±1 s) |
-| layout | `frame 16`, `canvasGapTop 16`, `canvasGapBottom 20` (landscape 16), `shellR 58`, `shellHitPad 18`, `shellGap 24…40`, `shellDrop 14` (landscape 8), `shellsPlan 4`, `kikiHLand 250`, `kikiHPort 210 (min 170)`, `kikiWFrac 0.72`, `potW 112`, `potH 98`, `potR 66` | DESIGN §2; landscape gaps trimmed so the canvas stays ≥ 0.85 s on phones |
-| touch | `hitPad 14` (picture px), `tapTime 1.0` (was 0.6), `tapMovePx 64` (was 40), `kikiPad 10`, `softWob 3`, `softShellWob 4` | playtest P2-1 (re-sim D): nothing here is a drag, so a loose tap only helps (dragger −2…−3 s per chapter, max no-progress gap 51 → 30 s); a too-long press / drag still gets a soft answer (`soft`) |
-| layout (landscape) | `landColumn true`, `columnMinGain 1.02`, `fishLaneBandLand 120`, `fishLaneBandPort 150` | visual P2-2: phone landscape canvas +33 % |
-| brush | `brushFlyMin 0.16`, `brushFlyMax 0.3`, `brushFlyPerPx 1/3500`, `brushArc 34`, `brushArcPerPx 0.06`, `dipTime 0.24`, `dipDepth 14`, `dabTime 0.16`, `dabDepth 7`, `brushRestDelay 0.12`, `brushSize 120` | DESIGN: 0.18 s arc |
-| paint | `fillTime 0.7`, `sweepFill 0.5`, `sparkleTime 0.8`, `splatTime 0.45`, `partOmega 30`, `partZeta 0.2`, `partWob 6`, `paintWob 2.5`, `pickGlow 0.55` | |
-| shells | `shellPopTime 0.35`, `shellStagger 0.1`, `shellDelay 0.35`, `shellLiftOmega 14`, `shellLiftZeta 0.45`, `shellSel 0.35`, `shellWobOmega 26`, `shellWobZeta 0.18`, `shellWob 8`, `shellOutTime 0.28` | |
-| phases | `enterTime 1.1`, `enterFrom 0.6`, `enterOmega 8`, `enterZeta 0.6`, `enterSway 0.07`, `askGap 0.5`, `sweepGap 0.12`, `finishMin 1.2`, `finishTail 0.25`, `aliveTime 2.4`, `aliveMove 2.0`, `aliveBubbleGap 0.22` | DESIGN §5.2 |
-| help | `hintAfterMisses 2` (taps without progress in a step: wrong / needPaint / notThis / empty canvas / empty sand + water), `hintTime 3`, `hintCooldown 6`, `hintCycle 1.2`, `idleTime 12`, `idleBackoff 1.5`, `idleMax 30`, `idleHintFrom 2`, `assistAfter 6` (ages ≤ `assistMaxAge 4`), `assistAfterOld 5` (was 7) | playtest: a random tapper got stuck in 11–22 % of sessions (taps reset idle, random taps rarely land) → only real taps reset idle, 2 non-progress taps hint, 6 / 5 → the next tap (canvas, shell, sand or water) does the right thing (`assist`): 0 stuck. 7 → 5 (P1-2): tapper age 5 session 9.6 → 7.4 min, rounds > 120 s 31 → 0. Sand / water taps count (P1-3): a child who never touches the picture now finishes |
-| surprises | `surpriseRounds [1, 2]`, `surpriseTypes ['pigeon', 'flower']` (rotating per chapter from a random start), `pigeonAt 2.5` s into paint, `pigeonSpeed 150`, `pigeonHappySpeed 420`, `pigeonPasses 2`, `pigeonGapTime 5`, `pigeonR 64`, `potOpenTime 2.2` | never the warm-up; round 3 can be cut by the time limit |
+| short rounds | `shortBudget [∞, 34, 54, 70]` | a round starting later than this many s into the chapter is "short": 1 step at ages ≤ 4, ≤ 2 from 5 |
+| layout | `frame 16`, `canvasGapTop 16`, `canvasGapBottom 20` (landscape 16), `shellR 58`, `shellHitPad 18`, `shellGap 24…40`, `shellDrop 14` (landscape 8), `shellsPlan 4`, `kikiHLand 250`, `kikiHPort 210 (min 170)`, `kikiWFrac 0.72`, `potW 112`, `potH 98`, `potR 66` | DESIGN §2 (unchanged from Nini) |
+| touch | `hitPad 14` (picture px), `tapTime 1.0`, `tapMovePx 64`, `kikiPad 10`, `softWob 3`, `softShellWob 4` | loose taps only help; a long press / drag gets a soft answer |
+| layout (landscape) | `landColumn true`, `columnMinGain 1.02`, `fishLaneBandLand 120`, `fishLaneBandPort 150` | phone landscape canvas +33 % |
+| brush | `brushFlyMin 0.16`, `brushFlyMax 0.3`, `brushFlyPerPx 1/3500`, `brushArc 34`, `brushArcPerPx 0.06`, `dipTime 0.24`, `dipDepth 14`, `dabTime 0.16`, `dabDepth 7`, `brushRestDelay 0.12`, `brushSize 120`, `brushBob 2.5`, **`flickTime 0.12`, `flickWhip 0.7`, `flickReach 18`** | DESIGN §5.2 flick |
+| blob | **`blobG 2600`, `blobTime 0.32`, `blobTimeMax 0.45`, `blobApex 60`, `blobR 17`, `blobMax 8`** | lands exactly on the tap point; apex ≥ 60 px above the higher end (T stretched, then g raised); tap → splat 0.32–0.45 s |
+| dots | **`dotDelay 0.3`, `dotStagger 0.1`, `dotPopTime 0.35`, `dotJig 0.22`, `dotJigOmega 24`, `dotJigZeta 0.16`** | all dots in before the first ask (enter 1.1 s) |
+| paint | `fillTime 0.7`, `sweepFill 0.5`, `sparkleTime 0.8`, `splatTime 0.45`, `partOmega 30`, `partZeta 0.2`, `partWob 6`, `paintWob 2.5` | |
+| cans (pickTap) | `shellPopTime 0.35`, `shellStagger 0.1`, `shellDelay 0.35`, `shellLiftOmega 14`, `shellLiftZeta 0.45`, `shellSel 0.35`, `shellWobOmega 26`, `shellWobZeta 0.18`, `shellWob 8`, `shellOutTime 0.28` | |
+| phases | `enterTime 1.1`, `enterFrom 0.6`, `enterOmega 8`, `enterZeta 0.6`, `enterSway 0.07`, `askGap 0.5`, `sweepGap 0.12`, `finishMin 1.2`, `finishTail 0.25`, `aliveTime 2.4`, `aliveMove 2.0`, **`aliveKeepGap 6`, `drivePuffs [0.05, 0.25, 0.45]`, `hopCount 3`, `hopH 60`, `glowIn 0.5`** | DESIGN §5.2 |
+| help | `hintAfterMisses 2`, `hintTime 3`, `hintCooldown 6`, `hintCycle 1.2`, `idleTime 12`, `idleBackoff 1.5`, `idleMax 30`, `idleHintFrom 2`, `assistAfter 6` (ages ≤ `assistMaxAge 4`), `assistAfterOld 5` | random tappers never get stuck (assist); a wrong dot counts as a no-progress tap, so a child tapping the same wrong dot is guided after 6 |
+| surprises | `surpriseRounds [1, 2]`, **`surpriseTypes ['pigeon', 'pot']`** (rotating per chapter from a random start), `pigeonAt 2.5` s into paint, `pigeonSpeed 150`, `pigeonHappySpeed 420`, `pigeonPasses 2`, `pigeonGapTime 5`, `pigeonW 120`, `pigeonR 64`, `pigeonBob 10`, **`pigeonFlapHz 3.2`, `pigeonHappyFlapHz 7`, `pigeonLoopTime 0.8`, `pigeonLoopR 55`, `pigeonLoopDrift 90`**, `potOpenOmega 9`, `potOpenZeta 0.45`, `potOpenTime 2.2` | never the warm-up |
 
 ## 7. Content (`KC.Content`, DESIGN §5.1)
-- `makeRound(topic, {age, lang, rng, roundIndex, surprise, prevPics, short})` → `{topic, age, lang, roundIndex, surprise, templateId,
-  kind, pic, palette, steps[{mode, targets, color, need?, promptKey, params, nameKind, nameValue, role}], short, key, seed}`.
-  Template capacities are probed once (`capOf`: exact slot counts the template supports); consecutive rounds never repeat a
-  template. The world passes `prevPics` = every template of the session (oldest first) and `level`: `templatesFor` keeps the
-  unused templates of the pool, else the least-recently-used half (never the one just played when the pool has ≥ 2). Up to 60
+- `makeRound(topic, {age, lang, rng, roundIndex, surprise, prevPics, short, level})` → `{topic, age, lang, roundIndex, surprise
+  (null | 'pigeon' | 'pot'), templateId, kind, pic, palette, dots, steps[{mode, targets, color, need?, promptKey, params, nameKind,
+  nameValue, role, part?}], short, key, seed}`. Template capacities are probed once (`capOf`); consecutive rounds never repeat a
+  template; the world passes `prevPics` = every template of the session (unused first, else the least-recently-used half). Up to 60
   attempts, each `validate`d (the last 20 without `prevPics`).
-- **Easiest first** (`level` 0 = the session's first chapter): ≤ 2 steps per round up to age 5; rounds 0–1 show 2 shells at ages
-  ≤ 4 and 3 shells at age 5 (colours, age-5 pickTap shapes). `validate` checks both (`paletteSize(topic, age, ri, level)`).
-- Steps: warm-up 1; later 2–3 (age 3: 2; short: 1 / 2; first chapter ≤ 2 up to age 5); step colours distinct. Palettes: colours 2 / 3 / 4 (ages 3 / 4 / 5+),
-  shapes at 5+ 4; others none (brush preloaded). Below age 5 palette ∪ step colours never hold blue+purple, red+green,
-  yellow+orange, green+orange or pink (the safe sets have ≤ 3 colours, so age-4 palettes are 3).
-- Modes: `colors` pickColor (parts template, the target glows); `shapes` 2 / 3 shapes tapPart (ages 3 / 4; circle square triangle
-  star heart), 4 shapes pickTap from 5 (all 8); `size` the same animal big + small (2 steps: both); `animals` 2 / 3 / 4 animals;
-  `count` N: r0 1–2, r1 2–3, later 3–5 (≤ 4) / 4–10 (5) / 5–10 (6–7: the templates hold 12 spots, N + 2 spares) with
-  N + 2 spots (N + 3 when N ≤ 3); `letters` 3–4 capitals; `lower` small letters (no i / l), prompt {letter: capital, small};
-  `initial` animals with distinct initials in that language (EN fish F crab C octopus O starfish S jellyfish J seahorse S whale W
-  dolphin D; VI cá/cua/cá ngựa/cá voi/cá heo C, bạch tuộc B, sao biển/sứa S → VI rounds have 3 animals, one per initial);
-  `add` sums 2–10 (age 7: –20; r0 ≤ 6), `sub` results 0–9 (r0 ≤ 5, a ≤ 10), labels = the results + near distractors; `oddeven`
-  3 (r0) / 4–5 numbers, mode count: need = the labels of that parity (≥ 1 wrong label).
-- Pictures: 12 parts, 4 shapes, 5 count, 4 scene (reef, kelp, rocks, lagoon), 4 labels (fish_bubbles, buoy_balloons, whale_spout,
-  jelly_lanterns) templates. A scene's `alive` follows its animals (majority: crab → scuttle, jellyfish / seahorse → float,
-  octopus / starfish → bob, others swim; ties keep the template default — rocks: scuttle, else swim).
-- `validate(round)`: every target exists, has the step's role, is unique by name among its role (size: by size), painted at most
-  once; count needs ≤ targets and the spot rule; oddeven targets = exactly that parity; initials distinct; arithmetic right;
-  palette sizes / membership; colour-blind rule; distinct shapes / animals / labels; KC.Pictures.validate (cached per build).
-- `makeTalk` → `{promptKey 'talk.<topic>', params, show, choices [{id, thing, value}], answer (= answerId)}`; things use the
-  PaintArt.drawIcon kinds. colours "Which one is {color}?" (blobs) · shapes / animals / letters "Where is …" · size {size, animal}
-  ('size' things) · count {n, spot:'bubble'} show dots · lower {letter, small} show the capital · initial {animal, letter} show the
-  animal · add / sub {a, b} · oddeven {parity}: exactly one choice of that parity. 2 choices at age 3 (size: 2), else 3.
-- `topicsFor`: the first session = `KC.AGE_TOPICS`; later the pool topic left out last time opens, then 3 of the other 4 in
-  difficulty order (`KC.AGE_POOLS`: 3 colors shapes size animals count · 4 colors size shapes count animals · 5 colors shapes count
-  letters animals · 6 letters lower initial add count · 7 count initial add sub oddeven).
+- **colours = `matchDot`** (parts templates): `palette null`; `dots {partId: colour}` — every paintable part gets a dot, as many as
+  there are colours (2 at age 3, 3 at age 4, 4 from age 5; the first chapter's rounds 0–1: 2 at ages ≤ 4); extra parts get no dot
+  (finish sweep: `def`). Dot colours all different; below age 5 never blue+purple, red+green, yellow+orange, green+orange or pink.
+  Steps: warm-up 1, else 2–3 (age 3 ≤ 2, first chapter ≤ 2 up to age 5, short: 1 / 2), each on a different dotted part: `mode
+  'matchDot'`, `targets [part]`, `color` = its dot, `promptKey 'p.colors'`, `params {color}`, `nameKind 'color'`, `nameValue` = the
+  colour, `role 'part'`, `part` = the part's name (say.paint uses the `paint` event's nameValue). Dotted parts not asked → their dot
+  colour in the sweep. Part names need not be unique (the dot names the target).
+- **Easiest first** (`level` 0): ≤ 2 steps per round up to age 5; rounds 0–1 show 2 dots at ages ≤ 4 and 3 paint cans in age-5
+  shapes (pickTap). `validate` checks both (`paletteSize(topic, age, ri, level)`).
+- Other modes: `shapes` 2 / 3 shapes tapPart (ages 3 / 4; brush preloaded), 4 shapes pickTap with 4 paint cans from 5 (all 8);
+  `size` the same animal big + small; `animals` 2 / 3 / 4 city animals, `p.animals {animal, color}` (i18n gives the clue: "Who says
+  meow?"); `count` N: r0 1–2, r1 2–3, later 3–5 (≤ 4) / 4–10 (5) / 5–12 (6–7) with N + 2 spots (N + 3 when N ≤ 3), `p.count {n, color,
+  spot}` (spot = the template's `spotName`: balloon / flower / apple / bun); `letters`, `lower` (no i / l), `add`, `sub`, `oddeven` as Nini's.
+  `initial`: `KC.ANIMAL_WORDS` — EN cat C, dog D, duck D, bird B, mouse M, rabbit R, squirrel S, frog F; VI mèo M, chó / chim / chuột C,
+  vịt V, thỏ T, sóc S, ếch E (distinct initials per round; the sea words stay as a fallback for an older pictures.js).
+- City animals come from `KC.CITY_ANIMALS` (pictures.js; content falls back to cat dog bird duck mouse rabbit squirrel frog). A scene's
+  `alive` follows its animals (pictures.js); the world maps any sea name onto the city kinds (`World.aliveKind`).
+- `validate(round)` = completable + every rule: targets exist / role / unique (not for matchDot) / painted once; matchDot: no palette,
+  dots = min(colours, parts) on role-'part' parts, distinct colours, each step's target dot = its colour; count / oddeven / initials /
+  arithmetic / palette sizes / colour-blind rule / distinct names; KC.Pictures.validate (cached per build).
+- `makeTalk`, `topicsFor`, `KC.AGE_TOPICS`, `KC.AGE_POOLS`: unchanged from Nini (talk colours: "Which one is {color}?" with blobs).
 
 ## 8. Events (with `x, y` where an effect can be placed)
 `session {levels}` · `level {level, topic, weather}` · `round {round, topic, surprise, picId, templateId, alive, palette, steps,
-mode, short}` · `bubbles {x, y, n}` · `flower {x, y}` (pot on the sand this round) · `shellPop {color, x, y}` ·
-`ask {promptKey, params, mode, step, steps, first, follow?, round, color, nameKind, nameValue, need?, x?, y?}` (follow = the
-`p.tapPart` line after the right shell) · `pick {color, x, y, again?}` · `whoosh {to:'shell'|'part'|'rest', x, y}` (brush flies) ·
-`dip {color, x, y}` · `wrong {kind:'color', color, got:{nameKind:'color', nameValue}, want:{…}, streak, misses, x, y}` |
-`{kind:'part', partId, got:{nameKind, nameValue, size?}, want:{nameKind, nameValue, partId}, streak, misses, x, y}` ·
-`needPaint {color, partId, x, y}` · `notThis {kind:'part', partId, nameKind, nameValue, want, x, y}` | `{kind:'shell', color, want}`
-(another shell after the right one) · `already {partId, nameKind, nameValue, x, y}` · `paint {partId, color, hex, role, nameKind,
-nameValue, size?, step, count?:{i, n}, x, y}` (on brush contact) · `filled {partId, color, hex, sweep, x, y}` · `stepDone {step,
-steps, last}` · `hint {target:'shell'|'part', id, color, want, x, y, idle?}` · `assist {target, id, x, y}` · `idle {n, promptKey,
-params, mode, step, follow}` · `pokeKiki {promptKey, params, mode, step, follow, x, y}` · `pigeon {x, y, dir}` · `pigeonTap {x, y,
-dir}` · `flowerTap {x, y, taps}` · `soft {kind:'hold'|'drag', target:'shell'|'part'|null, color?, partId?, x, y}` (a press that
-was not a tap — held > 1 s or moved ≥ 64 px; at the press point; the thing under it wobbles a little; main.js may play the soft
-sound, no voice line) · `finish {n}` · `sweep {partId, hex, i, n, x, y}` · `alive {kind, x, y}` · `hop {n, x, y}`
-(scuttle) · `roundDone {round, stars, misses}` · `talk {talk}` · `talkAsk {talk, n, glowAnswer}` · `talkResult {correct, choiceId,
-answerId, auto}` · `levelDone {level, stars}` · `sessionDone {stars, pictures, gallery[{picId, templateId, alive, fills{partId:
-hex}, stars}]}`. Stars 3 / 2 / 1 per picture for 0 / 1 / ≥ 2 `wrong` (needPaint / notThis / already never count); Talk +1.
+mode, short}` · **`pot {x, y}`** (the flower pot stands on the sidewalk this round) · **`dotPop {partId, color, hex, x, y}`** (a paint
+dot pops in — "plip") · `shellPop {color, x, y}` (pickTap cans) · `ask {promptKey, params, mode, step, steps, first, round, color,
+nameKind, nameValue, need?}` · `pick {color, x, y, again?}` + `whoosh {to:'shell'|'rest', x, y}` + `dip {color, x, y}` (pickTap only) ·
+**`flick {color, x, y (brush tip), tx, ty (landing), T}`** (a right tap: brush "fwip" + blob whoosh; the blob lands T s later) ·
+**`splat {partId, color, hex, x, y}`** (the blob lands: squash ring + `Weather.addSplash` droplets + wet splat sound) ·
+`paint {partId, color, hex, role, nameKind, nameValue, size?, step, count?:{i, n}, x, y}` (right after `splat`, same sub-step) ·
+`wrong {kind:'dot', partId, got:{nameKind:'color', nameValue (its dot colour), part (its part name)}, want:{nameKind:'color',
+nameValue, partId}, streak, misses, x, y}` (matchDot) | `{kind:'color', color, got, want, …}` (pickTap can) | `{kind:'part', partId,
+got:{nameKind, nameValue, size?}, want:{nameKind, nameValue, partId}, …}` · `needPaint {color, partId, x, y}` (pickTap) · `notThis
+{kind:'part', partId, nameKind, nameValue, want, x, y}` (matchDot: an undotted part) | `{kind:'shell', color, want}` · `already {partId,
+nameKind, nameValue, x, y}` · `filled {partId, color, hex, sweep, x, y}` · `stepDone {step, steps, last}` · `hint {target, id, color, want,
+x, y, idle?}` · `assist {target, id, x, y}` · `idle {n, promptKey, params, mode, step, follow}` · `pokeKiki {promptKey, params, mode, step,
+follow, x, y}` · `pigeon {x, y, dir}` · `pigeonTap {x, y, dir}` (coo; main adds `Weather.addFeather(x, y)`) · `flowerTap {x, y, taps}` ·
+`soft {kind:'hold'|'drag', target:'shell'|'part'|null, color?, partId?, x, y}` · `finish {n}` · `sweep {partId, hex, i, n, x, y}` ·
+`alive {kind: drive|hop|fly|float|glow, x, y}` · **`puff {n, x, y}`** (drive: `Weather.addPuffs`) · `hop {n, x, y}` (hop) ·
+**`sparkles {x, y, w, h, n}`** (glow: sparkle burst over the picture) · `roundDone {round, stars, misses}` · `talk {talk}` · `talkAsk {talk,
+n, glowAnswer}` · `talkResult {correct, choiceId, answerId, auto}` · `levelDone {level, stars}` · `sessionDone {stars, pictures,
+gallery[{picId, templateId, alive, fills{partId: hex}, stars}]}`. Removed from Nini: `bubbles`, `flower` (→ `pot`), the follow-up `ask`
+(`p.tapPart`). Stars 3 / 2 / 1 per picture for 0 / 1 / ≥ 2 `wrong` (needPaint / notThis / already never count); Talk +1.
 
 ## 9. `KC.Weather` (DESIGN §5.3)
-`setWeather(i, {instant})` (0 spring, 1 summer, 2 autumn, 3 winter; 2.5 s crossfade), `resize(W, H, groundY)`, `update(dt)` (1/60 s
-steps), `addSplash(x, y, color, n)` (paint dots, hex or palette name, gravity + water drag, 0.45–0.8 s), `addBubbles(x, y, n)`,
-`burst(x, y, {kind: confetti|sparkle|stars|bubbles|dots, n, color})`, `setParty(on)`. `ambient {waterTop, waterBottom (exact
-DESIGN §3), tint, rays (0.45 / 1 / 0.55 / 0.2), caustic (0.5 / 1 / 0.45 / 0.15), ice (0 / 0 / 0 / 1), light, mood, moodIndex,
-env, envFrom, envMix, surfaceY, party}`. Particles `{type = sprite, x, y, size, r, rot, alpha, layer, kind, color, sy?, flipX?}`
-(sprites `bubble petal leaf_a leaf_b snow sparkle star plankton dot confetti_a confetti_b`): always rising bubbles (pop at the
-surface) + drifting plankton; spring petals along the surface (⅓ sink, turning); summer glints in the rays; autumn leaves
-pendulum-falling at water-drag speed; winter snowflakes sinking slowly. Ambient ≤ 64, total ≤ 120 (oldest ambient dropped first).
+`setWeather(i, {instant})` (0 morning, 1 noon, 2 sunset, 3 night; 2.5 s smoothstep crossfade of every ambient value), `resize(W, H,
+groundY, keep?)` (keep = boxes the stars avoid, e.g. `[layout.hud, layout.bubble]`), `update(dt)` (1/60 s steps), `addSplash(x, y,
+color, n = 7)` (paint droplets, hex or palette name: thrown up and out at 160–380 px/s, gravity 1400 px/s², light air drag, 0.45–0.8 s),
+`addPuffs(x, y, n = 3)` (exhaust: pushed back-left 50–110 px/s and up, strong drag, rising, growing ×1.8–2.6, fading, 0.9–1.3 s),
+`addFeather(x, y)` (pops up 90–140 px/s, then see-saws down at a ≈ 42 px/s terminal speed, ±0.9 rad, 3.2 s), `burst(x, y, {kind:
+confetti|sparkle|stars|dots|puffs|feather, n, color})`, `setParty(on)`.
+`ambient` (exact DESIGN §3 skies at the end of a crossfade):
 
-## 10. Playtest — `node tests/sim/hs_playtest.js --n 200 --jobs 2 --tag final2` (6 020 sessions, 2 cores ≈ 6 min; fix round 2026-11-07)
-Child models: **typical** (think 0.9–3.2 s by age + the prompt 2.4 s / follow-up 1.4 s, skill 0.72–0.92, 4–8 % curious taps on
-other parts, 5 % re-taps of painted spots in counting, 2–4 % drags / long presses, finger wobble 10–18 px, tap jitter ± 10–16 px,
-4–7 % look-aways of 3–9 s), **slow3** (skill 0.6, think 2.8–6 s, 15 % curious taps, 8 % drags + 8 % long presses, 15 % look-aways
-of 4–12 s), **perfect**, **tapper** (random taps anywhere: 55 % canvas, 25 % around a shell, 20 % anywhere, every 0.6–1.8 s),
-**spammer** (3–4 taps/s on random parts / shells, never waits), **bot0.8** (KC.Bot), **absent**.
-
-| model | age | session min (p90) | chapter s mean [p10–p90] | cut % | round s (p90) | rounds > 120 s (max) | stars 3/2/1 % | wrong / round | rounds with a hint % |
+| | skyTop → skyBottom | skyLilac | sun (sunX, sunY as W / H fractions) | moon | stars | lamps | light | clouds | tint |
 |---|---|---|---|---|---|---|---|---|---|
-| typical | 3 | 5.8 (6.1) | 84.8 [76–95] | 16 | 19.5 (27.7) | 0 (49) | 69/22/10 | 0.43 | 15.5 |
-| typical | 4 | 5.8 (6.1) | 85.2 [69–98] | 7 | 19.1 (26.8) | 0 (58) | 79/16/5 | 0.27 | 10.3 |
-| typical | 5 | 5.6 (5.9) | 82.2 [72–93] | 0 | 18.0 (24.8) | 0 (43) | 77/17/6 | 0.31 | 5.6 |
-| typical | 6 | 5.1 (5.4) | 74.5 [68–84] | 0 | 16.1 (22.3) | 0 (37) | 87/12/2 | 0.16 | 2.8 |
-| typical | 7 | 4.6 (4.8) | 67.4 [57–75] | 0 | 14.3 (17.2) | 0 (32) | 85/13/2 | 0.17 | 2.2 |
-| slow3 | 3 / 4 | 6.9 (7.4) / 7.1 (7.9) | 102 / 105 | 66 / 78 | 26.8 / 29.0 | 0 / 0 (114) | 57 / 62 % 3★ | 0.67 / 0.65 | 28 / 31 |
-| slow3 | 5 / 6 / 7 | 8.1 (9.0) / 7.4 / 7.1 | 120 / 109 / 105 | 94 / 84 / 78 | 35.3 / 30.6 / 28.9 | 2 / 1 / 0 (145) | 48 / 55 / 41 % 3★ | 0.86–1.16 | 34–41 |
-| perfect | 3–7 | 4.0–4.6 | 59–67 | 0 | 12.8–14.8 | 0 | 100/0/0 | 0 | 0 |
-| tapper | 3 / 4 | 6.5 / 6.7 | 95 / 99 | 82 / 92 | 26.9 / 29.0 | 0 / 0 | 67 / 66 % 3★ | 0.43 / 0.48 | 93 / 96 |
-| tapper | 5 / 6 / 7 | **7.4 (7.9)** / 6.7 / 6.4 | 109 / 99 / 94 | 95 / 83 / 65 | 32.5 / 28.1 / 25.0 | **0 / 0 / 0** (max 104) | 47 / 58 / 41 % 3★ | 0.64–0.99 | 96 |
-| spammer | 3–7 | 4.7–5.5 | 69–81 | 0–13 | 14.6–17.8 | 0 | 16–49 % 3★ | 1.0–2.9 | 50–75 |
-| bot0.8 | 3–7 | 3.4–3.8 | 49–55 | 0 | 10.3–12.0 | 0 | 67–76 % 3★ | 0.30–0.46 | 5–8 |
+| 0 morning | `#BFE3F2 → #FFF0D6` | 0 | 1 (0.16, 0.30) low left | 0 | 0 | 0 | 0.95 | 0.55 | warm 5 % |
+| 1 noon | `#79C3EC → #D8F0FA` | 0 | 1 (0.64, 0.10) high | 0 | 0 | 0 | 1 | 1 | 2 % |
+| 2 sunset | `#F7A97B → #FFE3B0` | 1 | 1 (0.84, 0.40) low right | 0 | 0.1 | 0.4 | 0.88 | 0.6 | orange 9 % |
+| 3 night | `#1F2A52 → #46527E` | 0 | 0 (0.90, 0.62) | 1 (0.82, 0.16) | 1 | 1 | 0.62 | 0.25 | blue 20 % |
 
-Before this fix round (`--n 100`, base): tapper 5 / 6 / 7 sessions 9.6 / 8.5 / 7.8 min with 31 / 27 / 0 rounds > 120 s (per 200),
-tapper 3 / 4 6.9 / 7.5 min; typical and perfect are unchanged within ±0.1 min; age-5 typical 5.7 → 5.6 (the easier first chapter).
+Also `sunX, sunY, moonX, moonY` in logical px, `mood`, `moodIndex`, `env`, `envFrom`, `envMix`, `party`.
+Particles `{type (= sprite), x, y, size, r, rot, alpha, layer, kind, color, flipX?}` with sprites `mote sparkle petal leaf_a leaf_b
+star firefly feather dot splash puff confetti_a confetti_b`: morning warm motes (Brownian, slow rise); noon sparkles high in the sky +
+blossom petals falling from the street-tree canopies (180–330 px above the sidewalk) at a 26–44 px/s terminal speed, carried by a
+gusty breeze (22 px/s ± 45 %), see-sawing; sunset leaves (42–68 px/s, breeze 46 px/s) + warm motes; night star twinkles on the fixed
+star positions + fireflies wandering 40–320 px above the sidewalk near the lamps, blinking. `stars[]` = 42 × area-scale fixed positions
+`{x, y, r 1.2–2.8, tw 0.2..1}` in the top 45 %, ≥ 16 px clear of `keep`, ≥ 26 px apart, twinkling 0.8–2.2 Hz (render alpha =
+ambient.stars · tw). Ambient ≤ 64, total ≤ 120 (oldest ambient dropped first). Deterministic per seed.
 
-Per topic (typical, mean chapter s): age 3 colours 91 · shapes 85 · size 82 · animals 82; age 4 colours 95 · shapes 87 · count 72 ·
-animals 87; age 5 shapes 95 → 87 (first chapter: 3 shells in rounds 0–1, ≤ 2 steps; slow3 151 → 143 s, still the slowest chapter
-— pickTap needs two taps per step) · count 76 · letters 84 · animals 83; age 6 lower 81 · initial 71 · add 72 · count 73; age 7 initial
-70 · add 70 · sub 70 · odd/even 59 (one counting step per round; age 7 has no chapter target).
-- **Targets met:** a typical 3–4-year-old chapter is **85 s** (target 60–100; p90 95–98), a session **5.8 min, p90 6.2** (≤ 8).
-  Every model finishes every session: 0 NaN, **0 stuck states** (no progress for 200 s), 0 brush off screen. Typical / perfect /
-  spammer / bot: 0 rounds > 120 s and no round with > 60 s without progress (typical max gap 27 s).
-- slow3: 3 rounds > 120 s in 1 000 sessions (max 145 s), 14 rounds with a > 60 s gap (look-aways + idle nudges; max 78 s) —
-  progress continues, nudges + hints fire. tapper (random taps, incl. the sand and water, which now count toward the hint and the
-  assist): 0 rounds > 120 s at every age (max 104 s); the assist (6 / 5 taps) keeps them moving (0 stuck).
-- Absent child: idle nudges at 12 → 18 → 27 → 30 → 30 s after the ask (15.6, 33.6, 60.6, 90.6, 120.6 s), the 2nd hints; nothing
-  else happens (no fail, no auto-play).
-- "2nd miss without a hint" only happens inside the 6 s cooldown (spammer: by design; typical ≤ 10 per 100 sessions).
-- Fix round 2026-11-07 (QA reports): `assistAfterOld` 7 → 5, sand / water taps = no-progress taps, `tapMovePx` 40 → 64,
-  `tapTime` 0.6 → 1.0, easy first chapter, session-wide template avoidance + 2 templates (labels `jelly_lanterns`, scene `lagoon`),
-  scene alive from its animals, float / bob leave to the right, landscape shell column, the picture wins presses over the pigeon.
-- Tuning history: random tapper 11–22 % stuck sessions → idle reset only by real taps, non-progress taps hint, `assist` 6 / 7 (0 stuck,
-  tapper age-3 session 14.6 → 6.9 min); `shortBudget` added (slow3 age 3 chapter 116 → 103 s, typical ±1 s); landscape palette
-  gaps trimmed (canvas scale ≥ 0.79 on iPad with insets, 0.86 on iPad Air, 0.935 on iPhone landscape).
+## 10. Playtest — `node tests/sim/hs_playtest.js --n 100 --jobs 2 --tag city` (3 020 sessions, 0 failed, 96 s; city pictures, 2026-11-29)
+Child models (`tests/sim/lib.js`, unchanged from Nini except: a wrong answer in matchDot = another DOTTED part; curiosity taps =
+any other part, so undotted ones give `notThis`): **typical**, **slow3**, **perfect**, **tapper**, **spammer**, **bot0.8**, **absent**.
+
+| model | age | session min (p90) | chapter s mean [p10–p90] | cut % | round s (p90) | rounds > 120 s (max s) | no progress > 60 s | stars 3/2/1 % | wrong / needPaint / notThis per round |
+|---|---|---|---|---|---|---|---|---|---|
+| typical | 3 | 5.8 (6.1) | 84.5 [77–93] | 0.5 | 18.6 (24.6) | 0 (41) | 0 | 68/24/8 | 0.41 / 0 / 0.21 |
+| typical | 4 | 5.6 (6.0) | 82.5 [72–93] | 1.3 | 18.1 (25.7) | 0 (46) | 0 | 79/16/5 | 0.27 / 0 / 0.20 |
+| typical | 5 | 5.7 (6.0) | 83.3 [72–94] | 0.5 | 18.3 (25.2) | 0 (40) | 0 | 77/17/6 | 0.30 / 0.02 / 0.14 |
+| typical | 6 | 5.2 (5.4) | 75.7 [69–85] | 0.3 | 16.4 (22.6) | 0 (36) | 0 | 87/11/2 | 0.16 / 0 / 0.13 |
+| typical | 7 | 4.7 (4.8) | 68.3 [57–76] | 0 | 14.5 (17.4) | 0 (31) | 0 | 86/13/1 | 0.16 / 0 / 0.06 |
+| slow3 | 3 / 4 | 6.6 (7.1) / 6.9 (7.4) | 97 / 101 | 58 / 73 | 25.0 / 27.2 | 0 / 0 (101) | 1 / 1 | 61 / 63 % 3★ | 0.62 / 0.67 |
+| slow3 | 5 / 6 / 7 | 8.2 (9.2) / 7.4 / 7.1 | 121 / 109 / 105 | 95 / 84 / 77 | 35.7 / 30.8 / 28.8 | 0 (112) | 1 / 3 / 1 | 48 / 57 / 40 % 3★ | 0.84–1.15 |
+| perfect | 3–7 | 4.1–4.6 | 60–66 | 0 | 13.1–14.8 | 0 | 0 | 100/0/0 | 0 |
+| tapper | 3 / 4 / 5 / 6 / 7 | 6.2 / 6.5 / 7.5 (8.0) / 6.9 / 6.4 | 91 / 96 / 111 / 101 / 95 | 63–95 | 24.6–33.0 | 0 (103) | 0 | 42–67 % 3★ | 0.45–0.95 |
+| spammer | 3–7 | 4.8–5.6 | 71–83 | 0–0.3 | 15.1–18.1 | 0 | 0 | 15–49 % 3★ | 1.0–2.8 |
+| bot0.8 | 3–7 | 3.4–3.9 | 50–57 | 0 | 10.6–12.3 | 0 | 0 | 67–80 % 3★ | 0.24–0.46 |
+
+Per topic (typical, mean chapter s): age 3 colours 86 · shapes 85 · size 83 · animals 84; age 4 colours **80** (Nini's pickColor:
+95 — matchDot needs one tap per step instead of two) · shapes 88 · count 76 · animals 87; age 5 shapes 88 · count 76 · letters 86 ·
+animals 84; age 6 lower 82 · initial 73 · add 74 · count 75; age 7 initial 71 · add 71 · sub 72 · odd/even 59.
+- **Targets met:** typical 3–4-year-old chapter **82–85 s** (target 60–100; p90 93), session **5.6–5.8 min, p90 6.1** (≤ 8). Every model
+  finishes every session: 0 NaN, **0 stuck states**, 0 rounds > 120 s for typical / perfect / spammer / bot / tapper; slow3 (look-aways)
+  max 112 s, 7 of 500 sessions with one > 60 s gap (idle nudges + hints keep it moving).
+- `node tests/sim/determinism.js`: all 30 age × model sessions identical at 1/30, 1/60 and 1/120 s frames.
+- Absent child: idle nudges at 15.6, 33.6, 60.6, 90.6, 120.6 s after the ask, the 2nd one hints; nothing else happens.
+- Tuning this round: `blobTimeMax` 0.42 → 0.45 (fewer throws need a gravity raise; level throws stay at real g); hop / fly amplitudes
+  scale with the free space above the picture (phone landscape: the canvas is right under the bubble, the keep-out would otherwise
+  flatten the arcs against it).

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiki's Sea Painting — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Kiki Paints the City — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 120] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 2] [--tag name]
 // Every session is simulated at full speed through the real input API (a tap = press, a few frames of hold + finger wobble,
 // lift; at 1/30 s frames). Models (tests/sim/lib.js): typical, slow3 (slow 3-year-old), perfect, tapper (random taps

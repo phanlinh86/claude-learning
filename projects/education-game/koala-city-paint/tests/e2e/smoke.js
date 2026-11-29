@@ -1,5 +1,5 @@
-// Smoke test (Kiki's Sea Painting): boot on iPhone landscape / portrait + iPad, ONE real CDP touch tap sequence that
-// paints a part (shell, then the glowing part — the bot bypasses the input layer), then bot sessions per age at
+// Smoke test (Kiki Paints the City): boot on iPhone landscape / portrait + iPad, ONE real CDP touch tap sequence that
+// paints a part (paint-by-dot: the part with the matching dot — the bot bypasses the input layer), then bot sessions per age at
 // ?speed=8 until the session-done screen, failing on any console error.
 //   node tests/e2e/smoke.js        (ONLY=iphone-portrait to run one device)
 const { chromium } = require('playwright');
@@ -33,21 +33,18 @@ if (require.main === module) (async () => {
     await page.waitForFunction(() => window.KC && KC.debug && KC.debug.mode === 'title', null, { timeout: 15000 });
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, d.name + '-0-title.png') });
-    // a colour round: real touch taps on the right shell, then on the glowing part
+    // a colour round (paint-by-dot): ONE real touch tap on the part with the matching dot — the blob flies and paints it
     await page.evaluate(() => { KC.debug.startGame(); const w = KC.debug.world; w.levels[0] = 'colors'; w.startLevel(0); KC.debug.setSpeed(4); });
-    await page.waitForFunction(() => KC.debug.world.interactive && KC.debug.answer() && KC.debug.answer().shell, null, { timeout: 20000 });
+    await page.waitForFunction(() => KC.debug.world.interactive && KC.debug.answer() && KC.debug.answer().part, null, { timeout: 20000 });
     await page.evaluate(() => KC.debug.setSpeed(1));
     const cdp = await ctx.newCDPSession(page);
-    const a1 = await page.evaluate(() => { const a = KC.debug.answer(); return { color: a.shell, p: KC.debug.shellScreen(a.shell) }; });
-    await tap(cdp, page, a1.p);
-    await page.waitForTimeout(500);
-    const loaded = await page.evaluate(() => KC.debug.world.brush.color);
-    if (loaded !== a1.color) errors.push('real touch tap on the shell did not load the brush: ' + loaded + ' ' + JSON.stringify(a1));
     const a2 = await page.evaluate(() => { const a = KC.debug.answer(); return a && a.part ? { id: a.part, p: KC.debug.partScreen(a.part) } : null; });
-    if (!a2) errors.push('no part to tap after the shell');
+    if (!a2) errors.push('no part to tap');
     else {
       await tap(cdp, page, a2.p);
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: path.join(OUT, d.name + '-1-blob.png') });
+      await page.waitForTimeout(1300);
       const st = await page.evaluate(id => { const s = KC.debug.world.st[id]; return { painted: s.painted, t: s.t, color: s.color }; }, a2.id);
       if (!st.painted || !(st.t > 0.9)) errors.push('real touch tap on the part did not paint it: ' + JSON.stringify(st));
       await page.screenshot({ path: path.join(OUT, d.name + '-1-painted.png') });

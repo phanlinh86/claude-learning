@@ -1,5 +1,5 @@
-/* KC main (Kiki's Sea Painting) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
- * world events (pick a paint shell, tap a part, the colour spreads, the picture comes alive) into voice, sound, effects
+/* KC main (Kiki Paints the City) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
+ * world events (tap a part, the paint blob flies, the colour spreads, the picture comes alive) into voice, sound, effects
  * and UI (docs/VOICE.md §1.2). Taps reach the world only through KC.Input (HUD / menus never reach the canvas). */
 (function (KC) {
   'use strict';
@@ -212,7 +212,7 @@
     return fallbackKey ? T(fallbackKey) : '';
   }
   // the alive line names the finished picture ("Bye-bye, crab!") — the template comes from the world's current round
-  const aliveArg = e => ({ kind: e.kind, templateId: e.templateId || (world.cur && world.cur.templateId) || (lastRoundEvt && lastRoundEvt.templateId) });
+  const aliveArg = e => ({ kind: e.kind, templateId: e.templateId || (world.cur && world.cur.templateId) || (world.picture && world.picture.id) || (lastRoundEvt && lastRoundEvt.templateId) });
   function countWord(i) {
     const I = KC.I18N;
     if (I && typeof I.sayCount === 'function') { try { const t = I.sayCount(curLang(), i); if (t) return t; } catch (err) { /* fall back */ } }
@@ -236,13 +236,21 @@
         KC.UI.fadeBubble(false);
         lastRoundEvt = e; stats.rounds++; idleSaid = 0; lastAsk = null; lastPromptText = ''; finishSaid = false;
         KC.UI.setDots(world.roundsPerLevel || 4, e.round % (world.roundsPerLevel || 4));
-        surpriseLine = e.surprise === 'flower' ? T('surprise.flower') : '';   // the pigeon is announced when it swims in
+        surpriseLine = e.surprise === 'pot' ? T('surprise.pot') : '';   // the pigeon is announced when it flies in
         KC.UI.say(T('enter'));   // shown, not spoken: the prompt follows in a second
         break;
       }
-      case 'bubbles': KC.Audio.play('bubbles', { n: 3 }); if (weather.addBubbles) weather.addBubbles(e.x, e.y, e.n || 6); break;
       case 'shellPop': KC.Audio.play('shellPop'); break;
-      case 'flower': break;
+      case 'dotPop': KC.Audio.play('dotPop', { color: e.color }); break;
+      case 'flick': KC.Audio.play('flick', { T: e.T }); break;
+      case 'splat':
+        KC.Audio.play('splat', { color: e.color });
+        if (weather.addSplash) weather.addSplash(e.x, e.y, e.hex || e.color, 8);
+        render.burst('ring', e.x, e.y, { size: 70, life: 0.3 });
+        break;
+      case 'puff': render.burst('puffs', e.x, e.y, { n: e.n || 2 }); if (weather.addPuffs) weather.addPuffs(e.x, e.y, 1); break;
+      case 'sparkles': render.burst('sparkles', e.x + (e.w || 0) / 2, e.y + (e.h || 0) / 2, { n: e.n || 16 }); break;
+      case 'pot': break;
       case 'ask': {
         lastAsk = e; idleSaid = 0;
         const txt = T(e.promptKey, e.params || {});
@@ -276,7 +284,11 @@
       case 'notThis': {
         KC.Audio.play('soft');
         const now = performance.now(), s = step();
-        if (now - lastSoftSay > 2500 && s) { lastSoftSay = now; feedback(line('sayNotThis', ev2({ target: { nameKind: s.nameKind, nameValue: s.nameValue } }), 'hint')); }
+        if (now - lastSoftSay > 2500 && s) {
+          lastSoftSay = now;
+          const arg = s.mode === 'matchDot' ? { color: s.color } : { target: { nameKind: s.nameKind, nameValue: s.nameValue } };
+          feedback(line('sayNotThis', ev2(arg), 'hint'));
+        }
         break;
       }
       case 'already': {
@@ -288,14 +300,13 @@
       case 'paint': {
         stats.correct++;
         promptUntil = 0; pendingPrompt = null;
-        KC.Audio.play('splotch', { color: e.color, fill: (KC.CONFIG && KC.CONFIG.fillTime) || 0.7 });
-        if (weather.addSplash) weather.addSplash(e.x, e.y, e.hex || e.color, 10);
+        KC.Audio.play('fill', { color: e.color, fill: (KC.CONFIG && KC.CONFIG.fillTime) || 0.7 });
         if (e.count) {   // the count word: queued, never interrupting, so a fast child hears the newest numbers
           KC.Audio.play('count', { i: e.count.i });
           render.burst('count', e.x, e.y - 50, { n: e.count.i });
           speak(countWord(e.count.i));
           promptUntil = performance.now() + 700;
-        } else speak(line('sayPaint', ev2(e)), { interrupt: true });
+        } else speak(line('sayPaint', Object.assign(ev2(e), { templateId: world.cur && world.cur.templateId || (world.picture && world.picture.id) })), { interrupt: true });
         break;
       }
       case 'filled': KC.Audio.play('filled', { color: e.color }); if (!e.sweep) render.burst('sparkles', e.x, e.y, { n: 6, color: e.color }); break;
@@ -325,13 +336,13 @@
         if (canInterrupt()) speak(T('surprise.pigeon'));
         break;
       case 'pigeonTap':
-        KC.Audio.play('giggle');
-        if (weather.burst) weather.burst(e.x, e.y, { kind: 'dots', n: 14 });
+        KC.Audio.play('coo');
+        if (weather.addFeather) weather.addFeather(e.x, e.y); else render.burst('feather', e.x, e.y);
         render.burst('sparkles', e.x, e.y, { n: 8 });
         speak(T('pigeon.tap'), { interrupt: canInterrupt() });
         break;
       case 'flowerTap':
-        KC.Audio.play('creak'); KC.Audio.play('chime');
+        KC.Audio.play('pop'); KC.Audio.play('chime');
         render.burst('sparkles', e.x, e.y - 20, { n: 12, color: '#FFF4C8' });
         if ((e.taps || 1) <= 2) speak(T('flower.tap'), { interrupt: canInterrupt() });
         break;
@@ -343,9 +354,8 @@
       case 'sweep': KC.Audio.play('sweep', { i: e.i || 0 }); break;
       case 'alive': {
         stats.pictures++;
-        KC.Audio.play('alive');
+        KC.Audio.play('alive', { kind: e.kind });
         render.keepPicture(world.picture, world.st);
-        if (weather.addBubbles) weather.addBubbles(e.x, e.y, 8);
         const al = line('sayAlive', aliveArg(e)) || T('praise');
         KC.UI.say(al); speak(al);
         KC.UI.fadeBubble(true);   // the picture rises / swims through the bubble's corner: let it show (visual P2-1)

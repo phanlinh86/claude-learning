@@ -1,4 +1,4 @@
-// Kiki's Sea Painting — headless playtest harness (report-only; never edits game code).
+// Kiki Paints the City — headless playtest harness (report-only; never edits game code).
 //   const L = require('./lib'); const w = L.mkWorld({ age, lang, vp, seed, config }); const kid = L.makeModel('typical', w, age, seed);
 //   each frame: kid.step(dt); w.update(dt); for (const e of w.drainEvents()) kid.onEvent(e);
 // Loads rng / pictures / content / world / bot into node and drives ONLY the public input API (pointerDown / pointerMove /
@@ -131,7 +131,7 @@ class Kid {
       return this.jit(w.partTap(a.part));
     }
     if (a.shell) { const o = w.shells.filter(q => q.color !== a.shell); if (o.length) { const h = w.shellHit(r.pick(o).color); return { x: h.x, y: h.y }; } }
-    const same = w.parts.filter(q => q.role === s.role && !q.painted && s.targets.indexOf(q.id) < 0);
+    const same = w.parts.filter(q => q.role === s.role && !q.painted && s.targets.indexOf(q.id) < 0 && (s.mode !== 'matchDot' || !!q.dot));
     if (same.length) return this.jit(w.partTap(r.pick(same).id));
     const any = w.parts.filter(q => !q.painted && q.id !== a.part);
     return any.length ? this.jit(w.partTap(r.pick(any).id)) : this.jit(w.partTap(a.part));

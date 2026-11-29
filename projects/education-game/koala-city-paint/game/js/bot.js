@@ -1,4 +1,4 @@
-/* Kiki's Sea Painting — KC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Kiki Paints the City — KC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
  *   const bot = new KC.Bot(world, { skill: 0.8, seed: 1 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
@@ -6,8 +6,9 @@
  *   bot.finger           // { x, y, down } virtual finger (debug overlay)
  *
  * Plays ONLY through world.pointerDown / pointerUp (a tap at real logical coordinates) and world.talkAnswer:
- *   waits 1.0–2.4 s × (1.3 − 0.5·skill) after an `ask` and between taps, then taps world.answer() (the right shell, then the
- *   right part: world.shellHit / world.partTap) with p = skill, else a random other shell / part of the asked kind.
+ *   waits 1.0–2.4 s × (1.3 − 0.5·skill) after an `ask` and between taps, then taps world.answer() (matchDot / tapPart /
+ *   count: the right part; pickTap: the right paint can, then the part — world.shellHit / world.partTap) with p = skill,
+ *   else a plausible wrong one (matchDot: another dotted unpainted part; else another can / part of the asked kind).
  *   A glowing hint is followed. Talk: answers after 1.0–2.4 s, right with p = skill (always when the answer glows).
  *   Surprises: taps the pigeon / the pot once with p = 0.6.
  */
@@ -51,9 +52,9 @@
       var other = w.shells.filter(function (q) { return q.color !== a.shell; });
       if (other.length) return w.shellHit(r.pick(other).color);
     } else {
-      var same = w.parts.filter(function (p) { return p.role === s.role && !p.painted && s.targets.indexOf(p.id) < 0; });
+      var same = w.parts.filter(function (p) { return p.role === s.role && !p.painted && s.targets.indexOf(p.id) < 0 && (s.mode !== 'matchDot' || !!p.dot); });
       if (same.length) return w.partTap(r.pick(same).id);
-      var any = w.parts.filter(function (p) { return p.id !== a.part && !p.painted; });   // pickColor: another part (notThis)
+      var any = w.parts.filter(function (p) { return p.id !== a.part && !p.painted; });   // no wrong of the asked kind left: another part (notThis)
       if (any.length) return w.partTap(r.pick(any).id);
     }
     return a.shell ? w.shellHit(a.shell) : w.partTap(a.part);

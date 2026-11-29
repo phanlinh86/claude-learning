@@ -1,4 +1,4 @@
-/* KC.UI (Kiki's Sea Painting) — DOM screens: title, parent settings, HUD, Kiki's speech bubble, pause, Talk time,
+/* KC.UI (Kiki Paints the City) — DOM screens: title, parent settings, HUD, Kiki's speech bubble, pause, Talk time,
  * celebration. Talk-time pictures are drawn with KC.PaintArt.drawIcon (Renderer.preview) into small canvases. */
 (function (KC) {
   'use strict';
@@ -24,7 +24,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       const sub = T(lang, 'ui.subtitle'); $('tagline').textContent = sub === 'ui.subtitle' ? '' : sub;
-      document.title = title === 'ui.title' ? "Kiki's Sea Painting" : title;
+      document.title = title === 'ui.title' ? "Kiki Paints the City" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },

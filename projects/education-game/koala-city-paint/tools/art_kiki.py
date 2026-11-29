@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Character art generator for Kiki's Sea Painting (character artist A). 100 % original vector art.
+"""Character art generator for Kiki Paints the City (character artist A). 100 % original vector art.
 
 Writes (relative to game/assets/default/):
   characters/kiki_{idle,blink,talk,happy,cheer,think,oops,wave,paint,point}.svg + kiki_full_wave.svg
-        0 0 300 300, FEET ANCHOR (150,292). Kiki (a baby sea turtle in a cream painter's beret) faces RIGHT in
-        3/4 view, eyes on the viewer. Shell / plastron / hind flippers / tail are identical in every frame; only the
-        eyes, mouth, brows, front flippers and (think / oops) a small head tilt around the neck change.
+        0 0 300 300, FEET ANCHOR (150,292). Kiki (a little grey baby koala in a cream painter's cap and cream apron)
+        faces RIGHT (towards the easel) in 3/4 view, eyes on the child. Body / apron / feet are identical in every
+        frame; only the eyes, mouth, brows, arms and (think / oops) a small head tilt around the neck change.
         The brush is NOT drawn here: docs/art/kiki_hand.json gives, per frame, the point where the near (right)
-        front flipper grips the brush handle and a suggested brush angle.
-  characters/pigeon.svg, pigeon_happy.svg   0 0 160 120, centre anchor, facing right (soft lilac + cream stripes)
-  characters/pot.svg, pot_open.svg      0 0 160 140, bottom anchor (80,136)
+        paw grips the brush handle and a suggested brush angle.
+  characters/pigeon.svg, pigeon_happy.svg  0 0 160 120, centre anchor (80,60), facing right, wings up
+  characters/pot.svg, pot_open.svg         0 0 160 140, bottom anchor (80,136)
   characters/flower.svg                    0 0 64 64
-  icon.svg                                0 0 512 512, full bleed, opaque
+  icon.svg                                 0 0 512 512, full bleed, opaque
 
 Usage: python3 tools/art_kiki.py [outDir]
 Style (docs/DESIGN.md section 3): flat cartoon, ~4 px outline (at 256) in a darker tone (never black), one-step cel
@@ -28,14 +28,14 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'game', 'assets',
 HAND_JSON = os.path.join(ROOT, 'docs', 'art', 'kiki_hand.json')
 LW = 4.6  # outline width at viewBox 300 (= 4 px at 256)
 
-N = {  # Kiki palette (DESIGN.md section 3)
-    'shell': '#5FB3B3', 'shellSh': '#3F8E90', 'shellLine': '#2C6467', 'scute': '#9AD6CF',
-    'skin': '#F0CF98', 'skinSh': '#D3A96A', 'skinLine': '#8A6435', 'skinHi': '#FBE6C2',
-    'cream': '#FFF1DC', 'creamSh': '#EBD5B4', 'creamLine': '#B08A5E',
+K = {  # Kiki palette (DESIGN.md section 3) — no answer colours anywhere on Kiki
+    'fur': '#A9AFBA', 'furSh': '#8B92A0', 'furLine': '#5B6170', 'furHi': '#C3C8D1',
+    'fluff': '#E8EBF0', 'fluffSh': '#CDD2DA', 'ear': '#F2C4C4',
+    'nose': '#4B4652', 'noseHi': '#7D7787',
     'white': '#FFFFFF', 'pupil': '#2F2A3A', 'cheek': '#F6B1A0',
-    'mouth': '#7C3B33', 'tongue': '#F28F86',
-    'beret': '#F4EBDD', 'beretSh': '#DCCDB8', 'beretLine': '#8C7D69', 'stalk': '#7D8FA8', 'stalkLine': '#56657C',
-    'brow': '#8A6435',
+    'mouth': '#6E3B42', 'tongue': '#F28F86',
+    'cap': '#F4EBDD', 'capSh': '#D9CBB6', 'capLine': '#8C7D69',
+    'smudge': '#B9BEC8', 'brow': '#5B6170',
 }
 
 
@@ -91,7 +91,7 @@ def rot(x, y, ang, cx=0, cy=0):
 class Doc:
     """Collects <defs> with unique ids (prefix lets several drawings share one file, e.g. the icon)."""
 
-    def __init__(self, prefix='n'):
+    def __init__(self, prefix='k'):
         self.prefix, self.defs, self.n = prefix, [], 0
 
     def uid(self, k='g'):
@@ -108,8 +108,9 @@ class Doc:
         tpl is an element string with '{a}' where the attributes go."""
         cid = self.clip(tpl.format(a=''))
         out = tpl.format(a=f'fill="{shade}"')
+        base_a = f'fill="{base}"'
         out += (f'<g clip-path="url(#{cid})"><g transform="translate({f(dx)},{f(dy)})">'
-                f'{tpl.format(a=f"fill=\"{base}\"")}</g>')
+                f'{tpl.format(a=base_a)}</g>')
         if hi:
             out += hi
         out += '</g>'
@@ -118,30 +119,30 @@ class Doc:
 
 
 # ======================================================================= KIKI
-HEAD = (160, 104, 80, 68)          # x 80-240, y 36-172
-NECK = (156, 180)                  # tilt pivot
-SHELL = (136, 232, 74, 58)         # x 62-210, y 174-290
-PLAST = (164, 236, 44, 46)         # cream belly, x 120-208
-EYE_N = (144, 110, 25)             # near eye (viewer's left, bigger)
-EYE_F = (205, 106, 20)             # far eye (towards the snout)
-MOUTH = (186, 146)
-SH_F = (106, 202)                  # far front flipper shoulder (behind the body)
-SH_N = (204, 200)                  # near (right) front flipper shoulder (in front)
-# flipper hanging straight down from the shoulder (0,0); length ~70
-FLIP = ('M-15,-4 C-21,20 -17,46 -5,64 C-1,71 8,71 11,63 C17,42 19,18 15,-4 C9,-15 -9,-15 -15,-4 Z')
-GRIP = (2, 50)                     # where the brush handle sits in the flipper (local)
-TIP = (3, 68)
+HEAD = (152, 110, 84, 70)          # x 68-236, y 40-180
+NECK = (150, 182)                  # tilt pivot
+BODY = (146, 236, 62, 52)          # x 84-208, y 184-288
+EAR_B = (78, 62, 40)               # back ear (viewer's left), big and fluffy
+EAR_F = (226, 54, 33)              # front ear (towards the board), partly behind the head
+EYE_N = (122, 108, 20)             # eye on the viewer's left
+EYE_F = (202, 102, 17)             # eye towards the board
+NOSE = (166, 126, 19, 24)
+MOUTH = (168, 164)
+SH_F = (98, 206)                   # far arm shoulder (behind the body)
+SH_N = (194, 204)                  # near (right) arm shoulder (in front)
+# arm hanging straight down from the shoulder (0,0); length ~62, paw at the end
+ARM = 'M-16,-4 C-19,20 -16,40 -12,52 C-8,66 9,68 13,56 C17,42 19,18 16,-4 C10,-16 -10,-16 -16,-4 Z'
+GRIP = (1, 50)                     # where the brush handle sits in the paw (local)
 
 
-def flipper(doc, sh, ang, scale=1.0, spots=True):
-    """Front flipper; ang 0 = hanging down, > 0 swings the tip to the viewer's LEFT, < 0 to the RIGHT."""
+def arm(doc, sh, ang, scale=1.0):
+    """Arm; ang 0 = hanging down, > 0 swings the paw to the viewer's LEFT, < 0 to the RIGHT."""
     tf = f'translate({f(sh[0])},{f(sh[1])}) rotate({f(ang)}) scale({f(scale)})'
-    tpl = f'<path d="{FLIP}" transform="{tf}" {{a}}/>'
-    hi = f'<path d="M-9,4 C-12,22 -10,40 -4,54" transform="{tf}" {st(N["skinHi"], 5)} opacity=".8"/>'
-    o = doc.shaded(tpl, N['skin'], N['skinSh'], N['skinLine'], dx=-6, dy=-5, hi=hi)
-    if spots:
-        o += (f'<g transform="{tf}" fill="{N["skinSh"]}" opacity=".75">'
-              + ell(6, 30, 4.2, 5.2) + ell(1, 46, 3.4, 4.2) + '</g>')
+    tpl = f'<path d="{ARM}" transform="{tf}" {{a}}/>'
+    hi = f'<path d="M-9,2 C-11,18 -10,32 -7,42" transform="{tf}" {st(K["furHi"], 5)} opacity=".9"/>'
+    o = doc.shaded(tpl, K['fur'], K['furSh'], K['furLine'], dx=-6, dy=-5, hi=hi)
+    # little claw/finger lines on the paw
+    o += f'<path d="M-5,60 L-4,54 M2,63 L2,56 M8,59 L7,53" transform="{tf}" {st(K["furLine"], 2.4)} opacity=".7"/>'
     return o
 
 
@@ -153,182 +154,227 @@ def local_pt(sh, ang, scale, p):
 def eye(cx, cy, r, mode='open', look=(-3, 3)):
     o = ''
     if mode in ('open', 'wide', 'look'):
-        rr = r * (1.08 if mode == 'wide' else 1)
-        o += circ(cx, cy, rr, fl(N['white'], N['skinLine'], 3.8))
+        rr = r * (1.1 if mode == 'wide' else 1)
+        o += circ(cx, cy, rr, fl(K['white'], K['furLine'], 3.6))
         px, py = cx + look[0], cy + look[1]
-        pr = r * (0.66 if mode == 'wide' else 0.62)
-        o += circ(px, py, pr, f'fill="{N["pupil"]}"')
-        o += circ(px - pr * 0.34, py - pr * 0.38, pr * 0.38, 'fill="#FFFFFF"')
-        o += circ(px + pr * 0.4, py + pr * 0.4, pr * 0.15, 'fill="#FFFFFF"')
+        pr = r * (0.66 if mode == 'wide' else 0.64)
+        o += circ(px, py, pr, f'fill="{K["pupil"]}"')
+        o += circ(px - pr * 0.34, py - pr * 0.38, pr * 0.4, 'fill="#FFFFFF"')
+        o += circ(px + pr * 0.42, py + pr * 0.4, pr * 0.16, 'fill="#FFFFFF"')
     elif mode == 'closed':          # gentle U: blink
-        o += path(f'M{f(cx - r * 0.82)},{f(cy - 1)} Q{f(cx)},{f(cy + r * 0.62)} {f(cx + r * 0.82)},{f(cy - 1)}',
-                  st(N['pupil'], 5))
+        o += path(f'M{f(cx - r * 0.82)},{f(cy - 1)} Q{f(cx)},{f(cy + r * 0.66)} {f(cx + r * 0.82)},{f(cy - 1)}',
+                  st(K['pupil'], 5))
     elif mode == 'happy':           # ^ arcs
-        o += path(f'M{f(cx - r * 0.8)},{f(cy + r * 0.32)} Q{f(cx)},{f(cy - r * 0.8)} {f(cx + r * 0.8)},{f(cy + r * 0.32)}',
-                  st(N['pupil'], 5.6))
+        o += path(f'M{f(cx - r * 0.8)},{f(cy + r * 0.34)} Q{f(cx)},{f(cy - r * 0.85)} {f(cx + r * 0.8)},{f(cy + r * 0.34)}',
+                  st(K['pupil'], 5.6))
     return o
 
 
 def mouth(mode):
     mx, my = MOUTH
-    if mode == 'closed':
-        return path(f'M{mx - 15},{my - 3} Q{mx},{my + 8} {mx + 14},{my - 5}', st(N['skinLine'], 4))
+    lc = K['furLine']
+    if mode == 'closed':           # small koala "w" smile under the nose
+        return path(f'M{mx - 13},{my - 3} Q{mx - 6},{my + 5} {mx},{my - 1} Q{mx + 6},{my + 5} {mx + 13},{my - 4}',
+                    st(lc, 3.8))
     if mode == 'talk':
-        o = path(f'M{mx - 15},{my - 4} Q{mx},{my - 1} {mx + 14},{my - 6} Q{mx + 11},{my + 15} {mx},{my + 16} '
-                 f'Q{mx - 13},{my + 14} {mx - 15},{my - 4} Z', fl(N['mouth'], N['skinLine'], 3.4))
-        o += ell(mx - 1, my + 10, 7.5, 4.2, f'fill="{N["tongue"]}"')
+        o = path(f'M{mx - 12},{my - 4} Q{mx},{my - 1} {mx + 12},{my - 5} Q{mx + 10},{my + 12} {mx},{my + 13} '
+                 f'Q{mx - 11},{my + 11} {mx - 12},{my - 4} Z', fl(K['mouth'], lc, 3.2))
+        o += ell(mx - 1, my + 8, 6.5, 3.6, f'fill="{K["tongue"]}"')
         return o
     if mode in ('smile', 'big'):
         k = 1.3 if mode == 'big' else 1.0
-        w, h = 17 * k, 15 * k
-        o = path(f'M{f(mx - w)},{f(my - 5)} Q{mx},{f(my)} {f(mx + w)},{f(my - 8)} '
+        w, h = 14 * k, 13 * k
+        o = path(f'M{f(mx - w)},{f(my - 5)} Q{mx},{f(my - 1)} {f(mx + w)},{f(my - 7)} '
                  f'Q{f(mx + w * 0.8)},{f(my + h)} {mx},{f(my + h)} Q{f(mx - w * 0.8)},{f(my + h)} {f(mx - w)},{f(my - 5)} Z',
-                 fl(N['mouth'], N['skinLine'], 3.4))
-        o += ell(mx - 1, my + h - 5 * k, 9 * k, 4.6 * k, f'fill="{N["tongue"]}"')
+                 fl(K['mouth'], lc, 3.2))
+        o += ell(mx - 1, my + h - 4.4 * k, 7.6 * k, 4 * k, f'fill="{K["tongue"]}"')
         return o
     if mode == 'o':                 # curious "hmm?"
-        return ell(mx + 2, my + 3, 6, 7, fl(N['mouth'], N['skinLine'], 3.2))
+        return ell(mx + 1, my + 2, 5.5, 6.5, fl(K['mouth'], lc, 3))
     if mode == 'hmm':               # little wavy curious mouth
-        return path(f'M{mx - 12},{my + 1} Q{mx - 6},{my - 4} {mx},{my + 1} Q{mx + 6},{my + 5} {mx + 12},{my - 1}',
-                    st(N['skinLine'], 4))
+        return path(f'M{mx - 11},{my + 1} Q{mx - 5},{my - 4} {mx},{my + 1} Q{mx + 5},{my + 5} {mx + 11},{my - 1}',
+                    st(lc, 3.8))
     return ''
 
 
-def beret(doc):
-    """Slouchy painter's beret, tilted down to the back (viewer's left), perched on the head."""
-    o = ''
-    # stalk (little stem on top)
-    o += path('M152,22 Q152,10 160,4', st(N['stalkLine'], 10))
-    o += path('M152,22 Q152,10 160,4', st(N['stalk'], 5.2))
-    cap = ('M58,74 C40,62 52,36 92,26 C126,16 182,12 216,20 C244,28 250,48 238,60 '
-           'C228,70 200,66 166,68 C130,70 100,78 82,84 C70,86 62,80 58,74 Z')
-    hi = ell(108, 32, 32, 8, 'fill="#FFFFFF" opacity=".6" transform="rotate(-10 108 32)"')
-    o += doc.shaded(f'<path d="{cap}" {{a}}/>', N['beret'], N['beretSh'], N['beretLine'], dx=-5, dy=-9, hi=hi)
-    # soft fold on top
-    o += path('M120,40 C150,30 196,28 222,34', st(N['beretSh'], 3.4))
-    # stitched rim where it hugs the head
-    o += path('M84,76 C120,64 180,58 230,60', st(N['beretSh'], 2.6) + ' stroke-dasharray="1 7"')
+def fluffy_circle(cx, cy, r, n=11, amp=0.12, phase=0.0):
+    """A circle with soft scalloped fur tufts (path d)."""
+    pts = []
+    for i in range(n):
+        a0 = phase + 2 * math.pi * i / n
+        a1 = phase + 2 * math.pi * (i + 1) / n
+        am = (a0 + a1) / 2
+        p0 = (cx + r * math.cos(a0), cy + r * math.sin(a0))
+        p1 = (cx + r * math.cos(a1), cy + r * math.sin(a1))
+        c = (cx + r * (1 + amp) * math.cos(am) / math.cos(math.pi / n), cy + r * (1 + amp) * math.sin(am) / math.cos(math.pi / n))
+        if i == 0:
+            pts.append(f'M{f(p0[0])},{f(p0[1])}')
+        pts.append(f'Q{f(c[0])},{f(c[1])} {f(p1[0])},{f(p1[1])}')
+    return ' '.join(pts) + ' Z'
+
+
+def ear(doc, cx, cy, r, inner_dx):
+    d = fluffy_circle(cx, cy, r, 10, 0.1, 0.3)
+    o = doc.shaded(f'<path d="{d}" {{a}}/>', K['fur'], K['furSh'], K['furLine'], dx=-6, dy=-6)
+    ix, iy = cx + inner_dx, cy + 4
+    o += ell(ix, iy, r * 0.56, r * 0.6, f'fill="{K["ear"]}"')
+    # fluffy white tufts in the ear
+    tuft = (f'M{f(ix - r * 0.52)},{f(iy + r * 0.1)} Q{f(ix - r * 0.3)},{f(iy - r * 0.2)} {f(ix - r * 0.12)},{f(iy - r * 0.02)} '
+            f'Q{f(ix)},{f(iy - r * 0.42)} {f(ix + r * 0.16)},{f(iy - r * 0.08)} Q{f(ix + r * 0.34)},{f(iy - r * 0.34)} '
+            f'{f(ix + r * 0.5)},{f(iy + r * 0.06)} Q{f(ix + r * 0.58)},{f(iy + r * 0.56)} {f(ix)},{f(iy + r * 0.62)} '
+            f'Q{f(ix - r * 0.6)},{f(iy + r * 0.56)} {f(ix - r * 0.52)},{f(iy + r * 0.1)} Z')
+    o += path(tuft, f'fill="{K["fluff"]}"')
+    return o
+
+
+def cap(doc):
+    """Cream painter's cap: a soft dome between the ears with a short brim towards the board (right)."""
+    dome = ('M96,70 C92,40 120,20 156,20 C192,20 216,36 218,62 C200,58 178,56 156,57 C134,58 112,64 96,70 Z')
+    hi = ell(130, 32, 22, 7, 'fill="#FFFFFF" opacity=".65" transform="rotate(-12 130 32)"')
+    o = doc.shaded(f'<path d="{dome}" {{a}}/>', K['cap'], K['capSh'], K['capLine'], dx=-6, dy=-8, hi=hi)
+    # band
+    band = 'M96,70 C112,62 134,57 156,56 C178,55 200,57 218,62 L219,72 C200,66 178,65 156,66 C134,67 114,72 98,79 Z'
+    o += path(band, fl(K['capSh'], K['capLine'], 3.6))
+    # brim towards the board
+    brim = 'M206,62 C226,58 248,62 256,70 C248,78 226,78 208,73 Z'
+    o += path(brim, fl(K['cap'], K['capLine'], 3.8))
+    o += path('M212,72 C228,75 244,75 252,71', st(K['capSh'], 3))
+    # seam + top button
+    o += path('M156,22 C150,34 148,46 150,57', st(K['capSh'], 2.8))
+    o += circ(156, 21, 4.4, fl(K['capSh'], K['capLine'], 2.6))
     return o
 
 
 def head(doc, eyes='open', mo='closed', brows=None, look=(-3, 3)):
     hx, hy, hrx, hry = HEAD
     o = ''
-    hi = ell(116, 84, 26, 14, 'fill="#FFFFFF" opacity=".28" transform="rotate(-30 116 84)"')
-    o += doc.shaded(f'<ellipse cx="{hx}" cy="{hy}" rx="{hrx}" ry="{hry}" {{a}}/>',
-                    N['skin'], N['skinSh'], N['skinLine'], dx=-12, dy=-10, hi=hi)
-    # soft turtle head patches at the back of the head
-    o += ell(98, 120, 9, 7, f'fill="{N["skinSh"]}" opacity=".55"')
-    o += ell(92, 100, 6, 5, f'fill="{N["skinSh"]}" opacity=".55"')
-    # nostrils on the snout
-    o += ell(226, 124, 2.4, 2.8, f'fill="{N["skinLine"]}"') + ell(234, 122, 2, 2.4, f'fill="{N["skinLine"]}"')
+    o += ear(doc, *EAR_F, inner_dx=3)
+    o += ear(doc, *EAR_B, inner_dx=4)
+    hi = ell(110, 80, 28, 14, 'fill="#FFFFFF" opacity=".22" transform="rotate(-32 110 80)"')
+    # head with a few fur tufts at the back of the cheek (viewer's left)
+    head_d = (f'M{hx - hrx},{hy} C{hx - hrx},{hy - hry * 0.56} {hx - hrx * 0.56},{hy - hry} {hx},{hy - hry} '
+              f'C{hx + hrx * 0.56},{hy - hry} {hx + hrx},{hy - hry * 0.56} {hx + hrx},{hy} '
+              f'C{hx + hrx},{hy + hry * 0.6} {hx + hrx * 0.55},{hy + hry} {hx},{hy + hry} '
+              f'C{hx - hrx * 0.5},{hy + hry} {hx - hrx * 0.8},{hy + hry * 0.74} {hx - hrx + 2},{hy + hry * 0.36} '
+              f'L{hx - hrx - 8},{hy + hry * 0.3} L{hx - hrx + 1},{hy + hry * 0.16} L{hx - hrx - 7},{hy + hry * 0.06} Z')
+    o += doc.shaded(f'<path d="{head_d}" {{a}}/>', K['fur'], K['furSh'], K['furLine'], dx=-12, dy=-10, hi=hi)
+    # muzzle / chin fluff
+    o += ell(168, 160, 34, 18, f'fill="{K["fluff"]}"')
     # cheeks
-    o += ell(116, 142, 15, 9, f'fill="{N["cheek"]}" opacity=".9"')
-    o += ell(226, 140, 9, 7, f'fill="{N["cheek"]}" opacity=".9"')
+    o += ell(100, 140, 14, 9, f'fill="{K["cheek"]}" opacity=".85"')
+    o += ell(222, 136, 10, 7, f'fill="{K["cheek"]}" opacity=".85"')
     lf = (look[0] * 0.8, look[1] * 0.8)
     o += eye(*EYE_N, mode=eyes, look=look)
     o += eye(*EYE_F, mode=eyes, look=lf)
     if brows:
         for (cx, cy, r), lift in zip((EYE_N, EYE_F), brows):
-            y = cy - r - 12 - lift
-            o += path(f'M{f(cx - 10)},{f(y + 3)} Q{f(cx)},{f(y - 4)} {f(cx + 10)},{f(y + 3)}', st(N['brow'], 4.2))
+            y = cy - r - 9 - lift
+            o += path(f'M{f(cx - 9)},{f(y + 3)} Q{f(cx)},{f(y - 4)} {f(cx + 9)},{f(y + 3)}', st(K['brow'], 4))
+    # big dark oval nose with a highlight
+    nx, ny, nrx, nry = NOSE
+    nose_d = (f'M{nx},{ny - nry} C{nx + nrx * 1.05},{ny - nry} {nx + nrx * 1.1},{ny + nry * 0.5} {nx + nrx * 0.6},{ny + nry * 0.85} '
+              f'C{nx + nrx * 0.3},{ny + nry * 1.05} {nx - nrx * 0.3},{ny + nry * 1.05} {nx - nrx * 0.6},{ny + nry * 0.85} '
+              f'C{nx - nrx * 1.1},{ny + nry * 0.5} {nx - nrx * 1.05},{ny - nry} {nx},{ny - nry} Z')
+    o += path(nose_d, fl(K['nose'], '#34303A', 3.4))
+    o += ell(nx - 7, ny - 11, 6, 8, f'fill="{K["noseHi"]}" transform="rotate(-18 {nx - 7} {ny - 11})"')
+    o += ell(nx - 8, ny - 14, 2.6, 3.4, 'fill="#FFFFFF" opacity=".85"')
     o += mouth(mo)
-    o += beret(doc)
+    o += cap(doc)
     return o
 
 
 def body(doc):
     o = ''
-    # tiny tail (back, viewer's left)
-    o += path('M70,262 Q50,268 44,280 Q60,282 76,274 Z', fl(N['skin'], N['skinLine']))
-    sx, sy, srx, sry = SHELL
-    shell_t = f'<ellipse cx="{sx}" cy="{sy}" rx="{srx}" ry="{sry}" {{a}}/>'
-    cid = doc.clip(shell_t.format(a=''))
-    o += shell_t.format(a=f'fill="{N["shellSh"]}"')
+    bx, by, brx, bry = BODY
+    body_t = f'<ellipse cx="{bx}" cy="{by}" rx="{brx}" ry="{bry}" {{a}}/>'
+    o += doc.shaded(body_t, K['fur'], K['furSh'], K['furLine'], dx=-12, dy=-10)
+    # cream apron on the front (towards the right), clipped to the body
+    cid = doc.clip(body_t.format(a=''))
+    apron = 'M140,196 L194,192 C200,206 204,214 212,222 C214,246 216,268 216,292 L124,292 C124,262 130,240 136,224 C140,214 140,206 140,196 Z'
     o += f'<g clip-path="url(#{cid})">'
-    o += f'<g transform="translate(-12,-10)">{shell_t.format(a=chr(102) + "ill=" + chr(34) + N["shell"] + chr(34))}</g>'
-    # scute patches (lighter), visible on the back half of the shell
-    for (cx, cy, r) in ((96, 210, 20), (78, 250, 17), (114, 250, 15), (124, 190, 13), (102, 280, 13)):
-        pts = ' '.join(f'{f(cx + r * math.cos(math.radians(30 + 60 * i)))},{f(cy + r * math.sin(math.radians(30 + 60 * i)))}'
-                       for i in range(6))
-        o += (f'<polygon points="{pts}" fill="{N["scute"]}" stroke="{N["shellSh"]}" stroke-width="3" '
-              f'stroke-linejoin="round"/>')
-    o += ell(84, 196, 12, 6, 'fill="#FFFFFF" opacity=".35" transform="rotate(-30 84 196)"')
+    o += path(apron, f'fill="{K["capSh"]}"')
+    o += f'<g transform="translate(-5,-4)">{path(apron, chr(102) + "ill=" + chr(34) + K["cap"] + chr(34))}</g>'
+    # pocket
+    o += rect(148, 240, 44, 26, 8, fl(K['cap'], K['capLine'], 3))
+    o += path('M152,248 L188,248', st(K['capSh'], 2.4) + ' stroke-dasharray="2 5"')
+    # soft grey smudges (never answer colours)
+    o += ell(170, 214, 7, 4.5, f'fill="{K["smudge"]}" opacity=".75" transform="rotate(-20 170 214)"')
+    o += circ(181, 207, 2.6, f'fill="{K["smudge"]}" opacity=".75"')
+    o += ell(146, 278, 6, 4, f'fill="{K["smudge"]}" opacity=".6"')
+    o += path(apron, f'fill="none" stroke="{K["capLine"]}" stroke-width="3.4" stroke-linejoin="round"')
     o += '</g>'
-    o += shell_t.format(a=f'fill="none" stroke="{N["shellLine"]}" stroke-width="{f(LW)}"')
-    # shell rim line (marginal scutes edge)
-    o += path('M68,252 Q80,284 132,288', st(N['shellLine'], 2.6) + ' opacity=".5"')
-    # hind flippers (feet) peeking under the shell
-    for cx, a in ((112, 6), (184, -6)):
-        o += doc.shaded(f'<ellipse cx="{cx}" cy="282" rx="23" ry="10" transform="rotate({a} {cx} 282)" {{a}}/>',
-                        N['skin'], N['skinSh'], N['skinLine'], dx=-4, dy=-4)
-        o += path(f'M{cx - 6},{287} L{cx - 6},{283} M{cx + 4},{288} L{cx + 4},{284}', st(N['skinSh'], 2.6))
-    # neck (plastron and head overlap it, so it reads as one soft neck, not a collar)
-    o += doc.shaded('<ellipse cx="162" cy="182" rx="30" ry="22" {a}/>', N['skin'], N['skinSh'], N['skinLine'],
-                    dx=-5, dy=-5)
-    # plastron (cream belly)
-    px, py, prx, pry = PLAST
-    o += doc.shaded(f'<ellipse cx="{px}" cy="{py}" rx="{prx}" ry="{pry}" {{a}}/>', N['cream'], N['creamSh'],
-                    N['creamLine'], dx=-7, dy=-6, w=3.8)
-    for d in (f'M{px - 40},220 Q{px},230 {px + 40},218', f'M{px - 43},244 Q{px},254 {px + 43},242',
-              f'M{px - 34},266 Q{px},274 {px + 34},264', f'M{px + 2},196 L{px + 2},280'):
-        o += path(d, st(N['creamSh'], 3.2))
+    o += body_t.format(a=f'fill="none" stroke="{K["furLine"]}" stroke-width="{f(LW)}"')
+    # apron straps going up to the neck
+    o += path('M144,198 L146,180 M190,194 L186,178', st(K['capLine'], 8))
+    o += path('M144,198 L146,180 M190,194 L186,178', st(K['cap'], 4))
+    # chest fluff above the bib
+    o += path('M146,186 Q154,198 166,190 Q174,200 186,188 L184,182 L148,182 Z', f'fill="{K["fluff"]}"')
+    # feet
+    for cx, a in ((116, 4), (182, -4)):
+        o += doc.shaded(f'<ellipse cx="{cx}" cy="282" rx="25" ry="10" transform="rotate({a} {cx} 282)" {{a}}/>',
+                        K['fur'], K['furSh'], K['furLine'], dx=-4, dy=-4)
+        o += path(f'M{cx + 8},{284} L{cx + 8},{279} M{cx + 16},{283} L{cx + 16},{278}', st(K['furSh'], 2.6))
     return o
 
 
-F_REST, N_REST = (SH_F, 22, 1), (SH_N, -20, 1)
+F_REST, N_REST = (SH_F, 20, 1), (SH_N, -22, 1)
 POSES = {
-    #          eyes      mouth     far flipper             near (right) flipper       tilt brows    look
+    #          eyes      mouth     far arm                 near (right) arm           tilt brows    look
     'idle':    ('open',  'closed', F_REST,                 N_REST,                    0, None,     (-3, 3)),
     'blink':   ('closed', 'closed', F_REST,                N_REST,                    0, None,     (-3, 3)),
-    'talk':    ('open',  'talk',   (SH_F, 30, 1),          (SH_N, -34, 1),            0, None,     (-3, 3)),
-    'happy':   ('wide',  'smile',  (SH_F, 52, 1),          (SH_N, -52, 1),            0, None,     (-3, 2)),
-    'cheer':   ('happy', 'big',    ((102, 194), 148, 1),   ((208, 192), -146, 1),     0, None,     (0, 0)),
-    'think':   ('look',  'hmm',    F_REST,                 ((222, 210), 150, 0.82),   7, (0, 6),   (5, -6)),
-    'oops':    ('wide',  'o',      (SH_F, 40, 0.95),       ((206, 196), -72, 0.92),  -7, (9, 0),   (-2, 1)),
-    'wave':    ('open',  'smile',  F_REST,                 ((210, 190), -164, 1),     0, None,     (-3, 3)),
-    'paint':   ('open',  'smile',  F_REST,                 ((206, 196), -104, 1),     0, None,     (-1, 3)),
-    'point':   ('look',  'talk',   F_REST,                 ((208, 192), -132, 1),     0, (4, 4),   (6, -5)),
-    'full_wave': ('wide', 'smile', ((104, 198), 62, 1),    ((210, 190), -164, 1),     0, None,     (-3, 3)),
+    'talk':    ('open',  'talk',   (SH_F, 30, 1),          (SH_N, -36, 1),            0, None,     (-3, 3)),
+    'happy':   ('wide',  'smile',  (SH_F, 52, 1),          (SH_N, -54, 1),            0, None,     (-3, 2)),
+    'cheer':   ('happy', 'big',    ((100, 200), 138, 1),   ((198, 198), -136, 1),     0, None,     (0, 0)),
+    'think':   ('look',  'hmm',    F_REST,                 ((206, 214), 156, 0.86),   7, (0, 6),   (5, -6)),
+    'oops':    ('wide',  'o',      (SH_F, 40, 0.95),       ((196, 202), -74, 0.94),  -7, (9, 0),   (-2, 1)),
+    'wave':    ('open',  'smile',  F_REST,                 ((200, 198), -140, 1),     0, None,     (-3, 3)),
+    'paint':   ('open',  'smile',  F_REST,                 ((196, 202), -106, 1),     0, None,     (-1, 3)),
+    'point':   ('look',  'talk',   F_REST,                 ((196, 200), -134, 1),     0, (4, 4),   (6, -5)),
+    'full_wave': ('wide', 'smile', ((100, 204), 46, 1),    ((200, 198), -140, 1),     0, None,     (-3, 3)),
 }
 # suggested brush angle per frame: degrees, canvas convention (0 = pointing right, -90 = pointing up), the
 # direction from the grip point towards the bristle tip.
-BRUSH_ANG = {'idle': -62, 'blink': -62, 'talk': -58, 'happy': -50, 'cheer': -70, 'think': -15, 'oops': -55,
-             'wave': -40, 'paint': -18, 'point': -40, 'full_wave': -40}
+BRUSH_ANG = {'idle': -62, 'blink': -62, 'talk': -58, 'happy': -50, 'cheer': -78, 'think': 28, 'oops': -55,
+             'wave': -62, 'paint': -18, 'point': -40, 'full_wave': -62}
 
 
-def palette(cx, cy):
-    """A small wooden-cream painter's palette for the title pose (held in the far flipper)."""
-    o = path(f'M{cx - 34},{cy + 4} C{cx - 36},{cy - 22} {cx + 6},{cy - 30} {cx + 30},{cy - 16} '
-             f'C{cx + 42},{cy - 8} {cx + 34},{cy + 4} {cx + 24},{cy + 6} C{cx + 14},{cy + 8} {cx + 16},{cy + 20} '
-             f'{cx + 4},{cy + 24} C{cx - 14},{cy + 30} {cx - 32},{cy + 22} {cx - 34},{cy + 4} Z',
-             fl('#EBD3A8', '#8A6435', 4))
-    for (dx, dy, c) in ((-20, -2, '#E84A4A'), (-12, -16, '#FFD23F'), (6, -18, '#3C8DE8'), (20, -6, '#4CC26B'),
-                        (-18, 14, '#FF8FC0')):
-        o += circ(cx + dx, cy + dy, 6.2, f'fill="{c}"') + circ(cx + dx - 2, cy + dy - 2, 1.8, 'fill="#FFFFFF" opacity=".7"')
+def paint_can(cx, cy, s=1.0):
+    """A little silver tin with a wire handle and CREAM paint (title pose, held in the far paw)."""
+    def P(x, y):
+        return f'{f(cx + x * s)},{f(cy + y * s)}'
+    o = path(f'M{P(-20, -14)} Q{P(0, -44)} {P(20, -14)}', st('#6B7380', 3.4 * s))
+    o += path(f'M{P(-20, -10)} L{P(-18, 22)} Q{P(0, 28)} {P(18, 22)} L{P(20, -10)} Z', fl('#C9CED6', '#6B7380', 3.4 * s))
+    o += path(f'M{P(-14, -4)} L{P(-13, 18)}', st('#E6E9EE', 4 * s))
+    o += ell(cx, cy - 10 * s, 20 * s, 6 * s, fl('#F4EBDD', '#8C7D69', 3 * s))
+    o += path(f'M{P(8, -6)} Q{P(12, 4)} {P(9, 10)}', st('#F4EBDD', 5 * s))
     return o
 
 
 def kiki(doc, pose):
     eyes, mo, fF, fN, tilt, brows, look = POSES[pose]
     o = ''
-    if pose != 'full_wave':
-        o += flipper(doc, *fF)
-    o += body(doc)
+    o += arm(doc, *fF)
     if pose == 'full_wave':
-        tx, ty = local_pt(*fF, (2, 58))
-        o += palette(tx - 8, ty + 4)
-        o += flipper(doc, *fF)
+        tx, ty = local_pt(*fF, (0, 58))
+        o += paint_can(tx + 2, ty + 12, 1.35)
+        # paw wrapped over the handle
+        o += ell(tx, ty - 2, 12, 9, fl(K['fur'], K['furLine'], 3.6))
+    o += body(doc)
     hd = head(doc, eyes, mo, brows, look)
     if tilt:
         hd = f'<g transform="rotate({tilt} {NECK[0]} {NECK[1]})">{hd}</g>'
     o += hd
     if pose in ('wave', 'full_wave'):
-        o += path('M262,40 Q276,52 278,70 M280,30 Q294,48 292,74', st(N['skinSh'], 3.6) + ' opacity=".7"')
+        o += path('M268,92 Q282,104 284,122 M284,80 Q298,98 296,126', st(K['furSh'], 3.6) + ' opacity=".7"')
     if pose == 'cheer':
-        for (x, y, r) in ((40, 120, 5), (258, 112, 5), (30, 92, 3.4), (270, 84, 3.4)):
-            o += circ(x, y, r, f'fill="none" stroke="{N["shellSh"]}" stroke-width="2.6" opacity=".7"')
-    o += flipper(doc, *fN)
+        for (x, y, s) in ((36, 118, 8), (266, 108, 8), (28, 82, 5), (276, 78, 5)):
+            o += path(f'M{x},{y - s} L{x + s * 0.3},{y - s * 0.3} L{x + s},{y} L{x + s * 0.3},{y + s * 0.3} L{x},{y + s} '
+                      f'L{x - s * 0.3},{y + s * 0.3} L{x - s},{y} L{x - s * 0.3},{y - s * 0.3} Z',
+                      f'fill="#FFF3C8" stroke="{K["capLine"]}" stroke-width="1.6"')
+    if pose == 'oops':
+        o += path('M262,70 Q264,56 276,56 Q288,58 284,70 Q280,78 274,80 L274,86', st(K['furLine'], 4.4) + ' opacity=".75"')
+        o += circ(274, 96, 3, f'fill="{K["furLine"]}" opacity=".75"')
+    o += arm(doc, *fN)
     return o
 
 
@@ -343,13 +389,13 @@ def hand_table():
 
 def write_kiki():
     for pose in POSES:
-        d = Doc('n')
+        d = Doc('k')
         b = kiki(d, pose)
         write(f'characters/kiki_{pose}.svg', svg(300, 300, b, ''.join(d.defs)))
     tbl = hand_table()
     os.makedirs(os.path.dirname(HAND_JSON), exist_ok=True)
     with open(HAND_JSON, 'w') as fh:
-        json.dump({'_about': ('Kiki right (near) front flipper grip point per frame, in the 0 0 300 300 viewBox '
+        json.dump({'_about': ('Kiki right (near) paw grip point per frame, in the 0 0 300 300 viewBox '
                               '(feet anchor 150,292). angle = suggested brush direction in degrees, canvas convention '
                               '(0 = pointing right, -90 = up), from the grip towards the bristle tip. The handle may '
                               'stick out ~16 px behind the grip; bristle tip ~60 px ahead at in-SVG scale.'),
@@ -358,174 +404,216 @@ def write_kiki():
     return tbl
 
 
-# ======================================================================= FISHY
-FI = {'fill': '#C9B6E4', 'shade': '#A994CC', 'line': '#6A5690', 'fin': '#B7A2D9', 'stripe': '#FFF1DC'}
+# ======================================================================= PIGEON
+PG = {'fill': '#B9B4C8', 'shade': '#9C96AF', 'line': '#5E5874', 'light': '#D6D2E0', 'wing': '#A9A3BC',
+      'bar': '#6F6987', 'neck': '#7FAFA8', 'neck2': '#B08DB0', 'beak': '#7A7486', 'cere': '#F1EEF4',
+      'feet': '#F09AA6', 'feetLine': '#B5606E'}
 
 
-def pigeon(happy=False):
-    d = Doc('f')
-    o = ''
-    # tail
-    o += d.shaded('<path d="M40,60 C28,44 16,34 8,32 C12,48 12,72 8,88 C16,86 28,76 40,60 Z" {a}/>',
-                  FI['fin'], FI['shade'], FI['line'], -3, -3, 3.8)
-    # dorsal + belly fin
-    o += path('M64,32 C70,14 96,12 108,28 Z', fl(FI['fin'], FI['line'], 3.8))
-    o += path('M72,88 C76,100 90,102 96,90 Z', fl(FI['fin'], FI['line'], 3.6))
-    body_t = '<ellipse cx="82" cy="60" rx="48" ry="33" {a}/>'
-    cid = d.clip(body_t.format(a=''))
-    o += body_t.format(a=f'fill="{FI["shade"]}"')
-    o += f'<g clip-path="url(#{cid})"><g transform="translate(-7,-6)">{body_t.format(a="fill=" + chr(34) + FI["fill"] + chr(34))}</g>'
-    for x in (58, 86):
-        o += path(f'M{x},20 C{x + 10},44 {x + 10},76 {x},100 L{x + 12},100 C{x + 22},76 {x + 22},44 {x + 12},20 Z',
-                  f'fill="{FI["stripe"]}"')
-    o += ell(62, 40, 14, 6, 'fill="#FFFFFF" opacity=".45" transform="rotate(-22 62 40)"')
-    o += '</g>'
-    o += body_t.format(a=f'fill="none" stroke="{FI["line"]}" stroke-width="3.8"')
-    # side fin
-    o += path('M92,62 C80,60 70,68 68,78 C78,80 90,74 92,62 Z', fl(FI['fin'], FI['line'], 3))
-    # face
-    o += ell(118, 70, 6.5, 4.5, 'fill="#F6B1A0" opacity=".9"')
-    if happy:
-        o += path('M100,52 Q108,40 116,52', st('#2F2A3A', 4.4))
-        o += path('M108,72 Q118,74 126,68 Q124,82 114,82 Q106,80 108,72 Z', fl('#7C3B33', FI['line'], 2.6))
-        o += ell(116, 78, 4.4, 2.4, 'fill="#F28F86"')
-    else:
-        o += circ(108, 50, 11, fl('#FFFFFF', FI['line'], 3))
-        o += circ(110, 51, 6.6, 'fill="#2F2A3A"') + circ(108, 48.5, 2.4, 'fill="#FFFFFF"')
-        o += path('M110,72 Q118,78 126,70', st(FI['line'], 3.2))
-    return svg(160, 120, o, ''.join(d.defs))
-
-
-# ======================================================================= CLAM / PEARL
-CL = {'fill': '#E4C9C2', 'shade': '#C9A79F', 'line': '#8E6A63', 'light': '#F3E2DD', 'inside': '#F8E6E0'}
-
-
-def pot_base(d):
-    """Lower shell half, a fan on the sand; rim at y ~ 96."""
-    t = '<path d="M14,96 C14,124 44,134 80,134 C116,134 146,124 146,96 C126,104 104,106 80,106 C56,106 34,104 14,96 Z" {a}/>'
-    o = ell(80, 134, 64, 5, 'fill="#5A4A44" opacity=".14"')
-    o += d.shaded(t, CL['fill'], CL['shade'], CL['line'], -5, -4, 4)
-    for x in (40, 60, 80, 100, 120):
-        o += path(f'M{x},{108 if x != 80 else 109} Q{80 + (x - 80) * 1.12},122 {80 + (x - 80) * 0.9},131',
-                  st(CL['shade'], 2.6))
+def wing(d, sx, sy, ang, sc, base, shade):
+    """Wing from shoulder (sx,sy); ang 0 = pointing straight up, negative = tips back (left).
+    Rounded leading edge, three soft feather tips at the top that sweep back."""
+    tf = f'translate({f(sx)},{f(sy)}) rotate({f(ang)}) scale({f(sc)})'
+    w = ('M16,2 C20,-22 2,-44 -30,-54 C-24,-46 -26,-40 -20,-34 C-28,-30 -28,-22 -18,-18 '
+         'C-24,-12 -22,-4 -12,-2 C-14,4 -10,10 -2,10 C8,10 14,8 16,2 Z')
+    hi = f'<path d="M10,-6 C10,-22 0,-36 -18,-46" transform="{tf}" {st(PG["light"], 4)} opacity=".8"/>'
+    o = d.shaded(f'<path d="{w}" transform="{tf}" {{a}}/>', base, shade, PG['line'], 3, -3, 3.4, hi)
+    o += (f'<path d="M-20,-34 C-12,-30 -6,-28 0,-28 M-18,-18 C-10,-14 -4,-13 4,-14 M2,-36 C-2,-30 -4,-26 -4,-22 '
+          f'M8,-20 C4,-14 2,-10 2,-6" transform="{tf}" {st(PG["bar"], 3)}/>')
     return o
 
 
-def lid(d, open_=False):
-    t = ('<path d="M12,96 C10,58 42,30 80,30 C118,30 150,58 148,96 C126,104 104,106 80,106 '
-         'C56,106 34,104 12,96 Z" {a}/>')
-    hi = ell(52, 52, 20, 9, 'fill="#FFFFFF" opacity=".45" transform="rotate(-28 52 52)"')
-    o = d.shaded(t, CL['fill'], CL['shade'], CL['line'], -7, -6, 4, hi)
-    for x in (36, 58, 80, 102, 124):
-        o += path(f'M80,{f(98)} Q{80 + (x - 80) * 0.9},{60} {80 + (x - 80) * 1.25},{f(42 + abs(x - 80) * 0.5)}',
-                  st(CL['shade'], 2.8))
-    # scalloped rim
-    o += path('M16,98 Q26,92 36,100 Q46,94 58,103 Q69,96 80,105 Q91,96 102,103 Q114,94 124,100 Q134,92 144,98',
-              st(CL['line'], 2.6) + ' opacity=".55"')
-    o += circ(80, 32, 0.1, '')
-    if open_:
-        inner = ell(80, 100, 64, 11, fl(CL['inside'], CL['line'], 3))
-        return f'<g transform="translate(0,-27) rotate(-5 80 96)">{o}{inner}</g>'
+def pigeon(happy=False):
+    d = Doc('p')
+    o = ''
+    far_ang, near_ang = (34, -46) if happy else (14, 4)
+    # far wing (behind)
+    o += wing(d, 92, 56, far_ang, 0.8, PG['wing'], PG['shade'])
+    # tail fan
+    o += d.shaded('<path d="M46,66 C34,62 18,60 8,64 C10,72 12,78 10,86 C22,88 36,84 48,78 Z" {a}/>',
+                  PG['wing'], PG['shade'], PG['line'], -3, -3, 3.4)
+    o += path('M12,72 L42,72 M14,80 L42,77', st(PG['bar'], 2.6) + ' opacity=".7"')
+    # feet (little pink, tucked under in flight)
+    for x in (80, 94):
+        o += path(f'M{x},90 L{x - 2},100 M{x - 2},100 L{x - 8},104 M{x - 2},100 L{x + 2},106 M{x - 2},100 L{x + 5},102',
+                  st(PG['feetLine'], 5.2))
+        o += path(f'M{x},90 L{x - 2},100 M{x - 2},100 L{x - 8},104 M{x - 2},100 L{x + 2},106 M{x - 2},100 L{x + 5},102',
+                  st(PG['feet'], 2.6))
+    # plump body
+    body_t = '<path d="M40,70 C40,48 62,38 86,40 C108,42 124,54 124,70 C124,88 104,96 82,96 C58,96 40,88 40,70 Z" {a}/>'
+    hi = ell(66, 52, 16, 6, 'fill="#FFFFFF" opacity=".4" transform="rotate(-14 66 52)"')
+    o += d.shaded(body_t, PG['fill'], PG['shade'], PG['line'], -6, -6, 3.8, hi)
+    # chest
+    o += ell(108, 74, 14, 16, f'fill="{PG["light"]}" opacity=".7"')
+    # iridescent neck
+    neck = 'M98,56 C100,40 110,34 120,36 C132,40 134,56 130,70 C124,78 108,78 100,70 Z'
+    o += path(neck, f'fill="{PG["neck"]}"')
+    o += path('M104,66 C110,56 122,54 130,62 C128,72 112,76 104,66 Z', f'fill="{PG["neck2"]}" opacity=".8"')
+    # head
+    hd = '<circle cx="122" cy="34" r="17" {a}/>'
+    o += d.shaded(hd, PG['fill'], PG['shade'], PG['line'], -4, -4, 3.6)
+    o += path('M100,70 C100,60 104,52 108,46', st(PG['line'], 3) + ' opacity=".6"')
+    # beak + cere
+    o += path('M136,32 C144,32 150,36 152,40 C146,42 140,42 136,40 Z', fl(PG['beak'], PG['line'], 2.6))
+    o += ell(138, 31, 4, 2.6, f'fill="{PG["cere"]}"')
+    # cheek
+    o += ell(130, 44, 4.5, 3, 'fill="#F6B1A0" opacity=".85"')
+    # eye
+    if happy:
+        o += path('M118,32 Q124,22 130,32', st('#2F2A3A', 3.8))
+    else:
+        o += circ(125, 30, 7, fl('#FFFFFF', PG['line'], 2.6))
+        o += circ(126.5, 31, 4.4, 'fill="#2F2A3A"') + circ(125, 29.2, 1.7, 'fill="#FFFFFF"')
+    # near wing (in front)
+    o += wing(d, 76, 64, near_ang, 0.92, PG['fill'], PG['shade'])
+    if happy:
+        o += path('M24,30 L28,38 M14,44 L22,46 M140,8 L136,16 M152,18 L144,22', st(PG['bar'], 2.6) + ' opacity=".6"')
+    return svg(160, 120, o, ''.join(d.defs))
+
+
+# ======================================================================= POT / FLOWER
+PT = {'fill': '#D9845E', 'shade': '#B9653F', 'line': '#7E4128', 'light': '#EBA483', 'soil': '#6D4C3B',
+      'leaf': '#8FA88A', 'leafSh': '#6E8A6A', 'leafLine': '#4F6650'}
+FW = {'petal': '#FFF4E0', 'petalSh': '#F7D9BE', 'tip': '#FFC9A8', 'line': '#C08A6A', 'mid': '#F2B36B', 'midSh': '#D98E45',
+      'midLine': '#9E6130'}
+
+
+def leaf(d, x, y, ang, s=1.0):
+    tf = f'translate({f(x)},{f(y)}) rotate({f(ang)}) scale({f(s)})'
+    lp = 'M0,0 C-12,-10 -12,-30 0,-44 C12,-30 12,-10 0,0 Z'
+    o = d.shaded(f'<path d="{lp}" transform="{tf}" {{a}}/>', PT['leaf'], PT['leafSh'], PT['leafLine'], -3, -2, 3.2)
+    o += f'<path d="M0,-4 L0,-36" transform="{tf}" {st(PT["leafSh"], 2.4)}/>'
+    return o
+
+
+def daisy(cx, cy, r, d, petals=10):
+    o = ''
+    for i in range(petals):
+        a = 360 * i / petals - 90
+        tf = f'translate({f(cx)},{f(cy)}) rotate({f(a)})'
+        pp = f'M{f(r * 0.2)},{f(-r * 0.2)} C{f(r * 0.6)},{f(-r * 0.36)} {f(r * 1.02)},{f(-r * 0.24)} {f(r)},0 ' \
+             f'C{f(r * 1.02)},{f(r * 0.24)} {f(r * 0.6)},{f(r * 0.36)} {f(r * 0.2)},{f(r * 0.2)} Z'
+        o += f'<path d="{pp}" transform="{tf}" {fl(FW["petal"], FW["line"], max(2, r * 0.09))}/>'
+        o += f'<path d="M{f(r * 0.72)},0 L{f(r * 0.92)},0" transform="{tf}" {st(FW["tip"], r * 0.2)}/>'
+    mid = f'<circle cx="{f(cx)}" cy="{f(cy)}" r="{f(r * 0.36)}" {{a}}/>'
+    o += d.shaded(mid, FW['mid'], FW['midSh'], FW['midLine'], -r * 0.07, -r * 0.07, max(2, r * 0.08),
+                  circ(cx - r * 0.12, cy - r * 0.12, r * 0.09, 'fill="#FFFFFF" opacity=".8"'))
+    for i in range(5):
+        a = math.radians(72 * i + 20)
+        o += circ(cx + r * 0.17 * math.cos(a) + r * 0.03, cy + r * 0.17 * math.sin(a) + r * 0.03, r * 0.035,
+                  f'fill="{FW["midLine"]}" opacity=".6"')
     return o
 
 
 def pot(open_=False):
-    d = Doc('k')
-    o = ''
+    d = Doc('t')
+    o = ell(80, 135, 50, 4.5, 'fill="#3A3540" opacity=".14"')
     if open_:
-        g = d.uid('r')
-        d.defs.append(f'<radialGradient id="{g}"><stop offset="0" stop-color="#FFFBEA" stop-opacity="1"/>'
-                      f'<stop offset=".45" stop-color="#FFF1C0" stop-opacity=".75"/>'
-                      f'<stop offset="1" stop-color="#FFF1C0" stop-opacity="0"/></radialGradient>')
-        o += lid(d, True)
-        # inside of the shell
-        o += path('M18,96 C30,86 56,82 80,82 C104,82 130,86 142,96 C122,104 102,106 80,106 C58,106 38,104 18,96 Z',
-                  fl(CL['inside'], CL['line'], 3.2))
-        o += pot_base(d)
-        o += ell(80, 94, 40, 22, f'fill="url(#{g})"')
-        for (x, y, s) in ((50, 70, 6), (112, 64, 5), (92, 54, 4)):
+        o += path('M80,82 C78,66 82,52 80,40', st(PT['leafLine'], 7))
+        o += path('M80,82 C78,66 82,52 80,40', st(PT['leaf'], 3.6))
+    # leaves behind the rim
+    o += leaf(d, 70, 80, -34, 1.0) + leaf(d, 92, 80, 30, 1.0) + leaf(d, 80, 82, 2, 1.12)
+    o += leaf(d, 60, 82, -66, 0.8) + leaf(d, 102, 82, 64, 0.8)
+    # pot body
+    body_t = '<path d="M36,88 L124,88 L112,130 C110,134 106,136 100,136 L60,136 C54,136 50,134 48,130 Z" {a}/>'
+    o += d.shaded(body_t, PT['fill'], PT['shade'], PT['line'], -8, -2, 4,
+                  path('M48,96 L56,128', st(PT['light'], 5) + ' opacity=".8"'))
+    rim_t = '<rect x="28" y="72" width="104" height="20" rx="7" {a}/>'
+    o += d.shaded(rim_t, PT['fill'], PT['shade'], PT['line'], -6, -3, 4,
+                  path('M36,78 L74,78', st(PT['light'], 4) + ' opacity=".85"'))
+    o += ell(80, 73, 46, 3.6, f'fill="{PT["soil"]}" opacity=".9"')
+    # a little painted heart-free decoration: two dots
+    o += circ(70, 112, 3.4, f'fill="{PT["light"]}"') + circ(90, 112, 3.4, f'fill="{PT["light"]}"') + \
+        circ(80, 118, 3.4, f'fill="{PT["light"]}"')
+    if open_:
+        o += leaf(d, 80, 60, -60, 0.5) + leaf(d, 80, 54, 58, 0.48)
+        o += daisy(80, 34, 30, d, 11)
+        for (x, y, s) in ((30, 30, 6), (132, 24, 5), (122, 56, 4)):
             o += path(f'M{x},{y - s} L{x + s * 0.3},{y - s * 0.3} L{x + s},{y} L{x + s * 0.3},{y + s * 0.3} L{x},{y + s} '
-                      f'L{x - s * 0.3},{y + s * 0.3} L{x - s},{y} L{x - s * 0.3},{y - s * 0.3} Z', 'fill="#FFF6C8"')
-    else:
-        o += pot_base(d)
-        o += lid(d)
+                      f'L{x - s * 0.3},{y + s * 0.3} L{x - s},{y} L{x - s * 0.3},{y - s * 0.3} Z',
+                      'fill="#FFF3C8" stroke="#D2A85E" stroke-width="1.2"')
     return svg(160, 140, o, ''.join(d.defs))
 
 
 def flower():
-    g = 'pg1'
-    defs = (f'<radialGradient id="{g}" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#FFFFFF"/>'
-            f'<stop offset=".55" stop-color="#F6EFF4"/><stop offset="1" stop-color="#D9CBE0"/></radialGradient>')
-    o = circ(32, 33, 23, f'fill="url(#{g})" stroke="#9C8AA6" stroke-width="3.4"')
-    o += path('M16,40 Q26,52 44,48', st('#E9D6EC', 3) + ' opacity=".9"')
-    o += ell(24, 24, 7, 4.5, 'fill="#FFFFFF" transform="rotate(-35 24 24)"')
-    o += path('M50,6 L52,12 L58,14 L52,16 L50,22 L48,16 L42,14 L48,12 Z', 'fill="#FFF6C8" stroke="#E2C86A" stroke-width="1.2"')
-    return svg(64, 64, o, defs)
+    d = Doc('w')
+    return svg(64, 64, daisy(32, 32, 28, d, 11), ''.join(d.defs))
 
 
 # ======================================================================= ICON
-def brush(x, y, ang, length=96, color='#3C8DE8'):
+def brush(x, y, ang, length=96, color='#E84A4A', dark='#A8282E'):
     """Brush whose handle is gripped at (x,y), pointing along ang (degrees, canvas convention)."""
     o = f'<g transform="translate({f(x)},{f(y)}) rotate({f(ang)})">'
     o += rect(-24, -5.5, length - 20, 11, 5.5, fl('#C98F5A', '#6E4526', 3.4))
     o += rect(length - 48, -7.5, 18, 15, 3, fl('#C9CED6', '#6B7380', 3))
     o += path(f'M{length - 31},-8 C{length - 14},-10 {length - 4},-4 {length},0 C{length - 4},4 {length - 14},10 '
-              f'{length - 31},8 Z', fl(color, '#A8282E', 3))
+              f'{length - 31},8 Z', fl(color, dark, 3))
     return o + '</g>'
 
 
 def icon():
     d = Doc('i')
-    g = d.uid('w')
-    d.defs.append(f'<linearGradient id="{g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FD3D8"/>'
-                  f'<stop offset="1" stop-color="#2E8FA8"/></linearGradient>')
+    g = d.uid('s')
+    d.defs.append(f'<linearGradient id="{g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B58FC4"/>'
+                  f'<stop offset=".45" stop-color="#F7A97B"/><stop offset="1" stop-color="#FFE3B0"/></linearGradient>')
     o = rect(0, 0, 512, 512, 0, f'fill="url(#{g})"')
-    # god rays
-    for x0 in (90, 230, 380):
-        o += path(f'M{x0},0 L{x0 + 60},0 L{x0 - 20},420 L{x0 - 90},420 Z', 'fill="#FFFFFF" opacity=".10"')
-    # far reef / kelp silhouettes
-    o += path('M0,400 C40,360 80,380 110,350 C140,320 170,370 210,360 L210,512 L0,512 Z', 'fill="#3E9AAE" opacity=".6"')
-    o += path('M30,420 C20,360 46,330 36,280 M60,420 C70,370 52,340 64,300', st('#4FA59B', 12) + ' opacity=".6"')
-    # sand
-    o += path('M0,440 C120,420 260,428 512,410 L512,512 L0,512 Z', fl('#EAD7AE', '#C9B07E', 4))
-    o += ell(420, 470, 30, 6, 'fill="#D8C08E"') + ell(140, 490, 40, 6, 'fill="#D8C08E"')
-    # bubbles
-    for (x, y, r) in ((470, 70, 12), (440, 40, 7), (300, 52, 9), (60, 70, 8)):
-        o += circ(x, y, r, 'fill="#FFFFFF" fill-opacity=".25" stroke="#FFFFFF" stroke-width="3" opacity=".8"')
-    # canvas board (shell-ish frame) with a half-painted fish
-    o += path('M296,410 L280,470 M440,410 L456,470', st('#8A6435', 10))
-    o += rect(232, 120, 262, 296, 34, fl('#F3D9C6', '#9E7166', 6))
-    o += rect(252, 140, 222, 256, 20, fl('#FFF8EC', '#C9A79F', 4))
-    fish_body = 'M300,268 C300,222 344,196 386,196 C428,196 452,232 452,268 C452,304 428,338 386,338 C344,338 300,312 300,268 Z'
-    fish_tail = 'M304,268 L262,224 C270,252 270,284 262,312 Z'
-    cid = d.clip(f'<path d="{fish_body}"/>')
-    o += path(fish_tail, 'fill="#FFFFFF"')
-    o += path(fish_body, 'fill="#FFFFFF"')
-    # painted part of the body (left half, blue) with the wobbly fill edge
-    o += (f'<g clip-path="url(#{cid})"><path d="M290,180 L372,180 C356,214 386,236 366,268 C350,296 384,316 370,350 '
-          f'L290,350 Z" fill="#E84A4A"/><path d="M290,180 L340,180 C316,200 312,220 300,250 Z" fill="#F7A0A0" '
-          f'opacity=".7"/></g>')
-    o += path(fish_tail, st('#33405E', 6))
-    o += path(fish_body, st('#33405E', 6))
-    o += path('M372,200 C392,174 420,176 432,208 Z', 'fill="#FFD23F"')
-    o += path('M372,200 C392,174 420,176 432,208', st('#33405E', 6))
-    o += circ(420, 252, 11, 'fill="#33405E"') + circ(417, 248, 3.6, 'fill="#FFFFFF"')
-    o += path('M428,292 Q440,296 446,286', st('#33405E', 5))
-    # paint drops
-    o += circ(352, 372, 6, 'fill="#E84A4A"')
+    # sun low over the city
+    o += circ(392, 236, 62, 'fill="#FFE9B8" opacity=".55"') + circ(392, 236, 44, 'fill="#FFF1C9"')
+    # far skyline
+    sky = ('M0,330 L0,250 L34,250 L34,214 Q50,196 66,214 L66,260 L96,260 L96,196 L132,196 L132,268 L160,268 L160,226 '
+           'Q176,204 192,226 L192,280 L226,280 L226,200 L238,186 L250,200 L250,284 L284,284 L284,236 L326,236 L326,290 '
+           'L360,290 L360,214 Q380,196 400,214 L400,282 L432,282 L432,240 L472,240 L472,278 L512,278 L512,330 Z')
+    o += path(sky, 'fill="#C88E9E" opacity=".75"')
+    for (x, y) in ((44, 230), (106, 214), (106, 236), (120, 214), (236, 214), (236, 240), (296, 252), (312, 252),
+                   (372, 230), (386, 252), (444, 256), (458, 256)):
+        o += rect(x, y, 7, 9, 2, 'fill="#FFE0A6" opacity=".9"')
+    # nearer townhouse row
+    o += path('M0,400 L0,312 L60,312 L60,296 L120,296 L120,320 L190,320 L190,300 L250,300 L250,330 L512,330 L512,400 Z',
+              'fill="#B48A7E"')
+    o += path('M0,312 L60,312 M60,296 L120,296 M120,320 L190,320 M190,300 L250,300', st('#8E6A63', 4))
+    for (x, y) in ((16, 330), (80, 316), (140, 340), (206, 320)):
+        o += rect(x, y, 22, 28, 4, fl('#FFE0A6', '#8E6A63', 3))
+    # sidewalk
+    o += rect(0, 396, 512, 116, 0, 'fill="#D9D2C5"')
+    o += path('M0,396 L512,396', st('#BDB5A8', 6))
+    for x in (60, 190, 320, 450):
+        o += path(f'M{x},400 L{x - 24},512', st('#C9C1B3', 3))
+    # easel legs + board
+    o += path('M290,420 L268,500 M452,420 L474,500 M372,420 L372,496', st('#9C7046', 12))
+    o += path('M290,420 L268,500 M452,420 L474,500 M372,420 L372,496', st('#C89B6A', 6))
+    o += rect(232, 136, 272, 290, 22, fl('#C89B6A', '#7A5432', 6))
+    o += rect(250, 154, 236, 254, 12, fl('#FFF8EC', '#9C7046', 4))
+    for x in (300, 436):
+        o += rect(x - 12, 126, 24, 22, 5, fl('#E2B85C', '#9C7A2E', 3.4))
+    # the bus on the board: body half painted red, windows, wheels
+    bus = 'M266,236 C266,222 276,214 290,214 L452,214 C466,214 474,224 474,240 L474,336 C474,344 468,350 460,350 L280,350 C272,350 266,344 266,336 Z'
+    cid = d.clip(f'<path d="{bus}"/>')
+    o += path(bus, 'fill="#FFFFFF"')
+    o += (f'<g clip-path="url(#{cid})"><path d="M250,200 L372,200 C356,232 384,258 364,290 C348,318 380,334 368,360 '
+          f'L250,360 Z" fill="#E84A4A"/><path d="M250,200 L360,200 L360,228 L250,228 Z" fill="#F7A0A0" opacity=".55"/>'
+          f'<path d="M250,330 L372,330 L372,360 L250,360 Z" fill="#A8282E" opacity=".55"/></g>')
+    o += path(bus, st('#33405E', 6))
+    for x in (284, 336, 388):
+        o += rect(x, 232, 40, 40, 8, fl('#FFFFFF', '#33405E', 5))
+    o += rect(438, 232, 26, 82, 6, fl('#FFFFFF', '#33405E', 5))
+    o += path('M266,300 L430,300', st('#33405E', 4))
+    for x in (312, 428):
+        o += circ(x, 352, 24, fl('#FFFFFF', '#33405E', 6)) + circ(x, 352, 8, fl('#FFFFFF', '#33405E', 4))
+    o += circ(372, 382, 7, 'fill="#E84A4A"') + circ(388, 392, 4, 'fill="#E84A4A"')
     # Kiki (paint pose), scaled
-    sc = 1.1
-    tx, ty = -10, 470 - 292 * sc
-    nd = Doc('in')
-    nb = kiki(nd, 'paint')
-    d.defs.extend(nd.defs)
-    o += f'<g transform="translate({f(tx)},{f(ty)}) scale({sc})">{nb}</g>'
+    sc = 1.08
+    tx, ty = -14, 500 - 292 * sc
+    o += ell(tx + 150 * sc, 500, 76, 9, 'fill="#5A4A44" opacity=".2"')
+    kd = Doc('ik')
+    kb = kiki(kd, 'paint')
+    d.defs.extend(kd.defs)
+    o += f'<g transform="translate({f(tx)},{f(ty)}) scale({sc})">{kb}</g>'
     hx, hy = hand_table()['paint']['hand']
-    o += brush(tx + hx * sc, ty + hy * sc, -24, 112, '#E84A4A')
-    # re-draw near flipper tip over the handle so it's gripped
+    o += brush(tx + hx * sc, ty + hy * sc, -18, 104)
+    # re-draw the near paw over the handle so it is gripped
     sh, ang, s2 = POSES['paint'][3]
     o += f'<g transform="translate({f(tx)},{f(ty)}) scale({sc})">'
-    o += f'<g clip-path="url(#{d.clip(circ(*local_pt(sh, ang, s2, GRIP), 16))})">{flipper(d, sh, ang, s2)}</g></g>'
+    o += f'<g clip-path="url(#{d.clip(circ(*local_pt(sh, ang, s2, (1, 56)), 15))})">{arm(d, sh, ang, s2)}</g></g>'
     return svg(512, 512, o, ''.join(d.defs))
 
 

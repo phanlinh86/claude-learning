@@ -1,23 +1,25 @@
-/* Kiki's Sea Painting — KC.PALETTE, KC.AGE_TOPICS, KC.AGE_POOLS, KC.SEA_WORDS, KC.Content (pure + deterministic; DESIGN §5.1)
+/* Kiki Paints the City — KC.PALETTE, KC.AGE_TOPICS, KC.AGE_POOLS, KC.ANIMAL_WORDS, KC.Content (pure + deterministic; DESIGN §5.1)
  *
  *   KC.Content.makeRound(topic, { age, lang, rng, roundIndex, surprise, prevPics?, short? }) → round   (self-checked: completable)
  *   KC.Content.makeTalk(topic,  { age, lang, rng }) → talk
  *   KC.Content.validate(round) → null | 'reason'
  *   KC.Content.topicsFor(age, rng?, lastTopics?) → the 4 chapter topics (easiest first)
  *
- * round = { topic, age, lang, roundIndex, surprise, templateId, pic (KC.Pictures.build result), palette: [colour] | null,
- *           steps: [step], key, seed }
- * step  = { mode: 'pickColor'|'tapPart'|'count'|'pickTap', targets: [partId], color, need?, promptKey, params, nameKind,
- *           nameValue, role (the role of the target parts) }
- *   pickColor (colors):  palette shown; tap the `color` shell, then the ONE glowing target part.
+ * round = { topic, age, lang, roundIndex, surprise null|'pigeon'|'pot', templateId, pic (KC.Pictures.build result),
+ *           palette: [colour] | null, dots: { partId: colour } | null (matchDot), steps: [step], key, seed }
+ * step  = { mode: 'matchDot'|'tapPart'|'count'|'pickTap', targets: [partId], color, need?, promptKey, params, nameKind,
+ *           nameValue, role (the role of the target parts), part? (matchDot: the target's part name) }
+ *   matchDot (colors):   no palette; every paintable part shows a paint dot (round.dots, all colours different); the brush
+ *                        is preloaded with `color`; tap the part whose dot is `color` (another dotted part = a mistake).
+ *                        Parts without a dot get their `def` in the finish sweep, dotted parts not asked get their dot colour.
  *   tapPart:             brush preloaded with `color`; tap the target part (another part of the same role = a mistake).
  *   pickTap (shapes 5+): palette shown; pick `color`, then tap the target shape (either wrong = a mistake).
  *   count:               brush preloaded; paint `need` of the `targets` (count: all spots; oddeven: exactly the right-parity
  *                        labels, need = targets.length; an unpainted non-target of the same role = a mistake).
- * Prompt keys / params (DESIGN §5.1): p.colors {part, color} · p.shapes {shape, color} · p.shapes5 {shape, color} ·
+ * Prompt keys / params (DESIGN §5.1): p.colors {color} · p.shapes {shape, color} · p.shapes5 {shape, color} ·
  *   p.size {size, animal, color} · p.animals {animal, color} · p.count {n, color, spot} · p.letters {letter, color} ·
  *   p.lower {letter (CAPITAL shown in the prompt), small, color} · p.initial {letter, color} · p.add {a, b, color} ·
- *   p.sub {a, b, color} · p.oddeven {parity, color}.  After the right shell in pickColor: p.tapPart {part, color}.
+ *   p.sub {a, b, color} · p.oddeven {parity, color}. (i18n renders the animal's clue — sound / trait — from `animal`.)
  * talk  = { topic, promptKey: 'talk.<topic>', params, show: thing | null, choices: [{ id, thing }], answer, answerId }
  *   thing = PaintArt.drawIcon kinds: {kind:'blob', color} · {kind:'shape', shape, color} · {kind:'animal', animal, color?} ·
  *           {kind:'number', n} · {kind:'letter', text} · {kind:'dots', n} · {kind:'size', size, animal, color}
@@ -39,7 +41,7 @@
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple'];
   var COLORS5 = COLORS.concat(['pink']);
   KC.SHAPES = KC.SHAPES || ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  KC.CITY_ANIMALS = KC.CITY_ANIMALS || ['fish', 'crab', 'octopus', 'starfish', 'jellyfish', 'seahorse', 'whale', 'dolphin'];
+  KC.CITY_ANIMALS = KC.CITY_ANIMALS || ['cat', 'dog', 'bird', 'duck', 'mouse', 'rabbit', 'squirrel', 'frog'];   // pictures.js owns the list
 
   KC.AGE_TOPICS = {
     3: ['colors', 'shapes', 'size', 'animals'],
@@ -66,13 +68,17 @@
   var LOWER_SKIP = 'IL';                                             // capital I and small l look alike
   var ADD_MAX = { 5: 10, 6: 10, 7: 20 }, SUB_MAX = 10, ODDEVEN_MAX = { 5: 10, 6: 12, 7: 20 };
   var MAX_SPOTS = 12, MAX_STEPS = 3, COUNT_EXTRA = 2, COUNT_EXTRA_SMALL = 3;
-  /* 'initial' words (sea animals). VI without the classifier "con". */
-  KC.SEA_WORDS = {
-    en: { fish: 'fish', crab: 'crab', octopus: 'octopus', starfish: 'starfish', jellyfish: 'jellyfish', seahorse: 'seahorse', whale: 'whale', dolphin: 'dolphin' },
-    vi: { fish: 'cá', crab: 'cua', octopus: 'bạch tuộc', starfish: 'sao biển', jellyfish: 'sứa', seahorse: 'cá ngựa', whale: 'cá voi', dolphin: 'cá heo' }
+  /* 'initial' words (city animals; DESIGN §6). VI without the classifier "con". EN initials: cat C, dog D, duck D, bird B,
+   * mouse M, rabbit R, squirrel S, frog F; VI: mèo M, chó / chim / chuột C, vịt V, thỏ T, sóc S, ếch E. The sea words stay as a
+   * fallback so an older pictures.js (sea animals) still makes valid rounds. */
+  KC.ANIMAL_WORDS = {
+    en: { cat: 'cat', dog: 'dog', bird: 'bird', duck: 'duck', mouse: 'mouse', rabbit: 'rabbit', squirrel: 'squirrel', frog: 'frog',
+      fish: 'fish', crab: 'crab', octopus: 'octopus', starfish: 'starfish', jellyfish: 'jellyfish', seahorse: 'seahorse', whale: 'whale', dolphin: 'dolphin' },
+    vi: { cat: 'mèo', dog: 'chó', bird: 'chim', duck: 'vịt', mouse: 'chuột', rabbit: 'thỏ', squirrel: 'sóc', frog: 'ếch',
+      fish: 'cá', crab: 'cua', octopus: 'bạch tuộc', starfish: 'sao biển', jellyfish: 'sứa', seahorse: 'cá ngựa', whale: 'cá voi', dolphin: 'cá heo' }
   };
   function initialOf(animal, lang) {
-    var w = KC.SEA_WORDS[langOf(lang)][animal];
+    var w = KC.ANIMAL_WORDS[langOf(lang)][animal];
     return w ? w.charAt(0).normalize('NFD').charAt(0).toUpperCase() : null;
   }
 
@@ -131,7 +137,7 @@
         if (p && roleCount(p, role) === n) c.counts.push(n);
       }
       if (kind === 'scene') {
-        var q = tryBuild(id, { animals: ['fish', 'fish'], sizes: ['big', 'small'] });
+        var q = tryBuild(id, { animals: [KC.CITY_ANIMALS[0], KC.CITY_ANIMALS[0]], sizes: ['big', 'small'] });
         c.sizes = !!q && q.parts.filter(function (x) { return x.role === 'animal' && (x.size === 'big' || x.size === 'small'); }).length === 2;
       }
     }
@@ -176,12 +182,17 @@
     var k = age <= 3 ? 2 : rng.int(2, 3);
     return Math.max(1, Math.min(k, max, MAX_STEPS, SHORT_MAX, EASY_MAX));
   }
-  /** "Easiest first" (playtest P2-2 / P3-1): in the first chapter of a session (level 0) rounds 0–1 show fewer shells —
-   *  ages ≤ 4: 2, age 5: 3 (colours and the age-5 pickTap shapes); 0 = the normal palette. */
-  function easyPalette(level, age, ri) { return level === 0 && ri <= 1 ? (age <= 4 ? 2 : age === 5 ? 3 : 0) : 0; }
+  /** "Easiest first" (playtest P2-2 / P3-1): in the first chapter of a session (level 0) rounds 0–1 show fewer colours —
+   *  colours (paint dots): 2 at ages ≤ 4 (DESIGN §5.1); age-5 pickTap shapes: 3 paint cans; 0 = the normal size. */
+  function easyPalette(level, age, ri, topic) {
+    if (!(level === 0 && ri <= 1)) return 0;
+    if (topic === 'colors') return age <= 4 ? 2 : 0;
+    return age <= 4 ? 2 : age === 5 ? 3 : 0;
+  }
   function stepCap(level, age) { return level === 0 && age <= 5 ? 2 : MAX_STEPS; }   // first chapter: ≤ 2 steps up to age 5
+  /** colours: the number of paint-dot colours (dots = min(this, the template's parts)); shapes 5+: paint cans; else 0. */
   function paletteSize(topic, age, ri, level) {
-    var e = easyPalette(level, age, ri);
+    var e = easyPalette(level, age, ri, topic);
     if (topic === 'colors') return e || (age <= 3 ? 2 : age === 4 ? 3 : 4);
     if (topic === 'shapes' && age >= 5) return e || 4;
     return 0;
@@ -213,16 +224,21 @@
   function buildRound(topic, age, lang, rng, ri, prev, short, level) {
     SHORT_MAX = short ? (age <= 4 ? 1 : 2) : MAX_STEPS;
     EASY_MAX = stepCap(level, age);
-    var steps = [], palette = null, kind = KIND_OF[topic], tid, pic, k, i, cols, ps, t;
+    var steps = [], palette = null, dots = null, kind = KIND_OF[topic], tid, pic, k, i, cols, ps, t;
     switch (topic) {
-      case 'colors': {
+      case 'colors': {   // matchDot (DESIGN §5.1): every part gets a dot (as many as there are colours), no paint cans
         var P = paletteSize('colors', age, ri, level);
         tid = pickTemplate(rng, 'parts', 2, false, prev); pic = Pics().build(tid, {});
-        ps = rng.shuffle(uniqueParts(pic, 'part').slice());
-        palette = colourSet(rng, age, P);
-        k = stepsFor(rng, age, ri, Math.min(ps.length, P));
-        cols = rng.sample(palette, k);
-        for (i = 0; i < k; i++) steps.push(S('pickColor', [ps[i].id], cols[i], 'p.colors', { part: ps[i].nameValue, color: cols[i] }, 'part', ps[i].nameValue, 'part'));
+        ps = rng.shuffle(partsOf(pic, 'part').slice());
+        var nD = Math.min(P, ps.length), dc = colourSet(rng, age, nD);
+        dots = {};
+        for (i = 0; i < nD; i++) dots[ps[i].id] = dc[i];
+        k = stepsFor(rng, age, ri, nD);
+        var asked = rng.sample(ps.slice(0, nD), k);   // every step a different dotted part
+        for (i = 0; i < k; i++) {
+          var dp = asked[i], dcol = dots[dp.id];
+          steps.push(S('matchDot', [dp.id], dcol, 'p.colors', { color: dcol }, 'color', dcol, 'part', { part: dp.nameValue }));
+        }
         break;
       }
       case 'shapes': {
@@ -329,13 +345,14 @@
       }
       default: throw new Error('KC.Content: unknown topic ' + topic);
     }
-    var r = { topic: topic, age: age, lang: lang, roundIndex: ri, surprise: null, templateId: tid, kind: kind, pic: pic, palette: palette, steps: steps, short: !!short,
+    var r = { topic: topic, age: age, lang: lang, roundIndex: ri, surprise: null, templateId: tid, kind: kind, pic: pic, palette: palette, dots: dots, steps: steps, short: !!short,
       level: level === undefined ? null : level };
     r.key = roundKey(r);
     return r;
   }
   function roundKey(r) {
-    return r.templateId + '#' + r.steps.map(function (s) { return s.mode + ':' + s.targets.join('+') + ':' + s.color + ':' + s.nameValue; }).join(',') +
+    var dk = r.dots ? '#' + Object.keys(r.dots).sort().map(function (id) { return id + '=' + r.dots[id]; }).join(',') : '';
+    return r.templateId + dk + '#' + r.steps.map(function (s) { return s.mode + ':' + s.targets.join('+') + ':' + s.color + ':' + s.nameValue; }).join(',') +
       '#' + r.pic.parts.filter(function (p) { return p.role !== 'part'; }).map(function (p) { return p.nameValue + (p.size || ''); }).join(',');
   }
 
@@ -343,8 +360,8 @@
    * makeRound(topic, { age, lang, rng, roundIndex, surprise, prevPics?, short?, level? }) → round. `prevPics` = template ids
    * used so far this session, oldest first (unused templates first, else the least-recently used; never back-to-back when
    * the pool allows). `short` (the world sets it when the chapter runs long): 1 step at ages ≤ 4, ≤ 2 steps from age 5.
-   * `level` = the chapter index: level 0 is the easy first chapter (ages ≤ 5: ≤ 2 steps; shells in rounds 0–1: 2 at ages ≤ 4,
-   * 3 at age 5).
+   * `level` = the chapter index: level 0 is the easy first chapter (ages ≤ 5: ≤ 2 steps; rounds 0–1: 2 paint dots at ages ≤ 4,
+   * 3 paint cans in age-5 shapes).
    */
   function makeRound(topic, o) {
     o = o || {};
@@ -370,7 +387,7 @@
     if (PV[k] === undefined) { if (++PVn > 4000) { PV = {}; PVn = 1; } PV[k] = KC.Pictures.validate(r.pic) || ''; }
     return PV[k] || null;
   }
-  var MODES = { colors: 'pickColor', size: 'tapPart', animals: 'tapPart', initial: 'tapPart', count: 'count', letters: 'tapPart', lower: 'tapPart', add: 'tapPart', sub: 'tapPart', oddeven: 'count' };
+  var MODES = { colors: 'matchDot', size: 'tapPart', animals: 'tapPart', initial: 'tapPart', count: 'count', letters: 'tapPart', lower: 'tapPart', add: 'tapPart', sub: 'tapPart', oddeven: 'count' };
   /** null when the round is completable and follows every rule (DESIGN §5.1 / §3), else the reason. */
   function validate(r) {
     if (!r || !r.pic || !r.pic.parts || !r.steps) return 'no picture / steps';
@@ -430,7 +447,7 @@
         if (s.targets.length !== 1) return 'tap step with ' + s.targets.length + ' targets';
         var T0 = byId[s.targets[0]];
         // the target is the only part of its role with that name (size: with that size)
-        var twins = pic.parts.filter(function (q) { return q.role === T0.role && q.id !== T0.id && String(q.nameValue) === String(T0.nameValue) && (q.size || '') === (T0.size || ''); });
+        var twins = s.mode === 'matchDot' ? [] : pic.parts.filter(function (q) { return q.role === T0.role && q.id !== T0.id && String(q.nameValue) === String(T0.nameValue) && (q.size || '') === (T0.size || ''); });
         if (twins.length) return 'target ' + T0.nameValue + ' is not unique';
         painted[T0.id] = 1;
         if (r.topic === 'size' && s.nameValue !== T0.size) return 'size step name';
@@ -447,15 +464,31 @@
     }
     // step colours distinct within a round (each step looks different)
     for (i = 0; i < cs.length; i++) for (j = i + 1; j < cs.length; j++) if (cs[i] === cs[j]) return 'two steps in ' + cs[i];
+    if (wantMode === 'matchDot') {   // paint dots (DESIGN §5.1)
+      if (r.palette) return 'matchDot round with a palette';
+      if (!r.dots) return 'matchDot round without dots';
+      var rp = pic.parts.filter(function (q) { return q.role === 'part'; }), dIds = Object.keys(r.dots), dCols = [];
+      var wantD = Math.min(paletteSize('colors', r.age, r.roundIndex, r.level), rp.length);
+      if (dIds.length !== wantD) return dIds.length + ' dots ≠ ' + wantD;
+      for (i = 0; i < dIds.length; i++) {
+        var dp2 = byId[dIds[i]], c2 = r.dots[dIds[i]];
+        if (!dp2 || dp2.role !== 'part') return 'dot on ' + dIds[i];
+        if (!KC.PALETTE[c2]) return 'dot colour ' + c2;
+        if (dCols.indexOf(c2) >= 0) return 'two dots in ' + c2;
+        dCols.push(c2);
+      }
+      for (i = 0; i < n; i++) if (r.dots[r.steps[i].targets[0]] !== r.steps[i].color) return 'step ' + i + ' target dot ≠ its colour';
+      cs = cs.concat(dCols);
+    } else if (r.dots) return 'dots in a ' + wantMode + ' round';
     if (r.palette) {
-      if (r.steps[0].mode !== 'pickColor' && r.steps[0].mode !== 'pickTap') return 'palette in a ' + r.steps[0].mode + ' round';
+      if (r.steps[0].mode !== 'pickTap') return 'palette in a ' + r.steps[0].mode + ' round';
       if (r.palette.length < 2 || r.palette.length > 5) return 'palette size';
       for (i = 0; i < r.palette.length; i++) { if (!KC.PALETTE[r.palette[i]]) return 'bad palette colour'; if (r.palette.indexOf(r.palette[i]) !== i) return 'palette repeats'; }
       for (i = 0; i < cs.length; i++) if (r.palette.indexOf(cs[i]) < 0) return 'step colour not in the palette';
       var wantP = paletteSize(r.topic, r.age, r.roundIndex, r.level);
       if (r.palette.length !== wantP) return 'palette ' + r.palette.length + ' ≠ ' + wantP;
       cs = cs.concat(r.palette);
-    } else if (wantMode === 'pickColor' || wantMode === 'pickTap') return 'pick round without palette';
+    } else if (wantMode === 'pickTap') return 'pick round without palette';
     if (r.age < COLOR_SAFE_BELOW) {
       var uniq = cs.filter(function (x, q) { return cs.indexOf(x) === q; });
       if (clash(uniq) || uniq.indexOf('pink') >= 0) return 'colour clash in ' + uniq.join('+');
@@ -588,8 +621,8 @@
     makeRound: makeRound, makeTalk: makeTalk, validate: validate, roundKey: roundKey, topicsFor: topicsFor, ageOf: ageOf, langOf: langOf,
     clash: clash, safeSetsOf: safeSetsOf, shapesFor: shapesFor, parityOf: parityOf, letterPool: letterPool, initialOf: initialOf,
     capOf: capOf, templatesFor: templatesFor, countN: countN, spotsFor: spotsFor, paletteSize: paletteSize, easyPalette: easyPalette,
-    /** Most shells a round of this age can show (layout planning). */
-    maxShells: function (age) { return ageOf(age) >= 5 ? 4 : ageOf(age) === 4 ? 3 : 2; },
+    /** Most paint cans a round of this age can show (layout planning): only age-5+ shapes (pickTap) show cans. */
+    maxShells: function (age) { return ageOf(age) >= 5 ? 4 : 0; },
     TOPICS: ALL_TOPICS, KIND_OF: KIND_OF, COLORS: COLORS, COLORS5: COLORS5, SHAPES4: SHAPES4, LETTER_POOL: LETTER_POOL, CLASH: CLASH,
     COLOR_SAFE_BELOW: COLOR_SAFE_BELOW, MAX_SPOTS: MAX_SPOTS, MAX_STEPS: MAX_STEPS, ADD_MAX: ADD_MAX, SUB_MAX: SUB_MAX, ODDEVEN_MAX: ODDEVEN_MAX
   };

@@ -1,9 +1,9 @@
-/* KC.Renderer (Kiki's Sea Painting) — draws the seabed studio on one canvas: the water gradient (ambient colours that
- * crossfade by season), god rays, far reef / mid kelp / sandy ground / caustics / the surface (tools/env_scenes.js recipe),
- * the pot on the sand, Kiki (mood frames, blink, talk flaps, a gentle bob) with her brush held in the flipper, the
- * shell-framed canvas and the line picture (KC.PaintArt) with the w.pic transform (it swims off in 'alive'), the paint
- * shells, splats, the flying brush, the pigeon, the hint hand, weather particles and juice; the title (Kiki waving beside
- * a painted fish) and the session-done gallery (every picture of the session floating around Kiki).
+/* KC.Renderer (Kiki Paints the City) — draws the city sidewalk on one canvas: the sky gradient (ambient colours that
+ * crossfade by time of day), stars, sun / moon, clouds, far skyline / mid townhouses / sidewalk (tools/env_scenes.js
+ * recipe), night lamp glows, the flower pot, Kiki (mood frames, blink, talk flaps, a gentle bob) with her brush in her
+ * paw, the wooden easel board and the line picture (KC.PaintArt) with paint dots and the w.pic transform (it drives /
+ * hops / flies / floats / glows off in 'alive'), paint cans, flying paint blobs, splats, the pigeon, the hint hand,
+ * weather particles and juice; the title (Kiki waving beside a painted bus) and the session-done gallery.
  * Logical coordinates (short side 720) × render scale rs = device pixels. No camera. Missing art is tolerated. */
 (function (KC) {
   'use strict';
@@ -13,13 +13,17 @@
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const easeOutBack = t => { const c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
-  const MOODS = ['spring', 'summer', 'autumn', 'winter'];
-  const SAND_BOTTOM = { spring: '#E2CDA3', summer: '#E4CFA4', autumn: '#E1CA9C', winter: '#DFCEAF' };   // tools/art_env.js
+  const MOODS = ['morning', 'noon', 'sunset', 'night'];
+  const ROAD = { morning: '#8F8D8F', noon: '#8C8A8F', sunset: '#A08A86', night: '#4E5472' };   // tools/art_env.js
+  const SKY = { morning: ['#BFE3F2', '#FFF0D6'], noon: ['#79C3EC', '#D8F0FA'], sunset: ['#F7A97B', '#FFE3B0'], night: ['#1F2A52', '#46527E'] };
+  const SUN_POS = { morning: { fx: 0.13, fy: 0.36 }, noon: { fx: 0.66, fy: 0.13 }, sunset: { fx: 0.89, fy: 0.38 }, night: { fx: 0.84, fy: 0.24 } };
+  const SUN_POS_PORT = { morning: { fx: 0.18, dy: 430 }, noon: { fx: 0.2, top: 58 }, sunset: { fx: 0.82, dy: 420 }, night: { fx: 0.2, top: 60 } };
+  const CLOUD_ALPHA = { morning: 0.75, noon: 1, sunset: 0.6, night: 0 };
   const KIKI = { w: 300, h: 300, ax: 150, ay: 292 };
   // docs/art/kiki_hand.json: the right front flipper grip point per frame (viewBox px) and the brush direction (deg, canvas
   // convention, from the grip towards the bristle tip)
-  const HAND = { idle: [223, 246, -62], blink: [223, 246, -62], talk: [234, 240, -58], happy: [245, 229, -50], cheer: [234, 149, -70],
-    think: [200, 175, -15], oops: [250, 208, -55], wave: [222, 141, -40], paint: [254, 182, -18], point: [244, 157, -40], full_wave: [222, 141, -40] };
+  const HAND = { idle: [214, 250, -62], blink: [214, 250, -62], talk: [224, 244, -58], happy: [235, 233, -50], cheer: [232, 161, -78],
+    think: [188, 175, 28], oops: [241, 214, -55], wave: [231, 159, -62], paint: [244, 187, -18], point: [231, 165, -40], full_wave: [231, 159, -62] };
   const ip = (o, k, a) => { const p = o['_p' + k]; return p == null || o[k] == null ? o[k] : p + (o[k] - p) * a; };
   const PA = () => KC.PaintArt;
   const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -45,24 +49,32 @@
   /* ---------- env recipe: copied verbatim from tools/env_scenes.js (pure) ---------- */
   function envLayout(W, H, groundY) {
     const portrait = H > W;
-    const band = portrait ? Math.min(210, Math.max(150, Math.round((H - 960) / 3 + 150))) : 150; // sand above groundY
-    const sandY = Math.round(groundY - band);
-    const kg = Math.max(0.8, (H - sandY) / 200);                 // ground: sand line (vb 60) at sandY, bottom ≥ H
-    const km = portrait ? 1.4 : 0.82;                            // mid: props stand on the sand line
-    const kf = Math.max(0.9, Math.min(portrait ? 1.45 : 1.1, (sandY + 40) / 600)); // far: bigger in portrait → fuller
-    const ks = 1;
+    const band = portrait ? 180 : 150;                           // paving visible above groundY
+    const wallY = Math.round(groundY - band);
+    const kg = band / 150;                                       // ground: vb 0 → wallY, vb 150 → groundY
+    const km = portrait ? 1.2 : 0.82;
+    const kf = portrait ? 1.3 : 0.84;
     const cx = W / 2;
-    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: cx - 600 * kf, y: sandY + 26 - 720 * kf };
-    const mid = { k: km, w: 1200 * km, h: 300 * km, x0: cx - 470 * km, y: sandY + 6 - 290 * km };
-    const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: cx - 600 * kg, y: sandY - 60 * kg };
-    ground.fillY = ground.y + 255 * kg;
-    const surface = { k: ks, w: 1200 * ks, h: 120 * ks, x0: 0, y: 0 };
-    const caustic = { tw: 400, th: 120, x0: 0, y0: sandY - 10, y1: H, a: 1 };
-    const kr = (sandY + 40) / 720, rw = 600 * kr * (portrait ? 0.9 : 1);
-    const rays = portrait
-      ? [{ x: cx - rw * 0.62, y: 0, w: rw, h: 720 * kr, a: 1 }, { x: cx - rw * 0.05, y: 0, w: rw * 0.7, h: 720 * kr * 0.8, a: 0.55 }]
-      : [{ x: W * 0.3 - rw / 2, y: 0, w: rw, h: 720 * kr, a: 1 }, { x: W * 0.78 - rw * 0.4, y: 0, w: rw * 0.8, h: 720 * kr * 0.85, a: 0.6 }];
-    return { sandY, band, far, mid, ground, surface, caustic, rays };
+    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: cx - 600 * kf, y: wallY + 30 * kf - 720 * kf };
+    const mid = { k: km, w: 1200 * km, h: 300 * km, x0: portrait ? 0.72 * W - 300 * km : cx - 600 * km, y: wallY + 3 - 290 * km };
+    const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: cx - 600 * kg, y: groundY - 150 * kg };
+    ground.fillY = ground.y + 258 * kg;
+    const cloudK = portrait ? 0.75 : 0.62;
+    const clouds = portrait
+      ? [{ x: 0.08, y: wallY * 0.16, v: 'a' }, { x: 0.62, y: wallY * 0.26, v: 'b' }, { x: 0.30, y: wallY * 0.44, v: 'b' }]
+      : [{ x: 0.30, y: wallY * 0.30, v: 'a' }, { x: 0.74, y: wallY * 0.36, v: 'b' }, { x: 0.02, y: wallY * 0.12, v: 'b' }];
+    const ks = portrait ? 0.9 : 1;
+    const sun = m => {
+      const sz = (m === 'night' ? 150 : 190) * ks;
+      if (!portrait) return { x: SUN_POS[m].fx * W, y: SUN_POS[m].fy * wallY, s: sz };
+      const p = SUN_POS_PORT[m]; return { x: p.fx * W, y: p.top != null ? p.top : wallY - p.dy, s: sz };
+    };
+    const lamps = (Wd = W) => {
+      const out = [], LAMPS = [{ x: 300, y: 62 }, { x: 900, y: 62 }];
+      for (const tx of tileXs(mid.x0, mid.w, Wd)) for (const l of LAMPS) { const x = tx + l.x * km; if (x > -100 && x < Wd + 100) out.push({ x, y: mid.y + l.y * km }); }
+      return out;
+    };
+    return { portrait, wallY, sandY: wallY, band, far, mid, ground, cloudK, clouds, sun, lamps };
   }
   /** x positions to tile a layer of width tw whose reference tile starts at x0 so that [0, W) is covered. */
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
@@ -85,7 +97,7 @@
       if (layout) this._envFor(layout);
       const E = this._env; if (!E) return;
       const m = MOODS[clamp(level | 0, 0, 3)];
-      for (const l of ['far', 'mid', 'ground', 'surface']) this._tile(l, m);
+      for (const l of ['far', 'mid', 'ground']) this._tile(l, m);
     }
     /** keep a finished picture for the session-done gallery (main calls it on roundDone) */
     keepPicture(pic, st) {
@@ -119,7 +131,7 @@
       const a = world.alpha == null ? 1 : world.alpha;
       this._L = world.layout;
       const amb = weather.ambient || {};
-      this._amb = amb;
+      this._amb = amb; this._stars = weather.stars;
       this._envFor(this._L);
       g.setTransform(rs, 0, 0, rs, 0, 0);
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -134,24 +146,42 @@
       if (o.debug && !o.title && !o.done) this._debug(world);
     }
 
-    /* ---------- backdrop: water → rays → far → mid → ground (+ sand fill) → caustic → surface; seasons crossfade ---------- */
+    /* ---------- backdrop: sky → stars → sun / moon → clouds → far → mid → ground (+ road fill) → lamp glows ---------- */
     _backdrop(amb) {
       const g = this.g, W = this.W, H = this.H, E = this._env;
-      const to = MOODS.includes(amb.env) ? amb.env : 'spring', from = MOODS.includes(amb.envFrom) ? amb.envFrom : to;
+      const to = MOODS.includes(amb.env) ? amb.env : (MOODS.includes(amb.mood) ? amb.mood : 'morning');
+      const from = MOODS.includes(amb.envFrom) ? amb.envFrom : to;
       const mix = amb.envMix == null ? 1 : clamp(amb.envMix, 0, 1);
-      const gr = g.createLinearGradient(0, 0, 0, E.sandY);
-      gr.addColorStop(0, amb.waterTop || '#7FD3D8'); gr.addColorStop(1, amb.waterBottom || '#2E8FA8');
+      const gr = g.createLinearGradient(0, 0, 0, E.wallY);
+      gr.addColorStop(0, amb.skyTop || SKY[to][0]); gr.addColorStop(1, amb.skyBottom || SKY[to][1]);
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      const rays = KC.Assets.has('rays') ? amb.rays == null ? 0.5 : amb.rays : 0;
-      if (rays > 0.01) {
-        const sway = Math.sin(this.time * 0.25) * 10;
-        for (const r of E.rays) {
-          const spr = KC.Assets.sprite('rays', Math.max(r.w, r.h) * this.rs * 0.5);   // soft: half resolution is plenty
-          if (!spr) break;
-          g.globalAlpha = clamp(rays * r.a * (0.85 + 0.15 * Math.sin(this.time * 0.6 + r.x)), 0, 1);
-          g.drawImage(spr, r.x + sway, r.y, r.w, r.h);
+      const lil = clamp(amb.skyLilac || 0, 0, 1);
+      if (lil > 0.01) {
+        const lg = g.createLinearGradient(0, 0, 0, E.wallY * 0.45);
+        lg.addColorStop(0, `rgba(181,143,196,${0.55 * lil})`); lg.addColorStop(1, 'rgba(181,143,196,0)');
+        g.fillStyle = lg; g.fillRect(0, 0, W, E.wallY * 0.45);
+      }
+      // stars (night)
+      const sa = clamp(amb.stars || 0, 0, 1);
+      if (sa > 0.01 && this._stars) for (const st of this._stars) {
+        const tw = st.tw == null ? 0.6 + 0.4 * Math.sin(this.time * (1.3 + (st.r % 1.7)) + st.x) : st.tw;
+        this._sprite('pstar', st.x, st.y, (st.r || 5) * 2, 0, sa * clamp(tw, 0, 1));
+      }
+      // sun and moon (crossfading position between moods)
+      const sp = (m) => E.sun(m);
+      const pf = sp(from), pt = sp(to), u = from !== to ? mix : 1;
+      const sx = lerp(pf.x, pt.x, u), sy = lerp(pf.y, pt.y, u), ss = lerp(pf.s, pt.s, u);
+      const sunA = clamp(amb.sun == null ? (to === 'night' ? 0 : 1) : amb.sun, 0, 1), moonA = clamp(amb.moon == null ? (to === 'night' ? 1 : 0) : amb.moon, 0, 1);
+      if (sunA > 0.01) this._img2('sun', sx, sy, ss, sunA);
+      if (moonA > 0.01) { const m = sp('night'); this._img2('moon', lerp(sx, m.x, moonA), lerp(sy, m.y, moonA), m.s, moonA); }
+      // clouds drifting
+      const ca = clamp(amb.clouds == null ? 1 : amb.clouds, 0, 1) * lerp(CLOUD_ALPHA[from], CLOUD_ALPHA[to], u);
+      if (ca > 0.02) {
+        const k = E.cloudK, cw = 320 * k, ch = 140 * k, span = W + cw * 2;
+        for (const c of E.clouds) {
+          const x = ((c.x * W + this.time * 6 + cw) % span + span) % span - cw;
+          this._img(c.v === 'a' ? 'cloud_a' : 'cloud_b', x, c.y - ch / 2, cw, ch, ca);
         }
-        g.globalAlpha = 1;
       }
       const stack = (m, al) => {
         if (al <= 0.01) return;
@@ -160,31 +190,22 @@
           const t = this._tile(l, m), Ly = E[l]; if (!t) continue;
           for (const x of tileXs(Ly.x0, Ly.w, W)) g.drawImage(t, x, Ly.y, Ly.w + 0.5, Ly.h);
         }
-        if (E.ground.fillY < H) { g.fillStyle = SAND_BOTTOM[m]; g.fillRect(0, E.ground.fillY - 0.5, W, H - E.ground.fillY + 0.5); }
+        if (E.ground.fillY < H) { g.fillStyle = ROAD[m]; g.fillRect(0, E.ground.fillY - 0.5, W, H - E.ground.fillY + 0.5); }
         g.restore();
       };
       if (from !== to && mix < 1) { stack(from, 1); stack(to, mix); } else stack(to, 1);
-      // caustic light net on the sand (summer bright), slowly drifting
-      const ca = amb.caustic == null ? 0.3 : amb.caustic;
-      if (ca > 0.02 && KC.Assets.has('caustic')) {
-        const C = E.caustic, spr = KC.Assets.exact('caustic', Math.round(C.tw * this.rs), Math.round(C.th * this.rs));
-        if (spr) {
-          g.save(); g.beginPath(); g.rect(0, C.y0, W, C.y1 - C.y0); g.clip();
-          g.globalAlpha = clamp(ca * C.a * 0.55, 0, 1);
-          const off = (this.time * 12) % C.tw;
-          for (let y = C.y0; y < C.y1; y += C.th) for (const x of tileXs(off, C.tw, W)) g.drawImage(spr, x, y, C.tw, C.th);
-          g.restore();
+      // street lamps at night
+      const la = clamp(amb.lamps || 0, 0, 1);
+      if (la > 0.02 && KC.Assets.has('glow')) {
+        const km = E.mid.k, py = E.wallY + 0.35 * (this._L.groundY - E.wallY);
+        g.save(); g.globalCompositeOperation = 'lighter';
+        for (const l of E.lamps(W)) {
+          const flick = 0.94 + 0.06 * Math.sin(this.time * 7 + l.x);
+          this._img('glow', l.x - 75 * km, l.y - 75 * km, 150 * km, 150 * km, 0.55 * la * flick);
+          this._img('glow', l.x - 110 * km, py - 30 * km, 220 * km, 60 * km, 0.45 * la);
         }
-      }
-      const surf = (m, al) => {
-        if (al <= 0.01) return;
-        const t = this._tile('surface', m), Ly = E.surface; if (!t) return;
-        g.save(); g.globalAlpha = al;
-        const drift = (this.time * 6) % Ly.w;
-        for (const x of tileXs(Ly.x0 - drift, Ly.w, W)) g.drawImage(t, x, Ly.y, Ly.w + 0.5, Ly.h);
         g.restore();
-      };
-      if (from !== to && mix < 1) { surf(from, 1 - mix); surf(to, mix); } else surf(to, 1);
+      }
       if (amb.tint) { g.fillStyle = typeof amb.tint === 'string' ? amb.tint : `rgba(${amb.tint.join(',')})`; g.fillRect(0, 0, W, H); }
     }
 
@@ -194,10 +215,12 @@
       this._pot(w.pot, a);
       this._kiki(w.kiki, w.kiki && w.kiki.mood, L.kiki);
       const C = L.canvas;
-      if (PA()) { try { PA().drawCanvasFrame(this.g, C, { glow: w.canvasGlow || 0, time: this.time }); } catch (e) { /* skip */ } }
+      const night = clamp(this._amb.lamps || 0, 0, 1);
+      if (PA()) { try { PA().drawCanvasFrame(this.g, C, { glow: w.canvasGlow || 0, time: this.time, night: night > 0.5, nightK: night, groundY: L.groundY }); } catch (e) { /* skip */ } }
       if (w.picture && w.state !== 'talk' && w.state !== 'levelDone') this._picture(w, a);
       this._shells(w, a);
       this._splats(w.splats);
+      this._blobs(w.blobs, a);
       this._pigeon(w.pigeon, a);
       this._brush(w, a);
       this._hintHand(w.hintHand);
@@ -206,7 +229,8 @@
       const out = {};
       for (const p of w.picture.parts) {
         const s = w.st[p.id]; if (!s) continue;
-        out[p.id] = { color: s.color, t: clamp(ip(s, 't', a) || 0, 0, 1), ox: s.ox, oy: s.oy, glow: s.glow || 0, wob: ip(s, 'wob', a) || 0, sparkle: s.sparkle || 0 };
+        out[p.id] = { color: s.color, t: clamp(ip(s, 't', a) || 0, 0, 1), ox: s.ox, oy: s.oy, glow: s.glow || 0, wob: ip(s, 'wob', a) || 0, sparkle: s.sparkle || 0,
+          dot: s.dot || null, dotPop: Math.max(0, ip(s, 'dotPop', a) || 0), dotJig: ip(s, 'dotJig', a) || 0 };
       }
       return out;
     }
@@ -224,6 +248,14 @@
       g.translate(-C.w / 2, -C.h);
       g.scale(C.s, C.s);
       try { PA().drawPicture(g, w.picture, this._stateFor(w, a), { time: this.time, alpha: al }); } catch (e) { /* skip */ }
+      const gl = clamp(ip(P, 'glow', a) || 0, 0, 1);
+      if (gl > 0.01) {   // alive 'glow': the picture lights up (windows on, a warm shine)
+        g.globalCompositeOperation = 'lighter';
+        const rg = g.createRadialGradient(300, 220, 20, 300, 220, 360);
+        rg.addColorStop(0, `rgba(255,236,170,${0.42 * gl})`); rg.addColorStop(1, 'rgba(255,236,170,0)');
+        g.fillStyle = rg; g.fillRect(-40, -40, 680, 480);
+        g.globalCompositeOperation = 'source-over';
+      }
       g.restore();
     }
     _shells(w, a) {
@@ -233,6 +265,17 @@
         const pop = ip(s, 'pop', a) || 0; if (pop <= 0.02) continue;
         g.save(); g.translate(s.x, s.y);
         try { PA().drawPaintShell(g, s.hex || s.color, s.r * pop, { lift: clamp(ip(s, 'lift', a) || 0, 0, 1), wob: ip(s, 'wob', a) || 0, glow: s.glow || 0, selected: s.selected, dim: s.dim || 0, time: this.time }); } catch (e) { /* skip */ }
+        g.restore();
+      }
+    }
+    _blobs(list, a) {
+      if (!PA() || !list || !PA().drawBlob) return;
+      const g = this.g;
+      for (const b of list) {
+        const x = ip(b, 'x', a), y = ip(b, 'y', a); if (x == null) continue;
+        // a soft shadow on the board under the flying blob
+        g.save(); g.translate(x, y);
+        try { PA().drawBlob(g, b.hex || b.color, b.r || 17, b.stretch || 1, b.angle || 0); } catch (e) { /* skip */ }
         g.restore();
       }
     }
@@ -263,7 +306,7 @@
       g.translate(box.x, box.y);
       g.rotate(lean);
       // a soft shadow on the sand
-      g.fillStyle = 'rgba(20,50,60,0.18)'; g.beginPath(); g.ellipse(0, -2, box.h * 0.3, box.h * 0.05, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(60,50,40,0.2)'; g.beginPath(); g.ellipse(0, -2, box.h * 0.3, box.h * 0.05, 0, 0, TAU); g.fill();
       g.translate(0, bob);
       this._img(nm, -KIKI.ax * k, -KIKI.ay * k, KIKI.w * k, KIKI.h * k);
       g.restore();
@@ -277,12 +320,14 @@
       const B = w.brush; if (!B) return;
       const L = this._L, G = this._grip, nh = (L.kiki && L.kiki.h) || 250;
       let tx, ty, ta, ts;
-      const rest = B.state === 'rest' && G;
+      const rest = (B.state === 'rest' || B.state === 'flick') && G;
       if (rest) {
         // in Kiki's flipper: tip ahead of the grip along the art's brush direction, handle behind it
         ts = 0.42 * nh; const d = 0.62 * ts;
-        tx = G.x + Math.cos(G.ang) * d; ty = G.y + Math.sin(G.ang) * d + B.dip * 4;
-        ta = Math.atan2(-Math.cos(G.ang), Math.sin(G.ang));   // drawBrush: 0 = handle up; handle points from tip back to the grip
+        const L2 = this._L.brush || { x: B.x, y: B.y };
+        const fx = B.state === 'flick' ? (ip(B, 'x', a) - L2.x) : 0, fy = B.state === 'flick' ? (ip(B, 'y', a) - L2.y) : 0;
+        tx = G.x + Math.cos(G.ang) * d + clamp(fx, -30, 30); ty = G.y + Math.sin(G.ang) * d + (B.dip || 0) * 4 + clamp(fy, -30, 30);
+        ta = Math.atan2(-Math.cos(G.ang), Math.sin(G.ang)) + (B.state === 'flick' ? clamp((ip(B, 'angle', a) || 0) + 0.5, -0.7, 0.7) : 0);   // drawBrush: 0 = handle up; handle points from tip back to the grip
       } else {
         tx = ip(B, 'x', a); ty = ip(B, 'y', a); ta = ip(B, 'angle', a) || 0; ts = (B.size || 120) * clamp(nh / 250, 0.75, 1.1);
       }
@@ -300,12 +345,14 @@
     }
     _pigeon(f, a) {
       if (!f || f.state === 'gone') return;
-      const g = this.g, x = ip(f, 'x', a), y = ip(f, 'y', a), size = f.size || 120, h = size * 0.75, wig = ip(f, 'wig', a) || 0;
+      const g = this.g, x = ip(f, 'x', a), y = ip(f, 'y', a), size = f.size || 120, h = size * 0.75;
       if (!(x > -size && x < this.W + size)) return;
       const nm = f.state === 'happy' && KC.Assets.has('pigeon_happy') ? 'pigeon_happy' : 'pigeon';
-      g.save(); g.translate(x, y + Math.sin(this.time * 4.4) * 3);
-      if ((f.dir || 1) < 0) g.scale(-1, 1);
-      g.transform(1, Math.tan(wig) * 0.25, 0, 1, 0, 0);
+      const flap = ip(f, 'flap', a) || 0, rot = ip(f, 'rot', a) || 0;
+      g.save(); g.translate(x, y - flap * 3);
+      if (rot) g.rotate(rot);
+      g.scale((f.dir || 1) < 0 ? -1 : 1, 1);
+      g.scale(1, 1 + flap * 0.07);   // the wing beat: a little stretch up / squash down
       this._img(nm, -size / 2, -h / 2, size, h);
       g.restore();
     }
@@ -362,7 +409,7 @@
     }
     _titleScene(w, o) {
       const W = this.W, H = this.H, L = this._L, ins = L.ins || {}, portrait = H > W;
-      if (!this._titlePic) this._titlePic = this._paintedPic('fish', ['blue', 'yellow', 'red', 'green']);
+      if (!this._titlePic) this._titlePic = this._paintedPic('bus', ['red', 'yellow', 'blue', 'green']);
       const gy = L.groundY;
       const logo = o.boxes && o.boxes.logo;
       if (portrait) {
@@ -381,7 +428,7 @@
         if (this._titlePic && PA()) this._framedPic(this._titlePic, x, y, s, { rot: -0.035 });
       }
       this._bubbleT = (this._bubbleT || 0) - (o.dt || 0);
-      if (this._bubbleT <= 0) { this._bubbleT = 0.9; this.burst('bubbles', W * (0.1 + Math.random() * 0.8), gy - 10, { n: 2 }); }
+      if (this._bubbleT <= 0) { this._bubbleT = 1.4; this.burst('sparkles', W * (0.1 + Math.random() * 0.8), gy - 60 - Math.random() * 200, { n: 4 }); }
     }
     /* ---------- session done: the gallery of the session's pictures floating around a cheering Kiki ---------- */
     _doneScene(w, o) {
@@ -407,7 +454,7 @@
       const I = KC.I18N, label = I ? I.t(this.lang, 'ui.gallery') : 'Our pictures';
       const lh = clamp((gy1 - gy0) * 0.09, 22, 34);
       if (label && label !== 'ui.gallery' && gy1 - gy0 > 140) {
-        outlinedText(this.g, label, (gx0 + gx1) / 2, gy0 + lh * 0.6, lh, '#ffffff', '#1F6E8C', gx1 - gx0 - 20);
+        outlinedText(this.g, label, (gx0 + gx1) / 2, gy0 + lh * 0.6, lh, '#ffffff', '#6B5A8E', gx1 - gx0 - 20);
         gy0 += lh * 1.3;
       }
       const n = pics.length, gw = gx1 - gx0, gh = Math.max(portrait ? 80 : 160, gy1 - gy0);
@@ -438,20 +485,20 @@
       const s = easeOutBack(clamp(k, 0, 1));
       const bw = Math.min(620, W - 80), bh = 170, cx = W / 2, cy = H * (H > W ? 0.4 : 0.42);
       g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha = clamp(k * 1.5, 0, 1);
-      g.fillStyle = 'rgba(10,40,60,.25)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 8, bw, bh, 34); g.fill();
+      g.fillStyle = 'rgba(50,40,60,.25)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 8, bw, bh, 34); g.fill();
       g.fillStyle = '#FFFBF2'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 34); g.fill();
-      g.lineWidth = 5; g.strokeStyle = '#8FD0D2'; g.stroke();
+      g.lineWidth = 5; g.strokeStyle = '#E9C98F'; g.stroke();
       const I = KC.I18N, lang = this.lang;
       if (w.state === 'intro') {
         const top = I ? I.t(lang, 'ui.chapter', { n: (w.level | 0) + 1 }) : 'Chapter ' + ((w.level | 0) + 1);
         const name = I ? I.t(lang, 'topic.' + w.topic) : w.topic;
-        outlinedText(g, top, 0, -bh * 0.22, 30, '#2C6467', null, bw - 60);
-        outlinedText(g, name, 0, bh * 0.14, 58, '#1F6E8C', '#ffffff', bw - 60);
+        outlinedText(g, top, 0, -bh * 0.22, 30, '#7A5A3A', null, bw - 60);
+        outlinedText(g, name, 0, bh * 0.14, 58, '#6B5A8E', '#ffffff', bw - 60);
       } else {
         const s1 = I ? I.t(lang, 'ui.stars') : 'Stars';
-        outlinedText(g, s1, 0, -bh * 0.24, 34, '#2C6467', null, bw - 60);
+        outlinedText(g, s1, 0, -bh * 0.24, 34, '#7A5A3A', null, bw - 60);
         this._sprite('star', -48, bh * 0.14, 84, Math.sin(this.time * 3) * 0.12);
-        outlinedText(g, '× ' + (w.levelStars || 0), 44, bh * 0.16, 62, '#1F6E8C', '#ffffff', 160);
+        outlinedText(g, '× ' + (w.levelStars || 0), 44, bh * 0.16, 62, '#6B5A8E', '#ffffff', 160);
       }
       g.restore();
     }
@@ -480,6 +527,10 @@
           fx.push({ k: 'p', sprite: R() < 0.5 ? 'confetti_a' : 'confetti_b', tint: CONF[i % CONF.length], x: R() * this.W, y: -20 - R() * this.H * 0.5, vx: (R() - 0.5) * 60, vy: 60 + R() * 120,
             g: 30, drag: 0.6, t: 0, life: 5 + R() * 2, size: 22 + R() * 12, rot: R() * TAU, vr: (R() - 0.5) * 10, sway: R() * TAU });
         }
+      } else if (type === 'puffs') {
+        for (let i = 0; i < (opt.n || 3); i++) fx.push({ k: 'p', sprite: 'puff', x: x + (R() - 0.5) * 16, y: y + (R() - 0.5) * 10, vx: -40 - R() * 50, vy: -20 - R() * 30, g: -20, drag: 1.4, t: 0, life: 0.9 + R() * 0.5, size: 22 + R() * 18, rot: R() * TAU, vr: 1, grow: 1.2 });
+      } else if (type === 'feather') {
+        fx.push({ k: 'p', sprite: 'feather', x, y, vx: (R() - 0.5) * 40, vy: -30, g: 40, drag: 1.5, t: 0, life: 2.4, size: 26, rot: R() * TAU, vr: 1.5, sway: R() * TAU });
       } else if (type === 'count') {   // a big numeral floats up over the painted spot
         fx.push({ k: 'num', x, y, t: 0, life: 0.9, text: String(opt.n || '') });
       }
@@ -497,6 +548,7 @@
           if (f.drag) { f.vx *= 1 - f.drag * dt; f.vy = Math.min(f.vy, 200); if (f.sway != null) { f.sway += dt * 3; f.x += Math.sin(f.sway) * 30 * dt; } }
           f.x += f.vx * dt; f.y += f.vy * dt; f.rot += (f.vr || 0) * dt;
           const al = u > 0.7 ? (1 - u) / 0.3 : 1;
+          if (f.grow) f.size *= 1 + f.grow * dt;
           if (f.tint) this._tinted(f.sprite, f.tint, f.x, f.y, f.size, f.rot, al);
           else this._sprite(f.sprite, f.x, f.y, f.size, f.rot, al);
         } else if (f.k === 'ring') {
@@ -505,7 +557,7 @@
         } else if (f.k === 'num') {
           const s = easeOutBack(clamp(u * 3, 0, 1)), al = u > 0.6 ? (1 - u) / 0.4 : 1;
           g.save(); g.globalAlpha *= al; g.translate(f.x, f.y - u * 50); g.scale(s, s);
-          outlinedText(g, f.text, 0, 0, 84, '#FFF6D8', '#1F6E8C', 200); g.restore();
+          outlinedText(g, f.text, 0, 0, 84, '#FFF6D8', '#6B5A8E', 200); g.restore();
         } else if (f.k === 'star') {
           const e = u * u * (3 - 2 * u);
           const x = lerp(f.x0, f.x1, e), y = lerp(f.y0, f.y1, e) - Math.sin(u * Math.PI) * 140;
@@ -544,10 +596,13 @@
       } else g.drawImage(spr, x - w / 2, y - h / 2, w, h);
       g.globalAlpha = a0;
     }
-    _img(name, x, y, w, h) {
+    _img(name, x, y, w, h, alpha) {
       const spr = KC.Assets.sprite(name, Math.max(w, h) * this.rs * 1.1);
-      if (spr) this.g.drawImage(spr, x, y, w, h);
+      if (!spr) return;
+      if (alpha != null && alpha < 1) { const a0 = this.g.globalAlpha; this.g.globalAlpha = a0 * alpha; this.g.drawImage(spr, x, y, w, h); this.g.globalAlpha = a0; }
+      else this.g.drawImage(spr, x, y, w, h);
     }
+    _img2(name, cx, cy, s, alpha) { this._img(name, cx - s / 2, cy - s / 2, s, s, alpha); }
     _debug(w) {
       const g = this.g, L = this._L;
       g.lineWidth = 2;

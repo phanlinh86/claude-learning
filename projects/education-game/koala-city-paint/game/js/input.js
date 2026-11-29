@@ -1,9 +1,10 @@
-/* Kiki's Sea Painting — KC.Input: one-finger TAP input (drag-safe) + kid-proofing + parent hold-gate.
+/* Kiki Paints the City — KC.Input: one-finger TAP input (drag-safe) + kid-proofing + parent hold-gate.
  *
- * The child taps a paint shell, then taps a part of the line drawing; also taps Kiki / the little fish / the pot. Tap vs
+ * The child taps the part of the line drawing with the matching paint dot (or, age 5, a paint can then a part); also
+ * taps Kiki / the pigeon / the flower pot. Tap vs
  * drag (down + up within 0.6 s and < 40 px move, CONFIG) is decided by KC.World.pointerUp; this module guarantees ONE
  * active finger whose whole life reaches the world, in order, exactly once:
- *   - `down(x, y, ev)`  fires SYNCHRONOUSLY inside pointerdown (the shell lifts / the part glows at once; the canvas has
+ *   - `down(x, y, ev)`  fires SYNCHRONOUSLY inside pointerdown (the part glows / the can lifts at once; the canvas has
  *     `touch-action: none`, pointerdown is preventDefault'ed, pointer capture is taken);
  *   - `move(x, y, ev)`  every pointermove of THAT finger, synchronously, unthrottled (the world measures the move);
  *   - `up(x, y, ev)`    pointerup of THAT finger — also when lifted outside the canvas or over the HUD / bubble

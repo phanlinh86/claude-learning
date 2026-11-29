@@ -1,4 +1,4 @@
-/* Momo's Toy Train — KC.RNG (seeded mulberry32, same style as the sister games)
+/* Kiki Paints the City — KC.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes KC.World,
  * KC.Content, KC.Weather and KC.Bot deterministic.
  *
