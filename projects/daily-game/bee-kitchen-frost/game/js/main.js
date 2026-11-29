@@ -7,7 +7,7 @@
   const num = (k, d) => { const v = parseFloat(params.get(k)); return isFinite(v) ? v : d; };
   const DIFFS = ['easy', 'normal', 'hard'];
   const isTouch = window.matchMedia ? window.matchMedia('(pointer:coarse)').matches : (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
-  const SEASON_NAMES = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  const SEASON_NAMES = ['Countertop', 'Fridge Shelf', 'Freezer Drawer', 'Ice Cellar'];
 
   const Game = {
     mode: 'boot', isTouch,
@@ -138,8 +138,8 @@
       const s = w.stats || {};
       BKF.UI.showGameOver({
         score: w.score, best: (this.botMode || this.runTainted) ? prev : Math.max(prev, w.score), newBest: newBest && w.score > 0,
-        flakes: s.flakes || 0, bestCombo: s.bestCombo || 0, coco: s.cocoFlakes || 0, cleared: s.levelsCleared || 0, perfect: s.perfectLevels || 0, time: this.runT || 0,
-        reached: SEASON_NAMES[(w.zone || 0) % 4] + ((w.loop || 0) > 0 ? ' (year ' + (w.loop + 1) + ')' : '')
+        flakes: s.flakes || 0, bestCombo: s.bestCombo || 0, blocks: s.blocks || 0, cleared: s.levelsCleared || 0, perfect: s.perfectLevels || 0, time: this.runT || 0,
+        reached: SEASON_NAMES[(w.zone || 0) % 4] + ((w.loop || 0) > 0 ? ' (trip ' + (w.loop + 1) + ')' : '')
       });
       if (newBest && w.score > 0) BKF.Audio.play('best');
       const st = this.stats;
@@ -274,10 +274,11 @@
           case 'rumble': if (sound) A.play('rumble'); break;
           case 'blow': if (sound) A.play('blow'); break;
           case 'land': if (sound) A.play('land'); break;
-          case 'flake': if (sound) A.songNote(e.idx, e.combo, e.byCoco); break;
+          case 'flake': if (sound) A.songNote(e.idx, e.combo, e.air); break;
           case 'comboEnd': if (sound) A.play('comboEnd', { n: e.n }); break;
-          case 'helperIn': if (sound) A.play('helperIn'); break;
-          case 'helperOut': if (sound) A.play('helperOut'); break;
+          case 'shieldUp': if (sound) A.play('shieldUp'); break;
+          case 'shieldPop': if (sound) A.play('shieldPop'); if (navigator.vibrate && this.mode === 'playing') { try { navigator.vibrate(20); } catch (err) { /* ignore */ } } break;
+          case 'shieldBonus': if (sound) A.play('shieldBonus'); break;
           case 'jellyIn': if (sound) A.play('jellyIn'); break;
           case 'pinch': if (sound) A.play('pinch'); if (navigator.vibrate && this.mode === 'playing') { try { navigator.vibrate(40); } catch (err) { /* ignore */ } } break;
           case 'honeyPop': if (sound) A.play('honeyPop'); break;

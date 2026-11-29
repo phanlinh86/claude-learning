@@ -8,23 +8,23 @@
   const files = { icon: D + 'icon.svg', honey: D + 'honey.svg', heart_full: D + 'heart_full.svg', heart_empty: D + 'heart_empty.svg', sea: D + 'levels/sea.svg' };
   ['idle', 'walk1', 'walk2', 'happy', 'hurt', 'sleep'].forEach(f => { files['bizzy_' + f] = D + 'bizzy_' + f + '.svg'; });
   ['1', '2', 'dizzy'].forEach(f => { files['jelly_' + f] = D + 'jelly_' + f + '.svg'; });
-  ['1', '2'].forEach(f => { files['coco_' + f] = D + 'coco_' + f + '.svg'; });
+  files.shield = D + 'shield.svg';
   [0, 1, 2, 3].forEach(k => { files['flake_' + k] = D + 'flake_' + k + '.svg'; });
   files.maker = D + 'props/maker.svg'; files.maker_frost = D + 'props/maker_frost.svg';
   ['jar', 'cube', 'bun'].forEach(k => SEASONS.forEach(z => { files[k + '_' + z] = D + 'props/' + k + '_' + z + '.svg'; }));
-  ['blossom', 'butterfly', 'sunmote', 'leaf', 'snowflake', 'smoke', 'dust', 'sparkle', 'spark', 'ripple'].forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
+  ['mote', 'steam', 'mist', 'glint', 'droplet', 'snowflake', 'smoke', 'dust', 'sparkle', 'spark', 'ripple'].forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
   SEASONS.forEach(z => { files['ground_' + z] = D + 'levels/' + z + '/ground.svg'; });
 
   const SLOTS = [
     { id: 'hero', name: 'Bizzy', kind: 'char' },
-    { id: 'flake', name: 'The music flake', kind: 'char' },
-    { id: 'ground', name: 'Island meadow', kind: 'bg' }
+    { id: 'flake', name: 'The snowflake', kind: 'char' },
+    { id: 'ground', name: 'Kitchen floor', kind: 'bg' }
   ];
   const DEFAULT_PALETTE = {
-    spring: { banner: '#f28fb0', accent: '#7cc46a', tint: '#fff0f5', tintAlpha: 0.05, sea: '#4cb8c4', hud: '#3f6f57' },
-    summer: { banner: '#f5b335', accent: '#2fb3a6', tint: '#fff4c8', tintAlpha: 0.07, sea: '#4cb8c4', hud: '#2f6a5f' },
-    autumn: { banner: '#e0773a', accent: '#c4552d', tint: '#ffdcae', tintAlpha: 0.07, sea: '#4cb8c4', hud: '#6b4a35' },
-    winter: { banner: '#6fa8dc', accent: '#9d8ee0', tint: '#e8f1ff', tintAlpha: 0.08, sea: '#4cb8c4', hud: '#3d5675' }
+    counter: {banner: '#e9a94f', accent: '#c98a4b', tint: '#fff2da', tintAlpha: 0.06, sea: '#7f8794', hud: '#7a5232'},
+    fridge: {banner: '#86bcd8', accent: '#5aa2c2', tint: '#eef8ff', tintAlpha: 0.06, sea: '#7f8794', hud: '#3f6478'},
+    freezer: {banner: '#5ea6d6', accent: '#7fc6e4', tint: '#dcf1ff', tintAlpha: 0.08, sea: '#7f8794', hud: '#2f5876'},
+    icebox: {banner: '#7d80d8', accent: '#a5aaf0', tint: '#d6dbff', tintAlpha: 0.1, sea: '#7f8794', hud: '#333a6e'}
   };
 
   function loadImage(src) {
@@ -120,7 +120,7 @@
         if (j) this.palette = Object.assign({}, DEFAULT_PALETTE, j);
       }).catch(() => {});   // file:// or missing: keep the defaults
       const keys = Object.keys(files);
-      const later = k => /_(summer|autumn|winter)$/.test(k) && !k.startsWith('p_');
+      const later = k => /_(fridge|freezer|icebox)$/.test(k) && !k.startsWith('p_');
       let done = 0;
       const one = async k => { this.img[k] = await loadImage(files[k]); done++; if (onProgress) onProgress(done / keys.length); };
       this.restLoaded = Promise.all(keys.filter(later).map(one)).then(() => { this.restDone = true; if (BKF.Game && BKF.Game.renderer) BKF.Game.renderer.prewarm(1); });

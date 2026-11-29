@@ -123,12 +123,12 @@
       $('overScore').textContent = info.score;
       $('overBest').textContent = info.best;
       $('newBest').classList.toggle('hidden', !info.newBest);
-      const sc = info.score;   // medals by score: clearing Spring on Easy earns bronze or silver
+      const sc = info.score;   // medals by score: clearing the Countertop on Easy earns bronze or silver
       const m = sc >= 2400 ? 'platinum' : sc >= 1300 ? 'gold' : sc >= 600 ? 'silver' : sc >= 150 ? 'bronze' : 'none';
       $('medal').className = 'medal ' + m;
       $('medalName').textContent = m === 'none' ? 'Score 150 for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
       const mm = Math.floor(info.time / 60), ss = Math.floor(info.time % 60);
-      $('overStats').innerHTML = `Flakes caught: <b>${info.flakes}</b> · Best combo: <b>×${info.bestCombo}</b><br>Songs finished: <b>${info.cleared}</b> · Perfect: <b>${info.perfect}</b> · Coco helped: <b>${info.coco}</b><br>Reached: <b>${info.reached}</b> · Time: <b>${mm}:${String(ss).padStart(2, '0')}</b>`;
+      $('overStats').innerHTML = `Flakes caught: <b>${info.flakes}</b> · Best combo: <b>×${info.bestCombo}</b><br>Zones finished: <b>${info.cleared}</b> · Perfect: <b>${info.perfect}</b> · Bubble saves: <b>${info.blocks}</b><br>Reached: <b>${info.reached}</b> · Time: <b>${mm}:${String(ss).padStart(2, '0')}</b>`;
       this.show('scrOver');
     },
 
@@ -163,7 +163,7 @@
           c.style.width = '100%'; c.style.height = '100%';
           const g = c.getContext('2d');
           const k = 180 / 540;
-          { const im = A.img.ground_spring; if (im) g.drawImage(im, 0, 0, 320, 180); }
+          { const im = A.img.ground_counter; if (im) g.drawImage(im, 0, 0, 320, 180); }
           { const im = A.img.maker; if (im) g.drawImage(im, (480 - 108) * k, (330 - 171) * k, 216 * k, 180 * k); }
           prev.appendChild(c);
         } else {

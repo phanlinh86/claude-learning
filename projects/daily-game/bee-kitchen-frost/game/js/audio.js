@@ -1,17 +1,18 @@
 /* BKF.Audio — every sound is synthesized with WebAudio (no audio files, nothing to license).
- * The heart of the game: every caught flake plays the NEXT flake of the zone's song (an original little tune
- * per zone, on a marimba-ish voice), so a child "plays" the melody by walking. SFX: soft footsteps, a maker
- * rumble + "poof", flake pops, a parrot chirp for Coco, a gentle "boing" pinch, a honey munch, a zone fanfare
- * and a sleepy yawn. Music: a calm island groove (pad, hand drum, shaker) that leaves room for the song.
+ * The heart of the game: every caught snowflake rings the NEXT note of the zone's song (an original little tune
+ * per zone, on a celesta / music-box voice), so a child "plays" the melody by flying. SFX: a soft wing hum,
+ * Frostie's fridge rumble + frosty "poof", flake pops, a bubbly shield arpeggio and a "plip" when it pops,
+ * a gentle "boing" bump, a honey munch, a melt drip, a zone fanfare and a sleepy yawn. Music: a cozy kitchen
+ * groove (pad, soft drum, shaker, bells) that leaves room for the song.
  * Unlocks on the first gesture (iOS). */
 (function (BKF) {
   'use strict';
   const FLAKE = n => 440 * Math.pow(2, (n - 69) / 12);
   const ZONE_MUSIC = [
-    { root: 67, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], bpm: 104, beats: 4, lead: 'triangle', plink: true, whistle: true },  // Spring: bright, G
-    { root: 65, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 112, beats: 4, lead: 'triangle', bounce: true, plink: true },  // Summer: bouncy, F
-    { root: 69, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -1, 2]], bpm: 96, beats: 4, lead: 'sine', whistle: true },                  // Autumn: mellow, A minor
-    { root: 62, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 88, beats: 6, lead: 'sine', bell: true }                        // Winter: 6/8 with bells, D
+    { root: 67, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], bpm: 104, beats: 4, lead: 'triangle', plink: true, whistle: true },  // Countertop: bright, G
+    { root: 65, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 112, beats: 4, lead: 'triangle', bounce: true, plink: true },  // Fridge: bouncy, F
+    { root: 69, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -1, 2]], bpm: 96, beats: 4, lead: 'sine', whistle: true, bell: true },      // Freezer: mellow, A minor
+    { root: 62, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 88, beats: 6, lead: 'sine', bell: true }                        // Ice Cellar: 6/8 with bells, D
   ];
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
   // the four island songs (original tunes, semitones above the zone root); a caught flake plays the next one
@@ -112,15 +113,16 @@
     },
 
     /* the zone's song: flake idx of the melody (looping), brighter on a long combo */
-    songNote(idx, combo, byCoco) {
+    songNote(idx, combo, air) {
       if (!this.ctx || this.muted || !this.sfxOn || !this.running()) return;
       const m = ZONE_MUSIC[this.zone], song = SONGS[this.zone], n = m.root + 12 + song[((idx || 0) % song.length + song.length) % song.length];
-      const f = FLAKE(n), v = byCoco ? 0.13 : 0.18;
-      this.tone(f, 0.5, { type: 'sine', vol: v });                     // marimba-ish: sine body
-      this.tone(f * 4, 0.09, { type: 'sine', vol: v * 0.35 });         // + a short bright "tok"
-      this.tone(f * 2, 0.28, { type: 'triangle', vol: v * 0.25 });
+      const f = FLAKE(n), v = 0.18;
+      this.tone(f, 0.9, { type: 'sine', vol: v, attack: 0.003 });       // celesta: a ringing sine body
+      this.tone(f * 3, 0.22, { type: 'sine', vol: v * 0.28 });          // + a bright, fast-decaying partial
+      this.tone(f * 4.2, 0.08, { type: 'sine', vol: v * 0.18 });        // + the metallic "ting" of the bar
+      this.tone(f * 2, 0.4, { type: 'triangle', vol: v * 0.18 });
       if ((combo || 0) >= 5) this.tone(f * 1.5, 0.35, { type: 'sine', vol: 0.05, at: 0.06 });   // sparkly fifth on a long chain
-      if (byCoco) { this.tone(2600, 0.06, { type: 'sine', vol: 0.05, at: 0.02, slideTo: 3400 }); }
+      if (air) { this.tone(f * 2, 0.12, { type: 'sine', vol: 0.05, at: 0.05 }); }   // caught in the air: a tiny grace note
     },
     play(name, o = {}) {
       if (!this.ctx || this.muted || !this.sfxOn || !this.running()) return;
@@ -128,20 +130,23 @@
       switch (name) {
         case 'click': T(880, 0.06, { type: 'triangle', vol: 0.18 }); break;
         case 'start': [0, 4, 7, 12].forEach((s, i) => T(FLAKE(72 + s), 0.18, { type: 'triangle', vol: 0.2, at: i * 0.07 })); break;
-        case 'step': this.noise(0.05, { vol: 0.025, freq: 700, q: 0.8, type: 'lowpass' }); break;   // soft padded footfall
+        case 'step': this.noise(0.08, { vol: 0.012, freq: 240, q: 2.5 }); break;   // a very soft wing "fff" (wing-beat tick)
         case 'pop': T(FLAKE(88), 0.07, { type: 'sine', vol: 0.06, slideTo: FLAKE(95) }); break;
-        case 'rumble': T(70, 0.9, { type: 'sine', vol: 0.16, slideTo: 52, attack: 0.15 }); this.noise(0.9, { vol: 0.06, freq: 180, q: 0.7, type: 'lowpass' }); break;
+        case 'rumble': T(60, 0.9, { type: 'square', vol: 0.03, attack: 0.15 }); T(120, 0.9, { type: 'sine', vol: 0.1, attack: 0.15 }); this.noise(0.9, { vol: 0.05, freq: 220, q: 0.7, type: 'lowpass' }); break;   // Frostie's fridge hum
         case 'blow': this.noise(0.4, { vol: 0.14, freq: 500, slideTo: 2400, q: 0.8 }); T(FLAKE(60), 0.15, { type: 'triangle', vol: 0.12, slideTo: FLAKE(72) });
           [0, 1, 2].forEach(i => T(FLAKE(84 + i * 3), 0.08, { type: 'sine', vol: 0.05, at: 0.12 + i * 0.06 })); break;   // a happy "poof!"
         case 'land': T(FLAKE(91), 0.05, { type: 'sine', vol: 0.04 }); break;
-        case 'helperIn': [0, 7, 4, 12].forEach((s, i) => T(FLAKE(88 + s), 0.07, { type: 'sine', vol: 0.09, at: i * 0.06, slideTo: FLAKE(91 + s) })); break;   // parrot chirp-chirp
-        case 'helperOut': [12, 7].forEach((s, i) => T(FLAKE(86 + s), 0.08, { type: 'sine', vol: 0.06, at: i * 0.08, slideTo: FLAKE(82 + s) })); break;
+        case 'shieldUp': [0, 4, 7, 12, 16].forEach((s, i) => T(FLAKE(76 + s), 0.12, { type: 'sine', vol: 0.1, at: i * 0.05, slideTo: FLAKE(78 + s) }));   // bubbly rising arpeggio
+          this.noise(0.35, { vol: 0.04, freq: 900, slideTo: 2600, q: 4, at: 0.05 }); break;
+        case 'shieldPop': T(FLAKE(84), 0.06, { type: 'sine', vol: 0.16, slideTo: FLAKE(96) }); this.noise(0.05, { vol: 0.08, freq: 2400, q: 1.5 });   // "plip!"
+          T(420, 0.25, { type: 'triangle', vol: 0.08, at: 0.05, slideTo: 260 }); break;
+        case 'shieldBonus': [0, 7, 12].forEach((s, i) => T(FLAKE(84 + s), 0.1, { type: 'sine', vol: 0.08, at: i * 0.06 })); break;
         case 'comboEnd': if ((o.n || 0) >= 3) T(FLAKE(76), 0.16, { type: 'triangle', vol: 0.05, slideTo: FLAKE(71) }); break;
         case 'jellyIn': [0, 1].forEach(i => this.noise(0.03, { vol: 0.05, freq: 3000, q: 3, at: i * 0.08 })); break;   // click-click
         case 'pinch': T(520, 0.22, { type: 'triangle', vol: 0.14, slideTo: 240 }); T(300, 0.3, { type: 'sine', vol: 0.08, at: 0.08, slideTo: 420 }); break;   // "boing"
         case 'honeyPop': T(FLAKE(79), 0.1, { type: 'triangle', vol: 0.08 }); T(FLAKE(86), 0.12, { type: 'triangle', vol: 0.07, at: 0.08 }); break;
         case 'honey': [0, 1, 2].forEach(i => this.noise(0.05, { vol: 0.07, freq: 1400, q: 1.5, at: i * 0.09 })); [0, 4, 7].forEach((s, i) => T(FLAKE(79 + s), 0.14, { type: 'sine', vol: 0.09, at: 0.25 + i * 0.06 })); break;   // munch munch + yum
-        case 'fade': T(FLAKE(84), 0.12, { type: 'sine', vol: 0.03, slideTo: FLAKE(79) }); break;
+        case 'fade': T(FLAKE(86), 0.09, { type: 'sine', vol: 0.03, slideTo: FLAKE(98) }); break;   // a melt "drip"
         case 'level': [0, 4, 7, 12, 16, 19].forEach((s, i) => T(FLAKE(72 + s), 0.24, { type: 'triangle', vol: 0.14, at: i * 0.09 }));
           [0, 4, 7].forEach(s => T(FLAKE(84 + s), 0.7, { type: 'sine', vol: 0.06, at: 0.6 })); break;
         case 'over': [12, 7, 4, 0].forEach((s, i) => T(FLAKE(67 + s), 0.45, { type: 'sine', vol: 0.15, at: i * 0.22 })); T(FLAKE(55), 1.0, { type: 'sine', vol: 0.06, at: 0.9, slideTo: FLAKE(50) }); break;   // sleepy yawn
@@ -151,11 +156,11 @@
 
     // ---------- music ----------
     setLevel(zone, loop) { this.zone = ((zone || 0) % 4 + 4) % 4; this.loop = loop || 0; },
-    _waveBed() {   // the sea around the island: soft low noise that swells and ebbs (music bus)
+    _waveBed() {   // cozy room tone: a soft low hum that swells and ebbs, like a warm kitchen on a snowy day (music bus)
       const c = this.ctx; if (!c || this._waves) return;
       const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 0.4;
-      const g = c.createGain(); g.gain.value = 0.03;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = 0.4;
+      const g = c.createGain(); g.gain.value = 0.022;
       const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 0.025;
       lfo.connect(lg); lg.connect(g.gain); lfo.start();
       s.connect(f); f.connect(g); g.connect(this.music); s.start();

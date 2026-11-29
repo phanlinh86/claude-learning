@@ -2,7 +2,7 @@
  * The 960×540 logical stage is fitted with "contain"; the letterbox is filled with the tileable sea (the
  * ground art's outer edge is exactly the sea colour, so the island floats in one continuous ocean).
  * Order: sea → ground (crossfade between zones) → tint → ground particles → landing marks → shadows
- *        → y-sorted props / maker / jellies / flakes / honey / Bizzy → flying flakes → Coco → air particles
+ *        → y-sorted props / maker / jellies / flakes / honey / Bizzy → flying flakes → air particles
  *        → front particles → juice (rings, "+N") → HUD → banners.
  * Moving things are interpolated between fixed simulation steps (world.alpha). Background layers are
  * rasterized once per scale and blitted pixel-exact. */
@@ -10,12 +10,12 @@
   'use strict';
   const LW = 960, LH = 540, TAU = Math.PI * 2;
   const SEASON_INFO = [
-    { key: 'counter', name: 'Spring' }, { key: 'fridge', name: 'Summer' },
-    { key: 'freezer', name: 'Autumn' }, { key: 'icebox', name: 'Winter' }
+    { key: 'counter', name: 'Countertop' }, { key: 'fridge', name: 'Fridge Shelf' },
+    { key: 'freezer', name: 'Freezer Drawer' }, { key: 'icebox', name: 'Ice Cellar' }
   ];
-  const PSIZE = { blossom: [20, 20], butterfly: [24, 20], sunmote: [16, 16], leaf: [20, 20], snowflake: [24, 24], smoke: [64, 64], dust: [32, 32], sparkle: [32, 32], spark: [12, 12], ripple: [48, 24] };
+  const PSIZE = { mote: [16, 16], steam: [48, 64], mist: [96, 48], glint: [24, 24], droplet: [16, 20], snowflake: [24, 24], smoke: [64, 64], dust: [32, 32], sparkle: [32, 32], spark: [12, 12], ripple: [48, 24] };
   const PROP_SIZE = { jar: [96, 120], cube: [70, 56], bun: [80, 64] };
-  const FLAKE_COL = ['#e8383c', '#2f7de0', '#2fae4a', '#9b4fd6'];
+  const FLAKE_COL = ['#ff8a1e', '#2f7de0', '#2fae4a', '#9b4fd6'];
 
   const lerp = (a, b, t) => a + (b - a) * t;
   const mod = (a, n) => ((a % n) + n) % n;
@@ -30,7 +30,7 @@
   function iz(o, a) { return o.z == null ? 0 : (o.prevZ != null ? lerp(o.prevZ, o.z, a) : o.z); }
   /* the few raster sizes a particle sprite is cached at (prewarm and draw must ask for the same key) */
   function partBox(sprite, w) { const ps = PSIZE[sprite] || [16, 16], bw = Math.ceil(ps[0] * 1.5 / 8) * 8 * (w > ps[0] * 1.5 ? 2 : 1); return [bw, bw * ps[1] / ps[0]]; }
-  function pal(zone) { const P = BKF.Assets.palette || BKF.Assets.DEFAULT_PALETTE; return P[SEASON_INFO[mod(zone, 4)].key] || BKF.Assets.DEFAULT_PALETTE.spring; }
+  function pal(zone) { const P = BKF.Assets.palette || BKF.Assets.DEFAULT_PALETTE; return P[SEASON_INFO[mod(zone, 4)].key] || BKF.Assets.DEFAULT_PALETTE.counter; }
 
   class Renderer {
     constructor(canvas) {
@@ -156,7 +156,7 @@
       add('ground_' + key, () => this._force(this._ground(zone)));
       add('sea', () => this._force(this._layer('sea', 240, 240)));
       add('props_' + key, () => {
-        const A = BKF.Assets, list = [[zone === 3 ? 'maker_frost' : 'maker', 216, 180]];
+        const A = BKF.Assets, list = [[zone >= 2 ? 'maker_frost' : 'maker', 216, 180]];
         ['jar', 'cube', 'bun'].forEach(k => list.push([k + '_' + key, PROP_SIZE[k][0], PROP_SIZE[k][1]]));
         A.warm(list);
       });
@@ -164,12 +164,12 @@
         const list = [];
         ['idle', 'walk1', 'walk2', 'happy', 'hurt', 'sleep'].forEach(f => list.push(['bizzy_' + f, 72, 72]));
         ['1', '2', 'dizzy'].forEach(f => list.push(['jelly_' + f, 56, 45]));
-        list.push(['coco_1', 64, 53], ['coco_2', 64, 53], ['coco_1', 40, 33], ['honey', 36, 36], ['heart_full', 26, 24], ['heart_empty', 26, 24], ['p_sparkle', 24, 24]);
+        list.push(['shield', 92, 92], ['shield', 20, 20], ['honey', 36, 36], ['heart_full', 26, 24], ['heart_empty', 26, 24], ['p_sparkle', 24, 24]);
         [0, 1, 2, 3].forEach(k => list.push(['flake_' + k, 40, 40], ['flake_' + k, 22, 22]));
         BKF.Assets.warm(list);
       });
-      const ps = { spring: ['blossom'], summer: ['sunmote', 'butterfly'], autumn: ['leaf'], winter: ['snowflake'] }[key];
-      add('parts_' + key, () => BKF.Assets.warm(ps.concat(['smoke', 'dust', 'ripple', 'sparkle', 'spark']).map(p => ['p_' + p].concat(partBox(p, 0)))));
+      const ps = { counter: ['mote', 'steam'], fridge: ['mist', 'glint'], freezer: ['snowflake'], icebox: ['snowflake', 'glint'] }[key];
+      add('parts_' + key, () => BKF.Assets.warm(ps.concat(['smoke', 'dust', 'ripple', 'sparkle', 'spark', 'droplet']).map(p => ['p_' + p].concat(partBox(p, 0)))));
       this._pumpWarm();
     }
     _pumpWarm() {
@@ -195,12 +195,12 @@
           case 'intro': {
             const s = mod(e.zone != null ? e.zone : e.level, 4), P = pal(s);
             this.banner = null;
-            this.ribbon = { text: SEASON_INFO[s].name + ((w && w.loop > 0) ? ' · Year ' + (w.loop + 1) : ''), sub: 'Catch ' + (w ? w.goal : 10) + ' flakes!', t: 0, life: 1.6, col: P.banner };
+            this.ribbon = { text: SEASON_INFO[s].name + ((w && w.loop > 0) ? ' · Trip ' + (w.loop + 1) : ''), sub: 'Catch ' + (w ? w.goal : 10) + ' flakes!', t: 0, life: 1.6, col: P.banner };
             this.dispGot = 0;
             break;
           }
           case 'go': this.ribbon = { text: 'Go!', t: 0, life: 0.8, col: '#3c9a3d' }; break;
-          case 'step': if (wx && Math.random() < 0.8) wx.dust(e.x, e.y); break;
+          case 'step': break;
           case 'pop': this.rings.push({ x: e.x, y: e.y, r: 10, t: 0, life: 0.45, col: '255,255,255', w: 3, flat: true }); break;
           case 'rumble': this.shake = Math.max(this.shake, 0.25); this._shakeAmp = 2; break;
           case 'blow': if (wx) { wx.smoke(BKF.SPOUT.x, BKF.SPOUT.y); wx.smoke(BKF.SPOUT.x - 8, BKF.SPOUT.y + 4); wx.burst('stars', BKF.SPOUT.x, BKF.SPOUT.y, 8); } break;
@@ -215,19 +215,21 @@
             break;
           }
           case 'comboEnd': break;
-          case 'helperIn': this.ribbon = { text: 'Coco is here to help!', t: 0, life: 1.5, col: '#2fae4a' }; break;
+          case 'shieldUp': this.shieldPop = 0; this.ribbon = { text: 'Bubble shield!', sub: 'It bounces off one jelly', t: 0, life: 1.5, col: '#4aa8e0' }; if (wx) wx.burst('sparkle', e.x, e.y - 40, 10); break;
+          case 'shieldPop': this.shake = 0.2; this._shakeAmp = 3; this.rings.push({ x: e.x, y: e.y - 34, r: 40, t: 0, life: 0.45, col: '200,235,255', w: 5 }); if (wx) wx.burst('bubble', e.x, e.y - 34, 14); this.texts.push({ x: e.x, y: e.y - 84, text: 'Boing! Safe!', t: 0, life: 0.9, col: '#2f7de0', size: 26 }); break;
+          case 'shieldBonus': this.texts.push({ x: e.x, y: e.y - 92, text: 'Bubble bonus +' + (e.score || 25), t: 0, life: 1, col: '#4aa8e0', size: 22, delay: 0.1 }); break;
           case 'pinch': this.shake = 0.35; this._shakeAmp = 6; this.heartPop = 0; if (wx) wx.burst('stars', e.x, e.y - 50, 7); this.texts.push({ x: e.x, y: e.y - 80, text: 'Ouch!', t: 0, life: 0.8, col: '#d94a3a', size: 26 }); break;
           case 'honeyPop': this.rings.push({ x: e.x, y: e.y, r: 12, t: 0, life: 0.6, col: '255,190,60', w: 4, flat: true }); break;
           case 'honey': this.heartPop = 0; if (wx) wx.burst('sparkle', e.x, e.y - 20, 10); this.texts.push({ x: e.x, y: e.y - 60, text: '+1 ♥', t: 0, life: 0.9, col: '#ff4d6a', size: 28 }); break;
-          case 'fade': break;
+          case 'fade': if (wx && wx.melt && e.x != null) wx.melt(e.x, e.y); break;
           case 'levelClear': {
             const s = mod(e.level, 4), P = pal(s);
             if (wx) { wx.burst('confetti', 480, 150, 60); wx.burst('sparkle', 480, 270, 12); }
-            this.banner = { text: SEASON_INFO[s].name + ' song done!', sub: 'Bonus +' + (e.bonus || 0) + (e.perfect ? '  ·  Perfect!' : ''), t: 0, life: 2.5, col: P.banner };
+            this.banner = { text: SEASON_INFO[s].name + ' done!', sub: 'Bonus +' + (e.bonus || 0) + (e.perfect ? '  ·  Perfect!' : ''), t: 0, life: 2.5, col: P.banner };
             this.ribbon = null;
             break;
           }
-          case 'gameOver': this.banner = { text: 'Nap time!', sub: 'Bizzy is a sleepy panda…', t: 0, life: 99, col: '#6f86c8' }; this.ribbon = null; break;
+          case 'gameOver': this.banner = { text: 'Nap time!', sub: 'Bizzy is a sleepy bee…', t: 0, life: 99, col: '#6f86c8' }; this.ribbon = null; break;
         }
       }
     }
@@ -263,7 +265,7 @@
           const dx = (this.t * 6) % 240, dy = Math.sin(this.t * 0.4) * 6;
           g.setTransform(1, 0, 0, 1, Math.round((this.ox - dx) * p), Math.round((this.oy + dy) * p));
           g.fillStyle = pat; g.fillRect(-(this.ox - dx + 240) * p, -(this.oy + 240) * p, CW + 480 * p, CH + 480 * p);
-        } else { g.fillStyle = pal(this.vis.cur).sea || '#4cb8c4'; g.fillRect(0, 0, CW, CH); }
+        } else { g.fillStyle = pal(this.vis.cur).sea || '#7f8794'; g.fillRect(0, 0, CW, CH); }
         g.restore();
       }
       // 2. ground (pixel-exact), crossfading between zones
@@ -273,14 +275,13 @@
       g.setTransform(p, 0, 0, p, (this.ox + sx) * p, (this.oy + sy) * p);
       const P = pal(this.vis.cur);
       // letterbox: blend the island picture's flat sea edge into the wavy tiled sea (no visible band)
-      if (cur && (this.ox > 1 || this.oy > 1)) this._seaBlend(P.sea || '#4cb8c4');
+      if (cur && (this.ox > 1 || this.oy > 1)) this._seaBlend(P.sea || '#7f8794');
       if (P.tintAlpha > 0) { g.globalAlpha = P.tintAlpha; g.fillStyle = P.tint; g.fillRect(0, 0, LW, LH); g.globalAlpha = 1; }
       if (w) {
         this._particles('ground');
         this._landMarks(w);
         this._shadows(w, a);
         this._sorted(w, a);
-        this._coco(w, a);
       }
       this._particles('air');
       this._particles('front');
@@ -329,12 +330,11 @@
     }
     _shadow(x, y, rx, ry, al) { const g = this.g; g.fillStyle = 'rgba(28,40,24,' + al.toFixed(3) + ')'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); }
     _shadows(w, a) {
-      const T = w.bizzy;
-      this._shadow(ix(T, a), iy(T, a) - 1, 22, 7, 0.24);
+      const T = w.bizzy, tz = iz(T, a), tk = 1 / (1 + tz / 70);
+      this._shadow(ix(T, a), iy(T, a) - 1, 22 * tk, 7 * tk, 0.26 * tk + 0.04);
       for (const c of w.jellies) this._shadow(ix(c, a), iy(c, a) - 2, 19, 6, c.state === 'enter' ? 0.1 : 0.22);
       for (const n of w.flakes) { const z = iz(n, a), k = 1 / (1 + z / 120); this._shadow(ix(n, a), iy(n, a), 13 * k, 5 * k, 0.22 * k); }
       if (w.honey) { const m = w.honey, z = iz(m, a), k = 1 / (1 + z / 120); this._shadow(ix(m, a), iy(m, a), 13 * k, 5 * k, 0.22 * k); }
-      if (w.coco) { const c = w.coco, z = iz(c, a), k = 1 / (1 + z / 90); this._shadow(ix(c, a), iy(c, a), 20 * k, 6 * k, 0.2 * k); }
     }
 
     _sorted(w, a) {
@@ -370,7 +370,7 @@
         let sxk = 1, syk = 1, rot = 0;
         if (V.rumbleT > 0) { const k = V.rumbleT; rot = Math.sin(this.t * 38) * 0.02; sxk = 1 + 0.02 * Math.sin(this.t * 31); syk = 1 - 0.015 * Math.sin(this.t * 31) + 0.02 * (1 - k); }
         if (V.puffT > 0) { const k = V.puffT / 0.6; syk *= 1 + 0.08 * Math.sin(k * Math.PI); sxk *= 1 - 0.04 * Math.sin(k * Math.PI); }
-        const sp = this.vis.cur === 3 ? 'maker_frost' : 'maker';
+        const sp = this.vis.cur >= 2 ? 'maker_frost' : 'maker';
         g.save(); g.translate(x, y); g.rotate(rot); g.scale(sxk, syk);
         if (!this._draw(sp, -108, -171, 216, 180)) { g.fillStyle = '#8a5a3c'; g.beginPath(); g.moveTo(-100, 0); g.lineTo(-30, -130); g.lineTo(30, -130); g.lineTo(100, 0); g.fill(); }
         g.restore();
@@ -378,7 +378,7 @@
         const glow = Math.max(V.rumbleT > 0 ? 0.5 + 0.5 * Math.sin(this.t * 20) : 0, V.puffT > 0 ? V.puffT / 0.6 : 0);
         if (glow > 0.02) {
           const C = BKF.SPOUT, rg = g.createRadialGradient(C.x, C.y, 2, C.x, C.y, 46);
-          rg.addColorStop(0, 'rgba(255,200,150,' + (0.55 * glow).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(255,160,140,0)');
+          rg.addColorStop(0, 'rgba(210,240,255,' + (0.6 * glow).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(170,220,255,0)');
           g.fillStyle = rg; g.beginPath(); g.arc(C.x, C.y, 46, 0, TAU); g.fill();
         }
         g.globalAlpha = 1;
@@ -401,29 +401,29 @@
 
     _jelly(c, a) {
       const g = this.g, x = ix(c, a), y = iy(c, a);
-      const fr = c.state === 'dizzy' ? 'jelly_dizzy' : (Math.floor((c.walk || 0) * 2) % 2 ? 'jelly_2' : 'jelly_1');
+      const q = clamp(c.squash || 0, -1, 1);
+      const fr = c.state === 'dizzy' ? 'jelly_dizzy' : (q > 0.12 ? 'jelly_2' : 'jelly_1');
       const moving = Math.hypot(c.vx || 0, c.vy || 0) > 8;
-      const roll = moving ? Math.sin((c.walk || 0) * TAU) * 0.08 : 0;
-      const hop = moving ? Math.abs(Math.sin((c.walk || 0) * TAU)) * 2 : 0;
+      const roll = moving ? Math.sin((c.walk || 0) * TAU) * 0.05 : 0;
+      const hop = moving ? Math.max(0, Math.sin((c.walk || 0) * TAU)) * 3 : 0;
+      const qs = c.state === 'dizzy' ? 0 : Math.abs(q) < 0.12 ? q : q - Math.sign(q) * 0.12;   // the frame already shows most of it
       g.save();
       if (c.state === 'enter') g.globalAlpha = clamp((c.stateT || 0) / 0.4, 0, 1);
-      g.translate(x, y - hop); g.rotate(roll);
-      if (c.state === 'scared') g.translate(Math.sin(this.t * 40) * 1.2, 0);
+      g.translate(x, y - hop); g.rotate(roll); g.scale(1 - 0.14 * qs, 1 + 0.18 * qs);
       if (!this._draw(fr, -28, -42.75, 56, 45)) { g.fillStyle = '#a3abb5'; g.beginPath(); g.ellipse(0, -18, 22, 16, 0, 0, TAU); g.fill(); }
       g.restore();
       if (c.state === 'dizzy') this._stars(x, y - 46, 14, 3);
-      if (c.state === 'scared') { g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '900 16px ' + this._font(); g.textAlign = 'center'; g.fillText('!', x + 14, y - 46); }
     }
 
     _flake(n, a, w) {
       const g = this.g, x = ix(n, a), y = iy(n, a), z = iz(n, a);
       const left = (n.life || 99) - (n.age || 0);
-      if (n.state === 'ground' && left < 2 && Math.floor(left * 8) % 2 === 0) return;   // blink before it fades
       const age = n.age || 0;
       let s = 1;
-      if (n.src === 'pop' && age < 0.35) { const k = age / 0.35; s = 1 + Math.sin(k * Math.PI) * 0.25 - (1 - k) * 0.6; s = Math.max(0.2, s); }
-      const bob = n.state === 'ground' ? Math.sin(this.t * 3 + n.id * 1.7) * 3 : 0;
-      const sway = n.state === 'ground' ? Math.sin(this.t * 2.2 + n.id) * 0.08 : (n.vx || 0) * 0.0015;
+      if (n.state === 'ground' && left < 2 && s) s = 0.35 + 0.65 * clamp(left / 2, 0, 1);   // melting: shrinks away
+      if (n.src === 'pop' && age < 0.35) { const k = age / 0.35; s = Math.max(0.2, 1 + Math.sin(k * Math.PI) * 0.25 - (1 - k) * 0.6); }
+      const bob = n.state === 'ground' ? Math.sin(this.t * 3 + n.id * 1.7) * 1.5 : 0;
+      const sway = n.state === 'ground' ? Math.sin(this.t * 1.4 + n.id) * 0.06 : (n.spin || 0);
       const sz = 40;
       g.save(); g.translate(x, y - 22 - z - bob); g.rotate(sway); if (s !== 1) g.scale(s, s);
       if (BKF.Assets.hasCustom('flake')) { const [fw, fh] = BKF.Assets.fit('flake', sz, sz); this._draw('custom:flake', -fw / 2, -fh / 2, fw, fh); }
@@ -442,24 +442,30 @@
 
     _bizzy(w, a) {
       const g = this.g, T = w.bizzy, x = ix(T, a), y = iy(T, a), A = BKF.Assets;
-      const st = T.state || 'idle', ph = T.walk || 0;
-      let key = 'bizzy_idle', bob = 0, sq = 1, rot = 0;
-      if (st === 'walk') { key = Math.floor(ph * 2) % 2 ? 'bizzy_walk2' : 'bizzy_walk1'; bob = Math.abs(Math.sin(ph * TAU)) * 3; rot = Math.sin(ph * TAU) * 0.05; }
-      else if (st === 'happy') { key = 'bizzy_happy'; const k = clamp((T.stateT || 0) / 0.45, 0, 1); bob = Math.sin(k * Math.PI) * 10; sq = 1 + Math.sin(k * Math.PI) * 0.05; }
-      else if (st === 'hurt') { key = 'bizzy_hurt'; rot = Math.sin(this.t * 18) * 0.08; }
-      else if (st === 'sleep') key = 'bizzy_sleep';
-      else { sq = 1 + Math.sin(this.t * 2.4) * 0.018; }   // idle breathing
+      const st = T.state || 'idle', ph = T.walk || 0, z = iz(T, a);
+      // wings beat all the time (4-frame cycle up · mid · down · mid); flap phase comes from the world
+      const FL = ['bizzy_walk1', 'bizzy_idle', 'bizzy_walk2', 'bizzy_idle'];
+      let key = FL[Math.floor(ph * 4) % 4], bob = 0, sq = 1, rot = clamp(T.bank || 0, -1, 1) * 0.22;
+      if (st === 'happy') { key = 'bizzy_happy'; const k = clamp((T.stateT || 0) / 0.45, 0, 1); sq = 1 + Math.sin(k * Math.PI) * 0.06; }
+      else if (st === 'hurt') { key = 'bizzy_hurt'; rot += Math.sin(this.t * 18) * 0.1; }
+      else if (st === 'sleep') { key = 'bizzy_sleep'; rot = 0; }
+      else if (st === 'idle') { sq = 1 + Math.sin(this.t * 2.4) * 0.015; }
       if (w.invulnT > 0 && st !== 'sleep' && Math.floor(w.invulnT * 10) % 2 === 0) g.globalAlpha = 0.45;
-      g.save(); g.translate(x, y - bob); g.rotate(rot); g.scale((T.face || 1) < 0 ? -1 : 1, 1); g.scale(1 / sq, sq);
+      g.save(); g.translate(x, y - z - bob); g.rotate(rot); g.scale((T.face || 1) < 0 ? -1 : 1, 1); g.scale(1 / sq, sq);
       if (A.hasCustom('hero')) {
-        const [fw, fh] = A.fit('hero', 70, 70);
-        const wob = st === 'walk' ? Math.sin(ph * TAU) * 0.12 : 0;
-        g.rotate(wob); this._draw('custom:hero', -fw / 2, -fh, fw, fh);
+        const [fw, fh] = A.fit('hero', 66, 66);
+        if (st !== 'sleep') {   // a custom picture still flies: two flapping wing ellipses behind it
+          const fa = Math.sin(ph * TAU) * 0.6;
+          g.fillStyle = 'rgba(232,246,255,.85)'; g.strokeStyle = 'rgba(111,159,196,.9)'; g.lineWidth = 2;
+          for (const sd of [-1, 1]) { g.save(); g.translate(sd * fw * 0.22, -fh * 0.78); g.rotate(sd * (0.5 + fa)); g.beginPath(); g.ellipse(0, -14, 11, 18, 0, 0, TAU); g.fill(); g.stroke(); g.restore(); }
+        }
+        this._draw('custom:hero', -fw / 2, -fh + 6, fw, fh);
       } else if (!this._draw(key, -36, -68.4, 72, 72) && !this._draw('bizzy_idle', -36, -68.4, 72, 72)) {
         g.fillStyle = '#f7f5f0'; g.beginPath(); g.arc(0, -30, 26, 0, TAU); g.fill();
       }
       g.restore(); g.globalAlpha = 1;
-      if (st === 'hurt') this._stars(x, y - 74, 20, 3);
+      this._shield(w, x, y - z - 31);
+      if (st === 'hurt') this._stars(x, y - z - 74, 20, 3);
       if (st === 'sleep') {
         g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '900 18px ' + this._font(); g.textAlign = 'center';
         const k = (this.t * 0.6) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 30 + k * 10, y - 70 - k * 26); g.globalAlpha = 1;
@@ -474,13 +480,15 @@
       }
     }
 
-    _coco(w, a) {
-      const co = w.coco; if (!co) return;
-      const g = this.g, x = ix(co, a), y = iy(co, a), z = iz(co, a);
-      const fr = Math.floor((co.flap || 0) * 2) % 2 ? 'coco_2' : 'coco_1';
-      const tilt = clamp((co.vy || 0) * 0.0008, -0.25, 0.25) * (co.face || 1);
-      g.save(); g.translate(x, y - z - 26); g.scale((co.face || 1) < 0 ? -1 : 1, 1); g.rotate(tilt);
-      if (!this._draw(fr, -32, -27.5, 64, 53)) { g.fillStyle = '#3cc24a'; g.beginPath(); g.ellipse(0, 0, 22, 14, 0, 0, TAU); g.fill(); }
+    /* the twist: a soap bubble around Bizzy's body; wobbles in when it appears */
+    _shield(w, x, y) {
+      const B = w.bubble; if (!B || !B.on) return;
+      const g = this.g, t = B.t || 0;
+      const grow = t < 0.35 ? 0.4 + 0.6 * Math.sin(t / 0.35 * Math.PI / 2) : 1;
+      const wob = t < 1.2 ? Math.sin(t * 22) * 0.09 * (1 - t / 1.2) : Math.sin(this.t * 3) * 0.02;
+      const sw = 92 * grow * (1 + wob), sh = 92 * grow * (1 - wob);
+      g.save(); g.globalAlpha = 0.95; g.translate(x, y); g.rotate(Math.sin(this.t * 0.8) * 0.15);
+      if (!this._draw('shield', -sw / 2, -sh / 2, sw, sh)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, sw / 2, sh / 2, 0, 0, TAU); g.stroke(); }
       g.restore();
     }
 
@@ -561,9 +569,16 @@
         g.font = '900 17px ' + F; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('Combo ×' + w.combo, 12, 1);
         g.restore();
       }
-      if (w.coco && w.coco.state !== 'out') {
-        const cx = left + 30, cy = top + 70;
-        const s2 = BKF.Assets.sprite('coco_1', 40, 33); if (s2) g.drawImage(s2, cx - 20, cy - 16, 40, 33);
+      // shield meter under the score: 10 dots fill up; a bubble icon when the shield is on
+      {
+        const sy = top + 50, every = w.shieldEvery || 10, nOn = w.toShield || 0;
+        this._pill(left, sy, 168, 26, 'rgba(255,255,255,.55)');
+        const bi = BKF.Assets.sprite('shield', 20, 20); if (bi) { g.globalAlpha = w.bubble && w.bubble.on ? 1 : 0.55; g.drawImage(bi, left + 6, sy + 3, 20, 20); g.globalAlpha = 1; }
+        if (w.bubble && w.bubble.on) { g.font = '900 14px ' + F; g.textAlign = 'left'; g.fillStyle = '#2f6fb0'; g.fillText('Shield on!', left + 32, sy + 14); }
+        else for (let i = 0; i < every; i++) {
+          g.fillStyle = i < nOn ? '#4aa8e0' : 'rgba(60,90,120,.25)';
+          g.beginPath(); g.arc(left + 36 + i * 13, sy + 13, i < nOn ? 5 : 4, 0, TAU); g.fill();
+        }
       }
     }
 
@@ -595,7 +610,7 @@
 
     _seaBlend(col) {
       const g = this.g, F = 48;
-      const grad = (x0, y0, x1, y1) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, col); q.addColorStop(1, 'rgba(76,184,196,0)'); return q; };
+      const grad = (x0, y0, x1, y1) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, col); q.addColorStop(1, 'rgba(127,135,148,0)'); return q; };
       if (this.oy > 1) {
         g.fillStyle = grad(0, 0, 0, -F); g.fillRect(-this.ox, -F, this.VW, F);
         g.fillStyle = grad(0, LH, 0, LH + F); g.fillRect(-this.ox, LH, this.VW, F);
