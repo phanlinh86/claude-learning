@@ -30,6 +30,8 @@
   function iz(o, a) { return o.z == null ? 0 : (o.prevZ != null ? lerp(o.prevZ, o.z, a) : o.z); }
   /* the few raster sizes a particle sprite is cached at (prewarm and draw must ask for the same key) */
   function partBox(sprite, w) { const ps = PSIZE[sprite] || [16, 16], bw = Math.ceil(ps[0] * 1.5 / 8) * 8 * (w > ps[0] * 1.5 ? 2 : 1); return [bw, bw * ps[1] / ps[0]]; }
+  /* a popup's y: high above the catch point (clear of Bizzy's face), or under her when she is near the top */
+  function above(y, off) { return y - off >= 96 ? y - off : y + 30 + (off - 118); }
   function pal(zone) { const P = BKF.Assets.palette || BKF.Assets.DEFAULT_PALETTE; return P[SEASON_INFO[mod(zone, 4)].key] || BKF.Assets.DEFAULT_PALETTE.counter; }
 
   class Renderer {
@@ -153,7 +155,8 @@
       zone = mod(zone, 4);
       const key = SEASON_INFO[zone].key, jobs = this._warmJobs || (this._warmJobs = []);
       const add = (id, fn) => { if (!jobs.some(j => j.id === id)) jobs.push({ id, fn }); };
-      add('ground_' + key, () => this._force(this._ground(zone)));
+      if (BKF.Assets.custom.ground) add('ground_' + key, () => this._force(this._ground(zone)));
+      else add('ground_' + key, this._groundStrip(zone));   // the full-screen SVG in 4 bands: no single long task
       add('sea', () => this._force(this._layer('sea', 240, 240)));
       add('props_' + key, () => {
         const A = BKF.Assets, list = [[zone >= 2 ? 'maker_frost' : 'maker', 216, 180]];
@@ -171,6 +174,28 @@
       const ps = { counter: ['mote', 'steam'], fridge: ['mist', 'glint'], freezer: ['snowflake'], icebox: ['snowflake', 'glint'] }[key];
       add('parts_' + key, () => BKF.Assets.warm(ps.concat(['smoke', 'dust', 'ripple', 'sparkle', 'spark', 'droplet']).map(p => ['p_' + p].concat(partBox(p, 0)))));
       this._pumpWarm();
+    }
+    /* One idle job that rasterizes the zone's ground layer one horizontal band per call (clip + whole-SVG draw;
+     * Skia only rasterizes inside the clip) and re-queues itself until the layer is complete. A 960×540 ground at
+     * a 1920×1080 backing store was one 80–150 ms task at 4× CPU; a band is ≤ ~38 ms. The layer only enters the
+     * cache when all bands are drawn, so a frame never shows a half-drawn ground (it falls back to _ground()). */
+    _groundStrip(zone) {
+      const key = 'ground_' + SEASON_INFO[zone].key, N = 4;
+      let job = null;
+      const step = () => {
+        const ck = key + '@' + this.px.toFixed(4), src = BKF.Assets.img[key];
+        if (this._bgCache[ck] || !src) { job = null; return; }
+        if (!job || job.ck !== ck) {   // first band, or the scale changed since the last band: start over
+          const c = document.createElement('canvas'); c.width = Math.round(LW * this.px); c.height = Math.round(LH * this.px);
+          job = { ck, c, g: c.getContext('2d'), next: 0 };
+        }
+        const W = job.c.width, H = job.c.height, y0 = Math.floor(H * job.next / N), y1 = Math.floor(H * (job.next + 1) / N), g = job.g;
+        g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip(); g.drawImage(src, 0, 0, W, H); g.restore();
+        try { g.getImageData(0, y0, 1, 1); } catch (e) { /* ignore */ }
+        if (++job.next >= N) { this._bgCache[ck] = job.c; job = null; }
+        else this._warmJobs.unshift({ id: key, fn: step });   // next band in the next idle slot
+      };
+      return step;
     }
     _pumpWarm() {
       if (!this._warmJobs || !this._warmJobs.length) { if (!this._warmT) this._bgStale = null; return; }   // all new layers ready
@@ -209,23 +234,23 @@
             const col = FLAKE_COL[e.kind || 0];
             if (wx) { wx.burst('sparkle', e.x, e.y - 22, 6); wx.burst('spark', e.x, e.y - 22, 4); }
             this.rings.push({ x: e.x, y: e.y - 22, r: 14, t: 0, life: 0.4, col: '255,240,170', w: 4 });
-            this.texts.push({ x: e.x, y: e.y - 58, text: '+' + e.score, t: 0, life: 0.8, col, size: 28 });
-            if (e.combo >= 2) { this.comboPop = 0; if (e.combo === 5 || e.combo % 10 === 0) this.texts.push({ x: e.x, y: e.y - 88, text: 'Combo ×' + e.combo + '!', t: 0, life: 0.95, col: '#e0662a', size: 24, delay: 0.06 }); }
+            this.texts.push({ x: e.x, y: above(e.y, 118), text: '+' + e.score, t: 0, life: 0.8, col, size: 28 });
+            if (e.combo >= 2) { this.comboPop = 0; if (e.combo === 5 || e.combo % 10 === 0) this.texts.push({ x: e.x, y: above(e.y, 148), text: 'Combo ×' + e.combo + '!', t: 0, life: 0.95, col: '#e0662a', size: 24, delay: 0.06 }); }
             this.meterPop = 0;
             break;
           }
           case 'comboEnd': break;
           case 'shieldUp': this.shieldPop = 0; this.ribbon = { text: 'Bubble shield!', sub: 'It bounces off one jelly', t: 0, life: 1.5, col: '#4aa8e0' }; if (wx) wx.burst('sparkle', e.x, e.y - 40, 10); break;
-          case 'shieldPop': this.shake = 0.2; this._shakeAmp = 3; this.rings.push({ x: e.x, y: e.y - 34, r: 40, t: 0, life: 0.45, col: '200,235,255', w: 5 }); if (wx) wx.burst('bubble', e.x, e.y - 34, 14); this.texts.push({ x: e.x, y: e.y - 84, text: 'Boing! Safe!', t: 0, life: 0.9, col: '#2f7de0', size: 26 }); break;
-          case 'shieldBonus': this.texts.push({ x: e.x, y: e.y - 92, text: 'Bubble bonus +' + (e.score || 25), t: 0, life: 1, col: '#4aa8e0', size: 22, delay: 0.1 }); break;
-          case 'pinch': this.shake = 0.35; this._shakeAmp = 6; this.heartPop = 0; if (wx) wx.burst('stars', e.x, e.y - 50, 7); this.texts.push({ x: e.x, y: e.y - 80, text: 'Ouch!', t: 0, life: 0.8, col: '#d94a3a', size: 26 }); break;
+          case 'shieldPop': this.shake = 0.2; this._shakeAmp = 3; this.rings.push({ x: e.x, y: e.y - 34, r: 40, t: 0, life: 0.45, col: '200,235,255', w: 5 }); if (wx) wx.burst('bubble', e.x, e.y - 34, 14); this.texts.push({ x: e.x, y: above(e.y, 124), text: 'Boing! Safe!', t: 0, life: 0.9, col: '#2f7de0', size: 26 }); break;
+          case 'shieldBonus': this.texts.push({ x: e.x, y: above(e.y, 150), text: 'Bubble bonus +' + (e.score || 25), t: 0, life: 1, col: '#4aa8e0', size: 22, delay: 0.1 }); break;
+          case 'pinch': this.shake = 0.35; this._shakeAmp = 6; this.heartPop = 0; if (wx) wx.burst('stars', e.x, e.y - 50, 7); this.texts.push({ x: e.x, y: above(e.y, 120), text: 'Ouch!', t: 0, life: 0.8, col: '#d94a3a', size: 26 }); break;
           case 'honeyPop': this.rings.push({ x: e.x, y: e.y, r: 12, t: 0, life: 0.6, col: '255,190,60', w: 4, flat: true }); break;
-          case 'honey': this.heartPop = 0; if (wx) wx.burst('sparkle', e.x, e.y - 20, 10); this.texts.push({ x: e.x, y: e.y - 60, text: '+1 ♥', t: 0, life: 0.9, col: '#ff4d6a', size: 28 }); break;
+          case 'honey': this.heartPop = 0; if (wx) wx.burst('sparkle', e.x, e.y - 20, 10); this.texts.push({ x: e.x, y: above(e.y, 112), text: '+1 ♥', t: 0, life: 0.9, col: '#ff4d6a', size: 28 }); break;
           case 'fade': if (wx && wx.melt && e.x != null) wx.melt(e.x, e.y); break;
           case 'levelClear': {
             const s = mod(e.level, 4), P = pal(s);
             if (wx) { wx.burst('confetti', 480, 150, 60); wx.burst('sparkle', 480, 270, 12); }
-            this.banner = { text: SEASON_INFO[s].name + ' done!', sub: 'Bonus +' + (e.bonus || 0) + (e.perfect ? '  ·  Perfect!' : ''), t: 0, life: 2.5, col: P.banner };
+            this.banner = { text: SEASON_INFO[s].name + ' done!', sub: 'Bonus +' + (e.bonus || 0) + (e.perfect ? '  ·  Perfect!' : '') + (this.ribbon && /Bubble/.test(this.ribbon.text) ? '  ·  Bubble shield!' : ''), t: 0, life: 2.5, col: P.banner };
             this.ribbon = null;
             break;
           }
@@ -235,6 +260,7 @@
     }
 
     update(dt) {
+      this._dtLast = dt;
       this.t += dt;
       const w = this.world, wx = this.weather;
       if (wx) wx.update(dt);
@@ -289,7 +315,7 @@
       if (w && this.debugView) this._debug(w, a);
       // HUD + banners (no shake)
       g.setTransform(p, 0, 0, p, this.ox * p, this.oy * p);
-      if (mode !== 'title' && w) this._hud(w);
+      if (mode !== 'title' && w) { this._hud(w); g.globalAlpha = 1; }
       this._banners(mode);
       if (mode === 'over') this._napBeside();
     }
@@ -328,7 +354,7 @@
         g.beginPath(); g.ellipse(n.landX, n.landY, 15 + 3 * k, 7 + 1.5 * k, 0, 0, TAU); g.stroke();
       }
     }
-    _shadow(x, y, rx, ry, al) { const g = this.g; g.fillStyle = 'rgba(28,40,24,' + al.toFixed(3) + ')'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); }
+    _shadow(x, y, rx, ry, al) { const g = this.g; g.fillStyle = 'rgba(36,34,58,' + al.toFixed(3) + ')'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); }
     _shadows(w, a) {
       const T = w.bizzy, tz = iz(T, a), tk = 1 / (1 + tz / 70);
       this._shadow(ix(T, a), iy(T, a) - 1, 22 * tk, 7 * tk, 0.26 * tk + 0.04);
@@ -401,11 +427,12 @@
 
     _jelly(c, a) {
       const g = this.g, x = ix(c, a), y = iy(c, a);
-      const q = clamp(c.squash || 0, -1, 1);
+      const moving0 = Math.hypot(c.vx || 0, c.vy || 0) > 8;
+      const q = clamp((c.squash || 0) + (moving0 && c.state !== 'dizzy' ? Math.sin((c.walk || 0) * TAU * 2) * 0.35 : 0), -1, 1);
       const fr = c.state === 'dizzy' ? 'jelly_dizzy' : (q > 0.12 ? 'jelly_2' : 'jelly_1');
       const moving = Math.hypot(c.vx || 0, c.vy || 0) > 8;
       const roll = moving ? Math.sin((c.walk || 0) * TAU) * 0.05 : 0;
-      const hop = moving ? Math.max(0, Math.sin((c.walk || 0) * TAU)) * 3 : 0;
+      const hop = moving ? Math.max(0, Math.sin((c.walk || 0) * TAU)) * 5 : 0;
       const qs = c.state === 'dizzy' ? 0 : Math.abs(q) < 0.12 ? q : q - Math.sign(q) * 0.12;   // the frame already shows most of it
       g.save();
       if (c.state === 'enter') g.globalAlpha = clamp((c.stateT || 0) / 0.4, 0, 1);
@@ -487,8 +514,9 @@
       const grow = t < 0.35 ? 0.4 + 0.6 * Math.sin(t / 0.35 * Math.PI / 2) : 1;
       const wob = t < 1.2 ? Math.sin(t * 22) * 0.09 * (1 - t / 1.2) : Math.sin(this.t * 3) * 0.02;
       const sw = 92 * grow * (1 + wob), sh = 92 * grow * (1 - wob);
-      g.save(); g.globalAlpha = 0.95; g.translate(x, y); g.rotate(Math.sin(this.t * 0.8) * 0.15);
-      if (!this._draw('shield', -sw / 2, -sh / 2, sw, sh)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, sw / 2, sh / 2, 0, 0, TAU); g.stroke(); }
+      // one 92 px raster (prewarmed), squashed by the transform: a size per frame was a new SVG raster per frame
+      g.save(); g.globalAlpha = 0.95; g.translate(x, y); g.rotate(Math.sin(this.t * 0.8) * 0.15); g.scale(sw / 92, sh / 92);
+      if (!this._draw('shield', -46, -46, 92, 92)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, 46, 46, 0, 0, TAU); g.stroke(); }
       g.restore();
     }
 
@@ -523,18 +551,29 @@
       g.fillStyle = col; rr(g, x, y, w, h, h / 2); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; rr(g, x + 1, y + 1, w - 2, h - 2, h / 2 - 1); g.stroke();
     }
+    /* eased alpha for a HUD group: 0.3 while Bizzy (or a high flake) is behind it, so she is never hidden */
+    _hudFade(id, x, y, ww, hh, w) {
+      const T = w.bizzy, a = w.alpha || 0, bx = ix(T, a), by = iy(T, a) - iz(T, a);
+      let hit = bx + 40 > x && bx - 40 < x + ww && by - 74 < y + hh && by + 4 > y;
+      if (!hit) for (const n of w.flakes) { const fy = iy(n, a) - 22 - iz(n, a), fx = ix(n, a); if (fx + 20 > x && fx - 20 < x + ww && fy - 20 < y + hh && fy + 20 > y) { hit = true; break; } }
+      const F = this._fades || (this._fades = {}), cur = F[id] == null ? 1 : F[id], dt = Math.min(0.05, this._dtLast || 0.016);
+      F[id] = cur + ((hit ? 0.3 : 1) - cur) * Math.min(1, dt * 10);
+      return F[id];
+    }
     _hud(w) {
       const g = this.g, sf = this.safe || { l: 0, r: 0, t: 0 }, P = pal(this.vis.cur), F = this._font();
       const top = (this.portrait ? -this.oy + sf.t : Math.max(-this.oy + sf.t, -64)) + 8;
       const left = Math.max(12, -this.ox + sf.l + 12);
       const right = Math.min(LW + this.ox - sf.r - 12, this.hudRight != null ? this.hudRight : LW - 110);
       g.textBaseline = 'middle';
-      // score
+      // score (+ the shield meter under it)
+      g.globalAlpha = this._hudFade('L', left, top, 168, 76, w);
       this._pill(left, top, 168, 42, P.hud);
       const s = BKF.Assets.sprite('flake_0', 22, 22); if (s) g.drawImage(s, left + 10, top + 10, 22, 22);
       g.font = '900 26px ' + F; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(String(w.score || 0), left + 40, top + 22);
       // hearts (right)
       const n = w.maxHearts || 3, hw = 28, hx0 = right - n * hw - 14;
+      g.globalAlpha = this._hudFade('R', hx0 - 4, top, n * hw + 22, 42, w);
       this._pill(hx0 - 4, top, n * hw + 22, 42, P.hud);
       for (let i = 0; i < n; i++) {
         const full = i < (w.hearts || 0);
@@ -547,6 +586,7 @@
       }
       // song meter (centre between the pills)
       const mx0 = left + 168 + 18, mx1 = hx0 - 22, mw = Math.max(120, mx1 - mx0), my = top + 6, mh = 30;
+      g.globalAlpha = this._hudFade('C', mx0, top, mw, 84, w);
       this._pill(mx0, top, mw, 42, P.hud);
       const goal = Math.max(1, w.goal || 1), fill = clamp(this.dispGot / goal, 0, 1);
       const bx = mx0 + 14, bw = mw - 28, by = my + 9, bh = 12;
@@ -557,7 +597,7 @@
       const pk = this.meterPop < 0.3 ? 1 + Math.sin(this.meterPop / 0.3 * Math.PI) * 0.3 : 1;
       g.save(); g.translate(bx + bw * fill, by + bh / 2); g.scale(pk, pk);
       const ns = BKF.Assets.sprite('flake_2', 22, 22); if (ns) g.drawImage(ns, -11, -13, 22, 22); g.restore();
-      g.font = '900 13px ' + F; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.95)';
+      g.font = '900 15px ' + F; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.95)';
       g.fillText(Math.min(w.got || 0, goal) + ' / ' + goal + ' flakes', mx0 + mw / 2, top + 34);
       // combo badge under the meter, with a ring that empties as the chain window runs out
       if ((w.combo || 0) >= 2 && w.comboT > 0) {
@@ -570,14 +610,16 @@
         g.restore();
       }
       // shield meter under the score: 10 dots fill up; a bubble icon when the shield is on
+      g.globalAlpha = this._hudFade('L', left, top, 168, 76, w);
       {
         const sy = top + 50, every = w.shieldEvery || 10, nOn = w.toShield || 0;
-        this._pill(left, sy, 168, 26, 'rgba(255,255,255,.55)');
-        const bi = BKF.Assets.sprite('shield', 20, 20); if (bi) { g.globalAlpha = w.bubble && w.bubble.on ? 1 : 0.55; g.drawImage(bi, left + 6, sy + 3, 20, 20); g.globalAlpha = 1; }
-        if (w.bubble && w.bubble.on) { g.font = '900 14px ' + F; g.textAlign = 'left'; g.fillStyle = '#2f6fb0'; g.fillText('Shield on!', left + 32, sy + 14); }
+        this._pill(left, sy, 168, 26, P.hud);
+        const bi = BKF.Assets.sprite('shield', 20, 20); if (bi) g.drawImage(bi, left + 6, sy + 3, 20, 20);
+        if (w.bubble && w.bubble.on) { g.font = '900 14px ' + F; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText('Shield on!', left + 32, sy + 14); }
         else for (let i = 0; i < every; i++) {
-          g.fillStyle = i < nOn ? '#4aa8e0' : 'rgba(60,90,120,.25)';
+          g.fillStyle = i < nOn ? '#8fdcff' : 'rgba(255,255,255,.35)';
           g.beginPath(); g.arc(left + 36 + i * 13, sy + 13, i < nOn ? 5 : 4, 0, TAU); g.fill();
+          if (i < nOn) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
         }
       }
     }
@@ -604,8 +646,12 @@
       };
       if (mode === 'title') return;
       // banners sit in the top third, above the maker (Bizzy starts at the bottom)
-      if (this.banner) draw(this.banner, 128, true);
-      else if (this.ribbon) draw(this.ribbon, 126, false);
+      const side = b => {   // pick the half of the screen away from Bizzy when the banner starts, then keep it
+        if (b.y == null) { const w = this.world, T = w && w.bizzy; b.y = T && (T.y - (T.z || 0)) < 250 ? 420 : 127; }
+        return b.y;
+      };
+      if (this.banner) draw(this.banner, side(this.banner), true);
+      else if (this.ribbon) draw(this.ribbon, side(this.ribbon), false);
     }
 
     _seaBlend(col) {
@@ -628,7 +674,7 @@
       if (room < 120) return;
       const s = Math.min(144, room * 0.8), x = panelL - room / 2, y = Math.min(LH - 40, (r.bottom * k - this.oy) - 10);
       const g = this.g, b = Math.sin(this.t * 2) * 0.02;
-      g.fillStyle = 'rgba(28,40,24,.22)'; g.beginPath(); g.ellipse(x, y, s * 0.32, s * 0.08, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(36,34,58,.22)'; g.beginPath(); g.ellipse(x, y, s * 0.32, s * 0.08, 0, 0, TAU); g.fill();
       g.save(); g.translate(x, y); g.scale(1 + b, 1 - b);
       if (BKF.Assets.hasCustom('hero')) { const [fw, fh] = BKF.Assets.fit('hero', s, s); this._draw('custom:hero', -fw / 2, -fh, fw, fh); }
       else this._draw('bizzy_sleep', -s / 2, -s * 0.95, s, s);

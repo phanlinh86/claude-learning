@@ -1,5 +1,5 @@
 // Functional QA suite for Bizzy's Frosty Kitchen (report-only: never edits game/).
-// Covers boot, every menu, every input method, the scoring/combo/pinch/honey/zone rules, pause on blur,
+// Covers boot, every menu, every input method, the scoring/combo/pinch/honey/shield/zone rules, pause on blur,
 // settings + best-score persistence, Change Pictures, layout on desktop/iPhone/iPad, and a long fast bot run.
 // Usage: node tests/e2e/functional.js [outDir] [--only=group,group] [--bot-seconds=60]
 // Prints PASS/FAIL per check, exits 1 on any failure. Serves game/ itself on a free port.
@@ -48,9 +48,9 @@ const HELPERS = () => {
       k.state = 'chase'; k.stateT = 0; k._modeT = 99; k.x = k.prevX = w.bizzy.x + 2; k.y = k.prevY = w.bizzy.y; k.vx = k.vy = 0;
       return k;
     },
-    calm(w) {   // no spawns, no jellies, no Coco: a quiet world for rule checks
+    calm(w) {   // no spawns, no jellies: a quiet world for rule checks
       w = w || BKF.debug.world;
-      w.jellies = []; w._jelliesLeft = 0; w._popTimer = 1e9; w.maker.next = 1e9; w.maker.rumbleT = 0; w._honeyT = 1e9; w.flakes = []; w.coco = null;
+      w.jellies = []; w._jelliesLeft = 0; w._popTimer = 1e9; w.maker.next = 1e9; w.maker.rumbleT = 0; w._honeyT = 1e9; w.flakes = [];
     },
     forceOver() {
       const w = BKF.debug.world; w.hearts = 1; w.invulnT = 0; if (w.bizzy.state === 'hurt') w.bizzy.state = 'idle';
@@ -376,9 +376,44 @@ async function testRules(b) {
     let w = W(); out.phase = w.phase; w.goal = 999;
     const vals = [], combos = [];
     let ev = [];
-    for (let i = 0; i < 13; i++) { put(w); w.update(step); const e = w.drainEvents(); ev = ev.concat(e); const n = e.find(x => x.type === 'flake'); vals.push(n ? n.score : null); combos.push(w.combo); if (i === 4) { out.cocoAt5 = !!w.coco; out.helperInAt5 = e.some(x => x.type === 'helperIn'); } if (i === 3) out.cocoAt4 = !!w.coco; w.coco = null; }
+    for (let i = 0; i < 13; i++) { put(w); w.update(step); const e = w.drainEvents(); ev = ev.concat(e); const n = e.find(x => x.type === 'flake'); vals.push(n ? n.score : null); combos.push(w.combo); }
     out.vals = vals; out.combos = combos; out.score = w.score;
     out.flakeEvt = ev.find(x => x.type === 'flake');
+    out.flakeIdx = ev.filter(x => x.type === 'flake').map(x => x.idx).join();
+    out.noHelper = !ev.some(x => x.type === 'helperIn' || x.type === 'helperOut') && !('coco' in w) && !('coco' in w.getState());
+    // ---- the shield (the twist) ----
+    w = W(); w.goal = 999; out.shield = { cfg: BKF.CONFIG.shieldEvery, start: { on: w.bubble.on, to: w.toShield } };
+    let se = [];
+    for (let i = 0; i < 9; i++) { put(w); w.update(step); se = se.concat(w.drainEvents()); }
+    out.shield.at9 = { on: w.bubble.on, to: w.toShield, up: se.some(x => x.type === 'shieldUp') };
+    const sc9 = w.score; put(w); w.update(step); se = w.drainEvents();
+    const fe10 = se.find(x => x.type === 'flake');
+    out.shield.at10 = { on: w.bubble.on, to: w.toShield, up: se.find(x => x.type === 'shieldUp'), gain: w.score - sc9, val: fe10 && fe10.score, shields: w.stats.shields, st: w.getState().bubble && w.getState().bubble.on, stTo: w.getState().toShield };
+    // air flag: a flake caught at z ≥ airZ has air=true, a ground flake air=false
+    put(w); w.flakes[0].z = 20; w.flakes[0].prevZ = 20; w.update(step); se = w.drainEvents();   // resting at z 20 (ground state keeps z fixed): an air catch
+    const af = se.find(x => x.type === 'flake'); out.shield.airEvt = af ? { air: af.air, z: 20, airZ: BKF.CONFIG.airZ } : null;
+    put(w); w.update(step); se = w.drainEvents(); const gf = se.find(x => x.type === 'flake'); out.shield.groundAir = gf ? gf.air : 'none';
+    // jelly with the shield: pops, keeps hearts + combo, jelly dizzy and bounced
+    const hb = w.hearts, cb = w.combo, scb = w.score; w.invulnT = 0;
+    const kj = __qa.jellyOnBizzy(w); const kx0 = kj.x; w.update(step); se = w.drainEvents();
+    out.shield.pop = { on: w.bubble.on, popT: w.bubble.popT, hearts: hb, h1: w.hearts, combo0: cb, combo1: w.combo, evt: se.find(x => x.type === 'shieldPop'), pinch: se.some(x => x.type === 'pinch'), comboEnd: se.some(x => x.type === 'comboEnd'),
+      inv: w.invulnT, invCfg: BKF.CONFIG.shieldInvuln, bizzy: w.bizzy.state, jelly: kj.state, jvx: kj.vx, blocks: w.stats.blocks, score: w.score - scb };
+    adv(w, 0.2); out.shield.pop.jellyAway = kj.x - kx0;
+    // after shieldInvuln a second touch hurts normally
+    w.jellies = []; adv(w, BKF.CONFIG.shieldInvuln + 0.1); w.drainEvents(); w.invulnT = 0;
+    __qa.jellyOnBizzy(w); w.update(step); se = w.drainEvents(); out.shield.second = { h: w.hearts, pinch: se.some(x => x.type === 'pinch') };
+    // shield up + 10th flake → +25 shieldBonus, bubble stays
+    w = W(); w.goal = 999; w.bubble.on = true; w.toShield = 9; const sb0 = w.score; put(w); w.update(step); se = w.drainEvents();
+    const sbf = se.find(x => x.type === 'flake'), sbe = se.find(x => x.type === 'shieldBonus');
+    out.shield.bonus = { gain: w.score - sb0 - (sbf ? sbf.score : 0), evt: sbe, on: w.bubble.on, to: w.toShield, up: se.some(x => x.type === 'shieldUp'), stat: w.stats.shieldBonus, cfg: BKF.CONFIG.shieldBonus };
+    // shield persists across a zone clear and across gotoLevel; toShield counts across zones; reset clears it
+    w = W(); w.goal = 999; w.bubble.on = true; w.toShield = 4; w.goal = w.got + 1; put(w); w.update(step); adv(w, 2.7); w.drainEvents();
+    out.shield.zone = { level: w.level, on: w.bubble.on, to: w.toShield };
+    w.gotoLevel(3); out.shield.zone.goto = { level: w.level, on: w.bubble.on, to: w.toShield };
+    w.reset(); out.shield.zone.reset = { on: w.bubble.on, to: w.toShield };
+    // two shields in a row from 20 flakes when the first is popped in between
+    w = W(); w.goal = 999; let ups = 0; for (let i = 0; i < 20; i++) { put(w); w.update(step); const e = w.drainEvents(); ups += e.filter(x => x.type === 'shieldUp').length; if (i === 12) w.bubble.on = false; }
+    out.shield.twice = ups;
     // combo window: within the window continues, after it restarts at 1
     w = W(); w.goal = 999; const cw = w.comboWindow;
     put(w); w.update(step); adv(w, cw - 0.1); put(w); w.update(step); out.within = w.combo;
@@ -429,8 +464,30 @@ async function testRules(b) {
   check(JSON.stringify(r.vals) === JSON.stringify(expect), 'rules: flake value = 10 + 2·min(10, combo)', JSON.stringify(r.vals));
   check(r.combos.join() === '1,2,3,4,5,6,7,8,9,10,11,12,13', 'rules: combo grows by one per chained flake');
   check(r.score === expect.reduce((a, b) => a + b, 0), 'rules: score sums flake values', r.score);
-  check(r.flakeEvt && r.flakeEvt.idx === 0 && r.flakeEvt.combo === 1 && r.flakeEvt.byCoco === false, 'rules: flake event carries idx/combo/byCoco');
-  check(!r.cocoAt4 && r.cocoAt5 && r.helperInAt5, 'rules: Coco arrives exactly at combo 5 (helperIn)');
+  check(r.flakeEvt && r.flakeEvt.idx === 0 && r.flakeEvt.combo === 1 && r.flakeEvt.air === false && typeof r.flakeEvt.score === 'number', 'rules: flake event carries idx/combo/air', JSON.stringify(r.flakeEvt));
+  check(r.flakeIdx === '0,1,2,3,4,5,6,7,8,9,10,11,12', 'rules: flake idx counts 0,1,2… within the zone', r.flakeIdx);
+  check(r.noHelper, 'rules: no Coco/helper left in the world (no helperIn events, no coco field)');
+  const S = r.shield;
+  check(S.cfg === 10 && !S.start.on && S.start.to === 0, 'shield: starts down, toShield 0, CONFIG.shieldEvery = 10', JSON.stringify(S.start));
+  check(!S.at9.on && S.at9.to === 9 && !S.at9.up, 'shield: 9 flakes → no shield yet (toShield 9)', JSON.stringify(S.at9));
+  check(S.at10.on && S.at10.to === 0 && S.at10.up && S.at10.shields === 1, 'shield: 10th caught flake raises the shield (shieldUp, bubble.on, toShield → 0)', JSON.stringify(S.at10));
+  check(S.at10.gain === S.at10.val, 'shield: raising the shield gives no extra points', JSON.stringify({ gain: S.at10.gain, val: S.at10.val }));
+  check(S.at10.st === true && S.at10.stTo === 0, 'shield: getState() exposes bubble + toShield');
+  check(S.airEvt && S.airEvt.air === true && S.groundAir === false, 'rules: flake caught in the air has air=true, on the ground air=false', JSON.stringify(S.airEvt) + ' ground=' + S.groundAir);
+  const SP = S.pop;
+  check(!SP.on && SP.evt && !SP.pinch && SP.popT < 0.05, 'shield: a jelly touch pops the shield (shieldPop, no pinch)', JSON.stringify({ on: SP.on, evt: !!SP.evt, pinch: SP.pinch }));
+  check(SP.h1 === SP.hearts, 'shield: the pop keeps every heart', SP.hearts + ' -> ' + SP.h1);
+  check(SP.combo1 === SP.combo0 && SP.combo0 > 0 && !SP.comboEnd, 'shield: the pop keeps the combo', SP.combo0 + ' -> ' + SP.combo1);
+  check(Math.abs(SP.inv - SP.invCfg) < 0.02 && SP.bizzy !== 'hurt', 'shield: pop → CONFIG.shieldInvuln safe time, Bizzy not hurt', 'inv=' + SP.inv.toFixed(3) + ' state=' + SP.bizzy);
+  check(SP.jelly === 'dizzy' && Math.abs(SP.jellyAway) > 20 && SP.blocks === 1, 'shield: the jelly goes dizzy and is bounced away', JSON.stringify({ j: SP.jelly, away: SP.jellyAway.toFixed(1), blocks: SP.blocks }));
+  check(SP.evt && Number.isFinite(SP.evt.x) && Number.isFinite(SP.evt.y), 'shield: shieldPop event carries x/y');
+  check(S.second.pinch && S.second.h === SP.h1 - 1, 'shield: once popped, the next touch costs a heart again', JSON.stringify(S.second));
+  const SB = S.bonus;
+  check(SB.gain === 25 && SB.cfg === 25 && SB.evt && SB.evt.score === 25 && SB.on && SB.to === 0 && !SB.up && SB.stat === 1, 'shield: 10th flake with a shield up → +25 shieldBonus, bubble stays', JSON.stringify(SB));
+  check(S.zone.level === 1 && S.zone.on && S.zone.to === 5, 'shield: persists across a zone clear (toShield keeps counting)', JSON.stringify(S.zone));
+  check(S.zone.goto.level === 3 && S.zone.goto.on && S.zone.goto.to === 5, 'shield: persists across gotoLevel', JSON.stringify(S.zone.goto));
+  check(!S.zone.reset.on && S.zone.reset.to === 0, 'shield: reset() clears the shield', JSON.stringify(S.zone.reset));
+  check(S.twice === 2, 'shield: 20 flakes (shield popped in between) → 2 shields', 'shieldUp x' + S.twice);
   check(r.within === 2, 'rules: a catch within the combo window continues the chain', 'combo=' + r.within);
   check(r.afterWindow === 0 && r.comboEndEvt && r.comboEndEvt.n === 2, 'rules: the chain ends after the window (comboEnd n=2)');
   check(r.restart === 1 && r.restartVal === 12, 'rules: next flake after the window restarts at combo 1 (12 pts)');
@@ -458,14 +515,29 @@ async function testRules(b) {
   await startManual(p);
   await ev(p, () => { const w = BKF.debug.world; w.goal = 999; });
   for (let i = 0; i < 5; i++) { await ev(p, () => __qa.flake()); await sleep(60); }
-  const g1 = await ev(p, () => ({ score: BKF.debug.world.score, combo: BKF.debug.world.combo, coco: !!BKF.debug.world.coco, texts: BKF.Game.renderer.texts.map(t => t.text) }));
+  const g1 = await ev(p, () => ({ score: BKF.debug.world.score, combo: BKF.debug.world.combo, texts: BKF.Game.renderer.texts.map(t => t.text) }));
   check(g1.score === 12 + 14 + 16 + 18 + 20 && g1.combo === 5, 'game: five chained flakes in-game score 80', 'score=' + g1.score);
-  check(g1.coco, 'game: Coco flies in at combo 5 in-game');
   check(g1.texts.some(t => /Combo ×5/.test(t)) && g1.texts.some(t => t === '+20'), 'game: "+20" and "Combo ×5!" popups shown', JSON.stringify(g1.texts));
-  await sleep(1500);
-  await p.screenshot({ path: path.join(OUT, 'rules_coco.png') });
+  // shield in game: 5 more flakes → 10th raises the bubble with a ribbon
+  for (let i = 0; i < 5; i++) { await ev(p, () => __qa.flake()); await sleep(60); }
+  const gs = await ev(p, () => ({ on: BKF.debug.world.bubble.on, rib: BKF.Game.renderer.ribbon && BKF.Game.renderer.ribbon.text, got: BKF.debug.world.got }));
+  check(gs.on && gs.rib === 'Bubble shield!', 'game: 10th flake in-game raises the shield ("Bubble shield!" ribbon)', JSON.stringify(gs));
+  await sleep(700);
+  await p.screenshot({ path: path.join(OUT, 'rules_shield.png') });
+  await ev(p, () => { __qa.calm(); BKF.debug.world.invulnT = 0; __qa.jellyOnBizzy(); });
+  await sleep(150);
+  const gp = await ev(p, () => ({ on: BKF.debug.world.bubble.on, h: BKF.debug.world.hearts, max: BKF.debug.world.maxHearts, combo: BKF.debug.world.combo, texts: BKF.Game.renderer.texts.map(t => t.text) }));
+  check(!gp.on && gp.h === gp.max && gp.texts.includes('Boing! Safe!'), 'game: jelly vs shield in-game → pop, "Boing! Safe!", no heart lost', JSON.stringify(gp));
+  await sleep(300);
+  await p.screenshot({ path: path.join(OUT, 'rules_shieldpop.png') });
+  // shield bonus in game
+  await ev(p, () => { const w = BKF.debug.world; w.bubble.on = true; w.toShield = 9; __qa.flake(); });
+  await sleep(150);
+  check(await ev(p, () => BKF.Game.renderer.texts.some(t => t.text === 'Bubble bonus +25')), 'game: "Bubble bonus +25" popup with a shield up');
+  await ev(p, () => { BKF.debug.world.bubble.on = false; });
+  await holdGame(p, 1.2);
   // pinch in game
-  await ev(p, () => { BKF.debug.world.coco = null; __qa.calm(); __qa.jellyOnBizzy(); });
+  await ev(p, () => { __qa.calm(); BKF.debug.world.invulnT = 0; __qa.jellyOnBizzy(); });
   await sleep(150);
   const g2 = await ev(p, () => ({ hearts: BKF.debug.world.hearts, max: BKF.debug.world.maxHearts, inv: BKF.debug.world.invulnT, texts: BKF.Game.renderer.texts.map(t => t.text) }));
   check(g2.hearts === g2.max - 1 && g2.inv > 1.5 && g2.texts.includes('Ouch!'), 'game: pinch in-game → heart lost, invulnerable, "Ouch!"');
@@ -473,20 +545,35 @@ async function testRules(b) {
   await ev(p, () => { const w = BKF.debug.world, T = w.bizzy; w.jellies = []; w.honey = { x: T.x, y: T.y, z: 0, vz: 0, prevX: T.x, prevY: T.y, prevZ: 0, age: 0, life: 9 }; });
   await sleep(150);
   check(await ev(p, () => BKF.debug.world.hearts === BKF.debug.world.maxHearts), 'game: honey in-game restores the heart');
-  // zone clear → summer visuals
-  await ev(p, () => { const w = BKF.debug.world; w.goal = w.got + 1; __qa.flake(); });
-  await p.waitForFunction(() => BKF.debug.world.level === 1, null, { timeout: 8000 });
-  await sleep(1400);
-  const g3 = await ev(p, () => ({ vis: BKF.Game.renderer.vis.cur, wx: BKF.debug.weather.zone, phase: BKF.debug.world.phase, ambient: BKF.debug.weather.particles.filter(q => q.ambient && !q.fading).map(q => q.sprite) }));
-  check(g3.vis === 1 && g3.wx === 1, 'game: zone clear switches renderer + weather to summer', JSON.stringify({ vis: g3.vis, wx: g3.wx }));
-  check(g3.ambient.length > 0 && !g3.ambient.includes('blossom'), 'game: summer ambience replaces spring petals', [...new Set(g3.ambient)].join(','));
-  await p.screenshot({ path: path.join(OUT, 'rules_summer.png') });
-  // gotoLevel 3 → winter maker
+  // zone clears through all four zones: renderer + weather + banner names, shield carried along
+  const ZN = ['Countertop', 'Fridge Shelf', 'Freezer Drawer', 'Ice Cellar'], AMB = [['mote', 'steam'], ['mist', 'glint'], ['snowflake'], ['snowflake', 'glint']];
+  const rib0 = await ev(p, () => BKF.Game.renderer.vis.cur);
+  check(rib0 === 0, 'game: first zone is the Countertop (vis 0)');
+  await ev(p, () => { BKF.debug.world.bubble.on = true; });
+  for (let z = 1; z <= 4; z++) {
+    await ev(p, () => { __qa.calm(); const w = BKF.debug.world; w.goal = w.got + 1; __qa.flake(); });
+    await sleep(120);
+    const bn = await ev(p, () => BKF.Game.renderer.banner && BKF.Game.renderer.banner.text);
+    check(bn === ZN[(z - 1) % 4] + ' done!', 'game: clearing zone ' + z + ' shows "' + ZN[(z - 1) % 4] + ' done!"', String(bn));
+    await p.waitForFunction(l => BKF.debug.world.level === l, z, { timeout: 8000 });
+    await p.waitForFunction(() => BKF.Game.renderer.ribbon && BKF.Game.renderer.ribbon.text, null, { timeout: 4000 }).catch(() => {});
+    const rb = await ev(p, () => BKF.Game.renderer.ribbon && BKF.Game.renderer.ribbon.text);
+    const want = ZN[z % 4] + (z >= 4 ? ' · Trip 2' : '');
+    check(rb === want || rb === 'Go!', 'game: zone ' + (z + 1) + ' intro ribbon "' + want + '"', String(rb));
+    await sleep(1400);
+    const g3 = await ev(p, () => ({ vis: BKF.Game.renderer.vis.cur, wx: BKF.debug.weather.zone, lvl: BKF.debug.world.level, zone: BKF.debug.world.zone, shield: BKF.debug.world.bubble.on, ambient: [...new Set(BKF.debug.weather.particles.filter(q => q.ambient && !q.fading).map(q => q.sprite))] }));
+    const zi = z % 4;
+    check(g3.vis === zi && g3.wx === zi && g3.zone === zi, 'game: level ' + z + ' → renderer + weather show ' + ZN[zi], JSON.stringify({ vis: g3.vis, wx: g3.wx, zone: g3.zone }));
+    check(g3.ambient.length > 0 && g3.ambient.every(a => AMB[zi].includes(a)), 'game: ' + ZN[zi] + ' ambience is only ' + AMB[zi].join('/'), g3.ambient.join(','));
+    check(g3.shield, 'game: the shield is still up in ' + ZN[zi]);
+    await p.screenshot({ path: path.join(OUT, 'rules_zone' + z + '.png') });
+  }
+  await ev(p, () => { BKF.debug.world.bubble.on = false; });
+  // gotoLevel 3 → Ice Cellar with snow
   await ev(p, () => { BKF.debug.gotoLevel(3); });
   await sleep(1600);
   const g4 = await ev(p, () => ({ vis: BKF.Game.renderer.vis.cur, wx: BKF.debug.weather.zone, sprites: [...new Set(BKF.debug.weather.particles.map(q => q.sprite))] }));
-  check(g4.vis === 3 && g4.wx === 3 && g4.sprites.includes('snowflake'), 'game: gotoLevel(3) shows winter with snow', JSON.stringify(g4));
-  await p.screenshot({ path: path.join(OUT, 'rules_winter.png') });
+  check(g4.vis === 3 && g4.wx === 3 && g4.sprites.includes('snowflake'), 'game: gotoLevel(3) shows the Ice Cellar with snow', JSON.stringify(g4));
   // game over after the last heart → over screen, 0.7 s lock
   await ev(p, () => __qa.calm());
   await waitPhase(p, 'playing');
@@ -583,6 +670,9 @@ async function testPersistence(b) {
   await p.click('#btnResetBest'); await sleep(100);
   L = await ls();
   check(!L['bkf:best_normal'] && !L['bkf:best_easy'], 'best: second tap clears the best scores');
+  // every key this game writes uses the bkf: prefix (all games share one GitHub Pages origin)
+  L = await ls();
+  check(Object.keys(L).length > 0 && Object.keys(L).every(k => k.startsWith('bkf:')), 'storage: every localStorage key uses the bkf: prefix', Object.keys(L).join(','));
   // corrupted settings never break boot
   await ev(p, () => localStorage.setItem('bkf:settings', '{"sfx":"yes","difficulty":"insane","music":7'));
   await p.reload(); await waitMode(p, 'title');
@@ -611,7 +701,7 @@ async function testPictures(b) {
   const imgs = await makeImages(b);
   const p = await openPage(b, null, '?mute=1&seed=41', 'pictures');
   await p.click('#btnCustomize'); await sleep(300);
-  check(await ev(p, () => document.querySelectorAll('#slotGrid .slot').length === 3), 'pictures: three picture slots (Bizzy, flake, meadow)');
+  check(await ev(p, () => document.querySelectorAll('#slotGrid .slot').length === 3), 'pictures: three picture slots (Bizzy, flake, floor)');
   const pick = async (idx, file) => {
     const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click(`#slotGrid .slot:nth-child(${idx}) [data-act=pick]`)]);
     await fc.setFiles(file);
@@ -627,11 +717,11 @@ async function testPictures(b) {
   check(await toastIs('Picture saved'), 'pictures: JPEG photo for the flake → saved');
   st = await ev(p, () => { const c = BKF.Assets.custom.flake; const g = c.getContext('2d'); return { shape: localStorage.getItem('bkf:shape_flake'), w: c.width, h: c.height, corner: g.getImageData(2, 2, 1, 1).data[3], centre: g.getImageData(256, 256, 1, 1).data[3] }; });
   check(st.shape === 'circle' && st.w === st.h && st.corner === 0 && st.centre === 255, 'pictures: flake photo becomes a round sticker (transparent corners)', JSON.stringify(st));
-  // meadow ← 4000×3000
+  // floor ← 4000×3000
   await pick(3, { name: 'big.jpg', mimeType: 'image/jpeg', buffer: imgs.big });
-  check(await toastIs('Picture saved', 20000), 'pictures: 4000×3000 meadow → saved');
+  check(await toastIs('Picture saved', 20000), 'pictures: 4000×3000 floor → saved');
   st = await ev(p, async () => { const d = localStorage.getItem('bkf:img_ground'); const im = new Image(); im.src = d; await im.decode(); return { w: im.naturalWidth, h: im.naturalHeight, kb: Math.round(d.length / 1024), jpeg: d.startsWith('data:image/jpeg') }; });
-  check(st.w <= 1600 && st.h <= 1600 && st.jpeg && st.kb < 1500, 'pictures: big meadow is downscaled to ≤1600 px JPEG', JSON.stringify(st));
+  check(st.w <= 1600 && st.h <= 1600 && st.jpeg && st.kb < 1500, 'pictures: big floor picture is downscaled to ≤1600 px JPEG', JSON.stringify(st));
   // non-image
   await pick(1, { name: 'flakes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
   check(await toastIs('Please choose a picture'), 'pictures: non-image file → friendly error toast');
@@ -654,7 +744,7 @@ async function testPictures(b) {
   await sleep(1200);
   const keys = await ev(p, () => ({ cache: [...BKF.Assets._cache.keys()].filter(k => k.startsWith('custom:')), bg: Object.keys(BKF.Game.renderer._bgCache).filter(k => k.startsWith('cg')), errs: BKF.debug.stats.errors }));
   check(keys.cache.some(k => k.startsWith('custom:hero')) && keys.cache.some(k => k.startsWith('custom:flake')), 'pictures: custom Bizzy and flake are drawn in game', keys.cache.join(','));
-  check(keys.bg.length > 0, 'pictures: custom meadow is drawn in game');
+  check(keys.bg.length > 0, 'pictures: custom floor is drawn in game');
   check(keys.errs.length === 0, 'pictures: no frame errors while drawing custom pictures', keys.errs[0]);
   await p.screenshot({ path: path.join(OUT, 'pictures_ingame.png') });
   // pinch + walk + zone change with custom pictures
@@ -663,7 +753,7 @@ async function testPictures(b) {
   await ev(p, () => { const w = BKF.debug.world; w.jellies = []; w.goal = w.got + 1; __qa.flake(); });
   await p.waitForFunction(() => BKF.debug.world.level === 1, null, { timeout: 8000 });
   await sleep(1500);
-  check(await ev(p, () => BKF.debug.stats.errors.length === 0 && Object.keys(BKF.Game.renderer._bgCache).some(k => k.startsWith('cg1'))), 'pictures: custom meadow also covers the next zone, no errors');
+  check(await ev(p, () => BKF.debug.stats.errors.length === 0 && Object.keys(BKF.Game.renderer._bgCache).some(k => k.startsWith('cg1'))), 'pictures: custom floor also covers the next zone, no errors');
   // reset one, reset all
   await p.keyboard.press('Escape'); await sleep(200);
   await p.click('#btnPauseMenu'); await sleep(300);

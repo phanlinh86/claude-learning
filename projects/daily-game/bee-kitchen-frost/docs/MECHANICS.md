@@ -34,7 +34,7 @@ Contract: `docs/DESIGN.md` §5. Tests: `node tests/unit/run.js` (31 tests, ~10 s
 | shieldEvery / shieldBonus | 10 / 25 | flakes / pts | the twist |
 | shieldInvuln | 1.0 | s | after a block: just enough to fly clear |
 | shieldKnock / shieldJellyKnock | 150 / 320 | px/s | small push for Bizzy (no hurt), big bounce for the jelly (≈ 64 px slide) |
-| pickR | 34 | px | generous catch radius for small fingers (ground-point distance) |
+| pickR | 40 | px | generous catch radius for small fingers (playtest: was 34; kids stopped just beside flakes) |
 | catchZ / airZ | 70 / 8 | px | catchable below 70 px (most of the fall, ≥ 1.1 s per flake); `air` catch when z ≥ 8 |
 | fallV / dragZ | 62 / 3.0 | px/s, 1/s | snowflake terminal speed and how fast it is reached (95 % in 1 s) |
 | dragXY | 0.9 | 1/s | the outward puff slows: most of the travel is in the first second |
@@ -69,10 +69,10 @@ Contract: `docs/DESIGN.md` §5. Tests: `node tests/unit/run.js` (31 tests, ~10 s
 | hearts | 5 | 3 | 3 |
 | Bizzy speed (px/s) | 230 | 230 | 235 |
 | jellySpeed (px/s) | 34 / 38 / 42 / 46 | 50 / 58 / 66 / 74 | 70 / 80 / 90 / 100 |
-| jellies | 1 / 1 / 1 / 2 | 1 / 2 / 2 / 3 | 2 / 2 / 3 / 4 |
+| jellies | 1 / 1 / 1 / 2 | 1 / 1 / 2 / 3 | 2 / 2 / 3 / 4 |
 | goal (flakes) | 12 / 14 / 16 / 18 | 24 / 26 / 28 / 30 | 24 / 26 / 28 / 30 |
 | blow (s) | 9 / 8 / 8 / 7 | 9 / 8 / 8 / 7 | 8 / 7 / 7 / 6 |
-| flakesOnField / flakeLife (s) | 3 / 14 | 2 / 11 | 2 / 9 |
+| flakesOnField / flakeLife (s) | 3 / 20 | 2 / 11 | 2 / 9 |
 | comboWindow (s) | 6 | 2.6 | 2.2 |
 | chaseFrac | 0.2 | 0.5 | 0.6 |
 | honeyEvery (s) | 8–12 | 18–26 | 22–32 |
@@ -187,3 +187,6 @@ wins when a heart is missing. Harmful jellies inside the danger radius (60 → 1
 (weight 0.15 → 2.4). With a bubble up that push is × 0.55 (it knows the next bump is free). It ignores jellies
 while blinking safe. Aim noise up to 24 px at skill 0. Skill 1 clears the first loop on Normal in 10/10 seeds; the
 skill-0.8 title bot survives 70 s on Normal in 8/8.
+
+## Playtest retune (applied 2026-11-29)
+From `docs/reports/playtest.md`: `pickR` 34 → 40, Easy `flakeLife` 14 → 20 (4-year-old model melt rate 48 % → 27 %), Normal `jellies` [1,2,2,3] → [1,1,2,3] (the second jelly at the Fridge was a cliff). From visual QA: with the bubble on, a jelly pops it at `bizzyR + jellyR + shieldReach` (14 px outside the colliders, no `hitForgive`), so a jelly never sits inside the drawn bubble.

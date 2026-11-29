@@ -75,12 +75,13 @@
     // --- shield bubble (the twist)
     shieldEvery: 10,        // caught flakes per shield (counted across the whole run)
     shieldBonus: 25,        // pts for a 10th flake while a shield is already up
+    shieldReach: 14,        // px; with the bubble on, a jelly pops it this far outside Bizzy's collider
     shieldInvuln: 1.0,      // s; safe time after the bubble pops (enough to fly clear of the jelly)
     shieldKnock: 150,       // px/s; Bizzy's little push on a block (no hurt state, she keeps control)
     shieldJellyKnock: 320,  // px/s; the jelly is bounced back hard (≈ 64 px slide with jellyFriction 5)
 
     // --- flakes (flutter model, docs/MECHANICS.md §4)
-    pickR: 34,              // px; Bizzy's ground point within this of a flake's ground point = caught (generous)
+    pickR: 40,              // px; (playtest: was 34 — small kids stopped just beside flakes) Bizzy's ground point within this of a flake's ground point = caught (generous)
     catchZ: 70,             // px; a flake is catchable below this height (Bizzy flies at ≈ 26)
     airZ: 8,                // px; a catch at z ≥ this is an "air catch" (`flake.air`)
     fallV: 62,              // px/s; terminal fall speed of a snowflake (linear drag: vz → −fallV)
@@ -161,7 +162,7 @@
       goal: [12, 14, 16, 18],           // flakes in the song
       blow: [9, 8, 8, 7],               // s between blows
       flakesOnField: 3,                 // pop-up flakes kept on the floor
-      flakeLife: 14,                    // s a resting flake waits before it melts
+      flakeLife: 20,                    // s a resting flake waits before it melts (playtest: was 14)
       comboWindow: 6,                   // s to keep a chain going (small kids fly slowly)
       chaseFrac: 0.2,                   // probability a jelly's next spell is a chase (else wander)
       honeyEvery: [8, 12],              // s between honey chances (only while a heart is missing)
@@ -170,7 +171,7 @@
     },
     normal: {
       hearts: 3, speed: 230,
-      jellySpeed: [50, 58, 66, 74], jellies: [1, 2, 2, 3], goal: [24, 26, 28, 30], blow: [9, 8, 8, 7],
+      jellySpeed: [50, 58, 66, 74], jellies: [1, 1, 2, 3], goal: [24, 26, 28, 30], blow: [9, 8, 8, 7],
       flakesOnField: 2, flakeLife: 11, comboWindow: 2.6, chaseFrac: 0.5, honeyEvery: [18, 26], wanderPinch: true, loopJellies: 1
     },
     hard: {
@@ -909,9 +910,11 @@
     var c = this.cfg, T = this.bizzy, nudged = false;
     for (var i = 0; i < this.jellies.length; i++) {
       var k = this.jellies[i], dx = T.x - k.x, dy = T.y - k.y, d = hyp(dx, dy), touch = T.r + k.r;
-      if (d >= touch) continue;
+      // the 92 px bubble is bigger than Bizzy: it pops on first contact with its rim (visual QA)
+      var hitAt = this.bubble.on ? touch + c.shieldReach : touch - c.hitForgive;
+      if (d >= Math.max(touch, hitAt)) continue;
       var harmful = k.state === 'chase' || (k.state === 'wander' && this.diff.wanderPinch !== false);
-      if (harmful && this.invulnT <= 0 && d < touch - c.hitForgive) {
+      if (harmful && this.invulnT <= 0 && d < hitAt) {
         var ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : 1;
         var mx = (T.x + k.x) / 2, my = (T.y + k.y) / 2;
         k.state = 'dizzy'; k.stateT = 0;
@@ -936,7 +939,7 @@
         this._endCombo();
         this._emit('pinch', { x: mx, y: my, hearts: this.hearts });
         if (this.hearts <= 0) { this._gameOver(); return; }
-      } else if (d > 1e-6 && (!harmful || this.invulnT > 0)) {
+      } else if (d > 1e-6 && d < touch && (!harmful || this.invulnT > 0)) {
         // no pinch possible (safe blink / dizzy / entering / harmless wander): nudge the jelly out, no overlap
         var p = touch - d;
         k.x -= dx / d * p; k.y -= dy / d * p;
