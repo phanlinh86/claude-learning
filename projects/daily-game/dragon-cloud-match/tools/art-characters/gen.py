@@ -548,12 +548,13 @@ def egg_motif(kind, mc, mo):
         o += PG([(50, 22), (55, 29), (50, 36), (45, 29)], fill=mc)
         o += PG([(50, 74), (55, 81), (50, 88), (45, 81)], fill=mc)
     elif kind == "hexagon":
-        r = 7.2
-        for row in range(-1, 9):
-            for col in range(-1, 8):
-                cx = 14 + col * r * 1.5 * 2 + (row % 2) * r * 1.5
-                cy = 10 + row * r * 0.866 * 2 * 0.5 * 2
-                o += PG(hex_pts(cx, cy, r * 0.82), fill=mc, stroke=mo, stroke_width=1.4)
+        # dark outlined honeycomb (QA: filled light hexes read like polka dots in greyscale)
+        r = 10.5
+        for row in range(-1, 7):
+            for col in range(-1, 6):
+                cx = 10 + col * r * 1.5 * 2 + (row % 2) * r * 1.5
+                cy = 8 + row * r * 0.866 * 2
+                o += PG(hex_pts(cx, cy, r * 0.78), fill="none", stroke="#8a3f08", stroke_width=3.2)
     elif kind == "round":
         for x, y, r in ((40, 28, 4.5), (58, 24, 3), (34, 46, 5.5), (56, 42, 6.5), (74, 50, 4.5), (44, 64, 6.5),
                         (66, 68, 5.5), (32, 78, 4), (52, 84, 5), (74, 82, 3.5), (48, 52, 2.5)):

@@ -1,0 +1,260 @@
+diff -ruN a/projects/daily-game/dragon-cloud-match/game/js/assets.js b/projects/daily-game/dragon-cloud-match/game/js/assets.js
+--- a/projects/daily-game/dragon-cloud-match/game/js/assets.js	2026-11-30 04:45:20.617873160 -0800
++++ b/projects/daily-game/dragon-cloud-match/game/js/assets.js	2026-11-30 04:45:20.622266416 -0800
+@@ -140,7 +140,7 @@
+         this.customSrc[s.id] = img;
+         this.custom[s.id] = processCustom(img, s.kind === 'bg' ? 'fit' : S.get('shape_' + s.id, s.id === 'gem' ? 'circle' : 'fit'));
+       }));
+-      this._cache.clear();
++      this._cache.clear(); this._stale = null;
+     },
+ 
+     async setCustom(slotId, file) {
+@@ -156,13 +156,13 @@
+       SSN.Storage.set('shape_' + slotId, shape);
+       const src = this.customSrc[slotId];
+       if (src) this.custom[slotId] = processCustom(src, shape);
+-      this._cache.clear();
++      this._cache.clear(); this._stale = null;
+     },
+     clearCustom(slotId) {
+       if (this._thumbs) delete this._thumbs[slotId];
+       SSN.Storage.del('img_' + slotId); SSN.Storage.del('shape_' + slotId);
+       delete this.customSrc[slotId]; delete this.custom[slotId];
+-      this._cache.clear();
++      this._cache.clear(); this._stale = null;
+     },
+     /* Small preview image (data URL) for the Change Pictures cards — cached, cheap to redraw. */
+     thumb(slotId) {
+@@ -182,7 +182,20 @@
+     setScale(s) {
+       s = Math.max(0.5, Math.min(4, s));
+       if (Math.abs(s - this.scale) > 0.01) {
+-        this.scale = s; this._cache.clear(); this._wq.length = 0;
++        // A scale change (resize, rotation, adaptive quality) used to clear the cache, so the next frame
++        // re-rasterized every sprite it drew (~15-25 SVG rasters, 50-80 ms on a throttled CPU) in one go.
++        // Keep the old sprites as stand-ins (drawn scaled, slightly soft) while the new ones warm in idle time.
++        const st = this._stale || new Map();   // two quick changes in a row: keep the stand-ins of both
++        for (const [k, c] of this._cache) st.set(k, c);
++        this._stale = st;
++        this._cache = new Map(); this.scale = s; this._wq.length = 0;
++        // free the stand-ins once the idle warm-ups (ours and the renderer's) are done (≥ 2 s, at most 20 s)
++        clearTimeout(this._staleTO);
++        const t0 = performance.now(), check = () => {
++          const R = SSN.Game && SSN.Game.renderer, busy = this._wq.length || (R && R._warmJobs && R._warmJobs.length);
++          if (busy && performance.now() - t0 < 20000) this._staleTO = setTimeout(check, 1000); else this._stale = null;
++        };
++        this._staleTO = setTimeout(check, 2000);
+       }
+     },
+ 
+@@ -220,6 +233,8 @@
+       const ck = key + '|' + Math.round(w * 4) + '|' + Math.round(h * 4);
+       let c = this._cache.get(ck);
+       if (c) return c;
++      const old = this._stale && this._stale.get(ck);
++      if (old) { this.warm([[key, w, h]]); return old; }   // stand-in until the idle raster at the new scale is ready
+       return this._raster(key, w, h, ck);
+     },
+     _raster(key, w, h, ck) {
+@@ -229,6 +244,7 @@
+       const g = c.getContext('2d');
+       g.imageSmoothingQuality = 'high';
+       g.drawImage(src, 0, 0, c.width, c.height);
++      c._sc = this.scale;   // the scale it was rasterized at (a stand-in from the old scale must not be blitted 1:1)
+       this._cache.set(ck, c);
+       return c;
+     },
+diff -ruN a/projects/daily-game/dragon-cloud-match/game/js/render.js b/projects/daily-game/dragon-cloud-match/game/js/render.js
+--- a/projects/daily-game/dragon-cloud-match/game/js/render.js	2026-11-30 04:45:20.618047760 -0800
++++ b/projects/daily-game/dragon-cloud-match/game/js/render.js	2026-11-30 04:45:20.622421287 -0800
+@@ -39,8 +39,8 @@
+       this.shake = 0; this.t = 0; this.banner = null; this.ribbon = null;
+       this.comboPop = 9; this.comboDrop = 9; this.hurryT = 9; this.faceRight = true; this.dispCombo = 0;
+       this.insets = { top: 0, right: 0, bottom: 0, left: 0 };
+-      this._spr = { clear: () => { SSN.Assets._cache.clear(); this._plates = {}; this._bgCache = {}; } };
+-      this._bgCache = {}; this._plates = {};
++      this._spr = { clear: () => { SSN.Assets._cache.clear(); SSN.Assets._stale = null; this._plates = {}; this._bgCache = {}; } };
++      this._bgCache = {}; this._plates = {}; this._bgStale = {};
+     }
+     static get SEASON_INFO() { return SEASON_INFO; }
+     static get ZONE_INFO() { return SEASON_INFO; }
+@@ -60,6 +60,13 @@
+       this.c.style.width = W + 'px'; this.c.style.height = H + 'px';
+       this.portrait = H > W;
+       SSN.Assets.setScale(px);
++      // old layers stay as stand-ins (drawn scaled) until prewarm has rebuilt them at the new scale in idle time
++      for (const k in this._bgCache) this._bgStale[k.split('@')[0]] = this._bgCache[k];
++      clearTimeout(this._bgStaleTO);
++      const t0 = performance.now(), check = () => {
++        if (this._warmJobs && this._warmJobs.length && performance.now() - t0 < 20000) this._bgStaleTO = setTimeout(check, 1000); else this._bgStale = {};
++      };
++      this._bgStaleTO = setTimeout(check, 2000);
+       this._bgCache = {}; this._plates = {};
+       this._measureHud();
+       this.prewarm(this.vis.cur); this.prewarm(this.vis.cur + 1);
+@@ -93,6 +100,7 @@
+       if (c) return c;
+       const src = SSN.Assets.img[key];
+       if (!src) return null;
++      if (!this._building && this._bgStale[key]) { this.prewarm(this.vis.cur); return this._bgStale[key]; }   // stand-in
+       c = document.createElement('canvas');
+       c.width = Math.round(w * this.px); c.height = Math.round(h * this.px);
+       c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+@@ -107,17 +115,25 @@
+       season = mod(season, 4);
+       const key = SEASON_INFO[season].key, jobs = this._warmJobs || (this._warmJobs = []);
+       const add = (id, fn) => { if (!jobs.some(j => j.id === id)) jobs.push({ id, fn }); };
+-      add('outside_' + key, () => this._force(this._layer('outside_' + key, 960, 540)));
+-      add('wall', () => this._force(this._layer('room_wall', 1200, 540)));
+-      add('floor', () => this._force(this._layer('room_floor', 600, 70)));
+-      add('bench_' + key, () => this._force(this._benchPlate(season)));
++      const build = (k, w, h) => () => { this._building = true; try { this._force(this._layer(k, w, h)); } finally { this._building = false; } };
++      add('outside_' + key, build('outside_' + key, 960, 540));
++      add('wall', build('room_wall', 1200, 540));
++      add('floor', build('room_floor', 600, 70));
+       const w = this.world, L = SSN.LEVELS && SSN.LEVELS[season];
+-      if (w && L && w.layoutFor) {
+-        const lay = w.layoutFor(L.cols, L.rows), cw = lay.cardW, ch = lay.cardH, s = Math.min(cw, ch) * 0.74;
++      // the bench hugs the card grid (gridW + 44): warm THAT width, not the default board width
++      const lay0 = w && L && w.layoutFor ? w.layoutFor(L.cols, L.rows) : null;
++      add('bench_' + key, () => this._force(this._benchPlate(season, lay0 ? lay0.gridW + 44 : undefined)));
++      // characters, the shield bubble and the HUD icons (fixed sizes; re-warmed after every scale change)
++      const pal = SSN.Assets.palette || SSN.Assets.DEFAULT_PALETTE, gears = ((pal && pal.gears) || []).map(q => ['room_gear', q.r * 2, q.r * 2]);
++      add('chars', () => SSN.Assets.warm([['dragon_0', 84, 77], ['dragon_1', 84, 77], ['dragon_happy', 84, 77], ['dragon_oops', 84, 77], ['dragon_sleep', 84, 77],
++        ['puffle_idle', 128, 176], ['puffle_eat', 128, 176], ['puffle_happy', 128, 176], ['puffle_sleep', 128, 176],
++        ['shield', 104, 104], ['shield', 46, 46], ['shield', 40, 40], ['dragon_happy', 30, 27.5], ['egg_star', 32, 32]].concat(gears)));
++      if (lay0) {
++        const lay = lay0, cw = lay.cardW, ch = lay.cardH, s = Math.min(cw, ch) * 0.74;
+         add('plates_' + cw + 'x' + ch, () => { this._force(this._plate('back', cw, ch)); this._force(this._plate('face', cw, ch)); });
+         add('gems_' + cw + 'x' + ch, () => SSN.Assets.warm(SSN.Assets.GEM_KINDS.map(k => ['egg_' + k, s, s]).concat(SSN.Assets.GEM_KINDS.map(k => ['egg_' + k, 56, 56]))));
+       }
+-      const ps = { spring: ['blossom'], summer: ['sunmote', 'butterfly'], autumn: ['leaf'], winter: ['snowflake'] }[key].concat(['steam', 'sparkle', 'spark']);
++      const ps = { spring: ['blossom'], summer: ['sunmote', 'butterfly'], autumn: ['leaf'], winter: ['snowflake'] }[key].concat(['steam', 'sparkle', 'spark', 'bubble']);
+       add('parts_' + key, () => SSN.Assets.warm(ps.map(p => ['p_' + p, PSIZE[p][0] * 1.5, PSIZE[p][1] * 1.5])));
+       this._pumpWarm();
+     }
+@@ -215,7 +231,10 @@
+       let start = -mod(scroll, tw);
+       while (start > -this.ox) start -= tw;
+       const yy = Math.round((this.oy + y) * p);
+-      for (let X = Math.round((start + this.ox) * p); X < this.c.width; X += L.width) g.drawImage(L, X, yy);
++      if (Math.abs(L.width - Math.round(tw * p)) > 1) {   // a stand-in from the old scale: draw it scaled
++        const dw = tw * p, dh = L.height * dw / L.width;
++        for (let X = (start + this.ox) * p; X < this.c.width; X += dw) g.drawImage(L, Math.round(X), yy, Math.ceil(dw) + 1, dh);
++      } else for (let X = Math.round((start + this.ox) * p); X < this.c.width; X += L.width) g.drawImage(L, X, yy);
+       g.globalAlpha = 1;
+       return true;
+     }
+@@ -239,7 +258,7 @@
+       const a = w.alpha || 0, vis = this.vis;
+       let sx = 0, sy = 0;
+       if (this.shake > 0) { const s = this.shake / 0.25 * 4; sx = Math.sin(this.t * 71) * s; sy = Math.cos(this.t * 53) * s * 0.6; }
+-      const ox0 = this.ox, oy0 = this.oy; this.ox += sx; this.oy += sy;
++      const ox0 = this.ox, oy0 = this.oy; this._ox0 = ox0; this._oy0 = oy0; this.ox += sx; this.oy += sy;
+ 
+       // 1. outside + outside particles, wall with windows
+       const cw = this._customWall(), drift = this.t * 6;
+@@ -298,8 +317,26 @@
+       for (let x = -this.ox - mod(-this.ox, 60) + 20; x < LW + this.ox; x += 60) for (let y = -24; y > -this.oy; y -= 90) { g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); }
+       g.fillStyle = '#d6a94a'; g.fillRect(-this.ox, -6, this.VW, 6);
+     }
++    /* The cloud-floor band (tall screens) is static: draw it once per size into a plate and blit it 1:1. */
+     _bandBottom() {
+-      const g = this.g, top = LH, h = this.VH - this.oy - LH + 2;
++      const p = this.px, ox0 = this._ox0 != null ? this._ox0 : this.ox, h = this.VH - (this._oy0 != null ? this._oy0 : this.oy) - LH + 2;
++      const k = 'band|' + this.c.width + 'x' + Math.ceil(h * p) + '|' + Math.round(ox0 * p) + '@' + p.toFixed(3);
++      let pl = this._plates[k];
++      if (!pl) {
++        for (const q in this._plates) if (q.startsWith('band|')) delete this._plates[q];
++        pl = document.createElement('canvas'); pl.width = this.c.width; pl.height = Math.ceil(h * p);
++        const pg = pl.getContext('2d'), g0 = this.g, oxS = this.ox;
++        pg.setTransform(p, 0, 0, p, Math.round(ox0 * p), -LH * p);
++        this.g = pg; this.ox = ox0;
++        try { this._bandBottomDraw(h); } finally { this.g = g0; this.ox = oxS; }
++        this._plates[k] = pl;
++      }
++      this.g.setTransform(1, 0, 0, 1, 0, 0);
++      this.g.drawImage(pl, Math.round((this.ox - ox0) * p), Math.round((this.oy + LH) * p));
++      this._logical();
++    }
++    _bandBottomDraw(h) {
++      const g = this.g, top = LH;
+       const gr = g.createLinearGradient(0, top, 0, top + h);
+       gr.addColorStop(0, '#d5dff2'); gr.addColorStop(1, '#aebde0');            // the cloud floor continues
+       g.fillStyle = gr; g.fillRect(-this.ox, top, this.VW, h);
+@@ -451,8 +488,8 @@
+         let x = ccx + dx, y = ccy, scale = 1, alpha = 1;
+         if (x - c.w / 2 > LW + this.ox + 20) continue;   // still waiting on the conveyor, off screen
+         if (c.wiggleX != null) x += c.wiggleX; else if (c.wiggleT > 0) x += Math.sin(c.wiggleT * 48) * 6 * Math.min(1, c.wiggleT / wigT);
+-        const f = clamp(c.flip || 0, 0, 1), sxF = Math.max(0.02, Math.abs(Math.cos(Math.PI * f)));
+-        const liftPx = c.lift != null ? c.lift : Math.sin(Math.PI * f) * 6, lift = Math.sin(Math.PI * f);
++        const f = clamp(ip(c, 'flip', a) || 0, 0, 1), sxF = Math.max(0.02, Math.abs(Math.cos(Math.PI * f)));   // interpolated: no flip judder at 120 Hz
++        const liftPx = c.lift != null ? ip(c, 'lift', a) : Math.sin(Math.PI * f) * 6, lift = Math.sin(Math.PI * f);
+         scale *= 1 + 0.07 * lift;
+         let glow = 0;
+         if (c.state === 'matched') {
+@@ -468,7 +505,9 @@
+         rr(g, x - cw * sxF * scale / 2 + 3 + liftPx * 0.6, y - ch * scale / 2 + 5 + liftPx, cw * sxF * scale, ch * scale, Math.min(cw, ch) * 0.14); g.fill();
+         g.globalAlpha = 1;
+         const face = f > 0.5, pl = this._plate(face ? 'face' : 'back', cw, ch), p = this.px, A = SSN.Assets;
+-        const gs = Math.min(cw, ch) * 0.74, gem = face && c.kind !== 'custom' && Math.abs(A.scale - p) < 0.01 ? A.sprite('egg_' + c.kind, gs, gs) : null;
++        const gs = Math.min(cw, ch) * 0.74;
++        let gem = face && c.kind !== 'custom' && Math.abs(A.scale - p) < 0.01 ? A.sprite('egg_' + c.kind, gs, gs) : null;
++        if (gem && gem._sc !== A.scale) gem = null;   // an old-scale stand-in: take the scaled path below
+         if ((f === 0 || f === 1) && scale === 1 && glow === 0 && alpha === 1 && !c.wiggleRot && !(c.wiggleT > 0) && (!face || gem)) {
+           // a resting card: blit plate and gem 1:1 on whole device pixels (no resampling: ~4-6x cheaper on a CPU canvas)
+           g.setTransform(1, 0, 0, 1, 0, 0);
+@@ -500,7 +539,7 @@
+       if (st === 'eat') { const k = Math.min(1, T / 0.35); sy = 1 - 0.07 * Math.sin(k * Math.PI); sx = 1 + 0.05 * Math.sin(k * Math.PI); bob = 0; }
+       else if (st === 'happy') { bob = -Math.abs(Math.sin(this.t * 9)) * 7; }
+       else if (st === 'sleep') { bob = Math.sin(this.t * 1.2) * 1.5; sy = 0.98; }
+-      const sq = clamp(gz.squash || 0, -0.12, 0.12); sx *= 1 + sq; sy *= 1 - sq;
++      const sq = clamp(ip(gz, 'squash', w.alpha || 0) || 0, -0.12, 0.12); sx *= 1 + sq; sy *= 1 - sq;
+       if (st !== 'sleep') { const br = Math.sin(this.t * 1.6) * 0.012; sx *= 1 + br; sy *= 1 - br; }   // the cloud breathes
+       // floor shadow
+       g.fillStyle = 'rgba(60,70,130,.18)'; g.beginPath(); g.ellipse(PUFFLE.x, PUFFLE.y + 2, 50, 9, 0, 0, TAU); g.fill();
+@@ -553,11 +592,13 @@
+     /* Shield bubble around Sora: spring-sized (shieldScale), rim wobble (shieldWob), a slow sheen drift. */
+     _shield(w, x, y, small) {
+       const sc = w.shieldScale || 0; if (sc <= 0.01) return;
+-      const g = this.g, wob = clamp(w.shieldWob || 0, -10, 10), d = 104 * sc * (small || 1);
++      const g = this.g, a = w.alpha || 0, wob = clamp(ip(w, 'shieldWob', a) || 0, -10, 10), k = ip(w, 'shieldScale', a) * (small || 1);
+       const sx = 1 + wob / 52, sy = 1 - wob / 52, br = 1 + 0.025 * Math.sin(this.t * 3.1);
+-      g.save(); g.translate(x, y); g.scale(sx * br, sy / br); g.rotate(Math.sin(this.t * 0.7) * 0.25);
++      // the size springs every frame: draw ONE 104 px sprite and size it with the transform (a sprite per size
++      // meant an SVG rasterization per frame while it animated, and a sprite cache that kept growing)
++      g.save(); g.translate(x, y); g.scale(sx * br * k, sy / br * k); g.rotate(Math.sin(this.t * 0.7) * 0.25);
+       g.globalAlpha = 0.92;
+-      if (!this._draw('shield', -d / 2, -d / 2, d, d)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, d / 2, 0, TAU); g.stroke(); }
++      if (!this._draw('shield', -52, -52, 104, 104)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3 / Math.max(0.05, k); g.beginPath(); g.arc(0, 0, 52, 0, TAU); g.stroke(); }
+       g.globalAlpha = 1; g.restore();
+     }
+     _juice() {
+diff -ruN a/projects/daily-game/dragon-cloud-match/game/js/world.js b/projects/daily-game/dragon-cloud-match/game/js/world.js
+--- a/projects/daily-game/dragon-cloud-match/game/js/world.js	2026-11-30 04:45:20.618013738 -0800
++++ b/projects/daily-game/dragon-cloud-match/game/js/world.js	2026-11-30 04:45:20.622391836 -0800
+@@ -509,6 +509,7 @@
+   /* ------------------------------ Puffle ------------------------------ */
+   World.prototype._stepPuffle = function (dt) {
+     var c = this.cfg, gz = this.puffle;
++    gz.prevSquash = gz.squash;                     // renderer interpolates with w.alpha
+     gz.stateT += dt;
+     if (gz.state === 'eat' && gz.stateT >= c.puffleEatTime) { gz.state = this._puffleBase; gz.stateT = 0; }
+     // squash: damped spring s'' = −k·s − 2ζ√k·s'  (semi-implicit Euler, stable at 1/120 s)
+@@ -523,6 +524,7 @@
+   /* ------------------------------ shield bubble ------------------------------ */
+   World.prototype._stepShield = function (dt) {
+     var c = this.cfg, m = this.sora;
++    this.prevShieldScale = this.shieldScale; this.prevShieldWob = this.shieldWob;   // renderer interpolates with w.alpha
+     this.shieldT += dt;
+     if (this.shield) {
+       // scale spring toward 1 (starts at 0 → overshoots to ≈ 1.16 → settles)
+@@ -617,6 +619,7 @@
+     for (var i = 0; i < this.cards.length; i++) {
+       var k = this.cards[i];
+       k.prevDealX = k.dealX;                          // renderer interpolates the slide with w.alpha
++      k.prevFlip = k.flip; k.prevLift = k.lift;      // … and the flip
+       if (k.dealT > 0) {
+         k.dealT -= dt;
+         var p = 1 - Math.max(0, k.dealT) / c.dealSlide;

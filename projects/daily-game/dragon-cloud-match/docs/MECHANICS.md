@@ -62,11 +62,13 @@ Rules recap: a match = **10 points** (+5 brave bonus while shielded), `+matchBon
 
 | | time [spring, summer, autumn, winter] s | matchBonus | missTime | missDelay | missLock | peek (6 pairs) + per extra pair | next year |
 |---|---|---|---|---|---|---|---|
-| **easy** | 125, 190, 255, 320 | 6 s | 1 s | 1.0 s | 1.0 s | 2.5 s + 0.25 s | ×0.9 (min 0.75) |
-| **normal** | 60, 80, 100, 120 | 1.5 s | 2 s | 0.8 s | 0.6 s | 1.8 s + 0.15 s | ×0.6 (min 0.5) |
+| **easy** | 145, 220, 295, 370 | 6 s | 1.5 s | 1.0 s | 1.0 s | 2.5 s + 0.25 s | ×0.9 (min 0.75) |
+| **normal** | 70, 95, 120, 145 | 1.5 s | 2 s | 0.8 s | 0.6 s | 1.8 s + 0.15 s | ×0.75 (min 0.6) |
 | **hard** | 22, 28, 35, 42 | 1 s | 3 s | 0.6 s | 0.45 s | 1.2 s + 0.10 s | ×0.85 (min 0.6) |
 
 Why Easy got more time: in the fork a costly miss only cut the combo; now it costs a second. The 4-year-old model makes ≈ 110 costly misses in a 6-season run (≈ 9 are blocked by bubbles), so with the old 105/160/215/275 s it cleared Spring only 93 % (Winter 38 %). Raising Easy to 125/190/255/320 s brings it back above the target. Normal and Hard keep their clocks: the missTime makes them sharper for sloppy play while a careful adult is barely touched (≈ 6 costly misses per year).
+
+**Playtest retune (applied, `docs/reports/playtest.md`):** Easy missTime 1 → 1.5 s and time 125/190/255/320 → 145/220/295/370 (4-year-old 98/94/91/81 %, year-2 Spring/Winter 78/58 %; fast spammers lose ground, so memory matters more and a bubble block is worth 1.5 s). Normal time 60/80/100/120 → 70/95/120/145 and the next-year squeeze 0.6/0.5 → 0.75/0.6 (6-year-old 94/84/73/49 %, year 2 no longer a cliff). The tables below are the pre-retune runs.
 
 **Sim results** (`node tests/sim/run.js`, 100 runs per cell, high-speed 1/30 s sub-step; clear % of year-1 seasons Sp/Su/Au/Wi, then Y2 Winter):
 

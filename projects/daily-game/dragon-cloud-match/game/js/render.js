@@ -39,8 +39,8 @@
       this.shake = 0; this.t = 0; this.banner = null; this.ribbon = null;
       this.comboPop = 9; this.comboDrop = 9; this.hurryT = 9; this.faceRight = true; this.dispCombo = 0;
       this.insets = { top: 0, right: 0, bottom: 0, left: 0 };
-      this._spr = { clear: () => { SSN.Assets._cache.clear(); this._plates = {}; this._bgCache = {}; } };
-      this._bgCache = {}; this._plates = {};
+      this._spr = { clear: () => { SSN.Assets._cache.clear(); SSN.Assets._stale = null; this._plates = {}; this._bgCache = {}; } };
+      this._bgCache = {}; this._plates = {}; this._bgStale = {};
     }
     static get SEASON_INFO() { return SEASON_INFO; }
     static get ZONE_INFO() { return SEASON_INFO; }
@@ -60,6 +60,13 @@
       this.c.style.width = W + 'px'; this.c.style.height = H + 'px';
       this.portrait = H > W;
       SSN.Assets.setScale(px);
+      // old layers stay as stand-ins (drawn scaled) until prewarm has rebuilt them at the new scale in idle time
+      for (const k in this._bgCache) this._bgStale[k.split('@')[0]] = this._bgCache[k];
+      clearTimeout(this._bgStaleTO);
+      const t0 = performance.now(), check = () => {
+        if (this._warmJobs && this._warmJobs.length && performance.now() - t0 < 20000) this._bgStaleTO = setTimeout(check, 1000); else this._bgStale = {};
+      };
+      this._bgStaleTO = setTimeout(check, 2000);
       this._bgCache = {}; this._plates = {};
       this._measureHud();
       this.prewarm(this.vis.cur); this.prewarm(this.vis.cur + 1);
@@ -93,6 +100,7 @@
       if (c) return c;
       const src = SSN.Assets.img[key];
       if (!src) return null;
+      if (!this._building && this._bgStale[key]) { this.prewarm(this.vis.cur); return this._bgStale[key]; }   // stand-in
       c = document.createElement('canvas');
       c.width = Math.round(w * this.px); c.height = Math.round(h * this.px);
       c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
@@ -107,17 +115,25 @@
       season = mod(season, 4);
       const key = SEASON_INFO[season].key, jobs = this._warmJobs || (this._warmJobs = []);
       const add = (id, fn) => { if (!jobs.some(j => j.id === id)) jobs.push({ id, fn }); };
-      add('outside_' + key, () => this._force(this._layer('outside_' + key, 960, 540)));
-      add('wall', () => this._force(this._layer('room_wall', 1200, 540)));
-      add('floor', () => this._force(this._layer('room_floor', 600, 70)));
-      add('bench_' + key, () => this._force(this._benchPlate(season)));
+      const build = (k, w, h) => () => { this._building = true; try { this._force(this._layer(k, w, h)); } finally { this._building = false; } };
+      add('outside_' + key, build('outside_' + key, 960, 540));
+      add('wall', build('room_wall', 1200, 540));
+      add('floor', build('room_floor', 600, 70));
       const w = this.world, L = SSN.LEVELS && SSN.LEVELS[season];
-      if (w && L && w.layoutFor) {
-        const lay = w.layoutFor(L.cols, L.rows), cw = lay.cardW, ch = lay.cardH, s = Math.min(cw, ch) * 0.74;
+      // the bench hugs the card grid (gridW + 44): warm THAT width, not the default board width
+      const lay0 = w && L && w.layoutFor ? w.layoutFor(L.cols, L.rows) : null;
+      add('bench_' + key, () => this._force(this._benchPlate(season, lay0 ? lay0.gridW + 44 : undefined)));
+      // characters, the shield bubble and the HUD icons (fixed sizes; re-warmed after every scale change)
+      const pal = SSN.Assets.palette || SSN.Assets.DEFAULT_PALETTE, gears = ((pal && pal.gears) || []).map(q => ['room_gear', q.r * 2, q.r * 2]);
+      add('chars', () => SSN.Assets.warm([['dragon_0', 84, 77], ['dragon_1', 84, 77], ['dragon_happy', 84, 77], ['dragon_oops', 84, 77], ['dragon_sleep', 84, 77],
+        ['puffle_idle', 128, 176], ['puffle_eat', 128, 176], ['puffle_happy', 128, 176], ['puffle_sleep', 128, 176],
+        ['shield', 104, 104], ['shield', 46, 46], ['shield', 40, 40], ['dragon_happy', 30, 27.5], ['egg_star', 32, 32]].concat(gears)));
+      if (lay0) {
+        const lay = lay0, cw = lay.cardW, ch = lay.cardH, s = Math.min(cw, ch) * 0.74;
         add('plates_' + cw + 'x' + ch, () => { this._force(this._plate('back', cw, ch)); this._force(this._plate('face', cw, ch)); });
         add('gems_' + cw + 'x' + ch, () => SSN.Assets.warm(SSN.Assets.GEM_KINDS.map(k => ['egg_' + k, s, s]).concat(SSN.Assets.GEM_KINDS.map(k => ['egg_' + k, 56, 56]))));
       }
-      const ps = { spring: ['blossom'], summer: ['sunmote', 'butterfly'], autumn: ['leaf'], winter: ['snowflake'] }[key].concat(['steam', 'sparkle', 'spark']);
+      const ps = { spring: ['blossom'], summer: ['sunmote', 'butterfly'], autumn: ['leaf'], winter: ['snowflake'] }[key].concat(['steam', 'sparkle', 'spark', 'bubble']);
       add('parts_' + key, () => SSN.Assets.warm(ps.map(p => ['p_' + p, PSIZE[p][0] * 1.5, PSIZE[p][1] * 1.5])));
       this._pumpWarm();
     }
@@ -168,19 +184,19 @@
             if (e.brave) this.texts.push({ x, y: y + 24, text: 'brave +5!', t: 0, life: 0.75, col: '#7a5be0', size: 20, delay: 0.08, fadeLate: true });
             break;
           }
-          case 'miss': if (e.broke === false && w) { /* unlucky first look: nothing is lost */ } break;
+          case 'miss': if (e.broke && e.lost > 0.05) { const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '−' + (Math.round(e.lost * 10) / 10) + 's', t: 0, life: 0.9, col: '#e5483c', size: 20, hud: true, slot: n }); this.hurryT = 0; } break;
           case 'shieldUp': this.comboPop = 0; this.ribbon = { text: 'Bubble shield!', t: 0, life: 1.3, col: '#3aa6c9' }; if (wx) wx.burst('sparkle', e.x != null ? e.x : 120, e.y != null ? e.y : 200, 8); break;
           case 'shieldBlock': this.comboDrop = 0; if (wx) wx.burst('bubble', e.x != null ? e.x : 120, e.y != null ? e.y : 200, 10);
             this.rings.push({ x: e.x != null ? e.x : 120, y: e.y != null ? e.y : 200, r: 40, t: 0, life: 0.4, col: '170,225,255', w: 5 });
-            this.texts.push({ x: e.x != null ? e.x : 120, y: (e.y != null ? e.y : 200) - 50, text: 'Pop! Saved!', t: 0, life: 0.9, col: '#3aa6c9', size: 24, fadeLate: true }); break;
-          case 'shieldSpare': { const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#3aa6c9', size: 22, hud: true, slot: n }); break; }
+            this.texts.push({ x: clamp(e.x != null ? e.x : 120, 90, 870), y: (e.y != null ? e.y : 200) - 50 < 96 ? (e.y != null ? e.y : 200) + 58 : (e.y != null ? e.y : 200) - 50, text: 'Pop! Saved!', t: 0, life: 0.9, col: '#3aa6c9', size: 24, fadeLate: true }); break;
+          case 'shieldSpare': { if (!(Math.round(e.s) >= 1)) break; const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#3aa6c9', size: 22, hud: true, slot: n }); break; }
           case 'eggLand': this.rings.push({ x: NEST.x, y: NEST.y, r: 12, t: 0, life: 0.35, col: '255,255,255', w: 4 }); if (wx) wx.burst('spark', NEST.x, NEST.y - 6, 4); break;
-          case 'timeBonus': { const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#2e9e5a', size: 22, hud: true, slot: n }); break; }
+          case 'timeBonus': { if (!(Math.round(e.s) >= 1)) break; const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#2e9e5a', size: 22, hud: true, slot: n }); break; }
           case 'hurry': this.hurryT = 0; this.ribbon = { text: 'Hurry, hurry!', t: 0, life: 1.4, col: '#e0662a' }; break;
           case 'tick': this.hurryT = 0; break;
           case 'levelClear':
             if (wx) { wx.burst('confetti', 540, 160, 60); wx.burst('sparkle', 540, 270, 12); }
-            this.banner = { text: SEASON_INFO[mod(e.level, 4)].name + ' done!', sub: (e.bonus ? 'Time bonus +' + e.bonus : '') + (e.perfect ? (e.bonus ? '  ·  ' : '') + 'Perfect +50' : ''), t: 0, life: 2.4, col: SEASON_INFO[mod(e.level, 4)].banner };
+            this.banner = { text: SEASON_INFO[mod(e.level, 4)].name + ' done!', sub: (e.timeBonus ? 'Time bonus +' + e.timeBonus : '') + (e.perfect ? (e.timeBonus ? '  ·  ' : '') + 'Perfect +' + (e.perfectBonus || 50) : ''), t: 0, life: 2.4, col: SEASON_INFO[mod(e.level, 4)].banner };
             this.ribbon = null;
             break;
           case 'levelUp': break;
@@ -215,7 +231,10 @@
       let start = -mod(scroll, tw);
       while (start > -this.ox) start -= tw;
       const yy = Math.round((this.oy + y) * p);
-      for (let X = Math.round((start + this.ox) * p); X < this.c.width; X += L.width) g.drawImage(L, X, yy);
+      if (Math.abs(L.width - Math.round(tw * p)) > 1) {   // a stand-in from the old scale: draw it scaled
+        const dw = tw * p, dh = L.height * dw / L.width;
+        for (let X = (start + this.ox) * p; X < this.c.width; X += dw) g.drawImage(L, Math.round(X), yy, Math.ceil(dw) + 1, dh);
+      } else for (let X = Math.round((start + this.ox) * p); X < this.c.width; X += L.width) g.drawImage(L, X, yy);
       g.globalAlpha = 1;
       return true;
     }
@@ -239,7 +258,7 @@
       const a = w.alpha || 0, vis = this.vis;
       let sx = 0, sy = 0;
       if (this.shake > 0) { const s = this.shake / 0.25 * 4; sx = Math.sin(this.t * 71) * s; sy = Math.cos(this.t * 53) * s * 0.6; }
-      const ox0 = this.ox, oy0 = this.oy; this.ox += sx; this.oy += sy;
+      const ox0 = this.ox, oy0 = this.oy; this._ox0 = ox0; this._oy0 = oy0; this.ox += sx; this.oy += sy;
 
       // 1. outside + outside particles, wall with windows
       const cw = this._customWall(), drift = this.t * 6;
@@ -298,8 +317,26 @@
       for (let x = -this.ox - mod(-this.ox, 60) + 20; x < LW + this.ox; x += 60) for (let y = -24; y > -this.oy; y -= 90) { g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); }
       g.fillStyle = '#d6a94a'; g.fillRect(-this.ox, -6, this.VW, 6);
     }
+    /* The cloud-floor band (tall screens) is static: draw it once per size into a plate and blit it 1:1. */
     _bandBottom() {
-      const g = this.g, top = LH, h = this.VH - this.oy - LH + 2;
+      const p = this.px, ox0 = this._ox0 != null ? this._ox0 : this.ox, h = this.VH - (this._oy0 != null ? this._oy0 : this.oy) - LH + 2;
+      const k = 'band|' + this.c.width + 'x' + Math.ceil(h * p) + '|' + Math.round(ox0 * p) + '@' + p.toFixed(3);
+      let pl = this._plates[k];
+      if (!pl) {
+        for (const q in this._plates) if (q.startsWith('band|')) delete this._plates[q];
+        pl = document.createElement('canvas'); pl.width = this.c.width; pl.height = Math.ceil(h * p);
+        const pg = pl.getContext('2d'), g0 = this.g, oxS = this.ox;
+        pg.setTransform(p, 0, 0, p, Math.round(ox0 * p), -LH * p);
+        this.g = pg; this.ox = ox0;
+        try { this._bandBottomDraw(h); } finally { this.g = g0; this.ox = oxS; }
+        this._plates[k] = pl;
+      }
+      this.g.setTransform(1, 0, 0, 1, 0, 0);
+      this.g.drawImage(pl, Math.round((this.ox - ox0) * p), Math.round((this.oy + LH) * p));
+      this._logical();
+    }
+    _bandBottomDraw(h) {
+      const g = this.g, top = LH;
       const gr = g.createLinearGradient(0, top, 0, top + h);
       gr.addColorStop(0, '#d5dff2'); gr.addColorStop(1, '#aebde0');            // the cloud floor continues
       g.fillStyle = gr; g.fillRect(-this.ox, top, this.VW, h);
@@ -451,8 +488,8 @@
         let x = ccx + dx, y = ccy, scale = 1, alpha = 1;
         if (x - c.w / 2 > LW + this.ox + 20) continue;   // still waiting on the conveyor, off screen
         if (c.wiggleX != null) x += c.wiggleX; else if (c.wiggleT > 0) x += Math.sin(c.wiggleT * 48) * 6 * Math.min(1, c.wiggleT / wigT);
-        const f = clamp(c.flip || 0, 0, 1), sxF = Math.max(0.02, Math.abs(Math.cos(Math.PI * f)));
-        const liftPx = c.lift != null ? c.lift : Math.sin(Math.PI * f) * 6, lift = Math.sin(Math.PI * f);
+        const f = clamp(ip(c, 'flip', a) || 0, 0, 1), sxF = Math.max(0.02, Math.abs(Math.cos(Math.PI * f)));   // interpolated: no flip judder at 120 Hz
+        const liftPx = c.lift != null ? ip(c, 'lift', a) : Math.sin(Math.PI * f) * 6, lift = Math.sin(Math.PI * f);
         scale *= 1 + 0.07 * lift;
         let glow = 0;
         if (c.state === 'matched') {
@@ -468,7 +505,9 @@
         rr(g, x - cw * sxF * scale / 2 + 3 + liftPx * 0.6, y - ch * scale / 2 + 5 + liftPx, cw * sxF * scale, ch * scale, Math.min(cw, ch) * 0.14); g.fill();
         g.globalAlpha = 1;
         const face = f > 0.5, pl = this._plate(face ? 'face' : 'back', cw, ch), p = this.px, A = SSN.Assets;
-        const gs = Math.min(cw, ch) * 0.74, gem = face && c.kind !== 'custom' && Math.abs(A.scale - p) < 0.01 ? A.sprite('egg_' + c.kind, gs, gs) : null;
+        const gs = Math.min(cw, ch) * 0.74;
+        let gem = face && c.kind !== 'custom' && Math.abs(A.scale - p) < 0.01 ? A.sprite('egg_' + c.kind, gs, gs) : null;
+        if (gem && gem._sc !== A.scale) gem = null;   // an old-scale stand-in: take the scaled path below
         if ((f === 0 || f === 1) && scale === 1 && glow === 0 && alpha === 1 && !c.wiggleRot && !(c.wiggleT > 0) && (!face || gem)) {
           // a resting card: blit plate and gem 1:1 on whole device pixels (no resampling: ~4-6x cheaper on a CPU canvas)
           g.setTransform(1, 0, 0, 1, 0, 0);
@@ -500,7 +539,7 @@
       if (st === 'eat') { const k = Math.min(1, T / 0.35); sy = 1 - 0.07 * Math.sin(k * Math.PI); sx = 1 + 0.05 * Math.sin(k * Math.PI); bob = 0; }
       else if (st === 'happy') { bob = -Math.abs(Math.sin(this.t * 9)) * 7; }
       else if (st === 'sleep') { bob = Math.sin(this.t * 1.2) * 1.5; sy = 0.98; }
-      const sq = clamp(gz.squash || 0, -0.12, 0.12); sx *= 1 + sq; sy *= 1 - sq;
+      const sq = clamp(ip(gz, 'squash', w.alpha || 0) || 0, -0.12, 0.12); sx *= 1 + sq; sy *= 1 - sq;
       if (st !== 'sleep') { const br = Math.sin(this.t * 1.6) * 0.012; sx *= 1 + br; sy *= 1 - br; }   // the cloud breathes
       // floor shadow
       g.fillStyle = 'rgba(60,70,130,.18)'; g.beginPath(); g.ellipse(PUFFLE.x, PUFFLE.y + 2, 50, 9, 0, 0, TAU); g.fill();
@@ -535,7 +574,13 @@
       const hover = st === 'sleep' ? 0 : -Math.cos(wp) * wb;   // a downstroke lifts the body
       // shadow on the bench / floor
       g.fillStyle = 'rgba(20,40,50,.12)'; g.beginPath(); g.ellipse(x, Math.min(FLOOR_Y, y + 60), 22, 5, 0, 0, TAU); g.fill();
-      const small = y < FLOOR_Y && x > BOARD.x ? 0.8 : 1;            // smaller while over the board: never hides a gem
+      const small = y < FLOOR_Y && x > BOARD.x ? 0.66 : 1;           // smaller while over the board: never hides an egg
+      // fade while she passes over a face-up egg (the child must see it to remember it)
+      let over = false;
+      for (const c of (w.cards || [])) if ((c.state === 'up' || c.flip > 0.5) && c.state !== 'gone' && Math.abs(x - c.cx) < c.w * 0.5 + 10 && Math.abs(y - c.cy) < c.h * 0.5 + 10) { over = true; break; }
+      const dt = this._dtLast || 1 / 60, tgt = over && st !== 'sleep' ? 0.4 : 1;
+      this.soraA = this.soraA == null ? 1 : this.soraA + (tgt - this.soraA) * Math.min(1, dt * 18);
+      g.globalAlpha = this.soraA;
       g.save(); g.translate(x, y + hover); g.rotate(rot); g.scale(dir * small, small);
       if (A.custom.hero) {
         const [fw, fh] = A.fit('hero', 80, 80), sq = 1 + 0.05 * Math.sin(wp);
@@ -547,17 +592,20 @@
       }
       g.restore();
       this._shield(w, x, y + hover, small);
+      g.globalAlpha = 1;
       if (st === 'sleep') { const k = mod(this.t + 1, 2) / 2; this._text('z', x + 26 + k * 12, y - 34 - k * 24, 16 + k * 6, '#5f7fd0', 1 - k); }
     }
 
     /* Shield bubble around Sora: spring-sized (shieldScale), rim wobble (shieldWob), a slow sheen drift. */
     _shield(w, x, y, small) {
       const sc = w.shieldScale || 0; if (sc <= 0.01) return;
-      const g = this.g, wob = clamp(w.shieldWob || 0, -10, 10), d = 104 * sc * (small || 1);
+      const g = this.g, a = w.alpha || 0, wob = clamp(ip(w, 'shieldWob', a) || 0, -10, 10), k = ip(w, 'shieldScale', a) * (small || 1);
       const sx = 1 + wob / 52, sy = 1 - wob / 52, br = 1 + 0.025 * Math.sin(this.t * 3.1);
-      g.save(); g.translate(x, y); g.scale(sx * br, sy / br); g.rotate(Math.sin(this.t * 0.7) * 0.25);
-      g.globalAlpha = 0.92;
-      if (!this._draw('shield', -d / 2, -d / 2, d, d)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, d / 2, 0, TAU); g.stroke(); }
+      // the size springs every frame: draw ONE 104 px sprite and size it with the transform (a sprite per size
+      // meant an SVG rasterization per frame while it animated, and a sprite cache that kept growing)
+      g.save(); g.translate(x, y); g.scale(sx * br * k, sy / br * k); g.rotate(Math.sin(this.t * 0.7) * 0.25);
+      g.globalAlpha = 0.92 * (this.soraA == null ? 1 : this.soraA);
+      if (!this._draw('shield', -52, -52, 104, 104)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3 / Math.max(0.05, k); g.beginPath(); g.arc(0, 0, 52, 0, TAU); g.stroke(); }
       g.globalAlpha = 1; g.restore();
     }
     _juice() {
@@ -621,7 +669,7 @@
       g.globalAlpha = 1;
       // "+Ns" pops under the seconds label; several in a row stack 22 px apart
       let hi = 0;
-      for (const t of this.texts) if (t.hud) { t.x = gx + gw - 6; t.y = gy + gh + 22 + 22 * (t.slot || 0); this._oneText(t, 12); hi++; }   // under the seconds label, clear of the combo meter
+      for (const t of this.texts) if (t.hud) { t.x = gx + Math.max(40, (gw - 4) * k) - 4 - 44 * (t.slot || 0); t.y = gy + gh / 2 + 1; t.size = 20; this._oneText(t, 0); hi++; }   // under the seconds label, clear of the combo meter
       // shield meter (right of the gauge): 5 egg slots fill toward the next bubble (2 eggs per pair → 10 eggs);
       // the round badge is a bubble that glows when the shield is up
       const cx = 628, cy = top + 4, up = !!w.shield;

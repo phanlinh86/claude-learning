@@ -151,7 +151,7 @@ test('match → 10 points, 2 eggs, flyers, matched → gone after popTime, timeB
   ok(m, 'match event'); eq(m.score, 10); eq(m.brave, false); eq(m.eggs, 2); eq(w.score, 10); eq(m.kind, w.cards[a].kind);
   ok(!('mult' in m), 'no multiplier any more');
   eq(JSON.stringify(m.ids), JSON.stringify([a, b]));
-  ok(ev.find(e => e.type === 'timeBonus' && e.s === SSN.DIFFICULTY.easy.matchBonus));
+  { const tb = ev.find(e => e.type === 'timeBonus'); ok(!tb || (tb.s > 0 && tb.s <= SSN.DIFFICULTY.easy.matchBonus + 1e-9), 'timeBonus reports only the seconds really gained (clock is capped)'); }
   near(w.timeLeft, Math.min(w.timeLimit, tl - (C.flipTime + 0.05) + SSN.DIFFICULTY.easy.matchBonus), 0.1, 'time refuel');
   eq(w.cards[a].state, 'matched'); eq(w.pairsLeft, w.pairs - 1);
   eq(w.eggs, 2); near(w.shield01, 0.2, 1e-9);
@@ -254,8 +254,8 @@ test('shield: a costly miss pops it, loses no time, keeps the level perfect; bub
   const clr = lc.find(e => e.type === 'levelClear'); ok(clr && clr.perfect === true, 'still perfect');
 });
 
-test('no shield: a costly miss loses missTime (easy 1, normal 2, hard 3) and breaks perfect; never below 0.5 s', () => {
-  const want = { easy: 1, normal: 2, hard: 3 };
+test('no shield: a costly miss loses missTime (easy 1.5, normal 2, hard 3) and breaks perfect; never below 0.5 s', () => {
+  const want = { easy: 1.5, normal: 2, hard: 3 };
   for (const d of ['easy', 'normal', 'hard']) {
     eq(SSN.DIFFICULTY[d].missTime, want[d], d + ' missTime');
     const w = world({ level: 2, difficulty: d }); toPlaying(w);
@@ -423,7 +423,7 @@ test('level progression: spring → winter, then next year with the loop factor'
   eq(JSON.stringify(seen.map(s => s.slice(0, 4))), JSON.stringify([[0, 0, 4, 3], [1, 1, 4, 4], [2, 2, 5, 4], [3, 3, 6, 4], [4, 0, 4, 3]]));
   near(seen[3][4], T[3], 1e-9); near(seen[4][4], T[0] * SSN.DIFFICULTY.normal.loopMul, 1e-3);
   eq(w.loop, 1);
-  near(w.loopFactor(8), 0.5, 1e-9); near(w.loopFactor(40), 0.5, 1e-9);
+  near(w.loopFactor(8), SSN.DIFFICULTY.normal.loopMin, 1e-9); near(w.loopFactor(40), SSN.DIFFICULTY.normal.loopMin, 1e-9);
   const w2 = world({ level: 12 }); near(w2.timeLimit, SSN.DIFFICULTY.easy.time[0] * Math.max(0.75, Math.pow(0.9, 3)), 1e-9);
   w2.gotoLevel(3); eq(w2.season, 3); eq(w2.phase, 'deal');
 });

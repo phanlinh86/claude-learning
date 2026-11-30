@@ -136,8 +136,8 @@
     // Tuned with tests/sim/run.js (results in docs/MECHANICS.md §6).
     // missTime (s) = sun-clock cost of a costly miss without a shield; missLock (s) = a wrong pair can't be
     // skipped by mashing a 3rd card for this long; loopMul/loopMin = next-year squeeze.
-    easy:   { time: [125, 190, 255, 320], matchBonus: 6,   missDelay: 1.0, missTime: 1, peek: 2.5, peekPerPair: 0.25, missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75 },
-    normal: { time: [60, 80, 100, 120],   matchBonus: 1.5, missDelay: 0.8, missTime: 2, peek: 1.8, peekPerPair: 0.15, missLock: 0.6,  loopMul: 0.6,  loopMin: 0.5 },
+    easy:   { time: [145, 220, 295, 370], matchBonus: 6,   missDelay: 1.0, missTime: 1.5, peek: 2.5, peekPerPair: 0.25, missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75 },
+    normal: { time: [70, 95, 120, 145],   matchBonus: 1.5, missDelay: 0.8, missTime: 2, peek: 1.8, peekPerPair: 0.15, missLock: 0.6,  loopMul: 0.75, loopMin: 0.6 },
     hard:   { time: [22, 28, 35, 42],     matchBonus: 1,   missDelay: 0.6, missTime: 3, peek: 1.2, peekPerPair: 0.10, missLock: 0.45, loopMul: 0.85, loopMin: 0.6 }
   };
 
@@ -260,7 +260,7 @@
     this._levelFlips = 0;          // flips this level (tidy bonus)
     this._hurry = false;
     this._lastTapT = -1e9;
-    this._lastCard = -1;
+    this._lastCard = -1; this._lastSide = 0;
     this.cursor = Math.min(this.cursor, L.cols * L.rows - 1);
     if (this.cursor < 0) this.cursor = 0;
 
@@ -335,7 +335,7 @@
     k._wasSeen = k.seen; k.seen = true;
     this._open.push(i);
     this.stats.flips++; this._levelFlips = (this._levelFlips || 0) + 1;
-    this._lastTapT = this.t; this._lastCard = i;
+    this._lastTapT = this.t; this._lastCard = i; this._lastSide = this.sora.x < this.cards[i].cx ? -1 : 1;
     this._emit({ type: 'flip', id: k.id, x: k.cx, y: k.cy });
     return true;
   };
@@ -381,19 +381,21 @@
       this.shield01 = (this.eggs % c.shieldEvery) / c.shieldEvery;
       this._emit({ type: 'match', ids: ids, kind: a.kind, x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2, score: pts,
         eggs: this.eggs, brave: brave, total: this.score });
-      var bonus = d.matchBonus;
-      this.timeLeft = Math.min(this.timeLimit, this.timeLeft + bonus);
+      var t0 = this.timeLeft;
+      this.timeLeft = Math.min(this.timeLimit, this.timeLeft + d.matchBonus);
+      var bonus = this.timeLeft - t0;              // only the seconds really gained (the clock is capped)
       this.stats.timeBonus += bonus;
-      this._emit({ type: 'timeBonus', s: bonus });
+      if (bonus > 0.05) this._emit({ type: 'timeBonus', s: bonus });
       if (Math.floor(this.eggs / c.shieldEvery) > Math.floor(eggs0 / c.shieldEvery)) {
         if (!this.shield) {
           this._shieldOn(true);
           this.stats.shields++;
           this._emit({ type: 'shieldUp', x: m.x, y: m.y });
         } else {
+          var s0 = this.timeLeft;
           this.timeLeft = Math.min(this.timeLimit, this.timeLeft + c.shieldSpare);
-          this.stats.timeBonus += c.shieldSpare;
-          this._emit({ type: 'shieldSpare', s: c.shieldSpare });
+          this.stats.timeBonus += this.timeLeft - s0;
+          this._emit({ type: 'shieldSpare', s: this.timeLeft - s0 });
         }
       }
       this._launch(a, 0); this._launch(b, c.flyStagger);
@@ -509,6 +511,7 @@
   /* ------------------------------ Puffle ------------------------------ */
   World.prototype._stepPuffle = function (dt) {
     var c = this.cfg, gz = this.puffle;
+    gz.prevSquash = gz.squash;                     // renderer interpolates with w.alpha
     gz.stateT += dt;
     if (gz.state === 'eat' && gz.stateT >= c.puffleEatTime) { gz.state = this._puffleBase; gz.stateT = 0; }
     // squash: damped spring s'' = −k·s − 2ζ√k·s'  (semi-implicit Euler, stable at 1/120 s)
@@ -523,6 +526,7 @@
   /* ------------------------------ shield bubble ------------------------------ */
   World.prototype._stepShield = function (dt) {
     var c = this.cfg, m = this.sora;
+    this.prevShieldScale = this.shieldScale; this.prevShieldWob = this.shieldWob;   // renderer interpolates with w.alpha
     this.shieldT += dt;
     if (this.shield) {
       // scale spring toward 1 (starts at 0 → overshoots to ≈ 1.16 → settles)
@@ -567,7 +571,8 @@
       var card = this._lastCard >= 0 ? this.cards[this._lastCard] : null;
       if (this.phase === 'playing' && card && this.t - this._lastTapT < c.soraIdle) {
         // hover at the gutter corner beside the card, never over a gem
-        tx = card.cx < 540 ? card.x + card.w + 6 : card.x - 6; ty = card.y + c.soraHoverDY;
+        // on the side she came from, so she never flies across the egg the child just turned over
+        tx = (this._lastSide || (card.cx < 540 ? 1 : -1)) < 0 ? card.x - 6 : card.x + card.w + 6; ty = card.cy - card.h * 0.18;
       } else { tx = c.HOME.x; ty = c.HOME.y; }
       tx = clamp(tx, c.soraMinX, c.soraMaxX); ty = clamp(ty, c.soraMinY, c.soraMaxY);
       ty += Math.sin(this.t * TAU * c.soraBobFreq) * c.soraBobAmp;     // hover bob
@@ -617,6 +622,7 @@
     for (var i = 0; i < this.cards.length; i++) {
       var k = this.cards[i];
       k.prevDealX = k.dealX;                          // renderer interpolates the slide with w.alpha
+      k.prevFlip = k.flip; k.prevLift = k.lift;      // … and the flip
       if (k.dealT > 0) {
         k.dealT -= dt;
         var p = 1 - Math.max(0, k.dealT) / c.dealSlide;

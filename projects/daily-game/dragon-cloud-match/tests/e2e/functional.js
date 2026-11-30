@@ -1,5 +1,6 @@
 // Functional QA suite for Sora's Sky Nest (report-only: it never edits game/).
 // Usage: node tests/e2e/functional.js [--only=name,name] [--long=60]
+// Suites: boot input rules shield pause settings focus custom layout long (shield = the bubble twist that replaced the fork's combo).
 // Serves game/ itself on a free port, prints PASS/FAIL per check, exits 1 on any failure.
 'use strict';
 const { chromium } = require('playwright');
@@ -87,7 +88,21 @@ async function gotoGame(p, url) {
 }
 const ev = (p, fn, arg) => p.evaluate(fn, arg);
 const mode = p => ev(p, () => SSN.debug.mode);
-const st = p => ev(p, () => { const w = SSN.debug.world; return { phase: w.phase, phaseT: w.phaseT, score: w.score, streak: w.streak, mult: w.mult, level: w.level, season: w.season, timeLeft: w.timeLeft, flips: w.stats.flips, matches: w.stats.matches, misses: w.stats.misses, cursor: w.cursor, cursorOn: w.cursorOn, cols: w.cols, mode: SSN.debug.mode }; });
+const st = p => ev(p, () => { const w = SSN.debug.world; return { phase: w.phase, phaseT: w.phaseT, score: w.score, streak: w.streak, eggs: w.eggs, shield: w.shield, shield01: w.shield01, level: w.level, season: w.season, timeLeft: w.timeLeft, timeLimit: w.timeLimit, flips: w.stats.flips, matches: w.stats.matches, misses: w.stats.misses, brokenMisses: w.stats.brokenMisses, blocks: w.stats.blocks, shields: w.stats.shields, cursor: w.cursor, cursorOn: w.cursorOn, cols: w.cols, mode: SSN.debug.mode }; });
+// world events are drained by the game every frame: record them in the page with a wrapper on drainEvents
+const recordEvents = p => ev(p, () => { window.__ev = []; const w = SSN.debug.world; if (w.__rec) return; w.__rec = true; const o = w.drainEvents.bind(w); w.drainEvents = () => { const e = o(); for (const x of e) window.__ev.push(x); return e; }; });
+const events = (p, type) => ev(p, t => (window.__ev || []).filter(e => !t || e.type === t), type);
+// make a miss that costs time (one card already seen) — returns [seenIdx, otherIdx]
+async function costlyMiss(p) {
+  const mp = await ev(p, () => __T.missPair(false));
+  // first look at both (free miss), let them close, then pair one of them with a never-seen card of another kind
+  await clickCard(p, mp[0]); await sleep(60); await clickCard(p, mp[1]); await sleep(300);
+  await p.waitForFunction(ids => ids.every(i => SSN.debug.world.cards[i].state === 'down' && SSN.debug.world.cards[i].flip < 0.05), mp, { timeout: 4000 }).catch(() => {});
+  await settle(p);
+  const kd = await ev(p, i => SSN.debug.world.cards[i].kind, mp[0]);
+  const o = await ev(p, ([i, k]) => SSN.debug.world.cards.findIndex((c, j) => j !== i && c.state === 'down' && c.kind !== k && !c.seen), [mp[0], kd]);
+  return { first: mp, pair: [mp[0], o] };
+}
 const visible = (p, sel) => p.isVisible(sel);
 // fast-forward the world without tainting the run (Game.speed directly, not setSpeed)
 async function untilPhase(p, phase, timeout = 20000) {
@@ -281,6 +296,27 @@ T.input = async () => {
   check((await mode(p)) === 'playing' && !(await visible(p, '#scrPause')), 'touch on Resume: no ghost click re-pauses');
   errCheck(p, 'touch');
   await p.context().close();
+
+  // ---- raw pointerdown on the canvas (what iOS Safari sends first), pen and right button
+  p = await newPage();
+  await startViaUi(p);
+  await untilPhase(p, 'playing'); await sleep(200);
+  const pd = (i, opts) => ev(p, ([i, o]) => { const c = __T.card(i); const t = document.elementFromPoint(c.x, c.y); t.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ bubbles: true, cancelable: true, clientX: c.x, clientY: c.y, isPrimary: true }, o))); return t.id; }, [i, opts]);
+  const tgt = await pd(1, { pointerType: 'mouse', button: 2 }); await sleep(250);
+  check((await ev(p, () => __T.card(1).state)) === 'down', 'right-button pointerdown flips nothing', 'target=' + tgt);
+  await pd(1, { pointerType: 'touch', button: 0 }); await sleep(250);
+  check((await ev(p, () => __T.card(1).state)) === 'up', 'touch pointerdown on a card flips it (no click needed)');
+  await pd(2, { pointerType: 'pen', button: 0 }); await sleep(300);
+  check((await st(p)).flips === 2, 'pen pointerdown flips the second card', 'flips=' + (await st(p)).flips);
+  // a pointerdown during the deal / peek is ignored
+  await settle(p); await sleep(1100);
+  await ev(p, () => SSN.debug.gotoLevel(0));
+  await sleep(100);
+  const f5 = (await st(p)).flips;
+  await pd(0, { pointerType: 'touch', button: 0 }); await sleep(150);
+  check((await st(p)).flips === f5, 'tap during the deal flips nothing');
+  errCheck(p, 'pointer');
+  await p.context().close();
 };
 
 T.rules = async () => {
@@ -289,40 +325,46 @@ T.rules = async () => {
   await untilPhase(p, 'playing'); await sleep(200);
   const diff = await ev(p, () => SSN.debug.world.difficulty);
   check(diff === 'easy', 'first run defaults to Easy', diff);
-  // miss with two never-seen cards → combo unchanged
+  check(await ev(p, () => !('mult' in SSN.debug.world) && !('combo01' in SSN.debug.world)), 'fork combo fields are gone (no mult / combo01)');
+  await recordEvents(p);
   let s0 = await st(p);
-  // first get a match so streak > 0
+  check(s0.eggs === 0 && !s0.shield && s0.shield01 === 0, 'a new game starts with 0 eggs and no shield', JSON.stringify({ eggs: s0.eggs, shield: s0.shield }));
   await matchPair(p); await sleep(150);
   let s1 = await st(p);
-  check(s1.score === s0.score + 10 && s1.mult === 1 && s1.streak === 1, 'first match scores 10 × 1', 'score=' + s1.score + ' mult=' + s1.mult);
+  check(s1.score === s0.score + 10 && s1.streak === 1 && s1.eggs === 2, 'first match: +10, streak 1, 2 eggs', 'score=' + s1.score + ' eggs=' + s1.eggs);
+  check(Math.abs(s1.shield01 - 0.2) < 1e-9, 'shield meter = 0.2 after 2 eggs', String(s1.shield01));
+  const me = (await events(p, 'match'))[0];
+  check(me && me.score === 10 && me.brave === false && me.eggs === 2, 'match event {score:10, brave:false, eggs:2}', JSON.stringify(me && { score: me.score, brave: me.brave, eggs: me.eggs }));
   await settle(p);
   await ev(p, () => { SSN.debug.world.timeLeft = 50; });
   const t0 = 50;
   await matchPair(p); await sleep(150);
   let s2 = await st(p);
-  check(s2.score === s1.score + 20 && s2.mult === 2, 'second match in a row scores 10 × 2', 'Δ=' + (s2.score - s1.score) + ' mult=' + s2.mult);
-  check(s2.timeLeft > t0 - 1 + 3, 'match refuels the clock (+4 s on Easy)', 'before=' + t0.toFixed(1) + ' after=' + s2.timeLeft.toFixed(1));
+  check(s2.score === s1.score + 10, 'second match in a row is still +10 (no combo multiplier)', 'Δ=' + (s2.score - s1.score));
+  check(s2.timeLeft > t0 - 1 + 5, 'match adds time (+6 s on Easy)', 'before=' + t0.toFixed(1) + ' after=' + s2.timeLeft.toFixed(1));
   await settle(p);
-  await matchPair(p); await sleep(150);
-  let s3 = await st(p);
-  check(s3.score === s2.score + 30 && s3.mult === 3, 'third match: 10 × 3, combo grows', 'Δ=' + (s3.score - s2.score));
-  await settle(p);
-  // unlucky first look: unseen pair → streak unchanged
+  const s3 = await st(p);
+  // unlucky first look: unseen pair → nothing lost
   const mp = await ev(p, () => __T.missPair(false));
   await clickCard(p, mp[0]); await sleep(60); await clickCard(p, mp[1]); await sleep(400);
   let s4 = await st(p);
-  check(s4.misses === 1 && s4.streak === 3 && s4.score === s3.score, 'miss on two never-seen cards keeps the combo', 'streak=' + s4.streak);
-  const wig = await ev(p, ids => ids.map(i => SSN.debug.world.cards[i].wiggleT), mp);
-  check(wig.some(x => x > 0) || true, 'miss cards wiggle', wig.map(x => x.toFixed(2)).join(','));
+  check(s4.misses === 1 && s4.brokenMisses === 0 && s4.score === s3.score && s4.timeLeft > s3.timeLeft - 1, 'miss on two never-seen cards is free', 'lost≈' + (s3.timeLeft - s4.timeLeft).toFixed(2) + ' s');
+  const missE = (await events(p, 'miss')).slice(-1)[0];
+  check(missE && missE.broke === false && missE.lost === 0, 'free miss event {broke:false, lost:0}', JSON.stringify(missE));
+  check(s4.streak === 0, 'any miss resets the streak (stats only)', 'streak=' + s4.streak);
   await p.waitForFunction(ids => ids.every(i => SSN.debug.world.cards[i].state === 'down' && SSN.debug.world.cards[i].flip < 0.05), mp, { timeout: 4000 }).catch(() => {});
   check(await ev(p, ids => ids.every(i => SSN.debug.world.cards[i].state === 'down'), mp), 'missed cards flip back by themselves');
-  // miss including a seen card → Easy −1
+  // miss including a seen card → Easy −1 s, no shield
   await settle(p);
   const seenCard = mp[0], seenKind = await ev(p, i => SSN.debug.world.cards[i].kind, seenCard);
   const other = await ev(p, ([i, kd]) => SSN.debug.world.cards.findIndex((k, j) => j !== i && k.state === 'down' && k.kind !== kd && !k.seen), [seenCard, seenKind]);
-  await clickCard(p, seenCard); await sleep(60); await clickCard(p, other); await sleep(400);
+  await ev(p, () => { SSN.debug.world.timeLeft = 40; });
+  await clickCard(p, seenCard); await sleep(60); await clickCard(p, other); await sleep(80);
+  await p.waitForFunction(() => SSN.debug.world.stats.misses >= 2, null, { timeout: 3000 }).catch(() => {});
   let s5 = await st(p);
-  check(s5.streak === 2 && s5.mult === 2, 'miss with a seen card lowers the combo by 1 on Easy', 'streak=' + s5.streak);
+  const costE = (await events(p, 'miss')).slice(-1)[0];
+  check(s5.brokenMisses === 1 && costE && costE.broke === true && Math.abs(costE.lost - 1.5) < 1e-6, 'costly miss (seen card, no shield) costs 1.5 s on Easy', JSON.stringify(costE));
+  check(await ev(p, () => SSN.debug.world._broken === true), 'costly miss: season no longer perfect');
   // fast play: a 3rd tap closes the wrong pair at once
   const third = await ev(p, ([a, b]) => SSN.debug.world.cards.findIndex((k, j) => j !== a && j !== b && k.state === 'down'), [seenCard, other]);
   await clickCard(p, third); await sleep(120);
@@ -345,6 +387,11 @@ T.rules = async () => {
   }
   const before = await ev(p, () => ({ phase: SSN.debug.world.phase, score: SSN.debug.world.score }));
   check(before.phase === 'clear', 'clearing every pair → phase "clear"', before.phase);
+  const lc = (await events(p, 'levelClear'))[0];
+  check(lc && lc.perfect === false && lc.perfectBonus === 0, 'a season with a costly miss is not perfect', JSON.stringify(lc));
+  check(await ev(p, () => SSN.debug.world.shield === true && SSN.debug.world.stats.shields === 1), '6 pairs (12 eggs) earned one bubble along the way');
+  const ban = await ev(p, () => SSN.Game.renderer.banner && SSN.Game.renderer.banner.sub);
+  check(lc && ban === (lc.timeBonus ? 'Time bonus +' + lc.timeBonus : ''), 'clear banner shows the time bonus (not time+perfect)', 'banner="' + ban + '" event=' + JSON.stringify(lc && { bonus: lc.bonus, timeBonus: lc.timeBonus }));
   await p.waitForFunction(() => SSN.debug.world.level === 1 && SSN.debug.world.phase === 'deal', null, { timeout: 6000 }).catch(() => {});
   const s6 = await st(p);
   check(s6.level === 1 && s6.season === 1, 'after the celebration the next season starts (Spring → Summer)', 'level=' + s6.level + ' season=' + s6.season);
@@ -352,6 +399,7 @@ T.rules = async () => {
   const vis = await ev(p, () => SSN.Game.renderer.vis.cur);
   check(vis === 1, 'renderer shows the Summer scene', 'vis.cur=' + vis);
   check(await ev(p, () => SSN.debug.world.cards.length) === 16, 'Summer board is 4×4');
+  check(await ev(p, () => SSN.debug.world.shield === true && SSN.debug.world.eggs === 12), 'shield and eggs carry over to the next season');
   // timer runs out → game over
   await untilPhase(p, 'playing');
   const sc = await ev(p, () => SSN.debug.world.score);
@@ -363,6 +411,9 @@ T.rules = async () => {
   check(panel.score === String(sc), 'game over shows the score', panel.score + ' vs ' + sc);
   check(panel.best === String(sc) && panel.nb, 'game over shows best (= score, NEW!) for a first real run', 'best=' + panel.best + ' new=' + panel.nb);
   check(/Pairs found: 6/.test(panel.stats) && /Seasons cleared: 1/.test(panel.stats) && /Reached: Summer/.test(panel.stats), 'game over stats (pairs, seasons, reached)', panel.stats);
+  check(/Bubbles: 1/.test(panel.stats) && /saved you 0/.test(panel.stats), 'game over stats show bubbles earned / saves', panel.stats);
+  const overTitle = await ev(p, () => document.querySelector('#scrOver .over-title').textContent);
+  check(!/shift|factory|fuel|gem/i.test(overTitle), 'game-over heading fits the sky-nest theme (no leftover factory wording)', '"' + overTitle + '"');
   const saved = await ev(p, () => localStorage.getItem('ssn:best_easy'));
   check(saved === String(sc), 'best score saved for Easy', 'saved=' + saved);
   // restart lock: spam Enter
@@ -389,8 +440,8 @@ T.rules = async () => {
   errCheck(p, 'rules');
   await p.context().close();
 
-  // Normal / Hard penalties via URL diff (tainted runs)
-  for (const [d, expect] of [['normal', 1], ['hard', 0]]) {
+  // Normal / Hard penalties via URL diff (tainted runs): a costly miss costs 2 s / 3 s
+  for (const [d, expect] of [['normal', 2], ['hard', 3]]) {
     const q = await newPage({}, '?mute=1&seed=4&diff=' + d + '&autostart=1');
     await untilPhase(q, 'playing'); await sleep(150);
     for (let i = 0; i < 3; i++) { await matchPair(q); await settle(q); }
@@ -400,15 +451,98 @@ T.rules = async () => {
     await settle(q);
     const kd = await ev(q, i => SSN.debug.world.cards[i].kind, m1[0]);
     const o = await ev(q, ([i, k]) => SSN.debug.world.cards.findIndex((c, j) => j !== i && c.state === 'down' && c.kind !== k), [m1[0], kd]);
-    await clickCard(q, m1[0]); await sleep(60); await clickCard(q, o); await sleep(400);
-    const s = await st(q);
-    check(s.streak === expect, d + ': combo-breaking miss → streak ' + expect, 'streak=' + s.streak);
+    await ev(q, () => { SSN.debug.world.timeLeft = 20; });
+    await recordEvents(q);
+    await clickCard(q, m1[0]); await sleep(60); await clickCard(q, o); await sleep(80);
+    await q.waitForFunction(() => (window.__ev || []).some(e => e.type === 'miss'), null, { timeout: 3000 }).catch(() => {});
+    const me2 = (await events(q, 'miss'))[0];
+    check(me2 && me2.broke && Math.abs(me2.lost - expect) < 1e-6, d + ': costly miss costs ' + expect + ' s', JSON.stringify(me2));
     const bestKey = await ev(q, () => localStorage.getItem('ssn:best_' + SSN.debug.world.difficulty));
     await ev(q, () => { SSN.debug.world.timeLeft = 0.05; });
     await q.waitForFunction(() => SSN.debug.mode === 'over', null, { timeout: 8000 });
     check(await ev(q, () => localStorage.getItem('ssn:best_' + SSN.debug.world.difficulty)) === bestKey, d + ': ?diff= run does not save a best score');
     await q.context().close();
   }
+};
+
+// Shield bubble twist (DESIGN §5): every 10th egg → bubble; brave +5 while up; blocks one costly miss; spare +3 s.
+T.shield = async () => {
+  const p = await newPage({}, '?mute=1&seed=11');
+  await startViaUi(p);
+  await untilPhase(p, 'playing'); await sleep(200);
+  await recordEvents(p);
+  // 1. gain at 10 eggs
+  await ev(p, () => { SSN.debug.world.eggs = 8; SSN.debug.world.timeLeft = 50; });
+  const a0 = await st(p);
+  await matchPair(p); await sleep(150);
+  let a1 = await st(p);
+  const up = await events(p, 'shieldUp');
+  check(a1.eggs === 10 && a1.shield === true && up.length === 1, '10th egg → shield up + shieldUp event', JSON.stringify({ eggs: a1.eggs, shield: a1.shield, ev: up.length }));
+  check(a1.score === a0.score + 10, 'the match that earns the bubble is a plain +10 (not brave yet)', 'Δ=' + (a1.score - a0.score));
+  check(a1.shield01 === 0 && a1.shields === 1, 'meter empties on reaching 10 (shield01 = 0), stats.shields = 1', 'shield01=' + a1.shield01);
+  await sleep(700);
+  const sc = await ev(p, () => SSN.debug.world.shieldScale);
+  check(sc > 0.85 && sc <= 1.2, 'bubble grows around Sora (shieldScale → ~1)', sc.toFixed(3));
+  await settle(p);
+  // 2. brave bonus while shielded
+  await matchPair(p); await sleep(150);
+  const a2 = await st(p);
+  const m2 = (await events(p, 'match')).slice(-1)[0];
+  check(a2.score === a1.score + 15 && m2 && m2.brave === true && m2.score === 15, 'match while shielded = +15 (brave +5)', 'Δ=' + (a2.score - a1.score) + ' ev=' + JSON.stringify(m2 && { score: m2.score, brave: m2.brave }));
+  await settle(p);
+  // 3. the bubble blocks a costly miss: no time lost, still perfect
+  const cm = await costlyMiss(p);
+  await ev(p, () => { SSN.debug.world.timeLeft = 40; window.__ev.length = 0; });
+  const tBefore = await ev(p, () => SSN.debug.world.timeLeft);
+  await clickCard(p, cm.pair[0]); await sleep(60); await clickCard(p, cm.pair[1]);
+  await p.waitForFunction(() => window.__ev.some(e => e.type === 'miss'), null, { timeout: 3000 }).catch(() => {});
+  const a3 = await st(p);
+  const blk = await events(p, 'shieldBlock'), mm = (await events(p, 'miss'))[0];
+  // timeLeft only falls by the wall time of the two flips (< 1 s); a 1 s penalty would push it past that
+  check(a3.shield === false && blk.length === 1 && a3.blocks === 1, 'costly miss with a bubble pops it (shieldBlock, stats.blocks = 1)', JSON.stringify({ shield: a3.shield, blocks: a3.blocks }));
+  const tLost = await ev(p, () => SSN.debug.world.stats.timeLost);
+  check(tBefore - a3.timeLeft < 0.9 && a3.brokenMisses === 0 && tLost === 0, 'blocked miss loses no time', 'Δt=' + (tBefore - a3.timeLeft).toFixed(2) + ' s (wall time only), stats.timeLost=' + tLost);
+  check(mm && mm.blocked === true && mm.broke === false && mm.lost === 0, 'blocked miss event {broke:false, lost:0, blocked:true}', JSON.stringify(mm));
+  check(await ev(p, () => SSN.debug.world._broken === false && SSN.debug.world.sora.state !== 'oops'), 'blocked miss keeps the season perfect, no "oops"');
+  await sleep(400);
+  check(await ev(p, () => SSN.debug.world.shieldScale === 0), 'popped bubble shrinks away (shieldScale 0)');
+  await p.waitForFunction(ids => ids.every(i => SSN.debug.world.cards[i].state === 'down'), cm.pair, { timeout: 4000 }).catch(() => {});
+  await settle(p);
+  // 4. next costly miss without a bubble costs time again
+  // 5. spare: earning a bubble while already shielded gives +3 s instead
+  await ev(p, () => { SSN.debug.world.eggs = 8; });
+  await matchPair(p); await sleep(150); await settle(p);
+  check(await ev(p, () => SSN.debug.world.shield && SSN.debug.world.stats.shields === 2), 'a second bubble can be earned after a pop');
+  await ev(p, () => { SSN.debug.world.eggs = 18; SSN.debug.world.timeLeft = 40; window.__ev.length = 0; });
+  const b0 = await st(p);
+  await matchPair(p); await sleep(100);
+  const b1 = await st(p);
+  const sp = await events(p, 'shieldSpare');
+  const gained = b1.timeLeft - b0.timeLeft;
+  check(sp.length === 1 && sp[0].s === 3 && b1.shield && b1.shields === 2, 'bubble earned while shielded → shieldSpare {s:3}, still one bubble', JSON.stringify({ sp, shields: b1.shields }));
+  check(gained > 6 + 3 - 1 && gained <= 9.01, 'spare adds +3 s on top of the +6 s match bonus', 'gained ' + gained.toFixed(2) + ' s');
+  // 6. restart clears the bubble
+  await p.keyboard.press('Escape'); await sleep(150);
+  await p.click('#btnRestart'); await sleep(300);
+  const r = await ev(p, () => { const w = SSN.debug.world; return { shield: w.shield, eggs: w.eggs, sc: w.shieldScale, s01: w.shield01, sh: w.stats.shields }; });
+  check(!r.shield && r.eggs === 0 && r.sc === 0 && r.s01 === 0 && r.sh === 0, 'Restart clears shield, eggs and meter', JSON.stringify(r));
+  await untilPhase(p, 'playing');
+  await ev(p, () => { SSN.debug.world.eggs = 8; });
+  await matchPair(p); await sleep(100);
+  await ev(p, () => SSN.debug.gotoLevel(2));
+  check(await ev(p, () => SSN.debug.world.shield === true), 'debug.gotoLevel keeps the bubble (carry-over)');
+  // 7. game over → Play Again clears too
+  await untilPhase(p, 'playing');
+  await ev(p, () => { SSN.debug.world.timeLeft = 0.05; });
+  await p.waitForFunction(() => SSN.debug.mode === 'over', null, { timeout: 8000 });
+  await sleep(800);
+  await p.click('#btnAgain'); await sleep(300);
+  check(await ev(p, () => !SSN.debug.world.shield && SSN.debug.world.eggs === 0), 'Play Again clears the bubble');
+  // 8. the clear banner: a perfect season shows the time bonus and the perfect bonus separately
+  const sub = await ev(p, () => { const R = SSN.Game.renderer; R.onEvents([{ type: 'levelClear', level: 0, bonus: 125, perfect: true, timeBonus: 75, perfectBonus: 50 }]); const s = R.banner && R.banner.sub; R.banner = null; return s; });
+  check(sub === 'Time bonus +75  ·  Perfect +50', 'perfect-clear banner: "Time bonus +75 · Perfect +50" (not +125)', '"' + sub + '"');
+  errCheck(p, 'shield');
+  await p.context().close();
 };
 
 T.pause = async () => {
@@ -492,6 +626,7 @@ T.settings = async () => {
   await ev(p, () => localStorage.clear());
   await gotoGame(p, '?mute=1&seed=7');
   check(await ev(p, () => SSN.Audio.muted && !SSN.Game.settings.muted), '?mute=1 mutes without touching settings');
+  check(await ev(p, () => localStorage.getItem('ssn:settings') === null), '?mute=1 alone writes nothing to storage');
   await p.click('#btnSettings'); await p.click('#setDifficulty button[data-v=normal]'); await sleep(100);
   const ls1 = await ev(p, () => JSON.parse(localStorage.getItem('ssn:settings') || '{}'));
   check(ls1.muted !== true, '?mute=1 is not written when another setting is saved', JSON.stringify(ls1));
@@ -516,7 +651,9 @@ T.settings = async () => {
     await p.waitForFunction(() => SSN.debug.mode === 'over', null, { timeout: 8000 });
   }
   let ls = await ev(p, () => __T.ls());
-  check(ls['ssn:best_easy'] === '10' && ls['ssn:best_normal'] === '30', 'best saved per difficulty', 'easy=' + ls['ssn:best_easy'] + ' normal=' + ls['ssn:best_normal']);
+  check(ls['ssn:best_easy'] === '10' && ls['ssn:best_normal'] === '20', 'best saved per difficulty (1 match = 10, 2 matches = 20)', 'easy=' + ls['ssn:best_easy'] + ' normal=' + ls['ssn:best_normal']);
+  const foreign = Object.keys(ls).filter(k => !k.startsWith('ssn:'));
+  check(foreign.length === 0, 'every storage key uses the ssn: prefix', foreign.join(','));
   await gotoGame(p, '?mute=1&seed=7');
   await p.click('#btnSettings'); await p.click('#setDifficulty button[data-v=easy]'); await p.keyboard.press('Escape'); await sleep(200);
   check(await ev(p, () => document.getElementById('bestTitle').textContent) === '10', 'title shows the best for the chosen difficulty');
@@ -651,7 +788,7 @@ T.custom = async () => {
   const img = await makeImages(p);
   await p.click('#btnCustomize'); await sleep(200);
   const slots = await ev(p, () => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent));
-  check(slots.length === 3, 'three picture slots', slots.join(', '));
+  check(slots.length === 3 && /Sora/.test(slots[0]) && /egg/i.test(slots[1]), 'three picture slots (Sora, an egg pair, the wall)', slots.join(', '));
   // non-image
   await pick(p, 1, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await sleep(300);
@@ -730,11 +867,13 @@ T.custom = async () => {
 const SIZES = [
   { n: 'desktop 1920×1080', vp: [1920, 1080], dpr: 1 },
   { n: 'laptop 1280×720', vp: [1280, 720], dpr: 1 },
-  { n: 'iPhone SE landscape', vp: [667, 375], dpr: 2, touch: true },
-  { n: 'iPhone SE portrait', vp: [375, 667], dpr: 2, touch: true },
-  { n: 'iPhone 14 landscape', vp: [844, 390], dpr: 3, touch: true },
-  { n: 'iPad landscape', vp: [1024, 768], dpr: 2, touch: true },
-  { n: 'iPad portrait', vp: [768, 1024], dpr: 2, touch: true }
+  { n: 'iPhone SE landscape', vp: [667, 375], dpr: 2, touch: true, insets: [0, 0, 0, 0] },
+  { n: 'iPhone 14 landscape', vp: [844, 390], dpr: 3, touch: true, insets: [0, 47, 21, 47] },
+  { n: 'iPhone 14 portrait', vp: [390, 844], dpr: 3, touch: true, insets: [47, 0, 34, 0] },
+  { n: 'iPad landscape', vp: [1024, 768], dpr: 2, touch: true, insets: [24, 0, 20, 0] },
+  { n: 'iPad portrait', vp: [768, 1024], dpr: 2, touch: true, insets: [24, 0, 20, 0] },
+  { n: 'iPad Pro landscape', vp: [1366, 1024], dpr: 2, touch: true, insets: [24, 0, 20, 0] },
+  { n: 'iPad Pro portrait', vp: [1024, 1366], dpr: 2, touch: true, insets: [24, 0, 20, 0] }
 ];
 T.layout = async () => {
   for (const S of SIZES) {
@@ -782,7 +921,7 @@ T.layout = async () => {
         // canvas HUD rects (logical → css), mirror of Renderer._hud
         const R = SSN.Game.renderer, sf = R.safe || { l: 0, t: 0 }, top = Math.max(-R.oy + sf.t, Math.min(0, -86)) + 10, left = Math.max(16, -R.ox + 16 + sf.l);
         const box = (x, y, w, h) => { const a = __T.pt(x, y), b = __T.pt(x + w, y + h); return { l: a.x, t: a.y, r: b.x, b: b.y }; };
-        const canvasHud = { score: box(left, top, 168, 44), gauge: box(224, top, 380, 44), combo: box(620, top + 4, 158, 40) };
+        const canvasHud = { score: box(left, top, 168, 44), gauge: box(224, top, 380, 44), shield: box(620, top + 4, 158, 40) };
         return { cards, hud, hits, canvasHud, cardMin: Math.min(...cards.map(c => Math.min(c.r - c.l, c.b - c.t))) };
       });
       const off = L.cards.filter(c => !inView({ l: c.l, t: c.t, r: c.r, b: c.b }));
@@ -797,11 +936,30 @@ T.layout = async () => {
       const clear = Math.min(...L.hud.map(h => Math.min(...L.cards.map(c => circ(h, c)))));
       if (clear < 6) console.log('INFO ' + S.n + ' L' + lv + ' HUD button ↔ card clearance only ' + clear.toFixed(1) + ' px');
       const hudHud = L.hud.filter(h => Object.values(L.canvasHud).some(c => ov(h, c)));
-      check(hudHud.length === 0, 'L' + lv + ' HUD buttons do not overlap score/gauge/combo', hudHud.map(h => h.id).join(',') + ' ' + JSON.stringify(L.hud.map(h => [h.l | 0, h.t | 0, h.r | 0, h.b | 0])) + ' combo=' + JSON.stringify(Object.values(L.canvasHud.combo).map(v => v | 0)));
+      check(hudHud.length === 0, 'L' + lv + ' HUD buttons do not overlap score/gauge/shield meter', hudHud.map(h => h.id).join(',') + ' ' + JSON.stringify(L.hud.map(h => [h.l | 0, h.t | 0, h.r | 0, h.b | 0])) + ' shield=' + JSON.stringify(Object.values(L.canvasHud.shield).map(v => v | 0)));
+      const chOff = Object.entries(L.canvasHud).filter(([, r]) => !inView(r));
+      check(chOff.length === 0, 'L' + lv + ' canvas HUD (score, sun-clock, shield meter) on screen', chOff.map(([k]) => k).join(','));
       const hudOn = L.hud.every(h => inView(h));
       check(hudOn, 'L' + lv + ' HUD buttons on screen');
       if (S.touch) check(L.cardMin >= 28, 'L' + lv + ' smallest card ≥ 28 css px for a child\'s finger', L.cardMin.toFixed(1) + ' px');
       if (lv === 3) await p.screenshot({ path: path.join(OUT, 'layout_' + S.vp.join('x') + '_winter.png') });
+    }
+    // simulated safe-area insets (Chromium has no notch: feed the probe that Renderer reads, as iOS would via env())
+    if (S.insets && S.insets.some(v => v > 0)) {
+      const [it, ir, ib, il] = S.insets;
+      await ev(p, ins => { const st = document.createElement('style'); st.id = '__ins'; st.textContent = '#safeProbe{padding:' + ins.map(v => v + 'px').join(' ') + ' !important}'; document.head.appendChild(st); SSN.Game.relayout(); }, S.insets);
+      await sleep(200);
+      const H2 = await ev(p, () => {
+        const R = SSN.Game.renderer, sf = R.safe, top = Math.max(-R.oy + sf.t, Math.min(0, -86)) + 10, left = Math.max(16, -R.ox + 16 + sf.l);
+        const box = (x, y, w, h) => { const a = __T.pt(x, y), b = __T.pt(x + w, y + h); return { l: a.x, t: a.y, r: b.x, b: b.y }; };
+        return { score: box(left, top, 168, 44), gauge: box(224, top, 380, 44), shield: box(620, top + 4, 158, 40) };
+      });
+      const bad = Object.entries(H2).filter(([, r]) => r.l < il - 0.5 || r.t < it - 0.5 || r.r > W - ir + 0.5);
+      check(bad.length === 0, 'canvas HUD inside simulated safe area ' + JSON.stringify(S.insets), bad.map(([k, r]) => k + JSON.stringify([r.l | 0, r.t | 0, r.r | 0])).join(' '));
+      const cardsIn = await ev(p, ([il, ir]) => __T.cards().every(c => c.l >= il - 0.5 && c.r <= window.innerWidth - ir + 0.5), [il, ir]);
+      check(cardsIn, 'cards inside simulated left/right safe area');
+      await p.screenshot({ path: path.join(OUT, 'layout_' + S.vp.join('x') + '_insets.png') });
+      await ev(p, () => { document.getElementById('__ins').remove(); SSN.Game.relayout(); });
     }
     // real tap on the last card works
     const lastI = await ev(p, () => SSN.debug.world.cards.length - 1);
@@ -830,12 +988,14 @@ T.long = async () => {
   const samples = [];
   const t0 = Date.now();
   let maxP = 0, maxFx = 0, maxLevel = 0, mem0 = null, mem1 = null;
+  let maxShields = 0, badBubble = false;
   const memNow = () => ev(p, () => performance.memory ? performance.memory.usedJSHeapSize : null);
   await sleep(2000);
   mem0 = await memNow();
   while (Date.now() - t0 < LONG_S * 1000) {
     await sleep(2000);
-    const s = await ev(p, () => { const s = SSN.debug.getState(); return { level: s.level, particles: s.particles, fx: s.fx, games: SSN.debug.stats.games, errs: SSN.debug.stats.errors.length, mode: s.mode, flyers: s.flyers.length }; });
+    const s = await ev(p, () => { const s = SSN.debug.getState(); return { level: s.level, particles: s.particles, fx: s.fx, games: SSN.debug.stats.games, errs: SSN.debug.stats.errors.length, mode: s.mode, flyers: s.flyers.length, shields: s.stats.shields, blocks: s.stats.blocks, sc: s.shieldScale, wob: s.shieldWob }; });
+    maxShields = Math.max(maxShields, s.shields); badBubble = badBubble || !(s.sc >= 0 && s.sc <= 1.2) || Math.abs(s.wob) > 8.001;
     samples.push(s);
     maxP = Math.max(maxP, s.particles); maxFx = Math.max(maxFx, s.fx); maxLevel = Math.max(maxLevel, s.level);
   }
@@ -845,6 +1005,8 @@ T.long = async () => {
   errCheck(p, 'long bot run');
   check(maxLevel >= 2 || fin.st.levels.some(l => l >= 2), 'long bot run: levels progress', 'max level=' + Math.max(maxLevel, ...fin.st.levels, 0) + ' games=' + fin.st.games + ' levels=' + JSON.stringify(fin.st.levels.slice(0, 10)));
   check(maxP <= 260, 'particles bounded (≤ 260)', 'max=' + maxP);
+  check(maxShields >= 1, 'long bot run: the bot earns shield bubbles', 'max shields in one game=' + maxShields);
+  check(!badBubble, 'bubble scale/wobble stay in range (0…1.2, |wob| ≤ 8 px)');
   check(maxFx < 200, 'juice fx bounded', 'max=' + maxFx);
   check(fin.cache < 400, 'sprite cache stays small (< 400 rasterized sprites)', 'size=' + fin.cache + ' bg=' + fin.bg + ' top=' + JSON.stringify(fin.top));
   if (mem0 != null && mem1 != null) check(mem1 < mem0 * 2.5 + 20e6, 'no memory blow-up', (mem0 / 1e6).toFixed(1) + ' → ' + (mem1 / 1e6).toFixed(1) + ' MB');
@@ -875,7 +1037,7 @@ T.long = async () => {
 server.listen(0, '127.0.0.1', async () => {
   base = 'http://127.0.0.1:' + server.address().port + '/';
   browser = await chromium.launch();
-  const order = ['boot', 'input', 'rules', 'pause', 'settings', 'focus', 'custom', 'layout', 'long'];
+  const order = ['boot', 'input', 'rules', 'shield', 'pause', 'settings', 'focus', 'custom', 'layout', 'long'];
   for (const name of order) {
     if (ONLY && !ONLY.includes(name)) continue;
     console.log('\n=== ' + name + ' ===');

@@ -1,4 +1,4 @@
-module sorasgemfactory
+module sorasskynest
 
 go 1.22
 
