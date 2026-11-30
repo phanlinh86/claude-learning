@@ -1,13 +1,13 @@
-/* Sasa's Snow Dig — mobile-first shell (iPhone / iPad Safari, portrait + landscape). Arctic palette: icy blue rims,
- * slate ink, snow-white panels (answer colours stay for the finds only). */
+/* Sasa's Oasis Dig — mobile-first shell (iPhone / iPad Safari, portrait + landscape). Desert palette: warm sand rims,
+ * cocoa ink, cream panels, oasis-teal accents (answer colours stay for the finds only). */
 :root {
-  --ink: #2f4560;
-  --cream: #fbfdff;
+  --ink: #4a3424;
+  --cream: #fffaf0;
   --green: #45b864; --green-d: #2a8343;
   --orange: #ff9a2e; --orange-d: #c4650c;
   --blue: #3c8de8; --blue-d: #1f5ba8;
-  --sky: #7CC7EE;
-  --rim: #A9C6DE; --rim-d: #6F93B4; --deep: #2D5C8A; --foam: #F2F8FD;
+  --sky: #A9DCEB;
+  --rim: #E2C48C; --rim-d: #B08A52; --deep: #8A5A33; --foam: #FFF8EA;
   --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px);
   --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
   --u: min(1vw, 1vh);            /* 1 % of the short side */
@@ -33,7 +33,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
   padding: calc(var(--sa-t) + 12px) calc(var(--sa-r) + 12px) calc(var(--sa-b) + 12px) calc(var(--sa-l) + 12px); z-index: 10; }
 .screen.dim { background: rgba(60, 40, 20, .4); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .panel { background: var(--cream); border-radius: 28px; padding: 22px 24px; max-width: min(640px, 100%); width: 100%;
-  max-height: 100%; box-shadow: 0 8px 0 rgba(40, 60, 110, .22), 0 18px 40px rgba(0, 0, 0, .22);
+  max-height: 100%; box-shadow: 0 8px 0 rgba(110, 70, 30, .22), 0 18px 40px rgba(0, 0, 0, .22);
   border: 4px solid var(--rim); text-align: center; animation: pop .32s cubic-bezier(.3, 1.6, .5, 1); }
 .panel h2 { margin: 0 0 14px; font-size: clamp(26px, 5.2 * var(--u), 40px); font-weight: 800; letter-spacing: .5px; }
 .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
@@ -83,7 +83,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .chip.on { background: var(--blue); color: #fff; box-shadow: 0 3px 0 var(--blue-d); }
 
 .gear-btn { position: relative; width: 60px; height: 60px; border-radius: 50%; background: rgba(255, 255, 255, .7); display: grid; place-items: center; }
-.gear-btn .gear { width: 30px; fill: #4e6e8e; }
+.gear-btn .gear { width: 30px; fill: #7a5a3a; }
 .gear-btn .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .gear-btn .ring circle { fill: none; stroke: var(--orange); stroke-width: 5; stroke-linecap: round;
   stroke-dasharray: 132; stroke-dashoffset: calc(132 * (1 - var(--p, 0))); }
@@ -121,18 +121,18 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .hud-stars.bump { animation: bump .45s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes bump { 40% { transform: scale(1.28); } }
 .hud-dots { display: flex; gap: 5px; background: rgba(255, 255, 255, .6); padding: 8px 10px; border-radius: 99px; }
-.hud-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(20, 70, 90, .22); }
+.hud-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(90, 60, 30, .22); }
 .hud-dots i.done { background: #ffc531; box-shadow: 0 0 0 2px #fff inset; }
 .hud-dots i.now { background: #fff; box-shadow: 0 0 0 3px #ffc531 inset; }
 .icon-btn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, .85); display: grid; place-items: center;
   box-shadow: 0 3px 0 rgba(0, 0, 0, .12); }
-.icon-btn svg { width: 26px; fill: #3d5a7a; }
+.icon-btn svg { width: 26px; fill: #7a5a3a; }
 
 /* ---------- speech bubble ---------- */
 .bubble { position: absolute; z-index: 4; display: flex; align-items: center; background: #fff; border-radius: 26px;
-  padding: 10px 20px; border: 3px solid var(--rim); box-shadow: 0 5px 0 rgba(10, 50, 70, .16);
+  padding: 10px 20px; border: 3px solid var(--rim); box-shadow: 0 5px 0 rgba(90, 55, 20, .16);
   font-weight: 800; line-height: 1.15; color: var(--ink); transform-origin: 0 60%; cursor: pointer; }
-/* a little tail down-left, towards Sasa on the snow */
+/* a little tail down-left, towards Sasa on the sand */
 .bubble::before { content: ""; position: absolute; left: 38px; bottom: -21px; border: 11px solid transparent; border-top: 18px solid var(--rim); border-bottom: 0; }
 .bubble::after { content: ""; position: absolute; left: 41px; bottom: -15px; border: 8px solid transparent; border-top: 14px solid #fff; border-bottom: 0; }
 .bubble.say { animation: say .35s cubic-bezier(.3, 1.6, .5, 1); }
@@ -143,12 +143,12 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .talk-q { font-size: clamp(20px, 3.4 * var(--u), 28px); font-weight: 800; margin: 4px 0 14px; }
 .talk-choices { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .talk-choices button { min-width: 108px; min-height: 96px; padding: 8px 14px; border-radius: 22px; background: #fff;
-  border: 4px solid var(--rim); box-shadow: 0 6px 0 rgba(10, 60, 80, .2); font-size: 34px; font-weight: 900;
+  border: 4px solid var(--rim); box-shadow: 0 6px 0 rgba(90, 55, 20, .2); font-size: 34px; font-weight: 900;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .talk-choices button small { font-size: 16px; font-weight: 800; }
 .talk-choices button canvas { width: 88px; height: 88px; }
 .talk-choices button.right { border-color: var(--green); background: #e5f8e9; animation: bump .5s; }
-.talk-choices button.glow { border-color: #ffc531; box-shadow: 0 0 0 6px rgba(255,197,49,.45), 0 6px 0 rgba(40,60,110,.2); animation: breathe 1s ease-in-out infinite; }
+.talk-choices button.glow { border-color: #ffc531; box-shadow: 0 0 0 6px rgba(255,197,49,.45), 0 6px 0 rgba(110,70,30,.2); animation: breathe 1s ease-in-out infinite; }
 .talk-choices button.wrongpick { opacity: .45; }
 .talk-choices button:active { transform: translateY(4px); }
 .mic-btn { margin-top: 16px; display: inline-flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 22px; border-radius: 99px;
@@ -165,11 +165,11 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 }
 @media (orientation: portrait) {
   #scrDone { padding-bottom: calc(var(--sa-b) + 2vh); }
-  /* portrait title: logo + ▶ at the top, Sasa and the snow drifts below */
+  /* portrait title: logo + ▶ at the top, Sasa and the sand dunes below */
   .title-wrap { justify-content: flex-start; padding-top: 4vh; padding-bottom: 0; gap: 6px; }
   .btn-play { width: clamp(110px, 22 * var(--u), 170px); }
 }
-.done-panel { background: rgba(250, 254, 253, .94); max-width: 560px; }
+.done-panel { background: rgba(255, 250, 238, .95); max-width: 560px; }
 .done-sub { margin: -6px 0 10px; font-size: 18px; font-weight: 800; color: var(--deep); }
 .done-stars { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 56px; font-weight: 900; margin: 0 0 14px; }
 .done-stars img { width: 72px; }
@@ -232,7 +232,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
   .toggle { min-height: 40px; }
 }
 
-/* the HUD keeps a visible edge over pale skies and snow */
+/* the HUD keeps a visible edge over pale skies and sand */
 .hud-stars, .hud-dots, #hud .icon-btn { border: 3px solid var(--rim); }
 
 /* ---------- QA round 1 fixes ---------- */

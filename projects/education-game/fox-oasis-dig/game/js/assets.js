@@ -1,17 +1,17 @@
-/* FO.Assets (Sasa's Snow Dig) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
+/* FO.Assets (Sasa's Oasis Dig) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
  * sprite(name, px) returns a canvas whose longest side is ≥ px device pixels (rounded up to a size
  * bucket, so a handful of bitmaps serve every zoom level). exact(name, w, h) = one exact-size raster (tiled env layers). */
 (function (FO) {
   'use strict';
   const D = 'assets/default/';
   const files = {};
-  ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'point', 'dig', 'slide', 'full_wave'].forEach(f => { files['sasa_' + f] = D + 'characters/sasa_' + f + '.svg'; });
+  ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'point', 'dig', 'jump', 'dive', 'full_wave'].forEach(f => { files['sasa_' + f] = D + 'characters/sasa_' + f + '.svg'; });
   ['meerkat', 'meerkat_happy', 'dove', 'dove_flap'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
   ['spring', 'summer', 'autumn', 'winter'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
   ['sun', 'moon', 'cloud_a', 'cloud_b'].forEach(f => { files[f] = D + 'env/' + f + '.svg'; });
   // particles (Weather sprite names); the weather's 'star' sprite is stored as 'pstar' (the HUD star is 'star')
-  ['sand', 'dust', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'snow', 'petal', 'fluff', 'mote', 'confetti_a', 'confetti_b', 'dot', 'feather']
+  ['sand', 'dust', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'snow', 'petal', 'fluff', 'mote', 'confetti_a', 'confetti_b', 'dot', 'feather', 'drop']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 
   function loadImage(src) {

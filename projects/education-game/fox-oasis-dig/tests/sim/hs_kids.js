@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sasa's Snow Dig — extended HIGH-SPEED playtest (report-only; never edits game/js). Adds to hs_playtest.js:
+// Sasa's Oasis Dig — extended HIGH-SPEED playtest (report-only; never edits game/js). Adds to hs_playtest.js:
 //   * more child models: slowOnce (a slow 3-year-old who taps ONCE and waits for the shovel), high (taps the peeking thing's
 //     top or above the mound), sandOnly (only ever taps empty sand), shelfBun (taps the shelf / Bun a lot), + lib's typical,
 //     slow3, tapper, spammer, perfect, bot0.5 / bot0.8 / bot1;
@@ -46,7 +46,7 @@ if (TOP) {
     for (const m of this.mounds) {
       if (m.pop < 0.3) continue;
       const c = this._hitC(m), d = hyp(x - c.x, y - c.y); let hit = d <= c.r;
-      if (!hit && m.state !== 'empty') { const bw = (cfg.thingW[m.thing.kind] || 0.8) * m.size / 2 + 8, top = m.thingY - m.size - pad; hit = x >= m.x - bw && x <= m.x + bw && y >= top && y <= m.y; }
+      if (!hit && m.hasThing) { const bw = (cfg.thingW[m.thing.kind] || 0.8) * m.size / 2 + 8, top = m.thingY - m.size - pad; hit = x >= m.x - bw && x <= m.x + bw && y >= top && y <= m.y; }
       if (hit && d < bd) { bd = d; best = m; }
     }
     return best;
@@ -67,7 +67,7 @@ if (/noRepeat/.test(PATCH)) {
 function slowOnceProfile() {
   return Object.assign(L.slowProfile(), { pMore: 0, think: [3, 7], between: [2, 4], pDistract: 0.12 });
 }
-/** "Taps high": aims at the peeking thing's top or above the mound (children tap what they SEE: the egg tip). */
+/** "Taps high": aims at the peeking thing's top or above the dune (children tap what they SEE: the bucket rim). */
 class HighKid extends L.Kid {
   jit(pt) {
     const w = this.w, r = this.r;
@@ -201,7 +201,7 @@ class SpeechSim {
   onEvent(e) {
     const w = this.w, lang = this.lang, now = this.t;
     switch (e.type) {
-      case 'level': this.say(this.T('ui.chapter', { n: e.level + 1 }) + '. ' + this.T('topic.' + e.topic), { interrupt: true }, 'level'); this.say(this.T('weather.' + (e.weather % 4)), {}, 'weather'); this.scoopSaid = 0; break;
+      case 'level': this.fountainSaid = 0; this.say(this.T('ui.chapter', { n: e.level + 1 }) + '. ' + this.T('topic.' + e.topic), { interrupt: true }, 'level'); this.say(this.T('weather.' + (e.weather % 4)), {}, 'weather'); this.scoopSaid = 0; break;
       case 'round': this.idleSaid = 0; this.lastAsk = null; this.lastPromptText = ''; break;
       case 'ask': {
         this.lastAsk = e; this.idleSaid = 0;
@@ -223,7 +223,9 @@ class SpeechSim {
           } else this.say(txt, { interrupt: true }, 'found');
         }
         break;
-      case 'twirl': if (I.sayTwirl && (now - this.lastFoundAt > 1.8 || !this.cur)) this.say(I.sayTwirl(lang, e), {}, 'twirl'); break;
+      case 'fountain': if (!this.fountainSaid && !this.cur && !this.q.length && this.rng.next() < 0.25) { this.fountainSaid = 1; this.say(this.T('fountain'), {}, 'fountain'); } break;   // rarely (main.js: once in a while, when quiet)
+      case 'slide': if (!this.cur && this.rng.next() < 0.5) this.say(this.T('slide'), {}, 'slide'); break;   // the pounce take-off: "Pounce!"
+      case 'tapDemo': this.say(this.T('rub'), { priority: true }, 'tapDemo'); break;   // the tap hint while the ghost hand taps
       case 'stepDone': { const s = w.cur && w.cur.steps && w.cur.steps[e.step]; if (s && s.mode === 'count') this.say(I.sayCountDone(lang, s.need), {}, 'countDone'); break; }
       case 'wrong': if (now - this.lastWrongSay > 1.5) { this.lastWrongSay = now; { let wt = I.sayWrong(lang, this.ev2(e)) || this.T('hint'); if (SPC.wrongShortAge && this.w.age <= SPC.wrongShortAge) { const m1 = wt.search(/[.!?](\s|$)/); if (m1 > 0) wt = wt.slice(0, m1 + 1); } this.say(wt, { interrupt: this.canInterrupt() }, 'wrong'); } } break;
       case 'already': if (now - this.lastSoftSay > 3 && this.canInterrupt()) { this.lastSoftSay = now; this.say(this.T('already'), {}, 'already'); } break;

@@ -1,38 +1,40 @@
 #!/usr/bin/env python3
-"""Character art generator for Sasa's Snow Dig (character artist A). 100 % original vector art.
+"""Character art generator for Sasa's Oasis Dig (character artist A). 100 % original vector art.
 
 Writes (relative to game/assets/default/):
-  characters/sasa_{idle,blink,talk,happy,cheer,think,oops,wave,point,dig}.svg + sasa_full_wave.svg
-        0 0 300 300, FEET ANCHOR (150,292). Sasa = a chubby round polar-bear cub in a warm brown knitted scarf, 3/4
-        view facing RIGHT, eyes on the viewer. Body, belly, feet, tail and scarf are identical in every frame; only the
-        eyes, mouth, brows, arms and (think / oops) a small head tilt change.
-  characters/sasa_slide.svg                  0 0 300 300, belly-slide to the right, bottom anchor (150,292)
-  characters/meerkat.svg, meerkat_happy.svg        0 0 160 140, bottom anchor (80,136): harp-meerkat pup in an ice breathing hole
-  characters/dove.svg, dove_flap.svg         0 0 200 140, centre anchor (100,70), facing right (wings up / down)
-  icon.svg                                   0 0 512 512, full bleed, opaque
-  docs/art/sasa_hand.json                    per frame: near paw centre / tip, head top, eye (viewBox px)
+  characters/sasa_{idle,blink,talk,happy,cheer,think,oops,wave,point,dig,full_wave}.svg
+        0 0 300 300, FEET ANCHOR (150,292). Sasa = a chubby baby fennec fox with huge upright ears and a straw sun hat,
+        3/4 view facing RIGHT, eyes on the viewer. Body, chest, feet and tail are identical in every frame; only the
+        eyes, mouth, arms, ears (small tilt) and (think / oops) a small head tilt change.
+  characters/sasa_jump.svg   0 0 300 300, the pounce leap to the right; body centre ~ (150,170)
+  characters/sasa_dive.svg   0 0 300 300, head-first in the sand: hind half + tail up, sand ring, bottom anchor (150,292)
+  characters/meerkat.svg, meerkat_happy.svg   0 0 160 140, bottom anchor (80,136): a meerkat standing up in a burrow
+  characters/dove.svg, dove_flap.svg          0 0 200 140, centre anchor (100,70), facing right (wings up / down)
+  icon.svg                                    0 0 512 512, full bleed, opaque
 
 Usage: python3 tools/art_sasa.py [outDir]
 Style (docs/DESIGN.md section 3): flat cartoon, ~4 px outline (at 256) in a darker tone (never black), one-step cel
 shade (lower right) + one soft highlight (upper left); no <text>/fonts/scripts/external refs; one light blur in the
 icon only. Deterministic: re-running gives byte-identical files.
 """
-import json
 import math
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'game', 'assets', 'default')
-HAND_JSON = os.path.join(ROOT, 'docs', 'art', 'sasa_hand.json')
 LW = 4.6  # outline width at viewBox 300 (= 4 px at 256)
 
-N = {  # Sasa palette (DESIGN.md section 3)
-    'fur': '#FBF5E8', 'furSh': '#E2D7C1', 'furLine': '#9A8C74', 'muzzle': '#FFFDF7',
-    'dark': '#2E2A33', 'blush': '#F3BFB2', 'mouth': '#7A3A36', 'tongue': '#EE8F86', 'pad': '#5B4F4C',
-    'scarf': '#A8714A', 'scarfDk': '#7A4E30', 'scarfLt': '#C99670', 'brow': '#B3A388',
+C = {  # Sasa palette (DESIGN.md section 3) — never an answer colour
+    'fur': '#E7C394', 'furSh': '#CFA474', 'line': '#8A633F', 'cream': '#FFF4E2', 'creamSh': '#EEDCC0',
+    'earIn': '#F2C6B4', 'blush': '#F3BFB2', 'paw': '#D7AE7E', 'tip': '#6B4A33', 'tipLn': '#4E3524',
+    'dark': '#3A2A24', 'mouth': '#7A3A36', 'tongue': '#EE8F86', 'pad': '#8A5E48',
+    'hat': '#E8D5A3', 'hatDk': '#B59B62', 'hatLn': '#8E7444', 'band': '#8E5B3A', 'bandDk': '#6A4128',
 }
-SNOW = {'fill': '#F4F8FC', 'sh': '#CFDDEA', 'line': '#8FA9BF', 'hi': '#FFFFFF'}
+SAND = {'fill': '#F0DCAE', 'sh': '#D9BD86', 'line': '#A88752', 'hi': '#FBEED0', 'rip': '#E2C892',
+        'hole': '#C29A64', 'holeDk': '#8E6B42'}
+SHELL = {'fill': '#F6DCC4', 'rid': '#D9AE8C', 'line': '#9A6E4E'}
+WATER = {'lt': '#8FD6DF', 'mid': '#55B3C4', 'deep': '#2F8095', 'foam': '#F4FCFD'}
 
 
 # ------------------------------------------------------------------ tiny SVG helpers
@@ -85,7 +87,7 @@ def rot(x, y, ang, cx=0, cy=0):
 
 
 def ptsd(pts, close=True):
-    """Smooth path through points (Catmull-Rom → cubic Bézier)."""
+    """Smooth path through points (Catmull-Rom -> cubic Bezier)."""
     n = len(pts)
     d = f'M{f(pts[0][0])},{f(pts[0][1])}'
     rng = range(n) if close else range(n - 1)
@@ -99,10 +101,16 @@ def ptsd(pts, close=True):
     return d + (' Z' if close else '')
 
 
+def sparkle(x, y, s, col='#FFE7A0'):
+    return path(f'M{f(x)},{f(y - s)} Q{f(x + s * .16)},{f(y - s * .16)} {f(x + s)},{f(y)} Q{f(x + s * .16)},{f(y + s * .16)} '
+                f'{f(x)},{f(y + s)} Q{f(x - s * .16)},{f(y + s * .16)} {f(x - s)},{f(y)} Q{f(x - s * .16)},{f(y - s * .16)} '
+                f'{f(x)},{f(y - s)} Z', f'fill="{col}"')
+
+
 class Doc:
     """Collects <defs> with unique ids (the prefix keeps ids unique when drawings share one file)."""
 
-    def __init__(self, prefix='n'):
+    def __init__(self, prefix='s'):
         self.prefix, self.defs, self.n = prefix, [], 0
 
     def uid(self, k='g'):
@@ -132,141 +140,217 @@ def hi_ell(cx, cy, rx, ry, ang=-30, op=.6):
     return ell(cx, cy, rx, ry, f'fill="#FFFFFF" opacity="{op}" transform="rotate({ang} {f(cx)} {f(cy)})"')
 
 
-# ======================================================================= SASA
-HEAD = (154, 120, 72, 63)          # x 82-226, y 57-183
-NECK = (156, 182)                  # head tilt pivot
-EAR_N = (104, 72, 19)              # near ear (viewer's left)
-EAR_F = (190, 62, 16)              # far ear
-EYE_N = (146, 114)                 # near eye centre
-EYE_F = (186, 108)                 # far eye centre
-MUZ = (204, 141, 31, 24)           # muzzle ellipse (pokes out right of the head = the short snout)
-NOSE = (223, 127)
-SH_N = (192, 208)                  # near (front, viewer's right) shoulder
-SH_F = (110, 208)                  # far (back, viewer's left) shoulder
-
-BODY_PTS = [(112, 180), (96, 204), (88, 236), (94, 268), (118, 287), (150, 290), (184, 287), (206, 268),
-            (212, 236), (204, 204), (190, 182), (150, 172)]
+def fur(doc, d, dx=-6, dy=-6, w=LW, hi=None, extra=''):
+    return doc.shaded(f'<path d="{d}" {{a}}/>', C['fur'], C['furSh'], C['line'], dx=dx, dy=dy, w=w, hi=hi, extra=extra)
 
 
-def ear(doc, cx, cy, r):
-    o = doc.shaded(f'<circle cx="{cx}" cy="{cy}" r="{r}" {{a}}/>', N['fur'], N['furSh'], N['furLine'], dx=-4, dy=-4)
-    o += circ(cx + 1, cy + 2, r * 0.52, f'fill="{N["blush"]}"')
+# ------------------------------------------------------------------ fluffy tail (spine + widths)
+def tube(spine, widths, tip_round=True):
+    """Closed outline around a spine (list of points) with half-widths; rounded end."""
+    left, right = [], []
+    n = len(spine)
+    for i, (x, y) in enumerate(spine):
+        a = spine[max(i - 1, 0)]
+        b = spine[min(i + 1, n - 1)]
+        tx, ty = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(tx, ty) or 1
+        nx, ny = -ty / L, tx / L
+        w = widths[i]
+        left.append((x + nx * w, y + ny * w))
+        right.append((x - nx * w, y - ny * w))
+    # rounded tip point beyond the last spine point
+    ex, ey = spine[-1]
+    px, py = spine[-2]
+    L = math.hypot(ex - px, ey - py) or 1
+    tip = (ex + (ex - px) / L * widths[-1] * .9, ey + (ey - py) / L * widths[-1] * .9)
+    return ptsd(left + [tip] + right[::-1])
+
+
+def tail(doc, spine, widths, tipk=0.34):
+    """Big fluffy fox tail with a dark-brown tip (the last ~tipk of its length)."""
+    d = tube(spine, widths)
+    ex, ey = spine[-1]
+    px, py = spine[-2]
+    L = math.hypot(ex - px, ey - py) or 1
+    # dark tip: a big circle centred past the end catches only the end of the tail
+    r = max(widths) * 1.6 * tipk / .34
+    # direction of the tail end
+    ux, uy = (ex - px) / L, (ey - py) / L
+    tipc = ell(ex + ux * r * .62, ey + uy * r * .62, r, r, f'fill="{C["tip"]}"')
+    fluff = ''.join(path(f'M{f(x - 6)},{f(y - 2)} Q{f(x)},{f(y + 3)} {f(x + 6)},{f(y - 1)}', st(C['furSh'], 2.4) + ' opacity=".7"')
+                    for (x, y) in spine[1:-2])
+    return doc.shaded(f'<path d="{d}" {{a}}/>', C['fur'], C['furSh'], C['line'], dx=-5, dy=-6, extra=fluff + tipc,
+                      hi=None) + path(d, st(C['line'], LW))
+
+
+# ======================================================================= SASA (standing frames)
+HC = (150, 142)                    # head centre
+NECK = (152, 192)                  # head tilt pivot
+EYE_N = (140, 142)                 # near eye
+EYE_F = (183, 138)                 # far eye
+MUZ = (204, 162, 26, 18)
+NOSE = (226, 155)
+SH_N = (188, 210)
+SH_F = (114, 210)
+EAR_N = ((96, 128), (142, 98), (64, 14))    # base a, base b, tip
+EAR_F = ((156, 96), (204, 124), (228, 20))
+HEAD_PTS = [(92, 140), (100, 108), (124, 92), (152, 88), (182, 92), (204, 108), (212, 134), (210, 162), (200, 182),
+            (178, 194), (150, 197), (124, 193), (106, 186), (94, 176), (88, 160)]
+
+
+def ear(doc, a, b, tip, ang=0):
+    pv = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    mx, my = pv
+    # outer ear: slightly bulging sides, rounded tip
+    tx, ty = tip
+    d = (f'M{f(a[0])},{f(a[1])} C{f(a[0] - 6)},{f(a[1] - 40)} {f(tx - 10)},{f(ty + 26)} {f(tx - 2)},{f(ty + 3)} '
+         f'Q{f(tx + 2)},{f(ty - 3)} {f(tx + 6)},{f(ty + 4)} C{f(tx + 16)},{f(ty + 34)} {f(b[0] + 10)},{f(b[1] - 30)} '
+         f'{f(b[0])},{f(b[1])} Z')
+    # inner ear: towards the centre line
+    k = .74
+    ia = (mx + (a[0] - mx) * .62, my + (a[1] - my) * .62 - 4)
+    ib = (mx + (b[0] - mx) * .62, my + (b[1] - my) * .62 - 4)
+    it = (mx + (tx - mx) * .82, my + (ty - my) * .82)
+    di = (f'M{f(ia[0])},{f(ia[1])} C{f(ia[0] - 2)},{f(ia[1] - 34)} {f(it[0] - 8)},{f(it[1] + 22)} {f(it[0])},{f(it[1])} '
+          f'C{f(it[0] + 8)},{f(it[1] + 26)} {f(ib[0] + 6)},{f(ib[1] - 30)} {f(ib[0])},{f(ib[1])} Z')
+    blush = path(f'M{f(mx)},{f(my - 6)} Q{f((mx + it[0]) / 2 - 2)},{f((my + it[1]) / 2)} {f(it[0])},{f(it[1] + 14)}',
+                 st(C['earIn'], 9) + ' opacity=".9"')
+    o = fur(doc, d, dx=-4, dy=-3)
+    o += path(di, f'fill="{C["cream"]}"') + blush
+    # fur tufts at the inner ear base
+    o += path(f'M{f(ia[0] + 3)},{f(ia[1] - 2)} l6,-10 l2,9 l6,-11 l2,10', st(C['cream'], 2.6))
+    if ang:
+        o = f'<g transform="rotate({f(ang)} {f(mx)} {f(my)})">{o}</g>'
     return o
 
 
 def eye(cx, cy, k=1.0, mode='open', look=(0, 0)):
-    """Big dark cartoon eye with catch-lights. modes: open, wide, look, closed, happy, squint."""
-    rx, ry = 10.5 * k, 12.5 * k
+    """Big dark cartoon eye with catch-lights. modes: open, wide, look, closed, happy."""
+    rx, ry = 11 * k, 13.5 * k
     o = ''
     if mode in ('open', 'wide', 'look'):
         if mode == 'wide':
-            rx, ry = rx * 1.1, ry * 1.12
+            rx, ry = rx * 1.08, ry * 1.1
         x, y = cx + look[0], cy + look[1]
-        o += ell(x, y, rx, ry, f'fill="{N["dark"]}"')
-        o += ell(x - rx * 0.32, y - ry * 0.38, rx * 0.42, ry * 0.36, 'fill="#FFFFFF"')
-        o += circ(x + rx * 0.38, y + ry * 0.4, rx * 0.17, 'fill="#FFFFFF"')
-        if mode == 'wide':
-            o += circ(x + rx * 0.45, y - ry * 0.55, rx * 0.12, 'fill="#FFFFFF" opacity=".9"')
-    elif mode == 'closed':      # gentle U blink
-        o += path(f'M{f(cx - rx)},{f(cy)} Q{f(cx)},{f(cy + ry * 0.8)} {f(cx + rx)},{f(cy)}', st(N['dark'], 4.6 * k))
-    elif mode == 'happy':       # ^ ^
+        o += ell(x, y, rx, ry, f'fill="{C["dark"]}"')
+        o += ell(x - rx * 0.3, y - ry * 0.36, rx * 0.44, ry * 0.38, 'fill="#FFFFFF"')
+        o += circ(x + rx * 0.4, y + ry * 0.42, rx * 0.18, 'fill="#FFFFFF"')
+    elif mode == 'closed':
+        o += path(f'M{f(cx - rx)},{f(cy)} Q{f(cx)},{f(cy + ry * 0.8)} {f(cx + rx)},{f(cy)}', st(C['dark'], 4.8 * k))
+    elif mode == 'happy':
         o += path(f'M{f(cx - rx)},{f(cy + ry * 0.3)} Q{f(cx)},{f(cy - ry * 0.95)} {f(cx + rx)},{f(cy + ry * 0.3)}',
-                  st(N['dark'], 5 * k))
+                  st(C['dark'], 5.2 * k))
     return o
 
 
-def nose(x=None, y=None, k=1.0):
-    nx, ny = (x, y) if x is not None else NOSE
-    d = (f'M{f(nx - 11 * k)},{f(ny - 4 * k)} Q{f(nx)},{f(ny - 10 * k)} {f(nx + 11 * k)},{f(ny - 4 * k)} '
-         f'Q{f(nx + 9 * k)},{f(ny + 5 * k)} {f(nx)},{f(ny + 7 * k)} Q{f(nx - 9 * k)},{f(ny + 5 * k)} {f(nx - 11 * k)},{f(ny - 4 * k)} Z')
-    return path(d, f'fill="{N["dark"]}"') + ell(nx - 3 * k, ny - 3.5 * k, 3.6 * k, 1.9 * k, 'fill="#FFFFFF" opacity=".85"')
+def nose(nx, ny, k=1.0):
+    d = (f'M{f(nx - 8 * k)},{f(ny - 3 * k)} Q{f(nx)},{f(ny - 8 * k)} {f(nx + 7 * k)},{f(ny - 3 * k)} '
+         f'Q{f(nx + 6 * k)},{f(ny + 4 * k)} {f(nx - 1 * k)},{f(ny + 6 * k)} Q{f(nx - 8 * k)},{f(ny + 4 * k)} {f(nx - 8 * k)},{f(ny - 3 * k)} Z')
+    return path(d, f'fill="{C["dark"]}"') + ell(nx - 2.5 * k, ny - 3 * k, 2.8 * k, 1.5 * k, 'fill="#FFFFFF" opacity=".85"')
 
 
 def mouth(mode):
     nx, ny = NOSE
-    mx, my = nx - 3, ny + 18          # the centre of the mouth line
-    line = N['furLine']
-    stem = path(f'M{nx},{ny + 7} L{nx - 1},{my - 2}', st(line, 3.2))
-    if mode == 'closed':        # little bear smile
-        return stem + path(f'M{mx - 12},{my - 4} Q{mx - 6},{my + 4} {mx + 2},{my - 2} Q{mx + 8},{my + 3} {mx + 12},{my - 4}',
-                           st(line, 3.4))
+    mx, my = nx - 9, ny + 15
+    line = C['line']
+    stem = path(f'M{nx - 1},{ny + 6} Q{nx - 3},{my - 6} {mx + 1},{my - 2}', st(line, 3))
+    if mode == 'closed':
+        return stem + path(f'M{mx - 12},{my - 5} Q{mx - 6},{my + 3} {mx + 1},{my - 2} Q{mx + 6},{my + 2} {mx + 9},{my - 5}',
+                           st(line, 3.2))
     if mode in ('talk', 'smile', 'big'):
-        w, h = {'talk': (9, 15), 'smile': (13, 13), 'big': (16, 18)}[mode]
-        top = my - (2 if mode == 'talk' else 4)
-        d = (f'M{f(mx - w)},{f(top)} Q{f(mx)},{f(top + 3)} {f(mx + w)},{f(top - 1)} '
-             f'Q{f(mx + w * 0.85)},{f(top + h)} {f(mx)},{f(top + h)} Q{f(mx - w * 0.9)},{f(top + h)} {f(mx - w)},{f(top)} Z')
-        return (stem + path(d, fl(N['mouth'], line, 3))
-                + ell(mx, top + h - h * 0.3, w * 0.55, h * 0.24, f'fill="{N["tongue"]}"'))
-    if mode == 'o':             # curious "hmm?"
-        return stem + ell(mx, my + 4, 5.5, 6.5, fl(N['mouth'], line, 3))
+        w, h = {'talk': (8, 13), 'smile': (11, 11), 'big': (13, 16)}[mode]
+        top = my - (3 if mode == 'talk' else 5)
+        cx = mx - 2
+        d = (f'M{f(cx - w)},{f(top)} Q{f(cx)},{f(top + 3)} {f(cx + w)},{f(top - 2)} '
+             f'Q{f(cx + w * 0.85)},{f(top + h)} {f(cx)},{f(top + h)} Q{f(cx - w * 0.9)},{f(top + h)} {f(cx - w)},{f(top)} Z')
+        return (stem + path(d, fl(C['mouth'], line, 2.8))
+                + ell(cx, top + h - h * 0.3, w * 0.55, h * 0.24, f'fill="{C["tongue"]}"'))
+    if mode == 'o':
+        return stem + ell(mx - 2, my + 3, 5, 6, fl(C['mouth'], line, 2.8))
     if mode == 'hmm':
-        return stem + path(f'M{mx - 10},{my + 1} Q{mx - 4},{my - 4} {mx + 1},{my + 1} Q{mx + 6},{my + 5} {mx + 11},{my - 1}',
-                           st(line, 3.4))
+        return stem + path(f'M{mx - 11},{my + 1} Q{mx - 5},{my - 4} {mx},{my + 1} Q{mx + 4},{my + 4} {mx + 9},{my - 1}',
+                           st(line, 3.2))
     return stem
 
 
-def head(doc, eyes='open', mo='closed', brows=None, look=(0, 0)):
-    o = ear(doc, *EAR_N) + ear(doc, *EAR_F)
-    hx, hy, hrx, hry = HEAD
-    tpl = f'<ellipse cx="{hx}" cy="{hy}" rx="{hrx}" ry="{hry}" {{a}}/>'
-    # a little fur tuft on the crown (part of the head shape)
-    o += doc.shaded(tpl, N['fur'], N['furSh'], N['furLine'], dx=-12, dy=-10, hi=hi_ell(116, 88, 22, 11, -34, .7))
-    o += path('M138,60 Q146,48 150,58 Q156,46 160,58', fl(N['fur'], N['furLine'], 3.4))
-    o += path('M139,62 L161,62', st(N['fur'], 5))
-    # cheeks
-    o += ell(124, 144, 14, 8.5, f'fill="{N["blush"]}" opacity=".9"')
-    o += ell(174, 145, 8.5, 6, f'fill="{N["blush"]}" opacity=".9"')
-    # muzzle (lighter, pokes out = short snout)
+def hat(doc, ang=-7):
+    """Straw sun hat sitting on the crown, brown band; the ears come up through two slits in the brim."""
+    cx, cy = 152, 103
+    o = ''
+    brim = ell(cx, cy, 74, 15)
+    o += doc.shaded(f'<ellipse cx="{cx}" cy="{cy}" rx="74" ry="15" {{a}}/>', C['hat'], C['hatDk'], C['hatLn'], dx=-6, dy=-5,
+                    w=4, extra=''.join(path(f'M{f(cx + math.cos(t) * 42)},{f(cy + math.sin(t) * 9)} '
+                                            f'L{f(cx + math.cos(t) * 70)},{f(cy + math.sin(t) * 14)}',
+                                            st(C['hatDk'], 1.8) + ' opacity=".55"')
+                                       for t in [i * math.pi / 9 for i in range(18)]))
+    crown = f'M{cx - 38},{cy + 2} C{cx - 40},{cy - 40} {cx + 40},{cy - 40} {cx + 38},{cy + 2} Q{cx},{cy + 9} {cx - 38},{cy + 2} Z'
+    weave = ''.join(path(f'M{cx - 44},{y} Q{cx},{y + 5} {cx + 44},{y}', st(C['hatDk'], 1.8) + ' opacity=".5"')
+                    for y in (cy - 26, cy - 18))
+    o += doc.shaded(f'<path d="{crown}" {{a}}/>', C['hat'], C['hatDk'], C['hatLn'], dx=-7, dy=-5, w=4,
+                    extra=weave + path(f'M{cx - 42},{cy - 8} Q{cx},{cy + 1} {cx + 42},{cy - 8} L{cx + 42},{cy + 2} '
+                                       f'Q{cx},{cy + 11} {cx - 42},{cy + 2} Z', f'fill="{C["band"]}"')
+                    + path(f'M{cx - 40},{cy - 5} Q{cx},{cy + 3} {cx + 40},{cy - 5}', st('#B07A52', 2) + ' opacity=".8"'),
+                    hi=hi_ell(cx - 18, cy - 24, 10, 5, -20, .55))
+    return f'<g transform="rotate({ang} {cx} {cy})">{o}</g>'
+
+
+def head(doc, eyes='open', mo='closed', look=(0, 0), ears=(0, 0), brows=None):
+    o = ear(doc, *EAR_F, ang=ears[1])
+    o += ear(doc, *EAR_N, ang=ears[0])
+    hd = ptsd(HEAD_PTS)
+    tpl = f'<path d="{hd}" {{a}}/>'
+    # cream face mask (lower face + round the eyes) and the snout, clipped inside the head
+    mask = (path('M96,168 C112,150 134,156 150,164 C168,150 196,150 214,160 L214,210 L80,210 Z', f'fill="{C["cream"]}"')
+            + ell(EYE_N[0] + 2, EYE_N[1] + 6, 21, 19, f'fill="{C["cream"]}" opacity=".7"')
+            + ell(EYE_F[0] + 2, EYE_F[1] + 5, 16, 16, f'fill="{C["cream"]}" opacity=".7"'))
+    o += doc.shaded(tpl, C['fur'], C['furSh'], C['line'], dx=-12, dy=-10, extra=mask, hi=hi_ell(112, 116, 16, 8, -40, .5))
+    # cheek fluff tufts (back cheek)
+    o += path('M95,172 L84,178 L94,182 L86,190 L102,188', fl(C['cream'], C['line'], 3.4))
+    o += path('M97,174 L104,186', st(C['cream'], 5))
+    # snout
     mx, my, mrx, mry = MUZ
-    mt = f'<ellipse cx="{mx}" cy="{my}" rx="{mrx}" ry="{mry}" {{a}}/>'
-    o += doc.shaded(mt, N['muzzle'], N['furSh'], N['furLine'], dx=-5, dy=-6, w=3.6)
+    mt = (f'<path d="M184,148 C198,142 220,142 230,152 C236,160 232,172 220,176 C206,180 190,178 182,172 Z" {{a}}/>')
+    o += doc.shaded(mt, C['cream'], C['creamSh'], C['line'], dx=-4, dy=-4, w=3.4)
+    # cheeks
+    o += ell(122, 168, 12, 7.5, f'fill="{C["blush"]}" opacity=".85"')
+    o += ell(180, 166, 7, 5, f'fill="{C["blush"]}" opacity=".85"')
+    # tiny tear streaks (a fennec mark), very soft
     o += eye(*EYE_N, k=1.0, mode=eyes, look=look)
-    o += eye(*EYE_F, k=0.86, mode=eyes, look=(look[0] * 0.8, look[1] * 0.8))
+    o += eye(*EYE_F, k=0.86, mode=eyes, look=(look[0] * .8, look[1] * .8))
     if brows:
         for (cx, cy), lift, k in ((EYE_N, brows[0], 1.0), (EYE_F, brows[1], 0.86)):
-            y = cy - 12.5 * k - 9 - lift
-            o += path(f'M{f(cx - 8 * k)},{f(y + 3)} Q{f(cx)},{f(y - 3)} {f(cx + 8 * k)},{f(y + 3)}', st(N['brow'], 3.8))
-    o += nose() + mouth(mo)
-    for (x, y) in ((206, 150), (200, 144), (212, 156)):
-        o += circ(x, y, 1.4, f'fill="{N["furLine"]}" opacity=".55"')
+            y = cy - 13.5 * k - 8 - lift
+            o += path(f'M{f(cx - 8 * k)},{f(y + 3)} Q{f(cx)},{f(y - 3)} {f(cx + 8 * k)},{f(y + 3)}', st(C['line'], 3.4))
+    o += nose(*NOSE) + mouth(mo)
+    for (x, y) in ((208, 164), (202, 168), (212, 170)):
+        o += circ(x, y, 1.3, f'fill="{C["line"]}" opacity=".5"')
+    o += hat(doc)
     return o
 
 
 def arm_d(L):
-    """Stubby bear arm hanging down from the shoulder (0,0); a round paw (r 16) at the end, tip at y = L + 17.7."""
-    return (f'M-13,-6 C-14,{f(L * .45)} -12,{f(L - 14)} -14,{f(L - 6)} A16,16 0 1 0 14,{f(L - 6)} '
-            f'C12,{f(L - 14)} 14,{f(L * .45)} 13,-6 C7,-15 -7,-15 -13,-6 Z')
+    """Slim fox arm hanging down from the shoulder (0,0); a round paw (r 13) at the end, tip at y = L + 8."""
+    return (f'M-11,-5 C-12,{f(L * .45)} -10,{f(L - 12)} -12,{f(L - 5)} A13,13 0 1 0 12,{f(L - 5)} '
+            f'C10,{f(L - 12)} 12,{f(L * .45)} 11,-5 C6,-13 -6,-13 -11,-5 Z')
 
 
-def arm(doc, sh, ang, L, palm=False, finger=False, snow=False):
-    """ang 0 = hanging down; > 0 swings the paw to the viewer's LEFT, < 0 to the RIGHT. palm = show the pads.
-    snow = a scoop of snow sitting on top of the paw (in screen space, it does not rotate with the arm)."""
+def arm(doc, sh, ang, L, palm=False, finger=False):
+    """ang 0 = hanging down; > 0 swings the paw to the viewer's LEFT, < 0 to the RIGHT. palm = show the pads."""
     tf = f'translate({f(sh[0])},{f(sh[1])}) rotate({f(ang)})'
     o = ''
-    if finger:     # a stubby raised pointing "toe" (rounded, no claws)
-        o += f'<g transform="{tf}">' + rect(-6.5, L + 2, 13, 26, 6.5, fl(N['fur'], N['furLine'], 3.6)) + '</g>'
+    if finger:
+        o += f'<g transform="{tf}">' + rect(-5.5, L + 2, 11, 22, 5.5, fl(C['paw'], C['line'], 3.4)) + '</g>'
     tpl = f'<path d="{arm_d(L)}" transform="{tf}" {{a}}/>'
-    hi = f'<path d="M-6,0 C-8,{f(L * .35)} -8,{f(L * .6)} -7,{f(L - 8)}" transform="{tf}" {st("#FFFFFF", 4.4)} opacity=".7"/>'
-    o += doc.shaded(tpl, N['fur'], N['furSh'], N['furLine'], dx=-5, dy=-4, hi=hi)
+    pawc = f'<g transform="{tf}">' + ell(0, L + 1, 15, 12, f'fill="{C["paw"]}"') + '</g>'
+    hi = f'<path d="M-5,0 C-7,{f(L * .35)} -7,{f(L * .6)} -6,{f(L - 10)}" transform="{tf}" {st("#FFFFFF", 3.6)} opacity=".45"/>'
+    o += doc.shaded(tpl, C['fur'], C['furSh'], C['line'], dx=-5, dy=-4, hi=hi, extra=pawc)
     if palm:
-        o += (f'<g transform="{tf}" fill="{N["pad"]}">' + ell(0, L + 6, 7.5, 6) + circ(-8.5, L - 4, 3.2)
-              + circ(0, L - 7, 3.2) + circ(8.5, L - 4, 3.2) + '</g>')
-    elif not finger:   # two little toe creases at the paw tip
-        o += (f'<g transform="{tf}">' + path(f'M-5,{f(L + 17)} L-4.5,{f(L + 10)} M5,{f(L + 17)} L4.5,{f(L + 10)}',
-                                              st(N['furLine'], 2.6) + ' opacity=".75"') + '</g>')
-    if snow:
-        px, py = paw_pt(sh, ang, L, 2)
-        o += snow_scoop(px, py - 12)
+        o += (f'<g transform="{tf}" fill="{C["pad"]}">' + ell(0, L + 2, 6, 5) + circ(-7, L - 6, 2.7)
+              + circ(0, L - 8.5, 2.7) + circ(7, L - 6, 2.7) + '</g>')
+    elif not finger:
+        o += (f'<g transform="{tf}">' + path(f'M-4,{f(L + 7)} L-3.5,{f(L + 1)} M4,{f(L + 7)} L3.5,{f(L + 1)}',
+                                              st(C['line'], 2.2) + ' opacity=".7"') + '</g>')
     return o
-
-
-def snow_scoop(x, y):
-    """A heap of snow resting on a paw, its base centre at (x, y + 6)."""
-    return (path(f'M{f(x - 17)},{f(y + 6)} C{f(x - 19)},{f(y - 6)} {f(x - 7)},{f(y - 11)} {f(x)},{f(y - 7)} '
-                 f'C{f(x + 8)},{f(y - 14)} {f(x + 20)},{f(y - 6)} {f(x + 17)},{f(y + 6)} '
-                 f'C{f(x + 8)},{f(y + 10)} {f(x - 8)},{f(y + 10)} {f(x - 17)},{f(y + 6)} Z', fl(SNOW['fill'], SNOW['line'], 3))
-            + circ(x - 6, y - 3, 2.6, 'fill="#FFFFFF"') + circ(x + 7, y + 1, 2, f'fill="{SNOW["sh"]}"')
-            + circ(x + 24, y - 10, 3, fl(SNOW['fill'], SNOW['line'], 1.8)) + circ(x - 22, y - 12, 2.4, fl(SNOW['fill'], SNOW['line'], 1.6)))
 
 
 def paw_pt(sh, ang, L, tip=0):
@@ -274,396 +358,394 @@ def paw_pt(sh, ang, L, tip=0):
     return sh[0] + x, sh[1] + y
 
 
+TAIL_SPINE = [(114, 262), (86, 274), (58, 268), (40, 248), (36, 222), (46, 198)]
+TAIL_W = [10, 18, 25, 27, 24, 16]
+
+
 def body(doc):
     o = ''
-    # stubby round tail at the back
-    o += doc.shaded('<circle cx="90" cy="258" r="12" {a}/>', N['fur'], N['furSh'], N['furLine'], dx=-3, dy=-3, w=3.8)
-    # legs + feet (toes to the right)
-    for (cx, cy, rx, ry, a) in ((118, 279, 26, 12, 3), (178, 279, 30, 12.5, -2)):
+    o += tail(doc, TAIL_SPINE, TAIL_W)
+    # feet (toes to the right), paw colour
+    for (cx, cy, rx, ry, a) in ((122, 281, 23, 11, 3), (178, 281, 27, 11.5, -2)):
         o += doc.shaded(f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" transform="rotate({a} {cx} {cy})" {{a}}/>',
-                        N['fur'], N['furSh'], N['furLine'], dx=-4, dy=-5)
-    bd = ptsd(BODY_PTS)
-    tpl = f'<path d="{bd}" {{a}}/>'
-    belly = ell(164, 244, 34, 36, f'fill="{N["muzzle"]}"')
-    o += doc.shaded(tpl, N['fur'], N['furSh'], N['furLine'], dx=-13, dy=-8, extra=belly,
-                    hi=hi_ell(110, 222, 9, 16, 12, .55))
-    # toes peeking from the feet
-    for x in (196, 203):
-        o += path(f'M{x},{276} Q{x + 3},{281} {x},{286}', st(N['furLine'], 2.4) + ' opacity=".7"')
-    # little leg crease
-    o += path('M146,266 Q150,280 147,288', st(N['furSh'], 3.2))
+                        C['paw'], C['furSh'], C['line'], dx=-4, dy=-5)
+    bd = ptsd([(118, 184), (104, 208), (98, 238), (102, 266), (120, 285), (150, 289), (180, 285), (198, 266),
+               (204, 238), (198, 208), (184, 184), (150, 176)])
+    chest = (path('M136,192 C130,226 134,262 152,280 C176,280 192,258 192,232 C192,210 182,196 170,190 Z',
+                  f'fill="{C["cream"]}"'))
+    o += doc.shaded(f'<path d="{bd}" {{a}}/>', C['fur'], C['furSh'], C['line'], dx=-12, dy=-8, extra=chest,
+                    hi=hi_ell(112, 226, 8, 15, 12, .45))
+    for x in (194, 201):
+        o += path(f'M{x},{278} Q{x + 3},{282} {x},{287}', st(C['line'], 2.2) + ' opacity=".7"')
+    o += path('M148,264 Q152,278 149,287', st(C['furSh'], 3))
+    # chest fluff under the chin
+    o += path('M140,190 L146,202 L152,192 L158,204 L164,192 L170,203 L176,190', fl(C['cream'], C['cream'], 2))
     return o
 
 
-def scarf_band(doc):
-    """The knitted neck band (drawn before the head, the head sits on it) + the fluttering back tail."""
-    o = ''
-    # back tail flutters out to the left behind the body
-    tail = 'M110,188 C96,192 82,200 72,214 C66,222 60,226 54,228 C60,236 66,240 72,240 C80,230 90,224 100,218 C108,212 114,206 116,200 Z'
-    o += doc.shaded(f'<path d="{tail}" {{a}}/>', N['scarf'], N['scarfDk'], N['scarfDk'], dx=-2, dy=-4, w=3.4,
-                    extra=''.join(path(f'M{x},{y} l14,12', st(N['scarfDk'], 2.4) + ' opacity=".55"')
-                                  for (x, y) in ((70, 210), (82, 200), (94, 194))))
-    for (x, y) in ((54, 230), (60, 236), (67, 241)):  # fringe
-        o += path(f'M{x},{y} l-7,5', st(N['scarfDk'], 3.4))
-    band = 'M96,172 C122,190 186,192 214,172 C218,182 218,194 212,202 C184,214 122,214 98,200 C92,192 92,180 96,172 Z'
-    ribs = ''.join(path(f'M{x},{180 + abs(x - 156) * -0.02} L{x},{210 - abs(x - 156) * 0.09}',
-                        st(N['scarfDk'], 2.6) + ' opacity=".5"') for x in range(106, 212, 11))
-    hi = path('M104,186 C130,200 180,202 206,188', st(N['scarfLt'], 3.4) + ' opacity=".8"')
-    o += doc.shaded(f'<path d="{band}" {{a}}/>', N['scarf'], N['scarfDk'], N['scarfDk'], dx=-3, dy=-5, w=3.8,
-                    extra=ribs, hi=hi)
-    return o
-
-
-def scarf_front(doc):
-    """The knot and the short front tail (drawn after the head)."""
-    o = ''
-    t = 'M160,198 C158,214 160,230 156,246 L182,248 C184,232 182,214 180,198 Z'
-    ribs = ''.join(path(f'M{x},196 L{x - 2},250', st(N['scarfDk'], 2.4) + ' opacity=".5"') for x in (166, 174))
-    o += doc.shaded(f'<path d="{t}" {{a}}/>', N['scarf'], N['scarfDk'], N['scarfDk'], dx=-3, dy=-3, w=3.6, extra=ribs)
-    for x in (158, 165, 172, 179):
-        o += path(f'M{x},{247} l-1,8', st(N['scarfDk'], 3.4))
-    knot = 'M156,190 C156,182 182,180 184,190 C186,200 182,206 170,206 C158,206 156,198 156,190 Z'
-    o += doc.shaded(f'<path d="{knot}" {{a}}/>', N['scarf'], N['scarfDk'], N['scarfDk'], dx=-3, dy=-3, w=3.6,
-                    hi=path('M161,189 Q168,185 176,187', st(N['scarfLt'], 3)))
-    return o
-
-
-# Arm specs: (shoulder, ang, L, palm, finger, snow)
-A_F = (SH_F, 20, 30, False, False, False)
-A_N = (SH_N, -7, 30, False, False, False)
-UP_N = ((204, 204), -142, 64, True, False, False)     # raised near paw, beside the snout (drawn behind the head)
-UP_F = ((112, 206), 150, 60, True, False, False)      # raised far paw, left of the head
+A_F = (SH_F, 18, 30, False, False)
+A_N = (SH_N, -8, 30, False, False)
+UP_N = ((192, 206), -136, 70, True, False)      # raised near paw beside the snout (behind the head)
+UP_F = ((114, 208), 140, 66, True, False)       # raised far paw left of the head
 POSES = {
-    #            eyes      mouth     far arm                                near arm                                tilt brows    look
-    'idle':     ('open',  'closed', A_F,                                   A_N,                                     0, None,    (0, 1)),
-    'blink':    ('closed', 'closed', A_F,                                  A_N,                                     0, None,    (0, 1)),
-    'talk':     ('open',  'talk',   (SH_F, 30, 30, False, False, False),   (SH_N, -26, 30, False, False, False),    0, None,    (0, 1)),
-    'happy':    ('wide',  'big',    (SH_F, 50, 32, False, False, False),   (SH_N, -60, 32, True, False, False),     0, (3, 3),  (0, 0)),
-    'cheer':    ('happy', 'big',    UP_F,                                  UP_N,                                    0, None,    (0, 0)),
-    'think':    ('look',  'hmm',    A_F,                                   ((196, 214), 168, 32, False, False, False), 7, (0, 7), (4, -5)),
-    'oops':     ('wide',  'o',      ((112, 206), 146, 60, False, False, False), A_N,                               -6, (8, 2), (-2, 0)),
-    'wave':     ('open',  'smile',  A_F,                                   UP_N,                                    0, None,    (0, 1)),
-    'point':    ('look',  'talk',   A_F,                                   ((194, 210), -112, 36, False, True, False),  0, (4, 4), (4, -3)),
-    'dig':      ('wide',  'big',    ((186, 202), -98, 42, False, False, True), ((198, 218), -66, 38, False, False, True), 0, (3, 3), (2, 2)),
-    'full_wave': ('wide', 'smile',  UP_F,                                  (SH_N, -58, 32, False, False, False),    0, None,    (0, 0)),
+    #            eyes      mouth     far arm                         near arm                              tilt  ears       look     brows
+    'idle':     ('open',  'closed', A_F,                            A_N,                                  0,  (0, 0),    (0, 1),  None),
+    'blink':    ('closed', 'closed', A_F,                           A_N,                                  0,  (0, 0),    (0, 1),  None),
+    'talk':     ('open',  'talk',   (SH_F, 28, 30, False, False),   (SH_N, -24, 30, False, False),        0,  (0, 0),    (0, 1),  None),
+    'happy':    ('wide',  'big',    (SH_F, 48, 31, False, False),   (SH_N, -58, 31, True, False),         0,  (-4, 4),   (0, 0),  None),
+    'cheer':    ('happy', 'big',    UP_F,                           UP_N,                                 0,  (-6, 6),   (0, 0),  None),
+    'think':    ('look',  'hmm',    A_F,                            ((186, 214), -162, 34, False, False), 5,  (2, 8),    (4, -5), None),
+    'oops':     ('wide',  'o',      ((114, 208), 146, 60, False, False), A_N,                             -6, (-14, 10), (-2, 0), (6, 2)),
+    'wave':     ('open',  'smile',  A_F,                            UP_N,                                 0,  (0, 0),    (0, 1),  None),
+    'point':    ('look',  'talk',   A_F,                            ((190, 212), -110, 38, False, True),  0,  (0, 4),    (4, -3), None),
+    'dig':      ('wide',  'big',    A_F,                            ((190, 212), -102, 54, True, False),  0,  (-3, 5),   (3, -2), None),
+    'full_wave': ('wide', 'smile',  UP_F,                           (SH_N, -56, 31, False, False),        0,  (0, 0),    (0, 0),  None),
 }
-BEHIND_HEAD = ('cheer', 'wave', 'oops', 'full_wave')   # raised arms drawn behind the head (paw shows beside it)
+BEHIND_HEAD = ('cheer', 'wave', 'oops', 'full_wave')
 
 
-def snowball(cx, cy, r):
-    return (circ(cx, cy, r, fl(SNOW['fill'], SNOW['line'], 3.4))
-            + path(f'M{f(cx - r * .2)},{f(cy + r * .95)} A{f(r)},{f(r)} 0 0 0 {f(cx + r * .95)},{f(cy + r * .1)} '
-                   f'A{f(r * 1.1)},{f(r * 1.1)} 0 0 1 {f(cx - r * .2)},{f(cy + r * .95)} Z', f'fill="{SNOW["sh"]}"')
-            + circ(cx - r * .38, cy - r * .38, r * .26, 'fill="#FFFFFF"')
-            + circ(cx + r * .3, cy - r * .1, r * .1, f'fill="{SNOW["sh"]}"'))
+def shell(cx, cy, s, ang=0):
+    """A cream-peach scallop shell standing up, bottom centre (cx, cy), height s."""
+    w = s * 1.05
+    d = (f'M{f(cx - w * .12)},{f(cy)} L{f(cx - w * .5)},{f(cy - s * .55)} C{f(cx - w * .5)},{f(cy - s * 1.05)} '
+         f'{f(cx + w * .5)},{f(cy - s * 1.05)} {f(cx + w * .5)},{f(cy - s * .55)} L{f(cx + w * .12)},{f(cy)} Z')
+    o = path(d, fl(SHELL['fill'], SHELL['line'], 3))
+    for i in range(-2, 3):
+        o += path(f'M{f(cx + i * w * .04)},{f(cy - 2)} L{f(cx + i * w * .2)},{f(cy - s * .86)}', st(SHELL['rid'], 2.4))
+    o += rect(cx - w * .2, cy - s * .12, w * .4, s * .14, 2, fl(SHELL['fill'], SHELL['line'], 2.4))
+    o += ell(cx - w * .2, cy - s * .7, w * .08, s * .05, 'fill="#FFFFFF" opacity=".7"')
+    if ang:
+        o = f'<g transform="rotate({ang} {f(cx)} {f(cy)})">{o}</g>'
+    return o
+
+
+def swirl(cx, cy, r):
+    """Motion swirl lines round a circling paw (sandy cream, not an answer colour)."""
+    o = ''
+    for k, op in ((1.0, .9), (1.35, .6)):
+        rr = r * k
+        o += path(f'M{f(cx - rr)},{f(cy)} A{f(rr)},{f(rr * .8)} 0 1 1 {f(cx + rr * .2)},{f(cy + rr * .78)}',
+                  st('#C9A46A', 3.6) + f' opacity="{op}"')
+    o += path(f'M{f(cx + r * .2)},{f(cy + r * .78)} l-9,-2 m9,2 l-4,8', st('#C9A46A', 3.6))
+    for (x, y, rr) in ((cx + r * 1.3, cy - r * .9, 3.2), (cx + r * 1.6, cy + r * .2, 2.4), (cx - r * .6, cy - r * 1.3, 2.6)):
+        o += circ(x, y, rr, fl(SAND['fill'], SAND['line'], 1.6))
+    return o
 
 
 def sasa(doc, pose):
-    eyes, mo, aF, aN, tilt, brows, look = POSES[pose]
+    eyes, mo, aF, aN, tilt, ears, look, brows = POSES[pose]
     o = ''
     behind = pose in BEHIND_HEAD
-    two_front = pose == 'dig'
-    if not two_front and not behind:
+    if not behind or aF[1] <= 90:
         o += arm(doc, *aF)
-    if behind and aF[1] > 90:       # raised far arm behind the body / head
+    if behind and aF[1] > 90:
         o += arm(doc, *aF)
-    if behind and aN[1] < -90:      # raised near arm behind the head
+    if behind and aN[1] < -90:
         o += arm(doc, *aN)
     o += body(doc)
-    if behind and aF[1] <= 90:
-        o += arm(doc, *aF)
-    o += scarf_band(doc)
-    h = head(doc, eyes, mo, brows, look)
+    h = head(doc, eyes, mo, look, ears, brows)
     if tilt:
         h = f'<g transform="rotate({tilt} {NECK[0]} {NECK[1]})">{h}</g>'
     o += h
-    o += scarf_front(doc)
-    if two_front:
-        o += arm(doc, *aF)
     if not (behind and aN[1] < -90):
         o += arm(doc, *aN)
+    if pose == 'dig':
+        px, py = paw_pt(*aN[:3])
+        o += swirl(px + 14, py - 30, 20)
     if pose == 'full_wave':
         px, py = paw_pt(*aN[:3])
-        o += snowball(px + 2, py - 14, 15)
-    if pose == 'oops':                # a tiny "?" made of shapes (no text): hook + dot
-        o += path('M246,58 C246,46 266,46 266,58 C266,66 256,66 256,74', st(N['furLine'], 5))
-        o += circ(256, 84, 3.6, f'fill="{N["furLine"]}"')
-    if pose in ('cheer', 'happy'):    # little sparkle pops
-        for (x, y, s) in ((40, 120, 9), (262, 92, 8), (58, 64, 6)):
-            o += path(f'M{x},{y - s} Q{x + 1.5},{y - 1.5} {x + s},{y} Q{x + 1.5},{y + 1.5} {x},{y + s} '
-                      f'Q{x - 1.5},{y + 1.5} {x - s},{y} Q{x - 1.5},{y - 1.5} {x},{y - s} Z', 'fill="#FFD86B"')
+        o += shell(px + 4, py - 8, 40, 8)
+    if pose == 'oops':
+        o += path('M250,64 C250,52 270,52 270,64 C270,72 260,72 260,80', st(C['line'], 5))
+        o += circ(260, 90, 3.6, f'fill="{C["line"]}"')
+    if pose in ('cheer', 'happy'):
+        for (x, y, s) in ((262, 96, 9), (22, 120, 8), (248, 40, 6)):
+            o += sparkle(x, y, s)
     return o
 
 
-def hand_table():
-    t = {'_about': 'Sasa per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). paw = centre of the near (front, '
-                   'viewer-right) paw; tip = the paw tip (point: the pointing toe tip, use it for the hint direction); '
-                   'headTop = y of the top of the ears; eye = near eye centre; bbox = measured opaque box (tools/sasa_sheet.js). '
-                   'slide: paw = front paw tip (leading edge of the slide).'}
-    for p, (eyes, mo, aF, aN, tilt, brows, look) in POSES.items():
-        tip = 28 if aN[4] else 16
-        pw, tp = paw_pt(*aN[:3]), paw_pt(*aN[:3], tip=tip)
-        if aN[1] < -90 and p in BEHIND_HEAD:
-            pass
-        t[p] = {'paw': [round(pw[0]), round(pw[1])], 'tip': [round(tp[0]), round(tp[1])],
-                'headTop': EAR_F[1] - EAR_F[2], 'eye': list(EYE_N)}
-    t['slide'] = {'paw': [276, 278], 'tip': [290, 278], 'headTop': 144, 'eye': [207, 199]}
-    return t
-
-
-def write_sasa():
-    for p in POSES:
-        d = Doc('n')
-        b = sasa(d, p)
-        write(f'characters/sasa_{p}.svg', svg(300, 300, b, d.defs_str()))
-    d = Doc('s')
-    write('characters/sasa_slide.svg', svg(300, 300, slide(d), d.defs_str()))
-    os.makedirs(os.path.dirname(HAND_JSON), exist_ok=True)
-    old = {}
-    if os.path.exists(HAND_JSON):
-        try:
-            old = json.load(open(HAND_JSON))
-        except ValueError:
-            old = {}
-    t = hand_table()
-    for k, v in t.items():     # keep the measured bboxes merged in by sasa_sheet.js
-        if isinstance(v, dict) and k in old and 'bbox' in old[k]:
-            v['bbox'] = old[k]['bbox']
-    with open(HAND_JSON, 'w') as fh:
-        json.dump(t, fh, indent=1)
-        fh.write('\n')
-
-
-# ----------------------------------------------------------------- belly slide
-def fpaw(doc, x, y, k, x0=196):
-    """A front leg stretched forward to the right, paw (sole down) ending at about x + 26."""
-    dd = (f'M{x0},{f(y - 13 * k)} C{x0 + 26},{f(y - 15 * k)} {x},{f(y - 16 * k)} {x + 14},{f(y - 13 * k)} '
-          f'C{x + 30},{f(y - 9 * k)} {x + 30},{f(y + 11 * k)} {x + 12},{f(y + 12 * k)} C{x - 20},{f(y + 12 * k)} {x0 + 20},{f(y + 12 * k)} {x0},{f(y + 10 * k)} '
-          f'C{x0 - 10},{f(y + 8 * k)} {x0 - 10},{f(y - 11 * k)} {x0},{f(y - 13 * k)} Z')
-    o = doc.shaded(f'<path d="{dd}" {{a}}/>', N['fur'], N['furSh'], N['furLine'], dx=-3, dy=-4)
-    o += path(f'M{x + 18},{f(y - 9 * k)} L{x + 14},{f(y - 3 * k)} M{x + 23},{f(y - 4 * k)} L{x + 17},{f(y + 1 * k)}',
-              st(N['furLine'], 2.6) + ' opacity=".75"')
-    return o
-
-
-def slide(doc):
-    """Sasa on his tummy sliding right: front paws stretched forward, hind paws up behind, grin, scarf flying."""
+# ======================================================================= JUMP (pounce leap)
+def jump(doc):
     o = ''
-    # hind legs kicked up behind (soles with pads facing the viewer)
-    for (cx, cy, a) in ((40, 214, -38), (62, 200, -22)):
-        o += doc.shaded(f'<ellipse cx="{cx}" cy="{cy}" rx="15" ry="22" transform="rotate({a} {cx} {cy})" {{a}}/>',
-                        N['fur'], N['furSh'], N['furLine'], dx=-3, dy=-3)
-        px, py = rot(0, -6, a)
-        o += f'<g transform="translate({cx},{cy}) rotate({a})" fill="{N["pad"]}">' + ell(0, 2, 8, 9) + \
-            circ(-7, -11, 3) + circ(0, -14, 3) + circ(7, -11, 3) + '</g>'
-    # legs joining the body
-    o += doc.shaded('<path d="M40,236 C44,220 58,212 74,214 L88,248 L46,256 Z" {a}/>', N['fur'], N['furSh'],
-                    N['furLine'], dx=-3, dy=-3)
-    # body lying flat (tummy on the snow)
-    bd = ptsd([(50, 248), (64, 222), (100, 208), (150, 204), (196, 212), (228, 236), (232, 268), (214, 288),
-               (150, 291), (80, 290), (52, 278)])
-    tpl = f'<path d="{bd}" {{a}}/>'
-    o += doc.shaded(tpl, N['fur'], N['furSh'], N['furLine'], dx=-8, dy=-10, hi=hi_ell(104, 222, 26, 7, -6, .6))
-    o += doc.shaded('<circle cx="54" cy="240" r="11" {a}/>', N['fur'], N['furSh'], N['furLine'], dx=-3, dy=-3, w=3.6)
-    # tummy-on-snow line + speed puffs under the body
-    o += path('M70,286 Q150,294 226,280', st(N['furSh'], 3))
-    # flying scarf tail streaming back over the body (two waves, fringe at the end)
-    tail = ('M176,208 C156,196 140,204 122,196 C104,188 94,170 72,170 C64,170 58,174 56,180 '
-            'C70,180 78,188 92,196 C110,206 124,214 142,214 C156,214 166,220 178,226 Z')
-    o += doc.shaded(f'<path d="{tail}" {{a}}/>', N['scarf'], N['scarfDk'], N['scarfDk'], dx=-2, dy=-4, w=3.4,
-                    extra=''.join(path(f'M{x},{y} l-5,16', st(N['scarfDk'], 2.4) + ' opacity=".55"')
-                                  for (x, y) in ((82, 172), (100, 182), (118, 192), (136, 200), (154, 202))))
-    for (x, y) in ((56, 176), (55, 182), (57, 188)):
-        o += path(f'M{x},{y} l-9,{(y - 182) * .5}', st(N['scarfDk'], 3.4))
-    # far front paw (behind the head), stretched forward
-    o += fpaw(doc, 256, 262, .9)
-    # neck band of the scarf (only the part below the chin shows)
-    band = 'M158,206 C170,198 186,202 192,214 C198,230 196,252 188,268 C178,274 166,270 160,262 C166,244 166,224 158,206 Z'
-    o += doc.shaded(f'<path d="{band}" {{a}}/>', N['scarf'], N['scarfDk'], N['scarfDk'], dx=-3, dy=-3, w=3.6,
-                    extra=''.join(path(f'M156,{y} L198,{y + 2}', st(N['scarfDk'], 2.4) + ' opacity=".5"')
-                                  for y in range(210, 268, 9)))
-    # the head, lifted and looking forward with a big grin
-    h = head(doc, 'happy', 'big', None, (0, 0))
-    o += f'<g transform="translate(214,206) rotate(6) scale(.8) translate(-156,-122)">{h}</g>'
-    # near front paw in front, stretched forward along the snow
-    o += fpaw(doc, 260, 278, 1.0, x0=218)
-    # snow spray in front of the paws
-    for (x, y, r) in ((292, 284, 6), (284, 290, 4.5), (294, 272, 3.5)):
-        o += circ(x, y, r, fl(SNOW['fill'], SNOW['line'], 2.4))
+    # tail streaming back (left, a little up)
+    o += tail(doc, [(92, 168), (66, 152), (42, 140), (22, 134), (8, 126)], [13, 18, 20, 18, 13], tipk=.4)
+    # hind legs trailing (left-down), soles showing
+    for (sx, sy, a, L) in ((104, 186, 62, 50), (116, 192, 74, 46)):
+        tf = f'translate({sx},{sy}) rotate({a})'
+        d = f'M-13,-6 C-14,{L * .5} -10,{L - 8} -11,{L} A12,14 0 1 0 11,{L} C10,{L - 8} 14,{L * .5} 13,-6 Z'
+        o += doc.shaded(f'<path d="{d}" transform="{tf}" {{a}}/>', C['fur'], C['furSh'], C['line'], dx=-4, dy=-4,
+                        extra=f'<g transform="{tf}">' + ell(0, L + 4, 14, 12, f'fill="{C["paw"]}"') + '</g>')
+        o += (f'<g transform="{tf}" fill="{C["pad"]}">' + ell(0, L + 6, 5.5, 4.5) + circ(-6, L - 2, 2.4)
+              + circ(0, L - 4, 2.4) + circ(6, L - 2, 2.4) + '</g>')
+    # body stretched in an arc (back up, belly down), cream belly
+    bd = ptsd([(84, 172), (100, 150), (140, 138), (180, 142), (206, 158), (212, 180), (196, 196), (150, 200), (108, 194)])
+    belly = path('M104,196 C130,186 168,184 210,174 L216,210 L96,210 Z', f'fill="{C["cream"]}"')
+    o += doc.shaded(f'<path d="{bd}" {{a}}/>', C['fur'], C['furSh'], C['line'], dx=-8, dy=-10, extra=belly,
+                    hi=hi_ell(130, 152, 22, 6, -8, .5))
+    # far front leg (behind the near one), both reaching forward-down to the right, paws together
+    for (sx, sy, a, L) in ((196, 178, -58, 52), (206, 184, -50, 54)):
+        o += arm(doc, (sx, sy), a, L)
+    # head: the standing head, smaller, tipped forward, ears swept back
+    h = head(doc, 'happy', 'big', (0, 0), (-38, -30))
+    o += f'<g transform="translate(214,130) rotate(12) scale(.82) translate(-152,-150)">{h}</g>'
+    # speed lines behind
+    for (x, y, L) in ((48, 176, 28), (40, 196, 20), (60, 112, 22)):
+        o += path(f'M{x},{y} l-{L},0', st('#C9A46A', 3.6) + ' opacity=".7"')
     return o
 
 
-# ======================================================================= SEAL PUP (160 x 140)
-S = {'fur': '#F2F0EA', 'sh': '#C9C7C2', 'line': '#8E8A84', 'eye': '#22232A', 'nose': '#3A3436', 'blush': '#F3C3B8'}
+# ======================================================================= DIVE (head-first in the sand)
+def dive(doc):
+    o = ''
+    cx, cy = 150, 274
+    # back of the sand ring + the dark hole
+    o += ell(cx, cy, 80, 18, fl(SAND['fill'], SAND['line'], 4))
+    o += ell(cx, cy - 1, 50, 10, f'fill="{SAND["holeDk"]}"')
+    # tail high, a fluffy S-curve, dark tip
+    o += tail(doc, [(150, 212), (162, 180), (178, 150), (182, 118), (170, 88), (150, 70)], [14, 24, 30, 30, 26, 17], tipk=.34)
+    # hind legs kicking up and out (soles up, pads showing)
+    for (sx, sy, a, L) in ((122, 232, 132, 46), (178, 232, -132, 46)):
+        tf = f'translate({sx},{sy}) rotate({a})'
+        d = f'M-15,-6 C-16,{L * .5} -11,{L - 8} -12,{L} A13,15 0 1 0 12,{L} C11,{L - 8} 16,{L * .5} 15,-6 Z'
+        o += doc.shaded(f'<path d="{d}" transform="{tf}" {{a}}/>', C['fur'], C['furSh'], C['line'], dx=-4, dy=-4,
+                        extra=f'<g transform="{tf}">' + ell(0, L + 5, 15, 13, f'fill="{C["paw"]}"') + '</g>')
+        o += (f'<g transform="{tf}" fill="{C["pad"]}">' + ell(0, L + 7, 6, 5) + circ(-7, L - 2, 2.6)
+              + circ(0, L - 4.5, 2.6) + circ(7, L - 2, 2.6) + '</g>')
+    # the hind half: a round rump sticking up out of the hole
+    bd = ptsd([(104, 280), (100, 248), (110, 218), (132, 200), (168, 200), (190, 218), (200, 248), (196, 280)])
+    thighs = (ell(122, 262, 13, 22, f'fill="{C["cream"]}" opacity=".85"')
+              + ell(178, 262, 13, 22, f'fill="{C["cream"]}" opacity=".85"'))
+    o += doc.shaded(f'<path d="{bd}" {{a}}/>', C['fur'], C['furSh'], C['line'], dx=-8, dy=-8, extra=thighs,
+                    hi=hi_ell(126, 222, 14, 7, -30, .5))
+    # front lip of the sand ring over her middle
+    lip = f'M{cx - 80},{cy} C{cx - 78},{cy + 22} {cx + 78},{cy + 22} {cx + 80},{cy} C{cx + 60},{cy + 2} {cx + 40},{cy - 4} {cx + 30},{cy - 2} ' \
+          f'C{cx + 20},{cy + 8} {cx - 20},{cy + 8} {cx - 30},{cy - 2} C{cx - 40},{cy - 4} {cx - 60},{cy + 2} {cx - 80},{cy} Z'
+    o += doc.shaded(f'<path d="{lip}" {{a}}/>', SAND['fill'], SAND['sh'], SAND['line'], dx=-6, dy=-3, w=4,
+                    hi=path(f'M{cx - 64},{cy + 6} Q{cx - 40},{cy + 12} {cx - 20},{cy + 10}', st(SAND['hi'], 3.4)))
+    for (x, y) in ((cx - 50, cy + 12), (cx + 46, cy + 11)):
+        o += path(f'M{x - 8},{y} q8,-3 16,0', st(SAND['rip'], 2.4))
+    # flying sand bits
+    for (x, y, r) in ((66, 232, 6), (52, 210, 4), (238, 228, 6), (252, 204, 4.5), (90, 196, 3.5), (214, 186, 3.5)):
+        o += circ(x, y, r, fl(SAND['fill'], SAND['line'], 2))
+    # her straw hat fell off onto the sand (left)
+    hd = Doc(doc.prefix + 'h')
+    hh = hat(hd, 0)
+    doc.defs.extend(hd.defs)
+    o += f'<g transform="translate(46,262) rotate(-14) scale(.42) translate(-152,-100)">{hh}</g>'
+    return o
+
+
+# ======================================================================= MEERKAT (160 x 140)
+M = {'fur': '#C9B08E', 'sh': '#A58D6C', 'line': '#6E5B43', 'belly': '#E8D9BE', 'patch': '#5A4632', 'eye': '#2A2220',
+     'nose': '#3E302A', 'blush': '#EDB9A6'}
 
 
 def meerkat(happy=False):
-    d = Doc('p' if not happy else 'q')
+    d = Doc('m' if not happy else 'k')
     o = ''
-    # ice ring with dark water
-    o += ell(80, 116, 72, 20, fl('#DDEAF4', '#9DBCD6', 4))
-    o += ell(80, 112, 72, 16, 'fill="#EEF5FA"')
-    o += ell(80, 114, 52, 11.5, fl('#3F6A8C', '#5F86A8', 3))
-    o += ell(70, 112, 26, 4, 'fill="#6E97B8" opacity=".6"')
-    # meerkat body, clipped to above the waterline (+ the water ellipse)
-    bd = ptsd([(42, 116), (40, 84), (52, 50), (80, 34), (108, 50), (120, 84), (118, 116)])
-    cid = d.clip(rect(0, 0, 160, 113) + ell(80, 113, 49, 9))
-    body_tpl = f'<path d="{bd}" {{a}}/>'
-    face = ''
+    # burrow: sand ring with a dark hole
+    o += ell(80, 120, 72, 17, fl(SAND['fill'], SAND['line'], 3.6))
+    o += ell(80, 117, 44, 9, f'fill="{SAND["holeDk"]}"')
+    o += ell(80, 115, 40, 5, f'fill="{SAND["hole"]}" opacity=".6"')
+    # body (slim, upright) clipped to above the hole lip
+    cid = d.clip(rect(0, 0, 160, 117) + ell(80, 117, 44, 9))
+    bd = ptsd([(58, 120), (56, 88), (62, 62), (80, 54), (98, 62), (104, 88), (102, 120)])
+    belly = ell(84, 96, 13, 26, f'fill="{M["belly"]}"')
     o += f'<g clip-path="url(#{cid})">'
-    o += d.shaded(body_tpl, S['fur'], S['sh'], S['line'], dx=-7, dy=-6, w=3.8, hi=hi_ell(62, 52, 12, 7, -36, .8))
-    # flippers
-    if happy:
-        for (x, y, a) in ((40, 78, 50), (120, 78, -50)):
-            o += d.shaded(f'<ellipse cx="{x}" cy="{y}" rx="8" ry="16" transform="rotate({a} {x} {y})" {{a}}/>',
-                          S['fur'], S['sh'], S['line'], dx=-2, dy=-2, w=3.2)
-    else:
-        for (x, y, a) in ((48, 100, 28), (112, 100, -28)):
-            o += d.shaded(f'<ellipse cx="{x}" cy="{y}" rx="7.5" ry="14" transform="rotate({a} {x} {y})" {{a}}/>',
-                          S['fur'], S['sh'], S['line'], dx=-2, dy=-2, w=3.2)
+    o += d.shaded(f'<path d="{bd}" {{a}}/>', M['fur'], M['sh'], M['line'], dx=-5, dy=-4, w=3.4, extra=belly,
+                  hi=hi_ell(66, 80, 4, 10, 6, .45))
     o += '</g>'
-    # fluffy tufts on top
-    o += path('M72,38 Q76,28 80,36 Q84,27 88,38', fl(S['fur'], S['line'], 2.8))
-    o += path('M73,40 L87,40', st(S['fur'], 4))
-    # face
+    # head (rounded, slightly pointed snout to the front)
+    hd = ptsd([(56, 36), (64, 20), (80, 15), (96, 20), (104, 36), (98, 50), (86, 58), (74, 58), (62, 50)])
+    o += d.shaded(f'<path d="{hd}" {{a}}/>', M['fur'], M['sh'], M['line'], dx=-4, dy=-4, w=3.4,
+                  extra=ell(80, 48, 15, 11, f'fill="{M["belly"]}"'), hi=hi_ell(66, 24, 7, 3.5, -30, .5))
+    # small round dark ears
+    for x in (56, 104):
+        o += circ(x, 28, 6.5, fl(M['patch'], M['line'], 2.6))
+    # dark eye patches + eyes
+    for x in (69, 91):
+        o += ell(x, 34, 8.5, 9.5, f'fill="{M["patch"]}" transform="rotate({-12 if x < 80 else 12} {x} 34)"')
+        if happy:
+            o += path(f'M{x - 6},{37} Q{x},{28} {x + 6},{37}', st('#FFF4E2', 3.6))
+        else:
+            o += circ(x, 34, 5.4, f'fill="{M["eye"]}"') + circ(x - 1.8, 32, 2.2, 'fill="#FFFFFF"') + circ(x + 2, 36.5, 1, 'fill="#FFFFFF"')
+    o += ell(64, 46, 5, 3, f'fill="{M["blush"]}" opacity=".85"') + ell(96, 46, 5, 3, f'fill="{M["blush"]}" opacity=".85"')
+    # nose + mouth
+    o += path('M75,44 Q80,41 85,44 Q83,49 80,49 Q77,49 75,44 Z', f'fill="{M["nose"]}"')
     if happy:
-        for x in (62, 98):
-            face += path(f'M{x - 9},{66} Q{x},{54} {x + 9},{66}', st(S['eye'], 4.6))
+        o += path('M74,51 Q80,59 86,51 Z', fl('#7A3A36', M['line'], 1.8))
     else:
-        for x in (62, 98):
-            face += ell(x, 62, 10, 11, f'fill="{S["eye"]}"')
-            face += ell(x - 3.5, 57.5, 4, 3.6, 'fill="#FFFFFF"')
-            face += circ(x + 4, 66, 1.8, 'fill="#FFFFFF"')
-    face += ell(52, 76, 7, 4.5, f'fill="{S["blush"]}" opacity=".85"') + ell(108, 76, 7, 4.5, f'fill="{S["blush"]}" opacity=".85"')
-    face += ell(73, 82, 8, 6.5, f'fill="#FFFFFF" stroke="{S["sh"]}" stroke-width="1.6"')
-    face += ell(87, 82, 8, 6.5, f'fill="#FFFFFF" stroke="{S["sh"]}" stroke-width="1.6"')
-    for (x, y) in ((70, 81), (74, 85), (86, 81), (90, 85)):
-        face += circ(x, y, 1.1, f'fill="{S["line"]}"')
-    face += path('M74,73 Q80,70 86,73 Q84,79 80,80 Q76,79 74,73 Z', f'fill="{S["nose"]}"')
-    face += ell(78, 73.5, 2, 1, 'fill="#FFFFFF" opacity=".8"')
+        o += path('M76,52 Q80,55 84,52', st(M['line'], 2))
+    # paws: held in front of the chest (or one waving)
     if happy:
-        face += path('M73,88 Q80,98 87,88 Z', fl('#7A3A36', S['line'], 2)) + ell(80, 92.5, 3.6, 2, 'fill="#EE8F86"')
+        o += path('M65,66 C63,74 70,80 75,86', st(M['line'], 9.4)) + path('M65,66 C63,74 70,80 75,86', st(M['fur'], 5.2))
+        o += circ(75, 87, 3.4, fl(M['patch'], M['line'], 1.6))
+        o += d.shaded('<path d="M98,74 C108,66 116,54 120,42 C124,40 128,44 126,48 C122,60 112,72 104,80 Z" {a}/>',
+                      M['fur'], M['sh'], M['line'], dx=-1, dy=-1, w=2.8)
+        for (x, y, s) in ((134, 34, 6), (26, 50, 5)):
+            o += sparkle(x, y, s)
+        o += path('M130,46 q6,4 6,10 M132,36 q8,0 12,6', st(M['line'], 2) + ' opacity=".55"')
     else:
-        face += path('M75,89 Q80,93 85,89', st(S['line'], 2.4))
-    for (x0, y0, x1, y1) in ((66, 82, 44, 78), (66, 85, 46, 88), (94, 82, 116, 78), (94, 85, 114, 88)):
-        face += path(f'M{x0},{y0} L{x1},{y1}', st(S['line'], 1.4) + ' opacity=".7"')
-    o += face
-    # front lip of the ice ring over the body base + sparkles
-    o += path('M28,114 Q80,136 132,114', st('#FFFFFF', 3) + ' opacity=".9"')
-    o += path('M10,118 Q80,140 150,118', st('#BCD3E6', 2.4))
-    if happy:
-        for (x, y, r) in ((24, 96, 4), (138, 92, 4), (30, 80, 2.6), (132, 74, 2.6)):
-            o += circ(x, y, r, fl('#CFE6F7', '#7FA6C6', 1.6))
+        for sgn in (-1, 1):
+            x0 = 80 + sgn * 15
+            o += path(f'M{x0},66 C{x0 + sgn * 2},74 {80 + sgn * 9},80 {80 + sgn * 5},86', st(M['line'], 9.4))
+            o += path(f'M{x0},66 C{x0 + sgn * 2},74 {80 + sgn * 9},80 {80 + sgn * 5},86', st(M['fur'], 5.2))
+            o += circ(80 + sgn * 5, 87, 3.4, fl(M['patch'], M['line'], 1.6))
+    # front lip of the burrow
+    o += path('M36,120 Q80,134 124,120', st(SAND['line'], 3.2))
+    o += path('M42,124 Q80,136 118,124', st(SAND['sh'], 3) + ' opacity=".8"')
+    for (x, y, r) in ((20, 112, 3.2), (140, 110, 2.8), (128, 128, 2.4)):
+        o += circ(x, y, r, fl(SAND['fill'], SAND['line'], 1.6))
     return svg(160, 140, o, d.defs_str())
 
 
-# ======================================================================= ARCTIC TERN (200 x 140)
-T = {'body': '#FFFFFF', 'sh': '#E3E8EE', 'line': '#7E8B97', 'wing': '#B8C2CC', 'wingSh': '#97A3AE', 'cap': '#2C2E36',
-     'beak': '#E98A6A', 'beakLn': '#B5603F'}
+# ======================================================================= DOVE (200 x 140)
+T = {'body': '#FFFFFF', 'sh': '#E6E9EE', 'line': '#8A94A0', 'tipw': '#C3C8D0', 'beak': '#E6A98C', 'beakLn': '#B07A62',
+     'eye': '#2F2A30'}
 
 
 def dove_wing(d, up, far):
     if up:
-        pts = 'M110,66 C108,46 96,24 62,4 C70,22 72,36 76,48 C78,58 82,64 86,68 Z' if not far else 'M118,62 C118,44 112,26 100,10 C100,26 98,44 102,62 Z'
+        pts = [(102, 64), (98, 42), (86, 22), (66, 8), (54, 10), (52, 20), (58, 36), (68, 50), (80, 62)]
     else:
-        pts = 'M108,68 C98,90 82,108 58,128 C70,106 76,92 80,72 Z' if not far else 'M118,66 C116,86 110,104 100,118 C98,100 98,86 100,68 Z'
-    col = T['wing'] if not far else T['wingSh']
-    o = d.shaded(f'<path d="{pts}" {{a}}/>', col, T['wingSh'] if not far else '#808C97', T['line'], dx=-2, dy=-2, w=3.2)
-    return o
+        pts = [(104, 70), (98, 90), (88, 106), (72, 120), (58, 122), (56, 110), (64, 96), (74, 82), (84, 72)]
+    if far:
+        pts = [(x * .55 + 58, y * .8 + (8 if up else 14)) for (x, y) in pts]
+    dd = ptsd(pts)
+    tipc = T['tipw']
+    tx, ty = pts[4]
+    tip = ell(tx, ty, 18 if not far else 11, 16 if not far else 11, f'fill="{tipc}"')
+    feathers = ''
+    if not far:
+        fp = ([(66, 26, 78, 34), (70, 40, 84, 46)] if up else [(70, 104, 82, 98), (78, 88, 90, 84)])
+        feathers = ''.join(path(f'M{x0},{y0} L{x1},{y1}', st(T['line'], 1.8) + ' opacity=".5"') for (x0, y0, x1, y1) in fp)
+    col = T['body'] if not far else T['sh']
+    return d.shaded(f'<path d="{dd}" {{a}}/>', col, T['sh'] if not far else '#D2D7DE', T['line'], dx=-2, dy=-2, w=3,
+                    extra=tip + feathers)
 
 
 def dove(flap=False):
-    d = Doc('t' if not flap else 'u')
+    d = Doc('d' if not flap else 'e')
     up = not flap
     o = dove_wing(d, up, True)
-    # forked tail streamers
-    o += path('M54,72 C40,70 26,62 12,52 C26,66 34,72 44,78 Z', fl(T['body'], T['line'], 3))
-    o += path('M54,76 C40,82 26,88 14,92 C28,82 36,80 46,74 Z', fl(T['sh'], T['line'], 3))
-    # body (slim teardrop to the right)
-    bd = 'M46,74 C64,62 104,54 132,56 C150,57 160,64 160,74 C158,86 134,90 110,88 C84,86 62,82 46,74 Z'
-    o += d.shaded(f'<path d="{bd}" {{a}}/>', T['body'], T['sh'], T['line'], dx=-3, dy=-5, w=3.6)
+    # fan tail (left)
+    o += d.shaded('<path d="M58,72 L22,58 C18,66 18,80 22,88 L58,80 Z" {a}/>', T['body'], T['sh'], T['line'], dx=-2, dy=-2, w=3,
+                  extra=path('M22,58 C18,66 18,80 22,88 L30,86 C27,78 27,68 30,60 Z', f'fill="{T["tipw"]}"'))
+    # body: plump teardrop
+    bd = 'M50,76 C62,58 100,50 128,54 C146,56 156,66 154,78 C150,92 126,96 104,94 C80,92 60,88 50,76 Z'
+    o += d.shaded(f'<path d="{bd}" {{a}}/>', T['body'], T['sh'], T['line'], dx=-3, dy=-5, w=3.4)
     # head
-    o += d.shaded('<circle cx="146" cy="62" r="17" {a}/>', T['body'], T['sh'], T['line'], dx=-3, dy=-3, w=3.6)
-    # black cap (top + back of head)
-    o += path('M130,58 C130,44 150,40 162,52 C160,56 154,57 150,56 C142,55 136,58 130,64 Z', f'fill="{T["cap"]}"')
-    # beak (coral) + eye + blush
-    o += path('M160,60 L190,66 L160,70 Z', fl(T['beak'], T['beakLn'], 2.4))
-    o += circ(152, 62, 4.6, f'fill="{T["cap"]}"') + circ(150.6, 60.4, 1.7, 'fill="#FFFFFF"')
-    o += ell(150, 72, 5, 3, 'fill="#F3BFB2" opacity=".8"')
-    # tiny coral feet tucked under
-    o += path('M102,88 l-6,6 M108,88 l-5,7', st(T['beak'], 3.4))
+    o += d.shaded('<circle cx="146" cy="54" r="19" {a}/>', T['body'], T['sh'], T['line'], dx=-3, dy=-3, w=3.4,
+                  hi=hi_ell(140, 44, 6, 3.5, -30, .9))
+    o += path('M162,52 L180,57 L162,62 Z', fl(T['beak'], T['beakLn'], 2.2))
+    o += circ(152, 50, 4.8, f'fill="{T["eye"]}"') + circ(150.4, 48.4, 1.8, 'fill="#FFFFFF"')
+    o += ell(150, 63, 5, 3, 'fill="#F3BFB2" opacity=".8"')
+    o += path('M100,94 l-4,8 M108,94 l-3,8', st(T['beak'], 3.4))
     o += dove_wing(d, up, False)
     return svg(200, 140, o, d.defs_str())
 
 
 # ======================================================================= ICON (512, full bleed)
-def knit_hat(cx, cy, s):
-    """A red knitted beanie, centre of the brim (cx, cy), width ~ 1.0 s. Answer red base/dark/light."""
+def bucket(cx, cy, s):
+    """A red sand bucket, bottom centre (cx, cy), height s. Answer red base/dark/light."""
     r, dk, lt = '#E84A4A', '#A8282E', '#F7A0A0'
-    w = s
+    tw, bw = s * .92, s * .66
     o = ''
-    dome = (f'M{f(cx - w * .46)},{f(cy)} C{f(cx - w * .48)},{f(cy - s * .7)} {f(cx + w * .48)},{f(cy - s * .7)} '
-            f'{f(cx + w * .46)},{f(cy)} Z')
-    o += path(dome, fl(r, dk, 5))
-    for i in range(-3, 4):   # knit ribs
-        x = cx + i * w * .12
-        o += path(f'M{f(x)},{f(cy - 4)} Q{f(x + i * 3)},{f(cy - s * .3)} {f(cx + i * w * .05)},{f(cy - s * .5)}',
-                  st(dk, 2.6) + ' opacity=".45"')
-    o += ell(cx - w * .2, cy - s * .36, w * .1, s * .06, 'fill="#FFFFFF" opacity=".45" transform="rotate(-30 %s %s)"'
-             % (f(cx - w * .2), f(cy - s * .36)))
-    o += rect(cx - w * .52, cy - s * .08, w * 1.04, s * .2, s * .09, fl(dk, '#7E1C22', 5))
-    for i in range(9):
-        x = cx - w * .44 + i * w * .11
-        o += path(f'M{f(x)},{f(cy - s * .04)} L{f(x)},{f(cy + s * .08)}', st('#C23A3E', 3.2))
-    pr = s * .17
-    o += circ(cx, cy - s * .55, pr, fl(lt, dk, 4.4))
-    for a in range(0, 360, 45):
-        x, y = cx + math.cos(math.radians(a)) * pr * .55, cy - s * .55 + math.sin(math.radians(a)) * pr * .55
-        o += circ(x, y, pr * .18, 'fill="#FFFFFF" opacity=".45"')
+    # handle arching over the top
+    o += path(f'M{f(cx - tw * .46)},{f(cy - s * .9)} C{f(cx - tw * .46)},{f(cy - s * 1.6)} {f(cx + tw * .46)},{f(cy - s * 1.6)} '
+              f'{f(cx + tw * .46)},{f(cy - s * .9)}', st(dk, s * .07))
+    body = (f'M{f(cx - tw / 2)},{f(cy - s * .9)} L{f(cx + tw / 2)},{f(cy - s * .9)} L{f(cx + bw / 2)},{f(cy)} '
+            f'Q{f(cx)},{f(cy + s * .06)} {f(cx - bw / 2)},{f(cy)} Z')
+    o += path(body, fl(r, dk, 5))
+    o += path(f'M{f(cx + tw * .18)},{f(cy - s * .86)} L{f(cx + bw * .2)},{f(cy - 2)} L{f(cx + bw / 2)},{f(cy - 2)} '
+              f'L{f(cx + tw / 2)},{f(cy - s * .86)} Z', f'fill="{dk}" opacity=".35"')
+    o += path(f'M{f(cx - tw * .34)},{f(cy - s * .78)} L{f(cx - bw * .3)},{f(cy - s * .12)}', st('#FFFFFF', s * .06) + ' opacity=".45"')
+    # embossed star
+    sx, sy, sr = cx + s * .02, cy - s * .45, s * .16
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        rr = sr if i % 2 == 0 else sr * .45
+        pts.append(f'{f(sx + math.cos(a) * rr)},{f(sy + math.sin(a) * rr)}')
+    o += f'<polygon points="{" ".join(pts)}" fill="{lt}" stroke="{dk}" stroke-width="2.4" stroke-linejoin="round"/>'
+    # rolled rim
+    o += rect(cx - tw * .54, cy - s * 1.0, tw * 1.08, s * .16, s * .08, fl(r, dk, 5))
+    o += path(f'M{f(cx - tw * .44)},{f(cy - s * .95)} L{f(cx + tw * .3)},{f(cy - s * .95)}', st(lt, s * .04))
     return o
+
+
+def palm_leaf(x, y, ang, L, col='#5E8C4A', lt='#8DB26B'):
+    o = f'<g transform="translate({x},{y}) rotate({ang})">'
+    o += path(f'M0,0 C{L * .3},-{L * .16} {L * .7},-{L * .14} {L},{L * .08} C{L * .7},{L * .02} {L * .3},{L * .06} 0,0 Z', fl(col, '#3F6634', 4))
+    for i in range(1, 8):
+        t = i / 8
+        bx, by = L * t, -L * .12 * math.sin(t * math.pi) + L * .08 * t * t
+        o += path(f'M{f(bx)},{f(by)} l{f(L * .09)},{f(L * (.2 - .1 * t))}', st(col, L * .07))
+        o += path(f'M{f(bx)},{f(by)} l{f(L * .1)},-{f(L * (.16 - .08 * t))}', st(lt, L * .06))
+    o += path(f'M0,0 C{L * .3},-{L * .16} {L * .7},-{L * .14} {L},{L * .08}', st('#3F6634', 3))
+    return o + '</g>'
 
 
 def icon():
     d = Doc('i')
-    d.defs.append('<linearGradient id="isky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16204A"/>'
-                  '<stop offset="1" stop-color="#3B4F7E"/></linearGradient>')
-    d.defs.append('<filter id="iglow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>')
+    d.defs.append('<linearGradient id="isky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FC9EE"/>'
+                  '<stop offset=".7" stop-color="#F7E9C4"/><stop offset="1" stop-color="#F7E2B4"/></linearGradient>')
+    d.defs.append('<filter id="iglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>')
     o = rect(0, 0, 512, 512, 0, 'fill="url(#isky)"')
-    # stars
-    for (x, y, r) in ((40, 60, 2.6), (120, 30, 2), (300, 44, 2.4), (470, 70, 2.8), (440, 180, 2), (60, 200, 2.2),
-                      (200, 110, 1.8), (380, 120, 1.8), (486, 260, 2)):
-        o += circ(x, y, r, 'fill="#FFF6D6" opacity=".9"')
-    # aurora ribbon (blurred bands + crisp cores)
-    bands = [('M-20,150 C80,90 170,190 270,130 C360,80 430,150 540,100', '#7FE3B0', 46, .55),
-             ('M-20,190 C90,140 180,230 280,170 C370,120 440,190 540,140', '#6FD3E0', 34, .45),
-             ('M-20,112 C90,70 190,140 290,96 C380,56 450,110 540,70', '#B9A3F0', 28, .45)]
-    o += '<g filter="url(#iglow)">' + ''.join(path(p, st(c, w) + f' opacity="{op}"') for p, c, w, op in bands) + '</g>'
-    o += ''.join(path(p, st(c, w * .3) + f' opacity="{op * .8}"') for p, c, w, op in bands)
-    # Sasa rising from the drift, near paw held high with the found hat (arm behind the head: only the paw shows)
+    # sun glow
+    o += circ(300, 70, 60, 'fill="#FFF1B8" opacity=".9" filter="url(#iglow)"')
+    o += circ(300, 70, 36, 'fill="#FFE9A0"')
+    # far dunes
+    o += path('M-10,360 C80,316 170,320 260,350 C340,312 440,306 530,336 L530,530 L-10,530 Z', 'fill="#E9CC93"')
+    # palm leaves from the top-left corner
+    for (a, L) in ((4, 200), (32, 180), (60, 140), (-16, 170)):
+        o += palm_leaf(-24, -14, a, L)
+    # the water spring (right) behind the dune: a jet with a splashing crown
+    jx, jy, jh = 392, 448, 168
+    o += path(f'M{jx - 22},{jy} C{jx - 16},{jy - 60} {jx - 14},{jy - 110} {jx - 12},{jy - jh} L{jx + 12},{jy - jh} '
+              f'C{jx + 14},{jy - 110} {jx + 16},{jy - 60} {jx + 22},{jy} Z', fl(WATER['lt'], WATER['deep'], 4))
+    o += path(f'M{jx - 4},{jy - 14} C{jx - 5},{jy - 70} {jx - 5},{jy - 110} {jx - 3},{jy - jh + 6}', st(WATER['foam'], 6) + ' opacity=".9"')
+    crown = ptsd([(jx - 34, jy - jh + 6), (jx - 30, jy - jh - 14), (jx - 14, jy - jh - 26), (jx, jy - jh - 34),
+                  (jx + 14, jy - jh - 26), (jx + 30, jy - jh - 14), (jx + 34, jy - jh + 6), (jx, jy - jh + 2)])
+    o += path(crown, fl(WATER['lt'], WATER['deep'], 4))
+    o += path(f'M{jx - 18},{jy - jh - 16} Q{jx - 6},{jy - jh - 28} {jx + 8},{jy - jh - 24}', st(WATER['foam'], 5))
+    for (x, y, r) in ((jx - 48, jy - jh + 6, 7), (jx + 48, jy - jh + 8, 7), (jx - 54, jy - jh + 40, 5.5),
+                      (jx + 54, jy - jh + 42, 5.5), (jx - 24, jy - jh - 52, 5), (jx + 26, jy - jh - 50, 5)):
+        o += path(f'M{f(x)},{f(y - r * 1.5)} Q{f(x + r)},{f(y - r * .2)} {f(x)},{f(y + r)} Q{f(x - r)},{f(y - r * .2)} {f(x)},{f(y - r * 1.5)} Z',
+                  fl(WATER['lt'], WATER['deep'], 2.6))
+    # the found red bucket riding on top of the jet
+    o += bucket(jx, jy - jh - 14, 104)
+    for (x, y, sz) in ((jx - 76, jy - jh - 110, 13), (jx + 80, jy - jh - 70, 16), (jx + 52, jy - jh - 190, 10)):
+        o += sparkle(x, y, sz)
+    # Sasa cheering beside it (the cheer frame, feet hidden in the dune)
     n = Doc('j')
-    K, X, Y = 1.36, 214, 332
-    up = ((204, 204), -161, 142, True, False, False)
-    g = arm(n, *up) + arm(n, (112, 206), 150, 60, True, False, False)
-    g += body(n) + scarf_band(n) + head(n, 'wide', 'big', (3, 3), (0, 0)) + scarf_front(n)
+    K, X, Y = 1.36, 170, 502
+    d.defs.extend([])
+    g = sasa(n, 'cheer')
     d.defs.extend(n.defs)
-    o += f'<g transform="translate({X},{Y}) scale({K}) translate(-156,-170)">{g}</g>'
-    px, py = paw_pt(*up[:3])
-    hx, hy = X + (px - 156) * K, Y + (py - 170) * K
-    o += knit_hat(hx + 4, hy - 14, 118)
-    # sparkles round the hat
-    for (x, y, s) in ((hx - 74, hy - 70, 12), (hx + 74, hy - 40, 14), (hx + 40, hy - 120, 9)):
-        o += path(f'M{f(x)},{f(y - s)} Q{f(x + 2)},{f(y - 2)} {f(x + s)},{f(y)} Q{f(x + 2)},{f(y + 2)} {f(x)},{f(y + s)} '
-                  f'Q{f(x - 2)},{f(y + 2)} {f(x - s)},{f(y)} Q{f(x - 2)},{f(y - 2)} {f(x)},{f(y - s)} Z', 'fill="#FFE27A"')
-    # snow drift in front
-    drift = 'M-10,420 C40,380 120,372 200,398 C270,380 360,370 420,388 C470,400 500,410 530,404 L530,530 L-10,530 Z'
-    o += d.shaded(f'<path d="{drift}" {{a}}/>', SNOW['fill'], SNOW['sh'], SNOW['line'], dx=-14, dy=-12, w=5,
-                  hi=path('M40,406 C90,386 150,386 196,404', st('#FFFFFF', 8) + ' opacity=".9"'))
-    for (x, y, r) in ((90, 470, 4), (300, 450, 3.4), (420, 480, 4), (210, 490, 3)):
-        o += circ(x, y, r, f'fill="{SNOW["sh"]}"')
-    # flung snow bits
-    for (x, y, r) in ((100, 360, 9), (70, 330, 6), (380, 350, 8), (412, 322, 5.5)):
-        o += circ(x, y, r, fl(SNOW['fill'], SNOW['line'], 2.6))
+    o += f'<g transform="translate({X},{Y}) scale({K}) translate(-150,-292)">{g}</g>'
+    # sand dune in front
+    dune = 'M-10,450 C60,412 150,408 230,434 C300,418 380,404 440,418 C480,428 506,440 530,436 L530,530 L-10,530 Z'
+    o += d.shaded(f'<path d="{dune}" {{a}}/>', SAND['fill'], SAND['sh'], SAND['line'], dx=-14, dy=-12, w=5,
+                  hi=path('M30,444 C80,424 140,422 190,434', st(SAND['hi'], 8) + ' opacity=".9"'))
+    o += ell(jx, jy + 10, 44, 11, fl(WATER['mid'], WATER['deep'], 4))
+    o += ell(jx - 8, jy + 7, 22, 4, f'fill="{WATER["lt"]}"')
+    for (x, y) in ((90, 486), (300, 474), (440, 492)):
+        o += path(f'M{x - 18},{y} q18,-7 36,0', st(SAND['rip'], 4))
     return svg(512, 512, o, d.defs_str())
+
+
+def write_sasa():
+    for p in POSES:
+        d = Doc('s')
+        write(f'characters/sasa_{p}.svg', svg(300, 300, sasa(d, p), d.defs_str()))
+    d = Doc('s')
+    write('characters/sasa_jump.svg', svg(300, 300, jump(d), d.defs_str()))
+    d = Doc('s')
+    write('characters/sasa_dive.svg', svg(300, 300, dive(d), d.defs_str()))
+    old = os.path.join(OUT, 'characters', 'sasa_slide.svg')
+    if os.path.exists(old):
+        os.remove(old)
 
 
 def main():

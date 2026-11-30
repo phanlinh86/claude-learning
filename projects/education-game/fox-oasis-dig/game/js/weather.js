@@ -1,24 +1,28 @@
-/* Sasa's Snow Dig — FO.Weather (headless, deterministic sky + ambient life for the arctic snowfield; DESIGN §5.3). Node-safe.
+/* Sasa's Oasis Dig — FO.Weather (headless, deterministic sky + ambient life for the desert oasis; DESIGN §5.3). Node-safe.
  *
  *   const wx = new FO.Weather({ width, height, seed, groundY });
  *   wx.resize(W, H, groundY);          // world.layout.groundY
- *   wx.setWeather(i, { instant });     // 0 spring, 1 summer, 2 autumn, 3 winter (polar night) (2.5 s crossfade)
+ *   wx.setWeather(i, { instant });     // 0 spring, 1 summer, 2 autumn, 3 winter (a starry desert night) (2.5 s crossfade)
  *   wx.setParty(on, { instant })       // session-done party: confetti + gold stars drift whatever the mood
  *   wx.update(dt);                     // fixed 1/60 s steps
- *   wx.addSand(x, y, n)                // snow clumps kicked up (world 'scoop' / 'fling' / 'rub')
- *   wx.addDust(x, y, n)                // a soft powder puff (world 'puff' / 'sandLand' / 'sandTap' / 'slidePuff' / 'meerkat')
- *   wx.burst(x, y, { kind: 'confetti'|'sparkle'|'stars'|'feathers'|'dots'|'dust'|'sand'|'snow'|'leaves', n, color })   // one-shot
+ *   wx.addSand(x, y, n)                // golden sand clumps kicked up (world 'scoop' / 'fling' / 'pounce')
+ *   wx.addDust(x, y, n)                // a soft sand puff, cream (world 'puff' / 'sandLand' / 'sandTap' / 'meerkat' / 'popOut')
+ *   wx.addDrops(x, y, n)               // turquoise water droplets splashing out (world 'fountain'), gravity
+ *   wx.burst(x, y, { kind: 'confetti'|'sparkle'|'stars'|'feathers'|'dots'|'dust'|'sand'|'snow'|'leaves'|'drops', n, color })
  *   wx.ambient { skyTop, skyMid, skyBottom (hex), tint (rgba overlay for the scene | null), light 0..1 (overall brightness),
  *                night 0..1, sunX, sunY (logical px, centre), sunA 0..1, moonX, moonY, moonA 0..1, mist 0..1 (spring haze),
- *                glow 0..1 (winter moonlight glow over the field), aurora 0..1 (how strong the sky aurora behind everything
- *                is: spring 0.25, summer 0.15, autumn 0.45, winter 1), mood 'spring'|'summer'|'autumn'|'winter', moodIndex,
- *                env (= mood), envFrom, envMix 0..1 (crossfade from envFrom to env), party 0..1 }
+ *                glow 0..1 (winter moonlight glow over the field), aurora (always 0: no aurora in the desert), heat 0..1
+ *                (summer 1: render draws a heat shimmer near the horizon), stars 0..1 (winter 1: the starry sky + milky band),
+ *                mood 'spring'|'summer'|'autumn'|'winter', moodIndex, env (= mood), envFrom, envMix 0..1 (crossfade from
+ *                envFrom to env), party 0..1 }
  *   wx.clouds[] { type 'cloud_a'|'cloud_b', x, y (centre), s (scale of the 300×140 sprite), alpha, flipX }   slow drift
- *   wx.particles[] { type (= sprite: snow, sand, dust, petal, fluff, leaf_a, leaf_b, sparkle, star, mote, confetti_a,
- *                    confetti_b, dot, feather), sprite, x, y, size (drawn px, square), r (= size / 2), rot, alpha,
- *                    layer 'back'|'front', kind, color (hex tint | null), flipX? }  SCREEN px. 'back' = behind the drifts
- *                    (ambient life, snowfall, sky stars), 'front' = over everything (snow clumps, powder, confetti, sparkles,
- *                    feathers).
+ *   wx.shoot   null | { x, y (head), vx, vy (px/s), len (tail px), life, age, alpha }   a rare shooting star (winter night):
+ *                render draws a thin fading streak from (x, y) back along −(vx, vy) for len px
+ *   wx.particles[] { type (= sprite: snow (= a golden sand-grain cluster), sand, dust, petal, fluff, leaf_a, leaf_b, sparkle,
+ *                    star, mote, confetti_a, confetti_b, dot, feather, drop), sprite, x, y, size (drawn px, square),
+ *                    r (= size / 2), rot, alpha, layer 'back'|'front', kind, color (hex tint | null), flipX? }  SCREEN px.
+ *                    'back' = behind the dunes (ambient life, sand ribbons, sky stars), 'front' = over everything (sand
+ *                    clumps, puffs, droplets, confetti, sparkles, feathers).
  */
 (function (FO) {
   'use strict';
@@ -31,32 +35,32 @@
   function toHex(c) { return '#' + (16777216 + (Math.round(c[0]) << 16) + (Math.round(c[1]) << 8) + Math.round(c[2])).toString(16).slice(1).toUpperCase(); }
 
   // DESIGN §3 skies per mood (the env artist's RECIPE may refine them). sun / moon positions as fractions of (W, H); sunA /
-  // moonA visibility; clouds = how many of the 6 show; aurora = sky aurora strength (DESIGN §5.3).
+  // moonA visibility; clouds = how many of the 6 show; aurora always 0 (desert); heat = summer heat shimmer; stars = the
+  // starry night sky (DESIGN §5.3).
   var MOODS = [
-    { name: 'spring', top: '#BFE3F5', mid: '#D5EDF8', bottom: '#EAF6FB', tint: [255, 248, 236, 0.04],
-      amb: { light: 0.97, night: 0, sunX: 0.18, sunY: 0.28, sunA: 1, moonX: 0.8, moonY: 0.1, moonA: 0, mist: 0.4, glow: 0, clouds: 3, aurora: 0.25 },
-      emitters: [{ kind: 'petal', sprite: 'petal', layer: 'back', count: 6, size: [12, 18], alpha: [0.7, 0.95] },
-        { kind: 'mote', sprite: 'mote', layer: 'back', count: 8, size: [8, 14], alpha: [0.4, 0.75], color: '#FFFBEA' },
-        { kind: 'dew', sprite: 'sparkle', layer: 'back', count: 5, size: [10, 16], alpha: [0.55, 0.9], color: '#FFFFFF' }] },
-    { name: 'summer', top: '#86CBEF', mid: '#ADDCF3', bottom: '#D4EEF8', tint: null,
-      amb: { light: 1, night: 0, sunX: 0.62, sunY: 0.12, sunA: 1, moonX: 0.8, moonY: 0.1, moonA: 0, mist: 0, glow: 0, clouds: 2, aurora: 0.15 },
-      emitters: [{ kind: 'fluff', sprite: 'fluff', layer: 'back', count: 9, size: [14, 22], alpha: [0.75, 1] },
-        { kind: 'mote', sprite: 'mote', layer: 'back', count: 4, size: [7, 12], alpha: [0.3, 0.55], color: '#FFFFFF' }] },
-    { name: 'autumn', top: '#C6A9C4', mid: '#F3C79A', bottom: '#F8E3C4', tint: [255, 170, 110, 0.07],
-      amb: { light: 0.88, night: 0.1, sunX: 0.84, sunY: 0.4, sunA: 1, moonX: 0.2, moonY: 0.14, moonA: 0.1, mist: 0.1, glow: 0.15, clouds: 3, aurora: 0.45 },
-      emitters: [{ kind: 'leaf', sprite: 'leaf_a', alt: 'leaf_b', layer: 'back', count: 9, size: [14, 22], alpha: [0.8, 1] },
-        { kind: 'mote', sprite: 'mote', layer: 'back', count: 5, size: [8, 14], alpha: [0.45, 0.8], color: '#FFD9A0' }] },
-    { name: 'winter', top: '#1E2A52', mid: '#2B3A68', bottom: '#3B4F7E', tint: [30, 42, 95, 0.24],
-      amb: { light: 0.6, night: 1, sunX: 0.84, sunY: 0.5, sunA: 0, moonX: 0.76, moonY: 0.15, moonA: 1, mist: 0, glow: 1, clouds: 1, aurora: 1 },
-      emitters: [{ kind: 'snow', sprite: 'snow', layer: 'back', count: 40, size: [8, 16], alpha: [0.6, 0.95], color: '#FFFFFF' },
-        { kind: 'twinkle', sprite: 'star', layer: 'back', count: 16, size: [8, 14], alpha: [0.5, 1], color: '#FFF6D8' }] }
+    { name: 'spring', top: '#BFE6F2', mid: '#D9ECE8', bottom: '#F3F1DE', tint: [255, 248, 236, 0.04],
+      amb: { light: 0.97, night: 0, sunX: 0.18, sunY: 0.28, sunA: 1, moonX: 0.8, moonY: 0.1, moonA: 0, mist: 0.3, glow: 0, clouds: 3, aurora: 0, heat: 0, stars: 0 },
+      emitters: [{ kind: 'petal', sprite: 'petal', layer: 'back', count: 7, size: [12, 18], alpha: [0.7, 0.95] },   // desert-flower petals
+        { kind: 'mote', sprite: 'mote', layer: 'back', count: 8, size: [8, 14], alpha: [0.4, 0.75], color: '#FFFBEA' }] },
+    { name: 'summer', top: '#8FD0F0', mid: '#C3DEDA', bottom: '#F7E9C4', tint: [255, 236, 200, 0.05],
+      amb: { light: 1, night: 0, sunX: 0.62, sunY: 0.12, sunA: 1, moonX: 0.8, moonY: 0.1, moonA: 0, mist: 0, glow: 0, clouds: 1, aurora: 0, heat: 1, stars: 0 },
+      emitters: [{ kind: 'fluff', sprite: 'fluff', layer: 'back', count: 8, size: [12, 20], alpha: [0.55, 0.85] },   // heat motes
+        { kind: 'grain', sprite: 'snow', layer: 'back', count: 2, size: [8, 12], alpha: [0.5, 0.8] }] },              // a rare sand-grain drift
+    { name: 'autumn', top: '#C9AFC9', mid: '#F2C48F', bottom: '#F8E3C4', tint: [255, 170, 110, 0.07],
+      amb: { light: 0.9, night: 0.1, sunX: 0.84, sunY: 0.4, sunA: 1, moonX: 0.2, moonY: 0.14, moonA: 0.1, mist: 0.1, glow: 0.15, clouds: 3, aurora: 0, heat: 0.25, stars: 0 },
+      emitters: [{ kind: 'ribbon', sprite: 'snow', layer: 'back', count: 16, size: [8, 14], alpha: [0.45, 0.8] },  // the breeze: sand ribbons
+        { kind: 'leaf', sprite: 'leaf_a', alt: 'leaf_b', layer: 'back', count: 6, size: [14, 22], alpha: [0.8, 1] }] },   // tumbling palm bits
+    { name: 'winter', top: '#1C2450', mid: '#2A3564', bottom: '#3A4A7A', tint: [30, 42, 95, 0.24],
+      amb: { light: 0.6, night: 1, sunX: 0.84, sunY: 0.5, sunA: 0, moonX: 0.76, moonY: 0.15, moonA: 1, mist: 0, glow: 1, clouds: 1, aurora: 0, heat: 0, stars: 1 },
+      emitters: [{ kind: 'twinkle', sprite: 'star', layer: 'back', count: 26, size: [7, 14], alpha: [0.5, 1], color: '#FFF6D8' }] }
   ];
+  var SHOOT_EVERY = [6, 14];   // s between shooting stars on the winter night
   MOODS.forEach(function (m) { m._top = hex(m.top); m._mid = hex(m.mid); m._bot = hex(m.bottom); m._tint = m.tint || [255, 255, 255, 0]; });
-  var NUM_KEYS = ['light', 'night', 'sunX', 'sunY', 'sunA', 'moonX', 'moonY', 'moonA', 'mist', 'glow', 'clouds', 'aurora'];
+  var NUM_KEYS = ['light', 'night', 'sunX', 'sunY', 'sunA', 'moonX', 'moonY', 'moonA', 'mist', 'glow', 'clouds', 'aurora', 'heat', 'stars'];
   var PARTY_EMIT = [{ kind: 'glint', sprite: 'star', layer: 'front', count: 10, size: [12, 20], alpha: [0.6, 0.95], color: '#FFD54A' },
     { kind: 'glint', sprite: 'sparkle', layer: 'front', count: 10, size: [10, 18], alpha: [0.6, 0.95], color: '#FFF6C8' }];
   var CONFETTI = ['#E84A4A', '#FF9A2E', '#FFD23F', '#4CC26B', '#3C8DE8', '#8E44AD', '#FF8FC0'];
-  var SNOW = ['#F4F8FC', '#E3ECF5', '#FFFFFF'];   // powder puffs (DESIGN §3 snow)
+  var DUST = ['#F3E3BF', '#EAD7AA', '#FBF1DA'];   // sand puffs (DESIGN §3 sand, cream)
 
   function Weather(opts) {
     opts = opts || {};
@@ -69,12 +73,13 @@
     this.mood = 0; this.weather = 0; this.ramp = [0, 0, 0, 0];
     this._fadeU = 1; this._from = null; this._fromMood = 0;
     this.party = 0; this._partyT = 0;
+    this.shoot = null; this._shootT = 4;
     this.ambient = {};
     this._makeClouds();
     this.setWeather(opts.weather || 0, { instant: true });
   }
   Weather.MOODS = MOODS; Weather.NAMES = NAMES; Weather.CAP = HARD_CAP; Weather.AMBIENT_CAP = AMBIENT_CAP; Weather.FADE_TIME = FADE_TIME;
-  Weather.SPRITES = ['snow', 'sand', 'dust', 'petal', 'fluff', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'mote', 'confetti_a', 'confetti_b', 'dot', 'feather'];
+  Weather.SPRITES = ['snow', 'sand', 'dust', 'petal', 'fluff', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'mote', 'confetti_a', 'confetti_b', 'dot', 'feather', 'drop'];
   Weather.SKY = MOODS.map(function (m) { return [m.top, m.bottom]; });
 
   var P = Weather.prototype;
@@ -85,6 +90,7 @@
   P.resize = function (W, H, groundY) {
     var sx = W / this.width, sy = H / this.height, i;
     for (i = 0; i < this.particles.length; i++) { var p = this.particles[i]; p.x *= sx; p.y *= sy; if (p.y0 !== undefined) p.y0 *= sy; if (p.landY !== undefined) p.landY *= sy; }
+    if (this.shoot) { this.shoot.x *= sx; this.shoot.y *= sy; }
     for (i = 0; i < this.clouds.length; i++) { var c = this.clouds[i]; c.x *= sx; c.y *= sy; c.y0 *= sy; }
     this.width = W; this.height = H;
     this.groundY = groundY !== undefined && isFinite(groundY) ? groundY : this.groundY * sy;
@@ -125,7 +131,7 @@
     for (k = 0; k < NUM_KEYS.length; k++) { var key = NUM_KEYS[k]; a['_' + key] = L(f[key], m.amb[key]); }
     a.skyTop = toHex(a._top); a.skyMid = toHex(a._mid); a.skyBottom = toHex(a._bot);
     a.tint = a._tint[3] > 0.004 ? 'rgba(' + Math.round(a._tint[0]) + ',' + Math.round(a._tint[1]) + ',' + Math.round(a._tint[2]) + ',' + a._tint[3].toFixed(3) + ')' : null;
-    a.light = a._light; a.night = a._night; a.mist = a._mist; a.glow = a._glow; a.aurora = a._aurora;
+    a.light = a._light; a.night = a._night; a.mist = a._mist; a.glow = a._glow; a.aurora = 0; a.heat = a._heat; a.stars = a._stars;
     a.sunX = a._sunX * W; a.sunY = a._sunY * Math.min(H, this.groundY); a.sunA = a._sunA;
     a.moonX = a._moonX * W; a.moonY = a._moonY * Math.min(H, this.groundY); a.moonA = a._moonA;
     a.party = this.party;
@@ -194,24 +200,28 @@
         p.y = anywhere ? r.float(0.2, 0.95) * G : G - r.float(0, 60); p.vy = -r.float(8, 18); p.sway = r.float(10, 24); p.sw = r.float(0.4, 0.9); p.rot = 0;
         p.life = r.float(6, 11); p.age = anywhere ? r.float(0, p.life) : 0;
         break;
-      case 'dew':    // twinkles low over the ground (melt-water drips glinting)
-        p.y = r.float(0.55, 0.98) * G; p.life = r.float(0.9, 1.8); p.age = anywhere ? r.float(0, p.life) : 0; p.rotV = r.float(-1, 1);
-        break;
-      case 'leaf':   // a dwarf-birch leaf on the autumn breeze: drifts sideways, flutters and tumbles down
+      case 'leaf':   // a dry palm-frond bit on the autumn breeze: drifts sideways, flutters and tumbles down
         p.y = anywhere ? r.float(0.1, 0.85) * G : r.float(0.05, 0.5) * G; p.x = anywhere ? r.float(0, W) : -20;
         p.vx = r.float(26, 48); p.vy = r.float(12, 24); p.sway = r.float(14, 28); p.sw = r.float(0.8, 1.5); p.spin = r.float(-1.6, 1.6);
         break;
-      case 'petal':  // a lilac saxifrage petal: slower and lighter than a leaf
+      case 'petal':  // a desert-flower petal (muted lilac / cream): slower and lighter than a leaf
         p.y = anywhere ? r.float(0.1, 0.85) * G : r.float(0.05, 0.5) * G; p.x = anywhere ? r.float(0, W) : -20;
         p.vx = r.float(12, 26); p.vy = r.float(7, 14); p.sway = r.float(10, 20); p.sw = r.float(0.6, 1.2); p.spin = r.float(-0.8, 0.8);
         break;
-      case 'fluff':  // cotton-grass fluff: floats sideways, bobbing up and down, hardly falls
+      case 'fluff':  // a summer heat mote / seed: floats sideways, bobbing up and down, hardly falls
         p.y = anywhere ? r.float(0.2, 0.9) * G : r.float(0.35, 0.9) * G; p.x = anywhere ? r.float(0, W) : -20; p.y0 = p.y;
         p.vx = r.float(14, 30); p.bob = r.float(10, 26); p.sw = r.float(0.3, 0.7); p.spin = r.float(-0.4, 0.4);
         break;
-      case 'snow':   // gentle snowfall: slow terminal speed, a sideways sway, a slow spin
-        p.y = anywhere ? r.float(-0.05, 0.95) * G : -r.float(10, 40); p.x = r.float(-0.05, 1.05) * W;
-        p.vy = r.float(22, 42) * (p.size / 12); p.sway = r.float(10, 24); p.sw = r.float(0.5, 1.2); p.spin = r.float(-0.8, 0.8);
+      case 'ribbon': {   // autumn breeze: sand grains streaming sideways in 3 wavy bands low over the dunes (a sand ribbon)
+        var band = r.int(0, 2);
+        p.y0 = G * (0.6 + 0.12 * band) + r.float(-10, 10); p.x = anywhere ? r.float(0, W) : -r.float(10, 120);
+        p.vx = r.float(150, 240) * (1 - 0.15 * band); p.amp = r.float(8, 18); p.k = r.float(0.008, 0.014); p.ph = band * 2.1 + r.float(-0.3, 0.3);
+        p.spin = r.float(-3, 3); p.y = p.y0 + p.amp * Math.sin(p.ph + p.x * p.k);
+        break;
+      }
+      case 'grain':   // summer: a rare sand grain drifting low over the dunes on the hot air
+        p.y0 = r.float(0.65, 0.95) * G; p.x = anywhere ? r.float(0, W) : -20; p.y = p.y0;
+        p.vx = r.float(30, 60); p.bob = r.float(4, 10); p.sw = r.float(0.4, 0.8); p.spin = r.float(-1, 1);
         break;
       case 'twinkle':   // a star in the sky band, twinkling
         p.y = r.float(0.03, 1) * sb; p.x = r.float(0.02, 0.98) * W; p.rot = 0; p.tw = r.float(1.2, 2.6);
@@ -230,6 +240,7 @@
 
   P.addSand = function (x, y, n) { this.burst(x, y, { kind: 'sand', n: n || 8 }); };
   P.addDust = function (x, y, n) { this.burst(x, y, { kind: 'dust', n: n || 5 }); };
+  P.addDrops = function (x, y, n) { this.burst(x, y, { kind: 'drops', n: n || 10 }); };
 
   /** One-shot effect particles in SCREEN px (count toward the cap; the oldest ambient ones make room). */
   P.burst = function (x, y, o) {
@@ -246,13 +257,18 @@
           a = r.float(-Math.PI * 0.95, -Math.PI * 0.05); sp = r.float(260, 560);
           p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.rotV = r.float(-8, 8); p.tumbleW = r.float(6, 14); p.life = r.float(1.8, 2.6);
           break;
-        case 'sand': case 'snow':   // a snow clump: ballistic, bounces once on the ground
+        case 'drops':   // a water droplet of the fountain splash: thrown up and out, falls (gravity), no bounce
+          p.sprite = 'drop'; p.kind = 'drop'; p.size = r.float(8, 14); p.color = o.color ? tintOf(o.color) : null;
+          a = r.float(-Math.PI * 0.85, -Math.PI * 0.15); sp = r.float(180, 420);
+          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.g = 1100; p.life = r.float(0.6, 1.0); p.landY = y + r.float(10, 40); p.rot = 0;
+          break;
+        case 'sand': case 'snow':   // a golden sand clump: ballistic, bounces once on the ground
           p.sprite = 'sand'; p.kind = 'sand'; p.size = r.float(8, 16); if (!o.color) p.color = null;
           a = r.float(-Math.PI * 0.92, -Math.PI * 0.08); sp = r.float(160, 420);
           p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.g = 1400; p.rotV = r.float(-10, 10); p.life = r.float(0.8, 1.2); p.landY = y + r.float(0, 30); p.bounced = false;
           break;
         case 'dust':   // a soft puff: expands, rises a little, fades
-          p.sprite = 'dust'; p.kind = 'dust'; p.size = r.float(16, 30); p.color = o.color ? tintOf(o.color) : r.pick(SNOW);
+          p.sprite = 'dust'; p.kind = 'dust'; p.size = r.float(16, 30); p.color = o.color ? tintOf(o.color) : r.pick(DUST);
           a = r.float(-Math.PI, 0); sp = r.float(30, 110);
           p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp * 0.6; p.life = r.float(0.5, 0.9); p.rotV = r.float(-1, 1);
           break;
@@ -293,10 +309,29 @@
     if (this.party !== this._partyT) this.party = this._partyT > this.party ? Math.min(this._partyT, this.party + h / FADE_TIME) : Math.max(this._partyT, this.party - h / FADE_TIME);
     this._ambient();
     this._stepClouds(h);
+    this._stepShoot(h);
     this._lastTargets = this._targets();
     this._populate(false);
     var ps = this.particles;
     for (var i = ps.length - 1; i >= 0; i--) if (i < ps.length) this._stepP(ps[i], h);
+  };
+  /** A rare shooting star on the winter night (only while the night sky is up): every SHOOT_EVERY s, a 0.7–1.1 s streak
+   *  across the upper sky band, down and to one side. */
+  P._stepShoot = function (h) {
+    var S = this.shoot, r = this.rng;
+    if (S) {
+      S.age += h; S.x += S.vx * h; S.y += S.vy * h;
+      var u = S.age / S.life; S.alpha = Math.sin(Math.PI * clamp(u, 0, 1)) * this.ambient.stars;
+      if (u >= 1) this.shoot = null;
+      return;
+    }
+    if (this.ambient.stars < 0.8) { this._shootT = Math.max(this._shootT, 2); return; }
+    this._shootT -= h;
+    if (this._shootT > 0) return;
+    this._shootT = r.float(SHOOT_EVERY[0], SHOOT_EVERY[1]);
+    var dir = r.chance(0.5) ? 1 : -1, sb = this._skyBottom(), sp = r.float(520, 760), a = r.float(0.25, 0.5);
+    this.shoot = { x: r.float(0.15, 0.85) * this.width, y: r.float(0.08, 0.45) * sb, vx: dir * sp * Math.cos(a), vy: sp * Math.sin(a), len: r.float(90, 150),
+      life: r.float(0.7, 1.1), age: 0, alpha: 0 };
   };
   P._kill = function (p) { var i = this.particles.indexOf(p); if (i >= 0) this.particles.splice(i, 1); };
   P._respawn = function (p) { this._kill(p); if (this._live(p)) this._spawn(p.group, p.emitter, false); };
@@ -313,7 +348,7 @@
         p.alpha = p.a0 * p.fade * Math.sin(Math.PI * u);
         break;
       }
-      case 'dew': case 'glint':
+      case 'glint':
         u = p.age / p.life;
         if (u >= 1) { this._respawn(p); return; }
         p.rot += (p.rotV || 0) * h; p.size = p.s0 * (0.5 + 0.7 * Math.sin(Math.PI * u)); p.alpha = p.a0 * p.fade * Math.sin(Math.PI * u);
@@ -333,12 +368,24 @@
         if (p.x > W + 30) { this._respawn(p); return; }
         break;
       }
-      case 'snow': {    // falls at its terminal speed, sways, melts into the field
-        p.x += p.sway * Math.cos(p.ph + p.age * p.sw) * h; p.y += p.vy * h; p.rot += p.spin * h;
-        p.alpha = p.a0 * p.fade * clamp((G - p.y) / 50, 0, 1);
-        if (p.y > G) { this._respawn(p); return; }
+      case 'ribbon': {   // streams along its wavy band; fades in / out at the screen edges
+        p.x += p.vx * h; p.y = p.y0 + p.amp * Math.sin(p.ph + p.x * p.k + this.time * 1.3); p.rot += p.spin * h;
+        p.alpha = p.a0 * p.fade * clamp((p.x + 10) / 80, 0, 1) * clamp((W + 30 - p.x) / 80, 0, 1);
+        if (p.x > W + 30) { this._respawn(p); return; }
         break;
       }
+      case 'grain':
+        p.x += p.vx * h; p.y = p.y0 + p.bob * Math.sin(p.ph + p.age * p.sw * TAU); p.rot += p.spin * h;
+        p.alpha = p.a0 * p.fade;
+        if (p.x > W + 30) { this._respawn(p); return; }
+        break;
+      case 'drop':
+        u = p.age / p.life;
+        if (u >= 1 || (p.vy > 0 && p.y >= p.landY)) { this._kill(p); return; }
+        p.vy += p.g * h; p.x += p.vx * h; p.y += p.vy * h;
+        p.rot = Math.atan2(p.vy, p.vx) - Math.PI / 2;   // the droplet points along its motion
+        p.alpha = u > 0.7 ? (1 - u) / 0.3 : 1;
+        break;
       case 'twinkle':
         p.alpha = p.a0 * p.fade * (0.55 + 0.45 * Math.sin(p.ph + p.age * p.tw * TAU * 0.5));
         p.size = p.s0 * (0.85 + 0.2 * Math.sin(p.ph * 2 + p.age * p.tw * TAU * 0.5));

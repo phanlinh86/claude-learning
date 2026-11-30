@@ -1,5 +1,5 @@
-/* FO main (Sasa's Snow Dig) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
- * world events (rub or tap a snow drift, the paw scoops, the thing pops out, a hat twirls, finds float up into the aurora) into
+/* FO main (Sasa's Oasis Dig) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
+ * world events (tap a sand dune, the whirlwind blows the sand away, the thing pops out, a water spring lifts a right find onto the flying carpet) into
  * voice, sound, effects and UI (docs/VOICE.md §1.2). Taps reach the world only through FO.Input (HUD / menus never reach the canvas). */
 (function (FO) {
   'use strict';
@@ -192,7 +192,7 @@
     const evs = world.drainEvents();
     for (const e of evs) onEvent(e);
   }
-  let lastAsk = null, lastFoundAt = -1e9, scoopSaid = 0, flySaid = false;
+  let lastAsk = null, lastFoundAt = -1e9, scoopSaid = 0, flySaid = false, fountainSaid = false, oasisSaid = false, pounceSaid = false;
   const voiceIdleQueue = () => !(FO.Voice && FO.Voice.queueLength && FO.Voice.queueLength() > 0);
   const step = () => world.stepInfo || (world.cur && world.cur.steps && world.cur.steps[Math.max(0, world.step)]) || null;
   const moundOf = id => (world.mounds || []).find(m => m.id === id) || null;
@@ -222,6 +222,7 @@
   function onEvent(e) {
     switch (e.type) {
       case 'level':
+        fountainSaid = false;
         weather.setWeather(e.weather != null ? e.weather : e.level % 4, {});
         FO.Audio.setMood(e.weather != null ? e.weather : e.level); FO.Audio.play('chapter');
         FO.UI.setDots(world.roundsPerLevel || 4, 0);
@@ -273,11 +274,21 @@
         } else { lastFoundAt = performance.now(); speak(line('sayFound', ev2(e)), { interrupt: true }); }
         break;
       }
-      case 'twirl':   // a right hat twirls before it floats up
-        FO.Audio.play('twinkle');
-        render.burst('sparkles', e.x, e.y - 50, { n: 12, color: e.thing && e.thing.color });
+      case 'fountain': {   // a water spring lifts the right find (DESIGN §5.2)
+        FO.Audio.play('fountain');
+        if (weather.addDrops) weather.addDrops(e.x, e.y - (e.h || 60), 10);
+        if (!fountainSaid && !e.count && !(world.cur && world.cur.kind === 'count') && voiceIdleQueue() && !pendingPrompt) { fountainSaid = true; speak(T('fountain')); }
         break;
-      case 'hop': {   // the find floats up into the aurora (it may pass the bubble: fade it, visual P2-3)
+      }
+      case 'oasis': {   // the hole becomes a tiny pool with a palm sprout
+        FO.Audio.play('bloop');
+        if (weather.burst) weather.burst(e.x, e.y, { kind: 'sparkle', n: 6 });
+        if (!oasisSaid && stats.correct >= 4 && voiceIdleQueue() && !pendingPrompt) { oasisSaid = true; speak(T('oasis')); }
+        break;
+      }
+      case 'pounce': FO.Audio.play('fwump'); if (weather.addSand) weather.addSand(e.x, e.y - 10, 10); if (weather.addDust) weather.addDust(e.x, e.y, 6); break;
+      case 'popOut': FO.Audio.play('boing'); if (weather.addDust) weather.addDust(e.x, e.y, 4); if (!pounceSaid && voiceIdleQueue()) speak(T('popOut')); pounceSaid = false; break;
+      case 'hop': {   // the find floats from the spring onto the flying carpet (it may pass the bubble: fade it, visual P2-3)
         FO.Audio.play('shimmer'); FO.UI.fadeBubble(true);
         const st = world.cur && world.cur.steps, lastStep = st && world.step >= st.length - 1;
         if (!flySaid && lastStep && !pendingPrompt && voiceIdleQueue()) { flySaid = true; speak(T('fly')); }   // queued after the found line (playtest P2-4)
@@ -288,13 +299,13 @@
         FO.Audio.play('rub', { dir: e.dir || 1 });
         if (weather.addSand) weather.addSand(e.x, e.y, 2);
         break;
-      case 'rubDemo': speak(T('rub'), { priority: true }); break;   // while the ghost hand rubs (playtest P1-1)
+      case 'tapDemo': speak(T('rub'), { priority: true }); break;   // while the ghost hand taps the right dune (the tap hint line)
       case 'slide': {
         FO.Audio.play('wheee');
-        if (voiceIdleQueue() && Math.random() < 0.5) speak(T('slide'));   // queued behind the praise, never on top
+        pounceSaid = false;
+        if (voiceIdleQueue() && Math.random() < 0.5) { pounceSaid = true; speak(T('pounce')); }   // queued behind the praise, never on top
         break;
       }
-      case 'slidePuff': if (weather.addDust) weather.addDust(e.x, e.y, 3); break;
       case 'stepDone': {
         if (!e.last) FO.Audio.play('stepDone');
         const s = world.cur && world.cur.steps && world.cur.steps[e.step];

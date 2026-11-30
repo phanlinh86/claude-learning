@@ -1,5 +1,5 @@
-// Bun's Dino Dig — renders the app icon SVG to the PNGs iOS/Android need for "Add to Home Screen".
-// Usage: node tools/render_icons.js   (after python3 tools/art_bun.py writes game/assets/default/icon.svg)
+// Sasa's Oasis Dig — renders the app icon SVG to the PNGs iOS/Android need for "Add to Home Screen".
+// Usage: node tools/render_icons.js   (after python3 tools/art_sasa.py writes game/assets/default/icon.svg)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 (async () => {

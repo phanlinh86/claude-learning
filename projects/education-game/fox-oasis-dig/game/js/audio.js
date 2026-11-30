@@ -1,7 +1,8 @@
-/* FO.Audio (Sasa's Snow Dig) — every sound is synthesized with WebAudio (no files to license or download).
- * Snow "shff / crunch" paw scoops and rub strokes (pitch steps per scoop), powder patter, the reveal "pop", a hat-twirl
- * twinkle, a float-up shimmer + aurora chime, count chimes, a friendly boing, a meerkat pup "ork" + giggle, dove flutter,
- * the belly-slide "wheee", a soft arctic breeze, and a music-box / celesta loop per season (ducked while Sasa speaks).
+/* FO.Audio (Sasa's Oasis Dig) — every sound is synthesized with WebAudio (no files to license or download).
+ * Whirlwind "whoosh" gusts (filtered noise sweeps, a little higher every gust), sand patter, the reveal "pop", a water
+ * spring "fsssh" + "bloop", a float shimmer + carpet chime, count chimes, a friendly boing, a meerkat chirp, dove
+ * coo-flutter, Sasa's pounce "boing-fwump", a desert breeze with far bird calls by day and crickets at night, and a
+ * kalimba / oud-like pluck / music-box loop per season (ducked while Sasa speaks).
  * Chain: sfx / music / amb → master (mute) → compressor → user volume × 1.6 makeup → speakers (phones are quiet).
  * iOS: call unlock() inside the first touchend/click (it also switches the audio session to 'playback'). */
 (function (FO) {
@@ -10,12 +11,13 @@
   // one pentatonic "home" note per paint colour, so each colour has its own voice (fill shimmer / splotch)
   const COLOR_NOTE = { red: 72, orange: 74, yellow: 76, green: 79, blue: 81, purple: 84, pink: 86 };
   const MUSIC = [
-    { root: 62, tempo: 96, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], lead: 'box' },       // spring: D, light music box
-    { root: 65, tempo: 108, prog: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], lead: 'marimba' },  // summer: F, bright
-    { root: 60, tempo: 88, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], lead: 'box' },        // autumn: C, warm music box
+    { root: 62, tempo: 96, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], lead: 'marimba' },   // spring: D, kalimba-ish
+    { root: 64, tempo: 104, prog: [[0, 4, 7], [1, 5, 8], [0, 4, 7], [-2, 1, 5]], lead: 'pluck', desert: true },  // summer: E, oud-like pluck (a gentle Hijaz colour)
+    { root: 62, tempo: 88, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], lead: 'pluck' },     // autumn: D, warm pluck
     { root: 67, tempo: 76, prog: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], lead: 'box' }        // winter: G, slow celesta-like box
   ];
   const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  const SCALE_D = [0, 1, 4, 5, 7, 8, 11, 12, 13, 16, 17];   // a soft Hijaz-like colour for the summer desert
   const SCALE_C = [0, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
 
   const A = {
@@ -64,7 +66,7 @@
       this.sfx.gain.setTargetAtTime(this.sfxOn ? 0.9 : 0, t, 0.03);
       const mv = this.musicOn && this._playing ? (this.ducked ? 0.07 : 0.2) : 0;
       this.music.gain.setTargetAtTime(mv, t, this.ducked ? 0.08 : 0.5);
-      // the amb bus: the underwater hum + stray bubbles, a little lower under speech
+      // the amb bus: a low desert-wind hum + calls, a little lower under speech
       this.amb.gain.setTargetAtTime(this.sfxOn && this._playing ? (this.ducked ? 0.5 : 1) : 0, t, 0.3);
     },
     setVolume(v) { this.setOptions({ volume: v }); },
@@ -97,19 +99,20 @@
       try { h.s.stop(); h.lfo.stop(); h.lfo2.stop(); } catch (e) {}
       this._hum = null;
     },
-    /* call every frame (real seconds): wind gusts + far gulls by day, a soft gust and icy tinkles in winter */
+    /* call every frame (real seconds): breeze gusts + far bird calls by day, crickets on the winter night */
     tick(dt) {
       if (!this.ctx || !this._playing || this.muted || !this.sfxOn) return;
       this._bubT -= dt || 0;
       if (this._bubT > 0) return;
-      if (this.mood === 3) {   // winter night: a soft gust + a few icy tinkles
-        this._bubT = 3 + Math.random() * 4;
-        this.noise(1.6, { vol: 0.03, type: 'bandpass', f0: 500, f1: 900, q: 0.5, attack: 0.5, dest: this.amb });
-        for (let i = 0; i < 3; i++) this.tone(NOTE(96 + SCALE[(Math.random() * 6) | 0]), 0.3, { type: 'sine', vol: 0.02, at: 0.6 + i * 0.25, dest: this.amb });
+      if (this.mood === 3) {   // desert night: crickets (quick high chirps) + a soft breeze now and then
+        this._bubT = 2 + Math.random() * 3;
+        const f = 4200 + Math.random() * 500;
+        for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) this.tone(f, 0.025, { type: 'sine', vol: 0.025, at: k * 0.45 + i * 0.05, attack: 0.003, dest: this.amb });
+        if (Math.random() < 0.3) this.noise(1.6, { vol: 0.025, type: 'bandpass', f0: 500, f1: 900, q: 0.5, attack: 0.5, dest: this.amb });
       } else if (Math.random() < 0.35) {   // a breeze gust
         this._bubT = 3 + Math.random() * 4;
         this.noise(1.4, { vol: 0.03, type: 'bandpass', f0: 600, f1: 1100, q: 0.5, attack: 0.45, dest: this.amb });
-      } else {                 // a far gull / dove: two or three quick calls
+      } else {                 // a far desert bird: two or three quick calls
         this._bubT = 3 + Math.random() * 5;
         const f = 2400 + Math.random() * 1200, n = 2 + (Math.random() * 2 | 0);
         for (let i = 0; i < n; i++) this.tone(f * (1 + i * 0.06), 0.07, { type: 'sine', vol: 0.04, at: i * 0.11, slideTo: f * 1.35, attack: 0.004, dest: this.amb });
@@ -163,17 +166,25 @@
       const r = 1 + (Math.random() - 0.5) * 0.08;
       const cn = NOTE(COLOR_NOTE[opt.color] || 76);
       switch (name) {
-        case 'scoop': {   // a paw scoops snow: a soft crunchy "shff" + a muffled thump, a little higher every scoop
-          const k = 1 + (opt.i || 0) * 0.12;
-          this.noise(0.18, { vol: 0.2, type: 'bandpass', f0: 2600 * k, f1: 1200 * k, q: 0.9, attack: 0.01 });
-          this.noise(0.06, { vol: 0.12, type: 'highpass', f0: 4200, q: 0.7, attack: 0.002, at: 0.03 });   // crunch
-          this.tone(120 * k * r, 0.09, { type: 'sine', vol: 0.16, slideTo: 80 * k }); break;
+        case 'scoop': {   // a whirlwind gust: a rising "whoosh" + sand patter, a little higher every gust
+          const k = 1 + (opt.i || 0) * 0.14;
+          this.noise(0.32, { vol: 0.22, type: 'bandpass', f0: 500 * k, f1: 2400 * k, q: 1.1, attack: 0.05 });
+          this.noise(0.12, { vol: 0.08, type: 'highpass', f0: 4800, q: 0.7, attack: 0.01, at: 0.16 });   // sand patter
+          this.tone(220 * k * r, 0.2, { type: 'sine', vol: 0.08, slideTo: 330 * k, attack: 0.04 }); break;
         }
-        case 'rub': this.noise(0.14, { vol: 0.13, type: 'bandpass', f0: (opt.dir || 1) > 0 ? 2200 : 3000, f1: (opt.dir || 1) > 0 ? 3200 : 2000, q: 0.8, attack: 0.02 }); break;   // swish
-        case 'fling': this.noise(0.22, { vol: 0.08, type: 'highpass', f0: 3200, q: 0.6, attack: 0.02 }); break;   // powder flies
+        case 'fountain':   // a water spring: a fizzy "fsssh" + a few bubbly bloops
+          this.noise(0.7, { vol: 0.16, type: 'bandpass', f0: 1800, f1: 3600, q: 0.6, attack: 0.04 });
+          this.tone(200 * r, 0.3, { type: 'sine', vol: 0.18, slideTo: 620 * r, attack: 0.01 });
+          for (let i = 0; i < 4; i++) this.bubble(0.12 + i * 0.1, 0.12); break;
+        case 'bloop': this.bubble(0, 0.16); this.bubble(0.1, 0.12); this.tone(NOTE(84) * r, 0.3, { type: 'sine', vol: 0.08, at: 0.12 }); break;   // the pool fills
+        case 'fwump':   // Sasa dives head-first into the sand
+          this.tone(160 * r, 0.18, { type: 'sine', vol: 0.3, slideTo: 70, attack: 0.004 });
+          this.noise(0.3, { vol: 0.16, type: 'lowpass', f0: 1400, f1: 400, q: 0.7, attack: 0.005 }); break;
+        case 'rub': this.noise(0.14, { vol: 0.13, type: 'bandpass', f0: (opt.dir || 1) > 0 ? 1400 : 2000, f1: (opt.dir || 1) > 0 ? 2400 : 1300, q: 0.8, attack: 0.02 }); break;   // the finger stirs the wind
+        case 'fling': this.noise(0.22, { vol: 0.08, type: 'highpass', f0: 3600, q: 0.6, attack: 0.02 }); break;   // sand sprays
         case 'twinkle': [0, 7, 12, 19].forEach((n, i) => this.tone(NOTE(88 + n), 0.25, { type: 'sine', vol: 0.1, at: i * 0.06 })); break;
         case 'shimmer': for (let i = 0; i < 6; i++) this.tone(NOTE(84 + SCALE[i]), 0.3, { type: 'sine', vol: 0.07, at: i * 0.07 }); break;
-        case 'wheee': this.tone(420 * r, 0.6, { type: 'sine', vol: 0.12, slideTo: 980 * r, attack: 0.03 }); this.noise(0.7, { vol: 0.07, type: 'bandpass', f0: 1800, f1: 900, q: 0.6, attack: 0.05 }); break;
+        case 'wheee': this.tone(300 * r, 0.4, { type: 'triangle', vol: 0.16, slideTo: 820 * r, attack: 0.02 }); this.noise(0.4, { vol: 0.05, type: 'bandpass', f0: 1200, f1: 2600, q: 0.6, attack: 0.05 }); break;   // the pounce leap
         case 'sandLand': this.noise(0.05, { vol: 0.05, type: 'bandpass', f0: 3200, q: 1.5, attack: 0.003 }); break;
         case 'puff': this.noise(0.14, { vol: 0.07, type: 'lowpass', f0: 900, q: 0.7 }); this.tone(380 * r, 0.08, { vol: 0.06, slideTo: 560 * r }); break;
         case 'reveal':   // the thing pops out of the hole
@@ -186,7 +197,7 @@
           this.tone(NOTE(96), 0.25, { type: 'sine', vol: 0.06, at: 0.36 }); break;
         case 'hopUp': this.tone(260 * r, 0.22, { type: 'triangle', vol: 0.16, slideTo: 900 * r }); break;
         case 'clonk': this.tone(420 * r, 0.12, { type: 'triangle', vol: 0.18, slideTo: 300 * r, attack: 0.003 }); this.noise(0.05, { vol: 0.06, type: 'bandpass', f0: 1400, q: 2 }); break;
-        case 'meerkat': this.tone(330 * r, 0.14, { type: 'triangle', vol: 0.16, slideTo: 250 * r }); this.tone(360 * r, 0.14, { type: 'triangle', vol: 0.14, at: 0.18, slideTo: 270 * r }); this.bubble(0.05, 0.08); break;   // "ork ork" + a splash
+        case 'meerkat': for (let i = 0; i < 3; i++) this.tone(NOTE(86 + (i % 2) * 3) * r, 0.07, { type: 'triangle', vol: 0.15, at: i * 0.11, slideTo: NOTE(89 + (i % 2) * 3) * r, attack: 0.004 }); break;   // a meerkat chirp-chirp
         case 'flutter': for (let i = 0; i < 5; i++) this.noise(0.06, { vol: 0.06, type: 'bandpass', f0: 900, q: 1, at: i * 0.09, attack: 0.01 }); break;
         case 'shellPop': this.tone(520 * r, 0.09, { vol: 0.12, slideTo: 900 * r }); break;            // a shell pops in
         case 'pop': this.tone(520 * r, 0.09, { vol: 0.14, slideTo: 880 * r }); break;
@@ -293,8 +304,9 @@
       if (s === 2 || s === 6) chord.forEach(n => this.tone(NOTE(m.root + n), eighth * 1.4, { vol: 0.05, at, dest: D, attack: 0.008 }));
       const deg = this._phrase[step];
       if (deg != null) {
-        const f = NOTE(m.root + 12 + SCALE[deg]);
-        if (m.lead === 'box') { this.tone(f * 2, eighth * 2.4, { type: 'sine', vol: 0.08, at, dest: D, attack: 0.003 }); this.tone(f * 4.02, eighth, { type: 'sine', vol: 0.018, at, dest: D, attack: 0.003 }); }
+        const f = NOTE(m.root + 12 + (m.desert ? SCALE_D : SCALE)[deg]);
+        if (m.lead === 'pluck') { this.tone(f, eighth * 1.6, { type: 'triangle', vol: 0.11, at, dest: D, attack: 0.002 }); this.tone(f * 2, eighth * 0.5, { type: 'sawtooth', vol: 0.012, at, dest: D, attack: 0.002 }); }
+        else if (m.lead === 'box') { this.tone(f * 2, eighth * 2.4, { type: 'sine', vol: 0.08, at, dest: D, attack: 0.003 }); this.tone(f * 4.02, eighth, { type: 'sine', vol: 0.018, at, dest: D, attack: 0.003 }); }
         else this.mallet(f, eighth * 1.8, { vol: 0.12, at, dest: D });
       }
     }

@@ -1,4 +1,4 @@
-/* Sasa's Snow Dig — FO.PALETTE, FO.COLORS, FO.SHAPES, FO.ANIMALS, FO.AGE_TOPICS, FO.AGE_POOLS, FO.TOY_WORDS, FO.WORDS, FO.Content
+/* Sasa's Oasis Dig — FO.PALETTE, FO.COLORS, FO.SHAPES, FO.ANIMALS, FO.AGE_TOPICS, FO.AGE_POOLS, FO.TOY_WORDS, FO.WORDS, FO.Content
  * (pure + deterministic; DESIGN §5.1)
  *
  *   FO.Content.makeRound(topic, { age, lang, rng, roundIndex, level, surprise, short?, prevKey?, prevN? }) → round  (self-checked)
@@ -10,20 +10,21 @@
  *
  * round = { topic, age, lang, roundIndex, level, surprise: null|'meerkat'|'dove', short, scoops (2 at age 3 and in count rounds, else 3),
  *           mounds: [{ id: 'm0'…, thing }]  (order = slot order), steps: [step], key (the set, order-free), seed }
- * thing = { kind 'hat'|'gem'|'fish'|'toy'|'tablet', color?, shape?, animal?, text?, size? ('big'|'small', size topic only),
+ * thing = { kind 'bucket'|'tile'|'shell'|'toy'|'tablet', color?, shape?, animal?, text?, size? ('big'|'small', size topic only),
  *           nameKind, nameValue }   — nameKind / nameValue name the thing the way this round's question is about:
- *   hat (knitted beanie) → 'color' / red · gem (ice gem) → 'shape' / star (+ color) · fish → 'fish' / 'fish' (size topic:
- *   'size' / big) · toy (plush arctic animal) → 'animal' / fox · tablet (ice block) → 'letter' / 'B' | 'b' or 'number' / 7
+ *   bucket (kid's sand pail) → 'color' / red · tile (glazed mosaic tile) → 'shape' / star (+ color) · shell (scallop) →
+ *   'shell' / 'shell' (size topic: 'size' / big) · toy (plush desert animal) → 'animal' / camel · tablet (sandstone tablet) →
+ *   'letter' / 'B' | 'b' or 'number' / 7
  * step  = { mode 'find'|'count'|'findAll', targets [moundId], need, promptKey, params, nameKind, nameValue }
  *   find:    targets = the ONE right mound (need 1). Every other mound answers it NO (exactly one match).
- *   count:   targets = every fish mound; need = N (< mounds: at least one spare stays buried).
+ *   count:   targets = every shell mound; need = N (< mounds: at least one spare stays buried).
  *   findAll: targets = every mound of that parity (2–3); need = targets.length; ≥ 1 other mound.
  * Prompt keys / params: p.colors {color} · p.shapes {shape} · p.shapes5 {shape, color} · p.size {size, kind} · p.animals {animal} ·
  *   p.count {n} · p.letters {letter} · p.lower {letter (CAPITAL shown), small} · p.initial {letter, animal} · p.add {a, b} ·
  *   p.sub {a, b} · p.oddeven {parity}
  * talk  = { topic, promptKey 'talk.<topic>', params, show: icon | null, choices [{ id, thing: icon, value }], answer, answerId }
- *   icon = DigArt.drawIcon kinds: hat {color} · blob {color} · gem {shape, color} · toy {animal} · fish {} · number {n} ·
- *          letter {text} · dots {n} · size {size, of: 'fish'|'hat', color?}
+ *   icon = DigArt.drawIcon kinds: bucket {color} · blob {color} · tile {shape, color} · toy {animal} · shell {} · number {n} ·
+ *          letter {text} · dots {n} · size {size, of: 'shell'|'bucket', color?}
  */
 (function (FO) {
   'use strict';
@@ -42,8 +43,8 @@
   FO.COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var COLORS = FO.COLORS.slice(0, 6), COLORS5 = FO.COLORS.slice();
   FO.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  FO.ANIMALS = ['fox', 'hare', 'reindeer', 'walrus', 'whale', 'dog', 'goose', 'owl'];
-  FO.THING_KINDS = ['hat', 'gem', 'fish', 'toy', 'tablet'];
+  FO.ANIMALS = ['camel', 'tortoise', 'lizard', 'rabbit', 'owl', 'hedgehog', 'cat', 'goat'];
+  FO.THING_KINDS = ['bucket', 'tile', 'shell', 'toy', 'tablet'];
 
   FO.AGE_TOPICS = {
     3: ['colors', 'shapes', 'size', 'animals'],
@@ -66,16 +67,17 @@
   var MAX_MOUNDS = 8;          // every supported viewport holds 8 mounds at the largest item size (tests/unit: layout capacity)
   var SHAPES3 = ['circle', 'square', 'triangle', 'star', 'heart'];   // age 3; all 8 from age 4
   var SHAPE_PAIRS = [['square', 'rect'], ['circle', 'oval'], ['square', 'diamond']];   // never together in one round
-  var LETTER_POOL = { en: 'ABCDEFGHIKLMNOPRSTUW', vi: 'ABCDEGHIKLMNOPSTUVXY' };
+  var LETTER_POOL = { en: 'ABCDEFGHIKLMNOPRSTUW', vi: 'ABCDEGHIKLMNOPRSTUVXY' };   // VI + R (rùa)
   var LOWER_SKIP = 'IL';                                             // capital I and small l look alike
   var LOWER_PAIRS = [['b', 'd'], ['p', 'q'], ['b', 'p'], ['d', 'q'], ['m', 'w'], ['n', 'u']];   // mirror-confusable small letters
   var ADD_MAX = { 5: 10, 6: 10, 7: 20 }, SUB_MAX = 10, ODDEVEN_MAX = { 5: 10, 6: 12, 7: 20 };
   var SIZE_K = { big: 1.25, small: 0.72 };
-  /* 'initial' words (toy animals, DESIGN §5.1). VI without the classifier "con". EN initials F H R W W D G O (walrus + whale
-   * share W), VI C T T H C C N C (cáo, cá voi, chó, cú share C; thỏ, tuần lộc share T) → a VI initial round holds ≤ 4 toys. */
+  /* 'initial' words (toy animals, DESIGN §5.1). VI without the classifier "con". EN initials C T L R O H C G (camel + cat
+   * share C), VI L R T T C N M D (thằn lằn + thỏ share T) → an initial round holds ≤ 7 toys in either language (content
+   * picks one animal per initial). */
   FO.TOY_WORDS = {
-    en: { fox: 'fox', hare: 'hare', reindeer: 'reindeer', walrus: 'walrus', whale: 'whale', dog: 'dog', goose: 'goose', owl: 'owl' },
-    vi: { fox: 'cáo', hare: 'thỏ', reindeer: 'tuần lộc', walrus: 'hải mã', whale: 'cá voi', dog: 'chó', goose: 'ngỗng', owl: 'cú' }
+    en: { camel: 'camel', tortoise: 'tortoise', lizard: 'lizard', rabbit: 'rabbit', owl: 'owl', hedgehog: 'hedgehog', cat: 'cat', goat: 'goat' },
+    vi: { camel: 'lạc đà', tortoise: 'rùa', lizard: 'thằn lằn', rabbit: 'thỏ', owl: 'cú', hedgehog: 'nhím', cat: 'mèo', goat: 'dê' }
   };
   function langOf(l) { return l === 'vi' ? 'vi' : 'en'; }
   /* FO.WORDS — the shape i18n.js reads: { en: [{ id, word, animal, initial }], vi: [...] } (initial = capital, tone dropped). */
@@ -87,7 +89,7 @@
     return out;
   }
   /** The initial letter of the toy's word (capital, tone marks dropped), or null when it is not in that language's letter pool
-   *  (a word that starts with a marked letter such as Ê / Ơ / Ư is left out; none of the arctic toys does). */
+   *  (a word that starts with a marked letter such as Ê / Ơ / Ư is left out; none of the desert toys does). */
   function initialOf(animal, lang) {
     var w = FO.TOY_WORDS[langOf(lang)][animal];
     if (!w) return null;
@@ -100,7 +102,7 @@
   FO.WORDS = buildWords();
 
   /* Colour-blind / toddler safety (DESIGN §3 + QA visual P1-3): below age 5 one round never holds blue+purple, red+green,
-   * yellow+orange, green+orange or red+orange (every coloured thing: hats, gems), and no pink. In the winter-night chapter (level
+   * yellow+orange, green+orange or red+orange (every coloured thing: buckets, tiles), and no pink. In the winter-night chapter (level
    * % 4 = 3, the colours darken) at ANY age also never red+pink, blue+purple or red+orange. */
   var COLOR_SAFE_BELOW = 5;
   var CLASH = [['blue', 'purple'], ['red', 'green'], ['yellow', 'orange'], ['green', 'orange'], ['red', 'orange']];
@@ -153,14 +155,14 @@
   }
 
   // ---------------- things ----------------
-  function hat(c) { return { kind: 'hat', color: c, nameKind: 'color', nameValue: c }; }
-  function gem(s, c) { return { kind: 'gem', shape: s, color: c, nameKind: 'shape', nameValue: s }; }
-  function fish() { return { kind: 'fish', nameKind: 'fish', nameValue: 'fish' }; }
+  function bucket(c) { return { kind: 'bucket', color: c, nameKind: 'color', nameValue: c }; }
+  function tile(s, c) { return { kind: 'tile', shape: s, color: c, nameKind: 'shape', nameValue: s }; }
+  function shell() { return { kind: 'shell', nameKind: 'shell', nameValue: 'shell' }; }
   function toy(a) { return { kind: 'toy', animal: a, nameKind: 'animal', nameValue: a }; }
   function tablet(text, kind) { return { kind: 'tablet', text: String(text), nameKind: kind, nameValue: kind === 'number' ? +text : String(text) }; }
   function thingKey(t) { return [t.kind, t.color || '', t.shape || '', t.animal || '', t.text || '', t.size || ''].join(':'); }
   function setKey(things) { return things.map(thingKey).sort().join(','); }
-  /** The round's set of things, order-free (count rounds also by N: 6 of 8 fish ≠ 7 of 8). */
+  /** The round's set of things, order-free (count rounds also by N: 6 of 8 shells ≠ 7 of 8). */
   function roundKey(r) { var k = setKey(r.mounds.map(function (q) { return q.thing; })); return r.steps[0] && r.steps[0].mode === 'count' ? k + '#' + r.steps[0].need : k; }
 
   // ---------------- counts ----------------
@@ -204,12 +206,12 @@
   function matches(r, s, t) {
     var p = s.params || {};
     switch (r.topic) {
-      case 'colors': return t.kind === 'hat' && t.color === p.color;
-      case 'shapes': return t.kind === 'gem' && t.shape === p.shape && (s.promptKey !== 'p.shapes5' || t.color === p.color);
+      case 'colors': return t.kind === 'bucket' && t.color === p.color;
+      case 'shapes': return t.kind === 'tile' && t.shape === p.shape && (s.promptKey !== 'p.shapes5' || t.color === p.color);
       case 'size': return t.size === p.size && t.kind === p.kind;
       case 'animals': return t.kind === 'toy' && t.animal === p.animal;
       case 'initial': return t.kind === 'toy' && initialOf(t.animal, r.lang) === p.letter;
-      case 'count': return t.kind === 'fish';
+      case 'count': return t.kind === 'shell';
       case 'letters': return t.kind === 'tablet' && t.text === p.letter;
       case 'lower': return t.kind === 'tablet' && t.text === p.small;
       case 'add': return t.kind === 'tablet' && +t.text === p.a + p.b;
@@ -241,7 +243,7 @@
     if (s.promptKey === 'p.shapes5' && !shapes5Ok(r, m)) return null;
     return s;
   }
-  /** shapes5: the target shares its colour with another gem and its shape with another gem (both are needed). */
+  /** shapes5: the target shares its colour with another tile and its shape with another tile (both are needed). */
   function shapes5Ok(r, m) {
     var c = 0, sh = 0;
     r.mounds.forEach(function (q) { if (q.id === m.id) return; if (q.thing.color === m.thing.color) c++; if (q.thing.shape === m.thing.shape) sh++; });
@@ -262,7 +264,7 @@
         n = moundsFor(rng, age, ri, level);
         n = Math.min(n, maxSafe(age, level));
         cols = colourSet(rng, age, n, level);
-        things = cols.map(hat);
+        things = cols.map(bucket);
         k = stepsFor(rng, age, ri, level, short, n);
         finish(rng.sample(range(0, n - 1), k));
         break;
@@ -271,15 +273,15 @@
         n = moundsFor(rng, age, ri, level);
         if (age < 5) {
           var col = colourSet(rng, age, 1, level)[0];
-          things = shapeSet(rng, age, n).map(function (s) { return gem(s, col); });
+          things = shapeSet(rng, age, n).map(function (s) { return tile(s, col); });
           k = stepsFor(rng, age, ri, level, short, n);
           finish(rng.sample(range(0, n - 1), k));
-        } else {   // shapes5: a 2 × 2 grid of shapes × colours (+ an extra gem) → the answer needs both
+        } else {   // shapes5: a 2 × 2 grid of shapes × colours (+ an extra tile) → the answer needs both
           var sh = shapeSet(rng, age, 3), cs = colourSet(rng, age, 3, level);
-          var grid = [gem(sh[0], cs[0]), gem(sh[0], cs[1]), gem(sh[1], cs[0]), gem(sh[1], cs[1])];
+          var grid = [tile(sh[0], cs[0]), tile(sh[0], cs[1]), tile(sh[1], cs[0]), tile(sh[1], cs[1])];
           var gridT = [0, 1, 2, 3];
           if (n === 3) { grid.pop(); gridT = [0]; }
-          if (n >= 5) grid.push(rng.chance(0.5) ? gem(sh[2], cs[rng.int(0, 1)]) : gem(sh[rng.int(0, 1)], cs[2]));
+          if (n >= 5) grid.push(rng.chance(0.5) ? tile(sh[2], cs[rng.int(0, 1)]) : tile(sh[rng.int(0, 1)], cs[2]));
           var order = rng.shuffle(range(0, grid.length - 1));
           things = order.map(function (j) { return grid[j]; });
           var tg = rng.shuffle(gridT.map(function (g) { return order.indexOf(g); }));
@@ -288,10 +290,10 @@
         }
         break;
       }
-      case 'size': {   // DESIGN §5.1: two fish (or two hats), big × 1.25 and small × 0.72
-        var kind = rng.pick(['fish', 'hat']), c1 = colourSet(rng, age, 1, level)[0];
+      case 'size': {   // DESIGN §5.1: two shells (or two buckets), big × 1.25 and small × 0.72
+        var kind = rng.pick(['shell', 'bucket']), c1 = colourSet(rng, age, 1, level)[0];
         things = rng.shuffle(['big', 'small']).map(function (sz) {
-          var t = kind === 'fish' ? fish() : hat(c1);
+          var t = kind === 'shell' ? shell() : bucket(c1);
           t.size = sz; t.nameKind = 'size'; t.nameValue = sz;
           return t;
         });
@@ -316,7 +318,7 @@
         var rg = countRange(age, ri, level), vals = range(rg[0], rg[1]);
         if (prevN && vals.length > 1) vals = vals.filter(function (v) { return v !== prevN; });
         var N = rng.pick(vals), m = N + countSpares(N, age, level);
-        things = range(1, m).map(fish);
+        things = range(1, m).map(shell);
         finish(null);
         steps.push(S('count', r.mounds.map(function (q) { return q.id; }), N, 'p.count', { n: N }, 'number', N));
         break;
@@ -442,9 +444,9 @@
       byId[m.id] = m;
       if (!t || FO.THING_KINDS.indexOf(t.kind) < 0) return 'thing kind';
       if (!t.nameKind || t.nameValue === undefined) return 'thing name';
-      if ((t.kind === 'hat' || t.kind === 'gem') && !FO.PALETTE[t.color]) return 'thing colour ' + t.color;
-      if (t.kind === 'gem' && FO.SHAPES.indexOf(t.shape) < 0) return 'gem shape';
-      if (t.kind === 'fish' && t.color) return 'fish with a colour';
+      if ((t.kind === 'bucket' || t.kind === 'tile') && !FO.PALETTE[t.color]) return 'thing colour ' + t.color;
+      if (t.kind === 'tile' && FO.SHAPES.indexOf(t.shape) < 0) return 'tile shape';
+      if (t.kind === 'shell' && t.color) return 'shell with a colour';
       if (t.kind === 'toy' && FO.ANIMALS.indexOf(t.animal) < 0) return 'toy animal';
       if (t.kind === 'tablet' && !(t.text && t.text.length)) return 'tablet text';
       if (t.size && !SIZE_K[t.size]) return 'thing size';
@@ -499,7 +501,7 @@
       if (r.topic === 'add' && s.params.a + s.params.b > (ADD_MAX[age] || 10)) return 'sum too big';
       if (r.topic === 'sub' && (s.params.a > SUB_MAX || s.nameValue < 0)) return 'difference range';
     }
-    // colours (DESIGN §3): every coloured thing of the round (hats, gems)
+    // colours (DESIGN §3): every coloured thing of the round (buckets, tiles)
     var cs = [];
     r.mounds.forEach(function (q) { if (q.thing.color && cs.indexOf(q.thing.color) < 0) cs.push(q.thing.color); });
     if (clash(cs, pairsFor(age, r.level)) || (age < COLOR_SAFE_BELOW && cs.indexOf('pink') >= 0)) return 'colour clash in ' + cs.join('+');
@@ -509,16 +511,16 @@
     var bad = pairBad(shapes, SHAPE_PAIRS);
     if (bad) return 'confusable shapes ' + bad.join('+');
     switch (r.topic) {
-      case 'colors': if (!kinds.hat || Object.keys(kinds).length !== 1) return 'colours: hats only'; if (cs.length !== nM) return 'colours: two hats alike'; break;
+      case 'colors': if (!kinds.bucket || Object.keys(kinds).length !== 1) return 'colours: buckets only'; if (cs.length !== nM) return 'colours: two buckets alike'; break;
       case 'shapes':
-        if (!kinds.gem || Object.keys(kinds).length !== 1) return 'shapes: gems only';
+        if (!kinds.tile || Object.keys(kinds).length !== 1) return 'shapes: tiles only';
         for (i = 0; i < shapes.length; i++) if (shapesFor(age).indexOf(shapes[i]) < 0) return 'shape ' + shapes[i] + ' at age ' + age;
         if (age < 5 && (cs.length !== 1 || shapes.length !== nM)) return 'shapes: one colour, all shapes different';
-        if (age >= 5) for (i = 0; i < keys.length; i++) if (keys.indexOf(keys[i]) !== i) return 'shapes5: two gems alike';
+        if (age >= 5) for (i = 0; i < keys.length; i++) if (keys.indexOf(keys[i]) !== i) return 'shapes5: two tiles alike';
         break;
       case 'size': {
         var a0 = r.mounds[0].thing, a1 = r.mounds[1].thing;
-        if (nM !== 2 || a0.kind !== a1.kind || (a0.kind !== 'fish' && a0.kind !== 'hat') || (a0.color || a0.animal || '') !== (a1.color || a1.animal || '') || [a0.size, a1.size].sort().join() !== 'big,small') return 'size pair';
+        if (nM !== 2 || a0.kind !== a1.kind || (a0.kind !== 'shell' && a0.kind !== 'bucket') || (a0.color || a0.animal || '') !== (a1.color || a1.animal || '') || [a0.size, a1.size].sort().join() !== 'big,small') return 'size pair';
         break;
       }
       case 'animals': case 'initial': {
@@ -530,7 +532,7 @@
         }
         break;
       }
-      case 'count': if (!kinds.fish || Object.keys(kinds).length !== 1) return 'count: fish only'; break;
+      case 'count': if (!kinds.shell || Object.keys(kinds).length !== 1) return 'count: shells only'; break;
       default: {   // tablets
         if (!kinds.tablet || Object.keys(kinds).length !== 1) return 'tablets only';
         for (i = 0; i < keys.length; i++) if (keys.indexOf(keys[i]) !== i) return 'two tablets alike';
@@ -558,11 +560,11 @@
   }
   /**
    * makeTalk(topic, { age, lang, rng }) → { topic, promptKey 'talk.<topic>', params, show, choices [{id, thing, value}], answer }
-   *   colors  "What colour is this hat?" {color}       show hat {color},  choices blobs (clash-free below age 5)
-   *   shapes  "Which one is the {shape}?"               show null,         choices gems (one colour)
-   *   size    "Which {kind} is {size}?" {size, kind}    show null,         choices size {size, of 'fish'|'hat'} (big / small)
+   *   colors  "What colour is this bucket?" {color}    show bucket {color}, choices blobs (clash-free below age 5)
+   *   shapes  "Which one is the {shape}?"               show null,         choices tiles (one colour)
+   *   size    "Which {kind} is {size}?" {size, kind}    show null,         choices size {size, of 'shell'|'bucket'} (big / small)
    *   animals "Where is the {animal}?"                  show null,         choices toys
-   *   count   "How many fish?" {n}                      show dots {n},     choices numbers
+   *   count   "How many shells?" {n}                     show dots {n},     choices numbers
    *   letters "Where is the letter {letter}?"           show null,         choices letters
    *   lower   "Find small {small}" {letter, small}      show letter (capital), choices small letters
    *   initial "Which letter does {animal} start with?" {animal, letter}  show toy, choices letters
@@ -576,17 +578,17 @@
     var show = null, params = {}, ch, a, nC = age <= 3 ? 2 : 3;
     switch (topic) {
       case 'colors': {
-        var set = colourSet(rng, age, 3, o.level); a = set[0]; params = { color: a }; show = { kind: 'hat', color: a };
+        var set = colourSet(rng, age, 3, o.level); a = set[0]; params = { color: a }; show = { kind: 'bucket', color: a };
         ch = choicesFrom(rng, a, set, nC, function (c) { return { kind: 'blob', color: c }; }); break;
       }
       case 'shapes': {
         var col = colourSet(rng, age, 1, o.level)[0], shs = shapeSet(rng, age, 3); a = shs[0]; params = { shape: a };
-        ch = choicesFrom(rng, a, shs, nC, function (s) { return { kind: 'gem', shape: s, color: col }; }); break;
+        ch = choicesFrom(rng, a, shs, nC, function (s) { return { kind: 'tile', shape: s, color: col }; }); break;
       }
       case 'size': {
-        var kind = rng.pick(['fish', 'hat']), c2 = colourSet(rng, age, 1, o.level)[0]; a = rng.pick(['big', 'small']); params = { size: a, kind: kind };
-        // icon {kind:'size', size, of:'fish'|'hat', color?} — `of` names the thing (icon.kind is the drawIcon dispatch key)
-        ch = choicesFrom(rng, a, ['big', 'small'], 2, function (s) { var t = { kind: 'size', size: s, of: kind }; if (kind === 'hat') t.color = c2; return t; });
+        var kind = rng.pick(['shell', 'bucket']), c2 = colourSet(rng, age, 1, o.level)[0]; a = rng.pick(['big', 'small']); params = { size: a, kind: kind };
+        // icon {kind:'size', size, of:'shell'|'bucket', color?} — `of` names the thing (icon.kind is the drawIcon dispatch key)
+        ch = choicesFrom(rng, a, ['big', 'small'], 2, function (s) { var t = { kind: 'size', size: s, of: kind }; if (kind === 'bucket') t.color = c2; return t; });
         break;
       }
       case 'animals': {

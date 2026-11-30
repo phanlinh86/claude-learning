@@ -1,4 +1,4 @@
-/* FO.UI (Sasa's Snow Dig) — DOM screens: title, parent settings, HUD, Sasa's speech bubble, pause, Talk time,
+/* FO.UI (Sasa's Oasis Dig) — DOM screens: title, parent settings, HUD, Sasa's speech bubble, pause, Talk time,
  * celebration. Talk-time pictures are drawn with FO.DigArt.drawIcon (Renderer.preview) into small canvases. */
 (function (FO) {
   'use strict';
@@ -24,7 +24,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       const sub = T(lang, 'ui.subtitle'); $('tagline').textContent = sub === 'ui.subtitle' ? '' : sub;
-      document.title = title === 'ui.title' ? "Sasa's Snow Dig" : title;
+      document.title = title === 'ui.title' ? "Sasa's Oasis Dig" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },

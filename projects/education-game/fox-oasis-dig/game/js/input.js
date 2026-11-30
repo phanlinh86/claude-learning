@@ -1,11 +1,12 @@
-/* Sasa's Snow Dig — FO.Input: one-finger TAP + RUB input + kid-proofing + parent hold-gate.
+/* Sasa's Oasis Dig — FO.Input: one-finger TAP (+ optional RUB / circling) input + kid-proofing + parent hold-gate.
  *
- * The child RUBS a snow drift (swipes back and forth: FO.World.pointerMove measures the path and turns every stroke
- * into a paw scoop) or taps it (one scoop), and taps Sasa / the meerkat pup / the dove. A TAP is judged by
- * FO.World.pointerUp AT THE RELEASE position; a press that rubbed is never a tap. The rub needs EVERY pointermove of the
- * active finger, in order and unthrottled — that is exactly what `move` delivers (tested: 120 moves → 120 calls). This module
+ * The child TAPS a sand dune (one tap calls the little whirlwind that blows the sand away by itself) and taps Sasa /
+ * the meerkat / the dove. Circling or rubbing the finger over a dune is optional: FO.World.pointerMove counts the
+ * strokes and queues extra gusts (faster, never needed). A TAP is judged by FO.World.pointerUp AT THE RELEASE position;
+ * a press that rubbed is never a tap. The circling needs EVERY pointermove of the active finger, in order and
+ * unthrottled — that is exactly what `move` delivers (tested: 120 moves → 120 calls). This module
  * guarantees ONE active finger whose whole life reaches the world, in order, exactly once:
- *   - `down(x, y, ev)`  fires SYNCHRONOUSLY inside pointerdown (the drift can squash at once; the canvas has
+ *   - `down(x, y, ev)`  fires SYNCHRONOUSLY inside pointerdown (the dune can squash at once; the canvas has
  *     `touch-action: none`, pointerdown is preventDefault'ed, pointer capture is taken);
  *   - `move(x, y, ev)`  every pointermove of THAT finger, synchronously, unthrottled (the world measures the move);
  *   - `up(x, y, ev)`    pointerup of THAT finger — also when lifted outside the canvas or over the HUD / bubble

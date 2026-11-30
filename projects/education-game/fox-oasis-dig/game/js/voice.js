@@ -1,4 +1,4 @@
-/* Sasa's Snow Dig — FO.Voice: Sasa the polar bear cub talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Sasa's Oasis Dig — FO.Voice: Sasa the little fennec fox talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   FO.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   FO.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -9,8 +9,9 @@
  *   FO.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
  *   FO.Voice.log  — every line Sasa said (also when muted): { t, lang, text }; mirrored to FO.debug.voiceLog
  *   FO.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech: letter names, + − =); pure, unit-tested
- *     "Sasa" is spoken as written in English; in Vietnamese I18N.speech sends "Nu Ca" (vi-VN voices clip the Latin "Sasa").
- *   FO.Voice.RATE / FO.Voice.PITCH  → 0.9 / 1.2 (Sasa's voice; per line overridable with opts.rate / opts.pitch)
+ *     "Sasa" is spoken as written in English; in Vietnamese I18N.speech sends "Sa Sa" (two plain syllables, so vi-VN
+ *     voices say the name evenly) and "meerkat" as "mia cát".
+ *   FO.Voice.RATE / FO.Voice.PITCH  → 0.9 / 1.25 (Sasa's voice; per line overridable with opts.rate / opts.pitch)
  *   FO.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *
  *   FO.Voice.canListen()  → bool (false when unsupported, iOS home-screen app, or permission denied this session)
@@ -42,10 +43,10 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Sasa is a cheerful little polar bear cub: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
-  // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese
-  // tones smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
-  var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;
+  // Sasa is a cheerful little fennec fox: pitch 1.25 (small, bright and quick-witted, a touch higher than a cub voice,
+  // still under ~1.3 where iOS voices start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow;
+  // below ~0.85 Vietnamese tones smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
+  var RATE = 0.9, PITCH = 1.25, MAXQ = 2, STALE_MS = 5000;
 
   var V = {
     log: [], onStart: null, onEnd: null, onListen: null,

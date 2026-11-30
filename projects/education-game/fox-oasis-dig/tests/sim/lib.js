@@ -1,9 +1,9 @@
-// Sasa's Snow Dig — headless playtest harness (report-only; never edits game code).
+// Sasa's Oasis Dig — headless playtest harness (report-only; never edits game code).
 //   const L = require('./lib'); const w = L.mkWorld({ age, lang, vp, seed, config }); const kid = L.makeModel('typical', w, age, seed);
 //   each frame: kid.step(dt); w.update(dt); for (const e of w.drainEvents()) kid.onEvent(e);
 // Loads rng / content / world / bot into node and drives ONLY the public input API (pointerDown / pointerMove / pointerUp,
-// talkAnswer) like a finger: every tap is a press, a hold of a few frames (with a little finger wobble) and a lift; a RUB is a
-// press on the drift, a zig-zag of swings (every corner dispatched as a pointerMove) and a lift.
+// talkAnswer) like a finger: every tap is a press, a hold of a few frames (with a little finger wobble) and a lift; a RUB (an
+// optional circling / rubbing to make the whirlwind faster) is a press on the dune, a zig-zag of swings (every corner dispatched as a pointerMove) and a lift.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -93,8 +93,9 @@ class Finger {
  * love to help the shovel). Curiosity: p = pPoke taps the sand or Bun; p = pAlready re-taps an open hole. Fingers: hold
  * U(hold) s with a U(0, wobble) px drift; p = pDrag drags 45–120 px (≥ 64 px: not a tap → soft), p = pLong holds 0.7–1.4 s
  * (> 1 s: not a tap). Tap points: the mound's safe point + U(±jitter) px. Surprises: taps the meerkat / dove with
- * p = pSurprise. Talk: answers after U(talk) s, right with p = talkRight. RUB: a dig on a buried drift is a rub with p = pRub
- * (U(rubSwings) swings of ±U(rubAmp) px over U(rubTime) s); `taponly` never rubs, `rubber` always does. */
+ * p = pSurprise. Talk: answers after U(talk) s, right with p = talkRight. RUB: a dig on a buried dune is a rub with p = pRub
+ * (U(rubSwings) swings of ±U(rubAmp) px over U(rubTime) s; the game teaches a TAP, so few children rub); `taponly` never rubs,
+ * `rubber` always does. */
 const SKILL = { 3: 0.72, 4: 0.82, 5: 0.86, 6: 0.9, 7: 0.92 };
 const THINK = { 3: [1.6, 3.2], 4: [1.3, 2.6], 5: [1.1, 2.3], 6: [1.0, 2.0], 7: [0.9, 1.8] };
 const BETWEEN = { 3: [0.9, 1.9], 4: [0.8, 1.6], 5: [0.7, 1.4], 6: [0.6, 1.2], 7: [0.5, 1.1] };
@@ -104,12 +105,12 @@ function typicalProfile(age) {
     jitter: age <= 4 ? 18 : 12, followHint: 0.92, pDistract: age <= 4 ? 0.07 : 0.04, distract: [3, 9], pPoke: age <= 4 ? 0.08 : 0.04, pAlready: 0.06,
     pMore: age <= 3 ? 0.35 : 0.5, pDrag: age <= 3 ? 0.04 : 0.02, pLong: age <= 3 ? 0.04 : 0.02, pSurprise: 0.7, talk: [3, 6],
     talkRight: Math.min(0.95, SKILL[age] + 0.05), prompt: 2.4,
-    pRub: age <= 3 ? 0.4 : 0.5, rubSwings: age <= 3 ? [2, 6] : [3, 7], rubAmp: [28, 60], rubTime: age <= 3 ? [0.6, 1.4] : [0.45, 1.0] };
+    pRub: age <= 3 ? 0.1 : 0.15, rubSwings: age <= 3 ? [2, 6] : [3, 7], rubAmp: [28, 60], rubTime: age <= 3 ? [0.6, 1.4] : [0.45, 1.0] };
 }
 function slowProfile() {
   return Object.assign(typicalProfile(3), { skill: 0.6, think: [2.8, 6], between: [1.6, 3.4], countGap: [1.3, 2.6], hold: [0.1, 0.5], wobble: 26,
     jitter: 24, followHint: 0.8, pDistract: 0.15, distract: [4, 12], pPoke: 0.15, pAlready: 0.1, pMore: 0.15, pDrag: 0.08, pLong: 0.08, talk: [4, 9], talkRight: 0.6,
-    pRub: 0.3, rubSwings: [1, 4], rubAmp: [20, 50], rubTime: [0.7, 1.6] });
+    pRub: 0.08, rubSwings: [1, 4], rubAmp: [20, 50], rubTime: [0.7, 1.6] });
 }
 function perfectProfile(age) {
   return Object.assign(typicalProfile(age), { skill: 1, think: [0.8, 1.2], between: [0.4, 0.7], countGap: [0.35, 0.6], wobble: 0, jitter: 4,
@@ -149,7 +150,7 @@ class Kid {
       if (r.chance(0.3)) { const b = w.bunHit(); return { x: b.x, y: b.y }; }
       return { x: r.float(L.field.x0, L.field.x1), y: L.groundY - r.float(0, 6) };
     }
-    const open = w.mounds.filter(m => m.state === 'open' || m.state === 'empty');
+    const open = w.mounds.filter(m => m.state === 'open' || m.state === 'found');
     if (!glow && open.length && r.chance(p.pAlready)) return this.jit(w.moundTap(r.pick(open).id));
     if (r.chance(glow ? p.followHint : p.skill)) {
       // counting / findAll: children dig the right mounds in no particular order

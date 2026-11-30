@@ -1,10 +1,11 @@
-/* FO.Renderer (Sasa's Snow Dig) — draws the arctic snowfield on one canvas: the sky gradient (ambient colours that
- * crossfade spring → summer → autumn → winter), the sky aurora (code), sun / moon, clouds, far sea + mountains / mid snow
- * banks / snowy ground (tools/env_scenes.js RECIPE), the winter moonlight glow, the aurora ribbon (layout.shelf) and its
- * finds, the snow drifts with their peeking things (FO.DigArt; hole back → clipped thing → front of the drift), Sasa (mood
- * frames, blink, talk flaps, bob, hop, belly-slide), his scooping paw, flung snow, finds floating up on a sparkle trail,
- * the meerkat pup, the dove, the hint hand (tap or rub demo), weather particles and juice; the title and the session-done
- * party (every find of the session dancing in the aurora). Logical coordinates (short side 720) × render scale rs. */
+/* FO.Renderer (Sasa's Oasis Dig) — draws the golden desert oasis on one canvas: the sky gradient (ambient colours that
+ * crossfade spring → summer → autumn → winter), the winter milky band + shooting star, sun / moon, clouds, far dunes + mesa
+ * / heat shimmer (summer) / mid palm oasis / sandy ground (tools/env_scenes.js RECIPE), the night moonlight glow, the
+ * flying carpet (layout.shelf) and its finds bobbing on its wave, the sand dunes with their peeking things (FO.DigArt; hole
+ * back → clipped thing → dune / oasis pool), water springs, Sasa the fennec fox (mood frames, blink, talk flaps, bob, hop,
+ * pounce: jump arc + head-first dive), the whirlwind, flung sand, finds floating to the carpet on a sparkle trail, the
+ * meerkat, the dove, the hint hand, weather particles and juice; the title and the session-done party (every find of the
+ * session dancing on the carpet). Logical coordinates (short side 720) × render scale rs. */
 (function (FO) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -15,16 +16,11 @@
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
   const MOODS = ['spring', 'summer', 'autumn', 'winter'];
   // tools/env_scenes.js RECIPE (SKY / GROUND_BOTTOM / FAR_ANCHOR / AURORA)
-  const SKY = { spring: [[0, '#BFE3F5'], [1, '#EAF6FB']], summer: [[0, '#86CBEF'], [1, '#D4EEF8']],
-    autumn: [[0, '#C6A9C4'], [0.45, '#F3C79A'], [1, '#F8E3C4']], winter: [[0, '#1E2A52'], [1, '#3B4F7E']] };
-  const GROUND_BOTTOM = { spring: '#D2DFEB', summer: '#D4E1ED', autumn: '#D6DBE5', winter: '#8D9DBF' };
-  const FAR_ANCHOR = { x: 268, y: 272 };
-  const AURORA = {
-    spring: { strength: 0.25, alpha: 0.5, blend: 'source-over', colors: ['#8FDDB8', '#86CFE0', '#B7A8E6'] },
-    summer: { strength: 0.15, alpha: 0.5, blend: 'source-over', colors: ['#9BE0C0', '#8ED3E6', '#BBAEEA'] },
-    autumn: { strength: 0.45, alpha: 0.55, blend: 'source-over', colors: ['#8ED8B0', '#9CC6E8', '#C2A6E2'] },
-    winter: { strength: 1.0, alpha: 0.6, blend: 'lighter', colors: ['#5FE8A8', '#4FCFD6', '#9C88EE'] },
-  };
+  const SKY = {"spring": [[0, "#BFE6F2"], [1, "#F3F1DE"]], "summer": [[0, "#8FD0F0"], [1, "#F7E9C4"]], "autumn": [[0, "#C9AFC9"], [0.45, "#F2C48F"], [1, "#F8E3C4"]], "winter": [[0, "#1C2450"], [1, "#3A4A7A"]]};
+  const GROUND_BOTTOM = {"spring": "#DDC291", "summer": "#E2C38C", "autumn": "#D9BA8C", "winter": "#857A9C"};
+  const FAR_ANCHOR = {"x": 268, "y": 372}, FAR_HORIZON = 586, MID_POOL = {"x": 540, "y": 260, "rx": 150, "ry": 15};
+  const AURORA = { spring: { strength: 0 }, summer: { strength: 0 }, autumn: { strength: 0 }, winter: { strength: 0 } };   // no aurora in the desert
+  const MILKY = { color: '#C9C3EA', alpha: 0.16 }, HEAT = { color: '#FFF6DC', alpha: 0.28, h: 26 };
   const hexA = (h, al) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${al})`; };
   const BUN = { w: 300, h: 300, ax: 150, ay: 292 };
   const ip = (o, k, a) => { const p = o['_p' + k]; return p == null || o[k] == null ? o[k] : p + (o[k] - p) * a; };
@@ -57,12 +53,14 @@
     const kf = 0.56 * kp, km = 0.74 * kp;
     const kg = Math.max(1, Math.min(1.8, (H - sandY) / 260 * 0.7));
     const cx = W / 2;
-    // the far tile is placed so the big twin peak stands at 68 % (landscape: right of the bubble) / 30 % (portrait)
+    // the far tile is placed so the mesa stands at 68 % (landscape: right of the bubble) / 30 % (portrait)
     const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(W * (portrait ? 0.3 : 0.68) - FAR_ANCHOR.x * kf), y: sandY - 690 * kf };
     const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(cx - 520 * km), y: sandY + 8 - 290 * km };
     const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(cx - 640 * kg), y: sandY - 30 * kg };
     ground.fillY = ground.y + 258 * kg;
-    const hillTop = far.y + FAR_ANCHOR.y * kf;               // highest far-layer pixel (the twin-peak summit)
+    const hillTop = far.y + FAR_ANCHOR.y * kf;               // highest far-layer pixel (the mesa top)
+    const heatY = far.y + FAR_HORIZON * kf;                  // the far desert floor line: heat shimmer sits here
+    const pool = { xs: tileXs(mid.x0, mid.w, W + mid.w).map(x => x + MID_POOL.x * km), y: mid.y + MID_POOL.y * km, rx: MID_POOL.rx * km, ry: MID_POOL.ry * km };
     // sun / moon: landscape → the free sky between the bubble (right edge) and the HUD; portrait → the band between the
     // aurora ribbon (layout.shelf) bottom and the peaks.
     let sun;
@@ -71,7 +69,7 @@
       const s = 140;
       sun = {
         spring: { x: bx + span * 0.2, y: ins.top + 96, size: s },          // low spring sun
-        summer: { x: bx + span * 0.42, y: ins.top + 58, size: s * 0.95 },  // the midnight sun, high
+        summer: { x: bx + span * 0.42, y: ins.top + 64, size: s * 1.15 },  // the big hot sun, high
         autumn: { x: bx + span * 0.86, y: ins.top + 112, size: s * 1.1 },  // low warm sun
         winter: { x: bx + span * 0.3, y: ins.top + 66, size: s * 0.9 },    // the moon
       };
@@ -79,7 +77,7 @@
       const shelfBottom = ins.top + 110 + 124 + 14 + 92, gapMid = (shelfBottom + hillTop) / 2, s = Math.min(160, Math.max(110, hillTop - shelfBottom));
       sun = {
         spring: { x: W * 0.78, y: gapMid + 10, size: s },
-        summer: { x: W * 0.72, y: gapMid - 22, size: s * 0.95 },
+        summer: { x: W * 0.72, y: gapMid - 22, size: s * 1.15 },
         autumn: { x: W * 0.84, y: gapMid + 24, size: s * 1.1 },
         winter: { x: W * 0.76, y: gapMid - 10, size: s * 0.9 },
       };
@@ -87,11 +85,14 @@
     const clouds = portrait
       ? { y0: ins.top + 360, y1: Math.max(ins.top + 380, hillTop - 50), s: 0.7 }
       : { y0: ins.top + 30, y1: ins.top + 100, s: 0.6 };
-    // the sky aurora band (drawn in code behind the far layer)
+    // the sky aurora band (kept for old code; AURORA strengths are 0) and the winter milky band (diagonal, code)
     const aurora = portrait
       ? { y0: ins.top + 30, y1: hillTop + 40, amp: 34 }
       : { y0: ins.top + 4, y1: hillTop + 60, amp: 22 };
-    return { portrait, tall, sandY, kp, far, mid, ground, hillTop, sun, clouds, aurora, starsY1: Math.min(sandY - 60, hillTop + 40) };
+    const milky = portrait
+      ? { y0: ins.top + 120, y1: Math.max(ins.top + 200, hillTop - 160), w: 150 }
+      : { y0: hillTop + 10, y1: ins.top + 20, w: 120 };
+    return { portrait, tall, sandY, kp, far, mid, ground, hillTop, heatY, pool, sun, clouds, aurora, milky, starsY1: Math.min(sandY - 60, hillTop + 40) };
   }
   /** x positions to tile a layer of width tw whose reference tile starts at x0 so that [0, W) is covered. */
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
@@ -169,12 +170,12 @@
         g.globalAlpha = al; g.fillStyle = gr; g.fillRect(0, 0, W, E.sandY + 2); g.globalAlpha = 1;
       };
       if (from !== to && mix < 1) { sky(from, 1); sky(to, mix); } else sky(to, 1);
-      this._skyAurora(amb, from, to, mix);
+      this._skyNight(amb, weather);
       // sun and moon (sunset: a warmer sun)
       const sunA = clamp(amb.sunA == null ? 1 : amb.sunA, 0, 1), moonA = clamp(amb.moonA || 0, 0, 1);
       let sp = E.sun[to === 'winter' ? 'autumn' : to] || E.sun.summer, mp = E.sun.winter;
       const S = this._L && this._L.shelf;
-      if (E.portrait && S) {   // portrait: keep the sun / moon below the aurora ribbon (visual P2-1)
+      if (E.portrait && S) {   // portrait: keep the sun / moon below the flying carpet (visual P2-1)
         const lo = S.y + S.h + 8, fit = o => { const size = Math.max(70, Math.min(o.size, (E.hillTop + 30 - lo))); return Object.assign({}, o, { size, y: Math.max(o.y, lo + size / 2) }); };
         sp = fit(sp); mp = fit(mp);
       }
@@ -196,6 +197,7 @@
         if (al <= 0.01) return;
         g.save(); g.globalAlpha = al;
         for (const l of ['far', 'mid', 'ground']) {
+          if (l === 'mid') this._heat(amb);
           const t = this._tile(l, m), Ly = E[l]; if (!t) continue;
           for (const x of tileXs(Ly.x0, Ly.w, W)) g.drawImage(t, x, Ly.y, Ly.w + 0.5, Ly.h);
         }
@@ -213,25 +215,40 @@
       }
     }
 
-    /** the sky aurora: two wavy ribbons of vertical curtain strips behind the mountains (stronger in winter) */
-    _skyAurora(amb, from, to, mix) {
-      const g = this.g, E = this._env, A = E.aurora, W = this.W; if (!A) return;
-      const amt = clamp(amb.aurora == null ? AURORA[to].strength : amb.aurora, 0, 1);
-      if (amt < 0.03) return;
-      const aur = AURORA[to], cols = aur.colors, t = this.time, step = this.quality < 0.8 ? 10 : 6;
-      g.save(); g.globalCompositeOperation = aur.blend;
-      for (let rb = 0; rb < 2; rb++) {
-        const yc = A.y0 + (A.y1 - A.y0) * (rb ? 0.55 : 0.32), hgt = (A.y1 - A.y0) * (rb ? 0.5 : 0.42);
-        for (let x = -20; x < W + 20; x += step) {
-          const u = x / W, ph = t * (rb ? 0.13 : 0.09);
-          const wv = Math.sin(u * 6.3 + rb * 2 + ph * 4) * A.amp + Math.sin(u * 15 + rb + ph * 7) * A.amp * 0.35;
-          const y = yc + wv, k = 0.55 + 0.45 * Math.sin(u * 9 + rb * 3 + ph * 5) * Math.sin(u * 3.1 + 1 - ph * 3);
-          const ci = (u * 2 + rb * 0.7) % 2, col = ci < 1 ? cols[0] : cols[2], col2 = cols[1];
-          const al = aur.alpha * amt * Math.max(0.15, k) * (rb ? 0.7 : 1);
-          const lgr = g.createLinearGradient(0, y - hgt / 2, 0, y + hgt / 2);
-          lgr.addColorStop(0, hexA(col, 0)); lgr.addColorStop(0.35, hexA(col, al * 0.6)); lgr.addColorStop(0.7, hexA(col2, al)); lgr.addColorStop(1, hexA(col2, 0));
-          g.fillStyle = lgr; g.fillRect(x, y - hgt / 2, step, hgt);   // no overlap: additive overlaps striped (visual P2-5)
-        }
+    /** winter: the soft milky band + a rare shooting star (weather.shoot); stars themselves are weather particles */
+    _skyNight(amb, weather) {
+      const g = this.g, E = this._env, W = this.W, M = E.milky, st = clamp(amb.stars || 0, 0, 1);
+      if (st > 0.03 && M) {
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const ang = Math.atan2(M.y1 - M.y0, W), len = Math.hypot(W, M.y1 - M.y0);
+        g.translate(0, M.y0); g.rotate(ang);
+        const gr = g.createLinearGradient(0, -M.w / 2, 0, M.w / 2);
+        gr.addColorStop(0, hexA(MILKY.color, 0)); gr.addColorStop(0.5, hexA(MILKY.color, MILKY.alpha * st)); gr.addColorStop(1, hexA(MILKY.color, 0));
+        g.fillStyle = gr; g.fillRect(-20, -M.w / 2, len + 40, M.w);
+        g.fillStyle = `rgba(255,255,255,${0.5 * st})`;
+        for (let i = 0; i < 40; i++) { const u = ((i * 0.6180339) % 1), v = Math.sin(i * 12.9898) * 0.5; g.fillRect(u * len, v * M.w * 0.7, 1.6, 1.6); }
+        g.restore();
+      }
+      const sh = weather && weather.shoot;
+      if (sh && sh.alpha > 0.02) {
+        const sp = Math.hypot(sh.vx, sh.vy) || 1, L = sh.len || 90, x0 = sh.x - sh.vx / sp * L, y0 = sh.y - sh.vy / sp * L;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const lg = g.createLinearGradient(x0, y0, sh.x, sh.y);
+        lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, `rgba(255,250,230,${0.9 * sh.alpha})`);
+        g.strokeStyle = lg; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(sh.x, sh.y); g.stroke();
+        g.restore();
+      }
+    }
+    /** summer: heat shimmer along the far desert floor (before the mid layer) */
+    _heat(amb) {
+      const h = clamp(amb.heat || 0, 0, 1); if (h < 0.03) return;
+      const g = this.g, E = this._env, W = this.W, y0 = E.heatY - HEAT.h, t = this.time;
+      g.save();
+      for (let i = 0; i < 7; i++) {
+        const y = y0 + i * (HEAT.h + 8) / 7, al = HEAT.alpha * h * (0.5 + 0.5 * Math.sin(i * 1.7 + t * 1.3));
+        g.strokeStyle = hexA(HEAT.color, al.toFixed(3)); g.lineWidth = 1.6; g.beginPath();
+        for (let x = -10; x <= W + 10; x += 24) { const yy = y + Math.sin(x * 0.03 + t * 2.2 + i) * 2; if (x < 0) g.moveTo(x, yy); else g.lineTo(x, yy); }
+        g.stroke();
       }
       g.restore();
     }
@@ -247,6 +264,7 @@
       const sliding = w.bun && w.bun.slide > 0;   // the belly-slide passes IN FRONT of the front row (visual / playtest P2)
       if (!sliding) this._bun(w.bun, L.bun);
       for (const m of ms) if (!(m.y < bunY - 40)) this._mound(m, a, night);
+      this._fountains(ms, a, night);
       for (const m of ms) this._riseOver(m, a, night);
       if (sliding) this._bun(w.bun, L.bun);
       this._lantern();
@@ -257,14 +275,14 @@
       this._tern(w.dove, a);
       this._hintHand(w.hintHand);
     }
-    /** winter: a soft cool moonlight glow over the drift field so the bluish snow stays readable */
+    /** winter night: a soft lilac moonlight glow over the dune field so the moonlit sand stays readable */
     _lantern() {
       const g = this.g, n = this._night, L = this._L;
       if (n <= 0.02 || !L || !L.field) return;
       const W = this.W, H = this.H, cx = W * 0.58, cy = H * 0.8, r = Math.max(W, H) * 0.55;
       g.save(); g.globalCompositeOperation = 'lighter';
       const lg = g.createRadialGradient(cx, cy, 20, cx, cy, r);
-      lg.addColorStop(0, `rgba(205,222,255,${0.22 * n})`); lg.addColorStop(0.65, `rgba(180,200,240,${0.08 * n})`); lg.addColorStop(1, 'rgba(180,200,240,0)');
+      lg.addColorStop(0, `rgba(228,220,239,${0.2 * n})`); lg.addColorStop(0.65, `rgba(210,200,232,${0.07 * n})`); lg.addColorStop(1, 'rgba(210,200,232,0)');
       g.fillStyle = lg; g.fillRect(0, 0, W, H);
       g.restore();
     }
@@ -276,12 +294,12 @@
       const g = this.g, pop = ip(m, 'pop', a); if (!(pop > 0.01)) return;
       const dig = clamp(ip(m, 'dig', a) || 0, 0, 1), wob = ip(m, 'wob', a) || 0;
       const M = { x: m.x, y: m.y, w: m.w, h0: m.h0, dig };
-      const opt = { glow: m.glow || 0, wob: 0, pop: 1, night, sparkle: m.sparkle || 0, time: this.time };
+      const opt = { glow: m.glow || 0, wob: 0, pop: 1, night, sparkle: m.sparkle || 0, time: this.time, oasis: clamp(ip(m, 'oasis', a) || 0, 0, 1) };
       g.save(); g.translate(m.x + wob, m.y); g.scale(pop, pop);
       M.x = 0; M.y = 0;
       try { if (dig > 0.3) DA().drawHoleBack(g, M, opt); } catch (e) { /* skip */ }
       const rise = ip(m, 'rise', a) || 0;
-      if (m.state !== 'empty' && m.thing) {
+      if (m.hasThing !== false && m.thing) {
         const clipY = (ip(m, 'clipY', a) - m.y);
         g.save(); g.beginPath(); g.rect(-m.w * 2, -2000, m.w * 4, 2000 + clipY); g.clip();
         this._thingAt(m, a, night, true);
@@ -300,17 +318,33 @@
       this._thing(m.thing, null, m.size, { glow: m.glow || 0, dim: m.dim || 0, night });
       g.restore();
     }
-    _riseOver(m, a, night) { if (m.state !== 'empty' && m.thing && (ip(m, 'rise', a) || 0) > 0.6) this._thingAt(m, a, night, false); }
+    /** water springs under right finds (DESIGN §5.2): jet from the hole centre up to m.jetY */
+    _fountains(ms, a, night) {
+      if (!DA() || !DA().drawFountain) return;
+      const g = this.g, sY = FO.CONFIG ? FO.CONFIG.standY : 0.12;
+      for (const m of ms) {
+        const jet = ip(m, 'jet', a) || 0; if (!(jet > 0.01)) continue;
+        const bx = m.x + (ip(m, 'wob', a) || 0), by = m.y - sY * m.h0, h = Math.max(0, by - (ip(m, 'jetY', a) == null ? by : ip(m, 'jetY', a)));
+        g.save(); g.translate(bx, by);
+        try { DA().drawFountain(g, h, this.time, { night, alpha: clamp(jet * 1.6, 0, 1) }); } catch (e) { /* skip */ }
+        g.restore();
+      }
+    }
+    _riseOver(m, a, night) { if (m.hasThing !== false && m.thing && (ip(m, 'rise', a) || 0) > 0.6) this._thingAt(m, a, night, false); }
     _shelf(w, a) {
       const L = this._L, S = L.shelf; if (!S || !DA()) return;
       const g = this.g;
       try { const au = w.aurora || {}; DA().drawShelf(g, S, { night: this._night, slots: true, t: this.time, n: au.n || 0, ripple: au.ripple || 0, glow: au.glow || 0 }); } catch (e) { /* skip */ }
       for (const it of w.shelfItems || []) {
         const al = it.alpha == null ? 1 : it.alpha; if (al <= 0.01) continue;
-        g.save(); g.globalAlpha = al; g.translate(ip(it, 'x', a), ip(it, 'y', a) + (it.dy || 0) + Math.sin(this.time * 1.6 + (it.slot || 0)) * 3); g.scale(it.sx || 1, it.sy || 1);
+        g.save(); g.globalAlpha = al; g.translate(ip(it, 'x', a), ip(it, 'y', a) + (it.dy || 0) + this._carpetDY(w, ip(it, 'x', a))); g.scale(it.sx || 1, it.sy || 1);
         this._thing(it.thing, null, it.s || S.size || 64, { night: this._night * 0.6, shadow: true });
         g.restore();
       }
+    }
+    _carpetDY(w, x) {
+      const S = this._L && this._L.shelf, D = DA(); if (!S || !D || !D.carpetY) return 0;
+      try { return D.carpetY(S, x, { t: this.time, ripple: (w.aurora && w.aurora.ripple) || 0 }) || 0; } catch (e) { return 0; }
     }
     _bunFrame(mood, blink) {
       let nm = 'sasa_' + (mood || 'idle');
@@ -322,7 +356,7 @@
     _bun(b, box, opt = {}) {
       if (!box) return;
       b = b || {};
-      const sliding = !opt.frame && b.mood === 'slide';
+      const sliding = !opt.frame && (b.mood === 'jump' || b.mood === 'dive');
       const nm = opt.frame || this._bunFrame(b.mood, b.blink);
       const hop = clamp(b._phop != null ? lerp(b._phop, b.hop || 0, 1) : (b.hop || 0), 0, 1);
       const k = box.h / BUN.h, bob = (sliding ? 0 : Math.sin(this.time * 2.1) * 2.5) - hop * 18, lean = clamp(b.look || 0, -1, 1) * 0.025;
@@ -330,8 +364,10 @@
       const g = this.g;
       const sx = b.slideX != null ? (b._pslideX != null ? lerp(b._pslideX, b.slideX, this._alpha == null ? 1 : this._alpha) : b.slideX) : 0;
       g.save();
+      const jy = b.jumpY != null ? (b._pjumpY != null ? lerp(b._pjumpY, b.jumpY, this._alpha == null ? 1 : this._alpha) : b.jumpY) : 0;
       g.translate(box.x + sx, box.y);
-      g.fillStyle = `rgba(40,60,90,${0.2 - hop * 0.08})`; g.beginPath(); g.ellipse(0, -2, box.h * 0.28 * (1 - hop * 0.2), box.h * 0.045, 0, 0, TAU); g.fill();
+      if (jy > 0) { g.fillStyle = 'rgba(90,60,30,0.16)'; g.beginPath(); g.ellipse(0, -2, box.h * 0.24, box.h * 0.04, 0, 0, TAU); g.fill(); g.translate(0, -jy); }
+      if (!(jy > 0) && b.mood !== 'dive') { g.fillStyle = `rgba(90,60,30,${0.2 - hop * 0.08})`; g.beginPath(); g.ellipse(0, -2, box.h * 0.28 * (1 - hop * 0.2), box.h * 0.045, 0, 0, TAU); g.fill(); }
       g.rotate(lean);
       g.translate(0, bob); g.scale(1 / Math.sqrt(st), st);
       if (opt.flip || (sliding && (b.slideDir || 1) < 0)) g.scale(-1, 1);
@@ -343,7 +379,7 @@
       const al = S.alpha == null ? 1 : S.alpha; if (al <= 0.01) return;
       const g = this.g;
       g.save(); g.globalAlpha = al; g.translate(ip(S, 'x', a), ip(S, 'y', a));
-      try { DA().drawShovel(g, ip(S, 'angle', a) || 0, S.size || 118, { sand: S.sand || 0, night }); } catch (e) { /* skip */ }
+      try { DA().drawShovel(g, ip(S, 'angle', a) || 0, S.size || 150, { t: (ip(S, 'spin', a) || 0) / ((FO.CONFIG && FO.CONFIG.spinRate) || 16), sand: S.sand || 0, alpha: 1, night }); } catch (e) { /* skip */ }
       g.restore();
     }
     _sand(list, a, night) {
@@ -356,7 +392,7 @@
         g.restore();
       }
     }
-    /** sparkle trails behind finds floating up to the aurora */
+    /** sparkle trails behind finds floating to the carpet */
     _trails(list, a) {
       if (!list) return;
       const g = this.g;
@@ -411,16 +447,17 @@
       g.restore();
     }
 
-    /* ---------- title: Sasa waving with a snowball beside a dug drift with a red hat ---------- */
-    _titleProps(x, y, s) {   // a dug drift with a red hat bobbing out, a star gem and a fish beside; origin = drift bottom centre
+    /* ---------- title: Sasa waving beside a dug dune where a red bucket rides a water spring ---------- */
+    _titleProps(x, y, s) {   // a dug dune with a little spring lifting a red bucket, a star tile and a shell beside; origin = dune bottom centre
       const g = this.g, night = this._night;
       const M = { x: 0, y: 0, w: 1.55 * 112 * s, h0: 0.62 * 112 * s, dig: 1 };
       g.save(); g.translate(x, y);
-      if (DA()) { try { DA().drawHoleBack(g, M, { night }); DA().drawMound(g, M, { night }); } catch (e) { /* skip */ } }
-      const hop = Math.abs(Math.sin(this.time * 2.4)) * 16 * s;
-      g.save(); g.translate(M.w * 0.02, -0.12 * M.h0 - hop); g.rotate(Math.sin(this.time * 2.4) * 0.12); this._thing({ kind: 'hat', color: 'red' }, null, 110 * s, { night }); g.restore();
-      g.save(); g.translate(-M.w * 0.85, 0); g.rotate(-0.08); this._thing({ kind: 'gem', shape: 'star', color: 'yellow' }, null, 76 * s, { night }); g.restore();
-      g.save(); g.translate(-M.w * 1.35, 0); this._thing({ kind: 'fish' }, null, 70 * s, { night }); g.restore();
+      if (DA()) { try { DA().drawHoleBack(g, M, { night }); DA().drawMound(g, M, { night, oasis: 0.35, time: this.time }); } catch (e) { /* skip */ } }
+      const jh = (70 + Math.sin(this.time * 3.1) * 6) * s;
+      if (DA() && DA().drawFountain) { g.save(); g.translate(0, -0.12 * M.h0); try { DA().drawFountain(g, jh, this.time, { night }); } catch (e) { /* skip */ } g.restore(); }
+      g.save(); g.translate(0, -0.12 * M.h0 - jh + 4); g.rotate(Math.sin(this.time * 2.4) * 0.08); this._thing({ kind: 'bucket', color: 'red' }, null, 104 * s, { night }); g.restore();
+      g.save(); g.translate(-M.w * 0.85, 0); g.rotate(-0.08); this._thing({ kind: 'tile', shape: 'star', color: 'yellow' }, null, 76 * s, { night }); g.restore();
+      g.save(); g.translate(-M.w * 1.35, 0); this._thing({ kind: 'shell' }, null, 64 * s, { night }); g.restore();
       g.restore();
     }
     _titleScene(w, o) {
@@ -444,7 +481,7 @@
       const panel = o.boxes && o.boxes.done;
       const fx0 = (ins.left || 0) + 16, fx1 = portrait ? W - (ins.right || 0) - 16 : (panel ? panel.x - 16 : W * 0.58);
       const fy0 = portrait ? (panel ? panel.y + panel.h + 16 : H * 0.4) : (ins.top || 0) + 20, fy1 = gy;
-      let items = this.gallery.length ? this.gallery : [{ thing: { kind: 'hat', color: 'red' }, ph: 0 }, { thing: { kind: 'toy', animal: 'fox' }, ph: 1 }, { thing: { kind: 'gem', shape: 'star', color: 'yellow' }, ph: 2 }];
+      let items = this.gallery.length ? this.gallery : [{ thing: { kind: 'bucket', color: 'red' }, ph: 0 }, { thing: { kind: 'toy', animal: 'camel' }, ph: 1 }, { thing: { kind: 'tile', shape: 'star', color: 'yellow' }, ph: 2 }];
       const nh = clamp((fy1 - fy0) * (portrait ? 0.42 : 0.55), 150, 300);
       const cx = (fx0 + fx1) / 2, by = fy1 - 4;
       this._bun({ blink: false }, { x: cx, y: by, h: nh }, { frame: Math.sin(t * 3) > 0 ? 'sasa_cheer' : 'sasa_happy' });
@@ -513,7 +550,7 @@
           fx.push({ k: 'p', sprite: R() < 0.5 ? 'confetti_a' : 'confetti_b', tint: CONF[i % CONF.length], x: R() * this.W, y: -20 - R() * this.H * 0.5, vx: (R() - 0.5) * 60, vy: 60 + R() * 120,
             g: 30, drag: 0.6, t: 0, life: 5 + R() * 2, size: 22 + R() * 12, rot: R() * TAU, vr: (R() - 0.5) * 10, sway: R() * TAU });
         }
-      } else if (type === 'count') {   // a big numeral floats up over the found fish
+      } else if (type === 'count') {   // a big numeral floats up over the found shell
         fx.push({ k: 'num', x, y, t: 0, life: 0.9, text: String(opt.n || '') });
       }
     }

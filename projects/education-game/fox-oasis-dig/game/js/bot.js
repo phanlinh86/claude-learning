@@ -1,16 +1,16 @@
-/* Sasa's Snow Dig — FO.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Sasa's Oasis Dig — FO.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
- *   const bot = new FO.Bot(world, { skill: 0.8, seed: 1, pRub: 0.5 });
+ *   const bot = new FO.Bot(world, { skill: 0.8, seed: 1, pRub: 0.2 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
  *   bot.stats            // { taps, rubs, rub, dig, busy, already, sand, poke, found, wrong, digMore, talks, talkRight, meerkat, dove }
  *   bot.finger           // { x, y, down } virtual finger (debug overlay)
  *
  * Plays ONLY through world.pointerDown / pointerMove / pointerUp (real logical coordinates) and world.talkAnswer:
- *   waits 1.0–2.4 s × (1.3 − 0.5·skill) after an `ask` and between digs, then digs world.answer() (the right buried drift,
- *   world.moundTap) with p = skill, else a random other buried drift. A glowing hint is always followed. Half of its digs
- *   (pRub) are RUBS: press on the drift, 3–6 zig-zag swings of ±50 px over 0.4–0.9 s (every polyline corner is dispatched as a
- *   pointerMove, so a big dt never skips a reversal), lift. After a tap, while its dig runs it sometimes taps the same drift
- *   again (p = 0.5 per 0.25 s) to dig faster. Talk: answers after 1.0–2.4 s, right with p = skill (always when the answer
+ *   waits 1.0–2.4 s × (1.3 − 0.5·skill) after an `ask` and between digs, then digs world.answer() (the right buried dune,
+ *   world.moundTap) with p = skill, else a random other buried dune. A glowing hint is always followed. Mostly TAPS (the
+ *   game's gesture: one tap calls the whirlwind); pRub = 20 % of its digs are RUBS: press on the dune, 3–6 zig-zag swings of
+ *   ±50 px over 0.4–0.9 s (every polyline corner is dispatched as a pointerMove, so a big dt never skips a reversal), lift.
+ *   After a tap, while its dig runs it sometimes taps the same dune again (p = 0.5 per 0.25 s) to make the whirlwind faster. Talk: answers after 1.0–2.4 s, right with p = skill (always when the answer
  *   glows). Surprises: taps the meerkat / the dove once with p = 0.6.
  */
 (function (FO) {
@@ -24,7 +24,7 @@
     this.skill = clamp(opts.skill !== undefined && opts.skill !== null ? +opts.skill : 0.8, 0, 1);
     this.rng = new FO.RNG(opts.seed !== undefined ? opts.seed : 99);
     this.enabled = true;
-    this.pRub = opts.pRub !== undefined ? clamp(+opts.pRub, 0, 1) : 0.5;
+    this.pRub = opts.pRub !== undefined ? clamp(+opts.pRub, 0, 1) : 0.2;
     this.stats = { taps: 0, rubs: 0, rub: 0, dig: 0, busy: 0, already: 0, sand: 0, poke: 0, found: 0, wrong: 0, digMore: 0, talks: 0, talkRight: 0, meerkat: 0, dove: 0 };
     this.finger = { x: world.layout.W / 2, y: world.layout.H / 2, down: false };
     this._t = -1; this._key = ''; this._talkT = -1; this._surp = {}; this._moreT = 0.25; this._digId = null; this._rub = null;
@@ -42,7 +42,7 @@
     else if (r && this.stats[r] !== undefined) this.stats[r]++;
     return r;
   };
-  /** The drift to dig now: the right one with p = skill (always when it glows), else another buried drift. → mound id */
+  /** The dune to dig now: the right one with p = skill (always when it glows), else another buried dune. → mound id */
   P._target = function () {
     var w = this.world, r = this.rng, a = w.answer();
     if (!a || a.digging) return null;
@@ -50,7 +50,7 @@
     var other = w.mounds.filter(function (m) { return m.state === 'buried' && m.id !== a.mound; });
     return other.length ? r.pick(other).id : a.mound;
   };
-  /** Starts a rub on drift `id`: press now, zig-zag corners over T s (stepped in _stepRub). */
+  /** Starts a rub on dune `id`: press now, zig-zag corners over T s (stepped in _stepRub). */
   P.rubOn = function (id) {
     var w = this.world, r = this.rng, c = w.moundTap(id);
     if (!c) return null;
@@ -116,7 +116,7 @@
     if (this._surp.meerkat && mh && r.chance(0.02)) { this._surp.meerkat = false; this.tapAt(mh.x, mh.y); return; }
     var ph = w.doveHit();
     if (this._surp.dove && ph && r.chance(0.03)) { this._surp.dove = false; this.tapAt(ph.x, ph.y); return; }
-    // dig faster: tap the digging mound again now and then
+    // dig faster: tap the digging dune again now and then (one more gust for the whirlwind)
     if (w.dig && w.dig.phase !== 'rise') {
       this._moreT -= dt;
       if (this._moreT <= 0) {

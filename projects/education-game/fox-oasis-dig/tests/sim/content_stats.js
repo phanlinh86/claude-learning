@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sasa's Snow Dig — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way
+// Sasa's Oasis Dig — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way
 // the world calls makeRound: level 0 for the first chapter, prevKey / prevN chained): validity, steps per round, mounds per
 // round, the same set twice in a row, distinct sets, colours / shapes / animals used, count N range, make time.
 //   node tests/sim/content_stats.js [chapters=300]          (exit 1 when any round is invalid)

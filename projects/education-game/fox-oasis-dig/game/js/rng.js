@@ -1,4 +1,4 @@
-/* Sasa's Snow Dig — FO.RNG (seeded mulberry32, same style as the sister games)
+/* Sasa's Oasis Dig — FO.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes FO.World,
  * FO.Content, FO.Weather and FO.Bot deterministic.
  *
