@@ -1,7 +1,8 @@
 /* SSN.Audio — every sound is synthesized with WebAudio (no audio files, nothing to license).
- * SFX: a soft card flip "fwip-tok", a match chime that climbs as the combo grows, a gentle "bwomp" for a miss,
- * a robot clink + beep-boop when a gem lands in Puffle, clock ticks, a level fanfare and a sleepy end-of-shift tune.
- * Music: a bouncy factory groove per season (music box over a soft pad, little clanks on the off-beat). Unlocks on the first gesture (iOS). */
+ * SFX: a soft card flip "fwip-tok", a match chime that climbs as the next shield bubble fills, a gentle "bwomp" for a miss,
+ * a woody "tok" + Puffle's happy coo when an egg lands in the nest, a shimmery bubble for the shield and a "bloop" when it
+ * pops, clock ticks, a level fanfare and a sleepy lullaby yawn on game over.
+ * Music: an airy sky waltz/groove per season (music box over a soft pad, light hand drum). Unlocks on the first gesture (iOS). */
 (function (SSN) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -110,14 +111,17 @@
         case 'start': [0, 4, 7, 12].forEach((s, i) => T(NOTE(72 + s), 0.18, { type: 'triangle', vol: 0.2, at: i * 0.07 })); break;
         case 'deal': for (let i = 0; i < 5; i++) this.noise(0.05, { vol: 0.05, freq: 2600, q: 2, at: i * 0.07 }); break;   // cards whooshing in
         case 'flip': this.noise(0.07, { vol: 0.07, freq: 1800, slideTo: 3800, q: 1.2 }); T(NOTE(84), 0.05, { type: 'sine', vol: 0.06, at: 0.05 }); break;
-        case 'match': { const m = Math.max(1, Math.min(5, o.mult || 1)), base = 72 + (m - 1) * 2;
+        case 'match': { const r = ((o.eggs || 2) % 10) || 10, m = Math.max(1, Math.min(5, r / 2)), base = 72 + (Math.min(5, m) - 1) * 2;
           [0, 4, 7, 12].forEach((s, i) => T(NOTE(base + s), 0.2, { type: 'triangle', vol: 0.13, at: i * 0.055 }));
           T(NOTE(base + 19), 0.4, { type: 'sine', vol: 0.06, at: 0.22 }); break; }
         case 'miss': T(330, 0.22, { type: 'sine', vol: 0.12, slideTo: 210 }); T(250, 0.25, { type: 'triangle', vol: 0.05, at: 0.12, slideTo: 180 }); break;   // gentle "bwomp"
-        case 'comboUp': { const m = o.mult || 2; [0, 7].forEach((s, i) => T(NOTE(84 + m * 2 + s), 0.12, { type: 'square', vol: 0.035, at: 0.18 + i * 0.07 })); break; }
-        case 'comboDown': T(NOTE(76), 0.16, { type: 'triangle', vol: 0.06, slideTo: NOTE(70) }); break;
-        case 'eggLand': T(NOTE(96), 0.09, { type: 'sine', vol: 0.1 }); T(NOTE(103), 0.12, { type: 'sine', vol: 0.06, at: 0.04 });
-          T(NOTE(67), 0.08, { type: 'square', vol: 0.03, at: 0.12 }); T(NOTE(74), 0.1, { type: 'square', vol: 0.03, at: 0.21 }); break;   // clink + beep-boop
+        case 'shieldUp': [0, 4, 7, 11, 14, 19].forEach((s, i) => T(NOTE(79 + s), 0.3, { type: 'sine', vol: 0.08, at: 0.25 + i * 0.05 }));
+          T(NOTE(67), 0.5, { type: 'sine', vol: 0.07, at: 0.25, slideTo: NOTE(79) }); break;   // bubble blown: a shimmering rise
+        case 'shieldBlock': T(NOTE(84), 0.09, { type: 'sine', vol: 0.16, slideTo: NOTE(96) }); this.noise(0.05, { vol: 0.08, freq: 3200, q: 2, at: 0.02 });
+          T(NOTE(72), 0.18, { type: 'triangle', vol: 0.07, at: 0.1, slideTo: NOTE(79) }); break;   // "bloop!" then a relieved little lift
+        case 'shieldSpare': T(NOTE(91), 0.1, { type: 'sine', vol: 0.06, at: 0.25 }); T(NOTE(96), 0.14, { type: 'sine', vol: 0.05, at: 0.32 }); break;
+        case 'eggLand': this.noise(0.04, { vol: 0.08, freq: 900, q: 3 }); T(NOTE(79), 0.07, { type: 'triangle', vol: 0.09 });   // woody "tok" in the nest
+          T(NOTE(72), 0.16, { type: 'sine', vol: 0.05, at: 0.1, slideTo: NOTE(76) }); T(NOTE(76), 0.18, { type: 'sine', vol: 0.045, at: 0.24, slideTo: NOTE(72) }); break;   // Puffle coos "oo-ooh"
         case 'timeBonus': T(NOTE(88), 0.08, { type: 'sine', vol: 0.05, at: 0.1 }); break;
         case 'tick': T(o.s <= 2 ? 1320 : 1100, 0.05, { type: 'square', vol: 0.04 }); break;
         case 'hurry': [0, 1].forEach(i => T(NOTE(81), 0.1, { type: 'triangle', vol: 0.09, at: i * 0.16 })); break;

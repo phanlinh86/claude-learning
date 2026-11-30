@@ -142,66 +142,166 @@ test('flip timing: eased flip ≈ flipTime with a small lift', () => {
   eq(k.state, 'up');
 });
 
-test('match → score 10×mult, flyers, matched → gone after popTime, timeBonus', () => {
+test('match → 10 points, 2 eggs, flyers, matched → gone after popTime, timeBonus', () => {
   const w = world(); toPlaying(w);
   const [a, b] = pairIdx(w, 1)[0];
   const tl = w.timeLeft;
   tapPair(w, a, b);
   const ev = w.drainEvents(), m = ev.find(e => e.type === 'match');
-  ok(m, 'match event'); eq(m.score, 10); eq(m.mult, 1); eq(w.score, 10); eq(m.kind, w.cards[a].kind);
+  ok(m, 'match event'); eq(m.score, 10); eq(m.brave, false); eq(m.eggs, 2); eq(w.score, 10); eq(m.kind, w.cards[a].kind);
+  ok(!('mult' in m), 'no multiplier any more');
   eq(JSON.stringify(m.ids), JSON.stringify([a, b]));
   ok(ev.find(e => e.type === 'timeBonus' && e.s === SSN.DIFFICULTY.easy.matchBonus));
-  near(w.timeLeft, Math.min(w.timeLimit, tl - (C.flipTime + 0.05) + 4), 0.1, 'time refuel');
+  near(w.timeLeft, Math.min(w.timeLimit, tl - (C.flipTime + 0.05) + SSN.DIFFICULTY.easy.matchBonus), 0.1, 'time refuel');
   eq(w.cards[a].state, 'matched'); eq(w.pairsLeft, w.pairs - 1);
+  eq(w.eggs, 2); near(w.shield01, 0.2, 1e-9);
   run(w, C.popTime);
   eq(w.cards[a].state, 'gone'); eq(w.cards[b].state, 'gone');
   eq(w.stats.matches, 1);
+  ok(!ev.some(e => e.type === 'comboUp' || e.type === 'comboDown'), 'no combo events');
 });
 
-test('streak / mult grows to 5 and caps; comboUp events', () => {
+test('streak is stats-only: grows with matches, any miss resets it, score stays flat', () => {
   const w = world({ level: 1 }); toPlaying(w);
-  const mults = [], ups = [];
-  for (const [a, b] of pairIdx(w, 7)) {
-    tapPair(w, a, b);
-    w.drainEvents().forEach(e => { if (e.type === 'match') mults.push(e.mult); if (e.type === 'comboUp') ups.push(e.mult); });
-  }
-  eq(mults.join(), '1,2,3,4,5,5,5');
-  eq(ups.join(), '2,3,4,5');
-  eq(w.score, 10 * (1 + 2 + 3 + 4 + 5 + 5 + 5));
-  eq(w.streak, 7); eq(w.mult, 5); eq(w.combo01, 1); eq(w.stats.bestStreak, 7);
-});
-
-test('miss with unseen cards does not break the combo', () => {
-  const w = world({ level: 1 }); toPlaying(w);
-  for (const [a, b] of pairIdx(w, 2)) tapPair(w, a, b);
-  w.drainEvents(); eq(w.streak, 2);
+  for (const [a, b] of pairIdx(w, 3)) tapPair(w, a, b);
+  w.drainEvents(); eq(w.streak, 3); eq(w.score, 30); eq(w.stats.bestStreak, 3);
   const [a, b] = wrongPair(w, true);
   tapPair(w, a, b);
   const m = w.drainEvents().find(e => e.type === 'miss');
-  ok(m && m.broke === false, 'broke false'); eq(w.streak, 2); eq(w.mult, 2);
-  eq(w.stats.misses, 1); eq(w.stats.brokenMisses, 0);
-  ok(w.cards[a].wiggleT > 0, 'wiggling');
+  ok(m && m.broke === false && m.lost === 0, 'uncostly miss');
+  eq(w.streak, 0, 'reset on any miss'); eq(w.stats.bestStreak, 3);
+  ok(!('mult' in w.getState()) && !('combo01' in w.getState()), 'mult/combo01 removed');
+  ok(!('multMax' in C), 'multMax removed');
+  for (const d of ['easy', 'normal', 'hard']) ok(!('missPenalty' in SSN.DIFFICULTY[d]), 'missPenalty removed ' + d);
 });
 
-test('miss with a seen card breaks the combo per difficulty (easy −1, normal −2, hard 0)', () => {
-  const expect = { easy: 3, normal: 2, hard: 0 };
+/* --- shield helpers --- */
+function giveShield(w) {                         // match 5 pairs (10 eggs) on a level with ≥ 6 pairs
+  for (const [a, b] of pairIdx(w, 5)) tapPair(w, a, b);
+}
+function costlyMiss(w) {                         // a seen card + a fresh card of another kind
+  const [a, b] = wrongPair(w, true);
+  tapPair(w, a, b); run(w, 1.2);                 // uncostly first look, flips back
+  w.drainEvents();
+  const fresh = w.cards.findIndex(k => k.state === 'down' && !k.seen && k.kind !== w.cards[a].kind);
+  ok(fresh >= 0, 'fresh card');
+  const tl = w.timeLeft;
+  ok(w.tap(a)); ok(w.tap(fresh));
+  const el = runUntil(w, x => x._wrong !== null, 1, 1 / 120);
+  return { tl: tl - el, ev: w.drainEvents() };      // tl = where the clock would be without the miss
+}
+
+test('shield: appears at 10 eggs (5th pair), shield01 meter, brave bonus, scale springs in with overshoot', () => {
+  const w = world({ level: 1 }); toPlaying(w);
+  const ps = pairIdx(w, 6);
+  for (let i = 0; i < 4; i++) tapPair(w, ps[i][0], ps[i][1]);
+  let ev = w.drainEvents();
+  eq(w.eggs, 8); near(w.shield01, 0.8, 1e-9); eq(w.shield, false); eq(w.shieldScale, 0);
+  ok(!ev.some(e => e.type === 'shieldUp'));
+  ok(w.tap(ps[4][0])); ok(w.tap(ps[4][1]));
+  runUntil(w, x => x.shield, 1, 1 / 120);
+  ev = w.drainEvents();
+  const up = ev.find(e => e.type === 'shieldUp');
+  ok(up, 'shieldUp'); near(up.x, w.sora.x, 30); ok(isFinite(up.y));
+  const m = ev.find(e => e.type === 'match'); eq(m.brave, false, '5th match itself is not brave'); eq(m.eggs, 10);
+  eq(w.eggs, 10); eq(w.shield01, 0, 'meter empties'); eq(w.stats.shields, 1); ok(w.shieldT < 0.02);
+  // scale: 0 → overshoot (≤ 1.2) → settles at 1
+  let maxS = 0, t = 0, prev = w.shieldScale, maxJump = 0;
+  while (t < 1.5) { w.update(1 / 120); t += 1 / 120; maxS = Math.max(maxS, w.shieldScale); maxJump = Math.max(maxJump, Math.abs(w.shieldScale - prev)); prev = w.shieldScale; }
+  ok(maxS > 1.05 && maxS <= 1.2 + 1e-9, 'overshoot ' + maxS);
+  near(w.shieldScale, 1, 0.01, 'settles'); ok(maxJump < 0.1, 'smooth growth ' + maxJump);
+  ok(w.shieldT >= 1.5 && w.shieldT < 1.6, 'shieldT counts since shieldUp ' + w.shieldT);
+  // brave bonus on the next match
+  tapPair(w, ps[5][0], ps[5][1]);
+  const m2 = w.drainEvents().find(e => e.type === 'match');
+  eq(m2.score, C.pointsPerMatch + C.braveBonus); eq(m2.brave, true);
+  eq(w.score, 50 + 15);
+});
+
+test('shield: a 10-egg mark while already shielded gives +shieldSpare s instead', () => {
+  const w = world({ level: 3, difficulty: 'normal' }); toPlaying(w);
+  const ps = pairIdx(w, 10);
+  for (let i = 0; i < 9; i++) tapPair(w, ps[i][0], ps[i][1]);
+  w.drainEvents(); eq(w.shield, true); eq(w.stats.shields, 1);
+  w.timeLeft = 20;
+  ok(w.tap(ps[9][0])); ok(w.tap(ps[9][1]));
+  const ev = []; runUntil(w, x => { ev.push(...x.drainEvents()); return ev.some(e => e.type === 'match'); }, 1, 1 / 120);
+  const sp = ev.find(e => e.type === 'shieldSpare');
+  ok(sp, 'shieldSpare'); eq(sp.s, C.shieldSpare); eq(C.shieldSpare, 3);
+  ok(!ev.some(e => e.type === 'shieldUp'), 'no second shieldUp');
+  near(w.timeLeft, 20 - C.flipTime + SSN.DIFFICULTY.normal.matchBonus + 3, 0.05, 'time');
+  eq(w.stats.shields, 1); eq(w.shield, true); eq(w.eggs, 20);
+});
+
+test('shield: a costly miss pops it, loses no time, keeps the level perfect; bubble shrinks fast; rim wobbles', () => {
+  const w = world({ level: 1 }); toPlaying(w);
+  giveShield(w); run(w, 1); w.drainEvents();
+  eq(w.shield, true); near(w.shieldScale, 1, 0.02);
+  const { tl, ev } = costlyMiss(w);
+  const blk = ev.find(e => e.type === 'shieldBlock'), m = ev.find(e => e.type === 'miss');
+  ok(blk, 'shieldBlock'); ok(isFinite(blk.x) && isFinite(blk.y));
+  ok(m && m.broke === false && m.lost === 0 && m.blocked === true, JSON.stringify(m));
+  eq(w.shield, false); eq(w.stats.blocks, 1); eq(w.stats.brokenMisses, 0); eq(w.stats.timeLost, 0);
+  near(tl - w.timeLeft, 0, 0.02, 'no time lost');
+  ok(w.sora.state !== 'oops', 'Sora is not startled: the bubble took it');
+  let maxWob = 0; const t0 = w.shieldT;
+  runUntil(w, x => { maxWob = Math.max(maxWob, Math.abs(x.shieldWob)); return x.shieldScale === 0; }, C.shieldPopTime + 0.05, 1 / 120);
+  ok(maxWob > 0.5 && maxWob <= C.shieldWobMax + 1e-9, 'kicked wobble ' + maxWob);
+  ok(w.shieldT - t0 <= C.shieldPopTime + 0.02, 'pop is quick');
+  // the level stays perfect
+  run(w, 1.2);
+  const lc = []; for (const [a, b] of pairIdx(w)) { tapPair(w, a, b); lc.push(...w.drainEvents()); }
+  const clr = lc.find(e => e.type === 'levelClear'); ok(clr && clr.perfect === true, 'still perfect');
+});
+
+test('no shield: a costly miss loses missTime (easy 1, normal 2, hard 3) and breaks perfect; never below 0.5 s', () => {
+  const want = { easy: 1, normal: 2, hard: 3 };
   for (const d of ['easy', 'normal', 'hard']) {
+    eq(SSN.DIFFICULTY[d].missTime, want[d], d + ' missTime');
     const w = world({ level: 2, difficulty: d }); toPlaying(w);
-    for (const [a, b] of pairIdx(w, 4)) tapPair(w, a, b);
-    eq(w.streak, 4);
-    const [a, b] = wrongPair(w, true);
-    tapPair(w, a, b); run(w, 1.2);                          // unseen miss, flips back
-    w.drainEvents(); eq(w.streak, 4, d + ' unseen');
-    // now a (seen) with a fresh card of another kind
-    const fresh = w.cards.findIndex((k, i) => k.state === 'down' && !k.seen && k.kind !== w.cards[a].kind);
-    tapPair(w, a, fresh);
-    const ev = w.drainEvents(), m = ev.find(e => e.type === 'miss');
-    ok(m && m.broke === true, d + ' broke');
-    eq(w.streak, expect[d], d + ' streak'); eq(w.mult, Math.max(1, expect[d]));
-    ok(ev.find(e => e.type === 'comboDown'), d + ' comboDown');
-    eq(w.stats.brokenMisses, 1);
-    eq(w.sora.state, 'oops');
+    for (const [a, b] of pairIdx(w, 2)) tapPair(w, a, b);
+    eq(w.streak, 2); w.timeLeft = Math.min(w.timeLimit, 15);
+    const { tl, ev } = costlyMiss(w);
+    const m = ev.find(e => e.type === 'miss');
+    ok(m && m.broke === true, d + ' broke'); eq(m.lost, want[d], d + ' lost');
+    near(tl - w.timeLeft, want[d], 0.02, d + ' clock');
+    eq(w.streak, 0); eq(w.stats.brokenMisses, 1); eq(w.stats.timeLost, want[d]);
+    eq(w.sora.state, 'oops'); ok(w._broken, 'not perfect');
+    ok(!ev.some(e => e.type === 'shieldBlock'));
   }
+  // floor: a miss alone never takes the clock below 0.5 s
+  const w = world({ difficulty: 'hard', level: 1 }); toPlaying(w);
+  const [a, b] = wrongPair(w, true); tapPair(w, a, b); run(w, 0.7); w.drainEvents();
+  const fresh = w.cards.findIndex(k => k.state === 'down' && !k.seen && k.kind !== w.cards[a].kind);
+  w.timeLeft = 1.4; ok(w.tap(a)); ok(w.tap(fresh));
+  const ev = []; runUntil(w, x => { ev.push(...x.drainEvents()); return x._wrong !== null; }, 1, 1 / 120);
+  const m = ev.find(e => e.type === 'miss');
+  ok(m.lost > 0 && m.lost < 3, 'partial loss ' + m.lost);
+  ok(w.timeLeft > 0.45 && w.timeLeft <= 0.5, 'floor ' + w.timeLeft); eq(w.phase, 'playing');
+  eq(ev.filter(e => e.type === 'tick').length <= 1, true, 'one tick per step at most');
+});
+
+test('uncostly miss (both cards new) loses nothing and keeps the shield', () => {
+  const w = world({ level: 1 }); toPlaying(w);
+  giveShield(w); w.drainEvents();
+  const tl = w.timeLeft;
+  const [a, b] = wrongPair(w, true); tapPair(w, a, b);
+  const ev = w.drainEvents(), m = ev.find(e => e.type === 'miss');
+  ok(m && m.broke === false && m.lost === 0 && !m.blocked);
+  eq(w.shield, true); eq(w.stats.blocks, 0); eq(w.stats.timeLost, 0);
+  ok(tl - w.timeLeft < C.flipTime + 0.1, 'only the clock ran');
+});
+
+test('shield carries over to the next level and is cleared by reset()', () => {
+  const w = world({ level: 0 }); toPlaying(w);
+  clearLevel(w); w.drainEvents();
+  eq(w.shield, true, 'earned on spring (6 pairs = 12 eggs)'); eq(w.eggs, 12);
+  runUntil(w, x => x.phase === 'deal', 5);
+  eq(w.level, 1); eq(w.shield, true, 'carried over'); eq(w.eggs, 12);
+  toPlaying(w); near(w.shieldScale, 1, 0.02);
+  w.reset();
+  eq(w.shield, false); eq(w.eggs, 0); eq(w.shield01, 0); eq(w.shieldScale, 0); eq(w.shieldWob, 0);
+  eq(w.stats.shields, 0); eq(w.stats.blocks, 0); eq(w.stats.timeLost, 0);
 });
 
 test('wrong pair: wiggle is a damped sine (±wiggleAmp px), flips back after missDelay', () => {
@@ -282,7 +382,7 @@ test('time-out → over + gameOver event, hurry once, ticks 5…1', () => {
   const go = ev.find(e => e.type === 'gameOver'); ok(go); eq(go.score, w.score);
   eq(w.timeLeft, 0);
   run(w, 2);
-  eq(w.puffle.state, 'sleep'); eq(w.sora.state, 'sleep'); ok(w.sora.flame < 0.05, 'flame out');
+  eq(w.puffle.state, 'sleep'); eq(w.sora.state, 'sleep'); ok(w.sora.flap < 0.05, 'wings at rest');
   near(w.sora.x, C.soraSleep.x, 3); near(w.sora.y, C.soraSleep.y, 3);
 });
 
@@ -290,7 +390,7 @@ test('clear bonus (5 × ceil(timeLeft)) + perfect bonus (+50)', () => {
   const w = world(); toPlaying(w);
   let ev = [];
   for (const [a, b] of pairIdx(w)) { tapPair(w, a, b); ev.push(...w.drainEvents()); }
-  const tl = w.timeLeft, before = 10 * (1 + 2 + 3 + 4 + 5 + 5);
+  const tl = w.timeLeft, before = 10 * 5 + 15;           // 6th match is brave (shield from the 5th)
   const lc = ev.find(e => e.type === 'levelClear');
   ok(lc && lc.perfect === true); eq(lc.level, 0);
   eq(lc.bonus, 5 * Math.ceil(tl) + 50);
@@ -328,7 +428,7 @@ test('level progression: spring → winter, then next year with the loop factor'
   w2.gotoLevel(3); eq(w2.season, 3); eq(w2.phase, 'deal');
 });
 
-test('flyers: ballistic arc with spin, apex above start, land at NEST at t = T; Puffle eats', () => {
+test('flyers: ballistic arc with a gentle wobble (|rot| ≤ 0.35), apex above start and below the HUD, land in the NEST at t = T', () => {
   for (const lv of [0, 3]) {
     const w = world({ level: lv }); toPlaying(w);
     const pairs = pairIdx(w);
@@ -340,7 +440,7 @@ test('flyers: ballistic arc with spin, apex above start, land at NEST at t = T; 
       const f = w.flyers[0];
       const y0 = f.y0, x0 = f.x0;
       near(x0, w.cards[a].cx, 1e-9); near(y0, w.cards[a].cy, 1e-9);
-      let minY = Infinity, t = f.t, rot0 = f.rot, maxErr = 0, landed = null, steps = 0;
+      let minY = Infinity, t = f.t, maxErr = 0, landed = null, steps = 0, maxRot = 0, signs = new Set(), maxDRot = 0, pr = f.rot;
       while (w.flyers.indexOf(f) >= 0) {
         w.update(1 / 120); t += 1 / 120; steps++;
         if (w.flyers.indexOf(f) >= 0) {
@@ -348,6 +448,8 @@ test('flyers: ballistic arc with spin, apex above start, land at NEST at t = T; 
           const ex = x0 + f.vx0 * f.t, ey = y0 + f.vy0 * f.t + 0.5 * C.flyG * f.t * f.t;
           maxErr = Math.max(maxErr, Math.hypot(f.x - ex, f.y - ey));
           ok(Math.abs(f.prevX + f.vx0 / 120 - f.x) < 1e-6, 'prevX stored each step');
+          maxRot = Math.max(maxRot, Math.abs(f.rot)); if (Math.abs(f.rot) > 0.05) signs.add(Math.sign(f.rot));
+          maxDRot = Math.max(maxDRot, Math.abs(f.rot - pr)); pr = f.rot;
         } else landed = w.drainEvents().find(e => e.type === 'eggLand');
         ok(steps < 400, 'lands');
       }
@@ -356,7 +458,10 @@ test('flyers: ballistic arc with spin, apex above start, land at NEST at t = T; 
       near(f.t, f.T, 1e-9); near(t, f.T, 1 / 120 + 1e-9, 'flight time');
       ok(f.T >= 0.6 && f.T <= 1.3, 'T ' + f.T);
       ok(minY < y0 - 5, 'apex above start ' + minY + ' vs ' + y0);
-      ok(Math.abs(f.rot - rot0) > 2, 'spins');
+      ok(maxRot <= 0.35 + 1e-9 && maxRot > 0.1, 'wobble amplitude ' + maxRot);
+      eq(signs.size, 2, 'wobbles both ways (not a spin)');
+      ok(maxDRot < 0.05, 'smooth wobble ' + maxDRot);
+      ok(minY >= C.flyApexMinY - 1e-6, 'apex never into the HUD ' + minY);
       ok(landed && landed.kind === w.cards[a].kind, 'eggLand');
       eq(w.puffle.state, 'eat');
       runUntil(w, x => x.flyers.length === 0, 2);
@@ -432,6 +537,70 @@ test('puffle: eat on eggLand, happy on clear, sleep on over', () => {
   toPlaying(w); w.timeLeft = 0.01; run(w, 0.05); eq(w.puffle.state, 'sleep');
 });
 
+test('sora wings: wingPh advances at 2π(wingHzIdle + wingHzBoost·flap); faster on a long trip; stops asleep', () => {
+  const w = world({ level: 3 }); toPlaying(w);
+  run(w, 3);
+  const m = w.sora;
+  ok(m.flap >= 0 && m.flap <= 0.35, 'calm hover flap ' + m.flap);
+  // hover rate
+  let p0 = m.wingPh, f0 = 0, n = 0;
+  for (let i = 0; i < 120; i++) { w.update(1 / 120); f0 += m.flap; n++; }
+  let d = m.wingPh - p0; if (d < 0) d += 2 * Math.PI * 1000;
+  const hoverHz = d / (2 * Math.PI);
+  near(hoverHz, C.wingHzIdle + C.wingHzBoost * f0 / n, 0.05, 'hover wingbeat');
+  ok(hoverHz >= 3 && hoverHz < 4.5, 'hover ≈ 3 Hz: ' + hoverHz);
+  // long trip: tap the far-right card
+  ok(w.tap(5));
+  let maxFlap = 0, ph = m.wingPh, tripHz = 0, sinFlips = 0, ps = Math.sign(Math.sin(m.wingPh));
+  for (let i = 0; i < 60; i++) {
+    w.update(1 / 120); maxFlap = Math.max(maxFlap, m.flap);
+    ok(m.flap >= 0 && m.flap <= 1, 'flap range');
+    const s = Math.sign(Math.sin(m.wingPh)); if (s && s !== ps) { sinFlips++; ps = s; }
+  }
+  d = m.wingPh - ph; if (d < 0) d += 2 * Math.PI * 1000; tripHz = d / (2 * Math.PI) / 0.5;
+  ok(maxFlap > 0.6, 'works hard on a long trip ' + maxFlap);
+  ok(tripHz > hoverHz + 1.5, 'faster wingbeat ' + tripHz.toFixed(2) + ' vs ' + hoverHz.toFixed(2));
+  ok(sinFlips >= 4, 'frames alternate (dragon_0 / dragon_1) ' + sinFlips);
+  // asleep: wings stop
+  w.timeLeft = 0.01; run(w, 3);
+  eq(m.state, 'sleep'); const phS = m.wingPh; run(w, 1); near(m.wingPh, phS, 1e-9, 'wings folded');
+  ok(m.y + 36 <= C.FLOOR_Y + 2 && m.y + 36 >= C.FLOOR_Y - 8, 'rests on the cloud floor');
+});
+
+test('puffle squash: kicked by each landing egg, bounded ±0.12, settles; no NaN', () => {
+  const w = world(); toPlaying(w);
+  let maxS = 0, minS = 0, landings = 0;
+  const obs = x => { maxS = Math.max(maxS, x.puffle.squash); minS = Math.min(minS, x.puffle.squash); landings += x.drainEvents().filter(e => e.type === 'eggLand').length; };
+  for (const [a, b] of pairIdx(w)) { ok(w.tap(a)); ok(w.tap(b)); run(w, 0.3, 1 / 120, obs); }
+  run(w, 1.5, 1 / 120, obs);
+  eq(landings, 12);
+  ok(maxS > 0.04, 'visible jiggle ' + maxS); ok(minS < -0.01, 'rebounds ' + minS);
+  ok(maxS <= C.puffleSquashMax + 1e-9 && minS >= -C.puffleSquashMax - 1e-9, 'bounded');
+  run(w, 2);
+  ok(Math.abs(w.puffle.squash) < 0.003, 'settles ' + w.puffle.squash);
+  // single egg: peak ≈ 0.07
+  const w2 = world(); toPlaying(w2); w2.puffle.squashV += C.puffleSquashKick;
+  let pk = 0; run(w2, 0.5, 1 / 120, x => { pk = Math.max(pk, x.puffle.squash); });
+  ok(pk > 0.05 && pk < 0.09, 'single-egg peak ' + pk);
+});
+
+test('shield wobble: bounded, driven by Sora turning, decays at rest', () => {
+  const w = world({ level: 3, difficulty: 'normal', seed: 5 }); toPlaying(w);
+  const bot = new SSN.Bot(w, { skill: 0.9, seed: 3 });
+  let maxW = 0, active = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    bot.step(DT); w.update(DT);
+    if (w.shield) { maxW = Math.max(maxW, Math.abs(w.shieldWob)); if (Math.abs(w.shieldWob) > 0.3) active++; }
+    ok(isFinite(w.shieldWob) && isFinite(w.shieldScale), 'finite');
+    ok(w.shieldScale >= 0 && w.shieldScale <= 1.2 + 1e-9, 'scale range');
+    if (w.phase !== 'playing' && w.phase !== 'peek' && w.phase !== 'deal') break;
+  }
+  ok(maxW <= C.shieldWobMax + 1e-9, 'bounded ' + maxW);
+  ok(active > 10, 'wobbles while Sora flies ' + active);
+  bot.enabled = false; run(w, 4);
+  ok(Math.abs(w.shieldWob) < 0.3, 'calms at rest ' + w.shieldWob);
+});
+
 test('keyboard cursor and tapAt', () => {
   const w = world(); toPlaying(w);
   w.moveCursor(1, 0); eq(w.cursorOn, true); eq(w.cursor, 0, 'first press only shows');
@@ -450,12 +619,14 @@ test('fixed step: alpha in [0,1), prevX/prevRot stored, update(0) harmless, big 
   w.update(0); w.update(NaN); w.update(-1);
   const t0 = w.t; w.update(100); ok(w.t - t0 <= C.maxSteps * C.step + 1e-9, 'big dt capped');
   const s = w.getState();
-  ['t', 'level', 'season', 'loop', 'phaseT', 'peekT', 'timeLeft', 'timeLimit', 'score', 'streak', 'mult', 'combo01', 'pairs', 'pairsLeft', 'cols', 'rows', 'cursor', 'cursorOn']
+  ['t', 'level', 'season', 'loop', 'phaseT', 'peekT', 'timeLeft', 'timeLimit', 'score', 'streak', 'eggs', 'shield', 'shield01', 'shieldT', 'shieldScale', 'shieldWob', 'pairs', 'pairsLeft', 'cols', 'rows', 'cursor', 'cursorOn']
     .forEach(f => ok(f in s, 'state.' + f));
   ['id', 'kind', 'col', 'row', 'x', 'y', 'w', 'h', 'state', 'flip', 'seen', 'wiggleT', 'popT', 'dealT', 'dealX'].forEach(f => ok(f in s.cards[0], 'card.' + f));
-  ['x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'rot', 'prevRot', 'flame', 'state', 'stateT'].forEach(f => ok(f in s.sora, 'sora.' + f));
-  ['state', 'stateT', 'eaten'].forEach(f => ok(f in s.puffle, 'puffle.' + f));
-  ['flips', 'matches', 'misses', 'brokenMisses', 'levelsCleared', 'perfectLevels', 'bestStreak', 'timeBonus'].forEach(f => ok(f in s.stats, 'stats.' + f));
+  ok(typeof C.wingBob === 'number' && C.wingBob > 0, 'CONFIG.wingBob');
+  ['x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'rot', 'prevRot', 'flap', 'wingPh', 'state', 'stateT'].forEach(f => ok(f in s.sora, 'sora.' + f));
+  ok(!('flame' in s.sora), 'flame removed');
+  ['state', 'stateT', 'eaten', 'squash'].forEach(f => ok(f in s.puffle, 'puffle.' + f));
+  ['flips', 'matches', 'misses', 'brokenMisses', 'shields', 'blocks', 'levelsCleared', 'perfectLevels', 'bestStreak', 'timeBonus', 'timeLost'].forEach(f => ok(f in s.stats, 'stats.' + f));
 });
 
 test('easy spring peek ≈ 2.5 s, missDelay ≈ 1.0 s; peek grows with board size', () => {
@@ -469,8 +640,8 @@ test('easy spring peek ≈ 2.5 s, missDelay ≈ 1.0 s; peek grows with board siz
 });
 
 /* ================================ Weather ================================ */
-test('weather: particle fields valid, count bounded over 10 minutes per season (with bursts + steam)', () => {
-  const sprites = new Set(['blossom', 'sunmote', 'butterfly', 'leaf', 'snowflake', 'steam', 'sparkle', 'spark', 'confetti']);
+test('weather: particle fields valid, count bounded over 10 minutes per season (with bursts incl. bubbles + steam)', () => {
+  const sprites = new Set(['blossom', 'sunmote', 'butterfly', 'leaf', 'snowflake', 'steam', 'sparkle', 'spark', 'confetti', 'bubble']);
   const layers = new Set(['outside', 'room', 'front']);
   for (let s = 0; s < 4; s++) {
     const wx = new SSN.Weather({ width: 960, height: 540, seed: 3 + s });
@@ -482,6 +653,7 @@ test('weather: particle fields valid, count bounded over 10 minutes per season (
       if (i % 90 === 0) wx.burst('sparkle', 500, 250, 12);
       if (i % 90 === 45) wx.burst('spark', 400, 200, 14);
       if (i % 900 === 0) wx.burst('confetti', 480, 300, 90);
+      if (i % 60 === 30) wx.burst('bubble', 120, 200);
       wx.update(dt);
       max = Math.max(max, wx.particles.length);
       if (i > 300) min = Math.min(min, wx.particles.filter(p => p.layer !== 'front').length);
@@ -496,7 +668,7 @@ test('weather: particle fields valid, count bounded over 10 minutes per season (
     ok(max <= 260, 'cap ' + max);
     ok(min >= 20, 'ambience never empties ' + min);
     const want = [['blossom'], ['sunmote', 'butterfly'], ['leaf'], ['snowflake']][s];
-    want.concat(['steam']).forEach(k => ok(kinds.has(k), 'season ' + s + ' has ' + k));
+    want.concat(['steam', 'bubble']).forEach(k => ok(kinds.has(k), 'season ' + s + ' has ' + k));
   }
 });
 
@@ -514,6 +686,45 @@ test('weather: season change fades the old season out and the new one in; determ
   ok(Math.max(...small.map(p => p.vy)) < Math.min(...big.map(p => p.vy)), 'parallax: far snow is slower');
 });
 
+test('weather: bubble burst = 8–12 tiny bubbles that rise (buoyancy + drag), sway and fade in ≈ 1.2 s', () => {
+  const wx = new SSN.Weather({ seed: 4 }); wx.setVents([]);
+  const base = wx.particles.length;
+  wx.burst('bubble', 400, 300);
+  const bub = wx.particles.filter(p => p.sprite === 'bubble');
+  ok(bub.length >= 8 && bub.length <= 12, 'count ' + bub.length);
+  wx.burst('bubble', 400, 300, 50); ok(wx.particles.filter(p => p.sprite === 'bubble').length - bub.length <= 12, 'n clamped to 12');
+  bub.forEach(p => { eq(p.layer, 'front'); ok(p.size >= 6 && p.size <= 14); });
+  const y0 = bub.map(p => p.y);
+  for (let i = 0; i < 48; i++) wx.update(1 / 60);       // 0.8 s
+  const alive = bub.filter(p => wx.particles.indexOf(p) >= 0);
+  ok(alive.length === bub.length, 'still there at 0.8 s');
+  ok(alive.every((p, i) => p.y < y0[i] - 20), 'all rose');
+  ok(alive.every(p => p.vy < 0 && p.vy > -140), 'terminal rise speed');
+  ok(alive.every(p => p.alpha < 1 && p.alpha > 0), 'fading');
+  for (let i = 0; i < 40; i++) wx.update(1 / 60);       // 1.47 s
+  eq(wx.particles.filter(p => p.sprite === 'bubble').length, 0, 'gone by ≈ 1.4 s');
+  ok(wx.particles.length >= base - 5, 'ambience untouched');
+});
+
+test('weather: steam() = a soft cloudlet that rises slowly, drifts right, grows and fades', () => {
+  const wx = new SSN.Weather({ seed: 6 }); wx.setVents([]);
+  wx.steam(300, 250);
+  const ps = wx.particles.filter(p => p.sprite === 'steam');
+  ok(ps.length >= 2 && ps.length <= 3, 'puffs ' + ps.length);
+  ps.forEach(p => eq(p.layer, 'room'));
+  const x0 = ps.map(p => p.x), y0 = ps.map(p => p.y), s0 = ps.map(p => p.size);
+  let maxA = 0;
+  for (let i = 0; i < 120; i++) { wx.update(1 / 60); ps.forEach(p => { maxA = Math.max(maxA, p.alpha); }); }   // 2 s
+  ps.forEach((p, i) => {
+    ok(wx.particles.indexOf(p) >= 0, 'alive at 2 s');
+    ok(p.y < y0[i] - 15 && p.y > y0[i] - 70, 'slow rise ' + (y0[i] - p.y));
+    ok(p.x > x0[i] + 10, 'drifts right'); ok(p.size > s0[i] * 1.2, 'grows');
+  });
+  ok(maxA > 0.4 && maxA <= 0.7 + 1e-9, 'soft alpha ' + maxA);
+  for (let i = 0; i < 180; i++) wx.update(1 / 60);
+  eq(wx.particles.filter(p => p.sprite === 'steam').length, 0, 'faded out');
+});
+
 /* ================================ Bot ================================ */
 function botGame(o) {
   const w = world({ seed: o.seed, difficulty: o.diff }), bot = new SSN.Bot(w, { skill: o.skill, seed: o.seed * 7 + 1 });
@@ -524,6 +735,13 @@ function botGame(o) {
   }
   return w;
 }
+
+test('bot (skill 0.8) clears level 1 on every difficulty', () => {
+  for (const diff of ['easy', 'normal', 'hard']) for (let seed = 1; seed <= 5; seed++) {
+    const w = botGame({ seed, diff, skill: 0.8, secs: 120, levels: 1 });
+    eq(w.stats.levelsCleared, 1, diff + ' seed ' + seed);
+  }
+});
 
 test('bot skill 1 clears the 4 seasons on normal', () => {
   const times = [];

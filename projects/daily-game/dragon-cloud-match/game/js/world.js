@@ -14,7 +14,11 @@
  *    (added) lift  px, 0 … CONFIG.flipLift, peaks mid-flip.
  *    (added) wiggleX px (damped sine, ±CONFIG.wiggleAmp), wiggleRot rad (small tilt).
  *    (added) pop 0..1 = popT / popTime (for the matched glow → pop-away animation).
- *  Sora: body centre (x, y), rotate(rot), sprite by state (+ flame 0..1 for the flame frames).
+ *  Sora: body centre (x, y), rotate(rot), sprite by state. In 'fly': dragon_0 when sin(wingPh) > 0 else
+ *    dragon_1, body offset y − cos(wingPh)·CONFIG.wingBob (a downstroke lifts the body). flap 0..1 = effort.
+ *  Shield bubble (around Sora): draw when shieldScale > 0, size 104·shieldScale px, rim wobble shieldWob px
+ *    (e.g. scaleX 1 + wob/52, scaleY 1 − wob/52). shieldT = s since it appeared / popped.
+ *  Puffle: squash (−0.12…0.12): scaleX 1 + squash, scaleY 1 − squash about the bottom-centre.
  * ========================================================================
  */
 (function (SSN) {
@@ -60,21 +64,34 @@
 
     // ---- rules
     pointsPerMatch: 10,
-    multMax: 5,
-    clearPerSecond: 5,                // points per whole second left on clear
+    braveBonus: 5,                    // points, extra per match while the shield bubble is up
+    shieldEvery: 10,                  // eggs (= 5 pairs) per shield bubble
+    shieldSpare: 3,                   // s added (capped at timeLimit) when a bubble is earned while one is already up
+    clearPerSecond: 5,               // points per whole second left on clear
     perfectBonus: 50,
     clearTime: 2.4,                   // s, celebration before the next season
     hurryAt: 10,                      // s left → 'hurry' (once per level)
     tickFrom: 5,                      // s left → 'tick' every whole second
     loopMul: 0.88, loopMin: 0.6,      // timeLimit × max(loopMin, loopMul^loop)
 
-    // ---- Sora (damped spring steering)
+    // ---- shield bubble animation
+    shieldK: 170,                     // 1/s², scale spring → ω ≈ 13 rad/s (≈ 2.1 Hz): pops into place in ≈ 0.4 s
+    shieldZeta: 0.5,                  // damping ratio → one overshoot to ≈ 1.16, then settles at 1
+    shieldPopTime: 0.12,              // s, scale 1 → 0 when the bubble bursts (linear: a burst is abrupt)
+    shieldWobK: 220,                  // 1/s², rim wobble spring → ω ≈ 14.8 rad/s (≈ 2.4 Hz), jelly-like
+    shieldWobZeta: 0.16,              // lightly damped: ≈ 4 visible wobbles after a kick
+    shieldWobGain: 0.006,             // px per (px/s²) of Sora's acceleration change (high-passed)
+    shieldWobHP: 6,                   // 1/s, high-pass: a steady push does not deform the bubble, a change does
+    shieldWobKick: 140,               // px/s, rim velocity kick on shieldBlock (and on shieldUp ×0.5)
+    shieldWobMax: 8,                  // px, |shieldWob| clamp
+
+    // ---- Sora (damped spring steering; a fluttering baby dragon)
     soraK: 34,                       // 1/s², spring stiffness → ω ≈ 5.8 rad/s (≈ 0.93 Hz): snappy but soft
     soraZeta: 0.78,                  // damping ratio: one tiny overshoot, then settles; no ringing
-    soraAccelMax: 2400,              // px/s², rocket thrust limit: far trips accelerate, they don't teleport
+    soraAccelMax: 2400,              // px/s², wing-power limit: far trips accelerate, they don't teleport
     soraMaxSpeed: 680,               // px/s: crosses the board in ≈ 1.3 s
     soraHoverDY: -6,                 // px, hover target: at the card's top corner, in the gutter
-    soraMinY: 96, soraMaxY: 446,    // px, keep the kitten on the stage (below the HUD)
+    soraMinY: 96, soraMaxY: 446,    // px, keep the dragon on the stage (below the HUD)
     soraMinX: 40, soraMaxX: 920,
     soraIdle: 2.0,                   // s without a tap → back HOME
     soraBobAmp: 4,                   // px, gentle hover bob (target moves, the spring follows: smooth)
@@ -82,7 +99,13 @@
     soraRotMax: 0.35,                // rad, banking limit
     soraRotGain: 0.55,               // rad of bank at max speed (before the clamp)
     soraRotResp: 8,                  // 1/s, banking smoothing
-    soraFlameResp: 10,               // 1/s, flame smoothing
+    soraFlapResp: 6,                 // 1/s, flap (effort) smoothing: wingbeat speeds up / calms over ≈ 0.2 s
+    soraFlapIdle: 0.15,              // flap while hovering in place
+    soraFlapAccel: 0.6,              // + this × |a|/soraAccelMax (accelerating / braking = hard work)
+    soraFlapSpeed: 0.35,             // + this × speed/soraMaxSpeed (cruising needs beats too)
+    wingHzIdle: 3,                   // Hz, wingbeat when hovering (flap 0)
+    wingHzBoost: 4,                  // Hz added at flap 1 → 7 Hz on a long trip
+    wingBob: 3,                      // px, renderer body bob −cos(wingPh)·wingBob (downstroke lifts)
     soraHappyTime: 0.9,              // s, one happy loop
     soraLoopR: 20,                   // px, loop radius
     soraHappyStiff: 5,               // × spring stiffness during the loop (so it really traces it)
@@ -90,27 +113,32 @@
     soraOopsKick: { vx: 0, vy: -220 },  // px/s, little startled hop
     soraSleep: { x: 196, y: 440 },   // px, naps on the floor next to Puffle
 
-    // ---- flyers (matched gems → Puffle's hopper)
+    // ---- flyers (matched eggs → Puffle's nest)
     flyApexMinY: 96,                  // px, the arc never rises into the HUD band
-    flyApexRise: 70,                  // px, apex this far above the higher of start / hopper
-    flyG: 1500,                       // px/s², gravity of the arc (a bit "toy-like", stronger than real scale)
-    flyT0: 0.62,                      // s, base flight time …
-    flyTPerPx: 1 / 1700,              // … + this per px of distance → 0.7–1.1 s
-    flyStagger: 0.12,                 // s, the twin gem leaves a moment later
-    flySpin: [5, 9],                  // rad/s, random spin speed (random sign)
+    flyApexRise: 70,                  // px, apex this far above the higher of start / nest
+    flyG: 1100,                       // px/s², soft "floaty" gravity → flights of ≈ 0.8–1.0 s
+    flyStagger: 0.12,                 // s, the twin egg leaves a moment later
+    flyWobAmp: [0.2, 0.3],            // rad, wobble amplitude (random sign); envelope keeps |rot| ≤ 0.35
+    flyWobHz: [2.2, 3.0],             // Hz, wobble frequency
+    flyWobDecay: 0.45,                // fraction of the amplitude lost by landing (linear in t/T)
 
     // ---- Puffle
-    puffleEatTime: 0.45                // s, chomp after a gem lands
+    puffleEatTime: 0.45,              // s, chomp after an egg lands
+    puffleSquashK: 260,               // 1/s², cloud jiggle spring → ω ≈ 16 rad/s (≈ 2.6 Hz)
+    puffleSquashZeta: 0.22,           // lightly damped: a soft jelly cloud (≈ 3 visible jiggles)
+    puffleSquashKick: 1.2,            // 1/s, squash velocity per landing egg → peak ≈ 0.07
+    puffleSquashMax: 0.12             // |squash| clamp
   };
 
   /* Difficulty presets. time[] per season (spring, summer, autumn, winter), seconds.
    * Rationale (docs/MECHANICS.md §6): a 4-year-old ≈ 2.5 s per tap and ≈ 2.2 attempts per pair. */
   var DIFFICULTY = {
-    // Tuned by the high-speed playtest (docs/reports/playtest.md): 4-year-old model on Easy clears 97/87/79/69 %;
-    // missLock (s) = a wrong pair can't be skipped by mashing a 3rd card for this long; loopMul/loopMin = next-year squeeze.
-    easy:   { time: [105, 160, 215, 275], matchBonus: 6,   missDelay: 1.0, peek: 2.5, peekPerPair: 0.25, missPenalty: 1,        missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75 },
-    normal: { time: [60, 80, 100, 120],   matchBonus: 1.5, missDelay: 0.8, peek: 1.8, peekPerPair: 0.15, missPenalty: 2,        missLock: 0.6,  loopMul: 0.6,  loopMin: 0.5 },
-    hard:   { time: [22, 28, 35, 42],     matchBonus: 1,   missDelay: 0.6, peek: 1.2, peekPerPair: 0.10, missPenalty: Infinity, missLock: 0.45, loopMul: 0.85, loopMin: 0.6 }
+    // Tuned with tests/sim/run.js (results in docs/MECHANICS.md §6).
+    // missTime (s) = sun-clock cost of a costly miss without a shield; missLock (s) = a wrong pair can't be
+    // skipped by mashing a 3rd card for this long; loopMul/loopMin = next-year squeeze.
+    easy:   { time: [125, 190, 255, 320], matchBonus: 6,   missDelay: 1.0, missTime: 1, peek: 2.5, peekPerPair: 0.25, missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75 },
+    normal: { time: [60, 80, 100, 120],   matchBonus: 1.5, missDelay: 0.8, missTime: 2, peek: 1.8, peekPerPair: 0.15, missLock: 0.6,  loopMul: 0.6,  loopMin: 0.5 },
+    hard:   { time: [22, 28, 35, 42],     matchBonus: 1,   missDelay: 0.6, missTime: 3, peek: 1.2, peekPerPair: 0.10, missLock: 0.45, loopMul: 0.85, loopMin: 0.6 }
   };
 
   var EGGS = ['heart', 'drop', 'square', 'star', 'diamond', 'hexagon', 'round', 'triangle', 'moon', 'clover', 'octagon', 'bolt'];
@@ -163,15 +191,23 @@
     this._events = [];
     this.score = 0;
     this.streak = 0;
-    this.mult = 1;
-    this.combo01 = 0;
+    this.eggs = 0;
+    this.shield = false;
+    this.shield01 = 0;
+    this.shieldT = 0;
+    this.shieldScale = 0;
+    this.shieldWob = 0;
+    this._shieldV = 0;                         // shieldScale spring velocity (1/s)
+    this._wobV = 0;                            // shieldWob velocity (px/s)
+    this._amSlow = 0;                          // low-passed |Sora accel| (for the high-passed wobble drive)
     this.cursor = 0;
     this.cursorOn = false;
-    this.stats = { flips: 0, matches: 0, misses: 0, brokenMisses: 0, levelsCleared: 0, perfectLevels: 0, bestStreak: 0, timeBonus: 0 };
+    this.stats = { flips: 0, matches: 0, misses: 0, brokenMisses: 0, shields: 0, blocks: 0, levelsCleared: 0, perfectLevels: 0,
+      bestStreak: 0, timeBonus: 0, timeLost: 0 };
     this.sora = { x: c.HOME.x, y: c.HOME.y, prevX: c.HOME.x, prevY: c.HOME.y, vx: 0, vy: 0, rot: 0, prevRot: 0,
-      flame: 0.3, state: 'fly', stateT: 0,
-      tx: c.HOME.x, ty: c.HOME.y };           // (added) current target
-    this.puffle = { state: 'idle', stateT: 0, eaten: 0 };
+      flap: c.soraFlapIdle, wingPh: 0, state: 'fly', stateT: 0,
+      tx: c.HOME.x, ty: c.HOME.y, am: 0 };    // (added) current target, |accel| px/s² of the last step
+    this.puffle = { state: 'idle', stateT: 0, eaten: 0, squash: 0, squashV: 0 };
     this._puffleBase = 'idle';
     this.flyers = [];
     this._pendingFly = [];
@@ -220,7 +256,7 @@
     this.phaseT = 0;
     this._open = [];
     this._wrong = null;
-    this._broken = false;          // a combo-breaking miss this level?
+    this._broken = false;          // a costly (unshielded) miss this level? → not perfect
     this._levelFlips = 0;          // flips this level (tidy bonus)
     this._hurry = false;
     this._lastTapT = -1e9;
@@ -315,48 +351,78 @@
   };
 
   /* ------------------------------ rules ------------------------------ */
+  /* streak = consecutive matches (stats / display only: it changes no score). */
   World.prototype._setStreak = function (s) {
-    var old = this.mult;
     this.streak = Math.max(0, s);
     if (this.streak > this.stats.bestStreak) this.stats.bestStreak = this.streak;
-    this.mult = Math.min(this.cfg.multMax, Math.max(1, this.streak));
-    this.combo01 = Math.min(1, this.streak / this.cfg.multMax);
-    if (this.mult > old) this._emit({ type: 'comboUp', mult: this.mult });
-    else if (this.mult < old) this._emit({ type: 'comboDown', mult: this.mult });
+  };
+
+  World.prototype._shieldOn = function (on) {
+    var c = this.cfg;
+    this.shield = on; this.shieldT = 0;
+    if (on) { this._shieldV = 0; this._wobV += 0.5 * c.shieldWobKick; }
+    else this._wobV += c.shieldWobKick;
   };
 
   World.prototype._judge = function () {
-    var c = this.cfg, a = this.cards[this._open[0]], b = this.cards[this._open[1]];
+    var c = this.cfg, d = this.diff, a = this.cards[this._open[0]], b = this.cards[this._open[1]], m = this.sora;
     this._open = [];
     var ids = [a.id, b.id];
     if (a.kind === b.kind) {
       a.state = b.state = 'matched'; a.popT = b.popT = 0;
       this.stats.matches++;
       this._setStreak(this.streak + 1);
-      var pts = c.pointsPerMatch * this.mult;
+      var brave = this.shield;
+      var pts = c.pointsPerMatch + (brave ? c.braveBonus : 0);
       this.score += pts;
       this.pairsLeft--;
-      this._emit({ type: 'match', ids: ids, kind: a.kind, x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2, score: pts, mult: this.mult, total: this.score });
-      var bonus = this.diff.matchBonus;
+      var eggs0 = this.eggs;
+      this.eggs += 2;
+      this.shield01 = (this.eggs % c.shieldEvery) / c.shieldEvery;
+      this._emit({ type: 'match', ids: ids, kind: a.kind, x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2, score: pts,
+        eggs: this.eggs, brave: brave, total: this.score });
+      var bonus = d.matchBonus;
       this.timeLeft = Math.min(this.timeLimit, this.timeLeft + bonus);
       this.stats.timeBonus += bonus;
       this._emit({ type: 'timeBonus', s: bonus });
+      if (Math.floor(this.eggs / c.shieldEvery) > Math.floor(eggs0 / c.shieldEvery)) {
+        if (!this.shield) {
+          this._shieldOn(true);
+          this.stats.shields++;
+          this._emit({ type: 'shieldUp', x: m.x, y: m.y });
+        } else {
+          this.timeLeft = Math.min(this.timeLimit, this.timeLeft + c.shieldSpare);
+          this.stats.timeBonus += c.shieldSpare;
+          this._emit({ type: 'shieldSpare', s: c.shieldSpare });
+        }
+      }
       this._launch(a, 0); this._launch(b, c.flyStagger);
       this._soraState('happy');
       if (this.pairsLeft <= 0) this._clear();
     } else {
-      var broke = a._wasSeen || b._wasSeen;
+      var costly = a._wasSeen || b._wasSeen;      // one of them had been turned up before: "you could have known"
       this.stats.misses++;
+      this._setStreak(0);
       a.wiggleT = b.wiggleT = c.wiggleTime;
-      this._wrong = { ids: ids, t: Math.max(this.diff.missDelay, c.wiggleTime) };
+      this._wrong = { ids: ids, t: Math.max(d.missDelay, c.wiggleTime) };
       this._wrongT0 = this._wrong.t;
-      this._emit({ type: 'miss', ids: ids, broke: broke });
-      if (broke) {
+      if (costly && this.shield) {
+        // the bubble takes the hit: nothing lost, still perfect
+        this._shieldOn(false);
+        this.stats.blocks++;
+        this._emit({ type: 'miss', ids: ids, broke: false, lost: 0, blocked: true });
+        this._emit({ type: 'shieldBlock', x: m.x, y: m.y });
+      } else if (costly) {
+        var before = this.timeLeft;
+        if (before > 0.5) this.timeLeft = Math.max(0.5, before - (d.missTime || 0));   // a miss alone never ends the game
+        var lost = before - this.timeLeft;
         this.stats.brokenMisses++;
+        this.stats.timeLost += lost;
         this._broken = true;
-        var pen = this.diff.missPenalty;
-        this._setStreak(pen === Infinity ? 0 : this.streak - pen);
+        this._emit({ type: 'miss', ids: ids, broke: true, lost: lost });
         this._soraState('oops');
+      } else {
+        this._emit({ type: 'miss', ids: ids, broke: false, lost: 0 });
       }
     }
   };
@@ -400,11 +466,15 @@
     var vy = -Math.sqrt(2 * g * (p.y - apexY));
     var T = (-vy + Math.sqrt(vy * vy + 2 * g * dy)) / g;
     var vx = dx / T;
-    var spin = this.fx.range(c.flySpin[0], c.flySpin[1]) * this.fx.sign();
+    var wobA = this.fx.range(c.flyWobAmp[0], c.flyWobAmp[1]) * this.fx.sign();
+    var wobW = TAU * this.fx.range(c.flyWobHz[0], c.flyWobHz[1]);
     this.flyers.push({ id: this._flyerId++, kind: p.kind, x: p.x, y: p.y, prevX: p.x, prevY: p.y, vx: vx, vy: vy,
       rot: 0, prevRot: 0, t: 0, T: T, size: p.size || 56,
-      x0: p.x, y0: p.y, vx0: vx, vy0: vy, g: g, spin: spin });      // (added) launch data
+      x0: p.x, y0: p.y, vx0: vx, vy0: vy, g: g, wobA: wobA, wobW: wobW });   // (added) launch data
   };
+
+  /* Flyer wobble: rot(t) = A·(1 − decay·t/T)·sin(ωt). Starts at 0 (matches the upright card), |rot| ≤ |A| ≤ 0.3. */
+  function flyerRot(f, decay) { return f.wobA * (1 - decay * Math.min(1, f.t / f.T)) * Math.sin(f.wobW * f.t); }
 
   World.prototype._stepFlyers = function (dt) {
     var i, c = this.cfg;
@@ -420,8 +490,10 @@
       if (f.t >= f.T) {
         f.t = f.T; f.x = c.NEST.x; f.y = c.NEST.y;
         f.vy = f.vy0 + f.g * f.T;
+        f.rot = flyerRot(f, c.flyWobDecay);
         this.flyers.splice(i, 1);
         this.puffle.eaten++;
+        this.puffle.squashV += c.puffleSquashKick;          // the cloud jiggles under the egg
         if (this._puffleBase !== 'sleep') { this.puffle.state = 'eat'; this.puffle.stateT = 0; }
         this._emit({ type: 'eggLand', kind: f.kind });
         continue;
@@ -430,8 +502,47 @@
       f.x = f.x0 + f.vx0 * f.t;
       f.y = f.y0 + f.vy0 * f.t + 0.5 * f.g * f.t * f.t;
       f.vy = f.vy0 + f.g * f.t;
-      f.rot += f.spin * dt;
+      f.rot = flyerRot(f, c.flyWobDecay);
     }
+  };
+
+  /* ------------------------------ Puffle ------------------------------ */
+  World.prototype._stepPuffle = function (dt) {
+    var c = this.cfg, gz = this.puffle;
+    gz.stateT += dt;
+    if (gz.state === 'eat' && gz.stateT >= c.puffleEatTime) { gz.state = this._puffleBase; gz.stateT = 0; }
+    // squash: damped spring s'' = −k·s − 2ζ√k·s'  (semi-implicit Euler, stable at 1/120 s)
+    var k = c.puffleSquashK, cd = 2 * c.puffleSquashZeta * Math.sqrt(k);
+    gz.squashV += (-k * gz.squash - cd * gz.squashV) * dt;
+    gz.squash += gz.squashV * dt;
+    var M = c.puffleSquashMax;
+    if (gz.squash > M) { gz.squash = M; if (gz.squashV > 0) gz.squashV = 0; }
+    else if (gz.squash < -M) { gz.squash = -M; if (gz.squashV < 0) gz.squashV = 0; }
+  };
+
+  /* ------------------------------ shield bubble ------------------------------ */
+  World.prototype._stepShield = function (dt) {
+    var c = this.cfg, m = this.sora;
+    this.shieldT += dt;
+    if (this.shield) {
+      // scale spring toward 1 (starts at 0 → overshoots to ≈ 1.16 → settles)
+      var k = c.shieldK, cd = 2 * c.shieldZeta * Math.sqrt(k);
+      this._shieldV += (-k * (this.shieldScale - 1) - cd * this._shieldV) * dt;
+      this.shieldScale = clamp(this.shieldScale + this._shieldV * dt, 0, 1.2);
+    } else {
+      this._shieldV = 0;
+      this.shieldScale = Math.max(0, this.shieldScale - dt / c.shieldPopTime);
+    }
+    // rim wobble: driven by the high-passed change of Sora's acceleration (turns, starts, stops)
+    var hp = 1 - Math.exp(-c.shieldWobHP * dt);
+    var drive = m.am - this._amSlow;
+    this._amSlow += drive * hp;
+    var kw = c.shieldWobK, cw = 2 * c.shieldWobZeta * Math.sqrt(kw);
+    this._wobV += (-kw * this.shieldWob - cw * this._wobV + kw * c.shieldWobGain * drive) * dt;
+    this.shieldWob += this._wobV * dt;
+    if (this.shieldWob > c.shieldWobMax) { this.shieldWob = c.shieldWobMax; if (this._wobV > 0) this._wobV = 0; }
+    else if (this.shieldWob < -c.shieldWobMax) { this.shieldWob = -c.shieldWobMax; if (this._wobV < 0) this._wobV = 0; }
+    if (this.shieldScale <= 0 && !this.shield) { this.shieldWob = 0; this._wobV = 0; }
   };
 
   /* ------------------------------ Sora ------------------------------ */
@@ -484,12 +595,20 @@
     if (m.y < c.soraMinY - 20) { m.y = c.soraMinY - 20; m.vy = 0; }
     if (m.y > c.soraMaxY + 20) { m.y = c.soraMaxY + 20; m.vy = 0; }
 
-    // ---- banking + flame (exponential smoothing; frame-rate independent)
+    m.am = am;
+
+    // ---- banking + wing effort (exponential smoothing; frame-rate independent)
     var rt = clamp(m.vx / c.soraMaxSpeed * c.soraRotGain, -c.soraRotMax, c.soraRotMax);
     m.rot += (rt - m.rot) * (1 - Math.exp(-c.soraRotResp * dt));
     m.rot = clamp(m.rot, -c.soraRotMax, c.soraRotMax);
-    var ft = m.state === 'sleep' ? 0 : 0.25 + 0.75 * Math.min(1, am / c.soraAccelMax);
-    m.flame += (ft - m.flame) * (1 - Math.exp(-c.soraFlameResp * dt));
+    sp = Math.sqrt(m.vx * m.vx + m.vy * m.vy);
+    var ft = m.state === 'sleep' ? 0
+      : clamp(c.soraFlapIdle + c.soraFlapAccel * Math.min(1, am / c.soraAccelMax) + c.soraFlapSpeed * sp / c.soraMaxSpeed, 0, 1);
+    m.flap += (ft - m.flap) * (1 - Math.exp(-c.soraFlapResp * dt));
+    // wingbeat phase: 3 Hz hovering … 7 Hz on a long trip. Asleep (landed, wings folded) the beat stops.
+    var hz = c.wingHzIdle + c.wingHzBoost * m.flap;
+    if (m.state === 'sleep') hz *= Math.max(0, 1 - m.stateT / 1.2);
+    m.wingPh = (m.wingPh + TAU * hz * dt) % (TAU * 1000);
   };
 
   /* ------------------------------ step ------------------------------ */
@@ -542,14 +661,17 @@
         this._emit({ type: 'peekEnd' });
       }
     } else if (this.phase === 'playing') {
+      var prev = this.timeLeft;            // read before judging: a costly miss can jump the clock down
       // judge the open pair once both flips are done
       if (this._open.length === 2 && this.cards[this._open[0]]._fl >= 1 && this.cards[this._open[1]]._fl >= 1) this._judge();
       if (this._wrong) { this._wrong.t -= dt; if (this._wrong.t <= 0) this._closeWrong(); }
       if (this.phase === 'playing') {
-        var prev = this.timeLeft;
         this.timeLeft -= dt;
         if (!this._hurry && prev > c.hurryAt && this.timeLeft <= c.hurryAt) { this._hurry = true; this._emit({ type: 'hurry' }); }
-        for (var s = c.tickFrom; s >= 1; s--) if (prev > s && this.timeLeft <= s) this._emit({ type: 'tick', s: s });
+        // one tick per step at most (the lowest second crossed), so a −2 s miss never double-ticks
+        var tick = 0;
+        for (var s = c.tickFrom; s >= 1; s--) if (prev > s && this.timeLeft <= s) tick = s;
+        if (tick) this._emit({ type: 'tick', s: tick });
         if (this.timeLeft <= 0) this._over();
       }
     } else if (this.phase === 'clear') {
@@ -561,9 +683,8 @@
 
     this._stepFlyers(dt);
     this._stepSora(dt);
-    var gz = this.puffle;
-    gz.stateT += dt;
-    if (gz.state === 'eat' && gz.stateT >= c.puffleEatTime) { gz.state = this._puffleBase; gz.stateT = 0; }
+    this._stepShield(dt);
+    this._stepPuffle(dt);
   };
 
   World.prototype.update = function (dt) {
@@ -582,7 +703,9 @@
       t: this.t, phase: this.phase, phaseT: this.phaseT, peekT: this.peekT,
       level: this.level, season: this.season, loop: this.loop,
       timeLeft: this.timeLeft, timeLimit: this.timeLimit,
-      score: this.score, streak: this.streak, mult: this.mult, combo01: this.combo01,
+      score: this.score, streak: this.streak,
+      eggs: this.eggs, shield: this.shield, shield01: this.shield01, shieldT: this.shieldT,
+      shieldScale: this.shieldScale, shieldWob: this.shieldWob,
       pairs: this.pairs, pairsLeft: this.pairsLeft, cols: this.cols, rows: this.rows,
       cursor: this.cursor, cursorOn: this.cursorOn, difficulty: this.difficulty, alpha: this.alpha,
       cards: this.cards, sora: this.sora, puffle: this.puffle, flyers: this.flyers, stats: this.stats,

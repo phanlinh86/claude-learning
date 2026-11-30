@@ -5,10 +5,11 @@
 // (4-year-old, 6-year-old, casual adult) plus two exploit models (random spam, unseen-first spam).
 //
 // Run:  node tests/sim/run.js                       baseline values (game/js/world.js as shipped)
-//       node tests/sim/run.js --set proposed        PROPOSED below (diffConfig/config + rule patches)
-//       node tests/sim/run.js --set valuesonly      the same numbers using only existing keys
+//       node tests/sim/run.js --set candidate       CANDIDATE below (diffConfig/config overrides)
+//       node tests/sim/run.js --try '{"easy":{"time":[120,180,240,300]}}'   quick experiment
 //       node tests/sim/run.js --compare a.json b.json   before → after table from two --json files
 //       options: --runs N (default 100)  --models a,b  --diffs easy,normal  --json out.json  --exact
+// Rules: no combo; shield bubble every 10 eggs; a costly miss costs DIFFICULTY.missTime unless shielded.
 // Nothing in game/ is modified: overrides go through new SSN.World({ diffConfig, config }).
 'use strict';
 const fs = require('fs');
@@ -25,35 +26,26 @@ function load() {
 }
 const SSN = load();
 
-/* ===================== proposed values (see docs/reports/playtest.md) ===================== */
-// New keys (need ~10 lines in world.js, see patchRules below): missLock, loopMul, loopMin, rules.tidyBonus.
-const PROPOSED = {
+/* ===================== candidate values (try a tuning without editing world.js) ===================== */
+// `--set candidate` plays with these DIFFICULTY overrides (merged over SSN.DIFFICULTY[d] via diffConfig).
+// The shipped table lives in game/js/world.js; copy the winner there and into docs/MECHANICS.md §6.
+const CANDIDATE = {
   diff: {
-    easy:   { time: [105, 160, 215, 275], matchBonus: 6,   missDelay: 1.0, peek: 2.5, peekPerPair: 0.25, missPenalty: 1,
-              missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75 },
-    normal: { time: [60, 80, 100, 120],   matchBonus: 1.5, missDelay: 0.8, peek: 1.8, peekPerPair: 0.15, missPenalty: 2,
-              missLock: 0.6,  loopMul: 0.6,  loopMin: 0.5 },
-    hard:   { time: [22, 28, 35, 42],     matchBonus: 1,   missDelay: 0.6, peek: 1.2, peekPerPair: 0.10, missPenalty: Infinity,
-              missLock: 0.45, loopMul: 0.85, loopMin: 0.6 }
+    easy:   {},
+    normal: {},
+    hard:   {}
   },
-  config: {},
-  rules: { tidyBonus: true }
+  config: {}
 };
-// Same numbers without any code change (only existing keys; CONFIG.loopMul is global).
-const VALUES_ONLY = {
-  diff: {
-    easy:   { time: [105, 160, 215, 275], matchBonus: 6,   missDelay: 1.0, peek: 2.5, peekPerPair: 0.25, missPenalty: 1 },
-    normal: { time: [60, 80, 100, 120],   matchBonus: 1.5, missDelay: 0.8, peek: 1.8, peekPerPair: 0.15, missPenalty: 2 },
-    hard:   { time: [22, 28, 35, 42],     matchBonus: 1,   missDelay: 0.6, peek: 1.2, peekPerPair: 0.10, missPenalty: Infinity }
-  },
-  config: { loopMul: 0.8, loopMin: 0.6 }
-};
-const SETS = { baseline: null, proposed: PROPOSED, valuesonly: VALUES_ONLY };
+const SETS = { baseline: null, candidate: CANDIDATE };
+// --try '{"easy":{"time":[120,180,240,300]}}' merges a quick experiment into CANDIDATE.diff (implies --set candidate)
 
 /* ============================== args ============================== */
 const argv = process.argv.slice(2);
 function arg(name, def) { const i = argv.indexOf('--' + name); return i >= 0 ? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true) : def; }
 const RUNS = +arg('runs', 100);
+const TRY = arg('try', null);
+if (TRY) { const o = JSON.parse(TRY); for (const d in o) Object.assign(CANDIDATE.diff[d], o[d]); }
 const LEVEL_CAP = 8;                 // two full years (levels 0–7); a run that clears all 8 stops
 // High-speed mode: by default the World sub-step is raised from 1/120 s to 1/30 s (≈ 4× faster).
 // Rules and timers are unchanged; only event timing is quantised to 33 ms (flip judged ≤ 33 ms
@@ -182,77 +174,40 @@ const MODELS = {
 };
 const MODEL_KEYS = String(arg('models', Object.keys(MODELS).join(','))).split(',');
 
-/* ============================== proposed rule tweaks ============================== */
-// These need a few lines in world.js; the sim applies them as instance patches (game/ untouched).
-//  diff.missLock (s): a wrong pair stays shown at least this long; taps during the lock are ignored
-//    (so the 3rd-tap shortcut still helps quick players, but random mashing can't skip the miss).
-//  rules.tidyBonus: the clear time bonus is scaled by accuracy = pairs / attempts this level (≤ 1).
-//  diff.loopMul / diff.loopMin: per-difficulty next-year factor (falls back to CONFIG.loopMul/loopMin).
-function patchRules(w, values) {
-  const d = w.diff, rules = (values && values.rules) || {};
-  if (d.loopMul !== undefined || d.loopMin !== undefined) {
-    const lm = d.loopMul !== undefined ? d.loopMul : w.cfg.loopMul, ln = d.loopMin !== undefined ? d.loopMin : w.cfg.loopMin;
-    w.loopFactor = function (level) { return Math.max(ln, Math.pow(lm, Math.floor(level / 4))); };
-  }
-  if (d.missLock > 0) {
-    const tap = w.tap, judge = w._judge;
-    w._judge = function () { judge.call(this); if (this._wrong) this._wrongT0 = this._wrong.t; };
-    w.tap = function (i) {
-      if (this._wrong && this._wrongT0 - this._wrong.t < d.missLock) return false;
-      return tap.call(this, i);
-    };
-  }
-  if (rules.tidyBonus) {
-    const load = w._loadLevel;
-    w._lvFlips0 = w.stats.flips;
-    w._loadLevel = function (L) { this._lvFlips0 = this.stats.flips; load.call(this, L); };
-    w._clear = function () {
-      const c = this.cfg, perfect = !this._broken;
-      const attempts = Math.max(1, (this.stats.flips - this._lvFlips0) / 2);
-      const acc = Math.min(1, this.pairs / attempts);
-      const tb = Math.round(c.clearPerSecond * Math.ceil(Math.max(0, this.timeLeft)) * acc);
-      const bonus = tb + (perfect ? c.perfectBonus : 0);
-      this.score += bonus; this.stats.levelsCleared++; if (perfect) this.stats.perfectLevels++;
-      this.phase = 'clear'; this.phaseT = 0; this._puffleBase = 'happy';
-      if (this.puffle.state !== 'eat') { this.puffle.state = 'happy'; this.puffle.stateT = 0; }
-      this._emit({ type: 'levelClear', level: this.level, bonus: bonus, perfect: perfect, timeBonus: tb, perfectBonus: perfect ? c.perfectBonus : 0 });
-    };
-  }
-}
-
 /* ============================== one game ============================== */
 function playOne(model, difficulty, seed, values) {
   const opts = { seed: seed, difficulty: difficulty };
   opts.config = Object.assign({}, FAST, values && values.config);
   if (values) opts.diffConfig = values.diff[difficulty];
   const w = new SSN.World(opts);
-  patchRules(w, values);
   const agent = MODELS[model].make(w, seed * 7919 + 13);
-  const r = { cleared: [], playTime: [], leftFrac: [], leftS: [], hurry: [], maxMult: [], firstMatch: null, score: 0,
-    matches: 0, matchesAt5: 0, bestStreak: 0, misses: 0, broken: 0, flips: 0 };
-  let playStart = 0, lvMax = 1, hurried = false;
+  const r = { cleared: [], playTime: [], leftFrac: [], leftS: [], hurry: [], played: [], firstMatch: null, score: 0,
+    matches: 0, bestStreak: 0, misses: 0, broken: 0, flips: 0, shields: 0, blocks: 0, spares: 0, timeLost: 0 };
+  let playStart = 0, hurried = false;
   for (let guard = 0; guard < 30 * 60 * 60; guard++) {        // ≤ 60 min of game time
     agent.step(DT);
     w.update(DT);
     const ev = w.drainEvents();
     let done = false;
     for (const e of ev) {
-      if (e.type === 'peekEnd') { playStart = w.t; lvMax = 1; hurried = false; }
+      if (e.type === 'peekEnd') { playStart = w.t; hurried = false; r.played[w.level] = true; }
       else if (e.type === 'hurry') hurried = true;
       else if (e.type === 'match') {
-        r.matches++; if (e.mult >= 5) r.matchesAt5++; if (e.mult > lvMax) lvMax = e.mult;
+        r.matches++;
         if (r.firstMatch === null) r.firstMatch = w.t - playStart;
       } else if (e.type === 'levelClear') {
         r.cleared[e.level] = true; r.playTime[e.level] = w.t - playStart;
         r.leftS[e.level] = w.timeLeft; r.leftFrac[e.level] = w.timeLeft / w.timeLimit;
-        r.hurry[e.level] = hurried; r.maxMult[e.level] = lvMax;
+        r.hurry[e.level] = hurried;
         if (e.level + 1 >= LEVEL_CAP) done = true;
-      } else if (e.type === 'gameOver') { r.maxMult[w.level] = lvMax; done = true; }
+      } else if (e.type === 'shieldSpare') r.spares++;
+      else if (e.type === 'gameOver') done = true;
     }
     if (done) break;
   }
   r.score = w.score; r.levels = w.stats.levelsCleared; r.bestStreak = w.stats.bestStreak;
   r.misses = w.stats.misses; r.broken = w.stats.brokenMisses; r.flips = w.stats.flips;
+  r.shields = w.stats.shields; r.blocks = w.stats.blocks; r.timeLost = w.stats.timeLost;
   return r;
 }
 
@@ -268,15 +223,13 @@ function simulate(model, diff, values) {
   const left = lv.map(L => mean(R.filter(r => r.cleared[L]).map(r => r.leftFrac[L])));
   const leftS = lv.map(L => mean(R.filter(r => r.cleared[L]).map(r => r.leftS[L])));
   const hurry = lv.map(L => { const c = R.filter(r => r.cleared[L]); return c.length ? c.filter(r => r.hurry[L]).length / c.length : NaN; });
-  const levelsPlayed = R.reduce((s, r) => s + r.maxMult.filter(x => x !== undefined).length, 0);
-  const levelsX5 = R.reduce((s, r) => s + r.maxMult.filter(x => x >= 5).length, 0);
   const dist = lv.concat([LEVEL_CAP]).map(n => R.filter(r => r.levels === n).length / R.length);
   return {
     model, diff, runs: R.length, reached, time, left, leftS, hurry, dist,
     score: [pct(R.map(r => r.score), 0.1), pct(R.map(r => r.score), 0.5), pct(R.map(r => r.score), 0.9)],
     firstMatch: mean(R.filter(r => r.firstMatch !== null).map(r => r.firstMatch)),
-    x5Levels: levelsX5 / Math.max(1, levelsPlayed),
-    at5: R.reduce((s, r) => s + r.matchesAt5, 0) / Math.max(1, R.reduce((s, r) => s + r.matches, 0)),
+    shields: mean(R.map(r => r.shields)), blocks: mean(R.map(r => r.blocks)), spares: mean(R.map(r => r.spares)),
+    timeLost: mean(R.map(r => r.timeLost)), broken: mean(R.map(r => r.broken)),
     bestStreak: [pct(R.map(r => r.bestStreak), 0.1), pct(R.map(r => r.bestStreak), 0.5), pct(R.map(r => r.bestStreak), 0.9)],
     flipsPerPair: R.reduce((s, r) => s + r.flips, 0) / Math.max(1, R.reduce((s, r) => s + r.matches, 0)) / 2,
     brokenShare: R.reduce((s, r) => s + r.broken, 0) / Math.max(1, R.reduce((s, r) => s + r.misses, 0))
@@ -292,15 +245,16 @@ function table(results, title) {
     const rows = results.filter(r => r.diff === d);
     if (!rows.length) continue;
     out.push('**' + d + '** (' + rows[0].runs + ' runs per model; Sp/Su/Au/Wi = year 1, Y2 = levels 4–7)', '');
-    out.push('| model | clear Sp | Su | Au | Wi | Y2 Sp | Y2 Wi | levels p50 | score p10/p50/p90 | avg time Sp/Su/Au/Wi | time left Sp/Wi | hurry Sp/Wi | 1st match | ×5 levels | flips/pair |');
-    out.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    out.push('| model | clear Sp | Su | Au | Wi | Y2 Sp | Y2 Wi | levels p50 | score p10/p50/p90 | avg time Sp/Su/Au/Wi | time left Sp/Wi | hurry Sp/Wi | 1st match | shields / blocks / spares per game | costly misses hit / time lost | flips/pair |');
+    out.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const r of rows) {
       let acc = 0, med = 0; for (let n = 0; n < r.dist.length; n++) { acc += r.dist[n]; if (acc >= 0.5) { med = n; break; } }
       out.push('| ' + MODELS[r.model].label + ' | ' + r.reached.slice(0, 4).map(P).join(' | ') + ' | ' + P(r.reached[4]) + ' | ' + P(r.reached[7]) +
         ' | ' + med + ' | ' + r.score.join(' / ') + ' | ' + r.time.slice(0, 4).map(x => isNaN(x) ? '–' : x.toFixed(0)).join(' / ') + ' s' +
         ' | ' + S(r.leftS[0]) + ' (' + P(r.left[0]) + ') / ' + S(r.leftS[3]) + ' (' + P(r.left[3]) + ')' +
         ' | ' + P(r.hurry[0]) + ' / ' + P(r.hurry[3]) + ' | ' + (isNaN(r.firstMatch) ? '–' : r.firstMatch.toFixed(1) + ' s') +
-        ' | ' + P(r.x5Levels) + ' | ' + r.flipsPerPair.toFixed(2) + ' |');
+        ' | ' + r.shields.toFixed(1) + ' / ' + r.blocks.toFixed(1) + ' / ' + r.spares.toFixed(1) +
+        ' | ' + r.broken.toFixed(1) + ' / ' + r.timeLost.toFixed(0) + ' s | ' + r.flipsPerPair.toFixed(2) + ' |');
     }
     out.push('');
   }
@@ -308,7 +262,7 @@ function table(results, title) {
 }
 function distTable(results, title) {
   const out = ['### ' + title + ' — seasons cleared distribution (share of runs that cleared exactly n levels)', '',
-    '| model / diff | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 (cap) | best streak p10/p50/p90 | broken-miss share |', '|---|---|---|---|---|---|---|---|---|---|---|---|'];
+    '| model / diff | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 (cap) | best streak p10/p50/p90 | costly-miss share |', '|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const r of results) out.push('| ' + MODELS[r.model].label + ' / ' + r.diff + ' | ' + r.dist.map(P).join(' | ') + ' | ' + r.bestStreak.join(' / ') + ' | ' + P(r.brokenShare) + ' |');
   return out.join('\n') + '\n';
 }
@@ -341,7 +295,7 @@ if (require.main === module) {
     console.log(compare(A.results, B.results, argv[i + 3] || (A.set + ' → ' + B.set)));
     process.exit(0);
   }
-  const set = String(arg('set', 'baseline'));
+  const set = String(arg('set', TRY ? 'candidate' : 'baseline'));
   if (!(set in SETS)) throw new Error('unknown --set ' + set);
   const res = runAll(SETS[set]);
   console.log(table(res, set + ' values') + '\n' + distTable(res, set));
@@ -349,4 +303,4 @@ if (require.main === module) {
   const jp = arg('json', null);
   if (jp) fs.writeFileSync(jp, JSON.stringify({ set, runs: RUNS, values: SETS[set], results: res }, (k, v) => v === Infinity ? 'Infinity' : v, 1));
 }
-module.exports = { SSN, playOne, simulate, PROPOSED, VALUES_ONLY, MODELS, HUMANS, FAST, runAll, table, distTable, compare };
+module.exports = { SSN, playOne, simulate, CANDIDATE, MODELS, HUMANS, FAST, runAll, table, distTable, compare };

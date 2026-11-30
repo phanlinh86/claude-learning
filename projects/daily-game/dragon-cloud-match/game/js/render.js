@@ -16,8 +16,8 @@
     { key: 'autumn', name: 'Autumn', banner: '#e0662a', wall: '#e8ddcc' },
     { key: 'winter', name: 'Winter', banner: '#5f7fd0', wall: '#d6dbe8' }
   ];
-  const CARD = { back: '#1f8a8a', bevel: '#176b6b', edge: '#0e4f50', rivet: '#bfe9e4', face: '#fff7e6', panel: '#ffeccc', faceEdge: '#b07a3a', glow: '#ffe066', ring: '#ff7a59' };
-  const PSIZE = { blossom: [20, 20], sunmote: [16, 16], butterfly: [24, 20], leaf: [20, 20], snowflake: [24, 24], steam: [64, 64], sparkle: [32, 32], spark: [12, 12] };
+  const CARD = { back: '#5a63c8', bevel: '#4850a8', edge: '#2e3478', rivet: '#ffe9a8', face: '#fffaf0', panel: '#fff0dc', faceEdge: '#b98a55', glow: '#ffe066', ring: '#ff7a59' };
+  const PSIZE = { blossom: [20, 20], sunmote: [16, 16], butterfly: [24, 20], leaf: [20, 20], snowflake: [24, 24], steam: [64, 64], sparkle: [32, 32], spark: [12, 12], bubble: [24, 24] };
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function mod(a, n) { return ((a % n) + n) % n; }
@@ -155,7 +155,7 @@
       for (const e of evts) {
         switch (e.type) {
           case 'deal': this.banner = null; this.ribbon = { text: SEASON_INFO[mod(e.season != null ? e.season : e.level, 4)].name + ((w && w.loop > 0) ? ' · Year ' + (w.loop + 1) : ''), t: 0, life: 1.6, col: SEASON_INFO[mod(e.season != null ? e.season : 0, 4)].banner }; break;
-          case 'peekStart': this.ribbon = { text: 'Remember the gems!', t: 0, life: 99, col: '#1f8a8a', peek: true }; break;
+          case 'peekStart': this.ribbon = { text: 'Remember the eggs!', t: 0, life: 99, col: '#5a63c8', peek: true }; break;
           case 'peekEnd': this.ribbon = { text: 'Go!', t: 0, life: 0.9, col: '#3c9a3d' }; break;
           case 'flip': break;
           case 'match': {
@@ -165,14 +165,17 @@
             const mc = this._cardById(ids[1] != null ? ids[1] : ids[0]);
             const x = mc ? (mc.cx != null ? mc.cx : mc.x + mc.w / 2) : (e.x != null ? e.x : 540), y = mc ? (mc.cy != null ? mc.cy : mc.y + mc.h / 2) : (e.y != null ? e.y : 270);
             this.texts.push({ x, y: y - 6, text: '+' + (e.score != null ? e.score : 10), t: 0, life: 0.75, col: '#2f9e44', size: 34, fadeLate: true });
-            if ((e.mult || 1) > 1) this.texts.push({ x, y: y + 24, text: '×' + e.mult + '!', t: 0, life: 0.75, col: '#e0662a', size: 24, delay: 0.08, fadeLate: true });
+            if (e.brave) this.texts.push({ x, y: y + 24, text: 'brave +5!', t: 0, life: 0.75, col: '#7a5be0', size: 20, delay: 0.08, fadeLate: true });
             break;
           }
           case 'miss': if (e.broke === false && w) { /* unlucky first look: nothing is lost */ } break;
-          case 'comboUp': this.comboPop = 0; break;
-          case 'comboDown': this.comboDrop = 0; break;
+          case 'shieldUp': this.comboPop = 0; this.ribbon = { text: 'Bubble shield!', t: 0, life: 1.3, col: '#3aa6c9' }; if (wx) wx.burst('sparkle', e.x != null ? e.x : 120, e.y != null ? e.y : 200, 8); break;
+          case 'shieldBlock': this.comboDrop = 0; if (wx) wx.burst('bubble', e.x != null ? e.x : 120, e.y != null ? e.y : 200, 10);
+            this.rings.push({ x: e.x != null ? e.x : 120, y: e.y != null ? e.y : 200, r: 40, t: 0, life: 0.4, col: '170,225,255', w: 5 });
+            this.texts.push({ x: e.x != null ? e.x : 120, y: (e.y != null ? e.y : 200) - 50, text: 'Pop! Saved!', t: 0, life: 0.9, col: '#3aa6c9', size: 24, fadeLate: true }); break;
+          case 'shieldSpare': { const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#3aa6c9', size: 22, hud: true, slot: n }); break; }
           case 'eggLand': this.rings.push({ x: NEST.x, y: NEST.y, r: 12, t: 0, life: 0.35, col: '255,255,255', w: 4 }); if (wx) wx.burst('spark', NEST.x, NEST.y - 6, 4); break;
-          case 'timeBonus': { const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#1f8a8a', size: 22, hud: true, slot: n }); break; }
+          case 'timeBonus': { const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#2e9e5a', size: 22, hud: true, slot: n }); break; }
           case 'hurry': this.hurryT = 0; this.ribbon = { text: 'Hurry, hurry!', t: 0, life: 1.4, col: '#e0662a' }; break;
           case 'tick': this.hurryT = 0; break;
           case 'levelClear':
@@ -197,7 +200,7 @@
       if (this.banner) { this.banner.t += dt; if (this.banner.t > this.banner.life) this.banner = null; }
       if (this.ribbon) { this.ribbon.t += dt; if (this.ribbon.t > this.ribbon.life) this.ribbon = null; }
       if (this.ribbon && this.ribbon.peek && w && w.phase !== 'peek') this.ribbon = null;
-      if (w) { const target = clamp(w.combo01 != null ? w.combo01 : (w.streak || 0) / 5, 0, 1); this.dispCombo += (target - this.dispCombo) * Math.min(1, dt * 8); }
+      if (w) { const target = clamp(w.shield01 || 0, 0, 1); if (target < this.dispCombo - 0.5) this.dispCombo = target; this.dispCombo += (target - this.dispCombo) * Math.min(1, dt * 8); }
     }
 
     // ------------------------------------------------------------------ helpers
@@ -289,20 +292,19 @@
     _bandTop() {
       const g = this.g;
       const gr = g.createLinearGradient(0, -this.oy, 0, 0);
-      gr.addColorStop(0, '#9fc9c2'); gr.addColorStop(1, '#c9e0da');
+      gr.addColorStop(0, '#b9a6e6'); gr.addColorStop(1, '#d9cdf4');
       g.fillStyle = gr; g.fillRect(-this.ox, -this.oy - 2, this.VW, this.oy + 3);
-      g.fillStyle = '#7aa9a2';
+      g.fillStyle = 'rgba(255,255,255,.55)';
       for (let x = -this.ox - mod(-this.ox, 60) + 20; x < LW + this.ox; x += 60) for (let y = -24; y > -this.oy; y -= 90) { g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); }
-      g.fillStyle = '#5b8f88'; g.fillRect(-this.ox, -6, this.VW, 6);
+      g.fillStyle = '#d6a94a'; g.fillRect(-this.ox, -6, this.VW, 6);
     }
     _bandBottom() {
       const g = this.g, top = LH, h = this.VH - this.oy - LH + 2;
       const gr = g.createLinearGradient(0, top, 0, top + h);
-      gr.addColorStop(0, '#c8956a'); gr.addColorStop(1, '#9c6b45');            // the wooden floor continues
+      gr.addColorStop(0, '#d5dff2'); gr.addColorStop(1, '#aebde0');            // the cloud floor continues
       g.fillStyle = gr; g.fillRect(-this.ox, top, this.VW, h);
-      g.fillStyle = 'rgba(90,50,20,.18)';
-      for (let y = top + 46; y < top + h; y += 46) g.fillRect(-this.ox, y, this.VW, 2);
-      g.fillStyle = '#7a5236'; g.fillRect(-this.ox, top, this.VW, 6);
+      g.fillStyle = 'rgba(255,255,255,.45)';
+      for (let y = top + 40, i = 0; y < top + h; y += 54, i++) for (let x = -this.ox - mod(-this.ox + i * 37, 110); x < LW + this.ox; x += 110) { g.beginPath(); g.ellipse(x, y, 34, 10, 0, 0, TAU); g.fill(); }
     }
     _gears() {
       const pal = SSN.Assets.palette || SSN.Assets.DEFAULT_PALETTE, list = (pal && pal.gears) || [];
@@ -312,7 +314,7 @@
         list.forEach((q, i) => {
           const x = base + q.x; if (x < -this.ox - q.r * 2 || x > LW + this.ox + q.r * 2) return;
           g.save(); g.translate(x, q.y); g.rotate(this.t * (i % 2 ? -0.5 : 0.7) * (40 / Math.max(16, q.r)));
-          if (!this._draw('room_gear', -q.r, -q.r, q.r * 2, q.r * 2)) { g.fillStyle = '#8fb3ad'; g.beginPath(); g.arc(0, 0, q.r * 0.8, 0, TAU); g.fill(); }
+          if (!this._draw('room_gear', -q.r, -q.r, q.r * 2, q.r * 2)) { g.fillStyle = '#f3b8d8'; g.beginPath(); g.arc(0, 0, q.r * 0.8, 0, TAU); g.fill(); }
           g.restore();
         });
       }
@@ -386,13 +388,13 @@
     }
     _benchDraw(g, season, x, y, ww, hh) {
       const pal = SSN.Assets.palette || SSN.Assets.DEFAULT_PALETTE, p = pal[SEASON_INFO[season].key] || {};
-      g.fillStyle = 'rgba(14,79,80,.20)'; rr(g, x + 4, y + 8, ww, hh, 22); g.fill();
+      g.fillStyle = 'rgba(46,52,120,.18)'; rr(g, x + 4, y + 8, ww, hh, 22); g.fill();
       g.fillStyle = p.bench || '#f6e7c8'; rr(g, x, y, ww, hh, 22); g.fill();                       // opaque: nothing ghosts through
       g.fillStyle = 'rgba(255,255,255,.10)'; rr(g, x + 10, y + 10, ww - 20, hh - 20, 16); g.fill();
-      g.lineWidth = 4; g.strokeStyle = '#b8936a'; rr(g, x, y, ww, hh, 22); g.stroke();
+      g.lineWidth = 4; g.strokeStyle = p.accent || "#b8936a"; rr(g, x, y, ww, hh, 22); g.stroke();
       g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; rr(g, x + 6, y + 6, ww - 12, hh - 12, 17); g.stroke();
       // corner bolts
-      g.fillStyle = '#c9a77c';
+      g.fillStyle = 'rgba(255,255,255,.75)';
       [[x + 14, y + 14], [x + ww - 14, y + 14], [x + 14, y + hh - 14], [x + ww - 14, y + hh - 14]].forEach(([bx, by]) => { g.beginPath(); g.arc(bx, by, 4, 0, TAU); g.fill(); });
     }
 
@@ -498,8 +500,10 @@
       if (st === 'eat') { const k = Math.min(1, T / 0.35); sy = 1 - 0.07 * Math.sin(k * Math.PI); sx = 1 + 0.05 * Math.sin(k * Math.PI); bob = 0; }
       else if (st === 'happy') { bob = -Math.abs(Math.sin(this.t * 9)) * 7; }
       else if (st === 'sleep') { bob = Math.sin(this.t * 1.2) * 1.5; sy = 0.98; }
+      const sq = clamp(gz.squash || 0, -0.12, 0.12); sx *= 1 + sq; sy *= 1 - sq;
+      if (st !== 'sleep') { const br = Math.sin(this.t * 1.6) * 0.012; sx *= 1 + br; sy *= 1 - br; }   // the cloud breathes
       // floor shadow
-      g.fillStyle = 'rgba(20,40,50,.22)'; g.beginPath(); g.ellipse(PUFFLE.x, PUFFLE.y + 2, 50, 9, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(60,70,130,.18)'; g.beginPath(); g.ellipse(PUFFLE.x, PUFFLE.y + 2, 50, 9, 0, 0, TAU); g.fill();
       g.save(); g.translate(PUFFLE.x, PUFFLE.y + bob * 0); g.scale(sx, sy); g.translate(0, bob);
       if (!this._draw('puffle_' + st, -64, -176, 128, 176) && !this._draw('puffle_idle', -64, -176, 128, 176)) {
         g.fillStyle = '#7cc4ea'; rr(g, -44, -150, 88, 140, 20); g.fill(); g.fillStyle = '#ff7a59'; g.beginPath(); g.moveTo(-30, -176); g.lineTo(30, -176); g.lineTo(12, -150); g.lineTo(-12, -150); g.fill();
@@ -527,33 +531,35 @@
       const x = ip(cm, 'x', a), y = ip(cm, 'y', a), rot = ip(cm, 'rot', a) || 0, st = cm.state || 'fly';
       const vx = cm.vx || 0;
       if (vx > 40) this.faceRight = true; else if (vx < -40) this.faceRight = false;
-      const dir = this.faceRight ? 1 : -1, hover = st === 'sleep' ? 0 : Math.sin(this.t * 4.2) * 2.5;
+      const dir = this.faceRight ? 1 : -1, wp = cm.wingPh || this.t * 19, wb = (SSN.CONFIG && SSN.CONFIG.wingBob) || 3;
+      const hover = st === 'sleep' ? 0 : -Math.cos(wp) * wb;   // a downstroke lifts the body
       // shadow on the bench / floor
       g.fillStyle = 'rgba(20,40,50,.12)'; g.beginPath(); g.ellipse(x, Math.min(FLOOR_Y, y + 60), 22, 5, 0, 0, TAU); g.fill();
       const small = y < FLOOR_Y && x > BOARD.x ? 0.8 : 1;            // smaller while over the board: never hides a gem
       g.save(); g.translate(x, y + hover); g.rotate(rot); g.scale(dir * small, small);
-      // rocket flame (behind the body): nozzle at (24,86) in the 120×110 box → (−25, +20) at the drawn 0.7 scale
-      if (st !== 'sleep') {
-        const fl = clamp(cm.flame != null ? cm.flame : 0.4, 0, 1), flick = 0.85 + 0.15 * Math.sin(this.t * 40);
-        const len = (12 + fl * 22) * flick, nx = -25, ny = 20;
-        g.save(); g.translate(nx, ny); g.rotate(0.75);
-        const gr = g.createLinearGradient(0, 0, 0, len);
-        gr.addColorStop(0, 'rgba(255,250,200,.95)'); gr.addColorStop(0.4, 'rgba(255,190,60,.9)'); gr.addColorStop(1, 'rgba(255,100,60,0)');
-        g.fillStyle = gr; g.beginPath(); g.moveTo(-6, 0); g.quadraticCurveTo(-5, len * 0.6, 0, len); g.quadraticCurveTo(5, len * 0.6, 6, 0); g.closePath(); g.fill();
-        g.restore();
-      }
       if (A.custom.hero) {
-        const [fw, fh] = A.fit('hero', 80, 80), sq = 1 + 0.05 * Math.sin(this.t * 8);
+        const [fw, fh] = A.fit('hero', 80, 80), sq = 1 + 0.05 * Math.sin(wp);
         g.scale(1 / sq, sq);
         this._draw('custom:hero', -fw / 2, -fh / 2, fw, fh);
       } else {
-        const key = st === 'happy' ? 'dragon_happy' : st === 'oops' ? 'dragon_oops' : st === 'sleep' ? 'dragon_sleep' : 'dragon_' + (Math.floor(this.t * 12) % 2);
+        const key = st === 'happy' ? 'dragon_happy' : st === 'oops' ? 'dragon_oops' : st === 'sleep' ? 'dragon_sleep' : (Math.sin(wp) > 0 ? 'dragon_0' : 'dragon_1');
         if (!this._draw(key, -42, -40.6, 84, 77) && !this._draw('dragon_0', -42, -40.6, 84, 77)) { g.fillStyle = '#ff9f43'; g.beginPath(); g.arc(0, 0, 26, 0, TAU); g.fill(); }
       }
       g.restore();
+      this._shield(w, x, y + hover, small);
       if (st === 'sleep') { const k = mod(this.t + 1, 2) / 2; this._text('z', x + 26 + k * 12, y - 34 - k * 24, 16 + k * 6, '#5f7fd0', 1 - k); }
     }
 
+    /* Shield bubble around Sora: spring-sized (shieldScale), rim wobble (shieldWob), a slow sheen drift. */
+    _shield(w, x, y, small) {
+      const sc = w.shieldScale || 0; if (sc <= 0.01) return;
+      const g = this.g, wob = clamp(w.shieldWob || 0, -10, 10), d = 104 * sc * (small || 1);
+      const sx = 1 + wob / 52, sy = 1 - wob / 52, br = 1 + 0.025 * Math.sin(this.t * 3.1);
+      g.save(); g.translate(x, y); g.scale(sx * br, sy / br); g.rotate(Math.sin(this.t * 0.7) * 0.25);
+      g.globalAlpha = 0.92;
+      if (!this._draw('shield', -d / 2, -d / 2, d, d)) { g.strokeStyle = 'rgba(150,210,255,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, d / 2, 0, TAU); g.stroke(); }
+      g.globalAlpha = 1; g.restore();
+    }
     _juice() {
       const g = this.g;
       for (const r of this.rings) {
@@ -577,7 +583,7 @@
       const g = this.g, sf = this.safe || { l: 0, r: 0, t: 0 };
       const top = Math.max(-this.oy + sf.t, Math.min(0, -86)) + 10;   // tall screens: the HUD hugs the top of the factory, clear of the HTML buttons
       const pill = (x, y, ww, hh, fill) => {
-        g.fillStyle = fill || 'rgba(255,247,230,.88)'; g.strokeStyle = 'rgba(14,79,80,.45)'; g.lineWidth = 2.5;
+        g.fillStyle = fill || 'rgba(255,247,230,.88)'; g.strokeStyle = 'rgba(46,52,120,.4)'; g.lineWidth = 2.5;
         rr(g, x, y, ww, hh, hh / 2); g.fill(); g.stroke();
       };
       // score (left)
@@ -593,14 +599,19 @@
       const pulse = low ? 1 + 0.06 * Math.max(0, 1 - this.hurryT / 0.4) : 1;
       g.save(); g.translate(gx + gw / 2, gy + gh / 2); g.scale(pulse, pulse); g.translate(-(gx + gw / 2), -(gy + gh / 2));
       pill(gx - 46, gy - 8, gw + 100, gh + 16);
-      // little clock
-      g.fillStyle = '#fff'; g.strokeStyle = '#0e4f50'; g.lineWidth = 3; g.beginPath(); g.arc(gx - 22, gy + gh / 2, 13, 0, TAU); g.fill(); g.stroke();
-      g.strokeStyle = '#e0662a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(gx - 22, gy + gh / 2); g.lineTo(gx - 22 + 8 * Math.sin(k * TAU), gy + gh / 2 - 8 * Math.cos(k * TAU)); g.stroke();
-      g.fillStyle = 'rgba(14,79,80,.18)'; rr(g, gx, gy, gw, gh, gh / 2); g.fill();
+      // little sun (the sun-clock): rays turn, the sun sinks into a cloud as time runs out
+      { const sx0 = gx - 22, sy0 = gy + gh / 2;
+        g.save(); g.translate(sx0, sy0); g.rotate(this.t * 0.6);
+        g.strokeStyle = '#f2a72e'; g.lineWidth = 3; g.lineCap = 'round';
+        for (let i = 0; i < 8; i++) { const an = i * TAU / 8; g.beginPath(); g.moveTo(Math.cos(an) * 13, Math.sin(an) * 13); g.lineTo(Math.cos(an) * 17, Math.sin(an) * 17); g.stroke(); }
+        g.restore();
+        g.fillStyle = '#ffd23f'; g.strokeStyle = '#d98a1e'; g.lineWidth = 2.5; g.beginPath(); g.arc(sx0, sy0, 10.5, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(sx0 + 2, sy0 + 10 - 6 * k, 15, 6.5, 0, 0, TAU); g.fill(); }
+      g.fillStyle = 'rgba(46,52,120,.16)'; rr(g, gx, gy, gw, gh, gh / 2); g.fill();
       const col = vlow ? (Math.floor(this.t * 4) % 2 ? '#ff4d4d' : '#e5483c') : low ? '#ff9f43' : k < 0.5 ? '#f2c230' : '#5cc65a';
       if (k > 0.001) { g.fillStyle = col; rr(g, gx + 2, gy + 2, Math.max(gh - 4, (gw - 4) * k), gh - 4, (gh - 4) / 2); g.fill();
         g.fillStyle = 'rgba(255,255,255,.35)'; rr(g, gx + 8, gy + 5, Math.max(4, (gw - 16) * k), 6, 3); g.fill(); }
-      this._textL(Math.ceil(tl) + 's', gx + gw + 8, gy + gh / 2 + 1, 20, low ? '#e5483c' : '#0e4f50');
+      this._textL(Math.ceil(tl) + 's', gx + gw + 8, gy + gh / 2 + 1, 20, low ? '#e5483c' : '#2e3478');
       g.restore();
       // season dots under the gauge
       for (let i = 0; i < 4; i++) {
@@ -611,22 +622,28 @@
       // "+Ns" pops under the seconds label; several in a row stack 22 px apart
       let hi = 0;
       for (const t of this.texts) if (t.hud) { t.x = gx + gw - 6; t.y = gy + gh + 22 + 22 * (t.slot || 0); this._oneText(t, 12); hi++; }   // under the seconds label, clear of the combo meter
-      // combo meter (right of the gauge)
-      const cx = 628, cy = top + 4;
-      const mult = Math.max(1, w.mult || 1);
+      // shield meter (right of the gauge): 5 egg slots fill toward the next bubble (2 eggs per pair → 10 eggs);
+      // the round badge is a bubble that glows when the shield is up
+      const cx = 628, cy = top + 4, up = !!w.shield;
       pill(cx - 8, cy, 158, 40);
       for (let i = 0; i < 5; i++) {
-        const on = this.dispCombo * 5 > i + 0.02;
-        g.fillStyle = on ? ['#5cc65a', '#9ad33b', '#f2c230', '#ff9f43', '#ff5a7a'][i] : 'rgba(14,79,80,.18)';
-        rr(g, cx + 4 + i * 19, cy + 12, 15, 16, 5); g.fill();
+        const on = this.dispCombo * 5 > i + 0.02, ex = cx + 11 + i * 19, ey = cy + 20;
+        g.fillStyle = on ? ['#ec4852', '#ff9a3c', '#ffd43f', '#43b35e', '#5b9cf0'][i] : 'rgba(46,52,120,.16)';
+        g.beginPath(); g.ellipse(ex, ey + 1, 6.5, 8.5, 0, 0, TAU); g.fill();
+        if (on) { g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(ex - 2, ey - 3, 2, 3, -0.4, 0, TAU); g.fill(); }
       }
-      const bp = this.comboPop < 0.35 ? 1 + 0.35 * Math.sin(this.comboPop / 0.35 * Math.PI) : 1;
+      const bp = this.comboPop < 0.45 ? 1 + 0.4 * Math.sin(this.comboPop / 0.45 * Math.PI) : 1;
       const dropShake = this.comboDrop < 0.35 ? Math.sin(this.comboDrop * 50) * 3 : 0;
       g.save(); g.translate(cx + 124 + dropShake, cy + 20); g.scale(bp, bp);
-      const gr = g.createRadialGradient(-5, -6, 2, 0, 0, 22);
-      gr.addColorStop(0, '#fff6d0'); gr.addColorStop(0.6, mult > 1 ? '#ffb43a' : '#ffe9a0'); gr.addColorStop(1, mult > 1 ? '#e0662a' : '#f2c230');
-      g.fillStyle = gr; g.strokeStyle = '#7a3a10'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 23, 0, TAU); g.fill(); g.stroke();
-      this._text('×' + mult, 0, 1, 22, '#ffffff', 1, '#7a3a10');
+      if (up) {
+        const gl = 0.5 + 0.5 * Math.sin(this.t * 4);
+        g.fillStyle = 'rgba(160,225,255,' + (0.25 + 0.2 * gl).toFixed(3) + ')'; g.beginPath(); g.arc(0, 0, 25, 0, TAU); g.fill();
+        if (!this._draw('shield', -23, -23, 46, 46)) { g.strokeStyle = '#7cc4ff'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 21, 0, TAU); g.stroke(); }
+        this._draw('dragon_happy', -15, -14, 30, 27.5);
+      } else {
+        g.strokeStyle = 'rgba(46,52,120,.35)'; g.setLineDash([4, 4]); g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 20, 0, TAU); g.stroke(); g.setLineDash([]);
+        g.globalAlpha = 0.45; this._draw('shield', -20, -20, 40, 40); g.globalAlpha = 1;
+      }
       g.restore();
     }
     _textL(s, x, y, size, col) {

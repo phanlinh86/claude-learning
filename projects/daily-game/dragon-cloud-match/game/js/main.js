@@ -133,10 +133,9 @@
       SSN.Audio.stopMusic();
       SSN.UI.setHud(false);
       const s = w.stats || {};
-      const bestMult = Math.max(1, Math.min(5, s.bestStreak || 0));
       SSN.UI.showGameOver({
         score: w.score, best: (this.botMode || this.runTainted) ? prev : Math.max(prev, w.score), newBest: newBest && w.score > 0,
-        matches: s.matches || 0, bestMult, cleared: s.levelsCleared || 0, perfect: s.perfectLevels || 0, time: this.runT || 0,
+        matches: s.matches || 0, shields: s.shields || 0, blocks: s.blocks || 0, cleared: s.levelsCleared || 0, perfect: s.perfectLevels || 0, time: this.runT || 0,
         reached: SEASON_NAMES[(w.season || 0) % 4] + ((w.loop || 0) > 0 ? ' (year ' + (w.loop + 1) + ')' : '')
       });
       if (newBest && w.score > 0) SSN.Audio.play('best');
@@ -255,10 +254,11 @@
         switch (e.type) {
           case 'deal': if (sound) A.play('deal'); if (e.level != null && this.mode !== 'title') { const s = e.season != null ? e.season : e.level % 4; if (s !== this.renderer.vis.cur) this._setLevelVisuals(s, false); } break;
           case 'flip': if (sound) A.play('flip'); break;
-          case 'match': if (sound) A.play('match', { mult: e.mult }); break;
-          case 'miss': if (sound) A.play('miss'); break;
-          case 'comboUp': if (sound) A.play('comboUp', { mult: e.mult }); break;
-          case 'comboDown': if (sound) A.play('comboDown'); break;
+          case 'match': if (sound) A.play('match', { eggs: e.eggs }); break;
+          case 'miss': if (sound && !e.blocked) A.play('miss'); break;
+          case 'shieldUp': if (sound) A.play('shieldUp'); break;
+          case 'shieldBlock': if (sound) A.play('shieldBlock'); break;
+          case 'shieldSpare': if (sound) A.play('shieldSpare'); break;
           case 'eggLand': if (sound) A.play('eggLand'); break;
           case 'timeBonus': if (sound) A.play('timeBonus'); break;
           case 'hurry': if (sound) A.play('hurry'); break;

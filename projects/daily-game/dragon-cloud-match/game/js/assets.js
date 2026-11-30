@@ -6,18 +6,18 @@
   const ZONES = SEASONS;
   const D = 'assets/default/';
   const GEM_KINDS = ['heart', 'drop', 'square', 'star', 'diamond', 'hexagon', 'round', 'triangle', 'moon', 'clover', 'octagon', 'bolt'];
-  const files = { icon: D + 'icon.svg', card_emblem: D + 'card_emblem.svg' };
+  const files = { icon: D + 'icon.svg', card_emblem: D + 'card_emblem.svg', shield: D + 'shield.svg' };
   ['0', '1', 'happy', 'oops', 'sleep'].forEach(f => { files['dragon_' + f] = D + 'dragon_' + f + '.svg'; });
   ['idle', 'eat', 'happy', 'sleep'].forEach(f => { files['puffle_' + f] = D + 'puffle_' + f + '.svg'; });
   GEM_KINDS.forEach(k => { files['egg_' + k] = D + 'egg_' + k + '.svg'; });
   ['wall', 'floor', 'gear'].forEach(f => { files['room_' + f] = D + 'room/' + f + '.svg'; });
-  ['blossom', 'sunmote', 'butterfly', 'leaf', 'snowflake', 'steam', 'sparkle', 'spark'].forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
+  ['blossom', 'sunmote', 'butterfly', 'leaf', 'snowflake', 'steam', 'sparkle', 'spark', 'bubble'].forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
   SEASONS.forEach(z => { files['outside_' + z] = D + 'levels/' + z + '/outside.svg'; });
 
   const SLOTS = [
     { id: 'hero', name: 'Sora', kind: 'char' },
-    { id: 'gem', name: 'A gem pair', kind: 'char' },
-    { id: 'wall', name: 'Factory wall', kind: 'bg' }
+    { id: 'gem', name: 'An egg pair', kind: 'char' },
+    { id: 'wall', name: 'Sky terrace', kind: 'bg' }
   ];
   const DEFAULT_PALETTE = {
     spring: { tint: '#ffd6e8', tintAlpha: 0.05, bench: '#dcb9a8', accent: '#ff8fb3' },

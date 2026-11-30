@@ -4,8 +4,8 @@
  *   wx.setLevel(season, { instant: true });   // 0 spring, 1 summer, 2 autumn, 3 winter
  *   wx.setVents([{ x, y }, …]);               // (added) steam vent positions, stage px
  *   wx.update(dt);
- *   wx.burst('sparkle' | 'spark' | 'confetti', x, y, n);
- *   wx.steam(x, y);                           // one puff cluster
+ *   wx.burst('sparkle' | 'spark' | 'confetti' | 'bubble', x, y, n);
+ *   wx.steam(x, y);                           // one drifting cloudlet (2–3 puffs)
  *   wx.particles  // [{ sprite, x, y, size, rot, flipX, alpha, layer, color? }]
  *
  * Drawing: translate(x, y) → rotate(rot) → scale(flipX, 1) → draw `particles/<sprite>.svg` centred at
@@ -20,7 +20,8 @@
  *    flipX = cos(tumble) gives the 3-D tumble.
  *  - snow: 3 depth layers; farther = smaller, slower, dimmer (parallax), slight sway.
  *  - sun motes: slow drift + alpha twinkle; butterflies: wander on a Lissajous path, flapping (flipX).
- *  - steam: rises with buoyancy decaying (drag), grows ×2.5, fades out.
+ *  - steam (cloudlets): rise slowly (15–28 px/s) and drift right with the breeze, grow ×1.5–1.9, fade in/out.
+ *  - bubble: outward puff, then buoyancy vs drag → rise at ≈ 115 px/s with a sway, fade over ≈ 1.2 s.
  *  - sparkle/spark: radial burst with air drag (v·e^(−kt)); sparks also fall (gravity).
  *  - confetti: launched up, quadratic air drag → flutters down at ~60 px/s, tumbling (flipX).
  */
@@ -197,15 +198,17 @@
     return true;
   };
 
-  /* ---------------- steam ---------------- */
+  /* ---------------- steam = a small drifting cloudlet ---------------- */
+  // 2–3 soft puffs that clump together, rise slowly (≈ 15–28 px/s, buoyancy fading with drag) while the
+  // breeze carries them right, grow ×1.5–1.9 and fade in/out over 3–4.5 s.
   Weather.prototype.steam = function (x, y) {
-    var r = this.rng, n = r.int(3, 4);
+    var r = this.rng, n = r.int(2, 3);
     for (var i = 0; i < n; i++) {
       this._add({
-        sprite: 'steam', x: x + r.range(-6, 6), y: y - i * 4, size: r.range(16, 22), rot: r.range(-1, 1), flipX: r.sign(),
+        sprite: 'steam', x: x + r.range(-10, 10), y: y + r.range(-4, 4), size: r.range(22, 34), rot: r.range(-0.25, 0.25), flipX: r.sign(),
         alpha: 0, layer: 'room', fx: 'steam',
-        vx: r.range(-8, 8), vy: r.range(-60, -40), age: -i * 0.12, life: r.range(1.8, 2.6), s0: 0, grow: r.range(2.2, 2.8),
-        spin: r.range(-0.4, 0.4), a0: r.range(0.45, 0.6)
+        vx: r.range(10, 18), vy: r.range(-28, -15), age: -i * 0.25, life: r.range(3.0, 4.5), s0: 0, grow: r.range(1.5, 1.9),
+        spin: r.range(-0.08, 0.08), a0: r.range(0.5, 0.7), ph: r.range(0, TAU)
       });
     }
   };
@@ -221,6 +224,19 @@
           alpha: 1, layer: 'front', color: r.pick(CONFETTI), fx: 'confetti',
           vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: r.range(2.4, 3.2),
           spin: r.range(-6, 6), tumble: r.range(5, 10), ph: r.range(0, TAU) });
+      }
+      return;
+    }
+    if (kind === 'bubble') {
+      // 8–12 tiny soap bubbles: a soft outward puff (50–110 px/s, biased up), then buoyancy (−300 px/s²) against
+      // drag (2.6 s⁻¹) → they rise at a terminal ≈ 115 px/s with a small sideways sway, and fade over ≈ 1.2 s.
+      n = Math.max(8, Math.min(12, n || r.int(8, 12)));
+      for (i = 0; i < n; i++) {
+        a = (i / n) * TAU + r.range(-0.35, 0.35); sp = r.range(50, 110);
+        this._add({ sprite: 'bubble', x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, size: r.range(7, 14), rot: 0, flipX: 1,
+          alpha: 1, layer: 'front', fx: 'bubble',
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, age: 0, life: r.range(1.0, 1.4),
+          sway: r.range(3, 6), sw: TAU * r.range(1.2, 2.0), ph: r.range(0, TAU), s0: 0 });
       }
       return;
     }
@@ -244,13 +260,22 @@
     var k = p.age / p.life;
     if (k >= 1) return false;
     if (p.fx === 'steam') {
-      var drag = Math.exp(-0.9 * dt);                       // buoyant rise slows down as the puff mixes
+      var drag = Math.exp(-0.35 * dt);                      // gentle: the cloudlet keeps drifting with the breeze
       p.vx *= drag; p.vy *= drag;
-      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.x += (p.vx + 4 * Math.sin(0.9 * p.age + p.ph)) * dt; p.y += p.vy * dt;
       if (!p.s0) p.s0 = p.size;
       p.size = p.s0 * (1 + (p.grow - 1) * Math.sqrt(k));
       p.rot += p.spin * dt;
-      p.alpha = p.a0 * Math.min(1, k / 0.15) * (1 - k);
+      p.alpha = p.a0 * Math.min(1, k / 0.2) * Math.min(1, (1 - k) / 0.4);
+    } else if (p.fx === 'bubble') {
+      var bd = Math.exp(-2.6 * dt);
+      p.vx *= bd; p.vy *= bd;
+      p.vy += -300 * dt;                                     // buoyancy → terminal rise 300/2.6 ≈ 115 px/s
+      p.x += (p.vx + p.sway * p.sw * Math.cos(p.sw * p.age + p.ph)) * dt;   // sway ±3–6 px
+      p.y += p.vy * dt;
+      if (!p.s0) p.s0 = p.size;
+      p.size = p.s0 * (k < 0.1 ? 0.5 + 5 * k : 1);           // quick pop-in
+      p.alpha = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
     } else if (p.fx === 'confetti') {
       // gravity + quadratic drag (terminal speed ≈ 60 px/s) + sideways flutter
       var g = 520, cd = 0.0045;

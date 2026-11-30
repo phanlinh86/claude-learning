@@ -128,7 +128,7 @@
       $('medal').className = 'medal ' + m;
       $('medalName').textContent = m === 'none' ? 'Score 150 for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
       const mm = Math.floor(info.time / 60), ss = Math.floor(info.time % 60);
-      $('overStats').innerHTML = `Pairs found: <b>${info.matches}</b> · Best combo: <b>×${info.bestMult}</b><br>Seasons cleared: <b>${info.cleared}</b> · Perfect: <b>${info.perfect}</b><br>Reached: <b>${info.reached}</b> · Time: <b>${mm}:${String(ss).padStart(2, '0')}</b>`;
+      $('overStats').innerHTML = `Pairs found: <b>${info.matches}</b> · Bubbles: <b>${info.shields || 0}</b> (saved you <b>${info.blocks || 0}</b>×)<br>Seasons cleared: <b>${info.cleared}</b> · Perfect: <b>${info.perfect}</b><br>Reached: <b>${info.reached}</b> · Time: <b>${mm}:${String(ss).padStart(2, '0')}</b>`;
       this.show('scrOver');
     },
 
