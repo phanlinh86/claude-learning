@@ -28,7 +28,7 @@ const HEX = { red: '#E84A4A', blue: '#3C8DE8', yellow: '#FFD23F', green: '#4CC26
 const SKY = { spring: ['#BFE6F2', '#F3F1DE'], summer: ['#8FD0F0', '#F7E9C4'], autumn: ['#C9AFC9', '#F8E3C4'], winter: ['#1C2450', '#3A4A7A'] };
 const ICON_KINDS = ['bucket', 'blob', 'tile', 'toy', 'shell', 'number', 'letter', 'dots', 'size'];
 const SPRITES = ['snow', 'sand', 'dust', 'petal', 'fluff', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'mote', 'confetti_a', 'confetti_b', 'dot', 'feather', 'drop'];
-const PEEK = { bucket: 0.40, tile: 0.42, toy: 0.48, shell: 0.42, tablet: 0.62 };
+const PEEK = { bucket: 0.40, tile: 0.42, toy: 0.48, shell: 0.42, tablet: 0.72 };
 const VIEWPORTS = [
   { W: 1556, H: 720, ins: null, name: 'iPhone landscape' },
   { W: 1556, H: 720, ins: { top: 0, right: 108, bottom: 38, left: 108 }, name: 'iPhone landscape notch' },
@@ -516,6 +516,19 @@ test('world: reveal spring overshoots (> 1) then settles at 1, with stretch goin
   assert.ok(Math.abs(m2.clipY - (m2.y + 2)) < 1e-6);
 });
 
+test('world: a child who keeps tapping the SAME wrong open dune still gets the hint and then the assist (playtest P1-1)', () => {
+  const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
+  until(w, () => w.phase === 'dig');
+  const bad = wrongMound(w); assert.ok(bad, 'a wrong dune');
+  tapMound(w, bad.id); until(w, () => !w.dig && bad.state !== 'buried'); evs(w);
+  const step = w.step, round = w.round; let hint = false, assist = false;
+  for (let k = 0; k < 12 && !assist; k++) {
+    tapMound(w, bad.id); run(w, 0.6);
+    const e = types(evs(w)); hint = hint || e.includes('hint'); assist = assist || e.includes('assist');
+  }
+  assert.ok(hint, 'hint shown'); assert.ok(assist, 'assist sent the whirlwind to the right dune');
+  until(w, () => w.step !== step || w.round !== round || w.phase !== 'dig');
+});
 test('world: geometry — buried thingY / clipY follow pileTop and peek (DESIGN §5.2)', () => {
   for (const [topic, age] of [['colors', 4], ['shapes', 4], ['animals', 4], ['count', 4], ['letters', 5]]) {
     const w = roundOf(mkWorld({ age }), topic, 1);

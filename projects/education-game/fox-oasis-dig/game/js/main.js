@@ -192,7 +192,7 @@
     const evs = world.drainEvents();
     for (const e of evs) onEvent(e);
   }
-  let lastAsk = null, lastFoundAt = -1e9, scoopSaid = 0, flySaid = false, fountainSaid = false, oasisSaid = false, pounceSaid = false;
+  let lastAsk = null, lastFoundAt = -1e9, scoopSaid = 0, flySaid = false, fountainSaid = false, oasisSaid = false, pounceSaid = false, pounceRounds = 0;
   const voiceIdleQueue = () => !(FO.Voice && FO.Voice.queueLength && FO.Voice.queueLength() > 0);
   const step = () => world.stepInfo || (world.cur && world.cur.steps && world.cur.steps[Math.max(0, world.step)]) || null;
   const moundOf = id => (world.mounds || []).find(m => m.id === id) || null;
@@ -254,7 +254,7 @@
         break;
       case 'scoop': {
         FO.Audio.play('scoop', { i: e.i || 0 });
-        if ((e.i || 0) === 0 && scoopSaid < 1 && canInterrupt() && !e.again) { scoopSaid++; speak(T('scoop')); }
+        if ((e.i || 0) <= 1 && scoopSaid < 1 && canInterrupt() && !e.again) { scoopSaid++; speak(T('scoop')); }
         break;
       }
       case 'fling': FO.Audio.play('fling'); if (weather.addSand) weather.addSand(e.x, e.y, 3); break;
@@ -287,7 +287,7 @@
         break;
       }
       case 'pounce': FO.Audio.play('fwump'); if (weather.addSand) weather.addSand(e.x, e.y - 10, 10); if (weather.addDust) weather.addDust(e.x, e.y, 6); break;
-      case 'popOut': FO.Audio.play('boing'); if (weather.addDust) weather.addDust(e.x, e.y, 4); if (!pounceSaid && voiceIdleQueue()) speak(T('popOut')); pounceSaid = false; break;
+      case 'popOut': FO.Audio.play('boing'); if (weather.addDust) weather.addDust(e.x, e.y, 4); if (!pounceSaid && pounceRounds % 4 === 2 && voiceIdleQueue()) speak(T('popOut')); pounceSaid = false; break;
       case 'hop': {   // the find floats from the spring onto the flying carpet (it may pass the bubble: fade it, visual P2-3)
         FO.Audio.play('shimmer'); FO.UI.fadeBubble(true);
         const st = world.cur && world.cur.steps, lastStep = st && world.step >= st.length - 1;
@@ -303,7 +303,8 @@
       case 'slide': {
         FO.Audio.play('wheee');
         pounceSaid = false;
-        if (voiceIdleQueue() && Math.random() < 0.5) { pounceSaid = true; speak(T('pounce')); }   // queued behind the praise, never on top
+        pounceRounds++;
+        if (pounceRounds % 2 === 1 && voiceIdleQueue()) { pounceSaid = true; speak(T('pounce')); }   // every 2nd round only (playtest P2-3)   // queued behind the praise, never on top
         break;
       }
       case 'stepDone': {
@@ -351,7 +352,7 @@
         else if (world.bun && world.bun.mood === 'talk') bunMood('idle', 0);   // no line follows: no silent mouth flaps
         break;
       }
-      case 'soft': FO.Audio.play('pat'); break;   // a long press / drag: a gentle pat, no words
+      case 'soft': FO.Audio.play('pat'); if (e.kind === 'wait' && weather.addDust) weather.addDust(e.x, e.y, 3); break;   // a long press / drag: a gentle pat, no words
       case 'meerkat':
         FO.Audio.play('meerkat'); if (weather.addDust) weather.addDust(e.x, e.y, 5);
         if (canInterrupt()) speak(T('surprise.meerkat'));
@@ -379,7 +380,7 @@
         }
         FO.UI.setDots(world.roundsPerLevel || 4, ((e.round != null ? e.round : world.round) % (world.roundsPerLevel || 4)) + 1);
         const now = performance.now();
-        if (now - lastPraise > 1200) { lastPraise = now; speak(T(e.stars >= 3 ? 'great' : 'praise')); }   // queued
+        if (now - lastPraise > 1200 && now - lastFoundAt > 3000) { lastPraise = now; speak(T(e.stars >= 3 ? 'great' : 'praise')); }   // playtest P2-3: not right on top of the found line   // queued
         break;
       }
       case 'shelfLeave': FO.Audio.play('sweep', { i: 2 }); break;

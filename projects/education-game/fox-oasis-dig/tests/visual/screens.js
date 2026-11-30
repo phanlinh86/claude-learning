@@ -1,8 +1,9 @@
-// Visual QA sweep (Sasa's Snow Dig): every screen x 6 device shapes x EN/VI with emulated notch insets, every topic per
-// age, all 4 moods (spring/summer/autumn/winter), surprises, frame sequences (rub / dig / twirl / float-up to the aurora,
-// belly-slide) and in-page geometry + colour measurements.
+// Visual QA sweep (Sasa's Oasis Dig): every screen x 6 device shapes x EN/VI with emulated notch insets, every topic per
+// age, all 4 moods (spring/summer/autumn/winter-night), surprises, frame sequences (whirlwind dig / water-spring fountain /
+// float to the flying carpet / oasis pool growth, fennec pounce jump-dive-pop, meerkat, dove) and in-page geometry + colour
+// measurements (incl. fountain jet height per row, pounce box vs bubble/HUD/insets, leftover snow/aurora wording).
 //   node tests/visual/screens.js            -> tests/out/visual/*.png (all) + geometry.json; curated copies -> docs/reports/visual/
-//   DEV=ip-p,pad-l  LANGS=en  PART=screens,topics,moods,seq,slide,hero   (subsets)
+//   DEV=ip-p,pad-l  LANGS=en  PART=screens,topics,moods,seq,slide,surp,hero   (subsets)
 // Report-only: drives the page through FO.debug / FO.UI, never edits game/.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -20,7 +21,7 @@ const DEVS = {
 const AGE_TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'shapes', 'count', 'animals'], 5: ['shapes', 'count', 'letters', 'animals'],
   6: ['lower', 'initial', 'add', 'count'], 7: ['initial', 'add', 'sub', 'oddeven'] };
 const env = (k, d) => (process.env[k] ? process.env[k].split(',') : d);
-const DEV_LIST = env('DEV', Object.keys(DEVS)), LANGS = env('LANGS', ['en', 'vi']), PARTS = new Set(env('PART', ['screens', 'topics', 'moods', 'seq', 'slide', 'hero']));
+const DEV_LIST = env('DEV', Object.keys(DEVS)), LANGS = env('LANGS', ['en', 'vi']), PARTS = new Set(env('PART', ['screens', 'topics', 'moods', 'seq', 'slide', 'surp', 'hero']));
 const until = (page, fn, arg, t = 30000) => page.waitForFunction(fn, arg, { timeout: t, polling: 30 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const geo = {};
@@ -86,7 +87,7 @@ function installProbe() {
       }
       if (bubble && ov(bubble, shelf) > 0) issues.push('bubble overlaps shelf');
       if (bubble && hud && ov(bubble, hud) > 0) issues.push('bubble overlaps HUD');
-      if (ov(bun, shelf) > 0) issues.push(`Sasa box overlaps aurora by ${Math.round(ov(bun, shelf))} px²`);
+      if (ov(bun, shelf) > 0) issues.push(`Sasa box overlaps carpet by ${Math.round(ov(bun, shelf))} px²`);
       if (bubble && ov(bun, bubble) > 0) issues.push('Sasa overlaps bubble');
       // vertical use of the screen (portrait emptiness): field top of the highest mound vs the shelf bottom
       const topMost = ms.length ? Math.min(...ms.map(m => m.vis.y)) : null;
@@ -102,8 +103,13 @@ function installProbe() {
       for (const m of w.mounds || []) {
         if (m.state !== 'buried') continue;
         const vt = m.thingY - m.size, cy = (vt + m.clipY) / 2;
-        const t = sample(m.x, m.thing.kind === 'hat' ? vt + m.size * 0.08 : cy, 2);
         const sand = sample(m.x + m.w * 0.3, m.y - m.h0 * 0.35, 3);
+        // the clue colour = the patch on the peeking part (centre column + ±0.2 size) that differs most from the sand
+        let t = sample(m.x, cy, 2), best = -1;
+        for (const fx of [0, -0.2, 0.2]) for (let fy = 0.08; fy < 0.95; fy += 0.08) {
+          const yy = vt + (m.clipY - vt) * fy, c = sample(m.x + fx * m.size, yy, 1), d = dE(c, sand);
+          if (d > best) { best = d; t = c; }
+        }
         const sky = sample(m.x, vt - 18, 3);
         out.push({ id: m.id, kind: m.thing.kind, v: m.thing.color || m.thing.shape || m.thing.animal || m.thing.text, thing: hex(t), sand: hex(sand), behind: hex(sky),
           crSand: +cr(t, sand).toFixed(2), dESand: Math.round(dE(t, sand)), dEBehind: Math.round(dE(t, sky)), peekPx: Math.round(m.clipY - vt) });
@@ -137,15 +143,15 @@ function installProbe() {
     tapMound(id) { const w = W(), p = w.moundTap(id); w.pointerDown(p.x, p.y); w.pointerUp(p.x, p.y); },
     wrongId() { const w = W(), a = w.answer(); const s = w.stepInfo; const t = s ? s.targets : []; const m = (w.mounds || []).find(q => q.state === 'buried' && !t.includes(q.id)); return m ? m.id : null; },
     fillShelf() {
-      const w = W(), L = w.layout, T = [{ kind: 'hat', color: 'red' }, { kind: 'gem', shape: 'star', color: 'blue' }, { kind: 'toy', animal: 'fox' }, { kind: 'fish' },
-        { kind: 'tablet', text: 'B' }, { kind: 'gem', shape: 'heart', color: 'pink' }, { kind: 'toy', animal: 'reindeer' }, { kind: 'hat', color: 'green' },
-        { kind: 'gem', shape: 'rect', color: 'orange' }, { kind: 'toy', animal: 'walrus' }, { kind: 'tablet', text: '12' }, { kind: 'hat', color: 'purple' }];
+      const w = W(), L = w.layout, T = [{ kind: 'bucket', color: 'red' }, { kind: 'tile', shape: 'star', color: 'blue' }, { kind: 'toy', animal: 'camel' }, { kind: 'shell' },
+        { kind: 'tablet', text: 'B' }, { kind: 'tile', shape: 'heart', color: 'pink' }, { kind: 'toy', animal: 'tortoise' }, { kind: 'bucket', color: 'yellow' },
+        { kind: 'tile', shape: 'rect', color: 'orange' }, { kind: 'toy', animal: 'owl' }, { kind: 'tablet', text: '12' }, { kind: 'bucket', color: 'purple' }];
       w.shelfItems = T.slice(0, L.shelf.slots.length).map((thing, k) => { const sl = L.shelf.slots[k]; return { id: 900 + k, thing, slot: k, x: sl.x, y: sl.y, _px: sl.x, _py: sl.y, s: L.shelf.size, _ps: L.shelf.size, sx: 1, sy: 1, q: 0, qv: 0, dy: 0, dyv: 0, bounce: 0, leave: 0, leaving: false, alpha: 1, _bT: -1 }; });
       w.aurora.n = w.shelfItems.length;
     },
     treasures() {
-      const w = W(); const T = [{ kind: 'hat', color: 'red' }, { kind: 'gem', shape: 'star', color: 'yellow' }, { kind: 'toy', animal: 'fox' }, { kind: 'fish' }, { kind: 'hat', color: 'blue' },
-        { kind: 'tablet', text: 'A' }, { kind: 'toy', animal: 'owl' }, { kind: 'gem', shape: 'heart', color: 'pink' }, { kind: 'hat', color: 'green' }, { kind: 'toy', animal: 'whale' }, { kind: 'fish' }, { kind: 'tablet', text: '7' }];
+      const w = W(); const T = [{ kind: 'bucket', color: 'red' }, { kind: 'tile', shape: 'star', color: 'yellow' }, { kind: 'toy', animal: 'camel' }, { kind: 'shell' }, { kind: 'bucket', color: 'blue' },
+        { kind: 'tablet', text: 'A' }, { kind: 'toy', animal: 'owl' }, { kind: 'tile', shape: 'heart', color: 'pink' }, { kind: 'bucket', color: 'green' }, { kind: 'toy', animal: 'hedgehog' }, { kind: 'shell' }, { kind: 'tablet', text: '7' }];
       w.treasures = T.map(thing => ({ thing, level: 3, round: 1 }));
     },
     // rub a drift for real: pointerDown → zig-zag pointerMoves one per animation frame → pointerUp (world.rubPath)
@@ -159,10 +165,32 @@ function installProbe() {
       });
     },
     slideGeom() {
-      const w = W(), L = w.layout, b = w.slideBox(), bubble = rectL(document.getElementById('bubble')), hud = rectL(document.getElementById('hud'));
-      return { slideX: Math.round(w.bun.slideX), slide: +w.bun.slide.toFixed(2), mood: w.bun.mood, box: { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) },
-        W: L.W, safeR: L.W - L.ins.right, bubble: bubble && { x: Math.round(bubble.x), y: Math.round(bubble.y), w: Math.round(bubble.w), h: Math.round(bubble.h) },
-        ovBubble: Math.round(ov(b, bubble)), ovHud: Math.round(ov(b, hud)), outR: Math.round(b.x + b.w - (L.W - L.ins.right)), outL: Math.round(L.ins.left - b.x) };
+      const w = W(), L = w.layout, b = w.slideBox(), p = w.pounceBox(), bubble = rectL(document.getElementById('bubble')), hud = rectL(document.getElementById('hud'));
+      const S = L.shelf, sh = { x: S.x, y: S.y, w: S.w, h: S.h };
+      return { slideX: Math.round(w.bun.slideX), jumpY: Math.round(w.bun.jumpY), slide: +w.bun.slide.toFixed(2), mood: w.bun.mood, apex: Math.round(w.bun._apex || 0), D: Math.round(w.bun._slideD || 0),
+        box: { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) }, pose: { x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h) },
+        W: L.W, H: L.H, ins: L.ins, safeR: L.W - L.ins.right, bubble: bubble && { x: Math.round(bubble.x), y: Math.round(bubble.y), w: Math.round(bubble.w), h: Math.round(bubble.h) },
+        ovBubble: Math.round(ov(b, bubble)), ovHud: Math.round(ov(b, hud)), ovPoseBubble: Math.round(ov(p, bubble)), ovPoseCarpet: Math.round(ov(p, sh)),
+        outR: Math.round(b.x + b.w - (L.W - L.ins.right)), outL: Math.round(L.ins.left - b.x), outT: Math.round(L.ins.top - p.y), poseOutR: Math.round(p.x + p.w - (L.W - L.ins.right)) };
+    },
+    // the water-spring jet of a mound: base / top / visible height, the riding thing's top vs the carpet bottom, row
+    jet(id) {
+      const w = W(), L = w.layout, m = w.moundById(id); if (!m) return null;
+      const base = w._jetBase(m), max = w._jetMax(m), S = L.shelf, bubble = rectL(document.getElementById('bubble'));
+      return { id, row: m.row, rows: (L.rows || []).length, y: Math.round(m.y), size: Math.round(m.size), base: Math.round(base), jetMax: Math.round(max), jetPx: Math.round(max),
+        jet: +(m.jet || 0).toFixed(2), jetY: Math.round(m.jetY || base), thingTop: Math.round(m.thingY - m.size), carpetBottom: Math.round(S.y + S.h), after: m.after, oasis: +(m.oasis || 0).toFixed(2),
+        ovBubble: bubble ? Math.round(ov({ x: m.x - m.size / 2, y: m.thingY - m.size, w: m.size, h: m.size }, bubble)) : 0 };
+    },
+    // all mounds' jet heights (the fountain each would get), by row
+    jets() { const w = W(); return (w.mounds || []).map(m => ({ id: m.id, row: m.row, jetMax: Math.round(w._jetMax(m)), size: Math.round(m.size), y: Math.round(m.y) })); },
+    // leftover snow / aurora / polar-bear words in every visible or hidden text of the page + the i18n tables
+    leftovers() {
+      const re = /snow|aurora|polar|\bbear\b|nuka|igloo|penguin|walrus|reindeer|tuyết|gấu|bắc cực|cực quang|chim cánh cụt|hải mã|tuần lộc|băng/i, out = [];
+      document.querySelectorAll('body *').forEach(el => { if (el.children.length === 0 && re.test(el.textContent || '')) out.push('DOM ' + (el.id || el.className) + ': ' + el.textContent.trim().slice(0, 60)); });
+      const walk = (o, p, d) => { if (d > 6 || !o) return; if (typeof o === 'string') { if (re.test(o)) out.push(p + ': ' + o.slice(0, 80)); return; } if (typeof o === 'object') for (const k in o) walk(o[k], p + '.' + k, d + 1); };
+      walk(FO.I18N && (FO.I18N.STR || FO.I18N.strings || FO.I18N.T || FO.I18N), 'I18N', 0);
+      if (re.test(document.title)) out.push('title: ' + document.title);
+      return [...new Set(out)];
     },
     // per-frame motion trace at the current speed (for smoothness: the largest per-frame step and any reversals)
     trace(ms) {
@@ -170,9 +198,11 @@ function installProbe() {
         const w = W(), rows = [], t0 = performance.now();
         const f = () => {
           const d = w.dig && w.moundById ? w.moundById(w.dig.id) : null, fl = w.flying[0], sh = w.shovel;
-          rows.push({ t: Math.round(performance.now() - t0), dig: d ? +d.dig.toFixed(3) : null, thingY: d ? Math.round(d.thingY) : null, rise: d ? +d.rise.toFixed(2) : null,
-            tsy: d ? +d.tsy.toFixed(2) : null, trot: d ? +d.trot.toFixed(2) : null, shx: sh ? Math.round(sh.x) : null, shy: sh ? Math.round(sh.y) : null, sha: sh ? +sh.angle.toFixed(2) : null, shs: sh ? sh.state : null,
-            fx: fl ? Math.round(fl.x) : null, fy: fl ? Math.round(fl.y) : null, fs: fl ? Math.round(fl.s) : null, fsy: fl ? +fl.sy.toFixed(2) : null, sand: w.sand.length, phase: w.phase, shelf: w.shelfItems.length, slideX: Math.round(w.bun.slideX), aur: +w.aurora.glow.toFixed(2) });
+          const fm = w._qaId != null ? w.moundById(w._qaId) : d;
+          rows.push({ t: Math.round(performance.now() - t0), dig: d ? +d.dig.toFixed(3) : null, thingY: fm ? Math.round(fm.thingY) : null, rise: fm ? +fm.rise.toFixed(2) : null,
+            jet: fm ? +(fm.jet || 0).toFixed(2) : null, oasis: fm ? +(fm.oasis || 0).toFixed(2) : null, after: fm ? fm.after : null,
+            shx: sh ? Math.round(sh.x) : null, shy: sh ? Math.round(sh.y) : null, sha: sh && sh.angle != null ? +sh.angle.toFixed(2) : null, shs: sh ? sh.state : null,
+            fx: fl ? Math.round(fl.x) : null, fy: fl ? Math.round(fl.y) : null, fs: fl ? Math.round(fl.s) : null, sand: w.sand.length, phase: w.phase, shelf: w.shelfItems.length, slideX: Math.round(w.bun.slideX), jumpY: Math.round(w.bun.jumpY) });
           if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(rows);
         };
         requestAnimationFrame(f);
@@ -231,25 +261,31 @@ async function screens(browser, srv, dev, lang) {
   // hint hand
   await page.evaluate(() => { const w = FO.debug.world; w._hintCool = 0; w.hint(); }); await sleep(700);
   await shot(page, `${k}-08-hint`);
-  // right dig by RUBBING: rub strokes fling snow, reveal + hat twirl + float up to the aurora
+  // right dig by ONE TAP: the whirlwind drops in and gusts the dune open → reveal → water-spring fountain → float to the carpet → oasis
   const aid = await page.evaluate(() => FO.debug.answer().mound);
-  const rubP = page.evaluate(id => QA.rub(id, 2), aid);
-  await sleep(260); await shot(page, `${k}-08b-rub`);
-  await rubP;
-  await until(page, id => { const m = FO.debug.world.mounds.find(q => q.id === id); return !m || m.rise > 0.9 || m.state === 'found'; }, aid, 15000).catch(() => {});
-  await shot(page, `${k}-09-reveal`);
-  await until(page, () => FO.debug.world.flying.length > 0 || FO.debug.world.shelfItems.length > 1, null, 15000).catch(() => {}); await sleep(380);
+  await page.evaluate(id => { FO.debug.world._qaId = id; QA.tapMound(id); }, aid);
+  await sleep(520); await shot(page, `${k}-08b-whirl`);
+  await until(page, id => { const m = FO.debug.world.moundById(id); return m && m.jet > 0.9; }, aid, 15000).catch(() => {});
+  await shot(page, `${k}-09-fountain`); geo[k + '-fountain'] = await page.evaluate(id => QA.jet(id), aid);
+  await until(page, () => FO.debug.world.flying.length > 0, null, 15000).catch(() => {}); await sleep(380);
   await shot(page, `${k}-10-float`);
+  await until(page, id => { const m = FO.debug.world.moundById(id); return m && m.oasis >= 1; }, aid, 15000).catch(() => {});
+  await shot(page, `${k}-10b-oasis`);
   await until(page, () => FO.debug.world.shelfItems.length > 0, null, 15000);
   // full shelf
   await page.evaluate(() => QA.fillShelf()); await sleep(250);
   await shot(page, `${k}-11-fullshelf`); await G(page, k + '-fullshelf');
-  // belly-slide: finish the round (bot), shoot at the far point of the slide
+  // fennec pounce: finish the round (bot), shoot at the apex of the leap and in the dive (far point)
   await page.evaluate(() => FO.debug.setBot(true, 1));
   await until(page, () => FO.debug.world.phase === 'cheer', null, 40000).catch(() => {});
   await page.evaluate(() => FO.debug.setBot(false));
-  const sg = [];
-  for (let i = 0; i < 24; i++) { const g = await page.evaluate(() => (FO.debug.world.phase === 'cheer' ? QA.slideGeom() : null)); if (!g) break; sg.push(g); if (i === 0 || g.slideX >= Math.max(...sg.map(q => q.slideX))) { if (g.slideX > 20) await shot(page, `${k}-11b-slide`); } await sleep(90); }
+  const sg = []; let shotA = false, shotD = false;
+  for (let i = 0; i < 40; i++) {
+    const g = await page.evaluate(() => (FO.debug.world.phase === 'cheer' ? QA.slideGeom() : null)); if (!g) break; sg.push(g);
+    if (!shotA && g.mood === 'jump' && g.jumpY > 0.7 * g.apex && g.slideX < g.D * 0.8) { shotA = true; await shot(page, `${k}-11b-leap`); }
+    if (!shotD && g.mood === 'dive') { shotD = true; await shot(page, `${k}-11c-dive`); }
+    await sleep(45);
+  }
   geo[k + '-slide'] = sg;
   // surprises
   await round(page, 'shapes', 0, 0);
@@ -303,47 +339,48 @@ async function moods(browser, srv, dev) {
   await ctx.close();
 }
 
-// frame sequences: the rub → dig → reveal → twirl → float-up of a right hat at 1/4 speed, clipped around the action, + a 1x trace
+// frame sequences: tap → whirlwind gusts → reveal → fountain → float to the carpet → oasis growth of a right bucket at 1/4
+// speed, clipped around the action (+ a 1x trace for the motion numbers)
 async function seq(browser, srv, dev) {
   const { ctx, page } = await open(browser, srv, dev, 'en', 4, 1, 5);
   await round(page, 'colors', 0, 1);
   const aid = await page.evaluate(() => FO.debug.answer().mound);
-  const box = await page.evaluate(id => { const w = FO.debug.world, m = w.moundById(id), v = FO.debug.view(), L = w.layout;
-    const x0 = Math.min(m.x - 230, L.shelf.x + 0), y0 = Math.min(L.shelf.y - 20, m.y - 400), x1 = m.x + 230, y1 = m.y + 30;
-    return { x: Math.max(0, v.left + x0 * v.s), y: Math.max(0, v.top + y0 * v.s), width: Math.min(innerWidth, (x1 - x0) * v.s), height: Math.min(innerHeight, (y1 - y0) * v.s) }; }, aid);
-  // 1x trace for motion numbers
-  const trP = page.evaluate(() => QA.trace(4200));
-  await page.evaluate(id => QA.tapMound(id), aid);
+  const trP = page.evaluate(() => QA.trace(5200));
+  await page.evaluate(id => { FO.debug.world._qaId = id; QA.tapMound(id); }, aid);
   geo[`${dev}-trace`] = await trP;
-  // slow-mo frames of the next right dig (next round)
+  geo[`${dev}-jets`] = await page.evaluate(() => QA.jets());
   await round(page, 'colors', 0, 1);
+  // pick the BACK-row right mound if there is one (shortest jet) → the hard case
   const bid = await page.evaluate(() => FO.debug.answer().mound);
   const box2 = await page.evaluate(id => { const w = FO.debug.world, m = w.moundById(id), v = FO.debug.view(), L = w.layout;
-    const x0 = Math.max(0, Math.min(m.x - 240, L.shelf.x)), y0 = Math.max(0, Math.min(L.shelf.y - 30, m.y - 420)), x1 = Math.min(L.W, Math.max(m.x + 240, L.field.x1)), y1 = Math.min(L.H, m.y + 40);
+    const x0 = Math.max(0, Math.min(m.x - 200, L.shelf.x)), y0 = Math.max(0, Math.min(L.shelf.y - 20, m.y - 380)), x1 = Math.min(L.W, Math.max(m.x + 200, L.shelf.x + L.shelf.w)), y1 = Math.min(L.H, m.y + 40);
     return { x: v.left + x0 * v.s, y: v.top + y0 * v.s, width: (x1 - x0) * v.s, height: (y1 - y0) * v.s }; }, bid);
-  await page.evaluate(id => { FO.debug.setSpeed(0.25); QA.rub(id, 2); }, bid);
-  const frames = [], shelf0 = await page.evaluate(() => FO.debug.world.shelfItems.length);
-  for (let i = 0; i < 30; i++) {
+  await page.evaluate(id => { FO.debug.setSpeed(0.25); FO.debug.world._qaId = id; QA.tapMound(id); }, bid);
+  const frames = [];
+  for (let i = 0; i < 60; i++) {
     const b = await page.screenshot({ clip: box2 });
-    const st = await page.evaluate(id => { const w = FO.debug.world, m = w.moundById(id); return { t: +w.time.toFixed(2), dig: m ? +m.dig.toFixed(2) : 0, rise: m ? +m.rise.toFixed(2) : 0, fly: w.flying.length, shelf: w.shelfItems.length, trot: m ? +m.trot.toFixed(2) : 0 }; }, bid);
-    frames.push({ b, st });
-    if (st.shelf > shelf0 && i > 4) break;
-    await sleep(240);
+    const st = await page.evaluate(id => { const w = FO.debug.world, m = w.moundById(id); return { t: +w.time.toFixed(2), dig: m ? +m.dig.toFixed(2) : 0, rise: m ? +m.rise.toFixed(2) : 0, fly: w.flying.length, shelf: w.shelfItems.length, jet: m ? +(m.jet || 0).toFixed(2) : 0, oasis: m ? +(m.oasis || 0).toFixed(2) : 0, after: m && m.after }; }, bid);
+    frames.push({ b, st, cap: `t ${st.t} dig ${st.dig} rise ${st.rise} jet ${st.jet} fly ${st.fly} oasis ${st.oasis}` });
+    if (st.oasis >= 1) break;
+    await sleep(200);
   }
   await page.evaluate(() => FO.debug.setSpeed(1));
-  await montage(browser, frames, path.join(OUT, `${dev}-seq-rub-dig-float.png`), 6);
+  // keep ≤ 18 frames, spread over the run
+  const pick = frames.length <= 18 ? frames : Array.from({ length: 18 }, (_, i) => frames[Math.round(i * (frames.length - 1) / 17)]);
+  await montage(browser, pick, path.join(OUT, `${dev}-seq-whirl-fountain-oasis.png`), 6);
+  geo[`${dev}-seqStates`] = frames.map(f => f.st);
   await ctx.close();
 }
 async function montage(browser, frames, file, cols) {
   const p = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
-  const imgs = frames.map(f => ({ src: 'data:image/png;base64,' + f.b.toString('base64'), cap: f.cap || `t ${f.st.t} dig ${f.st.dig} rise ${f.st.rise} trot ${f.st.trot} fly ${f.st.fly}` }));
+  const imgs = frames.map(f => ({ src: 'data:image/png;base64,' + f.b.toString('base64'), cap: f.cap || JSON.stringify(f.st) }));
   await p.setContent(`<body style="margin:0;background:#222;font:11px sans-serif;color:#fff"><div id=g style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:3px;width:1600px">${imgs.map(i => `<figure style="margin:0"><img src="${i.src}" style="width:100%"><figcaption>${i.cap}</figcaption></figure>`).join('')}</div></body>`);
   await sleep(300);
   await (await p.$('#g')).screenshot({ path: file, type: 'png' });
   await p.context().close();
 }
 
-// belly-slide frames: finish a round with the bot at 1/3 speed, grab the cheer phase
+// fennec pounce frames (crouch → jump → dive → pop out → hop home): finish a round with the bot at 1/3 speed, grab the cheer phase
 async function slideSeq(browser, srv, dev, lang = 'en') {
   const { ctx, page } = await open(browser, srv, dev, lang, 4, 1, 5);
   await round(page, 'colors', 0, 1);
@@ -351,15 +388,46 @@ async function slideSeq(browser, srv, dev, lang = 'en') {
   await until(page, () => FO.debug.world.phase === 'cheer', null, 40000);
   await page.evaluate(() => { FO.debug.setBot(false); FO.debug.setSpeed(0.33); });
   const frames = [], gs = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 40; i++) {
     const g = await page.evaluate(() => (FO.debug.world.phase === 'cheer' ? Object.assign(QA.slideGeom(), { t: +FO.debug.world.phaseTime.toFixed(2) }) : null));
     if (!g) break; gs.push(g);
-    frames.push({ b: await page.screenshot(), st: {}, cap: `t ${g.t} slideX ${g.slideX} slide ${g.slide} ${g.mood} ovBubble ${g.ovBubble} outR ${g.outR}` });
+    frames.push({ b: await page.screenshot(), st: {}, cap: `t ${g.t} ${g.mood} x ${g.slideX} y ${g.jumpY} ovBub ${g.ovPoseBubble} outT ${g.outT} outR ${g.poseOutR}` });
     await sleep(200);
   }
   await page.evaluate(() => FO.debug.setSpeed(1));
   geo[`${dev}-${lang}-slideSeq`] = gs;
-  await montage(browser, frames.filter((f, i) => i % 2 === 0).slice(0, 12), path.join(OUT, `${dev}-seq-slide.png`), dev.endsWith('-p') ? 6 : 4);
+  const pk = frames.length <= 12 ? frames : Array.from({ length: 12 }, (_, i) => frames[Math.round(i * (frames.length - 1) / 11)]);
+  await montage(browser, pk, path.join(OUT, `${dev}-seq-pounce.png`), dev.endsWith('-p') ? 6 : 4);
+  await ctx.close();
+}
+
+// meerkat pop-up + tap, and the dove pass + tap: frame strips at 1/2 speed
+async function surp(browser, srv, dev) {
+  const { ctx, page } = await open(browser, srv, dev, 'en', 4, 1, 11);
+  await round(page, 'shapes', 0, 0);
+  await page.evaluate(() => { FO.debug.setSpeed(0.5); const w = FO.debug.world; w.surprise = 'meerkat'; w._sealTimes = 0; w._sealNext = 0.05; });
+  const fr = []; let tapped = false;
+  for (let i = 0; i < 26; i++) {
+    const st = await page.evaluate(() => { const m = FO.debug.world.meerkat; return m ? { up: +m.up.toFixed(2), state: m.state, tapped: !!m.tapped } : null; });
+    if (!st && fr.length > 3) break;
+    if (st) fr.push({ b: await page.screenshot(), st, cap: `meerkat up ${st.up} ${st.state}${st.tapped ? ' tapped' : ''}` });
+    if (st && st.up > 0.95 && !tapped) { tapped = true; await page.evaluate(() => { const w = FO.debug.world, c = w.meerkatHit(); if (c) { w.pointerDown(c.x, c.y); w.pointerUp(c.x, c.y); } }); }
+    await sleep(160);
+  }
+  if (fr.length) await montage(browser, fr.filter((f, i) => i % 2 === 0).slice(0, 12), path.join(OUT, `${dev}-seq-meerkat.png`), dev.endsWith('-p') ? 6 : 4);
+  await page.evaluate(() => { const w = FO.debug.world; w.meerkat = null; w._sealNext = -1; w.surprise = 'dove'; w._ternPasses = 0; w._ternNext = 0.05; });
+  const fd = []; tapped = false;
+  for (let i = 0; i < 30; i++) {
+    const st = await page.evaluate(() => { const w = FO.debug.world, p = w.dove; return p ? { x: Math.round(p.x), y: Math.round(p.y), W: w.layout.W, carpetBottom: Math.round(w.layout.shelf.y + w.layout.shelf.h), carpetTop: Math.round(w.layout.shelf.y) } : null; });
+    if (!st && fd.length > 3) break;
+    if (st) fd.push({ b: await page.screenshot(), st, cap: `dove x ${st.x} y ${st.y} carpet ${st.carpetTop}-${st.carpetBottom}` });
+    if (st && !tapped && Math.abs(st.x - st.W / 2) < 100) { tapped = true; await page.evaluate(() => { const w = FO.debug.world, c = w.doveHit(); if (c) { w.pointerDown(c.x, c.y); w.pointerUp(c.x, c.y); } }); }
+    await sleep(160);
+  }
+  geo[`${dev}-doveSeq`] = fd.map(f => f.st);
+  if (fd.length) await montage(browser, fd.filter((f, i) => i % 2 === 0).slice(0, 12), path.join(OUT, `${dev}-seq-dove.png`), dev.endsWith('-p') ? 6 : 4);
+  await page.evaluate(() => FO.debug.setSpeed(1));
+  geo[`leftovers-${dev}`] = await page.evaluate(() => QA.leftovers());
   await ctx.close();
 }
 
@@ -382,6 +450,7 @@ async function hero(browser, srv) {
       if (PARTS.has('topics') && ['ip-p', 'ip-l', 'pad-p'].includes(dev)) for (const lang of LANGS) { console.log('topics', dev, lang); await topics(browser, srv, dev, lang).catch(e => { console.log('  ERR', e.message.split('\n')[0]); }); }
       if (PARTS.has('moods')) { console.log('moods', dev); await moods(browser, srv, dev).catch(e => console.log('  ERR', e.message.split('\n')[0])); }
       if (PARTS.has('slide')) { console.log('slide', dev); await slideSeq(browser, srv, dev, dev === 'ip-l' || dev === 'se-p' ? 'vi' : 'en').catch(e => console.log('  ERR', e.message.split('\n')[0])); }
+      if (PARTS.has('surp') && ['ip-p', 'ip-l'].includes(dev)) { console.log('surp', dev); await surp(browser, srv, dev).catch(e => console.log('  ERR', e.message.split('\n')[0])); }
       if (PARTS.has('seq') && ['ip-p', 'ip-l', 'pad-l'].includes(dev)) { console.log('seq', dev); await seq(browser, srv, dev).catch(e => console.log('  ERR', e.message.split('\n')[0])); }
     }
     if (PARTS.has('hero')) await hero(browser, srv);

@@ -73,14 +73,14 @@
     moundW: 1.55, moundH: 0.62, moundSpacing: 1.45, rowSpread: 2.1, rowSpreadY: 1.7, jitterX: 14, jitterY: 8, jitterYMin: 3,
     hitCY: 0.45, hitK: 0.6, hitPad: 14,                                          // hit circle (x, y − 0.45 item), r = 0.6 item + 14
     peekShape: { star: 0.58, triangle: 0.5, diamond: 0.5 },   // visual P2-6: star vs triangle points look alike at 0.42
-    peek: { bucket: 0.40, tile: 0.42, toy: 0.48, shell: 0.42, tablet: 0.62 }, peekOld: 0.85, peekDig: 0.15,
+    peek: { bucket: 0.40, tile: 0.42, toy: 0.48, shell: 0.42, tablet: 0.72 }, peekOld: 0.85, peekDig: 0.15,
     thingW: { bucket: 0.9, tile: 1.0, toy: 0.8, shell: 0.9, tablet: 0.84 },   // visible width / size (hit box; DigArt.thingBox ≈)
     sizeK: { big: 1.25, small: 0.72 },
     standY: 0.12,
     thingTopPad: 80,   // the thing's hit box reaches 80 px above its tip (children tap what they see, a bit high; clamped below the carpet)
 
     // ---- touch
-    tapTime: 1.0, tapMovePx: 64, softWob: 3,
+    tapTime: 1.0, tapMovePx: 64, softWob: 3, alreadyNoProg: 3, waitTapGap: 0.35,
     // rub / circle (optional, DESIGN §5.2): a stroke per rubStroke px of path over the dune, or per x reversal after ≥ rubMinSeg
     // px → one more fast gust queued
     rubStroke: 70, rubMinSeg: 26, rubPad: 40, rubMaxQueued: 3, rubGap: 0.06, rubSandGap: 0.25, rubJitter: 3,
@@ -98,11 +98,11 @@
     riseTime: 0.45, riseOmega: 16, riseZeta: 0.5, riseStretch: 0.016, riseSquashMin: -0.14, riseSquashMax: 0.18, riseSquash: 0.12,
     wrongWob: 8, wrongOmega: 18, wrongZeta: 0.12, dimAfter: 1.0, dimTo: 1.0, dimRate: 3, wrongRise: 0.55, wrongSinkAfter: 0.9,
     // the water spring under every right find (DESIGN §5.2): jet up, the find bobs on top, floats off; the jet falls; the oasis grows
-    fountainUp: 0.35, fountainHold: 0.45, fountainDown: 0.4, fountainH: 150, fountainBob: 6, fountainPad: 10, fountainStretch: 0.08,
+    fountainUp: 0.35, fountainHold: 0.35, fountainDown: 0.4, fountainH: 150, fountainBob: 6, fountainPad: 10, fountainStretch: 0.08,
     fountainMinH: 0,   // > 0: the jet is at least this tall even if the riding find then overlaps the carpet's bottom edge (back rows in landscape)
     oasisTime: 1.2,
     hopTopPad: 10, itemOmega: 22, itemZeta: 0.35, slideRate: 10,
-    floatTime: 0.9, floatSway: 18, trailN: 10, trailGap: 0.03, settleKick: 7, settleOmega: 14, settleZeta: 0.32,
+    floatTime: 0.8, floatSway: 18, trailN: 10, trailGap: 0.03, settleKick: 7, settleOmega: 14, settleZeta: 0.32,
     auroraDecay: 1.4, rippleIn: 0.3, rippleOut: 0.6,
     askGap: 0.6,
 
@@ -543,7 +543,7 @@
       this.step++;
     }
     s = this.stepInfo;
-    this._stepDone = false; this._waitAsk = -1; this.stepMisses = 0; this._noProg = 0; this._claimed = [];
+    this._stepDone = false; this._waitAsk = -1; this.stepMisses = 0; this._noProg = 0; this._alreadyN = 0; this._claimed = [];
     this._idleT = 0; this._idleGap = cfg.idleTime; this._idleN = 0;
     this._mood('talk', 1.0);
     var M = this._bunMouth();
@@ -658,7 +658,7 @@
     if (!m && onBun) return this._pokeBun();
     if (m) { var tr = this._tapMound(m, x, y, null); return tr === 'early' ? null : tr; }
     if (this.phase === 'enter') { this._emit({ type: 'soft', kind: 'early', id: null, held: false, x: x, y: y }); return null; }
-    if (this.phase !== 'dig') return null;
+    if (this.phase !== 'dig') return this._waitTap(x, y);
     if (inBox(this.layout.shelf, x, y)) { this._tapShelf(x, y); return 'shelf'; }
     // after many taps without progress even a tap on the sand of the dig site sends the whirlwind to the right dune (a child
     // who never hits a dune still finishes the round)
@@ -677,7 +677,7 @@
       this._emit({ type: 'soft', kind: 'early', id: m.id, held: true, x: x, y: y });
       return 'early';
     }
-    if (this.phase !== 'dig') return null;
+    if (this.phase !== 'dig') return this._waitTap(x, y);
     if (this.dig) {
       if (m.id === this.dig.id) { if (rub && this.dig.phase === 'rise') return null; return this._digMore(m, o); }
       return this._busy(m, x, y, p);
@@ -685,12 +685,25 @@
     if (m.state !== 'buried') {
       if (rub && p.said.already) return null;   // rubbing an open hole: one soft "already", not one per stroke
       if (p) p.said.already = 1;
-      this._touch(); this._emit({ type: 'already', id: m.id, thing: m.thing, x: m.x, y: m.thingY - 0.5 * m.size }); return 'already';
+      // playtest P1-1: a child who keeps tapping the same open dune must still get the hint and then the assist — from the
+      // alreadyNoProg-th such tap in a step it counts as a tap without progress (never a miss, never costs a star)
+      var nA = this._alreadyN || 0;
+      if (!this._stepDone && nA >= this.cfg.alreadyNoProg - 1 && this._noProg >= this._assistAfter()) return this._assist(x, y);
+      this._touch(); this._emit({ type: 'already', id: m.id, thing: m.thing, x: m.x, y: m.thingY - 0.5 * m.size });
+      if (!this._stepDone && ++this._alreadyN >= this.cfg.alreadyNoProg) this._noProgress();
+      return 'already';
     }
     if (this._stepDone) return this._busy(m, x, y, p);
     if (this._noProg >= this._assistAfter()) return this._assist(x, y);
     this._startDig(m, false, rub ? o.dir : 0);
     return 'dig';
+  };
+  /** A tap while the round-end show runs (cheer / clear): a soft pat + puff, no words (playtest P2-2). */
+  P._waitTap = function (x, y) {
+    if (this.time - (this._waitTapT == null ? -1e9 : this._waitTapT) < this.cfg.waitTapGap) return null;
+    this._waitTapT = this.time;
+    this._emit({ type: 'soft', kind: 'wait', id: null, held: false, x: x, y: y });
+    return null;
   };
   P._busy = function (m, x, y, p) {
     if (p && p.said.busy && this.time - p.said.busy < this.cfg.rubSandGap) return null;
@@ -1307,6 +1320,7 @@
     var L = this.layout, cfg = this.cfg, best = null, bd = -1, B = this._bunBox(), need = cfg.meerkatClear * L.item;
     for (var k = 0; k < L.rows.length; k++) {
       var r = L.rows[k];
+      if (L.portrait && r.y < 0.53 * L.H + 0.5 * L.item) continue;   // visual QA P2.2: below the render's sand line, not in the far oasis
       for (var x = r.x0 + 50; x <= r.x1 - 50; x += 16) {
         var y = Math.min(L.groundY - 10, r.y), c = { x: x, y: y - 0.45 * cfg.meerkatH * L.item };
         if (x - cfg.meerkatR < B.x + B.w + 10 && c.y + cfg.meerkatR > B.y) continue;
@@ -1405,7 +1419,18 @@
    *  inside the screen (safe insets + slidePad). */
   P._slideDist = function () {
     var L = this.layout, cfg = this.cfg, B = L.bun, half = cfg.pounceHalfW * B.h;
-    return Math.max(0, Math.min(cfg.slideMax, cfg.slideK * L.W, L.W - L.ins.right - cfg.slidePad - half - B.x));
+    var maxD = Math.max(0, Math.min(cfg.slideMax, cfg.slideK * L.W, L.W - L.ins.right - cfg.slidePad - half - B.x));
+    // visual QA P2.1: dive into a GAP between the dunes near her row, not onto a dug-up find / oasis pool
+    var near = this.mounds.filter(function (m) { return Math.abs(m.y - B.y) < 0.9 * L.item; }).map(function (m) { return [m.x - 0.5 * m.w, m.x + 0.5 * m.w]; });
+    if (!near.length) return maxD;
+    var minD = 0.62 * maxD, best = maxD, bestC = -1e9, dive = 0.3 * B.h;   // the dive pose is ≈ ±0.3 h wide at the sand; keep a big leap
+    for (var D = minD; D <= maxD + 0.5; D += 8) {
+      var x = B.x + D, clear = 1e9;
+      for (var i = 0; i < near.length; i++) clear = Math.min(clear, x < near[i][0] ? near[i][0] - x : x > near[i][1] ? x - near[i][1] : -Math.min(x - near[i][0], near[i][1] - x));
+      var score = Math.min(clear - dive, 24) + D * 0.04;   // clear sand first (saturates at 24 px), then the longer leap
+      if (score > bestC) { bestC = score; best = D; }
+    }
+    return best;
   };
   /** The leap's apex (px above the ground): pounceApex·h, lowered so her head stays below the top inset and below every top
    *  keep-out box (bubble, HUD, carpet) her move passes under. */

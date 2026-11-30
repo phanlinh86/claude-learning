@@ -1,10 +1,13 @@
-// Functional QA (Sasa's Snow Dig, namespace FO, storage nk:) — REAL CDP touch input (Input.dispatchTouchEvent) on isMobile / hasTouch contexts:
+// Functional QA (Sasa's Oasis Dig, namespace FO, storage fo:) — REAL CDP touch input (Input.dispatchTouchEvent) on isMobile / hasTouch contexts:
 // iPhone 393×852 @3 (portrait + landscape 852×393), iPad 820×1180 / 1180×820 @2. Report-only: never edits game/.
 // FO.debug is used to READ state, to jump to a chapter topic / round, and (said in the check name) to force Talk time or
-// a surprise round; every child action (tap / RUB dig, Sasa, snow, Talk answer, meerkat, dove, buttons, gear, slider) is a touch.
+// a surprise round; every child action (tap → whirlwind dig, optional rub, Sasa, sand, Talk answer, meerkat, dove, buttons, gear,
+// slider) is a touch. Core loop: ONE tap on a dune → the sand whirlwind gusts it open (≈ 1.3 s) → a right find rides a water
+// spring (`fountain`), floats onto the flying carpet (`hop` / `shelved`), the hole becomes a tiny oasis (`oasis`, m.oasis → 1);
+// round end = Sasa's fennec pounce (`slide` → `pounce` → `popOut`, moods jump / dive).
 //   node tests/e2e/functional.js                 (all groups)
 //   node tests/e2e/functional.js dig rotate      (some groups)
-// Groups: layout boot lang gate persist audio dig rub slide count help talk pause rotate multi surprise bots
+// Groups: layout boot lang gate persist audio dig whirl pounce count help talk pause rotate multi surprise bots
 // Writes tests/out/functional/results.json; exits 1 on any FAIL.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -18,6 +21,10 @@ const DEV = {
 const ONLY = process.argv.slice(2);
 const results = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// words of the snow game this one was forked from: never in a voice line / bubble (EN word-bounded; VI syllable-bounded)
+const SNOW_EN = /\b(snow\w*|aurora|hats?|fish(es)?|ice|icy|polar|arctic|igloo|seals?|terns?|scarf|nuka|belly)\b/i;
+const SNOW_VI = /(^|[\s,.!?:;"'“”—-])(tuyết|cực quang|mũ|cá|băng|gấu|bắc cực|hải cẩu|nhạn biển|khăn)(?=$|[\s,.!?:;"'“”—-])/i;
+const snowWords = lines => lines.filter(t => SNOW_EN.test(t) || SNOW_VI.test(t));
 const VI_RE = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũầấậẩẫềếệểễồốộổỗờớợởỡừứựửữằắặẳẵ]/i;
 let srv, browser;
 
@@ -141,8 +148,8 @@ async function rub(P, p, { amp = 50, swings = 5, sub = 5, dt = 12, hold = 0, mid
   }
   if (end) { await touch(P, 'touchEnd'); await sleep(60); }
 }
-// an empty-snow point inside the dig site (logical _inField), clear of drifts (+pad), Sasa and the keep-outs
-const snowSpot = (P, pad = 40) => W(P, pad => {
+// an empty-sand point inside the dig site (logical _inField), clear of dunes (+pad), Sasa and the keep-outs
+const sandSpot = (P, pad = 40) => W(P, pad => {
   const w = FO.debug.world, L = w.layout, B = w._bunBox();
   for (let y = L.groundY - 20; y > L.field.y0 - 30; y -= 13) for (let x = L.field.x1; x > L.field.x0; x -= 13) {
     if (w._moundAt(x, y)) continue; if (x >= B.x - 60 && x <= B.x + B.w + 60 && y >= B.y && y <= B.y + B.h) continue;
@@ -253,6 +260,18 @@ const G = {
     lg = await vlog(P, n0);
     check('lang EN: bubble prompt is English', /[a-z]/i.test(txt) && !VI_RE.test(txt), txt);
     check('lang EN: new voice lines are lang en, English text', lg.length > 0 && lg.every(l => l.lang === 'en' && !VI_RE.test(l.text)), lg.slice(0, 4));
+    // every string literal in i18n.js / content.js / index.html text: no word of the forked snow game (static scan)
+    const lits = [];
+    for (const f of ['js/i18n.js', 'js/content.js']) {
+      const src = fs.readFileSync(path.join(__dirname, '..', '..', 'game', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      for (const m of src.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) lits.push(f + ': ' + m[1]);
+    }
+    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'index.html'), 'utf8').replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ');
+    lits.push('index.html: ' + html);
+    const sw = lits.filter(t => SNOW_EN.test(t.replace(/^[^:]+: /, '')) || SNOW_VI.test(t.replace(/^[^:]+: /, '')));
+    check(`lang: no snow / aurora / hat / fish words in ${lits.length} i18n / content / page strings (EN + VI)`, sw.length === 0, sw.slice(0, 8));
+    const ti2 = await W(P, () => document.title + ' | ' + document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent);
+    check(`lang: EN title is the oasis game (${ti2})`, /Sasa/.test(ti2) && /Oasis/i.test(ti2), ti2);
     noErr(check, 'lang', P);
     await P.ctx.close();
   },
@@ -307,7 +326,7 @@ const G = {
     await page.goto(srv.url + '?mute=1'); await instrument(P);
     const s2 = await W(P, () => FO.debug.getState().settings);
     check('flags: reload without flags → saved age 6 / vi back', s2.age === 6 && s2.lang === 'vi', s2);
-    check('persist: every storage key uses the nk: prefix', await W(P, () => { const k = []; for (let i = 0; i < localStorage.length; i++) k.push(localStorage.key(i)); return k.every(x => x.startsWith('fo:')); }), await W(P, () => Object.keys(localStorage)));
+    check('persist: every storage key uses the fo: prefix', await W(P, () => { const k = []; for (let i = 0; i < localStorage.length; i++) k.push(localStorage.key(i)); return k.every(x => x.startsWith('fo:')); }), await W(P, () => Object.keys(localStorage)));
     noErr(check, 'persist', P);
     await ctx.close();
   },
@@ -352,32 +371,47 @@ const G = {
   async dig(check) {
     for (const [n, d] of [['iphoneP', DEV.iphoneP], ['ipadL', DEV.ipadL], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP]]) {
       const P = await open(d, 'mute=1&seed=5&age=4');
-      // ---- A. correct dig by ONE tap: dig → scoops → reveal → found → twirl (hat) → hop (float) → shelved
+      // ---- A. correct dig by ONE tap: dig → whirlwind gusts (scoop) → reveal → found → fountain → hop (float) → shelved → oasis
       await startTopic(P, 'colors', 0, 'w.cfg.surpriseTypes = [];');
-      let info = await W(P, () => { const w = FO.debug.world, s = w.stepInfo; return { target: s.targets[0], others: w.mounds.filter(m => m.id !== s.targets[0]).map(m => m.id), n: w.mounds.length, scoops: w.cur.scoops }; });
+      let info = await W(P, () => { const w = FO.debug.world, s = w.stepInfo, c = w.cfg; return { target: s.targets[0], others: w.mounds.filter(m => m.id !== s.targets[0]).map(m => m.id), n: w.mounds.length, scoops: w.cur.scoops,
+        spec: c.shovelIn + w.cur.scoops * c.autoScoop }; });
       await clearEv(P);
+      // sample the whirlwind / jet / oasis of the target while it runs
+      await W(P, id => { window.__wh = []; window.__whT = setInterval(() => { const w = FO.debug.world, S = w.shovel, m = w.moundById(id); if (m) window.__wh.push({ st: S.state, a: +S.alpha.toFixed(2), sand: +(S.sand || 0).toFixed(2), dig: +m.dig.toFixed(3), ms: m.state, jet: m.jet || 0, oasis: m.oasis || 0, after: m.after, wt: w.time }); }, 16); }, info.target);
       await tap(P, await moundPt(P, info.target));
       await until(P, () => window.__ev.some(e => e.type === 'shelved'), null, 8000).catch(() => {});
+      await until(P, id => { const m = FO.debug.world.moundById(id); return m && m.oasis >= 1; }, info.target, 5000).catch(() => {});
       let ty = await evTypes(P);
-      const seq = ['dig', 'scoop', 'reveal', 'found', 'twirl', 'hop', 'shelved'];
+      const seq = ['dig', 'scoop', 'reveal', 'found', 'fountain', 'hop', 'shelved'];
       let pos = -1; const order = seq.every(t => { const i = ty.indexOf(t, pos + 1); if (i < 0) return false; pos = i; return true; });
-      check(`${n} dig: one real tap on the right mound → dig → scoop → reveal → found → twirl → hop → shelved (no hatch)`, order && !ty.includes('hatch'), ty);
-      const hp = (await evs(P, 'hop'))[0], sv = (await evs(P, 'shelved'))[0];
-      check(`${n} dig: hop is a float (float: true, T ≈ 0.9 s), shelved carries n = 1`, hp && hp.float === true && Math.abs(hp.T - 0.9) < 0.15 && sv && sv.n === 1, { hp, sv });
+      // the jet falls back (fountainDown 0.4 s) while the find floats (floatTime 0.9 s) → 'oasis' comes after 'hop' (before 'shelved')
+      check(`${n} dig: one real tap on the right dune → dig → scoop → reveal → found → fountain → hop (float) → shelved; oasis after hop`, order && ty.indexOf('oasis') > ty.indexOf('hop'), ty);
+      check(`${n} dig: none of the removed snow-game events (twirl / rubDemo / slidePuff / hatch)`, !ty.some(t => ['twirl', 'rubDemo', 'slidePuff', 'hatch'].includes(t)), ty);
+      const dg0 = await evs(P, 'dig'), rv0 = await evs(P, 'reveal'), fo0 = await evs(P, 'fountain'), oa0 = await evs(P, 'oasis'), fd0 = await evs(P, 'found');
+      const openT = rv0.length && dg0.length ? rv0[0].wt - dg0[0].wt : null;
+      check(`${n} whirlwind: ONE tap opens the dune in ≈ 1.3 s (${openT && openT.toFixed(2)} s world time; spec shovelIn + scoops·autoScoop = ${info.spec.toFixed(2)})`, openT != null && Math.abs(openT - info.spec) < 0.12 && openT < 1.6 && dg0.length === 1 && !dg0[0].rub, { openT, dg0 });
+      const wh = await W(P, () => { clearInterval(window.__whT); const a = window.__wh; return { states: [...new Set(a.map(x => x.st))], maxSand: Math.max(0, ...a.map(x => x.sand)), maxJet: Math.max(0, ...a.map(x => x.jet)), digMono: a.every((x, i) => i === 0 || x.dig >= a[i - 1].dig - 1e-6),
+        afters: [...new Set(a.map(x => x.after).filter(Boolean))], end: a[a.length - 1] }; });
+      check(`${n} whirlwind: drops in → gusts on the dune → lifts off (shovel states in → scoop → out → off), carries sand`, ['in', 'scoop', 'out', 'off'].every(x => wh.states.includes(x)) && wh.maxSand > 0.5 && wh.digMono, wh);
       const sc = (await evs(P, 'scoop')).length;
-      check(`${n} dig: ${info.scoops} scoops from one tap (the shovel keeps going)`, sc === info.scoops, sc);
-      const ms = await W(P, id => { const w = FO.debug.world, m = w.moundById(id); return { state: m && m.state, shelf: w.shelfItems.length, aur: w.aurora && w.aurora.n, kind: w.shelfItems[0] && w.shelfItems[0].thing && w.shelfItems[0].thing.kind, dino: w.shelfItems[0] && w.shelfItems[0].dino }; }, info.target);
-      check(`${n} dig: the drift is an empty hole, the hat is in the aurora ribbon (w.aurora.n = 1, no dino)`, ms.state === 'empty' && ms.shelf === 1 && ms.aur === 1 && ms.kind === 'hat' && !ms.dino, ms);
+      check(`${n} whirlwind: ${info.scoops} gusts (scoop events) from one tap — it keeps going by itself`, sc === info.scoops, sc);
+      check(`${n} fountain: one 'fountain' event at the right dune (after found, h > 0), the jet rises to 1 and falls back to 0`, fo0.length === 1 && fo0[0].id === info.target && fo0[0].h > 0 && fd0.length === 1 && fo0[0].wt >= fd0[0].wt && wh.maxJet > 0.99 && wh.end && wh.end.jet === 0, { fo0, maxJet: wh.maxJet, end: wh.end });
+      check(`${n} oasis: one 'oasis' event after the jet fell back; m.oasis grows to 1 (phases ${wh.afters.join('→')})`, oa0.length === 1 && oa0[0].id === info.target && wh.end && wh.end.oasis >= 1 && ['fountain', 'down', 'oasis', 'done'].every(x => wh.afters.includes(x)), { oa0, end: wh.end, afters: wh.afters });
+      const hp = (await evs(P, 'hop'))[0], sv = (await evs(P, 'shelved'))[0];
+      check(`${n} carpet: hop is a float from the jet top (float: true, T ≈ 0.9 s), shelved carries n = 1`, hp && hp.float === true && Math.abs(hp.T - 0.9) < 0.15 && sv && sv.n === 1 && hp.wt >= fo0[0].wt, { hp, sv });
+      const ms = await W(P, id => { const w = FO.debug.world, m = w.moundById(id), it = w.shelfItems[0], S = w.layout.shelf; return { state: m && m.state, oasis: m && m.oasis, hasThing: m && m.hasThing, shelf: w.shelfItems.length, aur: w.aurora && w.aurora.n, kind: it && it.thing && it.thing.kind, color: it && it.thing && it.thing.color, itId: it && it.id,
+        onCarpet: it && it.x >= S.x && it.x <= S.x + S.w && it.y >= S.y && it.y <= S.y + S.h + 4 }; }, info.target);
+      check(`${n} carpet: the dune stays 'found' with its oasis pool; the bucket sits on the flying carpet (w.aurora.n = 1)`, ms.state === 'found' && ms.oasis >= 1 && !ms.hasThing && ms.shelf === 1 && ms.aur === 1 && ms.kind === 'bucket' && ms.itId === info.target && ms.onCarpet, ms);
       await until(P, () => window.__ev.some(e => e.type === 'roundDone'), null, 8000).catch(() => {});
       const rd = await evs(P, 'roundDone');
       check(`${n} dig: warm-up round done with 3 stars (no misses)`, rd.length === 1 && rd[0].stars === 3, rd);
 
-      // ---- B. wrong dig + already + busy + Sasa + snow + soft in a later round (≥ 3 mounds)
+      // ---- B. wrong dig + already + busy + Sasa + empty sand + soft in a later round (≥ 3 mounds)
       await startTopic(P, 'colors', 1, 'w.cfg.surpriseTypes = []; w.round = 1;');
       info = await W(P, () => { const w = FO.debug.world, s = w.stepInfo; return { target: s.targets[0], others: w.mounds.filter(m => !s.targets.includes(m.id)).map(m => m.id), n: w.mounds.length, steps: w.cur.steps.length }; });
       const wrongId = info.others[0];
       let n0 = await vlen(P); await clearEv(P);
-      // long press 1.3 s on empty snow → soft hold, no dig, no miss (a still press ON a drift digs it: playtest P2-3, unit-tested)
+      // long press 1.3 s on empty sand → soft hold, no dig, no miss (a still press ON a dune digs it: unit-tested)
       const wp = await moundPt(P, wrongId);
       const emptyPt = await W(P, () => {
         const w = FO.debug.world, L = w.layout, B = w._bunBox();
@@ -388,30 +422,32 @@ const G = {
         }
         return null;
       });
-      if (emptyPt) { await touch(P, 'touchStart', [{ x: emptyPt.x, y: emptyPt.y, id: 1 }]); await sleep(1300); await touch(P, 'touchEnd'); await sleep(300); }
+      // tapTime is measured on the WORLD clock (1.0 s); headless frames can be slow, so hold 2 s real and report the world time seen
+      let holdWT = null;
+      if (emptyPt) { const t0 = await W(P, () => FO.debug.world.time); await touch(P, 'touchStart', [{ x: emptyPt.x, y: emptyPt.y, id: 1 }]); await sleep(2000); await touch(P, 'touchEnd'); holdWT = (await W(P, () => FO.debug.world.time)) - t0; await sleep(300); }
       let sf = await evs(P, 'soft');
-      check(`${n} soft: a 1.3 s press on empty snow digs nothing (soft hold, no miss)`, emptyPt && sf.length === 1 && sf[0].kind === 'hold' && (await evs(P, 'dig')).length === 0 && await W(P, () => FO.debug.world.misses === 0), await evTypes(P));
-      // a press that jumps straight off the drift (one big move outside hit r + rubPad) → soft drag, no rub, no dig
+      check(`${n} soft: a 2 s press on empty sand (world ${holdWT && holdWT.toFixed(2)} s) digs nothing (soft hold, no miss)`, emptyPt && sf.length === 1 && sf[0].kind === 'hold' && (await evs(P, 'dig')).length === 0 && await W(P, () => FO.debug.world.misses === 0), { ev: await evTypes(P), holdWT });
+      // a press that jumps straight off the dune (one big move outside hit r + rubPad) → soft drag, no rub, no dig
       await clearEv(P);
       const off = await W(P, id => { const w = FO.debug.world, h = w.moundHit(id), s = FO.debug.view().s, L = w.layout; const ly = Math.max(L.shelf.y + L.shelf.h + 10, h.y - h.r - w.cfg.rubPad - 60); return FO.debug.toScreen(h.x, ly); }, wrongId);
       await touch(P, 'touchStart', [{ x: wp.x, y: wp.y, id: 1 }]); await sleep(30);
       await touch(P, 'touchMove', [{ x: off.x, y: off.y, id: 1 }]); await sleep(60);
       await touch(P, 'touchEnd'); await sleep(300);
       sf = await evs(P, 'soft');
-      check(`${n} soft: a press that drags straight off the drift digs nothing (soft drag, no rub)`, sf.length === 1 && sf[0].kind === 'drag' && (await evs(P, 'dig')).length === 0 && (await evs(P, 'rub')).length === 0, await evTypes(P));
+      check(`${n} soft: a press that drags straight off the dune digs nothing (soft drag, no rub)`, sf.length === 1 && sf[0].kind === 'drag' && (await evs(P, 'dig')).length === 0 && (await evs(P, 'rub')).length === 0, await evTypes(P));
       // a small 8 px wobble is still a tap → digs (use the wrong mound: this is our wrong dig)
       await clearEv(P);
       await touch(P, 'touchStart', [{ x: wp.x, y: wp.y, id: 1 }]); await touch(P, 'touchMove', [{ x: wp.x + 8, y: wp.y + 3, id: 1 }]); await sleep(60); await touch(P, 'touchEnd'); await sleep(250);
-      check(`${n} tap: an 8 px wobble is still a tap (wrong mound starts digging)`, (await evs(P, 'dig')).length === 1, await evTypes(P));
+      check(`${n} tap: an 8 px wobble is still a tap (wrong dune starts digging)`, (await evs(P, 'dig')).length === 1, await evTypes(P));
       // tap another mound while digging → busy, no miss
       await tap(P, await moundPt(P, info.target)); await sleep(150);
       const bz = await evs(P, 'busy');
-      check(`${n} busy: tapping another mound while digging → busy, no dig there`, bz.length === 1 && await W(P, id => FO.debug.world.moundById(id).state === 'buried', info.target), await W(P, () => window.__ev.map(e => e.type === 'soft' ? 'soft:' + e.kind + (e.held ? ':held' : '') : e.type)));
+      check(`${n} busy: tap on another dune while the whirlwind works (busy) → busy, no dig there, no miss`, bz.length === 1 && await W(P, id => FO.debug.world.moundById(id).state === 'buried', info.target), await W(P, () => window.__ev.map(e => e.type === 'soft' ? 'soft:' + e.kind + (e.held ? ':held' : '') : e.type)));
       await until(P, () => window.__ev.some(e => e.type === 'wrong'), null, 6000).catch(() => {});
       const we = await evs(P, 'wrong');
-      check(`${n} wrong: the wrong hat → wrong {kind:'thing'} once`, we.length === 1 && we[0].kind === 'thing' && we[0].id === wrongId, we);
+      check(`${n} wrong: the wrong bucket → wrong {kind:'thing'} once`, we.length === 1 && we[0].kind === 'thing' && we[0].id === wrongId, we);
       const st1 = await W(P, id => ({ misses: FO.debug.world.misses, state: FO.debug.world.state, phase: FO.debug.world.phase, m: FO.debug.world.moundById(id).state }), wrongId);
-      check(`${n} wrong: 1 miss, the round goes on (no fail state), the hat stays in its open hole`, st1.misses === 1 && st1.state === 'round' && st1.phase === 'dig' && st1.m === 'open', st1);
+      check(`${n} wrong: 1 miss, the round goes on (no fail state), the bucket stays in its open hole, no fountain`, st1.misses === 1 && st1.state === 'round' && st1.phase === 'dig' && st1.m === 'open' && (await evs(P, 'fountain')).length === 0, st1);
       await sleep(300);
       let lg = await vlog(P, n0);
       const names = await W(P, ({ a, b }) => [FO.I18N.name('en', 'color', a), FO.I18N.name('en', 'color', b)], { a: we[0] && we[0].got && we[0].got.nameValue, b: we[0] && we[0].want && we[0].want.nameValue });
@@ -452,7 +488,8 @@ const G = {
       await until(P, () => window.__ev.some(e => e.type === 'reveal'), null, 6000).catch(() => {});
       const dg = await evs(P, 'dig'), rv = await evs(P, 'reveal');
       const fastT = rv.length && dg.length ? rv[0].wt - dg[0].wt : null;
-      check(`${n} faster: re-tapping the digging mound → dig{again, added} and the reveal comes sooner (${fastT && fastT.toFixed(2)} s vs 2.21 s single)`, dg.some(e => e.again && e.added) && fastT != null && fastT < 1.3, { dg: dg.map(e => [e.again, e.added, e.queued]), fastT, wall: Date.now() - tStart });
+      const single = await W(P, () => FO.debug.world.cfg.shovelIn + FO.debug.world.cur.scoops * FO.debug.world.cfg.autoScoop);
+      check(`${n} faster: re-tapping the digging dune → dig{again, added} and the reveal comes sooner (${fastT && fastT.toFixed(2)} s vs ${single.toFixed(2)} s single)`, dg.some(e => e.again && e.added) && fastT != null && fastT < single - 0.1, { dg: dg.map(e => [e.again, e.added, e.queued]), fastT, wall: Date.now() - tStart });
       check(`${n} faster: extra taps on the digging mound are not busy / misses`, (await evs(P, 'busy')).length === 0 && await W(P, () => FO.debug.world.misses === 1));
       const done = await playRoundByTouch(P);
       await until(P, () => window.__ev.some(e => e.type === 'roundDone'), null, 10000).catch(() => {});
@@ -466,11 +503,12 @@ const G = {
       await P.ctx.close();
     }
   },
-  // the RUB gesture (MECHANICS §0), all by real CDP touch
-  async rub(check) {
+  // the whirlwind from one tap in later chapters + the optional RUB gesture (still counts strokes → extra gusts, never needed)
+  // + the once-per-session TAP demo, all by real CDP touch
+  async whirl(check) {
     for (const [n, d] of [['iphoneP', DEV.iphoneP], ['ipadL', DEV.ipadL], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP]]) {
       const P = await open(d, 'mute=1&seed=5&age=4');
-      // ---- baseline: ONE tap, the paw keeps scooping by itself (autoScoop 0.85 s)
+      // ---- baseline: ONE tap, the whirlwind keeps gusting by itself (autoScoop)
       await startTopic(P, 'colors', 2, 'w.cfg.surpriseTypes = []; w.round = 1;');
       let tgt = await W(P, () => FO.debug.world.stepInfo.targets[0]);
       await clearEv(P);
@@ -478,18 +516,19 @@ const G = {
       await until(P, () => window.__ev.some(e => e.type === 'reveal'), null, 8000).catch(() => {});
       let dg = await evs(P, 'dig'), rv = await evs(P, 'reveal');
       const tapT = rv.length && dg.length ? rv[0].wt - dg[0].wt : null;
-      check(`${n} tap: one tap digs alone (reveal after ${tapT && tapT.toFixed(2)} s; spec 2.21 s for 3 scoops)`, tapT != null && Math.abs(tapT - 2.21) < 0.35 && dg.length === 1 && !dg[0].rub, { tapT, dg });
+      const spec = await W(P, () => FO.debug.world.cfg.shovelIn + FO.debug.world.cur.scoops * FO.debug.world.cfg.autoScoop);
+      check(`${n} tap: one tap, chapter 3 — the whirlwind opens the dune alone (reveal after ${tapT && tapT.toFixed(2)} s; spec ${spec.toFixed(2)} s ≈ 1.3)`, tapT != null && Math.abs(tapT - spec) < 0.12 && tapT < 1.6 && dg.length === 1 && !dg[0].rub, { tapT, dg });
 
-      // one round (colors, chapter 2, round 2: ≥ 3 drifts): C empty snow → D wrong drift (+ busy rub on the target while
+      // one round (colors, chapter 2, round 2: ≥ 3 dunes): C empty sand → D wrong dune (+ busy rub on the target while
       // it digs) → B the open wrong hole → A the right drift (timing). Rubs use ONE touchMove per swing (±50 CSS px):
       // CDP touch dispatch is slow here (≈ 0.2–0.45 s per event under load), so 5 sub-moves per swing would be a very slow rub.
       await startTopic(P, 'colors', 1, 'w.cfg.surpriseTypes = []; w.round = 1;');
       const info = await W(P, () => { const w = FO.debug.world, s = w.stepInfo; return { target: s.targets[0], others: w.mounds.filter(m => !s.targets.includes(m.id)).map(m => m.id), steps: w.cur.steps.length }; });
       tgt = info.target;
-      // ---- C. rub EMPTY snow inside the dig site → sandTap {rub}, not a no-progress tap
+      // ---- C. rub EMPTY sand inside the dig site → sandTap {rub}, not a no-progress tap
       {
         const sc = await W(P, () => FO.debug.view().s);
-        const ampCss = 30, spot = await snowSpot(P, ampCss / sc + 10);
+        const ampCss = 30, spot = await sandSpot(P, ampCss / sc + 10);
         if (spot) {
           const s0 = await W(P, () => ({ np: FO.debug.world._noProg, mi: FO.debug.world.misses }));
           await clearEv(P);
@@ -498,11 +537,11 @@ const G = {
           await sleep(200);
           const t1 = await W(P, () => FO.debug.world.time);
           const st = await evs(P, 'sandTap'), s1 = await W(P, () => ({ np: FO.debug.world._noProg, mi: FO.debug.world.misses }));
-          check(`${n} rub empty snow: sandTap {rub: true} puffs, at most every 0.25 s (${st.length} in ${(t1 - t0).toFixed(2)} s)`, st.length >= 1 && st.every(e => e.rub) && st.length <= Math.ceil((t1 - t0) / 0.25) + 1, { st: st.map(e => [e.rub, +e.wt.toFixed(2)]), ev: await evTypes(P) });
-          check(`${n} rub empty snow: not a mistake / no-progress (noProg ${s0.np}→${s1.np}, misses ${s0.mi}→${s1.mi}), no hint, no dig, no soft`, s1.np === s0.np && s1.mi === s0.mi && (await evs(P, 'hint')).length === 0 && (await evs(P, 'dig')).length === 0 && (await evs(P, 'soft')).length === 0, { s0, s1, ev: await evTypes(P) });
-        } else check(`${n} rub empty snow: found an empty snow spot ≥ amp from every drift`, false, 'none');
+          check(`${n} rub empty sand: sandTap {rub: true} puffs, at most every 0.25 s (${st.length} in ${(t1 - t0).toFixed(2)} s)`, st.length >= 1 && st.every(e => e.rub) && st.length <= Math.ceil((t1 - t0) / 0.25) + 1, { st: st.map(e => [e.rub, +e.wt.toFixed(2)]), ev: await evTypes(P) });
+          check(`${n} rub empty sand: not a mistake / no-progress (noProg ${s0.np}→${s1.np}, misses ${s0.mi}→${s1.mi}), no hint, no dig, no soft`, s1.np === s0.np && s1.mi === s0.mi && (await evs(P, 'hint')).length === 0 && (await evs(P, 'dig')).length === 0 && (await evs(P, 'soft')).length === 0, { s0, s1, ev: await evTypes(P) });
+        } else check(`${n} rub empty sand: found an empty sand spot ≥ amp from every dune`, false, 'none');
       }
-      // ---- D. rub a WRONG drift → a wrong dig, judged when it pops out; meanwhile rub the target → busy only
+      // ---- D. rub a WRONG dune → a wrong dig, judged when it pops out; meanwhile rub the target → busy only
       const wrongId = info.others[0];
       await clearEv(P);
       await rub(P, await moundPt(P, wrongId), { amp: 50, swings: 2, sub: 1 });
@@ -513,10 +552,10 @@ const G = {
       const tb1 = await W(P, () => FO.debug.world.time);
       const bz = await evs(P, 'busy');
       const tState = await W(P, id => FO.debug.world.moundById(id).state, tgt);
-      check(`${n} rub busy: rubbing another drift while one digs → busy (${bz.length} in ${(tb1 - tb0).toFixed(2)} s, ≤ 1 per 0.25 s), it stays buried, no miss yet`, bz.length >= 1 && bz.length <= Math.ceil((tb1 - tb0) / 0.25) + 1 && tState === 'buried' && await W(P, m => FO.debug.world.misses === m, m0), { bz: bz.length, tState, ev: await evTypes(P) });
+      check(`${n} rub busy: rubbing another dune while one digs → busy (${bz.length} in ${(tb1 - tb0).toFixed(2)} s, ≤ 1 per 0.25 s), it stays buried, no miss yet`, bz.length >= 1 && bz.length <= Math.ceil((tb1 - tb0) / 0.25) + 1 && tState === 'buried' && await W(P, m => FO.debug.world.misses === m, m0), { bz: bz.length, tState, ev: await evTypes(P) });
       await until(P, () => window.__ev.some(e => e.type === 'wrong' || e.type === 'found'), null, 8000).catch(() => {});
       const we = await evs(P, 'wrong');
-      check(`${n} rub wrong drift: dig {rub} there → one wrong {kind:'thing'}, 1 miss, no soft`, dW[0] && dW[0].rub && dW[0].id === wrongId && we.length === 1 && we[0].id === wrongId && (await evs(P, 'soft')).length === 0 && await W(P, () => FO.debug.world.misses === 1), { dW, ev: await evTypes(P) });
+      check(`${n} rub wrong dune: dig {rub} there → one wrong {kind:'thing'}, 1 miss, no soft`, dW[0] && dW[0].rub && dW[0].id === wrongId && we.length === 1 && we[0].id === wrongId && (await evs(P, 'soft')).length === 0 && await W(P, () => FO.debug.world.misses === 1), { dW, ev: await evTypes(P) });
       // ---- B. rub the OPEN wrong hole → exactly one 'already'
       await until(P, () => FO.debug.world.interactive, null, 8000).catch(() => {});
       await sleep(300);
@@ -524,7 +563,7 @@ const G = {
       await rub(P, await moundPt(P, wrongId), { amp: 50, swings: 6, sub: 1 });
       await sleep(200);
       check(`${n} rub: rubbing an already-open hole → one 'already' per press, no dig, no new miss, no soft`, (await evs(P, 'already')).length === 1 && (await evs(P, 'dig')).length === 0 && (await evs(P, 'soft')).length === 0 && await W(P, () => FO.debug.world.misses === 1), await evTypes(P));
-      // ---- A. rub the RIGHT drift: faster than a tap, never a mistake / soft
+      // ---- A. rub the RIGHT dune: queues extra gusts (not slower than a tap), never a mistake / soft
       await until(P, () => FO.debug.world.interactive, null, 8000).catch(() => {});
       const n0 = await vlen(P); await clearEv(P);
       // like a child: keep rubbing until the thing pops out (≤ 12 swings)
@@ -534,10 +573,12 @@ const G = {
       const rubs = await evs(P, 'rub');
       const rubT = rv.length && dg.length ? rv[0].wt - dg[0].wt : null;
       const lgRub = await vlog(P, n0);
-      check(`${n} rub: zig-zag ±50 px on the right drift → dig {rub: true} + rub strokes on that drift`, dg.length >= 1 && dg[0].rub === true && dg[0].id === tgt && rubs.length >= 2 && rubs.every(e => e.id === tgt), { dg: dg.map(e => [e.id, e.again, e.rub, e.added]), rubs: rubs.map(e => [e.id, e.result, e.dir, +e.wt.toFixed(2)]) });
-      check(`${n} rub: digs faster than a tap (reveal ${rubT && rubT.toFixed(2)} s vs tap ${tapT && tapT.toFixed(2)} s; spec ≈ 0.82)`, rubT != null && tapT != null && rubT < 0.6 * tapT && rubT < 1.3, { rubT, tapT, rubs: rubs.map(e => +(e.wt - dg[0].wt).toFixed(2)) });
+      check(`${n} rub: zig-zag ±50 px on the right dune → dig {rub: true} + rub strokes on that dune`, dg.length >= 1 && dg[0].rub === true && dg[0].id === tgt && rubs.length >= 2 && rubs.every(e => e.id === tgt), { dg: dg.map(e => [e.id, e.again, e.rub, e.added]), rubs: rubs.map(e => [e.id, e.result, e.dir, +e.wt.toFixed(2)]) });
+      check(`${n} rub: rubbing is a bonus — not slower than one tap (reveal ${rubT && rubT.toFixed(2)} s vs tap ${tapT && tapT.toFixed(2)} s; best case shovelIn + 3·scoopFast = 0.85)`, rubT != null && tapT != null && rubT <= tapT + 0.02, { rubT, tapT, rubs: rubs.map(e => +(e.wt - dg[0].wt).toFixed(2)) });
       check(`${n} rub: queued scoops ≤ rubMaxQueued 3 and never more than the scoops needed`, dg.every(e => (e.queued || 0) <= 3) && (await evs(P, 'scoop')).length === (await W(P, () => FO.debug.world.cur.scoops)), { q: dg.map(e => e.queued), sc: (await evs(P, 'scoop')).length });
-      check(`${n} rub: no voice line per stroke (≤ 1 line from the first dig to the reveal)`, lgRub.length <= 1, lgRub);
+      const strokeLines = await W(P, () => { const s = new Set(); for (let i = 0; i < 80; i++) { s.add(FO.I18N.t('en', 'scoop')); s.add(FO.I18N.t('en', 'rub')); } return [...s]; });
+      const perStroke = lgRub.filter(l => strokeLines.includes(l.text));
+      check(`${n} rub: no voice line per stroke (≤ 1 scoop / tap-hint line while rubbing; ${lgRub.length} lines incl. found)`, perStroke.length <= 1, lgRub);
       await until(P, () => window.__ev.some(e => e.type === 'found' || e.type === 'wrong'), null, 6000).catch(() => {});
       check(`${n} rub: never a mistake, never 'soft', never busy / sandTap / pokeBun`, (await evs(P, 'found')).length === 1 && (await evs(P, 'wrong')).length === 0 && (await evs(P, 'soft')).length === 0 && (await evs(P, 'busy')).length === 0 && (await evs(P, 'sandTap')).length === 0 && (await evs(P, 'pokeBun')).length === 0 && await W(P, () => FO.debug.world.misses === 1), await evTypes(P));
       const done = await playRoundByTouch(P);
@@ -545,34 +586,35 @@ const G = {
       noErr(check, n + ' rub', P);
       await P.ctx.close();
     }
-    // ---- rub demo: the first ask of the session (chapter 1 round 1) → the ghost hand rubs once
+    // ---- tap demo: the first ask of the session (chapter 1 round 1) → the ghost hand TAPS the right dune once (no rubDemo)
     for (const [n, d] of [['iphoneP', DEV.iphoneP], ['ipadL', DEV.ipadL]]) {
       const P = await open(d, 'mute=1&seed=17&age=4');
       await tapEl(P, '#btnPlay');
-      await until(P, () => window.__ev.some(e => e.type === 'rubDemo'), null, 15000).catch(() => {});
+      await until(P, () => window.__ev.some(e => e.type === 'tapDemo'), null, 15000).catch(() => {});
       await sleep(150);
-      const rd = await evs(P, 'rubDemo');
-      const hh = await W(P, () => { const w = FO.debug.world, h = w.hintHand, a = FO.debug.answer(); return { rub: h && h.rub, id: h && h.id, ans: a && a.mound, glow: a && w.moundById(a.mound).glow, lvl: w.level, rd: w.round, ask: window.__ev.filter(e => e.type === 'ask').length }; });
-      check(`${n} rubDemo: first ask of the session → rubDemo on the right drift, hintHand.rub, no glow`, rd.length === 1 && hh.rub === true && hh.id === hh.ans && rd[0].id === hh.ans && hh.glow < 0.05 && hh.lvl === 0 && hh.rd === 0, { rd, hh });
+      const td = await evs(P, 'tapDemo');
+      const hh = await W(P, () => { const w = FO.debug.world, h = w.hintHand, a = FO.debug.answer(); return { rub: h && h.rub, demo: h && h.demo, id: h && h.id, ans: a && a.mound, glow: a && w.moundById(a.mound).glow, lvl: w.level, rd: w.round }; });
+      check(`${n} tapDemo: first ask of the session → tapDemo on the right dune, hand taps (hintHand.rub false), no glow, no rubDemo`, td.length === 1 && hh.demo === true && !hh.rub && hh.id === hh.ans && td[0].id === hh.ans && hh.glow < 0.05 && hh.lvl === 0 && hh.rd === 0 && (await evs(P, 'rubDemo')).length === 0, { td, hh });
       const lines = await W(P, () => { const s = new Set(); for (let i = 0; i < 60; i++) s.add(FO.I18N.t('en', 'rub')); return [...s]; });
       await sleep(2500);
       const lg = await vlog(P);
-      check(`${n} rubDemo: "Rub the snow!" line queued after the prompt`, lg.some(l => lines.includes(l.text)) && lg.findIndex(l => lines.includes(l.text)) > 0, { lines, lg });
+      check(`${n} tapDemo: the tap hint line ("${lines[0]}") is queued after the prompt, and it is about tapping (no "rub")`, lg.some(l => lines.includes(l.text)) && lg.findIndex(l => lines.includes(l.text)) > 0 && lines.every(t => /tap/i.test(t) && !/\brub/i.test(t)), { lines, lg });
       await clearEv(P);
       const tg = await W(P, () => FO.debug.answer().mound);
-      await rub(P, await moundPt(P, tg), { sub: 1 });
+      await tap(P, await moundPt(P, tg));
       await sleep(150);
-      check(`${n} rubDemo: a dig ends the demo hand`, !(await W(P, () => FO.debug.world.hintHand && FO.debug.world.hintHand.rub)));
+      check(`${n} tapDemo: a real tap digs and ends the demo hand`, (await evs(P, 'dig')).length === 1 && !(await W(P, () => FO.debug.world.hintHand && FO.debug.world.hintHand.demo)), await evTypes(P));
       for (let r = 0; r < 2; r++) { await playRoundByTouch(P); await until(P, () => FO.debug.world.state === 'round' && FO.debug.world.phase === 'dig', null, 15000).catch(() => {}); }
       await sleep(1500);
-      check(`${n} rubDemo: only once per session (none in later rounds)`, (await evs(P, 'rubDemo')).length === 0, await evTypes(P));
-      noErr(check, n + ' rubDemo', P);
+      check(`${n} tapDemo: only once per session (none in later rounds)`, (await evs(P, 'tapDemo')).length === 0 && (await evs(P, 'rubDemo')).length === 0, await evTypes(P));
+      noErr(check, n + ' tapDemo', P);
       await P.ctx.close();
     }
   },
-  // the belly-slide in the round-end cheer stays on screen, clear of the bubble (also when rotating mid-slide)
-  async slide(check) {
-    const cases = [['iphoneP', DEV.iphoneP], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP], ['ipadL', DEV.ipadL], ['iphone L→P mid-slide', DEV.iphoneL, DEV.iphoneP], ['ipad L→P mid-slide', DEV.ipadL, DEV.ipadP]];
+  // the fennec POUNCE in the round-end cheer: crouch → leap (jump) → head-first dive → pop out + hop home; Sasa's pose box and
+  // the whole-move box stay on screen (safe insets), clear of the bubble — all 4 viewports + rotating mid-pounce
+  async pounce(check) {
+    const cases = [['iphoneP', DEV.iphoneP], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP], ['ipadL', DEV.ipadL], ['iphone L→P mid-pounce', DEV.iphoneL, DEV.iphoneP], ['ipad L→P mid-pounce', DEV.ipadL, DEV.ipadP], ['iphone P→L mid-pounce', DEV.iphoneP, DEV.iphoneL]];
     for (const [n, d, d2] of cases) {
       const P = await open(d, 'mute=1&seed=6&age=4');
       await startTopic(P, 'colors', 0, 'w.cfg.surpriseTypes = [];');
@@ -580,32 +622,39 @@ const G = {
         window.__sl = [];
         window.__slT = setInterval(() => {
           const w = FO.debug.world, b = w.bun, L = w.layout;
-          if (b.slide > 0 || b.slideX !== 0) w.__seen = 1;
-          if (w.state === 'roundDone' || b.slide > 0) window.__sl.push({ sl: b.slide, x: b.slideX, mood: b.mood, box: w.slideBox(), W: L.W, H: L.H, ins: L.ins, bub: L.bubble, st: w.state });
+          if (w.state === 'roundDone' || b.slide > 0 || b.slideX > 0 || b.jumpY > 0)
+            window.__sl.push({ sl: b.slide, x: b.slideX, j: b.jumpY, mood: b.mood, pb: w.pounceBox(), box: w.slideBox(), W: L.W, H: L.H, ins: L.ins, bub: L.bubble, st: w.state,
+              fin: [b.slideX, b.jumpY].every(Number.isFinite) });
         }, 16);
       });
       await clearEv(P);
       const ok = await playRoundByTouch(P);
-      if (d2) { await until(P, () => FO.debug.world.bun.slide > 0.9 && FO.debug.world.bun.slideX > 20, null, 8000).catch(() => {}); await P.page.setViewportSize(d2.viewport); await sleep(300); }
-      await until(P, () => window.__ev.some(e => e.type === 'slide') && FO.debug.world.state !== 'roundDone', null, 10000).catch(() => {});
-      await sleep(200);
+      if (d2) { await until(P, () => FO.debug.world.bun.mood === 'jump' && FO.debug.world.bun.slideX > 20, null, 8000).catch(() => {}); await P.page.setViewportSize(d2.viewport); await sleep(300); }
+      await until(P, () => window.__ev.some(e => e.type === 'popOut') && FO.debug.world.state !== 'roundDone', null, 10000).catch(() => {});
+      await sleep(250);
       const r = await W(P, () => {
         clearInterval(window.__slT);
-        const S = window.__sl, bad = [], bubHit = [];
+        const S = window.__sl, bad = [], badMove = [], bubHit = [];
+        const out = (b, s) => { const i = s.ins || { left: 0, right: 0, top: 0, bottom: 0 }; return b.x < i.left - 1 || b.x + b.w > s.W - i.right + 1 || b.y < i.top - 1 || b.y + b.h > s.H + 1; };
+        const hit = (b, u) => u && b.x < u.x + u.w && b.x + b.w > u.x && b.y < u.y + u.h && b.y + b.h > u.y;
         for (const s of S) {
-          const b = s.box, i = s.ins || { left: 0, right: 0, top: 0, bottom: 0 };
-          if (b.x < i.left - 1 || b.x + b.w > s.W - i.right + 1 || b.y < 0 || b.y + b.h > s.H + 1) bad.push({ b, W: s.W, H: s.H, x: s.x, sl: s.sl });
-          const u = s.bub; if (s.sl > 0 && u && b.x < u.x + u.w && b.x + b.w > u.x && b.y < u.y + u.h && b.y + b.h > u.y) bubHit.push({ b, u });
+          if (out(s.pb, s)) bad.push({ pb: s.pb, W: s.W, H: s.H, ins: s.ins, x: s.x, j: s.j, mood: s.mood });
+          if (s.sl > 0 && out(s.box, s)) badMove.push({ box: s.box, W: s.W, H: s.H });
+          if ((s.sl > 0 || s.j > 0) && hit(s.pb, s.bub)) bubHit.push({ pb: s.pb, bub: s.bub, mood: s.mood });
         }
-        const w = FO.debug.world;
-        return { n: S.length, maxX: Math.max(0, ...S.map(s => s.x)), slideMood: S.some(s => s.mood === 'slide'), bad: bad.slice(0, 3), nbad: bad.length, nbub: bubHit.length, bub: bubHit.slice(0, 2),
-          end: { sl: w.bun.slide, x: w.bun.slideX }, ev: window.__ev.filter(e => e.type === 'slide').map(e => e.dist), puffs: window.__ev.filter(e => e.type === 'slidePuff').length };
+        const w = FO.debug.world, E = window.__ev, at = t => E.findIndex(e => e.type === t);
+        return { n: S.length, maxX: Math.max(0, ...S.map(s => s.x)), maxJ: Math.max(0, ...S.map(s => s.j)), moods: [...new Set(S.map(s => s.mood))], fin: S.every(s => s.fin),
+          bad: bad.slice(0, 3), nbad: bad.length, nmove: badMove.length, move: badMove.slice(0, 2), nbub: bubHit.length, bub: bubHit.slice(0, 2),
+          end: { sl: w.bun.slide, x: w.bun.slideX, j: w.bun.jumpY, mood: w.bun.mood }, cnt: ['slide', 'pounce', 'popOut', 'slidePuff', 'twirl'].map(t => E.filter(e => e.type === t).length),
+          order: at('roundDone') < at('slide') && at('slide') < at('pounce') && at('pounce') < at('popOut'), dist: (E.find(e => e.type === 'slide') || {}).dist };
       });
-      check(`${n} slide: round done by touch → one 'slide' event (dist ${r.ev[0] && r.ev[0].toFixed(0)}), slidePuff ×${r.puffs}, mood 'slide' seen`, ok && r.ev.length === 1 && r.ev[0] > 0 && r.puffs >= 1 && r.slideMood, r);
-      check(`${n} slide: the slide pose box stays inside the screen (safe insets) in all ${r.n} samples`, r.n > 10 && r.nbad === 0, r.bad);
-      check(`${n} slide: the slide pose never overlaps the speech bubble`, r.nbub === 0, r.bub);
-      check(`${n} slide: Sasa is back on his feet (slide 0, slideX 0) after the cheer`, r.end.sl === 0 && Math.abs(r.end.x) < 0.5, r.end);
-      noErr(check, n + ' slide', P);
+      check(`${n} pounce: round done by touch → slide (take-off, dist ${r.dist && r.dist.toFixed(0)}) → pounce → popOut, once each, no slidePuff / twirl`, ok && r.order && r.cnt[0] === 1 && r.cnt[1] === 1 && r.cnt[2] === 1 && r.cnt[3] === 0 && r.cnt[4] === 0 && r.dist > 0, r);
+      check(`${n} pounce: moods crouch(cheer) → jump → dive seen, she leaves the ground (max jumpY ${r.maxJ.toFixed(0)}) and moves right (max ${r.maxX.toFixed(0)})`, ['jump', 'dive'].every(m => r.moods.includes(m)) && r.maxJ > 5 && r.maxX > 20 && r.fin, { moods: r.moods, maxJ: r.maxJ, maxX: r.maxX, fin: r.fin });
+      check(`${n} pounce: Sasa's pose box stays inside the screen (safe insets) in all ${r.n} samples`, r.n > 10 && r.nbad === 0, r.bad);
+      check(`${n} pounce: the whole-move box (slideBox) stays inside the screen`, r.nmove === 0, r.move);
+      check(`${n} pounce: the leaping / diving pose never overlaps the speech bubble`, r.nbub === 0, r.bub);
+      check(`${n} pounce: Sasa is back home on her feet (slide 0, slideX 0, jumpY 0) after the cheer`, r.end.sl === 0 && Math.abs(r.end.x) < 0.5 && Math.abs(r.end.j) < 0.5, r.end);
+      noErr(check, n + ' pounce', P);
       await P.ctx.close();
     }
   },
@@ -628,6 +677,9 @@ const G = {
       await until(P, () => window.__ev.some(e => e.type === 'stepDone'), null, 8000).catch(() => {});
       const fe = (await evs(P, 'found')).filter(e => e.count);
       check(`${n} count: N finds counted 1..N`, fe.length === info.need && fe.every((e, i) => e.count.i === i + 1 && e.count.n === info.need), fe.map(e => e.count));
+      check(`${n} count: the counted finds are seashells (thing.kind 'shell')`, fe.length === info.need && fe.every(e => e.thing && e.thing.kind === 'shell'), fe.map(e => e.thing));
+      await until(P, k => window.__ev.filter(e => e.type === 'fountain').length >= k, info.need, 6000).catch(() => {});
+      check(`${n} count: every counted shell rides its own water spring (${info.need} fountain events)`, (await evs(P, 'fountain')).length === info.need, await evTypes(P));
       const after = await W(P, t => ({ st: FO.debug.world.state, spares: t.map(id => FO.debug.world.moundById(id) && FO.debug.world.moundById(id).state) }), info.targets.slice(info.need));
       check(`${n} count: the step ends at N, the spares stay buried`, (await evs(P, 'stepDone')).length >= 1 && after.spares.every(s => s === 'buried'), after);
       await sleep(800);
@@ -782,12 +834,12 @@ const G = {
       const L = await W(P, () => ({ W: FO.debug.world.layout.W, H: FO.debug.world.layout.H, portrait: FO.debug.world.layout.portrait }));
       check(`${n} rotate mid-dig (dig ${mid.d.toFixed(2)}): layout re-flows to the new orientation`, mid.dig && (L.W > L.H) === (d2.viewport.width > d2.viewport.height), { mid, L });
       const pr = await W(P, () => { const w = FO.debug.world, bad = []; for (const m of w.mounds) { const r = window.__probe(FO.debug.moundScreen(m.id)); if (!r.ok) bad.push({ id: m.id, r }); if (m.x - m.w / 2 < 0 || m.x + m.w / 2 > w.layout.W) bad.push({ id: m.id, off: [m.x, m.w] }); } const S = w.shovel; return { bad, sh: { x: S.x, y: S.y, st: S.state } }; });
-      check(`${n} rotate: all ${nm} mounds inside the new screen, tap points clear of HUD/bubble/shelf`, pr.bad.length === 0, pr.bad.slice(0, 3));
+      check(`${n} rotate: all ${nm} dunes inside the new screen, tap points clear of HUD/bubble/carpet`, pr.bad.length === 0, pr.bad.slice(0, 3));
       await until(P, () => window.__ev.some(e => e.type === 'found' || e.type === 'wrong'), null, 6000).catch(() => {});
       await until(P, () => window.__ev.some(e => e.type === 'shelved'), null, 6000).catch(() => {});
       const sh = await W(P, id => { const w = FO.debug.world, s = w.layout.shelf; return { found: window.__ev.some(e => e.type === 'found' && e.id === id), shelved: window.__ev.some(e => e.type === 'shelved'), items: w.shelfItems.map(i => [Math.round(i.x), Math.round(i.y)]), shelf: [s.x, s.y, s.w, s.h] }; }, a);
       check(`${n} rotate: the running dig completes (found + shelved)`, sh.found && sh.shelved, sh);
-      check(`${n} rotate: shelf items sit on the new shelf`, sh.items.every(([x, y]) => x >= sh.shelf[0] && x <= sh.shelf[0] + sh.shelf[2] && y >= sh.shelf[1] && y <= sh.shelf[1] + sh.shelf[3] + 4), sh);
+      check(`${n} rotate: carpet finds sit on the new flying carpet`, sh.items.every(([x, y]) => x >= sh.shelf[0] && x <= sh.shelf[0] + sh.shelf[2] && y >= sh.shelf[1] && y <= sh.shelf[1] + sh.shelf[3] + 4), sh);
       // rotate back while a second dig runs, then finish the round
       const b = await W(P, () => { const x = FO.debug.answer(); return x && x.mound; });
       if (b) { await tap(P, await moundPt(P, b)); await sleep(200); await P.page.setViewportSize(d1.viewport); await sleep(700); }
@@ -798,7 +850,7 @@ const G = {
       await P.ctx.close();
     }
     // rotation MID-RUB: the finger is down and rubbing when the screen turns; the drag cancels cleanly, the moves that
-    // follow (same finger, old coordinates) do nothing, the drifts re-flow inside the new screen, the dig still completes
+    // follow (same finger, old coordinates) do nothing, the dunes re-flow inside the new screen, the dig still completes
     for (const [n, d1, d2] of pairs) {
       const P = await open(d1, 'mute=1&seed=12&age=4');
       await startTopic(P, 'colors', 1, 'w.cfg.surpriseTypes = []; w.round = 1;');
@@ -818,7 +870,7 @@ const G = {
       check(`${n} rotate mid-rub (rubbing: ${atRot && atRot.before.rubs} strokes, dig ${atRot && atRot.before.dig}): the press is dropped on resize (world._press null)`, atRot && atRot.before.press && atRot.before.dig && !atRot.press && (atRot.W > atRot.H) === (d2.viewport.width > d2.viewport.height), atRot);
       check(`${n} rotate mid-rub: later moves / the lift of that finger do nothing (no rub / dig / soft / sandTap / busy / wrong)`, after.late.length === 0 && !after.press, after);
       const pr = await W(P, () => { const w = FO.debug.world, bad = []; for (const m of w.mounds) { const r = window.__probe(FO.debug.moundScreen(m.id)); if (!r.ok) bad.push({ id: m.id, r }); if (m.x - m.w / 2 < 0 || m.x + m.w / 2 > w.layout.W || m.y > w.layout.H) bad.push({ id: m.id, off: [m.x, m.y, m.w] }); } return bad; });
-      check(`${n} rotate mid-rub: drifts inside the new screen, tap points clear of HUD/bubble/shelf`, pr.length === 0, pr.slice(0, 3));
+      check(`${n} rotate mid-rub: dunes inside the new screen, tap points clear of HUD/bubble/shelf`, pr.length === 0, pr.slice(0, 3));
       await until(P, () => window.__ev.some(e => e.type === 'found' || e.type === 'wrong'), null, 8000).catch(() => {});
       check(`${n} rotate mid-rub: the dig the rub started completes (found, no wrong, no miss)`, (await evs(P, 'found')).length === 1 && (await evs(P, 'wrong')).length === 0 && await W(P, () => FO.debug.world.misses === 0), await evTypes(P));
       await clearEv(P);
@@ -889,6 +941,7 @@ const G = {
   },
   async bots(check) {
     const jobs = [];
+    let scoopSaid = 0;
     const devs = Object.entries(DEV);
     let k = 0;
     for (const age of [3, 4, 5, 6, 7]) for (const [dn, dev] of devs) jobs.push({ age, dn, dev, lang: (k++ % 2) ? 'vi' : 'en' });
@@ -908,19 +961,30 @@ const G = {
           doneShown: !done.classList.contains('hidden'), againOn: btn.width > 0 && btn.bottom <= innerHeight,
           drops: window.__drops, stats: FO.debug.stats, wrongLang: FO.debug.voiceLog.filter(x => x.lang !== L).length,
           badLines: lines.filter(t => !t.trim() || /[{}]|undefined|NaN|\bnull\b/.test(t)).slice(0, 3), vi: lines.filter(t => /[ạàáảãđươ]/i.test(t)).length, lines: lines.length,
-          levels: ty.level, talks: ty.talk, surprises: (ty.meerkat || 0) + (ty.dove || 0) };
+          levels: ty.level, talks: ty.talk, surprises: (ty.meerkat || 0) + (ty.dove || 0),
+          found: ty.found || 0, fountain: ty.fountain || 0, oasis: ty.oasis || 0, shelved: ty.shelved || 0, slide: ty.slide || 0, pounce: ty.pounce || 0, popOut: ty.popOut || 0, roundDone: ty.roundDone || 0,
+          removed: ['twirl', 'rubDemo', 'slidePuff', 'hatch'].filter(t => ty[t]), tapDemo: ty.tapDemo || 0, rubDig: window.__ev.filter(e => e.type === 'dig' && !e.again && e.rub).length, digs: window.__ev.filter(e => e.type === 'dig' && !e.again).length,
+          texts: lines.concat([document.getElementById('bubbleText').textContent]),
+          scoopLine: (() => { const s = new Set(); for (let i = 0; i < 80; i++) s.add(FO.I18N.t(L, 'scoop')); return lines.some(t => s.has(t)); })(),
+          jets: FO.debug.world.mounds.every(m => [m.jet || 0, m.oasis || 0].every(Number.isFinite)) };
       }, j.lang);
       const tag = `bot ${j.dn} ${j.lang} age ${j.age}`;
       check(`${tag}: reaches the done screen (${((Date.now() - t0) / 1000).toFixed(0)} s, ${r.stats.rounds} rounds, ${r.talks} talks, ${r.surprises} surprises)`, ok && r.doneShown && r.againOn, info || r);
       check(`${tag}: 4 chapters × 4 rounds, Talk time after each chapter`, r.stats.rounds === 16 && r.talks === 4, { rounds: r.stats.rounds, talks: r.talks });
       check(`${tag}: stars only go up; sessionDone = world = HUD = done panel (${r.sd})`, r.drops.length === 0 && r.sd === r.world && r.done === r.sd, r);
-      check(`${tag}: the bot rubs (${r.stats.rubs || 0} rub dig events — stats.rubs counts dig {rub} events incl. queued scoops; ${r.stats.digs} digs)`, (r.stats.rubs || 0) >= 1, r.stats);
+      check(`${tag}: mostly taps — rub digs ${r.rubDig} of ${r.digs} first digs (bot rubs ≈ 20 %)`, r.digs > 0 && r.rubDig <= r.digs * 0.5, { rubDig: r.rubDig, digs: r.digs });
+      check(`${tag}: every right find rides a spring (fountain ${r.fountain} = found ${r.found}) and lands on the carpet (shelved ${r.shelved})`, r.found > 0 && r.fountain === r.found && r.shelved === r.found && r.oasis >= r.found * 0.8 && r.jets, { found: r.found, fountain: r.fountain, oasis: r.oasis, shelved: r.shelved });
+      check(`${tag}: a pounce per round (slide ${r.slide} / pounce ${r.pounce} / popOut ${r.popOut} vs roundDone ${r.roundDone}), one tapDemo, no removed snow events`, r.roundDone > 0 && r.slide === r.roundDone && r.pounce === r.roundDone && r.popOut === r.roundDone && r.tapDemo === 1 && r.removed.length === 0, { slide: r.slide, pounce: r.pounce, popOut: r.popOut, rd: r.roundDone, tapDemo: r.tapDemo, removed: r.removed });
+      if (r.scoopLine) scoopSaid++;
+      const sw = snowWords(r.texts);
+      check(`${tag}: no snow / aurora / hat / fish words in ${r.texts.length} voice lines`, sw.length === 0, sw.slice(0, 5));
       check(`${tag}: voice lines clean and all in ${j.lang}`, r.badLines.length === 0 && r.wrongLang === 0 && (j.lang === 'vi' ? r.vi > r.lines * 0.5 : r.vi === 0), r);
       noErr(check, tag, P);
       await P.ctx.close();
     };
     const q = jobs.slice();
     await Promise.all(Array.from({ length: 3 }, async () => { while (q.length) await run(q.shift()); }));
+    check(`bots: the "Whoosh, whoosh!" scoop line (VOICE.md: first gust of the first dig of a chapter) is said in some session (${scoopSaid}/${jobs.length} sessions)`, scoopSaid > 0, { scoopSaid, sessions: jobs.length, note: 'main.js scoop handler tests (e.i || 0) === 0 but world emits scoop i = 1..n' });
   }
 };
 

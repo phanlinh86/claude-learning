@@ -24,7 +24,7 @@ Base: `../polar-bear-snow-dig/docs/MECHANICS.md` (Nuka's Snow Dig, itself built 
 - **Fountain for every right find** (replaces the hat twirl and the prep crouch): `found` → `m.after = 'fountain'`, event
   **`fountain {id, x, y, h}`** (x, y = the jet base = hole centre (m.x, m.y − standY·h0); h = the jet's full height px).
   `m.jet` = easeOut² 0 → 1 over `fountainUp` **0.35 s** (the find stretches ≤ `fountainStretch` 8 %), the find rides on top
-  (`thingY = jetY`), then bobs `fountainBob` ±6·sin(2πu) px for `fountainHold` **0.45 s** → it floats to the carpet from the
+  (`thingY = jetY`), then bobs `fountainBob` ±6·sin(2πu) px for `fountainHold` **0.35 s** → it floats to the carpet from the
   jet top (`hop`, `m.hasThing = false`), the jet falls (1 − smoothstep, `fountainDown` **0.4 s**) → event **`oasis {id, x, y}`**,
   `m.oasis` smoothstep 0 → 1 over `oasisTime` **1.2 s**. Jet height = `fountainH` 150 px, clamped so the riding find's top
   (+ bob) stays ≥ `fountainPad` 10 px below the carpet (`World._jetMax(m)`; `fountainMinH` 0 = off: set e.g. 50 to always
@@ -46,7 +46,7 @@ Base: `../polar-bear-snow-dig/docs/MECHANICS.md` (Nuka's Snow Dig, itself built 
   unit-tested inside the safe screen and clear of the bubble on iPhone / iPad portrait + landscape (with and without insets).
 - **Things**: `bucket` (colours), `tile` (shapes), `shell` (count, size; nameKind / nameValue `'shell'`), `toy` (camel,
   tortoise, lizard, rabbit, owl, hedgehog, cat, goat), `tablet`. Peek bucket 0.40, tile 0.42 (star 0.58, triangle /
-  diamond 0.5), toy 0.48, shell 0.42, tablet 0.62; hit widths bucket 0.9, tile 1.0, toy 0.8, shell 0.9, tablet 0.84.
+  diamond 0.5), toy 0.48, shell 0.42, tablet 0.72; hit widths bucket 0.9, tile 1.0, toy 0.8, shell 0.9, tablet 0.84.
   `FO.WORDS` initials EN C T L R O H C G (camel + cat share C), VI L R T T C N M D (thằn lằn + thỏ share T): an `initial`
   round holds ≤ 7 toys in either language. The VI letter pool gains **R** (rùa).
 - **Bot**: mostly taps (`pRub` **0.2**). Sim child models: typical rubs 10–15 % of its digs, slow3 8 %.
@@ -186,7 +186,7 @@ w.talk     { topic, promptKey, params, show: icon | null, choices [{id, thing: i
 | what | how | numbers |
 |---|---|---|
 | dunes appear (enter) | `pop` easeOutBack 0 → 1 (overshoot ≈ 10 %), staggered; the clue rises to its peek (`peekIn` smooth, 0.12 s late); a sand `puff` event each | popDelay 0.1, popStagger 0.12, popTime 0.35; enter = max(1.0, last pop + 0.2) s |
-| peek | visible fraction at dig 0: bucket 0.40, tile 0.42 (star 0.58, triangle / diamond 0.5), toy 0.48, shell 0.42, tablet 0.62 (ages ≥ 5 × 0.85); + 0.15 × dig while digging | thingY = pileTop + size·(1 − peek·peekIn − 0.15·dig), pileTop = y − h0·(1 − dig), clipY = pileTop + 4 |
+| peek | visible fraction at dig 0: bucket 0.40, tile 0.42 (star 0.58, triangle / diamond 0.5), toy 0.48, shell 0.42, tablet 0.72 (ages ≥ 5 × 0.85); + 0.15 × dig while digging | thingY = pileTop + size·(1 − peek·peekIn − 0.15·dig), pileTop = y − h0·(1 − dig), clipY = pileTop + 4 |
 | idle wiggle | every 2.2–4.5 s one buried thing gets a tilt kick (spring) — "I'm here!" | wiggleKick 0.1 rad, ω 20, ζ 0.15 |
 | whirlwind in | drops from whirlDrop above onto the dune top (y accelerates: 1 − u²), alpha in over 60 %, spin speed → spinRate | shovelIn 0.25, whirlDrop 170 |
 | gusts | one per autoScoop (0.34 s) by itself; at biteAt 45 % of a gust: `scoop` event, dig target += 1/n, dune jiggle kick 4 px (alternating sides), sand 1, spin + gustSpin; queued (tap along / rub) gusts are scoopFast 0.2 s; the tip stays on the dune top, lean ±0.12 rad (1.1 Hz), x ±4 px (1.7 Hz) | ages 4+ 3 gusts, age 3 + counting 2 |
@@ -196,9 +196,9 @@ w.talk     { topic, promptKey, params, show: icon | null, choices [{id, thing: i
 | whirlwind out | rises 160 px (u²), dunes 30 px, lean → 0, fades (smoothstep) over 0.3 s, still spinning (slowing) | shovelOut 0.3, whirlRise 160 |
 | reveal | `rise` spring 0 → 1 (ω 16, ζ 0.5: peak 1.16 at ≈ 0.22 s); stretch while shooting up, squash kick at the top (0.12, ω 22, ζ 0.35); judged at 0.45 s | thing stands at y − 0.12 h0 |
 | wrong | horizontal wiggle spring (peak 8 px, ω 18, ζ 0.12), stays open; after 1 s `dim` → 1.0; after 0.9 s it sinks back to rise 0.55; no fountain | |
-| fountain | jet easeOut² 0 → 1 (0.35 s, find stretch ≤ 8 %) → hold 0.45 s, bob 6·sin(2πu) px → float from the jet top → jet falls (1 − smoothstep, 0.4 s); jet px = min(150, base − size − 6 − carpet bottom − 10) | fountainUp 0.35, fountainHold 0.45, fountainDown 0.4, fountainH 150, fountainBob 6, fountainPad 10, fountainMinH 0 |
+| fountain | jet easeOut² 0 → 1 (0.35 s, find stretch ≤ 8 %) → hold 0.35 s, bob 6·sin(2πu) px → float from the jet top → jet falls (1 − smoothstep, 0.4 s); jet px = min(150, base − size − 6 − carpet bottom − 10) | fountainUp 0.35, fountainHold 0.35, fountainDown 0.4, fountainH 150, fountainBob 6, fountainPad 10, fountainMinH 0 |
 | oasis | `oasis` smoothstep 0 → 1 after the jet is down; the dune stays `found` until the clear sinks it | oasisTime 1.2 |
-| float to the carpet | ease-in-out (cubic) x / y to the slot, sway 18·sin(2πu) px, size → slot size, tilt 0.12·sin(2πu), trail of 10 centre points (every 0.03 s); landing: a settle spring (ω 14, ζ 0.32, 7 px up) | floatTime 0.9 |
+| float to the carpet | ease-in-out (cubic) x / y to the slot, sway 18·sin(2πu) px, size → slot size, tilt 0.12·sin(2πu), trail of 10 centre points (every 0.03 s); landing: a settle spring (ω 14, ζ 0.32, 7 px up) | floatTime 0.8 |
 | flying carpet | items ease to their slot (10 /s); cheer: a bounce wave (0.42 s each, 0.07 s stagger, 22 px) + `aurora.ripple`; a tap bounces the nearest item; full → the oldest rises and fades | |
 | clear | dunes and things sink (pop, rise, peekIn → 0, 0.4 s, a `puff` per dune); chapter end: every find rises 120 px off the carpet and fades, staggered 0.06 s | clearTime 0.7, leaveTime 0.8, leaveRise 120 |
 | pounce (cheer) | crouch 0.2 → leap 0.55 (x linear, y = 4A·u(1 − u), A = 0.55 h) → dive 0.7 at D → hop home 0.5 (apex 0.3 h) → happy; D = min(360, 0.4 W, screen edge − 0.4 h − 12) | pounceCrouch 0.2, slideOut 0.55, pounceDive 0.7, pounceBack 0.5, cheerTime 2.2 |
@@ -355,3 +355,17 @@ the front row while `bun.slide` = 1 (§3). Other viewports: 14–19 %.
 - Talk `size` icon: `{kind: 'size', size, of: 'shell'|'bucket', color?}` (`kind` is the drawIcon dispatch key, so the thing is `of`).
 - The world does not load `dig_art.js`: the hit box of a peeking thing uses `CONFIG.thingW` (bucket 0.9, tile 1.0, toy 0.8,
   shell 0.9, tablet 0.84 × size), close to `DigArt.thingBox`.
+
+## QA fixes (2026-11-30, after functional / visual / playtest reports)
+- `alreadyNoProg` **3**: from the 3rd tap in a step on an already-open dune, each such tap also counts as a tap without
+  progress (hint after `hintAfterMisses`, then the assist). Never a miss, never costs a star (playtest P1-1: a child tapping
+  the same wrong dune was stuck for ever).
+- Taps during the round-end show (cheer / clear) → `soft {kind:'wait'}` at most every `waitTapGap` **0.35 s** (a pat + a sand
+  puff, no words; playtest P2-2).
+- `fountainHold` 0.45 → **0.35**, `floatTime` 0.9 → **0.8** (pace, playtest P3-1, the milder half of the proposal).
+- `peek.tablet` 0.62 → **0.72** (visual P2.5: lower-case letters were cut in half).
+- Pounce distance: in [0.62, 1] × the max leap, the dive spot with clear sand between the dunes of her row (clearance
+  saturates at 24 px), then the longest leap (visual P2.1: she dived onto finds / oasis pools).
+- Meerkat spots in portrait only below the render's sand line (0.53 H + item/2) (visual P2.2).
+- Not taken: `chapterMinRounds` 2 / `chapterTimeLimit` 62 (the skill's rule is ≥ 3 rounds and 75 s; slow 5–7-year-olds'
+  sessions stay ≈ 8 min at p90).

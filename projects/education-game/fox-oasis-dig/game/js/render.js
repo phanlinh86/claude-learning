@@ -255,6 +255,7 @@
     /* ---------- the round ---------- */
     _game(w, o, a) {
       const L = this._L, night = this._night;
+      this._lantern();   // visual QA P2.3: the moonlight goes UNDER the dunes and finds (it washed out purple at night)
       this._shelf(w, a);
       const ms = (w.mounds || []).slice().sort((p, q) => p.y - q.y);
       // mounds behind Bun's row first, then Bun, then the rest (Bun stands at the front-left)
@@ -267,7 +268,6 @@
       this._fountains(ms, a, night);
       for (const m of ms) this._riseOver(m, a, night);
       if (sliding) this._bun(w.bun, L.bun);
-      this._lantern();
       this._sand(w.sand, a, night);
       this._shovel(w.shovel, a, night);
       this._trails(w.flying, a);
@@ -282,7 +282,7 @@
       const W = this.W, H = this.H, cx = W * 0.58, cy = H * 0.8, r = Math.max(W, H) * 0.55;
       g.save(); g.globalCompositeOperation = 'lighter';
       const lg = g.createRadialGradient(cx, cy, 20, cx, cy, r);
-      lg.addColorStop(0, `rgba(228,220,239,${0.2 * n})`); lg.addColorStop(0.65, `rgba(210,200,232,${0.07 * n})`); lg.addColorStop(1, 'rgba(210,200,232,0)');
+      lg.addColorStop(0, `rgba(228,220,239,${0.07 * n})`); lg.addColorStop(0.65, `rgba(210,200,232,${0.025 * n})`); lg.addColorStop(1, 'rgba(210,200,232,0)');
       g.fillStyle = lg; g.fillRect(0, 0, W, H);
       g.restore();
     }

@@ -126,6 +126,8 @@ class SpeechSim {
   T(key, p) { let r = this.T1(key, p); for (let k = 0; k < 3 && r && r === this.lastSpoken; k++) r = this.T1(key, p); return r; }
   dur(text) { return SPC.lat + String(I.speech(this.lang, text)).length * SPC[this.lang]; }
   canInterrupt() { return this.t > this.promptUntil; }
+  /** main.js voiceIdleQueue(): nothing waiting behind the current line (an item that starts on this frame's tick is not waiting). */
+  qIdle() { return this.q.length === 0 || (this.q.length === 1 && !this.cur && this.kickAt >= 0 && this.kickAt <= this.t + SPC.interruptGap + 1e-9); }
   drop(it, why) {
     if (it.done) return; it.done = true;
     this.st.drop[it.kind + ':' + why] = (this.st.drop[it.kind + ':' + why] || 0) + 1;
@@ -201,7 +203,7 @@ class SpeechSim {
   onEvent(e) {
     const w = this.w, lang = this.lang, now = this.t;
     switch (e.type) {
-      case 'level': this.fountainSaid = 0; this.say(this.T('ui.chapter', { n: e.level + 1 }) + '. ' + this.T('topic.' + e.topic), { interrupt: true }, 'level'); this.say(this.T('weather.' + (e.weather % 4)), {}, 'weather'); this.scoopSaid = 0; break;
+      case 'level': this.fountainSaid = 0; this.flySaid = 0; this.say(this.T('ui.chapter', { n: e.level + 1 }) + '. ' + this.T('topic.' + e.topic), { interrupt: true }, 'level'); if (e.level > 0) this.say(this.T('weather.' + (e.weather % 4)), {}, 'weather'); this.scoopSaid = 0; break;
       case 'round': this.idleSaid = 0; this.lastAsk = null; this.lastPromptText = ''; break;
       case 'ask': {
         this.lastAsk = e; this.idleSaid = 0;
@@ -212,6 +214,7 @@ class SpeechSim {
       }
       case 'scoop': if ((e.i || 0) === 0 && this.scoopSaid < 1 && this.canInterrupt() && !e.again) { this.scoopSaid++; this.say(this.T('scoop'), {}, 'scoop'); } break;
       case 'found':
+        this.correct = (this.correct || 0) + 1;
         this.promptUntil = 0; this.pendingPrompt = null;
         if (e.count) { this.st.countReq++; this.say(I.sayCount(lang, e.count.i), {}, 'count'); this.promptUntil = now + 0.7; }
         else {
@@ -223,8 +226,12 @@ class SpeechSim {
           } else this.say(txt, { interrupt: true }, 'found');
         }
         break;
-      case 'fountain': if (!this.fountainSaid && !this.cur && !this.q.length && this.rng.next() < 0.25) { this.fountainSaid = 1; this.say(this.T('fountain'), {}, 'fountain'); } break;   // rarely (main.js: once in a while, when quiet)
-      case 'slide': if (!this.cur && this.rng.next() < 0.5) this.say(this.T('slide'), {}, 'slide'); break;   // the pounce take-off: "Pounce!"
+      // main.js 2026-11-30: voiceIdleQueue() = nothing WAITING in the queue (the line that is starting now does not count)
+      case 'fountain': if (!this.fountainSaid && !e.count && !(w.cur && w.cur.steps && w.cur.steps[0].mode === 'count') && this.qIdle() && !this.pendingPrompt) { this.fountainSaid = 1; this.say(this.T('fountain'), {}, 'fountain'); } break;   // once per chapter
+      case 'hop': { const st = w.cur && w.cur.steps, last = st && w.step >= st.length - 1; if (!this.flySaid && last && !this.pendingPrompt && this.qIdle()) { this.flySaid = 1; this.say(this.T('fly'), {}, 'fly'); } break; }   // once per chapter
+      case 'oasis': this.correct = (this.correct || 0); if (!this.oasisSaid && this.correct >= 4 && this.qIdle() && !this.pendingPrompt) { this.oasisSaid = 1; this.say(this.T('oasis'), {}, 'oasis'); } break;   // once per session
+      case 'slide': this.pounceSaid = false; this.quietRound = !!SPC.pounceEvery && ((this.roundsDone || 0) % SPC.pounceEvery) !== 1 % SPC.pounceEvery; if (this.quietRound) break; if (this.qIdle() && this.rng.next() < 0.5) { this.pounceSaid = true; this.say(this.T('pounce'), {}, 'pounce'); } break;   // the take-off: "Pounce!"
+      case 'popOut': if (!SPC.noPopOut && !this.quietRound && !this.pounceSaid && this.qIdle()) this.say(this.T('popOut'), {}, 'popOut'); this.pounceSaid = false; break;
       case 'tapDemo': this.say(this.T('rub'), { priority: true }, 'tapDemo'); break;   // the tap hint while the ghost hand taps
       case 'stepDone': { const s = w.cur && w.cur.steps && w.cur.steps[e.step]; if (s && s.mode === 'count') this.say(I.sayCountDone(lang, s.need), {}, 'countDone'); break; }
       case 'wrong': if (now - this.lastWrongSay > 1.5) { this.lastWrongSay = now; { let wt = I.sayWrong(lang, this.ev2(e)) || this.T('hint'); if (SPC.wrongShortAge && this.w.age <= SPC.wrongShortAge) { const m1 = wt.search(/[.!?](\s|$)/); if (m1 > 0) wt = wt.slice(0, m1 + 1); } this.say(wt, { interrupt: this.canInterrupt() }, 'wrong'); } } break;
@@ -242,7 +249,7 @@ class SpeechSim {
       case 'meerkatTap': this.say(this.T('meerkat.tap'), { interrupt: this.canInterrupt() }, 'surpriseTap'); break;
       case 'dove': if (this.canInterrupt()) this.say(this.T('surprise.dove'), {}, 'surprise'); break;
       case 'doveTap': this.say(this.T('dove.tap'), { interrupt: this.canInterrupt() }, 'surpriseTap'); break;
-      case 'roundDone': if (SPC.praiseIfQuiet && (this.cur || this.q.length) && e.stars < 3) break; if (now - this.lastPraise > 1.2) { this.lastPraise = now; this.say(this.T(e.stars >= 3 ? 'great' : 'praise'), {}, 'praise'); } break;
+      case 'roundDone': this.roundsDone = (this.roundsDone || 0) + 1; if (SPC.praiseIfQuiet && (this.cur || this.q.length) && e.stars < 3) break; if (SPC.praiseAfterFound && now - this.lastFoundAt < SPC.praiseAfterFound) break; if (now - this.lastPraise > 1.2) { this.lastPraise = now; this.say(this.T(e.stars >= 3 ? 'great' : 'praise'), {}, 'praise'); } break;
       case 'talk': { const tk = e.talk || w.talk; this.speakPrompt(this.T('talk.intro') + ' ' + this.T(tk.promptKey, tk.params || {}), { priority: true }); break; }
       case 'talkAsk': { const tk = e.talk || w.talk; if (tk && e.n <= 3) this.say(this.T(tk.promptKey, tk.params || {}), { priority: true }, 'talkAsk'); break; }
       case 'talkResult': {
@@ -399,7 +406,7 @@ function tables(rows) {
   return o.join('\n');
 }
 
-if (process.argv.includes('--worker')) {
+if (require.main === module && process.argv.includes('--worker')) {
   process.on('message', jobs => {
     const res = [];
     for (const j of jobs) { try { res.push(runOne(j)); } catch (e) { console.error('session failed', JSON.stringify(j), e.stack); res.push({ failed: String(e), model: j.model, age: j.age }); } }

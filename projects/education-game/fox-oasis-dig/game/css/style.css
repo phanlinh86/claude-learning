@@ -226,7 +226,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 @media (orientation: landscape) and (max-height: 430px) {
   .settings-panel h2 { margin: 0 0 4px; font-size: 22px; }
   .set-row { margin: 2px 0; gap: 8px; }
-  .set-row .chip, .chips .chip { min-height: 40px; padding: 4px 12px; }
+  .set-row .chip, .chips .chip { min-height: 44px; padding: 4px 12px; }
   #inpName { padding: 6px 10px; font-size: 17px; }
   .set-grid { gap: 4px 10px; }
   .toggle { min-height: 40px; }
@@ -306,3 +306,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 }
 /* the done panel: "Our pictures" is drawn on the water right above the gallery now (visual P3-5) */
 .done-sub { display: none; }
+
+/* visual QA P2.4: the Vietnamese title "Đào Cát Ốc Đảo" stays on one line in portrait */
+#logo2 { white-space: nowrap; }
+@media (orientation: portrait) { html[lang="vi"] #logo2 { font-size: .8em; } }
