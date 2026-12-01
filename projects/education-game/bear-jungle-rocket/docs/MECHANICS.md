@@ -75,7 +75,7 @@ page in Playwright, `?bot=1`). The pump / parachute sims (`hs_deep.js`, `hs_voic
 `world.hudKeep = [{x,y,w,h}…]` then call it again), `setAge` / `setLang` (apply at the next `newSession`), `newSession({lastTopics})`,
 `levels`, `startLevel(i)`, `update(dt)`, `drainEvents()`, `pointerDown/Move/Up(x, y)`, `cancelDrag()`, `hint()` → `{isle, id}` | null,
 `talkAnswer(choiceId)` → bool, `prompt()` → `{promptKey, params, rule, nameKind, nameValue, k, left, mode, flight, launch, row, count?}`
-in phase `play` | null, `resetNudges()`, `skipTalk()`, `isleById(id)`, `landPt(isle)` → `{x, y, side}`, `rocketBox()` (= `boboHit()`),
+in phase `play` | null, `resetNudges()`, `skipTalk()`, `isleById(id)`, `landPt(isle)` → `{x, y, side}` (± `landSideK` 0.42·S·scale beside the isle centre — on the pad's rim, clear of the thing; fix round 2, was 0.28), `rocketBox()` (= `boboHit()`),
 `answer()`, `targets()`, `setBreeze(px/s²)`.
 Fields: `layout, hudKeep, state, phase, level, topic, round, cur (the content round), roundsPerLevel, stars, levelStars, roundStars,
 misses, streak, talk, talkAnswered, alpha, time, stateTime, phaseTime, interactive, weather (= level % 4), wind, gust (0), isles, flight
@@ -99,10 +99,11 @@ Phase by phase (each has a safety exit — nothing can stay stuck):
   (c1 1.3 → ≈ 4 % overshoot) over 0.55 s, first at 0.35 s (later flights 0.1 s) + 0.18 s per isle; `rise` event at its start. All
   resting + 0.3 s → `ask` (the round's first flight) / + 0.15 s → `next` → play. Safety: 4 s → all rest.
 - **play**: as the base (idle nudges, hints, assist; the round waits for the child).
-- **aim** (0.45 s): the rocket's rot springs (ω 14, ζ 0.6) to the heading, thrust ≈ 0.2 flicker, 3 tiny puffs, Bobo `look`; then
+- **aim** (1.3 s — fix round 2, playtest R1: the launch lands on "go!" of the countdown that main starts at `aim`): the rocket's rot springs (ω 14, ζ 0.6) to the heading, thrust ≈ 0.2 flicker, 3 tiny puffs, Bobo `look`; then
   `launch` (re-planned from where the rocket really is). Never waits.
 - **flight**: §4 flight; ends exactly at T with `dock`. Safety: r.t > 6.2 s → dock.
-- **collect**: hold 0.15 s → the thing hops 20 px (0.22 s, × 1.12) → countSel counts (`count` every 0.4 s from 0.45 s, 0.3 s tail) /
+- **collect**: hold 0.15 s → the thing hops 0.45·itemH (0.22 s, × 1.12; it stands clear above Bobo's head, and render draws it AFTER the
+  rocket during collect) → countSel counts (`count` every 0.4 s from 0.45 s, 0.3 s tail) /
   animals show the home badge 1.0 s → the thing flies (0.55 s) to the next lantern; as it leaves, the isle starts shrinking to a stone
   (0.4 s) and `stone` fires; 0.1 s later the next flight's isles start rising (phase `rise`, no new `ask`). After the last flight the
   finale waits for the lantern + the stone. Safety: 6 s.
@@ -110,7 +111,8 @@ Phase by phase (each has a safety exit — nothing can stay stuck):
 
 **Input (one active pointer; a gesture = down … up), logical px:** `pointerDown(x, y)` → `'isle'` (judged right / wrong) | `'squish'`
 (the same wrong isle < 1 s, or any isle outside play) | `'toucan'` | `'gibbon'` | `'fireflies'` | `'bobo'` (the poke fires on release,
-< 24 px move) | `'soft'` (sky / canopy / stones / nothing) | null. Order: a surprise wins where the finger is off every isle body
+< 24 px move) | `'soft'` (sky / canopy / stones / nothing; a soft press within 70 px of a surprise's hit circle — e.g. a swinging
+gibbon — carries `near` and is NOT a no-progress press) | null. Order: a surprise wins where the finger is off every isle body
 (r = 0.5·S around the hit point); assist armed + a press in the sky (not on the rocket) → the target; the nearest isle hit centre within
 hitR (centre = isle top − 0.35·itemH); the rocket + Bobo box; else soft. `pointerUp` → `'pokeBobo'` | `'up'` | null.
 
@@ -132,7 +134,7 @@ pad (brake + flare). Touchdown → `homeLand`, Bobo `cheer`; 0.1 s later `firewo
 | `pad` (nozzle bottom when parked) | (ins.left + 150·homeW/272, H − ins.bottom − 70) | (ins.left + 170, H − ins.bottom − 80) |
 | `platform {x0, x1, y}` | pad.x ± 90, y = pad.y | same |
 | `vine {x, y0, y1}` | x ins.left + 44·homeW/272, y0 play.y0 + 6 | x W − ins.right − 60, y0 home.y0 − 4·56 − 70 |
-| `slots[j]` (lantern hang points, j < 4) | `{x: vine.x, y: vine.y0 + 46 + 56·j}`; lantern 48 × 60 below it; `vine.y1` = slot 3 + 4 | same |
+| `slots[j]` (lantern hang points, j < 4) | `{x: vine.x, y: vine.y0 + 46 + pitch·j}`; lantern 48 × 60 below it, pitch 56; **phones** (aspect > 1.9): 64 × 80, pitch 70 (fix round 2); `vine.y1` = slot 3 + 4 | same (portrait vine.y0 = home.y0 − 4·pitch − 70) |
 | `vineBox` | vine ± 24 + 12, y0 − 12 … slot 3 + 60 + 12 (the keep box isles avoid) | same |
 | `rocketH` / `rocketS` / `boboS` / `boboH` | 150 (phones 165) / rocketH ÷ (nozzle.y − nose.y) / boboScale·rocketS / 200·boboS | same |
 | `rocketL`, `seatUp`, `seatDx`, `headUp`, `rocketBoxLocal {x0, x1, y0: −rocketH, y1: 4}`, `rocketW` | nozzle → nose, nozzle → seat, seat x offset, nozzle → Bobo's head, the rocket + Bobo box (nozzle at 0,0, nose up) | same |
@@ -155,9 +157,9 @@ rocket on that stone), relax}`.
 |---|---|
 | flow | step 1/120, roundsPerLevel 4, chapterTimeLimit 75 s (≥ 3 rounds), chapterHardLimit 72 s (≥ 2 rounds), roundLongCut 70 s (≥ 2 flights), shortBudget [∞, 22, 40, 56] s, introTime 2.5, levelDoneTime 3.6; Talk: afterAnswer 1.6, re-ask 12 s, glow after the 2nd, Bobo answers 2 s after the 3rd |
 | isles | rise: lead 0.35 s (next flights 0.1) + 0.18 s per isle, 0.55 s back-out (c1 1.3), from 30 px under the canopy (+ itemH); ask 0.3 s / next 0.15 s after the last; safety 4 s; hover bob ± 4 px (stones ± 2) at 0.35–0.5 Hz, sway ± 0.03 rad at 0.7 × that (own phases); springs dip ω 12 ζ 0.3, wob ω 9 ζ 0.25, wig ω 16 ζ 0.22; kicks: right dip 3 px, dock dip 9 px, early squish dip 2 px, wrong wob 0.8 + wig 0.3 (tilt = 0.12·wob rad); gold 0.4 s; glide 0.3 s; sink 0.6 s (180 px, ease-in, fade); stone 0.4 s (scale 1 → 0.5, smoothstep) |
-| aim | 0.45 s; heading = clamp(0.25 × direction to V, ± 0.25 rad) (descending hops ± 0.5); spring ω 14 ζ 0.6; 16 aim points (even arc length); fade 0.3 s; 3 puffs |
+| aim | 1.3 s (`aimTime`; was 0.45 — playtest R1); heading = clamp(0.25 × direction to V, ± 0.25 rad) (descending hops ± 0.5); spring ω 14 ζ 0.6; 16 aim points (even arc length); fade 0.3 s; 5 puffs (spread over the 1.3 s) |
 | flight | lift pad 80 / stone 55 (short hops 0.25·dist ≥ 30, never above the ceiling); V: hv = clamp(40 + 0.08·dist, 64, 100) above, 0.8·hv beside the landing point (descending hops: ≥ 90 px from the start sideways); hook ≥ 50 px; arc ≥ min(80, 0.35·dist) × clamp(2·|dx|/dist, 0, 1) above the chord; ceiling play.y0 + 36; control points ≥ 20 px inside the screen and ≤ canopyY − 20; T = clamp(len / 620 + 0.45, 1.2, 2.4); ease-in 0.3 s (smoothstep velocity), ease-out 0.6 s; cruise ≤ 760 px/s and ≤ √(4000/κ); brake = last 75 px (state `brake`), upright blend over 135 px; nose spring ω 10 ζ 0.8 + rate feed-forward; puffs every 0.03 s (cap 90, life 0.7 s; brake: fanned, 35 % sparks); trail point every 16 px; dock squash 0.16 (sq ω 16 ζ 0.35, sx = 1 − 0.6·sq), 6 bits; re-plan after a resize: from where it is, lift 0, its current speed, the remaining time (≥ 0.5 s) |
-| collect | hold 0.15 s, hop 20 px / 0.22 s, count 0.45 + 0.4 s steps + 0.3 s tail, badge 1.0 s (r 0.42·itemH, fade-in 6/s); flyer 0.55 s on a quadratic Bézier (control 70 px above the higher end) shrinking to × 0.36, next flight 0.1 s after it leaves; lantern pendulum ω 4.2 ζ 0.12 (sin θ restoring, breeze 0.004·wind·ω²), arrival kick 0.35 rad in the flyer's direction, pop spring ω 14 ζ 0.35 → 1 |
+| collect | hold 0.15 s, hop 0.45·itemH (`thingHopK`) / 0.22 s, count 0.45 + 0.4 s steps + 0.3 s tail, badge 1.0 s (r 0.42·itemH, fade-in 6/s); flyer 0.55 s on a quadratic Bézier (control 70 px above the higher end) shrinking to × 0.36, next flight 0.1 s after it leaves; lantern pendulum ω 4.2 ζ 0.12 (sin θ restoring, breeze 0.004·wind·ω²), arrival kick 0.35 rad in the flyer's direction, pop spring ω 14 ζ 0.35 → 1 |
 | finale / wipe | lead 0.2 s, 0.32 s per stop, lift 0.2 s, loop r 70–90 (0.11 × the sky's short side), loop speed ≤ 760, loop flight 1.6–2.8 s, fireworks 0.1 s after homeLand (40), roundDone 0.45 s later; cheer 0.4 s in roundDone; wipe 1.3 s, swap at 0.5, rise from 0.75 |
 | help | hint after 2 misses (ignores the cooldown) or 3 no-progress presses, assist after 4, hint 5 s, cooldown 5 s, hand cycle 1.6 s; idle 12 s × 1.5 up to 30 s (12, 30, 57, 87, 117 s; also under a finger resting still > 2 s), the 2nd idle hints; the same wrong isle < 1 s = squish (no miss), no-progress at most once per 0.9 s; poke: rocket bounce 10 px (g 1600) + Bobo `giggle`; lean ω 10 ζ 0.45 (wrong: 0.14 rad towards the isle for 0.6 s; in flight: −0.00012 × the sideways acceleration, ≤ 0.12 rad — inertia) |
 | surprises | rounds [1, 2] (one per chapter, never the warm-up), chapters 0–2 rotate toucan / gibbon (seeded start), chapter 3 (night) fireflies; 2–5 s after the ask, any phase but wipe / rise. toucan: flies in 1.2 s on an arc to the perch, perches 10 s, flies out 1.0 s; tap r 50 → a 0.35 s hop (14 px) + call 0.8 s. gibbon: a hang spot on the liana whose box (90 × 136 under the hand) keeps ≥ 20 px from every isle footprint of the round, 10 px from the garland / rocket / bubble; N = ⌈distance / 120⌉ swings of 0.5 s each hand over hand (body = a pendulum under the holding hand, arm 70 px, θ = −θ0·cos(πu), step = 2·arm·sin θ0); hangs 8 s (damped pendulum ω π/0.5, ζ 0.15), winds up 0.4 s and swings out; tap r 56 → a 360° flip in 0.6 s. fireflies: 12–16 at a sky spot ≥ hitR + 40 + 27 px from every isle hit centre (and clear of the rocket, garland, perch, bubble), drifting in 1 s, swarming 10 s (Lissajous ± 55 px, springs ω 3.2 ζ 0.8), out 1 s (up 160 px, fade); tap r 70 → they fly into a heart (springs ω 8) for 1.5 s, then scatter |
@@ -297,6 +299,8 @@ the real input API on 5 viewports, EN / VI alternating)
 - **Targets met**: a typical 4-year-old's chapter 88.7 s mean (target 60–100 s), session 6.2 min (p90 6.6; ≤ 8 min); every model's p90
   session ≤ 7.7 min. Many chapters end after 3 rounds by the 75 s rule (cut % 70–92 for typical) — the playtester may tune shortBudget /
   chapterTimeLimit.
+- (Measured with aim 0.45 s; fix round 2 set `aimTime` 1.3 s: + 0.85 s per flight — playtest_report.md R1: typical age 4 chapter 89.7 →
+  90.8 s, session 6.2 → 6.3 min, right → next tap 4.2 → 5.0 s.)
 - A typical age-4 round (25 s) = the first rise 1.4 s + listening + thinking (first right 6.4 s after the ask) + per flight: aim 0.45 s,
   flight 1.74 s, collect → next isles ≈ 1.5 s, the child's next look ≈ 3 s; + the finale 3.8 s + cheer 0.4 s + wipe to the next rise 1 s.
 - Surprises: ≈ 26–33 % of rounds; a typical child taps ≈ 75 % of them.

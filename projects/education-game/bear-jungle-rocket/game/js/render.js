@@ -5,7 +5,7 @@
  * → home badges → toucan / gibbon / fireflies → the flying thing → aim curve → puffs → rocket (flame → rocket_back → Bobo's ride
  * frame → rocket_front) → hint hand → front particles → fx (sparkles, numerals, stars flying to the HUD, confetti) → leaf wipe
  * → chapter banner.
- * Title: Bobo standing beside his bamboo rocket on the treehouse platform (bobo_title), a few isles hovering in the sky linked by
+ * Title: Bobo standing beside his bamboo rocket on the treehouse platform (bobo_stand beside the whole rocket), a few isles hovering in the sky linked by
  * a sparkly trail, two lit lanterns on the vine. Session done: Bobo dances on the platform under a garland of every lantern lit
  * this session, the rocket parked beside him, firefly bursts and confetti.
  * Every moving world value is interpolated with its `_p` twin and world.alpha. Logical coordinates (short side 720) × render
@@ -68,7 +68,11 @@
     const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(W * 0.5 - 600 * km), y: canopyY + ROWS.midDrop * kp - 300 * km };
     const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(W * (portrait ? 0.55 : 0.6) - 690 * kf), y: mid.y + ROWS.midFar * km - ROWS.farBase * kf };
     const sky = { y0: 0, y1: canopyY };
-    const hud = lay.hud || { x: W - ins.right - 160, y: 0, w: 160 + ins.right, h: ins.top + 96 };
+    // fix round 2 (visual P2-1): the MEASURED DOM HUD (world.hudKeep — 485 logical px wide on a phone) together with the logical
+    // keep box, so the moon / the noon sun never sit behind the star + dots pills
+    const hud0 = lay.hud || { x: W - ins.right - 160, y: 0, w: 160 + ins.right, h: ins.top + 96 };
+    const hk = lay.hudKeep && lay.hudKeep[0];
+    const hud = hk ? { x: Math.min(hud0.x, hk.x), y: 0, w: Math.max(hud0.x + hud0.w, hk.x + hk.w) - Math.min(hud0.x, hk.x), h: Math.max(hud0.y + hud0.h, hk.y + hk.h) } : hud0;
     const bub = lay.bubble || (portrait ? { x: ins.left + 24, y: ins.top + 110, w: W - ins.left - ins.right - 48, h: 124 } : { x: ins.left + 24, y: ins.top + 18, w: Math.min(700, W - ins.left - 224), h: 134 });
     const sx0 = portrait ? ins.left : (hm ? hm.x1 : ins.left + 272), sx1 = W - ins.right;
     const hill = far.y + (ROWS.farTop + 40) * kf;                 // ≈ the far dome line on screen
@@ -78,11 +82,14 @@
       const S = SUN[m], size = Math.round(S.size * (portrait ? 1.05 : 1));
       let x, y;
       if (S.place === 'low') { x = sx0 + S.fx * (sx1 - sx0); y = hill - S.fy * size; y = Math.max(y, play.y0 + size * 0.6); }
-      else if (portrait) { x = ins.left + Math.max(size * 0.7, S.fx * (hud.x - ins.left)); y = ins.top + Math.max(size * 0.55, (bub.y - ins.top) * 0.5); }
-      else {
+      else if (portrait) {
+        x = ins.left + Math.max(size * 0.7, S.fx * (hud.x - ins.left)); y = ins.top + Math.max(size * 0.55, (bub.y - ins.top) * 0.5);
+        // no room left of the HUD (or the body would touch it): the sky band under the bubble, on the left (the vine is on the right)
+        if (x + size * 0.5 + 12 > hud.x && y - size * 0.5 < hud.y + hud.h) { x = ins.left + 0.7 * size; y = bub.y + bub.h + 0.75 * size; }
+      } else {
         const gx0 = bub.x + bub.w + 12, gx1 = hud.x - 12;
         if (gx1 - gx0 >= size + 20) { x = gx0 + size / 2 + 10 + S.fx * (gx1 - gx0 - size - 20); y = ins.top + Math.max(size * 0.6, (play.y0 - ins.top) * 0.42); }
-        else { x = hud.x - size * 0.55 - (1 - S.fx) * 40; y = Math.max(hud.y + hud.h, bub.y + bub.h) + size * 0.46; }
+        else { x = hud.x - size * 0.55 - (1 - S.fx) * 40; y = Math.max(hud.y + hud.h, bub.y + bub.h) + size * 0.65; }
       }
       suns[m] = { x, y, size };
     }
@@ -257,7 +264,8 @@
       const ins = (L && L.ins) || { top: 0, left: 0, right: 0, bottom: 0 };
       const b = (L && L.bubble) || {}, hm = (L && L.home) || {};
       const key = [this.W, this.H, Math.round(ins.top), Math.round(ins.left), Math.round(ins.right), Math.round(ins.bottom), L && L.play ? Math.round(L.play.y0) : 0,
-        L ? Math.round(L.canopyY) : 0, Math.round(hm.x1 || 0), Math.round(hm.y0 || 0), Math.round(b.x || 0), Math.round(b.w || 0), Math.round(b.h || 0)].join(',');
+        L ? Math.round(L.canopyY) : 0, Math.round(hm.x1 || 0), Math.round(hm.y0 || 0), Math.round(b.x || 0), Math.round(b.w || 0), Math.round(b.h || 0),
+        JSON.stringify((L && L.hudKeep) || null)].join(',');
       if (this._envKey === key && this._env) return this._env;
       this._env = envLayout(this.W, this.H, ins, L);
       this._envKey = key;
@@ -359,7 +367,11 @@
         m._ry = ip(m, 'y', a); list.push(m);
       }
       list.sort(byY);
-      for (let i = 0; i < list.length; i++) this._isle(list[i], a, L);
+      // fix round 2 (visual P1-1): while the thing hops on the isle the rocket just docked on (collect: the hop, the coconut count,
+      // the home badge), it is drawn AFTER the rocket — never hidden behind Bobo
+      const onId = w.phase === 'collect' && w.rocket ? w.rocket.on : null;
+      let front = null;
+      for (let i = 0; i < list.length; i++) { const m = list[i]; if (onId != null && m.id === onId) { front = m; this._isle(m, a, L, 'body'); } else this._isle(m, a, L); }
       this._canopy(L, 0);
       // the garland vine + its lanterns
       P.drawVine(g, L.vine.x, L.vine.y0, L.vine.y1, { t, sway: this._amb.wind || 0 });
@@ -383,7 +395,7 @@
       if (f && f.thing) {
         const s = ip(f, 's', a) || 1, x = ip(f, 'x', a), y = ip(f, 'y', a), ih = L.itemH * s;
         g.save(); g.translate(x, y + 0.5 * ih); g.rotate(ip(f, 'rot', a) || 0);
-        P.drawThing(g, f.thing, ih, { shadow: false });
+        P.drawThing(g, f.thing, ih, { shadow: false, night: this._night });
         g.restore();
       }
       if (w.aimPts && w.aimAlpha > 0.01) P.drawAim(g, w.aimPts, { t, alpha: w.aimAlpha });
@@ -393,11 +405,12 @@
         else P.drawPuff(g, x, y, p.r, p.a, p.kind);
       }
       this._rocketW(w, a, L);
+      if (front) this._isle(front, a, L, 'thing');
       const hh = w.hintHand;
       if (hh && hh.alpha > 0.01) P.drawHintHand(g, ip(hh, 'x', a), ip(hh, 'y', a), hh.press || 0, hh.alpha, clamp(L.S * 0.6, 84, 110));
     }
-    /** an isle (top centre x, y with every motion in it) + its thing */
-    _isle(m, a, L) {
+    /** an isle (top centre x, y with every motion in it) + its thing; part 'body' | 'thing' draws only that half */
+    _isle(m, a, L, part) {
       const P = IA(), g = this.g;
       const al = clamp(ip(m, 'alpha', a), 0, 1);
       if (!(al > 0.01)) return;
@@ -405,14 +418,14 @@
       g.save(); g.translate(x, y);
       const rot = ip(m, 'rot', a) || 0; if (rot) g.rotate(rot);
       if (sc !== 1) g.scale(sc, sc);
-      P.drawIsle(g, L.S, { seed: m.seed, rise: clamp(ip(m, 'rise', a) == null ? 1 : ip(m, 'rise', a), 0, 1), dip: ip(m, 'dip', a) || 0, wob: ip(m, 'wob', a) || 0,
+      if (part !== 'thing') P.drawIsle(g, L.S, { seed: m.seed, rise: clamp(ip(m, 'rise', a) == null ? 1 : ip(m, 'rise', a), 0, 1), dip: ip(m, 'dip', a) || 0, wob: ip(m, 'wob', a) || 0,
         sway: m.sway || 0, gold: clamp(ip(m, 'gold', a) || 0, 0, 1), glow: Math.max(m.glow || 0, m.flash || 0), active: clamp(ip(m, 'active', a) || 0, 0, 1),
         night: this._night, stone: clamp(ip(m, 'stone', a) || 0, 0, 1), alpha: al, t: this.time });
       const tA = clamp(ip(m, 'thingA', a) || 0, 0, 1);
-      if (tA > 0.01 && m.thing) {
+      if (tA > 0.01 && m.thing && part !== 'body') {
         g.translate(0, -(ip(m, 'thingHop', a) || 0));
         const wig = ip(m, 'wig', a) || 0; if (wig) g.rotate(wig);
-        P.drawThing(g, m.thing, L.itemH * (ip(m, 'thingS', a) || 1), { glow: m.glow || 0, alpha: al * tA, count: m.count == null ? -1 : m.count });
+        P.drawThing(g, m.thing, L.itemH * (ip(m, 'thingS', a) || 1), { glow: m.glow || 0, alpha: al * tA, count: m.count == null ? -1 : m.count, night: this._night });
       }
       g.restore();
     }
@@ -444,12 +457,37 @@
         g.restore();
       }
       this._img('characters/rocket_back', 0, 0, 160, 280);
-      if (frame) {
+      if (frame === 'cone') this._noseCone(g);   // parked without Bobo (title): the cockpit is closed by a coconut nose cone
+      else if (frame) {
         g.save(); g.translate(R.seat[0], R.seat[1]); if (lean) g.rotate(lean); g.scale(R.boboScale || 0.868, R.boboScale || 0.868); g.translate(-B.waist[0], -B.waist[1]);
         this._img(frame, 0, 0, 200, 200);
         g.restore();
       }
       this._img('characters/rocket_front', 0, 0, 160, 280);
+      g.restore();
+    }
+    /** a coconut-shell nose cone with a porthole and a cream band, seated in the cockpit bowl (rocket units, 160 × 280, rim ≈ y 146):
+     *  the parked title rocket gets a pointed top so it reads as a ROCKET (visual P2-6 / P3-8). Coconut browns + cream, no answer colour. */
+    _noseCone(g) {
+      const cx = 80, yb = 156, yt = 12, hw = 47, ln = '#5A3A26';
+      const cone = () => { g.beginPath(); g.moveTo(cx - hw, yb); g.bezierCurveTo(cx - hw, yb - 62, cx - 24, yt + 34, cx, yt); g.bezierCurveTo(cx + 24, yt + 34, cx + hw, yb - 62, cx + hw, yb); g.closePath(); };
+      g.save();
+      const gr = g.createLinearGradient(cx - hw, 0, cx + hw, 0);
+      gr.addColorStop(0, '#B48562'); gr.addColorStop(0.45, '#9A6A48'); gr.addColorStop(1, '#7E543A');
+      cone(); g.fillStyle = gr; g.fill();
+      g.save(); cone(); g.clip();
+      g.fillStyle = '#F1E4C8'; g.fillRect(cx - hw - 2, 104, 2 * hw + 4, 13);                     // a cream band
+      g.strokeStyle = 'rgba(90,58,38,0.35)'; g.lineWidth = 2;                                      // coconut fibre lines
+      for (const dx of [-26, -9, 9, 26]) { g.beginPath(); g.moveTo(cx + dx * 0.25, yt + 20); g.quadraticCurveTo(cx + dx * 0.9, 80, cx + dx * 1.3, yb); g.stroke(); }
+      g.fillStyle = 'rgba(255,240,220,0.35)'; g.beginPath(); g.ellipse(cx - 20, 70, 7, 30, 0.25, 0, TAU); g.fill();   // highlight
+      g.restore();
+      cone(); g.strokeStyle = ln; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
+      // the porthole
+      g.fillStyle = '#F1E4C8'; g.beginPath(); g.arc(cx, 66, 17, 0, TAU); g.fill(); g.strokeStyle = ln; g.lineWidth = 3.2; g.stroke();
+      g.fillStyle = '#DDEFF2'; g.beginPath(); g.arc(cx, 66, 11, 0, TAU); g.fill(); g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(cx - 4, 62, 4, 2.4, -0.6, 0, TAU); g.fill();
+      // the tip
+      g.fillStyle = '#F1E4C8'; g.beginPath(); g.arc(cx, yt + 3, 5.5, 0, TAU); g.fill(); g.strokeStyle = ln; g.lineWidth = 2.6; g.stroke();
       g.restore();
     }
     /** the toucan perched on the treehouse (the art faces LEFT: mirrored when face = +1) */
@@ -591,11 +629,14 @@
       this._canopy(L, 0.3 + 0.2 * Math.sin(t * 2));
       P.drawVine(g, L.vine.x, L.vine.y0, L.vine.y1, { t, sway: this._amb.wind || 0 });
       TITLE_LANTERNS.forEach((th, j) => { const s = L.slots && L.slots[j]; if (!s) return; g.save(); g.translate(s.x, s.y); P.drawLantern(g, th, L.lanternW || 48, { swing: 0.06 * Math.sin(t * 1.4 + j), glow: 0.3 + 0.2 * Math.sin(t * 2 + j), night: this._night, t }); g.restore(); });
-      // Bobo waving, one paw on his rocket (bobo_title: the rocket stands on his left), feet on the platform
-      const st = STAND(), h = (L.rocketH || 150) * 1.55, k = h / 300, br = 0.012 * Math.sin(t * 2.4);
-      const fx = L.pad.x + 22, fy = L.platform ? L.platform.y : L.pad.y;
+      // fix round 2 (visual P2-6): the WHOLE bamboo rocket (rocket_back + an empty cockpit + rocket_front, nose up)
+      // parked on the pad, Bobo standing beside it (bobo_stand) — it reads as a rocket, not a pot on a post
+      const st = STAND(), rH = L.rocketH || 150, k = rH * 1.0 / 300, br = 0.012 * Math.sin(t * 2.4), fy = L.platform ? L.platform.y : L.pad.y;
+      const rk = 1.2, rx = L.pad.x - 0.17 * rH;
+      this._rocket(L, rx, fy + 2, 0.015 * Math.sin(t * 1.3), rk, rk * (1 + 0.006 * Math.sin(t * 3)), 0, 'cone', 0);
+      const fx = L.pad.x + 0.35 * rH;
       g.save(); g.translate(fx, fy + 2); g.rotate(Math.sin(t * 2) * 0.02); g.scale(1 / Math.sqrt(1 + br), 1 + br);
-      this._img(BJ.Assets.has('characters/bobo_title') ? 'characters/bobo_title' : 'characters/bobo_stand', -st.feet[0] * k, -st.feet[1] * k, 300 * k, 300 * k);
+      this._img('characters/bobo_stand', -st.feet[0] * k, -st.feet[1] * k, 300 * k, 300 * k);
       g.restore();
     }
 
@@ -765,8 +806,12 @@
         if ((p.layer || 'back') !== layer || !(p.alpha > 0.01)) continue;
         const nm = (p.sprite || p.type) === 'star' ? 'pstar' : (p.sprite || p.type);
         const tint = p.color && TINTABLE[nm] ? p.color : null;
-        if (tint) this._tinted(nm, tint, p.x, p.y, p.size, p.rot || 0, p.alpha);
-        else this._sprite(nm, p.x, p.y, p.size, p.rot || 0, p.alpha, null, p.flipX);
+        // morning mist: a flat, horizontally stretched wisp (× 0.55 high) — never a round "soap bubble" (visual P3-3)
+        const flat = nm === 'mist';
+        if (flat) { this.g.save(); this.g.translate(p.x, p.y); this.g.scale(1, 0.55); this.g.translate(-p.x, -p.y); }
+        if (tint) this._tinted(nm, tint, p.x, p.y, p.size, flat ? 0 : p.rot || 0, Math.min(p.alpha, flat ? 0.25 : 1));
+        else this._sprite(nm, p.x, p.y, p.size, flat ? 0 : p.rot || 0, Math.min(p.alpha, flat ? 0.25 : 1), null, p.flipX);
+        if (flat) this.g.restore();
       }
     }
     /* ---------- helpers ---------- */

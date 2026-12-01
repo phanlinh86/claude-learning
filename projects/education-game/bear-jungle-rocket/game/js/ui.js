@@ -49,7 +49,8 @@
       let sub = T(lang, 'ui.subtitle'); if (sub === 'ui.subtitle') sub = T(lang, 'ui.tagline'); $('tagline').textContent = sub === 'ui.tagline' ? '' : sub;
       document.title = title === 'ui.title' ? 'Bobo’s Jungle Rocket' : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
-      $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
+      // every aria-label follows the language (VoiceOver reads Vietnamese in VI — QA P3-2)
+      document.querySelectorAll('[data-i18n-aria]').forEach(el => { const v = T(lang, el.getAttribute('data-i18n-aria')); if (v && v !== el.getAttribute('data-i18n-aria')) el.setAttribute('aria-label', v); });
     },
     setTitleInfo(stars, age, lang) {
       $('titleStars').textContent = stars;

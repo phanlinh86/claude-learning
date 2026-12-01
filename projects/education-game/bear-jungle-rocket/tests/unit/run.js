@@ -175,7 +175,7 @@ test('layout: DESIGN §2 fields — home (treehouse), sky, canopy line, pad, pla
       assert.ok(Math.abs(L.home.y0 - (yb - Math.round(280 * (L.tall ? 1.15 : 1)))) < 1e-9 && L.home.x0 === 0 && L.home.x1 === L.W, tag + ' home band');
       assert.ok(Math.abs(L.pad.x - (ins.left + 170)) < 1e-9 && Math.abs(L.pad.y - (yb - 80)) < 1e-9, tag + ' pad');
       assert.ok(Math.abs(L.canopyY - (L.home.y0 + 30)) < 1e-9, tag + ' canopy line');
-      assert.ok(Math.abs(L.vine.x - (L.W - ins.right - 60)) < 1e-9 && Math.abs(L.vine.y0 - (L.home.y0 - 4 * 56 - 70)) < 1e-9, tag + ' vine');
+      assert.ok(Math.abs(L.vine.x - (L.W - ins.right - 60)) < 1e-9 && Math.abs(L.vine.y0 - (L.home.y0 - 4 * (L.phone ? 70 : 56) - 70)) < 1e-9, tag + ' vine');
       assert.ok(L.sky.x0 === ins.left && L.sky.x1 === L.W - ins.right && L.sky.y1 === L.canopyY, tag + ' sky above the home band');
     } else {
       const hw = L.home.x1 - ins.left, k = hw / 272;
@@ -188,9 +188,12 @@ test('layout: DESIGN §2 fields — home (treehouse), sky, canopy line, pad, pla
     assert.ok(L.play.y0 >= L.bubble.y + L.bubble.h + 10 - 1e-9 && L.sky.y0 === L.play.y0, tag + ' play below the bubble');
     assert.ok(L.platform.x1 - L.platform.x0 >= 160 && L.platform.x0 < L.pad.x && L.platform.x1 > L.pad.x && L.platform.y === L.pad.y, tag + ' platform under the pad');
     assert.strictEqual(L.slots.length, 4);
-    for (let j = 0; j < 4; j++) assert.ok(Math.abs(L.slots[j].y - (L.vine.y0 + 46 + 56 * j)) < 1e-9 && L.slots[j].x === L.vine.x, tag + ' slot ' + j);
+    // fix round 2 (visual P2-3): phones hang bigger lanterns (64 × 80 on a 70 px pitch), tablets 48 × 60 on 56
+    const lw = L.phone ? 64 : 48, lh = L.phone ? 80 : 60, pitch = L.phone ? 70 : 56;
+    assert.ok(L.lanternW === lw && L.lanternH === lh && L.slotPitch === pitch, tag + ' lantern size ' + L.lanternW + '×' + L.lanternH);
+    for (let j = 0; j < 4; j++) assert.ok(Math.abs(L.slots[j].y - (L.vine.y0 + 46 + pitch * j)) < 1e-9 && L.slots[j].x === L.vine.x, tag + ' slot ' + j);
     const vb = L.vineBox;
-    assert.ok(vb.x <= L.vine.x - 24 && vb.x + vb.w >= L.vine.x + 24 && vb.y <= L.vine.y0 && vb.y + vb.h >= L.slots[3].y + 60, tag + ' vineBox holds the 4 lanterns');
+    assert.ok(vb.x <= L.vine.x - lw / 2 && vb.x + vb.w >= L.vine.x + lw / 2 && vb.y <= L.vine.y0 && vb.y + vb.h >= L.slots[3].y + lh, tag + ' vineBox holds the 4 lanterns');
     assert.ok(vb.x >= 0 && vb.x + vb.w <= L.W && vb.y + vb.h <= L.H - ins.bottom, tag + ' lanterns on screen');
     for (const K of L.keep) assert.ok(!overlap(vb, K), tag + ' the garland clear of the ' + K.kind);
     // the rocket parked on the pad: inside the home, on screen, clear of the garland and the bubble
@@ -325,11 +328,57 @@ test('content: every topic × age 3..7 × 200 seeds × 4 rounds passes the self-
         prev = r; n++;
       }
     }
-    assert.ok(keys.size > (age === 3 || topic === 'size' || topic === 'count' ? 60 : 300), `${topic} age ${age}: variety (${keys.size} distinct sets)`);
+    // (age-3 count: a new distractor each flight (R6) leaves fewer combinations of 2..5 dots — ≈ 59 distinct sets)
+    assert.ok(keys.size > (age === 3 && topic === 'count' ? 50 : age === 3 || topic === 'size' || topic === 'count' ? 60 : 300), `${topic} age ${age}: variety (${keys.size} distinct sets)`);
     assert.ok(targetIdx.size >= 2, `${topic} age ${age}: target positions`);
     if (topic !== 'size' && topic !== 'oddeven') assert.ok(values.size >= 3, `${topic} age ${age}: asked values ${[...values]}`);
   }
   assert.ok(n >= 20000);
+});
+test('content: a new picture each flight — never the same pictures with the same target again (age-3 animals, warm-up colours, countSel; playtest R6)', () => {
+  const key = t => JSON.stringify([t.kind, t.color, t.text, t.obj, t.shape, t.animal, t.n, t.big, t.numeral]);
+  const bad = [];
+  for (const age of AGES) for (const topic of BJ.AGE_POOLS[age]) {
+    let same = 0, pairs = 0;
+    for (let c = 0; c < 150; c++) {
+      const rng = new BJ.RNG(9000 + c * 13 + age), used = [];
+      let prev = null;
+      for (let ri = 0; ri < 3; ri++) {
+        const r = C.makeRound(topic, { age, lang: c % 2 ? 'vi' : 'en', rng, roundIndex: ri, level: c % 4 ? 1 : 0, short: ri > 0, usedKeys: used, prevRule: prev && prev.rule });
+        used.push(r.key); prev = r;
+        for (let j = 1; j < r.launches.length; j++) {
+          pairs++;
+          const A = r.launches[j - 1], B = r.launches[j], set = row => row.map(q => key(q.thing)).sort().join('|'), tg = row => key(row.find(q => q.target).thing);
+          if (set(A) === set(B) && tg(A) === tg(B)) same++;
+        }
+      }
+    }
+    if (same) bad.push(`age ${age} ${topic}: ${same}/${pairs}`);
+  }
+  assert.deepStrictEqual(bad, [], 'flights repeating the previous flight: ' + bad.join(', '));
+  // age 3 animals: one distractor per flight, and each flight's distractor is a new animal
+  for (let c = 0; c < 100; c++) {
+    const r = C.makeRound('animals', { age: 3, lang: 'en', rng: new BJ.RNG(300 + c), roundIndex: 1, level: 1 });
+    const ds = r.launches.map(row => row.filter(q => !q.target).map(q => q.thing.animal).join());
+    assert.strictEqual(new Set(ds).size, ds.length, 'age 3 animals: a new distractor each flight ' + ds.join(' / '));
+  }
+});
+test('world: a soft press that just missed a surprise (≤ 70 px from its hit circle — a swinging gibbon) is never "no progress" (QA P3-4)', () => {
+  const w = mkWorld({ seed: 5 }); toPlay(w, 'colors', 1);
+  const L = w.layout, free = [];
+  for (let y = L.sky.y0 + 20; y < L.sky.y1 - 20; y += 24) for (let x = L.sky.x0 + 20; x < L.sky.x1 - 20; x += 24) {
+    const near = w.isles.some(m => m.state !== 'gone' && Math.hypot(x - m.x, y - (m.y - 0.35 * L.itemH)) < L.hitR + 140);
+    const rb = w.rocketBox(); if (!near && !(x > rb.x - 140 && x < rb.x + rb.w + 140 && y > rb.y - 140 && y < rb.y + rb.h + 140)) free.push({ x, y });
+  }
+  assert.ok(free.length > 2, 'free sky points');
+  const p = free[0];
+  w.gibbon = { state: 'hang', a: 1, bx: p.x + CFG.gibbonR + 40, by: p.y, x: p.x + CFG.gibbonR + 40, y: p.y, hx: p.x, spot: p.x, rot: 0, _prot: 0, flip: 0, _pflip: 0 };
+  const n0 = w._noProg;
+  assert.strictEqual(w.pointerDown(p.x, p.y), 'soft'); w.pointerUp(p.x, p.y);
+  assert.strictEqual(w._noProg, n0, 'a near-miss of the gibbon adds no no-progress press');
+  w.gibbon = null;
+  assert.strictEqual(w.pointerDown(p.x, p.y), 'soft'); w.pointerUp(p.x, p.y);
+  assert.strictEqual(w._noProg, n0 + 1, 'an empty-sky press still counts');
 });
 test('content: deterministic per seed; surprise toucan / gibbon / fireflies never in round 0; prompts', () => {
   for (const [age, topic] of POOL_TOPICS) for (const sp of ['toucan', 'gibbon', 'fireflies']) {
@@ -422,7 +471,7 @@ test('world: isle motion — rise from below the canopy with a small back-out ov
   const o = w.isles.find(q => q !== m && q.flight === 0);
   assert.ok(o.bobPh !== m.bobPh);
 });
-test('world: right → aim (0.45 s; the rocket turns towards its heading ≤ 0.25 rad, sputters, 16 aim points) → launch', () => {
+test('world: right → aim (1.3 s — the launch lands on "go!"; the rocket turns towards its heading ≤ 0.25 rad, sputters, 16 aim points) → launch', () => {
   for (const vp of SHAPES6) {
     const w = mkWorld({ seed: 5, vp });
     toPlay(w, 'colors', 1);
@@ -436,9 +485,9 @@ test('world: right → aim (0.45 s; the rocket turns towards its heading ≤ 0.2
     assert.strictEqual(w.aimPts.length, 16);
     const last = w.aimPts[15], lp = w.landPt(t);
     assert.ok(Math.hypot(last.x - lp.x, last.y - lp.y) < 1, vp.name + ' aim curve ends on the touchdown point');
-    assert.ok(Math.abs(Math.abs(lp.x - t.x) - 0.28 * w.layout.S) < 2 && Math.sign(lp.x - t.x) === Math.sign(w.rocket.x - t.x || 1), vp.name + ' touchdown beside the thing, on the side the rocket comes from');
+    assert.ok(Math.abs(Math.abs(lp.x - t.x) - 0.42 * w.layout.S) < 2 && Math.sign(lp.x - t.x) === Math.sign(w.rocket.x - t.x || 1), vp.name + ' touchdown beside the thing, on the side the rocket comes from');
     let launch = null, thr = 0;
-    const ev2 = run(w, () => !!launch, 1, e => { if (e.type === 'launch') launch = e; }, STEP);
+    const ev2 = run(w, () => !!launch, 2, e => { if (e.type === 'launch') launch = e; }, STEP);
     for (const e of ev2) if (e.type === 'launch') launch = e;
     assert.ok(launch && Math.abs(w.phaseTime) < 0.02 && w.phase === 'flight', vp.name + ' launch after the aim');
     void thr;
@@ -449,7 +498,8 @@ test('world: right → aim (0.45 s; the rocket turns towards its heading ≤ 0.2
   const w = mkWorld({ seed: 5 }); toPlay(w, 'colors', 1); tapIsle(w, w._target().id); w.drainEvents();
   const ths = [], pn = w.puffs.length; for (let i = 0; i < 50; i++) { w.update(STEP); ths.push(w.rocket.thrust); }
   assert.ok(Math.max(...ths) > 0.1 && Math.max(...ths) < 0.4, 'the engine sputters (thrust ≈ 0.2)');
-  assert.ok(w.puffs.length - pn >= 2, 'tiny puffs during the aim');
+  for (let i = 0; i < 100; i++) w.update(STEP);   // the aim lasts 1.3 s: its 3 puffs are spread over it
+  assert.ok(w.phase === 'aim' && w._aimPuffN >= 3 && pn >= 0, 'tiny puffs during the aim (' + w._aimPuffN + ')');
 });
 test('world: flight physics — a guided powered flight: straight lift-off ≥ 70 px, arcs ≥ 80 px above the chord (never into the bubble band), banks along the tangent, brakes upright; 1.2–2.4 s; cruise ≤ 760 px/s; dock ≤ 2 px — on every shape', () => {
   const durs = [], allRate = [], allBank = [];

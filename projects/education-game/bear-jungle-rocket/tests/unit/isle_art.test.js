@@ -185,11 +185,15 @@ for (const withP2D of [false, true]) {
       let gap = 1e9;
       for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) gap = Math.min(gap, Math.hypot(L.pts[i][0] - L.pts[j][0], L.pts[i][1] - L.pts[j][1]) - 2 * L.rs);
       ok(n === 1 || gap >= 0.6 * L.rs, tag + 'coconuts separate n=' + n + (numeral ? ' +N' : '') + ' gap ' + gap.toFixed(2));
-      if (!numeral) ok(L.pts.every(p => Math.hypot(p[0], p[1] + 59) + L.rs <= 35), tag + 'coconuts inside the disc n=' + n);
+      if (!numeral && n < 7) ok(L.pts.every(p => Math.hypot(p[0], p[1] + 59) + L.rs <= 35), tag + 'coconuts inside the disc n=' + n);
+      else if (!numeral) ok(L.pts.every(p => Math.abs(p[0]) + L.rs <= 55 && p[1] - L.rs >= -50 - 35 && p[1] + L.rs <= -50 + 27), tag + 'coconuts inside the board n=' + n);
       else ok(L.pts.every(p => Math.abs(p[0]) + L.rs <= 37 && p[1] - L.rs >= -60 && p[1] + L.rs <= -21), tag + 'coconuts inside the tablet n=' + n);
       // phone: itemH = 0.55·S, smallest S 140 → 77 logical (×0.77), × the bigger-sign factor for n ≥ 7; coconut ≥ 9 logical px
-      const big = n >= 7 ? (numeral ? 1.16 : 1.28) : 1;
+      const big = n >= 7 ? (numeral ? 1.16 : 1.45) : 1;
       ok(2 * L.rs * 0.77 * big >= (numeral && n > 8 ? 8 : 9), tag + 'coconuts readable n=' + n + (numeral ? ' +N' : '') + ' d ' + (2 * L.rs * 0.77 * big).toFixed(1));
+      // fix round 2 (visual P2-4): iPhone (scale 0.546, smallest phone itemH 0.55·160 = 88) — every coconut of a 7–8 countSel sign (the phone cap is 8)
+      // (the phone cap) ≥ 14 CSS px
+      if (!numeral && n >= 7 && n <= 8) ok(2 * L.rs * 0.88 * big * 0.546 >= 14 - 1e-9, tag + 'iPhone coconut ≥ 14 CSS px n=' + n + ' (' + (2 * L.rs * 0.88 * big * 0.546).toFixed(1) + ')');
       for (let i = 1; i < n; i++) ok(L.pts[i][1] > L.pts[i - 1][1] - 1e-6 || L.pts[i][0] > L.pts[i - 1][0], tag + 'reading order n=' + n);
     }
   }
@@ -228,7 +232,7 @@ for (const withP2D of [false, true]) {
   }
   const bx = A.isleBox(190);
   ok(bx.x0 < -90 && bx.x1 > 90 && bx.y1 >= 0.42 * 190 && bx.y1 <= 0.55 * 190 && bx.y0 < 0, tag + 'isleBox ' + JSON.stringify(bx));
-  ok(A.padRx(190) > 0.28 * 190 + 8 && A.padRy(190) > 15, tag + 'landPt ±0.28·S lies on the pad');
+  ok(A.padRx(190) > 0.42 * 190 + 4 && A.padRx(190) < 0.5 * 190 && A.padRy(190) > 15, tag + 'landPt ±0.42·S lies on the pad (inside the moss top)');
   ok(count(m => A.drawIsle(m.ctx, 190, { alpha: 0 })) === 0 && count(m => A.drawIsle(m.ctx, 0, {})) === 0, tag + 'alpha 0 / S 0 draws nothing');
 
   // trail / aim / vine / platform / puffs / fireflies

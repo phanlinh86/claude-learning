@@ -212,6 +212,25 @@ class Spammer extends Kid {
     this.f.gesture(x, y, x + r.float(-8, 8), y + r.float(-8, 8), r.float(0.02, 0.06), 0);
   }
 }
+/** "Taps Bobo a lot": a typical child who also presses Bobo's rocket ≈ every 2.5 s in ANY phase (during flights, the finale …)
+ *  and, when deciding, pokes Bobo instead of answering with p = 0.3. */
+class BoboFan extends Kid {
+  step(dt) {
+    const w = this.w, r = this.r;
+    if (w.state === 'round' && !this.f.busy && !this.pending && r.chance(dt / 2.5)) { const b = w.boboHit(); if (b) { this.stats.pokes++; this.tap(b.cx, b.cy); return; } }
+    super.step(dt);
+  }
+}
+/** Idle child: a typical child who, once per chapter (a random round), stops right after the question for 40 s (looks away,
+ *  goes to get a toy), then comes back and plays on. */
+class Idle40 extends Kid {
+  onEvent(e) {
+    super.onEvent(e);
+    if (e.type === 'level') this.idleRound = this.r.int(0, 2);
+    if (e.type === 'ask' && this.w.round === this.idleRound && !this.gone) { this.gone = true; this.t = 40 + this.t; this.stats.idle40 = (this.stats.idle40 || 0) + 1; }
+    if (e.type === 'levelDone') this.gone = false;
+  }
+}
 /** Never touches the screen: a round waits for the child (no fail state, no auto-play in play); idle nudges + hints keep coming. */
 class Absent { constructor(w) { this.w = w; this.stats = {}; } step() {} onEvent() {} }
 class BotModel {
@@ -228,6 +247,8 @@ function makeModel(name, w, age, seed) {
   if (name === 'tapper') return new Tapper(w, typicalProfile(age), seed);
   if (name === 'spammer') return new Spammer(w, typicalProfile(age), seed);
   if (name === 'absent') return new Absent(w);
+  if (name === 'boboFan') return new BoboFan(w, Object.assign(typicalProfile(age), { pPoke: 0.3 }), seed);
+  if (name === 'idle40') return new Idle40(w, typicalProfile(age), seed);
   if (/^botT/.test(name)) return new BotModel(w, name.length > 4 && isFinite(+name.slice(4)) ? +name.slice(4) : 0.8, seed, 'toddler');
   if (/^bot/.test(name)) return new BotModel(w, name.length > 3 && isFinite(+name.slice(3)) ? +name.slice(3) : 0.8, seed, 'quick');
   throw new Error('unknown model ' + name);

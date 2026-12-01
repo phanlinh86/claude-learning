@@ -32,9 +32,11 @@
     padXLand: 150, padUpLand: 70, padXPort: 170, padUpPort: 80, platformHalf: 90,
     canopyUpLand: 70, canopyDownPort: 30,
     vineXLand: 44, vineTopLand: 6, vineXPort: 60, vineAbovePort: 70, slotTop: 46, slotPitch: 56, lanternW: 48, lanternH: 60, slots: 4, vineKeepPad: 12,
+    // phones (fix round 2, visual P2-3): bigger lanterns (64 × 80 logical ≈ 35 × 44 CSS px on an iPhone) on a 70 px pitch
+    lanternWPhone: 64, lanternHPhone: 80, slotPitchPhone: 70,
     rocketH: 150, rocketHPhone: 165, boboScale: 0.8,
     sBase: { 3: 190, 4: 190, 5: 176, 6: 160, 7: 160 }, sMin: 140, sStep: 6, phonePortSK: 1.15,
-    itemK: 0.55, isleTopK: 0.34, isleUnderK: 0.45, stoneScale: 0.5, landSideK: 0.28,
+    itemK: 0.55, isleTopK: 0.34, isleUnderK: 0.45, stoneScale: 0.5, landSideK: 0.42,   // fix round 2 (visual P1): 0.28 → 0.42 — the rocket docks on the pad's rim, clear of the thing
     hitK: 0.6, hitInner: 0.85, hitPad: 14, hitPhone: 92, hitLift: 0.35,
     // isle homes: strict rules (relax level 0) and two fallbacks (only when a squeezed screen cannot hold them; MECHANICS §3)
     relax: [{ keep: 40, edge: 40, canopy: 24, vine: 40, obst: 30, gap: 20, len: true },
@@ -50,7 +52,7 @@
     goldTime: 0.4, glideTime: 0.3, activeRate: 6, sinkTime: 0.6, sinkDrop: 180, stoneTime: 0.4, flashDecay: 2.5,
 
     // ---- aim + flight (a guided powered flight on a planned path; px, s)
-    aimTime: 0.45, aimK: 0.25, aimMax: 0.25, aimOmega: 14, aimZeta: 0.6, aimPtsN: 16, aimFade: 0.3, aimPuffs: 3,
+    aimTime: 1.3, aimK: 0.25, aimMax: 0.25, aimOmega: 14, aimZeta: 0.6, aimPtsN: 16, aimFade: 0.3, aimPuffs: 5,
     liftPad: 80, liftStone: 55, arcMin: 80, arcTop: 36, canopyClear: 20, hoverBase: 40, hoverK: 0.08, hoverMin: 64, hoverMax: 100, approachK: 0.8, liftShortK: 0.25, liftMin: 30, arcShortK: 0.35, hookMin: 50, aLatMax: 4000, hopMin: 90, aimDesc: 0.5,
     flightV: 620, flightT0: 0.45, flightMin: 1.2, flightMax: 2.4, vMax: 760, easeIn: 0.3, easeOut: 0.6,
     brakeLen: 75, brakeBlend: 1.8, rotOmega: 10, rotZeta: 0.8, flightSafety: 1.0, replanMin: 0.5,
@@ -58,7 +60,7 @@
     dockSq: 0.16, sqOmega: 16, sqZeta: 0.35, sxK: 0.6, parkOmega: 12, parkZeta: 0.5, dockBits: 6, pokeBounce: 10, bounceG: 1600,
 
     // ---- collect
-    landHold: 0.15, thingHopH: 20, thingHopTime: 0.22, flyTime: 0.55, flyApex: 70, flyScale: 0.36, flyNext: 0.1,
+    landHold: 0.15, thingHopK: 0.45, thingHopTime: 0.22, flyTime: 0.55, flyApex: 70, flyScale: 0.36, flyNext: 0.1,
     countDelay: 0.45, countStep: 0.4, countTail: 0.3, badgeHold: 1.0, badgeRate: 6, badgeK: 0.42, collectSafety: 6,
     lanternOmega: 4.2, lanternZeta: 0.12, lanternKick: 0.35, lanternWind: 0.004, lanternPopOmega: 14, lanternPopZeta: 0.35,
 
@@ -73,7 +75,7 @@
     leanOmega: 10, leanZeta: 0.45, leanWrong: 0.14, leanHold: 0.6, leanAccK: 0.00012, leanAccMax: 0.12,
 
     // ---- surprises: one round per chapter (round 1 or 2, never the warm-up); chapters 0–2 rotate toucan / gibbon, night = fireflies
-    surpriseRounds: [1, 2], surpriseTypes: ['toucan', 'gibbon'], nightSurprise: 'fireflies', nightLevel: 3, surpriseAt: [2, 5],
+    surpriseNear: 70, surpriseRounds: [1, 2], surpriseTypes: ['toucan', 'gibbon'], nightSurprise: 'fireflies', nightLevel: 3, surpriseAt: [2, 5],
     toucanIn: 1.2, toucanStay: 10, toucanOut: 1.0, toucanR: 50, toucanH: 70, toucanW: 90, toucanCall: 0.8, toucanHop: 0.35, toucanHopH: 14,
     gibbonSwing: 0.5, gibbonArm: 70, gibbonStepMax: 120, gibbonStay: 8, gibbonR: 56, gibbonH: 110, gibbonW: 90, gibbonFlip: 0.6, gibbonGap: 20,
     fireflyN: [12, 16], fireflyStay: 10, fireflyR: 70, fireflySpread: 55, fireflyHeart: 1.5, fireflyIn: 1.0, fireflyOut: 1.0, fireflyGap: 40,
@@ -318,7 +320,9 @@
    */
   function planLoop(from, L, cfg) {
     var pad = L.pad, sky = L.sky, r = clamp(Math.round(0.11 * Math.min(sky.x1 - sky.x0, sky.y1 - sky.y0)), cfg.loopR[0], cfg.loopR[1]);
-    var cx = clamp(lerp(from.x, pad.x, 0.5), sky.x0 + r + 30, sky.x1 - r - 30);
+    // fix round 2 (visual P3-6): the rocket's body reaches ≈ 0.6·rocketH beyond the circle — keep all of it on screen
+    var mx = r + Math.max(30, 0.6 * (L.rocketH || 150)), lo = Math.max(sky.x0, L.ins.left) + mx, hi = Math.min(sky.x1, L.W - L.ins.right) - mx;
+    var cx = lo <= hi ? clamp(lerp(from.x, pad.x, 0.5), lo, hi) : (sky.x0 + sky.x1) / 2;
     var cy = clamp(Math.min(from.y, pad.y) - 130 - r, L.play.y0 + cfg.arcTop + 10 + r, L.canopyY - 60 - r);
     var C = { x: cx, y: cy }, d = pad.x >= cx ? 1 : -1, E = { x: cx, y: cy + r };
     var rot0 = isFinite(from.rot) ? from.rot : 0, nx = Math.sin(rot0), ny = -Math.cos(rot0);
@@ -421,6 +425,7 @@
   /** Home (treehouse), sky, canopy line, pad, platform, garland vine + slots for a home width (landscape) and isle width S. */
   function homeGeometry(L, cfg, S, homeW) {
     var W = L.W, H = L.H, ins = L.ins, P = L.play, yb = H - ins.bottom, j;
+    var lw = L.phone ? cfg.lanternWPhone : cfg.lanternW, lh = L.phone ? cfg.lanternHPhone : cfg.lanternH, pitch = L.phone ? cfg.slotPitchPhone : cfg.slotPitch;
     L.S = S; L.itemH = cfg.itemK * S;
     L.hitR = hitRAt(L, cfg); L.hitLift = cfg.hitLift; L.badgeR = cfg.badgeK * L.itemH;
     if (!L.portrait) {
@@ -438,15 +443,15 @@
       L.canopyY = L.home.y0 + cfg.canopyDownPort;
       L.pad = { x: ins.left + cfg.padXPort, y: yb - cfg.padUpPort };
       L.sky = { x0: ins.left, x1: W - ins.right, y0: P.y0, y1: L.canopyY };
-      L.vine = { x: W - ins.right - cfg.vineXPort, y0: L.home.y0 - cfg.slots * cfg.slotPitch - cfg.vineAbovePort, y1: 0 };
+      L.vine = { x: W - ins.right - cfg.vineXPort, y0: L.home.y0 - cfg.slots * pitch - cfg.vineAbovePort, y1: 0 };
     }
     L.platform = { x0: L.pad.x - cfg.platformHalf, x1: L.pad.x + cfg.platformHalf, y: L.pad.y };
-    L.lanternW = cfg.lanternW; L.lanternH = cfg.lanternH; L.slotPitch = cfg.slotPitch;
+    L.lanternW = lw; L.lanternH = lh; L.slotPitch = pitch;
     L.slots = [];
-    for (j = 0; j < cfg.slots; j++) L.slots.push({ x: L.vine.x, y: L.vine.y0 + cfg.slotTop + j * cfg.slotPitch });
+    for (j = 0; j < cfg.slots; j++) L.slots.push({ x: L.vine.x, y: L.vine.y0 + cfg.slotTop + j * pitch });
     L.vine.y1 = L.slots[cfg.slots - 1].y + 4;
-    var vp = cfg.vineKeepPad, vb = L.slots[cfg.slots - 1].y + cfg.lanternH;
-    L.vineBox = { x: L.vine.x - cfg.lanternW / 2 - vp, y: L.vine.y0 - vp, w: cfg.lanternW + 2 * vp, h: vb - L.vine.y0 + 2 * vp };
+    var vp = cfg.vineKeepPad, vb = L.slots[cfg.slots - 1].y + lh;
+    L.vineBox = { x: L.vine.x - lw / 2 - vp, y: L.vine.y0 - vp, w: lw + 2 * vp, h: vb - L.vine.y0 + 2 * vp };
     rocketMetrics(L, cfg);
     L.padBox = rocketBoxAt(L, L.pad.x, L.pad.y, 0, 0);
     L.platformBox = { x: L.platform.x0, y: L.platform.y - 8, w: L.platform.x1 - L.platform.x0, h: 24 };
@@ -935,7 +940,7 @@
     var sp = this.round === this._surpriseRound && this.round > 0 ? this._surpriseType() : null;
     var el = this.time - this.levelStartTime, sb = cfg.shortBudget, short = !!(sb && this.round > 0 && el > sb[Math.min(this.round, sb.length - 1)]);
     var cur = BJ.Content.makeRound(this.topic, { age: this.age, lang: this.lang, rng: rr, roundIndex: this.round, surprise: sp, short: short, level: this.level,
-      usedKeys: this._usedKeys, prevRule: this._prevRule, maxK: cfg.slots, maxDots: this.layout && this.layout.phone ? 10 : 0 });
+      usedKeys: this._usedKeys, prevRule: this._prevRule, maxK: cfg.slots, maxDots: this.layout && this.layout.phone ? 8 : 0 });   // fix round 2 (visual P2-4): phones ≤ 8 coconuts
     this._usedKeys.push(cur.key);
     this._clearRound();
     this.cur = cur; this.surprise = cur.surprise;
@@ -1046,9 +1051,20 @@
     this._emit(e);
   };
   P._soft = function (x, y, play) {
-    this._emit({ type: 'soft', x: x, y: y });
-    if (play) this._noProgress(false);
+    var near = this._nearSurprise(x, y);
+    this._emit(near ? { type: 'soft', x: x, y: y, near: near } : { type: 'soft', x: x, y: y });
+    // fix round 2 (QA P3-4): a press that just missed a swinging gibbon / the toucan / the fireflies is a surprise tap, never
+    // "no progress" (it must not add up toward the auto-hint / assist)
+    if (play && !near) this._noProgress(false);
     return 'soft';
+  };
+  /** the surprise within surpriseNear (70) px of its hit circle at (x, y), else null */
+  P._nearSurprise = function (x, y) {
+    var c = this.cfg, d = c.surpriseNear, p;
+    if (this.gibbon && this.gibbon.state !== 'out') { p = this._gibbonPt(); if (hyp(x - p.x, y - p.y) <= c.gibbonR + d) return 'gibbon'; }
+    if (this.toucan && this.toucan.state !== 'out') { p = this._toucanPt(); if (hyp(x - p.x, y - p.y) <= c.toucanR + d) return 'toucan'; }
+    if (this.fireflies && this.fireflies.state !== 'out' && hyp(x - this.fireflies.x, y - this.fireflies.y) <= c.fireflyR + d) return 'fireflies';
+    return null;
   };
   P.pointerMove = function (x, y) {
     var g = this._g;
@@ -1312,7 +1328,7 @@
     if (m) switch (C.step) {
       case 'hold': if (C.tT >= cfg.landHold) { C.step = 'hop'; C.tT = 0; } break;
       case 'hop':
-        m._tExtra = cfg.thingHopH * easeOut(C.tT / cfg.thingHopTime); m.thingS = 1 + 0.12 * easeOut(C.tT / cfg.thingHopTime);
+        m._tExtra = cfg.thingHopK * L.itemH * easeOut(C.tT / cfg.thingHopTime); m.thingS = 1 + 0.12 * easeOut(C.tT / cfg.thingHopTime);
         if (C.tT >= cfg.thingHopTime) {
           C.tT = 0;
           if (mode === 'countSel' && m.thing.kind === 'dots') { C.step = 'count'; m.count = 0; }
@@ -1697,7 +1713,8 @@
       if (!ok || boxGap(box, L.vineBox) < 10 || boxGap(box, rb) < 10) continue;
       for (var i = 0; i < A.length && ok; i++) { var gp = boxGap(box, A[i].foot); if (gp < cfg.gibbonGap) ok = false; md = Math.min(md, gp); }
       if (!ok) continue;
-      var sc = Math.min(md, 240) + c.float(0, 40);
+      // fix round 2 (visual P3-7): in landscape prefer the sky half of the liana — over the treehouse crown the gibbon reads as tree
+      var sc = Math.min(md, 240) + c.float(0, 40) + (!L.portrait && L.home && box.x >= L.home.x1 + 10 ? 160 : 0);
       if (sc > bs) { bs = sc; best = x; }
     }
     return best;

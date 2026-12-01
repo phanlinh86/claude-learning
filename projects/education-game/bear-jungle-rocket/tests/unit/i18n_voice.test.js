@@ -1207,7 +1207,7 @@ asyncTests.push((async function () {
 
   // ---- the lift-off policy (VOICE §2.1): one short line, never cut, waits behind the name line, cuts flavour lines
   { const P = fakeSynthEnv(); const VP = P.V; VP.init({ lang: 'en' }); VP.unlock(); await wait(100);
-    eq(VP.LIFTOFF_RATE, 1.05, 'LIFTOFF_RATE 1.05'); eq(VP.LIFTOFF_STALE_MS, 1600, 'LIFTOFF_STALE_MS 1.6 s');
+    eq(VP.LIFTOFF_RATE, 1.05, 'LIFTOFF_RATE 1.05'); eq(VP.LIFTOFF_STALE_MS, 1000, 'LIFTOFF_STALE_MS 1.0 s (playtest R3)');
     // the short name line is never cut by the lift-off — the countdown waits for it
     VP.say('A red kite!', { tag: 'right' }); await wait(20);
     const l0 = VP.sayLiftoff();
@@ -1239,6 +1239,19 @@ asyncTests.push((async function () {
       eq(P.texts().slice(-1)[0], 'protected ' + tag, `lift-off never cuts a ${tag} line`);
       P.end(); await wait(30); eq(P.texts().slice(-1)[0], 'Three, two, one, go!', `then the countdown after ${tag}`); P.end(); await lx;
     }
+    // fix round 2 (playtest R2): at `aim` the child has answered — main passes cut ['prompt', 'wrong', 'hint']: the answered
+    // question (or a moot wrong line) is cut and the countdown speaks now; a count line is still never cut
+    for (const tag of ['prompt', 'wrong', 'hint']) {
+      const q = VP.say('answered ' + tag, { tag, priority: true, prompt: tag === 'prompt' }); await wait(20);
+      const lx = VP.sayLiftoff({ cut: ['prompt', 'wrong', 'hint'] }); await wait(150);
+      eq(P.texts().slice(-1)[0], 'Three, two, one, go!', `sayLiftoff({cut}) cuts the ${tag} line and speaks now`);
+      eq((await q).reason, 'interrupted', `the ${tag} line was cut`);
+      P.end(); await lx; await wait(30);
+    }
+    { VP.say('one, two, three! three coconuts!', { tag: 'count', priority: true }); await wait(20);
+      const lx = VP.sayLiftoff({ cut: ['prompt', 'wrong', 'hint'] }); await wait(120);
+      eq(P.texts().slice(-1)[0], 'one, two, three! three coconuts!', 'sayLiftoff({cut}) never cuts a count line');
+      P.end(); await wait(30); P.end(); await lx; await wait(30); }
     // a waiting prompt stays first; lift-off goes before normal lines
     VP.say('busy', { tag: 'wrong', priority: true }); await wait(20);
     const pq = VP.say('Next: red!', { prompt: true, tag: 'prompt' }), nq = VP.say('later', { tag: 'surprise' });
@@ -1249,12 +1262,12 @@ asyncTests.push((async function () {
     eq((await lq).reason, 'replaced', 'a newer lift-off replaces a waiting one');
     eq(VP.queuedTags().filter(t => t === 'liftoff').length, 1, 'one lift-off line waiting');
     VP.stop(); await pq; await nq; await lq2;
-    // stale: could not start within 1.6 s → dropped
+    // stale: could not start within 1.0 s → dropped
     VP.say('long protected line', { tag: 'wrong', priority: true }); await wait(20);
     const st = VP.sayLiftoff();
-    const realNow2 = Date.now, t1 = realNow2(); Date.now = () => t1 + 2000;
+    const realNow2 = Date.now, t1 = realNow2(); Date.now = () => t1 + 1200;
     P.end(); await wait(30); Date.now = realNow2;
-    eq((await st).reason, 'stale', 'a lift-off that could not start within 1.6 s is dropped (the rocket is flying)');
+    eq((await st).reason, 'stale', 'a lift-off that could not start within 1.0 s is dropped (the rocket is about to go)');
     // stop() still ends it (pause / mute)
     const ls = VP.sayLiftoff(); await wait(20); VP.stop();
     ok(['stopped', 'interrupted'].includes((await ls).reason), 'stop() ends a lift-off line');

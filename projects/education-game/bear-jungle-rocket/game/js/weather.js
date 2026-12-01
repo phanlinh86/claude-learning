@@ -38,7 +38,7 @@
       amb: { light: 1, sunX: 0.2, sunY: 0.36, sunA: 1, moonX: 0.78, moonY: 0.16, moonA: 0, stars: 0, night: 0, mist: 0.7, rays: 0.25, dark: 0, clouds: 3, cloudA: 0.85 },
       emitters: [{ kind: 'mote', sprite: 'mote', layer: 'back', count: 10, size: [7, 12], alpha: [0.35, 0.65], color: '#FFF6D8' },
         { kind: 'glint', sprite: 'sparkle', layer: 'back', count: 5, size: [8, 14], alpha: [0.5, 0.8], color: '#FFF6E0' },   // dew glints
-        { kind: 'mist', sprite: 'dot', layer: 'back', count: 5, size: [90, 160], alpha: [0.10, 0.18], color: '#FFFFFF' },   // mist wisps
+        { kind: 'mist', sprite: 'mist', layer: 'back', count: 5, size: [120, 200], alpha: [0.10, 0.18], color: '#FFFFFF' },   // mist wisps (fix round 2: flat soft wisps, not round discs)
         { kind: 'butterfly', sprite: 'butterfly', layer: 'back', count: 2, size: [18, 24], alpha: [0.85, 1] }] },
     { name: 'noon', top: '#6FBDE8', bottom: '#CDEBF5', tint: null,
       amb: { light: 1, sunX: 0.75, sunY: 0.14, sunA: 1, moonX: 0.78, moonY: 0.16, moonA: 0, stars: 0, night: 0, mist: 0.1, rays: 1, dark: 0, clouds: 3, cloudA: 0.92 },
@@ -86,7 +86,7 @@
     this.setWeather(opts.weather || 0, { instant: true });
   }
   Weather.MOODS = MOODS; Weather.NAMES = NAMES; Weather.CAP = HARD_CAP; Weather.AMBIENT_CAP = AMBIENT_CAP; Weather.FADE_TIME = FADE_TIME;
-  Weather.SPRITES = ['mote', 'sparkle', 'star', 'leaf', 'petal', 'butterfly', 'confetti_a', 'confetti_b', 'dot', 'firefly'];
+  Weather.SPRITES = ['mote', 'sparkle', 'star', 'leaf', 'petal', 'butterfly', 'confetti_a', 'confetti_b', 'dot', 'firefly', 'mist'];
   Weather.CLOUDS = ['cloud_a', 'cloud_b'];
   Weather.SWEEP_CAP = SWEEP_CAP;
   Weather.SKY = MOODS.map(function (m) { return [m.top, m.bottom]; });

@@ -399,6 +399,8 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 /* ---------- fix round 1 ---------- */
 /* the rocket under the speech bubble (a high flight): the bubble steps back (visual QA P1-1) */
 .bubble.under { opacity: .3; }
+/* the rocket parked / docked under it (a high stone): a light step back, the question stays readable (fix round 2) */
+.bubble.under-soft { opacity: .72; }
 /* VI title tagline: no orphan "nhé!" (visual QA P3-8) */
 .tagline { text-wrap: balance; }
 /* Talk cards: one size per device whether or not a picture is shown (visual QA P3-7) */

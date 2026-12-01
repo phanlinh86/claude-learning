@@ -80,7 +80,11 @@ function envLayout(W, H, ins, layout) {
   const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(W * 0.5 - 600 * km), y: canopyY + ROWS.midDrop * kp - 300 * km };
   const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(W * (portrait ? 0.55 : 0.6) - 690 * kf), y: mid.y + ROWS.midFar * km - ROWS.farBase * kf };
   const sky = { y0: 0, y1: canopyY };
-  const hud = lay.hud || { x: W - ins.right - 160, y: 0, w: 160 + ins.right, h: ins.top + 96 };
+  // fix round 2 (visual P2-1): the MEASURED DOM HUD (world.hudKeep — 485 logical px wide on a phone) together with the logical
+  // keep box, so the moon / the noon sun never sit behind the star + dots pills
+  const hud0 = lay.hud || { x: W - ins.right - 160, y: 0, w: 160 + ins.right, h: ins.top + 96 };
+  const hk = lay.hudKeep && lay.hudKeep[0];
+  const hud = hk ? { x: Math.min(hud0.x, hk.x), y: 0, w: Math.max(hud0.x + hud0.w, hk.x + hk.w) - Math.min(hud0.x, hk.x), h: Math.max(hud0.y + hud0.h, hk.y + hk.h) } : hud0;
   const bub = lay.bubble || (portrait ? { x: ins.left + 24, y: ins.top + 110, w: W - ins.left - ins.right - 48, h: 124 } : { x: ins.left + 24, y: ins.top + 18, w: Math.min(700, W - ins.left - 224), h: 134 });
   const sx0 = portrait ? ins.left : (hm ? hm.x1 : ins.left + 272), sx1 = W - ins.right;
   const hill = far.y + (ROWS.farTop + 40) * kf;                 // ≈ the far dome line on screen
@@ -90,11 +94,14 @@ function envLayout(W, H, ins, layout) {
     const S = SUN[m], size = Math.round(S.size * (portrait ? 1.05 : 1));
     let x, y;
     if (S.place === 'low') { x = sx0 + S.fx * (sx1 - sx0); y = hill - S.fy * size; y = Math.max(y, play.y0 + size * 0.6); }
-    else if (portrait) { x = ins.left + Math.max(size * 0.7, S.fx * (hud.x - ins.left)); y = ins.top + Math.max(size * 0.55, (bub.y - ins.top) * 0.5); }
-    else {
+    else if (portrait) {
+      x = ins.left + Math.max(size * 0.7, S.fx * (hud.x - ins.left)); y = ins.top + Math.max(size * 0.55, (bub.y - ins.top) * 0.5);
+      // no room left of the HUD (or the body would touch it): the sky band under the bubble, on the left (the vine is on the right)
+      if (x + size * 0.5 + 12 > hud.x && y - size * 0.5 < hud.y + hud.h) { x = ins.left + 0.7 * size; y = bub.y + bub.h + 0.75 * size; }
+    } else {
       const gx0 = bub.x + bub.w + 12, gx1 = hud.x - 12;
       if (gx1 - gx0 >= size + 20) { x = gx0 + size / 2 + 10 + S.fx * (gx1 - gx0 - size - 20); y = ins.top + Math.max(size * 0.6, (play.y0 - ins.top) * 0.42); }
-      else { x = hud.x - size * 0.55 - (1 - S.fx) * 40; y = Math.max(hud.y + hud.h, bub.y + bub.h) + size * 0.46; }
+      else { x = hud.x - size * 0.55 - (1 - S.fx) * 40; y = Math.max(hud.y + hud.h, bub.y + bub.h) + size * 0.65; }
     }
     suns[m] = { x, y, size };
   }

@@ -7,7 +7,7 @@
  *       noCut: true → once handed to the synthesizer this line is never cancelled by another line's `interrupt` (only stop() / mute /
  *       page hidden end it); the interrupting line waits right behind it instead.
  *   BJ.Voice.sayKey(key, params, opts) → Promise (promise.text = the display text, for the speech bubble)
- *   BJ.Voice.sayLiftoff({ lang, rng, text }) → Promise (promise.text)   the countdown "Three, two, one, go!" (policy below)
+ *   BJ.Voice.sayLiftoff({ lang, rng, text, cut }) → Promise (promise.text)   the countdown "Three, two, one, go!" (policy below)
  *   BJ.Voice.onStart = fn(text)  BJ.Voice.onEnd = fn(text)   (Bobo's talk frames, music ducking; text = display text)
  *   BJ.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
  *   BJ.Voice.log  — every line Bobo said (also when muted / at test speed): { t, lang, text }; mirrored to BJ.debug.voiceLog
@@ -26,15 +26,18 @@
  *   BJ.Voice.match(transcripts[], choices[], lang?) → id|null   (pure; unit-tested)
  *   BJ.Voice.matchDetail(…) → { id, transcript, score } | null
  *
- * LIFT-OFF POLICY (sayLiftoff, docs/VOICE.md §2.1) — the world's `aim` event (0.45 s before the rocket leaves):
+ * LIFT-OFF POLICY (sayLiftoff, docs/VOICE.md §2.1) — the world's `aim` event (1.3 s before the rocket leaves; the name line
+ * "A red kite!" comes later, at the dock):
  *   1. ONE short line ("Three, two, one, go!" / "Ba, hai, một, bay!"), priority, tag 'liftoff', rate LIFTOFF_RATE (1.05,
  *      a little brisker so it fits the take-off), Bobo's pitch, noCut (never cut once started);
  *   2. it cuts a current line whose tag is in LIFTOFF_CUTS (idle / hint / poke / tap / flavour / rise / dock / wipe /
  *      surprise / untagged) — those are moot once the rocket goes; it never cuts 'prompt', 'wrong', 'count', 'right' (the
  *      short name line "A red kite!" is the flight's learning moment) or another 'liftoff': then it waits at the FRONT of
- *      the queue (after a waiting prompt);
+ *      the queue (after a waiting prompt); opts.cut = extra tags it may cut too (main passes ['prompt', 'wrong', 'hint']: at
+ *      `aim` the child has just answered the question — playtest R2);
  *   3. at most one lift-off line waits: a newer one replaces a waiting older one;
- *   4. a lift-off line that could not start within LIFTOFF_STALE_MS (1.6 s) is dropped (the rocket is already far away);
+ *   4. a lift-off line that could not start within LIFTOFF_STALE_MS (1.0 s; playtest R3) is dropped (the rocket is about to go —
+ *      a late "go!" would land after the dock);
  *   5. speed > 1 / voice off: logged only (as every line).
  */
 (function (BJ) {
@@ -62,8 +65,8 @@
   // ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese tones
   // smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
   var RATE = 0.9, PITCH = 1.15, MAXQ = 2, MAXQP = 6, STALE_MS = 5000;
-  // the lift-off countdown (policy in the header): a little brisker, stale after 1.6 s, which current lines it may cut
-  var LIFTOFF_RATE = 1.05, LIFTOFF_STALE_MS = 1600;
+  // the lift-off countdown (policy in the header): a little brisker, stale after 1.0 s, which current lines it may cut
+  var LIFTOFF_RATE = 1.05, LIFTOFF_STALE_MS = 1000;
   var LIFTOFF_CUTS = ['idle', 'hint', 'poke', 'tap', 'flavour', 'rise', 'dock', 'wipe', 'surprise', null];
   // fix round 1 (QA P2-1): at most MAXQ waiting NON-priority lines (oldest dropped first); priority lines (prompts, count numbers,
   // the wrong / teaching line) are never dropped for a normal line — only past MAXQP, and then never a prompt (opts.prompt)
@@ -401,7 +404,8 @@
       while (queue.length > 1) { var d = queue[0] === item ? queue.splice(1, 1)[0] : queue.shift(); d.res({ spoken: false, reason: 'dropped' }); }
       return p;
     }
-    if (current && !current.noCut && !current.prompt && LIFTOFF_CUTS.indexOf(current.tag) >= 0) {
+    var extra = [].concat(opts.cut || []);
+    if (current && !current.noCut && ((!current.prompt && LIFTOFF_CUTS.indexOf(current.tag) >= 0) || (current.tag && extra.indexOf(current.tag) >= 0))) {
       cancelCurrent('interrupted');                              // idle / hint / flavour lines are moot once the rocket goes
       if (kickTimer) { clearTimeout(kickTimer); kickTimer = null; }
       scheduleKick(IS_IOS ? 90 : 50);                            // speak() right after cancel() is dropped on Safari/Chrome

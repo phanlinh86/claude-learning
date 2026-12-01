@@ -51,7 +51,7 @@ const INIT = () => {
       const w = BJ.debug.world;
       if (!w || w.__qa) return;
       const o = w._emit; w.__qa = true;
-      w._emit = function (e) { window.__ev.push(e); e._t = w.time; return o.call(this, e); };
+      w._emit = function (e) { window.__ev.push(e); e._t = w.time; e._ms = performance.now(); return o.call(this, e); };
     },
     toL(x, y) { const v = BJ.debug.view(); return { x: (x - v.left) / v.s, y: (y - v.top) / v.s }; },
     /** a CSS-px point in the open sky (no DOM above it), clear of every isle / stone (hit radius + margin), the rocket + Bobo,
@@ -773,9 +773,9 @@ T.url_age_shown = async ({ page, url }) => {
   check(bad.length === 0, 'the title age differs from the age played: ' + bad.join('; '));
 };
 
-// a deterministic fake speechSynthesis (≈ 90 ms per char + 300 ms), voice ON, speed 1, real touches: the question is heard in
-// full (never dropped / cut short), the right line names the thing, the lift-off countdown ("Three, two, one, go!") follows it
-// and is never cut.
+// a deterministic fake speechSynthesis (≈ 90 ms per char + 300 ms), voice ON, speed 1, real touches. Fix round 2 (QA P2-1/P2-2,
+// playtest R1–R5): at `aim` Bobo says ONLY the countdown ("Three, two, one, go!") and it starts within LIFTOFF_STALE_MS; the name line
+// ("Yes! A red drum!") starts at / after the `dock`, never before; neither is cut; the bubble shows the line being spoken.
 const FAKE_SYNTH = () => {
   window.__synth = { started: [], ended: [], cut: [] };
   const S = { speaking: false, pending: false, paused: false, _q: [], _cur: null, onvoiceschanged: null };
@@ -806,6 +806,26 @@ T.voice_policy = async ({ browser, url, d }) => {
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + String(e)));
+  const LIFT = /three, two, one, go/i, NEG = /\b(no|wrong|bad|oops|try again|incorrect)\b/i;
+  /** one flight: tap the right isle, wait for its lantern; → the lines started around it + the event times */
+  async function flight(eager) {
+    const n0 = await evLen(page);
+    const a = await page.evaluate(() => BJ.debug.answer().id);
+    const col = await page.evaluate(id => BJ.I18N.name('en', 'color', BJ.debug.world.isleById(id).thing.color), a);
+    const s0 = await page.evaluate(() => window.__synth.started.length);
+    await tapIsle(cdp, page, a);
+    // the bubble follows the voice: while the countdown is being spoken it shows the countdown
+    await page.waitForFunction(([k]) => window.__synth.started.slice(k).some(x => /three, two, one, go/i.test(x.text)), [s0], { timeout: 6000, polling: 20 }).catch(() => {});
+    await page.waitForTimeout(80);
+    const bubLift = await page.evaluate(() => document.getElementById('bubbleText').textContent);
+    await waitEv(page, n0, 'garland', 20000);
+    await page.waitForTimeout(eager ? 2500 : 200);
+    const ev = await evSince(page, n0), sy = await page.evaluate(() => window.__synth);
+    const aim = ev.find(e => e.type === 'aim'), dock = ev.find(e => e.type === 'dock');
+    const after = sy.started.slice(s0);
+    const lift = after.find(x => LIFT.test(x.text)), name = after.find(x => !LIFT.test(x.text) && x.text.toLowerCase().includes(String(col).toLowerCase()) && x.t >= (aim ? aim._ms : 0) - 5);
+    return { eager, col, aim, dock, lift, name, bubLift, after: after.map(x => x.text), cut: sy.cut };
+  }
   try {
     await page.goto(url + '?seed=31&age=4&lang=en');
     await page.waitForFunction(() => window.BJ && BJ.debug && BJ.debug.mode === 'title', null, { timeout: 20000 });
@@ -814,30 +834,36 @@ T.voice_policy = async ({ browser, url, d }) => {
     await page.evaluate(() => { const w = BJ.debug.world; w.levels[0] = 'colors'; w.startLevel(0); });
     await page.waitForFunction(READY, null, { timeout: 40000, polling: 'raf' });
     const ask = await page.evaluate(() => document.getElementById('bubbleText').textContent);
-    // a listening child: the first tap once the question has started (it is protected from then on)
-    await page.waitForFunction(a => window.__synth.started.some(x => x.text.toLowerCase().startsWith(a.toLowerCase().slice(0, 10))), ask, { timeout: 15000, polling: 100 });
-    await page.waitForTimeout(600);
-    const n0 = await evLen(page);
-    const a = await page.evaluate(() => BJ.debug.answer().id);
-    const col = await page.evaluate(id => BJ.I18N.name('en', 'color', BJ.debug.world.isleById(id).thing.color), a);
-    await tapIsle(cdp, page, a);
-    await waitEv(page, n0, 'garland', 20000);
-    await page.waitForTimeout(3000);
-    const sy = await page.evaluate(() => window.__synth);
-    const said = sy.started.map(x => x.text);
-    const askCut = sy.cut.filter(c => c.text.toLowerCase().startsWith(ask.toLowerCase().slice(0, 10)));
-    check(said.some(t => t.toLowerCase().startsWith(ask.toLowerCase().slice(0, 10))) && askCut.length === 0, 'the question was not heard in full: ' + JSON.stringify({ ask, said, askCut }));
-    // the countdown is always requested at `aim`; it waits behind the right line (never cuts it) and is dropped when it could not
-    // start within LIFTOFF_STALE_MS (the rocket is already away) — VOICE §2.1. When it is spoken, it follows the name and is never cut.
+    const isAsk = t => t.toLowerCase().startsWith(ask.toLowerCase().slice(0, 10));
+    // 1) a listening child: taps once the question has ENDED
+    await page.waitForFunction(a => window.__synth.ended.some(x => x.text.toLowerCase().startsWith(a.toLowerCase().slice(0, 10))), ask, { timeout: 20000, polling: 100 });
+    const A = await flight(false);
+    const sy1 = await page.evaluate(() => window.__synth);
+    check(sy1.started.some(x => isAsk(x.text)) && !sy1.cut.some(c => isAsk(c.text)), 'the question was not heard in full: ' + JSON.stringify({ ask, cut: sy1.cut }));
+    // 2) an eager child: taps 300 ms after the next reminder STARTED (Bobo still talking) — the answered question may be cut (R2)
+    await page.waitForFunction(() => window.__ev.some(e => e.type === 'next'), null, { timeout: 20000, polling: 'raf' });
+    const nxMs = await page.evaluate(() => window.__ev.filter(q => q.type === 'next').pop()._ms);
+    await page.waitForFunction(ms => window.__synth.started.some(x => x.t >= ms - 5), nxMs, { timeout: 15000, polling: 20 });   // the reminder started
+    await page.waitForFunction(() => BJ.debug.world.phase === 'play' && BJ.debug.world.interactive, null, { timeout: 20000, polling: 'raf' });
+    await page.waitForTimeout(300);
+    const stillTalking = await page.evaluate(() => window.speechSynthesis.speaking);
+    const B = await flight(true);
+    check(stillTalking, 'eager: Bobo was not talking any more when the eager child tapped (the test lost its point)');
+    for (const F of [A, B]) {
+      const tag = F.eager ? 'eager: ' : 'listener: ';
+      check(F.aim && F.dock, tag + 'no aim / dock event');
+      // the countdown: requested at `aim`, really spoken, starting within LIFTOFF_STALE_MS (1.0 s) of `aim`, never cut
+      check(F.lift && F.lift.t >= F.aim._ms - 30 && F.lift.t <= F.aim._ms + 1000 + 150, tag + 'the countdown was not spoken right at aim: ' + JSON.stringify({ aim: F.aim && F.aim._ms, lift: F.lift, said: F.after }));
+      check(!F.cut.some(c => LIFT.test(c.text)), tag + 'the countdown was cut');
+      check(F.bubLift && LIFT.test(F.bubLift), tag + 'the bubble did not show the countdown while it was spoken: ' + F.bubLift);
+      // the name line: spoken, at / after the dock (the thing is visible) — never between aim and dock — and after the countdown
+      check(F.name && F.name.t >= F.dock._ms - 30, tag + `the name line (${F.col}) was not spoken at / after the dock: ` + JSON.stringify({ aim: F.aim._ms, dock: F.dock._ms, name: F.name, said: F.after }));
+      check(F.name && F.lift && F.name.t > F.lift.t, tag + 'order: countdown, then the name line');
+      check(!F.cut.some(c => c.text === (F.name || {}).text), tag + 'the name line was cut');
+      check(!F.after.some(t => NEG.test(t)), tag + 'a negative word: ' + JSON.stringify(F.after));
+    }
     const vlog = await page.evaluate(() => BJ.debug.voiceLog.map(x => x.text));
-    check(vlog.some(t => /three, two, one, go/i.test(t)), 'the lift-off countdown was never requested: ' + JSON.stringify(vlog.slice(-6)));
-    const iLift = said.findIndex(t => /three, two, one, go/i.test(t));
-    const cutLift = sy.cut.filter(c => /three, two, one, go/i.test(c.text));
-    check(cutLift.length === 0, 'the countdown was cut: ' + JSON.stringify(cutLift));
-    const iCol = said.findIndex(t => t.toLowerCase().includes(String(col).toLowerCase()));
-    check(iCol >= 0 && (iLift < 0 || iCol < iLift), `the right line (${col}) was not spoken before the countdown: ` + JSON.stringify(said));
-    const cutRight = sy.cut.filter(c => c.text.toLowerCase().includes(String(col).toLowerCase()));
-    check(cutRight.length === 0, 'the right line was cut: ' + JSON.stringify(cutRight));
+    check(vlog.filter(t => LIFT.test(t)).length >= 2, 'the countdown was not logged for both flights: ' + JSON.stringify(vlog.slice(-8)));
     check(errors.length === 0, 'errors: ' + errors.slice(0, 3).join(' | '));
   } finally { await ctx.close(); }
 };

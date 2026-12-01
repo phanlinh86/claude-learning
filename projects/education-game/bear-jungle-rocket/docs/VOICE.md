@@ -39,8 +39,8 @@ next / lantern line of every target and the wrong line of every other isle of �
   "tu-căng" is unknown to a 4-year-old, so the kid-friendly "the big-beak bird"; the mic also accepts "tu căng", "toucan"),
   gibbon "gibbon" / "bạn vượn", fireflies "fireflies" / "các bạn đom đóm".
 - **Right lines only name the thing**: "A red kite!" / "Con diều màu đỏ!"; homes teach the home ("The penguin lives on the
-  ice!"); countSeq "Number 2!"; countSel "4 coconuts!" (the coconuts are counted aloud later, at collect). The lift-off
-  countdown follows at `aim` (§2.1).
+  ice!"); countSeq "Number 2!"; countSel: no name line (the collect count names it: "… Four coconuts!"). **Order (fix round
+  2): the countdown at `aim`, the name line at `dock`** — when the thing is right there beside the rocket (§2.1).
 - **Wrong lines** name what was tapped, then the goal: "That’s a blue mushroom. Find a red one!" / "Đây là cây nấm màu xanh
   dương. Mình tìm cái màu đỏ nhé!"; countSel "That’s 3 coconuts. Find the sign with 4 coconuts!"; countSeq "That’s 4.
   Which one is 2?" / "Đây là số 4. Số 2 đâu nhỉ?".
@@ -135,15 +135,26 @@ lang}) → Promise<{spoken, reason}>`, `sayKey(key, params, opts)` (promise `.te
 - Ducking hooks: `onStart` / `onEnd` (display text) → main ducks the music bed and switches Bobo's `talk` frame.
 
 ### 2.1 The lift-off policy (`sayLiftoff`) — tested
-The world's `aim {id}` comes 0.45 s before `launch`. main calls `BJ.Voice.sayLiftoff({lang})` there (nothing at `launch`):
+**The order around a flight (fix round 2 — QA P2-1/P2-2, playtest R1–R5):** at `right` + `aim` (same frame) Bobo says ONLY the
+countdown "Three, two, one, go!" / "Ba, hai, một, bay!"; the rocket leaves 1.3 s later (`aimTime`), so the launch lands on
+"go!"; the name line ("Yes! A red kite!") is said at the **`dock`**, when the thing is visible beside the docked rocket
+(countSel: none — the count line names it). The child has just answered, so a question still being spoken loses its guard at
+`right` (R2) and the countdown may cut it (`sayLiftoff({cut: ['prompt', 'wrong', 'hint']})`); a count line is never cut. The
+speech bubble follows the voice (`Voice.onStart`): it shows the countdown / the name line only when that line really starts.
+Measured (fake synthesizer, `tests/qa/probe_voice.js`, `tests/e2e/functional.js voice_policy`): see integration.md "Fixes
+applied".
+
+The world's `aim {id}` comes 1.3 s before `launch`. main calls `BJ.Voice.sayLiftoff({lang, cut})` there (nothing at `launch`):
 1. ONE short line ("Three, two, one, go!" / "Ba, hai, một, bay!"), priority, tag **`'liftoff'`**, rate **1.05**, Bobo's
    pitch, **noCut** — once handed to the synthesizer, no `interrupt` cuts it (only `stop()`, mute, page hidden).
 2. It **cuts** a current line whose tag is in `LIFTOFF_CUTS` (`idle, hint, poke, tap, flavour, rise, dock, wipe, surprise`,
    untagged) — moot once the rocket goes; it **never cuts** `prompt` (incl. the `next` reminder), `wrong`, `count`,
    **`right`** (the short name line "A red kite!" is the flight's learning moment) or another `liftoff`: then it waits at
-   the **front** of the queue (after a waiting prompt).
+   the **front** of the queue (after a waiting prompt). `opts.cut` adds tags it may cut too (main: `prompt`, `wrong`, `hint`
+   — at `aim` the question has been answered).
 3. At most one lift-off line waits: a newer one replaces a waiting older one (`reason: 'replaced'`).
-4. A lift-off line that could not start within **1.6 s** is dropped (`stale`: the rocket is already far away).
+4. A lift-off line that could not start within **1.0 s** (`LIFTOFF_STALE_MS`, playtest R3) is dropped (`stale`: a late "go!"
+   would land after the dock).
 5. Speed > 1 / voice off: logged only (`BJ.debug.voiceLog`), like every line.
 
 ## 3. World event → line (DESIGN §5.2) — what main.js must do
@@ -171,14 +182,14 @@ dropped by the next ask) · tag in `code`.
 | `rise {id}` | — (leafy fwoosh); the chapter's very first rise of round 0: `t('rise')` rarely (≤ 1 per chapter, 40 %) | D `flavour` |
 | `ask {promptKey, params, first}` | `ask(lang, promptKey, params, {first})`; bubble + voice; remember it for `pokeBobo` / `idle` | **P** prompt; drops `flavour`, `right`, `lantern` |
 | `next {flight, left}` | `sayNext(lang, ev2(e))` ("Next: red!", countSeq "Now 2!"); remember it as the current prompt text | **P** (as a prompt, tag `prompt`); drops `lantern` if not started |
-| `right {id, thing, flight, k, left, home?, count?}` | `sayRight(lang, ev2(e))` → "A red kite!"; a `wrong` / `hint` line still speaking is moot → the name line may cut it | Q behind a protected prompt, else I; tag `right` (never cut by the lift-off) |
-| `aim {id}` | **`Voice.sayLiftoff({lang})`** → "Three, two, one, go!" (one line; §2.1); bubble shows it | tag `liftoff`, noCut |
+| `right {id, thing, flight, k, left, home?, count?}` | nothing spoken: remember `sayRight(lang, ev2(e))` for the dock; the answered question (waiting or speaking) loses its guard / is dropped; waiting `right` / `idle` / `flavour` / `poke` / `tap` / `surprise` lines dropped | — |
+| `aim {id}` | **`Voice.sayLiftoff({lang, cut: ['prompt', 'wrong', 'hint']})`** → "Three, two, one, go!" (one line; §2.1); the bubble shows it when it starts | tag `liftoff`, noCut |
 | `launch {id}` | — (whoosh + rumble) | — |
-| `dock {id, err}` | `t('dock')` **rarely** (≤ 1 per round, 30 %, never in countSel, only when nothing speaks) | D `dock` |
+| `dock {id, err}` | **the name line** remembered at `right` ("Yes! A red kite!"; not in countSel); the bubble shows it when it starts. (`t('dock')` only if no name line is due — practically never) | Q behind the countdown, else I; tag `right`, never cut |
 | `sink {id}` | — (falling whoosh) | — |
 | `count {i}` (collect, countSel) | on the first collect `count` only: `sayCountUp(lang, n, 'coconuts')` ("One, two, three, four! Four coconuts!") — n = the thing's coconuts; later `count` events: pip only | **P** count, Q |
 | `homeBadge {home}` | — (badge chime; the right line named the home) | — |
-| `garland {id, slot, thing}` | `sayLantern(lang, ev2(e))` ("The red kite in the lantern!") — **skipped in countSel** (the count run was the praise), when a `next` / `ask` is already waiting, and **while another flight of the round follows** (its `next` is due) — in practice only after the LAST flight when no finale line is due, else a sound + sparkle | Q, D `lantern` |
+| `garland {id, slot, thing}` | `sayLantern(lang, ev2(e))` ("The red kite in the lantern!") — **skipped in countSel** (the count run was the praise), when a `next` / `ask` is already waiting, **while another flight of the round follows** (its `next` is due) and **when the finale follows** (the last flight's lantern arrives in `collect`; the finale count says it — QA P3-3) — so in practice a sound + sparkle only | Q, D `lantern` |
 | `finale` | `sayCountUp(lang, garland.length, 'lanterns')` ("One, two, three! Three lanterns!"); on a chapter's **first** finale `sayFinale(lang, n)` ("Look at our path! One, two, three! Three lanterns!"); the finale `count {i, camp: true}` events (one per stop) are pips only | **P** count, Q; drops `lantern`, `dock`, `flavour` |
 | `loop` | `t('loop')` **rarely** (chapter's round 0 only), only when nothing speaks | D `loop` |
 | `homeLand` | — (soft "pomf") | — |
@@ -190,25 +201,25 @@ dropped by the next ask) · tag in `code`.
 | `soft {x, y}` | — (leaf tick) | — |
 | `pokeBobo` | phase play + interactive: repeat the current prompt / next line (not while it is still spoken); during a protected / count / liftoff line: queue it once; otherwise `t('poke')` ("Hehe! Rawr!") only when nothing speaks | rule 4, tag `poke` |
 | `hint {id}` | nothing when the wrong line already pointed at it; else `t('hint')` | Q priority `hint` |
-| `idle {n}` | `t('idle') + ' ' + currentPromptText` (≤ 4 times, pause after the 5th) | Q `idle` |
+| `idle {n}` | `t('idle') + ' ' + the current question WITHOUT the chapter's first-ask opener` (the plain `ask` wording / the `next` line; ≤ 4 times, pause after the 5th) | Q `idle` |
 | `toucan` / `toucanTap` | `t('surprise.toucan')` / `t('toucan.tap')` | Q `surprise` (never over a protected prompt) / tap rule 4 `tap` |
 | `gibbon` / `gibbonTap` | `t('surprise.gibbon')` / `t('gibbon.tap')` | same |
 | `fireflies` / `firefliesTap` | `t('surprise.fireflies')` / `t('fireflies.tap')` | same |
-| pause → resume | play: the prompt / next line; Talk: the question while unanswered | priority |
+| pause → resume | play: the prompt / next line; collect (not countSel): the name line again; Talk: the question while unanswered | priority |
 | `talk` | `t('talk.intro') + ' ' + t(talk.promptKey, talk.params)`; mic choices = `talk.choices.map(c => ({id: c.id, words: choiceWords(lang, c)}))` | Q, P |
 | `talkAsk {n}` | repeat the Talk question (n ≤ 3) | I |
 | `talkResult` | right → `t('talk.right')`; else `talkWrong(lang, answerChoice, talk)` | I |
 | `levelDone` | `t('great')` | Q |
 | `sessionDone {stars}` | `t('party')`, then `t('session.done', {stars})` | I, then Q |
 
-**What is rare** (all droppable, only when nothing speaks): `rise` (≤ 1 per chapter), `dock` (≤ 1 per round, 30 %),
+**What is rare** (all droppable, only when nothing speaks): `rise` (≤ 1 per chapter),
 `loop` (chapter's round 0), `wipe` (≤ 1 in 4), the `finale` head (a chapter's first finale), surprise appear lines
 (one surprise round per chapter). Never spoken: `launch`, `sink`, `homeBadge`, `homeLand`, `fireworks`, `roundDone`,
 `squish`, `soft`, later `count` events.
 
 **Headline rules for main.js**: one question per round (`ask`; its `.first` wording is short — "Let’s fly!" + the ask with
-the key word), a short `next` before every later flight; the right line only names the thing and is never cut by the
-lift-off; the countdown goes through `Voice.sayLiftoff` only, at `aim`; the name line is the flight's praise; counts
+the key word), a short `next` before every later flight; at `aim` ONLY the countdown (`Voice.sayLiftoff`), at `dock` the
+name line (it only names the thing, is never cut and is the flight's praise); counts
 (countSel collect, finale) are ONE line each, never one line per `count` event; everything decorative is rare and droppable.
 
 **API changes main.js must apply** (from Mimi's main.js): drop the `pumpAsk` / `pump` / `pumpAuto` / `chute` / `land` /

@@ -258,6 +258,8 @@
     return null;
   }
   var LIMITED = { color: 1, shape: 1, animal: 1, home: 1, letter: 1, initial: 1 };   // rules whose distractor values are capped per age
+  /** the distinct distractor values a round may use: OTHER_VALUES[age]; an age-3 animal round one per flight (a new animal each flight) */
+  function otherCap(rule, age, k, per) { return rule.kind === 'animal' && age <= 3 ? Math.max(OTHER_VALUES[age], k * per) : OTHER_VALUES[age]; }
 
   /* ---------------- sets
    * buildSet → { rule, promptKey, params, targets: [thing] (one per row), others: [[thing] × (m − 1)] per row }. `avoid` = the asked
@@ -295,9 +297,10 @@
         for (var mm = Math.min(mv, pool.length - 1); mm >= 1 && !oc; mm--) for (var tc = 0; tc < 60 && !oc; tc++) { var s = rng.sample(pool.filter(function (x) { return x !== c; }), mm); if (!clash(s.concat([c]), pairsFor(age))) oc = s; }
         if (!oc) throw new Error('no colour set');
         var dv = rowValues(rng, oc, k, per);
-        if (ri === 0) {   // a chapter's warm-up: the same obj everywhere (only the colour differs)
-          var o = rng.pick(BJ.OBJS);
-          for (j = 0; j < k; j++) { tg.push(obj(o, c)); ot.push(dv[j].map(function (x) { return obj(o, x); })); }
+        if (ri === 0) {   // a chapter's warm-up: inside a flight the same obj everywhere (only the colour differs); a new obj each
+          // flight (fix round 2, playtest R6: never the same two pictures swapped)
+          var wo = rng.sample(BJ.OBJS, Math.min(k, BJ.OBJS.length));
+          for (j = 0; j < k; j++) { var o = wo[j % wo.length]; tg.push(obj(o, c)); ot.push(dv[j].map(function (x) { return obj(o, x); })); }
         } else {
           // mixed objs; targets share the colour (different objs at age ≥ 4); the obj is never a cue: in every row a distractor
           // wears that row's target obj
@@ -369,17 +372,27 @@
           a = rng.int(SR[0], SR[1]);
           if (String(a) === String(avoid) && t2 < 150) continue;
           var cands = range(1, SR[2]).filter(function (x) { return countPairOk(a, x, age, SR[2]); });
-          if (cands.length >= per) okD = cands;
+          // with ≥ 2 flights prefer a number whose distractors allow a new set each flight (fix round 2, playtest R6)
+          if (cands.length >= per && (k < 2 || cands.length > per || t2 >= 100)) okD = cands;
         }
         if (!okD) throw new Error('no count set');
-        for (j = 0; j < k; j++) { tg.push(dots(a, false)); ot.push(rng.sample(okD, per).map(function (x) { return dots(x, false); })); }
+        // a new distractor set each flight where the range allows it (fix round 2, playtest R6)
+        var lastSet = '';
+        for (j = 0; j < k; j++) {
+          var ds = rng.sample(okD, per);
+          for (var t6 = 0; t6 < 20 && ds.slice().sort().join() === lastSet; t6++) ds = rng.sample(okD, per);
+          lastSet = ds.slice().sort().join();
+          tg.push(dots(a, false)); ot.push(ds.map(function (x) { return dots(x, false); }));
+        }
         rule = R('n', a, 'number'); pk = 'p.countSel'; pr = { n: a };
         break;
       }
       case 'animals': {
         if (age <= 3 || ri === 0) {
-          var x0 = pickFresh(rng, FARM, avoid), xs = rng.sample(FARM.filter(function (q2) { return q2 !== x0; }), Math.min(Math.max(mv, per), FARM.length - 1));
-          var av = rowValues(rng, xs.slice(0, Math.max(1, Math.min(xs.length, age <= 3 ? mv : xs.length))), k, per);
+          // fix round 2 (playtest R6): at age 3 (one distractor per flight) each flight gets a NEW distractor animal — before, flight 2
+          // showed the same two pictures swapped
+          var x0 = pickFresh(rng, FARM, avoid), xs = rng.sample(FARM.filter(function (q2) { return q2 !== x0; }), Math.min(Math.max(otherCap(R('animal'), age, k, per), per), FARM.length - 1));
+          var av = rowValues(rng, xs, k, per);
           for (j = 0; j < k; j++) { tg.push(animal(x0)); ot.push(av[j].map(function (q2) { return animal(q2); })); }
           rule = R('animal', x0, 'animal'); pk = 'p.animal'; pr = { animal: x0, k: k };
         } else {
@@ -620,7 +633,7 @@
     if (r.k >= 2 && tIdx.every(function (x) { return x === tIdx[0]; })) return 'the target in the same place in every row';
     if (LIMITED[rule.kind]) {
       var vals = uniq(O.map(function (q) { return String(valueOf(rule, q.t, r)); }));
-      if (vals.length < 1 || vals.length > OTHER_VALUES[age]) return vals.length + ' distractor values';
+      if (vals.length < 1 || vals.length > otherCap(rule, age, r.k, r.m - 1)) return vals.length + ' distractor values';
     }
     var cs = uniq(all.filter(function (t) { return t.color; }).map(function (t) { return t.color; }));
     if (age < COLOR_SAFE_BELOW && (clash(cs, CLASH) || cs.indexOf('pink') >= 0)) return 'colour clash ' + cs.join('+');
@@ -629,7 +642,8 @@
     switch (r.topic) {
       case 'colors': {
         if (!kinds('obj') || rule.kind !== 'color' || r.promptKey !== 'p.colors' || r.params.color !== rule.value) return 'colors prompt / kind';
-        if (ri === 0 && !all.every(function (t) { return t.obj === all[0].obj; })) return 'colors warm-up: the same obj';
+        // warm-up: one obj per flight (only the colour differs inside it), a new obj each flight (fix round 2)
+        if (ri === 0) for (j = 0; j < r.rows.length; j++) { var wr = r.rows[j].map(function (q) { return q.thing.obj; }); if (uniq(wr).length !== 1) return 'colors warm-up: the same obj in a flight'; if (j > 0 && r.rows[j - 1][0].thing.obj === wr[0] && BJ.OBJS.length > 1) return 'colors warm-up: a new obj each flight'; }
         if (ri > 0 && age >= 4 && uniq(T.map(function (t) { return t.obj; })).length !== Math.min(T.length, BJ.OBJS.length)) return 'colors: different objs';
         if (ri > 0) for (j = 0; j < r.rows.length; j++) {   // the obj is no cue: the row's target obj is also on a distractor of that row
           var tj = r.rows[j].filter(function (q) { return q.target; })[0].thing.obj;

@@ -13,7 +13,8 @@
  *   drawThing(ctx, thing, size, opt)   size = box height in px (itemH); ORIGIN = BOTTOM-CENTRE (stands on the isle top centre).
  *                                      opt = { glow 0..1, wiggle −1..1 (no-no rock ±0.3 rad), rot, alpha, count (dots: the
  *                                      first `count` coconuts ringed while counted aloud), shadow (default true), numeral,
- *                                      halo 0..1 (cream lift), direct (skip the bitmap cache) }
+ *                                      halo 0..1 (cream lift), night 0..1 (> 0.5: purple / blue things get a cream halo + a
+ *                                      light glow outline so they read against the night sky), direct (skip the bitmap cache) }
  *       thing = { kind 'obj'|'shape'|'dots'|'tile'|'animal', color?, obj?, shape?, n?, numeral?, animal?, text?, big? }
  *       obj ∈ flower | mushroom | ball | kite | drum;  dots = COCONUTS on a wooden sign;  big:false → drawn at size × 0.6
  *   drawLantern(ctx, thing, w, opt)    a leaf-wrapped round paper lantern, ORIGIN = its hang point (top), w wide,
@@ -36,7 +37,7 @@
  *   drawHintHand(ctx, x, y, press, alpha, size?)  fingertip at (x, y), points UP-LEFT
  *   dotLayout(n, numeral) → { n, rs, pts } coconut centres in the 100-unit thing box (origin bottom-centre, y up negative)
  *   thingTop(thing, size), lanternH(w), isleBox(S) → {x0, y0, x1, y1} (body + roots, relative to the origin),
- *   padRx(S), padRy(S) (the stone pad half-axes: landPt ±0.28·S lies on it)
+ *   padRx(S), padRy(S) (the stone pad half-axes: landPt ±0.42·S lies on it)
  *   Helpers: pal, lineOf, contrast, PALETTE, PAD, ISLE, GOLD, SIGN, COCO, OBJS, SHAPES, ANIMALS, HOMES, KINDS, SMALL, thingKey,
  *            variant, clearCache, stats
  *
@@ -473,10 +474,14 @@
   var sgDisc = function (t) { circ(t, 0, -9, 41); };
   var sgTall = function (t) { rrect(t, -43, -51, 86, 86, 24); };
   var sgWide = function (t) { rrect(t, -58, -38, 116, 68, 26); };   // QA P1-3: wider so sums read bigger
+  // fix round 2 (visual P2-4): 7–12 coconuts sit on a wide board in two rows (a ten-frame), drawn ×1.45 → every coconut ≥ 14 CSS px
+  // on an iPhone (phones cap countSel at 8)
+  var sgBoard = function (t) { rrect(t, -60, -40, 120, 72, 24); };
   var SIGNS = {
     disc: { path: sgDisc, key: 'sg.disc', inner: function (t) { circ(t, 0, -9, 34.5); }, postTop: 26 },
     tall: { path: sgTall, key: 'sg.tall', inner: function (t) { rrect(t, -37, -45, 74, 74, 19); }, postTop: 30 },
-    wide: { path: sgWide, key: 'sg.wide', inner: function (t) { rrect(t, -52, -32, 104, 56, 21); }, postTop: 24 }
+    wide: { path: sgWide, key: 'sg.wide', inner: function (t) { rrect(t, -52, -32, 104, 56, 21); }, postTop: 24 },
+    board: { path: sgBoard, key: 'sg.board', inner: function (t) { rrect(t, -55, -35, 110, 62, 20); }, postTop: 26 }
   };
   var sgPost = function (t) { rrect(t, -6.5, 14, 13, 36, 4); };
   var sgFoot = function (t) { ell(t, 0, 47, 13, 4, 0); };
@@ -491,10 +496,10 @@
         x.strokeStyle = rgba('#D6BF98', 0.55); x.lineWidth = 1.4; x.beginPath();
         x.moveTo(-30, -36); x.quadraticCurveTo(-8, -40, 18, -35); x.moveTo(-34, 22); x.quadraticCurveTo(0, 27, 30, 21);
         x.stroke();
-        oval(x, -20, kind === 'wide' ? -24 : -38, 11, 4, -0.35, 'rgba(255,255,255,0.75)');
+        oval(x, -20, kind === 'wide' ? -24 : kind === 'board' ? -30 : -38, 11, 4, -0.35, 'rgba(255,255,255,0.75)');
       }
     });
-    dot(ctx, 0, kind === 'tall' ? -46 : kind === 'wide' ? -31 : -45, 2.4, '#B79A72');   // the nail
+    dot(ctx, 0, kind === 'tall' ? -46 : kind === 'wide' ? -31 : kind === 'board' ? -36.5 : -45, 2.4, '#B79A72');   // the nail
   }
   // ---- dot layouts (in dot-radius units; centre spacing ≥ 2.75 → gap ≥ 0.75·r: every dot clearly separate)
   var HX = 2.8, HY = 2.65, DD = 1.98;
@@ -510,7 +515,9 @@
     rows.forEach(function (cnt, ri) { for (var i = 0; i < cnt; i++) pts.push([(i - (cnt - 1) / 2) * HX, (ri - (nr - 1) / 2) * HY]); });
     return pts;
   }
-  var DREG = { disc: { e: [0, -9, 33, 33], cap: 11 }, tall: { r: [-36, -9, 36, 28], cap: 9.4 } };
+  var DREG = { disc: { e: [0, -9, 33, 33], cap: 11 }, tall: { r: [-36, -9, 36, 28], cap: 9.4 }, board: { r: [-54, -33, 54, 25], cap: 12 } };
+  /** the sign a coconut count stands on: with a numeral the tall tablet, 7+ the wide board (two rows), else the round disc */
+  function dotSign(n, numeral) { return numeral ? 'tall' : num(n, 1) >= 7 ? 'board' : 'disc'; }
   function fitR(u, R) {
     var lo = 1, hi = R.cap;
     var fits = function (rs) {
@@ -529,8 +536,8 @@
     n = Math.max(1, Math.min(12, Math.round(num(n, 1))));
     var key = n + (numeral ? 'n' : '');
     if (lcache[key]) return lcache[key];
-    var R = DREG[numeral ? 'tall' : 'disc'], best = null;
-    DOPT[n].forEach(function (rows) { var u = unitPts(rows), rs = fitR(u, R); if (!best || rs > best.rs + 0.3) best = { u: u, rs: rs }; });
+    var sk = dotSign(n, numeral), R = DREG[sk], best = null;
+    (sk === 'board' ? [[Math.ceil(n / 2), Math.floor(n / 2)]] : DOPT[n]).forEach(function (rows) { var u = unitPts(rows), rs = fitR(u, R); if (!best || rs > best.rs + 0.3) best = { u: u, rs: rs }; });
     var rs = n === 1 ? (numeral ? 12 : 15) : best.rs;
     var cx = R.e ? R.e[0] : (R.r[0] + R.r[2]) / 2, cy = R.e ? R.e[1] : (R.r[1] + R.r[3]) / 2;
     return (lcache[key] = { n: n, rs: rs, pts: best.u.map(function (p) { return [cx + p[0] * rs, cy + p[1] * rs]; }) });
@@ -564,7 +571,7 @@
   }
   function drawDots(ctx, th) {
     var numeral = !!th.numeral, L = dotLayoutC(th.n, numeral);
-    drawSign(ctx, numeral ? 'tall' : 'disc');
+    drawSign(ctx, dotSign(L.n, numeral));
     if (numeral) signText(ctx, String(L.n), 0, -28, 66, 30, INK);
     L.pts.forEach(function (p) { coconut(ctx, p[0], p[1], L.rs); });
   }
@@ -659,12 +666,12 @@
     var k = kindOf(th);
     if (k === 'obj') { var o = OBJ[objOf(th)]; return bbox('sil.' + objOf(th), o.sil).y - 1.5; }
     if (k === 'shape') { var s = shapeOf(th); return bbox('shp.' + s, SHP[s]).y - 1.5; }
-    if (k === 'dots') return th.numeral ? -53 : -52;
+    if (k === 'dots') return th.numeral ? -53 : dotSign(th.n, false) === 'board' ? -42 : -52;
     if (k === 'tile') return tileSign(tileText(th)) === 'disc' ? -52 : -38;
     return -50;
   }
-  /** many coconuts (≥ 7) get a bigger sign (×1.28; with a numeral ×1.16) so every coconut stays countable on a phone */
-  function bigDots(th) { if (!th || kindOf(th) !== 'dots' || !(num(th.n, 0) >= 7)) return 1; return th.numeral ? 1.16 : 1.28; }
+  /** many coconuts (≥ 7) get a bigger sign (the board ×1.45; with a numeral ×1.16) so every coconut stays countable on a phone */
+  function bigDots(th) { if (!th || kindOf(th) !== 'dots' || !(num(th.n, 0) >= 7)) return 1; return th.numeral ? 1.16 : 1.45; }
   function thingTop(thing, size) {
     if (!thing) return 0;
     var sc = (thing.big === false ? SMALL : 1) * bigDots(thing);
@@ -715,18 +722,34 @@
       hg.addColorStop(0, 'rgba(251,243,221,' + (0.7 * halo).toFixed(3) + ')'); hg.addColorStop(0.7, 'rgba(251,243,221,' + (0.4 * halo).toFixed(3) + ')'); hg.addColorStop(1, 'rgba(251,243,221,0)');
       ctx.fillStyle = hg; ctx.beginPath(); circ(ctx, 0, hc, hr); ctx.fill();
     }
-    var done = false;
-    if (canDOM() && !o.direct) {
-      var key = 'th:' + thingKey(thing) + '|' + (k === 'animal' ? (img ? 'i' : 'p') : '');
-      done = boxSprite(ctx, key, BOXU, dev, function (g) { thingBody(g, thing, img); }, 'thing');
+    // fix round 2 (visual P2-5): at night purple / blue things get a soft cream halo and a light glow outline (≥ 3:1 vs the sky)
+    var nl = clamp01(num(o.night, 0)), lift = nl > 0.5 && (thing.color === 'purple' || thing.color === 'blue') ? (nl - 0.5) * 2 : 0;
+    if (lift > 0.01 && !(halo > 0.01 && (k === 'obj' || k === 'shape'))) {
+      var nc = (headOf(thing) + foot) / 2, nr = 60, ng = ctx.createRadialGradient(0, nc, nr * 0.3, 0, nc, nr);
+      ng.addColorStop(0, 'rgba(255,246,220,' + (0.62 * lift).toFixed(3) + ')'); ng.addColorStop(0.72, 'rgba(255,246,220,' + (0.34 * lift).toFixed(3) + ')'); ng.addColorStop(1, 'rgba(255,246,220,0)');
+      ctx.fillStyle = ng; ctx.beginPath(); circ(ctx, 0, nc, nr); ctx.fill();
     }
-    if (!done) thingBody(ctx, thing, img);
+    var draw = function () {
+      var dn = false;
+      if (canDOM() && !o.direct) {
+        var key = 'th:' + thingKey(thing) + '|' + (k === 'animal' ? (img ? 'i' : 'p') : '');
+        dn = boxSprite(ctx, key, BOXU, dev, function (g) { thingBody(g, thing, img); }, 'thing');
+      }
+      if (!dn) thingBody(ctx, thing, img);
+    };
+    if (lift > 0.01) {   // the light outline: the silhouette's own cream glow (shadow, no offset), then the thing on top
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,248,228,' + (0.95 * lift).toFixed(3) + ')'; ctx.shadowBlur = Math.max(4, 4 * dev); ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+      draw(); draw();
+      ctx.restore();
+    }
+    draw();
     if (k === 'dots' && count > 0) drawDotCount(ctx, thing, count);
     ctx.restore();
   }
 
   // ================================================================= SKY-ISLES (design units: S = 100 wide; origin = top-oval centre)
-  var TRX = 50, TRY = 17, PRX = 37, PRY = 12.4, LIPY = 3;
+  var TRX = 50, TRY = 17, PRX = 45, PRY = 15, LIPY = 3;   // fix round 2: pad 37 → 45 % (the rocket docks at ±0.42·S, on the pad's rim)
   var IBW = 128, IBH = 80, IBX = 64, IBY = 28;   // body sprite box (design units) + the origin inside it
   function isleVariant(seed) {
     var s = num(seed, 0);

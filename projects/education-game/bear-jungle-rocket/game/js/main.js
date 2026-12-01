@@ -5,7 +5,8 @@
  * trail lights up stop by stop while the lanterns are counted, Bobo loops-the-loop home and the fireflies burst; stars fly to
  * the HUD, big leaves wipe the round; a toucan / gibbon / fireflies drop by) into voice, sound, effects and UI, following the
  * event → line table in docs/VOICE.md §3 and the event list in docs/MECHANICS.md §6 (prompts protected, count lines never
- * cut, the countdown through Voice.sayLiftoff, praise rate-limited, decorative lines rare and droppable). Touches reach the
+ * cut, the countdown through Voice.sayLiftoff at `aim` and the name line at `dock`, the bubble showing the line really spoken,
+ * praise rate-limited, decorative lines rare and droppable). Touches reach the
  * world only through BJ.Input (two numbers in logical px; HUD / speech bubble / menus never reach the canvas). */
 (function (BJ) {
   'use strict';
@@ -45,7 +46,9 @@
   let promptUntil = 0, lastWrongSay = -1e9, idleSaid = 0, shownStars = 0, lastPraise = -1e9, lastTapSay = -1e9;
   let sessionLanterns = [], riseSaid = -1, wipeN = 0, dockSaidRound = -1, finaleSaid = -1;
   let inputBlockUntil = 0;         // canvas presses right after Resume / Play / Play again are ignored (a double tap falls through)
-  let lastRight = null;            // the right answer's line: re-said (short) when a pause cut it
+  let lastRight = null;            // the right answer's name line {text, said}: said at `dock` (re-said when a pause cut it)
+  let lastPromptPlain = '';        // the current question without the chapter's first-ask opener (idle nudges)
+  const bubbleOnStart = [];        // lines whose text the bubble shows only when they really START (the countdown, the name line)
   let roundMissed = false, hintBySay = false;
   const blockInput = () => { inputBlockUntil = performance.now() + 250; };
 
@@ -173,6 +176,15 @@
       break;
     }
     if (display === lastRightTxt) rightStartAt = now;
+    // fix round 2 (QA P3-1, playtest R4): the bubble shows the line Bobo is really saying — never a line still waiting or dropped
+    const bi = bubbleOnStart.indexOf(display);
+    if (bi >= 0) { bubbleOnStart.splice(0, bi + 1); if (mode === 'play' || mode === 'talk') BJ.UI.say(display); }
+  }
+  /** show `txt` in the bubble when its speech starts (at once when the voice is off) */
+  function sayInBubbleOnStart(txt) {
+    if (!txt) return;
+    if (!voiceOn()) { BJ.UI.say(txt); return; }
+    bubbleOnStart.push(txt); if (bubbleOnStart.length > 4) bubbleOnStart.shift();
   }
   // count lines (the countSel run, the finale count) have their own guard: a repeated question never lowers it (VOICE §1.1 rule 2)
   let countUntil = 0, promptQueued = false;
@@ -214,7 +226,7 @@
     if (world.levels) BJ.Storage.setJSON('lastTopics', world.levels);
     if (FLAGS.level != null) world.startLevel(Math.max(0, Math.min(3, FLAGS.level | 0)));
     countUntil = 0; promptUntil = 0; promptQueued = false; lineUntil = 0; guarded.length = 0; pendingPrompt = null; promptSpeaking = null;
-    shownStars = 0; BJ.UI.setStars(0); lastAsk = null; lastPromptText = ''; sessionLanterns = []; lastRight = null; riseSaid = -1; wipeN = 0; finaleSaid = -1;
+    shownStars = 0; BJ.UI.setStars(0); lastAsk = null; lastPromptText = ''; lastPromptPlain = ''; bubbleOnStart.length = 0; sessionLanterns = []; lastRight = null; riseSaid = -1; wipeN = 0; finaleSaid = -1;
     blockInput();
     render.clearGallery();
     if (weather.setParty) weather.setParty(false);
@@ -241,7 +253,7 @@
   function pause() {
     if (mode !== 'play' && mode !== 'talk') return;
     mode = 'paused';
-    countUntil = 0; promptQueued = false; lineUntil = 0; guarded.length = 0;   // Voice.stop below ends every line: no guard outlives it
+    countUntil = 0; promptQueued = false; lineUntil = 0; guarded.length = 0; bubbleOnStart.length = 0;   // Voice.stop below ends every line
     if (inputCancel && inputCancel.cancel) inputCancel.cancel();
     if (world.cancelDrag) world.cancelDrag();
     if (BJ.Voice) { BJ.Voice.stop(); if (BJ.Voice.stopListening) BJ.Voice.stopListening(); }
@@ -260,7 +272,8 @@
     if (mode === 'talk' && world.talk && !world.talkAnswered) speak(T(world.talk.promptKey, world.talk.params || {}), { priority: true });
     else if (world.state === 'intro') speak(T('ui.chapter', { n: world.level + 1 }) + '. ' + T('topic.' + world.topic), { priority: true });
     else if (world.interactive) setTimeout(repeatPrompt, 300);
-    else if (world.state === 'round' && lastRight && lastRight.text && (world.phase === 'aim')) { BJ.UI.say(lastRight.text); speak(lastRight.text, { priority: true, tag: 'right' }); }
+    // the name line belongs to the docked thing: a pause during the collect cut it → say it again
+    else if (world.state === 'round' && lastRight && lastRight.said && world.phase === 'collect' && !isCountSel()) { BJ.UI.say(lastRight.text); speak(lastRight.text, { priority: true, tag: 'right' }); }
   }
 
   let lastPromptText = '', lastAsk = null;
@@ -323,7 +336,7 @@
       }
       case 'round': {
         BJ.UI.fadeBubble(false); BJ.Audio.setFanfare(false);
-        stats.rounds++; idleSaid = 0; lastAsk = null; lastPromptText = ''; lastRight = null; roundMissed = false;
+        stats.rounds++; idleSaid = 0; lastAsk = null; lastPromptText = ''; lastPromptPlain = ''; lastRight = null; roundMissed = false;
         BJ.UI.setDots(world.roundsPerLevel || 4, e.round % (world.roundsPerLevel || 4));
         BJ.UI.say(T('rise'));   // shown, not spoken: the question follows in a moment
         weather.resize(view.W, view.H, world.layout);
@@ -341,6 +354,7 @@
         dropTagged(['flavour', 'right', 'lantern']);   // the question goes first
         const txt = askText(Object.assign({}, e, { first: !!e.first }));
         lastPromptText = txt;
+        lastPromptPlain = e.first ? '' : txt;   // a first ask: the idle nudge builds the plain wording when it is needed (no opener)
         // the chapter / weather line may still be talking: the question cuts it — never a right / wrong / count line
         const flav = BJ.Voice && BJ.Voice.currentTag && BJ.Voice.currentTag() === 'flavour';
         BJ.UI.say(txt); speakPrompt(txt, { priority: true, interrupt: !!flav });
@@ -350,7 +364,7 @@
         idleSaid = 0; BJ.UI.fadeBubble(false); hintBySay = false;
         dropTagged(['lantern', 'flavour']);
         const txt = line('sayNext', ev2(e), 'next.any');
-        lastPromptText = txt; if (!lastAsk) lastAsk = e;
+        lastPromptText = txt; lastPromptPlain = txt; if (!lastAsk) lastAsk = e;
         BJ.UI.say(txt); speakPrompt(txt, { priority: true });
         break;
       }
@@ -360,25 +374,27 @@
         BJ.Audio.play('right');
         render.burst('sparkles', e.x, e.y - (world.layout ? world.layout.itemH * 0.5 : 40), { n: 12, color: th.color });
         if (e.mode === 'countSeq' || (world.cur && world.cur.mode === 'countSeq')) render.burst('count', e.x, e.y - (world.layout ? world.layout.itemH * 1.25 : 110), { n: e.count || (e.flight + 1) });
-        // the right line only NAMES the thing ("A red kite!"); the countdown follows at `aim`
+        // fix round 2 (QA P2-1/P2-2, playtest R1–R5): Bobo says ONLY the countdown at `aim` (same frame); the name line
+        // ("A red kite!") waits for the `dock`, when the thing is right there beside the rocket (VOICE §2.1)
         const txt = line('sayRight', ev2(e), 'praise');
-        lastRight = { text: txt };
-        // a wrong / hint line still speaking is moot: the name line may cut it
+        lastRight = { text: txt, said: false };
+        // a wrong / hint line still speaking is moot now
         const curTag = BJ.Voice && BJ.Voice.currentTag ? BJ.Voice.currentTag() : null;
         if (curTag === 'wrong' || curTag === 'hint') { lineUntil = 0; guarded.length = 0; }
-        // the child already answered: a question that has not started yet is no longer needed
-        if (pendingPrompt) { dropTagged('prompt'); pendingPrompt = null; promptUntil = Math.min(promptUntil, performance.now()); }
-        speakRight(txt);
-        BJ.UI.say(txt);
+        // R2: the child answered the question — one still waiting is dropped, one still being spoken loses its guard (the countdown
+        // may cut it at `aim`)
+        if (pendingPrompt || curTag === 'prompt') { dropTagged('prompt'); pendingPrompt = null; promptSpeaking = null; promptQueued = false; promptUntil = 0; }
+        dropTagged(['right', 'idle', 'flavour', 'poke', 'tap', 'surprise']);
         break;
       }
       case 'aim': {   // the engine sputters; ONE countdown line through Voice.sayLiftoff (VOICE §2.1)
         stats.aims++;
         BJ.Audio.play('aim');
         const txt = BJ.I18N && BJ.I18N.sayLiftoff ? BJ.I18N.sayLiftoff(curLang()) : 'Three, two, one, go!';
-        if (BJ.Voice && BJ.Voice.sayLiftoff) { lastSpoken = txt; BJ.Voice.sayLiftoff({ lang: curLang(), text: txt }); }
+        // the question was just answered: the countdown may cut it (and a moot wrong / hint line) — never a count line
+        if (BJ.Voice && BJ.Voice.sayLiftoff) { lastSpoken = txt; BJ.Voice.sayLiftoff({ lang: curLang(), text: txt, cut: ['prompt', 'wrong', 'hint'] }); }
         else speak(txt, { priority: true, tag: 'liftoff' });
-        BJ.UI.say(txt);
+        sayInBubbleOnStart(txt);
         break;
       }
       case 'launch':
@@ -388,14 +404,17 @@
       case 'dock':
         stats.docks++; BJ.Audio.play('dock');
         if (world.layout) render.burst('ring', e.x, e.y, { size: 70, rgb: '255,246,214' });
-        if (dockSaidRound !== world.round + world.level * 10 && !isCountSel() && quiet() && Math.random() < 0.3) { dockSaidRound = world.round + world.level * 10; speak(T('dock'), { tag: 'dock' }); }
+        // the name line, now that the thing is right there (in countSel the count line names it: "… Six coconuts!")
+        if (lastRight && !lastRight.said && !isCountSel()) { lastRight.said = true; speakRight(lastRight.text); sayInBubbleOnStart(lastRight.text); }
+        else if (!lastRight && dockSaidRound !== world.round + world.level * 10 && !isCountSel() && quiet() && Math.random() < 0.3) { dockSaidRound = world.round + world.level * 10; speak(T('dock'), { tag: 'dock' }); }
         break;
       case 'sink': stats.sinks++; BJ.Audio.play('sink'); break;
       case 'stone': stats.stones++; BJ.Audio.play('stone'); break;
       case 'count': {
         stats.counts++;
         BJ.Audio.play('pip', { i: e.i });
-        if (e.camp || e.finale) { const sd = e.x > view.W / 2 ? -40 : 40; render.burst('count', e.x + sd, e.y, { n: e.i, size: 52, disc: true }); break; }
+        // the numeral disc (r 0.63·52) beside its lantern, on the inner side — never covering it (visual P2-3)
+        if (e.camp || e.finale) { const lw = (world.layout && world.layout.lanternW) || 48, sd = (e.x > view.W / 2 ? -1 : 1) * (0.5 * lw + 0.63 * 52 + 12); render.burst('count', e.x + sd, e.y, { n: e.i, size: 52, disc: true }); break; }
         // the collect count of a countSel sign: ONE count line ("One, two, three, four! Four coconuts!") on the first pip
         render.burst('count', e.x, e.y - (world.layout ? world.layout.itemH * 1.15 : 100), { n: e.i });
         if (e.i === 1) {
@@ -411,10 +430,12 @@
         if (e.thing) sessionLanterns.push(e.thing);
         BJ.Audio.play('lantern', { i: e.slot || 0 });
         render.burst('sparkles', e.x, e.y, { n: 8, color: e.thing && e.thing.color });
-        // the flight's praise — skipped in countSel (the count run was the praise), when a question is already waiting and
-        // while another flight of the round follows (its isles rise, its `next` reminder is due)
+        // the flight's praise — skipped in countSel (the count run was the praise), when a question is already waiting, while
+        // another flight of the round follows (its isles rise, its `next` reminder is due) and when the finale follows (the last
+        // flight's lantern arrives in `collect`: the finale count says it — QA P3-3)
         const follows = world.phase === 'rise' || world.phase === 'play' || (world.cur && world.flight < world.cur.k && world.phase !== 'finale' && world.phase !== 'collect');
-        if (!isCountSel() && !pendingPrompt && !follows && performance.now() - lastPraise > 1200) {
+        const finaleNext = world.phase === 'collect' || world.phase === 'finale';
+        if (!isCountSel() && !pendingPrompt && !follows && !finaleNext && performance.now() - lastPraise > 1200) {
           lastPraise = performance.now();
           const t = line('sayLantern', ev2(e), 'lantern.any');
           dropTagged('right');
@@ -488,7 +509,10 @@
       case 'assistArmed': BJ.Audio.play('hint'); break;
       case 'assist': stats.assists++; break;
       case 'idle':
-        if (++idleSaid <= 4) speak(T('idle') + ' ' + currentPrompt(), { tag: 'idle' });
+        if (++idleSaid <= 4) {   // no first-ask opener ("Let's fly!") again (QA P3-5)
+          if (!lastPromptPlain && lastAsk && lastAsk.type === 'ask' && lastAsk.first && lastPromptText) lastPromptPlain = askText(Object.assign({}, lastAsk, { first: false }));
+          speak(T('idle') + ' ' + (lastPromptPlain || currentPrompt()), { tag: 'idle' });
+        }
         else if (idleSaid >= 5 && !bot) pause();   // ≈ 2 min without a touch: nobody is playing — pause
         break;
       case 'pokeBobo': {
@@ -626,23 +650,28 @@
     render.draw(world, weather, { dt: dt * Math.min(speed, 4), lang: curLang(), title: mode === 'title' || mode === 'loading', speaking: sp, done: mode === 'done', debug: FLAGS.debug });
     adapt(raw);
   }
-  /** safety net: the DOM speech bubble (and the HUD pills) step back while the rocket flies under them */
-  let bubbleUnder = false;
+  /** safety net: the DOM speech bubble (and the HUD pills) step back whenever the rocket is under them — flying, and also docked
+   *  on a high isle or parked through the finale (fix round 2, visual P2-2) */
+  let bubbleUnder = false, bubbleSoft = false;
   const FLYING = { aim: 1, fly: 1, brake: 1, loop: 1, home: 1 };
   function bubbleOverArt() {
-    let on = false, hu = false;
+    let on = false, hu = false, soft = false;
     const r = world.rocket, L = world.layout;
-    if (mode === 'play' && L && world.state === 'round' && r && FLYING[r.state] && world.rocketBox) {
+    if (mode === 'play' && L && (world.state === 'round' || world.state === 'roundDone') && r && world.rocketBox) {
       const b = world.rocketBox();
       const B = L.bubble;
       if (B) {
         const bb = $('bubble').offsetHeight ? Math.min(B.h, $('bubble').offsetHeight / view.s) : B.h;   // the bubble's real (shrunk) height
-        on = b.y < B.y + bb && b.x + b.w + 10 > B.x && b.x - 10 < B.x + B.w;
+        const ov = b.y < B.y + bb && b.x + b.w + 10 > B.x && b.x - 10 < B.x + B.w;
+        // flying under it: the bubble steps far back; parked / docked under it (a high stone, the finale): only a little — the
+        // question on it stays readable while Bobo's cap shows through
+        on = ov && !!FLYING[r.state]; soft = ov && !on;
       }
       const Hd = (world.hudKeep && world.hudKeep[0]) || L.hud;
       if (Hd) hu = b.y < Hd.y + Hd.h + 10 && b.x + b.w + 10 > Hd.x && b.x - 10 < Hd.x + Hd.w;
     }
     if (on !== bubbleUnder) { bubbleUnder = on; BJ.UI.bubbleUnder(on); }
+    if (soft !== bubbleSoft) { bubbleSoft = soft; $('bubble').classList.toggle('under-soft', soft); }
     if (hu !== hudUnder) { hudUnder = hu; $('hud').classList.toggle('under', hu); }
   }
   let hudUnder = false;
