@@ -1,0 +1,16 @@
+{
+  "name": "Zuzu's Treehouse Beat",
+  "short_name": "Treehouse Beat",
+  "description": "Drum on the beat with Zuzu the bee and catch coins tossed in gravity arcs in a jungle treehouse!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2f5a24",
+  "theme_color": "#6cb84c",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
