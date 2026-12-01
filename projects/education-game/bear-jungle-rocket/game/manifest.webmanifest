@@ -1,0 +1,29 @@
+{
+  "name": "Bobo’s Jungle Rocket · Tên Lửa Rừng Xanh Của Gấu Bobo",
+  "short_name": "Jungle Rocket",
+  "description": "Learning game with Bobo the little sun bear: tap the floating island Bobo asks for and fly his bamboo rocket there over the jungle. Colours, shapes, counting, animal homes, letters, numbers. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#A9CFE4",
+  "theme_color": "#A9CFE4",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
