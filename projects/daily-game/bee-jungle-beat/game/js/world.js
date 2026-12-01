@@ -107,14 +107,16 @@
     easy: {
       name: 'easy', oneButton: true,
       perfectWin: 0.10, goodWin: 0.22, earlyWin: 0.34, wrongLaneMiss: false,
-      missCost: 0.04, firstLevelCostMul: 1,
+      missCost: 0.035, firstLevelCostMul: 1,            // playtest: softer floor 1 → 2 step for 3–4-year-olds
       grooveFloor: 0.05, grooveFloorLevels: 1,
       minGap: 0.5, eighthsFrom: 99, chordsFrom: 99, maxDensity: 4,
-      densStart: [1.2, 1.6, 2.0, 2.4], densRamp: 0.8, densLap: 0.3
+      densStart: [1.2, 1.4, 1.8, 2.2], densRamp: 0.8, densLap: 0.3
     },
     normal: {
       name: 'normal',
-      densStart: [1.5, 1.8, 2.3, 2.9],              // fork playtest: gentler climb floor 1 → 3 for 4–6-year-olds
+      densStart: [1.5, 1.8, 2.1, 2.4],              // playtest: no density jump onto the long Moon arcs
+      chordsFrom: 4,                                // playtest: chords only on the second climb (Rain/Moon were spikes)
+      missCost: 0.07, firstLevelCostMul: 0.57,      // playtest: break-even ~70 %; floor-1 cost stays 0.04
       emptyCost: 0.02                               // fork playtest: an empty tap on floor 1 costs a little (anti-metronome)
     },
     hard: {

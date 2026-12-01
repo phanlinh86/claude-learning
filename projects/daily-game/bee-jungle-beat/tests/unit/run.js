@@ -81,9 +81,9 @@ test('tables: CONFIG (no helper keys), DIFFICULTY, GEOM, LEVELS (§5.1)', () => 
   assert.strictEqual([n.cfg.perfectWin, n.cfg.goodWin, n.cfg.earlyWin].join(), '0.075,0.17,0.34');
   assert.strictEqual([e.cfg.perfectWin, e.cfg.goodWin, e.cfg.earlyWin].join(), '0.1,0.22,0.34');
   assert.strictEqual([h.cfg.perfectWin, h.cfg.goodWin, h.cfg.earlyWin].join(), '0.055,0.09,0.28');
-  assert.deepStrictEqual([n.cfg.missCost, e.cfg.missCost, h.cfg.missCost, n.cfg.firstLevelCostMul, n.cfg.emptyCost], [0.08, 0.04, 0.13, 0.5, 0.02]);
+  assert.deepStrictEqual([n.cfg.missCost, e.cfg.missCost, h.cfg.missCost, n.cfg.firstLevelCostMul, n.cfg.emptyCost], [0.07, 0.035, 0.13, 0.57, 0.02]);
   assert.strictEqual(n.cfg.wrongLaneMiss, true); assert.strictEqual(e.cfg.wrongLaneMiss, false);
-  assert.deepStrictEqual([n.cfg.chordsFrom, h.cfg.chordsFrom, e.cfg.chordsFrom >= 99], [2, 1, true]);
+  assert.deepStrictEqual([n.cfg.chordsFrom, h.cfg.chordsFrom, e.cfg.chordsFrom >= 99], [4, 1, true]);
   assert.deepStrictEqual(J(G), { launch: { x: 0.13, y: 0.40 }, pads: [{ x: 0.42, y: 0.84 }, { x: 0.63, y: 0.84 }, { x: 0.84, y: 0.84 }], padHalfW: 0.075, deckY: 0.97, top: 0.02, zuzuY: 0.62 });
   assert.deepStrictEqual(J(JB.LEVELS.map(L => [L.key, L.name, L.floor, L.bpm, L.gravKind, L.flightBeats])),
     [['roots', 'Root Hollow', 1, 84, 'normal', 2], ['vines', 'Vine Lounge', 2, 92, 'floaty', 3], ['rain', 'Rain Deck', 3, 100, 'heavy', 2], ['moon', 'Moon Lookout', 4, 104, 'floaty', 4]]);
@@ -323,7 +323,7 @@ test('chart: floor 1 (Normal/Easy) moves only to a neighbouring drum; no fast (<
   assert.ok(checked > 3000); assert.strictEqual(jumps, 0, 'fast cross-drum jumps'); assert.strictEqual(wide, 0, 'floor 1 left↔right jumps');
 });
 
-test('chart: chords only from floor 3 on Normal, floor 2 on Hard, never on Easy; two coins, different drums, room around them', () => {
+test('chart: chords only from the second climb on Normal, floor 2 on Hard, never on Easy; two coins, different drums, room around them', () => {
   const count = { normal: [], hard: [], easy: [] };
   for (const d of DIFFS) for (let L = 0; L < 8; L++) {
     let ch = 0;
@@ -344,8 +344,8 @@ test('chart: chords only from floor 3 on Normal, floor 2 on Hard, never on Easy;
     count[d][L] = ch / 2;
   }
   assert.ok(count.easy.every(c => c === 0), 'easy: none ' + count.easy);
-  assert.ok(count.normal[0] === 0 && count.normal[1] === 0, 'normal floors 1–2: none');
-  assert.ok(count.normal[2] > 3 && count.normal[3] > 3, 'normal floors 3–4 have chords ' + count.normal);
+  assert.ok(count.normal.slice(0, 4).every(c => c === 0), 'normal first climb: none ' + count.normal);
+  if (count.normal.length > 4) assert.ok(count.normal[4] > 3, 'normal second climb has chords ' + count.normal);
   assert.ok(count.hard[0] === 0 && count.hard[1] > 3, 'hard from floor 2 ' + count.hard);
 });
 
@@ -406,7 +406,7 @@ test('judging: wrong drum, earliest coin first, one-button, timing offset, empty
   assert.strictEqual(tapAt(w, 2, 2).type, 'empty'); assert.strictEqual(w.groove, g);
   // Normal floor 1 only: an empty tap costs emptyCost × firstLevelCostMul
   w = custom('normal', [{ time: 2, lane: 0 }]); run(w, 1.5); g = w.groove;
-  assert.strictEqual(tapAt(w, 1, 1.6).type, 'empty'); near(g - w.groove, 0.02 * 0.5, 1e-9, 'floor-1 empty tap cost');
+  assert.strictEqual(tapAt(w, 1, 1.6).type, 'empty'); near(g - w.groove, 0.02 * 0.57, 1e-9, 'floor-1 empty tap cost');
   for (const d of ['easy', 'hard']) { w = custom(d, [{ time: 2, lane: 0 }]); run(w, 1.5); g = w.groove; tapAt(w, 1, 1.0); assert.strictEqual(w.groove, g, d + ': empty tap free'); }
   // two coins in the window on the same drum → the earliest
   w = custom('normal', [{ time: 2, lane: 0 }, { time: 2.25, lane: 0 }]);
@@ -466,11 +466,11 @@ test('buzz meter, combo, multiplier, score rules (sun ×3)', () => {
   assert.ok(w.drainEvents().some(e => e.type === 'combobreak' && e.combo === 45), 'combobreak when combo ≥ 5');
   assert.strictEqual(w.combo, 0); assert.strictEqual(w.mult, 1);
   const a = custom('normal', [{ time: 1 }, { time: 2 }, { time: 3 }]); a.level = 0; a.groove = 0.27;
-  run(a, 1.5); near(a.groove, 0.27 - 0.08 * 0.5, 1e-9, 'floor 1 half cost');
+  run(a, 1.5); near(a.groove, 0.27 - 0.07 * 0.57, 1e-9, 'floor 1 half cost');
   assert.ok(a.drainEvents().some(e => e.type === 'groovelow'));
-  const b = custom('normal', [{ time: 1 }]); b.level = 2; b.groove = 0.5; run(b, 1.5); near(b.groove, 0.42, 1e-9);
+  const b = custom('normal', [{ time: 1 }]); b.level = 2; b.groove = 0.5; run(b, 1.5); near(b.groove, 0.43, 1e-9);
   const h = custom('hard', [{ time: 1 }]); h.level = 2; h.groove = 0.5; run(h, 1.5); near(h.groove, 0.37, 1e-9);
-  const e = custom('easy', [{ time: 1 }]); e.level = 2; e.groove = 0.5; run(e, 1.5); near(e.groove, 0.46, 1e-9);
+  const e = custom('easy', [{ time: 1 }]); e.level = 2; e.groove = 0.5; run(e, 1.5); near(e.groove, 0.465, 1e-9);
 });
 
 test('dead: buzz meter 0 → dead once, Zuzu sleepy; normal with no taps dies on floor 1', () => {

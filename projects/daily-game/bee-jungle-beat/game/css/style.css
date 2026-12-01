@@ -315,10 +315,10 @@ body.touch .tagline,body.touch .best-line{font-size:max(14px, 1em)}
 .btn-tiny.armed{background:#e8574f;color:#fff}
 
 /* ---------- QA round 2 (docs/reports/visual_qa.md, functional_qa.md) ---------- */
-/* V5 the Game Over panel never covers sleepy Momo (he sits at the left / bottom of the stage) */
+/* V5 the Game Over panel never covers sleepy Zuzu (she sits at the left / bottom of the stage) */
 @media (orientation:landscape){ #scrOver{justify-content:flex-end;padding-right:calc(var(--u)*4)} }
 @media (orientation:portrait){ #scrOver{align-items:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 72px)} }
-/* V6 portrait title: buttons sit high, clear of the demo Momo */
+/* V6 portrait title: buttons sit high, clear of the demo Zuzu */
 @media (orientation:portrait){ #scrTitle{align-items:flex-start;padding-top:12vh} #scrTitle .title-wrap{margin-top:0} }
 /* V11 finger-sized picture buttons */
 @media (pointer:coarse){ .btn-tiny,.slot .shape button{min-height:40px;font-size:max(13px,calc(var(--u)*1.4))} }
@@ -330,7 +330,7 @@ body.touch .tagline,body.touch .best-line{font-size:max(14px, 1em)}
   #scrSettings .set-volume{grid-column:span 2}
   .set-volume input[type=range]{max-width:min(22vw,180px)}
 }
-/* V6 phone portrait: the demo Momo swings in the left column at the upper rail (css ≈ 15–145 px), right where the menu
+/* V6 phone portrait: the demo bee and Bongo sit in the play box (css ≈ 15–145 px), right where the menu
    would be, and there is no room above him for logo + four finger-sized buttons. So the menu stacks in the right column. */
 @media (orientation:portrait) and (max-width:600px){
   #scrTitle{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}
@@ -345,3 +345,6 @@ body.touch .tagline,body.touch .best-line{font-size:max(14px, 1em)}
   #scrSettings .settings{gap:calc(var(--u)*.55)}
   #scrSettings .menu{margin-top:calc(var(--u)*1.1)}
 }
+/* Zuzu QA (2026-12-01): the last Game Over stat ("Reached: …") may wrap on narrow phones; NEW! badge stays inside */
+.stats .st:last-child{white-space:normal}
+@media (max-height:430px){ .new-best{right:calc(var(--u)*-1.2);top:calc(var(--u)*-1.6)} }

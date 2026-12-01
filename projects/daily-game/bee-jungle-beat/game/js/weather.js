@@ -161,7 +161,7 @@
     var sx = w / this.width, sy = h / this.height;
     for (var i = 0; i < this.particles.length; i++) {
       var p = this.particles[i];
-      p.x *= sx; p.y *= sy; p.x0 *= sx; p.y0 *= sy;
+      p.x *= sx; p.y *= sy; p.x0 *= sx; p.y0 *= sy; p._px = p.x; p._py = p.y;
       if (p.stopY !== undefined) p.stopY *= sy;
       if (p.bob) p.bob = 0;
     }
@@ -314,6 +314,7 @@
     var pulse = this._pulse * this._pulse;
     var kx = env && env.kitX, ky = env && env.kitY;
     if (env && isFinite(env.grav) && env.grav > 0) this.grav = env.grav;
+    for (i = 0; i < this.particles.length; i++) { p = this.particles[i]; p._px = p.x; p._py = p.y; }   // renderer interpolates
     for (i = this.particles.length - 1; i >= 0; i--) {
       p = this.particles[i];
       if (p.fx) {
@@ -383,7 +384,7 @@
           p.sx = 0.22 + 0.78 * Math.abs(cf);
           p.flipX = Math.cos(p.head) < 0 ? -1 : 1;
           p.rot = clamp(0.35 * Math.sin(p.head) * p.flipX, -0.35, 0.35);
-          if (kx !== undefined && ky !== undefined) {   // shy of Momo's drumsticks
+          if (kx !== undefined && ky !== undefined) {   // shy of Zuzu
             var bx = p.x - kx, by = p.y - ky, b2 = bx * bx + by * by;
             if (b2 < 90 * 90 && b2 > 1) { p.x += bx / Math.sqrt(b2) * 30 * h; p.y += by / Math.sqrt(b2) * 30 * h; }
           }

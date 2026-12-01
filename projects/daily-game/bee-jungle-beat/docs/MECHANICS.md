@@ -191,3 +191,16 @@ Bronze = finish floor 1 (every small child who completes a song gets one). Silve
 | Easy | 5,000 | 50,000 | 100,000 |
 | Normal | 20,000 | 75,000 | 250,000 |
 | Hard | 50,000 | 150,000 | 450,000 |
+
+## Playtest tuning applied (2026-12-01, `docs/reports/playtest.md`)
+| key | old | new | why |
+|---|---|---|---|
+| `DIFFICULTY.normal.chordsFrom` | 2 | **4** | chords on the second climb only; Rain/Moon were spikes for 6-year-olds |
+| `DIFFICULTY.normal.densStart` | [1.5, 1.8, 2.3, 2.9] | **[1.5, 1.8, 2.1, 2.4]** | no density jump onto the long Moon arcs |
+| `DIFFICULTY.normal.missCost` | 0.08 | **0.07** | break-even accuracy ~73 % → ~70 % |
+| `DIFFICULTY.normal.firstLevelCostMul` | 0.5 | **0.57** | keeps the floor-1 miss cost at 0.04 |
+| `DIFFICULTY.easy.missCost` | 0.04 | **0.035** | softer floor 1 → 2 step for 3–4-year-olds |
+| `DIFFICULTY.easy.densStart` | [1.2, 1.6, 2.0, 2.4] | **[1.2, 1.4, 1.8, 2.2]** | same smoothing on Easy |
+| `UI.MEDALS` (ui.js) | easy 5k/50k/100k, normal 20k/75k/250k, hard 50k/150k/450k | **easy 5k/20k/75k, normal 10k/35k/120k, hard 35k/110k/300k** | silver ≈ 2 floors, gold = the whole treehouse, platinum = a good second climb |
+
+Result (Normal 6-year-old model, 100 runs): clears the treehouse 45 → 84 %, floors 100/98/97/88 % (was 100/98/77/60 %). Normal floor 1 and all Normal/Hard exploits unchanged.

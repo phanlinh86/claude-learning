@@ -21,7 +21,7 @@ Scaffold: forked from `projects/daily-game/panda-dino-drums` (storage, assets, a
   - `launch = {x: 0.13, y: 0.40}` — Bongo's toss hand (coins start here).
   - `pads = [{x: 0.42, y: 0.84}, {x: 0.63, y: 0.84}, {x: 0.84, y: 0.84}]` — landing point = centre of each drum's top skin.
   - `padHalfW = 0.075` (half-width of a drum skin in P x), `deckY = 0.97` (deck surface for missed-coin bounces), `top = 0.02` (arcs must never go above this).
-  - `zuzuY = 0.62` — Zuzu's hover height when idle (she hovers above-left of the drum of her lane so the coin path stays visible).
+  - `zuzuY = 0.62` — Zuzu's hover height when idle (she hovers above-RIGHT of the drum of her lane, away from the incoming arcs, so the coin path stays visible).
 - Draw order: wall → window with jungle view → vines + wall decor → deck → Bongo's branch + Bongo → drums (with approach rings) → coins in flight → Zuzu → front particles → fx → HUD.
 - Overlays never cover the drums, Zuzu or the coin arcs' last third: judgement words above the drum, banners in the top third over the left half.
 - Input mapping (touch / mouse): the tap's x in P → nearest drum (boundaries midway between drum centres; everything left of drum 0's boundary is drum 0). Renderer exposes `laneAtX(screenX)`.

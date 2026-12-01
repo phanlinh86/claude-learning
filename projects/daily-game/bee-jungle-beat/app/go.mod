@@ -1,4 +1,4 @@
-module momosdinodrums
+module zuzustreehousebeat
 
 go 1.22
 

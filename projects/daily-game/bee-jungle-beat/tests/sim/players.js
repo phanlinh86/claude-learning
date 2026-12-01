@@ -64,6 +64,55 @@ const PRESETS = {
       tempoSigma: 0.1, notice: 1.2
     };
   },
+  /* ---- playtest 2026-12-01 additions (docs/reports/playtest.md §2) ----
+   * Gravity-aware knobs (all optional, used by Human.step per note; T = that coin's flight time in s):
+   *   weber      σ_t = hypot(σ, weber·T): timing error grows with the time the coin is in the air (reading a long arc)
+   *   shortR/shortK  σ += shortK·max(0, shortR − T): error grows when the flight is shorter than the reading time
+   *   shortWrong wrong drum += shortWrong·max(0, shortR − T)/shortR (no time to see where a quick coin goes)
+   *   wrongFlight wrong drum ×(1 + wrongFlight·max(0, T − 1.43)) (long floaty arcs: harder to see which drum)
+   *   chordOne   on a chord: taps only one of the two coins with this p (the other is missed late)
+   *   chordWrong on a chord: the second thumb goes to the wrong (third) drum with this p
+   *   beatWeber  σ_t = hypot(σ, beatWeber·beatLen): a "beat reader" (error ∝ beat interval, gravity-blind) */
+  // a 4-year-old on Easy: one button, wide noise, sometimes no tap, sometimes double taps
+  kid4(r) {
+    return {
+      name: 'kid 4 (Easy)', sigma: r.range(0.11, 0.16), bias: r.range(0.04, 0.10), wrongLane: 0.25,
+      skip: 0.10, lapseRate: 1 / 25, lapseDur: [2, 6], refr: 0.40, refrSkip: 0.45, doubleTap: 0.12,
+      tempoSigma: 0.5, notice: 0.7
+    };
+  },
+  // a 6-year-old on Normal: timing noise, wrong drum more often on long floaty arcs and on chords
+  kid6n(r) {
+    return {
+      name: 'kid 6 (arcs + chords)', sigma: r.range(0.07, 0.10), bias: r.range(0.02, 0.06), wrongLane: r.range(0.07, 0.11),
+      skip: 0.03, lapseRate: 1 / 45, lapseDur: [2, 4], refr: 0.25, refrSkip: 0.3, doubleTap: 0.05,
+      tempoSigma: 0.4, notice: 0.9, wrongFlight: 0.9, chordOne: 0.35, chordWrong: 0.15
+    };
+  },
+  // arc reader A: watches the whole arc; error grows with flight length (floaty floors are the hard ones)
+  floatyReader(r) {
+    return {
+      name: 'arc reader: long flights hard', sigma: 0.06, bias: r.range(0.02, 0.05), wrongLane: 0.06,
+      skip: 0.03, lapseRate: 1 / 60, lapseDur: [2, 4], refr: 0.25, refrSkip: 0.3, doubleTap: 0.04,
+      tempoSigma: 0, notice: 5, chordOne: 0.15, weber: 0.05, wrongFlight: 0.9
+    };
+  },
+  // arc reader B: needs ~1.5 s to read an arc; short heavy flights are the hard ones
+  heavyReader(r) {
+    return {
+      name: 'arc reader: short flights hard', sigma: 0.085, bias: r.range(0.02, 0.05), wrongLane: 0.05,
+      skip: 0.03, lapseRate: 1 / 60, lapseDur: [2, 4], refr: 0.25, refrSkip: 0.3, doubleTap: 0.04,
+      tempoSigma: 0, notice: 5, chordOne: 0.15, shortR: 1.5, shortK: 0.15, shortWrong: 0.15
+    };
+  },
+  // control: a pure beat reader (error ∝ beat length, ignores the arcs) with the same floor-1 σ ≈ 0.09
+  beatReader(r) {
+    return {
+      name: 'beat reader (gravity-blind)', sigma: 0.05, bias: r.range(0.02, 0.05), wrongLane: 0.07,
+      skip: 0.03, lapseRate: 1 / 60, lapseDur: [2, 4], refr: 0.25, refrSkip: 0.3, doubleTap: 0.04,
+      tempoSigma: 0, notice: 5, chordOne: 0.15, beatWeber: 0.105
+    };
+  },
   // a 3-year-old on Easy: slow, late, often distracted
   toddler(r) {
     return {
@@ -103,10 +152,26 @@ Human.prototype.step = function (dt) {
     if (absT < this._lapseUntil) continue;                               // looking away
     if (p.onlyLane !== undefined && n.lane !== p.onlyLane) continue;
     if (r.chance(p.skip)) continue;
-    let t = n.time + p.bias + r.gauss() * p.sigma * tempoK;
-    if (t - this._lastPlan < p.refr && r.chance(p.refrSkip)) continue;
+    const T = n.time - (n.tLaunch !== undefined ? n.tLaunch : n.time - w.flight);
+    let sig = p.sigma * tempoK;
+    if (p.weber) sig = Math.hypot(sig, p.weber * T);
+    if (p.beatWeber) sig = Math.hypot(sig, p.beatWeber * w.beatLen);
+    if (p.shortR) sig += (p.shortK || 0) * Math.max(0, p.shortR - T);
+    let wl = p.wrongLane * (1 + (p.wrongFlight || 0) * Math.max(0, T - 1.43));
+    if (p.shortR && p.shortWrong) wl += p.shortWrong * Math.max(0, p.shortR - T) / p.shortR;
+    // chords: the partner coin (same landing time, other drum)
+    let chordWrong = false;
+    if (n.chord) {
+      const partner = notes.find(m => m !== n && m.chord && Math.abs(m.time - n.time) < 1e-9);
+      if (partner && !this._seen[partner.id]) {           // first coin of the chord we look at
+        if (p.chordOne && r.chance(p.chordOne)) this._seen[partner.id] = true;   // only one thumb
+      } else if (partner && p.chordWrong && r.chance(p.chordWrong)) chordWrong = true;
+    }
+    let t = n.time + p.bias + r.gauss() * sig;
+    if (!(n.chord && p.chordOne !== undefined) && t - this._lastPlan < p.refr && r.chance(p.refrSkip)) continue;
     let lane = oneB ? -1 : n.lane;
-    if (!oneB && r.chance(p.wrongLane)) lane = n.lane === 1 ? (r.chance(0.5) ? 0 : 2) : 1;
+    if (!oneB && chordWrong) lane = [0, 1, 2].find(l => l !== n.lane && !notes.some(m => m.chord && m.lane === l && Math.abs(m.time - n.time) < 1e-9));
+    else if (!oneB && r.chance(Math.min(0.9, wl))) lane = n.lane === 1 ? (r.chance(0.5) ? 0 : 2) : 1;
     this._plans.push({ t, lane }); this._lastPlan = t;
     if (r.chance(p.doubleTap)) this._plans.push({ t: t + r.range(0.10, 0.20), lane });
   }
@@ -166,6 +231,31 @@ Metronome.prototype.step = function (dt) {
   }
 };
 
+/* Toss-beat exploit: ignore landings, tap at the moment Bongo tosses a coin (the visible cue; tosses sit on the
+ * beat grid, so they often coincide with an earlier coin's landing). 'all' = all three drums, 'lane' = the drum
+ * the tossed coin is heading to, 'one' = the one-button / single tap. σ = 30 ms. */
+function TossTapper(JB, world, mode, seed) {
+  this.w = world; this.mode = mode; this.r = new JB.RNG(seed); this.desc = { name: 'toss-beat tapper ' + mode };
+  this._next = 0; this._level = -1;
+}
+TossTapper.prototype.step = function (dt) {
+  const w = this.w;
+  if (w.level !== this._level) { this._level = w.level; this._next = 0; }
+  if (w.state !== 'ready' && w.state !== 'playing') return;
+  const now = w.songTime + (w._acc || 0), notes = w.notes;
+  let lastT = -1e9;
+  while (this._next < notes.length && notes[this._next].tLaunch < now + dt) {
+    const n = notes[this._next++];
+    if (Math.abs(n.tLaunch - lastT) < 1e-6 && this.mode !== 'lane') continue;   // chord: one toss moment
+    lastT = n.tLaunch;
+    const off = n.tLaunch + this.r.gauss() * 0.03 - now;
+    if (this.mode === 'all') { w.tap(0, off); w.tap(1, off); w.tap(2, off); }
+    else if (this.mode === 'lane') w.tap(n.lane, off);
+    else w.tap(-1, off);
+    if (w.state !== 'ready' && w.state !== 'playing') return;
+  }
+};
+
 /* JB.Bot wrapper so all players look the same to run.js. */
 function BotP(JB, world, skill, seed) {
   this.b = new JB.Bot(world, { skill, seed }); this.desc = { name: 'bot ' + skill, skill };
@@ -187,6 +277,9 @@ function makePlayer(JB, world, kind, seed) {
   if (kind === 'beatBoth') return new Metronome(JB, world, 'both', seed);
   if (kind === 'beatOne') return new Metronome(JB, world, 'one', seed);
   if (kind === 'idle') return new Idle();
+  if (kind === 'tossAll') return new TossTapper(JB, world, 'all', seed);
+  if (kind === 'tossLane') return new TossTapper(JB, world, 'lane', seed);
+  if (kind === 'tossOne') return new TossTapper(JB, world, 'one', seed);
   const pre = PRESETS[kind];
   if (!pre) throw new Error('unknown player ' + kind);
   const r0 = new JB.RNG(seed * 7919 + 13);

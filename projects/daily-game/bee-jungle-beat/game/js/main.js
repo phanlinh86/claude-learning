@@ -173,7 +173,7 @@
 
     // ---------------- input ----------------
     playerCanAct() { return this.mode === 'playing' && this.world && this.world.state !== 'dead' && this.deadT < 0 && !this.bot; },
-    /* Tap a lane (0 upper, 1 lower, -1 any). The tap is judged at the moment it happened, not at the last frame:
+    /* Tap a drum (0 left, 1 middle, 2 right, -1 any). The tap is judged at the moment it happened, not at the last frame:
      * delta = time since the world was last advanced, minus the player's timing offset (Bluetooth headphones). */
     tap(lane) {
       JB.Audio.unlock();
@@ -214,7 +214,11 @@
             return;
           }
         }
-        if (this.mode === 'over' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); if (this.canRestart()) this.startGame(); return; }
+        if (this.mode === 'over' && (e.code === 'Enter' || e.code === 'Space')) {
+          const f = document.activeElement;
+          if (f && f.tagName === 'BUTTON' && f.id !== 'btnAgain') return;   // a focused Menu / Score Card button does its own job
+          e.preventDefault(); if (this.canRestart()) this.startGame(); return;
+        }
         if (this.mode === 'title' && ui === 'scrTitle' && e.code === 'Space') {
           const f = document.activeElement;
           if (f && f.tagName === 'BUTTON' && f.id !== 'btnPlay') return;

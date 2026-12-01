@@ -116,7 +116,7 @@
     /* Only what the first screen needs blocks start-up; the upper floors' art streams in behind the title. */
     async loadAll(onProgress) {
       const keys = Object.keys(files);
-      const later = k => /^(ferns|nests|sky)_/.test(k);
+      const later = k => /^(vines|rain|moon)_/.test(k);   // PERF: floors 2–4 (9 SVGs) stream in behind the first frame (the old fork names matched nothing)
       let done = 0;
       const one = async k => { this.img[k] = await loadImage(files[k]); done++; if (onProgress) onProgress(done / keys.length); };
       this.restLoaded = Promise.all(keys.filter(later).map(one)).then(() => { this.restDone = true; if (JB.Game && JB.Game.renderer) JB.Game.renderer.prewarm(1); });
@@ -134,7 +134,7 @@
         this.customSrc[s.id] = img;
         this.custom[s.id] = processCustom(img, s.kind === 'bg' ? 'fit' : S.get('shape_' + s.id, 'fit'));
       }));
-      this._cache.clear();
+      this._cache.clear(); this._old = null;
     },
 
     async setCustom(slotId, file) {
@@ -150,12 +150,12 @@
       JB.Storage.set('shape_' + slotId, shape);
       const src = this.customSrc[slotId];
       if (src) this.custom[slotId] = processCustom(src, shape);
-      this._cache.clear();
+      this._cache.clear(); this._old = null;
     },
     clearCustom(slotId) {
       JB.Storage.del('img_' + slotId); JB.Storage.del('shape_' + slotId);
       delete this.customSrc[slotId]; delete this.custom[slotId];
-      this._cache.clear();
+      this._cache.clear(); this._old = null;
     },
     /* Small preview image (data URL) for the Change Pictures cards — cached, cheap to redraw. */
     thumb(slotId) {
@@ -175,7 +175,9 @@
     setScale(s) {
       s = Math.max(0.5, Math.min(4, s));
       if (Math.abs(s - this.scale) > 0.01) {
-        this.scale = s; this._cache.clear(); this._wq.length = 0;
+        // PERF: keep the old-scale sprites as a stand-in (right logical size, old resolution) until the new ones are
+        // re-rasterized in idle time, so a rotation / resize / adaptive-quality step doesn't rasterize every sprite in one frame
+        this.scale = s; this._old = this._cache; this._cache = new Map(); this._wq.length = 0;
       }
     },
 
@@ -194,13 +196,17 @@
       const ric = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 10 }), 50));
       this._wt = ric(dl => {
         this._wt = 0;
+        const t0 = performance.now();
         do {
           const [key, w, h, ck] = this._wq.shift();
           if (this._cache.has(ck)) continue;
           const c = this._raster(key, w, h, ck);
           // force the recorded SVG draw to actually rasterize now (canvas 2D defers work until the canvas is read)
           if (c) { const p = this._probe || (this._probe = makeCanvas(1, 1).getContext('2d')); p.drawImage(c, 0, 0, 1, 1); }
-        } while (this._wq.length && dl.timeRemaining() > 12);
+        // PERF: a busy (throttled) phone is rarely idle → the 250 ms timeout path used to warm ONE sprite per callback
+        // (a floor's ~150 sprites took ~40 s and fell back to in-frame rasterization); always spend up to ~4 ms
+        } while (this._wq.length && (dl.timeRemaining() > 6 || performance.now() - t0 < 4));
+        if (!this._wq.length) this._old = null;
         this._pump();
       }, { timeout: 250 });   // a busy machine never goes idle: still finish within ~1-2 s, one layer per frame
     },
@@ -210,6 +216,8 @@
       const ck = key + '|' + Math.round(w * 4) + '|' + Math.round(h * 4);
       let c = this._cache.get(ck);
       if (c) return c;
+      const o = this._old && this._old.get(ck);
+      if (o) { this.warm([[key, w, h]]); return o; }
       return this._raster(key, w, h, ck);
     },
     _raster(key, w, h, ck) {

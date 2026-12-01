@@ -70,9 +70,14 @@
       const cap = touch ? 3.2e6 : 1920 * 1080;
       if (v.VW * v.VH * px * px > cap) px = Math.sqrt(cap / (v.VW * v.VH));
       if (this.maxPx) px = Math.min(px, this.maxPx);
-      this.px = Math.max(0.5, px);
-      c.width = Math.round(v.VW * this.px); c.height = Math.round(v.VH * this.px);
-      this._bg.clear();
+      px = Math.max(0.5, px);
+      // PERF: only reallocate the backing store and drop the pre-rendered floors when the pixels really change
+      // (iOS fires resize / visualViewport events for toolbar moves that keep the same logical size).
+      const cw = Math.round(v.VW * px), ch = Math.round(v.VH * px);
+      const changed = c.width !== cw || c.height !== ch || this.px !== px || !this._view || this._view.VW !== v.VW || this._view.VH !== v.VH ||
+        this._view.ins.left !== v.ins.left || this._view.ins.bottom !== v.ins.bottom || this._view.ins.top !== v.ins.top || this._view.ins.right !== v.ins.right;
+      this.px = px;
+      if (changed) { c.width = cw; c.height = ch; this._bg.clear(); }
       this._hudK = clamp(0.95 / v.s, 1, 1.7);   // HUD scale so small HUD text stays ≥ ~14 CSS px on phones
       this._view = v;
       this.layout = this.computeLayout(v);
@@ -84,19 +89,22 @@
       this.layout = this.computeLayout(v);   // again, now that the HUD buttons are measured
       if (this.weather && this.weather.resize) this.weather.resize(v.VW, v.VH, { deckY: this.layout.deck });
       JB.Assets.setScale(this.px);
+      // PERF: _bg.clear() dropped the next floor's prewarmed background → re-queue it (else the next floor change
+      // rebuilds it inside a frame: 70–270 ms), and re-rasterize this floor's sprites in idle time.
+      if (changed && this.world) { this.prewarm((this.vis.cur + 1) % 4); this.warmSprites([this.vis.cur, (this.vis.cur + 1) % 4]); }
     }
 
     /* DESIGN §2: the play box P → screen, plus drum, Bongo, Zuzu and window placement. All logical px. */
     computeLayout(v) {
       const VW = v.VW, VH = v.VH, I = v.ins, portrait = VW < VH, G = GEOM();
-      const gs = this.gs = portrait && v.s < 0.9 ? 1.3 : 1;
+      const gs = this.gs = portrait && v.s < 0.9 ? 1.3 : (!portrait && v.s < 0.85 ? 1.2 : 1);   // phones: bigger coins / drums
       const hudH = (v.s < 0.75 ? 80 : HUD_H) * (portrait ? 1.1 : 1) * (this._hudK > 1.2 ? 1.15 : 1);
       const top = I.top + hudH + 6;
       const bx = I.left + 10, bw = VW - I.left - I.right - 20;
       // deck line = P y deckY; the drums' logs stand on it. Landscape: leave ~100 px of deck under the line.
       let deck, bh;
       if (!portrait) { deck = VH - I.bottom - Math.max(84, Math.round(VH * 0.18)); bh = (deck - top) / G.deckY; }
-      else { bh = Math.min(bw * 1.15, (VH - I.bottom - 120 - top) / G.deckY); deck = Math.round(VH - I.bottom - Math.max(120, VH * 0.2)); }
+      else { deck = Math.round(VH - I.bottom - Math.max(120, VH * 0.2)); bh = Math.min(bw * 1.15, (deck - top) / G.deckY); }
       const by = deck - G.deckY * bh;
       const box = { x: bx, y: by, w: bw, h: bh };
       const P = (x, y) => [box.x + x * box.w, box.y + y * box.h];
@@ -140,6 +148,7 @@
     setSeason(i, instant) {
       i = ((i % 4) + 4) % 4;
       this.prewarm((i + 1) % 4);
+      this.warmSprites([i, (i + 1) % 4]);
       if (instant) { this.vis = { cur: i, prev: i, t: 1 }; return; }
       if (i === this.vis.cur) return;
       this.vis = { cur: i, prev: this.vis.t < 0.5 ? this.vis.prev : this.vis.cur, t: 0 };
@@ -170,7 +179,7 @@
       if (c) return c;
       const A = JB.Assets, n = A.SEASONS[b], px = this.px, L = this.layout, info = TOD_INFO[b];
       const wall = A.img[n + '_wallpaper'];
-      if (!wall && !A.restDone && b !== 0) return null;   // not loaded yet: caller falls back
+      if (!A.restDone && b !== 0) return null;   // upper floors still streaming in (assets.js): caller falls back; never bake a half-loaded floor
       c = document.createElement('canvas'); c.width = Math.round(this.VW * px); c.height = Math.round(this.VH * px);
       const g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
@@ -180,10 +189,10 @@
         const wallH = Math.round(L.deck * px);
         const k = Math.max(c.width / custom.width, wallH / custom.height);
         g.save(); g.beginPath(); g.rect(0, 0, c.width, wallH); g.clip();
-        if ('filter' in g) g.filter = 'blur(' + Math.max(1, Math.round(2 * px)) + 'px) saturate(.75)';
+        if ('filter' in g) g.filter = 'blur(' + Math.max(1, Math.round(2 * px)) + 'px) saturate(.45)';
         g.drawImage(custom, (c.width - custom.width * k) / 2, (wallH - custom.height * k) / 2, custom.width * k, custom.height * k);
         if ('filter' in g) g.filter = 'none';
-        g.globalAlpha = b === 3 ? 0.45 : 0.35; g.fillStyle = b === 3 ? 'rgb(20,24,60)' : info.wall; g.fillRect(0, 0, c.width, wallH);
+        g.globalAlpha = b === 3 ? 0.55 : 0.5; g.fillStyle = b === 3 ? 'rgb(20,24,60)' : info.wall; g.fillRect(0, 0, c.width, wallH);
         g.restore();
       } else if (wall) {
         const t = document.createElement('canvas'); t.width = t.height = Math.max(8, Math.round(TILE * px));
@@ -273,14 +282,15 @@
             // the drum bounces the coin up, then it sails into Zuzu's honey jar in the HUD
             this.fly.push({ k: 'coin', sun, x0: x, y0: y, t: 0, max: 0.62, up: 70 + 40 * Math.random() });
             const [word, col] = JUDGE[e.judge] || JUDGE.good;
-            this.texts.push({ text: word, x: x - L.padW * 0.35, y: y - 96 * gs, life: 0, max: 0.6, size: Math.round((e.judge === 'perfect' ? 26 : 22) * Math.sqrt(gs)), color: col });
-            if (e.points) this.texts.push({ text: '+' + e.points, x: x - L.padW * 0.35, y: y - 68 * gs, life: 0, max: 0.7, size: Math.round(18 * Math.sqrt(gs)), color: '#ffffff' });
+            // judgement on the deck under the drum: never over Zuzu or the coins coming down (visual QA P1-3)
+            const ty = this._judgeY();
+            this.texts.push({ text: word + (e.points ? '  +' + e.points : ''), x, y: ty, life: 0, max: 0.7, size: Math.round((e.judge === 'perfect' ? 22 : 19) * Math.sqrt(gs) * this._txtK()), color: col, deck: true });
             if (sun && this.weather && this.weather.burst) this.weather.burst('sparkle', x, y, 6);
             break;
           }
           case 'miss': {
             const [x, y] = this.padXY(e.lane), gs = L.gs || 1;
-            this.texts.push({ text: e.early ? 'Too early' : 'Oops', x: x - L.padW * 0.35, y: y - 96 * gs, life: 0, max: 0.6, size: Math.round(22 * Math.sqrt(gs)), color: '#efeaff' });
+            this.texts.push({ text: e.early ? 'Too early' : 'Oops', x, y: this._judgeY(), life: 0, max: 0.7, size: Math.round(19 * Math.sqrt(gs) * this._txtK()), color: '#efeaff', deck: true });
             break;
           }
           case 'empty': { const [x, y] = this.padXY(e.lane < 0 ? (this.world.zuzu ? this.world.zuzu.lane : 1) : e.lane); this.puffs(x, y, 2, 'rgba(255,255,255,.6)'); break; }
@@ -298,6 +308,8 @@
         }
       }
     }
+    _txtK() { return clamp(0.85 / (this.cssScale || 1), 1, 1.5); }   // ≥ ~16 CSS px on phones
+    _judgeY() { const L = this.layout; return Math.min(L.deck + 26 * (L.gs || 1), this.VH - L.ins.bottom - 18); }
     sparks(x, y, n, color) {
       for (let i = 0; i < n; i++) { const a = -Math.PI * Math.random(), sp = 70 + Math.random() * 150; this.fx.push({ k: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 260, life: 0, max: 0.35 + Math.random() * 0.25, size: 2 + Math.random() * 2.5, color }); }
     }
@@ -345,7 +357,7 @@
       for (const f of this.fly) f.t += dt;
       this.fly = this.fly.filter(f => f.t < f.max);
       if (this.fly.length > 40) this.fly.splice(0, this.fly.length - 40);
-      for (const t of this.texts) { t.life += dt; if (!t.big && t.life > 0) t.y -= 30 * dt; }
+      for (const t of this.texts) { t.life += dt; if (!t.big && !t.deck && t.life > 0) t.y -= 30 * dt; }
       this.texts = this.texts.filter(t => t.life < t.max);
     }
 
@@ -369,9 +381,10 @@
       if (amb && amb.tint) { g.fillStyle = amb.tint; g.fillRect(0, 0, this.VW, this.VH); }   // room light only; characters stay bright
       this.drawParticles(g, 'back');
       this.drawLaneHints(g, w);
+      this.drawCoins(g, w, true);
       this.drawPads(g, w);
       this.drawBongo(g, w);
-      this.drawCoins(g, w);
+      this.drawCoins(g, w, false);
       this.drawZuzu(g, w, al);
       this.drawFly(g);
       this.drawParticles(g, 'front');
@@ -385,19 +398,50 @@
     }
 
     spr(key, w, h) { return JB.Assets.sprite(key, w, h); }
+    /* PERF: sprites whose drawn size animates (drum pulse, coins flying to the jar, twinkling / pulsing / growing
+     * particles) are rasterized at a STABLE size and scaled at draw time. Requesting the exact animated size made
+     * the cache rasterize a new SVG copy almost every frame (≈ 870 in-frame rasterizations per run). */
+    static bucket(s) { return s <= 1 ? 1 : Math.pow(2, Math.ceil(Math.log2(s) * 8 - 1e-6) / 8); }   // ≥ s, steps of 2^(1/8) ≈ 9 %
+    /* Rasterize what this floor and the next one draw in idle time (at a floor change or a resize), not inside a frame. */
+    warmSprites(tods) {
+      const L = this.layout, A = JB.Assets; if (!L || !A || !A.warm) return;
+      const gs = L.gs || 1, PW = L.padW, PH = PW * 96 / 160, zs = L.zs, s = zs / 120, B = L.bongo;
+      const list = [['pad', PW, PH], ['pad_glow', PW, PH], ['coin', COIN * gs, COIN * gs], ['coin_sun', COIN_S * gs, COIN_S * gs],
+        ['zuzu_wing', 64 * s * 1.1, 48 * s * 1.1], ['bongo_idle', B.s, B.s], ['bongo_toss', B.s, B.s], ['p_sparkle', 14, 14]];
+      ['idle', 'tap', 'happy', 'sleepy'].forEach(f => list.push(['zuzu_' + f, zs, zs]));
+      const K = this._hudK || 1, lw = zs * 1.15, chip = 44 * Math.min(gs, 1.2);
+      list.push(['jar', Math.round(30 * K), Math.round(30 * K)], ['lift', lw, lw * 0.5], ['tap_chip', chip, chip]);
+      ['normal', 'floaty', 'heavy'].forEach(k => list.push(['grav_' + k, Math.round(22 * K), Math.round(22 * K)], ['grav_' + k, 24, 24]));
+      const rng = { sparkle: [10, 18] }, add = (k, a, b) => { const r = rng[k] || (rng[k] = [a, b]); r[0] = Math.min(r[0], a); r[1] = Math.max(r[1], b); };
+      const T = JB.Weather && JB.Weather.TODS;   // the floors' emitters (size ranges in logical px)
+      for (const t of tods || []) for (const e of (T && T[t] && T[t].emitters) || []) {
+        if (e.sprite === 'dot') continue;
+        add(e.sprite, e.size[0], e.size[1]);
+        if (e.sprite === 'drop') add('splash', e.size[0] * 0.8, e.size[1] * 1.1);   // weather.js _splash
+      }
+      for (const k in rng) {   // drawn sizes: star twinkle 0.4…1.2×, splash grows from 0.4×, firefly pulse ≤ 1.12×, sparkle 0.5…1×
+        for (let b = Renderer.bucket(rng[k][0] * 0.4), top = Renderer.bucket(rng[k][1] * 1.2); b <= top * 1.0001; b = Renderer.bucket(b * 1.05)) list.push(['p_' + k, b, b]);
+      }
+      A.warm(list);
+    }
     drawSprite(g, key, x, y, w, h) { const c = this.spr(key, w, h); if (c) g.drawImage(c, x, y, w, h); return !!c; }
 
     drawParticles(g, layer) {
-      const P = this.weather && this.weather.particles; if (!P) return;
+      const W = this.weather, P = W && W.particles; if (!P) return;
+      // PERF/feel: weather runs fixed 1/60 s steps; draw between the last two steps (Weather keeps _px/_py) so particles
+      // glide on 120 Hz screens and never stutter when a frame runs 0 or 2 steps. Teleports (> 48 px) are not blended.
+      const a = W.stepH && W._acc != null ? clamp(W._acc / W.stepH, 0, 1) : 1;
       for (const p of P) {
         if (p.layer !== layer || p.alpha <= 0.01) continue;
+        let x = p.x, y = p.y;
+        if (a < 1 && p._px != null) { const dx = x - p._px, dy = y - p._py; if (dx * dx + dy * dy < 2304) { x = p._px + dx * a; y = p._py + dy * a; } }
         g.globalAlpha = clamp(p.alpha, 0, 1);
-        if (p.sprite === 'dot') { g.fillStyle = p.color || '#fff'; g.beginPath(); g.arc(p.x, p.y, p.size / 2, 0, TAU); g.fill(); continue; }
-        const c = this.spr('p_' + p.sprite, p.size, p.size);
-        if (!c) { g.fillStyle = p.color || 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(p.x, p.y, p.size / 4, 0, TAU); g.fill(); continue; }
+        if (p.sprite === 'dot') { g.fillStyle = p.color || '#fff'; g.beginPath(); g.arc(x, y, p.size / 2, 0, TAU); g.fill(); continue; }
+        const q = Renderer.bucket(p.size), c = this.spr('p_' + p.sprite, q, q);
+        if (!c) { g.fillStyle = p.color || 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(x, y, p.size / 4, 0, TAU); g.fill(); continue; }
         const sx = (p.flipX || 1) * (p.sx != null ? p.sx : 1);
-        if (!p.rot && sx === 1) { g.drawImage(c, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); continue; }
-        g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.scale(sx || 0.05, 1);
+        if (!p.rot && sx === 1) { g.drawImage(c, x - p.size / 2, y - p.size / 2, p.size, p.size); continue; }
+        g.save(); g.translate(x, y); if (p.rot) g.rotate(p.rot); g.scale(sx || 0.05, 1);
         g.drawImage(c, -p.size / 2, -p.size / 2, p.size, p.size); g.restore();
       }
       g.globalAlpha = 1;
@@ -439,9 +483,10 @@
         const nx = next[lane];
         if (nx || f > 0) {   // target / hit glow (additive)
           const a = Math.max(f, nx ? clamp(1 - nx.left / Math.max(0.3, w.flight || 1.4), 0, 1) * 0.55 : 0);
-          if (a > 0.02) { g.globalAlpha = a; g.globalCompositeOperation = 'lighter'; this.drawSprite(g, 'pad_glow', dx, dy, PW * sc, PH * sc); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+          const gc = a > 0.02 && this.spr('pad_glow', PW, PH);   // PERF: rest-size raster, scaled by the pulse
+          if (gc) { g.globalAlpha = a; g.globalCompositeOperation = 'lighter'; g.drawImage(gc, dx, dy, PW * sc, PH * sc); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
         }
-        const c = this.spr('pad', PW * sc, PH * sc);
+        const c = this.spr('pad', PW, PH);   // PERF: was PW*sc → a new raster on most frames of every beat
         if (c) { g.drawImage(c, 0, 0, c.width, c.height * 0.36, dx, dy + PH * sc * 0.36 * (1 - sq) * 0.5, PW * sc, PH * sc * 0.36 * sq); g.drawImage(c, 0, c.height * 0.36, c.width, c.height * 0.64, dx, dy + PH * sc * 0.36, PW * sc, PH * sc * 0.64); }
         else { g.fillStyle = '#5e9a42'; this.rr(g, x - PW * 0.4, y, PW * 0.8, PH * 0.6, 8); g.fill(); g.fillStyle = '#a6e27f'; g.beginPath(); g.ellipse(x, y, PW * 0.41, PW * 0.11, 0, 0, TAU); g.fill(); }
         // approach ring: shrinks onto the skin edge exactly when the coin lands
@@ -450,6 +495,7 @@
           if (k < 1) {
             const rx = 66 * ps * (1 + 1.3 * k), ry = 18 * ps * (1 + 1.3 * k);
             g.globalAlpha = (1 - k) * 0.9;
+            g.lineWidth = 6 + 2 * (1 - k); g.strokeStyle = 'rgba(40,25,20,.45)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.stroke();   // dark underlay: reads on light floors
             g.lineWidth = 3 + 2 * (1 - k); g.strokeStyle = nx.n.kind === 'sun' ? '#ff9c5a' : '#fff4b0';
             g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.stroke();
             g.globalAlpha = 1;
@@ -460,45 +506,71 @@
 
     drawCoin(g, x, y, sun, rot, scale, alpha) {
       const A = JB.Assets, glow = this.weather && this.weather.ambient ? this.weather.ambient.glow || 0 : 0;
-      const s = (sun ? COIN_S : COIN) * (scale || 1) * (this.gs || 1);
+      const s0 = (sun ? COIN_S : COIN) * (this.gs || 1), s = s0 * (scale || 1);   // PERF: raster at s0, draw at s
       if (alpha != null) g.globalAlpha = alpha;
-      if (glow > 0) {
-        const r = s * 0.95, gr = g.createRadialGradient(x, y, 2, x, y, r);
-        gr.addColorStop(0, 'rgba(255,220,120,' + (0.5 * glow) + ')'); gr.addColorStop(1, 'rgba(255,220,120,0)');
-        g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+      if (glow > 0) {   // PERF: one cached glow sprite instead of a new radial gradient per coin per frame
+        const r = s * 0.95, gc = this._glowSprite(s0 * 0.95), ga = g.globalAlpha;
+        g.globalAlpha = ga * glow; g.drawImage(gc, x - r, y - r, r * 2, r * 2); g.globalAlpha = ga;
       }
       // soft dark halo so the coin reads on light walls and the bright window
-      g.fillStyle = 'rgba(40,25,20,.22)'; g.beginPath(); g.arc(x, y + 1, s * 0.58, 0, TAU); g.fill();
-      // spin: scale x with |cos| (a coin turning edge-on), never fully flat
-      const sx = Math.max(0.25, Math.abs(Math.cos(rot || 0)));
+      // + a light rim, so the gold coin separates from the bark / reed / teak walls even in greyscale (visual QA P1-2)
+      g.fillStyle = 'rgba(45,22,10,.55)'; g.beginPath(); g.arc(x, y + 1, s * 0.62, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(255,250,225,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y + 1, s * 0.62, 0, TAU); g.stroke();
+      // spin: scale x with |cos| (a coin turning edge-on), never thinner than half
+      const sx = Math.max(0.5, Math.abs(Math.cos(rot || 0)));
       if (A.hasCustom('coin')) {
         const r = s / 2;
         g.save(); g.translate(x, y); g.scale(sx, 1);
         g.beginPath(); g.arc(0, 0, r + 2, 0, TAU); g.fillStyle = sun ? '#ff9c5a' : '#f8ac22'; g.fill();
         g.lineWidth = 2.5; g.strokeStyle = 'rgba(122,58,6,.85)'; g.stroke();
-        const [fw, fh] = A.fit('coin', s * 0.86, s * 0.86), c = this.spr('custom:coin', fw, fh);
-        if (c) g.drawImage(c, -fw / 2, -fh / 2, fw, fh);
+        const k = scale || 1, [fw, fh] = A.fit('coin', s0 * 0.86, s0 * 0.86), c = this.spr('custom:coin', fw, fh);
+        if (c) g.drawImage(c, -fw * k / 2, -fh * k / 2, fw * k, fh * k);
         g.restore();
       } else {
-        const c = this.spr(sun ? 'coin_sun' : 'coin', s, s);
+        const c = this.spr(sun ? 'coin_sun' : 'coin', s0, s0);
         if (c) { g.save(); g.translate(x, y); g.scale(sx, 1); g.drawImage(c, -s / 2, -s / 2, s, s); g.restore(); }
         else { g.fillStyle = sun ? '#ff9c5a' : '#f8ac22'; g.beginPath(); g.arc(x, y, s / 2, 0, TAU); g.fill(); g.lineWidth = 3; g.strokeStyle = '#7a3a06'; g.stroke(); }
       }
       g.globalAlpha = 1;
     }
-    drawCoins(g, w) {
+    /* The coin glow (Moon / Rain): radial gradient 0.5 → 0 from r=2 to r, baked once per radius and pixel scale. */
+    _glowSprite(r) {
+      const key = Math.round(r * 4) + '|' + this.px, G = this._glows || (this._glows = new Map());
+      if (G.has(key)) return G.get(key);
+      if (G.size > 7) G.clear();
+      const px = this.px, n = Math.max(2, Math.ceil(2 * r * px)), c = document.createElement('canvas'); c.width = c.height = n;
+      const gg = c.getContext('2d'), k = n / (2 * r);
+      const gr = gg.createRadialGradient(n / 2, n / 2, 2 * k, n / 2, n / 2, r * k);
+      gr.addColorStop(0, 'rgba(255,220,120,0.5)'); gr.addColorStop(1, 'rgba(255,220,120,0)');
+      gg.fillStyle = gr; gg.fillRect(0, 0, n, n);
+      G.set(key, c);
+      return c;
+    }
+    /* landed = true: coins after their landing (bonk / bounce / roll) — drawn BEFORE the drums so they roll behind the
+     * logs; false: coins in flight, drawn after. Coins that are not the next to land are a little dimmer (busy Moon). */
+    drawCoins(g, w, landed) {
       const ns = w.notes; if (!ns || !w.notePos) return;
       const t = this.rt(w), L = this.layout;
+      let nextT = Infinity;
+      if (!landed) for (const n of ns) { if (n.state === 'live' && n.time >= t - 0.05) { nextT = n.time; break; } }
+      // game over: coins still in the air drop and fade instead of freezing mid-air
+      const dk = w.state === 'dead' && this._deadAt != null ? clamp((this.time - this._deadAt) / 0.6, 0, 1) : 0;
       for (const n of ns) {
         if (n.tLaunch != null && n.tLaunch > t) break;   // sorted by time; later ones aren't thrown yet
         if (n.state === 'hit') continue;
+        if ((t > n.time) !== !!landed) continue;
         const p = w.notePos(n, t);
         if (!p || !p.vis || p.alpha <= 0.01) continue;
-        const [x, y] = this.P(p.x, p.y), sun = n.kind === 'sun';
+        let [x, y] = this.P(p.x, p.y);
+        const sun = n.kind === 'sun';
+        let alpha = p.alpha * (1 - dk);
+        if (dk > 0) y += dk * dk * 120;
+        if (alpha <= 0.01) continue;
+        if (!landed && n.time > nextT + 0.05) alpha *= 0.72;
         // shadow on the deck, smaller and fainter the higher the coin flies
         const hgt = clamp((L.deck - y) / Math.max(1, L.box.h), 0, 1);
-        g.fillStyle = 'rgba(30,15,10,' + (0.18 * (1 - hgt) * p.alpha) + ')'; g.beginPath(); g.ellipse(x, L.deck + 3, 14 * (1 - hgt * 0.6) * L.gs, 3.5, 0, 0, TAU); g.fill();
-        this.drawCoin(g, x, y, sun, p.rot, 1, p.alpha);
+        g.fillStyle = 'rgba(30,15,10,' + (0.18 * (1 - hgt) * alpha) + ')'; g.beginPath(); g.ellipse(x, L.deck + 3, 14 * (1 - hgt * 0.6) * L.gs, 3.5, 0, 0, TAU); g.fill();
+        this.drawCoin(g, x, y, sun, p.rot, 1, alpha);
         if (sun && n.state === 'live') { g.strokeStyle = 'rgba(255,190,120,' + (0.45 + 0.35 * Math.sin(this.time * 7)) + ')'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, COIN_S * L.gs * 0.62, 0, TAU); g.stroke(); }
       }
     }
@@ -539,8 +611,9 @@
       const beatPh = w.beat != null ? w.beat : t * 1.5;
       y += Math.sin(t * 5.2) * 3 * s * 1.2 + Math.abs(Math.sin(beatPh * Math.PI)) * -3 * s;   // hover bob + beat bounce
       // tap: a quick dive towards the drum skin, easing back up
-      const tapT = z.tapT != null ? z.tapT : 9, tk = tapT < 0.18 ? Math.sin(clamp(tapT / 0.18, 0, 1) * Math.PI) : 0;
-      x -= tk * zs * 0.18; y += tk * zs * 0.32;
+      const tapT = z.tapT != null ? z.tapT : 9, u = tapT / 0.16;
+      const tk = u < 0.35 ? Math.sin(u / 0.35 * Math.PI / 2) : u < 1 ? Math.cos((u - 0.35) / 0.65 * Math.PI / 2) : 0;   // fast strike, eased return
+      x -= tk * zs * 0.3; y += tk * zs * 0.62;
       const dead = w.state === 'dead' && this._deadAt != null, dT = dead ? this.time - this._deadAt : 0;
       if (dead) y += easeInOut(Math.min(1, dT / 1.0)) * zs * 0.45;
       // lift: at a floor clear she rides the vine lift up and out; on the next floor she comes down with it
@@ -563,7 +636,7 @@
       let frame = z.frame || 'idle';
       if (dead) frame = 'sleepy';
       // wings: flap fast (≈ 22 Hz shown as a blur-ish ±35°), slower and lower while sleepy
-      const flap = dead ? Math.sin(t * 6) * 0.25 + 0.2 : Math.sin(t * 44) * 0.6;
+      const flap = dead ? Math.sin(t * 6) * 0.25 + 0.2 : Math.sin(t * 80) * 0.6;   // ~13 Hz: a buzzy bee blur, not a butterfly
       const drawWing = (back) => {
         const ws = 64 * s * 1.1, wh = 48 * s * 1.1;
         g.save(); g.translate(6 * s, -24 * s); g.rotate((back ? -0.45 : -0.1) - flap * (back ? 0.7 : 1));
@@ -603,10 +676,12 @@
           let x, y, sc = 1;
           if (k < 0.3) { const u = k / 0.3; x = f.x0; y = f.y0 - f.up * gs * (1 - (1 - u) * (1 - u)); }
           else {
-            const u = easeInOut((k - 0.3) / 0.7), sx = f.x0, sy = f.y0 - f.up * gs, cx = (sx + jx) / 2, cy = Math.min(sy, jy) - 60;
+            const u = easeInOut((k - 0.3) / 0.7), sx = f.x0, sy = f.y0 - f.up * gs, cx = (sx + jx) / 2, cy = Math.min(sy, jy, this.layout.top) - 40;
             x = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * cx + u * u * jx; y = (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * cy + u * u * jy;
             sc = 1 - u * 0.55;
           }
+          sc *= 0.7;   // smaller than a live coin, so it never reads as a new toss
+          if (Math.random() < 0.5) this.fx.push({ k: 'spark', x, y, vx: 0, vy: 10, g: 0, life: 0, max: 0.3, size: 2, color: '#fff4b0' });
           this.drawCoin(g, x, y, f.sun, k * 9, sc, 1 - Math.max(0, k - 0.85) / 0.15 * 0.8);
         }
       }
@@ -699,24 +774,29 @@
       const L = this.layout, w0 = this.world, lap = w0 && w0.lap ? '  (round ' + (w0.lap + 1) + ')' : '';
       const one = w0 && w0.cfg && w0.cfg.oneButton && (w0.level || 0) === 0;
       const hint = one ? 'Tap anywhere when the coin lands!' : info.hint;
-      const gk = (w0 && w0.gravKind) || 'normal';
-      const w = Math.min(this.VW - 40, 560), cy = L.top + 54;
-      const c = this.count, hasCount = !!c;
+      const gk = (w0 && w0.gravKind) || 'normal', TK = this._txtK(), narrow = this.VW < 700;
+      const w = Math.min(this.VW - 24, 600);
+      // narrow screens: the HUD's floor plate sits under the score plate, so the banner goes below both
+      const cy = L.top + 54 + (narrow ? 44 * (this._hudK || 1) : 0);
       g.globalAlpha = clamp(a, 0, 1);
-      g.fillStyle = info.dark + 'd9'; this.rr(g, this.VW / 2 - w / 2, cy - 44, w, hasCount ? 112 : 100, 22); g.fill();
+      g.fillStyle = info.dark + 'd9'; this.rr(g, this.VW / 2 - w / 2, cy - 44, w, 104 + (TK - 1) * 40, 22); g.fill();
       g.strokeStyle = info.color; g.lineWidth = 4; g.stroke();
-      this.text(g, info.floor + ' · ' + info.name + lap, this.VW / 2, cy - 14, this.VW < 700 ? 26 : 32, '#ffffff');
-      if (hasCount) {
-        const k2 = c.t / 0.7, sc = c.t < 0.15 ? easeOutBack(c.t / 0.15) : 1;
-        g.globalAlpha = clamp(a, 0, 1) * clamp((1 - k2) * 2.5, 0.25, 1);
-        this.text(g, c.n === 0 ? 'Go!' : String(c.n), this.VW / 2, cy + 34, Math.max(1, Math.round(44 * sc)), c.n === 0 ? '#9ff0c0' : '#ffe9a8');
-      } else {
-        const gi = 24;
-        const s1 = GRAV_WORD[gk] || '';
-        g.font = '900 16px ' + FONT;
-        this.drawSprite(g, 'grav_' + gk, this.VW / 2 - g.measureText(s1).width / 2 - gi - 8, cy + 8 - gi / 2, gi, gi);
-        this.text(g, s1, this.VW / 2, cy + 8, 16, info.color);
-        this.text(g, hint, this.VW / 2, cy + 34, this.VW < 700 ? 15 : 18, '#ffe9a8');
+      this.text(g, info.floor + ' · ' + info.name + lap, this.VW / 2, cy - 20, Math.round((narrow ? 24 : 30) * Math.min(TK, 1.2)), '#ffffff');
+      // the gravity line and the hint stay up for the whole count-in (visual QA P1-1)
+      const gi = Math.round(24 * TK), fs1 = Math.round(16 * TK), s1 = GRAV_WORD[gk] || '';
+      g.font = '900 ' + fs1 + 'px ' + FONT;
+      this.drawSprite(g, 'grav_' + gk, this.VW / 2 - g.measureText(s1).width / 2 - gi - 8, cy + 14 * TK - gi / 2, gi, gi);
+      this.text(g, s1, this.VW / 2, cy + 14 * TK, fs1, info.color);
+      this.text(g, hint, this.VW / 2, cy + 40 * TK, Math.round((narrow ? 15 : 18) * TK), '#ffe9a8');
+      // the 3 · 2 · 1 · Go! count in a bubble on the banner's right end
+      const c = this.count;
+      if (c) {
+        const k2 = c.t / 0.7, sc = c.t < 0.15 ? easeOutBack(c.t / 0.15) : 1, r = 30 * Math.min(TK, 1.2);
+        const bx = Math.min(this.VW / 2 + w / 2 - r * 0.6, this.VW - L.ins.right - r - 4), by = cy - 40;
+        g.globalAlpha = clamp(a, 0, 1) * clamp((1 - k2) * 2.5, 0.35, 1);
+        g.fillStyle = info.color; g.beginPath(); g.arc(bx, by, r * sc, 0, TAU); g.fill();
+        g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.stroke();
+        this.text(g, c.n === 0 ? 'Go!' : String(c.n), bx, by + 1, Math.max(1, Math.round((c.n === 0 ? 22 : 30) * sc * Math.min(TK, 1.2))), '#ffffff');
       }
       g.globalAlpha = 1;
     }

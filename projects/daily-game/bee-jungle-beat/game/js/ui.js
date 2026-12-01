@@ -125,7 +125,7 @@
 
     /* Medal (playtest §5): bronze = finish floor 1; silver / gold / platinum by the run's score, per difficulty,
      * so every age has a next medal to aim for. Needs at least one floor cleared. */
-    MEDALS: { easy: [5000, 50000, 100000], normal: [20000, 75000, 250000], hard: [50000, 150000, 450000] },
+    MEDALS: { easy: [5000, 20000, 75000], normal: [10000, 35000, 120000], hard: [35000, 110000, 300000] },   // playtest 2026-12-01
     medalFor(diff, score, cleared) {
       const T = UI.MEDALS[diff] || UI.MEDALS.normal;
       if (!(cleared >= 1)) return 'none';

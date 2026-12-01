@@ -1,35 +1,35 @@
-// Visual QA capture for Zuzu's Treehouse Beat.
+// Visual QA capture for Zuzu's Treehouse Beat (coins tossed in gravity arcs onto three leaf drums).
 // Run: node tests/visual/capture.js [section ...]
-//   sections: screens floors trans pip bursts custom cvd measure   (default: all)
-// Output: tests/out/visual/*.png (+ contact sheets) and tests/out/visual/metrics.json.
-// The game clock is frozen (setSpeed(0)) and advanced by hand (Game.step + Renderer.update), so frames are exact.
-// Never runs `playwright install`: uses the chromium already on the machine.
+//   sections: screens floors trans count arcs hit miss zuzu bongo over read cvd custom   (default: all)
+// Output: tests/out/visual/*.png (contact sheets) + tests/out/visual/metrics.json.
+// The game clock is frozen (G.speed = 0) and advanced by hand (Game.step + Renderer.update), so frames are exact.
+// deviceScaleFactor 1 everywhere (review size). Never runs `playwright install`: uses the chromium on the machine.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const GAME = 'file://' + path.resolve(__dirname, '../../game/index.html');
 const OUT = path.resolve(__dirname, '../out/visual'); fs.mkdirSync(OUT, { recursive: true });
 const SIZES = {
-  desk: { viewport: { width: 1280, height: 720 } },
-  phoneL: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
-  phoneP: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+  d960: { viewport: { width: 960, height: 540 } },
+  d1280: { viewport: { width: 1280, height: 720 } },
+  phoneL: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
+  phoneP: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 };
-const FLOORS = ['river', 'ferns', 'nests', 'sky'];
+const FLOORS = ['roots', 'vines', 'rain', 'moon'];
 const want = process.argv.slice(2);
 const on = s => !want.length || want.includes(s);
-const metrics = {};
-const errors = [];
 const MF = OUT + '/metrics.json';
-if (fs.existsSync(MF)) Object.assign(metrics, JSON.parse(fs.readFileSync(MF, 'utf8')));
+const metrics = fs.existsSync(MF) ? JSON.parse(fs.readFileSync(MF, 'utf8')) : {};
+const errors = [];
 
 let browser, sheetPage;
 async function open(size, query) {
-  const ctx = await browser.newContext(SIZES[size]);
+  const ctx = await browser.newContext(Object.assign({ deviceScaleFactor: 1 }, SIZES[size]));
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(size + ': ' + e));
   p.on('console', m => { if (m.type() === 'error') errors.push(size + ': ' + m.text()); });
   await p.goto(GAME + '?mute=1&seed=7' + (query ? '&' + query : ''));
-  await p.waitForFunction(() => window.JB && JB.debug && (JB.debug.mode === 'title' || JB.debug.mode === 'playing' || (JB.Game && JB.Game.mode === 'title')), null, { timeout: 20000 });
-  await p.waitForTimeout(600);
+  await p.waitForFunction(() => window.JB && JB.Game && JB.Game.mode === 'title', null, { timeout: 20000 });
+  await p.waitForTimeout(700);
   return p;
 }
 const raf = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -42,8 +42,8 @@ async function adv(p, sec) {
 }
 async function advUntil(p, pred, maxSec = 90) {
   const ok = await p.evaluate(([pred, maxSec]) => {
-    const G = JB.Game, f = new Function('w', 'G', 'return (' + pred + ')'); let t = 0; const st = 1 / 120;
-    while (t < maxSec) { if (f(G.world, G)) return true; G.step(st); G.renderer.update(st); t += st; }
+    const G = JB.Game, f = new Function('w', 'G', 'R', 'return (' + pred + ')'); let t = 0; const st = 1 / 120;
+    while (t < maxSec) { if (f(G.world, G, G.renderer)) return true; G.step(st); G.renderer.update(st); t += st; }
     return false;
   }, [pred, maxSec]);
   await raf(p);
@@ -51,32 +51,36 @@ async function advUntil(p, pred, maxSec = 90) {
   return ok;
 }
 async function shot(p, name, clip) { const file = OUT + '/' + name + '.png'; await p.screenshot({ path: file, clip: clip || undefined }); return file; }
+/* logical canvas rect → CSS clip */
 async function clipOf(p, lx, ly, lw, lh) {
   return p.evaluate(([lx, ly, lw, lh]) => {
     const R = JB.Game.renderer, r = R.canvas.getBoundingClientRect(), k = r.width / R.VW;
     const x = Math.max(0, r.left + lx * k), y = Math.max(0, r.top + ly * k);
-    return { x, y, width: Math.min(innerWidth - x, lw * k), height: Math.min(innerHeight - y, lh * k) };
+    return { x, y, width: Math.max(4, Math.min(innerWidth - x, lw * k)), height: Math.max(4, Math.min(innerHeight - y, lh * k)) };
   }, [lx, ly, lw, lh]);
 }
-const L = p => p.evaluate(() => { const l = JB.Game.renderer.layout; return { VW: l.VW, VH: l.VH, ringX: l.ringX, kitX: l.kitX, coinY: l.coinY, laneY: l.laneY, hudH: l.hudH, s: l.s, gs: l.gs, win: l.win, split: l.split, floorTop: l.floorTop }; });
+const lay = p => p.evaluate(() => { const L = JB.Game.renderer.layout; return { VW: L.VW, VH: L.VH, top: L.top, deck: L.deck, box: L.box, pads: L.pads, padW: L.padW, zs: L.zs, gs: L.gs, bongo: L.bongo, win: L.win, launch: L.launch }; });
 
 async function sheet(files, labels, out, cols, cellW) {
   const imgs = files.map(f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'));
   const data = await sheetPage.evaluate(async ([imgs, labels, cols, cellW]) => {
     const els = await Promise.all(imgs.map(src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; })));
-    const cw = cellW, ch = Math.round(cw * els[0].height / els[0].width), lh = 22;
+    const cw = cellW, ch = Math.round(cw * els[0].height / els[0].width), lh = 20;
     const rows = Math.ceil(els.length / cols);
     const c = document.createElement('canvas'); c.width = cols * (cw + 6) + 6; c.height = rows * (ch + lh + 6) + 6;
     const g = c.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, c.width, c.height);
     els.forEach((im, i) => {
       const x = 6 + (i % cols) * (cw + 6), y = 6 + Math.floor(i / cols) * (ch + lh + 6);
-      g.drawImage(im, x, y, cw, ch);
-      g.fillStyle = '#fff'; g.font = '13px monospace'; g.fillText(labels[i] || '', x + 4, y + ch + 16);
+      const k = Math.min(cw / im.width, ch / im.height), dw = im.width * k, dh = im.height * k;
+      g.drawImage(im, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);   // contain-fit: never distort a frame
+      g.fillStyle = '#fff'; g.font = '12px monospace'; g.fillText(labels[i] || '', x + 4, y + ch + 15);
     });
     return c.toDataURL('image/png');
   }, [imgs, labels, cols, cellW]);
-  fs.writeFileSync(OUT + '/' + out + '.png', Buffer.from(data.split(',')[1], 'base64'));
-  files.forEach(f => { if (f.includes('/_f_')) fs.unlinkSync(f); });
+  const file = OUT + '/' + out + '.png';
+  fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
+  files.forEach(f => { if (path.basename(f).startsWith('_f_')) fs.unlinkSync(f); });
+  return file;
 }
 
 /* start a fresh, frozen run on floor `level` */
@@ -85,13 +89,20 @@ async function startRun(p, opts = {}) {
     const G = JB.Game; G.speed = 0;
     G.urlDiff = o.diff || 'normal';
     G.startGame();
-    if (o.level) { G.world.startLevel(o.level); G._setLevelVisuals(G.world.tod, true); }
+    if (o.level) { G.world.startLevel(o.level); }
     JB.debug.setBot(o.bot !== false, o.skill == null ? 1 : o.skill);
     if (o.bot === false) G.bot = null;
   }, opts);
+  await adv(p, 0.02);
+  await p.waitForTimeout(250);   // let the floor background pre-render
   await raf(p);
-  await p.waitForTimeout(150);   // let the floor background pre-render
 }
+/* first live note launched after now (optionally on a lane) */
+const nextNote = (p, lane) => p.evaluate(lane => {
+  const w = JB.Game.world, t = w.songTime + (w._acc || 0);
+  const n = w.notes.find(n => n.state === 'live' && n.tLaunch > t + 0.02 && (lane == null || n.lane === lane));
+  return n ? { id: n.id, lane: n.lane, tLaunch: n.tLaunch, time: n.time, kind: n.kind } : null;
+}, lane);
 
 (async () => {
   browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
@@ -103,10 +114,14 @@ async function startRun(p, opts = {}) {
     for (const size of Object.keys(SIZES)) {
       const p = await open(size);
       const files = [], labels = [];
-      const add = async (n) => { files.push(await shot(p, 'scr_' + size + '_' + n)); labels.push(n); };
-      await p.waitForTimeout(2000); await add('title');
+      const add = async (n) => { files.push(await shot(p, '_f_' + size + n)); labels.push(n); };
+      await p.waitForTimeout(1500); await add('title');
       for (const [btn, n] of [['#btnHow', 'how'], ['#btnSettings', 'settings'], ['#btnCustomize', 'custom']]) {
-        await p.click(btn); await p.waitForTimeout(500); await add(n);
+        await p.click(btn); await p.waitForTimeout(450); await add(n);
+        if (n === 'custom') {   // scroll to the bottom of the slot grid too
+          await p.evaluate(() => { const pn = document.querySelector('#scrCustom .panel'); pn.scrollTop = 1e5; document.getElementById('scrCustom').scrollTop = 1e5; });
+          await p.waitForTimeout(150); await add('custom-end');
+        }
         await p.evaluate(() => JB.UI.back()); await p.waitForTimeout(300);
       }
       metrics['panels_' + size] = await p.evaluate(() => {
@@ -115,8 +130,10 @@ async function startRun(p, opts = {}) {
           const s = document.getElementById(id); const was = s.classList.contains('hidden'); s.classList.remove('hidden');
           const pn = s.querySelector('.panel') || s.querySelector('.title-wrap');
           const b = pn.getBoundingClientRect();
-          r[id] = { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top), bottom: Math.round(b.bottom), scroll: pn.scrollHeight > pn.clientHeight + 2, vw: innerWidth, vh: innerHeight,
-            minBtnH: Math.round(Math.min(...[...s.querySelectorAll('button')].filter(x => x.offsetParent).map(x => x.getBoundingClientRect().height).concat([999]))),
+          const btns = [...s.querySelectorAll('button')].filter(x => x.offsetParent).map(x => x.getBoundingClientRect());
+          r[id] = { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top), bottom: Math.round(b.bottom), scroll: pn.scrollHeight > pn.clientHeight + 2 || s.scrollHeight > s.clientHeight + 2, vw: innerWidth, vh: innerHeight,
+            minBtnH: Math.round(Math.min(...btns.map(x => x.height).concat([999]))), minBtnW: Math.round(Math.min(...btns.map(x => x.width).concat([999]))),
+            offscreenBtns: btns.filter(x => x.bottom > innerHeight + 1 || x.right > innerWidth + 1 || x.top < -1).length,
             minFont: Math.round(Math.min(...[...s.querySelectorAll('p,span,b,button,h2,h3,label,div,small')].filter(x => x.offsetParent && [...x.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(x => parseFloat(getComputedStyle(x).fontSize))) * 10) / 10 };
           if (was) s.classList.add('hidden');
         }
@@ -133,290 +150,320 @@ async function startRun(p, opts = {}) {
       await p.evaluate(() => { JB.Game.bot = null; JB.Game.world._die(); });
       await advUntil(p, 'G.mode === "over"', 5); await p.waitForTimeout(900); await add('over');
       metrics['hud_' + size] = await p.evaluate(() => {
-        const R = JB.Game.renderer, k = R.cssScale, K = R._hudK;
+        const R = JB.Game.renderer, k = R.cssScale, K = R._hudK, gs = R.layout.gs;
         const pb = document.getElementById('btnPause').getBoundingClientRect();
-        const c = R.canvas.getBoundingClientRect();
-        return { cssScale: +k.toFixed(3), hudK: +K.toFixed(2), scoreCssPx: +(Math.round(28 * K) * k).toFixed(1), comboCssPx: +(Math.round(15 * K) * k).toFixed(1), floorNameCssPx: +(Math.round(15 * K) * k).toFixed(1),
-          judgeCssPx: +(26 * Math.sqrt(R.layout.gs) * k).toFixed(1), missCssPx: +(20 * k).toFixed(1), pointsCssPx: +(17 * Math.sqrt(R.layout.gs) * k).toFixed(1), x2BadgeCssPx: +(12 * R.layout.gs * k).toFixed(1),
-          pauseBtn: [Math.round(pb.width), Math.round(pb.height)], VW: R.VW, VH: R.VH, gs: R.layout.gs, touch: JB.Game.isTouch,
-          letterbox: { left: Math.round(c.left), top: Math.round(c.top), right: Math.round(innerWidth - c.right), bottom: Math.round(innerHeight - c.bottom) } };
+        return { cssScale: +k.toFixed(3), hudK: +K.toFixed(2), VW: R.VW, VH: R.VH, gs, touch: JB.Game.isTouch,
+          scoreCss: +(Math.round(28 * K) * k).toFixed(1), comboCss: +(Math.round(15 * K) * k).toFixed(1), floorNameCss: +(Math.round(15 * K) * k).toFixed(1),
+          judgeCss: +(Math.round(26 * Math.sqrt(gs)) * k).toFixed(1), pointsCss: +(Math.round(18 * Math.sqrt(gs)) * k).toFixed(1),
+          bannerTitleCss: +((R.VW < 700 ? 26 : 32) * k).toFixed(1), bannerGravCss: +(16 * k).toFixed(1), bannerHintCss: +((R.VW < 700 ? 15 : 18) * k).toFixed(1),
+          gravBadgeHudCss: +(Math.round(22 * K) * k).toFixed(1), coinCss: +(34 * gs * k).toFixed(1), zuzuCss: +(R.layout.zs * k).toFixed(1),
+          pauseBtn: [Math.round(pb.width), Math.round(pb.height)] };
       });
-      await sheet(files, labels, 'sheet_screens_' + size, size === 'phoneP' ? 5 : 4, size === 'phoneP' ? 260 : 420);
+      await sheet(files, labels, 'sheet_screens_' + size, size === 'phoneP' ? 5 : 4, size === 'phoneP' ? 240 : 400);
       await p.context().close();
     }
   }
 
-  // ---------------- every floor in play (bot), Normal at all sizes + Easy one-button ----------------
+  // ---------------- every floor in play (bot), all sizes ----------------
   if (on('floors')) {
     for (const size of Object.keys(SIZES)) {
       const p = await open(size);
-      for (const diff of ['normal', 'easy']) {
-        if (diff === 'easy' && size === 'phoneL') continue;
-        const files = [], labels = [];
-        for (let t = 0; t < 4; t++) {
-          await startRun(p, { diff, level: t, skill: 0.85 });
-          await advUntil(p, 'w.songTime > 7.3');
-          files.push(await shot(p, 'floor_' + size + '_' + diff + '_' + FLOORS[t])); labels.push(diff + ' ' + FLOORS[t]);
-        }
-        await sheet(files, labels, 'sheet_floors_' + size + '_' + diff, size === 'phoneP' ? 4 : 2, size === 'phoneP' ? 300 : 620);
+      const files = [], labels = [];
+      for (let t = 0; t < 4; t++) {
+        await startRun(p, { diff: 'normal', level: t, skill: 0.85 });
+        await advUntil(p, 'w.songTime > 7.3');
+        files.push(await shot(p, '_f_fl' + t)); labels.push(size + ' ' + FLOORS[t]);
+        if (size === 'd960') fs.copyFileSync(files[files.length - 1], OUT + '/floor_d960_' + FLOORS[t] + '.png');
       }
+      await sheet(files, labels, 'sheet_floors_' + size, size === 'phoneP' ? 4 : 2, size === 'phoneP' ? 260 : 560);
       await p.context().close();
     }
   }
 
-  // ---------------- floor crossfade (song cleared → next floor) + game over / sleepy ----------------
+  // ---------------- floor clear → vine lift → crossfade → next floor arrival ----------------
   if (on('trans')) {
-    for (const size of ['desk', 'phoneP']) {
+    for (const size of ['d960', 'phoneP']) {
       const p = await open(size);
       await startRun(p, { diff: 'normal', skill: 1 });
       await advUntil(p, 'w.state === "cleared"', 120);
       const files = [], labels = [];
       for (let i = 0; i < 16; i++) {
-        const st = await p.evaluate(() => { const G = JB.Game; return G.world.state + ' L' + G.world.level + ' fade' + G.renderer.vis.t.toFixed(2); });
+        const st = await p.evaluate(() => { const G = JB.Game, R = G.renderer; return G.world.state + ' L' + G.world.level + ' fade' + R.vis.t.toFixed(2) + ' t' + (R.time - (R._clearAt != null ? R._clearAt : R._arriveAt || 0)).toFixed(1); });
         files.push(await shot(p, '_f_' + i)); labels.push(st);
-        await adv(p, i < 5 ? 0.5 : 0.12);
+        await adv(p, 0.25);
       }
-      await sheet(files, labels, 'trans_' + size + '_clear', 4, size === 'phoneP' ? 230 : 400);
+      await sheet(files, labels, 'trans_' + size, 4, size === 'phoneP' ? 200 : 360);
       await p.context().close();
     }
   }
 
-  // ---------------- Pip: entering, perched, swooping on a save (each floor) ----------------
-  if (on('pip')) {
-    for (const size of Object.keys(SIZES)) {
+  // ---------------- count-in banner (with the gravity badge) on each floor ----------------
+  if (on('count')) {
+    for (const size of ['d960', 'phoneP']) {
       const p = await open(size);
       const files = [], labels = [];
       for (let t = 0; t < 4; t++) {
-        await startRun(p, { diff: 'normal', level: t, skill: 1 });
-        await advUntil(p, 'w.songTime > 3');
-        await p.evaluate(() => JB.debug.helperNow());
-        await adv(p, 0.45);
-        files.push(await shot(p, 'pip_' + size + '_' + FLOORS[t] + '_enter')); labels.push(FLOORS[t] + ' enter');
-        await advUntil(p, 'w.helper.state === "with"', 5); await adv(p, 1.3);
-        files.push(await shot(p, 'pip_' + size + '_' + FLOORS[t] + '_perch')); labels.push(FLOORS[t] + ' perched');
-        await p.evaluate(() => { JB.Game.bot = null; });
-        await advUntil(p, 'w.helper.state === "save"', 8); await adv(p, 0.22);
-        files.push(await shot(p, 'pip_' + size + '_' + FLOORS[t] + '_save')); labels.push(FLOORS[t] + ' save swoop');
-      }
-      await sheet(files, labels, 'sheet_pip_' + size, 3, size === 'phoneP' ? 260 : 420);
-      // Pip motion burst (one floor): entry + save swoop frames on the play band
-      if (size !== 'phoneL') {
-        await startRun(p, { diff: 'normal', level: 0, skill: 1 });
-        await advUntil(p, 'w.songTime > 3');
-        await p.evaluate(() => JB.debug.helperNow());
-        const full = await clipOf(p, 0, 0, (await L(p)).VW, (await L(p)).VH);
-        const f2 = [], l2 = [];
-        for (let i = 0; i < 8; i++) { f2.push(await shot(p, '_f_' + i, full)); l2.push('enter t+' + (i * 0.14).toFixed(2)); await adv(p, 0.14); }
-        await p.evaluate(() => { JB.Game.bot = null; });
-        await advUntil(p, 'w.helper.state === "save"', 8);
-        for (let i = 0; i < 8; i++) { const st = await p.evaluate(() => JB.Game.world.helper.state); f2.push(await shot(p, '_f_' + (8 + i), full)); l2.push(st + ' +' + (i * 0.1).toFixed(1)); await adv(p, 0.1); }
-        await sheet(f2, l2, 'burst_' + size + '_pip', 4, size === 'phoneP' ? 230 : 380);
-      }
-      await p.context().close();
-    }
-  }
-
-  // ---------------- motion bursts (contact sheets) ----------------
-  if (on('bursts')) {
-    for (const size of ['desk', 'phoneP']) {
-      const p = await open(size);
-      await startRun(p, { diff: 'normal', skill: 1 });
-      const lay = await L(p);
-      const band = await clipOf(p, Math.max(0, lay.kitX - 90), lay.coinY[0] - 150, Math.min(lay.VW, 520), lay.coinY[1] - lay.coinY[0] + 260);
-      async function burst(name, n, dt, clip) {
-        const files = [], labels = [];
-        for (let i = 0; i < n; i++) {
-          const info = await p.evaluate(() => { const w = JB.Game.world, n = w.notes.find(n => n.state === 'live'); return { t: w.songTime.toFixed(3), f: w.kit.frame, pos: w.kit.pos.toFixed(2), bl: n ? ((n.time - w.songTime) / w.beatLen).toFixed(2) : '-' }; });
-          files.push(await shot(p, '_f_' + i, clip || band)); labels.push('t=' + info.t + ' ' + info.f + ' p' + info.pos + ' b' + info.bl);
-          await adv(p, dt);
+        await startRun(p, { level: t, bot: false });
+        for (const [lbl, pred] of [['banner 0.6s', null], ['count 3', 'w.songTime >= -3 * w.beatLen + 0.05'], ['count 1', 'w.songTime >= -1 * w.beatLen + 0.05'], ['go', 'w.songTime >= 0.05']]) {
+          if (pred) await advUntil(p, pred, 10); else await adv(p, 0.6);
+          const L = await lay(p);
+          files.push(await shot(p, '_f_c' + t + lbl.replace(/\W/g, ''), await clipOf(p, 0, 0, L.VW, L.pads[0][1] + 40))); labels.push(FLOORS[t] + ' ' + lbl);
         }
-        await sheet(files, labels, 'burst_' + size + '_' + name, size === 'phoneP' ? 6 : 4, size === 'phoneP' ? 220 : 330);
       }
-      // gem hop sequence over one beat: 9 frames across a beat, wide clip of the lanes
-      await advUntil(p, 'w.songTime > 5 && Math.abs(((w.songTime / w.beatLen) % 1)) < 0.01');
-      const bl = await p.evaluate(() => JB.Game.world.beatLen);
-      const wide = await clipOf(p, lay.ringX - 60, lay.coinY[0] - 110, lay.VW - lay.ringX + 60, lay.coinY[1] - lay.coinY[0] + 170);
-      await burst('hop', 9, bl / 8, wide);
-      // catch: reach → happy
-      await advUntil(p, 'w.notes.some(n => n.state === "live" && n.time - w.songTime > 0.22 && n.time - w.songTime < 0.235)');
-      await burst('hit', 12, 0.05);
-      // lane switch on the swing
-      await advUntil(p, '(() => { const l = w.notes.filter(n => n.state === "live"); return l.length > 1 && l[0].lane !== w.kit.lane && l[0].time - w.songTime > 0.10 && l[0].time - w.songTime < 0.115 && Math.abs(w.kit.pos - w.kit.lane) < 0.02; })()', 40);
-      await burst('laneswitch', 12, 0.025);
-      // miss tumble: bot off
-      await p.evaluate(() => { JB.Game.bot = null; });
-      await advUntil(p, 'w.helper.state === "away" && w.notes.some(n => n.state === "live" && n.time - w.songTime > 0.1 && n.time - w.songTime < 0.115)', 20);
-      await burst('miss', 12, 0.05);
-      // death / sleepy
-      await p.evaluate(() => { JB.Game.world._die(); });
-      const full = await clipOf(p, 0, 0, lay.VW, lay.VH);
-      const f2 = [], l2 = [];
-      for (const dt of [0, 0.1, 0.25, 0.4, 0.5, 0.8, 1.0]) { await adv(p, dt); f2.push(await shot(p, '_f_' + f2.length, full)); l2.push('after die +' + dt); }
-      await advUntil(p, 'G.mode === "over"', 5); await p.waitForTimeout(300); f2.push(await shot(p, '_f_' + f2.length)); l2.push('over +300ms');
-      await p.waitForTimeout(700); f2.push(await shot(p, '_f_' + f2.length)); l2.push('over +1s');
-      await sheet(f2, l2, 'burst_' + size + '_sleepy', 3, size === 'phoneP' ? 240 : 420);
+      metrics['banner_' + size] = await p.evaluate(() => { const w = JB.Game.world; return { readyBeats: w.readyBeats, beatLen: +w.beatLen.toFixed(3), countInSec: +(w.readyBeats * w.beatLen).toFixed(2) }; });
+      await sheet(files, labels, 'count_' + size, 4, size === 'phoneP' ? 200 : 300);
       await p.context().close();
     }
   }
 
-  // ---------------- custom pictures (generated photo + transparent sticker) ----------------
-  if (on('custom')) {
-    const mk = await sheetPage.evaluate(() => {
-      const a = document.createElement('canvas'); a.width = 1200; a.height = 900; const g = a.getContext('2d');
-      const gr = g.createLinearGradient(0, 0, 1200, 900); gr.addColorStop(0, '#6aa0d8'); gr.addColorStop(0.5, '#f0d27a'); gr.addColorStop(1, '#3a6b3a'); g.fillStyle = gr; g.fillRect(0, 0, 1200, 900);
-      for (let i = 0; i < 260; i++) { g.fillStyle = 'hsla(' + (i * 37 % 360) + ',55%,' + (35 + (i * 13) % 45) + '%,.55)'; g.beginPath(); g.arc((i * 211) % 1200, (i * 97) % 900, 10 + (i * 7) % 70, 0, 7); g.fill(); }
-      g.fillStyle = '#c98a4a'; g.beginPath(); g.ellipse(600, 470, 260, 300, 0, 0, 7); g.fill();
-      g.fillStyle = '#222'; g.beginPath(); g.arc(510, 400, 34, 0, 7); g.arc(690, 400, 34, 0, 7); g.fill();
-      const b = document.createElement('canvas'); b.width = 600; b.height = 400; const h = b.getContext('2d');
-      h.fillStyle = '#ff5fa0'; h.beginPath(); h.moveTo(300, 380); h.bezierCurveTo(-120, 120, 160, -60, 300, 110); h.bezierCurveTo(440, -60, 720, 120, 300, 380); h.fill();
-      h.lineWidth = 14; h.strokeStyle = '#8a1f50'; h.stroke();
-      return [a.toDataURL('image/png'), b.toDataURL('image/png')];
-    });
-    const photo = OUT + '/_in_photo.png', sticker = OUT + '/_in_sticker.png';
-    fs.writeFileSync(photo, Buffer.from(mk[0].split(',')[1], 'base64'));
-    fs.writeFileSync(sticker, Buffer.from(mk[1].split(',')[1], 'base64'));
-    for (const size of ['desk', 'phoneP']) {
-      const p = await open(size);
-      await p.click('#btnCustomize'); await p.waitForTimeout(400);
-      const pick = async (idx, file) => {
-        const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('.slot [data-act=pick]').nth(idx).click()]);
-        await fc.setFiles(file); await p.waitForTimeout(1200);
-      };
-      await pick(0, photo);     // Momo = photo
-      await pick(1, sticker);   // gem = transparent heart
-      await pick(2, sticker);   // Pip = sticker
-      await pick(3, photo);     // river wall = photo
-      await pick(6, photo);     // sky wall = photo
-      await shot(p, 'custom_' + size + '_screen');
-      await p.evaluate(() => JB.UI.back()); await p.waitForTimeout(300);
+  // ---------------- a coin's full arc on each floor, every 0.1 s (play box crop) + arc metrics ----------------
+  if (on('arcs')) {
+    const p = await open('d960');
+    metrics.arcs = {};
+    for (let t = 0; t < 4; t++) {
+      await startRun(p, { level: t, skill: 1 });
+      await advUntil(p, 'w.songTime > 4 * w.beatLen', 20);
+      const n = await nextNote(p, 2);
+      await advUntil(p, 'w.songTime + (w._acc||0) >= ' + n.tLaunch, 20);
+      const L = await lay(p), clip = await clipOf(p, 0, L.top - 6, L.VW, L.deck - L.top + 40);
       const files = [], labels = [];
-      for (const t of [0, 3]) {
-        await startRun(p, { diff: 'normal', level: t, skill: 1 });
-        await advUntil(p, 'w.songTime > 3'); await p.evaluate(() => JB.debug.helperNow());
-        await advUntil(p, 'w.helper.state === "with"', 5); await adv(p, 0.8);
-        files.push(await shot(p, 'custom_' + size + '_' + FLOORS[t])); labels.push(FLOORS[t] + ' custom');
-      }
-      const lay = await L(p);
-      const kc = await clipOf(p, Math.max(0, lay.kitX - 80), lay.coinY[0] - 150, 360, lay.coinY[1] - lay.coinY[0] + 220);
-      for (let i = 0; i < 8; i++) { files.push(await shot(p, '_f_' + i, kc)); labels.push('alive f' + i); await adv(p, 0.07); }
-      await sheet(files.slice(0, 2), labels.slice(0, 2), 'custom_' + size + '_play', 2, size === 'phoneP' ? 380 : 640);
-      await sheet(files.slice(2), labels.slice(2), 'custom_' + size + '_alive', 4, 260);
-      await p.evaluate(() => JB.Assets.SLOTS.forEach(s => JB.Assets.clearCustom(s.id)));
-      await p.context().close();
+      const dur = n.time - n.tLaunch, steps = Math.ceil(dur / 0.1) + 3;
+      for (let i = 0; i <= steps; i++) { files.push(await shot(p, '_f_a' + i, clip)); labels.push(FLOORS[t] + ' +' + (i * 0.1).toFixed(1) + 's'); await adv(p, 0.1); }
+      await sheet(files, labels, 'arc_' + FLOORS[t], 5, 300);
+      // geometry + contrast along the arc of each lane (background canvas sampled under the coin)
+      metrics.arcs[FLOORS[t]] = await p.evaluate(() => {
+        const G = JB.Game, w = G.world, R = G.renderer, L = R.layout, bg = R.background(w.tod), px = R.px;
+        const gx = bg.getContext('2d');
+        const lum = (r, g, b) => { const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+        const coinL = lum(0xf8, 0xac, 0x22), rimL = lum(0x7a, 0x3a, 0x06);
+        const out = { flight: +w.flight.toFixed(3), grav: +w.grav.toFixed(3), flightBeats: w.flightBeats, lanes: [] };
+        for (let lane = 0; lane < 3; lane++) {
+          const n = w.notes.find(n => n.lane === lane && n.x0 != null); if (!n) continue;
+          let apex = 1e9, minC = 99, inWin = 0, nS = 0, minDE = 1e9, overHudPts = 0;
+          for (let tt = n.tLaunch; tt <= n.time; tt += 0.02) {
+            const q = w.notePos(Object.assign({}, n, { state: 'live' }), tt); if (!q || !q.vis) continue;
+            const [x, y] = R.P(q.x, q.y); apex = Math.min(apex, y); nS++;
+            if (y - 17 * L.gs < L.top) overHudPts++;
+            const W = L.win; if (x > W.x && x < W.x + W.w && y > W.y && y < W.y + W.h) inWin++;
+            const d = gx.getImageData(Math.round(x * px) - 3, Math.round(y * px) - 3, 7, 7).data; let r = 0, g = 0, b = 0;
+            for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const m = d.length / 4; r /= m; g /= m; b /= m;
+            const bl = lum(r, g, b), cr = (Math.max(coinL, bl) + 0.05) / (Math.min(coinL, bl) + 0.05);
+            minC = Math.min(minC, cr);
+            minDE = Math.min(minDE, Math.hypot(r - 0xf8, g - 0xac, b - 0x22));
+          }
+          out.lanes.push({ lane, apexY: Math.round(apex), hudBottom: Math.round(L.top), apexBelowHudPx: Math.round(apex - L.top), overHudPts, fracInWindow: +(inWin / nS).toFixed(2), minLumContrastFaceVsBg: +minC.toFixed(2), minRgbDistFaceVsBg: Math.round(minDE) });
+        }
+        return out;
+      });
     }
-  }
-
-  // ---------------- colour-blind simulation ----------------
-  if (on('cvd')) {
-    const M = {
-      deutan: '0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0',
-      protan: '0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0'
-    };
-    const p = await open('desk');
-    await p.evaluate(M => {
-      document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute"><filter id="deutan"><feColorMatrix type="matrix" values="' + M.deutan + '"/></filter><filter id="protan"><feColorMatrix type="matrix" values="' + M.protan + '"/></filter></svg>');
-    }, M);
-    const files = [], labels = [];
-    for (const t of [0, 1, 2, 3]) {
-      await startRun(p, { diff: 'normal', level: t, skill: 0.8 });
-      await advUntil(p, 'w.songTime > 3'); await p.evaluate(() => JB.debug.helperNow());
-      await advUntil(p, 'w.songTime > 6 && w.notes.some(n => n.kind === "gold" && n.state === "live" && n.time - w.songTime < 1.4 && n.time - w.songTime > 0.2)', 50);
-      for (const f of ['none', 'deutan', 'protan']) {
-        await p.evaluate(f => { document.getElementById('stage').style.filter = f === 'none' ? '' : 'url(#' + f + ')'; }, f);
-        await raf(p);
-        files.push(await shot(p, 'cvd_' + FLOORS[t] + '_' + f)); labels.push(FLOORS[t] + ' ' + f);
-      }
-      await p.evaluate(() => { document.getElementById('stage').style.filter = ''; });
-    }
-    await p.evaluate(() => { JB.Game.world.groove = 0.2; JB.Game.bot = null; });
-    await adv(p, 0.05);
-    for (const f of ['none', 'deutan', 'protan']) {
-      await p.evaluate(f => { document.getElementById('stage').style.filter = f === 'none' ? '' : 'url(#' + f + ')'; }, f);
-      await raf(p);
-      files.push(await shot(p, 'cvd_hud_' + f, { x: 0, y: 0, width: 640, height: 120 })); labels.push('groove 0.2 ' + f);
-    }
-    await sheet(files.slice(0, 12), labels.slice(0, 12), 'sheet_cvd', 3, 420);
-    await sheet(files.slice(12), labels.slice(12), 'sheet_cvd_hud', 3, 420);
     await p.context().close();
   }
 
-  // ---------------- measurements: gem contrast vs every wall/rail, overlay overlaps (Momo, drums, Pip) ----------------
-  if (on('measure')) {
-    for (const size of Object.keys(SIZES)) {
+  // ---------------- a hit: drum squash + coin bounce into the honey jar (full frame, every 0.05 s) ----------------
+  if (on('hit')) {
+    for (const size of ['d960', 'phoneP']) {
       const p = await open(size);
-      await startRun(p, { diff: 'normal', skill: 0.85 });
-      await adv(p, 0.5);
-      for (let b = 0; b < 4; b++) await p.evaluate(b => JB.Game.renderer.background(b), b);
-      await p.waitForTimeout(300);
-      metrics['contrast_' + size] = await p.evaluate(() => {
-        const R = JB.Game.renderer, L = R.layout, out = {};
-        const lum = (r, g, b) => { const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-        const cr = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        const mean = (key) => {
-          const c = JB.Assets.sprite(key, 40, 40); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-          let s = [0, 0, 0], n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; }
-          return s.map(v => Math.round(v / n));
-        };
-        const gem = mean('coin'), gold = mean('coin_gold');
-        const hex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('');
-        for (let b = 0; b < 4; b++) {
-          const bg = R.background(b); if (!bg) { out[b] = 'not ready'; continue; }
-          const g = bg.getContext('2d'), px = R.px; const res = {};
-          for (const lane of [0, 1]) {
-            // band the gem hops through: ringX..VW, from coinY − HOP − 20 to coinY + 20
-            const x0 = Math.round(L.ringX * px), w0 = Math.round((L.VW - L.ringX) * px), y0 = Math.round((L.coinY[lane] - 30 * L.gs - 20) * px), h0 = Math.round((30 * L.gs + 40) * px);
-            const d = g.getImageData(x0, y0, w0, h0).data; let a = [0, 0, 0], m = 0, minC = 99, minCg = 99;
-            for (let i = 0; i < d.length; i += 16) { a[0] += d[i]; a[1] += d[i + 1]; a[2] += d[i + 2]; m++; const l = lum(d[i], d[i + 1], d[i + 2]); minC = Math.min(minC, cr(lum(...gem), l)); minCg = Math.min(minCg, cr(lum(...gold), l)); }
-            const rgb = a.map(v => Math.round(v / m));
-            res['lane' + lane] = { bgMean: hex(rgb), gemRatio: +cr(lum(...gem), lum(...rgb)).toFixed(2), goldRatio: +cr(lum(...gold), lum(...rgb)).toFixed(2), gemWorstPx: +minC.toFixed(2), goldWorstPx: +minCg.toFixed(2) };
-          }
-          out[['river', 'ferns', 'nests', 'sky'][b]] = res;
-        }
-        out.gemMean = hex(gem); out.goldMean = hex(gold);
-        return out;
-      });
-      metrics['overlap_' + size] = await p.evaluate(() => {
-        const G = JB.Game, R = G.renderer, L = R.layout, g = R.ctx; const st = 1 / 120;
-        const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
-        const hits = {}; let frames = 0, pipCalls = 0, pipOverKit = 0, pipOverDrum = 0, pipOverGem = 0, pipFrames = 0;
-        const inter = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-        const gs = L.gs;
-        for (let t = 0; t < 50; t += st) {
-          G.step(st); R.update(st);
-          if (G.world.state === 'playing' && G.world.helper.state === 'away' && G.world.songTime > 4 && pipCalls < 3) { if (JB.debug.helperNow()) pipCalls++; }
-          if (Math.round(t / st) % 4) continue; frames++;
-          const w = G.world, kxy = R._kitXY || [L.kitX, L.coinY[0]];
-          const kit = { x: kxy[0] - 58 * gs, y: kxy[1] - 52 * gs, w: 96 * gs, h: 96 * gs };
-          const rings = [0, 1].map(l => ({ x: L.ringX - 36 * gs, y: L.coinY[l] - 22 * gs, w: 72 * gs, h: 44 * gs }));
-          let pip = null;
-          if (w.helper.state !== 'away') {
-            const [hx, hy] = R.helperXY(); pip = { x: hx - 30 * gs, y: hy - 26 * gs, w: 60 * gs, h: 52 * gs }; pipFrames++;
-            if (inter(pip, kit)) pipOverKit++; if (rings.some(r => inter(pip, r))) pipOverDrum++;
-            if (w.helper.state === 'with') for (const n of w.notes) { if (n.state !== 'live') continue; const x = R.noteX(n, w); if (x > L.VW) break; const gb = { x: x - 20 * gs, y: L.coinY[n.lane] - 30 * gs - 20 * gs, w: 40 * gs, h: 70 * gs }; if (inter(pip, gb)) { pipOverGem++; break; } }
-          }
-          for (const tx of R.texts) {
-            const kk = tx.life / tx.max, a = kk > 0.7 ? (1 - kk) / 0.3 : 1; if (a < 0.35) continue;
-            g.font = '900 ' + tx.size + 'px ' + FONT; const tw = g.measureText(tx.text).width;
-            const cx = Math.min(Math.max(tx.x, 80), R.VW - 80), cy = Math.max(tx.y, L.ins.top + L.hudH + tx.size * 0.6);
-            const box = { x: cx - tw / 2, y: cy - tx.size * 0.5, w: tw, h: tx.size };
-            const key = tx.text.replace(/\d+/g, 'N');
-            const o = hits[key] = hits[key] || { n: 0, kit: 0, ring0: 0, ring1: 0, pip: 0, offscreen: 0, example: null };
-            o.n++;
-            if (box.x < 0 || box.x + box.w > R.VW) o.offscreen++;
-            if (inter(box, kit)) { o.kit++; o.example = o.example || { box: Object.values(box).map(Math.round), kit: Object.values(kit).map(Math.round) }; }
-            if (inter(box, rings[0])) o.ring0++; if (inter(box, rings[1])) o.ring1++;
-            if (pip && inter(box, pip)) o.pip++;
-          }
-        }
-        const [px0, py0] = (() => { const h = G.world.helper; const s = { x01: h.x01, y01: h.y01 }; h.x01 = h._px01 = 0.14; h.y01 = h._py01 = 0.12; const r = R.helperXY(); h.x01 = h._px01 = s.x01; h.y01 = h._py01 = s.y01; return r; })();
-        return { frames, pipFrames, pipOverKit, pipOverDrum, pipOverGemWhilePerched: pipOverGem, perchXY: [Math.round(px0), Math.round(py0)], layout: { ringX: L.ringX, kitX: Math.round(L.kitX), coinY: L.coinY, laneY: L.laneY, VW: L.VW, VH: L.VH, gs: L.gs, hudH: L.hudH, win: L.win }, texts: hits };
-      });
+      await startRun(p, { level: 0, skill: 1 });
+      await advUntil(p, 'w.songTime > 3 * w.beatLen', 20);
+      const n = await nextNote(p);
+      await advUntil(p, 'w.songTime + (w._acc||0) >= ' + (n.time - 0.1), 20);
+      await p.evaluate(() => { JB.Game.bot = null; });   // only this one note: tap it ourselves, exactly on time
+      const files = [], labels = [];
+      for (let i = 0; i < 16; i++) {
+        if (i === 2) await p.evaluate(l => JB.Game.world.tap(l), n.lane);
+        files.push(await shot(p, '_f_h' + i)); labels.push('hit ' + ((i - 2) * 0.05).toFixed(2) + 's');
+        await adv(p, 0.05);
+      }
+      await sheet(files, labels, 'hit_' + size, 4, size === 'phoneP' ? 180 : 330);
+      // drum squash close-up
+      const L = await lay(p), pd = L.pads[n.lane];
+      await startRun(p, { level: 0, skill: 1 });
+      await advUntil(p, 'w.songTime > 3 * w.beatLen', 20);
+      const n2 = await nextNote(p);
+      const pd2 = L.pads[n2.lane];
+      await advUntil(p, 'w.songTime + (w._acc||0) >= ' + (n2.time - 0.04), 20);
+      const clip = await clipOf(p, pd2[0] - L.padW, pd2[1] - L.padW * 1.1, L.padW * 2, L.padW * 1.6);
+      const f2 = [], l2 = [];
+      for (let i = 0; i < 10; i++) { f2.push(await shot(p, '_f_s' + i, clip)); l2.push((i * 0.03 - 0.04).toFixed(2)); await adv(p, 0.03); }
+      await sheet(f2, l2, 'squash_' + size, 5, 200);
       await p.context().close();
     }
   }
 
+  // ---------------- a miss: bonk off the rim, bounce, roll, fade (each floor) ----------------
+  if (on('miss')) {
+    const p = await open('d960');
+    const files = [], labels = [];
+    for (let t = 0; t < 4; t++) {
+      await startRun(p, { level: t, bot: false });
+      await advUntil(p, 'w.songTime > 2 * w.beatLen', 20);
+      const n = await nextNote(p, 1);
+      await advUntil(p, 'w.songTime + (w._acc||0) >= ' + (n.time - 0.05), 20);
+      const L = await lay(p), clip = await clipOf(p, L.pads[0][0] - L.padW, L.pads[0][1] - 180, L.VW - L.pads[0][0] + L.padW, L.VH - L.pads[0][1] + 180);
+      for (let i = 0; i < 8; i++) { files.push(await shot(p, '_f_m' + t + i, clip)); labels.push(FLOORS[t] + ' +' + (i * 0.17 - 0.05).toFixed(2)); await adv(p, 0.17); }
+    }
+    await sheet(files, labels, 'miss_all', 8, 220);
+    await p.context().close();
+  }
+
+  // ---------------- Zuzu: wing flap (every 1/60 s) + tap dive (every 0.03 s), Bongo toss ----------------
+  if (on('zuzu') || on('bongo')) {
+    const p = await open('d960');
+    await startRun(p, { level: 0, bot: false });
+    await advUntil(p, 'w.state === "playing"', 20);
+    const zc = async () => { const [x, y] = await p.evaluate(() => JB.Game.renderer.zuzuXY()); const L = await lay(p); return clipOf(p, x - L.zs * 1.1, y - L.zs * 1.1, L.zs * 2.2, L.zs * 2.4); };
+    let files = [], labels = [];
+    let clip = await zc();
+    for (let i = 0; i < 8; i++) { files.push(await shot(p, '_f_w' + i, clip)); labels.push('flap ' + (i / 60).toFixed(3)); await adv(p, 1 / 60); }
+    await p.evaluate(() => JB.Game.world.tap(1)); clip = await zc();
+    // widen clip so the dive fits
+    clip = { x: clip.x - 20, y: clip.y, width: clip.width + 20, height: clip.height + 30 };
+    for (let i = 0; i < 8; i++) { files.push(await shot(p, '_f_t' + i, clip)); labels.push('tap ' + (i * 0.03).toFixed(2)); await adv(p, 0.03); }
+    // a lane change (eased spring with overshoot)
+    const L = await lay(p);
+    const lc = await clipOf(p, L.pads[0][0] - 40, L.pads[0][1] - L.zs * 2, L.pads[2][0] - L.pads[0][0] + L.padW + 60, L.zs * 2.4);
+    await adv(p, 0.3); await p.evaluate(() => JB.Game.world.tap(0));
+    for (let i = 0; i < 8; i++) { files.push(await shot(p, '_f_l' + i, lc)); labels.push('2→0 ' + (i * 0.04).toFixed(2)); await adv(p, 0.04); }
+    await sheet(files.slice(0, 16), labels.slice(0, 16), 'zuzu_flap_tap', 8, 170);
+    await sheet(files.slice(16), labels.slice(16), 'zuzu_lane', 4, 330);
+    // Bongo toss
+    files = []; labels = [];
+    const n = await nextNote(p);
+    await advUntil(p, 'w.songTime + (w._acc||0) >= ' + (n.tLaunch - 0.05), 20);
+    const B = L.bongo, bc = await clipOf(p, 0, B.y - 30, B.x + B.s + 120, B.s + 50);
+    for (let i = 0; i < 10; i++) { files.push(await shot(p, '_f_b' + i, bc)); labels.push('toss ' + (i * 0.05 - 0.05).toFixed(2)); await adv(p, 0.05); }
+    await sheet(files, labels, 'bongo_toss', 5, 220);
+    await p.context().close();
+  }
+
+  // ---------------- game over: sleepy Zuzu drifts down, z z z, then the panel ----------------
+  if (on('over')) {
+    for (const size of ['d960', 'phoneP']) {
+      const p = await open(size);
+      await startRun(p, { level: 1, skill: 0.9 });
+      await advUntil(p, 'w.songTime > 6', 20);
+      await p.evaluate(() => { JB.Game.bot = null; JB.Game.world._die(); });
+      const files = [], labels = [];
+      for (let i = 0; i < 9; i++) { files.push(await shot(p, '_f_o' + i)); labels.push(JB_mode(i)); await adv(p, 0.3); }
+      function JB_mode(i) { return 'dead +' + (i * 0.3).toFixed(1) + 's'; }
+      await p.waitForTimeout(800); files.push(await shot(p, '_f_o9')); labels.push('over panel');
+      await sheet(files, labels, 'over_' + size, 5, size === 'phoneP' ? 180 : 300);
+      await p.context().close();
+    }
+  }
+
+  // ---------------- readability: judgement text vs Zuzu / incoming coins, ring, HUD (simulated over 4 floors) ----------------
+  if (on('read')) {
+    for (const size of ['d960', 'phoneL', 'phoneP']) {
+      const p = await open(size);
+      metrics['overlap_' + size] = {};
+      for (let t = 0; t < 4; t++) {
+        await startRun(p, { level: t, skill: 0.8 });
+        metrics['overlap_' + size][FLOORS[t]] = await p.evaluate(() => {
+          const G = JB.Game, R = G.renderer, L = R.layout, w = G.world, g = R.ctx;
+          const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+          let frames = 0, zuzuHit = 0, coinHit = 0, ringHit = 0, hudHit = 0;
+          const st = 1 / 120;
+          for (let i = 0; i < 120 * 30; i++) {
+            G.step(st); R.update(st);
+            if (i % 2) continue;
+            const words = R.texts.filter(x => !x.big && x.life >= 0 && x.text !== 'z');
+            if (!words.length) continue;
+            frames++;
+            const zx = R.zuzuXY(), zs = L.zs, zr = { x0: zx[0] - zs * 0.5, x1: zx[0] + zs * 0.5, y0: zx[1] - zs * 0.6, y1: zx[1] + zs * 0.55 };
+            const tt = w.songTime + (w._acc || 0);
+            const coins = w.notes.filter(n => n.state === 'live' && n.tLaunch <= tt && n.time - tt < 0.6 && n.time - tt > 0).map(n => { const q = w.notePos(n, tt); return R.P(q.x, q.y); });
+            let zh = false, ch = false, hh = false;
+            for (const x of words) {
+              g.font = '900 ' + x.size + 'px ' + FONT; const tw = g.measureText(x.text).width;
+              const cx = Math.min(Math.max(x.x, 70), R.VW - 70), cy = Math.max(x.y, L.ins.top + L.hudH + x.size * 0.6);
+              const r = { x0: cx - tw / 2, x1: cx + tw / 2, y0: cy - x.size * 0.55, y1: cy + x.size * 0.55 };
+              if (r.x0 < zr.x1 && r.x1 > zr.x0 && r.y0 < zr.y1 && r.y1 > zr.y0) zh = true;
+              for (const [qx, qy] of coins) if (qx > r.x0 - 14 && qx < r.x1 + 14 && qy > r.y0 - 14 && qy < r.y1 + 14) ch = true;
+              if (r.y0 < L.top) hh = true;
+            }
+            zuzuHit += zh; coinHit += ch; hudHit += hh;
+          }
+          return { framesWithText: frames, overZuzuPct: Math.round(100 * zuzuHit / Math.max(1, frames)), overIncomingCoinPct: Math.round(100 * coinHit / Math.max(1, frames)), pushedIntoHudPct: Math.round(100 * hudHit / Math.max(1, frames)) };
+        });
+        if (t === 2 || (t === 0 && size !== 'd960')) {   // a frame right after a hit, for the eye
+          await advUntil(p, 'R.texts.some(x => !x.big && x.life > 0.08 && x.life < 0.12)', 10);
+          await shot(p, 'read_' + size + '_' + FLOORS[t]);
+        }
+      }
+      await p.context().close();
+    }
+  }
+
+  // ---------------- greyscale / colour-blind (deuteranopia, protanopia, tritanopia) ----------------
+  if (on('cvd')) {
+    const p = await open('d960');
+    await p.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0 0.280 0.673 0.047 0 0 -0.012 0.043 0.969 0 0 0 0 0 1 0"/></filter><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0 0.115 0.786 0.099 0 0 -0.004 -0.048 1.052 0 0 0 0 0 1 0"/></filter><filter id="trit"><feColorMatrix type="matrix" values="1.256 -0.077 -0.179 0 0 -0.078 0.931 0.148 0 0 0.005 0.691 0.304 0 0 0 0 0 1 0"/></filter></svg>`);
+    });
+    const files = [], labels = [];
+    for (const t of [0, 2, 3]) {
+      await startRun(p, { level: t, skill: 0.85 });
+      await advUntil(p, 'w.songTime > 7.3');
+      // wait for a sun coin in flight if one comes soon (sun ring colour check)
+      await advUntil(p, 'w.notes.some(n => n.kind === "sun" && n.state === "live" && n.tLaunch < w.songTime && n.time - w.songTime > 0.3)', 25);
+      for (const [f, n] of [['none', 'colour'], ['grayscale(1)', 'grey'], ['url(#deut)', 'deuter'], ['url(#trit)', 'tritan']]) {
+        await p.evaluate(f => { document.getElementById('stage').style.filter = f === 'none' ? '' : f; }, f);
+        await raf(p);
+        files.push(await shot(p, '_f_v' + t + n)); labels.push(FLOORS[t] + ' ' + n);
+      }
+      await p.evaluate(() => { document.getElementById('stage').style.filter = ''; });
+    }
+    await sheet(files, labels, 'cvd', 4, 330);
+    await p.context().close();
+  }
+
+  // ---------------- custom pictures via the Change Pictures screen's file input ----------------
+  if (on('custom')) {
+    // generate simple PNGs in a page: a photo-ish opaque pet (hero), a transparent star coin, a red cat cut-out (Bongo),
+    // and busy wall photos (one deliberately yellow/gold-heavy: the worst case for coin readability)
+    const pics = await sheetPage.evaluate(() => {
+      const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c.toDataURL('image/png'); };
+      const out = {};
+      out.hero = mk(400, 300, (g, w, h) => { g.fillStyle = '#6aa0d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#8a5a3a'; g.beginPath(); g.ellipse(200, 170, 110, 100, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(160, 150, 18, 0, 7); g.arc(240, 150, 18, 0, 7); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(160, 152, 8, 0, 7); g.arc(240, 152, 8, 0, 7); g.fill(); });
+      out.coin = mk(200, 200, (g) => { g.fillStyle = '#3a6cf0'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 40 : 95; g.lineTo(100 + Math.cos(a) * r, 100 + Math.sin(a) * r); } g.fill(); });
+      out.helper = mk(300, 300, (g) => { g.fillStyle = '#e04a3a'; g.beginPath(); g.arc(150, 170, 110, 0, 7); g.fill(); g.beginPath(); g.moveTo(60, 110); g.lineTo(80, 10); g.lineTo(130, 70); g.moveTo(240, 110); g.lineTo(220, 10); g.lineTo(170, 70); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(115, 160, 16, 0, 7); g.arc(185, 160, 16, 0, 7); g.fill(); });
+      const busy = (cols) => mk(1200, 800, (g, w, h) => { for (let i = 0; i < 160; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect((i * 97) % w, (i * 53) % h, 60 + (i * 31) % 200, 40 + (i * 17) % 160); } });
+      out.bg_roots = busy(['#ffd23c', '#f8ac22', '#ffe680', '#e8901a', '#fff4b0']);   // gold-heavy worst case
+      out.bg_vines = busy(['#2e8b57', '#9acd32', '#556b2f', '#a0d080']);
+      out.bg_rain = mk(1200, 800, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#202020'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+      out.bg_moon = busy(['#111133', '#334', '#ffe680', '#222244']);
+      return out;
+    });
+    const pfiles = {};
+    for (const [k, v] of Object.entries(pics)) { pfiles[k] = OUT + '/in_custom_' + k + '.png'; fs.writeFileSync(pfiles[k], Buffer.from(v.split(',')[1], 'base64')); }
+    const p = await open('d960');
+    await p.click('#btnCustomize'); await p.waitForTimeout(400);
+    const slots = ['hero', 'coin', 'helper', 'bg_roots', 'bg_vines', 'bg_rain', 'bg_moon'];
+    for (let i = 0; i < slots.length; i++) {
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('#slotGrid .slot').nth(i).locator('[data-act=pick]').click()]);
+      await fc.setFiles(pfiles[slots[i]]);
+      await p.waitForFunction(id => JB.Assets.hasCustom(id), slots[i], { timeout: 8000 }).catch(() => errors.push('custom slot not applied: ' + slots[i]));
+      await p.waitForTimeout(250);
+    }
+    await p.waitForTimeout(500);
+    const files = [await shot(p, '_f_cu_screen')], labels = ['Change Pictures (all custom)'];
+    await p.evaluate(() => JB.UI.back()); await p.waitForTimeout(300);
+    for (let t = 0; t < 4; t++) {
+      await startRun(p, { level: t, skill: 0.85 });
+      await advUntil(p, 'w.songTime > 7.3');
+      await advUntil(p, 'R.texts.some(x => !x.big && x.life > 0.05 && x.life < 0.1)', 6);
+      files.push(await shot(p, '_f_cu' + t)); labels.push('custom ' + FLOORS[t]);
+    }
+    metrics.custom = await p.evaluate(() => ({ slots: JB.Assets.SLOTS.map(s => s.id + ':' + JB.Assets.hasCustom(s.id)) }));
+    await sheet(files, labels, 'custom', 3, 400);
+    // clean up the stored pictures so later runs start from the defaults
+    await p.evaluate(() => JB.Assets.SLOTS.forEach(s => JB.Assets.clearCustom(s.id)));
+    await p.context().close();
+  }
+
+  metrics.errors = errors;
   fs.writeFileSync(MF, JSON.stringify(metrics, null, 1));
-  console.log(JSON.stringify(metrics, null, 1).slice(0, 9000));
-  console.log(errors.length ? 'PAGE ERRORS:\n' + errors.slice(0, 20).join('\n') : 'no page errors');
+  console.log('done; errors:', errors.length, errors.slice(0, 5));
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
