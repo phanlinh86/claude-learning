@@ -1,0 +1,260 @@
+--- a/projects/daily-game/bee-jungle-beat/game/js/assets.js
++++ b/projects/daily-game/bee-jungle-beat/game/js/assets.js
+@@ -116,7 +116,7 @@
+     /* Only what the first screen needs blocks start-up; the upper floors' art streams in behind the title. */
+     async loadAll(onProgress) {
+       const keys = Object.keys(files);
+-      const later = k => /^(ferns|nests|sky)_/.test(k);
++      const later = k => /^(vines|rain|moon)_/.test(k);   // PERF: floors 2–4 (9 SVGs) stream in behind the first frame (the old fork names matched nothing)
+       let done = 0;
+       const one = async k => { this.img[k] = await loadImage(files[k]); done++; if (onProgress) onProgress(done / keys.length); };
+       this.restLoaded = Promise.all(keys.filter(later).map(one)).then(() => { this.restDone = true; if (JB.Game && JB.Game.renderer) JB.Game.renderer.prewarm(1); });
+@@ -134,7 +134,7 @@
+         this.customSrc[s.id] = img;
+         this.custom[s.id] = processCustom(img, s.kind === 'bg' ? 'fit' : S.get('shape_' + s.id, 'fit'));
+       }));
+-      this._cache.clear();
++      this._cache.clear(); this._old = null;
+     },
+ 
+     async setCustom(slotId, file) {
+@@ -150,12 +150,12 @@
+       JB.Storage.set('shape_' + slotId, shape);
+       const src = this.customSrc[slotId];
+       if (src) this.custom[slotId] = processCustom(src, shape);
+-      this._cache.clear();
++      this._cache.clear(); this._old = null;
+     },
+     clearCustom(slotId) {
+       JB.Storage.del('img_' + slotId); JB.Storage.del('shape_' + slotId);
+       delete this.customSrc[slotId]; delete this.custom[slotId];
+-      this._cache.clear();
++      this._cache.clear(); this._old = null;
+     },
+     /* Small preview image (data URL) for the Change Pictures cards — cached, cheap to redraw. */
+     thumb(slotId) {
+@@ -175,7 +175,9 @@
+     setScale(s) {
+       s = Math.max(0.5, Math.min(4, s));
+       if (Math.abs(s - this.scale) > 0.01) {
+-        this.scale = s; this._cache.clear(); this._wq.length = 0;
++        // PERF: keep the old-scale sprites as a stand-in (right logical size, old resolution) until the new ones are
++        // re-rasterized in idle time, so a rotation / resize / adaptive-quality step doesn't rasterize every sprite in one frame
++        this.scale = s; this._old = this._cache; this._cache = new Map(); this._wq.length = 0;
+       }
+     },
+ 
+@@ -194,13 +196,17 @@
+       const ric = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 10 }), 50));
+       this._wt = ric(dl => {
+         this._wt = 0;
++        const t0 = performance.now();
+         do {
+           const [key, w, h, ck] = this._wq.shift();
+           if (this._cache.has(ck)) continue;
+           const c = this._raster(key, w, h, ck);
+           // force the recorded SVG draw to actually rasterize now (canvas 2D defers work until the canvas is read)
+           if (c) { const p = this._probe || (this._probe = makeCanvas(1, 1).getContext('2d')); p.drawImage(c, 0, 0, 1, 1); }
+-        } while (this._wq.length && dl.timeRemaining() > 12);
++        // PERF: a busy (throttled) phone is rarely idle → the 250 ms timeout path used to warm ONE sprite per callback
++        // (a floor's ~150 sprites took ~40 s and fell back to in-frame rasterization); always spend up to ~4 ms
++        } while (this._wq.length && (dl.timeRemaining() > 6 || performance.now() - t0 < 4));
++        if (!this._wq.length) this._old = null;
+         this._pump();
+       }, { timeout: 250 });   // a busy machine never goes idle: still finish within ~1-2 s, one layer per frame
+     },
+@@ -210,6 +216,8 @@
+       const ck = key + '|' + Math.round(w * 4) + '|' + Math.round(h * 4);
+       let c = this._cache.get(ck);
+       if (c) return c;
++      const o = this._old && this._old.get(ck);
++      if (o) { this.warm([[key, w, h]]); return o; }
+       return this._raster(key, w, h, ck);
+     },
+     _raster(key, w, h, ck) {
+--- a/projects/daily-game/bee-jungle-beat/game/js/render.js
++++ b/projects/daily-game/bee-jungle-beat/game/js/render.js
+@@ -70,9 +70,14 @@
+       const cap = touch ? 3.2e6 : 1920 * 1080;
+       if (v.VW * v.VH * px * px > cap) px = Math.sqrt(cap / (v.VW * v.VH));
+       if (this.maxPx) px = Math.min(px, this.maxPx);
+-      this.px = Math.max(0.5, px);
+-      c.width = Math.round(v.VW * this.px); c.height = Math.round(v.VH * this.px);
+-      this._bg.clear();
++      px = Math.max(0.5, px);
++      // PERF: only reallocate the backing store and drop the pre-rendered floors when the pixels really change
++      // (iOS fires resize / visualViewport events for toolbar moves that keep the same logical size).
++      const cw = Math.round(v.VW * px), ch = Math.round(v.VH * px);
++      const changed = c.width !== cw || c.height !== ch || this.px !== px || !this._view || this._view.VW !== v.VW || this._view.VH !== v.VH ||
++        this._view.ins.left !== v.ins.left || this._view.ins.bottom !== v.ins.bottom || this._view.ins.top !== v.ins.top || this._view.ins.right !== v.ins.right;
++      this.px = px;
++      if (changed) { c.width = cw; c.height = ch; this._bg.clear(); }
+       this._hudK = clamp(0.95 / v.s, 1, 1.7);   // HUD scale so small HUD text stays ≥ ~14 CSS px on phones
+       this._view = v;
+       this.layout = this.computeLayout(v);
+@@ -84,6 +89,9 @@
+       this.layout = this.computeLayout(v);   // again, now that the HUD buttons are measured
+       if (this.weather && this.weather.resize) this.weather.resize(v.VW, v.VH, { deckY: this.layout.deck });
+       JB.Assets.setScale(this.px);
++      // PERF: _bg.clear() dropped the next floor's prewarmed background → re-queue it (else the next floor change
++      // rebuilds it inside a frame: 70–270 ms), and re-rasterize this floor's sprites in idle time.
++      if (changed && this.world) { this.prewarm((this.vis.cur + 1) % 4); this.warmSprites([this.vis.cur, (this.vis.cur + 1) % 4]); }
+     }
+ 
+     /* DESIGN §2: the play box P → screen, plus drum, Bongo, Zuzu and window placement. All logical px. */
+@@ -140,6 +148,7 @@
+     setSeason(i, instant) {
+       i = ((i % 4) + 4) % 4;
+       this.prewarm((i + 1) % 4);
++      this.warmSprites([i, (i + 1) % 4]);
+       if (instant) { this.vis = { cur: i, prev: i, t: 1 }; return; }
+       if (i === this.vis.cur) return;
+       this.vis = { cur: i, prev: this.vis.t < 0.5 ? this.vis.prev : this.vis.cur, t: 0 };
+@@ -170,7 +179,7 @@
+       if (c) return c;
+       const A = JB.Assets, n = A.SEASONS[b], px = this.px, L = this.layout, info = TOD_INFO[b];
+       const wall = A.img[n + '_wallpaper'];
+-      if (!wall && !A.restDone && b !== 0) return null;   // not loaded yet: caller falls back
++      if (!A.restDone && b !== 0) return null;   // upper floors still streaming in (assets.js): caller falls back; never bake a half-loaded floor
+       c = document.createElement('canvas'); c.width = Math.round(this.VW * px); c.height = Math.round(this.VH * px);
+       const g = c.getContext('2d');
+       g.imageSmoothingQuality = 'high';
+@@ -385,19 +394,50 @@
+     }
+ 
+     spr(key, w, h) { return JB.Assets.sprite(key, w, h); }
++    /* PERF: sprites whose drawn size animates (drum pulse, coins flying to the jar, twinkling / pulsing / growing
++     * particles) are rasterized at a STABLE size and scaled at draw time. Requesting the exact animated size made
++     * the cache rasterize a new SVG copy almost every frame (≈ 870 in-frame rasterizations per run). */
++    static bucket(s) { return s <= 1 ? 1 : Math.pow(2, Math.ceil(Math.log2(s) * 8 - 1e-6) / 8); }   // ≥ s, steps of 2^(1/8) ≈ 9 %
++    /* Rasterize what this floor and the next one draw in idle time (at a floor change or a resize), not inside a frame. */
++    warmSprites(tods) {
++      const L = this.layout, A = JB.Assets; if (!L || !A || !A.warm) return;
++      const gs = L.gs || 1, PW = L.padW, PH = PW * 96 / 160, zs = L.zs, s = zs / 120, B = L.bongo;
++      const list = [['pad', PW, PH], ['pad_glow', PW, PH], ['coin', COIN * gs, COIN * gs], ['coin_sun', COIN_S * gs, COIN_S * gs],
++        ['zuzu_wing', 64 * s * 1.1, 48 * s * 1.1], ['bongo_idle', B.s, B.s], ['bongo_toss', B.s, B.s], ['p_sparkle', 14, 14]];
++      ['idle', 'tap', 'happy', 'sleepy'].forEach(f => list.push(['zuzu_' + f, zs, zs]));
++      const K = this._hudK || 1, lw = zs * 1.15, chip = 44 * Math.min(gs, 1.2);
++      list.push(['jar', Math.round(30 * K), Math.round(30 * K)], ['lift', lw, lw * 0.5], ['tap_chip', chip, chip]);
++      ['normal', 'floaty', 'heavy'].forEach(k => list.push(['grav_' + k, Math.round(22 * K), Math.round(22 * K)], ['grav_' + k, 24, 24]));
++      const rng = { sparkle: [10, 18] }, add = (k, a, b) => { const r = rng[k] || (rng[k] = [a, b]); r[0] = Math.min(r[0], a); r[1] = Math.max(r[1], b); };
++      const T = JB.Weather && JB.Weather.TODS;   // the floors' emitters (size ranges in logical px)
++      for (const t of tods || []) for (const e of (T && T[t] && T[t].emitters) || []) {
++        if (e.sprite === 'dot') continue;
++        add(e.sprite, e.size[0], e.size[1]);
++        if (e.sprite === 'drop') add('splash', e.size[0] * 0.8, e.size[1] * 1.1);   // weather.js _splash
++      }
++      for (const k in rng) {   // drawn sizes: star twinkle 0.4…1.2×, splash grows from 0.4×, firefly pulse ≤ 1.12×, sparkle 0.5…1×
++        for (let b = Renderer.bucket(rng[k][0] * 0.4), top = Renderer.bucket(rng[k][1] * 1.2); b <= top * 1.0001; b = Renderer.bucket(b * 1.05)) list.push(['p_' + k, b, b]);
++      }
++      A.warm(list);
++    }
+     drawSprite(g, key, x, y, w, h) { const c = this.spr(key, w, h); if (c) g.drawImage(c, x, y, w, h); return !!c; }
+ 
+     drawParticles(g, layer) {
+-      const P = this.weather && this.weather.particles; if (!P) return;
++      const W = this.weather, P = W && W.particles; if (!P) return;
++      // PERF/feel: weather runs fixed 1/60 s steps; draw between the last two steps (Weather keeps _px/_py) so particles
++      // glide on 120 Hz screens and never stutter when a frame runs 0 or 2 steps. Teleports (> 48 px) are not blended.
++      const a = W.stepH && W._acc != null ? clamp(W._acc / W.stepH, 0, 1) : 1;
+       for (const p of P) {
+         if (p.layer !== layer || p.alpha <= 0.01) continue;
++        let x = p.x, y = p.y;
++        if (a < 1 && p._px != null) { const dx = x - p._px, dy = y - p._py; if (dx * dx + dy * dy < 2304) { x = p._px + dx * a; y = p._py + dy * a; } }
+         g.globalAlpha = clamp(p.alpha, 0, 1);
+-        if (p.sprite === 'dot') { g.fillStyle = p.color || '#fff'; g.beginPath(); g.arc(p.x, p.y, p.size / 2, 0, TAU); g.fill(); continue; }
+-        const c = this.spr('p_' + p.sprite, p.size, p.size);
+-        if (!c) { g.fillStyle = p.color || 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(p.x, p.y, p.size / 4, 0, TAU); g.fill(); continue; }
++        if (p.sprite === 'dot') { g.fillStyle = p.color || '#fff'; g.beginPath(); g.arc(x, y, p.size / 2, 0, TAU); g.fill(); continue; }
++        const q = Renderer.bucket(p.size), c = this.spr('p_' + p.sprite, q, q);
++        if (!c) { g.fillStyle = p.color || 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(x, y, p.size / 4, 0, TAU); g.fill(); continue; }
+         const sx = (p.flipX || 1) * (p.sx != null ? p.sx : 1);
+-        if (!p.rot && sx === 1) { g.drawImage(c, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); continue; }
+-        g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.scale(sx || 0.05, 1);
++        if (!p.rot && sx === 1) { g.drawImage(c, x - p.size / 2, y - p.size / 2, p.size, p.size); continue; }
++        g.save(); g.translate(x, y); if (p.rot) g.rotate(p.rot); g.scale(sx || 0.05, 1);
+         g.drawImage(c, -p.size / 2, -p.size / 2, p.size, p.size); g.restore();
+       }
+       g.globalAlpha = 1;
+@@ -439,9 +479,10 @@
+         const nx = next[lane];
+         if (nx || f > 0) {   // target / hit glow (additive)
+           const a = Math.max(f, nx ? clamp(1 - nx.left / Math.max(0.3, w.flight || 1.4), 0, 1) * 0.55 : 0);
+-          if (a > 0.02) { g.globalAlpha = a; g.globalCompositeOperation = 'lighter'; this.drawSprite(g, 'pad_glow', dx, dy, PW * sc, PH * sc); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
++          const gc = a > 0.02 && this.spr('pad_glow', PW, PH);   // PERF: rest-size raster, scaled by the pulse
++          if (gc) { g.globalAlpha = a; g.globalCompositeOperation = 'lighter'; g.drawImage(gc, dx, dy, PW * sc, PH * sc); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+         }
+-        const c = this.spr('pad', PW * sc, PH * sc);
++        const c = this.spr('pad', PW, PH);   // PERF: was PW*sc → a new raster on most frames of every beat
+         if (c) { g.drawImage(c, 0, 0, c.width, c.height * 0.36, dx, dy + PH * sc * 0.36 * (1 - sq) * 0.5, PW * sc, PH * sc * 0.36 * sq); g.drawImage(c, 0, c.height * 0.36, c.width, c.height * 0.64, dx, dy + PH * sc * 0.36, PW * sc, PH * sc * 0.64); }
+         else { g.fillStyle = '#5e9a42'; this.rr(g, x - PW * 0.4, y, PW * 0.8, PH * 0.6, 8); g.fill(); g.fillStyle = '#a6e27f'; g.beginPath(); g.ellipse(x, y, PW * 0.41, PW * 0.11, 0, 0, TAU); g.fill(); }
+         // approach ring: shrinks onto the skin edge exactly when the coin lands
+@@ -460,12 +501,11 @@
+ 
+     drawCoin(g, x, y, sun, rot, scale, alpha) {
+       const A = JB.Assets, glow = this.weather && this.weather.ambient ? this.weather.ambient.glow || 0 : 0;
+-      const s = (sun ? COIN_S : COIN) * (scale || 1) * (this.gs || 1);
++      const s0 = (sun ? COIN_S : COIN) * (this.gs || 1), s = s0 * (scale || 1);   // PERF: raster at s0, draw at s
+       if (alpha != null) g.globalAlpha = alpha;
+-      if (glow > 0) {
+-        const r = s * 0.95, gr = g.createRadialGradient(x, y, 2, x, y, r);
+-        gr.addColorStop(0, 'rgba(255,220,120,' + (0.5 * glow) + ')'); gr.addColorStop(1, 'rgba(255,220,120,0)');
+-        g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
++      if (glow > 0) {   // PERF: one cached glow sprite instead of a new radial gradient per coin per frame
++        const r = s * 0.95, gc = this._glowSprite(s0 * 0.95), ga = g.globalAlpha;
++        g.globalAlpha = ga * glow; g.drawImage(gc, x - r, y - r, r * 2, r * 2); g.globalAlpha = ga;
+       }
+       // soft dark halo so the coin reads on light walls and the bright window
+       g.fillStyle = 'rgba(40,25,20,.22)'; g.beginPath(); g.arc(x, y + 1, s * 0.58, 0, TAU); g.fill();
+@@ -476,16 +516,29 @@
+         g.save(); g.translate(x, y); g.scale(sx, 1);
+         g.beginPath(); g.arc(0, 0, r + 2, 0, TAU); g.fillStyle = sun ? '#ff9c5a' : '#f8ac22'; g.fill();
+         g.lineWidth = 2.5; g.strokeStyle = 'rgba(122,58,6,.85)'; g.stroke();
+-        const [fw, fh] = A.fit('coin', s * 0.86, s * 0.86), c = this.spr('custom:coin', fw, fh);
+-        if (c) g.drawImage(c, -fw / 2, -fh / 2, fw, fh);
++        const k = scale || 1, [fw, fh] = A.fit('coin', s0 * 0.86, s0 * 0.86), c = this.spr('custom:coin', fw, fh);
++        if (c) g.drawImage(c, -fw * k / 2, -fh * k / 2, fw * k, fh * k);
+         g.restore();
+       } else {
+-        const c = this.spr(sun ? 'coin_sun' : 'coin', s, s);
++        const c = this.spr(sun ? 'coin_sun' : 'coin', s0, s0);
+         if (c) { g.save(); g.translate(x, y); g.scale(sx, 1); g.drawImage(c, -s / 2, -s / 2, s, s); g.restore(); }
+         else { g.fillStyle = sun ? '#ff9c5a' : '#f8ac22'; g.beginPath(); g.arc(x, y, s / 2, 0, TAU); g.fill(); g.lineWidth = 3; g.strokeStyle = '#7a3a06'; g.stroke(); }
+       }
+       g.globalAlpha = 1;
+     }
++    /* The coin glow (Moon / Rain): radial gradient 0.5 → 0 from r=2 to r, baked once per radius and pixel scale. */
++    _glowSprite(r) {
++      const key = Math.round(r * 4) + '|' + this.px, G = this._glows || (this._glows = new Map());
++      if (G.has(key)) return G.get(key);
++      if (G.size > 7) G.clear();
++      const px = this.px, n = Math.max(2, Math.ceil(2 * r * px)), c = document.createElement('canvas'); c.width = c.height = n;
++      const gg = c.getContext('2d'), k = n / (2 * r);
++      const gr = gg.createRadialGradient(n / 2, n / 2, 2 * k, n / 2, n / 2, r * k);
++      gr.addColorStop(0, 'rgba(255,220,120,0.5)'); gr.addColorStop(1, 'rgba(255,220,120,0)');
++      gg.fillStyle = gr; gg.fillRect(0, 0, n, n);
++      G.set(key, c);
++      return c;
++    }
+     drawCoins(g, w) {
+       const ns = w.notes; if (!ns || !w.notePos) return;
+       const t = this.rt(w), L = this.layout;
+--- a/projects/daily-game/bee-jungle-beat/game/js/weather.js
++++ b/projects/daily-game/bee-jungle-beat/game/js/weather.js
+@@ -161,7 +161,7 @@
+     var sx = w / this.width, sy = h / this.height;
+     for (var i = 0; i < this.particles.length; i++) {
+       var p = this.particles[i];
+-      p.x *= sx; p.y *= sy; p.x0 *= sx; p.y0 *= sy;
++      p.x *= sx; p.y *= sy; p.x0 *= sx; p.y0 *= sy; p._px = p.x; p._py = p.y;
+       if (p.stopY !== undefined) p.stopY *= sy;
+       if (p.bob) p.bob = 0;
+     }
+@@ -314,6 +314,7 @@
+     var pulse = this._pulse * this._pulse;
+     var kx = env && env.kitX, ky = env && env.kitY;
+     if (env && isFinite(env.grav) && env.grav > 0) this.grav = env.grav;
++    for (i = 0; i < this.particles.length; i++) { p = this.particles[i]; p._px = p.x; p._py = p.y; }   // renderer interpolates
+     for (i = this.particles.length - 1; i >= 0; i--) {
+       p = this.particles[i];
+       if (p.fx) {
