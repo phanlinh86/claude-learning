@@ -1,0 +1,311 @@
+{
+ "_about": "Toto per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). paw = the active hand (point / wave / cheer / think / full_wave: the raised far hand, else the near hand on the tummy); mouth = mouth centre (ooh lines start here); hatTop = y of the bucket hat top (speech-bubble tail / stars over the head); eye = near eye centre; umbrella = where characters/leaf_umbrella.svg goes in the rain mood: its stem bottom (120,196) at (x,y), scaled by scale, rotated rot deg about the stem bottom, drawn behind Toto; bbox = measured opaque box (added by tools/toto_sheet.js).",
+ "idle": {
+  "paw": [
+   134,
+   246
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 28,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   25,
+   243,
+   296
+  ]
+ },
+ "blink": {
+  "paw": [
+   134,
+   246
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 28,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   25,
+   243,
+   296
+  ]
+ },
+ "talk": {
+  "paw": [
+   134,
+   246
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 28,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   25,
+   243,
+   296
+  ]
+ },
+ "happy": {
+  "paw": [
+   134,
+   246
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 26,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   23,
+   243,
+   296
+  ]
+ },
+ "cheer": {
+  "paw": [
+   226,
+   146
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 14,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   27,
+   4,
+   283,
+   296
+  ]
+ },
+ "think": {
+  "paw": [
+   198,
+   188
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 30,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   29,
+   275,
+   296
+  ]
+ },
+ "oops": {
+  "paw": [
+   134,
+   246
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 30,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   22,
+   271,
+   296
+  ]
+ },
+ "wave": {
+  "paw": [
+   238,
+   140
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 28,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   25,
+   265,
+   296
+  ]
+ },
+ "point": {
+  "paw": [
+   250,
+   162
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 28,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   33,
+   25,
+   284,
+   296
+  ]
+ },
+ "ooh": {
+  "paw": [
+   90,
+   176
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 22,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   32,
+   15,
+   255,
+   296
+  ]
+ },
+ "full_wave": {
+  "paw": [
+   238,
+   140
+  ],
+  "mouth": [
+   172,
+   164
+  ],
+  "hatTop": 28,
+  "eye": [
+   134,
+   124
+  ],
+  "umbrella": {
+   "x": 130,
+   "y": 240,
+   "scale": 1.25,
+   "rot": 8,
+   "behind": true
+  },
+  "bbox": [
+   32,
+   25,
+   265,
+   296
+  ]
+ }
+}
