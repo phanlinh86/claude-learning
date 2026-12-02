@@ -1,0 +1,17 @@
+{
+  "A_fix": {
+    "easy":   { "boopTime": 0.9 },
+    "normal": { "boopTime": 0.9, "targetDead": 56 },
+    "hard":   { "boopTime": 0.9, "targetDead": 64 }
+  },
+  "B_fix_easySongs": {
+    "easy":   { "boopTime": 0.9, "songTargets": [8, 9, 10, 11], "pickPad": 28 }
+  },
+  "C_fix_easyNeck": {
+    "easy":   { "boopTime": 0.9, "pickPad": 28, "safeNeck": 10 }
+  },
+  "D_fix_colourMatters": {
+    "normal": { "boopTime": 0.9, "targetDead": 56, "oopsDip": 0.6 },
+    "hard":   { "boopTime": 0.9, "targetDead": 64, "oopsDip": 0.6, "wrongPoints": 30 }
+  }
+}

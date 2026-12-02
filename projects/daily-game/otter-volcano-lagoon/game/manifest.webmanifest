@@ -1,0 +1,16 @@
+{
+  "name": "Kiko's Volcano Lagoon",
+  "short_name": "Volcano Lagoon",
+  "description": "Paddle around a friendly volcano's lagoon with Kiko the otter and lead a parade of matching stars!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0f3550",
+  "theme_color": "#1d5670",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

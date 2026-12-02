@@ -1,0 +1,52 @@
+# Finger-on-the-star probe (400 starts per row, 10 s limit)
+
+| Variant | Diff | Star | Level | Speed px/s (no parade) | Turn radius / targetDead px | Never reached in 10 s | Reach s p50 / p90 |
+|---|---|---|---|---|---|---|---|
+| current | easy | open | lap 1 level 1 | 105 | 25 / 48 | 0.0 % | 1.10 / 1.83 |
+| current | easy | open | lap 1 level 4 | 117 | 28 / 48 | 0.0 % | 1.05 / 1.72 |
+| current | easy | open | lap 2 level 1 | 113 | 27 / 48 | 0.0 % | 1.05 / 1.75 |
+| current | easy | open | lap 2 level 4 | 126 | 30 / 48 | 0.0 % | 1.00 / 1.63 |
+| current | easy | open | lap 3 level 1 | 122 | 29 / 48 | 0.0 % | 1.00 / 1.67 |
+| current | easy | open | lap 3 level 4 | 136 | 32 / 48 | 0.0 % | 0.98 / 1.57 |
+| current | easy | open | lap 4 level 1 | 132 | 31 / 48 | 0.0 % | 1.00 / 1.62 |
+| current | easy | open | lap 4 level 4 | 147 | 35 / 48 | 0.0 % | 0.98 / 1.52 |
+| current | easy | shore | lap 1 level 1 | 105 | 25 / 48 | 0.0 % | 0.92 / 1.70 |
+| current | easy | shore | lap 1 level 4 | 117 | 28 / 48 | 0.0 % | 0.88 / 1.60 |
+| current | easy | shore | lap 2 level 1 | 113 | 27 / 48 | 0.0 % | 0.90 / 1.62 |
+| current | easy | shore | lap 2 level 4 | 126 | 30 / 48 | 0.0 % | 0.88 / 1.53 |
+| current | easy | shore | lap 3 level 1 | 122 | 29 / 48 | 0.0 % | 0.88 / 1.55 |
+| current | easy | shore | lap 3 level 4 | 136 | 32 / 48 | 0.0 % | 0.87 / 1.50 |
+| current | easy | shore | lap 4 level 1 | 132 | 31 / 48 | 0.0 % | 0.87 / 1.52 |
+| current | easy | shore | lap 4 level 4 | 147 | 35 / 48 | 0.0 % | 0.85 / 1.47 |
+| current | normal | open | lap 1 level 1 | 150 | 36 / 56 | 0.0 % | 1.12 / 1.67 |
+| current | normal | open | lap 1 level 4 | 168 | 40 / 56 | 0.0 % | 1.08 / 1.60 |
+| current | normal | open | lap 2 level 1 | 162 | 39 / 56 | 0.0 % | 1.10 / 1.62 |
+| current | normal | open | lap 2 level 4 | 181 | 43 / 56 | 0.0 % | 1.05 / 1.57 |
+| current | normal | open | lap 3 level 1 | 175 | 42 / 56 | 0.0 % | 1.07 / 1.58 |
+| current | normal | open | lap 3 level 4 | 196 | 47 / 56 | 0.0 % | 1.03 / 1.55 |
+| current | normal | open | lap 4 level 1 | 189 | 45 / 56 | 0.0 % | 1.03 / 1.55 |
+| current | normal | open | lap 4 level 4 | 212 | 50 / 56 | 0.0 % | 1.05 / 1.58 |
+| current | normal | shore | lap 1 level 1 | 150 | 36 / 56 | 0.0 % | 1.02 / 1.62 |
+| current | normal | shore | lap 1 level 4 | 168 | 40 / 56 | 0.0 % | 0.98 / 1.58 |
+| current | normal | shore | lap 2 level 1 | 162 | 39 / 56 | 0.0 % | 0.98 / 1.58 |
+| current | normal | shore | lap 2 level 4 | 181 | 43 / 56 | 0.0 % | 0.97 / 1.57 |
+| current | normal | shore | lap 3 level 1 | 175 | 42 / 56 | 0.0 % | 0.98 / 1.55 |
+| current | normal | shore | lap 3 level 4 | 196 | 47 / 56 | 0.0 % | 0.95 / 1.55 |
+| current | normal | shore | lap 4 level 1 | 189 | 45 / 56 | 0.0 % | 0.95 / 1.55 |
+| current | normal | shore | lap 4 level 4 | 212 | 50 / 56 | 0.0 % | 0.95 / 1.55 |
+| current | hard | open | lap 1 level 1 | 185 | 51 / 56 | 0.0 % | 1.17 / 1.77 |
+| current | hard | open | lap 1 level 4 | 206 | 57 / 56 | 0.0 % | 1.22 / 1.77 |
+| current | hard | open | lap 2 level 1 | 213 | 59 / 56 | 0.0 % | 1.22 / 1.80 |
+| current | hard | open | lap 2 level 4 | 237 | 66 / 56 | 0.0 % | 1.23 / 1.82 |
+| current | hard | open | lap 3 level 1 | 245 | 68 / 56 | 0.0 % | 1.25 / 1.82 |
+| current | hard | open | lap 3 level 4 | 272 | 76 / 56 | 0.0 % | 1.35 / 1.87 |
+| current | hard | open | lap 4 level 1 | 281 | 78 / 56 | 0.0 % | 1.35 / 1.90 |
+| current | hard | open | lap 4 level 4 | 313 | 87 / 56 | 0.0 % | 1.40 / 1.93 |
+| current | hard | shore | lap 1 level 1 | 185 | 51 / 56 | 0.0 % | 1.08 / 1.75 |
+| current | hard | shore | lap 1 level 4 | 206 | 57 / 56 | 0.0 % | 1.15 / 1.78 |
+| current | hard | shore | lap 2 level 1 | 213 | 59 / 56 | 0.0 % | 1.17 / 1.78 |
+| current | hard | shore | lap 2 level 4 | 237 | 66 / 56 | 0.0 % | 1.23 / 1.85 |
+| current | hard | shore | lap 3 level 1 | 245 | 68 / 56 | 0.0 % | 1.23 / 1.85 |
+| current | hard | shore | lap 3 level 4 | 272 | 76 / 56 | 0.0 % | 1.32 / 1.87 |
+| current | hard | shore | lap 4 level 1 | 281 | 78 / 56 | 0.0 % | 1.35 / 1.85 |
+| current | hard | shore | lap 4 level 4 | 313 | 87 / 56 | 0.0 % | 1.40 / 1.97 |
