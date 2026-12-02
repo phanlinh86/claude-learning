@@ -1,0 +1,10 @@
+{
+  "E1_songs":      { "easy": { "boopTime": 0.9, "songTargets": [8, 9, 10, 11] } },
+  "E2_songs_pick": { "easy": { "boopTime": 0.9, "songTargets": [8, 9, 10, 11], "pickPad": 28 } },
+  "N1_boopTime":   { "normal": { "boopTime": 0.9 } },
+  "N2_dead56":     { "normal": { "targetDead": 56 } },
+  "H1_boopTime":   { "hard": { "boopTime": 0.9 } },
+  "H2_dead56":     { "hard": { "targetDead": 56 } },
+  "H3_turn40":     { "hard": { "turnRate": 4.0 } },
+  "H4_bt_wp30":    { "hard": { "boopTime": 0.9, "wrongPoints": 30 } }
+}

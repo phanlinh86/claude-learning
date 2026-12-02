@@ -11,8 +11,8 @@
   const BIOME_INFO = [
     { name: 'Sunny Beach', color: '#ffd23f', dark: '#7a5a2e', sand: '#42c9cd', wash: 'rgba(255,225,140,0.04)', edge: 'rgba(8,60,70,0.22)', caus: 0.07, hint: 'Gather the stars that match your flower!' },
     { name: 'Rainy Lagoon', color: '#9cc6cc', dark: '#262d36', sand: '#4b8790', wash: 'rgba(40,60,85,0.10)', edge: 'rgba(8,18,36,0.38)', caus: 0.03, hint: "Don't bump into your own parade!" },
-    { name: 'Windy Cove', color: '#7fe0c4', dark: '#4e4a40', sand: '#2c9c86', wash: 'rgba(40,120,100,0.04)', edge: 'rgba(8,40,36,0.30)', caus: 0.05, hint: 'Whoosh! The wind gives Kiko a push.' },
-    { name: 'Snowy Hot Spring', color: '#d6f0ff', dark: '#1b1d22', sand: '#2a7c80', wash: 'rgba(30,60,110,0.12)', edge: 'rgba(6,14,40,0.45)', caus: 0.04, hint: 'Dive under your parade to slip free!' }
+    { name: 'Windy Cove', color: '#7fe0c4', dark: '#4e4a40', sand: '#2c9c86', wash: 'rgba(40,120,100,0.04)', edge: 'rgba(8,40,36,0.30)', caus: 0.03, hint: 'Whoosh! The wind gives Kiko a push.' },
+    { name: 'Snowy Hot Spring', color: '#d6f0ff', dark: '#1b1d22', sand: '#2a7c80', wash: 'rgba(30,60,110,0.12)', edge: 'rgba(6,14,40,0.45)', caus: 0.025, hint: 'Dive under your parade to slip free!' }
   ];
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
   const TAU = Math.PI * 2;
@@ -25,7 +25,7 @@
   const GOLD = '#ffd23f';
   const HERO = 64, HERO_CX = 50 / 100 * HERO, HERO_CY = 52 / 100 * HERO, STAR = 34, STAR_G = 36;
   const CRUISE = 3;             // px Kiko floats above her reflection/shadow on the water
-  const FLOWER = { cx: 49 / 100 * HERO, cy: 27 / 100 * HERO, s: 22 / 100 * HERO };   // flower anchor in the 100×100 otter box
+  const FLOWER = { cx: 49 / 100 * HERO, cy: 27 / 100 * HERO, s: 28 / 100 * HERO };   // flower anchor in the 100×100 otter box
   const HUD_H = 64, BORDER = 28, TILE = 384;
 
   /* Tileable caustic light pattern: bright where two Voronoi cells meet (the classic pool-floor network). */
@@ -140,8 +140,8 @@
       // live props on the shore: the windsock spots (decor 0 of the windy level) and Old Puff's crater (smoke source)
       this._socks = []; this._volc = null;
       for (const [x, y, k, sz] of this._decorSpots()) {
-        if (k === 'v') { const S = sz * 1.25; this._volc = { x, y: y - S * (190 - 47) / 200, s: S }; }
-        else if (k === 0) this._socks.push({ x, y, s: sz });
+        if (k === 'v') { const S = sz * 0.9; this._volc = { x, y: y - S * (190 - 47) / 200, s: S }; }
+        else if (k === 0 && x > sz && x < this.VW - sz && y < this.VH - 20) this._socks.push({ x, y, s: sz });   // only socks with room to swing
       }
       VL.Assets.setScale(this.px);
     }
@@ -234,11 +234,11 @@
       g.setTransform(px, 0, 0, px, 0, 0);
       for (const [x, y, k, s, flip] of spots) {
         if (k === 'v') {   // Old Puff the volcano on the top shore (snow cap in the snowy level); crater = smoke source
-          const im = A.img[b === 3 ? 'volcano_snow' : 'volcano'] || A.img.volcano, S = s * 1.25;
+          const im = A.img[b === 3 ? 'volcano_snow' : 'volcano'] || A.img.volcano, S = s * 0.9;
           if (im) g.drawImage(im, x - S / 2, y - S * 190 / 200, S, S);
           continue;
         }
-        if (b === 2 && k === 0) continue;   // the windsock is drawn live (it follows the wind)   // the windsock is drawn live (it follows the wind)
+        if (b === 2 && k === 0 && x > s && x < this.VW - s && y < this.VH - 20) continue;   // the windsock is drawn live (it follows the wind)
         const im = A.img[n + '_decor_' + k]; if (!im) continue;
         g.save(); g.translate(x, y); if (flip) g.scale(-1, 1);
         g.drawImage(im, -s / 2, -s * 112 / 128, s, s); g.restore();
@@ -260,8 +260,8 @@
       const nSide = Math.max(1, Math.round(H / 260));
       for (let i = 0; i < nSide; i++) {
         const y = ar.y0 + H * (i + 0.6) / (nSide + 0.2);
-        out.push([Math.max(ar.x0 - 30, 24), y, i % 2 === 0 ? 3 : 0, s, false]);   // on the shore strip, never off-screen
-        out.push([Math.min(ar.x1 + 30, this.VW - 24), y + 40, i % 2 === 0 ? 1 : 2, s * 0.9, true]);
+        out.push([Math.max(ar.x0 - 30, s * 0.5 + 2), y, i % 2 === 0 ? 3 : 0, s, false]);   // on the shore strip, never off-screen
+        out.push([Math.min(ar.x1 + 30, this.VW - s * 0.45 - 2), y + 40, i % 2 === 0 ? 1 : 2, s * 0.9, true]);
       }
       const nB = Math.max(1, Math.round(W / 330));
       for (let i = 0; i < nB; i++) {
@@ -272,7 +272,8 @@
       // top: only between the hearts and the score, and between the score and the buttons
       // Old Puff sits on the top shore between the score and the buttons (wide screens); narrow screens puff from the HUD badge
       if (W > 700) out.push([ar.x0 + W * 0.71, ar.y0 - 2, 'v', s, false]);
-      if (W > 1000) out.push([ar.x0 + W * 0.40, ar.y0 - 18, 2, s * 0.8, true]);
+      if (W > 1000) out.push([ar.x0 + W * 0.28, ar.y0 - 18, 2, s * 0.8, true]);
+      if (W > 700) out.push([ar.x0 + W * 0.36, ar.y0 - 6, 0, s * 0.8, false]);   // windy level: a windsock on the top shore with room to swing
       return out;
     }
 
@@ -296,8 +297,9 @@
       const v = this._volc, col = STAR_COLORS[kind || 0];
       const src = v ? { x: v.x, y: v.y } : (this._badgeAt || { x: this.VW / 2, y: 40 });
       for (let i = 0; i < 9; i++) {
-        const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4, sp = 40 + Math.random() * 70;
-        this.fx.push({ k: 'smoke', color: col, x: src.x + (Math.random() - .5) * 12, y: src.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: -12, drag: 1.4, life: -i * 0.04, max: 1.3 + Math.random() * 0.5, size: 22 + Math.random() * 14, rot: Math.random() * TAU, vr: (Math.random() - .5) * 1.2 });
+        // seen from above the smoke drifts out over the lagoon (down the screen) and grows: it never leaves the screen
+        const a = Math.PI / 2 + (Math.random() - 0.5) * 1.8, sp = 30 + Math.random() * 60;
+        this.fx.push({ k: 'smoke', color: col, x: src.x + (Math.random() - .5) * 12, y: src.y + (v ? 6 : 40), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0, drag: 1.6, life: -i * 0.04, max: 1.3 + Math.random() * 0.5, size: 22 + Math.random() * 14, rot: Math.random() * TAU, vr: (Math.random() - .5) * 1.2 });
       }
       if (v) this.fx.push({ k: 'circle', x: v.x, y: v.y - 6, life: 0, max: 0.8, r0: 10, r1: 46, color: col });
     }
@@ -347,7 +349,7 @@
             if (sp) this.ring(sp.x, sp.y - 8, col, 0.6, true);
             const ar = L.arena, W = ar.x1 - ar.x0, hx = sp ? sp.x : this.VW / 2;
             const tx = hx < (ar.x0 + ar.x1) / 2 ? ar.x0 + W * 0.72 : ar.x0 + W * 0.28;   // away from Kiko, just under the HUD
-            this.texts.push({ text: 'New colour: ' + STAR_NAMES[e.kind || 0] + '!', x: tx, y: ar.y0 + 30, life: 0, max: 1.8, size: 26, color: col, stroke: 'rgba(25,30,50,.95)', still: true, pill: true, star: e.kind || 0 });
+            this.texts.push({ text: 'New colour: ' + STAR_NAMES[e.kind || 0] + '!', x: tx, y: ar.y0 + 22, life: 0, max: 1.6, size: 24, color: col, stroke: 'rgba(25,30,50,.95)', still: true, pill: true, star: e.kind || 0 });
             break;
           }
           case 'recolor': this.sparks(e.x, e.y - 4, 10, '#ffffff'); this.sparks(e.x, e.y - 4, 6, STAR_COLORS[e.kind || 0]); break;
@@ -482,7 +484,7 @@
       if (this.goldFlash > 0) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,205,70,' + (this.goldFlash * 0.22) + ')'; g.fillRect(0, 0, this.VW, this.VH); g.globalCompositeOperation = 'source-over'; }
       if (this.flash > 0) { g.fillStyle = 'rgba(255,255,255,' + (this.flash * 0.5) + ')'; g.fillRect(0, 0, this.VW, this.VH); }
       if (mode !== 'title') { this.drawHud(g, w); this.drawBanner(g); }
-      this.drawTexts(g);
+      if (mode !== 'title') this.drawTexts(g);   // no demo pop-ups beside the menu buttons
       if (this.debug) this.drawDebug(g, w);
       this.syncActionButton(w, mode);
     }
@@ -551,7 +553,7 @@
         const c = this.spr('custom:note', fw, fh);
         if (c) { g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.5); g.drawImage(c, -fw * scale / 2, -fh * scale / 2, fw * scale, fh * scale); g.restore(); }
       } else {
-        const s = gold ? STAR_G : STAR, d = s * scale, c = this.spr(gold ? 'star_gold' : 'star_' + (kind || 0), s, s);
+        const s = gold ? STAR_G : STAR, d = (this.layout && this.layout.s < 0.75 ? 40 / 34 : 1) * s * scale,   /* bigger on phones (patterns stay readable) */ c = this.spr(gold ? 'star_gold' : 'star_' + (kind || 0), s, s);
         if (c) {
           if (rot) { g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(c, -d / 2, -d / 2, d, d); g.restore(); }
           else g.drawImage(c, x - d / 2, y - d / 2, d, d);
@@ -577,7 +579,10 @@
         let sc = 1, a = 1, z = n.z || 0, rot = Math.sin(t * 1.3 + id) * 0.22, dy = 0;
         if (n.state === 'spawn') sc = easeOutBack(clamp((n.t || 0) / (n.gold ? (C.goldSpawnTime || 0.4) : 0.3), 0, 1));
         if (n.state === 'idle') { sc *= 1 + Math.sin(t * 2.4 + id) * 0.04; g.globalAlpha = 0.8; g.drawImage(this.softDisc(), x - 22, y - 22, 44, 44); g.globalAlpha = 1; }
-        if (n.state === 'loose') { rot = t * 1.6 + id; if (n.life < 1.2) a = (Math.floor(n.life * 8) % 2) ? 0.35 : 1; }
+        if (n.state === 'loose') {   // cut-off star: a dashed "grab me" ring, blinking before it pops
+          rot = t * 1.6 + id; if (n.life < 1.2) a = (Math.floor(n.life * 8) % 2) ? 0.35 : 1;
+          g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,' + (0.8 * a) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - 2, 20, 0, TAU); g.stroke(); g.setLineDash([]);
+        }
         if (n.state === 'boop') rot = t * 9 + id;   // skidding away, spinning
         const match = cur != null && !n.gold && n.kind === cur && (n.state === 'idle' || n.state === 'spawn');
         if (match) {   // "this one!": a soft ring in the star's colour, brighter on Easy
@@ -618,7 +623,7 @@
       const list = this._sortBuf; list.length = 0;
       for (let i = 0; i < w.trail.length; i++) list.push(i);
       list.push(-1);
-      const sy = iq(s) + 6 + ((s.z || 0) > 3 ? -1e4 : 0);
+      const sy = (s.z || 0) > 3 ? -1e4 : 1e9;   // on the surface Kiko is always above her parade; diving she is under it
       const ty = i => i < 0 ? sy : iq(w.trail[i]);
       list.sort((a, b) => ty(a) - ty(b));
       for (const tr of w.trail) this.shadow(g, ip(tr) + 3, iq(tr) + 6, 10, 4, 0.16);
@@ -706,8 +711,8 @@
         const S = so.s, c = this.spr('wind_decor_0', S, S); if (!c) continue;
         g.save(); g.globalAlpha = a; g.translate(so.x, so.y);
         const flap = Math.sin(t * (6 + 6 * st) + so.x) * 0.04 * (0.4 + st) + this._sockKick * Math.sin(t * 20) * 0.05;
-        g.rotate(clamp(Math.atan2(wd.y, Math.abs(wd.x) + 1) * 0.25, -0.2, 0.2) * dir + flap);
-        g.scale(dir * (0.7 + 0.3 * st), 1);
+        g.rotate(clamp(Math.atan2(wd.y, Math.abs(wd.x) + 1), -0.9, 0.9) * dir + flap);
+        g.scale(dir * (0.55 + 0.45 * st), 1);
         g.drawImage(c, -S / 2, -S * 112 / 128, S, S);
         g.restore();
       }
@@ -770,7 +775,7 @@
       // hearts on a soft plate (readable on every sand colour)
       const hs = Math.round(26 * K), bw = Math.round(130 * K), bh = Math.round(13 * K);
       const plateW = Math.max(w.heartsMax * (hs + 3), 30 * K + bw + 48 * K) + 14, plateH = hs + bh + 30 * K;
-      g.fillStyle = 'rgba(10,30,55,.34)'; this.rr(g, x0 - 7, y0 - 6, plateW, plateH, 12); g.fill();
+      g.fillStyle = 'rgba(10,30,55,.62)'; this.rr(g, x0 - 7, y0 - 6, plateW, plateH, 12); g.fill();
       for (let i = 0; i < w.heartsMax; i++) {
         const full = i < w.hearts;
         if (!this.drawSprite(g, full ? 'heart_full' : 'heart_empty', x0 + i * (hs + 3), y0, hs, hs)) {
@@ -780,7 +785,7 @@
       // song (parade) progress bar under the hearts
       const by = y0 + hs + 8 * K, ic = Math.round(26 * K), bx = x0 + ic;
       if (!this.drawSprite(g, 'songbar', x0 - 3, by - 6 * K, ic, ic)) { g.fillStyle = '#ffd23f'; starPath(g, x0 - 3 + ic / 2, by - 6 * K + ic / 2, ic * 0.4, 0); g.fill(); }
-      g.fillStyle = 'rgba(15,30,55,.5)'; this.rr(g, bx, by, bw, bh, bh / 2); g.fill();
+      g.fillStyle = 'rgba(15,30,55,.7)'; this.rr(g, bx, by, bw, bh, bh / 2); g.fill();
       const f = w.songTarget ? clamp(w.song / w.songTarget, 0, 1) : 0;
       if (f > 0) { const grd = g.createLinearGradient(bx, 0, bx + bw, 0); grd.addColorStop(0, STAR_COLORS[0]); grd.addColorStop(0.35, STAR_COLORS[1]); grd.addColorStop(0.7, STAR_COLORS[2]); grd.addColorStop(1, STAR_COLORS[3]); g.fillStyle = grd; this.rr(g, bx, by, Math.max(bh, bw * f), bh, bh / 2); g.fill(); }
       this.text(g, w.song + '/' + w.songTarget, bx + bw + 6, by + bh / 2, Math.round(16 * K), '#ffffff', 'left');
@@ -790,21 +795,24 @@
         const pop = 1 + this._badgePop * 0.18 * Math.sin(this._badgePop * Math.PI * 3);
         const cxb = bxx + bs / 2, cyb = byy + bs * 0.42;
         this._badgeAt = { x: cxb, y: cyb };
-        g.fillStyle = 'rgba(10,30,55,.34)'; this.rr(g, bxx, byy, bs, bs, 12); g.fill();
+        g.fillStyle = 'rgba(10,30,55,.62)'; this.rr(g, bxx, byy, bs, bs, 12); g.fill();
         g.strokeStyle = STAR_COLORS[w.color]; g.lineWidth = 3; this.rr(g, bxx + 1.5, byy + 1.5, bs - 3, bs - 3, 11); g.stroke();
         this.drawStar(g, cxb, cyb, w.color, false, bs * 0.56 * pop / STAR, 1, Math.sin(this.time * 2) * 0.12);
         const n = w.colorEvery || (w.cfg && w.cfg.colorEvery) || 4, got = n - clamp(w.colorLeft == null ? n : w.colorLeft, 0, n);
-        const dr = Math.max(2.5, 3.2 * K), gap = dr * 2.8, dx0 = cxb - (n - 1) * gap / 2, dy = byy + bs - dr - 5 * K;
+        const dr = Math.max(3.5, 4.2 * K), gap = dr * 2.8, dx0 = cxb - (n - 1) * gap / 2, dy = byy + bs - dr - 5 * K;
         for (let i = 0; i < n; i++) {
           g.beginPath(); g.arc(dx0 + i * gap, dy, dr, 0, TAU);
-          g.fillStyle = i < got ? STAR_COLORS[w.color] : 'rgba(255,255,255,.28)'; g.fill();
-          if (i < got) { g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(); }
+          g.fillStyle = i < got ? STAR_COLORS[w.color] : 'rgba(255,255,255,.5)'; g.fill();
+          g.lineWidth = 1.2; g.strokeStyle = i < got ? 'rgba(255,255,255,.9)' : 'rgba(10,30,55,.7)'; g.stroke();
         }
       }
       // score: centred between the badge and the HUD buttons
       const right = this._hudBtn ? this._hudBtn.l : this.VW - 120, leftEdge = x0 + plateW + (w.color != null ? bs + 8 : 0);
+      const avail = Math.max(40, right - leftEdge - 10);
+      let ss = Math.round(Math.min(36, 26 * K * 1.15));
+      g.font = '900 ' + ss + 'px ' + FONT; const tw = g.measureText(String(w.score)).width * 1.08;   // + outline
+      if (tw > avail) ss = Math.max(14, Math.floor(ss * avail / tw));   // phones: shrink to fit, never under the pause button
       const cx = (right - leftEdge) > 260 ? clamp(this.VW / 2, leftEdge + 70, right - 70) : (leftEdge + right) / 2;
-      const ss = Math.round(Math.min(36, 26 * K * 1.15));
       this.text(g, String(w.score), cx, y0 + ss * 0.55, ss, '#ffffff');
       // Flip charge (desktop: small meter under the score; touch: the button shows it)
       if (!touch) {
@@ -820,12 +828,12 @@
       const b = this.banner; if (!b) return;
       const info = BIOME_INFO[b.s % 4], k = b.t, a = k < 0.25 ? k / 0.25 : k > 1.4 ? (1.8 - k) / 0.4 : 1;
       const lap = this.world && this.world.lap ? '  (lap ' + (this.world.lap + 1) + ')' : '';
-      const cy = this.VH * 0.3, w = Math.min(this.VW - 40, 520);
+      const cy = this.layout.arena.y0 + 70, w = Math.min(this.VW - 24, 520);
       g.globalAlpha = clamp(a, 0, 1);
       g.fillStyle = info.dark + 'd8'; this.rr(g, this.VW / 2 - w / 2, cy - 44, w, 92, 22); g.fill();
       g.strokeStyle = info.color; g.lineWidth = 4; g.stroke();
-      this.text(g, info.name + lap, this.VW / 2, cy - 12, this.VW < 700 ? 30 : 36, '#ffffff');
-      this.text(g, info.hint, this.VW / 2, cy + 26, this.VW < 700 ? 16 : 19, '#ffe9a8');
+      this.text(g, info.name + lap, this.VW / 2, cy - 12, this.VW < 700 ? 32 : 36, '#ffffff');
+      this.text(g, info.hint, this.VW / 2, cy + 26, 19, '#ffe9a8');
       g.globalAlpha = 1;
     }
     syncActionButton(w, mode) {

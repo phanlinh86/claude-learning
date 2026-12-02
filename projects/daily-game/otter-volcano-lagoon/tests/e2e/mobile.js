@@ -1,12 +1,14 @@
-// Dottie's Reef Parade — mobile / QA extension suite (Chromium via Playwright, http.server).
+// Kiko's Volcano Lagoon — mobile / QA extension suite (Chromium via Playwright, http.server).
 // usage: node tests/e2e/mobile.js [--quick] [--only=layout,input,custom,lock,storage,long,loud]
 //   Serves game/ with `python3 -m http.server` on a free port (real http origin, like GitHub Pages).
 //   --quick: long bot run 30 s instead of 180 s, loudness 15 s instead of 40 s.
 // Covers what tests/e2e/functional.js does not: iPhone/iPad layouts with simulated safe-area insets and DPR 2–3
-// (every panel incl. Pause / Game Over / Score Card fits or scrolls, HUD inside the safe area, Flip button vs HUD),
+// (every panel incl. Pause / Game Over / Score Card fits or scrolls, HUD inside the safe area, Dive button vs HUD),
 // HUD pointerdown never steering / flipping, the 0.7 s restart lock measured in page time, double start, real
 // setInputFiles uploads (PNG, JPEG, 6000×4000, corrupt, non-image, reset), kvl: storage, a multi-minute 16× bot run
 // and a loudness measurement (AnalyserNode tapped after VL.Audio's output gain).
+// Updated for Kiko's Volcano Lagoon (fork of puffin-reef-parade): otter hero, weather levels (bg_sunny|bg_rain|bg_wind|bg_snow),
+// colour badge in the HUD, the golden star switched off, "Dive" instead of "Flip".
 // Exits 1 on any FAIL.
 'use strict';
 const { chromium } = require('playwright');
@@ -34,7 +36,7 @@ const info = m => console.log('     ' + m);
 const HELPERS = `
 window.T = {
   toPlaying() { const G = VL.Game; let i = 0; while (G.world.state !== 'playing' && i++ < 3000) G.step(1 / 60); G.renderer.update(1 / 60); G.renderer.banner = null; },
-  isolate() { const w = VL.Game.world; w.cfg.notesOnField = 0; w.notes.length = 0; w.trail.length = 0; w.song = 0; w._goldNext = 1e9;
+  isolate() { const w = VL.Game.world; w.cfg.notesOnField = 0; w.cfg.matchOnField = 0; w.notes.length = 0; w.trail.length = 0; w.song = 0; w._goldNext = 1e9;
     const G = VL.Game; G.keys = {}; G.renderer.pointer = null; G.pointerDown = false; G._mouseFollow = false; G._steerId = null; if (G._touches) G._touches.clear(); w.setDir(0, 0); w.setTarget(null); },
   die() { const G = VL.Game, w = G.world; this.toPlaying(); w._die(); let i = 0; while (G.mode === 'playing' && i++ < 600) G.step(1 / 60); return G.mode; },
   countStarts() { window._starts = 0; const G = VL.Game; if (!G._wrapped) { const o = G.startGame.bind(G); G.startGame = function () { window._starts++; return o(); }; G._wrapped = true; } },
@@ -134,28 +136,30 @@ async function testLayout() {
     check(`${t}: no #rotate overlay — the game supports both orientations`, !base.rotate, base.rotate);
     // menus
     for (const scr of ['scrTitle', 'scrHow', 'scrSettings', 'scrCustom']) {
-      await ev(page, s => VL.UI.show(s), scr); await page.waitForTimeout(300);
+      await ev(page, s => VL.UI.show(s), scr); await page.waitForTimeout(700);
       const r = await panelReport(page, vp.ins);
       check(`${t}: ${scr} fits (or scrolls) and every button is reachable`, !r.err && r.bad.length === 0 && (!r.scrolls || r.scrollable), r);
       await page.screenshot({ path: path.join(OUT, `lay_${vp.w}x${vp.h}_${scr}.png`) });
     }
-    // play: HUD inside safe area, Flip button vs HUD
+    // play: HUD inside safe area, Dive button vs HUD
     await ev(page, () => { VL.UI.show('scrTitle'); VL.debug.startGame(); VL.debug.setSpeed(0); T.toPlaying(); });
     await page.waitForTimeout(250);
-    const hud = await ev(page, () => ({ pause: T.rect('#btnPause'), mute: T.rect('#btnMuteHud'), act: T.rect('#btnAction'), actVis: !document.getElementById('btnAction').classList.contains('hidden'), texts: T.hudCss(), cv: T.rect('#game') }));
+    const hud = await ev(page, () => (VL.Game.world.score = 2480, { pause: T.rect('#btnPause'), mute: T.rect('#btnMuteHud'), act: T.rect('#btnAction'), actVis: !document.getElementById('btnAction').classList.contains('hidden'), texts: T.hudCss(), cv: T.rect('#game') }));
     const safe = { l: vp.ins.left, t: vp.ins.top, r: vp.w - vp.ins.right, b: vp.h - vp.ins.bottom };
     const inSafe = r => r && r.l >= safe.l - 0.5 && r.t >= safe.t - 0.5 && r.r <= safe.r + 0.5 && r.b <= safe.b + 0.5;
     check(`${t}: HUD Pause + Sound buttons inside the safe area, ≥ 44 css px`, inSafe(hud.pause) && inSafe(hud.mute) && hud.pause.w >= 44 && hud.mute.w >= 44, { pause: hud.pause, mute: hud.mute, safe });
+    const bdg = await ev(page, () => { const R = VL.Game.renderer, c = R.canvas.getBoundingClientRect(), k = c.width / R.VW, b = R._badgeAt; return b ? { l: c.left + (b.x - 30) * k, r: c.left + (b.x + 30) * k, t: c.top + (b.y - 30) * k, b: c.top + (b.y + 30) * k } : null; });
+    check(`${t}: HUD colour badge drawn inside the safe area, clear of the Pause / Sound / Dive buttons`, !!bdg && inSafe(bdg) && !inter(bdg, hud.pause) && !inter(bdg, hud.mute) && !inter(bdg, hud.act), { bdg, pause: hud.pause });
     const outTexts = hud.texts.filter(x => !inSafe(x));
     check(`${t}: HUD score / hearts / song text inside the safe area`, outTexts.length === 0, outTexts.slice(0, 3));
-    check(`${t}: Flip button visible, inside the safe area, ≥ 66 css px`, hud.actVis && inSafe(hud.act) && hud.act.w >= 66, { act: hud.act, safe });
+    check(`${t}: Dive button visible, inside the safe area, ≥ 66 css px`, hud.actVis && inSafe(hud.act) && hud.act.w >= 66, { act: hud.act, safe });
     const hit = [hud.pause, hud.mute, ...hud.texts].filter(r => inter(r, hud.act));
-    check(`${t}: Flip button does not overlap the HUD buttons or HUD text`, hit.length === 0, hit.slice(0, 3));
+    check(`${t}: Dive button does not overlap the HUD buttons or HUD text`, hit.length === 0, hit.slice(0, 3));
     const btnHit = hud.texts.filter(x => inter(x, hud.pause) || inter(x, hud.mute));
-    check(`${t}: HUD text does not overlap the Pause / Sound buttons`, btnHit.length === 0, btnHit.slice(0, 3));
+    check(`${t}: HUD text (4-digit score 2480) does not overlap the Pause / Sound buttons`, btnHit.length === 0, btnHit.slice(0, 3));
     await page.screenshot({ path: path.join(OUT, `lay_${vp.w}x${vp.h}_play.png`) });
     // Pause panel
-    await ev(page, () => VL.Game.pause()); await page.waitForTimeout(300);
+    await ev(page, () => VL.Game.pause()); await page.waitForTimeout(700);
     let r = await panelReport(page, vp.ins);
     check(`${t}: Pause panel fits (or scrolls), every button reachable`, !r.err && r.bad.length === 0 && (!r.scrolls || r.scrollable), r);
     await page.screenshot({ path: path.join(OUT, `lay_${vp.w}x${vp.h}_pause.png`) });
@@ -167,12 +171,12 @@ async function testLayout() {
     const sc = await ev(page, () => { const b = [...document.querySelectorAll('#scrOver button')].find(b => /score card/i.test(b.textContent)); return b ? T.rect(b) : null; });
     check(`${t}: Score Card button present on Game Over`, !!sc && sc.w > 0, sc);
     await page.screenshot({ path: path.join(OUT, `lay_${vp.w}x${vp.h}_over.png`) });
-    // rotate the device mid-game: everything re-lays out, Flip still clear of the HUD
+    // rotate the device mid-game: everything re-lays out, Dive still clear of the HUD
     await page.setViewportSize({ width: vp.h, height: vp.w }); await page.waitForTimeout(400);
     await setInsets(page, vp.w > vp.h ? { top: 47, right: 0, bottom: 34, left: 0 } : { top: 0, right: 47, bottom: 21, left: 47 });
     await ev(page, () => { VL.debug.startGame(); VL.debug.setSpeed(0); T.toPlaying(); }); await page.waitForTimeout(250);
     const rot = await ev(page, () => ({ pause: T.rect('#btnPause'), act: T.rect('#btnAction'), cv: T.rect('#game'), vw: innerWidth, vh: innerHeight, A: VL.Game.world.arena, L: VL.Game.renderer.layout.arena }));
-    check(`${t}: after rotation canvas fills, arena synced, Flip clear of Pause`, Math.abs(rot.cv.w - rot.vw) < 2 && Math.abs(rot.cv.h - rot.vh) < 2 && JSON.stringify(rot.A) === JSON.stringify(rot.L) && !inter(rot.act, rot.pause), rot);
+    check(`${t}: after rotation canvas fills, arena synced, Dive clear of Pause`, Math.abs(rot.cv.w - rot.vw) < 2 && Math.abs(rot.cv.h - rot.vh) < 2 && JSON.stringify(rot.A) === JSON.stringify(rot.L) && !inter(rot.act, rot.pause), rot);
     errorsOk(page, t);
     await page._ctx.close();
   }
@@ -210,12 +214,12 @@ async function testInput() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fld.x, y: fld.y, id: 1 }, { x: fld.x + 200, y: fld.y - 60, id: 2 }] }); await page.waitForTimeout(60);
   check('input: a second finger flips', await ev(page, () => VL.Game.world.flips) === f0 + 1);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(60);
-  // Flip button
+  // Dive button
   await ev(page, () => { const s = VL.Game.world.hero; s.jump = 0; s.z = 0; s.flip = 1; });
   const ab = await ev(page, () => T.rect('#btnAction'));
   await page.touchscreen.tap(ab.cx, ab.cy); await page.waitForTimeout(80);
   const fb = await ev(page, () => ({ f: VL.Game.world.flips, ptr: VL.Game.renderer.pointer, down: VL.Game.pointerDown }));
-  check('input: Flip button flips without steering', fb.f === f0 + 2 && !fb.ptr && !fb.down, fb);
+  check('input: Dive button flips without steering', fb.f === f0 + 2 && !fb.ptr && !fb.down, fb);
   errorsOk(page, 'input');
   await page._ctx.close();
 }
@@ -282,25 +286,33 @@ async function testCustom() {
   await ev(page, () => VL.UI.show('scrCustom')); await page.waitForTimeout(300);
   let r = await upload(page, 'hero', png);
   let s = await stored(page, 'img_hero');
-  check('custom: PNG for Dottie saved (toast) and downscaled ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512 && s.ls > 0, { r, s });
+  check('custom: PNG for Kiko saved (toast) and downscaled ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512 && s.ls > 0, { r, s });
   r = await upload(page, 'note', jpg); s = await stored(page, 'img_note');
-  check('custom: JPEG for the sea star saved, ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512, { r, s });
-  r = await upload(page, 'bg_winter', huge); s = await stored(page, 'img_bg_winter');
-  check('custom: 6000×4000 JPEG background accepted, downscaled ≤ 1280×720, < 6 s', /saved/i.test(r.txt) && s && s.w <= 1280 && s.h <= 720 && r.ms < 6000, { r, s });
+  check('custom: JPEG for the star saved, ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512, { r, s });
+  r = await upload(page, 'bg_snow', huge); s = await stored(page, 'img_bg_snow');
+  check('custom: 6000×4000 JPEG for Snowy Hot Spring accepted, downscaled ≤ 1280×720, < 6 s', /saved/i.test(r.txt) && s && s.w <= 1280 && s.h <= 720 && r.ms < 6000, { r, s });
+  for (const slot of ['bg_sunny', 'bg_rain', 'bg_wind']) {
+    r = await upload(page, slot, jpg); s = await stored(page, 'img_' + slot);
+    check(`custom: JPEG for ${slot} saved, ≤ 1280×720`, /saved/i.test(r.txt) && s && s.w <= 1280 && s.h <= 720, { r, s });
+  }
   const prevHero = await ev(page, () => VL.Storage.get('img_hero').length);
   r = await upload(page, 'hero', bad);
-  check('custom: corrupt PNG → friendly error, previous Dottie kept', /could not|choose/i.test(r.txt) && await ev(page, () => VL.Storage.get('img_hero').length) === prevHero, r);
+  check('custom: corrupt PNG → friendly error, previous Kiko kept', /could not|choose/i.test(r.txt) && await ev(page, () => VL.Storage.get('img_hero').length) === prevHero, r);
   r = await upload(page, 'hero', txt);
   check('custom: text file → friendly "choose a picture" error', /picture/i.test(r.txt) && !/saved/i.test(r.txt), r);
   const cards = await ev(page, () => [...document.querySelectorAll('#slotGrid .tag')].map(t => t.textContent));
-  check('custom: three cards show "Your picture"', cards.filter(c => /Your picture/.test(c)).length === 3, cards);
-  // play winter with the custom pictures: no errors
-  await ev(page, () => { VL.UI.back(); VL.debug.startGame(); VL.debug.gotoLevel(3); VL.debug.setSpeed(1); });
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(OUT, 'custom_winter.png') });
+  check('custom: all six cards show "Your picture"', cards.filter(c => /Your picture/.test(c)).length === 6, cards);
+  const titles = await ev(page, () => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|'));
+  check('custom: cards are Kiko / Star / Sunny Beach / Rainy Lagoon / Windy Cove / Snowy Hot Spring', titles === 'Kiko|Star|Sunny Beach|Rainy Lagoon|Windy Cove|Snowy Hot Spring', titles);
+  // play every weather with the custom pictures: no errors
+  await ev(page, () => { VL.UI.back(); VL.debug.startGame(); VL.debug.setSpeed(1); });
+  for (const L of [0, 1, 2, 3]) {
+    await ev(page, L => VL.debug.gotoLevel(L), L); await page.waitForTimeout(900);
+    await page.screenshot({ path: path.join(OUT, `custom_level${L}.png`) });
+  }
   // reload keeps them, Reset all clears them
   await page.reload(); await page.waitForFunction(() => window.VL && VL.debug && VL.debug.mode === 'title');
-  check('custom: pictures survive a reload', await ev(page, () => ['hero', 'note', 'bg_winter'].every(id => VL.Assets.hasCustom(id))));
+  check('custom: pictures survive a reload', await ev(page, () => VL.Assets.SLOTS.every(s => VL.Assets.hasCustom(s.id))));
   await ev(page, () => VL.UI.show('scrCustom')); await page.waitForTimeout(300);
   await page.click('#btnResetAll'); await page.waitForTimeout(200);
   check('custom: Reset all clears memory + kvl:img_* storage', await ev(page, () => VL.Assets.SLOTS.every(s => !VL.Assets.hasCustom(s.id)) && !Object.keys(localStorage).some(k => /^kvl:img_/.test(k))));
@@ -334,16 +346,18 @@ async function testStorage() {
 async function testLong() {
   const page = await newPage({ viewport: { width: 844, height: 390 }, dsf: 3, touch: true });
   await boot(page, 'bot=1&speed=16&autorestart=1&autostart=1&seed=21');
-  const t0 = Date.now(); let maxLevel = 0, maxP = 0, maxFx = 0, seasons = new Set(), modes = new Set();
+  const t0 = Date.now(); let maxLevel = 0, maxP = 0, maxFx = 0, weathers = new Set(), modes = new Set();
   while (Date.now() - t0 < LONG_S * 1000) {
     await page.waitForTimeout(2000);
     const s = await ev(page, () => { const st = VL.debug.getState(); return { level: st.level, biome: st.biome, p: st.particles, fx: st.fx, mode: st.mode, lap: st.lap }; });
-    maxLevel = Math.max(maxLevel, s.level); maxP = Math.max(maxP, s.p); maxFx = Math.max(maxFx, s.fx); seasons.add(s.biome); modes.add(s.mode);
+    maxLevel = Math.max(maxLevel, s.level); maxP = Math.max(maxP, s.p); maxFx = Math.max(maxFx, s.fx); weathers.add(s.biome); modes.add(s.mode);
   }
   const st = await ev(page, () => ({ games: VL.debug.stats.games, errors: VL.debug.stats.errors, scores: VL.debug.stats.scores.slice(0, 5), t: VL.debug.world.time }));
-  info(`long ${LONG_S}s @16x: maxLevel ${maxLevel}, seasons ${[...seasons]}, games ${st.games}, world time ${Math.round(st.t)}s, maxParticles ${maxP}, maxFx ${maxFx}`);
+  info(`long ${LONG_S}s @16x: maxLevel ${maxLevel}, weathers ${[...weathers]}, games ${st.games}, world time ${Math.round(st.t)}s, maxParticles ${maxP}, maxFx ${maxFx}`);
   check(`long: ${LONG_S} s at 16× on iPhone landscape — zero runtime errors`, st.errors.length === 0, st.errors.slice(0, 2));
-  check('long: the bot went through all 4 seasons and into lap 2 (level ≥ 4)', seasons.size === 4 && maxLevel >= 4, { maxLevel, seasons: [...seasons] });
+  check('long: the bot went through all 4 weathers and into lap 2 (level ≥ 4)', weathers.size === 4 && maxLevel >= 4, { maxLevel, weathers: [...weathers] });
+  const g = await ev(page, () => ({ golds: VL.debug.stats.golds + VL.Game.run.golds, gold: VL.Game.world.notes.some(n => n.gold) }));
+  check('long: the golden star never appeared', g.golds === 0 && !g.gold, g);
   check('long: particles < 160, fx ≤ 400', maxP < 160 && maxFx <= 400, { maxP, maxFx });
   errorsOk(page, 'long');
   await page._ctx.close();
@@ -387,7 +401,7 @@ async function testLoud() {
 const TESTS = { layout: testLayout, input: testInput, lock: testLock, custom: testCustom, storage: testStorage, long: testLong, loud: testLoud };
 (async () => {
   await startServer();
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
   try {
     for (const [name, fn] of Object.entries(TESTS)) {
       if (ONLY.length && !ONLY.includes(name)) continue;

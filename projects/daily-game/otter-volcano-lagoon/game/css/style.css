@@ -316,3 +316,9 @@ kbd{border-color:#9cc8d6}
   .set{padding-top:2px;padding-bottom:2px}
   .set .tog{transform:scale(.85)}
 }
+/* functional QA 2026-12-02: the 5th How to Play card (Old Puff) made 16:9 desktops scroll by ~30 px */
+@media (min-aspect-ratio:16/10){
+  #scrHow .how{padding:calc(var(--u)*.8) calc(var(--u)*1.1)}
+  #scrHow .how p{line-height:1.25}
+  #scrHow .how-grid{gap:calc(var(--u)*.9)}
+}

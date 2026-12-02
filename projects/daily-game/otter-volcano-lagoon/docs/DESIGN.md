@@ -70,7 +70,7 @@ w.notes [{ id, x, y, kind, gold, t, state 'spawn'|'idle'|'loose'|'boop', life, v
 ```
 **Colour matching (the twist):**
 - `cfg.colors` 4 kinds; `colorEvery` (Normal 4, Easy 3, Hard 3) matching pickups per colour; `notesOnField` (Normal 4, Easy 3, Hard 4) idle stars on the water; `matchOnField` (Normal 2, Easy 2, Hard 1): the field always holds ≥ this many stars of `w.color` (spawns pick the current colour until that holds, otherwise a random **other** kind).
-- Touching an idle/spawned star of **another** kind (distance < heroR + `boopPad`, smaller than the pick radius so grazing is forgiven: Normal 6, Easy 2, Hard 8) → `state 'boop'` for `boopTime` 0.6 s: it gets an impulse away from Kiko (`boopSpeed` 150 px/s + Kiko's velocity component), a small hop (vz 120, g 700), slides with friction, bounces off the shore, cannot be touched again until it settles back to `idle`. Kiko: `hero.oops` = `oopsTime` 0.35 s ('ouch' frame), speed × `oopsDip` 0.8. `w.wrongs++`, score −= `wrongPoints` (0 / 0 / Hard 10, floor 0). Event `wrong {x, y, kind, id, points}`. No hearts lost. Not during a dive (z > airZ: she passes under).
+- Touching an idle/spawned star of **another** kind (distance < heroR + `boopPad`, smaller than the pick radius so grazing is forgiven: Normal 6, Easy 2, Hard 8) → `state 'boop'` for `boopTime` 0.9 s: it gets an impulse mostly SIDEWAYS out of her path (`boopSpeed` 150 + 60 px/s + Kiko's velocity component); the same star never boops twice until she has swum clear of it, a small hop (vz 120, g 700), slides with friction, bounces off the shore, cannot be touched again until it settles back to `idle`. Kiko: `hero.oops` = `oopsTime` 0.35 s ('ouch' frame), speed × `oopsDip` 0.8. `w.wrongs++`, score −= `wrongPoints` (0 / 0 / Hard 10, floor 0). Event `wrong {x, y, kind, id, points}`. No hearts lost. Not during a dive (z > airZ: she passes under).
 - Picking a matching star: unchanged reef rules (joins the parade, song += 1, `note` event) and `colorLeft--`. When it reaches 0 (and the song is not done): new colour = rng pick among the 3 **other** kinds, `colorLeft = colorEvery`, `w.colorChanges++`, event `color {kind, prev}`. Then, if fewer than `matchOnField` idle stars have the new colour, the oldest non-matching idle stars switch kind (`recolor` = 1 → 0 over 0.5 s for a shimmer; event `recolor {id, x, y, kind}`).
 - Loose stars (cut off by a bonk) can be regrabbed whatever their colour (they are already Kiko's).
 - New level: `w.color` = rng pick, `colorLeft = colorEvery`, event `color {kind, prev: -1}` at `startLevel`.
@@ -104,3 +104,18 @@ URL `?speed=N&bot=1&skill=S&autostart=1&autorestart=1&seed=N&mute=1&debug=1&leve
 
 ## 8. Performance rules / Mobile
 Unchanged from the scaffold: pre-render the static background (tiles + border + decor + volcano) once per level and size, blit pixel-exact; render interpolation; pre-warm the next level in idle time; backing store capped (desktop 1920×1080, touch 3.2 MP) + adaptive quality + debounced resize. Mobile: canvas fills the screen; logical size landscape ≥ 16:9 → 540 tall (width ≤ 1280), other landscape → 960 wide, portrait → 560 wide (720 when aspect ≥ 0.6); arena = canvas − safe areas − HUD band − 28 px border; one steering finger with capture, second finger = dive, dive button ≥ 66 CSS px bottom-right on touch; `apply.py` audio patch + extras.js (Volume slider, Score Card).
+
+## QA fixes applied (2026-12-02)
+From `docs/reports/visual.md`, `functional.md` and `playtest.md`:
+- **Old Puff** is drawn at 0.9 × decor size (was 1.25: the crater was above the screen) between the score and the buttons; the colour smoke drifts down over the lagoon and grows (seen from above), so it is always on screen. Narrow screens puff from the HUD badge.
+- **Kiko is always drawn above her parade** on the surface (below it while diving).
+- **Boop**: pushed mostly sideways (+60 px/s), `boopTime` 0.9 s, and the same star cannot boop again until Kiko has swum clear of it (repeat boops 15–27 % → 0 %).
+- **Finger orbit fix** (`world.js` pointer steering): a target inside Kiko's turning circle makes her swim straight first, like the bot; `targetDead` 56 on Normal / Hard. Stalls > 15 s in 20-min endless runs: Hard 8/30 → 0.
+- **Easy** (toddlers): `songTargets` 8 / 9 / 10 / 11 (was 8 / 10 / 12 / 14), `pickPad` 28. Toddler model deaths in lap 1: 39/150 → 0.
+- **HUD**: plates at 0.62 opacity, bigger outlined badge dots, darker song track; the score shrinks to fit before the pause button (portrait phones).
+- **Call-outs**: "New colour" pill sits just under the HUD band and shows the star; the level banner sits near the top of the water; no demo pop-ups on the title screen; banner subtitle 19 px on phones.
+- **Windsock**: swings up to ±0.9 rad and fills with the gust; only drawn live where it has room (plus one on the top shore on wide screens).
+- **Weather**: bigger, more opaque rain drops and snowflakes, stronger steam; less sun shimmer in Windy Cove / Snowy Hot Spring.
+- **Stars**: bolder white stripes (yellow) and bigger tip caps (lime) for colour-blind players; stars drawn at 40 instead of 34 px on phones; loose stars get a dashed "grab me" ring; Kiko's flower 28 % of her size.
+- **Shore decor** never cut at the screen edge. How to Play fits 16:9 desktops. Windows wrapper titles say "Kiko's Volcano Lagoon".
+- **Skipped**: Hard `wrongPoints` 10 → 30 (the requirement says −10), the colour-change boop grace and the crowded-arena spawn fallback (playtest: optional), the adaptive-quality hitch (P3), the "Picture saved" toast position (P3).

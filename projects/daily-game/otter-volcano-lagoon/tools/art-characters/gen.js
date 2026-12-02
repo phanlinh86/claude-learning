@@ -210,18 +210,18 @@ function pattern(kind, C, Ro) {
   } else if (kind === 1) { // two stripes across each arm
     for (let i = 0; i < 5; i++) {
       const a = ARM(i), n = [-Math.sin(a), Math.cos(a)];
-      [.5, .76].forEach(u => {
-        const m = [CX + Math.cos(a) * Ro * u, CY + Math.sin(a) * Ro * u], w = 7.5;
+      [.52, .82].forEach(u => {   // visual QA 2026-12-02: wide, bold stripes (readable at 24 CSS px and colour-blind)
+        const m = [CX + Math.cos(a) * Ro * u, CY + Math.sin(a) * Ro * u], w = 9;
         const d = `M${P(m[0] - n[0] * w, m[1] - n[1] * w)} L${P(m[0] + n[0] * w, m[1] + n[1] * w)}`;
-        s += `<path d="${d}" stroke="${rim}" stroke-width="5" opacity="${ro}" ${R}/><path d="${d}" stroke="${W}" stroke-width="3.2" ${R}/>`;
+        s += `<path d="${d}" stroke="${rim}" stroke-width="7" opacity=".75" ${R}/><path d="${d}" stroke="${W}" stroke-width="4.8" ${R}/>`;
       });
     }
   } else if (kind === 2) { // ring around the face
     s = `<circle cx="${CX}" cy="${CY + .4}" r="10.6" fill="none" stroke="${rim}" stroke-width="5.2" opacity="${ro}"/><circle cx="${CX}" cy="${CY + .4}" r="10.6" fill="none" stroke="${W}" stroke-width="3.4"/>`;
   } else if (kind === 3) { // white caps on every arm tip
     for (let i = 0; i < 5; i++) {
-      const a = ARM(i), x = f1(CX + Math.cos(a) * Ro * .98), y = f1(CY + Math.sin(a) * Ro * .98);
-      s += `<circle cx="${x}" cy="${y}" r="7.2" fill="${rim}" opacity="${ro}"/><circle cx="${x}" cy="${y}" r="6.3" fill="${W}"/>`;
+      const a = ARM(i), x = f1(CX + Math.cos(a) * Ro * 1.02), y = f1(CY + Math.sin(a) * Ro * 1.02);   // caps cover the outer ~40 % of each arm
+      s += `<circle cx="${x}" cy="${y}" r="9.9" fill="${rim}" opacity=".9"/><circle cx="${x}" cy="${y}" r="8.3" fill="${W}"/>`;
     }
   }
   return s;

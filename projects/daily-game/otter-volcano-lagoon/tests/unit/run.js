@@ -820,6 +820,7 @@ test('wind: only in Windy Cove (biome 2); bounded by windPush, smooth (eased), g
   }
   for (const diff of ['easy', 'normal', 'hard']) {
     const w = world(51, VL.DIFFICULTY[diff], 2), c = w.cfg;
+    w.songTarget = 999;   // stay in Windy Cove for the whole 120 s (Easy songs are short: the level would end)
     let maxS = 0, maxDW = 0, px = w.wind.x, py = w.wind.y, gusts = [], dirs = [];
     run(w, 120, () => {
       for (const e of w.drainEvents()) if (e.type === 'gust') {

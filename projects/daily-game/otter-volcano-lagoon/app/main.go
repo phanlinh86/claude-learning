@@ -1,6 +1,6 @@
 //go:build windows
 
-// Dottie's Reef Parade — native Windows wrapper.
+// Kiko's Volcano Lagoon — native Windows wrapper.
 //
 // The game itself is an HTML5 canvas game (../game). It is embedded into this
 // executable and shown in a native window through Microsoft Edge WebView2,
@@ -164,7 +164,7 @@ func main() {
 	// Serve the embedded game on a private loopback port.
 	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
-		messageBox("Dottie's Reef Parade", "Game files are missing: "+err.Error())
+		messageBox("Kiko's Volcano Lagoon", "Game files are missing: "+err.Error())
 		return
 	}
 	// A fixed port keeps the page origin stable between runs (matters for the browser fallback);
@@ -174,7 +174,7 @@ func main() {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 	}
 	if err != nil {
-		messageBox("Dottie's Reef Parade", "Could not start: "+err.Error())
+		messageBox("Kiko's Volcano Lagoon", "Could not start: "+err.Error())
 		return
 	}
 	mux := http.NewServeMux()
@@ -197,7 +197,7 @@ func main() {
 		AutoFocus: true,
 		DataPath:  dataPath,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Dottie's Reef Parade",
+			Title:  "Kiko's Volcano Lagoon",
 			Width:  1280,
 			Height: 760,
 			IconId: 2, // rsrc: 1 = manifest, 2 = icon group (see tools/build.sh)
@@ -207,7 +207,7 @@ func main() {
 	if w == nil {
 		// WebView2 runtime missing (very rare on Windows 11): fall back to the default browser.
 		exec.Command("rundll32", "url.dll,FileProtocolHandler", fallbackURL).Start()
-		messageBox("Dottie's Reef Parade", "Dottie's Reef Parade opened in your web browser.\n\nKeep this message open while you play; press OK to quit.\n\n(To play in its own window, install the free Microsoft Edge WebView2 Runtime.)\n\nIn the browser, best scores and pictures are kept only while this game gets its usual port.")
+		messageBox("Kiko's Volcano Lagoon", "Kiko's Volcano Lagoon opened in your web browser.\n\nKeep this message open while you play; press OK to quit.\n\n(To play in its own window, install the free Microsoft Edge WebView2 Runtime.)\n\nIn the browser, best scores and pictures are kept only while this game gets its usual port.")
 		return
 	}
 	defer w.Destroy()

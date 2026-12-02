@@ -68,8 +68,8 @@
     { // 1 Rainy Lagoon — drops in 2 depth layers; each one that lands spreads a ripple ring
       ambient: { tint: [150, 170, 200, 0.08], fog: 0.05 },
       emitters: [
-        { kind: 'rain', layer: 'back', count: 30, size: [4.5, 6], alpha: [0.35, 0.55], sprite: 'drop', depth: 0.6, fall: [600, 750] },
-        { kind: 'rain', layer: 'front', count: 9, size: [7, 8.5], alpha: [0.45, 0.65], sprite: 'drop', depth: 1, fall: [780, 900] }
+        { kind: 'rain', layer: 'back', count: 30, size: [7, 9], alpha: [0.6, 0.8], sprite: 'drop', depth: 0.6, fall: [600, 750] },
+        { kind: 'rain', layer: 'front', count: 9, size: [10, 13], alpha: [0.75, 0.95], sprite: 'drop', depth: 1, fall: [780, 900] }
       ]
     },
     { // 2 Windy Cove — leaves tumbling and wind streaks, both following the wind
@@ -83,10 +83,10 @@
     { // 3 Snowy Hot Spring — snow in 3 depth layers, steam wisps curling up from the warm water
       ambient: { tint: [170, 200, 255, 0.07], fog: 0.06 },
       emitters: [
-        { kind: 'sink', layer: 'back', count: 24, size: [4, 6], alpha: [0.45, 0.7], sprite: 'snow', depth: 0.3, fall: [14, 22] },
-        { kind: 'sink', layer: 'back', count: 15, size: [8, 11], alpha: [0.7, 0.9], sprite: 'snow', depth: 0.6, fall: [26, 36] },
-        { kind: 'sink', layer: 'front', count: 6, size: [13, 18], alpha: [0.6, 0.8], sprite: 'snow', depth: 1, fall: [44, 58] },
-        { kind: 'steam', layer: 'back', count: 6, size: [26, 36], alpha: [0.3, 0.5], sprite: 'steam', depth: 0.6 },
+        { kind: 'sink', layer: 'back', count: 24, size: [6, 8], alpha: [0.45, 0.7], sprite: 'snow', depth: 0.3, fall: [14, 22] },
+        { kind: 'sink', layer: 'back', count: 15, size: [10, 14], alpha: [0.7, 0.9], sprite: 'snow', depth: 0.6, fall: [26, 36] },
+        { kind: 'sink', layer: 'front', count: 6, size: [16, 22], alpha: [0.6, 0.8], sprite: 'snow', depth: 1, fall: [44, 58] },
+        { kind: 'steam', layer: 'back', count: 6, size: [26, 36], alpha: [0.4, 0.6], sprite: 'steam', depth: 0.6 },
         { kind: 'steam', layer: 'front', count: 2, size: [34, 44], alpha: [0.18, 0.28], sprite: 'steam', depth: 1 }
       ]
     }

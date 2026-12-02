@@ -1,0 +1,12 @@
+{
+  "REC": {
+    "easy":   { "boopTime": 0.9, "songTargets": [8, 9, 10, 11], "pickPad": 28 },
+    "normal": { "boopTime": 0.9, "targetDead": 56 },
+    "hard":   { "boopTime": 0.9, "targetDead": 56 }
+  },
+  "REC_codefix": {
+    "easy":   { "boopTime": 0.9, "songTargets": [8, 9, 10, 11], "pickPad": 28, "_orbitFix": true },
+    "normal": { "boopTime": 0.9, "targetDead": 56, "_orbitFix": true },
+    "hard":   { "boopTime": 0.9, "targetDead": 56, "_orbitFix": true }
+  }
+}

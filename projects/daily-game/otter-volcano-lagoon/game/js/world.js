@@ -118,7 +118,7 @@
     colorEvery: 4,                 // matching pickups per flower colour
     matchOnField: 3,               // the field always holds ≥ this many stars of w.color (Normal; DESIGN said 2, sim → 3)
     boopPad: 6,                    // wrong-colour touch radius = heroR + boopPad (< pick radius: grazing is forgiven)
-    boopTime: 0.6,                 // s a booped star skids (cannot be touched), then it settles back to 'idle'
+    boopTime: 0.9,                 // s (playtest 2026-12-02: 0.6 let Kiko catch up and boop it twice) a booped star skids (cannot be touched), then it settles back to 'idle'
     boopSpeed: 150,                // px/s impulse away from Kiko (+ her own velocity component along it)
     boopVz: 120,                   // px/s little hop (apex ≈ 10 px)
     boopG: 700,                    // px/s² gravity of the hop
@@ -170,7 +170,7 @@
     // (sim 2026-12-02: kid model clears levels 1–4 in 27 / 32 / 41 / 50 s, 0.36 bonks/min, 1.2 boops/min)
     easy: {
       speed0: 105, speedPerBiome: 4, heartsMax: 5,
-      songTargets: [8, 10, 12, 14], songPerLap: 1, trailSpacing: 20, spawnMinDist: 110, pickPad: 22,
+      songTargets: [8, 9, 10, 11], songPerLap: 1, trailSpacing: 20, spawnMinDist: 110, pickPad: 28,   // playtest 2026-12-02: toddlers
       jumpTime: 0.8, flipRecharge: 2.4,
       safeNeck: 8, bonkR: 12, edgeSafe: 40,
       looseLife: 5, invulnTime: 1.8,
@@ -180,13 +180,13 @@
     // REQUIREMENT songs 10 / 12 / 14 / 16; 5 stars on the water, 3 of her colour + 2 others to avoid.
     // trailSpacing 20 (was 22): songs are now all real parade stars (no golden ×5), so a shorter parade keeps
     // a 6-year-old's bonks at ≈ 0.3/min (sim 2026-12-02)
-    normal: { safeNeck: 8, bonkR: 14, trailSpacing: 20, spawnMinDist: 160,
+    normal: { safeNeck: 8, bonkR: 14, trailSpacing: 20, spawnMinDist: 160, targetDead: 56,
       notesOnField: 5, colorEvery: 4, matchOnField: 3, boopPad: 6, wrongPoints: 0, windPush: 24, goldFirst: 1e9 },
     // faster laps, wider turns, a longer and more spaced parade, no soft edge strip, no heal; 5 stars, only 2 of
     // her colour, the colour changes every 3, a boop costs 10 points, stronger gusts
     hard: {
       speed0: 185, speedPerBiome: 7, speedMax: 330, speedLapMul: 1.15, turnRate: 3.6,
-      songTargets: [16, 20, 24, 28], songPerLap: 3, spawnMinDist: 180,
+      songTargets: [16, 20, 24, 28], songPerLap: 3, spawnMinDist: 180, targetDead: 56,
       notesOnField: 5, colorEvery: 3, matchOnField: 2, boopPad: 8, wrongPoints: 10, windPush: 34, goldFirst: 1e9,
       safeNeck: 3, bonkR: 18, edgeSafe: 0, trailSpacing: 26,
       invulnTime: 1.2, looseLife: 3.5, healOnClear: 0, bounceGrace: 0,
@@ -445,7 +445,13 @@
       if (this._dir !== null) desired = this._dir;
       else if (this._target) {
         var dx = this._target.x - s.x, dy = this._target.y - s.y;
-        if (dx * dx + dy * dy > c.targetDead * c.targetDead) desired = Math.atan2(dy, dx);
+        if (dx * dx + dy * dy > c.targetDead * c.targetDead) {
+          // a finger inside Kiko's turning circle (on its side) can't be reached by turning: swim straight until she
+          // can turn onto it, instead of circling it forever (playtest 2026-12-02; same rule as VL.Bot)
+          var R = Math.max(1, s.speed) / c.turnRate, hx = Math.cos(s.heading), hy = Math.sin(s.heading);
+          var side = hx * dy - hy * dx >= 0 ? 1 : -1, ex = dx + hy * R * side, ey = dy - hx * R * side;
+          desired = (ex * ex + ey * ey < R * R) ? s.heading : Math.atan2(dy, dx);
+        }
       }
     }
     // wall slide: a wish pointing into the shore she is next to becomes "along the shore"
@@ -938,6 +944,8 @@
       var dx = n.x - s.x, dy = n.y - s.y, d2 = dx * dx + dy * dy;
       // a star of another colour (spawn / idle): boop when closer than the (smaller) boop radius
       if (!n._g && n.state !== 'loose' && n.kind !== this.color) {
+        // the star she just booped never boops again until she has swum clear of it (no boop chains)
+        if (n.id === this._lastBoop) { if (d2 > 4 * br * br) this._lastBoop = -1; continue; }
         if (!under && d2 < br * br) this._boop(n, dx, dy, d2);
         continue;
       }
@@ -959,11 +967,17 @@
 
   /* Wrong colour: the star skids away (impulse boopSpeed + Kiko's velocity along the push, a small hop),
    * Kiko wobbles (oops, speed dip). No heart lost; Hard costs wrongPoints (score never below 0). */
+  World.prototype._lastBoop = -1;
   World.prototype._boop = function (n, dx, dy, d2) {
     var c = this.cfg, s = this.hero, d = Math.sqrt(d2), ux, uy;
     if (d > 1e-6) { ux = dx / d; uy = dy / d; } else { ux = Math.cos(s.heading); uy = Math.sin(s.heading); }
-    var hv = Math.max(0, (Math.cos(s.heading) * ux + Math.sin(s.heading) * uy) * s.speed);
-    var sp = c.boopSpeed + hv;
+    // push it mostly SIDEWAYS, out of her path (straight ahead she would just catch it up again)
+    var hx = Math.cos(s.heading), hy = Math.sin(s.heading);
+    var sd = (hx * uy - hy * ux) >= 0 ? 1 : -1;             // the side of her path the star is on
+    ux = ux * 0.45 + (-hy * sd) * 0.89; uy = uy * 0.45 + (hx * sd) * 0.89;
+    var hv = Math.max(0, (hx * ux + hy * uy) * s.speed);
+    var sp = c.boopSpeed + 60 + hv;
+    this._lastBoop = n.id;
     n.state = 'boop'; n.life = c.boopTime; n.vx = ux * sp; n.vy = uy * sp; n.vz = c.boopVz; n.z = Math.max(0, n.z);
     s.oops = c.oopsTime; s.speed *= c.oopsDip;
     this.wrongs++;

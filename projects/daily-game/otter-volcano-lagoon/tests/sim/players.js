@@ -187,7 +187,13 @@ class Casual extends Delayed {
     this.tid = best.id;
     const base = Math.atan2(by - s.y, bx - s.x) + r.range(-P.aim, P.aim) * D2R;
     let pick = null, firstDanger = 1e9;
-    const obs = wrongStars(w), obR = c.heroR + c.boopPad + 6;
+    const obs = P.avoidWrong === false ? null : wrongStars(w), obR = c.heroR + c.boopPad + 6;
+    if (P.diveWrong && s.flip >= 1) {                     // exploit probe: dive under a wrong star that is right ahead
+      for (const q of wrongStars(w)) {
+        const dx = q.x - s.x, dy = q.y - s.y, d = Math.hypot(dx, dy);
+        if (d < 60 && Math.abs(wrap(Math.atan2(dy, dx) - s.heading)) < 0.7) { w.action(); break; }
+      }
+    }
     for (const off of [0, 0.35, -0.35, 0.8, -0.8, 1.4, -1.4, 2.2, -2.2]) {
       const h = base + off;
       lookAhead(w, h, 0.8, c.bonkR + 7, this.la, obs, obR);
@@ -400,4 +406,4 @@ if (require.main === module && process.argv[2] === '--worker') {
     feed();
   }
 }
-module.exports = { runGame, makePlayer, ARENAS };
+module.exports = { runGame, makePlayer, ARENAS, Kid, Casual, lookAhead };

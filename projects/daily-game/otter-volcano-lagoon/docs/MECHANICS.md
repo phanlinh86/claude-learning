@@ -31,7 +31,7 @@ The engine is the QA'd snake engine of Dottie's Reef Parade. Internal names kept
 - **Field**: `notesOnField` stars (spawn / idle / boop; loose stars don't count). Each spawn picks `w.color` while fewer than `matchOnField` match, otherwise a random **other** kind (uniform). Spawn spot: ≥ `spawnMinDist` from Kiko (capped at 0.4 × the short arena side + 40), ≥ 40 px inside, ≥ 30 px from the parade, ≥ 70 px from other stars, outside the avoid circles; 0.3 s `spawn`, then `idle`.
 - **Invariant** (tested every step for all difficulties over 4 min of bot play): while `playing`, at least `matchOnField` field stars have `w.color`. If the field is full and too few match, the oldest others are recolored.
 - **Matching pickup** (distance < heroR + `pickPad`): joins the parade, `10 + 2 × parade` points, song +1, `note` event, `colorLeft−−`. When it hits 0 and the song is not done: new colour = rng pick among the 3 other kinds, `colorLeft = colorEvery`, `colorChanges++`, event `color {kind, prev}`; then, if fewer than `matchOnField` field stars have the new colour, the oldest non-matching ones (idle / spawn first, then booping) switch kind: `fromKind` = old kind, `recolor` = 1 → 0 over `recolorTime` 0.5 s, event `recolor {id, x, y, kind, from}`. The song-finishing star never changes the colour. Regrabs and golden stars don't count toward `colorLeft`.
-- **Wrong colour** (idle / spawn star of another kind, distance < heroR + `boopPad` — smaller than the pick radius, so grazing is forgiven; not while diving): `state 'boop'` for `boopTime` 0.6 s:
+- **Wrong colour** (idle / spawn star of another kind, distance < heroR + `boopPad` — smaller than the pick radius, so grazing is forgiven; not while diving): `state 'boop'` for `boopTime` 0.9 s (playtest 2026-12-02; was 0.6):
   - impulse away from Kiko: `boopSpeed` 150 px/s + her velocity component along the push (150–300 px/s), a hop `vz` = `boopVz` 120 with g = `boopG` 700 (apex ≈ 10 px, 0.34 s in the air);
   - water drag `boopFric` 4.5/s (skids ≈ 35–65 px), the full wind, bounces off the shore (restitution `boopBounce` 0.6), pushed out of the avoid circles;
   - it cannot be touched while booping; after `boopTime` (and once it is back on the water) it settles to `idle`;
@@ -87,7 +87,7 @@ Uses only `setDir` / `action`; thinks every 0.05 s + (1 − skill)·0.25 s.
 | **colorEvery** | **4** | **3** | **3** | DESIGN |
 | **boopPad** (boop radius) | **6** (20 px) | **2** (16) | **8** (22) | pick radius 30 / 36 / 30: grazing is forgiven |
 | **wrongPoints** | **0** | **0** | **10** | floor 0 |
-| boopTime / boopSpeed / boopVz / boopG / boopFric / boopBounce | 0.6 s / 150 px/s / 120 / 700 / 4.5 /s / 0.6 | | | DESIGN; skid 35–65 px |
+| boopTime / boopSpeed / boopVz / boopG / boopFric / boopBounce | 0.9 s / 150 (+60 sideways) px/s / 120 / 700 / 4.5 /s / 0.6 | | | playtest 2026-12-02: pushed sideways out of her path; no repeat boop of the same star until she is clear (`_lastBoop`) |
 | oopsTime / oopsDip / recolorTime | 0.35 s / 0.8 / 0.5 s | | | DESIGN |
 | **windPush** / windMin / windEase / gustEvery / gustFirst / windStarMul / windBiome | **24** px/s / 0.6 / 0.8 /s / 5–8 s / 0.8–1.6 s / 0.25 / 2 | **14** | **34** | DESIGN |
 | spawnMinDist / pickPad | 160 / 16 px | 110 / 22 | 180 / – | sweeps: spawn distance barely changes the pace once 3 stars match |
@@ -123,3 +123,8 @@ Bots (`node tests/sim/run.js 12 10`): easy and normal 0/12 deaths for skill 0.4�
 - Notes: `recolor` (1 → 0) **and `fromKind`** (the kind before a recolor, for the shimmer cross-fade); `state 'boop'` uses `life` (s left), `vx, vy, z, vz`.
 - Events: `color {kind, prev}`, `recolor {id, x, y, kind, from}`, `wrong {x, y, kind, id, points, color}` (`points` is 0 or negative: the amount actually taken), `gust {x, y, strength}` (x, y = target vector, px/s). `biome` → `color` order at a level start.
 - Weather: `update(dt, {hero, wind})` (pass `w.wind`), `wind {x,y,strength}` (alias `current`), `burst(sprite, x, y, n)`, particle `w`, `h` (drop / streak), `additive`, `Weather.ASPECT`, `Weather.FX_MAX`, `fullCount(b)`, `stats()` (+ `fx`), `Weather.SPRITES`, `Weather.BIOMES`, `Weather.MAX`. Particle kinds: `glint, float, twinkle, rain, tumble, streak, sink, steam, ripplefx, bubblefx, splash, sparkle, smoke`. Dive / surface splashes are automatic (from `hero.jump`).
+
+## 12. Playtest changes (2026-12-02, see docs/reports/playtest.md)
+- Boop: impulse = 0.45 × away + 0.89 × sideways (the side of her path the star is on), speed `boopSpeed + 60 + her forward speed`, `boopTime` 0.9; `w._lastBoop` = the star just booped, ignored until Kiko is more than 2 × the boop radius away. Repeat boops 15–27 % → 0 %.
+- Pointer steering: if the target is inside Kiko's turning circle on its side (radius = speed / turnRate), she keeps her heading until it is not, instead of orbiting the finger. `targetDead` 56 on Normal / Hard (48 on Easy).
+- Easy: `songTargets` [8, 9, 10, 11], `pickPad` 28.

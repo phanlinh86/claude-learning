@@ -1,5 +1,6 @@
-// Visual QA capture for Dottie's Reef Parade: every screen at 6 viewports, gameplay per season with a long parade,
-// banners, crossfade, the golden sea star, motion contact sheets, readability / colour-blind lineups, custom pictures.
+// Visual QA capture for Kiko's Volcano Lagoon: every screen at 4 viewports, gameplay per weather level, banners,
+// level crossfade, motion contact sheets (pickup, wrong-colour boop, colour change smoke + flower pop, dive, bonk + loose
+// stars, windsock in gusts), star readability on all waters + colour-blind simulation, HUD crops, custom pictures.
 // Output: tests/out/visual/*.png      Run: node tests/visual/capture.js [section ...]
 //   sections: screens play events bursts lineup custom   (default: all)
 const { chromium } = require('playwright');
@@ -11,10 +12,10 @@ fs.mkdirSync(FIX, { recursive: true });
 
 const TOUCH = { isMobile: true, hasTouch: true };
 const VIEWPORTS = {
-  '960': { viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 },
+  'desk': { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
   'iphoneL': Object.assign({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3 }, TOUCH),
   'iphoneP': Object.assign({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 }, TOUCH),
-  'ipad': Object.assign({ viewport: { width: 1024, height: 1366 }, deviceScaleFactor: 2 }, TOUCH)
+  'ipad': Object.assign({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2 }, TOUCH)
 };
 const errs = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -37,36 +38,31 @@ async function installHelpers(p) {
     const G = VL.Game;
     window.QA = {
       advance(t) { const h = 1 / 120; let n = Math.round(t / h); while (n-- > 0) { G.step(h); G.renderer.update(h); } G.renderer.draw(G.mode); },
-      noGold() { G.world._goldNext = 1e9; G.world.notes = G.world.notes.filter(n => !n.gold); },
       clearFx() { G.renderer.fx.length = 0; G.renderer.texts.length = 0; G.renderer.banner = null; },
-      longSong() { const w = G.world; w.songTarget = 99; },
       keepAlive() { clearInterval(QA._ka); QA._ka = setInterval(() => { const w = G.world; if (w.hearts < 2) w.hearts = w.heartsMax; if (w.songTarget < 99 && w.state === 'playing') w.songTarget = 99; }, 100); },
-      stopKeepAlive() { clearInterval(QA._ka); },
+      longSong() { G.world.songTarget = 99; },
       L() { const R = G.renderer; return { VW: R.VW, VH: R.VH, arena: R.layout.arena }; },
       rect() { const r = document.getElementById('game').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, VW: G.renderer.VW, VH: G.renderer.VH }; },
-      note(x, y, kind, gold, state) {
-        const w = G.world; const n = { id: w._nextId++, x, y, kind, gold: !!gold, t: 1, state: state || 'idle', life: 3, vx: 0, vy: 0, z: 0, vz: 0, _px: x, _py: y };
+      note(x, y, kind, state) {
+        const w = G.world; const n = { id: w._nextId++, x, y, kind, gold: false, t: 1, state: state || 'idle', life: 3, vx: 0, vy: 0, z: 0, vz: 0, _px: x, _py: y, recolor: 0 };
         w.notes.push(n); return n.id;
       },
-      place(x, y, heading) { const s = G.world.hero; s.x = s._px = x; s.y = s._py = y; s.heading = heading || 0; },
-      gold(x, y, state, life) {   // a golden sea star at (x, y) ('flee' by default)
-        const w = G.world, g = w.goldNow ? w.goldNow() : null; if (!g) return null;
-        g.x = g._px = x; g.y = g._py = y; g.state = state || 'flee'; g.t = 0; if (life != null) g.life = life; return g;
-      }
+      place(x, y, heading) { const s = G.world.hero; s.x = s._px = x; s.y = s._py = y; s.heading = heading || 0; s.facing = Math.cos(heading || 0) < 0 ? -1 : 1; }
     };
   });
 }
 async function clipL(p, x, y, w, h) {
   const r = await p.evaluate(() => QA.rect());
   const k = r.width / r.VW;
+  w = Math.min(w, r.VW); h = Math.min(h, r.VH);
   x = Math.max(0, Math.min(r.VW - w, x)); y = Math.max(0, Math.min(r.VH - h, y));
   return { x: r.left + x * k, y: r.top + y * k, width: w * k, height: h * k };
 }
-// freeze in a given level (bot off, speed 0, banner done, no golden star)
+// freeze in a given level (bot off, speed 0, banner done)
 async function freeze(p, level) {
   await p.evaluate(l => { VL.debug.setBot(false); VL.debug.setSpeed(1); if (l != null) VL.debug.gotoLevel(l); }, level);
   await sleep(2300);
-  await p.evaluate(() => { VL.debug.setSpeed(0); QA.noGold(); QA.clearFx(); });
+  await p.evaluate(() => { VL.debug.setSpeed(0); QA.clearFx(); });
 }
 
 async function sheet(b, name, title, imgs, dt, cols = 4) {
@@ -79,17 +75,16 @@ async function sheet(b, name, title, imgs, dt, cols = 4) {
   await shot(cp, name, { fullPage: true });
   await cp.close();
 }
-async function burst(b, p, name, { frames = 8, dt = 0.06, region, setup, title }) {
+async function burst(b, p, name, { frames = 8, dt = 0.06, region, setup, title, cols }) {
   const imgs = [];
   if (setup) await p.evaluate(setup);
   for (let i = 0; i < frames; i++) {
-    if (i) await p.evaluate(t => QA.advance(t), dt);
+    if (i) await p.evaluate(t => QA.advance(t), dt); else await p.evaluate(() => QA.advance(1 / 120));
     await raf(p);
-    const reg = typeof region === "string" || typeof region === "function" ? await p.evaluate(region) : region;
-    if (!reg || reg.some(v => !isFinite(v))) console.log("   bad region", JSON.stringify(reg), await p.evaluate(() => JSON.stringify(VL.debug.getState())));
+    const reg = typeof region === 'string' || typeof region === 'function' ? await p.evaluate(region) : region;
     imgs.push((await p.screenshot({ clip: await clipL(p, ...reg) })).toString('base64'));
   }
-  await sheet(b, name, title || name, imgs, dt);
+  await sheet(b, name, title || name, imgs, dt, cols);
 }
 
 // ---------------------------------------------------------------- sections
@@ -102,19 +97,18 @@ async function screens(b) {
     for (const [id, nm] of [['scrHow', 'how'], ['scrSettings', 'settings'], ['scrCustom', 'custom']]) {
       await p.evaluate(i => VL.UI.open(i, 'scrTitle'), id); await sleep(700);
       await shot(p, `screen_${nm}_${vp}`);
-      if (nm === 'custom') {   // is everything reachable? (scroll height vs client height)
-        const ov = await p.evaluate(() => { const e = document.querySelector('#scrCustom .panel'); return { sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth }; });
-        console.log('   custom panel overflow', JSON.stringify(ov));
-      }
+      const ov = await p.evaluate(i => { const e = document.querySelector('#' + i + ' .panel'); return { sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth }; }, id);
+      console.log(`   ${nm} panel overflow`, JSON.stringify(ov));
+      await p.evaluate(() => VL.UI.back()); await sleep(400);
     }
     await ctx.close();
     ({ ctx, p } = await open(b, vp, '&autostart=1&bot=1'));
     await sleep(900); await shot(p, `play_banner_${vp}`);
-    await sleep(5000); await shot(p, `play_spring_${vp}`);
+    await sleep(5000); await shot(p, `play_sunny_${vp}`);
     await p.evaluate(() => VL.Game.pause()); await sleep(600);
     await shot(p, `screen_pause_${vp}`);
     await p.evaluate(() => VL.Game.resume()); await sleep(800);
-    await p.evaluate(() => { const w = VL.debug.world; w.score = 1234; w.level = 2; VL.Game.run.notes = 31; VL.Game.run.golds = 2; VL.Game.run.longest = 14; w._die(); });
+    await p.evaluate(() => { const w = VL.debug.world; w.score = 1234; w.level = 2; VL.Game.run.notes = 31; VL.Game.run.longest = 14; w._die(); });
     await sleep(2400);
     await shot(p, `screen_over_${vp}`);
     await ctx.close();
@@ -122,145 +116,169 @@ async function screens(b) {
 }
 
 async function play(b) {
-  // each biome with a long trail: bot plays ~20 s real at speed 3, song never ends
-  for (const vp of ['960', 'iphoneP', 'iphoneL', 'ipad']) {
+  for (const vp of Object.keys(VIEWPORTS)) {
     for (let lv = 0; lv < 4; lv++) {
       const { ctx, p } = await open(b, vp, `&autostart=1&bot=1&speed=3&level=${lv}`);
       await p.evaluate(() => { QA.keepAlive(); });
-      await sleep(lv === 0 || vp === '960' ? 20000 : 12000);
+      await sleep(vp === 'desk' ? 14000 : 9000);
       const st = await p.evaluate(() => VL.debug.getState());
-      console.log(`   ${vp} lv${lv} trail=${st.trail} state=${st.state} gold=${st.gold ? st.gold.state : '-'}`);
+      console.log(`   ${vp} lv${lv} trail=${st.trail} state=${st.state} color=${st.color}`);
       await p.evaluate(() => VL.debug.setSpeed(0)); await raf(p);
-      await shot(p, `biome${lv}_long_${vp}`);
+      await shot(p, `level${lv}_${vp}`);
+      // check: any overlay text drawn over Kiko? (renderer.texts boxes vs hero)
+      const hit = await p.evaluate(() => { const R = VL.Game.renderer, s = VL.debug.world.hero; return R.texts.filter(t => Math.abs(t.x - s.x) < 80 && Math.abs(t.y - s.y) < 40).map(t => t.text); });
+      if (hit.length) console.log('   TEXT NEAR KIKO', vp, lv, hit);
       await ctx.close();
     }
   }
-  // debug overlay once
-  const { ctx, p } = await open(b, '960', '&autostart=1&bot=1&speed=3&debug=1');
-  await p.evaluate(() => QA.keepAlive()); await sleep(8000); await shot(p, 'biome0_debug_960'); await ctx.close();
+  const { ctx, p } = await open(b, 'desk', '&autostart=1&bot=1&speed=3&debug=1');
+  await p.evaluate(() => QA.keepAlive()); await sleep(8000); await shot(p, 'level0_debug_desk'); await ctx.close();
 }
 
 async function events(b) {
-  for (const vp of ['960', 'iphoneP']) {
+  for (const vp of ['desk', 'iphoneP', 'iphoneL']) {
     const { ctx, p } = await open(b, vp, '&autostart=1');
-    // banners for every biome (frozen at 0.6 s)
     for (let lv = 0; lv < 4; lv++) {
       await p.evaluate(l => { VL.debug.setBot(false); VL.debug.setSpeed(0); VL.debug.gotoLevel(l); QA.advance(0.6); }, lv); await raf(p);
       await shot(p, `banner${lv}_${vp}`);
     }
     await p.evaluate(() => { VL.debug.gotoLevel(4); QA.advance(0.6); }); await raf(p); await shot(p, `banner_lap2_${vp}`);
-    // crossfades
+    // crossfade sheet: 0→1, 1→2, 2→3, 3→0 at 0.15 / 0.35 / 0.55 s
+    const imgs = [];
     for (const [f, t] of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
       await p.evaluate(f => { VL.debug.gotoLevel(f); QA.advance(2.5); QA.clearFx(); }, f);
-      await p.evaluate(t => { VL.debug.gotoLevel(t); QA.advance(0.5); }, t); await raf(p);
-      await shot(p, `crossfade_${f}to${t}_${vp}`);
+      await p.evaluate(t => { VL.debug.gotoLevel(t); QA.advance(0.15); }, t);
+      for (const tt of [0.15, 0.35, 0.55]) {
+        await raf(p);
+        imgs.push({ label: `${f}→${t} +${tt}s`, img: (await p.screenshot()).toString('base64') });
+        await p.evaluate(() => QA.advance(0.2));
+      }
     }
-    // golden star with the bot (long parade): spawn, scoot, catch / blink + hide
-    await p.evaluate(() => { VL.debug.gotoLevel(0); VL.debug.setBot(true, 1); QA.longSong(); QA.advance(20); QA.longSong(); VL.debug.world.hearts = 3; QA.clearFx(); VL.debug.goldNow(); });
-    for (const t of [0.15, 0.5, 1.0, 1.0, 1.5]) {
-      await p.evaluate(t => QA.advance(t), t); await raf(p);
-      const st = await p.evaluate(() => VL.debug.getState());
-      await shot(p, `gold_${vp}_${st.gold ? st.gold.state : 'caught'}_${Math.round(st.time * 10)}`);
-    }
-    await p.evaluate(() => { VL.debug.setBot(false); const w = VL.debug.world, s = w.hero, A = w.arena; QA.clearFx(); QA.gold(s.x < (A.x0 + A.x1) / 2 ? A.x1 - 120 : A.x0 + 120, (A.y0 + A.y1) / 2, 'flee', 1.5); QA.advance(0.1); });
-    await raf(p); await shot(p, `gold_blink_${vp}`);
-    await p.evaluate(() => QA.advance(1.6)); await raf(p); await shot(p, `gold_hide_${vp}`);
+    await sheet(b, `crossfade_${vp}`, 'Level crossfade', imgs, 0, 3);
+    // a colour-change call-out in context
+    await p.evaluate(() => { VL.debug.gotoLevel(0); QA.advance(2.5); VL.debug.setBot(true, 1); QA.longSong(); QA.advance(8); QA.clearFx(); const w = VL.debug.world; w.colorLeft = 1; });
+    for (let i = 0; i < 40; i++) { const c = await p.evaluate(() => { QA.advance(0.1); return VL.debug.world.colorChanges; }); if (i > 0 && await p.evaluate(() => VL.Game.renderer.texts.some(t => /New colour/.test(t.text)))) break; }
+    await p.evaluate(() => QA.advance(0.3)); await raf(p); await shot(p, `colorcall_${vp}`);
     // song complete + cleared
-    await p.evaluate(() => { const w = VL.debug.world; VL.debug.setBot(true, 1); w.songTarget = w.trail.length + 1; QA.advance(6); });
-    let st = await p.evaluate(() => VL.debug.getState());
-    if (st.state !== 'cleared') { await p.evaluate(() => { const w = VL.debug.world; w._clear(); }); }
+    await p.evaluate(() => { const w = VL.debug.world; VL.debug.setBot(true, 1); w.songTarget = w.song + 1; QA.advance(6); });
+    const st = await p.evaluate(() => VL.debug.getState());
+    if (st.state !== 'cleared') await p.evaluate(() => VL.debug.world._clear());
     await p.evaluate(() => QA.advance(0.35)); await raf(p); await shot(p, `songdone_${vp}`);
     await p.evaluate(() => QA.advance(0.8)); await raf(p); await shot(p, `cleared_${vp}`);
-    // loose notes blinking
-    await p.evaluate(() => { VL.debug.setBot(false); VL.debug.gotoLevel(1); QA.advance(2); });
-    await p.evaluate(() => { VL.debug.setBot(true, 1); QA.longSong(); QA.advance(20); VL.debug.setBot(false); const w = VL.debug.world; const n = w.trail.length; if (n > 6) w._bonk(Math.floor(n / 2)); });
-    await p.evaluate(() => QA.advance(0.45)); await raf(p); await shot(p, `bonk_${vp}`);
-    await p.evaluate(() => QA.advance(2.6)); await raf(p); await shot(p, `loose_blink_a_${vp}`);
-    await p.evaluate(() => QA.advance(0.065)); await raf(p); await shot(p, `loose_blink_b_${vp}`);
-    // game over flash
-    await p.evaluate(() => { const w = VL.debug.world; w.hearts = 0; w._die(); QA.advance(0.3); }); await raf(p); await shot(p, `dead_${vp}`);
+    await p.evaluate(() => { const w = VL.debug.world; VL.debug.setBot(false); w.hearts = 0; w._die(); QA.advance(0.3); }); await raf(p); await shot(p, `dead_${vp}`);
     await ctx.close();
   }
 }
 
 async function bursts(b) {
-  const { ctx, p } = await open(b, '960', '&autostart=1');
+  const { ctx, p } = await open(b, 'desk', '&autostart=1');
   await freeze(p, 0);
-  const sp = () => { const s = VL.debug.world.hero; return [s.x - 130, s.y - 150, 260, 220]; };
-  // build a medium trail for context
-  await p.evaluate(() => { VL.debug.setBot(true, 1); QA.longSong(); QA.advance(12); VL.debug.setBot(false); QA.noGold(); VL.debug.world.notes.length = 0; QA.clearFx(); VL.debug.world.setDir(1, 0); QA.advance(0.4); });
-  await burst(b, p, 'burst_flip', { title: 'Flip (somersault, rise, shadow shrinks, bubbles)', dt: 0.06, frames: 12, region: sp,
-    setup: `(()=>{const w=VL.debug.world; w.notes.length=0; w.hero.flip=1; w.action();})()` });
-  await p.evaluate(() => QA.advance(1));
-  // note pickup: place a note right ahead of Dottie
-  await burst(b, p, 'burst_pickup', { title: 'Sea star pickup (sparks, ring, +points, join pop)', dt: 0.06, frames: 8,
-    region: `(()=>{const s=VL.debug.world.hero; return [s.x-100, s.y-160, 300, 220];})()`,
-    setup: `(()=>{const w=VL.debug.world,s=w.hero; w.notes.length=0; QA.note(s.x+Math.cos(s.heading)*40, s.y+Math.sin(s.heading)*40, 1, false);})()` });
-  // trail joining, wider region, more frames
-  await p.evaluate(() => QA.advance(0.4));
-  await burst(b, p, 'burst_join', { title: 'Golden star caught (+5!, golden flash, joins the parade)', dt: 0.06, frames: 12,
-    region: `(()=>{const s=VL.debug.world.hero; return [s.x-260, s.y-160, 420, 300];})()`,
-    setup: `(()=>{const w=VL.debug.world,s=w.hero; w.notes.length=0; QA.note(s.x+Math.cos(s.heading)*30, s.y+Math.sin(s.heading)*30, 3, true);})()` });
-  // edge bounce: right edge
-  await p.evaluate(() => { const w = VL.debug.world, A = w.arena; QA.place(A.x1 - 70, (A.y0 + A.y1) / 2, 0.3); w.setDir(1, 0.3); QA.advance(0.05); QA.clearFx(); });
-  await burst(b, p, 'burst_bounce', { title: 'Edge bounce (right reef wall)', dt: 0.06, frames: 8,
-    region: `(()=>{const w=VL.debug.world,A=w.arena; return [A.x1-260, (A.y0+A.y1)/2-140, 300, 260];})()` });
+  const near = (w, h) => `(()=>{const s=VL.debug.world.hero; return [s.x-${w / 2}, s.y-${h / 2 + 20}, ${w}, ${h}];})()`;
+  // medium parade for context
+  await p.evaluate(() => { VL.debug.setBot(true, 1); QA.longSong(); QA.advance(10); VL.debug.setBot(false); VL.debug.world.notes.length = 0; QA.clearFx(); const A = VL.debug.world.arena; QA.place((A.x0 + A.x1) / 2 - 100, (A.y0 + A.y1) / 2, 0); VL.debug.world.setDir(1, 0); QA.advance(0.4); VL.debug.world.hero.flip = 1; });
+  // pickup
+  await burst(b, p, 'burst_pickup', { title: 'Matching star pickup (ring, sparks, +points, joins parade)', dt: 0.06, frames: 8, region: near(300, 220),
+    setup: `(()=>{const w=VL.debug.world,s=w.hero; w.notes.length=0; QA.note(s.x+Math.cos(s.heading)*40, s.y+Math.sin(s.heading)*40, w.color);})()` });
+  // wrong colour boop
+  await p.evaluate(() => QA.advance(0.5));
+  await burst(b, p, 'burst_boop', { title: 'Wrong-colour star: Boop! (skids away, Kiko wobbles)', dt: 0.06, frames: 12, region: near(360, 260),
+    setup: `(()=>{const w=VL.debug.world,s=w.hero; w.notes.length=0; QA.note(s.x+Math.cos(s.heading)*36, s.y+Math.sin(s.heading)*36, (w.color+1)%4);})()` });
+  // colour change: smoke from Old Puff + flower pop (whole screen, since the volcano is on the top shore)
+  await p.evaluate(() => { QA.advance(0.6); QA.clearFx(); });
+  await burst(b, p, 'burst_color', { title: 'Colour change: Old Puff smoke + flower pop + call-out (whole screen)', dt: 0.12, frames: 8,
+    region: `(()=>{const L=QA.L(); return [0,0,L.VW,L.VH];})()`,
+    setup: `(()=>{const w=VL.debug.world,s=w.hero; w.notes.length=0; w.colorLeft=1; QA.note(s.x+Math.cos(s.heading)*40, s.y+Math.sin(s.heading)*40, w.color);})()` });
+  await p.evaluate(() => { QA.clearFx(); });
+  // close-up of the flower pop
+  await burst(b, p, 'burst_flower', { title: 'Flower pop close-up (colour change)', dt: 0.05, frames: 8, region: near(160, 130),
+    setup: `(()=>{const w=VL.debug.world,s=w.hero; w.notes.length=0; w.colorLeft=1; QA.note(s.x+Math.cos(s.heading)*30, s.y+Math.sin(s.heading)*30, w.color);})()` });
+  // smoke close-up
+  const volc = await p.evaluate(() => VL.Game.renderer._volc);
+  console.log('   volcano', JSON.stringify(volc));
+  if (volc) {
+    await burst(b, p, 'burst_smoke', { title: 'Old Puff smoke close-up', dt: 0.12, frames: 8, region: [volc.x - 140, volc.y - 120, 280, 220],
+      setup: `(()=>{QA.clearFx(); VL.Game.renderer.smoke((VL.debug.world.color+1)%4);})()` });
+  }
+  // dive
+  await p.evaluate(() => { const w = VL.debug.world, A = w.arena; QA.advance(1.5); QA.clearFx(); w.hero.flip = 1; QA.place((A.x0 + A.x1) / 2 - 100, (A.y0 + A.y1) / 2, 0); w.setDir(1, 0); w.notes.length = 0; QA.advance(0.1); });
+  await burst(b, p, 'burst_dive', { title: 'Dive under the water and back up', dt: 0.06, frames: 14, region: near(220, 170), cols: 7,
+    setup: `(()=>{const w=VL.debug.world; w.hero.flip=1; w.action();})()` });
+  // dive under own parade
+  await p.evaluate(() => { const w = VL.debug.world; QA.advance(3.5); });
   // bonk
-  await p.evaluate(() => { const w = VL.debug.world; if (w.trail.length < 10) { VL.debug.setBot(true, 1); QA.longSong(); QA.advance(14); VL.debug.setBot(false); QA.noGold(); } w.setDir(-1, 0); QA.advance(1.2); QA.clearFx(); });
-  await burst(b, p, 'burst_bonk', { title: 'Bonk (parade cut, stars scatter, Boing!, bubbles, shake, red flash)', dt: 0.06, frames: 8,
-    region: `(()=>{const s=VL.debug.world.hero; return [s.x-220, s.y-200, 440, 340];})()`,
+  await p.evaluate(() => { const w = VL.debug.world; if (w.trail.length < 10) { VL.debug.setBot(true, 1); QA.longSong(); QA.advance(14); VL.debug.setBot(false); } w.notes.length = 0; QA.advance(0.3); QA.clearFx(); });
+  await burst(b, p, 'burst_bonk', { title: 'Bonk: Boing!, parade breaks, loose stars drift (and blink)', dt: 0.12, frames: 12,
+    region: near(520, 380),
     setup: `(()=>{const w=VL.debug.world; const n=w.trail.length; if (n > w.cfg.safeNeck + 1) w._bonk(Math.max(w.cfg.safeNeck, Math.floor(n/2)));})()` });
-  await p.evaluate(() => QA.advance(2));
-  // golden star scooting away from Dottie, then burrowing
-  await p.evaluate(() => { const w = VL.debug.world, A = w.arena; QA.place((A.x0 + A.x1) / 2 - 150, (A.y0 + A.y1) / 2, Math.PI); w.hero.facing = -1; w.setDir(-1, 0); w.hero.invuln = 0; QA.clearFx(); QA.gold((A.x0 + A.x1) / 2 + 20, (A.y0 + A.y1) / 2, 'flee', 3); });
-  await burst(b, p, 'burst_gold_flee', { title: 'Golden star scoots away (glow, sparkles, wobble)', dt: 0.12, frames: 8,
-    region: `(()=>{const w=VL.debug.world,A=w.arena; return [(A.x0+A.x1)/2-260, (A.y0+A.y1)/2-170, 520, 340];})()` });
-  const gReg = await p.evaluate(() => { const w = VL.debug.world, g = (w.goldStar && w.goldStar()) || w.notes.find(n => n.gold) || w.hero; if (g.life != null) g.life = 1.0; QA.clearFx(); return [g.x - 150, g.y - 120, 300, 220]; });
-  await burst(b, p, 'burst_gold_hide', { title: 'Golden star blinks, then burrows into the sand', dt: 0.12, frames: 12, region: gReg });
+  await p.evaluate(() => QA.advance(1.6)); await raf(p);
+  await shot(p, 'loose_late_desk', { clip: await clipL(p, ...(await p.evaluate(() => { const s = VL.debug.world.hero; return [s.x - 300, s.y - 220, 600, 440]; }))) });
+  // windsock in gusts (windy level)
+  await freeze(p, 2);
+  const socks = await p.evaluate(() => VL.Game.renderer._socks);
+  console.log('   socks', JSON.stringify(socks));
+  const imgs = [];
+  await p.evaluate(() => { VL.debug.setBot(true, 1); QA.keepAlive(); });
+  for (let i = 0; i < 12; i++) {
+    await p.evaluate(() => QA.advance(1.2)); await raf(p);
+    const wd = await p.evaluate(() => VL.debug.world.wind);
+    const so = socks[0] || { x: 100, y: 300, s: 84 };
+    imgs.push({ label: `t+${(i * 1.2).toFixed(1)}s wind ${wd.x.toFixed(0)},${wd.y.toFixed(0)} s=${wd.strength.toFixed(0)}`, img: (await p.screenshot({ clip: await clipL(p, so.x - 80, so.y - 110, 200, 140) })).toString('base64') });
+  }
+  await sheet(b, 'burst_windsock', 'Windsock following the gusts (1.2 s apart)', imgs, 0, 6);
+  await raf(p); await shot(p, 'windy_full_desk');
   await ctx.close();
 }
 
 async function lineup(b) {
-  const { ctx, p } = await open(b, '960', '&autostart=1');
-  await p.evaluate(() => {
-    const s = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter><filter id="trit"><feColorMatrix type="matrix" values="1.256 -0.077 -0.179 0 0  -0.078 0.931 0.148 0 0  0.005 0.691 0.304 0 0  0 0 0 1 0"/></filter></svg>';
-    document.body.insertAdjacentHTML('beforeend', s);
-  });
-  const rows = [];
+  const FILT = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter></svg>';
+  const { ctx, p } = await open(b, 'desk', '&autostart=1');
+  await p.evaluate(s => document.body.insertAdjacentHTML('beforeend', s), FILT);
+  const rows = [], full = [];
   for (let lv = 0; lv < 4; lv++) {
     await freeze(p, lv);
     await p.evaluate(() => {
       const w = VL.debug.world, A = w.arena, cy = (A.y0 + A.y1) / 2;
-      w.notes.length = 0; w.trail.length = 0;
+      w.notes.length = 0; w.trail.length = 0; VL.debug.setColor(1);
       const x0 = (A.x0 + A.x1) / 2 - 250;
-      for (let k = 0; k < 4; k++) QA.note(x0 + k * 60, cy, k, false);
-      QA.note(x0 + 240, cy, 0, true);
-      QA.place(x0 + 330, cy + 10, 0);
-      QA.place(x0 + 450, cy + 10, Math.PI); w.hero.facing = -1;
+      for (let k = 0; k < 4; k++) QA.note(x0 + k * 60, cy, k);
+      for (let k = 0; k < 4; k++) w.trail.push({ x: x0 + 300 + k * 30 + 120, y: cy + 50, kind: k, gold: false, z: 0, phase: 0, pop: 0, worth: 1, _px: x0 + 420 + k * 30, _py: cy + 50 });
+      QA.place(x0 + 300, cy + 10, 0);
       QA.advance(1 / 60);
     });
-    for (const f of ['none', 'grayscale(1)', 'url(#deut)', 'url(#prot)', 'url(#trit)']) {
+    for (const f of ['none', 'grayscale(1)', 'url(#deut)', 'url(#prot)']) {
       await p.evaluate(f => { document.getElementById('game').style.filter = f; }, f); await raf(p);
-      const reg = await p.evaluate(() => { const A = VL.debug.world.arena; return [(A.x0 + A.x1) / 2 - 290, (A.y0 + A.y1) / 2 - 90, 580, 150]; });
-      rows.push({ label: `biome ${lv} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, ...reg) })).toString('base64') });
+      const reg = await p.evaluate(() => { const A = VL.debug.world.arena; return [(A.x0 + A.x1) / 2 - 290, (A.y0 + A.y1) / 2 - 70, 640, 150]; });
+      rows.push({ label: `level ${lv} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, ...reg) })).toString('base64') });
+      if (lv === 0 || lv === 3) full.push({ label: `level ${lv} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, 0, 0, 1280, 720) })).toString('base64') });
     }
     await p.evaluate(() => { document.getElementById('game').style.filter = ''; });
-    // HUD crop with some state
-    await p.evaluate(() => { const w = VL.debug.world; w.hearts = 2; w.song = 6; w.score = 4820; w.hero.flip = 0.55; QA.advance(1 / 60); });
+    await p.evaluate(() => { const w = VL.debug.world; w.hearts = 2; w.song = 6; w.score = 4820; w.colorLeft = 2; w.hero.flip = 0.55; QA.advance(1 / 60); });
     await raf(p);
-    await shot(p, `hud_biome${lv}_960`, { clip: await clipL(p, 0, 0, (await p.evaluate(() => QA.L())).VW, 110) });
+    await shot(p, `hud_level${lv}_desk`, { clip: await clipL(p, 0, 0, 1280, 110) });
   }
-  await sheet(b, 'lineup_colorblind', 'Sea stars (pink, blue, mint, lavender, gold) · Dottie facing right / left, per season & filter', rows, 0, 2);
+  await sheet(b, 'lineup_colorblind', 'Stars pink/yellow/purple/green (yellow = current), parade, Kiko · per level & filter', rows, 0, 2);
+  await sheet(b, 'colorblind_full', 'Gameplay frames under colour-blind filters', full, 0, 2);
+  // HUD badge per colour under filters
+  const badge = [];
+  await freeze(p, 0);
+  for (let k = 0; k < 4; k++) {
+    await p.evaluate(k => { VL.debug.setColor(k); VL.debug.world.colorLeft = 2; QA.advance(1 / 60); }, k);
+    for (const f of ['none', 'grayscale(1)', 'url(#deut)', 'url(#prot)']) {
+      await p.evaluate(f => { document.getElementById('game').style.filter = f; }, f); await raf(p);
+      badge.push({ label: `colour ${k} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, 0, 0, 420, 100) })).toString('base64') });
+    }
+  }
+  await p.evaluate(() => { document.getElementById('game').style.filter = ''; });
+  await sheet(b, 'badge_colorblind', 'HUD colour badge per colour and filter', badge, 0, 4);
   await ctx.close();
-  // phone HUD crops
-  for (const vp of ['iphoneP', 'iphoneL']) {
+  for (const vp of ['iphoneP', 'iphoneL', 'ipad']) {
     const { ctx, p } = await open(b, vp, '&autostart=1');
-    for (let lv = 0; lv < 4; lv += 3) {
+    for (const lv of [0, 3]) {
       await freeze(p, lv);
-      await p.evaluate(() => { const w = VL.debug.world; w.hearts = 2; w.song = 6; w.score = 14820; QA.advance(1 / 60); });
+      await p.evaluate(() => { const w = VL.debug.world; w.hearts = 2; w.song = 6; w.score = 14820; w.colorLeft = 2; QA.advance(1 / 60); });
       await raf(p);
       const L = await p.evaluate(() => QA.L());
-      await shot(p, `hud_biome${lv}_${vp}`, { clip: await clipL(p, 0, 0, L.VW, 130) });
+      await shot(p, `hud_level${lv}_${vp}`, { clip: await clipL(p, 0, 0, L.VW, 150) });
     }
     await ctx.close();
   }
@@ -271,45 +289,21 @@ async function makeFixtures(p) {
     const out = {};
     const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
     let s = 12345; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    { // photo-like park landscape (opaque JPEG): background
-      const [c, g] = mk(1600, 1000);
+    { const [c, g] = mk(1600, 1000);
       let gr = g.createLinearGradient(0, 0, 0, 500); gr.addColorStop(0, '#5f9fe0'); gr.addColorStop(1, '#e8f2ff'); g.fillStyle = gr; g.fillRect(0, 0, 1600, 1000);
-      for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(rnd() * 1600, 80 + rnd() * 300, 80 + rnd() * 160, 30 + rnd() * 40, 0, 0, 7); g.fill(); }
       gr = g.createLinearGradient(0, 480, 0, 1000); gr.addColorStop(0, '#7fbf4a'); gr.addColorStop(1, '#2f5a1c'); g.fillStyle = gr; g.fillRect(0, 480, 1600, 520);
-      for (let i = 0; i < 30; i++) { g.fillStyle = ['#ff7fb0', '#ffd23f', '#ffffff', '#5ec2ff'][i % 4]; g.beginPath(); g.arc(rnd() * 1600, 520 + rnd() * 460, 6 + rnd() * 10, 0, 7); g.fill(); }  // flowers in note colours (camouflage)
-      g.fillStyle = '#8a5a2a'; g.fillRect(1100, 300, 40, 260); g.fillStyle = '#3d7a2a'; g.beginPath(); g.arc(1120, 280, 130, 0, 7); g.fill();
-      const id = g.getImageData(0, 0, 1600, 1000), d = id.data;
-      for (let i = 0; i < d.length; i += 4) { const n = (rnd() - .5) * 30; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-      g.putImageData(id, 0, 0);
-      out.photo_bg = c.toDataURL('image/jpeg', 0.85);
-    }
-    { // opaque photo portrait of a pet (JPEG)
-      const [c, g] = mk(600, 800);
+      for (let i = 0; i < 30; i++) { g.fillStyle = ['#ff6f9a', '#ffd23f', '#b48cff', '#8fe05a'][i % 4]; g.beginPath(); g.arc(rnd() * 1600, 520 + rnd() * 460, 6 + rnd() * 10, 0, 7); g.fill(); }
+      out.photo_bg = c.toDataURL('image/jpeg', 0.85); }
+    { const [c, g] = mk(600, 800);
       g.fillStyle = '#7a8c5a'; g.fillRect(0, 0, 600, 800);
       g.fillStyle = '#c98a4a'; g.beginPath(); g.ellipse(300, 420, 210, 240, 0, 0, 7); g.fill();
-      g.fillStyle = '#9a6030'; g.beginPath(); g.ellipse(140, 230, 70, 120, -0.4, 0, 7); g.ellipse(460, 230, 70, 120, 0.4, 0, 7); g.fill();
       g.fillStyle = '#222'; g.beginPath(); g.arc(230, 380, 26, 0, 7); g.arc(370, 380, 26, 0, 7); g.fill();
-      g.fillStyle = '#3a2416'; g.beginPath(); g.ellipse(300, 480, 40, 28, 0, 0, 7); g.fill();
-      out.photo_pet = c.toDataURL('image/jpeg', 0.88);
-    }
-    { // transparent PNG drawing (hero)
-      const [c, g] = mk(512, 512);
-      g.lineWidth = 10; g.strokeStyle = '#2a2a6a'; g.fillStyle = '#ff7ab6';
-      g.beginPath(); g.arc(256, 280, 170, 0, 7); g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(120, 170); g.lineTo(150, 40); g.lineTo(220, 120); g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(392, 170); g.lineTo(362, 40); g.lineTo(292, 120); g.fill(); g.stroke();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(200, 260, 34, 0, 7); g.arc(312, 260, 34, 0, 7); g.fill();
-      g.fillStyle = '#111'; g.beginPath(); g.arc(205, 265, 15, 0, 7); g.arc(317, 265, 15, 0, 7); g.fill();
-      g.strokeStyle = '#2a2a6a'; g.beginPath(); g.arc(256, 330, 50, 0.2, Math.PI - 0.2); g.stroke();
-      out.draw_png = c.toDataURL('image/png');
-    }
-    { // transparent PNG star (sea star slot) — low-contrast green on purpose
-      const [c, g] = mk(300, 300);
+      out.photo_pet = c.toDataURL('image/jpeg', 0.88); }
+    { const [c, g] = mk(300, 300);
       g.fillStyle = '#6aa04a'; g.strokeStyle = '#3a5a2a'; g.lineWidth = 10; g.beginPath();
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 60 : 140; g.lineTo(150 + Math.cos(a) * r, 150 + Math.sin(a) * r); }
       g.closePath(); g.fill(); g.stroke();
-      out.star_png = c.toDataURL('image/png');
-    }
+      out.star_png = c.toDataURL('image/png'); }
     return out;
   });
   const files = {};
@@ -321,44 +315,33 @@ async function makeFixtures(p) {
 }
 
 async function custom(b) {
-  for (const vp of ['960', 'iphoneP']) {
-    for (const pass of ['A', 'B']) {
-      const { ctx, p } = await open(b, vp);
-      const F = await makeFixtures(p);
-      const sets = pass === 'A'
-        ? [['hero', F.draw_png], ['note', F.photo_pet], ['bg_spring', F.photo_bg], ['bg_summer', F.photo_pet]]
-        : [['hero', F.photo_pet], ['note', F.star_png]];
-      await p.evaluate(() => VL.UI.open('scrCustom', 'scrTitle')); await sleep(500);
-      for (const [slot, file] of sets) {
-        await p.evaluate(s => { VL.UI._pickSlot = s; }, slot);
-        await p.setInputFiles('#filePick', file);
-        await p.waitForFunction(() => /saved|Could not|use/i.test(document.getElementById('toast').textContent) && !/Saving/.test(document.getElementById('toast').textContent), null, { timeout: 10000 }).catch(() => console.log('   no toast for ' + slot));
-        console.log('   ' + slot + ': ' + await p.evaluate(() => document.getElementById('toast').textContent));
-      }
-      if (pass === 'B') { // round shape for hero
-        await p.evaluate(() => { VL.Assets.setShape && VL.Assets.setShape('note', 'circle'); VL.UI.renderSlots(); }); await sleep(400);
-      }
-      await sleep(600); await shot(p, `custom_screen_${pass}_${vp}`);
-      await p.evaluate(() => VL.UI.back()); await sleep(1500); await shot(p, `custom_title_${pass}_${vp}`);
-      await p.evaluate(() => VL.debug.startGame()); await sleep(300);
-      await p.evaluate(() => { VL.debug.setBot(true, 1); QA.keepAlive(); VL.debug.setSpeed(3); });
-      await sleep(9000);
-      await p.evaluate(() => { VL.debug.goldNow(); }); await sleep(1500);
-      await p.evaluate(() => VL.debug.setSpeed(0)); await raf(p);
-      await shot(p, `custom_play_${pass}_${vp}`);
-      if (pass === 'A') {
-        await p.evaluate(() => { VL.debug.setSpeed(1); VL.debug.gotoLevel(1); }); await sleep(1100);
-        await shot(p, `custom_play_summer_${pass}_${vp}`);
-      }
-      await ctx.close();
+  for (const vp of ['desk', 'iphoneP']) {
+    const { ctx, p } = await open(b, vp);
+    const F = await makeFixtures(p);
+    await p.evaluate(() => VL.UI.open('scrCustom', 'scrTitle')); await sleep(500);
+    for (const [slot, file] of [['hero', F.photo_pet], ['note', F.star_png], ['bg_sunny', F.photo_bg]]) {
+      await p.evaluate(s => { VL.UI._pickSlot = s; }, slot);
+      await p.setInputFiles('#filePick', file);
+      await p.waitForFunction(() => /saved|Could not|use/i.test(document.getElementById('toast').textContent) && !/Saving/.test(document.getElementById('toast').textContent), null, { timeout: 10000 }).catch(() => console.log('   no toast for ' + slot));
+      console.log('   ' + slot + ': ' + await p.evaluate(() => document.getElementById('toast').textContent));
     }
+    await sleep(600); await shot(p, `custom_screen_${vp}`);
+    await p.evaluate(() => VL.UI.back()); await sleep(1200); await shot(p, `custom_title_${vp}`);
+    await p.evaluate(() => VL.debug.startGame()); await sleep(300);
+    await p.evaluate(() => { VL.debug.setBot(true, 1); QA.keepAlive(); VL.debug.setSpeed(3); });
+    await sleep(8000);
+    await p.evaluate(() => VL.debug.setSpeed(0)); await raf(p);
+    await shot(p, `custom_play_${vp}`);
+    await p.evaluate(() => { VL.debug.setSpeed(1); VL.debug.gotoLevel(1); }); await sleep(2500);
+    await shot(p, `custom_play_rain_${vp}`);
+    await ctx.close();
   }
 }
 
 (async () => {
   const want = process.argv.slice(2);
   const run = n => !want.length || want.includes(n);
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--allow-file-access-from-files'] });
   try {
     if (run('screens')) await screens(b);
     if (run('play')) await play(b);
