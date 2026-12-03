@@ -1,0 +1,1955 @@
+{
+ "args": {
+  "n": 100,
+  "min": 10,
+  "js": "/tmp/claude-0/-home-claude-claude-learning/c5b4f391-acf7-5239-b13e-5fea9b22bec8/scratchpad/js-t15",
+  "set": null,
+  "models": "core"
+ },
+ "cells": {
+  "bot 1.00|easy": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    3345,
+    3625,
+    3870
+   ],
+   "floors": 12.9,
+   "firstCatch": [
+    5.8,
+    6.9,
+    8.2
+   ],
+   "floorS": [
+    33.4,
+    43.7,
+    57.1
+   ],
+   "floorL1": [
+    37.7,
+    48,
+    65
+   ],
+   "floorInBand": 0.445,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.001,
+   "escapesPerFloor": 0,
+   "shellsPerMin": 10.7,
+   "goldPerMin": 1.126,
+   "goldCaught": 0.81,
+   "goldPerGame": 9.1,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 17.7,
+   "firstInky": [
+    19.2,
+    24.3,
+    32.2
+   ],
+   "inkyShare": 0.438,
+   "inkyShareL1": 0.3,
+   "leaveByTime": 1,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    11.5,
+    17.3,
+    26.4
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.355,
+   "puffCoveredByInky": 0.442,
+   "savesPerGame": 0.5,
+   "snapsPerGame": 0,
+   "bonusShare": 0.16,
+   "shellsWithInky": 0.543,
+   "maxCombo": [
+    10,
+    11,
+    12
+   ]
+  },
+  "bot 1.00|normal": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    3700,
+    3920,
+    4170
+   ],
+   "floors": 13.4,
+   "firstCatch": [
+    4.8,
+    5.8,
+    7.3
+   ],
+   "floorS": [
+    33,
+    42.4,
+    54.6
+   ],
+   "floorL1": [
+    36.1,
+    44.6,
+    59.5
+   ],
+   "floorInBand": 0.388,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.003,
+   "escapesPerFloor": 0,
+   "shellsPerMin": 11.1,
+   "goldPerMin": 1.247,
+   "goldCaught": 0.761,
+   "goldPerGame": 9.5,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 19.3,
+   "firstInky": [
+    13.9,
+    18.9,
+    24.8
+   ],
+   "inkyShare": 0.476,
+   "inkyShareL1": 0.339,
+   "leaveByTime": 1,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    9.2,
+    15,
+    23.6
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.438,
+   "puffCoveredByInky": 0.458,
+   "savesPerGame": 2.3,
+   "snapsPerGame": 0.1,
+   "bonusShare": 0.168,
+   "shellsWithInky": 0.595,
+   "maxCombo": [
+    12,
+    13,
+    14
+   ]
+  },
+  "bot 1.00|hard": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    3790,
+    4125,
+    4375
+   ],
+   "floors": 10.9,
+   "firstCatch": [
+    4,
+    4.9,
+    6.2
+   ],
+   "floorS": [
+    41.1,
+    51.5,
+    64.8
+   ],
+   "floorL1": [
+    42,
+    50.6,
+    62.5
+   ],
+   "floorInBand": 0.778,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.018,
+   "escapesPerFloor": 0,
+   "shellsPerMin": 11.4,
+   "goldPerMin": 1.371,
+   "goldCaught": 0.731,
+   "goldPerGame": 10,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 20.1,
+   "firstInky": [
+    10.4,
+    15.7,
+    20.3
+   ],
+   "inkyShare": 0.498,
+   "inkyShareL1": 0.396,
+   "leaveByTime": 1,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    7.9,
+    13.4,
+    23.6
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.461,
+   "puffCoveredByInky": 0.466,
+   "savesPerGame": 4,
+   "snapsPerGame": 0.2,
+   "bonusShare": 0.176,
+   "shellsWithInky": 0.634,
+   "maxCombo": [
+    13,
+    14,
+    16
+   ]
+  },
+  "bot 0.75|easy": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    3205,
+    3420,
+    3685
+   ],
+   "floors": 12.3,
+   "firstCatch": [
+    5.8,
+    7.1,
+    8.4
+   ],
+   "floorS": [
+    35.5,
+    46.2,
+    59.2
+   ],
+   "floorL1": [
+    37.5,
+    48.9,
+    64.2
+   ],
+   "floorInBand": 0.545,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.001,
+   "escapesPerFloor": 0,
+   "shellsPerMin": 10.2,
+   "goldPerMin": 1.19,
+   "goldCaught": 0.824,
+   "goldPerGame": 9.8,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 18.2,
+   "firstInky": [
+    18.3,
+    23.6,
+    30.1
+   ],
+   "inkyShare": 0.452,
+   "inkyShareL1": 0.313,
+   "leaveByTime": 1,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    10.5,
+    16.5,
+    25.1
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.349,
+   "puffCoveredByInky": 0.452,
+   "savesPerGame": 0.6,
+   "snapsPerGame": 0,
+   "bonusShare": 0.165,
+   "shellsWithInky": 0.554,
+   "maxCombo": [
+    11,
+    11,
+    13
+   ]
+  },
+  "bot 0.75|normal": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    3250,
+    3430,
+    3650
+   ],
+   "floors": 12.7,
+   "firstCatch": [
+    4.8,
+    6,
+    7.7
+   ],
+   "floorS": [
+    35.2,
+    45,
+    56.3
+   ],
+   "floorL1": [
+    37.5,
+    46.1,
+    56.6
+   ],
+   "floorInBand": 0.503,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.006,
+   "escapesPerFloor": 0.005,
+   "shellsPerMin": 10.5,
+   "goldPerMin": 1.298,
+   "goldCaught": 0.72,
+   "goldPerGame": 9.3,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 20.3,
+   "firstInky": [
+    13.3,
+    18.2,
+    24.1
+   ],
+   "inkyShare": 0.499,
+   "inkyShareL1": 0.361,
+   "leaveByTime": 0.99,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    8.1,
+    13,
+    22.1
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.412,
+   "puffCoveredByInky": 0.489,
+   "savesPerGame": 2.1,
+   "snapsPerGame": 0.1,
+   "bonusShare": 0.187,
+   "shellsWithInky": 0.609,
+   "maxCombo": [
+    13,
+    14,
+    15
+   ]
+  },
+  "bot 0.75|hard": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    2840,
+    3075,
+    3280
+   ],
+   "floors": 9.5,
+   "firstCatch": [
+    4.4,
+    5.3,
+    7.7
+   ],
+   "floorS": [
+    46.4,
+    59.1,
+    76.8
+   ],
+   "floorL1": [
+    44.7,
+    54.4,
+    69.3
+   ],
+   "floorInBand": 0.903,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.034,
+   "escapesPerFloor": 0.246,
+   "shellsPerMin": 9.9,
+   "goldPerMin": 1.374,
+   "goldCaught": 0.657,
+   "goldPerGame": 9,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 19.7,
+   "firstInky": [
+    8.6,
+    14,
+    20.8
+   ],
+   "inkyShare": 0.436,
+   "inkyShareL1": 0.46,
+   "leaveByTime": 0.802,
+   "visitLen": [
+    6.5,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    6.9,
+    13.9,
+    30.3
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.502,
+   "puffCoveredByInky": 0.421,
+   "savesPerGame": 3,
+   "snapsPerGame": 0.4,
+   "bonusShare": 0.182,
+   "shellsWithInky": 0.567,
+   "maxCombo": [
+    14,
+    15,
+    17
+   ]
+  },
+  "bot 0.50|easy": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    2540,
+    2740,
+    2970
+   ],
+   "floors": 10.8,
+   "firstCatch": [
+    6.3,
+    7.5,
+    9.9
+   ],
+   "floorS": [
+    39.5,
+    52.3,
+    66.3
+   ],
+   "floorL1": [
+    41.4,
+    54.3,
+    69.7
+   ],
+   "floorInBand": 0.758,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.002,
+   "escapesPerFloor": 0.064,
+   "shellsPerMin": 9,
+   "goldPerMin": 1.131,
+   "goldCaught": 0.744,
+   "goldPerGame": 8.4,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 16.8,
+   "firstInky": [
+    16.9,
+    22.4,
+    34.8
+   ],
+   "inkyShare": 0.403,
+   "inkyShareL1": 0.318,
+   "leaveByTime": 0.928,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    10.5,
+    17.7,
+    34.1
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.37,
+   "puffCoveredByInky": 0.421,
+   "savesPerGame": 0.6,
+   "snapsPerGame": 0,
+   "bonusShare": 0.166,
+   "shellsWithInky": 0.504,
+   "maxCombo": [
+    11,
+    12,
+    13
+   ]
+  },
+  "bot 0.50|normal": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    1840,
+    2050,
+    2250
+   ],
+   "floors": 8.8,
+   "firstCatch": [
+    5.1,
+    6.9,
+    9.6
+   ],
+   "floorS": [
+    43.6,
+    61.1,
+    90.4
+   ],
+   "floorL1": [
+    40.5,
+    52.9,
+    63.3
+   ],
+   "floorInBand": 0.778,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.049,
+   "escapesPerFloor": 1.397,
+   "shellsPerMin": 7.3,
+   "goldPerMin": 1.272,
+   "goldCaught": 0.506,
+   "goldPerGame": 6.4,
+   "inkyGames": 1,
+   "inkyGamesL1": 0.95,
+   "visitsPer10": 12.1,
+   "firstInky": [
+    13.9,
+    21.1,
+    42.1
+   ],
+   "inkyShare": 0.22,
+   "inkyShareL1": 0.297,
+   "leaveByTime": 0.481,
+   "visitLen": [
+    2.5,
+    14.1,
+    15
+   ],
+   "gapAfterVisit": [
+    10.9,
+    27,
+    74.8
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.638,
+   "puffCoveredByInky": 0.237,
+   "savesPerGame": 0.8,
+   "snapsPerGame": 0.5,
+   "bonusShare": 0.121,
+   "shellsWithInky": 0.337,
+   "maxCombo": [
+    11,
+    12,
+    13
+   ]
+  },
+  "bot 0.50|hard": {
+   "n": 100,
+   "gameOver": 0.13,
+   "survivedMin": [
+    8.7,
+    10,
+    10
+   ],
+   "score": [
+    880,
+    1080,
+    1300
+   ],
+   "floors": 3.7,
+   "firstCatch": [
+    4.4,
+    8,
+    18.7
+   ],
+   "floorS": [
+    75.2,
+    115.1,
+    199.2
+   ],
+   "floorL1": [
+    63.6,
+    85.5,
+    116.5
+   ],
+   "floorInBand": 0.262,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.405,
+   "escapesPerFloor": 9.39,
+   "shellsPerMin": 4.4,
+   "goldPerMin": 1.26,
+   "goldCaught": 0.253,
+   "goldPerGame": 3.1,
+   "inkyGames": 1,
+   "inkyGamesL1": 0.77,
+   "visitsPer10": 5,
+   "firstInky": [
+    16.1,
+    39.8,
+    136.7
+   ],
+   "inkyShare": 0.053,
+   "inkyShareL1": 0.092,
+   "leaveByTime": 0.126,
+   "visitLen": [
+    1,
+    5.3,
+    15
+   ],
+   "gapAfterVisit": [
+    12.9,
+    61.5,
+    226.1
+   ],
+   "longestRunP50": 14.5,
+   "longestRunP90": 15,
+   "puffExposed": 0.868,
+   "puffCoveredByInky": 0.058,
+   "savesPerGame": 0.3,
+   "snapsPerGame": 1.9,
+   "bonusShare": 0.054,
+   "shellsWithInky": 0.136,
+   "maxCombo": [
+    7,
+    9,
+    12
+   ]
+  },
+  "bot 0.30|easy": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    1790,
+    1995,
+    2205
+   ],
+   "floors": 8.5,
+   "firstCatch": [
+    6.2,
+    7.8,
+    11.6
+   ],
+   "floorS": [
+    46.1,
+    63.9,
+    88.1
+   ],
+   "floorL1": [
+    46.2,
+    59.7,
+    80.4
+   ],
+   "floorInBand": 0.832,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.008,
+   "escapesPerFloor": 0.905,
+   "shellsPerMin": 7.2,
+   "goldPerMin": 1.085,
+   "goldCaught": 0.595,
+   "goldPerGame": 6.5,
+   "inkyGames": 1,
+   "inkyGamesL1": 0.95,
+   "visitsPer10": 10.7,
+   "firstInky": [
+    19,
+    26.3,
+    54.1
+   ],
+   "inkyShare": 0.213,
+   "inkyShareL1": 0.245,
+   "leaveByTime": 0.621,
+   "visitLen": [
+    3.5,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    12.9,
+    31.3,
+    85.6
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.488,
+   "puffCoveredByInky": 0.24,
+   "savesPerGame": 0.2,
+   "snapsPerGame": 0.1,
+   "bonusShare": 0.113,
+   "shellsWithInky": 0.315,
+   "maxCombo": [
+    10,
+    11,
+    12
+   ]
+  },
+  "bot 0.30|normal": {
+   "n": 100,
+   "gameOver": 0.02,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    920,
+    1125,
+    1320
+   ],
+   "floors": 5.3,
+   "firstCatch": [
+    5.3,
+    8.2,
+    19.2
+   ],
+   "floorS": [
+    59.9,
+    95.9,
+    157.4
+   ],
+   "floorL1": [
+    53.4,
+    70.4,
+    107.3
+   ],
+   "floorInBand": 0.425,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.19,
+   "escapesPerFloor": 5.837,
+   "shellsPerMin": 4.5,
+   "goldPerMin": 1.143,
+   "goldCaught": 0.286,
+   "goldPerGame": 3.3,
+   "inkyGames": 0.99,
+   "inkyGamesL1": 0.66,
+   "visitsPer10": 4.4,
+   "firstInky": [
+    15.9,
+    54.8,
+    234.7
+   ],
+   "inkyShare": 0.053,
+   "inkyShareL1": 0.091,
+   "leaveByTime": 0.184,
+   "visitLen": [
+    1.3,
+    6.4,
+    15
+   ],
+   "gapAfterVisit": [
+    18.5,
+    72,
+    261.7
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.822,
+   "puffCoveredByInky": 0.06,
+   "savesPerGame": 0.1,
+   "snapsPerGame": 1.2,
+   "bonusShare": 0.05,
+   "shellsWithInky": 0.122,
+   "maxCombo": [
+    6,
+    9,
+    11
+   ]
+  },
+  "bot 0.30|hard": {
+   "n": 100,
+   "gameOver": 0.25,
+   "survivedMin": [
+    6.9,
+    10,
+    10
+   ],
+   "score": [
+    410,
+    555,
+    715
+   ],
+   "floors": 2,
+   "firstCatch": [
+    4.9,
+    10.9,
+    33.2
+   ],
+   "floorS": [
+    111.5,
+    190.4,
+    300.1
+   ],
+   "floorL1": [
+    102.4,
+    150.3,
+    231.5
+   ],
+   "floorInBand": 0.025,
+   "l1Clear": 0.98,
+   "snapsPerFloor": 0.795,
+   "escapesPerFloor": 20.512,
+   "shellsPerMin": 2.6,
+   "goldPerMin": 1.299,
+   "goldCaught": 0.132,
+   "goldPerGame": 1.6,
+   "inkyGames": 0.7,
+   "inkyGamesL1": 0.42,
+   "visitsPer10": 1.4,
+   "firstInky": [
+    35.3,
+    220.4,
+    null
+   ],
+   "inkyShare": 0.01,
+   "inkyShareL1": 0.013,
+   "leaveByTime": 0.024,
+   "visitLen": [
+    0.9,
+    4,
+    8.6
+   ],
+   "gapAfterVisit": [
+    16.2,
+    124,
+    330.1
+   ],
+   "longestRunP50": 3.6,
+   "longestRunP90": 9,
+   "puffExposed": 0.927,
+   "puffCoveredByInky": 0.011,
+   "savesPerGame": 0.1,
+   "snapsPerGame": 2.4,
+   "bonusShare": 0.018,
+   "shellsWithInky": 0.041,
+   "maxCombo": [
+    4,
+    5,
+    8
+   ]
+  },
+  "kid 4|easy": {
+   "n": 100,
+   "gameOver": 0.11,
+   "survivedMin": [
+    8.5,
+    10,
+    10
+   ],
+   "score": [
+    1045,
+    1330,
+    1505
+   ],
+   "floors": 6.4,
+   "firstCatch": [
+    7.1,
+    10.1,
+    19.8
+   ],
+   "floorS": [
+    56.3,
+    78.9,
+    107.2
+   ],
+   "floorL1": [
+    56,
+    72.8,
+    86.5
+   ],
+   "floorInBand": 0.7,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.368,
+   "escapesPerFloor": 1.432,
+   "shellsPerMin": 5.7,
+   "goldPerMin": 1.014,
+   "goldCaught": 0.245,
+   "goldPerGame": 2.4,
+   "inkyGames": 1,
+   "inkyGamesL1": 0.85,
+   "visitsPer10": 6.7,
+   "firstInky": [
+    22.1,
+    45.5,
+    101.8
+   ],
+   "inkyShare": 0.114,
+   "inkyShareL1": 0.131,
+   "leaveByTime": 0.467,
+   "visitLen": [
+    0.3,
+    13.6,
+    15
+   ],
+   "gapAfterVisit": [
+    17.5,
+    51,
+    141.5
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.551,
+   "puffCoveredByInky": 0.132,
+   "savesPerGame": 0.3,
+   "snapsPerGame": 2.7,
+   "bonusShare": 0.083,
+   "shellsWithInky": 0.193,
+   "maxCombo": [
+    8,
+    9,
+    10
+   ]
+  },
+  "kid 4|normal": {
+   "n": 100,
+   "gameOver": 0.97,
+   "survivedMin": [
+    2.6,
+    5.3,
+    8.9
+   ],
+   "score": [
+    185,
+    395,
+    665
+   ],
+   "floors": 2,
+   "firstCatch": [
+    6.3,
+    12.2,
+    28.1
+   ],
+   "floorS": [
+    72.2,
+    110.6,
+    163
+   ],
+   "floorL1": [
+    67.5,
+    104.6,
+    134.4
+   ],
+   "floorInBand": 0.241,
+   "l1Clear": 0.94,
+   "snapsPerFloor": 1.454,
+   "escapesPerFloor": 5.197,
+   "shellsPerMin": 3.7,
+   "goldPerMin": 1.092,
+   "goldCaught": 0.129,
+   "goldPerGame": 0.8,
+   "inkyGames": 0.74,
+   "inkyGamesL1": 0.43,
+   "visitsPer10": 2.7,
+   "firstInky": [
+    26.6,
+    122.2,
+    null
+   ],
+   "inkyShare": 0.034,
+   "inkyShareL1": 0.032,
+   "leaveByTime": 0.214,
+   "visitLen": [
+    0.2,
+    7.1,
+    15
+   ],
+   "gapAfterVisit": [
+    29.9,
+    68.6,
+    197.2
+   ],
+   "longestRunP50": 6.6,
+   "longestRunP90": 15,
+   "puffExposed": 0.806,
+   "puffCoveredByInky": 0.041,
+   "savesPerGame": 0.1,
+   "snapsPerGame": 4.3,
+   "bonusShare": 0.04,
+   "shellsWithInky": 0.083,
+   "maxCombo": [
+    4,
+    6,
+    9
+   ]
+  },
+  "kid 4|hard": {
+   "n": 100,
+   "gameOver": 1,
+   "survivedMin": [
+    1.1,
+    1.9,
+    3.3
+   ],
+   "score": [
+    30,
+    80,
+    185
+   ],
+   "floors": 0.1,
+   "firstCatch": [
+    6.5,
+    20.9,
+    57.3
+   ],
+   "floorS": [
+    94.6,
+    146.7,
+    313.6
+   ],
+   "floorL1": [
+    94.6,
+    146.7,
+    313.6
+   ],
+   "floorInBand": 0,
+   "l1Clear": 0.08,
+   "snapsPerFloor": 2.852,
+   "escapesPerFloor": 8.259,
+   "shellsPerMin": 2.5,
+   "goldPerMin": 1.342,
+   "goldCaught": 0.082,
+   "goldPerGame": 0.2,
+   "inkyGames": 0.17,
+   "inkyGamesL1": 0.17,
+   "visitsPer10": 0.9,
+   "firstInky": [
+    86.3,
+    null,
+    null
+   ],
+   "inkyShare": 0.01,
+   "inkyShareL1": 0.009,
+   "leaveByTime": 0.263,
+   "visitLen": [
+    0.1,
+    5.8,
+    15
+   ],
+   "gapAfterVisit": [
+    57.2,
+    148.5,
+    148.5
+   ],
+   "longestRunP50": 0,
+   "longestRunP90": 3.4,
+   "puffExposed": 0.837,
+   "puffCoveredByInky": 0.015,
+   "savesPerGame": 0,
+   "snapsPerGame": 3.1,
+   "bonusShare": 0.018,
+   "shellsWithInky": 0.033,
+   "maxCombo": [
+    2,
+    3,
+    5
+   ]
+  },
+  "kid hesitant|easy": {
+   "n": 100,
+   "gameOver": 0.02,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    1320,
+    1520,
+    1695
+   ],
+   "floors": 7.4,
+   "firstCatch": [
+    7,
+    10.2,
+    17.4
+   ],
+   "floorS": [
+    53.2,
+    72.5,
+    98.1
+   ],
+   "floorL1": [
+    53.2,
+    63,
+    87.6
+   ],
+   "floorInBand": 0.784,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.298,
+   "escapesPerFloor": 1.042,
+   "shellsPerMin": 6.3,
+   "goldPerMin": 1.043,
+   "goldCaught": 0.298,
+   "goldPerGame": 3.1,
+   "inkyGames": 1,
+   "inkyGamesL1": 0.91,
+   "visitsPer10": 8.1,
+   "firstInky": [
+    22.1,
+    38.3,
+    77.8
+   ],
+   "inkyShare": 0.148,
+   "inkyShareL1": 0.16,
+   "leaveByTime": 0.513,
+   "visitLen": [
+    2.4,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    17.4,
+    41.8,
+    109.1
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.518,
+   "puffCoveredByInky": 0.178,
+   "savesPerGame": 0.3,
+   "snapsPerGame": 2.5,
+   "bonusShare": 0.098,
+   "shellsWithInky": 0.233,
+   "maxCombo": [
+    8,
+    10,
+    11
+   ]
+  },
+  "kid hesitant|normal": {
+   "n": 100,
+   "gameOver": 0.96,
+   "survivedMin": [
+    2.7,
+    5.9,
+    8.8
+   ],
+   "score": [
+    245,
+    535,
+    810
+   ],
+   "floors": 2.5,
+   "firstCatch": [
+    6,
+    10.9,
+    22.2
+   ],
+   "floorS": [
+    70,
+    102.5,
+    142.4
+   ],
+   "floorL1": [
+    67.3,
+    94.8,
+    119.8
+   ],
+   "floorInBand": 0.315,
+   "l1Clear": 0.95,
+   "snapsPerFloor": 1.267,
+   "escapesPerFloor": 4.698,
+   "shellsPerMin": 4.1,
+   "goldPerMin": 1.091,
+   "goldCaught": 0.144,
+   "goldPerGame": 0.9,
+   "inkyGames": 0.88,
+   "inkyGamesL1": 0.51,
+   "visitsPer10": 3.5,
+   "firstInky": [
+    28.9,
+    94.2,
+    null
+   ],
+   "inkyShare": 0.05,
+   "inkyShareL1": 0.054,
+   "leaveByTime": 0.299,
+   "visitLen": [
+    0.9,
+    8.5,
+    15
+   ],
+   "gapAfterVisit": [
+    18.9,
+    72.6,
+    179.9
+   ],
+   "longestRunP50": 12.6,
+   "longestRunP90": 15,
+   "puffExposed": 0.783,
+   "puffCoveredByInky": 0.066,
+   "savesPerGame": 0.2,
+   "snapsPerGame": 4.4,
+   "bonusShare": 0.051,
+   "shellsWithInky": 0.109,
+   "maxCombo": [
+    4,
+    7,
+    10
+   ]
+  },
+  "kid hesitant|hard": {
+   "n": 100,
+   "gameOver": 1,
+   "survivedMin": [
+    1.1,
+    2.4,
+    5.1
+   ],
+   "score": [
+    40,
+    120,
+    290
+   ],
+   "floors": 0.3,
+   "firstCatch": [
+    6.7,
+    15.3,
+    41.4
+   ],
+   "floorS": [
+    125.3,
+    167.5,
+    194.4
+   ],
+   "floorL1": [
+    125.3,
+    167.5,
+    194.4
+   ],
+   "floorInBand": 0.029,
+   "l1Clear": 0.33,
+   "snapsPerFloor": 2.425,
+   "escapesPerFloor": 8.507,
+   "shellsPerMin": 2.9,
+   "goldPerMin": 1.303,
+   "goldCaught": 0.055,
+   "goldPerGame": 0.2,
+   "inkyGames": 0.31,
+   "inkyGamesL1": 0.28,
+   "visitsPer10": 1.2,
+   "firstInky": [
+    49.9,
+    null,
+    null
+   ],
+   "inkyShare": 0.01,
+   "inkyShareL1": 0.012,
+   "leaveByTime": 0.121,
+   "visitLen": [
+    0.1,
+    4.1,
+    15
+   ],
+   "gapAfterVisit": [
+    41.4,
+    60.1,
+    60.1
+   ],
+   "longestRunP50": 0,
+   "longestRunP90": 6.4,
+   "puffExposed": 0.859,
+   "puffCoveredByInky": 0.014,
+   "savesPerGame": 0,
+   "snapsPerGame": 3.3,
+   "bonusShare": 0.017,
+   "shellsWithInky": 0.03,
+   "maxCombo": [
+    2,
+    4,
+    6
+   ]
+  },
+  "kid 5-6|easy": {
+   "n": 100,
+   "gameOver": 0.01,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    2320,
+    2570,
+    2805
+   ],
+   "floors": 11.6,
+   "firstCatch": [
+    6.5,
+    8,
+    11.3
+   ],
+   "floorS": [
+    38,
+    48.4,
+    61.6
+   ],
+   "floorL1": [
+    39.5,
+    47.7,
+    60.7
+   ],
+   "floorInBand": 0.645,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.171,
+   "escapesPerFloor": 0.203,
+   "shellsPerMin": 9.7,
+   "goldPerMin": 1.136,
+   "goldCaught": 0.41,
+   "goldPerGame": 4.6,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 15.4,
+   "firstInky": [
+    17.6,
+    22.4,
+    32.6
+   ],
+   "inkyShare": 0.327,
+   "inkyShareL1": 0.298,
+   "leaveByTime": 0.745,
+   "visitLen": [
+    4.2,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    11.3,
+    20.2,
+    44.1
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.402,
+   "puffCoveredByInky": 0.354,
+   "savesPerGame": 0.6,
+   "snapsPerGame": 2.2,
+   "bonusShare": 0.158,
+   "shellsWithInky": 0.416,
+   "maxCombo": [
+    11,
+    11,
+    12
+   ]
+  },
+  "kid 5-6|normal": {
+   "n": 100,
+   "gameOver": 0.97,
+   "survivedMin": [
+    3.2,
+    5.2,
+    9
+   ],
+   "score": [
+    515,
+    910,
+    1455
+   ],
+   "floors": 4.5,
+   "firstCatch": [
+    5.6,
+    7.8,
+    13
+   ],
+   "floorS": [
+    44.6,
+    60.1,
+    85.8
+   ],
+   "floorL1": [
+    43.9,
+    55.7,
+    69.1
+   ],
+   "floorInBand": 0.831,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.978,
+   "escapesPerFloor": 1.925,
+   "shellsPerMin": 7.1,
+   "goldPerMin": 1.177,
+   "goldCaught": 0.242,
+   "goldPerGame": 1.6,
+   "inkyGames": 1,
+   "inkyGamesL1": 0.9,
+   "visitsPer10": 9.9,
+   "firstInky": [
+    14.8,
+    24.5,
+    64.2
+   ],
+   "inkyShare": 0.152,
+   "inkyShareL1": 0.213,
+   "leaveByTime": 0.365,
+   "visitLen": [
+    1.2,
+    10,
+    15
+   ],
+   "gapAfterVisit": [
+    12.1,
+    31.4,
+    87.9
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.669,
+   "puffCoveredByInky": 0.173,
+   "savesPerGame": 0.6,
+   "snapsPerGame": 5.3,
+   "bonusShare": 0.103,
+   "shellsWithInky": 0.244,
+   "maxCombo": [
+    9,
+    11,
+    12
+   ]
+  },
+  "kid 5-6|hard": {
+   "n": 100,
+   "gameOver": 1,
+   "survivedMin": [
+    1.3,
+    2.7,
+    4.2
+   ],
+   "score": [
+    95,
+    270,
+    445
+   ],
+   "floors": 0.8,
+   "firstCatch": [
+    5.2,
+    10,
+    22.2
+   ],
+   "floorS": [
+    76.2,
+    100.3,
+    128
+   ],
+   "floorL1": [
+    74,
+    99.9,
+    128
+   ],
+   "floorInBand": 0.366,
+   "l1Clear": 0.69,
+   "snapsPerFloor": 2.016,
+   "escapesPerFloor": 5.725,
+   "shellsPerMin": 4.9,
+   "goldPerMin": 1.234,
+   "goldCaught": 0.131,
+   "goldPerGame": 0.4,
+   "inkyGames": 0.65,
+   "inkyGamesL1": 0.57,
+   "visitsPer10": 4.4,
+   "firstInky": [
+    22.1,
+    81.2,
+    null
+   ],
+   "inkyShare": 0.051,
+   "inkyShareL1": 0.05,
+   "leaveByTime": 0.132,
+   "visitLen": [
+    1,
+    5.6,
+    15
+   ],
+   "gapAfterVisit": [
+    9.6,
+    41.1,
+    101.3
+   ],
+   "longestRunP50": 5.3,
+   "longestRunP90": 15,
+   "puffExposed": 0.801,
+   "puffCoveredByInky": 0.06,
+   "savesPerGame": 0.2,
+   "snapsPerGame": 3.7,
+   "bonusShare": 0.059,
+   "shellsWithInky": 0.116,
+   "maxCombo": [
+    3,
+    6,
+    10
+   ]
+  },
+  "casual adult|easy": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    2985,
+    3195,
+    3385
+   ],
+   "floors": 11.7,
+   "firstCatch": [
+    6.2,
+    7.8,
+    11.7
+   ],
+   "floorS": [
+    36.8,
+    47.9,
+    62.8
+   ],
+   "floorL1": [
+    39.7,
+    50.5,
+    71.3
+   ],
+   "floorInBand": 0.635,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.05,
+   "escapesPerFloor": 0,
+   "shellsPerMin": 9.7,
+   "goldPerMin": 1.146,
+   "goldCaught": 0.766,
+   "goldPerGame": 8.8,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 18.4,
+   "firstInky": [
+    18.8,
+    23.6,
+    31.4
+   ],
+   "inkyShare": 0.449,
+   "inkyShareL1": 0.304,
+   "leaveByTime": 0.979,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    10.5,
+    16.2,
+    25.8
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.345,
+   "puffCoveredByInky": 0.457,
+   "savesPerGame": 0.1,
+   "snapsPerGame": 0.6,
+   "bonusShare": 0.167,
+   "shellsWithInky": 0.548,
+   "maxCombo": [
+    11,
+    12,
+    12
+   ]
+  },
+  "casual adult|normal": {
+   "n": 100,
+   "gameOver": 0.06,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    2655,
+    2935,
+    3195
+   ],
+   "floors": 11.3,
+   "firstCatch": [
+    5.2,
+    6.6,
+    9.5
+   ],
+   "floorS": [
+    38.3,
+    49.3,
+    62.7
+   ],
+   "floorL1": [
+    38.4,
+    48.8,
+    60.6
+   ],
+   "floorInBand": 0.675,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.232,
+   "escapesPerFloor": 0.059,
+   "shellsPerMin": 9.5,
+   "goldPerMin": 1.213,
+   "goldCaught": 0.62,
+   "goldPerGame": 7.4,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 18.7,
+   "firstInky": [
+    13.2,
+    18.7,
+    25.4
+   ],
+   "inkyShare": 0.435,
+   "inkyShareL1": 0.354,
+   "leaveByTime": 0.885,
+   "visitLen": [
+    10.4,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    8.6,
+    14.6,
+    29.6
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.452,
+   "puffCoveredByInky": 0.445,
+   "savesPerGame": 0.3,
+   "snapsPerGame": 2.9,
+   "bonusShare": 0.174,
+   "shellsWithInky": 0.537,
+   "maxCombo": [
+    12,
+    13,
+    14
+   ]
+  },
+  "casual adult|hard": {
+   "n": 100,
+   "gameOver": 0.66,
+   "survivedMin": [
+    4.4,
+    8.5,
+    10
+   ],
+   "score": [
+    995,
+    1815,
+    2320
+   ],
+   "floors": 5.3,
+   "firstCatch": [
+    4.9,
+    6.4,
+    10.2
+   ],
+   "floorS": [
+    54,
+    72.5,
+    99
+   ],
+   "floorL1": [
+    49.6,
+    60.9,
+    77
+   ],
+   "floorInBand": 0.822,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.776,
+   "escapesPerFloor": 1.111,
+   "shellsPerMin": 7.7,
+   "goldPerMin": 1.279,
+   "goldCaught": 0.389,
+   "goldPerGame": 3.8,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 15.2,
+   "firstInky": [
+    10.8,
+    15.2,
+    25.5
+   ],
+   "inkyShare": 0.297,
+   "inkyShareL1": 0.386,
+   "leaveByTime": 0.6,
+   "visitLen": [
+    2.5,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    8,
+    19.9,
+    50.5
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.604,
+   "puffCoveredByInky": 0.312,
+   "savesPerGame": 0.4,
+   "snapsPerGame": 4.9,
+   "bonusShare": 0.146,
+   "shellsWithInky": 0.421,
+   "maxCombo": [
+    12,
+    14,
+    15
+   ]
+  },
+  "greedy adult|easy": {
+   "n": 100,
+   "gameOver": 0,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    3020,
+    3260,
+    3450
+   ],
+   "floors": 12,
+   "firstCatch": [
+    6.2,
+    7.8,
+    11.7
+   ],
+   "floorS": [
+    36.3,
+    47.4,
+    61.9
+   ],
+   "floorL1": [
+    39.8,
+    50.3,
+    70.6
+   ],
+   "floorInBand": 0.615,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.063,
+   "escapesPerFloor": 0,
+   "shellsPerMin": 9.9,
+   "goldPerMin": 1.197,
+   "goldCaught": 0.757,
+   "goldPerGame": 9.1,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 18.5,
+   "firstInky": [
+    18.8,
+    23.6,
+    31.4
+   ],
+   "inkyShare": 0.452,
+   "inkyShareL1": 0.307,
+   "leaveByTime": 0.976,
+   "visitLen": [
+    15,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    10.1,
+    16,
+    25.5
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.335,
+   "puffCoveredByInky": 0.469,
+   "savesPerGame": 1,
+   "snapsPerGame": 0.8,
+   "bonusShare": 0.168,
+   "shellsWithInky": 0.549,
+   "maxCombo": [
+    11,
+    11,
+    12
+   ]
+  },
+  "greedy adult|normal": {
+   "n": 100,
+   "gameOver": 0.08,
+   "survivedMin": [
+    10,
+    10,
+    10
+   ],
+   "score": [
+    2760,
+    3050,
+    3305
+   ],
+   "floors": 11.3,
+   "firstCatch": [
+    5.2,
+    6.6,
+    9.5
+   ],
+   "floorS": [
+    37.6,
+    48.3,
+    60.9
+   ],
+   "floorL1": [
+    38.3,
+    48.8,
+    62.5
+   ],
+   "floorInBand": 0.644,
+   "l1Clear": 1,
+   "snapsPerFloor": 0.216,
+   "escapesPerFloor": 0.058,
+   "shellsPerMin": 9.7,
+   "goldPerMin": 1.217,
+   "goldCaught": 0.645,
+   "goldPerGame": 7.7,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 18.7,
+   "firstInky": [
+    13.2,
+    18.7,
+    25.4
+   ],
+   "inkyShare": 0.435,
+   "inkyShareL1": 0.359,
+   "leaveByTime": 0.89,
+   "visitLen": [
+    11.2,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    8.5,
+    14.6,
+    29.6
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.461,
+   "puffCoveredByInky": 0.431,
+   "savesPerGame": 3.2,
+   "snapsPerGame": 2.7,
+   "bonusShare": 0.173,
+   "shellsWithInky": 0.541,
+   "maxCombo": [
+    12,
+    13,
+    14
+   ]
+  },
+  "greedy adult|hard": {
+   "n": 100,
+   "gameOver": 0.69,
+   "survivedMin": [
+    4.2,
+    8.5,
+    10
+   ],
+   "score": [
+    975,
+    1875,
+    2390
+   ],
+   "floors": 5.5,
+   "firstCatch": [
+    4.9,
+    6.4,
+    10.2
+   ],
+   "floorS": [
+    52.4,
+    68.8,
+    96.7
+   ],
+   "floorL1": [
+    48.1,
+    60.9,
+    74.3
+   ],
+   "floorInBand": 0.826,
+   "l1Clear": 0.99,
+   "snapsPerFloor": 0.737,
+   "escapesPerFloor": 1.066,
+   "shellsPerMin": 8,
+   "goldPerMin": 1.301,
+   "goldCaught": 0.427,
+   "goldPerGame": 4.2,
+   "inkyGames": 1,
+   "inkyGamesL1": 1,
+   "visitsPer10": 15.7,
+   "firstInky": [
+    10.8,
+    15.2,
+    25.5
+   ],
+   "inkyShare": 0.303,
+   "inkyShareL1": 0.39,
+   "leaveByTime": 0.579,
+   "visitLen": [
+    2.6,
+    15,
+    15
+   ],
+   "gapAfterVisit": [
+    8,
+    18.9,
+    48.5
+   ],
+   "longestRunP50": 15,
+   "longestRunP90": 15,
+   "puffExposed": 0.602,
+   "puffCoveredByInky": 0.311,
+   "savesPerGame": 2.7,
+   "snapsPerGame": 4.8,
+   "bonusShare": 0.15,
+   "shellsWithInky": 0.437,
+   "maxCombo": [
+    13,
+    14,
+    16
+   ]
+  }
+ }
+}
