@@ -27,8 +27,6 @@
   const PIPS = { berry: 1, lime: 2, grape: 3 };
   const GAP = 64;                                          // the hatch in the coral balcony (DESIGN §2)
   const INKY = 72;                                         // inky.svg 96×96 drawn 72×72, centre (48,44)
-  const SOCK = [72, 48], SOCK_K = SOCK[0] / 96;            // windsock.svg 96×64 drawn 72×48, pointing right
-  const SOCK_SPLIT = 11, SOCK_AXIS = 18;                   // svg x where the sock starts, svg y of its axis
 
   class Renderer {
     constructor(canvas) {
@@ -213,19 +211,18 @@
             this.ring(it.x, it.y, '#e3fbff', 0.45, 46);
             if (wx) wx.burst('bubble_s', it.x, it.y, 8, { speed: 90, life: 0.8, size: 12, up: 0.6 });
             // beside the hook, on the side away from the reel meter (never over the plate's "Reel" label)
-            const side = this.reelPos(w)[0] > it.x ? -1 : 1;
+            const side = (w.helper && w.helper.state !== 'off') ? (w.helper.x > it.x ? -1 : 1) : this.reelPos(w)[0] > it.x ? -1 : 1;
             this.say(it.type === 'gold' ? 'Golden shell!' : 'Got it!', it.x + side * 40, it.y - 50, it.type === 'gold' ? '#ffe14d' : '#e3fbff', 26, side < 0 ? 'right' : 'left');
             break;
           }
           case 'reelGood': {
-            const hk = w.hook;
-            const sx = this.reelPos(w)[0] > hk.x ? hk.x - 70 : hk.x + 70;
-            if (e.perfect) { this.say('Perfect!', sx, hk.y - 30, '#ffe14d', 24); this.ring(hk.x, e.y + 18, '#ffe14d', 0.4, 40); }
-            else { this.say('Good!', sx, hk.y - 30, '#9dffbf', 20); this.ring(hk.x, e.y + 18, '#53d88a', 0.35, 34); }
+            const hk = w.hook, [sx, sy] = this.tapWordPos(w, -30);
+            if (e.perfect) { this.say('Perfect!', sx, sy, '#ffe14d', 24); this.ring(hk.x, e.y + 18, '#ffe14d', 0.4, 40); }
+            else { this.say('Good!', sx, sy, '#9dffbf', 20); this.ring(hk.x, e.y + 18, '#53d88a', 0.35, 34); }
             if (wx) wx.burst('bubble_s', hk.x, hk.y + 10, e.perfect ? 7 : 4, { speed: 70, life: 0.7, size: 10, up: 0.9 });
             break;
           }
-          case 'reelSlip': { const hk = w.hook, sx = this.reelPos(w)[0] > hk.x ? hk.x - 70 : hk.x + 70; this.say('Oops!', sx, hk.y - 20, '#ff8a7a', 22); this.reelFlash = 0.3; break; }
+          case 'reelSlip': { const [sx, sy] = this.tapWordPos(w, -20); this.say('Oops!', sx, sy, '#ff8a7a', 22); this.reelFlash = 0.3; break; }
           case 'escape':
             this.texts = this.texts.filter(t => !(t.text === 'Oops!' && t.life < 0.05));   // the slip that caused it: one message, not two
             if (e.item) this.say('It floated away!', e.item.x, e.item.y - 50, '#ffd0b0', 22);
@@ -264,19 +261,25 @@
           case 'comboBreak': if (e.combo >= 3 && w.phase !== 'over') { const [cx, cy] = this.comboPos(w); this.say('Combo lost', cx, cy - 46 * this.sockScale(), '#ffd0b0', 18); } break;
           case 'helperArrive': {
             const h = w.helper, tall = this.VW < this.VH, [cx, cy] = this.comboPos(w);
-            this.say('Inky is here!', tall ? this.VW / 2 : cx, tall ? L.waterTop + 40 : cy - 52 * this.sockScale(), '#e7d6ff', 26);
+            this.say('Inky is here!', tall ? this.VW / 2 : cx, L.waterTop + 40, '#e7d6ff', 26);
             if (wx && h) wx.burst('heart', h.x, h.y, 6, { speed: 80, life: 1, size: 16, up: 0.7 });
             this.comboPop = 1;
             break;
           }
           case 'helperLeave':
-            if (e.reason !== 'over' && w.helper) this.say('Bye, Inky!', clamp(w.helper.x, 80, this.VW - 80), Math.max(L.waterTop + 40, w.helper.y - 50), '#e7d6ff', 20);
+            if (e.reason !== 'over' && w.helper) this.say('Bye, Inky!', clamp(w.helper.x, 80, this.VW - 80), Math.min(this.VH - 30, w.helper.y + 56), '#e7d6ff', 20);
             break;
           case 'helperShoo':
             if (wx && e.item) { wx.burst('puff', e.item.x, e.item.y, 4, { speed: 60, life: 0.6, size: 22 }); wx.burst('heart', e.item.x, e.item.y - 10, 2, { speed: 50, life: 0.8, size: 12, up: 0.8 }); }
             break;
         }
       }
+    }
+    /* where a reel-tap word goes: beside the claw away from the meter, or under the claw while Inky parks there */
+    tapWordPos(w, dy) {
+      const hk = w.hook, L = w.layout, h = w.helper;
+      if (h && h.state !== 'off') return [hk.x, Math.max(L.waterTop + 30, Math.min(this.VH - 30, hk.y + 58))];
+      return [this.reelPos(w)[0] > hk.x ? hk.x - 70 : hk.x + 70, hk.y + dy];
     }
     say(text, x, y, color, size, align) {
       // a new text replaces one sitting on the same spot (no stacked, unreadable words)
@@ -433,9 +436,9 @@
         g.save(); g.translate(cx, by); g.transform(1, 0, -lk, 1, 0, 0); g.scale(1 / sq, sq);
         g.drawImage(this.spr(cu.key, cu.w, cu.h), -cu.w / 2, -cu.h, cu.w, cu.h); g.restore();
         const tip = this.rodTip(w);
-        g.strokeStyle = '#f4f0ea'; g.lineWidth = 6; g.lineCap = 'round';
+        g.strokeStyle = '#9aa7b8'; g.lineWidth = 6; g.lineCap = 'round';   // the crane arm
         g.beginPath(); g.moveTo(cx + 18, by - cu.h * 0.45); g.lineTo(tip[0], tip[1]); g.stroke();
-        g.strokeStyle = '#e8486a'; g.lineWidth = 2; g.setLineDash([5, 5]); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = '#5d6b7e'; g.lineWidth = 2; g.stroke();
         return;
       }
       const key = 'taffy_' + a, sy = 1 + breathe;
@@ -469,10 +472,10 @@
     comboPos(w) { const [x, y] = this.sockPos(w), SC = this.sockScale(); return [x, y - 22 * SC]; }
     drawCombo(g, w) {
       const SC = this.sockScale(), [cx, cy] = this.comboPos(w), h = w.helper, helping = h && h.state !== 'off';
-      const n = 5, d = 16 * SC, r = 6.5 * SC, ik = 32 * SC, total = ik + 6 * SC + n * d, x0 = cx - total / 2;
+      const n = (PR.CONFIG && PR.CONFIG.helperCombo) || 5, d = 16 * SC, r = 6.5 * SC, ik = 32 * SC, total = ik + 6 * SC + n * d, x0 = cx - total / 2;
       const combo = helping ? n : Math.min(n, w.combo || 0);
       // plate
-      g.fillStyle = 'rgba(16,34,70,.45)'; this.rr(g, x0 - 8 * SC, cy - ik / 2 - 5 * SC, total + 14 * SC, ik + 10 * SC, ik / 2 + 5 * SC); g.fill();
+      g.fillStyle = 'rgba(16,34,70,.72)'; this.rr(g, x0 - 8 * SC, cy - ik / 2 - 5 * SC, total + 14 * SC, ik + 10 * SC, ik / 2 + 5 * SC); g.fill();
       // Inky's face: ghosted until Inky comes, glowing while helping
       const ix = x0 + ik / 2, gl = this.helperGlow || 0;
       if (gl > 0) {
@@ -495,7 +498,7 @@
         const pop = on && i === combo - 1 ? this.comboPop : 0, rr = r * (1 + 0.45 * pop), wob = Math.sin(this.time * 3 + i) * 1.2;
         g.beginPath(); g.arc(bx, cy + wob, rr, 0, TAU);
         if (on) { g.fillStyle = helping ? '#d9c4ff' : '#8ff0d0'; g.fill(); }
-        else { g.fillStyle = 'rgba(255,255,255,.14)'; g.fill(); }
+        else { g.fillStyle = 'rgba(255,255,255,.24)'; g.fill(); }
         g.strokeStyle = on ? '#ffffff' : 'rgba(255,255,255,.6)'; g.lineWidth = 1.6 * SC; g.stroke();
         g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(bx - rr * 0.35, cy + wob - rr * 0.35, rr * 0.25, 0, TAU); g.fill();
       }
@@ -600,7 +603,7 @@
         const wob = Math.sin(this.time * 3.1 + x * 0.05) * 0.03;   // soft soda-bubble wobble
         this.drawC(g, 'bubble', x, y, BUBBLE * scale, BUBBLE * scale, false, 0, 1 + wob, 1 - wob);
       }
-      if (pips) { g.globalAlpha = A0; this.drawPips(g, type, x, y + FLAKE * scale * 0.62, scale); }
+      if (pips) { g.globalAlpha = A0; this.drawPips(g, type, x, y + FLAKE * scale * 0.72, scale); }
       g.globalAlpha = 1;
     }
     /* value pips under a snowflake (a second cue beside colour): berry 1, lime 2, grape 3 dots; gold a 4-point star */
@@ -612,9 +615,9 @@
         for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 4, rr = i % 2 ? q : R; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
         g.closePath(); g.fill(); g.stroke(); return;
       }
-      const n = PIPS[type] || 0, d = 7 * scale;
+      const n = PIPS[type] || 0, d = 9 * scale;
       g.fillStyle = '#ffffff';
-      for (let i = 0; i < n; i++) { g.beginPath(); g.arc(x + (i - (n - 1) / 2) * d, y, 2.5 * scale, 0, TAU); g.fill(); g.stroke(); }
+      for (let i = 0; i < n; i++) { g.beginPath(); g.arc(x + (i - (n - 1) / 2) * d, y, 3.4 * scale, 0, TAU); g.fill(); g.stroke(); }
     }
     drawItems(g, w, al, top) {
       const IK = (w.layout && w.layout.itemK) || 1;   // portrait: items 15% bigger (matches the world's hit radii)
@@ -735,11 +738,18 @@
       if (w.level === 0 && w.stats && w.stats.hooks === 0 && w.phase === 'roam' && !(PR.Game && PR.Game.bot)) {
         const [hx, hy] = this.hookPos(w, 1), a = 0.9 + 0.1 * Math.sin(this.time * 5);
         const touch = PR.Game && PR.Game.isTouch, msg = touch ? 'Hold = sink · let go = float' : 'Hold SPACE = sink · let go = float';
-        const fs = Math.round(17 * Math.min(this._hudK || 1, 1.4)), ty = hy > this.VH - 110 ? hy - 56 : Math.min(this.VH - 40, Math.max(w.layout.waterTop + 40, hy + 56));   // deep: above the hook, not on the lake bed
+        const fs = Math.round(17 * Math.min(this._hudK || 1, 1.4));
         g.font = '900 ' + fs + 'px ' + FONT; const tw = g.measureText(msg).width;
+        // beside the claw (never on the shell under it): right of it when it fits, else left; fades when a shell is near
+        const roomR = this.VW - this.ins.right - (hx + 34 + tw + 24), roomL = hx - 34 - tw - 24 - this.ins.left;
+        let cx = roomR >= 0 ? hx + 34 + tw / 2 + 12 : roomL >= 0 ? hx - 34 - tw / 2 - 12 : hx;
+        let ty = clamp(hy, w.layout.waterTop + 30, this.VH - 40);
+        if (roomR < 0 && roomL < 0) ty = hy > this.VH - 110 ? hy - 56 : Math.min(this.VH - 40, Math.max(w.layout.waterTop + 40, hy + 56));   // narrow: above / below
+        const near = w.items.some(it => it.kind === 'flake' && it.state === 'swim' && Math.abs(it.x - cx) < tw / 2 + 40 && Math.abs(it.y - ty) < 50);
+        g.globalAlpha = near ? 0.3 : a;
+        g.fillStyle = 'rgba(16,34,70,.62)'; this.rr(g, cx - tw / 2 - 12, ty - fs * 0.8, tw + 24, fs * 1.6, fs * 0.8); g.fill();
+        this.text(g, msg, cx, ty, fs, '#ffffff');
         g.globalAlpha = a;
-        g.fillStyle = 'rgba(16,34,70,.55)'; this.rr(g, hx - tw / 2 - 12, ty - fs * 0.8, tw + 24, fs * 1.6, fs * 0.8); g.fill();
-        this.text(g, msg, hx, ty, fs, '#ffffff');
         // arrow under the hook
         const ay = hy + 24 + Math.sin(this.time * 5) * 4;
         g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(hx - 7, ay); g.lineTo(hx + 7, ay); g.lineTo(hx, ay + 10); g.closePath(); g.fill();
@@ -758,7 +768,7 @@
       const x0 = I.left + 12, y0 = I.top + 10;
       const ss = Math.round(26 * K), ic = Math.round(26 * K);
       const plateW = Math.round(Math.max(3 * (ic + 4) + 16, 120 * K)), plateH = Math.round(76 * K);
-      g.fillStyle = 'rgba(16,34,70,.5)'; this.rr(g, x0 - 4, y0 - 4, plateW, plateH, 12); g.fill();
+      g.fillStyle = 'rgba(16,34,70,.72)'; this.rr(g, x0 - 4, y0 - 4, plateW, plateH, 12); g.fill();
       this._plateR = x0 - 4 + plateW;
       this.text(g, String(w.score || 0), x0 + 6, y0 + ss * 0.55, ss, '#ffffff', 'left');
       const ly = y0 + ss + 18 * K;
@@ -771,14 +781,14 @@
       const P = this.pillRect(w), info = ZONE_INFO[(w.zone || 0) % 4], name = info.name + (w.loop ? ' ' + (w.loop + 1) : '');
       if (!P) return;
       const n = w.flakesNeeded || 8, got = Math.min(n, w.flakesInZone || 0), PK = P.K;
-      g.fillStyle = 'rgba(16,34,70,.55)'; this.rr(g, P.x, P.y, P.w, P.h, 12); g.fill();
+      g.fillStyle = 'rgba(16,34,70,.78)'; this.rr(g, P.x, P.y, P.w, P.h, 12); g.fill();
       const dot = (gx, gy, d, i) => {
         if (i < got) this.drawC(g, 'flake_berry', gx, gy, Math.min(15 * PK, d * 0.95), Math.min(15 * PK, d * 0.95));
-        else { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(gx, gy, Math.min(5 * PK, d * 0.32), 0, TAU); g.fill(); g.strokeStyle = 'rgba(16,34,70,.5)'; g.lineWidth = 1.5; g.stroke(); }
+        else { g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(gx, gy, Math.min(5 * PK, d * 0.32), 0, TAU); g.fill(); g.strokeStyle = 'rgba(16,34,70,.5)'; g.lineWidth = 1.5; g.stroke(); }
       };
       if (P.row) {   // compact: name on the left, the snowflake dots on the right, one line
-        g.font = '900 ' + Math.round(14 * PK) + 'px ' + FONT;
-        const nw = Math.min(g.measureText(name).width, P.w * 0.46), fs = Math.round(14 * PK * Math.min(1, nw / Math.max(1, g.measureText(name).width)));
+        g.font = '900 ' + Math.round(16 * PK) + 'px ' + FONT;
+        const nw = Math.min(g.measureText(name).width, P.w * 0.46), fs = Math.round(16 * PK * Math.min(1, nw / Math.max(1, g.measureText(name).width)));
         this.text(g, name, P.x + 10, P.y + P.h / 2, fs, '#ffffff', 'left');
         const room = P.w - nw - 30, d = Math.min(17 * PK, room / n), gx0 = P.x + P.w - 12 - (n - 1) * d - d * 0.2;
         for (let i = 0; i < n; i++) dot(gx0 + i * d, P.y + P.h / 2, d, i);
@@ -803,8 +813,8 @@
         return { x: (left + right) / 2 - pw / 2 - 8, y: I.top + 6, w: pw + 16, h: Math.round(50 * K), K, row: false };
       }
       left = L.holeX + 34; right = this.VW - I.right - 8;
-      // fit between the buttons and the windsock's knob (a very tall notch inset leaves no room: then sit under the buttons)
-      const sockTop = L.surfaceY - 62 * SOCK_K * this.sockScale() - 3, y = btnB + 4;
+      // fit between the buttons and the combo widget's plate (a very tall notch inset leaves no room: then sit under the buttons)
+      const SC = this.sockScale(), sockTop = this.comboPos(w)[1] - 21 * SC - 2, y = btnB + 3;
       const room = sockTop - y, h = Math.round(room >= 20 ? Math.min(28 * K, room) : 28 * K), PK = Math.min(K, h / 28);
       if (right - left < 120) return null;
       return { x: left, y, w: right - left, h, K: PK, row: true };

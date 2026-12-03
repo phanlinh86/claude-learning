@@ -310,3 +310,15 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 .slot .tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media (pointer:coarse){ .slot .tag{font-size:12px} }
 .btn-tiny.armed{background:#e8574f;color:#fff}
+
+/* landscape phones: How to Play fits (visual QA 2026-12-03) */
+@media (max-height:430px){
+  #scrHow .panel{padding:8px 16px}
+  #scrHow .panel h2{font-size:calc(var(--u)*3.4);margin-bottom:4px}
+  #scrHow .how{padding:6px 10px;gap:8px}
+  #scrHow .how p{font-size:13px;line-height:1.25}
+  #scrHow .how-ico img{width:calc(var(--u)*3.4)}
+  #scrHow .menu{margin-top:6px}
+  #scrHow .menu .btn{min-height:40px;padding-top:0;padding-bottom:0}
+  .tagline{margin-top:calc(var(--u)*.4);background:rgba(20,50,90,.45);border-radius:12px;padding:2px 12px}
+}

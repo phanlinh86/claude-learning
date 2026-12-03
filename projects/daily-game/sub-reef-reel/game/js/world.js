@@ -103,7 +103,7 @@
     catchFly: 0.75,         // s     shell flies in an arc from the hatch to the basket
     jarDX: -150,            // px    basket (shell landing point) relative to holeX
     jarDY: -20,             // px    basket landing y relative to surfaceY
-    catchArc: 110,          // px    height of the flight to the basket (clears Bloop, stays in the upper band)
+    catchArc: 140,          // px    height of the flight to the basket (clears Bloop, stays in the upper band)
 
     // ---- lines / snaps ----
     maxLines: 3,            // —     spools; a puffer bump snaps one

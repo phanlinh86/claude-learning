@@ -109,7 +109,7 @@
       if (id === 'scrTitle') $('bestTitle').textContent = this.game.best();
       // focus the main button so keyboard users can press Enter
       const first = id && ($(id).querySelector('.btn-big') || $(id).querySelector('.btn-back') || $(id).querySelector('.btn'));   // never a destructive button (Reset best) or a file picker
-      if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+      if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} setTimeout(() => { if (this.current === id && document.activeElement !== first && !($(id).contains(document.activeElement))) first.focus({ preventScroll: true }); }, 30); }
     },
     open(id, backTo) { this.backTo = backTo; this.show(id); },
     back() {

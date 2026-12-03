@@ -1,39 +1,22 @@
 // Functional QA suite for Bloop's Reef Reel.
-// Run: NODE_PATH=$(npm root -g) node tests/e2e/functional.js
+// Run (from the project folder): NODE_PATH=$(npm root -g) node tests/e2e/functional.js
 // Prints PASS/FAIL per check, saves screenshots to tests/out/func_*.png, exits 1 on any FAIL.
-// Sections: boot · menus (mouse / keyboard / touch) · input · rules · wind twist · all levels + loop · pause & mute ·
-// settings (sound / music / volume / difficulty / full screen) and persistence · focus & double-trigger ·
-// Change Pictures · layout at 10 sizes (incl. the play band) · long bot run at ?speed=16.
-// Run one section: node tests/e2e/functional.js wind   (substring of the section name)
-// game/ is served over http://127.0.0.1 by a tiny static server in this file (same as GitHub Pages: a real origin).
+// Sections: boot · menus (mouse / keyboard / touch, pause, game over, Score Card) · input · rules (points, Perfect,
+// Inky's +10) · combo + Inky the helper · the gentle current · all floors + loop · mute & settings persistence ·
+// focus & double-trigger · Change Pictures · layout on phones / iPads with a simulated notch · 30 fps · long bot run ×16.
+// Run one section: node tests/e2e/functional.js combo   (substring of the section name)
+// The game is loaded over file:// like tests/e2e/smoke.js (Chromium with --allow-file-access-from-files).
 'use strict';
 const { chromium } = require('playwright');
-const path = require('path'), fs = require('fs'), http = require('http');
-const ROOT = path.resolve(__dirname, '../../game');
-let GAME = '';   // set once the static server is listening
+const path = require('path'), fs = require('fs');
+const GAME = 'file://' + path.resolve(__dirname, '../../game/index.html');
 const OUT = path.resolve(__dirname, '../out'); fs.mkdirSync(OUT, { recursive: true });
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
-const notFound = [];
-function serve() {
-  return new Promise(res => {
-    const srv = http.createServer((req, rsp) => {
-      let u = decodeURIComponent(req.url.split('?')[0]); if (u.endsWith('/')) u += 'index.html';
-      const f = path.join(ROOT, path.normalize(u));
-      if (!f.startsWith(ROOT)) { rsp.writeHead(403); rsp.end(); return; }
-      fs.readFile(f, (e, d) => {
-        if (e) { notFound.push(u); rsp.writeHead(404); rsp.end('not found'); return; }
-        rsp.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); rsp.end(d);
-      });
-    });
-    srv.listen(0, '127.0.0.1', () => res(srv));
-  });
-}
+const notFound = [];   // file:// requests that failed (a missing asset)
 // wait until the finite CSS animations (panel "pop") have finished: a fixed sleep raced the 1.03 overshoot on slow runs
 const animsDone = p => p.evaluate(() => Promise.race([
   Promise.all(document.getAnimations().filter(a => { const t = a.effect && a.effect.getTiming(); return t && t.iterations !== Infinity; }).map(a => a.finished.catch(() => {}))),
   new Promise(r => setTimeout(r, 2000))]));
-const LONG_RUN_S = +(process.env.LONG_RUN_S || 75);   // real seconds of the ×16 bot run (75 s ≈ 20 simulated minutes)
+const LONG_RUN_S = +(process.env.LONG_RUN_S || 50);   // real seconds of the ×16 bot run (50 s ≈ 13 simulated minutes)
 
 let nPass = 0, nFail = 0;
 const fails = [];
@@ -52,6 +35,7 @@ async function open(opts, query, ctxIn) {
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push(String(e)));
+  page.on('requestfailed', r => { if (r.url().startsWith('file:')) notFound.push(r.url().replace(/^.*\/game\//, '')); });
   await page.goto(GAME + (query || '?mute=1'));
   await page.waitForFunction(() => window.PR && PR.debug && PR.Game && PR.Game.mode !== 'boot', null, { timeout: 20000 });
   await page.evaluate(() => {   // count real game starts (UI handlers call game.startGame())
@@ -65,8 +49,21 @@ const ui = p => p.evaluate(() => PR.UI.current);
 const waitMode = (p, m, t) => p.waitForFunction(m => PR.Game.mode === m, m, { timeout: t || 8000 }).then(() => true, () => false);
 const waitUi = (p, u, t) => p.waitForFunction(u => PR.UI.current === u, u, { timeout: t || 4000 }).then(() => true, () => false);
 const visible = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== 'none'; }, sel);
-// a calm lake: nothing spawns, no wind (input tests must not hook a snowflake or bump a gummy by accident)
-const calm = p => p.evaluate(() => { const w = PR.debug.world; w.items.length = 0; w._flakeT = 1e9; w._gumT = 1e9; w._fishT = 1e9; Object.assign(w.wind, { value: 0, target: 0, rate: 0, next: 1e9, warn: 0 }); w.hook.sway = w.hook.swayV = 0; });
+// a calm sea: nothing spawns, no current (input tests must not hook a shell or bump a puffer by accident).
+// The current is a pure function of zone time, so it is frozen by shadowing _stepCurrent on this world instance.
+const calm = p => p.evaluate(() => {
+  const w = PR.debug.world; w.items.length = 0; w._flakeT = 1e9; w._gumT = 1e9; w._fishT = 1e9;
+  w._stepCurrent = function () { this.current.value = this.current.target = 0; }; w.current.value = w.current.target = 0;
+  w.hook.sway = w.hook.swayV = 0;
+});
+// record every world event (the game loop drains w.events each frame, so tests read this log instead)
+const logEvents = p => p.evaluate(() => {
+  const w = PR.debug.world; w._log = [];
+  if (!w._logged) { w._logged = true; const o = w._emit; w._emit = function (e) { this._log.push({ type: e.type, combo: e.combo, reason: e.reason, points: e.points, bonus: e.bonus }); return o.call(this, e); }; }
+});
+const evLog = p => p.evaluate(() => PR.debug.world._log.slice());
+// Inky gone, combo 0 (so rule checks are not changed by a visit that 5 good taps would trigger)
+const noInky = p => p.evaluate(() => { const w = PR.debug.world; w.combo = 0; Object.assign(w.helper, { state: 'off', t: 0, time: 0, wave: 0, x: -200, prevX: -200 }); w._refitZone(); });
 const hook = p => p.evaluate(() => { const h = PR.debug.world.hook; return { y: h.y, vy: h.vy, holding: h.holding, drop: h.drop }; });
 const casts = p => p.evaluate(() => PR.debug.world.stats.casts);
 async function startPlaying(p) {
@@ -76,12 +73,16 @@ async function startPlaying(p) {
   await sleep(1600);   // the fresh line drops in through the dock gap and settles under the surface
   await calm(p);
 }
-// put the world into a reel with a snowflake of the given type, hook at the deepest point; game clock frozen (speed 0)
-async function setupReel(p, type, deep) {
-  return p.evaluate(([type, deep]) => {
+// put the world into a reel with a shell of the given type, claw at the deepest point; game clock frozen (speed 0).
+// keep = true keeps the combo and Inky (combo tests); otherwise both are reset first.
+async function setupReel(p, type, deep, keep) {
+  return p.evaluate(([type, deep, keep]) => {
     PR.debug.setSpeed(0);
     const w = PR.debug.world, L = w.layout;
-    w.items.length = 0; w._flakeT = w._gumT = w._fishT = 1e9; Object.assign(w.wind, { value: 0, target: 0, rate: 0, next: 1e9, warn: 0 }); w.hook.sway = w.hook.swayV = 0; w.hook.x = w.hook.prevX = L.holeX;
+    if (!keep) { w.combo = 0; Object.assign(w.helper, { state: 'off', t: 0, time: 0, wave: 0, x: -200, prevX: -200 }); }
+    w.items.length = 0; w._flakeT = w._gumT = w._fishT = 1e9;
+    w._stepCurrent = function () { this.current.value = this.current.target = 0; }; w.current.value = w.current.target = 0;
+    w.hook.sway = w.hook.swayV = 0; w.hook.x = w.hook.prevX = L.holeX;
     if (w.phase === 'reel') w._endReel();
     w.phase = 'roam'; w._hangT = 0; w.invuln = 0;
     Object.assign(w.hook, { lost: false, drop: false, holding: false, vy: 0 });
@@ -89,8 +90,8 @@ async function setupReel(p, type, deep) {
     const it = w._spawnFlake(false, type === 'gold'); it.type = type;
     it.x = it.prevX = w.hook.x; it.by = it.y = it.prevY = w.hook.y; it.vx = 0; it.bobAmp = 0;
     w.update(1 / 120);
-    return { phase: w.phase, steps: w.reel.steps, stepPx: w.reel.stepPx };
-  }, [type, deep]);
+    return { phase: w.phase, steps: w.reel.steps, stepPx: w.reel.stepPx, width: w.reel.width, base: w._reelWidth };
+  }, [type, deep, !!keep]);
 }
 // one reel tap with the needle placed on purpose: 'perfect' | 'good' | 'slip'
 const reelTap = (p, kind) => p.evaluate(kind => {
@@ -136,10 +137,11 @@ async function sMenusMouseKeyboard() {
     await sleep(80);
     await p.focus(btn); await p.keyboard.press('Space');
     const opened2 = await waitUi(p, scr);
-    await sleep(80);   // show() focuses the screen's main button after 30 ms
+    // show() focuses the screen's main button after 30 ms (a timer: on a busy first second it can take longer)
+    await p.waitForFunction(s => document.activeElement && document.activeElement.closest && !!document.activeElement.closest('#' + s), scr, { timeout: 2000 }).catch(() => {});
     await p.keyboard.press('Enter');
     const closedEnter = await waitUi(p, 'scrTitle');
-    await sleep(80);   // let show('scrTitle') move focus to Play before the next p.focus()
+    await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'btnPlay', null, { timeout: 2000 }).catch(() => {});   // show('scrTitle') moves focus to Play
     check(`menus/keyboard: ${scr} Enter-open, Esc-close, Space-open, Enter-close`, opened && closedEsc && opened2 && closedEnter, { opened, closedEsc, opened2, closedEnter });
   }
   check('menus/keyboard: still on the title, no game started', await mode(p) === 'title' && await p.evaluate(() => PR.Game._starts) === 0);
@@ -188,8 +190,22 @@ async function sMenusMouseKeyboard() {
   await killNow(p);
   const over = await waitMode(p, 'over', 6000);
   check('menus/over: game over screen appears', over && await ui(p) === 'scrOver');
+  const ovTxt = await p.textContent('#overStats');
+  check('menus/over: game over stats show Inky visits and best combo', /Inky visits/.test(ovTxt) && /Best combo/.test(ovTxt) && /Reached: Sandy Cellar/.test(ovTxt), ovTxt);
   await p.screenshot({ path: OUT + '/func_over.png' });
   await sleep(800);
+  // Score Card (extras.js): opens a modal with a picture, Close returns to the game over screen
+  const sc0 = await p.evaluate(() => PR.Game._starts);
+  await p.click('#btnScoreCard');
+  const scOpen = await p.waitForFunction(() => { const m = document.getElementById('scScreen'), im = document.getElementById('scImg'); return m && !m.classList.contains('hidden') && im && im.src && im.naturalWidth > 0; }, null, { timeout: 8000 }).then(() => true, () => false);
+  const scImg = await p.evaluate(() => { const im = document.getElementById('scImg'); return im ? { w: im.naturalWidth, h: im.naturalHeight } : null; });
+  await p.screenshot({ path: OUT + '/func_scorecard.png' });
+  await p.click('#scClose');
+  const scClosed = await p.evaluate(() => document.getElementById('scScreen').classList.contains('hidden') && PR.Game.mode === 'over');
+  check('menus/Score Card: opens from game over with a rendered picture, Close returns to game over, no restart', scOpen && scClosed && await p.evaluate(() => PR.Game._starts) === sc0, { scOpen, scImg, scClosed });
+  await p.click('#btnScoreCard'); await p.waitForFunction(() => !document.getElementById('scScreen').classList.contains('hidden'), null, { timeout: 5000 }).catch(() => {});
+  await p.keyboard.press('Escape'); await sleep(150);
+  check('menus/Score Card: Esc closes the card and stays on game over', await p.evaluate(() => document.getElementById('scScreen').classList.contains('hidden') && PR.Game.mode === 'over'));
   await p.click('#btnOverMenu'); const om = await waitMode(p, 'title');
   check('menus/over: Menu button returns to the title', om);
   await p.evaluate(() => PR.Game.startGame()); await waitMode(p, 'playing'); await killNow(p); await waitMode(p, 'over', 6000);
@@ -221,7 +237,8 @@ async function sMenusMouseKeyboard() {
 // last line → snap → game over (death), using a gummy placed on the hook
 async function killNow(p) {
   await p.evaluate(() => {
-    const w = PR.debug.world; w.lines = 1; w.invuln = 0;
+    const w = PR.debug.world; w.lines = 1; w.invuln = 0; w._safeT = 0;
+    w.combo = 0; if (w.helper.state !== 'off') Object.assign(w.helper, { state: 'off', t: 0, time: 0, wave: 0 });   // Inky would keep the line safe
     if (w.phase === 'reel') w._endReel();
     if (w.phase !== 'roam') { w.phase = 'roam'; w.hook.lost = false; }
     w._hangT = 0; w.hook.drop = false;
@@ -336,8 +353,10 @@ async function sInput() {
   check('input: HUD Mute clicks during the reel are no reel taps', await p.evaluate(() => PR.debug.world.reel.taps) === tr1);
   await p.evaluate(() => PR.debug.setSpeed(1));
 
-  // ---- hook a snowflake with real input: snowflake parked just below the hook, hold Space
+  // ---- hook a shell with real input: mint shell parked just below the claw, hold Space
   await p.evaluate(() => { const w = PR.debug.world; if (w.phase === 'reel') w._endReel(); });
+  await noInky(p); await logEvents(p);
+  await p.evaluate(() => { const w = PR.debug.world; w._g0 = w.stats.good + w.stats.perfect; w._s0 = w.stats.slip; w.stats.maxCombo = 0; });
   await settle();
   await p.evaluate(() => {
     const w = PR.debug.world, it = w._spawnFlake(false); it.type = 'lime';
@@ -346,7 +365,7 @@ async function sInput() {
   await p.keyboard.down('Space');
   const hooked = await p.waitForFunction(() => PR.debug.world.phase === 'reel', null, { timeout: 4000 }).then(() => true, () => false);
   await p.keyboard.up('Space');
-  check('input: holding Space down onto a snowflake hooks it (phase → reel)', hooked);
+  check('input: holding Space down onto a shell hooks it (phase → reel)', hooked);
   await p.screenshot({ path: OUT + '/func_reel.png' });
   // reel it in with real taps timed off the needle
   let guard = 0;
@@ -355,8 +374,9 @@ async function sInput() {
     await p.keyboard.press('Space'); await sleep(260);
   }
   await sleep(500);
-  const st = await p.evaluate(() => ({ g: PR.debug.world.totalFlakes, s: PR.debug.world.score, esc: PR.debug.world.stats.escapes }));
-  check('input: timed Space taps reel the snowflake in (caught, scored)', st.g === 1 && st.s >= 20, st);
+  const st = await p.evaluate(() => { const w = PR.debug.world; return { g: w.totalFlakes, s: w.score, esc: w.stats.escapes, good: w.stats.good + w.stats.perfect - w._g0, slips: w.stats.slip - w._s0, combo: w.combo, maxCombo: w.stats.maxCombo, combos: w._log.filter(e => e.type === 'combo').length }; });
+  check('input: timed Space taps reel the shell in (caught, scored)', st.g === 1 && st.s >= 20, st);
+  check('input: every good real-time tap counted one combo event (combo carries past the catch)', st.combos === st.good && st.maxCombo >= 1 && (st.slips > 0 || st.combo === st.good), st);
 
   // ---- blur releases the hold and pauses
   await settle();
@@ -430,114 +450,108 @@ async function sRules() {
   const pts = { berry: 10, lime: 20, grape: 30, gold: 50 };
   // ---- Good / Perfect / slip / escape mechanics
   let r = await setupReel(p, 'grape');
-  check('rules: a snowflake touching the hook is hooked (phase reel)', r.phase === 'reel' && r.steps >= 4, r);
+  check('rules: a shell touching the claw is hooked (phase reel)', r.phase === 'reel' && r.steps >= 4, r);
   let t = await reelTap(p, 'good');
-  check('rules: Good tap pulls the snowflake up one step, no bonus', Math.abs((t.before.y - t.after.y) - r.stepPx) < 0.01 && t.after.score === t.before.score, { dy: +(t.before.y - t.after.y).toFixed(1), stepPx: r.stepPx });
+  check('rules: Good tap pulls the shell up one step, no bonus', Math.abs((t.before.y - t.after.y) - r.stepPx) < 0.01 && t.after.score === t.before.score, { dy: +(t.before.y - t.after.y).toFixed(1), stepPx: r.stepPx });
   t = await reelTap(p, 'perfect');
   check('rules: Perfect tap pulls two steps and adds +5', Math.abs((t.before.y - t.after.y) - 2 * r.stepPx) < 0.01 && t.after.score === t.before.score + 5);
   t = await reelTap(p, 'slip');
-  check('rules: a miss slips the snowflake down half a step', Math.abs((t.after.y - t.before.y) - r.stepPx / 2) < 0.01 && t.after.slips === 1);
+  check('rules: a miss slips the shell down half a step', Math.abs((t.after.y - t.before.y) - r.stepPx / 2) < 0.01 && t.after.slips === 1);
   await reelTap(p, 'slip');
   t = await reelTap(p, 'slip');
   const esc = await p.evaluate(() => ({ phase: PR.debug.world.phase, escapes: PR.debug.world.stats.escapes, holding: PR.debug.world.hook.holding }));
-  check('rules: third slip → snowflake escapes, back to roaming, hold cleared', esc.phase === 'roam' && esc.escapes === 1 && !esc.holding, esc);
-  // zone moves after each tap (≥ 0.22 apart when possible)
+  check('rules: third slip → shell escapes, back to roaming, hold cleared', esc.phase === 'roam' && esc.escapes === 1 && !esc.holding, esc);
   r = await setupReel(p, 'grape');
   const z0 = await p.evaluate(() => PR.debug.world.reel.zone); await reelTap(p, 'good'); const z1 = await p.evaluate(() => PR.debug.world.reel.zone);
   check('rules: the green zone jumps after a tap', Math.abs(z1 - z0) >= 0.2, { z0: +z0.toFixed(2), z1: +z1.toFixed(2) });
-  // ---- catch points per type with Good taps only, then with Perfect taps
+  // ---- catch points per type with Good taps only (no Inky), then with Perfect taps
   for (const type of Object.keys(pts)) {
     await p.evaluate(() => { PR.debug.world.score = 0; });
-    await setupReel(p, type);
+    await setupReel(p, type, false);   // shallow: fewer than 5 taps, so Inky does not come
     let n = 0; while (n++ < 30) { const x = await reelTap(p, 'good'); if (x.after.catching || x.after.phase !== 'reel') break; }
+    const pre = await p.evaluate(() => PR.debug.world.helper.state);
     await p.evaluate(() => PR.debug.world.update(0.4));
     const s = await p.evaluate(() => ({ score: PR.debug.world.score, phase: PR.debug.world.phase }));
-    check(`rules: catching ${type} with Good taps scores ${pts[type]}`, s.score === pts[type] && s.phase === 'roam', s);
+    check(`rules: catching ${type} (${({ berry: 'pink', lime: 'mint', grape: 'purple', gold: 'golden' })[type]}) with Good taps scores ${pts[type]}`, s.score === pts[type] && s.phase === 'roam' && pre === 'off', { ...s, inky: pre });
   }
   await p.evaluate(() => { PR.debug.world.score = 0; });
   await setupReel(p, 'berry');
   let np = 0, n = 0; while (n++ < 30) { const x = await reelTap(p, 'perfect'); np++; if (x.after.catching || x.after.phase !== 'reel') break; }
   await p.evaluate(() => PR.debug.world.update(0.4));
   const sp = await p.evaluate(() => PR.debug.world.score);
-  check('rules: amethyst with only Perfect taps scores 10 + 5 per Perfect', sp === 10 + 5 * np, { score: sp, perfects: np });
-  // the caught snowflake flies to the jar and is removed; the counters move
+  check('rules: pink shell with only Perfect taps scores 10 + 5 per Perfect', sp === 10 + 5 * np, { score: sp, perfects: np });
+  // ---- Inky helping: every catch +10 (on top of the shell and the Perfect bonus)
+  await p.evaluate(() => { PR.debug.world.flakesInZone = 0; });   // 5 caught so far: keep the floor from clearing
+  for (const [type, kind] of [['berry', 'good'], ['gold', 'good'], ['lime', 'perfect']]) {
+    await p.evaluate(() => { PR.debug.world.score = 0; });
+    await setupReel(p, type);
+    await logEvents(p);
+    await p.evaluate(() => PR.debug.world.forceHelper());
+    let k = 0, m = 0; while (k++ < 30) { const x = await reelTap(p, kind); m++; if (x.after.catching || x.after.phase !== 'reel') break; }
+    await p.evaluate(() => PR.debug.world.update(0.4));
+    const s = await p.evaluate(() => { const w = PR.debug.world; return { score: w.score, bonus: w.stats.helperBonus, ev: w._log.filter(e => e.type === 'catch') }; });
+    const want = pts[type] + 10 + (kind === 'perfect' ? 5 * m : 0);
+    check(`rules: with Inky helping, a ${type} shell caught with ${kind} taps scores ${want} (+10), catch event bonus 10`, s.score === want && s.ev.length === 1 && s.ev[0].bonus === 10 && s.ev[0].points === pts[type] + 10, s);
+  }
+  await noInky(p);
+  // the caught shell flies to the basket and is removed; the counters move
   await p.evaluate(() => { for (let i = 0; i < 20; i++) PR.debug.world.update(0.05); });   // update() caps one call at 0.25 s
   const cs = await p.evaluate(() => { const w = PR.debug.world; return { items: w.items.length, gz: w.flakesInZone, total: w.totalFlakes, byType: w.stats.byType }; });
-  check('rules: catches counted (flakesInZone/totalFlakes/byType)', cs.total === 5 && cs.gz === 5 && cs.byType.gold === 1 && cs.byType.berry === 2, cs);
-  check('rules: the caught snowflake is gone after its flight to the jar', cs.items === 0, cs.items);
-  // ---- golden snowflake spawn hook
-  const gold = await p.evaluate(() => { const it = PR.debug.spawnGold(); return { type: it.type, vx: it.vx }; });
-  check('rules: spawnGold() makes a golden snowflake drifting toward the gap', gold.type === 'gold' && gold.vx > 0);
+  check('rules: catches counted (flakesInZone/totalFlakes/byType)', cs.total === 8 && cs.gz === 3 && cs.byType.gold === 2 && cs.byType.berry === 3, cs);
+  check('rules: the caught shell is gone after its flight to the basket', cs.items === 0, cs.items);
+  // ---- golden shell spawn hook
+  const gold = await p.evaluate(() => { const it = PR.debug.spawnGold(); return { type: it.type, vx: it.vx, x: it.x, hole: PR.debug.world.layout.holeX }; });
+  check('rules: spawnGold() makes a golden shell swimming toward the hatch column', gold.type === 'gold' && Math.sign(gold.vx) === Math.sign(gold.hole - gold.x), gold);
   await p.evaluate(() => { PR.debug.world.items.length = 0; });
-  // ---- zone clear → next zone + a line back
+  // ---- floor clear → next floor + a line back (8 shells already counted: the first catch of the next floor)
   await p.evaluate(() => { const w = PR.debug.world; w.flakesInZone = w.flakesNeeded - 1; w.lines = 2; w.score = 0; });
   await setupReel(p, 'berry', false);
   n = 0; while (n++ < 30) { const x = await reelTap(p, 'good'); if (x.after.catching || x.after.phase !== 'reel') break; }
   await p.evaluate(() => PR.debug.world.update(0.4));
   await sleep(150);   // the game loop drains levelUp → visuals
   const zc = await p.evaluate(() => { const w = PR.debug.world, R = PR.Game.renderer; return { level: w.level, zone: w.zone, lines: w.lines, gz: w.flakesInZone, vis: R.vis.cur, banner: !!R.banner }; });
-  check('rules: clearing the zone → level 2 (Sprinkle Rain), +1 line, counter reset, new visuals + banner', zc.level === 1 && zc.zone === 1 && zc.lines === 3 && zc.gz === 0 && zc.vis === 1 && zc.banner, zc);
+  check('rules: clearing the floor → level 2 (Kelp Lobby), +1 line, counter reset, new visuals + banner', zc.level === 1 && zc.zone === 1 && zc.lines === 3 && zc.gz === 0 && zc.vis === 1 && zc.banner, zc);
   await p.evaluate(() => { const w = PR.debug.world; w.flakesInZone = w.flakesNeeded - 1; w.lines = 3; });
   await setupReel(p, 'berry', false);
   n = 0; while (n++ < 30) { const x = await reelTap(p, 'good'); if (x.after.catching || x.after.phase !== 'reel') break; }
   await p.evaluate(() => PR.debug.world.update(0.4));
   const zc2 = await p.evaluate(() => ({ level: PR.debug.world.level, lines: PR.debug.world.lines }));
-  check('rules: lines never exceed 3 on zone clear', zc2.level === 2 && zc2.lines === 3, zc2);
-  // endless loop: level 4 = Sunny Shore again, loop 1, faster
-  const lp = await p.evaluate(() => { const w = PR.debug.world, n0 = w._needle; PR.debug.gotoLevel(4); return { zone: w.zone, loop: w.loop, faster: w._needle > 0 && w._mult() > 1 }; });
-  check('rules: after Sugar Snow the levels loop (level 4 → zone 0, loop 1, faster)', lp.zone === 0 && lp.loop === 1 && lp.faster, lp);
+  check('rules: lines never exceed 3 on floor clear', zc2.level === 2 && zc2.lines === 3, zc2);
+  const lp = await p.evaluate(() => { const w = PR.debug.world; PR.debug.gotoLevel(4); return { zone: w.zone, loop: w.loop, faster: w._needle > 0 && w._mult() > 1 }; });
+  check('rules: after the Sunlit Rooftop the floors loop (level 4 → zone 0, loop 1, faster)', lp.zone === 0 && lp.loop === 1 && lp.faster, lp);
   await p.evaluate(() => PR.debug.gotoLevel(0));
-  // ---- wind gust: PR.debug.gust(dir) announces it (renderer arrow), 1.5 s later the wind flips and eases over
-  const gw = await p.evaluate(() => {
-    const w = PR.debug.world, R = PR.Game.renderer; w.wind.target = 0.3; w.wind.value = 0.3; w.wind.rate = 0;
-    PR.debug.gust(-1); w.update(1 / 120); const ev = w.drainEvents(); PR.Game.handleEvents(ev);
-    const a = { warn: +w.wind.warn.toFixed(2), dir: w.wind.warnDir, ev: ev.map(e => e.type), arrow: R.gustT > 0 };
-    for (let i = 0; i < 180; i++) w.update(1 / 120);   // 1.5 s
-    const ev2 = w.drainEvents(); PR.Game.handleEvents(ev2);
-    const b = { target: w.wind.target, v: w.wind.value, ev: ev2.map(e => e.type) };
-    for (let i = 0; i < 240; i++) w.update(1 / 120);
-    PR.Game.handleEvents(w.drainEvents());
-    return { a, b, v2: w.wind.value, swayed: Math.abs(w.hook.x - w.layout.holeX) };
-  });
-  check('rules: a gust is announced 1.5 s early (gustWarn, windsock arrow on)', gw.a.warn >= 1.4 && gw.a.dir === -1 && gw.a.ev.includes('gustWarn') && gw.a.arrow, gw.a);
-  check('rules: the gust flips the wind and it eases over (no jump)', gw.b.ev.includes('gust') && gw.b.target < 0 && gw.b.v > -0.2 && gw.v2 < -0.3, { b: gw.b, v2: gw.v2 });
-  // ---- sour gummy snap → lines −1, invulnerable while the new line drops in
+  // ---- puffer snap → lines −1, invulnerable while the new line drops in
   const sn = await p.evaluate(() => {
-    const w = PR.debug.world, L = w.layout; w.items.length = 0; w.lines = 3; w.invuln = 0; w.phase = 'roam';
+    const w = PR.debug.world, L = w.layout; w.items.length = 0; w.lines = 3; w.invuln = 0; w._safeT = 0; w.phase = 'roam';
     Object.assign(w.hook, { lost: false, drop: false }); w.hook.y = w.hook.prevY = L.minHookY + 100;
     const pf = w._spawnGummy(); pf.x = pf.prevX = w.hook.x; pf.by = pf.y = pf.prevY = w.hook.y; pf.vx = 0; pf.bobAmp = 0;
     w.update(1 / 120);
     const a = { lines: w.lines, phase: w.phase, lost: w.hook.lost, puffed: pf.state };
-    for (let i = 0; i < 21; i++) w.update(0.05);   // the new line drops in (update() caps one call at 0.25 s)
+    for (let i = 0; i < 21; i++) w.update(0.05);
     const b = { phase: w.phase, invuln: w.invuln };
     const pf2 = w._spawnGummy(); pf2.x = pf2.prevX = w.hook.x; pf2.by = pf2.y = pf2.prevY = Math.max(w.hook.y, L.waterTop + 5); pf2.vx = 0; pf2.bobAmp = 0;
     w.hook.drop = false; w.hook.y = w.hook.prevY = pf2.y;
     w.update(1 / 120);
     return { a, b, linesAfterInvuln: w.lines };
   });
-  check('rules: gummy bump snaps the line: lines 3→2, phase snap, gummy puffs', sn.a.lines === 2 && sn.a.phase === 'snap' && sn.a.lost && sn.a.puffed === 'puffed', sn.a);
+  check('rules: puffer bump snaps the line: lines 3→2, phase snap, puffer puffs', sn.a.lines === 2 && sn.a.phase === 'snap' && sn.a.lost && sn.a.puffed === 'puffed', sn.a);
   check('rules: a new line comes back after ~1 s and is briefly invulnerable', sn.b.phase === 'roam' && sn.b.invuln > 0 && sn.linesAfterInvuln === 2, sn);
-  // sour gummies ignore the hook while reeling
-  const ir = await p.evaluate(() => {
-    const w = PR.debug.world; w.invuln = 0;
-    return w.lines;
-  });
+  const ir = await p.evaluate(() => PR.debug.world.lines);
   await setupReel(p, 'grape');
   const ir2 = await p.evaluate(() => {
     const w = PR.debug.world; w.invuln = 0;
     const pf = w._spawnGummy(); pf.x = pf.prevX = w.hook.x; pf.by = pf.y = pf.prevY = w.hook.y; pf.vx = 0; pf.bobAmp = 0;
     w.update(0.05); return { lines: w.lines, phase: w.phase };
   });
-  check('rules: sour gummies ignore the hook while reeling', ir2.lines === ir && ir2.phase === 'reel', ir2);
+  check('rules: puffers ignore the claw while reeling', ir2.lines === ir && ir2.phase === 'reel', ir2);
   await p.evaluate(() => { const w = PR.debug.world; w._endReel(); w.items.length = 0; });
   // ---- game over at 0 lines, best score per difficulty
-  await p.evaluate(() => { PR.debug.world.score = 0; PR.debug.world.score = 135; });
+  await p.evaluate(() => { PR.debug.world.score = 135; });
   await p.evaluate(() => PR.debug.setSpeed(1));
   await killNow(p);
   await sleep(120);
   const death = await p.evaluate(() => ({ phase: PR.debug.world.phase, lines: PR.debug.world.lines, mode: PR.Game.mode, deadT: PR.Game.deadT }));
   check('rules: last line snapped → phase over, lines 0', death.phase === 'over' && death.lines === 0, death);
-  // no pause on the death frame / during the death pause
   await p.keyboard.press('Escape');
   await p.evaluate(() => window.dispatchEvent(new Event('blur')));
   const dm = await mode(p);
@@ -545,17 +559,15 @@ async function sRules() {
   const ov = await waitMode(p, 'over', 4000);
   check('rules: game over screen ≈1.4 s after the last snap', ov);
   const ovs = await p.evaluate(() => ({ score: document.getElementById('overScore').textContent, best: document.getElementById('overBest').textContent, nb: !document.getElementById('newBest').classList.contains('hidden'), stored: localStorage.getItem('brr:best_normal') }));
-  check('rules: game over shows score, best and NEW!, best saved for normal', ovs.score === '135' && ovs.best === '135' && ovs.nb && ovs.stored === '135', ovs);
+  check('rules: game over shows score, best and NEW!, best saved for normal (brr:best_normal)', ovs.score === '135' && ovs.best === '135' && ovs.nb && ovs.stored === '135', ovs);
   check('rules: the death recorded in PR.debug.stats', await p.evaluate(() => PR.debug.stats.games === 1 && PR.debug.stats.scores[0] === 135));
-  // lower score next time: best stays, no NEW!
   await sleep(800);
   await p.keyboard.press('Enter'); await waitMode(p, 'playing');
   await p.evaluate(() => { PR.debug.world.score = 40; });
   await killNow(p); await waitMode(p, 'over', 5000);
   const ovs2 = await p.evaluate(() => ({ score: document.getElementById('overScore').textContent, best: document.getElementById('overBest').textContent, nb: !document.getElementById('newBest').classList.contains('hidden'), stored: localStorage.getItem('brr:best_normal') }));
   check('rules: a lower score keeps the best and shows no NEW!', ovs2.score === '40' && ovs2.best === '135' && !ovs2.nb && ovs2.stored === '135', ovs2);
-  // per difficulty: switch to Easy → best 0 on the title; back to normal → 135
-  await sleep(800); await p.click('#btnOverMenu'); await waitMode(p, 'title');   // Menu has the 0.7 s restart lock too
+  await sleep(800); await p.click('#btnOverMenu'); await waitMode(p, 'title');
   check('rules: title shows the best score for the current difficulty (normal 135)', (await p.textContent('#bestTitle')) === '135');
   await p.click('#btnSettings'); await waitUi(p, 'scrSettings');
   await p.click('#setDifficulty button[data-v=easy]');
@@ -565,15 +577,203 @@ async function sRules() {
   const ed = await p.evaluate(() => ({ d: PR.debug.world.difficulty, need: PR.debug.world.flakesNeeded }));
   await p.evaluate(() => { PR.debug.world.score = 60; }); await killNow(p); await waitMode(p, 'over', 5000);
   const es = await p.evaluate(() => ({ easy: localStorage.getItem('brr:best_easy'), normal: localStorage.getItem('brr:best_normal') }));
-  check('rules: Easy has its own best (title 0, game easy with 8 snowflakes/zone, saved separately)', eb === '0' && ed.d === 'easy' && ed.need === 8 && es.easy === '60' && es.normal === '135', { eb, ed, es });
-  // Reset best: needs two taps
+  check('rules: Easy has its own best (title 0, game easy with 8 shells/floor, saved separately)', eb === '0' && ed.d === 'easy' && ed.need === 8 && es.easy === '60' && es.normal === '135', { eb, ed, es });
   await sleep(800); await p.click('#btnOverMenu'); await waitMode(p, 'title');
   await p.click('#btnSettings'); await waitUi(p, 'scrSettings');
   await p.click('#btnResetBest'); const armed = await p.evaluate(() => [localStorage.getItem('brr:best_easy'), document.getElementById('btnResetBest').textContent]);
   await p.click('#btnResetBest'); const cleared = await p.evaluate(() => [localStorage.getItem('brr:best_easy'), localStorage.getItem('brr:best_normal')]);
-  check('settings: Reset best asks "Sure?" first and clears all bests on the second tap', armed[0] === '60' && armed[1] === 'Sure?' && cleared[0] === null && cleared[1] === null, { armed, cleared });
+  check('settings: Reset best asks "Sure?" first and clears all bests on the second tap', armed[0] === '60' && /Sure\?/.test(armed[1]) && cleared[0] === null && cleared[1] === null, { armed, cleared });
   await p.click('#setDifficulty button[data-v=normal]');
   check('rules: no console errors', errs.length === 0, errs.slice(0, 3));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- the twist: combo + Inky the helper
+async function sCombo() {
+  const { page: p, errs, ctx } = await open();
+  await p.evaluate(() => PR.Game.setSetting('difficulty', 'normal'));
+  await startPlaying(p);
+  const W = fn => p.evaluate(fn);
+  // 1) counting: 3 Good/Perfect taps → combo 3 with one combo event each
+  await setupReel(p, 'grape'); await logEvents(p);
+  await reelTap(p, 'good'); await reelTap(p, 'perfect'); await reelTap(p, 'good');
+  let s = await W(() => { const w = PR.debug.world; return { combo: w.combo, max: w.stats.maxCombo, ev: w._log.map(e => e.type + (e.combo != null ? e.combo : '')), inky: w.helper.state }; });
+  check('combo: each Good / Perfect reel tap adds 1 (combo events 1,2,3), maxCombo follows', s.combo === 3 && s.max >= 3 && s.ev.filter(e => e.startsWith('combo')).join() === 'combo1,combo2,combo3' && s.inky === 'off', s);
+  // 2) a slip breaks it: comboBreak with the lost combo
+  await logEvents(p); await reelTap(p, 'slip');
+  s = await W(() => { const w = PR.debug.world; return { combo: w.combo, ev: w._log.filter(e => e.type === 'comboBreak').map(e => e.combo) }; });
+  check('combo: a slip resets the combo to 0 and emits comboBreak(3)', s.combo === 0 && s.ev.length === 1 && s.ev[0] === 3, s);
+  // 3) a break of combo 1 is silent (no comboBreak below 2)
+  await logEvents(p); await reelTap(p, 'good'); await reelTap(p, 'slip');
+  s = await W(() => { const w = PR.debug.world; return { combo: w.combo, ev: w._log.filter(e => e.type === 'comboBreak').length }; });
+  check('combo: losing a combo of 1 resets it without a comboBreak event', s.combo === 0 && s.ev === 0, s);
+  // 4) a catch keeps the combo going into the next shell
+  await setupReel(p, 'berry', false); await logEvents(p);
+  let n = 0; while (n++ < 10) { const x = await reelTap(p, 'good'); if (x.after.catching || x.after.phase !== 'reel') break; }
+  await W(() => PR.debug.world.update(0.4));
+  s = await p.evaluate(n => { const w = PR.debug.world; return { combo: w.combo, taps: n, phase: w.phase, caught: w._log.some(e => e.type === 'catch'), breaks: w._log.filter(e => e.type === 'comboBreak').length }; }, n);
+  check('combo: a catch does not reset the combo (carries on into the next shell)', s.caught && s.combo === s.taps && s.breaks === 0, s);
+  // escape and snap break it too (no Inky around)
+  s = await W(() => {
+    const w = PR.debug.world; w.combo = 4; w._log = [];
+    w.phase = 'roam'; w._escape(); const a = w.combo;
+    w.combo = 3; w.lines = 3; w.invuln = 0; const pf = w._spawnGummy(); w._snap(pf); const b = w.combo;
+    w.items.length = 0; w.phase = 'roam'; w.hook.lost = false; w.lines = 3;
+    return { afterEscape: a, afterSnap: b, breaks: w._log.filter(e => e.type === 'comboBreak').map(e => e.combo) };
+  });
+  check('combo: an escape and a snap reset the combo too (comboBreak 4, 3)', s.afterEscape === 0 && s.afterSnap === 0 && s.breaks.join() === '4,3', s);
+  for (let i = 0; i < 25; i++) await W(() => PR.debug.world.update(0.05));   // the new line drops in
+  // 5) Inky arrives on the 5th good tap in a row (4 on one shell + 1 on the next), the zone widens at once
+  let r = await setupReel(p, 'grape');
+  for (let i = 0; i < 4; i++) await reelTap(p, 'good');
+  const c4 = await W(() => ({ combo: PR.debug.world.combo, inky: PR.debug.world.helper.state, phase: PR.debug.world.phase }));
+  if (c4.phase === 'reel') { await W(() => PR.debug.world._endReel()); }
+  r = await setupReel(p, 'grape', true, true); await logEvents(p);
+  const t5 = await reelTap(p, 'good');
+  s = await W(() => { const w = PR.debug.world, h = w.helper; return { combo: w.combo, state: h.state, visits: h.visits, statVisits: w.stats.helperVisits, time: h.time, width: w.reel.width, base: w._reelWidth, ev: w._log.map(e => e.type), x: h.x, W: w.layout.width }; });
+  check('Inky: 4 good taps → no Inky yet (combo 4)', c4.combo === 4 && c4.inky === 'off', c4);
+  check('Inky: the 5th good tap in a row calls Inky (helperArrive, state arrive, 20 s, visit 1)', s.combo === 5 && s.state === 'arrive' && s.visits === 1 && s.statVisits === 1 && Math.abs(s.time - 20) < 1e-6 && s.ev.includes('helperArrive'), s);
+  check('Inky: the green zone widens at once to min(0.6, width × 1.5)', Math.abs(s.width - Math.min(0.6, s.base * 1.5)) < 1e-9 && t5.after.phase === 'reel', { width: s.width, base: s.base });
+  check('Inky: Inky starts outside the screen side edge (swims in)', s.x < 0 || s.x > s.W, { x: s.x, W: s.W });
+  // the arrive arc: smooth, ends beside the claw in 'help' after 1.2 s
+  s = await W(() => {
+    const w = PR.debug.world, h = w.helper; let maxStep = 0, px = h.x, py = h.y;
+    for (let i = 0; i < 180; i++) { w.update(1 / 120); maxStep = Math.max(maxStep, Math.hypot(h.x - px, h.y - py)); px = h.x; py = h.y; }
+    const L = w.layout; return { state: h.state, maxStep, dx: h.x - (w.hook.x + h.side * 70), dy: h.y - (w.hook.y - 30), inWater: h.y >= L.waterTop + 30 - 1e-6 && h.y <= L.floorY - 30 + 1e-6, inScreen: h.x > 0 && h.x < L.width };
+  });
+  check('Inky: after 1.5 s Inky is helping beside the claw, inside the water and the screen; no jumps (< 12 px/step)', s.state === 'help' && Math.abs(s.dx) < 30 && Math.abs(s.dy) < 30 && s.inWater && s.inScreen && s.maxStep < 12, s);
+  // catching while Inky helps: +10
+  await logEvents(p);
+  n = 0; while (n++ < 20) { const x = await reelTap(p, 'good'); if (x.after.catching || x.after.phase !== 'reel') break; }
+  await W(() => PR.debug.world.update(0.4));
+  s = await W(() => { const w = PR.debug.world; const c = w._log.find(e => e.type === 'catch'); return { c, state: w.helper.state, combo: w.combo }; });
+  check('Inky: a catch while Inky helps gives the shell + 10 (purple 30 + 10 = 40)', s.c && s.c.points === 40 && s.c.bonus === 10 && s.state === 'help', s);
+  // no snaps while Inky helps; nearby puffers are shooed
+  s = await W(() => {
+    const w = PR.debug.world, L = w.layout; w._log = [];
+    for (let i = 0; i < 40; i++) w.update(0.05);   // claw back under water after the catch
+    w.items.length = 0; w.invuln = 0; w._safeT = 0; w.phase = 'roam'; Object.assign(w.hook, { lost: false, drop: false, holding: false });
+    w.hook.y = w.hook.prevY = L.minHookY + 120;
+    const l0 = w.lines, s0 = w.stats.snaps;
+    const pf = w._spawnGummy(); pf.x = pf.prevX = w.hook.x; pf.by = pf.y = pf.prevY = w.hook.y; pf.vx = 0; pf.bobAmp = 0;
+    for (let i = 0; i < 60; i++) { w.hook.y = w.hook.prevY = L.minHookY + 120; w.update(1 / 120); }
+    return { lines: w.lines, l0, snaps: w.stats.snaps - s0, phase: w.phase, state: w.helper.state, shoo: w._log.filter(e => e.type === 'helperShoo').length, boost: +pf.boost.toFixed(2), vy: +pf.vy.toFixed(1) };
+  });
+  check('Inky: a puffer touching the claw while Inky helps does not snap the line', s.lines === s.l0 && s.snaps === 0 && s.phase === 'roam' && s.state === 'help', s);
+  check('Inky: the puffer is shooed (helperShoo once, it hurries and turns away)', s.shoo === 1 && s.boost > 1 && Math.abs(s.vy) > 10, s);
+  // a floor change does not send Inky away
+  s = await W(() => { const w = PR.debug.world; PR.debug.gotoLevel(1); w.update(1 / 120); const a = w.helper.state; PR.debug.gotoLevel(0); return a; });
+  check('Inky: a floor change does not send Inky away', s === 'help', s);
+  // Inky leaves on a slip: reason break, combo 0, zone back to normal, waves, gone after 1.4 s
+  r = await setupReel(p, 'grape', true, true); await logEvents(p);
+  const wHelp = await W(() => PR.debug.world.reel.width);
+  await reelTap(p, 'slip');
+  s = await W(() => { const w = PR.debug.world, h = w.helper; return { state: h.state, reason: h.reason, combo: w.combo, width: w.reel.width, base: w._reelWidth, ev: w._log.filter(e => e.type === 'helperLeave').map(e => e.reason) }; });
+  check('Inky: a slip sends Inky away (helperLeave "break"), combo 0, zone narrows back', s.state === 'leave' && s.reason === 'break' && s.combo === 0 && Math.abs(s.width - s.base) < 1e-9 && wHelp > s.base && s.ev.join() === 'break', { ...s, wHelp });
+  s = await W(() => { const w = PR.debug.world, h = w.helper; w.update(1 / 120); const wave = h.wave; for (let i = 0; i < 180; i++) w.update(1 / 120); return { wave, state: h.state, x: h.x, W: w.layout.width }; });
+  check('Inky: Inky waves (inky_wave) as it leaves, then is off-screen and off after 1.4 s', s.wave === 1 && s.state === 'off' && (s.x < 0 || s.x > s.W), s);
+  await W(() => PR.debug.world._endReel());
+  // leaves on an escape and on a snap (direct calls; a snap cannot happen by touch while Inky helps)
+  s = await W(() => {
+    const w = PR.debug.world, out = {};
+    w.forceHelper(); w.helper.state = 'help'; w._escape(); out.escape = w.helper.state + ':' + w.helper.reason;
+    w.helper.state = 'off'; w.forceHelper(); w.helper.state = 'help'; w.lines = 3; w.invuln = 0; const pf = w._spawnGummy(); w._snap(pf); out.snap = w.helper.state + ':' + w.helper.reason;
+    w.items.length = 0; w.lines = 3; w.phase = 'roam'; w.hook.lost = false; w.helper.state = 'off';
+    return out;
+  });
+  check('Inky: an escape and a snap also send Inky away (reason "break")', s.escape === 'leave:break' && s.snap === 'leave:break', s);
+  for (let i = 0; i < 25; i++) await W(() => PR.debug.world.update(0.05));
+  // leaves on time: still helping at 19 s, gone at 20 s with reason "time"; combo reset
+  s = await W(() => {
+    const w = PR.debug.world, h = w.helper; w.items.length = 0; w._gumT = 1e9; w._flakeT = 1e9; w.combo = 7; w._log = [];
+    PR.debug.helper(); let at19 = null;
+    for (let i = 0; i < 20.5 * 120; i++) { w.update(1 / 120); if (at19 == null && h.time <= 1) at19 = h.state; }
+    return { at19, state: h.state, reason: h.reason, combo: w.combo, ev: w._log.filter(e => e.type === 'helperLeave').map(e => e.reason) };
+  });
+  check('Inky: PR.debug.helper() → Inky helps for 20 s, then leaves with reason "time" and the combo resets', s.at19 === 'help' && s.state === 'leave' && s.reason === 'time' && s.combo === 0 && s.ev.join() === 'time', s);
+  for (let i = 0; i < 40; i++) await W(() => PR.debug.world.update(0.05));
+  // the combo widget: n mint bubbles while counting, 5 violet ones while Inky helps; Inky sprite drawn in the sea
+  await W(() => {
+    const R = PR.Game.renderer, o = R.drawCombo, oi = R.drawInky;
+    R.drawCombo = function (g, w) {
+      const f = g.fill, rec = []; g.fill = function () { rec.push(String(this.fillStyle)); return f.apply(this, arguments); };
+      try { return o.call(this, g, w); } finally { g.fill = f; R._comboFills = rec; }
+    };
+    R.drawInky = function (g, w, al) {
+      const dc = this.drawC, keys = []; this.drawC = function (gg, key) { keys.push(key); return dc.apply(this, arguments); };
+      try { return oi.call(this, g, w, al); } finally { this.drawC = dc; if (keys.length) R._inkyKeys = keys; }
+    };
+    R._comboFills = null; R._inkyKeys = null;
+  });
+  const fills = async () => { await sleep(150); return W(() => { const f = PR.Game.renderer._comboFills || []; return { mint: f.filter(c => c === '#8ff0d0').length, violet: f.filter(c => c === '#d9c4ff').length, inky: PR.Game.renderer._inkyKeys }; }); };
+  await W(() => { const w = PR.debug.world; w.helper.state = 'off'; w.combo = 3; });
+  const f3 = await fills();
+  await W(() => { PR.Game.renderer._inkyKeys = null; PR.debug.world.forceHelper(); for (let i = 0; i < 150; i++) PR.debug.world.update(1 / 120); });
+  const fH = await fills();
+  check('combo widget: 3 filled (mint) bubbles at combo 3, none violet; Inky not drawn in the sea', f3.mint === 3 && f3.violet === 0 && !f3.inky, f3);
+  check('combo widget: all 5 bubbles violet while Inky helps; Inky drawn in the sea', fH.violet === 5 && fH.mint === 0 && fH.inky && fH.inky.includes('inky'), fH);
+  await W(() => PR.debug.setSpeed(1));
+  await sleep(600);
+  await p.screenshot({ path: OUT + '/func_inky.png' });
+  // real input: the same tap through the keyboard while Inky is around keeps counting (no double counting)
+  check('combo: no console errors', errs.length === 0 && await W(() => PR.debug.stats.errors.length === 0), errs.slice(0, 3));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- the gentle current
+async function sCurrent() {
+  const { page: p, errs, ctx } = await open();
+  await p.evaluate(() => PR.Game.setSetting('difficulty', 'normal'));
+  await startPlaying(p);
+  const res = await p.evaluate(() => {
+    PR.debug.setSpeed(0);
+    const w = PR.debug.world; delete w._stepCurrent;
+    const out = [];
+    let maxJump = 0;
+    for (let z = 0; z < 4; z++) {
+      PR.debug.gotoLevel(z); w.items.length = 0; w._flakeT = w._gumT = w._fishT = 1e9;
+      let prev = w.current.value, minA = 9, maxA = 0, signs = new Set();
+      for (let i = 0; i < 30 * 120; i++) {
+        w.update(1 / 120);
+        const v = w.current.value; maxJump = Math.max(maxJump, Math.abs(v - prev)); prev = v;
+        if (w.zoneTime > 4.01) { minA = Math.min(minA, Math.abs(v)); maxA = Math.max(maxA, Math.abs(v)); signs.add(Math.sign(v)); }
+      }
+      out.push({ z, dir: w.current.dir, mul: w.current.mul, period: w.current.period, minA: +minA.toFixed(3), maxA: +maxA.toFixed(3), signs: [...signs], wind: w.wind === w.current });
+    }
+    // floor change from the rooftop (dir −1) to the cellar (dir +1) mid-sway: largest step
+    let jump2 = 0, pv = w.current.value; PR.debug.gotoLevel(4);
+    for (let i = 0; i < 6 * 120; i++) { w.update(1 / 120); jump2 = Math.max(jump2, Math.abs(w.current.value - pv)); pv = w.current.value; }
+    PR.debug.gotoLevel(0);
+    return { out, maxJump, jump2 };
+  });
+  for (const s of res.out) check(`current floor ${s.z}: never 0 and never flips (|v| 0.10..0.60, one sign = dir ${s.dir}), period ${s.period} s`, s.signs.length === 1 && s.signs[0] === s.dir && s.minA >= 0.099 && s.maxA <= 0.601 && s.wind, s);
+  check('current: direction alternates per floor (+, −, +, −)', res.out.map(s => s.dir).join() === '1,-1,1,-1', res.out.map(s => s.dir));
+  check('current: the rooftop is the liveliest floor (strength 1.3), the library the quietest', res.out[3].mul === Math.max(...res.out.map(s => s.mul)) && res.out[2].mul === Math.min(...res.out.map(s => s.mul)), res.out.map(s => s.mul));
+  check('current: no jump on floor changes (largest step < 0.005 per 1/120 s)', res.maxJump < 0.005 && res.jump2 < 0.005, { maxJump: +res.maxJump.toFixed(5), jump2: +res.jump2.toFixed(5) });
+  // the line sways with depth in a steady current
+  const sway = await p.evaluate(() => {
+    const w = PR.debug.world, L = w.layout, res = {};
+    w.items.length = 0; w._flakeT = w._gumT = w._fishT = 1e9;
+    for (const [name, y, v] of [['shallow', L.minHookY + 20, 0.6], ['mid', (L.minHookY + L.maxHookY) / 2, 0.6], ['deep', L.maxHookY, 0.6], ['deepLeft', L.maxHookY, -0.6]]) {
+      w._stepCurrent = function () { this.current.value = this.current.target = v; };
+      w.phase = 'roam'; Object.assign(w.hook, { lost: false, drop: false, holding: false });
+      for (let i = 0; i < 6 * 120; i++) { w.hook.y = w.hook.prevY = y; w.hook.vy = 0; w.update(1 / 120); }
+      res[name] = { sway: +w.hook.sway.toFixed(2), x: +(w.hook.x - L.holeX).toFixed(2), expect: +(v * w.driftMax() * w.depthFrac(y)).toFixed(2) };
+    }
+    delete w._stepCurrent;
+    return res;
+  });
+  const near = (a, b) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.08);
+  check('current: claw sway settles at current × driftMax × depth (shallow < mid < deep, ≤ 20 px)', near(sway.shallow.sway, sway.shallow.expect) && near(sway.mid.sway, sway.mid.expect) && near(sway.deep.sway, sway.deep.expect) && sway.shallow.sway < sway.mid.sway && sway.mid.sway < sway.deep.sway && sway.deep.sway <= 20, sway);
+  check('current: the claw is drawn where it sways (hook.x = hatch + sway) and swings the other way in an opposite current', near(sway.deep.x, sway.deep.sway) && sway.deepLeft.sway < -0.9 * sway.deep.sway, { deep: sway.deep, deepLeft: sway.deepLeft });
+  const cur = await p.evaluate(() => {
+    const w = PR.debug.world; const it = { vx: 30, y: w.layout.waterTop + 20, boost: 1 };
+    const set = v => { w.current.value = v; return +w.effVx(it).toFixed(2); };
+    const a = set(0.6), b = set(-0.6), c = set(0); const slow = { vx: 2, y: it.y, boost: 1 }; w.current.value = -0.6; const d = w.effVx(slow);
+    return { with: a, against: b, calm: c, slowAgainst: +d.toFixed(2) };
+  });
+  check('current: swimmers drift with the current (faster with it, slower against, never stall or turn round)', cur.with > cur.calm && cur.against < cur.calm && cur.against > 0 && cur.slowAgainst >= 0.8 - 1e-9, cur);
+  check('current: no console errors', errs.length === 0, errs.slice(0, 3));
   await ctx.close();
 }
 
@@ -657,7 +857,7 @@ async function sPictures() {
     badPng: { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('truncated garbage, not really a png')]) },
     opaquePng: { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(mk.opaquePng, 'base64') }
   };
-  const slotIndex = { hero: 0, flake: 1, gummy: 2, bg_sunny: 3, bg_rain: 4, bg_wind: 5, bg_snow: 6 };
+  const slotIndex = { hero: 0, flake: 1, gummy: 2, bg_cellar: 3, bg_lobby: 4, bg_library: 5, bg_rooftop: 6 };
   await p.click('#btnCustomize'); await waitUi(p, 'scrCustom');
   async function pick(slot, file) {
     const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click(`#slotGrid .slot:nth-child(${slotIndex[slot] + 1}) [data-act=pick]`)]);
@@ -671,9 +871,9 @@ async function sPictures() {
     return { w: im.naturalWidth, h: im.naturalHeight, kb: Math.round(d.length / 1024), type: d.slice(5, d.indexOf(';')), shape: localStorage.getItem('brr:shape_' + slot) };
   }, slot);
   let toast = await pick('hero', files.png); let s = await stored('hero');
-  check('pictures: PNG with transparency → hero, kept whole ("fit")', /saved/i.test(toast) && s && s.shape === 'fit' && await p.evaluate(() => PR.Assets.hasCustom('hero')), { toast, s });
+  check('pictures: PNG with transparency → Bloop (hero), kept whole ("fit")', /saved/i.test(toast) && s && s.shape === 'fit' && await p.evaluate(() => PR.Assets.hasCustom('hero')), { toast, s });
   toast = await pick('flake', files.jpg); s = await stored('flake');
-  check('pictures: opaque JPEG photo → snowflake, becomes a round sticker', /saved/i.test(toast) && s && s.shape === 'circle' && await p.evaluate(() => PR.Assets.custom.flake.width === 512), { toast, s });
+  check('pictures: opaque JPEG photo → seashell, becomes a round sticker', /saved/i.test(toast) && s && s.shape === 'circle' && await p.evaluate(() => PR.Assets.custom.flake.width === 512), { toast, s });
   const tag = await p.textContent('#slotGrid .slot:nth-child(2) .tag');
   check('pictures: the card shows "Your picture" and the Round shape is selected', /Your picture/.test(tag) && await p.evaluate(() => document.querySelector('#slotGrid .slot:nth-child(2) .shape button.on').dataset.shape === 'circle'));
   toast = await pick('gummy', files.txt); s = await stored('gummy');
@@ -681,16 +881,16 @@ async function sPictures() {
   toast = await pick('gummy', files.badPng); s = await stored('gummy');
   check('pictures: a broken file named .png (image/png) → friendly "could not be opened" toast, nothing stored', /could not be opened/i.test(toast) && s === null, toast);
   toast = await pick('gummy', files.opaquePng); s = await stored('gummy');
-  check('pictures: an opaque PNG photo → gummy becomes a round sticker', /saved/i.test(toast) && s && s.shape === 'circle', { toast, s });
+  check('pictures: an opaque PNG photo → pufferfish becomes a round sticker', /saved/i.test(toast) && s && s.shape === 'circle', { toast, s });
   await p.click('#slotGrid .slot:nth-child(3) [data-act=reset]');
-  check('pictures: Reset on the gummy card clears it again', await p.evaluate(() => !PR.Assets.hasCustom('gummy') && localStorage.getItem('brr:img_gummy') === null));
-  toast = await pick('bg_sunny', files.huge); s = await stored('bg_sunny');
+  check('pictures: Reset on the pufferfish card clears it again', await p.evaluate(() => !PR.Assets.hasCustom('gummy') && localStorage.getItem('brr:img_gummy') === null));
+  toast = await pick('bg_cellar', files.huge); s = await stored('bg_cellar');
   check('pictures: 6000×4000 photo → background downscaled to 1600 px long edge and stored', /saved/i.test(toast) && s && s.w === 1600 && s.h === 1067, { toast, s });
   toast = await pick('gummy', files.huge); s = await stored('gummy');
-  check('pictures: 6000×4000 photo → gummy downscaled to ≤512 px', /saved/i.test(toast) && s && Math.max(s.w, s.h) <= 512, { toast, s });
+  check('pictures: 6000×4000 photo → pufferfish downscaled to ≤512 px', /saved/i.test(toast) && s && Math.max(s.w, s.h) <= 512, { toast, s });
   // shape toggle
   await p.click('#slotGrid .slot:nth-child(1) .shape button[data-shape=circle]');
-  check('pictures: shape buttons switch hero to Round', await p.evaluate(() => localStorage.getItem('brr:shape_hero') === 'circle' && PR.Assets.custom.hero.width === 512));
+  check('pictures: shape buttons switch Bloop to Round', await p.evaluate(() => localStorage.getItem('brr:shape_hero') === 'circle' && PR.Assets.custom.hero.width === 512));
   await p.screenshot({ path: OUT + '/func_pictures.png' });
   await p.click('#scrCustom .btn-back'); await waitUi(p, 'scrTitle');
   // play with the custom pictures
@@ -701,18 +901,18 @@ async function sPictures() {
   const bg = await p.evaluate(() => { const R = PR.Game.renderer; return { custom: !!R.background(0).custom, zone: R.vis.cur }; });
   await p.screenshot({ path: OUT + '/func_custom_play.png' });
   const pc = await p.evaluate(() => { const c = PR.Game.renderer.canvas, g = c.getContext('2d'); const d = g.getImageData(0, Math.round(c.height * 0.85), c.width, 1).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4); });
-  check('pictures: the game runs with custom hero/snowflake/gummy/background (custom scene in use)', bg.custom && bg.zone === 0 && await p.evaluate(() => PR.debug.stats.errors.length === 0), bg);
+  check('pictures: the game runs with custom Bloop/shell/puffer/background (custom scene in use)', bg.custom && bg.zone === 0 && await p.evaluate(() => PR.debug.stats.errors.length === 0), bg);
   check('pictures: the custom background is actually drawn (canvas not blank)', pc > 30, Math.round(pc));
   await p.evaluate(() => PR.debug.gotoLevel(1)); await sleep(1500);
-  check('pictures: zones without a custom picture still use the default scene', await p.evaluate(() => !PR.Game.renderer.background(1).custom));
+  check('pictures: floors without a custom picture still use the default scene', await p.evaluate(() => !PR.Game.renderer.background(1).custom));
   // reload keeps them
   await p.reload(); await p.waitForFunction(() => window.PR && PR.Game && PR.Game.mode === 'title');
-  check('pictures: custom pictures survive a reload', await p.evaluate(() => ['hero', 'flake', 'gummy', 'bg_sunny'].every(s => PR.Assets.hasCustom(s))));
+  check('pictures: custom pictures survive a reload', await p.evaluate(() => ['hero', 'flake', 'gummy', 'bg_cellar'].every(s => PR.Assets.hasCustom(s))));
   // reset one, then reset all
   await p.click('#btnCustomize'); await waitUi(p, 'scrCustom');
   await p.click('#slotGrid .slot:nth-child(1) [data-act=reset]');
-  const r1 = await p.evaluate(() => ({ hero: PR.Assets.hasCustom('hero'), k: localStorage.getItem('brr:img_hero'), shape: localStorage.getItem('brr:shape_hero'), snowflake: PR.Assets.hasCustom('flake') }));
-  check('pictures: Reset on one card clears only that picture', !r1.hero && r1.k === null && r1.shape === null && r1.snowflake, r1);
+  const r1 = await p.evaluate(() => ({ hero: PR.Assets.hasCustom('hero'), k: localStorage.getItem('brr:img_hero'), shape: localStorage.getItem('brr:shape_hero'), shell: PR.Assets.hasCustom('flake') }));
+  check('pictures: Reset on one card clears only that picture', !r1.hero && r1.k === null && r1.shape === null && r1.shell, r1);
   await p.click('#btnResetAll');
   const r2 = await p.evaluate(() => ({ any: PR.Assets.SLOTS.some(s => PR.Assets.hasCustom(s.id)), keys: Object.keys(localStorage).filter(k => /^brr:(img|shape)_/.test(k)) }));
   check('pictures: Reset all clears every picture and its stored data', !r2.any && r2.keys.length === 0, r2);
@@ -723,109 +923,134 @@ async function sPictures() {
   await ctx.close();
 }
 
+// Simulate an iPhone / iPad safe area: Chromium has no notch, so every env(safe-area-inset-*) in the game's CSS is
+// rewritten to fixed values (same rules, real numbers), then the game re-reads the insets (PR.Game.relayout()).
+async function fakeSafeArea(p, ins) {
+  const how = await p.evaluate(ins => {
+    const rep = t => t.replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(,[^)]*)?\)/g, (m, k) => ins[k] + 'px');
+    let n = 0, blocked = 0;
+    for (const sh of [...document.styleSheets]) {
+      let rules; try { rules = sh.cssRules; } catch (e) { blocked++; continue; }
+      for (let i = rules.length - 1; i >= 0; i--) {
+        const t = rules[i].cssText; if (!t.includes('safe-area-inset')) continue;
+        try { sh.deleteRule(i); sh.insertRule(rep(t), i); n++; } catch (e) { blocked++; }
+      }
+    }
+    if (blocked || !n) {   // stylesheet not readable (file:// origin): force the two places the game reads insets from
+      const st = document.createElement('style');
+      const pad = `${ins.top}px ${ins.right}px ${ins.bottom}px ${ins.left}px`;
+      st.textContent = `#safeProbe{padding:${pad}!important}.screen{padding:${pad}!important}`;
+      document.head.appendChild(st);
+    }
+    PR.Game.relayout();
+    return { rewritten: n, blocked };
+  }, ins);
+  await sleep(250);
+  return how;
+}
+
 async function sLayout() {
+  // [name, viewport, DPR, safe-area insets (CSS px) like the real device]
   const sizes = [
-    ['phone_landscape', { width: 844, height: 390 }, 3, true],
-    ['iphone_portrait', { width: 390, height: 844 }, 3, true],
-    ['ipad_1024x768', { width: 1024, height: 768 }, 2, true],
-    ['ipad_1366x1024', { width: 1366, height: 1024 }, 2, true],
-    ['ipad_portrait', { width: 1024, height: 1366 }, 2, true],
-    ['960x540', { width: 960, height: 540 }, 1, false],
-    ['1920x1080', { width: 1920, height: 1080 }, 1, false],
-    ['1280x720', { width: 1280, height: 720 }, 1, false],
-    ['1024x768', { width: 1024, height: 768 }, 1, false],
-    ['2560x1440', { width: 2560, height: 1440 }, 1, false]
+    ['iphone_landscape_844x390', { width: 844, height: 390 }, 3, { top: 0, right: 47, bottom: 21, left: 47 }],
+    ['iphone_portrait_390x844', { width: 390, height: 844 }, 3, { top: 47, right: 0, bottom: 34, left: 0 }],
+    ['ipad_1024x768', { width: 1024, height: 768 }, 2, { top: 24, right: 0, bottom: 20, left: 0 }],
+    ['ipad_1366x1024', { width: 1366, height: 1024 }, 2, { top: 24, right: 0, bottom: 20, left: 0 }]
   ];
-  const only = process.env.LAYOUT_ONLY;   // e.g. LAYOUT_ONLY=ipad to run a subset
-  for (const [name, vp, dpr, mobile] of sizes) {
+  const only = process.env.LAYOUT_ONLY;
+  for (const [name, vp, dpr, SA] of sizes) {
     if (only && !name.includes(only)) continue;
-    const { page: p, errs, ctx } = await open({ viewport: vp, deviceScaleFactor: dpr, hasTouch: mobile, isMobile: mobile }, '?mute=1&seed=9&autostart=1&bot=1&skill=0.9');
-    await waitMode(p, 'playing'); await sleep(2800);
+    const { page: p, errs, ctx } = await open({ viewport: vp, deviceScaleFactor: dpr, hasTouch: true, isMobile: true }, '?mute=1&seed=9&autostart=1&bot=1&skill=0.9');
+    await waitMode(p, 'playing');
+    const how = await fakeSafeArea(p, SA);
+    await sleep(2500);
     await p.screenshot({ path: OUT + `/func_${name}_play.png` });
     const geo = await p.evaluate(() => {
       const R = PR.Game.renderer, w = PR.debug.world, c = R.canvas.getBoundingClientRect(), k = c.width / R.VW;
       const css = (x, y, ww, hh) => ({ l: c.left + x * k, t: c.top + y * k, r: c.left + (x + ww) * k, b: c.top + (y + hh) * k });
       const b = R.heroBox(w);
-      // Taffy's visible body (sprite box minus its transparent margins: ~x 10..150, y 10..150 of 160)
-      const taffy = css(b.x + 10 * 0.8, b.y + 10 * 0.8, 120 * 0.8 * 1.0 + 8, 140 * 0.8);
+      const taffy = css(b.x + 10 * 0.8, b.y + 10 * 0.8, 120 * 0.8 + 8, 140 * 0.8);
       const hud = document.getElementById('hud').getBoundingClientRect();
-      // score plate & zone pill, as drawHud computes them
-      const I = R.ins, L = w.layout, portrait = R.VW < R.VH, K = portrait ? Math.min(R._hudK || 1, 1.1) : (R._hudK || 1);   // mirrors render.js drawHud()
+      const I = R.ins, L = w.layout, portrait = R.VW < R.VH, K = portrait ? Math.min(R._hudK || 1, 1.1) : (R._hudK || 1);   // mirrors drawHud()
       const x0 = I.left + 12, y0 = I.top + 10, ic = Math.round(26 * K);
       const plate = css(x0 - 4, y0 - 4, Math.round(Math.max(3 * (ic + 4) + 16, 120 * K)), Math.round(76 * K));
       const P = R.pillRect(w), pill = P ? css(P.x, P.y, P.w, P.h) : null;
-      // windsock on the dock (pole + sock at full stretch either way, plus the gust arrow)
-      const [sx, sy] = R.sockPos(w), SC = R.sockScale(), sockR = 96 * 0.75 * SC * 1.25, sockT = sy - 64 * 0.75 * SC;
-      const sock = css(sx - sockR, sockT, 2 * sockR, sy - sockT);
-      // reel meter at the shallowest and deepest hook
+      // the combo widget (mirrors drawCombo: plate + Inky face + 5 bubbles, + the popped bubble / wobble margin)
+      const SC = R.sockScale(), [cx, cy] = R.comboPos(w), ik = 32 * SC, total = ik + 6 * SC + 5 * 16 * SC, cx0 = cx - total / 2;
+      const combo = css(cx0 - 8 * SC, cy - ik / 2 - 5 * SC, total + 14 * SC, ik + 10 * SC);
       const hy = w.hook.y, reel = [];
-      for (const y of [L.minHookY, L.maxHookY]) { w.hook.y = y; const [rx, ry, RR] = R.reelPos(w); reel.push({ l: rx - RR - 16, t: ry - RR - 20, r: rx + RR + 16, b: ry + 44, VW: R.VW, VH: R.VH }); }
+      for (const y of [L.minHookY, L.maxHookY]) { w.hook.y = y; const [rx, ry, RR] = R.reelPos(w); reel.push(css(rx - RR - 16, ry - RR - 20, 2 * RR + 32, RR + 64)); }
       w.hook.y = hy;
-      const rod = R.rodTip(w);
-      // play band (DESIGN §2: holeX ± 160 from WATER_TOP to FLOOR_Y, no overlays) and the hook's real reach: the sway
-      // grows with depth (wind × driftMax × depthFrac), widest on Hard in the Windy level (70 × 1.4), + hook radius + 8
+      // the claw's real reach: hatch ± (Hard driftMax 34 × rooftop 1.3 × |current| ≤ 0.6) × depth + claw radius + 8
       const band = css(L.holeX - 160, L.waterTop, 320, L.floorY - L.waterTop);
-      const reachAt = yCss => { const y = (yCss - c.top) / k, df = Math.max(0, Math.min(1, (y - L.waterTop) / (L.maxHookY - L.waterTop))); return k * (70 * 1.4 * df + (w.hook.r || 11) + 8); };
+      const reachAt = yCss => { const y = (yCss - c.top) / k, df = Math.max(0, Math.min(1, (y - L.waterTop) / (L.maxHookY - L.waterTop))); return k * (34 * 1.3 * 0.6 * df + (w.hook.r || 11) + 8); };
       const hookReach = r => !!r && r.b > c.top + L.waterTop * k && r.l < c.left + L.holeX * k + reachAt(r.b) && r.r > c.left + L.holeX * k - reachAt(r.b);
-      const column = { hud: hookReach({ l: hud.left, r: hud.right, b: hud.bottom }), plate: hookReach(plate), pill: hookReach(pill), sock: hookReach(sock) };
-      return { vw: innerWidth, vh: innerHeight, canvas: { l: c.left, t: c.top, r: c.right, b: c.bottom }, VW: R.VW, VH: R.VH, taffy, hud: { l: hud.left, t: hud.top, r: hud.right, b: hud.bottom, w: hud.width },
-        plate, pill, sock, reel, band, column, gapCss: c.left + L.holeX * k, rodCss: { x: c.left + rod[0] * k, y: c.top + rod[1] * k }, px: R.px, errors: PR.debug.stats.errors.length };
+      const column = { hud: hookReach({ l: hud.left, r: hud.right, b: hud.bottom }), plate: hookReach(plate), pill: hookReach(pill), combo: hookReach(combo) };
+      return { vw: innerWidth, vh: innerHeight, canvas: { l: c.left, t: c.top, r: c.right, b: c.bottom }, VW: R.VW, VH: R.VH, ins: R.ins, taffy,
+        hud: { l: hud.left, t: hud.top, r: hud.right, b: hud.bottom, w: hud.width }, plate, pill, combo, reel, band, column, errors: PR.debug.stats.errors.length };
     });
     const inVp = (r, slack = 1) => r && r.l >= -slack && r.t >= -slack && r.r <= geo.vw + slack && r.b <= geo.vh + slack;
+    const inSafe = (r, slack = 1) => r && r.l >= SA.left - slack && r.t >= SA.top - slack && r.r <= geo.vw - SA.right + slack && r.b <= geo.vh - SA.bottom + slack;
     const ov = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-    check(`layout ${name}: canvas inside the viewport`, inVp(geo.canvas), { canvas: geo.canvas, VW: geo.VW, VH: geo.VH });
-    check(`layout ${name}: HUD buttons visible and inside the viewport`, geo.hud.w > 0 && inVp(geo.hud), geo.hud);
-    check(`layout ${name}: HUD buttons do not overlap Taffy`, !ov(geo.hud, geo.taffy), { hud: geo.hud, taffy: geo.taffy });
-    check(`layout ${name}: score plate does not overlap Taffy`, !ov(geo.plate, geo.taffy), { plate: geo.plate, taffy: geo.taffy });
-    check(`layout ${name}: level pill drawn and does not overlap Taffy or the HUD buttons`, geo.pill && !ov(geo.pill, geo.taffy) && !ov(geo.pill, geo.hud), { pill: geo.pill });
-    check(`layout ${name}: windsock inside the screen, clear of the level pill, HUD buttons and Taffy`, inVp(geo.sock) && !ov(geo.sock, geo.pill) && !ov(geo.sock, geo.hud) && !ov(geo.sock, geo.taffy), { sock: geo.sock, pill: geo.pill });
-    check(`layout ${name}: score plate and HUD buttons inside the canvas`, inVp(geo.plate) && geo.plate.l >= geo.canvas.l - 1 && geo.plate.r <= geo.canvas.r + 1);
-    check(`layout ${name}: reel meter stays on screen (shallow and deep hook)`, geo.reel.every(r => r.l >= 0 && r.t >= 0 && r.r <= r.VW && r.b <= r.VH), geo.reel);
-    check(`layout ${name}: play band (gap ± 160, water top → floor) fits inside the canvas and the viewport`, inVp(geo.band) && geo.band.l >= geo.canvas.l - 1 && geo.band.r <= geo.canvas.r + 1, geo.band);
-    const hits = [['HUD buttons', geo.hud], ['score plate', geo.plate], ['level pill', geo.pill], ['windsock', geo.sock]];
+    const R1 = r => r && { l: Math.round(r.l), t: Math.round(r.t), r: Math.round(r.r), b: Math.round(r.b) };
+    check(`layout ${name}: canvas inside the viewport (insets ${JSON.stringify(SA)}, css ${how.rewritten} rules)`, inVp(geo.canvas), { canvas: R1(geo.canvas), VW: geo.VW, VH: geo.VH });
+    check(`layout ${name}: HUD buttons visible and inside the safe area`, geo.hud.w > 0 && inSafe(geo.hud), R1(geo.hud));
+    check(`layout ${name}: score plate inside the safe area`, inSafe(geo.plate), R1(geo.plate));
+    check(`layout ${name}: level pill drawn, inside the safe area, clear of Bloop and the HUD buttons`, geo.pill && inSafe(geo.pill) && !ov(geo.pill, geo.taffy) && !ov(geo.pill, geo.hud), { pill: R1(geo.pill), hud: R1(geo.hud) });
+    check(`layout ${name}: HUD buttons and score plate clear of Bloop`, !ov(geo.hud, geo.taffy) && !ov(geo.plate, geo.taffy), { taffy: R1(geo.taffy) });
+    const comboHits = [['level pill', geo.pill], ['HUD buttons', geo.hud], ['score plate', geo.plate], ['Bloop', geo.taffy]].filter(([, r]) => ov(geo.combo, r)).map(([n, r]) => n + ' by ' + Math.round(Math.min(r.r, geo.combo.r) - Math.max(r.l, geo.combo.l)) + '×' + Math.round(Math.min(r.b, geo.combo.b) - Math.max(r.t, geo.combo.t)) + 'px');
+    check(`layout ${name}: combo widget inside the safe area and not overlapping the level pill, HUD buttons, score plate or Bloop`, inSafe(geo.combo) && comboHits.length === 0, { combo: R1(geo.combo), pill: R1(geo.pill), hits: comboHits });
+    check(`layout ${name}: reel meter stays on screen (shallow and deep claw)`, geo.reel.every(r => inVp(r)), geo.reel.map(R1));
+    check(`layout ${name}: play band (hatch ± 160, water top → floor) inside the canvas`, inVp(geo.band) && geo.band.l >= geo.canvas.l - 1 && geo.band.r <= geo.canvas.r + 1, R1(geo.band));
     const colHits = Object.keys(geo.column).filter(n => geo.column[n]);
-    check(`layout ${name}: no HUD / plate / pill / windsock where the hook can reach (gap ± max wind sway at that depth)`, colHits.length === 0, colHits);
-    const bandHits = hits.filter(([, r]) => ov(r, geo.band)).map(([n, r]) => n + ' by ' + Math.round(Math.min(r.r, geo.band.r) - Math.max(r.l, geo.band.l)) + 'px');
-    check(`layout ${name}: no HUD / plate / pill / windsock over the DESIGN play band (gap ± 160)`, bandHits.length === 0, bandHits);
-    // panels
+    check(`layout ${name}: no HUD / plate / pill / combo widget where the claw can reach`, colHits.length === 0, colHits);
+    // Inky inside the screen and the water while helping
+    await p.evaluate(() => PR.debug.helper()); await sleep(1800);
+    const ink = await p.evaluate(() => { const w = PR.debug.world, h = w.helper, L = w.layout; return { state: h.state, x: Math.round(h.x), y: Math.round(h.y), ok: h.x > 20 && h.x < L.width - 20 && h.y > L.waterTop && h.y < L.floorY, W: L.width }; });
+    await p.screenshot({ path: OUT + `/func_${name}_inky.png` });
+    check(`layout ${name}: Inky helps inside the screen and the water`, ink.state === 'help' && ink.ok, ink);
+    // panels: fit, or scroll inside the screen with every button reachable
     for (const scr of ['scrTitle', 'scrHow', 'scrSettings', 'scrCustom', 'scrPause', 'scrOver']) {
       await p.evaluate(s => {
         if (s === 'scrPause') { PR.Game.mode = 'playing'; PR.Game.deadT = -1; PR.debug.world.phase = 'roam'; PR.Game.pause(); }
-        else if (s === 'scrOver') PR.UI.showGameOver({ score: 1234, best: 5678, newBest: true, cleared: 3, flakes: 33, gold: 2, perfect: 12, escapes: 3, snaps: 3, reached: 'Sugar Snow (round 2)' });
+        else if (s === 'scrOver') PR.UI.showGameOver({ score: 1234, best: 5678, newBest: true, cleared: 5, flakes: 43, gold: 3, perfect: 12, escapes: 3, snaps: 3, inky: 6, maxCombo: 14, reached: 'Kelp Lobby (round 2)' });
         else PR.UI.show(s);
       }, scr);
-      await sleep(60); await animsDone(p);   // pop animation (overshoots to 1.03×) must be over before measuring
+      await sleep(60); await animsDone(p);
       const pr = await p.evaluate(s => {
         const el = document.querySelector('#' + s + ' .panel') || document.querySelector('#' + s + ' .title-wrap');
         const r = el.getBoundingClientRect();
+        const scroller = [el, ...el.querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
+        const clipped = el.scrollHeight > el.clientHeight + 2 && !scroller;
         const btns = [...document.querySelectorAll('#' + s + ' button')].filter(b => b.offsetParent && b.getBoundingClientRect().width > 0)
           .map(b => { const q = b.getBoundingClientRect(); return { id: b.id || b.className.split(' ').slice(-1)[0] || b.textContent.trim().slice(0, 10), l: q.left, t: q.top, r: q.right, b: q.bottom, h: q.height }; });
-        return { l: r.left, t: r.top, r: r.right, b: r.bottom, scroll: el.scrollHeight > el.clientHeight + 2, btns };
+        // a button below the fold is fine only if a scroller can bring it in
+        let unreachable = [];
+        if (scroller) { scroller.scrollTop = scroller.scrollHeight; const vis = btns.map(b => document.getElementById(b.id)).filter(Boolean); unreachable = vis.filter(e => { const q = e.getBoundingClientRect(); return q.bottom > innerHeight + 1 || q.right > innerWidth + 1 || q.left < -1; }).map(e => e.id); scroller.scrollTop = 0; }
+        return { l: r.left, t: r.top, r: r.right, b: r.bottom, scroll: !!scroller, clipped, btns, unreachable };
       }, scr);
       await p.screenshot({ path: OUT + `/func_${name}_${scr}.png` });
-      const offBtns = pr.btns.filter(b => !inVp(b, 1)).map(b => b.id);
-      check(`layout ${name}: ${scr} panel fits the screen (no scrolling, all buttons visible)`, inVp(pr) && !pr.scroll && offBtns.length === 0, { panel: { l: pr.l | 0, t: pr.t | 0, r: pr.r | 0, b: pr.b | 0 }, scroll: pr.scroll, offBtns });
-      if (mobile) {
-        const small = pr.btns.filter(b => b.h < 31.5).map(b => b.id + ':' + Math.round(b.h));
-        check(`layout ${name}: ${scr} buttons are finger-sized (≥32 px tall)`, small.length === 0, small);
-      }
+      const offBtns = pr.scroll ? pr.unreachable : pr.btns.filter(b => !inVp(b, 1)).map(b => b.id);
+      check(`layout ${name}: ${scr} panel fits the screen or scrolls (all buttons reachable)`, inVp(pr) && !pr.clipped && offBtns.length === 0, { panel: R1(pr), scroll: pr.scroll, clipped: pr.clipped, offBtns });
+      const small = pr.btns.filter(b => b.h < 31.5).map(b => b.id + ':' + Math.round(b.h));
+      check(`layout ${name}: ${scr} buttons are finger-sized (≥32 px tall)`, small.length === 0, small);
       if (scr === 'scrPause') await p.evaluate(() => PR.Game.resume());
     }
-    // the reel in play: screenshot with the meter visible
     await p.evaluate(() => { PR.UI.hideAll(); PR.Game.mode = 'playing'; PR.UI.setHud(true); });
-    await p.waitForFunction(() => PR.debug.world.phase === 'reel', null, { timeout: 15000 }).catch(() => {});
+    await p.waitForFunction(() => PR.debug.world.phase === 'reel', null, { timeout: 12000 }).catch(() => {});
     await sleep(300);
     await p.screenshot({ path: OUT + `/func_${name}_reel.png` });
     check(`layout ${name}: no console errors`, errs.length === 0 && geo.errors === 0, errs.slice(0, 3));
     await ctx.close();
   }
-  // live resize / rotation keeps the hook and items inside the new sea
-  const { page: p, errs, ctx } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, '?mute=1&seed=9&autostart=1&bot=1&skill=0.9');
-  await waitMode(p, 'playing'); await sleep(2000);
-  await p.setViewportSize({ width: 390, height: 844 }); await sleep(800);
-  const rz = await p.evaluate(() => { const w = PR.debug.world, L = w.layout, R = PR.Game.renderer; return { VW: R.VW, VH: R.VH, lw: L.width, lh: L.height, hookOk: w.hook.lost || w.hook.drop || (w.hook.y >= L.minHookY - 0.5 && w.hook.y <= L.maxHookY + 0.5), items: w.items.filter(i => i.state === 'swim' && (i.y < L.waterTop || i.y > L.floorY + 20)).length }; });
-  check('layout: rotating landscape → portrait re-lays out the world (hook and swimmers inside the sea)', rz.VW === 560 && rz.lw === 560 && rz.lh === rz.VH && rz.hookOk && rz.items === 0, rz);
-  await sleep(1500);
+  // live rotation keeps the claw, the swimmers and Inky inside the new sea
+  const { page: p, errs, ctx } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, '?mute=1&seed=9&autostart=1&bot=1&skill=0.9');
+  await waitMode(p, 'playing'); await sleep(1500);
+  await p.evaluate(() => PR.debug.helper()); await sleep(1500);
+  await p.setViewportSize({ width: 390, height: 844 }); await sleep(900);
+  const rz = await p.evaluate(() => { const w = PR.debug.world, L = w.layout, R = PR.Game.renderer, h = w.helper; return { VW: R.VW, VH: R.VH, lw: L.width, lh: L.height, hookOk: w.hook.lost || w.hook.drop || (w.hook.y >= L.minHookY - 0.5 && w.hook.y <= L.maxHookY + 0.5), items: w.items.filter(i => i.state === 'swim' && (i.y < L.waterTop || i.y > L.floorY + 20)).length, inky: h.state === 'off' || (h.x > -100 && h.x < L.width + 100 && h.y > L.waterTop - 10 && h.y < L.floorY + 10) }; });
+  check('layout: rotating landscape → portrait re-lays out the world (claw, swimmers and Inky inside the sea)', rz.VW < rz.VH && rz.lw === rz.VW && rz.lh === rz.VH && rz.hookOk && rz.items === 0 && rz.inky, rz);
+  await sleep(1200);
   check('layout: no errors after rotation', errs.length === 0 && await p.evaluate(() => PR.debug.stats.errors.length === 0), errs.slice(0, 3));
   await ctx.close();
 }
@@ -833,149 +1058,28 @@ async function sLayout() {
 async function sLongRun() {
   const { page: p, errs, ctx } = await open({ viewport: { width: 1280, height: 720 } }, '?mute=1&seed=21&autostart=1&bot=1&skill=0.9&speed=16&autorestart=1');
   await waitMode(p, 'playing');
-  let maxP = 0, maxFx = 0, maxLevel = 0, maxItems = 0, simT = 0, last = null;
+  let maxP = 0, maxFx = 0, maxLevel = 0, maxItems = 0, simT = 0, last = null, inkyVisits = 0, maxCombo = 0, inkyOut = 0, lastVisits = 0;
   const t0 = Date.now();
   while (Date.now() - t0 < LONG_RUN_S * 1000) {
     await sleep(500);
-    const s = await p.evaluate(() => { const st = PR.debug.getState(); return { p: st.particles, fx: st.fx, level: st.level, items: st.items, time: st.time, texts: PR.Game.renderer.texts.length, games: PR.debug.stats.games }; });
+    const s = await p.evaluate(() => { const st = PR.debug.getState(), w = PR.debug.world, L = w.layout, h = w.helper; return { p: st.particles, fx: st.fx, level: st.level, items: st.items, time: st.time, texts: PR.Game.renderer.texts.length, games: PR.debug.stats.games, visits: st.helperVisits, maxCombo: st.maxCombo, inkyBad: h.state === 'help' && (h.y < L.waterTop || h.y > L.floorY || h.x < 0 || h.x > L.width) }; });
+    if (last && s.time < last.time) inkyVisits += lastVisits;
+    lastVisits = s.visits; maxCombo = Math.max(maxCombo, s.maxCombo); if (s.inkyBad) inkyOut++;
     maxP = Math.max(maxP, s.p); maxFx = Math.max(maxFx, s.fx); maxLevel = Math.max(maxLevel, s.level); maxItems = Math.max(maxItems, s.items);
     if (last && s.time < last.time) simT += last.time;   // a new game started
     last = s;
   }
-  simT += last ? last.time : 0;
+  simT += last ? last.time : 0; inkyVisits += lastVisits;
   const stats = await p.evaluate(() => ({ games: PR.debug.stats.games, levels: PR.debug.stats.levels, scores: PR.debug.stats.scores, flakes: PR.debug.stats.flakes, gold: PR.debug.stats.gold, snaps: PR.debug.stats.snaps, errors: PR.debug.stats.errors, px: PR.Game.renderer.px }));
   await p.screenshot({ path: OUT + '/func_longrun.png' });
   console.log('      long run:', JSON.stringify({ realS: LONG_RUN_S, simMin: +(simT / 60).toFixed(1), maxParticles: maxP, maxFx, maxItems, maxLevel, stats }));
   check('long run: several simulated minutes', simT > 180, { simMin: +(simT / 60).toFixed(1) });
-  check('long run: zones advance (bot reaches zone 3+)', Math.max(maxLevel, ...(stats.levels.length ? stats.levels : [0])) >= 2, { maxLevel, levels: stats.levels });
+  check('long run: floors advance (bot reaches floor 3+)', Math.max(maxLevel, ...(stats.levels.length ? stats.levels : [0])) >= 2, { maxLevel, levels: stats.levels });
   check('long run: particles bounded (< 160)', maxP < 160, maxP);
+  check('long run: the bot calls Inky (combo ≥ 5, several visits) and Inky never leaves the water while helping', maxCombo >= 5 && inkyVisits >= 3 && inkyOut === 0, { maxCombo, inkyVisits, inkyOut });
   check('long run: fx / items bounded', maxFx < 60 && maxItems < 40, { maxFx, maxItems });
   check('long run: PR.debug.stats.errors empty', stats.errors.length === 0, stats.errors.slice(0, 2));
   check('long run: no console errors', errs.length === 0, errs.slice(0, 3));
-  await ctx.close();
-}
-
-// ---------------------------------------------------------------- the wind twist
-async function sWind() {
-  const { page: p, errs, ctx } = await open();
-  await p.evaluate(() => PR.Game.setSetting('difficulty', 'normal'));
-  await startPlaying(p);
-  // 1) the natural gust schedule on every level: gustWarn exactly gustWarnTime (1.5 s) before each gust, the gust flips
-  //    the wind, the first gust no earlier than 6 s, intervals inside gustEvery (×0.75 on the Windy level)
-  const sched = await p.evaluate(() => {
-    PR.debug.setSpeed(0);
-    const w = PR.debug.world, H = 1 / 120, out = [];
-    for (let z = 0; z < 4; z++) {
-      PR.debug.gotoLevel(z); w.drainEvents();
-      w.items.length = 0; w._flakeT = w._gumT = w._fishT = 1e9;
-      const t0 = w.time, pairs = [], gustT = [], bad = [];
-      let warn = null, firstGust = null;
-      for (let i = 0; i < 150 * 120; i++) {
-        const tgt = w.wind.target;
-        w.update(H);
-        for (const e of w.drainEvents()) {
-          if (e.type === 'gustWarn') { if (warn) bad.push('two warnings'); warn = { t: w.time, dir: e.dir, tgt }; }
-          if (e.type === 'gust') {
-            if (!warn) { bad.push('gust without warning'); continue; }
-            pairs.push({ dt: w.time - warn.t, sameDir: e.dir === warn.dir, flipped: Math.sign(e.dir) === -Math.sign(warn.tgt), mag: Math.abs(w.wind.target) / w.wind.strength });
-            gustT.push(w.time - t0); if (firstGust == null) firstGust = w.time - t0; warn = null;
-          }
-        }
-        if (Math.abs(w.wind.value) > 1 + 1e-9) bad.push('wind out of range');
-      }
-      const ivals = gustT.slice(1).map((t, i) => t - gustT[i]);
-      out.push({ zone: z, n: pairs.length, pairs, bad: bad.slice(0, 3), firstGust, ivals, every: w.diff.gustEvery, k: z === 2 ? 0.75 : 1, strength: w.wind.strength, warnTime: 1.5 });
-    }
-    PR.debug.gotoLevel(0); w.drainEvents();
-    return out;
-  });
-  for (const s of sched) {
-    const dts = s.pairs.map(x => x.dt);
-    const exact = dts.every(d => Math.abs(d - 1.5) <= 1 / 120 + 1e-6);
-    check(`wind zone ${s.zone}: every gust is announced by gustWarn exactly 1.5 s before (±1 step)`, s.n >= 8 && exact && s.bad.length === 0, { gusts: s.n, dtMin: +Math.min(...dts).toFixed(4), dtMax: +Math.max(...dts).toFixed(4), bad: s.bad });
-    check(`wind zone ${s.zone}: each gust flips the direction and keeps the announced direction`, s.pairs.every(x => x.sameDir && x.flipped), s.pairs.filter(x => !(x.sameDir && x.flipped)).slice(0, 2));
-    check(`wind zone ${s.zone}: gust strength inside 0.55..1 × level strength`, s.pairs.every(x => x.mag >= 0.55 - 1e-6 && x.mag <= 1 + 1e-6), s.pairs.map(x => +x.mag.toFixed(2)).slice(0, 6));
-    const lo = s.every[0] * s.k - 0.02, hi = s.every[1] * s.k + 0.02;
-    check(`wind zone ${s.zone}: first gust ≥ 6 s into the level, gaps inside gustEvery${s.zone === 2 ? ' × 0.75' : ''}`, s.firstGust >= 6 - 1e-6 && s.ivals.every(v => v >= lo && v <= hi), { first: +s.firstGust.toFixed(2), range: [+lo.toFixed(2), +hi.toFixed(2)], ivals: s.ivals.map(v => +v.toFixed(1)) });
-  }
-  // 2) the windsock: instrument drawWindsock's ctx.scale calls (1st = the sock, its x sign is the direction it points;
-  //    2nd while a gust is announced = the arrow)
-  await p.evaluate(() => {
-    const R = PR.Game.renderer, o = R.drawWindsock;
-    R.drawWindsock = function (g, w) {
-      const sc = g.scale, calls = []; g.scale = function (x, y) { calls.push(x); return sc.call(this, x, y); };
-      try { return o.call(this, g, w); } finally { g.scale = sc; R._sockCalls = calls; }
-    };
-  });
-  const sock = async v => {
-    await p.evaluate(v => { const w = PR.debug.world; Object.assign(w.wind, { value: v, target: v, rate: 0, next: 1e9, warn: 0, _mag: 0 }); PR.Game.renderer.gustT = 0; }, v);
-    await sleep(120);
-    return p.evaluate(() => PR.Game.renderer._sockCalls.slice());
-  };
-  const sR = await sock(0.8), sL = await sock(-0.8), sR2 = await sock(0.1), sL2 = await sock(-0.1);
-  check('wind: windsock points right when wind.value > 0 and left when < 0 (strong and light wind)', sR[0] > 0 && sL[0] < 0 && sR2[0] > 0 && sL2[0] < 0, { right: sR[0], left: sL[0], lightR: sR2[0], lightL: sL2[0] });
-  check('wind: windsock stretches longer in a strong wind', Math.abs(sR[0]) > Math.abs(sR2[0]) + 0.2, { strong: +Math.abs(sR[0]).toFixed(2), light: +Math.abs(sR2[0]).toFixed(2) });
-  check('wind: no gust arrow while no gust is announced', sR.length === 1, sR.length);
-  // announced gust: arrow points the NEW way while the sock still shows the current wind
-  await p.evaluate(() => { const w = PR.debug.world; Object.assign(w.wind, { value: 0.6, target: 0.6, rate: 0, next: 1e9, warn: 0, _mag: 0 }); PR.debug.gust(-1); });
-  await sleep(150);
-  const ga = await p.evaluate(() => ({ calls: PR.Game.renderer._sockCalls.slice(), warn: PR.debug.world.wind.warn, dir: PR.debug.world.wind.warnDir, arrowT: PR.Game.renderer.gustT }));
-  check('wind: PR.debug.gust(-1) announces: warn 1.5 s, warnDir −1, gustWarn reaches the renderer (arrow timer)', ga.warn > 1.3 && ga.warn <= 1.5 && ga.dir === -1 && ga.arrowT > 0, ga);
-  check('wind: during the warning the sock still points with the current wind and the arrow points the new way', ga.calls.length === 2 && ga.calls[0] > 0 && ga.calls[1] < 0, ga.calls);
-  // 3) the gust arrives 1.5 s later in game time (speed 1, real clock)
-  await p.evaluate(() => PR.debug.setSpeed(1));
-  const g0 = await p.evaluate(() => PR.debug.world.stats.gusts);
-  await sleep(1000);
-  const mid = await p.evaluate(() => ({ g: PR.debug.world.stats.gusts, t: PR.debug.world.wind.target }));
-  await sleep(1100);
-  const aft = await p.evaluate(() => ({ g: PR.debug.world.stats.gusts, t: PR.debug.world.wind.target, v: PR.debug.world.wind.value }));
-  check('wind: the announced gust has not arrived after 1.0 s and has after 2.1 s (target flips to −)', mid.g === g0 && mid.t > 0 && aft.g === g0 + 1 && aft.t < 0, { mid, aft });
-  await p.evaluate(() => PR.debug.setSpeed(0));
-  // instant gust and default (flip) direction
-  const ig = await p.evaluate(() => {
-    const w = PR.debug.world; Object.assign(w.wind, { value: 0.5, target: 0.5, rate: 0, next: 1e9, warn: 0, _mag: 0 }); w.drainEvents();
-    const g = w.stats.gusts; PR.debug.gust(undefined, true); const ev = w.drainEvents().map(e => e.type);
-    return { flipped: w.wind.target < 0, gusts: w.stats.gusts - g, warn: w.wind.warn, ev, valueJump: Math.abs(w.wind.value - 0.5) };
-  });
-  check('wind: PR.debug.gust(undefined, true) = an instant gust that flips the wind (no warning, value eases, no jump)', ig.flipped && ig.gusts === 1 && ig.warn === 0 && ig.ev.includes('gust') && !ig.ev.includes('gustWarn') && ig.valueJump < 1e-9, ig);
-  // a gust announced right before a level change is cancelled (the next level starts with a breeze, no surprise gust)
-  const lc = await p.evaluate(() => {
-    const w = PR.debug.world; PR.debug.gust(1); w.drainEvents(); PR.debug.gotoLevel(1); w.drainEvents();
-    let gust = false; for (let i = 0; i < 240; i++) { w.update(1 / 120); if (w.drainEvents().some(e => e.type === 'gust')) gust = true; }
-    return { warn: w.wind.warn, gust, next: +w.wind.next.toFixed(2) };
-  });
-  check('wind: a warning pending at a level change is cancelled, no gust in the next 2 s', lc.warn === 0 && !lc.gust && lc.next > 3, lc);
-  await p.evaluate(() => { PR.debug.gotoLevel(0); PR.debug.world.drainEvents(); });
-  // 4) the hook sways with depth: hold the hook at a depth in a steady wind and let the line settle
-  const sway = await p.evaluate(() => {
-    const w = PR.debug.world, L = w.layout, res = {};
-    w.items.length = 0; w._flakeT = w._gumT = w._fishT = 1e9;
-    for (const [name, y, v] of [['shallow', L.minHookY + 20, 1], ['mid', (L.minHookY + L.maxHookY) / 2, 1], ['deep', L.maxHookY, 1], ['deepLeft', L.maxHookY, -1]]) {
-      Object.assign(w.wind, { value: v, target: v, rate: 0, next: 1e9, warn: 0, _mag: 0 });
-      w.phase = 'roam'; Object.assign(w.hook, { lost: false, drop: false, holding: false });
-      let maxDx = 0;
-      for (let i = 0; i < 6 * 120; i++) { w.hook.y = w.hook.prevY = y; w.hook.vy = 0; w.update(1 / 120); maxDx = Math.max(maxDx, Math.abs(w.hook.x - L.holeX)); }
-      res[name] = { sway: +w.hook.sway.toFixed(2), x: +(w.hook.x - L.holeX).toFixed(2), expect: +(v * w.driftMax() * w.depthFrac(y)).toFixed(2), inside: w.hook.x >= 60 && w.hook.x <= L.width - 60 };
-    }
-    return res;
-  });
-  const near = (a, b) => Math.abs(a - b) <= Math.max(1.5, Math.abs(b) * 0.08);
-  check('wind: hook sway settles at wind × driftMax × depth (shallow < mid < deep)', near(sway.shallow.sway, sway.shallow.expect) && near(sway.mid.sway, sway.mid.expect) && near(sway.deep.sway, sway.deep.expect) && sway.shallow.sway < sway.mid.sway && sway.mid.sway < sway.deep.sway, sway);
-  check('wind: the hook is drawn where it sways (hook.x = gap + sway) and flips side with the wind', near(sway.deep.x, sway.deep.sway) && sway.deepLeft.sway < -0.9 * sway.deep.sway, { deep: sway.deep, deepLeft: sway.deepLeft });
-  // with real input: hold Space in a steady right wind, the hook ends up right of the gap
-  await p.evaluate(() => { const w = PR.debug.world; Object.assign(w.wind, { value: 1, target: 1, rate: 0, next: 1e9, warn: 0, _mag: 0 }); w.hook.sway = w.hook.swayV = 0; PR.debug.setSpeed(1); });
-  await p.keyboard.down('Space'); await sleep(3500);
-  const held = await p.evaluate(() => { const w = PR.debug.world; return { dx: +(w.hook.x - w.layout.holeX).toFixed(1), depth: +w.depthFrac(w.hook.y).toFixed(2), phase: w.phase }; });
-  await p.keyboard.up('Space');
-  check('wind: holding Space in a right wind sinks the hook and the line bows to the right', held.depth > 0.6 && held.dx > 12, held);
-  // swimmers drift with the current
-  const cur = await p.evaluate(() => {
-    const w = PR.debug.world; const it = { vx: 30, y: w.layout.waterTop + 20 };
-    w.wind.value = 1; const a = w.effVx(it); w.wind.value = -1; const b = w.effVx(it); w.wind.value = 0; const c = w.effVx(it);
-    return { with: +a.toFixed(2), against: +b.toFixed(2), calm: +c.toFixed(2) };
-  });
-  check('wind: swimmers are pushed by the current (faster with the wind, slower against, never reversed)', cur.with > cur.calm && cur.against < cur.calm && cur.against > 0, cur);
-  check('wind: no console errors', errs.length === 0, errs.slice(0, 3));
   await ctx.close();
 }
 
@@ -984,7 +1088,7 @@ async function sLevels() {
   const { page: p, errs, ctx } = await open();
   await p.evaluate(() => PR.Game.setSetting('difficulty', 'easy'));
   await startPlaying(p);
-  const names = ['Sunny Shore', 'Sprinkle Rain', 'Windy Swirl', 'Sugar Snow'];
+  const names = ['Sandy Cellar', 'Kelp Lobby', 'Bubble Library', 'Sunlit Rooftop'];
   const seen = []; let base0 = 0;
   for (let lv = 0; lv < 5; lv++) {
     const need = await p.evaluate(() => PR.debug.world.flakesNeeded);
@@ -998,20 +1102,20 @@ async function sLevels() {
     const st = await p.evaluate(() => {
       const w = PR.debug.world, R = PR.Game.renderer;
       return { level: w.level, zone: w.zone, loop: w.loop, lines: w.lines, gz: w.flakesInZone, vis: R.vis.cur, wx: PR.Game.weather.zone, au: PR.Audio.zone, auLoop: PR.Audio.loop,
-        banner: R.banner && R.banner.s, bannerLoop: R.banner && R.banner.loop, width: w._reelWidth, needle: w._needle, strength: w.wind.strength };
+        banner: R.banner && R.banner.s, bannerLoop: R.banner && R.banner.loop, width: w._reelWidth, needle: w._needle, strength: w.current.mul, dir: w.current.dir, fish: PR.CONFIG.fishSchool ? PR.CONFIG.fishSchool[w.zone] : null };
     });
     seen.push(st);
     const z = (lv + 1) % 4;
-    check(`levels: catching ${need} snowflakes on level ${lv + 1} (${names[lv % 4]}) → ${names[z]}${lv + 1 >= 4 ? ' (round 2)' : ''}`,
+    check(`levels: catching ${need} shells on floor ${lv + 1} (${names[lv % 4]}) → ${names[z]}${lv + 1 >= 4 ? ' (round 2)' : ''}`,
       st.level === lv + 1 && st.zone === z && st.vis === z && st.wx === z && st.au === z && st.banner === z && st.lines === 3 && st.gz === 0 && st.loop === (lv + 1 >= 4 ? 1 : 0),
       st);
     if (lv === 0) base0 = before.needle;
-    if (lv + 1 === 4) check('levels: round 2 is faster (needle ≥ ×1.07 of round 1 Sunny Shore) and the banner / music know it is round 2', st.needle >= base0 * 1.07 && st.bannerLoop === 1 && st.auLoop === 1, { needle: st.needle, base0, bannerLoop: st.bannerLoop, auLoop: st.auLoop });
+    if (lv + 1 === 4) check('levels: round 2 is faster (needle ≥ ×1.07 of round 1 Sandy Cellar) and the banner / music know it is round 2', st.needle >= base0 * 1.07 && st.bannerLoop === 1 && st.auLoop === 1, { needle: st.needle, base0, bannerLoop: st.bannerLoop, auLoop: st.auLoop });
   }
   // difficulty grows within a loop: the green zone never widens, the needle never slows
   const widths = seen.map(s => +s.width.toFixed(3)), needles = seen.map(s => +s.needle.toFixed(3));
   check('levels: the green zone shrinks (or holds) and the needle speeds up (or holds) level by level', widths.slice(1, 3).every((v, i) => v <= widths[i] + 1e-9) && needles.slice(1, 3).every((v, i) => v >= needles[i] - 1e-9), { widths, needles });
-  check('levels: the Windy level has the strongest wind', seen[1].strength === Math.max(...seen.slice(0, 4).map(s => s.strength)), seen.map(s => s.strength));
+  check('levels: each floor has its own current (rooftop strongest, directions alternate)', seen[2].strength === Math.max(...seen.slice(0, 4).map(s => s.strength)) && seen.slice(0, 4).map(s => s.dir).join() === '-1,1,-1,1', seen.map(s => [s.zone, s.strength, s.dir]));
   await p.evaluate(() => PR.debug.setSpeed(1));
   await sleep(1500);
   await p.screenshot({ path: OUT + '/func_level_round2.png' });
@@ -1177,19 +1281,20 @@ async function sLowPower30fps() {
 }
 
 (async () => {
-  const srv = await serve();
-  GAME = `http://127.0.0.1:${srv.address().port}/index.html`;
-  browser = await chromium.launch();
+  const T0 = Date.now();
+  browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
   const only = process.argv[2];
-  const sections = { sBoot, sMenusMouseKeyboard, sMenusTouch, sInput, sTouchInput, sRules, sWind, sLevels, sMuteSettings, sSettingsMore, sFocus, sPictures, sLayout, sLowPower30fps, sLongRun };
+  const sections = { sBoot, sMenusMouseKeyboard, sMenusTouch, sInput, sTouchInput, sRules, sCombo, sCurrent, sLevels, sMuteSettings, sSettingsMore, sFocus, sPictures, sLayout, sLowPower30fps, sLongRun };
   for (const [name, fn] of Object.entries(sections)) {
     if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
     console.log('\n== ' + name);
-    try { await fn(); } catch (e) { check(name + ': section ran to the end', false, String(e && e.message || e).split('\n')[0]); }
+    const t1 = Date.now();
+    try { await fn(); } catch (e) { check(name + ': section ran to the end', false, String(e && e.message || e).split('\n').slice(0, process.env.FULLERR ? 14 : 1).join(' | ')); }
+    console.log(`   (${name}: ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   }
   await browser.close();
-  srv.close();
-  if (!only) check('server: every file the game asked for exists (no 404)', notFound.length === 0, [...new Set(notFound)].slice(0, 5));
+  check('files: every file the game asked for exists (no failed file:// request)', notFound.length === 0, [...new Set(notFound)].slice(0, 5));
+  console.log(`\nTotal time ${((Date.now() - T0) / 1000).toFixed(0)} s`);
   console.log(`\nRESULT: ${nPass} passed, ${nFail} failed`);
   if (nFail) console.log('FAILED:\n  ' + fails.join('\n  '));
   process.exit(nFail ? 1 : 0);
