@@ -1,0 +1,387 @@
+{
+ "_about": "Lumi the penguin per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = centre of the NEAR drumstick ball tip (wave: the near flipper holds both sticks, hand = that stick tip; point: the stick tip to aim the hint / sparkle from); farHand = centre of the FAR drumstick tip (wave: the tip of the waving far flipper); nearPaw / farPaw = flipper tips; headTop = [x, y] of the feather-tuft top (speech-bubble tail / stars over the head; the round head itself starts at y 48; the feathers reach y 33); eye = near eye centre; bbox = measured opaque box [x0, y0, x1, y1] (added by tools/lumi_sheet.js).",
+ "idle": {
+  "hand": [
+   74,
+   158
+  ],
+  "farHand": [
+   271,
+   161
+  ],
+  "nearPaw": [
+   72,
+   228
+  ],
+  "farPaw": [
+   240,
+   224
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   58,
+   33,
+   280,
+   297
+  ]
+ },
+ "blink": {
+  "hand": [
+   74,
+   158
+  ],
+  "farHand": [
+   271,
+   161
+  ],
+  "nearPaw": [
+   72,
+   228
+  ],
+  "farPaw": [
+   240,
+   224
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   58,
+   33,
+   280,
+   297
+  ]
+ },
+ "talk": {
+  "hand": [
+   74,
+   158
+  ],
+  "farHand": [
+   285,
+   122
+  ],
+  "nearPaw": [
+   72,
+   228
+  ],
+  "farPaw": [
+   246,
+   180
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   58,
+   33,
+   295,
+   297
+  ]
+ },
+ "happy": {
+  "hand": [
+   29,
+   142
+  ],
+  "farHand": [
+   279,
+   133
+  ],
+  "nearPaw": [
+   62,
+   204
+  ],
+  "farPaw": [
+   244,
+   194
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   20,
+   33,
+   288,
+   297
+  ]
+ },
+ "cheer": {
+  "hand": [
+   49,
+   60
+  ],
+  "farHand": [
+   259,
+   60
+  ],
+  "nearPaw": [
+   66,
+   128
+  ],
+  "farPaw": [
+   242,
+   128
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   19,
+   33,
+   291,
+   297
+  ]
+ },
+ "think": {
+  "hand": [
+   74,
+   158
+  ],
+  "farHand": [
+   173,
+   149
+  ],
+  "nearPaw": [
+   72,
+   228
+  ],
+  "farPaw": [
+   240,
+   168
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   58,
+   23,
+   273,
+   297
+  ]
+ },
+ "oops": {
+  "hand": [
+   74,
+   158
+  ],
+  "farHand": [
+   285,
+   129
+  ],
+  "nearPaw": [
+   72,
+   228
+  ],
+  "farPaw": [
+   248,
+   188
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   58,
+   35,
+   294,
+   297
+  ]
+ },
+ "wave": {
+  "hand": [
+   74,
+   158
+  ],
+  "farHand": [
+   251,
+   119
+  ],
+  "nearPaw": [
+   72,
+   228
+  ],
+  "farPaw": [
+   248,
+   128
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   41,
+   33,
+   294,
+   297
+  ]
+ },
+ "point": {
+  "hand": [
+   74,
+   158
+  ],
+  "farHand": [
+   284,
+   111
+  ],
+  "nearPaw": [
+   72,
+   228
+  ],
+  "farPaw": [
+   244,
+   168
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   58,
+   33,
+   294,
+   297
+  ]
+ },
+ "dance": {
+  "hand": [
+   21,
+   153
+  ],
+  "farHand": [
+   270,
+   64
+  ],
+  "nearPaw": [
+   56,
+   214
+  ],
+  "farPaw": [
+   246,
+   130
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   12,
+   34,
+   286,
+   297
+  ]
+ },
+ "beat": {
+  "hand": [
+   207,
+   277
+  ],
+  "farHand": [
+   283,
+   280
+  ],
+  "nearPaw": [
+   146,
+   242
+  ],
+  "farPaw": [
+   244,
+   222
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   58,
+   33,
+   299,
+   297
+  ]
+ },
+ "full_wave": {
+  "hand": [
+   38,
+   67
+  ],
+  "farHand": [
+   260,
+   250
+  ],
+  "nearPaw": [
+   64,
+   132
+  ],
+  "farPaw": [
+   232,
+   186
+  ],
+  "headTop": [
+   151,
+   34
+  ],
+  "eye": [
+   124,
+   106
+  ],
+  "bbox": [
+   28,
+   33,
+   294,
+   297
+  ]
+ }
+}
