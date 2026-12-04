@@ -13,20 +13,26 @@
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const easeOutBack = t => { const c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
-  const MOODS = ['morning', 'noon', 'sunset', 'night'];
-  // tools/env_scenes.js RECIPE tables
-  const SKY = { morning: [[0, '#FAD6E0'], [1, '#FFF1E4']], noon: [[0, '#8FD0F4'], [1, '#E2F5FD']],
-    sunset: [[0, '#C98BC0'], [0.45, '#FFC9A0'], [1, '#FFE7C2']], night: [[0, '#1F2550'], [1, '#44508A']] };
-  const GROUND_BOTTOM = { morning: '#E8D9E7', noon: '#DCD6EC', sunset: '#E8CFD9', night: '#363D72' };
-  const ENV = { LAKE: { y0: 560, y1: 700 }, MOODS };   // LAKE = the cloud-sea horizon strip (ends the sky gradient)
-  const SUN = { landscape: { morning: { x: .3, y: .2, size: 140 }, noon: { x: .71, y: .1, size: 150 }, sunset: { x: .84, y: .15, size: 176 }, night: { x: .86, y: .40, size: 150 } },
-    portrait: { morning: { x: .2, y: .24, size: 120 }, noon: { x: .72, y: .18, size: 130 }, sunset: { x: .78, y: .27, size: 150 }, night: { x: .8, y: .40, size: 130 } } };
-  const MOON = { landscape: { x: .74, y: .13, size: 130 }, portrait: { x: .74, y: .2, size: 120 } };
-  const STARS = { density: 1 / 3800, max: 200, r: [0.7, 2.1], twinkle: 0.35 };
-  const CLOUDS = { morning: { alpha: .85, tint: 'rgba(255,214,226,0.35)' }, noon: { alpha: .95, tint: null },
-    sunset: { alpha: .85, tint: 'rgba(255,190,170,0.42)' }, night: { alpha: .3, tint: 'rgba(84,94,160,0.62)' } };
+  const MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
+  // tools/env_scenes.js RECIPE tables (arctic coast; DESIGN §0.1, §0.2, §0.4)
+  const SKY = { sunny: [[0, '#8FD3F5'], [1, '#E6F7FF']], breezy: [[0, '#A9C9E6'], [1, '#EAF2FA']],
+    rain: [[0, '#8C9DB4'], [1, '#C9D4E2']], rainbow: [[0, '#9FD8F2'], [1, '#F1FAFF']] };
+  const GROUND_BOTTOM = { sunny: '#DCE8F2', breezy: '#DEE7EF', rain: '#B9C5D1', rainbow: '#E3ECF6' };
+  // the sea band: linear gradient top (at E.sea.y0 = horizon) → bottom (at E.sea.y1, under the shore), shimmer lines in `line`
+  const SEA = { sunny: { top: '#AFD6E8', bottom: '#86B9D2', line: '#EAF7FD' }, breezy: { top: '#B3CCDE', bottom: '#8AABC4', line: '#F0F6FB' },
+    rain: { top: '#A2B1C1', bottom: '#7F92A6', line: '#CED8E3' }, rainbow: { top: '#B9E0EE', bottom: '#8DC1D8', line: '#F4FCFF' } };
+  // tile anchor lines: far horizon (far tile y), mid waterline (mid tile y), ground snow edge (ground tile y); HZ = horizon as a
+  // fraction of the safe height (landscape / portrait / tall portrait — keeps it ≥ 1.15 × item above the highest floe)
+  const ENV = { FAR_HZ: 640, MID_WL: 262, GROUND_LINE: 30, HZ: { landscape: 0.40, portrait: 0.40, tall: 0.32 },
+    SHORE: { landscape: 116, portrait: 270, tall: 300 }, MOODS };
+  const SUN = { landscape: { sunny: { x: .72, y: .12, size: 150 }, breezy: { x: .62, y: .15, size: 140 }, rain: { x: .8, y: .14, size: 140 }, rainbow: { x: .86, y: .13, size: 150 } },
+    portrait: { sunny: { x: .74, y: .15, size: 130 }, breezy: { x: .64, y: .17, size: 120 }, rain: { x: .78, y: .16, size: 120 }, rainbow: { x: .8, y: .15, size: 130 } } };
+  const MOON = { landscape: { x: .74, y: .13, size: 130 }, portrait: { x: .74, y: .2, size: 120 } };   // unused (no night)
+  const STARS = { density: 1 / 3800, max: 200, r: [0.7, 2.1], twinkle: 0.35 };                         // unused (starsA 0)
+  const CLOUDS = { sunny: { alpha: .95, tint: null }, breezy: { alpha: .9, tint: 'rgba(214,226,238,0.3)' },
+    rain: { alpha: .95, tint: 'rgba(112,126,148,0.55)' }, rainbow: { alpha: .9, tint: 'rgba(255,238,246,0.2)' } };
   // Lumi: 300×300 frames, feet anchor (150, 292); visible body y 43…295 (docs/art/lumi_bbox.json)
-  const LUMI = { w: 300, h: 300, ax: 150, ay: 292, body: 252 };
+  const LUMI = { w: 300, h: 300, ax: 150, ay: 292, body: 264 };
   const HOG = { w: 160, h: 120, ax: 80, ay: 116 };
   const BIRD = { w: 120, h: 100, ax: 60, ay: 96 };
   const ip = (o, k, a) => { const p = o['_p' + k], v = o[k]; return p == null || v == null ? v : p + (v - p) * a; };
@@ -54,20 +60,22 @@
   /* ---------- env recipe: copied verbatim from tools/env_scenes.js (pure) ---------- */
   function envLayout(W, H, ins) {
     ins = ins || { top: 0, left: 0, right: 0, bottom: 0 };
-    const portrait = H > W, tall = H / W > 1.6;
-    const campY = Math.round(H * (portrait ? 0.70 : 0.60));
-    const kp = portrait ? (tall ? 1.36 : 1.15) : 1;          // skill rule: background layers ×1.36 on tall portrait
-    const kf = 0.7 * kp, km = 0.86 * kp;
-    const kg = Math.max(1, Math.min(1.8, (H - campY) / 220));
-    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(W * (portrait ? 0.5 : 0.62) - 690 * kf), y: Math.round(campY - 30 * km - 720 * kf) };
-    const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(W * (portrait ? 0.5 : 0.45) - 410 * km), y: campY - 298 * km };
-    const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(W * (portrait ? 0.5 : 0.55) - 600 * kg), y: campY - 40 * kg };
-    ground.fillY = ground.y + 258 * kg;
-    const hillTop = far.y + 300 * kf;
-    const skyY1 = Math.round(far.y + ENV.LAKE.y0 * kf);
-    const lake = { y0: skyY1, y1: Math.round(far.y + ENV.LAKE.y1 * kf) };
-    const o = portrait ? 'portrait' : 'landscape', sun = {};
+    const portrait = H > W, tall = H / W > 1.6, o = portrait ? 'portrait' : 'landscape', ok = portrait ? (tall ? 'tall' : 'portrait') : 'landscape';
     const cw = W - ins.left - ins.right, ch = H - ins.top - ins.bottom;
+    // horizon (sea top) and the shore line (snow edge, where the sea meets the shore; Lumi stands below it)
+    const hz = Math.round(ins.top + ENV.HZ[ok] * ch);
+    const shore = Math.round(H - ins.bottom - ENV.SHORE[ok]);
+    const kp = portrait ? (tall ? 1.36 : 1.15) : 1;          // skill rule: background layers ×1.36 on tall portrait
+    const kf = 0.62 * kp, km = 0.7 * kp;
+    const kg = Math.max(1, Math.min(1.8, (H - shore + 30) / 230));
+    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(W * (portrait ? 0.5 : 0.6) - 600 * kf), y: hz - ENV.FAR_HZ * kf };
+    const wl = hz + Math.max(12, Math.round(0.09 * (shore - hz)));  // the mid layer's waterline: a little below the horizon
+    const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(W * (portrait ? 0.5 : 0.45) - 400 * km), y: wl - ENV.MID_WL * km, wl };
+    const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(W * 0.5 - 600 * kg), y: shore - ENV.GROUND_LINE * kg };
+    ground.fillY = ground.y + 258 * kg;
+    const sea = { y0: hz, y1: Math.round(shore + 30 * kg), shore };   // sea band: horizon → under the snow edge (behind ground)
+    const skyY1 = hz, lake = sea, hillTop = Math.round(far.y + (ENV.FAR_HZ - 300) * kf);
+    const sun = {};
     const bx = ins.left + 24 + Math.min(560, W - ins.right - 200 - ins.left - 24);
     for (const m of ENV.MOODS) {
       const s = SUN[o][m]; let x = ins.left + s.x * cw;
@@ -75,12 +83,11 @@
       sun[m] = { x, y: ins.top + s.y * ch, size: s.size };
     }
     const mo = MOON[o], moon = { x: ins.left + mo.x * cw, y: ins.top + mo.y * ch, size: mo.size };
-    const starsY1 = Math.round(far.y + 460 * kf);
-    const stars = { y1: starsY1, n: Math.min(STARS.max, Math.round(W * starsY1 * STARS.density)) };
+    const stars = { y1: hz, n: Math.min(STARS.max, Math.round(W * hz * STARS.density)) };
     const clouds = portrait
-      ? { y0: ins.top + 0.05 * H, y1: ins.top + 0.30 * H, s: 0.5 }
-      : { y0: ins.top + 30, y1: ins.top + 150, s: 0.6 };
-    return { portrait, tall, campY, streetY: campY, sandY: campY, kp, far, mid, ground, hillTop, skyY1, lake, sun, moon, stars, clouds, clock: [], volcano: [], starsY1 };
+      ? { y0: ins.top + 0.05 * H, y1: Math.min(ins.top + 0.28 * H, hz - 70), s: 0.5 }
+      : { y0: ins.top + 30, y1: Math.min(ins.top + 150, hz - 70), s: 0.6 };
+    return { portrait, tall, campY: shore, streetY: shore, sandY: shore, kp, far, mid, ground, sea, hillTop, skyY1, lake, sun, moon, stars, clouds, clock: [], volcano: [], starsY1: hz };
   }
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
 
@@ -137,7 +144,8 @@
       this._amb = amb;
       this._mood = amb.moodIndex != null ? amb.moodIndex : 0;
       // night-ness for the drums' warm rim light: sunset 0.35, night 1 (crossfaded with the light level)
-      this._night = clamp(amb.light != null ? (1 - amb.light) / 0.45 : 0, 0, 1);
+      this._night = 0;   // no night on the ice: rain only dims the backdrop (weather tint), never the drums
+      this._wind = clamp(amb.wind || 0, 0, 1);
       this._envFor(this._L);
       g.setTransform(rs, 0, 0, rs, 0, 0);
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -155,7 +163,7 @@
     /* ---------- backdrop: sky → stars → sun / moon → clouds → far → mid → ground (+ fill); moods crossfade ---------- */
     _backdrop(amb, weather) {
       const g = this.g, W = this.W, H = this.H, E = this._env;
-      const to = MOODS.includes(amb.env) ? amb.env : 'morning', from = MOODS.includes(amb.envFrom) ? amb.envFrom : to;
+      const to = MOODS.includes(amb.env) ? amb.env : 'sunny', from = MOODS.includes(amb.envFrom) ? amb.envFrom : to;
       const mix = amb.envMix == null ? 1 : clamp(amb.envMix, 0, 1), fading = from !== to && mix < 1;
       const gr = g.createLinearGradient(0, 0, 0, E.skyY1);
       if (amb.skyTop) { gr.addColorStop(0, amb.skyTop); if (amb.skyMid) gr.addColorStop(0.45, amb.skyMid); gr.addColorStop(1, amb.skyBottom || amb.skyTop); }
@@ -177,7 +185,7 @@
       const s1 = E.sun[to], s0 = fading ? E.sun[from] : s1;
       const sp = { x: lerp(s0.x, s1.x, mix), y: lerp(s0.y, s1.y, mix), size: lerp(s0.size, s1.size, mix) };
       if (sunA > 0.02) {
-        const warm = to === 'sunset' ? '255,196,140' : to === 'morning' ? '255,226,190' : '255,248,220';
+        const warm = to === 'rain' ? '236,240,248' : '255,248,220';
         const glow = g.createRadialGradient(sp.x, sp.y, sp.size * 0.2, sp.x, sp.y, sp.size * 1.3);
         glow.addColorStop(0, `rgba(${warm},${0.45 * sunA})`); glow.addColorStop(1, `rgba(${warm},0)`);
         g.fillStyle = glow; g.beginPath(); g.arc(sp.x, sp.y, sp.size * 1.3, 0, TAU); g.fill();
@@ -186,7 +194,7 @@
       const moonA = clamp(amb.moonA || 0, 0, 1);
       if (moonA > 0.02) { const m = E.moon; g.globalAlpha = moonA; this._img('moon', m.x - m.size / 2, m.y - m.size / 2, m.size, m.size); g.globalAlpha = 1; }
       // clouds: white art tinted per mood (offscreen, source-atop)
-      const cs = E.clouds.s / 0.6, CT = CLOUDS[to] || CLOUDS.noon;
+      const cs = E.clouds.s / 0.6, CT = CLOUDS[to] || CLOUDS.sunny;
       for (const c of weather.clouds || []) {
         if (!(c.alpha > 0.01)) continue;
         const w = 300 * (c.s || 0.6) * cs, h = 140 * (c.s || 0.6) * cs;
@@ -194,6 +202,12 @@
         g.save(); g.globalAlpha = c.alpha * (CT.alpha || 1); g.translate(c.x, c.y); if (c.flipX) g.scale(-1, 1);
         if (spr) g.drawImage(spr, -w / 2, -h / 2, w, h);
         g.restore();
+      }
+      // rainbow after the rain (weather ambient.rainbowA)
+      const rbA = clamp(amb.rainbowA || 0, 0, 1);
+      if (rbA > 0.02) {
+        const rw = Math.min(W * 0.9, 1100), rh = rw / 2, rx = W * (this._L && this._L.portrait ? 0.5 : 0.58) - rw / 2;
+        g.globalAlpha = rbA * 0.8; this._img('rainbow', rx, E.sea.y0 - rh * 0.92, rw, rh); g.globalAlpha = 1;
       }
       const layer = l => {
         const Ly = E[l];
@@ -207,8 +221,34 @@
         };
         if (fading) { one(from, 1); one(to, mix); } else one(to, 1);
       };
-      layer('far'); layer('mid'); layer('ground');
+      layer('far'); this._sea(to, from, mix, fading); layer('mid'); layer('ground');
       if (amb.tint) { g.fillStyle = typeof amb.tint === 'string' ? amb.tint : `rgba(${amb.tint.join(',')})`; g.fillRect(0, 0, W, H); }
+    }
+    /** the calm arctic sea between the horizon and the shore (env RECIPE SEA, E.sea) with slow shimmer dashes */
+    _sea(to, from, mix, fading) {
+      const g = this.g, W = this.W, E = this._env, S = E.sea; if (!S) return;
+      const y0 = S.y0, y1 = Math.max(S.y1, S.y0 + 10);
+      const one = (m, al) => {
+        if (al <= 0.01) return;
+        const c = SEA[m] || SEA.sunny, gr = g.createLinearGradient(0, y0, 0, y1);
+        gr.addColorStop(0, c.top); gr.addColorStop(1, c.bottom);
+        g.globalAlpha = al; g.fillStyle = gr; g.fillRect(0, y0, W, y1 - y0);
+        // shimmer: deterministic dashes drifting slowly, longer and sparser lower down
+        if (this._seaKey !== this._envKey) {
+          this._seaKey = this._envKey; let s = 777; const Rn = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+          const n = Math.min(160, Math.round(W * (y1 - y0) / 9000));
+          this._shim = Array.from({ length: n }, () => { const u = Math.pow(Rn(), 0.8); return { x: Rn() * W, u, len: 10 + u * 40 + Rn() * 16, ph: Rn() * TAU, a: 0.25 + Rn() * 0.2 }; });
+        }
+        g.strokeStyle = c.line; g.lineCap = 'round';
+        const t = this.time, wind = this._wind || 0;
+        for (const d of this._shim || []) {
+          const y = y0 + 4 + d.u * (y1 - y0 - 8), x = (d.x + t * (6 + 14 * wind) * (0.4 + d.u)) % (W + 60) - 30;
+          g.globalAlpha = al * d.a * (0.6 + 0.4 * Math.sin(t * 1.3 + d.ph)); g.lineWidth = 1.5 + d.u;
+          g.beginPath(); g.moveTo(x - d.len / 2, y); g.lineTo(x + d.len / 2, y); g.stroke();
+        }
+        g.globalAlpha = 1;
+      };
+      if (fading) { one(from, 1); one(to, mix); } else one(to, 1);
     }
     _cloud(name, mood, w, h) {
       const key = name + mood + Math.round(w);
@@ -234,7 +274,7 @@
       this._lumi(w.lumi, L.lumi);
       if (!C) return;
       const lan = (w.lanterns || []).map(q => Object.assign({}, q, { lit: ip(q, 'lit', a), swing: ip(q, 'swing', a) }));
-      if (L.garland) { try { C.drawGarland(g, L.garland, lan, { t, night }); } catch (e) { /* skip */ } }
+      if (L.garland) { try { C.drawGarland(g, L.garland, lan, { t, night, wind: this._wind }); } catch (e) { /* skip */ } }
       const drums = w.drums || [];
       for (const c of drums) this._cushion(c, a, night);
       for (const c of drums) this._drum(c, a, night);
@@ -257,14 +297,15 @@
       const cp = ip(c, 'cushionPop', a); if (!(cp > 0.01)) return;
       const al = c.state === 'out' ? Math.max(0, Math.min(1, cp)) : 1;
       try { C.drawCushion(this.g, ip(c, 'padX', a) != null ? ip(c, 'padX', a) : c.padX, ip(c, 'padY', a), c.cushionW || this._L.cushion.w,
-        { dent: Math.max(0, ip(c, 'dent', a) || 0), t: this.time + (c.id || 0) * 0.7, night, pop: cp, alpha: al }); } catch (e) { /* skip */ }
+        { dent: Math.max(-0.4, ip(c, 'dent', a) || 0), rip: clamp(ip(c, 'rip', a) || 0, 0, 1), tilt: ip(c, 'floeTilt', a) || 0,
+          wind: this._wind, t: this.time + (c.id || 0) * 0.7, night, pop: cp, alpha: al }); } catch (e) { /* skip */ }
     }
     _drum(c, a, night) {
       const C = CA(); if (!C || c.state === 'gone') return;
       const pop = ip(c, 'pop', a); if (!(pop > 0)) return;
       const g = this.g, x = ip(c, 'x', a), y = ip(c, 'y', a);
       const alpha = c.alpha == null ? 1 : clamp(ip(c, 'alpha', a), 0, 1); if (alpha <= 0.01) return;
-      g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(ip(c, 'tilt', a) || 0);
+      g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate((ip(c, 'tilt', a) || 0) + (ip(c, 'floeTilt', a) || 0));
       try {
         C.drawDrum(g, c.thing, c.size, { glow: c.glow || 0, ring: c.ring || 0, dull: c.dull ? 1 : 0, sq: ip(c, 'sq', a) || 1,
           skin: ip(c, 'skin', a) || 0, skinPh: c.skinPh || 0, dim: c.dim || 0, count: c.count == null ? -1 : c.count, night, pop,
@@ -304,11 +345,11 @@
       g.translate(x, y - Math.abs(walk) * 2 - (h.sniff || 0) * 2);
       if ((h.dir || 1) < 0) g.scale(-1, 1);
       if (ball > 0.5) {
-        g.translate(0, -44 * k); g.rotate((ip(h, 'roll', a) || 0) * ((h.dir || 1) < 0 ? -1 : 1)); g.translate(0, 44 * k);
-        this._img('lamb_ball', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
+        g.translate(0, -44 * k); g.rotate((ip(h, 'roll', a) || 0) * 0.35 * ((h.dir || 1) < 0 ? -1 : 1)); g.translate(0, 44 * k);
+        this._img('seal_clap', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
       } else {
         g.rotate(walk * 0.05);
-        this._img('lamb', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
+        this._img('seal', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
       }
       g.restore();
     }
@@ -316,7 +357,7 @@
       if (!b) return;
       const g = this.g, x = ip(b, 'x', a), y = ip(b, 'y', a), size = this._L && (this._L.phone || this._L.tall) ? 104 : 90, k = size / BIRD.w;
       if (!(x > -size && x < this.W + size)) return;
-      const nm = (b.sing || 0) > 0.2 && IB.Assets.has('bird_sing') ? 'bird_sing' : 'bird';
+      const nm = (b.sing || 0) > 0.2 && IB.Assets.has('puffin_sing') ? 'puffin_sing' : 'puffin';
       g.save(); g.translate(x, y - (b.hop || 0) * 14);
       if ((b.dir || -1) > 0) g.scale(-1, 1);
       if (b.state === 'fly') g.rotate(Math.sin(this.time * 18) * 0.08);
@@ -407,16 +448,16 @@
       const bw = Math.min(620, W - 80), bh = 170, cx = W / 2, cy = H * (H > W ? 0.4 : 0.42);
       g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha = clamp(k * 1.5, 0, 1);
       g.fillStyle = 'rgba(50,35,25,.28)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 8, bw, bh, 34); g.fill();
-      g.fillStyle = '#B9A6E0'; g.beginPath(); roundRect(g, -bw / 2 - 10, -bh / 2 - 10, bw + 20, bh + 20, 40); g.fill();
-      g.lineWidth = 3; g.strokeStyle = '#7C6BB0'; g.stroke();
+      g.fillStyle = '#9EC3DE'; g.beginPath(); roundRect(g, -bw / 2 - 10, -bh / 2 - 10, bw + 20, bh + 20, 40); g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#6F98BA'; g.stroke();
       g.fillStyle = '#FFF9EE'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 30); g.fill();
-      g.lineWidth = 3; g.strokeStyle = '#D9CFF0'; g.stroke();
+      g.lineWidth = 3; g.strokeStyle = '#CFE3F2'; g.stroke();
       const I = IB.I18N, lang = this.lang;
       if (w.state === 'intro') {
         const top = I ? I.t(lang, 'ui.chapter', { n: (w.level | 0) + 1 }) : 'Chapter ' + ((w.level | 0) + 1);
         const name = I ? I.t(lang, 'topic.' + w.topic) : w.topic;
-        outlinedText(g, top, 0, -bh * 0.22, 30, '#7A6E99', null, bw - 60);
-        outlinedText(g, name, 0, bh * 0.14, 58, '#5B4E8C', '#ffffff', bw - 60);
+        outlinedText(g, top, 0, -bh * 0.22, 30, '#5E7896', null, bw - 60);
+        outlinedText(g, name, 0, bh * 0.14, 58, '#34405E', '#ffffff', bw - 60);
       } else {
         const s1 = I ? I.t(lang, 'ui.stars') : 'Stars';
         outlinedText(g, s1, 0, -bh * 0.24, 34, '#7D6A4A', null, bw - 60);

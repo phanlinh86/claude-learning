@@ -1,4 +1,4 @@
-/* Lumi's Cloud Drums — IB.PALETTE, IB.COLORS, IB.SHAPES, IB.ANIMALS, IB.NOTES, IB.AGE_TOPICS, IB.AGE_POOLS, IB.TOY_WORDS,
+/* Lumi's Ice Band — IB.PALETTE, IB.COLORS, IB.SHAPES, IB.ANIMALS, IB.NOTES, IB.AGE_TOPICS, IB.AGE_POOLS, IB.TOY_WORDS,
  * IB.DRUM_KINDS, IB.Content (pure + deterministic; DESIGN §5.1)
  *
  *   IB.Content.makeRound(topic, { age, lang, rng, roundIndex, level, surprise, short?, usedKeys?, prevKey?, prevAns?, prevAnsRun? })
@@ -16,7 +16,7 @@
  *   nameKind / nameValue name the drum the way this round's question is about:
  *     drum (colors) → 'color' / 'red'   · drum (size) → 'size' / 'big'|'small' (+ big: bool, size)  · animal (size-round distractor) → 'animal'
  *     shape → 'shape' / 'star' (+ color) · dots → 'number' / 3 · big (beat mode) → 'number' / n of the first step ·
- *     animal → 'animal' / 'cow' · glyph → 'letter' / 'B'|'b' or 'number' / 7
+ *     animal → 'animal' / 'seal' · glyph → 'letter' / 'B'|'b' or 'number' / 7
  * step: find = exactly ONE target; at every step exactly one drum not yet rung right matches (distractors never match).
  *       findAll (oddeven) = every right-parity drum (2–3); need = targets.length.
  *       beat (count at ages ≤ 4) = the ONE big drum, need = n beats; step.note = that step's note (one lantern per step).
@@ -45,7 +45,7 @@
   IB.COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var COLORS = IB.COLORS.slice(0, 6), COLORS5 = IB.COLORS.slice();
   IB.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  IB.ANIMALS = ['cow', 'duck', 'cat', 'pig', 'frog', 'sheep', 'hen', 'mouse'];   // Lumi is the dog, so no dog
+  IB.ANIMALS = ['seal', 'walrus', 'owl', 'wolf', 'bear', 'fox'];   // arctic animals (DESIGN §0.1); Lumi is the penguin, so no penguin
   IB.DRUM_KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
   IB.NOTES = ['C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6'];          // pentatonic; a drum's `note` is an index into this
   IB.NOTE_HZ = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66];
@@ -77,12 +77,15 @@
   var LOWER_PAIRS = [['m', 'w'], ['n', 'u']];
   var ADD_MAX = { 5: 10, 6: 10, 7: 20 }, SUB_MAX = 10, ODDEVEN_MAX = { 5: 10, 6: 12, 7: 20 }, DOTS_MAX = { 5: 10, 6: 12, 7: 12 };
   var SIZE_K = { big: 1.25, small: 0.75, mid: 1 };   // mid = the size round's distractor (another colour, in between)
-  /* 'initial' words (the animal drums are the pictures). VI without the classifier "con". Same approach as the sister games:
-   * the initial is the word's first letter with tone marks dropped; a letter with its own marks (ếch → Ê) is not in the VI
-   * letter pool, so that animal is left out of VI 'initial' rounds. */
+  /* 'initial' words (the animal drums are the pictures). VI without the classifier "con" / "bạn". Same approach as the sister
+   * games: the initial is the word's first letter with tone marks dropped; a letter with its own marks (e.g. ế → Ê) is not in
+   * the VI letter pool, so such an animal would be left out of VI 'initial' rounds (none of the arctic six is).
+   * Initials: EN seal S, walrus W, owl O, wolf W, bear B, fox F (5 distinct: walrus / wolf share W);
+   *           VI hải cẩu H, hải mã H, cú tuyết C, sói S, gấu trắng G, cáo tuyết C (4 distinct: H, C, S, G).
+   * An 'initial' round holds animals with DISTINCT initials, so it has at most initialPool(lang) drums (VI: 3 + 1). */
   IB.TOY_WORDS = {
-    en: { cow: 'cow', duck: 'duck', cat: 'cat', pig: 'pig', frog: 'frog', sheep: 'sheep', hen: 'hen', mouse: 'mouse' },
-    vi: { cow: 'bò', duck: 'vịt', cat: 'mèo', pig: 'heo', frog: 'ếch', sheep: 'cừu', hen: 'gà', mouse: 'chuột' }
+    en: { seal: 'seal', walrus: 'walrus', owl: 'owl', wolf: 'wolf', bear: 'bear', fox: 'fox' },
+    vi: { seal: 'hải cẩu', walrus: 'hải mã', owl: 'cú tuyết', wolf: 'sói', bear: 'gấu trắng', fox: 'cáo tuyết' }
   };
   function langOf(l) { return l === 'vi' ? 'vi' : 'en'; }
   /** The initial letter of the animal's word (capital, tone marks dropped), or null when it is not in that language's pool. */
@@ -93,6 +96,12 @@
     if (c.length > 1) return null;
     c = c.toUpperCase();
     return LETTER_POOL[langOf(lang)].indexOf(c) >= 0 ? c : null;
+  }
+  /** How many animals with distinct initials this language has (the most drums an 'initial' round can hold). */
+  function initialPool(lang) {
+    var seen = {}, n = 0;
+    IB.ANIMALS.forEach(function (a) { var c = initialOf(a, lang); if (c && !seen[c]) { seen[c] = 1; n++; } });
+    return n;
   }
 
   /* Colour safety (DESIGN §3): below age 5 one round never holds blue+purple, red+green, yellow+orange, green+orange or
@@ -260,6 +269,7 @@
         var byI = {};
         rng.shuffle(IB.ANIMALS.slice()).forEach(function (a) { var c = initialOf(a, lang); if (c && !byI[c]) byI[c] = a; });
         var pool = rng.shuffle(Object.keys(byI).map(function (c) { return byI[c]; }));
+        if (n + d > pool.length) n = Math.max(2, pool.length - d);   // VI has 4 distinct initials: 3 targets + 1 distractor
         if (n + d > pool.length) d = Math.max(0, pool.length - n);
         for (i = 0; i < n + d; i++) (i < n ? real : extra).push(animal(pool[i]));
         break;
@@ -429,6 +439,7 @@
         if (r.short || r.topic === 'size') lo = hi = 2;
         if (r.maxDrums && r.maxDrums < MAX_DRUMS) { hi = Math.min(hi, r.maxDrums - wantD); lo = Math.min(lo, hi); }
         if (r.topic === 'colors' && age < COLOR_SAFE_BELOW) { hi = Math.min(hi, maxSafe(age) - wantD); lo = Math.min(lo, hi); }
+        if (r.topic === 'initial') { hi = Math.min(hi, initialPool(r.lang) - wantD); lo = Math.min(lo, hi); }
         if (nS < lo || nS > hi) return nS + ' targets not in ' + lo + '–' + hi;
       }
     }
@@ -667,7 +678,7 @@
   IB.Content = {
     makeRound: makeRound, makeTalk: makeTalk, validate: validate, topicsFor: topicsFor, matches: matches, stepFor: stepFor,
     ageOf: ageOf, langOf: langOf, clash: clash, safeSets: safeSets, maxSafe: maxSafe, pairsFor: pairsFor, sameAnswer: sameAnswer,
-    shapesFor: shapesFor, parityOf: parityOf, letterPool: letterPool, initialOf: initialOf, thingKey: thingKey, roundKey: roundKey,
+    shapesFor: shapesFor, parityOf: parityOf, letterPool: letterPool, initialOf: initialOf, initialPool: initialPool, thingKey: thingKey, roundKey: roundKey,
     countsFor: countsFor, beatMode: beatMode,
     TOPICS: ALL_TOPICS, COLORS: COLORS, COLORS5: COLORS5, SHAPES3: SHAPES3, SHAPE_PAIRS: SHAPE_PAIRS, LOWER_PAIRS: LOWER_PAIRS, BDPQ: BDPQ,
     LETTER_POOL: LETTER_POOL, CLASH: CLASH, COLOR_SAFE_BELOW: COLOR_SAFE_BELOW, MAX_DRUMS: MAX_DRUMS, ADD_MAX: ADD_MAX, SUB_MAX: SUB_MAX,

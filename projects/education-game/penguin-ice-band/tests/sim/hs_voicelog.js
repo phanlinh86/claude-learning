@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lumi's Cloud Drums — the REAL page in Playwright (?speed=8&bot=1&mute=1): one full session per age × language; records every
+// Lumi's Ice Band — the REAL page in Playwright (?speed=8&bot=1&mute=1): one full session per age × language; records every
 // line main.js hands to IB.Voice.say (with the world's clock and the say options) plus IB.debug.voiceLog, then checks the
 // text (no undefined / null / NaN / {param} / [object], no English words in Vietnamese lines, Vietnamese lines carry
 // diacritics) and counts lines per game minute by kind.   node tests/sim/hs_voicelog.js [--ages 3,4,5,6,7] [--langs en,vi]

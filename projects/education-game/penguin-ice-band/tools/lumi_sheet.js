@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Lumi's Cloud Drums — contact sheets for character artist A's SVGs.
+// Lumi's Ice Band — contact sheets for character artist A's SVGs.
 // Run from the game folder root:  python3 tools/art_lumi.py && node tools/lumi_sheet.js
-//   → docs/art/lumi_sheet.png     (every Lumi frame at in-game size 230 px on pastel morning / noon blue / night navy)
-//     docs/art/lumi_3x.png        (every Lumi frame at 3× in-game size on pastel, noon and night)
-//     docs/art/lumi_surprise.png  (lamb, lamb_ball, bird, bird_sing at in-game size and 3× on the 3 backgrounds)
+//   → docs/art/lumi_sheet.png     (every Lumi frame at in-game size (300 box at 230 px ≈ 195 px tall penguin) on light snow / sea blue / grey rain)
+//     docs/art/lumi_3x.png        (every Lumi frame at 3× in-game size on snow, sea and rain)
+//     docs/art/lumi_surprise.png  (seal, seal_clap, puffin, puffin_sing at in-game size and 3× on the 3 backgrounds)
 //     docs/art/lumi_icon.png      (icon at 512 / 180 / 60)
 //     docs/art/lumi_bbox.json     (measured opaque bounding box of every file, viewBox px; Lumi boxes merged into lumi_hand.json)
 'use strict';
@@ -15,11 +15,11 @@ const ROOT = path.join(__dirname, '..');
 const CH = path.join(ROOT, 'game', 'assets', 'default', 'characters');
 const OUT = path.join(ROOT, 'docs', 'art');
 const POSES = ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'point', 'dance', 'beat', 'full_wave'];
-const OTHERS = [['lamb', 160, 120], ['lamb_ball', 160, 120], ['bird', 120, 100], ['bird_sing', 120, 100]];
+const OTHERS = [['seal', 160, 120], ['seal_clap', 160, 120], ['puffin', 120, 100], ['puffin_sing', 120, 100]];
 const BG = {
-  pastel: 'linear-gradient(#FAD6E0,#FFF1E4)',
-  noon: 'linear-gradient(#8FD0F4,#E2F5FD)',
-  night: 'linear-gradient(#1F2550,#44508A)',
+  snow: 'linear-gradient(#E6F7FF,#F4FAFF 60%,#DCE9F4)',
+  sea: 'linear-gradient(#7CC0E4,#4E97C8)',
+  rain: 'linear-gradient(#8C9DB4,#C9D4E2)',
 };
 const uri = f => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
 
@@ -48,13 +48,13 @@ async function shot(page, html, file) {
   await shot(page, [0, 1, 2].map(r => row(bgs[r], lumi.slice(r * 4, r * 4 + 4).map(s => [s, 690, 690]))).join(''), 'lumi_3x.png');
 
   const oth = OTHERS.map(([n, w, h]) => [uri(path.join(CH, n + '.svg')), w, h]);
-  // in-game: lamb ≈ 96 px tall box, bird ≈ 70 px tall box
+  // in-game: seal ≈ 136 px wide box, puffin ≈ 90 px wide box
   const small = oth.map(([s, w, h]) => [s, w * (h === 120 ? 0.8 : 0.7), h * (h === 120 ? 0.8 : 0.7)]);
   const big = oth.map(([s, w, h]) => [s, w * 3, h * 3]);
   await shot(page, Object.values(BG).map(bg => row(bg, [...small, ...big])).join(''), 'lumi_surprise.png');
 
   const icon = uri(path.join(ROOT, 'game', 'assets', 'default', 'icon.svg'));
-  await shot(page, row('#FFFFFF', [[icon, 512, 512], [icon, 180, 180], [icon, 60, 60]]) + row('#1F2550', [[icon, 180, 180], [icon, 60, 60]]), 'lumi_icon.png');
+  await shot(page, row('#FFFFFF', [[icon, 512, 512], [icon, 180, 180], [icon, 60, 60]]) + row('#1C2338', [[icon, 180, 180], [icon, 60, 60]]), 'lumi_icon.png');
 
   // measured opaque bounding boxes (alpha > 8) in viewBox px
   const files = [...POSES.map(p => ['lumi_' + p, 300, 300]), ...OTHERS];

@@ -1,11 +1,11 @@
-// Lumi's Cloud Drums — contact sheets for IB.DrumArt (game/js/drum_art.js) → docs/art/drum_*.png
+// Lumi's Ice Band — contact sheets for IB.DrumArt (game/js/drum_art.js) → docs/art/drum_*.png
 // Usage: node tools/drum_sheet.js [name ...]
-//   drum_all_<mood>.png   every kind × colour / shape / animal / n / glyph at in-game size (112) standing on a cushion, on the
-//                          pastel mood background (night uses opt.night = 1); dashed box = bodyBox, red dot = body centre (cy)
+//   drum_all_<mood>.png   every kind × colour / shape / animal / n / glyph at in-game size (112) standing on an ice floe in a
+//                          sea band, on the mood sky (sunny / breezy / rain / rainbow); dashed box = bodyBox, red dot = body centre (cy)
 //   drum_<group>_3x.png   drums, shapes, big, dots, animals, glyphs at 3× (336): at rest and struck (ring .7 + skin ripple)
-//   drum_states.png       ring 0/.4/.7/1, dull, skin ripple phases, sq .8 / 1.15, glow, dim, count, sing, pop — noon + night
+//   drum_states.png       ring 0/.4/.7/1, dull, skin ripple phases, sq .8 / 1.15, glow, dim, count, sing, pop — sunny + rain
 //   drum_scene.png        garland (0 / 2 / 3 / 5 lit) + cushions + drums + cymbal + Lumi-sized spot per mood
-//   drum_cushions.png     cushions with dent 0 / .5 / 1 (+ a drum riding the dip), pop, alpha, night
+//   drum_cushions.png     ice floes: dent −.35 / 0 / .5 / 1 (+ a drum riding the dip), rip 1 → 0, pop (sink / rise), wind, tilt
 //   drum_misc.png         number cards n = 1..5 with lit 0..n, cymbal tilt / ring, notes, twinkle stars, ghost hand, Talk icons
 'use strict';
 const { chromium } = require('playwright');
@@ -20,14 +20,21 @@ function pageSheet({ name }) {
   const COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   const ITEM = 112;
   const MOODS = {
-    morning: { top: '#FAD6E0', bot: '#FFF1E4', ink: '#5A3F4A', night: 0 },
-    noon: { top: '#8FD0F4', bot: '#E2F5FD', ink: '#24425A', night: 0 },
-    sunset: { top: '#FFC9A0', bot: '#FFE7C2', ink: '#4A2E22', night: 0 },
-    night: { top: '#1F2550', bot: '#44508A', ink: '#E8EEFF', night: 1 }
+    sunny: { top: '#8FD3F5', bot: '#E6F7FF', ink: '#24425A', night: 0, wind: 0.15 },
+    breezy: { top: '#A9C9E6', bot: '#EAF2FA', ink: '#2E4660', night: 0, wind: 0.9 },
+    rain: { top: '#8C9DB4', bot: '#C9D4E2', ink: '#26354A', night: 0, wind: 0.4 },
+    rainbow: { top: '#9FD8F2', bot: '#F1FAFF', ink: '#24425A', night: 0, wind: 0.15 }
   };
+  const MS = ['sunny', 'breezy', 'rain', 'rainbow'];
   const cv = document.createElement('canvas'), g = cv.getContext('2d');
   function size(w, h, bg) { cv.width = w; cv.height = h; g.fillStyle = bg || '#F4EFE6'; g.fillRect(0, 0, w, h); }
   function sky(x, y, w, h, m) { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, m.top); gr.addColorStop(1, m.bot); g.fillStyle = gr; g.fillRect(x, y, w, h); }
+  function sea(x, y, w, h) {
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#6FB7DC'); gr.addColorStop(1, '#3E86B8'); g.fillStyle = gr; g.fillRect(x, y, w, h);
+    g.save(); g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 2; g.lineCap = 'round';
+    for (let yy = y + 10; yy < y + h; yy += 16) for (let xx = x + ((yy * 7) % 40); xx < x + w - 30; xx += 90) { g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + 26, yy); g.stroke(); }
+    g.restore();
+  }
   function label(t, x, y, s, col) { g.save(); g.font = '700 ' + (s || 13) + 'px system-ui, sans-serif'; g.fillStyle = col || '#4A4237'; g.textAlign = 'center'; g.fillText(t, x, y); g.restore(); }
   function box(t, x, y, sz) {
     const b = A.bodyBox(t, sz); g.save(); g.strokeStyle = 'rgba(80,120,200,0.45)'; g.setLineDash([4, 4]); g.lineWidth = 1;
@@ -50,22 +57,23 @@ function pageSheet({ name }) {
   if (/^all_/.test(name)) {
     const m = MOODS[name.slice(4)];
     const rows = ['drums', 'big', 'shapes', 'shapes1', 'dots', 'animals', 'glyphs'];
-    const cw = 160, chh = 200, cols = 8;
+    const cw = 160, chh = 215, cols = 8;
     const cells = []; rows.forEach(r => { G[r].forEach(t => cells.push(t)); while (cells.length % cols) cells.push(null); });
     size(cw * cols, chh * (cells.length / cols) + 10);
     sky(0, 0, cv.width, cv.height, m);
+    for (let r = 0; r < cells.length / cols; r++) sea(0, chh * r + 150 - 14, cv.width, 60);
     cells.forEach((t, i) => {
       if (!t) return;
       const x = cw * (i % cols) + cw / 2, y = chh * Math.floor(i / cols) + 150, sz = t.kind === 'big' ? ITEM * 1.2 : ITEM;
-      cushion(x, y, sz, { night: m.night, t: i });
-      box(t, x, y, sz); drum(t, x, y, sz, { night: m.night, count: -1 });
-      label(lab(t), x, y + 44, 12, m.ink);
+      cushion(x, y, sz, { t: i, wind: m.wind });
+      box(t, x, y, sz); drum(t, x, y, sz, { count: -1 });
+      label(lab(t), x, y + 60, 12, m.ink);
     });
   } else if (/_3x$/.test(name)) {
     const list = G[name.replace('_3x', '')], S = ITEM * 3, cw = 400, chh = 440, cols = Math.min(4, list.length);
     const n = list.length, rowsN = Math.ceil(n / cols) * 2;
     size(cw * Math.max(2, cols), chh * rowsN);
-    const ms = ['morning', 'noon', 'sunset', 'night'];
+    const ms = MS;
     (list.length === 1 ? [list[0], list[0]] : list).forEach((t, i) => {
       for (let v = 0; v < 2; v++) {
         const m = MOODS[ms[(i + v * 2) % 4]];
@@ -93,54 +101,53 @@ function pageSheet({ name }) {
       ['dim 1', { kind: 'drum', color: 'purple' }, { dim: 1 }],
       ['count 3/5', { kind: 'dots', n: 5 }, { count: 3 }],
       ['count 7/9', { kind: 'dots', n: 9 }, { count: 7 }],
-      ['sing 1', { kind: 'animal', animal: 'cow' }, { sing: 1 }],
-      ['sing .5 ring', { kind: 'animal', animal: 'duck' }, { sing: 0.5, ring: 0.6 }],
+      ['sing 1', { kind: 'animal', animal: 'walrus' }, { sing: 1 }],
+      ['sing .5 ring', { kind: 'animal', animal: 'owl' }, { sing: 0.5, ring: 0.6 }],
       ['pop .5', { kind: 'drum', color: 'orange' }, { pop: 0.5 }],
       ['pop 1.15', { kind: 'drum', color: 'orange' }, { pop: 1.15 }],
       ['big ring 1', { kind: 'big' }, { ring: 1, skin: 1, skinPh: 0.8, sq: 0.86 }]
     ];
     const cw = 170, chh = 210, cols = 10;
     size(cw * cols, chh * 4);
-    ['noon', 'night'].forEach((mn, r) => {
+    ['sunny', 'rain'].forEach((mn, r) => {
       const m = MOODS[mn];
       sky(0, r * chh * 2, cw * cols, chh * 2, m);
       V.forEach((v, i) => {
         const x = cw * (i % cols) + cw / 2, y = (r * 2 + Math.floor(i / cols)) * chh + 160;
-        const sz = v[1].kind === 'big' ? ITEM * 1.2 : ITEM;
-        cushion(x, y, sz, { night: m.night, dent: v[2].sq && v[2].sq < 1 ? 0.8 : 0 });
-        drum(v[1], x, y, sz, Object.assign({ night: m.night }, v[2]));
-        label(v[0], x, y + 42, 12, m.ink);
+        if (i % cols === 0) sea(0, y - 14, cw * cols, 62);
+        const sz = v[1].kind === 'big' ? ITEM * 1.2 : ITEM, dn = v[2].sq && v[2].sq < 1 ? 0.8 : 0, w = sz * 1.25;
+        cushion(x, y + A.cushionDip(w, dn), sz, { dent: dn, rip: dn ? 0.8 : 0 });
+        drum(v[1], x, y + A.cushionDip(w, dn), sz, v[2]);
+        label(v[0], x, y + 42, 12, '#FFFFFF');
       });
     });
   } else if (name === 'cushions') {
-    size(1200, 620);
-    ['morning', 'night'].forEach((mn, r) => {
-      const m = MOODS[mn], oy = r * 310;
-      sky(0, oy, 1200, 310, m);
-      [0, 0.5, 1].forEach((d, i) => {
-        const x = 110 + i * 190, y = oy + 120;
-        cushion(x, y, ITEM, { dent: d, night: m.night });
-        label('dent ' + d, x, y + 70, 12, m.ink);
-      });
-      [0, 0.5, 1].forEach((d, i) => {
-        const x = 690 + i * 190, y = oy + 190, w = ITEM * 1.25, dip = A.cushionDip(w, d);
-        cushion(x, y, ITEM, { dent: d, night: m.night });
-        drum({ kind: 'drum', color: COLORS[i] }, x, y + dip, ITEM, { sq: 1 - 0.2 * d, night: m.night });
-        label('dent ' + d + ' + drum (dip ' + dip.toFixed(1) + ')', x, y + 70, 12, m.ink);
-      });
-      [[0.4, 1], [1, 0.5]].forEach((pa, i) => {
-        const x = 110 + i * 190, y = oy + 250;
-        cushion(x, y, ITEM * 0.7, { pop: pa[0], alpha: pa[1], night: m.night });
-        label('pop ' + pa[0] + ' alpha ' + pa[1], x + 220, y + 20, 11, m.ink);
+    size(1400, 900);
+    const rowsC = [
+      ['dent', [-0.35, 0, 0.5, 1].map(d => ['dent ' + d, { dent: d }, d])],
+      ['rip', [1, 0.75, 0.5, 0.25, 0].map(r => ['rip ' + r, { rip: r, dent: r * 0.3 }, 0])],
+      ['pop', [0.15, 0.45, 0.75, 1, 1.12].map(p => ['pop ' + p, { pop: p }, 0])],
+      ['wind', [[0, 0], [1, 0.3], [1, 1.7], [0.15, 0], [0, 0.03]].map(q => [q[1] === 0.03 ? 'tilt .03' : 'wind ' + q[0] + ' t ' + q[1], q[1] === 0.03 ? { tilt: 0.03 } : { wind: q[0], t: q[1] }, 0])]
+    ];
+    rowsC.forEach((row, r) => {
+      const m = MOODS[MS[r]], oy = r * 225;
+      sky(0, oy, 1400, 225, m); sea(0, oy + 120, 1400, 105);
+      row[1].forEach((c, i) => {
+        const x = 140 + i * 280, w = ITEM * 1.25, dip = A.cushionDip(w, c[2]), y = oy + 140 + dip;
+        A.drawCushion(g, x, y, w, Object.assign({ t: 0 }, c[1]));
+        if (r === 0 || r === 3 || (r === 1 && i < 2)) drum(r === 1 ? { kind: 'drum', color: 'blue' } : { kind: 'drum', color: COLORS[i] }, x, y, ITEM, { sq: 1 - 0.18 * Math.max(0, c[2]) });
+        if (r === 2) drum({ kind: 'animal', animal: A.ANIMALS[i % 6] }, x, y, ITEM, { pop: Math.min(1, c[1].pop) });
+        label(c[0] + (c[2] ? ' (dip ' + dip.toFixed(1) + ')' : ''), x, oy + 212, 13, '#FFFFFF');
       });
     });
   } else if (name === 'scene') {
-    const ms = ['morning', 'noon', 'sunset', 'night'], lits = [0, 2, 3, 5], W = 1300, H = 520;
+    const ms = MS, lits = [0, 2, 3, 5], W = 1300, H = 520;
     size(W, H * 4);
     ms.forEach((mn, r) => {
       const m = MOODS[mn], oy = r * H;
       sky(0, oy, W, H, m);
-      g.fillStyle = m.night ? '#3A3F78' : '#F4F1FA'; g.fillRect(0, oy + H - 60, W, 60);   // cloud floor stand-in
+      sea(0, oy + 250, W, H - 250);
+      g.fillStyle = '#F4FAFF'; g.fillRect(0, oy + H - 60, W, 60); g.fillStyle = '#CFE3F2'; g.fillRect(0, oy + H - 62, W, 4);   // snowy shore stand-in
       const g0 = { x0: 300, x1: 1240, y: oy + 70, sag: 22 };
       const colsL = ['red', 'blue', 'yellow', 'green', null];
       const lanterns = [];
@@ -149,25 +156,25 @@ function pageSheet({ name }) {
         const y = g0.y + 2 * g0.sag * 2 * u * (1 - u);
         lanterns.push({ x, y, lit: i < lits[r] ? 1 : 0, color: i < lits[r] ? colsL[i] : null, swing: (i - 2) * 0.05, flash: i === lits[r] - 1 ? 0.6 : 0 });
       }
-      A.drawGarland(g, g0, lanterns, { t: r, night: m.night });
+      A.drawGarland(g, g0, lanterns, { t: r, wind: m.wind });
       // Lumi spot + cymbal
       g.fillStyle = 'rgba(231,176,122,0.5)'; g.beginPath(); g.ellipse(120, oy + H - 140, 70, 90, 0, 0, Math.PI * 2); g.fill();
       label('Lumi', 120, oy + H - 140, 14, m.ink);
-      A.drawCymbal(g, { x: 260, y: oy + H - 60, s: 1 }, { tilt: r === 3 ? 0.18 : 0, ring: r === 3 ? 0.7 : 0, night: m.night, t: r });
-      const things = [{ kind: 'drum', color: 'red' }, { kind: 'shape', shape: 'star', color: 'blue' }, { kind: 'animal', animal: ['frog', 'cat', 'hen', 'sheep'][r] }, { kind: 'dots', n: 4 }, { kind: 'glyph', text: 'B', color: 'green' }];
+      A.drawCymbal(g, { x: 260, y: oy + H - 40, s: 1 }, { tilt: r === 3 ? 0.18 : 0, ring: r === 3 ? 0.7 : 0, t: r });
+      const things = [{ kind: 'drum', color: 'red' }, { kind: 'shape', shape: 'star', color: 'blue' }, { kind: 'animal', animal: ['seal', 'owl', 'bear', 'fox'][r] }, { kind: r % 2 ? 'big' : 'dots', n: 4 }, { kind: 'glyph', text: 'B', color: 'green' }];
       const hs = [0, -28, 10, -16, 24];
       things.forEach((t, i) => {
         const x = 430 + i * 185, y = oy + 330 + hs[i];
-        cushion(x, y, ITEM, { night: m.night, t: i + r, dent: i === 1 ? 0.6 : 0 });
-        drum(t, x, y + (i === 1 ? A.cushionDip(ITEM * 1.25, 0.6) : 0), ITEM, { night: m.night, ring: i === 1 ? 0.6 : 0, skin: i === 1 ? 0.8 : 0, skinPh: 1, sq: i === 1 ? 0.88 : 1, glow: i === 0 && r === 1 ? 0.8 : 0 });
+        cushion(x, y + (i === 1 ? A.cushionDip(ITEM * 1.25, 0.6) : 0), ITEM, { t: i + r, wind: m.wind, dent: i === 1 ? 0.6 : 0, rip: i === 1 ? 0.6 : 0 });
+        drum(t, x, y + (i === 1 ? A.cushionDip(ITEM * 1.25, 0.6) : 0), ITEM, { ring: i === 1 ? 0.6 : 0, skin: i === 1 ? 0.8 : 0, skinPh: 1, sq: i === 1 ? 0.88 : 1, glow: i === 0 && r === 1 ? 0.8 : 0 });
       });
       A.drawNote(g, 620, oy + 170, 40, { color: 'blue', alpha: 1, rot: -0.2 });
-      if (m.night) { A.drawFirefly(g, 520, oy + 200, 4.5, 1); A.drawFirefly(g, 900, oy + 230, 4, 0.5); }
-      label(mn + ' — star lanterns lit ' + lits[r], W / 2, oy + H - 20, 15, m.night ? '#E8EEFF' : '#5A4F70');
+      if (r === 3) { A.drawFirefly(g, 520, oy + 200, 4.5, 1); A.drawFirefly(g, 900, oy + 230, 4, 0.5); A.drawFirefly(g, 1180, oy + 180, 5, 0.8); }
+      label(mn + ' — crystal lanterns lit ' + lits[r], W / 2, oy + H - 20, 15, '#4A5A7A');
     });
   } else if (name === 'misc') {
-    size(1300, 1260, '#FDF3E1');
-    sky(0, 0, 1300, 560, MOODS.noon);
+    size(1300, 1450, '#EEF5FB');
+    sky(0, 0, 1300, 560, MOODS.sunny);
     // cards n = 1..5, lit 0..n
     for (let n = 1; n <= 5; n++) {
       for (let l = 0; l <= n; l++) {
@@ -182,13 +189,14 @@ function pageSheet({ name }) {
     A.drawCard(g, 1160, 150, 12, { lit: 0, size: 150, pop: 0.85 });
     label('card 150 px: 3 lit 2 · 8 lit 5 · 12 pop .85', 990, 250, 12, '#24425A');
     [[0, 0], [0.2, 0.7], [-0.15, 1]].forEach((c, i) => { A.drawCymbal(g, { x: 800 + i * 170, y: 530, s: 1 }, { tilt: c[0], ring: c[1], t: i }); label('tilt ' + c[0] + ' ring ' + c[1], 800 + i * 170, 550, 12, '#24425A'); });
-    sky(0, 560, 1300, 220, MOODS.night);
+    sky(0, 560, 1300, 220, MOODS.rain);
     [null].concat(COLORS).forEach((c, i) => { A.drawNote(g, 70 + i * 90, 620, 50, { color: c, rot: (i % 3 - 1) * 0.2 }); });
-    [0, 0.3, 0.6, 1].forEach((gl, i) => { A.drawFirefly(g, 790 + i * 70, 640, 5, gl); label('glow ' + gl, 790 + i * 70, 700, 11, '#E8EEFF'); });
+    [0, 0.3, 0.6, 1].forEach((gl, i) => { A.drawFirefly(g, 790 + i * 70, 640, 5, gl); label('glow ' + gl, 790 + i * 70, 700, 11, '#26354A'); });
     [0, 0.5, 1].forEach((p, i) => { g.save(); g.translate(1110 + i * 70, 600); A.drawGhostHand(g, 70, p); g.restore(); });
     const icons = [{ kind: 'number', n: 3 }, { kind: 'number', n: 5 }, { kind: 'color', color: 'green' }, { kind: 'size', big: true, color: 'blue' }, { kind: 'size', big: false, color: 'blue' },
-      { kind: 'sound', animal: 'cow' }, { kind: 'sound', animal: 'pig' }, { kind: 'sound', animal: 'hen' }, { kind: 'letter', text: 'B' }, { kind: 'big' },
-      { kind: 'drum', color: 'purple' }, { kind: 'dots', n: 4 }, { kind: 'animal', animal: 'mouse' }, { kind: 'shape', shape: 'rect', color: 'orange' }];
+      { kind: 'sound', animal: 'seal' }, { kind: 'sound', animal: 'walrus' }, { kind: 'sound', animal: 'owl' }, { kind: 'sound', animal: 'wolf' }, { kind: 'sound', animal: 'bear' },
+      { kind: 'sound', animal: 'fox' }, { kind: 'sound', animal: '??' }, { kind: 'letter', text: 'B' }, { kind: 'big' },
+      { kind: 'drum', color: 'purple' }, { kind: 'dots', n: 4 }, { kind: 'animal', animal: 'walrus' }, { kind: 'shape', shape: 'rect', color: 'orange' }];
     icons.forEach((t, i) => {
       const x = 90 + (i % 7) * 180, y = 870 + Math.floor(i / 7) * 190;
       g.fillStyle = '#FFFFFF'; g.fillRect(x - 70, y - 70, 140, 140); g.strokeStyle = 'rgba(80,120,200,0.4)'; g.strokeRect(x - 60, y - 60, 120, 120);
@@ -201,7 +209,7 @@ function pageSheet({ name }) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = ['all_morning', 'all_noon', 'all_sunset', 'all_night', 'drums_3x', 'shapes_3x', 'big_3x', 'dots_3x', 'animals_3x', 'glyphs_3x',
+  const all = ['all_sunny', 'all_breezy', 'all_rain', 'all_rainbow', 'drums_3x', 'shapes_3x', 'big_3x', 'dots_3x', 'animals_3x', 'glyphs_3x',
     'states', 'cushions', 'scene', 'misc'];
   const names = process.argv.slice(2).length ? process.argv.slice(2) : all;
   const browser = await chromium.launch();

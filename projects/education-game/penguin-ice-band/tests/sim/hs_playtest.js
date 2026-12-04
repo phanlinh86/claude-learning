@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lumi's Cloud Drums — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Lumi's Ice Band — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 120] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 2] [--tag name]
 // Every session is simulated at full speed through the real input API (a tap = press + lift; a swipe = press, touchmove
 // events along a wobbly path, lift; 1/30 s frames). Models (tests/sim/lib.js): typical, slow3 (slow 3-year-old), perfect,
@@ -27,7 +27,9 @@ const VPS = Object.keys(L.VIEWPORTS);
 function finiteWorld(w) {
   if (![w.cymbal.tilt, w.stars, w.lumi.hop].every(Number.isFinite)) return false;
   if (w.card && ![w.card.x, w.card.y, w.card.pop].every(Number.isFinite)) return false;
-  return w.drums.every(c => Number.isFinite(c.cx) && Number.isFinite(c.cy) && Number.isFinite(c.hop) && Number.isFinite(c.sq) && Number.isFinite(c.tilt) && Number.isFinite(c.dent) && Number.isFinite(c.padY)) &&
+  if (!Number.isFinite(w.wind)) return false;
+  return w.drums.every(c => Number.isFinite(c.cx) && Number.isFinite(c.cy) && Number.isFinite(c.hop) && Number.isFinite(c.sq) && Number.isFinite(c.tilt) && Number.isFinite(c.dent) && Number.isFinite(c.padY) &&
+      Number.isFinite(c.rip) && c.rip >= 0 && c.rip <= 1 && Number.isFinite(c.floeTilt)) &&
     w.lanterns.every(l => Number.isFinite(l.swing) && Number.isFinite(l.lit)) && w.notes.every(n => Number.isFinite(n.x) && Number.isFinite(n.y)) &&
     w.fireflies.every(f => Number.isFinite(f.x) && Number.isFinite(f.y));
 }
@@ -37,15 +39,20 @@ function runOne(o) {
   const d = L.makeModel(o.model, w, o.age, o.seed + 1);
   const quiet = QUIET(o.model);
   const S = { model: o.model, age: o.age, done: false, nan: false, time: 0, stuckState: false, rounds: [], chapters: [], talks: 0, talkRight: 0, talkAuto: 0,
-    miss2NoHint: 0, offScreen: 0, topics: null, idles: [], maxDrums: 0, keys: [], repKey: 0, maxSwing: 0, beatCounts: 0, beatBrush: 0, beatNudges: 0, beatSteps: [], asks: 0, repAns: 0, firsts: 0, repFirst: 0, nudgeAt: [] };
+    miss2NoHint: 0, offScreen: 0, splashMiss: 0, wxBad: 0, maxWind: 0, maxLantern: 0, topics: null, idles: [], maxDrums: 0, keys: [], repKey: 0, maxSwing: 0, beatCounts: 0, beatBrush: 0, beatNudges: 0, beatSteps: [], asks: 0, repAns: 0, firsts: 0, repFirst: 0, nudgeAt: [] };
+  // the weather runs beside the world as in main.js: setWeather at each chapter, world.setWind(ambient.wind) every frame
+  const wx = new L.IB.Weather({ width: w.layout.W, height: w.layout.H, groundY: w.layout.groundY, seed: o.seed + 7 });
   w.newSession();
   const dt = 1 / 30, cap = o.cap || (quiet ? 600 : 1800);
   let R = null, chap = null, t = 0, lastChange = 0, sig = '', B = null, prevAns = null, lastRoundAns = null;
   const closeB = () => { if (B) S.beatSteps.push(B); B = null; };
   const closeStep = () => { if (R && R.stepWrong >= 2 && R.stepHint === 0) S.miss2NoHint++; if (R) { R.stepWrong = 0; R.stepHint = 0; } };
   while (w.state !== 'sessionDone' && t < cap) {
-    d.step(dt); w.update(dt); t += dt;
+    d.step(dt); wx.update(dt); w.setWind(wx.ambient.wind); w.update(dt); t += dt;
     if (!finiteWorld(w)) { S.nan = true; break; }
+    if (!(wx.ambient.wind >= 0 && wx.ambient.wind <= 1) || wx.particles.length > 120 || !wx.particles.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) S.wxBad++;
+    S.maxWind = Math.max(S.maxWind, wx.ambient.wind);
+    for (const l of w.lanterns) S.maxLantern = Math.max(S.maxLantern, Math.abs(l.swing));
     const Lw = w.layout;
     for (const c of w.drums) {   // a standing drum (+ its cushion) must be fully on screen (enter falls from above, out floats away)
       if (c.state !== 'stand') continue;
@@ -55,7 +62,11 @@ function runOne(o) {
     S.maxDrums = Math.max(S.maxDrums, w.drums.length);
     const s2 = w.state + ':' + w.phase + ':' + w.level + ':' + w.round + ':' + w.step + ':' + w.drums.filter(c => c.done).length + ':' + (w.card ? w.card.lit : '');
     if (s2 !== sig) { sig = s2; lastChange = t; } else if (!quiet && t - lastChange > 200) { S.stuckState = s2; break; }
-    for (const e of w.drainEvents()) {
+    const evs = w.drainEvents(), nLand = evs.filter(e => e.type === 'land').length, nSplash = evs.filter(e => e.type === 'splash').length;
+    if (nLand !== nSplash) S.splashMiss++;
+    for (const e of evs) {
+      if (e.type === 'level') wx.setWeather(e.weather != null ? e.weather : e.level);
+      if (e.type === 'splash') wx.burst(e.x, e.y, { kind: 'splash', n: 6 });
       if (d.onEvent) d.onEvent(e);
       switch (e.type) {
         case 'session': S.topics = e.levels; break;
@@ -138,6 +149,8 @@ function summarize(list) {
       talkRight: ss.reduce((a, s) => a + s.talkRight, 0) / Math.max(1, ss.reduce((a, s) => a + s.talks, 0)) * 100,
       talkAuto: ss.reduce((a, s) => a + s.talkAuto, 0) / Math.max(1, ss.reduce((a, s) => a + s.talks, 0)) * 100,
       nan: ss.filter(s => s.nan).length, stuckState: ss.filter(s => s.stuckState).length, off: ss.reduce((a, s) => a + s.offScreen, 0),
+      splashMiss: ss.reduce((a, s) => a + s.splashMiss, 0), wxBad: ss.reduce((a, s) => a + s.wxBad, 0),
+      maxWind: Math.max(...ss.map(s => s.maxWind)), maxLantern: Math.max(...ss.map(s => s.maxLantern)),
       m2: ss.reduce((a, s) => a + s.miss2NoHint, 0), maxDrums: Math.max(...ss.map(s => s.maxDrums)), maxSwing: Math.max(...ss.map(s => s.maxSwing)),
       beatCounts: ss.reduce((a, s) => a + s.beatCounts, 0), beatBrush: ss.reduce((a, s) => a + s.beatBrush, 0), beatNudges: ss.reduce((a, s) => a + s.beatNudges, 0),
       idles: QUIET(model) ? (ss[0].idles || []).slice(0, 6).join(' ') : '',
@@ -224,7 +237,9 @@ if (process.argv.includes('--worker')) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'hs_' + TAG + '.md'), head + md + '\n');
     fs.writeFileSync(path.join(dir, 'hs_' + TAG + '.json'), JSON.stringify({ config, rows, topicRows }, null, 1));
-    const bad = rows.filter(r => r.nan || r.stuckState || r.off || (!QUIET(r.model) && r.stuck));
+    const bad = rows.filter(r => r.nan || r.stuckState || r.off || r.splashMiss || r.wxBad || (!QUIET(r.model) && r.stuck));
+    console.log('\nIce band invariants: land/splash mismatches ' + rows.reduce((a, r) => a + r.splashMiss, 0) + ', weather faults ' + rows.reduce((a, r) => a + r.wxBad, 0) +
+      ', max wind ' + Math.max(...rows.map(r => r.maxWind)).toFixed(2) + ', max lantern swing ' + Math.max(...rows.map(r => r.maxLantern)).toFixed(3) + ' rad');
     if (failed.length || bad.length) { console.log('\nFAIL: ' + (failed.length + ' failed sessions; ') + bad.map(r => r.model + '/' + r.age).join(', ')); process.exit(1); }
   });
 }

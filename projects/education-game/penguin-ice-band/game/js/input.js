@@ -1,4 +1,4 @@
-/* Lumi's Cloud Drums — IB.Input: one-finger TAP / SWIPE input (boom a cloud drum, or swipe across the drums) +
+/* Lumi's Ice Band — IB.Input: one-finger TAP / SWIPE input (boom an ice drum, or swipe across the drums) +
  * kid-proofing + parent hold-gate.
  *
  * ============================================================================================================
@@ -13,7 +13,7 @@
  *      down: p => world.pointerDown(p.x, p.y)           // WRONG: p is a number, p.x is undefined
  * ============================================================================================================
  *
- * The child taps a cloud drum (World.pointerDown strikes it at once: it squashes, hops off its cushion and booms) or
+ * The child taps an ice drum (World.pointerDown strikes it at once: it squashes, hops off its ice floe and booms) or
  * swipes across the drum band (World.pointerMove tests the finger SEGMENT from the previous point against every drum, so
  * a fast swipe that jumps 60 px between two moves still strikes each drum it crossed; the FIRST drum a gesture reaches is
  * the judged answer, the others are soft brushes). Song time is one swipe across all drums. This module guarantees ONE

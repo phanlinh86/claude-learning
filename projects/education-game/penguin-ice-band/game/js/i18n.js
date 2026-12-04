@@ -1,37 +1,39 @@
-/* Lumi's Cloud Drums — IB.I18N (English + Vietnamese). Lumi (EN/VI lines "Lumi", VI titles "Cún Lumi") is a cheerful
- * apricot puppy with two drumsticks who plays the drums on the clouds of a rainbow land. Drums stand on little floating
- * cloud cushions; the child taps one: BOOM ("Bùm!"), it hops and lands, a note flies up and lights a star lantern
- * ("đèn ngôi sao"). Counting at ages ≤ 4 = beat the big drum N times ("Bé gõ trống to ba cái nhé!"); the song ends with
- * Lumi's cymbal ("Xoảng!"). "Lumi" is read naturally by English and Vietnamese voices ("bi" is an ordinary Vietnamese
- * syllable), so no TTS rewrite (docs/VOICE.md §0).
+/* Lumi's Ice Band — IB.I18N (English + Vietnamese). Lumi (EN/VI lines "Lumi", VI titles "Cánh Cụt Lumi") is a
+ * cheerful little penguin with two drumsticks who leads a band on the floating ice of an arctic sea. Ice drums stand on
+ * round ice floes; the child taps one: BOOM ("Bùm!"), it hops and lands, the floe splashes, a note flies up and lights an
+ * ice-crystal lantern ("đèn băng"). Counting at ages ≤ 4 = beat the big drum N times ("Bé gõ trống to ba cái nhé!"); the
+ * song ends with Lumi's cymbal ("Xoảng!"). Arctic friends sing from their drums: seal, walrus, owl, wolf, bear, fox
+ * ("bạn hải cẩu", "bạn hải mã", "bạn cú tuyết", "bạn sói", "bạn gấu trắng", "bạn cáo tuyết"). "Lumi" is read naturally
+ * by English and Vietnamese voices ("Lu-mi"), so no TTS rewrite (docs/VOICE.md §0).
  *
  *   IB.I18N.t(lang, key, params, rng?)            → string (variants picked with rng.next()/rng()/Math.random)
  *   IB.I18N.ask(lang, promptKey, params, {next, rng}) → the step prompt; next:true → "Next one! Boom the red drum!"
  *   IB.I18N.name(lang, kind, value, opts?)        → a name. kinds: color (vi "màu đỏ"), hue (bare, vi "đỏ"), shape (vi
  *                                                   "ngôi sao", "hình tròn"), shapeH (vi "hình ngôi sao"), size, drum (a
  *                                                   colour or big/small → "red drum" / "trống màu đỏ"), big ("big drum" /
- *                                                   "trống to"), dots (n → "seven dots" / "bảy chấm"), animal (vi "con bò"),
- *                                                   sound (the animal's sound: "moo" / "ùm bò"), word (animal without
- *                                                   classifier), number, letter, text, sum, diff, parity
+ *                                                   "trống to"), dots (n → "seven dots" / "bảy chấm"), animal (vi "bạn
+ *                                                   hải cẩu"), sound (the animal's sound: "arf arf" / "áp áp"), word
+ *                                                   (animal without "bạn"), number, letter, text, sum, diff, parity
  *   IB.I18N.words(lang, kind, value)              → accepted spoken forms (lower-case, + no-diacritic forms, digits;
- *                                                   animals also by their sound: "moo" → cow)
+ *                                                   animals also by their sound: "hoo-hoo" → owl)
  *   IB.I18N.choiceWords(lang, choice)             → spoken forms for a Talk choice {id, thing:{kind, …}}
  *   IB.I18N.drumPhrase(lang, thing, opts?)        → a drum named for a sentence: "the red drum", "the big drum", "the star
- *                                                   drum", "the drum with five dots", "the cow", "letter B", "small b",
+ *                                                   drum", "the drum with five dots", "the owl", "letter B", "small b",
  *                                                   "number five" / "trống màu đỏ", "trống to", "trống ngôi sao", "trống
- *                                                   có năm chấm", "con bò" ({drum:true} → "trống con bò"), "chữ B",
+ *                                                   có năm chấm", "bạn cú tuyết" ({drum:true} → "trống của bạn cú
+ *                                                   tuyết"), "chữ B",
  *                                                   "chữ b thường", "số năm"   (alias: piecePhrase)
  *   IB.I18N.phrase(lang, thing)                   → the same for any thing / icon / {nameKind, nameValue}
  *   IB.I18N.sayName(lang, thing)                  → a drum's plain name ("the red drum" / "trống màu đỏ")
- *   IB.I18N.sayRight(lang, e, rng?)               → `right`: "Boom! The red drum!", animals "Moo! The cow!" / "Ùm bò! Con
- *                                                   bò!", beat mode (e.count {n}) "Three! You beat it three times!" /
+ *   IB.I18N.sayRight(lang, e, rng?)               → `right`: "Boom! The red drum!", animals "Hoo-hoo! The owl!" / "Hu hu! Bạn
+ *                                                   cú tuyết!", beat mode (e.count {n}) "Three! You beat it three times!" /
  *                                                   "Ba! Bé gõ đủ ba cái rồi!", dots with e.count → the count run "One,
  *                                                   two, three dots!", add/sub "Five! 2 + 3 is five!", oddeven "Seven is
- *                                                   odd!", initial "C is for cow!"   (aliases: sayPlaced; sayPickup /
+ *                                                   odd!", initial "S is for seal!"   (aliases: sayPlaced; sayPickup /
  *                                                   sayTap = "The red drum!" / "Look, the red drum!")
  *   IB.I18N.sayWrong(lang, e, rng?)               → `wrong`: "That’s the blue drum. Let’s boom the red one!" (names what
- *                                                   was tapped, then the goal; animals "The duck says quack! Let’s find
- *                                                   the cow!"; maths never gives the answer away)
+ *                                                   was tapped, then the goal; animals "The walrus says hoonk! Let’s find
+ *                                                   the seal!"; maths never gives the answer away)
  *   IB.I18N.sayCount(lang, i)                     → "One!" … "Twenty!" (one beat counted aloud)
  *   IB.I18N.sayCountRun(lang, n, kind?)           → "One, two, three!" (kind 'beat' / default) | "One, two, three dots!"
  *                                                   (kind 'dots' or a dots thing)
@@ -39,13 +41,13 @@
  *   IB.I18N.sayBeatNudge(lang, e, rng?)           → `beatNudge {i, n}`: "Two! One more!" / "Hai rồi! Thêm một cái nữa!"
  *   IB.I18N.talkWrong(lang, choice | kind, value) → gentle "It is red! Good try!" for a missed Talk-time answer
  *   IB.I18N.speech(lang, text)                    → text tuned for TTS (letter names, + − =, " — " pause)
- *   IB.I18N.soundOf(lang, animal)                 → "moo" / "ùm bò"
+ *   IB.I18N.soundOf(lang, animal)                 → "arf arf" / "áp áp"
  *   IB.I18N.setChild(name)  has(lang, key)  keys(lang)  raw(lang, key)  langs  PARAMS  TOPICS  ANIMALS  SHAPES  COLORS
  *
  * Event objects `e` (main passes the world event + { topic, params (the current step's params), promptKey, thing (the
  * drum's thing) }): thing = { kind 'drum'|'shape'|'big'|'dots'|'animal'|'glyph', color?, shape?, n?, animal?, text?, big?,
  * nameKind, nameValue }. When `thing` is missing, the drum is rebuilt from {nameKind, nameValue} + topic (`got`).
- * Params: values may be RAW ({color:'red'}, {animal:'cow'}, {n:3}) — keys named like a name kind are named automatically;
+ * Params: values may be RAW ({color:'red'}, {animal:'owl'}, {n:3}) — keys named like a name kind are named automatically;
  * an object {kind, value} or {nameKind, nameValue} is replaced by its name / phrase; {thing: {...}} → its drum phrase.
  * Derived params: {hue} (bare colour) from color, {word} and {sound} from animal, {lower} from letter, {expr} from a,b /
  * text, {num} (number word), {times} ("once" / "three times", vi "ba cái") and {timesHead} (the same; vi n = 1
@@ -59,7 +61,7 @@
   'use strict';
 
   var LANGS = ['en', 'vi'];
-  var ANIMALS = ['cow', 'duck', 'cat', 'pig', 'frog', 'sheep', 'hen', 'mouse'];
+  var ANIMALS = ['seal', 'walrus', 'owl', 'wolf', 'bear', 'fox'];   // DESIGN §0.1: the arctic band
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var DRUM_KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
@@ -83,15 +85,16 @@
     heart: 'hình trái tim', rect: 'hình chữ nhật', rectangle: 'hình chữ nhật', diamond: 'hình thoi', oval: 'hình bầu dục' };
   NAMES.en.size = { big: 'big', small: 'small' };
   NAMES.vi.size = { big: 'to', small: 'nhỏ' };
-  NAMES.en.animal = { cow: 'cow', duck: 'duck', cat: 'cat', pig: 'pig', frog: 'frog', sheep: 'sheep', hen: 'hen', mouse: 'mouse' };
-  NAMES.vi.animal = { cow: 'con bò', duck: 'con vịt', cat: 'con mèo', pig: 'con heo', frog: 'con ếch', sheep: 'con cừu',
-    hen: 'con gà mái', mouse: 'con chuột' };
+  NAMES.en.animal = { seal: 'seal', walrus: 'walrus', owl: 'owl', wolf: 'wolf', bear: 'bear', fox: 'fox' };
+  // DESIGN §0.6: every arctic friend is "bạn …" (a warm classifier for animal friends in a kindergarten story)
+  NAMES.vi.animal = { seal: 'bạn hải cẩu', walrus: 'bạn hải mã', owl: 'bạn cú tuyết', wolf: 'bạn sói', bear: 'bạn gấu trắng',
+    fox: 'bạn cáo tuyết' };
   NAMES.en.word = NAMES.en.animal;
-  NAMES.vi.word = { cow: 'bò', duck: 'vịt', cat: 'mèo', pig: 'heo', frog: 'ếch', sheep: 'cừu', hen: 'gà mái', mouse: 'chuột' };
-  // the animal sounds (DESIGN §6; the Vietnamese ones kindergartens use)
-  NAMES.en.sound = { cow: 'moo', duck: 'quack', cat: 'meow', pig: 'oink', frog: 'ribbit', sheep: 'baa', hen: 'cluck', mouse: 'squeak' };
-  NAMES.vi.sound = { cow: 'ùm bò', duck: 'cạp cạp', cat: 'meo meo', pig: 'ụt ịt', frog: 'ộp ộp', sheep: 'be be',
-    hen: 'cục ta cục tác', mouse: 'chít chít' };
+  NAMES.vi.word = { seal: 'hải cẩu', walrus: 'hải mã', owl: 'cú tuyết', wolf: 'sói', bear: 'gấu trắng', fox: 'cáo tuyết' };
+  // the animal sounds (DESIGN §0.1). VI wolf "a hú" (not "hú hú"): without marks "hú hú" = the owl's "hu hu", and a
+  // spoken answer must name exactly one animal.
+  NAMES.en.sound = { seal: 'arf arf', walrus: 'hoonk', owl: 'hoo-hoo', wolf: 'awoo', bear: 'grr', fox: 'yip yip' };
+  NAMES.vi.sound = { seal: 'áp áp', walrus: 'ụp ụp', owl: 'hu hu', wolf: 'a hú', bear: 'gừ gừ', fox: 'ắng ắng' };
   NAMES.en.parity = { odd: 'odd', even: 'even' };
   NAMES.vi.parity = { odd: 'lẻ', even: 'chẵn' };
   // counted things: [singular, plural]; RUN = the word said after a count run ("Một, hai, ba chấm!"; beats: none)
@@ -145,11 +148,12 @@
         rect: ['rectangle', 'rectangles', 'long box'], rectangle: ['rectangle', 'rectangles'], oval: ['oval', 'ovals', 'egg shape'],
         diamond: ['diamond', 'diamonds'] },
       size: { big: ['big', 'large', 'huge', 'bigger', 'giant'], small: ['small', 'little', 'tiny', 'smaller', 'baby'] },
-      animal: { cow: ['cow', 'cows', 'moo moo', 'mooo', 'moo cow'], duck: ['duck', 'ducky', 'duckie', 'ducks', 'quack quack'],
-        cat: ['cat', 'cats', 'kitty', 'kitten', 'kitty cat', 'meow meow', 'miaow', 'mew'],
-        pig: ['pig', 'pigs', 'piggy', 'piglet', 'oink oink'], frog: ['frog', 'froggy', 'frogs', 'ribbit ribbit', 'croak'],
-        sheep: ['sheep', 'sheepy', 'baa baa', 'ba ba'], hen: ['hen', 'hens', 'chicken', 'chick', 'cluck cluck', 'bawk'],
-        mouse: ['mouse', 'mice', 'mousey', 'mousie', 'squeak squeak', 'eek'] },
+      animal: { seal: ['seal', 'seals', 'a seal', 'sealy', 'harbor seal', 'harbour seal', 'arf', 'ark ark', 'orf orf'],
+        walrus: ['walrus', 'walruses', 'wallrus', 'wally', 'hoonk hoonk', 'honk', 'honk honk'],
+        owl: ['owl', 'owls', 'owly', 'snowy owl', 'white owl', 'hoo', 'hoot', 'hoot hoot', 'who who', 'hoo hoo hoo'],
+        wolf: ['wolf', 'wolves', 'wolfie', 'woof', 'arctic wolf', 'grey wolf', 'gray wolf', 'awooo', 'ahwoo', 'aroo', 'howl'],
+        bear: ['bear', 'bears', 'polar bear', 'white bear', 'teddy', 'teddy bear', 'bare', 'grrr', 'growl'],
+        fox: ['fox', 'foxes', 'foxy', 'arctic fox', 'white fox', 'snow fox', 'yip', 'yap yap'] },
       parity: { odd: ['odd', 'odds'], even: ['even', 'evens'] }
     },
     vi: {
@@ -162,26 +166,25 @@
         diamond: ['hình thoi', 'thoi'] },
       size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn', 'trống to', 'trống lớn'],
         small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'trống nhỏ'] },
-      animal: { cow: ['con bò', 'bò', 'bò sữa', 'bò con', 'ụm bò', 'ò ò', 'ò ó'],
-        duck: ['con vịt', 'vịt', 'vịt con', 'quạc quạc', 'cạp'],
-        cat: ['con mèo', 'mèo', 'mèo con', 'mèo meo', 'meo'],
-        pig: ['con heo', 'heo', 'con lợn', 'lợn', 'heo con', 'ủn ỉn', 'ụt ịt ụt ịt'],
-        frog: ['con ếch', 'ếch', 'ếch con', 'con nhái', 'ộp ộp ộp', 'ộp'],
-        sheep: ['con cừu', 'cừu', 'cừu con', 'be be be', 'bee be'],
-        hen: ['con gà mái', 'gà mái', 'con gà', 'gà', 'gà mẹ', 'cục tác', 'cục ta cục tác', 'cục cục'],
-        mouse: ['con chuột', 'chuột', 'chuột con', 'chút chít', 'chít'] },
+      animal: { seal: ['hải cẩu', 'con hải cẩu', 'hải cẩu con', 'chó biển', 'áp', 'áp áp áp'],
+        walrus: ['hải mã', 'con hải mã', 'con moóc', 'moóc', 'ụp', 'ụp ụp ụp'],
+        owl: ['cú', 'con cú', 'cú tuyết', 'chú cú', 'cú mèo', 'chim cú', 'hu hu hu'],
+        wolf: ['sói', 'con sói', 'chó sói', 'sói tuyết', 'sói xám', 'hú'],
+        bear: ['gấu', 'con gấu', 'gấu trắng', 'gấu bắc cực', 'gấu tuyết', 'gấu bông', 'gừ', 'gừ gừ gừ'],
+        fox: ['cáo', 'con cáo', 'cáo tuyết', 'cáo trắng', 'cáo bắc cực', 'ắng', 'ắng ắng ắng'] },
       parity: { odd: ['lẻ', 'số lẻ', 'lẽ', 'lẹ'], even: ['chẵn', 'số chẵn', 'chặn', 'chắn'] }
     }
   };
 
   // Default IB.WORDS for the 'initial' topic (animal drums are the pictures). content.js may replace it
-  // ({en:[{word, initial, animal}], vi:[…]}). vi words are the animal names WITHOUT the classifier "con"; the VI initial
-  // keeps the letter's own marks (ếch → Ê) but never a tone mark.
+  // ({en:[{word, initial, animal}], vi:[…]}). vi words are the animal names WITHOUT "bạn"; the VI initial keeps the
+  // letter's own marks but never a tone mark. Two animals may share an initial (walrus / wolf W; hải cẩu / hải mã H,
+  // cú / cáo C): content.js picks animals with distinct initials per round.
   var WORD_LIST = {
-    en: [['cow', 'cow', 'C'], ['duck', 'duck', 'D'], ['cat', 'cat', 'C'], ['pig', 'pig', 'P'], ['frog', 'frog', 'F'],
-      ['sheep', 'sheep', 'S'], ['hen', 'hen', 'H'], ['mouse', 'mouse', 'M']],
-    vi: [['bò', 'cow', 'B'], ['vịt', 'duck', 'V'], ['mèo', 'cat', 'M'], ['heo', 'pig', 'H'], ['ếch', 'frog', 'Ê'],
-      ['cừu', 'sheep', 'C'], ['gà mái', 'hen', 'G'], ['chuột', 'mouse', 'C']]
+    en: [['seal', 'seal', 'S'], ['walrus', 'walrus', 'W'], ['owl', 'owl', 'O'], ['wolf', 'wolf', 'W'], ['bear', 'bear', 'B'],
+      ['fox', 'fox', 'F']],
+    vi: [['hải cẩu', 'seal', 'H'], ['hải mã', 'walrus', 'H'], ['cú tuyết', 'owl', 'C'], ['sói', 'wolf', 'S'],
+      ['gấu trắng', 'bear', 'G'], ['cáo tuyết', 'fox', 'C']]
   };
   function defaultEntries(lang) {
     return WORD_LIST[lang].map(function (w) { return { id: w[1], word: w[0], animal: w[1], initial: w[2] }; });
@@ -205,11 +208,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Lumi’s Cloud Drums',
+      'ui.title': 'Lumi’s Ice Band',
       'ui.logo1': 'Lumi’s',
-      'ui.logo2': 'Cloud Drums',
-      'ui.subtitle': 'Boom the cloud drums, light up the stars!',
-      'ui.tagline': 'Boom the cloud drums, light up the stars!',
+      'ui.logo2': 'Ice Band',
+      'ui.subtitle': 'Boom the ice drums, light up the ice lanterns!',
+      'ui.tagline': 'Drum on the floating ice with Lumi the penguin!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -233,7 +236,8 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Lumi. Let’s play the drums!', 'Hi! I am Lumi. Let’s play the drums!'],
+      'ui.welcome': ['Hi {child}! I am Lumi the penguin. Let’s play the ice drums!',
+        'Hi! I am Lumi the penguin. Let’s play the ice drums!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
@@ -251,7 +255,7 @@
       'topic.shapes': 'Shape Drums',
       'topic.size': 'Big and Small',
       'topic.count': 'Let’s Count',
-      'topic.animals': 'Farm Band',
+      'topic.animals': 'Arctic Band',
       'topic.letters': 'Letter Drums',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
@@ -259,12 +263,12 @@
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      'weather.0': 'Good morning, cloud land!',
-      'weather.1': 'Sunny noon!',
-      'weather.2': 'Sunset clouds!',
-      'weather.3': 'Starry night!',
+      'weather.0': 'Sunny day on the ice!',
+      'weather.1': 'Whoosh! A breezy day!',
+      'weather.2': 'Pitter-patter — a little rain!',
+      'weather.3': 'Look, a rainbow!',
 
-      'enter': ['Here come the drums!', 'Look, new drums!', 'Boom! New drums!'],
+      'enter': ['Here come the drums!', 'Look, new drums on the ice!', 'Boom! New drums float in!'],
 
       'p.any': ['Let’s boom a drum!', 'Tap a drum and hear it boom!', 'Which drum shall we play?'],
       'p.next': ['Next one!', 'One more!', 'Now,'],
@@ -303,7 +307,7 @@
       'right.any': ['Boom! Lovely!', 'Boom boom! Just right!', 'Boom! Hooray!'],
       'countDone': ['{num} {items}! Hooray!', 'We counted {num} {items}!', '{num} {items}! Super counting!'],
       'beatNudge': ['{done}! {left} more!', 'That’s {done}! {left} more!', '{done}! Keep going, {left} more!'],
-      'lantern': ['A star lantern lights up!', 'Look, the star lantern glows!', 'One more star lantern!'],
+      'lantern': ['An ice lantern lights up!', 'Look, the ice lantern glows!', 'One more ice lantern!'],
 
       'wrong.thing': ['That’s {got}. Let’s boom {want}!', 'Oh, {got}! Where is {want}?', 'This one is {got}! Let’s look for {want}!'],
       'wrong.animal': ['{got} says {gotSound}! Let’s find {want}!', '{gotSound}! That’s {got}. Who says {sound}? Let’s find {want}!',
@@ -322,18 +326,19 @@
       'songShort': ['Our song!', 'Song time!', 'Play our song!'],
       'songDone': ['What a band!', 'What a band, {child}!', 'Boom, boom, tsss! Beautiful!', 'Wow, what a song!'],
       'cymbal.tap': ['Tsss!', 'Crash!', 'Shiny cymbal!'],
-      'surprise.lamb': ['Look! A fluffy cloud lamb!', 'Baa! Who is that?', 'A cloud lamb came to dance!'],
-      'lamb.tap': ['Puff! A round woolly ball!', 'Boing, boing! The lamb bounces!', 'Hee hee! Hello, little lamb!'],
-      'surprise.bird': ['Look! A little bird!', 'Tweet tweet! Who is that?', 'A little bird came to listen!'],
-      'bird.tap': ['Tweet! The bird sings your note!', 'Tweet tweet! What a song!', 'The bird sings along!'],
-      'surprise.fireflies': ['Look! Little stars came to listen!', 'Twinkle, twinkle! Little stars!', 'The little stars came to play!'],
-      'firefly.tap': ['Twinkle!', 'Zip! Twinkle!', 'Sparkle, sparkle!'],
-      'lumi.poke': ['Hee hee! That tickles!', 'Woof woof! Hi there!', 'Lumi is happy!'],
+      // surprises: keys stay lamb / bird / fireflies (DESIGN §0.1) — a baby seal, a puffin, sparkly snowflakes
+      'surprise.lamb': ['A baby seal!', 'Look! Who is that? A baby seal!', 'A baby seal came to play!'],
+      'lamb.tap': ['Clap clap! The baby seal claps!', 'Roll, roll! Hee hee!', 'Hello, little seal!'],
+      'surprise.bird': ['A puffin came to sing!', 'Look! A little puffin!', 'Peep peep! Who is that? A puffin!'],
+      'bird.tap': ['Peep! The puffin sings your note!', 'Peep peep! What a song!', 'The puffin sings along!'],
+      'surprise.fireflies': ['Sparkly snowflakes!', 'Look! Little snowflakes came to dance!', 'Twinkle, twinkle! Snowflakes!'],
+      'firefly.tap': ['Twinkle!', 'Zip! Sparkle!', 'Sparkle, sparkle!'],
+      'lumi.poke': ['Hee hee! That tickles!', 'Waddle, waddle! Hi there!', 'Lumi is happy!'],
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Lovely!', 'Hooray!', 'Well done!'],
-      'great': ['Beautiful drumming, {child}!', 'You did it, {child}!', 'What a music star!', 'Wow, {child}, super drumming!',
-        'Hooray! Our song is ready!', 'You are so clever!', 'Lovely music!'],
-      'party': ['Look at all our star lanterns!', 'Hooray! What a music day!', 'All the star lanterns are glowing!'],
+      'great': ['Great drumming, {child}!', 'You did it, {child}!', 'What a music star!', 'Wow, {child}, super drumming!',
+        'Hooray! Our song is ready!', 'You are so clever!', 'Lovely music on the ice!'],
+      'party': ['Look at all our ice lanterns!', 'Hooray! What a music day!', 'All the ice lanterns are glowing!'],
       'hint': ['Psst! Look at the shining drum!', 'Watch the little hand!', 'Lumi will help! Boom this one!',
         'Look, this drum is sparkling!', 'The shiny one! Tap it!'],
       'idle': ['Let’s boom a drum!', 'Lumi is waiting! Your turn!', 'Tap a drum!', 'I am here, {child}! Let’s play!',
@@ -375,15 +380,15 @@
       'talk.wrong.number': 'It is {answer}! Good try!',
       'talk.wrong.any': 'Good try! Let’s play more drums!',
 
-      'session.done': ['What a music day! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'So many songs! {stars} stars!']
+      'session.done': ['What a music day on the ice! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
+        'So many songs with Lumi! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Trống Mây Của Cún Lumi',
-      'ui.logo1': 'Cún Lumi',
-      'ui.logo2': 'Trống Mây',
-      'ui.subtitle': 'Bé gõ trống mây, thắp sáng đèn ngôi sao nhé!',
-      'ui.tagline': 'Bé gõ trống mây, thắp sáng đèn ngôi sao nhé!',
+      'ui.title': 'Ban Nhạc Băng Của Cánh Cụt Lumi',
+      'ui.logo1': 'Cánh Cụt Lumi',
+      'ui.logo2': 'Ban Nhạc Băng',
+      'ui.subtitle': 'Bé gõ trống băng, thắp sáng đèn băng nhé!',
+      'ui.tagline': 'Bé cùng cánh cụt Lumi gõ trống trên băng nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -407,8 +412,8 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là cún Lumi. Mình cùng gõ trống nhé!',
-        'Chào bé! Mình là cún Lumi. Mình cùng gõ trống nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là cánh cụt Lumi. Mình cùng gõ trống băng nhé!',
+        'Chào bé! Mình là cánh cụt Lumi. Mình cùng gõ trống băng nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
@@ -426,7 +431,7 @@
       'topic.shapes': 'Trống hình dạng',
       'topic.size': 'To và nhỏ',
       'topic.count': 'Cùng đếm nào',
-      'topic.animals': 'Ban nhạc nông trại',
+      'topic.animals': 'Ban nhạc Bắc Cực',
       'topic.letters': 'Trống chữ cái',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
@@ -434,12 +439,12 @@
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': 'Chào buổi sáng, xứ mây ơi!',
-      'weather.1': 'Buổi trưa nắng đẹp quá!',
-      'weather.2': 'Mây hoàng hôn đẹp quá!',
-      'weather.3': 'Đêm đầy sao lấp lánh!',
+      'weather.0': 'Nắng đẹp trên băng rồi!',
+      'weather.1': 'Vù vù! Gió thổi rồi!',
+      'weather.2': 'Tí tách — mưa rơi rồi!',
+      'weather.3': 'Nhìn kìa, cầu vồng!',
 
-      'enter': ['Trống tới rồi nè!', 'Nhìn kìa, trống mới!', 'Bùm! Trống mới nè!'],
+      'enter': ['Trống tới rồi nè!', 'Nhìn kìa, trống mới trên băng!', 'Bùm! Trống mới trôi tới nè!'],
 
       'p.any': ['Bé ơi, mình gõ trống nhé!', 'Bé gõ một cái trống, nghe trống kêu bùm nào!', 'Mình gõ trống nào đây nhỉ?'],
       'p.next': ['Tiếp nào!', 'Thêm nữa nhé!', 'Giờ thì'],
@@ -449,8 +454,8 @@
         'Bé gõ trống {shape} {color} nào!'],
       'p.size': ['Bé ơi, gõ trống {size} nhé!', 'Trống nào {size} nhỉ? Bé gõ nào!', 'Bé gõ cái trống {size} nào!'],
       'p.sizeAny': ['Bé ơi, gõ trống to nhé!', 'Trống nào to nhỉ? Bé gõ nào!', 'Bé gõ cái trống to nào!'],
-      'p.animals': ['Con gì kêu {sound}? Bé gõ trống {animal} nhé!', 'Bé ơi, con gì kêu {sound} nhỉ? Gõ trống {animal} nào!',
-        'Bé nghe nè: {sound}! Trống {animal} đâu rồi? Bé gõ nào!'],
+      'p.animals': ['Ai kêu {sound} nhỉ? Bé gõ trống của {animal} nhé!', 'Bé ơi, bạn nào kêu {sound} nhỉ? Gõ trống của {animal} nào!',
+        'Bé nghe nè: {sound}! Trống của {animal} đâu rồi? Bé gõ nào!'],
       'p.beat': ['{timesHead} nhé! Bé gõ trống to {times} nhé!', '{timesHead} nào! Bé gõ trống to {times} nhé!',
         '{timesHead} nha! Bé gõ trống to {times} nào!'],
       'p.count': ['Bé ơi, gõ trống có {num} {items} nhé!', 'Mình đếm nhé! Trống nào có {num} {items}? Bé gõ nào!',
@@ -479,10 +484,10 @@
       'countDone': ['{num} {items}! Hoan hô!', 'Mình đếm được {num} {items} rồi!', '{num} {items}! Bé đếm giỏi quá!'],
       'beatNudge': ['{done} rồi! Thêm {left} cái nữa!', 'Được {done} cái rồi! Bé gõ thêm {left} cái nữa nhé!',
         '{done} rồi nè! Gõ thêm {left} cái nào!'],
-      'lantern': ['Đèn ngôi sao sáng lên rồi!', 'Nhìn kìa, đèn ngôi sao sáng rồi!', 'Thêm một chiếc đèn ngôi sao!'],
+      'lantern': ['Đèn băng sáng lên rồi!', 'Nhìn kìa, đèn băng lấp lánh!', 'Thêm một chiếc đèn băng!'],
 
       'wrong.thing': ['Đây là {got}. Mình gõ {want} nhé!', 'Ồ, {got} nè! {want} ở đâu nhỉ?', 'Cái này là {got}! Bé tìm {want} nào!'],
-      'wrong.animal': ['{got} kêu {gotSound}! Mình tìm {want} nhé!', '{gotSound}! Đây là {got}. Con gì kêu {sound} nhỉ? Bé tìm {want} nào!',
+      'wrong.animal': ['{got} kêu {gotSound}! Mình tìm {want} nhé!', '{gotSound}! Đây là {got}. Ai kêu {sound} nhỉ? Bé tìm {want} nào!',
         'Đây là {got} nè, {gotSound}! Mình gõ {want} nhé!'],
       'wrong.count': ['Trống này có {got}. Mình gõ trống có {want} nhé!', 'Ồ, {got} nè! Bé tìm trống có {want} nào!',
         'Mình đếm nhé: {got}! Mình cần {want} nè!'],
@@ -499,19 +504,20 @@
       'songShort': ['Chơi nhạc nào!', 'Mình chơi nhạc!', 'Gõ trống nào!'],
       'songDone': ['Ban nhạc hay quá!', 'Ban nhạc hay quá, bé {child} ơi!', 'Bùm bùm, xoảng! Hay quá đi!', 'Oa, bài hát tuyệt quá!'],
       'cymbal.tap': ['Xoảng!', 'Xủng xoẻng!', 'Xoảng! Lấp lánh quá!'],
-      'surprise.lamb': ['Nhìn kìa! Một bạn cừu mây bông xù!', 'Be be! Ai đó nhỉ?', 'Bạn cừu mây đến nhảy múa nè!'],
-      'lamb.tap': ['Phồng! Bạn cừu thành cục bông tròn xoe!', 'Tưng tưng! Bạn cừu nhún nhảy nè!', 'Hi hi! Chào bạn cừu nhỏ!'],
-      'surprise.bird': ['Nhìn kìa! Một bạn chim nhỏ!', 'Chíp chíp! Ai đó nhỉ?', 'Bạn chim đến nghe nhạc nè!'],
-      'bird.tap': ['Chíp chíp! Bạn chim hát theo bé nè!', 'Chíp chíp! Hay quá!', 'Bạn chim hát cùng bé nè!'],
-      'surprise.fireflies': ['Nhìn kìa! Các ngôi sao nhỏ đến nghe nhạc nè!', 'Lấp lánh, lấp lánh! Sao nhỏ nè!',
-        'Các bạn sao nhỏ đến chơi nè!'],
+      'surprise.lamb': ['Bạn hải cẩu con kìa!', 'Nhìn kìa! Ai đó nhỉ? Bạn hải cẩu con nè!', 'Bạn hải cẩu con đến chơi nè!'],
+      'lamb.tap': ['Bốp bốp! Bạn hải cẩu con vỗ tay nè!', 'Lăn một vòng nè! Hi hi!', 'Chào bạn hải cẩu con!'],
+      // the puffin: "chú chim mỏ màu" (the bird with the colourful beak) — what a Vietnamese 4-year-old understands
+      'surprise.bird': ['Chú chim mỏ màu đến hát kìa!', 'Nhìn kìa! Một chú chim mỏ màu!', 'Chíp chíp! Ai đó nhỉ? Chú chim mỏ màu nè!'],
+      'bird.tap': ['Chíp chíp! Chú chim hát theo bé nè!', 'Chíp chíp! Hay quá!', 'Chú chim mỏ màu hát cùng bé nè!'],
+      'surprise.fireflies': ['Bông tuyết lấp lánh!', 'Nhìn kìa! Các bông tuyết nhỏ đến nhảy múa nè!',
+        'Lấp lánh, lấp lánh! Bông tuyết nè!'],
       'firefly.tap': ['Lấp lánh!', 'Vụt! Lấp lánh!', 'Lung linh quá!'],
-      'lumi.poke': ['Hi hi! Nhột quá!', 'Gâu gâu! Chào bé nè!', 'Lumi vui quá!'],
+      'lumi.poke': ['Hi hi! Nhột quá!', 'Lạch bạch, lạch bạch! Chào bé nè!', 'Lumi vui quá!'],
 
       'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Hay quá!', 'Hay lắm!'],
       'great': ['Bé {child} gõ trống hay quá!', 'Hoan hô bé {child}!', 'Ngôi sao âm nhạc đây rồi!', 'Oa, bé {child} gõ trống siêu giỏi!',
-        'Hoan hô! Bài hát xong rồi!', 'Bé thông minh quá!', 'Bé chơi nhạc hay quá!'],
-      'party': ['Nhìn đèn ngôi sao của mình nè!', 'Hoan hô! Một ngày âm nhạc tuyệt quá!', 'Đèn ngôi sao sáng hết rồi!'],
+        'Hoan hô! Bài hát xong rồi!', 'Bé thông minh quá!', 'Bé chơi nhạc trên băng hay quá!'],
+      'party': ['Nhìn đèn băng của mình nè!', 'Hoan hô! Một ngày âm nhạc tuyệt quá!', 'Đèn băng sáng hết rồi!'],
       'hint': ['Nhìn nè! Trống này đang lấp lánh.', 'Bé xem bàn tay nhỏ chỉ nè!', 'Lumi giúp bé nhé! Gõ trống này nè!',
         'Nhìn kìa, trống này sáng lên!', 'Trống lấp lánh đó! Bé chạm vào nhé!'],
       'idle': ['Mình gõ trống nào!', 'Lumi đang chờ bé nè!', 'Bé chạm vào một cái trống nhé!', 'Bé {child} ơi, mình chơi tiếp nhé!',
@@ -528,15 +534,15 @@
       'talk.sizeAny': 'Cái nào to nhỉ?',
       'talk.count': 'Có mấy {itemsPl} nào?',
       'talk.countAny': 'Có bao nhiêu cái nào?',
-      'talk.animals': 'Con gì kêu {sound} nhỉ?',
-      'talk.animalsAny': 'Đây là con gì nhỉ?',
-      'talk.animalsWho': 'Đây là con gì nhỉ?',
+      'talk.animals': 'Ai kêu {sound} nhỉ?',
+      'talk.animalsAny': 'Đây là bạn nào nhỉ?',
+      'talk.animalsWho': 'Đây là bạn nào nhỉ?',
       'talk.letters': 'Chữ {letter} ở đâu nhỉ?',
       'talk.lettersAny': 'Đây là chữ gì nào?',
       'talk.lower': 'Chữ {lower} thường ở đâu nhỉ? Bạn của chữ {letter} hoa đó!',
       'talk.lowerAny': 'Đây là chữ thường nào nhỉ?',
       'talk.initial': '{word} bắt đầu bằng chữ gì nhỉ?',
-      'talk.initialAny': 'Con này bắt đầu bằng chữ gì nhỉ?',
+      'talk.initialAny': 'Bạn này bắt đầu bằng chữ gì nhỉ?',
       'talk.add': '{a} + {b} bằng mấy nhỉ?',
       'talk.sub': '{a} − {b} bằng mấy nhỉ?',
       'talk.calc': 'Kết quả là bao nhiêu nào?',
@@ -553,8 +559,8 @@
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.any': 'Bé cố gắng lắm! Mình gõ trống tiếp nhé!',
 
-      'session.done': ['Một ngày âm nhạc tuyệt quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Bé chơi được bao nhiêu là bài hát! {stars} ngôi sao!']
+      'session.done': ['Một ngày âm nhạc trên băng tuyệt quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
+        'Bé chơi cùng Lumi bao nhiêu là bài hát! {stars} ngôi sao!']
     }
   };
   // count.0 … count.20: "One!" / "Một!"
@@ -659,8 +665,11 @@
     if (v && typeof v === 'object') v = v.animal != null ? v.animal : rawVal(v);
     if (v == null) return null;
     var s = String(v).toLowerCase().replace(/\.svg$/, '').replace(/^(animal|drum|sound)_/, '');
-    if (s === 'chicken') s = 'hen';
-    if (s === 'kitty') s = 'cat';
+    s = s.replace(/[\s-]+/g, '_');
+    if (s === 'polar_bear' || s === 'polarbear') s = 'bear';
+    if (s === 'arctic_fox') s = 'fox';
+    if (s === 'snowy_owl') s = 'owl';
+    if (s === 'arctic_wolf') s = 'wolf';
     return ANIMALS.indexOf(s) >= 0 ? s : null;
   }
   function soundOf(lang, a) { a = animalOf(a); return a ? NAMES[L(lang)].sound[a] : null; }
@@ -803,7 +812,7 @@
         if (!a) return String(value == null ? '' : value).replace(/_/g, ' ');
         return NAMES[lang].animal[a];
       }
-      case 'sound': { var sa = animalOf(value); return sa ? NAMES[lang].sound[sa] : String(value == null ? '' : value); }
+      case 'sound': { var sa = animalOf(value); return sa ? NAMES[lang].sound[sa] : String(value == null ? '' : value).replace(/_/g, ' '); }
       case 'size': { var sz2 = sizeOf(value); return sz2 ? NAMES[lang].size[sz2] : String(value); }
       case 'parity': {
         if (num(value) != null) return numberName(lang, num(value));
@@ -1009,12 +1018,12 @@
     return lang === 'en' ? anFix(out) : out;
   }
 
-  // ---------------------------------------------------------------- drumPhrase: a cloud drum named
+  // ---------------------------------------------------------------- drumPhrase: an ice drum named
   // thing = { kind: drum|shape|big|dots|animal|glyph (or a Talk icon: color|number|size|sound), color?, shape?, n?, animal?,
   //           text?, big?, nameKind?, nameValue? }
   // opts = { art: 'the' (default) | 'a' | null (EN article), color: true|false (shape drum: say its colour; default no),
   //          size: bool (colour drum: say big/small; default when nameKind is 'size' or big is set), drum: bool (VI animal:
-  //          "trống con bò"), bare: bool (numbers without "number": "five") }. Unknown things → their name phrase (or '').
+  //          "trống của bạn hải cẩu"), bare: bool (numbers without "number": "five") }. Unknown things → their name phrase (or '').
   function drumPhrase(lang, t, opts) {
     lang = L(lang);
     t = obj(t);
@@ -1051,7 +1060,7 @@
       case 'animal': case 'sound': {
         var an = animalOf(t.animal != null ? t.animal : (t.nameKind === 'animal' || t.nameKind === 'sound' ? t.nameValue : null));
         if (!an) return '';
-        if (vi) return (opts.drum ? 'trống ' : '') + NAMES.vi.animal[an];
+        if (vi) return (opts.drum ? 'trống của ' : '') + NAMES.vi.animal[an];
         return anFix(withArt(NAMES.en.animal[an]));
       }
       case 'glyph': case 'text': case 'letter': case 'number': {
@@ -1202,7 +1211,7 @@
     return fill(lang, v, p, child);
   };
 
-  // the step prompt; opts.next → "Next one! Boom the red drum!" / "Now, who says moo? …" (main: the 2nd+ step).
+  // the step prompt; opts.next → "Next one! Boom the red drum!" / "Now, who says hoo-hoo? …" (main: the 2nd+ step).
   // A p.next variant without end punctuation ("Now," / "Giờ thì") runs into the prompt (its first letter lower-cased).
   I18N.ask = function (lang, key, params, opts) {
     opts = opts || {};
@@ -1356,7 +1365,7 @@
       var ini = initialOf(lang, an);
       return I18N.t(lang, 'right.initial', { letter: ini.first, word: ini.word }, rng);
     }
-    // animals: the sound + the name ("Moo! The cow!" / "Ùm bò! Con bò!")
+    // animals: the sound + the name ("Hoo-hoo! The owl!" / "Hu hu! Bạn cú tuyết!")
     if (k === 'animal' && an) return I18N.t(lang, 'right.animal', { sound: NAMES[lang].sound[an], thing: drumPhrase(lang, t) }, rng);
     if (k === 'glyph' || (!k && ['letter', 'number', 'text', 'sum', 'diff', 'parity'].indexOf(t.nameKind) >= 0)) {
       var tx = t.text != null ? t.text : t.nameValue, gn = num(tx);
@@ -1375,7 +1384,7 @@
   I18N.sayPlaced = I18N.sayRight;
 
   // what we boom for, named for the wrong line ("the red one", "the triangle drum", "the big one" / "trống màu đỏ",
-  // "trống to", "trống hình tam giác", "trống con bò")
+  // "trống to", "trống hình tam giác", "trống của bạn hải cẩu")
   function wantPhrase(lang, want, t, cx) {
     var vi = lang === 'vi', params = cx.params;
     switch (want.k) {
@@ -1401,7 +1410,7 @@
   // `wrong {id, got:{nameKind,nameValue}, want:{nameKind,nameValue}, streak, x, y}` (+ main adds thing = the tapped
   // drum's thing, topic, params = the step's params) → names what was tapped, then the goal.
   // Maths never names the right answer; parity says what the tapped number is; initial says the word's first letter;
-  // animals say the tapped animal's sound ("The duck says quack! Let's find the cow!").
+  // animals say the tapped animal's sound ("The walrus says hoonk! Let's find the seal!").
   I18N.sayWrong = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1421,7 +1430,7 @@
       var ini = initialOf(lang, gotAnimal);
       return I18N.t(lang, 'wrong.initial', { word: capFirst(ini.word), first: ini.first }, rng);
     }
-    // animals: "The duck says quack! Let's find the cow!" / "Con vịt kêu cạp cạp! Mình tìm trống con bò nhé!"
+    // animals: "The walrus says hoonk! Let's find the seal!" / "Bạn hải mã kêu ụp ụp! Mình tìm trống của bạn hải cẩu nhé!"
     var wantAnimal = (want.k === 'animal' || want.k === 'sound') ? animalOf(want.v) : null;
     if (gotAnimal && wantAnimal && gotAnimal !== wantAnimal) {
       return I18N.t(lang, 'wrong.animal', { got: drumPhrase(lang, { kind: 'animal', animal: gotAnimal }),
@@ -1499,7 +1508,7 @@
   };
 
   // Text → TTS-friendly text (Voice.say calls this). Display text stays untouched.
-  // "Lumi" is read well by English and Vietnamese voices ("bi" is an ordinary Vietnamese syllable): no rewrite.
+  // "Lumi" is read well by English and Vietnamese voices ("Lu-mi": two ordinary Vietnamese syllables): no rewrite.
   var VI_UP = 'A-ZĂÂĐÊÔƠƯ', VI_LO = 'a-zăâđêôơư';
   var RE_VI_LETTER = new RegExp('(chữ|Chữ) ([' + VI_UP + VI_LO + '])(?![\\p{L}\\p{N}])', 'gu');
   I18N.speech = function (lang, text) {

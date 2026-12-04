@@ -1,16 +1,25 @@
-# Lumi's Cloud Drums — Mechanics (`IB.CONFIG`, layout, motion, render contract, events, playtest numbers)
+# Lumi's Ice Band — Mechanics (`IB.CONFIG`, layout, motion, render contract, events, playtest numbers)
+
+> **Ice band (DESIGN §0.4 / §0.5).** Forked from the cloud drums: the "cushions" are now round **ice floes floating on the sea**
+> (field / API names unchanged: `cushion*`, `drawCushion`). New for the ice band: per drum `rip` (+ `_prip`) and `floeTilt`
+> (+ `_pfloeTilt`); the floe dent spring tuned to float (ω 7, ζ 0.22 — it bobs 2–3 times); event **`splash {id, x, y, v}`** next to
+> every `land`; `world.setWind(w)` + `w.wind` (lanterns lean and sway with the wind); weather **sunny → breezy → rain → rainbow**
+> (§9); arctic animals (§8). Everything else (judging, beat mode, song, surprises, layout) is the cloud-drums contract below.
+
 
 Owner: mechanics engineer. Code: `game/js/{rng,content,world,weather,bot}.js`. Contract: `docs/DESIGN.md` §2, §5.1–5.4.
-Tests: `node tests/unit/run.js` (55 tests, ≈ 20 s: DESIGN §2 boxes on 16 named viewports × 5 ages × every drum count + the beat
+Tests: `node tests/unit/run.js` (57 tests, ≈ 25 s: DESIGN §2 boxes on 16 named viewports × 5 ages × every drum count + the beat
 layout, a real round of every pool topic per viewport × age incl. short rounds (≈ 1 100 layouts), 400 fuzzed viewports with insets /
 measured HUD boxes, iPhone ≥ 100 css px hit circles, ≈ 97 000 generated rounds checked with an independent matcher, the bounce
 physics (anticipation, peak, landing squash, dent, skin, tilt, settle), strike strengths, idle bob, judging core vs rim, swipes,
 soft / hint / assist, the cymbal, dots count run, **beat mode** (count / beatGap / completion / card / nudge / assist / song),
 song wave + cymbal, out, surprises, rotation mid-round on 8 orientation pairs, time limit, determinism, every topic × age
-completable, 60 full bot sessions, weather; `node tests/unit/run.js <name part>` runs a subset).
+completable, 60 full bot sessions, floe float (rip / splash / dent bobs / floe tilt), wind on the lanterns, weather (moods, wind, rain
+drops + splash rings, grey clouds, rainbow); `node tests/unit/run.js <name part>` runs a subset).
 Sims (report-only, `tests/sim/`): `node tests/sim/hs_playtest.js [--n 60] [--ages 3,4] [--models typical,slow3,…] [--jobs 2]
-[--config '{…}'] [--tag x]` (→ `tests/sim/out/hs_<tag>.md`; exit 1 on a stuck round / stuck state / NaN / a standing drum off
-screen), `node tests/sim/content_stats.js [chapters]`; `hs_browser.js` / `hs_browser_vp.js` / `hs_voicelog.js` drive the real
+[--config '{…}'] [--tag x]` (→ `tests/sim/out/hs_<tag>.md`; runs `IB.Weather` beside the world like main.js — setWeather per chapter,
+`world.setWind(ambient.wind)` every frame, a `splash` burst per splash event; exit 1 on a stuck round / stuck state / NaN / a standing
+drum off screen / a `land` without its `splash` / a weather fault (wind outside 0..1, > 120 particles, NaN particle)), `node tests/sim/content_stats.js [chapters]`; `hs_browser.js` / `hs_browser_vp.js` / `hs_voicelog.js` drive the real
 page in Playwright (`?bot=1`).
 
 ## 1. Conventions
@@ -78,22 +87,30 @@ w.layout   W, H, ins, portrait, tall (H/W > 1.6), phone (long/short > 1.9), grou
            box), cymbalBox, stage {x0, x1, y (mean cushion top)}, pads [{x, y (rest cushion top)}], cushion {w 1.25·item, h 0.32·item},
            garland {x0, x1, y, sag 22}, lanterns [{x, y}], item, n, zig, hitPad, beat null | {size, cardH, cardW, mode 'above'|'side'},
            band {x,y,w,h} (the drum band: soft-vs-stage, assist presses, the song press), lanternBottom, keep [bubble, hud, hudKeep…]
-weather    IB.Weather (§9). main calls weather.fireAt(layout.cymbal.x, layout.cymbal.y − layout.cymbal.h) after every layout change
-           (the warm glow / puffs rise from there; `ambient.fire` = warm glow strength for the cymbal rim / cottage windows).
+weather    IB.Weather (§9). main calls world.setWind(weather.ambient.wind) EVERY frame (before world.update). fireAt is kept but
+           unused (ambient.fire is a constant 0.2).
+w.wind     0..1 (what setWind got) → DrumArt.drawGarland(..., {t, wind}) and drawCushion(..., {wind}).
 w.cymbal   {tilt rad (+_ptilt), ring 0..1} → DrumArt.drawCymbal(ctx, layout.cymbal, {tilt, ring, night, t})
 w.lumi     x, y (feet), h, w, mood idle|talk|happy|cheer|think|oops|wave|point|dance|beat, moodT, blink, look −1..1, hop 0..1 (+_phop)
            → characters/lumi_<mood>.svg, feet anchor (150, 292), lifted by hop × 18 px; 'beat' alternates with 'idle' while drumming.
-w.lanterns [{x, y, lit 0..1 (+_plit), color (answer key | null), swing rad (+_pswing), flash 0..1}] → DrumArt.drawGarland(ctx,
-           layout.garland, w.lanterns, {t, night}); (x, y) = the lantern centre on the string; it rotates by swing about its top.
+w.lanterns [{x, y, lit 0..1 (+_plit), color (answer key | null), swing rad (+_pswing; |swing| ≤ lanternSwingMax 0.45; includes the
+           wind lean + sway), flash 0..1}] → DrumArt.drawGarland(ctx, layout.garland, w.lanterns, {t, wind: w.wind}); (x, y) = the
+           lantern centre on the string; it rotates by swing about its top.
 w.drums    (pad order) for each with state ≠ 'gone':
-             DrumArt.drawCushion(ctx, padX, padY, cushionW, {dent, t, night, pop: cushionPop, alpha})      when cushionPop > 0
-             translate(x, y) rotate(tilt) globalAlpha × alpha → DrumArt.drawDrum(ctx, thing, size, {glow, ring, dull, sq, skin,
-               skinPh, dim, night, pop, count, sing})                                                    when pop > 0
+             DrumArt.drawCushion(ctx, padX, padY, cushionW, {dent: max(0, dent), rip, tilt: floeTilt, wind: w.wind, t, pop:
+               cushionPop, alpha})                                                                        when cushionPop > 0
+               (padY already contains the bob AND the dent sink / lift: the floe TOP must be drawn at padY; `dent` only moves the
+               waterline up the floe's side + droplets; `rip` draws the ripple rings on the water around the floe)
+             translate(x, y) rotate(tilt + floeTilt) globalAlpha × alpha → DrumArt.drawDrum(ctx, thing, size, {glow, ring, dull,
+               sq, skin, skinPh, dim, pop, count, sing})                                                  when pop > 0
            fields: x, y (drum ANCHOR = bottom centre: padY − hop, + out sway), padX, padY (cushion top incl. bob + dent sink), size,
            cushionW, cushionH, sq (1 rest, ≈ 0.86 anticipation, ≈ 0.8 landing, ≈ 1.07 stretch), skin 0..1, skinPh rad, tilt rad,
-           dent ≈ −0.35..1 (negative = the cushion springs up past rest; clamp to 0 if the art cannot puff), cushionPop 0..1
+           dent ≈ −0.5..1 (negative = the floe bobs up past rest: padY rises by dentUpK × …; pass max(0, dent) to the art),
+           rip 0..1 (1 = a fresh splash: landing or a strike on the floe; linear → 0 in ripT 1.2 s), floeTilt rad (±0.03 idle
+           rock; the drum's body centre cx/cy already turns with tilt + floeTilt), cushionPop 0..1
            (overshoots to ≈ 1.12 on enter), pop 0|1, alpha 0..1 (out fade), ring 0..1 (decays 0.8 s), dull 0|1, glow 0..1,
-           count −1 | 0..n (dots drum: lit dots), dim; twins _px _py _ppadY _psq _ptilt _pdent _pskin _ppop _pcushionPop _palpha.
+           count −1 | 0..n (dots drum: lit dots), dim; twins _px _py _ppadY _psq _ptilt _pdent _pskin _ppop _pcushionPop _palpha
+           _prip _pfloeTilt.
            sing = 1 while ring > 0.5 for animal drums is a render choice (not a world field).
 w.card     null | {x, y (CENTRE), w, h, n, lit (dots lit so far), pop 0..1.12 (+_ppop), flash 0..1, mode 'above'|'side'} →
            DrumArt.drawCard(ctx, x, y, n, {lit, pop, flash, size: h})
@@ -147,10 +164,17 @@ w.hintHand {x, y (fingertip, +_px _py), press 0..1, alpha, mode 'tap'|'swipe', i
   spring ω 9, ζ 0.3 kicked to a first peak of 0.12 × min(1.3, strength) rad (brush × 0.6, wrong × 1.5), |tilt| ≤ 0.35. ring = 1
   (wrong 0.5 + dull 1; brush 0.6) decaying over 0.8 s.
 - While airborne the squash target stretches: 1 + 0.07 × clamp(vy / v₂₂, −1, 1) (≈ 1.07 rising, ≈ 0.93 falling).
-- **Landing**: impact k = v / v₂₂ → squash kick to a first dip of clamp(0.17 k, 0.04, 0.26) (a tap lands at ≈ 0.78–0.8), cushion
-  dent kick clamp(0.9 k, 0.15, 1) (spring ω 12, ζ 0.35: it dips, springs back up past rest to ≈ −0.2, settles in ≈ 1 s); the drum
-  sinks with the dent by dent × 0.2 × cushionH; event `land`. Squash spring ω 18, ζ 0.3, sq ∈ [0.66, 1.3].
-- **Idle**: each cushion bobs ±3 px (sin, period 2.6–3.4 s, own phase; × cushionPop) and the drum rides it; every 1.2–3 s one
+- **Landing**: impact k = v / v₂₂ → squash kick to a first dip of clamp(0.17 k, 0.04, 0.26) (a tap lands at ≈ 0.78–0.8), floe
+  dent kick clamp(0.9 k, 0.15, 1) (**ice band: spring `dentOmega` 7, `dentZeta` 0.22** — a floating floe: it sinks, bobs back up
+  past rest to ≈ −0.44, down again ≈ 0.2, … 2–3 visible bobs, calm after ≈ 3 s; `dentMin` −0.5); the floe top (padY) and the drum
+  on it sink by dent × `dentPx` 0.2 × cushionH, or rise by `dentUpK` 0.5 × as much while dent < 0; **rip = 1**; events `land` and
+  **`splash`** (same id / x / y / v). The windup on the floe (a strike while standing) kicks the dent 0.25 and also sets rip = 1
+  (no event). rip decays linearly over `ripT` 1.2 s. Squash spring ω 18, ζ 0.3, sq ∈ [0.66, 1.3].
+- **Idle**: each floe bobs ±3 px (sin, period 2.6–3.4 s, own phase; × cushionPop) and rocks **floeTilt = ±`floeTiltAmp` 0.03 rad**
+  (period = bob period × `floeTiltK` 1.37, own phase; × cushionPop); the drum rides both (its anchor moves with padY, its body turns
+  by tilt + floeTilt). **Wind**: every lantern's swing spring (ω 5, ζ 0.12) follows the target `windLean` 0.05 × wind + `windSway`
+  0.035 × (1 + `windSwayK` 2 × wind) × sin(2π t / T + φ) (T 2.2–3 s, own phase φ), so the garland leans downwind (right) and sways
+  2.8× more on a breezy day (wind 0.9); kicks (notes, song, soft presses) add on top; |swing| ≤ `lanternSwingMax` 0.45. Every 1.2–3 s one
   standing drum gets a tiny tilt wiggle (≤ 0.025 rad). A soft press jiggles every cushion (dent 0.15), wobbles every drum (tilt 0.03)
   and sways the lanterns.
 - **Enter**: cushion i puffs in at 0.05 + 0.1 i s (back-out ease 0.32 s, overshoot ≈ 1.12); drum i is released at
@@ -207,6 +231,7 @@ w.hintHand {x, y (fingertip, +_px _py), press 0..1, alpha, mode 'tap'|'swipe', i
 | `round` | round, topic, surprise, drums, lanterns, steps, mode ('find'\|'findAll'\|'beat'), short, key, x, y | the cushions start to pop |
 | `drumIn` | id, i, x, y (body centre) | a falling drum lands on its cushion (enter) |
 | **`land`** (new) | id, x, y (cushion top centre), v (impact ≈ 1 for a tap, ≈ 5–7 on enter) | every landing (dust / cushion "poof") |
+| **`splash`** (ice band) | id, x, y (floe top centre = land's), v | right after every `land`: main plays a splash, weather.burst(x, y, {kind:'splash'}) |
 | `ask` | promptKey, params, mode, step, steps, first, round, nameKind, nameValue, need, x, y (Lumi's mouth) | a step opens |
 | `ring` | id, thing, note, x, y, strength (1 tap, 0.6–1.6 swipe, 0.6 brush), judged, swipe, dull?, brush?, **beat?** | every strike (beat mode: the step's note) |
 | `right` | id, thing, note, step, lantern, x, y, count? {n}, all? {i, n}, **beat?** | right after its `ring` (beat: after the n-th `count`) |
@@ -235,9 +260,10 @@ w.hintHand {x, y (fingertip, +_px _py), press 0..1, alpha, mode 'tap'|'swipe', i
 `w.songs[] = {level, round, topic, notes: [note index…] (climbing; beat mode: one per step), colors: [answer key | null…]}`.
 
 ## 8. Content (`IB.Content`, DESIGN §5.1)
-- Kinds `drum` (colours, size), `shape` (shapes, shapes5), `big` (beat mode), `dots`, `animal`, `glyph`. `IB.ANIMALS` = cow, duck,
-  cat, pig, frog, sheep, hen, mouse (`IB.TOY_WORDS` VI bò, vịt, mèo, heo, ếch, cừu, gà, chuột → initials B V M H – C G C; EN C D C P
-  F S H M; the frog has no VI initial).
+- Kinds `drum` (colours, size), `shape` (shapes, shapes5), `big` (beat mode), `dots`, `animal`, `glyph`. **`IB.ANIMALS` = seal,
+  walrus, owl, wolf, bear, fox** (arctic; no penguin — Lumi is one). `IB.TOY_WORDS` EN seal, walrus, owl, wolf, bear, fox → initials
+  S W O W B F (5 distinct); VI hải cẩu, hải mã, cú tuyết, sói, gấu trắng, cáo tuyết → H H C S G C (4 distinct). An `initial` round holds
+  animals with distinct initials, so `Content.initialPool(lang)` caps it: EN 4 + 1, **VI 3 targets + 1 distractor** (validate allows it).
 - **size**: a big (1.25) and a small (0.75) drum of one colour; from round 2 the distractor is a **mid-size (1.0) drum of another
   clash-free colour** (`size 'mid'`, named by its colour) — not an animal drum (QA visual P2-3).
 - Drums per round: warm-up 2 + 0; age 3: 2 (+1 from round 2, not in chapter 1); age 4: 3 + 1 (chapter 1: 3 + 0); age 5: 3–4 + 1;
@@ -251,11 +277,25 @@ w.hintHand {x, y (fingertip, +_px _py), press 0..1, alpha, mode 'tap'|'swipe', i
 - Talk: pictures only for ages ≤ 5; count shows a **dots drum** and offers `{kind:'number', n}` icons (≤ 5 at age 4);
   `talk.colors` shows a colour drum; 2 choices at age 3 (except glyph topics).
 
-## 9. Weather (`IB.Weather`, DESIGN §5.3) — API unchanged
-`setWeather(0..3)` (2.5 s crossfade of every ambient number + colour), `fireAt(x, y)` (warm glow / puffs origin), `burst(x, y,
-{kind: stars|sparkle|notes|embers|confetti|dust|dots})`, `addDust`, `setParty`, `resize`. Ambient cap 56, hard cap 120. The mood
-colours / emitters live in `Weather.MOODS` and belong to the environment artist; the unit test reads the expected sky colours and
-glow strengths from that table (it checks the plumbing, not the hex values).
+## 9. Weather (`IB.Weather`, DESIGN §0.4) — the cloud-drums API, ported from ../monkey-rain-garden
+`setWeather(0..3)` = **sunny, breezy, rain, rainbow** (`Weather.NAMES`; 2.5 s crossfade of every ambient number + colour),
+`setShore(y0, y1)` (alias setLawn / setWater; default groundY − min(70, 0.1 H) … groundY − 2), `setSea(y0, y1)` (default
+0.62 groundY … the shore band), `fireAt(x, y)` (kept, unused), `burst(x, y, {kind: stars|sparkle|notes|confetti|dust|dots|splash, n,
+color})`, `addDust` (snow puff), `setParty`, `resize`. Ambient cap 56, hard cap 120, ambient splash rings ≤ 14.
+- Skies (top → bottom): sunny `#8FD3F5 → #E6F7FF`, breezy `#A9C9E6 → #EAF2FA`, rain `#8C9DB4 → #C9D4E2` (tint rgba(70,82,104,.1)),
+  rainbow `#9FD8F2 → #F1FAFF`. `ambient`: light 1 / 0.95 / 0.78 / 1, darkness (rain 0.12), sunA 1 / 0.9 / 0.12 / 0.95, **moonA = starsA =
+  0**, **fire 0.2** (constant), **wind 0..1** (mood level 0.15 / 0.9 / 0.4 / 0.15 × (1 ± 0.15 wander) + gusts every 4–7 s; always blowing
+  RIGHT), gust 0..1, **rain** 0..1 (follows the crossfade into / out of the rain chapter), **rainbowA** 0..0.75 (fades in over 3 s in the
+  rainbow chapter; `rainbow` alias), **cloudGrey** 0 / 0.12 / 1 / 0.15, mood / env / envFrom / envMix / moodIndex / party. `stars` = [].
+- Clouds: 6 (`cloud_a` / `cloud_b`); shown 3 / 5 / 6 / 3; drift right (v × cloudSpeed 1 / 3.2 / 0.8 / 1 + 30 × wind); per-cloud
+  **`grey` 0..1** follows cloudGrey (lag ≈ 1 s) and swells the cloud (s = s0 × (1 + 0.25 grey)) — render tints by grey.
+- Particles (sprite = `particles/<name>.svg`; `Weather.SPRITES` = glint, mote, drift, flake, drop, splash, sparkle, star, confetti_a,
+  confetti_b, dot, dust, note): sunny `glint` (twinkles on the snowy shore band) + `mote`; breezy `drift` (snow puffs blown right at
+  (80 + 300 wind) px/s, bob, spin) + `flake` (falls 28–46 px/s, drifts 120 × wind); rain `drop` (40 streaks, size 18–28, 900–1200
+  px/s, vx = (320 wind + 30), `rot = −atan2(vx, vy)` so the streak leans with its fall; each lands at a random y — 60 % on the shore
+  band, 40 % on the sea — leaving a `splash` ring, kind 'ring', that grows × 2.6 and fades in 0.25–0.38 s); rainbow `sparkle` (twinkle in
+  the air) + slow `flake`. Bursts: `splash` = a front ring (22 px, 0.5 s) + n − 1 droplets (`drop` sprite, kind 'drip', thrown up,
+  gravity 1300, pointing along their flight); `dust` = white / ice-blue snow puffs drifting with the wind; the others as before.
 
 ## 10. Bot (`IB.Bot`, DESIGN §5.4)
 Waits 0.8–2.2 s × (1.3 − 0.5 skill) after an ask, touches the asked drum with p = skill (always with a hint / the assist), else
@@ -265,6 +305,9 @@ another standing drum: a tap (± 0.3 r); surprises are tapped (p 0.6 per round) 
 the auto wave. Talk right with p = skill. Taps surprises with p 0.6 per round.
 
 ## 11. Playtest (`hs_playtest.js --n 20`, 1 060 sessions, 12 models, 1/30 s frames, 5 viewports, EN / VI)
+Ice band fork (`--n 20 --jobs 4 --tag ice`, 1 140 sessions, weather + wind running): exit 0, 0 failed / NaN / stuck / off screen,
+0 land-without-splash, 0 weather faults, max wind 1.00, max lantern swing 0.449 rad (the 0.45 cap: kicks on a gusty breezy day);
+typical 3 / 4 6.1 / 6.4 min, typical 5–7 5.7–6.3, slow3 7.0 / 7.0 — unchanged from the cloud drums.
 After the QA round (beatListen, songWait 6, beat n 2–5, phones ≤ 4 drums, hit Ø 200, surprises stay): exit 0, typical 3 / 4 6.1 /
 6.4 min (chapter 88 / 92 s, 3★ 63 / 73 %), typical 5–7 5.7–6.4 min, slow3 7.0 (7.6) / 7.1 (7.8), slow3 auto songs 31 / 33 % (was 38–46).
 Before it:
@@ -291,5 +334,7 @@ Gesture fairness: taps judged on the aimed drum 99.5–100 %, clean swipes 98–
 - **Per-drum cushions** are 1.25 × that drum's size (the size topic's big / small drums get big / small cushions); `layout.cushion`
   is the item-size cushion.
 - **No progress** also counts a slide that only brushed rims (unsticks strumming children; never a miss).
-- **Extra fields / events**: `land`, `cymbalTap`, `beatNudge`, `soft.kind 'stage'`, `ring.beat`, `count.beat`, `right.beat`,
+- **Ice band**: the ask still comes 0.25 s after the last landing although the floes keep bobbing (|dent| up to ≈ 0.8) — floating
+  is the look, the drums are tappable; the floe dent sinks / lifts padY (the art must not sink the floe top again).
+- **Extra fields / events**: `splash`, `rip`, `floeTilt`, `wind`, `setWind`, `land`, `cymbalTap`, `beatNudge`, `soft.kind 'stage'`, `ring.beat`, `count.beat`, `right.beat`,
   `layout.beat / topLimit / lanternBottom / floor / tight / cymShift`, `pads[i].clipped`, `card.mode`.

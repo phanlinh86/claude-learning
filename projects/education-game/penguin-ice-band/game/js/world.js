@@ -1,4 +1,5 @@
-/* Lumi's Cloud Drums — IB.CONFIG + IB.World (headless, deterministic cloud-drum simulation; DESIGN §2, §5.2)
+/* Lumi's Ice Band — IB.CONFIG + IB.World (headless, deterministic ice-drum simulation; DESIGN §0.5, §2, §5.2)
+ *  (the 'cushion' of the cloud-drums code = the round ICE FLOE each drum stands on, floating on the sea)
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, tilt > 0 clockwise (the drum top leans RIGHT).
@@ -10,10 +11,12 @@
  *    padY (cushion top now: + idle bob + dent sink), hop (px above the cushion), vy, x, y (drum ANCHOR = bottom centre = padY −
  *    hop, + out sway), cx, cy (body centre, follows tilt), state 'enter'|'stand'|'out'|'gone', done, ring 0..1, dull 0|1,
  *    glow 0..1, sq (vertical squash, 1 = rest), skin 0..1, skinPh (rad), tilt (rad), dent (cushion squish, ≈ −0.35..1),
- *    cushionPop 0..1, count −1|0..n (dots drum run), dim, pop 0..1, alpha 0..1 } + _px _py _pcx _pcy _psq _ptilt _pdent
- *    _pskin _ppop _pcushionPop _palpha _ppadY.
- *    Draw: DrumArt.drawCushion(padX, padY, cushionW, {dent, t, night, pop: cushionPop, alpha}) then translate(x, y)
- *    rotate(tilt) → DrumArt.drawDrum(thing, size, {glow, ring, dull, sq, skin, skinPh, dim, night, pop, count}) at alpha.
+ *    cushionPop 0..1, count −1|0..n (dots drum run), dim, pop 0..1, alpha 0..1, rip 0..1 (age of the last splash on the
+ *    floe: 1 fresh → 0 in cfg.ripT), floeTilt (rad, the floe's slow idle rock ±0.03; the drum rides it) }
+ *    + _px _py _pcx _pcy _psq _ptilt _pdent _pskin _ppop _pcushionPop _palpha _ppadY _prip _pfloeTilt.
+ *    Draw: DrumArt.drawCushion(padX, padY, cushionW, {dent, rip, tilt: floeTilt, wind, t, pop: cushionPop, alpha}) then
+ *    translate(x, y) rotate(tilt + floeTilt) → DrumArt.drawDrum(thing, size, {glow, ring, dull, sq, skin, skinPh, dim, pop, count}).
+ *  WIND: world.setWind(weather.ambient.wind) every frame → w.wind 0..1; the lanterns sway with it (amplitude × (1 + 2 wind)).
  * ========================================================================
  */
 (function (IB) {
@@ -52,7 +55,12 @@
     gravity: 2600, hopTap: 22, hopMax: 30, hopBrush: 14, hopWrong: 10, hopSong: 26, hopMin: 8,
     windup: 0.06, windSq: 0.86,                                 // anticipation: the drum squashes to ≈ 0.86 first, then hops
     sqOmega: 18, sqZeta: 0.3, sqImpact: 0.17, sqImpactMax: 0.26, sqStretch: 0.07, sqMin: 0.66, sqMax: 1.3,
-    dentOmega: 12, dentZeta: 0.35, dentImpact: 0.9, dentPx: 0.2, dentMin: -0.35, dentMax: 1,
+    // the floe dent: a floating floe pushed down into the water bobs back 2–3 times (DESIGN §0.5: ω ≈ 7, ζ ≈ 0.22); a negative
+    // dent (the floe bobbing up past rest) lifts the floe top by dentUpK × as much as the same positive dent sinks it
+    dentOmega: 7, dentZeta: 0.22, dentImpact: 0.9, dentPx: 0.2, dentUpK: 0.5, dentMin: -0.5, dentMax: 1,
+    ripT: 1.2,                                                  // rip 1 → 0 (linear) after a landing / a strike on the floe
+    floeTiltAmp: 0.03, floeTiltK: 1.37,                         // idle floe rock ±0.03 rad, period = the bob period × 1.37
+    windSway: 0.035, windSwayK: 2, windLean: 0.05, windPeriod: [2.2, 3.0], lanternSwingMax: 0.45,   // lanterns in the wind
     skinTime: 0.6, skinRate: 40, skinBrush: 0.5,
     tiltOmega: 9, tiltZeta: 0.3, tiltKick: 0.12, wrongTiltK: 1.5, tiltMax: 0.35,
     wiggleEvery: [1.2, 3], wiggleAmp: 0.025,
@@ -366,6 +374,7 @@
     this.drums = []; this.lanterns = []; this.notes = []; this.songs = []; this.fireflies = [];
     this.lamb = null; this.bird = null; this.hintHand = null; this.assistId = null; this.card = null;
     this.cymbal = { tilt: 0, vtilt: 0, ring: 0, _ptilt: 0 };
+    this.wind = 0;   // 0..1, from weather.ambient.wind via setWind (main, every frame)
     this.lumi = { x: 0, y: 0, h: 200, w: 124, mood: 'idle', moodT: 0, blinkT: 3, blink: false, look: 0, lookX: 0, hop: 0, _phop: 0, _hopT: -1 };
     this.finger = { x: 0, y: 0, down: false };
     this.hudKeep = opts.hudKeep || null; this.lastTopics = null; this.surprise = null; this._surpriseOff = 0; this._surpriseRound = 1;
@@ -398,6 +407,8 @@
   P._mood = function (m, t) { this.lumi.mood = m; this.lumi.moodT = t || this.cfg.moodTime[m] || 1; };
   P._hop = function () { this.lumi._hopT = 0; };
   P.skipTalk = function () { if (this.state === 'talk') this._levelDone(); };
+  /** The weather's wind 0..1 (main calls it every frame with weather.ambient.wind): the lanterns sway more. */
+  P.setWind = function (wv) { this.wind = isFinite(wv) ? clamp(Math.abs(+wv), 0, 1) : 0; };
   P.drumById = function (id) { for (var i = 0; i < this.drums.length; i++) if (this.drums[i].id === id) return this.drums[i]; return null; };
   P._lumiMouth = function () { var B = this.layout.lumi; return { x: B.x + 0.18 * B.h, y: B.y - 0.62 * B.h }; };
   P._assistAfter = function () { return this.age <= this.cfg.assistMaxAge ? this.cfg.assistAfterYoung : this.cfg.assistAfter; };
@@ -640,11 +651,11 @@
       return { id: q.id, i: i, thing: q.thing, note: q.note, target: q.target, size: 0, bw: 0, bh: 0, bcy: 0, cushionW: 0, cushionH: 0,
         padX: 0, padBase: 0, padY: 0, hop: 0, vy: 0, air: false, x: 0, y: 0, cx: 0, cy: 0, swayX: 0,
         state: 'enter', done: false, ring: 0, dull: 0, glow: 0, sq: 1, vsq: 0, skin: 0, skinPh: 0, tilt: 0, vtilt: 0, dent: 0, vdent: 0,
-        cushionPop: 0, count: -1, dim: 0, pop: 0, alpha: 1, bob: 0,
-        _bobPh: br.float(0, TAU), _bobT: br.float(cfg.bobPeriod[0], cfg.bobPeriod[1]),
+        cushionPop: 0, count: -1, dim: 0, pop: 0, alpha: 1, bob: 0, rip: 0, floeTilt: 0,
+        _bobPh: br.float(0, TAU), _bobT: br.float(cfg.bobPeriod[0], cfg.bobPeriod[1]), _tiltPh: br.float(0, TAU),
         _hitT: -1e9, _glowT: 0, _flashT: 0, _countT: 0, _windT: 0, _launch: 0, _dropAt: 0, _cushAt: cfg.cushionDelay + i * cfg.cushionStagger,
         _outAt: 0, _outT: -1, _released: false,
-        _px: 0, _py: 0, _pcx: 0, _pcy: 0, _psq: 1, _ptilt: 0, _pdent: 0, _pskin: 0, _ppop: 0, _pcushionPop: 0, _palpha: 1, _ppadY: 0 };
+        _px: 0, _py: 0, _pcx: 0, _pcy: 0, _psq: 1, _ptilt: 0, _pdent: 0, _pskin: 0, _ppop: 0, _pcushionPop: 0, _palpha: 1, _ppadY: 0, _prip: 0, _pfloeTilt: 0 };
     });
     var n = this.drums.length, rel = cfg.cushionDelay + (n - 1) * cfg.cushionStagger + cfg.dropGap;
     this.drums.forEach(function (c, i) { c._dropAt = rel + i * cfg.dropStagger; });
@@ -654,7 +665,8 @@
     this.drums.forEach(function (c) { c.padY = c.padBase; c.hop = c.padBase + cfg.dropAbove; self._pose(c); self._twinDrum(c); });
     var nL = notesOf(cur);
     L.lanterns = lanternsFor(L, nL);
-    this.lanterns = L.lanterns.map(function (p) { return { x: p.x, y: p.y, lit: 0, color: null, swing: 0, vswing: 0, flash: 0, _plit: 0, _pswing: 0, _litT: 0 }; });
+    this.lanterns = L.lanterns.map(function (p) { return { x: p.x, y: p.y, lit: 0, color: null, swing: 0, vswing: 0, flash: 0, _plit: 0, _pswing: 0, _litT: 0,
+      _swPh: br.float(0, TAU), _swT: br.float(cfg.windPeriod[0], cfg.windPeriod[1]) }; });
     // the ask comes once every drum stood up: last release + its fall (from above the top edge, initial speed dropV0)
     var lastLand = 0;
     this.drums.forEach(function (c) { var d = c.hop, g = cfg.gravity, v = cfg.dropV0; lastLand = Math.max(lastLand, c._dropAt + (-v + Math.sqrt(v * v + 2 * g * d)) / g); });
@@ -909,7 +921,7 @@
       c.vsq += kickFor(0.05, cfg.sqOmega, cfg.sqZeta);
     }
     else if (c._windT > 0) c._launch = Math.max(c._launch, v0);
-    else { c._windT = cfg.windup; c._launch = v0; c.vsq -= kickFor(1 - cfg.windSq, cfg.sqOmega, cfg.sqZeta); c.vdent += kickFor(0.25, cfg.dentOmega, cfg.dentZeta); }
+    else { c._windT = cfg.windup; c._launch = v0; c.vsq -= kickFor(1 - cfg.windSq, cfg.sqOmega, cfg.sqZeta); c.vdent += kickFor(0.25, cfg.dentOmega, cfg.dentZeta); c.rip = 1; }
     var tk = cfg.tiltKick * Math.min(1.3, kind === 'brush' ? 0.6 : str) * (kind === 'wrong' ? cfg.wrongTiltK : 1);
     c.vtilt += (dir >= 0 ? 1 : -1) * kickFor(tk, cfg.tiltOmega, cfg.tiltZeta);
     c.skin = Math.max(c.skin, kind === 'brush' ? cfg.skinBrush : 1); c.skinPh = 0;
@@ -1075,7 +1087,7 @@
   };
   P._twinDrum = function (c) {
     c._px = c.x; c._py = c.y; c._pcx = c.cx; c._pcy = c.cy; c._psq = c.sq; c._ptilt = c.tilt; c._pdent = c.dent; c._pskin = c.skin;
-    c._ppop = c.pop; c._pcushionPop = c.cushionPop; c._palpha = c.alpha; c._ppadY = c.padY;
+    c._ppop = c.pop; c._pcushionPop = c.cushionPop; c._palpha = c.alpha; c._ppadY = c.padY; c._prip = c.rip; c._pfloeTilt = c.floeTilt;
   };
   P._twins = function () {
     var i, o;
@@ -1267,19 +1279,22 @@
    *  centre follows the tilt about the anchor. */
   P._pose = function (c) {
     var cfg = this.cfg;
-    c.padY = c.padBase + c.bob + Math.max(0, c.dent) * cfg.dentPx * c.cushionH;
+    c.padY = c.padBase + c.bob + (c.dent > 0 ? c.dent : cfg.dentUpK * c.dent) * cfg.dentPx * c.cushionH;
     c.x = c.padX + c.swayX; c.y = c.padY - c.hop;
-    c.cx = c.x - Math.sin(c.tilt) * c.bcy; c.cy = c.y + Math.cos(c.tilt) * c.bcy;
+    var tl = c.tilt + (c.floeTilt || 0);   // the drum rides the floe's rock
+    c.cx = c.x - Math.sin(tl) * c.bcy; c.cy = c.y + Math.cos(tl) * c.bcy;
   };
-  /** The drum lands on its cushion: squash + cushion dent kicks scaled by the impact speed, `land` (dust puff). */
+  /** The drum lands on its floe: squash + floe dent kicks scaled by the impact speed, rip = 1, `land` + `splash`. */
   P._land = function (c) {
     var cfg = this.cfg, v = -c.vy, vRef = Math.sqrt(2 * cfg.gravity * cfg.hopTap), k = v / vRef;
     c.hop = 0; c.vy = 0; c.air = false;
     c.vsq -= kickFor(clamp(cfg.sqImpact * k, 0.04, cfg.sqImpactMax), cfg.sqOmega, cfg.sqZeta);
     c.vdent += kickFor(clamp(cfg.dentImpact * k, 0.15, cfg.dentMax), cfg.dentOmega, cfg.dentZeta);
+    c.rip = 1;
     this._pose(c);
     if (c.state === 'enter') { c.state = 'stand'; this._emit({ type: 'drumIn', id: c.id, i: c.i, x: c.cx, y: c.cy }); }
     this._emit({ type: 'land', id: c.id, x: c.padX, y: c.padY, v: +k.toFixed(3) });
+    this._emit({ type: 'splash', id: c.id, x: c.padX, y: c.padY, v: +k.toFixed(3) });
   };
   P._stepDrums = function (h) {
     var cfg = this.cfg, i, t = this.time;
@@ -1326,7 +1341,10 @@
         if (c.alpha <= 0 && c.cushionPop <= 0) { c.state = 'gone'; c.pop = 0; c.alpha = 0; c.cushionPop = 0; continue; }
       }
       this._stepSprings(c, h);
-      c.bob = cfg.bobAmp * Math.sin(TAU * t / c._bobT + c._bobPh) * clamp(c.cushionPop, 0, 1);
+      var cp = clamp(c.cushionPop, 0, 1);
+      c.bob = cfg.bobAmp * Math.sin(TAU * t / c._bobT + c._bobPh) * cp;
+      c.floeTilt = cfg.floeTiltAmp * Math.sin(TAU * t / (c._bobT * cfg.floeTiltK) + c._tiltPh) * cp;
+      c.rip = Math.max(0, c.rip - h / cfg.ripT);
       // --- flashes, glow, counting
       c.ring = Math.max(0, c.ring - h / cfg.ringTime);
       if (c.ring <= 0) c.dull = 0;
@@ -1379,7 +1397,10 @@
       var l = this.lanterns[i];
       l.lit += ((l._litT ? 1 : 0) - l.lit) * Math.min(1, h * cfg.litRate);
       l.flash = Math.max(0, l.flash - h / cfg.flashTime);
-      spring(l, 'swing', 'vswing', 0, cfg.lanternOmega, cfg.lanternZeta, h);
+      // the wind: a lean downwind + a sway whose amplitude grows × (1 + 2 wind); the spring follows it (a little lag)
+      var wd = this.wind || 0, tgt = cfg.windLean * wd + cfg.windSway * (1 + cfg.windSwayK * wd) * Math.sin(TAU * this.time / l._swT + l._swPh);
+      spring(l, 'swing', 'vswing', tgt, cfg.lanternOmega, cfg.lanternZeta, h);
+      if (Math.abs(l.swing) > cfg.lanternSwingMax) { l.swing = clamp(l.swing, -cfg.lanternSwingMax, cfg.lanternSwingMax); l.vswing *= -0.3; }
     }
   };
   P._stepNotes = function (h) {

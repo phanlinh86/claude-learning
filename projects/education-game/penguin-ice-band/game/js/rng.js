@@ -1,4 +1,4 @@
-/* Momo's Toy Train — IB.RNG (seeded mulberry32, same style as the sister games)
+/* Lumi's Ice Band — IB.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes IB.World,
  * IB.Content, IB.Weather and IB.Bot deterministic.
  *

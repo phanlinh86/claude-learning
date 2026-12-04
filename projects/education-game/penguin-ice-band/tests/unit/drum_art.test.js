@@ -1,4 +1,4 @@
-// Lumi's Cloud Drums — unit test for IB.DrumArt (game/js/drum_art.js), plain node, no browser.
+// Lumi's Ice Band — unit test for IB.DrumArt (game/js/drum_art.js), plain node, no browser.
 // A mock 2D context records every call; Path2D is stubbed. Checks: all public functions exist, every kind / option draws
 // without throwing and actually draws, bodyBox ≤ size with cy < 0 (above the bottom-centre anchor), no NaN reaches the context, node-safe load.
 // Run: node tests/unit/drum_art.test.js   (exit code 1 on any failure)
@@ -63,10 +63,11 @@ for (const withP2D of [false, true]) {
     .forEach(f => ok(typeof A[f] === 'function', tag + 'function ' + f));
   ['drawBeam', 'drawFire', 'drawCord', 'hookPoint', 'fireTop'].forEach(f => ok(A[f] === undefined, tag + 'chime-era ' + f + ' removed'));
   ok(A.PALETTE && A.PALETTE.red.base === '#E84A4A' && A.PALETTE.purple.light === '#D2BDF3', tag + 'palette exact hex');
-  ok(A.BRASS.base === '#D8B26A' && A.WOOD.base === '#C99466' && A.SILVER.base === '#E4E6EE' && A.SKIN.base === '#FFF6E6', tag + 'brass / wood / silver / skin hex');
-  ok(A.CLOUD.base === '#F4F1FA' && A.CLOUD.shade === '#C9BFE6', tag + 'cushion white-lilac');
+  ok(A.BRASS.base === '#D8B26A' && A.WOOD.base === '#D9B48A' && A.WOOD.dark === '#9E7550' && A.WOOD.light === '#F0D6B4' && A.SILVER.base === '#EEF6FC' && A.SILVER.dark === '#9DB4C8' && A.SKIN.base === '#FFF6E6', tag + 'brass / birch / frost hoops / skin hex');
+  ok(A.FLOE.base === '#F4FAFF' && A.FLOE.shade === '#CFE3F2' && A.FLOE.line === '#8FB3CC' && A.FLOE.side === '#BFD9EC' && A.FLOE.side2 === '#9CC3DE', tag + 'floe ice colours');
+  ok(A.SLATE === '#5B6B85', tag + 'slate sticker border');
   ok(A.SHAPES.length === 8 && A.KINDS.join() === 'drum,shape,big,dots,animal,glyph', tag + 'shapes / kinds lists');
-  ok(A.ANIMALS.join() === 'cow,duck,cat,pig,frog,sheep,hen,mouse', tag + 'animals list');
+  ok(A.ANIMALS.join() === 'seal,walrus,owl,wolf,bear,fox', tag + 'arctic animals list');
   ok(A.pal('red').base === '#E84A4A' && A.pal('nope') === null, tag + 'pal lookup');
 
   const COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
@@ -75,7 +76,7 @@ for (const withP2D of [false, true]) {
     A.SHAPES.map((s, i) => ({ kind: 'shape', shape: s, color: COLORS[i % 7] })), [{ kind: 'shape', shape: 'blob' }],
     [{ kind: 'big' }, { kind: 'big', n: 3 }],
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(n => ({ kind: 'dots', n })),
-    A.ANIMALS.map(a => ({ kind: 'animal', animal: a })), [{ kind: 'animal', animal: 'dragon' }],
+    A.ANIMALS.map(a => ({ kind: 'animal', animal: a })), [{ kind: 'animal', animal: 'dragon' }, { kind: 'animal', animal: 'cow' }, { kind: 'animal' }],
     ['A', 'g', 'Đ', '7', '12', '', 'WWW'].map(t => ({ kind: 'glyph', text: t })), [{ kind: 'glyph', text: 'B', color: 'blue' }, { kind: 'glyph', n: 9 }],
     [{ kind: 'mystery' }]
   );
@@ -103,7 +104,9 @@ for (const withP2D of [false, true]) {
   ok(count({ kind: 'drum', color: 'red' }, { ring: 0.7, dull: 1 }) < count({ kind: 'drum', color: 'red' }, { ring: 0.7 }), tag + 'dull drops the flash');
   ok(count({ kind: 'big' }, { skin: 1, skinPh: 1 }) > count({ kind: 'big' }, {}), tag + 'skin ripple draws ripples');
   ok(count({ kind: 'dots', n: 3 }, { count: 3 }) > count({ kind: 'dots', n: 3 }, { count: 0 }), tag + 'count rings dots');
-  ok(count({ kind: 'animal', animal: 'cow' }, { sing: 1 }) > count({ kind: 'animal', animal: 'cow' }, {}), tag + 'animal sings (song lines)');
+  A.ANIMALS.forEach(a => ok(count({ kind: 'animal', animal: a }, { sing: 1 }) > count({ kind: 'animal', animal: a }, {}), tag + a + ' sings (song lines)'));
+  ok(count({ kind: 'animal', animal: 'zzz' }, {}) === count({ kind: 'animal', animal: 'seal' }, {}), tag + 'unknown animal draws the seal');
+  ok(count({ kind: 'animal', animal: 'walrus' }, {}) > count({ kind: 'animal', animal: 'seal' }, {}), tag + 'walrus tusks drawn over the rim');
   ok(count({ kind: 'dots', n: 9 }, {}) > count({ kind: 'dots', n: 2 }, {}), tag + 'more dots draw more');
   // squash keeps the bottom at the anchor: the scale is applied about the origin (no translate before it)
   { const seq = []; const m = mockCtx(); const ctx = new Proxy(m.ctx, { get(t, k) { const v = t[k]; if (k === 'scale' || k === 'translate') return (...a) => { seq.push([k, ...a]); return v(...a); }; return v; } });
@@ -116,7 +119,12 @@ for (const withP2D of [false, true]) {
   ok(bb({ kind: 'big' }).h > 93, tag + 'big drum deeper (≈ 0.95)');
   A.ANIMALS.forEach(a => ok(bb({ kind: 'animal', animal: a }).h > 90, tag + a + ' (animal + drum) fills the size'));
   const dip0 = A.cushionDip(140, 0), dip1 = A.cushionDip(140, 1);
-  ok(dip0 === 0 && dip1 > 4 && dip1 < 14, tag + 'cushionDip 0 → 0, 1 → a few px (' + dip1.toFixed(2) + ')');
+  ok(dip0 === 0 && Math.abs(dip1 - 0.12 * 140) < 1e-9, tag + 'cushionDip 0 → 0, 1 → 0.12 w (' + dip1.toFixed(2) + ')');
+  ok(A.cushionDip(140, -0.35) < 0 && A.cushionDip(140, -5) >= -0.06 * 140 * 0.4 - 1e-9 && A.cushionDip(140, 5) === dip1 && A.cushionDip(140, NaN) === 0, tag + 'cushionDip clamps (negative = rides up)');
+  const cc = o => { const m = mockCtx(); A.drawCushion(m.ctx, 100, 300, 140, o); return m.calls.length; };
+  ok(cc({ rip: 1 }) > cc({}) && cc({ rip: 0.5 }) > cc({}), tag + 'floe rip draws ripple ellipses');
+  ok(cc({ dent: 0.9 }) > cc({ dent: 0.3 }), tag + 'floe dent > .5 splashes droplets');
+  ok(cc({ pop: 0.2 }) > 0 && cc({ pop: 0 }) === 0, tag + 'floe pop sinks, 0 draws nothing');
 
   // scene pieces
   const garland = { x0: 250, x1: 1200, y: 198, sag: 22 };
@@ -126,9 +134,12 @@ for (const withP2D of [false, true]) {
     ['drawCushion', m => A.drawCushion(m.ctx, 100, 300, 140, { dent: 0.7, t: 2, night: 1, alpha: 0.8, pop: 0.6 })],
     ['drawCushion defaults', m => A.drawCushion(m.ctx, 100, 300, 140)],
     ['drawCushion dent 1', m => A.drawCushion(m.ctx, 100, 300, 140, { dent: 1 })],
-    ['drawCushion NaN', m => A.drawCushion(m.ctx, 100, 300, NaN, { dent: NaN, pop: 'x' })],
+    ['drawCushion NaN', m => A.drawCushion(m.ctx, 100, 300, NaN, { dent: NaN, pop: 'x', rip: NaN, wind: 'y', tilt: NaN })],
+    ['drawCushion rip/wind/tilt', m => { for (const r of [0, 0.3, 0.7, 1]) for (const d of [-0.35, 0, 0.6, 1]) A.drawCushion(m.ctx, 100, 300, 140, { dent: d, rip: r, wind: 1, tilt: 0.03, t: r * 7, pop: 0.5 + r }); }],
     ['drawGarland', m => A.drawGarland(m.ctx, garland, lanterns, { t: 2, night: 1 })],
     ['drawGarland empty', m => A.drawGarland(m.ctx, garland, [], {})],
+    ['drawGarland wind', m => [0, 0.5, 1].forEach(wd => A.drawGarland(m.ctx, garland, lanterns, { t: 3.3, wind: wd }))],
+    ['drawGarland junk', m => A.drawGarland(m.ctx, { x0: NaN, x1: 5, y: 'a' }, lanterns, { wind: NaN, t: NaN })],
     ['drawCymbal', m => A.drawCymbal(m.ctx, { x: 200, y: 600, s: 0.9 }, { tilt: 0.2, ring: 1, night: 1, t: 3 })],
     ['drawCymbal h only', m => A.drawCymbal(m.ctx, { x: 200, y: 600, h: 120 })],
     ['drawCard', m => { for (let n = 1; n <= 12; n++) for (let l = 0; l <= n; l += 2) A.drawCard(m.ctx, 50, 50, n, { lit: l, pop: 0.9, flash: 0.5, size: 150 }); }],

@@ -1,4 +1,4 @@
-/* Lumi's Cloud Drums — IB.Voice: Lumi the puppy talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Lumi's Ice Band — IB.Voice: Lumi the little penguin talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   IB.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   IB.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -9,7 +9,7 @@
  *   IB.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
  *   IB.Voice.log  — every line Lumi said (also when muted / at test speed): { t, lang, text }; mirrored to IB.debug.voiceLog
  *   IB.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech: letter names, + − =); pure, unit-tested
- *     "Lumi" is spoken as written in both languages ("bi" is an ordinary Vietnamese syllable).
+ *     "Lumi" is spoken as written in both languages ("Lu-mi": two ordinary Vietnamese syllables).
  *   IB.Voice.RATE / IB.Voice.PITCH  → 0.9 / 1.2 (Lumi's voice; per line overridable with opts.rate / opts.pitch)
  *   IB.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *   IB.Voice.setSpeed(n)        → test speed (?speed=N): n > 1 → LOG ONLY, nothing is spoken (say resolves 'speed');
@@ -44,7 +44,7 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Lumi is a cheerful little puppy: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
+  // Lumi is a cheerful little penguin: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese
   // tones smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
   var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;

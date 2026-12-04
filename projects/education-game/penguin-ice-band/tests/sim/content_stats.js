@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lumi's Cloud Drums — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way
+// Lumi's Ice Band — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way
 // the world calls makeRound: level 0 for the first chapter, usedKeys / prevAns chained): validity, targets + distractors per
 // round, the same set twice in a chapter, the same first answer as the last round, distinct sets, values used, make time.
 //   node tests/sim/content_stats.js [chapters=300]          (exit 1 when any round is invalid)

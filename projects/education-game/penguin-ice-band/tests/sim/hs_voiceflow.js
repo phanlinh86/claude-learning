@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lumi's Cloud Drums — VOICE FLOW at real speed (?speed=1&bot=1&autostart=1): the real page in Playwright with a FAKE
+// Lumi's Ice Band — VOICE FLOW at real speed (?speed=1&bot=1&autostart=1): the real page in Playwright with a FAKE
 // speechSynthesis (installed before the page scripts) that "speaks" each utterance for a realistic time
 // (300 ms + 75 ms × chars / rate ≈ iOS Samantha / Linh at rate 0.9) and honours cancel() like Safari (onerror 'interrupted').
 // Every say request is tagged with the world event that caused it. Report: lines cut (by kind), lines dropped / stale, count runs

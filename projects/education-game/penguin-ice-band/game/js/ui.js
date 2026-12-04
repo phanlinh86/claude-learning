@@ -1,4 +1,4 @@
-/* IB.UI (Lumi's Cloud Drums) — DOM screens: title, parent settings, HUD, Lumi's speech bubble, pause, Talk time,
+/* IB.UI (Lumi's Ice Band) — DOM screens: title, parent settings, HUD, Lumi's speech bubble, pause, Talk time,
  * celebration. Talk-time pictures are drawn with IB.DrumArt.drawIcon (Renderer.preview) into small canvases. */
 (function (IB) {
   'use strict';
@@ -24,7 +24,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       let sub = T(lang, 'ui.subtitle'); if (sub === 'ui.subtitle') sub = T(lang, 'ui.tagline'); $('tagline').textContent = sub === 'ui.tagline' ? '' : sub;
-      document.title = title === 'ui.title' ? "Lumi's Cloud Drums" : title;
+      document.title = title === 'ui.title' ? "Lumi's Ice Band" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },

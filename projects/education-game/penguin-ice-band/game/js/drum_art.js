@@ -1,4 +1,7 @@
-/* Lumi's Cloud Drums — IB.DrumArt (character artist B), DESIGN §3 / §4.2. Everything here is drawn by code on a 2D canvas.
+/* Lumi's Ice Band — IB.DrumArt (character artist B), DESIGN §0.1 (overrides) / §3 / §4.2. Everything here is drawn by code on a 2D canvas.
+ * Arctic look: frosty white hoops with tiny snow caps, cream skins, pale birch neutral bodies, gold snowflake on the big drum,
+ * arctic animals (seal, walrus, owl, wolf, bear, fox; unknown → seal) with a slate sticker border, ice floes on the sea,
+ * ice-crystal lanterns between two snow-capped crystals, a cymbal on a snow block, a frosty number card, glitter snowflakes.
  *
  *   drawDrum(ctx, thing, size, opt)  origin = the BOTTOM CENTRE of the drum (where it sits on its cushion); the body
  *       stands UP (−y). size = the longest side of the body.
@@ -8,18 +11,22 @@
  *                 night 0..1 (moonlight rim, never darkens), pop 0..1.5 (scale about the anchor), count -1|0..n (dots drum:
  *                 the first `count` dots get a white ring), sing 0..1 (animal mouth open + song lines) }
  *   bodyBox(thing, size) → { w, h, cy }   visible box in px (w, h ≤ size); cy = body centre offset from the anchor (< 0)
- *   drawCushion(ctx, x, y, w, opt)        floating cloud cushion, origin = its TOP centre; opt { dent 0..1, t, night, alpha, pop }
- *   cushionDip(w, dent) → px              how far the cushion's top centre sinks for that dent (the drum may ride it)
- *   drawGarland(ctx, garland, lanterns, opt)   silver string between two tiny clouds; lanterns[i] = {x, y (star CENTRE, on
- *                                         the string), lit, color|null, swing, flash}; opt { t, night, r (star radius, 22) }
- *   drawCymbal(ctx, cym, opt)             cym = {x, y (stand foot), s (scale; or h → s = h / 150)}; cymbal top ≈ y − 142·s;
+ *   drawCushion(ctx, x, y, w, opt)        ICE FLOE on the water, origin = its TOP centre; opt { dent −0.4..1 (pushed into the water:
+ *                                         the water rises up its side by cushionDip; splash drops > 0.5), rip 0..1 (1 = fresh splash:
+ *                                         ripple ellipses expand 0.6 w → 1.6 w and fade as rip → 0), t (bob), wind 0..1 (sway),
+ *                                         tilt rad (floe tilt; the water stays level), alpha, pop 0..1.5 (< 1 sinks it, > 1 rides high) }
+ *   cushionDip(w, dent) → px              how far the floe sinks relative to the water (≤ 0.12 w). Sink padY by exactly this so the
+ *                                         drawn water line stays put on screen (the floe art keeps the water at rest level − dip).
+ *   drawGarland(ctx, garland, lanterns, opt)   silver-blue string between two snow-capped ice crystals; lanterns[i] = {x, y
+ *                                         (crystal CENTRE, on the string), lit, color|null, swing, flash}; opt { t, wind 0..1, r (22) }
+ *   drawCymbal(ctx, cym, opt)             cym = {x, y (snow block bottom centre), s (or h → s = h / 150)}; cymbal top ≈ y − 142·s;
  *                                         opt { tilt rad, ring 0..1, night, t }
  *   drawCard(ctx, x, y, n, opt)           beat-mode number card, origin = CENTRE; opt { lit, pop, flash, size (card height 150) }
  *   drawNote(ctx, x, y, size, opt)        ♪ centred at (x, y), size = height; opt { color, alpha, rot }
  *   drawIcon(ctx, thing, size)            centred in a size × size box: any drum thing, or number {n} | color {color} |
  *                                         size {big, color?} | sound {animal} | letter {text}
  *   drawGhostHand(ctx, size, press)       friendly pointing hand, origin = fingertip (finger points UP-LEFT), press 0..1
- *   drawFirefly(ctx, x, y, r, glow)       night twinkle star, r = star body radius (px)
+ *   drawFirefly(ctx, x, y, r, glow)       glitter snowflake (6 arms) with a soft white-gold glow, r ≈ flake radius / 1.5 (px)
  *   Helpers: pal(color), PALETTE, BRASS, WOOD, SILVER, SKIN, CLOUD, FONT, SHAPES, ANIMALS, KINDS, thingKey, lanternRadius,
  *            cushionDip, clearCache.
  *
@@ -43,17 +50,18 @@
     pink:   { base: '#FF8FC0', dark: '#C9558A', light: '#FFCCE2' }
   };
   var BRASS = { base: '#D8B26A', dark: '#9C7838', light: '#F3DFAE' };
-  var WOOD = { base: '#C99466', dark: '#8E5F3A', light: '#E9C29A' };
-  var SILVER = { base: '#E4E6EE', dark: '#9AA0B4', light: '#FFFFFF', line: '#7F869C' };
+  var WOOD = { base: '#D9B48A', dark: '#9E7550', light: '#F0D6B4' };          // pale birch (never blue: the sea is blue)
+  var SILVER = { base: '#EEF6FC', dark: '#9DB4C8', light: '#FFFFFF', line: '#7E98B0' };   // frosty white hoops / stands
+  var SNOW = { base: '#FFFFFF', shade: '#DCEAF5', line: '#9DB4C8' };
   var SKIN = { base: '#FFF6E6', dark: '#EADBC0', light: '#FFFFFF', line: '#B89B72' };
   var CREAM = { base: '#FFF6E6', dark: '#B89B72', light: '#FFFFFF' };          // cream body of the shape drums
   var CORD = '#F6EBD3', CORD_LINE = '#B89B72';
-  var CLOUD = { base: '#F4F1FA', shade: '#C9BFE6', line: '#A89BD0', light: '#FFFFFF' };
+  var CLOUD = { base: '#F4FAFF', shade: '#CFE3F2', line: '#8FB3CC', light: '#FFFFFF', side: '#BFD9EC', side2: '#9CC3DE' };   // ice floe
   var GOLD = { base: '#E9B949', dark: '#9C7838', light: '#F8E3A6' };          // notes / lanterns with no colour
   var STAR = { base: '#FFD23F', dark: '#B8860B', light: '#FFF1B0' };          // gold star emblem / lit card dots
-  var INK = '#4A5A8C';                                                          // numerals on the card
+  var INK = '#4A5A8C', SLATE = '#5B6B85';                                                          // numerals on the card
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  var ANIMALS = ['cow', 'duck', 'cat', 'pig', 'frog', 'sheep', 'hen', 'mouse'];
+  var ANIMALS = ['seal', 'walrus', 'owl', 'wolf', 'bear', 'fox'];
   var KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
   var EYE = '#2F2A3A', CHEEK = '#F4A9A0', NOSE = '#4E3426', MOUTH = '#7A2E3A', TONGUE = '#F28B9A';
 
@@ -178,6 +186,32 @@
     return pts;
   }
   function starPath(t, cx, cy, ro, ri, rr) { rpoly(t, starPts(cx, cy, ro, ri), rr == null ? ro * 0.14 : rr); }
+  /** 6-arm snowflake strokes (arms + two V branches each) centred at (cx, cy), arm length r */
+  function flakeStrokes(t, cx, cy, r, a0, simple) {
+    for (var i = 0; i < 6; i++) {
+      var a = (a0 == null ? -Math.PI / 2 : a0) + i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a);
+      t.moveTo(cx, cy); t.lineTo(cx + ca * r, cy + sa * r);
+      (simple ? [[0.58, 0.3]] : [[0.52, 0.34], [0.8, 0.22]]).forEach(function (q) {
+        var bx = cx + ca * r * q[0], by = cy + sa * r * q[0], L = r * q[1];
+        [-1, 1].forEach(function (sd) { var b = a + sd * 0.95; t.moveTo(bx, by); t.lineTo(bx + Math.cos(b) * L, by + Math.sin(b) * L); });
+      });
+    }
+  }
+  /** chunky gold (or c) snowflake emblem with a white sticker edge */
+  function snowflake(ctx, cx, cy, r, c, edge) {   // arms at 0°, 60°, … (two arms horizontal: fits a short drum front)
+    var w = r * 0.15;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = edge || '#FFFFFF'; ctx.lineWidth = w + 5; ctx.beginPath(); flakeStrokes(ctx, cx, cy, r, 0, true); ctx.stroke();
+    ctx.strokeStyle = c.dark; ctx.lineWidth = w + 2.4; ctx.beginPath(); flakeStrokes(ctx, cx, cy, r, 0, true); ctx.stroke();
+    ctx.strokeStyle = c.base; ctx.lineWidth = w; ctx.beginPath(); flakeStrokes(ctx, cx, cy, r, 0, true); ctx.stroke();
+    ctx.fillStyle = c.base; ctx.strokeStyle = c.dark; ctx.lineWidth = 1.4; ctx.beginPath();
+    for (var j = 0; j < 6; j++) { var b = j * Math.PI / 3 + Math.PI / 6; if (j) ctx.lineTo(cx + Math.cos(b) * r * 0.2, cy + Math.sin(b) * r * 0.2); else ctx.moveTo(cx + Math.cos(b) * r * 0.2, cy + Math.sin(b) * r * 0.2); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = rgba(c.light, 0.95); ctx.lineWidth = Math.max(0.8, w * 0.35); ctx.beginPath();
+    [Math.PI, Math.PI * 4 / 3, Math.PI * 5 / 3].forEach(function (a) { ctx.moveTo(cx + Math.cos(a) * r * 0.32 - 0.4, cy + Math.sin(a) * r * 0.32 - 0.4); ctx.lineTo(cx + Math.cos(a) * r * 0.8 - 0.4, cy + Math.sin(a) * r * 0.8 - 0.4); });
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // ---------------------------------------------------------------- faces
   function eye(ctx, x, y, r, happy) {
@@ -307,6 +341,16 @@
     ctx.fillStyle = shade || shadeOf(c); ctx.beginPath(); ell(ctx, R * 1.05, (g.yt + g.yb) / 2, R * 0.62, 80, 0); ctx.fill();
     ctx.fillStyle = rgba(c.dark, 0.28); ctx.beginPath(); ell(ctx, R * 1.25, (g.yt + g.yb) / 2, R * 0.5, 80, 0); ctx.fill();
     ctx.fillStyle = rgba(mix(c.light, '#FFFFFF', 0.3), 0.55); ctx.beginPath(); ell(ctx, -R * 1.02, (g.yt + g.yb) / 2, R * 0.3, 80, 0); ctx.fill();
+    if (c === WOOD) {   // birch grain: soft wavy streaks + two tiny knots
+      ctx.strokeStyle = rgba(WOOD.dark, 0.22); ctx.lineWidth = 1.3;
+      [[-0.62, 0.3], [-0.2, 0.55], [0.28, 0.4], [0.7, 0.6]].forEach(function (q, i) {
+        var x = R * q[0], y0 = g.yt + 4, y1 = g.yb - 2;
+        ctx.beginPath(); ctx.moveTo(x, y0);
+        ctx.bezierCurveTo(x + 3 * q[1], y0 + (y1 - y0) * 0.35, x - 3 * q[1], y0 + (y1 - y0) * 0.65, x + (i % 2 ? 2 : -2), y1); ctx.stroke();
+      });
+      oval(ctx, -R * 0.38, (g.yt + g.yb) / 2 + 6, 2.4, 1.3, 0, rgba(WOOD.dark, 0.35));
+      oval(ctx, R * 0.5, (g.yt + g.yb) / 2 - 4, 1.8, 1, 0, rgba(WOOD.dark, 0.3));
+    }
     // shadow under the top hoop (follows the ellipse)
     ctx.strokeStyle = rgba(c.dark, 0.32); ctx.lineWidth = 5;
     ctx.beginPath(); ctx.ellipse(0, g.yt + g.ht + 2.5, R + 3, g.rt, 0, Math.PI, 0, true); ctx.stroke();
@@ -362,7 +406,7 @@
         ctx.lineCap = 'round';
         line(ctx, [sd * 22, g.yb, sd * 33, -3], SILVER.line, 7);
         line(ctx, [sd * 22, g.yb, sd * 33, -3], SILVER.base, 4);
-        oval(ctx, sd * 34, -2.6, 6.5, 2.8, 0, '#8E8AA0');
+        oval(ctx, sd * 34, -2.6, 6.5, 2.8, 0, '#7E98B0');
       });
       line(ctx, [-26, -10, 26, -10], SILVER.line, 4.6); line(ctx, [-26, -10, 26, -10], SILVER.base, 2.2);
     }
@@ -372,6 +416,29 @@
     hoop(ctx, k, 'bandB');
     hoop(ctx, k, 'bandT');
     skinTop(ctx, k, clamp01(o.skin), num(o.skinPh, 0), k === 'big', FLASH);
+    snowCaps(ctx, k);
+  }
+  /** a few tiny snow caps sitting on the top hoop (angles on the rim ellipse; + = front) */
+  var CAPS = { drum: [[-2.72, 0.8], [2.35, 1], [0.62, 0.85]], shape: [[-2.72, 0.75], [2.4, 0.9], [0.55, 0.8]], big: [[-2.7, 0.85], [2.3, 1.05], [0.7, 0.9]],
+    dots: [[-2.72, 0.8], [2.4, 0.95], [0.6, 0.8]], glyph: [[-2.72, 0.8], [2.4, 0.95], [0.6, 0.8]], animal: [[1.57, 0.8]] };
+  function capPath(t, x, y, k) {
+    circ(t, x - 4.2 * k, y + 0.2 * k, 3.1 * k); circ(t, x + 0.6 * k, y - 1.2 * k, 4 * k); circ(t, x + 5 * k, y + 0.4 * k, 2.8 * k);
+    ell(t, x + 1.2 * k, y + 3.2 * k, 1.9 * k, 3 * k, 0);
+  }
+  function snowCaps(ctx, k) {
+    var g = GEO[k], H = rh(g), L = CAPS[k] || [];
+    for (var i = 0; i < L.length; i++) {
+      var a = L[i][0], kk = L[i][1], x = H * Math.cos(a) * 0.98, y = g.yt + g.rt * Math.sin(a) - 0.6;
+      if (Math.sin(a) < 0) y -= 0.6;
+      var b = function (t) { capPath(t, x, y, kk); };
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = SNOW.line; ctx.lineWidth = 2.4; ctx.beginPath(); b(ctx); ctx.stroke();
+      ctx.fillStyle = SNOW.shade; ctx.beginPath(); b(ctx); ctx.fill();
+      ctx.save(); ctx.beginPath(); b(ctx); ctx.clip();
+      ctx.translate(-0.6 * kk, -1.2 * kk); ctx.fillStyle = SNOW.base; ctx.beginPath(); b(ctx); ctx.fill();
+      ctx.restore();
+      dot(ctx, x - 0.8 * kk, y - 2.6 * kk, 0.9 * kk, '#FFFFFF');
+    }
   }
 
   // ================================================================= DRUM (coloured tom)
@@ -431,11 +498,7 @@
     col: function () { return WOOD; },
     draw: function (ctx, th, o) {
       var g = GEO.big, cy = (frontTop(g) + frontBot(g)) / 2;
-      standDrum(ctx, 'big', WOOD, o, function (x) {
-        var sp = function (t) { starPath(t, 0, cy + 1.5, 21, 9.5, 3); };
-        x.strokeStyle = '#FFFFFF'; x.lineWidth = 6; x.lineJoin = 'round'; x.beginPath(); sp(x); x.stroke();
-        cel(x, 'big.star', sp, STAR, { s: 2.6, lw: 2.8, hl: [-6, cy - 6, 3.5, 2.2, -0.6] });
-      });
+      standDrum(ctx, 'big', WOOD, o, function (x) { snowflake(x, 0, cy + 1, 21, STAR); });
     }
   };
 
@@ -516,191 +579,188 @@
     }
   };
 
-  // ================================================================= ANIMALS peeking over a small wood drum
+  // ================================================================= ARCTIC ANIMALS peeking over a small birch drum
   // Heads are designed around (0, 0) = head centre (≈ radius 22, nothing above −27) and drawn at (0, HY).
-  var HY = -67, BORDER = 5.2;
+  // Slate sticker border (DESIGN §0.1: white animals must read on snow). front(ctx, c, open) = parts drawn OVER the drum
+  // (walrus tusks hang over the rim).
+  var HY = -67, BORDER = 3.8;
   var PAWX = 21, PAWY = -44.5;
+  var FLECK = '#3B3F4A';
+  function fleck(ctx, x, y, w, rot) {   // a small dark feather tip: a filled little drop pointing down
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.fillStyle = FLECK; ctx.beginPath(); ctx.moveTo(-w * 0.75, -w * 0.3); ctx.quadraticCurveTo(0, -w * 0.55, w * 0.75, -w * 0.3);
+    ctx.quadraticCurveTo(w * 0.3, w * 0.7, 0, w * 0.75); ctx.quadraticCurveTo(-w * 0.3, w * 0.7, -w * 0.75, -w * 0.3); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function blackNose(ctx, x, y, rx, ry) {
+    cel(ctx, 'nose.' + rx + '.' + ry, function (t) {
+      t.moveTo(x - rx, y - ry * 0.55); t.quadraticCurveTo(x, y - ry * 1.25, x + rx, y - ry * 0.55);
+      t.quadraticCurveTo(x + rx * 0.9, y + ry * 0.9, x, y + ry); t.quadraticCurveTo(x - rx * 0.9, y + ry * 0.9, x - rx, y - ry * 0.55); t.closePath();
+    }, { base: '#2F2A3A', dark: '#1C1824', light: '#6E6880' }, { lw: 1.2, s: 0.8, hl: [x - rx * 0.35, y - ry * 0.35, rx * 0.32, ry * 0.22, -0.3], hlc: 'rgba(255,255,255,0.75)' });
+  }
+  var WALRUS_PAD = { base: '#D9B08C', dark: '#94663F', light: '#F2DCC4' };
+  function walrusPad(ctx, o) {
+    if (o > 0.05) {   // mouth opens under the pad, between the tusks
+      var h = 3 + 6 * o;
+      oval(ctx, 0, 14 + h * 0.4, 4.6, h * 0.55 + 1, 0, MOUTH);
+      oval(ctx, 0, 14 + h * 0.62, 2.6, Math.max(0.5, h * 0.22), 0, TONGUE);
+    }
+    cel(ctx, 'walrus.pad', function (t) { circ(t, -7.2, 5.6, 9); circ(t, 7.2, 5.6, 9); }, WALRUS_PAD, { lw: 2.2, s: 1.8, under: true, line: '#94663F', hl: [-9.5, 1.5, 3.4, 1.8, -0.4] });
+    ctx.fillStyle = rgba('#7A5236', 0.7);
+    [[-11, 4], [-7, 3], [-3, 5], [-12, 8.5], [-8, 7.5], [-4, 9.5], [-9, 11.5], [11, 4], [7, 3], [3, 5], [12, 8.5], [8, 7.5], [4, 9.5], [9, 11.5]]
+      .forEach(function (q) { ctx.beginPath(); circ(ctx, q[0], q[1], 0.9); ctx.fill(); });
+    ctx.strokeStyle = rgba('#7A5236', 0.6); ctx.lineWidth = 0.9; ctx.beginPath();
+    [-1, 1].forEach(function (sd) { [5.5, 8.5, 11.5].forEach(function (y, i) { ctx.moveTo(sd * 15.5, y); ctx.lineTo(sd * (22 + i), y + (i - 1) * 2.2); }); });
+    ctx.stroke();
+  }
   var AN = {
-    cow: {
-      c: { base: '#F3EDE4', dark: '#8F8379', light: '#FFFFFF' }, paw: 'hoof', hoof: '#6E5B50',
-      parts: [
-        ['hornL', function (t) { ell(t, -11, -20.5, 3.6, 5.4, -0.45); }, { base: '#F2E6C8', dark: '#A89470', light: '#FFFFFF' }],
-        ['hornR', function (t) { ell(t, 11, -20.5, 3.6, 5.4, 0.45); }, { base: '#F2E6C8', dark: '#A89470', light: '#FFFFFF' }],
-        ['earL', function (t) { ell(t, -27, -7, 10.5, 5.6, 0.32); }], ['earR', function (t) { ell(t, 27, -7, 10.5, 5.6, -0.32); }],
-        ['head', function (t) { ell(t, 0, 0, 22, 21, 0); }]
-      ],
+    seal: {   // grey harbour seal: round head, big dark eyes, puffy spotted whisker pads, no ears
+      c: { base: '#A7B0BB', dark: '#5F6A78', light: '#DCE2E8' }, paw: 'flipper',
+      parts: [['head', function (t) { ell(t, 0, -1, 23.5, 21, 0); }]],
       face: function (ctx, c, o) {
-        oval(ctx, -28, -6.5, 5.5, 2.6, 0.32, '#EDBFB4'); oval(ctx, 28, -6.5, 5.5, 2.6, -0.32, '#EDBFB4');
-        ctx.save(); clipP(ctx, P('cow.head', AN.cow.parts[4][1]));
-        oval(ctx, 13, -15, 11, 7.5, 0.35, '#7E6656'); oval(ctx, -17, 3, 6, 8, 0.2, '#7E6656');
+        ctx.save(); clipP(ctx, P('seal.head', AN.seal.parts[0][1]));
+        [[-12, -14, 2.4], [8, -17, 2], [15, -8, 1.6], [-18, -5, 1.5], [1, -12, 1.4], [19, 3, 1.3], [-5, -19, 1.3]].forEach(function (q) { dot(ctx, q[0], q[1], q[2], rgba(c.dark, 0.38)); });
+        oval(ctx, 0, 10, 18, 9, 0, rgba(c.light, 0.55));
         ctx.restore();
-        cel(ctx, 'cow.muz', function (t) { ell(t, 0, 10.5, 16.5, 9.8, 0); }, { base: '#EDC6B8', dark: '#B9877A', light: '#FFFFFF' }, { lw: 2.2, s: 1.8, hl: false });
-        oval(ctx, -6.5, 8.5, 2.2, 3, 0.2, '#A06A60'); oval(ctx, 6.5, 8.5, 2.2, 3, -0.2, '#A06A60');
-        eye(ctx, -9, -4, 3.8); eye(ctx, 9, -4, 3.8);
-        cheek(ctx, -17, 3, 3.4); cheek(ctx, 17, 3, 3.4);
-        mouth(ctx, 0, 14.5, 4.2, o, '#8C5A52');
+        eye(ctx, -9.5, -5.5, 4.9); eye(ctx, 9.5, -5.5, 4.9);
+        cheek(ctx, -16.5, 4, 3.4); cheek(ctx, 16.5, 4, 3.4);
+        if (o > 0.05) mouth(ctx, 0, 12.5, 4, o, c.dark);
+        cel(ctx, 'seal.pad', function (t) { circ(t, -5.4, 6.8, 6.4); circ(t, 5.4, 6.8, 6.4); }, { base: '#E2E7EC', dark: '#7D8896', light: '#FFFFFF' }, { lw: 1.8, s: 1.4, under: true, line: '#7D8896', hl: false });
+        [[-7, 6], [-4, 8.5], [-8, 9.5], [7, 6], [4, 8.5], [8, 9.5]].forEach(function (q) { dot(ctx, q[0], q[1], 0.8, rgba(c.dark, 0.8)); });
+        blackNose(ctx, 0, 1.8, 3.8, 2.8);
+        whiskers(ctx, 8, 11, 26, rgba('#3E4652', 0.6));
+        if (o <= 0.05) { ctx.strokeStyle = c.dark; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-2.4, 13.4); ctx.quadraticCurveTo(0, 15.4, 2.4, 13.4); ctx.stroke(); }
       }
     },
-    duck: {
-      c: { base: '#F5DC8E', dark: '#B8963E', light: '#FFF6D2' }, paw: 'wing',
+    walrus: {   // brown, small eyes, a big bristly whisker pad and two white tusks hanging over the drum rim
+      c: { base: '#B88A68', dark: '#7A5236', light: '#E3C3A5' }, paw: 'flipper',
+      parts: [['head', function (t) { ell(t, 0, -2, 24, 20.5, 0); }]],
+      face: function (ctx, c, o) {
+        ctx.strokeStyle = rgba(c.dark, 0.45); ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath();
+        ctx.moveTo(-5, -16); ctx.quadraticCurveTo(0, -18, 5, -16); ctx.moveTo(-3.5, -13); ctx.quadraticCurveTo(0, -14.5, 3.5, -13); ctx.stroke();
+        eye(ctx, -10, -7.5, 3.4); eye(ctx, 10, -7.5, 3.4);
+        cheek(ctx, -17.5, -0.5, 3.4); cheek(ctx, 17.5, -0.5, 3.4);
+        oval(ctx, -2.6, -2.2, 1.4, 1, 0.3, rgba(c.dark, 0.9)); oval(ctx, 2.6, -2.2, 1.4, 1, -0.3, rgba(c.dark, 0.9));
+        walrusPad(ctx, o);
+      },
+      front: function (ctx, c, o) {
+        [-1, 1].forEach(function (sd) {
+          cel(ctx, 'walrus.tusk' + sd, function (t) {
+            t.moveTo(sd * 2.6, 11); t.quadraticCurveTo(sd * 2.4, 22, sd * 4.6, 29.5); t.quadraticCurveTo(sd * 6.4, 30.5, sd * 7.4, 28.5);
+            t.quadraticCurveTo(sd * 8.6, 20, sd * 8.6, 11); t.closePath();
+          }, { base: '#FFF9EC', dark: '#B8A27A', light: '#FFFFFF' }, { lw: 2, s: sd > 0 ? 1.4 : -1.2, hl: false });
+        });
+        walrusPad(ctx, o);   // the tusks come out from under the pad
+      }
+    },
+    owl: {   // snowy owl: white, round head, big yellow eyes, black flecks, little dark hooked beak
+      c: { base: '#FBFAF5', dark: '#8C8478', light: '#FFFFFF' }, paw: 'wing', fleck: true,
+      parts: [['head', function (t) {
+        t.moveTo(-23, 2); t.bezierCurveTo(-25, -14, -16, -23, 0, -23); t.bezierCurveTo(16, -23, 25, -14, 23, 2);
+        t.bezierCurveTo(21, 15, 11, 20, 0, 20); t.bezierCurveTo(-11, 20, -21, 15, -23, 2); t.closePath();
+      }]],
+      face: function (ctx, c, o) {
+        [[-14, -16, 0.5], [-6.5, -19.5, 0.15], [3, -20, -0.1], [11.5, -17, -0.45], [-20.5, -7, 0.9], [20.5, -7, -0.9], [-1.5, -15.5, 0], [7, -14, -0.2], [-17, -12.5, 0.6], [17.5, -12, -0.6]]
+          .forEach(function (q) { fleck(ctx, q[0], q[1], 2.4, q[2]); });
+        // facial disc rims
+        ctx.strokeStyle = rgba(c.dark, 0.32); ctx.lineWidth = 1.4; ctx.beginPath();
+        ctx.arc(-9.5, -1.5, 10, Math.PI * 0.7, Math.PI * 1.75); ctx.moveTo(9.5 + 10 * Math.cos(-Math.PI * 0.75), -1.5 + 10 * Math.sin(-Math.PI * 0.75));
+        ctx.arc(9.5, -1.5, 10, -Math.PI * 0.75, Math.PI * 0.3); ctx.stroke();
+        [-9.5, 9.5].forEach(function (x) {
+          dot(ctx, x, -2.5, 7, '#F7C531'); ctx.strokeStyle = '#B9870E'; ctx.lineWidth = 1.5; ctx.beginPath(); circ(ctx, x, -2.5, 7); ctx.stroke();
+          dot(ctx, x + 0.4, -2.2, 3.9, '#1F2230');
+          dot(ctx, x - 1.2, -3.8, 1.6, '#FFFFFF'); dot(ctx, x + 1.6, -0.6, 0.7, 'rgba(255,255,255,0.8)');
+        });
+        cheek(ctx, -15.5, 8, 3); cheek(ctx, 15.5, 8, 3);
+        var BK = '#4A4F5A';
+        ctx.lineJoin = 'round';
+        if (o > 0.05) {
+          oval(ctx, 0, 9 + 2.4 * o, 3.4, 1.6 + 2.6 * o, 0, MOUTH);
+          ctx.fillStyle = BK; ctx.beginPath(); rpoly(ctx, [[-3.6, 3.5], [3.6, 3.5], [0, 8.2]], 1.1); ctx.fill();
+          ctx.beginPath(); rpoly(ctx, [[-2.8, 10 + 3 * o], [2.8, 10 + 3 * o], [0, 12.5 + 3 * o]], 0.8); ctx.fill();
+        } else {
+          ctx.fillStyle = BK; ctx.beginPath(); rpoly(ctx, [[-3.6, 3.5], [3.6, 3.5], [0.6, 11]], 1.2); ctx.fill();
+          dot(ctx, -1.2, 5, 0.8, 'rgba(255,255,255,0.6)');
+        }
+        // soft white feathers over the beak root
+        ctx.strokeStyle = c.base; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-3.5, 3.4); ctx.quadraticCurveTo(0, 2, 3.5, 3.4); ctx.stroke();
+      }
+    },
+    wolf: {   // grey arctic wolf: pointed ears, ruff cheeks, lighter muzzle, black nose
+      c: { base: '#A3AAB6', dark: '#5C6474', light: '#DDE1E7' }, paw: 'paw',
       parts: [
-        ['tuft1', function (t) { ell(t, -3.5, -21.5, 3.2, 5.6, -0.35); }], ['tuft2', function (t) { ell(t, 3, -21.5, 2.8, 4.8, 0.4); }],
-        ['head', function (t) { circ(t, 0, 0, 22); }]
+        ['earL', function (t) { rpoly(t, [[-22, -9], [-17, -27], [-5, -17]], [3, 2.6, 3]); }],
+        ['earR', function (t) { rpoly(t, mirror([[-22, -9], [-17, -27], [-5, -17]]), [3, 2.6, 3]); }],
+        ['head', function (t) { rpoly(t, [[-14, -19], [14, -19], [22, -9], [27, 5], [18, 9], [9, 17], [0, 19], [-9, 17], [-18, 9], [-27, 5], [-22, -9]], [6, 6, 6, 3, 4, 5, 6, 5, 4, 3, 6]); }]
       ],
       face: function (ctx, c, o) {
-        var B = { base: '#F2A65A', dark: '#B46A2E', light: '#FAD3A8' };
-        eye(ctx, -9, -6, 3.9); eye(ctx, 9, -6, 3.9);
-        cheek(ctx, -15.5, 4, 3.8); cheek(ctx, 15.5, 4, 3.8);
-        if (o > 0.05) {
-          oval(ctx, 0, 10 + 2.5 * o, 10.5, 2.4 + 4.4 * o, 0, MOUTH);
-          oval(ctx, 0, 12 + 3.6 * o, 5.5, 1.5 + 1.8 * o, 0, TONGUE);
-          ctx.save(); ctx.translate(0, 6.5 * o);
-          cel(ctx, 'duck.billL', function (t) { ell(t, 0, 10, 11, 4.4, 0); }, B, { lw: 2.2, s: 1.2, hl: false });
-          ctx.restore();
-          cel(ctx, 'duck.billU', function (t) { ell(t, 0, 5.8, 13, 5, 0); }, B, { lw: 2.2, s: 1.2, hl: [-5, 4, 3.5, 1.4, -0.2] });
-        } else {
-          cel(ctx, 'duck.bill', function (t) { ell(t, 0, 7.5, 13, 6.6, 0); }, B, { lw: 2.2, s: 1.4, hl: [-5, 5, 3.5, 1.5, -0.2] });
-          ctx.strokeStyle = B.dark; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-11, 8); ctx.quadraticCurveTo(0, 11.5, 11, 8); ctx.stroke();
-          dot(ctx, -3.5, 4.5, 1.1, B.dark); dot(ctx, 3.5, 4.5, 1.1, B.dark);
+        ctx.fillStyle = '#D9C3C8'; ctx.beginPath(); rpoly(ctx, [[-18.5, -11], [-16.5, -22], [-9, -16.5]], 2); ctx.fill();
+        ctx.beginPath(); rpoly(ctx, mirror([[-18.5, -11], [-16.5, -22], [-9, -16.5]]), 2); ctx.fill();
+        ctx.save(); clipP(ctx, P('wolf.head', AN.wolf.parts[2][1]));
+        ctx.fillStyle = '#EEF0F4'; ctx.beginPath();
+        rpoly(ctx, [[-27, 5], [-17, 0], [-8, 4], [0, 1], [8, 4], [17, 0], [27, 5], [12, 22], [-12, 22]], 3); ctx.fill();
+        ctx.fillStyle = rgba(c.dark, 0.22); ctx.beginPath(); rpoly(ctx, [[-10, -19], [10, -19], [3, -6], [-3, -6]], 3); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = rgba(c.dark, 0.5); ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath();
+        ctx.moveTo(-13, -10); ctx.lineTo(-6, -8.5); ctx.moveTo(13, -10); ctx.lineTo(6, -8.5); ctx.stroke();
+        eye(ctx, -9, -4.5, 3.5); eye(ctx, 9, -4.5, 3.5);
+        cheek(ctx, -16, 5, 3); cheek(ctx, 16, 5, 3);
+        cel(ctx, 'wolf.muz', function (t) { ell(t, 0, 6.5, 9.5, 8, 0); }, { base: '#F6F7FA', dark: '#9AA2AF', light: '#FFFFFF' }, { lw: 1.8, s: 1.4, hl: false });
+        blackNose(ctx, 0, 1.8, 4.4, 3.2);
+        if (o > 0.05) mouth(ctx, 0, 9.5, 4, o, c.dark);
+        else {
+          ctx.strokeStyle = c.dark; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(0, 8.5);
+          ctx.moveTo(-4.5, 8.5); ctx.quadraticCurveTo(-2.2, 11.6, 0, 8.5); ctx.quadraticCurveTo(2.2, 11.6, 4.5, 8.5); ctx.stroke();
         }
       }
     },
-    cat: {
-      c: { base: '#E9B47E', dark: '#A8703F', light: '#F8DCBA' }, paw: 'paw',
+    bear: {   // polar bear: soft cream fur, round ears, light muzzle, big black nose
+      c: { base: '#F3EBD8', dark: '#A88A5E', light: '#FFFDF6' }, paw: 'paw', beans: true,
       parts: [
-        ['earL', function (t) { rpoly(t, [[-22, -6], [-18, -26.5], [-5, -18]], [3.5, 3, 3]); }],
-        ['earR', function (t) { rpoly(t, mirror([[-22, -6], [-18, -26.5], [-5, -18]]), [3, 3, 3.5]); }],
+        ['earL', function (t) { circ(t, -16, -15.5, 7.2); }], ['earR', function (t) { circ(t, 16, -15.5, 7.2); }],
         ['head', function (t) { ell(t, 0, 0, 23, 20, 0); }]
       ],
       face: function (ctx, c, o) {
-        ctx.fillStyle = '#F2BCB8'; ctx.beginPath(); rpoly(ctx, [[-18.5, -11], [-16.5, -22], [-9, -17]], 2); ctx.fill();
-        ctx.beginPath(); rpoly(ctx, mirror([[-18.5, -11], [-16.5, -22], [-9, -17]]), 2); ctx.fill();
-        ctx.strokeStyle = rgba(c.dark, 0.6); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath();
-        ctx.moveTo(0, -19); ctx.lineTo(0, -13); ctx.moveTo(-5, -18.5); ctx.lineTo(-4, -13.5); ctx.moveTo(5, -18.5); ctx.lineTo(4, -13.5);
-        ctx.moveTo(-23, 0); ctx.lineTo(-18, 1); ctx.moveTo(23, 0); ctx.lineTo(18, 1); ctx.stroke();
-        oval(ctx, -4.6, 8, 6, 4.6, 0, '#FFF4E8'); oval(ctx, 4.6, 8, 6, 4.6, 0, '#FFF4E8');
-        eye(ctx, -9, -3, 4); eye(ctx, 9, -3, 4);
-        cheek(ctx, -16, 5, 3.2); cheek(ctx, 16, 5, 3.2);
-        ctx.fillStyle = '#E58A9E'; ctx.beginPath(); rpoly(ctx, [[-3, 3.5], [3, 3.5], [0, 6.8]], 1); ctx.fill();
-        whiskers(ctx, 8, 9, 22, rgba('#7A5232', 0.6));
-        if (o > 0.05) mouth(ctx, 0, 9.5, 4.4, o, c.dark);
+        dot(ctx, -16, -15.5, 3.8, '#E2D0AE'); dot(ctx, 16, -15.5, 3.8, '#E2D0AE');
+        eye(ctx, -9, -4.5, 3.5); eye(ctx, 9, -4.5, 3.5);
+        cheek(ctx, -15.5, 4.5, 3.4); cheek(ctx, 15.5, 4.5, 3.4);
+        cel(ctx, 'bear.muz', function (t) { ell(t, 0, 7, 11, 8.2, 0); }, { base: '#FCF8EE', dark: '#C2A57A', light: '#FFFFFF' }, { lw: 1.8, s: 1.6, hl: false });
+        blackNose(ctx, 0, 3.4, 5, 3.6);
+        if (o > 0.05) mouth(ctx, 0, 10.5, 4, o, '#7A6040');
         else {
-          ctx.strokeStyle = c.dark; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(0, 6.8); ctx.lineTo(0, 9);
-          ctx.moveTo(-4.2, 9); ctx.quadraticCurveTo(-2, 11.6, 0, 9); ctx.quadraticCurveTo(2, 11.6, 4.2, 9); ctx.stroke();
+          ctx.strokeStyle = '#7A6040'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 7); ctx.lineTo(0, 10);
+          ctx.moveTo(-4.4, 10); ctx.quadraticCurveTo(-2.2, 12.8, 0, 10); ctx.quadraticCurveTo(2.2, 12.8, 4.4, 10); ctx.stroke();
         }
       }
     },
-    pig: {
-      c: { base: '#F2BDB6', dark: '#B9787A', light: '#FCE0DC' }, paw: 'hoof', hoof: '#C98E8E',
+    fox: {   // arctic fox: white, big pointy ears with grey insides, fluffy cheeks, small black nose on a pointy chin
+      c: { base: '#FCFCFB', dark: '#8A909C', light: '#FFFFFF' }, paw: 'paw',
       parts: [
-        ['earL', function (t) { rpoly(t, [[-7, -19], [-26, -21], [-21, -5]], [3, 4, 3]); }],
-        ['earR', function (t) { rpoly(t, mirror([[-7, -19], [-26, -21], [-21, -5]]), [3, 4, 3]); }],
-        ['head', function (t) { ell(t, 0, 0, 23.5, 20.5, 0); }]
+        ['earL', function (t) { rpoly(t, [[-23, -5], [-21, -27], [-6, -16]], [3, 3, 3]); }],
+        ['earR', function (t) { rpoly(t, mirror([[-23, -5], [-21, -27], [-6, -16]]), [3, 3, 3]); }],
+        ['head', function (t) { rpoly(t, [[-13, -17], [13, -17], [21, -8], [28, 5], [16, 8], [5, 17], [-5, 17], [-16, 8], [-28, 5], [-21, -8]], [7, 7, 6, 2.5, 4, 4, 4, 4, 2.5, 6]); }]
       ],
       face: function (ctx, c, o) {
-        ctx.fillStyle = rgba('#E59A9E', 0.8); ctx.beginPath(); rpoly(ctx, [[-11, -17.5], [-22.5, -19], [-19.5, -9.5]], 2); ctx.fill();
-        ctx.beginPath(); rpoly(ctx, mirror([[-11, -17.5], [-22.5, -19], [-19.5, -9.5]]), 2); ctx.fill();
-        eye(ctx, -10, -6, 3.7); eye(ctx, 10, -6, 3.7);
-        cheek(ctx, -17, 4, 3.6); cheek(ctx, 17, 4, 3.6);
-        cel(ctx, 'pig.snout', function (t) { ell(t, 0, 4.5, 10.5, 7.2, 0); }, { base: '#EFA9A6', dark: '#B06C6E', light: '#FCE0DC' }, { lw: 2.2, s: 1.4, hl: [-4, 1.5, 3, 1.4, -0.3] });
-        oval(ctx, -3.6, 4.8, 1.8, 2.9, 0, '#9C5A5E'); oval(ctx, 3.6, 4.8, 1.8, 2.9, 0, '#9C5A5E');
-        mouth(ctx, 0, 14, 4, o, '#9C5A5E');
-      }
-    },
-    frog: {
-      c: { base: '#8DBF7A', dark: '#577F48', light: '#D3EAC6' }, paw: 'frog',
-      parts: [
-        ['eyeL', function (t) { circ(t, -12.5, -16.5, 9.5); }], ['eyeR', function (t) { circ(t, 12.5, -16.5, 9.5); }],
-        ['head', function (t) { ell(t, 0, 0, 25.5, 17.5, 0); }]
-      ],
-      face: function (ctx, c, o) {
-        oval(ctx, 0, 8, 17, 7, 0, rgba(c.light, 0.85));
-        [-12.5, 12.5].forEach(function (x) {
-          cel(ctx, 'frog.w' + x, function (t) { circ(t, x, -16.5, 6.6); }, { base: '#FFFDF5', dark: '#B5C9A8', light: '#FFFFFF' }, { lw: 1.6, s: 1.2, hl: false });
-          eye(ctx, x + 0.4, -16, 3.7);
-        });
-        dot(ctx, -3.5, -4, 1.2, c.dark); dot(ctx, 3.5, -4, 1.2, c.dark);
-        cheek(ctx, -17, 2, 4); cheek(ctx, 17, 2, 4);
-        if (o > 0.05) {
-          var h = 4 + 8 * o;
-          var m = function (q) { q.moveTo(-15, 1); q.quadraticCurveTo(0, 4, 15, 1); q.quadraticCurveTo(12, 1 + h, 0, 1 + h); q.quadraticCurveTo(-12, 1 + h, -15, 1); q.closePath(); };
-          ctx.fillStyle = MOUTH; ctx.beginPath(); m(ctx); ctx.fill();
-          oval(ctx, 0, 1 + h * 0.72, 6, Math.max(0.5, h * 0.22), 0, TONGUE);
-          ctx.strokeStyle = c.dark; ctx.lineWidth = 1.8; ctx.beginPath(); m(ctx); ctx.stroke();
-        } else {
-          ctx.strokeStyle = c.dark; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(-15, 1); ctx.quadraticCurveTo(0, 10, 15, 1); ctx.stroke();
-        }
-      }
-    },
-    sheep: {
-      c: { base: '#F6F1E8', dark: '#B4A899', light: '#FFFFFF' }, paw: 'hoof', hoof: '#6E625C',
-      face0: { base: '#CDBDB2', dark: '#7F6C62', light: '#EEE3DA' },
-      parts: [
-        ['earL', function (t) { ell(t, -24, 1, 9, 4.6, 0.35); }, { base: '#CDBDB2', dark: '#7F6C62', light: '#EEE3DA' }],
-        ['earR', function (t) { ell(t, 24, 1, 9, 4.6, -0.35); }, { base: '#CDBDB2', dark: '#7F6C62', light: '#EEE3DA' }],
-        ['wool', function (t) { for (var i = 0; i < 9; i++) { var a = -Math.PI / 2 + i * TAU / 9; circ(t, Math.cos(a) * 15, -2 + Math.sin(a) * 14, 8.6); } circ(t, 0, -2, 16); }],
-        ['face', function (t) { ell(t, 0, 4, 12.5, 14.5, 0); }, { base: '#CDBDB2', dark: '#7F6C62', light: '#EEE3DA' }]
-      ],
-      face: function (ctx, c, o) {
-        [[-5, -9], [0, -11.5], [5, -9]].forEach(function (p) { dot(ctx, p[0], p[1], 5, c.base); });
-        ctx.strokeStyle = rgba(c.dark, 0.7); ctx.lineWidth = 1.4; ctx.beginPath();
-        ctx.arc(-5, -9, 5, Math.PI * 0.15, Math.PI * 0.85); ctx.moveTo(5 + 5 * Math.cos(Math.PI * 0.15), -9 + 5 * Math.sin(Math.PI * 0.15)); ctx.arc(5, -9, 5, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-        eye(ctx, -5.5, 2, 3.3); eye(ctx, 5.5, 2, 3.3);
-        cheek(ctx, -9, 9, 2.6); cheek(ctx, 9, 9, 2.6);
-        ctx.fillStyle = '#6E5A52'; ctx.beginPath(); rpoly(ctx, [[-2.6, 9.5], [2.6, 9.5], [0, 12]], 1); ctx.fill();
-        mouth(ctx, 0, 13.5, 3.4, o, '#6E5A52');
-      }
-    },
-    hen: {
-      c: { base: '#F5EBDC', dark: '#B39C80', light: '#FFFFFF' }, paw: 'wing',
-      parts: [
-        ['comb', function (t) { circ(t, -6.5, -20.5, 5); circ(t, 0, -22, 5.5); circ(t, 6.5, -20.5, 5); }, { base: '#D9675F', dark: '#A3443E', light: '#F0A8A2' }],
-        ['head', function (t) { ell(t, 0, 0, 21, 21.5, 0); }]
-      ],
-      face: function (ctx, c, o) {
-        var BK = { base: '#E8A54B', dark: '#B07424', light: '#F8D9A4' }, RED = '#D9675F';
-        eye(ctx, -8.5, -5, 3.8); eye(ctx, 8.5, -5, 3.8);
-        cheek(ctx, -14.5, 4, 3.4); cheek(ctx, 14.5, 4, 3.4);
-        ctx.lineJoin = 'round';
-        if (o > 0.05) {
-          oval(ctx, 0, 5.5 + 2 * o, 3.6, 1.5 + 2.6 * o, 0, MOUTH);
-          ctx.fillStyle = RED; ctx.beginPath(); ell(ctx, 0, 14.5 + 3 * o, 2.8, 3.6, 0); ctx.fill();
-          ctx.fillStyle = BK.base; ctx.strokeStyle = BK.dark; ctx.lineWidth = 1.5;
-          ctx.beginPath(); rpoly(ctx, [[-5, 1], [5, 1], [0, 5.5]], 1); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); rpoly(ctx, [[-4, 7 + 3 * o], [4, 7 + 3 * o], [0, 10.5 + 3 * o]], 1); ctx.fill(); ctx.stroke();
-        } else {
-          ctx.fillStyle = RED; ctx.beginPath(); ell(ctx, 0, 12.5, 2.8, 3.8, 0); ctx.fill();
-          ctx.fillStyle = BK.base; ctx.strokeStyle = BK.dark; ctx.lineWidth = 1.5;
-          ctx.beginPath(); rpoly(ctx, [[-5, 1], [5, 1], [0, 9]], 1.2); ctx.fill(); ctx.stroke();
-          line(ctx, [-3.5, 4.5, 3.5, 4.5], BK.dark, 1);
-        }
-      }
-    },
-    mouse: {
-      c: { base: '#BEB5BA', dark: '#7E7479', light: '#E8E2E5' }, paw: 'paw', pawC: '#E9C4C8',
-      parts: [
-        ['earL', function (t) { circ(t, -17, -14.5, 11.5); }], ['earR', function (t) { circ(t, 17, -14.5, 11.5); }],
-        ['head', function (t) { ell(t, 0, 1, 19.5, 18.5, 0); }]
-      ],
-      face: function (ctx, c, o) {
-        dot(ctx, -17, -14, 7, '#F2C0C6'); dot(ctx, 17, -14, 7, '#F2C0C6');
-        eye(ctx, -7.5, -1.5, 3.8); eye(ctx, 7.5, -1.5, 3.8);
-        cheek(ctx, -13, 6, 3); cheek(ctx, 13, 6, 3);
-        oval(ctx, 0, 10, 7.5, 5, 0, rgba(c.light, 0.9));
-        dot(ctx, 0, 7, 2.8, '#E58A9E'); dot(ctx, -0.9, 6.2, 0.9, 'rgba(255,255,255,0.8)');
-        whiskers(ctx, 9, 6, 19, rgba('#5E5458', 0.55));
-        if (o > 0.05) mouth(ctx, 0, 11, 3.6, o, c.dark);
+        ctx.fillStyle = '#BFC5CF'; ctx.beginPath(); rpoly(ctx, [[-19.5, -8], [-19.5, -22.5], [-10, -15]], 2); ctx.fill();
+        ctx.beginPath(); rpoly(ctx, mirror([[-19.5, -8], [-19.5, -22.5], [-10, -15]]), 2); ctx.fill();
+        ctx.save(); clipP(ctx, P('fox.head', AN.fox.parts[2][1]));
+        ctx.fillStyle = 'rgba(168,175,188,0.35)'; ctx.beginPath(); ell(ctx, 0, -17, 14, 7, 0); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(138,144,156,0.45)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.beginPath();
+        ctx.moveTo(-21, 4); ctx.lineTo(-16, 3.5); ctx.moveTo(21, 4); ctx.lineTo(16, 3.5); ctx.stroke();
+        eye(ctx, -8.5, -4, 3.5); eye(ctx, 8.5, -4, 3.5);
+        cheek(ctx, -14, 4.5, 3); cheek(ctx, 14, 4.5, 3);
+        blackNose(ctx, 0, 8.6, 3.4, 2.5);
+        whiskers(ctx, 10, 5, 17, 'rgba(110,116,128,0.5)');
+        if (o > 0.05) mouth(ctx, 0, 12.2, 3.2, o, c.dark);
         else {
-          ctx.strokeStyle = c.dark; ctx.lineWidth = 1.5; ctx.beginPath();
-          ctx.moveTo(-3.4, 10.5); ctx.quadraticCurveTo(-1.7, 12.6, 0, 10.5); ctx.quadraticCurveTo(1.7, 12.6, 3.4, 10.5); ctx.stroke();
-          ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#A99FA4'; ctx.lineWidth = 0.9;
-          ctx.beginPath(); rrect(ctx, -2.2, 11.6, 4.4, 3.4, 0.8); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = c.dark; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, 11); ctx.lineTo(0, 12.6);
+          ctx.moveTo(-3, 12.6); ctx.quadraticCurveTo(-1.5, 14.6, 0, 12.6); ctx.quadraticCurveTo(1.5, 14.6, 3, 12.6); ctx.stroke();
         }
       }
     }
   };
-  function animalOf(th) { return AN[th.animal] ? th.animal : 'cow'; }
+  function animalOf(th) { return th && AN[th.animal] ? th.animal : 'seal'; }
   function headParts(t, a) { a.parts.forEach(function (p) { p[1](t); }); }
   function stickerHead(ctx, a, name, w, col) {
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round';
@@ -709,41 +769,38 @@
   /** the head (sticker border + parts + face) at the current origin */
   function drawHead(ctx, name, open) {
     var a = AN[name];
-    ctx.save(); ctx.translate(0.8, 1.6); stickerHead(ctx, a, name, 2 * BORDER + 1.6, 'rgba(80,60,90,0.18)'); ctx.restore();
-    stickerHead(ctx, a, name, 2 * BORDER, '#FFFFFF');
+    ctx.save(); ctx.translate(0.8, 1.6); stickerHead(ctx, a, name, 2 * BORDER + 1.6, 'rgba(40,50,70,0.2)'); ctx.restore();
+    stickerHead(ctx, a, name, 2 * BORDER, SLATE);
     for (var i = 0; i < a.parts.length; i++) {
-      var pp = a.parts[i], main = pp[0] === 'head' || pp[0] === 'wool';
-      cel(ctx, name + '.' + pp[0], pp[1], pp[2] || a.c, { lw: 2.8, s: main ? 3.6 : 2, under: pp[0] === 'wool' || pp[0] === 'comb' });
+      var pp = a.parts[i], main = pp[0] === 'head';
+      cel(ctx, name + '.' + pp[0], pp[1], pp[2] || a.c, { lw: 2.6, s: main ? 3.4 : 2, shade: mix(a.c.base, a.c.dark, 0.26) });
     }
     a.face(ctx, a.c, open);
   }
   function pawPath(kind, sd) {
     var x = sd * PAWX, y = PAWY;
-    if (kind === 'hoof') return function (t) { rrect(t, x - 7, y - 5.5, 14, 11.5, 5.5); };
-    if (kind === 'wing') return function (t) { ell(t, x, y - 0.5, 10, 6, sd * 0.2); circ(t, x + sd * 6, y + 3.4, 3.6); circ(t, x + sd * 0.6, y + 4.6, 3.6); circ(t, x - sd * 4.8, y + 4, 3.2); };
-    if (kind === 'frog') return function (t) { ell(t, x, y, 8, 5.4, 0); circ(t, x - 5, y + 3.6, 2.6); circ(t, x, y + 4.4, 2.6); circ(t, x + 5, y + 3.6, 2.6); };
-    return function (t) { ell(t, x, y, 8, 6, 0); };
+    if (kind === 'flipper') return function (t) { ell(t, x + sd * 1, y + 0.5, 11, 5.6, sd * 0.22); };
+    if (kind === 'wing') return function (t) { ell(t, x, y - 0.5, 10.5, 6.2, sd * 0.2); circ(t, x + sd * 6.2, y + 3.4, 3.6); circ(t, x + sd * 0.6, y + 4.6, 3.6); circ(t, x - sd * 4.8, y + 4, 3.2); };
+    return function (t) { ell(t, x, y, 8.6, 6.2, 0); };
   }
   function drawPaws(ctx, name) {
     var a = AN[name], kind = a.paw || 'paw';
     [-1, 1].forEach(function (sd) {
       var b = pawPath(kind, sd), key = name + '.paw' + sd, p = P(key, b);
-      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2 * BORDER - 1; ctx.lineJoin = 'round'; strokeP(ctx, p);
-      ctx.fillStyle = '#FFFFFF'; fillP(ctx, p);
-      cel(ctx, key, b, a.c, { lw: 2.4, s: 1.6, hl: false, under: kind === 'frog' || kind === 'wing' });
+      ctx.strokeStyle = SLATE; ctx.lineWidth = 2 * BORDER - 0.6; ctx.lineJoin = 'round'; strokeP(ctx, p);
+      ctx.fillStyle = SLATE; fillP(ctx, p);
+      cel(ctx, key, b, a.c, { lw: 2.2, s: 1.6, hl: false, under: kind === 'wing', shade: mix(a.c.base, a.c.dark, 0.26) });
       var x = sd * PAWX, y = PAWY;
       ctx.lineCap = 'round';
-      if (kind === 'hoof') {
-        ctx.save(); clipP(ctx, p); ctx.fillStyle = a.hoof || '#6E5B50'; ctx.fillRect(x - 8, y + 1.5, 16, 6); ctx.restore();
-        line(ctx, [x, y + 1.8, x, y + 6], rgba(a.c.dark, 0.9), 1.4);
-        ctx.strokeStyle = lineOf(a.c); ctx.lineWidth = 2.4; strokeP(ctx, p);
+      if (kind === 'flipper') {
+        [-4, 0, 4].forEach(function (dx) { line(ctx, [x + sd * 3 + dx, y + 1.4, x + sd * 3 + dx + sd * 0.6, y + 4.4], rgba(a.c.dark, 0.85), 1.3); });
       } else if (kind === 'wing') {
-        ctx.strokeStyle = rgba(a.c.dark, 0.6); ctx.lineWidth = 1.2; ctx.beginPath();
-        ctx.moveTo(x - sd * 6, y - 1); ctx.quadraticCurveTo(x, y + 1.5, x + sd * 6, y - 0.5); ctx.stroke();
-      } else if (kind === 'paw') {
-        line(ctx, [x - 2.6, y + 1.5, x - 2.6, y + 5.2], rgba(a.c.dark, 0.85), 1.3);
-        line(ctx, [x + 2.6, y + 1.5, x + 2.6, y + 5.2], rgba(a.c.dark, 0.85), 1.3);
-        if (a.pawC) dot(ctx, x, y - 1, 2.2, a.pawC);
+        if (a.fleck) { fleck(ctx, x - sd * 6, y - 2, 2, 0.3 * sd); fleck(ctx, x + sd * 1, y - 3.4, 2, 0); fleck(ctx, x + sd * 7.5, y - 1, 1.8, -0.3 * sd); fleck(ctx, x - sd * 2.5, y + 1.4, 1.8, 0.1); }
+        else { ctx.strokeStyle = rgba(a.c.dark, 0.5); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x - sd * 6, y - 1); ctx.quadraticCurveTo(x, y + 1.5, x + sd * 6, y - 0.5); ctx.stroke(); }
+      } else {
+        line(ctx, [x - 2.7, y + 1.5, x - 2.7, y + 5.2], rgba(a.c.dark, 0.85), 1.3);
+        line(ctx, [x + 2.7, y + 1.5, x + 2.7, y + 5.2], rgba(a.c.dark, 0.85), 1.3);
+        if (a.beans) { [-3.6, 0, 3.6].forEach(function (dx) { dot(ctx, x + dx, y - 2.6 + Math.abs(dx) * 0.25, 1.25, '#6A5848'); }); }
       }
     });
   }
@@ -753,10 +810,10 @@
     [[11, 1], [17.5, 0.8]].forEach(function (q, i) {
       var r = q[0], cx = 23, cy = HY - 12;
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5.4; ctx.beginPath(); ctx.arc(cx, cy, r, -0.85, 0.15); ctx.stroke();
-      ctx.strokeStyle = '#5B6B9A'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(cx, cy, r, -0.85, 0.15); ctx.stroke();
+      ctx.strokeStyle = SLATE; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(cx, cy, r, -0.85, 0.15); ctx.stroke();
       if (!i) {
         ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5.4; ctx.beginPath(); ctx.arc(-cx, cy, r, Math.PI - 0.15, Math.PI + 0.85); ctx.stroke();
-        ctx.strokeStyle = '#5B6B9A'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(-cx, cy, r, Math.PI - 0.15, Math.PI + 0.85); ctx.stroke();
+        ctx.strokeStyle = SLATE; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(-cx, cy, r, Math.PI - 0.15, Math.PI + 0.85); ctx.stroke();
       }
     });
     ctx.restore();
@@ -787,6 +844,7 @@
       var name = animalOf(th), open = clamp01(o.sing);
       ctx.save(); ctx.translate(0, HY - 1.5 * open); drawHead(ctx, name, open); ctx.restore();
       standDrum(ctx, 'animal', WOOD, o);
+      if (AN[name].front) { ctx.save(); ctx.translate(0, HY - 1.5 * open); AN[name].front(ctx, AN[name].c, open); ctx.restore(); }
       drawPaws(ctx, name);
       songLines(ctx, open);
     }
@@ -880,66 +938,171 @@
     ctx.restore();
   }
 
-  // ================================================================= CLOUD CUSHION
-  // designed for w = 100 units, top centre at (0, 0) (the middle puffs bulge a little above it, hidden behind the drum), bottom ≈ 29
-  var PUFFS = [[-37, 14, 10.5], [-19, 8.5, 12], [4, 6.5, 13.5], [25, 9.5, 11.5], [40, 15, 8.5], [-26, 20, 8.5], [22, 20, 9], [-2, 20.5, 8.5]];
-  function cloudPath(t, dent, wob) {
-    for (var i = 0; i < PUFFS.length; i++) {
-      var q = PUFFS[i], ax = Math.min(1, Math.abs(q[0]) / 50), r = q[2] * (1 + 0.05 * dent * ax + 0.025 * Math.sin(wob + i * 1.7));
-      circ(t, q[0] * (1 + 0.06 * dent), q[1] + dent * 2 * (1 - ax) * (i < 5 ? 1 : 0), Math.max(1, r));
+  // ================================================================= ICE FLOE (was the cloud cushion; same API)
+  // Designed for w = 100 units; origin = the floe's TOP centre (the drum sits there). Top ellipse rx 48 × ry 13 with a gently
+  // irregular rim, side face 16 deep; the water plane meets the side at WL (rest 9 below the top centre). dent sinks the floe
+  // (the water rises up the side), rip draws expanding ripple ellipses, pop raises it out of / sinks it into the water.
+  var FLOE = { rx: 48, ry: 13, T: 16, WL: 9, N: 40 };
+  var SEA_TINT = '#3E86B8';
+  function floeR(a) { return 1 + 0.035 * Math.sin(3 * a + 0.7) + 0.025 * Math.sin(5 * a + 2.1); }
+  function floePt(a, dy) { var m = floeR(a); return [FLOE.rx * m * Math.cos(a), FLOE.ry * m * Math.sin(a) + (dy || 0)]; }
+  function floeTop(t) {
+    for (var i = 0; i < FLOE.N; i++) { var p = floePt(i * TAU / FLOE.N); if (i) t.lineTo(p[0], p[1]); else t.moveTo(p[0], p[1]); }
+    t.closePath();
+  }
+  /** the front half of the rim (θ 0 → π) shifted down by dy, optionally reversed; first point moveTo when start */
+  function floeFront(t, dy, rev, start) {
+    var n = FLOE.N / 2;
+    for (var i = 0; i <= n; i++) {
+      var k = rev ? n - i : i, p = floePt(k * Math.PI / n, dy);
+      if (!i && start) t.moveTo(p[0], p[1]); else t.lineTo(p[0], p[1]);
     }
-    rrect(t, -47, 9, 94, 16.5, 8.2);
   }
-  function dipU(dent) { dent = clamp01(dent); return 33 - (33 - 1.84 * dent) * (1 - 0.12 * dent); }   // centre puff top −7, bottom 26
+  function floeSide(t) { floeFront(t, 0, false, true); floeFront(t, FLOE.T, true, false); t.closePath(); }
+  function floeSil(t) {   // top + side silhouette
+    var n = FLOE.N;
+    for (var i = 0; i <= n / 2; i++) { var p = floePt(i * Math.PI / (n / 2), FLOE.T); if (i) t.lineTo(p[0], p[1]); else t.moveTo(p[0], p[1]); }
+    for (i = n / 2; i <= n; i++) { var q = floePt(i * TAU / n); t.lineTo(q[0], q[1]); }
+    t.closePath();
+  }
+  function dipU(dent) { dent = Math.max(-0.4, Math.min(1, num(dent, 0))); return dent >= 0 ? 12 * dent : 6 * dent; }
+  /** px the floe sinks (relative to the water) for that dent: up to 0.12 w; negative dent → it rides up a little */
   function cushionDip(w, dent) { return num(w, 140) / 100 * dipU(dent); }
-  function drawCloud(ctx, dent, wob, night, flatShadow) {
-    var b = function (t) { cloudPath(t, dent, wob); };
-    var base = mix(CLOUD.base, '#DCDAF2', 0.3 * night), shade = mix(CLOUD.shade, '#B9B6DE', 0.35 * night);
-    ctx.lineJoin = 'round';
-    if (flatShadow) oval(ctx, 0, 32, 38, 4.5, 0, 'rgba(120,100,180,' + (0.22 + 0.1 * night).toFixed(3) + ')');
-    ctx.strokeStyle = CLOUD.line; ctx.lineWidth = 2 * 4.2; ctx.beginPath(); b(ctx); ctx.stroke();
-    ctx.fillStyle = shade; ctx.beginPath(); b(ctx); ctx.fill();
-    ctx.save(); ctx.beginPath(); b(ctx); ctx.clip();
-    ctx.translate(-1.5, -5); ctx.fillStyle = base; ctx.beginPath(); b(ctx); ctx.fill(); ctx.translate(1.5, 5);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    [[-37, 7, 4.5, 2], [-19, 1.5, 5, 2.2], [3, -1.5, 6, 2.4], [24, 2.5, 4, 1.8]].forEach(function (h) { ctx.beginPath(); ell(ctx, h[0] - 2, h[1], h[2], h[3], -0.25); ctx.fill(); });
-    if (night > 0.01) { ctx.strokeStyle = 'rgba(225,232,255,' + (0.6 * night).toFixed(3) + ')'; ctx.lineWidth = 2; ctx.translate(1.5, 2); ctx.beginPath(); b(ctx); ctx.stroke(); }
-    ctx.restore();
+  function ripple(ctx, wl, rip, front) {
+    if (rip < 0.02) return;
+    var p = 1 - rip;
+    for (var k = 0; k < 3; k++) {
+      var f = Math.max(0, Math.min(1, p * 1.15 - k * 0.17 + 0.3)), a = Math.min(1, rip * 1.3) * (1 - k * 0.22) * (1 - 0.45 * f);
+      if (a < 0.03) continue;
+      var rx = 30 + 50 * f, ry = rx * 0.27, a0 = front ? 0 : Math.PI, a1 = front ? Math.PI : TAU;
+      ctx.strokeStyle = 'rgba(30,90,140,' + (0.3 * a).toFixed(3) + ')'; ctx.lineWidth = 4.4;
+      ctx.beginPath(); ctx.ellipse(0, wl + 1.4, rx, ry, 0, a0, a1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * a).toFixed(3) + ')'; ctx.lineWidth = 3 - 0.6 * k;
+      ctx.beginPath(); ctx.ellipse(0, wl, rx, ry, 0, a0, a1); ctx.stroke();
+    }
   }
-  /** a small round sky puff (garland ends), centred at the origin, ≈ 64 × 40 px */
-  function drawPuff(ctx, wob, night) {
-    var b = function (t) {
-      [[-18, 6, 12], [0, -2, 16], [18, 5, 12], [-6, 9, 11], [9, 9, 11]].forEach(function (q, i) { circ(t, q[0], q[1], q[2] * (1 + 0.03 * Math.sin(wob + i))); });
-    };
-    var base = mix(CLOUD.base, '#DCDAF2', 0.3 * night), shade = mix(CLOUD.shade, '#B9B6DE', 0.35 * night);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = CLOUD.line; ctx.lineWidth = 5.6; ctx.beginPath(); b(ctx); ctx.stroke();
-    ctx.fillStyle = shade; ctx.beginPath(); b(ctx); ctx.fill();
-    ctx.save(); ctx.beginPath(); b(ctx); ctx.clip();
-    ctx.translate(-1.5, -4.5); ctx.fillStyle = base; ctx.beginPath(); b(ctx); ctx.fill();
-    oval(ctx, -5, -10, 6, 2.6, -0.3, 'rgba(255,255,255,0.9)');
+  function drawFloe(ctx, o) {
+    var dent = Math.max(-0.4, Math.min(1, num(o.dent, 0))), t = num(o.t, 0), wind = clamp01(o.wind), rip = clamp01(o.rip);
+    var pop = o.pop == null ? 1 : Math.max(0, Math.min(1.5, num(o.pop, 1)));
+    var bob = 0.7 * Math.sin(t * 1.6), popSink = (1 - pop) * 36;
+    var ww = FLOE.WL - dipU(dent) + bob;                                // the water plane on screen (local coords; never moves with pop)
+    var wl = ww - popSink;                                              // … and in floe coordinates (the floe sinks by popSink)
+    var tilt = num(o.tilt, 0) + wind * 0.03 * Math.sin(t * 1.9) + 0.006 * Math.sin(t * 1.1);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // water around the floe: a darker shadow under it, a pale halo on the waterline, the back half of the ripples
+    var wa = Math.min(1, pop * 1.5);
+    oval(ctx, 2, ww + FLOE.ry + 5, 50, 11, 0, 'rgba(20,70,115,' + (0.16 * wa).toFixed(3) + ')');
+    ctx.strokeStyle = 'rgba(225,242,252,' + (0.42 * wa).toFixed(3) + ')'; ctx.lineWidth = 5; ctx.beginPath(); ell(ctx, 0, ww + 0.5, 55, 16, 0); ctx.stroke();
+    ripple(ctx, ww, rip, false);
+    ctx.save(); ctx.translate(0, popSink); ctx.rotate(tilt);
+    var pTop = P('floe.top', floeTop), pSide = P('floe.side', floeSide), pSil = P('floe.sil', floeSil);
+    // outline (under), side face, its facets
+    ctx.strokeStyle = CLOUD.line; ctx.lineWidth = 4.4; strokeP(ctx, pSil);
+    var sg = ctx.createLinearGradient(0, 0, 0, FLOE.ry + FLOE.T);
+    sg.addColorStop(0, CLOUD.side); sg.addColorStop(1, CLOUD.side2);
+    ctx.fillStyle = sg; fillP(ctx, pSide);
+    ctx.save(); clipP(ctx, pSide);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-52, 0, 26, 40);                       // lit left
+    ctx.fillStyle = 'rgba(90,140,180,0.18)'; ctx.fillRect(26, 0, 30, 40);                         // shaded right
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    [-30, -9, 14, 33].forEach(function (x, i) { ctx.moveTo(x, 8); ctx.lineTo(x + (i % 2 ? 2 : -2), 34); }); ctx.stroke();
+    // under the water: sea-tinted, darker the deeper
+    ctx.beginPath(); floeFront(ctx, wl, false, true); ctx.lineTo(60, 80); ctx.lineTo(-60, 80); ctx.closePath();
+    var wg = ctx.createLinearGradient(0, wl, 0, wl + FLOE.ry + 18);
+    wg.addColorStop(0, rgba(SEA_TINT, 0.42)); wg.addColorStop(1, rgba(SEA_TINT, 0.78));
+    ctx.fillStyle = wg; ctx.fill();
     ctx.restore();
+    // top surface: ice white with a cool shade crescent, a few snow puffs and soft cracks
+    ctx.fillStyle = CLOUD.shade; fillP(ctx, pTop);
+    ctx.save(); clipP(ctx, pTop);
+    ctx.translate(-2.4, -2.6); ctx.fillStyle = CLOUD.base; fillP(ctx, pTop); ctx.translate(2.4, 2.6);
+    ctx.strokeStyle = 'rgba(143,179,204,0.55)'; ctx.lineWidth = 1.1; ctx.beginPath();
+    ctx.moveTo(-30, 2); ctx.lineTo(-22, 4.5); ctx.lineTo(-16, 3.5); ctx.moveTo(24, -5); ctx.lineTo(30, -2); ctx.lineTo(37, -3.2); ctx.stroke();
+    [[-34, -3, 7, 2.6], [31, 4.5, 6, 2.2], [-6, -8.5, 8, 2]].forEach(function (q) { oval(ctx, q[0], q[1], q[2], q[3], 0, 'rgba(255,255,255,0.95)'); });
+    oval(ctx, -26, -6, 9, 1.8, -0.08, 'rgba(255,255,255,0.9)');
+    ctx.restore();
+    ctx.strokeStyle = CLOUD.line; ctx.lineWidth = 1.6; strokeP(ctx, pTop);
+    // the waterline: a bright foam lip where the sea meets the ice (only while it is on the side face)
+    if (wl > -FLOE.ry && wl < FLOE.T + 2) {
+      ctx.save(); clipP(ctx, pSil);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.4; ctx.beginPath(); floeFront(ctx, wl, false, true); ctx.stroke();
+      ctx.restore();
+    }
+    // sunk under (pop sinking / rising): the whole floe goes sea-coloured
+    if (wl < 2) {
+      var sub = Math.min(0.85, (2 - wl) / 16);
+      ctx.fillStyle = rgba(SEA_TINT, sub); fillP(ctx, pSil);
+    }
+    ctx.restore();
+    // foam ends where the waterline leaves the floe, then the front of the ripples, then splash droplets
+    if (wl > -FLOE.ry && wl < FLOE.T + 2) {
+      [-1, 1].forEach(function (sd) { oval(ctx, sd * (FLOE.rx + 2.5), ww + 0.6, 5, 1.8, 0, 'rgba(255,255,255,0.75)'); });
+    }
+    ripple(ctx, ww, rip, true);
+    if (dent > 0.5) {
+      var sp = (dent - 0.5) * 2;
+      [[-52, 1], [-44, 0.7], [47, 0.85], [55, 0.6], [-58, 0.5]].forEach(function (q, i) {
+        var y = ww - 4 - 9 * sp * q[1] - (i % 2) * 3, r = 1.6 + 1.4 * q[1];
+        oval(ctx, q[0], y, r * 0.85, r * 1.15, 0, 'rgba(255,255,255,' + (0.9 * sp).toFixed(3) + ')');
+        ctx.strokeStyle = 'rgba(62,134,184,' + (0.6 * sp).toFixed(3) + ')'; ctx.lineWidth = 0.9; ctx.beginPath(); ell(ctx, q[0], y, r * 0.85, r * 1.15, 0); ctx.stroke();
+      });
+    }
   }
   function drawCushion(ctx, x, y, w, opt) {
     if (!ctx) return;
     var o = opt || {}, W = num(w, 140); if (!(W > 0)) return;
     var pop = o.pop == null ? 1 : Math.max(0, Math.min(1.5, num(o.pop, 1))), al = o.alpha == null ? 1 : clamp01(o.alpha);
     if (pop <= 0.001 || al <= 0.001) return;
-    var dent = clamp01(o.dent), s = W / 100;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha *= al;
-    ctx.translate(0, 13); ctx.scale(pop, pop); ctx.translate(0, -13);        // pop about the cushion's middle
-    ctx.translate(0, 26); ctx.scale(1 + 0.08 * dent, 1 - 0.12 * dent); ctx.translate(0, -26);   // squish (bottom fixed)
-    drawCloud(ctx, dent, num(o.t, 0) * 2.2, clamp01(o.night), true);
+    var s = W / 100;
+    ctx.save(); ctx.translate(num(x, 0), num(y, 0)); ctx.scale(s, s); ctx.globalAlpha *= al * Math.min(1, pop * 2.5);
+    drawFloe(ctx, o);
     ctx.restore();
   }
 
-  // ================================================================= GARLAND + STAR LANTERNS
+  // ================================================================= GARLAND + ICE-CRYSTAL LANTERNS
   var LANTERN_R = 22;
   function lanternRadius() { return LANTERN_R; }
-  function drawLantern(ctx, L, R, night) {
+  function hexPrism(t, x, y, w, h, rot) {
+    var c = Math.cos(rot), s = Math.sin(rot), q = w * 0.38;
+    var pts = [[0, -h / 2], [w / 2, -h / 2 + q], [w / 2, h / 2 - 2], [0, h / 2], [-w / 2, h / 2 - 2], [-w / 2, -h / 2 + q]]
+      .map(function (p) { return [x + p[0] * c - p[1] * s, y + p[0] * s + p[1] * c]; });
+    rpoly(t, pts, 1.6);
+  }
+  var CRYS = [[-11, 3, 10, 26, -0.45], [12, 4, 10, 24, 0.42], [0, -3, 13, 36, 0]];
+  /** a small floating cluster of ice crystals with a snow cap, centred at the origin (≈ 50 × 52 px) */
+  function drawCrystal(ctx, wob) {
+    ctx.save(); ctx.translate(0, 1.5 * Math.sin(wob)); ctx.lineJoin = 'round';
+    oval(ctx, 0, 21, 20, 4.5, 0, 'rgba(60,100,140,0.14)');
+    CRYS.forEach(function (q, i) {
+      var b = function (t) { hexPrism(t, q[0], q[1], q[2], q[3], q[4]); };
+      ctx.strokeStyle = '#7E98B0'; ctx.lineWidth = 2.6; ctx.beginPath(); b(ctx); ctx.stroke();
+      var g = ctx.createLinearGradient(q[0] - q[2] / 2, 0, q[0] + q[2] / 2, 0);
+      g.addColorStop(0, '#F2FAFF'); g.addColorStop(0.5, '#D6EAF7'); g.addColorStop(0.51, '#B9D7EC'); g.addColorStop(1, '#A4C8E2');
+      ctx.fillStyle = g; ctx.beginPath(); b(ctx); ctx.fill();
+      ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(q[4]);
+      line(ctx, [-q[2] * 0.22, -q[3] * 0.3, -q[2] * 0.22, q[3] * 0.32], 'rgba(255,255,255,0.85)', 1.4);
+      ctx.restore();
+    });
+    // snow cap over the tips + a little snowball base it floats on
+    var cap = function (t) { circ(t, -8, -16, 5); circ(t, 0, -21, 6.2); circ(t, 7.5, -15.5, 5); ell(t, 2, -14, 3, 4.5, 0); };
+    var base = function (t) { ell(t, 0, 16, 17, 5.5, 0); circ(t, -9, 14.5, 5); circ(t, 8, 14, 5.5); };
+    [cap, base].forEach(function (b) {
+      ctx.strokeStyle = SNOW.line; ctx.lineWidth = 4.4; ctx.beginPath(); b(ctx); ctx.stroke();
+      ctx.fillStyle = SNOW.shade; ctx.beginPath(); b(ctx); ctx.fill();
+      ctx.save(); ctx.beginPath(); b(ctx); ctx.clip(); ctx.translate(-1, -2); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); b(ctx); ctx.fill(); ctx.restore();
+    });
+    sparkle(ctx, 13, -24, 3.6 + 1.4 * Math.sin(wob * 1.7), 'rgba(255,255,255,0.95)');
+    ctx.restore();
+  }
+  function crystalPts(R) {   // a rounded 6-point ice crystal (12 vertices)
+    var pts = [];
+    for (var i = 0; i < 12; i++) { var a = -Math.PI / 2 + i * Math.PI / 6, r = i % 2 ? R * 0.56 : R; pts.push([Math.cos(a) * r, Math.sin(a) * r + 1]); }
+    return pts;
+  }
+  function drawLantern(ctx, L, R, extraSwing, dx, dy) {
     var lit = clamp01(L.lit), flash = clamp01(L.flash), c = L.color ? (pal(L.color) || GOLD) : GOLD;
     var tone = L.color ? c.light : '#FFE58A';
-    ctx.save(); ctx.translate(L.x, L.y);
+    ctx.save(); ctx.translate(num(L.x, 0) + dx, num(L.y, 0) + dy);
     if (lit > 0.01 || flash > 0.01) {
       var gR = R * (2.6 + 1.4 * flash), gc = mix(tone, '#FFF3B0', 0.3), g = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, gR);
       g.addColorStop(0, rgba(gc, Math.min(1, 0.7 * lit + 0.4 * flash)));
@@ -947,23 +1110,30 @@
       g.addColorStop(1, rgba(gc, 0));
       ctx.fillStyle = g; ctx.beginPath(); circ(ctx, 0, 0, gR); ctx.fill();
     }
-    ctx.translate(0, -R); ctx.rotate(num(L.swing, 0)); ctx.translate(0, R);
-    // a little silver loop where the star hangs on the string
+    ctx.translate(0, -R); ctx.rotate(num(L.swing, 0) + extraSwing); ctx.translate(0, R);
+    // a little frosty loop where the crystal hangs on the string
     ctx.strokeStyle = SILVER.line; ctx.lineWidth = 2.6; ctx.beginPath(); circ(ctx, 0, -R - 2, 3); ctx.stroke();
     ctx.strokeStyle = SILVER.base; ctx.lineWidth = 1.2; ctx.beginPath(); circ(ctx, 0, -R - 2, 3); ctx.stroke();
-    var st = function (q) { starPath(q, 0, 1, R, R * 0.5, R * 0.16); };
+    var pts = crystalPts(R), st = function (q) { rpoly(q, pts, R * 0.14); };
     if (lit > 0.01) {
-      var fill = mix('#FFF8E4', tone, lit), bg = ctx.createRadialGradient(-R * 0.15, -R * 0.15, 1, 0, 0, R);
+      var fill = mix('#EEF6FC', tone, lit), bg = ctx.createRadialGradient(-R * 0.15, -R * 0.15, 1, 0, 0, R);
       bg.addColorStop(0, mix('#FFFFFF', fill, 0.3)); bg.addColorStop(0.7, fill); bg.addColorStop(1, mix(fill, c.base, 0.35 * lit));
       ctx.fillStyle = bg;
-    } else ctx.fillStyle = 'rgba(255,250,236,0.85)';
+    } else ctx.fillStyle = 'rgba(236,246,253,0.88)';
     ctx.beginPath(); st(ctx); ctx.fill();
-    ctx.strokeStyle = lit > 0.01 ? mix('#C9B07A', lineOf(c), lit) : '#C4AD7C'; ctx.lineWidth = 2.8; ctx.lineJoin = 'round';
+    // facets: light lines to the tips, soft darker lines to the notches
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = lit > 0.01 ? 'rgba(255,255,255,' + (0.5 + 0.4 * lit).toFixed(3) + ')' : 'rgba(255,255,255,0.95)'; ctx.beginPath();
+    for (var i = 0; i < 12; i += 2) { ctx.moveTo(0, 1); ctx.lineTo(pts[i][0] * 0.78, 1 + (pts[i][1] - 1) * 0.78); } ctx.stroke();
+    ctx.strokeStyle = lit > 0.01 ? rgba(lineOf(c), 0.28 * lit) : 'rgba(126,152,176,0.4)'; ctx.beginPath();
+    for (i = 1; i < 12; i += 2) { ctx.moveTo(0, 1); ctx.lineTo(pts[i][0] * 0.85, 1 + (pts[i][1] - 1) * 0.85); } ctx.stroke();
+    ctx.strokeStyle = lit > 0.01 ? mix('#9DB4C8', lineOf(c), lit) : '#8FA8C0'; ctx.lineWidth = 2.8; ctx.lineJoin = 'round';
     ctx.beginPath(); st(ctx); ctx.stroke();
-    if (lit > 0.01) { ctx.fillStyle = 'rgba(255,255,255,' + (0.75 * lit).toFixed(3) + ')'; ctx.beginPath(); ell(ctx, -R * 0.22, -R * 0.12, R * 0.16, R * 0.1, -0.6); ctx.fill(); }
-    if (night > 0.01 && lit < 0.5) { ctx.strokeStyle = 'rgba(220,230,255,' + (0.45 * night).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); starPath(ctx, -0.8, 0, R - 2.5, R * 0.5 - 1.5, R * 0.14); ctx.stroke(); }
+    dot(ctx, 0, 1, R * 0.13, lit > 0.01 ? 'rgba(255,255,255,0.9)' : 'rgba(200,222,238,0.9)');
+    if (lit > 0.01) { ctx.fillStyle = 'rgba(255,255,255,' + (0.75 * lit).toFixed(3) + ')'; ctx.beginPath(); ell(ctx, -R * 0.3, -R * 0.36, R * 0.13, R * 0.08, -0.6); ctx.fill(); }
     if (flash > 0.01) {
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * flash).toFixed(3) + ')'; ctx.lineWidth = 3; ctx.beginPath(); starPath(ctx, 0, 1, R + 4, R * 0.5 + 2.5, R * 0.2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * flash).toFixed(3) + ')'; ctx.lineWidth = 3;
+      var big = crystalPts(R + 4.5); ctx.beginPath(); rpoly(ctx, big, R * 0.2); ctx.stroke();
       sparkle(ctx, R * 0.85, -R * 0.75, 4 + 6 * flash, 'rgba(255,255,255,' + flash.toFixed(3) + ')');
       sparkle(ctx, -R * 0.95, R * 0.55, 2 + 4 * flash, 'rgba(255,255,255,' + (0.8 * flash).toFixed(3) + ')');
     }
@@ -971,37 +1141,60 @@
   }
   function drawGarland(ctx, garland, lanterns, opt) {
     if (!ctx || !garland) return;
-    var o = opt || {}, g = garland, sag = num(g.sag, 22), mx = (g.x0 + g.x1) / 2, R = num(o.r, LANTERN_R), night = clamp01(o.night), t = num(o.t, 0);
+    var o = opt || {}, g = garland, sag = num(g.sag, 22), x0 = num(g.x0, 0), x1 = num(g.x1, 0), gy = num(g.y, 0), mx = (x0 + x1) / 2;
+    var R = num(o.r, LANTERN_R), t = num(o.t, 0), wind = clamp01(o.wind);
+    // wind: the string's middle drifts sideways / bellies a little; lanterns ride it and flutter
+    var cdx = wind * 10 * Math.sin(t * 0.9), cdy = wind * 3.5 * Math.sin(t * 1.3 + 0.6) + wind * 2;
     ctx.save(); ctx.lineCap = 'round';
-    var str = function (x) { x.moveTo(g.x0, g.y); x.quadraticCurveTo(mx, g.y + 2 * sag, g.x1, g.y); };
-    ctx.strokeStyle = SILVER.line; ctx.lineWidth = 3.2; ctx.beginPath(); str(ctx); ctx.stroke();
-    ctx.strokeStyle = SILVER.base; ctx.lineWidth = 1.4; ctx.beginPath(); str(ctx); ctx.stroke();
-    // two tiny clouds hold the ends of the string
-    [g.x0, g.x1].forEach(function (x, i) {
-      ctx.save(); ctx.translate(x + (i ? 8 : -8), g.y - 4); ctx.scale(1, 1); drawPuff(ctx, t * 1.4 + i * 2, night); ctx.restore();
-    });
-    var Ls = lanterns || [];
-    for (var i = 0; i < Ls.length; i++) if (Ls[i]) drawLantern(ctx, Ls[i], R, night);
+    var str = function (x) { x.moveTo(x0, gy); x.quadraticCurveTo(mx + cdx, gy + 2 * sag + 2 * cdy, x1, gy); };
+    ctx.strokeStyle = '#7E98B0'; ctx.lineWidth = 3.2; ctx.beginPath(); str(ctx); ctx.stroke();
+    ctx.strokeStyle = '#DDEBF6'; ctx.lineWidth = 1.4; ctx.beginPath(); str(ctx); ctx.stroke();
+    // tiny frost beads along the string
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    for (var b = 1; b < 24; b++) {
+      var u = b / 24, bx = (1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * (mx + cdx) + u * u * x1, by = (1 - u) * (1 - u) * gy + 2 * u * (1 - u) * (gy + 2 * sag + 2 * cdy) + u * u * gy;
+      ctx.beginPath(); circ(ctx, bx, by, 1.3); ctx.fill();
+    }
+    // two little snow-capped ice crystals hold the ends of the string
+    [x0, x1].forEach(function (x, i) { ctx.save(); ctx.translate(x + (i ? 6 : -6), gy - 6); drawCrystal(ctx, t * 1.4 + i * 2); ctx.restore(); });
+    var Ls = lanterns || [], span = x1 - x0 || 1;
+    for (var i = 0; i < Ls.length; i++) {
+      var L = Ls[i]; if (!L) continue;
+      var uu = Math.max(0, Math.min(1, (num(L.x, 0) - x0) / span)), k = 2 * uu * (1 - uu);
+      drawLantern(ctx, L, R, wind * 0.07 * Math.sin(t * 2.6 + i * 1.3), k * cdx, k * 2 * cdy);
+    }
     ctx.restore();
   }
 
-  // ================================================================= CYMBAL on a stand
+  // ================================================================= CYMBAL on a slim stand on a snow block
   var CYM_H = 150;
   function drawCymbal(ctx, cym, opt) {
     if (!ctx || !cym) return;
     var o = opt || {}, s = cym.s != null ? num(cym.s, 1) : (cym.h ? num(cym.h, CYM_H) / CYM_H : 1);
     if (!(s > 0)) return;
-    var tilt = num(o.tilt, 0), ring = clamp01(o.ring), night = clamp01(o.night), t = num(o.t, 0);
+    var tilt = num(o.tilt, 0), ring = clamp01(o.ring), t = num(o.t, 0);
     ctx.save(); ctx.translate(num(cym.x, 0), num(cym.y, 0)); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    oval(ctx, 0, -1, 34, 4.5, 0, 'rgba(120,100,170,0.18)');
-    // tripod legs + pole (silver)
-    [[-28, 0], [28, 0], [7, -4]].forEach(function (f) { line(ctx, [0, -30, f[0], f[1]], SILVER.line, 5.6); line(ctx, [0, -30, f[0], f[1]], SILVER.base, 3); });
-    [[-28, 0], [28, 0]].forEach(function (f) { oval(ctx, f[0], f[1] - 1, 4.5, 2.4, 0, '#8E8AA0'); });
-    line(ctx, [0, -26, 0, -92], SILVER.line, 7.2); line(ctx, [0, -26, 0, -92], SILVER.base, 4.4); line(ctx, [-1, -28, -1, -90], '#FFFFFF', 1.2);
-    line(ctx, [0, -90, 0, -134], SILVER.line, 5); line(ctx, [0, -90, 0, -134], SILVER.base, 2.6);
+    // the snow block (origin = its bottom centre): a soft rounded brick with a snowy top
+    oval(ctx, 0, -1, 40, 5, 0, 'rgba(60,100,140,0.18)');
+    var blk = function (q) { rrect(q, -34, -24, 68, 24, 7); };
+    cel(ctx, 'cym.block', blk, { base: '#F4FAFF', dark: '#8FB3CC', light: '#FFFFFF' }, { s: 2.4, shade: '#D3E5F2', lw: 2.6, hl: false,
+      inner: function (x) {
+        x.strokeStyle = 'rgba(143,179,204,0.55)'; x.lineWidth = 1.2; x.beginPath();
+        x.moveTo(-33, -11); x.lineTo(33, -11); x.moveTo(-8, -11); x.lineTo(-8, 0); x.moveTo(14, -24); x.lineTo(14, -11); x.stroke();
+      } });
+    var cap = function (q) { circ(q, -24, -24, 7); circ(q, -10, -26, 8.5); circ(q, 6, -25.5, 8); circ(q, 21, -24, 7.5); ell(q, -17, -19.5, 3, 4, 0); ell(q, 15, -20, 2.6, 3.4, 0); };
+    ctx.strokeStyle = SNOW.line; ctx.lineWidth = 4.4; ctx.beginPath(); cap(ctx); ctx.stroke();
+    ctx.fillStyle = SNOW.shade; ctx.beginPath(); cap(ctx); ctx.fill();
+    ctx.save(); ctx.beginPath(); cap(ctx); ctx.clip(); ctx.translate(-1, -2.2); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); cap(ctx); ctx.fill(); ctx.restore();
+    // slim tripod + pole (frosty), feet planted in the snow
+    [[-20, -28], [20, -28], [6, -31]].forEach(function (f) { line(ctx, [0, -52, f[0], f[1]], SILVER.line, 4.8); line(ctx, [0, -52, f[0], f[1]], SILVER.base, 2.4); });
+    [[-20, -28], [20, -28]].forEach(function (f) { oval(ctx, f[0], f[1], 4, 2, 0, '#FFFFFF'); });
+    line(ctx, [0, -50, 0, -92], SILVER.line, 6); line(ctx, [0, -50, 0, -92], SILVER.base, 3.4); line(ctx, [-0.8, -52, -0.8, -90], '#FFFFFF', 1);
+    line(ctx, [0, -90, 0, -134], SILVER.line, 4.4); line(ctx, [0, -90, 0, -134], SILVER.base, 2.2);
     ctx.fillStyle = SILVER.base; ctx.strokeStyle = SILVER.line; ctx.lineWidth = 2;
     ctx.beginPath(); rrect(ctx, -4.5, -96, 9, 8, 2.5); ctx.fill(); ctx.stroke();            // height clamp
-    ctx.beginPath(); rrect(ctx, -4, -34, 8, 8, 2.5); ctx.fill(); ctx.stroke();               // leg joint
+    ctx.beginPath(); rrect(ctx, -4, -56, 8, 8, 2.5); ctx.fill(); ctx.stroke();               // leg joint
+    oval(ctx, -1.5, -98, 4.5, 2, 0, '#FFFFFF');                                               // a pinch of snow on the clamp
     // the brass cymbal (tilts about the top of the pole)
     ctx.save(); ctx.translate(0, -134); ctx.rotate(tilt);
     var disc = function (q) { ell(q, 0, 0, 48, 10.5, 0); };
@@ -1016,9 +1209,8 @@
       }
     });
     cel(ctx, 'cym.bell', function (q) { ell(q, 0, -3.5, 12.5, 6, 0); }, BRASS, { s: 1.6, lw: 2.4, hl: [-4, -6, 4, 1.6, -0.2] });
-    ctx.fillStyle = '#8E8AA0'; ctx.strokeStyle = '#5E5A70'; ctx.lineWidth = 1.4;
+    ctx.fillStyle = '#7E98B0'; ctx.strokeStyle = '#5B6B85'; ctx.lineWidth = 1.4;
     ctx.beginPath(); rrect(ctx, -4.5, -12.5, 9, 5, 2); ctx.fill(); ctx.stroke();            // felt + wing nut
-    if (night > 0.01) { ctx.strokeStyle = 'rgba(214,226,255,' + (0.7 * night).toFixed(3) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -1, 46, 9, 0, Math.PI * 0.95, Math.PI * 1.7); ctx.stroke(); }
     if (ring > 0.01) {
       for (var k = 0; k < 3; k++) {
         var f = (1 - ring) * 0.9 + k * 0.25, a = ring * (1 - k * 0.28), rx = 52 + f * 36;
@@ -1042,14 +1234,25 @@
     }
     return out;
   }
+  /** little frosty snowflakes in the four corners */
+  function cardCorners(ctx, w, h) {
+    ctx.save(); ctx.lineCap = 'round';
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      var x = c[0] * (w / 2 - 10.5), y = c[1] * (h / 2 - 10.5);
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3.2; ctx.beginPath(); flakeStrokes(ctx, x, y, 5.6); ctx.stroke();
+      ctx.strokeStyle = '#93B7D3'; ctx.lineWidth = 1.5; ctx.beginPath(); flakeStrokes(ctx, x, y, 5.6); ctx.stroke();
+    });
+    ctx.restore();
+  }
   function cardFace(ctx, n, lit, flash) {
     var w = n <= 3 ? 80 : 96, h = 100, txt = String(n);
     ctx.lineJoin = 'round';
-    ctx.fillStyle = 'rgba(90,70,120,0.18)'; ctx.beginPath(); rrect(ctx, -w / 2 + 2, -h / 2 + 4, w, h, 16); ctx.fill();
+    ctx.fillStyle = 'rgba(40,80,120,0.18)'; ctx.beginPath(); rrect(ctx, -w / 2 + 2, -h / 2 + 4, w, h, 16); ctx.fill();
     if (flash > 0.01) { ctx.strokeStyle = 'rgba(255,236,150,' + (0.8 * flash).toFixed(3) + ')'; ctx.lineWidth = 6 + 10 * flash; ctx.beginPath(); rrect(ctx, -w / 2, -h / 2, w, h, 16); ctx.stroke(); }
     var card = function (q) { rrect(q, -w / 2, -h / 2, w, h, 16); };
-    cel(ctx, 'card.' + w, card, { base: '#FFF8EC', dark: '#B89B72', light: '#FFFFFF' }, { s: -2.6, shade: '#EBDCC0', lw: 3.2, hl: false });
-    ctx.strokeStyle = 'rgba(184,155,114,0.35)'; ctx.lineWidth = 1.6; ctx.beginPath(); rrect(ctx, -w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 11); ctx.stroke();
+    cel(ctx, 'card.' + w, card, { base: '#F7FBFF', dark: '#7E98B0', light: '#FFFFFF' }, { s: -2.6, shade: '#DCEAF5', lw: 3.2, hl: false });
+    ctx.strokeStyle = 'rgba(143,179,204,0.5)'; ctx.lineWidth = 1.6; ctx.beginPath(); rrect(ctx, -w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 11); ctx.stroke();
+    cardCorners(ctx, w, h);
     carvedText(ctx, txt, 0, n > 5 ? -20 : -17, txt.length > 1 ? 64 : 48, n > 5 ? 36 : 40, INK);
     var D = cardDots(n);
     for (var i = 0; i < D.length; i++) {
@@ -1062,7 +1265,7 @@
         dot(ctx, d[0], d[1], r, STAR.base); ctx.strokeStyle = STAR.dark; ctx.lineWidth = 1.8; ctx.beginPath(); circ(ctx, d[0], d[1], r); ctx.stroke();
         oval(ctx, d[0] - r * 0.3, d[1] - r * 0.35, r * 0.34, r * 0.22, -0.6, 'rgba(255,255,255,0.9)');
       } else {
-        dot(ctx, d[0], d[1], d[2], '#E6D3B3'); ctx.strokeStyle = '#8E6E48'; ctx.lineWidth = 2.4; ctx.beginPath(); circ(ctx, d[0], d[1], d[2]); ctx.stroke();
+        dot(ctx, d[0], d[1], d[2], '#DCE9F4'); ctx.strokeStyle = '#6F8CA8'; ctx.lineWidth = 2.4; ctx.beginPath(); circ(ctx, d[0], d[1], d[2]); ctx.stroke();
       }
     }
     if (lit > 0 && lit <= D.length) { var L = D[lit - 1]; sparkle(ctx, L[0] + L[2] * 1.3, L[1] - L[2] * 1.4, 3.6, '#FFFFFF'); }
@@ -1100,25 +1303,22 @@
     ctx.restore();
   }
 
-  // ================================================================= FIREFLY → night twinkle star
+  // ================================================================= FIREFLY → glitter snowflake (rainbow chapter surprise)
   function drawFirefly(ctx, x, y, r, glow) {
     if (!ctx) return;
     r = num(r, 4); var gl = clamp01(glow == null ? 1 : glow);
     if (!(r > 0)) return;
-    ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round';
+    ctx.save(); ctx.translate(num(x, 0), num(y, 0)); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     var gr = r * (4 + 2.5 * gl), g = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, gr);
-    g.addColorStop(0, 'rgba(255,243,176,' + (0.85 * gl).toFixed(3) + ')');
-    g.addColorStop(0.35, 'rgba(255,243,176,' + (0.32 * gl).toFixed(3) + ')');
-    g.addColorStop(1, 'rgba(255,243,176,0)');
+    g.addColorStop(0, 'rgba(255,250,225,' + (0.85 * gl).toFixed(3) + ')');
+    g.addColorStop(0.35, 'rgba(255,240,180,' + (0.32 * gl).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,240,180,0)');
     ctx.fillStyle = g; ctx.beginPath(); circ(ctx, 0, 0, gr); ctx.fill();
-    if (gl > 0.05) {   // twinkle rays
-      ctx.strokeStyle = 'rgba(255,250,220,' + (0.7 * gl).toFixed(3) + ')'; ctx.lineWidth = Math.max(0.6, r * 0.22); ctx.lineCap = 'round';
-      var L = r * (2.2 + 1.2 * gl);
-      ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L, 0); ctx.moveTo(0, -L); ctx.lineTo(0, L); ctx.stroke();
-    }
-    ctx.fillStyle = mix('#F2D98A', '#FFF9D8', gl); ctx.strokeStyle = mix('#C9A84E', '#E8C766', gl); ctx.lineWidth = Math.max(0.6, r * 0.22);
-    ctx.beginPath(); starPath(ctx, 0, r * 0.08, r * 1.45, r * 0.68, r * 0.22); ctx.fill(); ctx.stroke();
-    dot(ctx, -r * 0.35, -r * 0.3, r * 0.26, 'rgba(255,255,255,0.9)');
+    var R = r * 1.8;
+    ctx.strokeStyle = mix('#A9BFD6', '#D9B65A', gl); ctx.lineWidth = Math.max(1, r * 0.62); ctx.beginPath(); flakeStrokes(ctx, 0, 0, R); ctx.stroke();
+    ctx.strokeStyle = mix('#F2F7FC', '#FFFBEA', gl); ctx.lineWidth = Math.max(0.6, r * 0.32); ctx.beginPath(); flakeStrokes(ctx, 0, 0, R); ctx.stroke();
+    dot(ctx, 0, 0, r * 0.42, '#FFFFFF');
+    if (gl > 0.05) sparkle(ctx, r * 1.1, -r * 1.2, r * (0.5 + 0.7 * gl), 'rgba(255,255,255,' + (0.95 * gl).toFixed(3) + ')');
     ctx.restore();
   }
 
@@ -1139,7 +1339,7 @@
       ctx.scale(s1, s1);
       if (n >= 1 && n <= 12) { ctx.scale(0.9, 0.9); cardFace(ctx, n, 0, 0); }
       else {
-        cel(ctx, 'ic.card', function (q) { rrect(q, -40, -46, 80, 92, 16); }, { base: '#FFF8EC', dark: '#B89B72', light: '#FFFFFF' }, { s: -2.6, shade: '#EBDCC0', lw: 3, hl: false });
+        cel(ctx, 'ic.card', function (q) { rrect(q, -40, -46, 80, 92, 16); }, { base: '#F7FBFF', dark: '#7E98B0', light: '#FFFFFF' }, { s: -2.6, shade: '#DCEAF5', lw: 3, hl: false });
         carvedText(ctx, String(n), 0, 0, 66, 56, INK);
       }
     } else if (k === 'color') {
@@ -1216,7 +1416,7 @@
     drawCymbal: drawCymbal, drawCard: drawCard, drawNote: drawNote, drawIcon: drawIcon, drawGhostHand: drawGhostHand,
     drawFirefly: drawFirefly,
     pal: function (n) { return pal(n) || null; }, PALETTE: FALLBACK, BRASS: BRASS, WOOD: WOOD, SILVER: SILVER, SKIN: SKIN,
-    CLOUD: CLOUD, FONT: FONT, SHAPES: SHAPES, ANIMALS: ANIMALS, KINDS: KINDS, CYMBAL_H: CYM_H,
+    CLOUD: CLOUD, FLOE: CLOUD, SNOW: SNOW, SLATE: SLATE, FONT: FONT, SHAPES: SHAPES, ANIMALS: ANIMALS, KINDS: KINDS, CYMBAL_H: CYM_H,
     thingKey: thingKey, lanternRadius: lanternRadius, clearCache: clearCache
   };
 })(typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : this));

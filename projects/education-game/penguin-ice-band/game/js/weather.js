@@ -1,102 +1,122 @@
-/* Lumi's Cloud Drums — IB.Weather (headless, deterministic sky + ambient life for the mountain campsite through one day;
- * DESIGN §5.3). Node-safe.
+/* Lumi's Ice Band — IB.Weather (headless, deterministic sky + weather moods for the arctic coast: sunny → breezy → rain →
+ * rainbow; DESIGN §0.4, ported from ../monkey-rain-garden weather into the cloud-drums API). Node-safe.
  *
  *   const wx = new IB.Weather({ width, height, seed, groundY });
- *   wx.resize(W, H, groundY);          // world.layout.groundY
- *   wx.setWeather(i, { instant });     // 0 morning, 1 noon, 2 sunset, 3 night (2.5 s crossfade)
- *   wx.fireAt(x, y)                    // the campfire's flame base (world.layout.fire): embers rise from there
- *   wx.setParty(on, { instant })       // session-done party: confetti + gold stars drift whatever the mood
+ *   wx.resize(W, H, groundY);          // world.layout.groundY (= the shore line)
+ *   wx.setShore(y0, y1)                // optional: the snowy shore band (sunny glints, rain splash rings); default the strip just
+ *                                      //   above the shore line (groundY − min(70, 0.1 H) … groundY − 2). Aliases setLawn / setWater.
+ *   wx.setSea(y0, y1)                  // optional: the sea band (horizon … shore top) — 40 % of the rain splashes land there;
+ *                                      //   default groundY × 0.62 … the shore band top.
+ *   wx.setWeather(i, { instant });     // 0 sunny, 1 breezy, 2 rain, 3 rainbow (2.5 s crossfade)
+ *   wx.fireAt(x, y)                    // kept for API compatibility (no fire on the ice; stored only)
+ *   wx.setParty(on, { instant })       // session-done party: confetti + gold stars whatever the mood
  *   wx.update(dt);                     // fixed 1/60 s steps
- *   wx.addDust(x, y, n)                // a soft dust puff
- *   wx.burst(x, y, { kind: 'stars'|'sparkle'|'notes'|'embers'|'confetti'|'dust'|'dots', n, color })   // one-shot effects
+ *   wx.addDust(x, y, n)                // a soft snow puff
+ *   wx.burst(x, y, { kind: 'stars'|'sparkle'|'notes'|'confetti'|'dust'|'dots'|'splash', n, color })   // one-shot effects
  *   wx.ambient { skyTop, skyMid, skyBottom (hex), tint (rgba overlay for the far / mid / ground layers only | null),
- *                light 0..1, sunX, sunY (logical px, centre), sunA 0..1, moonX, moonY, moonA 0..1, starsA 0..1,
- *                fire 0..1 (campfire glow strength: morning 0.4, noon 0.25, sunset 0.7, night 1), mood 'morning'|'noon'|'sunset'|'night',
- *                moodIndex, env (= mood), envFrom, envMix 0..1 (crossfade from envFrom to env), party 0..1 }
- *   wx.stars[]  { x, y, r, tw 0..1 }    the night sky's star field (draw with alpha ambient.starsA × (0.4 + 0.6·tw))
- *   wx.clouds[] { type 'cloud_a'|'cloud_b', x, y (centre), s (scale of the 300×140 sprite), alpha, flipX }   slow drift
- *   wx.particles[] { type (= sprite: mist, mote, sparkle, star, ember, firefly, leaf, butterfly, confetti_a, confetti_b, dot,
- *                    dust, note), sprite, x, y, size (drawn px: width; the sprite is square except mist, ar = 2 → size × size/2),
- *                    ar, r (= size / 2), rot, alpha, layer 'back'|'front', kind, color (hex tint | null), flipX?, glow? }
- *                    SCREEN px. 'back' = drawn before the campfire (ambient life), 'front' = over everything (bursts, party).
- *                    Sprite files: particles/<type>.svg (DESIGN §4.3).
+ *                light 0..1 (sunny 1, breezy 0.95, rain 0.78, rainbow 1), darkness 0..0.12 (rain),
+ *                sunX, sunY (logical px, centre), sunA 0..1 (low in the rain),
+ *                moonX, moonY, moonA = 0, starsA = 0 (no night on the ice), fire = 0.2 (constant, unused),
+ *                wind 0..1 (always blowing RIGHT; ≈ sunny 0.15, breezy 0.9, rain 0.4, rainbow 0.15, + slow wander + gusts),
+ *                  gust 0..1 → main passes it to the world every frame: world.setWind(ambient.wind),
+ *                rain 0..1 (rain mood → 1 over the crossfade), rainbowA 0..0.75 (rainbow mood: fades in over 3 s; `rainbow` alias),
+ *                cloudGrey 0..1 (rain 1: tint the clouds grey), mood 'sunny'|'breezy'|'rain'|'rainbow', moodIndex,
+ *                env (= mood: env/<layer>_<env>.svg), envFrom, envMix 0..1 (crossfade from envFrom to env), party 0..1 }
+ *   wx.stars[]  always empty (no night)
+ *   wx.clouds[] { type 'cloud_a'|'cloud_b', x, y (centre), s (scale of the 300×140 sprite; rain clouds grow up to × 1.25),
+ *                 alpha, flipX, grey 0..1 (follows ambient.cloudGrey with a little lag) }   drift right with the wind
+ *   wx.particles[] { type (= sprite: glint, mote, drift, flake, drop, splash, sparkle, star, confetti_a, confetti_b, dot, dust,
+ *                    note), sprite, x, y, size (drawn px: the sprite's LONGEST side), ar 1, r (= size / 2), rot (rad; a rain
+ *                    `drop` streak is rotated to its fall direction), alpha, layer 'back'|'front', kind, color (hex tint | null),
+ *                    flipX? (bool) }   SCREEN px. 'back' = drawn behind the cymbal (ambient life), 'front' = over everything.
+ *                    Sprite files: particles/<type>.svg.
  */
 (function (IB) {
   'use strict';
 
   var TAU = Math.PI * 2;
-  var HARD_CAP = 120, AMBIENT_CAP = 56, REF_AREA = 1280 * 720, FADE_TIME = 2.5, N_CLOUDS = 6, STAR_N = 70;
-  var NAMES = ['morning', 'noon', 'sunset', 'night'];
+  var HARD_CAP = 120, AMBIENT_CAP = 56, REF_AREA = 1280 * 720, FADE_TIME = 2.5, N_CLOUDS = 6, SPLASH_MAX = 14, RAINBOW_IN = 3, RAINBOW_MAX = 0.75;
+  var FIRE = 0.2;
+  var NAMES = ['sunny', 'breezy', 'rain', 'rainbow'];
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function smooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
   function hex(c) { var n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   function toHex(c) { return '#' + (16777216 + (Math.round(c[0]) << 16) + (Math.round(c[1]) << 8) + Math.round(c[2])).toString(16).slice(1).toUpperCase(); }
 
-  // DESIGN §3 skies per mood. sun / moon positions as fractions of (W, H above the ground); clouds = how many of 6 show.
+  // DESIGN §0.4 skies per mood; sun positions as fractions of (W, H above the ground); clouds = how many of 6 show.
+  // wind = the mood's wind level (crossfaded) · (1 + 0.1 wander) + gusts (always ≥ 0: blowing right).
   var MOODS = [
-    { name: 'morning', top: '#FAD6E0', mid: '#FDE4E2', bottom: '#FFF1E4', tint: null,
-      amb: { light: 0.95, sunX: 0.2, sunY: 0.32, sunA: 1, moonX: 0.8, moonY: 0.18, moonA: 0, starsA: 0, fire: 0.4, clouds: 3, cloudA: 0.85 },
-      emitters: [{ kind: 'mist', sprite: 'mist', layer: 'back', count: 6, size: [170, 280], alpha: [0.22, 0.42], color: '#FFFFFF' },
-        { kind: 'mote', sprite: 'mote', layer: 'back', count: 5, size: [8, 12], alpha: [0.3, 0.55], color: '#FFEAF0' },
-        { kind: 'ember', sprite: 'ember', layer: 'back', count: 3, size: [5, 9], alpha: [0.7, 1] }] },
-    { name: 'noon', top: '#8FD0F4', mid: '#B9E2F8', bottom: '#E2F5FD', tint: null,
-      amb: { light: 1, sunX: 0.62, sunY: 0.1, sunA: 1, moonX: 0.8, moonY: 0.18, moonA: 0, starsA: 0, fire: 0.25, clouds: 5, cloudA: 0.92 },
-      emitters: [{ kind: 'butterfly', sprite: 'butterfly', layer: 'back', count: 3, size: [18, 24], alpha: [0.85, 1] },
-        { kind: 'leaf', sprite: 'leaf', layer: 'back', count: 5, size: [14, 18], alpha: [0.7, 0.9] },
-        { kind: 'mote', sprite: 'mote', layer: 'back', count: 3, size: [7, 11], alpha: [0.25, 0.45], color: '#FFFFFF' },
-        { kind: 'ember', sprite: 'ember', layer: 'back', count: 2, size: [5, 8], alpha: [0.6, 0.9] }] },
-    { name: 'sunset', top: '#C98BC0', mid: '#FFC9A0', bottom: '#FFE7C2', tint: null,
-      amb: { light: 0.85, sunX: 0.82, sunY: 0.52, sunA: 1, moonX: 0.2, moonY: 0.2, moonA: 0.15, starsA: 0.12, fire: 0.7, clouds: 3, cloudA: 0.8 },
-      emitters: [{ kind: 'mote', sprite: 'ember', layer: 'back', count: 7, size: [9, 15], alpha: [0.6, 0.9] },   // pastel puffs drifting up
-        { kind: 'mote', sprite: 'mote', layer: 'back', count: 8, size: [8, 13], alpha: [0.45, 0.8], color: '#FFE2A8' }] },
-    { name: 'night', top: '#1F2550', mid: '#313A6D', bottom: '#44508A', tint: [20, 24, 70, 0.08],
-      amb: { light: 0.55, sunX: 0.82, sunY: 0.7, sunA: 0, moonX: 0.78, moonY: 0.16, moonA: 1, starsA: 1, fire: 1, clouds: 2, cloudA: 0.35 },
-      emitters: [{ kind: 'firefly', sprite: 'firefly', layer: 'back', count: 9, size: [10, 16], alpha: [0.7, 1], color: '#FFF3B0' },
-        { kind: 'ember', sprite: 'ember', layer: 'back', count: 8, size: [5, 10], alpha: [0.8, 1] }] }
+    { name: 'sunny', top: '#8FD3F5', mid: '#B9E5F9', bottom: '#E6F7FF', tint: null,
+      amb: { light: 1, darkness: 0, sunX: 0.78, sunY: 0.14, sunA: 1, moonA: 0, starsA: 0, fire: FIRE, clouds: 3, cloudA: 0.9, cloudSpeed: 1, cloudGrey: 0, wind: 0.15 },
+      emitters: [{ kind: 'glint', sprite: 'glint', layer: 'back', count: 8, size: [10, 18], alpha: [0.6, 1], color: '#FFF8D8', onShore: true },
+        { kind: 'mote', sprite: 'mote', layer: 'back', count: 6, size: [7, 12], alpha: [0.3, 0.55], color: '#FFFFFF' }] },
+    { name: 'breezy', top: '#A9C9E6', mid: '#C9DDF0', bottom: '#EAF2FA', tint: null,
+      amb: { light: 0.95, darkness: 0, sunX: 0.7, sunY: 0.12, sunA: 0.9, moonA: 0, starsA: 0, fire: FIRE, clouds: 5, cloudA: 0.9, cloudSpeed: 3.2, cloudGrey: 0.12, wind: 0.9 },
+      emitters: [{ kind: 'drift', sprite: 'drift', layer: 'back', count: 10, size: [18, 30], alpha: [0.55, 0.9] },
+        { kind: 'flake', sprite: 'flake', layer: 'back', count: 12, size: [9, 15], alpha: [0.7, 1] }] },
+    { name: 'rain', top: '#8C9DB4', mid: '#AAB8CA', bottom: '#C9D4E2', tint: [70, 82, 104, 0.1],
+      amb: { light: 0.78, darkness: 0.12, sunX: 0.8, sunY: 0.16, sunA: 0.12, moonA: 0, starsA: 0, fire: FIRE, clouds: 6, cloudA: 0.95, cloudSpeed: 0.8, cloudGrey: 1, wind: 0.4 },
+      emitters: [{ kind: 'drop', sprite: 'drop', layer: 'back', count: 40, size: [18, 28], alpha: [0.45, 0.8] }] },
+    { name: 'rainbow', top: '#9FD8F2', mid: '#C8EAF8', bottom: '#F1FAFF', tint: [255, 240, 222, 0.03],
+      amb: { light: 1, darkness: 0, sunX: 0.85, sunY: 0.18, sunA: 0.95, moonA: 0, starsA: 0, fire: FIRE, clouds: 3, cloudA: 0.85, cloudSpeed: 1, cloudGrey: 0.15, wind: 0.15 },
+      emitters: [{ kind: 'twinkle', sprite: 'sparkle', layer: 'back', count: 8, size: [10, 18], alpha: [0.6, 1], color: '#FFF4E0' },
+        { kind: 'flake', sprite: 'flake', layer: 'back', count: 6, size: [8, 13], alpha: [0.6, 0.9], slow: true }] }
   ];
   MOODS.forEach(function (m) { m._top = hex(m.top); m._mid = hex(m.mid); m._bot = hex(m.bottom); m._tint = m.tint || [255, 255, 255, 0]; });
-  var NUM_KEYS = ['light', 'sunX', 'sunY', 'sunA', 'moonX', 'moonY', 'moonA', 'starsA', 'fire', 'clouds', 'cloudA'];
+  var NUM_KEYS = ['light', 'darkness', 'sunX', 'sunY', 'sunA', 'moonA', 'starsA', 'fire', 'clouds', 'cloudA', 'cloudSpeed', 'cloudGrey', 'wind'];
   var PARTY_EMIT = [{ kind: 'glint', sprite: 'star', layer: 'front', count: 10, size: [12, 20], alpha: [0.6, 0.95], color: '#FFD54A' },
     { kind: 'fall', sprite: 'confetti_a', alt: 'confetti_b', layer: 'front', count: 14, size: [12, 18], alpha: [0.85, 1], confetti: true }];
   var CONFETTI = ['#E84A4A', '#FF9A2E', '#FFD23F', '#4CC26B', '#3C8DE8', '#8E44AD', '#FF8FC0'];
-  var DUST = ['#F4F1FA', '#E6E0F2', '#FFFFFF'];   // soft cloud puffs
-  var EMBER = ['#FFD9D2', '#F6D2EA', '#FFE6C4'];   // pastel puffs (the ember sprite carries its own colour)
+  var DUST = ['#FFFFFF', '#F2F8FD', '#E3EEF7'];   // soft snow puffs
 
   function Weather(opts) {
     opts = opts || {};
     this.width = opts.width || 1280; this.height = opts.height || 720;
     this.groundY = opts.groundY || this.height - 14;
     this.rng = new IB.RNG(opts.seed !== undefined ? opts.seed : 7);
-    this.stepH = 1 / 60; this._acc = 0; this.time = 0;
+    this.stepH = 1 / 60; this._acc = 0; this.time = 0; this.moodTime = 0;
     this.fadeTime = FADE_TIME;
     this.particles = []; this.clouds = []; this.stars = [];
     this.mood = 0; this.weather = 0; this.ramp = [0, 0, 0, 0];
     this._fadeU = 1; this._from = null; this._fromMood = 0;
     this.party = 0; this._partyT = 0;
+    this.rain = 0; this.rainbowA = 0;
+    this.gust = 0; this._gustT = 0; this._gustNext = 3;
+    this.shore = null; this.sea = null;
     this.fireX = this.width * 0.22; this.fireY = this.groundY - 30;
     this.ambient = {};
-    this._makeClouds(); this._makeStars();
+    this._makeClouds();
     this.setWeather(opts.weather || 0, { instant: true });
   }
   Weather.MOODS = MOODS; Weather.NAMES = NAMES; Weather.CAP = HARD_CAP; Weather.AMBIENT_CAP = AMBIENT_CAP; Weather.FADE_TIME = FADE_TIME;
-  Weather.SPRITES = ['mist', 'mote', 'sparkle', 'star', 'ember', 'firefly', 'leaf', 'butterfly', 'confetti_a', 'confetti_b', 'dot', 'dust', 'note'];
+  Weather.SPLASH_MAX = SPLASH_MAX; Weather.RAINBOW_MAX = RAINBOW_MAX;
+  Weather.SPRITES = ['glint', 'mote', 'drift', 'flake', 'drop', 'splash', 'sparkle', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'note'];
+  Weather.CLOUDS = ['cloud_a', 'cloud_b'];
   Weather.SKY = MOODS.map(function (m) { return [m.top, m.bottom]; });
 
   var P = Weather.prototype;
   P.areaScale = function () { return clamp(this.width * this.height / REF_AREA, 0.6, 1.4); };
-  /** The sky band (clouds, stars): above the far mountains ≈ the top part of the screen above the ground. */
-  P._skyBottom = function () { return Math.min(this.groundY * 0.5, this.height * 0.46); };
+  /** The sky band (clouds): above the far horizon ≈ the top 40 % of the screen above the shore. */
+  P._skyBottom = function () { return Math.min(this.groundY * 0.45, this.height * 0.42); };
+  /** The snowy shore band {y0, y1} (setShore, else the strip just above the shore line): sunny glints, rain splash rings. */
+  P._shore = function () { return this.shore || { y0: this.groundY - Math.min(70, 0.1 * this.height), y1: this.groundY - 2 }; };
+  /** The sea band {y0, y1} (setSea, else from 62 % of the shore line down to the shore band). */
+  P._sea = function () { var s = this._shore(); return this.sea || { y0: Math.min(s.y0 - 10, this.groundY * 0.62), y1: s.y0 }; };
+  P.setShore = P.setLawn = P.setWater = function (y0, y1) { this.shore = isFinite(y0) && isFinite(y1) && y1 > y0 ? { y0: +y0, y1: +y1 } : null; };
+  P.setSea = function (y0, y1) { this.sea = isFinite(y0) && isFinite(y1) && y1 > y0 ? { y0: +y0, y1: +y1 } : null; };
+  P.fireAt = function (x, y) { if (isFinite(x) && isFinite(y)) { this.fireX = x; this.fireY = y; } };
 
   P.resize = function (W, H, groundY) {
     var sx = W / this.width, sy = H / this.height, i;
-    for (i = 0; i < this.particles.length; i++) { var p = this.particles[i]; p.x *= sx; p.y *= sy; if (p.y0 !== undefined) p.y0 *= sy; if (p.x0 !== undefined) p.x0 *= sx; }
+    for (i = 0; i < this.particles.length; i++) { var p = this.particles[i]; p.x *= sx; p.y *= sy; if (p.ly !== undefined) p.ly *= sy; if (p.y0 !== undefined) p.y0 *= sy; if (p.x0 !== undefined) p.x0 *= sx; }
     for (i = 0; i < this.clouds.length; i++) { var c = this.clouds[i]; c.x *= sx; c.y *= sy; c.y0 *= sy; }
+    if (this.shore) { this.shore.y0 *= sy; this.shore.y1 *= sy; }
+    if (this.sea) { this.sea.y0 *= sy; this.sea.y1 *= sy; }
     this.fireX *= sx; this.fireY *= sy;
     this.width = W; this.height = H;
     this.groundY = groundY !== undefined && isFinite(groundY) ? groundY : this.groundY * sy;
-    this._makeStars();
     this._ambient();
   };
-  P.fireAt = function (x, y) { if (isFinite(x) && isFinite(y)) { this.fireX = x; this.fireY = y; } };
 
   P.setWeather = function (i, opts) {
     i = ((i | 0) % 4 + 4) % 4;
@@ -105,12 +125,15 @@
     this._from = this._snapshot();
     this._fromMood = this.mood;
     this.mood = this.weather = i;
+    this.moodTime = 0;
     if (instant) {
       this._fadeU = 1; this._fromMood = i;
       for (var k = 0; k < 4; k++) this.ramp[k] = k === i ? 1 : 0;
+      this.rain = i === 2 ? 1 : 0; this.rainbowA = 0;   // the rainbow always fades in over 3 s
       this.particles = this.particles.filter(function (p) { return p.group < 0; });
       this._ambient();
       this._populate(true);
+      for (var c = 0; c < this.clouds.length; c++) { var cl = this.clouds[c]; cl.alpha = this._cloudTarget(cl); cl.grey = this.ambient._cloudGrey; }
     } else { this._fadeU = 0; this._ambient(); }
   };
   P.setParty = function (on, opts) { this._partyT = on ? 1 : 0; if (opts && opts.instant) this.party = this._partyT; this._ambient(); };
@@ -123,52 +146,71 @@
     return s;
   };
   P._ambient = function () {
-    var m = MOODS[this.mood], f = this._from, u = this._fadeU, s = u * u * (3 - 2 * u), a = this.ambient, k, W = this.width, H = this.height;
+    var m = MOODS[this.mood], f = this._from, u = this._fadeU, s = smooth(u), a = this.ambient, k, W = this.width, H = this.height;
     function L(x, y) { return x + (y - x) * s; }
     function C(p, q) { return [L(p[0], q[0]), L(p[1], q[1]), L(p[2], q[2])]; }
     if (!f || u >= 1) { f = { top: m._top, mid: m._mid, bot: m._bot, tint: m._tint }; for (k = 0; k < NUM_KEYS.length; k++) f[NUM_KEYS[k]] = m.amb[NUM_KEYS[k]]; }
     a._top = C(f.top, m._top); a._mid = C(f.mid, m._mid); a._bot = C(f.bot, m._bot);
-    a._tint = [L(f.tint[0], m._tint[0]), L(f.tint[1], m._tint[1]), L(f.tint[2], m._tint[2]), L(f.tint[3], m._tint[3])];
+    var t0 = f.tint, t1 = m._tint;   // fade a tint in / out without passing through white
+    if (t0[3] === 0) t0 = [t1[0], t1[1], t1[2], 0];
+    if (t1[3] === 0) t1 = [t0[0], t0[1], t0[2], 0];
+    a._tint = [L(t0[0], t1[0]), L(t0[1], t1[1]), L(t0[2], t1[2]), L(t0[3], t1[3])];
     for (k = 0; k < NUM_KEYS.length; k++) { var key = NUM_KEYS[k]; a['_' + key] = L(f[key], m.amb[key]); }
     a.skyTop = toHex(a._top); a.skyMid = toHex(a._mid); a.skyBottom = toHex(a._bot);
     a.tint = a._tint[3] > 0.004 ? 'rgba(' + Math.round(a._tint[0]) + ',' + Math.round(a._tint[1]) + ',' + Math.round(a._tint[2]) + ',' + a._tint[3].toFixed(3) + ')' : null;
     var gy = Math.min(H, this.groundY);
-    a.light = a._light; a.fire = a._fire; a.moonA = a._moonA; a.starsA = a._starsA; a.sunA = a._sunA;
-    a.sunX = a._sunX * W; a.sunY = a._sunY * gy; a.moonX = a._moonX * W; a.moonY = a._moonY * gy;
+    a.light = a._light; a.darkness = a._darkness; a.fire = a._fire; a.moonA = a._moonA; a.starsA = a._starsA;
+    a.sunX = a._sunX * W; a.sunY = a._sunY * gy; a.sunA = a._sunA; a.moonX = 0.8 * W; a.moonY = 0.18 * gy;
+    // wind 0..1 (blowing right): the mood level × a slow breathing wander + gusts that grow with the level
+    var t = this.time, wander = Math.sin(t * 0.37) + 0.5 * Math.sin(t * 0.91 + 1.3);
+    a.wind = clamp(a._wind * (1 + 0.1 * wander) + 0.12 * this.gust * (0.4 + a._wind), 0, 1);
+    a.gust = this.gust;
+    a.rain = this.rain; a.rainbowA = a.rainbow = this.rainbowA; a.cloudGrey = a._cloudGrey;
     a.party = this.party;
     a.moodIndex = this.mood; a.mood = a.env = NAMES[this.mood]; a.envFrom = NAMES[this._fromMood]; a.envMix = s;
   };
 
-  // ---------------------------------------------------------------- sky: clouds (a fixed set of 6) + the star field
+  /** Gusts every 4–7 s (0.6 s rise, 0.8 s hold, 1.5 s decay, smooth): gust 0..1. */
+  P._stepGust = function (h) {
+    this._gustNext -= h;
+    if (this._gustNext <= 0 && this._gustT <= 0) { this._gustT = 2.9; this._gustNext = this.rng.float(4, 7); }
+    if (this._gustT > 0) {
+      this._gustT = Math.max(0, this._gustT - h);
+      var e = 2.9 - this._gustT;
+      this.gust = e < 0.6 ? smooth(e / 0.6) : e < 1.4 ? 1 : 1 - smooth((e - 1.4) / 1.5);
+    } else this.gust = 0;
+  };
+  /** rain / rainbow levels: rain follows the crossfade; the rainbow fades in over 3 s in the rainbow mood (up to 0.75). */
+  P._stepLevels = function (h) {
+    var m = this.mood;
+    this.rain = m === 2 ? Math.min(1, this.rain + h / this.fadeTime) : Math.max(0, this.rain - h / this.fadeTime);
+    this.rainbowA = m === 3 ? Math.max(this.rainbowA, RAINBOW_MAX * smooth(this.moodTime / RAINBOW_IN)) : Math.max(0, this.rainbowA - h / this.fadeTime);
+  };
+
+  // ---------------------------------------------------------------- clouds (a fixed set of 6; how many show + how grey follows the mood)
   P._makeClouds = function () {
     var r = this.rng;
     this.clouds = [];
     for (var i = 0; i < N_CLOUDS; i++) {
-      this.clouds.push({ type: i % 2 ? 'cloud_b' : 'cloud_a', x: r.float(0, 1) * this.width, y0: 0, y: 0, s: r.float(0.55, 1.05), alpha: 0, flipX: r.chance(0.5),
-        v: r.float(7, 16) * (r.chance(0.5) ? 1 : -1), yf: r.float(0.06, 0.3), ph: r.float(0, TAU), rank: i });
+      var s0 = r.float(0.55, 1.05);
+      this.clouds.push({ type: i % 2 ? 'cloud_b' : 'cloud_a', x: r.float(0, 1) * this.width, y0: 0, y: 0, s: s0, s0: s0, alpha: 0, flipX: r.chance(0.5),
+        grey: 0, v: r.float(7, 16), yf: r.float(0.06, 0.3), ph: r.float(0, TAU), rank: i });
     }
   };
-  /** A deterministic star field over the sky band (re-made on resize, independent of the particle rng). */
-  P._makeStars = function () {
-    var r = new IB.RNG(0x51a75 + Math.round(this.width) * 7 + Math.round(this.height)), n = Math.round(STAR_N * this.areaScale()), sb = this._skyBottom();
-    this.stars = [];
-    for (var i = 0; i < n; i++) {
-      var y = sb * Math.pow(r.next(), 1.3);   // denser near the top
-      this.stars.push({ x: r.float(0, this.width), y: Math.max(4, y), r: r.chance(0.12) ? r.float(1.8, 2.6) : r.float(0.8, 1.7), tw: 1, ph: r.float(0, TAU), sp: r.float(0.8, 2.2) });
-    }
-  };
-  P._stepSky = function (h) {
-    var a = this.ambient, show = a._clouds, sb = this._skyBottom(), W = this.width, i;
-    for (i = 0; i < this.clouds.length; i++) {
-      var c = this.clouds[i], wHalf = 150 * c.s;
-      c.y0 = Math.max(30 + 70 * c.s, c.yf * sb * 1.6);
-      c.x += c.v * h;
+  P._cloudTarget = function (c) { var a = this.ambient; return clamp(a._clouds - c.rank, 0, 1) * a._cloudA; };
+  P._stepClouds = function (h) {
+    var a = this.ambient, sb = this._skyBottom(), W = this.width;
+    for (var i = 0; i < this.clouds.length; i++) {
+      var c = this.clouds[i];
+      c.grey += (a._cloudGrey - c.grey) * Math.min(1, h * 0.8);
+      c.s = c.s0 * (1 + 0.25 * c.grey);   // rain clouds swell
+      var wHalf = 150 * c.s;
+      c.y0 = Math.max(30 + 70 * c.s, c.yf * sb * 1.6);   // in the sky band, never cut by the top edge
+      c.x += (c.v * a._cloudSpeed + 30 * (a.wind || 0)) * h;   // drift + the wind
       if (c.x < -wHalf - 20) c.x = W + wHalf; else if (c.x > W + wHalf + 20) c.x = -wHalf;
       c.y = c.y0 + 4 * Math.sin(this.time * 0.2 + c.ph);
-      var vis = clamp(show - c.rank, 0, 1);
-      c.alpha += (vis * a._cloudA - c.alpha) * Math.min(1, h * 1.2);
+      c.alpha += (this._cloudTarget(c) - c.alpha) * Math.min(1, h * 1.2);
     }
-    for (i = 0; i < this.stars.length; i++) { var s = this.stars[i]; s.tw = 0.5 + 0.5 * Math.sin(this.time * s.sp + s.ph); }
   };
 
   // ---------------------------------------------------------------- particles
@@ -178,7 +220,7 @@
     for (g = 0; g < 5; g++) {
       out[g] = [];
       var ramp = g < 4 ? this.ramp[g] * (1 - 0.5 * this.party) : this.party, em = this._emitters(g);
-      for (e = 0; e < em.length; e++) { var t = em[e].count * (em[e].kind === 'ember' ? 1 : k) * ramp; out[g][e] = t; sum += t; }
+      for (e = 0; e < em.length; e++) { var t = em[e].count * k * ramp; out[g][e] = t; sum += t; }
     }
     var f = sum > AMBIENT_CAP ? AMBIENT_CAP / sum : 1;
     for (g = 0; g < 5; g++) for (e = 0; e < out[g].length; e++) out[g][e] = Math.floor(out[g][e] * f + 1e-9);
@@ -189,7 +231,7 @@
     for (g = 0; g < 5; g++) { counts[g] = []; for (e = 0; e < tg[g].length; e++) counts[g][e] = 0; }
     for (i = 0; i < this.particles.length; i++) { var p = this.particles[i]; if (p.group >= 0 && !p.dying) counts[p.group][p.emitter]++; }
     for (g = 0; g < 5; g++) for (e = 0; e < tg[g].length; e++) {
-      var have = counts[g][e], want = tg[g][e], n = anywhere ? want - have : Math.min(1, want - have);
+      var have = counts[g][e], want = tg[g][e], n = anywhere ? want - have : Math.min(g === 2 ? 3 : 1, want - have);
       for (i = 0; i < n && this.particles.length < HARD_CAP; i++) this._spawn(g, e, anywhere);
       if (have > want) {
         var extra = have - want;
@@ -198,50 +240,47 @@
     }
   };
   P._live = function (p) { var tg = this._lastTargets; return tg && tg[p.group] && tg[p.group][p.emitter] > 0; };
+  /** Where a rain drop lands: 60 % on the shore line band, 40 % on the sea. */
+  P._landY = function () { var r = this.rng, s = this._shore(), sea = this._sea(); return r.chance(0.6) ? r.float(s.y0, s.y1) : r.float(sea.y0, sea.y1); };
   P._spawn = function (g, e, anywhere) {
-    var em = this._emitters(g)[e], r = this.rng, W = this.width, G = this.groundY, sb = this._skyBottom();
+    var em = this._emitters(g)[e], r = this.rng, W = this.width, G = this.groundY, Sh = this._shore();
     var p = { type: em.sprite, sprite: em.sprite, x: r.float(0, W), y: r.float(0.1, 0.9) * G, size: r.float(em.size[0], em.size[1]), rot: 0, ar: 1,
       alpha: 0, layer: em.layer, kind: em.kind, group: g, emitter: e, a0: r.float(em.alpha[0], em.alpha[1]), fade: 0, dying: false, age: 0,
-      vx: 0, vy: 0, color: em.color || null, ph: r.float(0, TAU), glow: 0 };
+      vx: 0, vy: 0, color: em.color || null, ph: r.float(0, TAU) };
     if (em.alt && r.chance(0.5)) p.sprite = p.type = em.alt;
     switch (em.kind) {
-      case 'mist':   // long soft bands drifting slowly over the lake (far layer: ≈ 55–80 % of the ground height)
-        p.ar = 2; p.y0 = G * r.float(0.55, 0.8); p.y = p.y0; p.vx = r.float(5, 12) * (r.chance(0.5) ? 1 : -1); p.x = r.float(-0.1, 1.1) * W;
-        p.life = r.float(14, 26); p.age = anywhere ? r.float(0, p.life) : 0;
-        break;
-      case 'mote':   // light motes drifting up slowly in the warm light, swaying
+      case 'mote':   // light motes drifting up slowly in the sunshine, swaying
         p.y = anywhere ? r.float(0.2, 0.95) * G : G - r.float(0, 60); p.vy = -r.float(8, 18); p.sway = r.float(10, 24); p.sw = r.float(0.4, 0.9);
         p.life = r.float(6, 11); p.age = anywhere ? r.float(0, p.life) : 0;
         break;
-      case 'ember': {   // sparks rising from the campfire, swaying, cooling
-        p.x0 = this.fireX + r.float(-18, 18); p.x = p.x0; p.y = this.fireY - r.float(0, 20); p.vy = -r.float(50, 110); p.sway = r.float(8, 22); p.sw = r.float(2, 4);
-        p.life = r.float(1.1, 2.3); p.age = anywhere ? r.float(0, p.life) : 0; p.color = r.pick(EMBER);
-        if (anywhere) p.y = this.fireY + p.vy * p.age;
+      case 'glint':   // sun sparkles twinkling on the snowy shore — party: stars anywhere in the air
+        p.life = r.float(0.9, 1.8); p.age = anywhere ? r.float(0, p.life) : 0; p.rotV = r.float(-1, 1); p.fade = 1;
+        if (em.onShore) { p.x = r.float(0.02, 0.98) * W; p.y = r.float(Sh.y0, Sh.y1); p.rotV = 0; }
+        else p.y = r.float(0.05, 0.6) * this.height;
         break;
-      }
-      case 'firefly':   // night: slow wandering glow dots over the meadow and the forest edge, blinking
-        p.x0 = r.float(0.03, 0.97) * W; p.y0 = r.float(0.55, 0.95) * G; p.x = p.x0; p.y = p.y0; p.wx = r.float(20, 50); p.wy = r.float(10, 30);
-        p.fx = r.float(0.08, 0.2); p.fy = r.float(0.1, 0.25); p.life = r.float(10, 20); p.age = anywhere ? r.float(0, p.life) : 0; p.blink = r.float(0.6, 1.4);
+      case 'twinkle':   // rainbow: soft sparkles hanging in the fresh air, drifting slowly, twinkling
+        p.x0 = r.float(0.02, 0.98) * W; p.y0 = r.float(0.08, 0.75) * G; p.x = p.x0; p.y = p.y0;
+        p.life = r.float(2.2, 4); p.age = anywhere ? r.float(0, p.life) : 0; p.rotV = r.float(-0.8, 0.8);
         break;
-      case 'butterfly':   // noon: a few pale butterflies flutter over the meadow
-        p.x0 = r.float(0.1, 0.9) * W; p.y0 = r.float(0.62, 0.9) * G; p.x = p.x0; p.y = p.y0; p.vx = r.float(18, 34) * (r.chance(0.5) ? 1 : -1);
-        p.life = r.float(12, 22); p.age = anywhere ? r.float(0, p.life) : 0; p.flapW = r.float(9, 13);
+      case 'drift':   // wind-blown snow puffs: fast and horizontal, a little bob; enter at the upwind (left) edge
+        p.y0 = anywhere ? r.float(0.1, 0.92) * G : r.float(0.15, 0.9) * G; p.y = p.y0;
+        p.x = anywhere ? r.float(0, W) : -r.float(20, 60); p.depth = r.float(0.7, 1.3); p.spin = r.float(-2, 2);
         break;
-      case 'leaf': {   // noon breeze: pine needle tufts / small leaves flutter across, falling slowly
-        var dir = 1;
-        p.x = anywhere ? r.float(-0.05, 1.05) * W : -20; p.y = anywhere ? r.float(0.05, 0.9) * G : r.float(0.05, 0.5) * G;
-        p.vx = dir * r.float(40, 80); p.vy = r.float(10, 24); p.sway = r.float(14, 28); p.sw = r.float(1, 1.8); p.spin = r.float(-2.4, 2.4); p.rot = r.float(0, TAU);
+      case 'flake':   // snowflakes: a slow terminal-speed fall with a flutter, carried by the wind
+        p.y = anywhere ? r.float(0, 0.95) * G : -r.float(10, 40); p.x = anywhere ? r.float(0, W) : r.float(-0.1, 1) * W;
+        p.depth = r.float(0.7, 1.3); p.fall = (em.slow ? r.float(16, 28) : r.float(28, 46)) * p.depth; p.sway = r.float(8, 18); p.sw = r.float(1, 2);
+        p.spin = r.float(-1.2, 1.2); p.rot = r.float(0, TAU);
         break;
-      }
-      case 'glint':   // party stars
-        p.life = r.float(0.9, 1.8); p.age = anywhere ? r.float(0, p.life) : 0; p.y = r.float(0.05, 0.6) * this.height; p.rotV = r.float(-1, 1); p.fade = 1;
+      case 'drop':   // fast slanted streaks; each lands on the shore line / the sea (p.ly) and leaves a splash ring
+        p.x = r.float(-0.15, 1.05) * W; p.y = anywhere ? r.float(-0.1, 0.95) * G : -r.float(10, 120); p.depth = r.float(0.75, 1.25);
+        p.vy = r.float(900, 1200) * p.depth; p.ly = this._landY();
+        if (anywhere) p.y = Math.min(p.y, p.ly - 1);
         break;
       case 'fall':   // party confetti drifting down
         p.y = anywhere ? r.float(-0.05, 0.95) * this.height : -r.float(10, 40); p.vx = r.float(-20, 20); p.vy = r.float(50, 90); p.sway = r.float(20, 40); p.sw = r.float(1, 2.2);
         p.rotV = r.float(-4, 4); p.color = r.pick(CONFETTI); p.tumbleW = r.float(5, 11);
         break;
     }
-    void sb;
     if (anywhere) p.fade = 1;
     p.s0 = p.size; p.r = p.size / 2;
     this.particles.push(p);
@@ -249,17 +288,27 @@
   };
   P._dropOldest = function () { for (var i = 0; i < this.particles.length; i++) if (this.particles[i].group >= 0) { this.particles.splice(i, 1); return; } this.particles.shift(); };
   function tintOf(c) { return c && c.charAt(0) !== '#' && IB.PALETTE && IB.PALETTE[c] ? IB.PALETTE[c].base : c || null; }
+  /** A splash ring (grows, fades); ambient rings are capped at SPLASH_MAX. */
+  P._ring = function (x, y, size, life, layer) {
+    return { type: 'splash', sprite: 'splash', kind: 'ring', x: x, y: y, size: size, s0: size, grow: size * 1.6, rot: 0, ar: 1, alpha: 0.85, a0: 0.85, layer: layer || 'back',
+      group: -1, emitter: -1, fade: 1, dying: false, age: 0, life: life, vx: 0, vy: 0, color: null, r: size / 2 };
+  };
 
   P.addDust = function (x, y, n) { this.burst(x, y, { kind: 'dust', n: n || 5 }); };
 
   /** One-shot effect particles in SCREEN px (count toward the cap; the oldest ambient ones make room). */
   P.burst = function (x, y, o) {
     o = o || {};
-    var kind = o.kind || 'sparkle', n = o.n || 12, r = this.rng, a, sp;
+    var kind = o.kind || 'sparkle', n = o.n || (kind === 'splash' ? 8 : 12), r = this.rng, a, sp;
+    if (kind === 'splash') {   // a ring on the water + droplets thrown up in arcs
+      if (this.particles.length >= HARD_CAP) this._dropOldest();
+      this.particles.push(this._ring(x, y, 22, 0.5, 'front'));
+      n = Math.max(1, n - 1);
+    }
     for (var i = 0; i < n; i++) {
       if (this.particles.length >= HARD_CAP) this._dropOldest();
       var p = { type: 'sparkle', sprite: 'sparkle', x: x, y: y, size: 14, rot: r.float(0, TAU), ar: 1, alpha: 1, layer: 'front', kind: 'spark',
-        group: -1, emitter: -1, a0: 1, fade: 1, dying: false, age: 0, vx: 0, vy: 0, color: tintOf(o.color) || null, rotV: 0, g: 0, life: 1, glow: 0 };
+        group: -1, emitter: -1, a0: 1, fade: 1, dying: false, age: 0, vx: 0, vy: 0, color: tintOf(o.color) || null, rotV: 0, g: 0, life: 1 };
       switch (kind) {
         case 'confetti':
           p.sprite = r.chance(0.5) ? 'confetti_a' : 'confetti_b'; p.size = r.float(12, 18); p.kind = 'confetti';
@@ -267,7 +316,13 @@
           a = r.float(-Math.PI * 0.95, -Math.PI * 0.05); sp = r.float(260, 560);
           p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.rotV = r.float(-8, 8); p.tumbleW = r.float(6, 14); p.life = r.float(1.8, 2.6);
           break;
-        case 'dust':   // a soft puff: expands, rises a little, fades
+        case 'splash':   // water droplets (small `drop` streaks pointing along their flight)
+          p.sprite = 'drop'; p.kind = 'drip'; p.size = r.float(9, 14); p.color = null;
+          a = r.float(-Math.PI * 0.85, -Math.PI * 0.15); sp = r.float(140, 300);
+          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.g = 1300; p.life = r.float(0.45, 0.7); p.ly = y + 4;
+          p.rot = -Math.atan2(p.vx, p.vy);
+          break;
+        case 'dust':   // a soft snow puff: expands, rises a little, drifts with the wind, fades
           p.sprite = 'dust'; p.kind = 'dust'; p.size = r.float(16, 30); p.color = o.color ? tintOf(o.color) : r.pick(DUST);
           a = r.float(-Math.PI, 0); sp = r.float(30, 110);
           p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp * 0.6; p.life = r.float(0.5, 0.9); p.rotV = r.float(-1, 1);
@@ -275,19 +330,14 @@
         case 'notes':   // little music notes float up from a ringing drum, swaying (tinted by the drum's colour)
           p.sprite = 'note'; p.kind = 'note'; p.size = r.float(16, 24); p.rot = r.float(-0.3, 0.3);
           a = r.float(-Math.PI * 0.8, -Math.PI * 0.2); sp = r.float(60, 140); p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
-          p.life = r.float(0.9, 1.5); p.sway = r.float(10, 24); p.x0 = x; if (!o.color) p.color = '#FFE08A';
-          break;
-        case 'embers':   // a puff of sparks from the fire
-          p.sprite = 'ember'; p.kind = 'emberB'; p.size = r.float(5, 10); p.color = r.pick(EMBER);
-          a = r.float(-Math.PI * 0.75, -Math.PI * 0.25); sp = r.float(90, 220); p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
-          p.life = r.float(0.8, 1.6); p.layer = 'back';
+          p.life = r.float(0.9, 1.5); p.sway = r.float(10, 24); if (!o.color) p.color = '#FFE08A';
           break;
         case 'dots':
           p.sprite = 'dot'; p.kind = 'dot'; p.size = r.float(8, 16);
           a = r.float(-Math.PI * 0.95, -Math.PI * 0.05); sp = r.float(120, 320);
           p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.life = r.float(0.45, 0.8); p.g = 700; p.rot = 0;
           break;
-        default:   // 'sparkle' | 'stars'
+        default:   // 'sparkle' | 'stars' (any other kind → sparkle)
           p.sprite = kind === 'stars' ? 'star' : 'sparkle'; p.size = r.float(12, 22); p.life = r.float(0.6, 1.1);
           a = r.float(0, TAU); sp = r.float(80, 240); p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp - (kind === 'stars' ? 100 : 0);
           p.rotV = r.float(-3, 3); p.g = kind === 'stars' ? 300 : 0;
@@ -304,13 +354,15 @@
     while (this._acc >= this.stepH - 1e-12) { this._acc -= this.stepH; this._step(this.stepH); }
   };
   P._step = function (h) {
-    this.time += h;
+    this.time += h; this.moodTime += h;
     var k, ft = this.fadeTime;
     for (k = 0; k < 4; k++) this.ramp[k] = clamp(this.ramp[k] + (k === this.mood ? h : -h) / ft, 0, 1);
     if (this._fadeU < 1) this._fadeU = Math.min(1, this._fadeU + h / ft);
     if (this.party !== this._partyT) this.party = this._partyT > this.party ? Math.min(this._partyT, this.party + h / FADE_TIME) : Math.max(this._partyT, this.party - h / FADE_TIME);
+    this._stepGust(h);
+    this._stepLevels(h);
     this._ambient();
-    this._stepSky(h);
+    this._stepClouds(h);
     this._lastTargets = this._targets();
     this._populate(false);
     var ps = this.particles;
@@ -318,58 +370,18 @@
   };
   P._kill = function (p) { var i = this.particles.indexOf(p); if (i >= 0) this.particles.splice(i, 1); };
   P._respawn = function (p) { this._kill(p); if (this._live(p)) this._spawn(p.group, p.emitter, false); };
+  P._rings = function () { var n = 0; for (var i = 0; i < this.particles.length; i++) if (this.particles[i].kind === 'ring' && this.particles[i].layer === 'back') n++; return n; };
   P._stepP = function (p, h) {
-    var W = this.width, H = this.height, G = this.groundY, u;
+    var W = this.width, H = this.height, G = this.groundY, a = this.ambient, wind = a.wind || 0, u;
     p.age += h;
     if (p.dying) p.fade -= h / 0.8; else if (p.fade < 1) p.fade = Math.min(1, p.fade + h / 0.8);
     if (p.dying && p.fade <= 0) { this._kill(p); return; }
     switch (p.kind) {
-      case 'mist': {
-        u = p.age / p.life;
-        if (u >= 1) { this._respawn(p); return; }
-        p.x += p.vx * h; p.y = p.y0 + 4 * Math.sin(p.ph + p.age * 0.3);
-        if (p.x < -p.size) p.x = W + p.size * 0.5; else if (p.x > W + p.size) p.x = -p.size * 0.5;
-        p.alpha = p.a0 * p.fade * Math.sin(Math.PI * u);
-        break;
-      }
       case 'mote': {
         u = p.age / p.life;
         if (u >= 1 || p.y < -20) { this._respawn(p); return; }
-        p.x += p.sway * Math.cos(p.ph + p.age * p.sw) * h; p.y += p.vy * h;
+        p.x += (p.sway * Math.cos(p.ph + p.age * p.sw) + 40 * wind) * h; p.y += p.vy * h;
         p.alpha = p.a0 * p.fade * Math.sin(Math.PI * u);
-        break;
-      }
-      case 'ember': {   // rises, slows a little, sways, shrinks + cools
-        u = p.age / p.life;
-        if (u >= 1) { this._respawn(p); return; }
-        p.vy *= Math.pow(0.7, h);
-        p.y += p.vy * h; p.x = p.x0 + p.sway * Math.sin(p.ph + p.age * p.sw) * u;
-        p.size = p.s0 * (1 - 0.6 * u); p.alpha = p.a0 * p.fade * (1 - u) * (0.75 + 0.25 * Math.sin(p.age * 25 + p.ph)); p.glow = 1 - u;
-        break;
-      }
-      case 'firefly': {
-        u = p.age / p.life;
-        if (u >= 1) { this._respawn(p); return; }
-        p.x = p.x0 + p.wx * Math.sin(p.ph + TAU * p.fx * p.age); p.y = p.y0 + p.wy * Math.sin(p.ph * 1.7 + TAU * p.fy * p.age);
-        var bl = Math.max(0, Math.sin(p.ph + TAU * p.age / (p.blink * 2)));
-        p.glow = bl; p.alpha = p.a0 * p.fade * Math.min(1, Math.sin(Math.PI * u) * 3) * (0.25 + 0.75 * bl);
-        break;
-      }
-      case 'butterfly': {   // a wobbly flight path; flips to face its direction; the wing flap is p.flap 0..1
-        u = p.age / p.life;
-        if (u >= 1) { this._respawn(p); return; }
-        p.x += (p.vx + 30 * Math.sin(p.age * 1.3 + p.ph)) * h; p.y = p.y0 + 26 * Math.sin(p.age * 1.7 + p.ph) + 10 * Math.sin(p.age * 4.1);
-        if (p.x < -30) { p.x = -30; p.vx = Math.abs(p.vx); } else if (p.x > W + 30) { p.x = W + 30; p.vx = -Math.abs(p.vx); }
-        p.flipX = p.vx < 0 ? -1 : 1; p.flap = 0.5 + 0.5 * Math.sin(p.age * p.flapW); p.rot = 0.15 * Math.sin(p.age * 2);
-        p.alpha = p.a0 * p.fade * Math.min(1, Math.sin(Math.PI * u) * 4);
-        break;
-      }
-      case 'leaf': {
-        var c = Math.cos(p.ph + p.age * p.sw);
-        p.x += (p.vx + p.sway * c) * h; p.y += p.vy * (0.6 + 0.6 * Math.abs(Math.sin(p.ph + p.age * p.sw))) * h;
-        p.rot += p.spin * h;
-        p.alpha = p.a0 * p.fade * clamp((G + 10 - p.y) / 50, 0, 1);
-        if (p.x > W + 40 || p.y > G + 10) { this._respawn(p); return; }
         break;
       }
       case 'glint':
@@ -377,28 +389,78 @@
         if (u >= 1) { this._respawn(p); return; }
         p.rot += (p.rotV || 0) * h; p.size = p.s0 * (0.5 + 0.7 * Math.sin(Math.PI * u)); p.alpha = p.a0 * p.fade * Math.sin(Math.PI * u);
         break;
-      case 'fall': {
-        p.x += (p.vx + p.sway * Math.cos(p.ph + p.age * p.sw)) * h; p.y += p.vy * h; p.rot += p.rotV * h; p.flipX = Math.cos(p.age * p.tumbleW);
+      case 'twinkle':
+        u = p.age / p.life;
+        if (u >= 1) { this._respawn(p); return; }
+        p.x = p.x0 + 14 * Math.sin(p.ph + p.age * 0.7) + 10 * wind * p.age; p.y = p.y0 + 8 * Math.sin(p.ph * 1.3 + p.age * 0.9);
+        p.rot += p.rotV * h;
+        p.size = p.s0 * (0.6 + 0.5 * Math.abs(Math.sin(p.ph + p.age * 2.4)));
+        p.alpha = p.a0 * p.fade * Math.sin(Math.PI * u);
+        break;
+      case 'drift': {   // ≈ 80 + 300 px/s × wind (a breezy day: ≈ 350 px/s), a gust lifts it, gentle bob, spins
+        p.vx = (80 + 300 * wind) * p.depth;
+        p.y0 += (-30 * this.gust + 6) * h;
+        p.x += p.vx * h; p.y = p.y0 + 12 * Math.sin(p.ph + p.age * 2.1) * p.depth;
+        p.rot += p.spin * h;
+        p.alpha = p.a0 * p.fade * clamp((p.x + 40) / 80, 0, 1);
+        if (p.x > W + 40 || p.y > G + 10 || p.y < -40) { this._respawn(p); return; }
+        break;
+      }
+      case 'flake': {   // terminal-speed fall + flutter + wind drift (≈ 120 px/s at wind 1); a gust lifts it a little
+        var c = Math.cos(p.ph + p.age * p.sw);
+        p.vx = wind * 120 * p.depth + p.sway * c; p.vy = p.fall - 25 * this.gust;
+        p.x += p.vx * h; p.y += p.vy * h; p.rot += p.spin * h;
+        p.alpha = p.a0 * p.fade * clamp((G + 6 - p.y) / 40, 0, 1);
+        if (p.y > G + 6 || p.x > W + 30 || p.x < -60) { this._respawn(p); return; }
+        break;
+      }
+      case 'drop': {   // straight fast streaks slanted by the wind; a splash ring where each lands
+        p.vx = (wind * 320 + 30) * p.depth;
+        p.x += p.vx * h; p.y += p.vy * h;
+        p.rot = -Math.atan2(p.vx, p.vy);
+        p.alpha = p.a0 * p.fade * this.rain;
+        if (p.y >= p.ly) {
+          if (this._rings() < SPLASH_MAX && this.particles.length < HARD_CAP && !p.dying && this.rain > 0.2) this.particles.push(this._ring(p.x, p.ly, 8, this.rng.float(0.25, 0.38)));
+          if (p.dying) { this._kill(p); return; }
+          p.y = -this.rng.float(10, 80); p.x = this.rng.float(-0.15, 1.05) * W; p.ly = this._landY();
+        }
+        break;
+      }
+      case 'ring':
+        u = p.age / p.life;
+        if (u >= 1) { this._kill(p); return; }
+        p.size = p.s0 + p.grow * u; p.alpha = p.a0 * (1 - u);
+        break;
+      case 'fall': {   // party confetti drifting down
+        p.x += (p.vx + p.sway * Math.cos(p.ph + p.age * p.sw) + wind * 40) * h; p.y += p.vy * h; p.rot += p.rotV * h; p.flipX = Math.cos(p.age * p.tumbleW) < 0;
         p.alpha = p.a0 * p.fade;
         if (p.y > H + 30) { this._respawn(p); return; }
         break;
       }
-      case 'confetti': {   // air drag: a quick slow-down, then a gentle tumbling fall
+      case 'confetti': {   // air drag: a quick slow-down, then a gentle tumbling fall (the breeze carries it)
         u = p.age / p.life;
         if (u >= 1 || p.y > H + 30) { this._kill(p); return; }
         var drag = Math.pow(0.15, h);
         p.vx *= drag; p.vy = p.vy * drag + 520 * h;
-        p.vx += Math.sin(p.age * 5 + p.rotV) * 40 * h;
+        p.vx += Math.sin(p.age * 5 + p.rotV) * 40 * h + wind * 60 * h;
         p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rotV * h;
-        p.flipX = Math.cos(p.age * p.tumbleW);
+        p.flipX = Math.cos(p.age * p.tumbleW) < 0;
         p.alpha = u > 0.75 ? (1 - u) / 0.25 : 1;
+        break;
+      }
+      case 'drip': {   // a water droplet thrown up: gravity, gone when it falls back down; points along its flight
+        u = p.age / p.life;
+        if (u >= 1 || (p.vy > 0 && p.y > p.ly)) { this._kill(p); return; }
+        p.vy += p.g * h; p.x += p.vx * h; p.y += p.vy * h;
+        p.rot = -Math.atan2(p.vx, p.vy);
+        p.alpha = 1 - 0.4 * u;
         break;
       }
       case 'dust':
         u = p.age / p.life;
         if (u >= 1) { this._kill(p); return; }
         p.vx *= Math.pow(0.1, h); p.vy = p.vy * Math.pow(0.1, h) - 20 * h;
-        p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rotV * h;
+        p.x += (p.vx + wind * 60) * h; p.y += p.vy * h; p.rot += p.rotV * h;
         p.size = p.s0 * (0.7 + 0.8 * u); p.alpha = 0.75 * (1 - u) * Math.min(1, u * 8);
         break;
       case 'note':   // drag-limited rise with a sway
@@ -407,13 +469,6 @@
         p.vx *= Math.pow(0.2, h); p.vy = p.vy * Math.pow(0.4, h) - 30 * h;
         p.x += (p.vx + p.sway * Math.cos(p.age * 5)) * h; p.y += p.vy * h; p.rot = 0.3 * Math.sin(p.age * 4);
         p.alpha = u > 0.6 ? (1 - u) / 0.4 : Math.min(1, u * 10);
-        break;
-      case 'emberB':
-        u = p.age / p.life;
-        if (u >= 1) { this._kill(p); return; }
-        p.vx *= Math.pow(0.3, h); p.vy = p.vy * Math.pow(0.5, h) - 20 * h;
-        p.x += p.vx * h; p.y += p.vy * h;
-        p.size = p.s0 * (1 - 0.6 * u); p.alpha = (1 - u); p.glow = 1 - u;
         break;
       case 'dot':
         u = p.age / p.life;

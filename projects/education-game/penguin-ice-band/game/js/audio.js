@@ -1,4 +1,4 @@
-/* IB.Audio (Lumi's Cloud Drums) — every sound is synthesized with WebAudio (no files to license or download).
+/* IB.Audio (Lumi's Ice Band) — every sound is synthesized with WebAudio (no files to license or download).
  * The drums: a membrane boom (sine with a fast pitch drop + noise slap) with a quiet partial in its own pentatonic note
  * (IB.NOTES C5…D6) so the song has a tune; the big drum deeper; shape / dots / glyph drums brighter; animal drums add a
  * tiny synthesized voice (moo, quack, meow…). A brush is softer, a wrong strike a muffled "bumpf". Cushion poofs, the
@@ -22,7 +22,7 @@
     { root: 60, tempo: 74, prog: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], lead: 'bell' }      // night: soft lullaby bells
   ];
   // ambience per mood: [noise lowpass Hz, bed gain, LFO depth] — lake hush, a noon breeze, evening air, the fire's rumble
-  const AMB = [[480, 0.012, 0.008], [700, 0.03, 0.022], [520, 0.016, 0.01], [300, 0.02, 0.01]];
+  const AMB = [[520, 0.014, 0.008], [900, 0.04, 0.03], [2400, 0.03, 0.008], [500, 0.012, 0.008]];   // sunny sea hush, breezy wind, rain hiss, rainbow calm
   const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const SCALE_C = [0, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
 
@@ -110,21 +110,24 @@
     tick(dt) {
       if (!this.ctx || !this._playing || this.muted || !this.sfxOn) return;
       this._bubT -= dt || 0; this._crT = (this._crT || 0) - (dt || 0);
-      if (this.mood >= 2 && this._crT <= 0) {   // crickets: a quick trill of 3–5 tiny high pulses
-        this._crT = (this.mood === 3 ? 1.6 : 2.6) + Math.random() * 2.4;
-        const f = 4300 + Math.random() * 500, n = 3 + (Math.random() * 3 | 0);
-        for (let i = 0; i < n; i++) this.tone(f, 0.025, { type: 'sine', vol: 0.022, at: i * 0.05, attack: 0.003, dest: this.amb });
+      if (this.mood === 2 && this._crT <= 0) {   // rain: drips plinking on the ice now and then
+        this._crT = 0.35 + Math.random() * 0.9;
+        const f = 1500 + Math.random() * 1500;
+        this.tone(f, 0.05, { type: 'sine', vol: 0.03, slideTo: f * 1.5, attack: 0.002, dest: this.amb });
       }
       if (this._bubT > 0) return;
-      if (this.mood >= 2) {            // sunset / night: a faraway star twinkle now and then
+      if (this.mood === 1) {           // breezy: a soft gust swelling through
+        this._bubT = 3 + Math.random() * 3;
+        this.noise(1.6, { vol: 0.035, type: 'bandpass', f0: 500, f1: 1100, q: 0.8, attack: 0.6, dest: this.amb });
+      } else if (this.mood === 3) {    // rainbow: a faraway sparkle now and then
         this._bubT = 3 + Math.random() * 4;
         const f = NOTE(96 + [0, 4, 7, 12][(Math.random() * 4) | 0]);
         this.tone(f, 0.4, { type: 'sine', vol: 0.02, attack: 0.01, dest: this.amb });
-      } else {                        // a little bird: two or three quick chirps (morning: more often)
-        this._bubT = (this.mood === 0 ? 2.2 : 3.4) + Math.random() * 4.5;
-        const f = 2400 + Math.random() * 1200, n = 2 + (Math.random() * 2 | 0);
-        for (let i = 0; i < n; i++) this.tone(f * (1 + i * 0.06), 0.07, { type: 'sine', vol: 0.04, at: i * 0.11, slideTo: f * 1.35, attack: 0.004, dest: this.amb });
-      }
+      } else if (this.mood === 0) {    // sunny: a far seabird call (two soft gliding cries)
+        this._bubT = 4 + Math.random() * 5;
+        const f = 1300 + Math.random() * 400;
+        for (let i = 0; i < 2; i++) this.tone(f, 0.18, { type: 'triangle', vol: 0.025, at: i * 0.26, slideTo: f * 0.75, attack: 0.02, dest: this.amb });
+      } else this._bubT = 2;
     },
     /* the song cascade: the music bed steps back so the child's tune rings out */
     setSong(on) { if (this._song !== !!on) { this._song = !!on; this.apply(); } },
@@ -146,14 +149,20 @@
     voice(animal, { at = 0, vol = 0.2, dest = null } = {}) {
       const r = 1 + (Math.random() - 0.5) * 0.06;
       switch (animal) {
-        case 'cow': this.tone(150 * r, 0.6, { type: 'sawtooth', vol: vol * 0.55, at, slideTo: 115 * r, attack: 0.08, dest }); this.tone(300 * r, 0.5, { type: 'sine', vol: vol * 0.3, at, slideTo: 230 * r, attack: 0.08, dest }); break;
-        case 'duck': for (let i = 0; i < 2; i++) { this.tone(520 * r, 0.12, { type: 'square', vol: vol * 0.3, at: at + i * 0.16, slideTo: 380 * r, attack: 0.005, dest }); this.noise(0.1, { vol: vol * 0.2, type: 'bandpass', f0: 1400, q: 3, at: at + i * 0.16, dest }); } break;
-        case 'cat': this.tone(620 * r, 0.22, { type: 'triangle', vol: vol * 0.6, at, slideTo: 900 * r, attack: 0.03, dest }); this.tone(900 * r, 0.3, { type: 'triangle', vol: vol * 0.5, at: at + 0.2, slideTo: 520 * r, attack: 0.01, dest }); break;
-        case 'pig': for (let i = 0; i < 2; i++) this.tone(190 * r, 0.12, { type: 'square', vol: vol * 0.3, at: at + i * 0.17, slideTo: 140 * r, attack: 0.01, dest }); break;
-        case 'frog': for (let i = 0; i < 2; i++) this.tone(260 * r, 0.09, { type: 'square', vol: vol * 0.28, at: at + i * 0.13, slideTo: 330 * r, attack: 0.005, dest }); break;
-        case 'sheep': { const c = this.ctx; if (!c) break; for (let i = 0; i < 6; i++) this.tone((420 + (i % 2) * 40) * r, 0.1, { type: 'sawtooth', vol: vol * 0.22, at: at + i * 0.07, attack: 0.01, dest }); break; }
-        case 'hen': for (let i = 0; i < 3; i++) this.tone((700 + i * 90) * r, 0.07, { type: 'triangle', vol: vol * 0.5, at: at + i * 0.1, slideTo: 500 * r, attack: 0.004, dest }); break;
-        case 'mouse': for (let i = 0; i < 2; i++) this.tone(2300 * r, 0.06, { type: 'sine', vol: vol * 0.45, at: at + i * 0.09, slideTo: 2900 * r, attack: 0.004, dest }); break;
+        case 'seal':     // arf arf: two short bright barks
+          for (let i = 0; i < 2; i++) { this.tone(560 * r, 0.13, { type: 'sawtooth', vol: vol * 0.3, at: at + i * 0.2, slideTo: 420 * r, attack: 0.006, dest }); this.noise(0.08, { vol: vol * 0.16, type: 'bandpass', f0: 1100, q: 2, at: at + i * 0.2, dest }); } break;
+        case 'walrus':   // hoonk: one deep nasal honk
+          this.tone(130 * r, 0.5, { type: 'sawtooth', vol: vol * 0.5, at, slideTo: 100 * r, attack: 0.04, dest }); this.tone(260 * r, 0.45, { type: 'square', vol: vol * 0.14, at, slideTo: 200 * r, attack: 0.04, dest }); break;
+        case 'owl':      // hoo hoo: two soft round hoots
+          for (let i = 0; i < 2; i++) this.tone(400 * r, 0.32, { type: 'sine', vol: vol * 0.7, at: at + i * 0.4, slideTo: 360 * r, attack: 0.05, dest }); break;
+        case 'wolf':     // awoo: a gliding howl (gentle)
+          this.tone(330 * r, 0.9, { type: 'triangle', vol: vol * 0.55, at, slideTo: 560 * r, attack: 0.12, dest }); this.tone(660 * r, 0.6, { type: 'sine', vol: vol * 0.12, at: at + 0.2, slideTo: 520 * r, attack: 0.1, dest }); break;
+        case 'bear':     // grr: a friendly low rumble
+          this.tone(90 * r, 0.5, { type: 'sawtooth', vol: vol * 0.4, at, slideTo: 80 * r, attack: 0.05, dest }); this.noise(0.45, { vol: vol * 0.22, type: 'lowpass', f0: 320, q: 1.2, at, attack: 0.05, dest }); break;
+        case 'fox':      // yip yip: two high yips
+          for (let i = 0; i < 2; i++) this.tone(900 * r, 0.09, { type: 'triangle', vol: vol * 0.5, at: at + i * 0.15, slideTo: 1300 * r, attack: 0.004, dest }); break;
+        case 'pup':      // the baby seal surprise: a tiny squeaky "arf"
+          this.tone(900 * r, 0.14, { type: 'triangle', vol: vol * 0.5, at, slideTo: 700 * r, attack: 0.006, dest }); break;
         default: break;
       }
     },
@@ -227,7 +236,7 @@
     play(name, opt = {}) {
       if (!this.ctx || this.muted || !this.sfxOn) return;
       const now = this.ctx.currentTime;
-      const gap = { poof: 0.06, crash: 0.25, baa: 0.6, boing: 0.3, clink: 0.05, pop: 0.05, beam: 0.25, jingle: 0.08, lantern: 0.06, noteFly: 0.12, strum: 0.3, sniff: 0.5, tweet: 0.4, twinkle: 0.15, bonk: 0.12 }[name];
+      const gap = { splash: 0.08, poof: 0.06, crash: 0.25, baa: 0.6, boing: 0.3, clink: 0.05, pop: 0.05, beam: 0.25, jingle: 0.08, lantern: 0.06, noteFly: 0.12, strum: 0.3, sniff: 0.5, tweet: 0.4, twinkle: 0.15, bonk: 0.12 }[name];
       if (gap && now - (this._lastPlay[name] || 0) < gap) return;   // staggered, never a buzz
       this._lastPlay[name] = now;
       const r = 1 + (Math.random() - 0.5) * 0.08;
@@ -246,7 +255,10 @@
           this.noise(opt.soft ? 0.3 : 0.6, { vol: opt.soft ? 0.05 : 0.11, type: 'bandpass', f0: 3200, f1: 7000, q: 0.7, attack: 0.002 });
           [1, 1.48, 2.13, 2.87].forEach((k, i) => this.tone(980 * k * r, opt.soft ? 0.4 : 1.0, { type: 'sine', vol: (opt.soft ? 0.015 : 0.03) / (i + 1), attack: 0.002 }));
           break;
-        case 'baa': this.voice('sheep', { vol: 0.16 }); break;
+        case 'baa': this.voice('pup', { vol: 0.18 }); break;   // the baby seal's squeak (key kept)
+        case 'splash':   // a floe dips into the sea: a soft watery slosh + a tiny drip
+          this.noise(0.22, { vol: Math.min(0.16, 0.06 + 0.02 * (opt.v || 1)), type: 'bandpass', f0: 900, f1: 380, q: 0.9, attack: 0.01 });
+          this.tone(700 * r, 0.08, { type: 'sine', vol: 0.05, at: 0.08, slideTo: 1400 * r, attack: 0.002 }); break;
         case 'boing': this.tone(220 * r, 0.35, { type: 'sine', vol: 0.18, slideTo: 660 * r, attack: 0.005 }); this.tone(660 * r, 0.25, { type: 'sine', vol: 0.1, at: 0.3, slideTo: 330 * r }); break;
         case 'jingle': { const k = Math.min(opt.i || 1, 12); const f = NOTE(SCALE_C[k] + 79); this.bell(f, 0.5, { vol: 0.2 }); this.tone(f * 2, 0.2, { vol: 0.06, at: 0.02 }); break; }   // counting bell i
         case 'lantern':  // the note arrives: a warm "pop-glow"

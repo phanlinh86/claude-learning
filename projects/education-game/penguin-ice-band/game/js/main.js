@@ -1,4 +1,4 @@
-/* IB main (Lumi's Cloud Drums) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
+/* IB main (Lumi's Ice Band) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
  * world events (a drum is struck and rings, the right note flies up and lights a lantern, the bells are counted, the
  * song cascades, Lumi dances) into voice, sound, effects and UI, following the event → line table in docs/VOICE.md §1.1.
  * Touches reach the world only through IB.Input (HUD / bubble / menus never reach the canvas). */
@@ -91,8 +91,12 @@
     world.hudKeep = measureHud();                   // the real HUD (CSS px) may reach lower than the logical keep-out
     world.setViewport(view.W, view.H, view.ins);
     weather.resize(view.W, view.H, world.layout && world.layout.groundY);
-    const F = world.layout && world.layout.cymbal;
-    if (F && weather.fireAt) weather.fireAt(F.x, F.y - (F.h || 140));   // warm puffs rise from beside the cymbal
+    // rain splashes and sun glints sit exactly on the art: the shore band and the sea (renderer's env layout)
+    const E = render._envFor ? render._envFor(world.layout) : null;
+    if (E && E.sea) {
+      if (weather.setShore) weather.setShore(E.sea.shore + 4, E.sea.shore + 70);
+      if (weather.setSea) weather.setSea(E.sea.y0 + 8, E.sea.shore - 4);
+    }
     placeBubble();
     updateHudStarTarget();
   }
@@ -315,6 +319,10 @@
       case 'land':
         IB.Audio.play('poof', { v: e.v || 1 });
         if ((e.v || 1) > 3) render.burst('puff', e.x, e.y, { n: 5, color: '#FFFFFF' });
+        break;
+      case 'splash':
+        IB.Audio.play('splash', { v: e.v || 1 });
+        if (weather.burst) weather.burst(e.x, e.y, { kind: 'splash', n: 6 });
         break;
       case 'cymbal':
         IB.Audio.play('crash');
@@ -541,6 +549,7 @@
       while (left > 1e-6) {
         const st = Math.min(left, 1 / 30);
         if (bot && (mode === 'play' || mode === 'talk')) bot.step(st);
+        if (world.setWind) world.setWind((weather.ambient && weather.ambient.wind) || 0);
         world.update(st);
         handleEvents();
         left -= st;
@@ -553,7 +562,7 @@
     render.draw(world, weather, { boxes: domBoxes(), dt: dt * Math.min(speed, 4), lang: curLang(), title: mode === 'title' || mode === 'loading', speaking: sp, done: mode === 'done', debug: FLAGS.debug });
     // letterbox bars (screens beyond the 1600 clamp) take the sky / floor colours instead of a flat cream (visual P2-10)
     const am = weather.ambient || {};
-    const gb = { morning: '#E8D9E7', noon: '#DCD6EC', sunset: '#E8CFD9', night: '#363D72' }[am.env || am.mood] || '#DCD6EC';
+    const gb = { sunny: '#DCE8F2', breezy: '#DEE7EF', rain: '#B9C5D1', rainbow: '#E3ECF6' }[am.env || am.mood] || '#DCE8F2';
     const lb = (am.skyTop || '') + gb;
     if (lb !== lastLetterbox) { lastLetterbox = lb; const st = $('stage') && $('stage').parentElement; if (st && am.skyTop) document.body.style.background = `linear-gradient(${am.skyTop}, ${am.skyBottom || am.skyTop} 55%, ${gb} 70%)`; }
     adapt(raw);
