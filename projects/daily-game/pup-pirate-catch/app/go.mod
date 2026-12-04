@@ -1,4 +1,4 @@
-module shellysskycatch
+module rivetstreasurecatch
 
 go 1.22
 

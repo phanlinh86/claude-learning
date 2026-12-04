@@ -31,7 +31,7 @@
  *      vy += (g − k·vy)·h          (rising decelerates fast, falling approaches vT = g/k)
  *      vx += (wind.x·windK − kx·vx)·h
  *  Launch: vy0 is solved (bisection on the SAME discrete integrator) so the apex is at apexY; the time T
- *  to the rest rim height (384) and the unit sideways travel D follow, so vx0 = (target − muzzleX)/D lands
+ *  to the rest rim height (391) and the unit sideways travel D follow, so vx0 = (target − muzzleX)/D lands
  *  exactly on the target without wind. Everything is cached per kind per level (vertical motion does not
  *  depend on x). In flight, `mark` is re-predicted every 0.1 s by forward integration with the current
  *  wind; the predicted path is cached (it._path) and drives predict() / itemAt() for the bot cheaply.
@@ -56,7 +56,7 @@
     // --- scene geometry (DESIGN §2)
     groundY: 492,                  // px, the beach floor (items land)
     hoverY: 430,                   // px, Rivet body centre at rest
-    rimOff: 46,                    // px, rimY = snail.y − rimOff (384 at rest)
+    rimOff: 39,                    // px, rimY = snail.y − rimOff (391 at rest; the smaller basket sits lower on Rivet's back)
     xMin: 70, xMax: 890,           // px, Rivet x clamp (setPlayRange changes it)
     dropMin: 80, dropMax: 880,     // px, target x range (∩ play range ± dropInset)
     dropInset: 10,                 // px, targets stay this far inside the play range
@@ -112,7 +112,7 @@
     heartsMax: 3,
     invulnTime: 1.2,               // s after a bonk: coconuts caught now bounce off harmlessly
     healOnClear: 1,
-    healLaps: 1,
+    healLaps: 2,
     clearBonusPerHeart: 100,
 
     // --- items: radius, gravity g (px/s²) and drag k (1/s), both ways
@@ -145,7 +145,7 @@
     caughtTime: 0.25, caughtDrop: 12,
 
     // --- shots (index = zone)
-    dropGap: [2.2, 1.95, 1.85, 1.7],   // s between shots (lap 0); ±dropJitter
+    dropGap: [2.2, 1.95, 1.85, 1.9],   // s between shots (lap 0); ±dropJitter
     dropJitter: 0.15,
     lapGap: 0.08, gapMin: 0.8,     // −8 % per loop
     goldChance: 0.08,              // ≈ 1 in 12 coins (+ one guaranteed by mid-chest)
@@ -190,7 +190,7 @@
       catchHalfW: 44,
       puffChance: [0.05, 0.1, 0.09, 0.12], puffCap: 0.30,
       lapPuff: 0.06,
-      dropGap: [2.8, 2.5, 2.35, 2.2],
+      dropGap: [2.8, 2.5, 2.35, 2.5],
       windMax: [0, 0, 75, 0],
       multThresholds: [0, 5, 12],
       fairSpeed: 150

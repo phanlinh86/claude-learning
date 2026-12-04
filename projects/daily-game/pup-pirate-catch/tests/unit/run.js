@@ -75,7 +75,7 @@ test('world: initial state and every DESIGN §5.1 field / method (incl. ship, ma
   for (const k of ['x', 'y', 'vx', 'vy', 'hop', 'tilt', 'face', 'frame', 'invuln', 'squash', 'sway', 'rimX', 'rimY', 'flame', '_px', '_py']) assert.ok(k in w.snail, 'snail.' + k);
   for (const k of ['x', 'y', 'dir', 'vx', 'bob', 'roll', 'recoil', 'aim', 'muzzleX', 'muzzleY', '_px']) assert.ok(k in w.ship && isFinite(w.ship[k]), 'ship.' + k);
   deq([w.ship.y, w.ship.muzzleY, w.ship.muzzleX - w.ship.x], [318, 256, 46 * w.ship.dir]);
-  deq([w.snail.x, w.snail.y, w.snail.rimY, w.snail.hop, w.snail.face, w.snail.frame, w.jet.charge, w.jet.air], [480, 430, 384, 0, 1, 'idle', 1, false]);
+  deq([w.snail.x, w.snail.y, w.snail.rimY, w.snail.hop, w.snail.face, w.snail.frame, w.jet.charge, w.jet.air], [480, 430, 391, 0, 1, 'idle', 1, false]);
   deq(w.drainEvents().map(e => e.type), ['start', 'zone']);
   assert.strictEqual(w.cfg.step, 1 / 120);
   const e = new RT.World({ config: RT.DIFFICULTY.easy }), hd = new RT.World({ config: RT.DIFFICULTY.hard });
@@ -433,7 +433,7 @@ test('spring hop: impulse + gravity arc (apex ≈ 100 px, air ≈ 0.7 s), ×1.35
   w.setTarget(null); w.setMove(1);
   run(w, 1, H, () => {
     apex = Math.max(apex, w.snail.hop); vmax = Math.max(vmax, w.snail.vx); flame = Math.max(flame, w.snail.flame); frames.add(w.snail.frame);
-    near(w.snail.rimY, w.snail.y - 46, 1e-9);
+    near(w.snail.rimY, w.snail.y - 39, 1e-9);
     for (const e of w.drainEvents()) if (e.type === 'jetland') { landed = t; assert.ok(w.snail.squash > 0.6, 'landing squash'); }
     t += H;
   });
@@ -458,7 +458,7 @@ test('spring hop: the rim rises with Rivet, so a hop catches a falling coin earl
   w.action();
   let catchY = null;
   run(w, 1, H, () => { hold(w, 480); for (const e of w.drainEvents()) if (e.type === 'catch') catchY = e.y; });
-  assert.ok(catchY !== null && catchY < 384 - 40, 'caught high ' + catchY);
+  assert.ok(catchY !== null && catchY < 391 - 40, 'caught high ' + catchY);
   assert.strictEqual(st.state === 'caught' || !w.items.includes(st), true);
 });
 

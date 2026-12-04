@@ -121,6 +121,8 @@ Scripted.prototype.step = function (dt) {
   switch (this.kind) {
     case 'park': w.setMove(0); w.setTarget(480); break;                         // stand still in the middle
     case 'parkJet': w.setMove(0); w.setTarget(480); w.action(); break;          // + hop whenever charged
+    case 'ship': w.setMove(0); w.setTarget(w.ship.x); break;                   // follow the ship's hull
+    case 'shipJet': w.setMove(0); w.setTarget(w.ship.muzzleX); w.action(); break; // follow the muzzle + hop spam
     case 'jitter':                                                                 // finger wiggling ±90 px at ~3 Hz, drifting slowly across
       this.ph += dt;
       w.setMove(0); w.setTarget(480 + 300 * Math.sin(this.ph * 0.35) + 90 * Math.sin(this.ph * 19)); break;
@@ -138,8 +140,10 @@ function BotP(RT, w, skill, seed) { this.b = new RT.Bot(w, { skill, seed }); }
 BotP.prototype.step = function (dt) { this.b.step(dt); };
 BotP.prototype.why = function (id) { return this.b._seen[id] === false ? 'unseen' : null; };
 
-const ALL_MODELS = ['bot0.2', 'bot0.3', 'bot0.5', 'bot0.8', 'bot1.0', 'kid4', 'kid6', 'casual', 'spamJet', 'park', 'parkJet', 'jitter', 'mash'];
-const MEDALS = [['bronze', 300], ['silver', 1000], ['gold', 2200], ['platinum', 4000]];
+const ALL_MODELS = ['bot0.5', 'bot0.8', 'bot1.0', 'kid4', 'kid6', 'casual', 'spamJet', 'park', 'parkJet', 'ship', 'shipJet', 'jitter', 'mash'];
+let MEDALS = (() => { const src = fs.readFileSync(path.join(__dirname, '../../game/js/ui.js'), 'utf8');
+  const m = src.match(/MEDALS:\s*(\[\[.*?\]\])/); return JSON.parse(m[1].replace(/'/g, '"')); })();
+if (process.env.MEDALS) MEDALS = JSON.parse(process.env.MEDALS);
 
 /* ------------------------------------------------------------------ one game */
 function runGame(job) {
@@ -167,8 +171,14 @@ function runGame(job) {
     slide: [0, 0, 0, 0], slideN: [0, 0, 0, 0],   // |vx| px/s after release… measured as overshoot proxy: mean |vx| while target==null
     goldDrop: 0, goldCaught: 0, goldDrop0: 0, goldCaught0: 0,
     zapCause: {}, zapLap: [], deathLevel: null,
-    zaps: 0, jets: 0, jetCatches: 0, starsDropped: 0, puffsDropped: 0
+    zaps: 0, jets: 0, jetCatches: 0, starsDropped: 0, puffsDropped: 0,
+    // fairness: coconut X vs coin X (pairs: one coconut, one coin, both pending, crossing within dt)
+    ovPuffs: 0, ov07: 0, ov12: 0, ovSame: 0,     // coconuts; ones whose X is ≤ catch half-width+10 px of a coin X crossing ≤ 0.7 s / ≤ 1.2 s; ≤ 0.35 s & ≤ 30 px
+    ovPuffsL1: 0, ov07L1: 0,                      // the same, Sunny Cove loop 1 only
+    // wind slide (zone 2, coins only, Rivet on the sand or not)
+    ws: []                                        // per coin: [final |cross − tx| px, remaining s when the X first left the basket width, caught 0/1, lap]
   };
+  const wsRec = new Map();
   let levelStart = 0, nextMark = 60, counted = new Set();
   const recent = [];   // recent star catch/miss crossings {t, x} for 'crowded' classification
   while (w.state !== 'dead' && w.time < maxT) {
@@ -176,12 +186,49 @@ function runGame(job) {
     const z = w.zone;
     if (w.state === 'playing') r.zTime[z] += dt;
     if (w.time >= nextMark) { r.scoreAt[nextMark / 60] = w.score; nextMark += 60; }
+    if (z === 2 && w.state === 'playing') {
+      for (const it of w.items) {
+        if (it.kind === 'puff' || it.state !== 'fall') continue;
+        let rec = wsRec.get(it.id);
+        if (!rec) { rec = { it, tx: it.tx, rem: null, lap: w.lap }; wsRec.set(it.id, rec); }
+        if (rec.rem === null && Math.abs(it._markT - it.tx) > w.cfg.catchHalfW) rec.rem = it.tCross - w.time;
+        if (rec.m1 === undefined && it.tCross - w.time <= 1.0) rec.m1 = it._markT;
+        rec.last = it._markT;
+      }
+    }
+    for (const [id, rec] of wsRec) {
+      const st = rec.it.state;
+      if (st === 'fall') continue;
+      if (st === 'caught' || st === 'ground') r.ws.push([+Math.abs(rec.last - rec.tx).toFixed(1), rec.rem === null ? null : +rec.rem.toFixed(2), st === 'caught' ? 1 : 0, rec.lap, rec.m1 === undefined ? 0 : +Math.abs(rec.last - rec.m1).toFixed(1)]);
+      wsRec.delete(id);
+    }
     for (const e of w.drainEvents()) {
       if (e.type === 'zone') levelStart = w.time;
       else if (e.type === 'go') { if (r.firstGo === null) r.firstGo = w.time; }
       else if (e.type === 'peek') {
         const it = w.items.find(q => q.id === e.id);
         if (e.kind === 'gold') { r.goldDrop++; if (w.lap === 0) r.goldDrop0++; }
+        if (it) {
+          const Y = w.cfg.hoverY - w.cfg.rimOff, me = w.predict(it, Y), lim = w.cfg.catchHalfW + 10;
+          if (me) {
+            let b07 = false, b12 = false, same = false;
+            for (const o of w.items) {
+              if (o === it || (o.state !== 'peek' && o.state !== 'fall')) continue;
+              if ((o.kind === 'puff') === (it.kind === 'puff')) continue;
+              const p = w.predict(o, Y); if (!p) continue;
+              const dx = Math.abs(p.x - me.x), dT = Math.abs(p.t - me.t);
+              if (dx <= lim && dT <= 0.7) b07 = true;
+              if (dx <= lim && dT <= 1.2) b12 = true;
+              if (dx <= 30 && dT <= 0.35) same = true;
+            }
+            if (it.kind === 'puff' || b12) {   // count each conflicting pair once, attributed to the coconut side
+              if (it.kind === 'puff') { r.ovPuffs++; if (w.level === 0) r.ovPuffsL1++; }
+              if (b07) { r.ov07++; if (w.level === 0) r.ov07L1++; }
+              if (b12) r.ov12++;
+              if (same) r.ovSame++;
+            }
+          }
+        }
       } else if (e.type === 'catch') {
         if (r.firstCatch === null) r.firstCatch = w.time;
         r.zc[z]++; if (w.lap === 0) r.zc0[z]++;
@@ -258,6 +305,18 @@ function summarize(rs, cap) {
   s.medals = md;
   s.at = {}; for (const m of [3, 5, 10]) s.at[m] = q(rs.map(r => r.scoreAt[m] !== undefined ? r.scoreAt[m] : r.score), 0.5);
   s.comboMed = q(rs.map(r => r.bestCombo), 0.5);
+  const P = k => sum(rs.map(r => r[k]));
+  s.ov = { puffs: P('ovPuffs'), r07: P('ov07') / Math.max(1, P('ovPuffs')), r12: P('ov12') / Math.max(1, P('ovPuffs')), same: P('ovSame') / Math.max(1, P('ovPuffs')),
+           r07L1: P('ov07L1') / Math.max(1, P('ovPuffsL1')) };
+  const ws = [].concat(...rs.map(r => r.ws)), ws0 = ws.filter(a => a[3] === 0);
+  const wsum = a => { const slid = a.filter(x => x[1] !== null), calm = a.filter(x => x[1] === null);
+    return { n: a.length, dev50: q(a.map(x => x[0]), 0.5), dev90: q(a.map(x => x[0]), 0.9), devMax: q(a.map(x => x[0]), 1),
+      slidShare: slid.length / Math.max(1, a.length), rem50: q(slid.map(x => x[1]), 0.5), rem10: q(slid.map(x => x[1]), 0.1),
+      need50: q(slid.map(x => Math.max(0, x[0] - 36) / Math.max(0.05, x[1])), 0.5), need90: q(slid.map(x => Math.max(0, x[0] - 36) / Math.max(0.05, x[1])), 0.9),
+      catchSlid: mean(slid.map(x => x[2])), catchCalm: mean(calm.map(x => x[2])),
+      late50: q(a.map(x => x[4]), 0.5), late90: q(a.map(x => x[4]), 0.9), late99: q(a.map(x => x[4]), 0.99), lateMax: q(a.map(x => x[4]), 1),
+      lateBig: mean(a.map(x => x[4] > 36 ? 1 : 0)), catchLate: mean(a.filter(x => x[4] > 36).map(x => x[2])) }; };
+  s.ws = wsum(ws0); s.wsAll = wsum(ws);
   return s;
 }
 
@@ -272,13 +331,17 @@ function tables(S, models, diffs, title) {
   md += each((m, d, s) => `| ${m} | ${d} | ${s.catchZ0.map(v => f(v, 2)).join(' / ')} | ${s.catchZ.map(v => f(v, 2)).join(' / ')} | ${s.zapRateZ.map(v => f(v, 2)).join(' / ')} | ${s.driftZ.map(v => f(v)).join(' / ')} |\n`);
   md += '\n## Gold, jets, streak\n\n| Model | Diff | Gold / level | Gold share of stars | Gold caught (loop1 / all) | Jet/min (catch %) | Best streak med |\n|---|---|---|---|---|---|---|\n';
   md += each((m, d, s) => `| ${m} | ${d} | ${f(s.goldPerLevel, 2)} | ${pct(s.goldDropShare)} | ${pct(s.goldCatch0)} / ${pct(s.goldCatch)} | ${f(s.jetMin, 1)} (${pct(s.jetHit)}) | ${f(s.comboMed)} |\n`);
-  md += '\n## Zap causes (share of all zaps) and medals (current thresholds 300/1000/2200/4000)\n\n| Model | Diff | Zap/min | Causes | Medals none/bronze/silver/gold/plat | Score @3/@5/@10 min med |\n|---|---|---|---|---|---|\n';
+  md += '\n## Zap causes (share of all zaps) and medals (thresholds ' + MEDALS.map(m => m[1]).join('/') + ')\n\n| Model | Diff | Zap/min | Causes | Medals none/bronze/silver/gold/plat | Score @3/@5/@10 min med |\n|---|---|---|---|---|---|\n';
   md += each((m, d, s) => {
     const tot = sum(Object.values(s.cause)) || 1;
     const c = Object.entries(s.cause).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / tot)}`).join(', ') || '–';
     const M = s.medals, n = s.n;
     return `| ${m} | ${d} | ${f(s.zapMin, 2)} | ${c} | ${['none', 'bronze', 'silver', 'gold', 'platinum'].map(k => pct(M[k] / n)).join(' / ')} | ${f(s.at[3])} / ${f(s.at[5])} / ${f(s.at[10])} |\n`;
   });
+  md += '\n## Fairness: coconut X vs coin X (≤ catch half-width + 10 px)\n\n| Model | Diff | Coconuts | Overlap ≤0.7 s (all / Sunny L1) | ≤1.2 s | Same spot (≤30 px, ≤0.35 s) |\n|---|---|---|---|---|---|\n';
+  md += each((m, d, s) => `| ${m} | ${d} | ${s.ov.puffs} | ${pct(s.ov.r07)} / ${pct(s.ov.r07L1)} | ${pct(s.ov.r12)} | ${pct(s.ov.same)} |\n`);
+  md += '\n## Wind slide (Windy Point loop 1, coins): final |landing − first X| px, share whose X left the basket width, time left then, speed needed, catch rate slid vs calm\n\n| Model | Diff | Coins | Slide p50/p90/max px | Slid > half-width | Time left p50 (p10) s | Speed needed p50/p90 px/s | Catch slid / calm | Late slide (last 1 s) p50/p90/p99/max | Late > half-width (catch) |\n|---|---|---|---|---|---|---|---|---|---|\n';
+  md += each((m, d, s) => { const W = s.ws; return `| ${m} | ${d} | ${W.n} | ${f(W.dev50)} / ${f(W.dev90)} / ${f(W.devMax)} | ${pct(W.slidShare)} | ${f(W.rem50, 2)} (${f(W.rem10, 2)}) | ${f(W.need50)} / ${f(W.need90)} | ${pct(W.catchSlid)} / ${pct(W.catchCalm)} | ${f(W.late50)} / ${f(W.late90)} / ${f(W.late99)} / ${f(W.lateMax)} | ${pct(W.lateBig)} (${pct(W.catchLate)}) |\n`; });
   return md;
 }
 

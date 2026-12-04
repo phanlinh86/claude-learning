@@ -39,8 +39,8 @@
       RT.UI.init(this);
       this.bindInput();
       this.relayout();
-      // rotation / resize / Safari toolbar changes: re-layout (debounced); the world keeps running and Shelly is
-      // clamped into the new play range. A finger that was steering is released so Shelly doesn't jump.
+      // rotation / resize / Safari toolbar changes: re-layout (debounced); the world keeps running and Rivet is
+      // clamped into the new play range. A finger that was steering is released so Rivet doesn't jump.
       const onResize = () => { clearTimeout(this._rsz); this._rsz = setTimeout(() => this.relayout(), 120); };
       window.addEventListener('resize', onResize);
       window.addEventListener('orientationchange', () => { this.releasePointer(); onResize(); });
@@ -233,26 +233,26 @@
       const stage = document.getElementById('stage');
       const setPtr = e => { this.renderer.pointer = this.renderer.toLogical(e.clientX, e.clientY); };
       stage.addEventListener('pointerdown', e => {
-        if (e.target.closest && e.target.closest('button, .screen, #hud, input, label')) return;   // HUD/menu clicks never move Shelly
+        if (e.target.closest && e.target.closest('button, .screen, #hud, input, label')) return;   // HUD/menu clicks never move Rivet
         if (this.mode !== 'playing') return;
         e.preventDefault(); RT.Audio.unlock();
         if (e.button === 2) { this.action(); return; }
         if (e.pointerType === 'touch' && this._touches && this._touches.size >= 1) { this.action(); return; }   // second finger = action
         (this._touches = this._touches || new Set()).add(e.pointerId);
-        this._steerId = e.pointerId;   // only this finger / button steers Shelly
+        this._steerId = e.pointerId;   // only this finger / button steers Rivet
         this.pointerDown = true; setPtr(e);
         try { if (e.pointerType === 'touch') stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       });
       stage.addEventListener('pointermove', e => {
         if (this.mode !== 'playing') return;
-        if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('button, .screen, #hud')) { this._mouseFollow = false; return; }   // hovering the HUD never pulls Shelly
+        if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('button, .screen, #hud')) { this._mouseFollow = false; return; }   // hovering the HUD never pulls Rivet
         if (this.pointerDown && e.pointerId !== this._steerId) return;   // a second finger (jet tap) never steers
         if (e.pointerType === 'mouse') { const p0 = this._lastMouse; this._lastMouse = [e.clientX, e.clientY]; if (p0 && Math.abs(p0[0] - e.clientX) + Math.abs(p0[1] - e.clientY) > 2) this._mouseFollow = true; }
         if (this.pointerDown || e.pointerType === 'mouse') setPtr(e);
       });
       const up = e => {
         if (this._touches) this._touches.delete(e.pointerId);
-        // the steering finger lifted: Shelly stops following, even if a second (jet) finger is still down
+        // the steering finger lifted: Rivet stops following, even if a second (jet) finger is still down
         if (e.pointerId === this._steerId || !this._touches || !this._touches.size) {
           this._steerId = null; this.pointerDown = false; if (e.pointerType !== 'mouse') this.renderer.pointer = null;
         }
@@ -373,7 +373,7 @@
       this._ft = this._ft == null ? real : this._ft + (real - this._ft) * 0.1;
       this._slowT = this._ft > 0.020 ? (this._slowT || 0) + real : 0;
       const R = this.renderer;
-      if (this._slowT > 1.5 && R.px > 1.01) { R.maxPx = Math.max(1, R.px * 0.75); R.resize(); this._slowT = 0; this._ft = null; this._adaptHold = 60; }
+      if (this._slowT > 1.5 && R.px > 1.01) { R.maxPx = Math.max(1, R.px * 0.75); R.resize(); R.draw(this.mode); this._slowT = 0; this._ft = null; this._adaptHold = 60; }
     },
 
     frame(ts) {

@@ -1,6 +1,6 @@
 //go:build windows
 
-// Shelly's Sky Catch — native Windows wrapper.
+// Rivet's Treasure Catch — native Windows wrapper.
 //
 // The game itself is an HTML5 canvas game (../game). It is embedded into this
 // executable and shown in a native window through Microsoft Edge WebView2,
@@ -166,7 +166,7 @@ func main() {
 	// Serve the embedded game on a private loopback port.
 	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
-		messageBox("Shelly's Sky Catch", "Game files are missing: "+err.Error())
+		messageBox("Rivet's Treasure Catch", "Game files are missing: "+err.Error())
 		return
 	}
 	// A fixed port keeps the page origin stable between runs (matters for the browser fallback);
@@ -177,7 +177,7 @@ func main() {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 	}
 	if err != nil {
-		messageBox("Shelly's Sky Catch", "Could not start: "+err.Error())
+		messageBox("Rivet's Treasure Catch", "Could not start: "+err.Error())
 		return
 	}
 	mux := http.NewServeMux()
@@ -189,7 +189,7 @@ func main() {
 	go func() {
 		// Serve only returns on failure (the process exit ends it otherwise): leave a trace in the log.
 		if err := http.Serve(ln, mux); err != nil {
-			log.Printf("Shelly's Sky Catch: local game server stopped: %v", err)
+			log.Printf("Rivet's Treasure Catch: local game server stopped: %v", err)
 		}
 	}()
 	origin := "http://" + ln.Addr().String()
@@ -204,7 +204,7 @@ func main() {
 		AutoFocus: true,
 		DataPath:  filepath.Join(localAppData, "RivetsTreasureCatch", "WebView2"),
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Shelly's Sky Catch",
+			Title:  "Rivet's Treasure Catch",
 			Width:  1280,
 			Height: 760,
 			IconId: 2, // rsrc: 1 = manifest, 2 = icon group (see tools/build.sh)
@@ -214,7 +214,7 @@ func main() {
 	if w == nil {
 		// WebView2 runtime missing (very rare on Windows 11): fall back to the default browser.
 		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
-		messageBox("Shelly's Sky Catch", "Shelly's Sky Catch opened in your web browser.\n\nKeep this message open while you play; press OK to quit.\n\n(To play in its own window, install the free Microsoft Edge WebView2 Runtime.)")
+		messageBox("Rivet's Treasure Catch", "Rivet's Treasure Catch opened in your web browser.\n\nKeep this message open while you play; press OK to quit.\n\n(To play in its own window, install the free Microsoft Edge WebView2 Runtime.)")
 		return
 	}
 	defer w.Destroy()

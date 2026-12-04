@@ -1,43 +1,30 @@
-# Shelly's Sky Catch (daily game, 2026-11-15)
+# Rivet's Treasure Catch (daily game, 2026-12-04)
 
 ## Goal
-A family-friendly basket catcher in a cloud kingdom: Shelly the jetpack snail catches falling stars through four weather levels. Requirement: `REQUIREMENT.md`. Made with `/build-game random`. The integration code and the mobile layer were adapted from the sister catcher `../puff-volcano-catch`.
+A family-friendly basket catcher on pirate islands: a friendly pirate ship cannons coins in real ballistic arcs over a beach, a treasure-map X on the sand shows where each lands, and Rivet the robot pup catches them in the basket on his back through four weather levels. Requirement: `REQUIREMENT.md`. Made with `/build-game random`, scaffolded from the sister catcher `../snail-cloud-catch` (same integration layer, new ship + ballistic launch mechanics, all-new art).
 
 ## Status
-v1.0 (2026-11-15), with the iPhone / iPad mobile layer from day one.
-- Tests at integration: clean smoke run (bot at speed 8, zero console errors); functional, mobile and mobile QA suites pass.
-- QA round (2026-11-15), reports in `docs/reports/`: high-speed playtest (`playtest.md`, ~9,000 simulated games), visual QA (`visual.md`), functional QA (`functional.md`).
-- Fixes applied after QA:
-  - Balance (`tests/sim/tune/proposed2.json`): steeper loop ramps from loop 2 (`lapPuff` 0.12, `puffCap` 0.48, `puffKeepLap` 35, `lapFall` 0.12 / cap 1.7, `lapGap` 0.08 / min 0.8); Easy jar 14/17/20/23, `lapPuff` 0.06, cap 0.30; Normal jar 20/22/26/30; Hard `puffAim` 0.6, cap 0.52. Loop 1 is unchanged apart from the jar targets. Casual adult on Normal now lasts ≈ 15 min (was ≈ 23). Medals are 700 / 3000 / 8000 / 18000.
-  - Visual: one puffy cloud-shelf top instead of the doubled bank on portrait / 4:3, with 🚀 lifted clear of it; the portrait level banner sits in the upper sky and is scaled to fit; thunder puffs get a white back-glow (snow), and custom puffs get a disc + ring; Change Pictures fits iPhone landscape; the iPad tagline sits on a pill; the windsock moves under the jar on narrow portrait; Shelly's shadow is drawn over the floor; bigger peek twinkle with a backing disc; stronger gust streaks; items 1.35× on phones (visual only); more orange in the jet flame; basket drawn 5 px toward the shell; the rain drippy island is 8 % lighter.
-  - Functional: Enter on a focused Menu / Score Card button at game over no longer restarts; with `?mute=1`, M is a session-only unmute and is never saved; make-up gain ×2.2 (RMS ≈ −26.5 dBFS, peak ≈ −4 dBFS); a 0 % volume shows the muted speaker and unmuting restores 50 %; `app/main.go` logs a `http.Serve` failure, and an init script strips the file-store bindings and returns home if the WebView ever leaves `127.0.0.1:<port>` (go-webview2 has no NavigationStarting hook).
-- Tests after the fixes: unit 30/30, smoke PASS, functional 308/308, mobile 98/98, mobile QA (quick) 59/59, shared extras PASS.
-- Open items:
-  - The game hasn't been played on a real iPhone or iPad (touch was emulated in Chromium with real CDP touch events), and the exe hasn't been run on Windows (it builds on Linux with `GOPROXY=direct GOSUMDB=off bash tools/build.sh`: `dist/RivetsTreasureCatch.exe`, PE32+ GUI x86-64).
-  - Visual P3s not done: a second faint cloud island in the empty portrait sky, anchoring a custom photo background on portrait, and the optional snow-puff rim in `thunder.svg`.
-  - The playtest notes that getting endless runs below ≈ 15 min would need a rule change (a growing `puffAim` per loop, or a heart lost after N misses in a row from loop 2).
+v1.0, 2026-12-04.
+- Built by the team: character art (Rivet, basket, coins, doubloon, coconut, ship, X, HUD icons), environment art (Sunny Cove, Rainy Harbour, Windy Point, Snowy Bay; particles), mechanics (ship, launch solver, live X prediction, bot, sims), integration (render/ui/audio/main).
+- QA round 2026-12-04, reports in `docs/reports/` (functional, visual, playtest). Fixes applied:
+  - Visual: exact edge column + top row for the extended sky (no seams on iPad / phones); smaller basket (52×39, `rimOff` 39) so Rivet's head shows; custom backgrounds replace only the sky (the sea and beach stay); custom coconut = brown dashed disc (not like a coin); redraw right after an adaptive-quality resize (no black frame); "+N" popups 1.35× on phones; the ship's turn-around flip no thinner than 35 %; gold doubloon never thinner than 40 % edge-on; darker silver ring for custom coins; title tagline width cap; How to Play fits an iPhone SE in landscape (sticky OK button).
+  - Balance (`docs/reports/playtest.md`): `healLaps` 2, Normal snow `dropGap` 1.9, Easy snow 2.5; medals 700 / 2500 / 8000 / 13000. Casual adult on Normal ≈ 12.6 min.
+  - Wrapper: the window and dialogs say "Rivet's Treasure Catch".
+- Tests after fixes: unit 32/32, smoke PASS, functional 406/406, mobile 104/104, mobile QA 63/63, shared extras PASS.
+- Not verified: no one has played on a real iPhone/iPad (touch emulated in Chromium) or listened to the sound; the exe was built on Linux and not run on Windows.
+- Open P3s (visual report): the Score Card leaves the Game Over panel peeking behind it (shared `extras.js`); the "Picture saved" toast can cover Change Pictures buttons; portrait phones show a lot of repeated sky; a custom hero shows no dizzy stars. Playtest idea: plan the X with the current wind so it doesn't glide at launch in Windy Point.
 
 ## Stack
 Same as the other games in `projects/daily-game/`:
-- HTML5 canvas + plain JS on `window.RT` in `game/`.
-- A Go + WebView2 wrapper in `app/` that builds `dist/RivetsTreasureCatch.exe` (port 47638).
-- Original SVG art, generated by `tools/art-*`.
-- Sound synthesized with WebAudio (no audio files).
-- Node unit tests + Playwright e2e tests.
-
-## Modules
-- Mechanics: `rng.js`, `world.js` (`RT.CONFIG`, `RT.DIFFICULTY`, `RT.ZONES`, `RT.World`), `weather.js`, `bot.js`.
-- Integration: `storage.js`, `assets.js`, `audio.js`, `render.js`, `ui.js`, `main.js`, `extras.js` (shared copy: volume slider + Score Card).
-- `docs/DESIGN.md` is the contract: asset names (§4), World fields and events (§5.1), Weather (§5.2), Bot (§5.3), test hooks (§5.4), mobile (§8).
-
-## Mobile layout (render.js `computeView` / `resize`)
-- Logical canvas: landscape ≥ 16:9 is 540 tall and up to 1280 wide; 4:3-ish landscape is 960 wide with a taller sky; portrait is 560 wide (720 on tablets) and up to 1600 tall.
-- The 960×540 scene is bottom-anchored and centred: all gameplay stays in scene coordinates, and `toLogical()` returns scene coordinates.
-- Safe-area insets are read from `#safeProbe`. `World.setPlayRange()` gets the part of the cloud floor Shelly can reach on this screen, so stars only drop there.
-- The HUD is drawn in screen space. The star jar moves to a second row on narrow screens.
+- HTML5 canvas + plain JS on `window.RT` in `game/`. `world.js` is headless and deterministic (fixed 1/120 s steps).
+- Internal ids are kept from the scaffold (see `docs/DESIGN.md` table): `snail` = Rivet, item kind `star` = coin, `gold` = doubloon, `puff` = coconut, `jet` = Spring Hop, `jar` = treasure chest, state `peek` = cannon aim.
+- A Go + WebView2 wrapper in `app/` builds `dist/RivetsTreasureCatch.exe` (port 47638, data in `%APPDATA%\RivetsTreasureCatch\data`).
+- Original SVG art generated by `tools/art-characters/gen.js` and `tools/art-environment/gen.js`; sound synthesized with WebAudio.
+- `game/js/extras.js` and the audio loudness patch come from `shared/daily-mobile/apply.py` (keep its markers in `audio.js`).
+- Node unit tests, Playwright e2e/visual tests, player-model sims in `tests/sim/`.
 
 ## Rules
 - Keep all code inside this folder. `docs/DESIGN.md` is the contract between modules.
-- Kid-friendly content, and original art and sound only.
-- Storage keys use the `rtc:` prefix, because every game shares one GitHub Pages origin.
-- `app/web/`, `build/` and `dist/` are build outputs and are gitignored.
+- Kid-friendly content, original art and sound only (no skull-and-crossbones; the flag is a smiling sun).
+- Storage keys use the `rtc:` prefix (all games share one GitHub Pages origin).
+- `app/web/`, `build/`, `dist/` and `tests/out/` are build outputs and are gitignored.

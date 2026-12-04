@@ -1,6 +1,6 @@
 // Mobile test: iPhone / iPad, portrait + landscape, emulated touch (isMobile + hasTouch) and REAL touch events via CDP.
-// Checks: full-screen canvas (no letterbox bars inside the clamps), safe-area-aware HUD, the 🚀 button never over
-// Shelly's reachable cloud floor, one-finger steering, second finger = Jet Hop, rotate mid-game, zero console errors.
+// Checks: full-screen canvas (no letterbox bars inside the clamps), safe-area-aware HUD, the spring button never over
+// Rivet's reachable sand, one-finger steering, second finger = Spring Hop, rotate mid-game, zero console errors.
 // Usage: node tests/e2e/mobile.js [--shots]   → PASS/FAIL lines, screenshots in tests/out/mobile/
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -46,13 +46,17 @@ const DEVICES = [
       const a = toL(document.getElementById('btnAction').getBoundingClientRect());
       const hb = ['btnPause', 'btnMuteHud'].map(id => toL(document.getElementById(id).getBoundingClientRect()));
       const rg = eval(RANGE);
-      return { L, a, hb, xMin: rg[0], xMax: rg[1], vis: !document.getElementById('btnAction').classList.contains('hidden') };
+      const im = document.querySelector('#btnAction img');
+      return { L, a, hb, xMin: rg[0], xMax: rg[1], vis: !document.getElementById('btnAction').classList.contains('hidden'),
+        img: im ? { src: im.getAttribute('src'), ok: im.complete && im.naturalWidth > 0 } : null };
     }, RANGE).catch(e => ({ err: String(e) }));
-    check(`${name}: 🚀 button shown and ≥ 56 css px`, ui.vis && ui.a.cssW >= 56, ui.a);
-    // the button must not overlap the band Shelly + basket use (scene y 340..500, x in xMin-50..xMax+50)
+    // DESIGN §8: the spring button is ≥ 66 CSS px (a small child's thumb) and shows spring.svg
+    check(`${name}: spring button shown and ≥ 66 css px`, ui.vis && ui.a.cssW >= 65.5, ui.a);
+    check(`${name}: spring button shows the spring.svg picture (loaded)`, ui.img && /spring\.svg$/.test(ui.img.src) && ui.img.ok, ui.img);
+    // the button must not overlap the band Rivet + basket use, hop included (scene y 270..500, x in xMin-50..xMax+50)
     const sx = ui.a.x - ui.L.SX, sy = ui.a.y - ui.L.SY;
-    const overlap = sx < ui.xMax + 50 && sx + ui.a.w > ui.xMin - 50 && sy < 500 && sy + ui.a.h > 340;
-    check(`${name}: 🚀 never covers Shelly's floor band`, !overlap, { sx, sy, xMin: ui.xMin, xMax: ui.xMax });
+    const overlap = sx < ui.xMax + 50 && sx + ui.a.w > ui.xMin - 50 && sy < 500 && sy + ui.a.h > 270;
+    check(`${name}: spring button never covers Rivet's beach band`, !overlap, { sx, sy, xMin: ui.xMin, xMax: ui.xMax });
     check(`${name}: play range is wide enough (≥ 440 px portrait, ≥ 640 landscape)`, ui.xMax - ui.xMin >= (h > w ? 440 : 640), [ui.xMin, ui.xMax]);
     check(`${name}: HUD buttons ≥ 44 css px and inside the canvas`, ui.hb.every(b => b.cssW >= 43.5 && b.x >= 0 && b.x + b.w <= ui.L.VW + 1 && b.y >= 0), ui.hb);
     // real touch steering via CDP: hold a finger at the left of the screen, then drag right
@@ -63,12 +67,12 @@ const DEVICES = [
     await touch('touchStart', [[left[0], left[1], 1]]);
     await page.waitForTimeout(1200);
     const px1 = await page.evaluate(() => RT.debug.world.snail.x);
-    check(`${name}: finger hold steers Shelly left`, Math.abs(px1 - (ui.xMin + 30)) < 25, px1);
+    check(`${name}: finger hold steers Rivet left`, Math.abs(px1 - (ui.xMin + 30)) < 25, px1);
     for (let i = 1; i <= 10; i++) { const x = left[0] + (right[0] - left[0]) * i / 10; await touch('touchMove', [[x, left[1], 1]]); await page.waitForTimeout(30); }
-    await page.waitForTimeout(2200)   /* Shelly: 380 px/s across ~700 px */;
+    await page.waitForTimeout(2200)   /* Rivet: 380 px/s across ~700 px */;
     const px2 = await page.evaluate(() => RT.debug.world.snail.x);
-    check(`${name}: dragging the finger right moves Shelly right`, Math.abs(px2 - (ui.xMax - 30)) < 25, px2);
-    // second finger = Jet Hop; it must not steer
+    check(`${name}: dragging the finger right moves Rivet right`, Math.abs(px2 - (ui.xMax - 30)) < 25, px2);
+    // second finger = Spring Hop; it must not steer
     await page.evaluate(() => { const w = RT.debug.world; w.jet.charge = 1; w.jet.cooldown = 0; });
     const jets0 = await page.evaluate(() => RT.Game.run.jets);
     const mid = await sceneToCss(480, 250);
@@ -76,18 +80,18 @@ const DEVICES = [
     await page.waitForTimeout(80);
     await touch('touchMove', [[right[0], right[1], 1], [mid[0] - 30, mid[1], 2]]);
     await page.waitForTimeout(700);
-    const st = await page.evaluate(j0 => ({ jet: RT.Game.run.jets > j0, x: RT.debug.world.snail.x }), jets0);
-    check(`${name}: second finger fires a Jet Hop`, st.jet, st);
+    const st = await page.evaluate(j0 => ({ hop: RT.Game.run.jets > j0, x: RT.debug.world.snail.x }), jets0);
+    check(`${name}: second finger fires a Spring Hop`, st.hop, st);
     check(`${name}: second finger does not steer`, Math.abs(st.x - (ui.xMax - 30)) < 25, st.x);
     await touch('touchEnd', []);
     await page.waitForTimeout(200);
-    // tap the 🚀 button (after landing)
+    // tap the spring button (after landing)
     await page.waitForFunction(() => !RT.debug.world.jet.air, null, { timeout: 4000 }).catch(() => {});
     await page.evaluate(() => { const w = RT.debug.world; w.jet.charge = 1; w.jet.cooldown = 0; });
     const ab = await page.evaluate(() => { const r = document.getElementById('btnAction').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     const before = await page.evaluate(() => RT.Game.run.jets);
     await page.touchscreen.tap(ab[0], ab[1]); await page.waitForTimeout(150);
-    check(`${name}: tapping 🚀 fires a Jet Hop`, (await page.evaluate(() => RT.Game.run.jets)) > before);
+    check(`${name}: tapping spring button fires a Spring Hop`, (await page.evaluate(() => RT.Game.run.jets)) > before);
     // bot play for a few seconds for screenshots
     await page.evaluate(() => { RT.debug.setBot(true, 1); });
     await page.waitForTimeout(4000);
@@ -101,7 +105,7 @@ const DEVICES = [
     // rotate mid-game
     await page.setViewportSize({ width: h, height: w }); await page.waitForTimeout(700);
     const rot = await page.evaluate(RANGE => { const c = document.getElementById('game').getBoundingClientRect(), w = RT.debug.world, rg = eval(RANGE); return { cw: c.width, ch: c.height, vw: innerWidth, vh: innerHeight, x: w.snail.x, xMin: rg[0] - 1, xMax: rg[1] + 1, mode: RT.debug.mode }; }, RANGE);
-    check(`${name}: after rotating, canvas refills the screen and Shelly stays in her range`, Math.abs(rot.cw - rot.vw) < 2 && Math.abs(rot.ch - rot.vh) < 2 && rot.x >= rot.xMin && rot.x <= rot.xMax, rot);
+    check(`${name}: after rotating, canvas refills the screen and Rivet stays in his range`, Math.abs(rot.cw - rot.vw) < 2 && Math.abs(rot.ch - rot.vh) < 2 && rot.x >= rot.xMin && rot.x <= rot.xMax, rot);
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${OUT}/${name}_rotated.png` });
     // game over screen

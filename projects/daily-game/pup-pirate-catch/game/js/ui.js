@@ -126,9 +126,9 @@
       this.show('scrOver');
     },
 
-    /* medals by score (playtest 2026-11-15): bronze ≈ sunny cleared, silver ≈ a child's first weather loop,
+    /* medals by score (playtest 2026-12-04): bronze ≈ sunny cleared, silver ≈ a child's first weather loop,
        gold ≈ two loops for an adult on Normal, platinum ≈ a long run (top ~20 % of casual adults) */
-    MEDALS: [['bronze', 700], ['silver', 3000], ['gold', 8000], ['platinum', 18000]],
+    MEDALS: [['bronze', 700], ['silver', 2500], ['gold', 8000], ['platinum', 13000]],
     medalFor(score) { let m = 'none'; for (const [n, v] of UI.MEDALS) if (score >= v) m = n; return m; },
 
     toast(msg, ms = 2200) {

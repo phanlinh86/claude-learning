@@ -6,7 +6,7 @@
  *
  * Plays only through the public input API (setTarget / setMove / action).
  * Strategy (docs/MECHANICS.md §6):
- *  1. Predict where every aiming / flying item crosses the resting rim line (y = 384) on its way DOWN
+ *  1. Predict where every aiming / flying item crosses the resting rim line (y = 391) on its way DOWN
  *     with world.predict(): the cannon's planned arc while aiming (= the X), then the world's cached
  *     forward integration with the current wind (eased toward a gust that is blowing in). Rising coins
  *     simply have a later crossing: the bot waits under the X for the descent. Items are noticed after

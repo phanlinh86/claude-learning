@@ -35,7 +35,7 @@ Fantasy: **a happy little robot pup scooting along a beach catching treasure tha
 - Items are launched from the muzzle, rise to an apex around **y 95–150**, and fall onto the beach.
 - **Beach floor** (items land): y = **492**. Ground art top edge ≈ y 440–500 (the sand slopes up from the waterline ≈ 440 at the back to a flat beach).
 - **Rivet**: body centre at `(x, 430 − hop)` (+ bob in render only); x clamped to **70 … 890** (or the play range).
-- **Basket rim** (catch line): centre `(rimX, rimY)`, `rimY = snail.y − 46` (= 384 at rest), catch half-width **36** px (+ item r × 0.5).
+- **Basket rim** (catch line): centre `(rimX, rimY)`, `rimY = snail.y − 39` (= 391 at rest; basket drawn 52 × 39), catch half-width **36** px (+ item r × 0.5).
 - **X marker**: drawn on the sand at `(item.mark, 478)` (scene coords), for items in `peek` and `fall` (rising + falling), fading in during peek.
 - Draw order: sky (opaque: sky + sea) → islands (far) → clouds strip (drifting) → back particles → **ship** (bob, roll, recoil) → **waves strip** (over the hull) → ground (beach) → X markers → caught/landed items on the floor → items in the air → Rivet + basket → basket_front → front particles → fx → HUD.
 
@@ -52,7 +52,7 @@ Original hand-written SVG only, from generator scripts (`tools/art-characters/ge
 | File | viewBox | Drawn size | Anchor / notes |
 |---|---|---|---|
 | `rivet_idle.svg`, `rivet_happy.svg`, `rivet_dizzy.svg`, `rivet_hop.svg` | 0 0 120 100 | 96 × 80 | body centre **(60, 58)** (= world `snail.x, snail.y`). Side view facing **right** (renderer mirrors when moving left). Head + ears on the right (x ≈ 72–114, y ≈ 14–70), body low (y ≈ 40–82), 4 short legs with coil-spring feet ending at y ≈ 94. **Top of the back flat-ish at y ≈ 43 for x ≈ 36–66**: the basket sits there (drawn by code, its bottom at ≈ (54, 43)). A short tail at the back-left. Body geometry identical across frames; only face/eyes/ears/tail/springs change. happy = ^^ eyes, open smile, tail up; dizzy = swirly eyes, ears flopped, 3 small stars circling above the head (inside the viewBox); hop = determined smile, ears flying back, springs stretched (feet down to y ≈ 98). Code adds bob/squash/tilt and sand puffs at the feet (60, 94). |
-| `basket.svg` | 0 0 80 60 | 64 × 48 | woven wicker basket seen slightly from above. **Rim centre (40, 14)** = world `(rimX, rimY)`. Bottom at y ≈ 56. |
+| `basket.svg` | 0 0 80 60 | 52 × 39 (scale 0.65) | woven wicker basket seen slightly from above. **Rim centre (40, 14)** = world `(rimX, rimY)`. Bottom at y ≈ 56. |
 | `basket_front.svg` | 0 0 80 60 | same | ONLY the front half of the rim + front weave (transparent elsewhere), drawn OVER items inside the basket. |
 | `coin_silver.svg`, `coin_copper.svg`, `coin_green.svg` | 0 0 48 48 | 32 | round coin, centre (24,24), thick rim, emblem (anchor / scallop shell / wave), one highlight. Code spins them (x-scale flip) and rotates. |
 | `coin_gold.svg` | 0 0 64 64 | 44 | centre (32,32). Bigger gold doubloon with a star emblem, a white-cream halo ring and 4 tiny sparkle points; reads instantly as special. |

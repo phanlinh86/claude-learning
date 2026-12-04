@@ -1,7 +1,7 @@
-// Mobile functional QA (essentials) for the iPhone / iPad platform layer of Shelly's Sky Catch.
+// Mobile functional QA (essentials) for the iPhone / iPad platform layer of Rivet's Treasure Catch.
 // Real touch (CDP Input.dispatchTouchEvent + page.touchscreen) in isMobile/hasTouch contexts. Covers what
 // tests/e2e/mobile.js does not: rotation while a finger is down, pointercancel, three fingers, fingers that start on
-// the HUD or 🚀, menu taps that never move Shelly, visibilitychange pause + audio suspend/resume, first-touchend audio
+// the HUD or spring button, menu taps that never move Rivet, visibilitychange pause + audio suspend/resume, first-touchend audio
 // unlock, kid-proofing (pinch / double-tap / long-press blocked, panels still scroll), items only dropping inside the
 // reachable play range (bot at speed 8), manifest + icons, zero console errors.
 // Usage: node tests/e2e/mobile_qa.js [--quick]   (--quick = 10 s bot runs)  → PASS/FAIL lines, exit 1 on any FAIL.
@@ -67,14 +67,14 @@ const quiet = p => p.evaluate(() => { const w = RT.debug.world; w.items.length =
     const st = await p.evaluate(() => ({ mode: RT.debug.mode, x: RT.debug.world.snail.x, down: RT.Game.pointerDown }));
     check(`${name}: finger on HUD pause pauses and never steers`, st.mode === 'paused' && Math.abs(st.x - x0) < 2 && !st.down, st);
     await p.touchscreen.tap(...await p.center('#btnResume')); await sleep(300);
-    // a finger that starts on 🚀 hops but never steers
+    // a finger that starts on the spring button hops but never steers
     const ab = await p.center('#btnAction');
     await p.evaluate(() => { const w = RT.debug.world; w.jet.charge = 1; w.jet.air = false; });
     const j0 = await p.evaluate(() => RT.debug.world.jets);
     await p.touch('touchStart', [[ab[0], ab[1], 3]]); await sleep(60); await p.touch('touchMove', [[ab[0] - 60, ab[1], 3]]); await sleep(300);
     const sa = await p.evaluate(() => ({ jets: RT.debug.world.jets, down: RT.Game.pointerDown }));
     await p.touch('touchEnd', []); await sleep(100);
-    check(`${name}: finger on 🚀 hops and does not steer`, sa.jets === j0 + 1 && !sa.down, sa);
+    check(`${name}: finger on the spring button hops and does not steer`, sa.jets === j0 + 1 && !sa.down, sa);
     // three fingers: the first steers, the others hop at most once each, nothing breaks
     const L = await p.sceneToCss(rg[0] + 40, 300), M = await p.sceneToCss(480, 250), N = await p.sceneToCss(520, 200);
     await p.evaluate(() => { const w = RT.debug.world; w.jet.charge = 1; w.jet.air = false; });
@@ -82,15 +82,15 @@ const quiet = p => p.evaluate(() => { const w = RT.debug.world; w.items.length =
     await p.touch('touchStart', [[L[0], L[1], 1], [M[0], M[1], 2]]); await sleep(50);
     await p.touch('touchStart', [[L[0], L[1], 1], [M[0], M[1], 2], [N[0], N[1], 3]]); await sleep(1600);
     const s3 = await p.evaluate(() => ({ x: RT.debug.world.snail.x, err: RT.debug.stats.errors.length }));
-    check(`${name}: three fingers: Shelly follows finger 1`, Math.abs(s3.x - (rg[0] + 40)) < 30 && s3.err === 0, s3);
+    check(`${name}: three fingers: Rivet follows finger 1`, Math.abs(s3.x - (rg[0] + 40)) < 30 && s3.err === 0, s3);
     // pointercancel (iOS system gesture): steering stops
     await p.touch('touchCancel', []); await sleep(150);
     check(`${name}: touchcancel releases the steering finger`, await p.evaluate(() => !RT.Game.pointerDown));
-    // rotation while a finger is down: the finger is released, Shelly stays in range
+    // rotation while a finger is down: the finger is released, Rivet stays in range
     await p.touch('touchStart', [[L[0], L[1], 1]]); await sleep(300);
     await p.setViewportSize({ width: dev[2], height: dev[1] }); await sleep(600);
     const rot = await p.evaluate(() => { const w = RT.debug.world; return { down: RT.Game.pointerDown, x: w.snail.x, xMin: w.cfg.xMin, xMax: w.cfg.xMax }; });
-    check(`${name}: rotating with a finger down releases it and keeps Shelly in range`, !rot.down && rot.x >= rot.xMin - 1 && rot.x <= rot.xMax + 1, rot);
+    check(`${name}: rotating with a finger down releases it and keeps Rivet in range`, !rot.down && rot.x >= rot.xMin - 1 && rot.x <= rot.xMax + 1, rot);
     await p.touch('touchEnd', []); await sleep(100);
     await p.setViewportSize({ width: dev[1], height: dev[2] }); await sleep(600);
     // visibilitychange: pause + audio suspend, resume restores audio
@@ -102,23 +102,30 @@ const quiet = p => p.evaluate(() => { const w = RT.debug.world; w.items.length =
     await sleep(100);
     check(`${name}: coming back un-suspends audio (game stays paused until Resume)`, await p.evaluate(() => RT.Audio._hidden === false && RT.debug.mode === 'paused'));
     await p.touchscreen.tap(...await p.center('#btnResume')); await sleep(200);
-    // bot at speed 8: every drop lands inside the reachable play range
+    // bot at speed 8 (Sunny Cove, then Windy Point where gusts push the coins): every X (aim target) is inside the
+    // reachable play range, and every coin / coconut that comes down (caught, plopped or rolled) does so where Rivet can reach it
     await p.evaluate(() => {
-      window._drops = []; const G = RT.Game, o = G.handleEvents.bind(G);
-      G.handleEvents = function (ev) { for (const e of ev) if (e.type === 'peek') window._drops.push(e.x); return o(ev); };
+      window._drops = []; window._lands = []; const G = RT.Game, o = G.handleEvents.bind(G);
+      G.handleEvents = function (ev) { for (const e of ev) { if (e.type === 'peek') window._drops.push(e.x); if (e.type === 'miss' || e.type === 'puffland') window._lands.push(e.x); } return o(ev); };
       const w = RT.debug.world; w.snail.invuln = 0; RT.debug.gotoLevel(0); RT.debug.setBot(true, 1); RT.debug.setSpeed(8);
     });
-    await sleep(BOT_MS);
-    const dr = await p.evaluate(() => ({ drops: window._drops, xMin: RT.debug.world.cfg.xMin, xMax: RT.debug.world.cfg.xMax, lv: RT.debug.world.level, err: RT.debug.stats.errors }));
+    await sleep(BOT_MS / 2);
+    await p.evaluate(() => { RT.debug.gotoLevel(2); RT.debug.world.hearts = RT.debug.world.heartsMax; });
+    await sleep(BOT_MS / 2);
+    const dr = await p.evaluate(() => ({ drops: window._drops, lands: window._lands, xMin: RT.debug.world.cfg.xMin, xMax: RT.debug.world.cfg.xMax, lv: RT.debug.world.level, err: RT.debug.stats.errors,
+      vis: [RT.Game.renderer.layout.visL, RT.Game.renderer.layout.visR] }));
     const out = dr.drops.filter(x => x < dr.xMin - 0.5 || x > dr.xMax + 0.5);
     check(`${name}: bot ×8: ${dr.drops.length} drops all inside the play range [${Math.round(dr.xMin)}, ${Math.round(dr.xMax)}]`, dr.drops.length > 10 && out.length === 0, { out: out.slice(0, 5), n: dr.drops.length });
+    // catch half-width 36: a landing up to 36 px beyond the range is still under the basket of a Rivet parked at the limit
+    const lout = dr.lands.filter(x => x < dr.xMin - 36 || x > dr.xMax + 36 || x < dr.vis[0] + 16 || x > dr.vis[1] - 16);
+    check(`${name}: bot ×8: ${dr.lands.length} sand landings all reachable and on screen`, lout.length === 0, { out: lout.slice(0, 5), vis: dr.vis, rg: [dr.xMin, dr.xMax] });
     await p.screenshot({ path: `${OUT}/${name}_bot.png` });
     check(`${name}: no console / runtime errors`, p._errs.length === 0 && dr.err.length === 0, p._errs.concat(dr.err).slice(0, 3));
     await ctx.close();
   }
   // manifest + icons
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
-  check('manifest: name, standalone/fullscreen display, icons listed', /Shelly/.test(man.name) && /fullscreen|standalone/.test(man.display) && man.icons.length >= 2, man.name);
+  check('manifest: name, standalone/fullscreen display, icons listed', /Rivet.s Treasure Catch/.test(man.name) && /fullscreen|standalone/.test(man.display) && man.icons.length >= 2, man.name);
   const icons = ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png'].map(f => [f, fs.existsSync(path.join(ROOT, 'assets/icons', f))]);
   check('icons: 180 / 192 / 512 PNGs present', icons.every(i => i[1]), icons);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');

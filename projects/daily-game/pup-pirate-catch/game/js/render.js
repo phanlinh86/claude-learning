@@ -26,11 +26,11 @@
   const FRAME = { idle: 'idle', happy: 'happy', zap: 'dizzy', jet: 'hop' };   // world frame → sprite
   const SHIP_W = 180, SHIP_H = 150, SHIP_K = 0.75;      // ship drawn size; viewBox 240×200, waterline centre (120,160)
   const XM_W = 52, XM_H = 26, MARK_Y = 478;
-  const BK_W = 64, BK_H = 48, BK = 0.8;                 // basket drawn size; viewBox (80×60) → drawn scale
+  const BK_W = 52, BK_H = 39, BK = 0.65;                // basket drawn size; viewBox (80×60) → drawn scale
   const BK_RIM = [40 * BK, 14 * BK];                    // rim centre inside the drawn basket
   const STAR = 32, GOLD = 44, PUFF_W = 46, PUFF_H = 40;
   const STAR_KEYS = ['coin_silver', 'coin_copper', 'coin_green'];
-  const STAR_COLORS = ['#dfe6ec', '#ee9a5e', '#4fcf9b'];
+  const STAR_COLORS = ['#8fa3b5', '#ee9a5e', '#4fcf9b'];
   const GOLD_COLOR = '#ffc727';
 
   class Renderer {
@@ -267,7 +267,7 @@
     customBg(slot, alpha) {
       const c = RT.Assets.custom[slot]; if (!c) return false;
       const g = this.ctx, VW = this.VW, VH = this.VH, k = Math.max(VW / c.width, VH / c.height), dw = c.width * k, dh = c.height * k;
-      if (VH > VW * 1.2) return this.customBgTall(slot, c, alpha);
+      return this.customBgTall(slot, c, alpha);   // the photo is the sky; the sea, waves and beach stay
       this.screenOn();
       g.globalAlpha = alpha;
       g.drawImage(RT.Assets.sprite('custom:' + slot, dw, dh), (VW - dw) / 2, (VH - dh) / 2, dw, dh);
@@ -287,7 +287,7 @@
         out = document.createElement('canvas'); out.width = Math.round(this.VW * this.px); out.height = Math.round(this.VH * this.px);
         const o = out.getContext('2d');
         if (base) o.drawImage(base, 0, 0);
-        const bh = (this.SY + 330) * this.px, k = Math.max(out.width / c.width, bh / c.height), dw = c.width * k, dh = c.height * k;
+        const bh = (this.SY + 300) * this.px, k = Math.max(out.width / c.width, bh / c.height), dw = c.width * k, dh = c.height * k;
         const t = document.createElement('canvas'); t.width = out.width; t.height = Math.ceil(bh);
         const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high';
         tg.drawImage(c, (t.width - dw) / 2, 0, dw, dh);
@@ -319,15 +319,22 @@
       g.imageSmoothingEnabled = true;
       g.drawImage(spr, dx, dy);
       if (dx > 0) {
-        const col = (sx0) => { const t = document.createElement('canvas'); t.width = 1; t.height = sh; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(spr, sx0, 0, Math.round(96 * this.px), sh, 0, 0, 1, sh); return t; };
+        const col = (sx0) => { const t = document.createElement('canvas'); t.width = 1; t.height = sh; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(spr, sx0, 0, 1, sh, 0, 0, 1, sh); return t; };   // the exact edge column: no colour step at the seam
         g.drawImage(col(0), 0, 0, 1, sh, 0, dy, dx + 1, sh);
-        g.drawImage(col(sw - Math.round(96 * this.px)), 0, 0, 1, sh, dx + sw - 1, dy, c.width - dx - sw + 1, sh);
+        g.drawImage(col(sw - 1), 0, 0, 1, sh, dx + sw - 1, dy, c.width - dx - sw + 1, sh);
       }
       if (dy > 0) {
         const t = document.createElement('canvas'); t.width = 1; t.height = 1;
         const tg = t.getContext('2d'); tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high';
         tg.drawImage(c, 0, dy + 1, c.width, Math.max(2, Math.round(6 * this.px)), 0, 0, 1, 1);
-        g.drawImage(t, 0, 0, 1, 1, 0, 0, c.width, dy + 1);
+        // the exact top row stretched upward (no seam, the sun glow continues), fading into the averaged flat colour
+        g.drawImage(c, 0, dy, c.width, 1, 0, 0, c.width, dy + 1);
+        const fadeH = Math.min(dy, Math.round(160 * this.px)), flat = document.createElement('canvas'); flat.width = c.width; flat.height = dy + 1;
+        const fg = flat.getContext('2d'); fg.drawImage(t, 0, 0, 1, 1, 0, 0, c.width, dy + 1);
+        fg.globalCompositeOperation = 'destination-in';
+        const gr = fg.createLinearGradient(0, dy - fadeH, 0, dy + 1); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        fg.fillStyle = gr; fg.fillRect(0, 0, c.width, dy + 1);
+        g.drawImage(flat, 0, 0);
         if (z === 3) {   // snowy twilight: stars in the extra sky
           let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
           const nStars = Math.round(this.VW * this.SY / 9000);
@@ -376,7 +383,7 @@
       const g = this.ctx, fire = (sh.aim || 0) > 0.55 || (sh.recoil || 0) > 0.25;
       const spr = A.sprite(fire ? 'ship_fire' : 'ship', SHIP_W, SHIP_H) || A.sprite('ship', SHIP_W, SHIP_H);
       if (!spr) return;
-      const turn = sh.turn != null ? sh.turn : (sh.dir || 1), fx = Math.abs(turn) < 0.12 ? 0.12 * (turn < 0 ? -1 : 1) : turn;
+      const turn = sh.turn != null ? sh.turn : (sh.dir || 1), fx = Math.abs(turn) < 0.35 ? 0.35 * (turn < 0 ? -1 : 1) : turn;
       const x = sh.x - (sh.recoil || 0) * 5 * (sh.dir || 1), y = (sh.y || 318) + (sh.bob || 0);
       g.save(); g.translate(x, y); g.rotate((sh.roll || 0) + (sh.recoil || 0) * 0.03 * -(sh.dir || 1));
       g.scale(fx, 1);
@@ -478,7 +485,7 @@
         this.drawShadow();            // Spring Hop keeps its height cue
         this.drawItems('floor');      // coins sinking into the sand, coconuts rolling
         this.drawItems('fall');       // in the air, behind the basket front
-        this.drawShelly(mode);
+        this.drawRivet(mode);
       }
       if (this.weather) this.particles('front');
       this.drawFx();
@@ -574,15 +581,15 @@
           g.save(); g.scale(34, 34); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); g.globalAlpha = ga;
         }
         // a spinning coin: its face turns edge-on and back (x-scale), with a little tilt
-        if (it.state === 'fall') { const c = Math.cos(it.rot || 0); g.rotate(0.25 * Math.sin((it.rot || 0) * 0.5)); g.scale(Math.max(0.18, Math.abs(c)), 1); }
+        if (it.state === 'fall') { const c = Math.cos(it.rot || 0); g.rotate(0.25 * Math.sin((it.rot || 0) * 0.5)); g.scale(Math.max(it.kind === 'gold' ? 0.4 : 0.22, Math.abs(c)), 1); }
       } else {
         // soft white back-glow: the only hazard must read at a glance on every sky (dark snow sky, brown sand)
         const ga = g.globalAlpha; g.globalAlpha = ga * 0.45; g.fillStyle = this.glow('rgba(255,255,255,0.6)');
         g.save(); g.scale(30, 26); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); g.globalAlpha = ga;
         g.rotate(it.rot || 0);   // tumbling (rolling on the sand)
         if (d.zig) {   // custom puff picture: a white disc + ring, like the custom star, so it shows on dark backgrounds
-          g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(0, 0, d.s * 0.56, 0, TAU); g.fill();
-          g.strokeStyle = '#6d4325'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, d.s * 0.56, 0, TAU); g.stroke();
+          g.fillStyle = 'rgba(109,67,37,0.30)'; g.beginPath(); g.arc(0, 0, d.s * 0.56, 0, TAU); g.fill();
+          g.strokeStyle = '#6d4325'; g.lineWidth = 3.5; g.setLineDash([6, 4]); g.beginPath(); g.arc(0, 0, d.s * 0.56, 0, TAU); g.stroke(); g.setLineDash([]);
         }
       }
       if (d.ring) { g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(0, 0, d.s * 0.56, 0, TAU); g.fill(); g.strokeStyle = d.ring; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, d.s * 0.56, 0, TAU); g.stroke(); }
@@ -608,7 +615,7 @@
       g.fillStyle = `rgba(90,60,30,${(0.26 * sk).toFixed(3)})`; g.beginPath(); g.ellipse(s.x, 461, 34 * sk, 7 * sk, 0, 0, TAU); g.fill();
     }
 
-    drawShelly(mode) {
+    drawRivet(mode) {
       const g = this.ctx, w = this.world, s = w.snail, A = RT.Assets;
       if (!s) return;
       const bob = this._bob || 0, face = s.face < 0 ? -1 : 1;
@@ -631,14 +638,14 @@
       }
       g.restore();
       // basket on Rivet's back: back, caught items, front
-      // the basket is drawn 5 px towards his tail (visual only; the catch line stays at s.rimX)
-      const rimX = (s.rimX != null ? s.rimX : s.x) - 5 * face, rimY = (s.rimY != null ? s.rimY : s.y - 46) + bob;
+      // the basket is drawn 8 px towards his tail (visual only; the catch line stays at s.rimX)
+      const rimX = (s.rimX != null ? s.rimX : s.x) - 8 * face, rimY = (s.rimY != null ? s.rimY : s.y - 46) + bob;
       const rot = (s.tilt || 0) + (s.sway || 0) * 0.012;
       const bk = A.sprite('basket', BK_W, BK_H), bf = A.sprite('basket_front', BK_W, BK_H);
       g.save(); g.translate(rimX, rimY); g.rotate(rot); g.scale(1 + 0.1 * sq, 1 - 0.1 * sq);
       if (bk) g.drawImage(bk, -BK_RIM[0], -BK_RIM[1], BK_W, BK_H);
       g.restore();
-      g.save(); g.translate(-5 * face, 0);
+      g.save(); g.translate(-8 * face, 0);
       for (const it of w.items) if (it.state === 'caught') this.drawItem(it, true);
       g.restore();
       g.save(); g.globalAlpha = blink ? BA : 1; g.translate(rimX, rimY); g.rotate(rot); g.scale(1 + 0.1 * sq, 1 - 0.1 * sq);
@@ -682,7 +689,8 @@
       for (const t of this.texts) {
         const k = t.life / t.max, pop = k < 0.2 ? easeOutBack(k / 0.2) : 1;
         g.save(); g.globalAlpha = clamp(1.8 - k * 1.8, 0, 1);
-        g.translate(t.x, t.y); g.scale(pop, pop);
+        const tk = !t.big && this.cssScale < 0.8 ? 1.35 : 1;   // phones: bigger "+N" popups
+        g.translate(t.x, t.y); g.scale(pop * tk, pop * tk);
         this.text(t.text, 0, 0, t.size, t.color, '#3a2550');
         g.restore();
       }
