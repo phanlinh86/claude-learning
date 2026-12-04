@@ -17,7 +17,7 @@ const L = require('./lib');
 
 const args = process.argv.slice(2), get = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +get('n', 120), config = JSON.parse(get('config', '{}')), proto = JSON.parse(get('proto', '{}'));
-const ALL = 'typical,slow3,swipey,perfect,tapper,swiper,spammer,beam,drummer,stopper,bot0.5,bot0.8,bot1,absent';
+const ALL = 'typical,slow3,swipey,perfect,tapper,swiper,spammer,beam,drummer,stopper,rim,lag,lapse,bot0.5,bot0.8,bot1,absent';
 const PROMPT_S = +get('prompt', 2.5);   // ≈ how long "Beat the big drum three times!" takes to say (iOS, rate 0.9)
 const QUIET = m => m === 'absent' || m === 'frozen';
 const MODELS = get('models', ALL).split(','), AGES = get('ages', '3,4,5,6,7').split(',').map(Number);
@@ -39,7 +39,11 @@ function runOne(o) {
   const d = L.makeModel(o.model, w, o.age, o.seed + 1);
   const quiet = QUIET(o.model);
   const S = { model: o.model, age: o.age, done: false, nan: false, time: 0, stuckState: false, rounds: [], chapters: [], talks: 0, talkRight: 0, talkAuto: 0,
-    miss2NoHint: 0, offScreen: 0, splashMiss: 0, wxBad: 0, maxWind: 0, maxLantern: 0, topics: null, idles: [], maxDrums: 0, keys: [], repKey: 0, maxSwing: 0, beatCounts: 0, beatBrush: 0, beatNudges: 0, beatSteps: [], asks: 0, repAns: 0, firsts: 0, repFirst: 0, nudgeAt: [] };
+    miss2NoHint: 0, offScreen: 0, splashMiss: 0, wxBad: 0, maxWind: 0, maxLantern: 0, topics: null, idles: [], maxDrums: 0, keys: [], repKey: 0, maxSwing: 0, beatCounts: 0, beatBrush: 0, beatNudges: 0, beatSteps: [], asks: 0, repAns: 0, firsts: 0, repFirst: 0, nudgeAt: [],
+    // ice-band FX probes: the asked drum's displacement from rest at the ask and while interactive; lanterns + weather per mood
+    floe: { askDisp: [], askDispR: [], askDent: [], winMax: [], winSpeed: [], playFrac: 0, playN: 0 },
+    wxm: [0, 1, 2, 3].map(() => ({ frames: 0, capHits: 0, over03: 0, over02: 0, maxSwing: 0, maxV: 0, turns: 0, maxP: 0, maxDrops: 0, maxRings: 0, sumRings: 0, atCap: 0, sumP: 0 })) };
+  let wIdx = 0, askWin = null; const prevSw = {};
   // the weather runs beside the world as in main.js: setWeather at each chapter, world.setWind(ambient.wind) every frame
   const wx = new L.IB.Weather({ width: w.layout.W, height: w.layout.H, groundY: w.layout.groundY, seed: o.seed + 7 });
   w.newSession();
@@ -52,6 +56,20 @@ function runOne(o) {
     if (!finiteWorld(w)) { S.nan = true; break; }
     if (!(wx.ambient.wind >= 0 && wx.ambient.wind <= 1) || wx.particles.length > 120 || !wx.particles.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) S.wxBad++;
     S.maxWind = Math.max(S.maxWind, wx.ambient.wind);
+    { // lanterns + weather per mood
+      const M = S.wxm[wIdx], cap = w.cfg.lanternSwingMax; M.frames++;
+      for (const l of w.lanterns) { const a = Math.abs(l.swing); M.maxSwing = Math.max(M.maxSwing, a); M.maxV = Math.max(M.maxV, Math.abs(l.vswing)); if (a > 0.3) M.over03++; if (a > 0.2) M.over02++;
+        const k = w.lanterns.indexOf(l), ps = prevSw[k]; if (ps && a >= cap - 1e-3 && ps.a < cap - 1e-3) M.capHits++; if (ps && Math.sign(l.vswing) !== Math.sign(ps.v) && l.vswing !== 0) M.turns++; prevSw[k] = { a, v: l.vswing }; }
+      M.overDen = (M.overDen || 0) + w.lanterns.length;
+      const np = wx.particles.length; let drops = 0, rings = 0; for (const p of wx.particles) { if (p.type === 'drop' && p.kind !== 'drip') drops++; if (p.kind === 'ring') rings++; }
+      M.maxP = Math.max(M.maxP, np); M.sumP += np; M.maxDrops = Math.max(M.maxDrops, drops); M.maxRings = Math.max(M.maxRings, rings); M.sumRings += rings; if (np >= 120) M.atCap++;
+    }
+    { // floe: the asked drum's hit centre vs its rest position
+      const a = w.answer && w.answer();
+      if (w.interactive && a && a.drum) { const c = w.drumById(a.drum); if (c && c.state === 'stand') { const d = Math.hypot(c.cx - c.padX, c.cy - (c.padBase + c.bcy)); S.floe.playN++; if (d > 0.25 * w._hitR(c)) S.floe.playFrac++;
+        if (askWin && askWin.id === c.id && w.time - askWin.t0 <= 2) { askWin.max = Math.max(askWin.max, d); if (askWin.px != null) askWin.v = Math.max(askWin.v, Math.hypot(c.cx - askWin.px, c.cy - askWin.py) / dt); askWin.px = c.cx; askWin.py = c.cy; } } }
+      if (askWin && w.time - askWin.t0 > 2) { S.floe.winMax.push(askWin.max); S.floe.winSpeed.push(askWin.v); askWin = null; }
+    }
     for (const l of w.lanterns) S.maxLantern = Math.max(S.maxLantern, Math.abs(l.swing));
     const Lw = w.layout;
     for (const c of w.drums) {   // a standing drum (+ its cushion) must be fully on screen (enter falls from above, out floats away)
@@ -65,7 +83,9 @@ function runOne(o) {
     const evs = w.drainEvents(), nLand = evs.filter(e => e.type === 'land').length, nSplash = evs.filter(e => e.type === 'splash').length;
     if (nLand !== nSplash) S.splashMiss++;
     for (const e of evs) {
-      if (e.type === 'level') wx.setWeather(e.weather != null ? e.weather : e.level);
+      if (e.type === 'level') { wx.setWeather(e.weather != null ? e.weather : e.level); wIdx = (e.weather != null ? e.weather : e.level) % 4; }
+      if (e.type === 'ask') { const st = w.cur && w.cur.steps[e.step], id = st && st.targets && st.targets[0], c = id != null && w.drumById(id);
+        if (c && c.state === 'stand') { const d = Math.hypot(c.cx - c.padX, c.cy - (c.padBase + c.bcy)); S.floe.askDisp.push(d); S.floe.askDispR.push(d / w._hitR(c)); S.floe.askDent.push(Math.abs(c.dent)); askWin = { id: c.id, t0: w.time, max: d, v: 0, px: null, py: null }; } }
       if (e.type === 'splash') wx.burst(e.x, e.y, { kind: 'splash', n: 6 });
       if (d.onEvent) d.onEvent(e);
       switch (e.type) {
@@ -168,6 +188,14 @@ function summarize(list) {
       repAns: ss.reduce((a, s) => a + (s.repAns || 0), 0) / Math.max(1, ss.reduce((a, s) => a + (s.asks || 0), 0)) * 100,
       repFirst: ss.reduce((a, s) => a + (s.repFirst || 0), 0) / Math.max(1, ss.reduce((a, s) => a + (s.firsts || 0), 0)) * 100, overhead: m(r => r.dur - r.playT),
       fair: (() => { const F = {}; for (const s of ss) for (const k of Object.keys(s.fair || {})) { const a = F[k] = F[k] || { n: 0, same: 0, other: 0, none: 0, assisted: 0, unfair: 0, aimRight: 0 }; for (const q of Object.keys(a)) a[q] += s.fair[k][q]; } return F; })(),
+      floe: (() => { const F = ss.map(s => s.floe).filter(Boolean), cat = k => F.flatMap(f => f[k]);
+        return { n: cat('askDisp').length, disp: L.mean(cat('askDisp')), dispP99: L.pct(cat('askDisp'), 0.99), dispMax: Math.max(0, ...cat('askDisp')), dispR: L.pct(cat('askDispR'), 0.99), dent: L.pct(cat('askDent'), 0.99),
+          win: L.pct(cat('winMax'), 0.99), speed: L.mean(cat('winSpeed')), speedP99: L.pct(cat('winSpeed'), 0.99), playFrac: F.reduce((a, f) => a + f.playFrac, 0) / Math.max(1, F.reduce((a, f) => a + f.playN, 0)) * 100 }; })(),
+      wxm: [0, 1, 2, 3].map(i => { const M = ss.map(s => s.wxm && s.wxm[i]).filter(Boolean), fr = M.reduce((a, m) => a + m.frames, 0), den = M.reduce((a, m) => a + (m.overDen || 0), 0), sec = fr / 30;
+        return { sec, capPerMin: M.reduce((a, m) => a + m.capHits, 0) / Math.max(1e-9, sec / 60), over03: M.reduce((a, m) => a + m.over03, 0) / Math.max(1, den) * 100, over02: M.reduce((a, m) => a + m.over02, 0) / Math.max(1, den) * 100,
+          maxSwing: Math.max(0, ...M.map(m => m.maxSwing)), maxV: Math.max(0, ...M.map(m => m.maxV)), turnsHz: M.reduce((a, m) => a + m.turns, 0) / Math.max(1, den / 30) / 2,
+          maxP: Math.max(0, ...M.map(m => m.maxP)), meanP: M.reduce((a, m) => a + m.sumP, 0) / Math.max(1, fr), maxDrops: Math.max(0, ...M.map(m => m.maxDrops)), maxRings: Math.max(0, ...M.map(m => m.maxRings)),
+          meanRings: M.reduce((a, m) => a + m.sumRings, 0) / Math.max(1, fr), atCap: M.reduce((a, m) => a + m.atCap, 0) / Math.max(1, fr) * 100 }; }),
       st3cap: rounds.filter(r => r.stars === 3 && !r.assist).length / nR * 100,
       surpShown: rounds.filter(r => r.surpriseShown).length / nR * 100, surpPerChap: rounds.filter(r => r.surpriseShown).length / Math.max(1, chaps.length),
       surpAt: L.mean(rounds.filter(r => r.surpriseShown).map(r => r.surpriseAt)), surpPlayT: L.mean(rounds.filter(r => r.surpriseShown).map(r => r.playT)),
@@ -208,6 +236,13 @@ function table(rows, topicRows) {
     '| model | age | beat steps | ask → done s (p90) | done before prompt end % | early counted beats % | ignored taps % | over-taps / step (≥ 3 %) | steps with a nudge % (nudges/step) | 1st nudge after last beat s | steps with hint % / assist % | same answer as previous ask % | round opens with last answer % |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) { const b = r.beat; if (!b || !b.n) { out.push(`| ${r.model} | ${r.age} | 0 | | | | | | | | | ${f(r.repAns)} | ${f(r.repFirst)} |`); continue; }
     out.push(`| ${r.model} | ${r.age} | ${b.n} | ${f(b.dur)} (${f(b.durP90)}) | ${f(b.preDone)} | ${f(b.early)} | ${f(b.ignored)}${b.lis ? ' (listen ' + f(b.lis) + ')' : ''} | ${b.over.toFixed(2)} (${f(b.over3)}) | ${f(b.nudgeSteps)} (${b.nudges.toFixed(2)}) | ${f(b.nudgeLat)} | ${f(b.hintSteps)} / ${f(b.assistSteps)} | ${f(r.repAns)} | ${f(r.repFirst)} |${b.nudgeAt.length ? ' nudges at ' + b.nudgeAt.slice(0, 6).join(' ') : ''}`); }
+  out.push('', '**Floes at the ask** (the asked drum\'s hit centre vs its rest spot; r = hit radius). in-play = % of interactive frames the asked drum is > 0.25 r off rest. window = the 2 s after the ask (when the child reaches).', '',
+    '| model | age | asks | disp at ask px mean / p99 / max | p99 / r | |dent| p99 | window max px p99 | centre speed px/s mean / p99 | in-play > 0.25 r % |', '|---|---|---|---|---|---|---|---|---|');
+  for (const r of rows) { const F = r.floe; if (!F || !F.n) continue; out.push(`| ${r.model} | ${r.age} | ${F.n} | ${f(F.disp)} / ${f(F.dispP99)} / ${f(F.dispMax)} | ${F.dispR.toFixed(3)} | ${F.dent.toFixed(2)} | ${f(F.win)} | ${f(F.speed)} / ${f(F.speedP99)} | ${F.playFrac.toFixed(2)} |`); }
+  out.push('', '**Lanterns + weather per mood** (0 sunny, 1 breezy, 2 rain, 3 rainbow; cap = lanternSwingMax; turns Hz = swing reversals / 2 per lantern-second; particles cap 120, ambient rings cap 14 + front splash rings)', '',
+    '| model | age | mood | sim s | cap hits / min | |swing| > 0.2 % / > 0.3 % | max |swing| / |ω| rad/s | sway Hz | particles mean / max (at cap %) | rain drops max | rings mean / max |', '|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const r of rows) for (let i = 0; i < 4; i++) { const M = r.wxm && r.wxm[i]; if (!M || !M.sec) continue;
+    out.push(`| ${r.model} | ${r.age} | ${i} | ${M.sec.toFixed(0)} | ${M.capPerMin.toFixed(2)} | ${M.over02.toFixed(1)} / ${M.over03.toFixed(2)} | ${M.maxSwing.toFixed(3)} / ${M.maxV.toFixed(2)} | ${M.turnsHz.toFixed(2)} | ${f(M.meanP)} / ${M.maxP} (${M.atCap.toFixed(2)}) | ${M.maxDrops} | ${M.meanRings.toFixed(1)} / ${M.maxRings} |`); }
   return out.join('\n');
 }
 

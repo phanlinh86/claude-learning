@@ -1,7 +1,9 @@
-// Visual QA sweep (Lumi's Cloud Drums): every screen x 5 device shapes x EN/VI with emulated notch insets, every pool topic
-// per age (3..7) in its chapter mood (chapter i -> morning / noon / sunset / night), the colour drums on all 4 moods, and
-// in-page measurements (drum / hit sizes in CSS px, overlaps with Lumi / cymbal / bubble / HUD / garland / card / notch,
-// cushion and drum contrast against the real rendered background, colour-pair rule, colour-blind distance).
+// Visual QA sweep (Lumi's Ice Band): every screen x 5 device shapes (ip-p, ip-l, pad-p, pad-l, tall) x EN/VI with emulated
+// notch insets, every pool topic per age (3..7) in its chapter mood (chapter i -> sunny / breezy / rain / rainbow), the colour
+// drums on all 4 moods, and in-page measurements (drum / hit sizes in CSS px, overlaps with Lumi / cymbal / bubble / HUD /
+// ice-crystal garland / card / notch, ice-floe and drum contrast against the real rendered sea, colour-pair rule).
+// Floe metric: the floe's visible rim beside the drum vs the open SEA beside the floe (same height, not another floe, not
+// the shore). The old "cushion vs what is under it" sampled below the floe, which lands on the snowy shore -> stale.
 //   node tests/visual/screens.js            -> tests/out/visual/*.png + geometry[-DEV].json + issues[-DEV].txt
 //   DEV=ip-p,pad-l  LANGS=en  PART=screens,topics,moods  AGES=3,4  DPR=1|native  (subsets; run devices in parallel with DEV=…)
 // Report-only: drives the page through IB.debug and world input calls, never edits game/.
@@ -20,7 +22,7 @@ const POOLS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'size'
   5: ['colors', 'shapes', 'count', 'letters', 'animals'], 6: ['letters', 'lower', 'initial', 'add', 'count'],
   7: ['count', 'initial', 'add', 'sub', 'oddeven'] };
 const env = (k, d) => (process.env[k] ? process.env[k].split(',') : d);
-const DEV_LIST = env('DEV', ['ip-p', 'ip-l', 'pad-p', 'pad-l']), LANGS = env('LANGS', ['en', 'vi']);
+const DEV_LIST = env('DEV', ['ip-p', 'ip-l', 'pad-p', 'pad-l', 'tall']), LANGS = env('LANGS', ['en', 'vi']);
 const PARTS = new Set(env('PART', ['screens', 'topics', 'moods'])), AGES = env('AGES', ['3', '4', '5', '6', '7']).map(Number);
 const NATIVE = process.env.DPR === 'native';
 const until = (page, fn, arg, t = 30000) => page.waitForFunction(fn, arg, { timeout: t, polling: 30 });
@@ -85,7 +87,7 @@ function installProbe() {
         if (c.box.y < L.ins.top) iss.push(`drum ${c.id} top under notch`);
         if (phone && c.hitCss < 100) iss.push(`drum ${c.id} hit ${c.hitCss} css px < 100`);
         if (c.visCss < 60) iss.push(`drum ${c.id} visible ${c.visCss} css px < 60`);
-        // contrast: drum colour vs background beside it, cushion vs floor/sky below it
+        // contrast: drum colour vs the sea beside it; ice floe rim vs the open sea beside the floe
         const bgL = sample(c.box.x - 14, c.box.y + c.box.h * 0.5), bgR = sample(c.box.x + c.box.w + 14, c.box.y + c.box.h * 0.5);
         const body = sample(c.cx, c.cy + c.bh * 0.25), cushMid = sample(c.cush.x + c.cush.w / 2, c.cush.y + c.cush.h * 0.55), below = sample(c.cush.x + c.cush.w / 2, c.cush.y + c.cush.h + 16);
         c.samples = { bgL, bgR, body, cushMid, below };
@@ -93,7 +95,17 @@ function installProbe() {
           const base = hex(Array.isArray(P[c.color]) ? P[c.color][0] : (P[c.color].base || P[c.color]));
           const bgs = [bgL, bgR].filter(Boolean); if (bgs.length) { c.colCR = +Math.min(...bgs.map(b => cr(base, b))).toFixed(2); c.colDist = Math.min(...bgs.map(b => dist(base, b))); }
         }
-        if (cushMid && below) { c.cushCR = +cr(cushMid, below).toFixed(2); c.cushDist = dist(cushMid, below); if (c.cushDist < 30) iss.push(`cushion ${c.id} blends with what is under it (dist ${c.cushDist}, CR ${c.cushCR})`); }
+        // floe: rim just outside the drum body vs sea just outside the floe at the same height (skip points on other floes/drums/shore)
+        const fy = c.cush.y + c.cush.h * 0.35, inAny = (x, y) => ch.some(o => o !== c && ((x > o.cush.x - 6 && x < o.cush.x + o.cush.w + 6 && y > o.cush.y - 6 && y < o.cush.y + o.cush.h + 6) || (x > o.box.x && x < o.box.x + o.box.w && y > o.box.y && y < o.box.y + o.box.h)));
+        // the white floe TOP just beside the drum foot (the side face is meant to be sea-tinted: it is ice under water)
+        const rim = [sample(c.cush.x + c.cush.w * 0.12, c.cush.y + c.cush.h * 0.08), sample(c.cush.x + c.cush.w * 0.88, c.cush.y + c.cush.h * 0.08)].filter(Boolean);
+        const seaPts = [[c.cush.x - 16, fy], [c.cush.x + c.cush.w + 16, fy]].filter(([x, y]) => !inAny(x, y) && y < L.groundY - 30).map(([x, y]) => sample(x, y)).filter(Boolean);
+        c.samples.rim = rim; c.samples.sea = seaPts;
+        if (rim.length && seaPts.length) {
+          c.cushDist = Math.max(...rim.flatMap(r => seaPts.map(q => dist(r, q)))); c.cushCR = +Math.max(...rim.flatMap(r => seaPts.map(q => cr(r, q)))).toFixed(2);
+          if (c.cushDist < 30) iss.push(`floe ${c.id} blends with the sea (dist ${c.cushDist}, CR ${c.cushCR})`);
+        }
+        if (c.cush.y + c.cush.h > L.groundY - 24) iss.push(`floe ${c.id} bottom within 24 px of the shore (${Math.round(L.groundY - c.cush.y - c.cush.h)})`);
       }
       const lan = (w.lanterns || []).map(l => ({ x: Math.round(l.x), y: Math.round(l.y) }));
       for (const l of lan) {
@@ -206,15 +218,16 @@ async function screens(browser, srv, dev, lang) {
     await page.evaluate(() => { IB.debug.world.hintHand = null; });
   });
   await step(page, k, 'surprises', async () => {
+    // internal names lamb / bird = the baby seal pup / the puffin (DESIGN §0.1)
     await page.evaluate(() => { const w = IB.debug.world; w.surprise = 'lamb'; w._lambNext = 0.02; });
     await until(page, () => { const h = IB.debug.world.lamb; return h && h.state === 'sniff'; }, null, 20000);
-    await shot(page, `${k}-09-lamb`);
+    await shot(page, `${k}-09-seal-pup`);
     await page.evaluate(() => { const w = IB.debug.world, h = w.lambHit(); if (h) { w.pointerDown(h.x, h.y); w.pointerUp(h.x, h.y); } }); await sleep(300);
-    await shot(page, `${k}-09b-lamb-ball`);
+    await shot(page, `${k}-09b-seal-clap`);
     await quiet(page);
     await page.evaluate(() => { const w = IB.debug.world; w.surprise = 'bird'; w._birdNext = 0.02; });
     await until(page, () => { const b = IB.debug.world.bird; return b && b.state === 'perch'; }, null, 20000);
-    await sleep(300); await shot(page, `${k}-10-bird`);
+    await sleep(300); await shot(page, `${k}-10-puffin`);
     await quiet(page); await page.evaluate(() => { IB.debug.world.surprise = null; });
   });
   await step(page, k, 'pause', async () => {
@@ -232,16 +245,16 @@ async function screens(browser, srv, dev, lang) {
     await sleep(380); await shot(page, `${k}-13-wave`);
     await waitEv(page, 'cymbal'); await sleep(120); await shot(page, `${k}-14-cymbal`);
   });
-  await step(page, k, 'beat', async () => {   // age-4 beat mode (count) in chapter 2 = sunset
+  await step(page, k, 'beat', async () => {   // age-4 beat mode (count) in chapter 3 (index 2) = rain
     await round(page, 'count', 2, 1);
     await shot(page, `${k}-15-beat`); await G(page, k + '-beat');
     const cid = await page.evaluate(() => IB.debug.answer() && IB.debug.answer().drum);
     if (cid != null) { await page.evaluate(id => QA.tap(id), cid); await sleep(320); await page.evaluate(id => QA.tap(id), cid); await sleep(160); await shot(page, `${k}-16-beat-lit`); }
   });
-  await step(page, k, 'night', async () => {
+  await step(page, k, 'rainbow', async () => {   // chapter 4 = rainbow + the glitter snowflakes surprise (internal 'fireflies')
     await round(page, 'animals', 3, 1);
     await page.evaluate(() => { const w = IB.debug.world; w.surprise = 'fireflies'; w._firefliesNext = 0.02; }); await sleep(2600);
-    await shot(page, `${k}-17-night-stars`); await G(page, k + '-night');
+    await shot(page, `${k}-17-rainbow-snowflakes`); await G(page, k + '-rainbow');
     await quiet(page);
   });
   await step(page, k, 'talk', async () => {

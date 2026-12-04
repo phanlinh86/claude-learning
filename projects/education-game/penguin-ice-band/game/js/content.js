@@ -76,7 +76,7 @@
   var BDPQ = ['b', 'd', 'p', 'q'];                                   // at most one of these per round (mirror letters)
   var LOWER_PAIRS = [['m', 'w'], ['n', 'u']];
   var ADD_MAX = { 5: 10, 6: 10, 7: 20 }, SUB_MAX = 10, ODDEVEN_MAX = { 5: 10, 6: 12, 7: 20 }, DOTS_MAX = { 5: 10, 6: 12, 7: 12 };
-  var SIZE_K = { big: 1.25, small: 0.75, mid: 1 };   // mid = the size round's distractor (another colour, in between)
+  var SIZE_K = { big: 1.25, small: 0.8, mid: 1 };   // mid = the size round's distractor (another colour, in between)
   /* 'initial' words (the animal drums are the pictures). VI without the classifier "con" / "bạn". Same approach as the sister
    * games: the initial is the word's first letter with tone marks dropped; a letter with its own marks (e.g. ế → Ê) is not in
    * the VI letter pool, so such an animal would be left out of VI 'initial' rounds (none of the arctic six is).

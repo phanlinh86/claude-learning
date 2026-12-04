@@ -25,7 +25,7 @@
   var CONFIG = {
     // ---- timing / state machine (s)
     step: 1 / 120, maxFrame: 1.0,
-    roundsPerLevel: 4, chapterTimeLimit: 75, chapterMinRounds: 2,
+    roundsPerLevel: 4, chapterTimeLimit: 70, chapterMinRounds: 2,
     shortBudget: [1e9, 30, 48, 62],   // s into the chapter: a round starting later than this is short (2 targets / 2 beat steps)
     introTime: 2.5, levelDoneTime: 3.6,
     talkAfterAnswer: 1.6, talkAskTime: 12, talkGlowAfterAsks: 2, talkMaxAsks: 3, talkGiveUp: 12,
@@ -46,7 +46,7 @@
     item: { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 }, itemCap: 150, itemCapTall: 170, itemMin: { 3: 104, 4: 104, 5: 104, 6: 96, 7: 96 },
     maxDrums: { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 }, phoneMaxDrums: 4,   // ages ≥ 5 on phones / tall portrait: ≤ 4 drums (QA visual P1-1)
     spMin: 1.3, spMax: 1.7, spTight: 1.18, spZig: 0.95, zigK: 1.35, zigGap: 56, zigGain: 8, zigJit: 8,
-    sizeK: { big: 1.25, small: 0.75, mid: 1 }, beatK: 1.45, cushionK: 1.25, cushionHK: 0.32,
+    sizeK: { big: 1.25, small: 0.8, mid: 1 }, beatK: 1.45, cushionK: 1.25, cushionHK: 0.32,
     stagger: 28, staggerMin: 24, bobAmp: 3, bobPeriod: [2.6, 3.4],
     hitK: 0.6, hitPad: 14, hitDiaPhone: 200, cushionHitPad: 6,   // phones / tall: every drum's hit diameter ≥ 200 logical (≥ 100 css px even on a 360 px tall phone, the small drum too)
     fairSwipe: true, coreK: 0.42, corePad: 8,                   // judge the BODY core, brush the rim (playtest P1-1)

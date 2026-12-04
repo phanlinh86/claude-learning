@@ -1,10 +1,11 @@
-/* IB.Renderer (Lumi's Cloud Drums) — draws the rainbow cloud land and the cloud drums on one canvas (MECHANICS §3):
- * sky gradient (ambient colours crossfading morning → noon → sunset → night), star field, sun / moon, clouds, far
- * cloud mountains + islands, mid cloud hills + cottages, cloud floor (tools/env_scenes.js RECIPE), back particles, the
- * cymbal, Lumi (mood frames, blink, talk flaps, hop), the star-lantern string, cushions + bouncing drums, the beat card,
- * flying notes, surprises (lamb, bird, twinkle stars), the hint hand, front particles, fx and the chapter banner.
- * Title: Lumi waving a stick beside 3 cloud drums. Session done: Lumi dances under a rainbow and a string of every
- * star lantern lit this session. Logical coordinates (short side 720) × render scale rs = device pixels. */
+/* IB.Renderer (Lumi's Ice Band) — draws the arctic coast and the ice drums on one canvas (MECHANICS §3):
+ * sky gradient (weather ambient colours crossfading sunny → breezy → rain → rainbow), sun, clouds, the rainbow, far
+ * icebergs + snowy mountains, the sea band (_sea: RECIPE SEA from the horizon E.sea.y0 to the shore), mid floes + igloo,
+ * the snowy shore (tools/env_scenes.js RECIPE), back particles (glints, drifting snow, rain), the cymbal on its snow
+ * block, Lumi the penguin (mood frames, blink, talk flaps, hop), the ice-lantern string, ice floes + bouncing drums, the
+ * beat card, flying notes, surprises (seal pup, puffin, glitter snowflakes), the hint hand, front particles, fx and the
+ * chapter banner. Title: Lumi waving a stick beside 3 ice drums. Session done: Lumi dances under a rainbow and a string
+ * of every ice lantern lit this session. Logical coordinates (short side 720) × render scale rs = device pixels. */
 (function (IB) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -405,7 +406,7 @@
         x0 = (ins.left || 0) + 60; x1 = W - (ins.right || 0) - 60; by = gy - nh - 90;
       } else {
         nh = Math.min(330, H * 0.46); px = (ins.left || 0) + 40 + nh * 0.46;
-        x1 = W - (ins.right || 0) - 50; x0 = Math.max(px + nh * 0.6, x1 - clamp(W * 0.3, 300, 420)); by = gy - 120;
+        x1 = W - (ins.right || 0) - 50; x0 = Math.max(px + nh * 0.6, x1 - clamp(W * 0.38, 400, 460)); by = gy - 120;
       }
       if (C) { try { C.drawCymbal(this.g, { x: px + nh * 0.62, y: gy - 4, s: 0.75 }, { tilt: Math.sin(this.time * 2) * 0.04, ring: 0, night: this._night, t: this.time }); } catch (e) { /* skip */ } }
       this._lumi({ blink }, { x: px, y: gy - 4, h: nh }, { frame: 'lumi_full_wave' });
@@ -413,15 +414,18 @@
       const things = [{ kind: 'drum', color: 'red' }, { kind: 'shape', shape: 'star', color: 'yellow' }, { kind: 'drum', color: 'blue' }];
       const sz = portrait ? 104 : 100;
       this._miniRow(x0, x1, by, things, sz, { hit: i => (i === cur ? ph : 0), ring: i => (i === cur ? Math.max(0, 1 - ph * 1.3) : 0),
-        lanterns: portrait ? null : ['red', 'yellow', undefined, undefined], garlandY: by - sz * 2.3 });
+        lanterns: portrait || H < 760 ? null : ['red', 'yellow', undefined, undefined], garlandY: by - sz * 2.3 });
     }
     /* ---------- session done: Lumi dances under a string of every star lantern lit this session ---------- */
     _doneScene(w, o) {
       const W = this.W, H = this.H, t = this.time, L = this._L, ins = L.ins || {}, portrait = H > W, gy = L.groundY, C = CA(), g = this.g;
       this._galleryT += o.dt || 0;
       const panel = o.boxes && o.boxes.done;
-      const rb = Math.min(W * 0.62, 760), rx = portrait ? W / 2 : W * 0.6;
-      g.save(); g.globalAlpha = clamp(this._galleryT / 1.2, 0, 1) * 0.75; this._img('rainbow', rx - rb / 2, gy - rb * 0.5 - 40, rb, rb / 2); g.restore();
+      // the rainbow stands on the sea horizon (like the weather's), unless the rainbow chapter already shows one
+      if (!((this._amb && this._amb.rainbowA) > 0.3) && this._env && this._env.sea) {
+        const rb = Math.min(W * 0.9, 1100), rx = portrait ? W / 2 : W * 0.58;
+        g.save(); g.globalAlpha = clamp(this._galleryT / 1.2, 0, 1) * 0.7; this._img('rainbow', rx - rb / 2, this._env.sea.y0 - rb * 0.46, rb, rb / 2); g.restore();
+      }
       if (C && L.cymbal) { try { C.drawCymbal(g, L.cymbal, { tilt: Math.sin(t * 6) * 0.08, ring: Math.max(0, Math.sin(t * 3)), night: this._night, t }); } catch (e) { /* skip */ } }
       this._lumi({ hop: Math.max(0, Math.sin(t * 5)) * 0.6 }, L.lumi, { frame: Math.sin(t * 3) > 0 ? 'lumi_dance' : 'lumi_cheer' });
       const cols = [];

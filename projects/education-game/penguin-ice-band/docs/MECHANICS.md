@@ -211,7 +211,7 @@ w.hintHand {x, y (fingertip, +_px _py), press 0..1, alpha, mode 'tap'|'swipe', i
 - **Ghost hand**: tap mode (1.6 s cycle, 3.2 s long) glides in from (+70, +110), taps the moving drum twice, drifts back fading.
 
 ## 6. Rounds, help, stars
-- Rounds per chapter 4; after ≥ 2 rounds once the chapter passed 75 s → Talk time. A round starting later than [–, 30, 48, 62] s
+- Rounds per chapter 4; after ≥ 2 rounds once the chapter passed 70 s (playtest R1; was 75) → Talk time. A round starting later than [–, 30, 48, 62] s
   into the chapter is short (2 targets; beat: 2 steps).
 - Stars 3 / 2 / 1 for 0 / 1 / ≥ 2 misses, at most 2 when a note was assisted; +1 for a right Talk answer. Only wrong judged
   contacts are misses (never in beat mode).

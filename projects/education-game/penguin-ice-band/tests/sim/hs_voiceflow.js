@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const serve = require('../e2e/serve');
 const args = process.argv.slice(2), get = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const AGES = get('ages', '4').split(',').map(Number), LANGS = get('langs', 'en,vi').split(','), MIN = +get('minutes', 4), SKILL = get('skill', '0.8');
-const VP = { width: 1180, height: 820 }, CHILD = get('child', '1') === '1', VARIANT = get('variant', ''), TAG = get('tag', '');
+const LEVEL = get('level', ''), CFG = JSON.parse(get('config', '{}')), VP = { width: 1180, height: 820 }, CHILD = get('child', '1') === '1', VARIANT = get('variant', ''), TAG = get('tag', '');
 
 /** In-page 4-year-old (replaces ?bot=1 with --child 1): listens until Lumi stops talking, thinks 1.3–2.6 s (eager: p 0.25 taps
  *  0.6–1.6 s after the prompt STARTED), right with p 0.82, retries 0.8–1.6 s after Lumi's correction; song: taps a drum 0.8–3 s
@@ -100,7 +100,7 @@ function fakeTTS() {
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto(`${srv.url}?speed=1&${CHILD ? '' : 'bot=1&skill=' + SKILL + '&'}age=${age}&lang=${lang}&seed=${77 + age}`);
+    await page.goto(`${srv.url}?speed=1&${CHILD ? '' : 'bot=1&skill=' + SKILL + '&'}age=${age}&lang=${lang}&seed=${77 + age}${LEVEL ? '&level=' + LEVEL : ''}`);   // --level 2: seed 81 (age 4) → chapter 3 = count (beat mode)
     await page.waitForFunction(() => window.IB && IB.debug && IB.debug.mode === 'title', null, { timeout: 20000 });
     await page.keyboard.press('Shift');   // a user gesture: unlocks audio + voice (keydown listener)
     await page.evaluate(() => {
@@ -114,6 +114,21 @@ function fakeTTS() {
         const p = say(text, o); if (p && p.then) p.then(x => { r.res = x && x.reason; }); return p;
       };
       IB.debug.startGame();
+    });
+    if (Object.keys(CFG).length) await page.evaluate(c => Object.assign(IB.debug.world.cfg, c), CFG);   // --config '{"beatListen":1.3}' (sim only)
+    if (get('protectNumber', '') === '1') await page.evaluate(() => {
+      // PROPOSAL (sim only, through the voice layer): a beat COUNT word ("One!") never cuts the beat prompt before its number
+      // phrase ("Three times!") has been spoken — it is skipped instead (the card still lights the dot).
+      const say = IB.Voice.say, BEAT = /(beat the big drum|gõ trống to)/i;
+      window.__skippedCounts = 0;
+      IB.Voice.say = (text, o) => {
+        const cur = window.__tts.filter(x => !x.end).pop();
+        if (o && o.interrupt && /^[^ ,]+!$/.test(String(text).trim()) && cur && BEAT.test(cur.text)) {
+          const first = cur.text.split('!')[0] + '!', need = 300 + 75 * first.length / 0.9;
+          if (performance.now() - cur.start < need) { window.__skippedCounts++; return Promise.resolve({ reason: 'skipped' }); }
+        }
+        return say(text, o);
+      };
     });
     if (VARIANT === 'quiet') await page.evaluate(() => {
       // PROPOSAL P1-2 simulated through the i18n layer: no songDone line (the cascade + Lumi's dance say it), the song ask

@@ -46,6 +46,19 @@ function mkWorld(o) {
  *                  the number first; ≈ the prompt length). Models the proposed `CONFIG.beatListen` (or "count from the end of
  *                  the prompt" in main.js). */
 function applyProto(w, P) {
+  // chapterCap s — PREDICTIVE chapter end (proposal): after ≥ chapterMinRounds rounds, start another round only when the time
+  // so far + the mean round length of THIS chapter stays ≤ chapterCap (instead of "stop once the chapter passed 75 s").
+  if (P.chapterCap) {
+    w._nextRound = function () {
+      const cfg = this.cfg;
+      this._surprisesLeave(); this._clearRound(true); this.cur = null;
+      this.round++;
+      const el = this.time - this.levelStartTime, avg = (el - cfg.introTime) / Math.max(1, this.round);
+      const long = this.round >= cfg.chapterMinRounds && el + avg > P.chapterCap;
+      if (this.round < this.roundsPerLevel && !long) this._beginRound();
+      else { if (this.round < this.roundsPerLevel) this.roundsPerLevel = this.round; this._startTalk(); }
+    };
+  }
   if (P.beatListen) {
     const ask = w._ask, hit = w._beatHit;
     w._ask = function (first) { this._pAskT = this.time; return ask.call(this, first); };
@@ -137,7 +150,7 @@ class Kid {
     if (it && e.type === 'ring' && e.judged && it.judged === undefined) it.judged = e.id;
     if (it && e.type === 'assist') it.assisted = true;
     if (it && e.type === 'wrong' && it.judged === e.id && e.id !== it.id && it.want === it.id) it.unfairMiss = true;
-    if (e.type === 'ask') this.t = this.p.prompt + this.rf(this.p.think);
+    if (e.type === 'ask') { this.t = this.p.prompt + this.rf(this.p.think); if (this.p.pLapse && e.first && this.r.chance(this.p.pLapse)) { this.lapseT = this.rf(this.p.lapse); this.stats.lapses = (this.stats.lapses || 0) + 1; } }
     if (e.type === 'idle' || e.type === 'hint' || e.type === 'wrong' || e.type === 'beatNudge') this.t = Math.min(this.t, this.p.prompt * 0.6 + this.rf(this.p.between));   // Lumi speaks again
   }
   talk(dt) {
@@ -155,8 +168,19 @@ class Kid {
   tap(x, y) { this.stats.taps++; return this.f.gesture(x, y, x, y, 0, this.rf(this.p.hold), { slip: this.r.chance(this.p.pSlip) }); }
   /** Tap drum c (aim error ± aim × r). */
   tapDrum(c) {
-    const h = this.w.drumHit(c.id), r = this.r, a = this.p.aim * h.r, ang = r.float(0, Math.PI * 2), d = a * Math.sqrt(r.next());
+    // aimLag s: the finger goes where the child SAW the drum aimLag s ago (eye → hand latency; the floe keeps bobbing meanwhile)
+    let h = this.w.drumHit(c.id); const r = this.r;
+    if (this.p.aimLag && this.hist && this.hist[c.id]) { const hs = this.hist[c.id], tt = this.w.time - this.p.aimLag; let q = hs[0]; for (const e of hs) if (e.t <= tt) q = e; h = { x: q.x, y: q.y, r: h.r }; }
+    // rimK [a, b]: the finger lands on the rim annulus a..b × hit r (outside the judged core) — a "rim / brush" tapper
+    let d, ang = r.float(0, Math.PI * 2);
+    if (this.p.rimK) d = r.float(this.p.rimK[0], this.p.rimK[1]) * h.r; else d = this.p.aim * h.r * Math.sqrt(r.next());
     return this.tap(h.x + Math.cos(ang) * d, h.y + Math.sin(ang) * d);
+  }
+  /** per-drum history of hit centres (last 1 s) for aimLag */
+  track() {
+    if (!this.p.aimLag) return;
+    const w = this.w; this.hist = this.hist || {};
+    for (const c of w.drums) { if (c.state !== 'stand') continue; const a = this.hist[c.id] = this.hist[c.id] || []; a.push({ t: w.time, x: c.cx, y: c.cy }); while (a.length && a[0].t < w.time - 1) a.shift(); }
   }
   /** A swipe through drum c from one side (sloppy: it starts further out, maybe on the neighbour). */
   swipeDrum(c, o) {
@@ -225,6 +249,8 @@ class Kid {
   }
   step(dt) {
     const w = this.w, p = this.p;
+    this.track();
+    if (this.lapseT > 0) { this.lapseT -= dt; this.f.cancel(); return; }   // 'lapse': looks away, touches nothing
     if (w.state === 'talk') { this.f.cancel(); return this.talk(dt); }
     this.talkT = -1;
     if (w.state !== 'round' && w.state !== 'roundDone') { this.f.cancel(); return; }
@@ -386,6 +412,10 @@ function makeModel(name, w, age, seed) {
   if (name === 'drummer') return new WildDrummer(w, typicalProfile(age), seed);
   if (name === 'stopper') return new Stopper(w, typicalProfile(age), seed);
   if (name === 'frozen') return new Stopper(w, typicalProfile(age), seed, { pStop: 1, pResume: 0 });   // stops mid-count, never resumes
+  if (name === 'rim') return new Kid(w, Object.assign(typicalProfile(age), { rimK: [0.72, 1.0], pSwipe: 0 }), seed);   // always taps the rim (outside the core): judged on release
+  if (name === 'lag') return new Kid(w, Object.assign(typicalProfile(age), { aimLag: 0.3 }), seed);   // aims where the drum was 0.3 s ago
+  if (name === 'lagrim') return new Kid(w, Object.assign(typicalProfile(age), { aimLag: 0.3, rimK: [0.72, 1.0], pSwipe: 0 }), seed);
+  if (name === 'lapse') return new Kid(w, Object.assign(typicalProfile(age), { pLapse: 0.25, lapse: [20, 70] }), seed);   // at a round's first ask (p .25) stops touching for 20–70 s
   if (/^bot/.test(name)) return new BotModel(w, +name.slice(3) || 0.8, seed);
   throw new Error('unknown model ' + name);
 }

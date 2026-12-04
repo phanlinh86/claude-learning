@@ -16,7 +16,15 @@
   let lastSpoken = '';
   const T1 = (key, p) => (IB.I18N ? IB.I18N.t(curLang(), key, Object.assign({ child: S.name || '' }, p || {})) : key);
   // never the same wording twice in a row: re-roll a variant that repeats the line just spoken
-  const T = (key, p) => { let r = T1(key, p); for (let k = 0; k < 3 && r && r === lastSpoken; k++) r = T1(key, p); return r; };
+  // and (playtest R3) never one of the last 3 wordings of the same key
+  const keyHist = {};
+  const T = (key, p) => {
+    const h = keyHist[key] || (keyHist[key] = []);
+    let r = T1(key, p);
+    for (let k = 0; k < 6 && r && (r === lastSpoken || h.includes(r)); k++) r = T1(key, p);
+    if (r) { h.push(r); if (h.length > 3) h.shift(); }
+    return r;
+  };
 
   /* ---------- settings (URL flags never saved) ---------- */
   const DEF = { age: 4, lang: (navigator.language || 'en').toLowerCase().startsWith('vi') ? 'vi' : 'en', name: '', sfx: true, music: true, voice: true, mic: true, volume: 1 };
@@ -240,6 +248,15 @@
   }
 
   let songWords = '', songChapter = -1;
+  // functional QA F-3: a surprise that appears during the protected question is named once Lumi is free (≤ 6 s later)
+  let freeLine = null;
+  function sayWhenFree(key) { if (canInterrupt() && !speaking()) speak(T(key)); else freeLine = { key, until: performance.now() + 6000 }; }
+  function flushFreeLine() {
+    if (!freeLine) return;
+    if (performance.now() > freeLine.until || (mode !== 'play')) { freeLine = null; return; }
+    if (world.card && world.card.lit > 0) return;   // never between the beats of a count
+    if (canInterrupt() && !speaking()) { const k = freeLine.key; freeLine = null; speak(T(k)); }
+  }
   function onEvent(e) {
     switch (e.type) {
       case 'level': {
@@ -301,7 +318,10 @@
           lumiMood(e.i % 2 ? 'beat' : 'idle', 0.25);
           const cd = world.card;
           render.burst('count', cd ? cd.x : e.x, cd ? cd.y - (cd.h || 140) * 0.5 - 20 : e.y - 60, { n: e.i });
-          if (e.i < e.n) {
+          // playtest R2: while the beat prompt's first words ("Three times!") are still pending or playing, the count
+          // word would cut the number off — the card dot and the boom carry the count instead
+          const sinceP = performance.now() - promptStart, numberPlaying = pendingPrompt || (sinceP < 1400 && performance.now() < promptUntil);
+          if (e.i < e.n && !numberPlaying) {
             const txt = line('sayCount', e.i, '') || String(e.i);
             promptUntil = 0; pendingPrompt = null;
             speak(txt, { interrupt: true });
@@ -317,7 +337,7 @@
         else if (idleSaid >= 5 && !bot) pause();
         break;
       case 'land':
-        IB.Audio.play('poof', { v: e.v || 1 });
+        if ((e.v || 1) > 3) IB.Audio.play('poof', { v: e.v || 1 });
         if ((e.v || 1) > 3) render.burst('puff', e.x, e.y, { n: 5, color: '#FFFFFF' });
         break;
       case 'splash':
@@ -417,7 +437,7 @@
       case 'drumsOut': IB.Audio.play('out'); break;
       case 'lamb':
         IB.Audio.play('baa');
-        if (canInterrupt()) speak(T('surprise.lamb'));
+        sayWhenFree('surprise.lamb');
         break;
       case 'lambTap':
         stats.lambTaps++;
@@ -427,7 +447,7 @@
         break;
       case 'bird':
         IB.Audio.play('tweet');
-        if (canInterrupt()) speak(T('surprise.bird'));
+        sayWhenFree('surprise.bird');
         break;
       case 'birdTap':
         stats.birdTaps++;
@@ -437,7 +457,7 @@
         break;
       case 'fireflies':
         IB.Audio.play('twinkle');
-        if (canInterrupt()) speak(T('surprise.fireflies'));
+        sayWhenFree('surprise.fireflies');
         break;
       case 'fireflyTap': {
         stats.fireflyTaps++;
@@ -558,6 +578,7 @@
     weather.update(dt * Math.min(speed, 4), {});
     const sp = speaking();
     IB.Audio.duck(sp);
+    flushFreeLine();
     if (IB.Audio.tick) IB.Audio.tick(dt);
     render.draw(world, weather, { boxes: domBoxes(), dt: dt * Math.min(speed, 4), lang: curLang(), title: mode === 'title' || mode === 'loading', speaking: sp, done: mode === 'done', debug: FLAGS.debug });
     // letterbox bars (screens beyond the 1600 clamp) take the sky / floor colours instead of a flat cream (visual P2-10)

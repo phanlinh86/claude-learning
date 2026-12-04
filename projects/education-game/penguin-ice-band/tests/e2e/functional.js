@@ -1,10 +1,11 @@
-// Functional QA (Lumi's Cloud Drums) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
+// Functional QA (Lumi's Ice Band) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
 // Every tap / swipe is a REAL CDP touch sequence (Input.dispatchTouchEvent → pointer events → IB.Input → World): the bot
 // bypasses the input layer, so this suite is the proof that fingers work.
 //   node tests/e2e/functional.js                          (all: 4 devices + 10 bot sessions)
 //   ONLY=iphone-portrait node tests/e2e/functional.js     (one device, no bot sessions)
 //   TESTS=tap_right,song_swipe node tests/e2e/functional.js   (a subset of the per-device tests)
 //   SKIP_BOT=1 node tests/e2e/functional.js               (skip the full bot sessions)
+//   BOT_ONLY=1 node tests/e2e/functional.js               (only the 10 bot sessions, ages 3–7 × EN/VI)
 // Writes screenshots + results.json to tests/out/functional/. Exits 1 on any failure.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -22,6 +23,9 @@ const BOT_RUNS = [];
 const BOT_SPEED = +process.env.BOT_SPEED || 8, BOT_PAR = +process.env.BOT_PAR || 4;
 const VI_CHARS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 // a raw i18n key, an unfilled {param}, or a JS hole in a spoken line
+// leftovers of the cloud-drums fork that must never be spoken (DESIGN §0.6)
+const BANNED = /\bbibi\b|\bclouds?\b|\bmoo\b|\bcow\b|\bpuppy\b|(^|[^\p{L}])(cún|mây|cừu|đom đóm)(?=$|[^\p{L}])/iu;
+const REQ_ASSETS = ['seal', 'seal_clap', 'puffin', 'puffin_sing', 'glint', 'drift', 'flake', 'drop', 'splash'].concat(...['far', 'mid', 'ground'].map(l => ['sunny', 'breezy', 'rain', 'rainbow'].map(m => l + '_' + m)));
 const RAW = /\{|\}|undefined|NaN|\bnull\b|\[object|\b(ui|p|talk|topic|weather|right|wrong|surprise|lamb|bird|firefly|lumi|count|name|idle|session)\.[a-z0-9]/i;
 
 const results = [];
@@ -241,6 +245,11 @@ T.boot_title = async ({ page, url, d, errors }) => {
   check(await visible(page, 'hud'), 'HUD not shown in play');
   await page.waitForTimeout(1500);
   check(errors.length === e0, 'boot errors: ' + errors.slice(e0).join(' | '));
+  const as = await page.evaluate(req => ({ missing: IB.Assets.missing.slice(), loaded: IB.Assets.loaded, total: IB.Assets.total, absent: req.filter(n => !IB.Assets.files[n] || !IB.Assets.has(n)),
+    bad: Object.keys(IB.Assets.images).filter(n => IB.Assets.images[n] && !(IB.Assets.images[n].naturalWidth > 0)) }), REQ_ASSETS);
+  check(as.missing.length === 0, 'IB.Assets.missing: ' + as.missing.join(', '));
+  check(as.absent.length === 0, 'required ice-band assets not loaded: ' + as.absent.join(', '));
+  check(as.bad.length === 0 && as.loaded === as.total && as.total > 0, 'assets with zero size / not all loaded: ' + JSON.stringify(as));
 };
 T.tap_right = async ({ page, cdp, url, d }) => {
   await setupRound(page, url);
@@ -531,9 +540,11 @@ T.beat_count = async ({ page, cdp, url, d }) => {
   check(rd && rd.stars === 3, 'beat round stars: ' + JSON.stringify(rd));
   await page.waitForTimeout(400);
   const log = await page.evaluate(n => IB.debug.voiceLog.slice(n).map(x => x.text), L0);
-  check(log.includes('One!'), 'no count word "One!" in the voice log: ' + JSON.stringify(log));
+  // playtest R2: a count word is skipped on purpose while the beat prompt's number ("Two times!") is still playing — this test
+  // drums right after the ask, so "One!" may be silent; the card dot + boom carry it and the right line says the number
+  if (!log.includes('One!')) console.log('      beat_count: "One!" skipped while the prompt number was playing (by design)');
   const maxNeed = Math.max(...st0.steps), word = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][maxNeed];
-  if (maxNeed >= 3) check(log.includes('Two!'), 'no count word "Two!" in the voice log: ' + JSON.stringify(log));
+  if (maxNeed >= 3 && !log.includes('Two!')) console.log('      beat_count: "Two!" skipped while the prompt number was playing (by design)');
   check(log.some(t => t.startsWith(word + '!') && t.length > word.length + 2), `no beat right line starting "${word}!" in the voice log: ` + JSON.stringify(log));
   check(!log.some(t => RAW.test(t)), 'raw key in the beat lines: ' + JSON.stringify(log));
   console.log(`      beat_count ${d.name} round ${st0.round}: steps ${st0.steps.join('/')}, lines ${JSON.stringify(log.slice(0, 12))}`);
@@ -605,7 +616,7 @@ T.beat_nudge = async ({ page, cdp, url, d }) => {
   check(await page.evaluate(() => IB.debug.world.card.lit) === 1, 'the nudge reset the card');
 };
 T.animal_prompt = async ({ page, cdp, url, d }) => {
-  // "Who says moo? Tap the cow!" — find a cow ask (seeded), check the bubble / voice log, then tap it: "Moo! The cow!"
+  // "Who says arf arf? Tap the seal!" — find a seal ask (seeded), check the bubble / voice log, then tap it
   let found = null, tried = [];
   for (let seed = 30; seed < 60 && !found; seed++) {
     await setupRound(page, url, { topic: 'animals', age: 4, seed });
@@ -613,25 +624,25 @@ T.animal_prompt = async ({ page, cdp, url, d }) => {
       const a = await page.evaluate(() => { const w = IB.debug.world, an = IB.debug.answer(); const c = an && an.drum != null ? w.drumById(an.drum) : null; return c ? { id: c.id, animal: c.thing.animal, bubble: document.getElementById('bubbleText').textContent, at: IB.debug.drumScreen(c.id) } : null; });
       if (!a) break;
       tried.push(a.animal);
-      if (a.animal === 'cow') { found = a; break; }
+      if (a.animal === 'seal') { found = a; break; }
       await tap(cdp, page, a.at); await page.waitForTimeout(300);
       if (await page.evaluate(() => IB.debug.world.state !== 'round')) break;
       try { await waitAsk(page, 8000); } catch (e) { break; }
     }
   }
-  check(found, 'no cow asked in 30 seeds: ' + tried.join(','));
+  check(found, 'no seal asked in 30 seeds: ' + tried.join(','));
   const L0 = await page.evaluate(() => IB.debug.voiceLog.length - 6);
   const log0 = await page.evaluate(n => IB.debug.voiceLog.slice(Math.max(0, n)).map(x => x.text), L0);
-  check(/moo/i.test(found.bubble) && /cow/i.test(found.bubble), 'the cow prompt does not name moo + cow: ' + found.bubble);
-  check(log0.includes(found.bubble), 'the cow prompt is not in the voice log: ' + JSON.stringify({ bubble: found.bubble, log0 }));
-  console.log(`      animal_prompt ${d.name}: "${found.bubble}" (Who says moo: ${/Who says moo\?/.test(found.bubble)})`);
+  check(/arf/i.test(found.bubble) && /seal/i.test(found.bubble), 'the seal prompt does not name arf + seal: ' + found.bubble);
+  check(log0.includes(found.bubble), 'the seal prompt is not in the voice log: ' + JSON.stringify({ bubble: found.bubble, log0 }));
+  console.log(`      animal_prompt ${d.name}: "${found.bubble}" (Who says arf: ${/Who says arf/.test(found.bubble)})`);
   const v1 = await page.evaluate(() => IB.debug.voiceLog.length), n0 = await evLen(page);
   await tap(cdp, page, found.at);
   await page.waitForTimeout(500);
   const evs = await evSince(page, n0);
   const log = await page.evaluate(n => IB.debug.voiceLog.slice(n).map(x => x.text), v1);
-  check(evs.some(e => e.type === 'right' && e.id === found.id), 'tap on the cow: ' + types(evs));
-  check(log.some(t => /moo/i.test(t) && /cow/i.test(t)), 'no "Moo! The cow!" right line: ' + JSON.stringify(log));
+  check(evs.some(e => e.type === 'right' && e.id === found.id), 'tap on the seal: ' + types(evs));
+  check(log.some(t => /arf/i.test(t) && /seal/i.test(t)), 'no "Arf arf! The seal!" right line: ' + JSON.stringify(log));
 };
 T.song_swipe = async ({ page, cdp, url, d }) => {
   await setupRound(page, url, { seed: 9 });
@@ -759,7 +770,8 @@ T.lumi_repeat = async ({ page, cdp, url }) => {
 T.talk_time_tap = async ({ page, url, d }) => {
   await setupRound(page, url, { topic: 'colors', age: 4, seed: 12 });
   await page.evaluate(() => { IB.debug.setBot(true, 1); IB.debug.setSpeed(8); });
-  await page.waitForFunction(() => IB.debug.world.state === 'talk', null, { timeout: 120000, polling: 'raf' });
+  // switch the bot off in the same frame Talk opens (at speed 8 on a busy box it would otherwise answer first)
+  await page.waitForFunction(() => { if (IB.debug.world.state === 'talk') { IB.debug.setBot(false); IB.debug.setSpeed(1); return true; } return false; }, null, { timeout: 120000, polling: 'raf' });
   await page.evaluate(() => { IB.debug.setBot(false); IB.debug.setSpeed(1); });
   await page.waitForTimeout(700);
   const t = await page.evaluate(() => ({ answered: IB.debug.world.talkAnswered, answer: IB.debug.world.talk.answer, n: document.querySelectorAll('#talkChoices button').length, mode: IB.debug.mode, q: document.getElementById('talkQ').textContent }));
@@ -788,7 +800,8 @@ T.pause_resume = async ({ page, url }) => {
   check(t1 === t0, 'world kept running while paused');
   const L0 = await saidLen(page);
   await tapEl(page, '#btnResume');
-  await page.waitForTimeout(700);
+  await page.waitForFunction(n => window.__said.length > n, L0, { timeout: 4000 }).catch(() => {});   // main repeats it 0.3 s after resume
+  await page.waitForTimeout(200);
   const s = await page.evaluate(n => ({ mode: IB.debug.mode, t: IB.debug.world.time, said: window.__said.slice(n).map(x => x.text), bubble: document.getElementById('bubbleText').textContent }), L0);
   check(s.mode === 'play' && s.t > t1, 'resume did not continue: ' + JSON.stringify(s));
   check(!(await visible(page, 'scrPause')), 'pause screen still shown');
@@ -928,6 +941,14 @@ async function surpriseTest({ page, cdp, url, d }, kind, level) {
     return { s, bad };
   }, fn);
   check(chk.bad.length === 0, kind + ': ' + chk.bad.join('; '));
+  const env = await page.evaluate(() => IB.debug.weather.ambient.env);
+  if (kind === 'fireflies') check(env === 'rainbow', 'snowflakes outside the rainbow chapter: env ' + env);
+  // the surprise lines are optional (spoken only when no prompt is protected) — check the line tables say seal / puffin / snowflake
+  const want = { lamb: [/seal/i, /hải cẩu/i], bird: [/puffin/i, /chim/i], fireflies: [/snowflake/i, /tuyết/i] }[kind];
+  const tab = await page.evaluate(k => ['en', 'vi'].map(l => [].concat(IB.I18N.raw(l, 'surprise.' + k) || [])), kind);
+  check(tab[0].length && tab[0].every(t => want[0].test(t)) && tab[1].length && tab[1].every(t => want[1].test(t)), `${kind}: surprise.${kind} lines do not name the arctic friend: ` + JSON.stringify(tab));
+  const sl = await page.evaluate(() => IB.debug.voiceLog.slice(-8).map(x => x.text));
+  check(!sl.some(t => BANNED.test(t)), `${kind}: cloud-drums leftovers spoken: ` + JSON.stringify(sl));
   await shot(page, d, '9-' + kind);
   const tapEv = { lamb: 'lambTap', bird: 'birdTap', fireflies: 'fireflyTap' }[kind];
   const s2 = await page.evaluate(f => IB.debug[f](), fn);   // fresh position (it moves)
@@ -954,8 +975,8 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="vi"]');
   await page.waitForTimeout(200);
   let s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), age: document.getElementById('titleAge').textContent, title: document.title, saved: IB.debug.getState().settings.lang }));
-  check(s.html === 'vi' && /Cún Lumi/.test(s.logo) && /Trống Mây/.test(s.logo) && s.play === 'Chơi' && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
-  check(/Trống Mây/.test(s.title), 'VI document title: ' + s.title);
+  check(s.html === 'vi' && /Cánh Cụt Lumi/.test(s.logo) && /Ban Nhạc Băng/.test(s.logo) && s.play === 'Chơi' && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
+  check(/Ban Nhạc Băng|Cánh Cụt/.test(s.title), 'VI document title: ' + s.title);
   await shot(page, d, 'a-title-vi');
   await tapEl(page, '#btnPlay');
   await page.evaluate(() => window.__qa.hook());
@@ -975,11 +996,14 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="en"]');
   await page.waitForTimeout(200);
   s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), saved: IB.debug.getState().settings.lang }));
-  check(s.html === 'en' && /Lumi/.test(s.logo) && /Cloud Drums/.test(s.logo) && s.play === 'Play' && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
+  check(s.html === 'en' && /Lumi/.test(s.logo) && /Ice Band/.test(s.logo) && s.play === 'Play' && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
   await tapEl(page, '#btnPlay');
   await waitAsk(page, 25000);
   const eb = await page.evaluate(() => document.getElementById('bubbleText').textContent);
   check(!VI_CHARS.test(eb) && eb.length > 3, 'bubble not English after switching back: ' + eb);
+  const all = await page.evaluate(() => window.__said.map(x => x.text).concat(IB.debug.voiceLog.map(x => x.text), [document.getElementById('bubbleText').textContent]));
+  const banned = all.filter(t => BANNED.test(t));
+  check(banned.length === 0, 'cloud-drums leftovers spoken: ' + JSON.stringify(banned.slice(0, 4)));
 };
 T.parent_gate = async ({ page, cdp, url }) => {
   await gotoTitle(page, url + '?mute=1');
@@ -1030,7 +1054,7 @@ T.settings_persist = async ({ page, cdp, url }) => {
   await page.waitForTimeout(200);
   check(await visible(page, 'scrTitle'), 'Done did not return to the title');
   const keys = await page.evaluate(() => Object.keys(localStorage));
-  check(keys.includes('ib:settings') && keys.every(k => k.startsWith('ib:')), 'storage keys not under cd: — ' + keys.join(','));
+  check(keys.includes('ib:settings') && keys.every(k => k.startsWith('ib:')), 'storage keys not under ib: — ' + keys.join(','));
   await gotoTitle(page, url + '?mute=1');
   let s = await page.evaluate(() => ({ st: IB.debug.getState().settings, age: document.getElementById('titleAge').textContent, html: document.documentElement.lang, vol: document.getElementById('optVolume').value, music: document.getElementById('optMusic').checked, sfx: document.getElementById('optSfx').checked, name: document.getElementById('inpName').value }));
   check(s.st.age === 6 && s.st.lang === 'vi' && s.st.name === 'Mầm' && Math.abs(s.st.volume - 0.4) < 1e-6 && s.st.music === false && s.st.sfx === false, 'settings not kept across reload: ' + JSON.stringify(s.st));
@@ -1120,9 +1144,79 @@ T.url_age_shown = async ({ page, url }) => {
   check(bad.length === 0, 'the title age differs from the age played: ' + bad.join('; '));
 };
 
-const CORE = ['boot_title', 'tap_right', 'tap_wrong', 'swipe_from_right', 'swipe_from_sky', 'rim_tap', 'tap_sky_soft', 'song_swipe', 'song_band_press', 'rotate_mid_round', 'rotate_bouncing', 'surprise_lamb', 'surprise_bird', 'surprise_fireflies'];
+T.world_floes = async ({ page, cdp, url, d }) => {
+  // DESIGN §0.5: every drum has rip + floeTilt; a `splash` follows each `land`; rip = 1 on landing, decays in CONFIG.ripT;
+  // the floes rock (floeTilt changes, |floeTilt| ≤ floeTiltAmp); main calls world.setWind every frame
+  await setupRound(page, url, { seed: 23 });
+  await page.evaluate(() => { const w = IB.debug.world; if (!w.__sw) { const o = w.setWind; w.__sw = 0; w.setWind = function (v) { w.__sw++; return o.apply(this, arguments); }; } });
+  const f0 = await page.evaluate(() => IB.debug.world.drums.filter(c => c.state === 'stand').map(c => ({ id: c.id, rip: c.rip, ft: c.floeTilt, prip: c._prip, pft: c._pfloeTilt })));
+  check(f0.length && f0.every(c => typeof c.rip === 'number' && isFinite(c.rip) && typeof c.ft === 'number' && isFinite(c.ft) && typeof c.prip === 'number' && typeof c.pft === 'number'), 'drum fields rip / floeTilt / _prip / _pfloeTilt: ' + JSON.stringify(f0));
+  await page.waitForTimeout(900);
+  const f1 = await page.evaluate(() => ({ d: IB.debug.world.drums.filter(c => c.state === 'stand').map(c => ({ id: c.id, ft: c.floeTilt })), amp: IB.CONFIG.floeTiltAmp, ripT: IB.CONFIG.ripT, sw: IB.debug.world.__sw }));
+  check(f1.d.some(c => Math.abs(c.ft - (f0.find(q => q.id === c.id) || {}).ft) > 1e-4), 'floeTilt does not change (floes do not rock): ' + JSON.stringify([f0, f1.d]));
+  check(f1.d.every(c => Math.abs(c.ft) <= f1.amp + 1e-6), 'floeTilt beyond CONFIG.floeTiltAmp: ' + JSON.stringify(f1));
+  check(f1.sw >= 10, 'world.setWind not called every frame (' + f1.sw + ' calls in 0.9 s)');
+  // record each drum's rip at the moment of its land / splash event (world time is dt-capped on a slow headless box)
+  await page.evaluate(() => { const w = IB.debug.world; window.__rips = []; const o = w._emit; w._emit = function (e) { if (e.type === 'land' || e.type === 'splash') { const c = w.drumById(e.id); window.__rips.push({ type: e.type, id: e.id, rip: c ? c.rip : -1 }); } return o.call(this, e); }; });
+  const i = await info(page);
+  const n0 = await evLen(page);
+  await tap(cdp, page, i.at);
+  await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'land' && e.id === id), [n0, i.a], { timeout: 5000, polling: 'raf' });
+  const rr = await page.evaluate(() => window.__rips.slice());
+  check(rr.length && rr.every(x => x.rip === 1), 'rip at land / splash is not 1: ' + JSON.stringify(rr));
+  const tl = await page.evaluate(() => IB.debug.world.time);   // world seconds (frames are dt-capped on a slow box)
+  await page.waitForFunction(t => IB.debug.world.time >= t, tl + f1.ripT + 0.1, { timeout: 15000, polling: 'raf' });
+  const r2 = await page.evaluate(id => { const c = IB.debug.world.drumById(id); return c ? c.rip : 0; }, i.a);
+  check(r2 < 0.05, `rip still ${r2} after ${f1.ripT} s`);
+  // let a full round finish: every land has its splash (same id, right after), and a splash is never alone
+  await finishRoundByTaps(cdp, page);
+  const evs = await evSince(page, n0);
+  const lands = evs.filter(e => e.type === 'land'), spl = evs.filter(e => e.type === 'splash');
+  check(lands.length >= 1, 'no land events: ' + types(evs));
+  const bad = [];
+  evs.forEach((e, k) => { if (e.type === 'land') { const nx = evs[k + 1]; if (!nx || nx.type !== 'splash' || nx.id !== e.id || Math.abs(nx.x - e.x) > 0.5) bad.push(k + ':' + e.id); } });
+  check(bad.length === 0 && spl.length === lands.length, `land → splash pairs (lands ${lands.length}, splashes ${spl.length}, unpaired ${bad.join(',')})`);
+  console.log(`      world_floes ${d.name}: ${lands.length} landings, ${spl.length} splashes, setWind ${f1.sw}×/0.9 s`);
+};
+T.weather_chapters = async ({ page, url, d }) => {
+  // DESIGN §0.4: chapters 1..4 → weather.ambient.env sunny → breezy → rain → rainbow; wind is high in the breezy chapter and
+  // reaches the world (world.wind follows ambient.wind); rain drops in the rain chapter; a rainbow in the last one
+  await setupRound(page, url, { seed: 24, level: 0 });
+  const want = ['sunny', 'breezy', 'rain', 'rainbow'], got = [];
+  for (let lv = 0; lv < 4; lv++) {
+    if (lv > 0) await page.evaluate(l => { const w = IB.debug.world; w.levels[l] = 'colors'; w.startLevel(l); }, lv);
+    await page.evaluate(() => IB.debug.setSpeed(4));
+    await page.waitForFunction(m => { const a = IB.debug.weather.ambient; return a.env === m && a.envMix >= 0.999; }, want[lv], { timeout: 20000, polling: 'raf' }).catch(() => {});
+    await page.waitForTimeout(500);
+    const smp = [];
+    for (let k = 0; k < 10; k++) {
+      smp.push(await page.evaluate(() => { const W = IB.debug.weather, a = W.ambient, ps = W.particles || []; const cnt = {}; ps.forEach(p => { cnt[p.type] = (cnt[p.type] || 0) + 1; });
+        return { env: a.env, mix: a.envMix, wind: a.wind, wwind: IB.debug.world.wind, rain: a.rain, rb: a.rainbowA, moonA: a.moonA, starsA: a.starsA, cnt, n: ps.length, mood: IB.debug.getState().weather }; }));
+      await page.waitForTimeout(120);
+    }
+    await page.evaluate(() => IB.debug.setSpeed(1));
+    const last = smp[smp.length - 1], avgW = smp.reduce((a, b) => a + b.wind, 0) / smp.length, maxDiff = Math.max(...smp.map(x => Math.abs(x.wind - x.wwind)));
+    const types_ = Object.keys(smp.reduce((o, x) => Object.assign(o, x.cnt), {}));
+    got.push({ env: last.env, wind: +avgW.toFixed(2), rain: +last.rain.toFixed(2), rb: +last.rb.toFixed(2), parts: types_.join('/'), n: last.n });
+    check(last.env === want[lv] && last.mood === want[lv], `chapter ${lv + 1}: ambient.env ${last.env} (want ${want[lv]})`);
+    check(maxDiff < 0.08, `chapter ${lv + 1}: world.wind does not follow weather.ambient.wind (max diff ${maxDiff.toFixed(3)})`);
+    check(last.moonA === 0 && last.starsA === 0, `chapter ${lv + 1}: moon / stars shown: ` + JSON.stringify(last));
+    check(last.n <= 120, `chapter ${lv + 1}: ${last.n} particles (cap 120)`);
+    if (lv === 1) check(avgW > 0.6, 'breezy chapter wind ' + avgW.toFixed(2) + ' (want ≈ 0.9)');
+    if (lv === 0 || lv === 3) check(avgW < 0.45, `chapter ${lv + 1} wind ${avgW.toFixed(2)} (want ≈ 0.15)`);
+    if (lv === 2) { check(last.rain > 0.5, 'rain chapter: ambient.rain ' + last.rain); check(types_.includes('drop'), 'rain chapter: no drop particles: ' + types_.join(',')); }
+    if (lv !== 2) check(!types_.includes('drop') || lv === 3, `chapter ${lv + 1}: rain drops outside the rain chapter`);
+    if (lv === 0) check(types_.includes('glint'), 'sunny chapter: no glint particles: ' + types_.join(','));
+    if (lv === 1) check(types_.includes('drift'), 'breezy chapter: no drift particles: ' + types_.join(','));
+    if (lv === 3) check(last.rb > 0.2, 'rainbow chapter: rainbowA ' + last.rb);
+    await shot(page, d, 'w' + lv + '-' + want[lv]);
+  }
+  console.log(`      weather_chapters ${d.name}: ` + JSON.stringify(got));
+};
+
+const CORE = ['boot_title', 'tap_right', 'tap_wrong', 'swipe_from_right', 'swipe_from_sky', 'rim_tap', 'tap_sky_soft', 'song_swipe', 'song_band_press', 'rotate_mid_round', 'rotate_bouncing', 'surprise_lamb', 'surprise_bird', 'surprise_fireflies', 'world_floes'];
 const EXTRA = ['two_misses_hint', 'assist_young', 'beat_count', 'beat_nudge', 'rotate_beat', 'animal_prompt', 'cymbal_tap', 'song_tap', 'song_auto', 'lumi_repeat', 'talk_time_tap', 'pause_resume', 'visibility_pause',
-  'second_finger_ignored', 'language_switch', 'parent_gate', 'settings_persist', 'audio_chain_volume', 'release_over_hud', 'url_age_shown'];
+  'second_finger_ignored', 'language_switch', 'parent_gate', 'settings_persist', 'audio_chain_volume', 'release_over_hud', 'url_age_shown', 'weather_chapters'];
 
 async function runDevice(browser, url, d) {
   const errors = [];
@@ -1152,13 +1246,18 @@ async function runBot(browser, url, r) {
   try {
     const t0 = Date.now();
     await page.goto(`${url}?bot=1&speed=${BOT_SPEED}&autostart=1&mute=1&age=${r.age}&lang=${r.lang}&seed=${20 + r.age}`);
+    // the chapter weather of a real session: record every distinct weather.ambient.env (sunny → breezy → rain → rainbow)
+    await page.waitForFunction(() => window.IB && IB.debug && IB.debug.weather && IB.debug.weather.ambient, null, { timeout: 30000, polling: 50 });
+    await page.evaluate(() => { window.__envs = []; const f = () => { const a = IB.debug.weather.ambient, e = a && a.envMix >= 0.999 ? a.env : null; if (e && window.__envs[window.__envs.length - 1] !== e) window.__envs.push(e); if (IB.debug.mode !== 'done') requestAnimationFrame(f); }; f(); });
     await page.waitForFunction(() => window.IB && IB.debug && IB.debug.mode === 'done', null, { timeout: 600000, polling: 500 });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(OUT, `bot-age${r.age}-${r.lang}-done.png`) });
-    const res = await page.evaluate(() => ({ stats: IB.debug.stats, levels: IB.debug.world.levels, age: IB.debug.world.age, asks: window.__asks, said: window.__said.map(x => ({ text: x.text, lang: x.lang })), log: IB.debug.voiceLog.slice(), doneVisible: !document.getElementById('scrDone').classList.contains('hidden'), doneTitle: document.getElementById('doneTitle').textContent, bubbles: [] }));
+    const res = await page.evaluate(() => ({ stats: IB.debug.stats, levels: IB.debug.world.levels, age: IB.debug.world.age, asks: window.__asks, said: window.__said.map(x => ({ text: x.text, lang: x.lang })), log: IB.debug.voiceLog.slice(), doneVisible: !document.getElementById('scrDone').classList.contains('hidden'), doneTitle: document.getElementById('doneTitle').textContent, stars: IB.debug.world.stars, bubbles: [] }));
     const s = res.stats;
     const secs = ((Date.now() - t0) / 1000).toFixed(0);
     check(res.age === r.age, 'played age ' + res.age);
+    const envs = await page.evaluate(() => window.__envs.slice());
+    check(/sunny,breezy,rain,rainbow/.test(envs.join(',')), 'chapter weather sequence: ' + envs.join(' → '));
     check(res.doneVisible && res.doneTitle && !RAW.test(res.doneTitle), 'done screen: ' + JSON.stringify(res.doneTitle));
     check(s.rounds >= 12 && s.correct >= 24 && s.talks >= 4 && s.songs >= 12, 'session too short: ' + JSON.stringify(s));
     const saidSet = new Set(res.said.map(x => x.lang + '|' + x.text));
@@ -1168,6 +1267,9 @@ async function runBot(browser, url, r) {
     check(missing.length === 0, `${missing.length}/${res.asks.length} prompts never reached the voice: ` + JSON.stringify(missing.slice(0, 2)));
     const raw = res.said.filter(x => !x.text || RAW.test(x.text));
     check(raw.length === 0, 'spoken lines with a raw key / {param} / undefined: ' + JSON.stringify(raw.slice(0, 4)));
+    const ban = res.said.concat(res.log).filter(x => BANNED.test(x.text));
+    check(ban.length === 0, 'cloud-drums leftovers spoken (Bibi / cloud / mây / Cún / moo): ' + JSON.stringify(ban.slice(0, 4).map(x => x.text)));
+    check(s.rounds > 0 && res.stars > 0, 'no stars after the session: ' + res.stars);
     check(res.log.length > 0 && res.log.every(x => x.lang === r.lang), 'voice log language: ' + JSON.stringify(res.log.filter(x => x.lang !== r.lang).slice(0, 2)));
     const logSet = new Set(res.log.map(x => x.text));
     const tail = res.asks.slice(-10).filter(a => !logSet.has(a.text));
@@ -1201,7 +1303,7 @@ async function runBot(browser, url, r) {
   const browser = await chromium.launch();
   const t0 = Date.now();
   try {
-    const devs = DEVICES.filter(d => !process.env.ONLY || d.name === process.env.ONLY);
+    const devs = process.env.BOT_ONLY ? [] : DEVICES.filter(d => !process.env.ONLY || d.name === process.env.ONLY);
     for (const d of devs) await runDevice(browser, srv.url, d);
     const bots = process.env.SKIP_BOT || process.env.ONLY || process.env.TESTS ? [] : BOT_RUNS;
     for (let k = 0; k < bots.length; k += BOT_PAR) await Promise.all(bots.slice(k, k + BOT_PAR).map(r => runBot(browser, srv.url, r)));

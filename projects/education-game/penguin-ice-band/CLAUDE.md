@@ -1,39 +1,37 @@
-# Lumi's Cloud Drums · Trống Mây Của Cún Lumi (education game, 2026-11-21)
+# Lumi's Ice Band · Ban Nhạc Băng Của Cánh Cụt Lumi (education game, 2026-12-04)
 
 ## Goal
-Cloud-drum music learning game for ages 3–7 (default 4) with Lumi the apricot puppy in a rainbow cloud land, morning →
-noon → sunset → starry night, EN/VI voice. Requirement: `REQUIREMENT.md`. Mechanic family *music*: tap the asked drum (it
-squashes, hops off its cloud cushion, lands, its skin ripples); a right note lights a star lantern; counting at ages ≤ 4 =
-beat the big drum N times; then the song wave + cymbal crash.
+Ice-drum music learning game for ages 3–7 (default 4) with Lumi the little penguin on an arctic coast, weather sunny →
+breezy → rain → rainbow (one per chapter), EN/VI voice. Requirement: `REQUIREMENT.md`. Mechanic family *music*: tap the
+asked drum standing on a floating ice floe (it squashes, hops, lands; the floe dips into the sea, bobs and sends ripples);
+a right note lights an ice-crystal lantern; counting at ages ≤ 4 = beat the big drum N times; singing arctic animals
+(seal, walrus, owl, wolf, bear, fox); then the song wave + cymbal crash.
 
 ## Stack
 - HTML5 canvas + plain JS on `window.IB` in `game/` (classic scripts, no build step; GitHub Pages serves it as is).
-- Started as a copy of `../monkey-camp-chimes/` (state machine, voice, input, storage, loud audio with volume, ui, main,
-  tests), namespace `IB`, storage prefix `cd:`. New: the drum world (`world.js`: pads at staggered heights / zig-zag,
-  drum bounce physics — anticipation squash, hop, landing squash + cushion dent, skin ripple, tilt —, beat steps with a
-  number card, core-judged gestures (rims only brush), notes flying to star lanterns, song wave + cymbal, lamb / bird /
-  twinkle-star surprises), drum `content.js`, `drum_art.js` (drums of every kind, cushions, garland, cymbal, card, notes,
-  icons, ghost hand — all canvas code), day-cycle `weather.js`.
-- Art: original SVG from generators in `tools/` (`art_lumi.py` → Lumi frames, lamb, bird, icon; `art_env.js` → cloud-land
-  layers + particles; `env_scenes.js` = the env RECIPE mirrored in the tables at the top of `render.js`); icons via
-  `tools/render_icons.js`; contact sheets in `docs/art/` (`tools/lumi_sheet.js`, `tools/drum_sheet.js`).
-- Render order: sky → stars → sun / moon → clouds → far → mid → ground → back particles → cymbal → Lumi → garland +
-  lanterns → cushions → drums → card → notes → surprises → hint hand → front particles → fx → banner.
+- Forked from `../puppy-cloud-drums/` (namespace `CD → IB`, storage prefix `ib:`). New here: arctic art, floe physics
+  (`rip`, `floeTilt`, floating dent spring, `splash` event), wind-driven lantern sway (`world.setWind`), the sea band drawn
+  by the renderer (`_sea`, RECIPE `SEA` + `E.sea`), weather ported from `../monkey-rain-garden/` (sunny/breezy/rain/rainbow,
+  rain drops + splashes, `ambient.wind/rain/rainbowA`), arctic animal voices + splash + weather ambience in `audio.js`.
+- `docs/DESIGN.md` §0 is the ice-band contract and overrides the inherited cloud-drums body below it.
+- Art: original SVG from generators in `tools/` (`art_lumi.py` → Lumi frames, seal pup, puffin, icon; `art_env.js` →
+  arctic layers + particles; `env_scenes.js` = the env RECIPE mirrored at the top of `render.js`; `check_sea.js` = the
+  sea/horizon invariant); canvas drum art in `drum_art.js`; icons via `tools/render_icons.js`; sheets in `docs/art/`.
+- Internal surprise names stay `lamb` (seal pup), `bird` (puffin), `fireflies` (glitter snowflakes); the `cushion` API
+  draws the ice floe.
 - Script order: rng, i18n, content, world, weather, bot, storage, assets, audio, voice, input, drum_art, render, ui, main.
 
 ## Rules
-- Keep all code inside this folder; `docs/DESIGN.md` is the contract, `docs/MECHANICS.md` the tuned numbers (`IB.CONFIG`),
-  events and render contract, `docs/VOICE.md` the event → line table main.js follows.
-- Kid-friendly and original only; no fail states; brushes, soft taps, cymbal taps and stage presses are never mistakes; kind
-  words name what was tapped, then the goal. Exactly one matching drum per ask (content self-checks). Beat steps can't be
-  wrong. An assisted round gets ≤ 2★.
+- Keep all code inside this folder; `docs/MECHANICS.md` holds the tuned numbers (`IB.CONFIG`), events and render contract,
+  `docs/VOICE.md` the event → line table main.js follows.
+- Kid-friendly and original only; no fail states; brushes, soft taps, cymbal taps and stage presses are never mistakes.
+  Exactly one matching drum per ask (content self-checks). Beat steps can't be wrong. An assisted round gets ≤ 2★.
 - Colour pairs below age 5: never blue+purple, red+green, yellow+orange, green+orange, red+orange in one round.
-- Every text key in both `en` and `vi` with identical `{params}`; the helper is "Lumi" (VI titles "Cún Lumi").
-- URL test flags never saved; storage prefix `cd:`. Loud audio chain + volume setting (skill rule); all sound synthesized.
-- Prompts are protected (`speakPrompt` in main.js) — except beat counts, which interrupt (the child is already drumming); the
-  beat prompt says the number first; the long song ask once per session, then `songShort`; a stale song ask is dropped once
-  the song starts; no line after the cymbal.
-- Touches reach the world only through `IB.Input` (`down/move/up(x, y, ev)` — two numbers; HUD, bubble and menus never
-  reach the canvas). The DOM bubble sits exactly at `world.layout.bubble`.
+- Every text key in both `en` and `vi` with identical `{params}`; the helper is "Lumi" (VI titles "Cánh Cụt Lumi"); VI wolf
+  sound is "a hú" (so it never matches the owl's "hu hu" without diacritics).
+- URL test flags never saved; storage prefix `ib:`. Loud audio chain + volume setting; all sound synthesized.
+- Prompts are protected (`speakPrompt`); beat count words are skipped while the beat prompt's number is still playing;
+  surprise lines wait until Lumi is free (`sayWhenFree`); no wording repeats one of the last 3 of the same key.
+- Every floe must sit on the sea below the horizon in every viewport: run `node tools/check_sea.js` after layout changes.
 - Test: `node tests/unit/run.js && node tests/unit/i18n_voice.test.js && node tests/unit/drum_art.test.js && node tests/e2e/smoke.js`
-  (full: `node tests/e2e/functional.js`).
+  (full: `node tests/e2e/functional.js`, visual: `node tests/visual/screens.js`, sims: `tests/sim/`).

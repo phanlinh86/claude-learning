@@ -687,7 +687,7 @@
       }
     },
     wolf: {   // grey arctic wolf: pointed ears, ruff cheeks, lighter muzzle, black nose
-      c: { base: '#A3AAB6', dark: '#5C6474', light: '#DDE1E7' }, paw: 'paw',
+      c: { base: '#8E97A6', dark: '#4E5666', light: '#C5CBD5' }, paw: 'paw',
       parts: [
         ['earL', function (t) { rpoly(t, [[-22, -9], [-17, -27], [-5, -17]], [3, 2.6, 3]); }],
         ['earR', function (t) { rpoly(t, mirror([[-22, -9], [-17, -27], [-5, -17]]), [3, 2.6, 3]); }],
@@ -1096,12 +1096,12 @@
   }
   function crystalPts(R) {   // a rounded 6-point ice crystal (12 vertices)
     var pts = [];
-    for (var i = 0; i < 12; i++) { var a = -Math.PI / 2 + i * Math.PI / 6, r = i % 2 ? R * 0.56 : R; pts.push([Math.cos(a) * r, Math.sin(a) * r + 1]); }
+    for (var i = 0; i < 12; i++) { var a = -Math.PI / 2 + i * Math.PI / 6, r = i % 2 ? R * 0.4 : R; pts.push([Math.cos(a) * r, Math.sin(a) * r + 1]); }
     return pts;
   }
   function drawLantern(ctx, L, R, extraSwing, dx, dy) {
     var lit = clamp01(L.lit), flash = clamp01(L.flash), c = L.color ? (pal(L.color) || GOLD) : GOLD;
-    var tone = L.color ? c.light : '#FFE58A';
+    var tone = L.color ? c.light : '#BFE6FF';
     ctx.save(); ctx.translate(num(L.x, 0) + dx, num(L.y, 0) + dy);
     if (lit > 0.01 || flash > 0.01) {
       var gR = R * (2.6 + 1.4 * flash), gc = mix(tone, '#FFF3B0', 0.3), g = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, gR);
@@ -1125,6 +1125,13 @@
     ctx.lineWidth = 1.1;
     ctx.strokeStyle = lit > 0.01 ? 'rgba(255,255,255,' + (0.5 + 0.4 * lit).toFixed(3) + ')' : 'rgba(255,255,255,0.95)'; ctx.beginPath();
     for (var i = 0; i < 12; i += 2) { ctx.moveTo(0, 1); ctx.lineTo(pts[i][0] * 0.78, 1 + (pts[i][1] - 1) * 0.78); } ctx.stroke();
+    // little side branches on each arm so the crystal reads as a snowflake (not a star)
+    ctx.beginPath();
+    for (i = 0; i < 12; i += 2) {
+      var ax = pts[i][0], ay = pts[i][1] - 1, bx = ax * 0.55, by = ay * 0.55, px = -ay * 0.2, py = ax * 0.2;
+      ctx.moveTo(bx, 1 + by); ctx.lineTo(ax * 0.72 + px, 1 + ay * 0.72 + py); ctx.moveTo(bx, 1 + by); ctx.lineTo(ax * 0.72 - px, 1 + ay * 0.72 - py);
+    }
+    ctx.stroke();
     ctx.strokeStyle = lit > 0.01 ? rgba(lineOf(c), 0.28 * lit) : 'rgba(126,152,176,0.4)'; ctx.beginPath();
     for (i = 1; i < 12; i += 2) { ctx.moveTo(0, 1); ctx.lineTo(pts[i][0] * 0.85, 1 + (pts[i][1] - 1) * 0.85); } ctx.stroke();
     ctx.strokeStyle = lit > 0.01 ? mix('#9DB4C8', lineOf(c), lit) : '#8FA8C0'; ctx.lineWidth = 2.8; ctx.lineJoin = 'round';

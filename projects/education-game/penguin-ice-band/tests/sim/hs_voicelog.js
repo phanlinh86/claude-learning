@@ -2,7 +2,7 @@
 // Lumi's Ice Band — the REAL page in Playwright (?speed=8&bot=1&mute=1): one full session per age × language; records every
 // line main.js hands to IB.Voice.say (with the world's clock and the say options) plus IB.debug.voiceLog, then checks the
 // text (no undefined / null / NaN / {param} / [object], no English words in Vietnamese lines, Vietnamese lines carry
-// diacritics) and counts lines per game minute by kind.   node tests/sim/hs_voicelog.js [--ages 3,4,5,6,7] [--langs en,vi]
+// diacritics — except the count words Hai! / Ba! / Tám! / Mười! that have none) and counts lines per game minute by kind.   node tests/sim/hs_voicelog.js [--ages 3,4,5,6,7] [--langs en,vi]
 // Needs playwright (NODE_PATH=$(npm root -g)). Writes tests/sim/out/voicelog.json (git-ignored).
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -37,7 +37,7 @@ const VI_MARKS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹê
     for (const l of r.lines) {
       if (/undefined|null|NaN|\{|\}|\[object|^\s*$/.test(l.text)) bad.push('broken: ' + l.text);
       if (lang === 'vi' && EN_WORDS.test(l.text.replace(/\bLumi\b/g, ''))) bad.push('EN in VI: ' + l.text);
-      if (lang === 'vi' && !VI_MARKS.test(l.text) && !/^[\d\s+−=!.?,-]+$/.test(l.text)) bad.push('VI without diacritics: ' + l.text);
+      if (lang === 'vi' && !VI_MARKS.test(l.text) && !/^[\d\s+−=!.?,-]+$/.test(l.text) && !/^(Hai|Ba|Tám|Mười)!$/.test(l.text.trim())) bad.push('VI without diacritics: ' + l.text);
       if (lang === 'en' && VI_MARKS.test(l.text)) bad.push('VI in EN: ' + l.text);
     }
     const mins = r.time / 60, distinct = new Set(r.lines.map(l => l.text)).size;
