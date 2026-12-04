@@ -1,0 +1,16 @@
+{
+  "name": "Rivet's Treasure Catch",
+  "short_name": "Treasure Catch",
+  "description": "Boom! A friendly pirate ship cannons coins over the beach. Watch the X and help Rivet the robot pup catch them!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1f5f80",
+  "theme_color": "#2f8fc8",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
