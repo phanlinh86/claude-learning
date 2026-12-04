@@ -1,0 +1,2 @@
+# raw per-run dumps (5 MB each), regenerate with tests/sim/playtest.js
+*.json
