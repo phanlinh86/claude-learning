@@ -135,6 +135,8 @@ Measured in the unit tests: skill 1 takes **0 hits in 2 × 10 min** on every dif
 - Nose flame: `hero.lamp {x, y, prevX, prevY}` is the nose point in world space: `x + 0.267u` and `y − 0.100u·cos(π·flipT)`. That puts it ahead and above on the floor, ahead and below on the ceiling, and moves it smoothly during the turn-over. It matches render.js's sprite anchor (feet line on the surface). If the renderer adds the tilt or the squash, rotate the offset the same way. Aim the beam along +x from `lamp`.
 
 ## 7. The firefly lantern (the twist, DESIGN §5.1.1)
+> **Update after the playtest (2026-12-05, `docs/reports/playtest.md`, applied from `tests/sim/proposal.patch`):** `combo.window` is now `{easy: 8, normal: 5, hard: 4.5}`; `gen.patternEvery` 5 → 7; new `gen.supply` 0.5 / `gen.supplyFrom` 0.6 (a firefly pattern at least every 0.5 × window of travel: `_supply`, `_supplyAt`); new `difficulty.leafK` (Easy 0.5, Normal/Hard 0.3 × line/arc chances) and `difficulty.away` (Easy 0.5, Normal/Hard 0.8: chance the guaranteed pattern sits on the surface of the hazard just dodged, `_awaySide`); fireflies use their own RNG stream `leafRng`. Values quoted further down that predate this (window 6 s on Normal, density, "the timer almost never bites") describe the build before the patch.
+
 State on the world: `combo` (fireflies in the streak), `mult = min(6, 1 + ⌊combo/4⌋)`, `meter = (combo % 4)/4` (1 at ×6), `comboT` (s left), `comboWindow` (s, per difficulty), `comboPaused`, `maxCombo`, `stats.maxMult`, `stats.drops`.
 
 | Moment | What happens | Event |

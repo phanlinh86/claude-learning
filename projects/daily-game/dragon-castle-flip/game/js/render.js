@@ -25,7 +25,7 @@
   const LEAF_COL = ['#d6ff4f', '#ffd23d', '#6ff0ff'];
   const LEAF_RGB = [[214, 255, 79], [255, 210, 61], [111, 240, 255]];
   // lantern glow per multiplier tier (×1 … ×6): warm gold getting whiter and brighter
-  const LANTERN_COL = ['#c98a2a', '#ffb43a', '#ffc94a', '#ffdc5a', '#ffe98a', '#fff4c0'];
+  const LANTERN_COL = ['#e0a030', '#ff9f1c', '#ffae1f', '#ffbb22', '#ffc72c', '#ffd23a'];
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -104,6 +104,7 @@
     attach(world, weather) {
       this.world = world; this.weather = weather; this.fx.length = 0; this.texts.length = 0;
       this.banner = null; this.shake = 0; this.flash = 0; this.multShow = 0; this.heartPulse = 0;
+      this.page = null; this.lanternFlash = 0; this.lanternShake = 0; this._emberT = 0;
       this.lampK = world && world.lampsOn ? 1 : 0;
       this.hintOn = !!world && (world.level || 0) === 0; this._hintT = 0;
       if (weather && weather.resize) weather.resize(this.VW, this.VH);
@@ -297,7 +298,7 @@
       const px = this.px, dk = clamp(A / 0.6, 0, 1);
       g.setTransform(px, 0, 0, px, 0, 0);
       g.globalCompositeOperation = 'lighter';
-      const warm = this._radial('warm', '255,206,128', 0.3), amber = this._radial('beaconW', '236,244,255', 0.3);
+      const warm = this._radial('warm', '255,150,70', 0.3), amber = this._radial('beaconW', '236,244,255', 0.3);
       const glow = (im, x, y, r, al) => { if (x + r < 0 || x - r > VW || al <= 0.005) return; g.globalAlpha = al; g.drawImage(im, x - r, y - r, 2 * r, 2 * r); };
       {
         const wc = this._cone('255,236,170'), sc = len / 256;
@@ -323,7 +324,7 @@
       if (!lm) return { x: lerp(h.prevX, h.x, a) - camX, y: lerp(h.prevY, h.y, a) };
       return { x: lerp(lm.prevX, lm.x, a) - camX, y: lerp(lm.prevY, lm.y, a) };
     }
-    _lampXY(l, L) { return { x: l.x, y: l.side === 'ceil' ? L.ceilY + 0.5 * L.unit : L.floorY - 0.72 * L.unit }; }
+    _lampXY(l, L) { return { x: l.x, y: L.midY - 0.05 * L.unit }; }   // sconces at mid-wall (visual QA P2-1), out of the firefly lanes
     _doorXs(w) {
       const out = this._doors || (this._doors = []); out.length = 0;
       for (const p of (w.plans || [])) if (p && isFinite(p.finishX) && !out.includes(p.finishX)) out.push(p.finishX);
@@ -431,7 +432,7 @@
       const dy = this.world && this.world.hero && this.world.hero.grav < 0 ? 1 : -1;
       for (let k = 0; k < 4; k++) {
         let hit = false;
-        for (const t of this.texts) if (!t.big && t.t < 0.5 && Math.abs(t.x - x) < size * 2.6 && Math.abs(t.y - y) < size * 0.95) { x = t.x + size * 1.6; y = t.y + dy * size * 1.2; hit = true; }
+        for (const t of this.texts) if ((t.big ? t.t < 1.0 && Math.abs(t.y - y) < t.size * 1.1 && x >= t.x - size && x < t.x + t.size * 9 : t.t < 0.5 && Math.abs(t.x - x) < size * 2.6 && Math.abs(t.y - y) < size * 0.95)) { x = t.x + size * 1.6; y = t.y + dy * size * 1.2; hit = true; }
         if (!hit) break;
       }
       this.texts.push({ txt, x, y, col, size, t: 0, life: 0.8, vy: vy == null ? -60 : vy, vx: 0, align: 'left' }); if (this.texts.length > 24) this.texts.shift();
@@ -454,7 +455,7 @@
       this.multShow = Math.max(0, this.multShow - dt);
       this.lanternFlash = Math.max(0, (this.lanternFlash || 0) - dt * 1.5);
       this.lanternShake = Math.max(0, (this.lanternShake || 0) - dt * 1.6);
-      if (this.page) { this.page.t += dt; if (this.page.t > 1.0) this.page = null; }
+      if (this.page) { this.page.t += dt; if (this.page.t > 1.15) { this.page = null; this.vis.t = 1; } }
       this.heartPulse = Math.max(0, this.heartPulse - dt * 1.5);
       const w = this.world;
       if (w) {
@@ -489,19 +490,32 @@
       g.imageSmoothingEnabled = true;
       g.globalCompositeOperation = 'source-over';
       const v = this.vis, fading = v.t < 1;
+      // storybook page turn (visual QA P2-6): while the page sweeps, the NEW chapter is revealed behind the page edge
+      // (a wipe, clipped right of the edge) instead of a muddy crossfade; when the page is done the fade is done too
+      const wipe = this.page && fading && v.prev !== v.cur ? this._pageEdge() : null;
+      const both = (fn) => {
+        if (wipe != null) {
+          fn(v.prev, 1);
+          g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(Math.max(0, wipe) * px, 0, this.canvas.width, this.canvas.height); g.clip();
+          fn(v.cur, 1); g.restore();
+        } else if (fading) { fn(v.prev, 1); fn(v.cur, v.t); }
+        else fn(v.cur, 1);
+      };
       // outside → back weather (seen through the windows) → back wall
-      if (fading) { this.drawOutside(g, v.prev, 1, camX); this.drawOutside(g, v.cur, v.t, camX); }
-      else this.drawOutside(g, v.cur, 1, camX);
+      both((b, al) => this.drawOutside(g, b, al, camX));
       if (!this.background(v.cur).custom) { g.setTransform(px, 0, 0, px, 0, 0); this.drawParticles(g, 'back'); g.setTransform(1, 0, 0, 1, 0, 0); }
-      if (fading) { this.drawWall(g, v.prev, 1, camX); this.drawWall(g, v.cur, v.t, camX); }
-      else this.drawWall(g, v.cur, 1, camX);
+      both((b, al) => this.drawWall(g, b, al, camX));
       if (!w) return;
       const sh = this.shake > 0 ? this.shake : 0;
       const sx = sh ? Math.sin(this.time * 71) * sh : 0, sy = sh ? Math.cos(this.time * 53) * sh * 0.6 : 0;
       // world space: x shifted by the scroll
       g.setTransform(px, 0, 0, px, (sx - camX) * px, sy * px);
       this.drawLamps(g, w, camX);
-      if (fading) { this.drawTrack(g, w, v.prev, 1, camX); this.drawTrack(g, w, v.cur, v.t, camX); }
+      if (wipe != null) {
+        this.drawTrack(g, w, v.prev, 1, camX);
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(Math.max(0, wipe) * px, 0, this.canvas.width, this.canvas.height); g.clip();
+        g.setTransform(px, 0, 0, px, (sx - camX) * px, sy * px); this.drawTrack(g, w, v.cur, 1, camX); g.restore();
+      } else if (fading) { this.drawTrack(g, w, v.prev, 1, camX); this.drawTrack(g, w, v.cur, v.t, camX); }
       else this.drawTrack(g, w, v.cur, 1, camX);
       this.drawFinish(g, w, camX);
       this.drawObstacles(g, w, camX);
@@ -638,25 +652,25 @@
       }
       g.globalAlpha = 1;
     }
+    /* candle sconce (visual QA P2-1: no globe that could read as a firefly): an iron wall bracket with a dish and a
+     * white candle; lit = a small orange flame (the halo is added by drawDarkness) */
     _lampSpr(u, lit) {
       const s = 0.36 * u;
       return this._stamp('lamp|' + lit + '|' + Math.round(s), s, s, (g, w) => {
-        const c = w / 2;
-        // wall plate
-        g.fillStyle = lit ? '#8a6a3a' : '#6e5a3c'; g.strokeStyle = '#3e2c12'; g.lineWidth = Math.max(1, w * 0.04);
-        this._rr(g, c - w * 0.13, w * 0.5, w * 0.26, w * 0.46, w * 0.08); g.fill(); g.stroke();
-        // bracket
-        g.fillStyle = '#7a5a2a'; g.strokeStyle = '#3e2c12'; g.lineWidth = Math.max(1, w * 0.04);
-        this._rr(g, c - w * 0.07, w * 0.62, w * 0.14, w * 0.3, w * 0.04); g.fill(); g.stroke();
-        this._rr(g, c - w * 0.2, w * 0.86, w * 0.4, w * 0.08, w * 0.03); g.fill(); g.stroke();
-        // globe
-        const gr = g.createRadialGradient(c * 0.9, c * 0.85, 0, c, c, w * 0.3);
-        if (lit) { gr.addColorStop(0, '#fffbe0'); gr.addColorStop(0.55, '#ffe08a'); gr.addColorStop(1, '#ffb347'); }
-        else { gr.addColorStop(0, '#f4f6fa'); gr.addColorStop(1, '#b8c4d6'); }
-        g.fillStyle = gr; g.beginPath(); g.arc(c, c * 0.95, w * 0.26, 0, TAU); g.fill();
-        g.strokeStyle = lit ? '#a8641e' : '#6c7a92'; g.lineWidth = Math.max(1, w * 0.045); g.stroke();
-        // brass cap
-        g.fillStyle = '#c99a3c'; this._rr(g, c - w * 0.12, w * 0.16, w * 0.24, w * 0.08, w * 0.03); g.fill();
+        const c = w / 2, lw = Math.max(1, w * 0.045);
+        g.strokeStyle = '#1e1a2a'; g.lineWidth = lw;
+        // wall plate + curled bracket
+        g.fillStyle = '#4a4560'; this._rr(g, c - w * 0.1, w * 0.66, w * 0.2, w * 0.3, w * 0.06); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(c, w * 0.78); g.quadraticCurveTo(c + w * 0.02, w * 0.62, c, w * 0.58); g.lineWidth = w * 0.07; g.strokeStyle = '#4a4560'; g.stroke();
+        g.lineWidth = lw; g.strokeStyle = '#1e1a2a';
+        g.fillStyle = '#5a5574'; this._rr(g, c - w * 0.2, w * 0.54, w * 0.4, w * 0.07, w * 0.03); g.fill(); g.stroke();
+        // candle
+        g.fillStyle = '#fff1d6'; this._rr(g, c - w * 0.08, w * 0.3, w * 0.16, w * 0.25, w * 0.04); g.fill(); g.strokeStyle = '#8a6a50'; g.stroke();
+        g.strokeStyle = '#3a2a20'; g.beginPath(); g.moveTo(c, w * 0.3); g.lineTo(c, w * 0.25); g.stroke();
+        if (lit) {
+          g.fillStyle = '#ff9a2a'; g.beginPath(); g.moveTo(c, w * 0.06); g.quadraticCurveTo(c + w * 0.1, w * 0.2, c, w * 0.27); g.quadraticCurveTo(c - w * 0.1, w * 0.2, c, w * 0.06); g.fill();
+          g.fillStyle = '#fff3a0'; g.beginPath(); g.ellipse(c, w * 0.21, w * 0.035, w * 0.055, 0, 0, TAU); g.fill();
+        }
       });
     }
 
@@ -718,9 +732,9 @@
     }
     /* Custom firefly: the picture, round, with two little wings, antennae and a glowing bulb behind (pre-rendered). */
     _customLeaf(s) {
-      const ck = 'cleaf|' + Math.round(s * 4) + '|' + (SF.Assets._ver || 0);
+      const ck = 'cleaf|' + Math.round(s * 4) + '|' + (SF.Assets._ver || 0) + '|' + SF.Storage.get('shape_leaf', 'fit');
       if (this._spr[ck]) return this._spr[ck];
-      const im = this.spr('custom:leaf', s, s); if (!im) return null;
+      if (!SF.Assets.custom.leaf) return null;
       const px = this.px, W = Math.ceil(s * px), c = this._canvas(W, W), g = c.getContext('2d');
       g.setTransform(W / 64, 0, 0, W / 64, 0, 0);
       // glowing bulb (back-bottom) and wings
@@ -736,7 +750,7 @@
       // round picture body
       g.beginPath(); g.arc(34, 32, 15.5, 0, TAU); g.fillStyle = '#4a3550'; g.fill();
       g.save(); g.beginPath(); g.arc(34, 32, 14, 0, TAU); g.clip();
-      const src = SF.Assets.custom.leaf, k = Math.max(28 / src.width, 28 / src.height);
+      const src = SF.Assets.custom.leaf, fit = SF.Storage.get('shape_leaf', 'fit') !== 'circle', k = (fit ? Math.min : Math.max)(28 / src.width, 28 / src.height);
       g.drawImage(src, 34 - src.width * k / 2, 32 - src.height * k / 2, src.width * k, src.height * k);
       g.restore();
       g.beginPath(); g.arc(34, 32, 14.5, 0, TAU); g.lineWidth = 2; g.strokeStyle = '#fff4c0'; g.stroke();
@@ -755,7 +769,7 @@
         if (x < camX - r || x > camX + this.VW + r) continue;
         const bl = f.blink == null ? 1 : f.blink, k = f.state === 'caught' ? 1 - clamp(f.t / 0.35, 0, 1) : 1;
         g.globalAlpha = (0.18 + 0.42 * bl) * k;
-        g.drawImage(this._radial('fly' + f.kind, LEAF_RGB[custom ? 1 : f.kind].join(','), 0.22), x - r, y - r, 2 * r, 2 * r);
+        g.drawImage(this._radial('fly' + (custom ? 'c' : f.kind), LEAF_RGB[custom ? 1 : f.kind].join(','), 0.22), x - r, y - r, 2 * r, 2 * r);
       }
       g.globalCompositeOperation = 'source-over';
       for (const f of w.leaves) {
@@ -780,7 +794,7 @@
     /* Boo the little ghost: floats in, carries Smidge on its ribbon, wafts away. */
     drawDrone(g, w, camX) {
       const d = w.drone; if (!d) return;
-      const L = w.layout, u = L.unit, a = w.alpha || 0, dw = 1.0 * u, dh = 0.75 * u;
+      const L = w.layout, u = L.unit, a = w.alpha || 0, dw = 1.3 * u, dh = 0.975 * u;   // Boo drawn 1.3× (visual QA P2-7: big enough to carry Smidge)
       const x = lerp(d.prevX, d.x, a), y = lerp(d.prevY, d.y, a);
       const im = this.spr('drone', dw, dh);
       const flap = Math.sin(this.time * 9);
@@ -888,7 +902,7 @@
         g.save(); g.beginPath(); g.arc(0, c, R, 0, TAU); g.clip();
         g.fillStyle = cream; g.fillRect(-R, c - R, 2 * R, 2 * R);
         const shape = SF.Storage.get('shape_hero', 'fit');
-        const k = shape === 'circle' ? 2 * R / Math.min(src.width, src.height) : Math.max(2 * R / src.width, 2 * R / src.height);
+        const k = shape === 'circle' ? 2 * R / Math.min(src.width, src.height) : Math.min(2 * R / src.width, 2 * R / src.height);
         const im = this.spr('custom:hero', src.width * k, src.height * k);
         if (im) g.drawImage(im, -src.width * k / 2, c - src.height * k / 2, src.width * k, src.height * k);
         g.restore();
@@ -1035,8 +1049,15 @@
       g.globalAlpha = this._hudA[1];
       this._panel(g, zx, zy, cw, zh, 18);
       const z = w.zone % 4, info = ZONE_INFO[z];
-      this._text(g, FLOOR_LABEL(z), zx + 14, zy + 18, 14 * K, info.color, 'left', '800');
-      this._text(g, info.time + (w.loop ? ' · Round ' + (w.loop + 1) : ''), zx + cw - 14, zy + 18, 12 * K, '#e8ecff', 'right', '800');
+      {   // chapter name left, time right; drop the time and then shrink the name if they would touch (visual QA P2-3)
+        const tl = info.time + (w.loop ? ' · Round ' + (w.loop + 1) : '');
+        g.font = '800 ' + Math.round(12 * K) + 'px ' + FONT; const tw = g.measureText(tl).width;
+        g.font = '800 ' + Math.round(14 * K) + 'px ' + FONT; const nw = g.measureText(FLOOR_LABEL(z)).width, room = cw - 28;
+        let ns = 14 * K, showT = nw + tw + 12 <= room;
+        if (!showT && nw > room) ns = Math.max(11 * K, ns * room / nw);
+        this._text(g, FLOOR_LABEL(z), zx + 14, zy + 18, ns, info.color, 'left', '800');
+        if (showT) this._text(g, tl, zx + cw - 14, zy + 18, 12 * K, '#e8ecff', 'right', '800');
+      }
       const bx = zx + 14, bw = cw - 28, by = zy + 34, bhh = 10, k = clamp(w.progress || 0, 0, 1);
       this._rr(g, bx, by, bw, bhh, 5); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
       if (k > 0) {
@@ -1071,22 +1092,22 @@
       if (on || m > 1) {
         const fh = m >= max ? ih : Math.max(ih * 0.12, ih * meter);
         const gr = g.createLinearGradient(0, iy + ih, 0, iy + ih - fh);
-        gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,248,210,.95)');
-        g.globalAlpha = 0.55 + 0.45 * Math.min(1, m / 3);
+        gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,236,150,.9)');
+        g.globalAlpha = 0.8 + 0.2 * Math.min(1, m / 3);
         g.fillStyle = gr; g.fillRect(ix, iy + ih - fh, iw, fh);
         // fireflies inside: one dot per firefly caught toward the next tier (all of them at max)
         const n = m >= max ? 4 : Math.round(meter * 4);
-        g.globalAlpha = 1; g.fillStyle = '#fffbe0';
+        g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(90,40,0,.85)'; g.lineWidth = Math.max(1, 1.1 * k);
         for (let i = 0; i < n; i++) {
           const t = this.time * (1.3 + i * 0.27) + i * 1.9;
-          g.beginPath(); g.arc(ix + iw * (0.5 + 0.32 * Math.sin(t)), iy + ih * (0.62 - 0.12 * i + 0.1 * Math.sin(t * 2.1)), 1.8 * k, 0, TAU); g.fill();
+          g.beginPath(); g.arc(ix + iw * (0.5 + 0.32 * Math.sin(t)), iy + ih * (0.62 - 0.12 * i + 0.1 * Math.sin(t * 2.1)), 2.4 * k, 0, TAU); g.fill(); g.stroke();
         }
       }
       g.restore();
       // halo when glowing
       if (m >= 2 || this.lanternFlash > 0) {
         const r = (26 + 3 * m + 18 * (this.lanternFlash || 0)) * k;
-        g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(0.7, 0.12 * m + 0.5 * (this.lanternFlash || 0));
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(0.7, 0.12 * m + 0.5 * (this.lanternFlash || 0)) * (this._hudA ? this._hudA[0] : 1);
         g.drawImage(this._radial('lant', '255,190,90', 0.3), gx + LWd / 2 - r, iy + ih / 2 - r, 2 * r, 2 * r);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = this._hudA ? this._hudA[0] : 1;
       }
@@ -1101,28 +1122,35 @@
       const T = w.comboWindow || 6, f = on ? clamp((w.comboT || 0) / T, 0, 1) : 0;
       this._rr(g, bx, by, bw, bh, bh / 2); g.fillStyle = 'rgba(255,255,255,.14)'; g.fill();
       if (f > 0) {
-        const low = f < 0.35, pulse = (w.comboT || 0) < 2 && !w.comboPaused ? 0.6 + 0.4 * Math.sin(this.time * 14) : 1;
+        const low = f < 0.35, pulse = (w.comboT || 0) < 2 && !w.comboPaused ? 0.75 + 0.25 * Math.sin(this.time * 14) : 1;
         this._rr(g, bx, by, Math.max(bh, bw * f), bh, bh / 2);
         g.fillStyle = w.comboPaused ? '#cfd6ff' : low ? 'rgba(255,150,60,' + pulse + ')' : '#ffd86a'; g.fill();
       }
     }
-    /* Storybook page turn between chapters: a parchment edge sweeps right → left with a soft shadow (≈0.9 s). */
+    /* the page edge x (logical px): sweeps from just off the right edge to just off the left in 1.1 s, eased */
+    _pageEdge() {
+      const t = clamp(this.page.t / 1.1, 0, 1), e = t * t * (3 - 2 * t);
+      return this.VW * (1.05 - 1.25 * e);
+    }
+    /* Storybook page turn between chapters: the turning page's curled paper edge with a soft shadow ahead of it; the
+     * scene behind (right of) the edge is already the new chapter (see draw()). Smidge stays visible: the edge is
+     * drawn faint where it crosses him. */
     drawPageTurn(g) {
-      const t = clamp(this.page.t / 0.9, 0, 1), e = t * t * (3 - 2 * t), VW = this.VW, VH = this.VH;
-      const x = VW * (1.08 - 1.2 * e), cw = Math.max(40, VW * 0.09);
+      const VW = this.VW, VH = this.VH, x = this._pageEdge(), cw = Math.max(70, VW * 0.14);
+      const w = this.world, hx = w ? w.layout.heroX : -999, near = Math.abs(x + cw * 0.4 - hx) < cw;
       g.save();
-      // the turning sheet: faint parchment behind the edge (to the right), fading as it goes
-      g.globalAlpha = 0.16 * (1 - t);
-      g.fillStyle = '#fff1d0'; g.fillRect(x, 0, VW - x, VH);
-      // shadow ahead of the edge
-      let gr = g.createLinearGradient(x - cw * 1.4, 0, x, 0);
-      gr.addColorStop(0, 'rgba(20,10,30,0)'); gr.addColorStop(1, 'rgba(20,10,30,.28)');
-      g.globalAlpha = 1 - t * 0.5; g.fillStyle = gr; g.fillRect(x - cw * 1.4, 0, cw * 1.4, VH);
-      // the curled edge
-      gr = g.createLinearGradient(x, 0, x + cw, 0);
-      gr.addColorStop(0, '#fff8e6'); gr.addColorStop(0.55, '#f3dfb4'); gr.addColorStop(1, 'rgba(230,205,160,0)');
+      g.globalAlpha = near ? 0.45 : 1;
+      // shadow cast on the old page, ahead of the edge
+      let gr = g.createLinearGradient(x - cw, 0, x, 0);
+      gr.addColorStop(0, 'rgba(20,10,30,0)'); gr.addColorStop(1, 'rgba(20,10,30,.35)');
+      g.fillStyle = gr; g.fillRect(x - cw, 0, cw, VH);
+      // the curled page: paper bulging left at mid-height, back of the page shaded
+      gr = g.createLinearGradient(x - cw * 0.35, 0, x + cw, 0);
+      gr.addColorStop(0, '#fffaf0'); gr.addColorStop(0.35, '#f6e6c4'); gr.addColorStop(0.75, '#e2c896'); gr.addColorStop(1, 'rgba(226,200,150,0)');
       g.fillStyle = gr; g.beginPath();
-      g.moveTo(x, 0); g.quadraticCurveTo(x + cw * 0.9, VH * 0.5, x, VH); g.lineTo(x + cw, VH); g.lineTo(x + cw, 0); g.closePath(); g.fill();
+      g.moveTo(x + cw * 0.15, 0); g.quadraticCurveTo(x - cw * 0.35, VH * 0.5, x + cw * 0.15, VH); g.lineTo(x + cw, VH); g.lineTo(x + cw, 0); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(150,110,60,.55)'; g.lineWidth = 2; g.beginPath();
+      g.moveTo(x + cw * 0.15, 0); g.quadraticCurveTo(x - cw * 0.35, VH * 0.5, x + cw * 0.15, VH); g.stroke();
       g.restore(); g.globalAlpha = 1;
     }
     /* A line in the storey below the floor (never over the play corridor). */

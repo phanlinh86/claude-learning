@@ -1,6 +1,6 @@
 # Smidge's Castle Flip
 
-Daily game for 2026-11-20, made with `/build-game random` (gravity-flip runner · arctic · an otter · leaves · a day-to-night cycle that changes visibility · floors of a building). Ollie the sea otter is climbing the Snowcap Lighthouse to light the great lamp before the polar night. His magic snowflake scarf flips which way is "down": **tap and Ollie swooshes up to run upside-down along the ceiling, tap again to drop back to the floor.** Flip over open floor hatches and around snowball piles, hanging mittens and plant baskets, and catch the fluttering greenhouse leaves. Each floor is later in the day: the windows go from dawn to noon to sunset to a starry aurora night, the halls get darker, and the wall lamps and Ollie's headlamp light the way.
+Daily game for 2026-12-05, made with `/build-game random` (gravity-flip runner · haunted-but-cute castle · a baby dragon · fireflies · combo meter that grows the score multiplier · chapters of a storybook). Smidge the baby dragon lives in Moonbeam Castle, and tonight the castle's fireflies have flown out of their lantern. His wings are too small to fly, but his magic flips which way is "down": **tap and Smidge swooshes up to run upside-down along the ceiling beams, tap again to drop back to the floor.** Flip over open trapdoors and around pumpkin piles, book stacks, candle chandeliers and a sleepy bat in a nightcap, and catch the glowing fireflies. Every firefly fills Smidge's **firefly lantern**: every 4 raise the multiplier (×2 … ×6) and Smidge glows brighter, but the lantern dims a step if you stop catching. Each part of the castle is a chapter of the storybook, and a page turns between them.
 
 ## Play
 - **iPhone / iPad (portrait or landscape) and any browser:** https://phanlinh86.github.io/claude-learning/projects/daily-game/dragon-castle-flip/game/
@@ -13,20 +13,24 @@ Daily game for 2026-11-20, made with `/build-game random` (gravity-flip runner �
 | Pause / sound / full screen | Esc or P / M / F11 | buttons at the top right |
 
 **Rules:**
-- Leaf: +10 × streak (×1 … ×5, +1 every 5 in a row). Each floor finished at the stairway door: 100 × floor × day, and one heart back.
-- Bumping a prop or falling through a hatch (Pip the puffin flies in and carries Ollie back) costs a heart and ends the streak (on Easy it halves it). No hearts → game over.
-- Floors: 1 Boot Room (dawn) → 2 Greenhouse (noon) → 3 Map Library (sunset, the lamps switch on) → 4 Lantern Deck (night), then the next day starts at the Boot Room, a bit faster.
-- In the dark floors the wall lamps, small warning lamps on every prop and hatch edge, and Ollie's headlamp keep every hazard visible in time; it is never darker than 30 % light.
+- Firefly: +10 × lantern multiplier. Every 4 fireflies in a row fill the lantern one step (×1 … ×6). If Smidge catches nothing for the lantern window (Easy 8 s, Normal 5 s, Hard 4.5 s; the bar under the lantern), the lantern dims one step. The track always offers fireflies in time; some sit on the other surface, so you choose whether to flip for them.
+- Each chapter finished at the chapter door: 500 × chapter × round, and one heart back.
+- Bumping a prop or falling through a trapdoor (Boo the little ghost floats in and carries Smidge back) costs a heart and empties the lantern (on Easy it halves it). No hearts → game over.
+- Chapters: 1 The Courtyard Hall (evening) → 2 The Portrait Gallery (twilight) → 3 The Spellbook Library (dusk, the candles light up) → 4 The Moonlit Tower (night), then the story starts again, a bit faster.
+- In the darker chapters the candles, small warning lights on every prop and trapdoor edge, and Smidge's little nose flame keep every hazard visible in time; it is never darker than 45 % light.
 - The first run starts on **Easy** (5 hearts, slower, more space between hazards, a forgiving hit box); change it in Settings.
-- Change Pictures: Ollie, the leaf and each floor's background can be your own photos or drawings.
+- Change Pictures: Smidge, the firefly and each chapter's background can be your own photos or drawings.
 
 ## Build and test
 ```bash
-node tests/unit/run.js            # mechanics unit tests (27)
-node tests/e2e/smoke.js           # boot + clicks + bot run + every floor (light and dark) + game over, no console errors
-node tests/e2e/functional.js      # functional suite: menus, input, rules, light, pictures, layouts, long run (~5 min, 352 checks)
+node tests/unit/run.js            # mechanics unit tests (31)
+node tests/e2e/smoke.js           # boot + clicks + bot run + every chapter (light and dark) + game over, no console errors
+node tests/e2e/functional.js      # functional suite: menus, input, rules, light, pictures, layouts, lantern, long run (~5 min, 416 checks)
+node tests/e2e/extra_qa.js        # extra QA checks (63)
+node tests/visual/castle_qa.js    # visual QA screenshots / contact sheets
 node tests/visual/capture.js      # screenshots and motion sheets → tests/out/visual/ (only=screens,zones,… views=small,phone)
 node tests/sim/run.js             # player-model pacing sims (kid, casual adult, spam, never-tap, bots)
+node tests/sim/twist.js           # lantern (twist) before/after sims; tests/sim/lantern.js, supply-check.js, ch1-kids.js
 node tools/art-characters/gen.js && node tools/art-environment/gen.js   # regenerate the SVG art
 node tools/render_mobile_icons.js # home-screen icons
 bash tools/build.sh               # Windows exe (cross-compiles from Linux; if the Go proxy is blocked: GOPROXY=direct GOSUMDB=off)
@@ -37,8 +41,8 @@ bash tools/build.sh               # Windows exe (cross-compiles from Linux; if t
 ## Layout
 - `game/`: the HTML5 game (classic scripts on `window.SF`), original SVG art in `assets/default/`.
   - `world.js` (headless, deterministic mechanics), `weather.js` (particles), `bot.js` (autoplayer) — see `docs/MECHANICS.md`.
-  - `render.js` (scene, darkness layer, juice, HUD), `assets.js`, `audio.js` (synthesized SFX + music), `ui.js`, `main.js`, `storage.js` (`dcf:` prefix), `extras.js` (shared volume + Score Card layer).
+  - `render.js` (scene, darkness layer, page turn, juice, HUD with the firefly lantern), `assets.js`, `audio.js` (synthesized SFX + music), `ui.js`, `main.js`, `storage.js` (`dcf:` prefix), `extras.js` (shared volume + Score Card layer).
 - `app/`: the Go + WebView2 Windows wrapper (port 47695, single instance).
 - `tools/`: the art generators, icon rendering and `build.sh`.
-- `docs/`: the design spec (`DESIGN.md`), `MECHANICS.md` and art contact sheets.
+- `docs/`: the design spec (`DESIGN.md`), `MECHANICS.md`, art contact sheets (`art/`) and QA reports (`reports/`).
 - `tests/`: unit, e2e, visual and sim tests.

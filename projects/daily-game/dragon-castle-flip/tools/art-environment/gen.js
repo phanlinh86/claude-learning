@@ -411,8 +411,8 @@ function midLayer(z, P) {
     // standing candelabras on brackets beside the paintings (three small candles)
     const candelabra = (x, y) => {
       const ir = P.iron;
-      let s = circ(x, y - 30, 40, 'url(#cg)') + stk(`M${x} ${y + 26}V${y}M${x - 18} ${y - 4}Q${x - 18} ${y + 8} ${x} ${y + 8}Q${x + 18} ${y + 8} ${x + 18} ${y - 4}`, ir, 3) + rrect(x - 10, y + 24, 20, 6, 2, ir);
-      for (const dx of [-18, 0, 18]) s += rect(x + dx - 5, y - 4 - (dx ? 0 : 6), 10, 3, ir) + candle(x + dx, y - 4 - (dx ? 0 : 6), 12, '#e6dccb', 0.9);
+      let s = circ(x, y - 30, 40, 'url(#cg)') + stk(`M${x} ${y + 26}V${y - 4}`, ir, 3) + rrect(x - 10, y + 24, 20, 6, 2, ir);
+      s += rect(x - 5, y - 4, 10, 3, ir) + candle(x, y - 4, 14, '#e6dccb', 0.9);   // one candle per bracket (visual QA P2-2: not like the chandelier hazard)
       return s;
     };
     deco += candelabra(372, 252) + candelabra(588, 252) + wrapG(-150, -60, candelabra(-104, 252)) + wrapG(60, 150, candelabra(104, 252));

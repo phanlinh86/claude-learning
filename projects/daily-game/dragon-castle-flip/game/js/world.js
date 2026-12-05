@@ -91,9 +91,10 @@
     combo: {
       every: 4,             // fireflies per lantern tier: mult = 1 + ⌊combo / 4⌋ (meter = (combo % 4) / 4)…
       max: 6,               // ×      …up to ×6 (20 fireflies in a streak)
-      window: { easy: 8, normal: 6, hard: 4.5 }   // s  lantern timer, refilled by every catch; at 0 the multiplier
+      window: { easy: 8, normal: 5, hard: 4.5 }   // s  lantern timer, refilled by every catch; at 0 the multiplier
                             //        steps down ONE tier (never a cliff). Easy 8 s: a 4–6-year-old can miss a whole
-                            //        pattern and still keep the lantern; Hard 4.5 s ≈ two patterns apart
+                            //        pattern and still keep the lantern; Normal 5 / Hard 4.5 s: the supply rule
+                            //        (gen.supply) brings a pattern every ≤ ½ window, so keeping ×6 = catching them
     },
 
     // ---- fireflies (leaves[]): a lazy figure-eight hover (DESIGN §5.1.3) ----
@@ -141,22 +142,28 @@
       finishClear: 2.5,     // unit   both surfaces safe this far before and after a chapter door
       breather: 1.2,        // s      plus this much calm after a door (the scene crossfades)
       arcLead: 0.45,        // unit   a firefly arc starts this far before the latest flip point (where a good player flips)
-      patternEvery: 5,      // unit   one line/cluster chance (zone.line) per this much calm track between hazards
+      patternEvery: 7,      // unit   one line/cluster chance (zone.line × difficulty.leafK) per this much calm track
+      supply: 0.5,          // × comboWindow  SUPPLY RULE: a firefly pattern (3 in a line, else 1) passes Smidge at
+                            //        least every supply × comboWindow s of travel (surface: difficulty.away) — so the
+                            //        lantern never dies from an empty track, only from fireflies left behind
+      supplyFrom: 0.6,      // × that gap  a forced pattern lands in the last 40 % of the gap (natural spacing)
       maxGapUnit: 2.2       // unit   widest hatch anywhere
     },
 
     // ---- per difficulty (Easy is tuned for a 4–6-year-old: Rooftop Flip's playtest, re-checked by tests/sim) ----
     difficulty: {
-      easy:   { speed: 0.78, hearts: 5, reaction: 1.8,  gapMin: 0.8, gapMax: 1.4, gapShare: 0.30, extra: [0.8, 2.0], catchK: 1.35, hitK: 0.6,  comboKeep: 0.5, safeStart: 3.0 },
-      normal: { speed: 1.0,  hearts: 3, reaction: 0.95, gapMin: 0.8, gapMax: 1.9, gapShare: 0.45, extra: [0.2, 1.1], catchK: 1.0,  hitK: 1.0,  comboKeep: 0,   safeStart: 2.0 },
-      hard:   { speed: 1.15, hearts: 3, reaction: 0.7,  gapMin: 1.0, gapMax: 2.2, gapShare: 0.5,  extra: [0.05, 0.8], catchK: 1.0, hitK: 1.05, comboKeep: 0,   safeStart: 2.0 }
+      easy:   { speed: 0.78, hearts: 5, reaction: 1.8,  gapMin: 0.8, gapMax: 1.4, gapShare: 0.30, extra: [0.8, 2.0], catchK: 1.35, hitK: 0.6,  comboKeep: 0.5, safeStart: 3.0, leafK: 0.5, away: 0.5 },
+      normal: { speed: 1.0,  hearts: 3, reaction: 0.95, gapMin: 0.8, gapMax: 1.9, gapShare: 0.45, extra: [0.2, 1.1], catchK: 1.0,  hitK: 1.0,  comboKeep: 0,   safeStart: 2.0, leafK: 0.3, away: 0.8 },
+      hard:   { speed: 1.15, hearts: 3, reaction: 0.7,  gapMin: 1.0, gapMax: 2.2, gapShare: 0.5,  extra: [0.05, 0.8], catchK: 1.0, hitK: 1.05, comboKeep: 0,   safeStart: 2.0, leafK: 0.3, away: 0.8 }
     },
     //  speed = × floor speed · reaction = s the player gets between two forced flips (on top of the flight) ·
     //  gapMin/Max = hatch width (unit) · gapShare = share of hazards that are hatches (the rest are props: easier to
     //  see coming) · extra = s of random calm added after each hazard · catchK = × catch radius ·
     //  hitK = × obstacle hit box (Easy 0.6: a flip that grazes a corner, or a tap a bit late, is forgiven) ·
     //  comboKeep = share of the combo kept after a bump/fall (Easy halves it, Normal/Hard reset it) ·
-    //  safeStart = s of an empty track at the start of a run / after gotoLevel
+    //  safeStart = s of an empty track at the start of a run / after gotoLevel ·
+    //  leafK = × the background firefly chances (zone.arc / zone.line); the supply rule tops it up ·
+    //  away = share of supply patterns put on the surface Smidge just dodged a hazard on (costs a flip to catch)
 
     // ---- chapters (zone = level % 4; keys kept from the scaffold) ----
     zones: [
@@ -210,6 +217,7 @@
     this.rng = new SF.RNG(this.seed);
     this.genRng = this.rng.fork('track');
     this.lampRng = this.rng.fork('lamps');           // own stream: lamps never change the track
+    this.leafRng = this.rng.fork('leaves');          // own stream: firefly patterns never change the track either
     this.layout = computeLayout(opts.width || 960, opts.height || 540);
     var L = this.layout;
     this.time = 0; this.phase = 'run'; this.overT = 0; this._overV = 0;
@@ -472,7 +480,7 @@
   /** One firefly colour per pattern, cycling lime → gold → aqua. */
   World.prototype._nextKind = function () { var k = this.gen.kind; this.gen.kind = (k + 1) % 3; return k; };
   World.prototype._addLeaf = function (x, y, kind) {
-    var u = this.layout.unit, r = this.genRng, LF = CONFIG.leaf;
+    var u = this.layout.unit, r = this.leafRng, LF = CONFIG.leaf;
     var f = { id: this._id++, x: x, y: y, prevX: x, prevY: y, baseX: x, baseY: y, kind: kind, r: LF.r * u,
       phase: r.range(0, 6.283), ph2: r.range(-0.6, 0.6), omega: r.range(LF.omega[0], LF.omega[1]),
       ax: r.range(LF.ax[0], LF.ax[1]) * u, ay: r.range(LF.ay[0], LF.ay[1]) * u, wx: LF.wx * u, wy: LF.wy * u,
@@ -529,11 +537,66 @@
 
   /** Firefly arcs, lines and clusters in [s, e] (final track there). hz = the hazard ending at e. */
   World.prototype._decorate = function (s, e, hz, p) {
-    var r = this.genRng, u = this.layout.unit, Z = CONFIG.zones[p.level % 4];
+    var r = this.leafRng, u = this.layout.unit, Z = CONFIG.zones[p.level % 4];
     if (e <= s) return;
-    if (hz && r.chance(Z.arc)) this._arc(hz, s);              // fireflies along the flip this hazard forces
+    var K = this.D.leafK === undefined ? 1 : this.D.leafK;    // background density per difficulty
+    if (hz && r.chance(Z.arc * K)) this._arc(hz, s);          // fireflies along the flip this hazard forces
     var n = 1 + M.floor((e - s) / (CONFIG.gen.patternEvery * u));
-    for (var k = 0; k < n; k++) if (r.chance(Z.line)) { if (r.chance(0.72)) this._line(s, e); else this._cluster(s, e); }
+    for (var k = 0; k < n; k++) if (r.chance(Z.line * K)) { if (r.chance(0.72)) this._line(s, e); else this._cluster(s, e); }
+    this._supply(s, e);
+  };
+
+  /** Supply rule (CONFIG.gen.supply, MECHANICS §7): no stretch longer than supply × comboWindow seconds of travel
+   *  without a firefly. Looks at the furthest firefly so far and, while the next one is due inside [s, e], drops a
+   *  short line of 3 (else a single firefly) on a clear surface in the last (1 − supplyFrom) of the gap. With chance
+   *  difficulty.away it goes on the surface Smidge just dodged a hazard on (catching it costs a flip), else random. */
+  World.prototype._supply = function (s, e) {
+    var Gs = CONFIG.gen.supply, last = -Infinity, xs = [], i, guard = 0;
+    if (!Gs || e <= s) return;
+    for (i = this.leaves.length - 1; i >= 0 && i >= this.leaves.length - 60; i--) {
+      var bx = this.leaves[i].baseX;
+      if (bx < s) last = M.max(last, bx); else xs.push(bx);   // before the stretch / placed in it just now
+    }
+    if (!isFinite(last)) last = s;
+    xs.sort(function (p, q) { return p - q; });
+    xs.push(Infinity);                                         // the stretch end: fill only what is already due
+    for (i = 0; i < xs.length; i++) {
+      while (guard++ < 40) {
+        var G = Gs * this.comboWindow * this.speedTarget(M.max(last, s));
+        if (last + G > M.min(xs[i], e)) break;                 // the next firefly is close enough
+        var a = M.max(s, last + CONFIG.gen.supplyFrom * G), b = M.min(e, M.max(a, last + G));
+        var x = this._supplyAt(a, b, e);
+        last = x === null ? b : x;                             // no room here (rare): try again further on
+      }
+      if (isFinite(xs[i])) last = M.max(last, xs[i]);
+    }
+  };
+  /** One supply pattern starting in [a, b] (must end before e): 3 in a line, else 1; → furthest x placed | null. */
+  World.prototype._supplyAt = function (a, b, e) {
+    var u = this.layout.unit, r = this.leafRng, sp = CONFIG.leaf.spacing * u, pad = 0.3 * u;
+    var away = this.D.away === undefined ? 0 : this.D.away;
+    for (var n = 3; n >= 1; n -= 2) {
+      for (var tries = 0; tries < 6; tries++) {
+        var x = r.range(a, b), first = r.chance(away) ? this._awaySide(x) : (r.chance(0.5) ? 'floor' : 'ceil');
+        var len = (n - 1) * sp;
+        if (x + len + pad > e) continue;
+        for (var t = 0; t < 2; t++) {
+          var side = t ? opp(first) : first, y = this.standY(side), ok = this.clearRange(side, x - pad, x + len + pad), i;
+          for (i = 0; i < n && ok; i++) ok = this._leafOk(x + i * sp, y);
+          if (!ok) continue;
+          var kind = this._nextKind();
+          for (i = 0; i < n; i++) this._addLeaf(x + i * sp, y, kind);
+          return x + len;
+        }
+      }
+    }
+    return null;
+  };
+  /** The surface of the last hazard that ends before x: Smidge had to dodge it, so he runs on the OTHER one —
+   *  a firefly placed here costs a flip ("in the hazard's shadow"). */
+  World.prototype._awaySide = function (x) {
+    for (var i = this.hazards.length - 1; i >= 0; i--) if (this.hazards[i].x1 <= x) return this.hazards[i].side;
+    return 'ceil';
   };
 
   World.prototype._arc = function (hz, s) {
@@ -548,7 +611,7 @@
     }
   };
   World.prototype._line = function (s, e) {
-    var u = this.layout.unit, r = this.genRng, n = r.int(3, 5), len = (n - 1) * CONFIG.leaf.spacing * u;
+    var u = this.layout.unit, r = this.leafRng, n = r.int(3, 5), len = (n - 1) * CONFIG.leaf.spacing * u;
     for (var tries = 0; tries < 4; tries++) {
       var a = s + 0.5 * u, b = e - 0.5 * u - len;
       if (b < a) return;
@@ -564,7 +627,7 @@
     }
   };
   World.prototype._cluster = function (s, e) {
-    var u = this.layout.unit, r = this.genRng;
+    var u = this.layout.unit, r = this.leafRng;
     for (var tries = 0; tries < 4; tries++) {
       var a = s + 0.8 * u, b = e - 0.8 * u;
       if (b < a) return;

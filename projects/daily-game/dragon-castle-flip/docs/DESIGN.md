@@ -73,7 +73,7 @@ Palette hints: Ch1 wall `#b9a9c9`, floor warm flagstone `#b08a6a`; Ch2 wall `#4f
 Same API as the scaffold's world (`reset/setLayout/flip/update/drainEvents/solidAt/hazardAhead/flightTime/flightDist/gotoLevel/getState/setTrack/seeAheadUnits/beamUnits`, prev positions + `alpha` interpolation, units-based re-anchoring on resize). Changes:
 
 #### 5.1.1 The firefly lantern (the twist)
-- `CONFIG.combo = { every: 4, max: 6, window: {easy: 8, normal: 6, hard: 4.5} }` (multEvery/multMax replaced).
+- `CONFIG.combo = { every: 4, max: 6, window: {easy: 8, normal: 5, hard: 4.5} }` (multEvery/multMax replaced; Normal 6 → 5 after the playtest, §10).
 - `world.combo` (fireflies in the current streak), `world.mult = min(max, 1 + ⌊combo/every⌋)`, `world.meter` (0..1 fill toward the next tier, `= (combo % every)/every`, and `1` at max tier), `world.comboT` (s left on the lantern timer), `world.comboWindow` (s, per difficulty).
 - Catch: `combo++`, `comboT = comboWindow`, points `10·mult` (mult after the increment) → event `{type:'catch', leaf, x, y, combo, mult, points, meter}`; when mult grows → `{type:'combo', combo, mult}` (renderer: lantern flash, Smidge glow ring + ember puff; audio: chime + music layer).
 - Decay: while `phase === 'run'`, hero not in rescue, and `combo > 0`, `comboT -= dt`. When it reaches 0: if `mult > 1` → combo = `(mult − 2)·every` (one tier down, meter empty at that tier), `comboT = comboWindow`, event `{type:'comboDrop', mult, combo}`; if `mult === 1` → combo = 0, event `{type:'comboDrop', mult:1, combo:0}` (the lantern goes out quietly). The timer does not run during a rescue, the safeStart stretch, or the chapter-door breather (`world.comboPaused` true; renderer shows the timer ring frozen).
@@ -108,10 +108,22 @@ URL `?speed=N&bot=1&skill=S&autostart=1&autorestart=1&seed=N&mute=1&debug=1&leve
 - Darkness: as the scaffold (half-res canvas, `destination-out` light cuts) with Smidge's nose-flame glow as the beam (warmer, shorter cone, soft), candle sconces, beacons, the door, and **each firefly cuts a light** (r ≈ 0.45 unit × blink) — so fireflies glow in the dark chapters.
 - Firefly: additive halo in its colour (alpha 0.35–0.6 × blink, r ≈ 0.4 unit) under the sprite, wings flutter (scaleY flicker), mirrored by `face`.
 - Smidge's glow: a warm halo whose radius/alpha grows with `mult` (×1 none … ×6 strong), a small ember trail at ×4+, a ring + ember burst on `combo`.
-- **HUD lantern (top-left, beside the hearts):** `lantern.svg` with a fill rising inside the glass (height = meter; colour = warm gold → brighter with mult, tiny firefly dots swirling inside), a circular timer arc around it (`comboT / comboWindow`, turns amber < 35 %, gentle pulse < 2 s), and a big "×N" next to it (bounces on `combo`, shakes softly on `comboDrop`). Readable at 390 px wide.
+- **HUD lantern (top-left, beside the hearts):** `lantern.svg` with a fill rising inside the glass (height = meter; colour = warm gold → brighter with mult, tiny firefly dots swirling inside), a timer bar under it (`comboT / comboWindow`, turns amber < 35 %, gentle pulse < 2 s, pale blue while paused), and a big "×N" next to it (bounces on `combo`, shakes softly on `comboDrop`). Readable at 390 px wide.
 - "+N" popups, chapter banner ("Chapter 2 · The Portrait Gallery"), and a **storybook page-turn** transition: on `levelUp` a page sweeps across (a curled paper edge moving right → left over ≈0.9 s) while the scenes crossfade. Overlays never cover Smidge.
 
 ## 8. Audio (WebAudio, synthesized)
 SFX: flip "swoosh" (up / down), land soft "fwump", catch firefly "pling" (bell, pitch rising with combo), lantern tier-up chime (+ a little dragon "rawr-hiccup"), lantern tier-down soft descending blip, bump soft "boing", fall "whee" + Boo's "oooo~" (friendly) and a pop, rescue, heart lost, heart gain, candles-on "fwip", chapter door: page-turn rustle + fanfare, game over gentle tune, best score, button click. Music per chapter (music-box / celesta, pizzicato strings, warm organ-ish pad, dreamy bells), **adds a layer per multiplier tier** (×2 shaker, ×3 bass, ×4 counter-melody, ×5+ sparkle arps).
 
 ## 9. Mobile — the same platform layer as the other daily games (copied with the scaffold), then `python3 shared/daily-mobile/apply.py dragon-castle-flip`.
+
+## 10. Changes after QA (2026-12-05)
+Reports: `docs/reports/functional.md`, `visual.md`, `playtest.md`.
+- **Playtest (the twist was toothless: everyone sat at ≈ ×6):** applied `tests/sim/proposal.patch` to `world.js`:
+  - **supply rule** — the generator guarantees a firefly pattern at least every `gen.supply` (0.5) × lantern window of travel (from `gen.supplyFrom` 0.6 of a screen), so the lantern never dies from an empty track (0 % starved drops in 8,100 sim rounds);
+  - **fireflies that cost a choice** — with chance `difficulty.away` (Easy 0.5, Normal/Hard 0.8) the guaranteed pattern sits on the surface of the hazard just dodged (flip over and back to get it);
+  - **lower background density** — `difficulty.leafK` (Easy 0.5, Normal/Hard 0.3) × line/arc chances, `gen.patternEvery` 5 → 7;
+  - **Normal window 6 → 5 s**; fireflies use their own RNG stream (`leafRng`), so firefly tuning never changes a seed's hazards.
+  - Result (Normal avg multiplier): careless adult 5.31 → 3.77, casual 5.45 → 4.70, bot 0.9 5.89 → 5.80; Easy stays generous (kids reach ×6 in 87–100 % of rounds); 6-year-old Easy Ch1 clear 99.5 → 99.0 % (noise).
+- **Visual:** wall lamps are now candle sconces at mid-wall (no globe that reads as a firefly) with an orange halo; Ch2 candelabras have one candle (not like the chandelier hazard); chapter name never overlaps the time label (time hidden, then the name shrinks ≥ 11·K); saturated amber lantern fill with outlined dots; "+N" popups step away from big callouts; the page turn is a real **wipe** (the new chapter is revealed behind the curled page edge, 1.1 s; the edge is faint where it crosses Smidge); Boo drawn 1.3× bigger; softer low-timer pulse.
+- **Functional:** Game Over "Reached" line wraps on narrow phones; `attach()` resets page turn / lantern flash; custom firefly halo cache key, "Whole picture" fit for custom hero and firefly; lantern halo fades with the HUD panel.
+- Skipped (P3): taller portrait play band (unit change would move every layout test), beacon pink ring, pumpkin outline for deuteranopia, toast position.

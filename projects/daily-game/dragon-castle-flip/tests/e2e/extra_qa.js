@@ -1,7 +1,7 @@
-// Extra functional QA checks (2026-11-20 QA pass) — things the main suite (functional.js) does not cover.
+// Extra functional QA checks (2026-11-20 QA pass, updated 2026-12-05 for Smidge's Castle Flip) — things the main suite (functional.js) does not cover.
 // Run: node tests/e2e/extra_qa.js          Exits 1 on any FAIL. Serves game/ over a local http server (like GitHub Pages).
 // Sections: scorecard (extras.js modal vs keyboard restart) · volume · flags (test URLs vs saved data) · rescue
-// (resize / rotate while Pip carries Ollie) · speed16 (floor changes at ×16, ?level start, darkness bounds) ·
+// (resize / rotate while Boo carries Smidge) · speed16 (chapter changes at ×16, ?level start, darkness + lantern bounds) ·
 // mobile (small iPhone settings, iPad Pro, simulated safe-area insets) · fairness (portrait lead time) · pictures (SVG, full storage).
 // See docs/reports/functional.md for the issues behind the FAIL lines.
 'use strict';
@@ -118,7 +118,7 @@ async function sFlags() {
   await ctx.close();
 }
 
-// ======================================================================= resize / rotate while Pip carries Ollie
+// ======================================================================= resize / rotate while Boo carries Smidge
 async function sRescue() {
   const { p, errs, ctx } = await open({}, '?mute=1&seed=4&diff=normal');
   for (const [phaseWait, vp] of [[80, { width: 390, height: 844 }], [450, { width: 390, height: 844 }], [450, { width: 1366, height: 1024 }], [900, { width: 844, height: 390 }]]) {
@@ -133,13 +133,13 @@ async function sRescue() {
     const back = await p.waitForFunction(() => { const w = SF.debug.world; return w.hero.state === 'run' && w.hero.grounded; }, null, { timeout: 8000 }).then(() => true, () => false);
     await sleep(1200);
     const r = await p.evaluate(() => { const w = SF.debug.world, h = w.hero; return { side: h.side, y: +h.y.toFixed(1), stand: +w.standY(h.side).toFixed(1), falls: w.stats.falls, bumps: w.stats.bumps, hearts: w.hearts, mode: SF.Game.mode }; });
-    check(`rescue: resize to ${vp.width}×${vp.height} while Pip is "${mid}" → Ollie set down on a surface, one fall only, keeps running`, inRescue && back && r.falls === 1 && Math.abs(r.y - r.stand) < 0.6 && r.hearts === 4 && r.mode === 'playing', r);
+    check(`rescue: resize to ${vp.width}×${vp.height} while Boo is "${mid}" → Smidge set down on a surface, one fall only, keeps running`, inRescue && back && r.falls === 1 && Math.abs(r.y - r.stand) < 0.6 && r.hearts === 4 && r.mode === 'playing', r);
   }
   check('rescue: no console errors', errs.length === 0 && await p.evaluate(() => SF.debug.stats.errors.length === 0), errs.slice(0, 3));
   await ctx.close();
 }
 
-// ======================================================================= floor changes at ×16, ?level, darkness bounds
+// ======================================================================= chapter changes at ×16, ?level, darkness + lantern bounds
 async function sSpeed16() {
   const { p, errs, ctx } = await open({}, '?mute=1&seed=8&autostart=1&bot=1&skill=1&speed=16&diff=normal');
   await p.waitForFunction(() => SF.Game.mode === 'playing');
@@ -147,22 +147,29 @@ async function sSpeed16() {
     SF.debug.world.hearts = 99; window._lv = []; window._dark = 0;
     const h = SF.Game.handleEvents; SF.Game.handleEvents = function (ev) { for (const e of ev) if (['levelUp', 'lampsOn'].includes(e.type)) window._lv.push(e.type + ':' + e.level); return h.apply(this, arguments); };
     const d = SF.Game.renderer.draw.bind(SF.Game.renderer); SF.Game.renderer.draw = function (m) { window._dark = Math.max(window._dark, this.darkAlpha()); return d(m); };
+    // lantern invariants sampled every frame: 1 ≤ mult ≤ 6, mult = min(6, 1 + ⌊combo/4⌋), 0 ≤ meter ≤ 1, 0 ≤ comboT ≤ comboWindow, no NaN
+    window._lant = { bad: [], maxMult: 1, frames: 0 };
+    const st = SF.Game.step.bind(SF.Game); SF.Game.step = function (h) { const r = st(h); const w = this.world, L = window._lant; L.frames++;
+      const ok = w.mult >= 1 && w.mult <= 6 && w.mult === Math.min(6, 1 + Math.floor(w.combo / 4)) && w.meter >= 0 && w.meter <= 1 && w.comboT >= 0 && w.comboT <= w.comboWindow + 1e-9 && [w.mult, w.meter, w.comboT, w.score].every(Number.isFinite);
+      if (!ok && L.bad.length < 5) L.bad.push({ combo: w.combo, mult: w.mult, meter: w.meter, comboT: w.comboT }); L.maxMult = Math.max(L.maxMult, w.mult); return r; };
   });
   await p.waitForFunction(() => SF.debug.world.level >= 4 || SF.Game.mode !== 'playing', null, { timeout: 150000 }).catch(() => {});
-  const r = await p.evaluate(() => ({ lv: SF.debug.world.level, ev: window._lv, falls: SF.debug.world.stats.falls, bumps: SF.debug.world.stats.bumps, dark: +window._dark.toFixed(3), errors: SF.debug.stats.errors.length }));
-  check('speed16: a skill-1 bot climbs 4 floors at ×16 with no fall / bump', r.lv >= 4 && r.falls === 0 && r.bumps === 0, r);
-  check('speed16: levelUp 1,2,3,4 in order and lampsOn exactly once (entering Sunset)', r.ev.filter(e => e.startsWith('levelUp')).slice(0, 4).join() === 'levelUp:1,levelUp:2,levelUp:3,levelUp:4' && r.ev.filter(e => e.startsWith('lampsOn')).join() === 'lampsOn:2', r.ev);
-  check('speed16: darkness never above 0.7 alpha (≥ 30 % light) during the whole climb', r.dark <= 0.7 && r.dark > 0.5, r.dark);
+  const r = await p.evaluate(() => ({ lant: window._lant, drops: SF.debug.world.stats.drops, lv: SF.debug.world.level, ev: window._lv, falls: SF.debug.world.stats.falls, bumps: SF.debug.world.stats.bumps, dark: +window._dark.toFixed(3), errors: SF.debug.stats.errors.length }));
+  check('speed16: a skill-1 bot finishes 4 chapters at ×16 with no fall / bump', r.lv >= 4 && r.falls === 0 && r.bumps === 0, { lv: r.lv, falls: r.falls, bumps: r.bumps });
+  check('speed16: lantern invariants hold every step (1 ≤ mult ≤ 6 = 1 + ⌊combo/4⌋, meter / comboT in range, no NaN)', r.lant.frames > 1000 && r.lant.bad.length === 0, r.lant);
+  check('speed16: a skill-1 bot fills the lantern to at least ×4 over four chapters', r.lant.maxMult >= 4, { maxMult: r.lant.maxMult, drops: r.drops });
+  check('speed16: levelUp 1,2,3,4 in order and lampsOn exactly once (entering Chapter 3)', r.ev.filter(e => e.startsWith('levelUp')).slice(0, 4).join() === 'levelUp:1,levelUp:2,levelUp:3,levelUp:4' && r.ev.filter(e => e.startsWith('lampsOn')).join() === 'lampsOn:2', r.ev);
+  check('speed16: darkness never above (1 − 0.45)·0.95 ≈ 0.52 alpha (≥ 45 % light) and the night is darker than 0.35', r.dark <= 0.523 && r.dark > 0.35, r.dark);
   await p.evaluate(() => SF.debug.gotoLevel(7)); await sleep(1500);
   const g = await p.evaluate(() => ({ z: SF.debug.world.zone, vis: SF.Game.renderer.vis.cur, lampsOn: SF.debug.world.lampsOn, lampK: SF.Game.renderer.lampK, beam: SF.debug.world.beamUnits(), want: Math.min(Math.max(SF.debug.world.seeAheadUnits(), 3.2), SF.debug.world.screenReachUnits()) }));
-  check('speed16: gotoLevel(7) at ×16 → Night round 2, lamps on, beam = min(max(seeAhead, 3.2), reach)', g.z === 3 && g.vis === 3 && g.lampsOn && g.lampK === 1 && Math.abs(g.beam - g.want) < 1e-6, g);
+  check('speed16: gotoLevel(7) at ×16 → Chapter 4 round 2, lamps on, beam = min(max(seeAhead, 3.2), reach)', g.z === 3 && g.vis === 3 && g.lampsOn && g.lampK === 1 && Math.abs(g.beam - g.want) < 1e-6, g);
   check('speed16: no console errors', errs.length === 0 && r.errors === 0, errs.slice(0, 3));
   await ctx.close();
   for (const lv of [2, 3]) {
     const o = await open({}, '?mute=1&autostart=1&diff=normal&seed=3&level=' + lv);
     await o.p.waitForFunction(() => SF.Game.mode === 'playing'); await sleep(300);
     const s = await o.p.evaluate(() => ({ lampsOn: SF.debug.world.lampsOn, lampK: SF.Game.renderer.lampK, vis: SF.Game.renderer.vis.cur, dark: SF.Game.renderer.darkAlpha() }));
-    check(`speed16: a run started with ?level=${lv} has its lamps lit from the first frame`, s.lampsOn && s.lampK === 1 && s.vis === lv && s.dark > 0.2, s);
+    check(`speed16: a run started with ?level=${lv} has its candles lit from the first frame`, s.lampsOn && s.lampK === 1 && s.vis === lv && s.dark > 0.2, s);
     await o.ctx.close();
   }
 }
@@ -194,9 +201,11 @@ async function sMobile() {
       const R0 = SF.Game.renderer, c = R0.canvas.getBoundingClientRect(), k = c.width / R0.VW, H = R0.hudLayout(SF.debug.world);
       const css = a => ({ left: c.left + a[0] * k, top: c.top + a[1] * k, right: c.left + (a[0] + a[2]) * k, bottom: c.top + (a[1] + a[3]) * k });
       const btns = ['btnPause', 'btnMuteHud'].map(id => document.getElementById(id).getBoundingClientRect());
-      return { btns: btns.every(ok), score: ok(css(H.score)), zone: ok(css(H.zone)), big: btns.every(b => b.height >= 43.5) };
+      const ov = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      const lan = css(H.lantern);
+      return { btns: btns.every(ok), score: ok(css(H.score)), zone: ok(css(H.zone)), lantern: ok(lan) && !ov(lan, css(H.zone)) && btns.every(b => !ov(lan, b)), big: btns.every(b => b.height >= 43.5) };
     }, ins);
-    check(`mobile ${name}@${dpr}x (simulated insets): HUD buttons + score / floor panels inside the safe area, buttons ≥ 44 px`, r.btns && r.score && r.zone && r.big, r);
+    check(`mobile ${name}@${dpr}x (simulated insets): HUD buttons + score / chapter panels + lantern inside the safe area, buttons ≥ 44 px`, r.btns && r.score && r.zone && r.lantern && r.big, r);
     await killNow(p);
     await openCard(p);
     const fit = await p.evaluate(ins => { const [T, , B] = ins; return [...document.querySelectorAll('#scScreen .btn')].filter(b => b.offsetParent).every(b => { const q = b.getBoundingClientRect(); return q.top >= T - 1 && q.bottom <= innerHeight - B + 1 && q.left >= 0 && q.right <= innerWidth; }); }, ins);
@@ -218,7 +227,7 @@ async function sFairness() {
     }
     return out;
   });
-  for (const r of rows) check(`fairness: ${r.tag} ${r.d} Floor 1: a hazard is on screen ≥ the reaction time before Ollie must flip (${r.lead} s vs ${r.reaction} s)`, r.lead >= r.reaction - 0.01, r);
+  for (const r of rows) check(`fairness: ${r.tag} ${r.d} Chapter 1: a hazard is on screen ≥ the reaction time before Smidge must flip (${r.lead} s vs ${r.reaction} s)`, r.lead >= r.reaction - 0.01, r);
   await ctx.close();
 }
 
@@ -236,8 +245,8 @@ async function sEdgeWarn() {
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     return { reach, see, a, b: Object.assign({}, R.edgeWarn) };
   });
-  check('edge warning: portrait night, a floor hatch and a ceiling prop just past the right edge (inside seeAhead) are flagged on their side', r.see > r.reach && r.a.floor != null && r.a.ceil != null, r);
-  check('edge warning: a hatch beyond seeAhead is not flagged yet', r.b.floor == null && r.b.ceil == null, r);
+  check('edge warning: portrait night, a trapdoor and a ceiling prop just past the right edge (inside seeAhead) are flagged on their side', r.see > r.reach && r.a.floor != null && r.a.ceil != null, r);
+  check('edge warning: a trapdoor beyond seeAhead is not flagged yet', r.b.floor == null && r.b.ceil == null, r);
   await p.screenshot({ path: path.join(ROOT, 'tests/out/extra_edgewarn_390x844.png') }).catch(() => {});
   check('edge warning: no console errors', errs.length === 0, errs.slice(0, 3));
   await ctx.close();
@@ -250,7 +259,7 @@ async function sPictures() {
     const f = new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="red"/></svg>'], 'a.svg', { type: 'image/svg+xml' });
     try { await SF.Assets.setCustom('hero', f); return { ok: SF.Assets.hasCustom('hero') }; } catch (e) { return { err: e.message }; } finally { SF.Assets.clearCustom('hero'); }
   });
-  check('pictures: an SVG drawing without width/height works as Ollie', svg.ok, svg);
+  check('pictures: an SVG drawing without width/height works as Smidge', svg.ok, svg);
   const full = await p.evaluate(async () => {
     const S = SF.Storage, o = S.set; S.set = function (k, v) { return k.startsWith('img_') ? Promise.resolve(false) : o.call(this, k, v); };
     const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.getContext('2d').fillRect(0, 0, 64, 64);

@@ -362,3 +362,6 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
   /* visual P3-6: the Pause panel sits below the HUD panels on a landscape phone */
   #scrPause .panel{margin-top:calc(var(--u)*5)}
 }
+
+/* functional P2-1: the 'Reached: Chapter … (round 2)' line may wrap on narrow phones */
+.stats span.reached{white-space:normal}

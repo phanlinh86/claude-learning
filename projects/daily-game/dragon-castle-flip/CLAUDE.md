@@ -1,30 +1,29 @@
-# Smidge's Castle Flip (daily game, 2026-11-20)
+# Smidge's Castle Flip (daily game, 2026-12-05)
 
 ## Goal
-A family-friendly gravity-flip runner inside a cosy arctic lighthouse: Ollie the sea otter flips between the floor and the ceiling beam, avoids open hatches, snowball piles and hanging props, and catches fluttering greenhouse leaves while the four floors go from dawn to an aurora night (the visibility twist: darkness, wall lamps, warning beacons and a headlamp). Requirement: `REQUIREMENT.md`. Made with `/build-game random`.
+A family-friendly gravity-flip runner in a cute haunted castle: Smidge the baby dragon flips between the floor and the ceiling beam, avoids open trapdoors, pumpkin piles, book stacks, candle chandeliers and a sleepy bat, and catches glowing fireflies. The twist is the **firefly lantern**: a combo meter that grows the score multiplier ×1…×6 (every 4 fireflies) with a decay timer that dims it a step at a time. Four storybook chapters (Courtyard Hall → Portrait Gallery → Spellbook Library → Moonlit Tower) get darker, with a page turn between them. Requirement: `REQUIREMENT.md`. Made with `/build-game random`.
 
 ## Status
-v1.0 integrated on 2026-11-20 (scaffolded from `../robot-rooftop-flip/`; colour matching removed, visibility twist added).
-- Tests: unit 27/27, functional 352/352, smoke clean, `shared/daily-mobile/test_extras.js` passed.
-- QA round (2026-11-20, `docs/reports/`): functional found 1 P1 / 2 P2 / 4 P3 (`tests/e2e/extra_qa.js`, 10 fails), visual 1 P1 / 3 P2 / 10 P3, playtest proposed a Boot Room + door-bonus change.
-- Fixes applied (details in `docs/DESIGN.md` §10 "Changes after QA"): playtest balance (Boot Room extraK 1.5 / gapK 1.0, finishBonus 500); wider portrait view (unit w/7, heroX 0.16·w) + amber "›" edge warning for hazards within seeAhead but off screen; Score Card can't be restarted behind / is hidden on start, share link = Pages URL; Settings fits 667×375 and 568×320, 44 px volume buttons; test-URL runs don't save bests (`?savebest=1` opt-in for e2e); slim landscape floor banner; inline "NEW!"; Boot Room boots hung on pegs (art regenerated); blinking white beacons; no paper-thin flip; bump hop + recoil; popups step apart; HUD fades during rescue; How to Play leaf icons; Pause below the HUD; `docs/art` compressed (7.5 MB → 1.2 MB).
-- Tests after the fixes: unit 27/27, smoke clean, functional 352/352, extra_qa 61/61 (was 45/55; new checks for ?seed/?level best saving and the edge warning), `test_extras.js` passed, exe builds (PE32+).
-- Open items: Score Card loopback/keyboard fixes in `shared/daily-mobile/extras.js` (shared, not edited here; this game guards in main.js); custom pictures should move to IndexedDB (functional P3-4); a failed best-score save is silent; music keeps playing on Pause; visual P3-3 (tall portrait ceiling-hatch shaft), P3-9 (Change Pictures grid gap at 960×540), P3-10 (noon leaf outline for deuteranopia) skipped; a gentler "Little" preset for 3–4-year-olds is out of scope.
-- Not yet verified: nobody has listened to the music or played on a real iPhone/iPad (touch emulated in Chromium); the exe hasn't been run on Windows.
+v1.0 on 2026-12-05 (scaffolded from `../otter-arctic-flip/`; the visibility system kept as softer mood, the lantern added).
+- Tests: unit 31/31, smoke clean, functional 416/416, extra_qa 63/63, `shared/daily-mobile/test_extras.js` passed, exe builds (PE32+).
+- QA round (`docs/reports/`): functional 1 P2 / 5 P3, visual 0 P1 / 7 P2 / 10 P3, playtest found the lantern toothless (everyone ≈ ×6). All P2s and the functional P3s applied, plus the playtest's supply-rule patch (details in `docs/DESIGN.md` §10).
+- Open items: visual P3-3 (portrait play band is short), P3-7 (beacon ring), P3-8 (pumpkin vs Smidge under deuteranopia), toast position; music keeps playing on Pause; custom pictures in localStorage (not IndexedDB).
+- Not yet verified: nobody has listened to the music or played on a real iPhone/iPad (touch emulated in Chromium; safe-area insets untested); the exe hasn't been run on Windows.
 
 ## Stack
 Same as the other games in `projects/daily-game/`:
-- HTML5 canvas + plain JS on `window.SF` in `game/`. `world.js` is headless and deterministic (fixed 1/120 s steps); horizontal scroll `cam.x`, no vertical camera; all sizes scale with `layout.unit`.
-- Rendering: sky 0.03 / far 0.12 / back weather / mid (back wall with window holes) 0.6 parallax, pre-rendered pixel-exact tiles; darkness on a reused half-resolution canvas drawn from `world.lightView` (DESIGN §7); render interpolated with `world.alpha`; next floor pre-warmed; backing store capped (1920×1080 desktop, 3.2 MP touch) with adaptive quality.
+- HTML5 canvas + plain JS on `window.SF` in `game/`. `world.js` is headless and deterministic (fixed 1/120 s steps); horizontal scroll `cam.x`, no vertical camera; all sizes scale with `layout.unit`. Internal names kept from the scaffold: `leaves[]` = fireflies, `vent`/`sign` = floor/ceiling props, `drone` = Boo, `hero.lamp` = the nose flame, zones `dawn/noon/sunset/night` = chapters 1–4.
+- Rendering: sky 0.03 / far 0.12 / back weather / mid (back wall with window holes) 0.6 parallax, pre-rendered pixel-exact tiles; darkness on a reused half-resolution canvas; page-turn wipe between chapters; render interpolated with `world.alpha`; backing store capped with adaptive quality.
 - A Go + WebView2 wrapper in `app/` builds `dist/SmidgesCastleFlip.exe` (port 47695).
-- Original SVG art generated by `tools/art-*`; sound synthesized with WebAudio.
+- Original SVG art generated by `tools/art-*`; sound synthesized with WebAudio (music adds a layer per lantern tier).
 - Node unit tests + Playwright e2e/visual tests + player-model sims.
 
 ## Rules
 - Keep all code inside this folder. `docs/DESIGN.md` is the contract between modules; `docs/MECHANICS.md` documents world/weather/bot.
-- Kid-friendly content (bumps are soft boings, Pip the puffin rescues falls, the night is cosy), original art and sound only.
-- Visibility rule: every hazard must be lit in time (beam = `world.beamUnits()`, beacons while `lampsOn`); never darker than 30 % light.
-- Popups and callouts never cover Ollie; darkness is drawn under texts, HUD and banners.
+- Kid-friendly: "haunted" means cute (sleepy bat, friendly Boo, smiling pumpkins, candles); bumps are soft boings.
+- Lantern fairness: the generator must offer a firefly pattern at least every `gen.supply` × window; drops should come from the player's choices, never an empty track (`tests/sim/supply-check.js`).
+- Visibility rule: every hazard lit in time (beam = `world.beamUnits()`, beacons while `lampsOn`); never darker than 45 % light.
+- Popups and callouts never cover Smidge; darkness is drawn under texts, HUD and banners.
 - Storage keys use the `dcf:` prefix (all games share one GitHub Pages origin).
 - After changing `audio.js` / `index.html`, re-run `python3 shared/daily-mobile/apply.py dragon-castle-flip` (idempotent) and `test_extras.js`.
 - `app/web/`, `build/`, `dist/` and `tests/out/` are build outputs and are gitignored.

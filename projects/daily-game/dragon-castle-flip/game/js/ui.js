@@ -128,7 +128,7 @@
       $('medalName').textContent = m === 'none' ? 'Finish a chapter for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
       const item = (k, v) => `<span>${k}: <b>${v}</b></span>`;
       $('overStats').innerHTML = [item('Fireflies', info.caught), item('Best lantern', '×' + (info.maxMult || 1)), item('Flips', info.flips)].join(' · ') + '<br>' +
-        [item('Chapters', info.floors), item('Distance', info.distance + ' m')].join(' · ') + '<br>' + item('Reached', info.reached);
+        [item('Chapters', info.floors), item('Distance', info.distance + ' m')].join(' · ') + '<br>' + '<span class="reached">Reached: <b>' + info.reached + '</b></span>';
       this.show('scrOver');
     },
 
