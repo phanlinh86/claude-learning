@@ -1,0 +1,387 @@
+{
+ "_about": "Pudi per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = centre of the wooden SPOON bowl (in whichever paw holds it; aim hints / sparkles from here); farHand = far paw centre; nearPaw / farPaw = paw centres (beat: the paws over the eyes); headTop = [x, y] of the chef-hat top (speech-bubble tail / stars over the head; the round head itself starts at y 62, the hat band at y ~58); eye = near eye centre; bbox = measured opaque box [x0, y0, x1, y1] (added by tools/pudi_sheet.js).",
+ "idle": {
+  "hand": [
+   234,
+   199
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   206,
+   252
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   63,
+   7,
+   248,
+   295
+  ]
+ },
+ "blink": {
+  "hand": [
+   234,
+   199
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   206,
+   252
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   63,
+   7,
+   248,
+   295
+  ]
+ },
+ "talk": {
+  "hand": [
+   244,
+   162
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   222,
+   218
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   60,
+   7,
+   258,
+   295
+  ]
+ },
+ "happy": {
+  "hand": [
+   251,
+   191
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   214,
+   238
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   50,
+   7,
+   265,
+   295
+  ]
+ },
+ "cheer": {
+  "hand": [
+   245,
+   97
+  ],
+  "farHand": [
+   84,
+   150
+  ],
+  "nearPaw": [
+   226,
+   154
+  ],
+  "farPaw": [
+   84,
+   150
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   27,
+   7,
+   289,
+   295
+  ]
+ },
+ "think": {
+  "hand": [
+   190,
+   187
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   222,
+   238
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   59,
+   7,
+   276,
+   295
+  ]
+ },
+ "oops": {
+  "hand": [
+   262,
+   147
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   230,
+   198
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   63,
+   7,
+   276,
+   295
+  ]
+ },
+ "wave": {
+  "hand": [
+   261,
+   196
+  ],
+  "farHand": [
+   218,
+   238
+  ],
+  "nearPaw": [
+   234,
+   150
+  ],
+  "farPaw": [
+   218,
+   238
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   55,
+   7,
+   281,
+   295
+  ]
+ },
+ "point": {
+  "hand": [
+   275,
+   159
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   228,
+   196
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   60,
+   7,
+   291,
+   295
+  ]
+ },
+ "dance": {
+  "hand": [
+   230,
+   96
+  ],
+  "farHand": [
+   212,
+   252
+  ],
+  "nearPaw": [
+   224,
+   156
+  ],
+  "farPaw": [
+   212,
+   252
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   18,
+   7,
+   280,
+   295
+  ]
+ },
+ "beat": {
+  "hand": [
+   250,
+   79
+  ],
+  "farHand": [
+   208,
+   122
+  ],
+  "nearPaw": [
+   132,
+   126
+  ],
+  "farPaw": [
+   208,
+   122
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   40,
+   7,
+   264,
+   295
+  ]
+ },
+ "full_wave": {
+  "hand": [
+   228,
+   152
+  ],
+  "farHand": [
+   208,
+   240
+  ],
+  "nearPaw": [
+   228,
+   152
+  ],
+  "farPaw": [
+   208,
+   240
+  ],
+  "headTop": [
+   148,
+   7
+  ],
+  "eye": [
+   136,
+   122
+  ],
+  "bbox": [
+   53,
+   7,
+   299,
+   295
+  ]
+ }
+}
