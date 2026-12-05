@@ -1,0 +1,117 @@
+{
+  "dawn": {
+    "wall": "#8f81a6",
+    "slab": "#7d6252",
+    "bottom": "#2e2434",
+    "floor": "#b08a6a",
+    "beam": "#6a4a3a",
+    "ceil": "#8a7ea0",
+    "skyTop": "#8e7fc0",
+    "skyBottom": "#ffdcaa",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "arch",
+      "hw": 88,
+      "top": 160,
+      "bot": 336
+    },
+    "windowY": [
+      160,
+      336
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 266
+  },
+  "noon": {
+    "wall": "#4f6e72",
+    "slab": "#5a3c32",
+    "bottom": "#1e1820",
+    "floor": "#8a3e4a",
+    "beam": "#4e3428",
+    "ceil": "#5a5874",
+    "skyTop": "#363a80",
+    "skyBottom": "#e8bccb",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "arch",
+      "hw": 74,
+      "top": 166,
+      "bot": 332
+    },
+    "windowY": [
+      166,
+      332
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 238
+  },
+  "sunset": {
+    "wall": "#2f4f4a",
+    "slab": "#4e3428",
+    "bottom": "#161218",
+    "floor": "#6a4530",
+    "beam": "#3e2a22",
+    "ceil": "#3c4052",
+    "skyTop": "#1e1a48",
+    "skyBottom": "#a8749e",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "arch",
+      "hw": 72,
+      "top": 156,
+      "bot": 336
+    },
+    "windowY": [
+      156,
+      336
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 234
+  },
+  "night": {
+    "wall": "#323a63",
+    "slab": "#363a5a",
+    "bottom": "#10121e",
+    "floor": "#4a4f72",
+    "beam": "#43333a",
+    "ceil": "#2c3150",
+    "skyTop": "#080c28",
+    "skyBottom": "#26336e",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "circle",
+      "cy": 248,
+      "r": 84
+    },
+    "windowY": [
+      164,
+      332
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 258
+  }
+}
