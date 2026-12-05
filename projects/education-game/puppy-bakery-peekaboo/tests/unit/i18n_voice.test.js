@@ -181,7 +181,7 @@ section('titles, Pudi, Vietnamese warmth and diacritics');
 eq(I.t('en', 'ui.title'), 'Pudi’s Peekaboo Bakery', 'en title');
 eq(I.t('en', 'ui.logo1'), 'Pudi’s', 'en logo line 1 (DESIGN §0.10)');
 eq(I.t('en', 'ui.logo2'), 'Peekaboo Bakery', 'en logo line 2 (DESIGN §0.10)');
-eq(I.t('vi', 'ui.logo1'), 'Tiệm Bánh Ú Òa', 'vi logo line 1 (DESIGN §0.10)');
+eq(I.t('vi', 'ui.logo1').replace(/\u00a0/g, ' '), 'Tiệm Bánh Ú Òa', 'vi logo line 1 (DESIGN §0.10; a no-break space keeps "Ú Òa" together — QA visual P2-4)');
 eq(I.t('vi', 'ui.logo2'), 'Của Cún Pudi', 'vi logo line 2 (DESIGN §0.10)');
 eq(I.t('vi', 'ui.title'), 'Tiệm Bánh Ú Òa Của Cún Pudi', 'vi title (REQUIREMENT)');
 eq(I.t('en', 'ui.voice'), 'Pudi’s voice', 'voice setting names Pudi');

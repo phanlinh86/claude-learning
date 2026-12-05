@@ -59,6 +59,7 @@ const VIEWPORTS = [
   { W: 1280, H: 720, ins: { top: 0, right: 37, bottom: 21, left: 37 }, name: 'iPhone SE landscape' }
 ];
 const VP = VIEWPORTS[2];
+const NOWARM = { peek: Object.assign({}, CFG.peek, { warmGentle: false }) };   // a warm-up round without its gentle rhythm
 
 // ---------- helpers ----------
 function mkWorld(o) {
@@ -195,8 +196,13 @@ test('layout: DESIGN §0.8 boxes — ground, bubble, Pudi, the bell, stage, flat
     assert.deepStrictEqual(L.cymbalBox, { x: L.cymbal.x - L.cymbal.w / 2, y: L.cymbal.y - L.cymbal.h, w: L.cymbal.w, h: L.cymbal.h });
     if (L.portrait) { assert.strictEqual(L.stage.x0, ins.left + 36); assert.strictEqual(L.stage.x1, v.W - ins.right - 36); }
     else { assert.ok(L.stage.x0 === ins.left + 250 || L.cymShift); assert.strictEqual(L.stage.x1, v.W - ins.right - 40); }
-    assert.strictEqual(L.garland.y, bb + (L.portrait ? 84 : 46)); assert.strictEqual(L.garland.sag, 0);
-    assert.strictEqual(L.lanternBottom, L.garland.y + 44); assert.strictEqual(L.garland.board, L.garland.y + 26);
+    const gk = Math.min(1.6, Math.max(1, L.item / 112 * 1.25));
+    assert.ok(Math.abs(L.garland.k - gk) < 1e-9, tag + ' cupcake shelf scale k');
+    const gaps = (L.portrait ? [84, 46] : [46]).map(g => Math.max(g, 26 * gk + 10));   // portrait: the closer gap when a zig-zag needs it
+    assert.ok(gaps.some(g => Math.abs(L.garland.y - (bb + g)) < 1e-6), tag + ' garland y ' + (L.garland.y - bb));
+    assert.strictEqual(L.garland.sag, 0);
+    assert.ok(Math.abs(L.lanternBottom - (L.garland.y + 44 * gk)) < 1e-9 && Math.abs(L.garland.board - (L.garland.y + 26 * gk)) < 1e-9);
+    assert.ok(L.garland.y - 26 * gk >= bb + 10 - 1e-6, tag + ' cupcake tops ≥ 10 px below the bubble');
     assert.ok(L.garland.x0 >= ins.left && L.garland.x1 <= v.W - ins.right);
     const base = ITEM[age], big = L.tall || L.phone;
     assert.ok(L.item >= CFG.itemMin[age] && L.item <= (L.tall ? 170 : big ? 150 : base), tag + ' item ' + L.item);
@@ -257,7 +263,9 @@ function checkRound(w, tag) {
     for (const k of L.keep) assert.ok(!circleBox(g.hit, k) && !boxHit(g.pot, k) && !boxHit(g.peek, k), `${tag} ${c.id} overlaps the ${k.kind}`);
     for (const [nm, b] of [['Pudi', L.pudiBox], ['bell', L.cymbalBox]]) assert.ok(!circleBox(g.hit, b) && !boxHit(g.pot, b) && !boxHit(g.peek, b), `${tag} ${c.id} overlaps ${nm}`);
     // the leap: a real hop out of the pot, the spinning body stays below the cupcake shelf
-    assert.ok(g.leapTop >= L.lanternBottom + CFG.leapClear - 1e-6, `${tag} leap top ${g.leapTop.toFixed(0)} below the shelf ${L.lanternBottom}`);
+    assert.ok(g.leapTop >= L.leapCeil - 1e-6, `${tag} leap top ${g.leapTop.toFixed(0)} below the bubble / HUD ${L.leapCeil}`);
+    for (const k of L.keep) if (k.y + k.h < L.H / 2) assert.ok(L.leapCeil >= k.y + k.h + CFG.leapClear - 1e-6);
+    if (c.leapPeak < CFG.leapK * c.size + CFG.leapAdd - 1e-6) assert.ok(Math.abs(g.leapTop - L.leapCeil) < 1e-6 || p.clipped, tag + ' leap only clamped by the ceiling');
     assert.ok(c.leapPeak >= CFG.leapMinK * c.size - 1e-6 || p.clipped, `${tag} leap ${c.leapPeak.toFixed(0)} ≥ ${(CFG.leapMinK * c.size).toFixed(0)}`);
     assert.ok(c.leapPeak <= CFG.leapK * c.size + CFG.leapAdd + 1e-6);
   }
@@ -265,7 +273,8 @@ function checkRound(w, tag) {
   assert.ok(Math.abs(mid - cen) < 1e-6, tag + ' pads centred');
   for (const l of w.lanterns) {
     assert.ok(l.x > L.garland.x0 && l.x < L.garland.x1 && Math.abs(l.y - L.garland.y) < 1e-9, tag + ' cupcakes on the flat shelf');
-    assert.ok(l.y - 26 > bb, tag + ' cupcake below the bubble');
+    assert.ok(l.y - 26 * L.garland.k >= bb + 10 - 1e-6, tag + ' cupcake below the bubble');
+    for (const k of L.keep) assert.ok(l.y - 26 * L.garland.k >= k.y + k.h + 10 - 1e-6 || k.y + k.h > L.H / 2 || l.x < k.x - 30 || l.x > k.x + k.w + 30 || k.kind === 'hud', tag + ' cupcake below every keep box');
     for (const k of L.keep) assert.ok(!inside(k, l.x, l.y, 22), tag + ' cupcake clear of the ' + k.kind);
   }
 }
@@ -550,7 +559,7 @@ test('world: enter — pots pop in (0.08 s apart, overshoot), then every friend 
 });
 
 test('world: peek-up — peek phase (up eases to 0.5 in 0.18 s, looks left / right 0.35 s, face peek), then the pop spring (overshoot ≈ 1.1, stretch while rising, squash at the turn, pot dent ≈ 0.5, face boo 0.6 s → idle); quick: no peek phase; the anchor formula', () => {
-  const w = roundOf(mkWorld({ age: 4, seed: 2 }), 'animals', 0);   // warm-up: nobody ducks by itself
+  const w = roundOf(mkWorld({ age: 4, seed: 2, config: NOWARM }), 'animals', 0);   // warm-up without its rhythm: nobody ducks by itself
   const c = w.drums[0];
   run(w, 1.5); evs(w);
   // anchor at rest
@@ -585,7 +594,7 @@ test('world: peek-up — peek phase (up eases to 0.5 in 0.18 s, looks left / rig
 });
 
 test('world: duck — anticipation (up + 0.04, stretch ≈ 1.08, 0.07 s), then up → 0 in 0.2 s (ease-in), peekDown at the start of the fall, pot dent ≈ 0.35, then hidden', () => {
-  const w = roundOf(mkWorld({ age: 4, seed: 2 }), 'animals', 0);
+  const w = roundOf(mkWorld({ age: 4, seed: 2, config: NOWARM }), 'animals', 0);
   const c = w.drums[1]; run(w, 1.5); evs(w);
   const u0 = c.up; w._duck(c);
   const L = []; let down = null;
@@ -628,10 +637,19 @@ test('world: rhythm — per age the friends stay up ≈ upTime (± 20 %), hide 0
   }
 });
 
-test('world: nobody ducks — in the warm-up round, at age 3, while a finger is down on it, within 1.2 s after it was judged, while the hint / assist glow is on, and the asked one after 2 misses', () => {
+test('world: nobody ducks — the asked friend at ages ≤ 4 (targetStayAge) and in every warm-up round (warmGentle: the others do play peekaboo there), a friend with a finger on it, within 1.2 s after it was judged, while the hint / assist glow is on, the asked one after 2 misses', () => {
   const noDucks = (w, s) => { let d = 0; run(w, s, () => { for (const e of evs(w)) if (e.type === 'peekDown') d++; }); return d; };
-  for (const age of [4, 6]) { const w = roundOf(mkWorld({ age, config: { idleTime: 1e9 } }), age >= 6 ? 'add' : 'animals', 0); assert.strictEqual(noDucks(w, 30), 0, 'warm-up at age ' + age); }
-  const w3 = roundOf(mkWorld({ age: 3, config: { idleTime: 1e9 } }), 'animals', 2); assert.strictEqual(noDucks(w3, 30), 0, 'age 3');
+  for (const [age, ri, topic] of [[3, 2, 'animals'], [4, 2, 'animals'], [4, 0, 'animals'], [6, 0, 'add'], [3, 0, 'colors']]) {
+    const w = roundOf(mkWorld({ age, seed: 2, config: { idleTime: 1e9 } }), topic, ri);
+    let askedDown = 0, others = 0;
+    run(w, 40, () => {
+      for (const e of evs(w)) if (e.type === 'peekDown') { if (w.stepInfo && w.stepInfo.targets.includes(e.id)) askedDown++; else others++; }
+      if (!w.interactive && w.state === 'round' && w._stepDone) return;
+    });
+    assert.strictEqual(askedDown, 0, `age ${age} r${ri}: the asked friend never ducks`);
+    assert.ok(others > 0, `age ${age} r${ri}: the others play peekaboo (${others})`);
+  }
+  const wn = roundOf(mkWorld({ age: 4, config: Object.assign({ idleTime: 1e9 }, NOWARM) }), 'animals', 0); assert.strictEqual(noDucks(wn, 20), 0, 'warmGentle off: a still warm-up');
   // finger down: hold a press on one friend's rim (deferred) — it never ducks while held
   const w = roundOf(mkWorld({ age: 7, seed: 3, config: { idleTime: 1e9 } }), 'add', 2);
   const c = w.drums.find(q => !w.stepInfo.targets.includes(q.id)), h = w.drumHit(c.id);
@@ -789,11 +807,12 @@ test('world: wrong → a dull ring + wrong {got, want, streak}, face giggle (1 s
   assert.ok(back === null || back - hidAt >= 1.5 - 0.02, 'hidden ≥ 1.5 s');
   assert.ok(faceIdle !== null && faceIdle <= 1.05);
   assert.ok(!o.done && w.misses === 1);
-  // age 3 and the warm-up: giggle, but no duck
+  // age 3 and the warm-up have the gentle rhythm too: the wrong friend giggles and ducks (the asked one stays)
   for (const [age, ri] of [[3, 2], [5, 0]]) {
-    const w3 = roundOf(mkWorld({ age }), 'animals', ri), a3 = asked(w3), o3 = upOthers(w3, a3)[0];
+    const w3 = roundOf(mkWorld({ age, config: { idleTime: 1e9 } }), 'animals', ri), a3 = asked(w3), o3 = upOthers(w3, a3)[0];
     tapDrum(w3, o3.id); assert.strictEqual(o3.face, 'giggle');
-    run(w3, 3, () => assert.ok(o3.pk === 'up' || o3.pk === 'rise', `age ${age} r${ri}: no duck`));
+    let d3 = false; run(w3, 3, () => { if (o3.pk === 'duck') d3 = true; assert.ok(a3.pk === 'up' || a3.pk === 'rise' || a3.done, 'the asked one stays up'); });
+    assert.ok(d3, `age ${age} r${ri}: the wrong friend ducks`);
   }
   for (const nWrong of [0, 1, 2]) {
     const w4 = roundOf(mkWorld({ age: 4, seed: 3 }), 'animals', 2);

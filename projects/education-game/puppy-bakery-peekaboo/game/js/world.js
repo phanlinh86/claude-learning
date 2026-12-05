@@ -40,6 +40,7 @@
     floorLand: 110,          // landscape: shelf brackets ≥ 110 px above the counter (the hedgehog trundles below them)
     floorClear: 40,          // portrait: shelf brackets ≥ 40 px above Pudi's head, the bell top and the counter
     garlandBelowLand: 46, garlandBelowPort: 84, garlandSag: 0, garlandSide: 60, garlandBoard: 26, garlandBottom: 44, noteRoom: 14,
+    garlandKK: 1.25, garlandKMax: 1.6, garlandGap: 10,   // cupcake shelf scale k = clamp(item / 112 × 1.25, 1, 1.6); cupcake tops ≥ 10 px below the bubble
     item: { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 }, itemCap: 150, itemCapTall: 170, itemMin: { 3: 96, 4: 96, 5: 92, 6: 88, 7: 88 },
     maxDrums: { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 }, phoneMaxDrums: 4,   // ages ≥ 5 on phones / tall portrait: ≤ 4 pots
     spMin: 1.45, spMax: 1.9, spTight: 1.38, spZig: 0.95, zigGap: 14, zigGain: 8, zigJit: 6,
@@ -59,12 +60,12 @@
     sqOmega: 18, sqZeta: 0.3, sqMin: 0.66, sqMax: 1.3,
     tiltOmega: 9, tiltZeta: 0.3, tiltMax: 0.35, skinTime: 0.6, skinRate: 9,   // skin = the jelly wobble (skinPh rad, ≈ 1.4 Hz)
     // rhythm (per age): time up (± 20 %), time hidden; never more than floor(n / 2) of the open peekers hidden
-    peek: { upTime: { 3: Infinity, 4: 5.0, 5: 4.0, 6: 3.4, 7: 3.0 }, upJit: 0.2, downTime: [0.9, 1.7], targetDownMax: 1.2,
+    peek: { upTime: { 3: 6.0, 4: 5.0, 5: 4.0, 6: 3.4, 7: 3.0 }, upJit: 0.2, targetStayAge: 4, warmGentle: true, downTime: [0.9, 1.7], targetDownMax: 1.2,
       judgedHold: 1.2, missHold: 2, blockedRetry: [0.3, 0.9], firstUp: [0.6, 1.2], firstStagger: 0.45 },
     askHold: 2.0,              // the asked friend stays up ≥ upTime + askHold after the ask (Pudi needs ≈ 2.5 s to say the prompt)
-    tapUpMin: 0.4, answerUpMin: 0.6,
+    tapUpMin: 0.4, answerUpMin: 0.6, potGlowMin: 0.35,
     // right: the leap + somersault (peak clamp(0.9 size + 30, …, below the cupcake shelf)), land, stay 0.45 s, duck
-    gravity: 2600, leapK: 0.9, leapAdd: 30, leapMinK: 0.3, leapSpinK: 0.72, leapClear: 6, leapWind: 0.08, leapSq: 0.85,
+    gravity: 2600, leapK: 0.9, leapAdd: 30, leapMinK: 0.3, leapSpinK: 0.55, leapClear: 12, leapWind: 0.08, leapSq: 0.85,
     landSq: 0.2, landDent: 1, leapStay: 0.45, spinFrom: 0.1, spinTo: 0.9, sparkleTime: 0.3,
     // wrong: giggle wiggle (tilt spring ω 14, ζ 0.18 kicked ± 0.2), then a duck after 0.7 s; hidden ≥ 1.5 s
     giggleTime: 1.0, giggleKick: 0.2, giggleOmega: 14, giggleZeta: 0.18, wrongDuckAfter: 0.7, wrongHide: 1.5,
@@ -180,22 +181,30 @@
     var caps = tall ? [Math.max(base, cfg.itemCapTall), Math.max(base, cfg.itemCap)] : phone ? [Math.max(base, cfg.itemCap)] : [base];
     var probe = layoutTier(W, H, ins, cfg, a, hudKeep, base, cfg.spMin, n, false, kMax), usable = probe.usable, L;
     var per = function (sp) { return kMax * (sp * (n - 1) + cfg.cushionK); };
-    var tiers = [];
+    var zigs = [], rows = [];
     caps.forEach(function (cap) {
       var row = Math.min(cap, Math.floor(usable / per(cfg.spMin)));
-      if (portrait && n >= 3 && kMax === 1) { var zi = Math.min(cap, Math.floor(usable / per(cfg.spZig))); if (zi >= row + cfg.zigGain && row < cap) tiers.push([zi, cfg.spZig, true]); }
-      if (row >= lo) { tiers.push([row, cfg.spMin, false]); for (var s2 = row - 8; s2 >= lo; s2 -= 8) tiers.push([s2, cfg.spMin, false]); }
+      if (portrait && n >= 3 && kMax === 1 && row < cap) {   // zig-zag candidates at shrinking sizes, while clearly bigger than the row
+        var zi = Math.min(cap, Math.floor(usable / per(cfg.spZig)));
+        for (var sz = zi; sz >= Math.max(lo, row + cfg.zigGain); sz -= 8) zigs.push([sz, cfg.spZig, true]);
+      }
+      if (row >= lo) { rows.push([row, cfg.spMin, false]); for (var s2 = row - 8; s2 >= lo; s2 -= 8) rows.push([s2, cfg.spMin, false]); }
     });
-    tiers.push([lo, cfg.spMin, false]); tiers.push([lo, cfg.spTight, false]);
-    for (var t = 0; t < tiers.length; t++) {
-      L = layoutTier(W, H, ins, cfg, a, hudKeep, tiers[t][0], tiers[t][1], n, tiers[t][2], kMax);
-      L.tier = t;
+    rows.push([lo, cfg.spMin, false]); rows.push([lo, cfg.spTight, false]);
+    // a tall bubble (2–3 lines in hudKeep) pushes the cupcake shelf down: the portrait zig-zag may then use the closer shelf gap
+    var low = portrait && cfg.garlandBelowPort > cfg.garlandBelowLand ? merge(cfg, { garlandBelowPort: cfg.garlandBelowLand }) : null;
+    var plan = [[cfg, zigs]];
+    if (low) plan.push([low, zigs]);
+    plan.push([cfg, rows]);
+    if (low) plan.push([low, rows]);
+    var tn = 0;
+    for (var pi = 0; pi < plan.length; pi++) for (var t = 0; t < plan[pi][1].length; t++) {
+      var T0 = plan[pi][1][t];
+      L = layoutTier(W, H, ins, plan[pi][0], a, hudKeep, T0[0], T0[1], n, T0[2], kMax);
+      L.tier = tn++;
       if (L.fits) return L;
     }
-    if (portrait && cfg.garlandBelowPort > cfg.garlandBelowLand) {   // a very short portrait: the cupcake shelf moves up
-      var L2 = computeLayout(W, H, ins, merge(cfg, { garlandBelowPort: cfg.garlandBelowLand }), age, hudKeep, n, kMax);
-      if (L2.fits) return L2;
-    }
+    var tiers = rows;
     var sq = Math.max(64, Math.floor(usable / per(cfg.spTight)));   // an odd viewport (never an Apple device)
     for (var s3 = Math.min(lo, sq); s3 >= 64; s3 -= 4) {
       L = layoutTier(W, H, ins, cfg, a, hudKeep, s3, cfg.spTight, n, false, kMax); L.tier = tiers.length; L.squeezed = true;
@@ -231,9 +240,12 @@
     var keepTop = 0;
     hk.forEach(function (b) { if (b.y + b.h < H / 2) keepTop = Math.max(keepTop, b.y + b.h); });
     var bb = bubble.y + bubble.h;
-    var gy = Math.max(bb, keepTop) + (portrait ? cfg.garlandBelowPort : cfg.garlandBelowLand);
-    var garland = { x0: ins.left + cfg.garlandSide, x1: W - ins.right - cfg.garlandSide, y: gy, sag: cfg.garlandSag, board: gy + cfg.garlandBoard, bottom: gy + cfg.garlandBottom };
-    var lanternBottom = gy + cfg.garlandBottom;
+    // the cupcake shelf scales with the cookies (k = clamp(item / 112 × 1.25, 1, 1.6)); the cupcake tops (26 k above the
+    // centres) stay garlandGap below the bubble and every hudKeep box
+    var gk = clamp(item / 112 * cfg.garlandKK, 1, cfg.garlandKMax);
+    var gy = Math.max(bb, keepTop) + Math.max(portrait ? cfg.garlandBelowPort : cfg.garlandBelowLand, cfg.garlandBoard * gk + cfg.garlandGap);
+    var garland = { x0: ins.left + cfg.garlandSide, x1: W - ins.right - cfg.garlandSide, y: gy, sag: cfg.garlandSag, k: gk, board: gy + cfg.garlandBoard * gk, bottom: gy + cfg.garlandBottom * gk };
+    var lanternBottom = garland.bottom;
     var topLimit = Math.max(lanternBottom + cfg.noteRoom, bb + 8, keepTop + 8);   // hit circle tops stay below this
     // floor: the lowest shelf bracket (landscape: the hedgehog trundles below; portrait: above Pudi's head and the bell)
     var floor = portrait ? Math.min(pudiBox.y + cfg.pudiPad, cymbalBox.y, groundY) - cfg.floorClear : groundY - cfg.floorLand;
@@ -249,6 +261,11 @@
       safe: { x: ins.left, y: ins.top, w: W - ins.left - ins.right, h: H - ins.bottom - ins.top } };
     L.keep = [{ x: bubble.x, y: bubble.y, w: bubble.w, h: bubble.h, kind: 'bubble' }, { x: hud.x, y: hud.y, w: hud.w, h: hud.h, kind: 'hud' }];
     hk.forEach(function (b) { b.kind = 'hudKeep'; L.keep.push(b); });
+    // the leap ceiling: a leaping friend is drawn over everything, so it may pass in front of the cupcake shelf, but never under
+    // the bubble / HUD / any top keep box (or off the top)
+    var ceil = ins.top;
+    L.keep.forEach(function (b) { if (b.y + b.h < H / 2) ceil = Math.max(ceil, b.y + b.h); });
+    L.leapCeil = ceil + cfg.leapClear;
     var vmid = (lanternBottom + floor) / 2, fits;
     var padTop = function (s) { return padTopOf(L, cfg, s, s); };
     var padLow = function (s, fl) { return fl - potH(cfg, s); };
@@ -278,7 +295,7 @@
    *  somersault leap of at least leapMinK × s below the cupcake shelf. */
   function padTopOf(L, cfg, s, bh) {
     var hitTop = L.topLimit + cfg.hitCK * s + hitROf(L, cfg, s);
-    var leapTop = L.lanternBottom + cfg.leapClear + cfg.leapSpinK * s + (0.5 - cfg.upBottomK) * bh + cfg.leapMinK * s;
+    var leapTop = L.leapCeil + cfg.leapSpinK * s + (0.5 - cfg.upBottomK) * bh + cfg.leapMinK * s;
     return Math.max(hitTop, leapTop, L.topLimit + peekTop(cfg, s, bh));
   }
   /** The shelf board width under a pot of size s when neighbours are sp apart (never wider than 1.2 × the rim; a gap of
@@ -568,8 +585,8 @@
       c.clipY = p.y + cfg.rimK * c.cushionW;
       c.hideDepth = cfg.upTopK * c.bh + cfg.rimK * c.cushionW + cfg.hideGap;
       c.hx = p.x; c.hy = p.y - cfg.hitCK * c.size;
-      // the leap: the spinning body's top stays below the cupcake shelf bottom (+ leapClear)
-      var restCy = p.y + cfg.upBottomK * c.bh - c.bh / 2, lim = restCy - cfg.leapSpinK * c.size - (L.lanternBottom + cfg.leapClear);
+      // the leap: the spinning body's top stays below the bubble / HUD (+ leapClear); it may pass in front of the cupcakes
+      var restCy = p.y + cfg.upBottomK * c.bh - c.bh / 2, lim = restCy - cfg.leapSpinK * c.size - L.leapCeil;
       c.leapPeak = Math.max(0, Math.min(cfg.leapK * c.size + cfg.leapAdd, lim));
       top = Math.min(top, c.hy - hitROf(L, cfg, c.size)); bot = Math.max(bot, p.y + c.cushionH); sy += p.y;
       void self;
@@ -1258,7 +1275,8 @@
   };
   /** Rhythm on: play phase of a non-warm-up round at an age with a finite up time. */
   P._rhythmOn = function () {
-    return this.state === 'round' && this.phase === 'play' && this.round > 0 && isFinite(this.cfg.peek.upTime[ageKey(this.age)]);
+    var Pk = this.cfg.peek;
+    return this.state === 'round' && this.phase === 'play' && (this.round > 0 || !!Pk.warmGentle) && isFinite(Pk.upTime[ageKey(this.age)]);
   };
   /** Open (not found) peekers that are down / going down (hidden, peek, duck). */
   P._hiddenCount = function (except) {
@@ -1276,6 +1294,7 @@
     if (this.hintHand || this.assistId) return false;                                                   // the step's hint / assist
     for (var i = 0; i < this.drums.length; i++) if (this.drums[i]._glowT > 0) return false;
     if (this._isTarget(c) && this.stepMisses >= Pk.missHold) return false;                              // the target after 2 misses
+    if (this._isTarget(c) && (this.age <= (Pk.targetStayAge || 0) || (this.round === 0 && Pk.warmGentle))) return false;   // young / warm-up: only the others hide
     if (c._leap) return false;
     return this._hiddenCount(c) + 1 <= Math.floor(this._openCount() / 2);
   };
@@ -1471,7 +1490,8 @@
       var gT = this.assistId === c.id ? 1 : c._glowT > 0 ? 0.55 + 0.45 * Math.sin(TAU * 1.6 * this.time) : 0;
       gT = Math.max(gT, c._flashT / cfg.glowFlash);
       c.glow += (gT - c.glow) * Math.min(1, h * (gT > c.glow ? 10 : 4));
-      c.potGlow = c.done ? 0 : c.glow * (1 - smooth(c.up / cfg.answerUpMin));
+      var gOn = this.assistId === c.id || c._glowT > 0;   // hint / assist on: the pot glow never pulses below potGlowMin
+      c.potGlow = c.done ? 0 : Math.max(c.glow, gOn ? cfg.potGlowMin : 0) * (1 - smooth(c.up / cfg.answerUpMin));
       if (c.done && c.pk === 'hidden' && this.state === 'round') c.sparkle = Math.min(1, c.sparkle + h / cfg.sparkleTime);
       else if (!c.done || this.state !== 'round') c.sparkle = Math.max(0, c.sparkle - h / cfg.sparkleTime);
       if (c.count >= 0 && c.count < c.thing.n) {
@@ -1569,29 +1589,33 @@
     b.sing = 1; b.singT = this.cfg.birdSingTime; b.hopT = 0; b.hopFrom = b.hopTo = b.hopX;
     this._emit({ type: 'birdTap', note: note, x: c.x, y: c.y });
   };
-  /** Twinkle-star anchors: in the gaps between the pots at peeker height when wide enough, else in the air between the cupcake
-   *  shelf and the peekers' tops (leap room included). */
+  /** Twinkle-star anchors: free spots (with room for their ± 18 / 12 px wander) in the pot band and the air below the cupcake
+   *  shelf — never over a pot, a hit circle, Pudi, the bell or the bubble / HUD; spread out (farthest-point picks). */
   P._fireflyAnchors = function () {
-    var L = this.layout, cfg = this.cfg, self = this, obs = [], spots = [], my = 0, i;
-    this.drums.forEach(function (c) { var r = Math.max(self._hitR(c), (c.shelfW || c.cushionW) / 2 + cfg.cushionHitPad) + 4; obs.push([c.padX - r, c.padX + r]); my += c.hy; });
-    my /= Math.max(1, this.drums.length);
-    obs.sort(function (a, b) { return a[0] - b[0]; });
-    var cur = L.stage.x0, need = 2 * (18 + 12) + 16;
-    for (i = 0; i <= obs.length; i++) {
-      var lo = i < obs.length ? obs[i][0] : L.stage.x1;
-      if (lo - cur >= need) spots.push({ x: (cur + lo) / 2, y: my });
-      if (i < obs.length) cur = Math.max(cur, obs[i][1]);
+    var L = this.layout, self = this, n = this.fireflies.length, cand = [], i, k;
+    var y0 = L.lanternBottom + 30, y1 = Math.max(y0, L.floor - 10), x0 = L.stage.x0 + 30, x1 = L.stage.x1 - 30, my = 0;
+    this.drums.forEach(function (c) { my += c.hy; });
+    my = this.drums.length ? my / this.drums.length : (y0 + y1) / 2;
+    var clear = function (x, y) {
+      for (var j = 0; j < self.drums.length; j++) {
+        var c = self.drums[j], r = self._hitR(c) + 34, sw = Math.max(c.cushionW, c.shelfW || 0) / 2 + 30;
+        if (hyp(x - c.hx, y - c.hy) < r) return false;
+        if (Math.abs(x - c.padX) < sw && y > c.padY - 0.2 * c.cushionW - 30 && y < c.padY + c.cushionH + 30) return false;
+      }
+      if (inBox(L.pudiBox, x, y, 30) || inBox(L.cymbalBox, x, y, 30)) return false;
+      return self._clearOfKeep(x, y, 60);
+    };
+    for (var y = y0; y <= y1; y += 16) for (var x = x0; x <= x1; x += 16) if (clear(x, y)) cand.push({ x: x, y: y });
+    if (!cand.length) cand.push({ x: (L.stage.x0 + L.stage.x1) / 2, y: y0 });
+    var picks = [];
+    var first = cand.reduce(function (b, p) { return Math.abs(p.y - my) + 0.2 * Math.abs(p.x - (x0 + x1) / 2) < Math.abs(b.y - my) + 0.2 * Math.abs(b.x - (x0 + x1) / 2) ? p : b; }, cand[0]);
+    picks.push(first);
+    while (picks.length < n) {
+      var best = cand[0], bd = -1;
+      for (i = 0; i < cand.length; i++) { var d = 1e9; for (k = 0; k < picks.length; k++) d = Math.min(d, hyp(cand[i].x - picks[k].x, cand[i].y - picks[k].y)); if (d > bd) { bd = d; best = cand[i]; } }
+      picks.push(best);
     }
-    var top = 1e9;
-    this.drums.forEach(function (c) { top = Math.min(top, c.hy - self._hitR(c)); });
-    var y0 = L.lanternBottom + 24, y1 = top - 24, sky = y1 - y0 >= 0;
-    var n = this.fireflies.length;
-    this.fireflies.forEach(function (f, k) {
-      var useGap = spots.length && (!sky || k % 2 === 0);
-      if (useGap) { var gi = sky ? (k / 2) % spots.length : k % spots.length, s = spots[gi], lap = Math.floor((sky ? k / 2 : k) / spots.length); f.ax = s.x; f.ay = s.y + (lap % 2 ? 1 : -1) * Math.min(60, 30 * lap); return; }
-      var u = (k + 0.5) / n;
-      f.ax = lerp(L.stage.x0 + 40, L.stage.x1 - 40, u); f.ay = lerp(y0, Math.max(y0, y1), (k * 0.37) % 1);
-    });
+    this.fireflies.forEach(function (f, j) { f.ax = picks[j].x; f.ay = picks[j].y; });
   };
   P._tapFirefly = function (f) {
     f.state = 'zip'; f.zt = 0; f.glow = 1.6; f.tapped = true;

@@ -46,6 +46,14 @@ function mkWorld(o) {
  *                  the number first; ≈ the prompt length). Models the proposed `CONFIG.beatListen` (or "count from the end of
  *                  the prompt" in main.js). */
 function applyProto(w, P) {
+  // targetStayAge / warmGentle / upTime[3] (QA playtest P1-1, P2-1, P2-2) are real CONFIG now (CONFIG.peek.targetStayAge 4,
+  // CONFIG.peek.warmGentle true, CONFIG.peek.upTime[3] 6): the old --proto keys only map onto the config for comparisons.
+  if (P.targetStayAge !== undefined || P.warmGentle !== undefined || P.warmRhythm !== undefined) {
+    const pk = Object.assign({}, w.cfg.peek);
+    if (P.targetStayAge !== undefined) pk.targetStayAge = +P.targetStayAge;
+    if (P.warmGentle !== undefined || P.warmRhythm !== undefined) pk.warmGentle = !!(P.warmGentle || P.warmRhythm);
+    w.cfg.peek = pk;
+  }
   // chapterCap s — PREDICTIVE chapter end (proposal): after ≥ chapterMinRounds rounds, start another round only when the time
   // so far + the mean round length of THIS chapter stays ≤ chapterCap (instead of "stop once the chapter passed 75 s").
   if (P.chapterCap) {
@@ -122,24 +130,28 @@ function typicalProfile(age) {
     pPoke: age <= 4 ? 0.06 : 0.03, pSlip: age <= 3 ? 0.03 : 0.015, pSurprise: 0.7, talk: [3, 6], talkRight: Math.min(0.95, SKILL[age] + 0.05),
     prompt: 2.4, pSongSwipe: 0.7, pSongTap: 0.2, songT: [0.8, 3.0],
     pKnock: age <= 3 ? 0.35 : 0.2, remember: age <= 3 ? 0.5 : 0.75, waitLook: [0.3, 0.8],
-    beatGap: age <= 3 ? [0.45, 1.0] : [0.35, 0.8], pBeatPause: age <= 3 ? 0.12 : 0.07, beatPause: [2, 6], pBeatDouble: 0.08 };
+    beatGap: age <= 3 ? [0.45, 1.0] : [0.35, 0.8], pBeatPause: age <= 3 ? 0.12 : 0.07, beatPause: [2, 6], pBeatDouble: 0.08,
+    // reach s: the finger lands this long after the child DECIDED (eye → hand; it saw the friend up at the decision)
+    reach: age <= 3 ? [0.35, 0.8] : age <= 4 ? [0.3, 0.65] : [0.25, 0.55] };
 }
 function slowProfile() {
   return Object.assign(typicalProfile(3), { skill: 0.6, think: [2.8, 6], between: [1.6, 3.4], aim: 1.0, hold: [0.1, 0.8], tremor: 5, followHint: 0.8,
     pDistract: 0.15, distract: [4, 12], pSwipe: 0.1, swipeSloppy: 0.6, pPoke: 0.12, pSlip: 0.06, talk: [4, 9], talkRight: 0.6, pSongSwipe: 0.4, pSongTap: 0.3, songT: [1.5, 5],
-    pKnock: 0.4, remember: 0.4, waitLook: [0.5, 1.2],
+    pKnock: 0.4, remember: 0.4, waitLook: [0.5, 1.2], reach: [1.5, 3.0],   // taps LATE: 1.5–3 s from seeing the friend to the touch
     beatGap: [0.6, 1.4], pBeatPause: 0.2, beatPause: [3, 8], pBeatDouble: 0.12 });
 }
 function perfectProfile(age) {
   return Object.assign(typicalProfile(age), { skill: 1, think: [0.8, 1.2], between: [0.4, 0.7], aim: 0.1, hold: [0.04, 0.08], tremor: 0, followHint: 1,
-    pDistract: 0, pSwipe: 0, pPoke: 0, pSlip: 0, talk: [1, 2], talkRight: 1, pSongSwipe: 1, songT: [0.6, 0.9], beatGap: [0.3, 0.45], pBeatPause: 0, pBeatDouble: 0, pKnock: 0, waitLook: [0.1, 0.2] });
+    pDistract: 0, pSwipe: 0, pPoke: 0, pSlip: 0, talk: [1, 2], talkRight: 1, pSongSwipe: 1, songT: [0.6, 0.9], beatGap: [0.3, 0.45], pBeatPause: 0, pBeatDouble: 0, pKnock: 0, waitLook: [0.1, 0.2], reach: [0.15, 0.25] });
 }
 
 class Kid {
   constructor(w, prof, seed) {
     this.w = w; this.p = prof; this.r = new PB.RNG(seed); this.f = new Finger(w, this.r);
     this.t = -1; this.talkT = -1; this.key = ''; this.surp = {}; this.songKey = ''; this.songT = -1; this.songMode = '';
-    this.stats = { taps: 0, swipes: 0, pokes: 0, slips: 0, surprise: 0, songSwipes: 0, songTaps: 0, songWaits: 0, beats: 0, beatPauses: 0, beatDoubles: 0 };
+    this.stats = { taps: 0, swipes: 0, pokes: 0, slips: 0, surprise: 0, songSwipes: 0, songTaps: 0, songWaits: 0, beats: 0, beatPauses: 0, beatDoubles: 0,
+      aimUp: 0, aimUpT: 0, reachGone: 0, reachGoneT: 0, reachDucking: 0, reachDuckingT: 0, hiddenTaps: 0, popTaps: 0 };
+    this.pend = null;   // a reach in flight: { c, sw, o, t, target }
     this.intents = [];   // fairness: { kind 'tap'|'swipe'|'sloppy', id (aimed drum), want (asked drum), judged (id|null), assisted }
     this.intent = null;
   }
@@ -259,7 +271,24 @@ class Kid {
     }
     if (!r.chance(glow ? p.followHint : p.skill)) { const o = this.hanging().filter(q => q.id !== c.id && !q.done); if (o.length) c = r.pick(o); }
     if (c.state !== 'stand') return;
-    const sw = r.chance(p.pSwipe), o = { id: c.id, want: a.drum, judged: undefined, assisted: false, glow };
+    this.reachFor(c, a.drum, glow);
+  }
+  /** Decide now on friend c (seen up), touch it after U(reach) s. Probes: did it duck away before the finger landed? */
+  reachFor(c, want, glow, seen, t) {
+    const p = this.p, wasUp = seen || (c.up >= 0.6 && c.pk !== 'duck' && c.pk !== 'hidden');
+    if (wasUp) { this.stats.aimUp++; if (c.id === want) this.stats.aimUpT++; }
+    this.pend = { c, want, glow: !!glow, t: t != null ? t : p.reach ? this.rf(p.reach) : 0, wasUp };
+    if (this.pend.t <= 0) this.landReach();
+  }
+  landReach() {
+    const P = this.pend, c = P.c, w = this.w, r = this.r; this.pend = null;
+    if (c.state !== 'stand') return;
+    if (P.wasUp && !c.done) {
+      const T = c.id === P.want;
+      if (c.up < w.cfg.tapUpMin) { this.stats.reachGone++; if (T) this.stats.reachGoneT++; }   // ducked away: the touch is a knock
+      else if (c.pk === 'duck') { this.stats.reachDucking++; if (T) this.stats.reachDuckingT++; }   // caught mid-duck (still judged)
+    }
+    const sw = r.chance(this.p.pSwipe), o = { id: c.id, want: P.want, judged: undefined, assisted: false, glow: P.glow };
     this._intent(o);
     if (sw) { o.kind = 'swipe'; this.swipeDrum(c, o); } else { o.kind = 'tap'; this.tapDrum(c); }
   }
@@ -271,6 +300,7 @@ class Kid {
     this.talkT = -1;
     if (w.state !== 'round' && w.state !== 'roundDone') { this.f.cancel(); return; }
     if (this.f.busy) { if (this.f.step(dt) === 'slip') this.stats.slips++; return; }
+    if (this.pend) { if (!w.interactive) { this.pend = null; } else { this.pend.t -= dt; if (this.pend.t <= 0) this.landReach(); return; } }
     if (this.surprises()) return;   // surprises stay through the song now
     const a = w.answer();
     if (a && a.song) return this.song(dt);
@@ -407,6 +437,35 @@ class Stopper extends Kid {
   }
   step(dt) { if (this.waiting) { const w = this.w; if (!(w.stepInfo && w.stepInfo.mode === 'beat') || w.state !== 'round') this.waiting = false; } return super.step(dt); }
 }
+/** "Taps hidden pots": a typical child that is fascinated by the pots — with p = pHide per action it knocks on a random pot
+ *  whose friend is hidden (any friend, asked or not) instead of answering; otherwise typical. */
+class HiddenTapper extends Kid {
+  act() {
+    const w = this.w, hp = this.hiddenPots();
+    if (hp.length && this.r.chance(this.p.pHide)) { this.stats.hiddenTaps++; const c = this.r.pick(hp); this._intent({ id: c.id, want: (w.answer() || {}).drum, judged: undefined, assisted: false, kind: 'knock' }); this.tapDrum(c); return; }
+    return super.act();
+  }
+  step(dt) {   // also knocks while Pudi is still talking (it does not wait for the ask to end)
+    const w = this.w;
+    if (w.interactive && !this.f.busy && !this.pend && w.state === 'round') {
+      this.ht = (this.ht == null ? this.rf([0.8, 2.0]) : this.ht) - dt;
+      if (this.ht <= 0) { this.ht = this.rf([0.8, 2.0]); const hp = this.hiddenPots(); if (hp.length && this.r.chance(0.5)) { this.stats.hiddenTaps++; this.tapDrum(this.r.pick(hp)); return; } }
+    }
+    return super.step(dt);
+  }
+}
+/** Impatient: taps the FIRST friend that pops up (any peekUp during play, asked or not) after U(reach) s, and does not wait
+ *  for Pudi's prompt (prompt 0.5 s, think 0.3–0.9 s). With no pop to chase it plays like an eager typical child. */
+class Impatient extends Kid {
+  onEvent(e) {
+    super.onEvent(e);
+    const w = this.w;
+    if (e.type === 'peekUp' && w.interactive && !this.pend && !this.f.busy && this.r.chance(0.85)) {
+      const c = w.drumById(e.id);
+      if (c && !c.done && c.state === 'stand') { this.stats.popTaps++; this.reachFor(c, (w.answer() || {}).drum, false, true, this.rf([0.25, 0.5])); }
+    }
+  }
+}
 /** Never touches the screen: a round waits for the child (no fail state, no auto-play in play); the song plays by itself;
  *  idle nudges + hints must keep coming at 12 → 18 → 27 → 30 s and nothing may break. */
 class Absent { constructor(w) { this.w = w; this.stats = {}; } step() {} onEvent() {} }
@@ -423,6 +482,8 @@ function makeModel(name, w, age, seed) {
   if (name === 'swiper') return new Swiper(w, typicalProfile(age), seed);
   if (name === 'spammer') return new Spammer(w, typicalProfile(age), seed);
   if (name === 'absent') return new Absent(w);
+  if (name === 'hidden') return new HiddenTapper(w, Object.assign(typicalProfile(age), { pHide: 0.5 }), seed);
+  if (name === 'impatient') return new Impatient(w, Object.assign(typicalProfile(age), { prompt: 0.5, think: [0.3, 0.9], skill: Math.max(0.6, SKILL[age] - 0.1) }), seed);
   if (name === 'beam' || name === 'stage') return new StageTapper(w, typicalProfile(age), seed);
   if (name === 'swipey') return new Kid(w, Object.assign(typicalProfile(age), { pSwipe: 0.8 }), seed);   // a typical child who mostly swipes AT the drum
   if (name === 'eager') return new Kid(w, Object.assign(typicalProfile(age), { prompt: 0.6, think: [0.4, 1.2] }), seed);   // acts while Pudi is still talking

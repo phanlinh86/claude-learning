@@ -232,15 +232,33 @@
     return Object.assign({ topic: world.topic, params: s ? s.params : (lastAsk && lastAsk.params), promptKey: s ? s.promptKey : (lastAsk && lastAsk.promptKey) },
       e, { thing: e.thing || (p && p.thing) || undefined });
   }
+  // playtest P2-4: prompts / right / wrong lines also never repeat one of their last 3 wordings (re-roll up to 6 times)
+  const lineHist = {};
   function line(fn, e, fallbackKey) {
     const I = PB.I18N;
-    if (I && typeof I[fn] === 'function') { try { const t = I[fn](curLang(), e); if (t) return t; } catch (err) { /* fall back */ } }
+    if (I && typeof I[fn] === 'function') {
+      try {
+        const hk = fn + '|' + ((e && (e.promptKey || (e.want && e.want.promptKey))) || ''), h = lineHist[hk] || (lineHist[hk] = []);
+        let t = I[fn](curLang(), e);
+        for (let k = 0; k < 6 && t && (t === lastSpoken || h.includes(t)); k++) t = I[fn](curLang(), e) || t;
+        if (t) { h.push(t); if (h.length > 3) h.shift(); return t; }
+      } catch (err) { /* fall back */ }
+    }
     return fallbackKey ? T(fallbackKey) : '';
   }
   function pudiMood(m, t) { if (world.pudi) { world.pudi.mood = m; world.pudi.moodT = t; } }
   function askText(e) {
     const I = PB.I18N;
-    if (I && I.ask) { try { return I.ask(curLang(), e.promptKey, Object.assign({ child: S.name || '' }, e.params || {}), { next: !e.first && e.step > 0 }); } catch (err) { /* fall back */ } }
+    if (I && I.ask) {
+      try {
+        const f = () => I.ask(curLang(), e.promptKey, Object.assign({ child: S.name || '' }, e.params || {}), { next: !e.first && e.step > 0 });
+        const h = lineHist['ask|' + e.promptKey] || (lineHist['ask|' + e.promptKey] = []);
+        let t = f();
+        for (let k = 0; k < 6 && t && h.includes(t); k++) t = f() || t;
+        if (t) { h.push(t); if (h.length > 3) h.shift(); }
+        return t;
+      } catch (err) { /* fall back */ }
+    }
     return T(e.promptKey, e.params || {});
   }
 
@@ -341,7 +359,7 @@
       case 'leap':
         PB.Audio.play('leap');
         render.burst('puff', e.x, e.y, { n: 6, color: '#FFFBF2' });
-        if (!speaking()) speak(T('leap'));
+        // playtest P2-3: no leap line — it only queued behind the right line on iOS and got cut
         break;
       case 'land':
         PB.Audio.play('poof', { v: e.v || 1 });

@@ -420,7 +420,7 @@
       });
     }
 
-    /* ---------- title: Pudi waving with a stick beside 3 cloud drums ---------- */
+    /* ---------- title: Pudi waving beside 3 pots whose friends peek up in turn ---------- */
     _titleScene(w, o) {
       const W = this.W, H = this.H, L = this._L, ins = L.ins || {}, portrait = H > W, gy = L.groundY, C = CA();
       const blink = Math.sin(this.time * 1.3) > 0.985;
@@ -436,7 +436,12 @@
       this._pudi({ blink }, { x: px, y: gy - 4, h: nh }, { frame: 'pudi_full_wave' });
       const beat = this.time * 1.6, cur = Math.floor(beat) % 3, ph = beat - Math.floor(beat);
       const things = [{ kind: 'drum', color: 'red' }, { kind: 'animal', animal: 'cat' }, { kind: 'shape', shape: 'star', color: 'yellow' }];
-      const sz = portrait ? 104 : 100;
+      let sz = portrait ? 104 : 100;
+      if (portrait) {
+        // QA visual P2-5: the pots' shelves stay clear of Pudi's chef hat, the peeking friends clear of the logo / ▶ / stars pill
+        const hatTop = gy - 4 - nh, lb = o.boxes && o.boxes.logo ? o.boxes.logo.y + o.boxes.logo.h + 12 : 0;
+        for (; sz > 72; sz -= 4) { by = hatTop - 16 - 1.08 * sz; if (!lb || by - 1.12 * sz >= lb) break; }
+      }
       this._miniRow(x0, x1, by, things, sz, {
         lanterns: portrait || H < 760 ? null : ['red', 'yellow', undefined, undefined], garlandY: by - sz * 2.3 });
     }

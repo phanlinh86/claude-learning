@@ -58,7 +58,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .title-top { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; }
 .title-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   padding-bottom: 6vh; }
-.logo { margin: 0; max-width: 80vw; text-align: center; line-height: .95; font-weight: 900; font-size: clamp(44px, 11 * var(--u), 108px);
+.logo { margin: 0; max-width: 80vw; text-align: center; line-height: 1.06; font-weight: 900; font-size: clamp(44px, 11 * var(--u), 108px);
   color: #fff; letter-spacing: 1px;
   text-shadow: 0 4px 0 var(--deep), 0 8px 0 rgba(0, 0, 0, .14), 0 0 24px rgba(255, 255, 255, .5);
   -webkit-text-stroke: 2px var(--deep); paint-order: stroke fill; }
@@ -160,7 +160,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 #scrDone { align-items: flex-end; padding-bottom: calc(var(--sa-b) + 4vh); }
 /* every landscape screen: panel on the right so Pudi and the drums stay visible */
 @media (orientation: landscape) {
-  #scrDone { align-items: flex-start; justify-content: flex-end; padding-top: calc(var(--sa-t) + 8vh); padding-bottom: 0; }
+  #scrDone { align-items: flex-start; justify-content: flex-end; padding-top: calc(var(--sa-t) + 8vh + 24px); padding-bottom: 0; }
   #scrDone .done-panel { max-width: min(470px, 46vw); }
 }
 @media (orientation: portrait) {

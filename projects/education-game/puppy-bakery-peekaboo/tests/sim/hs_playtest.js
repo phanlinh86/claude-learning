@@ -9,7 +9,12 @@
 // Targets: typical age 3–4 chapter 60–100 s, session ≤ 8 min (p90); 0 stuck rounds (> 120 s) for an engaged model, 0 stuck
 // states (no progress for 200 s) for any model, 0 NaN, 0 pots off screen, never more than floor(n/2) open friends hidden;
 // every 2 wrong rings in a row (no right answer between) got a hint (unless within the 6 s cooldown).
-// Peekaboo probes: how long the asked friend is hidden while the step is open (the child must wait), knocks on hidden pots.
+// Peekaboo probes: how long the asked friend is hidden while the step is open (the child must wait), knocks on hidden pots,
+// "ducked as the child reached" (the model decides on a friend it SEES up, the finger lands U(reach) s later: was it gone?),
+// the rhythm's liveliness (rhythm ducks per minute of play, % of play time with ≥ 1 open friend down, rounds with no duck).
+// Models added for the bakery: impatient (taps the first friend that pops, does not wait for the prompt), hidden (knocks on
+// hidden pots half the time), slow3 now reaches 1.5–3 s after it decided.
+// --proto '{"warmRhythm":1}' plays the rhythm in the warm-up round too; '{"warmGentle":1}' only distractors duck in the warm-up.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -18,7 +23,7 @@ const L = require('./lib');
 
 const args = process.argv.slice(2), get = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +get('n', 120), config = JSON.parse(get('config', '{}')), proto = JSON.parse(get('proto', '{}'));
-const ALL = 'typical,slow3,swipey,perfect,tapper,swiper,spammer,beam,rim,lapse,bot0.5,bot0.8,bot1,absent';
+const ALL = 'typical,slow3,impatient,hidden,perfect,tapper,swiper,spammer,beam,rim,lapse,bot0.5,bot0.8,bot1,absent';
 const PROMPT_S = +get('prompt', 2.5);   // ≈ how long "Beat the big drum three times!" takes to say (iOS, rate 0.9)
 const QUIET = m => m === 'absent' || m === 'frozen';
 const MODELS = get('models', ALL).split(','), AGES = get('ages', '3,4,5,6,7').split(',').map(Number);
@@ -42,9 +47,10 @@ function runOne(o) {
   const S = { model: o.model, age: o.age, done: false, nan: false, time: 0, stuckState: false, rounds: [], chapters: [], talks: 0, talkRight: 0, talkAuto: 0,
     miss2NoHint: 0, offScreen: 0, splashMiss: 0, overHid: 0, waits: [], peekTaps: 0, leapMax: 0, wxBad: 0, maxWind: 0, maxLantern: 0, topics: null, idles: [], maxDrums: 0, keys: [], repKey: 0, maxSwing: 0, beatCounts: 0, beatBrush: 0, beatNudges: 0, beatSteps: [], asks: 0, repAns: 0, firsts: 0, repFirst: 0, nudgeAt: [],
     // ice-band FX probes: the asked drum's displacement from rest at the ask and while interactive; lanterns + weather per mood
+    pk: { playT: 0, warmT: 0, downT: 0, warmDownT: 0, ducks: 0, warmDucks: 0, pops: 0, roundsNoDuck: 0, rounds: 0 },
     floe: { askDisp: [], askDispR: [], askDent: [], winMax: [], winSpeed: [], playFrac: 0, playN: 0 },
     wxm: [0, 1, 2, 3].map(() => ({ frames: 0, capHits: 0, over03: 0, over02: 0, maxSwing: 0, maxV: 0, turns: 0, maxP: 0, maxDrops: 0, maxRings: 0, sumRings: 0, atCap: 0, sumP: 0 })) };
-  let wIdx = 0, stepW = null; const prevSw = {};
+  let wIdx = 0, stepW = null; const prevSw = {}, wrongAt = {};
   // the weather runs beside the world as in main.js: setWeather at each chapter, world.setWind(ambient.wind) every frame
   const wx = new L.PB.Weather({ width: w.layout.W, height: w.layout.H, groundY: w.layout.groundY, seed: o.seed + 7 });
   w.newSession();
@@ -69,6 +75,10 @@ function runOne(o) {
       if (w.interactive) { const a = w.answer(); if (a && a.wait && stepW) stepW.wait += dt; }
       const open = w.drums.filter(c => c.state === 'stand' && !c.done), down = open.filter(c => c.pk === 'hidden' || c.pk === 'duck').length;
       if (w.state === 'round' && down > Math.floor(open.length / 2)) S.overHid++;
+      if (w.state === 'round' && w.phase === 'play') {
+        const anyDown = open.some(c => c.pk !== 'up' && c.pk !== 'rise' && c.pk !== 'leap');
+        if (w.round === 0) { S.pk.warmT += dt; if (anyDown) S.pk.warmDownT += dt; } else { S.pk.playT += dt; if (anyDown) S.pk.downT += dt; }
+      }
     }
     for (const l of w.lanterns) S.maxLantern = Math.max(S.maxLantern, Math.abs(l.swing));
     const Lw = w.layout;
@@ -88,6 +98,12 @@ function runOne(o) {
       if (e.type === 'ask') { if (stepW) S.waits.push(stepW.wait); stepW = { wait: 0 }; }
       if (e.type === 'roundDone' && stepW) { S.waits.push(stepW.wait); stepW = null; }
       if (e.type === 'peekTap') S.peekTaps++;
+      if (e.type === 'wrong') wrongAt[e.id] = w.time;
+      if (e.type === 'peekDown' && w.state === 'round' && w.phase === 'play') {
+        const c = w.drumById(e.id);
+        if (c && !c.done && !(w.time - (wrongAt[e.id] || -9) < 2.5)) { if (w.round === 0) S.pk.warmDucks++; else S.pk.ducks++; if (R) R.ducks = (R.ducks || 0) + 1; }
+      }
+      if (e.type === 'peekUp' && !e.quick && w.state === 'round' && w.phase === 'play') S.pk.pops++;
       if (e.type === 'leap' || e.type === 'land') wx.addDust(e.x, e.y, 4);
       if (d.onEvent) d.onEvent(e);
       switch (e.type) {
@@ -121,7 +137,7 @@ function runOne(o) {
         case 'songNote': if (R && e.i === 0) R.songStart = w.time - R.songT0; break;
         case 'songDone': if (R) R.songAuto = e.auto; break;
         case 'drumsOut':
-          if (R) { R.dur = w.time - R.t0; S.rounds.push(R); if (chap) { chap.rounds++; chap.stars += R.stars; } }
+          if (R) { R.dur = w.time - R.t0; S.rounds.push(R); if (R.ri > 0) { S.pk.rounds++; if (!R.ducks) S.pk.roundsNoDuck++; } if (chap) { chap.rounds++; chap.stars += R.stars; } }
           R = null; break;
         case 'talk': S.talks++; break;
         case 'talkResult': if (e.correct) S.talkRight++; if (e.auto) S.talkAuto++; break;
@@ -130,7 +146,7 @@ function runOne(o) {
       }
     }
   }
-  closeB(); S.time = w.time;
+  closeB(); S.time = w.time; S.kid = d.stats || {};
   if (d.flushIntent) {   // gesture fairness: did the judged drum equal the aimed one?
     d.flushIntent();
     const F = {};
@@ -202,6 +218,8 @@ function summarize(list) {
       overHid: ss.reduce((a, s) => a + (s.overHid || 0), 0), leapMax: Math.max(0, ...ss.map(s => s.leapMax || 0)),
       wait: (() => { const W = ss.flatMap(s => s.waits || []); return { n: W.length, mean: L.mean(W), p90: L.pct(W, 0.9), max: Math.max(0, ...W), any: W.filter(x => x > 0.05).length / Math.max(1, W.length) * 100 }; })(),
       peekTaps: ss.reduce((a, s) => a + (s.peekTaps || 0), 0) / nR,
+      pk: (() => { const A = {}; for (const s of ss) for (const k of Object.keys(s.pk || {})) A[k] = (A[k] || 0) + s.pk[k]; return A; })(),
+      kid: (() => { const A = {}; for (const s of ss) for (const k of Object.keys(s.kid || {})) if (typeof s.kid[k] === 'number') A[k] = (A[k] || 0) + s.kid[k]; return A; })(),
       surpShown: rounds.filter(r => r.surpriseShown).length / nR * 100, surpPerChap: rounds.filter(r => r.surpriseShown).length / Math.max(1, chaps.length),
       surpAt: L.mean(rounds.filter(r => r.surpriseShown).map(r => r.surpriseAt)), surpPlayT: L.mean(rounds.filter(r => r.surpriseShown).map(r => r.playT)),
       surpMissed: rounds.filter(r => r.surpriseShown && !r.surpriseTap).length / Math.max(1, rounds.filter(r => r.surpriseShown).length) * 100,
@@ -240,6 +258,10 @@ function table(rows, topicRows) {
   out.push('', '**Peekaboo** (wait = seconds per step the asked friend was hidden / peeking / ducking while the step was open: the child had to wait; knocks = taps on hidden pots per round, neutral; hidden cap faults = frames with more than floor(n/2) open friends down)', '',
     '| model | age | steps | wait s mean / p90 / max | steps with a wait % | knocks / round | hidden cap faults | max leap px |', '|---|---|---|---|---|---|---|---|');
   for (const r of rows) out.push(`| ${r.model} | ${r.age} | ${r.wait.n} | ${r.wait.mean.toFixed(2)} / ${r.wait.p90.toFixed(2)} / ${r.wait.max.toFixed(2)} | ${f(r.wait.any)} | ${r.peekTaps.toFixed(2)} | ${r.overHid} | ${r.leapMax.toFixed(0)} |`);
+  out.push('', '**Peekaboo rhythm & reach** (ducks/min = rhythm ducks (not wrong / found) per minute of play, rounds 2–4; down % = play time with ≥ 1 open friend hidden / peeking / ducking; warm-up = round 1 of each chapter; reach gone = the child decided on a friend it saw UP and it was down (< tapUpMin) when the finger landed → the touch became a knock; mid-duck = caught while ducking, still judged)', '',
+    '| model | age | ducks / min (pops / min) | down % of play | rounds 2–4 with no duck % | warm-up ducks / min (down %) | aimed at an up friend | reach gone % (asked friend %) | mid-duck % (asked %) | hidden-pot knocks | pop chases |', '|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const r of rows) { const P = r.pk || {}, K = r.kid || {}, pm = P.playT / 60 || 1e-9, wm = P.warmT / 60 || 1e-9;
+    out.push(`| ${r.model} | ${r.age} | ${f((P.ducks || 0) / pm)} (${f((P.pops || 0) / pm)}) | ${f((P.downT || 0) / (P.playT || 1e-9) * 100)} | ${f((P.roundsNoDuck || 0) / Math.max(1, P.rounds || 0) * 100)} | ${f((P.warmDucks || 0) / wm)} (${f((P.warmDownT || 0) / (P.warmT || 1e-9) * 100)}) | ${K.aimUp || 0} | ${f((K.reachGone || 0) / Math.max(1, K.aimUp || 0) * 100)} (${f((K.reachGoneT || 0) / Math.max(1, K.aimUpT || 0) * 100)}) | ${f((K.reachDucking || 0) / Math.max(1, K.aimUp || 0) * 100)} (${f((K.reachDuckingT || 0) / Math.max(1, K.aimUpT || 0) * 100)}) | ${K.hiddenTaps || 0} | ${K.popTaps || 0} |`); }
   out.push('', '**Weather per mood** (0 morning, 1 noon, 2 sunset, 3 night; particles cap 120)', '', '| model | age | mood | sim s | particles mean / max |', '|---|---|---|---|---|');
   for (const r of rows) for (let i = 0; i < 4; i++) { const M = r.wxm && r.wxm[i]; if (!M || !M.sec) continue; out.push(`| ${r.model} | ${r.age} | ${i} | ${M.sec.toFixed(0)} | ${f(M.meanP)} / ${M.maxP} |`); }
   return out.join('\n');

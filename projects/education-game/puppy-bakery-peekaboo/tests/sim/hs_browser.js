@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pudi's Ice Band — the REAL game in Playwright at high speed (?speed=8&bot=1&mute=1), sessions per age; compares the
+// Pudi's Peekaboo Bakery — the REAL game in Playwright at high speed (?speed=8&bot=1&mute=1), sessions per age; compares the
 // world's own clock (sim seconds) with the headless numbers.   node tests/sim/hs_browser.js [--sessions 2] [--ages 3,4,5,6,7]
 // Needs playwright (NODE_PATH=$(npm root -g) if it is installed globally). Writes tests/sim/out/hs_browser.json.
 'use strict';
@@ -41,7 +41,7 @@ const VPS = get('vp', '') ? ALLVP.filter(v => get('vp').split(',').includes(v.na
       }
       const s = PB.debug.stats;
       return { session: PB.debug.world.time, chapters: ch, cuts, rounds: rd.length, stars: PB.debug.world.stars, wrong: ev.filter(e => e.type === 'wrong').length,
-        right: ev.filter(e => e.type === 'right').length, songs: ev.filter(e => e.type === 'songDone').length, surprises: ev.filter(e => e.type === 'lambTap' || e.type === 'birdTap' || e.type === 'fireflyTap').length, hints: ev.filter(e => e.type === 'hint').length, slowFrames: s.slowFrames, frames: s.frames };
+        right: ev.filter(e => e.type === 'right').length, peekTaps: ev.filter(e => e.type === 'peekTap').length, leaps: ev.filter(e => e.type === 'leap').length, ducks: ev.filter(e => e.type === 'peekDown').length, songs: ev.filter(e => e.type === 'songDone').length, surprises: ev.filter(e => e.type === 'lambTap' || e.type === 'birdTap' || e.type === 'fireflyTap').length, hints: ev.filter(e => e.type === 'hint').length, slowFrames: s.slowFrames, frames: s.frames };
     });
     r.age = age; r.vp = vp.name; r.ok = ok; r.errors = errors.slice(0, 3); r.wall = (Date.now() - t0) / 1000;
     res.push(r); console.log(JSON.stringify(r));

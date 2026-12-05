@@ -55,8 +55,10 @@ sizes, flat)`, `World.lanternsFor(L, n)`, `World.bodyBox`, `World.potH(s)`, `Wor
 ```
 w.layout   W, H, ins, portrait, tall, phone, groundY, bubble, hud, pudi {x, y (FEET), h, w}, pudiBox, cymbal {x, y (crate bottom),
            s, w 120·s, h 140·s}, cymbalBox, stage {x0, x1, y}, pads [{x, y (pot RIM centre), shelfW}], cushion {w 1.3·item,
-           h 0.62 w + 30}, garland {x0, x1, y (cupcake centres), sag 0, board (= y + 26: the board top), bottom (= y + 44)},
-           lanterns [{x, y}], item, n, zig, hitPad, band {x, y, w, h}, lanternBottom (= garland.y + 44), topLimit, floor, keep[]
+           h 0.62 w + 30}, garland {x0, x1, y (cupcake centres), sag 0, k (shelf scale), board (= y + 26 k: the board top), bottom (= y + 44 k)},
+           lanterns [{x, y}], item, n, zig, hitPad, band {x, y, w, h}, lanternBottom (= garland.y + 44 k), leapCeil, topLimit, floor, keep[]
+           (render passes layout.garland to `drawGarland`, which reads `garland.k` — default 1 — and scales the cupcakes, the
+           board offsets and the trim)
 w.drums    per peeker (pad order). Interpolate x, y, cx, cy, up, spin, hop, sq, tilt, dent, skin, cushionPop, pop, alpha.
 ```
 **Draw order** (DESIGN §0.4 / §0.9): sky in the window panes → far → mid → ground → back particles → bell → Pudi → cupcake
@@ -80,7 +82,7 @@ Per peeker fields (all finite):
 | `cx, cy` | body centre (follows the tilt about the anchor) — the spin pivot, the hint target when up |
 | `hx, hy` | hit centre (fixed): `(padX, padY − 0.32·size)` |
 | `up` | 0 hidden … 1 up (pop overshoot to ≈ 1.10, quick ≈ 1.16) |
-| `pk` | `'hidden'`, `'peek'` (eyes over the rim, up 0.36), `'rise'` (the pop spring), `'up'`, `'duck'`, `'leap'` |
+| `pk` | `'hidden'`, `'peek'` (eyes over the rim, up 0.5), `'rise'` (the pop spring), `'up'`, `'duck'`, `'leap'` |
 | `face` | `'idle'`, `'peek'`, `'boo'`, `'giggle'`, `'yay'` (→ `drawDrum` opt.face) |
 | `look` | −1..1 (pupils; glides to a new random target every 1–2.5 s while up; left/right ±0.8 during the peek) |
 | `blink` | 0..1 (every 2–4 s while up, 0.13 s) |
@@ -94,7 +96,7 @@ Per peeker fields (all finite):
 | `cushionW, cushionH, shelfW` | pot rim width (1.3·size), rim → brackets depth (0.62·w + 30), shelf board width (≤ 1.2·w; narrower when neighbours are close so shelves never overlap — **pass it to drawPot as `opt.shelfW`**) |
 | `clipY` | `padY + 0.11·cushionW` — the peeker clip line |
 | `potKind` | 0..3 (bowl, jar, sack, crock), per round, neighbours differ |
-| `potGlow` | 0..1: the hint / assist glow moves to the pot while the friend is down (`glow · (1 − smooth(up / 0.6))`) |
+| `potGlow` | 0..1: the hint / assist glow moves to the pot while the friend is down (`max(glow, 0.35 while the hint / assist is on) · (1 − smooth(up / 0.6))`: it never pulses below 0.35) |
 | `sparkle` | 0..1: a found friend's pot sparkles once it ducked (fades at the round end) |
 | `glow, ring, dull, count, dim, pop, alpha` | as inherited (glow = hint / assist / right flash; ring 1 = just tapped (white-gold sparkle ring), 0.6 brush, 0.5 + dull = wrong; count = lit chips of a dots cookie) |
 | `front` | true while leaping fully out of the pot → draw over every pot, unclipped |
@@ -108,30 +110,38 @@ Other objects (inherited): `w.lanterns[{x, y, lit (+_plit), color, swing (+_pswi
 
 ## 4. Layout (DESIGN §0.8) — `computeLayout(W, H, ins, cfg, age, hudKeep, n, kMax)`
 - Bubble / HUD / Pudi / bell as before (bell: landscape `pudi.x + 180`, portrait `W − ins.right − 120`, s 1.1).
-- **Cupcake shelf**: `garland.y = max(bubble bottom, top keep boxes) + 46` (landscape) / `+ 84` (portrait; a too-short portrait
-  falls back to + 46), `sag 0`, cupcakes evenly spaced at `garland.y`; `lanternBottom = garland.y + 44`; **topLimit** =
-  max(lanternBottom + 14, bubble bottom + 8): every hit circle top stays below it.
+- **Cupcake shelf** (QA visual P2-3, P2-6): scale `garland.k = clamp(item / 112 × 1.25, 1, 1.6)` (cupcakes ≈ 52 k logical:
+  ≥ 40 css on iPhones, 74 css on iPads). `garland.y = max(bubble bottom, every keep box in the top half) + max(46 landscape /
+  84 portrait, 26 k + 10)` so the cupcake tops stay ≥ 10 px below the bubble / any hudKeep box (a 3-line bubble in hudKeep
+  pushes the shelf down); `sag 0`; `board = y + 26 k`, `bottom = lanternBottom = y + 44 k`. **topLimit** = max(lanternBottom +
+  14, bubble bottom + 8): every hit circle top stays below it.
+- **Leap ceiling** `leapCeil` = max(ins.top, bottoms of the bubble / HUD / hudKeep boxes in the top half) + 12. A leaping friend
+  is drawn over everything (`front`), so it may pass in front of the cupcake shelf, never under the bubble / HUD.
 - **Pot geometry** for a peeker of size s: rim `w = 1.3 s`, pot below the pad `0.62 w + 30` (shelf + brackets), peeker above the
   pad ≤ `0.84 bh + 0.17 (0.84 bh + 0.11 w + 6) + 2` (the pop overshoot), hit circle top `padY − 0.32 s − (0.62 s + hitPad)`.
-- **Highest pad** = max(hit top ≥ topLimit, peeker top ≥ topLimit, **leap room**: `lanternBottom + 6 + 0.72 s + 0.34 bh +
-  0.3 s` so even the highest pot gets a somersault of ≥ 0.3 s). **Lowest pad**: brackets ≥ floor (landscape `groundY − 110`, the
+- **Highest pad** = max(hit top ≥ topLimit, peeker top ≥ topLimit, **leap room**: `leapCeil + 0.55 s + 0.34 bh + 0.3 s` so
+  even the highest pot gets a somersault of ≥ 0.3 s). **Lowest pad**: brackets ≥ floor (landscape `groundY − 110`, the
   hedgehog trundles below; portrait min(Pudi's head, bell top, ground) − 40); landscape pots over the bell keep their brackets
   ≥ 20 px above the bell top, or the stage starts right of the bell (+ the shelf overhang).
-- Tiers (first that fits): zig-zag (portrait, n ≥ 3; rows `potH(u) + max(peeker top, hit top) + 14` apart, so the upper row's
-  brackets clear the lower row's popped-up friends) → row at the cap → the row 8 px smaller … down to itemMin → itemMin at
-  `spTight 1.38` → squeezed (odd viewports only). Row spacing `clamp((usable − 1.3 u) / (n − 1), spMin 1.45 u, spMax 1.9 u)`;
+- Tiers (first that fits; QA visual P1-1): zig-zag candidates (portrait, n ≥ 3; rows `potH(u) + max(peeker top, hit top) + 14`
+  apart, so the upper row's brackets clear the lower row's popped-up friends) at the zig size, then 8 px smaller each, while
+  ≥ the row size + 8 → the same zig-zags with the closer portrait shelf gap (46 instead of 84: a tall 2–3-line bubble) → row at
+  the cap → the row 8 px smaller … down to itemMin → itemMin at `spTight 1.38` → the rows with the closer shelf gap →
+  squeezed (odd viewports only). Row spacing `clamp((usable − 1.3 u) / (n − 1), spMin 1.45 u, spMax 1.9 u)`;
   heights staggered ± 24 (neighbours ≥ 20 apart) or one line (`tight`, size rounds `flat`).
 - **Shelf boards** `shelfW = clamp(sp − 10, 1.02 w, 1.2 w)` (zig-zag: same-row neighbours are 2 sp apart).
-- **Leap height** per pot: `leapPeak = min(0.9 size + 30, restCy − 0.72 size − (lanternBottom + 6))` — the spinning body never
-  reaches the cupcake shelf.
+- **Leap height** per pot (QA visual P2-2): `leapPeak = min(0.9 size + 30, restCy − 0.55 size − leapCeil)` — the spinning body
+  (reserve 0.55 size above its centre) never reaches the bubble / HUD; it may fly in front of the cupcakes.
 - **Hit**: circle `(padX, padY − 0.32 size)`, r = 0.62 size + hitPad (14; phones / tall: the diameter ≥ 200 logical, ≥ 100 css
   px on every iPhone) + the pot box (rim top … brackets); nearest hit centre wins.
-- Results (item = cookie size, logical px): iPad 1180×820 112 (5 pots at ages 5+: 92); iPad 820×1180 112 (5: 92); 960×720
-  112 (5: 94); iPhone 393×852 170 for 2, 154 for 3, 156 zig-zag for 4 (≤ 4 at ages 5+); iPhone 852×393 126 (one line,
-  leap ≈ 41 px); 1556×720 142 (one line, leap ≈ 48 px). Every iPhone hit circle ≥ 100 css px.
+- Results (item = cookie size, logical px; leap = leapPeak; the real 2-line bubble + HUD in hudKeep): iPad 1180×820 112 (5
+  pots at ages 5+: 92), leap 131 (= 0.9 s + 30); iPad 820×1180 112 (5: 92), leap 131; iPhone 393×852 170 for 2, 162 zig-zag
+  for 3, **156 zig-zag for 4** (a bubble down to 369: still 156; a 3-line bubble down to 421: 140 zig-zag), 127 zig-zag for 5,
+  leaps 144–183; iPhone 852×393 126 (one line), **leap 143** (was 41); 1556×720 142. Every iPhone hit circle ≥ 100 css px.
+  Cupcakes: k 1.6 on iPhone portrait (≈ 45 css), 1.41 on iPhone landscape (≈ 40 css), 1.25 on iPads (≈ 74 css).
 
 ## 5. Peekaboo motion (all numbers are `PB.CONFIG`)
-- **Peek-up** (`_peekUp(c, quick)`): peek phase — `up` eases (out-quad) to `peekUp 0.36` in `peekIn 0.18 s`, face `'peek'`,
+- **Peek-up** (`_peekUp(c, quick)`): peek phase — `up` eases (out-quad) to `peekUp 0.5` in `peekIn 0.18 s`, face `'peek'`,
   `look = 0.8 sin(2π t / 0.35)` for `peekHold 0.35 s`; then the **pop** (`_pop`): `pk 'rise'`, spring to 1 (`upOmega 16`,
   `upZeta 0.5`: first peak ≈ 1.10 from the peek, ≈ 1.16 quick), stretch `sq → 1 + 0.12·clamp(vup / 6)` while rising, a squash
   kick to ≈ 0.9 at the overshoot turn, pot dent kick 0.5 (pot spring ω 14, ζ 0.3), face `'boo'` 0.6 s → `'idle'`, event
@@ -139,15 +149,18 @@ Other objects (inherited): `w.lanterns[{x, y, lit (+_plit), color, swing (+_pswi
 - **Up**: bob ± 2 px (period 2.4–3.4 s, own phase), look around, blink, the spring holds 1.
 - **Duck** (`_duck`): `duckWind 0.07 s` anticipation (up + 0.04, sq 1.08), event `peekDown` at the start of the fall, `up →
   0` in `duckTime 0.2 s` (ease-in u²), pot dent 0.35, then `'hidden'`.
-- **Rhythm** (`_stepRhythm`, `CONFIG.peek`): only in play, not in a chapter's warm-up round (round 0), not at age 3. Up time
-  `upTime {4: 5.0, 5: 4.0, 6: 3.4, 7: 3.0}` × (1 ± 0.2); after the first ask each friend's first up time = upTime ×
+- **Rhythm** (`_stepRhythm`, `CONFIG.peek`): in play at every age, the warm-up round included (`warmGentle: true`; QA playtest
+  P2-1 / P2-2). Up time `upTime {3: 6.0, 4: 5.0, 5: 4.0, 6: 3.4, 7: 3.0}` × (1 ± 0.2); after the first ask each friend's first up time = upTime ×
   U(0.6, 1.2) + 0.45 s × i (staggered). Hidden `downTime` U(0.9, 1.7) s, then a peek-up (with the peek phase). **Never more than
   floor(open / 2) open friends hidden or ducking** (found friends do not count; a peeking one counts as visible); when a friend is
   found and the cap shrinks, the friend hidden longest peeks up at once. **Nobody ducks** while a finger is down on it (pressed,
   inside the gesture, or a deferred rim tap), within `judgedHold 1.2 s` after it was judged, while a hint hand / glow or the
-  assist is on, the asked friend after `missHold 2` misses in the step, or while leaping. A blocked duck retries after
+  assist is on, the asked friend after `missHold 2` misses in the step, or while leaping. **The asked friend never ducks at
+  ages ≤ `targetStayAge 4`** (QA playtest P1-1: a slow 4-year-old waited in 43 % of the steps) **nor in a warm-up round**
+  (`warmGentle`): there only the others play peekaboo (a hidden distractor is a neutral knock, never a wrong tap). A blocked duck retries after
   U(0.3, 0.9) s.
-- **The asked friend**: up at every ask (quick peek-up if needed), stays up ≥ `upTime + askHold 2.0 s` after the ask (Pudi
+- **The asked friend**: up at every ask (quick peek-up if needed); at ages ≥ 5 (after the warm-up) it stays up ≥ `upTime +
+  askHold 2.0 s` after the ask (Pudi
   needs ≈ 2.5 s to say the prompt — see §8), hidden ≤ `targetDownMax 1.2 s` incl. its peek phase (it starts peeking
   0.67 s after its duck).
 - **peekTap**: a tap on a pot whose friend is down (`up < tapUpMin 0.4`, not found) → quick peek-up + `peekTap {id, x, y}`,
@@ -160,7 +173,7 @@ Other objects (inherited): `w.lanterns[{x, y, lit (+_plit), color, swing (+_pswi
   (`land {id, x, y, v}`, sq kick 0.2 → ≈ 0.8, pot dent 1), stays 0.45 s, ducks and stays hidden; `sparkle` → 1 in 0.3 s.
   The next ask after `count time + max(askGap 1.0, landing + 0.15)`; the last step waits for the dollop (apex + 0.7 + 0.2).
 - **Wrong** (`_wrong`): dull ring, face `'giggle'` 1 s, tilt kick ± 0.2 rad on a loose spring (ω 14, ζ 0.18: 3+ visible shakes,
-  1.2 s), jelly 1; 0.7 s later it ducks (when the rhythm and the hidden cap allow it; not at age 3, not in the warm-up) and stays
+  1.2 s), jelly 1; 0.7 s later it ducks (when the hidden cap allows it; at every age, the warm-up too) and stays
   hidden ≥ 1.5 s (unless the hidden cap brings it back sooner).
 - **Enter** (≈ 1.3–1.8 s): pot i pops at 0.05 + 0.08 i (back-out 0.32 s), friend i peeks at 0.05 + 0.08 (n − 1) + 0.2 + 0.15 i
   (→ pops 0.53 s later: `drumIn` + `peekUp`); the ask at max(1.2, last pop + 0.25). Pudi `'beat'` (peekaboo) 0.6 s at each ask.
@@ -240,6 +253,15 @@ stays up ≥ upTime + askHold after the ask), `--n 30 --ages 4,5`: 0 s → a typ
 steps (mean 0.26 / 0.48 s); 2 s → 6 % / 6 % (0.10 / 0.09 s); 3 s → 5 % / 6 % (no further gain) — kept at 2 s. Max leap 183 px
 (portrait phones); one-line landscape phones ≈ 41–48 px.
 
+**After the QA fixes** (targetStayAge 4, warmGentle, upTime[3] 6, leap ceiling, garland.k, zig-zag plan; `--n 20 --ages 3,4,5`,
+all 13 models, 832 sessions, tag qa2): exit 0, 0 failed / NaN / stuck / off screen / rounds > 120 s / hidden-cap faults.
+| model | age | session min (p90) | chapter s | 3★ % | steps with a wait % | rhythm ducks / min | down % of play | reach gone % (asked) |
+|---|---|---|---|---|---|---|---|---|
+| typical | 3 / 4 / 5 | 6.2 (6.6) / 6.1 (6.4) / 6.1 (6.3) | 89 / 88 / 87 | 68 / 75 / 78 | 0 / 0.3 / 8.4 | 4.3 / 8.7 / – | 17 / 29 / – | 1.3 (0) / 1.0 (0) / – |
+| slow3 | 3 / 4 | 7.0 (7.7) / 6.8 (7.1) | 101 / 98 | 78 / 64 | 0 / 0.3 (was 43) | 4.9 / 8.6 | 18 / 30 | 3.1 (0) / 5.6 (0) |
+| impatient / hidden / tapper / spammer | 3–5 | 4.5–6.4 (≤ 6.8) | 64–92 | 12–78 | ≤ 17.5 (hidden, age 5) | | | |
+Max leap 221 px (tall portrait), 183 on iPhone portrait.
+
 ## 11. Deviations from DESIGN §0 (to note)
 - **Pop spring ζ 0.5** (DESIGN: ω 16, ζ 0.32 "→ overshoot ≈ 1.1"): ζ 0.32 overshoots to ≈ 1.22 from the peek / 1.35 quick;
   ζ 0.5 gives the asked ≈ 1.10 (quick ≈ 1.16).
@@ -248,11 +270,14 @@ steps (mean 0.26 / 0.48 s); 2 s → 6 % / 6 % (0.10 / 0.09 s); 3 s → 5 % / 6 %
   ducking just as it reached in 32 % of the steps; with it 6 %).
 - **The hidden cap counts hidden + ducking friends** (a peeking friend shows its eyes and counts as visible); when a friend is
   found and the cap shrinks, a hidden friend peeks up at once (this may end a wrong friend's 1.5 s hide early).
-- **Wrong duck**: only when the rhythm runs (not at age 3, not in the warm-up) and the hidden cap allows it; the judged-hold
+- **Wrong duck**: whenever the rhythm runs (every age, the warm-up too) and the hidden cap allows it; the judged-hold
   rule does not apply to it (it is the scripted giggle → duck at 0.7 s).
 - **Counting at 4**: "3 cookies" = 2 asked + 1 extra; neighbours only within 1–3 (see §7).
-- **Leaps are clamped** by the cupcake shelf (§4): one-line landscape phones / 1556×720 get ≈ 0.33 × size (40–50 px) — a hop
-  out of the pot with a full somersault; iPads 50–110 px; portrait phones up to 180 px.
+- **Leaps fly in front of the cupcake shelf** (§4): clamped by the bubble / HUD (`leapCeil`), spin reserve 0.55 size (DESIGN:
+  "below the cupcake shelf"). iPhone landscape 143, iPads 113–131, portrait phones 144–183 px.
+- **Rhythm at age 3 and in the warm-up** (DESIGN: nobody ducks there): only the others duck; the asked friend stays up
+  (`targetStayAge 4`, `warmGentle`), `upTime[3] 6.0`.
+- **Cupcake shelf scale `garland.k`** (DESIGN: 52 px cupcakes): 1–1.6 with the cookie size.
 - **Shelf boards narrower than 1.2 w** when pots are close (`shelfW`, ≥ 1.02 w) so shelves never overlap.
 - **Hit circle is fixed** at (padX, padY − 0.32 size) (DESIGN §0.8) — it does not follow the leap / duck; the core for fair
   judging is centred there too.

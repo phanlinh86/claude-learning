@@ -1,7 +1,8 @@
-// Smoke test (Pudi's Cloud Drums): boot on iPhone portrait + landscape with no console errors, start a round, ONE REAL
-// CDP touch TAP on the asked drum (must give a 'right' event — the bot bypasses the input layer, so this is the only
-// proof that fingers work), ONE real tap on another drum (→ 'wrong'), ONE real swipe across the beam in song time (→ a
-// non-auto cascade), then a fast bot session (?speed=8&bot=1&autostart=1&mute=1) until the session-done screen.
+// Smoke test (Pudi's Peekaboo Bakery): boot on iPhone portrait + landscape with no console errors, start a round, ONE REAL
+// CDP touch TAP on the asked friend while it is up (must give a 'right' event — the bot bypasses the input layer, so this
+// is the only proof that fingers work), ONE real tap on another UP friend (→ 'wrong', giggle), ONE real swipe across the
+// pots in party time (→ a non-auto wave), then a fast bot session (?speed=8&bot=1&autostart=1&mute=1) until the done screen.
+// answer() → {drum} (up: tap now) | {wait: true, drum} (hidden: wait) | {song: true}.
 //   node tests/e2e/smoke.js        (ONLY=iphone-portrait to run one device)
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -62,7 +63,7 @@ if (require.main === module) (async () => {
       await page.screenshot({ path: path.join(OUT, d.name + '-1-right.png') });
       if (await evCount(page, 'right') <= right0) errors.push('real tap on the asked drum gave no right event: ' + JSON.stringify(a1));
       // 2) tap a WRONG drum at the next ask (the warm-up round may have no distractor: then the next round)
-      const ready = () => { const w = PB.debug.world, a = PB.debug.answer(); return w.state === 'round' && w.interactive && a && a.drum != null && w.drums.some(c => c.state === 'stand' && c.id !== a.drum && !c.done); };
+      const ready = () => { const w = PB.debug.world, a = PB.debug.answer(); return w.state === 'round' && w.interactive && a && a.drum != null && !a.wait && w.drums.some(c => c.state === 'stand' && c.id !== a.drum && !c.done && c.up >= 0.6 && c.pk === 'up' && !(c._upLeft < 0.6)); };
       try { await page.waitForFunction(ready, null, { timeout: 6000 }); } catch (e) {
         await page.evaluate(() => { PB.debug.setBot(true, 1); PB.debug.setSpeed(6); });
         await page.waitForFunction(() => PB.debug.world.state === 'roundDone', null, { timeout: 30000 });
@@ -73,23 +74,23 @@ if (require.main === module) (async () => {
       await page.waitForTimeout(300);
       const a2 = await page.evaluate(() => {
         const w = PB.debug.world, a = PB.debug.answer();
-        const other = w.drums.find(c => c.state === 'stand' && c.id !== a.drum && !c.done);
+        const other = w.drums.find(c => c.state === 'stand' && c.id !== a.drum && !c.done && c.up >= 0.6 && c.pk === 'up');
         return other ? { id: other.id, at: PB.debug.drumScreen(other.id) } : null;
       });
-      if (!a2) errors.push('no other drum for the wrong tap');
+      if (!a2) errors.push('no other up friend for the wrong tap');
       else {
         const wrong0 = await evCount(page, 'wrong');
         await tap(cdp, page, { x: Math.round(a2.at.x), y: Math.round(a2.at.y) });
         await page.waitForTimeout(250);
         await page.screenshot({ path: path.join(OUT, d.name + '-2-wrong.png') });
-        if (await evCount(page, 'wrong') <= wrong0) errors.push('real tap on another drum gave no wrong event: ' + JSON.stringify(a2));
+        if (await evCount(page, 'wrong') <= wrong0) errors.push('real tap on another up friend gave no wrong event: ' + JSON.stringify(a2));
       }
       // 3) finish the round with real taps, then a real swipe across the drums in song time
       for (let k = 0; k < 12; k++) {
-        try { await page.waitForFunction(() => PB.debug.world.state === 'roundDone' || (PB.debug.world.interactive && PB.debug.answer() && PB.debug.answer().drum != null), null, { timeout: 8000 }); } catch (e) { /* retry */ }
+        try { await page.waitForFunction(() => PB.debug.world.state === 'roundDone' || (PB.debug.world.interactive && PB.debug.answer() && PB.debug.answer().drum != null && !PB.debug.answer().wait), null, { timeout: 8000 }); } catch (e) { /* retry */ }
         if (await page.evaluate(() => PB.debug.world.state === 'roundDone')) break;
         await page.waitForTimeout(500);
-        const at = await page.evaluate(() => { const a = PB.debug.answer(); return PB.debug.world.interactive && a && a.drum != null ? PB.debug.drumScreen(a.drum) : null; });
+        const at = await page.evaluate(() => { const a = PB.debug.answer(); return PB.debug.world.interactive && a && a.drum != null && !a.wait ? PB.debug.drumScreen(a.drum) : null; });
         if (at) { await tap(cdp, page, { x: Math.round(at.x), y: Math.round(at.y) }); await page.waitForTimeout(900); }
       }
       try {

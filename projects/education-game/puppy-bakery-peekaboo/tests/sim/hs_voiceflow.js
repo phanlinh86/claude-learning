@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pudi's Ice Band — VOICE FLOW at real speed (?speed=1&bot=1&autostart=1): the real page in Playwright with a FAKE
+// Pudi's Peekaboo Bakery — VOICE FLOW at real speed (?speed=1&bot=1&autostart=1): the real page in Playwright with a FAKE
 // speechSynthesis (installed before the page scripts) that "speaks" each utterance for a realistic time
 // (300 ms + 75 ms × chars / rate ≈ iOS Samantha / Linh at rate 0.9) and honours cancel() like Safari (onerror 'interrupted').
 // Every say request is tagged with the world event that caused it. Report: lines cut (by kind), lines dropped / stale, count runs
@@ -12,15 +12,18 @@ const { chromium } = require('playwright');
 const serve = require('../e2e/serve');
 const args = process.argv.slice(2), get = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const AGES = get('ages', '4').split(',').map(Number), LANGS = get('langs', 'en,vi').split(','), MIN = +get('minutes', 4), SKILL = get('skill', '0.8');
-const LEVEL = get('level', ''), CFG = JSON.parse(get('config', '{}')), VP = { width: 1180, height: 820 }, CHILD = get('child', '1') === '1', VARIANT = get('variant', ''), TAG = get('tag', '');
+const IOS = get('ios', '0') === '1', LEVEL = get('level', ''), CFG = JSON.parse(get('config', '{}')), VP = { width: 1180, height: 820 }, CHILD = get('child', '1') === '1', VARIANT = get('variant', ''), TAG = get('tag', '');
 
-/** In-page 4-year-old (replaces ?bot=1 with --child 1): listens until Pudi stops talking, thinks 1.3–2.6 s (eager: p 0.25 taps
- *  0.6–1.6 s after the prompt STARTED), right with p 0.82, retries 0.8–1.6 s after Pudi's correction; song: taps a drum 0.8–3 s
- *  after the song ask (p 0.8) or waits for the auto cascade; Talk: answers 3–6 s after the question ends (p 0.87 right). */
-function child(DRUM) {
+/** In-page 4-year-old (replaces ?bot=1 with --child 1): listens until Pudi stops talking (eager: p 0.25 decides 0.6–1.6 s
+ *  after the prompt STARTED), thinks 1.3–2.6 s, decides on the asked friend with p 0.82 (else another friend that is up), the
+ *  finger lands 0.3–0.65 s later (it may have ducked: then the touch is a knock). The asked friend hidden: knocks on its pot
+ *  with p 0.3 per look, else looks again 0.3–0.8 s later; p 0.2 per decision it knocks on any hidden pot first (curious). Party: taps a pot 0.8–3 s after the party ask (p 0.8) or waits for
+ *  the auto wave; Talk: answers 3–6 s after the question ends (p 0.87 right). */
+function child() {
   const w = PB.debug.world, R = Math.random, U = (a, b) => a + (b - a) * R();
-  let key = '', at = 0, listenFrom = 0, eager = false, songKey = '', songAt = 0, talkKey = '', talkAt = 0, up = 0;
+  let key = '', at = 0, listenFrom = 0, eager = false, songKey = '', songAt = 0, talkKey = '', talkAt = 0, up = 0, land = null;
   const talking = () => PB.Voice.isSpeaking && PB.Voice.isSpeaking();
+  const press = (id, k) => { const h = w.drumHit(id); w.pointerDown(h.x + U(-k, k) * h.r, h.y + U(-k, k) * h.r); up = performance.now() + U(60, 250); };
   setInterval(() => {
     const now = performance.now();
     if (up && now > up) { w.pointerUp(); up = 0; }
@@ -31,33 +34,26 @@ function child(DRUM) {
       if (talkAt && now > talkAt) { const t = w.talk, wr = t.choices.filter(c => c.id !== t.answer); w.talkAnswer(R() < 0.87 || !wr.length ? t.answer : wr[0].id); talkAt = 1e15; }
       return;
     }
+    if (land) { if (now >= land.at && !w._g && !up) { if (w.interactive) press(land.id, 0.4); land = null; } return; }
     const a = w.answer && w.answer();
-    if (!a || w._g) return;
+    if (!a || w._g || up) return;
     if (a.song) {
       const k = w.level + ':' + w.round;
       if (k !== songKey) { songKey = k; songAt = R() < 0.8 ? now + U(800, 3000) : 1e15; }
-      if (now > songAt) { const c = w.drums.find(q => q.state === 'stand'); if (c) { w.pointerDown(c.cx, c.cy); up = now + 120; } songAt = 1e15; }
-      return;
-    }
-    const st = w.stepInfo;
-    if (st && st.mode === 'beat' && (w.interactive || (DRUM && w.state === 'round'))) {   // beat the big drum (typical gaps 0.35–0.8 s; wild: bursts 0.09–0.3 s from the ask on)
-      const c = w.drums.find(q => q.state === 'stand'); if (!c) return;
-      const k = w.level + ':' + w.round + ':' + w.step;
-      if (k !== key) { key = k; at = DRUM ? now + U(200, 1000) : 0; listenFrom = now; }
-      if (!at) { if (!talking() && now - listenFrom > 300) at = now + U(1300, 2600); return; }
-      if (now < at) return;
-      w.pointerDown(c.cx + U(-20, 20), c.cy + U(-20, 20)); up = now + (DRUM ? U(30, 80) : U(60, 200));
-      at = DRUM ? now + (R() < 0.15 ? U(300, 1500) : U(90, 300)) : now + (R() < 0.07 ? U(2000, 6000) : U(350, 800));
+      if (now > songAt) { const c = w.drums.find(q => q.state === 'stand'); if (c) press(c.id, 0.3); songAt = 1e15; }
       return;
     }
     if (!w.interactive || !a.drum) { key = ''; return; }
-    const k = w.level + ':' + w.round + ':' + w.step + ':' + w.misses;
+    const k = w.level + ':' + w.round + ':' + w.step + ':' + w.stepMisses;
     if (k !== key) { key = k; at = 0; listenFrom = now; eager = R() < 0.25; }
     if (!at) { if (eager) at = listenFrom + U(600, 1600); else if (!talking() && now - listenFrom > 300) at = now + U(1300, 2600); }
     if (at && now > at) {
+      if (a.wait) { if (R() < 0.3) press(a.drum, 0.4); else at = now + U(300, 800); return; }
+      const hp = w.drums.filter(q => q.state === 'stand' && !q.done && q.up < 0.4);
+      if (hp.length && R() < 0.2) { press(hp[Math.floor(R() * hp.length)].id, 0.3); at = now + U(500, 1200); return; }   // knocks on a hidden pot (curious)
       let c = w.drumById(a.drum);
-      if (R() > 0.82 && !w.hintHand && !w.assistId) { const o = w.drums.filter(q => q.state === 'stand' && !q.done && q.id !== c.id); if (o.length) c = o[Math.floor(R() * o.length)]; }
-      w.pointerDown(c.cx + U(-20, 20), c.cy + U(-20, 20)); up = now + U(60, 250); at = 1e15;
+      if (R() > 0.82 && !w.hintHand && !w.assistId) { const o = w.drums.filter(q => q.state === 'stand' && !q.done && q.id !== c.id && q.up >= 0.6); if (o.length) c = o[Math.floor(R() * o.length)]; }
+      land = { id: c.id, at: now + U(300, 650) }; at = 1e15;
     }
   }, 33);
 }
@@ -95,7 +91,9 @@ function fakeTTS() {
 (async () => {
   const srv = await serve(), browser = await chromium.launch(), out = [];
   for (const age of AGES) for (const lang of LANGS) {
-    const ctx = await browser.newContext({ viewport: VP, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    // --ios 1: an iPhone user agent → voice.js takes its iOS paths (e.g. the 90 ms kick after cancel())
+    const ctx = await browser.newContext(Object.assign({ viewport: IOS ? { width: 852, height: 393 } : VP, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+      IOS ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' } : {}));
     await ctx.addInitScript(fakeTTS);
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(String(e)));
@@ -103,18 +101,27 @@ function fakeTTS() {
     await page.goto(`${srv.url}?speed=1&${CHILD ? '' : 'bot=1&skill=' + SKILL + '&'}age=${age}&lang=${lang}&seed=${77 + age}${LEVEL ? '&level=' + LEVEL : ''}`);   // --level 2: seed 81 (age 4) → chapter 3 = count (beat mode)
     await page.waitForFunction(() => window.PB && PB.debug && PB.debug.mode === 'title', null, { timeout: 20000 });
     await page.keyboard.press('Shift');   // a user gesture: unlocks audio + voice (keydown listener)
-    await page.evaluate(() => {
-      const w = PB.debug.world, say = PB.Voice.say.bind(PB.Voice);
-      window.__say = []; window.__ev = []; let last = '';
+    await page.evaluate((VARIANT) => {
+      const w = PB.debug.world, say0 = PB.Voice.say.bind(PB.Voice);
+      window.__say = []; window.__ev = []; let last = '', lastRightAt = -1e9;
+      // PROPOSAL leapfix (sim only, emulates a main.js change): the leap line is said only when Pudi is idle — nothing
+      // speaking, nothing queued, and no right line requested in the last 2.5 s (else the right line + "Whee!" queue up)
+      const say = (text, o) => {
+        if (last === 'right') lastRightAt = performance.now();
+        if (/leapfix/.test(VARIANT) && last === 'leap' && (performance.now() - lastRightAt < 2500 || (window.speechSynthesis && window.speechSynthesis.pending))) return Promise.resolve({ reason: 'skipped' });
+        return say0(text, o);
+      };
+      const drain = w.drainEvents.bind(w);   // the event main.js is handling now (main drains a batch per frame)
+      w.drainEvents = () => { const a = drain(); return new Proxy(a, { get(o, k) { const v = o[k]; if (typeof k === 'string' && /^\d+$/.test(k) && v) last = v.type; return v; } }); };
       const emit = w._emit.bind(w);
-      w._emit = e => { last = e.type; window.__ev.push({ type: e.type, t: performance.now(), wt: w.time, count: e.count ? e.count.n : 0, first: e.first, judged: e.judged, auto: e.auto }); return emit(e); };
+      w._emit = e => { window.__ev.push({ type: e.type, t: performance.now(), wt: w.time, count: e.count ? e.count.n : 0, first: e.first, judged: e.judged, auto: e.auto }); return emit(e); };
       PB.Voice.say = (text, o) => {
         const r = { t: performance.now(), text: String(text), cause: last, interrupt: !!(o && o.interrupt), priority: !!(o && o.priority), res: '' };
         window.__say.push(r);
         const p = say(text, o); if (p && p.then) p.then(x => { r.res = x && x.reason; }); return p;
       };
       PB.debug.startGame();
-    });
+    }, VARIANT);
     if (Object.keys(CFG).length) await page.evaluate(c => Object.assign(PB.debug.world.cfg, c), CFG);   // --config '{"beatListen":1.3}' (sim only)
     if (get('protectNumber', '') === '1') await page.evaluate(() => {
       // PROPOSAL (sim only, through the voice layer): a beat COUNT word ("One!") never cuts the beat prompt before its number
@@ -140,7 +147,7 @@ function fakeTTS() {
         return t(lang, key, p, r);
       };
     });
-    if (CHILD) await page.evaluate(child, VARIANT === 'drummer');
+    if (CHILD) await page.evaluate(child);
     await page.waitForTimeout(MIN * 60000);
     const r = await page.evaluate((lang) => {
       // classify each requested line by the i18n key whose template matches it (longest literal wins)
@@ -160,11 +167,15 @@ function fakeTTS() {
     const fam0 = k => /^p\./.test(k) ? 'prompt' : k === 'countRun' ? 'countRun' : /^w\.|wrong/.test(k) ? 'wrong' : /^(right|name\.say)/.test(k) ? 'right' : k.split('.')[0];
     const fam = k => (k === 'countRun' ? 'countRun' : fam0(k));
     const kinds = {};
+    // a cut utterance: the say request that cut it (the first interrupting request at its end)
+    for (const u of r.tts) if (u.how === 'cut') { const q = r.say.find(z => z.interrupt && z.t >= u.end - 120 && z.t <= u.end + 30); u.cutBy = q ? q.cause + '/' + fam(q.kind) : '?'; }
     for (const s of r.say) {
       const k = fam(s.kind), o = kinds[k] = kinds[k] || { n: 0, full: 0, cut: 0, notSaid: 0, how: {}, ex: [] };
       o.n++; o.how[s.res] = (o.how[s.res] || 0) + 1;
       if (s.res === 'end') o.full++; else if (s.res === 'interrupted') o.cut++; else o.notSaid++;
-      if (s.res !== 'end' && o.ex.length < 4) o.ex.push(s.res + ': ' + s.text);
+      if (s.res !== 'end' && o.ex.length < 4) { const u = r.tts.find(x => x.text === s.text && x.start >= s.t - 5); o.ex.push(s.res + (u && u.cutBy ? ' by ' + u.cutBy : '') + ': ' + s.text); }
+      if (s.res === 'interrupted') { const u = r.tts.find(x => x.text === s.text && x.start >= s.t - 5 && x.how === 'cut'); if (u) { o.cutBy = o.cutBy || {}; o.cutBy[u.cutBy] = (o.cutBy[u.cutBy] || 0) + 1; } }
+      o.causes = o.causes || {}; o.causes[s.cause] = (o.causes[s.cause] || 0) + 1;
     }
     // a prompt (ask) heard in full before the child's first judged touch of that step
     let asks = 0, heardBefore = 0;
@@ -219,9 +230,9 @@ function fakeTTS() {
         }
       }
     }
-    const rec = { age, lang, flow, errors: errors.slice(0, 4), wallMin: MIN, gameS: Math.round(r.wtime), level: r.level, mode: r.mode, requests: r.say.length, utterances: r.tts.length,
+    const rec = { age, lang, ios: IOS, flow, errors: errors.slice(0, 4), wallMin: MIN, gameS: Math.round(r.wtime), level: r.level, mode: r.mode, requests: r.say.length, utterances: r.tts.length,
       promptDelay: { mean: +(lat.reduce((a, b) => a + b, 0) / Math.max(1, lat.length)).toFixed(2), p50: q(0.5), p90: q(0.9), over2s: lat.filter(x => x > 2).length, n: lat.length },
-      rounds: r.ev.filter(e => e.type === 'roundDone').length, perMin: +(r.tts.length / ((t1 - t0) / 60000)).toFixed(1), talkPct: +(talkMs / (t1 - t0) * 100).toFixed(1), asks, askHeardBeforeTouch: heardBefore,
+      rounds: r.ev.filter(e => e.type === 'roundDone').length, peekTapEv: r.ev.filter(e => e.type === 'peekTap').length, leapEv: r.ev.filter(e => e.type === 'leap').length, rightEv: r.ev.filter(e => e.type === 'right').length, perMin: +(r.tts.length / ((t1 - t0) / 60000)).toFixed(1), talkPct: +(talkMs / (t1 - t0) * 100).toFixed(1), asks, askHeardBeforeTouch: heardBefore,
       kinds,
       silences: sil, repeats10s: [...new Set(reps)], lines: sorted.map(u => ({ t: Math.round((u.start - t0) / 100) / 10, d: Math.round(((u.end || u.start) - u.start) / 100) / 10, how: u.how, text: u.text })) };
     out.push(rec);

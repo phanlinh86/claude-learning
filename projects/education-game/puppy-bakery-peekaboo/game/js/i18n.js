@@ -398,7 +398,7 @@
     },
     vi: {
       'ui.title': 'Tiệm Bánh Ú Òa Của Cún Pudi',
-      'ui.logo1': 'Tiệm Bánh Ú Òa',
+      'ui.logo1': 'Tiệm Bánh Ú Òa',
       'ui.logo2': 'Của Cún Pudi',
       'ui.subtitle': 'Bé tìm các bạn ú òa, phết kem lên bánh nhé!',
       'ui.tagline': 'Bé cùng cún Pudi chơi ú òa trong tiệm bánh nhé!',

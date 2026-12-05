@@ -1,9 +1,12 @@
-// Functional QA (Pudi's Ice Band) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
+// Functional QA (Pudi's Peekaboo Bakery) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
 // Every tap / swipe is a REAL CDP touch sequence (Input.dispatchTouchEvent → pointer events → PB.Input → World): the bot
 // bypasses the input layer, so this suite is the proof that fingers work.
+// Peekaboo semantics (docs/MECHANICS.md §2/§5): answer() → {drum} (the asked friend is up: tap now) | {wait: true, drum}
+// (it is hidden / peeking / ducking: wait, ≤ targetDownMax) | {song: true} (the party waits). A tap on a hidden pot = 'peekTap'
+// (neutral: it pops up, never a miss, never no-progress). The rhythm (ducking) is off in a chapter's warm-up round 0 and at age 3.
 //   node tests/e2e/functional.js                          (all: 4 devices + 10 bot sessions)
 //   ONLY=iphone-portrait node tests/e2e/functional.js     (one device, no bot sessions)
-//   TESTS=tap_right,song_swipe node tests/e2e/functional.js   (a subset of the per-device tests)
+//   TESTS=tap_right,peek_tap_hidden node tests/e2e/functional.js   (a subset of the per-device tests)
 //   SKIP_BOT=1 node tests/e2e/functional.js               (skip the full bot sessions)
 //   BOT_ONLY=1 node tests/e2e/functional.js               (only the 10 bot sessions, ages 3–7 × EN/VI)
 // Writes screenshots + results.json to tests/out/functional/. Exits 1 on any failure.
@@ -22,11 +25,13 @@ const BOT_RUNS = [];
 [3, 4, 5, 6, 7].forEach((age, i) => ['en', 'vi'].forEach((lang, j) => BOT_RUNS.push({ age, lang, dev: (i + j) % 4 })));
 const BOT_SPEED = +process.env.BOT_SPEED || 8, BOT_PAR = +process.env.BOT_PAR || 4;
 const VI_CHARS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+// leftovers of the ice-band fork that must never be spoken / shown (VOICE.md: no word of the ice-band game left)
+const BANNED = /\b(penguins?|seals?|puffins?|ice|drums?|floes?|snowflakes?|lanterns?|walrus|arctic|cymbal|boom)\b|(^|[^\p{L}])(cánh cụt|hải cẩu|tuyết|trống|băng|bùm|xoảng)(?=$|[^\p{L}])/iu;
+const MOODS = ['morning', 'noon', 'sunset', 'night'];
+const REQ_ASSETS = ['hedgehog', 'hedgehog_ball', 'sparrow', 'sparrow_sing', 'sun', 'moon', 'mote', 'dust', 'mist', 'sparkle', 'pstar', 'confetti_a', 'confetti_b', 'dot', 'note']
+  .concat(...['far', 'mid', 'ground'].map(l => MOODS.map(m => l + '_' + m)));
 // a raw i18n key, an unfilled {param}, or a JS hole in a spoken line
-// leftovers of the cloud-drums fork that must never be spoken (DESIGN §0.6)
-const BANNED = /\bbibi\b|\bclouds?\b|\bmoo\b|\bcow\b|\bpuppy\b|(^|[^\p{L}])(cún|mây|cừu|đom đóm)(?=$|[^\p{L}])/iu;
-const REQ_ASSETS = ['seal', 'seal_clap', 'puffin', 'puffin_sing', 'glint', 'drift', 'flake', 'drop', 'splash'].concat(...['far', 'mid', 'ground'].map(l => ['sunny', 'breezy', 'rain', 'rainbow'].map(m => l + '_' + m)));
-const RAW = /\{|\}|undefined|NaN|\bnull\b|\[object|\b(ui|p|talk|topic|weather|right|wrong|surprise|lamb|bird|firefly|pudi|count|name|idle|session)\.[a-z0-9]/i;
+const RAW = /\{|\}|undefined|NaN|\bnull\b|\[object|\b(ui|p|talk|topic|weather|right|wrong|surprise|lamb|bird|firefly|pudi|count|name|idle|session|peekTap|leap)\.[a-z0-9]/i;
 
 const results = [];
 function record(device, test, ok, detail) {
@@ -37,9 +42,9 @@ class Fail extends Error {}
 const check = (cond, msg) => { if (!cond) throw new Fail(msg); };
 
 // test-only instrumentation: every prompt the game builds and every line it sends to the voice (uncapped), and a
-// page-side helper for finding safe touch points
+// page-side helper for finding safe touch points + per-update samplers (hidden cap, target up at every ask, leap motion)
 const INIT = () => {
-  window.__asks = []; window.__said = []; window.__ev = [];
+  window.__asks = []; window.__said = []; window.__ev = []; window.__upd = [];
   const PB = window.PB = window.PB || {};
   let i18n, voice;
   Object.defineProperty(PB, 'I18N', { configurable: true, get: () => i18n, set: v => {
@@ -51,17 +56,44 @@ const INIT = () => {
     if (v && v.say && !v.say.__wrapped) { const o = v.say; v.say = function (text, opts) { window.__said.push({ text: String(text), lang: (opts && opts.lang) || v._lang, t: performance.now() }); return o.apply(this, arguments); }; v.say.__wrapped = true; }
   } });
   window.__qa = {
-    // full world events (PB.debug.events keeps only type + id): wrap world._emit once per world
+    // full world events (PB.debug.events keeps only type + id): wrap world._emit once per world; and world.update for samplers
     hook() {
       const w = PB.debug.world;
       if (!w || w.__qa) return;
-      const o = w._emit; w.__qa = true;
-      w._emit = function (e) { const c = {}; for (const k in e) { const v = e[k]; c[k] = (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v; } c._t = w.time; window.__ev.push(c); return o.call(this, e); };
+      const o = w._emit, ou = w.update; w.__qa = true;
+      w._emit = function (e) {
+        const c = {}; for (const k in e) { const v = e[k]; c[k] = (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v; }
+        c._t = w.time; window.__ev.push(c);
+        if (e.type === 'ask') w.__askChk = true;
+        return o.call(this, e);
+      };
+      w.update = function () { const r = ou.apply(this, arguments); for (const f of window.__upd) { try { f(w); } catch (err) { /* sampler */ } } return r; };
+    },
+    // hidden cap (≤ floor(open / 2) hidden or ducking while the rhythm runs) + the asked friend up (rise / up) right after every ask
+    capSampler() {
+      const C = window.__cap = { n: 0, bad: [], asks: 0, askBad: [], maxHid: 0, waits: 0 };
+      window.__upd.push(w => {
+        if (w.__askChk) {
+          w.__askChk = false;
+          const c = w._askedDrum ? w._askedDrum() : null;
+          if (c && w.interactive) { C.asks++; if (c.pk !== 'rise' && c.pk !== 'up') C.askBad.push(`r${w.round} s${w.step} ${c.id} pk ${c.pk} up ${c.up.toFixed(2)}`); }
+        }
+        if (!w._rhythmOn || !w._rhythmOn()) return;
+        const open = w.drums.filter(c => c.state === 'stand' && !c.done), hid = open.filter(c => c.pk === 'hidden' || c.pk === 'duck').length;
+        C.n++; C.maxHid = Math.max(C.maxHid, hid);
+        const a = w.answer && w.answer(); if (a && a.wait) C.waits++;
+        if (hid > Math.floor(open.length / 2) && C.bad.length < 20) C.bad.push(`t ${w.time.toFixed(2)} r${w.round} hidden ${hid} of ${open.length} open`);
+      });
+    },
+    // the motion of one friend's leap (max |spin|, max hop, front seen)
+    track(id) {
+      const T = window.__trk = { spin: 0, hop: 0, front: false, pks: [] };
+      window.__upd.push(w => { const c = w.drumById(id); if (!c) return; T.spin = Math.max(T.spin, Math.abs(c.spin || 0)); T.hop = Math.max(T.hop, c.hop || 0); T.front = T.front || !!c.front; if (T.pks[T.pks.length - 1] !== c.pk) T.pks.push(c.pk); });
     },
     v() { return PB.debug.view(); },
     toL(x, y) { const v = PB.debug.view(); return { x: (x - v.left) / v.s, y: (y - v.top) / v.s }; },
-    // a CSS-px point on the bare canvas (no DOM above it), clear of every drum + cushion (+ a margin for the hop / tilt),
-    // Pudi, the cymbal and the surprises; inBand: inside the drum band (true → soft 'stage') / outside it (false → 'sky') / either
+    // a CSS-px point on the bare canvas (no DOM above it), clear of every pot + friend (+ a margin), Pudi, the bell and the
+    // surprises; inBand: inside the pot band (true → soft 'stage') / outside it (false → 'sky') / either
     softPoint(inBand) {
       const w = PB.debug.world, L = w.layout, band = L.band, kb = L.pudiBox, cb = L.cymbalBox;
       const inBox = (b, x, y, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
@@ -74,7 +106,7 @@ const INIT = () => {
           if (inBand === true && !inBox(band, p.x, p.y)) continue;
           if (inBand === false && inBox(band, p.x, p.y)) continue;
           if (inBox(kb, p.x, p.y, 20) || (cb && inBox(cb, p.x, p.y, 20))) continue;
-          if (w.drums.some(c => c.state !== 'gone' && (Math.hypot(p.x - c.cx, p.y - c.cy) <= w._hitR(c) + M || inBox(w._cushionBox(c), p.x, p.y, M / 2)))) continue;
+          if (w.drums.some(c => c.state !== 'gone' && (Math.hypot(p.x - c.hx, p.y - c.hy) <= w._hitR(c) + M || Math.hypot(p.x - c.cx, p.y - c.cy) <= w._hitR(c) + M || inBox(w._cushionBox(c), p.x, p.y, M / 2)))) continue;
           if (w._drumAt(p.x, p.y)) continue;
           if (!w._clearOfKeep(p.x, p.y, 48)) continue;   // the bubble / HUD boxes (even while the DOM bubble is hidden)
           const s = [w.lambHit(), w.birdHit(), w.fireflyHit()].filter(Boolean);
@@ -87,30 +119,31 @@ const INIT = () => {
       return null;
     },
     hang() { return PB.debug.world.drums.filter(c => c.state === 'stand'); },
-    // a CSS-px point on drum id's RIM (between its core and its hit circle), not on any other drum, on the bare canvas
+    // a CSS-px point on friend id's RIM zone (between its core and its hit circle), not on any other pot, on the bare canvas
     rimPoint(id) {
       const w = PB.debug.world, c = w.drumById(id), rc = w._coreR(c), rh = w._hitR(c), d = (rc + rh) / 2;
       for (let k = 0; k < 24; k++) {
-        const a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12;   // below the body first, then around
-        const x = c.cx + Math.cos(a) * d, y = c.cy + Math.sin(a) * d;
+        const a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12;   // below the hit centre first, then around
+        const x = c.hx + Math.cos(a) * d, y = c.hy + Math.sin(a) * d;
         if (w._drumAt(x, y) !== c) continue;
-        if (w.drums.some(q => q !== c && q.state !== 'gone' && Math.hypot(x - q.cx, y - q.cy) <= w._hitR(q) + 6)) continue;
+        if (w.drums.some(q => q !== c && q.state !== 'gone' && Math.hypot(x - q.hx, y - q.hy) <= w._hitR(q) + 6)) continue;
         if (!w._clearOfKeep(x, y, 20)) continue;
         const sp = PB.debug.toScreen(x, y), el = document.elementFromPoint(sp.x, sp.y);
         if (!el || el.id !== 'game') continue;
-        return { x: Math.round(sp.x), y: Math.round(sp.y), dist: Math.hypot(x - c.cx, y - c.cy), rc, rh, s: PB.debug.view().s };
+        return { x: Math.round(sp.x), y: Math.round(sp.y), dist: Math.hypot(x - c.hx, y - c.hy), rc, rh, s: PB.debug.view().s };
       }
       return null;
     },
-    // every standing drum's body (circle at its centre, r = 0.45 size) and its cushion inside the CSS viewport?
+    // every standing friend's body (circle at its centre, r = 0.45 size) and its pot + shelf inside the CSS viewport?
     outside() {
       const w = PB.debug.world, v = PB.debug.view(), out = [];
       for (const c of w.drums) {
         if (c.state === 'gone' || c.state === 'out') continue;
         const p = PB.debug.toScreen(c.cx, c.cy), r = Math.min(c.bw || c.size, c.bh || c.size) * 0.45 * v.s;
-        if (p.x - r < -1 || p.y - r < -1 || p.x + r > innerWidth + 1 || p.y + r > innerHeight + 1) out.push(`${c.id} ${c.state} at ${Math.round(p.x)},${Math.round(p.y)} r ${Math.round(r)}`);
-        const a = PB.debug.toScreen(c.padX - c.cushionW / 2, c.padY), b = PB.debug.toScreen(c.padX + c.cushionW / 2, c.padY + c.cushionH);
-        if (a.x < -1 || a.y < -1 || b.x > innerWidth + 1 || b.y > innerHeight + 1) out.push(`${c.id} cushion ${Math.round(a.x)},${Math.round(a.y)}…${Math.round(b.x)},${Math.round(b.y)}`);
+        if (p.x - r < -1 || p.y - r < -1 || p.x + r > innerWidth + 1 || p.y + r > innerHeight + 1) out.push(`${c.id} ${c.state}/${c.pk} at ${Math.round(p.x)},${Math.round(p.y)} r ${Math.round(r)}`);
+        const sw = Math.max(c.cushionW, c.shelfW || 0);
+        const a = PB.debug.toScreen(c.padX - sw / 2, c.padY - 0.11 * c.cushionW), b = PB.debug.toScreen(c.padX + sw / 2, c.padY + c.cushionH);
+        if (a.x < -1 || a.y < -1 || b.x > innerWidth + 1 || b.y > innerHeight + 1) out.push(`${c.id} pot ${Math.round(a.x)},${Math.round(a.y)}…${Math.round(b.x)},${Math.round(b.y)}`);
       }
       return out;
     }
@@ -177,7 +210,7 @@ async function gotoTitle(page, url) {
   await page.evaluate(() => window.__qa.hook());
   await page.waitForTimeout(250);
 }
-/** a fresh chapter of `topic` (level `level`) at `age`; waits for the first open ask (speed 1 once it is open) */
+/** a fresh chapter of `topic` (level `level`) at `age`; waits for the first open ask with the asked friend UP */
 async function setupRound(page, url, { topic = 'colors', age = 4, seed = 3, lang = '', level = 0, prep = null } = {}) {
   await gotoTitle(page, `${url}?mute=1&seed=${seed}&age=${age}${lang ? '&lang=' + lang : ''}`);
   await page.evaluate(([t, lv, prep]) => {
@@ -187,14 +220,13 @@ async function setupRound(page, url, { topic = 'colors', age = 4, seed = 3, lang
   }, [topic, level, prep]);
   await waitAsk(page);
 }
-async function waitAsk(page, timeout = 20000, { listen = true } = {}) {
+/** an open ask whose friend is UP (answer() = {drum}, not {wait}); every pot standing */
+async function waitAsk(page, timeout = 20000) {
   await page.evaluate(() => PB.debug.setSpeed(4));
-  await page.waitForFunction(() => { const w = PB.debug.world, a = PB.debug.answer(); return w.interactive && a && a.drum != null && w.drums.every(c => c.state === 'stand'); }, null, { timeout, polling: 'raf' });
+  await page.waitForFunction(() => { const w = PB.debug.world, a = PB.debug.answer(); return w.interactive && a && a.drum != null && !a.wait && w.drums.every(c => c.state === 'stand'); }, null, { timeout, polling: 'raf' });
   await page.evaluate(() => PB.debug.setSpeed(1));
-  if (!listen) return;   // beat mode: the caller wants to touch inside the beatListen window
-  await page.waitForTimeout(350);   // the drums settle a little
-  // beat mode: beats in the first CONFIG.beatListen s after the ask only boom (the child hears the number first)
-  await page.waitForFunction(() => { const w = PB.debug.world, B = w._beat; return !B || !w.stepInfo || w.stepInfo.mode !== 'beat' || w.time - B.askT >= PB.CONFIG.beatListen + 0.02; }, null, { timeout: 5000, polling: 'raf' });
+  await page.waitForTimeout(350);   // the pop settles
+  await page.waitForFunction(() => { const a = PB.debug.answer(); return a && a.drum != null && !a.wait; }, null, { timeout: 5000, polling: 'raf' });
 }
 /** finish the current round with the bot (fast), stop the bot at the next round's first ask */
 async function botToNextRound(page, timeout = 60000) {
@@ -204,24 +236,32 @@ async function botToNextRound(page, timeout = 60000) {
   await page.evaluate(() => PB.debug.setBot(false));
   await waitAsk(page);
 }
+// the asked friend + the other friends that are UP and will stay up a while (a tap on them is judged)
 async function info(page) {
   return page.evaluate(() => {
     const w = PB.debug.world, a = PB.debug.answer();
     const hang = w.drums.filter(c => c.state === 'stand');
-    const others = hang.filter(c => c.id !== a.drum && !c.done).map(c => ({ id: c.id, at: PB.debug.drumScreen(c.id) }));
-    return { a: a.drum, at: PB.debug.drumScreen(a.drum), others, all: hang.map(c => ({ id: c.id, at: PB.debug.drumScreen(c.id), done: c.done })), misses: w.misses };
+    const upLong = c => c.up >= 0.6 && c.pk === 'up' && !(c._upLeft < 0.8) && !(c._wrongT >= 0);
+    const others = hang.filter(c => c.id !== a.drum && !c.done && upLong(c)).map(c => ({ id: c.id, at: PB.debug.drumScreen(c.id) }));
+    return { a: a.drum, wait: !!a.wait, at: PB.debug.drumScreen(a.drum), others, all: hang.map(c => ({ id: c.id, at: PB.debug.drumScreen(c.id), done: c.done, pk: c.pk })), misses: w.misses, round: w.round };
   });
 }
 async function shot(page, d, name) { try { await page.screenshot({ path: path.join(OUT, `${d.name}-${name}.png`) }); } catch (e) { /* ignore */ } }
 async function finishRoundByTaps(cdp, page) {
-  for (let k = 0; k < 14; k++) {
-    try { await page.waitForFunction(() => PB.debug.world.state === 'roundDone' || (PB.debug.world.interactive && PB.debug.answer() && PB.debug.answer().drum != null), null, { timeout: 8000 }); } catch (e) { /* retry */ }
+  for (let k = 0; k < 20; k++) {
+    try { await page.waitForFunction(() => PB.debug.world.state === 'roundDone' || (PB.debug.world.interactive && PB.debug.answer() && PB.debug.answer().drum != null && !PB.debug.answer().wait), null, { timeout: 8000 }); } catch (e) { /* retry */ }
     if (await page.evaluate(() => PB.debug.world.state === 'roundDone')) return true;
-    await page.waitForTimeout(250);
-    const at = await page.evaluate(() => { const a = PB.debug.answer(); return PB.debug.world.interactive && a && a.drum != null ? PB.debug.drumScreen(a.drum) : null; });
+    await page.waitForTimeout(200);
+    const at = await page.evaluate(() => { const a = PB.debug.answer(); return PB.debug.world.interactive && a && a.drum != null && !a.wait ? PB.debug.drumScreen(a.drum) : null; });
     if (at) { await tap(cdp, page, at); await page.waitForTimeout(600); }
   }
   return page.evaluate(() => PB.debug.world.state === 'roundDone');
+}
+/** run the world fast until pred(w) holds (page-side source), then slow it right down so the test has time to touch */
+async function runUntil(page, pred, { speed = 4, slow = 0.25, timeout = 30000 } = {}) {
+  await page.evaluate(s => PB.debug.setSpeed(s), speed);
+  // the predicate slows the world down in the same frame it becomes true (no round trip at speed 4)
+  await page.waitForFunction(([src, sl]) => { const f = (0, eval)('(' + src + ')'); if (f(PB.debug.world)) { PB.debug.setSpeed(sl); return true; } return false; }, [String(pred), slow], { timeout, polling: 'raf' });
 }
 
 /* ---------------------------------------------------------------- tests */
@@ -231,7 +271,7 @@ T.boot_title = async ({ page, url, d, errors }) => {
   await gotoTitle(page, url + '?mute=1&seed=3');
   await page.waitForTimeout(800);
   await shot(page, d, '0-title');
-  check(/Pudi/.test(await page.title()), 'document title: ' + await page.title());
+  check(/Pudi/.test(await page.title()) && /Peekaboo Bakery/.test(await page.title()), 'document title: ' + await page.title());
   check(await visible(page, 'scrTitle'), 'title screen hidden');
   check(!(await visible(page, 'loading')), 'loading screen still shown');
   const pb = await page.locator('#btnPlay').boundingBox();
@@ -239,6 +279,8 @@ T.boot_title = async ({ page, url, d, errors }) => {
   check(pb.x >= 0 && pb.y >= 0 && pb.x + pb.width <= d.viewport.width && pb.y + pb.height <= d.viewport.height, 'play button off screen');
   const gb = await page.locator('#btnParents').boundingBox();
   check(gb && gb.width >= 40 && gb.x + gb.width <= d.viewport.width && gb.y >= 0, 'gear button: ' + JSON.stringify(gb));
+  const logo = await page.evaluate(() => document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent);
+  check(/Pudi/.test(logo) && !BANNED_RE().test(logo), 'logo: ' + logo);
   await tapEl(page, '#btnPlay');
   await page.waitForFunction(() => PB.debug.mode === 'play', null, { timeout: 5000 });
   await page.waitForFunction(() => PB.debug.world.state === 'round', null, { timeout: 15000 });
@@ -246,57 +288,211 @@ T.boot_title = async ({ page, url, d, errors }) => {
   await page.waitForTimeout(1500);
   check(errors.length === e0, 'boot errors: ' + errors.slice(e0).join(' | '));
   const as = await page.evaluate(req => ({ missing: PB.Assets.missing.slice(), loaded: PB.Assets.loaded, total: PB.Assets.total, absent: req.filter(n => !PB.Assets.files[n] || !PB.Assets.has(n)),
-    bad: Object.keys(PB.Assets.images).filter(n => PB.Assets.images[n] && !(PB.Assets.images[n].naturalWidth > 0)) }), REQ_ASSETS);
+    bad: Object.keys(PB.Assets.images).filter(n => PB.Assets.images[n] && !(PB.Assets.images[n].naturalWidth > 0)),
+    leftovers: Object.keys(PB.Assets.files).filter(n => /seal|puffin|penguin|lumi/i.test(n)) }), REQ_ASSETS);
   check(as.missing.length === 0, 'PB.Assets.missing: ' + as.missing.join(', '));
-  check(as.absent.length === 0, 'required ice-band assets not loaded: ' + as.absent.join(', '));
+  check(as.absent.length === 0, 'required bakery assets not loaded: ' + as.absent.join(', '));
   check(as.bad.length === 0 && as.loaded === as.total && as.total > 0, 'assets with zero size / not all loaded: ' + JSON.stringify(as));
+  check(as.leftovers.length === 0, 'ice-band asset names still registered: ' + as.leftovers.join(', '));
 };
+// the BANNED regexp inside page.evaluate-free code paths (a function so it can be referenced before its line)
+function BANNED_RE() { return BANNED; }
+
 T.tap_right = async ({ page, cdp, url, d }) => {
+  // a real tap on the asked friend while it is up → right; it leaps out, somersaults (|spin| ≈ 2π), lands, ducks, its pot
+  // sparkles; the frosting dollop reaches cupcake 0
   await setupRound(page, url);
   const i = await info(page);
+  check(!i.wait, 'answer() is {wait} at the first ask of the warm-up');
+  await page.evaluate(id => window.__qa.track(id), i.a);
   const n0 = await evLen(page);
   await tap(cdp, page, i.at);
-  await page.waitForTimeout(1100);   // the note flies 0.7 s to its lantern
+  await page.waitForTimeout(450);
+  await shot(page, d, '1-leap');
+  await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'land' && e.id === id), [n0, i.a], { timeout: 6000, polling: 'raf' }).catch(() => {});
+  await page.waitForTimeout(1300);
   await shot(page, d, '1-right');
   const evs = await evSince(page, n0);
-  const st = await page.evaluate(id => ({ done: PB.debug.world.drumById(id).done, lit: PB.debug.world.lanterns.map(l => l.lit) }), i.a);
-  check(evs.some(e => e.type === 'ring' && e.judged && e.id === i.a && !e.dull), 'no judged ring on the asked drum: ' + types(evs));
+  const st = await page.evaluate(id => { const c = PB.debug.world.drumById(id); return { done: c.done, pk: c.pk, up: c.up, sparkle: c.sparkle, lit: PB.debug.world.lanterns.map(l => l.lit), trk: window.__trk }; }, i.a);
+  check(evs.some(e => e.type === 'ring' && e.judged && e.id === i.a && !e.dull), 'no judged ring on the asked friend: ' + types(evs));
   check(evs.some(e => e.type === 'right' && e.id === i.a), 'no right event: ' + types(evs));
-  check(!evs.some(e => e.type === 'wrong'), 'a wrong event on the right tap: ' + types(evs));
-  check(evs.some(e => e.type === 'lantern'), 'no lantern event: ' + types(evs));
-  check(st.done && st.lit[0] > 0.9, 'drum not done / lantern 0 not lit: ' + JSON.stringify(st));
+  check(!evs.some(e => e.type === 'wrong' || e.type === 'peekTap'), 'a wrong / peekTap event on the right tap: ' + types(evs));
+  const li = evs.findIndex(e => e.type === 'leap' && e.id === i.a), la = evs.findIndex(e => e.type === 'land' && e.id === i.a);
+  check(li >= 0 && la > li, 'no leap → land of the found friend: ' + types(evs));
+  check(evs.some(e => e.type === 'lantern'), 'no lantern (frosting) event: ' + types(evs));
+  check(st.trk.spin > 6.0 && st.trk.spin < 6.6, 'somersault |spin| max ' + st.trk.spin.toFixed(2) + ' (want ≈ 2π)');
+  check(st.trk.hop > 15 && st.trk.front, 'leap hop ' + st.trk.hop.toFixed(0) + ' px, front ' + st.trk.front);
+  check(st.done && st.lit[0] > 0.9, 'friend not done / cupcake 0 not frosted: ' + JSON.stringify(st));
+  check(st.pk === 'hidden' && st.up < 0.05 && st.sparkle > 0.5, 'the found friend did not duck away with a sparkle: ' + JSON.stringify(st));
+  console.log(`      tap_right ${d.name}: leap hop ${st.trk.hop.toFixed(0)} px, spin ${st.trk.spin.toFixed(2)}, pk ${st.trk.pks.join('>')}`);
 };
 T.tap_wrong = async ({ page, cdp, url, d }) => {
+  // warm-up round: a wrong friend giggles (face giggle, dull ring) and does NOT duck (no rhythm in round 0); no fail state
   await setupRound(page, url);
   let i = await info(page);
   if (!i.others.length) { await botToNextRound(page); i = await info(page); }
-  check(i.others.length, 'no other drum to tap');
+  check(i.others.length, 'no other up friend to tap');
   const n0 = await evLen(page), stars0 = await page.evaluate(() => PB.debug.world.stars);
   await tap(cdp, page, i.others[0].at);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(250);
+  // read the state BEFORE the screenshot: a dpr-3 screenshot stalls the frame loop and the next frame's dt (capped at 1 s)
+  // can run the 1 s giggle face out
+  const s = await page.evaluate(([id]) => { const w = PB.debug.world, c = w.drumById(id); return { misses: w.misses, state: w.state, phase: w.phase, inter: w.interactive, done: c.done, face: c.face, ans: PB.debug.answer(), round: w.round }; }, [i.others[0].id]);
   await shot(page, d, '2-wrong');
   const evs = await evSince(page, n0);
-  const s = await page.evaluate(([id]) => { const w = PB.debug.world; return { misses: w.misses, state: w.state, phase: w.phase, inter: w.interactive, done: w.drumById(id).done, ans: PB.debug.answer() }; }, [i.others[0].id]);
   check(evs.some(e => e.type === 'wrong' && e.id === i.others[0].id), 'no wrong event: ' + types(evs));
   check(evs.some(e => e.type === 'ring' && e.judged && e.dull), 'the wrong ring is not dull: ' + types(evs));
-  check(!evs.some(e => e.type === 'right'), 'right on a wrong drum');
+  check(!evs.some(e => e.type === 'right'), 'right on a wrong friend');
+  check(s.face === 'giggle', 'the wrong friend does not giggle: face ' + s.face);
   check(s.misses === 1 && s.state === 'round' && s.phase === 'play' && s.inter && !s.done && s.ans && s.ans.drum === i.a, 'after one wrong tap: ' + JSON.stringify(s));
-  // no fail state: the right drum still works, and the round's stars just drop to 2
-  await tap(cdp, page, i.at);
+  const n1 = await evLen(page);
+  await page.waitForTimeout(1200);
+  const e1 = await evSince(page, n1);
+  // playtest #3 (warmGentle): the warm-up round has the rhythm too — a giggling wrong friend may duck; the asked one never does
+  if (s.round === 0) check(!e1.some(e => e.type === 'peekDown' && e.id === i.a), 'the asked friend ducked in the warm-up round: ' + types(e1));
+  // the right friend still works, and the round's stars just drop to 2
+  await waitAsk(page);
+  const j = await info(page);
+  await tap(cdp, page, j.at);
   await page.waitForTimeout(300);
   const ev2 = await evSince(page, n0);
-  check(ev2.some(e => e.type === 'right' && e.id === i.a), 'the right drum after a wrong one: ' + types(ev2));
+  check(ev2.some(e => e.type === 'right' && e.id === j.a), 'the right friend after a wrong one: ' + types(ev2));
   const ok = await finishRoundByTaps(cdp, page);
   check(ok, 'round did not finish');
   const rd = (await evSince(page, n0)).find(e => e.type === 'roundDone');
   check(rd && rd.stars === 2 && rd.misses === 1, 'round stars after one miss: ' + JSON.stringify(rd));
   check(await page.evaluate(() => PB.debug.world.stars) === stars0 + 2, 'stars did not go up by 2');
 };
+T.wrong_giggle_duck = async ({ page, cdp, url, d }) => {
+  // rhythm round (round 1, age 5): a wrong friend giggles, then ducks ≈ 0.7 s later (when the hidden cap allows it) and
+  // stays hidden ≥ 1.5 s (unless a found friend shrinks the cap)
+  await setupRound(page, url, { age: 5, seed: 31 });
+  await botToNextRound(page);
+  let i = await info(page);
+  for (let k = 0; k < 6 && !i.others.length; k++) { await page.waitForTimeout(400); i = await info(page); }
+  check(i.others.length, 'no other up friend in round 1');
+  const o = i.others[0];
+  await page.evaluate(id => { window.__capAt = null; window.__upd.push(w => { const c = w.drumById(id); if (window.__capAt == null && c && c._wrongT < 0 && c.face === 'giggle') { const open = w.drums.filter(q => q.state === 'stand' && !q.done); window.__capAt = { hid: open.filter(q => q.id !== id && (q.pk === 'hidden' || q.pk === 'duck')).length, open: open.length, pk: c.pk }; } }); }, o.id);
+  const n0 = await evLen(page);
+  await tap(cdp, page, o.at);
+  await page.waitForTimeout(200);
+  const f = await page.evaluate(id => PB.debug.world.drumById(id).face, o.id);
+  check(f === 'giggle', 'wrong friend face ' + f);
+  await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'peekDown' && e.id === id), [n0, o.id], { timeout: 3000, polling: 'raf' }).catch(() => {});
+  let evs = await evSince(page, n0);
+  const w = evs.find(e => e.type === 'wrong' && e.id === o.id), pd = evs.find(e => e.type === 'peekDown' && e.id === o.id);
+  check(w, 'no wrong event: ' + types(evs));
+  if (!pd) {
+    const cap = await page.evaluate(() => window.__capAt);
+    check(cap && cap.hid + 1 > Math.floor(cap.open / 2), 'the wrong friend did not duck and the hidden cap was not full: ' + JSON.stringify(cap) + ' ' + types(evs));
+    console.log(`      wrong_giggle_duck ${d.name}: duck blocked by the hidden cap ${JSON.stringify(cap)}`);
+    return;
+  }
+  const dt = pd._t - w._t;
+  check(dt > 0.6 && dt < 1.0, `the giggle → duck took ${dt.toFixed(2)} s (want ≈ 0.7 + 0.07)`);
+  await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'peekUp' && e.id === id), [n0, o.id], { timeout: 6000, polling: 'raf' }).catch(() => {});
+  evs = await evSince(page, n0);
+  const pu = evs.find(e => e.type === 'peekUp' && e.id === o.id && e._t > pd._t);
+  const rightBetween = evs.some(e => e.type === 'right' && e._t > pd._t && pu && e._t < pu._t);
+  check(pu, 'the wrong friend never came back up: ' + types(evs));
+  // hidden ≥ 1.5 s: from the end of the 0.2 s fall to the start of the peek phase (peekIn + peekHold ≈ 0.53 s before the pop)
+  const hid = pu._t - pd._t;
+  check(hid >= 1.5 + 0.2 || rightBetween, `the wrong friend was down only ${hid.toFixed(2)} s (peekDown → peekUp, want ≥ 1.7)`);
+  check(await page.evaluate(() => PB.debug.world.misses) === 1, 'misses after one wrong tap');
+  console.log(`      wrong_giggle_duck ${d.name}: duck ${dt.toFixed(2)} s after the giggle, down ${hid.toFixed(2)} s`);
+};
+T.peek_tap_hidden = async ({ page, cdp, url, d }) => {
+  // a real tap on a pot whose friend is HIDDEN → peekTap, it pops up (quick), never judged, never a miss, no hint progress
+  await setupRound(page, url, { age: 5, seed: 32 });
+  await botToNextRound(page);
+  const pred = w => { const a = w.answer && w.answer(); if (!w.interactive || !a) return false; return w.drums.some(c => c.state === 'stand' && !c.done && c.id !== a.drum && c.pk === 'hidden' && c._downLeft > 0.4); };
+  await runUntil(page, pred, { slow: 0.25 });
+  const h = await page.evaluate(() => { const w = PB.debug.world, a = PB.debug.answer(); const c = w.drums.find(q => q.state === 'stand' && !q.done && q.id !== a.drum && q.pk === 'hidden'); return { id: c.id, at: PB.debug.drumScreen(c.id), np: w._noProg, m: w.misses, up: c.up, ask: a.drum }; });
+  await shot(page, d, 'p-hidden');
+  const n0 = await evLen(page);
+  await tap(cdp, page, h.at, 70);
+  await page.waitForTimeout(250);   // at speed 0.25: ≈ 0.06 s world
+  await page.evaluate(() => PB.debug.setSpeed(1));
+  await page.waitForTimeout(450);
+  await shot(page, d, 'p-peeked');
+  const evs = await evSince(page, n0);
+  const s = await page.evaluate(id => { const w = PB.debug.world, c = w.drumById(id); return { pk: c.pk, up: c.up, np: w._noProg, m: w.misses, hint: !!w.hintHand, ask: PB.debug.answer() }; }, h.id);
+  check(evs.some(e => e.type === 'peekTap' && e.id === h.id), 'no peekTap on the hidden pot: ' + types(evs));
+  check(evs.some(e => e.type === 'peekUp' && e.id === h.id && e.quick), 'the hidden friend did not pop up (quick peekUp): ' + types(evs));
+  check(!evs.some(e => ['wrong', 'right', 'hint', 'assistArmed', 'soft'].includes(e.type) || (e.type === 'ring' && e.judged)), 'a peek tap was judged / soft / progressed: ' + types(evs));
+  check(s.m === h.m && s.np === h.np, `misses ${h.m}→${s.m}, no-progress ${h.np}→${s.np} after a peek tap`);
+  check((s.pk === 'up' || s.pk === 'rise') && s.up > 0.8, 'the knocked friend is not up 0.7 s later: ' + JSON.stringify(s));
+  // the hidden ASKED friend: knock on its pot while answer() is {wait} → peekTap (not right), then it is {drum} → tap → right
+  const pw = w => { const a = w.answer && w.answer(); if (!a || !a.wait) return false; const c = w.drumById(a.drum); return c && c.pk === 'hidden'; };
+  await runUntil(page, pw, { slow: 0.25, timeout: 40000 });
+  const t = await page.evaluate(() => { const w = PB.debug.world, a = PB.debug.answer(); return { id: a.drum, wait: a.wait, at: PB.debug.drumScreen(a.drum), m: w.misses, np: w._noProg }; });
+  const n1 = await evLen(page);
+  await tap(cdp, page, t.at, 70);
+  await page.waitForTimeout(200);
+  await page.evaluate(() => PB.debug.setSpeed(1));
+  await page.waitForFunction(() => { const a = PB.debug.answer(); return a && a.drum != null && !a.wait; }, null, { timeout: 3000, polling: 'raf' }).catch(() => {});
+  let e1 = await evSince(page, n1);
+  const s1 = await page.evaluate(() => ({ m: PB.debug.world.misses, np: PB.debug.world._noProg, a: PB.debug.answer() }));
+  check(t.wait && e1.some(e => e.type === 'peekTap' && e.id === t.id), 'no peekTap on the hidden asked friend: ' + types(e1));
+  check(!e1.some(e => e.type === 'right' || e.type === 'wrong'), 'a knock on the hidden asked friend was judged: ' + types(e1));
+  check(s1.m === t.m && s1.np === t.np, 'misses / no-progress changed by a knock on the asked pot: ' + JSON.stringify([t, s1]));
+  check(s1.a && s1.a.drum === t.id && !s1.a.wait, 'the knocked asked friend is not aimable: ' + JSON.stringify(s1.a));
+  await page.waitForTimeout(150);
+  await tap(cdp, page, t.at);
+  await page.waitForTimeout(300);
+  e1 = await evSince(page, n1);
+  check(e1.some(e => e.type === 'right' && e.id === t.id), 'the knocked-up asked friend did not ring right: ' + types(e1));
+};
+T.wait_answer = async ({ page, cdp, url, d }) => {
+  // answer() → {wait: true, drum} while the asked friend is down; it is back up within targetDownMax (1.2 s world)
+  await setupRound(page, url, { age: 6, seed: 33 });
+  await botToNextRound(page);
+  await page.evaluate(() => {
+    window.__wt = { segs: [], cur: null };
+    window.__upd.push(w => { const a = w.answer && w.answer(), W = window.__wt; const on = !!(a && a.wait);
+      if (on && !W.cur) W.cur = { t0: w.time, id: a.drum, minUp: 9 };
+      if (on && W.cur) W.cur.minUp = Math.min(W.cur.minUp, w.drumById(a.drum).up);
+      if (!on && W.cur) { W.cur.dt = w.time - W.cur.t0; W.segs.push(W.cur); W.cur = null; } });
+  });
+  await runUntil(page, w => { const a = w.answer && w.answer(); return !!(a && a.wait); }, { slow: 1, timeout: 40000 });
+  const s0 = await page.evaluate(() => { const a = PB.debug.answer(), c = PB.debug.world.drumById(a.drum); return { a, up: c.up, pk: c.pk }; });
+  check(s0.up < 0.6 || (s0.pk !== 'up' && s0.pk !== 'rise'), '{wait} with the asked friend up: ' + JSON.stringify(s0));
+  await page.waitForFunction(() => { const a = PB.debug.answer(); return a && !a.wait; }, null, { timeout: 5000, polling: 'raf' });
+  // let a few more waits happen at speed 3 (rounds keep going: the test taps whenever {drum})
+  await page.evaluate(() => PB.debug.setSpeed(3));
+  for (let k = 0; k < 8; k++) {
+    const a = await page.evaluate(() => PB.debug.answer());
+    if (a && a.drum != null && !a.wait && Math.random() < 0.3) { const at = await page.evaluate(id => PB.debug.drumScreen(id), a.drum); await tap(cdp, page, at); }
+    await page.waitForTimeout(700);
+  }
+  await page.evaluate(() => PB.debug.setSpeed(1));
+  const W = await page.evaluate(() => window.__wt.segs);
+  const tdm = await page.evaluate(() => PB.CONFIG.peek.targetDownMax);
+  const long = W.filter(x => x.dt > tdm + 0.27 + 0.15);   // + the duck (0.07 windup + 0.2 fall) before it is "hidden" + the pop to up 0.6
+  check(W.length >= 1, 'no {wait} segment recorded');
+  check(long.length === 0, `the asked friend was out of reach longer than targetDownMax ${tdm} s (+ duck): ` + JSON.stringify(long.slice(0, 3)));
+  console.log(`      wait_answer ${d.name}: ${W.length} waits, max ${Math.max(...W.map(x => x.dt)).toFixed(2)} s`);
+};
+T.hidden_cap_and_ask = async ({ page, url, d }) => {
+  // a whole chapter with the bot (skill 0.6: wrongs, knocks): never more than floor(open/2) hidden or ducking at once, and
+  // the asked friend is rising / up right after every ask
+  await setupRound(page, url, { age: 4 + (d.name.length % 3), seed: 34 });
+  await page.evaluate(() => { window.__qa.capSampler(); PB.debug.setBot(true, 0.6); PB.debug.setSpeed(4); });
+  await page.waitForFunction(() => { const w = PB.debug.world; return w.state === 'talk' || w.level > 0 || w.round >= 4; }, null, { timeout: 150000, polling: 500 });
+  await page.evaluate(() => { PB.debug.setBot(false); PB.debug.setSpeed(1); });
+  const C = await page.evaluate(() => window.__cap);
+  check(C.n > 500, 'too few rhythm samples: ' + C.n);
+  check(C.bad.length === 0, 'hidden cap broken: ' + C.bad.slice(0, 4).join('; '));
+  check(C.asks >= 6, 'too few asks sampled: ' + C.asks);
+  check(C.askBad.length === 0, 'the asked friend was not up at the ask: ' + C.askBad.slice(0, 4).join('; '));
+  check(C.maxHid >= 1, 'nobody ever hid in a whole chapter (rhythm off?)');
+  console.log(`      hidden_cap_and_ask ${d.name}: ${C.n} samples, max hidden ${C.maxHid}, ${C.asks} asks, wait samples ${C.waits}`);
+};
 T.swipe_from_right = async ({ page, cdp, url, d }) => {
   await setupRound(page, url, { seed: 4 });
   let i = await info(page);
   if (!i.others.length) { await botToNextRound(page); i = await info(page); }
-  // start ON the asked drum, swipe straight through the farthest other drum (and every one in between)
+  // start ON the asked friend, swipe straight through the farthest other friend (and every one in between)
   const far = i.others.slice().sort((p, q) => Math.abs(q.at.x - i.at.x) - Math.abs(p.at.x - i.at.x))[0];
   const dx = far.at.x - i.at.x, dy = far.at.y - i.at.y, k = 1 + (far.at.r * 0.6) / Math.hypot(dx, dy);
   const end = { x: Math.max(4, Math.min(d.viewport.width - 4, i.at.x + dx * k)), y: i.at.y + dy * k };
@@ -308,56 +504,16 @@ T.swipe_from_right = async ({ page, cdp, url, d }) => {
   const judged = evs.filter(e => e.type === 'ring' && e.judged), brush = evs.filter(e => e.type === 'ring' && e.brush);
   check(judged.length === 1 && judged[0].id === i.a, 'judged rings: ' + types(evs));
   check(evs.some(e => e.type === 'right' && e.id === i.a), 'no right for the first contact: ' + types(evs));
-  check(!evs.some(e => e.type === 'wrong'), 'a later drum of the swipe was judged wrong: ' + types(evs));
-  check(brush.some(e => e.id === far.id), 'the swipe did not brush the far drum ' + far.id + ': ' + types(evs));
+  check(!evs.some(e => e.type === 'wrong'), 'a later friend of the swipe was judged wrong: ' + types(evs));
+  check(brush.some(e => e.id === far.id), 'the swipe did not brush the far friend ' + far.id + ': ' + types(evs));
   check(await page.evaluate(() => PB.debug.world.misses) === 0, 'misses after a right swipe');
 };
-T.swipe_from_sky = async ({ page, cdp, url, d }) => {
-  await setupRound(page, url, { seed: 5 });
-  const s = await page.evaluate(() => {
-    const w = PB.debug.world, L = w.layout, y = w._drumMidY();
-    const hang = w.drums.filter(c => c.state === 'stand').sort((a, b) => a.cx - b.cx);
-    // start left of the leftmost drum's circle on empty sky (not Pudi), end right of the rightmost
-    const first = hang[0], lastC = hang[hang.length - 1];
-    let x0 = first.cx - w._hitR(first) - 30;
-    const inB = (b, x, yy) => b && x >= b.x - 6 && x <= b.x + b.w + 6 && yy >= b.y - 6 && yy <= b.y + b.h + 6, inK = (x, yy) => inB(L.pudiBox, x, yy) || inB(L.cymbalBox, x, yy);
-    while (x0 > 8 && (w._drumAt(x0, y) || inK(x0, y))) x0 -= 10;
-    x0 = Math.max(8, x0);
-    const x1 = Math.min(L.W - 8, lastC.cx + w._hitR(lastC) + 30);
-    // expected judged drum (fairSwipe): the first body CORE the straight path enters; margin = how clear the entry is
-    const cores = hang.map(c => { const r = w._coreR(c), dy = Math.abs(c.cy - y); return dy < r ? { id: c.id, xin: c.cx - Math.sqrt(r * r - dy * dy), slack: r - dy } : null; }).filter(Boolean).sort((p, q) => p.xin - q.xin);
-    const a = PB.debug.toScreen(x0, y), b = PB.debug.toScreen(x1, y);
-    const el = document.elementFromPoint(a.x, a.y);
-    return { a, b, expect: cores[0] || null, onDrum: !!w._drumAt(x0, y), el: el && el.id, ans: PB.debug.answer().drum };
-  });
-  check(!s.onDrum && s.el === 'game', 'no empty start point: ' + JSON.stringify(s));
-  const n0 = await evLen(page);
-  await swipe(cdp, page, s.a, s.b, { n: 24, ms: 700 });
-  await page.waitForTimeout(400);
-  const evs = await evSince(page, n0);
-  const rings = evs.filter(e => e.type === 'ring'), judged = rings.filter(e => e.judged), ji = rings.findIndex(e => e.judged);
-  check(evs[0] && evs[0].type === 'soft', 'the press on empty sky gave no soft event first: ' + types(evs));
-  check(judged.length <= 1, 'more than one judged ring in one swipe: ' + types(evs));
-  check(rings.every((e, k) => e.judged || e.brush), 'a ring that is neither judged nor brush: ' + types(evs));
-  console.log(`      swipe_from_sky ${d.name}: expected first core ${s.expect ? s.expect.id + ' (slack ' + s.expect.slack.toFixed(0) + ')' : 'none'}, judged ${judged.map(e => e.id).join(',') || 'none'}, asked ${s.ans}`);
-  if (s.expect && s.expect.slack > 12) {
-    check(judged.length === 1 && judged[0].id === s.expect.id, `judged ${judged[0] && judged[0].id}, expected the first core entered ${s.expect.id}: ` + types(evs));
-    const want = judged[0].id === s.ans ? 'right' : 'wrong';
-    check(evs.some(e => e.type === want && e.id === judged[0].id), `the judged drum ${judged[0].id} (asked ${s.ans}) gave no ${want}: ` + types(evs));
-    check(rings.slice(0, ji).every(e => e.brush), 'rings before the judged one are not brushes: ' + types(evs));
-  }
-  check(rings.length >= 2, 'the swipe across the band rang only ' + rings.length + ' drum(s): ' + types(evs));
-  const m = await page.evaluate(() => PB.debug.world.misses);
-  const wantM = judged.length && judged[0].id !== s.ans ? 1 : 0;
-  check(m === wantM, 'misses ' + m + ' (the sky start / rim brushes must not count as a miss)');
-  check(!evs.some(e => e.type === 'hint'), 'a hint after one swipe: ' + types(evs));
-};
 T.rim_tap = async ({ page, cdp, url, d }) => {
-  // fairSwipe: a press on the asked drum's rim only brushes; released without sliding it is judged as a tap on that drum
+  // fairSwipe: a press on the asked friend's rim zone only "toks"; released without sliding it is judged as a tap on it
   await setupRound(page, url, { seed: 19 });
   let i = await info(page);
   let p = await page.evaluate(id => window.__qa.rimPoint(id), i.a);
-  check(p, 'no rim point on the asked drum');
+  check(p, 'no rim point on the asked friend');
   let n0 = await evLen(page);
   await touchStart(cdp, [tp(p.x, p.y)]);
   await page.waitForTimeout(90);
@@ -365,41 +521,40 @@ T.rim_tap = async ({ page, cdp, url, d }) => {
   await touchEnd(cdp);
   await page.waitForTimeout(350);
   let evs = await evSince(page, n0);
-  check(mid.some(e => e.type === 'ring' && e.brush && e.id === i.a) && !mid.some(e => e.type === 'right' || e.type === 'wrong'), 'rim press (finger still down) was not just a brush: ' + types(mid));
+  check(mid.some(e => e.type === 'ring' && e.brush && e.id === i.a) && !mid.some(e => e.type === 'right' || e.type === 'wrong'), 'rim press (finger still down) was not just a tok: ' + types(mid));
   check(evs.some(e => e.type === 'ring' && e.judged && e.id === i.a) && evs.some(e => e.type === 'right' && e.id === i.a), 'rim tap not judged right on release: ' + types(evs));
-  // a rim press on ANOTHER drum that slides away ≥ 24 px into empty sky: a brush only, never a mistake
+  // a rim press on ANOTHER friend that slides away into empty wall: a tok only, never a mistake
   await waitAsk(page);
   i = await info(page);
   if (!i.others.length) return;
   const o = i.others[0];
   p = await page.evaluate(id => window.__qa.rimPoint(id), o.id);
-  check(p, 'no rim point on another drum');
+  check(p, 'no rim point on another friend');
   const away = await page.evaluate(([px, py, id]) => {
-    const w = PB.debug.world, c = w.drumById(id), v = PB.debug.view(), q = window.__qa.toL(px, py);
-    const dx = q.x - c.cx, dy = q.y - c.cy, n = Math.hypot(dx, dy) || 1;
-    for (let k = 40; k <= 90; k += 10) { const x = q.x + dx / n * k, y = q.y + dy / n * k; if (!w._drumAt(x, y) && !w.drums.some(z => z.state !== 'gone' && Math.hypot(x - z.cx, y - z.cy) <= w._coreR(z) + 4)) { const s = PB.debug.toScreen(x, y); return { x: s.x, y: s.y }; } }
-    void v; return null;
+    const w = PB.debug.world, c = w.drumById(id), q = window.__qa.toL(px, py);
+    const dx = q.x - c.hx, dy = q.y - c.hy, n = Math.hypot(dx, dy) || 1;
+    for (let k = 40; k <= 90; k += 10) { const x = q.x + dx / n * k, y = q.y + dy / n * k; if (!w._drumAt(x, y) && !w.drums.some(z => z.state !== 'gone' && Math.hypot(x - z.hx, y - z.hy) <= w._coreR(z) + 4)) { const s = PB.debug.toScreen(x, y); return { x: s.x, y: s.y }; } }
+    return null;
   }, [p.x, p.y, o.id]);
-  if (!away) return;   // nowhere empty next to it: the slide case is covered by swipe_from_sky
+  if (!away) return;
   n0 = await evLen(page);
   await swipe(cdp, page, p, away, { n: 6, ms: 150 });
   await page.waitForTimeout(300);
   evs = await evSince(page, n0);
   check(!evs.some(e => e.type === 'wrong' || e.type === 'right' || (e.type === 'ring' && e.judged)), 'a rim press that slid off was judged: ' + types(evs));
-  check(evs.some(e => e.type === 'ring' && e.brush && e.id === o.id), 'the rim press did not brush its drum: ' + types(evs));
+  check(evs.some(e => e.type === 'ring' && e.brush && e.id === o.id), 'the rim press did not tok its pot: ' + types(evs));
   check(await page.evaluate(() => PB.debug.world.misses) === 0, 'a rim slide counted as a miss');
 };
 T.tap_sky_soft = async ({ page, cdp, url }) => {
   await setupRound(page, url);
   for (const band of [false, true]) {
     const p = await page.evaluate(b => window.__qa.softPoint(b), band);
-    check(p, 'no empty ' + (band ? 'band' : 'sky') + ' point found');
+    check(p, 'no empty ' + (band ? 'band' : 'wall') + ' point found');
     const n0 = await evLen(page);
     await tap(cdp, page, p, 70);
     await page.waitForTimeout(300);
     const evs = await evSince(page, n0);
-    // the 2nd no-progress press may bring the hint (by design); nothing may ring or count as wrong
-    check(evs.length && evs[0].type === 'soft' && evs.every(e => ['soft', 'hint', 'assistArmed'].includes(e.type)), `tap on empty ${band ? 'band' : 'sky'} at ${p.x},${p.y}: ` + types(evs));
+    check(evs.length && evs[0].type === 'soft' && evs.every(e => ['soft', 'hint', 'assistArmed'].includes(e.type)), `tap on empty ${band ? 'band' : 'wall'} at ${p.x},${p.y}: ` + types(evs));
     check(evs[0].kind === (band ? 'stage' : 'sky'), 'soft kind: ' + evs[0].kind + ' (want ' + (band ? 'stage' : 'sky') + ')');
   }
   const s = await page.evaluate(() => ({ m: PB.debug.world.misses, st: PB.debug.world.state, ph: PB.debug.world.phase }));
@@ -419,13 +574,39 @@ T.two_misses_hint = async ({ page, cdp, url, d }) => {
   await tap(cdp, page, p); await page.waitForTimeout(500);   // a soft press is the 2nd "no progress"
   evs = await evSince(page, n0);
   const h = evs.find(e => e.type === 'hint');
-  check(h && h.id === i.a, 'no hint on the asked drum after a miss + a soft press: ' + types(evs));
+  const a = await page.evaluate(() => PB.debug.answer());
+  check(h && h.id === a.drum, 'no hint on the asked friend after a miss + a soft press: ' + types(evs));
   await shot(page, d, '4-hint');
-  const g = await page.evaluate(id => ({ glow: PB.debug.world.drumById(id).glow, hand: !!PB.debug.world.hintHand, m: PB.debug.world.misses }), i.a);
+  const g = await page.evaluate(id => ({ glow: PB.debug.world.drumById(id).glow, hand: !!PB.debug.world.hintHand, m: PB.debug.world.misses }), h.id);
   check(g.hand && g.m === 1, 'hint hand / misses: ' + JSON.stringify(g));
   const lines = await said(page, L0);
   check(lines.length >= 2, 'no wrong + hint lines spoken: ' + JSON.stringify(lines));
   check(!evs.some(e => e.type === 'assistArmed'), 'assist armed at age 5 after 2 no-progress presses');
+};
+T.hint_hidden_target = async ({ page, cdp, url, d }) => {
+  // the asked friend is HIDDEN when the hint comes: the ghost hand aims at its pot rim, the pot glows (potGlow); the friend
+  // then pops up and stays up while the hint is on
+  await setupRound(page, url, { age: 5, seed: 35 });
+  await botToNextRound(page);
+  await runUntil(page, w => { const a = w.answer && w.answer(); if (!a || !a.wait) return false; const c = w.drumById(a.drum); return c.pk === 'hidden' && c._hiddenT < 0.2; }, { slow: 0.15, timeout: 40000 });
+  const id = await page.evaluate(() => PB.debug.answer().drum);
+  const n0 = await evLen(page);
+  for (let k = 0; k < 2; k++) { const p = await page.evaluate(() => window.__qa.softPoint(true) || window.__qa.softPoint(null)); check(p, 'no soft point'); await tap(cdp, page, p, 50); await page.waitForTimeout(60); }
+  await page.waitForFunction(n => window.__ev.slice(n).some(e => e.type === 'hint'), n0, { timeout: 3000, polling: 'raf' }).catch(() => {});
+  // ≈ 0.2 s of world time for the glow to fade in and the hand to glide in (it starts 70 / 110 px off its spot)
+  const t0 = await page.evaluate(() => PB.debug.world.time);
+  await page.waitForFunction(t => PB.debug.world.time >= t + 0.2, t0, { timeout: 5000, polling: 'raf' });
+  const s = await page.evaluate(id => { const w = PB.debug.world, c = w.drumById(id), H = w.hintHand, sp = w._hintSpot(c); return { pk: c.pk, up: c.up, potGlow: c.potGlow, glow: c.glow, hand: H && { id: H.id, x: H.x, y: H.y, alpha: H.alpha }, spot: sp, pad: { x: c.padX, y: c.padY }, body: { x: c.cx, y: c.cy } }; }, id);
+  await shot(page, d, 'h-hint-hidden');
+  const evs = await evSince(page, n0);
+  check(evs.some(e => e.type === 'hint' && e.id === id), 'no hint while the asked friend hid: ' + types(evs));
+  check(s.up < 0.5, 'the asked friend was already up at the hint check (test timing): ' + JSON.stringify(s));
+  check(s.hand && s.hand.id === id && Math.hypot(s.spot.x - s.pad.x, s.spot.y - s.pad.y) < 2 && Math.hypot(s.hand.x - s.pad.x, s.hand.y - s.pad.y) < 140, 'the hint hand does not aim at the hidden friend\'s pot rim: ' + JSON.stringify(s));
+  check(s.potGlow > 0.2, 'the pot of the hidden asked friend does not glow: ' + JSON.stringify(s));
+  await page.evaluate(() => PB.debug.setSpeed(1));
+  await page.waitForTimeout(1500);
+  const s2 = await page.evaluate(id => { const c = PB.debug.world.drumById(id); return { pk: c.pk, up: c.up, hand: !!PB.debug.world.hintHand }; }, id);
+  check(s2.pk === 'up' || s2.pk === 'rise', 'the hinted friend did not come up / ducked while the hint was on: ' + JSON.stringify(s2));
 };
 T.assist_young = async ({ page, cdp, url }) => {
   await setupRound(page, url, { age: 4, seed: 7 });
@@ -443,206 +624,36 @@ T.assist_young = async ({ page, cdp, url }) => {
   const n1 = await evLen(page);
   await tap(cdp, page, p, 60); await page.waitForTimeout(400);
   evs = await evSince(page, n1);
-  check(evs.some(e => e.type === 'assist' && e.id === i.a) && evs.some(e => e.type === 'right' && e.id === i.a), 'the assisted press did not ring the asked drum: ' + types(evs));
+  check(evs.some(e => e.type === 'assist' && e.id === i.a) && evs.some(e => e.type === 'right' && e.id === i.a), 'the assisted press did not find the asked friend: ' + types(evs));
   check(await page.evaluate(() => PB.debug.world.misses) === 0, 'soft presses counted as misses');
   const n2 = await evLen(page);
   check(await finishRoundByTaps(cdp, page), 'assisted round did not finish');
   const rd = (await evSince(page, n2)).find(e => e.type === 'roundDone');
   check(rd && rd.stars <= 2, 'an assisted round gave ' + (rd && rd.stars) + ' stars (want ≤ 2)');
 };
-T.beat_count = async ({ page, cdp, url, d }) => {
-  // age 4 count = beat mode: ONE big drum + a number card; every real tap ≥ 0.2 s after the last counted one is a beat
+T.count_dots = async ({ page, cdp, url, d }) => {
+  // counting at age 4 = find mode with chocolate-chip cookies (dots); never beat mode / a big drum / a number card.
+  // right → right {count {n}} then the chips light one by one (count i = 1..n), then the leap
   await setupRound(page, url, { topic: 'count', age: 4, seed: 8 });
-  let doubled = false, fastChecked = 0, listenChecked = false;
-  for (let rr = 0; rr < 2; rr++) {   // the warm-up round (n = 1, 2), then a full one (3 steps, one n ≥ 3)
-  if (rr > 0) await waitAsk(page, 30000);
-  const st0 = await page.evaluate(() => { const w = PB.debug.world, live = w.drums.filter(c => c.state !== 'gone'); return { mode: w.stepInfo.mode, need: w.stepInfo.need, kind: live[0].thing.kind, n: live.length, steps: w.cur.steps.map(s => s.need), card: w.card ? { n: w.card.n, lit: w.card.lit } : null, round: w.round }; });
-  check(st0.mode === 'beat' && st0.kind === 'big' && st0.n === 1, 'not a beat round with one big drum: ' + JSON.stringify(st0));
-  check(st0.card && st0.card.n === st0.need && st0.card.lit === 0, 'number card at the ask: ' + JSON.stringify(st0));
-  const L0 = await page.evaluate(() => PB.debug.voiceLog.length), n0 = await evLen(page);
-  // a touch beside the big drum is soft (never a wrong, never a count)
-  if (rr === 0) {
-  const sp = await page.evaluate(() => window.__qa.softPoint(null));
-  check(sp, 'no soft point beside the big drum');
-  await tap(cdp, page, sp, 60); await page.waitForTimeout(250);
-  const evs = await evSince(page, n0);
-  check(evs.length && evs[0].type === 'soft' && !evs.some(e => e.type === 'count' || e.type === 'wrong'), 'tap beside the big drum: ' + types(evs));
+  for (let rr = 0; rr < 2; rr++) {
+    if (rr > 0) await botToNextRound(page);
+    const st = await page.evaluate(() => { const w = PB.debug.world, live = w.drums.filter(c => c.state !== 'gone'); return { mode: w.stepInfo.mode, need: w.stepInfo.need, kinds: [...new Set(live.map(c => c.thing.kind))], ns: live.map(c => c.thing.n), n: live.length, card: w.card, big: live.some(c => c.thing.kind === 'big'), steps: w.cur.steps.length }; });
+    check(st.mode === 'find' && st.kinds.length === 1 && st.kinds[0] === 'dots' && !st.card && !st.big, 'not a find round of dots cookies: ' + JSON.stringify(st));
+    check(new Set(st.ns).size === st.ns.length, 'two cookies with the same chip count: ' + JSON.stringify(st.ns));
+    const i = await info(page);
+    const want = await page.evaluate(id => PB.debug.world.drumById(id).thing.n, i.a);
+    const n0 = await evLen(page);
+    await tap(cdp, page, i.at);
+    await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'leap' && e.id === id), [n0, i.a], { timeout: 8000, polling: 'raf' }).catch(() => {});
+    if (rr === 1) await shot(page, d, '5-count');
+    const evs = await evSince(page, n0);
+    const r = evs.find(e => e.type === 'right'), counts = evs.filter(e => e.type === 'count' && e.id === i.a), li = evs.findIndex(e => e.type === 'leap');
+    check(r && r.id === i.a && r.count && r.count.n === want, 'right with count {n}: ' + JSON.stringify(r));
+    check(counts.length === want && counts.every((e, k) => e.i === k + 1 && e.n === want), `chips lit ${counts.map(e => e.i).join(',')} of ${want}: ` + types(evs));
+    check(li > evs.findIndex(e => e === counts[counts.length - 1]), 'the leap came before the last chip lit: ' + types(evs));
+    check(!evs.some(e => e.type === 'beatNudge' || (e.type === 'count' && e.beat)), 'beat-mode events: ' + types(evs));
+    console.log(`      count_dots ${d.name} round ${rr}: chips ${JSON.stringify(st.ns)}, asked ${want}`);
   }
-  let evs;
-  for (let si = 0; si < st0.steps.length; si++) {
-    if (si > 0) {
-      if (rr === 0 && si === 1) {   // a beat inside CONFIG.beatListen after the ask booms (ring brush beat) but does not count
-        await waitAsk(page, 20000, { listen: false });
-        const e0 = await evLen(page);
-        const q = await page.evaluate(() => { const w = PB.debug.world; return { at: PB.debug.drumScreen(PB.debug.answer().drum), since: w.time - w._beat.askT, listen: PB.CONFIG.beatListen }; });
-        check(q.since < q.listen - 0.15, `could not tap inside beatListen (${q.since.toFixed(2)} s after the ask, window ${q.listen})`);
-        await tap(cdp, page, q.at, 50); await page.waitForTimeout(60);
-        const el = await evSince(page, e0), r = el.filter(e => e.type === 'ring' && e.beat);
-        const lt = await page.evaluate(() => ({ lit: PB.debug.world.card.lit, i: PB.debug.world._beat.i }));
-        check(r.length === 1 && r[0].brush && !r[0].judged && !el.some(e => e.type === 'count' || e.type === 'right' || e.type === 'wrong') && lt.lit === 0 && lt.i === 0, 'a beat inside beatListen counted / did not boom: ' + types(el) + ' ' + JSON.stringify(lt));
-        await page.waitForFunction(() => { const w = PB.debug.world; return w.time - w._beat.askT >= PB.CONFIG.beatListen + 0.02 && w.time - w._beat.lastT >= PB.CONFIG.beatGap; }, null, { timeout: 5000, polling: 'raf' });
-        listenChecked = true;
-      } else await waitAsk(page);
-    }
-    const s = await page.evaluate(() => { const w = PB.debug.world; return { need: w.stepInfo.need, mode: w.stepInfo.mode, step: w.step, lit: w.card ? w.card.lit : null, cn: w.card ? w.card.n : null }; });
-    check(s.mode === 'beat' && s.lit === 0 && s.cn === s.need, `step ${si} at its ask: ` + JSON.stringify(s));
-    const e1 = await evLen(page);
-    for (let k = 1; k <= s.need; k++) {
-      const at = await page.evaluate(() => PB.debug.drumScreen(PB.debug.answer().drum));
-      check(at, `no big drum to beat (step ${si}, beat ${k})`);
-      const jx = ((k * 37) % 21 - 10) / 100 * at.r, jy = ((k * 53) % 21 - 10) / 100 * at.r;   // real fingers wander a little
-      if (k === 1 && s.need >= 2 && !doubled) {   // a too-fast double tap (2nd touch < 0.2 s later): it booms, it does not count
-        doubled = true;
-        // both touches go out back to back (CDP keeps the order); a slow headless frame can still put them ≥ 0.2 s apart
-        // in world time — then the 2nd one rightly counts, and the double is retried on a later step
-        const P = tp(at.x + jx, at.y + jy), Q = tp(at.x, at.y);
-        await Promise.all([touchStart(cdp, [P]), touchEnd(cdp), touchStart(cdp, [Q]), touchEnd(cdp)]);
-        await page.waitForTimeout(60);
-        const ed = await evSince(page, e1);
-        const rings = ed.filter(e => e.type === 'ring' && e.beat), counts = ed.filter(e => e.type === 'count' && e.beat);
-        check(rings.length === 2, 'a double tap on the big drum gave ' + rings.length + ' beat rings: ' + types(ed));
-        const dt = rings[1]._t - rings[0]._t;
-        if (dt >= 0.2 - 1e-6) {
-          check(counts.length === 2 && rings[1].judged, `two beats ${dt.toFixed(3)} s apart (≥ 0.2) did not both count: ` + types(ed));
-          console.log(`      beat_count ${d.name}: double tap was ${dt.toFixed(3)} s apart in world time (slow frame) — retrying later`);
-          doubled = false; k++;
-        } else { check(rings[1].brush && !rings[1].judged && counts.length === 1, 'a beat < 0.2 s after the last one counted / did not boom: ' + types(ed) + ' dt ' + dt.toFixed(3)); fastChecked++; }
-      } else await tap(cdp, page, { x: at.x + jx, y: at.y + jy }, 60);
-      await page.waitForTimeout(330);
-      const es = await evSince(page, e1);
-      const counts = es.filter(e => e.type === 'count' && e.beat), rights = es.filter(e => e.type === 'right');
-      const lit = await page.evaluate(() => PB.debug.world.card ? PB.debug.world.card.lit : null);
-      check(counts.length === k && counts.every((e, j) => e.i === j + 1 && e.n === s.need), `step ${si}: after ${k} beats, counts ${counts.map(e => e.i).join(',')}: ` + types(es));
-      check(lit === k, `card.lit ${lit} after ${k} beats (need ${s.need})`);
-      if (k < s.need) check(rights.length === 0, `right after only ${k} of ${s.need} beats: ` + types(es));
-      else {
-        check(rights.length === 1 && rights[0].beat && rights[0].count && rights[0].count.n === s.need, `no single beat right at the ${s.need}th beat: ` + types(es));
-        const ci = es.findIndex(e => e.type === 'count' && e.i === s.need), ri = es.findIndex(e => e.type === 'right');
-        check(ci >= 0 && ri > ci, 'right must follow the last count: ' + types(es));
-        check(es.some(e => e.type === 'stepDone'), 'no stepDone after the count: ' + types(es));
-      }
-    }
-    if (si === 0 && rr === 1) await shot(page, d, '5-beat');
-    // extra beats after the count is complete only boom (the drum is done in the gap)
-    const e2 = await evLen(page);
-    const at2 = await page.evaluate(() => { const w = PB.debug.world, c = w.drums.find(q => q.state === 'stand'); return c ? PB.debug.drumScreen(c.id) : null; });
-    if (at2 && si < st0.steps.length - 1) {
-      await tap(cdp, page, at2, 50); await page.waitForTimeout(150);
-      const ex = await evSince(page, e2);
-      check(!ex.some(e => e.type === 'count' || e.type === 'right' || e.type === 'wrong'), 'a beat in the gap after a complete count was judged: ' + types(ex));
-    }
-  }
-  await page.waitForFunction(() => PB.debug.world.state === 'roundDone', null, { timeout: 8000 });
-  evs = await evSince(page, n0);
-  check(!evs.some(e => e.type === 'wrong'), 'a wrong event in beat mode: ' + types(evs));
-  check(await page.evaluate(() => PB.debug.world.misses) === 0, 'misses in beat mode');
-  const rd = evs.find(e => e.type === 'roundDone');
-  check(rd && rd.stars === 3, 'beat round stars: ' + JSON.stringify(rd));
-  await page.waitForTimeout(400);
-  const log = await page.evaluate(n => PB.debug.voiceLog.slice(n).map(x => x.text), L0);
-  // playtest R2: a count word is skipped on purpose while the beat prompt's number ("Two times!") is still playing — this test
-  // drums right after the ask, so "One!" may be silent; the card dot + boom carry it and the right line says the number
-  if (!log.includes('One!')) console.log('      beat_count: "One!" skipped while the prompt number was playing (by design)');
-  const maxNeed = Math.max(...st0.steps), word = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][maxNeed];
-  if (maxNeed >= 3 && !log.includes('Two!')) console.log('      beat_count: "Two!" skipped while the prompt number was playing (by design)');
-  check(log.some(t => t.startsWith(word + '!') && t.length > word.length + 2), `no beat right line starting "${word}!" in the voice log: ` + JSON.stringify(log));
-  check(!log.some(t => RAW.test(t)), 'raw key in the beat lines: ' + JSON.stringify(log));
-  console.log(`      beat_count ${d.name} round ${st0.round}: steps ${st0.steps.join('/')}, lines ${JSON.stringify(log.slice(0, 12))}`);
-  // the song of a beat round: the big drum three times, then the cymbal
-  await page.waitForFunction(n => window.__ev.slice(n).some(e => e.type === 'songDone'), n0, { timeout: 15000 }).catch(() => {});
-  const se = (await evSince(page, n0)).filter(e => ['songNote', 'cymbal', 'songDone'].includes(e.type));
-  check(se.filter(e => e.type === 'songNote').length === 3 && se.some(e => e.type === 'cymbal'), 'beat song: ' + types(se));
-  }
-  check(fastChecked >= 1, 'the too-fast double tap was never checked (every try landed ≥ 0.2 s apart)');
-  check(listenChecked, 'the beatListen window was never checked');
-};
-T.rotate_beat = async ({ page, cdp, url, d }) => {
-  // beat mode across a rotation: the partial count survives, the big drum + card stay on screen (card above ↔ beside)
-  await setupRound(page, url, { topic: 'count', age: 4, seed: 9 });
-  await page.waitForFunction(() => PB.debug.world.stepInfo && PB.debug.world.stepInfo.need >= 2 && PB.debug.world.interactive, null, { timeout: 100 }).catch(() => {});
-  let need = await page.evaluate(() => PB.debug.world.stepInfo.need);
-  if (need < 2) {   // step 0 of the warm-up is n = 1: beat it, wait for the n = 2 step
-    const at = await page.evaluate(() => PB.debug.drumScreen(PB.debug.answer().drum));
-    await tap(cdp, page, at); await waitAsk(page);
-    need = await page.evaluate(() => PB.debug.world.stepInfo.need);
-  }
-  check(need >= 2, 'no beat step with n ≥ 2');
-  const n0 = await evLen(page);
-  let at = await page.evaluate(() => PB.debug.drumScreen(PB.debug.answer().drum));
-  await tap(cdp, page, at); await page.waitForTimeout(300);
-  const inView = () => page.evaluate(() => {
-    const w = PB.debug.world, c = w.drums.find(q => q.state === 'stand'), b = PB.debug.cardScreen(), bad = window.__qa.outside();
-    if (b && (b.x < -1 || b.y < -1 || b.x + b.w > innerWidth + 1 || b.y + b.h > innerHeight + 1)) bad.push('card ' + JSON.stringify(b));
-    if (b && c) { const p = PB.debug.drumScreen(c.id), r = 0.42 * c.size * PB.debug.view().s;   // the card never covers the drum body
-      if (p.x + r > b.x + 4 && p.x - r < b.x + b.w - 4 && p.y + r > b.y + 4 && p.y - r < b.y + b.h - 4) bad.push('card overlaps the big drum'); }
-    return { bad, lit: w.card && w.card.lit, mode: w.card && w.card.mode, lmode: w.layout.beat && w.layout.beat.mode };
-  });
-  const s0 = await inView();
-  check(s0.bad.length === 0 && s0.lit === 1, 'before rotating: ' + JSON.stringify(s0));
-  await page.setViewportSize({ width: d.viewport.height, height: d.viewport.width });
-  await page.waitForTimeout(600);
-  const s1 = await inView();
-  await shot(page, d, 'c-beat-rotated');
-  check(s1.bad.length === 0, 'after rotating: ' + s1.bad.join('; '));
-  check(s1.lit === 1, 'the partial count was lost on rotation: ' + JSON.stringify(s1));
-  for (let k = 2; k <= need; k++) { at = await page.evaluate(() => PB.debug.drumScreen(PB.debug.answer().drum)); await tap(cdp, page, at); await page.waitForTimeout(320); }
-  const evs = await evSince(page, n0);
-  check(evs.filter(e => e.type === 'count' && e.beat).length === need && evs.some(e => e.type === 'right' && e.beat), `beats after rotation (need ${need}): ` + types(evs));
-  await page.setViewportSize(d.viewport);
-  await page.waitForTimeout(500);
-  const s2 = await inView();
-  check(s2.bad.length === 0, 'after rotating back: ' + s2.bad.join('; '));
-  console.log(`      rotate_beat ${d.name}: card ${s0.mode} → ${s1.mode} → ${s2.mode}`);
-};
-T.beat_nudge = async ({ page, cdp, url, d }) => {
-  // a partial count and no finger: Pudi nudges after 4 s ("One! One more!"), not the generic idle line
-  await setupRound(page, url, { topic: 'count', age: 4, seed: 9 });
-  let need = await page.evaluate(() => PB.debug.world.stepInfo.need);
-  if (need < 2) { const at = await page.evaluate(() => PB.debug.drumScreen(PB.debug.answer().drum)); await tap(cdp, page, at); await waitAsk(page); need = await page.evaluate(() => PB.debug.world.stepInfo.need); }
-  check(need >= 2, 'no beat step with n ≥ 2');
-  const at = await page.evaluate(() => PB.debug.drumScreen(PB.debug.answer().drum));
-  await tap(cdp, page, at);
-  const v0 = await page.evaluate(() => PB.debug.voiceLog.length), n0 = await evLen(page);
-  await page.waitForFunction(n => window.__ev.slice(n).some(e => e.type === 'beatNudge'), n0, { timeout: 9000 });
-  await page.waitForTimeout(200);
-  const evs = await evSince(page, n0), nd = evs.find(e => e.type === 'beatNudge');
-  const log = await page.evaluate(n => PB.debug.voiceLog.slice(n).map(x => x.text), v0);
-  const dt = nd._t - (await page.evaluate(n => { const c = window.__ev.slice(0, n).reverse().find(e => e.type === 'count'); return c ? c._t : 0; }, n0));
-  check(nd.i === 1 && nd.n === need, 'beatNudge payload: ' + JSON.stringify(nd));
-  const bn = await page.evaluate(() => PB.CONFIG.beatNudge);
-  check(dt > bn - 0.2 && dt < bn + 0.4, `beatNudge ${dt.toFixed(2)} s after the beat (want ${bn})`);
-  check(!evs.some(e => e.type === 'idle'), 'a generic idle nudge during a partial count: ' + types(evs));
-  check(log.length >= 1 && /one/i.test(log[log.length - 1]) && !RAW.test(log[log.length - 1]), 'beat nudge line: ' + JSON.stringify(log));
-  check(await page.evaluate(() => PB.debug.world.card.lit) === 1, 'the nudge reset the card');
-};
-T.animal_prompt = async ({ page, cdp, url, d }) => {
-  // "Who says arf arf? Tap the seal!" — find a seal ask (seeded), check the bubble / voice log, then tap it
-  let found = null, tried = [];
-  for (let seed = 30; seed < 60 && !found; seed++) {
-    await setupRound(page, url, { topic: 'animals', age: 4, seed });
-    for (let k = 0; k < 5; k++) {
-      const a = await page.evaluate(() => { const w = PB.debug.world, an = PB.debug.answer(); const c = an && an.drum != null ? w.drumById(an.drum) : null; return c ? { id: c.id, animal: c.thing.animal, bubble: document.getElementById('bubbleText').textContent, at: PB.debug.drumScreen(c.id) } : null; });
-      if (!a) break;
-      tried.push(a.animal);
-      if (a.animal === 'seal') { found = a; break; }
-      await tap(cdp, page, a.at); await page.waitForTimeout(300);
-      if (await page.evaluate(() => PB.debug.world.state !== 'round')) break;
-      try { await waitAsk(page, 8000); } catch (e) { break; }
-    }
-  }
-  check(found, 'no seal asked in 30 seeds: ' + tried.join(','));
-  const L0 = await page.evaluate(() => PB.debug.voiceLog.length - 6);
-  const log0 = await page.evaluate(n => PB.debug.voiceLog.slice(Math.max(0, n)).map(x => x.text), L0);
-  check(/arf/i.test(found.bubble) && /seal/i.test(found.bubble), 'the seal prompt does not name arf + seal: ' + found.bubble);
-  check(log0.includes(found.bubble), 'the seal prompt is not in the voice log: ' + JSON.stringify({ bubble: found.bubble, log0 }));
-  console.log(`      animal_prompt ${d.name}: "${found.bubble}" (Who says arf: ${/Who says arf/.test(found.bubble)})`);
-  const v1 = await page.evaluate(() => PB.debug.voiceLog.length), n0 = await evLen(page);
-  await tap(cdp, page, found.at);
-  await page.waitForTimeout(500);
-  const evs = await evSince(page, n0);
-  const log = await page.evaluate(n => PB.debug.voiceLog.slice(n).map(x => x.text), v1);
-  check(evs.some(e => e.type === 'right' && e.id === found.id), 'tap on the seal: ' + types(evs));
-  check(log.some(t => /arf/i.test(t) && /seal/i.test(t)), 'no "Arf arf! The seal!" right line: ' + JSON.stringify(log));
 };
 T.song_swipe = async ({ page, cdp, url, d }) => {
   await setupRound(page, url, { seed: 9 });
@@ -650,38 +661,44 @@ T.song_swipe = async ({ page, cdp, url, d }) => {
   await page.waitForFunction(() => { const a = PB.debug.answer(); return a && a.song; }, null, { timeout: 8000 });
   await page.waitForTimeout(500);
   const B = await page.evaluate(() => { const w = PB.debug.world, y = w._drumMidY(); const b = w.layout.band; return { a: PB.debug.toScreen(b.x + 6, y), b: PB.debug.toScreen(b.x + b.w - 6, y), n: w.drums.filter(c => c.state === 'stand').length }; });
+  // a party swipe starts on the wall beside the pots and crosses them
   const n0 = await evLen(page);
   await swipe(cdp, page, B.a, B.b, { n: 20, ms: 500 });
   await page.waitForTimeout(400 + 160 * B.n + 900);
   await shot(page, d, '6-song');
   const evs = await evSince(page, n0);
   const notes = evs.filter(e => e.type === 'songNote'), done = evs.find(e => e.type === 'songDone');
-  check(notes.length === B.n, `songNotes ${notes.length} for ${B.n} drums: ` + types(evs));
+  check(notes.length === B.n, `songNotes ${notes.length} for ${B.n} friends: ` + types(evs));
   check(notes.every((e, k) => e.i === k), 'cascade order: ' + notes.map(e => e.i).join(','));
   check(done && done.auto === false, 'songDone after a real swipe: ' + JSON.stringify(done));
-  check(!evs.some(e => e.type === 'wrong'), 'wrong during song');
+  check(!evs.some(e => e.type === 'wrong'), 'wrong during the party');
   await checkCymbal(page, evs);
 };
 async function checkCymbal(page, evs) {
   const cd = await page.evaluate(() => PB.CONFIG.cymbalDelay);
   const notes = evs.filter(e => e.type === 'songNote'), cy = evs.filter(e => e.type === 'cymbal'), done = evs.find(e => e.type === 'songDone');
-  check(cy.length === 1, 'cymbal events in the song: ' + cy.length + ' — ' + types(evs));
+  check(cy.length === 1, 'bell (cymbal) events in the party: ' + cy.length + ' — ' + types(evs));
   const last = notes[notes.length - 1];
-  check(last && cy[0]._t > last._t && (!done || done._t > cy[0]._t), 'cymbal not between the last song note and songDone: ' + types(evs));
+  check(last && cy[0]._t > last._t && (!done || done._t > cy[0]._t), 'the bell is not between the last party pop and songDone: ' + types(evs));
   check(Math.abs(cy[0]._t - last._t - cd) < 0.05, `cymbal ${(cy[0]._t - last._t).toFixed(3)} s after the last note (want CONFIG.cymbalDelay ${cd})`);
 }
 T.song_tap = async ({ page, cdp, url, d }) => {
-  // a plain tap on any drum in song time starts the wave (the drum touched just booms; never judged)
+  // the peekaboo party: a plain tap on ANY pot (its friend hidden after its leap) starts the wave — every friend pops up
+  // left → right with a hop, then the service bell; never judged
   await setupRound(page, url, { seed: 21 });
   check(await finishRoundByTaps(cdp, page), 'round not finished');
   await page.waitForFunction(() => { const a = PB.debug.answer(); return a && a.song; }, null, { timeout: 8000 });
   await page.waitForTimeout(300);
-  const t = await page.evaluate(() => { const c = window.__qa.hang()[0]; return { id: c.id, at: PB.debug.drumScreen(c.id), n: window.__qa.hang().length }; });
+  const t = await page.evaluate(() => { const c = window.__qa.hang()[0]; return { id: c.id, pk: c.pk, at: PB.debug.drumScreen(c.id), n: window.__qa.hang().length }; });
   const n0 = await evLen(page);
   await tap(cdp, page, t.at, 70);
-  await page.waitForTimeout(400 + 180 * t.n + 1100);
+  await page.waitForTimeout(400 + 180 * t.n + 300);
+  await shot(page, d, '6-party');
+  await page.waitForTimeout(800);
   const evs = await evSince(page, n0);
   const notes = evs.filter(e => e.type === 'songNote'), done = evs.find(e => e.type === 'songDone');
+  const pops = evs.filter(e => e.type === 'peekUp' && e.quick);
+  check(pops.length >= t.n - 1, `party: only ${pops.length} quick pop-ups for ${t.n} friends: ` + types(evs));
   check(notes.length === t.n && notes.every((e, k) => e.i === k), `tap in song time: songNotes ${notes.map(e => e.i).join(',')} of ${t.n}: ` + types(evs));
   const xs = notes.map(e => e.x);
   check(xs.every((x, k) => k === 0 || x >= xs[k - 1] - 1), 'the wave is not left → right: ' + xs.map(Math.round).join(','));
@@ -690,27 +707,28 @@ T.song_tap = async ({ page, cdp, url, d }) => {
   await checkCymbal(page, evs);
 };
 T.cymbal_tap = async ({ page, cdp, url, d }) => {
-  // the cymbal beside Pudi: a tap is a soft crash (cymbalTap), never soft / progress / a miss
+  // the service bell beside Pudi: a tap is a soft ding (cymbalTap), never soft / progress / a miss; also during a
+  // rhythm round with a friend hidden
   await setupRound(page, url, { seed: 22, age: 5 });
   const c = await page.evaluate(() => { const k = PB.debug.cymbalScreen(), p = window.__qa.toL(k.x, k.y), el = document.elementFromPoint(k.x, k.y); return { k, onDrum: !!PB.debug.world._drumAt(p.x, p.y), el: el && el.id, pudi: (() => { const b = PB.debug.world.layout.pudiBox; return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; })() }; });
-  check(c.k && c.k.x > 0 && c.k.y > 0 && c.k.x < d.viewport.width && c.k.y < d.viewport.height, 'cymbal off screen: ' + JSON.stringify(c.k));
-  check(!c.onDrum && c.el === 'game' && !c.pudi, 'the cymbal centre is covered: ' + JSON.stringify(c));
+  check(c.k && c.k.x > 0 && c.k.y > 0 && c.k.x < d.viewport.width && c.k.y < d.viewport.height, 'bell off screen: ' + JSON.stringify(c.k));
+  check(!c.onDrum && c.el === 'game' && !c.pudi, 'the bell centre is covered: ' + JSON.stringify(c));
   const n0 = await evLen(page), ans = await page.evaluate(() => PB.debug.answer().drum);
   for (let k = 0; k < 3; k++) { await tap(cdp, page, { x: c.k.x, y: c.k.y }, 60); await page.waitForTimeout(250); }
   const evs = await evSince(page, n0);
   const ring = await page.evaluate(() => ({ ring: PB.debug.world.cymbal.ring, tilt: PB.debug.world.cymbal.tilt }));
   check(evs.filter(e => e.type === 'cymbalTap').length === 3, 'cymbalTap events: ' + types(evs));
-  check(!evs.some(e => ['soft', 'ring', 'wrong', 'hint', 'assistArmed'].includes(e.type)), 'a cymbal tap counted as soft / no-progress / a strike: ' + types(evs));
-  check(ring.ring > 0, 'the cymbal does not ring after a tap: ' + JSON.stringify(ring));
-  check(await page.evaluate(() => PB.debug.world.misses) === 0, 'cymbal taps counted as misses');
+  check(!evs.some(e => ['soft', 'ring', 'wrong', 'hint', 'assistArmed'].includes(e.type)), 'a bell tap counted as soft / no-progress / a judged tap: ' + types(evs));
+  check(ring.ring > 0, 'the bell does not ring after a tap: ' + JSON.stringify(ring));
+  check(await page.evaluate(() => PB.debug.world.misses) === 0, 'bell taps counted as misses');
   const i = await info(page);
-  check(i.a === ans, 'the asked drum changed after cymbal taps');
+  check(i.a === ans, 'the asked friend changed after bell taps');
   const n1 = await evLen(page);
   await tap(cdp, page, i.at); await page.waitForTimeout(300);
-  check((await evSince(page, n1)).some(e => e.type === 'right' && e.id === i.a), 'asked drum after cymbal taps');
+  check((await evSince(page, n1)).some(e => e.type === 'right' && e.id === i.a), 'asked friend after bell taps');
 };
 T.song_band_press = async ({ page, cdp, url, d }) => {
-  // a press on the empty drum band in song time plays the song (the left → right wave)
+  // a press on the empty pot band in party time starts the party (the left → right wave)
   await setupRound(page, url, { seed: 20 });
   check(await finishRoundByTaps(cdp, page), 'round not finished');
   await page.waitForFunction(() => { const a = PB.debug.answer(); return a && a.song; }, null, { timeout: 8000 });
@@ -730,8 +748,8 @@ T.song_band_press = async ({ page, cdp, url, d }) => {
 };
 T.song_auto = async ({ page, cdp, url }) => {
   await setupRound(page, url, { seed: 10 });
+  const n0 = await evLen(page);   // before the last tap: songAsk comes 0.5 s after roundDone (a slow poll can miss it)
   check(await finishRoundByTaps(cdp, page), 'round not finished');
-  const n0 = await evLen(page);
   await page.waitForFunction(n => window.__ev.slice(n).some(e => e.type === 'songDone'), n0, { timeout: 20000 });
   const evs = await evSince(page, n0);
   const ask = evs.find(e => e.type === 'songAsk'), note = evs.find(e => e.type === 'songNote'), done = evs.find(e => e.type === 'songDone');
@@ -750,7 +768,7 @@ T.pudi_repeat = async ({ page, cdp, url }) => {
   const k = await page.evaluate(() => PB.debug.pudiScreen());
   // tap Pudi's body (the tap box centre); a drum under the finger would win, so make sure there is none
   const onDrum = await page.evaluate(([x, y]) => { const p = window.__qa.toL(x, y); return !!PB.debug.world._drumAt(p.x, p.y); }, [k.x, k.y]);
-  check(!onDrum, 'Pudi\'s centre is under a drum');
+  check(!onDrum, 'Pudi\'s centre is under a pot');
   await tap(cdp, page, { x: k.x, y: k.y }, 90);
   await page.waitForTimeout(300);
   const evs = await evSince(page, n0);
@@ -852,7 +870,7 @@ T.rotate_mid_round = async ({ page, cdp, url, d }) => {
   await page.setViewportSize(rot);
   await page.waitForTimeout(500);
   const g1 = await page.evaluate(() => ({ g: !!PB.debug.world._g, W: PB.debug.view().W, H: PB.debug.view().H }));
-  // keep moving the same finger straight across every drum of the new layout: nothing may ring
+  // keep moving the same finger straight across every pot of the new layout: nothing may ring / peek
   const pts = await page.evaluate(() => window.__qa.hang().map(c => PB.debug.drumScreen(c.id)));
   for (const c of pts) { await touchMove(cdp, [tp(c.x, c.y)]); await page.waitForTimeout(40); }
   await touchEnd(cdp);
@@ -861,7 +879,7 @@ T.rotate_mid_round = async ({ page, cdp, url, d }) => {
   const evs = await evSince(page, n0);
   const out = await page.evaluate(() => window.__qa.outside());
   check(!g1.g, 'gesture not cancelled by the rotation: ' + JSON.stringify(g1));
-  check(!evs.some(e => e.type === 'ring' || e.type === 'right' || e.type === 'wrong'), 'the cancelled gesture still rang: ' + types(evs));
+  check(!evs.some(e => e.type === 'ring' || e.type === 'right' || e.type === 'wrong' || e.type === 'peekTap'), 'the cancelled gesture still touched a pot: ' + types(evs));
   check(out.length === 0, 'outside the screen after rotation: ' + out.join('; '));
   // fingers work in the new orientation
   await waitAsk(page);
@@ -870,29 +888,38 @@ T.rotate_mid_round = async ({ page, cdp, url, d }) => {
   await tap(cdp, page, j.at);
   await page.waitForTimeout(400);
   const ev2 = await evSince(page, n1);
-  // and back: the drums stay inside the original screen too
+  // and back: the pots stay inside the original screen too
   await page.setViewportSize(d.viewport);
   await page.waitForTimeout(500);
   const out2 = await page.evaluate(() => window.__qa.outside());
   check(ev2.some(e => e.type === 'right' && e.id === j.a), 'tap after rotation: ' + types(ev2));
   check(out2.length === 0, 'outside the screen after rotating back: ' + out2.join('; '));
 };
-T.rotate_bouncing = async ({ page, cdp, url, d }) => {
-  // a hard swipe sets every drum hopping, then rotate twice: the bodies + cushions must stay on screen every settled frame
+T.rotate_leap = async ({ page, cdp, url, d }) => {
+  // a found friend leaps + somersaults, and the screen rotates mid-leap (and back): every body + pot stays on screen in every
+  // settled frame, the leap still lands
   await setupRound(page, url, { seed: 15, age: 6 });
-  const B = await page.evaluate(() => { const w = PB.debug.world, y = w._drumMidY(); const b = w.layout.band; return { a: PB.debug.toScreen(b.x - 30, y), b: PB.debug.toScreen(b.x + b.w + 30, y) }; });
-  await swipe(cdp, page, { x: Math.max(3, B.a.x), y: B.a.y }, { x: Math.min(d.viewport.width - 3, B.b.x), y: B.b.y }, { n: 6, ms: 90 });
-  await page.evaluate(() => { window.__out = []; const f = () => { const v = PB.debug.view(), fresh = (v.W > v.H) === (innerWidth > innerHeight) && Math.abs(v.cssW - Math.min(innerWidth, innerHeight * v.W / v.H)) < 2;
-    if (fresh) window.__fresh = (window.__fresh || 0) + 1;
+  const i = await info(page);
+  await page.evaluate(() => { window.__out = []; window.__fresh = 0; const f = () => { const v = PB.debug.view(), fresh = (v.W > v.H) === (innerWidth > innerHeight) && Math.abs(v.cssW - Math.min(innerWidth, innerHeight * v.W / v.H)) < 2;
+    if (fresh) window.__fresh++;
     const o = fresh ? window.__qa.outside() : []; if (o.length) window.__out.push(o.join('; ')); window.__raf = requestAnimationFrame(f); }; f(); });
+  const n0 = await evLen(page);
+  await tap(cdp, page, i.at);
+  await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'leap' && e.id === id), [n0, i.a], { timeout: 4000, polling: 'raf' });
+  await page.evaluate(() => PB.debug.setSpeed(0.3));   // keep it in the air through the resize
   await page.setViewportSize({ width: d.viewport.height, height: d.viewport.width });
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(700);
+  await shot(page, d, 'c-leap-rotated');
   await page.setViewportSize(d.viewport);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(700);
+  await page.evaluate(() => PB.debug.setSpeed(1));
+  await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'land' && e.id === id), [n0, i.a], { timeout: 6000, polling: 'raf' }).catch(() => {});
   const o = await page.evaluate(() => { cancelAnimationFrame(window.__raf); return window.__out.slice(0, 3); });
   const fresh = await page.evaluate(() => window.__fresh || 0);
+  const evs = await evSince(page, n0);
   check(fresh >= 10, 'too few settled frames checked: ' + fresh);
-  check(o.length === 0, 'a hopping drum left the screen around a rotation: ' + o.join(' | '));
+  check(o.length === 0, 'a leaping friend / pot left the screen around a rotation: ' + o.join(' | '));
+  check(evs.some(e => e.type === 'land' && e.id === i.a), 'the leap never landed after the rotation: ' + types(evs));
 };
 T.second_finger_ignored = async ({ page, cdp, url }) => {
   await setupRound(page, url, { seed: 16 });
@@ -908,75 +935,16 @@ T.second_finger_ignored = async ({ page, cdp, url }) => {
   await touchEnd(cdp);
   await page.waitForTimeout(300);
   const evs = await evSince(page, n0);
-  check(!evs.some(e => e.type === 'ring'), 'a second finger rang a drum: ' + types(evs));
+  check(!evs.some(e => e.type === 'ring' || e.type === 'peekTap'), 'a second finger touched a pot: ' + types(evs));
 };
-T.surprise_lamb = async (ctx) => surpriseTest(ctx, 'lamb', 0);
-T.surprise_bird = async (ctx) => surpriseTest(ctx, 'bird', 1);
-T.surprise_fireflies = async (ctx) => surpriseTest(ctx, 'fireflies', 3);
-async function surpriseTest({ page, cdp, url, d }, kind, level) {
-  // chapter `level`, the surprise forced into round 1 of type `kind`
-  const off = kind === 'lamb' ? (2 - level % 2) % 2 : (3 - level % 2) % 2;   // (level + off) % 2 → 0 lamb, 1 bird
-  await setupRound(page, url, { topic: 'colors', age: 4, seed: 17 + level, level, prep: `w._surpriseRound = 1; w._surpriseOff = ${off};` });
-  await botToNextRound(page);
-  const sp = await page.evaluate(() => PB.debug.world.surprise);
-  check(sp === kind, 'surprise of round 1: ' + sp);
-  const fn = { lamb: 'lambScreen', bird: 'birdScreen', fireflies: 'fireflyScreen' }[kind];
-  // let it arrive (spawn 3–8 s after the first ask) — speed 3 while waiting, then 1
-  await page.evaluate(() => PB.debug.setSpeed(3));
-  await page.waitForFunction(f => !!PB.debug[f](), fn, { timeout: 20000, polling: 'raf' });
-  await page.evaluate(() => PB.debug.setSpeed(1));
-  await page.waitForTimeout(kind === 'fireflies' ? 400 : 200);
-  // never blocks a drum: every drum centre still strikes the drum, and the surprise circle is clear of drum centres
-  const chk = await page.evaluate(f => {
-    const w = PB.debug.world, s = PB.debug[f](), v = PB.debug.view(), bad = [];
-    for (const c of w.drums.filter(c => c.state === 'stand')) {
-      if (w._drumAt(c.cx, c.cy) !== c) bad.push('drum ' + c.id + ' not hit at its centre');
-      const sc = PB.debug.toScreen(c.cx, c.cy);
-      if (Math.hypot(sc.x - s.x, sc.y - s.y) < s.r) bad.push('drum ' + c.id + ' centre inside the ' + f + ' circle');
-    }
-    const el = document.elementFromPoint(s.x, s.y);
-    if (!el || el.id !== 'game') bad.push('surprise under DOM ' + (el && (el.id || el.className)));
-    if (s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight) bad.push('surprise off screen');
-    void v;
-    return { s, bad };
-  }, fn);
-  check(chk.bad.length === 0, kind + ': ' + chk.bad.join('; '));
-  const env = await page.evaluate(() => PB.debug.weather.ambient.env);
-  if (kind === 'fireflies') check(env === 'rainbow', 'snowflakes outside the rainbow chapter: env ' + env);
-  // the surprise lines are optional (spoken only when no prompt is protected) — check the line tables say seal / puffin / snowflake
-  const want = { lamb: [/seal/i, /hải cẩu/i], bird: [/puffin/i, /chim/i], fireflies: [/snowflake/i, /tuyết/i] }[kind];
-  const tab = await page.evaluate(k => ['en', 'vi'].map(l => [].concat(PB.I18N.raw(l, 'surprise.' + k) || [])), kind);
-  check(tab[0].length && tab[0].every(t => want[0].test(t)) && tab[1].length && tab[1].every(t => want[1].test(t)), `${kind}: surprise.${kind} lines do not name the arctic friend: ` + JSON.stringify(tab));
-  const sl = await page.evaluate(() => PB.debug.voiceLog.slice(-8).map(x => x.text));
-  check(!sl.some(t => BANNED.test(t)), `${kind}: cloud-drums leftovers spoken: ` + JSON.stringify(sl));
-  await shot(page, d, '9-' + kind);
-  const tapEv = { lamb: 'lambTap', bird: 'birdTap', fireflies: 'fireflyTap' }[kind];
-  const s2 = await page.evaluate(f => PB.debug[f](), fn);   // fresh position (it moves)
-  check(s2, kind + ' no longer tappable');
-  const n0 = await evLen(page);
-  await tap(cdp, page, s2, 60);
-  await page.waitForTimeout(300);
-  let evs = await evSince(page, n0);
-  check(evs.some(e => e.type === tapEv), `tap on the ${kind} gave no ${tapEv}: ` + types(evs));
-  check(!evs.some(e => e.type === 'ring' || e.type === 'wrong'), `${kind} tap rang a drum: ` + types(evs));
-  check(await page.evaluate(() => PB.debug.world.misses) === 0, kind + ' tap counted as a miss');
-  // the asked drum still works while the surprise is around
-  await waitAsk(page);
-  const i = await info(page);
-  const n1 = await evLen(page);
-  await tap(cdp, page, i.at);
-  await page.waitForTimeout(300);
-  evs = await evSince(page, n1);
-  check(evs.some(e => e.type === 'right' && e.id === i.a), 'asked drum during the ' + kind + ': ' + types(evs));
-}
 T.language_switch = async ({ page, url, d }) => {
   await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
   await gotoTitle(page, url + '?mute=1&seed=5&age=4');
   await tapEl(page, '.title-top [data-lang="vi"]');
   await page.waitForTimeout(200);
   let s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), age: document.getElementById('titleAge').textContent, title: document.title, saved: PB.debug.getState().settings.lang }));
-  check(s.html === 'vi' && /Cánh Cụt Pudi/.test(s.logo) && /Ban Nhạc Băng/.test(s.logo) && s.play === 'Chơi' && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
-  check(/Ban Nhạc Băng|Cánh Cụt/.test(s.title), 'VI document title: ' + s.title);
+  check(s.html === 'vi' && /Tiệm Bánh Ú\sÒa/.test(s.logo) && /Cún Pudi/.test(s.logo) && s.play === 'Chơi' && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
+  check(/Tiệm Bánh|Cún Pudi/.test(s.title), 'VI document title: ' + s.title);
   await shot(page, d, 'a-title-vi');
   await tapEl(page, '#btnPlay');
   await page.evaluate(() => window.__qa.hook());
@@ -984,7 +952,7 @@ T.language_switch = async ({ page, url, d }) => {
   await waitAsk(page);
   await shot(page, d, 'b-vi-round');
   const vb = await page.evaluate(() => ({ bubble: document.getElementById('bubbleText').textContent, last: window.__asks.slice(-1)[0], said: window.__said.slice(-4) }));
-  check(VI_CHARS.test(vb.bubble) && /trống|bé/i.test(vb.bubble), 'bubble not Vietnamese: ' + vb.bubble);
+  check(VI_CHARS.test(vb.bubble) && /bánh quy|bé/i.test(vb.bubble), 'bubble not Vietnamese / not a cookie prompt: ' + vb.bubble);
   check(vb.last && vb.last.lang === 'vi', 'ask built in ' + (vb.last && vb.last.lang));
   check(vb.said.some(x => x.text === vb.bubble), 'the VI prompt was not sent to the voice: ' + JSON.stringify(vb.said));
   // back to English through pause → home
@@ -996,14 +964,15 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="en"]');
   await page.waitForTimeout(200);
   s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), saved: PB.debug.getState().settings.lang }));
-  check(s.html === 'en' && /Pudi/.test(s.logo) && /Ice Band/.test(s.logo) && s.play === 'Play' && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
+  check(s.html === 'en' && /Pudi/.test(s.logo) && /Peekaboo Bakery/.test(s.logo) && s.play === 'Play' && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
+  check(/Peekaboo Bakery/.test(await page.title()), 'EN document title: ' + await page.title());
   await tapEl(page, '#btnPlay');
   await waitAsk(page, 25000);
   const eb = await page.evaluate(() => document.getElementById('bubbleText').textContent);
-  check(!VI_CHARS.test(eb) && eb.length > 3, 'bubble not English after switching back: ' + eb);
+  check(!VI_CHARS.test(eb) && eb.length > 3 && /cookie|who|find|tap|where/i.test(eb), 'bubble not English after switching back: ' + eb);
   const all = await page.evaluate(() => window.__said.map(x => x.text).concat(PB.debug.voiceLog.map(x => x.text), [document.getElementById('bubbleText').textContent]));
   const banned = all.filter(t => BANNED.test(t));
-  check(banned.length === 0, 'cloud-drums leftovers spoken: ' + JSON.stringify(banned.slice(0, 4)));
+  check(banned.length === 0, 'ice-band leftovers spoken: ' + JSON.stringify(banned.slice(0, 4)));
 };
 T.parent_gate = async ({ page, cdp, url }) => {
   await gotoTitle(page, url + '?mute=1');
@@ -1122,7 +1091,7 @@ T.release_over_hud = async ({ page, cdp, url }) => {
   await swipe(cdp, page, i.at, { x: pb.x + pb.width / 2, y: pb.y + pb.height / 2 }, { n: 12, ms: 300 });
   await page.waitForTimeout(400);
   const evs = await evSince(page, n0);
-  check(evs.some(e => e.type === 'right'), 'swipe from the asked drum: ' + types(evs));
+  check(evs.some(e => e.type === 'right'), 'swipe from the asked friend: ' + types(evs));
   check(await page.evaluate(() => PB.debug.mode) === 'play', 'releasing a swipe over the pause button paused the game');
   // and a tap on the HUD never reaches the canvas
   const n1 = await evLen(page);
@@ -1143,80 +1112,134 @@ T.url_age_shown = async ({ page, url }) => {
   }
   check(bad.length === 0, 'the title age differs from the age played: ' + bad.join('; '));
 };
-
-T.world_floes = async ({ page, cdp, url, d }) => {
-  // DESIGN §0.5: every drum has rip + floeTilt; a `splash` follows each `land`; rip = 1 on landing, decays in CONFIG.ripT;
-  // the floes rock (floeTilt changes, |floeTilt| ≤ floeTiltAmp); main calls world.setWind every frame
-  await setupRound(page, url, { seed: 23 });
-  await page.evaluate(() => { const w = PB.debug.world; if (!w.__sw) { const o = w.setWind; w.__sw = 0; w.setWind = function (v) { w.__sw++; return o.apply(this, arguments); }; } });
-  const f0 = await page.evaluate(() => PB.debug.world.drums.filter(c => c.state === 'stand').map(c => ({ id: c.id, rip: c.rip, ft: c.floeTilt, prip: c._prip, pft: c._pfloeTilt })));
-  check(f0.length && f0.every(c => typeof c.rip === 'number' && isFinite(c.rip) && typeof c.ft === 'number' && isFinite(c.ft) && typeof c.prip === 'number' && typeof c.pft === 'number'), 'drum fields rip / floeTilt / _prip / _pfloeTilt: ' + JSON.stringify(f0));
-  await page.waitForTimeout(900);
-  const f1 = await page.evaluate(() => ({ d: PB.debug.world.drums.filter(c => c.state === 'stand').map(c => ({ id: c.id, ft: c.floeTilt })), amp: PB.CONFIG.floeTiltAmp, ripT: PB.CONFIG.ripT, sw: PB.debug.world.__sw }));
-  check(f1.d.some(c => Math.abs(c.ft - (f0.find(q => q.id === c.id) || {}).ft) > 1e-4), 'floeTilt does not change (floes do not rock): ' + JSON.stringify([f0, f1.d]));
-  check(f1.d.every(c => Math.abs(c.ft) <= f1.amp + 1e-6), 'floeTilt beyond CONFIG.floeTiltAmp: ' + JSON.stringify(f1));
-  check(f1.sw >= 10, 'world.setWind not called every frame (' + f1.sw + ' calls in 0.9 s)');
-  // record each drum's rip at the moment of its land / splash event (world time is dt-capped on a slow headless box)
-  await page.evaluate(() => { const w = PB.debug.world; window.__rips = []; const o = w._emit; w._emit = function (e) { if (e.type === 'land' || e.type === 'splash') { const c = w.drumById(e.id); window.__rips.push({ type: e.type, id: e.id, rip: c ? c.rip : -1 }); } return o.call(this, e); }; });
-  const i = await info(page);
-  const n0 = await evLen(page);
-  await tap(cdp, page, i.at);
-  await page.waitForFunction(([n, id]) => window.__ev.slice(n).some(e => e.type === 'land' && e.id === id), [n0, i.a], { timeout: 5000, polling: 'raf' });
-  const rr = await page.evaluate(() => window.__rips.slice());
-  check(rr.length && rr.every(x => x.rip === 1), 'rip at land / splash is not 1: ' + JSON.stringify(rr));
-  const tl = await page.evaluate(() => PB.debug.world.time);   // world seconds (frames are dt-capped on a slow box)
-  await page.waitForFunction(t => PB.debug.world.time >= t, tl + f1.ripT + 0.1, { timeout: 15000, polling: 'raf' });
-  const r2 = await page.evaluate(id => { const c = PB.debug.world.drumById(id); return c ? c.rip : 0; }, i.a);
-  check(r2 < 0.05, `rip still ${r2} after ${f1.ripT} s`);
-  // let a full round finish: every land has its splash (same id, right after), and a splash is never alone
-  await finishRoundByTaps(cdp, page);
-  const evs = await evSince(page, n0);
-  const lands = evs.filter(e => e.type === 'land'), spl = evs.filter(e => e.type === 'splash');
-  check(lands.length >= 1, 'no land events: ' + types(evs));
-  const bad = [];
-  evs.forEach((e, k) => { if (e.type === 'land') { const nx = evs[k + 1]; if (!nx || nx.type !== 'splash' || nx.id !== e.id || Math.abs(nx.x - e.x) > 0.5) bad.push(k + ':' + e.id); } });
-  check(bad.length === 0 && spl.length === lands.length, `land → splash pairs (lands ${lands.length}, splashes ${spl.length}, unpaired ${bad.join(',')})`);
-  console.log(`      world_floes ${d.name}: ${lands.length} landings, ${spl.length} splashes, setWind ${f1.sw}×/0.9 s`);
+T.animal_prompt = async ({ page, cdp, url, d }) => {
+  // "Who says moo? … cow!" / "Ai kêu ùm bò? … con bò" — find a cow ask (seeded), check the bubble + voice, tap it (right line
+  // "Moo! The cow!" / "Ùm bò! Con bò!")
+  const LANGS = [['en', /moo/i, /cow/i], ['vi', /ùm bò/i, /con bò/i]];
+  for (const [lang, snd, nm] of LANGS) {
+    let found = null; const tried = [];
+    for (let seed = 30; seed < 60 && !found; seed++) {
+      await setupRound(page, url, { topic: 'animals', age: 4, seed, lang });
+      for (let k = 0; k < 5; k++) {
+        const a = await page.evaluate(() => { const w = PB.debug.world, an = PB.debug.answer(); const c = an && an.drum != null && !an.wait ? w.drumById(an.drum) : null; return c ? { id: c.id, animal: c.thing.animal, bubble: document.getElementById('bubbleText').textContent, at: PB.debug.drumScreen(c.id) } : null; });
+        if (!a) break;
+        tried.push(a.animal);
+        if (a.animal === 'cow') { found = a; break; }
+        await tap(cdp, page, a.at); await page.waitForTimeout(300);
+        if (await page.evaluate(() => PB.debug.world.state !== 'round')) break;
+        try { await waitAsk(page, 8000); } catch (e) { break; }
+      }
+    }
+    check(found, `[${lang}] no cow asked in 30 seeds: ` + tried.join(','));
+    const log0 = await page.evaluate(() => PB.debug.voiceLog.slice(-6).map(x => x.text));
+    check(snd.test(found.bubble) && nm.test(found.bubble), `[${lang}] the cow prompt does not name the sound + the cow: ` + found.bubble);
+    check(log0.includes(found.bubble), `[${lang}] the cow prompt is not in the voice log: ` + JSON.stringify({ bubble: found.bubble, log0 }));
+    console.log(`      animal_prompt ${d.name} [${lang}]: "${found.bubble}"`);
+    const v1 = await page.evaluate(() => PB.debug.voiceLog.length), n0 = await evLen(page);
+    await tap(cdp, page, found.at);
+    await page.waitForTimeout(600);
+    const evs = await evSince(page, n0);
+    const log = await page.evaluate(n => PB.debug.voiceLog.slice(n).map(x => x.text), v1);
+    check(evs.some(e => e.type === 'right' && e.id === found.id), `[${lang}] tap on the cow: ` + types(evs));
+    check(log.some(t => snd.test(t) && (nm.test(t) || /bò/i.test(t))), `[${lang}] no "Moo! The cow!" right line: ` + JSON.stringify(log));
+  }
 };
+T.surprise_lamb = async (ctx) => surpriseTest(ctx, 'lamb', 0);
+T.surprise_bird = async (ctx) => surpriseTest(ctx, 'bird', 1);
+T.surprise_fireflies = async (ctx) => surpriseTest(ctx, 'fireflies', 3);
+async function surpriseTest({ page, cdp, url, d }, kind, level) {
+  // chapter `level`, the surprise forced into round 1: hedgehog (lamb) / sparrow (bird) / twinkle stars (fireflies, night)
+  const off = kind === 'lamb' ? (2 - level % 2) % 2 : (3 - level % 2) % 2;   // (level + off) % 2 → 0 hedgehog, 1 sparrow
+  await setupRound(page, url, { topic: 'colors', age: 4, seed: 17 + level, level, prep: `w._surpriseRound = 1; w._surpriseOff = ${off};` });
+  await botToNextRound(page);
+  const sp = await page.evaluate(() => PB.debug.world.surprise);
+  check(sp === kind, 'surprise of round 1: ' + sp);
+  const fn = { lamb: 'lambScreen', bird: 'birdScreen', fireflies: 'fireflyScreen' }[kind];
+  await page.evaluate(() => PB.debug.setSpeed(3));
+  await page.waitForFunction(f => !!PB.debug[f](), fn, { timeout: 20000, polling: 'raf' });
+  await page.evaluate(() => PB.debug.setSpeed(1));
+  await page.waitForTimeout(kind === 'fireflies' ? 400 : 200);
+  // never blocks a pot: every hit centre still finds its friend, and the surprise circle is clear of the hit centres
+  const chk = await page.evaluate(f => {
+    const w = PB.debug.world, s = PB.debug[f](), bad = [];
+    for (const c of w.drums.filter(c => c.state === 'stand')) {
+      if (w._drumAt(c.hx, c.hy) !== c) bad.push('pot ' + c.id + ' not hit at its hit centre');
+      const sc = PB.debug.toScreen(c.hx, c.hy);
+      if (Math.hypot(sc.x - s.x, sc.y - s.y) < s.r) bad.push('pot ' + c.id + ' hit centre inside the ' + f + ' circle');
+    }
+    const el = document.elementFromPoint(s.x, s.y);
+    if (!el || el.id !== 'game') bad.push('surprise under DOM ' + (el && (el.id || el.className)));
+    if (s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight) bad.push('surprise off screen');
+    return { s, bad };
+  }, fn);
+  check(chk.bad.length === 0, kind + ': ' + chk.bad.join('; '));
+  const env = await page.evaluate(() => PB.debug.weather.ambient.env);
+  if (kind === 'fireflies') check(env === 'night', 'twinkle stars outside the night chapter: env ' + env);
+  const want = { lamb: [/hedgehog/i, /nhím/i], bird: [/sparrow/i, /chim sẻ/i], fireflies: [/star/i, /sao/i] }[kind];
+  const tab = await page.evaluate(k => ['en', 'vi'].map(l => [].concat(PB.I18N.raw(l, 'surprise.' + k) || [])), kind);
+  check(tab[0].length && tab[0].every(t => want[0].test(t)) && tab[1].length && tab[1].every(t => want[1].test(t)), `${kind}: surprise.${kind} lines do not name the bakery friend: ` + JSON.stringify(tab));
+  const sl = await page.evaluate(() => PB.debug.voiceLog.slice(-8).map(x => x.text));
+  check(!sl.some(t => BANNED.test(t)), `${kind}: ice-band leftovers spoken: ` + JSON.stringify(sl));
+  await shot(page, d, '9-' + kind);
+  const tapEv = { lamb: 'lambTap', bird: 'birdTap', fireflies: 'fireflyTap' }[kind];
+  const s2 = await page.evaluate(f => PB.debug[f](), fn);   // fresh position (it moves)
+  check(s2, kind + ' no longer tappable');
+  const n0 = await evLen(page);
+  await tap(cdp, page, s2, 60);
+  await page.waitForTimeout(300);
+  let evs = await evSince(page, n0);
+  check(evs.some(e => e.type === tapEv), `tap on the ${kind} gave no ${tapEv}: ` + types(evs));
+  check(!evs.some(e => e.type === 'ring' || e.type === 'wrong' || e.type === 'peekTap'), `${kind} tap touched a pot: ` + types(evs));
+  check(await page.evaluate(() => PB.debug.world.misses) === 0, kind + ' tap counted as a miss');
+  if (kind === 'lamb') { await page.waitForTimeout(250); await shot(page, d, '9-lamb-ball'); }
+  await waitAsk(page);
+  const i = await info(page);
+  const n1 = await evLen(page);
+  await tap(cdp, page, i.at);
+  await page.waitForTimeout(300);
+  evs = await evSince(page, n1);
+  check(evs.some(e => e.type === 'right' && e.id === i.a), 'asked friend during the ' + kind + ': ' + types(evs));
+}
 T.weather_chapters = async ({ page, url, d }) => {
-  // DESIGN §0.4: chapters 1..4 → weather.ambient.env sunny → breezy → rain → rainbow; wind is high in the breezy chapter and
-  // reaches the world (world.wind follows ambient.wind); rain drops in the rain chapter; a rainbow in the last one
+  // chapters 1..4 → morning → noon → sunset → night (window skies); indoors: wind ≈ 0.05, no rain / rainbow; moon + stars
+  // at night only (sunset may show a faint early moon); indoor particles per mood
   await setupRound(page, url, { seed: 24, level: 0 });
-  const want = ['sunny', 'breezy', 'rain', 'rainbow'], got = [];
+  const got = [];
+  const wantParts = { morning: ['mote', 'dust'], noon: ['mist'], sunset: ['mote'], night: ['star'] };
   for (let lv = 0; lv < 4; lv++) {
     if (lv > 0) await page.evaluate(l => { const w = PB.debug.world; w.levels[l] = 'colors'; w.startLevel(l); }, lv);
     await page.evaluate(() => PB.debug.setSpeed(4));
-    await page.waitForFunction(m => { const a = PB.debug.weather.ambient; return a.env === m && a.envMix >= 0.999; }, want[lv], { timeout: 20000, polling: 'raf' }).catch(() => {});
-    await page.waitForTimeout(500);
+    await page.waitForFunction(m => { const a = PB.debug.weather.ambient; return a.env === m && a.envMix >= 0.999; }, MOODS[lv], { timeout: 20000, polling: 'raf' }).catch(() => {});
+    await page.waitForTimeout(1500);
     const smp = [];
     for (let k = 0; k < 10; k++) {
       smp.push(await page.evaluate(() => { const W = PB.debug.weather, a = W.ambient, ps = W.particles || []; const cnt = {}; ps.forEach(p => { cnt[p.type] = (cnt[p.type] || 0) + 1; });
-        return { env: a.env, mix: a.envMix, wind: a.wind, wwind: PB.debug.world.wind, rain: a.rain, rb: a.rainbowA, moonA: a.moonA, starsA: a.starsA, cnt, n: ps.length, mood: PB.debug.getState().weather }; }));
-      await page.waitForTimeout(120);
+        return { env: a.env, mix: a.envMix, wind: a.wind, rain: a.rain || 0, rb: a.rainbowA || 0, moonA: a.moonA, starsA: a.starsA, sunA: a.sunA, cnt, n: ps.length, mood: PB.debug.getState().weather }; }));
+      await page.waitForTimeout(150);
     }
     await page.evaluate(() => PB.debug.setSpeed(1));
-    const last = smp[smp.length - 1], avgW = smp.reduce((a, b) => a + b.wind, 0) / smp.length, maxDiff = Math.max(...smp.map(x => Math.abs(x.wind - x.wwind)));
+    const last = smp[smp.length - 1], maxW = Math.max(...smp.map(x => Math.abs(x.wind)));
     const types_ = Object.keys(smp.reduce((o, x) => Object.assign(o, x.cnt), {}));
-    got.push({ env: last.env, wind: +avgW.toFixed(2), rain: +last.rain.toFixed(2), rb: +last.rb.toFixed(2), parts: types_.join('/'), n: last.n });
-    check(last.env === want[lv] && last.mood === want[lv], `chapter ${lv + 1}: ambient.env ${last.env} (want ${want[lv]})`);
-    check(maxDiff < 0.08, `chapter ${lv + 1}: world.wind does not follow weather.ambient.wind (max diff ${maxDiff.toFixed(3)})`);
-    check(last.moonA === 0 && last.starsA === 0, `chapter ${lv + 1}: moon / stars shown: ` + JSON.stringify(last));
+    got.push({ env: last.env, wind: +maxW.toFixed(3), moon: +last.moonA.toFixed(2), stars: +last.starsA.toFixed(2), sun: +last.sunA.toFixed(2), parts: types_.join('/'), n: last.n });
+    check(last.env === MOODS[lv] && last.mood === MOODS[lv], `chapter ${lv + 1}: ambient.env ${last.env} (want ${MOODS[lv]})`);
+    check(maxW < 0.15, `chapter ${lv + 1}: indoor wind ${maxW.toFixed(3)} (want ≈ 0.05)`);
+    check(smp.every(x => x.rain === 0 && x.rb === 0), `chapter ${lv + 1}: rain / rainbow indoors: ` + JSON.stringify(last));
+    check(!types_.some(t => ['drop', 'splash', 'flake', 'leaf', 'drift'].includes(t)), `chapter ${lv + 1}: outdoor / ice-band particles: ` + types_.join(','));
     check(last.n <= 120, `chapter ${lv + 1}: ${last.n} particles (cap 120)`);
-    if (lv === 1) check(avgW > 0.6, 'breezy chapter wind ' + avgW.toFixed(2) + ' (want ≈ 0.9)');
-    if (lv === 0 || lv === 3) check(avgW < 0.45, `chapter ${lv + 1} wind ${avgW.toFixed(2)} (want ≈ 0.15)`);
-    if (lv === 2) { check(last.rain > 0.5, 'rain chapter: ambient.rain ' + last.rain); check(types_.includes('drop'), 'rain chapter: no drop particles: ' + types_.join(',')); }
-    if (lv !== 2) check(!types_.includes('drop') || lv === 3, `chapter ${lv + 1}: rain drops outside the rain chapter`);
-    if (lv === 0) check(types_.includes('glint'), 'sunny chapter: no glint particles: ' + types_.join(','));
-    if (lv === 1) check(types_.includes('drift'), 'breezy chapter: no drift particles: ' + types_.join(','));
-    if (lv === 3) check(last.rb > 0.2, 'rainbow chapter: rainbowA ' + last.rb);
-    await shot(page, d, 'w' + lv + '-' + want[lv]);
+    if (lv === 3) check(last.moonA > 0.95 && last.starsA > 0.95 && last.sunA < 0.05, 'night: moonA / starsA / sunA ' + JSON.stringify(last));
+    if (lv < 2) check(last.moonA === 0 && last.starsA === 0 && last.sunA > 0.9, `chapter ${lv + 1}: moon / stars by day or no sun: ` + JSON.stringify(last));
+    const miss = wantParts[MOODS[lv]].filter(t => !types_.includes(t));
+    check(miss.length === 0, `chapter ${lv + 1} (${MOODS[lv]}): no ${miss.join(', ')} particles (got ${types_.join(',')})`);
+    await shot(page, d, 'w' + lv + '-' + MOODS[lv]);
   }
   console.log(`      weather_chapters ${d.name}: ` + JSON.stringify(got));
 };
 
-const CORE = ['boot_title', 'tap_right', 'tap_wrong', 'swipe_from_right', 'swipe_from_sky', 'rim_tap', 'tap_sky_soft', 'song_swipe', 'song_band_press', 'rotate_mid_round', 'rotate_bouncing', 'surprise_lamb', 'surprise_bird', 'surprise_fireflies', 'world_floes'];
-const EXTRA = ['two_misses_hint', 'assist_young', 'beat_count', 'beat_nudge', 'rotate_beat', 'animal_prompt', 'cymbal_tap', 'song_tap', 'song_auto', 'pudi_repeat', 'talk_time_tap', 'pause_resume', 'visibility_pause',
-  'second_finger_ignored', 'language_switch', 'parent_gate', 'settings_persist', 'audio_chain_volume', 'release_over_hud', 'url_age_shown', 'weather_chapters'];
+const CORE = ['boot_title', 'tap_right', 'tap_wrong', 'wrong_giggle_duck', 'peek_tap_hidden', 'wait_answer', 'hidden_cap_and_ask', 'swipe_from_right',
+  'rim_tap', 'tap_sky_soft', 'song_tap', 'song_swipe', 'cymbal_tap', 'rotate_mid_round', 'rotate_leap', 'surprise_lamb', 'surprise_bird', 'surprise_fireflies'];
+const EXTRA = ['two_misses_hint', 'hint_hidden_target', 'assist_young', 'count_dots', 'animal_prompt', 'song_band_press', 'song_auto', 'pudi_repeat', 'talk_time_tap',
+  'pause_resume', 'visibility_pause', 'second_finger_ignored', 'language_switch', 'parent_gate', 'settings_persist', 'audio_chain_volume', 'release_over_hud',
+  'url_age_shown', 'weather_chapters'];
 
 async function runDevice(browser, url, d) {
   const errors = [];
@@ -1231,7 +1254,7 @@ async function runDevice(browser, url, d) {
       record(d.name, name, errs.length === 0, errs.length ? 'console/page errors: ' + errs.slice(0, 3).join(' | ') : '');
     } catch (e) {
       await shot(page, d, 'fail-' + name);
-      let st = ''; try { st = JSON.stringify(await page.evaluate(() => { const s = PB.debug.getState(); return { mode: s.mode, state: s.state, phase: s.phase, topic: s.topic, round: s.round, step: s.step, drums: s.drums, W: s.W, H: s.H }; })); } catch (x) { /* ignore */ }
+      let st = ''; try { st = JSON.stringify(await page.evaluate(() => { const s = PB.debug.getState(); return { mode: s.mode, state: s.state, phase: s.phase, topic: s.topic, round: s.round, step: s.step, drums: s.drums.map(c => c.id + (c.done ? '*' : '') + ':' + (PB.debug.world.drumById(c.id) || {}).pk), W: s.W, H: s.H }; })); } catch (x) { /* ignore */ }
       record(d.name, name, false, (e instanceof Fail ? '' : 'exception: ') + (e && e.message ? e.message.split('\n')[0] : e) + (st ? '  state ' + st : ''));
       try { await page.setViewportSize(d.viewport); await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); } catch (x) { /* ignore */ }
     }
@@ -1246,20 +1269,24 @@ async function runBot(browser, url, r) {
   try {
     const t0 = Date.now();
     await page.goto(`${url}?bot=1&speed=${BOT_SPEED}&autostart=1&mute=1&age=${r.age}&lang=${r.lang}&seed=${20 + r.age}`);
-    // the chapter weather of a real session: record every distinct weather.ambient.env (sunny → breezy → rain → rainbow)
-    await page.waitForFunction(() => window.PB && PB.debug && PB.debug.weather && PB.debug.weather.ambient, null, { timeout: 30000, polling: 50 });
-    await page.evaluate(() => { window.__envs = []; const f = () => { const a = PB.debug.weather.ambient, e = a && a.envMix >= 0.999 ? a.env : null; if (e && window.__envs[window.__envs.length - 1] !== e) window.__envs.push(e); if (PB.debug.mode !== 'done') requestAnimationFrame(f); }; f(); });
+    // the chapter moods of a real session: record every distinct weather.ambient.env (morning → noon → sunset → night)
+    await page.waitForFunction(() => window.PB && PB.debug && PB.debug.weather && PB.debug.weather.ambient && PB.debug.world, null, { timeout: 30000, polling: 50 });
+    await page.evaluate(() => { window.__qa.hook(); window.__qa.capSampler(); window.__envs = []; const f = () => { const a = PB.debug.weather.ambient, e = a && a.envMix >= 0.999 ? a.env : null; if (e && window.__envs[window.__envs.length - 1] !== e) window.__envs.push(e); if (PB.debug.mode !== 'done') requestAnimationFrame(f); }; f(); });
     await page.waitForFunction(() => window.PB && PB.debug && PB.debug.mode === 'done', null, { timeout: 600000, polling: 500 });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(OUT, `bot-age${r.age}-${r.lang}-done.png`) });
-    const res = await page.evaluate(() => ({ stats: PB.debug.stats, levels: PB.debug.world.levels, age: PB.debug.world.age, asks: window.__asks, said: window.__said.map(x => ({ text: x.text, lang: x.lang })), log: PB.debug.voiceLog.slice(), doneVisible: !document.getElementById('scrDone').classList.contains('hidden'), doneTitle: document.getElementById('doneTitle').textContent, stars: PB.debug.world.stars, bubbles: [] }));
+    const res = await page.evaluate(() => ({ stats: PB.debug.stats, levels: PB.debug.world.levels, age: PB.debug.world.age, asks: window.__asks, said: window.__said.map(x => ({ text: x.text, lang: x.lang })), log: PB.debug.voiceLog.slice(), doneVisible: !document.getElementById('scrDone').classList.contains('hidden'), doneTitle: document.getElementById('doneTitle').textContent, stars: PB.debug.world.stars, cap: window.__cap,
+      kinds: [...new Set(window.__ev.filter(e => e.type === 'round').map(e => e.mode))], evTypes: [...new Set(window.__ev.map(e => e.type))] }));
     const s = res.stats;
     const secs = ((Date.now() - t0) / 1000).toFixed(0);
     check(res.age === r.age, 'played age ' + res.age);
     const envs = await page.evaluate(() => window.__envs.slice());
-    check(/sunny,breezy,rain,rainbow/.test(envs.join(',')), 'chapter weather sequence: ' + envs.join(' → '));
-    check(res.doneVisible && res.doneTitle && !RAW.test(res.doneTitle), 'done screen: ' + JSON.stringify(res.doneTitle));
+    check(/morning,noon,sunset,night/.test(envs.join(',')), 'chapter mood sequence: ' + envs.join(' → '));
+    check(res.doneVisible && res.doneTitle && !RAW.test(res.doneTitle) && !BANNED.test(res.doneTitle), 'done screen: ' + JSON.stringify(res.doneTitle));
     check(s.rounds >= 12 && s.correct >= 24 && s.talks >= 4 && s.songs >= 12, 'session too short: ' + JSON.stringify(s));
+    check(res.cap.bad.length === 0, 'hidden cap broken in the session: ' + res.cap.bad.slice(0, 3).join('; '));
+    check(res.cap.askBad.length === 0, 'the asked friend was not up at an ask: ' + res.cap.askBad.slice(0, 3).join('; '));
+    check(!res.evTypes.includes('splash') && !res.evTypes.includes('beatNudge'), 'ice-band events in the session: ' + res.evTypes.join(','));
     const saidSet = new Set(res.said.map(x => x.lang + '|' + x.text));
     const missing = res.asks.filter(a => !saidSet.has(a.lang + '|' + a.text));
     check(res.asks.length >= 24, 'too few prompts built: ' + res.asks.length);
@@ -1268,7 +1295,7 @@ async function runBot(browser, url, r) {
     const raw = res.said.filter(x => !x.text || RAW.test(x.text));
     check(raw.length === 0, 'spoken lines with a raw key / {param} / undefined: ' + JSON.stringify(raw.slice(0, 4)));
     const ban = res.said.concat(res.log).filter(x => BANNED.test(x.text));
-    check(ban.length === 0, 'cloud-drums leftovers spoken (Bibi / cloud / mây / Cún / moo): ' + JSON.stringify(ban.slice(0, 4).map(x => x.text)));
+    check(ban.length === 0, 'ice-band leftovers spoken (penguin / drum / ice / seal / trống / băng …): ' + JSON.stringify(ban.slice(0, 4).map(x => x.text)));
     check(s.rounds > 0 && res.stars > 0, 'no stars after the session: ' + res.stars);
     check(res.log.length > 0 && res.log.every(x => x.lang === r.lang), 'voice log language: ' + JSON.stringify(res.log.filter(x => x.lang !== r.lang).slice(0, 2)));
     const logSet = new Set(res.log.map(x => x.text));
@@ -1290,7 +1317,7 @@ async function runBot(browser, url, r) {
     else check(after.mode === 'title' && after.title && +after.stars > 0, 'Home from the done screen: ' + JSON.stringify(after));
     check(errors.length === 0, 'errors: ' + errors.slice(0, 3).join(' | '));
     record(d.name, name, true, '');
-    console.log(`      ${name}: ${secs}s, topics ${res.levels.join('/')}, rounds ${s.rounds}, right ${s.correct}, wrong ${s.wrong}, brushes ${s.brushes}, hints ${s.hints}, assists ${s.assists}, songs ${s.songs} (auto ${s.songAuto}), talks ${s.talks}, surprises ${s.lambTaps}/${s.birdTaps}/${s.fireflyTaps}, prompts ${res.asks.length}, voice lines ${res.said.length}`);
+    console.log(`      ${name}: ${secs}s, topics ${res.levels.join('/')}, rounds ${s.rounds}, right ${s.correct}, wrong ${s.wrong}, brushes ${s.brushes}, hints ${s.hints}, assists ${s.assists}, parties ${s.songs} (auto ${s.songAuto}), talks ${s.talks}, surprises ${s.lambTaps}/${s.birdTaps}/${s.fireflyTaps}, prompts ${res.asks.length}, voice lines ${res.said.length}, cap samples ${res.cap.n} (max hidden ${res.cap.maxHid}), asks ${res.cap.asks}`);
   } catch (e) {
     let st = ''; try { st = JSON.stringify(await page.evaluate(() => PB.debug.getState())); } catch (x) { /* ignore */ }
     record(d.name, name, false, (e && e.message ? e.message.split('\n')[0] : e) + (st ? '  state ' + st.slice(0, 400) : ''));

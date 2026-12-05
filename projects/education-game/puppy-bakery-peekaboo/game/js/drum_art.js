@@ -29,7 +29,7 @@
  *   potRimDrop(w, dent, pop) → px   how far the rim centre moves down under dent/pop (negative = up); add to the peeker y if wanted.
  *   drawCushion(ctx, x, y, w, opt)  = drawPot back + front (previews); cushionDip = potRimDrop.
  *
- *   drawGarland(ctx, garland, lanterns, opt)   the cupcake display shelf: oak board x0..x1, top at garland.y + 26, 18 px thick,
+ *   drawGarland(ctx, garland, lanterns, opt)   garland.k (default 1) scales the board offsets (+26k / +44k), board, trim and cupcakes;   the cupcake display shelf: oak board x0..x1, top at garland.y + 26, 18 px thick,
  *       scalloped cream trim, brackets at both ends and every ≈ 300 px (to garland.y + 58). lanterns[i] = { x, y (= cupcake
  *       centre, ≈ 52 px tall, bottom at y + 26), lit 0..1 (frosting drop / squish / cherry), color|null, swing rad, flash 0..1 }.
  *   drawNote(ctx, x, y, size, opt)    frosting dollop centred, size = height; opt { color|null (vanilla), alpha, rot }
@@ -321,6 +321,9 @@
   function icing(ctx, key, build, c, hl) {
     ctx.save(); ctx.translate(1.2, 2); ctx.fillStyle = rgba(BISCUIT.dark, 0.35); fillP(ctx, P(key, build)); ctx.restore();   // drop shadow on biscuit
     cel(ctx, key, build, c, { s: 3.4, lw: 2.2, line: c.dark, hl: hl });
+    if (c && String(c.base).toUpperCase() === '#FF8FC0') {   // pink icing: a stronger dark-pink edge so it reads on pink morning / sunset windows
+      ctx.strokeStyle = '#C9558A'; ctx.lineWidth = 3.4; ctx.lineJoin = 'round'; strokeP(ctx, P(key, build));
+    }
   }
   function gloss(ctx, cx, cy, r) {
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
@@ -1036,9 +1039,10 @@
     t.bezierCurveTo(21, -33, 24, -28, 21, -24);
     t.bezierCurveTo(14, -20, -14, -20, -21, -24); t.closePath();
   }
-  function cupcake(ctx, L, t) {
+  function cupcake(ctx, L, t, k) {
     var lit = clamp01(L.lit), fc = frostColors(L.color), flash = clamp01(L.flash);
-    ctx.save(); ctx.translate(num(L.x, 0), num(L.y, 0) + 26); ctx.rotate(Math.max(-0.6, Math.min(0.6, num(L.swing, 0))));
+    k = k || 1;
+    ctx.save(); ctx.translate(num(L.x, 0), num(L.y, 0) + 26 * k); ctx.rotate(Math.max(-0.6, Math.min(0.6, num(L.swing, 0)))); ctx.scale(k, k);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     oval(ctx, 0, 0, 17, 2.6, 0, 'rgba(70,45,25,0.22)');
     // cake dome (behind the wrapper top)
@@ -1087,9 +1091,11 @@
     if (!ctx || !garland) return;
     var o = opt || {}, x0 = num(garland.x0, 0), x1 = num(garland.x1, x0 + 400), y = num(garland.y, 100), t = num(o.t, 0);
     if (x1 < x0) { var tmp = x0; x0 = x1; x1 = tmp; }
-    var yb = y + 26, T = 18, W = x1 - x0;
+    var k = Math.max(0.5, Math.min(2.5, num(garland.k, 1))), yb = y + 26 * k, T = 18, W = x1 - x0;   // k: the shelf scale (layout)
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (W > 24) {
+      ctx.save(); ctx.translate(x0, yb); ctx.scale(k, k);   // the board in local units: x 0..W/k, top at 0
+      var gx0 = x0, gx1 = x1, gW = W; x0 = 0; x1 = gW / k; W = x1; yb = 0;
       ctx.fillStyle = 'rgba(60,40,25,0.16)'; ctx.fillRect(x0 + 4, yb + T, W - 8, 6);
       var nB = Math.max(1, Math.round((W - 28) / 300)), bx = [];
       for (var i = 0; i <= nB; i++) bx.push(x0 + 14 + (W - 28) * i / nB);
@@ -1109,13 +1115,14 @@
       // scalloped cream paper trim on the front edge
       var r = 6, n = Math.max(1, Math.floor((W - 8) / (2 * r))), sx = (W - 8) / n;
       ctx.beginPath(); ctx.moveTo(x0 + 4, yb + 11);
-      for (var k = 0; k < n; k++) { var cx = x0 + 4 + sx * (k + 0.5); ctx.lineTo(cx - sx / 2, yb + 11); ctx.arc(cx, yb + 13, sx / 2, Math.PI, 0, true); }
+      for (var q = 0; q < n; q++) { var cx = x0 + 4 + sx * (q + 0.5); ctx.lineTo(cx - sx / 2, yb + 11); ctx.arc(cx, yb + 13, sx / 2, Math.PI, 0, true); }
       ctx.lineTo(x1 - 4, yb + 11); ctx.closePath();
       ctx.fillStyle = '#FFF6E6'; ctx.fill(); ctx.strokeStyle = '#D8C29C'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.fillStyle = '#E0CBA6';
       for (var d = 0; d < n; d++) { ctx.beginPath(); circ(ctx, x0 + 4 + sx * (d + 0.5), yb + 15, 1.2); ctx.fill(); }
+      ctx.restore(); x0 = gx0; x1 = gx1; W = gW; yb = y + 26 * k;
     }
-    (lanterns || []).forEach(function (L) { if (L) cupcake(ctx, L, t); });
+    (lanterns || []).forEach(function (L) { if (L) cupcake(ctx, L, t, k); });
     ctx.restore();
   }
   function lanternRadius() { return LANTERN_R; }
