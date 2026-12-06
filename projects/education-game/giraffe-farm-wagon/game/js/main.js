@@ -38,7 +38,7 @@
   const stats = { sessions: 0, rounds: 0, pickups: 0, correct: 0, wrong: 0, nearMiss: 0, home: 0, taps: 0, hints: 0, assists: 0,
     counts: 0, oohs: 0, talks: 0, talkRight: 0, chickTaps: 0, bubblePops: 0, frames: 0, slowFrames: 0 };
   const eventLog = [];             // the last 300 world events (type + id), for the e2e tests
-  let promptUntil = 0, lastWrongSay = -1e9, idleSaid = 0, shownStars = 0, lastPraise = -1e9, lastPopSay = -1e9;   // -1e9: never rate-limited at load
+  let promptUntil = 0, lastWrongSay = -1e9, idleSaid = 0, shownStars = 0, lastPraise = -1e9, lastPopSay = -1e9, lastChickSay = -1e9;   // -1e9: never rate-limited at load
   let lastNamed = { id: null, t: -1e9 };
 
   /* ---------- sizing ---------- */
@@ -272,7 +272,7 @@
       case 'peg': FW.Audio.play('fluff', { soft: e.kind === 'tap' }); break;   // back in the hay (never a mistake)
       case 'trainOut': {                                            // the train toots and drives away
         FW.Audio.play('toot');
-        if (!speaking()) { const to = T('train.out'); FW.UI.say(to); }
+        if (!speaking()) { const to = T('train.out'); FW.UI.say(to); speak(to); }
         break;
       }
       case 'ask': {
@@ -286,9 +286,9 @@
         stats.pickups++;
         FW.Audio.play('pickup', { color: colorOf(e.thing) });   // straw fwoosh + pop + wagon creak
         const now = performance.now();
-        // the piece's name — never over a protected prompt (the plip is enough), not twice for the same piece within 2 s
+        // the piece's name — not for the ASKED piece (the placed line names it a moment later; playtest P2-2), never over a protected prompt, not twice within 2 s
         const oneEgg = e.thing && (e.thing.kind === 'eggs' || e.thing.kind === 'bunch') && e.thing.n === 1;   // 'One egg!' is said when it fits
-        if (!oneEgg && canInterrupt() && !correcting() && !(lastNamed.id === e.id && now - lastNamed.t < 2000)) {
+        if (!oneEgg && !e.asked && canInterrupt() && !correcting() && !(lastNamed.id === e.id && now - lastNamed.t < 2000)) {
           lastNamed = { id: e.id, t: now };
           speak(line('sayPickup', ev2(e)), { interrupt: true });
         }
@@ -314,7 +314,7 @@
         const txt = line('sayPlaced', Object.assign(ev2(e), { named }), 'praise');
         speak(txt, { interrupt: true });
         // a count run ("One, two, three eggs!") is the most important line of the round: nothing may cut it
-        if (e.count) promptUntil = performance.now() + 900 + 600 * (e.count.n || 1);
+        if (e.count) promptUntil = performance.now() + Math.max(900 + 600 * (e.count.n || 1), lineMs(txt) + 600);   // VI lines run longer (playtest P2-1)
         break;
       }
       case 'count': {   // the world lights egg / dot i: a rising chime + the numeral (the words are the placed line's run)
@@ -424,7 +424,7 @@
         stats.chickTaps++;
         FW.Audio.play('peep', { flap: true });
         if (weather.burst) weather.burst(e.x, e.y - 40, { kind: 'sparkle', n: 8 });
-        if (canInterrupt()) speak(T('chick.tap'), { interrupt: true });
+        { const now = performance.now(); if (now - lastChickSay > 2000 && canInterrupt()) { lastChickSay = now; speak(T('chick.tap'), { interrupt: true }); } }
         break;
       case 'bubbles':
         FW.Audio.play('oink'); FW.Audio.play('bubbles', { n: 3 });

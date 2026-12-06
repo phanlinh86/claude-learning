@@ -274,7 +274,6 @@
       const L = this._L; if (!L) return;
       this._pegSeason = w.board ? w.board.season : this._season;
       this._easelLegs(w, a);
-      this._nana(w.nana, L.nana, { umbrella: clamp(this._amb && this._amb.rain || 0, 0, 1) });
       this._flowers(w, a);
       this._board(w, a);
       const P = PA();
@@ -289,6 +288,8 @@
         this._piece(p, a, w);
         this._hay(p, a, lines, w);
       }
+      // Nana stands in front of the trains (they drive in from behind her feet) but behind every moving / held piece
+      this._nana(w.nana, L.nana, { umbrella: clamp(this._amb && this._amb.rain || 0, 0, 1) });
       for (const p of pieces) {
         if (onLine(p) || p.state === 'placed') continue;          // placed: drawn on the board
         if (p.state === 'held') { held = p; continue; }
@@ -494,7 +495,7 @@
       const P = PA(); if (!P) return;
       const g = this.g, x = ip(b, 'x', a), y = ip(b, 'y', a);
       g.save(); g.translate(x, y);
-      try { P.drawBubble(g, b.r, { pop: b.pop || 0, t: this.time + (b.r || 0) }); } catch (e) { /* skip */ }
+      try { P.drawBubble(g, b.r, { pop: b.pop || 0, mud: true, t: this.time + (b.r || 0) }); } catch (e) { /* skip */ }
       g.restore();
     }
     _hintHand(H, w) {
@@ -511,7 +512,7 @@
       const P = PA(); if (!P) return;
       const g = this.g, W0 = 440, k = bw / W0, H0 = bh / k;
       g.save(); g.scale(k, k);
-      try { P.drawBoard(g, { w: W0, h: H0, r: 22 }, pic.scene || 'beds', pic.season || 0, { frame: 20, alive: opt.alive || 0, shine: opt.shine || 0, t: this.time, flip: !!pic.flip }); } catch (e) { /* skip */ }
+      try { P.drawBoard(g, { w: W0, h: H0, r: 22 }, pic.scene || 'yard', pic.season || 0, { frame: 20, alive: opt.alive || 0, shine: opt.shine || 0, t: this.time, flip: !!pic.flip }); } catch (e) { /* skip */ }
       const m = Math.min(W0, H0);
       for (const s of opt.shadows || []) {
         g.save(); g.translate(s.u * W0, s.v * H0);
@@ -532,7 +533,7 @@
     _titleScene(w, o) {
       const W = this.W, H = this.H, L = this._L, ins = L.ins || {}, portrait = H > W, gy = L.groundY;
       const blink = Math.sin(this.time * 1.3) > 0.985;
-      const pic = { scene: 'beds', season: this._season, pieces: [{ thing: { kind: 'obj', obj: 'umbrella', color: 'red' }, u: 0.28, v: 0.6, rs: 0.42 }] };
+      const pic = { scene: 'yard', season: this._season, pieces: [{ thing: { kind: 'obj', obj: 'bucket', color: 'red' }, u: 0.28, v: 0.6, rs: 0.42 }] };
       const shadows = [{ thing: { kind: 'obj', obj: 'boot', color: 'blue' }, u: 0.72, v: 0.45, rs: 0.42, glow: 0.5 + 0.5 * Math.sin(this.time * 4) }];
       let nh, px, bw, bx, by;
       if (portrait) {
@@ -564,7 +565,7 @@
       const W = this.W, H = this.H, t = this.time, L = this._L, ins = L.ins || {}, portrait = H > W, gy = L.groundY;
       this._galleryT += o.dt || 0;
       const panel = o.boxes && o.boxes.done;
-      const pics = this.gallery.length ? this.gallery : [{ scene: 'beds', season: 0, pieces: [{ thing: { kind: 'obj', obj: 'umbrella', color: 'red' }, u: 0.3, v: 0.6, rs: 0.4 }] }];
+      const pics = this.gallery.length ? this.gallery : [{ scene: 'yard', season: 0, pieces: [{ thing: { kind: 'obj', obj: 'bucket', color: 'red' }, u: 0.3, v: 0.6, rs: 0.4 }] }];
       const n = pics.length, AR = 0.66, gap = 14;
       // the grid (cols × rows) that gives the biggest cards in a free area
       const fit = (x0, x1, y0, y1) => {

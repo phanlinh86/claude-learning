@@ -45,7 +45,7 @@ const VI_DIACRITIC = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻ�
 
 // ------------------------------------------------------------------ DESIGN value lists (§5.1, §6)
 const ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];
-const OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'tractor', 'lantern'];
+const OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern'];
 const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
 const COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
 const TOPICS = ['colors', 'shapes', 'size', 'count', 'animals', 'letters', 'lower', 'initial', 'add', 'sub', 'oddeven'];
@@ -305,7 +305,8 @@ eq(I.t('en', 'p.size', { size: 'big', obj: 'boot' }, r0), 'Find the big boot!', 
 eq(I.t('vi', 'p.size', { size: 'big', obj: 'boot' }, r0), 'Bé ơi, tìm chiếc ủng to nhé!', 'p.size vi');
 eq(I.t('vi', 'p.size', { size: 'small', obj: 'barrow' }, r0), 'Bé ơi, tìm xe cút kít nhỏ nhé!', 'p.size vi wheelbarrow');
 eq(I.t('en', 'p.size', { size: 'small', obj: 'can' }, r0), 'Find the small watering can!', 'p.size en can = "watering can"');
-eq(I.t('vi', 'p.size', { size: 'big', obj: 'tractor' }, r0), 'Bé ơi, tìm chiếc máy cày to nhé!', 'p.size vi tractor');
+eq(I.t('vi', 'p.size', { size: 'big', obj: 'churn' }, r0), 'Bé ơi, tìm bình sữa to nhé!', 'p.size vi churn');
+eq(I.t('en', 'p.size', { size: 'big', obj: 'churn' }, r0), 'Find the big milk churn!', 'p.size en churn');
 eq(I.t('vi', 'p.size', { size: 'small', obj: 'bucket' }, r0), 'Bé ơi, tìm cái xô nhỏ nhé!', 'p.size vi bucket');
 eq(I.t('en', 'p.size', { size: 'small', animal: 'rabbit' }, r0), 'Find the small rabbit!', 'p.size with an animal');
 eq(I.t('en', 'p.size', { size: 'big' }, r0), 'Find the big piece!', 'p.size without obj → p.sizeAny');
@@ -403,7 +404,7 @@ const DESIGN_VI = {
   color: { red: 'màu đỏ', blue: 'màu xanh dương', yellow: 'màu vàng', green: 'màu xanh lá', orange: 'màu cam', purple: 'màu tím', pink: 'màu hồng' },
   hue: { red: 'đỏ', blue: 'xanh dương', yellow: 'vàng', green: 'xanh lá', orange: 'cam', purple: 'tím', pink: 'hồng' },
   obj: { bucket: 'cái xô', boot: 'chiếc ủng', can: 'bình tưới', barrow: 'xe cút kít', birdhouse: 'nhà chim', kite: 'con diều',
-    tractor: 'chiếc máy cày', lantern: 'chiếc đèn bão' },
+    churn: 'bình sữa', lantern: 'chiếc đèn bão' },
   animal: { cow: 'con bò', pig: 'con heo', sheep: 'con cừu', hen: 'con gà mái', horse: 'con ngựa', goat: 'con dê', duck: 'con vịt',
     rabbit: 'con thỏ' },
   word: { cow: 'bò', pig: 'heo', sheep: 'cừu', hen: 'gà mái', horse: 'ngựa', goat: 'dê', duck: 'vịt', rabbit: 'thỏ' },
@@ -424,7 +425,7 @@ eq(I.name('vi', 'animal', 'rabbit', { size: 'small' }), 'con thỏ nhỏ', 'vi a
 eq(I.name('vi', 'obj', 'boot', { size: 'small' }), 'chiếc ủng nhỏ', 'vi obj with size');
 eq(I.name('en', 'obj', 'can', { size: 'big' }), 'big watering can', 'en obj with size');
 const DESIGN_EN_OBJ = { bucket: 'bucket', boot: 'boot', can: 'watering can', barrow: 'wheelbarrow', birdhouse: 'birdhouse', kite: 'kite',
-  tractor: 'tractor', lantern: 'lantern' };
+  churn: 'milk churn', lantern: 'lantern' };
 for (const o of OBJECTS) eq(I.name('en', 'obj', o), DESIGN_EN_OBJ[o], `en obj ${o}`);
 for (const a of ANIMALS) eq(I.name('en', 'animal', a), a, `en animal ${a}`);
 for (let n = 0; n <= 20; n++) for (const lang of I.langs) ok(clean(I.name(lang, 'number', n)) && !/\d/.test(I.name(lang, 'number', n)), `${lang} number ${n} → a word`);
@@ -507,9 +508,10 @@ for (const lang of I.langs) {
   for (const L of LETTERS) ok(clean(I.piecePhrase(lang, { kind: 'glyph', text: L })) && clean(I.piecePhrase(lang, { kind: 'glyph', text: L.toLowerCase() })), `${lang} glyph ${L}`);
   for (let n = 0; n <= 20; n++) ok(clean(I.piecePhrase(lang, { kind: 'glyph', text: String(n) })), `${lang} glyph ${n}`);
 }
-eq(I.piecePhrase('en', { kind: 'obj', obj: 'tractor', color: 'orange' }, { art: 'a' }), 'an orange tractor', '"an orange tractor"');
-eq(I.piecePhrase('en', { kind: 'obj', obj: 'tractor', color: 'red' }, { art: 'a' }), 'a red tractor', '"a red tractor"');
-eq(I.piecePhrase('vi', { kind: 'obj', obj: 'tractor', color: 'orange' }), 'chiếc máy cày màu cam', 'vi tractor with colour');
+eq(I.piecePhrase('en', { kind: 'obj', obj: 'churn', color: 'orange' }, { art: 'a' }), 'an orange milk churn', '"an orange milk churn"');
+eq(I.piecePhrase('en', { kind: 'obj', obj: 'churn', color: 'red' }, { art: 'a' }), 'a red milk churn', '"a red milk churn"');
+eq(I.piecePhrase('en', { kind: 'obj', obj: 'lantern', color: 'orange' }, { art: 'a' }), 'an orange lantern', '"an orange lantern"');
+eq(I.piecePhrase('vi', { kind: 'obj', obj: 'churn', color: 'orange' }), 'bình sữa màu cam', 'vi churn with colour');
 eq(I.piecePhrase('vi', { kind: 'obj', obj: 'lantern', color: 'yellow' }), 'chiếc đèn bão màu vàng', 'vi lantern with colour');
 eq(I.piecePhrase('vi', { kind: 'obj', obj: 'barrow', color: 'red' }), 'xe cút kít màu đỏ', 'vi wheelbarrow with colour');
 eq(I.piecePhrase('en', { kind: 'animal', animal: 'goat' }, { art: 'a' }), 'a goat', '"a goat"');
@@ -572,12 +574,13 @@ const objVi = ch('vi', 'obj', OBJECTS), objEn = ch('en', 'obj', OBJECTS);
 for (const [said, want] of [['cái xô', 'bucket'], ['xô', 'bucket'], ['cai xo', 'bucket'], ['cái thùng', 'bucket'], ['bình tưới', 'can'],
   ['binh tuoi', 'can'], ['cái bình tưới', 'can'], ['ủng', 'boot'], ['chiếc ủng', 'boot'], ['ung', 'boot'], ['đôi ủng', 'boot'],
   ['xe cút kít', 'barrow'], ['cut kit', 'barrow'], ['xe rùa', 'barrow'], ['nhà chim', 'birdhouse'], ['nha chim', 'birdhouse'],
-  ['tổ chim', 'birdhouse'], ['con diều', 'kite'], ['dieu', 'kite'], ['máy cày', 'tractor'], ['may cay', 'tractor'], ['máy kéo', 'tractor'],
-  ['xe công nông', 'tractor'], ['đèn bão', 'lantern'], ['den bao', 'lantern'], ['cái đèn', 'lantern'], ['đèn dầu', 'lantern']])
+  ['tổ chim', 'birdhouse'], ['con diều', 'kite'], ['dieu', 'kite'], ['bình sữa', 'churn'], ['binh sua', 'churn'], ['thùng sữa', 'churn'],
+  ['can sữa', 'churn'], ['bình đựng sữa', 'churn'], ['bình', 'can'], ['thùng', 'bucket'], ['đèn bão', 'lantern'], ['den bao', 'lantern'], ['cái đèn', 'lantern'], ['đèn dầu', 'lantern']])
   eq(V.match([said], objVi), want, `vi "${said}" → ${want}`);
 for (const [said, want] of [['the red bucket', 'bucket'], ['a pail', 'bucket'], ['a watering can', 'can'], ['the can', 'can'], ['boot', 'boot'],
   ['wellies', 'boot'], ['rain boots', 'boot'], ['wheelbarrow', 'barrow'], ['wheel barrow', 'barrow'], ['bird house', 'birdhouse'],
-  ['birdhouse', 'birdhouse'], ['kite', 'kite'], ['tractor', 'tractor'], ['an orange tractor', 'tractor'], ['lantern', 'lantern'],
+  ['birdhouse', 'birdhouse'], ['kite', 'kite'], ['milk churn', 'churn'], ['a churn', 'churn'], ['the milk can', 'churn'], ['a can of milk', 'churn'], ['can', 'can'],
+  ['the watering can', 'can'], ['an orange milk churn', 'churn'], ['lantern', 'lantern'],
   ['a lamp', 'lantern'], ['oil lamp', 'lantern']])
   eq(V.match([said], objEn), want, `en "${said}" → ${want}`);
 eq(V.match(['con'], animVi), null, 'vi "con" alone matches nothing');
@@ -623,7 +626,8 @@ eq(I.sayPickup('vi', { thing: wcan('red'), topic: 'colors' }), 'Bình tưới m�
 eq(I.sayPickup('en', { thing: bkt('red'), topic: 'colors', params: { color: 'red' } }), 'The red bucket!', 'pickup "The red bucket!" (REQUIREMENT)');
 eq(I.sayPickup('vi', { thing: bkt('red'), topic: 'colors' }), 'Cái xô màu đỏ!', 'vi pickup "Cái xô màu đỏ!" (REQUIREMENT)');
 eq(I.sayPickup('en', { thing: { kind: 'obj', obj: 'lantern', color: 'yellow', nameKind: 'color', nameValue: 'yellow' }, topic: 'colors' }), 'The yellow lantern!', 'pickup lantern');
-eq(I.sayPickup('vi', { thing: { kind: 'obj', obj: 'tractor', color: 'blue', nameKind: 'color', nameValue: 'blue' }, topic: 'colors' }), 'Chiếc máy cày màu xanh dương!', 'vi pickup tractor');
+eq(I.sayPickup('vi', { thing: { kind: 'obj', obj: 'churn', color: 'blue', nameKind: 'color', nameValue: 'blue' }, topic: 'colors' }), 'Bình sữa màu xanh dương!', 'vi pickup churn');
+eq(I.sayPickup('en', { thing: { kind: 'obj', obj: 'churn', color: 'red', nameKind: 'color', nameValue: 'red' }, topic: 'colors' }), 'The red milk churn!', 'pickup churn');
 eq(I.sayPickup('en', { thing: tile('triangle', 'red'), topic: 'shapes', params: { shape: 'triangle' } }), 'The triangle!', 'pickup "The triangle!" (DESIGN)');
 eq(I.sayPickup('en', { thing: tile('star', 'blue'), topic: 'shapes', params: { shape: 'star', color: 'blue' } }), 'The blue star!', 'pickup shapes5 says the colour');
 eq(I.sayPickup('vi', { thing: tile('star', 'blue'), topic: 'shapes', promptKey: 'p.shapes5' }), 'Ngôi sao màu xanh dương!', 'vi pickup shapes5');
@@ -668,7 +672,7 @@ eq(I.sayPlaced('vi', { thing: ani('rabbit'), topic: 'initial' }, r0), 'Chữ T, 
 eq(I.sayPlaced('vi', { thing: ani('hen'), topic: 'initial' }, r0), 'Chữ G, gà mái!', 'vi placed initial gà mái');
 eq(I.sayPlaced('en', { thing: glyph('B'), topic: 'letters' }, r0), 'Click! Letter B!', 'placed letter');
 eq(I.sayPlaced('en', { thing: ani('duck'), topic: 'animals' }, r0), 'Click! The duck fits!', 'placed animal');
-eq(I.sayPlaced('en', { thing: sized('tractor', false), topic: 'size' }, r0), 'Click! The small tractor fits!', 'placed size');
+eq(I.sayPlaced('en', { thing: sized('churn', false), topic: 'size' }, r0), 'Click! The small milk churn fits!', 'placed size');
 eq(I.sayPlaced('en', {}, r0), 'Click! It fits!', 'placed garbage → placed.any');
 eq(I.sayPlaced('en', { thing: wcan('red'), topic: 'colors', named: true }, r0), 'Click! It fits!', 'placed after the pickup named it → short line');
 eq(I.sayPlaced('vi', { thing: ani('horse'), topic: 'animals', named: true }, r0), 'Cạch! Vừa khít rồi!', 'vi placed after the name → short line');
@@ -793,7 +797,9 @@ const CHOICES = [].concat(
   [1, 2, 3, 4, 5].map(n => ({ id: 'u' + n, thing: { kind: 'bunch', n } })),
   LETTERS.map(L => ({ id: 'l' + L, thing: { kind: 'glyph', text: L } })), LETTERS.map(L => ({ id: 'q' + L, thing: { kind: 'glyph', text: L.toLowerCase() } })),
   ['big', 'small'].map(s => ({ id: 'z' + s, thing: { kind: 'size', big: s === 'big', obj: 'boot' } })),
-  ['big', 'small'].map(s => ({ id: 'y' + s, thing: { kind: 'obj', obj: 'tractor', color: 'red', big: s === 'big' } })));
+  ['big', 'small'].map(s => ({ id: 'y' + s, thing: { kind: 'obj', obj: 'churn', color: 'red', big: s === 'big' } })));
+for (const lang of I.langs) for (const k of ['train.out']) for (const s of [].concat(I.raw(lang, k)))
+  ok(clean(s) && positive(s) && s.length <= 40 && !/\{/.test(s), `${lang} ${k}: short, speakable: ${s}`);
 for (const lang of I.langs) for (const c of CHOICES) {
   const ws = I.choiceWords(lang, c);
   ok(ws.length > 0 && ws.every(w => typeof w === 'string' && w && w === w.toLowerCase()), `${lang} choiceWords ${c.id}: ${ws.slice(0, 4)}`);

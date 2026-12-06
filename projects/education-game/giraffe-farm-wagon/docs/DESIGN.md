@@ -41,8 +41,8 @@ hanging, easel, garden flowers, sunflower, snail, frog, bananas, monkey is GONE 
 
 ### 0.2 Content (things) — `content.js` + `puzzle_art.js` + `i18n.js` must agree on these ids
 - `FW.OBJECTS` (colours topic, `kind 'obj'`): `bucket` (a milk/water pail with a handle), `boot` (a rain boot — keep), `can`
-  (watering can — keep), `barrow` (wheelbarrow — keep), `birdhouse` (keep), `kite` (keep), `tractor` (a chunky toy tractor: big
-  back wheel, small front wheel, cab — the BODY is the answer colour, wheels dark grey/cream), `lantern` (a farm storm lantern
+  (watering can — keep), `barrow` (wheelbarrow — keep), `birdhouse` (keep), `kite` (keep), `churn` (a farm milk churn — QA P1: the first
+  draft's toy `tractor` looked like the real train tractor and was dropped; the BODY is the answer colour, lid/handles grey-cream), `lantern` (a farm storm lantern
   with a handle — the frame/top is the answer colour, the glass cream). Every silhouette clearly different. Answer colour = the
   body; details neutral cream/grey/brown.
 - Counting age ≤ 4: **`kind 'eggs'`**: `n` (1–5) separate **hen eggs** (warm cream `#F6E7CC` / shade `#D9BF97` / light
@@ -135,7 +135,7 @@ that render spins at `0.6 + 3 × |wind|` rad/s at the position given in the env 
 Helper "Nana" (EN "Nana", VI "Hươu Nana" in titles, "Nana" in lines; she is a girl: VI lines may use "Nana"/"bạn ấy", never
 "anh"). A cheerful little farm giraffe: her happy call `ooh[]` = "Hum-hum-hooray!" / "Ư-ừm, vui quá!" (giraffes hum).
 Piece = "piece" / "mảnh ghép". Things (VI with classifiers): bucket "cái xô", boot "chiếc ủng", can "bình tưới", barrow "xe
-cút kít", birdhouse "nhà chim", kite "con diều", tractor "chiếc máy cày", lantern "chiếc đèn bão"; eggs "quả trứng"; animals EN
+cút kít", birdhouse "nhà chim", kite "con diều", churn "bình sữa", lantern "chiếc đèn bão"; eggs "quả trứng"; animals EN
 cow, pig, sheep, hen, horse, goat, duck, rabbit / VI "con bò, con heo, con cừu, con gà mái, con ngựa, con dê, con vịt, con
 thỏ". Keys: `weather.0..3` ("A sunny day on the farm!", "A breezy day — the windmill spins!", "Pitter-patter, rain on the
 farm!", "Look, a rainbow over the barn!"), `surprise.chick` ("A little chick! Hop, hop, hop!"), `chick.tap` ("Peep peep! The chick

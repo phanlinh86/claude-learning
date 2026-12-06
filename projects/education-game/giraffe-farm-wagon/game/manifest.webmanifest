@@ -1,7 +1,7 @@
 {
-  "name": "Nana's Hay Wagon Puzzle · Khỉ Nana Ghép Tranh Vườn Mưa",
-  "short_name": "Rainy Garden",
-  "description": "Jigsaw learning game with Nana the little monkey: pull each piece off the washing line and fit it into its shadow on the garden painting — colours, shapes, counting eggs, garden animals, letters. English & Vietnamese.",
+  "name": "Nana's Hay Wagon Puzzle · Hươu Nana Ghép Tranh Nông Trại",
+  "short_name": "Hay Wagon",
+  "description": "Jigsaw learning game with Nana the little giraffe: pull each piece out of the hay wagon and fit it into its shadow on the farm picture — colours, shapes, counting eggs, farm animals, letters. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

@@ -1,7 +1,7 @@
 # Nana's Hay Wagon Puzzle — Mechanics (`FW.CONFIG`, layout, motion, render contract, events, playtest numbers)
 
 Owner: mechanics engineer. Code: `game/js/{rng,content,world,weather,bot}.js`. Contract: `docs/DESIGN.md` §0 (overrides), §2, §5.1–5.5.
-Tests: `node tests/unit/run.js` (50 tests, ≈ 27 s: layouts on 17 named viewports × 5 ages + 400 fuzzed ones with notch insets and
+Tests: `node tests/unit/run.js` (52 tests, ≈ 31 s: layouts on 17 named viewports × 5 ages + 400 fuzzed ones with notch insets and
 measured HUD boxes (incl. the tractor's room and the size topic's big piece first / last), ≈ 35 000 generated rounds checked with an
 independent matcher, the HAY WAGON TRAIN (drive-in profile, overshoot + roll-back, wheelA = distance / wheelR, bumps, lean back /
 forward, settle < 0.01 rad within 2.5 s, inside the safe area on iPhone / iPad portrait + landscape, wagons of ≤ 3, couplings,
@@ -69,7 +69,7 @@ cfg, sizes?)` (with the real piece sizes: neighbours ≥ max(1.3 item, mean size
 w.layout   W, H, ins, portrait, tall, phone, wide (landscape fallback: the board may be 2.5 : 1), groundY, bubble, hud, nana {x, y (FEET), h, w},
            nanaBox, board {x, y, w, h, r 26}, frame 22, item, maxSize, slotScale 1, hitR,
            train { bedLift (0.42 item), wheelR (0.14 item), tractorW (0.95 item), tractorH (0.82 item), couple (0.06 item), wagonPad (0.12 item),
-                   sinkK 0.18, bobMax 9, side 6, rowH (track → the highest corner of the biggest standing piece, bounced up) },
+                   sinkK 0.18, bobMax 9, side 6, rowH (track → the highest corner of the biggest standing piece or a shallow card, bounced up) },
            tray {x, y (the zone line: every piece corner stays ≥ 44 px below every drop zone), w, h,
                  rows [{x0, x1 (where piece boxes may stand; the tractor's room is right of x1), y (TRACK = wheel bottoms = groundY − 2
                         for the bottom row), line (HAY TOP = y − bedLift), top (the highest a piece corner can reach)}] (top row first),
@@ -106,7 +106,8 @@ w.pieces[] { id, thing, slot, size, state 'drop' (riding in on the train, standi
            boxW, boxH,
            base {x, y} (the pivot at the HAY SURFACE, CURRENT incl. ox + bob; also while the piece is away = its empty spot) + base._px _py,
            hay 0..1 (straw puff: 1 at a pickup / a landing back in the hay → 0 in 0.5 s),
-           th, vth (wobble angle / rate), L (base → centre = boxH/2 − sink), sink (= 0.18 boxH: how deep its bottom is in the hay),
+           th, vth (wobble angle / rate), L (base → centre = boxH/2 − sink), sink (how deep its bottom is in the hay: 0.18 boxH; counting /
+           letter / number cards — kinds eggs, dots, glyph, number — only 0.08 boxH so their marks stay visible),
            line (index into w.lines), spotX }
            + _px _py _prot _psx _psy _plift _pax _pay _parot _ppop       (piece.peg is GONE)
            STANDING: centre = base + L·(sin θ, −cos θ), rot = θ (θ > 0 = top leaning RIGHT, the way the train drives).
@@ -117,7 +118,8 @@ w.pieces[] { id, thing, slot, size, state 'drop' (riding in on the train, standi
            (piece away) may draw a small hay dent there.
 w.seed     null | { x, y, t 0..1 (flight progress), a (alpha), i (pumpkin index) } + _px _py → PuzzleArt.drawSeed(ctx, r ≈ 10, t)
            (only during the turn phase, after the page turn: 0.6 s arc, apex 110 px, from the board centre into the pumpkin patch)
-w.flowers[] = the PUMPKIN PATCH { i, x, y (bottom centre, the strip line = groundY − 4), grow 0..1 (spring with ≈ 30 % overshoot: may
+w.flowers[] = the PUMPKIN PATCH { i, x, y (bottom centre = the BOTTOM train's hay top − 4 = layout.tray.rows[last].line − 4: on the
+           grass just behind / above the bottom train — never on the track under a wagon; draw it BEFORE the trains), grow 0..1 (spring with ≈ 30 % overshoot: may
            exceed 1 for a moment = the squash-and-stretch swell), color (hex, matches kind: '#F2A65A' | '#F4EAD2' | '#C9C46A'),
            kind 0 round orange pumpkin | 1 little cream-white pumpkin | 2 striped green-gold gourd (= i % 3), sway (rad, rotate about
            the base: wind × 0.15 + idle), pulse 0..1 (finale wobble-hop bump) } + _pgrow
@@ -150,12 +152,19 @@ w.talk / w.pictures  as before (pictures: [{scene, season, flip, level, round, t
   `maxSize` = 1.35 × item at ages ≤ 4 (the size topic's big piece), else item.
 - **The train band.** Wheels on the track `groundY − 2`; the hay top `bedLift = 0.42 × item` above it; a piece stands with its bottom
   `0.18 × boxH` in the hay, so its upright top is `0.82 × boxH` above the hay; tipped to ±0.3 rad its highest corner reaches
-  `standReach = 0.82 h·cos θ* + w/2·sin θ*` (θ* = min(0.3, atan(w/2 / 0.82 h)); 0.931 × size for a square piece);
-  `rowH = bedLift + bobMax 9 + standReach(maxSize)` (198 px at item 112, ages ≤ 4; 234 at item 134).
+  `standReach = (1 − k) h·cos θ* + w/2·sin θ*` (θ* = min(0.3, atan(w/2 / (1 − k) h)); 0.931 × size for a square piece at k = 0.18,
+  1.026 × size for a card at k = 0.08); `rowH = bedLift + bobMax 9 + max(standReach(maxSize, 0.18), standReach(item, 0.08))` (198 px
+  at item 112, ages ≤ 4; ages 5+ 0.42 + 9 + 1.026 item).
   **Landscape:** tray.y (zone line) = min(H − ins.bottom − item − (phones 76 : 96), track − rowH − 44); ONE row.
   **Portrait:** row 0 on the track (right of Nana); rows above are `max(1.3 item, rowH + 6)` apart (beside Nana, else lifted above her
   head and extended left to ins.left + 24); tray.y = rows[0].top − 44. → every piece corner, tipped to 0.3 rad on a body bounced
   up 9 px, stays **≥ 44 px below the board drop zone**; a row's highest corner stays ≥ 6 px below the wheels of the row above.
+- **Per round (portrait):** `computeLayout(…, nNeed)` — the world re-lays out at every round start with the round's piece count:
+  the item tier is chosen for maxPieces (pieces never change size between rounds), but a round that needs fewer train rows gets
+  them (and the board grows into the freed band). iPad 820×1180 age 4: 3-piece rounds 672×431 on one train, 4-piece rounds 672×228
+  on two. Landscape never changes per round (one row anyway). The board / slots / trains of a round are fixed once it starts.
+- **Umbrella:** a portrait row that reaches over Nana (x0 < her box's right edge) keeps its wheels ≥ 44 px above her box (her rain
+  leaf umbrella); while a row starting at her right edge holds enough pieces it stays beside her instead.
 - **Row x:** pieces stand from Nana's padded box's right edge (x0 = nanaBox right; above her head: ins.left + 24) to
   `x1 = W − ins.right − 6 − tractorW (0.95 item) − couple (0.06 item)`: the tractor's room is reserved at every row's right end.
 - **Trains** (`_layoutPieces`): one per used row. Spots as before (the fewest rows from the bottom, spacing clamp(span / (c − 1), 1.3,
@@ -171,11 +180,11 @@ w.talk / w.pictures  as before (pictures: [{scene, season, flip, level, round, t
 | what | how | numbers |
 |---|---|---|
 | paper wipe-in | `unroll` = 1 − (1 − u)³ over 0.7 s; `ox` springs 60 → 0, `tilt` = vox × 4e-4 (≤ 0.04); `boardIn` | ω 11, ζ 0.68 |
-| **train drive-in** | from 0.15 s (`wave`): from ox = −inD (the tractor's nose 20 px off the LEFT edge) a trapezoid speed profile — accelerate 36 % of T, cruise, brake 30 % — reaching the spot at T = clamp(0.5 + 0.00038·D, 0.7, 1.05) s (the longest train's distance; all trains of a round share T) with v_end = kickFor(12 px, ω 7, ζ 0.55) ≈ 160 px/s; then the parking spring takes over: ≈ 12 px overshoot (less when the tractor's nose would leave the safe area), a ≈ 1.4 px roll-back, settled ≈ 1 s later. `parked {row, x, y}` + `pieceLand` per piece + a 3 px suspension dip at the hand-over (= the stop). Peak speed ≈ 1500–2300 px/s, accelerations ≈ 4000–6500 px/s². The ask follows at max(1.1 s, the stop): 1.10–1.22 s after the round starts (was 1.22–1.25) | ω 7, ζ 0.55 |
+| **train drive-in** | from 0.15 s (`wave`): from ox = −inD (the tractor's nose 20 px off the LEFT edge) a trapezoid speed profile — accelerate 36 % of T, cruise, brake 30 % — reaching the spot at T = clamp(0.9 + 0.0004·D, 1.15, 1.45) s (QA: 0.7–1.05 s was too fast to follow) (the longest train's distance; all trains of a round share T) with v_end = kickFor(12 px, ω 7, ζ 0.55) ≈ 160 px/s; then the parking spring takes over: ≈ 12 px overshoot (less when the tractor's nose would leave the safe area), a ≈ 1.4 px roll-back, settled ≈ 1 s later. `parked {row, x, y}` + `pieceLand` per piece + a 3 px suspension dip at the hand-over (= the stop). Peak speed ≈ 870–1500 px/s, accelerations ≈ 1800–3500 px/s². The ask follows at the stop: 1.33–1.62 s after the round starts (sim mean 1.40, p90 1.50; washing line 1.22–1.25) | ω 7, ζ 0.55 |
 | wheels | `wheelA += Δox / wheelR` every sub-step (exact, also for the roll-back and the drive-off) | wheelR 0.14 item |
 | suspension | `bob` damped spring (bodies only); a random bump (1–2.6 px first peak + a ± 0.025 rad wobble on its pieces) every 0.7–1.3 × 60 px of travel; clamp ± 9 | ω 15, ζ 0.28 |
-| **standing pieces** | inverted spring-pendulum about the base: θ'' = −k θ − c θ' + k·0.12·wind − 0.06·clamp(a_train, ± 7000)/L + kicks; L = boxH/2 − sink; \|θ\| ≤ 0.3 (reflect × −0.3); outer pieces never tip off the screen (box corners about the base inside the safe area + 2 px). ω₀ = 9.5 rad/s (period 0.68 s), ζ = 0.26 → 2–3 visible wobbles, a 0.25 rad kick < 0.01 rad in ≈ 1.3 s | k 90, c 5 |
-| lean in the drive | accelerating: tops lean back (θ ≈ −0.12 … −0.19 rad); braking: forward (≈ +0.13 … +0.21); then they wobble 2–3 times through the overshoot and roll-back and settle < 0.01 rad within 2.5 s of the stop | |
+| **standing pieces** | inverted spring-pendulum about the base: θ'' = −k θ − c θ' + k·0.12·wind − 0.16·clamp(a_train, ± 7000)/L + kicks; L = boxH/2 − sink; \|θ\| ≤ 0.3 (reflect × −0.3); outer pieces never tip off the screen (box corners about the base inside the safe area + 2 px). ω₀ = 9.5 rad/s (period 0.68 s), ζ = 0.26 → 2–3 visible wobbles, a 0.25 rad kick < 0.01 rad in ≈ 1.3 s | k 90, c 5 |
+| lean in the drive | accelerating: tops lean back (θ ≈ −0.11 … −0.20 rad); braking: forward (≈ +0.08 … +0.23); then they wobble 2–3 times through the overshoot and roll-back and settle < 0.01 rad within 2.5 s of the stop | |
 | wind lean | steady wind w → θ = 0.12 w: breezy gusts ± 0.8 → ≈ ± 0.1 rad (measured p95 5°, max 17° incl. kicks), calm moods ≤ 0.02 | |
 | idle wiggle | every 2.6–5 s one standing piece gets a wobble kick ("pick me!") | 0.12 rad |
 | drag | as before: spring follow, lift 0 → 1, scale 1.12, pendulum tilt from the velocity (± 0.35) | ω 28, ζ 0.75; tilt ω 9, ζ 0.35 |
@@ -183,11 +192,11 @@ w.talk / w.pictures  as before (pictures: [{scene, season, flip, level, round, t
 | snap / near / wrong | as before (snap 0.16 s ease-out-back; near-miss arc apex 36 px; wrong shake ± 10 px 0.4 s then an arc, apex 120 px) — every arc home ends EXACTLY at the spot's live position (the arc is shifted smoothly onto the moving / bouncing base) | |
 | **back in the hay** | stands up at its base: wobble kick 0.22 rad (in the direction it was flying; straight down: random), the wagon dips (+8 px), neighbours wobble ± 0.05, `hay` = 1, squash 0.6 × the landing squash; `peg {id, kind, x, y}` + `hayPuff {kind:'land'}` EVERY time | |
 | tap | glides back to its spot (0.16 s, straight), wobble kick 0.25 rad (top away from the finger), wagon dip 3 px, `tapPiece` (on release) + `peg {kind:'tap'}` | |
-| counting / alive | as before; farm alive motions: tractor rolls to and fro ± 12 px with putt-putt bumps, lantern swings on its handle (± 0.2 rad), bucket wobbles on its rim, barrow trundles ± 14 px, kite floats up + sways, can tips and pours, birdhouse sways, boot hops; cow / horse / goat / sheep nod (head bob), hen pecks, pig wiggles, duck / rabbit hop twice; shapes / eggs / dots / glyphs a bounce wave | alive 2.4 s |
+| counting / alive | as before; farm alive motions: the milk churn rocks on its base (± 0.1 rad, 1.2 Hz, 3 px bob), lantern swings on its handle (± 0.2 rad), bucket wobbles on its rim, barrow trundles ± 14 px, kite floats up + sways, can tips and pours, birdhouse sways, boot hops; cow / horse / goat / sheep nod (head bob), hen pecks, pig wiggles, duck / rabbit hop twice; shapes / eggs / dots / glyphs a bounce wave | alive 2.4 s |
 | **page turn** | `boardOut`; board.turn = smooth(t / 0.9) | 0.9 s |
 | **train drive-off** | 0.6 s into the turn: `trainOut`, the empty train accelerates away to the right from rest (ox = outD·(t/0.95)², constant acceleration ≈ 3000 px/s², wheels rolling) until its last wagon is past the right edge (`mode 'gone'`, a = 0) at 1.55 s — inside the old 1.65 s turn, so the next round starts exactly as before | 0.95 s |
 | **seed → plant** | then `w.seed` flies on an arc from the board centre to pumpkin spot i (0.6 s, apex 110 px, never above ins.top + 30; the target follows a resize) → `plant {i, x, y}`, Nana happy hop, `w.flowers[i]` grows (spring ω 6.5, ζ 0.35: ≈ 30 % overshoot = the swell, at 0.95 by ≈ 0.45 s, settled ≈ 1.2 s); the next round 0.15 s later. Turn phase total 1.65 s (unchanged) | |
-| pumpkin patch | 16 slots between Nana's right edge + 40 and the right edge − 40 at groundY − 4, filled in a spread (bit-reversed) order 0, 8, 4, 12, 2, …; recomputed on resize; sway = wind × 0.15 + 0.05 sin(1.4 t + φ) | |
+| pumpkin patch | 16 slots between Nana's right edge + 40 and the right edge − 40 at the bottom train's hay top − 4 (on the grass behind the train: the pumpkins peek up between the standing pieces; never on the track), filled in a spread (bit-reversed) order 0, 8, 4, 12, 2, …; recomputed on resize; sway = wind × 0.15 + 0.05 sin(1.4 t + φ) | |
 | **finale** | sessionDone: every pumpkin pulses (`pulse` sin over 0.5 s = a wobble-hop) in a wave left → right, `bloomWave {i, k, n, x, y}` 0.25 s apart; 0.3 s after the last: `bloom {x, y}` — the prize pumpkin rises (ease-out 0.8 s, landing squash 0.12), at 1.6 s `bloomOpen {x, y (its top)}` + Nana cheers, `open` 0 → 1 (ω 4, ζ 0.8, ≈ 0.8 s: three wobbly swells, the rosette at ≥ 0.6), glow over 0.6 s; it sways 0.6 × the pumpkins | |
 | hint hand | as before (1.6 s cycle from the piece's rest centre — riding the train — to the slot) | |
 | **chick** | 3–8 s after the first ask (surprise round): it flutters down (wings up, 20 px, fading in 0.6 s) at the RIGHT end of its ledge (the top of the board frame, else the speech bubble, else the bottom frame — never over Nana, the HUD, the bubble or any piece's hit circle + 20 px); HOPS LEFT at **70 px/s** (2.5 hops/s, 12 px arcs) 1.5–2.5 s to the spot farthest from the open shadows, pauses 2 s pecking at the ground (1.4 pecks/s), hops back right; ≈ 7 s after it appeared it flaps up 20 px and fades in place (0.6 s). Tap → `chickTap`: flaps its wings 1.2 s with little hops, then hops on (≥ 2 s more). Untapped → once more 5 s later. Leaves at once when the picture is done | width 96 |
@@ -197,15 +206,15 @@ w.talk / w.pictures  as before (pictures: [{scene, season, flip, level, round, t
 ### CONFIG — hay wagon train block (`game/js/world.js`)
 ```js
 trackUp: 2, bedLiftK: 0.42, wheelRK: 0.14, tractorWK: 0.95, tractorHK: 0.82, coupleK: 0.06, wagonPadK: 0.12, trainSide: 6,
-perWagon: 3, sinkK: 0.18, rowPadLine: 6,
-hayK: 90, hayDamp: 5, hayMax: 0.3, windLean: 0.12, accK: 0.06, accMax: 7000,
+perWagon: 3, sinkK: 0.18, sinkCardK: 0.08, cardKinds: ['eggs', 'dots', 'glyph', 'number'], umbrellaClear: 44, rowPadLine: 6,
+hayK: 90, hayDamp: 5, hayMax: 0.3, windLean: 0.12, accK: 0.16, accMax: 7000,
 bobOmega: 15, bobZeta: 0.28, bobMax: 9, bobPick: -6, bobLand: 8, bobTap: 3, bobPark: 3,
 bumpEvery: 60, bumpPx: [1, 2.6], bumpKick: 0.025, landKick: 0.22, tapKick: 0.25, nearKick: 0.05, hayPuffTime: 0.5, tapBackTime: 0.16,
-driveDelay: 0.15, driveT0: 0.5, drivePerPx: 0.00038, driveTMin: 0.7, driveTMax: 1.05, driveAcc: 0.36, driveBrake: 0.3,
+driveDelay: 0.15, driveT0: 0.9, drivePerPx: 0.0004, driveTMin: 1.15, driveTMax: 1.45, driveAcc: 0.36, driveBrake: 0.3,
 parkOmega: 7, parkZeta: 0.55, parkOver: 12, outAt: 0.6, outTime: 0.95,
 spotGap: 12,   // (layout) real-size spacing: neighbours ≥ max(1.3 item, mean size + 12)
 // chick: chickStay 7, chickSpeed 70, chickStepHz 2.5, chickHopPx 12, chickPause 2.0, chickWalkMin 1.5, chickWalkMax 2.5, chickPeckHz 1.4, chickRise 20
-// flowerColors (pumpkins): ['#F2A65A', '#F4EAD2', '#C9C46A']
+// flowerColors (pumpkins): ['#F2A65A', '#F4EAD2', '#C9C46A'], flowerAboveHay: 4
 // REMOVED: dropDelay, dropStagger, restRot, slide*, pegLen, pegAbove, hangPadB, lineOver, rope*, swing*, windSwing, pegKick,
 //          peg*Time, dripEvery
 ```
@@ -239,7 +248,7 @@ min 2 rounds, short-round budget 30 / 48 / 62 s, one surprise round per chapter 
 Removed: **`drip`** (no rain drips off the pieces; rain may splash on the wagons — weather only), `splash`, `scrollCatch`.
 
 ## 8. Content (`FW.Content`, DESIGN §0.2 / §5.1)
-- OBJECTS bucket, boot, can, barrow, birdhouse, kite, tractor, lantern; ANIMALS cow, pig, sheep, hen, horse, goat, duck, rabbit; SCENES
+- OBJECTS bucket, boot, can, barrow, birdhouse, kite, churn (milk churn), lantern; ANIMALS cow, pig, sheep, hen, horse, goat, duck, rabbit; SCENES
   colors yard · shapes barn · count henhouse · animals / initial meadow · size field · letters / lower / add / sub / oddeven fence.
   Counting at ages ≤ 4: `kind 'eggs'` (nameKind `eggs`, n 1–5).
 - `initial`: EN cow C, pig P, sheep S, hen H, horse H, goat G, duck D, rabbit R → 7 distinct initials; VI (noun after "con") bò B,
@@ -280,6 +289,10 @@ baseline above (that run had levelDoneTime 3.6 s; it is 5.0 s now).
 Earlier history (Pom's Puzzle Town / Treasure Map QA rounds 2 and 5) is why assistAfterYoung = 3, askGap = 1.0, chapterTimeLimit = 65,
 chapterMinRounds = 2, a distractor in every round but the first warm-up, sizeK 1.35 / 0.9.
 
+**QA fix round (2026-12-06, slower drive-in, per-round portrait rows, card sink, pumpkins above the hay):** `hs_playtest --n 40
+--ages 3,4 --models typical,slow3,taponly` (0 failed): typical 6.0 (6.5) / 5.9 (6.3), slow3 7.1 (7.9) / 7.4 (8.3), tap-only 6.2 / 6.0 —
+unchanged; `extra_stats --n 30`: round → first ask 1.40 s (p90 1.50), turn → next round 1.67 s.
+
 ## 12. Deviations from DESIGN (agreed / to note)
 - State during alive / turn is `roundDone` (phase `alive` / `turn`); `sx`, `sy` include the lift scale; `w.pieces` is in draw order;
   slots and placed pieces are in board rest coordinates.
@@ -296,8 +309,13 @@ chapterMinRounds = 2, a distractor in every round but the first warm-up, sizeK 1
   pecks; it flutters down / up in place instead of walking in.
 - `w.fish` = the piglet; it sits at the bottom of the bubble band right of the board (portrait: under the board's corner, above
   rows[0].top − 26).
-- The pumpkin patch is filled in a spread order (not left → right) so a 4-round chapter already decorates the whole strip; it sits at
-  groundY − 4, i.e. partly behind the train (render draws it behind the pieces).
+- The pumpkin patch is filled in a spread order (not left → right) so a 4-round chapter already decorates the whole strip; it sits
+  on the grass just above the bottom train's hay (rows[last].line − 4), behind the train and the standing pieces — the track is
+  full of train on every layout (Nana on the left, the tractor's room on the right), so there is no clear x range for it there.
+- Help: once the assist has armed (assistAfter presses without progress), it STAYS armed — every grab gives the asked piece and a
+  tap glides it in — until the asked piece is placed (a touchcancel / near miss / wrong drop of the assisted piece no longer
+  resets it; QA P2).
+- Rotation: a piece still flying home when the viewport changes is put back at once — with its `peg` (kind of its flight).
 - `leaf_b` stays a sprite (the `leaves` burst); the ambient breezy emitter uses `leaf_a` + `hay`.
 
 ## 13. QA fix round (2026-12-02, after the first visual / functional / playtest QA)

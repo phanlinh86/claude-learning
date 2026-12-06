@@ -49,7 +49,7 @@
 
   var LANGS = ['en', 'vi'];
   var ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];
-  var OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'tractor', 'lantern'];
+  var OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern'];
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var PIECE_KINDS = ['obj', 'shape', 'eggs', 'bunch', 'dots', 'animal', 'glyph'];
@@ -69,11 +69,12 @@
   NAMES.en.size = { big: 'big', small: 'small' };
   NAMES.vi.size = { big: 'to', small: 'nhỏ' };
   // DESIGN §0.2 / §0.6: the farm things. EN uses the word a 4-year-old knows ("bucket", "watering can", "wheelbarrow");
-  // VI always with its classifier ("cái xô", "chiếc ủng", "chiếc máy cày", "chiếc đèn bão").
+  // VI always with its classifier ("cái xô", "chiếc ủng", "chiếc đèn bão"); churn = a farm milk churn, "bình sữa".
+  // (The tractor is the train's engine, never an answer piece: "tractor" / "máy cày" appear only in train lines.)
   NAMES.en.obj = { bucket: 'bucket', boot: 'boot', can: 'watering can', barrow: 'wheelbarrow', birdhouse: 'birdhouse',
-    kite: 'kite', tractor: 'tractor', lantern: 'lantern' };
+    kite: 'kite', churn: 'milk churn', lantern: 'lantern' };
   NAMES.vi.obj = { bucket: 'cái xô', boot: 'chiếc ủng', can: 'bình tưới', barrow: 'xe cút kít', birdhouse: 'nhà chim',
-    kite: 'con diều', tractor: 'chiếc máy cày', lantern: 'chiếc đèn bão' };
+    kite: 'con diều', churn: 'bình sữa', lantern: 'chiếc đèn bão' };
   NAMES.en.animal = { cow: 'cow', pig: 'pig', sheep: 'sheep', hen: 'hen', horse: 'horse', goat: 'goat', duck: 'duck',
     rabbit: 'rabbit' };
   NAMES.vi.animal = { cow: 'con bò', pig: 'con heo', sheep: 'con cừu', hen: 'con gà mái', horse: 'con ngựa', goat: 'con dê',
@@ -127,8 +128,8 @@
 
   // extra accepted spoken forms per kind/value (names are always accepted automatically).
   // No form is shared by two values of the same kind. When one form is inside another ("gà" / "gà mái", "chim" / "nhà
-  // chim", "đèn" / "đèn bão") the matcher prefers the longer one, so both still resolve to the right value.
-  // Southern + Northern Vietnamese: heo / lợn, xô / thùng, máy cày / máy kéo / xe công nông.
+  // chim", "đèn" / "đèn bão", "can" / "milk can", "bình" / "bình sữa", "thùng" / "thùng sữa") the matcher prefers the longer one, so both still resolve to the right value.
+  // Southern + Northern Vietnamese: heo / lợn, xô / thùng, bình sữa / thùng sữa / can sữa.
   var WORDS = {
     en: {
       color: { red: ['red', 'read', 'reds'], blue: ['blue', 'blew', 'blues'], yellow: ['yellow', 'yello'],
@@ -144,7 +145,7 @@
         can: ['watering can', 'watering cans', 'can', 'cans', 'sprinkler can'],
         barrow: ['wheelbarrow', 'wheel barrow', 'wheelbarrows', 'barrow'],
         birdhouse: ['birdhouse', 'bird house', 'birdhouses', 'bird box', 'nest box'], kite: ['kite', 'kites'],
-        tractor: ['tractor', 'tractors', 'farm tractor', 'tracker', 'tracter'],
+        churn: ['milk churn', 'churn', 'churns', 'milk churns', 'milk can', 'milk cans', 'can of milk', 'milk jug'],
         lantern: ['lantern', 'lanterns', 'lamp', 'lamps', 'storm lantern', 'oil lamp'] },
       animal: { cow: ['cow', 'cows', 'moo cow', 'cattle', 'moo'], pig: ['pig', 'pigs', 'piggy', 'piggie', 'hog', 'oink'],
         sheep: ['sheep', 'sheeps', 'lamb', 'lambs', 'baa', 'little lamb'],
@@ -169,8 +170,7 @@
         barrow: ['xe cút kít', 'cút kít', 'xe rùa', 'xe đẩy', 'cái xe cút kít'],
         birdhouse: ['nhà chim', 'nhà cho chim', 'tổ chim', 'chuồng chim', 'cái nhà chim'],
         kite: ['diều', 'cái diều', 'con diều'],
-        tractor: ['chiếc máy cày', 'máy cày', 'xe máy cày', 'xe cày', 'cái máy cày', 'máy kéo', 'xe máy kéo', 'xe công nông',
-          'công nông'],
+        churn: ['bình sữa', 'cái bình sữa', 'thùng sữa', 'can sữa', 'bình đựng sữa', 'thùng đựng sữa'],
         lantern: ['chiếc đèn bão', 'đèn bão', 'cái đèn bão', 'đèn', 'cái đèn', 'cây đèn', 'đèn dầu', 'đèn lồng'] },
       animal: { cow: ['con bò', 'bò', 'bò sữa', 'con bò sữa', 'chú bò', 'bò con'],
         pig: ['con heo', 'heo', 'con lợn', 'lợn', 'heo con', 'lợn con', 'chú heo', 'chú lợn'],

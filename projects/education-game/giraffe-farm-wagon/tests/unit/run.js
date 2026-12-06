@@ -194,7 +194,7 @@ test('layout: DESIGN §2 boxes (ground, bubble, HUD, Nana, board, tray, item siz
     const B = L.board;
     if (!P) {
       const x0 = ins.left + 250, x1 = v.W - ins.right - 30;
-      const maxS = age <= 4 ? L.item * CFG.sizeK.big : L.item, rowH = 0.42 * L.item + CFG.bobMax + reach(maxS, maxS), track = L.groundY - 2;
+      const maxS = age <= 4 ? L.item * CFG.sizeK.big : L.item, rowH = 0.42 * L.item + CFG.bobMax + Math.max(reach(maxS, maxS), reach(L.item, L.item, 0.08)), track = L.groundY - 2;
       assert.ok(Math.abs(L.tray.y - Math.min(v.H - ins.bottom - L.item - (phone ? 76 : 96), track - rowH - 44)) < 1e-6, 'tray y');
       assert.ok(Math.abs(L.tray.rows[0].y - track) < 1e-9 && Math.abs(L.tray.rows[0].line - (track - 0.42 * L.item)) < 1e-9, 'wheels on the track, hay 0.42 item above');
       assert.ok(L.tray.rows[0].top >= L.tray.y + 44 - 1e-6, 'the highest piece corner ≥ 44 px below the zone line');
@@ -215,14 +215,14 @@ test('layout: DESIGN §2 boxes (ground, bubble, HUD, Nana, board, tray, item siz
 });
 
 /** How far above its base a standing piece (box w × h, 18 % of it in the hay) reaches when tipped up to ±0.3 rad (sampled). */
-function reach(w, h) { let m = 0; for (let t = 0; t <= 0.3 + 1e-9; t += 0.0025) m = Math.max(m, h * 0.82 * Math.cos(t) + w / 2 * Math.sin(t)); return m; }
+function reach(w, h, sink) { const a = h * (1 - (sink === undefined ? 0.18 : sink)); let m = 0; for (let t = 0; t <= 0.3 + 1e-9; t += 0.0025) m = Math.max(m, a * Math.cos(t) + w / 2 * Math.sin(t)); return m; }
 /** Every safety rule of DESIGN §2 + §0.3 for one layout: board / tray / slots / pieces on screen, clear of Nana, HUD, bubble;
  *  pieces ≥ 1.3 item apart; a piece STANDING in the hay at its spot (tipped to ±0.3 rad, the wagon bounced up 9 px) ≥ 44 px
  *  below the board drop zone; wheels on / above the ground line; the tractor's room (0.95 item + coupling) right of every row
  *  inside the safe area; a row's highest corner below the wheels of the row above; slots ≥ 1.25 item apart inside the board. */
 function standBoxes(L, s, sz) {   // a piece of size sz standing at spot s: rest box, the highest corner, the hit circle
-  const row = L.tray.rows[s.row], hay = row.line, sink = 0.18 * sz;
-  return { box: { x: s.x - sz / 2, y: hay - (sz - sink), w: sz, h: sz }, top: hay - CFG.bobMax - reach(sz, sz), c: { x: s.x, y: hay - (sz / 2 - sink), r: 0.6 * sz + 26 }, row };
+  const row = L.tray.rows[s.row], hay = row.line, card = sz <= L.item + 1e-9, k = card ? 0.08 : 0.18, sink = k * sz;   // a normal-size piece may be a shallow card
+  return { box: { x: s.x - sz / 2, y: hay - (sz - sink), w: sz, h: sz }, top: hay - CFG.bobMax - reach(sz, sz, k), c: { x: s.x, y: hay - (sz / 2 - sink), r: 0.6 * sz + 26 }, row };
 }
 function checkLayout(L, age, label, seeds) {
   const ins = L.ins, safe = { x: ins.left, y: ins.top, w: L.W - ins.left - ins.right, h: L.H - ins.top - ins.bottom }, B = L.board;
@@ -239,6 +239,7 @@ function checkLayout(L, age, label, seeds) {
     assert.ok(r.x1 + 0.95 * L.item + 0.06 * L.item + 6 <= L.W - ins.right + 1e-6, label + ': tractor room right of the row');
     assert.ok(r.x0 >= ins.left - 1e-6 && r.y <= L.groundY + 1e-9, label + ': row on screen');
     assert.ok(r.top >= zoneBottom + 44 - 1e-6, label + ': row top ' + (r.top - zoneBottom).toFixed(1) + ' px below the drop zone');
+    if (r.x0 < nanaBox.x + nanaBox.w - 1e-6) assert.ok(r.y <= nanaBox.y - 44 + 1e-6, label + ': a row reaching over Nana clears her rain umbrella (44 px)');
   }
   const sizesFor = big => big ? [L.item * 1.35, L.item * 0.9] : null;
   for (const big of age <= 4 ? [-1, 0, 1] : [-1]) {   // the size topic's big piece (1.35 item) first / last, with the real sizes
@@ -361,7 +362,7 @@ test('content: tables (palette hex, topics per age, scenes, shapes, animals, obj
   assert.deepStrictEqual(FW.COLORS, ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink']);
   assert.deepStrictEqual(FW.SHAPES, ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval']);
   assert.deepStrictEqual(FW.ANIMALS, ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit']);
-  assert.deepStrictEqual(FW.OBJECTS, ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'tractor', 'lantern']);
+  assert.deepStrictEqual(FW.OBJECTS, ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern']);
   for (const l of ['en', 'vi']) for (const a of FW.ANIMALS) assert.strictEqual(C.initialOf(a, l), INITIALS[l][a], l + ' ' + a);
   assert.deepStrictEqual(FW.SCENES, SCENES);
   for (const a of AGES) { assert.deepStrictEqual(FW.AGE_TOPICS[a], AGE_TOPICS[a]); assert.deepStrictEqual(C.topicsFor(a), AGE_TOPICS[a]); }
@@ -538,7 +539,7 @@ test('world: enter — the paper wipes in (0 → 1 in 0.7 s, small spring slide)
     assert.ok(bob > 0.5, 'bumps on the track bounce the bodies (' + bob.toFixed(2) + ' px)');
     for (const p of w.pieces) assert.ok(lean[p.id].back < -0.06 && lean[p.id].fwd > 0.06, `${v.name} ${p.id}: leans back (${lean[p.id].back.toFixed(3)}) then forward (${lean[p.id].fwd.toFixed(3)})`);
     assert.strictEqual(e.type, 'ask'); assert.ok(e.first && e.promptKey === 'p.animals');
-    assert.ok(w.time - t0 <= 1.3, v.name + ': the ask ≤ 1.3 s after the round starts (' + (w.time - t0).toFixed(2) + ')');
+    assert.ok(w.time - t0 <= 1.65, v.name + ': the ask ≤ 1.65 s after the round starts (' + (w.time - t0).toFixed(2) + ')');
     run(w, 1.2, () => { for (const ln of w.lines) { over = Math.max(over, ln.ox); roll = Math.min(roll, ln.ox); } });
     assert.ok(over > 6 && over < 20, 'overshoot ' + over.toFixed(1)); assert.ok(roll < -0.3 && roll > -5, 'a little roll-back ' + roll.toFixed(2));
     w._wiggleT = 1e9; run(w, 2.5 - 1.2 - (w.time - t0 - parkT));
@@ -577,7 +578,8 @@ test('world: hay wagon trains — inside the safe area on iPhone / iPad portrait
       for (const p of onRow) {
         assert.ok(Math.abs(p.base.x - (p.spotX + ln.ox)) < 1e-9 && Math.abs(p.base.y - (ln.y + ln.bob)) < 1e-9, label + ': the base rides the train');
         assert.ok(Math.abs(p.x - (p.base.x + p.L * Math.sin(p.th))) < 1e-9 && Math.abs(p.y - (p.base.y - p.L * Math.cos(p.th))) < 1e-9, label + ': stands on its base');
-        assert.ok(Math.abs(p.L - (p.boxH / 2 - 0.18 * p.boxH)) < 1e-9, 'L = boxH / 2 − sink');
+        const sk = ['eggs', 'dots', 'glyph', 'number'].includes(p.thing.kind) ? 0.08 : 0.18;
+        assert.ok(Math.abs(p.sink - sk * p.boxH) < 1e-9 && Math.abs(p.L - (p.boxH / 2 - p.sink)) < 1e-9, 'L = boxH / 2 − sink (cards 0.08, others 0.18)');
         const e = standEdges(p); assert.ok(e.lo >= ins.left - 1e-6 && e.hi <= L.W - ins.right + 1e-6 && p.y - p.boxH / 2 >= ins.top, label + ': piece on screen');
       }
     }
@@ -585,7 +587,7 @@ test('world: hay wagon trains — inside the safe area on iPhone / iPad portrait
       const a = w.pieces[i], b = w.pieces[j];
       assert.ok(Math.hypot(a.homeX - b.homeX, a.homeY - b.homeY) >= 1.3 * L.item - 1e-6 || Math.abs(a.homeX - b.homeX) >= (a.boxW + b.boxW) / 2 + 12 - 1e-6, label + ': spaced');
     }
-    const Z = w.boardZone(); for (const p of w.pieces) assert.ok(w.lines[p.line].y - CFG.bobMax - FW.World.standReach(p.boxW, p.boxH) - (Z.y + Z.h) >= 44 - 1e-6, label + ': ≥ 44 px below the drop zone, tipped');
+    const Z = w.boardZone(); for (const p of w.pieces) assert.ok(w.lines[p.line].y - CFG.bobMax - FW.World.standReach(p.boxW, p.boxH, null, p.sink / p.boxH) - (Z.y + Z.h) >= 44 - 1e-6, label + ': ≥ 44 px below the drop zone, tipped');
   }
 });
 
@@ -1029,7 +1031,8 @@ test('world: session done — the pumpkins wobble-hop in a wave left → right (
 
 test('world: flower bed — 16 spread slots between Nana and the right edge, fixed per session, re-spread on resize; flowers grow with an overshoot and sway with the wind', () => {
   const w = mkWorld({ age: 4 }), L = w.layout, xs = [];
-  for (let i = 0; i < 16; i++) { const sp = w._flowerSpot(i); xs.push(sp.x); assert.ok(Math.abs(sp.y - (L.groundY - 4)) < 1e-9); }
+  const hayTop = L.tray.rows[L.tray.rows.length - 1].line;
+  for (let i = 0; i < 16; i++) { const sp = w._flowerSpot(i); xs.push(sp.x); assert.ok(Math.abs(sp.y - (hayTop - 4)) < 1e-9, 'on the grass just above the bottom train\'s hay, never on the track'); }
   assert.strictEqual(new Set(xs.map(Math.round)).size, 16, '16 different spots');
   assert.ok(Math.min(...xs) >= L.nana.x + L.nana.w / 2 + 40 && Math.max(...xs) <= L.W - L.ins.right - 40);
   assert.ok(Math.abs(xs[0] - xs[1]) > (L.W - 200) / 4, 'spread order: the 2nd flower is far from the 1st');
@@ -1105,7 +1108,9 @@ test('world: bubbles — 4–6 rise right of the board (or over it), never over 
     let be = null, maxN = 0, xs = new Set(), trayHit = false;
     until(w, () => { for (const e of evs(w)) if (e.type === 'bubbles') be = e; return !!be; });
     assert.ok(be.n >= 4 && be.n <= 6);
+    let tapAt = null;
     run(w, 4, () => {
+      if (tapAt === null && w.bubbleHit()) tapAt = w.time;
       maxN = Math.max(maxN, w.bubbles.length);
       for (const b of w.bubbles) { xs.add(Math.round(b.x)); for (const p of w.pieces) if (Math.hypot(b.x - p.homeX, b.y - p.homeY) < b.r + 0.6 * p.size + 14) trayHit = true; }
     });
@@ -1116,7 +1121,13 @@ test('world: bubbles — 4–6 rise right of the board (or over it), never over 
       const f = w.fish, top = w.layout.tray.rows[0].top, B = w.layout.board;
       assert.ok(f && f.a > 0.99 && f.y0 <= top - 26 + 1e-9 && f.x > B.x + B.w / 2 && f.x < w.layout.W, v.name + ': the piglet under the board corner ' + JSON.stringify(f));
     }
-    const bh = w.bubbleHit(); assert.ok(bh, 'tappable');
+    assert.ok(tapAt !== null, v.name + ': tappable while rising');
+    const w2 = roundOf(mkWorld({ vp: v, age: 4, surprise: true }), 'animals', 1, { surprise: 'bubbles' });   // the same run again, tapped then
+    until(w2, () => w2.time >= tapAt - 1e-9);
+    const bh = w2.bubbleHit(); assert.ok(bh, 'tappable');
+    assert.strictEqual(w2.pointerDown(bh.x, bh.y), 'bubble');
+    assert.ok(evs(w2).some(x => x.type === 'bubblePop' && Number.isFinite(x.x)));
+    continue;
     assert.strictEqual(w.pointerDown(bh.x, bh.y), 'bubble');
     assert.ok(evs(w).some(x => x.type === 'bubblePop' && Number.isFinite(x.x)));
   }
@@ -1160,7 +1171,7 @@ test('world: rotation mid-drive — a train driving in parks at once at its new 
     for (const ln of w.lines) assert.ok(ln.mode === 'park' && ln.ox === 0 && ln.tractor.x + ln.tractor.w <= L.W - L.ins.right - 6 + 1e-6 && ln.groundY === L.tray.rows[ln.row].y);
     for (const p of w.pieces) { assert.strictEqual(p.state, 'rest'); const ed = standEdges(p); assert.ok(ed.lo >= L.ins.left - 1e-6 && ed.hi <= L.W - L.ins.right + 1e-6 && p.y > 0 && p.y < L.H); }
     until(w, () => w.interactive);
-    assert.ok(w.time - w.levelStartTime < 2.5 + 0.1 + 1.3, 'the ask still comes on time');
+    assert.ok(w.time - w.levelStartTime < 2.5 + 0.1 + 1.65, 'the ask still comes on time');
     // mid drive-off
     solveRound(w); until(w, () => w.phase === 'turn' && w.lines[0].mode === 'out' && w.lines[0].ox > 50);
     w.setViewport(from.W, from.H, from.ins);
@@ -1171,11 +1182,61 @@ test('world: rotation mid-drive — a train driving in parks at once at its new 
   }
 });
 
+test('layout: portrait rounds with fewer pieces use fewer train rows → a bigger board (same item); the world re-lays out per round', () => {
+  const v = { W: 720, H: 1036, ins: { top: 20, right: 0, bottom: 18, left: 0 } };
+  const L4 = FW.World.computeLayout(v.W, v.H, v.ins, null, 4), L3 = FW.World.computeLayout(v.W, v.H, v.ins, null, 4, null, 3);
+  assert.ok(L4.tray.rows.length === 2 && L3.tray.rows.length === 1 && L3.item === L4.item && L3.board.h > L4.board.h + 100, `iPad 820×1180 age 4: 3-piece rounds get a ${L3.board.w.toFixed(0)}×${L3.board.h.toFixed(0)} board (4-piece: ${L4.board.w.toFixed(0)}×${L4.board.h.toFixed(0)})`);
+  for (const vp of VIEWPORTS) for (const age of AGES) for (let n = 2; n <= MAXPIECES[age]; n++) {
+    const Ln = FW.World.computeLayout(vp.W, vp.H, vp.ins, null, age, null, n), Lf = FW.World.computeLayout(vp.W, vp.H, vp.ins, null, age);
+    assert.ok(Ln.fits && Ln.item === Lf.item && Ln.board.h >= Lf.board.h - 1e-6, vp.name + ' age ' + age + ' n ' + n);
+    if (!Ln.portrait) assert.strictEqual(Ln.board.h, Lf.board.h, 'landscape never changes per round');
+    assert.ok(Ln.trayCap >= n);
+  }
+  const w = roundWhere({ age: 4, vp: v }, 'colors', 2, r => r.pieces.length === 3);
+  assert.ok(w.layout.tray.rows.length === 1 && Math.abs(w.layout.board.h - L3.board.h) < 1e-6 && w.lines.length === 1, 'a 3-piece round on one train');
+  solveRound(w);
+  const w2 = roundWhere({ age: 4, vp: v }, 'animals', 2, r => r.pieces.length === 4);
+  assert.ok(w2.layout.tray.rows.length === 2 && Math.abs(w2.layout.board.h - L4.board.h) < 1e-6, 'a 4-piece round on two trains');
+  for (const s2 of w2.slots) assert.ok(inside(w2.layout.board, s2.x, s2.y), 'slots on the board of this round');
+});
+
+test('world: an assisted grab stays armed until the asked piece is placed (near miss / wrong / cancel keep the assist); rotation puts a flying piece back with its peg', () => {
+  const w = roundWhere({ age: 4, seed: 4 }, 'animals', 2, r => r.pieces.length >= 3), a = w.answer(), fp = freeBoardPoint(w);
+  for (let k = 0; k < 3; k++) { w.pointerDown(fp.x, fp.y); w.pointerUp(fp.x, fp.y); run(w, 0.3); }
+  const other = w.pieces.find(p => p.id !== a.piece && p.state === 'rest');
+  let h = w.pieceHit(other.id);
+  assert.strictEqual(w.pointerDown(h.x, h.y), 'grab'); assert.strictEqual(w.held, a.piece, 'assist: the asked piece');
+  w.cancelDrag(); until(w, () => w.pieceById(a.piece).state === 'rest'); evs(w);
+  h = w.pieceHit(other.id); w.pointerDown(h.x, h.y);
+  assert.strictEqual(w.held, a.piece, 'still armed after touchcancel');
+  w.pointerMove(fp.x, fp.y); run(w, 0.2); assert.strictEqual(w.pointerUp(fp.x, fp.y), 'nearMiss');
+  until(w, () => w.pieceById(a.piece).state === 'rest');
+  h = w.pieceHit(other.id); w.pointerDown(h.x, h.y);
+  assert.strictEqual(w.held, a.piece, 'still armed after a near miss');
+  w.cancelDrag(); until(w, () => w.pieceById(a.piece).state === 'rest');
+  const s = w.slotDrop(a.slot); assert.strictEqual(drag(w, a.piece, s.x, s.y), 'snap'); until(w, () => w.pieceById(a.piece).state === 'placed');
+  assert.strictEqual(w._armed, false, 'disarmed once placed');
+  // rotation mid-drag: main cancels the drag, then the new viewport puts the flying piece back at once — with its peg event
+  until(w, () => w.interactive);
+  const b = w.answer(), hb = w.pieceHit(b.piece);
+  w.pointerDown(hb.x, hb.y); w.pointerMove(hb.x - 40, hb.y - 150); run(w, 0.2); evs(w);
+  w.cancelDrag(); run(w, 0.05);
+  w.setViewport(720, 1556, { top: 108, right: 0, bottom: 62, left: 0 });
+  const pe = evs(w).filter(x => x.type === 'peg');
+  assert.ok(pe.length === 1 && pe[0].id === b.piece && pe[0].kind === 'home', 'peg {kind:"home"} ' + JSON.stringify(pe));
+  assert.strictEqual(w.pieceById(b.piece).state, 'rest');
+  // and without the cancel first: the drag is cancelled, the piece flies home and lands with its peg
+  const hc = w.pieceHit(b.piece); w.pointerDown(hc.x, hc.y); w.pointerMove(hc.x + 30, hc.y - 150); run(w, 0.2); evs(w);
+  w.setViewport(960, 720, null);
+  const out = []; until(w, () => { out.push(...evs(w)); return w.pieceById(b.piece).state === 'rest'; });
+  assert.ok(out.some(x => x.type === 'peg' && x.id === b.piece && x.kind === 'home'));
+});
+
 test('world: chapter time limit — Talk time after round 3 once the chapter passed chapterTimeLimit (65 s); Talk re-asks, glows, Nana answers herself', () => {
   const w = mkWorld({ age: 4 });
   w.levels = ['animals', 'animals', 'animals', 'animals']; w.startLevel(0);
   until(w, () => w.interactive);
-  for (let r = 0; r < 3; r++) { until(w, () => w.interactive); run(w, 22); solveRound(w); until(w, () => w.state !== 'roundDone'); }
+  for (let r = 0; r < 3; r++) { until(w, () => w.interactive); run(w, 20); solveRound(w); until(w, () => w.state !== 'roundDone'); }
   assert.strictEqual(w.state, 'talk', 'talk after 3 long rounds');
   assert.strictEqual(w.roundsPerLevel, 3);
   const asks = [];

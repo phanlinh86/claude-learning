@@ -42,7 +42,7 @@
   var COLORS = FW.COLORS.slice(0, 6), COLORS5 = FW.COLORS.slice();
   FW.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
   FW.ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];   // DESIGN §0.2 farm animals (no chick / piglet-in-mud: they are surprises)
-  FW.OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'tractor', 'lantern'];   // DESIGN §0.2 farm things
+  FW.OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern'];   // DESIGN §0.2 farm things
   FW.PIECE_KINDS = ['obj', 'shape', 'eggs', 'dots', 'animal', 'glyph'];
 
   FW.AGE_TOPICS = {

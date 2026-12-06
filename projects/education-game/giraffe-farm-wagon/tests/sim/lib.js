@@ -283,7 +283,49 @@ class TapOnly extends Kid {
   }
 }
 
+/** "Grabs while moving" (see train_stats.js): presses the piece it likes during the train's drive-in (where it SAW it `lag` s
+ *  ago ± 18 px) every 0.25–0.5 s until a grab works, and after every ask acts within 0.3–0.8 s (grabs wobbling pieces). */
+class Grabber extends Kid {
+  constructor(w, prof, seed) { super(w, prof, seed); this.hist = new Map(); this.pt = 0; this.target = null; this.lag = 0.2; this.res = { early: 0, grab: 0, grabAsked: 0, miss: 0, other: 0, tries: 0, movingTries: 0, movingHit: 0 }; }
+  onEvent(e) { super.onEvent(e); if (e.type === 'ask') { this.t = this.rf([0.3, 0.8]); } if (e.type === 'round') this.target = null; }
+  record() {
+    const f = this.w.time;
+    for (const p of this.w.pieces) { let h = this.hist.get(p.id); if (!h) this.hist.set(p.id, h = []); h.push({ t: f, x: p.x, y: p.y }); while (h.length && h[0].t < f - this.lag - 0.05) h.shift(); }
+  }
+  seen(p) { const h = this.hist.get(p.id); if (!h || !h.length) return { x: p.x, y: p.y }; const tt = this.w.time - this.lag; let b = h[0]; for (const q of h) if (q.t <= tt) b = q; return b; }
+  step(dt) {
+    const w = this.w;
+    this.record();
+    if (w.state === 'round' && w.phase === 'enter' && !this.f.busy) {
+      this.pt -= dt; if (this.pt > 0) return;
+      this.pt = this.r.float(0.25, 0.5);
+      const vis = w.pieces.filter(p => p.x > w.layout.ins.left + 20 && p.x < w.layout.W - 20 && p.state !== 'gone');
+      if (!vis.length) return;
+      if (!this.target || !vis.includes(this.target)) this.target = this.r.pick(vis);
+      const s = this.seen(this.target), x = s.x + this.r.float(-18, 18), y = s.y + this.r.float(-18, 18);
+      const d = w.pointerDown(x, y); this.res.tries++;
+      if (d === 'early') this.res.early++; else if (d === 'grab') this.res.grab++; else this.res.other++;
+      if (d === 'grab' || d === 'nana') w.cancelDrag(); else w.pointerUp(x, y);
+      return;
+    }
+    super.step(dt);
+  }
+  // after the ask: aims at where the piece WAS lag s ago (the reaction lag)
+  dragTo(pc, tx, ty) {
+    const w = this.w, s = this.seen(pc), moving = Math.hypot(pc.x - s.x, pc.y - s.y) > 2 || Math.abs(pc.th || 0) > 0.05;
+    const r = this.r, px = s.x + r.float(-18, 18), py = s.y + r.float(-18, 18);
+    this.res.tries++; if (moving) this.res.movingTries++;
+    const T = this.rf(this.p.dragT) * clamp(Math.hypot(tx - px, ty - py) / 400, 0.5, 1.6);
+    this.stats.drags++;
+    const g = this.f.gesture(px, py, tx, ty + 8, T, this.rf(this.p.hold), { bend: r.float(20, 80), tremor: this.p.tremor });
+    if (g === null) { const held = w.held; if (held === pc.id) { this.res.grabAsked++; if (moving) this.res.movingHit++; } else this.res.other++; }
+    else this.res.miss++;
+    return g;
+  }
+}
+
 function makeModel(name, w, age, seed) {
+  if (name === 'grabber') return new Grabber(w, typicalProfile(age), seed);
   if (name === 'typical') return new Kid(w, typicalProfile(age), seed);
   if (name === 'high') return new Kid(w, highProfile(age), seed);
   if (name === 'near') return new NearKid(w, typicalProfile(age), seed);
@@ -299,4 +341,4 @@ function makeModel(name, w, age, seed) {
   throw new Error('unknown model ' + name);
 }
 
-module.exports = { FW, VIEWPORTS, mkWorld, makeModel, Finger, Kid, clamp, mean, pct, f1, typicalProfile, slowProfile, perfectProfile, highProfile };
+module.exports = { Grabber, FW, VIEWPORTS, mkWorld, makeModel, Finger, Kid, clamp, mean, pct, f1, typicalProfile, slowProfile, perfectProfile, highProfile };

@@ -5,6 +5,7 @@
 //   ONLY=iphone-portrait node tests/e2e/functional.js     (one device for the per-device tests)
 //   SKIP_BOT=1 node tests/e2e/functional.js      (skip the full bot sessions)
 //   BOT_ONLY=1 node tests/e2e/functional.js      (only the 10 bot sessions: ages 3–7 × EN/VI)
+//   TESTS=quick_tap,drag_wrong node tests/e2e/functional.js   (only these per-device tests)
 // Writes screenshots + results.json to tests/out/functional/. Exits 1 on any failure.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -48,7 +49,66 @@ const INIT = () => {
     voice = v;
     if (v && v.say && !v.say.__wrapped) { const o = v.say; v.say = function (text, opts) { window.__said.push({ text: String(text), lang: (opts && opts.lang) || v._lang }); return o.apply(this, arguments); }; v.say.__wrapped = true; }
   } });
+  // every speech-bubble text (bubble-only lines such as `enter`, `alive`, `train.out` never reach the voice)
+  window.__bubbles = [];
+  let ui;
+  Object.defineProperty(FW, 'UI', { configurable: true, get: () => ui, set: v => {
+    ui = v;
+    if (v && v.say && !v.say.__wrapped) { const o = v.say; v.say = function (text) { if (text) window.__bubbles.push(String(text)); return o.apply(this, arguments); }; v.say.__wrapped = true; }
+  } });
 };
+
+// old-theme words (Toto's Rainy Garden / the washing line) that must never be shown or spoken any more (DESIGN §0)
+const OLD_EN = /\b(monkeys?|pegs?|pegged|unpegged|washing[- ]line|flower ?beds?|sunflowers?|snails?|frogs?|bananas?|rainy garden|easel)\b/i;
+const OLD_VI = /(khỉ|dây phơi|cái kẹp|kẹp phơi|luống hoa|hướng dương|ốc sên|con ếch|chuối|vườn mưa|giá vẽ)/i;
+const oldWords = t => { const s = String(t || ''); const m = OLD_EN.exec(s) || OLD_VI.exec(s); return m ? m[0] : null; };
+
+/** in-page geometry: resting pieces' rotated boxes, parked trains (tractor + wagons), unfilled slots — all inside the screen;
+ *  every standing piece's centre = base + L·(sin θ, −cos θ) on its train's hay top; resting piece corners below the drop zones */
+function geoAll({ vw, vh }) {
+  const w = FW.debug.world, v = FW.debug.view(), s = v.s, out = [];
+  const sc = (x, y) => ({ x: v.left + x * s, y: v.top + y * s });
+  const off = (P, m = 1) => P.x < -m || P.y < -m || P.x > vw + m || P.y > vh + m;
+  const r1 = n => Math.round(n * 10) / 10;
+  for (const p of w.pieces) {
+    if (p.state !== 'rest') continue;
+    const b = w._box(p.thing, p.size), c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
+    for (const [u, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const P = sc(p.x + u * b.w / 2 * c - q * b.h / 2 * sn, p.y + u * b.w / 2 * sn + q * b.h / 2 * c);
+      if (off(P)) { out.push(`piece ${p.id} corner off screen (${r1(P.x)},${r1(P.y)}) rot ${r1(p.rot)}`); break; }
+    }
+    if (p.base && isFinite(p.L)) {
+      const ex = p.base.x + p.L * Math.sin(p.rot), ey = p.base.y - p.L * Math.cos(p.rot);
+      if (Math.hypot(ex - p.x, ey - p.y) > 0.75) out.push(`piece ${p.id} not standing on its base (off by ${r1(Math.hypot(ex - p.x, ey - p.y))})`);
+      const ln = w.lines[p.line];
+      if (ln && ln.mode === 'park' && Math.abs(p.base.y - (ln.y + ln.bob)) > 1.5) out.push(`piece ${p.id} base y ${r1(p.base.y)} not on the hay ${r1(ln.y + ln.bob)}`);
+    }
+    if (Math.abs(p.rot) > 0.3 + 1e-3) out.push(`piece ${p.id} tipped ${r1(p.rot * 100) / 100} rad > 0.3`);
+  }
+  for (const ln of w.lines || []) {
+    if (ln.mode !== 'park') continue;
+    const T = ln.tractor, pts = [[T.x, T.y + ln.bob], [T.x + T.w, T.y + ln.bob], [T.x + T.w, ln.groundY], [ln.x0, ln.y + ln.bob], [ln.x1, ln.groundY]];
+    for (const [x, y] of pts) { const P = sc(x, y); if (off(P)) { out.push(`train row ${ln.row} off screen at (${r1(P.x)},${r1(P.y)}) tractor x ${r1(T.x)} w ${r1(T.w)} W ${r1(w.layout.W)}`); break; } }
+    for (const wg of ln.wagons || []) if (wg.x0 < ln.x0 - 0.5 || wg.x1 > ln.x1 + 0.5) out.push(`wagon outside its train row ${ln.row}`);
+    if (T.x < ln.x1 - 0.5) out.push(`tractor overlaps its wagons row ${ln.row}`);
+  }
+  for (const q of w.slots) { const P = sc(q.x, q.y); if (off(P)) out.push('slot ' + q.id + ' off screen'); }
+  if (w.interactive) {
+    for (const sl of w.slots) {
+      if (sl.filled) continue;
+      const z = w.slotZone(sl.id);
+      for (const p of w.pieces) {
+        if (p.state !== 'rest') continue;
+        const b = w._box(p.thing, p.size), c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
+        for (const [u, q] of [[-1, -1], [1, -1], [0, -1]]) {
+          const x = p.x + u * b.w / 2 * c - q * b.h / 2 * sn, y = p.y + u * b.w / 2 * sn + q * b.h / 2 * c;
+          if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) { out.push(`standing ${p.id} corner inside the drop zone of ${sl.id}`); break; }
+        }
+      }
+    }
+  }
+  return { out, held: w.held, states: w.pieces.map(p => p.state), modes: (w.lines || []).map(l => l.mode) };
+}
 
 /* ---------------------------------------------------------------- touch helpers (CDP) */
 const tp = (x, y, id = 1) => ({ x: Math.round(x), y: Math.round(y), id, radiusX: 8, radiusY: 8, force: 1 });
@@ -77,10 +137,12 @@ async function tapEl(page, sel) {
   check(b, 'element not visible: ' + sel);
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
 }
-// FW.debug.events is capped at 300 (shift) → indices drift; mirror every push into an uncapped window.__evAll
+// FW.debug.events is capped at 300 (shift) and keeps only {type, id} → record the FULL world events (kind, x, y …) uncapped in
+// window.__evAll by wrapping world.drainEvents (main drains once per frame, in order)
 const hookEvents = page => page.evaluate(() => {
-  const E = FW.debug.events; if (E.__mirrored) return; E.__mirrored = true; window.__evAll = E.slice();
-  const o = E.push; E.push = function () { for (const x of arguments) window.__evAll.push(x); return o.apply(this, arguments); };
+  const w = FW.debug.world; if (w.__hooked) return; w.__hooked = true;
+  window.__evAll = FW.debug.events.map(e => Object.assign({}, e));
+  const o = w.drainEvents; w.drainEvents = function () { const r = o.apply(this, arguments); for (const e of r) window.__evAll.push(e); return r; };
 });
 const evCount = (page, type, id) => page.evaluate(([t, i]) => window.__evAll.filter(e => e.type === t && (i == null || e.id === i)).length, [type, id]);
 const evSince = (page, n0) => page.evaluate(n => window.__evAll.slice(n).map(e => e.type), n0);
@@ -172,7 +234,11 @@ T.drag_wrong = async ({ page, cdp, url, d }) => {
   check(st === 'rest', 'wrong piece did not fly home: ' + st);
   const misses = await page.evaluate(() => FW.debug.world.misses);
   check(misses === 1, 'misses after one wrong drop: ' + misses);
-  check(await evCount(page, 'peg', i.other.id) >= 1, 'no peg event when the wrong piece was pegged back on the line');
+  const back = await page.evaluate(id => window.__evAll.filter(e => (e.type === 'peg' || e.type === 'hayPuff') && e.id === id).map(e => e.type + ':' + e.kind), i.other.id);
+  check(back.includes('peg:wrong'), 'no peg {kind:wrong} event when the wrong piece landed back in the hay: ' + back.join(','));
+  check(back.includes('hayPuff:land'), 'no hayPuff {kind:land} when it landed back in the hay: ' + back.join(','));
+  const g = await page.evaluate(geoAll, { vw: d.viewport.width, vh: d.viewport.height });
+  check(g.out.length === 0, 'after the wrong drop: ' + g.out.slice(0, 3).join('; '));
 };
 T.near_miss_then_magnet = async ({ page, cdp, url }) => {
   await setupRound(page, url);
@@ -198,6 +264,7 @@ T.near_miss_then_magnet = async ({ page, cdp, url }) => {
   check(!evs.includes('wrong') && !evs.includes('placed'), 'near miss counted as wrong/placed: ' + evs.join(','));
   check(await page.evaluate(() => FW.debug.world.magnet === true && FW.debug.world.misses === 0), 'magnet not set or a miss counted');
   await waitInteractive(page);
+  check(await page.evaluate(([n, id]) => window.__evAll.slice(n).some(e => e.type === 'peg' && e.kind === 'near' && e.id === id), [n0, i.a.piece]), 'no peg {kind:near} after the near miss');
   const from2 = await page.evaluate(id => FW.debug.pieceScreen(id), i.a.piece);
   const n1 = await evLen(page);
   await drag(cdp, page, from2, far.pt);
@@ -227,27 +294,64 @@ T.drop_outside_home = async ({ page, cdp, url, d }) => {
   await page.waitForTimeout(900);
   const st = await page.evaluate(id => FW.debug.world.pieceById(id).state, i.a.piece);
   check(st === 'rest', 'piece not back home: ' + st);
+  check(await page.evaluate(([n, id]) => window.__evAll.slice(n).some(e => e.type === 'peg' && e.kind === 'home' && e.id === id), [n0, i.a.piece]), 'no peg {kind:home} when it landed back in the hay');
+  const g = await page.evaluate(geoAll, { vw: d.viewport.width, vh: d.viewport.height });
+  check(g.out.length === 0, 'after landing back in the hay: ' + g.out.slice(0, 3).join('; '));
 };
 T.quick_tap = async ({ page, cdp, url }) => {
   await setupRound(page, url);
+  await page.waitForTimeout(3200);   // let the prompt be spoken (its protection ends) so the tap line may interrupt
   const i = await answerInfo(page);
-  const n0 = await evLen(page);
-  await tap(cdp, page, i.from, 90);
-  await page.waitForTimeout(500);
-  const evs = await evSince(page, n0);
-  check(evs.includes('tapPiece'), 'no tapPiece event: ' + evs.join(','));
-  check(!evs.some(t => t === 'placed' || t === 'wrong' || t === 'nearMiss'), 'tap judged as a drop: ' + evs.join(','));
-  await page.waitForTimeout(400);
+  const n0 = await evLen(page), L0 = await page.evaluate(() => window.__said.length);
+  // a sloppy little tap: ≈ 8 css px of finger wobble, 0.12 s
+  await page.evaluate(id => { window.__tapMax = { th: 0, up: 0 }; window.__tapStop = false; const f = () => { const p = FW.debug.world.pieceById(id);
+    if (p) { window.__tapMax.th = Math.max(window.__tapMax.th, Math.abs(p.rot || 0)); window.__tapMax.up = Math.max(window.__tapMax.up, (p.homeY - p.y)); }
+    if (!window.__tapStop) requestAnimationFrame(f); }; requestAnimationFrame(f); }, i.a.piece);
+  // (no waits between the CDP calls: on a loaded headless machine each call can take a frame of 100+ ms and the world clock
+  //  would see a > 0.35 s press — a long press, not a tap)
+  //  — and the world clock runs at 0.25× during the press, so a loaded runner cannot turn the tap into a long press)
+  await page.evaluate(() => FW.debug.setSpeed(0.25));
+  const t0 = await page.evaluate(() => FW.debug.world.time);
+  await touchStart(cdp, [tp(i.from.x, i.from.y)]);
+  await touchMove(cdp, [tp(i.from.x + 5, i.from.y - 6)]);
+  await touchEnd(cdp);
+  const tt = await page.evaluate(t => FW.debug.world.time - t, t0);
+  await page.evaluate(() => FW.debug.setSpeed(1));
+  await page.waitForFunction(id => FW.debug.world.pieceById(id).state === 'rest', i.a.piece, { timeout: 3000 }).catch(() => {});
+  await page.evaluate(() => { window.__tapMax.up = 0; window.__tapMax.th = 0; });   // from here on (standing again in the hay) it must not hop
+  await page.waitForTimeout(900);
+  const mx = await page.evaluate(() => { window.__tapStop = true; return window.__tapMax; });
+  const evs = await page.evaluate(n => window.__evAll.slice(n).map(e => e.type + (e.kind ? ':' + e.kind : '')), n0);
+  check(evs.includes('tapPiece'), `no tapPiece event (press → read ${tt.toFixed(2)} s of world time): ` + evs.join(','));
+  check(!evs.some(t => /^(placed|wrong|nearMiss|home)$/.test(t)), 'tap judged as a drop: ' + evs.join(','));
+  check(evs.includes('peg:tap'), 'no peg {kind:tap} (the wobble back in the hay): ' + evs.join(','));
   const s = await page.evaluate(id => ({ st: FW.debug.world.pieceById(id).state, m: FW.debug.world.misses }), i.a.piece);
   check(s.st === 'rest' && s.m === 0, 'after tap: ' + JSON.stringify(s));
+  check(mx.th >= 0.12, `the tapped piece did not wobble (max |θ| ${mx.th.toFixed(3)} rad, want ≈ 0.25)`);
+  check(mx.up < 4, `the tapped piece hopped ${mx.up.toFixed(1)} px up (a tap = wobble only, no hop)`);
+  const said = await page.evaluate(n => window.__said.slice(n).map(s => s.text), L0);
+  check(said.length >= 1, 'nothing said on a tap (sayTap names the piece)');
+  return `said "${said[0]}", wobble ${mx.th.toFixed(2)} rad, rise ${mx.up.toFixed(1)} px`;
+};
+T.long_press_not_tap = async ({ page, cdp, url }) => {
+  // a press held still > 0.35 s is a drag that ends where it started (off the board): home quietly, never a tap or a miss
+  await setupRound(page, url);
+  const i = await answerInfo(page);
+  const n0 = await evLen(page);
+  await tap(cdp, page, i.from, 650);
+  await page.waitForTimeout(900);
+  const evs = await evSince(page, n0);
+  check(!evs.includes('tapPiece') && !evs.some(t => t === 'wrong' || t === 'placed'), 'long press: ' + evs.join(','));
+  const s = await page.evaluate(id => ({ st: FW.debug.world.pieceById(id).state, m: FW.debug.world.misses }), i.a.piece);
+  check(s.st === 'rest' && s.m === 0, 'long press left the piece away / counted a miss: ' + JSON.stringify(s) + ' ' + evs.join(','));
 };
 T.drop_high = async ({ page, cdp, url }) => {
   await setupRound(page, url);
   const i = await answerInfo(page);
-  // 60 logical px ABOVE the top edge of the slot's piece box (children let go high: the zone reaches 90 px up)
+  // 85 logical px ABOVE the top edge of the slot's piece box (children let go high: the zone reaches 90 px up)
   const hi = await page.evaluate(sid => {
     const w = FW.debug.world, s = w.slotById(sid), b = w._box(s.thing, s.size);
-    return { pt: FW.debug.toScreen(s.x, s.y - b.h / 2 - 60), dy: b.h / 2 + 60 };
+    return { pt: FW.debug.toScreen(s.x, s.y - b.h / 2 - 85), dy: b.h / 2 + 85 };
   }, i.a.slot);
   const n0 = await evLen(page);
   await drag(cdp, page, i.from, hi.pt, { bow: 0 });
@@ -318,6 +422,11 @@ T.rotate_mid_drag = async ({ page, cdp, url, d }) => {
   check(!evs.some(t => t === 'placed' || t === 'wrong' || t === 'nearMiss'), 'the cancelled drag was judged: ' + evs.join(','));
   check(!s.held && !s.states.includes('held'), 'drag not cancelled: ' + JSON.stringify(s.states));
   check(s.out.length === 0, 'outside the screen after rotation: ' + s.out.join('; '));
+  const g = await page.evaluate(geoAll, { vw: rot.width, vh: rot.height });
+  check(g.out.length === 0, 'trains / standing pieces after rotation: ' + g.out.slice(0, 3).join('; '));
+  check(!s.states.includes('home'), 'the cancelled piece is not standing in the hay: ' + s.states.join(','));
+  // (main cancels the drag BEFORE World.setViewport, which then re-stands the gliding piece at its new spot at once: no peg event —
+  //  MECHANICS §2 says cancelDrag → peg {kind:'home'}; reported as a P3 note, not a child-facing bug)
   // fingers still work in the new orientation
   await waitInteractive(page);
   const j = await answerInfo(page);
@@ -329,46 +438,146 @@ T.rotate_mid_drag = async ({ page, cdp, url, d }) => {
   await page.waitForTimeout(300);
   check(ev2.includes('placed'), 'drag after rotation did not place: ' + ev2.join(','));
 };
-T.slide_in_and_hang = async ({ page, cdp, url }) => {
+T.train_in_and_stand = async ({ page, cdp, url, d }) => {
   await gotoTitle(page, `${url}?mute=1&seed=4&age=4`);
   const n0 = await evLen(page);
   await page.evaluate(() => { FW.debug.startGame(); const w = FW.debug.world; w.levels[0] = 'colors'; w.startLevel(0); });
+  // sample the drive-in: the train starts left of the screen, wheels turn with the distance, the pieces lean
+  await page.waitForFunction(() => FW.debug.world.state === 'round', null, { timeout: 20000 });
+  await page.evaluate(() => { window.__drive = []; window.__driveStop = false; const f = () => { const w = FW.debug.world;
+    if (w.lines && w.lines[0]) { const ln = w.lines[0]; window.__drive.push({ ph: w.phase, mode: ln.mode, ox: ln.ox, wa: ln.wheelA, wr: ln.wheelR, bob: ln.bob,
+      th: Math.max(0, ...w.pieces.filter(p => p.state === 'drop' || p.state === 'rest').map(p => Math.abs(p.rot || 0))), x0: ln.x0, tr: ln.tractor.x + ln.tractor.w }); }
+    if (!window.__driveStop) requestAnimationFrame(f); }; requestAnimationFrame(f); });
   await page.waitForFunction(() => FW.debug.world.interactive && FW.debug.answer(), null, { timeout: 25000 });
-  await page.waitForTimeout(400);
-  const evs = await evSince(page, n0);
-  const np = await page.evaluate(() => FW.debug.world.pieces.length);
-  check(evs.filter(t => t === 'wave').length >= 1, 'no wave (line zip) event at the slide-in: ' + evs.join(','));
-  check(evs.filter(t => t === 'pieceLand').length >= np, `pieceLand ${evs.filter(t => t === 'pieceLand').length} < ${np} pieces`);
-  check(evs.includes('boardIn'), 'no boardIn');
-  // hanging pieces: centre = peg + L·(−sin θ, cos θ), the peg sits on the rope, the hit circle follows the CURRENT (swung) centre
+  await page.waitForTimeout(1200);
+  const dr = await page.evaluate(() => { window.__driveStop = true; return window.__drive; });
+  const evs = await page.evaluate(n => window.__evAll.slice(n), n0), ty = evs.map(e => e.type);
+  const st = await page.evaluate(() => ({ np: FW.debug.world.pieces.length, nl: FW.debug.world.lines.length, rows: FW.debug.world.layout.tray.rows.length }));
+  check(ty.filter(t => t === 'wave').length === 1, 'wave events at the drive-in: ' + ty.filter(t => t === 'wave').length);
+  check(ty.filter(t => t === 'parked').length === st.nl, `parked ${ty.filter(t => t === 'parked').length} ≠ ${st.nl} trains`);
+  check(ty.filter(t => t === 'pieceLand').length >= st.np, `pieceLand ${ty.filter(t => t === 'pieceLand').length} < ${st.np} pieces`);
+  check(ty.includes('boardIn'), 'no boardIn');
+  const iw = ty.indexOf('wave'), ip = ty.indexOf('parked'), ia = ty.indexOf('ask');
+  check(iw >= 0 && iw < ip && ip < ia, `order wave ${iw} → parked ${ip} → ask ${ia}`);
+  check(dr.length > 5 && dr[0].tr < 5, 'the train did not start left of the screen: ' + JSON.stringify(dr[0]));
+  const inF = dr.filter(q => q.mode === 'in');
+  check(inF.length >= 3, 'too few drive frames: ' + inF.length);
+  const wrong = dr.filter(q => Math.abs((q.wa - dr[0].wa) - (q.ox - dr[0].ox) / q.wr) > 0.05);
+  check(wrong.length === 0, 'wheelA ≠ distance / wheelR: ' + JSON.stringify(wrong[0]));
+  check(Math.max(...dr.map(q => q.th)) > 0.05, 'the standing pieces never leaned in the drive (max |θ| ' + Math.max(...dr.map(q => q.th)).toFixed(3) + ')');
+  check(dr.every(q => Math.abs(q.bob) <= 9.01), 'suspension bob > 9 px');
+  check(dr.some(q => q.mode === 'park' && q.ox > 1), 'no braking overshoot (spring park): max ox ' + Math.max(...dr.map(q => q.ox)).toFixed(1));
+  // standing pieces: centre = base + L·(sin θ, −cos θ), the hit circle at the CURRENT centre
   const smp = [];
   for (let k = 0; k < 6; k++) {
     smp.push(await page.evaluate(() => {
       const w = FW.debug.world, p = w.pieces.find(q => q.state === 'rest'), h = w.pieceHit(p.id), ln = w.lines[p.line];
-      const ropeY = ln ? (() => { const pts = ln.pts; let best = pts[0]; for (const q of pts) if (Math.abs(q.x - p.peg.x) < Math.abs(best.x - p.peg.x)) best = q; return best.y; })() : null;
-      return { id: p.id, x: p.x, y: p.y, hx: h.x, hy: h.y, px: p.peg.x, py: p.peg.y, L: p.L, th: p.rot, ropeY, lines: w.lines.length };
+      return { id: p.id, x: p.x, y: p.y, hx: h.x, hy: h.y, bx: p.base.x, by: p.base.y, L: p.L, th: p.rot, hay: ln.y + ln.bob, hasPeg: 'peg' in p };
     }));
     await page.waitForTimeout(140);
   }
-  check(smp.every(q => q.lines >= 1), 'no washing line in the round');
-  check(smp.every(q => Math.abs(q.x - q.hx) < 1e-6 && Math.abs(q.y - q.hy) < 1e-6), 'hit circle not at the swung centre: ' + JSON.stringify(smp[0]));
-  check(smp.every(q => Math.abs(Math.hypot(q.x - q.px, q.y - q.py) - q.L) < 0.5), 'piece not hanging L px under its peg: ' + JSON.stringify(smp[0]));
-  check(smp.every(q => q.ropeY != null && Math.abs(q.py - q.ropeY) < 3), 'peg not on the rope: ' + JSON.stringify(smp[0]));
-  // a pickup pops the peg open (open 1 → 0 over 0.5 s)
+  check(smp.every(q => !q.hasPeg), 'piece.peg still exists (MECHANICS §3: removed)');
+  check(smp.every(q => Math.abs(q.x - q.hx) < 1e-6 && Math.abs(q.y - q.hy) < 1e-6), 'hit circle not at the current centre: ' + JSON.stringify(smp[0]));
+  check(smp.every(q => Math.hypot(q.bx + q.L * Math.sin(q.th) - q.x, q.by - q.L * Math.cos(q.th) - q.y) < 0.75), 'piece not standing L px above its base: ' + JSON.stringify(smp[0]));
+  check(smp.every(q => Math.abs(q.by - q.hay) < 1.5), 'base not on the hay top: ' + JSON.stringify(smp[0]));
+  const g = await page.evaluate(geoAll, { vw: d.viewport.width, vh: d.viewport.height });
+  check(g.out.length === 0, 'parked: ' + g.out.slice(0, 3).join('; '));
+  // a pickup pulls it out of the hay: hayPuff {kind:'pickup'}, hay → 1, the wagon springs UP (bob < 0)
   const i = await answerInfo(page);
-  await page.evaluate(id => { window.__open = 0; const f = () => { const p = FW.debug.world.pieceById(id); if (p && p.peg) window.__open = Math.max(window.__open, p.peg.open || 0); if (!window.__openStop) requestAnimationFrame(f); }; window.__openStop = false; requestAnimationFrame(f); }, i.a.piece);
+  await page.evaluate(id => { window.__pk = { hay: 0, bob: 0 }; window.__pkStop = false; const f = () => { const w = FW.debug.world, p = w.pieceById(id);
+    if (p) { window.__pk.hay = Math.max(window.__pk.hay, p.hay || 0); const ln = w.lines[p.line]; if (ln) window.__pk.bob = Math.min(window.__pk.bob, ln.bob); }
+    if (!window.__pkStop) requestAnimationFrame(f); }; requestAnimationFrame(f); }, i.a.piece);
+  const n1 = await evLen(page);
   await touchStart(cdp, [tp(i.from.x, i.from.y)]);
   await page.waitForTimeout(90);
   await touchMove(cdp, [tp(i.from.x + 10, i.from.y - 40)]);
-  await page.waitForTimeout(60);
-  const dr = await page.evaluate(() => { window.__openStop = true; return { held: FW.debug.world.held, open: window.__open }; });
+  await page.waitForTimeout(120);
+  const pk = await page.evaluate(() => { window.__pkStop = true; return { held: FW.debug.world.held, pk: window.__pk }; });
+  await touchMove(cdp, [tp(i.from.x + 10, i.from.y - 80)]);
   await touchEnd(cdp);
-  check(dr.held === i.a.piece, 'piece not picked up for the peg check');
-  check(dr.open > 0.3 && dr.open <= 1, 'the peg did not pop open on a pickup: ' + dr.open);
+  const ev1 = await page.evaluate(n => window.__evAll.slice(n).map(e => e.type + (e.kind ? ':' + e.kind : '')), n1);
+  check(pk.held === i.a.piece, 'piece not picked up');
+  check(ev1.includes('hayPuff:pickup'), 'no hayPuff {kind:pickup}: ' + ev1.join(','));
+  check(pk.pk.hay > 0.3, 'hay puff not shown on a pickup: ' + pk.pk.hay);
+  check(pk.pk.bob < -1, 'the wagon did not spring up on a pickup (min bob ' + pk.pk.bob.toFixed(2) + ')');
+  return `drive frames ${inF.length}, max lean ${Math.max(...dr.map(q => q.th)).toFixed(2)} rad, overshoot ${Math.max(...dr.map(q => q.ox)).toFixed(1)} px`;
+};
+/** slow the game down around the train's drive-in, then press the pieces while they ride / brake */
+async function slowRound(page, url, speed = 0.3) {
+  await gotoTitle(page, `${url}?mute=1&seed=4&age=4`);
+  await page.evaluate(() => { FW.debug.startGame(); const w = FW.debug.world; w.levels[0] = 'colors'; w.startLevel(0); FW.debug.setSpeed(4); });
+  await page.waitForFunction(() => FW.debug.world.state === 'round' && FW.debug.world.phase === 'enter', null, { timeout: 20000, polling: 'raf' });
+  await page.evaluate(s => FW.debug.setSpeed(s), speed);
+}
+T.press_while_driving = async ({ page, cdp, url }) => {
+  await slowRound(page, url);
+  // 1) while the train still drives in: a press on a riding piece is a soft 'early' touch — no pickup, nothing breaks
+  await page.waitForFunction(() => { const w = FW.debug.world, v = FW.debug.view(); if (!(w.phase === 'enter' && w.lines[0] && w.lines[0].mode === 'in')) return false;
+    const nb = w._nanaBox(), ok = p => p.state === 'drop' && v.left + p.x * v.s > 30 && p.x < w.layout.W - 20 && !(p.x > nb.x - 40 && p.x < nb.x + nb.w + 40 && p.y > nb.y && p.y < nb.y + nb.h);
+    window.__ride = w.pieces.find(ok); return !!window.__ride; }, null, { timeout: 15000, polling: 'raf' });
+  const ride = await page.evaluate(() => ({ id: window.__ride.id, s: FW.debug.pieceScreen(window.__ride.id) }));
+  let n0 = await evLen(page);
+  await tap(cdp, page, ride.s, 60);
+  let ev = await page.evaluate(n => window.__evAll.slice(n).map(e => e.type + (e.kind ? ':' + e.kind : '')), n0);
+  check(!ev.some(t => t === 'pickup' || t === 'tapPiece'), 'a riding piece was grabbed during the drive-in: ' + ev.join(','));
+  check(ev.includes('soft:early'), 'no soft {kind:early} for a press during the drive-in: ' + ev.join(','));
+  // 2) braking: the ask comes while the parking spring still overshoots / rolls back — the hit test must follow the moving piece
+  await page.waitForFunction(() => { const w = FW.debug.world; return w.phase === 'play' && FW.debug.answer(); }, null, { timeout: 15000, polling: 'raf' });
+  const br = await page.evaluate(() => {
+    const w = FW.debug.world, a = FW.debug.answer(), p = w.pieceById(a.piece), ln = w.lines[p.line];
+    return { id: p.id, ox: ln.ox, vx: ln.vx, mode: ln.mode, from: FW.debug.pieceScreen(p.id), to: FW.debug.slotScreen(a.slot), self: w._pieceAt(p.x, p.y) === p,
+      edge: (() => { const r = w._hitR(p); const q = w._pieceAt(p.x + r * 0.95, p.y); return q ? q.id : null; })() };
+  });
+  check(br.self, 'the hit test at the moving piece\'s centre does not find it');
+  n0 = await evLen(page);
+  await touchStart(cdp, [tp(br.from.x, br.from.y)]);
+  await page.waitForTimeout(60);
+  await touchMove(cdp, [tp(br.from.x, br.from.y - 20)]);
+  await page.waitForTimeout(60);
+  const held = await page.evaluate(() => FW.debug.world.held);
+  await page.evaluate(() => FW.debug.setSpeed(1));
+  for (let k = 1; k <= 10; k++) { await touchMove(cdp, [tp(br.from.x + (br.to.x - br.from.x) * k / 10, br.from.y - 20 + (br.to.y - br.from.y + 20) * k / 10)]); await page.waitForTimeout(40); }
+  await page.waitForTimeout(160);
+  await touchEnd(cdp);
+  await page.waitForTimeout(500);
+  ev = await evSince(page, n0);
+  check(held === br.id, `pressing the asked piece while the train brakes (ox ${br.ox.toFixed(1)} px, mode ${br.mode}) grabbed ${held}`);
+  check(ev.includes('placed'), 'the piece grabbed while braking was not placed: ' + ev.join(','));
+  return `braking ox ${br.ox.toFixed(1)} px vx ${br.vx.toFixed(0)} px/s at the ask`;
+};
+T.rotate_mid_drive = async ({ page, cdp, url, d }) => {
+  await slowRound(page, url, 0.5);
+  await page.waitForFunction(() => { const w = FW.debug.world; return w.phase === 'enter' && w.lines[0] && w.lines[0].mode === 'in' && w.lines[0].ox > -w.lines[0].inD * 0.6; }, null, { timeout: 15000, polling: 'raf' });
+  const before = await page.evaluate(() => ({ ox: FW.debug.world.lines[0].ox, n: FW.debug.world.lines.length }));
+  const rot = { width: d.viewport.height, height: d.viewport.width };
+  await page.setViewportSize(rot);
+  await page.evaluate(() => FW.debug.setSpeed(1));
+  await page.waitForFunction(() => FW.debug.world.interactive && FW.debug.answer(), null, { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  const s = await page.evaluate(() => { const w = FW.debug.world, L = w.layout; return { W: L.W, H: L.H, modes: w.lines.map(l => l.mode),
+    rowsMatch: w.lines.every(l => L.tray.rows[l.row] && Math.abs(l.y - L.tray.rows[l.row].line) < 0.5 && Math.abs(l.groundY - L.tray.rows[l.row].y) < 0.5) }; });
+  const g = await page.evaluate(geoAll, { vw: rot.width, vh: rot.height });
+  await shot(page, d, '3b-rotated-mid-drive');
+  check(s.modes.every(m => m === 'park'), 'trains not parked after a rotation mid-drive: ' + s.modes.join(','));
+  check(s.rowsMatch, 'trains not on the new layout\'s tray rows after the rotation');
+  check(g.out.length === 0, `after rotating mid-drive (ox ${before.ox.toFixed(0)}): ` + g.out.slice(0, 3).join('; '));
+  const j = await answerInfo(page);
+  const n1 = await evLen(page);
+  await drag(cdp, page, j.from, j.to);
+  await page.waitForTimeout(500);
+  const ev = await evSince(page, n1);
+  await page.setViewportSize(d.viewport);
+  await page.waitForTimeout(400);
+  const g2 = await page.evaluate(geoAll, { vw: d.viewport.width, vh: d.viewport.height });
+  check(ev.includes('placed'), 'drag after a rotation mid-drive did not place: ' + ev.join(','));
+  check(g2.out.length === 0, 'after rotating back mid-round: ' + g2.out.slice(0, 3).join('; '));
 };
 T.round_done_board_out = async ({ page, cdp, url, d }) => {
   await setupRound(page, url, { topic: 'colors', age: 3, seed: 6 });
   const n0 = await evLen(page);
+  await page.evaluate(() => { window.__out = []; window.__outStop = false; const f = () => { const w = FW.debug.world;
+    for (const ln of w.lines || []) window.__out.push({ r: w.round, ph: w.phase, st: w.state, mode: ln.mode, ox: ln.ox, x0: ln.x0, W: w.layout.W, a: ln.a });
+    if (!window.__outStop) requestAnimationFrame(f); }; requestAnimationFrame(f); });
   for (let k = 0; k < 6; k++) {
     const st = await page.evaluate(() => FW.debug.world.state);
     if (st !== 'round') break;
@@ -384,6 +593,29 @@ T.round_done_board_out = async ({ page, cdp, url, d }) => {
   const evs = await evSince(page, n0);
   for (const t of ['placed', 'roundDone', 'alive', 'ooh', 'boardOut']) check(evs.includes(t), 'no ' + t + ' event after finishing the picture: ' + evs.join(','));
   check(!evs.includes('wrong'), 'a correct real-touch drag was judged wrong');
+  // the empty train drives off to the right (trainOut, 0.6 s into the page turn), the seed plants a pumpkin, the next train drives in
+  const r0 = await page.evaluate(() => FW.debug.world.round);
+  void r0;
+  // the next round (if the chapter ended, Talk time comes first: answer it through the world so the next round starts)
+  await page.waitForFunction(() => { const w = FW.debug.world, E = window.__evAll; const ib = E.map(e => e.type).lastIndexOf('boardOut');
+    if (w.state === 'talk' && w.talk && !w.talkAnswered) w.talkAnswer(w.talk.answer);
+    return E.slice(ib).some(e => e.type === 'round') && w.interactive; }, null, { timeout: 40000, polling: 250 });
+  await page.waitForTimeout(300);
+  const out = await page.evaluate(() => { window.__outStop = true; return window.__out; });
+  const all = await evSince(page, n0);
+  const ib = all.lastIndexOf('boardOut'), it = all.indexOf('trainOut', ib), ipl = all.indexOf('plant', ib), ir = all.indexOf('round', ib), iw = all.indexOf('wave', ir), ip = all.indexOf('parked', iw);
+  check(it > ib, 'no trainOut after the page turn: ' + all.slice(ib).join(','));
+  check(ipl > ib, 'no plant (pumpkin) after the page turn');
+  check(ir > it && iw > ir && ip > iw, `next round: round ${ir} → wave ${iw} → parked ${ip} after trainOut ${it}`);
+  const outF = out.filter(q => q.mode === 'out' || q.mode === 'gone');
+  check(outF.length > 0, 'the train never drove out (no out frames)');
+  const lastOut = outF[outF.length - 1];
+  check(outF.some(q => q.mode === 'gone' || q.x0 > q.W), 'the old train never left the screen on the right: ' + JSON.stringify(lastOut));
+  check(outF.every((q, k) => k === 0 || q.r !== outF[k - 1].r || q.ox >= outF[k - 1].ox - 0.5), 'the train drove backwards while driving out');
+  const bub = await page.evaluate(() => window.__bubbles.slice(-12));
+  const g = await page.evaluate(geoAll, { vw: d.viewport.width, vh: d.viewport.height });
+  check(g.out.length === 0, 'the next round\'s train: ' + g.out.slice(0, 3).join('; '));
+  return 'bubbles: ' + bub.slice(-5).join(' | ');
 };
 T.surprises_tap = async ({ page, cdp, url, d }) => {
   await setupRound(page, url, { topic: 'colors', age: 4, seed: 8 });
@@ -410,6 +642,9 @@ T.surprises_tap = async ({ page, cdp, url, d }) => {
   evs = await evSince(page, n0);
   await shot(page, d, '8-bubbles');
   check(evs.includes('bubblePop'), 'tapping a bubble did not pop it: ' + evs.join(',') + ' at ' + JSON.stringify(b));
+  const fish = await page.evaluate(() => { const f = FW.debug.world.fish, v = FW.debug.view(); return f ? { a: f.a, s: FW.debug.toScreen(f.x, f.y) } : null; });
+  check(fish && fish.a > 0, 'no piglet peeking out of the mud puddle while bubbles rise: ' + JSON.stringify(fish));
+  check(fish.s.x > 0 && fish.s.x < d.viewport.width && fish.s.y > 0 && fish.s.y < d.viewport.height, 'piglet off screen: ' + JSON.stringify(fish.s));
   check(await page.evaluate(() => FW.debug.world.misses) === 0, 'surprise taps counted as misses');
 };
 
@@ -420,7 +655,7 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="vi"]');
   await page.waitForTimeout(200);
   let s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), saved: FW.debug.getState().settings.lang }));
-  check(s.html === 'vi' && /Khỉ Nana/.test(s.logo) && /Ghép Tranh Vườn Mưa/.test(s.logo) && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
+  check(s.html === 'vi' && /Hươu Nana/.test(s.logo) && /Ghép Tranh Nông Trại/.test(s.logo) && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
   await tapEl(page, '#btnPlay');
   await page.evaluate(() => { const w = FW.debug.world; w.levels[0] = 'colors'; w.startLevel(0); FW.debug.setSpeed(4); });
   await page.waitForFunction(() => FW.debug.world.interactive, null, { timeout: 20000 });
@@ -439,11 +674,48 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="en"]');
   await page.waitForTimeout(200);
   s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo2').textContent, saved: FW.debug.getState().settings.lang }));
-  check(s.html === 'en' && /Rainy Garden/.test(s.logo) && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
+  check(s.html === 'en' && /Hay Wagon/.test(s.logo) && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
   await tapEl(page, '#btnPlay');
   await page.waitForFunction(() => FW.debug.world.interactive, null, { timeout: 25000 });
   const eb = await page.evaluate(() => document.getElementById('bubbleText').textContent);
   check(!VI_CHARS.test(eb), 'bubble not English after switching back: ' + eb);
+};
+/** visible DOM text + aria labels + document.title (EN title, VI title, a round, pause, settings) carry no old-theme words */
+const domText = page => page.evaluate(() => {
+  const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+  const parts = [document.title, document.body.innerText];
+  document.querySelectorAll('[aria-label],[alt],[title],[placeholder]').forEach(el => { if (vis(el)) parts.push(el.getAttribute('aria-label') || '', el.getAttribute('alt') || '', el.getAttribute('title') || '', el.getAttribute('placeholder') || ''); });
+  return parts.join(' \n ');
+});
+T.old_words_dom = async ({ page, cdp, url }) => {
+  const bad = [];
+  for (const lang of ['en', 'vi']) {
+    await gotoTitle(page, `${url}?mute=1&seed=5&age=4&lang=${lang}`);
+    let t = await domText(page); let m = oldWords(t); if (m) bad.push(`${lang} title: "${m}"`);
+    await tapEl(page, '#btnPlay');
+    await page.waitForFunction(() => FW.debug.world.interactive, null, { timeout: 25000 });
+    t = await domText(page); m = oldWords(t); if (m) bad.push(`${lang} round: "${m}"`);
+    await tapEl(page, '#btnPause'); await page.waitForTimeout(200);
+    t = await domText(page); m = oldWords(t); if (m) bad.push(`${lang} pause: "${m}"`);
+    await tapEl(page, '#btnHome'); await page.waitForFunction(() => FW.debug.mode === 'title');
+    const g = await page.locator('#btnParents').boundingBox();
+    await tap(cdp, page, { x: g.x + g.width / 2, y: g.y + g.height / 2 }, 2300); await page.waitForTimeout(300);
+    t = await domText(page); m = oldWords(t); if (m) bad.push(`${lang} settings: "${m}"`);
+    const said = await page.evaluate(() => window.__said.map(x => x.text).concat(window.__bubbles));
+    for (const x of said) { const k = oldWords(x); if (k) { bad.push(`${lang} spoken/bubble "${k}" in "${x}"`); break; } }
+  }
+  check(bad.length === 0, 'old-theme words: ' + bad.join('; '));
+};
+T.old_words_meta = async ({ page, url }) => {
+  // what iOS shows outside the canvas: the static <title> before boot, the home-screen name, the share description, the manifest
+  const html = await (await page.request.get(url)).text();
+  const man = await (await page.request.get(url + 'manifest.webmanifest')).text();
+  const bad = [];
+  const ttl = (/<title>([^<]*)<\/title>/.exec(html) || [])[1] || '';
+  const apple = (/apple-mobile-web-app-title" content="([^"]*)"/.exec(html) || [])[1] || '';
+  const desc = (/name="description" content="([^"]*)"/.exec(html) || [])[1] || '';
+  for (const [k, v] of [['index.html <title>', ttl], ['apple-mobile-web-app-title', apple], ['meta description', desc], ['manifest', man]]) { const m = oldWords(v); if (m) bad.push(`${k}: "${m}"`); }
+  check(bad.length === 0, 'old-theme words outside the game: ' + bad.join('; '));
 };
 T.parent_gate = async ({ page, cdp, url }) => {
   await gotoTitle(page, url + '?mute=1');
@@ -678,20 +950,21 @@ T.url_age_shown = async ({ page, url }) => {
 };
 
 const CORE = ['boot_title', 'drag_correct', 'drag_wrong', 'near_miss_then_magnet', 'drop_outside_home', 'quick_tap', 'drop_high', 'second_finger_ignored', 'rotate_mid_drag',
-  'slide_in_and_hang', 'surprises_tap'];
-const EXTRA = ['language_switch', 'parent_gate', 'settings_persist', 'count_topic', 'talk_time_tap', 'nana_and_bubble_repeat', 'pause_resume', 'visibility_pause', 'audio_chain_volume',
+  'train_in_and_stand', 'press_while_driving', 'rotate_mid_drive', 'long_press_not_tap', 'surprises_tap'];
+const EXTRA = ['old_words_dom', 'old_words_meta', 'language_switch', 'parent_gate', 'settings_persist', 'count_topic', 'talk_time_tap', 'nana_and_bubble_repeat', 'pause_resume', 'visibility_pause', 'audio_chain_volume',
   'release_over_hud', 'soft_taps_hint_assist', 'url_age_shown', 'round_done_board_out'];
 
 async function runDevice(browser, url, d) {
   const errors = [];
   const { ctx, page, cdp } = await newPage(browser, d, errors);
-  const list = CORE.concat(d.extra ? EXTRA : []);
+  const list = CORE.concat(d.extra ? EXTRA : []).filter(n => !process.env.TESTS || process.env.TESTS.split(',').includes(n));
   for (const name of list) {
     const e0 = errors.length;
     try {
-      await T[name]({ page, cdp, url, d, errors });
+      const note = await T[name]({ page, cdp, url, d, errors });
       const errs = errors.slice(e0);
       record(d.name, name, errs.length === 0, errs.length ? 'console/page errors: ' + errs.slice(0, 3).join(' | ') : '');
+      if (note && errs.length === 0) console.log('      ' + note);
     } catch (e) {
       await shot(page, d, 'fail-' + name);
       let st = ''; try { st = JSON.stringify(await page.evaluate(() => { const s = FW.debug.getState(); return { mode: s.mode, state: s.state, phase: s.phase, topic: s.topic, held: s.held, pieces: s.pieces }; })); } catch (x) { /* ignore */ }
@@ -709,7 +982,18 @@ async function runBot(browser, url, r) {
   try {
     const t0 = Date.now();
     await page.goto(`${url}?bot=1&speed=8&autostart=1&mute=1&age=${r.age}&lang=${r.lang}&seed=${20 + r.age}`);
-    await page.waitForFunction(() => window.FW && FW.debug && FW.debug.mode === 'done', null, { timeout: 420000, polling: 500 });
+    await page.waitForFunction(() => window.FW && FW.debug && FW.debug.events, null, { timeout: 20000, polling: 'raf' });
+    await hookEvents(page);
+    // wait for the done screen; fail only when the session stops making progress for 90 s (a loaded runner is slow, not stuck)
+    let last = null, lastT = Date.now();
+    for (;;) {
+      const p = await page.evaluate(() => ({ mode: FW.debug.mode, k: FW.debug.world.level + ':' + FW.debug.world.round + ':' + FW.debug.world.step + ':' + FW.debug.world.state + ':' + FW.debug.world.phase + ':' + (FW.debug.stats.pickups || 0) }));
+      if (p.mode === 'done') break;
+      if (p.k !== last) { last = p.k; lastT = Date.now(); }
+      check(Date.now() - lastT < 90000, 'session stuck for 90 s at ' + p.k);
+      check(Date.now() - t0 < 1500000, 'session took > 25 min');
+      await page.waitForTimeout(1000);
+    }
     await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(OUT, `bot-age${r.age}-${r.lang}-done.png`) });
     const ch = await page.evaluate(() => ({ evs: FW.debug.events.map(e => e.type), bloom: FW.debug.world.bloom && { y: FW.debug.world.bloom.y, open: FW.debug.world.bloom.open } }));
@@ -737,6 +1021,16 @@ async function runBot(browser, url, r) {
       const bad = res.log.filter(x => VI_CHARS.test(x.text.replace(/Mầm/g, '')));
       check(bad.length === 0, 'EN voice log has Vietnamese lines: ' + JSON.stringify(bad.slice(0, 3)));
     }
+    // the hay wagon events happened, and nothing shown or spoken uses an old-theme word
+    const ev = await page.evaluate(() => { const c = {}; for (const e of window.__evAll) c[e.type] = (c[e.type] || 0) + 1; return c; });
+    for (const t of ['wave', 'parked', 'pieceLand', 'hayPuff', 'trainOut', 'plant', 'boardOut']) check(ev[t] > 0, 'no ' + t + ' event in a whole session');
+    check(ev.trainOut >= s.rounds - 1, `trainOut ${ev.trainOut} for ${s.rounds} rounds`);
+    check(ev.wave === ev.round, `wave ${ev.wave} ≠ round ${ev.round}`);
+    if (s.wrong + s.nearMiss + s.home > 0) check(ev.peg > 0, 'wrong / near / home drops but no peg (back in the hay) event');
+    check(!ev.drip && !ev.splash, 'removed events still emitted: drip ' + ev.drip + ' splash ' + ev.splash);
+    const texts = res.log.map(x => x.text).concat(res.said.map(x => x.text), await page.evaluate(() => window.__bubbles), [await page.evaluate(() => document.title + ' ' + document.body.innerText)]);
+    const oldHit = texts.map(t => [oldWords(t), t]).filter(x => x[0]);
+    check(oldHit.length === 0, 'old-theme words spoken / shown: ' + JSON.stringify(oldHit.slice(0, 3)));
     // the done screen's buttons: odd ages "Play again" (a new session starts), even ages "Home" (back to the title)
     const again = r.age % 2 === 1;
     await tapEl(page, again ? '#btnAgain' : '#btnDoneHome');
@@ -761,10 +1055,10 @@ async function runBot(browser, url, r) {
   try {
     const devs = process.env.BOT_ONLY ? [] : DEVICES.filter(d => !process.env.ONLY || d.name === process.env.ONLY);
     const bots = process.env.SKIP_BOT || process.env.ONLY ? [] : BOT_RUNS;
-    // the bot sessions run alongside the per-device suites (separate contexts)
-    const botP = Promise.all(bots.map(r => runBot(browser, srv.url, r)));
+    // per-device suites first (timing-sensitive real touches), then the bot sessions BOT_PAR at a time (default 3)
     for (const d of devs) await runDevice(browser, srv.url, d);
-    await botP;
+    const P = +process.env.BOT_PAR || 3;
+    for (let k = 0; k < bots.length; k += P) await Promise.all(bots.slice(k, k + P).map(r => runBot(browser, srv.url, r)));
   } catch (e) { record('-', 'runner', false, String(e && e.stack)); }
   await browser.close(); srv.close();
   const fails = results.filter(r => !r.ok);

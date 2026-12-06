@@ -83,27 +83,27 @@ TESTS.boot_title_play = async ({ page, url }) => {
   await tapEl(page, '#btnPlay');
   await page.waitForFunction(() => FW.debug.world.state === 'round', null, { timeout: 15000 });
 };
-TESTS.swing_grab_breezy = async ({ page, cdp, url }) => {
+TESTS.wobble_grab_breezy = async ({ page, cdp, url }) => {
   await round(page, url, { level: 1, seed: 5 });
   check(await page.evaluate(() => FW.debug.world.weather === 1 && FW.debug.getState().weather), 'not breezy');
-  // wait for a real swing, then grab at the CURRENT (swung) position
+  // wait for a real wobble / wind lean of the standing piece, then grab at its CURRENT (tipped) centre
   let best = null;
   for (let k = 0; k < 40; k++) {
-    const s = await page.evaluate(() => { const a = FW.debug.answer(), p = FW.debug.world.pieceById(a.piece); return { rot: p.rot, dx: p.x - p.peg.x }; });
+    const s = await page.evaluate(() => { const a = FW.debug.answer(), p = FW.debug.world.pieceById(a.piece); return { rot: p.rot, dx: p.x - p.base.x }; });
     if (Math.abs(s.rot) > 0.04) { best = s; break; }
     await page.waitForTimeout(100);
   }
   // still grab even if the breeze was weak; report the angle
-  const g = await page.evaluate(() => { const a = FW.debug.answer(), p = FW.debug.world.pieceById(a.piece); return { a, rot: p.rot, from: FW.debug.pieceScreen(a.piece), to: FW.debug.slotScreen(a.slot), still: FW.debug.toScreen(p.peg.x, p.peg.y + p.L) }; });
+  const g = await page.evaluate(() => { const a = FW.debug.answer(), p = FW.debug.world.pieceById(a.piece); return { a, rot: p.rot, from: FW.debug.pieceScreen(a.piece), to: FW.debug.slotScreen(a.slot), still: FW.debug.toScreen(p.base.x, p.base.y - p.L) }; });
   const n0 = await evLen(page);
   await drag(cdp, page, g.from, g.to);
   await page.waitForTimeout(600);
   const ev = (await evSince(page, n0)).map(e => e.type + (e.id ? ':' + e.id : ''));
-  check(ev.includes('pickup:' + g.a.piece), `no pickup of the swinging piece (rot ${g.rot.toFixed(3)}): ` + ev.join(','));
+  check(ev.includes('pickup:' + g.a.piece), `no pickup of the wobbling piece (rot ${g.rot.toFixed(3)}): ` + ev.join(','));
   check(ev.includes('placed:' + g.a.piece), 'not placed: ' + ev.join(','));
-  return `rot at grab ${g.rot.toFixed(3)} rad, offset from still pos ${Math.hypot(g.from.x - g.still.x, g.from.y - g.still.y).toFixed(1)} css px${best ? '' : ' (swing never > 0.04)'}`;
+  return `rot at grab ${g.rot.toFixed(3)} rad, offset from the upright pos ${Math.hypot(g.from.x - g.still.x, g.from.y - g.still.y).toFixed(1)} css px${best ? '' : ' (wobble never > 0.04)'}`;
 };
-TESTS.wrong_drop_peg = async ({ page, cdp, url }) => {
+TESTS.wrong_drop_back_in_hay = async ({ page, cdp, url }) => {
   await round(page, url);
   const i = await info(page); check(i.other, 'no other piece');
   const n0 = await evLen(page);
@@ -148,9 +148,9 @@ TESTS.quick_tap = async ({ page, cdp, url }) => {
   const m = await page.evaluate(() => FW.debug.world.misses);
   check(ty.includes('tapPiece'), 'no tapPiece: ' + ty.join(','));
   check(!ty.some(t => ['wrong', 'placed', 'nearMiss'].includes(t)) && m === 0, 'judged: ' + ty.join(',') + ' misses ' + m);
-  check(maxRot > Math.abs(r0) + 0.03, `piece did not swing on tap (rot ${r0.toFixed(3)} → max ${maxRot.toFixed(3)})`);
+  check(maxRot > Math.abs(r0) + 0.03, `piece did not wobble on tap (rot ${r0.toFixed(3)} → max ${maxRot.toFixed(3)})`);
   check(said.length >= 1, 'nothing said on tap');
-  return `said "${said[0]}", swing max ${maxRot.toFixed(2)}`;
+  return `said "${said[0]}", wobble max ${maxRot.toFixed(2)}`;
 };
 TESTS.double_touch = async ({ page, cdp, url }) => {
   await round(page, url);
@@ -245,14 +245,14 @@ TESTS.visibility_pause = async ({ page, cdp, url }) => {
   check((await evSince(page, n0)).some(e => e.type === 'placed'), 'drag after resume failed');
 };
 TESTS.shadow_tap = async ({ page, cdp, url }) => {
-  // tapping every unfilled shadow must never pick up a hanging piece
+  // tapping every unfilled shadow must never pick up a piece standing in the hay
   await round(page, url, { age: 7, seed: 2, level: 3 });
   const pts = await page.evaluate(() => { const w = FW.debug.world; return w.slots.filter(s => !s.filled).map(s => { const b = w._box(s.thing, s.size); return [[0, 0], [-0.45, 0.45], [0.45, 0.45], [0, 0.48]].map(([u, v]) => FW.debug.toScreen(s.x + u * b.w, s.y + v * b.h)); }).flat(); });
   const n0 = await evLen(page), bad = [];
   for (const p of pts) { await tap(cdp, page, p, 60); await page.waitForTimeout(120); }
   const ev = await evSince(page, n0);
   ev.filter(e => e.type === 'pickup' || e.type === 'tapPiece').forEach(e => bad.push(e.type + ':' + e.id));
-  check(bad.length === 0, 'tap on a shadow hit a hanging piece: ' + bad.join(','));
+  check(bad.length === 0, 'tap on a shadow hit a standing piece: ' + bad.join(','));
 };
 // extra (iphone portrait only)
 TESTS.language_switch = async ({ page, url }) => {
@@ -260,7 +260,7 @@ TESTS.language_switch = async ({ page, url }) => {
   await title(page, url + '?mute=1&seed=5');
   await tapEl(page, '.title-top [data-lang="vi"]'); await page.waitForTimeout(200);
   let s = await page.evaluate(() => ({ html: document.documentElement.lang, play: document.getElementById('logo2').textContent }));
-  check(s.html === 'vi' && /Vườn/.test(s.play), JSON.stringify(s));
+  check(s.html === 'vi' && /Nông Trại/.test(s.play), JSON.stringify(s));
   await tapEl(page, '#btnPlay');
   await page.waitForFunction(() => FW.debug.world.interactive, null, { timeout: 40000 });
   const b = await page.evaluate(() => document.getElementById('bubbleText').textContent);
@@ -269,7 +269,7 @@ TESTS.language_switch = async ({ page, url }) => {
   await page.waitForFunction(() => FW.debug.mode === 'title');
   await tapEl(page, '.title-top [data-lang="en"]'); await page.waitForTimeout(200);
   s = await page.evaluate(() => ({ html: document.documentElement.lang, play: document.getElementById('logo2').textContent }));
-  check(s.html === 'en' && /Garden/.test(s.play), JSON.stringify(s));
+  check(s.html === 'en' && /Hay Wagon/.test(s.play), JSON.stringify(s));
   return 'VI bubble: ' + b;
 };
 TESTS.parent_gate = async ({ page, cdp, url }) => {
@@ -318,7 +318,7 @@ TESTS.settings_persist = async ({ page, cdp, url }) => {
 
 /* ------------------------------------------------------------------ geometry (runs in page) */
 function geoCheck({ vw, vh }) {
-  const w = FW.debug.world, v = FW.debug.view(), bad = [], s = v.s;
+  const w = FW.debug.world, v = FW.debug.view(), bad = [], s = v.s, L = w.layout;
   const sc = (x, y) => ({ x: v.left + x * s, y: v.top + y * s });
   const out = (p, m = 0) => p.x < -m || p.y < -m || p.x > vw + m || p.y > vh + m;
   for (const p of w.pieces) {
@@ -326,37 +326,53 @@ function geoCheck({ vw, vh }) {
     const b = w._box(p.thing, p.size), c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
     for (const [u, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const x = p.x + u * b.w / 2 * c - q * b.h / 2 * sn, y = p.y + u * b.w / 2 * sn + q * b.h / 2 * c, P = sc(x, y);
-      if (out(P, 0.5)) { bad.push(`piece ${p.id} corner off screen (${P.x.toFixed(1)},${P.y.toFixed(0)}) rot ${(p.rot || 0).toFixed(2)} size ${p.size} box ${b.w.toFixed(0)}x${b.h.toFixed(0)} peg.x ${p.peg && p.peg.x.toFixed(0)} W ${w.layout.W.toFixed(0)} thing ${p.thing.kind || ''}`); break; }
+      if (out(P, 0.5)) { bad.push(`piece ${p.id} corner off screen (${P.x.toFixed(1)},${P.y.toFixed(0)}) rot ${(p.rot || 0).toFixed(2)} size ${p.size} box ${b.w.toFixed(0)}x${b.h.toFixed(0)} base.x ${p.base && p.base.x.toFixed(0)} W ${L.W.toFixed(0)} thing ${p.thing.kind || ''}`); break; }
     }
-    if (p.peg) { const P = sc(p.peg.x, p.peg.y); if (out(P)) bad.push(`peg ${p.id} off screen`); }
+    if ('peg' in p) bad.push(`piece ${p.id} still has a peg`);
+    if (p.base) {
+      const P = sc(p.base.x, p.base.y); if (out(P)) bad.push(`base ${p.id} off screen`);
+      const ex = p.base.x + p.L * Math.sin(p.rot), ey = p.base.y - p.L * Math.cos(p.rot);
+      if (Math.hypot(ex - p.x, ey - p.y) > 0.75) bad.push(`piece ${p.id} not standing on its base`);
+      const ln = w.lines[p.line];
+      if (ln && ln.mode === 'park' && Math.abs(p.base.y - (ln.y + ln.bob)) > 1.5) bad.push(`piece ${p.id} base not on the hay top`);
+      if (ln && ln.mode === 'park' && (p.base.x < ln.x0 - 0.5 || p.base.x > ln.x1 + 0.5)) bad.push(`piece ${p.id} base off its wagons`);
+      // the row's highest corner (layout.tray.rows[].top) is the bound for every corner of a standing piece
+      const row = L.tray.rows[ln ? ln.row : -1];
+      if (row && ln.mode === 'park') for (const [u, q] of [[-1, -1], [1, -1]]) { const y = p.y + u * b.w / 2 * sn + q * b.h / 2 * c; if (y < row.top - 1) { bad.push(`piece ${p.id} corner ${(row.top - y).toFixed(1)} px above its row top`); break; } }
+    }
   }
-  for (const ln of w.lines || []) for (const q of ln.pts || []) { const P = sc(q.x, q.y); if (out(P)) { bad.push(`rope off screen (${P.x.toFixed(0)},${P.y.toFixed(0)})`); break; } }
-  // rope / pegs vs drop zones (board-rest coords == logical when interactive)
+  // the trains: parked ones fully on screen; tractor right of the wagons
+  for (const ln of w.lines || []) {
+    if (ln.mode !== 'park') continue;
+    const T = ln.tractor;
+    for (const [x, y] of [[T.x, T.y + ln.bob], [T.x + T.w, T.y + ln.bob], [T.x + T.w, ln.groundY], [ln.x0, ln.y + ln.bob], [ln.x1, ln.groundY]]) {
+      const P = sc(x, y); if (out(P)) { bad.push(`train row ${ln.row} off screen (${P.x.toFixed(0)},${P.y.toFixed(0)})`); break; }
+    }
+    if (T.x < ln.x1 - 0.5) bad.push(`tractor overlaps the wagons row ${ln.row}`);
+    if (Math.abs(ln.bob) > 9.01) bad.push(`bob ${ln.bob.toFixed(1)} > 9`);
+  }
+  // trains / rows vs drop zones (board-rest coords == logical when interactive)
   if (w.interactive) {
     for (const sl of w.slots) {
       if (sl.filled) continue;
       const z = w.slotZone(sl.id), inZ = (x, y) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
-      for (const ln of w.lines || []) if ((ln.pts || []).some(q => inZ(q.x, q.y))) bad.push(`rope inside drop zone of ${sl.id}`);
-      for (const p of w.pieces) if (p.state === 'rest' && p.peg && (inZ(p.peg.x, p.peg.y) || inZ(p.peg.x, p.peg.y - w.cfg.pegAbove))) bad.push(`peg ${p.id} inside drop zone of ${sl.id}`);
-      // shadow tap: any point of the slot's piece box that grabs a hanging piece?
+      for (const ln of w.lines || []) if (ln.mode === 'park' && (inZ(ln.x0, ln.y) || inZ(ln.x1, ln.y) || inZ(ln.tractor.x, ln.tractor.y))) bad.push(`train row ${ln.row} inside the drop zone of ${sl.id}`);
+      for (const r of L.tray.rows) if (r.top < z.y + z.h + w.cfg.zoneGap - 1 && r.x1 > z.x && r.x0 < z.x + z.w) bad.push(`row top ${r.top.toFixed(0)} < ${w.cfg.zoneGap} px below the drop zone of ${sl.id} (${(z.y + z.h).toFixed(0)})`);
+      // shadow tap: any point of the slot's piece box that grabs a standing piece?
       const b = w._box(sl.thing, sl.size);
       for (let u = -0.5; u <= 0.5; u += 0.125) for (let q = -0.5; q <= 0.5; q += 0.125) {
         const hit = w._pieceAt(sl.x + u * b.w, sl.y + q * b.h);
-        if (hit && hit.state === 'rest') { bad.push(`shadow of ${sl.id} at (${u},${q}) grabs hanging ${hit.id}`); if (!window.__shadowDump) window.__shadowDump = { sl: { x: sl.x, y: sl.y, b, z }, p: { x: hit.x, y: hit.y, rot: hit.rot, size: hit.size, r: w._hitR(hit), peg: hit.peg && { x: hit.peg.x, y: hit.peg.y }, homeX: hit.homeX, homeY: hit.homeY, L: hit.L, vth: hit.vth, state: hit.state }, rows: w.layout.tray.rows, board: Object.assign({}, w.layout.board), wb: { x: w.board.x, y: w.board.y }, vw, vh, s: v.s, others: w.pieces.map(o => [o.id, o.state, Math.round(o.x), Math.round(o.y)]), ev: FW.debug.events.slice(-8).map(e => e.type) }; u = 9; break; }
+        if (hit && hit.state === 'rest') { bad.push(`shadow of ${sl.id} at (${u},${q}) grabs standing ${hit.id}`); if (!window.__shadowDump) window.__shadowDump = { sl: { x: sl.x, y: sl.y, b, z }, p: { x: hit.x, y: hit.y, rot: hit.rot, size: hit.size, r: w._hitR(hit), base: hit.base && { x: hit.base.x, y: hit.base.y }, homeX: hit.homeX, homeY: hit.homeY, L: hit.L, vth: hit.vth, state: hit.state }, rows: L.tray.rows, board: Object.assign({}, L.board), vw, vh, s: v.s, others: w.pieces.map(o => [o.id, o.state, Math.round(o.x), Math.round(o.y)]), ev: FW.debug.events.slice(-8).map(e => e.type) }; u = 9; break; }
       }
-      // hanging-piece box overlapping the zone
+      // a standing piece's tipped top corners inside the zone
       for (const p of w.pieces) {
         if (p.state !== 'rest') continue;
-        const pb = w._box(p.thing, p.size), r = Math.hypot(pb.w, pb.h) / 2;
-        if (p.y - r < z.y + z.h && p.y + r > z.y && p.x + r > z.x && p.x - r < z.x + z.w) {
-          // exact-ish test with the rotated top corners
-          const c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
-          for (const [u, q] of [[-1, -1], [1, -1], [0, -1]]) { const x = p.x + u * pb.w / 2 * c - q * pb.h / 2 * sn, y = p.y + u * pb.w / 2 * sn + q * pb.h / 2 * c; if (inZ(x, y)) { bad.push(`hanging ${p.id} corner inside drop zone of ${sl.id}`); break; } }
-        }
+        const pb = w._box(p.thing, p.size), c = Math.cos(p.rot || 0), sn = Math.sin(p.rot || 0);
+        for (const [u, q] of [[-1, -1], [1, -1], [0, -1]]) { const x = p.x + u * pb.w / 2 * c - q * pb.h / 2 * sn, y = p.y + u * pb.w / 2 * sn + q * pb.h / 2 * c; if (inZ(x, y)) { bad.push(`standing ${p.id} corner inside the drop zone of ${sl.id}`); break; } }
       }
     }
   }
-  return { bad, held: w.held, rows: ((w.layout.tray || {}).rows || []).length };
+  return { bad, held: w.held, rows: ((L.tray || {}).rows || []).length };
 }
 
 /* ------------------------------------------------------------------ bot sessions with continuous geometry sampling */
@@ -403,7 +419,7 @@ async function botSession(browser, url, d, age, lang) {
   const browser = await chromium.launch();
   const t0 = Date.now();
   if (PART !== 'bot') {
-    const list = ['boot_title_play', 'swing_grab_breezy', 'wrong_drop_peg', 'drop_off_board', 'quick_tap', 'double_touch', 'rotate_mid_drag', 'count_mode', 'pause_resume', 'visibility_pause', 'shadow_tap'];
+    const list = ['boot_title_play', 'wobble_grab_breezy', 'wrong_drop_back_in_hay', 'drop_off_board', 'quick_tap', 'double_touch', 'rotate_mid_drag', 'count_mode', 'pause_resume', 'visibility_pause', 'shadow_tap'];
     const extra = ['language_switch', 'parent_gate', 'settings_persist', 'talk_tap'];
     for (const d of DEVICES.filter(d => !process.env.DEV || d.name === process.env.DEV)) {
       const errors = [];

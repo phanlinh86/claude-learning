@@ -77,10 +77,12 @@
     trainSide: 6,         // the tractor's nose stays ≥ 6 px inside the safe area
     perWagon: 3,          // pieces per wagon (5 → 3 + 2)
     sinkK: 0.18,          // a standing piece's bottom is 0.18 × its height deep in the hay; it pivots at the hay surface (base)
+    sinkCardK: 0.08, cardKinds: ['eggs', 'dots', 'glyph', 'number'],   // counting / letter / number cards sit shallower (their marks stay visible)
+    umbrellaClear: 44,    // portrait: a row reaching over Nana keeps its wheels ≥ 44 px above her box (her rain leaf umbrella)
     rowPadLine: 6,        // portrait: a row's highest piece corner stays ≥ 6 px below the wheels of the row above
     hayK: 90, hayDamp: 5, hayMax: 0.3,   // θ'' = −k θ − c θ' + k·windLean·wind − accK·a_train / L + kicks  (ω 9.5 rad/s, ζ 0.26 → 2–3 wobbles)
     windLean: 0.12,       // a steady wind w leans the pieces θ ≈ 0.12 w (> 0 = top to the right; breezy gusts ± 0.8 → ≈ ± 0.1 rad)
-    accK: 0.06,           // the train's acceleration tips them: back while it speeds up, forward while it brakes (≈ 0.1–0.2 rad)
+    accK: 0.16,           // the train's acceleration tips them: back while it speeds up, forward while it brakes (≈ 0.1–0.2 rad)
     accMax: 7000,         // px/s² (the lean never sees more)
     bobOmega: 15, bobZeta: 0.28, bobMax: 9,            // suspension: the wagon bodies (not the wheels) bounce on a damped spring (px, > 0 = down)
     bobPick: -6, bobLand: 8, bobTap: 3, bobPark: 3,    // first peaks (px): a pickup springs UP, a piece landing back dips it, the stop
@@ -89,7 +91,7 @@
     hayPuffTime: 0.5,                                  // piece.hay 1 → 0 (straw tufts puffing at its base)
     tapBackTime: 0.16,                                 // a tapped piece glides back to its spot in the hay
     driveDelay: 0.15,     // s into the round: the train starts from just off the LEFT edge (behind Nana's feet)
-    driveT0: 0.5, drivePerPx: 0.00038, driveTMin: 0.7, driveTMax: 1.05,   // drive time by distance (every train of a round: the longest)
+    driveT0: 0.9, drivePerPx: 0.0004, driveTMin: 1.15, driveTMax: 1.45,   // drive time by distance (every train of a round: the longest; playtest: 0.7–1.05 s was too fast)
     driveAcc: 0.36, driveBrake: 0.3,                   // speed profile: accelerate 36 % → cruise → brake 30 % of the time …
     parkOmega: 7, parkZeta: 0.55, parkOver: 12,        // … handing over to a damped spring at the spot: 12 px overshoot (less when the tractor's nose
                                                        //   would leave the safe area), a little roll-back
@@ -112,7 +114,7 @@
     shineTime: 0.7, aliveRamp: 0.4, aliveTime: 2.4, oohAt: 1.2, poofAt: 0.3, poofTime: 0.35, waveStagger: 0.12,
     turnTime: 0.9,                                     // the page turns away (board.turn 0 → 1, smooth)
     seedTime: 0.6, seedApex: 110, seedGap: 0.15,       // then a seed flies from the board centre into the flower bed (arc, apex 110 px)
-    flowerSlots: 16, flowerPad: 40, flowerGrowOmega: 6.5, flowerGrowZeta: 0.35, flowerSway: 0.15, flowerPulseTime: 0.5,
+    flowerSlots: 16, flowerPad: 40, flowerAboveHay: 4, flowerGrowOmega: 6.5, flowerGrowZeta: 0.35, flowerSway: 0.15, flowerPulseTime: 0.5,
     flowerColors: ['#F2A65A', '#F4EAD2', '#C9C46A'],   // pumpkins: kind 0 round orange, 1 little cream-white, 2 striped green-gold gourd (= i % 3)
 
     // ---- session done: the pumpkins wobble-hop in a wave, then the giant prize pumpkin rises behind the fence and gets its rosette
@@ -292,7 +294,7 @@
    * DESIGN §2 layout. Tries the big item (× 1.2 on tall / phone screens) first and falls back to the base item when the board
    * would not hold maxSlots[age] at 1.25 × item or the tray would not hold maxPieces[age] at 1.3 × item.
    */
-  function computeLayout(W, H, ins, cfg, age, hudKeep) {
+  function computeLayout(W, H, ins, cfg, age, hudKeep, nNeed) {
     var portrait = H > W, phone = (portrait ? H / W : W / H) > cfg.phoneRatio, tall = H / W > cfg.tallRatio;
     var base = cfg.item[ageKey(age)], ks = (tall || phone) ? [cfg.bigItem, 1] : [1], L = null;
     if (!portrait && phone && cfg.phoneItemMin > base) ks = [cfg.bigItem, cfg.phoneItemMin / base];   // phones in landscape: never below 112 (≥ 100 css hit circles at ages 6–7)
@@ -301,7 +303,14 @@
     for (var t = 0; t < ks.length; t++) {
       L = layoutTier(W, H, ins, cfg, age, hudKeep, Math.round(base * ks[t]));
       L.phone = phone;
-      if (L.fits) return L;
+      if (L.fits) return fewer(L, Math.round(base * ks[t]));
+    }
+    /* portrait: a round with fewer pieces than maxPieces may need fewer train rows → the same item, a bigger board */
+    function fewer(L0, item) {
+      if (!portrait || !(nNeed > 0) || nNeed >= cfg.maxPieces[ageKey(age)]) return L0;
+      var L1 = layoutTier(W, H, ins, cfg, age, hudKeep, item, false, nNeed);
+      L1.phone = phone;
+      return L1.fits && L1.tray.rows.length < L0.tray.rows.length ? L1 : L0;
     }
     if (!portrait) for (t = 0; t < ks.length; t++) {   // a short landscape board (iPad 4:3 with insets): let it grow wider (2.5 : 1)
       var Lw = layoutTier(W, H, ins, cfg, age, hudKeep, Math.round(base * ks[t]), true);
@@ -314,8 +323,8 @@
   function hudBox(hk, W) { var best = null; for (var i = 0; i < hk.length; i++) { var b = hk[i]; if (b.x + b.w / 2 > W / 2 && (!best || b.y + b.h > best.y + best.h)) best = b; } return best; }
   /** How far above its base (the hay surface) a standing piece of box w × h can reach when tipped up to ±hayMax: the top corner
    *  on the other side = (h − sink)·cos θ + w/2·sin θ (largest at θ = min(hayMax, atan(w/2 / (h − sink)))). */
-  function standReach(cfg, w, h) {
-    var a = h * (1 - cfg.sinkK), b = w / 2, t = Math.min(cfg.hayMax, Math.atan2(b, a));
+  function standReach(cfg, w, h, sinkK) {
+    var a = h * (1 - (sinkK === undefined ? cfg.sinkK : sinkK)), b = w / 2, t = Math.min(cfg.hayMax, Math.atan2(b, a));
     return a * Math.cos(t) + b * Math.sin(t);
   }
   /** The train geometry for an item size (px). */
@@ -324,8 +333,8 @@
       couple: cfg.coupleK * item, wagonPad: cfg.wagonPadK * item, sinkK: cfg.sinkK, bobMax: cfg.bobMax, side: cfg.trainSide };
   }
   /** Track → the highest corner of the biggest standing piece (bodies bounced up by bobMax). */
-  function rowHeight(cfg, item, maxSize) { return cfg.bedLiftK * item + cfg.bobMax + standReach(cfg, maxSize, maxSize); }
-  function layoutTier(W, H, ins, cfg, age, hudKeep, item, wide) {
+  function rowHeight(cfg, item, maxSize) { return cfg.bedLiftK * item + cfg.bobMax + Math.max(standReach(cfg, maxSize, maxSize), standReach(cfg, item, item, cfg.sinkCardK)); }   // the biggest piece, or a shallow card
+  function layoutTier(W, H, ins, cfg, age, hudKeep, item, wide, nNeed) {
     ins = insOf(ins);
     var portrait = H > W, tall = H / W > cfg.tallRatio, i, a = ageKey(age);
     var groundY = H - ins.bottom - (portrait ? cfg.groundPort : cfg.groundLand);
@@ -348,7 +357,7 @@
       var cy = ins.top + cfg.bubbleYLand, cx = ins.left + cfg.bubbleColX;
       bubble = { x: cx, y: cy, w: ins.left + cfg.boardX0Land - cfg.frame - cfg.bubbleColGap - cx, h: Math.max(cfg.bubbleColMinH, Math.min(cfg.bubbleColH, nanaBox.y - 16 - cy)), col: true };
     }
-    var maxSize = maxSizeFor(cfg, a, item), sp = cfg.spotK * item, nMax = cfg.maxPieces[a];
+    var maxSize = maxSizeFor(cfg, a, item), sp = cfg.spotK * item, nMax = nNeed > 0 ? Math.min(nNeed, cfg.maxPieces[a]) : cfg.maxPieces[a];
     var keepTop = 0;   // measured top boxes the board must stay below
     hk.forEach(function (b) { if (b.y + b.h < H / 2) keepTop = Math.max(keepTop, b.y + b.h); });
     /** the lowest measured top box that reaches into the x range [a, b] (the column bubble never pushes the board down) */
@@ -384,14 +393,16 @@
       }
     } else {
       var rx0 = Math.max(nanaR, ins.left + 4), rx1 = trX1, fx0 = ins.left + cfg.trayLeftPort;
-      var gap = Math.max(sp, rowH + cfg.rowPadLine), nanaTop = nanaBox.y - cfg.nanaClear;   // a row's pieces stay clear of the wheels above
+      var gap = Math.max(sp, rowH + cfg.rowPadLine);   // a row's pieces stay clear of the wheels above
       var r0 = { x0: rx0, x1: rx1, y: track }, have = rowCap(r0, sp, item);
       rows.push(r0);
       while (have < nMax && rows.length < 4) {
         var prev = rows[rows.length - 1], ly = prev.y - gap;
-        var beside = ly > nanaTop;   // this row still reaches Nana's height band
-        var rA = { x0: rx0, x1: rx1, y: ly }, rB = { x0: fx0, x1: rx1, y: Math.min(ly, nanaTop) };
-        var r = beside && have + rowCap(rA, sp, item) >= nMax ? rA : beside ? rB : { x0: fx0, x1: rx1, y: ly };
+        // a row reaching over Nana (from the left side) keeps its wheels umbrellaClear above her box (her rain leaf umbrella);
+        // while a row beside her (from her right edge) is enough, it stays there
+        var over = nanaBox.y - cfg.umbrellaClear, clear = ly <= over;
+        var rA = { x0: rx0, x1: rx1, y: ly }, rB = { x0: fx0, x1: rx1, y: Math.min(ly, over) };
+        var r = clear ? { x0: fx0, x1: rx1, y: ly } : have + rowCap(rA, sp, item) >= nMax ? rA : rB;
         rows.push(r); have += rowCap(r, sp, item);
       }
       rows.reverse();   // top (nearest the board) first
@@ -455,10 +466,10 @@
     this.setViewport(opts.width || 1280, opts.height || 720, opts.ins || null);
   }
   World.logicalSize = logicalSize;
-  World.computeLayout = function (W, H, ins, cfg, age, hudKeep) { return computeLayout(W, H, ins, merge(CONFIG, cfg), age === undefined ? 4 : age, hudKeep); };
+  World.computeLayout = function (W, H, ins, cfg, age, hudKeep, nNeed) { return computeLayout(W, H, ins, merge(CONFIG, cfg), age === undefined ? 4 : age, hudKeep, nNeed); };
   World.placeSlots = function (board, sizes, item, cfg, seed) { return placeSlots(board, sizes, item, merge(CONFIG, cfg), seed); };
   World.traySpots = function (L, n, maxSize, cfg, sizes) { return traySpots(L, n, maxSize, merge(CONFIG, cfg), sizes); };
-  World.standReach = function (w, h, cfg) { return standReach(merge(CONFIG, cfg), w, h); };
+  World.standReach = function (w, h, cfg, sinkK) { return standReach(merge(CONFIG, cfg), w, h, sinkK); };
   World.kickFor = kickFor;
   World.arc = arc;
 
@@ -577,11 +588,11 @@
   P.setViewport = function (W, H, ins) { this._view = { W: W, H: H, ins: insOf(ins) }; this._relayout(false); };
   P._relayout = function (force) {
     var v = this._view;
-    var key = v.W + 'x' + v.H + ':' + JSON.stringify(v.ins) + ':' + this.age + ':' + JSON.stringify(this.hudKeep || null);
+    var key = v.W + 'x' + v.H + ':' + JSON.stringify(v.ins) + ':' + this.age + ':' + JSON.stringify(this.hudKeep || null) + ':' + (this._needN || 0);
     if (key === this._vp && !force) return false;
     var had = !!this.layout;
     this._vp = key;
-    this.layout = computeLayout(v.W, v.H, v.ins, this.cfg, this.age, this.hudKeep);
+    this.layout = computeLayout(v.W, v.H, v.ins, this.cfg, this.age, this.hudKeep, this._needN || 0);   // portrait: rows for THIS round's pieces
     this.layout.hudKeep = keepBoxes(this.hudKeep);
     var B = this.layout.nana, Bd = this.layout.board;
     this.nana.x = B.x; this.nana.y = B.y; this.nana.h = B.h;
@@ -606,7 +617,11 @@
         if (p.state === 'snap') this._land(p);
         if (p.state === 'placed') { var s = this.slotById(p.slot); p.x = p._px = s.x; p.y = p._py = s.y; }
         else if (p.state === 'held') { p.x = clamp(p.x, 0, L.W); p.y = clamp(p.y, 0, L.H); }
-        else if (p.state !== 'gone') this._setRest(p);   // standing still in the hay at its new spot
+        else if (p.state !== 'gone') {   // standing still in the hay at its new spot (a piece flying home lands there: its `peg`)
+          var flying = p.state === 'home' || p.state === 'wrong', fk = p.state === 'wrong' ? 'wrong' : (p.f && p.f.kind) || 'home';
+          this._setRest(p);
+          if (flying) this._emit({ type: 'peg', id: p.id, kind: fk, x: p.base.x, y: p.base.y });
+        }
       }
       if (this.held) this.cancelDrag();
     }
@@ -653,7 +668,7 @@
     var sp = traySpots(L, this.pieces.length, maxS, this.cfg, this.pieces.map(function (p) { return p.size; })), used = [];
     this.pieces.forEach(function (p, k) {
       var b = self._box(p.thing, p.size), s = sp[k];
-      p.spotX = s.x; p.boxH = b.h; p.boxW = b.w; p.spot = k; p.row = s.row; p.sink = cfg.sinkK * b.h; p.L = b.h / 2 - p.sink; p.homeRot = 0;
+      p.spotX = s.x; p.boxH = b.h; p.boxW = b.w; p.spot = k; p.row = s.row; p.sink = (cfg.cardKinds.indexOf(p.thing.kind) >= 0 ? cfg.sinkCardK : cfg.sinkK) * b.h; p.L = b.h / 2 - p.sink; p.homeRot = 0;
       if (used.indexOf(s.row) < 0) used.push(s.row);
     });
     var old = this.lines || [], self2 = this, trMode = this._train ? (this._train.mode === 'in' ? 'wait' : this._train.mode) : 'wait';   // a new row (rotation) joins the trains' mode
@@ -857,7 +872,7 @@
   };
   P._clearRound = function () {
     this.pieces = []; this.slots = []; this.step = -1; this._press = null; this.held = null; this.finger.down = false;
-    this.chick = null; this.bubbles = []; this.hintHand = null; this._stepDone = false; this._waitAsk = -1; this.magnet = false;
+    this.chick = null; this.bubbles = []; this.hintHand = null; this._stepDone = false; this._waitAsk = -1; this.magnet = false; this._armed = false;
     this._chickNext = -1; this._chickTimes = 0; this._bubbleNext = -1; this._bubbleWaves = 0; this._bubblesLeft = 0; this._bubblePopped = 0;
     var B = this.board; B.ox = B._pox = 0; B.vox = 0; B.tilt = B._ptilt = 0; B.jig = B._pjig = 0; B.vjig = 0; B.shine = B._pshine = 0;
     B.alive = B._palive = 0; B.turn = B._pturn = 0; B.unroll = B._punroll = 0; B.show = false;
@@ -888,6 +903,8 @@
       usedKeys: this._usedKeys, prevAns: this._prevAns, prevAnsRun: this._prevAnsRun });
     this._usedKeys.push(cur.key);
     this._clearRound();
+    // portrait: a round with fewer pieces may need one train row less → a bigger board (same item size); slots are placed after
+    this._needN = cur.pieces.length; this._relayout(false); L = this.layout;
     this.cur = cur; this.surprise = cur.surprise;
     this.misses = 0; this.stepMisses = 0; this.streak = 0; this._noProg = 0;
     var B = this.board;
@@ -995,17 +1012,17 @@
     // assist: after many taps / drops without progress, the next grab of ANY piece gives the finger the asked one, and a
     // press on the asked piece itself arms it too — a quick tap then glides it in (a child who taps "this one!" but cannot drag
     // yet still finishes every round; a drag still works as usual)
-    if (!this._stepDone && this._noProg >= this._assistAfter()) {
+    if (!this._stepDone && (this._noProg >= this._assistAfter() || this._armed)) {   // once armed it stays armed until the asked piece is placed
       if (!this._isAsked(p)) {
         var a = this._askedPiece();
         if (a && this._grabbable(a)) {
           p.qv += kickFor(0.08, cfg.squashOmega, cfg.squashZeta);
-          this._noProg = 0;
+          this._noProg = 0; this._armed = true;
           this._emit({ type: 'assist', id: a.id, from: p.id, x: x, y: y });
           p = a; p._assisted = true; swap = true;
         }
       } else {
-        this._noProg = 0; p._assisted = true;
+        this._noProg = 0; this._armed = true; p._assisted = true;
         this._emit({ type: 'assist', id: p.id, from: p.id, x: x, y: y });
       }
     }
@@ -1159,7 +1176,7 @@
     p.q = cfg.snapSquash; p.qv = 0; p.glow = 0; p._glowT = 0;
     s.filled = true; s._glowT = 0;
     var B = this.board; B.vjig += kickFor(cfg.boardJig, cfg.jigOmega, cfg.jigZeta);
-    this.streak = 0; this._noProg = 0; this._touch(); this.magnet = false;
+    this.streak = 0; this._noProg = 0; this._armed = false; this._touch(); this.magnet = false;
     var cnt = (p.thing.kind === 'eggs' || p.thing.kind === 'dots') ? p.thing.n : 0;
     if (cnt) { p.count = 0; p._countT = 0; }
     var claimed = st ? st.targets.filter(function (id) { var q = this.pieceById(id); return q && q.state === 'placed'; }, this).length : 0;
@@ -1388,8 +1405,9 @@
   var BED_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
   P._bed = function () {
     var L = this.layout, M = L.nana, c = this.cfg;
-    var x0 = M.x + M.w / 2 + c.flowerPad, x1 = Math.max(x0 + 10, L.W - L.ins.right - c.flowerPad);
-    return { x0: x0, x1: x1, y: L.groundY - 4 };
+    var x0 = M.x + M.w / 2 + c.flowerPad, x1 = Math.max(x0 + 10, L.W - L.ins.right - c.flowerPad), rows = L.tray && L.tray.rows;
+    // the patch grows on the grass just behind (above) the bottom train's hay — never on the track under a parked wagon
+    return { x0: x0, x1: x1, y: rows && rows.length ? rows[rows.length - 1].line - c.flowerAboveHay : L.groundY - 4 };
   };
   P._flowerSpot = function (i) {
     var bd = this._bed(), n = this.cfg.flowerSlots, k = BED_ORDER.length === n ? BED_ORDER[i % n] : i % n;
@@ -1646,7 +1664,7 @@
     if (k === 'obj' && o === 'barrow') { ax = 14 * Math.sin(TAU * 0.6 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.2 * t)); ar = 0.06 * Math.sin(TAU * 1.2 * t + 0.6); }   // trundles to and fro, bumping
     else if (k === 'obj' && o === 'kite') { ay = -10 * smooth(t / 0.6) - 2 * Math.sin(TAU * 0.9 * t); ax = 4 * Math.sin(TAU * 0.6 * t); ar = 0.12 * Math.sin(TAU * 0.9 * t); }   // floats up, sways
     else if (k === 'obj' && o === 'can') { ar = -0.22 * smooth(t / 0.5) * (0.6 + 0.4 * Math.sin(TAU * 0.8 * t)); ay = -3 * Math.sin(TAU * 0.8 * t); }   // tips forward and pours
-    else if (k === 'obj' && o === 'tractor') { var rv = Math.sin(TAU * 0.6 * t); ax = 12 * rv; ay = -2 * Math.abs(Math.sin(TAU * 2.4 * t)); ar = 0.03 * Math.sin(TAU * 2.4 * t) - 0.04 * Math.cos(TAU * 0.6 * t); }   // rolls to and fro, putt-putt bumps
+    else if (k === 'obj' && o === 'churn') { ar = 0.1 * Math.sin(TAU * 1.2 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.2 * t)); }   // the milk churn rocks on its base
     else if (k === 'obj' && o === 'lantern') { ar = 0.2 * Math.sin(TAU * 0.8 * t); ax = 5 * Math.sin(TAU * 0.8 * t); ay = 1.5 * (1 - Math.cos(TAU * 1.6 * t)); }   // swings on its handle
     else if (k === 'obj' && o === 'bucket') { ar = 0.1 * Math.sin(TAU * 1.5 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.5 * t)); }   // wobbles on its rim (slosh!)
     else if (k === 'obj' && o === 'birdhouse') { ar = 0.1 * Math.sin(TAU * 0.7 * t); ax = 3 * Math.sin(TAU * 0.7 * t); }   // sways on its post

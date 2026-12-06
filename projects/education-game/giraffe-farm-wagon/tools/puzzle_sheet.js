@@ -37,7 +37,7 @@ function pageSheet({ name }) {
     eggs: [1, 2, 3, 4, 5].map(n => ({ kind: 'eggs', n })),
     dots: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => ({ kind: 'dots', n })),
     animals: A.ANIMALS.map(a => ({ kind: 'animal', animal: a })),
-    glyphs: ['A', 'B', 'M', 'b', 'g', 'Đ', '7', '12'].map((t, i) => ({ kind: 'glyph', text: t, color: i % 3 === 2 ? undefined : COLORS[i % 7] }))
+    glyphs: ['A', 'B', 'M', 'b', 'g', 'Đ', '7', '9', '12', '20'].map((t, i) => ({ kind: 'glyph', text: t, color: i % 3 === 2 ? undefined : COLORS[i % 7] }))
   };
   const lab = t => t.obj ? t.obj + ' ' + t.color : t.shape || (t.n != null ? t.kind + ' ' + t.n : t.animal || (t.text != null ? '"' + t.text + '"' : t.kind));
 
@@ -69,7 +69,7 @@ function pageSheet({ name }) {
       [{ kind: 'obj', obj: 'can', color: 'red' }, { lift: 1 }, 'lift 1'], [{ kind: 'obj', obj: 'kite', color: 'blue' }, { glow: 1 }, 'glow 1'],
       [{ kind: 'animal', animal: 'sheep' }, { glow: 1, lift: 1 }, 'glow+lift'], [{ kind: 'obj', obj: 'boot', color: 'green' }, { dim: 1 }, 'dim 1'],
       [{ kind: 'eggs', n: 4 }, { count: 2 }, 'eggs count 2'], [{ kind: 'eggs', n: 5 }, { count: 5 }, 'eggs count 5'], [{ kind: 'dots', n: 7 }, { count: 4 }, 'dots count 4'],
-      [{ kind: 'obj', obj: 'bucket', color: 'yellow' }, { alive: 1, t: 0.3 }, 'alive bucket'], [{ kind: 'obj', obj: 'tractor', color: 'purple' }, { alive: 1, t: 0.2 }, 'alive tractor'],
+      [{ kind: 'obj', obj: 'bucket', color: 'yellow' }, { alive: 1, t: 0.3 }, 'alive bucket'], [{ kind: 'obj', obj: 'churn', color: 'purple' }, { alive: 1, t: 0.2 }, 'alive churn'],
       [{ kind: 'obj', obj: 'lantern', color: 'pink' }, { alive: 1, t: 0.3 }, 'alive lantern'], [{ kind: 'shape', shape: 'star', color: 'yellow' }, { alive: 1 }, 'alive star'],
       [{ kind: 'obj', obj: 'barrow', color: 'orange' }, { alive: 1, t: 0.2 }, 'alive barrow'], [{ kind: 'animal', animal: 'cow' }, { alive: 1, t: 0.1 }, 'alive cow'],
       [{ kind: 'animal', animal: 'hen' }, { alive: 1, t: 0.25 }, 'alive hen'], [{ kind: 'animal', animal: 'horse' }, { alive: 1, t: 0.2 }, 'alive horse'],
@@ -79,7 +79,7 @@ function pageSheet({ name }) {
     const cw = 200, chh = 200, cols = 9;
     size(cw * cols, chh * 3 + 230);
     cases.forEach(([t, o, l], i) => { const x = cw * (i % cols) + cw / 2, y = chh * Math.floor(i / cols) + 90; cellBg(x - cw / 2 + 2, y - 88, cw - 4, chh - 4, i); piece(t, x, y, ITEM, o); label(l, x, y + 96, 12); });
-    const y = chh * 2 + 100, sh = [[{ kind: 'obj', obj: 'tractor', color: 'red' }, { glow: 1 }, 'shadow glow 1'], [{ kind: 'animal', animal: 'goat' }, { glow: 0.5 }, 'glow .5'],
+    const y = chh * 2 + 100, sh = [[{ kind: 'obj', obj: 'churn', color: 'red' }, { glow: 1 }, 'shadow glow 1'], [{ kind: 'animal', animal: 'goat' }, { glow: 0.5 }, 'glow .5'],
       [{ kind: 'shape', shape: 'heart' }, { alpha: 0.5 }, 'alpha .5'], [{ kind: 'glyph', text: 'K' }, { glow: 1 }, 'glyph glow']];
     sh.forEach(([t, o, l], i) => { const x = cw * i + cw / 2; cellBg(x - cw / 2 + 2, y - 88, cw - 4, chh - 4, i); shadow(t, x, y, ITEM, o); label(l, x, y + 96, 12); });
     const bt = { kind: 'obj', obj: 'birdhouse', color: 'blue' };
@@ -90,7 +90,7 @@ function pageSheet({ name }) {
     const scene = name.replace('board_', ''), bw = 800, bh = 460, F = 22, pad = 60, cellH = bh + 2 * pad + 150;
     size((bw + 2 * pad) * 2, cellH * 2, '#CFE3B4');
     const PIECES = {
-      yard: [{ kind: 'obj', obj: 'bucket', color: 'red' }, { kind: 'obj', obj: 'kite', color: 'blue' }, { kind: 'obj', obj: 'lantern', color: 'yellow' }, { kind: 'obj', obj: 'tractor', color: 'green' }],
+      yard: [{ kind: 'obj', obj: 'bucket', color: 'red' }, { kind: 'obj', obj: 'kite', color: 'blue' }, { kind: 'obj', obj: 'lantern', color: 'yellow' }, { kind: 'obj', obj: 'churn', color: 'green' }],
       barn: [{ kind: 'shape', shape: 'triangle', color: 'blue' }, { kind: 'shape', shape: 'star', color: 'yellow' }, { kind: 'shape', shape: 'oval', color: 'orange' }, { kind: 'shape', shape: 'heart', color: 'red' }],
       henhouse: [{ kind: 'eggs', n: 2 }, { kind: 'eggs', n: 3 }, { kind: 'eggs', n: 5 }, { kind: 'eggs', n: 4 }],
       meadow: [{ kind: 'animal', animal: 'cow' }, { kind: 'animal', animal: 'horse' }, { kind: 'animal', animal: 'hen' }, { kind: 'animal', animal: 'sheep' }],
@@ -111,7 +111,7 @@ function pageSheet({ name }) {
   } else if (name === 'train') {
     // trains as world.js lays them out: item 112, tractor 0.95 × item at the right, one wagon per ≤ 3 pieces; pieces stand in the hay
     size(2400, 1300, '#CFE3B4');
-    const hang = [{ kind: 'obj', obj: 'can', color: 'blue' }, { kind: 'shape', shape: 'star', color: 'yellow' }, { kind: 'animal', animal: 'hen' }, { kind: 'eggs', n: 3 }, { kind: 'obj', obj: 'boot', color: 'red' }, { kind: 'animal', animal: 'cow' }];
+    const hang = [{ kind: 'eggs', n: 5 }, { kind: 'dots', n: 12 }, { kind: 'glyph', text: '20', color: 'blue' }, { kind: 'glyph', text: '9', color: 'red' }, { kind: 'obj', obj: 'churn', color: 'red' }, { kind: 'animal', animal: 'cow' }];
     for (let s = 0; s < 4; s++) {
       const X0 = 30 + (s % 2) * 1190, Y0 = 20 + Math.floor(s / 2) * 640, n = s % 2 ? 6 : 3, gy = Y0 + 520, y = gy - 58, tw = ITEM * 0.95, th = tw * 0.92;
       g.fillStyle = ['#E9F2DD', '#E6F0E4', '#D9DEE2', '#F1EEDF'][s]; g.fillRect(X0 - 10, Y0, 1160, 600);
@@ -147,11 +147,11 @@ function pageSheet({ name }) {
     });
     [[8, 0], [14, 0.5], [22, 1]].forEach(([r, t], i) => { const x = 1300 + i * 160, y = 560; g.save(); g.translate(x, y); g.rotate(-0.4); A.drawSeed(g, r, t); g.restore(); label('seed r' + r, x, y + 50, 12); });
     [0.15, 0.4, 0.7, 1].forEach((a, i) => { const x = 1270 + i * 140, y = 760; g.save(); g.translate(x, y); A.drawFish(g, 70, a); g.restore(); label('piglet a ' + a, x, y + 50, 12); });
-    [0, 0, 0.2, 0.45, 0.7, 0.9].forEach((p, i) => { g.save(); g.translate(90 + i * 150, 1010); A.drawBubble(g, i === 1 ? 26 : 44, { pop: p, t: i }); g.restore(); label('pop ' + p, 90 + i * 150, 1086, 12); });
+    [0, 0, 0.2, 0.45, 0.7, 0.9].forEach((p, i) => { g.save(); g.translate(90 + i * 150, 1010); A.drawBubble(g, i === 1 ? 26 : 44, { pop: p, t: i, mud: i === 1 || i >= 4 }); g.restore(); label('pop ' + p + (i === 1 || i >= 4 ? ' mud' : ''), 90 + i * 150, 1086, 12); });
     [0, 0.5, 1].forEach((p, i) => { const x = 1100 + i * 200, y = 950; g.fillStyle = '#FBF5E8'; g.fillRect(x - 90, y - 50, 180, 200); g.save(); g.translate(x, y); A.drawGhostHand(g, 110, p); g.restore(); g.fillStyle = '#E84A4A'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); label('press ' + p, x, y + 140, 12); });
     const icons = [{ kind: 'number', n: 3 }, { kind: 'number', n: 12 }, { kind: 'letter', text: 'Ă' }, ...COLORS.map(c => ({ kind: 'color', color: c })),
       { kind: 'size', big: true, obj: 'can', color: 'red' }, { kind: 'size', big: false, obj: 'can', color: 'red' }, { kind: 'size', big: true, animal: 'duck' }, { kind: 'size', big: false, animal: 'duck' },
-      { kind: 'obj', obj: 'tractor', color: 'green' }, { kind: 'shape', shape: 'rect', color: 'purple' }, { kind: 'eggs', n: 3 }, { kind: 'dots', n: 9 }, { kind: 'animal', animal: 'pig' }, { kind: 'glyph', text: 'q' }, { kind: 'nope' }];
+      { kind: 'obj', obj: 'churn', color: 'green' }, { kind: 'shape', shape: 'rect', color: 'purple' }, { kind: 'eggs', n: 3 }, { kind: 'dots', n: 9 }, { kind: 'animal', animal: 'pig' }, { kind: 'glyph', text: 'q' }, { kind: 'nope' }];
     icons.forEach((t, i) => {
       const x = 80 + (i % 11) * 150, y = 1230 + Math.floor(i / 11) * 170;
       g.fillStyle = '#FFFFFF'; g.fillRect(x - 60, y - 60, 120, 120); g.strokeStyle = 'rgba(80,120,200,0.35)'; g.strokeRect(x - 60, y - 60, 120, 120);

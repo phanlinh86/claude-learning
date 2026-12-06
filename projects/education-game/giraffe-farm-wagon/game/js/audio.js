@@ -2,7 +2,7 @@
  * Washing line: a piece unpegged = a peg "pop" + a rope twang (a note per piece colour), pegged back = a wooden "clip", the
  * pieces slide in with a rope "zip"; a soft drag swish (rate-limited), the snap "click-clack" + sparkle chime, egg count
  * "tings", a near-miss "hm?", a friendly boing, a whoosh home, rain drips "plink", the painting set on the easel (paper
- * swish) and the page turn "fwip", the seed "whee" + plant pop + grow chime, Nana's monkey "ooh-ooh-aah" (formant synth), the
+ * swish) and the page turn "fwip", the seed "whee" + plant pop + grow chime, Nana's happy giraffe hum (formant synth), the
  * chick's "shloop", bubble pops, finale chimes per flower and the sunflower fanfare; ambience: farm birds on sunny / rainbow
  * days, wind gusts when breezy, rain patter in the rain; a little banjo-ish / marimba farm tune per mood, ducked under speech.
  * Chain: sfx / music / amb → master (mute) → compressor → user volume × 1.6 makeup → speakers (phones are quiet).

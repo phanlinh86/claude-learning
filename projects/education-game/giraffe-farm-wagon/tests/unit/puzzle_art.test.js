@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'js', 'puzzle_art.js'), 'utf8');
 
 const COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
-const OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'tractor', 'lantern'];
+const OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern'];
 const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
 const ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];
 const SCENES = ['yard', 'barn', 'henhouse', 'meadow', 'field', 'fence'];
@@ -92,6 +92,7 @@ function run(withPath2D) {
       assert.ok(b.w <= size * 1.0001 && b.h <= size * 1.0001, 'pieceBox ≤ size ' + JSON.stringify(t) + ' ' + JSON.stringify(b));
       const isEggs = (t.kind === 'eggs' || t.kind === 'bunch') && Math.max(1, Math.min(5, Math.round(+t.n || 1))) < 5 && !isNaN(+t.n) && t.n != null;
       if (isEggs) assert.ok(Math.max(b.w, b.h) >= size * 0.3, 'small eggs piece still graspable ' + JSON.stringify(t) + ' ' + JSON.stringify(b));
+      else if (t.kind === 'glyph' && /^\d$/.test(t.text != null ? String(t.text) : String(t.n))) assert.ok(Math.max(b.w, b.h) >= size * 0.5, 'a 1-digit glyph uses the 2-digit scale but stays graspable ' + JSON.stringify(t));
       else if (!(t.kind === 'eggs' || t.kind === 'bunch')) assert.ok(Math.abs(Math.max(b.w, b.h) - size) < 1e-6, 'longest side == size ' + JSON.stringify(t));
     }
     const ctx = fakeCtx(); A.drawIcon(ctx, t, 120); balanced(ctx, 'icon ' + JSON.stringify(t)); checks++;
@@ -121,7 +122,7 @@ function run(withPath2D) {
   // eggs: one constant egg radius for every n (a 1-egg piece is NOT one giant egg); n = 5 fills the size box
   const r5 = A.eggSpots(5, 112)[0].r;
   for (let n = 1; n <= 5; n++) assert.ok(Math.abs(A.eggSpots(n, 112)[0].r - r5) < 1e-9, 'egg size constant for n=' + n);
-  assert.ok(r5 >= 15, 'eggs not tiny at 112: half-height ' + r5.toFixed(1));
+  assert.ok(r5 >= 13, 'eggs not tiny at 112 (the tag is taller since the hay QA): half-height ' + r5.toFixed(1));
   const b5 = A.pieceBox({ kind: 'eggs', n: 5 }, 112), b1 = A.pieceBox({ kind: 'eggs', n: 1 }, 112);
   assert.ok(Math.abs(Math.max(b5.w, b5.h) - 112) < 1e-6, 'eggs 5 fills the size box');
   assert.deepStrictEqual(b1, b5, '1-egg piece is a full-size card ' + JSON.stringify(b1));
@@ -130,6 +131,16 @@ function run(withPath2D) {
   for (const n of [2, 5, 7, 10, 12]) assert.deepStrictEqual(box({ kind: 'dots', n }), d1, 'dots card same size for n=' + n);
   const dk = A.pieceBox({ kind: 'dots', n: 3 }, 112).w / (102 + 3.6);
   assert.ok(9 * dk >= 9, 'dot radius ≥ 9 px at 112 (' + (9 * dk).toFixed(1) + ')');
+  // QA (hay): counting content sits in the TOP 75 % of the card / box, so the hay tufts (bottom ~25 %) never hide it
+  for (let n = 1; n <= 5; n++) {
+    const b = A.pieceBox({ kind: 'eggs', n }, 112);
+    for (const e of A.eggSpots(n, 112)) assert.ok(e.y0 + e.h <= b.h / 2 - 0.25 * b.h + 0.5, 'egg ' + n + ' above the hay line (' + (e.y0 + e.h).toFixed(1) + ' vs ' + (b.h / 4).toFixed(1) + ')');
+  }
+  { const b = box({ kind: 'dots', n: 12 }); assert.ok(b.h > b.w * 0.95, 'dots card tall enough for the hay strip ' + JSON.stringify(b)); }
+  { const g9 = A.pieceBox({ kind: 'glyph', text: '9' }, 112), g20 = A.pieceBox({ kind: 'glyph', text: '20' }, 112);
+    assert.ok(Math.abs(g9.h - g20.h) < 1, 'one text height for 1- and 2-digit numbers: 9 h ' + g9.h.toFixed(1) + ' vs 20 h ' + g20.h.toFixed(1)); }
+  // mud bubbles
+  for (const p of [0, 0.5]) { const ctx = fakeCtx(); A.drawBubble(ctx, 20, { pop: p, mud: true, t: 1 }); balanced(ctx, 'mud bubble'); checks++; }
   // distinct object silhouettes (aspect ratios not all equal)
   const asp = OBJECTS.map(o => { const b = box({ kind: 'obj', obj: o, color: 'red' }); return (b.w / b.h).toFixed(2); });
   assert.ok(new Set(asp).size >= 6, 'object silhouettes differ: ' + asp);

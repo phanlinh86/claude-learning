@@ -42,8 +42,8 @@ The engine (voice queue, iOS fixes, matcher, kid-proofing) is the proven one fro
   "lật trang"; pumpkin **"bí ngô"**, pumpkin patch "vườn bí"; the walking surprise is a chick **"gà con"** ("chíp chíp",
   "lon ton"); the bubbles surprise is a piglet **"heo con"** blowing **mud bubbles "bong bóng bùn"**.
 - **Things with classifiers** (DESIGN §0.2 / §0.6): bucket **"cái xô"**, boot "chiếc ủng", can "bình tưới" (EN "watering
-  can"), barrow "xe cút kít" ("wheelbarrow"), birdhouse "nhà chim", kite "con diều", tractor **"chiếc máy cày"**, lantern
-  **"chiếc đèn bão"**; animals **"con bò / con heo / con cừu / con gà mái / con ngựa / con dê / con vịt / con thỏ"** (EN cow,
+  can"), barrow "xe cút kít" ("wheelbarrow"), birdhouse "nhà chim", kite "con diều", churn (a farm milk churn, EN **"milk churn"**) **"bình sữa"**,
+  lantern **"chiếc đèn bão"** (the tractor is the train engine, never an answer — "tractor" / "máy cày" only in train lines); animals **"con bò / con heo / con cừu / con gà mái / con ngựa / con dê / con vịt / con thỏ"** (EN cow,
   pig, sheep, hen, horse, goat, duck, rabbit); eggs **"quả trứng"** (also when counting aloud: "Một, hai, ba quả trứng!");
   dots "chấm"; shapes "hình tròn, hình vuông, hình tam giác, ngôi sao, trái tim, hình chữ nhật, hình thoi, hình bầu dục".
 - **`eggs`** is the counting kind for ages ≤ 4. The old kind `'bunch'` is still accepted everywhere (name, words,
@@ -73,7 +73,7 @@ dropped piece's thing if it is missing).
 |---|---|
 | `t(lang, key, params?, rng?)` | the line (a random variant). Raw params are named: `{color:'red'}`, `{shape:'star'}`, `{animal:'cow'}`, `{obj:'bucket'}`, `{n:3, kind:'eggs'|'dots'}`; `{thing:{…}}` → its piece phrase; `{kind,value}` / `{nameKind,nameValue}` objects are named |
 | `ask(lang, promptKey, params, {next?, rng?})` | the step prompt; `next:true` → "Next one! Find the red piece!" / "Now, where is the cow?" / "Giờ thì bé tìm …" |
-| `sayPickup(lang, e, rng?)` | `pickup` → "The red bucket!", "The triangle!" (shapes5 "The blue star!"), "Three eggs!", "Five dots!", "The cow!", "The big boot!", "Letter B!", "Small b!", "Five!" · vi "Cái xô màu đỏ!", "Chiếc máy cày màu xanh dương!", "Ngôi sao màu xanh dương!", "Ba quả trứng!", "Con gà mái!", "Xe cút kít nhỏ!", "Chữ B!" |
+| `sayPickup(lang, e, rng?)` | `pickup` → "The red bucket!", "The triangle!" (shapes5 "The blue star!"), "Three eggs!", "Five dots!", "The cow!", "The big boot!", "Letter B!", "Small b!", "Five!" · vi "Cái xô màu đỏ!", "Bình sữa màu xanh dương!", "Ngôi sao màu xanh dương!", "Ba quả trứng!", "Con gà mái!", "Xe cút kít nhỏ!", "Chữ B!" |
 | `sayTap(lang, e, rng?)` | `tapPiece` → "The red boot!" / "Look, the red boot!" / "This is the red boot!" (vi "Nhìn nè, …", "Đây là … nè!") |
 | `sayPlaced(lang, e, rng?)` | `placed` → "Click! The red watering can fits!" / "Cạch! Bình tưới màu đỏ vừa khít rồi!"; **`e.named`** (Nana said the piece's name at pickup < 8 s ago) → `placed.any` "Click! It fits!" / "Cạch! Vừa khít rồi!"; **eggs / dots → the count run** "One, two, three eggs!" / "Một, hai, ba quả trứng!"; add/sub "Five! 2 + 3 is five!"; oddeven "Seven is odd!"; initial "C is for cow!" / "Chữ G, gà mái!"; letters "Click! Letter B!" |
 | `sayWrong(lang, e, rng?)` | `wrong` → colours "That’s the blue boot. Let’s find the red one!"; shapes "That’s the circle. Let’s find the triangle!"; shapes5 "That’s the red star. Let’s find the blue star!"; size "That’s the small boot. Let’s find the big one!" (vi "… Mình tìm chiếc ủng to nhé!"); animals "That’s the pig. Let’s find the cow!" (vi "Đây là con vịt. Mình tìm con cừu nhé!"); count "That one has four eggs. Let’s find three eggs!" (vi "Mảnh này có bốn quả trứng. Mình tìm mảnh có ba quả trứng nhé!"); letters "That’s letter D. Let’s find letter B!"; maths "That’s number six. Let’s count again!"; parity "Four is even! Let’s look for another one!"; initial "Duck starts with D! Let’s look again!" |
@@ -82,7 +82,7 @@ dropped piece's thing if it is missing).
 | `sayCountDone(lang, n, kind?, rng?)` | "Three eggs! Hooray!" / "Ba chấm! Hoan hô!" (optional) |
 | `talkWrong(lang, choice)` / `talkWrong(lang, kind, value)` | missed Talk answer: "It is blue! Good try!", "It is an oval! Good try!", "It is the sheep! Good try!", "It is the big one! Good try!", "Là con dê đó! Bé cố gắng lắm!", "Là số bảy đó! Bé cố gắng lắm!" |
 | `choiceWords(lang, choice)` | spoken forms for a Talk choice `{id, thing}` — pass as `Voice.listen({choices:[{id, words}]})` |
-| `piecePhrase(lang, thing, {art, color, size, bare})` | "the red bucket", "the triangle" (colour only with `color:true`), "three eggs", "five dots", "the cow", "the big boot", "an orange tractor" (`art:'a'`), "letter B", "small b", "number five" / "cái xô màu đỏ", "chiếc máy cày màu cam", "hình tam giác", "ba quả trứng", "con bò", "chiếc ủng to", "chữ b thường", "số năm" |
+| `piecePhrase(lang, thing, {art, color, size, bare})` | "the red bucket", "the triangle" (colour only with `color:true`), "three eggs", "five dots", "the cow", "the big boot", "a red milk churn" / "an orange milk churn" (`art:'a'`), "letter B", "small b", "number five" / "cái xô màu đỏ", "bình sữa màu cam", "hình tam giác", "ba quả trứng", "con bò", "chiếc ủng to", "chữ b thường", "số năm" |
 | `phrase(lang, thing \| choice \| {nameKind, nameValue})` | the same for anything (ui.js aria labels) |
 | `name(lang, kind, value, opts?)` | kinds `color, hue, shape, size, obj ({size}), animal ({size}), word, number, dots, eggs, bunch (= eggs), letter, text, sum, diff, parity` |
 | `words(lang, kind, value)` | accepted spoken forms (lower-case, + no-diacritic forms, digits and "số năm" for numbers) |
@@ -150,7 +150,7 @@ speech**: `trainOut` / `hay.back` are bubble-first and spoken only when nothing 
 - **weather.0..3** (moods sunny, breezy, rain, rainbow): see the `level` row above.
 - **Prompts** (3 wordings; required params → else the fallback) — exactly what content.js sends: `p.colors {color}`
   ("Find the red piece!" / "Bé ơi, tìm mảnh ghép màu đỏ nhé!"), `p.shapes {shape}`, `p.shapes5 {shape, color}` (→ `p.shapes`),
-  `p.size {size, obj}` ("Find the big boot!" / "Bé ơi, tìm chiếc máy cày to nhé!"; → `p.sizeAny {size}`), `p.animals {animal}`
+  `p.size {size, obj}` ("Find the big boot!" / "Bé ơi, tìm bình sữa to nhé!"; → `p.sizeAny {size}`), `p.animals {animal}`
   ("Where is the cow?" / "Con bò đâu rồi nhỉ?"), `p.count {n, kind 'eggs'|'dots'}` ("Find the piece with three eggs!" /
   "Bé ơi, tìm mảnh có ba quả trứng nhé!" / "… with seven dots!"), `p.letters {letter}`, `p.lower {letter, small}`,
   `p.initial {letter, animal}`, `p.add {a, b}`, `p.sub {a, b}`, `p.oddeven {parity}`; `p.any`; `p.next`.
@@ -176,7 +176,7 @@ speech**: `trainOut` / `hay.back` are bubble-first and spoken only when nothing 
 |---|---|---|
 | color / hue | red blue yellow green orange purple pink | màu đỏ, màu xanh dương, màu vàng, màu xanh lá, màu cam, màu tím, màu hồng / bare: đỏ, xanh dương … |
 | shape | circle, square, triangle, star, heart, rectangle (rect), diamond, oval | hình tròn, hình vuông, hình tam giác, ngôi sao, trái tim, hình chữ nhật, hình thoi, hình bầu dục |
-| obj | bucket, boot, watering can (can), wheelbarrow (barrow), birdhouse, kite, tractor, lantern (+size "big boot") | cái xô, chiếc ủng, bình tưới, xe cút kít, nhà chim, con diều, chiếc máy cày, chiếc đèn bão (+size "chiếc ủng to") |
+| obj | bucket, boot, watering can (can), wheelbarrow (barrow), birdhouse, kite, milk churn (churn), lantern (+size "big boot") | cái xô, chiếc ủng, bình tưới, xe cút kít, nhà chim, con diều, bình sữa, chiếc đèn bão (+size "chiếc ủng to") |
 | animal | cow, pig, sheep, hen, horse, goat, duck, rabbit (+size) | con bò, con heo, con cừu, con gà mái, con ngựa, con dê, con vịt, con thỏ (+size "con thỏ nhỏ") |
 | word (initial) | as animal (C, P, S, H, H, G, D, R) | bò B, heo H, cừu C, gà mái G, ngựa N, dê D, vịt V, thỏ T |
 | eggs (= bunch) / dots | one egg, three eggs / one dot, five dots | ba quả trứng / năm chấm |
@@ -185,15 +185,14 @@ speech**: `trainOut` / `hay.back` are bubble-first and spoken only when nothing 
 
 Spoken extras (`words`, always also without diacritics, numbers also as digits):
 - EN objects: "pail", "milk pail" (bucket); "wellies", "rain boot", "gumboot" (boot); "can" (watering can); "wheel barrow";
-  "bird house", "bird box"; "tractors", "farm tractor", "tracker" (a common mishearing); "lamp", "oil lamp", "storm lantern".
+  "bird house", "bird box"; "churn", "milk churn", **"milk can"**, "can of milk" (churn — plain "can" / "watering can" stay the watering can: the longer form wins); "lamp", "oil lamp", "storm lantern".
 - EN animals: "moo cow", "cattle"; "piggy", "hog"; "lamb"; **"chicken"** (hen); "pony", "horsey"; "billy goat"; "duckling";
   "bunny"; and the animal sounds a child may answer with ("moo", "oink", "baa", "neigh", "quack").
 - VI objects (Southern + Northern): "xô", "xô nước", **"thùng" / "cái thùng" / "thùng nước"** (bucket); "ủng", "đôi ủng";
-  "bình"; "cút kít", "xe rùa", "xe đẩy"; "tổ chim", "chuồng chim"; "diều"; **"máy cày", "máy kéo", "xe công nông"**
-  (tractor); **"đèn bão", "đèn", "đèn dầu", "đèn lồng"** (lantern).
+  "bình"; **"bình sữa", "thùng sữa", "can sữa", "bình đựng sữa"** (churn); "cút kít", "xe rùa", "xe đẩy"; "tổ chim", "chuồng chim"; "diều"; **"đèn bão", "đèn", "đèn dầu", "đèn lồng"** (lantern).
 - VI animals: "bò", "bò sữa"; **"heo" / "lợn"** ("heo con", "lợn con"); "cừu", "cừu non"; **"gà mái" / "gà" / "con gà"**,
   "gà mẹ"; "ngựa", "ngựa con"; "dê", "dê con"; "vịt", "vịt con"; "thỏ", "thỏ con".
-- "gà" vs "gà mái", "đèn" vs "đèn bão", "chim" vs "nhà chim": the longer form wins, so both resolve right (tested). "xanh"
+- "gà" vs "gà mái", "đèn" vs "đèn bão", "chim" vs "nhà chim", "can" vs "milk can", "bình" vs "bình sữa", "thùng" vs "thùng sữa": the longer form wins, so both resolve right (tested). "xanh"
   alone is ambiguous (no match), "con" alone matches nothing. Objects and animals are never in the same Talk choice set.
 
 ## 2. Voice (`FW.Voice`) — the proven engine
