@@ -25,13 +25,13 @@ const OUT = path.resolve(__dirname, '../out'); fs.mkdirSync(OUT, { recursive: tr
     await p.waitForTimeout(6000);
     await p.screenshot({ path: OUT + '/smoke_zone' + lv + '.png' });
   }
-  // the bot plays at speed 8 from level 1 for a while (fast-forward stress: bubbles, pops, snowballs, magnets, level changes)
+  // the bot plays at speed 8 from level 1 for a while (fast-forward stress: bubbles, pops, snowballs, shields, level changes)
   await p.evaluate(() => { AP.debug.gotoLevel(0); AP.debug.setBot(true, 1); AP.debug.setSpeed(8); });
   await p.waitForTimeout(8000);
   const mid = await p.evaluate(() => AP.debug.getState());
   console.log('bot x8 after 8 s:', JSON.stringify({ level: mid.level, score: mid.score, hearts: mid.hearts, box: mid.box, boxTarget: mid.boxTarget, run: mid.run }));
   await p.screenshot({ path: OUT + '/smoke_bot8.png' });
-  // a jump in the air (ball frame), and the magnet field
+  // a jump in the air (ball frame)
   await p.evaluate(() => { AP.debug.setBot(false); AP.debug.setSpeed(1); AP.debug.world.action(); });
   await p.waitForTimeout(450);
   await p.screenshot({ path: OUT + '/smoke_jump.png' });

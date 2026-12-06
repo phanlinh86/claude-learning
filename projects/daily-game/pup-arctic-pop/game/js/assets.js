@@ -27,7 +27,7 @@
     { id: 'gem', name: 'Gem', kind: 'char', box: [36, 36] },
     { id: 'snowball', name: 'Snowball', kind: 'char', box: [40, 40] },
     { id: 'bg_spring', name: 'Spring Thaw', kind: 'bg', season: 0 },
-    { id: 'bg_summer', name: 'Midnight-Sun Summer', kind: 'bg', season: 1 },
+    { id: 'bg_summer', name: 'Midnight Sun', kind: 'bg', season: 1 },
     { id: 'bg_autumn', name: 'Autumn Tundra', kind: 'bg', season: 2 },
     { id: 'bg_winter', name: 'Polar Night', kind: 'bg', season: 3 }
   ];

@@ -33,7 +33,7 @@ async function openDev(b, [name, w, h, dsf], q) {
   p.center = sel => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
   return { ctx, p };
 }
-const quiet = p => p.evaluate(() => { const w = AP.debug.world; w.items.length = 0; w._nextSpawn = 1e9; w._nextSnowball = 1e9; w._nextMagnet = 1e9; w.pup.invuln = 99; });
+const quiet = p => p.evaluate(() => { const w = AP.debug.world; w.items.length = 0; w._nextSpawn = 1e9; w._nextSnowball = 1e9; w.pup.invuln = 99; });
 
 (async () => {
   const b = await chromium.launch({ args: ['--allow-file-access-from-files'] });

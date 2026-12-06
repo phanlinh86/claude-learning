@@ -104,12 +104,13 @@ w.shield = { on: false, t: 0 /*s since raised, for the pop-in animation*/, count
 w.shieldsEarned, w.shieldsUsed   // run stats
 ```
 - Every popped **gem** adds 1 to `shield.count` (escapes do not reset it; bonks do not reset it). When it reaches
-  `shieldEvery` (Normal 10, Easy 8, Hard 10) → count = 0 and: if no shield → `shield.on = true`, event `shield {x, y}`;
+  `shieldEvery` (Normal 10, Easy 8, Hard 14) → count = 0 and: if no shield → `shield.on = true`, event `shield {x, y}`;
   if already shielded → +50 × mult bonus, event `shieldbonus {x, y, points}`.
 - While shielded, a snowball hit does NOT cost a heart, does not reset the streak, does not show 'bonk': the shield pops →
   `shield.on = false`, event `shieldpop {x, y}`, invuln 1.0 s (no blink needed; renderer shows the pop), a softer knock-back
   (60 % of the bonk's), the snowball bounces off and turns harmless.
 - The shield persists across levels (and through 'cleared'). `reset()` clears it and the count.
+- After the playtest: on Normal/Hard the count resets to 0 when the shield absorbs a hit (`shieldResetOnUse`; Easy keeps its count).
 - Shield radius for drawing only: `cfg.shieldR` 48 px (the pop test radius is unchanged).
 
 **Events:** `start`, `zone`, `puff`, `emerge`, `pop {… kind:'gem' …}`, `multup`, `chain`, `escape`, `snowballwarn`, `bonk`,

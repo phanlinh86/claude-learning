@@ -13,7 +13,7 @@
     { key: 'spring', name: 'Spring Thaw', short: 'Spring', color: '#3a9e8c', dark: '#1c4e46', hint: 'Slide into the bubbles to pop them!' },
     { key: 'summer', name: 'Midnight-Sun Summer', short: 'Summer', color: '#e39a32', dark: '#6a4010', hint: 'Jump! High pops score ×2, sky pops ×3' },
     { key: 'autumn', name: 'Autumn Tundra', short: 'Autumn', color: '#cf5a4a', dark: '#5a2018', hint: 'Watch out for sleepy snowballs!' },
-    { key: 'winter', name: 'Polar Night', short: 'Winter', color: '#4f5cc4', dark: '#141a48', hint: 'Every 10th gem gives you a shield bubble!' }
+    { key: 'winter', name: 'Polar Night', short: 'Winter', color: '#4f5cc4', dark: '#141a48', hint: 'Every {n}th gem gives you a shield bubble!' }
   ];
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
   const TAU = Math.PI * 2;
@@ -28,7 +28,7 @@
   const VIS_DY = 6;                                     // Sprocket + board drawn 6 px lower than the sim's body centre so the snowboard base sits on the ice (visual only)
   const BOARD_TOP = [60 * BOARD_K, 10 * BOARD_K];
   const CRATER_W = 96, CRATER_H = 32;
-  const BUBBLE_R = 30, CUP = 36, PEB = 40;
+  const BUBBLE_R = 30, CUP = 36, PEB = 50;   // snowball drawn 50 so the visible ball (r ≈ 18) matches its hit circle (visual QA P1)
   const CUP_KEYS = ['gem_blue', 'gem_mint', 'gem_pink'];
   const CUP_COLORS = ['#5cc8ff', '#46d9a0', '#ff7ab8'];
   const SHIELD_COLOR = '#7fe8ff';
@@ -160,7 +160,7 @@
           }
           case 'chain':
             { const f = s && s.face < 0 ? -1 : 1; let cx = (e.x || 480) - f * 110; if (cx < 90 || cx > 870) cx = (e.x || 480) + f * 110;
-            this.texts.push({ text: 'Chain ×' + e.n + '!', x: clamp(cx, 90, 870), y: this.freeY(clamp(cx, 90, 870), Math.max(124, (e.y || 300) + 34), 34), life: 0, max: 1.0, size: 24 + Math.min(5, e.n) * 3, color: '#8ff0ff' }); }
+            this.texts.push({ text: 'Chain ×' + e.n + '!', x: clamp(cx, 90, 870), y: this.freeY(clamp(cx, 90, 870), Math.max(124, (e.y || 300) + 34), 34, 9 * (24 + Math.min(5, e.n) * 3) * 0.55), life: 0, max: 1.0, size: 24 + Math.min(5, e.n) * 3, color: '#8ff0ff' }); }
             break;
           case 'multup':
             this.texts.push({ text: '×' + e.mult + ' STREAK!', x: 480, y: 150, life: 0, max: 1.3, size: 30 + e.mult * 4, color: '#ffe14d', big: true });
@@ -543,7 +543,13 @@
       if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${(this.flash * 0.55).toFixed(3)})`; g.fillRect(0, 0, VW, VH); }
       if (this.bonkFlash > 0) { g.fillStyle = `rgba(255,190,220,${(this.bonkFlash * 0.22).toFixed(3)})`; g.fillRect(0, 0, VW, VH); }
       if (w && w.state === 'dead') { g.fillStyle = 'rgba(30,25,70,0.22)'; g.fillRect(0, 0, VW, VH); }
-      if (w && mode === 'playing') this.hud();   // paused: the panel covers it on small screens
+      if (w && mode === 'playing') {
+        this.hud();   // paused: the panel covers it on small screens
+        // a snowball starting its fall behind the score pill is drawn again on top so it is seen from the start (visual QA P2-8)
+        if (w.items.some(it => it.kind === 'snowball' && it.state === 'fall' && !it.harmless && it.y < 110 && Math.abs(it.x - 480) < 140)) {
+          this.sceneOn(); this.drawSnowballs(it => it.state === 'fall' && !it.harmless && it.y < 110 && Math.abs(it.x - 480) < 140, 0.9); this.screenOn();
+        }
+      }
       if (lerped) this.uninterp();
     }
 
@@ -580,10 +586,11 @@
     /* a centred banner text at y, moved below Sprocket when he is up there (popups never cover him) */
     clearY(s, y) { return s && Math.abs(s.y - y) < 95 && Math.abs(s.x - 480) < 260 ? Math.min(430, s.y + 105) : y; }
     /* nudge a popup down until no live popup sits within 70 px (x) / h px (y) of it */
-    freeY(px, py, h) {
-      for (let n = 0; n < 8; n++) {
-        if (!this.texts.some(t => !t.big && t.life < t.max * 0.6 && Math.abs(t.x - px) < 70 && Math.abs(t.y - py) < h)) break;
-        py += 30;
+    freeY(px, py, h, wNew) {
+      const wn = wNew || 90;
+      for (let n = 0; n < 8; n++) {   // collide on the texts' real widths (visual QA P2-4)
+        if (!this.texts.some(t => !t.big && t.life < t.max * 0.6 && Math.abs(t.x - px) < ((t.w || 90) + wn) / 2 + 8 && Math.abs(t.y - py) < h)) break;
+        py += Math.max(30, h * 0.6);
       }
       return Math.min(py, 440);
     }
@@ -727,9 +734,9 @@
         g.globalAlpha = 0.28 + 0.06 * Math.sin(this.time * 3);
         g.fillStyle = this.glow('rgba(140,235,255,0.55)');
         g.save(); g.scale(R * 1.25 * k, R * 1.25 * k); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore();
-        g.globalAlpha = 0.95;
+        g.globalAlpha = 0.8;
         g.scale(k * (1 + 0.04 * wob + 0.1 * sq), k * (1 - 0.04 * wob - 0.08 * sq));
-        g.rotate(this.time * 0.6);
+        g.rotate(0.12 * Math.sin(this.time * 0.8));   // a gentle rock: the highlight never sweeps across his face
         const d = R * 80 / 37;
         g.drawImage(film, -d / 2, -d / 2, d, d);
         g.restore();
@@ -742,11 +749,11 @@
       g.globalAlpha = 1;
     }
 
-    drawSnowballs() {
+    drawSnowballs(only, alphaK) {
       const g = this.ctx, w = this.world, A = AP.Assets, custom = A.hasCustom('snowball');
       for (const it of w.items) {
-        if (it.kind !== 'snowball') continue;
-        const a = it.alpha == null ? 1 : it.alpha; if (a <= 0.01) continue;
+        if (it.kind !== 'snowball' || (only && !only(it))) continue;
+        const a = (it.alpha == null ? 1 : it.alpha) * (alphaK || 1); if (a <= 0.01) continue;
         let spr, dw = PEB, dh = PEB;
         if (custom) { [dw, dh] = A.fit('snowball', PEB, PEB); spr = A.sprite('custom:snowball', dw, dh); }
         else spr = A.sprite((Math.floor(this.time * 2.5 + (it.id || 0)) % 2) ? 'snowball_2' : 'snowball', PEB, PEB);
@@ -756,8 +763,8 @@
           g.save(); g.translate(0, -18); g.scale(16, 30); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); g.globalAlpha = ga;
         }
         // soft blue-grey halo so the white snowball (the only hazard) reads on pale skies too
-        const ga = g.globalAlpha; g.globalAlpha = ga * 0.35; g.fillStyle = this.glow('rgba(50,80,130,0.5)');
-        g.save(); g.scale(27, 27); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); g.globalAlpha = ga;
+        const ga = g.globalAlpha; g.globalAlpha = ga * 0.55; g.fillStyle = this.glow('rgba(40,64,110,0.55)');
+        g.save(); g.scale(32, 32); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); g.globalAlpha = ga;
         g.rotate(it.rot || 0);
         if (custom) { g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(0, 0, PEB * 0.56, 0, TAU); g.fill(); g.strokeStyle = '#6d86a8'; g.lineWidth = 3; g.stroke(); }
         if (spr) g.drawImage(spr, -dw / 2, -dh / 2, dw, dh);
@@ -770,7 +777,7 @@
       const g = this.ctx, w = this.world, s = w.pup, A = AP.Assets;
       if (!s) return;
       const bob = this._bob || 0, face = s.face < 0 ? -1 : 1, sq = clamp(s.squash || 0, 0, 1);
-      const blink = s.invuln > 0 && w.state !== 'dead' && Math.floor(this.time * 12) % 2 === 0;
+      const blink = s.invuln > 0 && w.state !== 'dead' && !(w.shield && w.shield.hit > 0) && Math.floor(this.time * 12) % 2 === 0;   // a shield save is not 'hurt': no blink
       g.save(); if (blink) g.globalAlpha = 0.5;
       // board
       const b = s.board || { x: s.x, y: s.y + 38, rot: 0 };
@@ -857,9 +864,13 @@
     }
     drawTexts() {
       const g = this.ctx;
+      const s = this.world && this.world.pup;
       for (const t of this.texts) {
         const k = t.life / t.max, pop = k < 0.2 ? easeOutBack(k / 0.2) : 1;
-        g.save(); g.globalAlpha = clamp(1.8 - k * 1.8, 0, 1);
+        if (!t.w) t.w = t.text.length * t.size * 0.55;
+        // a popup Sprocket has moved into is drawn faint so he always reads through it
+        const over = s && Math.abs(s.x - t.x) < t.w / 2 + 30 && Math.abs(s.y + VIS_DY - t.y) < t.size / 2 + 40;
+        g.save(); g.globalAlpha = clamp(1.8 - k * 1.8, 0, 1) * (over ? 0.35 : 1);
         g.translate(t.x, t.y); g.scale(pop, pop);
         this.text(t.text, 0, 0, t.size, t.color, '#3a2550');
         g.restore();
@@ -893,12 +904,13 @@
         const ev = sh.every || 10, fr = clamp((sh.count || 0) / ev, 0, 1), mp = 1 + 0.3 * (this._magPop || 0) + 0.12 * (this._tick || 0);
         g.fillStyle = pill; this.roundRect(rx, 12, 58, 46, 23); g.fill();
         g.lineCap = 'round';
-        g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 5; g.beginPath(); g.arc(rx + 29, 35, 16, 0, TAU); g.stroke();
+        if (sh.on) { g.fillStyle = 'rgba(127,232,255,0.45)'; g.beginPath(); g.arc(rx + 29, 35, 18, 0, TAU); g.fill(); }
+        g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 5; g.beginPath(); g.arc(rx + 29, 35, 16, 0, TAU); g.stroke();
         if (fr > 0) { g.strokeStyle = SHIELD_COLOR; g.beginPath(); g.arc(rx + 29, 35, 16, -Math.PI / 2, -Math.PI / 2 + TAU * fr); g.stroke(); }
-        if (sh.on) { g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.globalAlpha = 0.6 + 0.4 * Math.sin(this.time * 5); g.beginPath(); g.arc(rx + 29, 35, 21, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+        if (sh.on) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.globalAlpha = 0.8 + 0.2 * Math.sin(this.time * 5); g.beginPath(); g.arc(rx + 29, 35, 19, 0, TAU); g.stroke(); g.globalAlpha = 1; }
         g.lineCap = 'butt';
         const mg = A.sprite('shield', 24, 24);
-        if (mg) { g.save(); g.translate(rx + 29, 35); g.scale(mp, mp); if (!sh.on) g.globalAlpha = 0.75; g.drawImage(mg, -12, -12, 24, 24); g.restore(); }
+        if (mg) { g.save(); g.translate(rx + 29, 35); g.scale(mp * (sh.on ? 1.15 : 1), mp * (sh.on ? 1.15 : 1)); if (!sh.on) g.globalAlpha = 0.55; g.drawImage(mg, -12, -12, 24, 24); g.restore(); }
       }
       g.restore();
       // score + streak (centre of the safe area)
@@ -945,7 +957,8 @@
     }
 
     drawBanner() {
-      const g = this.ctx, b = this.banner, bi = this.zoneInfo(b.s), t = b.t, w = this.world;
+      const g = this.ctx, b = this.banner, t = b.t, w = this.world;
+      let bi = this.zoneInfo(b.s);
       let x;
       if (t < 0.4) x = lerp(-W, 0, easeOutBack(t / 0.4)); else if (t < 1.25) x = 0; else x = lerp(0, W, Math.pow((t - 1.25) / 0.35, 2));
       // tall screens: high in the upper sky (clear of the jump button); narrow screens: scaled to fit the visible width
@@ -957,6 +970,8 @@
       g.globalAlpha = 1;
       const lv = w ? (w.level || 0) + 1 : 1;
       this.text('Level ' + lv + ': ' + bi.name + '!', W / 2, 142, 38, '#ffffff', bi.dark, 'center', 9);
+      const nth = (w && w.cfg && w.cfg.shieldEvery) || 10;
+      bi = Object.assign({}, bi, { hint: bi.hint.replace('{n}', nth) });
       let hs = 20;   // the hint must fit inside the visible width after scaling
       g.font = `900 ${hs}px ${FONT}`;
       while (hs > 14 && g.measureText(bi.hint).width * k > this.VW - 40) { hs--; g.font = `900 ${hs}px ${FONT}`; }

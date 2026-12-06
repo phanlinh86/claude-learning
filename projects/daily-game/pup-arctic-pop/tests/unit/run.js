@@ -100,7 +100,7 @@ test('world: initial state and every DESIGN §5.1 field / method', () => {
 
 test('config: DIFFICULTY overrides + lengthK scale the box (and main.js post-scaling is skipped)', () => {
   const e = new AP.World({ config: AP.DIFFICULTY.easy }), hd = new AP.World({ config: AP.DIFFICULTY.hard });
-  deq([e.hearts, e.boxTarget, e.cfg.puffTime, e.cfg.shieldEvery, e.shield.every, hd.boxTarget, hd.cfg.shieldEvery], [5, 14, 1.1, 8, 8, 26, 10]);
+  deq([e.hearts, e.boxTarget, e.cfg.puffTime, e.cfg.shieldEvery, e.shield.every, hd.boxTarget, hd.cfg.shieldEvery], [5, 14, 1.1, 8, 8, 26, 14]);
   const L = new AP.World({ config: Object.assign({}, AP.DIFFICULTY.normal, { lengthK: 1.4 }) });
   assert.strictEqual(L.boxTarget, Math.round(C.boxTargets[0] * 1.4));
   assert.strictEqual(L._lenLevel, 0, 'marks the level so the sister main.js applyLength() is a no-op');
@@ -346,7 +346,7 @@ test('shield: absorbs a bonk (no heart, streak kept, no bonk frame, softer knock
   const ev = w.drainEvents();
   assert.ok(!types(ev).includes('bonk'), 'no bonk');
   const sp = ev.find(e => e.type === 'shieldpop'); assert.ok(sp && 'x' in sp && 'y' in sp);
-  deq([w.hearts, w.combo, w.mult, w.bonks, w.shieldsUsed, w.shield.on, w.shield.count], [3, 9, 2, 0, 1, false, 4]);
+  deq([w.hearts, w.combo, w.mult, w.bonks, w.shieldsUsed, w.shield.on, w.shield.count], [3, 9, 2, 0, 1, false, 0]);   // Normal: the meter empties when the shield saves him (shieldResetOnUse)
   assert.ok(w.shield.hit > 0, 'hit clock for the pop animation');
   near(w.pup.invuln, C.shieldInvuln, 0.02, 'invuln 1.0 s');
   near(Math.abs(w.pup.vx), C.knockV * 0.6, 25, 'softer knock-back');
@@ -358,7 +358,7 @@ test('shield: absorbs a bonk (no heart, streak kept, no bonk frame, softer knock
   // the next snowball (shield gone, invuln over) is a real bonk
   hold(w, 480); snowballAt(w, 480, 446 - 30, 190); w.update(H);
   assert.ok(types(w.drainEvents()).includes('bonk')); deq([w.hearts, w.combo], [2, 0]);
-  assert.strictEqual(w.shield.count, 4, 'bonks keep the count');
+  assert.strictEqual(w.shield.count, 0, 'an unshielded bonk leaves the (already emptied) count alone');
 });
 
 test('shield: bonus (50 × mult) when already shielded; persists across levels; reset() clears', () => {

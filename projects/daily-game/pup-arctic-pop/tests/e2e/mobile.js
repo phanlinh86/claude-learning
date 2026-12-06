@@ -15,7 +15,8 @@ const RANGE = `(() => { const w = AP.debug.world, c = w.cfg || {}, L = AP.Game.r
 const DEVICES = [
   ['iphone-portrait', 393, 852, 3], ['iphone-landscape', 852, 393, 3],
   ['ipad-portrait', 820, 1180, 2], ['ipad-landscape', 1180, 820, 2], ['ipad-pro-landscape', 1366, 1024, 2],
-  ['iphone-se-portrait', 375, 667, 2]
+  ['iphone-se-portrait', 375, 667, 2],
+  ['iphone-844-landscape', 844, 390, 3], ['iphone-390-portrait', 390, 844, 3], ['ipad-1024-landscape', 1024, 768, 2]
 ];
 (async () => {
   const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
@@ -93,7 +94,7 @@ const DEVICES = [
     await page.waitForTimeout(4000);
     await page.screenshot({ path: `${OUT}/${name}_play.png` });
     await page.evaluate(() => AP.debug.gotoLevel(3)); await page.waitForTimeout(3500);
-    await page.screenshot({ path: `${OUT}/${name}_night.png` });
+    await page.screenshot({ path: `${OUT}/${name}_winter.png` });
     // pause screen
     await page.evaluate(() => AP.Game.pause()); await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/${name}_pause.png` });

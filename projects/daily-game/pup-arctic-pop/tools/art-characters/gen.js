@@ -373,7 +373,7 @@ function snowball(id, f2) {
   <ellipse cx="40" cy="15" rx="3" ry="2" fill="#dbe8f7"/><ellipse cx="14" cy="38" rx="2.2" ry="1.5" fill="#b4cbe6"/>
   <ellipse cx="42" cy="38" rx="2.6" ry="1.6" fill="#b4cbe6"/><ellipse cx="29" cy="44" rx="2" ry="1.2" fill="#b4cbe6"/>
 </g>
-<path d="${SNOW}" fill="none" stroke="#6d86a8" stroke-width="2.8" ${R}/>
+<path d="${SNOW}" fill="none" stroke="#4f6a90" stroke-width="3.6" ${R}/>
 <path d="M13,22.6 C14,16.6 18.6,12.4 24,11.6" fill="none" stroke="#ffffff" stroke-width="3" ${R}/>
 ${st(lidA, 2.2, '#3d4f6e')}${st(lidB, 2.2, '#3d4f6e')}
 ${f2 ? '' : st('M16.8,25 L15.4,23.6 M23.2,25 L24.6,23.6 M31.8,25 L30.4,23.6 M38.6,25 L40,23.6', 1.3, '#3d4f6e')}

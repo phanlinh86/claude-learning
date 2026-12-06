@@ -4,7 +4,7 @@
 //   --quick shortens the long bot run (15 s instead of 60 s)
 // Prints PASS/FAIL per check, screenshots in tests/out/functional/, exits 1 on any FAIL.
 // Rule: tuning numbers are read from the live config (AP.debug.world.cfg / AP.DIFFICULTY), never hard-coded.
-// World contract: docs/DESIGN.md §5.1 (w.pup, items gem/magnet/snowball, box/boxTarget, magnet, vents, events).
+// World contract: docs/DESIGN.md §5.1 (w.pup, items gem/snowball, box/boxTarget, shield, vents, events).
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -78,15 +78,15 @@ const freeze = page => ev(page, () => AP.debug.setSpeed(0));
 const simStep = (page, sec) => ev(page, sec => { const G = AP.Game; const n = Math.max(1, Math.round(sec * 60)); for (let i = 0; i < n; i++) G.step(1 / 60); G.renderer.update(sec); }, sec);
 const toPlaying = page => ev(page, () => { const G = AP.Game; let i = 0; while (G.world.state !== 'playing' && i++ < 3000) G.step(1 / 60); G.renderer.update(1 / 60); G.renderer.banner = null; return i / 60; });
 
-/* Stop bubble / snowball / magnet schedulers, clear items, park Sprocket on the floor at x, ready to jump. */
+/* Stop bubble / snowball schedulers, clear items, drop any shield, park Sprocket on the floor at x, ready to jump. */
 const isolate = (page, x) => ev(page, x => {
-  const w = AP.debug.world, c = w.cfg; w.items.length = 0; w._nextSpawn = 1e9; w._nextSnowball = 1e9; w._magnetAt = 1e9;
-  w.magnet.t = 0; w.chain = 0;
+  const w = AP.debug.world, c = w.cfg; w.items.length = 0; w._nextSpawn = 1e9; w._nextSnowball = 1e9;
+  w.shield.on = false; w.shield.count = 0; w.shield.hit = 0; w.chain = 0;
   const s = w.pup; s.x = s._px = x; s.vx = 0; s.vy = 0; s.air = false; s.y = s._py = c.pupRestY; s.lift = 0; s.invuln = 0; s.bonkT = 0; s.curl = 0;
   s.board.x = s.board._px = x; w._landT = 1; w._jumpBuf = 0; w._coyote = 0;
   w.setTarget(null); w.setMove(0); const G = AP.Game; G.keys = {}; G.renderer.pointer = null; G.pointerDown = false; G._mouseFollow = false; G._steerId = null; if (G._touches) G._touches.clear();
 }, x);
-/* A still bubble (no buoyancy) of kind 'gem' | 'magnet' at (x, y), already full size. rise = terminal rise px/s. */
+/* A still bubble (no buoyancy) of kind 'gem' at (x, y), already full size. rise = terminal rise px/s. */
 const bubble = (page, kind, x, y, rise = 0, vy = 0) => ev(page, ({ kind, x, y, rise, vy }) => {
   const w = AP.debug.world, c = w.cfg;
   const it = { id: w._nextId++, kind, color: 0, x, y, vx: 0, vy, r: c.bubbleR, wob: 0, squish: 0, rot: 0, spin: 0, vent: -1, state: 'rise', t: 1, alpha: 1,
@@ -196,6 +196,8 @@ const probe = (page, x, y, w, h, pred) => ev(page, ({ x, y, w, h, pred }) => {
   let n = 0; for (let i = 0; i < d.length; i += 4) if (f(d[i], d[i + 1], d[i + 2])) n++;
   return n;
 }, { x, y, w, h, pred });
+/* wait for the finite CSS animations (panel 'pop' overshoots to scale 1.03) so layout is measured at rest */
+const settle = page => ev(page, () => Promise.all(document.getAnimations().filter(a => { const t = a.effect && a.effect.getTiming(); return t && t.iterations !== Infinity; }).map(a => a.finished.catch(() => {}))));
 async function startFrozen(page) {
   await page.click('#btnPlay');
   await freeze(page); await toPlaying(page);
@@ -593,31 +595,8 @@ async function testScoring() {
   let s2 = await st(page);
   const es = await evLog(page, 'escape');
   check('score: an escaped gem bubble → escape event, streak 0, ×1, no heart lost', es.length === 1 && s2.combo === 0 && s2.mult === 1 && s2.hearts === hearts0 && s2.escaped >= 1, { es, combo: s2.combo, mult: s2.mult });
-  // an escaped magnet does not reset
-  await ev(page, () => { const w = AP.debug.world; w.combo = 5; w.mult = 1; }); await clearLog(page);
-  await bubble(page, 'magnet', 800, 80, 80, -80); await simStep(page, 0.8);
-  s2 = await st(page);
-  check('score: an escaped magnet bubble keeps the streak', (await evLog(page, 'escape')).length === 1 && s2.combo === 5, s2.combo);
-  // magnet: pop → magnet event, magnet.t = magnetDur, box unchanged, nearby bubbles pulled in
-  await isolate(page, 480); await reset(); await clearLog(page);
-  const box0 = (await st(page)).box;
-  await bubble(page, 'magnet', 480, 420); await simStep(page, 0.05);
-  s2 = await st(page);
-  check('magnet: popping the magnet bubble → magnet event, timer = magnetDur, box unchanged', (await evLog(page, 'magnet')).length === 1 && near(s2.magnet.t, cfg.magnetDur, 0.1) && s2.box === box0 && s2.run.magnets === 1, { m: s2.magnet, box: s2.box });
-  const idNear = await bubble(page, 'gem', 680, 300, 30);
-  const idFar = await bubble(page, 'gem', 480 + cfg.magnetR + 120, 430, 0);
-  const farX0 = await ev(page, id => AP.debug.world.items.find(i => i.id === id).x, idFar);
-  let popped = false, maxV = 0;
-  for (let i = 0; i < 40 && !popped; i++) {
-    await simStep(page, 0.1);
-    const r = await ev(page, id => { const it = AP.debug.world.items.find(i => i.id === id); return it ? { st: it.state, v: Math.hypot(it.vx, it.vy) } : { st: 'gone', v: 0 }; }, idNear);
-    maxV = Math.max(maxV, r.st === 'rise' ? r.v : 0); popped = r.st !== 'rise';
-  }
-  const farX1 = await ev(page, id => { const it = AP.debug.world.items.find(i => i.id === id); return it ? it.x : null; }, idFar);
-  check('magnet: a bubble 200 px away is pulled to Sprocket and popped within 4 s (speed ≤ cap)', popped && maxV <= cfg.magnetMaxV + 1, { popped, maxV: Math.round(maxV) });
-  check('magnet: a bubble outside magnetR is not pulled in (stays outside the field, not popped)', farX1 != null && farX1 - 480 > cfg.magnetR, { farX0, farX1 });
-  await simStep(page, cfg.magnetDur);
-  check('magnet: magnetend after magnetDur, timer 0', (await evLog(page, 'magnetend')).length === 1 && (await st(page)).magnet.t === 0);
+  // (the magnet bubble of the sister game was removed: no other bubble kind exists now)
+  check('score: no magnet left (no w.magnet, no magnet items, no magnet CONFIG keys)', await ev(page, () => { const w = AP.debug.world; return w.magnet === undefined && !Object.keys(w.cfg).some(k => /magnet/i.test(k)) && !w.items.some(i => i.kind === 'magnet'); }));
   // snowball bonk: −1 heart, streak 0, invulnerable; a 2nd snowball while blinking does nothing
   await isolate(page, 480); await clearLog(page);
   await ev(page, () => { const w = AP.debug.world; w.combo = 7; w.mult = 1; });
@@ -1037,6 +1016,7 @@ async function testLayout() {
     [960, 540, 1, false], [1280, 720, 1, false], [1920, 1080, 1, false],
     [844, 390, 3, true], [390, 844, 3, true], [1024, 768, 2, true], [1366, 1024, 2, true], [844, 390, 2, true]
   ];
+  const howScroll = [];
   const fakeInsets = { '844x390': { top: 0, right: 47, bottom: 21, left: 47 }, '390x844': { top: 47, right: 0, bottom: 34, left: 0 } };
   for (const [w, h, dsf, touchDev] of vps) {
     const page = await newPage({ viewport: { width: w, height: h }, dsf, touch: touchDev, mobile: touchDev });
@@ -1051,8 +1031,9 @@ async function testLayout() {
     check(`layout ${tag}: backing store within the pixel cap`, cv.bw * cv.bh <= capPx, [cv.bw, cv.bh]);
     const issues = [], scrollers = [];
     for (const scr of ['scrTitle', 'scrHow', 'scrSettings', 'scrCustom']) {
-      await ev(page, s => AP.UI.show(s), scr); await page.waitForTimeout(350);
+      await ev(page, s => AP.UI.show(s), scr); await page.waitForTimeout(350); await settle(page);
       const r = await layoutReport(page);
+      if (scr === 'scrHow' && !touchDev && near(w / h, 16 / 9, 0.05)) howScroll.push(tag + ': ' + (r.scrolls ? 'scrolls' : 'fits'));
       if (r.bad.length || r.wide) issues.push(scr + ': ' + JSON.stringify(r));
       if (!r.mainOk || r.hidden.length) scrollers.push(scr + (r.mainOk ? '' : ' (main button below the fold)') + ': ' + r.hidden.slice(0, 4).join(','));
       if (touchDev || w === 960) await shot(page, `13_layout_${w}x${h}_${dsf}_${scr}`);
@@ -1060,17 +1041,17 @@ async function testLayout() {
     await ev(page, () => AP.UI.show('scrTitle'));
     await page.click('#btnPlay'); await page.waitForTimeout(250);
     await freeze(page);
-    await ev(page, () => AP.Game.pause()); await page.waitForTimeout(350);
+    await ev(page, () => AP.Game.pause()); await page.waitForTimeout(350); await settle(page);
     let r = await layoutReport(page); if (r.bad.length || r.wide) issues.push('scrPause: ' + JSON.stringify(r)); if (!r.mainOk || r.hidden.length) scrollers.push('scrPause: ' + r.hidden.join(','));
     await ev(page, () => AP.Game.resume());
-    await freeze(page); await killToOver(page, 4321); await page.waitForTimeout(500);
+    await freeze(page); await killToOver(page, 4321); await page.waitForTimeout(500); await settle(page);
     r = await layoutReport(page); if (r.bad.length || r.wide) issues.push('scrOver: ' + JSON.stringify(r)); if (!r.mainOk || r.hidden.length) scrollers.push('scrOver: ' + r.hidden.join(','));
     if (touchDev || w === 960) await shot(page, `13_layout_${w}x${h}_${dsf}_scrOver`);
     check(`layout ${tag}: no menu panel or button outside the window`, issues.length === 0, issues.join(' | '));
     check(`layout ${tag}: every menu's buttons visible without scrolling (OK / Done / Play reachable for a child)`, scrollers.length === 0, scrollers.join(' | '));
     // HUD in play: inside the safe area, nothing overlapping
     await ev(page, () => AP.Game.startGame()); await freeze(page); await toPlaying(page);
-    await ev(page, () => { const w = AP.debug.world; w.magnet.t = 3; w.magnet.dur = 7; w.combo = 9; w.mult = 2; w.score = 123456; }); await page.waitForTimeout(150);
+    await ev(page, () => { const w = AP.debug.world; w.shield.on = true; w.shield.count = 7; w.combo = 9; w.mult = 2; w.score = 123456; }); await page.waitForTimeout(150);
     const hud = await ev(page, () => {
       const R = AP.Game.renderer, I = R.ins, VW = R.VW, VH = R.VH, c = document.getElementById('game').getBoundingClientRect(), k = VW / c.width;
       const rs = ['btnPause', 'btnMuteHud'].map(id => document.getElementById(id).getBoundingClientRect());
@@ -1082,7 +1063,7 @@ async function testLayout() {
     });
     const inside = b => b.l >= hud.I.left - 0.5 && b.r <= hud.VW - hud.I.right + 0.5 && b.t >= hud.I.top - 0.5;
     const ov = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-    check(`layout ${tag}: HUD (hearts+magnet, score, box, buttons) inside the safe area`, inside(hud.btn) && inside(hud.hearts) && inside(hud.box) && inside(hud.score), hud);
+    check(`layout ${tag}: HUD (hearts+shield, score, box, buttons) inside the safe area`, inside(hud.btn) && inside(hud.hearts) && inside(hud.box) && inside(hud.score), hud);
     check(`layout ${tag}: HUD pieces do not overlap each other`, !ov(hud.hearts, hud.score) && !ov(hud.score, hud.box) && !ov(hud.box, hud.btn) && !ov(hud.hearts, hud.box), hud);
     if (touchDev) check(`layout ${tag}: HUD buttons ≥ 44 css px (finger-sized)`, hud.btn.css >= 44, hud.btn.css);
     if (touchDev) {
@@ -1117,6 +1098,7 @@ async function testLayout() {
   check('layout: live resize re-fits the canvas and re-anchors the HUD', near(cv.w, 900, 2) && cv.hudR <= cv.cR + 1 && cv.hudT >= cv.t - 1, cv);
   errorsOk(page, 'resize');
   await close(page);
+  check('layout: How to Play fits a 16:9 desktop window without a scrollbar (sister game did)', howScroll.every(x => x.endsWith('fits')), howScroll);
   const ph = await newPage({ viewport: { width: 844, height: 390 }, dsf: 3, touch: true, mobile: true });
   await boot(ph, 'seed=5');
   await ph.touchscreen.tap(...Object.values(await center(ph, '#btnPlay'))); await ph.waitForTimeout(300);
@@ -1153,7 +1135,8 @@ async function testLongRun() {
   check('long run: a game finished and auto-restarted', stt.games >= 1 && (await mode(page)) !== 'over', stt.games);
   const firstHalf = samples.filter((s, i) => i < samples.length * 0.38);
   check('long run: score increases while the bot plays', firstHalf.length > 3 && firstHalf[firstHalf.length - 1].score > firstHalf[1].score, firstHalf.map(s => s.score));
-  check('long run: the bot clears levels (time of day changes)', samples.some(s => s.level >= 1), samples.map(s => s.level));
+  check('long run: the bot clears levels (the season changes)', samples.some(s => s.level >= 1), samples.map(s => s.level));
+  check('long run: the bot earns at least one shield bubble', stt.shields >= 1 || samples.some(s => s.shield && s.shield.on), { shields: stt.shields });
   check('long run: weather particles bounded (< 180)', maxP < 180, maxP);
   check('long run: fx bounded (≤ 400)', maxFx <= 400, maxFx);
   check('long run: items and texts bounded (< 40)', maxItems < 40 && maxTexts < 40, { maxItems, maxTexts });
@@ -1164,9 +1147,132 @@ async function testLongRun() {
   await close(page);
 }
 
+/* Count canvas pixels in a SCREEN (HUD) rect, logical px of the renderer, matching a colour predicate. */
+const hudProbe = (page, x, y, w, h, pred) => ev(page, ({ x, y, w, h, pred }) => {
+  const R = AP.Game.renderer, c = document.getElementById('game'), g = c.getContext('2d'), k = c.width / R.VW;
+  const X = Math.max(0, Math.round((x + R.ins.left) * k)), Y = Math.max(0, Math.round((y + R.ins.top) * k)), W = Math.round(w * k), H = Math.round(h * k);
+  const d = g.getImageData(X, Y, W, H).data, f = new Function('r', 'g', 'b', 'return ' + pred);
+  let n = 0; for (let i = 0; i < d.length; i += 4) if (f(d[i], d[i + 1], d[i + 2])) n++;
+  return n;
+}, { x, y, w, h, pred });
+/* the shield meter box in HUD coords (render.js hud(): rx = 14 + 24 + 30 × heartsMax + 10, 58 × 46 at y 12) */
+const meterRect = page => ev(page, () => { const hm = AP.debug.world.heartsMax || 3; return { x: 14 + 24 + 30 * hm + 10, y: 12, w: 58, h: 46 }; });
+const CYAN = 'r < 190 && g > 200 && b > 220 && b - r > 50';   // SHIELD_COLOR #7fe8ff (anti-aliased)
+const popGems = (page, n, x = 480) => ev(page, ({ n, x }) => {
+  const G = AP.Game, w = G.world, c = w.cfg;
+  for (let i = 0; i < n; i++) {
+    const it = { id: w._nextId++, kind: 'gem', color: i % 3, x, y: 420, vx: 0, vy: 0, r: c.bubbleR, wob: 0, squish: 0, rot: 0, spin: 0, vent: -1, state: 'rise', t: 1, alpha: 1,
+      _px: x, _py: 420, _R: c.bubbleR, _sw: 0, _evx: 0, _puff: c.puffTime, _k: c.bubbleDrag, _vR: 0 };
+    w.items.push(it); for (let k = 0; k < 3; k++) G.step(1 / 60);
+  }
+}, { n, x });
+
+async function testShield() {
+  const page = await newPage();
+  await boot(page, 'seed=21');
+  const cfg = await startFrozen(page);
+  await hookEvents(page);
+  const every = cfg.shieldEvery;
+  check('shield: Normal shieldEvery = 10 (live config) and getState().shield = {on:false,count:0} at start', every === 10 && JSON.stringify((await st(page)).shield) === '{"on":false,"count":0}', { every, sh: (await st(page)).shield });
+  await isolate(page, 480); await clearLog(page);
+  await ev(page, () => { AP.debug.world.boxTarget = 999; });
+  const R = await meterRect(page);
+  await page.waitForTimeout(120);
+  const cy0 = await hudProbe(page, R.x, R.y, R.w, R.h, CYAN);
+  await popGems(page, every - 1);
+  let s = await st(page), cnt = await evLog(page, 'shieldcount');
+  check(`shield: ${every - 1} gems → no shield yet, count ${every - 1}, one shieldcount event per gem`, !s.shield.on && s.shield.count === every - 1 && cnt.length === every - 1 && cnt[cnt.length - 1].count === every - 1 && (await evLog(page, 'shield')).length === 0, { sh: s.shield, n: cnt.length });
+  await page.waitForTimeout(150);
+  const cy9 = await hudProbe(page, R.x, R.y, R.w, R.h, CYAN);
+  check('shield: HUD meter ring fills with the count (more shield-cyan pixels at 9/10 than at 0/10)', cy9 > cy0 + 40, { cy0, cy9 });
+  await shot(page, '16_shield_meter_9');
+  await clearLog(page);
+  await popGems(page, 1);
+  s = await st(page);
+  const shEv = await evLog(page, 'shield');
+  check(`shield: the ${every}th gem raises the shield (shield event, on, count back to 0, run.shields 1)`, shEv.length === 1 && s.shield.on && s.shield.count === 0 && s.shieldsEarned === 1 && s.run.shields === 1, { shEv, sh: s.shield, run: s.run });
+  await page.waitForTimeout(200);
+  const glow = await hudProbe(page, R.x, R.y, R.w, R.h, 'r > 225 && g > 225 && b > 225');
+  const cyOn = await hudProbe(page, R.x, R.y, R.w, R.h, CYAN);
+  check('shield: HUD meter shows the shield is on (white glow ring) and the fill ring resets', glow > 20 && cyOn < cy9, { glow, cyOn, cy9 });
+  const film = await probe(page, 480 - 60, 446 - 60, 120, 120, CYAN);
+  check('shield: a cyan film is drawn around Sprocket while shielded', film > 30, film);
+  await shot(page, '17_shield_on');
+  // absorb: no heart lost, streak kept, no bonk, shield gone, invuln = shieldInvuln
+  await clearLog(page);
+  await ev(page, () => { const w = AP.debug.world; w._nextSpawn = 1e9; w._nextSnowball = 1e9; w.pup.invuln = 0; });
+  const b0 = await ev(page, () => { const w = AP.debug.world; return { hearts: w.hearts, combo: w.combo, mult: w.mult, bonks: w.bonks, score: w.score }; });
+  await snowball(page, 480, 330); await simStep(page, 0.6);
+  s = await st(page);
+  const pupNow = await ev(page, () => ({ inv: AP.debug.world.pup.invuln, frame: AP.debug.world.pup.frame }));
+  check('shield: a snowball hit while shielded → shieldpop, no bonk, no heart lost, streak kept, shield off', (await evLog(page, 'shieldpop')).length === 1 && (await evLog(page, 'bonk')).length === 0 && s.hearts === b0.hearts && s.combo === b0.combo && !s.shield.on && s.shieldsUsed === 1, { s: { hearts: s.hearts, combo: s.combo, sh: s.shield }, b0 });
+  check('shield: after the absorb Sprocket is briefly invulnerable (≤ shieldInvuln) and not in the bonk frame', pupNow.inv > 0 && pupNow.inv <= cfg.shieldInvuln && pupNow.frame !== 'bonk', pupNow);
+  await simStep(page, cfg.shieldInvuln + 0.3);
+  await isolate(page, 480); await clearLog(page);
+  await ev(page, () => { const w = AP.debug.world; w.boxTarget = 999; w.shield.count = 4; });
+  await snowball(page, 480, 330); await simStep(page, 0.6);
+  s = await st(page);
+  check('shield: without a shield the next snowball bonks again (−1 heart); a bonk does not reset the gem count', (await evLog(page, 'bonk')).length === 1 && s.hearts === b0.hearts - 1 && s.shield.count === 4, { hearts: s.hearts, sh: s.shield });
+  await simStep(page, 2);
+  // escapes don't reset the count
+  await clearLog(page); await isolate(page, 200); await ev(page, () => { AP.debug.world.shield.count = 6; AP.debug.world.boxTarget = 999; });
+  await bubble(page, 'gem', 800, 80, 80, -80); await simStep(page, 0.8);
+  s = await st(page);
+  check('shield: an escaped bubble does not reset the gem count', (await evLog(page, 'escape')).length === 1 && s.shield.count === 6, s.shield);
+  // bonus when already shielded
+  await isolate(page, 480); await clearLog(page);
+  await ev(page, () => { const w = AP.debug.world; w.shield.on = true; w.shield.count = 0; w.boxTarget = 999; w.combo = 0; w.mult = 1; });
+  await popGems(page, every);
+  const bon = await evLog(page, 'shieldbonus'), popsP = (await evLog(page, 'pop'));
+  const mult = popsP[popsP.length - 1].mult;
+  check(`shield: the ${every}th gem while shielded → shieldbonus (+${cfg.shieldBonus} × mult), still one shield`, bon.length === 1 && bon[0].points === cfg.shieldBonus * mult && (await evLog(page, 'shield')).length === 0 && (await st(page)).shield.on, { bon, mult });
+  // persists through cleared + next season
+  await isolate(page, 480); await clearLog(page);
+  await ev(page, () => { const w = AP.debug.world; w.shield.on = true; w.shield.count = 3; w.boxTarget = w.box + 1; });
+  const lv0 = (await st(page)).level;
+  await bubble(page, 'gem', 480, 420); await simStep(page, 0.05);
+  await ev(page, () => { const G = AP.Game, L = G.world.level; let i = 0; while (G.world.level === L && i++ < 900) G.step(1 / 60); });
+  s = await st(page);
+  check('shield: the shield and the gem count persist across a season change (cleared → next level)', s.level === lv0 + 1 && s.shield.on && s.shield.count === 4, { level: s.level, sh: s.shield });
+  await ev(page, () => AP.debug.gotoLevel(3)); await simStep(page, 0.1);
+  check('shield: still on after gotoLevel (startLevel keeps it)', (await st(page)).shield.on);
+  // reset on a new game (pause → Restart)
+  await ev(page, () => { AP.debug.world.shield.on = true; AP.debug.world.shield.count = 5; AP.debug.setSpeed(1); });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(120);
+  await page.click('#btnRestart'); await page.waitForTimeout(200);
+  s = await st(page);
+  check('shield: a new game (Restart) clears the shield and the count', s.mode === 'playing' && !s.shield.on && s.shield.count === 0 && s.shieldsEarned === 0, s.shield);
+  // reset after game over → Play Again
+  await freeze(page); await toPlaying(page);
+  await ev(page, () => { AP.debug.world.shield.on = false; AP.debug.world.shield.count = 7; });
+  await killToOver(page); await page.waitForTimeout(900);   // the 700 ms restart lock
+  await ev(page, () => { AP.debug.world.shield.on = true; });
+  const again = await ev(page, () => { const b = document.querySelector('#btnAgain, #btnPlayAgain, #scrOver .btn-big'); return b && b.id; });
+  if (again) { await page.click('#' + again); await page.waitForTimeout(250); }
+  s = await st(page);
+  check('shield: Play Again after game over starts with no shield and count 0', !!again && !s.shield.on && s.shield.count === 0, { again, sh: s.shield });
+  errorsOk(page, 'shield');
+  await close(page);
+
+  // Easy: a shield every 8 gems (HUD meter uses 8 steps too)
+  const pe = await newPage();
+  await boot(pe, 'seed=21&diff=easy');
+  const ce = await startFrozen(pe);
+  await isolate(pe, 480); await ev(pe, () => { AP.debug.world.boxTarget = 999; });
+  await popGems(pe, 7);
+  const e7 = await st(pe);
+  await popGems(pe, 1);
+  const e8 = await st(pe);
+  check('shield: Easy → shieldEvery 8 (7 gems no shield, the 8th raises it; shield.every 8 for the HUD)', ce.shieldEvery === 8 && !e7.shield.on && e7.shield.count === 7 && e8.shield.on && e8.shield.count === 0 && (await ev(pe, () => AP.debug.world.shield.every)) === 8, { every: ce.shieldEvery, e7: e7.shield, e8: e8.shield, diff: e8.difficulty });
+  const hard = await ev(pe, () => AP.DIFFICULTY && AP.DIFFICULTY.hard && AP.DIFFICULTY.hard.shieldEvery);
+  check('shield: Hard → shieldEvery 14 (AP.DIFFICULTY, playtest round)', hard === 14, hard);
+  errorsOk(pe, 'shield easy');
+  await close(pe);
+}
+
 /* =============================== MAIN =============================== */
 const TESTS = { boot: testBootAndScreens, keyboard: testKeyboard, jump: testJump, pointer: testPointer, touch: testTouch, menupointer: testMenuPointer,
-  scoring: testScoring, levels: testLevels, pause: testPause, over: testGameOver, settings: testSettings, focus: testFocus,
+  scoring: testScoring, shield: testShield, levels: testLevels, pause: testPause, over: testGameOver, settings: testSettings, focus: testFocus,
   custom: testCustomPictures, layout: testLayout, long: testLongRun };
 
 (async () => {

@@ -1,0 +1,6 @@
+{
+  "_comment": "Alternative (needs a 1-line code change in world.js _bonk: shield.count = 0 when the shield pops). Keeps 'every 10th gem'.",
+  "normal": { "shieldEvery": 10, "lapSnowball": 0.15, "snowballCap": 1.75 },
+  "hard":   { "shieldEvery": 14, "lapSnowball": 0.15, "snowballCap": 1.75 },
+  "patch":  { "shieldResetOnUse": true }
+}

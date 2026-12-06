@@ -129,12 +129,11 @@ function skySummer() {
     rad('core', [[0, '#fffdf0'], [0.7, '#fff3c8'], [1, '#ffe7a8']]);
   let { defs, o } = skyBase(c, ex);
   // the midnight sun: low, golden, just above the sea line (its lower edge hides behind the far sea strip)
-  const sx = 700, sy = 404;
+  const sx = 700, sy = 430;
   o += ell(sx, sy, 380, 200, 'url(#glow)');
   let rays = ''; for (let i = 0; i < 12; i++) { const a = -Math.PI + i * Math.PI / 11; if (Math.sin(a) > -0.1) continue; rays += `M${f(sx + Math.cos(a) * 54)} ${f(sy + Math.sin(a) * 54)}L${f(sx + Math.cos(a) * 84)} ${f(sy + Math.sin(a) * 84)}`; }
   o += strokeP(rays, '#fff0c0', 4, ' opacity="0.35"');
-  o += circ(sx, sy, 38, 'url(#core)') + circ(sx, sy, 38, 'none', ' stroke="#f2c070" stroke-width="2.4" stroke-opacity="0.45"');
-  o += strokeP(`M${sx - 22} ${sy - 16}A27 27 0 0 1 ${sx - 4} ${sy - 27}`, '#ffffff', 4, ' opacity="0.7"');
+  o += circ(sx, sy, 46, 'url(#core)');   // no outline / highlight arc: it must not read as a bubble (visual QA P2-3)
   // thin golden-lit cloud streaks
   let w = ''; for (const [x, y, l] of [[150, 150, 170], [330, 112, 120], [520, 196, 150], [830, 150, 110], [240, 236, 90], [900, 230, 80]]) w += `M${x} ${y}h${l}`;
   o += strokeP(w, '#fff2dc', 7, ' opacity="0.45"');
@@ -414,15 +413,15 @@ function mistHaze(zone, seed, n, rxR, ryR, yR) {
 }
 function hazeWinter() {
   // a soft aurora ribbon: periodic centre line (periods 960/2, 960/3, 960/5) so x = 0 and x = 960 match exactly
-  const yc = x => 96 + 24 * Math.sin(TAU * x / 480 + 0.6) + 10 * Math.sin(TAU * x / 320 + 1.3) + 5 * Math.sin(TAU * x / 192 + 2.1);
+  const yc = x => 40 + 24 * Math.sin(TAU * x / 480 + 0.6) + 10 * Math.sin(TAU * x / 320 + 1.3) + 5 * Math.sin(TAU * x / 192 + 2.1);
   const pts = []; for (let x = -24; x <= W + 24; x += 8) pts.push([x, yc(x)]);
   const line = poly(pts);
   let o = '';
   o += strokeP(line, '#9a7cf0', 70, ' opacity="0.07"');
   o += strokeP(poly(pts.map(([x, y]) => [x, y - 10])), '#8a74ec', 44, ' opacity="0.09"');
   o += strokeP(line, '#3cc8a8', 26, ' opacity="0.11"');
-  o += strokeP(poly(pts.map(([x, y]) => [x, y + 6])), '#6ef0b0', 9, ' opacity="0.14"');
-  o += strokeP(poly(pts.map(([x, y]) => [x, y + 8])), '#c8ffe0', 2.4, ' opacity="0.16"');
+  o += strokeP(poly(pts.map(([x, y]) => [x, y + 6])), '#6ef0b0', 9, ' opacity="0.08"');
+  o += strokeP(poly(pts.map(([x, y]) => [x, y + 8])), '#c8ffe0', 2.4, ' opacity="0.06"');
   // soft vertical folds rising from the ribbon (thin rects with a bbox gradient), at periodic positions
   const defs = lin('ray', [[0, '#9a7cf0', 0], [0.6, '#5ee0b4', 0.6], [1, '#7cf4c0', 0.9]]);
   const r = rng(77); let rays = '';
@@ -435,7 +434,7 @@ function hazeWinter() {
   const y2 = x => 40 + 12 * Math.sin(TAU * x / 960 * 3 + 2.0) + 6 * Math.sin(TAU * x / 240);
   const p2 = []; for (let x = -24; x <= W + 24; x += 8) p2.push([x, y2(x)]);
   o += strokeP(poly(p2), '#b08cf4', 16, ' opacity="0.08"') + strokeP(poly(p2), '#7ce8c0', 4, ' opacity="0.08"');
-  return svg(`<g opacity="0.8">${o}</g>`, defs, W, 220);
+  return svg(`<g opacity="0.55">${o}</g>`, defs, W, 220);
 }
 function hazeSummer() {
   // thin cloud wisps (long, flat) in a warm white

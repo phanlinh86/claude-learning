@@ -215,4 +215,4 @@ if (require.main === module && process.argv[2] === '--worker') {
   });
 }
 
-module.exports = { runGame, summarize, tables, cells, runAll, makeJobs, HUMANS, ALL_MODELS, f, pct };
+module.exports = { runGame, summarize, tables, cells, runAll, makeJobs, HUMANS, ALL_MODELS, Human, BotP, f, pct };

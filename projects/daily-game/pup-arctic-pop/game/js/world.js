@@ -143,6 +143,8 @@
     shieldBonus: 50,               // points × mult when a shield is earned while already shielded
     shieldInvuln: 1.0,             // s of invulnerability after the shield absorbs a snowball
     shieldKnock: 0.6,              // × knockV: the shield's bounce is softer than a bonk
+    shieldResetOnUse: true,        // the meter empties when the shield saves you (playtest option B: keeps 'every 10th gem'
+                                   //  while hearts still matter; Easy keeps its count so little kids get shields back sooner)
 
     // --- snowballs
     snowballR: 18,                   // px hit radius (drawn 40)
@@ -156,7 +158,7 @@
     snowballGap: [14, 9, 6, 5.5],    // s per snowball (lap 0) ± snowballJitter
     snowballDelay: [20, 4, 4, 4],    // s of play before the first snowball of a level (spring of loop 1: 20 s)
     snowballMul: 1,                  // difficulty rate multiplier (gap / mul)
-    lapSnowball: 0.10, snowballCap: 1.4,   // +10 % rate per loop, capped at +40 %
+    lapSnowball: 0.15, snowballCap: 1.75,  // +15 % rate per loop, capped at +75 % (playtest: the endless loop kept ramping)
     snowballJitter: 0.3,
     snowballAim: 0.35,               // chance a snowball lands near Sprocket (± 60..160 px): a threat to read…
     snowballAvoid: 60,               // …never within 60 px of where he will be (x + 0.4 s · vx)…
@@ -185,6 +187,8 @@
       heartsMax: 5, invulnTime: 1.8, healLaps: 2,
       puffTime: 1.1,               // longer telegraph for 4-year-olds
       shieldEvery: 8,              // a shield sooner for little kids
+      shieldResetOnUse: false,
+      lapSnowball: 0.10, snowballCap: 1.4,   // Easy unchanged by the playtest round
       riseMul: 0.85,               // spring ≈ 55 px/s: a long, easy window
       spawnGap: [2.7, 2.4, 2.2, 2.0],
       boxTargets: [14, 17, 20, 23],
@@ -195,7 +199,7 @@
     normal: {},
     hard: {
       invulnTime: 1.2, healOnClear: 0,
-      shieldEvery: 10,
+      shieldEvery: 14,             // playtest: Hard earns shields more slowly
       riseMul: 1.1,
       spawnGap: [1.8, 1.6, 1.45, 1.3],
       boxTargets: [26, 30, 34, 38],
@@ -791,6 +795,7 @@
     if (this.shield.on) {                              // the shield absorbs it: no heart, streak kept, no 'bonk' face
       var sh = this.shield;
       sh.on = false; sh.t = 0; sh.hit = c.step;
+      if (c.shieldResetOnUse) { sh.count = 0; this._emit({ type: 'shieldcount', count: 0 }); }
       this.shieldsUsed++;
       s.invuln = c.shieldInvuln;
       s.vx = dir * c.knockV * c.shieldKnock;

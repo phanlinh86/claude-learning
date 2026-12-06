@@ -64,7 +64,15 @@ The position uses the average velocity of each step, so the arc is exact: apex 2
   which emits a `heal` event. Bubbles still up float away quietly. The next level starts after 2.2 s.
 
 ## 5. Shield bubble (the twist)
-Every **10th popped gem** (`shieldEvery` 10; Easy 8, Hard 10) wraps Sprocket in a shield bubble that absorbs **one** snowball.
+Every **10th popped gem** (`shieldEvery` 10; Easy 8, Hard **14**) wraps Sprocket in a shield bubble that absorbs **one** snowball.
+
+**Playtest round (docs/reports/playtest.md, option B, applied 2026-12-06):** with the count running on while shielded, the shield
+absorbed 87 % of casual players' hits and hearts hardly mattered for 7 minutes (a never-dodging `tank` did almost as well as a
+dodger). Fixes: **`shieldResetOnUse` true** on Normal/Hard (the meter empties when the shield saves you, so the next one is a
+full 10 gems away — readable on the HUD too), Hard `shieldEvery` 10 → 14, and Normal/Hard snowball ramp `lapSnowball`
+0.10 → 0.15 with `snowballCap` 1.4 → 1.75 so the endless loop keeps growing. Easy is unchanged (8, no reset, old ramp).
+Result on Normal (40 rounds, 20 min cap): kid6 still clears spring and loop 1 in 100 %; casual dead by 10 / 20 min
+5 % / 50 % → 18 % / 88 %; hits absorbed 87 % → 77 %; dodging pays again (tank 12.4 vs casual 14.2 min median survival).
 Why a shield instead of the magnet: the magnet sank bubbles to the floor, so experts scored *less* while it was on
 (sister game's open issue), and it was random. The shield rewards steady play with safety — the thing kids care about —
 and never changes the bubbles' paths, so the bot's closed-form prediction is exact again.
@@ -88,7 +96,7 @@ and never changes the bubbles' paths, so the bot's closed-form prediction is exa
 - Fall: g = 266, k = 1.4 → terminal **190 px/s**, starting from y −30 at 30 px/s, with a ±10 px sway (1.3 rad/s) and a spin of 0.4–1.6 rad/s.
   That is about 2.7 s to the hero band, so a 0.5 s reaction leaves over 2 s to step aside.
 - Schedule (s per snowball, lap 0): spring 14 (none in the first 20 s of loop 1), summer 9, autumn 6, winter 5.5. ±30 % jitter,
-  +10 % rate per loop capped at +40 %. Easy has half the rate (and 30 s of grace in spring). Hard has ×1.35.
+  +15 % rate per loop capped at +75 % (Easy: +10 %, capped at +40 %). Easy has half the rate (and 30 s of grace in spring). Hard has ×1.35.
 - **Fair aiming**: 35 % of snowballs aim near him (± 60–160 px from x + 0.4 s·vx), the rest anywhere. A snowball never lands within 60 px
   of that spot unless it gives ≥ 1.3 s to the hero band (Easy: never). Two snowballs in the hero band at about the same time (± 0.9 s)
   land ≥ 130 px apart, so a gap to stand in always exists. Each warning event carries the exact predicted landing x (`it.lx`, shadow ring)
