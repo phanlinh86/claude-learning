@@ -1,0 +1,5 @@
+{
+  "_comment": "Playtest proposal (docs/reports/playtest.md). CONFIG-only: merge into AP.DIFFICULTY in game/js/world.js. Easy is unchanged.",
+  "normal": { "shieldEvery": 15, "lapSnowball": 0.15, "snowballCap": 1.75 },
+  "hard":   { "shieldEvery": 18, "lapSnowball": 0.15, "snowballCap": 1.75 }
+}
