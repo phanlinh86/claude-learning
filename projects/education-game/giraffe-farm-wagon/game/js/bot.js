@@ -11,8 +11,8 @@
  *   then it presses the asked piece with p = skill (always while the hint glows), else another tray piece, and drags it along
  *   a slightly curved path (8–14 moves over 0.4–0.9 s) to the asked slot (± 30 px aim error, sometimes "high": 60 px above;
  *   p 0.06 a big miss elsewhere on the board → near miss) — a wrong piece goes to a random spot on the board — and lets go.
- *   Presses always aim at world.pieceHit(id) = the piece's CURRENT centre (resting pieces hang and SWING from their pegs on the
- *   washing line, so never homeX/homeY).
+ *   Presses always aim at world.pieceHit(id) = the piece's CURRENT centre (resting pieces STAND in the hay wagons and wobble
+ *   about their base; the train rolls back a little after it stops — so never homeX/homeY).
  *   Talk: answers after 1.0–2.4 s, right with p = skill (always when the answer glows). Surprises: taps the chick / one
  *   bubble with p = 0.6 per round (chickHit / bubbleHit = where they are now).
  */

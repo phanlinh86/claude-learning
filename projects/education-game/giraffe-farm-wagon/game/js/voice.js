@@ -1,4 +1,4 @@
-/* Nana's Hay Wagon Puzzle — FW.Voice: Nana the little garden monkey talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Nana's Hay Wagon Puzzle — FW.Voice: Nana the little farm giraffe (a girl) talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   FW.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   FW.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -9,7 +9,7 @@
  *   FW.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
  *   FW.Voice.log  — every line Nana said (also when muted / at test speed): { t, lang, text }; mirrored to FW.debug.voiceLog
  *   FW.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech: letter names, + − =); pure, unit-tested
- *     EN "Nana" is spoken as written; VI "Nana" goes to TTS as "Tô Tô"; "Ooh-ooh-aah!" as "Ooh, ooh, aah!" (I18N.speech).
+ *     "Nana" is spoken as written in EN and VI; the hum "Hum-hum-hooray!" as "Hum, hum, hooray!" (I18N.speech).
  *   FW.Voice.RATE / FW.Voice.PITCH  → 0.9 / 1.25 (Nana's voice; per line overridable with opts.rate / opts.pitch)
  *   FW.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *   FW.Voice.setSpeed(n)        → test speed (?speed=N): n > 1 → LOG ONLY, nothing is spoken (say resolves 'speed');
@@ -44,7 +44,7 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Nana is a cheerful little monkey: pitch 1.25 (a small, bright, bouncy voice without going squeaky — iOS voices
+  // Nana is a cheerful little girl giraffe calf: pitch 1.25 (a small, bright, bouncy voice without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese
   // tones smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
   var RATE = 0.9, PITCH = 1.25, MAXQ = 2, STALE_MS = 5000;

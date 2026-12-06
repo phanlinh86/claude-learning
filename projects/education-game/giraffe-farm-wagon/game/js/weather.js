@@ -1,4 +1,4 @@
-/* Nana's Hay Wagon Puzzle — FW.Weather (headless, deterministic sky + weather moods for the back garden; DESIGN §0.4, §5.3). Node-safe.
+/* Nana's Hay Wagon Puzzle — FW.Weather (headless, deterministic sky + weather moods for the farm; DESIGN §0.4, §5.3). Node-safe.
  *
  *   const wx = new FW.Weather({ width, height, seed, groundY });
  *   wx.resize(W, H, groundY);          // world.layout.groundY
@@ -8,18 +8,19 @@
  *   wx.setParty(on, { instant })       // session-done party: confetti + gold stars + sparkles whatever the mood
  *   wx.update(dt);                     // fixed 1/60 s steps
  *   wx.addDust(x, y, n)                // a soft earth puff
- *   wx.burst(x, y, { kind: 'stars'|'sparkle'|'petals'|'splash'|'confetti'|'dust'|'dots'|'leaves', n, color })   // one-shot effects
+ *   wx.burst(x, y, { kind: 'stars'|'sparkle'|'petals'|'splash'|'confetti'|'dust'|'dots'|'leaves'|'hay', n, color })   // one-shot effects
+ *                                      //   'hay' = a straw puff (a piece pulled out of / dropped back into the wagon's hay)
  *   wx.ambient { skyTop, skyMid, skyBottom, tint (rgba overlay | null), light 0..1, darkness 0..0.14,
  *                sunX, sunY (logical px, centre), sunA 0..1,
  *                wind −1..1 (smooth gusts; breezy within ±0.8, the other moods ±0.15; > 0 blows to the right), gust 0..1,
- *                  → main passes it to the world every frame: world.setWind(ambient.wind) (the hanging pieces + flowers swing in it)
- *                tree (rad: garden-tree rotation about its base = wind × 0.08 + a gentle idle sway),
+ *                  → main passes it to the world every frame: world.setWind(ambient.wind) (the standing pieces + pumpkins lean in it)
+ *                tree (rad: farm-tree rotation about its base = wind × 0.08 + a gentle idle sway),
  *                rain 0..1 (rain mood → 1 over the crossfade), rainbow 0..1 (rainbow mood: fades in over 3 s),
  *                window 0..1 (the cottage window's warm glow, = rain; `lantern` = old alias), puddles 0..1 (puddles on the lawn:
  *                rain → 1, rainbow → 0.8 shining, else fades out over 4 s),
  *                mood 'sunny'|'breezy'|'rain'|'rainbow', moodIndex, env (= mood: env/<layer>_<env>.svg), envFrom, envMix 0..1, party 0..1 }
  *   wx.clouds[] { type 'cloud_a'|'cloud_b'|'cloud_rain', x, y (centre), s (scale of the 300×140 sprite), alpha, flipX }
- *   wx.particles[] { type (= sprite: sparkle, mote, leaf_a, leaf_b, fluff, rain, splash, droplet, star, confetti_a, confetti_b, dot,
+ *   wx.particles[] { type (= sprite: sparkle, mote, leaf_a, leaf_b, hay, fluff, rain, splash, droplet, star, confetti_a, confetti_b, dot,
  *                    dust, petal), sprite, x, y, size (drawn px, square), r (= size / 2), rot, alpha, layer 'back'|'front', kind,
  *                    color (hex tint | null), flipX? (−1..1 = a 3-D turn: scale x by it), sy? (y stretch, rain streaks) }
  *                    SCREEN px. 'back' = behind the board (ambient life), 'front' = over everything (bursts, confetti).
@@ -44,7 +45,7 @@
         { kind: 'mote', sprite: 'mote', layer: 'back', count: 8, size: [7, 12], alpha: [0.3, 0.55], color: '#FFFFFF' }] },
     { name: 'breezy', top: '#9CCFEA', mid: '#C3E1EF', bottom: '#E8F4F6', tint: null,
       amb: { light: 0.98, darkness: 0, sunX: 0.7, sunY: 0.12, sunA: 0.95, clouds: 5, cloudSpeed: 3.2, windBase: 0.36, gusty: 0.27 },
-      emitters: [{ kind: 'leaf', sprite: 'leaf_a', alt: 'leaf_b', layer: 'back', count: 10, size: [16, 24], alpha: [0.85, 1] },
+      emitters: [{ kind: 'leaf', sprite: 'leaf_a', alt: 'hay', layer: 'back', count: 10, size: [16, 24], alpha: [0.85, 1] },   // leaves + golden hay wisps
         { kind: 'fluff', sprite: 'fluff', layer: 'back', count: 10, size: [12, 20], alpha: [0.6, 0.95] }] },
     { name: 'rain', top: '#8FA3B8', mid: '#AEBDCB', bottom: '#CBD6DE', tint: [70, 82, 104, 0.1],
       amb: { light: 0.86, darkness: 0.14, sunX: 0.8, sunY: 0.16, sunA: 0, clouds: 6, cloudSpeed: 0.8, windBase: 0.07, gusty: 0.04 },
@@ -81,7 +82,7 @@
     this.setWeather(opts.weather || 0, { instant: true });
   }
   Weather.MOODS = MOODS; Weather.NAMES = NAMES; Weather.CAP = HARD_CAP; Weather.AMBIENT_CAP = AMBIENT_CAP; Weather.FADE_TIME = FADE_TIME;
-  Weather.SPRITES = ['sparkle', 'mote', 'leaf_a', 'leaf_b', 'fluff', 'rain', 'splash', 'droplet', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'petal'];
+  Weather.SPRITES = ['sparkle', 'mote', 'leaf_a', 'leaf_b', 'hay', 'fluff', 'rain', 'splash', 'droplet', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'petal'];
   Weather.CLOUDS = ['cloud_a', 'cloud_b', 'cloud_rain'];
   Weather.SKY = MOODS.map(function (m) { return [m.top, m.bottom]; });
 
@@ -247,7 +248,7 @@
         if (em.onLawn) { p.x = r.float(0.02, 0.98) * W; p.y = r.float(Wt.y0, Wt.y1); p.rot = 0; p.rotV = 0; }
         else p.y = r.float(0.05, 0.6) * this.height;
         break;
-      case 'leaf':   // blown leaf bits: fall slowly, flutter, the wind carries them across (they enter upwind)
+      case 'leaf':   // blown leaf bits / hay wisps: fall slowly, flutter, the wind carries them across (they enter upwind)
         p.y = anywhere ? r.float(0.02, 0.85) * G : r.float(-0.05, 0.6) * G;
         p.x = anywhere ? r.float(0, W) : ((a.wind || 0) >= 0 ? -30 : W + 30);
         p.fall = r.float(22, 42); p.w = r.float(0.8, 1.4); p.spin = r.float(-1.5, 1.5); p.depth = r.float(0.7, 1.2);
@@ -312,6 +313,11 @@
           p.sprite = 'dust'; p.kind = 'dust'; p.size = r.float(16, 30); p.color = o.color ? tintOf(o.color) : r.pick(DUST);
           a = r.float(-Math.PI, 0); sp = r.float(30, 110);
           p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp * 0.6; p.life = r.float(0.5, 0.9); p.rotV = r.float(-1, 1);
+          break;
+        case 'hay':   // a straw puff: short golden bits thrown up and out of the hay, air drag, a tumbling flutter down (the breeze carries it)
+          p.sprite = 'hay'; p.kind = 'straw'; p.size = r.float(10, 17); p.color = null;
+          a = r.float(-Math.PI * 0.88, -Math.PI * 0.12); sp = r.float(90, 230);
+          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.life = r.float(0.6, 1.0); p.rot = r.float(0, TAU); p.rotV = r.float(-7, 7); p.spinW = r.float(5, 10);
           break;
         case 'leaves':
           p.sprite = r.chance(0.5) ? 'leaf_a' : 'leaf_b'; p.kind = 'flutter'; p.size = r.float(14, 22);
@@ -441,6 +447,16 @@
         p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rotV * h;
         p.flipX = Math.cos(p.age * p.spinW);
         p.alpha = u > 0.7 ? (1 - u) / 0.3 : 1;
+        break;
+      }
+      case 'straw': {   // hay puff bits: air drag, gravity to a slow tumbling fall (≤ 90 px/s), carried by the wind, fade at the end
+        u = p.age / p.life;
+        if (u >= 1 || p.y > H + 30) { this._kill(p); return; }
+        var dr = Math.pow(0.05, h);
+        p.vx = p.vx * dr + wind * 90 * h * 3; p.vy = Math.min(90, p.vy * dr + 700 * h);
+        p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rotV * h;
+        p.flipX = Math.cos(p.age * p.spinW);
+        p.alpha = u > 0.6 ? (1 - u) / 0.4 : 1;
         break;
       }
       case 'drip': {   // a water droplet thrown up: gravity, gone when it falls back down

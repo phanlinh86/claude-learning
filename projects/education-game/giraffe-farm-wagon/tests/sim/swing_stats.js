@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Nana's Hay Wagon Puzzle — washing-line swing playtest (report-only; never edits game/js).
+// Nana's Hay Wagon Puzzle — hay-wagon wobble playtest (report-only; never edits game/js).
 //   node tests/sim/swing_stats.js [--n 40] [--ages 3,4,5] [--lag 0.2] [--config '{…}'] [--model typical]
-// A typical child plays N sessions. Every frame, per mood (0 sunny, 1 breezy, 2 rain, 3 rainbow), for the HANGING pieces:
+// A typical child plays N sessions. Every frame, per mood (0 sunny, 1 breezy, 2 rain, 3 rainbow), for the STANDING pieces (in the hay):
 //  * |θ| p50 / p95 / max, how far the centre moved in the last `lag` s (reaction lag of a child's eye → finger);
 //  * "lagged grab": a press at where the piece was `lag` s ago (± the child's 22 px finger jitter) → hits it / another piece / nothing;
-//  * overlap: two hanging pieces on the same rope whose rotated boxes intersect (SAT), share of frames + max depth (px).
-// Plus per session: plants (flowers), surprises, peg-backs and drips.
+//  * overlap: two standing pieces on the same train whose rotated boxes intersect (SAT), share of frames + max depth (px).
+// Plus per session: plants (flowers), surprises, back-in-the-hay (peg) events.
 'use strict';
 const L = require('./lib');
 const args = process.argv.slice(2), get = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };

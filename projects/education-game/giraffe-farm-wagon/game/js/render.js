@@ -16,13 +16,18 @@
   const easeOutBack = t => { const c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
   const MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
-  // tools/art_env.js tables (RECIPE.SKY / SEA = MEADOW (the near meadow fill) / SAND_BOTTOM (= the lawn below the ground tile))
+  // tools/art_env.js tables (RECIPE.SKY / SEA = MEADOW (the near meadow fill) / SAND_BOTTOM (= the dirt farm track below the
+  // ground tile))
   const SKY = { sunny: [[0, '#86CDF0'], [1, '#E2F4FB']], breezy: [[0, '#9CCFEA'], [1, '#E8F4F6']],
     rain: [[0, '#8FA3B8'], [1, '#CBD6DE']], rainbow: [[0, '#86C9EE'], [1, '#FBE9D6']] };
-  const MEADOW = { sunny: { mid: '#ADD194', near: '#A8CF8C' }, breezy: { mid: '#AFD198', near: '#AACE90' },
-    rain: { mid: '#98B08D', near: '#94AD88' }, rainbow: { mid: '#B0D396', near: '#AACF8D' } };
-  const SAND_BOTTOM = { sunny: '#9FC87C', breezy: '#A0C87F', rain: '#88A577', rainbow: '#A1CA7E' };
-  const PALM = { w: 260, h: 420, ax: 130, ay: 416 };   // the garden tree sprite (base anchor)
+  const MEADOW = { sunny: { mid: '#AFD292', near: '#AAD08B' }, breezy: { mid: '#B1D296', near: '#ABCF8E' },
+    rain: { mid: '#99B18D', near: '#95AE88' }, rainbow: { mid: '#B2D494', near: '#ACD08C' } };
+  const SAND_BOTTOM = { sunny: '#D3BC92', breezy: '#D5BF96', rain: '#B6A584', rainbow: '#D5BE94' };
+  const PALM = { w: 260, h: 420, ax: 130, ay: 416 };   // the farm apple tree sprite (base anchor)
+  // RECIPE.WINDMILL / WINDMILL_SPIN: env/windmill_wheel.svg (200 × 200, centre anchor) at the far tile's tower head, as
+  // fractions of the far layer (x of w, y of h, sprite size of w); spins at base + perWind × |ambient.wind| rad/s
+  const WINDMILL = { fx: 636 / 1200, fy: 446 / 720, fs: 112 / 1200 };
+  const WINDMILL_SPIN = { base: 0.6, perWind: 3 };
   // Nana: 300×300 frames, feet anchor (150, 292); the visible body is ≈ 236 tall (docs/art/nana_bbox.json y 58…293)
   const POM = { w: 300, h: 300, ax: 150, ay: 292, body: 236 };
   const SNAIL = { w: 160, h: 140, ax: 80, ay: 136 };
@@ -56,13 +61,13 @@
     ins = ins || { top: 0, left: 0, right: 0, bottom: 0 };
     const portrait = H > W, tall = H / W > 1.6;
     const shoreY = Math.round(H * (portrait ? 0.74 : 0.60));
-    const horizonY = Math.round(ins.top + H * (portrait ? 0.252 : 0.40));
+    const horizonY = Math.round(ins.top + H * (portrait ? 0.252 : 0.435));
     const kp = portrait ? (tall ? 1.36 : 1.15) : 1;          // skill rule: background layers ×1.36 on tall portrait
     const kf = 0.7 * kp, km = 0.86 * kp;
     const kg = Math.max(1, Math.min(1.8, (H - shoreY) / 220));
     const cx = W / 2;
-    const lhX = portrait ? ins.left + 0.2 * W : ins.left + 250;   // where the cottage (far x 200) lands
-    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(lhX - 200 * kf), y: Math.round(horizonY - 560 * kf) };
+    const wmX = portrait ? ins.left + 0.38 * (W - ins.left - ins.right) : ins.left + 168;   // where the wind pump (far x 636) lands
+    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(wmX - 636 * kf), y: Math.round(horizonY - 560 * kf) };
     const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(portrait ? cx - 330 * km : ins.left + 40 - 120 * km), y: shoreY - 298 * km };
     const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(cx - 600 * kg), y: shoreY - 40 * kg };
     ground.fillY = ground.y + 258 * kg;
@@ -96,7 +101,6 @@
     if (!portrait) {
       const by = shoreY + 40, wide = W / H >= 1.9;
       trees = [
-        { x: Math.round(ins.left + 0.045 * W), y: by + 6, s: 0.86, flip: true },
         { x: Math.round(W - ins.right - 0.045 * W), y: by, s: 0.8, flip: false },
       ];
       if (wide) trees.push({ x: Math.round(W - ins.right - 0.13 * W), y: by - 10, s: 0.58, flip: true });
@@ -115,6 +119,15 @@
   }
   /** x positions to tile a layer of width tw whose reference tile starts at x0 so that [0, W) is covered. */
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
+  /** wind-pump wheels (centre x, y, sprite box size) for every far tile on screen; odd tiles are mirrored like the far layer */
+  function windmills(L, W) {
+    const F = L.far, out = [], size = WINDMILL.fs * F.w, y = F.y + WINDMILL.fy * F.h;
+    for (const x of tileXs(F.x0, F.w, W)) {
+      const k = Math.round((x - F.x0) / F.w), cx = x + (k & 1 ? 1 - WINDMILL.fx : WINDMILL.fx) * F.w;
+      if (cx + size / 2 > 0 && cx - size / 2 < W) out.push({ x: cx, y, size });
+    }
+    return out;
+  }
 
   class Renderer {
     constructor(canvas) {
@@ -236,7 +249,15 @@
         };
         if (fading) { one(from, 1); one(to, mix); } else one(to, 1);
       };
-      layer('far'); layer('mid'); layer('ground');
+      layer('far');
+      // the wind-pump wheel(s) on the far tower(s): spin faster in the wind (RECIPE.WINDMILL / WINDMILL_SPIN)
+      const windW = clamp(amb.wind || 0, -1, 1);
+      this._millA = ((this._millA || 0) + (this._dt || 0) * (windW < 0 ? -1 : 1) * (WINDMILL_SPIN.base + WINDMILL_SPIN.perWind * Math.abs(windW))) % TAU;
+      for (const wm of windmills(E, W)) {
+        const spr = FW.Assets.sprite('windmill_wheel', wm.size * this.rs * 1.1); if (!spr) break;
+        g.save(); g.translate(wm.x, wm.y); g.rotate(this._millA); g.drawImage(spr, -wm.size / 2, -wm.size / 2, wm.size, wm.size); g.restore();
+      }
+      layer('mid'); layer('ground');
       // trees bend about their base with the wind (+ a gentle idle sway); both moods while crossfading
       const wind = clamp(amb.wind || 0, -1, 1);
       const trees = m => { for (let i = 0; i < (E.trees || []).length; i++) {
@@ -794,5 +815,6 @@
   };
   Renderer.envLayout = envLayout;
   Renderer.tileXs = tileXs;
+  Renderer.windmills = windmills;
   FW.Renderer = Renderer;
 })(window.FW = window.FW || {});

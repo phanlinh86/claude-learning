@@ -1,43 +1,46 @@
-/* Nana's Hay Wagon Puzzle — FW.PuzzleArt (character artist B), DESIGN §0.2 / §0.5 / §3 / §4.2. Everything here is drawn by
- * code on a 2D canvas (a cosy back garden: watercolour paintings on an easel, pieces pegged on a washing line).
+/* Nana's Hay Wagon Puzzle — FW.PuzzleArt (character artist B), DESIGN §0.2 / §0.3 / §0.5 / §3 / §4.2. Everything here is drawn by
+ * code on a 2D canvas (a sunny little farm: watercolour pictures on a wooden farm sign, pieces standing in the hay of a little
+ * tractor-pulled wagon train).
  *
  *   drawPiece(ctx, thing, size, opt)   origin = piece CENTRE, size = the piece's longest side (px).
  *       thing = { kind: 'obj'|'shape'|'eggs'|'dots'|'animal'|'glyph', obj?, color?, shape?, n?, animal?, text? }
  *               ('bunch' is kept as an alias of 'eggs')
  *       opt   = { glow 0..1 (gold halo), lift 0..1 (drop shadow below), dim 0..1, count -1|0..n (lit eggs / dots: the
  *                 first `count` get a white ring), alive 0..1 (the "comes alive" pose), season 0..3, t (s, idle phase) }
- *       obj ∈ can, boot, umbrella, pot, barrow, spade, birdhouse, kite   (thing.color = answer colour = the body; details neutral)
- *       animal ∈ ladybird, butterfly, bee, bird, rabbit, hedgehog, duck, squirrel   (stickers, 6 px white border)
+ *       obj ∈ bucket, boot, can, barrow, birdhouse, kite, tractor, lantern  (thing.color = answer colour = the body; details neutral)
+ *       animal ∈ cow, pig, sheep, hen, horse, goat, duck, rabbit   (stickers, 6 px white border)
  *   drawShadow(ctx, thing, size, opt)  the empty slot: EXACTLY the piece's silhouette (same paths / same text drawing),
  *       styled per §3 (rgba(40,36,60,.30) fill, 4 px darker inner rim, inner bevel, dashed light outline 10/8).
  *       opt = { glow 0..1 (pulsing gold rim), alpha 0..1 }
- *   pieceBox(thing, size) → { w, h }   the visible bounding box; max(w, h) === size (the longest side is `size`), except
- *                                      eggs: one constant egg size for every n (n = 5 fills `size`, fewer → smaller box).
- *   eggSpots(n, size) → [{ x, y, r, w, h, rot }] egg centres (px, relative to the piece centre, counting order: top row
- *       left → right, then down), r = half the egg length, w/h = its (rotated) box incl. the outline — for count fx.
- *   drawBoard(ctx, board, scene, season, opt)   origin = board top-left; board = { w, h, r, frame? }. A light wooden easel
- *       frame OUTSIDE (thickness opt.frame || board.frame || 22, + a clamp on top and a ledge under it), a calm watercolour
- *       painting on cream paper inside, clipped to the rounded rect. scene ∈ beds | shed | orchard | pond | lawn | fence
- *       (old / topic names map via SCENE_ALIAS). season = mood 0 sunny, 1 breezy, 2 rain, 3 rainbow.
- *       opt = { shine 0..1, alive 0..1, t (s), frame, flip }
- *   drawEaselLegs(ctx, board)          origin = board top-left (call BEFORE drawBoard): the easel's two splayed front legs and
- *       the back leg; board = { w, h, frame?, ground? (y of the ground in board-local px, default 1.6 × h) }.
+ *   pieceBox(thing, size) → { w, h }   the visible bounding box; max(w, h) === size (the longest side is `size`).
+ *   eggSpots(n, size) → [{ x, y, r, w, h, rot, x0, y0 }] egg centres (px, relative to the piece centre, counting order: top
+ *       row left → right, then down), r = half the egg height, w/h/x0/y0 = its (rotated) box incl. the outline — for count fx.
+ *   drawBoard(ctx, board, scene, season, opt)   origin = board top-left; board = { w, h, r, frame? }. A rustic wooden farm-sign
+ *       frame OUTSIDE (planks #B98A5E, thickness opt.frame || board.frame || 22, nails), a calm watercolour picture on cream
+ *       paper inside, clipped to the rounded rect. scene ∈ yard | barn | henhouse | meadow | field | fence (topic and older
+ *       scene names map via SCENE_ALIAS). season = mood 0 sunny, 1 breezy, 2 rain, 3 rainbow. opt = { shine 0..1, alive 0..1,
+ *       t (s), frame, flip }
+ *   drawEaselLegs(ctx, board)          origin = board top-left (call BEFORE drawBoard): the sign's two sturdy wooden posts, from
+ *       behind the board down to the ground; board = { w, h, frame?, ground? (board-local y of the ground, default 1.6 × h) }.
  *   sceneBusy(scene, w, h, opt) → [{x, y, w, h}] busy scenery boxes (board-local) slots should avoid (opt.flip mirrors).
- *   drawTray(ctx, tray, season, opt)   a faint soft grass shadow under the washing line; tray = { x, y, w, h, spots? } in the
- *       CURRENT coordinates; opt = { item (px, default 112), ground (y px of the grass line, default tray.y + tray.h), t }.
- *   drawRope(ctx, pts, season)         the washing line through pts [{x, y}] (current coordinates), knots at both ends.
- *   drawPost(ctx, x, yTop, yBottom, season)   a round-topped wooden post (x = centre line) from yTop down into the grass.
- *   drawPeg(ctx, size, open, season)   a wooden clothes peg, origin = the clip point ON the rope, size = the piece size (item):
- *       the peg is ≈ 0.28·size tall, from y = −0.08·size (above the rope) to its jaw tips at y = +0.2·size (where the piece's
- *       top edge sits, pegLen ≈ 22 at 112); open 0..1 swings the jaws apart.
- *   drawBloom(ctx, size, open, t)      the giant finale sunflower, origin = BOTTOM CENTRE (stem base), size = width (leaves /
- *       head); total height ≈ 1.5 × size; open 0..1 unfolds the petals (bud → full flower), t (s) sway + glow shimmer.
- *   drawFlower(ctx, size, kind, color, grow, t)   a bed flower, origin = BOTTOM CENTRE, size = full height (px); kind 0 tulip,
- *       1 daisy, 2 round flower; color = palette name or '#hex'; grow 0..1 (sprout → stem → bud → open; > 1 overshoot), t sway.
- *   drawSeed(ctx, r, t)                a glowing seed, origin = centre, r = seed radius; its sparkle trail points to −x (rotate
- *       the ctx to the flight direction).
- *   drawFish(ctx, size, a)             a friendly frog head peeking out of a puddle, origin = the puddle surface centre,
- *                                      size = head width, a = 0..1 (0 under water … 1 fully up, hands on the rim)
+ *   drawTrain(ctx, line, season, t)    one whole hay-wagon train of w.lines[i] in world px (wagons, hay, wheels, couplings,
+ *       the sage tractor at the right) — drawn BEHIND the pieces; see the block comment at the train section for the exact
+ *       coordinate contract.
+ *   drawHayFront(ctx, x, y, w, hay, season, t)   straw tufts IN FRONT of a standing piece's bottom (x = base centre, y = bed
+ *       top incl. bob, w = piece width, hay 0..1 = the puff when it is pulled out / lands).
+ *   drawTray(ctx, tray, season, opt)   a faint soft ground shadow along a tray row; tray = { x, y, w, h, spots? } in the
+ *       CURRENT coordinates; opt = { item (px, default 112), ground (y px of the ground line, default tray.y + tray.h), t }.
+ *   drawRope / drawPost / drawPeg      REMOVED with the washing line — kept only as no-op stubs so old calls cannot crash.
+ *   drawBloom(ctx, size, open, t)      the giant prize pumpkin, origin = BOTTOM CENTRE (on the ground), size = width; open 0..1:
+ *       swells in three wobbly pulses, a blue prize rosette pops on at open ≥ 0.6, then a happy face; total height ≈ 1.0 × size
+ *       (pumpkin centre ≈ −0.42·size).
+ *   drawFlower(ctx, size, kind, color, grow, t)   a patch pumpkin, origin = BOTTOM CENTRE, size = full height (px); kind 0 round
+ *       soft orange, 1 little cream-white, 2 striped green-gold gourd (color is ignored); grow 0..1 (vine sprout → big leaf →
+ *       the pumpkin swells; > 1 overshoot = squash-and-stretch), t wobble.
+ *   drawSeed(ctx, r, t)                a glowing pumpkin seed, origin = centre, r = seed radius; its sparkle trail points to −x
+ *       (rotate the ctx to the flight direction).
+ *   drawFish(ctx, size, a)             the piglet peeking out of a mud puddle, origin = the puddle surface centre, size = head
+ *                                      width, a = 0..1 (0 under the mud … 1 fully up, trotters on the rim)
  *   drawBubble(ctx, r, opt)            soap bubble, origin = centre; opt = { pop 0..1 (0 whole … 1 gone), t }
  *   drawIcon(ctx, thing, size)         centred in a size × size box: any piece thing, or number {n} | color {color} |
  *                                      size {big, obj?, color?, animal?} | letter {text}
@@ -68,15 +71,16 @@
     pink:   { base: '#FF8FC0', dark: '#C9558A', light: '#FFCCE2' }
   };
   var NEUTRAL = { base: '#E9D7B9', dark: '#A8875E', light: '#F7EEDD' };
-  var OBJECTS = ['can', 'boot', 'umbrella', 'pot', 'barrow', 'spade', 'birdhouse', 'kite'];
+  var OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'tractor', 'lantern'];
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  var ANIMALS = ['ladybird', 'butterfly', 'bee', 'bird', 'rabbit', 'hedgehog', 'duck', 'squirrel'];
-  var SCENES = ['beds', 'shed', 'orchard', 'pond', 'lawn', 'fence'];
-  // topic names and the older scene names (town / pirate forks) → garden scenes
+  var ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];
+  var SCENES = ['yard', 'barn', 'henhouse', 'meadow', 'field', 'fence'];
+  // topic names and the older scene names (garden / town / pirate forks) → farm scenes
   var SCENE_ALIAS = {
-    colors: 'beds', street: 'beds', cove: 'beds', shapes: 'shed', sails: 'shed', count: 'orchard', balloons: 'orchard', cave: 'orchard',
-    animals: 'pond', initial: 'pond', park: 'pond', lagoon: 'pond', size: 'lawn', shore: 'lawn',
-    letters: 'fence', lower: 'fence', add: 'fence', sub: 'fence', oddeven: 'fence', deck: 'fence'
+    colors: 'yard', shapes: 'barn', count: 'henhouse', animals: 'meadow', initial: 'meadow', size: 'field',
+    letters: 'fence', lower: 'fence', add: 'fence', sub: 'fence', oddeven: 'fence',
+    beds: 'yard', street: 'yard', cove: 'yard', shed: 'barn', sails: 'barn', orchard: 'henhouse', balloons: 'henhouse', cave: 'henhouse',
+    pond: 'meadow', park: 'meadow', lagoon: 'meadow', lawn: 'field', shore: 'field', deck: 'fence'
   };
   var EYE = '#2F2A3A', CHEEK = '#F4A9A0';
   // neutral detail palettes (never an answer colour)
@@ -241,7 +245,7 @@
   }
 
 
-  // ================================================================= OBJECTS (thing.color) — garden things
+  // ================================================================= OBJECTS (thing.color) — farm things
   function bez(p0, p1, p2, p3, s) { var u = 1 - s; return [u * u * u * p0[0] + 3 * u * u * s * p1[0] + 3 * u * s * s * p2[0] + s * s * s * p3[0], u * u * u * p0[1] + 3 * u * u * s * p1[1] + 3 * u * s * s * p2[1] + s * s * s * p3[1]]; }
   function bowB(x, y, r, rot) {
     return function (t) {
@@ -279,36 +283,11 @@
   var bootBody = function (t) { rpoly(t, [[-30, -46], [12, -46], [12, 6], [34, 12], [46, 26], [46, 38], [-30, 38]], [5, 5, 12, 12, 9, 4, 4]); };
   var bootSole = function (t) { rrect(t, -33, 34, 83, 11, 5); };
   var bootTab = function (t) { t.moveTo(-28, -40); t.bezierCurveTo(-46, -42, -46, -20, -28, -22); };
-  // --- umbrella: open, scalloped canopy, a wooden shaft and a J handle
-  var UX = [50, 30, 10, -10, -30, -50];
-  var umbCanopy = function (t) {
-    t.moveTo(-52, -8); t.bezierCurveTo(-52, -40, -28, -54, 0, -54); t.bezierCurveTo(28, -54, 52, -40, 52, -8);
-    var px = [52, 31.2, 10.4, -10.4, -31.2, -52];
-    for (var i = 0; i < 5; i++) t.quadraticCurveTo((px[i] + px[i + 1]) / 2, 3, px[i + 1], -8);
-    t.closePath();
-  };
-  var umbTip = function (t) { rrect(t, -3.5, -63, 7, 11, 3); };
-  var umbShaft = function (t) { t.moveTo(0, -10); t.lineTo(0, 30); t.quadraticCurveTo(0, 46, -12, 46); t.quadraticCurveTo(-24, 46, -24, 34); };
-  // --- pot: a flower pot (the POT is the answer colour) with a neutral cream daisy sticking out
-  var potBody = function (t) { rpoly(t, [[-31, 0], [31, 0], [23, 46], [-23, 46]], [3, 3, 7, 7]); };
-  var potRim = function (t) { rrect(t, -37, -11, 74, 15, 6); };
-  var potStem = function (t) { t.moveTo(0, -9); t.quadraticCurveTo(-3, -28, 2, -42); };
-  var potLeafL = function (t) { t.moveTo(-1, -18); t.quadraticCurveTo(-14, -34, -26, -26); t.quadraticCurveTo(-16, -14, -1, -18); t.closePath(); };
-  var potLeafR = function (t) { t.moveTo(1, -24); t.quadraticCurveTo(14, -38, 25, -32); t.quadraticCurveTo(16, -20, 1, -24); t.closePath(); };
-  var POT_F = [2, -50];
-  var potFlower = function (t) { for (var i = 0; i < 8; i++) { var a = i * TAU / 8; circ(t, POT_F[0] + Math.cos(a) * 9.5, POT_F[1] + Math.sin(a) * 9.5, 7.2); } circ(t, POT_F[0], POT_F[1], 8); };
   // --- barrow: a wheelbarrow, side view (the tub is the answer colour; wheel, frame and handles neutral)
   var barTub = function (t) { rpoly(t, [[-48, -28], [36, -28], [24, 10], [-32, 10]], [5, 5, 9, 9]); };
   var barWheel = function (t) { circ(t, 30, 22, 16); };
   var barFrame = function (t) { t.moveTo(30, 22); t.lineTo(-34, 9); t.lineTo(-58, 4); };
   var barLeg = function (t) { t.moveTo(-24, 10); t.lineTo(-30, 36); };
-  // --- spade: a small garden spade leaning right (blade = answer colour, wooden shaft, D grip)
-  var SPA = 0.5;
-  var spadeBladeU = function (t) { rpoly(t, [[-21, 8], [21, 8], [21, 32], [0, 52], [-21, 32]], [5, 5, 12, 8, 12]); };
-  var spadeCollarU = function (t) { rrect(t, -7, -6, 14, 17, 4); };
-  var spadeShaftU = function (t) { t.moveTo(0, -4); t.lineTo(0, -38); };
-  var spadeGripU = function (t) { rrect(t, -10, -53, 20, 12, 5); };
-  var spadeBlade = rotB(spadeBladeU, SPA), spadeCollar = rotB(spadeCollarU, SPA), spadeShaft = rotB(spadeShaftU, SPA), spadeGrip = rotB(spadeGripU, SPA);
   // --- birdhouse: a little house with a round door, an overhanging wooden roof, a post stub
   var bhBody = function (t) { rpoly(t, [[-29, -14], [0, -38], [29, -14], [29, 38], [-29, 38]], [3, 3, 3, 6, 6]); };
   var bhRoof = function (t) { rpoly(t, [[-44, -6], [0, -52], [44, -6], [37, 1], [0, -38], [-37, 1]], [4, 5, 4, 3, 2, 3]); };
@@ -326,6 +305,116 @@
       ctx.fillStyle = 'rgba(150,200,235,' + (0.9 * a * (1 - ph)).toFixed(3) + ')'; ctx.beginPath(); ell(ctx, dx, dy, 2.2, 3.2, 0); ctx.fill();
     }
   }
+  // --- bucket: a milk pail (tapered tub, a rolled rim, a wire bail handle with two lugs, milk inside)
+  var bucketBody = function (t) { rpoly(t, [[-35, -16], [35, -16], [26, 42], [-26, 42]], [4, 4, 9, 9]); };
+  var bucketRim = function (t) { rrect(t, -40, -23, 80, 12, 6); };
+  var bucketHandle = function (t) { t.moveTo(-37, -15); t.bezierCurveTo(-40, -66, 40, -66, 37, -15); };
+  var bucketLugs = function (t) { circ(t, -37, -15, 5); circ(t, 37, -15, 5); };
+  // --- tractor: a chunky toy tractor facing right (body = answer colour; tyres dark grey, hubs + roof cream)
+  var TBW = [-24, 18, 27], TFW = [33, 30, 15];   // back / front wheel [x, y, r]
+  var trCab = function (t) { rpoly(t, [[-46, -40], [-6, -40], [-4, 14], [-48, 14]], [6, 6, 4, 4]); };
+  var trRoof = function (t) { rrect(t, -54, -50, 54, 12, 6); };
+  var trHood = function (t) { rpoly(t, [[-8, -12], [40, -12], [52, -2], [52, 24], [-8, 24]], [6, 10, 6, 5, 4]); };
+  var trPipe = function (t) { rrect(t, 22, -34, 8, 24, 3); };
+  var trBack = function (t) { circ(t, TBW[0], TBW[1], TBW[2]); };
+  var trFront = function (t) { circ(t, TFW[0], TFW[1], TFW[2]); };
+  var trFender = function (t) { t.moveTo(TBW[0] - 33, TBW[1] - 1); t.arc(TBW[0], TBW[1], 33, Math.PI + 0.03, TAU - 0.12); t.lineTo(TBW[0] + 27.5, TBW[1] - 4); t.arc(TBW[0], TBW[1], 28, TAU - 0.14, Math.PI + 0.05, true); t.closePath(); };
+  // --- lantern: a farm storm lantern (top cap, side tubes and base = answer colour, a cream glass globe, a wire bail)
+  var lanHandle = function (t) { t.moveTo(-21, -30); t.bezierCurveTo(-25, -68, 25, -68, 21, -30); };
+  var lanKnob = function (t) { circ(t, 0, -44, 6); };
+  var lanCap = function (t) { rpoly(t, [[-13, -43], [13, -43], [28, -26], [-28, -26]], [4, 4, 5, 5]); };
+  var lanGlass = function (t) { ell(t, 0, 3, 22, 27, 0); };
+  var lanBase = function (t) { rpoly(t, [[-30, 24], [30, 24], [34, 44], [-34, 44]], [6, 6, 6, 6]); };
+  var lanTubeL = function (t) { rrect(t, -36, -30, 8, 62, 4); }, lanTubeR = function (t) { rrect(t, 28, -30, 8, 62, 4); };
+  function tyre(ctx, key, x, y, r, spin) {   // a chunky tractor tyre: dark rubber with tread nubs, a cream hub
+    cel(ctx, key, function (t) { circ(t, x, y, r); }, N.tyre, { s: Math.max(1.5, r * 0.1), hl: false });
+    ctx.strokeStyle = N.tyre.dark; ctx.lineWidth = Math.max(1.4, r * 0.09); ctx.beginPath();
+    for (var i = 0; i < 10; i++) { var a = spin + i * TAU / 10; ctx.moveTo(x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78); ctx.lineTo(x + Math.cos(a) * r * 0.98, y + Math.sin(a) * r * 0.98); } ctx.stroke();
+    dot(ctx, x, y, r * 0.52, N.cream.base); ctx.strokeStyle = N.cream.dark; ctx.lineWidth = 1.6; ctx.beginPath(); circ(ctx, x, y, r * 0.52); ctx.stroke();
+    ctx.strokeStyle = rgba(N.cream.dark, 0.8); ctx.lineWidth = 1.4; ctx.beginPath();
+    for (i = 0; i < 4; i++) { a = spin + i * Math.PI / 2 + 0.4; ctx.moveTo(x + Math.cos(a) * r * 0.18, y + Math.sin(a) * r * 0.18); ctx.lineTo(x + Math.cos(a) * r * 0.44, y + Math.sin(a) * r * 0.44); } ctx.stroke();
+    dot(ctx, x, y, r * 0.16, N.metal.dark);
+  }
+  var OBJ_NEW = {
+    bucket: { sil: [sil(bucketHandle, 5), bucketLugs, bucketBody, bucketRim], draw: function (ctx, c, o) {
+      var al = o.alive || 0, tt = o.t || 0, slosh = al * Math.sin(tt * 5) * 2.5;
+      ctx.lineCap = 'round';
+      stroke(ctx, bucketHandle, N.metal.dark, 5); stroke(ctx, bucketHandle, N.metal.base, 2.2);
+      cel(ctx, 'bk.body', bucketBody, c, { s: 6, hl: [-22, 6, 4, 13, 0.12], inner: function (x) {
+        x.fillStyle = rgba(c.dark, 0.32); x.fillRect(-40, 2, 80, 4); x.fillRect(-40, 28, 80, 4);
+        x.fillStyle = rgba(c.light, 0.7); x.fillRect(-40, 6, 80, 2); x.fillRect(-40, 32, 80, 2);
+      } });
+      cel(ctx, 'bk.rim', bucketRim, C3(mix(c.base, c.light, 0.25), c.dark, c.light), { s: 3, hl: [-24, -19, 11, 1.8, 0] });
+      // the milk inside (seen over the rim)
+      ctx.fillStyle = rgba(c.dark, 0.55); ctx.beginPath(); ell(ctx, 0, -20, 33, 4.6, 0); ctx.fill();
+      ctx.fillStyle = '#FFFDF6'; ctx.beginPath(); ell(ctx, 0, -19.4 + slosh * 0.15, 30, 3.4, slosh * 0.02); ctx.fill();
+      cel(ctx, 'bk.lugs', bucketLugs, N.metal, { s: 1.2, hl: false });
+      if (al > 0.3) tileFace(ctx, 0, 14, 15 * Math.min(1, al * 1.6), lineOf(c));
+      if (al > 0.05) {   // a little milk splash hops out
+        var ph = (tt * 1.3) % 1, k = Math.sin(ph * Math.PI) * al;
+        [-1, 1].forEach(function (sg) { dot(ctx, sg * (10 + ph * 14), -22 - Math.sin(ph * Math.PI) * 14, 2.6 * k + 0.2, rgba('#FFFDF6', 0.95 * k)); });
+      }
+    } },
+    tractor: { sil: [trRoof, trCab, trHood, trPipe, trFender, trBack, trFront], draw: function (ctx, c, o) {
+      var al = o.alive || 0, tt = o.t || 0, spin = al * tt * 4, bob = al * Math.abs(Math.sin(tt * 9)) * 1.2;
+      ctx.lineCap = 'round';
+      ctx.save(); ctx.translate(0, -bob);
+      cel(ctx, 'tr.pipe', trPipe, N.metal, { s: 1.5, hl: false, inner: function (x) { x.fillStyle = N.metal.dark; x.fillRect(20, -35, 12, 4); } });
+      cel(ctx, 'tr.cab', trCab, c, { s: 6, hl: false, inner: function (x) {
+        x.fillStyle = '#EEF4F6'; x.beginPath(); rrect(x, -38, -32, 26, 22, 5); x.fill();
+        x.fillStyle = 'rgba(255,255,255,0.9)'; x.beginPath(); ell(x, -31, -25, 4, 6, 0.5); x.fill();
+        x.strokeStyle = rgba(lineOf(c), 0.8); x.lineWidth = 2; x.beginPath(); rrect(x, -38, -32, 26, 22, 5); x.stroke();
+      } });
+      cel(ctx, 'tr.roof', trRoof, N.cream, { s: 2.5, hl: [-38, -46, 10, 1.6, 0] });
+      cel(ctx, 'tr.hood', trHood, c, { s: 6, hl: [6, -6, 12, 2.6, 0], inner: function (x) {
+        x.strokeStyle = rgba(c.dark, 0.45); x.lineWidth = 1.6; x.beginPath();
+        for (var i = 0; i < 3; i++) { x.moveTo(30 + i * 6, -4); x.lineTo(30 + i * 6, 10); } x.stroke();   // little vents
+      } });
+      dot(ctx, 51, 5, 4.6, N.cream.base); ctx.strokeStyle = N.cream.dark; ctx.lineWidth = 1.6; ctx.beginPath(); circ(ctx, 51, 5, 4.6); ctx.stroke();   // headlamp
+      if (al > 0.3) tileFace(ctx, 16, 6, 14 * Math.min(1, al * 1.6), lineOf(c));
+      ctx.restore();
+      tyre(ctx, 'tr.bw', TBW[0], TBW[1], TBW[2], spin * 27 / TBW[2]);
+      tyre(ctx, 'tr.fw', TFW[0], TFW[1], TFW[2], spin * 27 / TFW[2]);
+      ctx.save(); ctx.translate(0, -bob);
+      cel(ctx, 'tr.fend', trFender, c, { s: 2, hl: false });
+      ctx.restore();
+      if (al > 0.05) {   // little exhaust puffs
+        for (var i = 0; i < 3; i++) {
+          var ph = (tt * 0.9 + i / 3) % 1, px = 26 - ph * 18, py = -40 - ph * 26, pr = 3 + ph * 6;
+          dot(ctx, px, py, pr, rgba('#FFFFFF', 0.85 * (1 - ph) * al));
+        }
+      }
+    } },
+    lantern: { sil: [sil(lanHandle, 4.6), lanKnob, lanCap, lanTubeL, lanTubeR, lanGlass, lanBase], draw: function (ctx, c, o) {
+      var al = o.alive || 0, tt = o.t || 0, fl = 1 + al * (0.12 * Math.sin(tt * 13) + 0.08 * Math.sin(tt * 7.3));
+      ctx.lineCap = 'round';
+      stroke(ctx, lanHandle, N.metal.dark, 4.6); stroke(ctx, lanHandle, N.metal.base, 2);
+      cel(ctx, 'ln.tl', lanTubeL, c, { s: 2, hl: false }); cel(ctx, 'ln.tr', lanTubeR, c, { s: 2, hl: false });
+      // the glass globe with a warm flame
+      cel(ctx, 'ln.glass', lanGlass, C3('#FBF4E2', '#B8A27E', '#FFFFFF'), { s: 3, hl: false, line: '#B8A27E', inner: function (x) {
+        var gr = x.createRadialGradient(0, 8, 2, 0, 6, 26); gr.addColorStop(0, rgba('#FFE7A6', 0.55 + 0.4 * al)); gr.addColorStop(1, 'rgba(255,240,200,0)');
+        x.fillStyle = gr; x.fillRect(-24, -26, 48, 58);
+        x.fillStyle = 'rgba(255,255,255,0.85)'; x.beginPath(); ell(x, -11, -8, 3.4, 10, 0.15); x.fill();
+      } });
+      ctx.save(); ctx.translate(0, 14); ctx.scale(1 / fl * 0.98 + 0.02, fl);
+      ctx.fillStyle = '#F6C766'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.bezierCurveTo(7, -6, 7, 3, 0, 4); ctx.bezierCurveTo(-7, 3, -7, -6, 0, -15); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFF4CF'; ctx.beginPath(); ctx.moveTo(0, -8); ctx.bezierCurveTo(3.5, -3, 3.5, 2, 0, 2.5); ctx.bezierCurveTo(-3.5, 2, -3.5, -3, 0, -8); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = N.wood.dark; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(0, 24); ctx.stroke();   // wick holder
+      // the guard wires over the glass
+      ctx.strokeStyle = lineOf(c); ctx.lineWidth = 2.6; ctx.beginPath();
+      ctx.moveTo(-12, -22); ctx.quadraticCurveTo(-20, 3, -12, 27); ctx.moveTo(12, -22); ctx.quadraticCurveTo(20, 3, 12, 27); ctx.stroke();
+      ctx.beginPath(); ell(ctx, 0, 3, 21, 3.2, 0); ctx.stroke();
+      cel(ctx, 'ln.cap', lanCap, c, { s: 3, hl: [-12, -33, 7, 2, -0.2] });
+      cel(ctx, 'ln.knob', lanKnob, c, { s: 1.5, hl: false });
+      cel(ctx, 'ln.base', lanBase, c, { s: 4, hl: [-18, 30, 9, 2, 0], inner: function (x) {
+        x.fillStyle = rgba(c.light, 0.7); x.fillRect(-36, 24, 72, 3);
+        x.fillStyle = rgba(c.dark, 0.35); x.fillRect(-36, 34, 72, 2.4);
+      } });
+      dot(ctx, 22, 34, 3, N.brass.base); ctx.strokeStyle = N.brass.dark; ctx.lineWidth = 1.2; ctx.beginPath(); circ(ctx, 22, 34, 3); ctx.stroke();   // the wick knob
+      if (al > 0.3) tileFace(ctx, 0, 36, 10 * Math.min(1, al * 1.6), lineOf(c));
+    } }
+  };
   var OBJ = {
     can: { sil: [sil(canHandle, 8), sil(canSpout, 10), canRose, canBody], draw: function (ctx, c, o) {
       var al = o.alive || 0, tt = o.t || 0, tip = al * (0.12 + Math.sin(tt * 2.6) * 0.06);
@@ -366,44 +455,6 @@
       if (al > 0.3) tileFace(ctx, -9, 2, 14 * Math.min(1, al * 1.6), lineOf(c));
       ctx.restore();
     } },
-    umbrella: { sil: [sil(umbShaft, 6.5), umbCanopy, umbTip], draw: function (ctx, c, o) {
-      var al = o.alive || 0, tt = o.t || 0;
-      ctx.save(); rotAbout(ctx, 0, 30, al * Math.sin(tt * 2.8) * 0.08);
-      ctx.lineCap = 'round';
-      stroke(ctx, umbShaft, N.wood.dark, 6.5); stroke(ctx, umbShaft, N.wood.base, 3);
-      cel(ctx, 'umb.tip', umbTip, N.wood, { s: 1.2, hl: false });
-      cel(ctx, 'umb.can', umbCanopy, c, { s: 6, hl: false, inner: function (x) {
-        var px = [52, 31.2, 10.4, -10.4, -31.2, -52];
-        x.fillStyle = rgba(c.dark, 0.18);
-        for (var i = 0; i < 5; i += 2) {
-          x.beginPath(); x.moveTo(0, -54); x.quadraticCurveTo(px[i] * 0.55, -44, px[i], -8);
-          x.quadraticCurveTo((px[i] + px[i + 1]) / 2, 3, px[i + 1], -8); x.quadraticCurveTo(px[i + 1] * 0.55, -44, 0, -54); x.fill();
-        }
-        x.fillStyle = rgba(mix(c.light, '#FFFFFF', 0.4), 0.75); x.beginPath(); ell(x, -24, -34, 10, 4.5, -0.7); x.fill();
-        x.strokeStyle = lineOf(c); x.lineWidth = 1.8;
-        x.beginPath(); for (i = 1; i < 5; i++) { x.moveTo(0, -54); x.quadraticCurveTo(px[i] * 0.55, -44, px[i], -8); } x.stroke();
-      } });
-      [-52, -31.2, -10.4, 10.4, 31.2, 52].forEach(function (x) { dot(ctx, x, -8, 2, N.wood.dark); });
-      if (al > 0.3) tileFace(ctx, 0, -28, 15 * Math.min(1, al * 1.6), lineOf(c));
-      ctx.restore();
-    } },
-    pot: { sil: [sil(potStem, 4.6), potLeafL, potLeafR, potFlower, potRim, potBody], draw: function (ctx, c, o) {
-      var al = o.alive || 0, tt = o.t || 0;
-      ctx.save(); rotAbout(ctx, 0, -9, al * Math.sin(tt * 3.2) * 0.12);
-      ctx.lineCap = 'round';
-      stroke(ctx, potStem, N.leaf.dark, 4.6); stroke(ctx, potStem, N.leaf.base, 1.8);
-      cel(ctx, 'pot.ll', potLeafL, N.leaf, { s: 2, hl: false, line: N.leaf.dark, lw: 2.4 });
-      cel(ctx, 'pot.lr', potLeafR, N.leaf, { s: 2, hl: false, line: N.leaf.dark, lw: 2.4 });
-      part(ctx, 'pot.fl', potFlower, N.petal.base, N.petal.dark, 2.4);
-      ctx.fillStyle = N.petal.base; ctx.beginPath(); circ(ctx, POT_F[0], POT_F[1], 12); ctx.fill();
-      part(ctx, 'pot.fc', function (t) { circ(t, POT_F[0], POT_F[1], 7); }, '#D6B48A', '#9C7A52', 2);
-      dot(ctx, POT_F[0] - 2, POT_F[1] - 2.4, 2, 'rgba(255,255,255,0.75)');
-      if (al > 0.3) { eye(ctx, POT_F[0] - 2.6, POT_F[1] - 0.5, 1.4, 1); eye(ctx, POT_F[0] + 2.6, POT_F[1] - 0.5, 1.4, 1); }
-      ctx.restore();
-      cel(ctx, 'pot.body', potBody, c, { s: 6, hl: [-15, 14, 3.6, 12, 0.15] });
-      cel(ctx, 'pot.rim', potRim, C3(mix(c.base, c.light, 0.2), c.dark, c.light), { s: 3, hl: [-20, -7, 10, 1.8, 0] });
-      if (al > 0.3) tileFace(ctx, 0, 22, 15 * Math.min(1, al * 1.6), lineOf(c));
-    } },
     barrow: { sil: [sil(barFrame, 6), sil(barLeg, 6), barWheel, barTub], draw: function (ctx, c, o) {
       var al = o.alive || 0, tt = o.t || 0, spin = al * tt * 5;
       ctx.lineCap = 'round';
@@ -422,20 +473,6 @@
         x.strokeStyle = rgba(lineOf(c), 0.75); x.lineWidth = 1.6; x.beginPath(); x.moveTo(-52, -24); x.lineTo(40, -24); x.stroke();
       } });
       if (al > 0.3) tileFace(ctx, -6, -8, 15 * Math.min(1, al * 1.6), lineOf(c));
-    } },
-    spade: { sil: [sil(spadeShaft, 7.5), sil(spadeGrip, 7), spadeCollar, spadeBlade], draw: function (ctx, c, o) {
-      var al = o.alive || 0, tt = o.t || 0;
-      ctx.save(); rotAbout(ctx, 0, 0, SPA + al * Math.sin(tt * 4) * 0.1);
-      ctx.lineCap = 'round';
-      stroke(ctx, spadeShaftU, N.wood.dark, 7.5); stroke(ctx, spadeShaftU, N.wood.base, 7.5 - LW);
-      stroke(ctx, function (t) { t.moveTo(-1.2, -6); t.lineTo(-1.2, -36); }, rgba(N.wood.light, 0.9), 1.4);
-      stroke(ctx, spadeGripU, N.wood.dark, 7); stroke(ctx, spadeGripU, N.wood.base, 7 - LW);
-      cel(ctx, 'spade.col', spadeCollarU, N.metal, { s: 1.6, hl: false });
-      cel(ctx, 'spade.blade', spadeBladeU, c, { s: 6, hl: [-12, 18, 3.5, 9, 0.1], inner: function (x) {
-        x.strokeStyle = rgba(c.dark, 0.35); x.lineWidth = 2; x.beginPath(); x.moveTo(0, 12); x.lineTo(0, 44); x.stroke();
-      } });
-      if (al > 0.3) tileFace(ctx, 0, 28, 13 * Math.min(1, al * 1.6), lineOf(c));
-      ctx.restore();
     } },
     birdhouse: { sil: [bhPost, bhBody, bhRoof], draw: function (ctx, c, o) {
       var al = o.alive || 0, tt = o.t || 0;
@@ -472,6 +509,7 @@
       if (o.alive > 0.3) tileFace(ctx, -4, -20, 13 * Math.min(1, o.alive * 1.6), lineOf(c));
     } }
   };
+  Object.keys(OBJ_NEW).forEach(function (k) { OBJ[k] = OBJ_NEW[k]; });
 
   // ================================================================= SHAPES (tiles)
   function starPts(R, r, n) { var p = []; for (var i = 0; i < n * 2; i++) { var a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; p.push([Math.cos(a) * q, Math.sin(a) * q + 2]); } return p; }
@@ -504,47 +542,43 @@
     if (o.alive > 0.3) tileFace(ctx, 0, SHAPE_FACE[shape] || 0, 22 * Math.min(1, o.alive * 1.6), lineOf(c));
   }
 
-  // ================================================================= BANANAS: n separate eggs (counting, ages ≤ 4)
-  // One egg = a chunky "smile" crescent lying on its side (stem to the right), ≈ 54 × 26 design units. Layouts: 1 · 2 side
-  // by side · 3 a little fan (1 on top, 2 below tilted out) · 4 = 2 + 2 · 5 = 2 · 1 · 2. Counting order: top row L→R, then
-  // down. EVERY eggs piece uses the scale of the n = 5 layout (spec.ref), so a egg has the same size for any n; the
-  // boxes of two eggs (outline included) are always ≥ 6 px apart at size 112 so the SHADOW shows n separate eggs.
-  var BAN = { y: '#FFE07A', d: '#C9A126', l: '#FFF2B8', tip: '#6B4A2B' };
-  var BANANA = C3(BAN.y, BAN.d, BAN.l);
-  function eggShape(t) {   // local: centre (0, 0), stem at the right
-    t.moveTo(-25, -9);
-    t.bezierCurveTo(-21, 19, 12, 20, 24, -3);                 // the round belly (bottom)
-    t.quadraticCurveTo(27, -6, 29, -10);                       // up to the stem
-    t.lineTo(30.5, -14); t.quadraticCurveTo(28, -17, 25.5, -14.5);
-    t.lineTo(22.5, -10.5);
-    t.bezierCurveTo(12, -3, -11, -5, -21, -13);                // the inner curve (top)
-    t.quadraticCurveTo(-26.5, -14, -25, -9);
+  // ================================================================= EGGS: n separate hen eggs (counting, ages ≤ 4)
+  // One egg = a warm cream hen egg standing up (narrower top, rounder bottom), 32 × 42 design units, slightly tilted. Layouts:
+  // 1 · 2 side by side · 3 a triangle (1 on top, 2 below) · 4 = 2 + 2 · 5 = 2 · 1 · 2. Counting order: top row L→R, then down.
+  // The eggs sit on ONE cream tag (the same card for every n, sized for the 5-egg layout, a string hole at the top, a few
+  // straws), so a 1-egg piece is a full-size piece; the card's shadow shows the n eggs as light egg marks. Egg boxes (outline
+  // included) are ≥ 6 px apart at size 112, so the marks are n separate eggs.
+  var EGG = { y: '#F6E7CC', d: '#D9BF97', l: '#FFF9EE', o: '#A98A62' };
+  var EGGC = C3(EGG.y, EGG.d, EGG.l);
+  var ERX = 16, ERY = 21;
+  function eggShape(t) {   // local: centre (0, 0), upright, widest a little below the middle
+    t.moveTo(0, -ERY);
+    t.bezierCurveTo(ERX * 0.62, -ERY, ERX, -ERY * 0.34, ERX, ERY * 0.18);
+    t.bezierCurveTo(ERX, ERY * 0.74, ERX * 0.56, ERY, 0, ERY);
+    t.bezierCurveTo(-ERX * 0.56, ERY, -ERX, ERY * 0.74, -ERX, ERY * 0.18);
+    t.bezierCurveTo(-ERX, -ERY * 0.34, -ERX * 0.62, -ERY, 0, -ERY);
     t.closePath();
   }
-  var BAN_C = [2, 1];   // visual centre of the shape (used as the rotation pivot)
   // [x, y, rot] per egg, design units
-  var BAN_L = {
-    1: [[0, 0, -0.12]],
-    2: [[-34, 0, -0.1], [34, 0, -0.1]],
-    3: [[0, -24, 0], [-36, 22, 0.24], [36, 22, -0.24]],
-    4: [[-34, -22, -0.06], [34, -22, -0.06], [-34, 22, -0.06], [34, 22, -0.06]],
-    5: [[-34, -42, -0.06], [34, -42, -0.06], [0, 0, -0.06], [-34, 42, -0.06], [34, 42, -0.06]]
+  var EGG_L = {
+    1: [[0, 0, -0.1]],
+    2: [[-30, 0, -0.12], [30, 0, 0.1]],
+    3: [[0, -28, 0.04], [-32, 28, -0.12], [32, 28, 0.12]],
+    4: [[-30, -28, -0.08], [30, -28, 0.08], [-30, 28, -0.08], [30, 28, 0.08]],
+    5: [[-47, -44, -0.08], [47, -44, 0.08], [0, 0, 0], [-47, 44, -0.08], [47, 44, 0.08]]
   };
   var eggCache = {};
-  // QA fix round: the eggs sit on ONE cream garden tag (the same card for every n, sized for the 5-egg layout, a little
-  // string hole at the top), so a 1- or 2-egg piece is a full-size piece; its shadow = the card with light egg marks.
-  var BCX0 = -68, BCY0 = -70, BCW = 136, BCH = 132;
-  var eggCard = function (t) { rrect(t, BCX0, BCY0, BCW, BCH, 16); };
+  var BCX0 = -70, BCY0 = -70, BCW = 140, BCH = 140;
+  var eggCard = function (t) { rrect(t, BCX0, BCY0, BCW, BCH, 18); };
   function eggDef(n) {
     n = Math.max(1, Math.min(5, Math.round(num(n, 1))));
     if (eggCache[n]) return eggCache[n];
-    var L = BAN_L[n], pts = [], parts = [], boxes = [];
-    L.forEach(function (q, i) {
-      // rotate about the egg's own centre: shift so the centre is at the origin, rotate, shift back to (x, y)
+    var L = EGG_L[n], pts = [], parts = [], boxes = [];
+    L.forEach(function (q) {
       var rb = function (t) {
         var c = Math.cos(q[2]), s = Math.sin(q[2]);
-        function X(x, y) { x -= BAN_C[0]; y -= BAN_C[1]; return q[0] + x * c - y * s; }
-        function Y(x, y) { x -= BAN_C[0]; y -= BAN_C[1]; return q[1] + x * s + y * c; }
+        function X(x, y) { return q[0] + x * c - y * s; }
+        function Y(x, y) { return q[1] + x * s + y * c; }
         eggShape({ moveTo: function (x, y) { t.moveTo(X(x, y), Y(x, y)); }, lineTo: function (x, y) { t.lineTo(X(x, y), Y(x, y)); },
           quadraticCurveTo: function (a, b2, x, y) { t.quadraticCurveTo(X(a, b2), Y(a, b2), X(x, y), Y(x, y)); },
           bezierCurveTo: function (a, b2, c2, d, x, y) { t.bezierCurveTo(X(a, b2), Y(a, b2), X(c2, d), Y(c2, d), X(x, y), Y(x, y)); },
@@ -561,54 +595,56 @@
     var al = o.alive || 0, tt = o.t || 0;
     if (lit) {   // counted: a white sticker-like ring around this egg
       ctx.save(); ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(214,150,20,0.9)'; ctx.lineWidth = 19; strokeP(ctx, P(key, part));
-      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 14; strokeP(ctx, P(key, part));
+      ctx.strokeStyle = 'rgba(214,150,20,0.9)'; ctx.lineWidth = 17; strokeP(ctx, P(key, part));
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 12; strokeP(ctx, P(key, part));
       ctx.restore();
     }
-    cel(ctx, key, part, BANANA, { s: 4, hl: false, line: '#A07A16', inner: function (x) {
-      x.save(); x.translate(q[0], q[1]); x.rotate(q[2]); x.translate(-BAN_C[0], -BAN_C[1]);
-      // a ridge line along the egg + a soft light band near the top edge
-      x.strokeStyle = rgba(BAN.d, 0.55); x.lineWidth = 1.6; x.beginPath(); x.moveTo(-19, -3); x.bezierCurveTo(-10, 10, 10, 11, 21, -4); x.stroke();
-      x.strokeStyle = rgba('#FFFFFF', 0.7); x.lineWidth = 3; x.beginPath(); x.moveTo(-17, -7.5); x.bezierCurveTo(-8, -1, 6, -1, 14, -5); x.stroke();
-      // brown stem cap and the little dark tip
-      x.fillStyle = BAN.tip; x.beginPath(); x.moveTo(23, -11); x.lineTo(30.5, -14.5); x.quadraticCurveTo(28, -18, 25, -14.5); x.lineTo(22, -10); x.closePath(); x.fill();
-      x.fillStyle = mix(BAN.y, BAN.tip, 0.35); x.beginPath(); x.moveTo(20, -10); x.quadraticCurveTo(24, -5, 26, -6); x.lineTo(28, -11); x.quadraticCurveTo(24, -13, 20, -10); x.fill();
-      dot(x, -24.5, -11, 2.4, BAN.tip);
+    // a soft contact shadow on the card, then the egg
+    ctx.fillStyle = 'rgba(150,120,80,0.18)'; ctx.beginPath(); ell(ctx, q[0] + 3, q[1] + ERY - 1, ERX * 0.9, 4, 0); ctx.fill();
+    cel(ctx, key, part, EGGC, { s: 4.5, hl: false, line: EGG.o, inner: function (x) {
+      x.save(); x.translate(q[0], q[1]); x.rotate(q[2]);
+      x.fillStyle = rgba('#FFFFFF', 0.85); x.beginPath(); ell(x, -6, -9, 3.6, 6.4, 0.35); x.fill();
+      dot(x, -2.5, -15, 1.5, 'rgba(255,255,255,0.8)');
+      x.fillStyle = rgba(EGG.o, 0.28); [[7, -4, 1.1], [3, 9, 0.9], [-7, 6, 1], [9, 8, 0.8], [-2, -1, 0.7]].forEach(function (s) { x.beginPath(); circ(x, s[0], s[1], s[2]); x.fill(); });
       x.restore();
     } });
     if (al > 0.05) {   // a glint that runs from egg to egg
       var ph = (tt * 1.2 - i * 0.22) % 1; if (ph < 0) ph += 1;
       if (ph < 0.35) {
         var k = Math.sin(ph / 0.35 * Math.PI) * al;
-        ctx.fillStyle = rgba('#FFFFFF', 0.95 * k); ctx.beginPath(); starPath(ctx, q[0] + 6, q[1] - 8, 8 * k + 0.5, 2.4 * k + 0.2); ctx.fill();
+        ctx.fillStyle = rgba('#FFFFFF', 0.95 * k); ctx.beginPath(); starPath(ctx, q[0] + 7, q[1] - 12, 8 * k + 0.5, 2.4 * k + 0.2); ctx.fill();
       }
     }
   }
   function drawEggCard(ctx) {
     var T = { base: '#FFF6E6', dark: '#B89B72', light: '#FFFFFF' };
-    cel(ctx, 'bcard', eggCard, T, { s: 3.5, hl: [BCX0 + 14, BCY0 + 8, 7, 2.4, -0.2] });
+    cel(ctx, 'bcard', eggCard, T, { s: 3.5, hl: [BCX0 + 16, BCY0 + 9, 8, 2.4, -0.2] });
     ctx.strokeStyle = rgba('#D9C3A0', 0.9); ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
-    ctx.beginPath(); rrect(ctx, BCX0 + 4, BCY0 + 4, BCW - 8, BCH - 8, 12); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); rrect(ctx, BCX0 + 4, BCY0 + 4, BCW - 8, BCH - 8, 14); ctx.stroke(); ctx.setLineDash([]);
+    // a few loose golden straws (the nest) along the bottom of the tag
+    ctx.strokeStyle = 'rgba(214,180,100,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath();
+    [[-52, 60, -30, 54], [-36, 62, -12, 58], [-6, 61, 18, 56], [14, 63, 40, 59], [34, 60, 56, 55], [-58, 52, -44, 50], [44, 52, 60, 49]].forEach(function (s) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); });
+    ctx.stroke();
     // the string hole with a little reinforcing ring
-    dot(ctx, 0.75, BCY0 + 7, 5.2, '#F1E2C6'); ctx.strokeStyle = '#B89B72'; ctx.lineWidth = 1.3; ctx.beginPath(); circ(ctx, 0.75, BCY0 + 7, 5.2); ctx.stroke();
-    dot(ctx, 0.75, BCY0 + 7, 2.6, '#8C7458');
+    dot(ctx, 0, BCY0 + 8, 5.2, '#F1E2C6'); ctx.strokeStyle = '#B89B72'; ctx.lineWidth = 1.3; ctx.beginPath(); circ(ctx, 0, BCY0 + 8, 5.2); ctx.stroke();
+    dot(ctx, 0, BCY0 + 8, 2.6, '#8C7458');
   }
   function drawEggs(ctx, n, o) {
     var d = eggDef(n), cnt = o.count == null ? -1 : o.count, al = o.alive || 0, tt = o.t || 0;
     drawEggCard(ctx);
     d.pts.forEach(function (q, i) {
-      var hop = al * Math.max(0, Math.sin(tt * 6 - i * 0.7)) * 3;
-      ctx.save(); ctx.translate(0, -hop);
-      drawEgg(ctx, 'ban' + d.n + '.' + i, d.parts[i], q, o, i, cnt > i);
+      var hop = al * Math.max(0, Math.sin(tt * 6 - i * 0.7)) * 3, wob = al * Math.sin(tt * 9 - i) * 0.08;
+      ctx.save(); ctx.translate(0, -hop); rotAbout(ctx, q[0], q[1] + ERY, wob);
+      drawEgg(ctx, 'egg' + d.n + '.' + i, d.parts[i], q, o, i, cnt > i);
       ctx.restore();
     });
   }
-  /** egg centres in px relative to the piece centre for a eggs piece of `size` (counting order) */
+  /** egg centres in px relative to the piece centre for an eggs piece of `size` (counting order) */
   function eggSpots(n, size) {
     var t = { kind: 'eggs', n: n }, d = eggDef(n), g = geom(t), k = num(size, 112) / 100 * g.k;
     return d.pts.map(function (p, i) {
       var b = d.boxes[i];
-      return { x: (p[0] - g.cx) * k, y: (p[1] - g.cy) * k, r: 28 * k, rot: p[2],
+      return { x: (p[0] - g.cx) * k, y: (p[1] - g.cy) * k, r: ERY * k, rot: p[2],
         w: (b.x1 - b.x0) * k, h: (b.y1 - b.y0) * k, x0: (b.x0 - g.cx) * k, y0: (b.y0 - g.cy) * k };
     });
   }
@@ -650,138 +686,228 @@
   }
 
 
-  // ================================================================= ANIMAL stickers (garden friends)
+  // ================================================================= ANIMAL stickers (farm friends)
   var STK = 5.4;                      // sticker border (each side) in design units ≈ 6 px at 112
   var A = {};
   function C3(b, d, l) { return { base: b, dark: d, light: l }; }
   var AC = {
-    lady: C3('#E8604E', '#A8372C', '#F7A496'), dark: C3('#4A4250', '#29232E', '#7A7284'),
-    wing: C3('#F7B25E', '#B8722C', '#FFDDB0'), wingLow: C3('#F9CB8C', '#BE8A44', '#FFE7C4'), bfBody: C3('#7A5E4C', '#46352A', '#A68C78'),
-    bee: C3('#FFD45A', '#B98E1C', '#FFEDA8'), stripe: '#5E4636', glass: C3('#EEF6FC', '#93A9BC', '#FFFFFF'),
-    robin: C3('#AC8A6C', '#6A5040', '#D2B8A0'), breast: C3('#F59056', '#B95A2E', '#FFC4A2'), cream: '#F8F0E3', beakD: C3('#6A5648', '#3E3028', '#9A8678'),
-    rabbit: C3('#D6C6B4', '#8F7B67', '#F0E6DA'), pinkIn: '#F2C4C0', nose: '#E59A9C',
-    spike: C3('#9E7652', '#5E4028', '#C8A27A'), hface: C3('#F0D9B6', '#A98A62', '#FFF3DE'),
-    duck: C3('#FCF9F1', '#A39883', '#FFFFFF'), duckWing: C3('#E4E0D6', '#A39883', '#FFFFFF'), bill: C3('#F9A94A', '#BC6C1C', '#FFD6A2'),
-    squirrel: C3('#CD7E48', '#8A4A22', '#EAAE80'), sqBelly: '#F6E4CA', acorn: C3('#BE8E58', '#74522A', '#E0BE8E'), cap: C3('#8C6C48', '#56402A', '#B4946E')
+    dark: C3('#4A4250', '#29232E', '#7A7284'),
+    cow: C3('#FBF8F4', '#9A93A0', '#FFFFFF'), cowPatch: '#5A5060', cowNose: C3('#F6C6C0', '#C98C86', '#FFE4E0'), horn: C3('#F3E3BF', '#B49E70', '#FFFFFF'),
+    hoof: C3('#6E6476', '#3E3646', '#9A90A2'),
+    pig: C3('#F6BEC2', '#C98088', '#FFE0E2'), snout: C3('#F09AA8', '#BF6478', '#FFC6D2'),
+    wool: C3('#FAF5EA', '#B4A68E', '#FFFFFF'), sheepFace: C3('#6A5C58', '#3E3332', '#988884'),
+    hen: C3('#CC8A5C', '#8A5232', '#EBB892'), henTail: C3('#A86A42', '#6A3E24', '#D09C74'), comb: C3('#E4695C', '#A83C34', '#F49C92'),
+    beak: C3('#F2B85A', '#B27A1C', '#FFDDA0'),
+    horse: C3('#BC7F52', '#7A4A2A', '#DDAA82'), mane: C3('#62463A', '#3A281E', '#8E6E5C'), muzzle: '#EBCFB6',
+    goat: C3('#F1ECE2', '#A69C8A', '#FFFFFF'), goatHorn: C3('#D4C2A4', '#8A7556', '#EEE2CC'), goatPatch: '#D8B894', goatNose: '#E8C2B8',
+    rabbit: C3('#D6C6B4', '#8F7B67', '#F0E6DA'), pinkIn: '#F2C4C0', nose: '#E59A9C', cream: '#F8F0E3',
+    duck: C3('#FCF9F1', '#A39883', '#FFFFFF'), duckWing: C3('#E4E0D6', '#A39883', '#FFFFFF'), bill: C3('#F9A94A', '#BC6C1C', '#FFD6A2')
   };
-  function face2(ctx, x1, x2, y, r, al, cy, cr, my, mw, line) {   // two eyes + cheeks + smile
-    eye(ctx, x1, y, r, al); eye(ctx, x2, y, r, al);
-    cheeks(ctx, x1 - (x2 - x1) * 0.45, x2 + (x2 - x1) * 0.45, cy, cr);
-    smile(ctx, (x1 + x2) / 2, my, mw, al > 0.3 ? 0.8 * al : 0, line);
-  }
   function feetStroke(ctx, b, col, w) { ctx.lineCap = 'round'; ctx.lineJoin = 'round'; stroke(ctx, b, col, w); }
+  /** a closed scalloped "cloud" outline round an ellipse (wool, hay): n bumps bulging out by `bump` */
+  function scallop(t, cx, cy, rx, ry, n, bump, a0) {
+    a0 = a0 || 0;
+    var P0 = function (i) { var a = a0 + i * TAU / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; };
+    var s = P0(0); t.moveTo(s[0], s[1]);
+    for (var i = 0; i < n; i++) {
+      var am = a0 + (i + 0.5) * TAU / n, e = P0(i + 1);
+      t.quadraticCurveTo(cx + Math.cos(am) * (rx + bump * 2), cy + Math.sin(am) * (ry + bump * 2), e[0], e[1]);
+    }
+    t.closePath();
+  }
 
-  // --- ladybird (top view, head up: a round red shell with spots, a dark head with big eyes, six little legs)
-  A.ladybird = (function () {
-    var LEGS = [[-26, -10, -40, -16], [-30, 8, -44, 8], [-26, 26, -38, 36], [26, -10, 40, -16], [30, 8, 44, 8], [26, 26, 38, 36]];
-    var legs = LEGS.map(function (q) { return function (t) { t.moveTo(q[0], q[1]); t.lineTo(q[2], q[3]); }; });
-    var antL = function (t) { t.moveTo(-6, -38); t.quadraticCurveTo(-10, -50, -18, -53); }, antR = function (t) { t.moveTo(6, -38); t.quadraticCurveTo(10, -50, 18, -53); };
-    var knobL = function (t) { circ(t, -18, -53, 4.4); }, knobR = function (t) { circ(t, 18, -53, 4.4); };
-    var head = function (t) { ell(t, 0, -30, 21, 15, 0); };
-    var body = function (t) { circ(t, 0, 8, 35); };
-    var SP = [[-17, -6, 6.5], [18, -4, 6], [-21, 17, 6], [20, 19, 6.5], [-8, 33, 5], [9, 34, 5]];
-    return { sil: legs.map(function (b) { return sil(b, 4.6); }).concat([sil(antL, 3.4), sil(antR, 3.4), knobL, knobR, body, head]), draw: function (ctx, o) {
-      var al = o.alive || 0, tt = o.t || 0, wg = al * Math.sin(tt * 12) * 2;
-      ctx.lineCap = 'round';
-      LEGS.forEach(function (q, i) { var w = i % 2 ? wg : -wg; stroke(ctx, function (t) { t.moveTo(q[0], q[1]); t.lineTo(q[2], q[3] + w); }, AC.dark.base, 4.6); });
-      stroke(ctx, antL, AC.dark.base, 3.4); stroke(ctx, antR, AC.dark.base, 3.4);
-      cel(ctx, 'lb.kl', knobL, AC.dark, { s: 1, hl: false }); cel(ctx, 'lb.kr', knobR, AC.dark, { s: 1, hl: false });
-      cel(ctx, 'lb.b', body, AC.lady, { s: 6, hl: [-16, -14, 9, 5, -0.6], inner: function (x) {
-        SP.forEach(function (q) { dot(x, q[0], q[1], q[2], AC.dark.base); });
-        x.strokeStyle = AC.dark.base; x.lineWidth = 2.6; x.beginPath(); x.moveTo(0, -24); x.lineTo(0, 44); x.stroke();
-      } });
-      cel(ctx, 'lb.h', head, AC.dark, { s: 3, hl: [-10, -38, 5, 2, -0.3], line: AC.dark.dark });
-      dot(ctx, -8.5, -31, 6.4, '#FFFFFF'); dot(ctx, 8.5, -31, 6.4, '#FFFFFF');
-      eye(ctx, -8, -30.5, 3.9, al); eye(ctx, 8, -30.5, 3.9, al);
-      oval(ctx, -15, -23, 3.6, 2.2, 0, rgba(CHEEK, 0.9)); oval(ctx, 15, -23, 3.6, 2.2, 0, rgba(CHEEK, 0.9));
-      smile(ctx, 0, -22.5, 4, al > 0.3 ? 0.8 : 0, '#FFFFFF');
-    } };
-  })();
-  // --- butterfly (front view: two big upper wings, two round lower wings, a little body, curly antennae)
-  A.butterfly = (function () {
-    var uL = function (t) { ell(t, -25, -14, 25, 20, -0.55); }, uR = function (t) { ell(t, 25, -14, 25, 20, 0.55); };
-    var lL = function (t) { ell(t, -18, 17, 15, 17, 0.5); }, lR = function (t) { ell(t, 18, 17, 15, 17, -0.5); };
-    var body = function (t) { ell(t, 0, 6, 6.5, 26, 0); };
-    var head = function (t) { circ(t, 0, -24, 10); };
-    var aL = function (t) { t.moveTo(-3, -32); t.quadraticCurveTo(-6, -44, -15, -48); }, aR = function (t) { t.moveTo(3, -32); t.quadraticCurveTo(6, -44, 15, -48); };
-    var kL = function (t) { circ(t, -15, -48, 3.8); }, kR = function (t) { circ(t, 15, -48, 3.8); };
-    function wingDots(x, sg) { [[30, -22, 3.6], [40, -10, 2.8], [22, 24, 3]].forEach(function (q) { dot(x, sg * q[0], q[1], q[2], 'rgba(255,248,232,0.9)'); }); }
-    return { sil: [sil(aL, 3), sil(aR, 3), kL, kR, uL, uR, lL, lR, body, head], draw: function (ctx, o) {
-      var al = o.alive || 0, fl = al * Math.abs(Math.sin((o.t || 0) * 7)) * 0.32;
-      ctx.lineCap = 'round';
-      stroke(ctx, aL, AC.bfBody.base, 3); stroke(ctx, aR, AC.bfBody.base, 3);
-      cel(ctx, 'bf.kl', kL, AC.bfBody, { s: 1, hl: false }); cel(ctx, 'bf.kr', kR, AC.bfBody, { s: 1, hl: false });
-      [-1, 1].forEach(function (sg) {
-        ctx.save(); ctx.scale(1 - fl, 1);
-        cel(ctx, sg < 0 ? 'bf.ll' : 'bf.lr', sg < 0 ? lL : lR, AC.wingLow, { s: 3, hl: false, inner: function (x) { oval(x, sg * 20, 20, 7, 8, sg * -0.5, rgba(AC.wing.base, 0.7)); } });
-        cel(ctx, sg < 0 ? 'bf.ul' : 'bf.ur', sg < 0 ? uL : uR, AC.wing, { s: 4, hl: [sg * 18, -22, 6, 3, sg * -0.5], inner: function (x) {
-          x.strokeStyle = rgba(AC.wing.dark, 0.85); x.lineWidth = 5; x.beginPath(); ell(x, sg * 25, -14, 25, 20, sg * 0.55); x.stroke();
-          oval(x, sg * 22, -10, 9, 7, sg * 0.5, rgba(AC.wing.light, 0.8));
-        } });
-        wingDots(ctx, sg);
-        ctx.restore();
-      });
-      cel(ctx, 'bf.b', body, AC.bfBody, { s: 2, hl: false, inner: function (x) {
-        x.strokeStyle = rgba(AC.bfBody.light, 0.6); x.lineWidth = 1.3; x.beginPath(); for (var y = -8; y < 30; y += 7) { x.moveTo(-5, y); x.lineTo(5, y); } x.stroke();
-      } });
-      cel(ctx, 'bf.h', head, AC.bfBody, { s: 2, hl: [-4, -29, 2.6, 1.6, -0.4] });
-      eye(ctx, -3.8, -25, 2.5, al); eye(ctx, 3.8, -25, 2.5, al);
-      oval(ctx, -6.5, -20, 2, 1.3, 0, rgba(CHEEK, 0.9)); oval(ctx, 6.5, -20, 2, 1.3, 0, rgba(CHEEK, 0.9));
-    } };
-  })();
-  // --- bee (side view facing right: a round striped body, see-through wings up top, a tiny stinger, antennae)
-  A.bee = (function () {
-    var body = function (t) { ell(t, -2, 8, 33, 26, 0); };
-    var sting = function (t) { rpoly(t, [[-33, 2], [-53, 9], [-33, 16]], 2); };
-    var wB = function (t) { ell(t, -17, -26, 13, 21, -0.55); }, wF = function (t) { ell(t, 8, -29, 13, 21, 0.45); };
-    var aA = function (t) { t.moveTo(18, -12); t.quadraticCurveTo(24, -30, 34, -38); }, aB = function (t) { t.moveTo(25, -8); t.quadraticCurveTo(38, -20, 47, -24); };
-    var kA = function (t) { circ(t, 34, -38, 4.4); }, kB = function (t) { circ(t, 47, -24, 4.4); };
-    var legs = function (t) { t.moveTo(-10, 32); t.lineTo(-12, 39); t.moveTo(4, 33); t.lineTo(4, 40); };
-    return { sil: [sil(aA, 3), sil(aB, 3), kA, kB, sil(legs, 4), sting, wB, body, wF], draw: function (ctx, o) {
-      var al = o.alive || 0, buzz = al * Math.sin((o.t || 0) * 30) * 0.18;
-      ctx.lineCap = 'round';
-      stroke(ctx, legs, AC.stripe, 4);
-      stroke(ctx, aA, AC.stripe, 3); stroke(ctx, aB, AC.stripe, 3);
-      cel(ctx, 'be.ka', kA, AC.dark, { s: 1, hl: false }); cel(ctx, 'be.kb', kB, AC.dark, { s: 1, hl: false });
-      ctx.save(); rotAbout(ctx, -10, -8, -buzz); cel(ctx, 'be.wb', wB, AC.glass, { s: 2, hl: false, inner: function (x) { x.strokeStyle = rgba(AC.glass.dark, 0.45); x.lineWidth = 1.2; x.beginPath(); x.moveTo(-12, -10); x.lineTo(-21, -38); x.stroke(); } }); ctx.restore();
-      cel(ctx, 'be.st', sting, AC.dark, { s: 1, hl: false });
-      cel(ctx, 'be.b', body, AC.bee, { s: 6, hl: [-12, -6, 8, 4, -0.3], line: '#9C7614', inner: function (x) {
-        x.fillStyle = AC.stripe;
-        [[-22, 9], [-4, 10]].forEach(function (q) { x.beginPath(); x.moveTo(q[0], -24); x.quadraticCurveTo(q[0] + 6, 8, q[0], 40); x.lineTo(q[0] + q[1], 40); x.quadraticCurveTo(q[0] + q[1] + 6, 8, q[0] + q[1], -24); x.closePath(); x.fill(); });
-      } });
-      ctx.save(); rotAbout(ctx, 0, -6, buzz); ctx.globalAlpha *= 0.88;
-      cel(ctx, 'be.wf', wF, AC.glass, { s: 2, hl: [4, -36, 3, 6, 0.45], inner: function (x) { x.strokeStyle = rgba(AC.glass.dark, 0.45); x.lineWidth = 1.2; x.beginPath(); x.moveTo(3, -12); x.lineTo(12, -44); x.stroke(); } });
+  // --- cow (front view: a round white head with dark patches, short horns, ears out sideways, a pink nose, hooves below)
+  A.cow = (function () {
+    var body = function (t) { ell(t, 0, 29, 27, 19, 0); };
+    var head = function (t) { ell(t, 0, -10, 26, 25, 0); };
+    var earL = function (t) { ell(t, -31, -18, 12, 6, 0.35); }, earR = function (t) { ell(t, 31, -18, 12, 6, -0.35); };
+    var hornL = function (t) { rpoly(t, [[-18, -28], [-22, -44], [-9, -33]], [2, 3.5, 2]); };
+    var hornR = function (t) { rpoly(t, [[18, -28], [22, -44], [9, -33]], [2, 3.5, 2]); };
+    var nose = function (t) { ell(t, 0, 5, 21, 13, 0); };
+    var hoofL = function (t) { ell(t, -11, 46, 8, 4.5, 0); }, hoofR = function (t) { ell(t, 11, 46, 8, 4.5, 0); };
+    var bell = function (t) { rpoly(t, [[-5, 18], [5, 18], [7, 27], [-7, 27]], 2.5); };
+    return { sil: [body, hoofL, hoofR, hornL, hornR, earL, earR, head, nose], draw: function (ctx, o) {
+      var c = AC.cow, al = o.alive || 0, tt = o.t || 0, flick = al * Math.sin(tt * 8) * 0.25;
+      cel(ctx, 'co.hl', hoofL, AC.hoof, { s: 1.5, hl: false }); cel(ctx, 'co.hr', hoofR, AC.hoof, { s: 1.5, hl: false });
+      cel(ctx, 'co.b', body, c, { s: 5, hl: false, inner: function (x) { oval(x, -14, 26, 10, 8, 0.4, AC.cowPatch); oval(x, 18, 34, 8, 7, 0, AC.cowPatch); } });
+      cel(ctx, 'co.bell', bell, N.brass, { s: 1.5, hl: false }); dot(ctx, 0, 27, 2, N.brass.dark);
+      cel(ctx, 'co.hnl', hornL, AC.horn, { s: 1.5, hl: false }); cel(ctx, 'co.hnr', hornR, AC.horn, { s: 1.5, hl: false });
+      ctx.save(); rotAbout(ctx, -22, -16, -flick);
+      cel(ctx, 'co.el', earL, c, { s: 2, hl: false, inner: function (x) { oval(x, -31, -18, 7, 3, 0.35, '#F6C6C0'); } });
+      ctx.restore(); ctx.save(); rotAbout(ctx, 22, -16, flick);
+      cel(ctx, 'co.er', earR, c, { s: 2, hl: false, inner: function (x) { oval(x, 31, -18, 7, 3, -0.35, '#F6C6C0'); } });
       ctx.restore();
-      eye(ctx, 18, 2, 4.8, al);
-      oval(ctx, 20, 13, 4, 2.4, 0, rgba(CHEEK, 0.9));
-      smile(ctx, 26, 11, 4, al > 0.3 ? 0.8 : 0, '#7A5A1C');
+      cel(ctx, 'co.h', head, c, { s: 4, hl: false, inner: function (x) {
+        x.fillStyle = AC.cowPatch; x.beginPath(); x.moveTo(8, -36); x.quadraticCurveTo(26, -34, 26, -16); x.quadraticCurveTo(16, -12, 10, -20); x.quadraticCurveTo(2, -28, 8, -36); x.fill();
+        oval(x, -16, -24, 5, 4, 0, AC.cowPatch);
+      } });
+      stroke(ctx, function (t) { t.moveTo(-4, -34); t.quadraticCurveTo(-2, -42, 3, -38); t.moveTo(1, -34); t.quadraticCurveTo(4, -41, 7, -36); }, '#6E6476', 2.2);
+      cel(ctx, 'co.n', nose, AC.cowNose, { s: 2.5, hl: [-10, 0, 4, 2.4, -0.3] });
+      oval(ctx, -7, 4, 2.6, 3.6, 0.2, AC.cowNose.dark); oval(ctx, 7, 4, 2.6, 3.6, -0.2, AC.cowNose.dark);
+      smile(ctx, 0, 11, 6, al, AC.cowNose.dark);
+      eye(ctx, -11, -15, 4.6, al); eye(ctx, 11, -15, 4.6, al);
+      oval(ctx, -19, -6, 4, 2.4, 0, rgba(CHEEK, 0.7)); oval(ctx, 19, -6, 4, 2.4, 0, rgba(CHEEK, 0.7));
     } };
   })();
-  // --- bird (a robin, side view facing right: a round brown body, an orange breast, a perky tail, thin legs)
-  A.bird = (function () {
-    var tail = function (t) { rpoly(t, [[-22, 8], [-58, -20], [-50, -31], [-14, -6]], [4, 4, 4, 4]); };
-    var body = function (t) { ell(t, 0, 2, 32, 30, 0); };
-    var beak = function (t) { rpoly(t, [[27, -15], [48, -9], [27, -3]], 1.6); };
-    var legs = function (t) { t.moveTo(-6, 30); t.lineTo(-9, 48); t.lineTo(0, 49); t.moveTo(8, 30); t.lineTo(8, 48); t.lineTo(17, 49); };
-    var wing = function (t) { ell(t, -11, 6, 19, 13, -0.3); };
-    return { sil: [sil(legs, 3.6), tail, body, beak], draw: function (ctx, o) {
-      var al = o.alive || 0, tt = o.t || 0, hop = al * Math.max(0, Math.sin(tt * 7)) * 4, flick = al * Math.sin(tt * 9) * 0.2;
-      feetStroke(ctx, legs, AC.beakD.base, 3.6);
-      ctx.save(); ctx.translate(0, -hop);
-      ctx.save(); rotAbout(ctx, -18, -2, flick); cel(ctx, 'bd.t', tail, AC.robin, { s: 2.5, hl: false, inner: function (x) {
-        x.strokeStyle = rgba(AC.robin.dark, 0.5); x.lineWidth = 1.3; x.beginPath(); x.moveTo(-22, 0); x.lineTo(-52, -24); x.stroke();
-      } }); ctx.restore();
-      cel(ctx, 'bd.b', body, AC.robin, { s: 6, hl: [-8, -18, 8, 4, -0.4], inner: function (x) {
-        x.fillStyle = AC.breast.base; x.beginPath(); ell(x, 15, 6, 20, 21, -0.2); x.fill();
-        x.fillStyle = rgba(AC.breast.light, 0.6); x.beginPath(); ell(x, 14, 0, 9, 7, -0.2); x.fill();
-        x.fillStyle = AC.cream; x.beginPath(); ell(x, 4, 27, 20, 10, 0); x.fill();
+  // --- pig (side view facing right, standing: a round pink body, four stubby legs, a curly tail, a big snout disc)
+  A.pig = (function () {
+    var tail = function (t) { t.moveTo(-38, 2); t.bezierCurveTo(-48, -2, -50, 10, -44, 10); t.bezierCurveTo(-39, 10, -40, 2, -47, 0); };
+    var legs = [[-30, 22], [-17, 24], [8, 24], [21, 22]].map(function (q) { return function (t) { rrect(t, q[0], q[1], 11, 18 - (q[1] - 22), 4.5); }; });
+    var body = function (t) { ell(t, -6, 8, 36, 23, 0); };
+    var head = function (t) { circ(t, 22, -10, 23); };
+    var earB = function (t) { rpoly(t, [[4, -24], [5, -44], [17, -31]], [3, 4, 3]); };
+    var earF = function (t) { rpoly(t, [[14, -29], [22, -48], [31, -31]], [3, 4, 3]); };
+    var snout = function (t) { ell(t, 43, -5, 8, 10.5, 0); };
+    return { sil: [{ b: tail, w: 3.4 }].concat(legs, [body, earB, head, earF, snout]), draw: function (ctx, o) {
+      var c = AC.pig, al = o.alive || 0, tt = o.t || 0, wig = al * Math.sin(tt * 12) * 0.35;
+      ctx.lineCap = 'round';
+      ctx.save(); rotAbout(ctx, -38, 2, wig); stroke(ctx, tail, c.dark, 3.4); ctx.restore();
+      legs.forEach(function (l, i) { cel(ctx, 'pi.l' + i, l, i === 0 || i === 2 ? C3(mix(c.base, c.dark, 0.25), c.dark, c.light) : c, { s: 2, hl: false }); });
+      [[-30, 22], [-17, 24], [8, 24], [21, 22]].forEach(function (q) { ctx.fillStyle = rgba(c.dark, 0.55); ctx.fillRect(q[0] + 1.5, 37, 8, 2.6); });
+      cel(ctx, 'pi.eb', earB, C3(mix(c.base, c.dark, 0.3), c.dark, c.light), { s: 1.5, hl: false });
+      cel(ctx, 'pi.b', body, c, { s: 6, hl: [-22, -4, 9, 4.5, -0.25], inner: function (x) { oval(x, -4, 22, 24, 7, 0, rgba(c.light, 0.55)); } });
+      cel(ctx, 'pi.h', head, c, { s: 5, hl: [12, -24, 6, 3.6, -0.6] });
+      cel(ctx, 'pi.ef', earF, c, { s: 2, hl: false, inner: function (x) { x.fillStyle = AC.snout.base; x.beginPath(); rpoly(x, [[18, -32], [22, -43], [27, -32]], 2.5); x.fill(); } });
+      cel(ctx, 'pi.s', snout, AC.snout, { s: 2, hl: [41, -10, 2.5, 3, 0] });
+      oval(ctx, 41.5, -8, 1.8, 3, 0, AC.snout.dark); oval(ctx, 46, -3, 1.8, 3, 0, AC.snout.dark);
+      eye(ctx, 27, -16, 4.4, al);
+      oval(ctx, 26, -3, 5, 3, 0, rgba(CHEEK, 0.8));
+      ctx.strokeStyle = AC.snout.dark; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(30, 4); ctx.quadraticCurveTo(34, 8 + al * 3, 38, 5); ctx.stroke();
+    } };
+  })();
+  // --- sheep (side view facing right: a big fluffy scalloped wool cloud, a dark face with a wool cap, thin dark legs)
+  A.sheep = (function () {
+    var LEGS = [[-28, 18], [-15, 20], [6, 20], [18, 18]];
+    var legs = LEGS.map(function (q) { return function (t) { rrect(t, q[0], q[1], 8.5, 26 - (q[1] - 18), 4); }; });
+    var wool = function (t) { scallop(t, -6, 2, 34, 22, 13, 3.6, 0.2); };
+    var tail = function (t) { circ(t, -42, -6, 7.5); };
+    var earB = function (t) { ell(t, 16, -22, 10, 4.6, -0.5); };
+    var head = function (t) { ell(t, 33, -12, 13, 17, -0.55); };
+    var earF = function (t) { ell(t, 46, -26, 9.5, 4.4, 0.45); };
+    var cap = function (t) { scallop(t, 26, -26, 10, 7, 7, 1.8, 0.3); };
+    return { sil: legs.concat([tail, wool, earB, head, earF, cap]), draw: function (ctx, o) {
+      var c = AC.wool, f = AC.sheepFace, al = o.alive || 0, tt = o.t || 0, nod = al * Math.sin(tt * 5) * 0.08;
+      legs.forEach(function (l, i) { cel(ctx, 'sh.l' + i, l, i % 2 ? f : C3(mix(f.base, f.dark, 0.3), f.dark, f.light), { s: 1.5, hl: false }); });
+      cel(ctx, 'sh.t', tail, c, { s: 2, hl: false });
+      cel(ctx, 'sh.w', wool, c, { s: 6, hl: [-18, -10, 10, 5, -0.3], inner: function (x) {
+        x.strokeStyle = rgba(c.dark, 0.35); x.lineWidth = 1.5; x.lineCap = 'round';
+        [[-24, -2], [-8, 8], [6, -6], [-14, 14], [10, 12], [-28, 10], [-2, -12]].forEach(function (q) { x.beginPath(); x.arc(q[0], q[1], 4.5, 0.4, Math.PI * 1.5); x.stroke(); });
       } });
-      cel(ctx, 'bd.w', wing, C3(mix(AC.robin.base, AC.robin.dark, 0.18), AC.robin.dark, AC.robin.light), { s: 2.5, hl: false, lw: 2.2, inner: function (x) {
-        x.strokeStyle = rgba(AC.robin.dark, 0.55); x.lineWidth = 1.3; x.beginPath(); x.moveTo(-22, 10); x.quadraticCurveTo(-12, 16, -2, 12); x.moveTo(-24, 4); x.quadraticCurveTo(-14, 10, -4, 6); x.stroke();
+      ctx.save(); rotAbout(ctx, 22, -8, nod);
+      cel(ctx, 'sh.eb', earB, C3(mix(f.base, f.dark, 0.3), f.dark, f.light), { s: 1.5, hl: false });
+      cel(ctx, 'sh.h', head, f, { s: 3, hl: [28, -20, 3.6, 2, -0.5], inner: function (x) { oval(x, 40, -2, 7, 5.5, -0.5, rgba(f.light, 0.8)); } });
+      cel(ctx, 'sh.ef', earF, f, { s: 1.5, hl: false, inner: function (x) { oval(x, 47, -26, 5, 2, 0.45, '#D9A9A4'); } });
+      cel(ctx, 'sh.c', cap, c, { s: 2, hl: false });
+      dot(ctx, 35, -14, 5.6, '#FFFFFF'); eye(ctx, 36, -13.5, 3.6, al);
+      oval(ctx, 38, -4, 3.2, 2, 0, rgba(CHEEK, 0.8));
+      ctx.strokeStyle = '#F0E4DE'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(41, 1); ctx.quadraticCurveTo(43.5, 3.5 + al * 2, 46, 1); ctx.stroke();
+      dot(ctx, 44.5, -4, 1.4, f.dark);
+      ctx.restore();
+    } };
+  })();
+  // --- hen (side view facing right: a plump russet body, a tail fan up at the back, a red comb + wattle, a golden beak, legs)
+  A.hen = (function () {
+    var legs = function (t) { t.moveTo(-6, 30); t.lineTo(-7, 44); t.moveTo(-14, 45); t.lineTo(-7, 44); t.lineTo(0, 45); t.moveTo(8, 30); t.lineTo(8, 44); t.moveTo(1, 45); t.lineTo(8, 44); t.lineTo(15, 45); };
+    var tail = function (t) { ell(t, -38, -6, 7, 16, -1.0); ell(t, -33, -20, 8, 19, -0.55); ell(t, -22, -25, 7.5, 18, -0.15); };
+    var body = function (t) { t.moveTo(-34, 2); t.bezierCurveTo(-36, 28, -8, 38, 10, 34); t.bezierCurveTo(30, 30, 36, 12, 28, -6); t.bezierCurveTo(20, -14, 8, -8, -2, -4); t.bezierCurveTo(-14, 0, -26, -6, -34, 2); t.closePath(); };
+    var neck = function (t) { rpoly(t, [[10, -4], [14, -28], [34, -28], [32, 4]], [6, 8, 8, 6]); };
+    var head = function (t) { circ(t, 24, -26, 14.5); };
+    var comb = function (t) { circ(t, 16, -40, 5.4); circ(t, 23, -43, 6.4); circ(t, 31, -40, 5.4); rrect(t, 14, -42, 20, 6, 3); };
+    var wattle = function (t) { ell(t, 35, -14, 4, 6, 0.1); };
+    var beak = function (t) { rpoly(t, [[36, -30], [48, -24], [36, -19]], [2, 2.6, 2]); };
+    var wing = function (t) { t.moveTo(-18, 8); t.bezierCurveTo(-8, -2, 14, 2, 18, 12); t.bezierCurveTo(10, 24, -10, 24, -18, 8); t.closePath(); };
+    return { sil: [sil(legs, 4), tail, body, neck, head, comb, wattle, beak], draw: function (ctx, o) {
+      var c = AC.hen, al = o.alive || 0, tt = o.t || 0, peck = al * Math.max(0, Math.sin(tt * 6)) * 0.22, wf = al * Math.abs(Math.sin(tt * 9)) * 0.25;
+      feetStroke(ctx, legs, AC.beak.dark, 4); feetStroke(ctx, legs, AC.beak.base, 1.8);
+      ctx.save(); rotAbout(ctx, -24, 0, wf * 0.4);
+      cel(ctx, 'hn.t', tail, AC.henTail, { s: 3, hl: false, inner: function (x) {
+        x.strokeStyle = rgba(AC.henTail.light, 0.75); x.lineWidth = 1.5; x.beginPath(); x.moveTo(-30, -6); x.lineTo(-42, -12); x.moveTo(-28, -10); x.lineTo(-38, -32); x.moveTo(-22, -12); x.lineTo(-23, -36); x.stroke();
       } });
-      cel(ctx, 'bd.k', beak, AC.beakD, { s: 1.2, hl: false });
-      eye(ctx, 16, -11, 4.6, al);
-      oval(ctx, 21, -1, 3.4, 2.2, 0, rgba(CHEEK, 0.85));
+      ctx.restore();
+      cel(ctx, 'hn.b', body, c, { s: 6, hl: [-18, 4, 8, 4, -0.3], inner: function (x) { oval(x, 8, 24, 16, 8, -0.2, rgba(c.light, 0.6)); } });
+      ctx.save(); rotAbout(ctx, -16, 8, -wf);
+      cel(ctx, 'hn.w', wing, C3(mix(c.base, c.dark, 0.25), c.dark, c.light), { s: 2.5, hl: false, lw: 2.4, inner: function (x) {
+        x.strokeStyle = rgba(c.dark, 0.5); x.lineWidth = 1.3; x.beginPath(); x.moveTo(-10, 10); x.quadraticCurveTo(0, 15, 10, 12); x.moveTo(-8, 15); x.quadraticCurveTo(0, 19, 8, 17); x.stroke();
+      } });
+      ctx.restore();
+      ctx.save(); rotAbout(ctx, 20, 0, peck);
+      cel(ctx, 'hn.n', neck, c, { s: 3, hl: false, line: false });
+      cel(ctx, 'hn.c', comb, AC.comb, { s: 1.5, hl: false });
+      cel(ctx, 'hn.h', head, c, { s: 3, hl: [18, -34, 4.4, 2.4, -0.5] });
+      ctx.strokeStyle = lineOf(c); ctx.lineWidth = LW; ctx.beginPath(); ctx.moveTo(10.2, -12); ctx.lineTo(11.6, -2); ctx.moveTo(33.6, -14); ctx.lineTo(32, 2); ctx.stroke();
+      cel(ctx, 'hn.wt', wattle, AC.comb, { s: 1, hl: false });
+      cel(ctx, 'hn.k', beak, AC.beak, { s: 1, hl: false });
+      eye(ctx, 27, -29, 4.2, al);
+      oval(ctx, 28, -19, 3.2, 2, 0, rgba(CHEEK, 0.85));
+      ctx.restore();
+    } };
+  })();
+  // --- horse (side view facing right: a chestnut body on four long legs, an arched neck with a dark mane, a long head, a tail)
+  A.horse = (function () {
+    var LEGS = [[-32, 12], [-22, 14], [10, 14], [20, 12]];
+    var legs = LEGS.map(function (q) { return function (t) { rrect(t, q[0], q[1], 9, 44 - q[1], 4); }; });
+    var tail = function (t) { t.moveTo(-36, -6); t.bezierCurveTo(-52, -2, -54, 20, -46, 34); t.bezierCurveTo(-42, 22, -36, 10, -32, 2); t.closePath(); };
+    var body = function (t) { ell(t, -6, 4, 32, 16, 0); };
+    var neck = function (t) { rpoly(t, [[4, -4], [18, -42], [34, -40], [26, 8]], [6, 10, 8, 6]); };
+    var head = function (t) { rpoly(t, [[13, -52], [31, -60], [57, -31], [55, -17], [38, -14]], [8, 8, 9, 7, 8]); };
+    var ear = function (t) { rpoly(t, [[17, -54], [18, -70], [27, -57]], [2, 2, 2]); };
+    var mane = function (t) { t.moveTo(14, -60); t.quadraticCurveTo(24, -62, 24, -52); t.quadraticCurveTo(18, -46, 20, -40); t.quadraticCurveTo(12, -34, 14, -26); t.quadraticCurveTo(6, -20, 8, -10); t.quadraticCurveTo(2, -4, -2, -2); t.quadraticCurveTo(-4, -20, 2, -34); t.quadraticCurveTo(4, -50, 14, -60); t.closePath(); };
+    return { sil: legs.concat([tail, body, neck, head, ear, mane]), draw: function (ctx, o) {
+      var c = AC.horse, m = AC.mane, al = o.alive || 0, tt = o.t || 0, nod = al * Math.sin(tt * 4.5) * 0.08, sw = al * Math.sin(tt * 6) * 0.15;
+      legs.forEach(function (l, i) {
+        cel(ctx, 'ho.l' + i, l, i % 2 ? c : C3(mix(c.base, c.dark, 0.3), c.dark, c.light), { s: 1.6, hl: false });
+        var q = LEGS[i]; ctx.fillStyle = m.base; ctx.beginPath(); rrect(ctx, q[0] - 0.5, 38, 10, 6.5, 3); ctx.fill();
+      });
+      ctx.save(); rotAbout(ctx, -34, -4, sw); cel(ctx, 'ho.t', tail, m, { s: 2.5, hl: false }); ctx.restore();
+      cel(ctx, 'ho.b', body, c, { s: 6, hl: [-20, -6, 9, 3.6, -0.15] });
+      ctx.save(); rotAbout(ctx, 14, -6, nod);
+      cel(ctx, 'ho.n', neck, c, { s: 4, hl: false });
+      cel(ctx, 'ho.m', mane, m, { s: 2, hl: false, inner: function (x) { x.strokeStyle = rgba(m.light, 0.6); x.lineWidth = 1.2; x.beginPath(); x.moveTo(12, -54); x.quadraticCurveTo(6, -34, 2, -8); x.stroke(); } });
+      cel(ctx, 'ho.e', ear, c, { s: 1.5, hl: false, inner: function (x) { oval(x, 23, -55, 1.8, 4, 0, '#E9B8A6'); } });
+      cel(ctx, 'ho.h', head, c, { s: 4, hl: [26, -48, 4, 2, 0.5], inner: function (x) {
+        x.fillStyle = AC.muzzle; x.beginPath(); ell(x, 49, -22, 9.5, 8, 0.6); x.fill();
+        x.fillStyle = 'rgba(255,250,240,0.85)'; x.beginPath(); x.moveTo(29, -55); x.quadraticCurveTo(41, -45, 45, -32); x.lineTo(41, -31); x.quadraticCurveTo(36, -44, 26, -52); x.closePath(); x.fill();
+      } });
+      eye(ctx, 29, -43, 4.8, al);
+      oval(ctx, 35, -31, 3.6, 2.2, 0.5, rgba(CHEEK, 0.85));
+      dot(ctx, 52, -23, 1.8, c.dark);
+      ctx.strokeStyle = c.dark; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(43, -17); ctx.quadraticCurveTo(46.5, -14 + al * 2, 50, -16.5); ctx.stroke();
+      ctx.restore();
+    } };
+  })();
+  // --- goat (side view facing LEFT: a white body with a tan patch, horns curving back, a little beard, a perky tail)
+  A.goat = (function () {
+    var LEGS = [[-20, 12], [-10, 14], [14, 14], [24, 12]];
+    var legs = LEGS.map(function (q) { return function (t) { rrect(t, q[0], q[1], 8, 44 - q[1], 3.6); }; });
+    var tail = function (t) { rpoly(t, [[30, -2], [40, -16], [44, -12], [36, 2]], [2, 3, 3, 2]); };
+    var body = function (t) { ell(t, 8, 4, 29, 16, 0); };
+    var neck = function (t) { rpoly(t, [[-14, 2], [-22, -24], [-8, -28], [4, -2]], [5, 7, 7, 5]); };
+    var head = function (t) { rpoly(t, [[-28, -40], [-12, -36], [-14, -24], [-36, -12], [-44, -18], [-40, -26]], [7, 7, 6, 6, 6, 6]); };
+    var hornA = function (t) { t.moveTo(-20, -38); t.quadraticCurveTo(-14, -56, 0, -54); };
+    var hornB = function (t) { t.moveTo(-26, -40); t.quadraticCurveTo(-22, -58, -8, -58); };
+    var ear = function (t) { ell(t, -10, -34, 11, 4.6, 0.35); };
+    var beard = function (t) { rpoly(t, [[-38, -16], [-31, -14], [-36, 0]], [2, 2, 2]); };
+    return { sil: legs.concat([sil(hornA, 5.6), sil(hornB, 5.6), tail, body, neck, beard, head, ear]), draw: function (ctx, o) {
+      var c = AC.goat, al = o.alive || 0, tt = o.t || 0, nod = al * Math.sin(tt * 6) * 0.1, wag = al * Math.sin(tt * 14) * 0.3;
+      legs.forEach(function (l, i) {
+        cel(ctx, 'go.l' + i, l, i % 2 ? c : C3(mix(c.base, c.dark, 0.18), c.dark, c.light), { s: 1.5, hl: false });
+        var q = LEGS[i]; ctx.fillStyle = AC.sheepFace.base; ctx.beginPath(); rrect(ctx, q[0] - 0.4, 39, 8.8, 5.4, 2.6); ctx.fill();
+      });
+      ctx.save(); rotAbout(ctx, 32, -2, wag); cel(ctx, 'go.t', tail, c, { s: 1.5, hl: false }); ctx.restore();
+      ctx.save(); rotAbout(ctx, -6, -4, nod); cel(ctx, 'go.n', neck, c, { s: 3, hl: false }); ctx.restore();
+      cel(ctx, 'go.b', body, c, { s: 6, hl: [-6, -6, 8, 3.4, -0.15], inner: function (x) { oval(x, 18, 2, 11, 9, 0.3, AC.goatPatch); } });
+      ctx.save(); rotAbout(ctx, -6, -4, nod);
+      ctx.lineCap = 'round';
+      stroke(ctx, hornB, AC.goatHorn.dark, 5.6); stroke(ctx, hornB, mix(AC.goatHorn.base, AC.goatHorn.dark, 0.2), 2.2);
+      stroke(ctx, hornA, AC.goatHorn.dark, 5.6); stroke(ctx, hornA, AC.goatHorn.base, 2.2);
+      cel(ctx, 'go.bd', beard, C3('#E2D8C8', '#A69C8A', '#FFFFFF'), { s: 1, hl: false });
+      cel(ctx, 'go.h', head, c, { s: 3, hl: [-24, -36, 4, 2, -0.4], inner: function (x) { oval(x, -38, -16, 6, 5, -0.4, AC.goatNose); } });
+      cel(ctx, 'go.e', ear, C3(mix(c.base, AC.goatPatch, 0.5), c.dark, c.light), { s: 1.5, hl: false, inner: function (x) { oval(x, -8, -34, 6, 2, 0.35, '#E8C2B8'); } });
+      eye(ctx, -26, -30, 3.9, al);
+      oval(ctx, -28, -21, 3, 1.8, 0, rgba(CHEEK, 0.85));
+      dot(ctx, -41, -19, 1.4, AC.hoof.base);
+      ctx.strokeStyle = AC.hoof.base; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-40, -13); ctx.quadraticCurveTo(-37, -11 + al * 2, -33, -13); ctx.stroke();
       ctx.restore();
     } };
   })();
@@ -809,43 +935,6 @@
       ctx.strokeStyle = '#8A6A5E'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, 4.5); ctx.moveTo(-4, 6); ctx.quadraticCurveTo(-2, 8, 0, 4.5); ctx.quadraticCurveTo(2, 8, 4, 6); ctx.stroke();
       ctx.strokeStyle = rgba(c.dark, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-8, 3); ctx.lineTo(-20, 1); ctx.moveTo(-8, 5); ctx.lineTo(-19, 6.5); ctx.moveTo(8, 3); ctx.lineTo(20, 1); ctx.moveTo(8, 5); ctx.lineTo(19, 6.5); ctx.stroke();
-    } };
-  })();
-  // --- hedgehog (side view facing right: a spiky dome, a pointy cream face with a button nose, tiny feet)
-  A.hedgehog = (function () {
-    var CX = -6, CY = 14, N_SP = 8;
-    var spikes = function (t) {
-      t.moveTo(-46, 18);
-      for (var i = 0; i <= N_SP * 2; i++) {
-        var a = Math.PI + i / (N_SP * 2) * Math.PI * 0.86, r = i % 2 ? 54 : 34;
-        t.lineTo(CX + Math.cos(a) * r, CY + Math.sin(a) * r * 0.95);
-      }
-      t.lineTo(22, 20); t.closePath();
-    };
-    var face = function (t) { rpoly(t, [[6, -18], [30, -4], [47, 7], [44, 15], [12, 26], [-2, 10]], [10, 10, 6, 5, 9, 6]); };
-    var belly = function (t) { ell(t, -4, 20, 36, 11, 0); };
-    var fA = function (t) { ell(t, -24, 30, 7.5, 5, 0); }, fB = function (t) { ell(t, 12, 30, 7.5, 5, 0); };
-    var nose = function (t) { circ(t, 47, 9, 4.6); };
-    return { sil: [fA, fB, belly, spikes, face, nose], draw: function (ctx, o) {
-      var al = o.alive || 0, sn = al * Math.sin((o.t || 0) * 10) * 1.2;
-      cel(ctx, 'hh.fa', fA, AC.hface, { s: 1.2, hl: false }); cel(ctx, 'hh.fb', fB, AC.hface, { s: 1.2, hl: false });
-      cel(ctx, 'hh.be', belly, AC.hface, { s: 2, hl: false });
-      cel(ctx, 'hh.s', spikes, AC.spike, { s: 5, hl: false, line: AC.spike.dark, inner: function (x) {
-        x.strokeStyle = rgba(AC.spike.light, 0.8); x.lineWidth = 1.8; x.beginPath();
-        for (var i = 0; i < 14; i++) {
-          var a = Math.PI * 1.08 + i / 13 * Math.PI * 0.72, r0 = 14 + (i % 3) * 5;
-          x.moveTo(CX + Math.cos(a) * r0, CY + Math.sin(a) * r0); x.lineTo(CX + Math.cos(a + 0.12) * (r0 + 14), CY + Math.sin(a + 0.12) * (r0 + 14));
-        }
-        x.stroke();
-      } });
-      ctx.save(); ctx.translate(sn * 0.4, 0);
-      cel(ctx, 'hh.f', face, AC.hface, { s: 3, hl: [16, -6, 5, 2.4, 0.5] });
-      cel(ctx, 'hh.n', nose, AC.dark, { s: 1, hl: [46, 7.5, 1.4, 1, 0] });
-      part(ctx, 'hh.ear', function (t) { circ(t, 12, -12, 5.4); }, AC.hface.dark, AC.spike.dark, 1.8);
-      eye(ctx, 26, -1, 4.2, al);
-      oval(ctx, 28, 9, 3.6, 2.2, 0, rgba(CHEEK, 0.9));
-      ctx.strokeStyle = '#6E4F3A'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(34, 14); ctx.quadraticCurveTo(38, 17 + al * 2, 42, 14); ctx.stroke();
-      ctx.restore();
     } };
   })();
   // --- duck (side view facing right: a white boat-shaped body, a perky tail, an orange bill and webbed feet)
@@ -878,40 +967,6 @@
       eye(ctx, 20, -29, 4.4, al);
       oval(ctx, 22, -18, 3.4, 2, 0, rgba(CHEEK, 0.9));
       ctx.restore();
-    } };
-  })();
-  // --- squirrel (sitting, side view facing right: a huge bushy curled tail behind, holding an acorn)
-  A.squirrel = (function () {
-    var tail = function (t) {
-      t.moveTo(-2, 42); t.bezierCurveTo(-54, 48, -64, -12, -42, -38); t.bezierCurveTo(-30, -56, -2, -56, -4, -36);
-      t.bezierCurveTo(-6, -24, -22, -30, -24, -14); t.bezierCurveTo(-26, 2, -14, 20, -2, 24); t.closePath();
-    };
-    var body = function (t) { ell(t, 10, 20, 20, 25, 0.15); };
-    var head = function (t) { circ(t, 20, -14, 17); };
-    var snout = function (t) { ell(t, 33, -9, 9, 7.5, 0.1); };
-    var ear = function (t) { rpoly(t, [[10, -26], [12, -42], [20, -28]], 3); };
-    var foot = function (t) { ell(t, 16, 44, 11, 5, 0); };
-    var nut = function (t) { ell(t, 32, 14, 7.5, 8.5, 0); }, cap = function (t) { ell(t, 32, 7, 8.5, 5, 0); };
-    return { sil: [tail, ear, body, foot, head, snout, nut, cap], draw: function (ctx, o) {
-      var al = o.alive || 0, tt = o.t || 0, sw = al * Math.sin(tt * 4) * 0.1, c = AC.squirrel;
-      ctx.save(); rotAbout(ctx, -4, 38, sw);
-      cel(ctx, 'sq.t', tail, c, { s: 6, hl: false, inner: function (x) {
-        x.fillStyle = rgba(c.light, 0.75); x.beginPath(); x.moveTo(-8, 34); x.bezierCurveTo(-44, 36, -50, -8, -36, -30); x.bezierCurveTo(-28, -42, -14, -44, -12, -38);
-        x.bezierCurveTo(-22, -36, -34, -24, -32, -8); x.bezierCurveTo(-30, 10, -18, 26, -8, 34); x.fill();
-        x.strokeStyle = rgba(c.dark, 0.4); x.lineWidth = 1.4; x.beginPath(); x.moveTo(-40, 10); x.lineTo(-48, 6); x.moveTo(-44, -14); x.lineTo(-52, -16); x.moveTo(-30, -44); x.lineTo(-34, -50); x.stroke();
-      } });
-      ctx.restore();
-      cel(ctx, 'sq.e', ear, c, { s: 1.5, hl: false, inner: function (x) { oval(x, 14, -30, 2.4, 5, 0.1, AC.pinkIn); } });
-      cel(ctx, 'sq.b', body, c, { s: 5, hl: false, inner: function (x) { oval(x, 16, 24, 11, 17, 0.15, AC.sqBelly); } });
-      cel(ctx, 'sq.f', foot, c, { s: 1.5, hl: false });
-      cel(ctx, 'sq.h', head, c, { s: 4, hl: [12, -24, 5, 2.6, -0.5] });
-      cel(ctx, 'sq.s', snout, C3(AC.sqBelly, c.dark, '#FFFFFF'), { s: 1.5, hl: false });
-      cel(ctx, 'sq.n', nut, AC.acorn, { s: 2, hl: [29, 11, 2, 3, 0] });
-      cel(ctx, 'sq.c', cap, AC.cap, { s: 1.5, hl: false, inner: function (x) { x.strokeStyle = rgba(AC.cap.dark, 0.6); x.lineWidth = 1; x.beginPath(); x.moveTo(26, 7); x.lineTo(38, 7); x.moveTo(28, 4); x.lineTo(36, 4); x.stroke(); } });
-      part(ctx, 'sq.pw', function (t) { ell(t, 25, 12, 5, 4, -0.4); }, c.base, c.dark, 2);
-      dot(ctx, 41, -11, 2.8, '#4A3A40');
-      eye(ctx, 24, -17, 4.3, al);
-      oval(ctx, 27, -6, 3.2, 2, 0, rgba(CHEEK, 0.9));
     } };
   })();
   // --- unknown animal → a friendly round bear-ish face so nothing ever breaks
@@ -1270,7 +1325,7 @@
     ctx.restore();
   }
 
-  // ================================================================= BOARD — calm watercolour garden paintings on cream paper
+  // ================================================================= BOARD — calm watercolour farm pictures on cream paper
   // Light pastel washes with soft, slightly darker pigment edges + a faint pencil line here and there, all on warm paper, so
   // the answer colours of the pieces pop. The cached front = paper + sky (mood) + scenery + mood touches; the live layer
   // (per frame) = drifting clouds, rain streaks + rings, leaves, sparkles, bunting.
@@ -1287,7 +1342,7 @@
     { name: 'rain', rain: 1, sky: ['#C6CBD8', '#E3E3E6'] }, { name: 'rainbow', rainbow: 1, sun: 0.85, sky: ['#CFE8F4', '#FBEEE0'] }
   ];
   function moodIdx(i) { i = Math.round(num(i, 0)); return ((i % 4) + 4) % 4; }
-  function sceneName(s) { s = SCENE_ALIAS[s] || s; return SCENE[s] ? s : 'beds'; }
+  function sceneName(s) { s = SCENE_ALIAS[s] || s; return SCENE[s] ? s : 'yard'; }
   function rnd(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function hashS(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function pen(g, lw, a) { g.strokeStyle = rgba(PEN, a == null ? 0.55 : a); g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; }
@@ -1406,7 +1461,7 @@
       [[0.18, 0.2], [0.7, 0.28]].forEach(function (q) { var x = q[0] * w, y = q[1] * h, s = Math.min(w, h) * 0.07; g.beginPath(); g.moveTo(x - s, y); g.bezierCurveTo(x - s * 0.3, y - s * 0.15, x + s * 0.3, y + s * 0.1, x + s * 0.7, y - s * 0.05); g.bezierCurveTo(x + s, y - s * 0.15, x + s * 0.9, y - s * 0.5, x + s * 0.65, y - s * 0.42); g.stroke(); });
     }
   }
-  // --- garden painting helpers (sizes in px of the picture)
+  // --- painting helpers (sizes in px of the picture)
   function treeWash(g, R, x, by, H, lean, kind) {
     var tw = Math.max(5, H * 0.08), tx = x + H * 0.08 * (lean || 0);
     wash(g, function (t) { t.moveTo(x - tw * 0.7, by); t.quadraticCurveTo(x - tw * 0.4, by - H * 0.3, tx - tw * 0.4, by - H * 0.58); t.lineTo(tx + tw * 0.4, by - H * 0.58); t.quadraticCurveTo(x + tw * 0.4, by - H * 0.3, x + tw * 0.7, by); t.closePath(); }, WC.trunk, 0.9, R, { pen: 1.1, penA: 0.35 });
@@ -1438,163 +1493,221 @@
   // Each scene: front(g, w, h, M, R) paints the cached picture; horizon (fraction) = where the sky wash ends, sun = [x, y]
   // fractions, puddles = [x, y, r] fractions (rain), busy(w, h) = boxes slots should avoid, live(g, w, h, t, al, M) optional.
   var SCENE = {};
-  SCENE.beds = {
-    horizon: 0.36, sun: [0.86, 0.15], puddles: [[0.47, 0.92, 0.08], [0.2, 0.9, 0.05]],
+  // farm washes (calm, light: the answer colours of the pieces must pop)
+  WC.barn = '#EBC9BE'; WC.barnD = '#D9AEA2'; WC.trim = '#F8F0E2'; WC.straw = '#EFDCA4'; WC.strawD = '#D9C080'; WC.dirt = '#E6D3B4';
+  WC.furrow = '#E4D0B0'; WC.furrowD = '#CFB48E'; WC.hill = '#DCE6C0'; WC.hill2 = '#E8E8C4'; WC.rail = '#E2CCA6'; WC.tin = '#D8D4CC';
+  WC.cabbage = '#C6DBA8'; WC.shirt = '#C9D3E6'; WC.patch = '#EBC6C8';
+  function hills(g, R, w, y, cols) { (cols || [WC.hill2, WC.hill]).forEach(function (c, i) { wash(g, band(R, w, y + i * w * 0.012, 10 - i * 4, w, 70 - i * 20), c, 0.75, R); }); }
+  function railFence(g, R, w, y, hgt, step) {   // a two-rail farm fence across the picture
+    step = step || hgt * 1.6;
+    for (var x = step * 0.3; x < w + step; x += step) wash(g, function (t) { rrect(t, x - hgt * 0.07, y - hgt, hgt * 0.14, hgt * 1.05, 2); }, WC.rail, 0.95, R, { j: 0.6, pen: 0.9, penA: 0.35 });
+    [0.25, 0.62].forEach(function (f) { wash(g, function (t) { t.rect(-5, y - hgt + hgt * f, w + 10, hgt * 0.13); }, WC.rail, 0.95, R, { j: 0.6, pen: 0.9, penA: 0.35 }); });
+  }
+  function strawBits(g, R, x0, y0, x1, y1, n) {
+    g.strokeStyle = rgba(WC.strawD, 0.85); g.lineWidth = 1.3; g.lineCap = 'round'; g.beginPath();
+    for (var i = 0; i < n; i++) { var x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), a = (R() - 0.5) * 1.2, l = 4 + R() * 7; g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); }
+    g.stroke();
+  }
+  function hayBale(g, R, x, y, s) {   // a round-ish hay bale, front view
+    wash(g, function (t) { rrect(t, x - s, y - s * 0.75, s * 2, s * 0.75, s * 0.25); }, WC.straw, 0.95, R, { pen: 1, penA: 0.35 });
+    pen(g, 1, 0.25); g.beginPath(); for (var i = 1; i < 4; i++) { g.moveTo(x - s + i * s * 0.5, y - s * 0.7); g.lineTo(x - s + i * s * 0.5, y - 2); } g.stroke();
+  }
+
+  SCENE.yard = {
+    horizon: 0.36, sun: [0.84, 0.14], puddles: [[0.52, 0.9, 0.08], [0.3, 0.94, 0.05]],
     front: function (g, w, h, M, R) {
-      bushes(g, R, w, h * 0.33, 7, h * 0.09);
-      treeWash(g, R, w * 0.9, h * 0.4, h * 0.36, M.wind ? 1 : 0.2);
-      wash(g, band(R, w, h * 0.36, 4, h), WC.lawn, 0.85, R);
-      // the path: wide at the bottom, narrowing into the distance
-      wash(g, function (t) { t.moveTo(w * 0.36, h + 4); t.bezierCurveTo(w * 0.44, h * 0.75, w * 0.6, h * 0.6, w * 0.56, h * 0.38); t.lineTo(w * 0.6, h * 0.38); t.bezierCurveTo(w * 0.68, h * 0.6, w * 0.62, h * 0.8, w * 0.66, h + 4); t.closePath(); }, WC.path, 0.95, R, { pen: 1, penA: 0.3 });
-      steps(g, R, [[w * 0.52, h * 0.92, 1.1], [w * 0.56, h * 0.74, 0.9], [w * 0.585, h * 0.6, 0.7], [w * 0.585, h * 0.49, 0.5]], h * 0.05);
-      // two raised beds with a wooden edge and soft flower dabs
-      [[0.04, 0.5, 0.36, 0.78], [0.72, 0.55, 0.97, 0.86]].forEach(function (b) {
-        var x0 = b[0] * w, y0 = b[1] * h, x1 = b[2] * w, y1 = b[3] * h, e = h * 0.035;
-        wash(g, wobPoly(R, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 1.5), WC.woodD, 0.9, R, { pen: 1.1, penA: 0.35 });
-        wash(g, wobPoly(R, [[x0 + e, y0 + e * 0.6], [x1 - e, y0 + e * 0.6], [x1 - e, y1 - e], [x0 + e, y1 - e]], 1.5), WC.soil, 0.9, R);
-        flowerDabs(g, R, x0 + e * 1.5, y0 - e * 0.5, x1 - e * 1.5, y1 - e * 2.2, Math.round((x1 - x0) / (h * 0.045)), h * 0.022, [WC.rose, WC.lilac, WC.butter, '#FFFFFF', WC.peach]);
+      hills(g, R, w, h * 0.32);
+      treeWash(g, R, w * 0.9, h * 0.46, h * 0.38, M.wind ? 1 : 0.2, 'fruit');
+      treeWash(g, R, w * 0.06, h * 0.44, h * 0.3, M.wind ? 1 : 0);
+      wash(g, band(R, w, h * 0.42, 4, h), WC.lawn, 0.85, R);
+      railFence(g, R, w, h * 0.47, h * 0.1, h * 0.17);
+      // the packed-earth yard
+      wash(g, wobEll(R, w * 0.52, h * 0.8, w * 0.42, h * 0.2, 0.05, 20), WC.dirt, 0.9, R, { pen: 1, penA: 0.22 });
+      wash(g, function (t) { t.moveTo(w * 0.46, h * 0.62); t.quadraticCurveTo(w * 0.5, h * 0.52, w * 0.56, h * 0.48); t.lineTo(w * 0.6, h * 0.48); t.quadraticCurveTo(w * 0.58, h * 0.55, w * 0.62, h * 0.62); t.closePath(); }, WC.dirt, 0.9, R);
+      // the stone well (left): a round stone wall, two posts, a little shingle roof, a rope and a pail
+      var wx = w * 0.17, wy = h * 0.74, wr = h * 0.13;
+      pen(g, 3, 0.4); g.strokeStyle = rgba(WC.woodD, 0.95); g.beginPath(); g.moveTo(wx - wr * 0.8, wy - wr * 0.3); g.lineTo(wx - wr * 0.8, wy - wr * 2.1); g.moveTo(wx + wr * 0.8, wy - wr * 0.3); g.lineTo(wx + wr * 0.8, wy - wr * 2.1); g.stroke();
+      wash(g, wobPoly(R, [[wx - wr * 1.25, wy - wr * 1.95], [wx, wy - wr * 2.6], [wx + wr * 1.25, wy - wr * 1.95]], 1), WC.roof, 0.9, R, { pen: 1.1, penA: 0.4 });
+      pen(g, 1.2, 0.5); g.beginPath(); g.moveTo(wx, wy - wr * 2.05); g.lineTo(wx, wy - wr * 1.05); g.stroke();
+      wash(g, function (t) { rpoly(t, [[wx - wr * 0.2, wy - wr * 1.1], [wx + wr * 0.2, wy - wr * 1.1], [wx + wr * 0.15, wy - wr * 0.82], [wx - wr * 0.15, wy - wr * 0.82]], 2); }, WC.tin, 0.95, R, { pen: 0.9, penA: 0.4 });
+      wash(g, function (t) { t.moveTo(wx - wr, wy - wr * 0.45); t.lineTo(wx - wr, wy + wr * 0.1); t.quadraticCurveTo(wx, wy + wr * 0.45, wx + wr, wy + wr * 0.1); t.lineTo(wx + wr, wy - wr * 0.45); t.quadraticCurveTo(wx, wy - wr * 0.15, wx - wr, wy - wr * 0.45); t.closePath(); }, WC.stone, 0.95, R, { pen: 1.1, penA: 0.4 });
+      wash(g, function (t) { ell(t, wx, wy - wr * 0.45, wr, wr * 0.28, 0); }, WC.stoneD, 0.95, R, { pen: 1, penA: 0.4 });
+      wash(g, function (t) { ell(t, wx, wy - wr * 0.43, wr * 0.8, wr * 0.18, 0); }, '#A9B8BC', 0.8, R, { j: 0.5 });
+      pen(g, 1, 0.3); for (var i = 0; i < 5; i++) { var sx = wx - wr * 0.8 + i * wr * 0.4; g.beginPath(); g.moveTo(sx, wy - wr * 0.3 + Math.abs(i - 2) * 1.5); g.lineTo(sx + wr * 0.05, wy + wr * 0.15 - Math.abs(i - 2) * 1.5); g.stroke(); }
+      // two flower tubs (half barrels) with soft flower dabs
+      [[0.76, 0.66, 1], [0.9, 0.74, 0.85]].forEach(function (q) {
+        var x = w * q[0], y = h * q[1], s = h * 0.07 * q[2];
+        wash(g, wobEll(R, x, y - s * 0.9, s * 1.05, s * 0.55, 0.15, 10), WC.leafD, 0.85, R);
+        flowerDabs(g, R, x - s * 0.8, y - s * 1.3, x + s * 0.8, y - s * 0.7, 6, h * 0.016, [WC.rose, '#FFFFFF', WC.butter, WC.lilac]);
+        wash(g, function (t) { rpoly(t, [[x - s, y - s * 0.55], [x + s, y - s * 0.55], [x + s * 0.82, y + s * 0.4], [x - s * 0.82, y + s * 0.4]], 3); }, WC.wood, 0.95, R, { pen: 1, penA: 0.4 });
+        pen(g, 1.6, 0.35); g.beginPath(); g.moveTo(x - s * 0.95, y - s * 0.3); g.lineTo(x + s * 0.95, y - s * 0.3); g.moveTo(x - s * 0.86, y + s * 0.18); g.lineTo(x + s * 0.86, y + s * 0.18); g.stroke();
       });
-      grassTufts(g, R, w, h * 0.42, h, 14, h * 0.035);
-      // a little bird bath
-      var bx = w * 0.84, by = h * 0.44;
-      wash(g, function (t) { rrect(t, bx - h * 0.018, by - h * 0.07, h * 0.036, h * 0.09, 3); }, WC.stone, 0.95, R, { pen: 1, penA: 0.35 });
-      wash(g, function (t) { ell(t, bx, by - h * 0.075, h * 0.07, h * 0.018, 0); }, WC.stoneD, 0.95, R, { pen: 1, penA: 0.35 });
+      grassTufts(g, R, w, h * 0.5, h, 12, h * 0.035);
+      strawBits(g, R, w * 0.3, h * 0.72, w * 0.7, h * 0.95, 14);
     },
-    busy: function (w, h) { return [{ x: w * 0.84 - h * 0.08, y: h * 0.33, w: h * 0.16, h: h * 0.13 }, { x: w * 0.9 - h * 0.15, y: h * 0.04, w: h * 0.3, h: h * 0.26 }]; }
+    busy: function (w, h) { var wr = h * 0.13; return [{ x: w * 0.17 - wr * 1.3, y: h * 0.74 - wr * 2.6, w: wr * 2.6, h: wr * 2.95 }, { x: w * 0.69, y: h * 0.56, w: w * 0.29, h: h * 0.24 }]; }
   };
-  SCENE.shed = {
-    horizon: 0.2, sun: [0.12, 0.08], puddles: [[0.3, 0.95, 0.07]],
+  SCENE.barn = {
+    horizon: 0.16, sun: [0.12, 0.07], puddles: [[0.3, 0.95, 0.07], [0.75, 0.96, 0.05]],
     front: function (g, w, h, M, R) {
-      var y0 = h * 0.17, y1 = h * 0.86;
-      // the wall of vertical planks
-      wash(g, function (t) { t.rect(-5, y0, w + 10, y1 - y0); }, WC.shed, 0.9, R, { j: 1 });
-      pen(g, 1.1, 0.28);
-      for (var x = w * 0.07; x < w; x += w * 0.075) { g.beginPath(); g.moveTo(x + (R() - 0.5) * 2, y0); g.lineTo(x + (R() - 0.5) * 2, y1); g.stroke(); }
-      for (var i = 0; i < 14; i++) dot(g, R() * w, y0 + R() * (y1 - y0), 1.4, rgba(WC.shedD, 0.7));
-      // roof eaves
-      wash(g, wobPoly(R, [[-6, h * 0.1], [w + 6, h * 0.1], [w + 6, y0 + h * 0.02], [-6, y0 + h * 0.02]], 1.5), WC.roof, 0.85, R, { pen: 1.2, penA: 0.35 });
-      pen(g, 1, 0.25); for (x = 0; x < w; x += h * 0.06) { g.beginPath(); g.moveTo(x, h * 0.13); g.lineTo(x + h * 0.03, y0 + h * 0.015); g.stroke(); }
-      // window with four panes and a window box
-      var wx = w * 0.09, wy = h * 0.3, ww = w * 0.24, wh = h * 0.27;
-      wash(g, function (t) { rrect(t, wx - 6, wy - 6, ww + 12, wh + 12, 4); }, WC.fence, 0.95, R, { pen: 1.2, penA: 0.4 });
-      wash(g, function (t) { t.rect(wx, wy, ww, wh); }, WC.glass, 0.95, R, { j: 1 });
+      var y0 = h * 0.13, y1 = h * 0.86;
+      // the wall of vertical boards (a soft faded barn red, much paler than the answer red)
+      wash(g, function (t) { t.rect(-5, y0, w + 10, y1 - y0); }, WC.barn, 0.9, R, { j: 1 });
+      pen(g, 1.1, 0.25);
+      for (var x = w * 0.06; x < w; x += w * 0.06) { g.beginPath(); g.moveTo(x + (R() - 0.5) * 2, y0); g.lineTo(x + (R() - 0.5) * 2, y1); g.stroke(); }
+      for (var i = 0; i < 16; i++) dot(g, R() * w, y0 + R() * (y1 - y0), 1.3, rgba(WC.barnD, 0.8));
+      // the roof eaves
+      wash(g, wobPoly(R, [[-6, h * 0.06], [w + 6, h * 0.06], [w + 6, y0 + h * 0.02], [-6, y0 + h * 0.02]], 1.5), '#CDB9B0', 0.85, R, { pen: 1.2, penA: 0.35 });
+      pen(g, 1, 0.22); for (x = 0; x < w; x += h * 0.05) { g.beginPath(); g.moveTo(x, h * 0.08); g.lineTo(x + h * 0.025, y0 + h * 0.015); g.stroke(); }
+      // the big double doors with white X braces (centre right) and a hayloft hatch above them
+      var dx = w * 0.5, dw = w * 0.36, dy = h * 0.38;
+      wash(g, function (t) { t.rect(dx - 6, dy - 6, dw + 12, y1 - dy + 6); }, WC.trim, 0.95, R, { pen: 1.2, penA: 0.4 });
+      wash(g, function (t) { t.rect(dx, dy, dw, y1 - dy); }, WC.barnD, 0.92, R, { j: 1 });
+      [dx, dx + dw / 2].forEach(function (ox) {
+        pen(g, 4.2, 0.08); g.strokeStyle = rgba(WC.trim, 0.98); g.lineWidth = Math.max(3, w * 0.007);
+        g.beginPath(); g.rect(ox + 4, dy + 4, dw / 2 - 8, y1 - dy - 8); g.moveTo(ox + 6, dy + 6); g.lineTo(ox + dw / 2 - 6, y1 - 6); g.moveTo(ox + dw / 2 - 6, dy + 6); g.lineTo(ox + 6, y1 - 6); g.stroke();
+      });
+      pen(g, 1, 0.35); g.beginPath(); g.moveTo(dx + dw / 2, dy); g.lineTo(dx + dw / 2, y1); g.stroke();
+      var hx = dx + dw / 2, hy = h * 0.2, hw = dw * 0.32;
+      wash(g, function (t) { rrect(t, hx - hw / 2 - 5, hy - 5, hw + 10, h * 0.13 + 10, 3); }, WC.trim, 0.95, R, { pen: 1, penA: 0.4 });
+      wash(g, function (t) { t.rect(hx - hw / 2, hy, hw, h * 0.13); }, '#B89A8E', 0.85, R);
+      wash(g, wobPoly(R, [[hx - hw / 2, hy + h * 0.13], [hx - hw * 0.3, hy + h * 0.07], [hx, hy + h * 0.085], [hx + hw * 0.32, hy + h * 0.065], [hx + hw / 2, hy + h * 0.13]], 1, 10), WC.straw, 0.95, R, { pen: 0.8, penA: 0.3 });
+      // a window with four panes (left) and a little flower box
+      var wx = w * 0.1, wy = h * 0.32, ww = w * 0.2, wh = h * 0.24;
+      wash(g, function (t) { rrect(t, wx - 6, wy - 6, ww + 12, wh + 12, 3); }, WC.trim, 0.95, R, { pen: 1.2, penA: 0.4 });
+      wash(g, function (t) { t.rect(wx, wy, ww, wh); }, M.rain ? '#F2E2BE' : WC.glass, 0.95, R, { j: 1 });
       softDot(g, wx + ww * 0.3, wy + wh * 0.3, ww * 0.35, '#FFFFFF', 0.6);
-      pen(g, 3, 0.45); g.strokeStyle = rgba('#D9CBB0', 0.95); g.beginPath(); g.moveTo(wx + ww / 2, wy); g.lineTo(wx + ww / 2, wy + wh); g.moveTo(wx, wy + wh / 2); g.lineTo(wx + ww, wy + wh / 2); g.stroke();
-      wash(g, function (t) { rrect(t, wx - 8, wy + wh + 8, ww + 16, h * 0.06, 3); }, WC.woodD, 0.95, R, { pen: 1.1, penA: 0.4 });
-      flowerDabs(g, R, wx, wy + wh - h * 0.01, wx + ww, wy + wh + h * 0.02, 8, h * 0.02, [WC.rose, WC.lilac, '#FFFFFF', WC.butter]);
-      // the door
-      var dx = w * 0.64, dw = w * 0.22, dy = h * 0.27;
-      wash(g, function (t) { rrect(t, dx, dy, dw, y1 - dy, 5); }, WC.shedD, 0.9, R, { pen: 1.3, penA: 0.45 });
-      pen(g, 1, 0.3); for (x = dx + dw / 4; x < dx + dw - 2; x += dw / 4) { g.beginPath(); g.moveTo(x, dy + 4); g.lineTo(x, y1); g.stroke(); }
-      pen(g, 4, 0.3); g.beginPath(); g.moveTo(dx + 6, dy + (y1 - dy) * 0.25); g.lineTo(dx + dw - 6, dy + (y1 - dy) * 0.25); g.moveTo(dx + 6, dy + (y1 - dy) * 0.75); g.lineTo(dx + dw - 6, dy + (y1 - dy) * 0.75);
-      g.moveTo(dx + 8, dy + (y1 - dy) * 0.73); g.lineTo(dx + dw - 8, dy + (y1 - dy) * 0.27); g.stroke();
-      wash(g, function (t) { circ(t, dx + dw * 0.85, dy + (y1 - dy) * 0.52, h * 0.012); }, '#D4B884', 1, R, { pen: 1, penA: 0.5 });
-      // ground strip with grass and a muted flower pot
+      pen(g, 3, 0.4); g.strokeStyle = rgba(WC.trim, 0.98); g.beginPath(); g.moveTo(wx + ww / 2, wy); g.lineTo(wx + ww / 2, wy + wh); g.moveTo(wx, wy + wh / 2); g.lineTo(wx + ww, wy + wh / 2); g.stroke();
+      wash(g, function (t) { rrect(t, wx - 8, wy + wh + 8, ww + 16, h * 0.055, 3); }, WC.woodD, 0.95, R, { pen: 1.1, penA: 0.4 });
+      flowerDabs(g, R, wx, wy + wh - h * 0.005, wx + ww, wy + wh + h * 0.02, 7, h * 0.02, [WC.butter, '#FFFFFF', WC.lilac]);
+      // a lantern hook by the door
+      pen(g, 1.2, 0.45); g.beginPath(); g.moveTo(dx - w * 0.04, dy + h * 0.04); g.lineTo(dx - w * 0.04, dy + h * 0.08); g.stroke();
+      wash(g, function (t) { rrect(t, dx - w * 0.04 - h * 0.018, dy + h * 0.08, h * 0.036, h * 0.05, 3); }, '#F4E2B0', 0.95, R, { pen: 0.9, penA: 0.45 });
+      // the ground strip: grass, two hay bales by the wall and a pitchfork leaning on one
       wash(g, band(R, w, y1, 3, h), WC.lawn, 0.9, R);
+      hayBale(g, R, w * 0.38, y1 + h * 0.02, h * 0.07); hayBale(g, R, w * 0.94, y1 + h * 0.015, h * 0.06);
       grassTufts(g, R, w, y1 + h * 0.03, h, 10, h * 0.035);
-      var px = w * 0.52, py = h * 0.9;
-      wash(g, function (t) { rpoly(t, [[px - h * 0.05, py - h * 0.09], [px + h * 0.05, py - h * 0.09], [px + h * 0.038, py], [px - h * 0.038, py]], 3); }, '#E1BFA6', 0.95, R, { pen: 1, penA: 0.4 });
-      wash(g, wobEll(R, px, py - h * 0.13, h * 0.05, h * 0.045, 0.15, 10), WC.leafD, 0.85, R);
-      flowerDabs(g, R, px - h * 0.03, py - h * 0.17, px + h * 0.03, py - h * 0.12, 3, h * 0.014, [WC.rose, '#FFFFFF']);
+      strawBits(g, R, w * 0.5, y1 - h * 0.01, w * 0.86, y1 + h * 0.06, 10);
     },
-    busy: function (w, h) { return [{ x: w * 0.09 - 8, y: h * 0.3 + h * 0.2, w: w * 0.24 + 16, h: h * 0.15 }, { x: w * 0.52 - h * 0.07, y: h * 0.73, w: h * 0.14, h: h * 0.2 }]; }
+    busy: function (w, h) { return [{ x: w * 0.1 - 8, y: h * 0.32 + h * 0.2, w: w * 0.2 + 16, h: h * 0.12 }, { x: w * 0.38 - h * 0.08, y: h * 0.78, w: h * 0.16, h: h * 0.1 }, { x: w * 0.68 - w * 0.06, y: h * 0.13, w: w * 0.12, h: h * 0.22 }]; }
   };
-  SCENE.orchard = {
-    horizon: 0.42, sun: [0.55, 0.13], puddles: [[0.6, 0.9, 0.07], [0.88, 0.94, 0.05]],
+  SCENE.henhouse = {
+    horizon: 0.4, sun: [0.86, 0.13], puddles: [[0.62, 0.92, 0.07], [0.9, 0.95, 0.05]],
     front: function (g, w, h, M, R) {
-      wash(g, band(R, w, h * 0.38, 10, h, 60), '#DDE6C2', 0.75, R);   // far hills
+      hills(g, R, w, h * 0.36);
+      treeWash(g, R, w * 0.92, h * 0.5, h * 0.34, M.wind ? 1 : 0.1);
       wash(g, band(R, w, h * 0.46, 4, h), WC.lawn, 0.85, R);
-      // the egg plant (left): a stem, big ribbed drooping leaves, a mauve flower bud (no painted eggs: the pieces are)
-      var bx = w * 0.14, by = h * 0.92, bh = h * 0.72, lean = M.wind ? 0.12 : 0;
-      wash(g, function (t) { t.moveTo(bx - h * 0.03, by); t.quadraticCurveTo(bx - h * 0.02, by - bh * 0.5, bx - h * 0.012 + lean * h * 0.1, by - bh * 0.72); t.lineTo(bx + h * 0.012 + lean * h * 0.1, by - bh * 0.72); t.quadraticCurveTo(bx + h * 0.025, by - bh * 0.5, bx + h * 0.03, by); t.closePath(); }, '#CFD7A4', 0.95, R, { pen: 1.1, penA: 0.35 });
-      var tx = bx + lean * h * 0.1, ty = by - bh * 0.72;
-      [[-2.6, 0.95], [-2.1, 1.0], [-1.55, 0.9], [-1.0, 0.95], [-0.45, 0.85], [0.05, 0.75]].forEach(function (q, k) {
-        var a = q[0] + lean * 0.8, L = bh * 0.48 * q[1], ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * 0.6 + L * 0.35;
-        var mx = tx + Math.cos(a) * L * 0.5, my = ty + Math.sin(a) * L * 0.5 - L * 0.12, nx = -(ey - ty), ny = ex - tx, nl = Math.hypot(nx, ny) || 1, wd = L * 0.2;
-        nx /= nl; ny /= nl;
-        wash(g, function (t) { t.moveTo(tx, ty); t.quadraticCurveTo(mx + nx * wd, my + ny * wd, ex, ey); t.quadraticCurveTo(mx - nx * wd * 0.9, my - ny * wd * 0.9, tx, ty); t.closePath(); }, k % 2 ? WC.leafD : WC.leaf, 0.85, R, { pen: 0.9, penA: 0.3 });
-        pen(g, 0.9, 0.3); g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
-      });
-      wash(g, function (t) { t.moveTo(tx + h * 0.01, ty + h * 0.03); t.quadraticCurveTo(tx + h * 0.06, ty + h * 0.05, tx + h * 0.07, ty + h * 0.12); t.quadraticCurveTo(tx + h * 0.03, ty + h * 0.12, tx + h * 0.01, ty + h * 0.03); t.closePath(); }, WC.mauve, 0.95, R, { pen: 0.9, penA: 0.35 });
-      // two fruit trees (right) with a leaning ladder and a basket
-      treeWash(g, R, w * 0.62, h * 0.62, h * 0.58, M.wind ? 1 : 0, 'fruit');
-      treeWash(g, R, w * 0.86, h * 0.66, h * 0.5, M.wind ? 1 : 0.1, 'fruit');
-      pen(g, 2.2, 0.45); g.beginPath(); g.moveTo(w * 0.69, h * 0.66); g.lineTo(w * 0.66, h * 0.3); g.moveTo(w * 0.72, h * 0.66); g.lineTo(w * 0.69, h * 0.3); g.stroke();
-      pen(g, 1.6, 0.4); g.beginPath(); for (var k2 = 1; k2 < 6; k2++) { var s = k2 / 6; g.moveTo(w * (0.69 - 0.03 * s), h * (0.66 - 0.36 * s)); g.lineTo(w * (0.72 - 0.03 * s), h * (0.66 - 0.36 * s)); } g.stroke();
-      var kx = w * 0.42, ky = h * 0.86;
-      wash(g, function (t) { rpoly(t, [[kx - h * 0.07, ky - h * 0.07], [kx + h * 0.07, ky - h * 0.07], [kx + h * 0.055, ky], [kx - h * 0.055, ky]], 4); }, WC.wood, 0.95, R, { pen: 1, penA: 0.4 });
-      pen(g, 1, 0.3); g.beginPath(); g.moveTo(kx - h * 0.065, ky - h * 0.045); g.lineTo(kx + h * 0.065, ky - h * 0.045); g.moveTo(kx - h * 0.06, ky - h * 0.022); g.lineTo(kx + h * 0.06, ky - h * 0.022); g.stroke();
-      grassTufts(g, R, w, h * 0.5, h, 14, h * 0.035);
+      railFence(g, R, w, h * 0.52, h * 0.09, h * 0.15);
+      // the hen house (left): a little wooden house on short legs, a tin roof, an arched door, a ramp
+      var x0 = w * 0.06, x1 = w * 0.42, yb = h * 0.68, yt = h * 0.36, peak = h * 0.2;
+      pen(g, 3, 0.4); g.strokeStyle = rgba(WC.woodD, 0.95); g.beginPath(); g.moveTo(x0 + 10, yb); g.lineTo(x0 + 10, yb + h * 0.08); g.moveTo(x1 - 10, yb); g.lineTo(x1 - 10, yb + h * 0.08); g.stroke();
+      wash(g, wobPoly(R, [[x0, yt], [x1, yt], [x1, yb], [x0, yb]], 1.2), WC.wood, 0.95, R, { pen: 1.2, penA: 0.4 });
+      pen(g, 1, 0.25); for (var y = yt + h * 0.045; y < yb; y += h * 0.045) { g.beginPath(); g.moveTo(x0 + 2, y); g.lineTo(x1 - 2, y); g.stroke(); }
+      wash(g, wobPoly(R, [[x0 - h * 0.04, yt + h * 0.01], [(x0 + x1) / 2, peak], [x1 + h * 0.04, yt + h * 0.01]], 1.2), '#D7C7BE', 0.92, R, { pen: 1.2, penA: 0.4 });
+      pen(g, 1, 0.3); for (var k = 1; k < 7; k++) { var fx = x0 + (x1 - x0) * k / 7; g.beginPath(); g.moveTo((x0 + x1) / 2 + (fx - (x0 + x1) / 2) * 0.15, peak + h * 0.02); g.lineTo(fx, yt); g.stroke(); }
+      var dxc = (x0 + x1) / 2 + w * 0.05, dwd = w * 0.08, dtop = yt + h * 0.12;
+      wash(g, function (t) { t.moveTo(dxc - dwd / 2, yb); t.lineTo(dxc - dwd / 2, dtop + dwd / 2); t.arc(dxc, dtop + dwd / 2, dwd / 2, Math.PI, TAU); t.lineTo(dxc + dwd / 2, yb); t.closePath(); }, '#8E7A6C', 0.85, R, { pen: 1, penA: 0.4 });
+      wash(g, function (t) { t.moveTo(dxc - dwd * 0.45, yb); t.lineTo(dxc + dwd * 0.45, yb); t.lineTo(dxc + dwd * 1.6, h * 0.86); t.lineTo(dxc + dwd * 0.4, h * 0.88); t.closePath(); }, WC.woodD, 0.95, R, { pen: 1, penA: 0.4 });
+      pen(g, 1.4, 0.35); for (k = 1; k < 5; k++) { var u = k / 5; g.beginPath(); g.moveTo(dxc - dwd * 0.45 + (dwd * 0.85) * u, yb + (h * 0.88 - yb) * u); g.lineTo(dxc + dwd * 0.45 + dwd * 1.15 * u, yb + (h * 0.86 - yb) * u); g.stroke(); }
+      // a round window
+      wash(g, function (t) { circ(t, x0 + (x1 - x0) * 0.24, yt + h * 0.1, h * 0.045); }, WC.trim, 0.95, R, { pen: 1, penA: 0.4 });
+      wash(g, function (t) { circ(t, x0 + (x1 - x0) * 0.24, yt + h * 0.1, h * 0.032); }, M.rain ? '#F2E2BE' : WC.glass, 0.95, R, { j: 0.5 });
+      // the nest boxes (right): an open shelf of three cubbies with straw nests (no eggs: the pieces are)
+      var nx = w * 0.56, ny = h * 0.5, nw = w * 0.36, nh = h * 0.2, cw = nw / 3;
+      wash(g, wobPoly(R, [[nx, ny], [nx + nw, ny], [nx + nw, ny + nh], [nx, ny + nh]], 1), WC.woodD, 0.95, R, { pen: 1.2, penA: 0.4 });
+      wash(g, wobPoly(R, [[nx - h * 0.02, ny - h * 0.05], [nx + nw + h * 0.02, ny - h * 0.05], [nx + nw + h * 0.02, ny], [nx - h * 0.02, ny]], 1), '#D7C7BE', 0.95, R, { pen: 1, penA: 0.4 });
+      for (k = 0; k < 3; k++) {
+        var cx = nx + cw * (k + 0.5);
+        wash(g, function (t) { rrect(t, cx - cw * 0.4, ny + nh * 0.12, cw * 0.8, nh * 0.76, 4); }, '#A99484', 0.8, R);
+        wash(g, wobEll(R, cx, ny + nh * 0.78, cw * 0.38, nh * 0.2, 0.2, 12), WC.straw, 0.95, R, { pen: 0.9, penA: 0.3 });
+        strawBits(g, R, cx - cw * 0.35, ny + nh * 0.66, cx + cw * 0.3, ny + nh * 0.9, 6);
+      }
+      pen(g, 3, 0.4); g.strokeStyle = rgba(WC.woodD, 0.95); g.beginPath(); g.moveTo(nx + 8, ny + nh); g.lineTo(nx + 8, h * 0.84); g.moveTo(nx + nw - 8, ny + nh); g.lineTo(nx + nw - 8, h * 0.84); g.stroke();
+      // straw all over the ground
+      wash(g, wobEll(R, w * 0.5, h * 0.9, w * 0.48, h * 0.08, 0.06, 18), WC.straw, 0.6, R);
+      strawBits(g, R, w * 0.04, h * 0.82, w * 0.96, h * 0.99, 30);
+      grassTufts(g, R, w, h * 0.55, h * 0.78, 8, h * 0.03);
     },
-    busy: function (w, h) { return [{ x: w * 0.14 - h * 0.05, y: h * 0.4, w: h * 0.1, h: h * 0.52 }, { x: w * 0.66, y: h * 0.28, w: w * 0.07, h: h * 0.38 }]; }
+    busy: function (w, h) { return [{ x: w * 0.06 - h * 0.04, y: h * 0.2, w: w * 0.36 + h * 0.08, h: h * 0.16 }, { x: w * 0.56, y: h * 0.45, w: w * 0.36, h: h * 0.06 }]; }
   };
-  SCENE.pond = {
-    horizon: 0.3, sun: [0.85, 0.12], puddles: [[0.12, 0.93, 0.05]], ripples: [[0.4, 0.62], [0.62, 0.72], [0.5, 0.8], [0.7, 0.6]],
+  SCENE.meadow = {
+    horizon: 0.3, sun: [0.86, 0.12], puddles: [[0.12, 0.93, 0.05]], ripples: [[0.4, 0.62], [0.62, 0.72]],
     front: function (g, w, h, M, R) {
-      bushes(g, R, w, h * 0.29, 8, h * 0.08);
-      wash(g, band(R, w, h * 0.32, 4, h), WC.lawn, 0.85, R);
-      var px = w * 0.53, py = h * 0.68, rx = Math.min(w * 0.36, h * 0.62), ry = h * 0.2;
-      // stones around the rim, then the water
-      for (var i = 0; i < 18; i++) { var a = i / 18 * TAU, sx = px + Math.cos(a) * rx * 1.04, sy = py + Math.sin(a) * ry * 1.1; wash(g, wobEll(R, sx, sy, h * (0.035 + R() * 0.015), h * 0.022, 0.12, 10), i % 2 ? WC.stone : WC.stoneD, 0.95, R, { pen: 0.9, penA: 0.3 }); }
+      hills(g, R, w, h * 0.27);
+      treeWash(g, R, w * 0.08, h * 0.5, h * 0.42, M.wind ? 1 : 0.1);
+      wash(g, band(R, w, h * 0.36, 4, h), WC.lawn, 0.85, R);
+      railFence(g, R, w, h * 0.44, h * 0.1, h * 0.16);
+      // the pond (centre right)
+      var px = w * 0.6, py = h * 0.7, rx = Math.min(w * 0.3, h * 0.55), ry = h * 0.16;
+      wash(g, wobEll(R, px, py + ry * 0.15, rx * 1.08, ry * 1.2, 0.04, 22), WC.lawnD, 0.7, R);
       var pond = wobEll(R, px, py, rx, ry, 0.03, 22);
       wash(g, pond, WC.water, 0.95, R, { pen: 1.2, penA: 0.35 });
       g.save(); g.beginPath(); pond(g); g.clip();
       var wg = g.createLinearGradient(0, py - ry, 0, py + ry); wg.addColorStop(0, 'rgba(255,255,255,0.35)'); wg.addColorStop(1, rgba(WC.waterD, 0.6));
       g.fillStyle = wg; g.fillRect(px - rx, py - ry, rx * 2, ry * 2);
       g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2; g.lineCap = 'round';
-      for (i = 0; i < 4; i++) { var lx = px - rx * 0.5 + R() * rx, ly = py - ry * 0.4 + i * ry * 0.25; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + rx * 0.25, ly); g.stroke(); }
+      for (var i = 0; i < 3; i++) { var lx = px - rx * 0.5 + R() * rx, ly = py - ry * 0.4 + i * ry * 0.3; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + rx * 0.25, ly); g.stroke(); }
       g.restore();
-      // lily pads + a soft pink water lily
-      [[-0.45, 0.25, 0.09], [0.3, -0.35, 0.07], [0.55, 0.35, 0.08], [-0.1, 0.5, 0.06]].forEach(function (q) {
+      [[-0.5, 0.2, 0.07], [0.4, -0.3, 0.06], [0.55, 0.35, 0.065]].forEach(function (q) {
         var lx = px + q[0] * rx, ly = py + q[1] * ry, lr = h * q[2];
-        wash(g, function (t) { t.moveTo(lx, ly); t.ellipse(lx, ly, lr, lr * 0.45, 0, 0.35, TAU - 0.15); t.closePath(); }, WC.leafD, 0.9, R, { j: 0.8, pen: 0.9, penA: 0.3 });
+        wash(g, function (t) { t.moveTo(lx, ly); t.ellipse(lx, ly, lr, lr * 0.42, 0, 0.35, TAU - 0.15); t.closePath(); }, WC.leafD, 0.9, R, { j: 0.8, pen: 0.9, penA: 0.3 });
       });
-      wash(g, wobEll(R, px + 0.32 * rx, py - 0.42 * ry, h * 0.03, h * 0.02, 0.25, 8), WC.rose, 0.95, R, { j: 0.6, pen: 0.8, penA: 0.3 });
-      // reeds and cattails on both sides
-      [[0.06, 1], [0.92, -1]].forEach(function (q) {
-        var rxx = q[0] * w;
-        for (var k = 0; k < 6; k++) {
-          var x = rxx + (k - 2.5) * h * 0.025, top = h * (0.42 + R() * 0.12), lean = (M.wind ? 0.06 : 0.02) * (k % 2 ? 1 : -0.4);
-          pen(g, 2.2, 0.5); g.strokeStyle = rgba('#A9BC86', 0.95); g.beginPath(); g.moveTo(x, h * 0.86); g.quadraticCurveTo(x, (top + h * 0.86) / 2, x + lean * h, top); g.stroke();
-          if (k % 2) wash(g, function (t) { rrect(t, x + lean * h - h * 0.012, top + h * 0.02, h * 0.024, h * 0.07, h * 0.012); }, '#C8A27E', 0.95, R, { j: 0.5, pen: 0.8, penA: 0.35 });
-        }
-      });
-      grassTufts(g, R, w, h * 0.36, h * 0.5, 8, h * 0.03);
+      for (var k = 0; k < 5; k++) {   // reeds at the pond's right end
+        var x = px + rx * 0.92 + (k - 2) * h * 0.022, top = h * (0.5 + R() * 0.08), lean = (M.wind ? 0.06 : 0.02) * (k % 2 ? 1 : -0.4);
+        pen(g, 2.2, 0.5); g.strokeStyle = rgba('#A9BC86', 0.95); g.beginPath(); g.moveTo(x, py + ry * 0.4); g.quadraticCurveTo(x, (top + py) / 2, x + lean * h, top); g.stroke();
+        if (k % 2) wash(g, function (t) { rrect(t, x + lean * h - h * 0.011, top + h * 0.02, h * 0.022, h * 0.06, h * 0.011); }, '#C8A27E', 0.95, R, { j: 0.5, pen: 0.8, penA: 0.35 });
+      }
+      // wildflowers in the grass
+      flowerDabs(g, R, w * 0.04, h * 0.62, w * 0.36, h * 0.95, 14, h * 0.014, [WC.butter, '#FFFFFF', WC.lilac, WC.rose]);
+      grassTufts(g, R, w, h * 0.5, h, 16, h * 0.035);
     },
     live: function (g, w, h, t, al, M) {   // a few soft rings on the pond
-      var px = w * 0.53, py = h * 0.68, rx = Math.min(w * 0.36, h * 0.62), ry = h * 0.2;
+      var px = w * 0.6, py = h * 0.7, rx = Math.min(w * 0.3, h * 0.55), ry = h * 0.16;
       for (var i = 0; i < (M.rain ? 6 : 3); i++) {
         var q = t * (M.rain ? 0.9 : 0.35) * (1 + al) + i * 0.37, p = q - Math.floor(q), hs = hashS('p' + i + ':' + Math.floor(q));
         var x = px + ((hs % 1000) / 1000 - 0.5) * rx * 1.3, y = py + (((hs >>> 10) % 1000) / 1000 - 0.5) * ry * 1.1;
         g.strokeStyle = 'rgba(255,255,255,' + (0.75 * (1 - p)).toFixed(3) + ')'; g.lineWidth = 1.6; g.beginPath(); ell(g, x, y, 3 + p * h * 0.05, 1 + p * h * 0.012, 0); g.stroke();
       }
     },
-    busy: function (w, h) { return [{ x: 0, y: h * 0.4, w: w * 0.12, h: h * 0.46 }, { x: w * 0.86, y: h * 0.4, w: w * 0.14, h: h * 0.46 }]; }
+    busy: function (w, h) { return [{ x: 0, y: h * 0.12, w: w * 0.16, h: h * 0.38 }, { x: w * 0.6 + Math.min(w * 0.3, h * 0.55) * 0.8, y: h * 0.48, w: h * 0.12, h: h * 0.3 }]; }
   };
-  SCENE.lawn = {
-    horizon: 0.38, sun: [0.5, 0.1], puddles: [[0.3, 0.9, 0.07], [0.72, 0.94, 0.06]],
+  SCENE.field = {
+    horizon: 0.34, sun: [0.5, 0.1], puddles: [[0.3, 0.93, 0.07], [0.72, 0.95, 0.06]],
     front: function (g, w, h, M, R) {
-      bushes(g, R, w, h * 0.36, 6, h * 0.08);
-      wash(g, band(R, w, h * 0.4, 4, h), WC.lawn, 0.85, R);
-      // a mown-stripe hint on the lawn
-      for (var i = 0; i < 5; i++) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.moveTo(w * (i * 0.24 - 0.1), h); g.lineTo(w * (i * 0.24 + 0.02), h); g.lineTo(w * (0.4 + i * 0.05), h * 0.42); g.lineTo(w * (0.38 + i * 0.05), h * 0.42); g.closePath(); g.fill(); }
-      var t1 = w * 0.1, t2 = w * 0.9, gy = h * 0.82, th = h * 0.78;
-      treeWash(g, R, t1, gy, th, M.wind ? 1 : 0.1);
-      treeWash(g, R, t2, gy, th * 0.95, M.wind ? 1 : -0.1);
-      // the hammock: two ropes to a striped cloth sagging in the middle
-      var ay = gy - th * 0.45, hx0 = t1 + w * 0.1, hx1 = t2 - w * 0.1, sag = h * 0.16;
-      pen(g, 1.6, 0.55); g.beginPath(); g.moveTo(t1 + h * 0.02, ay); g.lineTo(hx0, ay + sag * 0.35); g.moveTo(t2 - h * 0.02, ay); g.lineTo(hx1, ay + sag * 0.35); g.stroke();
-      var top = function (t) { t.moveTo(hx0, ay + sag * 0.35); t.quadraticCurveTo((hx0 + hx1) / 2, ay + sag * 1.9, hx1, ay + sag * 0.35); };
-      var cloth = function (t) { top(t); t.quadraticCurveTo((hx0 + hx1) / 2, ay + sag * 2.5, hx0, ay + sag * 0.35); t.closePath(); };
-      wash(g, cloth, WC.fence, 0.95, R, { pen: 1.2, penA: 0.4 });
-      g.save(); g.beginPath(); cloth(g); g.clip();
-      for (i = 0; i < 9; i++) { var sx = hx0 + (hx1 - hx0) * (i + 0.5) / 9; g.fillStyle = i % 2 ? rgba(WC.peach, 0.8) : rgba('#C9DCE6', 0.8); g.fillRect(sx - (hx1 - hx0) / 36, ay - 10, (hx1 - hx0) / 18, sag * 3); }
-      g.restore();
-      wash(g, wobEll(R, (hx0 + hx1) / 2 - w * 0.12, ay + sag * 1.15, h * 0.045, h * 0.025, 0.1, 10), '#FFFFFF', 0.95, R, { pen: 0.9, penA: 0.35 });   // a little pillow
-      grassTufts(g, R, w, h * 0.45, h, 16, h * 0.035);
-      flowerDabs(g, R, w * 0.02, h * 0.86, w * 0.2, h * 0.95, 5, h * 0.016, [WC.butter, '#FFFFFF', WC.lilac]);
+      hills(g, R, w, h * 0.3, [WC.hill2, '#E4E2B8']);
+      treeWash(g, R, w * 0.95, h * 0.42, h * 0.3, M.wind ? 1 : 0);
+      wash(g, band(R, w, h * 0.38, 4, h), WC.lawn, 0.85, R);
+      // the vegetable field: furrows running into the distance (perspective), leafy veggie rows on top
+      var vx = w * 0.5, vy = h * 0.4, rows = 7;
+      wash(g, function (t) { t.moveTo(-w * 0.3, h + 4); t.lineTo(w * 0.04, vy + h * 0.02); t.lineTo(w * 0.96, vy + h * 0.02); t.lineTo(w * 1.3, h + 4); t.closePath(); }, WC.furrow, 0.9, R, { pen: 1, penA: 0.25 });
+      for (var i = 0; i <= rows; i++) {
+        var bx = -w * 0.3 + (w * 1.6) * i / rows, tx = w * 0.04 + (w * 0.92) * i / rows;
+        pen(g, 2, 0.22); g.strokeStyle = rgba(WC.furrowD, 0.9); g.beginPath(); g.moveTo(tx, vy + h * 0.02); g.lineTo(bx, h + 4); g.stroke();
+        if (i === rows) break;
+        for (var j = 0; j < 8; j++) {   // the veggie row between two furrow lines
+          var u = Math.pow((j + 0.5) / 8, 1.35), x = (tx + (w * 0.92) / rows / 2) + ((bx + w * 1.6 / rows / 2) - (tx + (w * 0.92) / rows / 2)) * u, y = vy + h * 0.02 + (h - vy) * u, s = h * (0.016 + 0.036 * u);
+          if ((i + j) % 2) wash(g, wobEll(R, x, y - s * 0.4, s, s * 0.7, 0.2, 9), WC.cabbage, 0.9, R, { j: 0.6, pen: 0.8, penA: 0.25 });
+          else { pen(g, Math.max(1, s * 0.25), 0.4); g.strokeStyle = rgba('#A9C48C', 0.95); g.beginPath(); g.moveTo(x, y); g.lineTo(x - s * 0.5, y - s * 1.2); g.moveTo(x, y); g.lineTo(x, y - s * 1.4); g.moveTo(x, y); g.lineTo(x + s * 0.5, y - s * 1.2); g.stroke(); wash(g, wobEll(R, x, y + s * 0.15, s * 0.35, s * 0.2, 0.1, 8), '#F2CDA4', 0.9, R, { j: 0.3 }); }
+        }
+      }
+      // the friendly scarecrow (right): a pole, a cross arm, a patched shirt, a straw hat, a smile
+      var sx = w * 0.8, sg = h * 0.8, sh = h * 0.56, hy = sg - sh;
+      pen(g, 3.2, 0.4); g.strokeStyle = rgba(WC.woodD, 0.95); g.beginPath(); g.moveTo(sx, sg); g.lineTo(sx, hy + sh * 0.12); g.moveTo(sx - sh * 0.36, hy + sh * 0.36); g.lineTo(sx + sh * 0.36, hy + sh * 0.36); g.stroke();
+      wash(g, function (t) { rpoly(t, [[sx - sh * 0.36, hy + sh * 0.3], [sx + sh * 0.36, hy + sh * 0.3], [sx + sh * 0.34, hy + sh * 0.42], [sx + sh * 0.14, hy + sh * 0.42], [sx + sh * 0.16, hy + sh * 0.72], [sx - sh * 0.16, hy + sh * 0.72], [sx - sh * 0.14, hy + sh * 0.42], [sx - sh * 0.34, hy + sh * 0.42]], 4); }, WC.shirt, 0.95, R, { pen: 1.2, penA: 0.4 });
+      wash(g, function (t) { rrect(t, sx + sh * 0.02, hy + sh * 0.5, sh * 0.09, sh * 0.09, 2); }, WC.patch, 0.95, R, { pen: 0.8, penA: 0.4 });
+      pen(g, 1, 0.4); g.beginPath(); g.moveTo(sx, hy + sh * 0.32); g.lineTo(sx, hy + sh * 0.7); g.stroke();
+      [[-1, 0.36], [1, 0.36]].forEach(function (q) { strawBits(g, R, sx + q[0] * sh * 0.4 - 4, hy + sh * 0.33, sx + q[0] * sh * 0.4 + 4, hy + sh * 0.42, 5); });
+      strawBits(g, R, sx - sh * 0.1, hy + sh * 0.7, sx + sh * 0.1, hy + sh * 0.78, 6);
+      wash(g, wobEll(R, sx, hy + sh * 0.2, sh * 0.11, sh * 0.12, 0.05, 12), '#F4E6C8', 0.95, R, { pen: 1.1, penA: 0.45 });
+      wash(g, function (t) { ell(t, sx, hy + sh * 0.1, sh * 0.2, sh * 0.04, 0); }, WC.straw, 0.95, R, { pen: 1, penA: 0.4 });
+      wash(g, function (t) { rpoly(t, [[sx - sh * 0.09, hy + sh * 0.1], [sx - sh * 0.07, hy - sh * 0.01], [sx + sh * 0.07, hy - sh * 0.01], [sx + sh * 0.09, hy + sh * 0.1]], 4); }, WC.straw, 0.95, R, { pen: 1, penA: 0.4 });
+      g.fillStyle = rgba('#C9A3B8', 0.85); g.fillRect(sx - sh * 0.085, hy + sh * 0.065, sh * 0.17, sh * 0.025);
+      dot(g, sx - sh * 0.04, hy + sh * 0.19, Math.max(1.4, sh * 0.012), rgba(PEN, 0.8)); dot(g, sx + sh * 0.04, hy + sh * 0.19, Math.max(1.4, sh * 0.012), rgba(PEN, 0.8));
+      pen(g, 1.4, 0.7); g.beginPath(); g.moveTo(sx - sh * 0.045, hy + sh * 0.235); g.quadraticCurveTo(sx, hy + sh * 0.27, sx + sh * 0.045, hy + sh * 0.235); g.stroke();
+      dot(g, sx - sh * 0.07, hy + sh * 0.23, sh * 0.014, rgba(WC.rose, 0.9)); dot(g, sx + sh * 0.07, hy + sh * 0.23, sh * 0.014, rgba(WC.rose, 0.9));
+      grassTufts(g, R, w, h * 0.4, h * 0.5, 8, h * 0.03);
     },
-    busy: function (w, h) { var gy = h * 0.82, th = h * 0.78; return [{ x: w * 0.1 - h * 0.05, y: gy - th * 0.6, w: h * 0.1, h: th * 0.6 }, { x: w * 0.9 - h * 0.05, y: gy - th * 0.6, w: h * 0.1, h: th * 0.6 }]; }
+    busy: function (w, h) { var sh = h * 0.56, hy = h * 0.8 - sh; return [{ x: w * 0.8 - sh * 0.38, y: hy - 4, w: sh * 0.76, h: sh * 0.8 }]; }
   };
   SCENE.fence = {
     horizon: 0.5, sun: [0.86, 0.22], puddles: [[0.25, 0.92, 0.07], [0.68, 0.9, 0.06]],
@@ -1690,62 +1803,81 @@
     while (boardOrder.length > 8) { var k = boardOrder.shift(); if (boardCache[k]) { boardCache[k].width = 0; boardCache[k].height = 0; } delete boardCache[k]; }
     return c;
   }
-  // --- the light wooden easel
-  var EW = { base: '#E3BC88', dark: '#A7743F', light: '#F5DCB4', grain: 'rgba(167,116,63,0.28)' };
-  function woodBar(ctx, x, y, w, h, r, vertical) {
-    var gr = vertical ? ctx.createLinearGradient(x, 0, x + w, 0) : ctx.createLinearGradient(0, y, 0, y + h);
-    gr.addColorStop(0, EW.light); gr.addColorStop(0.35, EW.base); gr.addColorStop(1, mix(EW.base, EW.dark, 0.3));
-    ctx.fillStyle = gr; ctx.strokeStyle = EW.dark; ctx.lineWidth = 2;
-    ctx.beginPath(); rrect(ctx, x, y, w, h, r); ctx.fill(); ctx.stroke();
+  // --- the rustic wooden farm-sign frame (four planks, butt joints, grain, knots, two little nails) and its two posts
+  var EW = { base: '#B98A5E', dark: '#7E5634', light: '#D6AC7E', grain: 'rgba(110,72,40,0.28)' };
+  function nail(ctx, x, y, r) {
+    dot(ctx, x + r * 0.3, y + r * 0.45, r * 1.15, 'rgba(60,40,20,0.25)');
+    dot(ctx, x, y, r, '#9A97A2'); ctx.strokeStyle = '#5E5A66'; ctx.lineWidth = Math.max(1, r * 0.35); ctx.beginPath(); circ(ctx, x, y, r); ctx.stroke();
+    dot(ctx, x - r * 0.3, y - r * 0.32, r * 0.38, 'rgba(255,255,255,0.8)');
   }
   function drawFrame(ctx, w, h, r, F) {
-    var RO = r + F * 0.6;
-    ctx.fillStyle = 'rgba(70,50,30,0.2)'; ctx.beginPath(); rrect(ctx, -F + 3, -F + 8, w + 2 * F, h + 2 * F, RO); ctx.fill();
-    ctx.beginPath(); rrect(ctx, -F, -F, w + 2 * F, h + 2 * F, RO); rrect(ctx, 0, 0, w, h, r);
-    var wg = ctx.createLinearGradient(0, -F, 0, h + F); wg.addColorStop(0, '#EAC696'); wg.addColorStop(1, '#D9AE78');
-    ctx.fillStyle = wg; ctx.fill('evenodd');
-    ctx.save(); ctx.beginPath(); rrect(ctx, -F, -F, w + 2 * F, h + 2 * F, RO); rrect(ctx, 0, 0, w, h, r); ctx.clip('evenodd');
-    ctx.strokeStyle = EW.grain; ctx.lineWidth = 1.2;
-    for (var gi = 0; gi < 3; gi++) { var o = -F + 3 + gi * F * 0.22; ctx.beginPath(); rrect(ctx, o, o, w - 2 * o, h - 2 * o, Math.max(2, RO + o + F * 0.6)); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(255,244,222,0.9)'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); rrect(ctx, -F + 2.5, -F + 2.5, w + 2 * F - 5, h + 2 * F - 5, RO - 2.5); ctx.stroke();
-    // mitred corner joints
-    ctx.strokeStyle = 'rgba(167,116,63,0.45)'; ctx.lineWidth = 1.4; ctx.beginPath();
-    [[0, 0, -1, -1], [w, 0, 1, -1], [0, h, -1, 1], [w, h, 1, 1]].forEach(function (c) { ctx.moveTo(c[0] + c[2] * r * 0.29, c[1] + c[3] * r * 0.29); ctx.lineTo(c[0] + c[2] * (F + r * 0.2) * 0.9, c[1] + c[3] * (F + r * 0.2) * 0.9); });
-    ctx.stroke();
+    var RO = Math.min(r + F * 0.35, 14);
+    ctx.fillStyle = 'rgba(60,40,20,0.22)'; ctx.beginPath(); rrect(ctx, -F + 4, -F + 9, w + 2 * F, h + 2 * F, RO); ctx.fill();
+    var outer = function (t) { rrect(t, -F, -F, w + 2 * F, h + 2 * F, RO); };
+    ctx.save(); ctx.beginPath(); outer(ctx); rrect(ctx, 0, 0, w, h, r); ctx.clip('evenodd');
+    // four planks: top + bottom run the full width, the sides sit between them
+    var planks = [[-F, -F, w + 2 * F, F, 0], [-F, h, w + 2 * F, F, 1], [-F, 0, F, h, 2], [w, 0, F, h, 3]];
+    planks.forEach(function (p) {
+      var vert = p[4] >= 2, gr = vert ? ctx.createLinearGradient(p[0], 0, p[0] + p[2], 0) : ctx.createLinearGradient(0, p[1], 0, p[1] + p[3]);
+      var b = p[4] % 2 ? mix(EW.base, EW.dark, 0.1) : EW.base;
+      gr.addColorStop(0, mix(b, EW.light, 0.45)); gr.addColorStop(0.4, b); gr.addColorStop(1, mix(b, EW.dark, 0.28));
+      ctx.fillStyle = gr; ctx.fillRect(p[0], p[1], p[2], p[3]);
+      // wood grain: long wavy lines along the plank + a knot
+      ctx.strokeStyle = EW.grain; ctx.lineWidth = 1.1; ctx.beginPath();
+      var R = rnd(17 + p[4] * 31), L = vert ? p[3] : p[2];
+      for (var i = 0; i < 3; i++) {
+        var o = (0.22 + i * 0.28) * (vert ? p[2] : p[3]), ph = R() * 6;
+        for (var s = 0; s <= L; s += 12) {
+          var wv = Math.sin(s * 0.03 + ph) * 1.6, X = vert ? p[0] + o + wv : p[0] + s, Y = vert ? p[1] + s : p[1] + o + wv;
+          if (s === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+      }
+      ctx.stroke();
+      var kx = vert ? p[0] + p[2] * 0.5 : p[0] + L * (0.2 + R() * 0.6), ky = vert ? p[1] + L * (0.25 + R() * 0.5) : p[1] + p[3] * 0.5;
+      ctx.strokeStyle = 'rgba(110,72,40,0.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ell(ctx, kx, ky, vert ? F * 0.14 : F * 0.26, vert ? F * 0.26 : F * 0.14, 0); ctx.stroke();
+      dot(ctx, kx, ky, F * 0.05, 'rgba(110,72,40,0.45)');
+      // the lit top edge of each plank
+      ctx.strokeStyle = 'rgba(255,240,215,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath();
+      if (vert) { ctx.moveTo(p[0] + 1.5, p[1]); ctx.lineTo(p[0] + 1.5, p[1] + p[3]); } else { ctx.moveTo(p[0], p[1] + 1.5); ctx.lineTo(p[0] + p[2], p[1] + 1.5); }
+      ctx.stroke();
+    });
+    // butt joints between the planks
+    ctx.strokeStyle = 'rgba(80,50,28,0.6)'; ctx.lineWidth = 1.6; ctx.beginPath();
+    ctx.moveTo(-F, 0); ctx.lineTo(0, 0); ctx.moveTo(w, 0); ctx.lineTo(w + F, 0); ctx.moveTo(-F, h); ctx.lineTo(0, h); ctx.moveTo(w, h); ctx.lineTo(w + F, h); ctx.stroke();
     ctx.restore();
-    ctx.strokeStyle = EW.dark; ctx.lineWidth = 2.4; ctx.beginPath(); rrect(ctx, -F, -F, w + 2 * F, h + 2 * F, RO); ctx.stroke();
-    ctx.strokeStyle = 'rgba(140,96,52,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); rrect(ctx, -0.5, -0.5, w + 1, h + 1, r + 0.5); ctx.stroke();
+    ctx.strokeStyle = EW.dark; ctx.lineWidth = 2.4; ctx.beginPath(); outer(ctx); ctx.stroke();
+    ctx.strokeStyle = 'rgba(90,58,30,0.6)'; ctx.lineWidth = 1.6; ctx.beginPath(); rrect(ctx, -0.5, -0.5, w + 1, h + 1, r + 0.5); ctx.stroke();
+    // two little nails on the top plank, two on the bottom one
+    var nr = Math.max(2.2, F * 0.13);
+    [[-F / 2, -F / 2], [w + F / 2, -F / 2], [-F / 2, h + F / 2], [w + F / 2, h + F / 2]].forEach(function (q) { nail(ctx, q[0], q[1], nr); });
   }
-  function drawEaselTop(ctx, w, h, F) {
-    // the clamp at the top holding the paper, and the ledge the board rests on
-    var cw = Math.max(40, Math.min(110, w * 0.13)), ch = F + 12;
-    woodBar(ctx, w / 2 - cw / 2, -F - 8, cw, ch, 6);
-    dot(ctx, w / 2, -F - 8 + ch * 0.45, 3.4, EW.dark); dot(ctx, w / 2 - 0.8, -F - 8 + ch * 0.45 - 0.8, 1.6, EW.light);
-    var lx = -F - 14, lw = w + 2 * F + 28, ly = h + F - 6;
-    ctx.fillStyle = 'rgba(70,50,30,0.18)'; ctx.beginPath(); rrect(ctx, lx + 3, ly + 6, lw, 14, 6); ctx.fill();
-    woodBar(ctx, lx, ly, lw, 14, 6);
-    ctx.strokeStyle = 'rgba(255,244,222,0.85)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(lx + 6, ly + 3); ctx.lineTo(lx + lw - 6, ly + 3); ctx.stroke();
-  }
-  /** the easel legs behind the board: two splayed front legs and a back leg (origin = board top-left; call before drawBoard) */
+  /** the two sturdy wooden posts the farm sign is nailed to (origin = board top-left; call BEFORE drawBoard): they start
+   *  behind the board and go down to the ground (board.ground, board-local y, default 1.6 × h). The name is kept from the easel. */
   function drawEaselLegs(ctx, board) {
     if (!ctx || !board) return;
     var w = num(board.w, 0), h = num(board.h, 0); if (!(w > 4 && h > 4)) return;
-    var F = num(board.frame, 22), gy = num(board.ground, h * 1.6), lw = Math.max(12, Math.min(22, w * 0.024));
-    var top = -F - 6, spread = Math.min(w * 0.46, (gy - top) * 0.42);   // the apex hides behind the frame + clamp (QA: it peeked over the screen top)
+    var F = num(board.frame, 22), gy = num(board.ground, h * 1.6), pw = Math.max(16, Math.min(34, w * 0.04));
+    var top = h * 0.25; if (!(gy > top + 4)) return;
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    function leg(x0, x1, wd, col, dk) {
-      var a = Math.atan2(gy - top, x1 - x0), nx = Math.sin(a) * wd / 2, ny = -Math.cos(a) * wd / 2;
-      ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x0 - nx, top - ny); ctx.lineTo(x0 + nx, top + ny); ctx.lineTo(x1 + nx, gy + ny); ctx.lineTo(x1 - nx, gy - ny); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,244,222,0.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0 - nx * 0.4, top - ny * 0.4); ctx.lineTo(x1 - nx * 0.4, gy - ny * 0.4); ctx.stroke();
-      ctx.fillStyle = 'rgba(70,60,40,0.18)'; ctx.beginPath(); ell(ctx, x1, gy + 2, wd * 1.1, wd * 0.3, 0); ctx.fill();
-    }
-    // the back leg (darker, further away), then the two front legs meeting at the top
-    leg(w / 2, w / 2, lw * 0.8, mix(EW.base, EW.dark, 0.35), EW.dark);
-    leg(w / 2 - lw * 0.4, w / 2 - spread, lw, EW.base, EW.dark);
-    leg(w / 2 + lw * 0.4, w / 2 + spread, lw, EW.base, EW.dark);
-    woodBar(ctx, w / 2 - lw * 1.1, top - lw * 0.6, lw * 2.2, lw * 1.2, lw * 0.5);
+    [w * 0.2, w * 0.8].forEach(function (cx, i) {
+      var x0 = cx - pw / 2;
+      ctx.fillStyle = 'rgba(60,70,40,0.22)'; ctx.beginPath(); ell(ctx, cx + 4, gy + 1, pw * 1.1, pw * 0.26, 0); ctx.fill();
+      var gr = ctx.createLinearGradient(x0, 0, x0 + pw, 0);
+      gr.addColorStop(0, EW.light); gr.addColorStop(0.35, EW.base); gr.addColorStop(1, mix(EW.base, EW.dark, 0.4));
+      ctx.fillStyle = gr; ctx.strokeStyle = EW.dark; ctx.lineWidth = 2;
+      ctx.beginPath(); rrect(ctx, x0, top, pw, gy - top + 2, 3); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.beginPath(); rrect(ctx, x0, top, pw, gy - top, 3); ctx.clip();
+      ctx.strokeStyle = EW.grain; ctx.lineWidth = 1.1; ctx.beginPath();
+      [0.3, 0.62].forEach(function (f) { ctx.moveTo(x0 + pw * f, top); ctx.bezierCurveTo(x0 + pw * (f - 0.08), top + (gy - top) * 0.4, x0 + pw * (f + 0.08), top + (gy - top) * 0.6, x0 + pw * f, gy); });
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(110,72,40,0.4)'; ctx.beginPath(); ell(ctx, cx + pw * 0.1, top + (gy - top) * (i ? 0.62 : 0.48), pw * 0.12, pw * 0.24, 0); ctx.stroke();
+      ctx.fillStyle = 'rgba(80,60,40,0.18)'; ctx.fillRect(x0, gy - pw * 0.6, pw, pw * 0.6);   // damp earthy foot
+      ctx.restore();
+      // a grass tuft at the foot
+      ctx.strokeStyle = '#8DB86C'; ctx.lineWidth = 2.2; ctx.beginPath();
+      [[-0.75, -0.5, -14], [-0.4, -0.15, -11], [0.4, 0.2, -12], [0.75, 0.6, -15], [0, -0.05, -9]].forEach(function (q) { var x = cx + q[0] * pw; ctx.moveTo(x, gy + 1); ctx.quadraticCurveTo(x, gy - 4, x + q[1] * 6, gy + q[2]); });
+      ctx.stroke();
+    });
     ctx.restore();
   }
   function drawBoard(ctx, board, scene, season, opt) {
@@ -1778,11 +1910,10 @@
       ctx.restore();
     }
     ctx.restore();
-    if (F > 0) drawEaselTop(ctx, w, h, F);
     ctx.restore();
   }
 
-  // ================================================================= TRAY — just a faint soft grass shadow under the washing line
+  // ================================================================= TRAY — a faint soft ground shadow along a tray row (the train draws its own)
   function drawTray(ctx, tray, season, opt) {
     if (!ctx || !tray) return;
     opt = opt || {};
@@ -1803,102 +1934,228 @@
     ctx.restore();
   }
 
-  // ================================================================= WASHING LINE: rope, posts, pegs
-  var ROPE = [{ f: '#F3EBDD', o: '#B8A88E' }, { f: '#F3EBDD', o: '#B8A88E' }, { f: '#E0D7C6', o: '#978870' }, { f: '#F3EBDD', o: '#B8A88E' }];
-  function ropePath(ctx, P2) {
-    ctx.moveTo(P2[0].x, P2[0].y);
-    if (P2.length === 2) { ctx.lineTo(P2[1].x, P2[1].y); return; }
-    for (var i = 1; i < P2.length - 1; i++) ctx.quadraticCurveTo(P2[i].x, P2[i].y, (P2[i].x + P2[i + 1].x) / 2, (P2[i].y + P2[i + 1].y) / 2);
-    ctx.lineTo(P2[P2.length - 1].x, P2[P2.length - 1].y);
+  // ================================================================= HAY WAGON TRAIN (DESIGN §0.3 / §0.5)
+  // drawTrain(ctx, line, season, t) draws one whole train of `w.lines[i]` in WORLD px (no transform needed), BEHIND the pieces:
+  //   line = { x0, x1, y, groundY, ox, bob, wheelA, wagons: [{x0, x1}], tractor: {x, y, w, h, dir}, a, item? }
+  // Coordinate assumptions (the contract with world.js):
+  //   • wagons[i].x0 / x1 = the CURRENT left / right ends of that wagon's flat bed, already including the drive offset `ox`
+  //     (no `ox` is added here; `ox` is only read as a fallback when `wagons` is missing: then one wagon x0 + ox … x1 + ox).
+  //   • tractor = { x: LEFT edge, y: TOP edge, w, h } of the tractor box, CURRENT (incl. ox); its tyres touch y + h (≈ groundY).
+  //     dir: +1 (default) faces right, −1 mirrored. Missing h → 0.92·w. Missing tractor → none drawn.
+  //   • y = the bed top (= the hay level the pieces stand in); groundY = where the wheels touch the track.
+  //   • bob (px, + = down) moves everything that rides on the springs: the beds, the hay, the couplings, the tractor body,
+  //     cab, fender and exhaust — NOT the wheels (wagon or tractor), which stay on the track.
+  //   • wheelA (rad) = distance / R of the wagon wheel; the wagon wheels turn by wheelA, the tractor's by wheelA·R/r.
+  //   • a (0..1) fades the whole train (globalAlpha); item (px) = the piece size, else tractor.w / 0.95, else 112.
+  // Geometry (S = item): the hay heaps up to ≈ 0.2·S ABOVE y; the wooden bed side board runs y … y + bedH (bedH ≈ 0.2·S, but
+  // ≤ 55 % of groundY − y); wheel radius R = min(0.17·S, 0.45·(groundY − y)), centred at groundY − R.
+  // drawHayFront(ctx, x, y, w, hay, season, t) — straw tufts IN FRONT of a standing piece's bottom: x = the piece's base centre
+  // x, y = the bed top (incl. bob), w = the piece width (pieceBox w). The clump covers x ± 0.55·w, from y − 0.17·w (tuft tips,
+  // more with `hay`) down to y + 0.1·w: a piece whose bottom edge sits at ≤ y + 0.08·w looks planted in the hay.
+  var HAY = { b: '#EBCB7A', d: '#D2AE58', l: '#F7E2A6', o: '#B08A3E' };
+  var WAG = { b: '#C79A64', d: '#8A6440', l: '#DDB98A' };
+  var TRC = { b: '#8FBF8A', d: '#5E8C5A', l: '#BCDCB6', o: '#4E7A4A' };
+  function wetC(hex, wet) { return wet ? mix(hex, '#55627A', 0.2) : hex; }
+  function spokedWheel(ctx, x, y, R, ang, wet, back) {
+    var rim = wetC(back ? mix(WAG.d, '#3A3040', 0.2) : WAG.d, wet), wood = wetC(back ? mix(WAG.b, WAG.d, 0.4) : WAG.b, wet);
+    dot(ctx, x, y, R, wetC('#5E5A66', wet));                                   // iron tyre
+    dot(ctx, x, y, R * 0.8, wood);
+    ctx.strokeStyle = rim; ctx.lineWidth = Math.max(1, R * 0.12); ctx.beginPath(); circ(ctx, x, y, R * 0.8); ctx.stroke();
+    ctx.lineWidth = Math.max(1, R * 0.13); ctx.beginPath();
+    for (var i = 0; i < 6; i++) { var a = ang + i * Math.PI / 3; ctx.moveTo(x + Math.cos(a) * R * 0.2, y + Math.sin(a) * R * 0.2); ctx.lineTo(x + Math.cos(a) * R * 0.76, y + Math.sin(a) * R * 0.76); }
+    ctx.stroke();
+    dot(ctx, x, y, R * 0.24, wetC(back ? WAG.d : '#E9CFA4', wet)); ctx.strokeStyle = rim; ctx.lineWidth = Math.max(0.8, R * 0.08); ctx.beginPath(); circ(ctx, x, y, R * 0.24); ctx.stroke();
+    dot(ctx, x, y, R * 0.08, rim);
+    if (!back) { ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = Math.max(1, R * 0.1); ctx.beginPath(); ctx.arc(x, y, R * 0.9, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke(); }
   }
-  function drawRope(ctx, pts, season) {
-    if (!ctx || !pts || pts.length < 2) return;
-    var P2 = []; for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p && isFinite(p.x) && isFinite(p.y)) P2.push({ x: +p.x, y: +p.y }); }
-    if (P2.length < 2) return;
-    var mi = moodIdx(season), C = ROPE[mi];
-    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(60,50,40,0.12)'; ctx.lineWidth = 5; ctx.save(); ctx.translate(1.5, 4); ctx.beginPath(); ropePath(ctx, P2); ctx.stroke(); ctx.restore();
-    ctx.strokeStyle = C.o; ctx.lineWidth = 5.6; ctx.beginPath(); ropePath(ctx, P2); ctx.stroke();
-    ctx.strokeStyle = C.f; ctx.lineWidth = 3.4; ctx.beginPath(); ropePath(ctx, P2); ctx.stroke();
-    // the twist: short slanted ticks every ~6 px along the polyline
-    ctx.strokeStyle = rgba(C.o, 0.75); ctx.lineWidth = 1.1; ctx.beginPath();
-    var acc = 0, drops = [];
-    for (i = 1; i < P2.length; i++) {
-      var a = P2[i - 1], b = P2[i], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.01) continue;
-      var ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
-      for (var s = (6 - acc % 6) % 6; s < L; s += 6) {
-        var px = a.x + ux * s, py = a.y + uy * s;
-        ctx.moveTo(px - ux * 1.6 + uy * 1.6, py - uy * 1.6 - ux * 1.6); ctx.lineTo(px + ux * 1.6 - uy * 1.6, py + uy * 1.6 + ux * 1.6);
-        if (Math.round((acc + s) / 6) % 7 === 3) drops.push([px, py]);
+  function hayTop(x0, x1, y, hh, seed) {   // points of a bumpy hay heap top from x0 to x1 (heap height hh above y)
+    var n = Math.max(3, Math.round((x1 - x0) / (hh * 1.6))), R = rnd(seed), p = [];
+    for (var i = 0; i <= n; i++) {
+      var u = i / n, edge = Math.min(1, Math.sin(u * Math.PI) * 2.2);
+      p.push([x0 + (x1 - x0) * u, y - hh * (0.25 + 0.75 * edge) * (0.82 + R() * 0.3)]);
+    }
+    return p;
+  }
+  function drawWagon(ctx, x0, x1, y, gy, bob, wa, S, wet, seed, t) {
+    var L = x1 - x0; if (!(L > 4)) return;
+    var D = Math.max(6, gy - y), R = Math.max(5, Math.min(S * 0.17, D * 0.45)), bedH = Math.max(6, Math.min(S * 0.2, D * 0.55)), by = y + bob;
+    var wy = gy - R, wx = [x0 + Math.max(R + 2, L * 0.2), x1 - Math.max(R + 2, L * 0.2)];
+    if (wx[1] - wx[0] < R * 2.2) { var mxw = (x0 + x1) / 2; wx = [mxw - R * 1.15, mxw + R * 1.15]; }
+    // the far-side wheels peek out behind
+    wx.forEach(function (x) { spokedWheel(ctx, x + R * 0.32, wy - R * 0.14, R * 0.94, wa + 0.3, wet, true); });
+    // chassis beam
+    ctx.fillStyle = wetC(WAG.d, wet); ctx.fillRect(x0 + L * 0.06, by + bedH - 1, L * 0.88, Math.max(3, R * 0.35));
+    // the hay heap (behind the pieces)
+    var hh = S * 0.2, top = hayTop(x0 + 2, x1 - 2, by + 1, hh, seed);
+    ctx.beginPath(); ctx.moveTo(x0 + 1, by + 4); ctx.lineTo(top[0][0], top[0][1]);
+    for (var i = 1; i < top.length; i++) { var a = top[i - 1], b = top[i]; ctx.quadraticCurveTo(a[0] + (b[0] - a[0]) * 0.5, Math.min(a[1], b[1]) - hh * 0.18, b[0], b[1]); }
+    ctx.lineTo(x1 - 1, by + 4); ctx.closePath();
+    var hg = ctx.createLinearGradient(0, by - hh, 0, by + 4); hg.addColorStop(0, wetC(HAY.l, wet)); hg.addColorStop(0.55, wetC(HAY.b, wet)); hg.addColorStop(1, wetC(HAY.d, wet));
+    ctx.fillStyle = hg; ctx.fill(); ctx.strokeStyle = wetC(HAY.o, wet); ctx.lineWidth = 1.6; ctx.stroke();
+    // straw texture: short strokes, a few sticking out of the top
+    var Rr = rnd(seed + 5); ctx.strokeStyle = rgba(wetC(HAY.o, wet), 0.55); ctx.lineWidth = 1.1; ctx.lineCap = 'round'; ctx.beginPath();
+    for (i = 0; i < Math.round(L / 7); i++) { var sx = x0 + 6 + Rr() * (L - 12), sy = by - Rr() * hh * 0.8, an = -0.6 + Rr() * 1.2; ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(an) * 7, sy + Math.sin(an) * 4); }
+    ctx.stroke();
+    ctx.strokeStyle = wetC(HAY.d, wet); ctx.lineWidth = 1.4; ctx.beginPath();
+    top.forEach(function (p, k) { if (k % 2) return; var sw = Math.sin(t * 2.2 + k) * 1.5; ctx.moveTo(p[0], p[1] + 2); ctx.lineTo(p[0] - 4 + sw, p[1] - hh * 0.22); ctx.moveTo(p[0] + 3, p[1] + 2); ctx.lineTo(p[0] + 6 + sw, p[1] - hh * 0.16); });
+    ctx.stroke();
+    // the wooden flat bed's side board with low rails (stakes) at the ends and in the middle
+    var gr = ctx.createLinearGradient(0, by, 0, by + bedH); gr.addColorStop(0, wetC(WAG.l, wet)); gr.addColorStop(0.45, wetC(WAG.b, wet)); gr.addColorStop(1, wetC(mix(WAG.b, WAG.d, 0.35), wet));
+    ctx.fillStyle = gr; ctx.strokeStyle = wetC(WAG.d, wet); ctx.lineWidth = 2;
+    ctx.beginPath(); rrect(ctx, x0, by, L, bedH, Math.min(4, bedH / 3)); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = rgba(wetC(WAG.d, wet), 0.55); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0 + 3, by + bedH * 0.5); ctx.lineTo(x1 - 3, by + bedH * 0.5); ctx.stroke();
+    var stakes = [x0 + 3, x1 - 3], nS = Math.floor(L / (S * 0.9)); for (i = 1; i < nS; i++) stakes.push(x0 + L * i / nS);
+    var sw2 = Math.max(4, S * 0.05), st = S * 0.11;
+    stakes.forEach(function (sx2, k) {
+      var xx = k === 0 ? sx2 : k === 1 ? sx2 - sw2 : sx2 - sw2 / 2;
+      ctx.fillStyle = wetC(mix(WAG.b, WAG.d, 0.15), wet); ctx.strokeStyle = wetC(WAG.d, wet); ctx.lineWidth = 1.6;
+      ctx.beginPath(); rrect(ctx, xx, by - st, sw2, bedH + st, Math.min(2.5, sw2 / 2)); ctx.fill(); ctx.stroke();
+      dot(ctx, xx + sw2 / 2, by + bedH * 0.5, Math.max(1, sw2 * 0.18), wetC('#6E6476', wet));
+    });
+    if (wet) {   // rain beads on the board
+      for (i = 0; i < Math.round(L / 30); i++) dot(ctx, x0 + 8 + ((i * 37) % Math.max(1, L - 16)), by + bedH * 0.3 + (i % 2) * bedH * 0.35, 1.3, 'rgba(225,238,250,0.9)');
+    }
+    // the near-side wheels (in front of the board's bottom edge)
+    wx.forEach(function (x) { spokedWheel(ctx, x, wy, R, wa, wet, false); });
+    return { by: by, bedH: bedH, R: R };
+  }
+  function drawTractorBox(ctx, tr, bob, wa, Rw, wet, t, puff) {
+    var w = num(tr.w, 0); if (!(w > 4)) return;
+    var h = num(tr.h, w * 0.92); if (!(h > 4)) h = w * 0.92;
+    var k = Math.min(w / 100, h / 92), x = num(tr.x, 0), yb = num(tr.y, 0) + h, dir = tr.dir === -1 || tr.dir < 0 ? -1 : 1;
+    ctx.save();
+    ctx.translate(x + w / 2, yb); ctx.scale(dir * k, k); ctx.translate(-50, 0);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    var B = wetC(TRC.b, wet), Dk = wetC(TRC.d, wet), O = wetC(TRC.o, wet), Lt = wetC(TRC.l, wet), cream = wetC('#F6EBD2', wet), bb = bob / k;
+    var lw = 2.6;
+    // the soft ground shadow
+    ctx.fillStyle = 'rgba(60,50,30,0.18)'; ctx.beginPath(); ell(ctx, 52, 1, 52, 4.5, 0); ctx.fill();
+    // exhaust puffs (drift back, up-left, with t)
+    for (var i = 0; i < 4; i++) {
+      var ph = (t * 0.8 + i / 4) % 1, px = 66 - ph * (26 + puff * 20), py = -82 + bb - ph * 34, pr = 3.5 + ph * 8;
+      dot(ctx, px, py, pr, rgba('#FFFFFF', (0.75 + 0.2 * puff) * (1 - ph)));
+    }
+    ctx.save(); ctx.translate(0, bb);
+    // exhaust pipe
+    ctx.fillStyle = wetC('#A9A6B2', wet); ctx.strokeStyle = wetC('#6E6A7A', wet); ctx.lineWidth = lw * 0.8;
+    ctx.beginPath(); rrect(ctx, 62, -80, 7, 32, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = wetC('#6E6A7A', wet); ctx.beginPath(); rrect(ctx, 60, -83, 11, 5, 2); ctx.fill();
+    // cab (sage) with a big window and a cream roof
+    ctx.fillStyle = B; ctx.strokeStyle = O; ctx.lineWidth = lw;
+    ctx.beginPath(); rrect(ctx, 6, -84, 40, 56, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = wetC('#EAF3F4', wet); ctx.beginPath(); rrect(ctx, 13, -76, 26, 24, 6); ctx.fill();
+    ctx.strokeStyle = O; ctx.lineWidth = lw * 0.7; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ell(ctx, 20, -69, 3, 5.5, 0.5); ctx.fill();
+    ctx.fillStyle = cream; ctx.strokeStyle = wetC('#B8A27E', wet); ctx.lineWidth = lw * 0.9;
+    ctx.beginPath(); rrect(ctx, 0, -93, 54, 12, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(8, -90, 30, 2.4);
+    // hood: round and soft, with headlight eyes and a smile on its side
+    var hg = ctx.createLinearGradient(0, -58, 0, -16); hg.addColorStop(0, Lt); hg.addColorStop(0.35, B); hg.addColorStop(1, Dk);
+    ctx.fillStyle = hg; ctx.strokeStyle = O; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(36, -20); ctx.lineTo(36, -50); ctx.quadraticCurveTo(36, -58, 46, -58); ctx.lineTo(84, -58); ctx.quadraticCurveTo(100, -58, 100, -40); ctx.lineTo(100, -26); ctx.quadraticCurveTo(100, -18, 92, -18); ctx.lineTo(40, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = rgba(Dk, 0.6); ctx.lineWidth = 1.6; ctx.beginPath(); for (i = 0; i < 4; i++) { ctx.moveTo(93 + i * 0 , -50 + i * 7); ctx.lineTo(99, -50 + i * 7); } ctx.stroke();   // grille
+    var blink = (t % 4.2) > 4.05 ? 1 : 0;
+    [[66, -42], [83, -42]].forEach(function (e) {
+      dot(ctx, e[0], e[1], 8.6, cream); ctx.strokeStyle = O; ctx.lineWidth = lw * 0.7; ctx.beginPath(); circ(ctx, e[0], e[1], 8.6); ctx.stroke();
+      if (blink) { ctx.strokeStyle = EYE; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(e[0] - 4, e[1]); ctx.quadraticCurveTo(e[0] + 1, e[1] - 4, e[0] + 5, e[1]); ctx.stroke(); }
+      else eye(ctx, e[0] + 1.5, e[1] + 0.5, 4.4, 0);
+    });
+    oval(ctx, 60, -30, 4.4, 2.6, 0, rgba(CHEEK, 0.85)); oval(ctx, 91, -30, 4, 2.4, 0, rgba(CHEEK, 0.85));
+    smile(ctx, 75, -31, 7, 0.9, wetC('#3E5A3C', wet));
+    ctx.restore();
+    // wheels (on the track: no bob), big back + small front, tread nubs turning with wheelA
+    [[28, 26], [84, 15]].forEach(function (q) {
+      var cx = q[0], r = q[1], cy = -r, ang = wa * Rw / (r * k);
+      dot(ctx, cx, cy, r, wetC('#5E5A66', wet));
+      ctx.strokeStyle = wetC('#3E3A46', wet); ctx.lineWidth = Math.max(1.5, r * 0.14); ctx.beginPath();
+      for (var j = 0; j < 12; j++) { var a = ang + j * TAU / 12; ctx.moveTo(cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8); ctx.lineTo(cx + Math.cos(a) * r * 0.98, cy + Math.sin(a) * r * 0.98); }
+      ctx.stroke();
+      dot(ctx, cx, cy, r * 0.56, cream); ctx.strokeStyle = wetC('#B8A27E', wet); ctx.lineWidth = 1.6; ctx.beginPath(); circ(ctx, cx, cy, r * 0.56); ctx.stroke();
+      dot(ctx, cx, cy, r * 0.28, B); ctx.strokeStyle = O; ctx.lineWidth = 1.4; ctx.beginPath(); circ(ctx, cx, cy, r * 0.28); ctx.stroke();
+      ctx.strokeStyle = wetC('#B8A27E', wet); ctx.lineWidth = 1.6; ctx.beginPath();
+      for (j = 0; j < 5; j++) { a = ang + j * TAU / 5; ctx.moveTo(cx + Math.cos(a) * r * 0.33, cy + Math.sin(a) * r * 0.33); ctx.lineTo(cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5); }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = r * 0.1; ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+    });
+    // the fender arching over the big back wheel (rides on the springs)
+    ctx.save(); ctx.translate(0, bb);
+    ctx.fillStyle = B; ctx.strokeStyle = O; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.arc(28, -26, 33, Math.PI + 0.05, TAU - 0.05); ctx.arc(28, -26, 28, TAU - 0.07, Math.PI + 0.07, true); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+  function drawTrain(ctx, line, season, t) {
+    if (!ctx || !line) return;
+    var y = num(line.y, NaN); if (!isFinite(y)) return;
+    var gy = num(line.groundY, y + 50), ox = num(line.ox, 0), bob = num(line.bob, 0), wa = num(line.wheelA, 0), tt = num(t, 0);
+    var al = line.a == null ? 1 : clamp01(line.a); if (al <= 0.001) return;
+    var tr = line.tractor && num(line.tractor.w, 0) > 4 ? line.tractor : null;
+    var S = num(line.item, 0) > 4 ? num(line.item, 112) : tr ? num(tr.w, 106) / 0.95 : 112;
+    var wet = moodIdx(season) === 2;
+    var wg = (line.wagons && line.wagons.length ? line.wagons : [{ x0: num(line.x0, 0) + ox, x1: num(line.x1, 0) + ox }])
+      .map(function (q) { return { x0: num(q && q.x0, 0), x1: num(q && q.x1, 0) }; }).filter(function (q) { return q.x1 - q.x0 > 4; })
+      .sort(function (a, b) { return a.x0 - b.x0; });
+    if (!wg.length && !tr) return;
+    ctx.save(); ctx.globalAlpha *= al; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // one soft ground shadow under the whole train
+    var sx0 = wg.length ? wg[0].x0 : num(tr.x, 0), sx1 = tr ? num(tr.x, 0) + num(tr.w, 0) : wg[wg.length - 1].x1;
+    var sg = ctx.createLinearGradient(0, gy - 6, 0, gy + 6); sg.addColorStop(0, 'rgba(60,50,30,0)'); sg.addColorStop(0.5, 'rgba(60,50,30,0.22)'); sg.addColorStop(1, 'rgba(60,50,30,0)');
+    ctx.fillStyle = sg; ctx.beginPath(); ell(ctx, (sx0 + sx1) / 2, gy, (sx1 - sx0) / 2 + 8, 6, 0); ctx.fill();
+    // couplings first (they tuck under the beds): wagon → wagon → tractor
+    var D = Math.max(6, gy - y), bedH = Math.max(6, Math.min(S * 0.2, D * 0.55)), cy = y + bob + bedH * 0.7;
+    var ends = wg.map(function (q) { return [q.x0, q.x1]; }); if (tr) ends.push([num(tr.x, 0) + num(tr.w, 0) * 0.05, 0]);
+    ctx.strokeStyle = wetC('#6E6476', wet); ctx.lineWidth = Math.max(2.5, S * 0.035);
+    for (var i = 0; i + 1 < ends.length; i++) {
+      var a0 = ends[i][1] - 4, a1 = ends[i + 1][0] + 4; if (a1 - a0 < 1) continue;
+      ctx.beginPath(); ctx.moveTo(a0, cy); ctx.lineTo(a1, cy); ctx.stroke();
+      dot(ctx, a0 + 3, cy, ctx.lineWidth * 0.9, wetC('#9A97A2', wet)); dot(ctx, a1 - 3, cy, ctx.lineWidth * 0.9, wetC('#9A97A2', wet));
+    }
+    wg.forEach(function (q, k) { drawWagon(ctx, q.x0, q.x1, y, gy, bob, wa, S, wet, 101 + k * 17 + Math.round(num(line.row, 0)) * 53, tt); });
+    if (tr) {
+      var Rw = Math.max(5, Math.min(S * 0.17, D * 0.45));
+      drawTractorBox(ctx, tr, bob, wa, Rw, wet, tt, clamp01(Math.abs(num(line.vx, 0)) / 300));
+    }
+    ctx.restore();
+  }
+  /** straw tufts in front of a standing piece's bottom (see the block comment above) */
+  function drawHayFront(ctx, x, y, w, hay, season, t) {
+    if (!ctx) return;
+    x = num(x, 0); y = num(y, 0); w = num(w, 112); if (!(w > 2)) return;
+    var p = clamp01(hay), tt = num(t, 0), wet = moodIdx(season) === 2, hw = w * 0.55, th = w * (0.17 + 0.08 * p);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    var R = rnd(hashS('hay' + Math.round(w))), n = 9;
+    // the clump: a low bumpy mound
+    ctx.beginPath(); ctx.moveTo(x - hw, y + w * 0.1);
+    for (var i = 0; i <= n; i++) {
+      var u = i / n, bx = x - hw + 2 * hw * u, by = y - w * 0.06 * Math.sin(u * Math.PI) - (i % 2 ? w * 0.035 : 0) * Math.sin(u * Math.PI);
+      ctx.lineTo(bx, by);
+    }
+    ctx.lineTo(x + hw, y + w * 0.1); ctx.quadraticCurveTo(x, y + w * 0.14, x - hw, y + w * 0.1); ctx.closePath();
+    var g = ctx.createLinearGradient(0, y - w * 0.1, 0, y + w * 0.12); g.addColorStop(0, wetC(HAY.l, wet)); g.addColorStop(0.5, wetC(HAY.b, wet)); g.addColorStop(1, wetC(HAY.d, wet));
+    ctx.fillStyle = g; ctx.fill();
+    // straws sticking up (sway; puff wider with hay)
+    for (i = 0; i < 16; i++) {
+      var sx = x - hw * 0.92 + R() * hw * 1.84, edge = 1 - Math.abs(sx - x) / hw, lean = (sx - x) / hw * (0.35 + 0.5 * p) + Math.sin(tt * 2.6 + i) * 0.08, L = th * (0.45 + 0.55 * R()) * (0.5 + 0.5 * edge) * (1 + 0.4 * p);
+      ctx.strokeStyle = wetC(i % 3 ? HAY.d : HAY.o, wet); ctx.lineWidth = Math.max(1.1, w * 0.016);
+      ctx.beginPath(); ctx.moveTo(sx, y + w * 0.04); ctx.quadraticCurveTo(sx + lean * L * 0.4, y - L * 0.5, sx + lean * L, y - L); ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(wetC(HAY.o, wet), 0.7); ctx.lineWidth = Math.max(1, w * 0.012); ctx.beginPath();
+    for (i = 0; i < 8; i++) { var ax = x - hw * 0.8 + R() * hw * 1.6, ay = y + w * (0.01 + R() * 0.07); ctx.moveTo(ax, ay); ctx.lineTo(ax + (R() - 0.5) * w * 0.12, ay + (R() - 0.5) * w * 0.02); }
+    ctx.stroke();
+    if (p > 0.02) {   // loose straw bits flying out
+      for (i = 0; i < 7; i++) {
+        var an = -Math.PI * (0.15 + 0.7 * (i / 6)), d = w * (0.25 + 0.45 * (1 - p)) * (0.7 + 0.3 * ((i * 7) % 3)), bx2 = x + Math.cos(an) * d, by2 = y - w * 0.05 + Math.sin(an) * d * 0.7;
+        ctx.save(); ctx.globalAlpha *= p; ctx.translate(bx2, by2); ctx.rotate(an + tt * 6 + i);
+        ctx.strokeStyle = wetC(i % 2 ? HAY.d : HAY.o, wet); ctx.lineWidth = Math.max(1.2, w * 0.018); ctx.beginPath(); ctx.moveTo(-w * 0.04, 0); ctx.lineTo(w * 0.04, 0); ctx.stroke();
+        ctx.restore();
       }
-      acc += L;
     }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 0.9; ctx.save(); ctx.translate(0, -0.9); ctx.beginPath(); ropePath(ctx, P2); ctx.stroke(); ctx.restore();
-    if (mi === 2) drops.forEach(function (d) {   // rain: little beads hanging under the wet rope
-      ctx.fillStyle = 'rgba(190,215,232,0.95)'; ctx.beginPath(); ctx.moveTo(d[0], d[1] + 1); ctx.quadraticCurveTo(d[0] + 2.6, d[1] + 4, d[0], d[1] + 6.4); ctx.quadraticCurveTo(d[0] - 2.6, d[1] + 4, d[0], d[1] + 1); ctx.fill();
-      dot(ctx, d[0] - 0.6, d[1] + 4, 0.8, 'rgba(255,255,255,0.95)');
-    });
-    // knots at both ends
-    [P2[0], P2[P2.length - 1]].forEach(function (k) {
-      ctx.fillStyle = C.f; ctx.strokeStyle = C.o; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ell(ctx, k.x, k.y, 5.6, 4.4, 0); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(k.x - 2.5, k.y - 3.2); ctx.lineTo(k.x + 1, k.y + 3.6); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(k.x + 1, k.y + 4); ctx.quadraticCurveTo(k.x + 3, k.y + 10, k.x + 1, k.y + 14); ctx.stroke();
-    });
     ctx.restore();
   }
-  var POST = [{ b: '#B98A5E', d: '#7A5532', l: '#D4A87C' }, { b: '#B98A5E', d: '#7A5532', l: '#D4A87C' }, { b: '#9E7350', d: '#634428', l: '#B98E68' }, { b: '#B98A5E', d: '#7A5532', l: '#D4A87C' }];
-  function drawPost(ctx, x, yTop, yBottom, season) {
-    if (!ctx) return;
-    x = num(x, 0); yTop = num(yTop, 0); yBottom = num(yBottom, yTop + 100); if (!(yBottom - yTop > 4)) return;
-    var mi = moodIdx(season), C = POST[mi], pw = 16, r = pw / 2;
-    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.fillStyle = 'rgba(50,70,40,0.18)'; ctx.beginPath(); ell(ctx, x + 4, yBottom, pw * 1.3, 4, 0); ctx.fill();
-    function body(t) { t.moveTo(x - r, yBottom); t.lineTo(x - r, yTop + r); t.arc(x, yTop + r, r, Math.PI, TAU); t.lineTo(x + r, yBottom); t.closePath(); }
-    var gr = ctx.createLinearGradient(x - r, 0, x + r, 0); gr.addColorStop(0, C.l); gr.addColorStop(0.4, C.b); gr.addColorStop(1, mix(C.b, C.d, 0.35));
-    ctx.fillStyle = gr; ctx.beginPath(); body(ctx); ctx.fill();
-    ctx.save(); ctx.beginPath(); body(ctx); ctx.clip();
-    ctx.strokeStyle = rgba(C.d, 0.35); ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.moveTo(x - 2, yTop + r + 4); ctx.quadraticCurveTo(x - 4, (yTop + yBottom) / 2, x - 1, yBottom); ctx.moveTo(x + 3.5, yTop + r * 2); ctx.quadraticCurveTo(x + 2, (yTop + yBottom) * 0.55, x + 4, yBottom); ctx.stroke();
-    ctx.beginPath(); ell(ctx, x + 1, yTop + (yBottom - yTop) * 0.42, 1.8, 3.4, 0); ctx.stroke();
-    if (mi === 2) { ctx.fillStyle = 'rgba(80,60,40,0.18)'; ctx.fillRect(x - r, yTop, pw * 0.45, yBottom - yTop); }
-    ctx.restore();
-    ctx.strokeStyle = C.d; ctx.lineWidth = 2.2; ctx.beginPath(); body(ctx); ctx.stroke();
-    ctx.fillStyle = rgba('#FFFFFF', 0.35); ctx.beginPath(); ell(ctx, x - 2.5, yTop + r * 0.8, 2.4, 3.6, -0.4); ctx.fill();
-    // a grass tuft at the foot
-    ctx.strokeStyle = '#8DB86C'; ctx.lineWidth = 2.2; ctx.beginPath();
-    [[-11, -7, -14], [-6, -2, -12], [6, 3, -11], [11, 9, -15], [0, -1, -9]].forEach(function (q) { ctx.moveTo(x + q[0], yBottom + 1); ctx.quadraticCurveTo(x + q[0], yBottom - 4, x + q[1] + q[0] * 0.3, yBottom + q[2]); });
-    ctx.stroke();
-    ctx.restore();
-  }
-  /** wooden clothes peg; origin = clip point on the rope; size = item size; open 0..1 */
-  function drawPeg(ctx, size, open, season) {
-    if (!ctx) return;
-    var S = num(size, 112); if (!(S > 4)) return;
-    var o = clamp01(open), mi = moodIdx(season), k = S / 112;
-    var C = mi === 2 ? { b: '#D2AE84', d: '#8A6640', l: '#E4C8A2' } : { b: '#E2C194', d: '#9A7448', l: '#F4DDB8' };
-    var top = -9 * k, bot = 22.4 * k, hw = 4.2 * k, pv = 1 * k, ang = o * 0.32;
-    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    function prong(sg) {
-      ctx.save(); ctx.translate(sg * hw * 0.55, pv); ctx.rotate(-sg * ang); ctx.translate(-sg * hw * 0.55, -pv);
-      var x0 = sg < 0 ? -hw * 2 : 0, x1 = sg < 0 ? 0 : hw * 2;
-      ctx.fillStyle = sg < 0 ? C.l : C.b; ctx.strokeStyle = C.d; ctx.lineWidth = Math.max(1, 1.3 * k);
-      ctx.beginPath();
-      ctx.moveTo(x0 + (sg < 0 ? 0.6 : 0) * k, top); ctx.lineTo(x1 - (sg > 0 ? 0.6 : 0) * k, top);
-      ctx.lineTo(x1 - (sg > 0 ? 1.2 * k : 0), bot); ctx.quadraticCurveTo((x0 + x1) / 2, bot + 1.6 * k, x0 + (sg < 0 ? 1.2 * k : 0), bot);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = rgba(C.d, 0.4); ctx.lineWidth = Math.max(0.6, 0.8 * k); ctx.beginPath(); ctx.moveTo((x0 + x1) / 2, top + 3 * k); ctx.lineTo((x0 + x1) / 2, bot - 4 * k); ctx.stroke();
-      ctx.restore();
-    }
-    ctx.fillStyle = 'rgba(40,30,20,0.16)'; ctx.beginPath(); rrect(ctx, -hw * 2 + 1.5 * k, top + 2 * k, hw * 4, bot - top, hw); ctx.fill();
-    prong(-1); prong(1);
-    // the metal spring coil at the pivot (on the rope)
-    ctx.fillStyle = '#D4D2DA'; ctx.strokeStyle = '#7E7A8C'; ctx.lineWidth = Math.max(0.8, 1 * k);
-    ctx.beginPath(); rrect(ctx, -hw * 2.3, pv - 2.4 * k, hw * 4.6, 4.8 * k, 2.4 * k); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); for (var i = 1; i < 4; i++) { var cx = -hw * 2.3 + hw * 4.6 * i / 4; ctx.moveTo(cx, pv - 2.4 * k); ctx.lineTo(cx + 0.8 * k, pv + 2.4 * k); } ctx.stroke();
-    ctx.restore();
-  }
+  // removed with the washing line: harmless no-op stubs so old render calls never crash (the lead removes the calls)
+  function drawRope() {}
+  function drawPost() {}
+  function drawPeg() {}
 
   // ================================================================= BUBBLE
   function drawBubble(ctx, r, opt) {
@@ -2007,17 +2264,22 @@
     ctx.strokeStyle = '#F1D6B8'; ctx.lineWidth = s * 0.03;
     ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(s * 0.18, s * 0.5); ctx.moveTo(0, s * 0.62); ctx.lineTo(s * 0.18, s * 0.62); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ell(ctx, -s * 0.03, s * 0.12, s * 0.025, s * 0.07, 0); ctx.fill();
-    // cuff: Nana's warm brown fur
-    ctx.fillStyle = '#9A6B4B'; ctx.strokeStyle = '#5A3A26'; ctx.lineWidth = s * 0.035;
+    // cuff: Nana's pale buff giraffe coat with two caramel patches
+    ctx.fillStyle = '#F3DDB0'; ctx.strokeStyle = '#8A5E3A'; ctx.lineWidth = s * 0.035;
     ctx.beginPath(); rrect(ctx, -s * 0.25, s * 0.76, s * 0.46, s * 0.15, s * 0.07); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#B98A66'; ctx.lineWidth = s * 0.02; ctx.beginPath();
-    for (var fi = 0; fi < 5; fi++) { var fx = -s * 0.18 + fi * s * 0.08; ctx.moveTo(fx, s * 0.8); ctx.lineTo(fx + s * 0.02, s * 0.86); } ctx.stroke();
+    ctx.fillStyle = '#C98B57'; ctx.beginPath(); ell(ctx, -s * 0.13, s * 0.83, s * 0.06, s * 0.04, 0.2); ell(ctx, s * 0.08, s * 0.84, s * 0.07, s * 0.045, -0.3); ctx.fill();
     ctx.restore();
   }
 
-  // ================================================================= GARDEN finale bits: sunflower, bed flowers, seed, frog
-  var PLANT = { stem: '#7DB063', stemD: '#4E7A3A', leaf: '#86BC6A', leafD: '#4E7A3A', leafL: '#B4DA98' };
+  // ================================================================= FARM finale bits: pumpkin patch, giant prize pumpkin, seed, piglet
+  var PLANT = { stem: '#7DB063', stemD: '#4E7A3A', leaf: '#8CC070', leafD: '#557F40', leafL: '#B8DC9C', vine: '#6E9E52' };
+  var PUMPKIN = [
+    { b: '#F2A65A', d: '#C27434', l: '#F9CB94', o: '#A0602A', rw: 0.36, rh: 0.29, n: 5 },   // 0 round soft orange
+    { b: '#F4EAD2', d: '#CDBB94', l: '#FFFBEF', o: '#A8946A', rw: 0.3, rh: 0.21, n: 5 },    // 1 little cream-white (flat)
+    { b: '#C9C46A', d: '#8E8A3E', l: '#E8E4A8', o: '#77732E', rw: 0.22, rh: 0.33, n: 0 }    // 2 striped green-gold gourd
+  ];
   function ease(v) { v = clamp01(v); return v * v * (3 - 2 * v); }
+  function backOut(v) { v = clamp01(v); var s = 1.9; v -= 1; return 1 + v * v * ((s + 1) * v + s); }
   function leafPath(t, x, y, L, a, wd) {   // a pointed leaf from (x, y) of length L at angle a
     var ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L, nx = -Math.sin(a) * L * wd, ny = Math.cos(a) * L * wd;
     var mx = (x + ex) / 2, my = (y + ey) / 2;
@@ -2028,134 +2290,174 @@
     ctx.beginPath(); leafPath(ctx, x, y, L, a, wd); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = rgba(PLANT.leafL, 0.9); ctx.lineWidth = lw * 0.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L * 0.8, y + Math.sin(a) * L * 0.8); ctx.stroke();
   }
-  function petal(ctx, L, wd) { ctx.moveTo(0, 0); ctx.quadraticCurveTo(wd, L * 0.45, 0, L); ctx.quadraticCurveTo(-wd, L * 0.45, 0, 0); ctx.closePath(); }
-
-  /** the giant finale sunflower; origin = bottom centre (stem base), size = width; height ≈ 1.5 × size */
-  function drawBloom(ctx, size, open, t) {
-    if (!ctx) return;
-    var W = num(size, 160); if (!(W > 2)) return;
-    var a = clamp01(open), tt = num(t, 0), lw = Math.max(1.5, W * 0.016), hy = -W * 1.08, sw = Math.sin(tt * 1.3) * 0.025;
-    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    oval(ctx, 0, 0, W * 0.3, W * 0.05, 0, 'rgba(50,70,40,0.22)');
-    ctx.rotate(sw);
-    // stem + two big leaves
-    ctx.strokeStyle = PLANT.stemD; ctx.lineWidth = W * 0.075 + lw * 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(W * 0.05, hy * 0.5, 0, hy); ctx.stroke();
-    ctx.strokeStyle = PLANT.stem; ctx.lineWidth = W * 0.075; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(W * 0.05, hy * 0.5, 0, hy); ctx.stroke();
-    ctx.strokeStyle = rgba(PLANT.leafL, 0.8); ctx.lineWidth = W * 0.015; ctx.beginPath(); ctx.moveTo(-W * 0.015, -W * 0.05); ctx.quadraticCurveTo(W * 0.03, hy * 0.5, -W * 0.015, hy * 0.85); ctx.stroke();
-    var lf = 0.75 + 0.25 * ease(a * 2);
-    drawLeaf(ctx, W * 0.01, -W * 0.34, W * 0.42 * lf, Math.PI + 0.45 + Math.sin(tt * 1.7) * 0.04, 0.32, lw);
-    drawLeaf(ctx, W * 0.025, -W * 0.6, W * 0.4 * lf, -0.5 + Math.sin(tt * 1.5 + 1) * 0.04, 0.32, lw);
-    // glow behind the head
-    if (a > 0.02) {
-      var gk = ease(a), gr = ctx.createRadialGradient(0, hy, 0, 0, hy, W * (0.4 + 0.35 * gk));
-      gr.addColorStop(0, 'rgba(255,240,160,' + (0.75 * gk).toFixed(3) + ')'); gr.addColorStop(0.55, 'rgba(255,214,90,' + (0.3 * gk).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,214,90,0)');
-      ctx.fillStyle = gr; ctx.fillRect(-W, hy - W, W * 2, W * 2);
-      for (var i = 0; i < 12; i++) {   // soft rays
-        var ra = i * TAU / 12 + tt * 0.25, rl = W * (0.62 + 0.1 * (i % 2)) * gk;
-        ctx.fillStyle = 'rgba(255,244,190,' + (0.22 * gk).toFixed(3) + ')';
-        ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(Math.cos(ra - 0.06) * rl, hy + Math.sin(ra - 0.06) * rl); ctx.lineTo(Math.cos(ra + 0.06) * rl, hy + Math.sin(ra + 0.06) * rl); ctx.closePath(); ctx.fill();
-      }
-    }
-    var dr = W * (0.13 + 0.07 * ease(a)), pl = W * 0.26 * ease((a - 0.05) / 0.95), pw = W * 0.075;
-    ctx.save(); ctx.translate(0, hy);
-    // green sepals (the closed bud) — always under the petals
-    for (i = 0; i < 10; i++) {
-      ctx.save(); ctx.rotate(i * TAU / 10 + 0.15); ctx.translate(0, dr * 0.7);
-      ctx.fillStyle = PLANT.stem; ctx.strokeStyle = PLANT.stemD; ctx.lineWidth = lw * 0.8; ctx.beginPath(); petal(ctx, dr * 0.7 + W * 0.04, W * 0.05); ctx.fill(); ctx.stroke(); ctx.restore();
-    }
-    if (pl > 0.5) {
-      [[16, 0, '#F4B732', '#B8801A'], [16, TAU / 32, '#FFD54A', '#C9921C']].forEach(function (ring, ri) {
-        for (var j = 0; j < ring[0]; j++) {
-          var an = j * TAU / ring[0] + ring[1] + Math.sin(tt * 2 + j) * 0.02;
-          ctx.save(); ctx.rotate(an); ctx.translate(0, dr * 0.82);
-          ctx.fillStyle = ring[2]; ctx.strokeStyle = ring[3]; ctx.lineWidth = lw * 0.8;
-          ctx.beginPath(); petal(ctx, pl * (ri ? 0.92 : 1), pw * (ri ? 1 : 0.9)); ctx.fill(); ctx.stroke();
-          if (ri) { ctx.strokeStyle = 'rgba(255,246,200,0.8)'; ctx.lineWidth = lw * 0.5; ctx.beginPath(); ctx.moveTo(0, pl * 0.15); ctx.lineTo(0, pl * 0.7); ctx.stroke(); }
-          ctx.restore();
-        }
+  /** a big round, 5-lobed pumpkin leaf; origin = the stalk point (x, y), radius r, tilt a (rad) */
+  function pumpkinLeaf(ctx, x, y, r, a, lw) {
+    if (!(r > 0.5)) return;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    var lobes = [[-1.15, 0.78], [-0.6, 0.95], [0, 1], [0.6, 0.95], [1.15, 0.78]];
+    lobes.forEach(function (q, i) {
+      var an = -Math.PI / 2 + q[0], rr = r * q[1], a0 = an - 0.32, a1 = an + 0.32;
+      ctx.lineTo(Math.cos(a0) * rr * 0.62, Math.sin(a0) * rr * 0.62 - r * 0.15);
+      ctx.quadraticCurveTo(Math.cos(an) * rr * 1.18, Math.sin(an) * rr * 1.18 - r * 0.15, Math.cos(a1) * rr * 0.62, Math.sin(a1) * rr * 0.62 - r * 0.15);
+    });
+    ctx.closePath();
+    ctx.fillStyle = PLANT.leaf; ctx.fill(); ctx.strokeStyle = PLANT.leafD; ctx.lineWidth = lw; ctx.stroke();
+    ctx.strokeStyle = rgba(PLANT.leafL, 0.85); ctx.lineWidth = lw * 0.7; ctx.beginPath();
+    lobes.forEach(function (q) { var an = -Math.PI / 2 + q[0]; ctx.moveTo(0, -r * 0.1); ctx.lineTo(Math.cos(an) * r * q[1] * 0.8, Math.sin(an) * r * q[1] * 0.8 - r * 0.15); });
+    ctx.stroke();
+    ctx.restore();
+  }
+  function tendril(ctx, x, y, s, dir, lw, k) {   // a little curly vine tendril
+    if (!(k > 0.02)) return;
+    ctx.strokeStyle = PLANT.vine; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, y);
+    var n = Math.round(14 * k);
+    for (var i = 1; i <= n; i++) { var u = i / 14, an = u * Math.PI * 3.2, rr = s * (1 - u * 0.75); ctx.lineTo(x + dir * (u * s * 1.1 + Math.sin(an) * rr * 0.4), y - u * s * 0.5 - (1 - Math.cos(an)) * rr * 0.25); }
+    ctx.stroke();
+  }
+  /** a pumpkin body: lobes (or a striped pear-shaped gourd), cel shading, a stem; origin = its bottom centre */
+  function pumpkinBody(ctx, P0, rw, rh, lw, face, happy) {
+    var C = { b: P0.b, d: P0.d, l: P0.l, o: P0.o };
+    ctx.save(); ctx.lineJoin = 'round';
+    if (!P0.n) {   // the gourd: a squat pear with a curved neck + green-gold stripes
+      var gourd = function (t) { t.moveTo(0, -rh * 2); t.bezierCurveTo(rw * 0.55, -rh * 2, rw * 0.5, -rh * 1.3, rw * 0.95, -rh * 0.9); t.bezierCurveTo(rw * 1.25, -rh * 0.55, rw * 1.05, 0, 0, 0); t.bezierCurveTo(-rw * 1.05, 0, -rw * 1.25, -rh * 0.55, -rw * 0.95, -rh * 0.9); t.bezierCurveTo(-rw * 0.5, -rh * 1.3, -rw * 0.55, -rh * 2, 0, -rh * 2); t.closePath(); };
+      ctx.fillStyle = C.b; ctx.beginPath(); gourd(ctx); ctx.fill();
+      ctx.save(); ctx.beginPath(); gourd(ctx); ctx.clip();
+      ctx.fillStyle = mix(C.b, C.d, 0.35); ctx.beginPath(); ell(ctx, rw * 0.45, -rh * 0.35, rw * 0.9, rh * 0.7, 0); ctx.fill();
+      ctx.strokeStyle = rgba('#F6F0C8', 0.85); ctx.lineWidth = Math.max(1.5, rw * 0.12);
+      [-0.55, 0, 0.55].forEach(function (f) { ctx.beginPath(); ctx.moveTo(f * rw * 0.25, -rh * 2); ctx.quadraticCurveTo(f * rw * 1.35, -rh * 0.9, f * rw * 0.7, 0); ctx.stroke(); });
+      ctx.fillStyle = rgba(C.l, 0.9); ctx.beginPath(); ell(ctx, -rw * 0.45, -rh * 0.8, rw * 0.16, rh * 0.28, 0.3); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = C.o; ctx.lineWidth = lw; ctx.beginPath(); gourd(ctx); ctx.stroke();
+      var top = -rh * 2;
+    } else {
+      // lobes from the back (outer, darker) to the front (centre, lighter)
+      var L = [[-0.62, 0.48, 0.25], [0.62, 0.48, 0.25], [-0.3, 0.55, 0.1], [0.3, 0.55, 0.1], [0, 0.5, 0]];
+      L.forEach(function (q) {
+        var cx = q[0] * rw, lrx = rw * q[1], col = mix(C.b, C.d, q[2] + (q[0] > 0 ? 0.12 : 0));
+        ctx.fillStyle = col; ctx.strokeStyle = C.o; ctx.lineWidth = lw;
+        ctx.beginPath(); ell(ctx, cx, -rh, lrx, rh, 0); ctx.fill(); ctx.stroke();
       });
+      ctx.fillStyle = rgba(C.l, 0.85); ctx.beginPath(); ell(ctx, -rw * 0.42, -rh * 1.4, rw * 0.1, rh * 0.32, 0.25); ctx.fill();
+      ctx.fillStyle = rgba(C.l, 0.6); ctx.beginPath(); ell(ctx, -rw * 0.08, -rh * 1.45, rw * 0.07, rh * 0.28, 0.1); ctx.fill();
+      top = -rh * 1.92;
     }
-    // the seed disc with a friendly face
-    ctx.fillStyle = '#8A5A35'; ctx.strokeStyle = '#5A3820'; ctx.lineWidth = lw; ctx.beginPath(); circ(ctx, 0, 0, dr); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#A06C40'; ctx.beginPath(); circ(ctx, -dr * 0.08, -dr * 0.1, dr * 0.78); ctx.fill();
-    for (i = 0; i < 34; i++) { var ga = i * 2.39996, gd = dr * 0.82 * Math.sqrt((i + 0.5) / 34); dot(ctx, Math.cos(ga) * gd, Math.sin(ga) * gd, dr * 0.045, 'rgba(70,40,20,0.45)'); }
-    if (a > 0.3) {
-      var fk = ease((a - 0.3) / 0.5), happy = a > 0.92 ? 1 : 0;
-      ctx.save(); ctx.globalAlpha *= fk;
-      eye(ctx, -dr * 0.34, -dr * 0.12, dr * 0.13, happy); eye(ctx, dr * 0.34, -dr * 0.12, dr * 0.13, happy);
-      cheeks(ctx, -dr * 0.58, dr * 0.58, dr * 0.2, dr * 0.13);
-      smile(ctx, 0, dr * 0.18, dr * 0.28, 0.9, '#4A2A14');
-      ctx.restore();
+    // stem
+    var sw = Math.max(2, rw * 0.17), sh = Math.max(3, rw * 0.32);
+    ctx.fillStyle = '#9A8A52'; ctx.strokeStyle = '#5E5230'; ctx.lineWidth = Math.max(1, lw * 0.8);
+    ctx.beginPath(); ctx.moveTo(-sw / 2, top + sw * 0.4); ctx.quadraticCurveTo(-sw * 0.4, top - sh * 0.6, sw * 0.2, top - sh); ctx.lineTo(sw * 0.9, top - sh * 0.85); ctx.quadraticCurveTo(sw * 0.4, top - sh * 0.4, sw / 2, top + sw * 0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (face > 0.01) {
+      var fy = P0.n ? -rh * 0.95 : -rh * 0.6, fs = (P0.n ? rh : rw) * 0.36;
+      ctx.globalAlpha *= clamp01(face);
+      eye(ctx, -fs * 1.1, fy - fs * 0.35, fs * 0.33, happy); eye(ctx, fs * 1.1, fy - fs * 0.35, fs * 0.33, happy);
+      cheeks(ctx, -fs * 1.75, fs * 1.75, fy + fs * 0.25, fs * 0.3);
+      smile(ctx, 0, fy + fs * 0.2, fs * 0.55, 0.9, C.o);
     }
-    if (a < 0.35) {   // the closed green bud wraps the disc; it opens as `open` grows
-      var bk = 1 - a / 0.35;
-      ctx.save(); ctx.globalAlpha *= bk;
-      ctx.fillStyle = PLANT.stem; ctx.strokeStyle = PLANT.stemD; ctx.lineWidth = lw;
-      ctx.beginPath(); circ(ctx, 0, 0, dr * 1.08); ctx.fill(); ctx.stroke();
-      for (i = 0; i < 5; i++) { ctx.save(); ctx.rotate(-Math.PI / 2 + (i - 2) * 0.55); ctx.beginPath(); petal(ctx, dr * 1.3, dr * 0.4); ctx.fill(); ctx.stroke(); ctx.restore(); }
-      ctx.strokeStyle = rgba(PLANT.leafL, 0.9); ctx.lineWidth = lw * 0.8; ctx.beginPath(); ctx.arc(0, 0, dr * 0.7, Math.PI * 1.1, Math.PI * 1.5); ctx.stroke();
-      ctx.restore();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ell(ctx, -dr * 0.4, -dr * 0.5, dr * 0.25, dr * 0.12, -0.6); ctx.fill();
     ctx.restore();
-    ctx.restore();
+    return top;
   }
-
-  function flowerCol(color) {
-    if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) return C3(color, mix(color, '#3A2A2A', 0.32), mix(color, '#FFFFFF', 0.5));
-    return pal(color);
-  }
-  /** a bed flower; origin = bottom centre, size = full height, kind 0 tulip | 1 daisy | 2 round, grow 0..1 (> 1 overshoot) */
+  /** a patch pumpkin; origin = bottom centre (on the soil), size = full height (px); kind 0 round orange | 1 little cream-white
+   *  | 2 striped green-gold gourd; color is ignored (each kind has its own soft colour); grow 0..1: 0–0.3 a curly vine sprout,
+   *  0.2–0.55 a big leaf unfolds (+ a little blossom), 0.45–1 the pumpkin swells; > 1 (spring overshoot, ≤ 1.35) squash-and-
+   *  stretch; t (s) a gentle wobble */
   function drawFlower(ctx, size, kind, color, grow, t) {
     if (!ctx) return;
     var S = num(size, 60); if (!(S > 2)) return;
-    var g = Math.max(0, Math.min(1.35, num(grow, 1))), tt = num(t, 0), c = flowerCol(color), k = Math.round(num(kind, 0));
+    var g = Math.max(0, Math.min(1.35, num(grow, 1))), tt = num(t, 0), k = Math.round(num(kind, 0));
     k = ((k % 3) + 3) % 3;
     if (g <= 0.001) return;
-    var lw = Math.max(1, S * 0.03), sh = S * 0.62 * ease((g - 0.08) / 0.5), sp = ease(g / 0.25);
-    var hs = g > 1 ? g : ease((g - 0.42) / 0.5), op = ease((g - 0.62) / 0.38);
+    var P0 = PUMPKIN[k], lw = Math.max(1, S * 0.028), sp = ease(g / 0.3), lf = ease((g - 0.2) / 0.35), ps = g > 1 ? 1 : ease((g - 0.45) / 0.55);
+    var over = g > 1 ? g - 1 : 0, sx = 1 + over * 0.9, sy = 1 - over * 0.6;
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    oval(ctx, 0, 0, S * 0.14 * Math.max(sp, 0.3), S * 0.03, 0, 'rgba(60,45,30,0.25)');
-    ctx.rotate(Math.sin(tt * 1.6 + S) * 0.05 * Math.min(1, g));
-    // the sprout's two leaves, then the stem
-    var ls = S * 0.2 * sp;
-    if (ls > 0.5) { drawLeaf(ctx, 0, -Math.min(sh, S * 0.05), ls, Math.PI + 0.55, 0.38, lw); drawLeaf(ctx, 0, -Math.min(sh, S * 0.08), ls * 0.9, -0.6, 0.38, lw); }
-    if (sh > 0.5) {
-      ctx.strokeStyle = PLANT.stemD; ctx.lineWidth = S * 0.05 + lw * 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(S * 0.03, -sh * 0.5, 0, -sh); ctx.stroke();
-      ctx.strokeStyle = PLANT.stem; ctx.lineWidth = S * 0.05; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(S * 0.03, -sh * 0.5, 0, -sh); ctx.stroke();
+    oval(ctx, 0, 0, S * 0.36 * Math.max(sp, 0.3) * (0.5 + 0.5 * ps), S * 0.04, 0, 'rgba(60,45,30,0.22)');
+    ctx.rotate(Math.sin(tt * 1.6 + S) * 0.035 * Math.min(1, g));
+    // the vine along the soil + a curly tendril + the big leaf behind
+    var vl = S * 0.42 * sp;
+    if (vl > 0.5) {
+      ctx.strokeStyle = PLANT.vine; ctx.lineWidth = Math.max(1.2, S * 0.035); ctx.beginPath(); ctx.moveTo(S * 0.05, -S * 0.02); ctx.quadraticCurveTo(-vl * 0.4, -S * 0.1 * sp, -vl, -S * 0.04); ctx.stroke();
+      tendril(ctx, -vl, -S * 0.04, S * 0.12, -1, Math.max(1, S * 0.018), sp);
+      drawLeaf(ctx, -vl * 0.5, -S * 0.06, S * 0.12 * sp, Math.PI + 0.9, 0.42, lw * 0.8);
     }
-    if (hs > 0.01) {
-      ctx.save(); ctx.translate(0, -sh); ctx.scale(hs, hs);
-      var R = S * 0.17;
-      if (op < 0.05 || k === 0) {   // bud / tulip cup
-        var o2 = k === 0 ? 0.25 + 0.75 * op : 0, bw = R * (0.62 + 0.5 * o2), bh = R * 1.6;
-        ctx.fillStyle = mix(c.base, c.dark, 0.2); ctx.strokeStyle = c.dark; ctx.lineWidth = lw;
-        [-1, 1].forEach(function (sg) { ctx.beginPath(); ctx.moveTo(0, R * 0.1); ctx.quadraticCurveTo(sg * bw * 1.25, -bh * 0.2, sg * bw * (0.55 + 0.35 * o2), -bh); ctx.quadraticCurveTo(sg * bw * 0.25, -bh * 0.55, 0, -bh * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-        ctx.fillStyle = c.base; ctx.beginPath(); ctx.moveTo(-bw * 0.85, -bh * 0.3); ctx.quadraticCurveTo(-bw * 0.9, R * 0.3, 0, R * 0.3); ctx.quadraticCurveTo(bw * 0.9, R * 0.3, bw * 0.85, -bh * 0.3);
-        ctx.quadraticCurveTo(bw * 0.6, -bh * 1.05, 0, -bh * 1.08); ctx.quadraticCurveTo(-bw * 0.6, -bh * 1.05, -bw * 0.85, -bh * 0.3); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = rgba(mix(c.light, '#FFFFFF', 0.4), 0.75); ctx.beginPath(); ell(ctx, -bw * 0.35, -bh * 0.55, bw * 0.16, bh * 0.25, 0.15); ctx.fill();
-      } else if (k === 1) {   // daisy: petals in the colour round a butter centre
-        for (var i = 0; i < 10; i++) {
-          ctx.save(); ctx.rotate(i * TAU / 10 + 0.2); ctx.translate(0, R * 0.32);
-          ctx.fillStyle = i % 2 ? c.base : mix(c.base, c.light, 0.25); ctx.strokeStyle = c.dark; ctx.lineWidth = lw * 0.8;
-          ctx.beginPath(); ell(ctx, 0, R * 0.42 * op + R * 0.12, R * 0.22, R * 0.5 * op + R * 0.12, 0); ctx.fill(); ctx.stroke(); ctx.restore();
-        }
-        ctx.fillStyle = '#F6CE4E'; ctx.strokeStyle = '#B98E1C'; ctx.lineWidth = lw; ctx.beginPath(); circ(ctx, 0, 0, R * 0.42); ctx.fill(); ctx.stroke();
-        dot(ctx, -R * 0.12, -R * 0.14, R * 0.12, 'rgba(255,255,255,0.7)');
-      } else {   // round pompom flower
-        var pts = [[0, 0], [-0.55, -0.15], [0.55, -0.15], [-0.3, -0.62], [0.3, -0.62], [-0.3, 0.38], [0.3, 0.38]];
-        pts.forEach(function (p, j) {
-          var rr = R * (0.42 + 0.18 * op);
-          ctx.fillStyle = j % 2 ? c.base : mix(c.base, c.light, 0.2); ctx.strokeStyle = c.dark; ctx.lineWidth = lw * 0.8;
-          ctx.beginPath(); circ(ctx, p[0] * R * (0.6 + 0.4 * op), p[1] * R * (0.6 + 0.4 * op) - R * 0.3, rr); ctx.fill(); ctx.stroke();
-        });
-        dot(ctx, -R * 0.25, -R * 0.75, R * 0.14, 'rgba(255,255,255,0.7)');
-      }
+    if (lf > 0.01) {
+      pumpkinLeaf(ctx, S * 0.2, -S * 0.04, S * 0.3 * lf, 0.75 + Math.sin(tt * 1.3 + k) * 0.05, lw);
+      pumpkinLeaf(ctx, -S * 0.14, -S * 0.03, S * 0.22 * lf, -0.7 + Math.sin(tt * 1.5 + k) * 0.05, lw);
+    }
+    // a little yellow blossom before the pumpkin comes
+    var bl = ease((g - 0.25) / 0.15) * (1 - ease((g - 0.55) / 0.15));
+    if (bl > 0.02 && ps < 0.6) {
+      ctx.save(); ctx.translate(0, -S * 0.12 * bl); ctx.scale(bl, bl);
+      for (var i = 0; i < 5; i++) { ctx.save(); ctx.rotate(i * TAU / 5); ctx.fillStyle = '#F7D774'; ctx.strokeStyle = '#C9A030'; ctx.lineWidth = lw * 0.7; ctx.beginPath(); petal(ctx, S * 0.1, S * 0.05); ctx.fill(); ctx.stroke(); ctx.restore(); }
+      dot(ctx, 0, 0, S * 0.03, '#E9A23B');
+      ctx.restore();
+    }
+    if (ps > 0.01) {
+      var swell = g > 1 ? 1 : ps, rw = S * P0.rw * (0.25 + 0.75 * swell), rh = S * P0.rh * (0.25 + 0.75 * swell);
+      ctx.save(); ctx.scale(sx, sy);
+      pumpkinBody(ctx, P0, rw, rh, lw, 0, 0);
       ctx.restore();
     }
     ctx.restore();
   }
-  /** a glowing seed (origin = centre, radius r); its sparkle trail points to −x */
+  function petal(ctx, L, wd) { ctx.moveTo(0, 0); ctx.quadraticCurveTo(wd, L * 0.45, 0, L); ctx.quadraticCurveTo(-wd, L * 0.45, 0, 0); ctx.closePath(); }
+
+  /** the blue prize rosette: a pleated blue ring, a cream-gold centre with a star, two ribbon tails; origin = centre, r = radius */
+  function rosette(ctx, r, t) {
+    ctx.save(); ctx.lineJoin = 'round';
+    var B = '#4F86D6', BD = '#2F5FA8', BL = '#A6C8F2';
+    // the tails
+    [-1, 1].forEach(function (sg) {
+      ctx.save(); ctx.rotate(sg * 0.32 + Math.sin(t * 3 + sg) * 0.05);
+      ctx.fillStyle = sg < 0 ? B : mix(B, BD, 0.25); ctx.strokeStyle = BD; ctx.lineWidth = Math.max(1, r * 0.07);
+      ctx.beginPath(); ctx.moveTo(-r * 0.32, r * 0.3); ctx.lineTo(r * 0.32, r * 0.3); ctx.lineTo(r * 0.34, r * 1.85); ctx.lineTo(0, r * 1.6); ctx.lineTo(-r * 0.34, r * 1.85); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+    // the pleated ring
+    ctx.fillStyle = B; ctx.strokeStyle = BD; ctx.lineWidth = Math.max(1, r * 0.07); ctx.beginPath();
+    for (var i = 0; i <= 24; i++) { var a = i * TAU / 24, rr = i % 2 ? r : r * 0.86; if (i) ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.moveTo(rr, 0); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = rgba(BL, 0.8); ctx.lineWidth = Math.max(1, r * 0.05); ctx.beginPath();
+    for (i = 0; i < 12; i++) { a = i * TAU / 12; ctx.moveTo(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62); ctx.lineTo(Math.cos(a) * r * 0.84, Math.sin(a) * r * 0.84); }
+    ctx.stroke();
+    // the centre button with a star
+    dot(ctx, 0, 0, r * 0.58, '#F8E3A0'); ctx.strokeStyle = '#B9922E'; ctx.lineWidth = Math.max(1, r * 0.06); ctx.beginPath(); circ(ctx, 0, 0, r * 0.58); ctx.stroke();
+    ctx.fillStyle = '#E9B93A'; ctx.beginPath(); var sp = starPts(r * 0.4, r * 0.17, 5); ctx.moveTo(sp[0][0], sp[0][1] - 2 * r / 51); for (i = 1; i < sp.length; i++) ctx.lineTo(sp[i][0], sp[i][1] - 2 * r / 51); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ell(ctx, -r * 0.2, -r * 0.25, r * 0.14, r * 0.08, -0.6); ctx.fill();
+    ctx.restore();
+  }
+  /** the giant prize pumpkin (finale); origin = bottom centre (on the ground), size = width (px); open 0..1: it swells in three
+   *  wobbly pulses (0 → 0.6), at open ≥ 0.6 the blue rosette pops on (back-out), then a happy face; t (s) wobble + sparkles.
+   *  The pumpkin's centre is at y ≈ −0.42·size, its stem top ≈ −0.98·size, the rosette sits on its upper right. */
+  function drawBloom(ctx, size, open, t) {
+    if (!ctx) return;
+    var W = num(size, 160); if (!(W > 2)) return;
+    var a = clamp01(open), tt = num(t, 0), lw = Math.max(1.5, W * 0.014);
+    var gp = clamp01(a / 0.6), base = 0.62 + 0.38 * ease(gp), pulse = Math.sin(gp * Math.PI * 3) * (1 - gp * 0.6) * 0.07;
+    var sx = base * (1 + pulse), sy = base * (1 - pulse * 0.8);
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    oval(ctx, 0, 0, W * 0.48 * sx, W * 0.05, 0, 'rgba(50,70,40,0.22)');
+    ctx.rotate(Math.sin(tt * 1.4) * 0.02);
+    // leaves at the base and two curly tendrils
+    pumpkinLeaf(ctx, -W * 0.34 * sx, -W * 0.02, W * 0.3, -0.85 + Math.sin(tt * 1.7) * 0.04, lw);
+    pumpkinLeaf(ctx, W * 0.36 * sx, -W * 0.02, W * 0.27, 0.9 + Math.sin(tt * 1.5 + 1) * 0.04, lw);
+    tendril(ctx, -W * 0.5 * sx, -W * 0.06, W * 0.12, -1, Math.max(1, W * 0.012), 1);
+    var P0 = PUMPKIN[0], rw = W * 0.5 * sx, rh = W * 0.42 * sy;
+    var face = ease((a - 0.3) / 0.3), happy = a > 0.92 ? 1 : 0;
+    var top = pumpkinBody(ctx, P0, rw, rh, lw, face, happy);
+    // little vine curl on the stem
+    tendril(ctx, W * 0.05, top - W * 0.04, W * 0.08, 1, Math.max(1, W * 0.01), ease(gp));
+    // the prize rosette pops on at open ≥ 0.6
+    if (a >= 0.6) {
+      var rk = backOut((a - 0.6) / 0.25), rr = W * 0.13 * rk;
+      if (rr > 0.5) { ctx.save(); ctx.translate(rw * 0.5, -rh * 1.35); ctx.rotate(0.15 + Math.sin(tt * 2.2) * 0.04); rosette(ctx, rr, tt); ctx.restore(); }
+      for (var i = 0; i < 5; i++) {   // twinkles around it
+        var k = Math.sin(tt * 3 + i * 1.7); if (k < 0.4) continue;
+        var an = i * TAU / 5 + 0.4, x = Math.cos(an) * W * 0.6, y = -rh + Math.sin(an) * W * 0.5, s = W * 0.03 * (k - 0.3);
+        ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.95, (k - 0.4) * 2).toFixed(3) + ')'; ctx.beginPath(); starPath(ctx, x, y, s * 1.6, s * 0.45); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  /** a glowing pumpkin seed (origin = centre, radius r); its sparkle trail points to −x */
   function drawSeed(ctx, r, t) {
     if (!ctx) return;
     r = num(r, 10); if (!(r > 0.5)) return;
@@ -2167,66 +2469,77 @@
       if (s <= 0.2 || a <= 0) continue;
       ctx.fillStyle = rgba(i % 2 ? '#FFFFFF' : '#FFE58A', a); ctx.beginPath(); starPath(ctx, x, y, s, s * 0.3); ctx.fill();
     }
-    ctx.save(); ctx.rotate(-0.5 + Math.sin(tt * 6) * 0.15);
-    ctx.fillStyle = '#B07A45'; ctx.strokeStyle = '#6E4626'; ctx.lineWidth = Math.max(1, r * 0.16);
-    ctx.beginPath(); ctx.moveTo(0, -r * 1.15); ctx.bezierCurveTo(r * 0.9, -r * 0.6, r * 0.9, r * 0.95, 0, r * 0.95); ctx.bezierCurveTo(-r * 0.9, r * 0.95, -r * 0.9, -r * 0.6, 0, -r * 1.15); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,230,190,0.75)'; ctx.lineWidth = Math.max(0.8, r * 0.12); ctx.beginPath(); ctx.moveTo(-r * 0.25, -r * 0.6); ctx.quadraticCurveTo(-r * 0.45, 0, -r * 0.2, r * 0.55); ctx.stroke();
+    ctx.save(); ctx.rotate(Math.PI / 2 + Math.sin(tt * 6) * 0.2);
+    // a flat cream pumpkin seed: a teardrop with a raised rim
+    var seed = function (c) { c.moveTo(0, -r * 1.2); c.bezierCurveTo(r * 0.95, -r * 0.8, r * 0.9, r * 0.95, 0, r * 1.05); c.bezierCurveTo(-r * 0.9, r * 0.95, -r * 0.95, -r * 0.8, 0, -r * 1.2); c.closePath(); };
+    ctx.fillStyle = '#F6EBCB'; ctx.strokeStyle = '#B59A68'; ctx.lineWidth = Math.max(1, r * 0.15); ctx.beginPath(); seed(ctx); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,175,125,0.8)'; ctx.lineWidth = Math.max(0.8, r * 0.1); ctx.save(); ctx.scale(0.72, 0.78); ctx.beginPath(); seed(ctx); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ell(ctx, -r * 0.28, -r * 0.3, r * 0.14, r * 0.38, 0.2); ctx.fill();
     ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); starPath(ctx, r * 0.9, -r * 0.9, r * 0.7 * (0.6 + 0.4 * Math.sin(tt * 7)), r * 0.18); ctx.fill();
     ctx.restore();
   }
 
-  // ================================================================= FROG peeking out of a puddle (origin = puddle surface centre)
-  var FROG = C3('#7DBE6E', '#4F8A45', '#B5DDA6');
+  // ================================================================= PIGLET peeking out of a mud puddle (origin = puddle surface centre)
+  var PIGLET = C3('#F4C4BE', '#E3A39C', '#FCE2DE'), PIG_SNOUT = C3('#EFA9A4', '#C9787A', '#F9CFCB'), PIG_LINE = '#B9706E';
+  var MUD = { b: '#9C7A5A', d: '#7A5C40', l: '#B8966E' };
+  /** size = head width, a = 0..1 (0 under the mud … 1 fully up, front trotters on the rim) */
   function drawFish(ctx, size, a) {
     if (!ctx) return;
     var S = num(size, 60), v = clamp01(a); if (!(S > 1)) return;
-    var R = S * 0.5, lw = Math.max(1.5, S * 0.045), cy = -R * 0.55 + (1 - v) * R * 1.75;
+    var R = S * 0.5, lw = Math.max(1.5, S * 0.04), cy = -R * 0.5 + (1 - v) * R * 1.8;
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // the puddle
-    ctx.fillStyle = 'rgba(150,190,210,0.75)'; ctx.beginPath(); ell(ctx, 0, R * 0.12, S * 0.85, S * 0.2, 0); ctx.fill();
-    ctx.strokeStyle = 'rgba(110,150,170,0.6)'; ctx.lineWidth = lw * 0.7; ctx.beginPath(); ell(ctx, 0, R * 0.12, S * 0.85, S * 0.2, 0); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ell(ctx, -S * 0.3, R * 0.04, S * 0.3, S * 0.05, 0); ctx.fill();
+    // the mud puddle: a darker rim, a glossy top, a couple of splats
+    ctx.fillStyle = MUD.d; ctx.beginPath(); ell(ctx, 0, R * 0.16, S * 0.9, S * 0.22, 0); ctx.fill();
+    ctx.fillStyle = MUD.b; ctx.beginPath(); ell(ctx, 0, R * 0.12, S * 0.84, S * 0.18, 0); ctx.fill();
+    ctx.fillStyle = rgba(MUD.l, 0.7); ctx.beginPath(); ell(ctx, -S * 0.32, R * 0.05, S * 0.28, S * 0.045, 0); ctx.fill();
+    [[-0.95, 0.12, 0.07], [0.98, 0.2, 0.05], [0.7, 0.34, 0.04]].forEach(function (q) { ctx.fillStyle = MUD.b; ctx.beginPath(); ell(ctx, q[0] * S, q[1] * S * 0.5, q[2] * S, q[2] * S * 0.55, 0); ctx.fill(); });
     if (v > 0.001) {
-      ctx.save(); ctx.beginPath(); ctx.rect(-S * 2, -S * 3, S * 4, S * 3 + R * 0.08); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(-S * 2, -S * 3, S * 4, S * 3 + R * 0.1); ctx.clip();
       ctx.translate(0, cy);
-      var head = function (t) { ell(t, 0, 0, R, R * 0.68, 0); circ(t, -R * 0.5, -R * 0.58, R * 0.33); circ(t, R * 0.5, -R * 0.58, R * 0.33); };
-      ctx.strokeStyle = FROG.dark; ctx.lineWidth = lw * 2; ctx.beginPath(); head(ctx); ctx.stroke();
-      ctx.fillStyle = FROG.base; ctx.beginPath(); head(ctx); ctx.fill();
-      ctx.save(); ctx.beginPath(); head(ctx); ctx.clip();
-      ctx.fillStyle = shadeOf(FROG); ctx.fillRect(-R * 1.2, R * 0.15, R * 2.4, R);
-      ctx.fillStyle = FROG.base; ctx.beginPath(); ell(ctx, -R * 0.06, -R * 0.06, R * 0.96, R * 0.6, 0); ctx.fill();
-      ctx.fillStyle = rgba('#EAF2C8', 0.9); ctx.beginPath(); ell(ctx, 0, R * 0.52, R * 0.7, R * 0.3, 0); ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = rgba(FROG.light, 0.7); ctx.beginPath(); ell(ctx, -R * 0.35, -R * 0.2, R * 0.3, R * 0.12, -0.3); ctx.fill();
-      [-1, 1].forEach(function (sg) {
-        dot(ctx, sg * R * 0.5, -R * 0.6, R * 0.25, '#FFFFFF');
-        ctx.strokeStyle = rgba(FROG.dark, 0.5); ctx.lineWidth = lw * 0.5; ctx.beginPath(); circ(ctx, sg * R * 0.5, -R * 0.6, R * 0.25); ctx.stroke();
-        eye(ctx, sg * R * 0.47, -R * 0.56, R * 0.14, 0);
+      var head = function (t) { ell(t, 0, 0, R, R * 0.86, 0); };
+      var earL = function (t) { rpoly(t, [[-R * 0.78, -R * 0.42], [-R * 0.86, -R * 1.12], [-R * 0.3, -R * 0.78]], R * 0.12); };
+      var earR = function (t) { rpoly(t, [[R * 0.78, -R * 0.42], [R * 0.86, -R * 1.12], [R * 0.3, -R * 0.78]], R * 0.12); };
+      [earL, earR].forEach(function (e, i) {
+        ctx.fillStyle = PIGLET.base; ctx.strokeStyle = PIG_LINE; ctx.lineWidth = lw; ctx.beginPath(); e(ctx); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PIG_SNOUT.base; ctx.beginPath(); ell(ctx, (i ? 1 : -1) * R * 0.66, -R * 0.82, R * 0.1, R * 0.2, (i ? -1 : 1) * 0.25); ctx.fill();
       });
-      dot(ctx, -R * 0.1, -R * 0.12, R * 0.035, FROG.dark); dot(ctx, R * 0.1, -R * 0.12, R * 0.035, FROG.dark);
-      cheeks(ctx, -R * 0.62, R * 0.62, R * 0.12, R * 0.15);
-      ctx.strokeStyle = FROG.dark; ctx.lineWidth = lw * 0.8; ctx.beginPath(); ctx.moveTo(-R * 0.5, R * 0.08); ctx.quadraticCurveTo(-R * 0.25, R * 0.26, -R * 0.12, R * 0.18); ctx.moveTo(R * 0.5, R * 0.08); ctx.quadraticCurveTo(R * 0.25, R * 0.26, R * 0.12, R * 0.18); ctx.stroke();
-      ctx.fillStyle = '#B4584A'; ctx.beginPath(); ell(ctx, 0, R * 0.2, R * 0.12, R * 0.12, 0); ctx.fill();   // a round "o", blowing bubbles
-      ctx.fillStyle = 'rgba(255,190,190,0.85)'; ctx.beginPath(); ell(ctx, 0, R * 0.25, R * 0.06, R * 0.05, 0); ctx.fill();
+      ctx.fillStyle = PIGLET.base; ctx.beginPath(); head(ctx); ctx.fill();
+      ctx.save(); ctx.beginPath(); head(ctx); ctx.clip();
+      ctx.fillStyle = PIGLET.dark; ctx.beginPath(); ell(ctx, R * 0.2, R * 0.3, R * 1.1, R * 0.8, 0); ctx.fill();
+      ctx.fillStyle = PIGLET.base; ctx.beginPath(); ell(ctx, -R * 0.08, -R * 0.08, R * 0.95, R * 0.78, 0); ctx.fill();
+      ctx.fillStyle = rgba(MUD.b, 0.55); ctx.beginPath(); ell(ctx, R * 0.45, -R * 0.55, R * 0.22, R * 0.13, 0.4); ctx.fill();   // a mud smudge
+      ctx.fillStyle = rgba(MUD.b, 0.8); ctx.fillRect(-R * 1.1, R * 0.62, R * 2.2, R * 0.4);   // mud line on the chin
       ctx.restore();
-      // ripples + the waterline + little hands on the rim
+      ctx.strokeStyle = PIG_LINE; ctx.lineWidth = lw; ctx.beginPath(); head(ctx); ctx.stroke();
+      ctx.fillStyle = rgba(PIGLET.light, 0.8); ctx.beginPath(); ell(ctx, -R * 0.42, -R * 0.42, R * 0.22, R * 0.1, -0.5); ctx.fill();
+      eye(ctx, -R * 0.38, -R * 0.2, R * 0.13, 0); eye(ctx, R * 0.38, -R * 0.2, R * 0.13, 0);
+      cheeks(ctx, -R * 0.64, R * 0.64, R * 0.16, R * 0.15);
+      // the snout: an oval disc with two nostrils, and a round "o" mouth blowing bubbles
+      ctx.fillStyle = PIG_SNOUT.base; ctx.strokeStyle = PIG_LINE; ctx.lineWidth = lw * 0.8; ctx.beginPath(); ell(ctx, 0, R * 0.16, R * 0.34, R * 0.24, 0); ctx.fill(); ctx.stroke();
+      oval(ctx, -R * 0.12, R * 0.16, R * 0.06, R * 0.1, 0, PIG_SNOUT.dark); oval(ctx, R * 0.12, R * 0.16, R * 0.06, R * 0.1, 0, PIG_SNOUT.dark);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ell(ctx, -R * 0.14, R * 0.03, R * 0.1, R * 0.04, -0.2); ctx.fill();
+      ctx.fillStyle = '#B4584A'; ctx.beginPath(); ell(ctx, 0, R * 0.52, R * 0.09, R * 0.08, 0); ctx.fill();
+      ctx.restore();
+      // mud ripples at the surface + the little trotters on the rim
       var k = Math.min(1, v * 1.6);
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * k).toFixed(3) + ')'; ctx.lineWidth = Math.max(1.5, S * 0.04);
-      ctx.beginPath(); ctx.ellipse(0, R * 0.06, R * 1.05, S * 0.07, 0, 0.1, Math.PI - 0.1); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 * k).toFixed(3) + ')'; ctx.lineWidth = Math.max(1, S * 0.025);
-      ctx.beginPath(); ell(ctx, 0, R * 0.1, S * 0.72, S * 0.15, 0); ctx.stroke();
+      ctx.strokeStyle = rgba(MUD.l, 0.9 * k); ctx.lineWidth = Math.max(1.5, S * 0.04);
+      ctx.beginPath(); ctx.ellipse(0, R * 0.08, R * 1.08, S * 0.07, 0, 0.1, Math.PI - 0.1); ctx.stroke();
+      ctx.strokeStyle = rgba(MUD.l, 0.5 * k); ctx.lineWidth = Math.max(1, S * 0.025);
+      ctx.beginPath(); ell(ctx, 0, R * 0.12, S * 0.72, S * 0.15, 0); ctx.stroke();
       if (v > 0.6) {
         var hk = ease((v - 0.6) / 0.4);
         [-1, 1].forEach(function (sg) {
-          var hx = sg * R * 0.95, hy = R * 0.06;
-          ctx.fillStyle = FROG.base; ctx.strokeStyle = FROG.dark; ctx.lineWidth = lw * 0.7;
-          for (var f = -1; f <= 1; f++) { ctx.beginPath(); circ(ctx, hx + f * R * 0.13 * hk, hy - R * 0.04, R * 0.08 * hk + 0.3); ctx.fill(); ctx.stroke(); }
+          var hx = sg * R * 0.92, hy = R * 0.04;
+          ctx.fillStyle = PIGLET.base; ctx.strokeStyle = PIG_LINE; ctx.lineWidth = lw * 0.7;
+          ctx.beginPath(); ell(ctx, hx, hy, R * 0.2 * hk + 0.3, R * 0.13 * hk + 0.3, 0); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#8A5A50'; ctx.lineWidth = Math.max(1, lw * 0.6); ctx.beginPath(); ctx.moveTo(hx, hy - R * 0.02); ctx.lineTo(hx, hy + R * 0.12 * hk); ctx.stroke();
         });
       }
     }
     ctx.restore();
   }
+
 
   function clearCache() {
     pcache = {}; pN = 0; bcache = {}; geomCache = {}; specCache = {}; eggCache = {}; dotsCache = {};
@@ -2238,7 +2551,7 @@
 
   FW.PuzzleArt = {
     drawPiece: drawPiece, drawShadow: drawShadow, pieceBox: pieceBox, drawBoard: drawBoard, drawEaselLegs: drawEaselLegs, drawTray: drawTray,
-    drawRope: drawRope, drawPost: drawPost, drawPeg: drawPeg, drawBloom: drawBloom, drawFlower: drawFlower, drawSeed: drawSeed,
+    drawTrain: drawTrain, drawHayFront: drawHayFront, drawRope: drawRope, drawPost: drawPost, drawPeg: drawPeg, drawBloom: drawBloom, drawFlower: drawFlower, drawSeed: drawSeed,
     drawBubble: drawBubble, drawIcon: drawIcon, drawGhostHand: drawGhostHand, sceneBusy: sceneBusy, drawFish: drawFish, eggSpots: eggSpots,
     pal: pal, PALETTE: FALLBACK, FONT: FONT, OBJECTS: OBJECTS, SHAPES: SHAPES, ANIMALS: ANIMALS, SCENES: SCENES, SCENE_ALIAS: SCENE_ALIAS,
     thingKey: thingKey, clearCache: clearCache

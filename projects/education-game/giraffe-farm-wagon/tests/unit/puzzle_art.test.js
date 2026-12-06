@@ -1,7 +1,7 @@
 // Nana's Hay Wagon Puzzle — FW.PuzzleArt smoke test: loads game/js/puzzle_art.js in a node vm sandbox (no DOM) with a
 // fake recording 2D context and checks that every API exists and draws without throwing for every kind / object / colour /
-// shape / n (eggs, dots) / animal / glyph / scene (+ topic & old scene aliases) / mood, plus easel legs, washing line
-// (rope / posts / pegs), sunflower bloom, bed flowers, seed and frog — both without Path2D (paths rebuilt on the ctx) and
+// shape / n (eggs, dots) / animal / glyph / scene (+ topic & old scene aliases) / mood, plus sign posts, washing-line
+// stubs, hay wagon train + hay tufts, giant prize pumpkin, patch pumpkins, seed and piglet — both without Path2D (paths rebuilt on the ctx) and
 // with a fake Path2D (cached paths); that save/restore stay balanced; that pieceBox ≤ size with the longest side == size;
 // the §4.2 proportions (rect 1.5:1, oval 1:1.35) and that n eggs stay n separate eggs whose boxes are ≥ 6 px apart
 // at size 112 (so the shadow alone is countable), one egg size for every n.
@@ -11,11 +11,11 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'js', 'puzzle_art.js'), 'utf8');
 
 const COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
-const OBJECTS = ['can', 'boot', 'umbrella', 'pot', 'barrow', 'spade', 'birdhouse', 'kite'];
+const OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'tractor', 'lantern'];
 const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-const ANIMALS = ['ladybird', 'butterfly', 'bee', 'bird', 'rabbit', 'hedgehog', 'duck', 'squirrel'];
-const SCENES = ['beds', 'shed', 'orchard', 'pond', 'lawn', 'fence'];
-const OLD_SCENES = ['street', 'shapes', 'balloons', 'park', 'letters', 'size', 'cove', 'deck', 'colors', 'count', 'animals', 'initial', 'oddeven'];
+const ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];
+const SCENES = ['yard', 'barn', 'henhouse', 'meadow', 'field', 'fence'];
+const OLD_SCENES = ['beds', 'shed', 'orchard', 'pond', 'lawn', 'street', 'shapes', 'balloons', 'park', 'letters', 'size', 'cove', 'deck', 'colors', 'count', 'animals', 'initial', 'oddeven'];
 
 function fakeCtx() {
   const calls = {};
@@ -64,12 +64,12 @@ function balanced(ctx, what) { assert.strictEqual(ctx._save, 0, 'save/restore ba
 function run(withPath2D) {
   const FW = load(withPath2D), A = FW.PuzzleArt;
   assert.ok(A, 'FW.PuzzleArt exists');
-  for (const f of ['drawPiece', 'drawShadow', 'pieceBox', 'drawBoard', 'drawEaselLegs', 'drawTray', 'drawRope', 'drawPost', 'drawPeg', 'drawBubble', 'drawIcon', 'drawGhostHand', 'drawBloom', 'drawFlower', 'drawSeed', 'drawFish', 'eggSpots', 'sceneBusy', 'pal', 'thingKey', 'clearCache'])
+  for (const f of ['drawPiece', 'drawShadow', 'pieceBox', 'drawBoard', 'drawEaselLegs', 'drawTray', 'drawRope', 'drawPost', 'drawPeg', 'drawTrain', 'drawHayFront', 'drawBubble', 'drawIcon', 'drawGhostHand', 'drawBloom', 'drawFlower', 'drawSeed', 'drawFish', 'eggSpots', 'sceneBusy', 'pal', 'thingKey', 'clearCache'])
     assert.strictEqual(typeof A[f], 'function', f + ' is a function');
   assert.deepStrictEqual([...A.OBJECTS], OBJECTS); assert.deepStrictEqual([...A.SHAPES], SHAPES); assert.deepStrictEqual([...A.ANIMALS], ANIMALS);
   assert.deepStrictEqual([...A.SCENES], SCENES);
   assert.strictEqual(A.drawScroll, undefined, 'drawScroll removed');
-  for (const [k, v] of Object.entries({ colors: 'beds', shapes: 'shed', count: 'orchard', animals: 'pond', initial: 'pond', size: 'lawn', letters: 'fence', oddeven: 'fence' })) assert.strictEqual(A.SCENE_ALIAS[k], v, 'scene alias ' + k);
+  for (const [k, v] of Object.entries({ colors: 'yard', shapes: 'barn', count: 'henhouse', animals: 'meadow', initial: 'meadow', size: 'field', letters: 'fence', oddeven: 'fence', beds: 'yard', pond: 'meadow' })) assert.strictEqual(A.SCENE_ALIAS[k], v, 'scene alias ' + k);
   assert.strictEqual(A.pal('red').base, '#E84A4A'); assert.strictEqual(A.pal('purple').dark, '#6840A8'); assert.strictEqual(A.pal('pink').light, '#FFCCE2');
 
   const things = [];
@@ -121,7 +121,7 @@ function run(withPath2D) {
   // eggs: one constant egg radius for every n (a 1-egg piece is NOT one giant egg); n = 5 fills the size box
   const r5 = A.eggSpots(5, 112)[0].r;
   for (let n = 1; n <= 5; n++) assert.ok(Math.abs(A.eggSpots(n, 112)[0].r - r5) < 1e-9, 'egg size constant for n=' + n);
-  assert.ok(r5 >= 22, 'eggs not tiny at 112: half-length ' + r5.toFixed(1));
+  assert.ok(r5 >= 15, 'eggs not tiny at 112: half-height ' + r5.toFixed(1));
   const b5 = A.pieceBox({ kind: 'eggs', n: 5 }, 112), b1 = A.pieceBox({ kind: 'eggs', n: 1 }, 112);
   assert.ok(Math.abs(Math.max(b5.w, b5.h) - 112) < 1e-6, 'eggs 5 fills the size box');
   assert.deepStrictEqual(b1, b5, '1-egg piece is a full-size card ' + JSON.stringify(b1));
@@ -146,7 +146,7 @@ function run(withPath2D) {
       const ctx = fakeCtx(); A.drawBoard(ctx, bd, sc, s, o); balanced(ctx, 'board ' + sc + ' ' + s); checks++;
     }
   }
-  A.drawBoard(fakeCtx(), null, 'beds', 0); A.drawBoard(fakeCtx(), { w: 0, h: 0 }, 'beds', 0);
+  A.drawBoard(fakeCtx(), null, 'yard', 0); A.drawBoard(fakeCtx(), { w: 0, h: 0 }, 'yard', 0);
   for (const bd of [{ w: 900, h: 514 }, { w: 672, h: 524, frame: 22, ground: 400 }, { w: 2, h: 2 }]) { const ctx = fakeCtx(); A.drawEaselLegs(ctx, bd); balanced(ctx, 'easel'); checks++; }
   A.drawEaselLegs(fakeCtx(), null); A.drawEaselLegs(null, { w: 100, h: 100 });
   for (const sc of SCENES.concat(OLD_SCENES, ['nope'])) for (const fl of [false, true]) {
@@ -154,7 +154,7 @@ function run(withPath2D) {
     assert.ok(Array.isArray(bz) && bz.length >= 1, 'sceneBusy ' + sc);
     for (const r of bz) assert.ok([r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0, 'sceneBusy box ' + sc);
   }
-  // bloom / flowers / seed / frog
+  // giant pumpkin / patch pumpkins / seed / piglet
   for (const sz of [0, 40, 160, 300]) for (const op of [0, 0.25, 0.5, 0.75, 1, -1, 2]) for (const tt of [0, 1.7]) {
     const ctx = fakeCtx(); A.drawBloom(ctx, sz, op, tt); balanced(ctx, 'bloom'); checks++;
   }
@@ -165,16 +165,23 @@ function run(withPath2D) {
   A.drawFlower(fakeCtx()); A.drawFlower(null, 50, 0, 'red', 1);
   for (const r of [0, 4, 12, 30]) for (const t of [0, 2.2]) { const ctx = fakeCtx(); A.drawSeed(ctx, r, t); balanced(ctx, 'seed'); checks++; }
   A.drawSeed(fakeCtx()); A.drawSeed(null, 10, 0);
-  for (const sz of [0, 30, 80]) for (const a of [0, 0.01, 0.5, 1, 3]) { const ctx = fakeCtx(); A.drawFish(ctx, sz, a); balanced(ctx, 'frog'); checks++; }
+  for (const sz of [0, 30, 80]) for (const a of [0, 0.01, 0.5, 1, 3]) { const ctx = fakeCtx(); A.drawFish(ctx, sz, a); balanced(ctx, 'piglet'); checks++; }
   A.drawFish(fakeCtx());
-  // washing line: rope / posts / pegs
-  const pts = []; for (let i = 0; i <= 24; i++) pts.push({ x: 300 + i * 30, y: 500 + Math.sin(i / 24 * Math.PI) * 14 });
-  for (let s = -1; s < 6; s++) {
-    for (const p of [pts, pts.slice(0, 2), [{ x: 1, y: 1 }, { x: NaN, y: 2 }, { x: 5, y: 5 }]]) { const ctx = fakeCtx(); A.drawRope(ctx, p, s); balanced(ctx, 'rope'); checks++; }
-    for (const q of [[300, 480, 700], [50, 10, 12], [0, 100, 50]]) { const ctx = fakeCtx(); A.drawPost(ctx, q[0], q[1], q[2], s); balanced(ctx, 'post'); checks++; }
-    for (const sz of [0, 60, 112, 134]) for (const o of [0, 0.5, 1, -1, 3]) { const ctx = fakeCtx(); A.drawPeg(ctx, sz, o, s); balanced(ctx, 'peg'); checks++; }
-  }
-  A.drawRope(fakeCtx(), null, 0); A.drawRope(fakeCtx(), [{ x: 0, y: 0 }], 0); A.drawRope(null, pts, 0); A.drawPost(fakeCtx()); A.drawPeg(fakeCtx()); A.drawPeg(null, 112, 0);
+  // the hay wagon train + hay tufts (edge values: no wagons, empty tractor, NaN, a = 0, negative / huge bob, mirrored tractor)
+  const wag = (x0, n) => Array.from({ length: n }, (_, i) => ({ x0: x0 + i * 330, x1: x0 + i * 330 + 310 }));
+  const lines = [
+    { row: 0, x0: 300, x1: 610, y: 560, groundY: 620, ox: 0, vx: 0, bob: 0, wheelA: 0, wagons: wag(300, 1), tractor: { x: 630, y: 520, w: 106, h: 98, dir: 1 }, a: 1 },
+    { row: 1, x0: 200, x1: 840, y: 500, groundY: 560, ox: -120, vx: 280, bob: 6, wheelA: 7.3, wagons: wag(80, 2), tractor: { x: 750, y: 460, w: 106, h: 98 }, a: 0.5 },
+    { row: 0, x0: 0, x1: 300, y: 400, groundY: 410, bob: -9, wheelA: -2, wagons: [{ x0: 10, x1: 12 }], tractor: { x: 20, y: 0, w: 0 }, a: 1 },
+    { row: 2, x0: 0, x1: 900, y: 300, groundY: 300, bob: 40, wheelA: 1e4, wagons: wag(0, 3), tractor: { x: 990, y: 210, w: 130, dir: -1 }, a: 1, item: 134 },
+    { x0: 100, x1: 400, y: 300 }, { y: NaN, x0: 0, x1: 10 }, { x0: 100, x1: 400, y: 300, a: 0 }, { x0: 0, x1: 300, y: 300, wagons: [], tractor: null }
+  ];
+  for (let s = -1; s < 6; s++) for (const ln of lines) for (const tt of [0, 3.7]) { const ctx = fakeCtx(); A.drawTrain(ctx, ln, s, tt); balanced(ctx, 'train'); checks++; }
+  A.drawTrain(fakeCtx(), null, 0); A.drawTrain(null, lines[0], 0); A.drawTrain(fakeCtx(), {}, 0, 0);
+  for (let s = -1; s < 6; s++) for (const w of [0, 40, 112, 151]) for (const hay of [0, 0.01, 0.5, 1, -1, 3]) { const ctx = fakeCtx(); A.drawHayFront(ctx, 400, 560, w, hay, s, hay * 2); balanced(ctx, 'hay'); checks++; }
+  A.drawHayFront(fakeCtx()); A.drawHayFront(null, 1, 1, 100, 0, 0);
+  // the washing line is gone: harmless no-op stubs remain for old callers
+  for (const f of ['drawRope', 'drawPost', 'drawPeg']) { const ctx = fakeCtx(); A[f](ctx, [{ x: 0, y: 0 }], 0, 0); balanced(ctx, f); assert.strictEqual(Object.keys(ctx._calls).length, 0, f + ' is a no-op'); }
   // tray
   const tray = { x: 250, y: 500, w: 1000, h: 208, spots: [{ x: 320, y: 580 }, { x: 470, y: 580 }] };
   for (let s = -1; s < 6; s++) for (const o of [{}, { item: 134, t: 3, ground: 700 }]) { const ctx = fakeCtx(); A.drawTray(ctx, tray, s, o); balanced(ctx, 'tray'); checks++; }

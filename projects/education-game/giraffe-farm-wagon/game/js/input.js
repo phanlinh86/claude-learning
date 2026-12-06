@@ -1,4 +1,4 @@
-/* Nana's Hay Wagon Puzzle — FW.Input: one-finger DRAG input (unpeg a puzzle piece, carry it, let go) + kid-proofing +
+/* Nana's Hay Wagon Puzzle — FW.Input: one-finger DRAG input (pull a puzzle piece out of the hay, carry it, let go) + kid-proofing +
  * parent hold-gate.
  *
  * ============================================================================================================

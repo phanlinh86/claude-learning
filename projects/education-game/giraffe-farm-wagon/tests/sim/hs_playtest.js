@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Nana's Treasure Map — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Nana's Hay Wagon Puzzle — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 120] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--patch tapassist,tapnohint] [--jobs 2] [--tag name]
 //   models also: high (drops high), near (drops beside the shadow), taponly / tapsmart / slowtap (never drag; smart = taps the asked piece)
 // Every session is simulated at full speed through the real input API (a drag = press, touchmove events along a wobbly
@@ -44,7 +44,7 @@ function runOne(o) {
     d.step(dt); w.update(dt); t += dt;
     if (!finiteWorld(w)) { S.nan = true; break; }
     const Lw = w.layout;
-    for (const p of w.pieces) if (p.state !== 'gone' && p.pop > 0 && !(p.state === 'drop' && p.x > p.homeX) && (p.x < -20 || p.x > Lw.W + 20 || p.y < -20 || p.y > Lw.H + 20)) S.offScreen++;
+    for (const p of w.pieces) if (p.state !== 'gone' && p.pop > 0 && p.state !== 'drop' && (p.x < -20 || p.x > Lw.W + 20 || p.y < -20 || p.y > Lw.H + 20)) S.offScreen++;
     S.maxPieces = Math.max(S.maxPieces, w.pieces.length);
     const s2 = w.state + ':' + w.phase + ':' + w.level + ':' + w.round + ':' + w.step + ':' + w.pieces.filter(p => p.state === 'placed').length;
     if (s2 !== sig) { sig = s2; lastChange = t; } else if (!quiet && t - lastChange > 200) { S.stuckState = s2; break; }

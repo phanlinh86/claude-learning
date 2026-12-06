@@ -9,16 +9,20 @@
  *    jig (px, vertical jiggle), shine 0..1, alive 0..1, unroll 0..1 (enter: the cream paper WIPES in top → bottom),
  *    turn 0..1 (PAGE TURN: scale x by cos(turn·π/2) about the left edge), scene, season 0..3, flip, show }
  *    + _pox _ptilt _pjig _pturn _pshine _palive _punroll.  Slots + placed pieces are drawn inside the board transform.
- *  LINES  w.lines[] = { x0, x1 (post x), y (rope height at the posts), groundY (post feet), pts [{x, y}] (ropePts samples post →
- *    post incl. the sag, the pegged pieces' dips and the bounce), a 0..1 (fade in at enter / out at the page turn), row }
- *  PIECES w.pieces[] = { id, thing, slot, size, state 'drop' (sliding in along the rope) | 'rest' (HANGING from its peg) | 'held'
- *    | 'snap' | 'placed' | 'home' | 'wrong' | 'gone', x, y (centre, incl. the swing), rot (= the swing angle θ while hanging),
- *    sx, sy, lift, glow, dim, count, ax, ay, arot, alive, pop, homeX, homeY (rest centre under the peg now), homeRot (0),
- *    peg { x, y (clip point on the rope), open 0..1, show } + _px _py,  th, vth (pendulum), L (peg → centre) }
+ *  LINES  w.lines[] = one HAY WAGON TRAIN per used tray row: { row, x0, x1 (wagon bed ends, CURRENT incl. ox), y (hay top = where
+ *    the pieces stand, at rest; the bodies are drawn + bob), groundY (track = wheel bottoms), ox (drive offset, 0 = parked), vx,
+ *    bob (suspension y offset of the BODIES, px, > 0 = down), vbob, wheelA (wheel angle = distance / wheelR), wheelR,
+ *    wagons [{x0, x1}] (CURRENT), tractor {x (left, CURRENT), y (top), w, h (y + h = groundY), dir +1 (faces right)}, a 0..1,
+ *    mode 'wait'|'in'|'park'|'out'|'gone' } + _pox _pbob _pwheelA (interpolate: shift every x by lerp(_pox, ox, alpha) − ox).
+ *  PIECES w.pieces[] = { id, thing, slot, size, state 'drop' (riding in on the train) | 'rest' (STANDING in the hay) | 'held'
+ *    | 'snap' | 'placed' | 'home' | 'wrong' | 'gone', x, y (centre, incl. the wobble + train), rot (= θ while standing),
+ *    sx, sy, lift, glow, dim, count, ax, ay, arot, alive, pop, homeX, homeY (its rest centre in the hay NOW), homeRot (0),
+ *    base {x, y (pivot at the hay surface, CURRENT incl. train ox + bob)} + base._px _py, hay 0..1 (straw puff), th, vth (wobble),
+ *    L (base → centre = boxH/2 − sink), sink, line (index into w.lines) }
  *    + _px _py _prot _psx _psy _plift _pax _pay _parot _ppop.  w.pieces is kept in DRAW ORDER every step:
  *    tray pieces (rest / drop / gone) → placed → moving (home / wrong / snap) → the held piece LAST.
- *    Hanging: centre = peg + L·(−sin θ, cos θ), rot = θ (so the piece's top centre always points at its peg; θ > 0 swings it LEFT).
- *  GARDEN w.seed (null | {x, y, t 0..1, a}), w.flowers[] {i, x, y, grow, color, kind, sway, pulse}, w.bloom (sessionDone).
+ *    Standing: centre = base + L·(sin θ, −cos θ), rot = θ (θ > 0 = leaning RIGHT, the way the train drives).
+ *  FARM   w.seed (null | {x, y, t 0..1, a}), w.flowers[] (pumpkins) {i, x, y, grow, color, kind, sway, pulse}, w.bloom (prize pumpkin).
  * ========================================================================
  */
 (function (FW) {
@@ -49,7 +53,7 @@
     item: { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 }, bigItem: 1.2,   // ≥ 100 css touch targets on iPhone (visual P2-6); × 1.2 when tall (H/W > 1.6) or phone, if everything fits
     itemMin: { 3: 104, 4: 104, 5: 104, 6: 96, 7: 96 },                  // last-resort tier when the base item does not fit (iPad 4:3 with insets: ≥ 110 css px there)
     maxSlots: { 3: 2, 4: 3, 5: 4, 6: 4, 7: 4 }, maxPieces: { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 },
-    slotK: 1.25, slotInset: 0.6, slotScale: 1, spotK: 1.3, spotMaxK: 1.6,
+    slotK: 1.25, slotInset: 0.6, slotScale: 1, spotK: 1.3, spotMaxK: 1.6, spotGap: 12,
     hitK: 0.6, hitPad: 26, sizeK: { big: 1.35, small: 0.9 },   // QA: the small piece ≥ 0.9 item (≈ 66 css px on iPhone); big : small = 1.5
     slotEdge: 16,                                 // a slot's piece box stays ≥ 16 px inside the paper (clear of the frame's inner shadow / round corners)
     busyK: 1.2,                                   // slot placement: a slot fully on busy scenery (tree, window, chalkboard) costs 1.2 × item of spacing score
@@ -57,31 +61,39 @@
     // ---- touch
     tapTime: 0.35, tapMovePx: 24,
 
-    // ---- enter: the painting is set on the easel (small spring slide + the paper wipes in), the pieces slide in along the rope
+    // ---- enter: the painting is set on the farm sign (small spring slide + the paper wipes in), then the hay wagon train drives in
     boardOmega: 11, boardZeta: 0.68, boardSlide: 60, boardTiltK: 0.0004, boardTiltMax: 0.04,   // ≈ 5 % overshoot, settled in ≈ 0.6 s
     unrollTime: 0.7,                                   // board.unroll 0 → 1 (ease-out): the cream paper sheet wipes in top → bottom
-    dropDelay: 0.25, dropStagger: 0.15, restRot: 0,    // pieces start sliding 0.25 s in, 0.15 s apart (left one first)
-    slideOmega: 9, slideZeta: 0.6, slideT0: 0.45, slidePerPx: 0.0005, slideTMax: 0.95,   // glide along the rope (eased target + damped spring)
-    slideSwingK: 0.03, slideSquash: 0.06,               // the slide's acceleration swings the hanging piece (θ'' += k·a_peg / L)
-    enterMin: 1.1, enterTail: 0.12,
+    enterMin: 1.1, enterTail: 0.12,                    // the first ask: ≥ 1.1 s and the train parked
 
-    // ---- washing line (DESIGN §0.3): one rope per tray row between two posts; pieces hang from pegs as damped pendulums
-    pegLen: 12,           // px from the peg's clip point on the rope to the piece's visible top edge (the peg, ≈ 0.16 item, clips it)
-    pegAbove: 8,          // px the peg sprite reaches ABOVE the rope; a swinging piece's top corner may rise higher (see swingRise)
-    hangPadB: 4,          // the biggest piece at the deepest sag hangs ≥ 4 px above groundY
-    rowPadLine: 6,        // portrait: a row's lowest piece hangs ≥ 6 px above the pegs / swing tops of the row below
-    lineOver: 0.55,       // the rope reaches 0.55 × item beyond the round's outer spots; the posts stand there on groundY
-    ropePts: 28, ropeSag: 10, ropeSagLen: 700, ropeSagMin: 5, ropeSagMax: 8,   // rest sag ≈ 10 px per 700 px of rope (5–8 px)
-    ropeDip: 3, ropeSagCap: 12,                        // + ≈ 3 px dip under each pegged piece (× its size / item); soft cap: sag + dips < 12 px
-    ropeOmega: 14, ropeZeta: 0.12, ropeBounceMax: 3,   // bounce mode sin(πu) per line (damped standing wave), ± 3 px, never above the posts
-    ropeLoadOmega: 12, ropeLoadZeta: 0.8,              // a piece's weight eases on / off the rope (the sag never jumps)
-    ropeKickUp: 4, ropeKickDown: 3, ropeKickSlide: 1.5,   // bounce first peaks (px): unpegged (springs UP) / pegged back (dips) / slid in
-    swingG: 1400, swingDamp: 1.6, swingMax: 0.35,      // θ'' = −(g/L) sin θ − c θ' − (g/L)·windSwing·wind + k·a_peg/L ; L = boxH/2 + pegLen
-    windSwing: 0.25,                                   // a steady wind w leans the pieces θ ≈ −0.25 w (playtest: 0.15 was hardly visible; breezy gusts ± 0.8 → ± 0.2 rad)
-    pegKick: 0.25, tapKick: 0.3,                       // swing (rad, first peak) when a piece is pegged back / tapped
-    pegOpenTime: 0.5, pegCatchTime: 0.2, pegShutTime: 0.12,   // peg.open: 1 at a pickup → 0 in 0.5 s; opens to 0.8 to catch a piece coming home, snaps shut
-    tapBackTime: 0.16,                                 // a tapped piece glides back under its peg
-    dripEvery: [1.5, 3],                               // rain mood: every 1.5–3 s one hanging piece drips (event drip)
+    // ---- hay wagon train (DESIGN §0.3): one train per tray row on the farm track — a little tractor at the RIGHT end pulling
+    //      flat-bed wagons full of hay (≤ 3 pieces each); the pieces STAND in the hay as damped inverted spring-pendulums
+    trackUp: 2,           // wheel bottoms 2 px above groundY (the farm track)
+    bedLiftK: 0.42,       // wheel bottom → hay top (where the pieces stand) = 0.42 × item
+    wheelRK: 0.14,        // wheel radius = 0.14 × item; wheelA = distance / wheelR (the wheels roll exactly with the train)
+    tractorWK: 0.95, tractorHK: 0.82,   // the tractor box (× item; its wheels on the track); room for it is reserved at every row's right end
+    coupleK: 0.06,        // coupling gap wagon → wagon / wagon → tractor (× item)
+    wagonPadK: 0.12,      // the hay bed reaches 0.12 × item past the outer pieces (where the row has room)
+    trainSide: 6,         // the tractor's nose stays ≥ 6 px inside the safe area
+    perWagon: 3,          // pieces per wagon (5 → 3 + 2)
+    sinkK: 0.18,          // a standing piece's bottom is 0.18 × its height deep in the hay; it pivots at the hay surface (base)
+    rowPadLine: 6,        // portrait: a row's highest piece corner stays ≥ 6 px below the wheels of the row above
+    hayK: 90, hayDamp: 5, hayMax: 0.3,   // θ'' = −k θ − c θ' + k·windLean·wind − accK·a_train / L + kicks  (ω 9.5 rad/s, ζ 0.26 → 2–3 wobbles)
+    windLean: 0.12,       // a steady wind w leans the pieces θ ≈ 0.12 w (> 0 = top to the right; breezy gusts ± 0.8 → ≈ ± 0.1 rad)
+    accK: 0.06,           // the train's acceleration tips them: back while it speeds up, forward while it brakes (≈ 0.1–0.2 rad)
+    accMax: 7000,         // px/s² (the lean never sees more)
+    bobOmega: 15, bobZeta: 0.28, bobMax: 9,            // suspension: the wagon bodies (not the wheels) bounce on a damped spring (px, > 0 = down)
+    bobPick: -6, bobLand: 8, bobTap: 3, bobPark: 3,    // first peaks (px): a pickup springs UP, a piece landing back dips it, the stop
+    bumpEvery: 60, bumpPx: [1, 2.6], bumpKick: 0.025,  // a small random bump every ≈ 60 px of travel (the bodies + a tiny wobble)
+    landKick: 0.22, tapKick: 0.25, nearKick: 0.05,     // wobble (rad, first peak): back in the hay / a tap / its wagon neighbours
+    hayPuffTime: 0.5,                                  // piece.hay 1 → 0 (straw tufts puffing at its base)
+    tapBackTime: 0.16,                                 // a tapped piece glides back to its spot in the hay
+    driveDelay: 0.15,     // s into the round: the train starts from just off the LEFT edge (behind Nana's feet)
+    driveT0: 0.5, drivePerPx: 0.00038, driveTMin: 0.7, driveTMax: 1.05,   // drive time by distance (every train of a round: the longest)
+    driveAcc: 0.36, driveBrake: 0.3,                   // speed profile: accelerate 36 % → cruise → brake 30 % of the time …
+    parkOmega: 7, parkZeta: 0.55, parkOver: 12,        // … handing over to a damped spring at the spot: 12 px overshoot (less when the tractor's nose
+                                                       //   would leave the safe area), a little roll-back
+    outAt: 0.6, outTime: 0.95,                         // round end: s into the page turn the empty train drives off to the right (≈ 0.95 s)
     windEcho: [0.05, 0.36, 0.07, 0.05], windGusty: [0.07, 0.27, 0.04, 0.07],   // headless wind per mood when main never calls setWind (= Weather)
 
     // ---- drag (spring follow + pendulum)
@@ -101,9 +113,9 @@
     turnTime: 0.9,                                     // the page turns away (board.turn 0 → 1, smooth)
     seedTime: 0.6, seedApex: 110, seedGap: 0.15,       // then a seed flies from the board centre into the flower bed (arc, apex 110 px)
     flowerSlots: 16, flowerPad: 40, flowerGrowOmega: 6.5, flowerGrowZeta: 0.35, flowerSway: 0.15, flowerPulseTime: 0.5,
-    flowerColors: ['#FF8FB1', '#FFD45C', '#B48CF2', '#FF9F6B', '#7FC8F8', '#F7A8D8', '#FFFFFF', '#9FE0A8'],
+    flowerColors: ['#F2A65A', '#F4EAD2', '#C9C46A'],   // pumpkins: kind 0 round orange, 1 little cream-white, 2 striped green-gold gourd (= i % 3)
 
-    // ---- session done: the flowers re-bloom in a wave, then a giant sunflower rises behind the fence and opens
+    // ---- session done: the pumpkins wobble-hop in a wave, then the giant prize pumpkin rises behind the fence and gets its rosette
     bloomWaveGap: 0.25, bloomAfterWave: 0.3, bloomRise: 0.8, bloomOpenAt: 1.6, bloomOmega: 4, bloomZeta: 0.8, bloomSize: 300,   // the petals unfold over ≈ 0.8 s
 
     // ---- help
@@ -113,8 +125,8 @@
 
     // ---- surprises: one round per chapter (round 1 or 2, never the warm-up); the type rotates per chapter
     surpriseRounds: [1, 2], surpriseTypes: ['chick', 'bubbles'],
-    chickAt: [3, 8], chickStay: 9, chickSpeed: 35, chickStepHz: 1.2, chickW: 96, chickR: 50, chickInTime: 0.6, chickOutTime: 0.6, chickEdge: 70,
-    chickPause: 2.2, chickWalkMax: 3, chickFlapTime: 1.2, chickTimes: 2, chickGap: 5,   // a SLOW creep (35 px/s) on top of the board frame, ≈ 9 s
+    chickAt: [3, 8], chickStay: 7, chickSpeed: 70, chickStepHz: 2.5, chickHopPx: 12, chickW: 96, chickR: 50, chickInTime: 0.6, chickOutTime: 0.6, chickEdge: 70,
+    chickPause: 2.0, chickWalkMin: 1.5, chickWalkMax: 2.5, chickFlapTime: 1.2, chickTimes: 2, chickGap: 5, chickPeckHz: 1.4, chickRise: 20,   // hops (70 px/s, 2.5 hops/s, 12 px arcs) on its ledge, ≈ 7 s
     bubblesAt: [3, 7], bubbleN: [4, 6], bubbleGap: 0.45, bubbleR: [24, 34], bubbleRise: [45, 70], bubbleWob: 14, bubblePad: 12, bubblePopTime: 0.25,
     bubbleWaves: 2, bubbleWaveGap: 6,
 
@@ -227,15 +239,18 @@
     return pts.length < 2 ? 1e9 : sc;
   }
 
-  /* ---------------------------------------------------------------- tray spots (washing-line pegs)
-   * Rows (top = nearest the board first): row.line = the rope height at its posts, row.y = the LOWEST any piece's bottom can hang
-   * (the biggest piece at the deepest sag + bounce). Pieces hang from the rope (tops aligned, pegLen below their peg). For n pieces: the fewest rows
+  /* ---------------------------------------------------------------- tray spots (places in the hay wagons)
+   * Rows (top = nearest the board first): row.y = the track (wheel bottoms), row.line = the hay top the pieces stand in, row.top =
+   * the highest a piece corner can reach (the biggest piece tipped to hayMax on a body bounced up bobMax), row.x0 … x1 = where piece
+   * boxes may stand (the tractor's room is reserved right of x1). Spot x = the piece's base x. For n pieces: the fewest rows
    * counted from the BOTTOM (nearest the child's thumb; no empty shelf above a full one) that hold n, shares in proportion to
    * capacity, spread evenly (spacing clamp(span / (c − 1), 1.3, 1.6) × item, never below 1.3 × the round's biggest piece) and
    * centred; the row ends move in by up to trayMargin (as far as the spacing allows) so tilted / wide pieces stay inside the
-   * line's ends. → [{x (peg x), y (row.y), line (row.line), row}] (row = index into rows) */
+   * row's ends. With the round's real piece `sizes` (in piece order) a row's neighbours are spaced by their own sizes instead:
+   * max(1.3 × item, mean size + spotGap) × the same stretch (≤ 1.6 / 1.3), so the size topic's big piece fits beside the tractor.
+   * → [{x (base x), y (row.y), line (row.line), row}] (row = index into rows) */
   function rowCap(r, sp, size) { var span = r.x1 - r.x0 - size; return span < 0 ? 0 : Math.floor(span / sp + 1e-9) + 1; }
-  function traySpots(L, n, maxSize, cfg) {
+  function traySpots(L, n, maxSize, cfg, sizes) {
     var rows = L.tray.rows, item = L.item, ms = Math.max(item, maxSize || item), sp = cfg.spotK * ms, out = [], k, q;
     var caps = rows.map(function (r) { return rowCap(r, sp, ms); }), sum = 0, idx = [];
     for (k = rows.length - 1; k >= 0; k--) { sum += caps[k]; idx.unshift(k); if (sum >= n) break; }
@@ -249,8 +264,20 @@
     left = n - share.reduce(function (a, b) { return a + b; }, 0);
     for (k = 0; left > 0 && k < used * 8; k++) { q = used - 1 - (k % used); if (share[q] < caps[idx[q]]) { share[q]++; left--; } }   // extra pieces go to the lower rows first
     for (q = 0; left < 0 && q < used; q++) while (left < 0 && share[q] > 1) { share[q]--; left++; }
+    var off = 0, useSz = sizes && sizes.length === n;
     for (q = 0; q < used; q++) {
       var r = rows[idx[q]], c = share[q], span = r.x1 - r.x0 - ms;
+      if (useSz) {   // spaced by the real sizes
+        var sz = sizes.slice(off, off + c), need = [], N = 0, j;
+        off += c;
+        for (j = 0; j < c - 1; j++) { need.push(Math.max(cfg.spotK * item, (sz[j] + sz[j + 1]) / 2 + cfg.spotGap)); N += need[j]; }
+        var lo0 = r.x0 + sz[0] / 2, hi0 = r.x1 - sz[c - 1] / 2, av = hi0 - lo0;
+        if (c === 1) { out.push({ x: (r.x0 + r.x1) / 2, y: r.y, line: r.line, row: idx[q] }); continue; }
+        var mg2 = clamp((av - N) / 2, 0, cfg.trayMargin || 0), kk = Math.min((av - 2 * mg2) / N, cfg.spotMaxK / cfg.spotK);
+        var x = (lo0 + hi0) / 2 - kk * N / 2;
+        for (j = 0; j < c; j++) { out.push({ x: x, y: r.y, line: r.line, row: idx[q] }); if (j < c - 1) x += kk * need[j]; }
+        continue;
+      }
       var mg = clamp(c > 1 ? (span - (c - 1) * sp) / 2 : span / 2, 0, cfg.trayMargin || 0);   // never below the 1.3 × spacing
       var lo = r.x0 + ms / 2 + mg, hi = Math.max(lo, r.x1 - ms / 2 - mg);
       if (hi <= lo) lo = hi = (r.x0 + r.x1) / 2;
@@ -285,11 +312,19 @@
   }
   /** The HUD's measured box among the hudKeep boxes (the one in the right half; main.js passes [HUD, bubble]). */
   function hudBox(hk, W) { var best = null; for (var i = 0; i < hk.length; i++) { var b = hk[i]; if (b.x + b.w / 2 > W / 2 && (!best || b.y + b.h > best.y + best.h)) best = b; } return best; }
-  /** Height a hanging row needs from the rope at its posts down to the biggest piece's bottom (deepest sag + bounce). */
-  function hangOf(cfg, maxSize) { return cfg.pegLen + cfg.ropeSagCap + cfg.ropeBounceMax + maxSize; }
-  /** How far ABOVE the rope the hanging assembly can reach: the peg sprite, or the top corner of the biggest piece swung to
-   *  ±swingMax (corner = peg + pegLen·cos θ − w/2·sin θ). The rope (posts) sits this much + zoneGap below the board zone. */
-  function swingRise(cfg, maxSize) { return Math.max(cfg.pegAbove, maxSize / 2 * Math.sin(cfg.swingMax) - cfg.pegLen * Math.cos(cfg.swingMax)); }
+  /** How far above its base (the hay surface) a standing piece of box w × h can reach when tipped up to ±hayMax: the top corner
+   *  on the other side = (h − sink)·cos θ + w/2·sin θ (largest at θ = min(hayMax, atan(w/2 / (h − sink)))). */
+  function standReach(cfg, w, h) {
+    var a = h * (1 - cfg.sinkK), b = w / 2, t = Math.min(cfg.hayMax, Math.atan2(b, a));
+    return a * Math.cos(t) + b * Math.sin(t);
+  }
+  /** The train geometry for an item size (px). */
+  function trainGeo(cfg, item) {
+    return { bedLift: cfg.bedLiftK * item, wheelR: cfg.wheelRK * item, tractorW: cfg.tractorWK * item, tractorH: cfg.tractorHK * item,
+      couple: cfg.coupleK * item, wagonPad: cfg.wagonPadK * item, sinkK: cfg.sinkK, bobMax: cfg.bobMax, side: cfg.trainSide };
+  }
+  /** Track → the highest corner of the biggest standing piece (bodies bounced up by bobMax). */
+  function rowHeight(cfg, item, maxSize) { return cfg.bedLiftK * item + cfg.bobMax + standReach(cfg, maxSize, maxSize); }
   function layoutTier(W, H, ins, cfg, age, hudKeep, item, wide) {
     ins = insOf(ins);
     var portrait = H > W, tall = H / W > cfg.tallRatio, i, a = ageKey(age);
@@ -319,15 +354,18 @@
     /** the lowest measured top box that reaches into the x range [a, b] (the column bubble never pushes the board down) */
     function keepIn(a, b) { var k = 0; hk.forEach(function (q) { if (q.y + q.h < H / 2 && q.x < b && q.x + q.w > a) k = Math.max(k, q.y + q.h); }); return k; }
     var tray, board, rows = [], x0, x1, by, bb;
+    // the trains: wheels on the track (groundY − trackUp); pieces stand in the hay bedLift above it; the highest piece corner
+    // (biggest piece tipped to hayMax on a body bounced up) rowH above the track stays ≥ zoneGap below every drop zone.
+    // Piece boxes stand right of Nana (x0 = her box's right edge) or, above her head, from the left side; the tractor's room
+    // (tractorW + couple) is reserved right of every row inside the safe area.
+    var TG = trainGeo(cfg, item), rowH = rowHeight(cfg, item, maxSize), track = groundY - cfg.trackUp, nanaR = nanaBox.x + nanaBox.w;
+    var trX1 = W - ins.right - TG.side - TG.tractorW - TG.couple;
     if (!portrait) {
-      var phoneL = W / H > cfg.phoneRatio, ledgeMax = groundY - cfg.hangPadB, rise = swingRise(cfg, maxSize);   // hanging bottoms stay above the lawn line
-      // the washing line hangs below the zone line: rope (posts) at zone + 44 + pegAbove (so pegs and swinging piece corners stay
-      // ≥ 44 px below every drop zone), the biggest piece's bottom at the deepest sag ≤ ledgeMax
-      var hg = hangOf(cfg, maxSize);
-      var ty = Math.min(H - ins.bottom - item - (phoneL ? cfg.trayBelowPhone : cfg.trayBelow), ledgeMax - cfg.zoneGap - rise - hg);
+      var phoneL = W / H > cfg.phoneRatio;
+      var ty = Math.min(H - ins.bottom - item - (phoneL ? cfg.trayBelowPhone : cfg.trayBelow), track - rowH - cfg.zoneGap);
       x0 = ins.left + cfg.boardX0Land; x1 = W - ins.right - cfg.boardRight;
-      rows.push({ x0: x0, x1: x1, y: ty + cfg.zoneGap + rise + hg, line: ty + cfg.zoneGap + rise });
-      tray = { x: x0, y: ty, w: x1 - x0, h: H - ins.bottom - ty };
+      rows.push({ x0: Math.max(nanaR, ins.left + 4), x1: trX1, y: track, line: track - TG.bedLift, top: track - rowH });
+      tray = { x: rows[0].x0, y: ty, w: W - ins.right - rows[0].x0, h: H - ins.bottom - ty };
       bb = ty - cfg.boardPad;
       var asp = W / H > cfg.phoneRatio || wide ? cfg.boardAspectPhone : cfg.boardAspect;
       var mk = function (top, xr) { var h0 = Math.max(40, bb - top), w0 = Math.min(xr - x0, asp * h0); h0 = Math.min(h0, Math.max(40, w0 / 1.4)); /* never taller than 1.4 : 1 */ return { x: (x0 + xr) / 2 - w0 / 2, y: top, w: w0, h: h0, r: cfg.boardR }; };
@@ -345,9 +383,9 @@
         board = { x: (x0 + x1) / 2 - bw / 2, y: by, w: bw, h: bh, r: cfg.boardR };
       }
     } else {
-      var rx0 = ins.left + cfg.trayX0Port, rx1 = W - ins.right - cfg.traySideR, fx0 = ins.left + cfg.trayLeftPort;
-      var hgP = hangOf(cfg, maxSize), riseP = swingRise(cfg, maxSize), gap = Math.max(sp, hgP + riseP + cfg.rowPadLine), nanaTop = nanaBox.y - cfg.nanaClear;   // a row hangs clear of the rope + pegs below it
-      var r0 = { x0: rx0, x1: rx1, y: groundY - cfg.hangPadB }, have = rowCap(r0, sp, item);
+      var rx0 = Math.max(nanaR, ins.left + 4), rx1 = trX1, fx0 = ins.left + cfg.trayLeftPort;
+      var gap = Math.max(sp, rowH + cfg.rowPadLine), nanaTop = nanaBox.y - cfg.nanaClear;   // a row's pieces stay clear of the wheels above
+      var r0 = { x0: rx0, x1: rx1, y: track }, have = rowCap(r0, sp, item);
       rows.push(r0);
       while (have < nMax && rows.length < 4) {
         var prev = rows[rows.length - 1], ly = prev.y - gap;
@@ -357,10 +395,10 @@
         rows.push(r); have += rowCap(r, sp, item);
       }
       rows.reverse();   // top (nearest the board) first
-      rows.forEach(function (q) { q.line = q.y - hgP; });
-      var ty2 = rows[0].line - riseP - cfg.zoneGap;
+      rows.forEach(function (q) { q.line = q.y - TG.bedLift; q.top = q.y - rowH; });
+      var ty2 = rows[0].top - cfg.zoneGap;
       var tx0 = Math.min.apply(null, rows.map(function (q) { return q.x0; }));
-      tray = { x: tx0, y: ty2, w: rx1 - tx0, h: H - ins.bottom - ty2 };
+      tray = { x: tx0, y: ty2, w: W - ins.right - tx0, h: H - ins.bottom - ty2 };
       by = Math.max(bubble.y + bubble.h + cfg.boardGapPort, keepTop + 12);
       bb = Math.min(ty2 - cfg.boardPad, nanaBox.y - cfg.frame - 8);   // the full-width board (+ frame) stays above Nana's head
       var bwP = W - ins.left - ins.right - 2 * cfg.boardSide, space = Math.max(40, bb - by), bhP = Math.min(cfg.boardAspectPort * bwP, space);
@@ -372,8 +410,8 @@
       safe: { x: ins.left, y: ins.top, w: W - ins.left - ins.right, h: H - ins.bottom - ins.top } };
     L.keep = [{ x: bubble.x, y: bubble.y, w: bubble.w, h: bubble.h, kind: 'bubble' }, { x: hud.x, y: hud.y, w: hud.w, h: hud.h, kind: 'hud' }];
     hk.forEach(function (b) { b.kind = 'hudKeep'; L.keep.push(b); });
-    L.pegLen = cfg.pegLen; L.pegAbove = cfg.pegAbove; L.swingRise = swingRise(cfg, maxSize);
-    tray.spots = traySpots(L, nMax, item, cfg).map(function (s) { return { x: s.x, y: s.line + cfg.pegLen + item / 2, row: s.row }; });   // hanging centres (no sag)
+    TG.rowH = rowH; L.train = TG;
+    tray.spots = traySpots(L, nMax, item, cfg).map(function (s) { return { x: s.x, y: s.line - item * (0.5 - cfg.sinkK), row: s.row }; });   // standing centres (at rest)
     // does everything fit? the board holds maxSlots at 1.25 × item, the tray maxPieces at 1.3 × item
     var cap = rows.reduce(function (s, q) { return s + rowCap(q, sp, item); }, 0);
     var sizes = []; for (i = 0; i < cfg.maxSlots[a]; i++) sizes.push(item);
@@ -402,7 +440,7 @@
     this.time = 0; this.stateTime = 0; this.phaseTime = 0; this.alpha = 0; this._acc = 0;
     this.cur = null; this.step = -1; this.talk = null; this.talkAnswered = null;
     this.pieces = []; this.slots = []; this.pictures = []; this.bubbles = []; this.chick = null; this.hintHand = null; this.bloom = null; this.fish = null;
-    this.lines = []; this.flowers = []; this.seed = null; this.wind = 0; this._windExt = null; this._dripT = 2; this._finale = null;
+    this.lines = []; this.flowers = []; this.seed = null; this.wind = 0; this._windExt = null; this._train = null; this._parked = false; this._finale = null;
     this.board = { x: 0, y: 0, w: 0, h: 0, r: 26, ox: 0, _pox: 0, vox: 0, tilt: 0, _ptilt: 0, jig: 0, _pjig: 0, vjig: 0, shine: 0, _pshine: 0,
       alive: 0, _palive: 0, turn: 0, _pturn: 0, unroll: 0, _punroll: 0, scene: 'beds', season: 0, show: false, flip: false };
     this.nana = { x: 0, y: 0, h: 200, mood: 'idle', moodT: 0, blinkT: 3, blink: false, look: 0, lookX: 0, hop: 0, _phop: 0, _hopT: -1 };
@@ -419,7 +457,8 @@
   World.logicalSize = logicalSize;
   World.computeLayout = function (W, H, ins, cfg, age, hudKeep) { return computeLayout(W, H, ins, merge(CONFIG, cfg), age === undefined ? 4 : age, hudKeep); };
   World.placeSlots = function (board, sizes, item, cfg, seed) { return placeSlots(board, sizes, item, merge(CONFIG, cfg), seed); };
-  World.traySpots = function (L, n, maxSize, cfg) { return traySpots(L, n, maxSize, merge(CONFIG, cfg)); };
+  World.traySpots = function (L, n, maxSize, cfg, sizes) { return traySpots(L, n, maxSize, merge(CONFIG, cfg), sizes); };
+  World.standReach = function (w, h, cfg) { return standReach(merge(CONFIG, cfg), w, h); };
   World.kickFor = kickFor;
   World.arc = arc;
 
@@ -552,24 +591,23 @@
     return true;
   };
   /** Rotation / resize mid-round (DESIGN §5.2): cancel the drag (the held piece glides home), slots re-placed from (u, v), the
-   *  washing lines rebuilt at the new spots, pieces re-pegged there (hanging still), placed pieces follow their slots, snapping
-   *  pieces land, the chick re-perches, bubbles go, the flowers re-spread (see _relayout). */
+   *  trains rebuilt at the new rows / spots (a train still driving in parks at once; one driving off keeps driving off), pieces
+   *  stand still in the hay at their new spots, placed pieces follow their slots, snapping pieces land, the chick re-perches,
+   *  bubbles go, the pumpkins re-spread (see _relayout). */
   P._snapAll = function () {
     var i, L = this.layout;
     this._press = null;
     if (this.cur && this.slots.length) {
       this._placeSlotsFromUV();
       this._layoutPieces();
+      if (this._train && (this._train.mode === 'in' || this._train.mode === 'wait')) this._parkNow();
       for (i = 0; i < this.pieces.length; i++) {
         var p = this.pieces[i];
         if (p.state === 'snap') this._land(p);
         if (p.state === 'placed') { var s = this.slotById(p.slot); p.x = p._px = s.x; p.y = p._py = s.y; }
         else if (p.state === 'held') { p.x = clamp(p.x, 0, L.W); p.y = clamp(p.y, 0, L.H); }
-        else if (p.state !== 'gone' && (p.state !== 'drop' || p.pop > 0)) this._setRest(p);   // still sliding in: it arrives at once
-        else if (p.state === 'drop') { p.wx = p.wD = L.W + p.size - p.homeX; this._pegAt(p); }
+        else if (p.state !== 'gone') this._setRest(p);   // standing still in the hay at its new spot
       }
-      this._stepLines(0);
-      for (i = 0; i < this.pieces.length; i++) { this._pegAt(this.pieces[i]); if (this.pieces[i].state === 'rest') this._hang(this.pieces[i], true); }
       if (this.held) this.cancelDrag();
     }
     this.bubbles = [];
@@ -604,136 +642,204 @@
     } catch (e) { return null; }
   };
   P._sizeOf = function (thing) { return this.layout.item * this.cfg.slotScale * (thing.size ? this.cfg.sizeK[thing.size] || 1 : 1); };
-  /** Peg spots on the washing lines for every piece of the round (left → right, rows from the bottom) + one line per used row:
-   *  the rope reaches lineOver × item beyond the outer spots (inside the screen), posts stand on groundY. */
+  /** Spots in the hay wagons for every piece of the round (left → right, rows from the bottom) + one TRAIN per used row:
+   *  the pieces of a row are grouped into wagons of ≤ perWagon (5 → 3 + 2), each wagon's hay bed reaches wagonPad past its outer
+   *  pieces (inside the row; couplings ≥ couple apart), the tractor stands couple right of the last wagon (its room is reserved
+   *  in the layout). Rest geometry is kept in _w / _tx (ox = 0); the CURRENT positions are rebuilt every step (_placeTrain).
+   *  The dynamic state (ox, vx, bob, wheelA, mode) of a row's train survives a relayout. */
   P._layoutPieces = function () {
-    var self = this, L = this.layout, cfg = this.cfg, maxS = 0;
+    var self = this, L = this.layout, cfg = this.cfg, maxS = 0, TG = L.train;
     this.pieces.forEach(function (p) { p.size = self._sizeOf(p.thing); maxS = Math.max(maxS, p.size); });
-    var sp = traySpots(L, this.pieces.length, maxS, this.cfg), used = [];
+    var sp = traySpots(L, this.pieces.length, maxS, this.cfg, this.pieces.map(function (p) { return p.size; })), used = [];
     this.pieces.forEach(function (p, k) {
       var b = self._box(p.thing, p.size), s = sp[k];
-      p.homeX = s.x; p.boxH = b.h; p.boxW = b.w; p.spot = k; p.row = s.row; p.L = b.h / 2 + cfg.pegLen; p.homeRot = 0;
+      p.spotX = s.x; p.boxH = b.h; p.boxW = b.w; p.spot = k; p.row = s.row; p.sink = cfg.sinkK * b.h; p.L = b.h / 2 - p.sink; p.homeRot = 0;
       if (used.indexOf(s.row) < 0) used.push(s.row);
     });
-    var over = cfg.lineOver * L.item, xl = L.ins.left + 8, xr = L.W - L.ins.right - 8;
+    var old = this.lines || [], self2 = this, trMode = this._train ? (this._train.mode === 'in' ? 'wait' : this._train.mode) : 'wait';   // a new row (rotation) joins the trains' mode
     this.lines = used.slice().sort(function (a, b) { return a - b; }).map(function (r) {
-      var xs = sp.filter(function (s) { return s.row === r; }).map(function (s) { return s.x; });
-      var x0 = Math.max(xl, Math.min.apply(null, xs) - over), x1 = Math.min(xr, Math.max.apply(null, xs) + over), len = Math.max(1, x1 - x0);
-      return { row: r, x0: x0, x1: x1, y: L.tray.rows[r].line, groundY: L.groundY, pts: [], a: self.board.show ? 1 : 0, b: 0, vb: 0,
-        sag0: clamp(cfg.ropeSag * len / cfg.ropeSagLen, cfg.ropeSagMin, cfg.ropeSagMax) };
+      var row = L.tray.rows[r], ps = self.pieces.filter(function (p) { return p.row === r; }).sort(function (a, b) { return a.spotX - b.spotX; });
+      var c = ps.length, nW = Math.ceil(c / cfg.perWagon), per = Math.floor(c / nW), extra = c % nW, k = 0, wag = [];
+      var lo = Math.max(row.x0, L.ins.left + 4), hi = row.x1;
+      for (var j = 0; j < nW; j++) {   // the hay bed: wagonPad past its outer pieces' boxes, but never past the row (Nana / the tractor's room)
+        var m = per + (j < extra ? 1 : 0), a = ps[k], b = ps[k + m - 1], ea = a.spotX - a.size / 2, eb = b.spotX + b.size / 2;
+        wag.push({ x0: Math.min(ea, Math.max(lo, ea - TG.wagonPad)), x1: Math.max(eb, Math.min(hi, eb + TG.wagonPad)) });
+        k += m;
+      }
+      for (j = 1; j < wag.length; j++) if (wag[j].x0 - wag[j - 1].x1 < TG.couple) {   // couplings: ≥ couple apart, split in the middle
+        var mid = (wag[j].x0 + wag[j - 1].x1) / 2;
+        wag[j - 1].x1 = mid - TG.couple / 2; wag[j].x0 = mid + TG.couple / 2;
+      }
+      var tx = wag[wag.length - 1].x1 + TG.couple, prev = null;
+      for (j = 0; j < old.length; j++) if (old[j].row === r) prev = old[j];
+      var ln = { row: r, x0: 0, x1: 0, y: row.line, groundY: row.y, top: row.top, wheelR: TG.wheelR,
+        ox: prev ? prev.ox : 0, vx: prev ? prev.vx : 0, acc: 0, bob: prev ? prev.bob : 0, vbob: prev ? prev.vbob : 0, wheelA: prev ? prev.wheelA : 0,
+        _pox: 0, _pbob: 0, _pwheelA: 0, a: prev ? prev.a : 1, mode: prev ? prev.mode : trMode, outFrom: prev ? prev.outFrom : 0,
+        _w: wag, _tx: tx, wagons: wag.map(function () { return { x0: 0, x1: 0 }; }),
+        tractor: { x: 0, y: row.y - TG.tractorH, w: TG.tractorW, h: TG.tractorH, dir: 1 },
+        _bump: prev ? prev._bump : 0, _bumpAt: prev ? prev._bumpAt : cfg.bumpEvery };
+      ln.inD = tx + TG.tractorW + 20 - L.ins.left;   // drives in from here: the tractor's nose just off the left edge
+      ln.outD = L.W + 20 - wag[0].x0;                // drives off until the last wagon is past the right edge
+      ln.over = clamp(L.W - L.ins.right - 1 - (tx + TG.tractorW), 2, cfg.parkOver);   // the overshoot never takes the nose out of the safe area
+      self2._placeTrain(ln);
+      ln._pox = ln.ox; ln._pbob = ln.bob; ln._pwheelA = ln.wheelA;
+      return ln;
     });
-    if (this.lines.length > 1) {
-      // several rows (portrait): ONE pair of tall posts for every rope (QA P3-10: an upper row's own posts ran down through the
-      // lower row's pieces). The right post is shared; the left one too unless it would stand where a rope at Nana's height
-      // would cross him (then that low rope keeps its own left post, right of Nana; the tall one stands behind Nana).
-      var X0 = Math.min.apply(null, this.lines.map(function (l) { return l.x0; })), X1 = Math.max.apply(null, this.lines.map(function (l) { return l.x1; }));
-      var TB = L.nanaBox, tRight = TB.x + TB.w + 8, tTop = TB.y;
-      this.lines.forEach(function (l) {
-        l.x1 = X1;
-        if (X0 >= tRight || l.y + 24 < tTop) l.x0 = X0;
-        l.sag0 = clamp(cfg.ropeSag * (l.x1 - l.x0) / cfg.ropeSagLen, cfg.ropeSagMin, cfg.ropeSagMax);
-      });
-    }
     this.pieces.forEach(function (p) {
       for (var i = 0; i < self.lines.length; i++) if (self.lines[i].row === p.row) p.line = i;
-      if (!p.peg) p.peg = { x: p.homeX, y: 0, _px: p.homeX, _py: 0, open: 0, to: 0, rate: 1, show: true };
+      if (!p.base) p.base = { x: 0, y: 0, _px: 0, _py: 0 };
+      self._baseAt(p);
     });
-    // render may still read the shelf info: the rows / spots this round uses
-    L.tray.used = used; L.tray.roundSpots = sp.map(function (s) { return { x: s.x, y: s.line + cfg.pegLen + L.item / 2, row: s.row }; });
-    this._stepLines(0);
-    this.pieces.forEach(function (p) { self._pegAt(p); });
+    // render may still read the tray info: the rows / spots this round uses (standing centres at rest)
+    L.tray.used = used; L.tray.roundSpots = sp.map(function (s) { return { x: s.x, y: s.line - L.item * (0.5 - cfg.sinkK), row: s.row }; });
   };
-  /** The rope height at x on line ln: rest sag (parabola) + the pegged pieces' dips (a point load on a taut string: tent
-   *  u(1−a) / a(1−u), normalised so one piece in the middle dips ropeDip px) soft-capped at ropeSagCap, + the bounce b·sin(πu);
-   *  never above the posts. */
-  P._ropeY = function (ln, x) {
-    var len = Math.max(1, ln.x1 - ln.x0), u = clamp((x - ln.x0) / len, 0, 1);
-    return ln.y + Math.max(0, this._ropeRest(ln, u) + ln.b * Math.sin(Math.PI * u));
+  /** A train's CURRENT wagon / tractor x (rest geometry + ox). */
+  P._placeTrain = function (ln) {
+    for (var j = 0; j < ln._w.length; j++) { ln.wagons[j].x0 = ln._w[j].x0 + ln.ox; ln.wagons[j].x1 = ln._w[j].x1 + ln.ox; }
+    ln.x0 = ln.wagons[0].x0; ln.x1 = ln.wagons[ln.wagons.length - 1].x1; ln.tractor.x = ln._tx + ln.ox;
   };
-  /** The rest displacement (px, ≥ 0) at u ∈ 0..1 along the rope (no bounce). */
-  P._ropeRest = function (ln, u) {
-    var d = ln.sag0 * 4 * u * (1 - u), ld = ln.loads || [];
-    for (var i = 0; i < ld.length; i++) { var a = ld[i].a; d += ld[i].w * (u < a ? u * (1 - a) : a * (1 - u)) / 0.25; }
-    var cap = this.cfg.ropeSagCap;
-    return cap * (1 - Math.exp(-d / cap));   // a soft cap: a taut rope stiffens — every extra weight still shows, the sag never passes the cap
+  /** The common drive-in time of this round's trains (by the longest distance). */
+  P._driveT = function () {
+    var c = this.cfg, D = 0;
+    for (var i = 0; i < this.lines.length; i++) D = Math.max(D, this.lines[i].inD);
+    return clamp(c.driveT0 + D * c.drivePerPx, c.driveTMin, c.driveTMax);
   };
-  P._lineU = function (ln, x) { return clamp((x - ln.x0) / Math.max(1, ln.x1 - ln.x0), 0, 1); };
-  /** Kick a line's bounce mode at x (first peak `peak` px; > 0 = down). */
-  P._kickLine = function (p, peak) {
-    var ln = this.lines[p.line], c = this.cfg;
-    if (!ln) return;
-    ln.vb += kickFor(peak, c.ropeOmega, c.ropeZeta) * Math.max(0.3, Math.sin(Math.PI * this._lineU(ln, p.peg.x)));
+  /** Drive-in position s(t) ∈ 0..D and speed (trapezoid: accelerate driveAcc·T → cruise → brake driveBrake·T to vEnd). */
+  P._driveAt = function (D, T, t, over) {
+    var c = this.cfg, vEnd = kickFor(over === undefined ? c.parkOver : over, c.parkOmega, c.parkZeta), ta = c.driveAcc * T, tb = c.driveBrake * T, tc = T - ta - tb;
+    var vc = (D - vEnd * tb / 2) / (ta / 2 + tc + tb / 2), aa = vc / ta, ab = (vc - vEnd) / tb;
+    if (t <= 0) return { s: 0, v: 0 };
+    if (t < ta) return { s: 0.5 * aa * t * t, v: aa * t };
+    if (t < ta + tc) return { s: 0.5 * vc * ta + vc * (t - ta), v: vc };
+    var u = Math.min(t, T) - ta - tc;
+    return { s: 0.5 * vc * ta + vc * tc + vc * u - 0.5 * ab * u * u, v: vc - ab * u };
   };
-  /** Lines: the loads (pegged pieces' eased weights) and the damped bounce; resample pts. h = 0 → only resample. */
-  P._stepLines = function (h) {
-    var c = this.cfg, i, k, item = this.layout.item;
+  /** Trains: drive in (wait → in → park: spring to the spot), stand, drive off (out → gone); wheels, bumps, suspension. */
+  P._stepTrain = function (h) {
+    var c = this.cfg, tr = this._train, i, k;
+    if (!tr || !this.lines.length) return;
+    tr.t += h;
+    var T = this._driveT(), u = tr.t - c.driveDelay, allParked = true;
+    if (tr.mode === 'wait' && u >= 0) {
+      tr.mode = 'in';
+      var L0 = this.lines[this.lines.length - 1];
+      this._emit({ type: 'wave', x: this.layout.ins.left, y: L0.groundY });   // the tractor's putt-putt + "toot-toot"
+    }
     for (i = 0; i < this.lines.length; i++) {
-      var ln = this.lines[i], len = Math.max(1, ln.x1 - ln.x0);
-      if (h > 0) {
-        spring(ln, 'b', 'vb', 0, c.ropeOmega, c.ropeZeta, h);
-        if (Math.abs(ln.b) > c.ropeBounceMax) { ln.b = clamp(ln.b, -c.ropeBounceMax, c.ropeBounceMax); ln.vb *= -0.4; }
-        var show = this.state === 'round' || (this.state === 'roundDone' && this.phase === 'alive');
-        ln.a = clamp(ln.a + (show ? h : -h) / 0.3, 0, 1);
+      var ln = this.lines[i], ox0 = ln.ox, vx0 = ln.vx;
+      if (tr.mode === 'wait') { ln.mode = 'wait'; ln.ox = -ln.inD; ln.vx = 0; }
+      else if (tr.mode === 'in' && ln.mode !== 'park') {
+        ln.mode = 'in';
+        if (u < T) { var d = this._driveAt(ln.inD, T, u, ln.over); ln.ox = -ln.inD + d.s; ln.vx = d.v; }
+        else {   // the brakes hand over to the parking spring: a small overshoot past the spot and a roll-back
+          var vE = kickFor(ln.over, c.parkOmega, c.parkZeta);
+          ln.mode = 'park'; ln.ox = vE * (u - T); ln.vx = vE;
+          ln.vbob += kickFor(c.bobPark, c.bobOmega, c.bobZeta);
+          this._parkLine(i);
+        }
+      } else if (ln.mode === 'park') spring(ln, 'ox', 'vx', 0, c.parkOmega, c.parkZeta, h);
+      else if (tr.mode === 'out' && ln.mode !== 'gone') {
+        var To = c.outTime, uo = Math.min(tr.t, To);
+        ln.mode = 'out'; ln.ox = ln.outFrom + ln.outD * (uo / To) * (uo / To); ln.vx = 2 * ln.outD * uo / (To * To);
+        if (tr.t >= To) { ln.mode = 'gone'; ln.a = 0; ln.vx = 0; }
       }
-      ln.loads = [];
-      for (k = 0; k < this.pieces.length; k++) {
-        var p = this.pieces[k];
-        if (p.line !== i || !(p.load > 0.001) || !p.peg) continue;
-        ln.loads.push({ a: clamp((p.peg.x - ln.x0) / len, 0.02, 0.98), w: p.load * c.ropeDip * p.size / item });
+      if (ln.mode !== 'park') allParked = false;
+      ln.acc = h > 0 ? (ln.vx - vx0) / h : 0;
+      var dx = ln.ox - ox0;
+      ln.wheelA += dx / ln.wheelR;   // the wheels roll exactly with the distance
+      ln._bump += Math.abs(dx);
+      if (ln._bump >= ln._bumpAt && ln.mode !== 'gone') {   // a little bump on the farm track
+        ln._bump = 0; ln._bumpAt = this._crng.float(0.7, 1.3) * c.bumpEvery;
+        ln.vbob += kickFor(this._crng.float(c.bumpPx[0], c.bumpPx[1]), c.bobOmega, c.bobZeta);
+        for (k = 0; k < this.pieces.length; k++) { var q = this.pieces[k]; if (q.line === i && (q.state === 'rest' || q.state === 'drop')) this._kickStand(q, c.bumpKick * this._crng.float(-1, 1)); }
       }
-      var n = c.ropePts, sig = ln.x0 + ln.x1 * 7 + ln.y * 13;
-      for (k = 0; k < ln.loads.length; k++) sig += ln.loads[k].w * (k + 1.37) + ln.loads[k].a * (k + 3.1);
-      if (ln.pts.length !== n) { ln.pts = []; ln._rest = []; ln._sin = []; ln._sig = null; for (k = 0; k < n; k++) { ln.pts.push({ x: 0, y: 0 }); ln._sin.push(Math.sin(Math.PI * k / (n - 1))); } }
-      if (ln._sig === null || Math.abs(sig - ln._sig) > 1e-6) {   // the rest shape changes only with the loads (cached between steps)
-        ln._sig = sig;
-        for (k = 0; k < n; k++) { ln.pts[k].x = ln.x0 + len * k / (n - 1); ln._rest[k] = this._ropeRest(ln, k / (n - 1)); }
-      }
-      for (k = 0; k < n; k++) ln.pts[k].y = ln.y + Math.max(0, ln._rest[k] + ln.b * ln._sin[k]);
+      spring(ln, 'bob', 'vbob', 0, c.bobOmega, c.bobZeta, h);
+      if (Math.abs(ln.bob) > c.bobMax) { ln.bob = clamp(ln.bob, -c.bobMax, c.bobMax); ln.vbob *= -0.3; }
+      this._placeTrain(ln);
+    }
+    if (tr.mode === 'in' && allParked) { tr.mode = 'park'; this._parked = true; }
+  };
+  /** Train i has stopped at its spot: `parked {row, x, y}` + every piece riding on it stands in the hay (`pieceLand {id, i, x, y}`). */
+  P._parkLine = function (i) {
+    var ln = this.lines[i];
+    this._emit({ type: 'parked', row: ln.row, x: ln.tractor.x + ln.tractor.w / 2, y: ln.groundY });
+    for (var k = 0; k < this.pieces.length; k++) {
+      var p = this.pieces[k];
+      if (p.line !== i || p.state !== 'drop') continue;
+      p.state = 'rest'; p.landed = true; p.t = 0;
+      this._baseAt(p);
+      this._emit({ type: 'pieceLand', id: p.id, i: k, x: p.base.x, y: p.base.y });
     }
   };
-  /** The peg follows the rope at its x (also while the piece is away: an empty peg on the line). */
-  P._pegAt = function (p) {
-    var ln = this.lines[p.line], pg = p.peg;
-    if (!ln || !pg) return;
-    pg.x = p.homeX + (p.state === 'drop' || p.state === 'rest' ? p.wx || 0 : 0);
-    pg.y = this._ropeY(ln, pg.x);
-    p.homeY = pg.y + p.L;   // the rest centre right under the peg
+  /** Rotation mid-drive: every train is at its spot at once. */
+  P._parkNow = function () {
+    for (var i = 0; i < this.lines.length; i++) {
+      var ln = this.lines[i];
+      if (ln.mode === 'park') continue;
+      ln.mode = 'park'; ln.ox = 0; ln.vx = 0; ln.acc = 0; this._placeTrain(ln); ln._pox = 0;
+      this._parkLine(i);
+    }
+    if (this._train) this._train.mode = 'park';
+    this._parked = true;
   };
-  /** Place a hanging piece from its peg + swing angle (centre = peg + L·(−sin θ, cos θ), rot = θ). */
+  /** The empty train drives off to the right (round end, during the page turn). */
+  P._trainOut = function () {
+    if (!this.lines.length || !this._train || this._train.mode === 'out') return;
+    this._train = { mode: 'out', t: 0 };
+    for (var i = 0; i < this.lines.length; i++) { var ln = this.lines[i]; ln.mode = 'out'; ln.outFrom = ln.ox; }
+    var Lb = this.lines[this.lines.length - 1];
+    this._emit({ type: 'trainOut', x: Lb.tractor.x + Lb.tractor.w / 2, y: Lb.groundY });
+  };
+  /** A piece's base (pivot at the hay surface) rides its train: CURRENT x incl. ox, y incl. the bob; homeX/homeY = its rest centre. */
+  P._baseAt = function (p) {
+    var ln = this.lines[p.line], b = p.base;
+    if (!ln || !b) return;
+    b.x = p.spotX + ln.ox; b.y = ln.y + ln.bob;
+    p.homeX = b.x; p.homeY = b.y - p.L;
+  };
+  /** Place a standing piece from its base + wobble angle (centre = base + L·(sin θ, −cos θ), rot = θ). */
   P._hang = function (p, snap) {
-    var pg = p.peg;
-    p.x = pg.x - p.L * Math.sin(p.th); p.y = pg.y + p.L * Math.cos(p.th); p.rot = p.th;
-    if (snap) { p._px = p.x; p._py = p.y; p._prot = p.rot; pg._px = pg.x; pg._py = pg.y; }
+    var b = p.base;
+    p.x = b.x + p.L * Math.sin(p.th); p.y = b.y - p.L * Math.cos(p.th); p.rot = p.th;
+    if (snap) { p._px = p.x; p._py = p.y; p._prot = p.rot; b._px = b.x; b._py = b.y; }
   };
-  /** Where a piece coming home will hang (now): under its peg at rest. */
-  P._restPos = function (p) { var pg = p.peg; return { x: p.homeX, y: pg ? pg.y + p.L : p.homeY }; };
+  /** Where a piece coming home will stand (now): upright at its spot in the hay. */
+  P._restPos = function (p) { return { x: p.homeX, y: p.homeY }; };
   P._setRest = function (p) {
-    p.state = 'rest'; p.f = null; p.wx = 0; p.wvx = 0; p.th = 0; p.vth = 0; p.load = 1; p.vload = 0; p.pop = p.pop > 0 ? p.pop : 1;
-    if (p.peg) { p.peg.open = 0; p.peg.to = 0; }
-    this._pegAt(p);
+    p.state = 'rest'; p.f = null; p.th = 0; p.vth = 0; p.pop = p.pop > 0 ? p.pop : 1; p.hay = 0;
+    this._baseAt(p);
     p.vx = p.vy = 0; p.lift = 0; p.q = 0; p.qv = 0;
     this._hang(p, true); this._scale(p);
   };
-  /** The swing's natural frequency (rad/s) and damping ratio for a piece. */
-  P._swingW = function (p) { var w0 = Math.sqrt(this.cfg.swingG / Math.max(20, p.L || 70)); return { w: w0, z: clamp(this.cfg.swingDamp / (2 * w0), 0.02, 0.95) }; };
-  /** Pendulum step about the peg: gravity, damping, wind lean, the peg's horizontal acceleration; |θ| ≤ swingMax. */
-  P._swing = function (p, h, ax) {
-    var c = this.cfg, Lp = Math.max(20, p.L), g = c.swingG / Lp;
-    p.vth += (-g * Math.sin(p.th) - c.swingDamp * p.vth - g * c.windSwing * this.wind + c.slideSwingK * (ax || 0) / Lp * Math.cos(p.th)) * h;
+  /** The wobble's natural frequency (rad/s) and damping ratio. */
+  P._standW = function () { var c = this.cfg, w0 = Math.sqrt(c.hayK); return { w: w0, z: clamp(c.hayDamp / (2 * w0), 0.02, 0.95) }; };
+  /** A wobble kick whose first peak is `peak` rad (signed; > 0 = to the right). */
+  P._kickStand = function (p, peak) { var s = this._standW(); p.vth += (peak < 0 ? -1 : 1) * kickFor(Math.abs(peak), s.w, s.z); };
+  /** The piece's outer edge right (side +1) / left (−1) of its base when tipped by θ (box w × h, pivot sink above its bottom). */
+  function standExt(p, t, side) {
+    var hw = (p.boxW || p.size) / 2, hh = (p.boxH || p.size) / 2, s = Math.sin(t) * side;
+    return hw * Math.cos(t) + Math.max((p.L + hh) * s, (p.L - hh) * s);
+  }
+  /** Inverted spring-pendulum step about the base: hay stiffness, damping, wind lean, the train's acceleration; |θ| ≤ hayMax;
+   *  the outer pieces never tip off the screen. */
+  P._stand = function (p, h, acc) {
+    var c = this.cfg, Lp = Math.max(10, p.L);
+    p.vth += (-c.hayK * p.th - c.hayDamp * p.vth + c.hayK * c.windLean * this.wind - c.accK * clamp(acc || 0, -c.accMax, c.accMax) / Lp) * h;
     p.th += p.vth * h;
-    if (Math.abs(p.th) > c.swingMax) { p.th = clamp(p.th, -c.swingMax, c.swingMax); p.vth *= -0.3; }
-    // the outermost pieces never swing off the screen (QA P3-12, iPhone portrait 375 / 393 wide): the swung box's outer edge =
-    // peg ± (L·|sin θ| + w/2·cos θ + h/2·|sin θ|) stays inside the safe area (+2 px)
-    var Lw = this.layout, pg = p.peg;
-    if (pg && Lw && p.state !== 'drop') {   // (not while sliding in from beyond the right edge)
-      var hw = (p.boxW || p.size) / 2, hh = (p.boxH || p.size) / 2;
-      var ext = function (t) { var sn = Math.abs(Math.sin(t)); return Lp * sn + hw * Math.cos(t) + hh * sn; };
+    if (Math.abs(p.th) > c.hayMax) { p.th = clamp(p.th, -c.hayMax, c.hayMax); p.vth *= -0.3; }
+    var Lw = this.layout, b = p.base;
+    if (b && Lw && p.state === 'rest') {   // (not while riding in from beyond the left edge)
       var xr = Lw.W - Lw.ins.right - 2, xl = Lw.ins.left + 2, t = p.th;
-      if (t < 0 && pg.x + ext(t) > xr) { while (t < 0 && pg.x + ext(t) > xr) t = Math.min(0, t + 0.005); p.th = t; if (p.vth < 0) p.vth *= -0.3; }
-      else if (t > 0 && pg.x - ext(t) < xl) { while (t > 0 && pg.x - ext(t) < xl) t = Math.max(0, t - 0.005); p.th = t; if (p.vth > 0) p.vth *= -0.3; }
+      if (t > 0 && b.x + standExt(p, t, 1) > xr) { while (t > 0 && b.x + standExt(p, t, 1) > xr) t = Math.max(0, t - 0.005); p.th = t; if (p.vth > 0) p.vth *= -0.3; }
+      else if (t < 0 && b.x - standExt(p, t, -1) < xl) { while (t < 0 && b.x - standExt(p, t, -1) < xl) t = Math.min(0, t + 0.005); p.th = t; if (p.vth < 0) p.vth *= -0.3; }
     }
   };
-  P._pegTo = function (p, to, time) { if (p.peg) { p.peg.to = to; p.peg.rate = Math.abs(to - p.peg.open) / Math.max(1e-3, time); } };
+  /** Wobble kick for the other standing pieces on the same train (a neighbour was pulled out / dropped back in). */
+  P._nudgeTrain = function (p, peak) {
+    for (var k = 0; k < this.pieces.length; k++) { var q = this.pieces[k]; if (q !== p && q.line === p.line && q.state === 'rest') this._kickStand(q, peak * this._crng.float(-1, 1)); }
+  };
+  /** Kick a train's suspension (first peak px; > 0 = down). */
+  P._kickBob = function (p, peak) { var ln = this.lines[p.line], c = this.cfg; if (ln) ln.vbob += (peak < 0 ? -1 : 1) * kickFor(Math.abs(peak), c.bobOmega, c.bobZeta); };
 
   // ---------------------------------------------------------------- session flow
   P.newSession = function (opts) {
@@ -798,17 +904,16 @@
     this.pieces = cur.pieces.map(function (q, i) {
       return { id: q.id, thing: q.thing, slot: q.slot, size: 0, state: 'drop', x: 0, y: 0, rot: 0, sx: 1, sy: 1, lift: 0, glow: 0, _glowT: 0, dim: 0,
         count: -1, ax: 0, ay: 0, arot: 0, alive: 0, pop: 0, homeX: 0, homeY: 0, homeRot: 0,
-        vx: 0, vy: 0, vr: 0, q: 0, qv: 0, t: 0, f: null, landed: false, _dropAt: cfg.dropDelay + i * cfg.dropStagger, offX: 0, offY: 0,
-        wx: 0, wvx: 0, wD: 0, wT: 0, th: 0, vth: 0, L: 70, load: 0, vload: 0, line: 0, row: 0, peg: null,
+        vx: 0, vy: 0, vr: 0, q: 0, qv: 0, t: 0, f: null, landed: false, offX: 0, offY: 0,
+        th: 0, vth: 0, L: 40, sink: 0, spotX: 0, hay: 0, line: 0, row: 0, base: { x: 0, y: 0, _px: 0, _py: 0 },
         _px: 0, _py: 0, _prot: 0, _psx: 1, _psy: 1, _plift: 0, _pax: 0, _pay: 0, _parot: 0, _ppop: 0, _countT: 0, _popT: -1 };
     });
+    this.lines = [];
     this._layoutPieces();
-    this.lines.forEach(function (ln) { ln.a = 0; });   // the rope fades in with the board
-    this.pieces.forEach(function (p) {   // waiting beyond the right edge ON the rope; each slides in on its turn (_stepDrop)
-      p.wD = L.W + p.size - p.homeX; p.wx = p.wD; p.wT = clamp(cfg.slideT0 + p.wD * cfg.slidePerPx, 0.5, cfg.slideTMax);
-      self._pegAt(p); self._hang(p, true);
-    });
-    this._dripT = this._crng.float(cfg.dripEvery[0], cfg.dripEvery[1]);
+    // the train(s) wait just off the LEFT edge (behind Nana's feet) with every piece standing in the hay; _stepTrain drives them in
+    this._train = { mode: 'wait', t: 0 }; this._parked = false;
+    this.lines.forEach(function (ln) { ln.mode = 'wait'; ln.ox = ln._pox = -ln.inD; ln.vx = 0; ln.bob = ln.vbob = 0; ln.wheelA = 0; ln.a = 1; self._placeTrain(ln); });
+    this.pieces.forEach(function (p) { p.pop = 1; self._baseAt(p); self._hang(p, true); });
     this._enterTime = Math.max(cfg.enterMin, cfg.unrollTime + cfg.enterTail);   // + every piece has arrived (see _stepRound)
     this._idleT = 0; this._idleGap = cfg.idleTime; this._idleN = 0;
     this._setState('round'); this._setPhase('enter');
@@ -816,7 +921,6 @@
     this._emit({ type: 'round', round: this.round, topic: this.topic, surprise: cur.surprise, scene: cur.scene, season: this.weather, slots: this.slots.length,
       pieces: this.pieces.length, steps: cur.steps.length, mode: cur.steps[0].mode, short: cur.short, key: cur.key });
     this._emit({ type: 'boardIn', x: L.board.x + L.board.w / 2, y: L.board.y + L.board.h / 2 });
-    this._waved = false;
   };
 
   /** Ask the current step. */
@@ -905,12 +1009,14 @@
         this._emit({ type: 'assist', id: p.id, from: p.id, x: x, y: y });
       }
     }
-    var wasPegged = p.state === 'rest';
-    p.state = 'held'; p.f = null; p.t = 0; p.wx = 0; p.wvx = 0; p.th = 0; p.vth = 0;
-    if (wasPegged) { p.peg.open = 1; this._pegTo(p, 0, cfg.pegOpenTime); this._kickLine(p, -cfg.ropeKickUp); }   // the peg pops open, the rope springs UP
-    else if (p.peg && p.peg.open > 0.3) this._pegTo(p, 0, cfg.pegOpenTime);
+    var wasStanding = p.state === 'rest';
+    p.state = 'held'; p.f = null; p.t = 0; p.th = 0; p.vth = 0;
+    if (wasStanding) {   // pulled out of the hay: a straw puff, the wagon springs UP a little, its neighbours wobble
+      p.hay = 1; this._kickBob(p, cfg.bobPick); this._nudgeTrain(p, cfg.nearKick);
+      this._emit({ type: 'hayPuff', id: p.id, kind: 'pickup', x: p.base.x, y: p.base.y });
+    }
     p.offX = swap ? 0 : p.x - x; p.offY = swap ? 0 : p.y - y;   // a swapped-in piece jumps to the finger; the asked piece keeps its grip
-    p._tapDir = x >= p.x ? 1 : -1;   // a tap on the right half pushes it left (θ > 0)
+    p._tapDir = x >= p.x ? -1 : 1;   // a tap on the right half pushes its top left (θ < 0)
     this.held = p.id; this._touch();
     this._press = { kind: 'piece', id: p.id, x: x, y: y, t: this.time, maxD: 0 };
     if (this.hintHand && this.hintHand.id !== p.id) this.hintHand = null;
@@ -1011,22 +1117,22 @@
   };
 
   // ---------------------------------------------------------------- piece motion plans
-  /** Glide home on an arc to where the piece will hang (its peg's live position: the target follows the rope, see _homeAt). */
+  /** Fly home on an arc to its spot in the hay (the target rides the train: see _homeAt). */
   P._goHome = function (p, kind) {
     var cfg = this.cfg, r = this._restPos(p), d = hyp(r.x - p.x, r.y - p.y), T = clamp(cfg.homeTime + d * cfg.homePerPx, cfg.homeTime, cfg.homeTimeMax);
     p.f = arc(p.x, p.y, r.x, r.y, T, cfg.homeApex, clamp(p.vx * 0.15, -300, 300), this.layout.ins.top + 8);
     p.f.rot0 = p.rot; p.f.lift0 = p.lift; p.f.kind = kind; p.f.squash = cfg.homeSquash; p.f.t0 = 0;
     p.state = 'home'; p.t = 0;
   };
-  /** A tap: the piece glides straight back under its peg (0.16 s, no hop) and gets a swing kick there. */
+  /** A tap: the piece glides straight back to its spot (0.16 s, no hop) and gets a wobble kick there. */
   P._tapBack = function (p) {
     var cfg = this.cfg, r = this._restPos(p);
     p.f = arc(p.x, p.y, r.x, r.y, cfg.tapBackTime, 0, 0, this.layout.ins.top + 8);
     p.f.rot0 = p.rot; p.f.lift0 = p.lift; p.f.kind = 'tap'; p.f.squash = cfg.homeSquash; p.f.t0 = 0;
     p.state = 'home'; p.t = 0;
   };
-  /** Position on a homing arc at time t: the arc, shifted smoothly onto the peg's LIVE rest position (the rope moves while the
-   *  piece flies), so it always arrives exactly under its peg. */
+  /** Position on a homing arc at time t: the arc, shifted smoothly onto the spot's LIVE rest position (the wagon bounces while
+   *  the piece flies), so it always lands exactly at its base. */
   P._homeAt = function (p, f, t) {
     var a = arcAt(f, Math.min(t, f.T)), r = this._restPos(p), k = smooth(t / f.T);
     return { x: a.x + (r.x - f.x1) * k, y: a.y + (r.y - f.y1) * k };
@@ -1145,10 +1251,11 @@
     for (i = 0; i < this.pieces.length; i++) {
       o = this.pieces[i];
       o._px = o.x; o._py = o.y; o._prot = o.rot; o._psx = o.sx; o._psy = o.sy; o._plift = o.lift; o._pax = o.ax; o._pay = o.ay; o._parot = o.arot; o._ppop = o.pop;
-      if (o.peg) { o.peg._px = o.peg.x; o.peg._py = o.peg.y; }
+      if (o.base) { o.base._px = o.base.x; o.base._py = o.base.y; }
     }
     B._pox = B.ox; B._ptilt = B.tilt; B._pjig = B.jig; B._pturn = B.turn; B._pshine = B.shine; B._palive = B.alive; B._punroll = B.unroll;
     if (this.seed) { this.seed._px = this.seed.x; this.seed._py = this.seed.y; }
+    for (i = 0; i < this.lines.length; i++) { o = this.lines[i]; o._pox = o.ox; o._pbob = o.bob; o._pwheelA = o.wheelA; }
     for (i = 0; i < this.flowers.length; i++) this.flowers[i]._pgrow = this.flowers[i].grow;
     if (this.chick) { var g = this.chick; g._px = g.x; g._py = g.y; }
     if (this.bloom) { var c = this.bloom; c._py = c.y; c._popen = c.open; c._psx = c.sx; c._psy = c.sy; }
@@ -1199,7 +1306,7 @@
     var cfg = this.cfg;
     switch (this.phase) {
       case 'enter':
-        if (this.phaseTime >= this._enterTime && this.pieces.every(function (p) { return p.state !== 'drop'; })) { this._setPhase('play'); this.step = 0; this._ask(true); }
+        if (this.phaseTime >= this._enterTime && this._parked) { this._setPhase('play'); this.step = 0; this._ask(true); }
         break;
       case 'play': {
         if (this._stepDone && !this._snapStep) {
@@ -1265,6 +1372,7 @@
         this._emit({ type: 'boardOut', x: B.x + B.w / 2, y: B.y + B.h });
       }
     } else if (this.phase === 'turn') {
+      if (this.phaseTime >= cfg.outAt && this._train && this._train.mode !== 'out') this._trainOut();   // the empty train drives off (toot-toot)
       if (this.phaseTime >= cfg.turnTime && !this._seedF && !this._planted) this._throwSeed();
       if (this.seed) this._stepSeed();
       if (this._planted && this.phaseTime >= this._plantedAt + cfg.seedGap) {
@@ -1348,8 +1456,8 @@
       B.unroll = this.phase === 'enter' ? 1 - Math.pow(1 - clamp(this.phaseTime / cfg.unrollTime, 0, 1), 3) : 1;   // ease-out wipe
     }
   };
-  // ---------------------------------------------------------------- session done: the flowers re-bloom, the giant sunflower
-  /** sessionDone: every flower pulses in a wave left → right (bloomWave {i, x, y}, 0.25 s apart), then the sunflower rises. */
+  // ---------------------------------------------------------------- session done: the pumpkin wave, the giant prize pumpkin
+  /** sessionDone: every pumpkin pulses (wobble-hop) in a wave left → right (bloomWave {i, x, y}, 0.25 s apart), then the prize pumpkin rises. */
   P._startFinale = function () {
     var fl = this.flowers.slice().sort(function (a, b) { return a.x - b.x; });
     this._finale = { order: fl.map(function (f) { return f.i; }), k: 0, t: 0, done: false };
@@ -1369,7 +1477,7 @@
     }
     this._stepBloom(h);
   };
-  /** The sunflower's spot: the middle of the free space (the flower bed), rising from behind the fence. */
+  /** The prize pumpkin's spot: the middle of the free space (the pumpkin patch), rising from behind the fence. */
   P._bloomGeo = function () {
     var c = this.bloom, L = this.layout, bd = this._bed();
     if (!c) return;
@@ -1409,49 +1517,27 @@
   };
   P._stepPieces = function (h) {
     var cfg = this.cfg, i, p;
-    // idle wiggle: now and then one hanging piece gets a little "pick me!" swing
+    // idle wiggle: now and then one standing piece gets a little "pick me!" wobble
     this._wiggleT -= h;
     if (this._wiggleT <= 0) {
       this._wiggleT = this._crng.float(cfg.wiggleEvery[0], cfg.wiggleEvery[1]);
       var rest = this.pieces.filter(function (q) { return q.state === 'rest'; });
-      if (rest.length && this.phase === 'play') { var wq = this._crng.pick(rest), sw = this._swingW(wq); wq.vth += kickFor(cfg.wiggleKick, sw.w, sw.z) * (this._crng.chance(0.5) ? 1 : -1); }
+      if (rest.length && this.phase === 'play') this._kickStand(this._crng.pick(rest), cfg.wiggleKick * (this._crng.chance(0.5) ? 1 : -1));
     }
-    // the rope: every piece hanging (or sliding in) weighs on it; the weight eases on / off
-    for (i = 0; i < this.pieces.length; i++) {
-      p = this.pieces[i];
-      var on = (p.state === 'rest' || (p.state === 'drop' && p.pop > 0)) ? 1 : 0;
-      spring(p, 'load', 'vload', on, cfg.ropeLoadOmega, cfg.ropeLoadZeta, h);
-      if (p.load < 0) { p.load = 0; p.vload = 0; }
-    }
-    this._stepLines(h);
-    // rain: now and then a hanging piece drips one drop from its lowest point
-    if (this.weather === 2 && this.state === 'round') {
-      this._dripT -= h;
-      if (this._dripT <= 0) {
-        this._dripT = this._crng.float(cfg.dripEvery[0], cfg.dripEvery[1]);
-        var hang = this.pieces.filter(function (q) { return q.state === 'rest'; });
-        if (hang.length) { var dq = this._crng.pick(hang), hb = (dq.boxH || dq.size) / 2; this._emit({ type: 'drip', id: dq.id, x: dq.x - hb * Math.sin(dq.th), y: dq.y + hb * Math.cos(dq.th) }); }
-      }
-    }
+    this._stepTrain(h);   // the trains drive / park / bounce; every piece's base rides along
     for (i = 0; i < this.pieces.length; i++) {
       p = this.pieces[i];
       p.t += h;
       if (p._glowT > 0) p._glowT = Math.max(0, p._glowT - h);
       var gT = p._glowT > 0 ? 1 : 0;
       p.glow += (gT - p.glow) * Math.min(1, h * (gT ? 6 : 3));
-      var pg = p.peg;
-      if (pg) {   // the peg: follows the rope; open / shut animation; gone with a poofed piece
-        if (pg.open !== pg.to) pg.open = pg.open < pg.to ? Math.min(pg.to, pg.open + pg.rate * h) : Math.max(pg.to, pg.open - pg.rate * h);
-        pg.show = p.state !== 'gone' && p._popT < 0;
-        if (p.state !== 'rest' && p.state !== 'drop') this._pegAt(p);
-      }
+      if (p.hay > 0) p.hay = Math.max(0, p.hay - h / cfg.hayPuffTime);
+      this._baseAt(p);
       switch (p.state) {
-        case 'drop': this._stepDrop(p, h); break;
-        case 'rest': {   // HANGING: the slide-in's leftover settles, the piece swings about its peg (wind, kicks) — x, y, rot follow
-          var v0 = p.wvx;
-          spring(p, 'wx', 'wvx', 0, cfg.slideOmega, cfg.slideZeta, h);
-          this._pegAt(p);
-          this._swing(p, h, (p.wvx - v0) / h);
+        case 'drop':     // riding in on the train (standing in the hay already)
+        case 'rest': {   // STANDING in the hay: the inverted spring-pendulum about its base (wind, the train's acceleration, kicks)
+          var ln = this.lines[p.line];
+          this._stand(p, h, ln ? ln.acc : 0);
           p.lift = Math.max(0, p.lift - h * cfg.liftRate * Math.max(0.2, p.lift));
           spring(p, 'q', 'qv', 0, cfg.squashOmega, cfg.squashZeta, h);
           this._hang(p, false);
@@ -1480,13 +1566,12 @@
           break;
         }
         case 'placed': this._stepPlaced(p, h); break;
-        case 'home': {   // gliding back to its peg (near miss / off the board / cancel / tap): the peg opens to catch it
+        case 'home': {   // flying / gliding back to its spot in the hay (near miss / off the board / cancel / tap)
           var f = p.f, tt = Math.min(f.T, p.t), pt = this._homeAt(p, f, tt), v2 = tt / f.T;
           p.x = pt.x; p.y = pt.y;
           p.rot = lerp(f.rot0, 0, smooth(v2));
           p.lift = f.lift0 * (1 - v2);
           spring(p, 'q', 'qv', 0, cfg.squashOmega, cfg.squashZeta, h);
-          if (f.T - p.t <= cfg.pegCatchTime && pg && pg.to < 0.8 && !f.caught) { f.caught = true; this._pegTo(p, 0.8, Math.max(0.05, f.T - p.t)); }
           if (p.t >= f.T) this._arrive(p, f.squash, f.kind, f);
           break;
         }
@@ -1505,7 +1590,6 @@
             var F = p.f, ft = Math.min(F.T, p.t - F.t0), q2 = this._homeAt(p, F, ft), uu = ft / F.T;
             p.x = q2.x; p.y = q2.y; p.lift = F.lift0 * (1 - uu);
             p.rot = lerp(F.rot0, 0, smooth(uu)) + 0.35 * F.dir * Math.sin(Math.PI * uu);   // a little tumble on the way home
-            if (F.T - ft <= cfg.pegCatchTime && pg && !F.caught) { F.caught = true; this._pegTo(p, 0.8, Math.max(0.05, F.T - ft)); }
             if (ft >= F.T) this._arrive(p, cfg.wrongSquash, 'wrong', F);
           }
           spring(p, 'q', 'qv', 0, cfg.squashOmega, cfg.squashZeta, h);
@@ -1522,42 +1606,21 @@
       this._scale(p);
     }
   };
-  /** Pegged back on the line: hangs again, the peg snaps shut, the rope dips, it swings (θ first peak pegKick 0.25 in the
-   *  direction it was moving; a tap: tapKick 0.3 away from the finger) → `peg {id, kind, x, y (the peg's clip point)}`. */
+  /** Back in the hay (standing up): the wagon dips (bobLand; a tap bobTap), the piece wobbles (first peak landKick 0.22 in the
+   *  direction it was moving; a tap: tapKick 0.25 away from the finger), its neighbours wobble a little, a straw puff →
+   *  `peg {id, kind, x, y (its base)}` (EVERY time) + `hayPuff {id, kind: 'land', x, y}`. */
   P._arrive = function (p, squash, kind, f) {
     var cfg = this.cfg, vx = f ? f.vx0 + f.ax * f.T : 0;
-    p.state = 'rest'; p.f = null; p.vx = p.vy = 0; p.lift = 0; p.wx = 0; p.wvx = 0;
-    this._pegAt(p);
-    var sw = this._swingW(p), dir = kind === 'tap' ? (p._tapDir || 1) : (vx > 20 ? -1 : vx < -20 ? 1 : (this._crng.chance(0.5) ? 1 : -1));
-    p.th = 0; p.vth = dir * kickFor(kind === 'tap' ? cfg.tapKick : cfg.pegKick, sw.w, sw.z);
+    p.state = 'rest'; p.f = null; p.vx = p.vy = 0; p.lift = 0; p.hay = 1;
+    this._baseAt(p);
+    var dir = kind === 'tap' ? (p._tapDir || 1) : (vx > 20 ? 1 : vx < -20 ? -1 : (this._crng.chance(0.5) ? 1 : -1));
+    p.th = 0; p.vth = 0; this._kickStand(p, dir * (kind === 'tap' ? cfg.tapKick : cfg.landKick));
     this._hang(p, false);
     p.q = 0; p.qv = kickFor(squash * 0.6, cfg.squashOmega, cfg.squashZeta);
-    this._pegTo(p, 0, cfg.pegShutTime);
-    this._kickLine(p, cfg.ropeKickDown);
-    this._emit({ type: 'peg', id: p.id, kind: kind || 'home', x: p.peg.x, y: p.peg.y });
-  };
-  /** Enter: wait for its turn, then slide in along the rope from beyond the right edge. An eased target (offset wD·(1 − u)³,
-   *  u = t / wT, wT 0.5–0.95 s by distance) pulls the peg on a damped spring (ω 9, ζ 0.6); the piece hangs from it as a
-   *  pendulum, so the start makes it trail and the stop swings it forward. `wave` once at the first start (the "zip"),
-   *  `pieceLand {id, i, x, y (peg)}` when it stops at its spot (the peg clips on: a rope bounce) → rest. */
-  P._stepDrop = function (p, h) {
-    var cfg = this.cfg, t = this.phaseTime - p._dropAt;
-    if (this.phase !== 'enter' && this.state === 'round') t = Math.max(t, 0);
-    if (t < 0) { p.pop = 0; this._pegAt(p); this._hang(p, false); return; }
-    if (!this._waved) { this._waved = true; this._emit({ type: 'wave', x: this.layout.W, y: p.peg.y }); }
-    p.pop = 1;
-    var u = clamp(t / p.wT, 0, 1), tgt = p.wD * Math.pow(1 - u, 3), v0 = p.wvx;
-    spring(p, 'wx', 'wvx', tgt, cfg.slideOmega, cfg.slideZeta, h);
-    this._pegAt(p);
-    this._swing(p, h, (p.wvx - v0) / h);
-    spring(p, 'q', 'qv', 0, cfg.squashOmega, cfg.squashZeta, h);
-    this._hang(p, false);
-    if (u >= 0.6 && p.wx < 4 && p.wvx > -25) {   // it has (all but) stopped at its spot: the peg clips on
-      p.landed = true; p.state = 'rest'; p.t = 0;
-      p.qv += kickFor(cfg.slideSquash, cfg.squashOmega, cfg.squashZeta);
-      this._kickLine(p, cfg.ropeKickSlide);
-      this._emit({ type: 'pieceLand', id: p.id, i: this.pieces.indexOf(p), x: p.peg.x, y: p.peg.y });
-    }
+    this._kickBob(p, kind === 'tap' ? cfg.bobTap : cfg.bobLand);
+    this._nudgeTrain(p, cfg.nearKick);
+    this._emit({ type: 'peg', id: p.id, kind: kind || 'home', x: p.base.x, y: p.base.y });
+    this._emit({ type: 'hayPuff', id: p.id, kind: 'land', x: p.base.x, y: p.base.y });
   };
   /** A placed piece: follows its slot; squash settles; counting lights; in the alive phase its own little motion. */
   P._stepPlaced = function (p, h) {
@@ -1583,14 +1646,22 @@
     if (k === 'obj' && o === 'barrow') { ax = 14 * Math.sin(TAU * 0.6 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.2 * t)); ar = 0.06 * Math.sin(TAU * 1.2 * t + 0.6); }   // trundles to and fro, bumping
     else if (k === 'obj' && o === 'kite') { ay = -10 * smooth(t / 0.6) - 2 * Math.sin(TAU * 0.9 * t); ax = 4 * Math.sin(TAU * 0.6 * t); ar = 0.12 * Math.sin(TAU * 0.9 * t); }   // floats up, sways
     else if (k === 'obj' && o === 'can') { ar = -0.22 * smooth(t / 0.5) * (0.6 + 0.4 * Math.sin(TAU * 0.8 * t)); ay = -3 * Math.sin(TAU * 0.8 * t); }   // tips forward and pours
-    else if (k === 'obj' && o === 'spade') { ar = 0.16 * Math.sin(TAU * 1.1 * t); ay = 5 * Math.max(0, Math.sin(TAU * 1.1 * t)); }   // digs
+    else if (k === 'obj' && o === 'tractor') { var rv = Math.sin(TAU * 0.6 * t); ax = 12 * rv; ay = -2 * Math.abs(Math.sin(TAU * 2.4 * t)); ar = 0.03 * Math.sin(TAU * 2.4 * t) - 0.04 * Math.cos(TAU * 0.6 * t); }   // rolls to and fro, putt-putt bumps
+    else if (k === 'obj' && o === 'lantern') { ar = 0.2 * Math.sin(TAU * 0.8 * t); ax = 5 * Math.sin(TAU * 0.8 * t); ay = 1.5 * (1 - Math.cos(TAU * 1.6 * t)); }   // swings on its handle
+    else if (k === 'obj' && o === 'bucket') { ar = 0.1 * Math.sin(TAU * 1.5 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.5 * t)); }   // wobbles on its rim (slosh!)
     else if (k === 'obj' && o === 'birdhouse') { ar = 0.1 * Math.sin(TAU * 0.7 * t); ax = 3 * Math.sin(TAU * 0.7 * t); }   // sways on its post
-    else if (k === 'obj' && (o === 'umbrella' || o === 'boot')) { ay = -8 * Math.abs(Math.sin(TAU * 1.2 * t)); ar = 0.05 * Math.sin(TAU * 1.2 * t); }   // hops / bobs (splish!)
-    else if (k === 'animal') {   // two hops (0.38 s each) with a squash on every landing
+    else if (k === 'obj' && o === 'boot') { ay = -8 * Math.abs(Math.sin(TAU * 1.2 * t)); ar = 0.05 * Math.sin(TAU * 1.2 * t); }   // hops (splish!)
+    else if (k === 'animal' && (th.animal === 'cow' || th.animal === 'horse' || th.animal === 'goat' || th.animal === 'sheep')) {   // a head bob (nods, grazing)
+      ar = 0.08 * Math.sin(TAU * 1.1 * t); ay = 5 * Math.max(0, Math.sin(TAU * 1.1 * t));
+    } else if (k === 'animal' && th.animal === 'hen') {   // pecks: quick forward tips
+      var pk = Math.pow(Math.max(0, Math.sin(TAU * 1.4 * t)), 3); ar = 0.22 * pk; ay = 6 * pk; ax = 3 * pk;
+    } else if (k === 'animal' && th.animal === 'pig') {   // a happy wiggle
+      ar = 0.09 * Math.sin(TAU * 3 * t); ax = 3 * Math.sin(TAU * 3 * t + 0.8);
+    } else if (k === 'animal') {   // duck, rabbit: two hops (0.38 s each) with a squash on every landing
       var hp = t % 1.0, ht = hp / 0.38;
       if (t < 2 && ht < 1) ay = -22 * 4 * ht * (1 - ht);
       if (t < 2 && ht >= 1 && ht < 1.15 && p.q < 0.02) p.qv += kickFor(0.12, cfg.squashOmega, cfg.squashZeta);
-    } else {   // pot, shape tiles, eggs, dots, glyphs: a pulse-bounce wave across the board
+    } else {   // shape tiles, eggs, dots, glyphs: a pulse-bounce wave across the board
       var wt = t - idx * cfg.waveStagger, wp = wt % 0.9, wu = wp / 0.35;
       if (wt > 0 && wu < 1) ay = -14 * 4 * wu * (1 - wu);
       if (wt > 0 && wu >= 1 && wu < 1.1 && p.q < 0.02) p.qv += kickFor(0.1, cfg.squashOmega, cfg.squashZeta);
@@ -1640,7 +1711,7 @@
     }
     var best = null;
     // its head must stay on screen (landscape column layout: the board starts near the top, so the frame top has no head room;
-    // the chick then creeps along the easel's bottom ledge)
+    // the chick then hops along the board's bottom ledge)
     function ok(p) { if (p.y - H < L.ins.top + 2) return false; if (!best || p.hi - p.lo > best.hi - best.lo) best = p; return p.hi - p.lo >= 100; }
     var x0 = B.x + cfg.chickEdge, x1 = B.x + B.w - cfg.chickEdge, y0 = B.y - L.frame + 2, fr;
     for (var y = y0; y <= B.y + 6 + 1e-9; y += 4) { fr = cut(y, x0, x1, keep); if (ok(fr)) return fr; }
@@ -1663,9 +1734,9 @@
     var g = this.chick, cfg = this.cfg;
     if (!g) return;
     g.pr = null;
-    var pr = this._perch(), lo = pr.lo, hi = pr.hi, best = Math.max(lo, hi - cfg.chickSpeed * 2.5), bd = -1e9, from = Math.max(lo, hi - cfg.chickSpeed * cfg.chickWalkMax);
+    var pr = this._perch(), lo = pr.lo, hi = pr.hi, best = Math.max(lo, hi - cfg.chickSpeed * cfg.chickWalkMin), bd = -1e9, from = Math.max(lo, hi - cfg.chickSpeed * cfg.chickWalkMax);
     g.lo = lo; g.hi = hi; g.pr = pr;
-    var near = hi - Math.min(hi - lo, cfg.chickSpeed * 2.5);   // it creeps ≥ 2.5 s in before pausing (a ≈ 8–9 s visit on any ledge)
+    var near = hi - Math.min(hi - lo, cfg.chickSpeed * cfg.chickWalkMin);   // it hops ≥ 1.5 s in before pausing (a ≈ 7 s visit on any ledge)
     for (var x = from; x <= near + 1e-9; x += 6) {
       var dmin = 1e9;
       for (var i = 0; i < this.slots.length; i++) { var s = this.slots[i]; if (s.filled) continue; dmin = Math.min(dmin, hyp(x - s.x, pr.y - s.y)); }
@@ -1674,7 +1745,7 @@
     }
     g.stopX = best;
   };
-  /** The chick leaves: it tucks into its shell and fades away where it is (state 'fly'). */
+  /** The chick leaves: wings up, it flutters up and fades away where it is (state 'fly'). */
   P._chickLeave = function () {
     var g = this.chick;
     if (g && g.state !== 'fly') { g.state = 'fly'; g.ft = 0; g.creep = 0; }
@@ -1700,24 +1771,24 @@
     var L = this.layout, B = L.board, cfg = this.cfg, r = cfg.bubbleR[1];
     var bx0 = B.x + B.w + cfg.frame + 8, bx1 = L.W - L.ins.right - 10;
     if (bx1 - bx0 >= 2 * r + 2 * cfg.bubbleWob + 20) return { x0: bx0 + r + cfg.bubbleWob, x1: bx1 - r - cfg.bubbleWob, y: L.tray.y - r - 8, side: true };
-    // no room beside the board (portrait): the bubbles rise over the board's right part, blown by the frog in a little lawn
-    // puddle under the board's bottom-right corner (above the top rope: clear of every hanging piece)
+    // no room beside the board (portrait): the bubbles rise over the board's right part, blown by the piglet in a little mud
+    // puddle under the board's bottom-right corner (above the top train's highest piece corner: clear of every standing piece)
     var x1 = B.x + B.w - r - 20, x0 = Math.min(x1, Math.max(B.x + r + 20, B.x + B.w * 0.5));
-    var top = L.tray.rows && L.tray.rows.length ? L.tray.rows[0].line : L.tray.y + cfg.zoneGap;
+    var top = L.tray.rows && L.tray.rows.length ? L.tray.rows[0].top : L.tray.y + cfg.zoneGap;
     var fy = Math.min(B.y + B.h + cfg.frame + 90, top - 26);
     return { x0: x0, x1: x1, y: B.y + B.h - r, frog: { x: B.x + B.w - 44, y: fy } };
   };
   P._stepSurprises = function (h) {
     var cfg = this.cfg, L = this.layout, play = this.state === 'round' && this.phase === 'play', g = this.chick, r = this._crng, i;
-    // ---- chick (DESIGN §0.3): peeks out at the right end of its ledge, creeps SLOWLY left (35 px/s, stretch-squash steps),
-    //      pauses and looks around, creeps back, then tucks into its shell and fades (≈ 9 s); tap → tucked in for 1.2 s
+    // ---- chick (DESIGN §0.1 / §0.3): flutters down at the right end of its ledge (wings up, fading in), HOPS left (70 px/s,
+    //      2.5 hops/s, 12 px arcs), pauses and pecks, hops back, then flaps up and away (≈ 7 s); tap → flaps its wings 1.2 s
     if (this._chickNext >= 0 && play && !g) {
       this._chickNext -= h;
       if (this._chickNext < 0) {
         this._chickTimes++;
         var pr = this._perch();
         g = this.chick = { x: pr.hi, y: pr.y, _px: pr.hi, _py: pr.y, dir: -1, step: 0, creep: 0, peck: 0, flap: 1, a: 0, hop: 0, size: cfg.chickW,
-          state: 'land', t: 0, ft: 0, stopX: pr.hi, stopT: 0, back: false, tapped: false, lo: pr.lo, hi: pr.hi };
+          state: 'land', t: 0, ft: 0, stopX: pr.hi, stopT: 0, back: false, tapped: false, lo: pr.lo, hi: pr.hi, rise: 0 };
         this._chickPlan();
         this._emit({ type: 'chick', x: Math.min(L.W - 40, g.x), y: pr.y });
       }
@@ -1725,34 +1796,39 @@
     if (g) {
       g.t += h;
       var gy = this._perch().y;
-      g.y = gy; g.hop = 0;
-      if (g.state === 'land') {   // fades in at the right end, peeking out of its shell (flap 1 → 0)
+      g.y = gy - g.rise; g.hop = 0;
+      if (g.state === 'land') {   // flutters down at the right end (wings up 1 → 0, fading in)
         g.ft += h;
         var ul = clamp(g.ft / cfg.chickInTime, 0, 1);
-        g.a = smooth(ul * 1.6); g.flap = 1 - smooth((ul - 0.3) / 0.7);
-        if (ul >= 1) { g.state = 'walk'; g.ft = 0; g.flap = 0; g.a = 1; }
+        g.a = smooth(ul * 1.6); g.flap = 1 - smooth((ul - 0.3) / 0.7); g.rise = cfg.chickRise * (1 - smooth(ul)); g.y = gy - g.rise;
+        if (ul >= 1) { g.state = 'walk'; g.ft = 0; g.flap = 0; g.a = 1; g.rise = 0; }
       } else if (g.state === 'walk') {
         var moving = false;
         if (!g.back) {
           if (g.x > g.stopX + 1e-6) { moving = true; g.dir = -1; }
           else { g.x = g.stopX; g.stopT += h; if (g.stopT >= cfg.chickPause) { g.back = true; g.dir = 1; } }
         } else if (g.x < g.hi - 1e-6) moving = true;
-        g.creep += ((moving ? 1 : 0) - g.creep) * Math.min(1, h * 6);
-        if (moving) {   // creep: a slow stretch-squash step cycle (step 0..1 at 1.2 Hz)
+        g.creep += ((moving ? 1 : 0) - g.creep) * Math.min(1, h * 10);
+        if (moving) {   // hopping: step 0..1 = one hop (2.5 Hz), hop = its arc 0..1 (feet chickHopPx up at the top)
           g.x = clamp(g.x + g.dir * cfg.chickSpeed * h, g.lo, g.hi); g.step = (g.step + h * cfg.chickStepHz) % 1; g.peck = 0;
+          g.hop = Math.sin(Math.PI * g.step) * g.creep;
           if (!g.back && g.x <= g.stopX) g.x = g.stopX;
-        } else g.peck = 0.5 + 0.5 * Math.sin(TAU * 0.7 * g.stopT);   // pausing: its eye stalks look around
+        } else {   // pausing: pecks at the ground (peck 0..1 = head down), the last hop lands
+          g.step = 0; g.peck = Math.pow(Math.max(0, Math.sin(TAU * cfg.chickPeckHz * g.stopT)), 2);
+        }
+        g.y = gy - cfg.chickHopPx * g.hop;
         g.flap = 0;
         if (g.t >= cfg.chickStay - cfg.chickOutTime || (g.back && g.x >= g.hi - 1e-6)) { g.again = !g.tapped; this._chickLeave(); }
-      } else if (g.state === 'flap') {   // tapped: tucked into its shell (flap 1) for 1.2 s, then it peeks out again
+      } else if (g.state === 'flap') {   // tapped: flaps its wings (flap 1) for 1.2 s with little happy hops, then hops on
         g.ft += h;
         var uf = g.ft / cfg.chickFlapTime;
-        g.flap = uf < 0.1 ? smooth(uf / 0.1) : uf > 0.75 ? 1 - smooth((uf - 0.75) / 0.25) : 1;
-        if (uf >= 1) { g.state = 'walk'; g.flap = 0; g.t = Math.min(g.t, cfg.chickStay - cfg.chickOutTime - 2); }
-      } else if (g.state === 'fly') {   // leaving: tucks in and fades where it is
+        g.flap = uf < 0.1 ? smooth(uf / 0.1) : uf > 0.8 ? 1 - smooth((uf - 0.8) / 0.2) : 1;
+        g.hop = uf < 0.85 ? 0.5 * Math.abs(Math.sin(TAU * 1.25 * g.ft)) : 0; g.y = gy - cfg.chickHopPx * g.hop;
+        if (uf >= 1) { g.state = 'walk'; g.flap = 0; g.hop = 0; g.y = gy; g.t = Math.min(g.t, cfg.chickStay - cfg.chickOutTime - 2); }
+      } else if (g.state === 'fly') {   // leaving: wings up, it flutters up a little and fades where it is
         g.ft += h;
         var uo = clamp(g.ft / cfg.chickOutTime, 0, 1);
-        g.flap = Math.max(g.flap, smooth(uo / 0.4)); g.a = 1 - smooth((uo - 0.3) / 0.7);
+        g.flap = Math.max(g.flap, smooth(uo / 0.4)); g.a = 1 - smooth((uo - 0.3) / 0.7); g.rise = cfg.chickRise * smooth(uo); g.y = gy - g.rise;
         if (uo >= 1) {
           this.chick = null;
           if (g.again && this._chickTimes < cfg.chickTimes && play) this._chickNext = cfg.chickGap;   // untapped: it comes back once
@@ -1767,7 +1843,7 @@
         var band = this._bubbleBand();
         this._emit({ type: 'bubbles', x: (band.x0 + band.x1) / 2, y: band.y, n: this._bubblesLeft });
         if (band.side) this.fish = { x: (band.x0 + band.x1) / 2, y0: band.y + 22, y: band.y + 22, _py: band.y + 22, a: 0, _pa: 0, t: 0, puff: 0 };
-        else if (band.frog) this.fish = { x: band.frog.x, y0: band.frog.y, y: band.frog.y, _py: band.frog.y, a: 0, _pa: 0, t: 0, puff: 0 };   // portrait: the frog's puddle under the board corner   // w.fish = the FROG peeking out of its puddle under the bubbles
+        else if (band.frog) this.fish = { x: band.frog.x, y0: band.frog.y, y: band.frog.y, _py: band.frog.y, a: 0, _pa: 0, t: 0, puff: 0 };   // portrait: the piglet's mud puddle under the board corner (w.fish = the piglet)
       }
     }
     if (this._bubblesLeft > 0) {
@@ -1775,7 +1851,7 @@
       if (this._bubbleT <= 0) {
         var bd = this._bubbleBand(), br = r.float(cfg.bubbleR[0], cfg.bubbleR[1]), bx = r.float(bd.x0, Math.max(bd.x0, bd.x1));
         this.bubbles.push({ x: bx, y: bd.y, _px: bx, _py: bd.y, x0: bx, r: br, wob: r.float(0, TAU), vy: r.float(cfg.bubbleRise[0], cfg.bubbleRise[1]), pop: 0, state: 'rise', pt: 0, t: 0 });
-        if (this.fish) this.fish.puff = 1;   // the frog's throat puffs as it blows one
+        if (this.fish) this.fish.puff = 1;   // the piglet puffs as it blows one
         this._bubblesLeft--; this._bubbleT = cfg.bubbleGap;
         if (!this._bubblesLeft) this._waveEndCheck = true;
       }
@@ -1793,7 +1869,7 @@
       }
     }
     var F = this.fish;
-    if (F) {   // the frog rises out of its puddle (0.3 s) while bubbles are coming, bobs, puffs, then sinks away
+    if (F) {   // the piglet rises out of its mud puddle (0.3 s) while bubbles are coming, bobs, puffs, then sinks away
       F.t += h; F.puff = Math.max(0, (F.puff || 0) - h / 0.3);
       var on = this._bubblesLeft > 0 || this.bubbles.length > 0;
       F.a = clamp(F.a + (on ? h : -h) / 0.3, 0, 1);
