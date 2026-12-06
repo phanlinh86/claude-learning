@@ -1,7 +1,7 @@
 /* FW.Assets (Nana's Hay Wagon Puzzle) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
  * sprite(name, px) returns a canvas whose longest side is ≥ px device pixels (rounded up to a size
  * bucket, so a handful of bitmaps serve every zoom level). exact(name, w, h) = one exact-size raster (tiled env layers).
- * Pieces, boards, the washing line, pegs, flowers, bubbles and the hint hand are canvas code (puzzle_art.js), not files. */
+ * Pieces, boards, the hay wagon trains, pumpkins, bubbles and the hint hand are canvas code (puzzle_art.js), not files. */
 (function (FW) {
   'use strict';
   const D = 'assets/default/';
@@ -10,9 +10,9 @@
   ['chick', 'chick_flap', 'leaf_umbrella'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
   ['sunny', 'breezy', 'rain', 'rainbow'].forEach(m => ['far', 'mid', 'ground', 'tree'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
-  ['sun', 'cloud_a', 'cloud_b', 'cloud_rain', 'rainbow'].forEach(f => { files[f] = D + 'env/' + f + '.svg'; });
+  ['sun', 'cloud_a', 'cloud_b', 'cloud_rain', 'rainbow', 'windmill_wheel'].forEach(f => { files[f] = D + 'env/' + f + '.svg'; });
   // particles (Weather sprite names); the weather's 'star' sprite is stored as 'pstar' (the HUD star is 'star')
-  ['sparkle', 'mote', 'leaf_a', 'leaf_b', 'fluff', 'rain', 'splash', 'droplet', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'petal']
+  ['sparkle', 'mote', 'leaf_a', 'leaf_b', 'fluff', 'rain', 'splash', 'droplet', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'petal', 'hay']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 
   function loadImage(src) {

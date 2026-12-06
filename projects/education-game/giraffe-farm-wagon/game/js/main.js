@@ -264,11 +264,17 @@
         FW.UI.say(T('enter'));   // shown, not spoken: the prompt follows in a second
         break;
       }
-      case 'boardIn': FW.Audio.play('paper'); break;               // the painting is set on the easel
-      case 'wave': FW.Audio.play('zip'); break;                     // the pieces slide in along the washing line
-      case 'pieceLand': FW.Audio.play('clip', { i: e.i || 0, soft: true }); break;
-      case 'peg': FW.Audio.play('clip', { soft: e.kind === 'tap' }); break;   // pegged back on the line (never a mistake)
-      case 'drip': FW.Audio.play('plink'); render.burst('drop', e.x, e.y); break;
+      case 'boardIn': FW.Audio.play('paper'); break;               // the picture is set on the farm sign
+      case 'wave': FW.Audio.play('tractor'); break;                 // the hay wagon train drives in: putt-putt + toot-toot
+      case 'parked': FW.Audio.play('clunk'); break;                 // the train stops
+      case 'pieceLand': break;                                      // (the clunk covers every piece settling in the hay)
+      case 'hayPuff': if (weather.burst) weather.burst(e.x, e.y, { kind: 'hay', n: e.kind === 'pickup' ? 7 : 5 }); break;
+      case 'peg': FW.Audio.play('fluff', { soft: e.kind === 'tap' }); break;   // back in the hay (never a mistake)
+      case 'trainOut': {                                            // the train toots and drives away
+        FW.Audio.play('toot');
+        if (!speaking()) { const to = T('train.out'); FW.UI.say(to); }
+        break;
+      }
       case 'ask': {
         lastAsk = e; idleSaid = 0; FW.UI.fadeBubble(false);
         const txt = askText(e);
@@ -278,7 +284,7 @@
       }
       case 'pickup': {
         stats.pickups++;
-        FW.Audio.play('pickup', { color: colorOf(e.thing) });   // peg pop + rope twang
+        FW.Audio.play('pickup', { color: colorOf(e.thing) });   // straw fwoosh + pop + wagon creak
         const now = performance.now();
         // the piece's name — never over a protected prompt (the plip is enough), not twice for the same piece within 2 s
         const oneEgg = e.thing && (e.thing.kind === 'eggs' || e.thing.kind === 'bunch') && e.thing.n === 1;   // 'One egg!' is said when it fits
@@ -387,7 +393,7 @@
       }
       case 'poof': FW.Audio.play('poof'); render.burst('puff', e.x, e.y, { n: 8 }); render.burst('sparkles', e.x, e.y, { n: 6 }); break;
       case 'boardOut': FW.Audio.play('fwip'); if (!speaking()) { const rt = T('rollup'); FW.UI.say(rt); speak(rt); } break;
-      case 'plant': {   // the seed lands in the flower bed: pop + a growing chime, a few petals; the line never cuts the next prompt
+      case 'plant': {   // the pumpkin seed lands in the patch: pop + a growing chime, a few petals; the line never cuts the next prompt
         FW.Audio.play('plant');
         if (weather.burst) weather.burst(e.x, e.y - 20, { kind: 'petals', n: 6 });
         render.burst('sparkles', e.x, e.y - 30, { n: 6 });
@@ -395,12 +401,12 @@
         if (!speaking()) speak(pt);
         break;
       }
-      case 'bloomWave': {   // the finale: each flower re-blooms with a chime, left → right (no words)
+      case 'bloomWave': {   // the finale: each pumpkin wobble-hops with a chime, left → right (no words)
         FW.Audio.play('chime', { i: e.k || 0 });
         render.burst('sparkles', e.x, e.y - 50, { n: 4 });
         break;
       }
-      case 'bloom': FW.Audio.play('grow'); break;                   // the sunflower starts rising
+      case 'bloom': FW.Audio.play('grow'); break;                   // the giant prize pumpkin starts rising
       case 'bloomOpen': {
         FW.Audio.play('bloom');
         const cp = render._bloomPos || { x: e.x, y: e.y };
@@ -411,17 +417,17 @@
         break;
       }
       case 'chick':
-        FW.Audio.play('shloop');
+        FW.Audio.play('peep');
         if (canInterrupt()) speak(T('surprise.chick'));
         break;
       case 'chickTap':
         stats.chickTaps++;
-        FW.Audio.play('shloop', { tuck: true });
+        FW.Audio.play('peep', { flap: true });
         if (weather.burst) weather.burst(e.x, e.y - 40, { kind: 'sparkle', n: 8 });
         if (canInterrupt()) speak(T('chick.tap'), { interrupt: true });
         break;
       case 'bubbles':
-        FW.Audio.play('bubbles', { n: 3 });
+        FW.Audio.play('oink'); FW.Audio.play('bubbles', { n: 3 });
         if (canInterrupt()) speak(T('surprise.bubbles'));
         break;
       case 'bubblePop': {

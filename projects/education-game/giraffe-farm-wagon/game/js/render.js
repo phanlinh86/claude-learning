@@ -29,11 +29,11 @@
   const WINDMILL = { fx: 636 / 1200, fy: 446 / 720, fs: 112 / 1200 };
   const WINDMILL_SPIN = { base: 0.6, perWind: 3 };
   // Nana: 300×300 frames, feet anchor (150, 292); the visible body is ≈ 236 tall (docs/art/nana_bbox.json y 58…293)
-  const POM = { w: 300, h: 300, ax: 150, ay: 292, body: 236 };
+  const POM = { w: 300, h: 300, ax: 150, ay: 292, body: 287 };
   const SNAIL = { w: 160, h: 140, ax: 80, ay: 136 };
   // docs/art/nana_hand.json `umbrella` (same for every frame): leaf_umbrella.svg (240 × 200, stem bottom (120, 196)) at Nana
   // point (130, 240), × 1.25, rotated 8° about the stem bottom, behind Nana
-  const UMB = { w: 240, h: 200, ax: 120, ay: 196, x: 130, y: 240, scale: 1.25, rot: 8 * Math.PI / 180 };
+  const UMB = { w: 240, h: 200, ax: 120, ay: 196, x: 222.2, y: 136.3, scale: 1.061, rot: -21.5 * Math.PI / 180 };
   const ip = (o, k, a) => { const p = o['_p' + k], v = o[k]; return p == null || v == null ? v : p + (v - p) * a; };
   const PA = () => FW.PuzzleArt;
   const TINTABLE = { dot: 1, confetti_a: 1, confetti_b: 1, mote: 1, sparkle: 1, pstar: 1 };
@@ -274,23 +274,21 @@
       const L = this._L; if (!L) return;
       this._pegSeason = w.board ? w.board.season : this._season;
       this._easelLegs(w, a);
-      this._lines(w, w.lines || [], 'posts');   // the posts stand behind Nana
       this._nana(w.nana, L.nana, { umbrella: clamp(this._amb && this._amb.rain || 0, 0, 1) });
       this._flowers(w, a);
       this._board(w, a);
       const P = PA();
       const pieces = w.pieces || [], lines = w.lines || [];
-      this._lines(w, lines, 'ropes');
-      // DRAW ORDER (world keeps w.pieces sorted): pieces hanging on the line, each with its peg clipped on top; then the empty
-      // pegs of pieces that are away (placed / held / flying home); then the moving pieces; the held piece LAST
+      this._trains(w, lines, a);   // the hay wagon trains (tractor + wagons + hay), behind the pieces
+      // DRAW ORDER (world keeps w.pieces sorted): pieces standing in the hay (each with straw tufts in front of its bottom);
+      // then the moving pieces; the held piece LAST
       const onLine = p => p.state === 'rest' || p.state === 'drop';
       let held = null;
       for (const p of pieces) {
         if (!onLine(p)) continue;
         this._piece(p, a, w);
-        this._peg(p, a, lines);
+        this._hay(p, a, lines, w);
       }
-      for (const p of pieces) if (!onLine(p) && p.state !== 'gone') this._peg(p, a, lines);
       for (const p of pieces) {
         if (onLine(p) || p.state === 'placed') continue;          // placed: drawn on the board
         if (p.state === 'held') { held = p; continue; }
@@ -309,37 +307,28 @@
       this._hintHand(w.hintHand, w, a);
       if (held) this._piece(held, a, w);
     }
-    /** the washing line(s): a faint grass shadow, the two wooden posts, the rope (pts already include sag, dips and bounce) */
-    _lines(w, lines, part) {
-      const P = PA(), g = this.g, L = this._L; if (!P || !lines.length) return;
-      const season = w.board ? w.board.season : this._season, spots = (L.tray && (L.tray.roundSpots || L.tray.spots)) || [];
-      this._postsDrawn = null;
+    /** the hay wagon trains (MECHANICS §3): x positions interpolated by the drive offset, bob + wheel angle lerped */
+    _trains(w, lines, a) {
+      const P = PA(), g = this.g; if (!P || !P.drawTrain || !lines.length) return;
+      const season = w.board ? w.board.season : this._season;
       for (const ln of lines) {
-        const al = clamp(ln.a == null ? 1 : ln.a, 0, 1); if (al <= 0.01 || !ln.pts || ln.pts.length < 2) continue;
-        const gy = ln.groundY || L.groundY;
-        g.save(); g.globalAlpha *= al;
-        try {
-          if (part === 'posts') {
-            if (P.drawTray) P.drawTray(g, { x: ln.x0, y: ln.y, w: ln.x1 - ln.x0, h: Math.max(8, gy - ln.y), spots: spots.filter(s => s.row === ln.row) }, season, { item: L.item, ground: gy, t: this.time });
-            // several ropes share one pair of tall posts: draw each post x once, from the highest rope that uses it
-            const top = x => Math.min.apply(null, lines.filter(l => Math.abs(l.x0 - x) < 0.5 || Math.abs(l.x1 - x) < 0.5).map(l => l.y));
-            const drawn = this._postsDrawn || (this._postsDrawn = new Set());
-            for (const x of [ln.x0, ln.x1]) { const k = Math.round(x); if (drawn.has(k) && lines.length > 1) continue; drawn.add(k); P.drawPost(g, x, top(x) - 16, gy, season); }
-          } else P.drawRope(g, ln.pts, season);
-        } catch (e) { /* skip */ }
+        const al = clamp(ln.a == null ? 1 : ln.a, 0, 1); if (al <= 0.01) continue;
+        const dx = ln._pox == null ? 0 : (ln._pox + (ln.ox - ln._pox) * a) - ln.ox;
+        const bob = ln._pbob == null ? ln.bob : ln._pbob + (ln.bob - ln._pbob) * a;
+        const wa = ln._pwheelA == null ? ln.wheelA : ln._pwheelA + (ln.wheelA - ln._pwheelA) * a;
+        const v = Object.assign({}, ln, { bob, wheelA: wa, item: this._L.item });
+        g.save(); g.globalAlpha *= al; if (dx) g.translate(dx, 0);
+        try { P.drawTrain(g, v, season, this.time); } catch (e) { /* skip */ }
         g.restore();
       }
     }
-    /** a wooden clothes peg on the rope (origin = the clip point); fades with its line */
-    _peg(p, a, lines) {
-      const P = PA(), pg = p.peg; if (!P || !P.drawPeg || !pg || pg.show === false) return;
-      const ln = lines[p.line]; if (!ln) return;
-      const al = clamp(ln.a == null ? 1 : ln.a, 0, 1); if (al <= 0.01) return;
-      const L = this._L, g = this.g;
-      // a hanging piece's peg tilts a little with its swing (the rope pulls it), an empty peg hangs straight
-      const tilt = (p.state === 'rest' || p.state === 'drop') ? clamp((ip(p, 'rot', a) || 0) * 0.35, -0.12, 0.12) : 0;
-      g.save(); g.globalAlpha *= al; g.translate(ip(pg, 'x', a), ip(pg, 'y', a)); if (tilt) g.rotate(tilt);
-      try { P.drawPeg(g, L.item || 112, clamp(pg.open || 0, 0, 1), this._pegSeason); } catch (e) { /* skip */ }
+    /** straw tufts in front of a standing piece's bottom (base = the pivot at the hay surface, incl. the train) */
+    _hay(p, a, lines, w) {
+      const P = PA(), B = p.base; if (!P || !P.drawHayFront || !B) return;
+      const ln = lines[p.line]; const al = ln ? clamp(ln.a == null ? 1 : ln.a, 0, 1) : 1; if (al <= 0.01) return;
+      const box = P.pieceBox ? P.pieceBox(p.thing, p.size) : null, bw = box && box.w ? box.w : p.size;
+      const g = this.g; g.save(); g.globalAlpha *= al;
+      try { P.drawHayFront(g, ip(B, 'x', a), ip(B, 'y', a), bw, clamp(p.hay || 0, 0, 1), w.board ? w.board.season : this._season, this.time + (p.i || 0)); } catch (e) { /* skip */ }
       g.restore();
     }
     /** the flower bed: one flower per finished picture (sway about the base, grow spring may overshoot, finale pulse) */
@@ -378,7 +367,7 @@
       if (P.drawEaselLegs && B && B.show && B.w > 4) {
         const E = this._env, rows = (L.tray && L.tray.rows) || [];
         let feet = Math.min(L.groundY - 2, Math.max(B.y + B.h * 1.5, (E ? E.shoreY : L.groundY) + 60));
-        if (L.portrait && rows.length) feet = Math.min(feet, rows[0].line - 20);   // portrait: the feet stay ≥ 20 px above the top rope (QA P3-11)
+        if (L.portrait && rows.length) feet = Math.min(feet, (rows[0].top != null ? rows[0].top : rows[0].line) - 20);   // portrait: the posts' feet stay above the top train
         g.save(); g.translate(ox, 0); g.translate(B.x, B.y);
         try { P.drawEaselLegs(g, { w: B.w, h: B.h, frame: F, ground: feet - B.y }); } catch (e) { /* skip */ }
         g.restore();
@@ -620,8 +609,8 @@
       const g = this.g, P = PA();
       if (P && P.drawBloom && bloom && C) {
         const rise = clamp(ip(C, 'y', 1), 0, 1), open = clamp(C.open || 0, 0, 1), glow = clamp(C.glow || 0, 0, 1), H1 = bloom.size * 1.6;
-        if (glow > 0.01) {   // a soft warm glow behind the opened flower head
-          const hy = bloom.gy - bloom.size * 1.2, gr = g.createRadialGradient(bloom.x, hy, 0, bloom.x, hy, bloom.size * 0.9);
+        if (glow > 0.01) {   // a soft warm glow behind the prize pumpkin
+          const hy = bloom.gy - bloom.size * 0.45, gr = g.createRadialGradient(bloom.x, hy, 0, bloom.x, hy, bloom.size * 0.9);
           gr.addColorStop(0, `rgba(255,236,160,${(0.45 * glow).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,236,160,0)');
           g.fillStyle = gr; g.beginPath(); g.arc(bloom.x, hy, bloom.size * 0.9, 0, TAU); g.fill();
         }
@@ -630,7 +619,7 @@
         g.translate(bloom.x, bloom.gy + (1 - rise) * H1); g.rotate(C.sway || 0); g.scale(ip(C, 'sx', 1) || 1, ip(C, 'sy', 1) || 1);
         try { P.drawBloom(g, bloom.size, open, C.t != null ? C.t : t); } catch (e) { /* skip */ }
         g.restore();
-        this._bloomPos = { x: bloom.x, y: bloom.gy - bloom.size * 1.2 };
+        this._bloomPos = { x: bloom.x, y: bloom.gy - bloom.size * 0.45 };
       }
       this._flowers(w, 1);   // the flower bed in front of the sunflower's stem
       this._nana({ blink: false, hop: Math.max(0, Math.sin(t * 5)) * 0.6 }, L.nana, { frame: Math.sin(t * 3) > 0 ? 'nana_cheer' : 'nana_happy' });
