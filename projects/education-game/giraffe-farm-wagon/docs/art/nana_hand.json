@@ -1,0 +1,311 @@
+{
+ "_about": "Nana (giraffe calf) per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). paw = the active front hoof (cheer / think / wave / point: the raised near hoof; full_wave: the waving far hoof; else the standing near front hoof); mouth = mouth centre (hum lines start here); hatTop = y of the top of the head (ossicone tips / hat; speech-bubble tail / stars over the head); eye = near eye centre; umbrella = where characters/leaf_umbrella.svg goes in the rain mood: its stem bottom (120,196) at (x,y) (= her mouth: she holds the stem), scaled by scale, rotated rot deg about the stem bottom, drawn behind Nana; the leaf covers the head + hat. Same for every frame. bbox = measured opaque box (added by tools/nana_sheet.js).",
+ "idle": {
+  "paw": [
+   154,
+   286
+  ],
+  "mouth": [
+   216,
+   138
+  ],
+  "hatTop": 14,
+  "eye": [
+   164,
+   96
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   10,
+   265,
+   297
+  ]
+ },
+ "blink": {
+  "paw": [
+   154,
+   286
+  ],
+  "mouth": [
+   216,
+   138
+  ],
+  "hatTop": 14,
+  "eye": [
+   164,
+   96
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   10,
+   265,
+   297
+  ]
+ },
+ "talk": {
+  "paw": [
+   154,
+   286
+  ],
+  "mouth": [
+   216,
+   138
+  ],
+  "hatTop": 14,
+  "eye": [
+   164,
+   96
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   10,
+   265,
+   297
+  ]
+ },
+ "happy": {
+  "paw": [
+   154,
+   286
+  ],
+  "mouth": [
+   216,
+   136
+  ],
+  "hatTop": 12,
+  "eye": [
+   164,
+   94
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   8,
+   265,
+   297
+  ]
+ },
+ "cheer": {
+  "paw": [
+   210,
+   190
+  ],
+  "mouth": [
+   218,
+   130
+  ],
+  "hatTop": 6,
+  "eye": [
+   164,
+   90
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   2,
+   261,
+   297
+  ]
+ },
+ "think": {
+  "paw": [
+   204,
+   168
+  ],
+  "mouth": [
+   219,
+   132
+  ],
+  "hatTop": 12,
+  "eye": [
+   160,
+   100
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   8,
+   254,
+   297
+  ]
+ },
+ "oops": {
+  "paw": [
+   154,
+   286
+  ],
+  "mouth": [
+   205,
+   144
+  ],
+  "hatTop": 17,
+  "eye": [
+   159,
+   95
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   14,
+   264,
+   297
+  ]
+ },
+ "wave": {
+  "paw": [
+   228,
+   170
+  ],
+  "mouth": [
+   216,
+   138
+  ],
+  "hatTop": 14,
+  "eye": [
+   164,
+   96
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   10,
+   265,
+   297
+  ]
+ },
+ "point": {
+  "paw": [
+   238,
+   212
+  ],
+  "mouth": [
+   225,
+   134
+  ],
+  "hatTop": 6,
+  "eye": [
+   181,
+   84
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   2,
+   286,
+   297
+  ]
+ },
+ "ooh": {
+  "paw": [
+   154,
+   286
+  ],
+  "mouth": [
+   221,
+   131
+  ],
+  "hatTop": 8,
+  "eye": [
+   166,
+   93
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   4,
+   273,
+   297
+  ]
+ },
+ "full_wave": {
+  "paw": [
+   236,
+   170
+  ],
+  "mouth": [
+   216,
+   138
+  ],
+  "hatTop": 14,
+  "eye": [
+   164,
+   96
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   39,
+   10,
+   265,
+   297
+  ]
+ }
+}

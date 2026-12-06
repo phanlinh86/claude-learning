@@ -1,0 +1,16 @@
+{
+  "name": "Nana's Hay Wagon Puzzle · Hươu Nana Ghép Tranh Nông Trại",
+  "short_name": "Hay Wagon",
+  "description": "Jigsaw learning game with Nana the little giraffe: pull each piece out of the hay wagon and fit it into its shadow on the farm picture — colours, shapes, counting eggs, farm animals, letters. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#86CDF0",
+  "theme_color": "#86CDF0",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
