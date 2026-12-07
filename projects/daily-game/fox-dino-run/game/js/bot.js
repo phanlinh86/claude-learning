@@ -1,24 +1,25 @@
-/* Otto's Playroom Dash — TD.Bot: an autopilot / player model (title demo, high-speed playtests, pacing sims) (DESIGN §5.3)
+/* Tansy's Dino Egg Dash — TD.Bot: an autopilot / player model (title demo, high-speed playtests, pacing sims) (DESIGN §5.3)
  *
  *   var bot = new TD.Bot(world, { skill: 0.5, seed: 3 });
  *   each frame: bot.step(dt); world.update(dt);
  *
  * Lanes — every ~0.1 s it scans the next look = speed·(1.2 + 1.0·skill) u of track per lane and scores each lane:
- *   +1000  a tall obstacle (tower) Otto will meet in that lane within 0.75 s (+25 if further: "leave soon")
- *   +5…40  a low obstacle (foam blocks / a ball at its predicted x): jumpable, but a clean lane is nicer
+ *   +1000  a tall obstacle (tower) Tansy will meet in that lane within 0.75 s (+25 if further: "leave soon")
+ *   +5…40  a low obstacle (logs / a puffball at its predicted x): jumpable, but a clean lane is nicer
  *          (balls +14: their bounce makes the jump a timing puzzle); +40 if too close to change lanes
- *   −3     per egg Otto can grab in that lane (arc eggs count only if skill > 0.4)
+ *   −3     per egg Tansy can grab in that lane (arc eggs count only if skill > 0.4)
  *   +2.5   per lane change, +1000/+30 if a tall/low obstacle is in the way of the lane change itself
  * and moves toward the cheapest lane (current lane wins ties).
- * Jumps — knows the current gravity: airtime = 2·world.jumpV/world.g (+ the apex hang, via TD.World.jumpProfile).
+ * Eyes — it only "sees" objects with z < world.vis (the mist / dusk / night limit), like a player.
+ * Jumps — knows the airtime of the current gravity (TD.World.jumpProfile(world.gk); gk = 1 everywhere here).
  * Every call, while on the ground with a low obstacle within speed·(airtime + 0.4) in its path, it runs a tiny
  * look-ahead sim (hero: lane spring + this jump with the take-off gravity; blocks static; balls rolling + bouncing
  * under world.g) for "no jump", "jump after my delay" and "jump a bit later": it jumps when waiting would no
- * longer clear it (latest safe moment, so it lands well past it) — and not at all if Otto would pass under a high
- * moon bounce. Arc eggs: jump when Otto reaches the arc's take-off point (o.arcS).
- * Skill model: actions happen after a reaction delay (1 − skill)·0.35 s ±30 % (jumps: + a gaussian timing error
- * σ = (1 − skill)·0.15 s); with chance (1 − skill)·0.15 per
- * object a danger is "not noticed" until it is within ~0.5 s; look-ahead shrinks with low skill.
+ * longer clear it (latest safe moment, so it lands well past it) — and not at all if Tansy would pass under a high
+ * bounce. Arc eggs: jump when Tansy reaches the arc's take-off point (o.arcS).
+ * Skill model: actions happen after a reaction delay (1 − skill)·0.4 s ±30 % (jumps: + a gaussian timing error
+ * σ = (1 − skill)·0.18 s); with chance (1 − skill)·0.22·(2 − world.light) per object (more in the dark) a danger
+ * is "not noticed" until it is within ~0.5 s; look-ahead shrinks with low skill.
  * skill 1 ≈ never hit, 0.5 ≈ a casual player.
  */
 (function (TD) {
@@ -36,10 +37,10 @@
   }
   Bot.prototype.setSkill = function (s) { this.skill = clamp(+s, 0, 1); };
 
-  Bot.prototype._delay = function () { return (1 - this.skill) * 0.35; };
+  Bot.prototype._delay = function () { return (1 - this.skill) * 0.4; };
   Bot.prototype._later = function (kind, arg) {
     var d = this._delay();
-    if (kind === 'jump' && this.skill < 1) d = M.max(0, d + this.rng.gauss() * (1 - this.skill) * 0.15);   // timing error
+    if (kind === 'jump' && this.skill < 1) d = M.max(0, d + this.rng.gauss() * (1 - this.skill) * 0.18);   // timing error
     if (d <= 0) return this._do(kind, arg);
     if (kind === 'jump') this._jumpPending = true;
     this._queue.push({ at: this.t + d * this.rng.range(0.7, 1.3), kind: kind, arg: arg });
@@ -55,13 +56,16 @@
     else if (kind === 'jump') { this._jumpPending = false; w.jump(); this.stats.jumps++; }
   };
 
+  /** how far the bot can see (u): world.vis, or everything if the world has no light model */
+  Bot.prototype._vis = function () { var v = this.world.vis; return v === undefined ? 1e9 : v; };
+
   /** airtime of a jump taken now (s) */
   Bot.prototype._air = function () {
     var w = this.world;
     return TD.World.jumpProfile ? TD.World.jumpProfile(w.gk).air : 2 * w.jumpV / w.g;
   };
 
-  /** where a ball will be (x) after t seconds (rolling, one wall bounce, waking when Otto gets near) */
+  /** where a ball will be (x) after t seconds (rolling, one wall bounce, waking when Tansy gets near) */
   Bot.prototype._ballX = function (o, t) {
     var w = this.world, v = M.max(w.speed, 1);
     var x = o.x, vx = o.vx, b = o.bounces;
@@ -72,7 +76,7 @@
     }
     return x;
   };
-  /** where an object will be (x) when Otto reaches it */
+  /** where an object will be (x) when Tansy reaches it */
   Bot.prototype._xAt = function (o) {
     if (o.kind !== 'ball') return o.x;
     return this._ballX(o, M.max(0, o.z) / M.max(this.world.speed, 1));
@@ -84,10 +88,11 @@
       var o = w.objects[i];
       if (o.kind === 'egg' || o.state !== 'live') continue;
       var z = o.z;
-      if (z < -0.5 || z > look) continue;
+      if (z < -0.5 || z > look || z >= this._vis()) continue;
       // attention lapse: decided once per object, cleared when it gets close
       if (this._missed[o.id] === undefined) {
-        this._missed[o.id] = this.rng.chance((1 - s) * 0.15);
+        var light = w.light === undefined ? 1 : w.light;            // harder to notice things in the dark
+        this._missed[o.id] = this.rng.chance((1 - s) * 0.22 * (2 - light));
         if (this._missed[o.id]) this.stats.lapses++;
       }
       if (this._missed[o.id] && z > w.speed * (0.25 + 0.35 * s)) continue;
@@ -99,7 +104,7 @@
   Bot.prototype._decide = function () {
     var w = this.world, h = w.hero, s = this.skill, v = M.max(w.speed, 1);
     var look = v * (1.2 + 1.0 * s);
-    var dangers = this._dangers(look);
+    var dangers = this._dangers(look), vis = this._vis();
     var best = h.lane, bestC = 1e9, costs = [0, 0, 0];
     for (var lane = -1; lane <= 1; lane++) {
       var c = M.abs(lane - h.lane) * 2.5 + (lane === h.lane ? 0 : 0.01);
@@ -120,7 +125,7 @@
       // eggs
       for (var j = 0; j < w.objects.length; j++) {
         var o = w.objects[j];
-        if (o.kind !== 'egg' || o.state !== 'live' || o.z < 0.3 || o.z > look) continue;
+        if (o.kind !== 'egg' || o.state !== 'live' || o.z < 0.3 || o.z > look || o.z >= vis) continue;
         if (M.abs(o.x - lane) < 0.3 && (o.y < 0.8 || s > 0.4)) c -= 3 * (1 - 0.5 * o.z / look);
       }
       costs[lane + 1] = c;
@@ -131,7 +136,7 @@
     if (best !== h.lane && h.queued === 0 && this._pendingLane === undefined) { this._pendingLane = best; this._later('lane', best); }
   };
 
-  /** Look-ahead: does Otto bump one of `objs` within `horizon` s if he jumps after `jumpAt` s (null = never)? */
+  /** Look-ahead: does Tansy bump one of `objs` within `horizon` s if he jumps after `jumpAt` s (null = never)? */
   Bot.prototype._sim = function (objs, jumpAt, horizon) {
     var w = this.world, C = TD.World.CONFIG, h = w.hero, dt = 1 / 60, v = w.speed;
     var x = h.x, vx = h.vx, lane = h.lane, y = h.y, vy = h.vy, ground = h.onGround;
@@ -179,7 +184,7 @@
     if (s > 0.4) {
       for (var i = 0; i < w.objects.length; i++) {
         var a = w.objects[i];
-        if (a.kind !== 'egg' || !a.arc || a.state !== 'live' || a.arcS === undefined) continue;
+        if (a.kind !== 'egg' || !a.arc || a.state !== 'live' || a.arcS === undefined || a.z >= this._vis()) continue;
         if (M.abs(a.x - h.lane) > 0.3 || M.abs(a.x - h.x) > 0.45) continue;
         var key = 'arc' + a.arcS.toFixed(2);
         if (this._jumpFor[key]) continue;
@@ -192,7 +197,7 @@
     for (var j = 0; j < w.objects.length; j++) {
       var o = w.objects[j];
       if (o.state !== 'live' || o.kind === 'egg' || o.kind === 'tower') continue;
-      if (o.z < -0.6 || o.z > reach) continue;
+      if (o.z < -0.6 || o.z > reach || o.z >= this._vis()) continue;
       if (this._missed[o.id] && o.z > v * (0.25 + 0.35 * s)) continue;
       if (o.kind !== 'ball' && M.abs(o.x - h.lane) > o.w + 0.45 && M.abs(o.x - h.x) > o.w + 0.45) continue;
       near.push(o);

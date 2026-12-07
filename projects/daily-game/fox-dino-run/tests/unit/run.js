@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Otto's Playroom Dash — headless unit tests for rng / world / weather / bot (node, no deps).
-// Run from projects/daily-game/otter-toyroom-run:   node tests/unit/run.js
+// Tansy's Dino Egg Dash — headless unit tests for rng / world / weather / bot (node, no deps).
+// Run from projects/daily-game/fox-dino-run:   node tests/unit/run.js
 'use strict';
 const assert = require('assert');
 const { load } = require('./load');
@@ -12,12 +12,10 @@ const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, (m || '') + ' got ' + a + ' want ' + b + ' ±' + tol);
 
-// DESIGN §5.1 targets per biome: [gk, apex u, airtime s]
-const TARGETS = [[1.0, 1.0, 0.65], [0.7, 1.1, 0.85], [1.25, 0.95, 0.57], [0.5, 1.25, 1.05]];
 
 // ---------- helpers ----------
 function mk(diff, seed, extra) { return new TD.World(Object.assign({ seed: seed || 1, difficulty: diff || 'normal' }, extra || {})); }
-/** a world with an empty track (for controlled experiments), at cruising speed; optional biome (gravity snapped) */
+/** a world with an empty track (for controlled experiments), at cruising speed; optional level (light snapped) */
 function clean(diff, seed, level) {
   const w = mk(diff, seed);
   if (level) w.gotoLevel(level);
@@ -33,6 +31,7 @@ function runUntil(w, pred, max) {
   return { ev, t };
 }
 const of = (ev, t) => ev.filter(e => e.type === t);
+const same = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);   // works across the vm realm
 function play(diff, seed, skill, maxS, opts) {
   opts = opts || {};
   const w = mk(diff, seed, opts.world);
@@ -74,19 +73,26 @@ test('world: API surface, CONFIG keys, state & object fields (DESIGN §5.1), no 
   for (const f of ['reset', 'update', 'move', 'jump', 'setLane', 'drainEvents', 'setLayout', 'gotoLevel', 'getState', 'spawn'])
     assert.strictEqual(typeof w[f], 'function', f);
   assert.strictEqual(w.summonBoss, undefined); assert.strictEqual(w.boss, undefined);
-  for (const k of ['step', 'stride', 'laneOmega', 'laneZeta', 'jumpV', 'g', 'jumpVexp', 'gravEase', 'hang', 'jumpBuffer', 'spawnAhead',
-    'maxSpeed', 'goal', 'difficulty', 'zones', 'eggPoints', 'eggY', 'ballV', 'ballRest']) assert.ok(C[k] !== undefined, k);
-  assert.strictEqual(JSON.stringify(C.zones.map(z => z.gk)), '[1,0.7,1.25,0.5]');
-  assert.strictEqual(Object.keys(C.kinds).sort().join(), 'egg,ball,blocks,tower');
+  for (const k of ['step', 'stride', 'laneOmega', 'laneZeta', 'jumpV', 'g', 'jumpVexp', 'hang', 'jumpBuffer', 'spawnAhead',
+    'maxSpeed', 'goal', 'difficulty', 'zones', 'eggPoints', 'eggY', 'ballV', 'ballRest', 'visReact', 'visPad', 'lightBlend', 'lanternAt']) assert.ok(C[k] !== undefined, k);
+  assert.strictEqual(C.gravEase, undefined, 'no gravity ease any more');
+  assert.strictEqual(JSON.stringify(C.zones.map(z => z.gk)), '[1,1,1,1]');
+  for (const z of C.zones) for (const k of ['light', 'vis', 'lantern']) assert.ok(Array.isArray(z[k]) && z[k].length === 2, k);
+  // DESIGN §5.1 table
+  same(C.zones.map(z => z.light), [[0.78, 1], [1, 1], [0.95, 0.55], [0.32, 0.32]]);
+  same(C.zones.map(z => z.vis), [[20, 34], [36, 36], [34, 24], [18, 18]]);
+  same(C.zones.map(z => z.lantern), [[0, 0], [0, 0], [0, 1], [1, 1]]);
+  assert.strictEqual(Object.keys(C.kinds).sort().join(), 'ball,blocks,egg,tower');
   for (const d of ['easy', 'normal', 'hard']) for (const k of ['hearts', 'speed', 'react']) assert.ok(C.difficulty[d][k] !== undefined, d + '.' + k);
   w.setLayout(960, 540);
   assert.strictEqual(w.hearts, 3); assert.strictEqual(mk('easy').hearts, 5);
   w.update(0.0123); assert.ok(w.alpha >= 0 && w.alpha < 1);
   const s = w.getState();
   for (const k of ['time', 'phase', 'level', 'zone', 'loop', 'dist', 'levelDist', 'goal', 'progress', 'endS', 'speed', 'score', 'eggs', 'hearts',
-    'maxHearts', 'difficulty', 'combo', 'maxCombo', 'gk', 'gTarget', 'g', 'jumpV', 'hero', 'stats']) assert.ok(s[k] !== undefined, k);
+    'maxHearts', 'difficulty', 'combo', 'maxCombo', 'gk', 'g', 'jumpV', 'light', 'vis', 'lantern', 'tod', 'hero', 'stats']) assert.ok(s[k] !== undefined, k);
+  near(s.light, 0.78, 0.01); near(s.vis, 20, 0.1); assert.strictEqual(s.lantern, 0); near(s.tod, 0, 0.01);
   assert.strictEqual(s.boss, undefined); assert.strictEqual(s.shells, undefined);
-  assert.strictEqual(Object.keys(s.stats).sort().join(), 'eggs,bumps,dist,jumps,lanes,levels,maxAir,maxApex,time');
+  assert.strictEqual(Object.keys(s.stats).sort().join(), 'bumps,dist,eggs,jumps,lanes,levels,maxAir,maxApex,time');
   near(w.g, C.g, 1e-12); near(w.jumpV, C.jumpV, 1e-12);
   JSON.stringify(s);
   const w2 = mk('normal', 3, { level: 3 });
@@ -114,11 +120,11 @@ function scripted(seed) {
   st.objs = w.objects.map(o => [o.id, o.kind, +o.s.toFixed(9), +o.x.toFixed(9), +o.y.toFixed(9), o.state]);
   return JSON.stringify(st);
 }
-test('determinism: same seed + inputs → same state after 90 s (crosses a biome + gravity ease); other seed differs', () => {
+test('determinism: same seed + inputs → same state after 90 s (crosses a level + light blend); other seed differs', () => {
   const a = scripted(7), b = scripted(7), c = scripted(8);
   assert.strictEqual(a, b);
   assert.notStrictEqual(a, c);
-  assert.ok(JSON.parse(a).level >= 1, 'reached biome 2');
+  assert.ok(JSON.parse(a).level >= 1, 'reached level 2');
 });
 
 // ---------- lane change ----------
@@ -153,7 +159,7 @@ test('lane change: two quick moves → two lanes (one queued); a swipe back reve
 });
 
 // ---------- jump ----------
-test('jump (biome 1): real gravity arc, apex ≈ 1 u, airtime ≈ 0.65 s, lands exactly on y = 0, squash/stretch', () => {
+test('jump: real gravity arc, apex ≈ 1 u, airtime ≈ 0.65 s, lands exactly on y = 0, squash/stretch, same in every zone', () => {
   const w = clean();
   const j = measureJump(w);
   assert.ok(of(j.ev, 'land').length === 1);
@@ -165,27 +171,13 @@ test('jump (biome 1): real gravity arc, apex ≈ 1 u, airtime ≈ 0.65 s, lands 
   assert.strictEqual(w.hero.mood, 'run');
   near(w.stats.maxAir, j.air, H + 1e-9); near(w.stats.maxApex, j.apex, 1e-9);
   run(w, 1); assert.ok(w.hero.squash < 0.01 && w.hero.stretch < 0.01, 'envelopes decay');
-});
-
-test('jump per biome: apex / airtime hit the DESIGN targets; jump event carries gk; apex hang only below gk 1', () => {
-  for (let z = 0; z < 4; z++) {
-    const [gk, apexT, airT] = TARGETS[z];
-    const w = clean('normal', 1, z);
-    near(w.gk, gk, 1e-12, 'snapped gk'); near(w.g, C.g * gk, 1e-9); near(w.jumpV, C.jumpV * Math.pow(gk, C.jumpVexp), 1e-9);
-    const j = measureJump(w);
-    assert.strictEqual(of(j.ev, 'jump')[0].gk, gk);
-    near(j.apex, apexT, 0.05, 'zone ' + z + ' apex'); near(j.air, airT, 0.03, 'zone ' + z + ' airtime');
-    const p = TD.World.jumpProfile(gk); near(p.air, j.air, H + 1e-9); near(p.apex, j.apex, 1e-9);
-    assert.ok(j.apex <= 1.6, 'apex stays on screen');
-    assert.ok(j.apex > C.kinds.blocks.h + 0.4, 'clears foam blocks with room');
-    // hang: |second difference| at the apex is smaller than −g·dt² below gk 1
-    const top = j.ys.indexOf(Math.max(...j.ys));
-    const d2 = j.ys[top + 1] - 2 * j.ys[top] + j.ys[top - 1];
-    if (gk < 1) assert.ok(-d2 < 0.85 * w.g * H * H, 'hang at apex z' + z); else near(-d2, w.g * H * H, 1e-9);
+  const p = TD.World.jumpProfile(1); near(p.air, j.air, H + 1e-9); near(p.apex, j.apex, 1e-9);
+  assert.ok(j.apex > C.kinds.blocks.h + 0.4, 'clears a log with room');
+  for (let z = 1; z < 4; z++) {
+    const wz = clean('normal', 1, z); near(wz.g, C.g, 1e-12); near(wz.jumpV, C.jumpV, 1e-12);
+    const jz = measureJump(wz); near(jz.apex, j.apex, 1e-9); near(jz.air, j.air, 1e-9);
+    assert.strictEqual(of(jz.ev, 'gravity').length, 0);
   }
-  // the order of the feel: moon > floaty > normal > heavy
-  const air = TARGETS.map(t => TD.World.jumpProfile(t[0]).air);
-  assert.ok(air[3] > air[1] && air[1] > air[0] && air[0] > air[2]);
 });
 
 test('jump: buffered press fires on landing; too-early press does not', () => {
@@ -201,47 +193,79 @@ test('jump: buffered press fires on landing; too-early press does not', () => {
   assert.ok(of(steps(w2, 30), 'jump').length === 0);
 });
 
-// ---------- gravity ease ----------
-test('gravity: levelUp eases gk smoothly over gravEase (gravity event, no jolt); a jump keeps its take-off gravity', () => {
-  for (const [fromZ, toZ] of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
-    const w = clean('normal', 2, fromZ);
-    w.levelDist = w.goal - 0.01;
-    const ev = steps(w, 2);
-    const lu = of(ev, 'levelUp')[0], gv = of(ev, 'gravity')[0];
-    assert.ok(lu && gv, 'events');
-    assert.strictEqual(lu.gk, C.zones[toZ].gk); assert.strictEqual(lu.zone, toZ);
-    assert.strictEqual(gv.from, C.zones[fromZ].gk); assert.strictEqual(gv.to, C.zones[toZ].gk); assert.strictEqual(gv.gk, gv.to);
-    assert.strictEqual(w.gTarget, gv.to);
-    const ks = [w.gk]; let t = 0;
-    while (t < C.gravEase + 0.2) { w.update(H); t += H; ks.push(w.gk); near(w.g, C.g * w.gk, 1e-9); }
-    near(w.gk, gv.to, 1e-12, 'arrived');
-    const dk = Math.abs(gv.to - gv.from), maxRate = 1.5 * dk / C.gravEase;     // smoothstep peak rate = 1.5·Δ/T
-    for (let i = 1; i < ks.length; i++) {
-      assert.ok(Math.abs(ks[i] - ks[i - 1]) <= maxRate * H + 1e-9, 'no jump in gk');
-      assert.ok((ks[i] - ks[i - 1]) * (gv.to - gv.from) >= -1e-12, 'monotonic');
+// ---------- day → night light ----------
+const LKEYS = ['light', 'vis', 'lantern'];
+// max change per 1/120 s step that still reads as continuous (vis is in u, the others 0..1)
+const EPS = { light: 0.004, vis: 0.12, lantern: 0.012 };
+test('light: curves follow the DESIGN table (smoothstep by progress), tod = zone + progress', () => {
+  for (let z = 0; z < 4; z++) {
+    const Z = C.zones[z];
+    for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+      const c = TD.World.lightCurve(z, p), s = p * p * (3 - 2 * p);
+      near(c.light, Z.light[0] + (Z.light[1] - Z.light[0]) * s, 1e-12, 'light z' + z);
+      near(c.vis, Z.vis[0] + (Z.vis[1] - Z.vis[0]) * s, 1e-12, 'vis z' + z);
+      assert.ok(c.lantern >= 0 && c.lantern <= 1);
     }
-    // the rate starts near 0 (ease in) → no jolt
-    assert.ok(Math.abs(ks[2] - ks[1]) < 0.1 * maxRate * H + 1e-9, 'eases in');
   }
-  // a jump in flight while the ease runs: exact take-off gravity parabola, lands with the old airtime
-  const w = clean('normal', 2, 0); const prof = TD.World.jumpProfile(1);
-  w.jump(); run(w, 0.1);
-  w.levelDist = w.goal - 0.01;
-  const ys = [w.hero.y]; let t = 0.1;
-  const r = runUntil(w, (ev, ww) => { ys.push(ww.hero.y); t += H; return of(ev, 'land').length > 0; }, 2);
-  assert.ok(w.gk < 1 && w.gk > 0.7 - 1e-9);
-  near(t, prof.air, 2 * H + 1e-9, 'airtime unchanged mid-ease');
-  for (let i = 2; i < ys.length - 2; i++) near(ys[i] - 2 * ys[i - 1] + ys[i - 2], -C.g * H * H, 1e-9, 'take-off gravity');
-  void r;
-  // gotoLevel snaps (and reports it)
+  assert.strictEqual(TD.World.lightCurve(2, 0.49).lantern, 0, 'lantern still off before 0.5');
+  near(TD.World.lightCurve(2, C.lanternRamp[1]).lantern, 1, 1e-12, 'full at the ramp end');
+  assert.strictEqual(TD.World.lightCurve(3, 0.3).lantern, 1); assert.strictEqual(TD.World.lightCurve(0, 0.9).lantern, 0);
+  // in a running world (no blend once lightBlend s have passed)
+  const w = clean('normal', 1, 2); w.levelDist = 0.3 * w.goal; w.update(H);
+  const c = TD.World.lightCurve(2, w.progress);
+  near(w.light, c.light, 1e-12); near(w.vis, c.vis, 1e-12); near(w.tod, 2 + w.progress, 1e-12);
+  const st = w.getState(); for (const k of LKEYS.concat(['tod'])) near(st[k], w[k], 0);
+});
+
+test('light: continuous over 2 full days (every level change blends from the previous end values, no step > eps)', () => {
+  for (const diff of ['easy', 'hard']) {
+    const w = mk(diff, 4); w.hearts = w.maxHearts = 1e9;
+    let prev = { light: w.light, vis: w.vis, lantern: w.lantern }, prevTod = w.tod, levels = 0, maxD = { light: 0, vis: 0, lantern: 0 };
+    while (w.level < 8) {
+      w.update(H); w.hero.invuln = 1;
+      for (const e of w.drainEvents()) if (e.type === 'levelUp') levels++;
+      for (const k of LKEYS) { const d = Math.abs(w[k] - prev[k]); maxD[k] = Math.max(maxD[k], d); prev[k] = w[k]; }
+      const dt = w.tod - prevTod;
+      assert.ok((dt >= -1e-12 && dt < 0.01) || (dt < -3.9 && w.zone === 0), 'tod continuous (wraps only at dawn) ' + dt);
+      prevTod = w.tod;
+      assert.ok(w.light >= 0.3 && w.light <= 1 && w.vis >= 18 - 1e-9 && w.vis <= 36 && w.lantern >= 0 && w.lantern <= 1);
+    }
+    assert.strictEqual(levels, 8);
+    for (const k of LKEYS) assert.ok(maxD[k] <= EPS[k], diff + ' ' + k + ' max step ' + maxD[k]);
+  }
+  // right after a level change the values still equal the previous level's end values
+  const w = clean('normal', 1, 3); w.levelDist = w.goal - 0.001;
+  const before = { light: w.light, vis: w.vis, lantern: w.lantern }; steps(w, 1);
+  assert.strictEqual(w.zone, 0); for (const k of LKEYS) near(w[k], before[k], EPS[k], k);
+  run(w, C.lightBlend + 0.1);
+  const c = TD.World.lightCurve(0, w.progress); for (const k of LKEYS) near(w[k], c[k], 1e-12, 'blend done ' + k);
+});
+
+test('lantern: `lantern {on:true}` once at sunset progress ≈ 0.5, `{on:false}` at the next dawn; gotoLevel snaps', () => {
+  const w = mk('normal', 2); w.hearts = w.maxHearts = 1e9;
+  const evs = [];
+  while (w.level < 5) {
+    w.update(1 / 60); w.hero.invuln = 1;
+    for (const e of w.drainEvents()) if (e.type === 'lantern' || e.type === 'levelUp') evs.push({ e, zone: w.zone, p: w.progress, lantern: w.lantern });
+  }
+  const ls = evs.filter(x => x.e.type === 'lantern');
+  assert.strictEqual(ls.length, 2, JSON.stringify(ls.map(x => [x.e.on, x.zone, x.p])));
+  assert.strictEqual(ls[0].e.on, true); assert.strictEqual(ls[0].zone, 2); near(ls[0].p, C.lanternAt, 0.01);
+  assert.strictEqual(ls[1].e.on, false); assert.strictEqual(ls[1].zone, 0); assert.ok(ls[1].p < 0.01, 'at dawn');
+  assert.ok(ls[1].lantern > 0.95, 'eases off (not snapped)');
+  // gotoLevel snaps light/vis/lantern and reports the lantern
   const w2 = mk(); w2.drainEvents(); w2.gotoLevel(3);
   const ev2 = w2.drainEvents();
-  assert.strictEqual(w2.gk, 0.5); assert.strictEqual(of(ev2, 'levelUp')[0].gk, 0.5); assert.strictEqual(of(ev2, 'gravity')[0].from, 1);
-  const w3 = mk('easy', 1, { level: 2 }); assert.strictEqual(w3.gk, 1.25); assert.strictEqual(w3.zone, 2);
+  assert.strictEqual(w2.lantern, 1); assert.strictEqual(w2.vis, 18); assert.strictEqual(w2.light, 0.32); assert.strictEqual(w2.tod, 3);
+  same(of(ev2, 'lantern').map(e => e.on), [true]); assert.strictEqual(of(ev2, 'gravity').length, 0);
+  w2.gotoLevel(1); same(of(w2.drainEvents(), 'lantern').map(e => e.on), [false]);
+  assert.strictEqual(w2.lantern, 0); assert.strictEqual(w2.vis, 36); w2.update(H); assert.strictEqual(w2.vis, 36, 'no blend after gotoLevel');
+  const w3 = mk('easy', 1, { level: 3 }); assert.strictEqual(w3.lantern, 1); assert.strictEqual(w3.zone, 3);
+  assert.strictEqual(of(w3.drainEvents(), 'lantern').length, 0, 'constructor snaps silently');
 });
 
 // ---------- collisions ----------
-test('collisions: towers always hit in-lane (even mid-jump, every gravity), never in the next lane', () => {
+test('collisions: towers always hit in-lane (even mid-jump), never in the next lane', () => {
   for (const z of [0, 3]) for (const jumpAt of [null, 0.4, 1.2, 2.5]) {
     const w = clean('normal', 1, z); w.spawn('tower', 0, 6); let jumped = false;
     const r = runUntil(w, (ev, ww) => {
@@ -257,7 +281,7 @@ test('collisions: towers always hit in-lane (even mid-jump, every gravity), neve
   assert.strictEqual(w.hearts, 3);
 });
 
-test('collisions: foam blocks are cleared by a well-timed jump in every biome and hit when not jumping', () => {
+test('collisions: logs are cleared by a well-timed jump in every zone and hit when not jumping', () => {
   for (let z = 0; z < 4; z++) {
     const w = clean('normal', 1, z); w.spawn('blocks', 0, 6); run(w, 1.5); assert.strictEqual(w.hearts, 2, 'no jump → hit z' + z);
     const w2 = clean('normal', 1, z); w2.spawn('blocks', 0, 12);
@@ -267,70 +291,51 @@ test('collisions: foam blocks are cleared by a well-timed jump in every biome an
   }
 });
 
-test('ball: rolls (rot = distance / r), bounces under the current g with restitution, one wall bounce, hop height ∝ 1/gk', () => {
+test('puffball: rolls (rot = distance / r), bounces with restitution down to the steady hop, one wall bounce', () => {
+  const w = clean('normal', 1, 2); w.hero.invuln = 1e9;
+  const o = w.spawn('ball', 1.9, 30, { vx: -1.5 });
+  const ev = []; let minX = 9, rolled = 0, lastPeak = 0, curPeak = 0, prevVy = o.vy;
   const peaks = [];
-  for (let z = 0; z < 4; z++) {
-    const w = clean('normal', 1, z); w.hero.invuln = 1e9;
-    const o = w.spawn('ball', 1.9, 30, { vx: -1.5 });
-    const ev = []; let minX = 9, rolled = 0, lastPeak = 0, curPeak = 0, prevVy = o.vy;
-    const peaksZ = [];
-    for (let i = 0; i < 120 * 4; i++) {
-      const x0 = o.x, r0 = o.rot; w.update(H); w.hero.invuln = 1e9; ev.push(...w.drainEvents());
-      near(o.rot - r0, (o.x - x0) / C.kinds.ball.r, 1e-9); rolled += Math.abs(o.x - x0);
-      minX = Math.min(minX, o.x); curPeak = Math.max(curPeak, o.y); assert.ok(o.y >= 0);
-      if (prevVy < 0 && o.vy > 0) { peaksZ.push(curPeak); lastPeak = curPeak; curPeak = 0; }
-      prevVy = o.vy;
-    }
-    const wall = of(ev, 'ballBounce').filter(e => e.wall), floor = of(ev, 'ballBounce').filter(e => !e.wall);
-    assert.strictEqual(wall.length, 1, 'one wall bounce');
-    assert.ok(floor.length >= 3, 'floor bounces ' + floor.length);
-    assert.ok(minX < -1.4 && minX > -1.7, 'reached the far edge ' + minX);
-    assert.ok(o.vx > 0 && rolled > 4);
-    const steady = C.ballV * C.ballV / (2 * C.g * C.zones[z].gk);
-    near(lastPeak, steady, 0.02, 'steady hop z' + z);
-    peaks.push(lastPeak);
-    // a real bounce: the first hop is higher, restitution shrinks it toward the floor
-    if (peaksZ.length > 2) assert.ok(peaksZ[0] >= peaksZ[peaksZ.length - 1] - 1e-9);
+  for (let i = 0; i < 120 * 4; i++) {
+    const x0 = o.x, r0 = o.rot; w.update(H); w.hero.invuln = 1e9; ev.push(...w.drainEvents());
+    near(o.rot - r0, (o.x - x0) / C.kinds.ball.r, 1e-9); rolled += Math.abs(o.x - x0);
+    minX = Math.min(minX, o.x); curPeak = Math.max(curPeak, o.y); assert.ok(o.y >= 0);
+    if (prevVy < 0 && o.vy > 0) { peaks.push(curPeak); lastPeak = curPeak; curPeak = 0; }
+    prevVy = o.vy;
   }
-  assert.ok(peaks[3] > peaks[1] && peaks[1] > peaks[0] && peaks[0] > peaks[2], 'moon hops highest');
-  // a sleeping ball waits at the roadside and wakes when Otto gets near
+  const wall = of(ev, 'ballBounce').filter(e => e.wall), floor = of(ev, 'ballBounce').filter(e => !e.wall);
+  assert.strictEqual(wall.length, 1, 'one wall bounce');
+  assert.ok(floor.length >= 3, 'floor bounces ' + floor.length);
+  assert.ok(minX < -1.4 && minX > -1.7, 'reached the far edge ' + minX);
+  assert.ok(o.vx > 0 && rolled > 4);
+  near(lastPeak, C.ballV * C.ballV / (2 * C.g), 0.02, 'steady hop');
+  if (peaks.length > 2) assert.ok(peaks[0] >= peaks[peaks.length - 1] - 1e-9);
+  // a sleeping puffball waits at the trailside and wakes when Tansy gets near
   const w2 = clean(); const t2 = w2.spawn('ball', -1.9, 30, { wake: 2 }); t2.vx = 1.4;
   run(w2, 1); assert.strictEqual(t2.awake, false); near(t2.x, -1.9, 1e-9);
   run(w2, 3); assert.ok(t2.awake && t2.x > -1.9);
 });
 
-test('ball: a hit needs real vertical overlap — never under a held-high ball, every moon phase jumpable', () => {
-  // a ball held high above Otto (bottom above heroH) in his lane: no hit
+test('puffball: a hit needs real vertical overlap; every bounce phase is jumpable in-lane', () => {
   const w = clean('normal', 1, 3); const o = w.spawn('ball', 0, 0.2, { awake: true, vx: 0 });
   o.awake = true; o.y = C.heroH + 0.1; o.vy = 0; w.g = 0;            // freeze it there for one step
   w._collide(); assert.strictEqual(w.hearts, 3, 'under it');
   o.y = 0.3; w._collide(); assert.strictEqual(w.hearts, 2, 'overlaps');
-  // on the moon every bounce phase of a ball rolling through Otto's lane can be jumped (playtest 2026-11-22)
-  let phases = 0, jumpable = 0;
+  let phases = 0, jumpable = 0, ran = 0;
   for (let k = 0; k < 13; k++) {
     phases++;
     for (let lead = 0.1; lead <= 1.4; lead += 0.05) {
-      const w2 = clean('normal', 1, 3); w2.setLane(0);
+      const w2 = clean('normal', 1, 2); w2.setLane(0);
       const b = w2.spawn('ball', 0, 6 + k * 0.17, { vx: 0.001 });
       b.y = 0; b.vy = C.ballV * C.ballKick;
       runUntil(w2, () => b.z < w2.speed * lead, 3); w2.jump(); run(w2, 2);
       if (w2.hearts === 3) { jumpable++; break; }
     }
-  }
-  assert.strictEqual(jumpable, phases, 'moon: every phase jumpable (' + jumpable + '/' + phases + ')');
-  // heavy gravity: the ball stays low → always a hit if you just run, but a jump clears it
-  let ran = 0, cleared = 0;
-  for (let k = 0; k < 16; k++) {
-    const w3 = clean('normal', 1, 2); const b3 = w3.spawn('ball', 0, 12, { vx: 0.001 }); b3.y = 0; b3.vy = C.ballV;
-    w3.spawn('ball', 0, 12).state = 'gone';
+    const w3 = clean('normal', 1, 2); const b3 = w3.spawn('ball', 0, 6 + k * 0.17, { vx: 0.001 }); b3.y = 0; b3.vy = C.ballV * C.ballKick;
     run(w3, 1.6); if (w3.hearts === 2) ran++;
-    const w4 = clean('normal', 1, 2); const b4 = w4.spawn('ball', 0, 12, { vx: 0.001 }); b4.y = 0; b4.vy = C.ballV;
-    const lead = w4.speed * (0.25 + k * 0.02);
-    runUntil(w4, (e, ww) => b4.z < lead, 3); w4.jump(); run(w4, 1.5);
-    if (w4.hearts === 3) cleared++;
   }
-  assert.strictEqual(ran, 16, 'heavy: a low bounce always hits a runner');
-  assert.ok(cleared >= 3, 'heavy: some jump timings clear it (' + cleared + '/16)');
+  assert.strictEqual(jumpable, phases, 'every phase jumpable (' + jumpable + '/' + phases + ')');
+  assert.strictEqual(ran, phases, 'a runner who does not jump is always hit');
 });
 
 test('collisions: knocked-aside objects get velocity; towers wobble and are passed through', () => {
@@ -344,7 +349,7 @@ test('collisions: knocked-aside objects get velocity; towers wobble and are pass
 });
 
 // ---------- eggs & scoring ----------
-test('eggs: collected on the ground, all of an arc in every gravity, missed when jumping over; combo rules', () => {
+test('eggs: collected on the ground, all of an arc, missed when jumping over; combo rules', () => {
   const w = clean();
   for (let i = 0; i < 5; i++) w.spawn('egg', 0, 4 + i * 1.2);
   const ev = run(w, 2);
@@ -353,7 +358,7 @@ test('eggs: collected on the ground, all of an arc in every gravity, missed when
   const a0 = of(ev, 'egg')[0];
   for (const k of ['o', 'x', 'y', 'z', 'variant', 'points', 'combo']) assert.ok(a0[k] !== undefined, k);
   assert.strictEqual(a0.points, 10);
-  // arcs over blocks, built from the biome's jump path: one jump at arcS grabs them all
+  // arcs over logs, built from the jump path: one jump at arcS grabs them all
   for (let z = 1; z < 4; z++) {
     const w2 = clean('normal', 1, z), items = [], v = w2.speed, prof = TD.World.jumpProfile(w2.gk);
     w2._arc(items, 0, w2.dist + 14, v, prof, 1, 6);
@@ -395,8 +400,8 @@ test('invulnerability after a hit; stumble slows; hearts → game over → eases
   assert.strictEqual(w.move(1), false); assert.strictEqual(w.jump(), false);
 });
 
-// ---------- biomes ----------
-test('biomes: progression, bonus 100·(zone+1)·(loop+1), heart regained, goal ×1.1 per loop, gotoLevel', () => {
+// ---------- levels ----------
+test('levels: progression, bonus 100·(zone+1)·(loop+1), heart regained, goal ×1.1 per loop, gotoLevel', () => {
   const w = clean(); w.hearts = 2;
   const levels = [];
   for (let i = 0; i < 5; i++) {
@@ -409,7 +414,6 @@ test('biomes: progression, bonus 100·(zone+1)·(loop+1), heart regained, goal �
   }
   assert.deepStrictEqual(levels.map(l => l.zone), [1, 2, 3, 0, 1]);
   assert.deepStrictEqual(levels.map(l => l.bonus), [100, 200, 300, 400, 200]);
-  assert.deepStrictEqual(levels.map(l => l.gk), [0.7, 1.25, 0.5, 1.0, 0.7]);
   assert.strictEqual(w.loop, 1); near(w.goal, C.goal.normal * 1.1, 1e-9);
   assert.strictEqual(w.score, 1200); assert.strictEqual(w.stats.levels, 5);
   const w2 = mk(); w2.drainEvents(); w2.gotoLevel(2);
@@ -418,13 +422,17 @@ test('biomes: progression, bonus 100·(zone+1)·(loop+1), heart regained, goal �
   const w3 = mk('easy', 1, { level: 3 }); assert.strictEqual(w3.zone, 3);
 });
 
-test('running: Easy biome 1 ≈ 5.5 u/s, +6 % per biome, +8 % ramp, leg cycle follows distance', () => {
+test('running: Easy level 1 ≈ 5.5 u/s, +6 % per zone × speedK, +8 % ramp, visibility cap, leg cycle follows distance', () => {
   const w = clean('easy'); run(w, 3);
   near(w.speed, 5.5 * (1 + 0.08 * w.progress), 0.05);
   const r0 = w.hero.run, d0 = w.dist; run(w, 1);
   near((w.hero.run - r0) * C.stride, w.dist - d0, 1e-6);
-  const w2 = clean('normal', 1, 3); run(w2, 4); near(w2.speed, 7 * 1.18 * (1 + 0.08 * w2.progress), 0.06);
-  const w3 = clean('hard', 1, 40); run(w3, 4); assert.ok(w3.speed <= C.maxSpeed + 1e-9);
+  const w2 = clean('normal', 1, 3); run(w2, 4); near(w2.speed, 7 * 1.18 * C.zones[3].speedK * (1 + 0.08 * w2.progress), 0.06);
+  for (const diff of ['easy', 'normal', 'hard']) {
+    const w3 = clean(diff, 1, 41); run(w3, 4);
+    const cap = (18 - C.visPad) / (C.difficulty[diff].react + C.visReact);
+    assert.ok(w3.speed <= Math.min(C.maxSpeed, cap) + 1e-9, diff + ' capped ' + w3.speed);
+  }
 });
 
 // ---------- fairness ----------
@@ -454,11 +462,9 @@ function checkRows(OD2, diff, rows, towers, label) {
     assert.ok(r.tall.length <= 2);
     if (r.zone === 0) { zone0++; assert.ok(/^(tower1|tower2|eggLine|eggZig)$/.test(r.pattern), label + ' zone 0 has ' + r.pattern); }
     if (diff === 'easy' && r.zone < 2) assert.notStrictEqual(r.pattern, 'blocks3');
-    if (r.pattern === 'ball') assert.ok(r.zone >= 2, 'balls from biome 3');
-    if (r.easing) assert.notStrictEqual(r.pattern, 'eggArc');
-    // the jump at this row's gravity (and the previous biome's, near a biome start) is accounted for
-    const air = Math.max(OD2.World.jumpProfile(r.gk).air, r.easing ? OD2.World.jumpProfile(r.gkPrev).air : 0);
-    near(r.air, air, 1e-9, label + ' air');
+    if (r.pattern === 'ball') assert.ok(r.zone >= 2, 'puffballs from zone 2');
+    if (r.pattern === 'blocks1' || r.pattern === 'blocks3' || r.pattern === 'eggArc') assert.ok(r.zone >= 1, 'logs from zone 1');
+    near(r.air, OD2.World.jumpProfile(r.gk).air, 1e-9, label + ' air');
     near(r.minGap, r.vEst * (CC.difficulty[diff].react + 0.5 * r.airGap) + 2.5, 1e-9);
     assert.ok(r.airGap >= r.air);
     if (r.obstS === null) continue;
@@ -470,7 +476,7 @@ function checkRows(OD2, diff, rows, towers, label) {
       assert.ok(tLeft >= CC.difficulty[diff].react - 1e-6, label + ' reaction after landing ' + tLeft.toFixed(2));
     }
     if (r.low.length && lastLow && (r.lowAll || lastLow.lowAll)) {
-      // two must-jump rows: one jump clears the first, Otto lands, and can take off again for the second
+      // two must-jump rows: one jump clears the first, Tansy lands, and can take off again for the second
       const gap = r.obstS - lastLow.obstS, airMax = Math.max(r.air, lastLow.air, prev.air);
       assert.ok(gap >= r.vEst * airMax + 2.0 - 1e-6, label + ' low-low gap ' + gap.toFixed(2));
     }
@@ -491,61 +497,84 @@ function checkRows(OD2, diff, rows, towers, label) {
   }
   return zone0;
 }
+/** run 20 min with nobody playing; for every obstacle record how long it was visible (z < vis) before reaching Tansy */
+function visRun(diff, seed, minutes) {
+  const w = new TD.World({ seed, difficulty: diff }); w.hearts = w.maxHearts = 1e9;
+  const seen = new Map(), out = [];
+  const react = C.difficulty[diff].react;
+  let worst = { t: 1e9 }, loops = new Set();
+  for (let t = 0; t < minutes * 60; t += H) {
+    w.update(H); w.drainEvents(); w.hero.invuln = 1;
+    loops.add(w.loop);
+    for (const o of w.objects) {
+      if (o.kind === 'egg') continue;
+      if (!seen.has(o.id) && o.z < w.vis) seen.set(o.id, { t: w.time, z: o.z, zone: w.zone, loop: w.loop, p: w.progress, kind: o.kind, done: false });
+      const s = seen.get(o.id);
+      if (s && !s.done && o.z <= o.d + C.hitZPad) {
+        s.done = true; s.dur = w.time - s.t; out.push(s);
+        if (s.dur < worst.t) worst = { t: s.dur, s };
+      }
+    }
+  }
+  return { w, out, worst, react, loops };
+}
+test('fairness: every obstacle is visible ≥ react + 0.45 s before it reaches Tansy (20 min per difficulty, loops 0–3)', () => {
+  for (const diff of ['easy', 'normal', 'hard']) {
+    const { w, out, worst, react, loops } = visRun(diff, 11, 20);
+    assert.ok(out.length > 300, diff + ' obstacles ' + out.length);
+    assert.ok(loops.has(3), diff + ' reached loop 3 (levels ' + w.stats.levels + ')');
+    assert.ok(worst.t >= react + C.visReact, diff + ' obstacle visible only ' + worst.t.toFixed(3) + ' s ' + JSON.stringify(worst.s));
+    for (const z of [0, 1, 2, 3]) assert.ok(out.some(s => s.zone === z), 'zone ' + z + ' covered');
+    console.log('      ' + diff + ': ' + out.length + ' obstacles, shortest sight ' + worst.t.toFixed(2) + ' s (need ' + (react + C.visReact).toFixed(2) + ', zone ' + worst.s.zone + ' loop ' + worst.s.loop + ')');
+  }
+  // the static rule behind it: vis ≥ speed·(react + 0.45) + 2 for the top speed of every zone and loop 0..3
+  for (const diff of ['easy', 'normal', 'hard']) {
+    const w = mk(diff);
+    for (let loop = 0; loop < 4; loop++) for (let z = 0; z < 4; z++) for (const p of [0, 0.5, 1]) {
+      const v = w._speedFor(z, loop, 1), vis = Math.min(TD.World.lightCurve(z, p).vis, z ? C.zones[z - 1].vis[1] : C.zones[3].vis[1]);
+      assert.ok(vis >= v * (C.difficulty[diff].react + C.visReact) + C.visPad - 1e-9, diff + ' z' + z + ' loop' + loop + ' p' + p);
+    }
+  }
+});
+
 test('fairness: 20 min of track per difficulty — never 3 tall lanes, airtime-scaled gaps, a reachable free lane, zone rules', () => {
   for (const diff of ['easy', 'normal', 'hard']) {
     const { w, rows, towers } = fairRun(TD, diff, 11, 20);
-    assert.ok(w.stats.levels >= 8, diff + ' covered ' + w.stats.levels + ' biomes');
+    assert.ok(w.stats.levels >= 8, diff + ' covered ' + w.stats.levels + ' levels');
     const zone0 = checkRows(TD, diff, rows, towers, diff);
     assert.ok(zone0 > 10);
-    assert.ok(rows.some(r => r.easing), 'biome starts are treated as gravity transitions');
     assert.ok(rows.some(r => r.pattern === 'eggArc') && rows.some(r => r.pattern === 'ball'));
-  }
-});
-test('fairness: under EVERY gravity (all biomes forced to gk 0.5 / 0.7 / 1 / 1.25) every row stays avoidable', () => {
-  for (const gk of [0.5, 0.7, 1.0, 1.25]) {
-    const OD2 = load();
-    OD2.World.CONFIG.zones.forEach(z => { z.gk = gk; });
-    for (const diff of ['easy', 'hard']) {
-      const { rows, towers } = fairRun(OD2, diff, 5, 8);
-      checkRows(OD2, diff, rows, towers, diff + ' gk ' + gk);
-      // a skill-1 bot really gets through those rows (≤ 1 bump per 2 minutes)
-    }
-    const r = (function () {
-      const w = new OD2.World({ seed: 4, difficulty: 'normal' }); w.hearts = w.maxHearts = 1e6;
-      const bot = new OD2.Bot(w, { skill: 1, seed: 3 });
-      for (let t = 0; t < 240; t += 1 / 60) { bot.step(1 / 60); w.update(1 / 60); w.drainEvents(); }
-      return w;
-    })();
-    assert.ok(r.stats.bumps <= 2, 'gk ' + gk + ': skill-1 bot bumps ' + r.stats.bumps + ' in 4 min');
   }
 });
 
 // ---------- bot ----------
-test('bot: skill 1 on Normal clears all 4 biomes (every gravity) with ≤ 1 hit per biome (4 seeds)', () => {
-  let chapters = 0, hits = 0; const zones = new Set();
-  for (let s = 1; s <= 4; s++) {
-    const r = play('normal', s, 1, 400, { chapters: 4 });
-    assert.ok(r.ch.length >= 4, 'seed ' + s + ' biomes ' + r.ch.length + ' (hearts ' + r.w.hearts + ')');
-    r.ch.forEach(c => zones.add(c.zone));
-    chapters += r.ch.length; hits += r.ch.reduce((a, c) => a + c.hits, 0);
-    assert.ok(r.w.stats.maxAir > 1.0 && r.w.stats.maxApex > 1.2, 'used moon jumps');
+test('bot: skill 1 survives 10 minutes on every difficulty (2 seeds each)', () => {
+  for (const diff of ['easy', 'normal', 'hard']) for (const seed of [1, 2]) {
+    const r = play(diff, seed, 1, 600);
+    assert.strictEqual(r.w.phase, 'play', diff + ' seed ' + seed + ' game over at ' + r.t.toFixed(0) + ' s');
+    assert.ok(r.w.stats.levels >= 7, diff + ' levels ' + r.w.stats.levels);
+    console.log('      skill 1 ' + diff + ' seed ' + seed + ': ' + r.w.stats.levels + ' levels, ' + r.w.stats.bumps + ' bumps in 10 min');
   }
-  assert.ok(hits / chapters <= 1, 'hits/biome ' + hits / chapters);
-  console.log('      skill 1 normal: ' + chapters + ' biomes, ' + hits + ' hits');
 });
 
-test('bot: skill 1 on Hard from the moon biome; skill 0.5 ≈ casual (some hits, but gets through biome 1 on Easy)', () => {
-  let hits = 0;
-  for (let s = 1; s <= 3; s++) { const r = play('hard', s, 1, 200, { world: { level: 3 }, chapters: 2, immortal: true }); hits += r.w.stats.bumps; assert.ok(r.ch.length >= 2); }
-  assert.ok(hits <= 3, 'hard skill-1 hits ' + hits);
+test('bot: only sees objects inside vis; skill 0.5 ≈ casual (some hits, but gets through level 1 on Easy)', () => {
+  const w = clean('normal', 1, 3); w.setLane(0);
+  const bot = new TD.Bot(w, { skill: 1, seed: 1 });
+  w.spawn('tower', 0, w.vis + 3);
+  for (let i = 0; i < 6; i++) { bot.step(1 / 60); w.update(1 / 60); }
+  assert.strictEqual(w.hero.lane, 0, 'does not dodge what it cannot see');
+  assert.strictEqual(bot._dangers(1e9).length, 0);
+  run(w, 0.05); w.objects[0].s = w.dist + w.vis - 1;
+  for (let i = 0; i < 90; i++) { bot.step(1 / 60); w.update(1 / 60); }
+  assert.notStrictEqual(w.hero.lane, 0, 'dodges once visible');
   let h2 = 0, ch = 0;
   for (let s = 1; s <= 4; s++) { const r = play('easy', s, 0.5, 200, { chapters: 2 }); assert.ok(r.ch.length >= 1); ch += r.ch.length; h2 += r.w.stats.bumps; }
   const r = play('normal', 2, 0.5, 300, { immortal: true });
   assert.ok(r.w.stats.bumps >= 1, 'a casual player does get bumped sometimes');
-  assert.ok(h2 / ch < 2.5, 'easy hits/biome ' + h2 / ch);
+  assert.ok(h2 / ch < 2.5, 'easy hits/level ' + h2 / ch);
 });
 
-test('first biome is easy for a 6-year-old: Easy 5.5 u/s, 5 hearts, only towers + eggs, ≥ 1.5 s between obstacle rows', () => {
+test('first level is easy for a 6-year-old: Easy 5.5 u/s, 5 hearts, only towers + eggs, ≥ 1.5 s between obstacle rows', () => {
   const w = mk('easy', 3, { recordRows: true });
   assert.strictEqual(w.maxHearts, 5); assert.strictEqual(C.difficulty.easy.speed, 5.5);
   while (w.level === 0) { w.update(1 / 30); w.drainEvents(); w.hero.invuln = 1; }
@@ -567,33 +596,35 @@ test('bounded: objects stay small; 10 minutes simulated in ≈ 2 s', () => {
 });
 
 // ---------- weather ----------
-const SPRITES = new Set(['dust', 'sparkle', 'butterfly', 'feather', 'confetti', 'leaf', 'star', 'firefly', 'puff', 'ring']);
-const BIOME_KINDS = [['butterfly', 'dust'], ['feather'], ['confetti', 'leaf'], ['star', 'firefly']];
-test('weather: every biome, landscape & portrait, bursts — < 160 particles, DESIGN sprites, stars above the horizon, pale front layer', () => {
+const SPRITES = new Set(['dust', 'sparkle', 'dragonfly', 'pollen', 'mist', 'leaf', 'star', 'firefly', 'puff', 'ring']);
+const ZONE_KINDS = [['mist', 'pollen'], ['dragonfly', 'pollen'], ['leaf', 'firefly'], ['star', 'firefly']];
+test('weather: every time of day, landscape & portrait, bursts — < 160 particles, DESIGN sprites, stars above the horizon, clear lane band', () => {
   for (const [W, Hh] of [[1280, 540], [960, 540], [560, 1600], [720, 1000]]) {
     const wx = new TD.Weather({ width: W, height: Hh, seed: 3 });
     const hz = Math.round(Hh * (Hh > W ? 0.36 : 0.40)); wx.setHorizon(hz);
     let maxN = 0;
     for (let z = 0; z < 4; z++) {
-      wx.setLevel(z, { instant: z === 0 }); wx.setGravity(C.zones[z].gk);
+      wx.setLevel(z, { instant: z === 0 });
       for (let i = 0; i < 60 * 12; i++) {
+        wx.setTime(z + Math.min(0.999, i / (60 * 10)));
         if (i % 7 === 0) wx.burst('dust', W / 2, Hh * 0.8, 6, { up: 1, gravity: 60 });
         if (i % 30 === 0) wx.burst('sparkle', W / 2, Hh * 0.6, 30, { speed: 260 });
         if (i % 45 === 0) wx.burst('ring', W / 2, Hh * 0.6, 1, { speed: 0 });
         wx.update(1 / 60, 8);
         maxN = Math.max(maxN, wx.particles.length);
         for (const p of wx.particles) {
-          assert.ok(isFinite(p.x) && isFinite(p.y) && isFinite(p.alpha) && p.size > 0, p.kind);
+          assert.ok(isFinite(p.x) && isFinite(p.y) && isFinite(p.alpha) && p.size > 0 && isFinite(p.rot), p.kind);
           assert.ok(SPRITES.has(p.sprite), 'sprite ' + p.sprite);
+          for (const k of ['sprite', 'x', 'y', 'size', 'rot', 'flipX', 'alpha', 'layer']) assert.ok(p[k] !== undefined, p.kind + '.' + k);
+          assert.strictEqual(!!p.glow, p.kind === 'firefly', 'glow only on fireflies (' + p.kind + ')');
           if (p.kind === 'star') assert.ok(p.y < hz, 'star below horizon');
-          if (p.layer === 'front' && p.kind !== 'burst') {
-            assert.ok(p.alpha <= 0.55 + 1e-9);
-            if (p.y > hz + 0.5 * (Hh - hz) && Math.abs(p.x - W / 2) < 0.25 * W) assert.ok(p.alpha < 0.05, 'front particle in the lane band');
-          }
+          if (p.kind === 'burst') continue;
+          if (p.layer === 'front') assert.ok(p.alpha <= 0.55 + 1e-9);
+          if (p.y > hz + 0.5 * (Hh - hz) && Math.abs(p.x - W / 2) < 0.25 * W) assert.ok(p.alpha < 0.05, p.kind + ' in the lane band near Tansy');
         }
       }
       const kinds = new Set(wx.particles.filter(p => p.kind !== 'burst' && !p.dying).map(p => p.kind));
-      for (const k of BIOME_KINDS[z]) assert.ok(kinds.has(k), 'zone ' + z + ' has ' + k + ' (' + [...kinds] + ')');
+      for (const k of ZONE_KINDS[z]) assert.ok(kinds.has(k), 'zone ' + z + ' has ' + k + ' (' + [...kinds] + ')');
       assert.ok(wx.particles.length >= 15, 'zone ' + z + ' has ambient particles');
     }
     assert.ok(maxN < 160, 'max ' + maxN);
@@ -601,25 +632,35 @@ test('weather: every biome, landscape & portrait, bursts — < 160 particles, DE
   }
 });
 
-test('weather: setGravity — feathers / confetti / stars fall slower on the moon, faster when heavy (eased)', () => {
-  function fallRate(zone, gk, kind) {
-    const wx = new TD.Weather({ width: 960, height: 540, seed: 5 }); wx.setHorizon(216);
-    wx.setLevel(zone, { instant: true }); wx.setGravity(gk, { instant: true });
-    const ps = wx.particles.filter(p => p.kind === kind);
-    const y0 = new Map(ps.map(p => [p, p.y]));
-    for (let i = 0; i < 30; i++) wx.update(1 / 60, 0);
-    let s = 0, n = 0; for (const p of ps) if (wx.particles.includes(p) && p.y > y0.get(p)) { s += p.y - y0.get(p); n++; }
-    return s / Math.max(1, n);
-  }
-  for (const [zone, kind] of [[1, 'feather'], [2, 'confetti'], [3, 'star']]) {
-    const lo = fallRate(zone, 0.5, kind), mid = fallRate(zone, 1, kind), hi = fallRate(zone, 1.25, kind);
-    assert.ok(lo < mid * 0.75 && hi > mid * 1.1, kind + ' fall ' + lo.toFixed(2) + ' / ' + mid.toFixed(2) + ' / ' + hi.toFixed(2));
-  }
-  const wx = new TD.Weather({}); wx.setGravity(0.5); const f0 = wx.fk;
-  wx.update(1 / 60, 0); assert.ok(wx.fk < f0 && wx.fk > 0.95, 'eases, no snap');
-  for (let i = 0; i < 180; i++) wx.update(1 / 60, 0);
-  near(wx.fk, Math.pow(0.5, 0.75), 0.01);
-  assert.strictEqual(typeof wx.setLevel, 'function'); assert.ok(wx.ambient && 'tint' in wx.ambient && 'shimmer' in wx.ambient);
+test('weather: setTime drives the sunset fireflies and switches zones; motion models (dragonfly darts, leaf pendulum, firefly blink)', () => {
+  const wx = new TD.Weather({ width: 960, height: 540, seed: 5 }); wx.setHorizon(216);
+  assert.strictEqual(wx.setGravity, undefined, 'no gravity any more');
+  for (const f of ['setLevel', 'setZone', 'setSeason', 'setTime', 'setHorizon', 'resize', 'update', 'burst']) assert.strictEqual(typeof wx[f], 'function', f);
+  assert.ok(wx.ambient && 'tint' in wx.ambient && 'shimmer' in wx.ambient);
+  const live = k => wx.particles.filter(p => p.kind === k && !p.dying).length;
+  wx.setTime(2.1); for (let i = 0; i < 60; i++) wx.update(1 / 60, 7);
+  assert.strictEqual(wx.zone, 2, 'setTime switched to sunset'); assert.strictEqual(live('firefly'), 0, 'no fireflies early in the sunset');
+  wx.setTime(2.95); for (let i = 0; i < 60; i++) wx.update(1 / 60, 7);
+  assert.ok(live('firefly') >= 5, 'fireflies near the end of the sunset: ' + live('firefly'));
+  wx.setTime(3.2); for (let i = 0; i < 120; i++) wx.update(1 / 60, 7);
+  assert.strictEqual(wx.zone, 3); assert.ok(live('firefly') >= 20 && live('star') >= 30, 'night: ' + live('firefly') + ' fireflies');
+  // firefly blink: alpha swings between dim and bright
+  const ff = wx.particles.find(p => p.kind === 'firefly' && p.layer === 'back' && p.y < 216);
+  let lo = 9, hi = 0; for (let i = 0; i < 300; i++) { wx.update(1 / 60, 0); lo = Math.min(lo, ff.alpha); hi = Math.max(hi, ff.alpha); }
+  assert.ok(hi > 3 * lo && hi > 0.5, 'blinks ' + lo.toFixed(2) + '..' + hi.toFixed(2));
+  // leaves: pendulum (x swings both ways, falls)
+  wx.setLevel(2, { instant: true }); wx.setTime(2.2);
+  const lf = wx.particles.find(p => p.kind === 'leaf'); const y0 = lf.y; let xmin = 1e9, xmax = -1e9;
+  for (let i = 0; i < 240; i++) { wx.update(1 / 60, 0); xmin = Math.min(xmin, lf.x); xmax = Math.max(xmax, lf.x); }
+  assert.ok(lf.y > y0 && xmax - xmin > 10, 'leaf swings ' + (xmax - xmin).toFixed(1));
+  // dragonflies: hover then dart (speed has long slow stretches and fast bursts)
+  wx.setLevel(1, { instant: true }); wx.setTime(1.3);
+  const df = wx.particles.find(p => p.kind === 'dragonfly'); let slow = 0, fast = 0, px = df.x, py = df.y;
+  for (let i = 0; i < 600; i++) { wx.update(1 / 60, 0); const v = Math.hypot(df.x - px, df.y - py) * 60; px = df.x; py = df.y; if (v < 20) slow++; if (v > 120) fast++; }
+  assert.ok(slow > 100 && fast > 5, 'hover ' + slow + ' / dart ' + fast);
+  // dawn mist stays low over the far floor
+  wx.setLevel(0, { instant: true });
+  for (const p of wx.particles.filter(q => q.kind === 'mist')) assert.ok(p.y > 216 - 20 && p.y < 216 + 0.3 * (540 - 216) && p.layer === 'back');
 });
 
 // ---------- run ----------

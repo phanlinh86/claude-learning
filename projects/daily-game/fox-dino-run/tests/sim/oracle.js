@@ -1,4 +1,4 @@
-// Otto's Playroom Dash — fairness oracle: was a hit avoidable at all?
+// Tansy's Dino Egg Dash — fairness oracle: was a hit avoidable at all?
 // Replays a run (bot or player model) up to `lead` seconds before a hit, clones the world, then does a
 // breadth-first beam search over inputs (every 0.1 s: nothing / left / right / jump / left+jump / right+jump)
 // for any input sequence that gets past the hit time + 1.5 s without a bump. If none exists the hit is unavoidable.

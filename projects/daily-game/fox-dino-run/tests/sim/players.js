@@ -1,4 +1,4 @@
-// Otto's Playroom Dash — human-like player models for the high-speed playtest (tests/sim/playtest.js).
+// Tansy's Dino Egg Dash — human-like player models for the high-speed playtest (tests/sim/playtest.js).
 // Every model drives the world ONLY through world.move(dir) / world.jump(); it may *read* world state
 // (that's its "eyes"), but each model limits what it perceives (look-ahead, nearest-only, lapses) and
 // acts after a reaction delay, like a person would.
@@ -44,7 +44,7 @@ class Perceiver {
       const z = o.z;
       if (z < 0.2) continue;
       const tR = z / v;
-      if (tR > p.look) continue;
+      if (tR > p.look || z >= w.vis) continue;          // nobody sees through the mist / dusk / night
       if (this.seen[o.id] === undefined) {
         const lapse = this.r.chance(p.lapse);
         this.seen[o.id] = lapse; if (lapse) this.stats.lapses++;
@@ -138,13 +138,12 @@ class Perceiver {
       if (d.tall || this.jumpPlanned[d.o.id]) continue;
       if (Math.abs(d.x - this.intentLane) >= 0.5 + d.o.w) continue;
       this.jumpPlanned[d.o.id] = true;
-      // visual timing: take off about half an airtime before it (a player learns each biome's jump: airtime =
-      // 2·jumpV/g at the current gravity), ± the player's timing error, but never before the reaction delay has
-      // passed. Re-checked every frame against the real distance, so a speed change is followed.
+      // visual timing: take off about half an airtime before it (airtime = 2·jumpV/g), ± the player's timing
+      // error, but never before the reaction delay has passed. Re-checked every frame against the real distance.
       const air = 2 * w.jumpV / w.g;
       let lead = (0.5 * air + 0.3 / v) - p.jumpBias - this.r.gauss() * p.jumpSd;
-      // a young kid "knows" moon jumps are floaty and sometimes goes far too early (lands on / before the blocks)
-      if (p.lowGEarly && w.gk < 0.8 && this.r.chance(p.lowGEarly[0])) { lead += this.r.range(p.lowGEarly[1], p.lowGEarly[2]); this.stats.early = (this.stats.early || 0) + 1; }
+      // a young kid sometimes jumps far too early (lands on / before the log), more often in the dark
+      if (p.earlyJump && this.r.chance(p.earlyJump[0] * (2 - w.light))) { lead += this.r.range(p.earlyJump[1], p.earlyJump[2]); this.stats.early = (this.stats.early || 0) + 1; }
       this.jumps.push({ o: d.o, notBefore: this.t + this._react(), lead });
     }
   }
@@ -154,10 +153,10 @@ const MODELS = {
   // a 5–6-year-old: slow, nearest thing only, sloppy jumps, likes the middle, sometimes swipes the wrong way
   kid: { reaction: [0.6, 0.9], look: 2.2, nearestOnly: true, predictBall: false, lapse: 0.08,
     wrongSwipe: 0.12, jumpBias: 0.08, jumpSd: 0.14, randomJump: 0.12, middlePull: 0.5, middleBias: true, eggChase: 0.35, perceiveEvery: 0.15 },
-  // a 5-year-old (harsher than `kid`): slower, later jumps, 10 % of swipes not recognised (too short / a tap), and in
-  // floaty / moon gravity 30 % of jumps go 0.25–0.55 s too early
+  // a 5-year-old (harsher than `kid`): slower, later jumps, 10 % of swipes not recognised (too short / a tap), and
+  // 10 % of jumps (×(2 − light): more at night) go 0.25–0.55 s too early
   kid5: { reaction: [0.65, 0.95], look: 2.0, nearestOnly: true, predictBall: false, lapse: 0.08,
-    wrongSwipe: 0.10, missSwipe: 0.10, jumpBias: 0.12, jumpSd: 0.16, lowGEarly: [0.3, 0.25, 0.55], randomJump: 0.15, middlePull: 0.5, middleBias: true, eggChase: 0.35, perceiveEvery: 0.15 },
+    wrongSwipe: 0.10, missSwipe: 0.10, jumpBias: 0.12, jumpSd: 0.16, earlyJump: [0.1, 0.25, 0.55], randomJump: 0.15, middlePull: 0.5, middleBias: true, eggChase: 0.35, perceiveEvery: 0.15 },
   // a casual adult: quick-ish, sees 2 s ahead and all lanes, decent timing
   adult: { reaction: [0.3, 0.4], look: 2.0, nearestOnly: false, predictBall: true, lapse: 0.03,
     wrongSwipe: 0.01, jumpBias: 0.02, jumpSd: 0.06, randomJump: 0, middlePull: 0.15, middleBias: false, eggChase: 0.7, perceiveEvery: 0.1 }

@@ -2,27 +2,27 @@
  * Sprites are rasterized once at (logical size × render scale) so drawing stays fast and crisp. */
 (function (TD) {
   'use strict';
-  const SEASONS = ['meadow', 'pillows', 'crayon', 'stars'];   // the four playroom biomes (name SEASONS kept for the shared helpers)
+  const SEASONS = ['dawn', 'noon', 'sunset', 'night'];   // the four times of day (name SEASONS kept for the shared helpers)
   const LAYERS = ['sky', 'far', 'prop_0', 'prop_1', 'prop_2', 'prop_3'];
   const D = 'assets/default/';
   const files = { icon: D + 'icon.svg', heart: D + 'heart.svg', heart_empty: D + 'heart_empty.svg',
-    tower_0: D + 'tower_0.svg', tower_1: D + 'tower_1.svg', blocks: D + 'blocks.svg', ball: D + 'ball.svg' };
+    tower_0: D + 'tower_0.svg', tower_1: D + 'tower_1.svg', log: D + 'log.svg', puffball: D + 'puffball.svg' };
   ['0', '1', '2', '3', 'jump', 'ouch', 'happy'].forEach(f => { files['tansy_' + f] = D + 'tansy_' + f + '.svg'; });
   [0, 1, 2].forEach(i => { files['egg_' + i] = D + 'egg_' + i + '.svg'; });
-  [0, 1, 2, 3].forEach(i => { files['grav_' + i] = D + 'grav_' + i + '.svg'; });
-  ['dust', 'sparkle', 'butterfly', 'feather', 'confetti', 'leaf', 'star', 'firefly', 'puff', 'ring']
+  [0, 1, 2, 3].forEach(i => { files['tod_' + i] = D + 'tod_' + i + '.svg'; });
+  ['dust', 'sparkle', 'dragonfly', 'pollen', 'mist', 'leaf', 'star', 'firefly', 'puff', 'ring']
     .forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
   SEASONS.forEach(s => LAYERS.forEach(l => { files[s + '_' + l] = D + 'levels/' + s + '/' + l + '.svg'; }));
   const LAYER_SIZE = { sky: [960, 540], far: [960, 300] };
-  const COLORS = ['caramel', 'golden', 'raspberry'];
+  const COLORS = ['cream', 'mint', 'pink'];
 
   const SLOTS = [
-    { id: 'hero', name: 'Otto', kind: 'char', box: [96, 96] },
+    { id: 'hero', name: 'Tansy', kind: 'char', box: [96, 96] },
     { id: 'egg', name: 'Egg', kind: 'char', box: [64, 64] },
-    { id: 'bg_meadow', name: 'Felt Meadow', kind: 'bg', season: 0 },
-    { id: 'bg_pillows', name: 'Pillow Mountains', kind: 'bg', season: 1 },
-    { id: 'bg_crayon', name: 'Crayon Jungle', kind: 'bg', season: 2 },
-    { id: 'bg_stars', name: 'Glow-Star Galaxy', kind: 'bg', season: 3 }
+    { id: 'bg_dawn', name: 'Misty Dawn', kind: 'bg', season: 0 },
+    { id: 'bg_noon', name: 'Sunny Noon', kind: 'bg', season: 1 },
+    { id: 'bg_sunset', name: 'Golden Sunset', kind: 'bg', season: 2 },
+    { id: 'bg_night', name: 'Starry Night', kind: 'bg', season: 3 }
   ];
 
   function loadImage(src) {
@@ -114,7 +114,7 @@
     /* Only what the first screen needs blocks start-up; the deeper zones' art streams in behind the title. */
     async loadAll(onProgress) {
       const keys = Object.keys(files);
-      const later = k => /^(pillows|crayon|stars)_/.test(k);
+      const later = k => /^(noon|sunset|night)_/.test(k);
       let done = 0;
       const one = async k => { this.img[k] = await loadImage(files[k]); done++; if (onProgress) onProgress(done / keys.length); };
       this.restLoaded = Promise.all(keys.filter(later).map(one)).then(() => { this.restDone = true; if (TD.Game && TD.Game.renderer) TD.Game.renderer.prewarm(1); });

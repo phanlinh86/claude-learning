@@ -1,4 +1,4 @@
-// Otto's Playroom Dash — pacing sim: biome durations and hits per chapter for bot skills (node tests/sim/sim.js [maxChapters] [seeds])
+// Tansy's Dino Egg Dash — pacing sim: level durations and hits per chapter for bot skills (node tests/sim/sim.js [maxChapters] [seeds])
 'use strict';
 const { load } = require('../unit/load');
 const TD = load();

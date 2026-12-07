@@ -1,26 +1,28 @@
-/* TD.Renderer — the playroom in pseudo-3D (DESIGN §2–§4): a flat 3-lane toy road projected with a simple
- * camera, roadside props, block towers / foam blocks / bouncy balls / eggs, Otto from behind,
- * particles, juice, the gravity badge and the canvas HUD. Per biome the sky gradient + floor plain, the sky décor tile and the horizon
- * band are pre-rendered once into device-pixel canvases and blitted pixel-exact; biome changes crossfade.
+/* TD.Renderer — Dino Valley in pseudo-3D (DESIGN §2–§4): a flat 3-lane trail projected with a simple
+ * camera, roadside props, rock stacks / fern trees / logs / puffballs / eggs, Tansy from behind,
+ * particles, juice, the time-of-day badge and the canvas HUD. Per time of day the sky gradient + floor plain, the sky décor tile and
+ * the horizon band are pre-rendered once into device-pixel canvases and blitted pixel-exact; level changes crossfade.
+ * THE TWIST (day → night): world.vis hides the far trail in mist/dusk (objects fade in at vis, a haze band covers the
+ * far floor), world.light drives a darkness overlay with holes for Tansy's lantern, the glowing eggs and the fireflies.
  * Everything that moves is lerped with world.alpha. Sprites are rasterized on a size ladder (×1.25 steps) so the
  * cache stays small while things grow with perspective. */
 (function (TD) {
   'use strict';
   // colours from assets/default/levels/palette.json (built in so file:// works without fetch)
   const PAL = {
-    meadow: { skyTop: '#bfe0ea', skyBottom: '#fbf1da', floorFar: '#cfe2a9', floorNear: '#a8c97c', path: '#eee2c4', pathEdge: '#b89b6c', divider: '#fffaec', vig: 'rgba(60,70,30,0.15)' },
-    pillows: { skyTop: '#cbc3ec', skyBottom: '#fde8ea', floorFar: '#e8d5ee', floorNear: '#cdb3db', path: '#f6ebe2', pathEdge: '#b9909f', divider: '#e6c3d0', vig: 'rgba(80,50,90,0.16)' },
-    crayon: { skyTop: '#b2dbd2', skyBottom: '#fff0d2', floorFar: '#ead8b8', floorNear: '#cfb790', path: '#f6f0e1', pathEdge: '#86aac0', divider: '#b9d2e2', vig: 'rgba(80,60,30,0.16)' },
-    stars: { skyTop: '#141b45', skyBottom: '#3c4b89', floorFar: '#3e4b82', floorNear: '#2a3464', path: '#9ba7d6', pathEdge: '#5b67a2', divider: '#e2e7fa', vig: 'rgba(6,8,30,0.32)' }
+    dawn: {skyTop: '#c3b4dd', skyBottom: '#ffdccb', floorFar: '#e0d3cb', floorNear: '#a6c29c', path: '#e8cfb6', pathEdge: '#a98a78', divider: '#fbeee4', vig: 'rgba(90,60,90,0.15)', haze: '#f4e3e8', dark: '#3b2f5c'},
+    noon: {skyTop: '#82c3ea', skyBottom: '#e2f3f2', floorFar: '#c3dba0', floorNear: '#8fbd6c', path: '#e9d3a9', pathEdge: '#a5865b', divider: '#fbf3dc', vig: 'rgba(40,70,30,0.14)', haze: '#e6f2f2', dark: '#2a3552'},
+    sunset: {skyTop: '#8a72bd', skyBottom: '#fbbfba', floorFar: '#cfa9b6', floorNear: '#9c84a2', path: '#e6cbbb', pathEdge: '#94707f', divider: '#f8e6de', vig: 'rgba(70,40,90,0.18)', haze: '#b9a2cf', dark: '#2a2452'},
+    night: {skyTop: '#121a45', skyBottom: '#3c4c8e', floorFar: '#3b4d7e', floorNear: '#2a385f', path: '#a3a6d2', pathEdge: '#5d659e', divider: '#e2e5fa', vig: 'rgba(6,8,30,0.30)', haze: '#1d2556', dark: '#0f1640'}
   };
   const ZONE_INFO = [
-    { key: 'meadow', name: 'The Felt Meadow', grav: 'Normal hops', hint: 'Swipe to change lanes!', props: [1.6, 1.3, 1.6, 1.5] },
-    { key: 'pillows', name: 'Pillow Mountains', grav: 'Floaty jumps!', hint: 'Floaty jumps! Hop over the foam blocks!', props: [1.6, 1.4, 1.3, 1.5] },
-    { key: 'crayon', name: 'The Crayon Jungle', grav: 'Quick heavy hops!', hint: 'Heavy hops! Bouncy balls roll across!', props: [1.8, 1.8, 1.1, 1.2] },
-    { key: 'stars', name: 'The Glow-Star Galaxy', grav: 'Moon jumps!', hint: 'Moon jumps! Float over everything!', props: [1.5, 1.4, 1.5, 1.4] }
+    { key: 'dawn', name: 'Misty Dawn', label: 'Misty', hint: 'The mist hides the far trail. Watch closely!', props: [1.5, 1.4, 1.3, 1.3] },
+    { key: 'noon', name: 'Sunny Noon', label: 'Clear', hint: 'Sunny and clear! Jump over the logs!', props: [1.5, 1.4, 1.3, 1.3] },
+    { key: 'sunset', name: 'Golden Sunset', label: 'Dimming', hint: 'It\'s getting dark… puffballs bounce across!', props: [1.5, 1.4, 1.3, 1.3] },
+    { key: 'night', name: 'Starry Night', label: 'Lantern', hint: 'Follow your lantern and the glowing eggs!', props: [1.5, 1.4, 1.3, 1.3] }
   ];
   ZONE_INFO.forEach(z => { const p = PAL[z.key]; z.top = p.skyTop; z.bottom = p.skyBottom; z.pal = p; });
-  const EGG_COL = ['#ffb35c', '#ffd84d', '#ff6f95'];
+  const EGG_COL = ['#fff4dc', '#7fd8e6', '#ff8fb3'];
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
   const TAU = Math.PI * 2;
   const CAM = { h: 1.9, d: 3.2 }, ZMAX = 36, ZMIN = -1.15;
@@ -32,10 +34,10 @@
   const hash = n => { const h = Math.sin(n * 127.1 + 311.7) * 43758.5453; return h - Math.floor(h); };
   // sprite boxes [viewBox w, h, anchor x, anchor y (feet/base line)]
   const BOX = {
-    otto: [128, 128, 64, 120], tower: [128, 160, 64, 154], blocks: [160, 80, 80, 74], ball: [96, 96, 48, 48],
+    hero: [128, 128, 64, 120], tower: [128, 160, 64, 154], blocks: [160, 80, 80, 74], ball: [96, 96, 48, 48],
     egg: [64, 64, 32, 34], prop: [160, 220, 80, 214]
   };
-  const WIDTH = { otto: 0.95, tower: 0.86, blocks: 0.95, ball: 0.62, egg: 0.42 };
+  const WIDTH = { hero: 0.95, tower: 0.86, blocks: 0.95, ball: 0.62, egg: 0.42 };
 
   class Renderer {
     constructor(canvas) {
@@ -192,9 +194,8 @@
         const sg = g.createLinearGradient(0, hy, 0, VH); sg.addColorStop(0, P.floorFar); sg.addColorStop(1, P.floorNear);
         g.fillStyle = sg; g.fillRect(0, hy, VW, VH - hy);
         if (bg.custom) { const fg = g.createLinearGradient(0, hy - 24, 0, hy + 4); fg.addColorStop(0, clear(P.floorFar)); fg.addColorStop(1, P.floorFar); g.fillStyle = fg; g.fillRect(0, hy - 24, VW, 28); }
-        // the floor's texture (static): felt tufts, quilt stitches, paper fibres, carpet glints
+        // the valley floor's texture (static): grass tufts
         g.globalAlpha = b === 3 ? 0.18 : 0.13; g.strokeStyle = b === 3 ? '#8d97c4' : '#ffffff'; g.lineWidth = 2;
-        if (b === 1) g.setLineDash([6, 6]);
         for (let i = 0; i < 9; i++) {
           const y = hy + (VH - hy) * Math.pow((i + 1) / 10, 1.6), w = 40 + i * 30;
           for (let j = 0; j < 3; j++) { const x = hash(i * 7 + j + b * 31) * VW; g.beginPath(); g.ellipse(x, y, w, 3 + i * 0.6, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
@@ -282,7 +283,7 @@
           const hsh = hash(i * 2 + (side > 0 ? 1 : 0)); if (hsh < 0.35) continue;
           const z = i * SEG + hash(i * 3.3 + side) * 1.2 - dist; if (z > ZMAX || z < ZMIN) continue;
           const idx = Math.floor(hash(i * 5.7 + side * 9) * 4) % 4;
-          const pz = (w.endS != null && i * SEG > w.endS) ? (zi + 1) % 4 : zi;   // past the arch: the next biome's look
+          const pz = (w.endS != null && i * SEG > w.endS) ? (zi + 1) % 4 : zi;   // past the nest gate: the next level's look
           const pw = ZONE_INFO[pz].props[idx];
           items.push({ t: 'prop', z, x: side * (1.7 + 0.45 * pw + hash(i * 1.9 + side) * 1.2), idx, zone: pz });
         }
@@ -290,7 +291,7 @@
       for (const o of w.objects) {
         if (o.state === 'gone') continue;
         const z = lerp(o.prevZ, o.z, a); if (z > ZMAX + 2 || z < ZMIN) continue;
-        // a tower Otto bumped into is passed through: draw it behind him (and faded) so the child sees the 'ouch'
+        // a tower Tansy bumped into is passed through: draw it behind him (and faded) so the child sees the 'ouch'
         const thru = o.kind === 'tower' && o.state === 'hit' && z < 0.8;
         items.push({ t: 'obj', o, z, sz: thru ? Math.max(z, 0.02) : z, thru, x: lerp(o.prevX, o.x, a), y: lerp(o.prevY, o.y, a), rot: lerp(o.prevRot || 0, o.rot || 0, a) });
       }
@@ -300,7 +301,8 @@
       items.sort((p, q) => ((q.sz != null ? q.sz : q.z) - (p.sz != null ? p.sz : p.z)) || (p.t === 'hero' ? 1 : q.t === 'hero' ? -1 : 0));
       return items;
     }
-    fade(z) { return clamp((ZMAX - z) / 5, 0, 1); }
+    /* far things fade into the mist / dusk: fully seen at z < vis − 6, gone at z ≥ vis (the world's fairness rule uses vis) */
+    fade(z) { const w = this.world, V = w && w.vis ? Math.min(ZMAX, w.vis) : ZMAX; return clamp((V - z) / (V >= ZMAX ? 5 : 6), 0, 1); }
     shadow(g, x, z, wU, cx, alpha) {
       const p = this.proj(x, 0, z, cx);
       g.globalAlpha = alpha * this.fade(z);
@@ -347,18 +349,18 @@
         const air = clamp(it.y / 1.6, 0, 1);
         this.shadow(g, it.x, it.z, Wu * 0.85 * (1 - 0.4 * air), cx, 0.26 * (1 - 0.5 * air));
         const sq = o.squash || 0, sxk = 1 + 0.2 * sq * (it.y < 0.08 ? 1 : 0.3), syk = 1 - 0.25 * sq * (it.y < 0.08 ? 1 : 0.3);
-        this.drawSpr(g, 'ball', p.sx, p.sy - W / 2 * syk, W, W, 0.5, 0.5, it.rot, sxk, syk, f);
+        this.drawSpr(g, 'puffball', p.sx, p.sy - W / 2 * syk, W, W, 0.5, 0.5, it.rot, sxk, syk, f);
         void p0;
         return;
       }
       if (it.y < 1.5) this.shadow(g, it.x, it.z, Wu * (kind === 'tower' ? 0.95 : 0.85), cx, 0.22 * clamp(1 - it.y / 1.5, 0, 1));
       const sq = o.squash || 0, sxk = 1 + 0.18 * sq, syk = 1 - 0.22 * sq;
-      const key = kind === 'tower' ? 'tower_' + ((o.variant || 0) % 2) : kind;
+      const key = kind === 'tower' ? 'tower_' + ((o.variant || 0) % 2) : kind === 'blocks' ? 'log' : kind;
       this.drawSpr(g, key, p.sx, p.sy, W, H, B[2] / B[0], B[3] / B[1], it.rot, sxk, syk, it.thru ? f * 0.3 : f);
     }
     drawHero(g, it, cx) {
       const w = this.world, h = w.hero, p = this.proj(it.x, it.y, 0, cx), u = p.u;
-      const W = WIDTH.otto * u;
+      const W = WIDTH.hero * u;
       const air = clamp(it.y / 1.3, 0, 1);
       this.shadow(g, it.x, 0, 0.75 * (1 - 0.35 * air), cx, 0.3 * (1 - 0.5 * air));
       let alpha = 1;
@@ -368,7 +370,7 @@
       if (TD.Assets.hasCustom('hero')) {
         const R = W * 0.42, bob = h.onGround ? Math.abs(Math.sin(run * Math.PI * 2)) * 0.08 * u : 0;
         g.save(); g.globalAlpha = alpha; g.translate(p.sx, p.sy - bob); g.rotate(tilt); g.scale(sx, sy);
-        g.fillStyle = '#7a4a2e'; g.strokeStyle = '#3b2414'; g.lineWidth = Math.max(1, u * 0.02);
+        g.fillStyle = '#4a2a20'; g.strokeStyle = '#2a1610'; g.lineWidth = Math.max(1, u * 0.02);
         for (let i = 0; i < 2; i++) { const ph = Math.sin(run * TAU + i * Math.PI) * 0.06 * u; g.beginPath(); g.ellipse((i ? 1 : -1) * R * 0.45, -R * 0.12 + (h.onGround ? ph : -0.04 * u), R * 0.2, R * 0.16, 0, 0, TAU); g.fill(); g.stroke(); }
         g.restore();
         this.drawSpr(g, 'custom:hero', p.sx, p.sy - bob - R * 1.1 * sy, R * 2, R * 2, 0.5, 0.5, tilt, sx, sy, alpha);
@@ -382,25 +384,33 @@
       this.drawSpr(g, key, p.sx, p.sy, W, W, 0.5, 120 / 128, tilt, sx, sy, alpha);
     }
     drawArch(g, z, cx) {
-      // the toy-block archway at the end of a biome: two stacked block pillars, a rainbow lintel and a glow star
+      // the nest gate at the end of a level: two stacked stone posts, an arch of fern leaves and the next time-of-day badge
       const f = this.fade(z), u = this.proj(-1.8, 0, z, cx).u;
-      if (u < 2) return;
-      const COLS = ['#e8453c', '#f6b928', '#3b6fd8', '#4cc35a', '#b58cf0'], bs = 0.42;
+      if (u < 2 || f <= 0) return;
+      const STONES = ['#8f9bb0', '#7f8fa6', '#a2adc0'], bs = 0.42;
       g.save(); g.globalAlpha = f; g.lineJoin = 'round';
-      const cube = (x, y, c) => {
-        const a = this.proj(x - bs / 2, y, z, cx), b = this.proj(x + bs / 2, y + bs, z, cx);
-        g.fillStyle = c; g.strokeStyle = 'rgba(40,30,30,.7)'; g.lineWidth = Math.max(1, 0.03 * u);
-        this._rr(g, a.sx, b.sy, b.sx - a.sx, a.sy - b.sy, Math.max(1, 0.05 * u)); g.fill(); g.stroke();
-        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(a.sx + 0.05 * u, b.sy + 0.05 * u, (b.sx - a.sx) * 0.3, (a.sy - b.sy) * 0.18);
+      const stone = (x, y, i) => {
+        const wv = bs * (1.08 - 0.06 * (i % 3)), a = this.proj(x - wv / 2, y, z, cx), b = this.proj(x + wv / 2, y + bs, z, cx);
+        g.fillStyle = STONES[i % 3]; g.strokeStyle = 'rgba(40,48,64,.75)'; g.lineWidth = Math.max(1, 0.03 * u);
+        this._rr(g, a.sx, b.sy, b.sx - a.sx, a.sy - b.sy, Math.max(1, 0.14 * u)); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(a.sx + 0.06 * u, b.sy + 0.06 * u, (b.sx - a.sx) * 0.3, (a.sy - b.sy) * 0.16);
+        if (i % 2 === 0) { g.fillStyle = '#6aa84f'; g.beginPath(); g.ellipse(a.sx + (b.sx - a.sx) * 0.7, b.sy + 0.04 * u, 0.1 * u, 0.05 * u, 0, 0, TAU); g.fill(); }
       };
-      for (const side of [-1, 1]) for (let i = 0; i < 6; i++) cube(side * 1.85, i * bs, COLS[(i + (side > 0 ? 2 : 0)) % 5]);
-      const top = 6 * bs, Lt = this.proj(-2.06, top, z, cx), Rt = this.proj(2.06, top + 0.34, z, cx);
-      const bands = ['#e8453c', '#f6b928', '#4cc35a', '#3b6fd8'], bh = (Lt.sy - Rt.sy) / bands.length;
-      bands.forEach((c, i) => { g.fillStyle = c; g.fillRect(Lt.sx, Rt.sy + i * bh, Rt.sx - Lt.sx, bh + 0.5); });
-      g.strokeStyle = 'rgba(40,30,30,.7)'; g.lineWidth = Math.max(1, 0.03 * u); g.strokeRect(Lt.sx, Rt.sy, Rt.sx - Lt.sx, Lt.sy - Rt.sy);
+      for (const side of [-1, 1]) for (let i = 0; i < 6; i++) stone(side * 1.85, i * bs, i + (side > 0 ? 1 : 0));
+      // fern-leaf arch: a thick green arc with leaflets
+      const top = 6 * bs, L = this.proj(-1.85, top - 0.1, z, cx), R = this.proj(1.85, top - 0.1, z, cx), C = this.proj(0, top + 0.75, z, cx);
+      g.lineCap = 'round'; g.strokeStyle = '#3c7e2c'; g.lineWidth = Math.max(2, 0.2 * u);
+      g.beginPath(); g.moveTo(L.sx, L.sy); g.quadraticCurveTo(C.sx, C.sy - 0.5 * u, R.sx, R.sy); g.stroke();
+      g.strokeStyle = '#4f9e3a'; g.lineWidth = Math.max(1, 0.12 * u);
+      g.beginPath(); g.moveTo(L.sx, L.sy); g.quadraticCurveTo(C.sx, C.sy - 0.5 * u, R.sx, R.sy); g.stroke();
+      g.fillStyle = '#5fb046';
+      for (let i = 1; i < 12; i++) {
+        const t = i / 12, x = (1 - t) * (1 - t) * L.sx + 2 * t * (1 - t) * C.sx + t * t * R.sx, y = (1 - t) * (1 - t) * L.sy + 2 * t * (1 - t) * (C.sy - 0.5 * u) + t * t * R.sy;
+        for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(x, y + sd * 0.1 * u, 0.12 * u, 0.045 * u, sd * 0.6 + (t - 0.5), 0, TAU); g.fill(); }
+      }
       g.restore();
-      const mx = (Lt.sx + Rt.sx) / 2, sy = Rt.sy - 0.32 * u, nz = ((this.vis.cur + 1) % 4);
-      this.drawSpr(g, 'grav_' + nz, mx, sy, 0.62 * u, 0.62 * u, 0.5, 0.5, Math.sin(this.time * 2) * 0.08, null, null, f);
+      const nz = ((this.vis.cur + 1) % 4);
+      this.drawSpr(g, 'tod_' + nz, C.sx, C.sy - 0.2 * u, 0.62 * u, 0.62 * u, 0.5, 0.5, Math.sin(this.time * 2) * 0.08, null, null, f);
     }
 
     // ---------------- events → juice ----------------
@@ -412,7 +422,7 @@
           case 'egg': {
             const p = this.proj(e.x, e.y, Math.max(0, e.z), cx);
             if (wx) { wx.burst('sparkle', p.sx, p.sy, 5, { speed: 120, life: 0.45, size: 0.12 * p.u + 6, spread: TAU, layer: 'front' }); wx.burst('ring', p.sx, p.sy, 1, { speed: 0, life: 0.3, size: 0.3 * p.u, layer: 'front' }); }
-            this.texts.push({ x: p.sx + 0.45 * p.u, y: p.sy - 1.25 * p.u, s: '+' + e.points, t: 0, col: EGG_COL[e.variant % 3] });   // beside and above Otto's head, never on it
+            this.texts.push({ x: p.sx + 0.45 * p.u, y: Math.max(this.ins.top + 140, p.sy - 1.25 * p.u), s: '+' + e.points, t: 0, col: EGG_COL[e.variant % 3] });   // beside and above Tansy's head, never on it
             if (TD.Game && TD.Game.mode === 'playing') this.flyers.push({ x: p.sx, y: p.sy, t: 0, v: e.variant % 3 });
             break;
           }
@@ -426,12 +436,12 @@
             this.shake = Math.max(this.shake, 0.35); this.flash = 0.25; this.flashCol = '#ffd6d6';
             const p = this.proj(w.hero.x, 0.6, 0.3, cx);
             if (wx) wx.burst('puff', p.sx, p.sy, 6, { speed: 160, life: 0.8, size: 0.16 * p.u, spread: TAU, gravity: -10, spin: 4, drag: 1.5, layer: 'front' });
-            this.texts.push({ x: p.sx, y: p.sy - 0.9 * p.u, s: e.kind === 'ball' ? 'Bwop!' : e.kind === 'blocks' ? 'Squish!' : 'Bonk!', t: 0, col: '#ffffff' });
+            this.texts.push({ x: p.sx, y: p.sy - 0.9 * p.u, s: e.kind === 'ball' ? 'Bwop!' : e.kind === 'blocks' ? 'Thud!' : 'Bonk!', t: 0, col: '#ffffff' });
             break;
           }
           case 'heartLost': case 'heartGain': this.heartPulse = 1; break;
-          case 'gravity': this.gravPulse = 1; if (e.from !== e.to) this.gravMsg = 2.6; break;
-          case 'levelUp': this.showBanner(e.zone); this.gravPulse = 1; this.flash = 0.5; this.flashCol = '#fffaf0'; if (e.bonus) this.texts.push({ x: this.VW / 2, y: (this.portrait ? this.ins.top + 150 : this.horizonY - 82) + 112, s: 'Biome bonus +' + e.bonus, t: 0, col: '#fff3c4', big: true }); break;   // under the banner, clear of the HUD
+          case 'lantern': if (e.on) { this.texts.push({ x: this.VW / 2, y: this.footY - this.laneW0 * 2.1, s: 'Lantern on!', t: 0, col: '#ffe08a', big: true }); this.lanternPop = 1; } break;
+          case 'levelUp': this.showBanner(e.zone); this.gravPulse = 1; this.gravMsg = 2.6; this.flash = 0.5; this.flashCol = '#fffaf0'; if (e.bonus) this.texts.push({ x: this.VW / 2, y: (this.portrait ? this.ins.top + 150 : this.horizonY - 82) + 112, s: 'Level bonus +' + e.bonus, t: 0, col: '#fff3c4', big: true }); break;   // under the banner, clear of the HUD
           case 'gameOver': this.shake = 0.3; break;
         }
       }
@@ -441,7 +451,7 @@
       this.time += dt;
       if (this.vis.t < 1) this.vis.t = Math.min(1, this.vis.t + dt / 1.3);
       this.shake = Math.max(0, this.shake - dt); this.flash = Math.max(0, this.flash - dt);
-      this.heartPulse = Math.max(0, this.heartPulse - dt * 2); this.eggPulse = Math.max(0, this.eggPulse - dt * 3); this.gravPulse = Math.max(0, this.gravPulse - dt);
+      this.heartPulse = Math.max(0, this.heartPulse - dt * 2); this.lanternPop = Math.max(0, (this.lanternPop || 0) - dt); this.eggPulse = Math.max(0, this.eggPulse - dt * 3); this.gravPulse = Math.max(0, this.gravPulse - dt);
       if (this.gravMsg > 0 && (!this.banner || this.banner.t > 2.4)) this.gravMsg = Math.max(0, this.gravMsg - dt);   // waits for the biome banner
       if (this.banner) { this.banner.t += dt; if (this.banner.t > 3.2) this.banner = null; }
       for (const t of this.texts) t.t += dt;
@@ -450,7 +460,7 @@
       this.flyers = this.flyers.filter(f => f.t < 0.55);
       if (this.hintOn) { this._hintT += dt; if (this._hintT > 12) this.hintOn = false; }
       const w = this.world;
-      if (w && w.hero.onGround && w.speed > 1 && this.weather) {   // running dust at Otto's feet
+      if (w && w.hero.onGround && w.speed > 1 && this.weather) {   // running dust at Tansy's feet
         this._dustT += dt * w.speed;
         if (this._dustT > 2.2) {
           this._dustT = 0;
@@ -472,14 +482,19 @@
       g.setTransform(px, 0, 0, px, sh ? (Math.random() - 0.5) * sh * px : 0, sh ? (Math.random() - 0.5) * sh * px : 0);
       const wx = this.weather;
       if (wx) this.drawParticles(g, 'back');
+      let items = null;
       if (w) {
         this.drawPath(g, P, cx);
-        for (const it of this._items(cx)) this.drawItem(g, it, cx);
+        this.drawHaze(g, cx);
+        items = this._items(cx);
+        for (const it of items) this.drawItem(g, it, cx);
       }
       if (wx) {
         this.drawParticles(g, 'front');
         if (wx.ambient && wx.ambient.tint) { g.fillStyle = wx.ambient.tint; g.fillRect(0, 0, VW, VH); }
       }
+      if (w) this.drawLight(g, items, cx);
+      if (wx) this.drawGlows(g);
       const vk = VW + 'x' + VH + '|' + v.cur;
       if (!this._vig || this._vig.k !== vk) {
         const vg = g.createRadialGradient(VW / 2, VH * 0.55, Math.min(VW, VH) * 0.45, VW / 2, VH * 0.55, Math.max(VW, VH) * 0.85);
@@ -497,7 +512,92 @@
     drawParticles(g, layer) {
       const ps = this.weather.particles;
       for (let i = 0; i < ps.length; i++) {
-        const p = ps[i]; if (p.layer !== layer || p.alpha <= 0.01 || p.size < 1) continue;
+        const p = ps[i]; if (p.glow || p.layer !== layer || p.alpha <= 0.01 || p.size < 1) continue;
+        this.drawSpr(g, 'p_' + p.sprite, p.x, p.y, p.size, p.size, 0.5, 0.5, p.rot || 0, p.flipX ? -1 : 1, 1, p.alpha);
+      }
+    }
+    /* the mist / dusk band: covers the far floor and trail from z = vis − 6 up to the horizon (world.vis, DESIGN §2) */
+    drawHaze(g, cx) {
+      const w = this.world, V = w.vis || ZMAX; if (V >= ZMAX - 0.5) return;
+      const P = ZONE_INFO[this.vis.cur].pal, hz = P.haze, hy = this.horizonY;
+      const y0 = this.proj(0, 0, Math.max(1, V - 6), cx).sy, y1 = this.proj(0, 0, V, cx).sy;
+      const gr = g.createLinearGradient(0, y0, 0, hy);
+      gr.addColorStop(0, clear(hz)); gr.addColorStop(clamp((y0 - y1) / Math.max(1, y0 - hy), 0.05, 0.95), hz); gr.addColorStop(1, hz);
+      g.globalAlpha = this.vis.cur === 0 ? 0.92 : 0.85; g.fillStyle = gr; g.fillRect(0, hy - 6, this.VW, y0 - hy + 6); g.globalAlpha = 1;
+    }
+    /* darkness overlay (alpha from world.light, tinted palette.dark) with light holes: Tansy's lantern pool, glowing eggs,
+     * fireflies; drawn at a reduced resolution (it is all soft gradients) and blitted over the scene */
+    drawLight(g, items, cx) {
+      const w = this.world, dark = clamp((1 - (w.light == null ? 1 : w.light)) * 0.92, 0, 0.75);
+      this._lightOn = dark > 0.02;
+      if (!this._lightOn) return;
+      const VW = this.VW, VH = this.VH, q = Math.min(1, this.px) * 0.5;
+      let c = this._darkC;
+      if (!c || c.width !== Math.round(VW * q) || c.height !== Math.round(VH * q)) { c = this._darkC = this._canvas(VW * q, VH * q); }
+      const d = c.getContext('2d');
+      d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, c.width, c.height);
+      d.setTransform(q, 0, 0, q, 0, 0);
+      const Pa = ZONE_INFO[this.vis.prev].pal, Pb = ZONE_INFO[this.vis.cur].pal;
+      d.globalAlpha = dark; d.fillStyle = this.vis.t >= 1 ? Pb.dark : mix(Pa.dark, Pb.dark, this.vis.t); d.fillRect(0, 0, VW, VH);
+      d.globalAlpha = 1; d.globalCompositeOperation = 'destination-out';
+      const hole = (x, y, r, k, sy) => {
+        if (r < 1 || k <= 0) return;
+        const gr = d.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, 'rgba(0,0,0,' + k + ')'); gr.addColorStop(0.55, 'rgba(0,0,0,' + (k * 0.6) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        d.fillStyle = gr; d.save(); d.translate(x, y); d.scale(1, sy || 1); d.translate(-x, -y); d.beginPath(); d.arc(x, y, r, 0, TAU); d.fill(); d.restore();
+      };
+      const L = w.lantern || 0, H = w.hero, hx = lerp(H.prevX, H.x, w.alpha || 0), hy = lerp(H.prevY, H.y, w.alpha || 0);
+      const ph = this.proj(hx, hy + 0.35, 0, cx), flick = 1 + 0.03 * Math.sin(this.time * 17) + 0.02 * Math.sin(this.time * 7.3);
+      this._lanternAt = ph;
+      // a small ambient pool keeps Tansy readable even before the lantern is lit
+      hole(ph.sx, ph.sy, this.laneW0 * (1.1 + 1.3 * L) * flick, 0.55 + 0.45 * L, 0.85);
+      if (L > 0.01) {   // the lantern's light reaches down the trail ahead
+        for (const zz of [2.5, 5.5, 9]) { const p = this.proj(hx * 0.8, 0, zz, cx); hole(p.sx, p.sy, p.u * (2.2 - zz * 0.08) * flick, L * (0.75 - zz * 0.04), 0.55); }
+      }
+      if (items) for (const it of items) {   // eggs glow (more at night) and make a soft halo in the dark
+        if (it.t !== 'obj' || it.o.kind !== 'egg' || it.o.state !== 'live') continue;
+        const f = this.fade(it.z); if (f <= 0) continue;
+        const p = this.proj(it.x, it.y, it.z, cx); hole(p.sx, p.sy, Math.max(6, p.u * 0.7), f * (0.35 + 0.5 * L));
+      }
+      const ps = this.weather ? this.weather.particles : [];
+      for (const p of ps) if (p.glow && p.alpha > 0.05) hole(p.x, p.y, p.size * 2.2, p.alpha * 0.6);
+      d.globalCompositeOperation = 'source-over';
+      g.save(); g.setTransform(this.px, 0, 0, this.px, 0, 0); g.imageSmoothingEnabled = true;
+      g.drawImage(c, 0, 0, c.width, c.height, 0, 0, VW, VH);
+      // warm lantern light and egg glows on top (additive)
+      g.globalCompositeOperation = 'lighter';
+      if (L > 0.01) {
+        const lx = ph.sx + 0.18 * this.laneW0, ly = ph.sy - 0.1 * this.laneW0, r = this.laneW0 * 0.55 * flick * (1 + 0.4 * (this.lanternPop || 0));
+        const gr = g.createRadialGradient(lx, ly, 0, lx, ly, r); gr.addColorStop(0, 'rgba(255,214,120,' + (0.55 * L) + ')'); gr.addColorStop(1, 'rgba(255,170,60,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(lx, ly, r, 0, TAU); g.fill();
+      }
+      if (items && L > 0.2) for (const it of items) {
+        if (it.t !== 'obj' || it.o.state === 'gone') continue;
+        const k = it.o.kind, f = this.fade(it.z); if (f <= 0) continue;
+        if (k === 'egg' && it.o.state === 'live') {
+          const p = this.proj(it.x, it.y, it.z, cx), r = Math.max(5, p.u * 0.42), col = hex(EGG_COL[it.o.variant % 3]);
+          const gr = g.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r); gr.addColorStop(0, 'rgba(' + col.join(',') + ',' + (0.4 * L * f) + ')'); gr.addColorStop(1, 'rgba(' + col.join(',') + ',0)');
+          g.fillStyle = gr; g.beginPath(); g.arc(p.sx, p.sy, r, 0, TAU); g.fill();
+        } else if (k !== 'egg' && it.z > 3) {   // fireflies resting on obstacles: their outlines glimmer in the dark
+          const h = k === 'tower' ? 1.5 : k === 'blocks' ? 0.4 : 0.6, wdt = k === 'blocks' ? 0.42 : 0.3;
+          for (let i = 0; i < 4; i++) {
+            const tw = 0.5 + 0.5 * Math.sin(this.time * (2.3 + i * 0.7) + it.o.id * 1.9 + i);
+            const p = this.proj(it.x + (hash(it.o.id * 4 + i) - 0.5) * 2 * wdt, (k === 'ball' ? it.y : 0) + hash(it.o.id * 4 + i + 0.5) * h, it.z, cx), r = Math.max(2, p.u * 0.07);
+            const gr = g.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r * 2.5); gr.addColorStop(0, 'rgba(255,240,150,' + (0.85 * tw * L * f) + ')'); gr.addColorStop(1, 'rgba(255,220,90,0)');
+            g.fillStyle = gr; g.beginPath(); g.arc(p.sx, p.sy, r * 2.5, 0, TAU); g.fill();
+          }
+        }
+      }
+      g.restore();
+    }
+    /* fireflies (weather particles with glow) above the darkness: a soft additive halo + the sprite */
+    drawGlows(g) {
+      const ps = this.weather.particles;
+      for (let i = 0; i < ps.length; i++) {
+        const p = ps[i]; if (!p.glow || p.alpha <= 0.01 || p.size < 1) continue;
+        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = p.alpha * 0.5;
+        const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 1.6); gr.addColorStop(0, 'rgba(255,236,140,0.9)'); gr.addColorStop(1, 'rgba(255,220,90,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.size * 1.6, 0, TAU); g.fill(); g.restore();
         this.drawSpr(g, 'p_' + p.sprite, p.x, p.y, p.size, p.size, 0.5, 0.5, p.rot || 0, p.flipX ? -1 : 1, 1, p.alpha);
       }
     }
@@ -519,13 +619,13 @@
     }
     _rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
     _pill(g, x, y, w, h) {
-      const night = this.vis.cur === 3;
+      const night = this.vis.cur >= 2 && (!this.world || (this.world.light || 1) < 0.7);
       g.fillStyle = night ? 'rgba(10,14,40,.6)' : 'rgba(255,248,232,.78)';
       g.strokeStyle = night ? 'rgba(200,210,255,.35)' : 'rgba(107,74,43,.35)'; g.lineWidth = 2;
       this._rr(g, x, y, w, h, h / 2); g.fill(); g.stroke();
     }
     drawHud(g) {
-      const w = this.world, I = this.ins, night = this.vis.cur === 3, ink = night ? '#fff6e3' : '#5a3a1e';
+      const w = this.world, I = this.ins, night = (w.light || 1) < 0.7, ink = night ? '#fff6e3' : '#5a3a1e';
       const x0 = I.left + 12, y0 = I.top + 10;
       const n = w.maxHearts || 3, hs = 26, gap = 4;
       this._pill(g, x0, y0, n * (hs + gap) + 14, 38);
@@ -534,23 +634,23 @@
         this.drawSpr(g, full ? 'heart' : 'heart_empty', x0 + 7 + i * (hs + gap) + hs / 2, y0 + 19, s, s, 0.5, 0.5);
       }
       const y1 = y0 + 46;
-      this._pill(g, x0, y1, 156, 38);
+      this._pill(g, x0, y1, 196, 38);
       const ss = 28 * (1 + 0.35 * this.eggPulse);
       this._hudEgg = { x: x0 + 22, y: y1 + 19 };
       this.drawSpr(g, TD.Assets.hasCustom('egg') ? 'custom:egg' : 'egg_0', x0 + 22, y1 + 19, ss, ss, 0.5, 0.5);
       g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '900 22px ' + FONT; g.fillStyle = ink;
       g.fillText(String(w.eggs || 0), x0 + 40, y1 + 20);
-      g.font = '800 16px ' + FONT; g.globalAlpha = 0.8; g.textAlign = 'right'; g.fillText(String(w.score) + ' pts', x0 + 146, y1 + 20); g.globalAlpha = 1;
+      g.font = '800 16px ' + FONT; g.globalAlpha = 0.8; g.textAlign = 'right'; g.fillText(String(w.score) + ' pts', x0 + 186, y1 + 20); g.globalAlpha = 1;
       // biome progress (gravity badge + bar); in portrait it sits under the buttons row on the right
       const bw = Math.min(250, this.VW * (this.portrait ? 0.5 : 0.3));
       const bx = this.portrait ? this.VW - I.right - 12 - bw - 8 : this.VW / 2 - bw / 2, by = this.portrait ? Math.max(y0 + 76, this._hudBottom() + 10) : y0 + 4;
       this._pill(g, bx - 8, by - 4, bw + 16, 38);
       this._biomePill = { x0: bx - 8, y0: by - 4, x1: bx + bw + 8, y1: by + 34 };   // read by the layout tests
       const bk = 32 * (1 + 0.3 * this.gravPulse), gz = (w.zone != null ? w.zone : (w.level || 0) % 4);
-      this.drawSpr(g, 'grav_' + gz, bx + 14, by + 15, bk, bk, 0.5, 0.5, Math.sin(this.time * 2.5) * 0.08 * (gz === 1 || gz === 3 ? 1 : 0.3));
+      this.drawSpr(g, 'tod_' + gz, bx + 14, by + 15, bk, bk, 0.5, 0.5, Math.sin(this.time * 2.5) * 0.08);
       const tx = bx + 36, tw = bw - 44;
       g.font = '900 15px ' + FONT; g.fillStyle = ink; g.textAlign = 'left';
-      g.fillText('Biome ' + ((w.level || 0) + 1) + ' · ' + ZONE_INFO[gz].grav.replace('!', ''), tx, by + 7);
+      g.fillText('Level ' + ((w.level || 0) + 1) + ' · ' + ZONE_INFO[gz].label, tx, by + 7);
       g.fillStyle = night ? 'rgba(255,255,255,.18)' : 'rgba(107,74,43,.18)';
       this._rr(g, tx, by + 17, tw, 9, 4.5); g.fill();
       g.fillStyle = '#2ec4b6';
@@ -568,7 +668,7 @@
         g.beginPath(); g.moveTo(VW / 2 - bw / 2, y); g.lineTo(VW / 2 + bw / 2, y); g.lineTo(VW / 2 + bw / 2 - 14, y + bh / 2); g.lineTo(VW / 2 + bw / 2, y + bh); g.lineTo(VW / 2 - bw / 2, y + bh); g.lineTo(VW / 2 - bw / 2 + 14, y + bh / 2); g.closePath(); g.fill(); g.stroke();
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.font = '800 15px ' + FONT; g.fillStyle = '#2a8f86';
-        g.fillText('Biome ' + ((b.level || 0) + 1) + (b.loop ? '  ·  round ' + (b.loop + 1) : '') + '  ·  ' + info.grav, VW / 2, y + 22);
+        g.fillText('Level ' + ((b.level || 0) + 1) + (b.loop ? '  ·  day ' + (b.loop + 1) : ''), VW / 2, y + 22);
         g.font = '900 ' + (bw < 400 ? 24 : 28) + 'px ' + FONT; g.fillStyle = '#5a3a1e';
         g.fillText(info.name, VW / 2, y + 50);
         g.globalAlpha = 1;
@@ -611,7 +711,7 @@
         g.strokeRect(a.sx, b.sy, b.sx - a.sx, a.sy - b.sy);
       }
       g.fillStyle = '#000'; g.font = '12px monospace'; g.textAlign = 'left';
-      g.fillText('dist ' + w.dist.toFixed(1) + ' v ' + w.speed.toFixed(2) + ' obj ' + w.objects.length + ' gk ' + (w.gk || 1).toFixed(2), 10, this.VH - 10);
+      g.fillText('dist ' + w.dist.toFixed(1) + ' v ' + w.speed.toFixed(2) + ' obj ' + w.objects.length + ' vis ' + (w.vis || 0).toFixed(1) + ' light ' + (w.light || 0).toFixed(2) + ' lantern ' + (w.lantern || 0).toFixed(2), 10, this.VH - 10);
     }
   }
   Renderer.ZONE_INFO = ZONE_INFO;

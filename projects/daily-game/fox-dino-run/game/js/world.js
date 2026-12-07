@@ -1,49 +1,57 @@
-/* Otto's Playroom Dash — TD.World: the headless, deterministic game simulation (DESIGN §5.1)
+/* Tansy's Dino Egg Dash — TD.World: the headless, deterministic game simulation (DESIGN §5.1)
  *
  *   var w = new TD.World({ seed: 1, difficulty: 'normal', level: 0 });
  *   w.move(-1); w.jump();                 // input
  *   w.update(dt);                         // fixed 1/120 s sub-steps inside; w.alpha = leftover fraction
- *   w.drainEvents();                      // [{type:'egg', …}, {type:'gravity', …}, …]
+ *   w.drainEvents();                      // [{type:'egg', …}, {type:'lantern', on:true}, …]
  *
- * World units ("u"): 1 u = one lane width, seconds, y grows UP from the road. Lanes x = −1, 0, +1.
- * s = distance along the track, dist = how far Otto has run, z = s − dist (Otto at z = 0).
+ * World units ("u"): 1 u = one lane width, seconds, y grows UP from the trail. Lanes x = −1, 0, +1.
+ * s = distance along the trail, dist = how far Tansy has run, z = s − dist (Tansy at z = 0).
  * No pixels in here: the renderer projects (x, y, z). Every moving thing keeps prev* values (saved at the
  * start of each sub-step) so the renderer can lerp with `alpha`.
  *
- * THE TWIST — gravity per biome: zones[z].gk = 1.0 / 0.7 / 1.25 / 0.5. world.gk eases (smoothstep, gravEase s)
- * to gTarget after a level change; world.g = g·gk, world.jumpV = jumpV·gk^jumpVexp. A jump keeps the gravity it
- * took off with (hero.jg / hero.jv), so an ease never jolts a jump in flight. Below gk 1 the apex gets a little
- * "hang" (g reduced by up to `hang` while |vy| < hangV). Balls bounce under the same g; egg arcs are generated
- * from the exact jump path at the row's gravity; row gaps grow with airtime.
+ * THE TWIST — day to night in Dino Valley. Each level is a time of day (zone 0 dawn, 1 noon, 2 sunset, 3 night;
+ * a new loop = the next day, starting at dawn again). CONFIG.zones[z].light / vis / lantern are [start, end] pairs,
+ * interpolated by level progress with smoothstep (the lantern over `lanternRamp` of the sunset only). For the first
+ * `lightBlend` s of a level the values ease (smoothstep) from where the previous level ended, so nothing jumps.
+ *   world.light   0..1   ambient brightness (renderer: darkness overlay alpha = 1 − light)
+ *   world.vis     u      how far ahead things can be seen (objects with z ≥ vis are not drawn, the bot ignores them)
+ *   world.lantern 0..1   Tansy's lantern (0 by day, on during the sunset, 1 at night)
+ *   world.tod     0..4   continuous time of day = zone + progress (wraps to 0 at a new day)
+ * Event `lantern {on:true}` when the sunset reaches progress `lanternAt` (or a level starts at night with it off),
+ * `lantern {on:false}` when a new day dawns with it on. gotoLevel / new World({level}) snap all four values.
+ * Fairness: every obstacle is visible ≥ react + 0.45 s before it reaches Tansy. Guaranteed by the vis table AND a
+ * per-difficulty speed cap: speed ≤ (minVis − visPad)/(react + visReact) (so even endless late loops stay fair).
+ * Gravity: gk = 1 in every zone (the jump machinery from the fork stays: jumpProfile/pathY, hang below gk 1).
  *
  * CONFIG (units → why):
  *   step 1/120 s ............ fixed sub-step: the lane spring (ω·dt = 0.22) and the jump are exact & stable
- *   stride 1.1 u ............ one full 4-frame leg cycle (hero.run += speed·dt/stride) — feet don't skate
+ *   stride 1.1 u ............ one full 4-frame leg cycle (hero.run += speed·dt/stride) — paws don't skate
  *   laneOmega 26 rad/s, laneZeta 0.85 … spring toward the target lane: 1 lane in ≈ 0.15 s, overshoot < 0.001 u
  *   queueAt 0.35 u .......... a move while |x − lane| > this is queued (one slot) → quick double swipes work
  *   tiltMax 0.3 rad, tiltRate 18 /s … lean = clamp(vx/8, −1, 1)·0.3, eased so it never snaps
- *   jumpV 6.2 u/s, g 19 u/s² . at gk 1: apex v²/2g = 1.01 u (clears blocks 0.42 u), airtime 2v/g = 0.65 s
- *   jumpVexp 0.35 ........... take-off speed ∝ gk^0.35 → apex ∝ gk^−0.3, airtime ∝ gk^−0.65 (+ hang)
- *   hang 0.2, hangV 1 u/s ... apex hang when gk < 1: g·(1 − hang·hk·(1 − (vy/hangV)²)) for |vy| < hangV, hk = clamp((1−gk)/0.3, 0, 1)
- *   gravEase 1.2 s .......... smoothstep ease of gk after a level change
+ *   jumpV 6.2 u/s, g 19 u/s² . apex v²/2g = 1.01 u (clears a log 0.42 u), airtime 2v/g = 0.65 s
+ *   jumpVexp 0.35, hang 0.2, hangV 1 u/s … only matter if a zone ever gets gk ≠ 1 (kept from the fork)
  *   jumpBuffer 0.15 s ....... a jump pressed just before landing still fires (kids press early)
  *   squashDecay 7 /s, stretchDecay 8 /s … renderer squash/stretch envelopes (0..1)
  *   accel 2.6 /s ............ speed eases toward its target (stumble slow-down reads in ≈ 0.3 s)
- *   chapterRamp 0.08 ........ +8 % speed by the end of a biome; zoneSpeedK 0.06 per biome, loopSpeedK 0.1 per loop
+ *   chapterRamp 0.08 ........ +8 % speed by the end of a level; zoneSpeedK 0.06 per zone, loopSpeedK 0.1 per loop,
+ *                             × zones[z].speedK (night 0.9: slower in the dark)
  *   stumbleSlow 0.55 ........ speed factor while stumbling (stumble 0.6 s after a bump)
  *   invuln 1.6 s ............ blink time after a bump (long enough to get past the row you hit)
  *   spawnAhead 34 u ......... rows are generated this far ahead (the renderer shows z ≤ 36)
  *   removeBehind −3 u ....... objects behind this are dropped (arrays stay ≈ 20–40 long)
- *   maxSpeed 13 u/s ......... cap for late loops
- *   heroHalfW 0.28 u, heroH 0.7 u, hitZPad 0.25 u … collision box (a high moon ball can pass over Otto)
- *   ballSpeed 1.2–1.8 u/s ... sideways roll (+10 % per biome after 3); ballWake 1.5–3 s (wakes when z < speed·wake)
- *   ballV 2.8 u/s, ballKick 1.2, ballRest 0.6 … bounce: wakes with a first hop (1.2·ballV), restitution 0.6,
- *                             never below ballV → steady hop ballV²/2g: 0.21 u normal, 0.30 floaty, 0.17 heavy, 0.41 moon;
- *                             first moon hop 0.59 u — every bounce phase can be jumped in-lane (playtest 2026-11-22:
- *                             the old 1.56 u moon hop was too high to jump and too low to run under)
- *   goal {easy 410, normal 530, hard 640} u … ≈ 60–75 s per biome
+ *   maxSpeed 13 u/s ......... cap for late loops (and the visibility cap below)
+ *   visReact 0.45 s, visPad 2 u … fairness: vis ≥ speed·(react + visReact) + visPad → speed cap per difficulty
+ *   lightBlend 3 s .......... light/vis/lantern ease from the previous level's end values
+ *   lanternAt 0.5, lanternRamp [0.5, 0.68] … sunset progress where the lantern is lit and eases to full
+ *   heroHalfW 0.28 u, heroH 0.7 u, hitZPad 0.25 u … collision box (a high puffball can pass over Tansy)
+ *   ballSpeed 1.2–1.8 u/s ... puffball sideways roll (+10 % per zone after 2); ballWake 1.5–3 s (wakes when z < speed·wake)
+ *   ballV 2.8 u/s, ballKick 1.2, ballRest 0.6 … bounce: wakes with a hop (1.2·ballV), restitution 0.6, never
+ *                             below ballV → steady hop 0.21 u, first hop 0.30 u: jumpable in every phase
+ *   goal {easy 410, normal 530, hard 640} u … ≈ 65–78 s per level (×1.1 per loop)
  *   difficulty.*: hearts, speed (u/s), react (s: row gap ≥ speed·(react + 0.5·airtime) + 2.5 u)
- *   zones[z]: gk, patterns {name: weight}, gapK (multiplies the minimum row gap; biome 1 is roomy)
+ *   zones[z]: gk (1), speedK, light/vis/lantern [start, end], patterns {name: weight}, gapK (multiplies the row gap)
  */
 (function (TD) {
   'use strict';
@@ -54,12 +62,14 @@
     stride: 1.1,
     laneOmega: 26, laneZeta: 0.85, queueAt: 0.35,
     tiltMax: 0.3, tiltRate: 18,
-    jumpV: 6.2, g: 19, jumpVexp: 0.35, hang: 0.2, hangV: 1.0, gravEase: 1.2, jumpBuffer: 0.15,
+    jumpV: 6.2, g: 19, jumpVexp: 0.35, hang: 0.2, hangV: 1.0, jumpBuffer: 0.15,
     squashDecay: 7, stretchDecay: 8,
     accel: 2.6, chapterRamp: 0.08, zoneSpeedK: 0.06, loopSpeedK: 0.1, stumbleSlow: 0.55,
     stumble: 0.6, invuln: 1.6, ouchT: 0.8, happyT: 1.2,
     spawnAhead: 34, removeBehind: -3, firstRow: 16,
     maxSpeed: 13,
+    visReact: 0.45, visPad: 2,
+    lightBlend: 3, lanternAt: 0.5, lanternRamp: [0.5, 0.68],
     heroHalfW: 0.28, heroH: 0.7, hitZPad: 0.25,
     eggPoints: 10, comboEvery: 10, levelBonus: 100,
     ballSpeed: [1.2, 1.8], ballWake: [1.5, 3.0], ballV: 2.8, ballKick: 1.2, ballRest: 0.6,
@@ -70,24 +80,34 @@
       hard:   { hearts: 3, speed: 8.4, react: 0.62 }
     },
     zones: [
-      { gk: 1.0,  patterns: { tower1: 5, tower2: 0, eggLine: 3, eggZig: 2 }, gapK: 1.35 },   // playtest: two-tower rows caused 59 % of kids' biome-1 hits
-      { gk: 0.7,  patterns: { tower1: 3, tower2: 2, blocks1: 3, blocks3: 1, eggLine: 2, eggArc: 2, eggZig: 1 }, gapK: 1.15 },
-      { gk: 1.25, patterns: { tower1: 3, tower2: 2, blocks1: 2, blocks3: 1, ball: 3, eggLine: 2, eggArc: 2, eggZig: 1 }, gapK: 1.2 },   // playtest: a bit more room in the Crayon Jungle
-      { gk: 0.5,  patterns: { tower1: 3, tower2: 3, blocks1: 2, blocks3: 2, ball: 2, eggLine: 2, eggArc: 2, eggZig: 2 }, gapK: 1.0 }
+      // 0 Misty Dawn: the mist lifts; towers + eggs only (no tower2: two-tower rows were most of kids' first-level hits)
+      { gk: 1, speedK: 1.0,  light: [0.78, 1.0],  vis: [20, 34], lantern: [0, 0],
+        patterns: { tower1: 5, tower2: 0, eggLine: 3, eggZig: 2 }, gapK: 1.35 },
+      // 1 Sunny Noon: clear; logs to hop
+      { gk: 1, speedK: 1.0,  light: [1.0, 1.0],   vis: [36, 36], lantern: [0, 0],
+        patterns: { tower1: 3, tower2: 2, blocks1: 3, blocks3: 1, eggLine: 2, eggArc: 2, eggZig: 1 }, gapK: 1.15 },
+      // 2 Golden Sunset: dimming, the lantern is lit at progress 0.5; puffballs arrive
+      { gk: 1, speedK: 0.97, light: [0.95, 0.55], vis: [34, 24], lantern: [0, 1],
+        patterns: { tower1: 3, tower2: 2, blocks1: 2, blocks3: 1, ball: 3, eggLine: 2, eggArc: 2, eggZig: 1 }, gapK: 1.2 },
+      // 3 Starry Night: lantern light, a little slower and roomier
+      { gk: 1, speedK: 0.9,  light: [0.32, 0.32], vis: [18, 18], lantern: [1, 1],
+        patterns: { tower1: 3, tower2: 3, blocks1: 2, blocks3: 2, ball: 2, eggLine: 2, eggArc: 2, eggZig: 2 }, gapK: 1.1 }
     ],
     // collision sizes: h = top height (ball: 2r, measured from ball.y), w = half-width, d = half-depth (u)
+    // kinds: tower = rock stack / fern tree, blocks = fallen log, ball = puffball, egg
     kinds: {
       tower:  { h: 1.6,  w: 0.34, d: 0.3 },
       blocks: { h: 0.42, w: 0.44, d: 0.18 },
       ball:   { h: 0.62, w: 0.28, d: 0.28, r: 0.31 },
-      egg:  { h: 0.3,  w: 0.22, d: 0.2 }
+      egg:    { h: 0.3,  w: 0.22, d: 0.2 }
     },
-    eggY: 0.35            // a resting egg floats at Otto's middle height
+    eggY: 0.35            // a resting egg floats at Tansy's middle height
   };
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function sgn(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
   function smooth(p) { p = clamp(p, 0, 1); return p * p * (3 - 2 * p); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
 
   // ------------------------------------------------------------------ jump physics (shared by hero, arcs, tests)
   function jumpVFor(gk) { return CONFIG.jumpV * M.pow(gk, CONFIG.jumpVexp); }
@@ -120,10 +140,27 @@
     return p.ys[i] + (p.ys[i + 1] - p.ys[i]) * (f - i);
   }
 
+  /** light/vis/lantern of zone z at level progress p (no blend): {light, vis, lantern} */
+  function lightCurve(z, p) {
+    var Z = CONFIG.zones[z], s = smooth(p), R = CONFIG.lanternRamp;
+    return {
+      light: lerp(Z.light[0], Z.light[1], s),
+      vis: lerp(Z.vis[0], Z.vis[1], s),
+      lantern: lerp(Z.lantern[0], Z.lantern[1], Z.lantern[0] === Z.lantern[1] ? 0 : smooth((p - R[0]) / (R[1] - R[0])))
+    };
+  }
+  /** the smallest vis anywhere in the day (also covers the blend from the previous level's end) */
+  function minVis() {
+    var v = 1e9;
+    for (var i = 0; i < CONFIG.zones.length; i++) v = M.min(v, CONFIG.zones[i].vis[0], CONFIG.zones[i].vis[1]);
+    return v;
+  }
+
   function World(opts) { this.reset(opts); }
   World.CONFIG = CONFIG;
   World.jumpProfile = jumpProfile;
   World.pathY = pathY;
+  World.lightCurve = lightCurve;
 
   World.prototype.reset = function (opts) {
     opts = opts || {};
@@ -137,13 +174,13 @@
     this.fxRng = this.rng.fork('fx');
     this.time = 0; this.phase = 'play'; this.acc = 0; this.alpha = 0;
     this.level = 0; this.zone = 0; this.loop = 0;
-    this.dist = 0; this.levelDist = 0;
+    this.dist = 0; this.levelDist = 0; this.levelT = 0;
     this.goal = this._goalFor(0); this.progress = 0; this.endS = this.goal; this.startS = 0;
     this.speed = this.D.speed * 0.45; this.overV = 0;
     this.score = 0; this.eggs = 0;
     this.maxHearts = this.D.hearts; this.hearts = this.maxHearts;
     this.combo = 0; this.maxCombo = 0;
-    this.gk = C.zones[0].gk; this.gTarget = this.gk; this.gFrom = this.gk; this.gEaseT = C.gravEase;
+    this.gk = C.zones[0].gk;
     this._applyGravity();
     this.hero = { lane: 0, x: 0, prevX: 0, vx: 0, y: 0, prevY: 0, vy: 0, onGround: true,
       tilt: 0, squash: 0, stretch: 0, mood: 'run', moodT: 0, invuln: 0, stumbleT: 0, run: 0, prevRun: 0,
@@ -154,7 +191,8 @@
     this._id = 0;
     this.rowLog = opts.recordRows ? [] : null;
     this._gen = { nextS: C.firstRow, lastObstS: -1e9, lastLowS: -1e9, lastLowAll: false, lastEggEnd: -1e9, lastFree: null, variant: 0, lastAir: 0 };
-    if (opts.level) { this._setLevel(opts.level | 0, false); this._snapGravity(); }
+    if (opts.level) this._setLevel(opts.level | 0, false);
+    this._snapLight(); this._lanternOn = this._lanternShould();
     this._fill();
   };
 
@@ -163,26 +201,35 @@
   };
   World.prototype.setLayout = function () { /* no pixels in the world (shared main.js calls this) */ };
 
-  // ------------------------------------------------------------------ gravity
+  // ------------------------------------------------------------------ gravity (gk = 1 everywhere; kept for the jump code)
   World.prototype._applyGravity = function () {
     this.g = CONFIG.g * this.gk;
     this.jumpV = jumpVFor(this.gk);
   };
-  World.prototype._startGravity = function (to) {
-    var from = this.gk;
-    this.gFrom = from; this.gTarget = to; this.gEaseT = 0;
-    if (M.abs(to - from) > 1e-9) this.events.push({ type: 'gravity', gk: to, from: from, to: to });
-    else this.gEaseT = CONFIG.gravEase;
+
+  // ------------------------------------------------------------------ day → night light
+  World.prototype._snapLight = function () {
+    var c = lightCurve(this.zone, this.progress);
+    this.light = c.light; this.vis = c.vis; this.lantern = c.lantern;
+    this._from = { light: c.light, vis: c.vis, lantern: c.lantern };
+    this.levelT = CONFIG.lightBlend;
+    this.tod = this.zone + this.progress;
   };
-  World.prototype._snapGravity = function () {
-    this.gk = this.gFrom = this.gTarget = CONFIG.zones[this.zone].gk; this.gEaseT = CONFIG.gravEase;
-    this._applyGravity();
+  World.prototype._updateLight = function () {
+    var c = lightCurve(this.zone, this.progress), f = this._from;
+    var k = this.levelT >= CONFIG.lightBlend ? 1 : smooth(this.levelT / CONFIG.lightBlend);
+    this.light = lerp(f.light, c.light, k); this.vis = lerp(f.vis, c.vis, k); this.lantern = lerp(f.lantern, c.lantern, k);
+    this.tod = this.zone + this.progress;
+    var on = this._lanternShould();
+    if (on !== this._lanternOn) { this._lanternOn = on; this.events.push({ type: 'lantern', on: on }); }
   };
-  World.prototype._easeGravity = function (dt) {
-    if (this.gEaseT >= CONFIG.gravEase) return;
-    this.gEaseT = M.min(CONFIG.gravEase, this.gEaseT + dt);
-    this.gk = this.gFrom + (this.gTarget - this.gFrom) * smooth(this.gEaseT / CONFIG.gravEase);
-    this._applyGravity();
+  World.prototype._lanternShould = function () {
+    return this.zone === 3 || (this.zone === 2 && this.progress >= CONFIG.lanternAt);
+  };
+  /** the fastest Tansy may run on this difficulty so every obstacle stays visible ≥ react + visReact s */
+  World.prototype._visCap = function () {
+    var C = CONFIG;
+    return (minVis() - C.visPad) / (this.D.react + C.visReact);
   };
 
   // ------------------------------------------------------------------ input
@@ -236,7 +283,8 @@
 
   World.prototype._speedFor = function (zone, loop, progress) {
     var C = CONFIG;
-    return M.min(C.maxSpeed, this.D.speed * (1 + C.zoneSpeedK * zone + C.loopSpeedK * loop) * (1 + C.chapterRamp * progress));
+    var v = this.D.speed * (1 + C.zoneSpeedK * zone + C.loopSpeedK * loop) * (1 + C.chapterRamp * progress) * (C.zones[zone].speedK || 1);
+    return M.min(C.maxSpeed, this._visCap(), v);
   };
   World.prototype._targetSpeed = function () {
     var v = this._speedFor(this.zone, this.loop, this.progress);
@@ -246,10 +294,8 @@
 
   World.prototype._step = function (dt) {
     var C = CONFIG, h = this.hero;
-    this.time += dt; this.stats.time = this.time;
+    this.time += dt; this.stats.time = this.time; this.levelT += dt;
     h.prevX = h.x; h.prevY = h.y; h.prevRun = h.run;
-
-    this._easeGravity(dt);
 
     // speed & distance
     if (this.phase === 'play') {
@@ -269,7 +315,7 @@
     var tt = clamp(h.vx / 8, -1, 1) * C.tiltMax;
     h.tilt += (tt - h.tilt) * (1 - M.exp(-C.tiltRate * dt));
 
-    // jump (per-step parabola with the take-off gravity, apex hang below gk 1; lands exactly on y = 0)
+    // jump (per-step parabola with the take-off gravity; lands exactly on y = 0)
     if (h.buffer > 0) h.buffer = M.max(0, h.buffer - dt);
     if (!h.onGround) {
       h.airT += dt;
@@ -295,18 +341,20 @@
     if (this.phase === 'play') this._collide();
     this._fill();
 
-    // biomes
+    // times of day
     if (this.phase === 'play' && this.levelDist >= this.goal) this._levelUp();
     this.progress = clamp(this.levelDist / this.goal, 0, 1);
+    this._updateLight();
   };
 
-  // ------------------------------------------------------------------ biomes
+  // ------------------------------------------------------------------ levels (times of day)
   World.prototype._setLevel = function (lv, keepObjects) {
     this.level = M.max(0, lv); this.zone = this.level % 4; this.loop = M.floor(this.level / 4);
     this.levelDist = 0; this.goal = this._goalFor(this.level); this.progress = 0;
     this.startS = this.dist; this.endS = this.dist + this.goal;
+    this.gk = CONFIG.zones[this.zone].gk; this._applyGravity();
     if (!keepObjects) {
-      // regenerate the track for the new biome (keep what is right in front of Otto)
+      // regenerate the trail for the new level (keep what is right in front of Tansy)
       var keep = [];
       for (var i = 0; i < this.objects.length; i++) if (this.objects[i].z < 10) keep.push(this.objects[i]);
       this.objects = keep;
@@ -320,22 +368,23 @@
     var C = CONFIG, h = this.hero;
     var bonus = C.levelBonus * (this.zone + 1) * (this.loop + 1);
     this.score += bonus; this.stats.levels++;
+    // the light eases from exactly where it is now
+    this._from = { light: this.light, vis: this.vis, lantern: this.lantern };
+    this.levelT = 0;
     this._setLevel(this.level + 1, true);
     if (this.hearts < this.maxHearts) { this.hearts++; this.events.push({ type: 'heartGain', hearts: this.hearts }); }
     h.mood = 'happy'; h.moodT = C.happyT;
-    var to = C.zones[this.zone].gk;
-    this.events.push({ type: 'levelUp', level: this.level, zone: this.zone, bonus: bonus, gk: to });
-    this._startGravity(to);
+    this.events.push({ type: 'levelUp', level: this.level, zone: this.zone, bonus: bonus, gk: this.gk });
   };
-  /** jump to biome i (debug / ?level=N). Emits levelUp (bonus 0); gravity snaps (a `gravity` event if it changed). */
+  /** jump to level i (debug / ?level=N). Emits levelUp (bonus 0); light/vis/lantern snap (a `lantern` event if it changed). */
   World.prototype.gotoLevel = function (i) {
-    var from = this.gk;
     this._setLevel(i | 0, false);
-    this._snapGravity();
+    this._snapLight();
     this.speed = M.max(this.speed, this._targetSpeed() * 0.8);
     this._fill();
     this.events.push({ type: 'levelUp', level: this.level, zone: this.zone, bonus: 0, gk: this.gk });
-    if (M.abs(this.gk - from) > 1e-9) this.events.push({ type: 'gravity', gk: this.gk, from: from, to: this.gk });
+    var on = this._lanternShould();
+    if (on !== this._lanternOn) { this._lanternOn = on; this.events.push({ type: 'lantern', on: on }); }
   };
 
   // ------------------------------------------------------------------ objects
@@ -349,7 +398,7 @@
     return ob;
   };
 
-  /** test hook: add an object `zAhead` u in front of Otto. ball opts: {vx (awake, rolling), y, vy, wake} */
+  /** test hook: add an object `zAhead` u in front of Tansy. ball opts: {vx (awake, rolling), y, vy, wake} */
   World.prototype.spawn = function (kind, lane, zAhead, opts) {
     if (!CONFIG.kinds[kind]) throw new Error('unknown kind ' + kind);
     opts = opts || {};
@@ -410,12 +459,12 @@
     objs.length = keep;
   };
 
-  /** a bouncy ball: waits at the roadside, then rolls across (rot = distance / r) and bounces under the current g */
+  /** a puffball: waits at the trailside, then rolls across (rot = distance / r) and bounces */
   World.prototype._rollBall = function (o, dt) {
     var C = CONFIG, K = C.kinds.ball, g = this.g;
     if (!o.awake) {
       if (o.z < this.speed * o.wake) { o.awake = true; o.vy = C.ballV * C.ballKick; o.squash = 0.6; }
-      else { o.rot = 0.06 * M.sin(this.time * 3 + o.id); return; }    // rocking at the roadside, waiting
+      else { o.rot = 0.06 * M.sin(this.time * 3 + o.id); return; }    // rocking at the trailside, waiting
     }
     var x0 = o.x;
     o.x += o.vx * dt;
@@ -483,7 +532,7 @@
   };
 
   // ------------------------------------------------------------------ track generation
-  /** which biome will Otto be in when he reaches s? {lv, zone, loop, start (s where that biome starts)} */
+  /** which level will Tansy be in when she reaches s? {lv, zone, loop, start (s where that level starts), goal} */
   World.prototype._rowInfo = function (s) {
     var lv = this.level, start = this.startS, end = this.endS;
     while (s >= end) { lv++; start = end; end += this._goalFor(lv); }
@@ -495,7 +544,7 @@
     while (this._gen.nextS < lim && n++ < 50) this._genRow();
   };
 
-  World.prototype._pickPattern = function (zone, easing) {
+  World.prototype._pickPattern = function (zone) {
     var r = this.trackRng, P = CONFIG.zones[zone].patterns, names = [], ws = [], tot = 0;
     for (var k in P) {
       var w = P[k];
@@ -503,7 +552,7 @@
         if (k === 'blocks3' && zone < 2) continue;
         if (k === 'tower2') w *= 0.5;
       }
-      if (easing && k === 'eggArc') continue;     // the arc shape is only exact once the gravity has settled
+      if (!w) continue;
       names.push(k); ws.push(w); tot += w;
     }
     var x = r.next() * tot;
@@ -514,18 +563,16 @@
   World.prototype._genRow = function () {
     var C = CONFIG, r = this.trackRng, g = this._gen, D = this.D;
     var S = g.nextS, info = this._rowInfo(S), lv = info.lv, zone = info.zone, loop = info.loop;
-    var gk = C.zones[zone].gk, gkPrev = lv > 0 ? C.zones[(lv + 3) % 4].gk : gk;
-    var vEst = this._speedFor(zone, loop, 1);                                     // worst case: end of the biome
-    // rows near a biome start may meet a jump taken under the old gravity or during the ease
-    var easing = S < info.start + vEst * (C.gravEase + 1.5) && S > info.start - vEst * 1.5 && lv !== this._lv0();
-    var prof = jumpProfile(gk), air = easing ? M.max(prof.air, jumpProfile(gkPrev).air) : prof.air;
-    // a jump over the previous obstacle row may have been taken under that row's (easing) gravity
+    var gk = C.zones[zone].gk;
+    var vEst = this._speedFor(zone, loop, 1);                                     // worst case: end of the level
+    if (S < info.start + 4 * vEst && lv > 0) vEst = M.max(vEst, this._speedFor((lv + 3) % 4, M.floor((lv - 1) / 4), 1));   // speed still easing down from the last level
+    var prof = jumpProfile(gk), air = prof.air;
     var airGap = M.max(air, g.lastAir);
     var minGap = vEst * (D.react + 0.5 * airGap) + 2.5;
     var gap = minGap * C.zones[zone].gapK * r.range(1, 1.3);
     var lowGap = vEst * airGap + 2.0;             // two all-lane low rows: land, then take off again
     var vArc = this._speedFor(zone, loop, clamp((S - info.start) / info.goal, 0, 1));
-    var pat = this._pickPattern(zone, easing);
+    var pat = this._pickPattern(zone);
     var variant = g.variant = (g.variant + 1 + r.int(0, 1)) % 3;
     var self = this, items = [], obstS = null, end = S, tall = [], low = [], lowAll = false;
     function egg(x, s, y) { items.push(['egg', x, s, { y: y === undefined ? C.eggY : y, variant: variant }]); }
@@ -561,7 +608,7 @@
       case 'blocks3': {
         low = [-1, 0, 1]; lowAll = true;
         for (var l3 = -1; l3 <= 1; l3++) items.push(['blocks', l3, S, {}]);
-        if (!easing && r.chance(0.5)) end = this._arc(items, r.int(-1, 1), S, vArc, prof, variant, 4);
+        if (r.chance(0.5)) end = this._arc(items, r.int(-1, 1), S, vArc, prof, variant, 4);
         obstS = S;
         break;
       }
@@ -596,7 +643,7 @@
       }
     }
 
-    // spacing rules: obstacle rows ≥ gap apart (gap grows with airtime), two all-lane low rows a full jump apart,
+    // spacing rules: obstacle rows ≥ gap apart, two all-lane low rows a full jump apart,
     // an arc's take-off point not inside the previous row, and not right behind an egg run
     var shift = 0;
     if (obstS !== null) {
@@ -624,12 +671,11 @@
     if (grp.n > 0) g.lastEggEnd = M.max(g.lastEggEnd, end);
     g.nextS = (obstS !== null ? M.max(end, obstS + shift) : end) + r.range(2.5, 4.5);
     if (this.rowLog) this.rowLog.push({ s: S + shift, obstS: obstS === null ? null : obstS + shift, pattern: pat, zone: zone,
-      level: lv, gk: gk, gkPrev: gkPrev, easing: easing, air: air, airGap: airGap, tall: tall.slice(), low: low.slice(), lowAll: lowAll,
+      level: lv, gk: gk, air: air, airGap: airGap, tall: tall.slice(), low: low.slice(), lowAll: lowAll,
       minGap: minGap, lowGap: lowGap, vEst: vEst, end: end, diff: this.difficulty });
   };
-  World.prototype._lv0 = function () { return this.opts && this.opts.level ? this.opts.level | 0 : 0; };
 
-  /** n eggs along Otto's jump path at gravity prof.gk with the apex over s = S (one jump grabs them all).
+  /** n eggs along Tansy's jump path (gravity prof.gk) with the apex over s = S (one jump grabs them all).
    *  Each arc egg carries arcS = the take-off point. Returns the s of the last egg. */
   World.prototype._arc = function (items, lane, S, v, prof, variant, n) {
     var C = CONFIG, T = prof.air, s0 = S - v * T / 2, last = S;
@@ -650,7 +696,8 @@
       time: this.time, phase: this.phase, level: this.level, zone: this.zone, loop: this.loop, dist: this.dist,
       levelDist: this.levelDist, goal: this.goal, progress: this.progress, endS: this.endS, speed: this.speed, score: this.score,
       eggs: this.eggs, hearts: this.hearts, maxHearts: this.maxHearts, difficulty: this.difficulty,
-      combo: this.combo, maxCombo: this.maxCombo, gk: this.gk, gTarget: this.gTarget, g: this.g, jumpV: this.jumpV,
+      combo: this.combo, maxCombo: this.maxCombo, gk: this.gk, g: this.g, jumpV: this.jumpV,
+      light: this.light, vis: this.vis, lantern: this.lantern, tod: this.tod,
       hero: { lane: h.lane, x: h.x, y: h.y, vx: h.vx, vy: h.vy, onGround: h.onGround, tilt: h.tilt, squash: h.squash,
         stretch: h.stretch, mood: h.mood, invuln: h.invuln, stumbleT: h.stumbleT, run: h.run, airT: h.airT },
       objects: this.objects.length, counts: counts, stats: st

@@ -331,7 +331,7 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
   #scrHow .menu .btn{min-height:40px;padding-top:0;padding-bottom:0}
 }
 
-/* ---------- Otto's Playroom Dash QA fixes (docs/reports/visual.md) ---------- */
+/* ---------- QA fixes inherited from Otto's Playroom Dash (docs/reports/visual.md) ---------- */
 .logo{font-size:min(calc(var(--u)*7.4), 9.4vw);padding:0 2vw}            /* logo never touches the screen edges */
 .new-best{position:static!important;display:inline-block;vertical-align:middle;margin-left:calc(var(--u)*.6)}  /* NEW! sits beside the digits, not on them */
 .sc b{margin-left:auto}                                                    /* Score and Best numbers line up */

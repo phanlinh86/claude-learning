@@ -1,17 +1,17 @@
 /* TD.Audio — every sound is synthesized with WebAudio (no audio files, nothing to license).
- * SFX for lane zips, jumps (pitch follows the biome's gravity), wooden egg "toks" (climbing with the streak), bumps,
- * bouncy balls and the gravity change; a soft toy-box loop per biome (music box, celesta waltz, xylophone, lullaby bells)
- * over a little woodblock tick (DESIGN §7), scheduled ahead with a lookahead timer.
+ * SFX for lane zips, hops, marimba egg "plinks" (climbing with the streak), bumps (log thud / rock bonk), puffball
+ * bwops, the lantern lighting up; a soft loop per time of day (dawn flute + birds, noon marimba, sunset kalimba,
+ * night music box + crickets) over a little tick (DESIGN §7), scheduled ahead with a lookahead timer.
  * Unlocks on the first user gesture (iOS). */
 (function (TD) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
-  // per biome: root (MIDI), bar chords (semitones), tempo, beats per bar, lead wave, extras (DESIGN §7)
+  // per time of day: root (MIDI), bar chords (semitones), tempo, beats per bar, lead wave, extras (DESIGN §7)
   const ZONE_MUSIC = [
-    { root: 72, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], bpm: 96, beats: 4, lead: 'sine', bell: true, plink: true }, // Felt Meadow: music box + glockenspiel, C
-    { root: 70, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], bpm: 84, beats: 3, lead: 'sine', bell: true, plink: true }, // Pillow Mountains: soft celesta waltz, Bb
-    { root: 67, prog: [[0, 4, 7], [-2, 2, 5], [5, 9, 12], [7, 11, 14]], bpm: 108, beats: 4, lead: 'triangle', bounce: true, wood: true }, // Crayon Jungle: xylophone + woodblock, G
-    { root: 69, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], bpm: 76, beats: 3, lead: 'sine', bell: true, plink: true }  // Glow-Star Galaxy: lullaby bells in 3/4, A minor
+    { root: 72, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], bpm: 84, beats: 4, lead: 'sine', bell: true, birds: true },   // Misty Dawn: soft flute + pad, birds, C
+    { root: 67, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], bpm: 104, beats: 4, lead: 'triangle', bounce: true, wood: true }, // Sunny Noon: bright marimba + shaker, G
+    { root: 65, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 92, beats: 4, lead: 'triangle', plink: true, bell: true },   // Golden Sunset: warm kalimba, F
+    { root: 69, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], bpm: 72, beats: 3, lead: 'sine', bell: true, plink: true, crickets: true }  // Starry Night: music box in 3/4 + crickets, A minor
   ];
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
@@ -111,14 +111,15 @@
         case 'click': T(880, 0.06, { type: 'triangle', vol: 0.18 }); break;
         case 'start': [0, 4, 7, 12].forEach((s, i) => T(NOTE(72 + s), 0.18, { type: 'triangle', vol: 0.2, at: i * 0.07 })); break;
         case 'lane': T(o.dir > 0 ? 520 : 460, 0.09, { type: 'triangle', vol: 0.05, slideTo: o.dir > 0 ? 760 : 320 }); this.noise(0.08, { vol: 0.04, freq: o.dir > 0 ? 1800 : 1300, slideTo: o.dir > 0 ? 3000 : 900, q: 1.5 }); break;   // zip
-        case 'jump': { const k = Math.pow(o.gk || 1, 0.5), d = 0.22 / k; T(260 * k, d, { type: 'sine', vol: 0.12, slideTo: 720 * k }); T(390 * k, d * 0.75, { type: 'triangle', vol: 0.04, at: 0.03, slideTo: 980 * k }); break; }   // springy boing: lower and longer when floaty
-        case 'land': T(140, 0.1, { type: 'sine', vol: 0.1, slideTo: 70 }); this.noise(0.07, { vol: 0.04, freq: 500, q: 0.8 }); break;   // soft thup on the rug
-        case 'egg': { const c = Math.min(7, Math.max(0, (o.combo || 1) - 1)) % 8; const n = 84 + PENTA[c]; T(NOTE(n - 12) * 1.5, 0.05, { type: 'square', vol: 0.025 }); T(NOTE(n), 0.16, { type: 'sine', vol: 0.09, at: 0.01 }); T(NOTE(n + 12), 0.1, { type: 'triangle', vol: 0.03, at: 0.02 }); break; }   // wooden tok + bell, climbing the scale with the streak
+        case 'jump': T(300, 0.18, { type: 'sine', vol: 0.12, slideTo: 760 }); T(450, 0.13, { type: 'triangle', vol: 0.04, at: 0.03, slideTo: 1000 }); break;   // a light fox hop
+        case 'land': T(140, 0.1, { type: 'sine', vol: 0.1, slideTo: 70 }); this.noise(0.07, { vol: 0.04, freq: 500, q: 0.8 }); break;   // soft thup on the trail
+        case 'egg': { const c = Math.min(7, Math.max(0, (o.combo || 1) - 1)) % 8; const n = 79 + PENTA[c]; T(NOTE(n), 0.2, { type: 'sine', vol: 0.11 }); T(NOTE(n) * 4, 0.05, { type: 'sine', vol: 0.025 }); T(NOTE(n + 12), 0.12, { type: 'triangle', vol: 0.03, at: 0.02 }); break; }   // marimba plink, climbing the scale with the streak
         case 'combo': { const c = Math.min(6, Math.floor((o.combo || 10) / 10)); [0, 4, 7, 12].forEach((s, i) => T(NOTE(79 + c * 2 + s), 0.12, { type: 'triangle', vol: 0.08, at: 0.08 + i * 0.05 })); break; }
-        case 'bump': T(330, 0.26, { type: 'sine', vol: 0.15, slideTo: 140 }); T(200, 0.22, { type: 'triangle', vol: 0.06, at: 0.1, slideTo: 440 }); this.noise(0.08, { vol: 0.06, freq: 700 }); break;   // bonk-boing
+        case 'bump': if (o.kind === 'blocks') { T(120, 0.22, { type: 'sine', vol: 0.16, slideTo: 60 }); this.noise(0.12, { vol: 0.08, freq: 400, q: 0.7 }); T(330, 0.2, { type: 'sine', vol: 0.06, at: 0.1, slideTo: 520 }); break; }   // log: squish-thud
+          if (o.kind === 'ball') { T(240, 0.16, { type: 'sine', vol: 0.14, slideTo: 460 }); this.noise(0.3, { vol: 0.05, freq: 2600, slideTo: 1200, q: 0.5 }); break; }   // puffball: bwop + pff
+          T(330, 0.26, { type: 'sine', vol: 0.15, slideTo: 140 }); T(200, 0.22, { type: 'triangle', vol: 0.06, at: 0.1, slideTo: 440 }); this.noise(0.08, { vol: 0.06, freq: 700 }); break;   // bonk-boing
         case 'ball': { const v = 0.07 * (1 - 0.6 * (o.far || 0)); T(240, 0.1, { type: 'sine', vol: v, slideTo: 420 }); T(160, 0.08, { type: 'sine', vol: v * 0.5, slideTo: 90 }); break; }   // bwop
-        case 'gravity': { const up = !!o.up; this.noise(0.5, { vol: 0.05, freq: up ? 500 : 1800, slideTo: up ? 1800 : 500, q: 1.1 });
-          for (let i = 0; i < 6; i++) T(NOTE((up ? 64 : 76) + (up ? i : -i) * 2), 0.09, { type: 'sine', vol: 0.06, at: i * 0.06 }); break; }   // wobble-whoosh: slides down for floaty, up for heavy
+        case 'lantern': T(NOTE(91), 0.25, { type: 'sine', vol: 0.08 }); T(NOTE(96), 0.3, { type: 'sine', vol: 0.05, at: 0.05 }); T(NOTE(60), 0.9, { type: 'triangle', vol: 0.06, attack: 0.3, at: 0.05, slideTo: NOTE(67) }); break;   // tink + warm swell
         case 'heartLost': T(NOTE(69), 0.18, { type: 'sine', vol: 0.1 }); T(NOTE(65), 0.3, { type: 'sine', vol: 0.1, at: 0.16 }); break;
         case 'heartGain': [0, 4, 7].forEach((s, i) => T(NOTE(79 + s), 0.18, { type: 'sine', vol: 0.1, at: 0.4 + i * 0.07 })); break;
         case 'level': this.noise(0.45, { vol: 0.07, freq: 2500, slideTo: 900, q: 0.6 }); [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => T(NOTE(72 + s), 0.24, { type: 'triangle', vol: 0.18, at: 0.3 + i * 0.1 })); break;
@@ -129,7 +130,7 @@
 
     // ---------- music ----------
     setLevel(zone, loop) { this.zone = ((zone || 0) % 4 + 4) % 4; this.loop = loop || 0; },
-    _rainBed() {   // a very quiet, looping room-hush noise under the music
+    _rainBed() {   // a very quiet, looping valley-breeze noise under the music
       const c = this.ctx; if (!c || this._rain) return;
       const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
       const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5;
@@ -180,6 +181,8 @@
           const s = PENTA[Math.floor(r * 997) % PENTA.length];
           this.tone(NOTE(m.root + 12 + s), spb * 1.4, { type: m.lead, vol: 0.07, dest: this.music, when: t });
         }
+        if (m.birds && inBar === 1 && r > 0.45) { const f0 = 2400 + r * 900; for (let i = 0; i < 3; i++) this.tone(f0 + i * 140, 0.06, { type: 'sine', vol: 0.02, slideTo: f0 + 500, dest: this.music, when: t + spb * 0.3 + i * 0.08 }); }   // dawn birds
+        if (m.crickets && inBar !== 0) for (let i = 0; i < 3; i++) this.tone(4200, 0.025, { type: 'square', vol: 0.004, dest: this.music, when: t + spb * 0.5 + i * 0.045 });   // night crickets
         if (m.bell && r > 0.8) this.tone(NOTE(m.root + 31), spb * 2, { type: 'sine', vol: 0.03, dest: this.music, when: t + spb / 2 });
         this._next += spb; this._beat++;
       }

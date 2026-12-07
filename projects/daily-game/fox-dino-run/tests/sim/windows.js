@@ -1,9 +1,9 @@
-// Otto's Playroom Dash — jump timing windows per biome gravity: how precise must a jump be?
+// Tansy's Dino Egg Dash — jump timing windows per time of day: how precise must a jump be?
 //   [NV=13] node tests/sim/windows.js [patch.json]
-// Isolated world per case (gravity snapped to the biome, no generated track), one obstacle in Otto's lane, then a sweep
-// of take-off times (5 ms grid) from 1.2 s before Otto reaches it to the moment he does. Prints the width of the
-// clearing window(s) in ms. Balls: rolling in from the left side, timed to be centred on Otto's lane when he gets
-// there, over NV roll speeds (env NV, default 7 = 7 bounce phases); "under" = he passes without jumping (a high moon bounce).
+// Isolated world per case (zone snapped, no generated track), one obstacle in Tansy's lane, then a sweep
+// of take-off times (5 ms grid) from 1.2 s before Tansy reaches it to the moment he does. Prints the width of the
+// clearing window(s) in ms. Balls: rolling in from the left side, timed to be centred on Tansy's lane when he gets
+// there, over NV roll speeds (env NV, default 7 = 7 bounce phases); "under" = she passes without jumping.
 'use strict';
 const fs = require('fs');
 const { loadPatched } = require('./playtest');
@@ -38,7 +38,7 @@ function windowMs(diff, zone, kind, vx) {
   return { total: n * 5, longest: best * 5, under: trial(diff, zone, kind, null, vx) };
 }
 const NV = +(process.env.NV || 7);
-const names = ['meadow 1.0', 'pillows 0.7', 'crayon 1.25', 'stars 0.5'];
+const names = ['dawn', 'noon', 'sunset', 'night'];
 const out = {};
 for (const diff of ['easy', 'normal', 'hard']) {
   console.log(`\n${diff}: zone | blocks window (ms) | ball window ms over ${NV} roll speeds (min / median / max) | ball passable without a jump`);

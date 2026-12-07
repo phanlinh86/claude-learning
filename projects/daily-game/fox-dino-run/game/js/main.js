@@ -1,4 +1,4 @@
-/* main.js — game controller: boot, loop, input (swipes / tap zones / arrow keys move Otto between lanes and jump),
+/* main.js — game controller: boot, loop, input (swipes / tap zones / arrow keys move Tansy between lanes and jump),
  * modes, settings, test hooks. Modes: 'title' (bot demo) → 'playing' ⇄ 'paused' → 'over'. The run lives in TD.World. */
 (function (TD) {
   'use strict';
@@ -55,7 +55,6 @@
     makeWeather() { const wx = new TD.Weather({ width: this.renderer.VW, height: this.renderer.VH, seed: 5 }); wx.setHorizon(this.renderer.horizonY); return wx; },
     _setLevelVisuals(zone, instant) {
       this.weather.setLevel(zone, { instant });
-      if (this.weather.setGravity) this.weather.setGravity(TD.World.CONFIG.zones[zone % 4].gk, { instant });
       this.renderer.setLevel(zone, instant);
       TD.Audio.setLevel(zone, this.world && this.world.loop);
     },
@@ -256,11 +255,11 @@
           case 'egg': if (sound) A.play('egg', { combo: e.combo }); break;
           case 'combo': if (sound) A.play('combo', { combo: e.combo }); break;
           case 'lane': if (sound) A.play('lane', { dir: e.to - e.from }); break;
-          case 'jump': if (sound) A.play('jump', { gk: e.gk }); break;
+          case 'jump': if (sound) A.play('jump'); break;
           case 'land': if (sound) A.play('land'); break;
-          case 'bump': if (sound) A.play('bump'); break;
+          case 'bump': if (sound) A.play('bump', { kind: e.kind }); break;
           case 'ballBounce': if (sound && (e.wall || e.z < 9)) A.play('ball', { far: Math.max(0, e.z) / 9 }); break;
-          case 'gravity': if (this.weather.setGravity) this.weather.setGravity(e.to != null ? e.to : e.gk); if (sound && e.from !== e.to) setTimeout(() => A.play('gravity', { up: e.to > e.from }), 650); break;
+          case 'lantern': if (sound && e.on) A.play('lantern'); break;
           case 'heartLost': if (sound) A.play('heartLost'); break;
           case 'heartGain': if (sound) A.play('heartGain'); break;
           case 'levelUp': this._setLevelVisuals(e.zone, false); if (sound) setTimeout(() => A.play('level'), 200); break;
@@ -276,6 +275,7 @@
       w.update(h);
       const ev = w.drainEvents();
       if (ev.length) this.handleEvents(ev);
+      if (this.weather.setTime && w.tod != null) this.weather.setTime(w.tod);
       this.weather.update(h, this.mode === 'paused' ? 0 : (w.speed || 0));
       if (this.mode === 'playing') this.runT += h;
       if (this.deadT >= 0) this.deadT += h;

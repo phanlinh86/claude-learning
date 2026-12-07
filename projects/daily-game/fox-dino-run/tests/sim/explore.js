@@ -1,4 +1,4 @@
-// Otto's Playroom Dash — quick A/B of candidate CONFIG patches on the groups that matter (kid on Easy, casual adult, bots).
+// Tansy's Dino Egg Dash — quick A/B of candidate CONFIG patches on the groups that matter (kid on Easy, casual adult, bots).
 //   node tests/sim/explore.js [seeds] [name,name,…]      (SIM_GROUPS=wide for more groups)
 // Patches deep-merge into a copy of TD.World.CONFIG (arrays element-wise, e.g. zones: [{gapK: 1.5}]).
 'use strict';
@@ -6,41 +6,20 @@ const { playRound, aggregate } = require('./playtest');
 const seeds = +(process.argv[2] || 120);
 const CANDIDATES = {
   base: null,
-  gap0: { zones: [{ gapK: 1.5 }] },                         // roomier first biome
+  gap0: { zones: [{ gapK: 1.5 }] },                         // roomier first level
   hitZ18: { hitZPad: 0.18 },                                // a little more forgiving in depth
   hearts6: { difficulty: { easy: { hearts: 6 } } },
   easySlow: { difficulty: { easy: { speed: 5.0 } } },
   react12: { difficulty: { easy: { react: 1.25 } } },
-  moon06: { zones: [null, null, null, { gk: 0.6 }] },        // a less extreme moon
-  heavy115: { zones: [null, null, { gk: 1.15 }] },           // a gentler heavy biome
-  exp30: { jumpVexp: 0.30 },                                 // higher apexes in low gravity
-  exp40: { jumpVexp: 0.40 },                                 // lower apexes in low gravity
+  night085: { zones: [null, null, null, { speedK: 0.85 }] },  // slower at night
+  night095: { zones: [null, null, null, { speedK: 0.95 }] },
+  nightGap: { zones: [null, null, null, { gapK: 1.25 }] },   // roomier night
+  nightVis16: { zones: [null, null, null, { vis: [16, 16] }] }, // darker night (the speed cap follows)
+  mist16: { zones: [{ vis: [16, 34] }] },                    // thicker dawn mist
+  sunsetBall2: { zones: [null, null, { patterns: { ball: 2 } }] },
   ballSlow: { ballSpeed: [1.0, 1.5] },
-  ballLow: { ballV: 3.0 },
-  ease08: { gravEase: 0.8 },
-  noHang: { hang: 0 },
-  // --- 2026-11-22 playtest: biome-1 tower hits of the kid models on Easy
-  noT2b1: { zones: [{ patterns: { tower2: 0 } }] },                     // biome 1 = single towers only
-  t2b1h: { zones: [{ patterns: { tower2: 1 } }] },                      // tower2 rarer in biome 1
-  gap16: { zones: [{ gapK: 1.6 }] },
-  egg4: { zones: [{ patterns: { eggLine: 4, eggZig: 3 } }] },     // more egg-only rows between towers
-  easyR13: { difficulty: { easy: { react: 1.3 } } },
-  narrow: { kinds: { tower: { w: 0.3 } }, heroHalfW: 0.25 },           // slightly more forgiving side clearance
-  zpad20: { hitZPad: 0.2 },
-  combo1: { zones: [{ patterns: { tower2: 0 }, gapK: 1.5 }] },
-  combo2: { zones: [{ patterns: { tower2: 0, eggLine: 4, eggZig: 3 }, gapK: 1.5 }], kinds: { tower: { w: 0.3 } } },
-  // ball bounce: lower, quicker-settling hops → moon balls jumpable in every phase, crayon window ×2
-  ballB2: { ballV: 2.8, ballKick: 1.2, ballRest: 0.6 },
-  P1: { zones: [{ patterns: { tower2: 0 } }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6 },
-  P2: { zones: [{ patterns: { tower2: 0 } }, null, { gk: 1.15 }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6 },
-  P3: { zones: [{ patterns: { tower2: 0 } }, null, { patterns: { ball: 2 } }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6 },
-  P4: { zones: [{ patterns: { tower2: 0 } }, null, { gapK: 1.2 }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6 },
-  P5: { zones: [{ patterns: { tower2: 0 } }, null, { gk: 1.15, gapK: 1.2 }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6 },
-  K1: { zones: [{ patterns: { tower2: 0 } }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6, ballSpeed: [0.9, 1.3] },
-  K2: { zones: [{ patterns: { tower2: 0 } }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6, difficulty: { easy: { react: 1.3 } } },
-  K3: { zones: [{ patterns: { tower2: 0 } }, null, { gk: 1.15, gapK: 1.2 }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6, ballSpeed: [1.0, 1.5] },
-  K4: { zones: [{ patterns: { tower2: 0 } }], ballV: 2.8, ballKick: 1.2, ballRest: 0.6, difficulty: { easy: { speed: 5.0 } } },
-  combo3: { zones: [{ patterns: { tower2: 1, eggLine: 4, eggZig: 3 }, gapK: 1.5 }], kinds: { tower: { w: 0.3 } } }
+  t2noon1: { zones: [null, { patterns: { tower2: 1 } }] },
+  narrow: { kinds: { tower: { w: 0.3 } }, heroHalfW: 0.25 }   // slightly more forgiving side clearance
 };
 const only = process.argv[3] ? process.argv[3].split(',') : Object.keys(CANDIDATES);
 const GROUPS = process.env.SIM_GROUPS === 'wide'

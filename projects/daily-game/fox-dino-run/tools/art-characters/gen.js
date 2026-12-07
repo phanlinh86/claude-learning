@@ -1,4 +1,4 @@
-// Generates Otto's Playroom Dash character + item SVGs. 100% original hand-written artwork.
+// Generates Tansy's Dino Egg Dash character + item SVGs. 100% original hand-written artwork.
 // Usage: node gen.js [outDir]
 // Contract: docs/DESIGN.md §3 (style) and §4.1 (files, viewBoxes, anchors).
 const fs = require('fs');
@@ -64,325 +64,308 @@ function taper(c, hw, N = 14) {
 }
 const qb = (a, b, c) => t => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1]];
 
+
 /* ================================ PALETTE ================================ */
-const OT = {
-  fur: '#7a4a2e', shade: '#5e3820', line: '#3b2414', hi: '#9a6442', cream: '#f4e1c1', creamD: '#dcc29a', bean: '#c99f86',
-  mint: '#3ee0b0', mintD: '#22b48c', mintL: '#a6f5dc', coral: '#ff7a6b', coralD: '#d9574a', eye: '#2b2034', nose: '#e27a8a', blush: '#ff9fa8',
+const TS = {
+  fur: '#f07a2a', shade: '#c95a17', line: '#6a2a0c', hi: '#ffa65e', cream: '#fff1dc', creamD: '#e6cba6',
+  sock: '#4a2a20', sockL: '#6e4436', sockLine: '#2a1610', pad: '#8a5a4e',
+  teal: '#1fa7a0', tealD: '#167a76', strap: '#0f5753', tealL: '#7fe0d8',
+  brass: '#e0b04a', brassD: '#a87a22', brassLine: '#5a3e10', glass: '#fff3c4',
+  eye: '#2b2034', nose: '#3a2228', blush: '#ff8f7a',
 };
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-/* ================================ OTTO (back view) ================================ */
-// Shared geometry (all frames): body ellipse (64,72) rx40 ry29, head (64,33) rx28 ry21; feet line y=120.
-const BODY = [64, 72, 40, 29];
-const BODYD = smooth([[64, 46], [86, 49], [100, 62], [104, 80], [96, 97], [64, 103], [32, 97], [24, 80], [28, 62], [42, 49]]);
-const HEADG = [64, 34, 27, 18];
+/* ================================ TANSY (¾ back view) ================================ */
+// Shared geometry (all frames): body (64,72) ≈ 76 wide (x 26..102), head (64,34) rx24 ry19, feet line y=120.
+const BODYD = smooth([[64, 47], [85, 50], [99, 61], [103, 79], [95, 97], [64, 104], [33, 97], [25, 79], [29, 61], [43, 50]]);
+const HEADG = [64, 34, 24, 19];
 
-function limb(a, b, w) {
-  // a soft rounded leg drawn as a thick outlined stroke
+function limb(a, b, w, sockFrom = 0.5) {
   const d = `M${f1(a[0])},${f1(a[1])} L${f1(b[0])},${f1(b[1])}`;
-  return P(d, st(OT.line, w + 6)) + P(d, st(OT.fur, w));
+  const m = [a[0] + (b[0] - a[0]) * sockFrom, a[1] + (b[1] - a[1]) * sockFrom];
+  const ds = `M${f1(m[0])},${f1(m[1])} L${f1(b[0])},${f1(b[1])}`;
+  return P(d, st(TS.line, w + 6)) + P(d, st(TS.fur, w)) + P(ds, st(TS.sock, w));
 }
 function frontLeg(x, footY, sg) {
-  // far (front) legs peeking out at the sides under the body; footY = bottom of the paw
-  return limb([x - sg * 2, 84], [x, footY - 6], 11) + E(x + sg * 1.5, footY - 4, 8, 4.6, fs_(OT.cream, OT.line, 3)) +
-    P(`M${x - 3 + sg * 1.5},${footY - 6} L${x - 3 + sg * 1.5},${footY - 3} M${x + 3 + sg * 1.5},${footY - 6} L${x + 3 + sg * 1.5},${footY - 3}`, st(OT.creamD, 1.6));
+  return limb([x - sg * 2, 82], [x, footY - 6], 10, 0.4) + E(x + sg * 1.5, footY - 4, 7.5, 4.6, fs_(TS.sock, TS.sockLine, 3));
 }
 function hindLeg(x, o) {
-  // o.y = centre of the paw, o.ry = how much of the sole faces the camera (lifted = bigger), o.rot tilt
   const { y, ry = 5, rot = 0 } = o;
   const k = ry / 7;
-  let s = limb([x, 94], [x + rot * 0.15, y - 3], 15);
-  s += `<g transform="translate(${x + rot * 0.15},${y}) rotate(${rot})">` + E(0, 0, 11, ry + 1.5, fs_(OT.cream, OT.line, 3));
-  if (ry >= 5) s += E(0, 1.8 * k, 4.4, 3.2 * k, `fill="${OT.bean}"`) + Ci(-5.6, -2.6 * k, 1.9, `fill="${OT.bean}"`) + Ci(0, -4 * k, 1.9, `fill="${OT.bean}"`) + Ci(5.6, -2.6 * k, 1.9, `fill="${OT.bean}"`);
-  else s += P('M-5,0 L-5,3 M0,0.5 L0,3.5 M5,0 L5,3', st(OT.creamD, 1.8));
+  let s = limb([x, 90], [x + rot * 0.15, y - 3], 14, 0.5);
+  s += `<g transform="translate(${f1(x + rot * 0.15)},${y}) rotate(${rot})">` + E(0, 0, 10.5, ry + 1.5, fs_(TS.sock, TS.sockLine, 3));
+  if (ry >= 5) s += E(0, 1.6 * k, 4.2, 3 * k, `fill="${TS.pad}"`) + Ci(-5.2, -2.6 * k, 1.8, `fill="${TS.pad}"`) + Ci(0, -4 * k, 1.8, `fill="${TS.pad}"`) + Ci(5.2, -2.6 * k, 1.8, `fill="${TS.pad}"`);
+  else s += P('M-4.5,0 L-4.5,2.6 M0,0.4 L0,3 M4.5,0 L4.5,2.6', st(TS.sockL, 1.6));
   return s + '</g>';
 }
-function tail(tip, mid, base = [64, 86]) {
-  // the long, thick otter tail: stays thick, tapers to a rounded tip, sweeps out to the side on the floor
+// big fluffy tail with a cream tip: centreline base → mid → tip (quadratic), scalloped fluffy edge
+function fluffy(c, hw, N, bump) {
+  const L = [], Rr = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, a = c(Math.max(0, t - 0.01)), b = c(Math.min(1, t + 0.01));
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, p = c(t);
+    const w = hw(t) + (i % 2 && i > 0 && i < N ? bump : 0);
+    L.push([p[0] + nx * w, p[1] + ny * w]); Rr.push([p[0] - nx * w, p[1] - ny * w]);
+  }
+  // rounded tip: two points beyond the end
+  const e = c(1), q = c(0.98), dx = e[0] - q[0], dy = e[1] - q[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, w = hw(1);
+  const tip = [[e[0] + ux * w * 0.9 - uy * w * 0.6, e[1] + uy * w * 0.9 + ux * w * 0.6], [e[0] + ux * w * 1.15, e[1] + uy * w * 1.15], [e[0] + ux * w * 0.9 + uy * w * 0.6, e[1] + uy * w * 0.9 - ux * w * 0.6]];
+  return smooth([...L, ...tip, ...Rr.reverse()]);
+}
+let tailMaxY = 0;
+function tail(id, tip, mid, base = [64, 92]) {
   const c = qb(base, mid, tip);
-  const hw = t => 11.5 * (1 - Math.pow(t, 2.2)) + 2.6;
-  const d = taper(c, hw, 18);
-  const tipD = taper(t => c(0.78 + t * 0.22), t => hw(0.78 + t * 0.22) + 0.2, 6);
-  const hiD = taper(t => { const u = 0.08 + t * 0.6, p = c(u), q = c(u + 0.01), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, k = (tip[0] < base[0] ? -1 : 1) * hw(u) * 0.45; return [p[0] + dy / l * k, p[1] - dx / l * k]; }, t => 2.4 * (1 - t) + 0.8);
-  return P(d, fs_(OT.fur, OT.line, 3)) + P(tipD, `fill="${OT.shade}"`) + P(d, st(OT.line, 3)) + P(hiD, `fill="${OT.hi}"`) ;
+  const hw = t => 6 + 13 * Math.pow(Math.sin(Math.PI * (0.1 + 0.78 * t)), 0.75);
+  const d = fluffy(c, hw, 12, 2.8);
+  d.replace(/-?\d+(\.\d+)?,(-?\d+(\.\d+)?)/g, (m, x, xf, y) => { tailMaxY = Math.max(tailMaxY, +y); return m; });
+  // cream tip: everything past a zigzag line across the tail at t = 0.68
+  const t0 = 0.68, p0 = c(t0), q0 = c(t0 + 0.01), l = Math.hypot(q0[0] - p0[0], q0[1] - p0[1]) || 1, ux = (q0[0] - p0[0]) / l, uy = (q0[1] - p0[1]) / l, nx = -uy, ny = ux;
+  const zz = [];
+  for (let i = -4; i <= 4; i++) { const o = i * 5.5, a = i % 2 ? 2.6 : -1.4; zz.push([p0[0] + nx * o + ux * a, p0[1] + ny * o + uy * a]); }
+  const tipD = poly([...zz, [p0[0] + nx * 26 + ux * 60, p0[1] + ny * 26 + uy * 60], [p0[0] - nx * 26 + ux * 60, p0[1] - ny * 26 + uy * 60]].reverse().slice(0).reverse());
+  const clip = `<defs><clipPath id="${id}t"><path d="${d}"/></clipPath></defs>`;
+  const sh = `<g transform="translate(-2.5,-3)">${P(d, `fill="${TS.fur}"`)}</g>`;
+    return clip + P(d, `fill="${TS.shade}"`) + `<g clip-path="url(#${id}t)">` + sh + P(tipD, `fill="${TS.creamD}"`) +
+    `<g transform="translate(-2,-2.5)">${P(tipD, `fill="${TS.cream}"`)}</g></g>` + P(d, st(TS.line, 3));
 }
 function body(id) {
-  const clip = `<clipPath id="${id}b"><path d="${BODYD}"/></clipPath>`;
-  return `<defs>${clip}</defs>` + P(BODYD, fs_(OT.shade, OT.line, 3.2)) +
-    `<g clip-path="url(#${id}b)">` + E(BODY[0] - 7, BODY[1] - 6, BODY[2] - 3, BODY[3] - 2, `fill="${OT.fur}"`) + '</g>' +
-    P(BODYD, st(OT.line, 3.2)) +
-    // fur tufts + highlight on the round back
-    P('M40,74 q3,-3 6,0 M76,84 q3,-3 6,0 M56,90 q3,-3 6,0', st(OT.shade, 2.2)) +
-    E(44, 60, 10, 5, `transform="rotate(-28 44 60)" fill="${OT.hi}"`);
+  const clip = `<defs><clipPath id="${id}b"><path d="${BODYD}"/></clipPath></defs>`;
+  return clip + P(BODYD, `fill="${TS.shade}"`) + `<g clip-path="url(#${id}b)">` + E(58, 66, 38, 29, `fill="${TS.fur}"`) +
+    // soft spine stripe
+    P('M64,50 Q66,74 64,100', st(TS.shade, 5) + ' opacity="0.35"') + '</g>' + P(BODYD, st(TS.line, 3.2)) +
+    P('M36,80 q3,-3 6,0 M86,88 q3,-3 6,0', st(TS.shade, 2)) + E(38, 62, 8, 4, `transform="rotate(-30 38 62)" fill="${TS.hi}"`);
 }
-function head(face, id, earsBack = false) {
+function ear(side, flat, id) {
+  // left ear (side -1); right ear mirrored. Dark back, orange base, light rim on the outer edge.
+  const m = x => side < 0 ? x : 128 - x;
+  const A = [m(42), 28], B = [m(59), 18], T = [m(33), 1];
+  const d = `M${A[0]},${A[1]} Q${m(35)},${14} ${T[0]},${T[1]} Q${m(51)},${6} ${B[0]},${B[1]} Z`;
+  const pivot = [m(50), 23];
+  const g = flat ? `<g transform="rotate(${side * 58} ${pivot[0]} ${pivot[1]})">` : '<g>';
+  return g + `<defs><clipPath id="${id}e${side}"><path d="${d}"/></clipPath></defs>` + P(d, `fill="${TS.sock}"`) +
+    `<g clip-path="url(#${id}e${side})">` + E(m(52), 27, 12, 9, `fill="${TS.fur}"`) + E(m(53), 26, 9, 6, `fill="${TS.fur}"`) +
+    P(`M${m(37)},6 Q${m(38)},16 ${m(44)},24`, st(TS.sockL, 2.4)) + '</g>' + P(d, st(TS.sockLine, 3)) + '</g>';
+}
+function ruff(side) {
+  const m = x => side < 0 ? x : 128 - x;
+  const p = [[48, 27], [32, 30], [23, 37], [31, 41], [24, 48], [36, 50], [33, 56], [46, 53]].map(([x, y]) => [m(x), y]);
+  return P(smooth(p), fs_(TS.cream, TS.line, 3)) + P(`M${m(31)},${41} L${m(37)},${42} M${m(36)},${50} L${m(41)},${50}`, st(TS.creamD, 2));
+}
+function head(face, id) {
   const [hx, hy, rx, ry] = HEADG;
-  let s = '';
-  // cheeks / whisker pads peeking out at the sides (otters have wide cream muzzles) + whiskers
-  const cheekL = face === 'ouch' ? null : [39, 43], cheekR = face === 'happy' ? null : [89, 43];
-  [cheekL, cheekR].forEach((c, i) => {
-    if (!c) return;
-    const sg = i ? 1 : -1;
-    s += P(`M${c[0] + sg * 6},${c[1] - 2} L${c[0] + sg * 20},${c[1] - 7} M${c[0] + sg * 6},${c[1] + 2} L${c[0] + sg * 21},${c[1] + 2} M${c[0] + sg * 5},${c[1] + 5} L${c[0] + sg * 18},${c[1] + 10}`, st(OT.line, 1.6));
-    s += E(c[0], c[1], 6.5, 5, fs_(OT.cream, OT.line, 3));
-  });
-  // small round ears
-  const ear = (x, y, flip) => earsBack
-    ? E(x, y + 5, 7.5, 4.2, `transform="rotate(${flip * 28} ${x} ${y + 5})" ${fs_(OT.fur, OT.line, 3)}`)
-    : Ci(x, y, 5, fs_(OT.fur, OT.line, 3)) + Ci(x + flip * 0.6, y + 0.6, 2.3, `fill="${OT.shade}"`);
-  s += ear(41, 24, -1) + ear(87, 24, 1);
-  // muzzle sticking out when the head is turned
-  if (face === 'ouch') s += E(37, 40, 13, 10, fs_(OT.cream, OT.line, 3));
-  if (face === 'happy') s += E(91, 40, 13, 10, fs_(OT.cream, OT.line, 3));
-  const clip = `<clipPath id="${id}h">${E(hx, hy, rx, ry)}</clipPath>`;
-  s += `<defs>${clip}</defs>` + E(hx, hy, rx, ry, `fill="${OT.shade}"`) +
-    `<g clip-path="url(#${id}h)">` + E(hx - 4, hy - 4, rx - 1, ry - 2, `fill="${OT.fur}"`) +
-    (face === 'ouch' ? E(38, 42, 13, 10, `fill="${OT.cream}"`) : '') + (face === 'happy' ? E(90, 42, 13, 10, `fill="${OT.cream}"`) : '') + '</g>' +
-    E(hx, hy, rx, ry, st(OT.line, 3.2)) +
-    E(52, 20, 9, 4.5, `transform="rotate(-20 52 20)" fill="${OT.hi}"`) +
-    P('M60,19 q2,-2.5 4.5,-0.5 M66,18.5 q2,-2.5 4.5,0', st(OT.shade, 1.8));
+  const flat = face === 'ouch';
+  let s = ear(-1, flat, id) + ear(1, flat, id) + ruff(-1) + ruff(1);
+  // the muzzle sticking out when the head is turned
+  if (face === 'ouch') s += P('M48,30 Q30,32 19,41 Q30,49 48,47 Z', fs_(TS.cream, TS.line, 3));
+  if (face === 'happy') s += P('M80,30 Q98,32 109,41 Q98,49 80,47 Z', fs_(TS.cream, TS.line, 3));
+  s += `<defs><clipPath id="${id}h">${E(hx, hy, rx, ry)}</clipPath></defs>` + E(hx, hy, rx, ry, `fill="${TS.shade}"`) +
+    `<g clip-path="url(#${id}h)">` + E(hx - 3, hy - 4, rx - 1, ry - 2, `fill="${TS.fur}"`) +
+    (face === 'ouch' ? E(44, 42, 10, 8, `fill="${TS.cream}"`) : '') + (face === 'happy' ? E(84, 42, 10, 8, `fill="${TS.cream}"`) : '') + '</g>' +
+    E(hx, hy, rx, ry, st(TS.line, 3.2)) + E(54, 22, 8, 4, `transform="rotate(-18 54 22)" fill="${TS.hi}"`) +
+    P('M59,17 q2.5,-3 5,-0.5 q2.5,-3 5,0.5', st(TS.shade, 1.8));
   if (face === 'ouch') {
-    // squeezed eye ">" over the left shoulder, pink nose at the muzzle tip, blush, swirl star
-    s += P('M42,27 L48,31 L42,35', st(OT.eye, 3)) + E(25.5, 38, 4.2, 3.2, fs_(OT.nose, OT.line, 1.6)) +
-      E(45, 42, 3.4, 2.2, `fill="${OT.blush}" opacity="0.9"`) + P('M28,45 q4,2 8,0', st(OT.line, 2));
-    s += P(starPath(98, 9, 7, 3.2), fs_('#ffd23f', '#b88a12', 1.6)) +
-      P('M84,14 C82,6 92,2 96,8 C99,13 92,16 90,11', st('#ffffff', 1.8)) + P('M84,14 C82,6 92,2 96,8 C99,13 92,16 90,11', st(OT.line, 0.8) + ' opacity="0.5"');
+    s += E(19.5, 41, 4, 3.2, `fill="${TS.nose}"`) + Ci(18.5, 39.8, 1, 'fill="#ffffff" opacity="0.8"') +
+      P('M40,25 L47,29.5 L40,34', st(TS.eye, 3)) + E(46, 41, 3.4, 2.2, `fill="${TS.blush}" opacity="0.85"`) + P('M26,46 q4,1.6 8,-0.5', st(TS.line, 2));
+    s += P(starPath(100, 12, 7, 3.2), fs_('#ffd23f', '#b88a12', 1.6)) +
+      P('M84,16 C82,8 92,4 96,10 C99,15 92,18 90,13', st('#ffffff', 1.8));
   } else if (face === 'happy') {
-    // ^ eye, pink nose, big smile looking back over the right shoulder
-    s += P('M78,31 Q83,24 88,31', st(OT.eye, 3.2)) + E(102.5, 38, 4.2, 3.2, fs_(OT.nose, OT.line, 1.6)) +
-      E(83, 41, 3.6, 2.4, `fill="${OT.blush}" opacity="0.9"`) +
-      P('M87,44 Q94,52 102,44 Q95,48 87,44 Z', fs_(OT.eye, OT.eye, 2)) + P('M91,47.5 Q94,50 97,47.6', st('#ff9aa8', 1.6));
+    s += E(108.5, 41, 4, 3.2, `fill="${TS.nose}"`) + Ci(107.5, 39.8, 1, 'fill="#ffffff" opacity="0.8"') +
+      P('M76,31 Q81,24 86,31', st(TS.eye, 3.2)) + E(82, 41, 3.6, 2.4, `fill="${TS.blush}" opacity="0.85"`) +
+      P('M88,46 Q96,54 104,46 Q96,50 88,46 Z', fs_(TS.eye, TS.eye, 2)) + P('M92,49.4 Q96,51.6 99,49.5', st('#ff9aa8', 1.6));
   }
   return s;
 }
-function scarfBand() {
-  const d = 'M33,52 Q64,66 95,52 L97,61 Q64,78 31,61 Z';
-  let s = P(d, fs_(OT.mint, OT.line, 3));
-  s += P('M33,57 Q64,72 96,57', st(OT.coral, 3)); // coral stripe
-  // knit ribs
-  for (let x = 38; x <= 90; x += 6) {
-    const yT = 52 + 14 * (1 - Math.pow((x - 64) / 31, 2)) * 0.5, yB = yT + 9;
-    s += P(`M${x},${f1(yT + 1.5)} L${x + 1},${f1(yB - 1.5)}`, st(OT.mintD, 1.4) + ' opacity="0.75"');
-  }
-  s += P('M40,55 Q52,61 60,62', st(OT.mintL, 1.6));
+function satchel() {
+  let s = '';
+  // straps over the shoulders
+  for (const d of ['M49,60 Q44,53 40,49', 'M75,60 Q80,53 86,49']) s += P(d, st(TS.sockLine, 7)) + P(d, st(TS.strap, 4));
+  s += `<rect x="44" y="58" width="36" height="28" rx="7" ${fs_(TS.tealD, TS.strap, 3)}/>`;
+  s += P('M44,65 Q44,57 51,57 L73,57 Q80,57 80,65 L80,72 Q62,81 44,72 Z', fs_(TS.teal, TS.strap, 3));
+  s += P('M48,70.5 Q62,77 76,70.5', st(TS.tealL, 1.2) + ' stroke-dasharray="2 2" opacity="0.8"');
+  s += P('M49,61 L60,61', st(TS.tealL, 2) + ' opacity="0.85"');
+  s += `<rect x="58.5" y="72" width="7" height="8" rx="1.6" ${fs_(TS.brass, TS.brassLine, 1.8)}/>` + Ci(62, 76, 1.2, `fill="${TS.brassLine}"`);
+  // side loop for the lantern
+  s += Ci(81, 71, 3, st(TS.brassLine, 3.6)) + Ci(81, 71, 3, st(TS.brass, 1.8));
   return s;
 }
-function scarfEnd(a, b, ph, w = 6.5) {
-  // a knitted ribbon from knot a to tip b with a flapping wave; coral stripe near the tip + fringe
-  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-  const c = t => { const o = Math.sin(t * Math.PI * 1.6 + ph) * 3.2 * t; return [a[0] + dx * t + nx * o, a[1] + dy * t + ny * o]; };
-  const hw = t => w * (0.82 + 0.18 * t);
-  const N = 10, Lp = [], Rp = [];
-  for (let i = 0; i <= N; i++) { const t = i / N, p = c(t), h = hw(t); Lp.push([p[0] + nx * h, p[1] + ny * h]); Rp.push([p[0] - nx * h, p[1] - ny * h]); }
-  const pathOf = (t0, t1) => {
-    const l = [], r = [];
-    for (let i = 0; i <= 6; i++) { const t = t0 + (t1 - t0) * i / 6, p = c(t), h = hw(t); l.push([p[0] + nx * h, p[1] + ny * h]); r.push([p[0] - nx * h, p[1] - ny * h]); }
-    return line([...l, ...r.reverse()]) + ' Z';
-  };
-  let s = P(line([...Lp, ...Rp.slice().reverse()]) + ' Z', fs_(OT.mint, OT.line, 3));
-  s += P(pathOf(0.62, 0.78), `fill="${OT.coral}"`);
-  s += P(pathOf(0.05, 0.55).replace(/ Z$/, ''), 'fill="none"');
-  s += P(line([0.15, 0.35, 0.55].map(t => c(t))), st(OT.mintD, 1.4) + ' opacity="0.7"');
-  // fringe
-  const e = c(1), h = hw(1);
-  for (const k of [-0.7, 0, 0.7]) {
-    const q = [e[0] + nx * h * k, e[1] + ny * h * k];
-    s += P(`M${f1(q[0])},${f1(q[1])} L${f1(q[0] + ux * 5 + nx * k * 1.5)},${f1(q[1] + uy * 5 + ny * k * 1.5)}`, st(OT.mintD, 2.4));
-  }
-  return P(line([...Lp, ...Rp.slice().reverse()]) + ' Z', st(OT.line, 3)) + s;
-}
-function scarfKnot() {
-  return E(78, 66, 8, 6.5, fs_(OT.mint, OT.line, 3)) + P('M73,64 Q78,62 83,64', st(OT.mintD, 1.6)) + E(76, 64, 2.6, 1.6, `fill="${OT.mintL}"`);
+function lantern(hx, hy, ang) {
+  let s = `<g transform="rotate(${ang} ${hx} ${hy})">`;
+  s += P(`M${hx},${hy} L${hx},${hy + 5}`, st(TS.brassLine, 2.2));
+  s += P(`M${hx - 3.5},${hy + 7} Q${hx},${hy + 1} ${hx + 3.5},${hy + 7}`, st(TS.brassLine, 1.8));
+  s += P(poly([[hx - 6, hy + 10], [hx - 3.5, hy + 6], [hx + 3.5, hy + 6], [hx + 6, hy + 10]]), fs_(TS.brass, TS.brassLine, 2));
+  s += `<rect x="${hx - 5.5}" y="${hy + 10}" width="11" height="12" rx="3" ${fs_(TS.glass, TS.brassLine, 2)}/>`;
+  s += Ci(hx, hy + 16, 2.6, 'fill="#ffd66b"') + P(`M${hx - 2.5},${hy + 12.5} L${hx - 2.5},${hy + 15}`, st('#ffffff', 1.4));
+  s += `<rect x="${hx - 6.5}" y="${hy + 21}" width="13" height="4" rx="1.5" ${fs_(TS.brassD, TS.brassLine, 2)}/>`;
+  return s + '</g>';
 }
 
-function otto(o) {
+function tansy(o) {
   const id = o.id, b = o.bob || 0;
-  let lower = '';
-  // far front legs first
-  lower += frontLeg(30, o.fl, -1) + frontLeg(98, o.fr, 1);
-  let up = body(id);
+  let s = frontLeg(30, o.fl, -1) + frontLeg(98, o.fr, 1) + hindLeg(44, o.hl) + hindLeg(84, o.hr);
+  let up = head(o.face, id) + body(id);
   if (o.wave) {
-    // front paw waving up at the right side (behind head, over the body side)
-    up += P('M94,70 Q108,62 112,46', st(OT.line, 15)) + P('M94,70 Q108,62 112,46', st(OT.fur, 9)) +
-      E(113, 41, 8, 9, `transform="rotate(16 113 41)" ${fs_(OT.cream, OT.line, 3)}`) +
-      P('M106,33 L104,29 M113,31 L113,27 M120,34 L123,31', st(OT.creamD, 2)) +
-      P('M121,48 Q126,42 124,36', st(OT.line, 2) + ' opacity="0.55"');
+    up += P('M94,68 Q108,60 111,44', st(TS.line, 14)) + P('M94,68 Q108,60 111,44', st(TS.fur, 8)) + P('M107,55 Q110,50 111,44', st(TS.sock, 8)) +
+      `<g transform="rotate(16 112 39)">` + E(112, 39, 9, 9.5, fs_(TS.sock, TS.sockLine, 3)) + Ci(105.5, 31.5, 3.6, fs_(TS.sock, TS.sockLine, 2.4)) + Ci(112, 29, 3.8, fs_(TS.sock, TS.sockLine, 2.4)) + Ci(118.5, 31.5, 3.6, fs_(TS.sock, TS.sockLine, 2.4)) + E(112, 40.5, 4.5, 3.6, `fill="${TS.pad}"`) + '</g>' +
+      P('M121,46 Q126,40 124,34', st(TS.line, 2) + ' opacity="0.55"');
   }
-  // the rump is redrawn (clipped to a rounded rump ellipse) over the tail root and leg tops so they grow out from under the body
-  const rump = `<defs><clipPath id="${id}r"><ellipse cx="64" cy="66" rx="46" ry="29"/></clipPath></defs>` +
-    `<g clip-path="url(#${id}r)"><g clip-path="url(#${id}b)">` + P(BODYD, `fill="${OT.shade}"`) + E(BODY[0] - 7, BODY[1] - 6, BODY[2] - 3, BODY[3] - 2, `fill="${OT.fur}"`) +
-    P('M40,74 q3,-3 6,0 M76,84 q3,-3 6,0', st(OT.shade, 2.2)) + '</g></g>' + P(BODYD, st(OT.line, 3.2) + ` clip-path="url(#${id}r)"`);
-  let mid = hindLeg(44, o.hl) + hindLeg(84, o.hr) + tail(o.tail[1], o.tail[0]) + `<g transform="translate(0,${b})">` + rump + '</g>';
-  const ends = scarfEnd([80, 66], o.scarf[0], o.ph, 6) + scarfEnd([78, 68], o.scarf[1], o.ph + 1.3, 5.5);
-  const top = head(o.face, id, o.earsBack) + scarfBand() + (o.endsBehind ? '' : ends) + scarfKnot();
-  // body/head bob is a translate of the upper group; legs stay planted on the feet line
-  return lower + `<g transform="translate(0,${b})">` + (o.endsBehind ? ends : '') + up + `</g>` + mid + `<g transform="translate(0,${b})">` + top + `</g>`;
+  up += satchel();
+  const lan = lantern(83, 73, o.lan || 0);
+  s += `<g transform="translate(0,${b})">` + up + (o.lanBehind ? lan : '') + tail(id, o.tail[1], o.tail[0]) + (o.lanBehind ? '' : lan) + '</g>';
+  return s;
 }
 
-// Run cycle: frame 0 left hind planted / right hind kicked back; 2 mirrored; 1 & 3 passing (both mid) with a -2 px bob.
+// Run cycle: frame 0 left hind planted / right kicked; 2 mirrored; 1 & 3 passing with a −2 px bob. Tail swishes, lantern swings.
 const RUN = [
-  { fl: 112, fr: 106, hl: { y: 115, ry: 4 }, hr: { y: 107, ry: 7, rot: 8 }, tail: [[78, 124], [114, 108]], scarf: [[110, 76], [102, 88]], ph: 0 },
-  { fl: 109, fr: 109, hl: { y: 111, ry: 5.5 }, hr: { y: 112, ry: 5.5 }, tail: [[70, 126], [100, 122]], scarf: [[112, 70], [104, 84]], ph: 1.6, bob: -2 },
-  { fl: 106, fr: 112, hl: { y: 107, ry: 7, rot: -8 }, hr: { y: 115, ry: 4 }, tail: [[50, 124], [14, 108]], scarf: [[108, 80], [101, 91]], ph: 3.1 },
-  { fl: 109, fr: 109, hl: { y: 112, ry: 5.5 }, hr: { y: 111, ry: 5.5 }, tail: [[58, 126], [28, 122]], scarf: [[113, 73], [105, 86]], ph: 4.7, bob: -2 },
+  { fl: 112, fr: 106, hl: { y: 115, ry: 4 }, hr: { y: 107, ry: 7, rot: 8 }, tail: [[104, 112], [108, 70]], lan: -10 },
+  { fl: 109, fr: 109, hl: { y: 111, ry: 5.5 }, hr: { y: 112, ry: 5.5 }, tail: [[88, 118], [106, 92]], lan: 0, bob: -2 },
+  { fl: 106, fr: 112, hl: { y: 107, ry: 7, rot: -8 }, hr: { y: 115, ry: 4 }, tail: [[24, 112], [20, 70]], lan: 10 },
+  { fl: 109, fr: 109, hl: { y: 112, ry: 5.5 }, hr: { y: 111, ry: 5.5 }, tail: [[40, 118], [22, 92]], lan: 0, bob: -2 },
 ];
-RUN.forEach((r, i) => write(`tansy_${i}.svg`, svg(128, 128, otto({ id: 'o' + i, ...r }))));
-write('tansy_jump.svg', svg(128, 128, otto({
-  id: 'oj', fl: 100, fr: 100, hl: { y: 113, ry: 7.5, rot: 14 }, hr: { y: 113, ry: 7.5, rot: -14 },
-  tail: [[66, 112], [70, 125]], scarf: [[104, 38], [112, 48]], ph: 0.6, endsBehind: true,
+RUN.forEach((r, i) => write(`tansy_${i}.svg`, svg(128, 128, tansy({ id: 't' + i, ...r }))));
+write('tansy_jump.svg', svg(128, 128, tansy({
+  id: 'tj', fl: 100, fr: 100, hl: { y: 112, ry: 7.5, rot: 14 }, hr: { y: 112, ry: 7.5, rot: -14 },
+  tail: [[32, 110], [14, 78]], lan: 24,
 })));
-write('tansy_ouch.svg', svg(128, 128, otto({
-  id: 'ou', fl: 110, fr: 110, hl: { y: 114, ry: 4.5 }, hr: { y: 110, ry: 6, rot: 10 }, tail: [[80, 122], [116, 104]],
-  scarf: [[110, 84], [100, 94]], ph: 2, face: 'ouch', earsBack: true,
+write('tansy_ouch.svg', svg(128, 128, tansy({
+  id: 'tu', fl: 110, fr: 110, hl: { y: 114, ry: 4.5 }, hr: { y: 110, ry: 6, rot: 10 }, tail: [[98, 116], [106, 86]], lan: -16, face: 'ouch',
 })));
-write('tansy_happy.svg', svg(128, 128, otto({
-  id: 'oh', fl: 112, fr: 112, hl: { y: 115, ry: 4 }, hr: { y: 115, ry: 4 }, tail: [[48, 124], [14, 110]],
-  scarf: [[110, 80], [102, 90]], ph: 1, face: 'happy', wave: true, endsBehind: true,
+write('tansy_happy.svg', svg(128, 128, tansy({
+  id: 'th', fl: 112, fr: 112, hl: { y: 115, ry: 4 }, hr: { y: 115, ry: 4 }, tail: [[30, 102], [18, 64]], lan: 4, face: 'happy', wave: true,
 })));
+
+if (tailMaxY > 126) console.warn('tail overflows the feet area: max y', tailMaxY);
 
 /* ================================ EGGS ================================ */
-// centred (32,34), fit in r 26. Light rim = a pale halo stroke under the outline.
+// egg outline: wider at the bottom by k; centred (cx, cy)
+function eggPath(cx, cy, rx, ry, k) {
+  const p = [];
+  for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2, s = Math.sin(t); p.push([cx + rx * Math.cos(t) * (1 + k * s), cy + ry * s]); }
+  return smooth(p);
+}
+const EGGS = [
+  { geo: [32, 35, 21, 24, 0.1], fill: '#fff4dc', shade: '#ecd2a6', line: '#8a5a3a', mark: '#8a5a3a' },
+  { geo: [32, 34, 15.5, 26, 0.14], fill: '#7fd8e6', shade: '#4fb4c8', line: '#1f6a7a', mark: '#2a8a9a' },
+  { geo: [32, 35, 24, 22, 0.07], fill: '#ff8fb3', shade: '#e2668f', line: '#9a2a52', mark: '#ffffff' },
+];
 function egg(kind, id) {
-  const A = [
-    { nut: '#d98a3d', nutD: '#a9611f', cap: '#6b3f22', capD: '#4a2914', capL: '#8f5a35', line: '#4a2914' },
-    { nut: '#ffcc33', nutD: '#d49a12', cap: '#8a7a2a', capD: '#5f531a', capL: '#aea04a', line: '#5a4a10' },
-    { nut: '#ff4f7b', nutD: '#cc2f58', cap: '#1fa7a0', capD: '#137a75', capL: '#5fd3cc', line: '#6a1a33' },
-  ][kind];
-  let nutD, capD, stem, capY;
-  if (kind === 0) { // round classic: plump round nut, wide domed cap
-    nutD = 'M12,30 C12,46 22,57 32,59 C42,57 52,46 52,30 Z';
-    capD = 'M8,31 C8,18 19,11 32,11 C45,11 56,18 56,31 C49,35 15,35 8,31 Z';
-    stem = 'M31,12 Q30,6 35,3'; capY = 31;
-  } else if (kind === 1) { // long slim: narrow tall nut with pointed tip, small tight cap
-    nutD = 'M19,26 C18,44 25,56 32,61 C39,56 46,44 45,26 Z';
-    capD = 'M16,27 C16,17 23,12 32,12 C41,12 48,17 48,27 C42,31 22,31 16,27 Z';
-    stem = 'M32,13 L32,4'; capY = 27;
-  } else { // painted toy egg: egg nut, scalloped teal beret cap with a knob stem
-    nutD = 'M12,31 C12,47 21,57 29.5,59.5 Q32,62.5 34.5,59.5 C43,57 52,47 52,31 Z';
-    capD = 'M8,32 C7,19 18,11 32,11 C46,11 57,19 56,32 C50,37 14,37 8,32 Z';
-    stem = null; capY = 31;
-  }
-  let s = `<defs><clipPath id="${id}n"><path d="${nutD}"/></clipPath><clipPath id="${id}c"><path d="${capD}"/></clipPath></defs>`;
-  // light rim halo
-  s += P(nutD, fs_('#fff6dc', '#fff6dc', 8) + ' opacity="0.85"') + P(capD, fs_('#fff6dc', '#fff6dc', 8) + ' opacity="0.85"');
-  if (stem) s += P(stem, st('#fff6dc', 9) + ' opacity="0.85"');
-  else s += Ci(32, 8, 7, 'fill="#fff6dc" opacity="0.85"');
-  // nut
-  s += P(nutD, `fill="${A.nutD}"`) + `<g clip-path="url(#${id}n)">` + E(29, 36, kind === 1 ? 12 : 18, 22, `fill="${A.nut}"`);
-  if (kind === 2) [[22, 42, 3.8], [40, 40, 4], [33, 52, 3.4]].forEach(([x, y, r]) => { s += Ci(x, y, r, 'fill="#ffffff"'); });
-  if (kind === 1) s += P('M27,34 Q26,46 31,56', st('#ffe680', 2.2));
-  s += '</g>' + P(nutD, st(A.line, 3));
-  // highlight
-  s += kind === 1 ? E(25.5, 40, 2.6, 7, `transform="rotate(8 25.5 40)" fill="#ffffff" opacity="0.9"`) : E(21, 41, 4, 7.5, `transform="rotate(20 21 41)" fill="#ffffff" opacity="0.85"`);
-  // cap
-  s += P(capD, `fill="${A.capD}"`) + `<g clip-path="url(#${id}c)">` + E(30, 18, 30, 15, `fill="${A.cap}"`);
-  if (kind === 0) { // cross-hatch scales
-    for (let x = 6; x <= 58; x += 7) s += P(`M${x},10 L${x + 10},36`, st(A.capD, 1.5)) + P(`M${x + 10},10 L${x},36`, st(A.capD, 1.5));
+  const A = EGGS[kind], [cx, cy, rx, ry, k] = A.geo, d = eggPath(cx, cy, rx, ry, k);
+  let s = `<defs><clipPath id="${id}g"><path d="${d}"/></clipPath></defs>`;
+  s += P(d, fs_('#fffbea', '#fffbea', 7) + ' opacity="0.9"'); // soft light rim
+  s += P(d, `fill="${A.shade}"`) + `<g clip-path="url(#${id}g)">` + E(cx - 3, cy - 4, rx, ry, `fill="${A.fill}"`);
+  seed = 11 + kind * 5;
+  if (kind === 0) {
+    for (let i = 0; i < 16; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.85; s += E(cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r, 1.4 + rnd() * 1.6, 1.1 + rnd() * 1.2, `fill="${A.mark}" transform="rotate(${f1(rnd() * 180)} ${f1(cx + Math.cos(a) * rx * r)} ${f1(cy + Math.sin(a) * ry * r)})"`); }
   } else if (kind === 1) {
-    for (let y = 16; y <= 26; y += 4.5) s += P(`M14,${y} Q32,${y + 4} 50,${y}`, st(A.capD, 1.5));
+    [[26, 20, 4.2], [38, 28, 5], [27, 38, 5.5], [39, 47, 4.5], [30, 53, 3.6], [36, 14, 2.8], [22, 47, 3]].forEach(([x, y, r]) => { s += E(x, y, r, r * 0.85, `fill="${A.mark}"`); });
   } else {
-    s += P('M9,29 Q32,37 55,29', st('#ffffff', 2.6) + ' opacity="0.9"') + P('M11,24 Q32,31 53,24', st(A.capD, 1.6));
+    const zz = []; for (let x = 4, i = 0; x <= 60; x += 6, i++) zz.push([x, i % 2 ? 29 : 37]);
+    s += P(line(zz), st(A.mark, 4.2)) + P(line(zz.map(([x, y]) => [x, y + 7])), st('#ffd1e0', 2));
+    s += Ci(22, 48, 2.4, 'fill="#ffffff" opacity="0.8"') + Ci(42, 49, 2.4, 'fill="#ffffff" opacity="0.8"') + Ci(32, 18, 2.2, 'fill="#ffffff" opacity="0.8"');
   }
-  s += '</g>' + P(capD, st(A.line, 3));
-  s += E(kind === 1 ? 25 : 21, kind === 1 ? 17 : 17, kind === 1 ? 5 : 7, 2.6, `transform="rotate(-18 21 17)" fill="${A.capL}" opacity="0.9"`);
-  if (stem) s += P(stem, st(A.line, 6)) + P(stem, st(A.cap === '#8a7a2a' ? '#6e6120' : '#5a3520', 2.6));
-  else s += Ci(32, 8, 4.6, fs_(A.cap, A.line, 2.6)) + Ci(30.6, 6.6, 1.4, 'fill="#ffffff"');
+  s += '</g>' + P(d, st(A.line, 3));
+  s += E(cx - rx * 0.42, cy - ry * 0.38, 3.4, 6.5, `transform="rotate(22 ${f1(cx - rx * 0.42)} ${f1(cy - ry * 0.38)})" fill="#ffffff" opacity="0.95"`) +
+    Ci(cx - rx * 0.12, cy - ry * 0.72, 1.6, 'fill="#ffffff" opacity="0.9"');
   return s;
 }
-[0, 1, 2].forEach(k => write(`egg_${k}.svg`, svg(64, 64, egg(k, 'a' + k))));
+[0, 1, 2].forEach(k => write(`egg_${k}.svg`, svg(64, 64, egg(k, 'e' + k))));
 
 /* ================================ OBSTACLES ================================ */
-const BL = { red: ['#e8453c', '#b8302a', '#ff8a7a', '#6e1a16'], sun: ['#f6b928', '#c98a12', '#ffe07a', '#6b4a08'], blue: ['#3b6fd8', '#2a50a8', '#8fb0ff', '#16285e'] };
-function cube(x, y, w, h, c, shape, tilt = 0, depth = 12) {
-  // wooden cube: front face x..x+w, y..y+h; top face (lighter) going up-right by depth; side face (darker)
-  const [m, d, l, ln] = c;
-  const cx = x + w / 2, cy = y + h / 2;
-  let s = `<g transform="rotate(${tilt} ${cx} ${y + h})">`;
-  const dx = depth * 0.55, dy = depth;
-  s += P(poly([[x, y], [x + dx, y - dy], [x + w + dx, y - dy], [x + w, y]]), fs_(l, ln, 3));
-  s += P(poly([[x + w, y], [x + w + dx, y - dy], [x + w + dx, y + h - dy], [x + w, y + h]]), fs_(d, ln, 3));
-  s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" ${fs_(m, ln, 3)}/>`;
-  // wood-grain edge bevel + highlight
-  s += P(`M${x + 5},${y + 5} L${x + w - 8},${y + 5}`, st('#ffffff', 2.4) + ' opacity="0.45"');
-  s += `<rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="4" fill="none" stroke="${d}" stroke-width="2" opacity="0.6"/>`;
-  const sz = Math.min(w, h) * 0.3, cream = '#fff4dc';
-  if (shape === 'star') s += P(starPath(cx, cy + 1, sz, sz * 0.45), fs_(cream, ln, 2));
-  if (shape === 'dot') s += Ci(cx, cy, sz * 0.85, fs_(cream, ln, 2));
-  if (shape === 'heart') s += P(heartPath(cx, cy, sz * 0.9), fs_(cream, ln, 2));
-  if (shape === 'tri') s += P(poly([[cx, cy - sz], [cx + sz * 1.05, cy + sz * 0.75], [cx - sz * 1.05, cy + sz * 0.75]]), fs_(cream, ln, 2));
-  return s + '</g>';
+const RK = { fill: '#7f8fa6', shade: '#62718a', hi: '#a9b8cc', line: '#3e4a5e', moss: '#6aa84f', mossD: '#4a8434', mossL: '#9cd27a', mossLine: '#2f5a22' };
+function blob(cx, cy, rx, ry, sd, n = 12, j = 0.08) {
+  seed = sd; const p = [];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = 1 - j + rnd() * j * 2; p.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]); }
+  return smooth(p);
+}
+function boulder(id, cx, cy, rx, ry, sd, moss) {
+  const d = blob(cx, cy, rx, ry, sd);
+  let s = `<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>` + P(d, `fill="${RK.shade}"`) +
+    `<g clip-path="url(#${id})">` + E(cx - rx * 0.12, cy - ry * 0.16, rx * 0.92, ry * 0.86, `fill="${RK.fill}"`) +
+    P(`M${f1(cx + rx * 0.2)},${f1(cy - ry * 0.1)} l5,6 l-2,7 M${f1(cx - rx * 0.5)},${f1(cy + ry * 0.3)} l6,3`, st(RK.line, 1.8) + ' opacity="0.6"') + '</g>' +
+    P(d, st(RK.line, 3)) + E(cx - rx * 0.45, cy - ry * 0.45, rx * 0.22, ry * 0.13, `transform="rotate(-20 ${f1(cx - rx * 0.45)} ${f1(cy - ry * 0.45)})" fill="${RK.hi}"`);
+  if (moss) {
+    const [mx, my, mw] = moss;
+    const md = `M${mx - mw},${my + 2} Q${mx - mw + 2},${my - 7} ${mx - mw * 0.4},${my - 6} Q${mx - mw * 0.1},${my - 11} ${mx + mw * 0.3},${my - 7} Q${mx + mw - 2},${my - 8} ${mx + mw},${my + 1} Q${mx + mw * 0.6},${my + 5} ${mx + mw * 0.45},${my + 9} Q${mx + mw * 0.3},${my + 4} ${mx},${my + 4} Q${mx - mw * 0.4},${my + 8} ${mx - mw * 0.55},${my + 4} Q${mx - mw * 0.8},${my + 5} ${mx - mw},${my + 2} Z`;
+    s += P(md, fs_(RK.moss, RK.mossLine, 2.6)) + P(`M${mx - mw * 0.6},${my - 3} q${mw * 0.3},-4 ${mw * 0.6},-2`, st(RK.mossL, 2));
+  }
+  return s;
 }
 function tower0() {
   let s = E(64, 154, 54, 5, 'fill="#000000" opacity="0.18"');
-  s += cube(14, 106, 88, 48, BL.blue, 'star', 0, 14);
-  s += cube(22, 62, 78, 44, BL.sun, 'heart', -3, 12);
-  s += cube(26, 22, 70, 40, BL.red, 'dot', 4, 12);
+  s += boulder('r1', 64, 128, 54, 26, 3, [44, 104, 16]);
+  s += boulder('r2', 60, 85, 42, 23, 9, [76, 64, 13]);
+  s += boulder('r3', 68, 44, 32, 24, 21, [56, 22, 12]);
+  // a little fern sprig on the side
+  s += P('M112,140 Q118,126 124,120', st(RK.mossLine, 4)) + P('M112,140 Q118,126 124,120', st(RK.moss, 2));
   return s;
+}
+function frond(root, ang, len, droop, w, col) {
+  const a = rad(ang), tip = [root[0] + Math.cos(a) * len, root[1] + Math.sin(a) * len + droop];
+  const mid = [root[0] + Math.cos(a) * len * 0.55, root[1] + Math.sin(a) * len * 0.55 - Math.abs(Math.cos(a)) * droop * 0.15];
+  const c = qb(root, mid, tip), N = 16, L = [], Rr = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, pa = c(Math.max(0, t - 0.01)), pb = c(Math.min(1, t + 0.01)), dx = pb[0] - pa[0], dy = pb[1] - pa[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, p = c(t);
+    const hw = w * Math.pow(Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.85)), 0.6) * (i % 2 ? 1 : 0.62) + 0.6;
+    // leaflets lean toward the tip
+    const lean = i % 2 ? 2.2 : 0;
+    L.push([p[0] + nx * hw + dx / l * lean, p[1] + ny * hw + dy / l * lean]); Rr.push([p[0] - nx * hw + dx / l * lean, p[1] - ny * hw + dy / l * lean]);
+  }
+  const d = poly([...L, ...Rr.reverse()]);
+  const rib = 'M' + [0, 0.3, 0.6, 0.9].map(t => c(t).map(f1).join(',')).join(' L');
+  return P(d, fs_(col[0], col[2], 2.6)) + P(rib, st(col[1], 1.8));
 }
 function tower1() {
-  // stacking-ring toy: wooden base disc, peg, 5 rainbow rings (big → small), a ball on top
-  const W = ['#8a5a2e', '#5e3a1a', '#c48a52', '#3b2414'];
-  let s = E(64, 154, 56, 5, 'fill="#000000" opacity="0.18"');
-  // base
-  s += P('M10,138 L10,146 Q64,162 118,146 L118,138 Z', fs_(W[1], W[3], 3)) + E(64, 138, 54, 10, fs_(W[2], W[3], 3)) +
-    P('M22,136 Q40,131 58,130', st('#e8b886', 2.4));
-  // peg
-  s += `<rect x="58" y="14" width="12" height="124" rx="5" ${fs_(W[0], W[3], 3)}/>`;
-  const rings = [['#e8453c', '#b8302a', '#ff8a7a'], ['#ff9f2e', '#cc7414', '#ffc98a'], ['#f6d02e', '#c9a012', '#fff08a'], ['#4cc35a', '#2e8f3c', '#9be8a3'], ['#3b6fd8', '#2a50a8', '#8fb0ff']];
-  const ln = '#2a1a3a';
-  let y = 132;
-  rings.forEach(([m, d, l], i) => {
-    const rx = 48 - i * 7.5, h = 22 - i * 1;
-    const yc = y - h / 2;
-    // ring as a squashed torus: side band + top ellipse
-    s += P(`M${64 - rx},${f1(yc - 3)} L${64 - rx},${f1(yc + 3)} A${rx},${f1(h * 0.42)} 0 0 0 ${64 + rx},${f1(yc + 3)} L${64 + rx},${f1(yc - 3)} Z`, fs_(d, ln, 3));
-    s += E(64, yc - 3, rx, h * 0.42, fs_(m, ln, 3));
-    s += E(64 - rx * 0.38, yc - 5, rx * 0.3, h * 0.12, `fill="${l}" opacity="0.9"`);
-    s += E(64, yc - 3.6, 9, 3.2, `fill="${d}"`);
-    y -= h - 3;
-  });
-  // ball on top
-  s += Ci(64, 28, 15, fs_('#b56cf0', '#4a2470', 3)) + P('M53,22 Q58,15 66,15', st('#e4c4ff', 3)) + Ci(58, 22, 2.6, 'fill="#ffffff"');
+  const T = { bark: '#8a6a4a', barkD: '#6a4e34', barkL: '#b08e68', line: '#4a3420' };
+  let s = E(64, 154, 50, 5, 'fill="#000000" opacity="0.18"');
+  const trunk = 'M42,152 Q50,146 50,132 L52,78 L76,78 L78,132 Q78,146 86,152 Q64,158 42,152 Z';
+  s += `<defs><clipPath id="ft"><path d="${trunk}"/></clipPath></defs>` + P(trunk, `fill="${T.barkD}"`) + `<g clip-path="url(#ft)">` +
+    `<rect x="44" y="70" width="28" height="90" fill="${T.bark}"/>`;
+  for (let y = 70; y < 160; y += 9) s += P(`M40,${y} L90,${y + 16}`, st(T.line, 1.6) + ' opacity="0.55"') + P(`M90,${y} L40,${y + 16}`, st(T.line, 1.6) + ' opacity="0.55"');
+  s += P('M56,84 L56,140', st(T.barkL, 2.4) + ' opacity="0.6"') + '</g>' + P(trunk, st(T.line, 3));
+  // crown of fronds: back (darker) then front (lighter)
+  const root = [64, 76];
+  const back = ['#3c7e2c', '#2f6422', '#234a18'], front = ['#4f9e3a', '#7cc25a', '#2a5a1e'];
+  [[-150, 52, 14], [-112, 54, 8], [-68, 54, 8], [-30, 52, 14]].forEach(([a, l, dr]) => { s += frond(root, a, l, dr, 8, back); });
+  s += E(64, 74, 13, 7, fs_('#a07a4a', T.line, 2.6)) + P('M56,73 L72,73 M59,70 L69,70', st(T.line, 1.4) + ' opacity="0.6"');
+  [[-175, 56, 30], [-135, 50, 12], [-90, 46, 4], [-45, 50, 12], [-5, 56, 30], [150, 40, 20], [30, 40, 20]].forEach(([a, l, dr]) => { s += frond(root, a, l, dr, 9, front); });
   return s;
 }
-function blocks() {
-  // three squishy foam cubes in a row, slightly squashed (wider than tall, soft rounded corners); base y = 74
-  const C = [['#b58cf0', '#8c62cc', '#dcc4ff', '#4a2a7a', 'star'], ['#6cc4f2', '#3f98c8', '#b8e6ff', '#1d4f70', 'dot'], ['#9bd44a', '#6fa62a', '#d2f29a', '#33520f', 'tri']];
-  let s = E(80, 74, 76, 4, 'fill="#000000" opacity="0.18"');
-  C.forEach(([m, d, l, ln, sh], i) => {
-    const x = 4 + i * 50, w = 46, y0 = 73, h = 50, y = y0 - h, dx = 8, dy = 10;
-    s += P(`M${x + 4},${y} L${x + dx + 4},${y - dy} L${x + w + dx - 2},${y - dy} Q${x + w + dx + 1},${y - dy + 1} ${x + w + dx},${y - dy + 4} L${x + w + dx},${y0 - dy - 4} L${x + w},${y0} L${x + w},${y + 2} Z`, fs_(d, ln, 3));
-    s += P(`M${x + 4},${y} L${x + dx + 4},${y - dy} L${x + w + dx - 2},${y - dy} L${x + w - 2},${y} Z`, fs_(l, ln, 3));
-    // squishy front: slightly bulging edges
-    s += P(`M${x + 6},${y} Q${x + w / 2},${y - 2} ${x + w - 6},${y} Q${x + w},${y} ${x + w},${y + 6} Q${x + w + 2},${y + h / 2} ${x + w},${y0 - 6} Q${x + w},${y0} ${x + w - 6},${y0} Q${x + w / 2},${y0 + 1.5} ${x + 6},${y0} Q${x},${y0} ${x},${y0 - 6} Q${x - 2},${y + h / 2} ${x},${y + 6} Q${x},${y} ${x + 6},${y} Z`, fs_(m, ln, 3));
-    s += P(`M${x + 7},${y + 6} Q${x + 16},${y + 4} ${x + 26},${y + 5}`, st('#ffffff', 2.6) + ' opacity="0.6"');
-    const cx = x + w / 2, cy = y + h / 2 + 2, sz = 10;
-    if (sh === 'star') s += P(starPath(cx, cy, sz * 1.15, sz * 0.5), fs_('#fff8ee', ln, 2));
-    if (sh === 'dot') s += Ci(cx, cy, sz * 0.9, fs_('#fff8ee', ln, 2));
-    if (sh === 'tri') s += P(poly([[cx, cy - sz], [cx + sz * 1.05, cy + sz * 0.75], [cx - sz * 1.05, cy + sz * 0.75]]), fs_('#fff8ee', ln, 2));
-    // foam pores
-    s += Ci(x + 8, y0 - 8, 1.5, `fill="${d}"`) + Ci(x + w - 9, y + 12, 1.3, `fill="${d}"`) + Ci(x + 10, y + 16, 1.2, `fill="${d}"`) + Ci(x + w - 8, y0 - 12, 1.2, `fill="${d}"`);
-  });
+function log() {
+  const L = { bark: '#8b5a34', shade: '#6e4424', hi: '#a8744a', line: '#4a2a14', cut: '#e6bb7e', ring: '#b8844a' };
+  let s = E(80, 73, 74, 4, 'fill="#000000" opacity="0.18"');
+  const body = 'M24,18 L134,18 Q148,18 148,45 Q148,72 134,72 L24,72 Z';
+  s += `<defs><clipPath id="lg"><path d="${body}"/></clipPath></defs>` + P(body, `fill="${L.shade}"`) + `<g clip-path="url(#lg)">` +
+    `<rect x="10" y="14" width="140" height="44" rx="14" fill="${L.bark}"/>` +
+    P('M40,30 Q70,27 100,31 M52,44 Q84,41 120,45 M38,58 Q66,55 96,60 M108,26 Q122,24 136,28', st(L.line, 1.8) + ' opacity="0.55"') +
+    P('M44,24 Q80,21 118,24', st(L.hi, 2.4) + ' opacity="0.8"') + '</g>' + P(body, st(L.line, 3));
+  // cut end with rings
+  s += E(24, 45, 13, 27, fs_(L.cut, L.line, 3)) + E(24, 45, 8.5, 18, st(L.ring, 1.8)) + E(24, 45, 4, 9, st(L.ring, 1.8)) + Ci(24, 45, 1.4, `fill="${L.ring}"`) +
+    P('M17,28 Q14,36 15,44', st('#fff1d0', 2) + ' opacity="0.8"');
+  // branch stub + moss + a tiny leaf
+  s += P('M112,20 L118,6 L126,9 L122,22 Z', fs_(L.bark, L.line, 2.6)) + E(122, 7.5, 4.2, 2.4, `transform="rotate(20 122 7.5)" ${fs_(L.cut, L.line, 2)}`);
+  s += P('M118,7 Q108,0 104,4 Q110,8 118,7 Z', fs_(RK.moss, RK.mossLine, 1.8));
+  const md = 'M40,22 Q42,13 52,15 Q58,9 68,14 Q78,10 86,15 Q96,12 100,20 Q92,23 88,29 Q84,22 76,24 Q70,30 64,24 Q56,27 52,23 Q46,27 40,22 Z';
+  s += P(md, fs_(RK.moss, RK.mossLine, 2.6)) + P('M48,17 Q56,12 64,15', st(RK.mossL, 2));
   return s;
 }
-function ball() {
-  const ln = '#2a1a4a';
-  let s = `<defs><clipPath id="bc">${Ci(48, 48, 42)}</clipPath></defs>` + Ci(48, 48, 42, 'fill="#ffffff"');
-  s += `<g clip-path="url(#bc)">`;
-  // curved diagonal stripes red / white / blue / white / yellow (rotated so it never reads as a flag)
-  s += `<g transform="rotate(-32 48 48)">` + P('M-10,-10 L106,-10 L106,22 Q48,10 -10,22 Z', 'fill="#e8453c"') +
-    P('M-10,38 Q48,26 106,38 L106,58 Q48,46 -10,58 Z', 'fill="#3b6fd8"') + P('M-10,74 Q48,62 106,74 L106,110 L-10,110 Z', 'fill="#f6b928"') + '</g>';
-  // cel shade (lower right)
-  s += Ci(56, 56, 44, 'fill="none" stroke="#1a1040" stroke-width="18" opacity="0.16"');
-  s += '</g>' + Ci(48, 48, 42, st(ln, 3.2));
-  // star patch
-  s += Ci(64, 60, 11, fs_('#f6d02e', ln, 2.4)) + P(starPath(64, 60.5, 8, 3.6), fs_('#ffffff', '#c9a012', 1.2));
-  s += E(30, 26, 11, 6, 'transform="rotate(-35 30 26)" fill="#ffffff" opacity="0.85"') + Ci(42, 18, 2.4, 'fill="#ffffff" opacity="0.85"');
+function puffball() {
+  const C = { lilac: '#e9d8ff', lilacD: '#cdb3f5', spot: '#a27be0', cream: '#fff1dc', creamD: '#ecd8bc', line: '#5e3f8f' };
+  let s = `<defs><clipPath id="pb">${Ci(48, 48, 42)}</clipPath></defs>` + Ci(48, 48, 42, `fill="${C.creamD}"`) + `<g clip-path="url(#pb)">` +
+    Ci(45, 44, 40, `fill="${C.cream}"`) +
+    P('M0,56 Q12,48 24,55 Q36,47 48,55 Q60,47 72,55 Q84,47 96,56 L96,0 L0,0 Z', `fill="${C.lilacD}"`) +
+    P('M0,52 Q12,44 24,51 Q36,43 48,51 Q60,43 72,51 Q84,43 96,52 L96,0 L0,0 Z', `fill="${C.lilac}"`) +
+    Ci(56, 56, 44, 'fill="none" stroke="#3a2060" stroke-width="16" opacity="0.12"') + '</g>' + Ci(48, 48, 42, st(C.line, 3.2));
+  [[30, 22, 6], [52, 16, 4.6], [70, 28, 6.5], [20, 40, 4], [46, 34, 3.4], [80, 46, 3.6], [62, 9, 2.6]].forEach(([x, y, r]) => { s += Ci(x, y, r, fs_(C.spot, '#7d58c0', 1.6)) + Ci(x - r * 0.35, y - r * 0.35, r * 0.28, 'fill="#ffffff" opacity="0.7"'); });
+  // friendly face: little closed happy eyes and a tiny smile, rosy cheeks
+  s += P('M36,64 Q40,60 44,64 M54,64 Q58,60 62,64', st(C.line, 2.6)) + P('M44,71 Q49,76 54,71', st(C.line, 2.4)) +
+    E(32, 71, 4, 2.4, 'fill="#ff9fb8" opacity="0.8"') + E(66, 71, 4, 2.4, 'fill="#ff9fb8" opacity="0.8"');
+  s += E(24, 24, 8, 5, 'transform="rotate(-40 24 24)" fill="#ffffff" opacity="0.75"');
   return s;
 }
 write('tower_0.svg', svg(128, 160, tower0()));
 write('tower_1.svg', svg(128, 160, tower1()));
-write('blocks.svg', svg(160, 80, blocks()));
-write('ball.svg', svg(96, 96, ball()));
+write('log.svg', svg(160, 80, log()));
+write('puffball.svg', svg(96, 96, puffball()));
 
 /* ================================ HUD ================================ */
 function heart(empty) {
@@ -390,71 +373,83 @@ function heart(empty) {
   if (empty) return `<g opacity="0.5">` + P(d, fs_('none', '#ff6b6b', 3.5)) + P(heartPath(24, 25, 14), st('#ff6b6b', 1.6) + ' stroke-dasharray="2.5 3"') + '</g>';
   return P(d, fs_('#d9484a', '#8a2a30', 3)) + `<defs><clipPath id="hc"><path d="${d}"/></clipPath></defs>` +
     `<g clip-path="url(#hc)">${E(21, 20, 22, 19, 'fill="#ff6b6b"')}</g>` + P(d, st('#8a2a30', 3)) +
-    P('M24,14 Q25,26 24,40', st('#fff0ea', 1.6) + ' stroke-dasharray="2.6 2.6" opacity="0.85"') +
-    E(14, 17, 4.5, 3, 'transform="rotate(-35 14 17)" fill="#ffffff" opacity="0.9"');
+    E(14, 17, 4.5, 3, 'transform="rotate(-35 14 17)" fill="#ffffff" opacity="0.9"') + Ci(20, 12.5, 1.4, 'fill="#ffffff" opacity="0.8"');
 }
 write('heart.svg', svg(48, 48, heart(false)));
 write('heart_empty.svg', svg(48, 48, heart(true)));
 
-function badge(inner) {
-  return Ci(24, 24, 21, fs_('#fff6e2', '#4a3a6a', 3)) + Ci(24, 24, 17.5, 'fill="none" stroke="#e8dcc0" stroke-width="2"') + inner;
+function badge(i, sky, inner) {
+  return `<defs><clipPath id="tb${i}">${Ci(24, 24, 20)}</clipPath></defs>` + Ci(24, 24, 21, `fill="${sky}"`) +
+    `<g clip-path="url(#tb${i})">${inner}</g>` + Ci(24, 24, 21, st('#4a3a6a', 3));
 }
-const grav = [
-  // 0 normal: a bouncing ball with a short arc
-  P('M9,34 Q16,10 24,22', st('#6b5a8a', 2.2) + ' stroke-dasharray="2.5 3"') + E(24, 38, 8, 2, 'fill="#4a3a6a" opacity="0.25"') +
-  Ci(29, 26, 8, fs_('#3b6fd8', '#1d3a7a', 2.4)) + P('M23.5,20.5 L33.5,31', st('#f6d02e', 3.2)) + P('M26.5,18.6 L35.8,28.3', st('#e8453c', 2.4)) +   // our own diagonal-striped toy ball (no red/white halves)
-  P('M22,23.6 L31.6,33.4', st('#e8453c', 2.4)) + Ci(29, 26, 8, 'fill="none" stroke="#1d3a7a" stroke-width="2.4"') + Ci(25.6, 22.6, 1.5, 'fill="#ffffff"'),
-  // 1 floaty: a white feather drifting
-  `<g transform="rotate(-35 24 24)">` + P('M24,7 C33,13 33,30 24,40 C15,30 15,13 24,7 Z', fs_('#ffffff', '#6b7a9a', 2.2)) +
-  P('M24,10 L24,43', st('#6b7a9a', 1.8)) + P('M24,18 L29,15 M24,24 L30,21 M24,30 L29,27 M24,18 L19,15 M24,24 L18,21 M24,30 L19,27', st('#b8c4dc', 1.4)) + '</g>' +
-  P('M33,36 q3,-2 6,0', st('#6b7a9a', 1.6) + ' opacity="0.7"'),
-  // 2 heavy: a wooden block with down motion lines
-  P('M15,8 L15,14 M24,6 L24,12 M33,8 L33,14', st('#6b5a8a', 2.4)) +
-  P(poly([[13, 21], [17, 17], [37, 17], [33, 21]]), fs_('#ffe07a', '#6b4a08', 2.2)) + P(poly([[33, 21], [37, 17], [37, 34], [33, 38]]), fs_('#c98a12', '#6b4a08', 2.2)) +
-  `<rect x="13" y="21" width="20" height="17" rx="2" ${fs_('#f6b928', '#6b4a08', 2.2)}/>` + Ci(23, 29.5, 3.4, fs_('#fff4dc', '#6b4a08', 1.4)) +
-  E(24, 41, 11, 1.8, 'fill="#4a3a6a" opacity="0.35"'),
-  // 3 moon: crescent moon with a little hop arc
-  P('M27,10 A14,14 0 1 0 38,32 A11,11 0 1 1 27,10 Z', fs_('#ffe58a', '#9a7a12', 2.2)) + Ci(21, 28, 1.6, 'fill="#e8c860"') + Ci(19, 20, 1.2, 'fill="#e8c860"') +
-  P('M8,38 Q14,26 20,38', st('#6b5a8a', 2) + ' stroke-dasharray="2 2.6"') + sparkle(36, 12, 3.4, '#ffd23f'),
+const SUN = fs_('#ffd23f', '#c98a12', 2);
+const tod = [
+  // 0 dawn: half sun over a hill, mist lines
+  badge(0, '#ffd6c4', Ci(24, 29, 9.5, SUN) + P('M0,30 Q14,22 26,29 Q36,24 48,30 L48,48 L0,48 Z', fs_('#8cc07a', '#4f7a44', 2)) +
+    P('M8,36 L22,36 M26,40 L40,40 M12,43 L30,43', st('#ffffff', 2.4) + ' opacity="0.9"')),
+  // 1 noon: full round sun with rays
+  badge(1, '#bfe6ff', Array.from({ length: 8 }, (_, k) => { const a = pt(24, 24, 11.5, k * 45), b = pt(24, 24, 16.5, k * 45); return P(`M${a} L${b}`, st('#f5a81c', 3)); }).join('') +
+    Ci(24, 24, 9, SUN) + Ci(21, 21, 2.4, 'fill="#fff6c8"')),
+  // 2 sunset: big low orange-pink sun cut by the horizon
+  badge(2, '#ffc09a', P('M0,20 L48,20', st('#ffd9a8', 2.4) + ' opacity="0.8"') + Ci(24, 33, 13, fs_('#ff7a5a', '#c2453a', 2)) +
+    P('M0,33 L48,33 L48,48 L0,48 Z', fs_('#7a5aa8', '#4a3a6a', 2)) + P('M10,38 L20,38 M28,42 L38,42', st('#ff9a7a', 2) + ' opacity="0.8"')),
+  // 3 night: crescent moon with two stars
+  badge(3, '#2a3270', P('M26,9 A15,15 0 1 0 38,33 A12,12 0 1 1 26,9 Z', fs_('#ffe58a', '#b8962a', 2)) + Ci(19, 27, 1.6, 'fill="#e8c860"') +
+    P(starPath(36, 12, 4.2, 1.8), 'fill="#ffffff"') + P(starPath(38, 32, 3, 1.3), 'fill="#ffe58a"')),
 ];
-grav.forEach((g, i) => write(`grav_${i}.svg`, svg(48, 48, badge(g))));
+tod.forEach((g, i) => write(`tod_${i}.svg`, svg(48, 48, g)));
 
 /* ================================ ICON ================================ */
 function icon() {
-  let s = `<defs><linearGradient id="ibg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4aa0"/><stop offset="1" stop-color="#1d2350"/></linearGradient>` +
-    `<radialGradient id="igl" cx="0.5" cy="0.45" r="0.5"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ffd36b"/></radialGradient></defs>`;
-  s += `<rect width="256" height="256" fill="url(#ibg)"/>`;
-  s += Ci(128, 132, 112, 'fill="#f4ead0" stroke="#3ee0b0" stroke-width="8"');
-  // toy blocks in the badge corners + glow star
-  s += cube(26, 168, 44, 40, BL.red, 'dot', -8, 10) + cube(186, 172, 42, 38, BL.blue, 'star', 6, 10);
-  s += P(starPath(200, 54, 24, 11), fs_('#ffe58a', '#b88a12', 4)) + Ci(200, 54, 32, 'fill="#ffe58a" opacity="0.18"');
-  s += sparkle(48, 70, 9, '#ffd23f');
-  const L = OT.line;
-  // ears
-  [[76, 72], [180, 72]].forEach(([x, y]) => { s += Ci(x, y, 17, fs_(OT.fur, L, 6)) + Ci(x, y + 2, 8.5, `fill="${OT.nose}" opacity="0.7"`); });
+  let s = `<defs><linearGradient id="ibg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f8f"/><stop offset="0.6" stop-color="#c0608a"/><stop offset="1" stop-color="#ffb07a"/></linearGradient>` +
+    `<radialGradient id="igl" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff3c4" stop-opacity="0.9"/><stop offset="1" stop-color="#ffd66b" stop-opacity="0"/></radialGradient>` +
+    `<clipPath id="ibd">${Ci(128, 128, 116)}</clipPath></defs>`;
+  s += `<rect width="256" height="256" fill="#2b2f6e"/>`;
+  s += Ci(128, 128, 116, 'fill="url(#ibg)"') + `<g clip-path="url(#ibd)">`;
+  // stars + a long-neck grazing on the far hill
+  [[50, 60], [80, 36], [196, 52], [214, 90], [168, 30]].forEach(([x, y], i) => { s += sparkle(x, y, i % 2 ? 4 : 6, '#fff3c4'); });
+  s += P('M0,200 Q60,170 128,186 Q196,168 256,196 L256,256 L0,256 Z', 'fill="#6a4a8a"');
+  s += P('M168,184 Q170,168 184,166 L196,166 Q208,166 210,178 L212,186 L206,186 L204,178 L190,178 L188,186 L182,186 L180,176 Q176,176 174,186 Z M184,168 Q182,150 190,128 Q194,118 202,120 Q208,122 204,128 Q196,132 194,150 L192,168 Z', 'fill="#4e3570"');
+  s += P('M0,226 Q64,206 128,214 Q192,204 256,222 L256,256 L0,256 Z', 'fill="#3e2a5a"');
+  s += '</g>' + Ci(128, 128, 116, st('#ffd66b', 8));
+  const L = TS.line;
+  // lantern glow behind, left
+  s += Ci(62, 150, 40, 'fill="url(#igl)"') + `<g transform="translate(62,128) scale(2.2) translate(-83,-73)">` + lantern(83, 73, -6) + '</g>';
+  // ears (front: cream inner, dark tips)
+  [[-1], [1]].forEach(([sg]) => {
+    const m = x => sg < 0 ? x : 256 - x;
+    const d = `M${m(84)},108 Q${m(70)},64 ${m(76)},40 Q${m(110)},56 ${m(124)},86 Z`;
+    s += `<clipPath id="ie${sg}"><path d="${d}"/></clipPath>` + P(d, `fill="${TS.fur}"`) + `<g clip-path="url(#ie${sg})">` +
+      P(`M${m(60)},30 L${m(120)},30 L${m(100)},70 L${m(60)},62 Z`, `fill="${TS.sock}"`) +
+      P(`M${m(90)},104 Q${m(84)},76 ${m(88)},62 Q${m(104)},74 ${m(112)},92 Z`, `fill="${TS.cream}"`) + '</g>' + P(d, st(L, 6));
+  });
+  // cheek ruffs
+  s += P('M76,130 L52,148 L66,150 L56,164 L76,160 L82,170 L96,154 Z', fs_(TS.cream, L, 5)) +
+    P('M180,130 L204,148 L190,150 L200,164 L180,160 L174,170 L160,154 Z', fs_(TS.cream, L, 5));
   // head
-  s += `<clipPath id="ih"><ellipse cx="128" cy="118" rx="72" ry="58"/></clipPath>`;
-  s += E(128, 118, 72, 58, `fill="${OT.shade}"`) + `<g clip-path="url(#ih)">` + E(122, 110, 70, 55, `fill="${OT.fur}"`) +
-    // cream lower face / muzzle
-    P('M56,142 C62,112 96,112 128,124 C160,112 194,112 200,142 C196,180 60,180 56,142 Z', `fill="${OT.cream}"`) + '</g>' +
-    E(128, 118, 72, 58, st(L, 6)) + E(92, 80, 18, 8, `transform="rotate(-22 92 80)" fill="${OT.hi}"`);
+  s += `<clipPath id="ih"><ellipse cx="128" cy="126" rx="58" ry="48"/></clipPath>`;
+  s += E(128, 126, 58, 48, `fill="${TS.shade}"`) + `<g clip-path="url(#ih)">` + E(124, 118, 57, 46, `fill="${TS.fur}"`) +
+    P('M70,140 C80,120 104,124 128,136 C152,124 176,120 186,140 C182,180 74,180 70,140 Z', `fill="${TS.cream}"`) + '</g>' +
+    E(128, 126, 58, 48, st(L, 6)) + E(100, 94, 14, 6, `transform="rotate(-22 100 94)" fill="${TS.hi}"`);
   // eyes
-  [[100, 112], [156, 112]].forEach(([x, y]) => { s += E(x, y, 13, 15, `fill="${OT.eye}"`) + Ci(x - 4, y - 6, 5.2, 'fill="#ffffff"') + Ci(x + 4.6, y + 5, 2.4, 'fill="#ffffff"'); });
-  // nose, mouth, whisker dots, blush, whiskers
-  s += P('M114,132 Q128,124 142,132 Q140,143 128,145 Q116,143 114,132 Z', fs_(OT.nose, L, 3.5)) + E(123, 132, 4, 2, 'fill="#ffffff" opacity="0.8"');
-  s += P('M128,145 L128,151 M114,150 Q121,159 128,151 Q135,159 142,150', st(L, 4));
-  [[104, 146], [98, 140], [152, 146], [158, 140]].forEach(([x, y]) => { s += Ci(x, y, 2, `fill="${OT.creamD}"`); });
-  s += E(80, 140, 10, 6, `fill="${OT.blush}" opacity="0.8"`) + E(176, 140, 10, 6, `fill="${OT.blush}" opacity="0.8"`);
-  s += P('M62,138 L36,132 M62,146 L36,150 M194,138 L220,132 M194,146 L220,150', st(L, 3));
-  // scarf
-  s += P('M66,166 Q128,192 190,166 L194,184 Q128,214 62,184 Z', fs_(OT.mint, L, 5)) + P('M64,176 Q128,204 192,176', st(OT.coral, 5));
-  s += P('M168,186 L190,232 L170,236 L156,192 Z', fs_(OT.mint, L, 5)) + P('M178,212 L186,229 L174,231 L168,214 Z', `fill="${OT.coral}"`) + E(166, 186, 14, 11, fs_(OT.mint, L, 5));
-  // egg held in two cream paws
-  s += `<g transform="translate(96,180) scale(1.0)">` + egg(0, 'ia') + '</g>';
-  s += E(98, 222, 14, 11, fs_(OT.cream, L, 5)) + E(158, 222, 14, 11, fs_(OT.cream, L, 5));
-  s += P('M92,218 L92,224 M100,216 L100,222 M152,218 L152,224 M160,216 L160,222', st(OT.creamD, 2.6));
+  [[104, 122], [152, 122]].forEach(([x, y]) => { s += E(x, y, 11, 13, `fill="${TS.eye}"`) + Ci(x - 3.5, y - 5, 4.6, 'fill="#ffffff"') + Ci(x + 4, y + 4.5, 2.2, 'fill="#ffffff"'); });
+  s += P('M118,142 Q128,136 138,142 Q136,150 128,151 Q120,150 118,142 Z', fs_(TS.nose, L, 3)) + E(124, 141.5, 3.4, 1.6, 'fill="#ffffff" opacity="0.7"');
+  s += P('M128,151 L128,155 M118,154 Q123,161 128,155 Q133,161 138,154', st(L, 3.5));
+  s += E(90, 146, 9, 5.5, `fill="${TS.blush}" opacity="0.75"`) + E(166, 146, 9, 5.5, `fill="${TS.blush}" opacity="0.75"`);
+  // nest + spotted egg in front
+  s += `<g transform="translate(92,150) scale(1.15)">` + egg(1, 'ic') + '</g>';
+  const nest = 'M58,196 Q62,236 128,240 Q194,236 198,196 Q160,212 128,212 Q96,212 58,196 Z';
+  s += P(nest, fs_('#b0844e', '#5a3a1a', 5));
+  for (let i = 0; i < 9; i++) s += P(`M${64 + i * 15},${200 + (i % 2) * 6} q10,${i % 2 ? 12 : -6} 22,${i % 2 ? 4 : 14}`, st('#7a5228', 2.6));
+  s += P('M70,204 Q128,222 186,204', st('#e0b878', 3));
+  // paws on the nest rim
+  s += E(98, 206, 14, 9, fs_(TS.sock, TS.sockLine, 4)) + E(158, 206, 14, 9, fs_(TS.sock, TS.sockLine, 4));
   return s;
 }
 write('icon.svg', svg(256, 256, icon()));
 
+// obsolete Otto-era files
+for (const n of ['blocks.svg', 'ball.svg', 'grav_0.svg', 'grav_1.svg', 'grav_2.svg', 'grav_3.svg']) {
+  try { fs.unlinkSync(path.join(OUT, n)); } catch (e) { /* already gone */ }
+}
 console.log('wrote', files.length, 'files to', OUT);

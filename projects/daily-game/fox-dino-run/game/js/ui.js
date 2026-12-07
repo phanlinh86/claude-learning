@@ -122,10 +122,10 @@
       $('overScore').textContent = info.score;
       $('overBest').textContent = info.best;
       $('newBest').classList.toggle('hidden', !info.newBest);
-      const c = info.cleared;   // biomes finished: 1 bronze, 2 silver, 3 gold, 4+ platinum
+      const c = info.cleared;   // levels finished: 1 bronze, 2 silver, 3 gold, 4+ platinum
       const m = c >= 4 ? 'platinum' : c >= 3 ? 'gold' : c >= 2 ? 'silver' : c >= 1 ? 'bronze' : 'none';
       $('medal').className = 'medal ' + m;
-      $('medalName').textContent = m === 'none' ? 'Finish a biome for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
+      $('medalName').textContent = m === 'none' ? 'Finish a level for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
       $('overStats').innerHTML = `Eggs: <b>${info.eggs}</b> · Best egg streak: <b>${info.combo}</b> · Ran: <b>${info.dist} steps</b><br>Jumps: <b>${info.jumps}</b> · Longest jump: <b>${(info.maxAir || 0).toFixed(1)} s</b> · Bumps: <b>${info.bumps}</b><br>Reached: <b>${info.reached}</b>`;
       this.show('scrOver');
     },

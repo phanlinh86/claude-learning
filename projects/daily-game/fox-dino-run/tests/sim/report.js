@@ -1,4 +1,4 @@
-// Otto's Playroom Dash — prints the markdown tables for docs/reports/playtest.md from tests/sim/results/*.json
+// Tansy's Dino Egg Dash — prints the markdown tables for docs/reports/playtest.md from tests/sim/results/*.json
 //   node tests/sim/report.js baseline [proposal]
 'use strict';
 const path = require('path');
@@ -6,11 +6,11 @@ const [A, B] = process.argv.slice(2).map(n => require(path.join(__dirname, 'resu
 const f = (v, d = 0) => v === null || v === undefined || Number.isNaN(v) ? '–' : (+v).toFixed(d);
 const GROUPS = ['bot0.3', 'bot0.5', 'bot0.7', 'bot0.9', 'bot1', 'kid', 'kid5', 'adult', 'jumpSpam', 'zigzag', 'zigJump', 'idleMid', 'idleSide', 'botAlwaysJump', 'botNeverJump'];
 const DIFFS = ['easy', 'normal', 'hard'];
-const BIOMES = ['meadow (gk 1)', 'pillows (0.7)', 'crayon (1.25)', 'stars (0.5)', 'meadow, loop 2'];
+const BIOMES = ['dawn', 'noon', 'sunset', 'night', 'dawn, day 2'];
 const KINDS = ['tower', 'blocks', 'ball'];
 
 function overview(R) {
-  console.log(`\n| group | survival p10 / p50 / p90 (s) | score p10 / p50 / p90 | reach biome 2 / 3 / 5 | 1st egg p50 | 1st hit p10 / p50 | hits tower / blocks / ball | max air / apex (p90) |`);
+  console.log(`\n| group | survival p10 / p50 / p90 (s) | score p10 / p50 / p90 | reach level 2 / 3 / 5 | 1st egg p50 | 1st hit p10 / p50 | hits tower / blocks / ball | max air / apex (p90) |`);
   console.log('|---|---|---|---|---|---|---|---|');
   for (const d of DIFFS) for (const g of GROUPS) {
     const a = R.agg[`${d}/${g}`]; if (!a) continue;
@@ -26,7 +26,7 @@ function chapters(R, groups) {
   }
 }
 function hits(R, groups) {
-  console.log(`\n| group | ${BIOMES.slice(0, 4).map(b => b + ' tower/blocks/ball').join(' | ')} | deaths in biome 1 / 2 / 3 / 4 |`);
+  console.log(`\n| group | ${BIOMES.slice(0, 4).map(b => b + ' tower/blocks/ball').join(' | ')} | deaths in level 1 / 2 / 3 / 4 |`);
   console.log('|---|---|---|---|---|---|');
   for (const d of DIFFS) for (const g of groups) {
     const a = R.agg[`${d}/${g}`]; if (!a) continue;
@@ -35,7 +35,7 @@ function hits(R, groups) {
   }
 }
 function beforeAfter(A, B, groups) {
-  console.log(`\n| group | survival p50 | reach biome 2 | reach biome 3 | reach biome 5 | biome 1 hits | biome 2 hits | biome 3 hits | biome 4 hits |`);
+  console.log(`\n| group | survival p50 | reach level 2 | reach level 3 | reach level 5 | level 1 hits | level 2 hits | level 3 hits | level 4 hits |`);
   console.log('|---|---|---|---|---|---|---|---|---|');
   for (const [d, g] of groups) {
     const a = A.agg[`${d}/${g}`], b = B.agg[`${d}/${g}`]; if (!a || !b) continue;
@@ -46,11 +46,11 @@ function beforeAfter(A, B, groups) {
 }
 
 console.log('## overview', A.name); overview(A);
-console.log('\n## biomes', A.name); chapters(A, ['bot0.5', 'bot0.9', 'adult', 'kid', 'kid5']);
+console.log('\n## levels', A.name); chapters(A, ['bot0.5', 'bot0.9', 'adult', 'kid', 'kid5']);
 console.log('\n## hits', A.name); hits(A, ['bot0.3', 'bot0.5', 'bot0.9', 'adult', 'kid', 'kid5']);
 if (B) {
   console.log('\n## before/after');
   beforeAfter(A, B, [['easy', 'kid'], ['easy', 'kid5'], ['normal', 'kid'], ['easy', 'adult'], ['normal', 'adult'], ['hard', 'adult'], ['easy', 'bot0.3'], ['easy', 'bot0.5'], ['normal', 'bot0.5'], ['hard', 'bot0.5'], ['normal', 'bot1'], ['hard', 'bot1'], ['easy', 'idleMid'], ['easy', 'jumpSpam']]);
-  console.log('\n## biomes', B.name); chapters(B, ['bot0.5', 'adult', 'kid', 'kid5']);
+  console.log('\n## levels', B.name); chapters(B, ['bot0.5', 'adult', 'kid', 'kid5']);
   console.log('\n## hits', B.name); hits(B, ['bot0.5', 'adult', 'kid', 'kid5']);
 }

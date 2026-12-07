@@ -1,4 +1,4 @@
-// Otto's Playroom Dash — high-speed playtest: thousands of headless rounds with bots and human-like player models.
+// Tansy's Dino Egg Dash — high-speed playtest: thousands of headless rounds with bots and human-like player models.
 //   node tests/sim/playtest.js [--seeds N] [--maxT S] [--patch tests/sim/patches/x.json] [--out name] [--jobs 2]
 // Writes tests/sim/results/<name>.json (aggregates + every hit with seed/time/position) and prints a summary.
 // A patch is a JSON object deep-merged into a *copy* of TD.World.CONFIG (each load() gets its own vm, so
@@ -49,7 +49,7 @@ function playRound(job, patch) {
           if (rec.firstHitT === null) rec.firstHitT = +t.toFixed(2);
           chHits[e.kind]++;
           rec.hits.push({ t: +t.toFixed(2), kind: e.kind, level: w.level, lane: w.hero.lane, heroX: +w.hero.x.toFixed(2),
-            heroY: +w.hero.y.toFixed(2), objX: +e.o.x.toFixed(2), objY: +e.o.y.toFixed(2), dist: +w.dist.toFixed(1), gk: +w.gk.toFixed(3) });
+            heroY: +w.hero.y.toFixed(2), objX: +e.o.x.toFixed(2), objY: +e.o.y.toFixed(2), dist: +w.dist.toFixed(1), light: +w.light.toFixed(2), vis: +w.vis.toFixed(1) });
           break;
         case 'levelUp':
           rec.chapters.push({ t: +(t - chStart).toFixed(2), hits: chHits, jumps: chJumps, eggs: chEggs, zone: (e.zone + 3) % 4 });

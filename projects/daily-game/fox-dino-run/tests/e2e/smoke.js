@@ -1,5 +1,5 @@
-// Smoke test: boot, title (bot demo), real keys/taps/swipes move Otto, bot play at speed, every biome and its gravity,
-// biome change, game over; zero console errors. Screenshots in tests/out/.
+// Smoke test: boot, title (bot demo), real keys/taps/swipes move Tansy, bot play at speed, every time of day and its light/visibility,
+// level change, game over; zero console errors. Screenshots in tests/out/.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const GAME = 'file://' + path.resolve(__dirname, '../../game/index.html');
@@ -41,7 +41,7 @@ const OUT = path.resolve(__dirname, '../out'); fs.mkdirSync(OUT, { recursive: tr
   await p.waitForTimeout(500);
   await p.screenshot({ path: OUT + '/smoke_play.png' });
   await p.evaluate(() => TD.debug.setSpeed(8));
-  await p.waitForFunction(() => TD.debug.world.level >= 1, null, { timeout: 60000 }).catch(() => errs.push('no biome 2'));
+  await p.waitForFunction(() => TD.debug.world.level >= 1, null, { timeout: 60000 }).catch(() => errs.push('no level 2'));
   await p.evaluate(() => TD.debug.setSpeed(1));
   await p.waitForTimeout(900);
   await p.screenshot({ path: OUT + '/smoke_levelup.png' });
@@ -50,12 +50,13 @@ const OUT = path.resolve(__dirname, '../out'); fs.mkdirSync(OUT, { recursive: tr
     await p.waitForTimeout(3000);
     await p.evaluate(() => TD.debug.setSpeed(1));
     await p.waitForTimeout(400);
-    const gk = await p.evaluate(() => TD.debug.world.gk), want = [1, 0.7, 1.25, 0.5][lv];
-    if (Math.abs(gk - want) > 0.01) errs.push('biome ' + lv + ' gravity ' + gk + ' != ' + want);
-    await p.evaluate(() => { TD.debug.jump(); }); await p.waitForTimeout(lv === 3 ? 500 : 300);
+    const L = await p.evaluate(() => { const w = TD.debug.world; return { light: w.light, vis: w.vis, lantern: w.lantern }; });
+    if (lv === 1 && !(L.vis > 35 && L.light > 0.99 && L.lantern < 0.01)) errs.push('noon light/vis wrong ' + JSON.stringify(L));
+    if (lv === 3 && !(L.vis < 19 && L.light < 0.4 && L.lantern > 0.99)) errs.push('night light/vis/lantern wrong ' + JSON.stringify(L));
+    await p.evaluate(() => { TD.debug.jump(); }); await p.waitForTimeout(300);
     await p.screenshot({ path: OUT + '/smoke_zone' + lv + '.png' });
   }
-  // game over: no bot, towers dropped right in Otto's lane
+  // game over: no bot, towers dropped right in Tansy's lane
   await p.evaluate(() => { TD.debug.setBot(false); TD.debug.setSpeed(4); window._potT = setInterval(() => { const w = TD.debug.world; if (w && w.phase === 'play') w.spawn('tower', Math.round(w.hero.x), 4); }, 500); });
   await p.waitForFunction(() => TD.debug.mode === 'over', null, { timeout: 90000 }).catch(() => errs.push('no game over'));
   await p.evaluate(() => { clearInterval(window._potT); TD.debug.setSpeed(1); });

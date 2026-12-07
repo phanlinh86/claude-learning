@@ -1,4 +1,4 @@
-/* Otto's Playroom Dash — TD.RNG (same API as the sister games)
+/* Tansy's Dino Egg Dash — TD.RNG (same API as the sister games)
  * Small, fast, seeded PRNG (mulberry32). Same seed => same sequence on every
  * platform, which is what makes TD.World / TD.Weather / TD.Bot deterministic.
  *

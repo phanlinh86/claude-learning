@@ -6,19 +6,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Playroom Dash">
+<meta name="apple-mobile-web-app-title" content="Dino Egg Dash">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#3a4aa0">
-<meta name="description" content="Otto the little otter dashes across the playroom at bedtime, collecting wooden eggs. Every biome has its own gravity: floaty on the bed, heavy on the craft table, moon jumps under the glow stars! A family game for iPhone, iPad and the browser.">
+<meta name="theme-color" content="#3b2f5c">
+<meta name="description" content="Tansy the little fox dashes down Dino Valley collecting dinosaur eggs while the day goes by: misty dawn, sunny noon, golden sunset and a starry night lit by her lantern. A family game for iPhone, iPad and the browser.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-<title>Otto's Playroom Dash</title>
+<title>Tansy's Dino Egg Dash</title>
 <link rel="icon" href="assets/default/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="stage">
-  <canvas id="game" aria-label="Otto's Playroom Dash game"></canvas>
+  <canvas id="game" aria-label="Tansy's Dino Egg Dash game"></canvas>
   <div id="safeProbe" aria-hidden="true"></div>
 
   <!-- In-game HUD buttons -->
@@ -33,8 +33,8 @@
   <section id="scrTitle" class="screen">
     <div class="title-wrap">
       <img id="titleIcon" class="title-icon" src="assets/default/icon.svg" alt="">
-      <h1 class="logo"><span class="l1">Otto's</span> <span class="l2">Playroom Dash</span></h1>
-      <p class="tagline">Dash across the playroom, collect eggs and feel the gravity change!</p>
+      <h1 class="logo"><span class="l1">Tansy's</span> <span class="l2">Dino Egg Dash</span></h1>
+      <p class="tagline">Race down Dino Valley from dawn to starry night and save the eggs!</p>
       <div class="menu">
         <button id="btnPlay" class="btn btn-big btn-green"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>&nbsp; Play</button>
         <button id="btnCustomize" class="btn btn-orange">🖼️&nbsp; Change Pictures</button>
@@ -86,10 +86,10 @@
     <div class="panel wide">
       <h2>How to Play</h2>
       <div class="how-grid">
-        <div class="how"><div class="how-ico"><img src="assets/default/tansy_0.svg" alt=""></div><p><span class="touch-only"><b>Swipe</b> left or right (or tap the left / right side)</span><span class="kb-only">Press <kbd>←</kbd> <kbd>→</kbd></span> to change lanes. Otto runs by himself!</p></div>
-        <div class="how"><div class="how-ico"><img src="assets/default/egg_0.svg" alt=""><img src="assets/default/egg_2.svg" alt=""></div><p>Collect the <b>eggs</b> for points. Run through the toy-block arch to visit the next <b>biome</b>: Felt Meadow → Pillow Mountains → Crayon Jungle → Glow-Star Galaxy.</p></div>
-        <div class="how"><div class="how-ico"><img src="assets/default/tower_0.svg" alt=""><img src="assets/default/blocks.svg" alt=""></div><p><b>Go around</b> the tall towers. <span class="touch-only"><b>Swipe up</b> (or tap the middle)</span><span class="kb-only">Press <kbd>↑</kbd> or <kbd>Space</kbd></span> to <b>jump</b> over foam blocks and bouncy balls. A bump costs a <b>heart</b>.</p></div>
-        <div class="how"><div class="how-ico"><img src="assets/default/grav_1.svg" alt=""><img src="assets/default/grav_3.svg" alt=""></div><p>Every biome has its own <b>gravity</b>! Floaty jumps on the bed, quick heavy hops in the Crayon Jungle, slow <b>moon jumps</b> under the stars. Watch the badge at the top.</p></div>
+        <div class="how"><div class="how-ico"><img src="assets/default/tansy_0.svg" alt=""></div><p><span class="touch-only"><b>Swipe</b> left or right (or tap the left / right side)</span><span class="kb-only">Press <kbd>←</kbd> <kbd>→</kbd></span> to change lanes. Tansy runs by herself!</p></div>
+        <div class="how"><div class="how-ico"><img src="assets/default/egg_0.svg" alt=""><img src="assets/default/egg_2.svg" alt=""></div><p>Collect the <b>eggs</b> for points. Run through the stone gate to the next <b>time of day</b>: Misty Dawn → Sunny Noon → Golden Sunset → Starry Night.</p></div>
+        <div class="how"><div class="how-ico"><img src="assets/default/tower_0.svg" alt=""><img src="assets/default/log.svg" alt=""></div><p><b>Go around</b> the tall rocks and fern trees. <span class="touch-only"><b>Swipe up</b> (or tap the middle)</span><span class="kb-only">Press <kbd>↑</kbd> or <kbd>Space</kbd></span> to <b>jump</b> over logs and bouncy puffballs. A bump costs a <b>heart</b>.</p></div>
+        <div class="how"><div class="how-ico"><img src="assets/default/tod_0.svg" alt=""><img src="assets/default/tod_3.svg" alt=""></div><p>The <b>day goes by</b> as you run! Morning <b>mist</b> hides the far trail, sunset grows dark, and at <b>night</b> you see by Tansy's <b>lantern</b> and the glowing eggs. Watch closely!</p></div>
       </div>
       <p class="small kb-only"><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> lanes · <kbd>↑</kbd>/<kbd>Space</kbd> jump · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> sound · <kbd>F11</kbd> full screen</p>
       <div class="menu"><button class="btn btn-green btn-back">OK, let's play!</button></div>

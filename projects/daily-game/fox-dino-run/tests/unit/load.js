@@ -1,4 +1,4 @@
-// Otto's Playroom Dash — loads the classic browser scripts into a node vm sandbox with a fake `window`.
+// Tansy's Dino Egg Dash — loads the classic browser scripts into a node vm sandbox with a fake `window`.
 'use strict';
 const fs = require('fs');
 const path = require('path');
