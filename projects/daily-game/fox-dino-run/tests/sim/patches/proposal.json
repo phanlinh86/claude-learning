@@ -1,0 +1,5 @@
+{
+  "hitZPad": 0.2,
+  "difficulty": { "easy": { "hearts": 6, "react": 1.35 } },
+  "zones": [null, null, { "patterns": { "ball": 2 } }, { "gapK": 1.25 }]
+}

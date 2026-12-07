@@ -1,0 +1,16 @@
+{
+  "name": "Tansy's Dino Egg Dash",
+  "short_name": "Dino Egg Dash",
+  "description": "Run down Dino Valley from dawn to night with Tansy the fox and save the eggs!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3b2f5c",
+  "theme_color": "#3b2f5c",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
