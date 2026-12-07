@@ -1,0 +1,16 @@
+{
+  "name": "Tobi's Chalk Dots · Nhím Tobi Nối Chấm Phấn",
+  "short_name": "Tobi's Dots",
+  "description": "Connect the chalk dots with Tobi the little hedgehog: colours, shapes, counting, letters, city animals. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2B3236",
+  "theme_color": "#2B3236",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
