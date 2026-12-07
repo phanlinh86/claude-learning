@@ -144,3 +144,14 @@ bright marimba + shaker (104); sunset — warm kalimba + soft strings (92); nigh
 ## 8. Mobile
 Same platform layer as the fork: swipe on threshold crossing (≥ 24 css px within 350 ms), taps by thirds, safe areas, kid-proofing,
 `visibilitychange`, home-screen manifest + icons, `shared/daily-mobile/apply.py` (Volume + Score Card).
+
+## 9. Changes after build and QA (2026-12-07)
+- Mechanics (MECHANICS.md): `speedK` per zone (sunset 0.97, night 0.9), `visReact` 0.45 / `visPad` 2, `lightBlend` 3 s, `lanternAt` 0.5;
+  `TD.World.lightCurve(zone, p)`; `Weather.setTime(tod)` every frame; particles carry `glow`.
+- Playtest: Easy 6 hearts, Easy react 1.35, `hitZPad` 0.2, sunset `ball` weight 2, night `gapK` 1.25.
+- Renderer: the darkness is one full-screen radial-gradient fill centred on Tansy's light pool (stretches ahead with the lantern) plus
+  cached additive glow sprites (lantern, eggs, fireflies, firefly glints on far obstacles) — not an offscreen layer with holes; the
+  vignette is skipped while it is on. Haze: feathered top, crossfaded colour, a pre-rendered drifting wisp tile; night haze `#34437a`.
+  Trail: dawn `#d9bda3`, noon `#dcc497`. Egg glow skipped within 3.5 u of Tansy in her lane. Level hints (render.js `ZONE_INFO.hint`):
+  dawn "The mist hides the far trail. Watch closely!", noon "Sunny and clear! Jump over the logs!", sunset "It's getting dark… puffballs
+  bounce across!", night "Follow your lantern and the glowing eggs!"; "Lantern on!" pops when the lantern lights.

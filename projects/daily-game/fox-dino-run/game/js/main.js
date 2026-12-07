@@ -124,7 +124,7 @@
       TD.UI.showGameOver({
         score: w.score, best: Math.max(prev, w.score), newBest: newBest && w.score > 0, cleared: w.level || 0,
         eggs: w.eggs || 0, combo: w.maxCombo || 0, dist: Math.round(w.dist || 0), jumps: s.jumps || 0, maxAir: s.maxAir || 0, bumps: s.bumps || 0,
-        reached: names[(w.zone || 0) % 4] + ((w.loop || 0) > 0 ? ' (round ' + (w.loop + 1) + ')' : '')
+        reached: names[(w.zone || 0) % 4] + ((w.loop || 0) > 0 ? ' (day ' + (w.loop + 1) + ')' : '')
       });
       if (newBest && w.score > 0) TD.Audio.play('best');
       const st = this.stats;

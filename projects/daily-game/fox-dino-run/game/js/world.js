@@ -45,7 +45,7 @@
  *   visReact 0.45 s, visPad 2 u … fairness: vis ≥ speed·(react + visReact) + visPad → speed cap per difficulty
  *   lightBlend 3 s .......... light/vis/lantern ease from the previous level's end values
  *   lanternAt 0.5, lanternRamp [0.5, 0.68] … sunset progress where the lantern is lit and eases to full
- *   heroHalfW 0.28 u, heroH 0.7 u, hitZPad 0.25 u … collision box (a high puffball can pass over Tansy)
+ *   heroHalfW 0.28 u, heroH 0.7 u, hitZPad 0.2 u (playtest 2026-12-07) … collision box (a high puffball can pass over Tansy)
  *   ballSpeed 1.2–1.8 u/s ... puffball sideways roll (+10 % per zone after 2); ballWake 1.5–3 s (wakes when z < speed·wake)
  *   ballV 2.8 u/s, ballKick 1.2, ballRest 0.6 … bounce: wakes with a hop (1.2·ballV), restitution 0.6, never
  *                             below ballV → steady hop 0.21 u, first hop 0.30 u: jumpable in every phase
@@ -70,12 +70,12 @@
     maxSpeed: 13,
     visReact: 0.45, visPad: 2,
     lightBlend: 3, lanternAt: 0.5, lanternRamp: [0.5, 0.68],
-    heroHalfW: 0.28, heroH: 0.7, hitZPad: 0.25,
+    heroHalfW: 0.28, heroH: 0.7, hitZPad: 0.2,
     eggPoints: 10, comboEvery: 10, levelBonus: 100,
     ballSpeed: [1.2, 1.8], ballWake: [1.5, 3.0], ballV: 2.8, ballKick: 1.2, ballRest: 0.6,
     goal: { easy: 410, normal: 530, hard: 640 },
     difficulty: {
-      easy:   { hearts: 5, speed: 5.5, react: 1.1 },
+      easy:   { hearts: 6, speed: 5.5, react: 1.35 },
       normal: { hearts: 3, speed: 7.0, react: 0.8 },
       hard:   { hearts: 3, speed: 8.4, react: 0.62 }
     },
@@ -88,10 +88,10 @@
         patterns: { tower1: 3, tower2: 2, blocks1: 3, blocks3: 1, eggLine: 2, eggArc: 2, eggZig: 1 }, gapK: 1.15 },
       // 2 Golden Sunset: dimming, the lantern is lit at progress 0.5; puffballs arrive
       { gk: 1, speedK: 0.97, light: [0.95, 0.55], vis: [34, 24], lantern: [0, 1],
-        patterns: { tower1: 3, tower2: 2, blocks1: 2, blocks3: 1, ball: 3, eggLine: 2, eggArc: 2, eggZig: 1 }, gapK: 1.2 },
+        patterns: { tower1: 3, tower2: 2, blocks1: 2, blocks3: 1, ball: 2, eggLine: 2, eggArc: 2, eggZig: 1 }, gapK: 1.2 },
       // 3 Starry Night: lantern light, a little slower and roomier
       { gk: 1, speedK: 0.9,  light: [0.32, 0.32], vis: [18, 18], lantern: [1, 1],
-        patterns: { tower1: 3, tower2: 3, blocks1: 2, blocks3: 2, ball: 2, eggLine: 2, eggArc: 2, eggZig: 2 }, gapK: 1.1 }
+        patterns: { tower1: 3, tower2: 3, blocks1: 2, blocks3: 2, ball: 2, eggLine: 2, eggArc: 2, eggZig: 2 }, gapK: 1.25 }
     ],
     // collision sizes: h = top height (ball: 2r, measured from ball.y), w = half-width, d = half-depth (u)
     // kinds: tower = rock stack / fern tree, blocks = fallen log, ball = puffball, egg

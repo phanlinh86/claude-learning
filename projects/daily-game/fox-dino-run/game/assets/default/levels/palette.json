@@ -4,7 +4,7 @@
     "skyBottom": "#ffdccb",
     "floorFar": "#e0d3cb",
     "floorNear": "#a6c29c",
-    "path": "#e8cfb6",
+    "path": "#d9bda3",
     "pathEdge": "#a98a78",
     "divider": "#fbeee4",
     "vig": "rgba(90,60,90,0.15)",
@@ -16,7 +16,7 @@
     "skyBottom": "#e2f3f2",
     "floorFar": "#c3dba0",
     "floorNear": "#8fbd6c",
-    "path": "#e9d3a9",
+    "path": "#dcc497",
     "pathEdge": "#a5865b",
     "divider": "#fbf3dc",
     "vig": "rgba(40,70,30,0.14)",
@@ -44,7 +44,7 @@
     "pathEdge": "#5d659e",
     "divider": "#e2e5fa",
     "vig": "rgba(6,8,30,0.30)",
-    "haze": "#1d2556",
+    "haze": "#34437a",
     "dark": "#0f1640"
   }
 }

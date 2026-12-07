@@ -10,10 +10,10 @@
   'use strict';
   // colours from assets/default/levels/palette.json (built in so file:// works without fetch)
   const PAL = {
-    dawn: {skyTop: '#c3b4dd', skyBottom: '#ffdccb', floorFar: '#e0d3cb', floorNear: '#a6c29c', path: '#e8cfb6', pathEdge: '#a98a78', divider: '#fbeee4', vig: 'rgba(90,60,90,0.15)', haze: '#f4e3e8', dark: '#3b2f5c'},
-    noon: {skyTop: '#82c3ea', skyBottom: '#e2f3f2', floorFar: '#c3dba0', floorNear: '#8fbd6c', path: '#e9d3a9', pathEdge: '#a5865b', divider: '#fbf3dc', vig: 'rgba(40,70,30,0.14)', haze: '#e6f2f2', dark: '#2a3552'},
+    dawn: {skyTop: '#c3b4dd', skyBottom: '#ffdccb', floorFar: '#e0d3cb', floorNear: '#a6c29c', path: '#d9bda3', pathEdge: '#a98a78', divider: '#fbeee4', vig: 'rgba(90,60,90,0.15)', haze: '#f4e3e8', dark: '#3b2f5c'},
+    noon: {skyTop: '#82c3ea', skyBottom: '#e2f3f2', floorFar: '#c3dba0', floorNear: '#8fbd6c', path: '#dcc497', pathEdge: '#a5865b', divider: '#fbf3dc', vig: 'rgba(40,70,30,0.14)', haze: '#e6f2f2', dark: '#2a3552'},
     sunset: {skyTop: '#8a72bd', skyBottom: '#fbbfba', floorFar: '#cfa9b6', floorNear: '#9c84a2', path: '#e6cbbb', pathEdge: '#94707f', divider: '#f8e6de', vig: 'rgba(70,40,90,0.18)', haze: '#b9a2cf', dark: '#2a2452'},
-    night: {skyTop: '#121a45', skyBottom: '#3c4c8e', floorFar: '#3b4d7e', floorNear: '#2a385f', path: '#a3a6d2', pathEdge: '#5d659e', divider: '#e2e5fa', vig: 'rgba(6,8,30,0.30)', haze: '#1d2556', dark: '#0f1640'}
+    night: {skyTop: '#121a45', skyBottom: '#3c4c8e', floorFar: '#3b4d7e', floorNear: '#2a385f', path: '#a3a6d2', pathEdge: '#5d659e', divider: '#e2e5fa', vig: 'rgba(6,8,30,0.30)', haze: '#34437a', dark: '#0f1640'}
   };
   const ZONE_INFO = [
     { key: 'dawn', name: 'Misty Dawn', label: 'Misty', hint: 'The mist hides the far trail. Watch closely!', props: [1.5, 1.4, 1.3, 1.3] },
@@ -330,7 +330,7 @@
         if (o.state === 'live' && it.y < 0.6) this.shadow(g, it.x, it.z, 0.3, cx, 0.16);
         const bob = Math.sin(this.time * 3 + o.id) * 0.03 * p.u;
         { const hr = W * 0.56, hg = g.createRadialGradient(p.sx, p.sy + bob, 0, p.sx, p.sy + bob, hr);   // soft light halo: eggs pop on any floor
-          hg.addColorStop(0, 'rgba(255,255,240,0.5)'); hg.addColorStop(0.7, 'rgba(255,255,240,0.3)'); hg.addColorStop(1, 'rgba(255,255,240,0)');
+          hg.addColorStop(0, 'rgba(255,255,240,0.4)'); hg.addColorStop(0.7, 'rgba(255,255,240,0.16)'); hg.addColorStop(1, 'rgba(255,255,240,0)');
           g.globalAlpha = f; g.fillStyle = hg; g.beginPath(); g.arc(p.sx, p.sy + bob, hr, 0, TAU); g.fill(); g.globalAlpha = 1; }
         const wob = Math.sin(this.time * 2.4 + o.id * 1.7) * 0.12;
         if (TD.Assets.hasCustom('egg')) {
@@ -422,7 +422,9 @@
           case 'egg': {
             const p = this.proj(e.x, e.y, Math.max(0, e.z), cx);
             if (wx) { wx.burst('sparkle', p.sx, p.sy, 5, { speed: 120, life: 0.45, size: 0.12 * p.u + 6, spread: TAU, layer: 'front' }); wx.burst('ring', p.sx, p.sy, 1, { speed: 0, life: 0.3, size: 0.3 * p.u, layer: 'front' }); }
-            this.texts.push({ x: p.sx + 0.45 * p.u, y: Math.max(this.ins.top + 140, p.sy - 1.25 * p.u), s: '+' + e.points, t: 0, col: EGG_COL[e.variant % 3] });   // beside and above Tansy's head, never on it
+            if (TD.Game && TD.Game.mode !== 'playing') break;   // no juice text in the title demo
+            const yMin = this.banner ? (this.portrait ? this.ins.top + 250 : this.horizonY + 20) : this.ins.top + 140;
+            this.texts.push({ x: p.sx + 0.45 * p.u, y: Math.max(yMin, p.sy - 1.25 * p.u), s: '+' + e.points, t: 0, col: EGG_COL[e.variant % 3] });   // beside and above Tansy's head, never on it
             if (TD.Game && TD.Game.mode === 'playing') this.flyers.push({ x: p.sx, y: p.sy, t: 0, v: e.variant % 3 });
             break;
           }
@@ -433,7 +435,7 @@
             break;
           }
           case 'bump': {
-            this.shake = Math.max(this.shake, 0.35); this.flash = 0.25; this.flashCol = '#ffd6d6';
+            this.shake = Math.max(this.shake, 0.35); this.flash = 0.16; this.flashCol = '#ffd6d6';
             const p = this.proj(w.hero.x, 0.6, 0.3, cx);
             if (wx) wx.burst('puff', p.sx, p.sy, 6, { speed: 160, life: 0.8, size: 0.16 * p.u, spread: TAU, gravity: -10, spin: 4, drag: 1.5, layer: 'front' });
             this.texts.push({ x: p.sx, y: p.sy - 0.9 * p.u, s: e.kind === 'ball' ? 'Bwop!' : e.kind === 'blocks' ? 'Thud!' : 'Bonk!', t: 0, col: '#ffffff' });
@@ -441,7 +443,7 @@
           }
           case 'heartLost': case 'heartGain': this.heartPulse = 1; break;
           case 'lantern': if (e.on) { this.texts.push({ x: this.VW / 2, y: this.footY - this.laneW0 * 2.1, s: 'Lantern on!', t: 0, col: '#ffe08a', big: true }); this.lanternPop = 1; } break;
-          case 'levelUp': this.showBanner(e.zone); this.gravPulse = 1; this.gravMsg = 2.6; this.flash = 0.5; this.flashCol = '#fffaf0'; if (e.bonus) this.texts.push({ x: this.VW / 2, y: (this.portrait ? this.ins.top + 150 : this.horizonY - 82) + 112, s: 'Level bonus +' + e.bonus, t: 0, col: '#fff3c4', big: true }); break;   // under the banner, clear of the HUD
+          case 'levelUp': this.showBanner(e.zone); this.gravPulse = 1; this.gravMsg = 2.6; this.flash = 0.3; this.flashCol = '#fffaf0'; if (e.bonus) this.texts.push({ x: this.VW / 2, y: (this.portrait ? this.ins.top + 150 : this.horizonY - 82) + 112, s: 'Level bonus +' + e.bonus, t: 0, col: '#fff3c4', big: true }); break;   // under the banner, clear of the HUD
           case 'gameOver': this.shake = 0.3; break;
         }
       }
@@ -493,15 +495,16 @@
         this.drawParticles(g, 'front');
         if (wx.ambient && wx.ambient.tint) { g.fillStyle = wx.ambient.tint; g.fillRect(0, 0, VW, VH); }
       }
-      if (w) this.drawLight(g, items, cx);
-      if (wx) this.drawGlows(g);
+
       const vk = VW + 'x' + VH + '|' + v.cur;
       if (!this._vig || this._vig.k !== vk) {
         const vg = g.createRadialGradient(VW / 2, VH * 0.55, Math.min(VW, VH) * 0.45, VW / 2, VH * 0.55, Math.max(VW, VH) * 0.85);
         vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, Pb.vig);
         this._vig = { k: vk, g: vg };
       }
-      g.fillStyle = this._vig.g; g.fillRect(0, 0, VW, VH);
+      if (w) this.drawLight(g, items, cx);
+      if (!this._lightOn) { g.fillStyle = this._vig.g; g.fillRect(0, 0, VW, VH); }   // the darkness layer already darkens the edges
+      if (wx) this.drawGlows(g);
       if (w) this.drawJuice(g);
       if (this.flash > 0) { g.globalAlpha = Math.min(0.6, this.flash); g.fillStyle = this.flashCol; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; }
       g.setTransform(px, 0, 0, px, 0, 0);
@@ -519,85 +522,100 @@
     /* the mist / dusk band: covers the far floor and trail from z = vis − 6 up to the horizon (world.vis, DESIGN §2) */
     drawHaze(g, cx) {
       const w = this.world, V = w.vis || ZMAX; if (V >= ZMAX - 0.5) return;
-      const P = ZONE_INFO[this.vis.cur].pal, hz = P.haze, hy = this.horizonY;
+      const Pa = ZONE_INFO[this.vis.prev].pal, Pb = ZONE_INFO[this.vis.cur].pal;
+      const hz = this.vis.t >= 1 ? Pb.haze : mix(Pa.haze, Pb.haze, this.vis.t), hy = this.horizonY;
       const y0 = this.proj(0, 0, Math.max(1, V - 6), cx).sy, y1 = this.proj(0, 0, V, cx).sy;
-      const gr = g.createLinearGradient(0, y0, 0, hy);
-      gr.addColorStop(0, clear(hz)); gr.addColorStop(clamp((y0 - y1) / Math.max(1, y0 - hy), 0.05, 0.95), hz); gr.addColorStop(1, hz);
-      g.globalAlpha = this.vis.cur === 0 ? 0.92 : 0.85; g.fillStyle = gr; g.fillRect(0, hy - 6, this.VW, y0 - hy + 6); g.globalAlpha = 1;
+      const top = hy - Math.max(28, (y0 - hy) * 0.9);            // fades out over the far hills: no hard edge
+      const H = Math.max(1, y0 - top), gr = g.createLinearGradient(0, y0, 0, top);
+      gr.addColorStop(0, clear(hz)); gr.addColorStop(clamp((y0 - y1) / H, 0.05, 0.6), hz);
+      gr.addColorStop(clamp((y0 - hy) / H, 0.62, 0.9), hz); gr.addColorStop(1, clear(hz));
+      const A = this.vis.cur === 0 ? 0.92 : 0.85;
+      g.globalAlpha = A; g.fillStyle = gr; g.fillRect(0, top, this.VW, y0 - top);
+      // soft wisps drifting sideways so it reads as mist, not a band: pre-rendered once into a low-res tile (6 big alpha
+      // sprites per frame cost ≈ 20 ms on a software-rendered phone-size canvas), then scrolled as two blits
+      const tile = this._wispTile();
+      if (tile) {
+        const bTop = hy - 6 - 0.25 * this.VW * 0.4, bBot = y1 + 0.3 * (y0 - y1) + 0.25 * this.VW * 0.4, tw = this.VW * 1.3;
+        let x = -((this.time * 0.018 * this.VW) % tw);
+        g.globalAlpha = A * 0.35;
+        for (; x < this.VW; x += tw) g.drawImage(tile, x, bTop, tw, Math.max(8, bBot - bTop));
+      }
+      g.globalAlpha = 1;
     }
-    /* darkness overlay (alpha from world.light, tinted palette.dark) with light holes: Tansy's lantern pool, glowing eggs,
-     * fireflies; drawn at a reduced resolution (it is all soft gradients) and blitted over the scene */
+    _wispTile() {
+      const key = this.VW + '|' + (TD.Assets.img.p_mist ? 1 : 0);
+      if (this._wisp && this._wisp.key === key) return this._wisp.c;
+      const im = TD.Assets.img.p_mist; if (!im) return null;
+      const q = 0.35, tw = this.VW * 1.3, th = this.VW * 0.4, c = this._canvas(tw * q, th * q), d = c.getContext('2d');
+      d.setTransform(q, 0, 0, q, 0, 0); d.imageSmoothingQuality = 'high';
+      for (let i = 0; i < 6; i++) {
+        const ww = this.VW * (0.3 + 0.1 * hash(i + 3)), x = hash(i) * tw, y = th * (0.25 + 0.5 * hash(i + 7));
+        for (const ox of [-tw, 0, tw]) d.drawImage(im, x + ox - ww / 2, y - ww / 4, ww, ww / 2);   // wraps seamlessly
+      }
+      this._wisp = { key, c };
+      return c;
+    }
+    /* a cached soft round glow (64 px, rgb at the centre → transparent), drawn with 'lighter' — far cheaper than a gradient per item */
+    _glow(rgb) {
+      const k = rgb.join(','), m = this._glows || (this._glows = {});
+      if (m[k]) return m[k];
+      const c = this._canvas(64, 64), d = c.getContext('2d'), gr = d.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(' + k + ',1)'); gr.addColorStop(0.45, 'rgba(' + k + ',0.45)'); gr.addColorStop(1, 'rgba(' + k + ',0)');
+      d.fillStyle = gr; d.fillRect(0, 0, 64, 64);
+      return (m[k] = c);
+    }
+    _glowAt(g, rgb, x, y, r, a) { if (a <= 0.01 || r < 1) return; g.globalAlpha = Math.min(1, a); g.drawImage(this._glow(rgb), x - r, y - r, 2 * r, 2 * r); }
+    /* darkness (alpha from world.light, tinted palette.dark) as ONE full-screen radial-gradient fill whose clear centre is
+     * Tansy's light pool (it stretches down the trail when the lantern is lit); then additive glows for the lantern, the
+     * eggs, fireflies resting on obstacles. (An offscreen layer with cut-out holes cost ≈ 30 ms a frame on a
+     * software-rendered phone-size canvas; this costs about one vignette.) */
     drawLight(g, items, cx) {
       const w = this.world, dark = clamp((1 - (w.light == null ? 1 : w.light)) * 0.92, 0, 0.75);
       this._lightOn = dark > 0.02;
       if (!this._lightOn) return;
-      const VW = this.VW, VH = this.VH, q = Math.min(1, this.px) * 0.5;
-      let c = this._darkC;
-      if (!c || c.width !== Math.round(VW * q) || c.height !== Math.round(VH * q)) { c = this._darkC = this._canvas(VW * q, VH * q); }
-      const d = c.getContext('2d');
-      d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, c.width, c.height);
-      d.setTransform(q, 0, 0, q, 0, 0);
+      const VW = this.VW, VH = this.VH;
       const Pa = ZONE_INFO[this.vis.prev].pal, Pb = ZONE_INFO[this.vis.cur].pal;
-      d.globalAlpha = dark; d.fillStyle = this.vis.t >= 1 ? Pb.dark : mix(Pa.dark, Pb.dark, this.vis.t); d.fillRect(0, 0, VW, VH);
-      d.globalAlpha = 1; d.globalCompositeOperation = 'destination-out';
-      const hole = (x, y, r, k, sy) => {
-        if (r < 1 || k <= 0) return;
-        const gr = d.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, 'rgba(0,0,0,' + k + ')'); gr.addColorStop(0.55, 'rgba(0,0,0,' + (k * 0.6) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        d.fillStyle = gr; d.save(); d.translate(x, y); d.scale(1, sy || 1); d.translate(-x, -y); d.beginPath(); d.arc(x, y, r, 0, TAU); d.fill(); d.restore();
-      };
+      const dc = hex(this.vis.t >= 1 ? Pb.dark : '#' + mix(Pa.dark, Pb.dark, this.vis.t).match(/\d+/g).map(v => (+v).toString(16).padStart(2, '0')).join(''));
       const L = w.lantern || 0, H = w.hero, hx = lerp(H.prevX, H.x, w.alpha || 0), hy = lerp(H.prevY, H.y, w.alpha || 0);
-      const ph = this.proj(hx, hy + 0.35, 0, cx), flick = 1 + 0.03 * Math.sin(this.time * 17) + 0.02 * Math.sin(this.time * 7.3);
+      const ph = this.proj(hx, hy + 0.35, 0, cx), ahead = this.proj(hx * 0.8, 0, 4, cx), flick = 1 + 0.03 * Math.sin(this.time * 17) + 0.02 * Math.sin(this.time * 7.3);
       this._lanternAt = ph;
-      // a small ambient pool keeps Tansy readable even before the lantern is lit
-      hole(ph.sx, ph.sy, this.laneW0 * (1.1 + 1.3 * L) * flick, 0.55 + 0.45 * L, 0.85);
-      if (L > 0.01) {   // the lantern's light reaches down the trail ahead
-        for (const zz of [2.5, 5.5, 9]) { const p = this.proj(hx * 0.8, 0, zz, cx); hole(p.sx, p.sy, p.u * (2.2 - zz * 0.08) * flick, L * (0.75 - zz * 0.04), 0.55); }
-      }
-      if (items) for (const it of items) {   // eggs glow (more at night) and make a soft halo in the dark
-        if (it.t !== 'obj' || it.o.kind !== 'egg' || it.o.state !== 'live') continue;
-        const f = this.fade(it.z); if (f <= 0) continue;
-        const p = this.proj(it.x, it.y, it.z, cx); hole(p.sx, p.sy, Math.max(6, p.u * 0.7), f * (0.35 + 0.5 * L));
-      }
-      const ps = this.weather ? this.weather.particles : [];
-      for (const p of ps) if (p.glow && p.alpha > 0.05) hole(p.x, p.y, p.size * 2.2, p.alpha * 0.6);
-      d.globalCompositeOperation = 'source-over';
-      g.save(); g.setTransform(this.px, 0, 0, this.px, 0, 0); g.imageSmoothingEnabled = true;
-      g.drawImage(c, 0, 0, c.width, c.height, 0, 0, VW, VH);
-      // warm lantern light and egg glows on top (additive)
-      g.globalCompositeOperation = 'lighter';
-      if (L > 0.01) {
-        const lx = ph.sx + 0.18 * this.laneW0, ly = ph.sy - 0.1 * this.laneW0, r = this.laneW0 * 0.55 * flick * (1 + 0.4 * (this.lanternPop || 0));
-        const gr = g.createRadialGradient(lx, ly, 0, lx, ly, r); gr.addColorStop(0, 'rgba(255,214,120,' + (0.55 * L) + ')'); gr.addColorStop(1, 'rgba(255,170,60,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(lx, ly, r, 0, TAU); g.fill();
-      }
-      if (items && L > 0.2) for (const it of items) {
+      const cxp = lerp(ph.sx, ahead.sx, 0.45 * L), cyp = lerp(ph.sy, ahead.sy, 0.45 * L);
+      const R = this.laneW0 * (1.25 + 1.6 * L) * flick, sy = 0.8 - 0.15 * L, k = 0.55 + 0.45 * L;   // k: how clear the pool's centre is
+      const col = a => 'rgba(' + dc.join(',') + ',' + a.toFixed(3) + ')';
+      g.save();
+      g.translate(cxp, cyp); g.scale(1, sy);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
+      gr.addColorStop(0, col(dark * (1 - k))); gr.addColorStop(0.5, col(dark * (1 - 0.6 * k))); gr.addColorStop(1, col(dark));
+      g.fillStyle = gr; g.fillRect(-cxp - 2, -cyp / sy - 2, VW + 4, VH / sy + 4);
+      g.restore();
+      g.save(); g.globalCompositeOperation = 'lighter';
+      if (L > 0.01) this._glowAt(g, [255, 200, 110], ph.sx + 0.18 * this.laneW0, ph.sy - 0.1 * this.laneW0, this.laneW0 * 0.45 * flick * (1 + 0.4 * (this.lanternPop || 0)), 0.38 * L);
+      if (items) for (const it of items) {
         if (it.t !== 'obj' || it.o.state === 'gone') continue;
-        const k = it.o.kind, f = this.fade(it.z); if (f <= 0) continue;
-        if (k === 'egg' && it.o.state === 'live') {
-          const p = this.proj(it.x, it.y, it.z, cx), r = Math.max(5, p.u * 0.42), col = hex(EGG_COL[it.o.variant % 3]);
-          const gr = g.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r); gr.addColorStop(0, 'rgba(' + col.join(',') + ',' + (0.4 * L * f) + ')'); gr.addColorStop(1, 'rgba(' + col.join(',') + ',0)');
-          g.fillStyle = gr; g.beginPath(); g.arc(p.sx, p.sy, r, 0, TAU); g.fill();
-        } else if (k !== 'egg' && it.z > 3) {   // fireflies resting on obstacles: their outlines glimmer in the dark
-          const h = k === 'tower' ? 1.5 : k === 'blocks' ? 0.4 : 0.6, wdt = k === 'blocks' ? 0.42 : 0.3;
+        const kd = it.o.kind, f = this.fade(it.z); if (f <= 0) continue;
+        if (kd === 'egg' && it.o.state === 'live') {   // eggs glow softly in the dark (never over Tansy)
+          const p = this.proj(it.x, it.y, it.z, cx);
+          if (it.z < 3.5 && Math.abs(p.sx - ph.sx) < 0.75 * this.laneW0) continue;
+          this._glowAt(g, hex(EGG_COL[it.o.variant % 3]), p.sx, p.sy, Math.max(6, p.u * 0.45), f * dark * (0.5 + 0.4 * L));
+        } else if (kd !== 'egg' && it.z > 3 && L > 0.2) {   // fireflies resting on obstacles: their outlines glimmer in the dark
+          const h = kd === 'tower' ? 1.5 : kd === 'blocks' ? 0.4 : 0.6, wdt = kd === 'blocks' ? 0.42 : 0.3;
           for (let i = 0; i < 4; i++) {
             const tw = 0.5 + 0.5 * Math.sin(this.time * (2.3 + i * 0.7) + it.o.id * 1.9 + i);
-            const p = this.proj(it.x + (hash(it.o.id * 4 + i) - 0.5) * 2 * wdt, (k === 'ball' ? it.y : 0) + hash(it.o.id * 4 + i + 0.5) * h, it.z, cx), r = Math.max(2, p.u * 0.07);
-            const gr = g.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r * 2.5); gr.addColorStop(0, 'rgba(255,240,150,' + (0.85 * tw * L * f) + ')'); gr.addColorStop(1, 'rgba(255,220,90,0)');
-            g.fillStyle = gr; g.beginPath(); g.arc(p.sx, p.sy, r * 2.5, 0, TAU); g.fill();
+            const p = this.proj(it.x + (hash(it.o.id * 4 + i) - 0.5) * 2 * wdt, (kd === 'ball' ? it.y : 0) + hash(it.o.id * 4 + i + 0.5) * h, it.z, cx);
+            this._glowAt(g, [255, 236, 140], p.sx, p.sy, Math.max(4, p.u * 0.18), 0.85 * tw * L * f);
           }
         }
       }
       g.restore();
     }
-    /* fireflies (weather particles with glow) above the darkness: a soft additive halo + the sprite */
+    /* fireflies (weather particles with glow) above the darkness: a cached soft additive halo + the sprite */
     drawGlows(g) {
       const ps = this.weather.particles;
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (p.glow && p.alpha > 0.01 && p.size >= 1) this._glowAt(g, [255, 230, 130], p.x, p.y, p.size * 1.6, p.alpha * 0.5); }
+      g.restore();
       for (let i = 0; i < ps.length; i++) {
         const p = ps[i]; if (!p.glow || p.alpha <= 0.01 || p.size < 1) continue;
-        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = p.alpha * 0.5;
-        const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 1.6); gr.addColorStop(0, 'rgba(255,236,140,0.9)'); gr.addColorStop(1, 'rgba(255,220,90,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.size * 1.6, 0, TAU); g.fill(); g.restore();
         this.drawSpr(g, 'p_' + p.sprite, p.x, p.y, p.size, p.size, 0.5, 0.5, p.rot || 0, p.flipX ? -1 : 1, 1, p.alpha);
       }
     }

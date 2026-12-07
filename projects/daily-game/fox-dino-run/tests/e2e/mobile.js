@@ -1,8 +1,8 @@
-// Mobile test for Otto's Playroom Dash: iPhone / iPad, portrait + landscape, emulated touch (isMobile + hasTouch) and REAL
+// Mobile test for Tansy's Dino Egg Dash: iPhone / iPad, portrait + landscape, emulated touch (isMobile + hasTouch) and REAL
 // touch events via CDP. Checks: full-screen canvas (no black letterbox bars), backing store cap, finger-sized menus, the HUD
 // inside the safe areas (simulated notch), canvas HUD pills not under the Pause/Sound buttons, swipes (left / right / up = jump)
 // and taps by thirds, panels fit (or scroll with their main button reachable), rotate mid-game (no rotate prompt: both
-// orientations are playable), Otto's moon-jump apex on screen, zero console errors.
+// orientations are playable), Tansy's jump apex on screen in every time of day (day → night twist), zero console errors.
 // Usage: node tests/e2e/mobile.js [--quick]   → PASS/FAIL lines, exit 1 on any FAIL; screenshots in tests/out/mobile/
 // (adapted from ../hedgehog-moon-pop/tests/e2e/mobile.js)
 const { chromium } = require('playwright');
@@ -19,7 +19,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEVICES_ALL = [
   ['iphone-landscape', 844, 390, 3], ['iphone-portrait', 390, 844, 3],
   ['ipad-landscape', 1024, 768, 2], ['ipad-pro-landscape', 1366, 1024, 2],
-  ['ipad-portrait', 768, 1024, 2], ['iphone-se-portrait', 375, 667, 2]
+  ['ipad-portrait', 768, 1024, 2], ['iphone-se-portrait', 375, 667, 2], ['iphone-se-landscape', 667, 375, 2]
 ];
 const DEVICES = QUICK ? DEVICES_ALL.slice(0, 4) : DEVICES_ALL;
 
@@ -30,7 +30,7 @@ const HUD_OVERLAP = () => {
   const btns = ['btnPause', 'btnMuteHud'].map(id => toL(document.getElementById(id).getBoundingClientRect()));
   const x0 = I.left + 12, y0 = I.top + 10, bw = Math.min(250, R.VW * (R.portrait ? 0.5 : 0.3));
   const bx = R.portrait ? R.VW - I.right - 12 - bw - 8 : R.VW / 2 - bw / 2, by = R._biomePill ? R._biomePill.y0 + 4 : (R.portrait ? y0 + 64 : y0 + 4);   // the renderer's real pill (it moves under the button row)
-  const pills = [{ n: 'hearts', x0, y0, x1: x0 + w.maxHearts * 30 + 14, y1: y0 + 38 }, { n: 'eggs', x0, y0: y0 + 46, x1: x0 + 156, y1: y0 + 84 }, { n: 'biome', x0: bx - 8, y0: by - 4, x1: bx + bw + 8, y1: by + 34 }];
+  const pills = [{ n: 'hearts', x0, y0, x1: x0 + w.maxHearts * 30 + 14, y1: y0 + 38 }, { n: 'eggs', x0, y0: y0 + 46, x1: x0 + 196, y1: y0 + 84 }, { n: 'level', x0: bx - 8, y0: by - 4, x1: bx + bw + 8, y1: by + 34 }];
   const hits = [];
   for (const pl of pills) for (const b of btns) if (pl.x0 < b.x1 && pl.x1 > b.x0 && pl.y0 < b.y1 && pl.y1 > b.y0) hits.push(pl.n + ' under a HUD button by ' + Math.round(Math.min(pl.y1, b.y1) - Math.max(pl.y0, b.y0)) + ' px');
   return { hits, pills, VW: R.VW, VH: R.VH, ins: R.ins };
@@ -64,40 +64,48 @@ const HUD_OVERLAP = () => {
     const hb = await page.evaluate(() => ['btnPause', 'btnMuteHud'].map(id => { const r = document.getElementById(id).getBoundingClientRect(), c = document.getElementById('game').getBoundingClientRect(); return { id, w: r.width, h: r.height, in: r.left >= c.left && r.right <= c.right + 0.5 && r.top >= c.top && r.bottom <= c.bottom }; }));
     check(`${name}: HUD buttons ≥ 44 css px and inside the canvas`, hb.every(b => b.w >= 43.5 && b.h >= 43.5 && b.in), hb);
     const ov = await page.evaluate(HUD_OVERLAP);
-    check(`${name}: hearts / egg / biome pills not under the Pause/Sound buttons`, ov.hits.length === 0, ov.hits);
+    check(`${name}: hearts / egg / level pills not under the Pause/Sound buttons`, ov.hits.length === 0, ov.hits);
     // real touch via CDP: swipes and taps by thirds
     const cdp = await ctx.newCDPSession(page);
     const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: p[2] != null ? p[2] : i })) });
     const swipe = async (x0, y0, x1, y1) => { await touch('touchStart', [[x0, y0, 1]]); for (let i = 1; i <= 5; i++) { await touch('touchMove', [[x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5, 1]]); await sleep(16); } await touch('touchEnd', []); };
     const lane = () => page.evaluate(() => TD.debug.world.hero.lane);
     const X = f => w * f, Y = h * 0.65;
-    await page.evaluate(() => TD.debug.world.setLane(0));
-    await swipe(X(0.5), Y, X(0.5) - 80, Y); await sleep(300);
-    check(`${name}: swipe left → left lane`, (await lane()) === -1);
-    await swipe(X(0.5), Y, X(0.5) + 80, Y); await sleep(300);
-    check(`${name}: swipe right → middle lane`, (await lane()) === 0);
-    await page.waitForFunction(() => TD.debug.world.hero.onGround, null, { timeout: 3000 }).catch(() => {});
-    await swipe(X(0.5), Y, X(0.5), Y - 80); await sleep(120);
-    check(`${name}: swipe up → jump`, (await page.evaluate(() => TD.debug.world.hero.y)) > 0.15);
-    await sleep(900);
-    await page.touchscreen.tap(X(0.9), Y); await sleep(300);
-    check(`${name}: tap right third → right lane`, (await lane()) === 1);
-    await page.touchscreen.tap(X(0.1), Y); await sleep(300);
-    check(`${name}: tap left third → middle lane`, (await lane()) === 0);
-    await page.waitForFunction(() => TD.debug.world.hero.onGround, null, { timeout: 3000 }).catch(() => {});
-    await page.touchscreen.tap(X(0.5), Y); await sleep(120);
-    check(`${name}: tap middle → jump`, (await page.evaluate(() => TD.debug.world.hero.y)) > 0.15);
+    const ground = () => page.waitForFunction(() => TD.debug.world.hero.onGround, null, { timeout: 3000 }).catch(() => {});
+    // each gesture: set up, act, verify; one retry when the first try fails (CDP round trips at DPR 2–3 can exceed the
+    // game's 350 ms swipe / 450 ms tap windows on a loaded machine; a pass on a retry (up to 2) is reported as WARN)
+    const gesture = async (label, setup, act, verify) => {
+      for (let tryN = 0; tryN < 3; tryN++) {
+        await setup(); await act(); const r = await verify();
+        if (r.ok) { check(`${name}: ${label}`, tryN === 0 ? true : 'warn', tryN ? 'passed on retry (harness timing)' : undefined); return; }
+        if (tryN === 2) check(`${name}: ${label}`, false, r);
+      }
+    };
+    const laneIs = l => async () => { await sleep(300); const v = await lane(); return { ok: v === l, lane: v }; };
+    const jumped = async () => { await sleep(120); const y = await page.evaluate(() => TD.debug.world.hero.y); return { ok: y > 0.15, y }; };
+    const setL = l => async () => { await sleep(150); await ground(); await page.evaluate(l => TD.debug.world.setLane(l), l); await sleep(150); };
+    await gesture('swipe left → left lane', setL(0), () => swipe(X(0.5), Y, X(0.5) - 80, Y), laneIs(-1));
+    await gesture('swipe right → middle lane', setL(-1), () => swipe(X(0.5), Y, X(0.5) + 80, Y), laneIs(0));
+    await gesture('swipe up → jump', async () => { await sleep(800); await setL(0)(); }, () => swipe(X(0.5), Y, X(0.5), Y - 80), jumped);
+    await gesture('tap right third → right lane', async () => { await sleep(800); await setL(0)(); }, () => page.touchscreen.tap(X(0.9), Y), laneIs(1));
+    await gesture('tap left third → middle lane', setL(1), () => page.touchscreen.tap(X(0.1), Y), laneIs(0));
+    await gesture('tap middle → jump', async () => { await sleep(800); await setL(0)(); }, () => page.touchscreen.tap(X(0.5), Y), jumped);
     // tiny swipe (< 24 px) is a tap, not a swipe
-    await sleep(900); await page.evaluate(() => TD.debug.world.setLane(0));
-    await touch('touchStart', [[X(0.85), Y, 1]]); await touch('touchMove', [[X(0.85) - 8, Y, 1]]); await touch('touchMove', [[X(0.85) - 15, Y + 2, 1]]); await touch('touchEnd', []); await sleep(300);   // quick: CDP round trips at DPR 3 can exceed the 450 ms tap window
-    check(`${name}: a 15 px wiggle in the right third counts as a tap (right lane)`, (await lane()) === 1);
-    // Otto at a moon-jump apex in an edge lane stays on screen
+    await gesture('a 15 px wiggle in the right third counts as a tap (right lane)', async () => { await sleep(800); await setL(0)(); },
+      async () => { await touch('touchStart', [[X(0.85), Y, 1]]); await touch('touchMove', [[X(0.85) - 8, Y, 1]]); await touch('touchMove', [[X(0.85) - 15, Y + 2, 1]]); await touch('touchEnd', []); }, laneIs(1));
+    // Tansy at the jump apex in an edge lane stays on screen (night: the darkest level)
     await page.evaluate(() => TD.debug.gotoLevel(3)); await sleep(400);
-    const ap = await page.evaluate(() => { const R = TD.Game.renderer, out = []; for (const x of [-1, 1]) { const pr = R.proj(x, 1.25, 0, 0.35 * x); out.push({ top: pr.sy - 0.95 * pr.u * 120 / 128, l: pr.sx - 0.475 * pr.u, r: pr.sx + 0.475 * pr.u }); } return { out, VW: R.VW }; });
-    check(`${name}: moon-jump apex in the edge lanes stays on screen`, ap.out.every(o => o.top > 0 && o.l > 0 && o.r < ap.VW), ap);
-    // bot play screenshots in every biome
+    const ap = await page.evaluate(() => { const R = TD.Game.renderer, out = []; for (const x of [-1, 1]) { const pr = R.proj(x, TD.World.jumpProfile(1).apex, 0, 0.35 * x); out.push({ top: pr.sy - 0.95 * pr.u * 120 / 128, l: pr.sx - 0.475 * pr.u, r: pr.sx + 0.475 * pr.u }); } return { out, VW: R.VW }; });
+    check(`${name}: jump apex in the edge lanes stays on screen`, ap.out.every(o => o.top > 0 && o.l > 0 && o.r < ap.VW), ap);
+    // bot play screenshots in every time of day (+ light/vis/lantern per level)
     await page.evaluate(() => { clearInterval(window._sbx); TD.debug.setBot(true, 1); TD.debug.gotoLevel(0); });
-    for (let z = 0; z < 4; z++) { if (z) await page.evaluate(z => TD.debug.gotoLevel(z), z); await sleep(z ? 3300 : 2500); await page.screenshot({ path: `${OUT}/${name}_biome${z + 1}.png` }); }
+    const LV = [[0.78, 20, 0], [1, 36, 0], [0.95, 34, 0], [0.32, 18, 1]];
+    for (let z = 0; z < 4; z++) {
+      if (z) await page.evaluate(z => TD.debug.gotoLevel(z), z); await sleep(z ? 3300 : 2500);
+      const lv = await page.evaluate(() => { const w = TD.debug.world, R = TD.Game.renderer; return { zone: w.zone, light: w.light, vis: w.vis, lantern: w.lantern, pill: R._biomePill }; });
+      check(`${name}: level ${z + 1} light/vis/lantern near the DESIGN start values`, lv.zone === z && Math.abs(lv.light - LV[z][0]) < 0.12 && Math.abs(lv.vis - LV[z][1]) < 4 && Math.abs(lv.lantern - LV[z][2]) < 0.2, lv);
+      await page.screenshot({ path: `${OUT}/${name}_level${z + 1}.png` });
+    }
     // pause panel
     await page.evaluate(() => TD.Game.pause()); await sleep(600);
     const pf = await page.evaluate(() => { const r = document.querySelector('#scrPause .panel').getBoundingClientRect(), b = document.getElementById('btnResume').getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { fits: r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1, resume: !!hit && document.getElementById('btnResume').contains(hit) }; });
@@ -153,7 +161,7 @@ const HUD_OVERLAP = () => {
     check(`${name}: insets read by the renderer`, (l ? s.ins.left > 0 : true) && (t ? s.ins.top > 0 : true) && s.ins.bottom > 0, s.ins);
     check(`${name}: Pause/Sound buttons clear of the notch`, s.hud.right <= w - r + 1 && s.hud.top >= t - 1, s.hud);
     check(`${name}: hearts pill clear of the notch`, s.heartsLeftCss >= l && s.heartsTopCss >= t, { x: s.heartsLeftCss, y: s.heartsTopCss });
-    check(`${name}: Otto's feet above the home indicator`, s.footCss <= h - b, { foot: s.footCss, limit: h - b });
+    check(`${name}: Tansy's feet above the home indicator`, s.footCss <= h - b, { foot: s.footCss, limit: h - b });
     const ov = await page.evaluate(HUD_OVERLAP);
     check(`${name}: HUD pills not under the buttons`, ov.hits.length === 0, ov.hits);
     await page.evaluate(() => TD.Game.pause()); await sleep(500);

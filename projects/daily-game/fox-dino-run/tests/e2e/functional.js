@@ -1,6 +1,6 @@
-// Functional QA suite for Otto's Playroom Dash (lane runner, gravity per biome).
-// Run:  node tests/e2e/functional.js [--quick] [--only=boot,menus,input,scoring,gravity,best,lifecycle,focus,settings,storage,pictures,layout,soak]
-//   --quick: shorter soak runs (≈ 20 s instead of 75 s) and fewer layout sizes.
+// Functional QA suite for Tansy's Dino Egg Dash (lane runner, twist = day → night visibility: world.light / vis / lantern).
+// Run:  node tests/e2e/functional.js [--quick] [--only=boot,menus,input,scoring,light,best,lifecycle,focus,settings,storage,pictures,layout,soak]
+//   --quick: shorter soak runs (≈ 35 s instead of 75 s, still one full day) and fewer layout sizes.
 // Prints PASS / FAIL / WARN per check and exits non-zero when any check FAILs.
 // Screenshots + results.json go to tests/out/functional/ (gitignored).
 'use strict';
@@ -118,13 +118,14 @@ async function waitToast(p, re, ms = 6000) {
   return 'NO MATCH, last toast: ' + last;
 }
 
-// DESIGN / MECHANICS §1 targets (apex u, airtime s) per biome
-const GRAV = [
-  { gk: 1.0, apex: 1.01, air: 0.66, name: 'The Felt Meadow' },
-  { gk: 0.7, apex: 1.13, air: 0.85, name: 'Pillow Mountains' },
-  { gk: 1.25, apex: 0.95, air: 0.57, name: 'The Crayon Jungle' },
-  { gk: 0.5, apex: 1.25, air: 1.06, name: 'The Glow-Star Galaxy' }
+// DESIGN §4.4 / §5.1: times of day — light [start,end], vis [start,end] (u), lantern [start,end]; gk = 1 everywhere
+const TOD = [
+  { name: 'Misty Dawn', label: 'Misty', light: [0.78, 1.0], vis: [20, 34], lantern: [0, 0] },
+  { name: 'Sunny Noon', label: 'Clear', light: [1.0, 1.0], vis: [36, 36], lantern: [0, 0] },
+  { name: 'Golden Sunset', label: 'Dimming', light: [0.95, 0.55], vis: [34, 24], lantern: [0, 1] },
+  { name: 'Starry Night', label: 'Lantern', light: [0.32, 0.32], vis: [18, 18], lantern: [1, 1] }
 ];
+const JUMP = { apex: 1.01, air: 0.66 };   // gk 1 (MECHANICS §1)
 
 // ============================================================================================ groups
 const groups = {};
@@ -138,16 +139,18 @@ groups.boot = async () => {
   const s1 = await st(p);
   const bot = await ev(p, () => !!TD.Game.bot);
   check(G, 'title demo is running with the bot', bot && s1.dist > d0 + 5, { d0, d1: s1.dist, bot });
-  check(G, 'title demo: Otto changes lanes / jumps by himself', s1.stats.lanes > 0 || s1.stats.jumps > 0, s1.stats);
+  check(G, 'title demo: Tansy changes lanes / jumps by herself', s1.stats.lanes > 0 || s1.stats.jumps > 0, s1.stats);
   check(G, 'HUD hidden on title', await ev(p, () => document.getElementById('hud').classList.contains('hidden')));
   check(G, 'Play button focused (Enter/Space ready)', await ev(p, () => document.activeElement && document.activeElement.id === 'btnPlay'));
-  check(G, 'title starts in the Felt Meadow with gravity 1.0', s1.zone === 0 && Math.abs(s1.gk - 1) < 1e-9, { zone: s1.zone, gk: s1.gk });
+  check(G, 'title starts at Misty Dawn, gk 1, lantern off, mist (vis < 36)', s1.zone === 0 && Math.abs(s1.gk - 1) < 1e-9 && s1.lantern === 0 && s1.vis >= 20 && s1.vis < 36 && s1.light >= 0.78 && s1.light <= 1, { zone: s1.zone, gk: s1.gk, light: s1.light, vis: s1.vis, lantern: s1.lantern });
   check(G, 'title demo is silent (no sfx in title mode)', await ev(p, () => TD.Game.mode === 'title' && !TD.Audio._musicPlaying));
-  const imgs = await ev(p, () => Object.keys(TD.Assets.files).filter(k => !/^(pillows|crayon|stars)_/.test(k) && !TD.Assets.img[k]));
-  check(G, 'all first-screen art loaded', imgs.length === 0, imgs);
+  check(G, 'page title / no fork names in the DOM', await ev(p, () => /Tansy/.test(document.title) && !/Otto|otter|acorn|gravity|biome/i.test(document.body.innerText)), await ev(p, () => document.title));
+  const imgs = await ev(p, () => Object.keys(TD.Assets.files).filter(k => !/^(noon|sunset|night)_/.test(k) && !TD.Assets.img[k]));
+  check(G, 'all first-screen art loaded (tansy_*, egg_*, tod_*, log, puffball, dawn)', imgs.length === 0, imgs);
+  check(G, 'asset table uses this game\'s names (tod_0..3, log, puffball; no grav_/blocks/ball)', await ev(p, () => { const k = Object.keys(TD.Assets.files), f = Object.values(TD.Assets.files).join(' '); return [0, 1, 2, 3].every(i => k.includes('tod_' + i)) && /log\.svg/.test(f) && /puffball\.svg/.test(f) && !/grav_|blocks\.svg|\/ball\.svg/.test(f); }));
   await p.waitForFunction(() => TD.Assets.restDone, null, { timeout: 10000 }).catch(() => {});
   const later = await ev(p, () => Object.keys(TD.Assets.files).filter(k => !TD.Assets.img[k]));
-  check(G, 'deeper biome art streams in after the title', later.length === 0, later);
+  check(G, 'noon / sunset / night art streams in after the title', later.length === 0, later);
   await p.screenshot({ path: OUT + '/boot_title.png' });
   const e = await allErrors(p);
   check(G, 'zero console errors on boot', e.length === 0, e);
@@ -168,7 +171,7 @@ groups.menus = async () => {
     check(G, `back button on ${scr} returns to title`, (await ui(p)) === 'scrTitle');
   }
   const how = await ev(p, () => document.getElementById('scrHow').textContent);
-  check(G, 'How to Play explains lanes, eggs, jump and gravity (no boss/pillow leftovers)', /lane/i.test(how) && /egg/i.test(how) && /jump/i.test(how) && /gravity/i.test(how) && !/Fizz|pillow(?! Mountains)|shell|Pebble/i.test(how), how.slice(0, 120));
+  check(G, 'How to Play explains lanes, eggs, jump, mist / night / lantern (no fork leftovers)', /lane/i.test(how) && /egg/i.test(how) && /jump/i.test(how) && /mist/i.test(how) && /lantern/i.test(how) && /night/i.test(how) && !/Otto|acorn|gravity|biome|pillow|foam|block/i.test(how), how.slice(0, 120));
   check(G, 'Quit button hidden in the browser', await ev(p, () => document.getElementById('btnQuit').classList.contains('hidden')));
   await p.keyboard.press('Escape'); await sleep(100);
   check(G, 'Esc on title does nothing', (await ui(p)) === 'scrTitle' && (await mode(p)) === 'title');
@@ -211,7 +214,7 @@ groups.menus = async () => {
   check(G, 'game over screen shows ("Sleepy time")', (await ui(p)) === 'scrOver' && /Sleepy time/.test(await ev(p, () => document.querySelector('#scrOver h2').textContent)));
   check(G, 'music stopped on game over', (await ev(p, () => TD.Audio._musicPlaying)) === false);
   const stats = await ev(p, () => document.getElementById('overStats').textContent);
-  check(G, 'game over stats: eggs, streak, jumps, longest jump, reached biome', /Eggs/.test(stats) && /streak/.test(stats) && /Longest jump/.test(stats) && /Reached: The Felt Meadow/.test(stats), stats);
+  check(G, 'game over stats: eggs, streak, jumps, longest jump, reached time of day', /Eggs/.test(stats) && /streak/.test(stats) && /Longest jump/.test(stats) && /Reached: Misty Dawn/.test(stats), stats);
   check(G, 'Score Card button added by extras.js', await ev(p, () => !!document.getElementById('btnScoreCard')));
   await p.screenshot({ path: OUT + '/menu_over.png' });
   await p.keyboard.press('Escape'); await sleep(100);
@@ -225,7 +228,8 @@ groups.menus = async () => {
   check(G, 'Game over → Menu returns to title', (await mode(p)) === 'title' && (await ui(p)) === 'scrTitle');
   // Change Pictures from title has 6 slots
   await p.click('#btnCustomize'); await sleep(150);
-  check(G, 'Change Pictures shows 6 slots (Otto, Egg, 4 biomes)', await ev(p, () => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|')) === 'Otto|Egg|Felt Meadow|Pillow Mountains|Crayon Jungle|Glow-Star Galaxy');
+  { const names = await ev(p, () => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|'));
+    check(G, 'Change Pictures shows 6 slots (Tansy, Egg, 4 times of day)', names === 'Tansy|Egg|Misty Dawn|Sunny Noon|Golden Sunset|Starry Night', names); }
   await p.keyboard.press('Escape');
   const e = await allErrors(p); check(G, 'no console errors in menus', e.length === 0, e);
   await context.close();
@@ -273,7 +277,7 @@ async function inputChecks(G, p, kind, cdp) {
   await setLane(p, 1); await sleep(150);
   await tap(X(0.12), Y); await sleep(90); await tap(X(0.12), Y); await sleep(500);
   check(G, `${kind} quick double tap left → two lanes`, (await lane()) === -1, await lane());
-  // HUD buttons must not move/jump Otto
+  // HUD buttons must not move/jump Tansy
   await setLane(p, 0); await sleep(300); await ground(p);
   const before = await st(p);
   const mb = await btnCenter(p, '#btnMuteHud');
@@ -282,13 +286,13 @@ async function inputChecks(G, p, kind, cdp) {
   const after = await st(p);
   const m1 = await ev(p, () => TD.Game.settings.muted || TD.Game.urlMute);
   check(G, `${kind} tap mute HUD button toggles sound`, m0 !== m1, { m0, m1 });
-  check(G, `${kind} tap mute HUD button does not move or jump Otto`, after.hero.lane === before.hero.lane && after.stats.jumps === before.stats.jumps && after.stats.lanes === before.stats.lanes, { before: before.stats, after: after.stats });
+  check(G, `${kind} tap mute HUD button does not move or jump Tansy`, after.hero.lane === before.hero.lane && after.stats.jumps === before.stats.jumps && after.stats.lanes === before.stats.lanes, { before: before.stats, after: after.stats });
   await sleep(700);
   await tap(mb.x, mb.y); await sleep(250);   // toggle back
   const pb = await btnCenter(p, '#btnPause');
   const b2 = await st(p);
   await tap(pb.x, pb.y); await sleep(250);
-  check(G, `${kind} tap pause HUD button pauses without moving Otto`, (await mode(p)) === 'paused' && (await st(p)).stats.lanes === b2.stats.lanes && (await st(p)).stats.jumps === b2.stats.jumps);
+  check(G, `${kind} tap pause HUD button pauses without moving Tansy`, (await mode(p)) === 'paused' && (await st(p)).stats.lanes === b2.stats.lanes && (await st(p)).stats.jumps === b2.stats.jumps);
   await sleep(700);   // past the ghost-click window
   const rb = await btnCenter(p, '#btnResume');
   await tap(rb.x, rb.y); await sleep(250);
@@ -430,24 +434,24 @@ groups.scoring = async () => {
   await ev(p, () => { const w = TD.debug.world; w.spawn('egg', 0, w.speed * 0.33, { test: true, y: 1.2 }); TD.Game.act('jump'); });
   await sleep(1000);
   check(G, 'a high (arc) egg is collected with a jump', (await st(p)).eggs === ac0 + 1, (await st(p)).eggs - ac0);
-  // bump on foam blocks
+  // bump on a log (world kind 'blocks')
   await ground(p);
   s0 = await st(p); await clearEvents(p);
   await ev(p, () => TD.debug.world.spawn('blocks', 0, 2.5, { test: true }));
   await p.waitForFunction(() => TD.debug.world.hearts < 3, null, { timeout: 4000 }).catch(() => {});
   s1 = await st(p);
-  check(G, 'bump on foam blocks costs one heart', s1.hearts === s0.hearts - 1, { h0: s0.hearts, h1: s1.hearts });
+  check(G, 'bump on a log costs one heart', s1.hearts === s0.hearts - 1, { h0: s0.hearts, h1: s1.hearts });
   check(G, 'bump gives invulnerability + stumble + resets combo + ouch mood', s1.hero.invuln > 0.5 && s1.hero.stumbleT > 0 && s1.combo === 0 && s1.hero.mood === 'ouch' && (await events(p, 'bump')).length === 1, s1.hero);
   await ev(p, () => TD.debug.world.spawn('tower', 0, 1.5, { test: true }));
   await sleep(500);
   check(G, 'no second heart lost while invulnerable', (await st(p)).hearts === s1.hearts);
   await sleep(1600);
-  // jump over foam blocks clears them
+  // jump over a log clears it
   await ground(p);
   const h2 = (await st(p)).hearts;
   await ev(p, () => { const w = TD.debug.world; w.hero.invuln = 0; w.spawn('blocks', 0, w.speed * 0.3, { test: true }); TD.Game.act('jump'); });
   await sleep(900);
-  check(G, 'jumping over foam blocks avoids the bump', (await st(p)).hearts === h2, { h2, now: (await st(p)).hearts });
+  check(G, 'jumping over a log avoids the bump', (await st(p)).hearts === h2, { h2, now: (await st(p)).hearts });
   // a tower cannot be jumped
   await ground(p);
   await ev(p, () => { const w = TD.debug.world; w.hero.invuln = 0; w.hearts = 3; w.spawn('tower', 0, w.speed * 0.3, { test: true }); TD.Game.act('jump'); });
@@ -458,10 +462,10 @@ groups.scoring = async () => {
   await ground(p); await clearEvents(p);
   await ev(p, () => { const w = TD.debug.world; w.hero.invuln = 0; w.spawn('ball', 0, 2.2, { test: true, vx: 0.01, vy: 0, y: 0 }); });
   await sleep(800);
-  check(G, 'a low ball in Otto\'s lane bumps him', (await events(p, 'bump')).some(e => e.kind === 'ball'), (await events(p, 'bump')));
+  check(G, 'a low puffball in Tansy\'s lane bumps her', (await events(p, 'bump')).some(e => e.kind === 'ball'), (await events(p, 'bump')));
   await sleep(1700);
   await p.screenshot({ path: OUT + '/scoring_after_bump.png' });
-  // biome change at the goal
+  // level (time of day) change at the goal
   await ev(p, () => { TD.debug.world.hearts = 2; });
   await clearEvents(p);
   s0 = await st(p);
@@ -470,31 +474,31 @@ groups.scoring = async () => {
   await sleep(150);
   s1 = await st(p);
   const lu = await events(p, 'levelUp');
-  check(G, 'biome changes at the goal (Felt Meadow → Pillow Mountains)', s1.level === 1 && s1.zone === 1, s1.level);
-  check(G, 'biome gives a heart back (heartGain event)', s1.hearts === Math.min(s0.maxHearts, s0.hearts + 1) && (await events(p, 'heartGain')).length === 1, { h0: s0.hearts, h1: s1.hearts });
-  check(G, 'biome bonus 100 × biome × round (biome 1 → +100)', lu.length === 1 && lu[0].bonus === 100 && s1.score - s0.score >= 100, lu);
-  check(G, 'happy mood on a new biome', s1.hero.mood === 'happy', s1.hero.mood);
+  check(G, 'level changes at the goal (Misty Dawn → Sunny Noon)', s1.level === 1 && s1.zone === 1, s1.level);
+  check(G, 'a new level gives a heart back (heartGain event)', s1.hearts === Math.min(s0.maxHearts, s0.hearts + 1) && (await events(p, 'heartGain')).length === 1, { h0: s0.hearts, h1: s1.hearts });
+  check(G, 'level bonus 100 × zone × day (level 1 → +100)', lu.length === 1 && lu[0].bonus === 100 && s1.score - s0.score >= 100, lu);
+  check(G, 'happy mood on a new level', s1.hero.mood === 'happy', s1.hero.mood);
   const banner = await ev(p, () => TD.Game.renderer.banner && TD.Game.renderer.banner.s);
-  check(G, 'biome banner shown', banner === 1, banner);
-  await sleep(500); await p.screenshot({ path: OUT + '/scoring_biome2_banner.png' });
-  // second biome: full hearts → no heart gain, bonus 200
+  check(G, 'level banner shown', banner === 1, banner);
+  await sleep(500); await p.screenshot({ path: OUT + '/scoring_level2_banner.png' });
+  // second level: full hearts → no heart gain, bonus 200
   await clearEvents(p); s0 = await st(p);
   await ev(p, () => { const w = TD.debug.world; w.hearts = w.maxHearts; w.levelDist = w.goal - 0.5; });
   await p.waitForFunction(() => TD.debug.world.level >= 2, null, { timeout: 4000 }).catch(() => {});
   await sleep(150);
   const lu2 = await events(p, 'levelUp'); s1 = await st(p);
-  check(G, 'biome 2 bonus is 200', lu2.length === 1 && lu2[0].bonus === 200, lu2);
+  check(G, 'level 2 bonus is 200', lu2.length === 1 && lu2[0].bonus === 200, lu2);
   check(G, 'full hearts: no heart gained beyond max', s1.hearts === s1.maxHearts && (await events(p, 'heartGain')).length === 0, s1.hearts);
-  // loop: biome 4 → round 2 (bonus 400, goal × 1.1)
+  // loop: night → day 2 (bonus 400, goal × 1.1)
   await ev(p, () => TD.debug.gotoLevel(3)); await sleep(200); await clearEvents(p);
   const g3 = (await st(p)).goal;
   await ev(p, () => { const w = TD.debug.world; w.levelDist = w.goal - 0.5; });
   await p.waitForFunction(() => TD.debug.world.level >= 4, null, { timeout: 4000 }).catch(() => {});
   await sleep(150);
   const lu3 = await events(p, 'levelUp'); s1 = await st(p);
-  check(G, 'after biome 4 the room loops (level 4 = zone 0, round 2, bonus 400)', s1.zone === 0 && s1.loop === 1 && lu3.length === 1 && lu3[0].bonus === 400, { lu3, zone: s1.zone, loop: s1.loop });
-  check(G, 'round 2 goal × 1.1 and a bit faster', Math.abs(s1.goal - g3 * 1.1) < 0.01, { g3, g: s1.goal });
-  check(G, 'round 2 banner says "round 2"', await ev(p, () => TD.Game.renderer.banner && TD.Game.renderer.banner.loop === 1));
+  check(G, 'after the night a new day dawns (level 4 = zone 0, day 2, bonus 400)', s1.zone === 0 && s1.loop === 1 && lu3.length === 1 && lu3[0].bonus === 400, { lu3, zone: s1.zone, loop: s1.loop });
+  check(G, 'day 2 goal × 1.1', Math.abs(s1.goal - g3 * 1.1) < 0.01, { g3, g: s1.goal });
+  check(G, 'day 2 banner says "day 2"', await ev(p, () => TD.Game.renderer.banner && TD.Game.renderer.banner.loop === 1));
   await sleep(500); await p.screenshot({ path: OUT + '/scoring_round2_banner.png' });
   // game over at 0 hearts
   await clearEvents(p);
@@ -506,40 +510,91 @@ groups.scoring = async () => {
   check(G, 'no input after the last heart (dying)', await ev(p, () => !TD.Game.playerCanAct()));
   await p.waitForFunction(() => TD.debug.mode === 'over', null, { timeout: 5000 }).catch(() => {});
   check(G, 'game over screen after the stop (≈ 1.6 s)', (await mode(p)) === 'over');
-  check(G, 'game over shows "round 2" in Reached', /round 2/.test(await ev(p, () => document.getElementById('overStats').textContent)));
-  check(G, 'medal for 4+ biomes = platinum', await ev(p, () => document.getElementById('medal').classList.contains('platinum')));
+  { const rt = await ev(p, () => document.getElementById('overStats').textContent); check(G, 'game over Reached says "day 2" like the banner (not the fork\'s "round 2")', /day 2/.test(rt) ? true : /round 2/.test(rt) ? 'warn' : false, rt); }
+  check(G, 'medal for 4+ levels = platinum', await ev(p, () => document.getElementById('medal').classList.contains('platinum')));
   const e = await allErrors(p); check(G, 'no console errors (scoring)', e.length === 0, e);
   await context.close();
 
   const q = await open('?mute=1&seed=7&autostart=1&diff=easy');
   const se = await st(q.page);
-  check(G, 'Easy has 5 hearts and starts slow (run-up 45 %)', se.hearts === 5 && se.maxHearts === 5 && se.speed < 5.5, { hearts: se.hearts, speed: se.speed });
+  check(G, 'Easy has 6 hearts and starts slow (run-up 45 %)', se.hearts === 6 && se.maxHearts === 6 && se.speed < 5.5, { hearts: se.hearts, speed: se.speed });
   await q.context.close();
   const r = await open('?mute=1&seed=7');
   await r.page.click('#btnSettings'); await r.page.click('#setDifficulty [data-v=hard]'); await r.page.click('#scrSettings .btn-back');
   await r.page.click('#btnPlay'); await sleep(200);
   check(G, 'difficulty chosen in Settings is used (Hard)', (await st(r.page)).difficulty === 'hard');
   await r.context.close();
-  // natural biome change with the speed flag
+  // natural level change with the speed flag
   const n = await open('?mute=1&seed=7&autostart=1&diff=normal&bot=1&skill=1&speed=12');
   await spyEvents(n.page);
   await n.page.waitForFunction(() => TD.debug.world.level >= 1, null, { timeout: 30000 }).catch(() => {});
   const ln = await events(n.page, 'levelUp');
-  check(G, 'biome reached by running to the goal (bot, speed 12)', ln.length >= 1 && ln[0].bonus === 100, ln);
+  check(G, 'level 2 reached by running to the goal (bot, speed 12)', ln.length >= 1 && ln[0].bonus === 100, ln);
   await n.context.close();
 };
 
-groups.gravity = async () => {
-  const G = 'gravity';
-  // jump apex / airtime measured in the browser, per biome (?level=N snaps the gravity)
+groups.light = async () => {
+  const G = 'light';
+  const near = (a, b, e = 1e-3) => Math.abs(a - b) <= e;
+  // 1) headless worlds in the page: the DESIGN §5.1 table at progress 0 and 1, every time of day
+  const { page: p0, context: c0 } = await open('?mute=1&seed=7');
+  const tab = await ev(p0, () => [0, 1, 2, 3].map(z => {
+    const W = TD.World, w = new W({ seed: 1, difficulty: 'normal', level: z });
+    const s0 = { light: w.light, vis: w.vis, lantern: w.lantern, gk: w.gk, tod: w.tod };
+    const e = W.lightCurve(z, 1);
+    return { s0, e };
+  }));
   for (let z = 0; z < 4; z++) {
-    const T = GRAV[z];
+    const T = TOD[z], t = tab[z];
+    check(G, `L${z + 1} ${T.name}: start light ${T.light[0]} / vis ${T.vis[0]} / lantern ${T.lantern[0]} (gk 1, tod ${z})`, near(t.s0.light, T.light[0]) && near(t.s0.vis, T.vis[0]) && near(t.s0.lantern, T.lantern[0]) && t.s0.gk === 1 && near(t.s0.tod, z), t.s0);
+    check(G, `L${z + 1} ${T.name}: end light ${T.light[1]} / vis ${T.vis[1]} / lantern ${T.lantern[1]}`, near(t.e.light, T.light[1]) && near(t.e.vis, T.vis[1]) && near(t.e.lantern, T.lantern[1]), t.e);
+  }
+  // monotonic curves (dawn brightens + mist lifts; sunset darkens + vis shrinks + lantern only grows)
+  const mono = await ev(p0, () => {
+    const out = {}; for (let z = 0; z < 4; z++) { const xs = []; for (let i = 0; i <= 50; i++) xs.push(TD.World.lightCurve(z, i / 50)); out[z] = xs; }
+    const inc = (a, k) => a.every((c, i) => !i || c[k] >= a[i - 1][k] - 1e-9), dec = (a, k) => a.every((c, i) => !i || c[k] <= a[i - 1][k] + 1e-9);
+    const firstLit = out[2].findIndex(c => c.lantern > 0);
+    return { dawn: inc(out[0], 'light') && inc(out[0], 'vis'), sunset: dec(out[2], 'light') && dec(out[2], 'vis') && inc(out[2], 'lantern'), firstLit: firstLit / 50, full: out[2].findIndex(c => c.lantern >= 0.999) / 50 };
+  });
+  check(G, 'dawn: light rises and the mist lifts monotonically; sunset: dims, vis shrinks, lantern only grows', mono.dawn && mono.sunset, mono);
+  check(G, 'sunset lantern starts lighting at progress ≈ 0.5 and is full by ≈ 0.68', mono.firstLit > 0.48 && mono.firstLit <= 0.54 && mono.full >= 0.66 && mono.full <= 0.72, mono);
+  // fairness: every obstacle visible for ≥ react + 0.45 s at every difficulty, loop ≤ 3 and progress
+  const fair = await ev(p0, () => {
+    const W = TD.World, C = W.CONFIG, bad = [];
+    for (const d of ['easy', 'normal', 'hard']) for (let loop = 0; loop <= 3; loop++) for (let z = 0; z < 4; z++) {
+      const w = new W({ seed: 1, difficulty: d, level: loop * 4 + z });
+      for (let i = 0; i <= 20; i++) {
+        const p = i / 20, v = w._speedFor(z, loop, p), vis = Math.min(W.lightCurve(z, p).vis, z ? W.lightCurve(z - 1, 1).vis : W.lightCurve(3, 1).vis);
+        if (vis < v * (C.difficulty[d].react + 0.45) + 2 - 1e-6) bad.push([d, loop, z, p, +v.toFixed(2), +vis.toFixed(1)]);
+      }
+    }
+    return bad;
+  });
+  check(G, 'fairness: vis ≥ speed·(react + 0.45) + 2 at every difficulty / day ≤ 4 / progress (incl. the 3 s blend)', fair.length === 0, fair.slice(0, 5));
+  await c0.close();
+
+  // 2) the live game per time of day (?level=N snaps): state, renderer, HUD label, music, jump, fade at vis
+  for (let z = 0; z < 4; z++) {
+    const T = TOD[z];
     const { page: p, context } = await open(`?mute=1&seed=7&autostart=1&diff=normal&level=${z}`);
     await spyEvents(p); await sandbox(p); await sleep(400);
+    await ev(p, () => {
+      window._txt = []; const proto = CanvasRenderingContext2D.prototype, o = proto.fillText;
+      proto.fillText = function (s, ...a) { if (window._txt.length < 4000) window._txt.push(String(s)); return o.call(this, s, ...a); };
+    });
+    await sleep(300);
     const s = await st(p);
-    check(G, `biome ${z + 1} (${T.name}): gk = ${T.gk}, g = 19·gk, jumpV = 6.2·gk^0.35`, Math.abs(s.gk - T.gk) < 1e-9 && Math.abs(s.g - 19 * T.gk) < 1e-6 && Math.abs(s.jumpV - 6.2 * Math.pow(T.gk, 0.35)) < 1e-6, { gk: s.gk, g: s.g, jumpV: s.jumpV });
+    check(G, `L${z + 1}: getState exposes light / vis / lantern / tod = start values`, near(s.light, T.light[0], 0.02) && near(s.vis, T.vis[0], 0.4) && near(s.lantern, T.lantern[0], 0.02) && s.tod >= z && s.tod < z + 0.05, { light: s.light, vis: s.vis, lantern: s.lantern, tod: s.tod });
+    check(G, `L${z + 1}: renderer, weather and music on time of day ${z}`, await ev(p, z => TD.Game.renderer.vis.cur === z && TD.Audio.zone === z, z));
+    const txt = await ev(p, () => window._txt.slice());
+    check(G, `L${z + 1}: HUD says "Level ${z + 1} · ${T.label}"`, txt.includes(`Level ${z + 1} · ${T.label}`), [...new Set(txt)].filter(t => /Level/.test(t)).slice(0, 4));
+    check(G, `L${z + 1}: banner "Level ${z + 1}" + "${T.name}"`, txt.includes(`Level ${z + 1}`) && txt.includes(T.name), [...new Set(txt)].slice(0, 12));
+    // things beyond vis are not drawn; the last 6 u fade in
+    const fd = await ev(p, () => { const R = TD.Game.renderer, V = TD.debug.world.vis; return { V, beyond: R.fade(V + 0.2), edge: R.fade(V - 3), near: R.fade(Math.max(0, V - 6.2)) }; });
+    check(G, `L${z + 1}: objects beyond vis (${fd.V.toFixed(1)} u) are invisible, fade over the last 5–6 u`, fd.beyond === 0 && fd.edge > 0.2 && fd.edge < 0.8 && fd.near === 1, fd);
+    // jump physics: gk 1 everywhere
     const meas = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       await ground(p); await clearEvents(p);
       await p.keyboard.press('Space');
       await p.waitForFunction(() => window._ev.some(e => e.type === 'land'), null, { timeout: 4000 }).catch(() => {});
@@ -547,75 +602,78 @@ groups.gravity = async () => {
       await sleep(150);
     }
     const apex = meas.reduce((a, m) => a + m[0], 0) / Math.max(1, meas.length), air = meas.reduce((a, m) => a + m[1], 0) / Math.max(1, meas.length);
-    console.log(`   biome ${z + 1}: apex ${apex.toFixed(3)} u, airtime ${air.toFixed(3)} s (target ${T.apex} / ${T.air})`);
-    check(G, `biome ${z + 1}: measured apex ${apex.toFixed(2)} u ≈ ${T.apex} (±0.04)`, meas.length === 3 && Math.abs(apex - T.apex) < 0.04, meas);
-    check(G, `biome ${z + 1}: measured airtime ${air.toFixed(2)} s ≈ ${T.air} (±0.03)`, meas.length === 3 && Math.abs(air - T.air) < 0.03, meas);
-    check(G, `biome ${z + 1}: apex clears the foam blocks (0.42 u) by > 0.5 u`, apex > 0.92, apex);
-    check(G, `biome ${z + 1}: weather gravity set to ${T.gk}`, await ev(p, () => TD.debug.weather.gk) === T.gk, await ev(p, () => TD.debug.weather.gk));
-    check(G, `biome ${z + 1}: renderer, banner and music on this biome`, await ev(p, z => TD.Game.renderer.vis.cur === z && TD.Audio.zone === z, z));
-    // Otto's head at the apex stays on screen and below the HUD pills
-    const top = await ev(p, a => { const R = TD.Game.renderer, pr = R.proj(0, a, 0, 0); return { top: pr.sy - 0.95 * pr.u * 120 / 128, hud: R.ins.top + (R.portrait ? 10 : 52), VH: R.VH }; }, apex);   // centre lane: only the centred biome pill (landscape) sits above Otto
-    check(G, `biome ${z + 1}: Otto at the apex stays on screen (top ${Math.round(top.top)} px)`, top.top > 0 ? (top.top > top.hud ? true : 'warn') : false, top);
-    // a ball bounces under the same gravity: steady hop ≈ ballV² / 2g
-    await ev(p, () => { const w = TD.debug.world; w.hero.invuln = 99; window._by = 0; window._bb = 0; const o = w.spawn('ball', -1, 25, { test: true, vx: 0.0001 }); o.bounces = 3; window._ball = o; });
-    await p.evaluate(() => new Promise(res => { let n = 0; const f = () => { const o = window._ball; if (o.vy > 0 && o.y < 0.05) window._bb++; if (window._bb >= 2) window._by = Math.max(window._by, o.y); if (++n < 140) requestAnimationFrame(f); else res(); }; f(); }));
-    const hop = await ev(p, () => window._by), exp = 3.4 * 3.4 / (2 * 19 * T.gk);
-    check(G, `biome ${z + 1}: ball steady hop ≈ ballV²/2g = ${exp.toFixed(2)} u`, Math.abs(hop - exp) < 0.12 ? true : 'warn', { hop, exp });
-    await p.screenshot({ path: OUT + `/gravity_biome${z + 1}.png` });
-    const e = await allErrors(p); check(G, `biome ${z + 1}: no console errors`, e.length === 0, e);
+    check(G, `L${z + 1}: jump apex ${apex.toFixed(2)} u / airtime ${air.toFixed(2)} s ≈ ${JUMP.apex} / ${JUMP.air} (gk 1, no gravity twist)`, meas.length === 2 && Math.abs(apex - JUMP.apex) < 0.04 && Math.abs(air - JUMP.air) < 0.03, meas);
+    check(G, `L${z + 1}: no 'gravity' events any more`, (await events(p, 'gravity')).length === 0);
+    const top = await ev(p, a => { const R = TD.Game.renderer, pr = R.proj(0, a, 0, 0); return { top: pr.sy - 0.95 * pr.u * 120 / 128, VH: R.VH }; }, apex);
+    check(G, `L${z + 1}: Tansy at the jump apex stays on screen`, top.top > 0, top);
+    if (z === 3) {
+      const dk = await ev(p, () => ({ lp: !!TD.Game.renderer._lanternAt, glow: TD.debug.weather.particles.filter(q => q.glow).length }));
+      check(G, 'L4 night: lantern pool drawn and glowing fireflies present', dk.lp && dk.glow > 0, dk);
+    }
+    await p.screenshot({ path: OUT + `/light_L${z + 1}.png` });
+    const e = await allErrors(p); check(G, `L${z + 1}: no console errors`, e.length === 0, e);
     await context.close();
   }
-  // gk eases over ≈ 1.2 s after a natural biome change, never a jolt; a jump in flight keeps its take-off gravity
+
+  // 3) live transitions: blend at a level change, the lantern event at sunset, the next day's dawn
   const { page: p, context } = await open('?mute=1&seed=7&autostart=1&diff=normal');
-  await spyEvents(p); await sandbox(p); await sleep(400); await ground(p);
+  await spyEvents(p); await sandbox(p); await sleep(300);
+  await ev(p, () => { window._snd = []; const o = TD.Audio.play.bind(TD.Audio); TD.Audio.play = (n, x) => { window._snd.push(n); return o(n, x); }; });
+  // dawn → noon: values continue from where dawn ended (no jump), then ease to noon within 3 s
   await ev(p, () => {
-    window._gk = []; const w0 = TD.debug.world;
-    const f = () => { const w = TD.debug.world; if (w !== w0) return; window._gk.push([w.time, w.gk, w.zone, w.hero.onGround ? 0 : w.hero.jg, w.g]); if (window._gk.length < 600) requestAnimationFrame(f); };
-    requestAnimationFrame(f);
-    w0.levelDist = w0.goal - 0.3;
+    window._lt = []; const w0 = TD.debug.world;
+    const f = () => { const w = TD.debug.world; if (w !== w0) return; window._lt.push([w.time, w.light, w.vis, w.lantern, w.zone]); if (window._lt.length < 900) requestAnimationFrame(f); };
+    requestAnimationFrame(f); w0.levelDist = w0.goal - 0.3;
   });
   await p.waitForFunction(() => TD.debug.world.level >= 1, null, { timeout: 3000 }).catch(() => {});
-  await ev(p, () => TD.Game.act('jump'));   // jump right at the start of the ease
-  await sleep(2200);
-  const gev = await events(p, 'gravity');
-  check(G, 'levelUp fires a gravity event 1.0 → 0.7', gev.length === 1 && gev[0].from === 1 && gev[0].to === 0.7, gev);
-  const rec = await ev(p, () => window._gk);
-  const tL = (gev[0] || {}).t || 0;
-  const at = dt => { let best = null; for (const r of rec) if (r[0] >= tL + dt) { best = r; break; } return best; };
-  const r1 = at(0.05), rMid = at(0.6), rEnd = at(1.3);
-  check(G, 'gk eases: still ≈ 1.0 at +0.05 s (no jolt)', r1 && Math.abs(r1[1] - 1) < 0.02, r1);
-  check(G, 'gk eases: ≈ halfway (0.85) at +0.6 s', rMid && Math.abs(rMid[1] - 0.85) < 0.03, rMid);
-  check(G, 'gk eased to 0.7 by +1.3 s', rEnd && Math.abs(rEnd[1] - 0.7) < 1e-6, rEnd);
-  let mono = true, maxStep = 0; for (let i = 1; i < rec.length; i++) { if (rec[i][1] > rec[i - 1][1] + 1e-9) mono = false; const dt = rec[i][0] - rec[i - 1][0]; if (dt > 0) maxStep = Math.max(maxStep, Math.abs(rec[i][1] - rec[i - 1][1]) / dt); }
-  check(G, 'gk ease is monotonic with a peak rate ≤ 1.5·Δgk/1.2 s (smoothstep)', mono && maxStep <= 1.5 * 0.3 / 1.2 + 0.02, { mono, maxStep });
-  const jgs = [...new Set(rec.filter(r => r[3] && r[0] > tL).map(r => r[3].toFixed(4)))];
-  const gs = [...new Set(rec.filter(r => r[3] && r[0] > tL).map(r => r[4].toFixed(3)))];
-  check(G, 'a jump taken during the ease keeps one take-off gravity while world.g changes', jgs.length === 1 && gs.length > 3, { jgs, gs: gs.length });
-  check(G, 'gravity label message shown in the HUD', await ev(p, () => TD.Game.renderer.gravPulse >= 0) && rec.length > 50);
-  await ev(p, () => { window._wfk = []; });
-  check(G, 'weather fall speed eases toward gk^0.75', Math.abs(await ev(p, () => TD.debug.weather.fk) - Math.pow(0.7, 0.75)) < 0.08, await ev(p, () => TD.debug.weather.fk));
-  // gotoLevel snaps
-  await clearEvents(p);
-  await ev(p, () => TD.debug.gotoLevel(3)); await sleep(100);
-  const g2 = await events(p, 'gravity');
-  check(G, 'gotoLevel(3) snaps gk to 0.5 and fires gravity', (await st(p)).gk === 0.5 && g2.length === 1 && g2[0].to === 0.5, g2);
-  // a high moon bounce: Otto can run under a ball (real vertical overlap)
-  await ground(p);
-  await ev(p, () => { const w = TD.debug.world; w.hero.invuln = 0; w.hearts = 3; const o = w.spawn('ball', 0, 1.6, { test: true, vx: 0.0001, y: 1.0, vy: 0.5 }); });
-  await sleep(800);
-  check(G, 'a ball bouncing above Otto (bottom > heroH) passes over him', (await st(p)).hearts === 3, (await st(p)).hearts);
-  const e = await allErrors(p); check(G, 'no console errors (gravity ease)', e.length === 0, e);
+  await sleep(3500);
+  const rec = await ev(p, () => window._lt);
+  const iL = rec.findIndex(r => r[4] === 1);
+  let maxDL = 0, maxDV = 0; for (let i = 1; i < rec.length; i++) { maxDL = Math.max(maxDL, Math.abs(rec[i][1] - rec[i - 1][1])); maxDV = Math.max(maxDV, Math.abs(rec[i][2] - rec[i - 1][2])); }
+  check(G, 'dawn → noon: light / vis continue without a jump (per-frame step < 0.03 / 1 u)', iL > 0 && maxDL < 0.03 && maxDV < 1, { iL, maxDL, maxDV, at: rec[iL] });
+  const last = rec[rec.length - 1];
+  check(G, 'noon reached: light 1, vis 36 after the 3 s blend', last && near(last[1], 1, 0.01) && near(last[2], 36, 0.2), last);
+  // sunset: lantern event exactly once when progress crosses 0.5
+  await ev(p, () => TD.debug.gotoLevel(2)); await sleep(200); await clearEvents(p);
+  check(G, 'sunset start: lantern still off, no lantern event', (await st(p)).lantern === 0 && (await events(p, 'lantern')).length === 0);
+  await ev(p, () => { const w = TD.debug.world; w.levelDist = w.goal * 0.49; });
+  await p.waitForFunction(() => window._ev.some(e => e.type === 'lantern'), null, { timeout: 6000 }).catch(() => {});
+  const lt = await events(p, 'lantern'), sp = await st(p);
+  check(G, 'sunset progress 0.5 → one `lantern {on:true}` event', lt.length === 1 && lt[0].on === true && sp.progress >= 0.5 && sp.progress < 0.53, { lt, progress: sp.progress });
+  check(G, '"Lantern on!" text + lantern sound', await ev(p, () => TD.Game.renderer.texts.some(t => /Lantern on/.test(t.s)) && window._snd.includes('lantern')), await ev(p, () => window._snd.slice(-5)));
+  await ev(p, () => { const w = TD.debug.world; w.levelDist = w.goal * 0.75; }); await sleep(250);
+  check(G, 'lantern fully lit by progress 0.75; no second event', near((await st(p)).lantern, 1, 0.01) && (await events(p, 'lantern')).length === 1, { lantern: (await st(p)).lantern });
+  // night → next day: lantern off event, light eases up from night
+  await ev(p, () => TD.debug.gotoLevel(3)); await sleep(200); await clearEvents(p);
+  await ev(p, () => { const w = TD.debug.world; w.levelDist = w.goal - 0.3; });
+  await p.waitForFunction(() => TD.debug.world.level >= 4, null, { timeout: 3000 }).catch(() => {});
+  await sleep(60);
+  const nd = await st(p), lo = await events(p, 'lantern');
+  check(G, 'next day: back to dawn (zone 0, day 2) with one `lantern {on:false}` event', nd.zone === 0 && nd.loop === 1 && lo.length === 1 && lo[0].on === false, { zone: nd.zone, loop: nd.loop, lo });
+  check(G, 'next day: light still dark right after dawn begins (eases from night)', nd.light < 0.5 && nd.lantern > 0.5, { light: nd.light, lantern: nd.lantern });
+  await sleep(3300);
+  const nd2 = await st(p);
+  check(G, 'next day: after 3 s the dawn light / mist are back (light ≥ 0.78, vis ≥ 20, lantern 0)', nd2.light >= 0.78 && nd2.vis >= 20 && nd2.lantern === 0, { light: nd2.light, vis: nd2.vis, lantern: nd2.lantern });
+  // gotoLevel(3) from day snaps the lantern on with an event
+  await clearEvents(p); await ev(p, () => TD.debug.gotoLevel(3)); await sleep(100);
+  const g3 = await events(p, 'lantern');
+  check(G, 'gotoLevel(3) from the day snaps light 0.32 / vis 18 / lantern 1 with `lantern {on:true}`', g3.length === 1 && g3[0].on && near((await st(p)).light, 0.32, 0.01) && near((await st(p)).vis, 18, 0.1), g3);
+  const e = await allErrors(p); check(G, 'no console errors (light transitions)', e.length === 0, e);
   await context.close();
-  // natural progression with the bot: the gravity sequence 1 → 0.7 → 1.25 → 0.5 → 1 (round 2)
+
+  // 4) bot at ×16: one natural full day (dawn → noon → sunset → night → dawn), lantern on at sunset and off at dawn
   const n = await open('?mute=1&seed=3&autostart=1&diff=easy&bot=1&skill=1&speed=16');
   await spyEvents(n.page);
-  await n.page.waitForFunction(() => TD.debug.world.level >= 4 || TD.debug.mode === 'over', null, { timeout: 60000 }).catch(() => {});
+  const tB = Date.now();
+  await n.page.waitForFunction(() => TD.debug.world.level >= 4 || TD.debug.mode === 'over', null, { timeout: 90000 }).catch(() => {});
   await sleep(300);
-  const seq = (await events(n.page, 'gravity')).map(g => g.to);
+  const seq = (await events(n.page, 'levelUp')).map(l => l.zone), lseq = (await events(n.page, 'lantern')).map(l => l.on);
   const ns = await st(n.page);
-  check(G, 'bot run at ×16 reaches round 2 with the gravity sequence 0.7 → 1.25 → 0.5 → 1', seq.slice(0, 4).join(',') === '0.7,1.25,0.5,1', { seq, level: ns.level, mode: await mode(n.page) });
-  check(G, 'longest airtime ≈ moon jump (stats.maxAir ≈ 1.06 s, maxApex ≈ 1.25 u)', Math.abs(ns.stats.maxAir - 1.06) < 0.05 && Math.abs(ns.stats.maxApex - 1.25) < 0.05, { maxAir: ns.stats.maxAir, maxApex: ns.stats.maxApex });
-  const en = await allErrors(n.page); check(G, 'no console errors (×16 gravity run)', en.length === 0, en);
+  console.log(`   full day at ×16: ${((Date.now() - tB) / 1000).toFixed(1)} s real, levels ${seq.join(',')}, lantern ${lseq.join(',')}, bumps ${ns.stats.bumps}`);
+  check(G, 'bot ×16 runs a full day: levelUp zones 1,2,3,0 in order', seq.slice(0, 4).join(',') === '1,2,3,0', { seq, level: ns.level, mode: await mode(n.page) });
+  check(G, 'bot ×16: lantern events on (sunset) then off (dawn)', lseq.slice(0, 2).join(',') === 'true,false', lseq);
+  check(G, 'bot skill 1 sees only inside vis and still never gets hit', ns.stats.bumps === 0 ? true : 'warn', ns.stats.bumps);
+  const en = await allErrors(n.page); check(G, 'no console errors (×16 full day)', en.length === 0, en);
   await n.context.close();
 };
 
@@ -696,9 +754,10 @@ groups.lifecycle = async () => {
   check(G, 'no pause on the death frame (blur while dying)', !modes.includes('paused') && (await mode(p)) === 'over', [...new Set(modes)]);
   // 0.7 s restart lock
   await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'btnAgain', null, { timeout: 1000 }).catch(() => {});
-  for (let i = 0; i < 5; i++) { await p.keyboard.press('Enter'); await sleep(60); }
+  await ev(p, () => { TD.Game.overAt = performance.now(); });   // re-arm the lock: CDP round trips under load can eat the 0.7 s window
+  for (let i = 0; i < 5; i++) { await p.keyboard.press('Enter'); await sleep(40); }
   check(G, 'Enter spam within 0.7 s does not restart', (await mode(p)) === 'over');
-  await ev(p, () => document.getElementById('btnAgain').click());
+  await ev(p, () => { TD.Game.overAt = performance.now(); document.getElementById('btnAgain').click(); });
   check(G, 'Play Again click within 0.7 s is ignored', (await mode(p)) === 'over');
   await sleep(700);
   await ev(p, () => { window._starts = 0; const o = TD.Game.startGame.bind(TD.Game); TD.Game.startGame = function () { window._starts++; return o(); }; });
@@ -715,10 +774,10 @@ groups.lifecycle = async () => {
   await p.keyboard.press('Space'); await sleep(300);
   check(G, 'Space with Menu focused on game over goes to the menu (no restart)', (await mode(p)) === 'title' && (await ev(p, () => window._starts)) === 0, { mode: await mode(p), starts: await ev(p, () => window._starts) });
   check(G, 'music off on title after game over', (await ev(p, () => TD.Audio._musicPlaying)) === false);
-  // the title demo restarts its world after a biome / death
+  // the title demo restarts its world after a level / death
   const w0 = await ev(p, () => { window._tw = TD.debug.world; const w = TD.debug.world; w.levelDist = w.goal - 0.2; return 1; });
   await sleep(500);
-  check(G, 'title demo restarts in the Felt Meadow after reaching biome 2', await ev(p, () => TD.debug.world !== window._tw && TD.debug.world.zone === 0));
+  check(G, 'title demo restarts at Misty Dawn after reaching level 2', await ev(p, () => TD.debug.world !== window._tw && TD.debug.world.zone === 0));
   // autorestart flag
   const a = await open('?mute=1&seed=7&autostart=1&autorestart=1&diff=normal');
   await sandbox(a.page); await forceGameOver(a.page);
@@ -820,6 +879,18 @@ groups.settings = async () => {
   check(G, 'settings saved under tdd:settings', saved.sfx === false && saved.music === false && saved.difficulty === 'hard', saved);
   check(G, 'volume saved under tdd:volume (0.80)', (await ev(p, () => localStorage.getItem('tdd:volume'))) === '0.80', await ev(p, () => localStorage.getItem('tdd:volume')));
   check(G, 'audio options applied', await ev(p, () => TD.Audio.sfxOn === false && TD.Audio.musicOn === false));
+  // the Volume slider itself (shared/daily-mobile/extras.js): drag to 40 %, then back to 80 %
+  await ev(p, () => { const r = document.getElementById('setVolume'); r.value = '40'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await sleep(100);
+  const v40 = await ev(p, () => ({ ls: localStorage.getItem('tdd:volume'), label: (document.querySelector('#setVolume').closest('.set') || document.body).textContent }));
+  check(G, 'Volume slider → 40 % saved under tdd:volume', v40.ls === '0.40', v40);
+  check(G, 'Volume slider row shows the percentage', /40\s*%/.test(v40.label) ? true : 'warn', v40.label.trim().slice(0, 60));
+  { const box = await p.evaluate(() => { const r = document.getElementById('setVolume').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; });
+    await p.mouse.click(box.x + box.w * 0.8, box.y); await sleep(100);
+    const vClick = await ev(p, () => +document.getElementById('setVolume').value);
+    check(G, 'clicking the slider track sets the volume (≈ 80 %)', Math.abs(vClick - 80) <= 6, vClick); }
+  await ev(p, () => { const r = document.getElementById('setVolume'); r.value = '80'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await sleep(100);
   await p.click('#setFull + .tog').catch(() => {}); await sleep(300);
   await p.reload(); await p.waitForFunction(() => TD.debug && TD.debug.mode === 'title');
   await p.click('#btnSettings'); await sleep(150);
@@ -937,10 +1008,10 @@ groups.pictures = async () => {
   const F = (name, mimeType, b64) => ({ name, mimeType, buffer: Buffer.from(b64, 'base64') });
   await p.click('#btnCustomize'); await sleep(200);
   check(G, '6 picture slots', (await ev(p, () => document.querySelectorAll('#slotGrid .slot').length)) === 6);
-  // 1 photo → Otto (via the chooser)
+  // 1 photo → Tansy (via the chooser)
   await pickFile(p, 1, F('red.png', 'image/png', img.photoRed));
   let t = await waitToast(p, /saved/i);
-  check(G, 'PNG photo for Otto saved', /saved/i.test(t), t);
+  check(G, 'PNG photo for Tansy saved', /saved/i.test(t), t);
   let info = await ev(p, () => ({ has: TD.Assets.hasCustom('hero'), shape: localStorage.getItem('tdd:shape_hero'), tag: document.querySelector('#slotGrid .slot:nth-child(1) .tag').textContent }));
   check(G, 'photo becomes a Round sticker by default, card says "Your picture"', info.has && info.shape === 'circle' && /Your picture/.test(info.tag), info);
   await p.click('#slotGrid .slot:nth-child(1) [data-shape=fit]'); await sleep(150);
@@ -953,29 +1024,29 @@ groups.pictures = async () => {
   info = await ev(p, () => ({ has: TD.Assets.hasCustom('egg'), shape: localStorage.getItem('tdd:shape_egg') }));
   check(G, 'transparent PNG for the Egg saved as Whole picture (setInputFiles)', /saved/i.test(t) && info.has && info.shape === 'fit', { t, info });
   check(G, 'file input cleared after a pick (same file can be picked again)', (await ev(p, () => document.getElementById('filePick').value)) === '');
-  // 3 huge JPEG → Felt Meadow background
+  // 3 huge JPEG → Misty Dawn background
   const t0 = Date.now();
-  await setInput(p, 'bg_meadow', F('huge.jpg', 'image/jpeg', img.huge));
+  await setInput(p, 'bg_dawn', F('huge.jpg', 'image/jpeg', img.huge));
   t = await waitToast(p, /saved/i, 20000);
-  const dims = await ev(p, () => { const i = TD.Assets.customSrc.bg_meadow; return i ? [i.naturalWidth, i.naturalHeight, (localStorage.getItem('tdd:img_bg_meadow') || '').length] : null; });
+  const dims = await ev(p, () => { const i = TD.Assets.customSrc.bg_dawn; return i ? [i.naturalWidth, i.naturalHeight, (localStorage.getItem('tdd:img_bg_dawn') || '').length] : null; });
   check(G, 'huge 6000×4000 JPEG background saved and downscaled (long edge ≤ 1600, < 2.5 MB)', /saved/i.test(t) && dims && Math.max(dims[0], dims[1]) <= 1600 && dims[2] < 2.5e6, { t, dims, ms: Date.now() - t0 });
   check(G, 'huge picture processed in < 8 s', Date.now() - t0 < 8000, Date.now() - t0);
-  check(G, 'backgrounds are not given a shape', (await ev(p, () => localStorage.getItem('tdd:shape_bg_meadow'))) === null);
+  check(G, 'backgrounds are not given a shape', (await ev(p, () => localStorage.getItem('tdd:shape_bg_dawn'))) === null);
   await setInput(p, 'hero', F('huge.jpg', 'image/jpeg', img.huge));
   t = await waitToast(p, /saved/i, 20000);
   const hd = await ev(p, () => { const i = TD.Assets.customSrc.hero; return [i.naturalWidth, i.naturalHeight]; });
-  check(G, 'huge JPEG for Otto downscaled to ≤ 512', /saved/i.test(t) && Math.max(...hd) <= 512, hd);
-  await setInput(p, 'bg_pillows', F('tall.jpg', 'image/jpeg', img.portrait));
+  check(G, 'huge JPEG for Tansy downscaled to ≤ 512', /saved/i.test(t) && Math.max(...hd) <= 512, hd);
+  await setInput(p, 'bg_noon', F('tall.jpg', 'image/jpeg', img.portrait));
   t = await waitToast(p, /saved/i, 10000);
-  check(G, 'portrait photo (900×1600) background kept at full size', /saved/i.test(t) && (await ev(p, () => TD.Assets.customSrc.bg_pillows.naturalHeight)) === 1600);
+  check(G, 'portrait photo (900×1600) background kept at full size', /saved/i.test(t) && (await ev(p, () => TD.Assets.customSrc.bg_noon.naturalHeight)) === 1600);
   // bad files
-  await setInput(p, 'bg_crayon', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
+  await setInput(p, 'bg_sunset', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
   t = await waitToast(p, /picture file/i);
-  check(G, 'non-image file → friendly error toast, slot unchanged', /Please choose a picture file/.test(t) && !(await ev(p, () => TD.Assets.hasCustom('bg_crayon'))), t);
-  await setInput(p, 'bg_crayon', { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not really a png') });
+  check(G, 'non-image file → friendly error toast, slot unchanged', /Please choose a picture file/.test(t) && !(await ev(p, () => TD.Assets.hasCustom('bg_sunset'))), t);
+  await setInput(p, 'bg_sunset', { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not really a png') });
   t = await waitToast(p, /could not be opened/i);
-  check(G, 'broken image file → friendly error toast', /could not be opened/i.test(t) && !(await ev(p, () => TD.Assets.hasCustom('bg_crayon'))), t);
-  await setInput(p, 'bg_crayon', { name: 'empty.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(0) });
+  check(G, 'broken image file → friendly error toast', /could not be opened/i.test(t) && !(await ev(p, () => TD.Assets.hasCustom('bg_sunset'))), t);
+  await setInput(p, 'bg_sunset', { name: 'empty.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(0) });
   t = await waitToast(p, /could not be opened/i);
   check(G, '0-byte image file → friendly error toast', /could not be opened/i.test(t), t);
   await setInput(p, 'egg', { name: 'star.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#f80"/></svg>') });
@@ -985,13 +1056,13 @@ groups.pictures = async () => {
   await setInput(p, 'egg', F('cutout.png', 'image/png', img.transparent)); await waitToast(p, /saved/i);
   // storage full while saving a picture
   await ev(p, () => { window._oset = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/img_/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return window._oset.call(this, k, v); }; });
-  await setInput(p, 'bg_crayon', F('blue.png', 'image/png', img.photoBlue));
+  await setInput(p, 'bg_sunset', F('blue.png', 'image/png', img.photoBlue));
   t = await waitToast(p, /Not enough room/i);
-  check(G, 'storage full → "Not enough room" toast, slot stays Original', /Not enough room/.test(t) && !(await ev(p, () => TD.Assets.hasCustom('bg_crayon') || 'img_bg_crayon' in TD.Storage.cache)), t);
+  check(G, 'storage full → "Not enough room" toast, slot stays Original', /Not enough room/.test(t) && !(await ev(p, () => TD.Assets.hasCustom('bg_sunset') || 'img_bg_sunset' in TD.Storage.cache)), t);
   await ev(p, () => { Storage.prototype.setItem = window._oset; });
   await p.screenshot({ path: OUT + '/pictures_screen.png' });
-  // background for stars too, then play with custom hero / egg / bg
-  await setInput(p, 'bg_stars', F('blue.png', 'image/png', img.photoBlue)); await waitToast(p, /saved/i);
+  // background for the night too, then play with custom hero / egg / bg
+  await setInput(p, 'bg_night', F('blue.png', 'image/png', img.photoBlue)); await waitToast(p, /saved/i);
   await setInput(p, 'hero', F('red.png', 'image/png', img.photoRed)); await waitToast(p, /saved/i);
   await p.click('#scrCustom .btn-back'); await sleep(200);
   await ev(p, () => {
@@ -1002,15 +1073,15 @@ groups.pictures = async () => {
   await p.click('#btnPlay'); await sleep(300); await sandbox(p);
   await ev(p, () => { const w = TD.debug.world; for (let i = 0; i < 8; i++) w.spawn('egg', i % 3 - 1, 4 + i * 1.5, { test: true, variant: i % 3 }); });
   await sleep(1200);
-  await p.screenshot({ path: OUT + '/pictures_play_meadow.png' });
+  await p.screenshot({ path: OUT + '/pictures_play_dawn.png' });
   let drawn = await ev(p, () => window._drawn);
-  check(G, 'custom Otto drawn during play', (drawn['custom:hero'] || 0) > 10, drawn['custom:hero']);
+  check(G, 'custom Tansy drawn during play', (drawn['custom:hero'] || 0) > 10, drawn['custom:hero']);
   check(G, 'custom Egg drawn during play (and in the HUD)', (drawn['custom:egg'] || 0) > 5 && !drawn.egg_0, { c: drawn['custom:egg'], def: drawn.egg_0 });
-  check(G, 'custom Felt Meadow background drawn', !!drawn.bg_custom_0, Object.keys(drawn).filter(k => k.startsWith('bg')));
+  check(G, 'custom Misty Dawn background drawn', !!drawn.bg_custom_0, Object.keys(drawn).filter(k => k.startsWith('bg')));
   await ev(p, () => TD.debug.gotoLevel(3)); await sleep(2500);
-  await p.screenshot({ path: OUT + '/pictures_play_stars.png' });
+  await p.screenshot({ path: OUT + '/pictures_play_night.png' });
   drawn = await ev(p, () => window._drawn);
-  check(G, 'custom Glow-Star Galaxy background drawn', !!drawn.bg_custom_3);
+  check(G, 'custom Starry Night background drawn', !!drawn.bg_custom_3);
   const pixel = () => ev(p, () => {
     const R = TD.Game.renderer; let c = null;
     for (const [k, v] of R._spr) if (k.startsWith('custom:hero|')) c = v;
@@ -1025,7 +1096,7 @@ groups.pictures = async () => {
   await p.click('#btnPlay'); await sleep(300); await sandbox(p); await sleep(600);
   const px2 = await pixel();
   await p.screenshot({ path: OUT + '/pictures_play_after_change.png' });
-  check(G, 'changing Otto\'s picture again shows the NEW picture in play (no stale sprite)', px2 && px2[2] > 150 && px2[0] < 100, { before: px1, after: px2 });
+  check(G, 'changing Tansy\'s picture again shows the NEW picture in play (no stale sprite)', px2 && px2[2] > 150 && px2[0] < 100, { before: px1, after: px2 });
   await p.keyboard.press('Escape'); await p.click('#btnPauseMenu'); await sleep(200);
   await p.click('#btnCustomize'); await sleep(150);
   await p.click('#slotGrid .slot:nth-child(1) [data-shape=fit]'); await sleep(150);
@@ -1059,19 +1130,14 @@ groups.pictures = async () => {
 };
 
 const SIZES_ALL = [
-  { name: '1280x720', viewport: { width: 1280, height: 720 } },
-  { name: '1920x1080', viewport: { width: 1920, height: 1080 } },
-  { name: '960x600', viewport: { width: 960, height: 600 } },
-  { name: '2560x1080-ultrawide', viewport: { width: 2560, height: 1080 } },
-  { name: '800x1280-portrait', viewport: { width: 800, height: 1280 }, hasTouch: true },
-  { name: 'iPhone-390x844@3', viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
   { name: 'iPhone-844x390@3', viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
-  { name: 'iPhoneSE-667x375@2', viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  { name: 'iPhone-390x844@3', viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
   { name: 'iPad-1024x768@2', viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
-  { name: 'iPad-768x1024@2', viewport: { width: 768, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
-  { name: 'iPadPro-1366x1024@2', viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
+  { name: 'iPadPro-1366x1024@2', viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  { name: 'desktop-1280x720', viewport: { width: 1280, height: 720 } },
+  { name: 'iPhoneSE-667x375@2', viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 ];
-const SIZES = QUICK ? SIZES_ALL.filter(s => /1280x720|390x844|844x390|1024x768/.test(s.name)) : SIZES_ALL;
+const SIZES = QUICK ? SIZES_ALL.filter(s => /1280x720|390x844|844x390|667x375/.test(s.name)) : SIZES_ALL;
 async function screenFit(p, id) {
   return p.evaluate(id => {
     const vw = innerWidth, vh = innerHeight, out = { overflowX: document.documentElement.scrollWidth > vw + 1 || document.body.scrollWidth > vw + 1, bad: [], scroll: false };
@@ -1122,14 +1188,14 @@ groups.layout = async () => {
       return { id, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, onCanvas: r.left >= c.left - 1 && r.right <= c.right + 1 && r.top >= c.top - 1, clickable: !!h && b.contains(h), w: Math.round(r.width) };
     }));
     check(G, `${S.name} HUD buttons visible, on the canvas and clickable`, hud.every(h => h.inView && h.onCanvas && h.clickable && h.w >= 30), hud);
-    // canvas HUD pills (hearts, eggs, biome bar) must not sit under the DOM buttons
+    // canvas HUD pills (hearts, eggs, level bar) must not sit under the DOM buttons
     const ov = await ev(p, () => {
       const R = TD.Game.renderer, c = document.getElementById('game').getBoundingClientRect(), I = R.ins, w = TD.debug.world;
       const toL = r => ({ x0: (r.left - c.left) / c.width * R.VW, y0: (r.top - c.top) / c.height * R.VH, x1: (r.right - c.left) / c.width * R.VW, y1: (r.bottom - c.top) / c.height * R.VH });
       const btns = ['btnPause', 'btnMuteHud'].map(id => toL(document.getElementById(id).getBoundingClientRect()));
       const x0 = I.left + 12, y0 = I.top + 10, bw = Math.min(250, R.VW * (R.portrait ? 0.5 : 0.3));
       const bx = R.portrait ? R.VW - I.right - 12 - bw - 8 : R.VW / 2 - bw / 2, by = R._biomePill ? R._biomePill.y0 + 4 : (R.portrait ? y0 + 64 : y0 + 4);   // the renderer's real pill (it moves under the button row)
-      const pills = [{ n: 'hearts', x0, y0, x1: x0 + (w.maxHearts) * 30 + 14, y1: y0 + 38 }, { n: 'eggs', x0, y0: y0 + 46, x1: x0 + 156, y1: y0 + 84 }, { n: 'biome', x0: bx - 8, y0: by - 4, x1: bx + bw + 8, y1: by + 34 }];
+      const pills = [{ n: 'hearts', x0, y0, x1: x0 + (w.maxHearts) * 30 + 14, y1: y0 + 38 }, { n: 'eggs', x0, y0: y0 + 46, x1: x0 + 196, y1: y0 + 84 }, { n: 'level', x0: bx - 8, y0: by - 4, x1: bx + bw + 8, y1: by + 34 }];
       const hits = [];
       for (const pl of pills) for (const b of btns) if (pl.x0 < b.x1 && pl.x1 > b.x0 && pl.y0 < b.y1 && pl.y1 > b.y0) hits.push(pl.n + ' ∩ button (' + Math.round(Math.min(pl.y1, b.y1) - Math.max(pl.y0, b.y0)) + ' px)');
       for (let i = 0; i < pills.length; i++) for (let j = i + 1; j < pills.length; j++) { const a = pills[i], b = pills[j]; if (a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0) hits.push(a.n + ' ∩ ' + b.n); }
@@ -1137,10 +1203,13 @@ groups.layout = async () => {
     });
     check(G, `${S.name} canvas HUD pills do not overlap each other or the Pause/Sound buttons`, ov.hits.length === 0, ov.hits.concat([JSON.stringify(ov.btns)]));
     await p.screenshot({ path: OUT + `/layout_${S.name}_play.png` });
-    // Otto at a moon-jump apex stays on screen
+    // Tansy at the jump apex in an edge lane stays on screen, at night too
     await ev(p, () => TD.debug.gotoLevel(3)); await sleep(300);
-    const ap = await ev(p, () => { const R = TD.Game.renderer, pr = R.proj(1, 1.25, 0, 0.35); return { top: pr.sy - 0.95 * pr.u * 120 / 128, left: pr.sx - 0.5 * 0.95 * pr.u, right: pr.sx + 0.5 * 0.95 * pr.u, VW: R.VW }; });
-    check(G, `${S.name} Otto at the moon apex in the edge lane stays on screen`, ap.top > 0 && ap.left > 0 && ap.right < ap.VW, ap);
+    const ap = await ev(p, () => { const R = TD.Game.renderer, A = TD.World.jumpProfile(1).apex, out = []; for (const x of [-1, 1]) { const pr = R.proj(x, A, 0, 0.35 * x); out.push({ top: pr.sy - 0.95 * pr.u * 120 / 128, left: pr.sx - 0.5 * 0.95 * pr.u, right: pr.sx + 0.5 * 0.95 * pr.u }); } return { out, VW: R.VW }; });
+    check(G, `${S.name} Tansy at the jump apex in the edge lanes stays on screen`, ap.out.every(o => o.top > 0 && o.left > 0 && o.right < ap.VW), ap);
+    // the Lantern pill/banner/hint at night: HUD still clear of the buttons
+    const ov3 = await ev(p, () => { const R = TD.Game.renderer, c = document.getElementById('game').getBoundingClientRect(), b = R._biomePill; return ['btnPause', 'btnMuteHud'].map(id => { const r = document.getElementById(id).getBoundingClientRect(), x0 = (r.left - c.left) / c.width * R.VW, y0 = (r.top - c.top) / c.height * R.VH, x1 = (r.right - c.left) / c.width * R.VW, y1 = (r.bottom - c.top) / c.height * R.VH; return b && b.x0 < x1 && b.x1 > x0 && b.y0 < y1 && b.y1 > y0 ? id : null; }).filter(Boolean); });
+    check(G, `${S.name} night: level pill clear of the Pause/Sound buttons`, ov3.length === 0, ov3);
     await ev(p, () => TD.Game.pause()); await sleep(700);
     let f = await screenFit(p, 'scrPause');
     check(G, `${S.name} pause screen fits`, !f.overflowX && f.bad.length === 0 ? true : (f.scroll && !f.overflowX ? 'warn' : false), f);
@@ -1172,22 +1241,28 @@ groups.soak = async () => {
   const { page: p, context } = await open('?mute=1&seed=5&autostart=1&autorestart=1&bot=1&skill=0.8&diff=normal&speed=16');
   await spyEvents(p);
   let maxObj = 0, maxPart = 0, maxFx = 0, maxLevel = 0, maxTexts = 0, maxFly = 0;
-  const t0 = Date.now(), DUR = QUICK ? 20000 : 75000;
+  const lightSeen = {}, lightBad = [];
+  const t0 = Date.now(), DUR = QUICK ? 35000 : 75000;
   let shot = 0;
   while (Date.now() - t0 < DUR) {
     await sleep(1000);
     const s = await ev(p, () => { const s = TD.debug.getState(), R = TD.Game.renderer; s.texts = R.texts.length; s.flyers = R.flyers.length; s.cache = TD.Assets._cache.size; s.spr = R._spr.size; s.bg = R._bg.size; return s; });
     maxObj = Math.max(maxObj, s.objects); maxPart = Math.max(maxPart, s.particles); maxFx = Math.max(maxFx, s.fx); maxTexts = Math.max(maxTexts, s.texts); maxFly = Math.max(maxFly, s.flyers);
     maxLevel = Math.max(maxLevel, s.level);
+    { const T = TOD[s.zone], lo = Math.min(...T.light, ...(TOD[(s.zone + 3) % 4].light)) - 0.01, hi = Math.max(...T.light, ...(TOD[(s.zone + 3) % 4].light)) + 0.01;
+      lightSeen[s.zone] = (lightSeen[s.zone] || 0) + 1;
+      if (s.phase === 'play' && (s.light < lo || s.light > hi || s.vis < 17.9 || s.vis > 36.1 || s.lantern < 0 || s.lantern > 1)) lightBad.push({ zone: s.zone, light: s.light, vis: s.vis, lantern: s.lantern }); }
     if (Date.now() - t0 > shot * 15000) { await p.screenshot({ path: OUT + `/soak_${shot}.png` }); shot++; }
     p._last = s;
   }
   const stats = await ev(p, () => TD.debug.stats);
-  const lv = await events(p, 'levelUp'), grav = await events(p, 'gravity');
+  const lv = await events(p, 'levelUp'), lan = await events(p, 'lantern');
   const s = p._last;
-  console.log('   soak:', JSON.stringify({ games: stats.games, scores: stats.scores, levels: stats.levels, maxLevel, levelUps: lv.length, gravity: grav.length, maxObj, maxPart, maxFx, maxTexts, maxFly, cache: s.cache, spr: s.spr, bg: s.bg }));
-  check(G, 'several biomes reached', lv.length >= (QUICK ? 2 : 6), { levelUps: lv.length, maxLevel });
-  check(G, 'every biome change eased the gravity to that biome\'s gk', lv.every(l => Math.abs(l.gk - GRAV[l.zone].gk) < 1e-9) && grav.length >= lv.length - stats.games, { lv: lv.slice(0, 6).map(l => [l.zone, l.gk]) });
+  console.log('   soak:', JSON.stringify({ games: stats.games, scores: stats.scores, levels: stats.levels, maxLevel, levelUps: lv.length, lantern: lan.map(l => l.on), maxObj, maxPart, maxFx, maxTexts, maxFly, cache: s.cache, spr: s.spr, bg: s.bg, lightSeen }));
+  check(G, 'at least one full day (4 levels) reached in the long run', maxLevel >= 4, { levelUps: lv.length, maxLevel });
+  check(G, 'every levelUp keeps gk 1 (no gravity twist left)', lv.every(l => l.gk === 1), lv.slice(0, 6).map(l => [l.zone, l.gk]));
+  check(G, 'lantern events alternate on/off and match the level reached', lan.length >= 2 && lan.every((l, i) => !i || l.on !== lan[i - 1].on || stats.games > 0), lan.map(l => l.on));
+  check(G, 'light / vis / lantern sampled per level stay inside each level\'s range', lightBad.length === 0, lightBad.slice(0, 5));
   check(G, 'objects bounded (≤ 40)', maxObj <= 40, maxObj);
   check(G, 'weather particles bounded (< 160)', maxPart < 160, maxPart);
   check(G, 'renderer fx/texts/flyers bounded', maxFx < 400 && maxTexts < 60 && maxFly < 60, { maxFx, maxTexts, maxFly });

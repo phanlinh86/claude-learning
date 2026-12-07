@@ -1,9 +1,9 @@
-// Mobile functional QA (essentials) for the iPhone / iPad platform layer of Otto's Playroom Dash.
+// Mobile functional QA (essentials) for the iPhone / iPad platform layer of Tansy's Dino Egg Dash.
 // Real touch (CDP Input.dispatchTouchEvent + page.touchscreen) in isMobile/hasTouch contexts. Covers what tests/e2e/mobile.js
 // does not: first-touch audio unlock, menu taps (How to Play / Settings / Change Pictures) that never start or steer, ghost
 // clicks, kid-proofing (pinch / double-tap / long-press blocked, panels still scroll), a finger that starts on the HUD,
 // two fingers at once, touchcancel, rotation with a finger down, visibilitychange pause + audio suspend/resume, a bot run
-// at ×8 through every biome, manifest + icons + iOS meta tags, zero console errors.
+// at ×8 through every time of day (light / vis / lantern), manifest + icons + iOS meta tags, zero console errors.
 // Usage: node tests/e2e/mobile_qa.js [--quick]   (--quick = 10 s bot runs)  → PASS/FAIL lines, exit 1 on any FAIL.
 // (adapted from ../hedgehog-moon-pop/tests/e2e/mobile_qa.js)
 const { chromium } = require('playwright');
@@ -140,7 +140,7 @@ const st = p => p.evaluate(() => { const w = TD.debug.world; return { lanes: w.s
     await sleep(100);
     check(`${name}: coming back un-suspends audio (game stays paused until Resume)`, await p.evaluate(() => TD.Audio._hidden === false && TD.debug.mode === 'paused'));
     await p.touchscreen.tap(...await p.center('#btnResume')); await sleep(200);
-    // bot at speed 8 through every biome
+    // bot at speed 8 through every time of day
     await p.evaluate(() => {
       clearInterval(window._q); window._lv = [];
       const G = TD.Game, o = G.handleEvents.bind(G);
@@ -148,15 +148,16 @@ const st = p => p.evaluate(() => { const w = TD.debug.world; return { lanes: w.s
       TD.debug.setBot(true, 1); TD.debug.setSpeed(8);
     });
     const t0 = Date.now(); let z = 0;
-    while (Date.now() - t0 < BOT_MS) { await sleep(BOT_MS / 4); await p.evaluate(z => TD.debug.gotoLevel(z), ++z % 4); await sleep(300); await p.screenshot({ path: `${OUT}/${name}_bot_${z}.png` }); }
+    while (Date.now() - t0 < BOT_MS) { await sleep(BOT_MS / 4); await p.evaluate(z => TD.debug.gotoLevel(z), ++z % 4); await sleep(300);
+      { const lw = await p.evaluate(() => ({ z: TD.debug.world.zone, l: TD.debug.world.light, v: TD.debug.world.vis, n: TD.debug.world.lantern })); const exp = [[0.78, 20, 0], [1, 36, 0], [0.95, 34, 0], [0.32, 18, 1]][lw.z]; check(`${name}: level ${lw.z + 1} snaps light ${exp[0]} / vis ${exp[1]} / lantern ${exp[2]}`, Math.abs(lw.l - exp[0]) < 0.05 && Math.abs(lw.v - exp[1]) < 1.5 && Math.abs(lw.n - exp[2]) < 0.1, lw); } await p.screenshot({ path: `${OUT}/${name}_bot_${z}.png` }); }
     const dr = await p.evaluate(() => ({ lv: window._lv, hearts: TD.debug.world.hearts, mode: TD.debug.mode, err: TD.debug.stats.errors, parts: TD.debug.weather.particles.length }));
-    check(`${name}: bot ×8 visits every biome, still playing, particles < 160`, [0, 1, 2, 3].every(z => z === 0 || dr.lv.includes(z)) && dr.mode === 'playing' && dr.parts < 160, dr);
+    check(`${name}: bot ×8 visits every level (dawn/noon/sunset/night), still playing, particles < 160`, [0, 1, 2, 3].every(z => z === 0 || dr.lv.includes(z)) && dr.mode === 'playing' && dr.parts < 160, dr);
     check(`${name}: no console / runtime errors`, p._errs.length === 0 && dr.err.length === 0, p._errs.concat(dr.err).slice(0, 3));
     await ctx.close();
   }
   // manifest + icons + iOS meta
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
-  check('manifest: name, fullscreen/standalone display, any orientation, icons listed', /Otto/.test(man.name) && /fullscreen|standalone/.test(man.display) && man.orientation === 'any' && man.icons.length >= 2, man.name);
+  check('manifest: name, fullscreen/standalone display, any orientation, icons listed', /Tansy/.test(man.name) && /fullscreen|standalone/.test(man.display) && man.orientation === 'any' && man.icons.length >= 2, man.name);
   const pngSize = f => { const bf = fs.readFileSync(f); return [bf.readUInt32BE(16), bf.readUInt32BE(20)]; };
   const icons = [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]].map(([f, s]) => { const fp = path.join(ROOT, 'assets/icons', f); const ok = fs.existsSync(fp) && pngSize(fp).every(v => v === s); return [f, ok]; });
   check('icons: 180 / 192 / 512 PNGs present with the right sizes', icons.every(i => i[1]), icons);

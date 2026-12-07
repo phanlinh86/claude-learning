@@ -68,7 +68,7 @@ changed; the constructor sets it silently. The fork's `gravity` event is gone.
 | `visReact`, `visPad` | 0.45 s, 2 u | fairness: `vis ≥ speed·(react + 0.45) + 2` → speed cap per difficulty (§4) |
 | `lightBlend` | 3 s | light / vis / lantern ease from the previous level's end values |
 | `lanternAt`, `lanternRamp` | 0.5, [0.5, 0.68] | sunset progress where the lantern is lit, and where it reaches full |
-| `heroHalfW`, `heroH`, `hitZPad` | 0.28, 0.7, 0.25 u | Tansy's collision box (heroH: a puffball whose bottom is above it passes over) |
+| `heroHalfW`, `heroH`, `hitZPad` | 0.28, 0.7, 0.2 u (playtest: 0.25 → 0.2) | Tansy's collision box (heroH: a puffball whose bottom is above it passes over) |
 | `eggPoints`, `comboEvery`, `levelBonus` | 10, 10, 100 | scoring: +10 per egg, combo chime every 10, level bonus 100·(zone+1)·(loop+1) |
 | `ballSpeed`, `ballWake` | 1.2–1.8 u/s, 1.5–3 s | puffball sideways roll (+10 % per zone after 2); wakes when z < speed·wake |
 | `ballV`, `ballKick`, `ballRest` | 2.8 u/s, 1.2, 0.6 | first hop 0.30 u, restitution 0.6, steady hop 0.21 u — jumpable in every phase (≥ 220 ms window) |
@@ -137,9 +137,9 @@ jumpable), log h 0.42 w 0.44 d 0.18, puffball h 0.62 (= 2r, from ball.y) w 0.28 
 | `eggZig` | 6–8 eggs 1.5 u apart, changing lane every 2 | all |
 
 Weights: dawn `tower1 5, eggLine 3, eggZig 2` (gapK 1.35) — towers + eggs only; noon adds `tower2 2`, logs and arcs (gapK 1.15);
-sunset adds puffballs (gapK 1.2); night everything (gapK 1.1, a little roomier in the dark). Easy: `tower2` weight halved.
+sunset adds puffballs (gapK 1.2); night everything (gapK 1.25 after the playtest, roomier in the dark); sunset `ball` weight 2 (playtest: 3 → 2). Easy: `tower2` weight halved.
 
-**First level — easy for a 6-year-old:** Easy 5.5 u/s, 5 hearts, only single towers and eggs (nothing to jump), gapK 1.35 → an obstacle
+**First level — easy for a 6-year-old:** Easy 5.5 u/s, 6 hearts, only single towers and eggs (nothing to jump), gapK 1.35 → an obstacle
 row on average every ≈ 3.2 s, never closer than 1.5 s (unit test); mist hides only z ≥ 20 u = 3.6 s ahead. Lure eggs point to the free
 lane. A heart comes back at every new level.
 
@@ -147,9 +147,9 @@ lane. A heart comes back at every new level.
 
 | | Easy | Normal | Hard |
 |---|---|---|---|
-| hearts | 5 | 3 | 3 |
+| hearts | 6 | 3 | 3 |
 | speed dawn / noon / sunset / night (start of level, +8 % by its end) | 5.5 / 5.8 / 6.0 / 5.8 | 7.0 / 7.4 / 7.6 / 7.4 | 8.4 / 8.9 / 9.1 / 8.9 |
-| react (row gap ≥ v·(react + 0.5·air) + 2.5) | 1.1 s | 0.8 s | 0.62 s |
+| react (row gap ≥ v·(react + 0.5·air) + 2.5) | 1.35 s (playtest: 1.1 → 1.35) | 0.8 s | 0.62 s |
 | visibility speed cap | 10.3 u/s | 12.8 u/s | 13 (maxSpeed) |
 | goal per level (×1.1 per day) | 410 u | 530 u | 640 u |
 
@@ -195,3 +195,8 @@ above the darkness overlay; dragonflies also carry `flap2` (0.5..1 wing buzz).
 Every ambient particle fades out in the centre lane band near Tansy; front-layer ones also stay ≤ 0.55 alpha. Below the horizon things
 stream outward with the run speed. Count always < 160 (tested with bursts at 1280×540, 960×540, 560×1600, 720×1000).
 Sprites: `dust, sparkle, dragonfly, pollen, mist, leaf, star, firefly, puff, ring` (DESIGN §4.3).
+
+## Playtest changes (2026-12-07, `docs/reports/playtest.md`)
+`difficulty.easy.hearts` 5 → 6, `difficulty.easy.react` 1.1 → 1.35, `hitZPad` 0.25 → 0.2, `zones[2].patterns.ball` 3 → 2,
+`zones[3].gapK` 1.1 → 1.25. Easy kid model (5–6 y) finishing a full day: 23 % → 72 %; Normal/Hard unchanged; skill-1 bots still ≈ 0 hits;
+the oracle found 0 unavoidable hits. (Patch: `tests/sim/patches/proposal.json`.)

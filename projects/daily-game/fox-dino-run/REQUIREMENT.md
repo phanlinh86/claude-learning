@@ -34,7 +34,7 @@ run: misty dawn, bright noon, golden sunset, and a starry night where you see on
 
 ## Score and lose
 - Egg +10; every 10 in a row = a combo chime. Each level finished: bonus 100 × level × round.
-- 3 hearts (Easy 5). Bumping an obstacle costs one heart (a soft "boing", Tansy tumbles, short blink). Each new level gives one heart back.
+- 3 hearts (Easy 6). Bumping an obstacle costs one heart (a soft "boing", Tansy tumbles, short blink). Each new level gives one heart back.
 - No hearts → game over ("The eggs are cosy… for now!"). Best score saved per difficulty.
 
 ## Levels: times of day

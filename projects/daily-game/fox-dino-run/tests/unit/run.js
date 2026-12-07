@@ -85,7 +85,7 @@ test('world: API surface, CONFIG keys, state & object fields (DESIGN §5.1), no 
   assert.strictEqual(Object.keys(C.kinds).sort().join(), 'ball,blocks,egg,tower');
   for (const d of ['easy', 'normal', 'hard']) for (const k of ['hearts', 'speed', 'react']) assert.ok(C.difficulty[d][k] !== undefined, d + '.' + k);
   w.setLayout(960, 540);
-  assert.strictEqual(w.hearts, 3); assert.strictEqual(mk('easy').hearts, 5);
+  assert.strictEqual(w.hearts, 3); assert.strictEqual(mk('easy').hearts, 6);
   w.update(0.0123); assert.ok(w.alpha >= 0 && w.alpha < 1);
   const s = w.getState();
   for (const k of ['time', 'phase', 'level', 'zone', 'loop', 'dist', 'levelDist', 'goal', 'progress', 'endS', 'speed', 'score', 'eggs', 'hearts',
@@ -574,9 +574,9 @@ test('bot: only sees objects inside vis; skill 0.5 ≈ casual (some hits, but ge
   assert.ok(h2 / ch < 2.5, 'easy hits/level ' + h2 / ch);
 });
 
-test('first level is easy for a 6-year-old: Easy 5.5 u/s, 5 hearts, only towers + eggs, ≥ 1.5 s between obstacle rows', () => {
+test('first level is easy for a 6-year-old: Easy 5.5 u/s, 6 hearts, only towers + eggs, ≥ 1.5 s between obstacle rows', () => {
   const w = mk('easy', 3, { recordRows: true });
-  assert.strictEqual(w.maxHearts, 5); assert.strictEqual(C.difficulty.easy.speed, 5.5);
+  assert.strictEqual(w.maxHearts, 6); assert.strictEqual(C.difficulty.easy.speed, 5.5);
   while (w.level === 0) { w.update(1 / 30); w.drainEvents(); w.hero.invuln = 1; }
   const obst = w.rowLog.filter(r => r.zone === 0 && r.obstS !== null);
   assert.ok(obst.length > 10);

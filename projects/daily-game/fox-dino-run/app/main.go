@@ -1,6 +1,6 @@
 //go:build windows
 
-// Otto's Playroom Dash — native Windows wrapper.
+// Tansy's Dino Egg Dash — native Windows wrapper.
 //
 // The game itself is an HTML5 canvas game (../game). It is embedded into this
 // executable and shown in a native window through Microsoft Edge WebView2,
@@ -180,7 +180,7 @@ func singleInstance() bool {
 	name, _ := syscall.UTF16PtrFromString("Local\\TansysDinoDash.SingleInstance")
 	h, _, err := procCreateMutexW.Call(0, 0, uintptr(unsafe.Pointer(name)))
 	if h != 0 && err == syscall.Errno(errAlreadyExists) {
-		title, _ := syscall.UTF16PtrFromString("Otto's Playroom Dash")
+		title, _ := syscall.UTF16PtrFromString("Tansy's Dino Egg Dash")
 		if hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(title))); hwnd != 0 {
 			procShowWindow.Call(hwnd, swRestore)
 			procSetForeground.Call(hwnd)
@@ -205,7 +205,7 @@ func main() {
 	// Serve the embedded game on a private loopback port.
 	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
-		messageBox("Otto's Playroom Dash", "Game files are missing: "+err.Error())
+		messageBox("Tansy's Dino Egg Dash", "Game files are missing: "+err.Error())
 		return
 	}
 	// A fixed port keeps the page origin stable between runs (matters for the browser fallback);
@@ -221,7 +221,7 @@ func main() {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 	}
 	if err != nil {
-		messageBox("Otto's Playroom Dash", "Could not start: "+err.Error())
+		messageBox("Tansy's Dino Egg Dash", "Could not start: "+err.Error())
 		return
 	}
 	mux := http.NewServeMux()
@@ -242,7 +242,7 @@ func main() {
 		AutoFocus: true,
 		DataPath:  filepath.Join(localAppData, "TansysDinoDash", "WebView2"),
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Otto's Playroom Dash",
+			Title:  "Tansy's Dino Egg Dash",
 			Width:  1280,
 			Height: 760,
 			IconId: 2, // rsrc: 1 = manifest, 2 = icon group (see tools/build.sh)
@@ -252,7 +252,7 @@ func main() {
 	if w == nil {
 		// WebView2 runtime missing (very rare on Windows 11): fall back to the default browser.
 		exec.Command("rundll32", "url.dll,FileProtocolHandler", strings.TrimSuffix(url, "?app=1")).Start()
-		messageBox("Otto's Playroom Dash", "Otto's Playroom Dash opened in your web browser.\n\nKeep this message open while you play; press OK to quit.\n\n(To play in its own window, install the free Microsoft Edge WebView2 Runtime.)")
+		messageBox("Tansy's Dino Egg Dash", "Tansy's Dino Egg Dash opened in your web browser.\n\nKeep this message open while you play; press OK to quit.\n\n(To play in its own window, install the free Microsoft Edge WebView2 Runtime.)")
 		return
 	}
 	defer w.Destroy()

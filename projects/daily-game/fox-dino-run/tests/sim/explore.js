@@ -19,6 +19,16 @@ const CANDIDATES = {
   sunsetBall2: { zones: [null, null, { patterns: { ball: 2 } }] },
   ballSlow: { ballSpeed: [1.0, 1.5] },
   t2noon1: { zones: [null, { patterns: { tower2: 1 } }] },
+  hitZ20: { hitZPad: 0.2 },
+  nightGapSlow: { zones: [null, null, null, { gapK: 1.25, speedK: 0.85 }] },
+  noonSoft: { zones: [null, { patterns: { blocks1: 2, eggArc: 1, eggLine: 3 }, gapK: 1.25 }] },
+  sunsetSoft: { zones: [null, null, { patterns: { ball: 2 }, gapK: 1.3 }] },
+  kidPack: { hitZPad: 0.2, zones: [null, { gapK: 1.25 }, { patterns: { ball: 2 }, gapK: 1.3 }, { gapK: 1.25 }] },
+  kidPack2: { hitZPad: 0.2, zones: [null, { gapK: 1.25, patterns: { blocks1: 2, eggArc: 1, eggLine: 3 } }, { patterns: { ball: 2 }, gapK: 1.3 }, { gapK: 1.25, speedK: 0.85 }] },
+  react14: { difficulty: { easy: { react: 1.4 } } },
+  easyPack: { hitZPad: 0.2, difficulty: { easy: { react: 1.35 } }, zones: [null, null, { patterns: { ball: 2 } }, { gapK: 1.25 }] },
+  easyPack6: { hitZPad: 0.2, difficulty: { easy: { hearts: 6, react: 1.35 } }, zones: [null, null, { patterns: { ball: 2 } }, { gapK: 1.25 }] },
+  easyPack6b: { hitZPad: 0.2, difficulty: { easy: { hearts: 6, react: 1.35 } }, zones: [null, { gapK: 1.25 }, { patterns: { ball: 2 }, gapK: 1.3 }, { gapK: 1.25 }] },
   narrow: { kinds: { tower: { w: 0.3 } }, heroHalfW: 0.25 }   // slightly more forgiving side clearance
 };
 const only = process.argv[3] ? process.argv[3].split(',') : Object.keys(CANDIDATES);
@@ -28,6 +38,8 @@ const GROUPS = process.env.SIM_GROUPS === 'wide'
   ? [['kid', 'easy', 0, 300], ['kid5', 'easy', 0, 300], ['adult', 'normal', 0, 300], ['adult', 'hard', 0, 300], ['bot', 'normal', 0.5, 300], ['bot', 'hard', 1, 300]]
   : process.env.SIM_GROUPS === 'kid'
   ? [['kid', 'easy', 0, 300], ['kid5', 'easy', 0, 300], ['adult', 'normal', 0, 300]]
+  : process.env.SIM_GROUPS === 'kids'
+  ? [['kid4', 'easy', 0, 300], ['kid', 'easy', 0, 300], ['kid5', 'easy', 0, 300], ['bot', 'hard', 1, 300]]
   : [['kid', 'easy', 0, 300], ['kid5', 'easy', 0, 300], ['kid', 'normal', 0, 200], ['adult', 'normal', 0, 300], ['bot', 'normal', 0.5, 300], ['bot', 'hard', 1, 300]];
 for (const name of only) {
   const patch = CANDIDATES[name], line = [];

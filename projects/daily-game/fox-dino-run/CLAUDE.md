@@ -1,37 +1,40 @@
-# Otto's Playroom Dash (daily game, 2026-11-22)
+# Tansy's Dino Egg Dash (daily game, 2026-12-07)
 
 ## Goal
-A family-friendly pseudo-3D 3-lane runner in a toy room: Otto the otter runs into the screen through 4 playroom biomes, changes
-lanes, jumps foam blocks and bouncy balls, goes around block towers / ring stackers, and collects wooden acorns. Twist: **gravity per
-biome** (gk 1.0 Felt Meadow, 0.7 Pillow Mountains, 1.25 Crayon Jungle, 0.5 Glow-Star Galaxy) shapes jumps, ball bounces, acorn arcs
-and falling particles. Requirement: `REQUIREMENT.md`. Made with `/build-game random`.
+A family-friendly pseudo-3D 3-lane runner in Dino Valley: Tansy the little fox runs into the screen through 4 times of day, changes
+lanes, jumps fallen logs and bouncing puffballs, goes around rock stacks / fern trees, and collects dinosaur eggs. Twist: **day → night
+visibility** — `world.vis` (dawn mist 20 → 34 u, noon 36, sunset 34 → 24, night 18) hides far things, `world.light` drives a darkness
+overlay, and `world.lantern` lights Tansy's lantern pool from mid-sunset. Requirement: `REQUIREMENT.md`. Made with `/build-game random`.
 
 ## Status
-v1.0 on 2026-11-22, forked from `../robot-oasis-run/` (same projection, lane spring, input and mobile layer; Fizz and the pillows removed).
-- QA round (`docs/reports/`): functional 734/742 at first (Score Card modal + Enter restart, Settings on 667×375, portrait biome pill
-  under the buttons, stale docs); visual 3 P1 / 6 P2 / 11 P3; playtest: no unavoidable hits, no exploit, moon balls were a trap.
-- Fixes applied: playtest CONFIG (biome-1 `tower2` 0, `ballV` 2.8, `ballKick` 1.2, `ballRest` 0.6, Crayon `gapK` 1.2) + the moon-ball
-  unit test; gravity hint waits for the banner; bumped towers drawn behind Otto and faded; landscape `laneW0` capped so the moon apex
-  clears the HUD; "+10" beside Otto's head; biome bonus under the banner; bigger HUD text; no title-demo flyers; biome pill placed under
-  the measured button row (`_biomePill` exposed for tests); How to Play icons; Settings grid on short phones; Score Card modal can't
-  restart the game underneath; title icon rounded; `grav_0` repainted as our own striped ball; go.mod name.
-- Tests after fixes: unit 26/26, smoke clean, functional `--quick` 345/345, mobile 157/157, mobile_qa 129/129, `test_extras.js` passed, exe builds.
-- Open: Crayon Jungle is still where kids lose most (ideas: show a ball's crossing point on Easy, fewer balls on Easy); kid5 slightly more
-  biome-2 hits (`zones[1].patterns.tower2: 2 → 1` if it matters); a second finger cancels a swipe (functional P3-2); exe storage rollback
-  edge cases (P3-3); golden acorn low contrast on light roads; acorn_2 reads a bit like a berry; soft rim light for Otto at night.
-- Not yet verified: real iPhone/iPad, the music by ear, the exe on Windows.
+v1.0 on 2026-12-07, forked from `../otter-toyroom-run/` (same projection, lane spring, input and mobile layer; gravity twist removed, gk = 1).
+- QA round (`docs/reports/`): functional 396/396 (2 P2 doc/wrapper names), visual 2 P1 / 3 P2 / 9 P3, playtest: no unavoidable hits,
+  no exploits, kids struggled from noon on Easy (heart budget).
+- Fixes applied: playtest CONFIG (Easy 6 hearts, Easy react 1.35, `hitZPad` 0.2, sunset `ball` 2, night `gapK` 1.25); egg glows no longer
+  wash over Tansy (smaller, fainter, skipped near her); mist haze feathered + crossfaded + drifting wisps (pre-rendered tile); night haze
+  `#34437a`; darker dawn/noon trail so eggs pop; softer lantern glow and flashes; no "+10" in the title demo or on the banner; wrapper
+  title; "day N" wording; light layer rewritten as one gradient fill + cached glow sprites (was ≈ 30 ms/frame in software rendering).
+- Tests after fixes: unit 27/27, smoke clean, functional `--quick` 371/371, mobile 208/208 (2 WARN retries), mobile_qa 148/148,
+  `test_extras.js` passed, exe builds (PE32+ GUI x86-64).
+- Open (P3): stair-step tail tip, the run cycle flips the tail side every 2 frames, night trail reads a bit like a headlight cone, silver
+  medal looks like a pearl, small How to Play text on landscape phones, Change Pictures Done below the fold on iPhone SE portrait, a
+  second finger cancels a swipe, exe storage rollback edge cases; logs are still what kids miss most (ideas: longer jump buffer on Easy,
+  a cue for a log under an egg arc).
+- Not yet verified: real iPhone/iPad (frame rate at dawn/night on phones: headless software rendering at DPR 3 is ≈ 25–45 fps vs 60 on
+  desktop; adaptive quality steps down), the music by ear, the exe on Windows.
 
 ## Stack
 Same as the other games in `projects/daily-game/`: HTML5 canvas + plain JS on `window.TD`; `world.js` headless and deterministic
-(1 u = one lane width; fixed 1/120 s steps; `TD.World.jumpProfile(gk)`); `render.js` projects (x, y, z) with `CAM {h 1.9, d 3.2}`;
-Go + WebView2 wrapper (`dist/TansysDinoDash.exe`, port 49113, then 49123/49133/49143); original SVG art from `tools/art-*`;
-WebAudio sound; Node unit tests + Playwright e2e/visual tests + player-model sims.
+(1 u = one lane width; fixed 1/120 s steps; `TD.World.lightCurve(zone, p)`); `render.js` projects (x, y, z) with `CAM {h 1.9, d 3.2}`;
+`drawHaze` / `drawLight` / `drawGlows` are the twist's look; Go + WebView2 wrapper (`dist/TansysDinoDash.exe`, port 49113, then
+49123/49133/49143); original SVG art from `tools/art-*`; WebAudio sound; Node unit tests + Playwright e2e/visual tests + player-model sims.
 
 ## Rules
 - Keep all code inside this folder. `docs/DESIGN.md` is the contract; `docs/MECHANICS.md` documents world/weather/bot numbers.
-- Kid-friendly (bumps are soft "boing/squish/bwop"), original art and sound only; generic unbranded toys, no letters on blocks.
-- Acorns differ by shape AND colour (round caramel, long golden, dotted raspberry toy acorn).
-- Every row must stay avoidable under every gravity (unit fairness test); every moon-ball bounce phase must be jumpable in-lane.
+- Kid-friendly: friendly dinosaurs only in the background, the night is cosy, bumps are soft ("bonk / thud / bwop"); original art and sound only.
+- Eggs differ by shape AND colour (round cream speckled, tall mint spotted, plump pink zigzag) and stay the brightest small things.
+- Visibility fairness (unit-tested): every obstacle is visible (z < vis) for ≥ react + 0.45 s before it reaches Tansy; the bot sees only z < vis.
 - Storage keys use the `tdd:` prefix (all games share one GitHub Pages origin).
-- After changing `audio.js` / `index.html`, re-run `python3 shared/daily-mobile/apply.py otter-toyroom-run` and `test_extras.js`.
+- After changing `audio.js` / `index.html`, re-run `python3 shared/daily-mobile/apply.py fox-dino-run` and
+  `node shared/daily-mobile/test_extras.js projects/daily-game/fox-dino-run` (from the repo root).
 - `app/web/`, `build/`, `dist/` and `tests/out/` are build outputs and are gitignored.

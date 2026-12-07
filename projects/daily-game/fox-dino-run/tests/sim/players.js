@@ -46,7 +46,8 @@ class Perceiver {
       const tR = z / v;
       if (tR > p.look || z >= w.vis) continue;          // nobody sees through the mist / dusk / night
       if (this.seen[o.id] === undefined) {
-        const lapse = this.r.chance(p.lapse);
+        // darkLapse k: the lapse chance grows in the dark, × (1 + k·(1 − light)) (a 4-year-old loses things in the dusk)
+        const lapse = this.r.chance(p.lapse * (1 + (p.darkLapse || 0) * (1 - w.light)));
         this.seen[o.id] = lapse; if (lapse) this.stats.lapses++;
       }
       if (this.seen[o.id] && tR > 0.45) continue;
@@ -157,6 +158,10 @@ const MODELS = {
   // 10 % of jumps (×(2 − light): more at night) go 0.25–0.55 s too early
   kid5: { reaction: [0.65, 0.95], look: 2.0, nearestOnly: true, predictBall: false, lapse: 0.08,
     wrongSwipe: 0.10, missSwipe: 0.10, jumpBias: 0.12, jumpSd: 0.16, earlyJump: [0.1, 0.25, 0.55], randomJump: 0.15, middlePull: 0.5, middleBias: true, eggChase: 0.35, perceiveEvery: 0.15 },
+  // a 4-year-old: slowest, shortest look-ahead, lapses that grow in the dark (×1.68 at night), 12 % swipes not recognised,
+  // early jumps (more at night) — the harshest model, a floor for "is the night fair for small kids?"
+  kid4: { reaction: [0.7, 1.0], look: 1.8, nearestOnly: true, predictBall: false, lapse: 0.07, darkLapse: 1.0,
+    wrongSwipe: 0.12, missSwipe: 0.12, jumpBias: 0.14, jumpSd: 0.18, earlyJump: [0.12, 0.25, 0.55], randomJump: 0.18, middlePull: 0.6, middleBias: true, eggChase: 0.4, perceiveEvery: 0.15 },
   // a casual adult: quick-ish, sees 2 s ahead and all lanes, decent timing
   adult: { reaction: [0.3, 0.4], look: 2.0, nearestOnly: false, predictBall: true, lapse: 0.03,
     wrongSwipe: 0.01, jumpBias: 0.02, jumpSd: 0.06, randomJump: 0, middlePull: 0.15, middleBias: false, eggChase: 0.7, perceiveEvery: 0.1 }
