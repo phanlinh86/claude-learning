@@ -432,9 +432,10 @@
         TC.Storage.setJSON('progress', progress);
         shownStars = e.stars || shownStars; TC.UI.setStars(shownStars);
         $('doneStars').textContent = e.stars || 0;
-        $('doneTitle').textContent = T('session.done', { stars: e.stars || 0 });
+        var doneLine = T('session.done', { stars: e.stars || 0 }).replace(/\b1 stars\b/g, '1 star');   // EN singular
+        $('doneTitle').textContent = doneLine;
         speak(T('party'), { interrupt: true });
-        speak(T('session.done', { stars: e.stars || 0 }));
+        speak(doneLine);
         mode = 'done';
         TC.UI.only('scrDone'); TC.UI.show('hud', false); TC.UI.say('');
         if (autoRestart) setTimeout(() => { if (mode === 'done') startGame(); }, 1500 / speed);
