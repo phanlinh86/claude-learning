@@ -1,0 +1,4 @@
+[
+  { "file": "world.js", "old": "closeGap: 0.25", "new": "closeGap: 0.7" },
+  { "file": "main.js", "old": "speak(T('close'));   // queued after the last connect line", "new": "TC.UI.say(T('close'));   // sim patch: shown, not spoken" }
+]
