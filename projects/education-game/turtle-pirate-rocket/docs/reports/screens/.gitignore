@@ -1,0 +1,3 @@
+# the integration screenshots (≈ 16 MB) stay local: node tests/visual/report_shots.js; a few small ones live in ../shots/
+*
+!.gitignore

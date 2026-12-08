@@ -1,0 +1,28 @@
+{
+ "world.js": [
+  [
+   "if (ang <= lim && ang < ba) { ba = ang; best = m; }",
+   "var eff = ang - (m.target ? ((typeof cfg.aimFavor === 'object' ? cfg.aimFavor[self.age] : cfg.aimFavor) || 0) : 0) * Math.PI / 180 - (m.id === s.aimId ? (cfg.aimHold || 0) : 0) * Math.PI / 180; if (ang <= lim && eff < ba) { ba = eff; best = m; }"
+  ],
+  [
+   "if (id !== s.aimId) {\n      s.aimId = id;",
+   "if (id !== s.aimId) {\n      s.aimId = id; s.aimT = this.time;"
+  ],
+  [
+   "} else this._release(m, true);",
+   "} else { var tg = this._target(), nn = hyp(s.tx, s.ty) || 1, dx = -s.tx / nn, dy = -s.ty / nn, bm = this._bearing(m); if (bm.x * dx + bm.y * dy < 0) { dx = -dx; dy = -dy; }   // a forwards drag aims with +p\n    var am = Math.acos(clamp(bm.x * dx + bm.y * dy, -1, 1)), at = 9; if (tg) { var bt = this._bearing(tg); at = Math.acos(clamp(bt.x * dx + bt.y * dy, -1, 1)); } m._slip = (at - am) * 180 / Math.PI < (cfg.mercyDeg || 0) || this.time - (s.aimT || 0) < (cfg.mercyDwell || 0); this._release(m, true); }"
+  ],
+  [
+   "    this.misses++; this.streak++;\n    this._mood('oops');",
+   "    var slip = !!(o.landed && m._slip); m._slip = false;\n    this.misses++; this.streak++; if (slip) this._mercy = (this._mercy || 0) + 1;   // a slip keeps every hint rule, only the star is forgiven\n    this._mood('oops');"
+  ],
+  [
+   "var st = this._starsFor(this.misses), cur",
+   "var st = this._starsFor(this.misses - (this._mercy || 0)), cur"
+  ],
+  [
+   "this.misses = 0; this.streak = 0; this._noProg = 0;",
+   "this.misses = 0; this.streak = 0; this._mercy = 0; this._noProg = 0;"
+  ]
+ ]
+}
