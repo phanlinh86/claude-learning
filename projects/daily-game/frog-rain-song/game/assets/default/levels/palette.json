@@ -1,0 +1,34 @@
+{
+  "gate": {
+    "tint": "#c8d4e0",
+    "tintAlpha": 0.08,
+    "banner": "#5aa6a0",
+    "title": "The Garden Gate",
+    "music": "drizzle",
+    "sky": "#aebdcc"
+  },
+  "pond": {
+    "tint": "#bfe4e6",
+    "tintAlpha": 0.06,
+    "banner": "#3f9fc4",
+    "title": "The Lily Pond",
+    "music": "pond",
+    "sky": "#bad8e9"
+  },
+  "patch": {
+    "tint": "#f6c0b0",
+    "tintAlpha": 0.12,
+    "banner": "#b672a8",
+    "title": "The Pumpkin Patch",
+    "music": "sunset",
+    "sky": "#d8a6b8"
+  },
+  "night": {
+    "tint": "#3a4a8c",
+    "tintAlpha": 0.18,
+    "banner": "#6f7fd6",
+    "title": "The Firefly Night",
+    "music": "lullaby",
+    "sky": "#26346a"
+  }
+}
