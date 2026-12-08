@@ -264,7 +264,7 @@ test('lily pad: dips on landing and bobs back; frog rides the sink', () => {
 
 // ---------- splash / hearts / game over ----------
 test('splash: costs one heart, not during the hurt blink; rescue boing lands on a platform', () => {
-  const w = mk('normal', 4);
+  const w = mk('normal', 4, { scrollSpeed: 220 });   // hand-placed scenario: pinned to the speed it was written for
   w.hop(); secs(w, 0.3); w.drainEvents();
   Object.assign(w.frog, { onGround: false, plat: -1, y: 470, prevY: 470, vy: 400, airHops: 2 });
   let ev = steps(w, 10);
@@ -327,8 +327,8 @@ test('scoring: note +1 with melody pitch (wraps), first landing +1 once, clean c
   assert.strictEqual(w.score, s2 + 5); assert.strictEqual(w.stats.cleanLevels, 1); assert.strictEqual(w.melodyIdx, 0, 'new tune each chapter');
 });
 
-test('hearts: one back every notesPerHeart notes (12 / 25 / 40), never above max', () => {
-  for (const [d, n] of [['easy', 12], ['normal', 25], ['hard', 40]]) {
+test('hearts: one back every notesPerHeart notes (12 / 60 / 80), never above max', () => {
+  for (const [d, n] of [['easy', 12], ['normal', 60], ['hard', 80]]) {
     const w = quiet(d), c = w.cfg;
     assert.strictEqual(c.notesPerHeart, n);
     w.hop(); secs(w, 1.2); w.drainEvents();

@@ -1,5 +1,5 @@
 /* PRS.Storage — tiny key/value store.
- * In the Windows app it is backed by files in %APPDATA%\RustysAcornWorks\data (via functions the
+ * In the Windows app it is backed by files in %APPDATA%\PlinksRainSong\data (via functions the
  * Go host binds: prsStoreAll / prsStoreSet / prsStoreDel). In a plain browser it falls back to
  * localStorage. Values are strings; helpers for JSON. All reads come from an in-memory cache. */
 (function (PRS) {

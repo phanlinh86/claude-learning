@@ -223,11 +223,14 @@
       this._logical();
       this._particles('mid');
       // 2. platforms
-      for (const P of w.plats) {
+      const drawPlats = pads => { for (const P of w.plats) {
+        if ((P.kind === 'pad') !== pads) continue;
         const x = lerp(P.prevX != null ? P.prevX : P.x, P.x, a);
         if (x < -this.ox - 200 || x > LW + this.ox + 200) continue;
         this._plat(P, x, lerp(P.prevTop != null ? P.prevTop : P.top, P.top, a));
-      }
+      } };
+      drawPlats(false);
+      const onPad = w.frog.onGround && w.plats.some(P => P.id === w.frog.plat && P.kind === 'pad');
       // 3. notes
       const custNote = A.custom.note;
       for (const n of w.notes) {
@@ -241,8 +244,8 @@
         else this._draw('note_' + n.sprite, -22, -22, 44, 44);
         g.restore();
       }
-      // 4. Plink
-      this._frog(w, a);
+      // 4. Plink (in front of the water while he sits on a lily pad)
+      if (!onPad) this._frog(w, a);
       // 5. water in front (platform bottoms read as submerged)
       if (cb) { g.globalAlpha = 1; }
       this._tile('water_' + zi.key, 600, 60, scroll * PAR.water, 480);
@@ -252,6 +255,8 @@
       if (this.VH - this.oy - LH > 0.5) this._bandBottom(zi);
       this._logical();
       this._ripples();
+      drawPlats(true);   // lily pads float ON the water
+      if (onPad) this._frog(w, a);
       // 6. darkness + lantern, tint
       this._night(w, a);
       this._tint();
@@ -264,7 +269,7 @@
       this.ox = ox0; this.oy = oy0;
       this._logical();
       // 8. HUD + banner + ready prompt
-      if (mode !== 'title') this._hud(w);
+      if (mode !== 'title' && mode !== 'over') this._hud(w);
       if (this.banner && mode !== 'title') this._banner();
       if (w.phase === 'ready' && (mode === 'playing' || mode === 'ready' || mode === 'paused')) this._readyPrompt(w);
       if (this.flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(120,190,255,' + (this.flash / 0.18 * 0.16).toFixed(3) + ')'; g.fillRect(0, 0, this.c.width, this.c.height); }
@@ -278,6 +283,9 @@
       this._tile('far_' + k, 1200, 540, scroll * PAR.far, 0);
       this._tile('mid_' + k, 1200, 540, scroll * PAR.mid, 0);
       this._logical();
+      { const g = this.g, gr = g.createLinearGradient(0, 436, 0, WATER_Y);
+        gr.addColorStop(0, 'rgba(70,140,175,0)'); gr.addColorStop(1, zone === 3 ? 'rgba(30,50,110,.55)' : 'rgba(70,140,175,.5)');
+        g.fillStyle = gr; g.fillRect(-this.ox - 2, 436, this.VW + 4, WATER_Y - 436 + 1); }
       this._socks(scroll);
       if (zone <= 1) this._ducks(scroll, zone);
     }
@@ -329,14 +337,17 @@
       if (vert && Math.abs(hx) < 0.3) dx = 0.25;
       let vx = lerp(0.35, dx, str), vy = lerp(1, dy, str);
       const ang = Math.atan2(vy, vx) + Math.sin(this.t * (5 + 6 * str)) * (0.05 + 0.06 * str);
+      const fx = this.world ? this.world.frog.x : 280;
       for (let x = start; x < LW + this.ox + 100; x += SOCK_SPAN) {
         if (x < -this.ox - 100) continue;
-        g.fillStyle = '#7a5a3a'; g.fillRect(x - 4, 250, 8, 230);
-        g.fillStyle = '#a07a50'; g.fillRect(x - 4, 250, 3, 230);
-        g.fillStyle = '#5e4630'; g.beginPath(); g.arc(x, 250, 6, 0, TAU); g.fill();
-        g.save(); g.translate(x, 254); g.rotate(ang); g.scale(0.55 + 0.45 * str, 0.9 + 0.1 * str);
+        g.globalAlpha = Math.abs(x - fx) < 140 ? 0.5 + 0.5 * Math.abs(x - fx) / 140 : 1;
+        g.fillStyle = '#7a5a3a'; g.fillRect(x - 4, 286, 8, 194);
+        g.fillStyle = '#a07a50'; g.fillRect(x - 4, 286, 3, 194);
+        g.fillStyle = '#5e4630'; g.beginPath(); g.arc(x, 286, 6, 0, TAU); g.fill();
+        g.save(); g.translate(x, 290); g.rotate(ang); g.scale(0.55 + 0.45 * str, 0.9 + 0.1 * str);
         this._draw('windsock', -10, -32, 160, 64);
         g.restore();
+        g.globalAlpha = 1;
       }
     }
     /* Ducklings paddle along the far bank (decor, behind the play band; never where Plink lands). */
@@ -380,6 +391,7 @@
         const bottom = y0 + d.h, syk = 1 - 0.14 * sq, sxk = 1 + 0.1 * sq;
         g.save(); g.translate(x, bottom); g.scale(sxk, syk); this._draw('plat_' + P.kind, -d.w / 2, -d.h, d.w, d.h); g.restore();
       } else this._draw('plat_' + P.kind, x - d.w / 2, y0, d.w, d.h);
+      if (P.kind === 'pad') { g.strokeStyle = 'rgba(234,255,200,.85)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, top + 2, d.halfW + 2, 6, 0, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
       if (P.nap) { g.globalAlpha = 0.5; this._text('z', x + 40, top - 70 - (this.t * 20) % 30, 18, '#6f7fd6', 0.6); g.globalAlpha = 1; }
     }
     _ripples() {
@@ -400,7 +412,7 @@
       for (const P of w.plats) { const d = PRS.PLATS[P.kind]; if (d && Math.abs(P.x - x) < d.halfW + 6 && P.top >= y - 2 && P.top < floor) floor = P.top; }
       const hgt = Math.max(0, floor - y), k = Math.max(0.25, 1 - hgt / 360);
       g.fillStyle = 'rgba(30,50,40,' + (0.25 * k).toFixed(3) + ')'; g.beginPath(); g.ellipse(x, floor + 2, 30 * k + 6, 5 * k + 1, 0, 0, TAU); g.fill();
-      if (p.hurtT > 0 && p.state !== 'sleep' && Math.floor(p.hurtT * 10) % 2 === 1) g.globalAlpha = 0.6;
+      if (p.hurtT > 0 && p.state !== 'sleep' && Math.floor(p.hurtT * 10) % 2 === 1) g.globalAlpha = 0.78;
       const sq = p.squash || 1, sxk = 1 + (1 - sq) * 0.8;
       g.save(); g.translate(x, y); g.scale(sxk, sq); g.translate(0, -40); g.rotate(rot);
       if (A.custom.frog) {
@@ -503,7 +515,7 @@
       const fx = lerp(w.frog.prevX != null ? w.frog.prevX : w.frog.x, w.frog.x, a), fy = lerp(w.frog.prevY, w.frog.y, a);
       const off = { up: [0, -150], down: [0, 40], back: [-92, -90], fwd: [100, -90] }[dir] || [0, -78];
       const x = fx + off[0] + (dir === 'up' || dir === 'down' ? 96 : 0), y = Math.max(180, Math.min(430, fy + off[1]));   // stay below the HUD wind sign
-      const al = wd.phase === 'warn' ? 0.65 + 0.35 * Math.sin(this.t * 14) : 0.55 + 0.4 * (wd.k || 0);
+      const al = wd.phase === 'warn' ? 0.8 + 0.2 * Math.sin(this.t * 14) : 0.65 + 0.35 * (wd.k || 0);
       g.save(); g.translate(x, y); g.rotate(ang); g.scale(1.6, 1.6);
       g.globalAlpha = Math.max(0, al);
       g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 6 * this.px;
@@ -551,17 +563,17 @@
         g.restore();
         this._text({ up: 'Floaty!', down: 'Heavy!', back: 'Slow!', fwd: 'Whoosh!' }[wd.dir], sx2 + 18, sy2 + 1, 20, '#1a605b', 1, '#fffaf6');
       }
-      if (w.hearts < mh && w.cfg && w.cfg.notesPerHeart) {
+      if (w.phase === 'playing' && w.hearts < mh && w.cfg && w.cfg.notesPerHeart) {
         const per = w.cfg.notesPerHeart, left2 = per - (w.noteCount % per);
-        this._text('♥ in ' + left2 + ' notes', left + mh * 23 - 4, top + 54, 15, '#2f6e3a', 0.9, '#fffaf6');
+        this._text('♥ in ' + left2 + ' notes', left + mh * 23 - 4, top + 56, 17, '#2f6e3a', 0.9, '#fffaf6');
       }
     }
     _banner() {
       const b = this.banner, k = b.t, al = k < 0.25 ? k / 0.25 : k > 1.8 ? Math.max(0, 1 - (k - 1.8) / 0.6) : 1;
-      const col = ZONE_INFO[b.zone].banner, y = 190;
+      const col = ZONE_INFO[b.zone].banner, y = 190, turning = this.vis.prev >= 0 && this.vis.k < 1;
       const sz = Math.round(44 * (0.85 + 0.15 * Math.min(1, k / 0.25)));
-      this._text(b.text, 620, y, sz, col, al, '#fffaf0');
-      if (b.sub) this._text(b.sub, 620, y - 40, 24, '#3f5a52', al, '#fffaf0');
+      this._text(b.text, 600, y, sz, col, al, '#fffaf0');
+      if (b.sub && !turning) this._text(b.sub, 600, y - 40, 24, '#3f5a52', al, '#fffaf0');
     }
     _readyPrompt(w) {
       const g = this.g, p = w.frog, bob = Math.sin(this.t * 4) * 6;
@@ -573,12 +585,26 @@
       g.strokeStyle = 'rgba(29,103,99,' + (1 - k).toFixed(3) + ')'; g.lineWidth = 4;
       g.beginPath(); g.arc(p.x, p.y - 150, 12 + k * 18, 0, TAU); g.stroke();
     }
+    _skyTop(key) {
+      this._skyTopC = this._skyTopC || {};
+      if (this._skyTopC[key]) return this._skyTopC[key];
+      const im = PRS.Assets.img['sky_' + key]; if (!im) return null;
+      try {
+        const c = document.createElement('canvas'); c.width = 96; c.height = 54;
+        const q = c.getContext('2d'); q.drawImage(im, 0, 0, 96, 54);
+        const d = q.getImageData(0, 0, 96, 1).data; let r = 0, gg = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+        const n = d.length / 4, hx = v => Math.round(v / n).toString(16).padStart(2, '0');
+        return (this._skyTopC[key] = '#' + hx(r) + hx(gg) + hx(b));
+      } catch (e) { return null; }
+    }
     _bandTop() {
       const g = this.g, zi = ZONE_INFO[this.vis.cur];
       g.setTransform(1, 0, 0, 1, 0, 0);
       const h = Math.round((this.oy + 2) * this.px);
+      const top = this._skyTop(zi.key) || zi.sky;   // the sky tile's own top colour: no seam
       const gr = g.createLinearGradient(0, 0, 0, h);
-      gr.addColorStop(0, mix(zi.sky, '#000000', 0.12)); gr.addColorStop(1, zi.sky);
+      gr.addColorStop(0, mix(top, '#000000', 0.15)); gr.addColorStop(1, top);
       g.fillStyle = gr; g.fillRect(0, 0, this.c.width, h);
     }
     _bandBottom(zi) {

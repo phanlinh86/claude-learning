@@ -1,24 +1,42 @@
-# Rusty's Acorn Works (daily game, 2026-11-28)
+# Plink's Rain Song (daily game, 2026-12-08)
 
 ## Goal
-A family-friendly one-button flyer (no pipes) in a friendly robot factory. Rusty the little fox (propeller backpack) catches the forest's acorns past swinging claws, magnets, acorn buckets, crate stacks and air vents. The twist: wall fans make wind gusts that change direction (up, down, headwind, tailwind) in every chapter, announced by blinking lamps and a HUD sign. Four storybook chapters with a page turn: The Sorting Hall, The Paint Shop, The Gear Garden, The Moonlit Dock (dark, headlamp). Requirement: `REQUIREMENT.md`. Made with `/build-game random`, forked from `../pup-kitchen-flight`.
+A family-friendly sideways auto-run **tiny platform hopper** in a rainy cottage garden. Plink the frog (yellow raincoat, red boots)
+hops (tap) and double-hops (tap in the air) across lily pads, stepping stones, garden beds, buckets, flowerpots and bouncy mushrooms
+over puddles, catching musical notes: each note plays the next step of the chapter's tune (the "rain song"). Twist: **wind gusts that
+change direction** (tailwind, headwind, updraft, downdraft), announced 1.5 s ahead by the HUD sign, windsocks and an arrow. Four
+storybook chapters with a page turn: The Garden Gate, The Lily Pond, The Pumpkin Patch, The Firefly Night. Requirement:
+`REQUIREMENT.md`. Made with `/build-game random`, forked from `../fox-factory-flight` (shell, wind state machine, page turn, mobile layer).
 
 ## Status
-v1.0, built and tested on 2026-11-28.
-- **QA:** unit tests, smoke test, functional suite (`docs/reports/functional.md`), visual review (`docs/reports/visual.md`), playtest (`docs/reports/playtest.md`), `test_extras.js`.
-- **Applied after QA:** game-over title "Nap time, Rusty!"; Bonk/Boing/Zzz follow Rusty and never cover her; "+N" above her in score orange; fan lamps amber (warn) / cyan with an arrow (gust) and shine through the night; wider HUD wind sign and a yellow arrow near Rusty; visible vent lift column; calm riveted band above and a machine base below the stage on tall screens; page turn wider with "Chapter N" on the page back; Change Pictures wall preview shows the window view; phone Settings fits; teal DOM overlays instead of the kitchen green. Playtest: Easy conveyor bounce −520 → −600 (4-year-old clears chapter 1 70 % → 78 %), Normal battery every 35 acorns (casual adult reaches chapter 3 64 % → 50 %).
-- **Open:** visual P3s (custom wall loses the fan lamps — the HUD sign stays; garden gear trees near Rusty's orange; How-to fox icon size); Easy obstacle-ignoring play still survives (needs a rule change, e.g. no refill credit while blinking); the skill-1 bot bumps a little in up gusts.
-- **Not yet verified:** a real iPhone or iPad, the music by ear, and the exe on Windows.
+v1.0 on 2026-12-08.
+- QA round (`docs/reports/`): unit 28/28; functional 114/115 (one debug-hook edge case, fixed); visual 1 P1 / 6 P2 / 11 P3; playtest
+  (1,500+ rounds per pass): Normal hearts came back too fast and chapters barely got harder.
+- Fixes applied: playtest CONFIG (Normal `notesPerHeart` 25 → 60, Hard 40 → 80, scroll 220 → 235, +5 %/chapter (Easy +3 %),
+  `gustLift` 0.2 → 0.15 (Hard keeps 0.2)); lily pads and Plink-on-a-pad drawn in front of the water with a light rim; a wet blue edge
+  over the bank so puddles read as water; nap pad never spawns inside a bed (else he naps on the nearest platform ahead); tall-screen
+  band uses the sky tile's own top colour; shorter windsock poles that fade near Plink; no double "Chapter N" during the page turn;
+  HUD hidden on game over; heart hint only while playing; softer hurt blink; extras `data-prefix="prs:"`; a debug speed change taints
+  the next run; small-button min height on short desktop windows.
+- Open: tailwind splash rate stays 2–3× calm even for wind readers (try `gustScroll` 0.1 → 0.07 with a generator re-check); idling
+  loses in 7–22 s; Easy spam-tapping survives long (acceptable for little kids); custom garden photo looks foggy at night; no special
+  double-hop pose; duckling decor close to the play band; real iOS safe areas.
+- Not yet verified: a real iPhone/iPad, the music by ear, the exe on Windows.
 
 ## Stack
-- HTML5 canvas and plain JavaScript on `window.RAW` in `game/`.
-- `world.js` is headless and deterministic: stage 960×540 px, y down, fixed 1/120 s steps, Rusty's home x 260 (drifts ±40 px in side winds), obstacles spawn at x 1240. Wind: `w.wind` (phase calm/warn/gust, dir, k, gx, gy, fan, fanPh), per-chapter table `CONFIG.gustZone`.
-- `render.js` fits the stage (contain) and fills the letterbox with the tileable layers (outside 0.08, wall 0.35, robots 0.55, conveyor 1.0). Wall tile 1200 px: windows x 300–600 and 900–1200, fans at x 150/750 y 300, lamps y 228.
-- The Go + WebView2 wrapper in `app/` builds `dist/RustysAcornWorks.exe` on ports 48913/48923/48933/48943. JS bridge: `rawStoreAll/rawStoreSet/rawStoreDel/rawFullscreen/rawQuit`.
-- Original SVG art from `tools/art-*/gen.py`; sound synthesized with WebAudio.
+- HTML5 canvas + plain JS on `window.PRS` in `game/`. Stage 960×540, y down, `WATER_Y` 488, Plink's home x 280, frog.y = FEET.
+- `world.js` headless and deterministic (fixed 1/120 s steps, `alpha` interpolation). Platform table `PRS.PLATS` (topY/halfW/top per
+  kind) is shared with the renderer. Generator solves every gap analytically for each wind that can blow (single-hop reachable with a
+  minimum tap window). Extra helpers: `windAt`, `simulate` (bot/tests), `platById`, `spawn`, `addNote`.
+- `render.js`: sky 0.05, far 0.3, mid 0.6, water 1.0 (water drawn in front of platforms except lily pads); windsock posts every 1500 px.
+- Go + WebView2 wrapper → `dist/PlinksRainSong.exe`, ports 49213/49223/49233/49243, bindings `prsStoreAll/prsStoreSet/prsStoreDel/prsFullscreen/prsQuit`.
+- Original SVG art from `tools/art-characters/gen.py` and `tools/art-environment/gen.py`; WebAudio sound (`MELODY` in `audio.js`).
 
 ## Rules
-- Keep all code inside this folder. `docs/DESIGN.md` is the contract between modules.
-- Kid-friendly: the robots are friendly, bumps are boings and giggles, the night is cozy; original art and sound only. Rusty is "she".
-- Storage keys use the `raw:` prefix, because all the games share one GitHub Pages origin.
+- Keep all code inside this folder. `docs/DESIGN.md` is the contract; `docs/MECHANICS.md` documents the numbers.
+- Kid-friendly: splashes are giggly boings, the night is cosy; original art and sound only. Plink is "he".
+- Keep red-orange and big yellow shapes out of the backgrounds near the play band (that is Plink's colour).
+- Storage keys use the `prs:` prefix (all games share one GitHub Pages origin).
+- After changing `audio.js` / `index.html`, re-run `python3 shared/daily-mobile/apply.py frog-rain-song` and
+  `node shared/daily-mobile/test_extras.js projects/daily-game/frog-rain-song` (from the repo root).
 - `app/web/`, `build/`, `dist/`, `tests/out/`, `tests/sim/out/` and the art `out/` folders are build outputs and are gitignored.

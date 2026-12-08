@@ -408,3 +408,5 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 }
 .sc{align-items:center}
 .how-ico img.arrow{width:calc(var(--u)*5)}
+/* short desktop windows: keep small buttons clickable */
+@media (max-height:640px) and (pointer:fine){.seg button,.slot .btn,.slot .shape button{min-height:30px}}

@@ -24,7 +24,7 @@ Tests: `node tests/unit/run.js` (28 tests, about 12 s; `--stats` adds a bot swee
 | maxFall px/s | 900 | 1100 | 1200 | |
 | coyote / buffer s | 0.15 / 0.18 | 0.10 / 0.12 | 0.08 / 0.10 | kids tap late (coyote) and early (buffer) |
 | footSlack px | 14 | 8 | 8 | |
-| scroll px/s (gate) | 150 | 220 | 260 | +3 % per chapter, +8 % per round (cap 4 rounds) |
+| scroll px/s (gate) | 150 | 235 | 260 | +5 % per chapter (Easy +3 %), +8 % per round (cap 4 rounds) |
 
 - vy is **set** on a hop, so every tap feels identical.
 - **Coyote:** within `coyote` s after walking off an edge, a tap is a full ground hop. Later, a tap is the double hop.
@@ -136,7 +136,7 @@ chapters; smallest window 0.137 s), the mushroom-aim test, and the notes test.
 | night | 7.5–10.5 | 3.0 | 1.05 | all four |
 
 - At strength s and eased k: **fwd** scroll × (1 + 0.10·s·k) and +70·s·k px/s² sideways while airborne; **back** the
-  mirror; **up** gravity × (1 − 0.20·s·k) (25 % higher, 12 % longer hops); **down** gravity × (1 + 0.22·s·k).
+  mirror; **up** gravity × (1 − 0.15·s·k) (18 % higher, 9 % longer; Hard 0.20); **down** gravity × (1 + 0.22·s·k).
   `gy` = the gravity change in px/s² (negative = lift). Easy: strength × 0.6, side push 35, gusts 30 % rarer;
   Hard: strength × 1.15, 15 % more often.
 - `gustWarn` exactly 1.5 s before the push, `gust` at the start, `gustEnd` after; k eases in/out over 0.5 s (smoothstep).

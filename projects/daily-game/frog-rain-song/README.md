@@ -1,26 +1,27 @@
-# Rusty's Acorn Works
+# Plink's Rain Song
 
-Game of the day for 2026-11-28, made with `/build-game random`. Rusty is a little fox with a propeller backpack. The friendly robots of the Acorn Works were sorting the forest's winter acorns when a big fan sneezed and blew them all over the factory! Tap to puff Rusty up, glide past swinging robot claws, magnets, acorn buckets and crate stacks, and catch every acorn. Watch the fans: when their lamps blink, the wind is about to change.
+Game of the day for 2026-12-08, made with `/build-game random`. Plink the little frog loves the rain, because every raindrop plays a note! Hop from lily pads to stepping stones, flowerpots and bouncy mushrooms across the puddles of a rainy garden, and catch the musical notes: each one plays the next note of the chapter's tune. Watch the windsock: the wind keeps changing its mind.
 
-**Play:** https://phanlinh86.github.io/claude-learning/projects/daily-game/fox-factory-flight/game/ (iPhone, iPad, desktop browser). On iPhone or iPad, choose "Add to Home Screen" to play full screen.
+**Play:** https://phanlinh86.github.io/claude-learning/projects/daily-game/frog-rain-song/game/ (iPhone, iPad, desktop browser). On iPhone or iPad, choose "Add to Home Screen" to play full screen.
 
 ## How to play
-- **Fly:** tap or click anywhere (or `Space`, `↑`, `W`) to puff up; let go and Rusty glides down. The first tap starts the flight.
-- **Points:** each acorn +1, each obstacle passed +1, a chapter with no bumps +5.
-- **Batteries:** a bump (claw, magnet, bucket, crate stack, air vent or the conveyor floor) costs a battery and Rusty blinks safely for a moment. Acorns charge batteries back. Easy: 4 batteries, one back every 6 acorns; Normal: 3 / every 35; Hard: 3 / every 30. No batteries left: Rusty takes a nap (game over).
-- **Wind (the twist):** the big wall fans change direction. Their lamps blink amber and a sign under the score shows the arrow 1.5 s before the push: **Lift!** (up), **Push!** (down), **Slow!** (headwind: the factory slows and Rusty drifts back) or **Whoosh!** (tailwind: everything speeds up). Each gust blows a new way. Air **vents** lift Rusty gently.
-- **Four storybook chapters** (about 60 s each, with a page turn between them): The Sorting Hall (morning, gentle up/down gusts) → The Paint Shop (noon drizzle, side winds join) → The Gear Garden (sunset, stronger gusts) → The Moonlit Dock (night, Rusty's headlamp lights the way). Then round 2, a little faster.
+- **Hop:** tap or click anywhere (or `Space`, `↑`, `W`). Tap again in the air for a smaller **double hop**. The first tap starts the run; the garden then scrolls by itself.
+- **Points:** each note +1 (and it plays the next note of the rain song), each new platform landed on +1, a chapter with no splashes +5.
+- **Hearts:** falling in a puddle costs a heart; Plink boings back out and blinks safely for a moment. Notes bring hearts back. Easy: 5 hearts, one back every 12 notes; Normal: 3 / every 60; Hard: 3 / every 80. No hearts left: Plink naps on a lily pad (game over).
+- **Platforms:** lily pads (dip and bob), stepping stones, garden beds, buckets, flowerpots, tall pots, and **mushrooms** that bounce you high.
+- **Wind (the twist):** the HUD sign, the windsock and a yellow arrow announce a gust 1.5 s ahead: **Whoosh!** (tailwind: longer hops), **Slow!** (headwind: shorter hops), **Floaty!** (updraft: higher hops) or **Heavy!** (downdraft: lower hops). Each gust blows a new way.
+- **Four storybook chapters** (60 s each, page turn between them): The Garden Gate (drizzle, side winds only) → The Lily Pond (rain, lily pads, updrafts join) → The Pumpkin Patch (sunset, taller pots and mushrooms, all winds) → The Firefly Night (dark, fireflies and Plink's firefly lantern). Then round 2, a little faster.
 - **Keyboard:** `Esc`/`P` pause, `M` sound, `F11` full screen.
-- **Change Pictures:** use your own picture for Rusty, the acorns or the factory wall. Pictures are saved on this device only.
+- **Change Pictures:** use your own picture for Plink, the notes or the garden. Pictures are saved on this device only.
 
 ## Build and test
-- Windows exe: `bash tools/build.sh` → `dist/RustysAcornWorks.exe`. Needs Go, Node with Playwright, and Python with Pillow. If the Go proxy is blocked, run it with `GOPROXY=direct GOSUMDB=off`. Player data is saved in `%APPDATA%\RustysAcornWorks\data`.
+- Windows exe: `bash tools/build.sh` → `dist/PlinksRainSong.exe`. Needs Go, Node with Playwright, and Python with Pillow. If the Go proxy is blocked, run it with `GOPROXY=direct GOSUMDB=off`. Player data is saved in `%APPDATA%\PlinksRainSong\data`.
 - Unit tests: `node tests/unit/run.js`
 - Smoke test: `node tests/e2e/smoke.js`
-- Functional tests: `node tests/e2e/functional.js` (`--only=menus,wind,layout,…`)
-- Mobile layer: `node shared/daily-mobile/test_extras.js projects/daily-game/fox-factory-flight` (from the repo root)
-- Visual capture: `node tests/visual/capture.js`
-- Playtest simulations: `node tests/sim/run.js --quick`, `node tests/sim/sweep.js`, `node tests/sim/dirstats.js`
+- Functional tests: `node tests/e2e/functional.js`
+- Mobile layer: `node shared/daily-mobile/test_extras.js projects/daily-game/frog-rain-song` (from the repo root)
+- Visual capture: `node tests/visual/capture.js [screens|extras|bursts|debug|custom]`
+- Playtest simulations: `node tests/sim/playtest.js` (see `docs/reports/playtest.md`)
 - Art generators: `python3 tools/art-characters/gen.py` and `python3 tools/art-environment/gen.py`
 
 ## URL switches (for testing)
@@ -28,10 +29,10 @@ Game of the day for 2026-11-28, made with `/build-game random`. Rusty is a littl
 These flags are never saved into the settings, and runs that use them never save a best score.
 
 ## Layout
-- `game/` — the web game: plain JavaScript on `window.RAW`, no build step.
-  - `world.js` — the rules, motion and wind (no drawing); `bot.js` — the autopilot; `weather.js` — particles.
-  - `render.js` — drawing (parallax factory, fans and lamps, page turn, night headlamp); `main.js` — input and modes; `ui.js` — menus; `audio.js` — WebAudio sounds and music; `extras.js` — volume slider and Score Card (shared mobile layer).
+- `game/` — the web game: plain JavaScript on `window.PRS`, no build step.
+  - `world.js` — hop physics, platform generator (every gap single-hop fair in the worst wind), wind and scoring (no drawing); `bot.js` — the autopilot; `weather.js` — rain, leaves, fireflies, splashes.
+  - `render.js` — drawing (parallax garden, windsocks, page turn, night lantern); `main.js` — input and modes; `ui.js` — menus; `audio.js` — WebAudio sounds, the rain songs and music; `extras.js` — volume slider and Score Card (shared mobile layer).
 - `app/` — the Go + WebView2 Windows wrapper.
 - `tools/` — the build script, the icon tools and the art generators.
-- `docs/` — `DESIGN.md` (the contract between modules), `MECHANICS.md`, and the QA reports in `reports/`.
+- `docs/` — `DESIGN.md` (the contract between modules), `MECHANICS.md`, the art sheets in `art/` and the QA reports in `reports/`.
 - `tests/` — unit, end-to-end, visual and simulation tests.

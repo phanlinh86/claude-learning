@@ -1,4 +1,4 @@
-/* Rusty's Acorn Works — PRS.RNG
+/* Plink's Rain Song — PRS.RNG
  * Small, fast, seeded PRNG (mulberry32). Same seed => same sequence on every
  * platform, which is what makes PRS.World / PRS.Weather / PRS.Bot deterministic.
  *

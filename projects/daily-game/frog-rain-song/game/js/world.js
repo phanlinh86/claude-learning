@@ -88,7 +88,7 @@
 
     // --- hearts / hurt
     hearts: 3, maxHearts: 3,
-    notesPerHeart: 25,              // one heart back every N notes (if not full)
+    notesPerHeart: 60,              // one heart back every N notes (if not full)
     hurtTime: 2.0,                  // s, safe blink after a splash (covers the rescue boing + landing)
 
     // --- down / over
@@ -97,8 +97,8 @@
     downScrollDecel: 3,             // 1/s, the garden slows to a stop
 
     // --- scroll and chapters
-    scrollSpeed: 220,               // px/s, base garden speed
-    zoneSpeedStep: 0.03,            // +3 % per chapter
+    scrollSpeed: 235,               // px/s, base garden speed
+    zoneSpeedStep: 0.05,            // +5 % per chapter
     loopSpeedStep: 0.08,            // +8 % per round of the book
     loopSpeedMaxLoops: 4,           // cap the round bonus (+32 %)
     scrollEase: 1.2,                // 1/s, speed changes between chapters ease in
@@ -147,7 +147,7 @@
     gustEase: 0.5,                  // s, smoothstep ease in / out of k
     gustAccel: 70,                  // px/s², fwd/back sideways push on Plink in the air (drift ≈ 22 px per hop)
     gustScroll: 0.1,                // fraction: tailwind scroll ×(1+0.1k), headwind ×(1−0.1k) (stronger = mostly beds, see MECHANICS §5)
-    gustLift: 0.2,                  // fraction: up gust gravity ×(1−0.2k)  (floaty: hops ≈ 12 % longer, 25 % higher)
+    gustLift: 0.15,                 // fraction: up gust gravity ×(1−0.15k) (floaty: hops ≈ 9 % longer, 18 % higher)
     gustPush: 0.22,                 // fraction: down gust gravity ×(1+0.22k) (hops ≈ 10 % shorter and lower)
     gustStrength: 1,                // × every strength (Easy gentler)
     gustRate: 1,                    // × gustZone.every (Easy rarer)
@@ -165,14 +165,14 @@
   var DIFFICULTY = {
     easy: {   // floaty and slow: a 4–6-year-old who taps late/early (rise 175 px, airtime 1.0 s)
       scrollSpeed: 150, gravity: 1400, hopV: 700, hopV2: 540, maxFall: 900, mushV: 860, rescueV: 900,
-      coyote: 0.15, buffer: 0.18, footSlack: 14, hearts: 5, maxHearts: 5, notesPerHeart: 12, hurtTime: 2.6,
+      zoneSpeedStep: 0.03, coyote: 0.15, buffer: 0.18, footSlack: 14, hearts: 5, maxHearts: 5, notesPerHeart: 12, hurtTime: 2.6,
       gustStrength: 0.6, gustRate: 1.3, gustAccel: 35, edgeSafe: 0.05, winCalm: 0.36, winGust: 0.2, winEasy: 0.6, gapMin: 34, gapMax: 130,
       lampRadius: 220, tiltVyFull: 700, noteForgive: 10
     },
     normal: {},
     hard: {   // rise 168 px, airtime 0.78 s
       scrollSpeed: 260, gravity: 2200, hopV: 860, hopV2: 660, maxFall: 1200, mushV: 1080, rescueV: 1120,
-      coyote: 0.08, buffer: 0.1, notesPerHeart: 40, hurtTime: 1.6, gustStrength: 1.15, gustRate: 0.85,
+      coyote: 0.08, buffer: 0.1, notesPerHeart: 80, hurtTime: 1.6, gustLift: 0.2, gustStrength: 1.15, gustRate: 0.85,
       winCalm: 0.2, winGust: 0.1, winEasy: 0.35, gapMin: 46, gapMax: 200, lampRadius: 165, noteForgive: 3
     }
   };
@@ -497,6 +497,7 @@
     if (p.vy >= 0) {
       for (var i = 0; i < this.plats.length; i++) {
         var P = this.plats[i];
+        if (this.phase === 'down' && P.id !== this.napId) continue;   // the nap flight only ends on the nap pad
         if (p.prevY <= P.prevTop + 0.5 && p.y >= P.top &&
             (Math.abs(p.x - P.x) <= P.halfW + c.footSlack || Math.abs(p.prevX - P.prevX) <= P.halfW + c.footSlack)) {
           this._land(P);
@@ -564,9 +565,23 @@
     this.downT = 0; this.restT = 0;
     this._clearWind();
     p.vy = -c.rescueV * 0.75; p.vx = 0; p.rescue = true; p.aimed = true; p.airHops = 2;
-    // a lily pad drifts in right under him: he paddles onto it and naps
-    var nap = this._addPlat('pad', p.x);
-    nap.nap = true; nap.visited = true;
+    // a lily pad drifts in on free water next to him (never inside a bed or a pot): he boings onto it and naps
+    var nx = p.x, bestCost = 1e9;
+    for (var dx = 0; dx <= 160; dx += 10) {
+      for (var sg = 1; sg >= -1; sg -= 2) {
+        var x = p.x + dx * sg, cost = dx * 0.01 + (sg < 0 ? dx * 0.2 : 0);   // prefer near and ahead (the garden still drifts left), strongly prefer free water
+        for (var i = 0; i < this.plats.length; i++) { var o = this.plats[i].halfW + 72 - Math.abs(this.plats[i].x - x); if (o > 0) cost += o; }
+        if (cost < bestCost) { bestCost = cost; nx = x; }
+      }
+    }
+    var nap;
+    if (bestCost < 20) { nap = this._addPlat('pad', nx); nap.nap = true; }
+    else {   // no free water nearby: he naps on the nearest platform instead (never a pad inside a bed)
+      nap = null;
+      var dist = function (q) { var d = q.x - p.x; return d < 0 ? -3 * d : d; };   // behind him counts triple: it drifts away
+      for (var k = 0; k < this.plats.length; k++) { var q = this.plats[k]; if (!nap || dist(q) < dist(nap)) nap = q; }
+    }
+    nap.visited = true;
     this.napId = nap.id;
     this._emit('down', {});
   };
