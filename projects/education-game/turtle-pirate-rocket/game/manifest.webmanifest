@@ -1,0 +1,29 @@
+{
+  "name": "Coco’s Coconut Rocket · Tên Lửa Dừa Của Rùa Coco",
+  "short_name": "Coconut Rocket",
+  "description": "Learning game with Coco the baby sea turtle: pull the slingshot back and let go (or tap the island) to fly her coconut rocket to the island she asks for in a pirate lagoon. Colours, shapes, counting, animal homes, letters, numbers. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#A9D8F2",
+  "theme_color": "#A9D8F2",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
