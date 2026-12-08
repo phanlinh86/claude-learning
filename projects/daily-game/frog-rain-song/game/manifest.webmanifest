@@ -1,0 +1,16 @@
+{
+  "name": "Plink's Rain Song",
+  "short_name": "Rain Song",
+  "description": "Hop Plink the frog across a rainy garden and play the rain's song!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3f9fc4",
+  "theme_color": "#3f9fc4",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
