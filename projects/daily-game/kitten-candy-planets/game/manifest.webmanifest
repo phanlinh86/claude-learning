@@ -1,0 +1,16 @@
+{
+  "name": "Fizz's Candy Planets",
+  "short_name": "Candy Planets",
+  "description": "Fling Fizz the rocket kitten across the candy planets!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#363b7c",
+  "theme_color": "#363b7c",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
