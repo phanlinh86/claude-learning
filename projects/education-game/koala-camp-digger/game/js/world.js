@@ -99,14 +99,14 @@
     boomK: 0.62, stickK: 0.55, bucketK: 0.26, phi0: 1.45, phi1: -0.5, boomMin: -2.75, boomMax: 0.55, cupX: 0.08, cupY: 0.12,
     pivotX: 0.12, pivotY: 0.80, seatX: -0.2, seatY: 1.0, bucketR: 0.1, wheelieMax: 0.35,
     restX: 0.6, restY: 0.5, restCurl: 0.9, neutralX: 0.6, neutralY: 1.0, dumpX: 0.5, dumpY: 1.45, dumpBackX: 0.55, dumpBackY: 1.2,
-    parkDX: 0.9, parkDY: 2, parkEps: 4, digInX: 0.15, reachK: 0.97, restRowPen: 0.1, restShelfPad: 24, digAbove: 0.3, digBite: 0.1, digDrag: 0.05, coverMax: 0.12,
+    parkDX: 1.05, parkDY: 2, crossPen: 1.5, clueW: 12, partyHopPen: 0.5, partyCoverMax: 0.08, partyTopPad: 10, diggerMinBun: 0.62, parkEps: 4, digInX: 0.15, reachK: 0.97, restRowPen: 0.1, restShelfPad: 24, digAbove: 0.3, digBite: 0.1, digDrag: 0.05, coverMax: 0.12,
     //  drive: quintic profile (zero accel at both ends, keeps the start velocity), T = clamp(driveT0 + dist / driveSpeed, driveMin, driveMax)
     driveT0: 0.18, driveSpeed: 1600, driveMin: 0.22, driveMax: 0.7, armFold: 0.25, armPose: 0.3,
     //  body springs: tilt target = clamp(tiltK · forward accel / size, ±tiltMax) (nose up when accelerating, dips braking)
     tiltK: 0.0012, tiltMax: 0.14, tiltOmega: 16, tiltZeta: 0.35, bounceOmega: 18, bounceZeta: 0.3, bounceKick: 0.025, biteTilt: 0.04,
     //  scoops: first one firstScoop (the arm unfolds), then autoScoop each by itself; queued taps → scoopFast. Key times of one
     //  scoop (fractions): start → above the mound → BITE (biteAt) → curl + drag → DUMP (dumpAt, high and back) → settle
-    firstScoop: 0.55, autoScoop: 0.42, scoopFast: 0.26, maxQueued: 2, biteAt: 0.45, dumpAt: 0.85, scoopKeys: [0, 0.3, 0.45, 0.58, 0.85, 1],
+    firstScoop: 0.45, autoScoop: 0.42, scoopFast: 0.26, maxQueued: 2, biteAt: 0.45, dumpAt: 0.85, scoopKeys: [0, 0.3, 0.45, 0.58, 0.85, 1],
     digRate: 13,                 // mound.dig eases to its target (1/s)
     moundOmega: 26, moundZeta: 0.2, scoopWob: 4,
     //  sand: biteBits small bits per bite; per dump ONE big clod (r = clodBigR·size) + dumpBits small ones thrown with clodVK ×
@@ -119,7 +119,7 @@
     wrongWob: 8, wrongOmega: 18, wrongZeta: 0.12, dimAfter: 1.0, dimTo: 1.0, dimRate: 3, wrongRise: 0.55, wrongSinkAfter: 0.9,
     // the LIFT of every right find (DESIGN §5.2): the bucket slides under it, lifts it liftH px (clamped under the bunting), it
     // bobs, then floats off; the arm lowers; the sapling grows
-    liftUnder: 0.25, liftUp: 0.35, liftHold: 0.35, liftDown: 0.4, liftH: 130, liftBob: 6, liftPad: 10, liftStretch: 0.06, liftBack: 0.15, liftCurl: 0.8,
+    liftUnder: 0.25, liftUp: 0.35, liftHold: 0.35, liftDown: 0.4, liftH: 130, liftBob: 6, liftPad: 10, liftStretch: 0.06, liftBack: 0.15, liftCurl: 0.8, liftSink: 0.12, liftScale: 0.8,
     liftMinH: 0,   // > 0: the lift is at least this high even if the riding find then overlaps the bunting's bottom edge
     oasisTime: 1.2,
     hopTopPad: 10, itemOmega: 22, itemZeta: 0.35, slideRate: 10,
@@ -129,10 +129,10 @@
 
     // ---- round phases
     popTime: 0.35, popStagger: 0.12, popDelay: 0.1, enterMin: 1.0, enterTail: 0.2,
-    cheerTime: 2.6, bounceStagger: 0.07, bounceTime: 0.42, bounceH: 22, cheerMax: 6,
+    cheerTime: 2.3, bounceStagger: 0.07, bounceTime: 0.42, bounceH: 22, cheerMax: 6,
     // the round-end party (s): the digger drives home (layout.digHome), Lala hops onto its roof seat, rides a wheelie + 2 honks,
     // hops back home
-    partyDelay: 0.2, hopOn: 0.45, rideTime: 1.0, hopOff: 0.45, hopApex: 0.3, partyTail: 0.25,
+    partyDelay: 0.2, hopOn: 0.4, rideTime: 0.85, hopOff: 0.4, hopApex: 0.3, partyTail: 0.25,
     wheelieUp: 0.3, wheelieDown: 0.25, honkAt: [0.2, 0.55], honkTime: 0.25, pounceHalfW: 0.4, pounceTopPad: 10,
     clearTime: 0.7, sinkTime: 0.4, leaveTime: 0.8, leaveStagger: 0.06, leaveRise: 120,
     wiggleEvery: [2.2, 4.5], wiggleKick: 0.1, wiggleOmega: 20, wiggleZeta: 0.15,
@@ -344,7 +344,7 @@
     var y0 = rows[rows.length - 1].y, fieldTop = y0 - hitUp, sb = shelf.y + shelf.h;
     var field = { x0: Math.min.apply(null, rows.map(function (r) { return r.x0; })), x1: xR, y0: Math.min(y0, limit), y1: rows[0].y };   // y0: spread rows may use up to the limit
     // the digger's home (DESIGN §2): just right of Lala on her ground line, clear of her tap box, inside the safe screen
-    var dS = cfg.diggerK * item, dH = cfg.diggerHalfL * dS;
+    var dS = Math.max(cfg.diggerK * item, cfg.diggerMinBun * bh), dH = cfg.diggerHalfL * dS;   // QA visual P2: never tiny next to Lala
     var hx = Math.max(bun.x + 0.95 * bh, bb.x + bb.w + dH + 4);
     hx = clamp(hx, ins.left + dH + 4, W - ins.right - dH - 4);
     return {
@@ -620,7 +620,7 @@
         tsx: 1, tsy: 1, _ptsx: 1, _ptsy: 1, twob: 0, _ptwob: 0, twv: 0, trot: 0, _ptrot: 0, trv: 0,
         glow: 0, _glowT: 0, wob: 0, _pwob: 0, wv: 0, pop: 0, _ppop: 0, dim: 0, sparkle: 0, jumpY: 0, hasThing: true,
         jet: 0, _pjet: 0, jetY: 0, _pjetY: 0, oasis: 0, _poasis: 0, _aT: 0,
-        q: 0, qv: 0, _sqd: false, after: null, foundT: 0, openT: 0, _popAt: cfg.popDelay + i * cfg.popStagger, _popped: false, sink: 0 };
+        q: 0, qv: 0, _sqd: false, _esT: -1, after: null, foundT: 0, openT: 0, _popAt: cfg.popDelay + i * cfg.popStagger, _popped: false, sink: 0 };
       self._placeMound(m, pos[i]);
       return m;
     });
@@ -889,8 +889,8 @@
     return top;
   };
   /** The body box (logical px, no arm) of the digger now. */
-  P._diggerBodyBox = function () {
-    var d = this.digger, cfg = this.cfg, s = d.size, hl = cfg.diggerHalfL * s, wr = cfg.wheelR * s, ax = cfg.axleX * s;   // body ±0.64 (rear counterweight −0.64)
+  P._diggerBodyBox = function (dd) {
+    var d = dd || this.digger, cfg = this.cfg, s = d.size, hl = cfg.diggerHalfL * s, wr = cfg.wheelR * s, ax = cfg.axleX * s;   // body ±0.64 (rear counterweight −0.64)
     var x0 = -ax - wr, x1 = ax + wr, y0 = -2 * wr, y1 = 0;   // the wheels stay on the ground (the front pair lifts in a wheelie)
     if (d.wheelie > 0) { var fw = diggerBody(d, cfg, ax, -wr); y0 = Math.min(y0, fw.y - wr); }
     [[-hl, -1.25 * wr], [hl, -1.25 * wr], [-hl, -cfg.diggerTop * s], [hl, -cfg.diggerTop * s]].forEach(function (c) {   // the pitched body above the axles
@@ -899,8 +899,8 @@
     return { x: d.x + x0, y: d.y + y0, w: x1 - x0, h: y1 - y0 };
   };
   /** The digger's whole box now (body + arm + bucket), logical px — tests: inside the safe screen, clear of the bubble. */
-  P.diggerBox = function () {
-    var d = this.digger, b = this._diggerBodyBox(), A = diggerArm(d, this.cfg), r = this.cfg.bucketR * d.size;
+  P.diggerBox = function (dd) {
+    var d = dd || this.digger, b = this._diggerBodyBox(d), A = diggerArm(d, this.cfg), r = this.cfg.bucketR * d.size;
     var x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
     [A.elbow, A.wrist, A.tip].forEach(function (p) { x0 = Math.min(x0, d.x + p.x - r); x1 = Math.max(x1, d.x + p.x + r); y0 = Math.min(y0, d.y + p.y - r); y1 = Math.max(y1, d.y + p.y + r); });
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
@@ -926,10 +926,9 @@
     var sc = 0, i;
     for (i = 0; i < this.mounds.length; i++) {
       var m = this.mounds[i];
-      if (m.id === skipId) continue;
       var mb = this._moundBox(m), o = boxOverlap(b, mb), cb = this._clueBox(m), oc = boxOverlap(b, cb);
-      if (o > 0) sc += 0.3 * o / (mb.w * mb.h);
-      if (oc > 0) sc += oc / (cb.w * cb.h) * (m.state === 'buried' ? 3 : 1);
+      if (o > 0 && m.id !== skipId) sc += o / (mb.w * mb.h);
+      if (oc > 0) sc += oc / (cb.w * cb.h) * (m.state === 'buried' || m.state === 'digging' ? this.cfg.clueW : 1);   // a clue the child must see
     }
     var bb = this._bunBox(), ob = boxOverlap(b, bb);
     if (ob > 0) sc += 20 * ob / (bb.w * bb.h);
@@ -943,7 +942,7 @@
       hl = Math.max(hl, Math.max(A.elbow.x, A.wrist.x, A.tip.x) / 100 + cfg.bucketR + 0.04);
     });
     hl *= S;
-    return [L.ins.left + hl + 4, L.W - L.ins.right - hl - 4];
+    return [L.ins.left + hl + 8, L.W - L.ins.right - hl - 8];
   };
   /** Where the digger rests between digs this round: on Lala's ground line, the spot that covers the fewest mounds (ties →
    *  nearest layout.digHome). No mounds → digHome. */
@@ -968,6 +967,49 @@
     }
     return best;
   };
+  /** Where the round-end party happens: a spot on Lala's ground line or a mound row line where the digger covers no mound
+   *  (QA P2: not on the first front-row mound), its ride pose (Lala on the roof at the full wheelie) under the bubble / HUD;
+   *  the nearer to Lala the better. No mounds → layout.digHome. */
+  P._partySpot = function () {
+    var L = this.layout, cfg = this.cfg, H0 = L.digHome, B = L.bun, xr = this._xRange(), best = { x: H0.x, y: H0.y, face: 1 }, bs = 1e9, i, k;
+    if (!this.mounds.length) return best;
+    var bb = this._bunBox(), lp = 0.2 * L.diggerSize, lala = { x: bb.x - lp, y: bb.y, w: bb.w + 2 * lp, h: bb.h };
+    var lines = [{ y: H0.y, pen: 0 }];
+    for (k = 1; k < L.rows.length; k++) lines.push({ y: L.rows[k].y, pen: cfg.restRowPen * k });
+    var ys = {}; for (i = 0; i < this.mounds.length; i++) ys[this.mounds[i].row] = Math.max(ys[this.mounds[i].row] || -1e9, this.mounds[i].y);
+    for (k in ys) if (+k > 0) lines.push({ y: ys[k] + cfg.parkDY, pen: cfg.restRowPen * +k });
+    for (var j = 0; j < lines.length; j++) {
+      var y = Math.min(L.groundY, lines[j].y);
+      for (var x = xr[0]; x <= xr[1] + 0.5; x += 4) {
+        var b = this._bodyAt(x, y);
+        if (boxOverlap(b, lala) > 0) continue;
+        var rp = this._poseRel(cfgRest(cfg)), Dw = { x: x, y: y, size: L.diggerSize, face: 1, tilt: 0, bounce: 0, wheelie: 1, reachX: rp.x * L.diggerSize / this.digger.size, reachY: rp.y * L.diggerSize / this.digger.size, curl: cfg.restCurl };
+        var db = this.diggerBox(Dw), pd = 6;   // the digger doing its wheelie stays on screen, clear of the bubble / HUD
+        if (db.x < L.ins.left + pd || db.x + db.w > L.W - L.ins.right - pd || db.y < L.ins.top + pd || db.y + db.h > L.H - L.ins.bottom) continue;
+        if (boxOverlap(db, L.bubble) > 0 || boxOverlap(db, L.hud) > 0) continue;
+        var S0 = this._seatAt({ x: x, y: y }, 0), S1 = this._seatAt({ x: x, y: y }, 1), hw = cfg.pounceHalfW * B.h;   // the ride pose (the hop apex is lowered on its own)
+        if (Math.min(S0.y, S1.y) - B.h - 4 < this._lalaTop(Math.min(S0.x, S1.x) - hw, Math.max(S0.x, S1.x) + hw)) continue;
+        var hopOk = true;   // the hop on / off (a straight line at worst: the apex only lifts it where there is room) clears the bubble / HUD
+        for (var q = 1; q < 40 && hopOk; q++) {
+          var uq = q / 40, hx = B.x + (S0.x - B.x) * uq, ht = B.y - B.h + (S0.y - B.y) * uq - 4;
+          if (ht < this._lalaTop(hx - hw, hx + hw)) hopOk = false;
+        }
+        if (!hopOk) continue;
+        var sc = 0;
+        for (i = 0; i < this.mounds.length; i++) { var mb = this._moundBox(this.mounds[i]), o = boxOverlap(b, mb); if (o > 0) sc += 10 * o / (mb.w * mb.h); }
+        sc += lines[j].pen + cfg.partyHopPen * Math.abs(x - H0.x) / L.W;
+        if (sc < bs - 1e-9) { bs = sc; best = { x: x, y: y, face: 1 }; }
+      }
+    }
+    return best;
+  };
+  /** The highest Lala's head may go over [x0, x1] while she rides: below the safe top, the bubble and the HUD (she may pass
+   *  in front of the bunting for a moment). */
+  P._lalaTop = function (x0, x1) {
+    var L = this.layout, cfg = this.cfg, top = L.ins.top + cfg.pounceTopPad;
+    for (var i = 0; i < L.keep.length; i++) { var K = L.keep[i]; if (K.kind !== 'shelf' && K.y + K.h < L.H / 2 && K.x < x1 && K.x + K.w > x0) top = Math.max(top, K.y + K.h + cfg.partyTopPad); }
+    return top;
+  };
   /** The park spot for digging mound m: beside it (parkDX·size from its centre) on its ground line, on the side that fits the
    *  safe screen and covers the fewest other mounds / Lala (DESIGN: face = +1 when it fits; here the freer side wins). */
   P._parkFor = function (m) {
@@ -976,7 +1018,8 @@
       var f = k === 0 ? 1 : -1, x = m.x - f * cfg.parkDX * s, out = x < xr[0] ? xr[0] - x : x > xr[1] ? x - xr[1] : 0;
       x = clamp(x, xr[0], xr[1]);
       var bb = this._bodyAt(x, y), lala = this._bunBox();
-      var sc = this._coverScore(bb, m.id) + out / s * 4 + (f < 0 ? 0.02 : 0) + (boxOverlap(bb, { x: lala.x - 0.2 * s, y: lala.y, w: lala.w + 0.4 * s, h: lala.h }) > 0 ? 100 : 0);
+      var dg = this.digger, cross = (dg.x - m.x) * (x - m.x) < 0 && Math.abs(dg.y - m.y) < 0.6 * this.layout.item && Math.abs(dg.x - m.x) > 0.3 * m.w;   // it would drive through the mound
+      var sc = this._coverScore(bb, m.id) + out / s * 4 + (f < 0 ? 0.02 : 0) + (cross ? cfg.crossPen : 0) + (boxOverlap(bb, { x: lala.x - 0.2 * s, y: lala.y, w: lala.w + 0.4 * s, h: lala.h }) > 0 ? 100 : 0);
       if (sc < bs) { bs = sc; best = { x: x, y: y, face: f }; }
     }
     return best;
@@ -1021,8 +1064,9 @@
   /** Rotation / resize: the digger snaps to where it should be in the new layout. */
   P._diggerSnap = function () {
     var d = this.digger, L = this.layout, D = this.dig, m = D && this.moundById(D.id), tgt;
+    if (D && D.phase === 'waitLift') { this._releaseLift(); D.phase = 'drive'; }
     d.size = L.diggerSize; d._drive = null; d.vx = d.vy = 0;
-    if (this._party) tgt = L.digHome;
+    if (this._party) { tgt = this._partyAt = this._partySpot(); }
     else if (m) { tgt = this._parkFor(m); D.park = tgt; }
     else if (d._liftId && this.moundById(d._liftId)) tgt = this._parkFor(this.moundById(d._liftId));
     else if (d.state === 'wait') tgt = { x: clamp(d.x, this._xRange()[0], this._xRange()[1]), y: Math.min(d.y, L.groundY), face: d.face };
@@ -1031,6 +1075,7 @@
     d.x = d._px = tgt.x; d.y = d._py = tgt.y; d.face = tgt.face || 1;
     var r = this._poseRel(d.state === 'home' ? cfgRest(this.cfg) : cfgNeutral(this.cfg));
     d.reachX = d._preachX = r.x; d.reachY = d._preachY = r.y; d._arm = null;
+    if (D && D.S) D.S = { x: d.x + d.reachX, y: d.y + d.reachY };   // a scoop in progress restarts its path from the snapped bucket
   };
   /** A new dig while the bucket still lifts a find: the find floats off from where it is now. */
   P._releaseLift = function () {
@@ -1042,23 +1087,25 @@
 
   /** dir (±1, a rub stroke's direction; 0 = a tap). */
   P._startDig = function (m, assisted, dir) {
-    var cfg = this.cfg;
-    this._releaseLift();
+    var cfg = this.cfg, d = this.digger, lm = d._liftId && this.moundById(d._liftId);
+    // QA P3 (counting): a find the bucket is lifting finishes its lift (up), then floats off and the digger drives on
+    var wait = !!(lm && lm.after === 'lift' && lm.foundT < cfg.liftUnder + cfg.liftUp);
+    if (!wait) this._releaseLift();
     m.state = 'digging';
     this._touch();
     var pk = this._parkFor(m);
-    this.dig = { id: m.id, scoops: 0, need: this.cur.scoops, queued: 0, t: 0, tt: 0, phase: 'drive', len: cfg.autoScoop, bit: false, dumped: false,
+    this.dig = { id: m.id, scoops: 0, need: this.cur.scoops, queued: 0, t: 0, tt: 0, phase: wait ? 'waitLift' : 'drive', len: cfg.autoScoop, bit: false, dumped: false,
       assisted: !!assisted, rub: !!dir, park: pk, first: true, S: null };
     if (this.hintHand) this.hintHand = null;
     this._mood('dig');
     this._emit({ type: 'dig', id: m.id, again: false, assist: !!assisted, rub: !!dir, x: m.x, y: m.y - m.h0, queued: 0, park: { x: pk.x, y: pk.y, face: pk.face } });
-    this._driveTo(pk.x, pk.y, pk.face, 'dig');
+    if (!wait) this._driveTo(pk.x, pk.y, pk.face, 'dig');
   };
   /** Another tap / rub stroke on the digging mound: one more fast scoop queued (taps ≤ maxQueued, rubbing ≤ rubMaxQueued). */
   P._digMore = function (m, o) {
     var D = this.dig, cfg = this.cfg, rub = !!(o && o.rub);
     this._touch();
-    var pending = D.scoops + D.queued + (D.phase === 'drive' || (D.phase === 'scoop' && !D.bit) ? 1 : 0);
+    var pending = D.scoops + D.queued + (D.phase === 'drive' || D.phase === 'waitLift' || (D.phase === 'scoop' && !D.bit) ? 1 : 0);
     var q = D.phase !== 'rise' && pending < D.need && D.queued < (rub ? cfg.rubMaxQueued : cfg.maxQueued);
     if (q) D.queued++;
     if (rub) D.rub = true;
@@ -1095,6 +1142,14 @@
     if (!D) return;
     var m = this.moundById(D.id), u;
     D.t += h; D.tt += h;
+    if (D.phase === 'waitLift') {   // the previous find is still going up in the bucket
+      var lm = d._liftId && this.moundById(d._liftId);
+      if (!lm || lm.after !== 'lift' || lm.foundT >= cfg.liftUnder + cfg.liftUp) {
+        this._releaseLift(); D.phase = 'drive'; D.park = this._parkFor(m);
+        this._driveTo(D.park.x, D.park.y, D.park.face, 'dig');
+      }
+      return;
+    }
     if (D.phase === 'drive') {   // the digger drives over; the scoops start when it is parked
       if (!d._drive) { this._beginScoop(false, d._carry || 0); d._carry = 0; }
       return;
@@ -1157,7 +1212,7 @@
     // the arm: a pose move (eased), or the lift following the riding find; the dig job sets the reach itself
     var lm = d._liftId && this.moundById(d._liftId);
     if (lm && lm.after === 'lift') {
-      var t = lm.foundT, tp = tipForCup(d, cfg, lm.thingX - d.x, lm.thingY - d.y, cfg.liftCurl);   // the find sits in the bucket's cup
+      var t = lm.foundT, tp = tipForCup(d, cfg, lm.thingX - d.x, lm.thingY - cfg.liftSink * s - d.y, cfg.liftCurl);   // the find sits IN the bucket (sunk liftSink below the cup)
       if (t < cfg.liftUnder) { var w = smooth(t / cfg.liftUnder); d.reachX = lerp(d._lf.x, tp.x, w); d.reachY = lerp(d._lf.y, tp.y, w); d.curl = lerp(d._lf.c, cfg.liftCurl, w); }
       else { d.reachX = tp.x; d.reachY = tp.y; d.curl = cfg.liftCurl; }
       d.load = 0;
@@ -1269,15 +1324,15 @@
     var t1 = cfg.liftUnder, t2 = t1 + cfg.liftUp, t3 = t2 + cfg.liftHold;
     if (m.after === 'lift') {   // the bucket slides under the find, lifts it (it rides along), it bobs, then floats off
       if (d._liftId !== m.id) { this._launch(m); m.after = 'down'; m._aT = 0; m.jumpY = 0; m._jet0 = m.jet; return; }
-      var bob = 0;
-      if (t < t1) { m.jet = 0; m.liftDX = 0; }
+      var bob = 0, sk = 1 - (1 - cfg.liftScale) * smooth(t / t1);   // it shrinks a little into the bucket
+      if (t < t1) { m.jet = 0; m.liftDX = 0; m.tsx = m.tsy = sk; }
       else {
         if (!m._fountained) { m._fountained = true; m.sparkle = 1; this._emit({ type: 'fountain', id: m.id, x: m.x, y: base, h: H }); }
         if (t < t2) {
           u = (t - t1) / cfg.liftUp; m.jet = easeOut2(u);
-          m.tsy = 1 + cfg.liftStretch * Math.sin(Math.PI * u); m.tsx = 1 / Math.sqrt(m.tsy);
+          m.tsy = sk * (1 + cfg.liftStretch * Math.sin(Math.PI * u)); m.tsx = sk / Math.sqrt(m.tsy / sk);
         } else {
-          m.jet = 1; m.tsx = m.tsy = 1;
+          m.jet = 1; m.tsx = m.tsy = sk;
           bob = cfg.liftBob * Math.sin(TAU * clamp((t - t2) / cfg.liftHold, 0, 1));
         }
         m.liftDX = -f * cfg.liftBack * d.size * m.jet;   // the bucket arcs back towards the cab a little as it lifts
@@ -1288,7 +1343,7 @@
       if (t >= t3) {
         this._launch(m); m.after = 'down'; m._aT = 0; m.jumpY = 0; m._jet0 = 1; d._liftId = null;
         this._armToRel(cfgNeutral(cfg), 0.3, cfg.liftDown);
-        if (this.state === 'round' && !this.dig) this._diggerAfterDig();
+        if (d.state === 'lift') d.state = 'wait';   // QA P3: it stays until the find has floated off (backs off at the sapling)
       }
     } else if (m.after === 'down') {   // the arm lowers (the lift progress falls back)
       m._aT += h;
@@ -1297,6 +1352,7 @@
       if (m._aT >= cfg.liftDown) {
         m.jet = 0; m.jetY = base; m.after = 'oasis'; m._aT = 0;
         this._emit({ type: 'oasis', id: m.id, x: m.x, y: base });
+        if (this.state === 'round' && !this.dig && d.state === 'wait' && !d._drive) this._diggerAfterDig();
       }
     } else if (m.after === 'oasis') {   // moss → a pine sapling → two mushrooms + grass
       m._aT += h;
@@ -1324,15 +1380,17 @@
     var L = this.layout, slot = this._reserveSlot(), sl = L.shelf.slots[slot];
     var X = m.thingX;
     var f = { id: m.id, thing: m.thing, slot: slot, x0: X, y0: m.thingY, x1: sl.x, y1: sl.y, t: 0, T: this.cfg.floatTime, x: X, y: m.thingY, _px: X, _py: m.thingY,
-      rot: 0, _prot: 0, s: m.size, _ps: m.size, s0: m.size, sx: 1, sy: 1, dir: sl.x >= X ? 1 : -1, trail: [], _trT: 0 };
+      rot: 0, _prot: 0, s: m.size * m.tsy, _ps: m.size * m.tsy, s0: m.size * m.tsy, sx: 1, sy: 1, dir: sl.x >= X ? 1 : -1, trail: [], _trT: 0 };
     this.flying.push(f);
+    m.tsx = m.tsy = 1;
     m.hasThing = false; m.glow = 0; m._glowT = 0;
     this._emit({ type: 'hop', id: m.id, float: true, slot: slot, x: X, y: m.thingY, toX: sl.x, toY: sl.y, T: f.T });
   };
   P._stepFlying = function (h) {
     var L = this.layout, cfg = this.cfg;
     for (var i = this.flying.length - 1; i >= 0; i--) {
-      var f = this.flying[i], sl = L.shelf.slots[f.slot];
+      var f = this.flying[i]; f.slot = clamp(f.slot, 0, L.shelf.slots.length - 1);
+      var sl = L.shelf.slots[f.slot];
       f.x1 += (sl.x - f.x1) * Math.min(1, h * cfg.slideRate); f.y1 = sl.y;   // a slot shift while in the air: ease the end point
       f.t += h;
       var u = clamp(f.t / f.T, 0, 1), e = easeInOut3(u);
@@ -1347,7 +1405,9 @@
     }
   };
   P._land = function (f) {
-    var L = this.layout, cfg = this.cfg, sl = L.shelf.slots[f.slot], i = this.flying.indexOf(f);
+    var L = this.layout, cfg = this.cfg, i = this.flying.indexOf(f);
+    f.slot = clamp(f.slot, 0, L.shelf.slots.length - 1);   // a rotation to fewer slots while it floats (QA P1): the last slot
+    var sl = L.shelf.slots[f.slot];
     if (i >= 0) this.flying.splice(i, 1);
     var it = { id: f.id, thing: f.thing, slot: f.slot, x: sl.x, y: sl.y, _px: sl.x, _py: sl.y, s: L.shelf.size, sx: 1, sy: 1, q: 0, qv: 0,
       dy: 0, dyv: -kickFor(cfg.settleKick, cfg.settleOmega, cfg.settleZeta), bounce: 0, leave: 0, leaving: false, alpha: 1, _bT: -1 };
@@ -1374,6 +1434,7 @@
         continue;
       }
       var sl = L.shelf.slots[it.slot];
+      if (!sl) { this._leave(it, 0); continue; }   // safety: a slot that no longer exists → it rises off and fades
       it.x += (sl.x - it.x) * Math.min(1, h * cfg.slideRate);
       spring(it, 'q', 'qv', 0, cfg.itemOmega, cfg.itemZeta, h);
       spring(it, 'dy', 'dyv', 0, cfg.settleOmega, cfg.settleZeta, h);
@@ -1574,12 +1635,18 @@
     var B = this.layout.bun;
     this._emit({ type: 'roundDone', round: this.round, stars: st, misses: this.misses, x: B.x, y: B.y - B.h });
     // the party (DESIGN §5.2): the digger drives home beside Lala, she hops onto its roof, a wheelie + 2 honks, she hops back
-    var cfg = this.cfg, HM = this.layout.digHome, dT = this._driveTo(HM.x, HM.y, 1, 'home');
+    var cfg = this.cfg, HM = this._partyAt = this._partySpot(), dT = this._driveTo(HM.x, HM.y, 1, 'home');
     this._party = { t: 0, ph: 'wait', t0: 0, ev: 0, honks: 0 };
     this._cheerLen = Math.max(cfg.cheerTime, Math.max(dT, cfg.partyDelay) + cfg.hopOn + cfg.rideTime + cfg.hopOff + cfg.partyTail);
     this._mood('cheer', this._cheerLen);
     var b = this.bun; b.slideX = b._pslideX = 0; b.jumpY = b._pjumpY = 0; b.slide = 0; b.pounce = 0; b.slideDir = 1;
     b._apex = this._pounceApex();
+    // no free spot for the party (a full front row): the mounds it would cover sink now, with a puff (QA P2: never on a mound)
+    var pb = this._bodyAt(HM.x, HM.y);
+    for (var i = 0; i < this.mounds.length; i++) {
+      var m = this.mounds[i], mb = this._moundBox(m);
+      if (boxOverlap(pb, mb) > cfg.partyCoverMax * mb.w * mb.h) { m._esT = 0; this._emit({ type: 'puff', id: m.id, sink: true, x: m.x, y: m.y }); }
+    }
   };
   /** Will the chapter end after this round (Talk time next)? */
   P._chapterEnds = function () {
@@ -1624,6 +1691,7 @@
     var buriedY = top + m.size * (1 - pk), standY = m.y - this.cfg.standY * m.h0, r = m.rise;
     m.thingY = buriedY + (standY - buriedY) * r - m.jumpY;
     m.thingX = m.x + (m.liftDX || 0);
+    if (this.layout) m.thingY = Math.min(m.thingY, this.layout.H - this.layout.ins.bottom);   // QA P3: never below the screen (rotation)
     m.clipY = lerp(top + 4, m.y + 2, clamp(r, 0, 1));
   };
   P._stepMounds = function (h) {
@@ -1643,7 +1711,12 @@
         m.pop = tt <= 0 ? 0 : tt >= cfg.popTime ? 1 : easeOutBack(tt / cfg.popTime);
         m.peekIn = smooth((tt - 0.12) / 0.35);
       }
-      if (clear) {
+      if (m._esT >= 0 && !clear) {   // the party spot had no room: this mound sinks early (the round is over anyway)
+        m._esT += h; var ue = clamp(m._esT / cfg.sinkTime, 0, 1);
+        if (m.sink === 0) { m._sinkPop = m.pop; m._sinkRise = m.rise; }
+        m.sink = Math.max(1e-6, ue); m.pop = m._sinkPop * (1 - smooth(ue)); m.rise = m._sinkRise * (1 - smooth(ue)); m.peekIn = 1 - smooth(ue); m.rv = 0;
+      } else if (clear && m._esT >= 0) { m.pop = 0; m.rise = 0; m.peekIn = 0; }
+      else if (clear) {
         var u = clamp(this.phaseTime / cfg.sinkTime, 0, 1);
         if (m.sink === 0) { m._sinkPop = m.pop; m._sinkRise = m.rise; }
         m.sink = u; m.pop = m._sinkPop * (1 - smooth(u)); m.rise = m._sinkRise * (1 - smooth(u)); m.peekIn = 1 - smooth(u); m.rv = 0;
@@ -1782,7 +1855,7 @@
   /** The hop's apex (px above the higher end): hopApex·h, lowered so her head stays below the top inset and every top keep-out
    *  box (bubble, HUD, bunting) over the move. */
   P._pounceApex = function () {
-    var L = this.layout, cfg = this.cfg, B = L.bun, half = cfg.pounceHalfW * B.h, S = this._seatAt(L.digHome, 1), x0 = Math.min(B.x, S.x) - half, x1 = Math.max(B.x, S.x) + half;
+    var L = this.layout, cfg = this.cfg, B = L.bun, half = cfg.pounceHalfW * B.h, S = this._seatAt(this._partyAt || this._partySpot(), 1), x0 = Math.min(B.x, S.x) - half, x1 = Math.max(B.x, S.x) + half;
     var top = L.ins.top + cfg.pounceTopPad, hi = Math.min(B.y, S.y);
     for (var i = 0; i < L.keep.length; i++) {
       var K = L.keep[i];
@@ -1795,7 +1868,7 @@
   /** The box of the WHOLE party move (logical px): Lala from home to the seat (at the full wheelie too), up to the apex (tests:
    *  inside the screen, clear of the bubble). */
   P.slideBox = function () {
-    var L = this.layout, B = L.bun, half = this.cfg.pounceHalfW * B.h, S0 = this._seatAt(L.digHome, 0), S1 = this._seatAt(L.digHome, 1), A = this._pounceApex();
+    var L = this.layout, B = L.bun, half = this.cfg.pounceHalfW * B.h, PS = this._partyAt || this._partySpot(), S0 = this._seatAt(PS, 0), S1 = this._seatAt(PS, 1), A = this._pounceApex();
     var x0 = Math.min(B.x, S0.x, S1.x) - half, x1 = Math.max(B.x, S0.x, S1.x) + half, top = Math.min(Math.min(B.y, S0.y) - A, S1.y) - B.h;
     return { x: x0, y: top, w: x1 - x0, h: B.y - top };
   };

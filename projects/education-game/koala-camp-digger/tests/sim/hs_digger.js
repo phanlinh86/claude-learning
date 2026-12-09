@@ -62,7 +62,7 @@ function runOne(o) {
     if (overlap(db, Ly.bubble) || overlap(db, Ly.hud)) S.digBubble++;
     if (d.state === 'wait' || d.state === 'home' || d.state === 'dig' || d.state === 'lift') {
       if (!w._party && overlap(w._diggerBodyBox(), w._bunBox())) S.onLala++;
-      if ((d.state === 'wait' || d.state === 'home') && w.state === 'round' && w.phase === 'dig') {
+      if ((d.state === 'wait' || d.state === 'home') && w.state === 'round' && w.phase === 'dig' && !w.mounds.some(m => m.after === 'down')) {   // (it waits while a find floats off)
         S.parkedFrames++;
         let sc = 0;
         for (const m of w.mounds) if (m.state === 'buried') { const mb = w._clueBox(m), b = w._diggerBodyBox(); const ow = Math.min(b.x + b.w, mb.x + mb.w) - Math.max(b.x, mb.x), oh = Math.min(b.y + b.h, mb.y + mb.h) - Math.max(b.y, mb.y); if (ow > 0 && oh > 0) sc = Math.max(sc, ow * oh / (mb.w * mb.h)); }

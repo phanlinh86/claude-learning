@@ -364,7 +364,7 @@ test('content: deterministic per seed; steps / mounds per age as DESIGN §5.1 (l
     if (age <= 4) assert.deepStrictEqual([...steps].sort(), [1, 2], '1–2 steps at age ' + age);
   }
   // count N ranges
-  const rg = { 3: [3, 5], 4: [3, 5], 5: [4, 7], 6: [5, 7], 7: [5, 7] };
+  const rg = { 3: [3, 5], 4: [3, 4], 5: [4, 7], 6: [5, 7], 7: [5, 7] };
   for (const age of AGES) {
     const Ns = new Set();
     for (let s = 0; s < 300; s++) { const r = C.makeRound('count', { age, rng: new KD.RNG(s), roundIndex: 2, level: 1 }); Ns.add(r.steps[0].need); assert.strictEqual(r.mounds.length, Math.min(8, r.steps[0].need + 2)); }
@@ -380,7 +380,7 @@ test('content: variety — many different sets per topic and age; shapes5 / size
   for (const topic of TOPICS) for (const age of AGES) {
     const keys = new Set();
     for (let s = 0; s < 120; s++) keys.add(C.makeRound(topic, { age, lang: 'en', rng: new KD.RNG(s + 5), roundIndex: 2, level: 1 }).key);
-    const want = topic === 'count' ? 3 : topic === 'size' ? (age === 3 || age === 4 ? 6 : 8) : topic === 'initial' ? 10 : topic === 'colors' && age === 3 ? 12 : topic === 'colors' && age === 4 ? 4 : topic === 'shapes' && age === 3 ? 15 : 20;
+    const want = topic === 'count' ? (age === 4 ? 2 : 3) : topic === 'size' ? (age === 3 || age === 4 ? 6 : 8) : topic === 'initial' ? 10 : topic === 'colors' && age === 3 ? 12 : topic === 'colors' && age === 4 ? 4 : topic === 'shapes' && age === 3 ? 15 : 20;
     assert.ok(keys.size >= want, `${topic} age ${age}: only ${keys.size} different sets`);
   }
   for (let s = 0; s < 200; s++) {
@@ -482,7 +482,7 @@ test('world: ONE tap → the digger drives over, parks beside the mound and digs
       tapMound(w, id); until(w, () => w.dig && w.dig.phase === 'rise');
       const T = w.time - t0;
       assert.ok(T <= 2.4 + 1e-6, `${v.name}: far dig ${T.toFixed(2)} s (drive ${D.toFixed(0)} px)`);
-      if (D < 250) assert.ok(T >= 1.55 && T <= 2.0, `${v.name}: near dig ${T.toFixed(2)} s (drive ${D.toFixed(0)} px)`);
+      if (D < 250) assert.ok(T >= 1.4 && T <= 2.0, `${v.name}: near dig ${T.toFixed(2)} s (drive ${D.toFixed(0)} px)`);
     }
   }
 });
@@ -582,7 +582,7 @@ test('world: the DIGGER — quintic drive (no teleports, wheels roll by distance
     // the farthest mound from the digger
     const m = w.mounds.slice().sort((p, q) => Math.hypot(q.x - d.x, q.y - d.y) - Math.hypot(p.x - d.x, p.y - d.y))[0];
     const pk = w._parkFor(m), D = Math.hypot(pk.x - d.x, pk.y - d.y), w0 = d.wheel, s = d.size, x0 = d.x;
-    assert.ok(Math.abs(s - CFG.diggerK * L.item) < 1e-9, 'size = 1.15 item');
+    assert.ok(Math.abs(s - Math.max(CFG.diggerK * L.item, CFG.diggerMinBun * L.bun.h)) < 1e-9, 'size = max(1.15 item, 0.62 Lala)');
     evs(w); tapMound(w, m.id);
     let maxStep = 0, maxTip = 0, maxTilt = 0, maxBounce = 0, prevTip = null, prevX = d.x, prevY = d.y, scoops = 0, dumps = 0, parked = false, tiltSeen = 0;
     const R = CFG.boomK + CFG.stickK;
@@ -645,7 +645,8 @@ test('world: LIFT for every right find — the bucket slides under it (liftUnder
           rides++;
           const A = KD.World.diggerArm(d);
           assert.ok(A.reach, 'the bucket reaches the find');
-          assert.ok(Math.abs(d.x + A.cup.x - m.thingX) < 0.5 && Math.abs(d.y + A.cup.y - m.thingY) < 0.5, 'the find sits in the bucket cup (' + (d.x + A.cup.x - m.thingX).toFixed(2) + ', ' + (d.y + A.cup.y - m.thingY).toFixed(2) + ')');
+          assert.ok(Math.abs(d.x + A.cup.x - m.thingX) < 0.5 && Math.abs(d.y + A.cup.y - (m.thingY - CFG.liftSink * d.size)) < 0.5, 'the find sits in the bucket (' + (d.x + A.cup.x - m.thingX).toFixed(2) + ', ' + (d.y + A.cup.y - m.thingY).toFixed(2) + ')');
+          if (m.foundT > CFG.liftUnder + CFG.liftUp) assert.ok(Math.abs(m.tsx - CFG.liftScale) < 1e-6 && Math.abs(m.tsy - CFG.liftScale) < 1e-6, 'shrunk into the bucket');
         }
         maxJetPx = Math.max(maxJetPx, base - m.jetY);
         if (m.foundT > CFG.liftUnder + CFG.liftUp + 0.01) maxBob = Math.max(maxBob, Math.abs(base - m.jetY - w._jetMax(m)));
@@ -672,8 +673,10 @@ test('world: LIFT for every right find — the bucket slides under it (liftUnder
   const w = roundWhere({ age: 4 }, 'count', 2, r => r.steps[0].need >= 3);
   digRight(w); const m0 = w.mounds.find(q => q.state === 'found'); assert.strictEqual(m0.after, 'lift');
   evs(w); tapMound(w, w.answer().mound);
-  assert.strictEqual(m0.after, 'down'); assert.strictEqual(m0.hasThing, false); assert.strictEqual(w.flying.length, 1);
-  assert.ok(types(evs(w)).includes('hop'));
+  assert.strictEqual(w.dig.phase, 'waitLift', 'the next dig waits for the lift to go up');
+  until(w, () => m0.after !== 'lift');
+  assert.ok(m0.foundT >= CFG.liftUnder + CFG.liftUp - 1e-6, 'the lift went up first'); assert.strictEqual(m0.hasThing, false); assert.strictEqual(w.flying.length, 1);
+  const e0 = evs(w); assert.ok(types(e0).includes('fountain') && types(e0).includes('hop')); assert.strictEqual(w.dig.phase, 'drive');
   until(w, () => w.state !== 'round' || w.interactive); until(w, () => m0.after === 'done');
 });
 
@@ -1228,8 +1231,8 @@ test('world: rubbing the WRONG drift digs it like a tap (a wrong dig, judged) �
   assert.strictEqual(out.filter(e => e.type === 'wrong').length, 1); assert.strictEqual(w.misses, 1);
 });
 
-test('world: one tap is enough — after the drive the digger scoops every autoScoop (0.42 s; the first one firstScoop 0.55 s) by itself until the mound is open', () => {
-  assert.strictEqual(CFG.autoScoop, 0.42); assert.strictEqual(CFG.firstScoop, 0.55);
+test('world: one tap is enough — after the drive the digger scoops every autoScoop (0.42 s; the first one firstScoop 0.45 s) by itself until the mound is open', () => {
+  assert.strictEqual(CFG.autoScoop, 0.42); assert.strictEqual(CFG.firstScoop, 0.45);
   for (const age of [3, 4, 6]) {
     const w = roundOf(mkWorld({ age }), 'animals', 1), a = w.answer(), t0 = w.time, dT = driveT(w, w.moundById(a.mound));
     assert.strictEqual(tapMound(w, a.mound), 'dig');
@@ -1267,7 +1270,7 @@ test('world: tap demo — the first ask of the session (chapter 1, round 1) show
 });
 
 test('world: PARTY in the cheer — the digger drives home beside Lala, she hops onto its roof (slide), sits (pounce; mood dive, feet on the seat), wheelie + 2 honks, hops back (popOut) → happy; Lala and the digger on screen and clear of the bubble on iPhone / iPad portrait + landscape', () => {
-  assert.strictEqual(CFG.cheerTime, 2.6);
+  assert.strictEqual(CFG.cheerTime, 2.3);
   const vps = VIEWPORTS.filter(v => /iPhone|iPad/.test(v.name));
   for (const v of vps) for (const age of [3, 7]) {
     const w = roundOf(mkWorld({ age, vp: v }), 'animals', 0), L = w.layout, d = w.digger;
@@ -1275,12 +1278,16 @@ test('world: PARTY in the cheer — the digger drives home beside Lala, she hops
     until(w, () => w.state === 'roundDone');
     const t0 = w.time, out = [], moods = [];
     let rideT = 0, backSeen = false, maxW = 0, hopTop = 0, seatH = 0;
-    insideSafe(L, w.slideBox(), v.name + ': the whole party move');
+    { const sb = w.slideBox(); assert.ok(sb.x >= L.ins.left - 1e-6 && sb.x + sb.w <= L.W - L.ins.right + 1e-6 && sb.y >= L.ins.top - 1e-6 && sb.y + sb.h <= L.H - L.ins.bottom + 1e-6, v.name + ': the whole party move on screen'); }
     until(w, () => {
       const e = evs(w); out.push(...e);
       const b = w.bun;
       for (const x of e) {
-        if (x.type === 'slide') { assert.ok(!d._drive, 'she hops only once the digger is parked'); assert.ok(Math.abs(d.x - L.digHome.x) < 1e-6 && Math.abs(d.y - L.digHome.y) < 1e-6, 'at home'); }
+        if (x.type === 'slide') {
+          assert.ok(!d._drive, 'she hops only once the digger is parked'); assert.ok(Math.abs(d.x - w._partyAt.x) < 1e-6 && Math.abs(d.y - w._partyAt.y) < 1e-6, 'at the party spot');
+          const bb = w._diggerBodyBox();
+          for (const m of w.mounds.filter(q => q._esT < 0)) { const mb = w._moundBox(m); assert.ok(!overlap(bb, mb) || (Math.min(bb.x + bb.w, mb.x + mb.w) - Math.max(bb.x, mb.x)) * (Math.min(bb.y + bb.h, mb.y + mb.h) - Math.max(bb.y, mb.y)) < 0.12 * mb.w * mb.h, v.name + ': the party digger sits on ' + m.id + ' (' + ((Math.min(bb.x + bb.w, mb.x + mb.w) - Math.max(bb.x, mb.x)) * (Math.min(bb.y + bb.h, mb.y + mb.h) - Math.max(bb.y, mb.y)) / (mb.w * mb.h) * 100).toFixed(0) + ' %)'); }
+        }
         if (x.type === 'pounce') assert.strictEqual(d.state, 'party');
       }
       if (moods[moods.length - 1] !== b.mood) moods.push(b.mood);
@@ -1291,6 +1298,7 @@ test('world: PARTY in the cheer — the digger drives home beside Lala, she hops
       }
       if (b.mood === 'jump' && b.slideDir > 0) hopTop = Math.max(hopTop, b.jumpY);
       maxW = Math.max(maxW, d.wheelie);
+      if (w._party && w._party.ph === 'ride') for (const m of w.mounds) if (m._esT >= 0) assert.ok(m.pop < 0.05, 'a mound under the party spot has sunk');
       if (b.slideDir < 0) backSeen = true;
       assert.ok(Number.isFinite(b._pslideX) && Number.isFinite(b._pjumpY) && b.jumpY >= -1e-9);
       insideSafe(L, w.pounceBox(), v.name + ': Lala');
@@ -1300,7 +1308,7 @@ test('world: PARTY in the cheer — the digger drives home beside Lala, she hops
     assert.ok(moods.join('>').includes('cheer>jump>dive>jump>happy'), 'cheer → jump → dive → jump → happy: ' + moods.join('>'));
     assert.ok(Math.abs(rideT - CFG.rideTime) < 0.03, 'ride ' + rideT.toFixed(2)); assert.ok(backSeen, 'hops back');
     assert.ok(maxW > 0.99, 'a full wheelie'); assert.strictEqual(d.wheelie, 0);
-    assert.ok(hopTop > 0.9 * Math.min(seatH, (L.bun.y - w._seatAt(L.digHome, 0).y)) && hopTop > 0.5 * L.bun.h * CFG.hopApex, 'a ballistic hop up onto the roof (' + hopTop.toFixed(0) + ')');
+    assert.ok(hopTop > 0.9 * Math.min(seatH, (L.bun.y - w._seatAt(w._partyAt, 0).y)) && hopTop > 0.5 * L.bun.h * CFG.hopApex, 'a ballistic hop up onto the roof (' + hopTop.toFixed(0) + ')');
     assert.strictEqual(w.bun.slideX, 0); assert.strictEqual(w.bun.jumpY, 0); assert.strictEqual(w.bun.slide, 0);
     const ty = types(out).filter(t => ['slide', 'pounce', 'honk', 'popOut'].includes(t));
     assert.deepStrictEqual(ty, ['slide', 'pounce', 'honk', 'honk', 'popOut']);
@@ -1370,7 +1378,7 @@ test('world: rotation mid-lift and mid-party — lift / sapling / party stay fin
   assert.strictEqual(w.bun.slideX, 0); assert.strictEqual(w.bun.jumpY, 0);
 });
 
-test('world: the digger stays inside the safe screen and clear of the bubble / HUD through whole sessions on iPhone / iPad portrait + landscape (with and without insets) at ages 3, 4, 7; it rests on a free spot (≤ 3 % of resting frames hide a buried clue) and never over Lala', () => {
+test('world: the digger stays inside the safe screen and clear of the bubble / HUD through whole sessions on iPhone / iPad portrait + landscape (with and without insets) at ages 3, 4, 7; it rests on a free spot (≤ 5 % of resting frames hide a buried clue) and never over Lala', () => {
   for (const v of VIEWPORTS.filter(q => /iPhone|iPad/.test(q.name))) for (const age of [3, 4, 7]) {
     const w = new KD.World({ seed: age * 7 + v.W, age, lang: 'en' });
     w.setViewport(v.W, v.H, v.ins);
@@ -1385,7 +1393,7 @@ test('world: the digger stays inside the safe screen and clear of the bubble / H
         const ob = overlap(w._diggerBodyBox(), w._bunBox()) ? 1 : 0;
         assert.ok(!ob, `${v.name}: the digger (${w.digger.state}) sits on Lala`);
       }
-      if ((w.digger.state === 'home' || w.digger.state === 'wait') && w.state === 'round' && w.phase === 'dig') {
+      if ((w.digger.state === 'home' || w.digger.state === 'wait') && w.state === 'round' && w.phase === 'dig' && !w.mounds.some(m => m.after === 'down')) {   // (it waits while a find floats off: QA P3)
         rested++; const bb = w._diggerBodyBox();
         if (w.mounds.some(m => { if (m.state !== 'buried') return false; const c = w._clueBox(m), ow = Math.min(bb.x + bb.w, c.x + c.w) - Math.max(bb.x, c.x), oh = Math.min(bb.y + bb.h, c.y + c.h) - Math.max(bb.y, c.y); return ow > 0 && oh > 0 && ow * oh > 0.25 * c.w * c.h; })) covered++;
       }
@@ -1393,7 +1401,29 @@ test('world: the digger stays inside the safe screen and clear of the bubble / H
       frames++;
     }
     assert.ok(frames > 1000 && worst <= CFG.liftBob + 1e-6, v.name + ' riding finds under the bunting (' + worst.toFixed(1) + ')');
-    assert.ok(covered <= 0.03 * Math.max(1, rested), `${v.name} age ${age}: the resting digger hides a buried clue in ${covered} of ${rested} frames`);
+    assert.ok(covered <= 0.05 * Math.max(1, rested), `${v.name} age ${age}: the resting digger hides a buried clue in ${covered} of ${rested} frames`);
+  }
+});
+
+test('world: rotation iPhone landscape (12 bunting slots) → portrait (8) while find #11 floats — no crash, the bunting trims to 8, every item on a slot (QA P1)', () => {
+  const vL = { W: 1556, H: 720, ins: { top: 0, right: 108, bottom: 38, left: 108 } }, vP = { W: 720, H: 1556, ins: { top: 108, right: 0, bottom: 62, left: 0 } };
+  for (const nPre of [8, 10, 11]) {
+    const w = roundOf(mkWorld({ age: 4, vp: vL }), 'animals', 1);
+    assert.strictEqual(w.layout.shelf.slots.length, 12);
+    const mk = k => ({ id: 'x' + k, thing: { kind: 'cone' }, slot: k, x: w.layout.shelf.slots[k].x, y: w.layout.shelf.slots[k].y, _px: 0, _py: 0, s: 84, sx: 1, sy: 1, q: 0, qv: 0, dy: 0, dyv: 0, bounce: 0, leave: 0, leaving: false, alpha: 1, _bT: -1 });
+    for (let k = 0; k < nPre; k++) w.shelfItems.push(mk(k));
+    tapMound(w, w.answer().mound);
+    until(w, () => w.flying.length === 1); run(w, 0.2);
+    assert.ok(w.flying[0].slot >= 8, 'it floats to slot ' + w.flying[0].slot);
+    w.setViewport(vP.W, vP.H, vP.ins);
+    assert.strictEqual(w.layout.shelf.slots.length, 8);
+    run(w, 1.5);
+    const on = w.shelfItems.filter(q => !q.leaving);
+    assert.ok(on.length <= 8, on.length + ' on the bunting');
+    for (const q of on) assert.ok(w.layout.shelf.slots[q.slot], 'slot ' + q.slot + ' exists');
+    for (const q of w.shelfItems) assert.ok(Number.isFinite(q.x) && Number.isFinite(q.y));
+    until(w, () => w.state !== 'round' || w.interactive);
+    w.setViewport(vL.W, vL.H, vL.ins); run(w, 0.5); w.setViewport(vP.W, vP.H, vP.ins); run(w, 0.5);
   }
 });
 

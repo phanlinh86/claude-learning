@@ -10,10 +10,10 @@ digger**, "shelf" = the **camp bunting** (`w.aurora` keeps its name), `w.bun` = 
   **drives** to its park spot beside the mound (quintic motion profile, T = clamp(`driveT0` 0.18 + dist / `driveSpeed` 1600,
   `driveMin` 0.22, `driveMax` 0.7) s; wheels roll by distance / wheel radius; the body **tilts** with the forward acceleration
   on a damped spring and the suspension **bounces** on start / stop), then its arm **scoops by itself**: the first scoop
-  `firstScoop` **0.55 s** (the arm unfolds), then one every `autoScoop` **0.42 s** (3 at ages 4+, 2 at age 3 and in counting
+  `firstScoop` **0.45 s** (the arm unfolds; QA config A), then one every `autoScoop` **0.42 s** (3 at ages 4+, 2 at age 3 and in counting
   rounds); extra taps / rub strokes queue fast scoops (`scoopFast` 0.26 s, ≤ `maxQueued` 2 / `rubMaxQueued` 3).
-  **Tap → reveal = drive + 0.55 + (n − 1) × 0.42 s**: age 4 = 1.61–2.09 s (near mound 1.6–1.75 s, the farthest drive 2.09 s;
-  1.39 s when it is already parked there); age 3 = 1.19–1.67 s.
+  **Tap → reveal = drive + 0.45 + (n − 1) × 0.42 s**: age 4 = 1.51–1.99 s (near mound 1.5–1.65 s, the farthest drive 1.99 s;
+  1.29 s when it is already parked there); age 3 = 1.09–1.57 s.
 - **One scoop** = a smooth piecewise-Hermite bucket path through key points at `scoopKeys` [0, 0.3, 0.45, 0.58, 0.85, 1]:
   start (where the bucket is: no teleport) → above the mound top (`digAbove` 0.3 size up, `digInX` 0.15 mound width in from
   the near side) → **BITE** at `biteAt` 0.45 into the top (`digBite` 0.1 size deep; event `scoop`, the mound drops a step,
@@ -25,7 +25,7 @@ digger**, "shelf" = the **camp bunting** (`w.aurora` keeps its name), `w.bun` = 
   → settle (`dumpBack`), or for the last scoop the **neutral** raised pose. Curl: 0 at the bite, → 1 by the drag key, flick
   to 0 at the dump; load 1 between bite and dump. Every key's **wrist** stays within `reachK` 0.97 × the arm reach from the
   pivot (a deep hole is scooped as deep as the arm goes).
-- **Park spot** = beside the mound on its ground line (y = mound y + 2, ≤ groundY), `parkDX` **0.9 size** from its centre,
+- **Park spot** = beside the mound on its ground line (y = mound y + 2, ≤ groundY), `parkDX` **1.05 size** from its centre,
   on the side (face ±1) that keeps the digger inside the safe screen and covers the fewest other mounds' clues; never on
   Lala (+100 penalty). The parked body leaves the mound's middle (± 0.25 item) free (unit test).
 - **After a dig** the digger waits parked (`wait`) — unless it hides a still-buried clue (cover score > `coverMax` 0.12) and
@@ -60,7 +60,7 @@ digger**, "shelf" = the **camp bunting** (`w.aurora` keeps its name), `w.bun` = 
 - **Bot**: taps, `pRub` **0.1**.
 
 Owner: mechanics engineer. Code: `game/js/{rng,content,world,weather,bot}.js`. Contract: `docs/DESIGN.md` §1, §2, §5.1–5.5.
-Tests: `node tests/unit/run.js` (60 tests, ≈ 25 s: layouts on 15 named viewports + 400 fuzzed ones, ≈ 45 000 generated
+Tests: `node tests/unit/run.js` (61 tests, ≈ 25 s: layouts on 15 named viewports + 400 fuzzed ones, ≈ 45 000 generated
 rounds, digger drive / scoop / dump / lift / sapling / party timing and bounds on iPhone / iPad portrait + landscape with and
 without insets, whole bot sessions per age × viewport, rub rules, world flows, real sessions per age × language;
 `node tests/unit/run.js <name part>` runs a subset).
@@ -136,11 +136,11 @@ w.shovel   frozen stub {state: 'off'} — do not draw.
 | mounds appear / peek / idle wiggle / reveal / wrong / float / bunting / clear / chipmunk / robin | as the base | |
 | drive | quintic per axis from the current position + velocity to the target; wheel += signed path / (wheelR·size); tilt target = clamp(tiltK · forward accel / size, ±tiltMax) on a spring; bounce kick on start (up) and stop (down) | driveT0 0.18, driveSpeed 1600, driveMin 0.22, driveMax 0.7; tiltK 0.0012, tiltMax 0.14, ω 16 ζ 0.35; bounce ω 18 ζ 0.3, kick 0.025 size |
 | arm while driving | eases (smoothstep) to the rest pose (tip (0.6, −0.5) size, curl 0.9) | armFold 0.25 |
-| scoop | Hermite path start → above → bite → drag → dump → settle; curl / load by key times | firstScoop 0.55, autoScoop 0.42, scoopFast 0.26, biteAt 0.45, dumpAt 0.85 |
+| scoop | Hermite path start → above → bite → drag → dump → settle; curl / load by key times | firstScoop 0.45, autoScoop 0.42, scoopFast 0.26, biteAt 0.45, dumpAt 0.85 |
 | dig ease | `dig` follows its target exponentially | digRate 13 |
 | sand | 3 bits per bite (vx ±60–160, vy −150…−300); per dump 1 big clod + 4–6 bits (spread ±60 / −80…+40 px/s); gravity 1400; one bounce (0.25) above 260 px/s; fade 0.7 s (big 1.05 s) | ≤ 80 (playtest max 35) |
 | reveal | the arm lifts to the neutral pose (tip (0.6, −1.0) size, curl 0.3) while the thing rises | armPose 0.3 |
-| lift | under 0.25 → up 0.35 (easeOut², stretch 6 %, arc back 0.15 size) → hold 0.35 (bob ±6) → float; arm down 0.4 → sapling 1.2 | liftH 130 (clamped under the bunting: 5–14 % of lifts, min 15 px on iPhone landscape back rows), liftCurl 0.8 |
+| lift | under 0.25 → up 0.35 (easeOut², stretch 6 %, arc back 0.15 size) → hold 0.35 (bob ±6) → float; arm down 0.4 → sapling 1.2 | liftH 130 (clamped under the bunting: 5–14 % of lifts, min 15 px on iPhone landscape back rows), liftCurl 0.8, liftSink 0.12, liftScale 0.8 |
 | after a dig | waits parked, or drives to the rest spot if it hides a buried clue | coverMax 0.12 |
 | party | drive home → hop on 0.45 → ride 1.0 (wheelie 0.3 up / 0.25 down, honks at 0.2 / 0.55) → hop off 0.45 → happy | hopApex 0.3 h, wheelieMax 0.35 rad (drawDigger) |
 
@@ -232,3 +232,33 @@ pounce's slot (2.2 s), so a 4-year-old's chapter is ≈ 81 s (Sasa's 76 s) — i
   names with the new meanings (lift start, sapling, hop on, sit down, hop off, lift progress, riding find y, grow, party box,
   pose box, bunting).
 - The world does not load dig_art.js: hit boxes use `CONFIG.thingW` ≈ DigArt.thingBox; the arm maths are ported.
+
+## QA fixes (2026-12-09, after functional / visual / playtest reports)
+- **P1 rotation crash** (landscape 12 slots → portrait 8 while find #9+ floats): `_land` / `_stepFlying` clamp the slot to the
+  new slot count before reading it, `_stepShelf` sends an item whose slot no longer exists off the bunting instead of
+  throwing; a scoop in progress restarts its path from the snapped bucket (`dig.S`), a thing is never below the screen
+  bottom. Unit test "rotation iPhone landscape (12 bunting slots) → portrait (8) while find #11 floats" (fails on the old code);
+  `hs_extra.js` rotator: 3207 rotations, 0 crashes / freezes, 0 digger-off-screen frames; `hs_rotate_browser.js`: no errors.
+- **P1 bear + beaver** look alike when peeking: `ANIMAL_PAIRS` (like `SHAPE_PAIRS`) — never in one round, any age / topic
+  (incl. VI initial rounds); `validate` checks it.
+- **P2 parking**: `parkDX` 0.9 → **1.05**; `_coverScore` weights a buried (or the digging mound's) clue × `clueW` **12**,
+  mound bodies 0.3 → 1; a park side that makes the digger drive THROUGH the target mound costs `crossPen` 1.5.
+- **P2 party spot**: `_partySpot()` (stored in `w._partyAt`) replaces `layout.digHome` for the ride: a spot on Lala's ground
+  line or a row line (4 px steps) where the digger doing its wheelie stays on screen and off the bubble / HUD, Lala's ride
+  pose (wheelie 0 and 1) and her straight hop path stay under the bubble / HUD (`partyTopPad` 10; she may pass in front of
+  the bunting), covering the fewest mounds (× 10) and near Lala (`partyHopPen` 0.5). When even that spot covers a mound by
+  > `partyCoverMax` 8 % (a full front row, e.g. iPad landscape at age 7), those mounds **sink early** at the cheer start
+  (`puff {sink: true}`) — the party never sits on a visible mound (unit test).
+- **P2 digger size**: `diggerSize` = max(`diggerK` 1.15 × item, `diggerMinBun` **0.62 × Lala's height**) (iPad landscape
+  129 → 143 px).
+- **P2 the find sits IN the bucket**: its bottom is `liftSink` 0.12 size below the cup and it shrinks to `liftScale` **0.8**
+  (`m.tsx/tsy`) over `liftUnder`; the float starts at that size and eases to the slot size.
+- **P3**: after a lift the digger waits (`wait`) until the find has floated off and the arm is down (`oasis`), then backs off
+  if it hides a clue. A tap on the next mound while the bucket is still going up waits for the lift (`dig.phase 'waitLift'`,
+  ≤ liftUnder + liftUp) instead of skipping it.
+- **Config A** (playtester): firstScoop 0.55 → **0.45**, cheerTime 2.6 → **2.3**, rideTime 1.0 → **0.85**, hopOn / hopOff
+  0.45 → **0.4**; age-4 counting N 3–5 → **3–4**.
+- Playtest after the fixes (`hs_digger.js --n 10 --tag qa1`, 350 sessions): 0 stuck / NaN / unfinished; 0 frames digger off
+  screen or over the bubble / HUD, 0 frames Lala off screen / over the bubble; a resting digger hides a buried clue in
+  0–2 % of resting frames; typical age 4: chapter 76.6 s [62–95], tap → reveal 1.39 s (p90 1.73, max 1.93); party 2.3–2.5 s.
+  `hs_extra.js` (60 sessions × 5 models × ages 3–5): 0 stuck / NaN / crash / freeze; typical age 4 chapter 77.2 s [63–89].

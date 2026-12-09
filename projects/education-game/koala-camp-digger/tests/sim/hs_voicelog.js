@@ -37,7 +37,7 @@ const VI_MARKS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹê
     for (const l of r.lines) {
       if (/undefined|null|NaN|\{|\}|\[object|^\s*$/.test(l.text)) bad.push('broken: ' + l.text);
       if (lang === 'vi' && EN_WORDS.test(l.text.replace(/\bBun\b/g, ''))) bad.push('EN in VI: ' + l.text);
-      if (lang === 'vi' && !VI_MARKS.test(l.text) && !/^[\d\s+−=!.?,-]+$/.test(l.text)) bad.push('VI without diacritics: ' + l.text);
+      if (lang === 'vi' && !VI_MARKS.test(l.text) && !/^[\d\s+−=!.?,-]+$/.test(l.text) && !/^(Hai|Ba|Bin|Lala|La La)[!.]?$/i.test(l.text.trim())) bad.push('VI without diacritics: ' + l.text);
       if (lang === 'en' && VI_MARKS.test(l.text)) bad.push('VI in EN: ' + l.text);
     }
     const mins = r.time / 60, distinct = new Set(r.lines.map(l => l.text)).size;

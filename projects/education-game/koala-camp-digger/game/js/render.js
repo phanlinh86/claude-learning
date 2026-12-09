@@ -121,7 +121,7 @@
       for (const l of ['far', 'mid', 'ground']) this._tile(l, m);
     }
     /** the session's treasures for the party screen (main passes sessionDone.treasures) */
-    setGallery(list) { this.gallery = (list || []).slice(-16).map((t, i) => ({ thing: t.thing, ph: i * 1.7 })); }
+    setGallery(list) { this.gallery = (list || []).slice(-12).map((t, i) => ({ thing: t.thing, ph: i * 1.7 })); }
     clearGallery() { this.gallery = []; }
 
     /* ---------- env ---------- */
@@ -291,7 +291,13 @@
       for (const m of ms) if (!(m.y < bunY - 40)) this._mound(m, a, night);
       for (const m of ms) if (m.after !== 'lift') this._riseOver(m, a, night);
       this._digger(w.digger, a, night);
-      for (const m of ms) if (m.after === 'lift') this._riseOver(m, a, night);
+      let riding = false;
+      for (const m of ms) if (m.after === 'lift' && m.hasThing !== false) { this._riseOver(m, a, night); riding = true; }
+      if (riding && this._dD && DA().drawBucketLip) {   // the bucket's front lip over the find riding in it
+        const g = this.g; g.save(); g.translate(this._dD.x, this._dD.y);
+        try { DA().drawBucketLip(g, this._dD.D, { night, t: this.time }); } catch (e) { /* skip */ }
+        g.restore();
+      }
       if (sliding) this._bun(w.bun, L.bun);
       this._sand(w.sand, a, night);
       this._trails(w.flying, a);
@@ -381,6 +387,7 @@
       if (jy > 0) { g.fillStyle = 'rgba(90,60,30,0.16)'; g.beginPath(); g.ellipse(0, -2, box.h * 0.24, box.h * 0.04, 0, 0, TAU); g.fill(); g.translate(0, -jy); }
       if (!(jy > 0) && b.mood !== 'dive') { g.fillStyle = `rgba(90,60,30,${0.2 - hop * 0.08})`; g.beginPath(); g.ellipse(0, -2, box.h * 0.28 * (1 - hop * 0.2), box.h * 0.045, 0, 0, TAU); g.fill(); }
       g.rotate(lean);
+      if (b.mood === 'dive' && !opt.frame && this._dPitch) g.rotate(clamp(-0.7 * this._dPitch * (this._dFace || 1), -0.35, 0.35));   // tilt with the wheelie (visual QA P3-7)
       g.translate(0, bob); g.scale(1 / Math.sqrt(st), st);
       if (opt.flip || (sliding && (b.slideDir || 1) < 0)) g.scale(-1, 1);
       this._img(nm, -BUN.ax * k, -BUN.ay * k, BUN.w * k, BUN.h * k);
@@ -392,7 +399,11 @@
       const g = this.g;
       const D = { size: d.size || 120, face: d.face || 1, tilt: ip(d, 'tilt', a) || 0, bounce: ip(d, 'bounce', a) || 0, wheel: ip(d, 'wheel', a) || 0,
         reachX: ip(d, 'reachX', a), reachY: ip(d, 'reachY', a), curl: ip(d, 'curl', a) || 0, load: ip(d, 'load', a) || 0, wheelie: ip(d, 'wheelie', a) || 0 };
-      g.save(); g.translate(ip(d, 'x', a), ip(d, 'y', a));
+      const dx = ip(d, 'x', a), dy = ip(d, 'y', a);
+      this._dD = { x: dx, y: dy, D };
+      try { const arm = DA().diggerArm ? DA().diggerArm(D) : null; this._dPitch = arm && isFinite(arm.pitch) ? arm.pitch : 0; } catch (e) { this._dPitch = 0; }
+      this._dFace = D.face;
+      g.save(); g.translate(dx, dy);
       g.fillStyle = `rgba(60,50,40,${0.16 * (1 - 0.5 * night)})`; g.beginPath(); g.ellipse(0, -1, D.size * 0.7, D.size * 0.07, 0, 0, TAU); g.fill();
       try { DA().drawDigger(g, D, { night, t: this.time, honk: d.honk || 0 }); } catch (e) { /* skip */ }
       g.restore();
@@ -463,17 +474,17 @@
     }
 
     /* ---------- title: Lala waving beside a dug dune where a red bucket rides a water spring ---------- */
-    _titleProps(x, y, s) {   // a dug mound with a sapling, the wooden digger holding up a red mug, a star badge + a pinecone; origin = mound bottom centre
+    _titleProps(x, y, s, few) {   // a dug mound with a sapling, the wooden digger holding up a red mug, a star badge + a pinecone; origin = mound bottom centre
       const g = this.g, night = this._night;
       const M = { x: 0, y: 0, w: 1.55 * 100 * s, h0: 0.62 * 100 * s, dig: 1 };
       g.save(); g.translate(x, y);
       if (DA()) { try { DA().drawHoleBack(g, M, { night }); DA().drawMound(g, M, { night, oasis: 1, time: this.time }); } catch (e) { /* skip */ } }
-      g.save(); g.translate(-M.w * 0.95, 0); g.rotate(-0.08); this._thing({ kind: 'badge', shape: 'star', color: 'yellow' }, null, 70 * s, { night }); g.restore();
-      g.save(); g.translate(-M.w * 1.45, 0); this._thing({ kind: 'cone' }, null, 60 * s, { night }); g.restore();
+      if (!few) { g.save(); g.translate(-M.w * 0.95, 0); g.rotate(-0.08); this._thing({ kind: 'badge', shape: 'star', color: 'yellow' }, null, 70 * s, { night }); g.restore();
+      g.save(); g.translate(-M.w * 1.45, 0); this._thing({ kind: 'cone' }, null, 60 * s, { night }); g.restore(); }
       if (DA() && DA().drawDigger) {
         const size = 118 * s, bob = Math.sin(this.time * 2.4) * 6 * s;
         const D = { size, face: -1, tilt: 0.02 * Math.sin(this.time * 2.4), bounce: 2 + Math.sin(this.time * 4.8), wheel: 0, reachX: -0.7 * size, reachY: -1.3 * size + bob, curl: 1, load: 0, wheelie: 0 };
-        g.save(); g.translate(M.w * 0.15, -2);
+        g.save(); g.translate(M.w * 0.95, -2);
         try {
           DA().drawDigger(g, D, { night, t: this.time });
           const arm = DA().diggerArm ? DA().diggerArm(D) : null;
@@ -487,13 +498,13 @@
       const W = this.W, H = this.H, L = this._L, ins = L.ins || {}, portrait = H > W;
       const gy = L.groundY;
       if (portrait) {
-        const nh = Math.min(330, H * 0.24);
+        const nh = Math.min(360, H * 0.28);
         this._bun({ blink: Math.sin(this.time * 1.3) > 0.985 }, { x: (ins.left || 0) + 40 + nh * 0.36, y: gy - 4, h: nh }, { frame: 'lala_full_wave' });
-        this._titleProps(W - (ins.right || 0) - 140, gy - 20, 1.1);
+        this._titleProps(W - (ins.right || 0) - 205, gy - 20, 0.85, true);   // portrait: just the sapling mound + the digger (room for Lala)
       } else {
         const nh = Math.min(330, H * 0.46);
         this._bun({ blink: Math.sin(this.time * 1.3) > 0.985 }, { x: (ins.left || 0) + 30 + nh * 0.42, y: gy - 4, h: nh }, { frame: 'lala_full_wave' });
-        this._titleProps(W - (ins.right || 0) - 150, gy - 20, clamp(W / 1300, 0.85, 1.15));
+        this._titleProps(W - (ins.right || 0) - 260, gy - 20, clamp(W / 1300, 0.85, 1.15));
       }
       this._sparkT = (this._sparkT || 0) - (o.dt || 0);
       if (this._sparkT <= 0) { this._sparkT = 1.1; this.burst('sparkles', W - (ins.right || 0) - 150 + (Math.random() - 0.5) * 120, gy - 140, { n: 4 }); }
@@ -513,7 +524,7 @@
       const ccy = by - nh * 0.55, size = clamp(Math.min(90, (2 * Math.PI * rx) / Math.max(4, n) * 0.8), 46, 90);
       items.forEach((it, i) => {
         const ang = Math.PI + (i / Math.max(1, n - 1 || 1)) * Math.PI + (n === 1 ? -Math.PI / 2 : 0);
-        const ang2 = n > 1 ? Math.PI * (1 + i / (n - 1)) : -Math.PI / 2;
+        const ang2 = n > 1 ? Math.PI * (1.1 + 0.8 * i / (n - 1)) : -Math.PI / 2;   // keep the ends apart (visual QA P3-12)
         const x = cx + Math.cos(ang2) * rx, y = ccy + Math.sin(ang2) * ry + size * 0.5;
         const hop = Math.max(0, Math.sin(t * 4 - i * 0.6)) * 22;
         void ang;

@@ -1,4 +1,4 @@
-// Smoke test (Bun's Dino Dig): boot on iPhone landscape / portrait + iPad, ONE real CDP touch tap sequence that
+// Smoke test (Lala's Little Digger): boot on iPhone landscape / portrait + iPad, ONE real CDP touch tap sequence that
 // digs the right mound (the bot bypasses the input layer), then bot sessions per age at
 // ?speed=8 until the session-done screen, failing on any console error.
 //   node tests/e2e/smoke.js        (ONLY=iphone-portrait to run one device)

@@ -1,0 +1,7 @@
+{"age":3,"lang":"en","ok":true,"gameMin":3.62,"lines":80,"perMin":22.1,"distinct":67,"interrupts":27,"voiceLog":80,"bad":[],"errors":[]}
+{"age":3,"lang":"vi","ok":true,"gameMin":3.75,"lines":84,"perMin":22.4,"distinct":71,"interrupts":28,"voiceLog":84,"bad":[],"errors":[]}
+{"age":4,"lang":"en","ok":true,"gameMin":4.3,"lines":98,"perMin":22.8,"distinct":76,"interrupts":25,"voiceLog":98,"bad":[],"errors":[]}
+{"age":4,"lang":"vi","ok":true,"gameMin":4.33,"lines":98,"perMin":22.6,"distinct":77,"interrupts":25,"voiceLog":98,"bad":["VI without diacritics: Hai!","VI without diacritics: Ba!"],"errors":[]}
+{"age":6,"lang":"en","ok":true,"gameMin":5.16,"lines":120,"perMin":23.2,"distinct":93,"interrupts":30,"voiceLog":120,"bad":[],"errors":[]}
+{"age":6,"lang":"vi","ok":true,"gameMin":5.01,"lines":116,"perMin":23.1,"distinct":94,"interrupts":30,"voiceLog":116,"bad":["VI without diacritics: Hai!","VI without diacritics: Ba!"],"errors":[]}
+EXIT 0

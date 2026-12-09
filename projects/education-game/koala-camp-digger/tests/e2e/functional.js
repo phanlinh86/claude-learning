@@ -1,13 +1,16 @@
-// Functional QA (Lala's Oasis Dig, namespace KD, storage kd:) — REAL CDP touch input (Input.dispatchTouchEvent) on isMobile / hasTouch contexts:
-// iPhone 393×852 @3 (portrait + landscape 852×393), iPad 820×1180 / 1180×820 @2. Report-only: never edits game/.
-// KD.debug is used to READ state, to jump to a chapter topic / round, and (said in the check name) to force Talk time or
-// a surprise round; every child action (tap → whirlwind dig, optional rub, Lala, sand, Talk answer, chipmunk, robin, buttons, gear,
-// slider) is a touch. Core loop: ONE tap on a dune → the sand whirlwind gusts it open (≈ 1.3 s) → a right find rides a water
-// spring (`fountain`), floats onto the flying carpet (`hop` / `shelved`), the hole becomes a tiny oasis (`oasis`, m.oasis → 1);
-// round end = Lala's fennec pounce (`slide` → `pounce` → `popOut`, moods jump / dive).
+// Functional QA (Lala's Little Digger, namespace KD, storage kd:) — REAL CDP touch input (Input.dispatchTouchEvent) on
+// isMobile / hasTouch contexts: iPhone 393×852 @3 (portrait + landscape 852×393), iPad 820×1180 / 1180×820 @2.
+// Report-only: never edits game/. KD.debug is used to READ state, to jump to a chapter topic / round, and (said in the check
+// name) to force Talk time or a surprise round; every child action (tap → the digger digs, optional rub, the digger itself,
+// Lala, sand, Talk answer, chipmunk, robin, buttons, gear, slider) is a touch.
+// Core loop (docs/MECHANICS.md §0): ONE tap on a sand mound → the wooden toy digger DRIVES to its park spot beside the mound
+// (`drive` → `park`), scoops by itself (`scoop` bite → `dump` clod → `clodLand`), the thing rises (`reveal`); a right find is
+// lifted by the bucket (`fountain` = lift start), floats to the camp bunting (`hop` / `shelved`), a sapling grows (`oasis`,
+// m.oasis → 1). Round end = the party: the digger drives to its party spot (w._partyAt), Lala hops on (`slide`), sits (`pounce`), wheelie +
+// honk ×2 (`honk` i 1, 2), hops off (`popOut`). A tap on the digger = `honk {tap}` (never a mistake).
 //   node tests/e2e/functional.js                 (all groups)
 //   node tests/e2e/functional.js dig rotate      (some groups)
-// Groups: layout boot lang gate persist audio dig whirl pounce count help talk pause rotate multi surprise bots
+// Groups: layout boot lang gate persist audio dig scoop party count help talk pause rotate multi surprise bots
 // Writes tests/out/functional/results.json; exits 1 on any FAIL.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -21,10 +24,12 @@ const DEV = {
 const ONLY = process.argv.slice(2);
 const results = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// words of the snow game this one was forked from: never in a voice line / bubble (EN word-bounded; VI syllable-bounded)
-const SNOW_EN = /\b(snow\w*|aurora|hats?|fish(es)?|ice|icy|polar|arctic|igloo|seals?|terns?|scarf|nuka|belly)\b/i;
-const SNOW_VI = /(^|[\s,.!?:;"'“”—-])(tuyết|cực quang|mũ|cá|băng|gấu|bắc cực|hải cẩu|nhạn biển|khăn)(?=$|[\s,.!?:;"'“”—-])/i;
-const snowWords = lines => lines.filter(t => SNOW_EN.test(t) || SNOW_VI.test(t));
+// words of the games this one was forked from (Sasa's / Lala's Oasis Dig: desert, whirlwind, carpet; the snow dig before it):
+// never in a voice line / bubble / page string (EN word-bounded; VI syllable-bounded). "gấu" / "cáo" are toy animals here.
+const OLD_EN = /\b(snow\w*|aurora|polar|arctic|igloo|seals?|terns?|nuka|oasis|deserts?|dunes?|whirlwinds?|carpets?|fennec|sasa|palms?|camels?|fountains?|seashells?)\b/i;
+const OLD_VI = /(^|[\s,.!?:;"'“”—-])(tuyết|cực quang|bắc cực|hải cẩu|nhạn biển|ốc đảo|sa mạc|cồn cát|đụn cát|lốc xoáy|gió lốc|thảm bay|cáo lala|cáo sa mạc|vỏ ốc|lạc đà)(?=$|[\s,.!?:;"'“”—-])/i;
+const snowWords = lines => lines.filter(t => OLD_EN.test(t) || OLD_VI.test(t));
+const SNOW_EN = OLD_EN, SNOW_VI = OLD_VI;
 const VI_RE = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũầấậẩẫềếệểễồốộổỗờớợởỡừứựửữằắặẳẵ]/i;
 let srv, browser;
 
@@ -152,13 +157,60 @@ async function rub(P, p, { amp = 50, swings = 5, sub = 5, dt = 12, hold = 0, mid
 const sandSpot = (P, pad = 40) => W(P, pad => {
   const w = KD.debug.world, L = w.layout, B = w._bunBox();
   for (let y = L.groundY - 20; y > L.field.y0 - 30; y -= 13) for (let x = L.field.x1; x > L.field.x0; x -= 13) {
-    if (w._moundAt(x, y)) continue; if (x >= B.x - 60 && x <= B.x + B.w + 60 && y >= B.y && y <= B.y + B.h) continue;
+    if (w._moundAt(x, y) || w._diggerHit(x, y)) continue; if (x >= B.x - 60 && x <= B.x + B.w + 60 && y >= B.y && y <= B.y + B.h) continue;
     let near = false; for (const m of w.mounds) { const h = w.moundHit(m.id); if (Math.hypot(h.x - x, h.y - y) < h.r + w.cfg.rubPad + pad) near = true; } if (near) continue;
     if (!w._inField(x, y) || !w._inField(x - pad, y) || !w._inField(x + pad, y)) continue;
     const p = KD.debug.toScreen(x, y); if (window.__probe(p).ok) return Object.assign(p, { lx: x, ly: y });
   }
   return null;
 }, pad);
+// ---------------------------------------------------------------- digger helpers
+// start sampling the digger (every 16 ms real) — boxes in logical px; id = the mound being dug (optional)
+const digSample = (P, id = null) => W(P, id => {
+  clearInterval(window.__dgT); window.__dg = [];
+  window.__dgT = setInterval(() => {
+    const w = KD.debug.world, d = w.digger, L = w.layout, m = id != null ? w.moundById(id) : null;
+    const arm = KD.World.diggerArm(d, w.cfg);
+    window.__dg.push({ st: d.state, x: d.x, y: d.y, face: d.face, wheelie: d.wheelie, honk: d.honk, driving: !!d._drive, dig: w.dig ? w.dig.phase : null,
+      body: w._diggerBodyBox(), foot: w._bodyAt(d.x, d.y), box: w.diggerBox(), bun: w._bunBox(), keep: L.keep.map(k => ({ x: k.x, y: k.y, w: k.w, h: k.h, kind: k.kind })), ins: L.ins, W: L.W, H: L.H, item: L.item,
+      size: d.size, home: w._partyAt ? { x: w._partyAt.x, y: w._partyAt.y, face: w._partyAt.face == null ? 1 : w._partyAt.face } : L.digHome, sink: w.cfg.liftSink || 0, gY: L.groundY, shelf: L.shelf && { x: L.shelf.x, y: L.shelf.y, w: L.shelf.w, h: L.shelf.h },
+      m: m && { x: m.x, y: m.y, w: m.w, st: m.state, after: m.after, jet: m.jet || 0, oasis: m.oasis || 0, tx: m.thingX, ty: m.thingY, has: m.hasThing, size: m.size },
+      cup: { x: d.x + arm.cup.x, y: d.y + arm.cup.y }, sand: w.sand.length, state: w.state, bubble: L.bubble,
+      fin: [d.x, d.y, d.tilt, d.bounce, d.reachX, d.reachY, d.curl, d.wheel].every(Number.isFinite), wt: w.time, pb: w.pounceBox(), mood: w.bun.mood,
+      sl: w.bun.slide, slX: w.bun.slideX, jY: w.bun.jumpY });
+  }, 16);
+}, id);
+const digStop = P => W(P, () => { clearInterval(window.__dgT); return window.__dg; });
+// box helpers (node side)
+const ovl = (a, b) => !!a && !!b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const offScreen = (b, s, pad = 1) => { const i = s.ins || { left: 0, right: 0, top: 0, bottom: 0 }; return b.x < i.left - pad || b.x + b.w > s.W - i.right + pad || b.y < i.top - pad || b.y + b.h > s.H + pad; };
+// digger frames: off the safe screen, over the bubble / HUD, NaN
+function diggerBad(S) {
+  const off = [], over = [], nan = [];
+  for (const s of S) {
+    if (!s.fin) nan.push(s.wt);
+    if (offScreen(s.box, s)) off.push({ box: s.box, W: s.W, H: s.H, ins: s.ins, st: s.st, dig: s.dig });
+    for (const k of s.keep) if ((k.kind === 'bubble' || k.kind === 'hud' || k.kind === 'hudKeep') && ovl(s.box, k)) { over.push({ kind: k.kind, k, box: s.box, st: s.st, dig: s.dig }); break; }
+  }
+  return { off, over, nan };
+}
+// the spec reveal time of a dig from its events: drive T (0 when already parked) + firstScoop + (n − 1)·autoScoop
+const revealSpec = (E, cfg, n) => {
+  const d = E.find(e => e.type === 'dig' && !e.again), i = E.indexOf(d);
+  const dr = E.slice(i).find(e => e.type === 'drive' && e.then === 'dig' && Math.abs(e.wt - d.wt) < 0.02);
+  return { drive: dr ? dr.T : 0, spec: (dr ? dr.T : 0) + cfg.firstScoop + (n - 1) * cfg.autoScoop };
+};
+// a screen point on the digger's body that is not on a mound, not on Lala and clear of HUD / bubble / bunting
+const diggerSpot = P => W(P, () => {
+  const w = KD.debug.world, b = w._diggerBodyBox(), B = w._bunBox();
+  for (let y = b.y + b.h * 0.75; y > b.y + 4; y -= 5) for (let x = b.x + b.w / 2, k = 0; k < 2 * b.w / 5; k++) {
+    const xx = x + (k % 2 ? 1 : -1) * Math.floor((k + 1) / 2) * 5;
+    if (xx < b.x || xx > b.x + b.w) continue;
+    if (w._moundAt(xx, y) || (xx >= B.x && xx <= B.x + B.w && y >= B.y && y <= B.y + B.h) || !w._diggerHit(xx, y)) continue;
+    const p = KD.debug.toScreen(xx, y); if (window.__probe(p).ok) return Object.assign(p, { lx: xx, ly: y });
+  }
+  return null;
+});
 const noErr = (check, tag, P) => check(`${tag}: no console errors / failed requests`, P.errors.length === 0, P.errors.slice(0, 5));
 
 // ---------------------------------------------------------------- groups
@@ -268,10 +320,12 @@ const G = {
     }
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'index.html'), 'utf8').replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ');
     lits.push('index.html: ' + html);
-    const sw = lits.filter(t => SNOW_EN.test(t.replace(/^[^:]+: /, '')) || SNOW_VI.test(t.replace(/^[^:]+: /, '')));
-    check(`lang: no snow / aurora / hat / fish words in ${lits.length} i18n / content / page strings (EN + VI)`, sw.length === 0, sw.slice(0, 8));
+    // identifiers ('oasis', 'fountain' are kept EVENT / KEY names, MECHANICS §0) are not text a child sees or hears
+    const sw = lits.map(t => [t.split(': ')[0], t.replace(/^[^:]+: /, '')]).filter(([, s]) => !/^[\w.$-]+$/.test(s)).filter(([, s]) => SNOW_EN.test(s) || SNOW_VI.test(s)).map(x => x.join(': '));
+    check(`lang: no desert / oasis / whirlwind / carpet / snow words in ${lits.length} i18n / content / page strings (EN + VI)`, sw.length === 0, sw.slice(0, 8));
     const ti2 = await W(P, () => document.title + ' | ' + document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent);
-    check(`lang: EN title is the oasis game (${ti2})`, /Lala/.test(ti2) && /Oasis/i.test(ti2), ti2);
+    check(`lang: EN title is the digger game (${ti2})`, /Lala/.test(ti2) && /Little Digger/i.test(ti2) && !/Oasis/i.test(ti2), ti2);
+    check(`lang: VI title on the title screen earlier was the digger game (${ti.logo})`, /Máy Xúc/i.test(ti.logo), ti);
     noErr(check, 'lang', P);
     await P.ctx.close();
   },
@@ -343,12 +397,15 @@ const G = {
       const C = comp && comp.to;
       return { ctx: !!A.ctx, state: A.ctx && A.ctx.state, sfx2m: outs(A.sfx).some(e => e.to === A.master), mus2m: outs(A.music).some(e => e.to === A.master), amb2m: A.amb ? outs(A.amb).some(e => e.to === A.master) : null,
         m2c: !!comp, c2u, u2d, comp: C ? { th: C.threshold.value, knee: C.knee.value, ratio: C.ratio.value, att: +C.attack.value.toFixed(4), rel: +C.release.value.toFixed(3) } : null,
-        exposed: !!(A.comp || A.compressor), gain: A.user && A.user.gain.value, vol: A.volume };
+        exposed: !!A.comp && A.comp === C, gain: A.user && A.user.gain.value, vol: A.volume };
     });
     check('audio: chain sfx/music/amb → master → DynamicsCompressor → user gain → destination', ch.ctx && ch.sfx2m && ch.mus2m && ch.m2c && ch.c2u && ch.u2d, ch);
     check('audio: compressor −18 dB / knee 12 / ratio 4 / 4 ms / 180 ms', ch.comp && ch.comp.th === -18 && ch.comp.knee === 12 && ch.comp.ratio === 4 && ch.comp.att === 0.004 && ch.comp.rel === 0.18, ch.comp);
     check('audio: user gain = volume × 1.6 makeup', Math.abs(ch.gain - ch.vol * 1.6) < 0.05, ch);
-    check('audio: compressor reachable from KD.Audio / KD.debug.audio() (skill: QA checks the gains)', ch.exposed, 'KD.Audio has master/user/sfx/music/amb but the compressor is a local `comp` in audio.js ensure()');
+    check('audio: KD.debug.audio().comp is the compressor in the chain (skill: QA checks the gains)', ch.exposed, ch);
+    // the digger sounds are synthesized without errors (play each once on the live context)
+    const snd = await W(P, () => { const A = KD.debug.audio(), bad = []; for (const n of ['motor', 'brake', 'scoop', 'dump', 'sandLand', 'honk', 'lift', 'sprout', 'plonk', 'hop', 'hopUp', 'shimmer', 'chime', 'reveal', 'found', 'boing']) { try { A.play(n, { T: 0.3, i: 1 }); } catch (e) { bad.push(n + ': ' + e); } } return bad; });
+    check('audio: every digger sound (motor, brake, scoop, dump, sandLand, honk, lift, sprout, plonk, hop…) plays without throwing', snd.length === 0, snd);
     await tapEl(P, '#btnPause'); await sleep(200);
     await tapEl(P, '#btnVolDown'); await sleep(100); await tapEl(P, '#btnVolDown'); await sleep(400);
     const v = await W(P, () => ({ txt: document.getElementById('volLevel').textContent, vol: KD.debug.audio().volume, gain: KD.debug.audio().user.gain.value }));
@@ -371,37 +428,60 @@ const G = {
   async dig(check) {
     for (const [n, d] of [['iphoneP', DEV.iphoneP], ['ipadL', DEV.ipadL], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP]]) {
       const P = await open(d, 'mute=1&seed=5&age=4');
-      // ---- A. correct dig by ONE tap: dig → whirlwind gusts (scoop) → reveal → found → fountain → hop (float) → shelved → oasis
+      // ---- A. correct dig by ONE real tap: dig → drive → park → scoop/dump ×n → clodLand → reveal → found → fountain (lift)
+      //      → hop (float) → shelved; oasis (sapling) after hop
       await startTopic(P, 'colors', 0, 'w.cfg.surpriseTypes = [];');
       let info = await W(P, () => { const w = KD.debug.world, s = w.stepInfo, c = w.cfg; return { target: s.targets[0], others: w.mounds.filter(m => m.id !== s.targets[0]).map(m => m.id), n: w.mounds.length, scoops: w.cur.scoops,
-        spec: c.shovelIn + w.cur.scoops * c.autoScoop }; });
+        cfg: { firstScoop: c.firstScoop, autoScoop: c.autoScoop, driveMax: c.driveMax, liftH: c.liftH } }; });
       await clearEv(P);
-      // sample the whirlwind / jet / oasis of the target while it runs
-      await W(P, id => { window.__wh = []; window.__whT = setInterval(() => { const w = KD.debug.world, S = w.shovel, m = w.moundById(id); if (m) window.__wh.push({ st: S.state, a: +S.alpha.toFixed(2), sand: +(S.sand || 0).toFixed(2), dig: +m.dig.toFixed(3), ms: m.state, jet: m.jet || 0, oasis: m.oasis || 0, after: m.after, wt: w.time }); }, 16); }, info.target);
+      await digSample(P, info.target);
       await tap(P, await moundPt(P, info.target));
-      await until(P, () => window.__ev.some(e => e.type === 'shelved'), null, 8000).catch(() => {});
+      await until(P, () => window.__ev.some(e => e.type === 'shelved'), null, 9000).catch(() => {});
       await until(P, id => { const m = KD.debug.world.moundById(id); return m && m.oasis >= 1; }, info.target, 5000).catch(() => {});
-      let ty = await evTypes(P);
-      const seq = ['dig', 'scoop', 'reveal', 'found', 'fountain', 'hop', 'shelved'];
+      await sleep(600);   // the last clods land / fade
+      let S = await digStop(P);
+      let E = await W(P, () => window.__ev);
+      let ty = E.map(e => e.type);
+      const seq = ['dig', 'park', 'scoop', 'dump', 'reveal', 'found', 'fountain', 'hop', 'shelved'];
       let pos = -1; const order = seq.every(t => { const i = ty.indexOf(t, pos + 1); if (i < 0) return false; pos = i; return true; });
-      // the jet falls back (fountainDown 0.4 s) while the find floats (floatTime 0.9 s) → 'oasis' comes after 'hop' (before 'shelved')
-      check(`${n} dig: one real tap on the right dune → dig → scoop → reveal → found → fountain → hop (float) → shelved; oasis after hop`, order && ty.indexOf('oasis') > ty.indexOf('hop'), ty);
-      check(`${n} dig: none of the removed snow-game events (twirl / rubDemo / slidePuff / hatch)`, !ty.some(t => ['twirl', 'rubDemo', 'slidePuff', 'hatch'].includes(t)), ty);
-      const dg0 = await evs(P, 'dig'), rv0 = await evs(P, 'reveal'), fo0 = await evs(P, 'fountain'), oa0 = await evs(P, 'oasis'), fd0 = await evs(P, 'found');
+      check(`${n} dig: one real tap on the right mound → dig → (drive) → park → scoop → dump → reveal → found → fountain (lift) → hop → shelved; oasis after hop`, order && ty.indexOf('oasis') > ty.indexOf('hop'), ty);
+      check(`${n} dig: none of the removed events (fling / sandLand / twirl / rubDemo / slidePuff / hatch)`, !ty.some(t => ['fling', 'sandLand', 'twirl', 'rubDemo', 'slidePuff', 'hatch'].includes(t)), ty);
+      const dg0 = E.filter(e => e.type === 'dig'), dr0 = E.filter(e => e.type === 'drive'), pk0 = E.filter(e => e.type === 'park'), sc0 = E.filter(e => e.type === 'scoop'), du0 = E.filter(e => e.type === 'dump'),
+        cl0 = E.filter(e => e.type === 'clodLand'), rv0 = E.filter(e => e.type === 'reveal'), fo0 = E.filter(e => e.type === 'fountain'), oa0 = E.filter(e => e.type === 'oasis'), fd0 = E.filter(e => e.type === 'found');
+      const pkDig = pk0.find(e => e.state === 'dig');
+      check(`${n} drive: the dig carries its park spot; a drive {then: 'dig'} to it (T ${dr0[0] && dr0[0].T.toFixed(2)} s in [driveMin, driveMax]) and a park {state: 'dig'} there`, dg0.length === 1 && dg0[0].park && (dr0.length === 0 || (dr0[0].then === 'dig' && dr0[0].T >= 0.22 - 1e-6 && dr0[0].T <= info.cfg.driveMax + 1e-6 && Math.hypot(dr0[0].toX - dg0[0].park.x, dr0[0].toY - dg0[0].park.y) < 1)) && pkDig && Math.hypot(pkDig.x - dg0[0].park.x, pkDig.y - dg0[0].park.y) < 1, { dg: dg0[0], dr0, pk0 });
+      // parked beside the mound: not on top of it, not on Lala, never over the bubble / HUD, inside the safe screen
+      const parked = S.filter(s => s.st === 'dig' && !s.driving && s.dig === 'scoop' && s.m);
+      // the contract box = the parked footprint (World._bodyAt, no pitch); the pitched box (bite rock) is reported as info
+      const onTop = parked.filter(s => s.foot.x < s.m.x + 0.25 * s.item && s.foot.x + s.foot.w > s.m.x - 0.25 * s.item);
+      const rock = Math.max(0, ...parked.map(s => Math.min(s.body.x + s.body.w - (s.m.x - 0.25 * s.item), s.m.x + 0.25 * s.item - s.body.x)));
+      check(`${n} park: the pitched body (bite rock) intrudes ≤ 6 px into the mound's middle (info: ${rock.toFixed(1)} px)`, rock <= 6, rock);
+      const onLala = S.filter(s => !s.driving && (s.st === 'dig' || s.st === 'wait' || s.st === 'home' || s.st === 'lift') && ovl(s.body, s.bun));
+      const side = parked.length ? (parked[0].x - parked[0].m.x) / parked[0].size : null;
+      check(`${n} park: the parked digger stands BESIDE the mound (footprint clear of its middle ± 0.25 item; ${parked.length} parked frames, offset ${side && side.toFixed(2)} size)`, parked.length > 5 && onTop.length === 0 && Math.abs(Math.abs(side) - 0.9) < 0.2, { n: parked.length, onTop: onTop.slice(0, 2).map(s => ({ foot: s.foot, mx: s.m.x, item: s.item })) });
+      check(`${n} park: the digger body never stands on Lala`, onLala.length === 0, onLala.slice(0, 2).map(s => ({ body: s.body, bun: s.bun, st: s.st })));
+      const db = diggerBad(S);
+      check(`${n} digger: whole box (body + arm + bucket) inside the safe screen in all ${S.length} frames`, S.length > 20 && db.off.length === 0, db.off.slice(0, 2));
+      check(`${n} digger: never over the speech bubble / HUD`, db.over.length === 0, db.over.slice(0, 2));
+      check(`${n} digger: no NaN in its pose`, db.nan.length === 0, db.nan.slice(0, 3));
+      check(`${n} scoop: ${info.scoops} scoops by itself from one tap (scoop i 1..n), one dump each, ≥ 1 big clodLand per dump`, sc0.length === info.scoops && sc0.every((e, i) => e.i === i + 1 && e.n === info.scoops) && du0.length === info.scoops && cl0.filter(e => e.big).length >= du0.length && du0.every((e, i) => e.wt > sc0[i].wt), { sc: sc0.map(e => [e.i, e.n]), du: du0.length, big: cl0.filter(e => e.big).length, cl: cl0.length });
+      check(`${n} scoop: clods land on the digger's ground line, inside the screen; sand bits ≤ 80`, cl0.every(e => e.x >= 0 && e.x <= S[0].W && e.y <= S[0].gY + 9) && Math.max(...S.map(s => s.sand)) <= 80, { cl: cl0.map(e => [Math.round(e.x), Math.round(e.y)]), maxSand: Math.max(...S.map(s => s.sand)) });
+      const rs = revealSpec(E, info.cfg, info.scoops);
       const openT = rv0.length && dg0.length ? rv0[0].wt - dg0[0].wt : null;
-      check(`${n} whirlwind: ONE tap opens the dune in ≈ 1.3 s (${openT && openT.toFixed(2)} s world time; spec shovelIn + scoops·autoScoop = ${info.spec.toFixed(2)})`, openT != null && Math.abs(openT - info.spec) < 0.12 && openT < 1.6 && dg0.length === 1 && !dg0[0].rub, { openT, dg0 });
-      const wh = await W(P, () => { clearInterval(window.__whT); const a = window.__wh; return { states: [...new Set(a.map(x => x.st))], maxSand: Math.max(0, ...a.map(x => x.sand)), maxJet: Math.max(0, ...a.map(x => x.jet)), digMono: a.every((x, i) => i === 0 || x.dig >= a[i - 1].dig - 1e-6),
-        afters: [...new Set(a.map(x => x.after).filter(Boolean))], end: a[a.length - 1] }; });
-      check(`${n} whirlwind: drops in → gusts on the dune → lifts off (shovel states in → scoop → out → off), carries sand`, ['in', 'scoop', 'out', 'off'].every(x => wh.states.includes(x)) && wh.maxSand > 0.5 && wh.digMono, wh);
-      const sc = (await evs(P, 'scoop')).length;
-      check(`${n} whirlwind: ${info.scoops} gusts (scoop events) from one tap — it keeps going by itself`, sc === info.scoops, sc);
-      check(`${n} fountain: one 'fountain' event at the right dune (after found, h > 0), the jet rises to 1 and falls back to 0`, fo0.length === 1 && fo0[0].id === info.target && fo0[0].h > 0 && fd0.length === 1 && fo0[0].wt >= fd0[0].wt && wh.maxJet > 0.99 && wh.end && wh.end.jet === 0, { fo0, maxJet: wh.maxJet, end: wh.end });
-      check(`${n} oasis: one 'oasis' event after the jet fell back; m.oasis grows to 1 (phases ${wh.afters.join('→')})`, oa0.length === 1 && oa0[0].id === info.target && wh.end && wh.end.oasis >= 1 && ['fountain', 'down', 'oasis', 'done'].every(x => wh.afters.includes(x)), { oa0, end: wh.end, afters: wh.afters });
-      const hp = (await evs(P, 'hop'))[0], sv = (await evs(P, 'shelved'))[0];
-      check(`${n} carpet: hop is a float from the jet top (float: true, T ≈ 0.9 s), shelved carries n = 1`, hp && hp.float === true && Math.abs(hp.T - 0.9) < 0.15 && sv && sv.n === 1 && hp.wt >= fo0[0].wt, { hp, sv });
-      const ms = await W(P, id => { const w = KD.debug.world, m = w.moundById(id), it = w.shelfItems[0], S = w.layout.shelf; return { state: m && m.state, oasis: m && m.oasis, hasThing: m && m.hasThing, shelf: w.shelfItems.length, aur: w.aurora && w.aurora.n, kind: it && it.thing && it.thing.kind, color: it && it.thing && it.thing.color, itId: it && it.id,
-        onCarpet: it && it.x >= S.x && it.x <= S.x + S.w && it.y >= S.y && it.y <= S.y + S.h + 4 }; }, info.target);
-      check(`${n} carpet: the dune stays 'found' with its oasis pool; the bucket sits on the flying carpet (w.aurora.n = 1)`, ms.state === 'found' && ms.oasis >= 1 && !ms.hasThing && ms.shelf === 1 && ms.aur === 1 && ms.kind === 'bucket' && ms.itId === info.target && ms.onCarpet, ms);
+      check(`${n} reveal: tap → reveal ${openT && openT.toFixed(2)} s (spec drive ${rs.drive.toFixed(2)} + ${info.cfg.firstScoop} + ${info.scoops - 1}·${info.cfg.autoScoop} = ${rs.spec.toFixed(2)} s; age 4 contract 1.39–2.09 s)`, openT != null && Math.abs(openT - rs.spec) < 0.06 && openT >= 1.35 && openT <= 2.15 && !dg0[0].rub, { openT, rs });
+      // the lift: the find rides IN the bucket's cup, rises, floats off from there
+      const lift = S.filter(s => s.m && s.m.after === 'lift' && s.m.jet > 0.05);
+      const cupErr = lift.length ? Math.max(...lift.map(s => Math.hypot(s.m.tx - s.cup.x, s.m.ty - (s.cup.y + s.sink * (s.m.size || 0))))) : null;
+      const maxJet = Math.max(0, ...S.filter(s => s.m).map(s => s.m.jet)), last = S[S.length - 1];
+      check(`${n} lift: one fountain (= lift start) after found, h ${fo0[0] && fo0[0].h.toFixed(0)} px (0 < h ≤ liftH), the lift progress reaches 1 and falls back to 0`, fo0.length === 1 && fo0[0].id === info.target && fo0[0].h > 0 && fo0[0].h <= info.cfg.liftH + 1e-6 && fd0.length === 1 && fo0[0].wt >= fd0[0].wt && maxJet > 0.99 && last.m && last.m.jet === 0, { fo0, maxJet, end: last.m });
+      check(`${n} lift: the find sits in the bucket's cup (sunk liftSink·size into it) while it rides (max ${cupErr && cupErr.toFixed(1)} px off, ${lift.length} frames) and the digger is in state 'lift'`, lift.length > 3 && cupErr < 12 && lift.every(s => s.st === 'lift'), { cupErr, n: lift.length, st: [...new Set(lift.map(s => s.st))] });
+      const hp = E.find(e => e.type === 'hop'), sv = E.find(e => e.type === 'shelved');
+      const liftEnd = lift.length ? lift[lift.length - 1] : null;
+      check(`${n} float: hop {float: true} leaves from the bucket (x = thingX ${hp && hp.x.toFixed(0)}, last riding x ${liftEnd && liftEnd.m.tx.toFixed(0)}), shelved n = 1`, hp && hp.float === true && sv && sv.n === 1 && hp.wt >= fo0[0].wt && liftEnd && Math.abs(hp.x - liftEnd.m.tx) < 25, { hp, sv });
+      check(`${n} sapling: one 'oasis' (= sapling) event after the lift, m.oasis grows to 1`, oa0.length === 1 && oa0[0].id === info.target && last.m && last.m.oasis >= 1 && oa0[0].wt > hp.wt, { oa0, end: last.m });
+      const ms = await W(P, id => { const w = KD.debug.world, m = w.moundById(id), it = w.shelfItems[0], S = w.layout.shelf; return { state: m && m.state, oasis: m && m.oasis, hasThing: m && m.hasThing, shelf: w.shelfItems.length, aur: w.aurora && w.aurora.n, kind: it && it.thing && it.thing.kind, itId: it && it.id,
+        onBunting: it && it.x >= S.x && it.x <= S.x + S.w && it.y >= S.y && it.y <= S.y + S.h + 4, dstate: w.digger.state }; }, info.target);
+      check(`${n} bunting: the mug lands on the camp bunting (w.aurora.n = 1), the mound stays 'found' with its sapling`, ms.state === 'found' && ms.oasis >= 1 && !ms.hasThing && ms.shelf === 1 && ms.aur === 1 && ms.kind === 'mug' && ms.itId === info.target && ms.onBunting, ms);
       await until(P, () => window.__ev.some(e => e.type === 'roundDone'), null, 8000).catch(() => {});
       const rd = await evs(P, 'roundDone');
       check(`${n} dig: warm-up round done with 3 stars (no misses)`, rd.length === 1 && rd[0].stars === 3, rd);
@@ -416,7 +496,7 @@ const G = {
       const emptyPt = await W(P, () => {
         const w = KD.debug.world, L = w.layout, B = w._bunBox();
         for (let y = L.groundY - 20; y > L.field.y0 - 30; y -= 13) for (let x = L.field.x0; x < L.field.x1; x += 13) {
-          if (w._moundAt(x, y)) continue; if (x >= B.x && x <= B.x + B.w && y >= B.y && y <= B.y + B.h) continue;
+          if (w._moundAt(x, y) || w._diggerHit(x, y)) continue; if (x >= B.x && x <= B.x + B.w && y >= B.y && y <= B.y + B.h) continue;
           let near = false; for (const m of w.mounds) { const h = w.moundHit(m.id); if (Math.hypot(h.x - x, h.y - y) < h.r + 40) near = true; } if (near) continue;
           return KD.debug.toScreen(x, y);
         }
@@ -442,12 +522,41 @@ const G = {
       // tap another mound while digging → busy, no miss
       await tap(P, await moundPt(P, info.target)); await sleep(150);
       const bz = await evs(P, 'busy');
-      check(`${n} busy: tap on another dune while the whirlwind works (busy) → busy, no dig there, no miss`, bz.length === 1 && await W(P, id => KD.debug.world.moundById(id).state === 'buried', info.target), await W(P, () => window.__ev.map(e => e.type === 'soft' ? 'soft:' + e.kind + (e.held ? ':held' : '') : e.type)));
+      check(`${n} busy: tap on another mound while the digger works → busy, no dig there, no miss`, bz.length === 1 && await W(P, id => KD.debug.world.moundById(id).state === 'buried', info.target), await W(P, () => window.__ev.map(e => e.type === 'soft' ? 'soft:' + e.kind + (e.held ? ':held' : '') : e.type)));
+      // tap the digger ITSELF while it digs (wait until it is parked and scooping) → honk {tap}, never busy / a mistake
+      await until(P, () => KD.debug.world.dig && KD.debug.world.dig.phase === 'scoop' && KD.debug.world.dig.scoops < 1, null, 4000).catch(() => {});
+      {
+        const ds = await diggerSpot(P);
+        const s0 = await W(P, () => ({ mi: KD.debug.world.misses, np: KD.debug.world._noProg }));
+        const k0 = (await W(P, () => window.__ev.length));
+        if (ds) {
+          await tap(P, ds); await sleep(200);
+          const after = await W(P, k => window.__ev.slice(k).map(e => e.type + (e.tap ? ':tap' : '')), k0);
+          const s1 = await W(P, () => ({ mi: KD.debug.world.misses, np: KD.debug.world._noProg }));
+          const nw = after.filter(t => t === 'wrong').length;   // the running wrong dig may be judged meanwhile (its own miss)
+          check(`${n} digger tap (while digging): a real tap on the toy → honk {tap}, no busy / sandTap / dig / miss / no-progress of its own`, after.includes('honk:tap') && !after.some(t => ['busy', 'sandTap', 'dig', 'pokeBun'].includes(t)) && s1.mi === s0.mi + nw && s1.np === s0.np + nw, { after, s0, s1, ds });
+        } else check(`${n} digger tap (while digging): found a tappable point on the digger body (not on a mound / Lala / HUD)`, false, await W(P, () => KD.debug.world._diggerBodyBox()));
+      }
       await until(P, () => window.__ev.some(e => e.type === 'wrong'), null, 6000).catch(() => {});
       const we = await evs(P, 'wrong');
-      check(`${n} wrong: the wrong bucket → wrong {kind:'thing'} once`, we.length === 1 && we[0].kind === 'thing' && we[0].id === wrongId, we);
-      const st1 = await W(P, id => ({ misses: KD.debug.world.misses, state: KD.debug.world.state, phase: KD.debug.world.phase, m: KD.debug.world.moundById(id).state }), wrongId);
-      check(`${n} wrong: 1 miss, the round goes on (no fail state), the bucket stays in its open hole, no fountain`, st1.misses === 1 && st1.state === 'round' && st1.phase === 'dig' && st1.m === 'open' && (await evs(P, 'fountain')).length === 0, st1);
+      check(`${n} wrong: the wrong mug → wrong {kind:'thing'} once`, we.length === 1 && we[0].kind === 'thing' && we[0].id === wrongId, we);
+      const st1 = await W(P, id => ({ misses: KD.debug.world.misses, state: KD.debug.world.state, phase: KD.debug.world.phase, m: KD.debug.world.moundById(id).state, stars: KD.debug.world.stars }), wrongId);
+      check(`${n} wrong: 1 miss, the round goes on (no fail state), the mug stays in its open hole, no lift (fountain), stars still 3`, st1.misses === 1 && st1.state === 'round' && st1.phase === 'dig' && st1.m === 'open' && (await evs(P, 'fountain')).length === 0 && st1.stars === 3, st1);
+      // the digger after a wrong dig: waits parked or backs off to the rest spot — never on Lala, inside the screen
+      await sleep(900);
+      {
+        const dgw = await W(P, () => { const w = KD.debug.world, b = w._diggerBodyBox(), B = w._bunBox(); return { st: w.digger.state, body: b, bun: B, box: w.diggerBox(), W: w.layout.W, H: w.layout.H, ins: w.layout.ins }; });
+        check(`${n} digger after the wrong dig: '${dgw.st}', not on Lala, inside the screen`, ['wait', 'home'].includes(dgw.st) && !ovl(dgw.body, dgw.bun) && !offScreen(dgw.box, dgw), dgw);
+        // tap the idle digger twice quickly → one honk per waitTapGap 0.35 s (world time)
+        const ds = await diggerSpot(P);
+        if (ds) {
+          await clearEv(P); const s0 = await W(P, () => ({ mi: KD.debug.world.misses, np: KD.debug.world._noProg }));
+          await tap(P, ds, 40); await tap(P, ds, 40); await sleep(500); await tap(P, ds, 40); await sleep(200);
+          const hk = (await evs(P, 'honk')).filter(e => e.tap), s1 = await W(P, () => ({ mi: KD.debug.world.misses, np: KD.debug.world._noProg }));
+          const gaps = hk.slice(1).map((e, i) => e.wt - hk[i].wt);
+          check(`${n} digger tap (idle): 3 taps → ${hk.length} honks, ≥ 0.35 s apart (world), honk i = 0; no sandTap / miss / no-progress`, hk.length >= 2 && hk.length <= 3 && gaps.every(g => g >= 0.35 - 1e-6) && hk.every(e => e.i === 0) && (await evs(P, 'sandTap')).length === 0 && s1.mi === s0.mi && s1.np === s0.np, { hk: hk.map(e => +e.wt.toFixed(2)), gaps, s0, s1, ev: await evTypes(P) });
+        } else check(`${n} digger tap (idle): found a tappable point on the digger body`, false, dgw);
+      }
       await sleep(300);
       let lg = await vlog(P, n0);
       const names = await W(P, ({ a, b }) => [KD.I18N.name('en', 'color', a), KD.I18N.name('en', 'color', b)], { a: we[0] && we[0].got && we[0].got.nameValue, b: we[0] && we[0].want && we[0].want.nameValue });
@@ -461,7 +570,7 @@ const G = {
       const sand = await W(P, () => {
         const w = KD.debug.world, L = w.layout, v = KD.debug.view(), B = w._bunBox();
         for (let y = L.groundY - 20; y > L.field.y0 - 30; y -= 13) for (let x = L.field.x0; x < L.field.x1; x += 13) {
-          if (w._moundAt(x, y)) continue; if (x >= B.x && x <= B.x + B.w && y >= B.y && y <= B.y + B.h) continue;
+          if (w._moundAt(x, y) || w._diggerHit(x, y)) continue; if (x >= B.x && x <= B.x + B.w && y >= B.y && y <= B.y + B.h) continue;
           let near = false; for (const m of w.mounds) { const h = w.moundHit(m.id); if (Math.hypot(h.x - x, h.y - y) < h.r + 40) near = true; } if (near) continue;
           const p = KD.debug.toScreen(x, y); if (window.__probe(p).ok) return p;
         }
@@ -488,8 +597,9 @@ const G = {
       await until(P, () => window.__ev.some(e => e.type === 'reveal'), null, 6000).catch(() => {});
       const dg = await evs(P, 'dig'), rv = await evs(P, 'reveal');
       const fastT = rv.length && dg.length ? rv[0].wt - dg[0].wt : null;
-      const single = await W(P, () => KD.debug.world.cfg.shovelIn + KD.debug.world.cur.scoops * KD.debug.world.cfg.autoScoop);
-      check(`${n} faster: re-tapping the digging dune → dig{again, added} and the reveal comes sooner (${fastT && fastT.toFixed(2)} s vs ${single.toFixed(2)} s single)`, dg.some(e => e.again && e.added) && fastT != null && fastT < single - 0.1, { dg: dg.map(e => [e.again, e.added, e.queued]), fastT, wall: Date.now() - tStart });
+      const cf = await W(P, () => ({ firstScoop: KD.debug.world.cfg.firstScoop, autoScoop: KD.debug.world.cfg.autoScoop, n: KD.debug.world.cur.scoops }));
+      const single = revealSpec(await W(P, () => window.__ev), cf, cf.n).spec;
+      check(`${n} faster: re-tapping the digging mound → dig{again, added} and the reveal comes sooner (${fastT && fastT.toFixed(2)} s vs ${single.toFixed(2)} s for one tap with the same drive)`, dg.some(e => e.again && e.added) && fastT != null && fastT < single - 0.1, { dg: dg.map(e => [e.again, e.added, e.queued]), fastT, single, wall: Date.now() - tStart });
       check(`${n} faster: extra taps on the digging mound are not busy / misses`, (await evs(P, 'busy')).length === 0 && await W(P, () => KD.debug.world.misses === 1));
       const done = await playRoundByTouch(P);
       await until(P, () => window.__ev.some(e => e.type === 'roundDone'), null, 10000).catch(() => {});
@@ -503,12 +613,12 @@ const G = {
       await P.ctx.close();
     }
   },
-  // the whirlwind from one tap in later chapters + the optional RUB gesture (still counts strokes → extra gusts, never needed)
+  // the digger from one tap in later chapters + the optional RUB gesture (strokes queue fast scoops, never needed)
   // + the once-per-session TAP demo, all by real CDP touch
-  async whirl(check) {
+  async scoop(check) {
     for (const [n, d] of [['iphoneP', DEV.iphoneP], ['ipadL', DEV.ipadL], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP]]) {
       const P = await open(d, 'mute=1&seed=5&age=4');
-      // ---- baseline: ONE tap, the whirlwind keeps gusting by itself (autoScoop)
+      // ---- baseline: ONE tap, the digger drives over and keeps scooping by itself (firstScoop, then autoScoop)
       await startTopic(P, 'colors', 2, 'w.cfg.surpriseTypes = []; w.round = 1;');
       let tgt = await W(P, () => KD.debug.world.stepInfo.targets[0]);
       await clearEv(P);
@@ -516,10 +626,11 @@ const G = {
       await until(P, () => window.__ev.some(e => e.type === 'reveal'), null, 8000).catch(() => {});
       let dg = await evs(P, 'dig'), rv = await evs(P, 'reveal');
       const tapT = rv.length && dg.length ? rv[0].wt - dg[0].wt : null;
-      const spec = await W(P, () => KD.debug.world.cfg.shovelIn + KD.debug.world.cur.scoops * KD.debug.world.cfg.autoScoop);
-      check(`${n} tap: one tap, chapter 3 — the whirlwind opens the dune alone (reveal after ${tapT && tapT.toFixed(2)} s; spec ${spec.toFixed(2)} s ≈ 1.3)`, tapT != null && Math.abs(tapT - spec) < 0.12 && tapT < 1.6 && dg.length === 1 && !dg[0].rub, { tapT, dg });
+      const cf = await W(P, () => ({ firstScoop: KD.debug.world.cfg.firstScoop, autoScoop: KD.debug.world.cfg.autoScoop, n: KD.debug.world.cur.scoops }));
+      const rs = revealSpec(await W(P, () => window.__ev), cf, cf.n);
+      check(`${n} tap: one tap, chapter 3 — the digger opens the mound alone (reveal after ${tapT && tapT.toFixed(2)} s; spec drive ${rs.drive.toFixed(2)} + ${cf.firstScoop} + ${cf.n - 1}·${cf.autoScoop} = ${rs.spec.toFixed(2)} s, contract ≤ 2.09 s)`, tapT != null && Math.abs(tapT - rs.spec) < 0.06 && tapT <= 2.15 && dg.length === 1 && !dg[0].rub && (await evs(P, 'scoop')).length === cf.n, { tapT, rs, dg });
 
-      // one round (colors, chapter 2, round 2: ≥ 3 dunes): C empty sand → D wrong dune (+ busy rub on the target while
+      // one round (colors, chapter 2, round 2: ≥ 3 mounds): C empty sand → D wrong dune (+ busy rub on the target while
       // it digs) → B the open wrong hole → A the right drift (timing). Rubs use ONE touchMove per swing (±50 CSS px):
       // CDP touch dispatch is slow here (≈ 0.2–0.45 s per event under load), so 5 sub-moves per swing would be a very slow rub.
       await startTopic(P, 'colors', 1, 'w.cfg.surpriseTypes = []; w.round = 1;');
@@ -574,7 +685,8 @@ const G = {
       const rubT = rv.length && dg.length ? rv[0].wt - dg[0].wt : null;
       const lgRub = await vlog(P, n0);
       check(`${n} rub: zig-zag ±50 px on the right dune → dig {rub: true} + rub strokes on that dune`, dg.length >= 1 && dg[0].rub === true && dg[0].id === tgt && rubs.length >= 2 && rubs.every(e => e.id === tgt), { dg: dg.map(e => [e.id, e.again, e.rub, e.added]), rubs: rubs.map(e => [e.id, e.result, e.dir, +e.wt.toFixed(2)]) });
-      check(`${n} rub: rubbing is a bonus — not slower than one tap (reveal ${rubT && rubT.toFixed(2)} s vs tap ${tapT && tapT.toFixed(2)} s; best case shovelIn + 3·scoopFast = 0.85)`, rubT != null && tapT != null && rubT <= tapT + 0.02, { rubT, tapT, rubs: rubs.map(e => +(e.wt - dg[0].wt).toFixed(2)) });
+      const rsRub = revealSpec(await W(P, () => window.__ev), cf, cf.n);
+      check(`${n} rub: rubbing is a bonus — not slower than one tap with the same drive (reveal ${rubT && rubT.toFixed(2)} s vs ${rsRub.spec.toFixed(2)} s)`, rubT != null && rubT <= rsRub.spec + 0.02, { rubT, rsRub, rubs: rubs.map(e => +(e.wt - dg[0].wt).toFixed(2)) });
       check(`${n} rub: queued scoops ≤ rubMaxQueued 3 and never more than the scoops needed`, dg.every(e => (e.queued || 0) <= 3) && (await evs(P, 'scoop')).length === (await W(P, () => KD.debug.world.cur.scoops)), { q: dg.map(e => e.queued), sc: (await evs(P, 'scoop')).length });
       const strokeLines = await W(P, () => { const s = new Set(); for (let i = 0; i < 80; i++) { s.add(KD.I18N.t('en', 'scoop')); s.add(KD.I18N.t('en', 'rub')); } return [...s]; });
       const perStroke = lgRub.filter(l => strokeLines.includes(l.text));
@@ -611,50 +723,46 @@ const G = {
       await P.ctx.close();
     }
   },
-  // the fennec POUNCE in the round-end cheer: crouch → leap (jump) → head-first dive → pop out + hop home; Lala's pose box and
-  // the whole-move box stay on screen (safe insets), clear of the bubble — all 4 viewports + rotating mid-pounce
-  async pounce(check) {
-    const cases = [['iphoneP', DEV.iphoneP], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP], ['ipadL', DEV.ipadL], ['iphone L→P mid-pounce', DEV.iphoneL, DEV.iphoneP], ['ipad L→P mid-pounce', DEV.ipadL, DEV.ipadP], ['iphone P→L mid-pounce', DEV.iphoneP, DEV.iphoneL]];
+  // the round-end PARTY in the cheer: the digger drives to digHome → Lala hops on (slide) → sits (pounce) → wheelie + honk ×2 →
+  // hops off (popOut) → back home. Lala's pose box, the whole-move box (slideBox) and the digger box stay on screen (safe
+  // insets), clear of the bubble — all 4 viewports + rotating mid-party
+  async party(check) {
+    const cases = [['iphoneP', DEV.iphoneP], ['iphoneL', DEV.iphoneL], ['ipadP', DEV.ipadP], ['ipadL', DEV.ipadL], ['iphone L→P mid-party', DEV.iphoneL, DEV.iphoneP], ['ipad L→P mid-party', DEV.ipadL, DEV.ipadP], ['iphone P→L mid-party', DEV.iphoneP, DEV.iphoneL]];
     for (const [n, d, d2] of cases) {
       const P = await open(d, 'mute=1&seed=6&age=4');
       await startTopic(P, 'colors', 0, 'w.cfg.surpriseTypes = [];');
-      await W(P, () => {
-        window.__sl = [];
-        window.__slT = setInterval(() => {
-          const w = KD.debug.world, b = w.bun, L = w.layout;
-          if (w.state === 'roundDone' || b.slide > 0 || b.slideX > 0 || b.jumpY > 0)
-            window.__sl.push({ sl: b.slide, x: b.slideX, j: b.jumpY, mood: b.mood, pb: w.pounceBox(), box: w.slideBox(), W: L.W, H: L.H, ins: L.ins, bub: L.bubble, st: w.state,
-              fin: [b.slideX, b.jumpY].every(Number.isFinite) });
-        }, 16);
-      });
       await clearEv(P);
+      await digSample(P, null);
       const ok = await playRoundByTouch(P);
       if (d2) { await until(P, () => KD.debug.world.bun.mood === 'jump' && KD.debug.world.bun.slideX > 20, null, 8000).catch(() => {}); await P.page.setViewportSize(d2.viewport); await sleep(300); }
-      await until(P, () => window.__ev.some(e => e.type === 'popOut') && KD.debug.world.state !== 'roundDone', null, 10000).catch(() => {});
+      await until(P, () => window.__ev.some(e => e.type === 'popOut') && KD.debug.world.state !== 'roundDone', null, 12000).catch(() => {});
       await sleep(250);
-      const r = await W(P, () => {
-        clearInterval(window.__slT);
-        const S = window.__sl, bad = [], badMove = [], bubHit = [];
-        const out = (b, s) => { const i = s.ins || { left: 0, right: 0, top: 0, bottom: 0 }; return b.x < i.left - 1 || b.x + b.w > s.W - i.right + 1 || b.y < i.top - 1 || b.y + b.h > s.H + 1; };
-        const hit = (b, u) => u && b.x < u.x + u.w && b.x + b.w > u.x && b.y < u.y + u.h && b.y + b.h > u.y;
-        for (const s of S) {
-          if (out(s.pb, s)) bad.push({ pb: s.pb, W: s.W, H: s.H, ins: s.ins, x: s.x, j: s.j, mood: s.mood });
-          if (s.sl > 0 && out(s.box, s)) badMove.push({ box: s.box, W: s.W, H: s.H });
-          if ((s.sl > 0 || s.j > 0) && hit(s.pb, s.bub)) bubHit.push({ pb: s.pb, bub: s.bub, mood: s.mood });
-        }
-        const w = KD.debug.world, E = window.__ev, at = t => E.findIndex(e => e.type === t);
-        return { n: S.length, maxX: Math.max(0, ...S.map(s => s.x)), maxJ: Math.max(0, ...S.map(s => s.j)), moods: [...new Set(S.map(s => s.mood))], fin: S.every(s => s.fin),
-          bad: bad.slice(0, 3), nbad: bad.length, nmove: badMove.length, move: badMove.slice(0, 2), nbub: bubHit.length, bub: bubHit.slice(0, 2),
-          end: { sl: w.bun.slide, x: w.bun.slideX, j: w.bun.jumpY, mood: w.bun.mood }, cnt: ['slide', 'pounce', 'popOut', 'slidePuff', 'twirl'].map(t => E.filter(e => e.type === t).length),
-          order: at('roundDone') < at('slide') && at('slide') < at('pounce') && at('pounce') < at('popOut'), dist: (E.find(e => e.type === 'slide') || {}).dist };
-      });
-      check(`${n} pounce: round done by touch → slide (take-off, dist ${r.dist && r.dist.toFixed(0)}) → pounce → popOut, once each, no slidePuff / twirl`, ok && r.order && r.cnt[0] === 1 && r.cnt[1] === 1 && r.cnt[2] === 1 && r.cnt[3] === 0 && r.cnt[4] === 0 && r.dist > 0, r);
-      check(`${n} pounce: moods crouch(cheer) → jump → dive seen, she leaves the ground (max jumpY ${r.maxJ.toFixed(0)}) and moves right (max ${r.maxX.toFixed(0)})`, ['jump', 'dive'].every(m => r.moods.includes(m)) && r.maxJ > 5 && r.maxX > 20 && r.fin, { moods: r.moods, maxJ: r.maxJ, maxX: r.maxX, fin: r.fin });
-      check(`${n} pounce: Lala's pose box stays inside the screen (safe insets) in all ${r.n} samples`, r.n > 10 && r.nbad === 0, r.bad);
-      check(`${n} pounce: the whole-move box (slideBox) stays inside the screen`, r.nmove === 0, r.move);
-      check(`${n} pounce: the leaping / diving pose never overlaps the speech bubble`, r.nbub === 0, r.bub);
-      check(`${n} pounce: Lala is back home on her feet (slide 0, slideX 0, jumpY 0) after the cheer`, r.end.sl === 0 && Math.abs(r.end.x) < 0.5 && Math.abs(r.end.j) < 0.5, r.end);
-      noErr(check, n + ' pounce', P);
+      const S = (await digStop(P)).filter(s => s.state === 'roundDone' || s.sl > 0 || s.slX > 0 || s.jY > 0);
+      const E = await W(P, () => window.__ev);
+      const at = t => E.findIndex(e => e.type === t), cnt = t => E.filter(e => e.type === t).length;
+      const honks = E.filter(e => e.type === 'honk' && !e.tap), sl = E.find(e => e.type === 'slide'), po = E.find(e => e.type === 'pounce'), pop = E.find(e => e.type === 'popOut');
+      const rd = E.find(e => e.type === 'roundDone');
+      const order = at('roundDone') >= 0 && at('roundDone') < at('slide') && at('slide') < at('pounce') && at('pounce') < at('popOut');
+      check(`${n} party: round done by touch → slide (hop on, dist ${sl && sl.dist.toFixed(0)}) → pounce (sits) → popOut (hops off), once each`, ok && order && cnt('slide') === 1 && cnt('pounce') === 1 && cnt('popOut') === 1 && sl.dist > 0, { ok, order, ty: E.map(e => e.type).slice(-30) });
+      check(`${n} party: two honks (i 1, 2) while she rides, between pounce and popOut`, honks.length === 2 && honks[0].i === 1 && honks[1].i === 2 && po && pop && honks.every(h => h.wt >= po.wt && h.wt <= pop.wt), honks.map(h => [h.i, +h.wt.toFixed(2)]));
+      // the digger drove home first (layout.digHome, face +1); Lala takes off only once it is parked
+      const dh = E.filter(e => e.type === 'drive' && rd && e.wt >= rd.wt);
+      const atSlide = S.find(s => sl && s.wt >= sl.wt - 1e-6) || S[S.length - 1];
+      check(`${n} party: the digger is parked at the party spot (w._partyAt, QA fix: never on a mound) when Lala hops on (${dh.length} drive(s) home)`, !!atSlide && !atSlide.driving && Math.hypot(atSlide.x - atSlide.home.x, atSlide.y - atSlide.home.y) < 2 && atSlide.face === (atSlide.home.face || 1), atSlide && { x: atSlide.x, y: atSlide.y, home: atSlide.home, face: atSlide.face, driving: atSlide.driving, dh });
+      const ride = S.filter(s => s.mood === 'dive');
+      const maxW = Math.max(0, ...S.map(s => s.wheelie)), moods = [...new Set(S.map(s => s.mood))];
+      check(`${n} party: moods jump → dive (riding) seen, a wheelie (max ${maxW.toFixed(2)}), digger state 'party' while riding`, ['jump', 'dive'].every(m => moods.includes(m)) && maxW > 0.5 && ride.some(s => s.st === 'party'), { moods, maxW, st: [...new Set(ride.map(s => s.st))] });
+      const badPose = S.filter(s => offScreen(s.pb, s)), badBub = S.filter(s => (s.sl > 0 || s.jY > 0) && ovl(s.pb, s.bubble));
+      check(`${n} party: Lala's pose box stays inside the screen (safe insets) in all ${S.length} samples`, S.length > 10 && badPose.length === 0, badPose.slice(0, 2).map(s => ({ pb: s.pb, W: s.W, H: s.H, ins: s.ins, mood: s.mood })));
+      check(`${n} party: Lala's hop / ride pose never overlaps the speech bubble`, badBub.length === 0, badBub.slice(0, 2).map(s => ({ pb: s.pb, bub: s.bubble, mood: s.mood })));
+      const sb = await W(P, () => { const w = KD.debug.world, L = w.layout; return { box: w.slideBox(), W: L.W, H: L.H, ins: L.ins }; });
+      check(`${n} party: the whole-move box (slideBox) is inside the screen`, !offScreen(sb.box, sb), sb);
+      const db = diggerBad(S);
+      check(`${n} party: the digger (incl. wheelie) stays inside the safe screen, off the bubble / HUD, no NaN`, db.off.length === 0 && db.over.length === 0 && db.nan.length === 0, { off: db.off.slice(0, 2), over: db.over.slice(0, 2), nan: db.nan.length });
+      const end = await W(P, () => { const w = KD.debug.world, b = w.bun; return { sl: b.slide, x: b.slideX, j: b.jumpY, mood: b.mood, wheelie: w.digger.wheelie, dst: w.digger.state, state: w.state }; });
+      check(`${n} party: Lala is back home on her feet (slide 0, slideX 0, jumpY 0), wheelie 0 after the cheer`, end.sl === 0 && Math.abs(end.x) < 0.5 && Math.abs(end.j) < 0.5 && end.wheelie === 0, end);
+      check(`${n} party: cheer length ≤ cheerMax 6 s (roundDone → clear ${rd && E.find(e => e.type === 'clear') ? (E.find(e => e.type === 'clear').wt - rd.wt).toFixed(2) : '?'} s)`, rd && E.find(e => e.type === 'clear') && E.find(e => e.type === 'clear').wt - rd.wt <= 6 + 1.2, E.filter(e => ['roundDone', 'clear'].includes(e.type)).map(e => [e.type, e.wt]));
+      noErr(check, n + ' party', P);
       await P.ctx.close();
     }
   },
@@ -662,7 +770,7 @@ const G = {
     for (const [n, d, age, L] of [['ipadP', DEV.ipadP, 4, 'en'], ['iphoneL', DEV.iphoneL, 5, 'vi'], ['iphoneP', DEV.iphoneP, 6, 'en']]) {
       const P = await open(d, `mute=1&seed=7&age=${age}&lang=${L}`);
       await startTopic(P, 'count', 1, 'w.cfg.surpriseTypes = []; w.round = 2;');
-      const info = await W(P, () => { const w = KD.debug.world, s = w.stepInfo; return { need: s.need, targets: s.targets.slice(), mode: s.mode, n: w.mounds.length, steps: w.cur.steps.map(x => x.mode) }; });
+      const info = await W(P, () => { const w = KD.debug.world, s = w.stepInfo; return { need: s.need, targets: s.targets.slice(), mode: s.mode, n: w.mounds.length, steps: w.cur.steps.map(x => x.mode), scoops: w.cur.scoops }; });
       check(`${n} count: count step with N + spares (N ${info.need}, mounds ${info.n})`, info.mode === 'count' && info.n > info.need, info);
       const n0 = await vlen(P); await clearEv(P);
       for (let i = 0; i < info.need; i++) {
@@ -677,11 +785,19 @@ const G = {
       await until(P, () => window.__ev.some(e => e.type === 'stepDone'), null, 8000).catch(() => {});
       const fe = (await evs(P, 'found')).filter(e => e.count);
       check(`${n} count: N finds counted 1..N`, fe.length === info.need && fe.every((e, i) => e.count.i === i + 1 && e.count.n === info.need), fe.map(e => e.count));
-      check(`${n} count: the counted finds are seashells (thing.kind 'shell')`, fe.length === info.need && fe.every(e => e.thing && e.thing.kind === 'shell'), fe.map(e => e.thing));
+      check(`${n} count: the counted finds are pinecones (thing.kind 'cone')`, fe.length === info.need && fe.every(e => e.thing && e.thing.kind === 'cone'), fe.map(e => e.thing));
+      check(`${n} count: counting digs take 2 scoops (MECHANICS §0)`, info.scoops === 2 && (await evs(P, 'scoop')).length >= 2 * info.need && (await evs(P, 'scoop')).length <= 2 * info.need + 2, { scoops: info.scoops, ev: (await evs(P, 'scoop')).length });
       await until(P, k => window.__ev.filter(e => e.type === 'fountain').length >= k, info.need, 6000).catch(() => {});
-      check(`${n} count: every counted shell rides its own water spring (${info.need} fountain events)`, (await evs(P, 'fountain')).length === info.need, await evTypes(P));
-      const after = await W(P, t => ({ st: KD.debug.world.state, spares: t.map(id => KD.debug.world.moundById(id) && KD.debug.world.moundById(id).state) }), info.targets.slice(info.need));
-      check(`${n} count: the step ends at N, the spares stay buried`, (await evs(P, 'stepDone')).length >= 1 && after.spares.every(s => s === 'buried'), after);
+      {   // a new dig while the bucket still lifts floats the find off at once (MECHANICS §0): every find is lifted unless the
+          // next dig started before the lift could begin (liftUnder 0.25 s); every find reaches the bunting
+        await until(P, k => window.__ev.filter(e => e.type === 'shelved').length >= k, info.need, 6000).catch(() => {});
+        const E = await W(P, () => window.__ev), fd = E.filter(e => e.type === 'found'), fo = E.filter(e => e.type === 'fountain');
+        const miss = fd.filter(f => !fo.some(x => x.id === f.id) && !E.some(e => e.type === 'dig' && !e.again && e.wt >= f.wt - 1e-6 && e.wt <= f.wt + 0.25 + 0.02));
+        check(`${n} count: the bucket lifts every counted pinecone (${fo.length} lifts; ${fd.length - fo.length} floated off early by the next tap), all ${info.need} reach the bunting`, miss.length === 0 && E.filter(e => e.type === 'shelved').length === info.need, { miss, fo: fo.length, shelved: E.filter(e => e.type === 'shelved').length });
+      }
+      // event-based (the next round may already have started when this runs): no dig / reveal on a spare before stepDone
+      const after = await W(P, sp => { const E = window.__ev, k = E.findIndex(e => e.type === 'stepDone'); return { k, touched: E.slice(0, k < 0 ? E.length : k).filter(e => ['dig', 'reveal', 'found', 'wrong'].includes(e.type) && sp.includes(e.id)).map(e => e.type + ':' + e.id) }; }, info.targets.slice(info.need));
+      check(`${n} count: the step ends at N, the spares stay buried`, after.k >= 0 && after.touched.length === 0, after);
       await sleep(800);
       const lg = await vlog(P, n0), words = await W(P, ({ N, L }) => { const a = []; for (let i = 1; i <= N; i++) a.push(KD.I18N.sayCount(L, i)); return a; }, { N: info.need, L });
       check(`${n} count: counted aloud in ${L} (${words.join(' ')})`, words.every(w => lg.some(l => l.text === w && l.lang === L)), { words, lg: lg.map(l => l.text) });
@@ -700,7 +816,7 @@ const G = {
       const sand = await W(P, () => {
         const w = KD.debug.world, L = w.layout, B = w._bunBox();
         for (let y = L.groundY - 20; y > L.field.y0 - 30; y -= 13) for (let x = L.field.x1; x > L.field.x0; x -= 13) {
-          if (w._moundAt(x, y)) continue; if (x >= B.x && x <= B.x + B.w && y >= B.y && y <= B.y + B.h) continue;
+          if (w._moundAt(x, y) || w._diggerHit(x, y)) continue; if (x >= B.x && x <= B.x + B.w && y >= B.y && y <= B.y + B.h) continue;
           let near = false; for (const m of w.mounds) { const h = w.moundHit(m.id); if (Math.hypot(h.x - x, h.y - y) < h.r + 30) near = true; } if (near) continue;
           if (!w._inField(x, y)) continue;
           const p = KD.debug.toScreen(x, y); if (window.__probe(p).ok) return p;
@@ -833,13 +949,18 @@ const G = {
       await P.page.setViewportSize(d2.viewport); await sleep(700);
       const L = await W(P, () => ({ W: KD.debug.world.layout.W, H: KD.debug.world.layout.H, portrait: KD.debug.world.layout.portrait }));
       check(`${n} rotate mid-dig (dig ${mid.d.toFixed(2)}): layout re-flows to the new orientation`, mid.dig && (L.W > L.H) === (d2.viewport.width > d2.viewport.height), { mid, L });
-      const pr = await W(P, () => { const w = KD.debug.world, bad = []; for (const m of w.mounds) { const r = window.__probe(KD.debug.moundScreen(m.id)); if (!r.ok) bad.push({ id: m.id, r }); if (m.x - m.w / 2 < 0 || m.x + m.w / 2 > w.layout.W) bad.push({ id: m.id, off: [m.x, m.w] }); } const S = w.shovel; return { bad, sh: { x: S.x, y: S.y, st: S.state } }; });
-      check(`${n} rotate: all ${nm} dunes inside the new screen, tap points clear of HUD/bubble/carpet`, pr.bad.length === 0, pr.bad.slice(0, 3));
+      await digSample(P, a);
+      const pr = await W(P, () => { const w = KD.debug.world, bad = []; for (const m of w.mounds) { const r = window.__probe(KD.debug.moundScreen(m.id)); if (!r.ok) bad.push({ id: m.id, r }); if (m.x - m.w / 2 < 0 || m.x + m.w / 2 > w.layout.W || m.y > w.layout.H) bad.push({ id: m.id, off: [m.x, m.y, m.w] }); if (m.hasThing && m.state !== 'digging' && (m.thingX < 0 || m.thingX > w.layout.W || m.thingY - m.size < 0 || m.thingY > w.layout.H)) bad.push({ id: m.id, thing: [m.thingX, m.thingY, m.size] }); } for (const f of w.flying) if (f.x < 0 || f.x > w.layout.W || f.y < 0 || f.y > w.layout.H) bad.push({ flying: [f.x, f.y] }); return { bad }; });
+      check(`${n} rotate: all ${nm} mounds (and the things not mid-dig) inside the new screen, tap points clear of HUD/bubble/bunting`, pr.bad.length === 0, pr.bad.slice(0, 3));
       await until(P, () => window.__ev.some(e => e.type === 'found' || e.type === 'wrong'), null, 6000).catch(() => {});
       await until(P, () => window.__ev.some(e => e.type === 'shelved'), null, 6000).catch(() => {});
       const sh = await W(P, id => { const w = KD.debug.world, s = w.layout.shelf; return { found: window.__ev.some(e => e.type === 'found' && e.id === id), shelved: window.__ev.some(e => e.type === 'shelved'), items: w.shelfItems.map(i => [Math.round(i.x), Math.round(i.y)]), shelf: [s.x, s.y, s.w, s.h] }; }, a);
+      const SR = await digStop(P), dbr = diggerBad(SR);
+      const parkedR = SR.filter(s => s.st === 'dig' && !s.driving && s.dig === 'scoop' && s.m), onTopR = parkedR.filter(s => s.foot.x < s.m.x + 0.25 * s.item && s.foot.x + s.foot.w > s.m.x - 0.25 * s.item);
+      check(`${n} rotate: after the turn the digger (${SR.length} frames) stays inside the safe screen, off the bubble / HUD, no NaN`, SR.length > 10 && dbr.off.length === 0 && dbr.over.length === 0 && dbr.nan.length === 0, { off: dbr.off.slice(0, 2), over: dbr.over.slice(0, 2), nan: dbr.nan.length });
+      check(`${n} rotate: the digger re-parks beside the mound (not on it, not on Lala)`, onTopR.length === 0 && !SR.some(s => !s.driving && ['dig', 'wait', 'lift'].includes(s.st) && ovl(s.body, s.bun)), { onTop: onTopR.slice(0, 2).map(s => ({ foot: s.foot, mx: s.m.x })) });
       check(`${n} rotate: the running dig completes (found + shelved)`, sh.found && sh.shelved, sh);
-      check(`${n} rotate: carpet finds sit on the new flying carpet`, sh.items.every(([x, y]) => x >= sh.shelf[0] && x <= sh.shelf[0] + sh.shelf[2] && y >= sh.shelf[1] && y <= sh.shelf[1] + sh.shelf[3] + 4), sh);
+      check(`${n} rotate: finds sit on the new camp bunting`, sh.items.every(([x, y]) => x >= sh.shelf[0] && x <= sh.shelf[0] + sh.shelf[2] && y >= sh.shelf[1] && y <= sh.shelf[1] + sh.shelf[3] + 4), sh);
       // rotate back while a second dig runs, then finish the round
       const b = await W(P, () => { const x = KD.debug.answer(); return x && x.mound; });
       if (b) { await tap(P, await moundPt(P, b)); await sleep(200); await P.page.setViewportSize(d1.viewport); await sleep(700); }
@@ -850,7 +971,7 @@ const G = {
       await P.ctx.close();
     }
     // rotation MID-RUB: the finger is down and rubbing when the screen turns; the drag cancels cleanly, the moves that
-    // follow (same finger, old coordinates) do nothing, the dunes re-flow inside the new screen, the dig still completes
+    // follow (same finger, old coordinates) do nothing, the mounds re-flow inside the new screen, the dig still completes
     for (const [n, d1, d2] of pairs) {
       const P = await open(d1, 'mute=1&seed=12&age=4');
       await startTopic(P, 'colors', 1, 'w.cfg.surpriseTypes = []; w.round = 1;');
@@ -870,7 +991,7 @@ const G = {
       check(`${n} rotate mid-rub (rubbing: ${atRot && atRot.before.rubs} strokes, dig ${atRot && atRot.before.dig}): the press is dropped on resize (world._press null)`, atRot && atRot.before.press && atRot.before.dig && !atRot.press && (atRot.W > atRot.H) === (d2.viewport.width > d2.viewport.height), atRot);
       check(`${n} rotate mid-rub: later moves / the lift of that finger do nothing (no rub / dig / soft / sandTap / busy / wrong)`, after.late.length === 0 && !after.press, after);
       const pr = await W(P, () => { const w = KD.debug.world, bad = []; for (const m of w.mounds) { const r = window.__probe(KD.debug.moundScreen(m.id)); if (!r.ok) bad.push({ id: m.id, r }); if (m.x - m.w / 2 < 0 || m.x + m.w / 2 > w.layout.W || m.y > w.layout.H) bad.push({ id: m.id, off: [m.x, m.y, m.w] }); } return bad; });
-      check(`${n} rotate mid-rub: dunes inside the new screen, tap points clear of HUD/bubble/shelf`, pr.length === 0, pr.slice(0, 3));
+      check(`${n} rotate mid-rub: mounds inside the new screen, tap points clear of HUD/bubble/shelf`, pr.length === 0, pr.slice(0, 3));
       await until(P, () => window.__ev.some(e => e.type === 'found' || e.type === 'wrong'), null, 8000).catch(() => {});
       check(`${n} rotate mid-rub: the dig the rub started completes (found, no wrong, no miss)`, (await evs(P, 'found')).length === 1 && (await evs(P, 'wrong')).length === 0 && await W(P, () => KD.debug.world.misses === 0), await evTypes(P));
       await clearEv(P);
@@ -963,7 +1084,10 @@ const G = {
           badLines: lines.filter(t => !t.trim() || /[{}]|undefined|NaN|\bnull\b/.test(t)).slice(0, 3), vi: lines.filter(t => /[ạàáảãđươ]/i.test(t)).length, lines: lines.length,
           levels: ty.level, talks: ty.talk, surprises: (ty.chipmunk || 0) + (ty.robin || 0),
           found: ty.found || 0, fountain: ty.fountain || 0, oasis: ty.oasis || 0, shelved: ty.shelved || 0, slide: ty.slide || 0, pounce: ty.pounce || 0, popOut: ty.popOut || 0, roundDone: ty.roundDone || 0,
-          removed: ['twirl', 'rubDemo', 'slidePuff', 'hatch'].filter(t => ty[t]), tapDemo: ty.tapDemo || 0, rubDig: window.__ev.filter(e => e.type === 'dig' && !e.again && e.rub).length, digs: window.__ev.filter(e => e.type === 'dig' && !e.again).length,
+          removed: ['twirl', 'rubDemo', 'slidePuff', 'hatch', 'fling', 'sandLand'].filter(t => ty[t]),
+          scoop: ty.scoop || 0, dump: ty.dump || 0, bigLand: window.__ev.filter(e => e.type === 'clodLand' && e.big).length, reveal: ty.reveal || 0, wrong: ty.wrong || 0,
+          drive: ty.drive || 0, park: ty.park || 0, rideHonk: window.__ev.filter(e => e.type === 'honk' && !e.tap).length,
+          digIds: window.__ev.filter(e => e.type === 'dig' && !e.again).length, tapDemo: ty.tapDemo || 0, rubDig: window.__ev.filter(e => e.type === 'dig' && !e.again && e.rub).length, digs: window.__ev.filter(e => e.type === 'dig' && !e.again).length,
           texts: lines.concat([document.getElementById('bubbleText').textContent]),
           scoopLine: (() => { const s = new Set(); for (let i = 0; i < 80; i++) s.add(KD.I18N.t(L, 'scoop')); return lines.some(t => s.has(t)); })(),
           jets: KD.debug.world.mounds.every(m => [m.jet || 0, m.oasis || 0].every(Number.isFinite)) };
@@ -972,19 +1096,20 @@ const G = {
       check(`${tag}: reaches the done screen (${((Date.now() - t0) / 1000).toFixed(0)} s, ${r.stats.rounds} rounds, ${r.talks} talks, ${r.surprises} surprises)`, ok && r.doneShown && r.againOn, info || r);
       check(`${tag}: 4 chapters × 4 rounds, Talk time after each chapter`, r.stats.rounds === 16 && r.talks === 4, { rounds: r.stats.rounds, talks: r.talks });
       check(`${tag}: stars only go up; sessionDone = world = HUD = done panel (${r.sd})`, r.drops.length === 0 && r.sd === r.world && r.done === r.sd, r);
-      check(`${tag}: mostly taps — rub digs ${r.rubDig} of ${r.digs} first digs (bot rubs ≈ 20 %)`, r.digs > 0 && r.rubDig <= r.digs * 0.5, { rubDig: r.rubDig, digs: r.digs });
-      check(`${tag}: every right find rides a spring (fountain ${r.fountain} = found ${r.found}) and lands on the carpet (shelved ${r.shelved})`, r.found > 0 && r.fountain === r.found && r.shelved === r.found && r.oasis >= r.found * 0.8 && r.jets, { found: r.found, fountain: r.fountain, oasis: r.oasis, shelved: r.shelved });
-      check(`${tag}: a pounce per round (slide ${r.slide} / pounce ${r.pounce} / popOut ${r.popOut} vs roundDone ${r.roundDone}), one tapDemo, no removed snow events`, r.roundDone > 0 && r.slide === r.roundDone && r.pounce === r.roundDone && r.popOut === r.roundDone && r.tapDemo === 1 && r.removed.length === 0, { slide: r.slide, pounce: r.pounce, popOut: r.popOut, rd: r.roundDone, tapDemo: r.tapDemo, removed: r.removed });
+      check(`${tag}: mostly taps — rub digs ${r.rubDig} of ${r.digs} first digs (bot pRub 0.1)`, r.digs > 0 && r.rubDig <= r.digs * 0.35, { rubDig: r.rubDig, digs: r.digs });
+      check(`${tag}: every right find is lifted (fountain ${r.fountain} vs found ${r.found}; ≥ 0.85 — a new dig during the lift floats it off early) and lands on the bunting (shelved ${r.shelved}), saplings ${r.oasis}`, r.found > 0 && r.fountain <= r.found && r.fountain >= r.found * 0.85 && r.shelved === r.found && r.oasis >= r.found * 0.8 && r.jets, { found: r.found, fountain: r.fountain, oasis: r.oasis, shelved: r.shelved });
+      check(`${tag}: every dig reveals (reveal ${r.reveal} = found + wrong ${r.found + r.wrong}); a dump per scoop (${r.dump} / ${r.scoop}), a big clod lands per dump (${r.bigLand}); drives ${r.drive}, parks ${r.park}`, r.reveal === r.found + r.wrong && r.dump === r.scoop && r.bigLand >= r.dump - 2 && r.park >= r.drive * 0.8 && r.park <= r.drive + 1, { reveal: r.reveal, found: r.found, wrong: r.wrong, scoop: r.scoop, dump: r.dump, bigLand: r.bigLand, drive: r.drive, park: r.park });
+      check(`${tag}: a party per round (slide ${r.slide} / pounce ${r.pounce} / popOut ${r.popOut} vs roundDone ${r.roundDone}), 2 ride honks per round (${r.rideHonk}), one tapDemo, no removed events`, r.roundDone > 0 && r.slide === r.roundDone && r.pounce === r.roundDone && r.popOut === r.roundDone && r.rideHonk === 2 * r.roundDone && r.tapDemo === 1 && r.removed.length === 0, { slide: r.slide, pounce: r.pounce, popOut: r.popOut, rd: r.roundDone, rideHonk: r.rideHonk, tapDemo: r.tapDemo, removed: r.removed });
       if (r.scoopLine) scoopSaid++;
       const sw = snowWords(r.texts);
-      check(`${tag}: no snow / aurora / hat / fish words in ${r.texts.length} voice lines`, sw.length === 0, sw.slice(0, 5));
+      check(`${tag}: no desert / oasis / whirlwind / carpet / snow words in ${r.texts.length} voice lines`, sw.length === 0, sw.slice(0, 5));
       check(`${tag}: voice lines clean and all in ${j.lang}`, r.badLines.length === 0 && r.wrongLang === 0 && (j.lang === 'vi' ? r.vi > r.lines * 0.5 : r.vi === 0), r);
       noErr(check, tag, P);
       await P.ctx.close();
     };
     const q = jobs.slice();
     await Promise.all(Array.from({ length: 3 }, async () => { while (q.length) await run(q.shift()); }));
-    check(`bots: the "Whoosh, whoosh!" scoop line (VOICE.md: first gust of the first dig of a chapter) is said in some session (${scoopSaid}/${jobs.length} sessions)`, scoopSaid > 0, { scoopSaid, sessions: jobs.length, note: 'main.js scoop handler tests (e.i || 0) === 0 but world emits scoop i = 1..n' });
+    check(`bots: the "Dig, dig!" scoop line (VOICE.md) is said in some session (${scoopSaid}/${jobs.length} sessions; log-only at speed > 1)`, scoopSaid > 0, { scoopSaid, sessions: jobs.length });
   }
 };
 

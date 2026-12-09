@@ -67,6 +67,7 @@
   var MAX_MOUNDS = 8;          // every supported viewport holds 8 mounds at the largest item size (tests/unit: layout capacity)
   var SHAPES3 = ['circle', 'square', 'triangle', 'star', 'heart'];   // age 3; all 8 from age 4
   var SHAPE_PAIRS = [['square', 'rect'], ['circle', 'oval'], ['square', 'diamond']];   // never together in one round
+  var ANIMAL_PAIRS = [['bear', 'beaver']];   // QA visual P1: round brown ears peeking out look alike → never in one round
   var LETTER_POOL = { en: 'ABCDEFGHIKLMNOPRSTUW', vi: 'ABCDEGHIKLMNOPRSTUVXY' };   // VI + R
   var LOWER_SKIP = 'IL';                                             // capital I and small l look alike
   var LOWER_PAIRS = [['b', 'd'], ['p', 'q'], ['b', 'p'], ['d', 'q'], ['m', 'w'], ['n', 'u']];   // mirror-confusable small letters
@@ -183,11 +184,11 @@
     else k = 2;
     return Math.max(1, Math.min(k, nMounds - 1));
   }
-  /** count N (DESIGN §5.1, capped so N + spares ≤ MAX_MOUNDS): round 0 1–2, round 1 2–3, later 3–5 (≤ 4) / 4–7 (5) / 5–7 (6+);
+  /** count N (DESIGN §5.1, capped so N + spares ≤ MAX_MOUNDS): round 0 1–2, round 1 2–3, later 3–5 (3) / 3–4 (4: QA playtest, the counting chapter ≤ 100 s p90) / 4–7 (5) / 5–7 (6+);
    *  level 0 at ages ≤ 4: 1–2 / 2–3 / 2–3. Never the same N as the previous round when another value fits. */
   function countRange(age, ri, level) {
     var lo, hi;
-    if (ri === 0) { lo = 1; hi = 2; } else if (ri === 1) { lo = 2; hi = 3; } else if (age <= 4) { lo = 3; hi = 5; } else if (age === 5) { lo = 4; hi = 7; } else { lo = 5; hi = 7; }
+    if (ri === 0) { lo = 1; hi = 2; } else if (ri === 1) { lo = 2; hi = 3; } else if (age <= 3) { lo = 3; hi = 5; } else if (age === 4) { lo = 3; hi = 4; } else if (age === 5) { lo = 4; hi = 7; } else { lo = 5; hi = 7; }
     if (level === 0 && age <= 4) { hi = Math.min(hi, 3); lo = Math.min(lo, ri === 0 ? 1 : 2); }   // easy chapter: 2–3 later (varies)
     return [lo, hi];
   }
@@ -308,6 +309,7 @@
           rng.shuffle(pool).forEach(function (a) { var c = initialOf(a, lang); if (c && !byI[c]) byI[c] = a; });
           pool = Object.keys(byI).map(function (c) { return byI[c]; });
         }
+        ANIMAL_PAIRS.forEach(function (pr) { if (pool.indexOf(pr[0]) >= 0 && pool.indexOf(pr[1]) >= 0) pool.splice(pool.indexOf(pr[rng.int(0, 1)]), 1); });
         n = Math.min(n, pool.length);
         things = rng.sample(pool, n).map(toy);
         k = stepsFor(rng, age, ri, level, short, n);
@@ -525,6 +527,8 @@
       }
       case 'animals': case 'initial': {
         if (!kinds.toy || Object.keys(kinds).length !== 1) return 'toys only';
+        var bp = pairBad(r.mounds.map(function (q) { return q.thing.animal; }), ANIMAL_PAIRS);
+        if (bp) return 'animals ' + bp.join('+') + ' together';
         for (i = 0; i < keys.length; i++) if (keys.indexOf(keys[i]) !== i) return 'two toys alike';
         if (r.topic === 'initial') {
           var ins = r.mounds.map(function (q) { return initialOf(q.thing.animal, r.lang); });
@@ -655,7 +659,7 @@
     makeRound: makeRound, makeTalk: makeTalk, validate: validate, topicsFor: topicsFor, matches: matches, retarget: retarget, stepFor: stepFor,
     ageOf: ageOf, langOf: langOf, clash: clash, safeSetsOf: safeSetsOf, safeSets: safeSets, maxSafe: maxSafe, pairsFor: pairsFor, isNight: isNight, sameAnswer: sameAnswer, shapesFor: shapesFor, parityOf: parityOf, letterPool: letterPool,
     initialOf: initialOf, countRange: countRange, setKey: setKey, roundKey: roundKey, thingKey: thingKey,
-    TOPICS: ALL_TOPICS, WORDS: KD.WORDS, COLORS: COLORS, COLORS5: COLORS5, SHAPES3: SHAPES3, SHAPE_PAIRS: SHAPE_PAIRS, LOWER_PAIRS: LOWER_PAIRS,
+    TOPICS: ALL_TOPICS, WORDS: KD.WORDS, COLORS: COLORS, COLORS5: COLORS5, SHAPES3: SHAPES3, SHAPE_PAIRS: SHAPE_PAIRS, ANIMAL_PAIRS: ANIMAL_PAIRS, LOWER_PAIRS: LOWER_PAIRS,
     LETTER_POOL: LETTER_POOL, CLASH: CLASH, NIGHT_CLASH: NIGHT_CLASH, COLOR_SAFE_BELOW: COLOR_SAFE_BELOW, MAX_MOUNDS: MAX_MOUNDS, ADD_MAX: ADD_MAX, SUB_MAX: SUB_MAX,
     ODDEVEN_MAX: ODDEVEN_MAX, SIZE_K: SIZE_K, P_TWO: P_TWO
   };

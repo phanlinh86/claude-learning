@@ -54,7 +54,7 @@ function run(withPath2D) {
   assert.ok(A, 'KD.DigArt exists');
   for (const f of ['drawThing', 'thingBox', 'drawMound', 'drawHoleBack', 'drawShovel', 'drawSandBit', 'drawShelf', 'drawIcon', 'drawGhostHand',
     'moundGeom', 'moundSurface', 'clipBuried', 'pal', 'clearCache', 'drawPaw', 'drawSnowBit', 'drawAurora', 'drawFountain', 'carpetY', 'carpetGeom', 'drawWhirlwind', 'drawCarpet',
-    'drawDigger', 'diggerArm', 'diggerRest', 'drawBunting', 'ropeY', 'swingOf']) assert.strictEqual(typeof A[f], 'function', f + ' is a function');
+    'drawDigger', 'drawBucketLip', 'diggerArm', 'diggerRest', 'drawBunting', 'ropeY', 'swingOf']) assert.strictEqual(typeof A[f], 'function', f + ' is a function');
   for (const c of COLORS) { const p = A.pal(c); assert.ok(p && /^#[0-9A-F]{6}$/i.test(p.base) && p.dark && p.light, 'pal ' + c); }
   assert.strictEqual(A.PALETTE.red.base, '#E84A4A'); assert.strictEqual(A.PALETTE.pink.light, '#FFCCE2');
   // DESIGN §3 colours
@@ -136,6 +136,7 @@ function run(withPath2D) {
     for (const k of ['pivot', 'elbow', 'wrist', 'tip', 'seat']) assert.ok(Number.isFinite(arm[k].x) && Number.isFinite(arm[k].y), 'finite ' + k + ' ' + JSON.stringify(d));
   }
   { const c = fakeCtx(); A.drawDigger(c, { size: S }, { alpha: 0 }); assert.ok(!c._calls.fill, 'alpha 0 draws nothing'); }
+  for (const d of poses.slice(0, 60).concat([null, {}, { size: NaN, face: -1 }])) for (const o of [undefined, { night: 1, alpha: 0.5 }]) { const c = fakeCtx(); A.drawBucketLip(c, d, o); assert.strictEqual(c._save, 0, 'bucket lip'); checks++; }
   A.drawDigger(fakeCtx(), null); A.drawDigger(fakeCtx(), undefined, {});
   const L1 = A.DIGGER.boom * S, L2 = A.DIGGER.stick * S;
   let reached = 0;

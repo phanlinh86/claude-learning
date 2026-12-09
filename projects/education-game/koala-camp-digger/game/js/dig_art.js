@@ -385,11 +385,11 @@
     bear:     { base: '#A57A57', line: '#5E412B', shade: '#8A6244', belly: '#E9D2B4', muzzle: '#E3C7A2', w: 80 },
     deer:     { base: '#C59A6E', line: '#6E4E30', shade: '#A97F55', belly: '#F3E4CC', antler: '#8A6143', w: 80 },
     fox:      { base: '#C77A52', line: '#6E3F26', shade: '#A9603D', belly: '#F6ECDD', w: 84 },
-    rabbit:   { base: '#CFC4B8', line: '#6F6458', shade: '#B4A89A', belly: '#F6EFE6', w: 66 },
+    rabbit:   { base: '#CFC4B8', line: '#564B40', shade: '#B4A89A', belly: '#F6EFE6', w: 66 },
     owl:      { base: '#9C8470', line: '#574433', shade: '#80694F', belly: '#E9DCC6', w: 72 },
     hedgehog: { base: '#EFDDC2', line: '#6F5642', shade: '#D8C2A2', belly: '#FBF1E2', spine: '#7E6350', w: 92 },
     raccoon:  { base: '#A9A6A2', line: '#55514E', shade: '#8E8A86', belly: '#EEEAE4', mask: '#4E4A48', w: 88 },
-    beaver:   { base: '#8E6446', line: '#4E3322', shade: '#74503A', belly: '#D9B994', tail: '#5E4636', w: 92 }
+    beaver:   { base: '#7A5236', line: '#42291A', shade: '#62412A', belly: '#D9B994', tail: '#4E3A2C', w: 92 }
   };
   var TOY_ALIAS = { camel: 'deer', tortoise: 'beaver', lizard: 'fox', cat: 'raccoon', goat: 'bear' };
   var TOY_W = {}; for (var tk in TOY) TOY_W[tk] = TOY[tk].w / 100;
@@ -538,20 +538,23 @@
     ctx.stroke(); ctx.restore();
     strokeK(ctx, 'bev:tail', tail, T(mix(A.tail, '#1E140E', 0.4)), LW * 0.85);
     plushBody(ctx, A); plushFeet(ctx, A, A.tail); plushArms(ctx, A, A.shade);
-    var ears = function (p) { circ(p, -19, -80, 6); circ(p, 19, -80, 6); };
+    // small low ears on a sleek, darker head; the big white front teeth sit high so they show in the top 45 %
+    var ears = function (p) { circ(p, -20, -80, 4.5); circ(p, 20, -80, 4.5); };
     piece(ctx, 'bev:ears', ears, A.shade, A.line, LW * 0.8);
-    var head = function (p) { ell(p, 0, -66, 24, 19.5); };
-    celFill(ctx, 'bev:head', head, A.base, A.shade, -8, -76, 13, -4, -3); strokeK(ctx, 'bev:head', head, T(A.line), LW);
-    // a big round muzzle with the two big front teeth
-    snout(ctx, A, -58, 13, 8.5);
-    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = T(A.line); ctx.lineWidth = 1.2;
-    ctx.beginPath(); rr(ctx, -4.6, -55.5, 4.4, 8, 1.4); rr(ctx, 0.2, -55.5, 4.4, 8, 1.4); ctx.fill(); ctx.stroke();
-    roundNose(ctx, 0, -61.5, 5, 3.4);
-    ctx.strokeStyle = T(A.line); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-8, -56); ctx.quadraticCurveTo(-4, -54, 0, -56); ctx.quadraticCurveTo(4, -54, 8, -56); ctx.stroke();
-    eye(ctx, -9, -70, 3.5); eye(ctx, 9, -70, 3.5);
-    cheek(ctx, -17, -61, 3.2); cheek(ctx, 17, -61, 3.2);
-    whiskers(ctx, A.line, 0, -59, 7);
-    shinyDot(ctx, -10, -79, 4.4, 2, -0.4, 0.5);
+    var head = function (p) { ell(p, 0, -74, 23, 17.5); };
+    celFill(ctx, 'bev:head', head, A.base, A.shade, -8, -80, 12, -4, -3); strokeK(ctx, 'bev:head', head, T(A.line), LW);
+    ctx.save(); clipK(ctx, 'bev:head', head);   // a sleek wet-fur sheen line over the crown
+    ctx.strokeStyle = TA(mix(A.base, '#FFFFFF', 0.35), 0.6); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-12, -88); ctx.quadraticCurveTo(0, -92, 12, -88); ctx.stroke();
+    ctx.restore();
+    snout(ctx, A, -72, 13, 7);
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = T(A.line); ctx.lineWidth = 1.4;
+    ctx.beginPath(); rr(ctx, -5.6, -69, 5.2, 10, 1.6); rr(ctx, 0.4, -69, 5.2, 10, 1.6); ctx.fill(); ctx.stroke();
+    roundNose(ctx, 0, -75, 5, 3.2);
+    ctx.strokeStyle = T(A.line); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-9, -69.5); ctx.quadraticCurveTo(-5, -67.5, 0, -69.5); ctx.quadraticCurveTo(5, -67.5, 9, -69.5); ctx.stroke();
+    eye(ctx, -9, -81, 3.5); eye(ctx, 9, -81, 3.5);
+    cheek(ctx, -17, -72, 3.2); cheek(ctx, 17, -72, 3.2);
+    whiskers(ctx, A.line, 0, -72, 7);
+    shinyDot(ctx, -10, -86, 4.4, 2, -0.4, 0.5);
   }
   function drawRabbit(ctx, A) {
     plushBody(ctx, A); plushFeet(ctx, A, A.belly); plushArms(ctx, A);
@@ -1380,6 +1383,23 @@
     }
     pin(ctx, 0, 0, 4.4);
   }
+  function drawBucketLip(ctx, d, opt) {   // only the bucket's front lip + teeth (same transform as drawDigger) — draw it
+    if (!d) return;                          // over a find riding in the bucket so the find sits INSIDE it
+    opt = opt || {};
+    var al = opt.alpha == null ? 1 : clamp01(opt.alpha);
+    if (!(al > 0.01)) return;
+    var q = diggerPose(d), prevNight = night, prevMode = tMode; night = clamp01(opt.night); tMode = 'actor';
+    ctx.save();
+    try {
+      ctx.globalAlpha *= al; ctx.scale(q.k * q.face, q.k); ctx.translate(q.W[0], q.W[1]); ctx.rotate(q.phi);
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.fillStyle = T(WOOD.hub); ctx.strokeStyle = T(WOOD.line); ctx.lineWidth = 1.5;
+      for (var i = 0; i < 4; i++) { var ty = -8 + i * 4.3; ctx.beginPath(); rr(ctx, 17, ty - 1.6, 9.5, 3.4, 1.6); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle = T(WOOD.base); ctx.strokeStyle = T(WOOD.line); ctx.lineWidth = LW * 0.6;
+      ctx.beginPath(); ctx.moveTo(17, -11); ctx.lineTo(22.5, -10.5); ctx.lineTo(24, 6.5); ctx.lineTo(18.5, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = T(WOOD.tealDk); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(20, -10.5); ctx.lineTo(21.5, 6.5); ctx.stroke();
+    } finally { ctx.restore(); night = prevNight; tMode = prevMode; }
+  }
   function drawDigger(ctx, d, opt) {
     if (!d) return;
     opt = opt || {};
@@ -1605,7 +1625,7 @@
 
   KD.DigArt = {
     drawThing: drawThing, thingBox: thingBox, drawMound: drawMound, drawHoleBack: drawHoleBack, moundGeom: moundGeom, clipBuried: clipBuried,
-    moundSurface: moundSurface, drawDigger: drawDigger, diggerArm: diggerArm, diggerRest: diggerRest, DIGGER: DIGGER,
+    moundSurface: moundSurface, drawDigger: drawDigger, drawBucketLip: drawBucketLip, diggerArm: diggerArm, diggerRest: diggerRest, DIGGER: DIGGER,
     drawShovel: drawShovel, drawWhirlwind: drawShovel, drawPaw: drawShovel, drawSandBit: drawSandBit, drawSnowBit: drawSandBit,
     drawFountain: drawFountain, fountainW: fountainW,
     drawShelf: drawShelf, drawBunting: drawShelf, drawCarpet: drawShelf, drawAurora: drawShelf, carpetY: carpetY, carpetGeom: carpetGeom, ropeY: ropeY, swingOf: swingOf,
