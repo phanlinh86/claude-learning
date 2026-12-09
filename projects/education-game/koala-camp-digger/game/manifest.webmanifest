@@ -1,0 +1,16 @@
+{
+  "name": "Lala's Little Digger · Máy Xúc Nhỏ Của Koala Lala",
+  "short_name": "Little Digger",
+  "description": "Dig the sand with Lala the koala's little digger: colours, shapes, counting, forest animals, letters. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#A9DCEB",
+  "theme_color": "#A9DCEB",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
