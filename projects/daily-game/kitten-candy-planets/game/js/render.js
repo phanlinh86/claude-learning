@@ -202,7 +202,7 @@
       const W = this.dockGeom(a); if (!W) return;
       const { cx, cy, w, h, r } = W;
       const hover = Math.sin(this.time * 2.4) * 2.2 * this.k, wob = r.wobble || 0;   // the pad hovers; its jelly wobbles after a landing
-      this.drawSpr(g, 'dock', cx, cy + hover, w, h, 0.5, 40 / 128, 0, 1 + 0.08 * wob, 1 - 0.12 * wob);
+      this.drawSpr(g, 'dock', cx, cy + hover + h * (88 / 128), w, h, 0.5, 1, 0, 1 + 0.16 * wob, 1 - 0.24 * wob);   // anchored at its feet so the jelly squashes down
       // treats that popped up after the last landing (they ride along with the pad until the next shot)
       const key = 'treat_' + KCP.Assets.SEASONS[this.vis.cur], cw = 0.6 * this.unit, ch = 0.9 * this.unit;
       for (const c of this.crops) {
@@ -310,6 +310,11 @@
       } else {
         const S = HERO * this.unit * this.big * KCP.World.CONFIG.SIZE_MAX, k = P.size / KCP.World.CONFIG.SIZE_MAX;
         const frame = key;
+        if (key === 'puff' && (f.puffT || 0) < 0.35) {   // a big flame lick at the backpack nozzle (art (33,106) → (−31, +42)/128 of the sprite)
+          const t = f.puffT || 0, fl = (1 - t / 0.35) * (0.9 + 0.2 * Math.sin(this.time * 60)), c = Math.cos(rot), sn = Math.sin(rot);
+          const ox = -31 / 128 * S, oy = 46 / 128 * S, nx = x + ox * c - oy * sn, ny = y + ox * sn + oy * c;
+          this.drawSpr(g, 'p_flame', nx, ny, 0.5 * S * fl, 0.75 * S * fl, 0.5, 0.15, rot + 0.5, 1, 1, 0.95);
+        }
         this.drawSpr(g, 'fizz_' + frame, x, y, S, S, 0.5, 0.5, rot, sx * k, sy * k);
       }
     }
@@ -324,7 +329,7 @@
           case 'launch': this.shake = Math.max(this.shake, 2 * (e.power || 0.5)); break;
           case 'fly':
             if (wx) wx.burst('fly', X, Y, 7);
-            if (!title) { this.text('+' + e.value, X + 0.8 * u, Y - 0.9 * u, e.kind === 'gold' ? '#ffd36a' : '#eaff9a', e.kind === 'gold' ? 1.2 : 1); this.flyers.push({ x: X, y: Y, t: 0, gold: e.kind === 'gold' }); }
+            if (!title) { this.text('+' + e.value, X - 0.2 * u, Y - 1.5 * u, e.kind === 'gold' ? '#ffd36a' : '#eaff9a', e.kind === 'gold' ? 1.2 : 1); this.flyers.push({ x: X, y: Y, t: 0, gold: e.kind === 'gold' }); }
             break;
           case 'puff': {   // rocket zoom: flame + smoke from the nozzle (art (33,106) of 128 → −0.32 u, −0.43 u), against the travel
             const P = this.heroPos(1), f = w.fizz, r = -clamp(-P.rot, -0.6, 0.6), c = Math.cos(r), sn = Math.sin(r), hs = this.big;
@@ -344,7 +349,7 @@
               this.text(e.bull ? 'Star landing! +' + e.points : 'Landed! +' + e.points, X, Y - 1.2 * u, e.bull ? '#aaf5e0' : '#ffffff', e.bull ? 1.3 : 1.05);
               if (e.streak >= 2) this.text('Streak ×' + e.streak, X, Y - 1.85 * u, '#ffb36b', 0.85);
             }
-            if (e.bull) { this.flash = 0.3; this.flashCol = '#f2fffb'; }
+            if (e.bull) { this.flash = 0.12; this.flashCol = '#f2fffb'; }
             break;
           }
           case 'plop': if (wx) wx.burst('plop', X, this.seaPx, 12); this.shake = Math.max(this.shake, 3); if (!title) this.text('Poof!', X, this.seaPx - 1.3 * u, '#ffffff'); break;
@@ -425,8 +430,9 @@
         g.beginPath(); g.ellipse(r.x, r.y, (0.4 + 2.2 * k) * this.unit, (0.12 + 0.5 * k) * this.unit, 0, 0, TAU); g.stroke(); g.restore();
       }
       const L = this._leafHud || [60, 60];
-      for (const f of this.flyers) {   // gulped gems zip to the gem counter on an arc
-        const e = f.t * f.t * (3 - 2 * f.t), x = lerp(f.x, L[0], e), y = lerp(f.y, L[1], e) - Math.sin(f.t * Math.PI) * 60 * this.k, s = FLY * this.unit * (1 - 0.45 * e);
+      for (const f of this.flyers) {   // collected gems zip to the gem counter on an arc (hidden the first instant so they never sit on Fizz's face)
+        if (f.t < 0.12) continue;
+        const e = f.t * f.t * (3 - 2 * f.t), x = lerp(f.x, L[0], e), y = lerp(f.y, L[1], e) - Math.sin(f.t * Math.PI) * 60 * this.k, s = FLY * this.unit * 0.6 * (1 - 0.3 * e);
         this.drawSpr(g, f.gold ? 'gem_gold' : 'gem', x, y, s, s, 0.5, 0.5, Math.sin(f.t * 12) * 0.3);
       }
       g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -442,13 +448,17 @@
     }
     _pill(g, x, y, w, h) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, h / 2); else g.rect(x, y, w, h); }
     drawHud(g) {
-      const w = this.world, I = this.ins, x0 = 14 + I.left, y0 = 12 + I.top;
+      const w = this.world, I = this.ins, x0 = 14 + I.left, y0 = 12 + I.top, a = w.alpha || 0;
       g.save(); g.textBaseline = 'middle';
+      // visual QA: when Fizz or a meteor passes behind the left HUD column, fade it so the play stays visible
+      const hx = this.heroPos(a), busy = [{ x: hx.x, y: hx.y }].concat(w.meteors).some(o => this.sx(o.x) < x0 + 190 && this.sy(o.y) < y0 + 200);
+      this._hudA = lerp(this._hudA == null ? 1 : this._hudA, busy ? 0.35 : 1, 0.15);
       // score
       g.fillStyle = 'rgba(20,35,60,0.45)'; this._pill(g, x0, y0, 150, 46); g.fill();
       g.fillStyle = '#fff'; g.font = `900 30px ${FONT}`; g.textAlign = 'left';
       g.fillText(String(w.score), x0 + 16, y0 + 25);
       // hearts
+      g.globalAlpha = this._hudA;
       const hp = this.heartPulse, hs = 28;
       for (let i = 0; i < w.maxHearts; i++) {
         const full = i < w.hearts, pulse = (i === w.hearts - 1 && hp > 0.05) || (i === w.hearts && hp < -0.05) ? 1 + 0.35 * Math.abs(hp) : 1;
@@ -457,18 +467,19 @@
       // gem counter: gems toward the next heart
       const lx = x0 + 14, ly = y0 + 112, every = (w.D && w.D.heartEvery) || KCP.World.CONFIG.HEART_EVERY, toNext = w.gemCount % every;
       this._leafHud = [lx + 16, ly + 16];
-      g.fillStyle = 'rgba(20,35,60,0.4)'; this._pill(g, x0, ly - 2, 150, 36); g.fill();
+      g.fillStyle = 'rgba(20,35,60,0.6)'; this._pill(g, x0, ly - 2, 172, 36); g.fill();
       this.drawSpr(g, 'gem', lx + 16, ly + 16, 30 * (1 + 0.3 * this.leafPulse), 30 * (1 + 0.3 * this.leafPulse), 0.5, 0.5);
       g.fillStyle = '#f3ffd0'; g.font = `800 20px ${FONT}`; g.fillText(String(w.gemCount), lx + 38, ly + 17);
       g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(lx + 84, ly + 12, 48, 9);
       g.fillStyle = '#ff8fa0'; g.fillRect(lx + 84, ly + 12, 48 * toNext / every, 9);
       // gravity badge: this planet's pull (feather = floaty, anchor = heavy) — the twist, always visible
       { const my = ly + 44, gk = w.gravityK ? w.gravityK() : 1, gn = (w.levelParams && w.levelParams().gravName) || (gk < 0.75 ? 'floaty' : gk > 1.15 ? 'heavy' : 'normal');
-        g.fillStyle = 'rgba(20,35,60,0.4)'; this._pill(g, x0, my - 2, 150, 36); g.fill();
+        g.fillStyle = 'rgba(20,35,60,0.6)'; this._pill(g, x0, my - 2, 172, 36); g.fill();
         const bob = gn === 'floaty' ? Math.sin(this.time * 2) * 2.5 : gn === 'heavy' ? Math.abs(Math.sin(this.time * 3)) * 1.5 : 0, ps = 28 * (1 + 0.35 * this.sizePulse);
         this.drawSpr(g, 'grav_' + gn, lx + 16, my + 16 - bob, ps, ps, 0.5, 0.5);
         g.fillStyle = gn === 'floaty' ? '#aaf5e0' : gn === 'heavy' ? '#ffc9a8' : '#e6e2ff'; g.font = `800 17px ${FONT}`; g.textAlign = 'left';
-        g.fillText(gk.toFixed(1) + ' g ' + gn, lx + 36, my + 17); }
+        g.fillText((Number.isInteger(+gk.toFixed(2)) ? gk.toFixed(1) : String(+gk.toFixed(2))) + ' g ' + gn, lx + 36, my + 17); }
+      g.globalAlpha = 1;
       // planet name + landings to the next planet (top centre)
       const cx = this.VW / 2, pal = PAL[KCP.Assets.SEASONS[w.zone]];
       const name = ZONE_INFO[w.zone].name + (w.loop ? ' ★' + (w.loop + 1) : '');
@@ -478,16 +489,17 @@
       this.drawSpr(g, 'treat_' + KCP.Assets.SEASONS[w.zone], px + 22, py + 33, 16, 24, 0.5, 1);
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(name, px + 40, py + 21);
       for (let i = 0; i < per; i++) {   // pips: landings on this planet
-        g.fillStyle = i < w.levelLandings ? '#aaf5e0' : 'rgba(255,255,255,0.3)';
-        g.beginPath(); g.arc(px + 48 + tw + i * 11, py + 21, 4, 0, TAU); g.fill();
+        g.fillStyle = i < w.levelLandings ? '#aaf5e0' : 'rgba(255,255,255,0.55)';
+        g.beginPath(); g.arc(px + 48 + tw + i * 11, py + 21, 4.5, 0, TAU); g.fill();
       }
       g.restore();
     }
     drawBanner(g) {
       const b = this.banner; if (!b) return;
       const t = b.t, a = t < 0.3 ? t / 0.3 : t > 2.1 ? Math.max(0, (2.6 - t) / 0.5) : 1;
-      const y = this.VH * 0.24 - (1 - Math.min(1, t / 0.3)) * 20;
+      const y = (this.portrait ? 12 + this.ins.top + 214 + 40 + 64 : this.VH * 0.24) - (1 - Math.min(1, t / 0.3)) * 20;
       g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.fillStyle = 'rgba(20,35,60,0.35)'; this._pill(g, this.VW / 2 - Math.min(300, this.VW / 2 - 10), y - 56, Math.min(600, this.VW - 20), 132); g.fill();
       g.font = `800 20px ${FONT}`; g.lineWidth = 5; g.strokeStyle = 'rgba(20,35,60,0.7)';
       const sub = 'Planet ' + (b.level % 4 + 1) + (b.loop ? ' · round ' + (b.loop + 1) : '');
       g.strokeText(sub, this.VW / 2, y - 30); g.fillStyle = '#fff'; g.fillText(sub, this.VW / 2, y - 30);
@@ -506,7 +518,7 @@
         // a ghost hand drags back from Fizz and lets go, on a loop
         const t = (this.time % 2.2) / 2.2, k = t < 0.15 ? 0 : t < 0.7 ? (t - 0.15) / 0.55 : 1;
         const fx = this.sx(w.sling.x), fy = this.sy(w.sling.y);
-        const hx = fx - k * 1.4 * this.unit, hy = fy + k * 1.0 * this.unit;
+        const hx = fx - 0.5 * this.unit - k * 1.4 * this.unit, hy = fy + 0.35 * this.unit + k * 1.0 * this.unit;
         g.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 0.9;
         g.fillStyle = '#fff'; g.strokeStyle = 'rgba(20,35,60,0.6)'; g.lineWidth = 3;
         g.beginPath(); g.arc(hx, hy, 14 * this.k, 0, TAU); g.fill(); g.stroke();

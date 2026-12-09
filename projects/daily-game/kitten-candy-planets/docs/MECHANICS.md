@@ -113,15 +113,15 @@ Suggested renderer use: `scaleY = 1 − 0.22·squash`, `scaleX = 1 + 0.15·squas
 
 | | landings / planet | hearts | heart back every | pad width | bullseye | drift | preview | meteors |
 |---|---|---|---|---|---|---|---|---|
-| easy | 6 | 5 | 12 gems | ×1.4 | ×1.2 | ×0.5 | ×1.6 | slower (×0.8) |
-| normal | 8 | 3 | 20 gems | ×1 | ×1 | ×1 | ×1 | ×1 |
+| easy | 6 | 6 | 8 gems | ×1.4 | ×1.2 | ×0.5 | ×1.6 | one fewer (Cocoa 0, Nebula 1), slower (×0.8) |
+| normal | 9 | 3 | 20 gems | ×1 | ×1 | ×1 | ×1 | ×1 |
 | hard | 9 | 3 | 25 gems | ×0.85 | ×0.85 | ×1.25 | ×0.75 | +1 where meteors exist, ×1.2 speed |
 
 `LEVELS` (`x` range of the pad centre incl. drift, `hw` half width, `amp`/`period` drift, meteors, preview dots):
 
 | zone | name | g | x | hw | bull | drift | meteors | PREVIEW |
 |---|---|---|---|---|---|---|---|---|
-| sprinkle | Sprinkle Moon | 0.85 normal | 7.3–13.8 | 1.6 | 0.45 | parked | 0 | 34 |
+| sprinkle | Sprinkle Moon | 0.85 normal | 7.3–13.8 | 1.8 | 0.45 | parked | 0 | 34 |
 | gumdrop | Gumdrop Planet | 0.6 floaty | 7.4–14.0 | 1.45 | 0.4 | 0.6 u / 7.5 s (slow: the flight is long) | 0 | 28 |
 | cocoa | Cocoa Planet | 1.3 heavy | 7.8–14.3 | 1.3 | 0.35 | 0.85 / 5.5 s | 1 | 18 |
 | nebula | Cotton-Candy Nebula | 1.0 normal | 8.3–14.5 | 1.2 | 0.32 | 0.95 / 5.2 s | 2 | 13 |
@@ -183,3 +183,9 @@ Harsher sim kid (`playtest.js first`, 12 % weak releases): finishes Sprinkle Moo
 Adult model (`playtest.js humans`): 93 % (easy) / 87 % / 85 % landing, 30 / 42 / 47 s per planet.
 Zoom is worth it: smart-zoom adult 94 / 86 / 77 % vs never zooming 90 / 79 / 67 %; spamming the zoom gains nothing.
 Performance: 10 simulated minutes (bot 0.85 + world + weather + preview every other frame) ≈ 0.7 s in node.
+
+## Changes after the playtest (2026-12-09)
+From `docs/reports/playtest.md` (re-simulated before applying): `LEVELS[0].hw` 1.6 → 1.8, `DIFF.easy.hearts` 5 → 6,
+`DIFF.easy.heartEvery` 12 → 8, `DIFF.easy.meteorK` 0 → −1 (meteor count clamped at 0), `DIFF.normal.landings` 8 → 9.
+Effect: a ~4-year-old on Easy loses on planet 1 in 3 % of games instead of 28 %; a 5–6-year-old on Easy reaches the Nebula
+in 92 % of games instead of 48 %; an adult on Normal spends 44–61 s per planet instead of 40–53 s.

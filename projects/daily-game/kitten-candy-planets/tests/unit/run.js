@@ -429,7 +429,7 @@ test('hearts: a heart back every heartEvery gems (capped at maxHearts); game ove
   const r = runUntil(g, e => e.some(x => x.type === 'gameOver'), 20);
   assert.ok(of(r.ev, 'gameOver').length === 1 && g.phase === 'over');
   const s = JSON.stringify(g.getState().fizz); steps(g, 100); assert.strictEqual(JSON.stringify(g.getState().fizz), s);
-  assert.deepStrictEqual([W.DIFF.easy.hearts, W.DIFF.normal.hearts, W.DIFF.hard.hearts], [5, 3, 3]);
+  assert.deepStrictEqual([W.DIFF.easy.hearts, W.DIFF.normal.hearts, W.DIFF.hard.hearts], [6, 3, 3]);
 });
 
 test('update(): fixed steps with accumulator, alpha, prev positions; getState is JSON', () => {

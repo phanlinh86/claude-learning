@@ -60,13 +60,13 @@
   CONFIG.R_NUBI = CONFIG.R_FIZZ;        // legacy alias (render.js debug overlay)
 
   var DIFF = {
-    easy:   { landings: 6, hearts: 5, heartEvery: 12, hwK: 1.4,  bullK: 1.2,  ampK: 0.5,  previewK: 1.6,  meteorK: 0, meteorSpeedK: 0.8 },
-    normal: { landings: 8, hearts: 3, heartEvery: 20, hwK: 1.0,  bullK: 1.0,  ampK: 1.0,  previewK: 1.0,  meteorK: 0, meteorSpeedK: 1.0 },
+    easy:   { landings: 6, hearts: 6, heartEvery: 8, hwK: 1.4,  bullK: 1.2,  ampK: 0.5,  previewK: 1.6,  meteorK: -1, meteorSpeedK: 0.8 },
+    normal: { landings: 9, hearts: 3, heartEvery: 20, hwK: 1.0,  bullK: 1.0,  ampK: 1.0,  previewK: 1.0,  meteorK: 0, meteorSpeedK: 1.0 },
     hard:   { landings: 9, hearts: 3, heartEvery: 25, hwK: 0.85, bullK: 0.85, ampK: 1.25, previewK: 0.75, meteorK: 1, meteorSpeedK: 1.2 }
   };
 
   var LEVELS = [
-    { key: 'sprinkle', name: 'Sprinkle Moon',       g: 0.85, gravName: 'normal', x: [7.3, 13.8], hw: 1.6,  bull: 0.45, amp: 0,    period: 7.0, meteors: 0, PREVIEW: 34 },
+    { key: 'sprinkle', name: 'Sprinkle Moon',       g: 0.85, gravName: 'normal', x: [7.3, 13.8], hw: 1.8,  bull: 0.45, amp: 0,    period: 7.0, meteors: 0, PREVIEW: 34 },
     { key: 'gumdrop',  name: 'Gumdrop Planet',      g: 0.6,  gravName: 'floaty', x: [7.4, 14.0], hw: 1.45, bull: 0.4,  amp: 0.6,  period: 7.5, meteors: 0, PREVIEW: 28 },
     { key: 'cocoa',    name: 'Cocoa Planet',        g: 1.3,  gravName: 'heavy',  x: [7.8, 14.3], hw: 1.3,  bull: 0.35, amp: 0.85, period: 5.5, meteors: 1, PREVIEW: 18 },
     { key: 'nebula',   name: 'Cotton-Candy Nebula', g: 1.0,  gravName: 'normal', x: [8.3, 14.5], hw: 1.2,  bull: 0.32, amp: 0.95, period: 5.2, meteors: 2, PREVIEW: 13 }
@@ -306,7 +306,7 @@
     return {
       key: L.key, name: L.name, xmin: xmin, xmax: xmax, hw: hw, bull: L.bull * D.bullK,
       amp: amp, period: L.period * (1 - C.LOOP_PERIOD * lp),
-      meteors: L.meteors + (L.meteors > 0 || lp > 0 ? D.meteorK : 0) + (lp >= 2 && L.meteors === 0 ? 1 : 0),
+      meteors: M.max(0, L.meteors + (L.meteors > 0 || lp > 0 ? D.meteorK : 0) + (lp >= 2 && L.meteors === 0 ? 1 : 0)),   // playtest: Easy has one meteor fewer
       preview: L.PREVIEW * D.previewK * (1 - C.LOOP_PREVIEW * lp),
       gK: gK, g: C.G * gK, gravName: L.gravName
     };

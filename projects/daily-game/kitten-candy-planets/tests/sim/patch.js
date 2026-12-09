@@ -1,6 +1,6 @@
 // Fizz's Candy Planets — the playtest's recommended patch, as data the sims load (report-only: game/ is never touched;
 // `src` entries are exact replacements applied to an in-memory copy of game/js/world.js by tests/sim/lib.js).
-// Empty for now: the forked growth patches (MIST_CAP, RAIN_KEEP, …) were folded in or removed with the growth twist.
+// PATCH = the playtest's recommendation (docs/reports/playtest.md).
 'use strict';
 
 const SRC = {};
@@ -9,7 +9,20 @@ const DATA = {
   vexp0: { CONFIG: { VEXP: 0 } },
   vexp35: { CONFIG: { VEXP: 0.35 } },
   gentler: { LEVELS: [null, { g: 0.7 }, { g: 1.2 }, null] },
-  stronger: { LEVELS: [null, { g: 0.5 }, { g: 1.45 }, null] }
+  stronger: { LEVELS: [null, { g: 0.5 }, { g: 1.45 }, null] },
+  // playtest candidates (docs/reports/playtest.md)
+  spr18: { LEVELS: [{ hw: 1.8 }, null, null, null] },
+  spr20: { LEVELS: [{ hw: 2.0 }, null, null, null] },
+  easyH6: { DIFF: { easy: { hearts: 6 } } },
+  easyHE10: { DIFF: { easy: { heartEvery: 10 } } },
+  easyHE8: { DIFF: { easy: { heartEvery: 8 } } },
+  easyMet: { DIFF: { easy: { meteorK: -1 } } },
+  easyMetSlow: { DIFF: { easy: { meteorSpeedK: 0.5 } } },
+  norm9: { DIFF: { normal: { landings: 9 } } },
+  norm10: { DIFF: { normal: { landings: 10 } } },
+  easyHw16: { DIFF: { easy: { hwK: 1.6 } } },
+  easyHw15: { DIFF: { easy: { hwK: 1.5 } } },
+  easy7: { DIFF: { easy: { landings: 7 } } }
 };
 
 function combine(parts) {
@@ -23,5 +36,6 @@ function combine(parts) {
   return p;
 }
 
-const PATCH = combine([]);
+// recommended (playtest 2026-12-09): kid-safe Easy + Normal pacing
+const PATCH = combine([DATA.spr18, DATA.easyH6, DATA.easyMet, DATA.easyHE8, DATA.norm9]);
 module.exports = { PATCH, SRC, DATA, combine };

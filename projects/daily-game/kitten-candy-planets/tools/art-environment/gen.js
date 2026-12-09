@@ -160,10 +160,10 @@ const SKY = {
     planet: [770, 352, 96], planetStyle: { body: '#efe0c4', halo: '#e8dcff', ring: [150, 30, -14, '#e9b99a', 9],
       detail: (cx, cy, r) => [[-0.62, 0.16, '#b9b0e0'], [-0.18, 0.14, '#a6d8c8'], [0.24, 0.16, '#b9b0e0'], [0.62, 0.12, '#e6c39e']]
         .map(([t, h, c]) => `<path d="M${cx - r * 1.2} ${f(cy + t * r)} Q${cx} ${f(cy + t * r - r * 0.12)} ${cx + r * 1.2} ${f(cy + t * r)} L${cx + r * 1.2} ${f(cy + (t + h) * r)} Q${cx} ${f(cy + (t + h) * r - r * 0.12)} ${cx - r * 1.2} ${f(cy + (t + h) * r)} Z" fill="${c}"/>`).join('') },
-    small: [[318, 58, 13, '#c8c0ea']] }),
+    small: [[520, 130, 13, '#c8c0ea']] }),
   // Gumdrop Planet: teal/aqua space, aqua planet with a lime ring low left, floating sugar islands near the horizon
   gumdrop: () => sky('gumdrop', { seed: 22, nStars: 70, starCol: '#e8fffa', hazeCol: '#bfeee0',
-    planet: [215, 280, 84], planetStyle: { body: '#9fd8d0', halo: '#c9fff3', ring: [140, 26, 12, '#c9e28c', 8],
+    planet: [690, 300, 80], planetStyle: { body: '#9fd8d0', halo: '#c9fff3', ring: [140, 26, 12, '#c9e28c', 8],
       detail: (cx, cy, r) => { const R = rng(5); let d = ''; for (let i = 0; i < 12; i++) { const a = R() * 6.28, q = Math.sqrt(R()) * r * 0.85; d += `<circle cx="${f(cx + Math.cos(a) * q)}" cy="${f(cy + Math.sin(a) * q)}" r="${f(r * (0.07 + R() * 0.07))}" fill="#7fbfb7" stroke="#6aa8a0" stroke-width="1.5"/>`; } return d; } },
     small: [[600, 46, 10, '#d8efb0']],
     front: () => {
@@ -192,7 +192,7 @@ const SKY = {
     back: () => haze(480, 420, 900, 70, '#c9867a', 0.22, 3) }),
   // Cotton-Candy Nebula: deep blue-violet; pink + blue nebula clouds only along the top middle and low on the horizon
   nebula: () => sky('nebula', { seed: 44, nStars: 110, starCol: '#f2f0ff', hazeCol: '#c6b6ee',
-    planet: [180, 318, 78], planetStyle: { body: '#a9c4ee', halo: '#d6e4ff', ring: [128, 22, -18, '#e8d2f2', 7],
+    planet: [600, 318, 72], planetStyle: { body: '#a9c4ee', halo: '#d6e4ff', ring: [128, 22, -18, '#e8d2f2', 7],
       detail: (cx, cy, r) => [[-0.5, '#c4d6f4'], [0.05, '#93b2e2'], [0.5, '#c4d6f4']]
         .map(([t, c]) => `<ellipse cx="${f(cx + r * 0.1)}" cy="${f(cy + t * r)}" rx="${f(r * 1.2)}" ry="${f(r * 0.13)}" fill="${c}"/>`).join('') },
     back: () => haze(480, 34, 430, 40, '#8ea2ec', 0.34, 7) + haze(520, 22, 250, 26, '#d6a6e6', 0.30, 8) +

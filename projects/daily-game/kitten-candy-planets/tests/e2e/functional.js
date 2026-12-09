@@ -2,7 +2,7 @@
 //   node tests/e2e/functional.js            (all sections, bot soak 60 s)
 //   node tests/e2e/functional.js --quick    (bot soak 15 s, fewer layouts)
 // Drives game/index.html over file:// with Chromium. Uses KCP.debug (DESIGN §6) only to read state and to set up
-// scoring / growth scenarios; inputs (mouse, touch, keyboard, file picker) go through the real browser events.
+// scoring / gravity scenarios; inputs (mouse, touch, keyboard, file picker) go through the real browser events.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const GAME = 'file://' + path.resolve(__dirname, '../../game/index.html');
@@ -69,23 +69,21 @@ const HELPERS = () => {
       Object.assign(n, { vx: 0, vy: -2, state: 'fly', flightT: 0, bonkT: 0, puffT: 0, spin: 0, rot: 0 }, props);
       n.px = n.x; n.py = n.y;
     },
-    // Fizz falling just above the dock soil at offset `off` from its centre (optionally at a given size)
-    forceLand(off, size) {
-      const w = G.world; this.toAim(); if (size) w.setSize(size);
-      const s = w.fizz.size;
-      this.fly({ x: w.dock.x + off, y: w.dock.top + C.FOOT * s + 0.015 });
+    // Fizz falling just above the jelly pad at offset `off` from its centre
+    forceLand(off) {
+      const w = G.world; this.toAim();
+      this.fly({ x: w.dock.x + off, y: w.dock.top + C.FOOT + 0.015 });
       return this.runUntil(w => w.phase !== 'fly', 1);
     },
-    forcePlop(size) {
-      const w = G.world; this.toAim(); if (size) w.setSize(size);
-      const s = w.fizz.size, x = Math.max(C.HILL_X + 0.3, w.dock.x - w.dock.hw - KCP.World.padAt(s) - 1.2);
-      this.fly({ x, y: C.FOOT * s + 0.015 });
+    forcePlop() {
+      const w = G.world; this.toAim();
+      const x = Math.max(C.HILL_X + 0.3, w.dock.x - w.dock.hw - C.LAND_PAD - 1.2);
+      this.fly({ x, y: C.FOOT + 0.015 });
       return this.runUntil(w => w.phase !== 'fly', 1);
     },
     forceFlop() {
       const w = G.world; this.toAim();
-      const s = w.fizz.size;
-      this.fly({ x: 3.2, y: C.HILL_TOP + C.FOOT * s + 0.015 });
+      this.fly({ x: 3.2, y: C.HILL_TOP + C.FOOT + 0.015 });
       return this.runUntil(w => w.phase !== 'fly', 1);
     },
     // a gem right on the flying Fizz; returns the events of one step; then back to a fresh aim
@@ -111,10 +109,10 @@ const HELPERS = () => {
     const { ctx, p } = await open('?mute=1&seed=7', {}, 'boot');
     check(S, 'reaches the title screen', (await mode(p)) === 'title' && (await ui(p)) === 'scrTitle');
     await sleep(2500);
-    const st = await W(p, () => ({ t: KCP.debug.world.time, hud: document.getElementById('hud').classList.contains('hidden'), title: document.title, ns: !!window.FIF }));
+    const st = await W(p, () => ({ t: KCP.debug.world.time, hud: document.getElementById('hud').classList.contains('hidden'), title: document.title, ns: !!(window.FIF || window.CFF) }));
     check(S, 'title bot demo is running behind the menu', st.t > 1, 't=' + st.t.toFixed(2));
     check(S, 'HUD hidden on the title', st.hud);
-    check(S, 'page title is "Fizz\'s Farm Fling", no FIF namespace left', st.title === "Fizz's Candy Planets" && !st.ns, st.title);
+    check(S, 'page title is "Fizz\'s Candy Planets", no CFF/FIF namespace left', st.title === "Fizz's Candy Planets" && !st.ns, st.title);
     const missing = p._warns.filter(w => /missing image/.test(w));
     check(S, 'no missing images', missing.length === 0, missing.join(' | '));
     const imgs = await W(p, () => Array.from(document.images).filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute('src')));
@@ -164,9 +162,9 @@ const HELPERS = () => {
     const over = await waitMode(p, 'over', 5000);
     check(S, 'last heart lost → Game Over screen', over && (await ui(p)) === 'scrOver');
     const ot = await p.textContent('#scrOver .over-title');
-    if (/voyage/i.test(ot)) note('Game Over title still says "' + ot + '" (fox-game leftover)');
+    check(S, 'Game Over title has no fox/farm leftovers', !/voyage|harvest|farm|crop|water/i.test(ot), ot);
     const os = await p.textContent('#overStats');
-    check(S, 'Game Over stats talk about gems / waterings / Biggest Fizz', /Gems/.test(os) && /Waterings/.test(os) && /Biggest Fizz/.test(os), os.slice(0, 90));
+    check(S, 'Game Over stats talk about gems / landings / zooms (no growth stats)', /Gems/.test(os) && /Landings/.test(os) && /Zooms/.test(os) && !/Biggest|Water|size/i.test(os), os.slice(0, 120));
     await sleep(800);
     await p.click('#btnOverMenu'); check(S, 'Game Over → Menu → title', (await mode(p)) === 'title');
     await p.click('#btnPlay');
@@ -391,36 +389,33 @@ const HELPERS = () => {
       _h.freeze();
       const w = KCP.debug.world, C = KCP.World.CONFIG, out = {};
       // a real fling with the level's solution arc lands on the dock and gets gems
-      _h.toAim(); w.setSize(1);
+      _h.toAim();
       _h.run(w.solution ? w.solution.wait : 1.0);
       const sol = w.solution, n0 = w.gems.filter(f => !f.bonus).length, sc0 = w.score;
       w.aim(sol.pull.x, sol.pull.y); w.release();
       const ev0 = _h.runUntil(w => w.phase !== 'fly', 8);
       out.solution = { phase: w.phase, gems: ev0.filter(e => e.type === 'fly').length, onArc: n0, dScore: w.score - sc0 };
       w.score = 0; w.streak = 0; w.gemCount = 0;
-      _h.toAim(); w.setSize(1);
+      _h.toAim();
       let s = w.score; let ev = _h.grabFly('fly'); out.fly = { d: w.score - s, ev: ev.filter(e => e.type === 'fly').map(e => e.value + ':' + e.kind) };
       s = w.score; ev = _h.grabFly('gold'); out.gold = { d: w.score - s, ev: ev.filter(e => e.type === 'fly').map(e => e.value + ':' + e.kind), goldStat: w.stats.goldGems };
       w.streak = 0;
-      s = w.score; ev = _h.forceLand(w.dock.hw * 0.8, 1); let land = ev.find(e => e.type === 'land');
-      out.land1 = { d: w.score - s, bull: land && land.bull, big: land && land.big, streak: w.streak, pts: land && land.points };
-      s = w.score; ev = _h.forceLand(0, 1); land = ev.find(e => e.type === 'land');
+      s = w.score; ev = _h.forceLand(w.dock.hw * 0.8); let land = ev.find(e => e.type === 'land');
+      out.land1 = { d: w.score - s, bull: land && land.bull, streak: w.streak, pts: land && land.points };
+      s = w.score; ev = _h.forceLand(0); land = ev.find(e => e.type === 'land');
       out.bull2 = { d: w.score - s, bull: land && land.bull, streak: w.streak };
       out.streak = [];
-      for (let i = 0; i < 5; i++) { s = w.score; _h.forceLand(w.dock.hw * 0.8, 1); out.streak.push(w.score - s); }
+      for (let i = 0; i < 5; i++) { s = w.score; _h.forceLand(w.dock.hw * 0.8); out.streak.push(w.score - s); }
       // plop: −1 heart, streak reset, no points
-      const h0 = w.hearts; s = w.score; ev = _h.forcePlop(1);
+      const h0 = w.hearts; s = w.score; ev = _h.forcePlop();
       out.plop = { dh: w.hearts - h0, d: w.score - s, streak: w.streak, ev: ev.filter(e => e.type === 'plop' || e.type === 'heartLost').length, phase: w.phase };
       _h.run(1.3);
-      // big shower: size ≥ BIG_AT on landing → +2 (first landing after the plop: no streak bonus)
-      s = w.score; const bs0 = w.stats.bigShowers; ev = _h.forceLand(w.dock.hw * 0.8, 1.5); land = ev.find(e => e.type === 'land');
-      out.big = { d: w.score - s, big: land && land.big, bull: land && land.bull, stat: w.stats.bigShowers - bs0, size: land && +land.size.toFixed(3), shrinkTo: land && +land.shrinkTo.toFixed(3) };
-      // bull + big + streak 2 = 2 + 3 + 2 + 1
-      s = w.score; ev = _h.forceLand(0, 1.6); out.bullBig = w.score - s;
-      // just under BIG_AT: not big
-      w.streak = 0; s = w.score; ev = _h.forceLand(w.dock.hw * 0.8, 1.38); land = ev.find(e => e.type === 'land'); out.notBig = { d: w.score - s, big: land && land.big };
-      // flop on the hay hill: no heart lost, same shot retried
-      _h.toAim(); const fh = w.hearts, fs = w.shots, fsc = w.score, wx = w.dock.x;
+      // first landing after a plop: no streak bonus
+      s = w.score; ev = _h.forceLand(w.dock.hw * 0.8); out.afterPlop = { d: w.score - s, streak: w.streak };
+      // no growth any more: no grow/big events, no "big" flag
+      out.noGrowth = !ev.some(e => e.type === 'grow' || e.type === 'big') && w.fizz.size === 1;
+      // flop on the gumdrop hill: no heart lost, same shot retried
+      _h.toAim(); const fh = w.hearts, fs = w.shots, fsc = w.score;
       ev = _h.forceFlop(); const flopEv = ev.find(e => e.type === 'flop');
       const ev2 = _h.runUntil(w => w.phase === 'aim', 3);
       const ns = ev2.find(e => e.type === 'newShot');
@@ -433,115 +428,115 @@ const HELPERS = () => {
       w.gemCount = 2 * HE; w.hearts = w.maxHearts - 2; _h.grabFly('fly'); out.heartOff = w.hearts === w.maxHearts - 2;
       return out;
     });
-    check(S, 'solution-arc fling lands on the dock', r.solution.phase === 'land', JSON.stringify(r.solution));
-    check(S, 'solution-arc fling gulps the on-arc gems', r.solution.gems >= Math.min(1, r.solution.onArc), JSON.stringify(r.solution));
+    check(S, 'solution-arc fling lands on the pad', r.solution.phase === 'land', JSON.stringify(r.solution));
+    check(S, 'solution-arc fling grabs the on-arc gems', r.solution.gems >= Math.min(1, r.solution.onArc), JSON.stringify(r.solution));
     check(S, 'gem = +1 (fly event value 1)', r.fly.d === 1 && r.fly.ev[0] === '1:fly', JSON.stringify(r.fly));
     check(S, 'golden gem = +3 (and counted as golden)', r.gold.d === 3 && r.gold.ev[0] === '3:gold' && r.gold.goldStat >= 1, JSON.stringify(r.gold));
-    check(S, 'watering off the patch = +2', r.land1.d === 2 && !r.land1.bull && !r.land1.big && r.land1.streak === 1, JSON.stringify(r.land1));
-    check(S, 'bullseye = +2 +3 (+1 streak) = 6', r.bull2.d === 6 && r.bull2.bull && r.bull2.streak === 2, JSON.stringify(r.bull2));
+    check(S, 'landing off the star = +2', r.land1.d === 2 && !r.land1.bull && r.land1.streak === 1, JSON.stringify(r.land1));
+    check(S, 'star landing = +2 +3 (+1 streak) = 6', r.bull2.d === 6 && r.bull2.bull && r.bull2.streak === 2, JSON.stringify(r.bull2));
     check(S, 'streak bonus +1 per step, capped at +4', JSON.stringify(r.streak) === JSON.stringify([4, 5, 6, 6, 6]), JSON.stringify(r.streak));
     check(S, 'plop costs exactly one heart, no points, resets streak', r.plop.dh === -1 && r.plop.d === 0 && r.plop.streak === 0 && r.plop.ev === 2 && r.plop.phase === 'plop', JSON.stringify(r.plop));
-    check(S, 'Big Shower (size 1.5) = +2 +2, first landing after a plop has no streak bonus', r.big.d === 4 && r.big.big && !r.big.bull && r.big.stat === 1, JSON.stringify(r.big));
-    check(S, 'bull + big + streak 2 = 2+3+2+1 = 8', r.bullBig === 8, r.bullBig);
-    check(S, 'size 1.38 (< BIG_AT 1.4) is not a Big Shower', r.notBig.d === 2 && !r.notBig.big, JSON.stringify(r.notBig));
-    check(S, 'flop on the hay hill: no heart, no points, same shot retried', r.flop.flop && r.flop.hearts === 0 && r.flop.score === 0 && r.flop.shots === 0 && r.flop.retry === true && r.flop.phase === 'aim', JSON.stringify(r.flop));
-    check(S, 'every heartEvery gems gives a heart back', r.heartN.hearts === r.heartN.max && r.heartN.ev && r.heartN.HE === 12, JSON.stringify(r.heartN));
+    check(S, 'first landing after a plop = +2 (no streak bonus)', r.afterPlop.d === 2 && r.afterPlop.streak === 1, JSON.stringify(r.afterPlop));
+    check(S, 'no growth left: no grow/big events, fizz.size stays 1', r.noGrowth);
+    check(S, 'flop on the gumdrop hill: no heart, no points, same shot retried', r.flop.flop && r.flop.hearts === 0 && r.flop.score === 0 && r.flop.shots === 0 && r.flop.retry === true && r.flop.phase === 'aim', JSON.stringify(r.flop));
+    check(S, 'every heartEvery gems gives a heart back', r.heartN.hearts === r.heartN.max && r.heartN.ev && r.heartN.HE === 8, JSON.stringify(r.heartN));
     check(S, 'heart bonus never exceeds max hearts', r.heartCap.hearts === r.heartCap.max, JSON.stringify(r.heartCap));
     check(S, 'a gem count that is not a multiple gives no heart', r.heartOff);
 
-    // ── growth twist ──
+    // ── gravity twist ──
     const g = await W(p, () => {
-      const w = KCP.debug.world, C = KCP.World.CONFIG, out = {};
-      _h.toAim();
-      // slow growth while aiming
-      w.setSize(1); const ev0 = _h.run(10); out.aim10 = +w.fizz.size.toFixed(4);
-      out.grow0 = ev0.filter(e => e.type === 'grow').map(e => e.size);
-      // per gem: goal +GROW_FLY, eased (no pop)
-      w.setSize(1.2); let g0 = w.fizz.goal; _h.grabFly('fly'); out.dFly = +(w.fizz.goal - g0).toFixed(4); out.noPop = w.fizz.size < w.fizz.goal;
-      w.setSize(1.2); g0 = w.fizz.goal; _h.grabFly('gold'); out.dGold = +(w.fizz.goal - g0).toFixed(4);
-      _h.run(1.5); out.eased = Math.abs(w.fizz.size - w.fizz.goal) < 0.01;
-      // cap
-      w.setSize(1.68); _h.grabFly('gold'); _h.grabFly('gold'); _h.run(2); out.cap = { goal: w.fizz.goal, size: w.fizz.size };
-      w.setSize(9); out.setClamp = w.fizz.size; w.setSize(0.2); out.setClampLo = w.fizz.size;
-      // grow + big events
-      w.setSize(1.15); let ev = _h.grabFly('gold').concat(_h.run(1.5)); out.growEv = ev.filter(e => e.type === 'grow').map(e => e.size);
-      w.setSize(1.36); ev = _h.grabFly('gold').concat(_h.run(1.5)); out.bigEv = ev.filter(e => e.type === 'big').length;
-      // pickup radius grows with size
-      const reach = s => { _h.toAim(); w.setSize(s); _h.fly({ x: 8, y: 5, vx: 0.001, vy: 0 });
-        const d = C.R_NUBI * 1.4 + C.R_FLY;   // between the radius at size 1 and size 1.7
-        w.gems = [{ id: 88888, x: 8 + d, y: 5, y0: 5, px: 8 + d, py: 5, kind: 'fly', value: 1, taken: false, t: 0, ph: -Math.PI / 2 * 0 }];
-        w.gems[0].ph = 0; const e = _h.run(C.STEP); const got = e.some(x => x.type === 'fly'); w.phase = 'aim'; w._newShot(false); w.drainEvents(); return got; };
-      out.reach1 = reach(1); out.reach17 = reach(1.7);
-      // landing uses up water: size → 1 + (s−1)·RAIN_KEEP, eased over the rain phase
-      let e2 = _h.forceLand(w.dock.hw * 0.5, 1.6); let land = e2.find(e => e.type === 'land');
-      out.shrinkTo = land && +land.shrinkTo.toFixed(3); out.landSize = land && +land.size.toFixed(3);
-      const mid = []; for (let i = 0; i < 4; i++) { _h.run(0.25); mid.push(+w.fizz.size.toFixed(3)); }
-      out.shrinkPath = mid;
-      _h.toAim(); out.afterLand = +w.fizz.size.toFixed(3);
-      // plop squeezes PLOP_LOSS out, never below 1
-      _h.forcePlop(1.5); out.plopGoal = +w.fizz.goal.toFixed(3); _h.run(1.3);
-      w.hearts = w.maxHearts; _h.forcePlop(1.1); out.plopGoalLo = +w.fizz.goal.toFixed(3); _h.run(1.3);
-      w.hearts = w.maxHearts;
-      // the twist: the same pull gems shorter when big; the preview matches the real flight
-      _h.toAim(); w.meteors = [];
-      const shot = s => { w.setSize(s); w.gems = []; return w.predictShot({ x: -1.3, y: -1.0 }, 0); };
-      const a = shot(1), b = shot(1.7); out.short = { x1: +a.x.toFixed(2), x17: +b.x.toFixed(2), t1: a.type, t17: b.type };
-      w.setSize(1.5); w.aim(-1.25, -1.05);
-      const pv = w.preview(2000, C.STEP); const last = pv[pv.length - 1];
-      w.release(); _h.runUntil(w => w.phase !== 'fly', 10);
-      out.previewVsReal = { px: +last.x.toFixed(3), rx: +w.fizz.x.toFixed(3), ps: +last.size.toFixed(3) };
-      _h.run(1.5); w.hearts = w.maxHearts; _h.toAim();
-      // size kept on a new level
-      w.setSize(1.5); w.gotoLevel(1); KCP.Game.handleEvents(w.drainEvents()); out.keepLevel = +w.fizz.size.toFixed(3);
-      w.gotoLevel(0); KCP.Game.handleEvents(w.drainEvents());
+      const w = KCP.debug.world, C = KCP.World.CONFIG, L = KCP.World.LEVELS, out = { planets: [] };
+      const pull = { x: -0.7, y: -0.6 };   // a medium pull that comes down inside the field on every planet
+      for (let i = 0; i < 4; i++) {
+        _h.toAim(); w.gotoLevel(i); const ev = w.drainEvents(); KCP.Game.handleEvents(ev); _h.toAim();
+        const up = ev.find(e => e.type === 'levelUp');
+        const st = w.getState();
+        w.meteors = []; w.gems = [];
+        const ps = w.predictShot(pull, 0);
+        w.aim(pull.x, pull.y);
+        const pv = w.preview(4000, C.STEP), last = pv[pv.length - 1];
+        const apex = Math.max(...pv.map(q => q.y));
+        const lv = w.launchVelocity(-C.PULL_MAX, 0);
+        w.release(); _h.runUntil(w => w.phase !== 'fly', 10);
+        const real = { x: w.fizz.x, phase: w.phase };
+        _h.run(1.5); w.hearts = w.maxHearts; _h.toAim();
+        out.planets.push({ i, key: L[i].key, Lg: L[i].g, LgName: L[i].gravName, gK: w.gravityK(), g: w.gravity(), stG: st.g, stName: st.gravName,
+          upG: up && up.g, upName: up && up.gravName, wxG: KCP.Game.weather.gK, predX: +ps.x.toFixed(3), pvX: +last.x.toFixed(3), apex: +apex.toFixed(3),
+          realX: +real.x.toFixed(3), vFull: +Math.hypot(lv.vx, lv.vy).toFixed(3), puffVy: +KCP.World.puffVy(w.gravityK()).toFixed(3) });
+      }
+      // loop round 2 pushes gravity further from 1 (gumdrop round 2 = level 5)
+      w.gotoLevel(5); KCP.Game.handleEvents(w.drainEvents()); out.loop = { gK: w.gravityK(), expect: KCP.World.levelGK(5), name: w.gravName };
+      w.gotoLevel(0); KCP.Game.handleEvents(w.drainEvents()); _h.toAim();
+      // setSize stays a harmless no-op
+      w.setSize(1.7); KCP.debug.setSize(1.5); out.sizeNoop = w.fizz.size === 1;
       return out;
     });
-    const C = await W(p, () => KCP.World.CONFIG);
-    check(S, 'Fizz grows slowly by himself while aiming (≈ GROW_RATE·t)', Math.abs(g.aim10 - (1 + C.GROW_RATE * 10)) < 0.01, g.aim10 + ' after 10 s; grow events ' + JSON.stringify(g.grow0));
-    check(S, 'a gem raises the size goal by GROW_FLY, golden by GROW_GOLD', Math.abs(g.dFly - C.GROW_FLY) < 0.002 && Math.abs(g.dGold - C.GROW_GOLD) < 0.002, JSON.stringify({ dFly: g.dFly, dGold: g.dGold }));
-    check(S, 'growth is eased (no pop), and reaches the goal', g.noPop && g.eased);
-    check(S, 'size capped at SIZE_MAX 1.7', g.cap.goal <= C.SIZE_MAX + 1e-9 && g.cap.size <= C.SIZE_MAX + 1e-9 && g.cap.size > 1.69, JSON.stringify(g.cap));
-    check(S, 'setSize clamps to [1, 1.7]', g.setClamp === C.SIZE_MAX && g.setClampLo === 1, g.setClamp + ' / ' + g.setClampLo);
-    check(S, '"grow" event at each 0.1 step (1.2 after 1.15 + gold)', g.growEv.includes(1.2), JSON.stringify(g.growEv));
-    check(S, '"big" event once when crossing BIG_AT', g.bigEv === 1, g.bigEv);
-    check(S, 'pickup radius grows with size (far gem missed at 1×, gulped at 1.7×)', !g.reach1 && g.reach17, JSON.stringify({ r1: g.reach1, r17: g.reach17 }));
-    check(S, 'watering shrinks Fizz to 1 + (s−1)·RAIN_KEEP', Math.abs(g.shrinkTo - (1 + (g.landSize - 1) * C.RAIN_KEEP)) < 0.01, JSON.stringify({ size: g.landSize, shrinkTo: g.shrinkTo, after: g.afterLand }));
-    const sp = g.shrinkPath;
-    check(S, 'the shrink is eased over the rain phase (monotone, ends near the target)', sp[0] > sp[1] && sp[1] > sp[2] && sp[0] < g.landSize && Math.abs(g.afterLand - g.shrinkTo) < 0.04, JSON.stringify(sp) + ' → ' + g.afterLand);
-    check(S, 'plop squeezes PLOP_LOSS out (1.5 → 1.35), never below 1', Math.abs(g.plopGoal - (1.5 - C.PLOP_LOSS)) < 0.01 && g.plopGoalLo === 1, g.plopGoal + ' / ' + g.plopGoalLo);
-    check(S, 'twist: the same pull gems shorter when Fizz is big', g.short.x17 < g.short.x1 - 0.3, JSON.stringify(g.short));
-    check(S, 'preview (size-aware) ends where the real flight ends', Math.abs(g.previewVsReal.px - g.previewVsReal.rx) < 0.1 && g.previewVsReal.ps > 1.45, JSON.stringify(g.previewVsReal));
-    check(S, 'size is kept on a new level', Math.abs(g.keepLevel - 1.5) < 0.01, g.keepLevel);
+    const GC = await W(p, () => KCP.World.CONFIG);
+    for (const q of g.planets) {
+      check(S, q.key + ': gravityK() = LEVELS g ' + q.Lg + ', gravity() = G·gK, getState().g/gravName match', Math.abs(q.gK - q.Lg) < 1e-9 && Math.abs(q.g - GC.G * q.Lg) < 1e-9 && q.stG === q.gK && q.stName === q.LgName, JSON.stringify({ gK: q.gK, g: q.g, st: q.stG, n: q.stName }));
+      check(S, q.key + ': levelUp event carries g + gravName; weather got the same g', Math.abs(q.upG - q.Lg) < 1e-9 && q.upName === q.LgName && Math.abs(q.wxG - q.Lg) < 1e-9, JSON.stringify({ up: q.upG, n: q.upName, wx: q.wxG }));
+      check(S, q.key + ': preview ends where the real flight ends (same pull)', Math.abs(q.pvX - q.realX) < 0.1 && Math.abs(q.predX - q.realX) < 0.1, JSON.stringify({ pv: q.pvX, pred: q.predX, real: q.realX }));
+      check(S, q.key + ': launch speed = VMAX·gK^VEXP, zoom lift = PUFF_VY·√gK', Math.abs(q.vFull - GC.VMAX * Math.pow(q.Lg, GC.VEXP)) < 0.01 && Math.abs(q.puffVy - GC.PUFF_VY * Math.sqrt(q.Lg)) < 0.01, JSON.stringify({ v: q.vFull, puff: q.puffVy }));
+    }
+    const byKey = Object.fromEntries(g.planets.map(q => [q.key, q]));
+    check(S, 'same pull: floaty Gumdrop flies higher than heavy Cocoa (preview differs per planet)', byKey.gumdrop.apex > byKey.cocoa.apex + 0.5, JSON.stringify(g.planets.map(q => q.key + ' apex ' + q.apex + ' x ' + q.pvX)));
+    const pvs = g.planets.map(q => q.pvX + '/' + q.apex);
+    check(S, 'the preview for the same pull is different on every planet', new Set(pvs).size === 4, pvs.join(' '));
+    check(S, 'loop round 2 pushes Gumdrop further from 1 (levelGK)', Math.abs(g.loop.gK - g.loop.expect) < 1e-9 && g.loop.gK < 0.6 && g.loop.name === 'floaty', JSON.stringify(g.loop));
+    check(S, 'setSize() is a no-op (fizz.size always 1)', g.sizeNoop);
 
-    // levels: DIFF.landings waterings (easy 6) → next season
+    // HUD gravity badge: record what the renderer draws for a few frames on each planet
+    const badge = [];
+    for (const i of [0, 1, 2]) {
+      const b = await p.evaluate(async i => {
+        const w = KCP.debug.world; w.gotoLevel(i); KCP.Game.handleEvents(w.drainEvents());
+        const R = KCP.Game.renderer, spr = [], txt = [], od = R.drawSpr, ofT = CanvasRenderingContext2D.prototype.fillText;
+        R.drawSpr = function (g, key) { if (/^grav_/.test(key)) spr.push(key); return od.apply(this, arguments); };
+        CanvasRenderingContext2D.prototype.fillText = function (t) { if (/ g /.test(String(t))) txt.push(String(t)); return ofT.apply(this, arguments); };
+        await new Promise(r => setTimeout(r, 250));
+        R.drawSpr = od; delete R.drawSpr; CanvasRenderingContext2D.prototype.fillText = ofT;
+        return { spr: [...new Set(spr)], txt: [...new Set(txt)], gK: w.gravityK(), name: w.gravName };
+      }, i);
+      badge.push(b);
+    }
+    for (const b of badge) {
+      check(S, 'HUD gravity badge for ' + b.name + ' g ' + b.gK + ' shows grav_' + b.name + ' + "' + (Number.isInteger(+b.gK.toFixed(2)) ? b.gK.toFixed(1) : String(+b.gK.toFixed(2))) + ' g ' + b.name + '"', b.spr.includes('grav_' + b.name) && b.txt.some(t => t === (Number.isInteger(+b.gK.toFixed(2)) ? b.gK.toFixed(1) : String(+b.gK.toFixed(2))) + ' g ' + b.name), JSON.stringify(b));
+    }
+    if (badge[0] && badge[0].txt[0] && /0\.8 g/.test(badge[0].txt[0])) note('Sprinkle Moon g 0.85 shows as "' + badge[0].txt[0] + '" (toFixed(1) rounds 0.85 down)');
+
+    // levels: DIFF.landings landings (easy 6) → next planet, gravity switches
     const lv = await W(p, () => {
       const w = KCP.debug.world; _h.toAim();
       w.gotoLevel(0); KCP.Game.handleEvents(w.drainEvents()); _h.toAim();
-      const N = w.D.landings || 5, res = { start: w.level, ups: [], N };
+      const N = w.D.landings || 5, res = { start: w.level, ups: [], N, g0: w.gravityK() };
       for (let i = 0; i < N; i++) {
-        _h.forceLand(0, 1);
+        _h.forceLand(0);
         const ev = _h.run(1.3);
-        res.ups.push(ev.filter(e => e.type === 'levelUp').length);
+        const up = ev.filter(e => e.type === 'levelUp');
+        res.ups.push(up.length);
+        if (up.length) res.upEv = { g: up[0].g, gravName: up[0].gravName, zone: up[0].zone };
         res['after' + (i + 1)] = { level: w.level, ll: w.levelLandings };
       }
       res.zone = w.zone; res.name = w.P.name; res.vis = KCP.Game.renderer.vis && KCP.Game.renderer.vis.cur;
+      res.g1 = w.gravityK(); res.wx1 = KCP.Game.weather.gK;
       res.meteors1 = w.meteors.length;
-      for (let i = 0; i < 3 * N; i++) { _h.forceLand(0, 1); _h.run(1.3); }
-      res.loopLevel = w.level; res.loop = w.loop; res.loopZone = w.zone;
-      w.gotoLevel(2); KCP.Game.handleEvents(w.drainEvents()); res.autumnCrows = w.meteors.length; res.autumn = w.P.name;
-      w.gotoLevel(3); KCP.Game.handleEvents(w.drainEvents()); res.winterCrows = w.meteors.length; res.winter = w.P.name;
+      for (let i = 0; i < 3 * N; i++) { _h.forceLand(0); _h.run(1.3); }
+      res.loopLevel = w.level; res.loop = w.loop; res.loopZone = w.zone; res.loopG = w.gravityK();
+      w.gotoLevel(2); KCP.Game.handleEvents(w.drainEvents()); res.cocoaM = w.meteors.length; res.cocoa = w.P.name;
+      w.gotoLevel(3); KCP.Game.handleEvents(w.drainEvents()); res.nebulaM = w.meteors.length; res.nebula = w.P.name;
       return res;
     });
-    check(S, (lv.N - 1) + ' waterings stay in Spring Sprouts', lv['after' + (lv.N - 1)].level === 0 && lv['after' + (lv.N - 1)].ll === lv.N - 1, JSON.stringify(lv['after' + (lv.N - 1)]));
-    check(S, 'watering ' + lv.N + ' → Sunflower Summer, one levelUp event', lv['after' + lv.N].level === 1 && lv.zone === 1 && lv.name === 'Sunflower Summer' && lv.ups[lv.N - 1] === 1 && lv['after' + lv.N].ll === 0, JSON.stringify({ a: lv['after' + lv.N], name: lv.name, ups: lv.ups }));
-    check(S, 'renderer switched to the summer scene', lv.vis === 1, lv.vis);
-    check(S, 'after 4 seasons the run loops back to Spring, round 2', lv.loopLevel === 4 && lv.loop === 1 && lv.loopZone === 0, JSON.stringify({ l: lv.loopLevel, loop: lv.loop, z: lv.loopZone }));
-    check(S, 'Autumn has 1 meteor, Winter 2 (easy)', lv.autumnCrows === 1 && lv.winterCrows === 2 && lv.autumn === 'Pumpkin Autumn' && lv.winter === 'Snowy Winter', JSON.stringify(lv));
+    check(S, (lv.N - 1) + ' landings stay on Sprinkle Moon', lv['after' + (lv.N - 1)].level === 0 && lv['after' + (lv.N - 1)].ll === lv.N - 1, JSON.stringify(lv['after' + (lv.N - 1)]));
+    check(S, 'landing ' + lv.N + ' → Gumdrop Planet, one levelUp event', lv['after' + lv.N].level === 1 && lv.zone === 1 && lv.name === 'Gumdrop Planet' && lv.ups[lv.N - 1] === 1 && lv['after' + lv.N].ll === 0, JSON.stringify({ a: lv['after' + lv.N], name: lv.name, ups: lv.ups }));
+    check(S, 'levelUp by landings switches gravity 0.85 → 0.6 floaty (world + event + weather)', lv.g0 === 0.85 && lv.g1 === 0.6 && lv.upEv && lv.upEv.g === 0.6 && lv.upEv.gravName === 'floaty' && lv.wx1 === 0.6, JSON.stringify({ g0: lv.g0, g1: lv.g1, ev: lv.upEv, wx: lv.wx1 }));
+    check(S, 'renderer switched to the Gumdrop scene', lv.vis === 1, lv.vis);
+    check(S, 'after 4 planets the run loops back to Sprinkle Moon, round 2 (gravity nudged)', lv.loopLevel === 4 && lv.loop === 1 && lv.loopZone === 0 && lv.loopG < 0.85, JSON.stringify({ l: lv.loopLevel, loop: lv.loop, z: lv.loopZone, g: lv.loopG }));
+    check(S, 'Easy: Cocoa has 0 meteors, Nebula 1 (playtest: one fewer on Easy)', lv.cocoaM === 0 && lv.nebulaM === 1 && lv.cocoa === 'Cocoa Planet' && lv.nebula === 'Cotton-Candy Nebula', JSON.stringify(lv));
     // meteor bump: Fizz bounces, a bump event, no heart lost
     const cb = await W(p, () => {
       const w = KCP.debug.world, C = KCP.World.CONFIG; _h.toAim();
       const g = w.meteors[0]; const h0 = w.hearts;
-      _h.fly({ x: g.x - (C.R_NUBI * w.fizz.size + g.r) + 0.05, y: g.y, vx: 6, vy: 0 }, true);
+      _h.fly({ x: g.x - (C.R_FIZZ + g.r) + 0.05, y: g.y, vx: 6, vy: 0 }, true);
       w.gems = []; const vx0 = w.fizz.vx;
       const ev = _h.run(C.STEP * 2);
       const out = { bump: ev.some(e => e.type === 'bump'), vx: w.fizz.vx, vx0, state: w.fizz.state, hearts: w.hearts - h0 };
@@ -557,7 +552,7 @@ const HELPERS = () => {
     const a = await W(p, () => JSON.stringify(KCP.debug.world.getState()));
     await sleep(1200);
     const b = await W(p, () => JSON.stringify(KCP.debug.world.getState()));
-    check(S, 'paused: world state is frozen (size too)', a === b);
+    check(S, 'paused: world state is frozen', a === b);
     await p.keyboard.press('Escape'); await sleep(400);
     const t2 = await W(p, () => KCP.debug.world.time);
     check(S, 'resume continues the same run', t2 > JSON.parse(a).time && JSON.parse(a).score === (await W(p, () => KCP.debug.world.score)), t2.toFixed(2));
@@ -574,26 +569,28 @@ const HELPERS = () => {
     await pageErrs(p, S);
   });
 
-  // ───────────────────────────── 6. URL flags: ?size= / ?level= / debug.setSize ─────────────────────────────
+  // ───────────────────────────── 6. URL flags: ?level= picks the planet (and its gravity) ─────────────────────────────
   await sec('flags', async () => {
     const S = 'flags';
-    let { p } = await open('?mute=1&seed=4&size=1.5', {}, 'size-title');
-    const t = await W(p, () => KCP.debug.world.fizz.size);
-    check(S, '?size= does not change the title demo', t < 1.1, t.toFixed(3));
+    let { p } = await open('?mute=1&seed=4&level=1', {}, 'level-title');
+    const t = await W(p, () => ({ lv: KCP.debug.world.level, g: KCP.debug.world.gravityK() }));
+    check(S, '?level= does not change the title demo (Sprinkle Moon)', t.lv === 0, JSON.stringify(t));
     await p.click('#btnPlay');
-    const s1 = await W(p, () => ({ s: KCP.debug.world.fizz.size, max: KCP.debug.world.stats.maxSize }));
-    check(S, '?size=1.5 → the run starts with Fizz at 1.5×', Math.abs(s1.s - 1.5) < 0.02, JSON.stringify(s1));
+    const s1 = await W(p, () => ({ lv: KCP.debug.world.level, g: KCP.debug.world.gravityK(), n: KCP.debug.world.gravName, wx: KCP.Game.weather.gK, vis: KCP.Game.renderer.vis.cur }));
+    check(S, '?level=1 → the run starts on Gumdrop Planet with 0.6 g floaty (weather + scene too)', s1.lv === 1 && s1.g === 0.6 && s1.n === 'floaty' && s1.wx === 0.6 && s1.vis === 1, JSON.stringify(s1));
     const keys = await W(p, () => Object.keys(localStorage).filter(k => k.startsWith('kcp:')).map(k => k + '=' + localStorage.getItem(k)).join(' '));
-    check(S, '?size= / ?mute= never saved', !/size|1\.5/.test(keys) && !/"muted":true/.test(keys), keys);
-    const sz = await W(p, () => { const ids0 = KCP.debug.world.gems.map(f => f.id).join(); KCP.debug.setSize(1.3); return { s: KCP.debug.world.fizz.size, g: KCP.debug.world.fizz.goal, relaid: KCP.debug.world.gems.map(f => f.id).join() !== ids0 }; });
-    check(S, 'KCP.debug.setSize(1.3): size + goal set at once, gems re-laid', sz.s === 1.3 && sz.g === 1.3 && sz.relaid, JSON.stringify(sz));
+    check(S, '?level= / ?mute= never saved', !/level/.test(keys) && !/"muted":true/.test(keys), keys);
     await pageErrs(p, S);
     while (live.length) await live.pop().close();
-    ({ p } = await open('?mute=1&seed=4&size=9&autostart=1&level=2&diff=hard', {}, 'size-clamp'));
-    const s2 = await W(p, () => ({ s: KCP.debug.world.fizz.size, lv: KCP.debug.world.level, name: KCP.debug.world.P.name, d: KCP.debug.world.difficulty, h: KCP.debug.world.hearts, vis: KCP.Game.renderer.vis.cur }));
-    check(S, '?size=9 clamps to 1.7', Math.abs(s2.s - 1.7) < 1e-6, s2.s);
-    check(S, '?level=2&diff=hard → Pumpkin Autumn on Hard (3 hearts), autumn scene', s2.lv === 2 && s2.name === 'Pumpkin Autumn' && s2.d === 'hard' && s2.h === 3 && s2.vis === 2, JSON.stringify(s2));
+    ({ p } = await open('?mute=1&seed=4&autostart=1&level=2&diff=hard', {}, 'level-hard'));
+    const s2 = await W(p, () => ({ lv: KCP.debug.world.level, name: KCP.debug.world.P.name, d: KCP.debug.world.difficulty, h: KCP.debug.world.hearts, vis: KCP.Game.renderer.vis.cur, g: KCP.debug.world.gravityK(), n: KCP.debug.world.gravName, m: KCP.debug.world.meteors.length }));
+    check(S, '?level=2&diff=hard → Cocoa Planet on Hard (3 hearts, 1.3 g heavy, 2 meteors), cocoa scene', s2.lv === 2 && s2.name === 'Cocoa Planet' && s2.d === 'hard' && s2.h === 3 && s2.vis === 2 && s2.g === 1.3 && s2.n === 'heavy' && s2.m === 2, JSON.stringify(s2));
     await sleep(800);
+    await pageErrs(p, S);
+    while (live.length) await live.pop().close();
+    ({ p } = await open('?mute=1&seed=4&autostart=1&level=-3', {}, 'level-neg'));
+    const s3 = await W(p, () => ({ lv: KCP.debug.world.level, g: KCP.debug.world.gravityK() }));
+    check(S, '?level=-3 clamps to Sprinkle Moon', s3.lv === 0 && s3.g === 0.85, JSON.stringify(s3));
     await pageErrs(p, S);
   });
 
@@ -618,13 +615,13 @@ const HELPERS = () => {
     check(S, 'sound, music and difficulty persist across reload', !s1.s.sfx && !s1.s.music && s1.s.difficulty === 'hard', JSON.stringify(s1.s));
     check(S, 'settings controls reflect the saved values', !s1.sfx && !s1.music && s1.on === 'hard', JSON.stringify(s1));
     await p.click('#btnSettings'); await p.click('label.set:has(#setSfx)'); await p.click('label.set:has(#setMusic)'); await p.click('#setDifficulty button[data-v="normal"]'); await p.click('#scrSettings .btn-back');
-    await go('?seed=3&mute=1&diff=easy&size=1.4&speed=2');
+    await go('?seed=3&mute=1&diff=easy&level=2&speed=2');
     const u1 = await W(p, () => ({ urlMute: KCP.Game.urlMute, diff: KCP.Game.difficulty() }));
     check(S, '?mute=1 mutes this session', u1.urlMute === true);
     check(S, '?diff=easy is used for this session', u1.diff === 'easy');
     await p.click('#btnSettings'); await p.click('label.set:has(#setMusic)'); await p.click('label.set:has(#setMusic)'); await p.click('#scrSettings .btn-back');
     const u2raw = await W(p, () => localStorage.getItem('kcp:settings')); const u2 = JSON.parse(u2raw);
-    check(S, '?mute / ?diff / ?size / ?speed never written to saved settings', u2.muted === false && u2.difficulty === 'normal' && !/size|speed/.test(u2raw), u2raw);
+    check(S, '?mute / ?diff / ?level / ?speed never written to saved settings', u2.muted === false && u2.difficulty === 'normal' && !/level|speed/.test(u2raw), u2raw);
     await p.keyboard.press('KeyM');
     const u3 = await W(p, () => ({ urlMute: KCP.Game.urlMute, saved: JSON.parse(localStorage.getItem('kcp:settings')).muted }));
     check(S, 'M with ?mute=1 un-mutes without saving a muted flag', u3.urlMute === false && u3.saved === false, JSON.stringify(u3));
@@ -685,7 +682,7 @@ const HELPERS = () => {
     const photo = await mk(800, 600, 'photo'), cut = await mk(300, 300, 'cutout');
     const huge = await mk(6000, 4000, 'bg');
     const slotIds = await W(p, () => KCP.Assets.SLOTS.map(s => s.id));
-    check(S, 'picture slots: Fizz, Gem and the four seasons', JSON.stringify(slotIds) === JSON.stringify(['hero', 'fly', 'bg_spring', 'bg_summer', 'bg_autumn', 'bg_winter']), slotIds.join(','));
+    check(S, 'picture slots: Fizz, Gem and the four planets', JSON.stringify(slotIds) === JSON.stringify(['hero', 'fly', 'bg_sprinkle', 'bg_gumdrop', 'bg_cocoa', 'bg_nebula']), slotIds.join(','));
     await p.click('#btnCustomize');
     const choose = async (slotIdx, file) => {
       await p.evaluate(() => document.getElementById('toast').classList.add('hidden'));
@@ -707,33 +704,32 @@ const HELPERS = () => {
     await sleep(2300);
     await choose(2, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
     check(S, 'non-image file → friendly error toast', await toast('Please choose a picture'));
-    check(S, 'non-image file does not change the slot', !(await W(p, () => KCP.Assets.hasCustom('bg_spring'))));
+    check(S, 'non-image file does not change the slot', !(await W(p, () => KCP.Assets.hasCustom('bg_sprinkle'))));
     await sleep(500);
     await choose(2, { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not really a png at all') });
     check(S, 'corrupt "PNG" → friendly error toast', await toast('could not be opened'));
-    check(S, 'corrupt file does not change the slot', !(await W(p, () => KCP.Assets.hasCustom('bg_spring'))));
+    check(S, 'corrupt file does not change the slot', !(await W(p, () => KCP.Assets.hasCustom('bg_sprinkle'))));
     await sleep(500);
     const tHuge = Date.now();
     await choose(2, { name: 'huge.png', mimeType: 'image/png', buffer: huge });
     const okHuge = await toast('saved', 20000);
     const hs = await W(p, async () => {
-      const d = KCP.Storage.get('img_bg_spring'); if (!d) return null;
+      const d = KCP.Storage.get('img_bg_sprinkle'); if (!d) return null;
       const im = new Image(); im.src = d; await im.decode();
       return { w: im.naturalWidth, h: im.naturalHeight, kb: Math.round(d.length / 1024), type: d.slice(5, d.indexOf(';')) };
     });
-    check(S, 'huge 6000×4000 Spring background is accepted', okHuge, (Date.now() - tHuge) + ' ms');
+    check(S, 'huge 6000×4000 Sprinkle Moon background is accepted', okHuge, (Date.now() - tHuge) + ' ms');
     check(S, 'huge background downscaled (long edge ≤ 1600) and stored small', hs && Math.max(hs.w, hs.h) <= 1600 && hs.kb < 1500, JSON.stringify(hs));
     const heroDim = await W(p, async () => { const im = new Image(); im.src = KCP.Storage.get('img_hero'); await im.decode(); return [im.naturalWidth, im.naturalHeight]; });
     check(S, 'character pictures stored ≤ 512 px', Math.max(...heroDim) <= 512, heroDim.join('×'));
     await p.click('#scrCustom .btn-back');
     await p.click('#btnPlay'); await sleep(1500);
-    // grow Fizz with the custom picture, and land (rain drawn under a photo)
-    await W(p, () => { KCP.debug.setSize(1.7); });
-    await sleep(500);
+    // custom pictures on a heavy planet too
+    await W(p, () => KCP.debug.gotoLevel(2)); await sleep(800);
     await p.screenshot({ path: OUT + '/func_custom_play.png' });
-    check(S, 'game runs with custom pictures (big Fizz too)', (await mode(p)) === 'playing');
+    check(S, 'game runs with custom pictures (Sprinkle Moon + Cocoa Planet)', (await mode(p)) === 'playing');
     await p.reload(); await p.waitForFunction(() => KCP.debug && KCP.debug.mode === 'title');
-    const pr = await W(p, () => ['hero', 'fly', 'bg_spring'].map(s => KCP.Assets.hasCustom(s)));
+    const pr = await W(p, () => ['hero', 'fly', 'bg_sprinkle'].map(s => KCP.Assets.hasCustom(s)));
     check(S, 'custom pictures persist across reload', pr.every(Boolean), pr.join(','));
     await p.click('#btnCustomize');
     await p.locator('#slotGrid .slot').nth(0).locator('[data-act=reset]').click();
@@ -839,7 +835,7 @@ const HELPERS = () => {
     await p.screenshot({ path: OUT + '/func_' + tag + '_play.png' });
     await W(p, () => KCP.Game.pause()); await sleep(300);
     const pm = await measure('scrPause'); check(S, 'pause panel fits', pm.bad.length === 0 && !pm.scrolls, pm.bad.join('; ') + (pm.scrolls ? ' scrolls' : ''));
-    await W(p, () => { KCP.Game.resume(); KCP.Game.mode = 'over'; KCP.Game.overAt = performance.now(); KCP.UI.setHud(false); KCP.UI.showGameOver({ score: 128, best: 245, newBest: true, cleared: 3, gems: 64, gold: 12, big: 7, maxSize: 1.7, landings: 21, bulls: 7, shots: 30, streak: 9, bumps: 3, puffs: 11, reached: 'Snowy Winter (round 2)' }); });
+    await W(p, () => { KCP.Game.resume(); KCP.Game.mode = 'over'; KCP.Game.overAt = performance.now(); KCP.UI.setHud(false); KCP.UI.showGameOver({ score: 128, best: 245, newBest: true, cleared: 3, gems: 64, gold: 12, landings: 21, bulls: 7, shots: 30, streak: 9, bumps: 3, puffs: 11, reached: 'Cotton-Candy Nebula (round 2)' }); });
     await sleep(350);
     const om = await measure('scrOver'); check(S, 'game over panel fits (long stats)', om.bad.length === 0 && (!om.scrolls || om.canScroll), om.bad.join('; ') + (om.scrolls ? ' scrolls' : ''));
     await p.screenshot({ path: OUT + '/func_' + tag + '_over.png' });
@@ -849,7 +845,7 @@ const HELPERS = () => {
   // ───────────────────────────── 10. frame time at speed 1 ─────────────────────────────
   await sec('perf', async () => {
     const S = 'perf';
-    const { ctx, p } = await open('?mute=1&seed=5&autostart=1&bot=1&diff=normal&level=3&size=1.7', {}, 'perf');
+    const { ctx, p } = await open('?mute=1&seed=5&autostart=1&bot=1&diff=normal&level=3', {}, 'perf');
     await sleep(1500);
     const r = await p.evaluate(async () => {
       const G = KCP.Game, of = G.frame, work = [], gaps = []; let last = 0;
@@ -859,7 +855,7 @@ const HELPERS = () => {
       const q = (a, k) => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(k * s.length))]; };
       return { n: work.length, p50: q(work, 0.5), p95: q(work, 0.95), max: Math.max(...work), gap95: q(gaps, 0.95) };
     });
-    check(S, 'frame work p95 < 20 ms (headless, winter snow, big Fizz)', r.p95 < 20, `n=${r.n} p50=${r.p50.toFixed(2)} p95=${r.p95.toFixed(2)} max=${r.max.toFixed(1)} ms, frame gap p95=${r.gap95.toFixed(1)} ms`);
+    check(S, 'frame work p95 < 20 ms (headless, Nebula: fluff + comets + 2 meteors)', r.p95 < 20, `n=${r.n} p50=${r.p50.toFixed(2)} p95=${r.p95.toFixed(2)} max=${r.max.toFixed(1)} ms, frame gap p95=${r.gap95.toFixed(1)} ms`);
     note(`frame work at speed 1: p50 ${r.p50.toFixed(2)} ms, p95 ${r.p95.toFixed(2)} ms, max ${r.max.toFixed(1)} ms over ${r.n} frames`);
     await pageErrs(p, S);
   });
@@ -868,14 +864,16 @@ const HELPERS = () => {
   await sec('soak', async () => {
     const S = 'soak';
     const { ctx, p } = await open('?mute=1&seed=9&speed=16&bot=1&skill=0.55&autorestart=1&autostart=1&diff=normal', {}, 'soak');
-    let maxP = 0, maxFx = 0, maxFlies = 0, samples = 0, stuck = 0, lastT = -1, minS = 9, maxS = 0, badNum = 0;
+    let maxP = 0, maxFx = 0, maxFlies = 0, samples = 0, stuck = 0, lastT = -1, badG = 0, badNum = 0, sizeOff = 0; const gSeen = new Set();
     const t0 = Date.now();
     while (Date.now() - t0 < SOAK_S * 1000) {
       await sleep(500);
-      const s = await W(p, () => { const s = KCP.debug.getState(); return { p: s.particles, fx: s.fx, t: s.time, l: s.gems.length, m: s.mode, ph: s.phase, sz: s.fizz.size, x: s.fizz.x, y: s.fizz.y, sc: s.score }; });
+      const s = await W(p, () => { const s = KCP.debug.getState(); return { p: s.particles, fx: s.fx, t: s.time, l: s.gems.length, m: s.mode, ph: s.phase, sz: s.fizz.size, x: s.fizz.x, y: s.fizz.y, sc: s.score, g: s.g, lv: s.level, exp: KCP.World.levelGK(s.level), wx: KCP.Game.weather.gK }; });
       samples++; maxP = Math.max(maxP, s.p); maxFx = Math.max(maxFx, s.fx); maxFlies = Math.max(maxFlies, s.l);
-      minS = Math.min(minS, s.sz); maxS = Math.max(maxS, s.sz);
-      if (![s.sz, s.x, s.y, s.sc].every(Number.isFinite)) badNum++;
+      if (s.sz !== 1) sizeOff++;
+      if (Math.abs(s.g - s.exp) > 1e-9 || (s.m === 'playing' && Math.abs(s.wx - s.g) > 1e-9)) badG++;
+      gSeen.add(s.lv + ':' + s.g.toFixed(3));
+      if (![s.g, s.x, s.y, s.sc].every(Number.isFinite)) badNum++;
       if (s.m === 'playing' && s.ph !== 'over' && s.t === lastT) stuck++; lastT = s.t;
     }
     const st = await W(p, () => ({ games: KCP.debug.stats.games, scores: KCP.debug.stats.scores, levels: KCP.debug.stats.levels, shots: KCP.debug.stats.shots, landings: KCP.debug.stats.landings, gems: KCP.debug.stats.gems, best: Object.keys(localStorage).filter(k => k.startsWith('kcp:best_')) }));
@@ -883,10 +881,10 @@ const HELPERS = () => {
     check(S, 'particles always ≤ 160', maxP <= 160, 'max ' + maxP + ' over ' + samples + ' samples');
     check(S, 'renderer fx lists bounded (≤ 40)', maxFx <= 40, 'max ' + maxFx);
     check(S, 'gems per shot bounded (≤ 8)', maxFlies <= 8, 'max ' + maxFlies);
-    check(S, 'Fizz size always within [1, 1.7], numbers finite', minS >= 1 && maxS <= 1.7 + 1e-9 && badNum === 0, `size ${minS.toFixed(3)}..${maxS.toFixed(3)}, bad ${badNum}`);
+    check(S, 'gravity always = levelGK(level) and weather in sync; size always 1; numbers finite', badG === 0 && sizeOff === 0 && badNum === 0, `badG ${badG}, size≠1 ${sizeOff}, bad ${badNum}, seen ${[...gSeen].join(' ')}`);
     check(S, 'simulation never stalls while playing', stuck === 0, stuck + ' stalled samples');
     check(S, 'bot soak saved no best score', st.best.length === 0, st.best.join(','));
-    note(`soak: ${st.games} games, ${st.shots} shots, ${st.landings} landings, ${st.gems} gems, size ${minS.toFixed(2)}–${maxS.toFixed(2)}, scores ${st.scores.slice(0, 8).join('/')}${st.scores.length > 8 ? '…' : ''}`);
+    note(`soak: ${st.games} games, ${st.shots} shots, ${st.landings} landings, ${st.gems} gems, level:g seen ${[...gSeen].join(' ')}, scores ${st.scores.slice(0, 8).join('/')}${st.scores.length > 8 ? '…' : ''}`);
     await pageErrs(p, S);
   });
 

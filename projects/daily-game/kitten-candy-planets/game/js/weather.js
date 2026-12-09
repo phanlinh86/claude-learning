@@ -213,10 +213,10 @@
       var tx = opts.vx, ty = opts.vy;
       if (!(isFinite(tx) && isFinite(ty)) || tx * tx + ty * ty < 1e-9) { tx = 1; ty = -0.6; }
       var L = M.sqrt(tx * tx + ty * ty), ex = -tx / L, ey = -ty / L, base = M.atan2(ey, ex);
-      for (i = 0; i < 3 && room(); i++) {
-        a = base + r.range(-0.25, 0.25); s = r.range(140, 220) * k;
-        p = this._mk('flame', x + ex * 4 * k, y + ey * 4 * k, r.range(12, 17) * k, 'back', r.range(0.18, 0.28));
-        p.vx = M.cos(a) * s; p.vy = M.sin(a) * s; p.drag = 6; p.shrink = true; p.rot = a - M.PI / 2;
+      for (i = 0; i < 5 && room(); i++) {                                  // visual QA: bigger, longer flames
+        a = base + r.range(-0.25, 0.25); s = r.range(90, 150) * k;
+        p = this._mk('flame', x + ex * 4 * k, y + ey * 4 * k, r.range(22, 30) * k, 'back', r.range(0.32, 0.45));
+        p.vx = M.cos(a) * s; p.vy = M.sin(a) * s; p.drag = 4; p.shrink = true; p.rot = a - M.PI / 2;
       }
       for (i = 0; i < n && room(); i++) {
         a = base + r.range(-0.6, 0.6); s = r.range(40, 95) * k;

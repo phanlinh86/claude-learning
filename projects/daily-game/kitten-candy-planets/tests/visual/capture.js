@@ -13,7 +13,7 @@ const VIEWS = {
   phoneP: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
   ipad: { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 };
-const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+const SEASONS = ['sprinkle', 'gumdrop', 'cocoa', 'nebula'];
 const ONLY = process.env.ONLY || '';
 const errs = [];
 const shot = (p, name, opt) => p.screenshot(Object.assign({ path: path.join(OUT, name + '.png') }, opt || {}));
@@ -72,6 +72,7 @@ async function sheet(b, name, files, cols, label) {
   await shot(p, name, { fullPage: true });
   await ctx.close();
 }
+const PROT = '<svg width="0" height="0" style="position:absolute"><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter></svg>';
 const DEUT = '<svg width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter></svg>';
 
 (async () => {
@@ -197,6 +198,52 @@ const DEUT = '<svg width="0" height="0" style="position:absolute"><filter id="de
     await shot(p, `deut_${v}_${z}${SEASONS[z]}_aim`);
     await p.evaluate(() => KCP.debug.world.release()); await advUntil(p, 'w.fizz.vy < 0.3', 200);
     await shot(p, `deut_${v}_${z}${SEASONS[z]}_fly`);
+    await ctx.close();
+  }
+
+  // ---------- 7. protanopia (Machado 2009) ----------
+  if (!ONLY || ONLY === 'prot') for (const v of ['desk']) for (let z = 0; z < 4; z++) {
+    const { ctx, p } = await open(b, v, '&autostart=1&diff=normal&level=' + z);
+    await p.waitForTimeout(3200); await freeze(p); await helpers(p);
+    await p.evaluate(d => { document.body.insertAdjacentHTML('beforeend', d); document.getElementById('stage').style.filter = 'url(#prot)'; }, PROT);
+    await p.evaluate(() => { KCP.debug.pin(); KCP.debug.shoot('land'); }); await adv(p, 1);
+    await p.evaluate(() => KCP.debug.world.release()); await advUntil(p, 'w.fizz.vy < 0.3', 200);
+    await shot(p, `prot_${v}_${z}${SEASONS[z]}_fly`);
+    await ctx.close();
+  }
+
+  // ---------- 8. custom pictures (hero + gem + a background) ----------
+  if (!ONLY || ONLY === 'custom') for (const v of ['desk', 'phoneL']) {
+    const { ctx, p } = await open(b, v);
+    await p.waitForTimeout(1500);
+    const files = {
+      hero: [400, 400, "g.fillStyle='#3a7bd5';g.fillRect(0,0,w,h);g.fillStyle='#ffde59';g.beginPath();g.arc(200,200,150,0,7);g.fill();g.fillStyle='#000';g.fillRect(140,150,30,40);g.fillRect(230,150,30,40);"],
+      fly: [200, 200, "g.fillStyle='#22aa55';g.beginPath();g.moveTo(100,10);g.lineTo(190,190);g.lineTo(10,190);g.fill();"],
+      bg_sprinkle: [1200, 600, "const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#ffb347');gr.addColorStop(1,'#ffcc33');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='#fff';for(let i=0;i<30;i++){g.beginPath();g.arc(i*41%w,i*97%h,20,0,7);g.fill();}"]
+    };
+    for (const [slot, [w, h, fn]] of Object.entries(files)) {
+      await p.evaluate(async ([slot, w, h, fn]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; new Function('g', 'w', 'h', fn)(c.getContext('2d'), w, h);
+        const bl = await new Promise(r => c.toBlob(r, 'image/png')); await KCP.Assets.setCustom(slot, new File([bl], slot + '.png', { type: 'image/png' })); }, [slot, w, h, fn]);
+    }
+    await p.click('#btnCustomize'); await p.waitForTimeout(600); await shot(p, `custom_${v}_slots`);
+    await p.evaluate(() => { const bb = [...document.querySelectorAll('.screen:not(.hidden) .btn-back')][0]; bb && bb.click(); });
+    await p.waitForTimeout(300);
+    await p.click('#btnPlay'); await p.waitForTimeout(3200); await freeze(p); await helpers(p);
+    await p.evaluate(() => { KCP.debug.pin(); KCP.debug.shoot('land'); }); await adv(p, 1); await shot(p, `custom_${v}_aim`);
+    await p.evaluate(() => KCP.debug.world.release()); await advUntil(p, 'w.fizz.vy < 0.3', 200); await shot(p, `custom_${v}_fly`);
+    await advUntil(p, "w.phase !== 'fly'", 400); await adv(p, 10); await shot(p, `custom_${v}_land`);
+    await ctx.close();
+  }
+
+  // ---------- 9. gem pickup + meteor bonk bursts ----------
+  if (!ONLY || ONLY === 'motion2') {
+    const { ctx, p } = await open(b, 'desk', '&autostart=1&diff=normal&level=2');
+    await p.waitForTimeout(3200); await freeze(p); await helpers(p);
+    await p.evaluate(() => { KCP.debug.pin(); KCP.debug.shoot('land'); KCP.debug.world.release(); });
+    const files = []; const grab = async () => { const f = path.join(OUT, `mo_gem_${String(files.length).padStart(2, '0')}.png`); await p.screenshot({ path: f, clip: { x: 0, y: 0, width: 1280, height: 720 } }); files.push(f); };
+    // record until 2 gem events or landing
+    for (let i = 0; i < 30; i++) { await adv(p, 2); await grab(); const st = await p.evaluate(() => KCP.debug.world.phase); if (st !== 'fly') break; }
+    await sheet(b, 'sheet_gemflight', files, 6, 'flight through gems (desk) — 1/15 s per frame');
     await ctx.close();
   }
 

@@ -1,4 +1,4 @@
-module nubisfarmfling
+module fizzscandyplanets
 
 go 1.22
 

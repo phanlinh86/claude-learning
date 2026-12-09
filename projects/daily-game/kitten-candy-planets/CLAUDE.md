@@ -1,24 +1,24 @@
-# Nubi's Farm Fling (daily game, 2026-11-24)
+# Fizz's Candy Planets (daily game, 2026-12-09)
 
 ## Goal
-A family-friendly slingshot game. Nubi, a little rain cloud, is flung from a hay-bale slingshot across a farm, gulps fireflies in mid-air and lands on a planter wagon to rain on the crops. Four seasons: Spring Sprouts, Sunflower Summer, Pumpkin Autumn, Snowy Winter. Twist: **Nubi slowly grows bigger** (mist up to 1.3×, fireflies up to 1.7×): bigger pickup and rain pad, but more buoyancy and air drag (shorter, floatier arcs); raining shrinks him halfway back. Requirement: `REQUIREMENT.md`. Made with `/build-game random`.
+A family-friendly slingshot game. Fizz, a ginger rocket kitten in a bubble helmet, is flung from a candy-cane slingshot on a gumdrop hill, grabs gems in mid-air and lands on a hovering jelly pad (white star = bullseye). Four planets: Sprinkle Moon (0.85 g), Gumdrop Planet (0.6 g floaty), Cocoa Planet (1.3 g heavy), Cotton-Candy Nebula (1.0 g). Twist: **gentle gravity changes per planet** — the same pull flies a different arc; the dots and a HUD badge show it. One rocket "zoom" per fling. Requirement: `REQUIREMENT.md`. Made with `/build-game random`.
 
 ## Status
-v1.0 on 2026-11-24, forked from `../fox-island-fling/` (same slingshot core, UI and mobile layer; the day–night twist replaced by growth).
-- QA round (`docs/reports/`): functional 258/259 at first (Settings too wide on 667×375); visual 1 P1 (sling pouch on Nubi's mouth) + 10 P2; playtest: seasons too short (22–25 s), growth barely visible, waiting-to-grow exploit on Hard, crows on firefly arcs.
-- Fixes applied: waterings per season by difficulty (`DIFF.landings` 6/9/10), `MIST_CAP` 1.3, `RAIN_KEEP` 0.5, crow-safe arcs (more tries, 0.5–1.5 s release window); pouch under Nubi and band drawn behind him, no blue rain in winter, bullseye ring in every season during aim/flight, gold firefly bigger + white ring, size meter BIG label, suns moved out from under the HUD, portrait pill + ground moved, hint hidden under the season banner, Settings grid `minmax(0,1fr)`, fox leftovers.
-- After fixes: unit 29/29, smoke pass, functional `--quick` 250/250, `test_extras.js` pass, exe builds.
-- Open: the bale's grass patch is bright green in every season; wagon turns olive for deuteranopia (shape still distinct); portrait sun can sit behind the pause buttons; P3 list in `docs/reports/visual.md`.
+v1.0 on 2026-12-09, forked from `../cloud-farm-fling/` (slingshot core, UI, mobile layer; growth removed, gravity per planet added; all art, weather and sounds new).
+- QA round (`docs/reports/`): functional 269/269 (only README/CLAUDE leftovers + "0.8 g" rounding); visual 2 P1 (portrait banner over the planet pill, meteors behind the HUD) + 6 P2; playtest: Easy too hard for ~4-year-olds (28 % lost on planet 1), Easy hearts economy too slow, Nebula meteors, Normal planets a bit short.
+- Fixes applied: Sprinkle Moon pad hw 1.8, Easy 6 hearts / heart every 8 gems / one meteor fewer, Normal 9 landings per planet; portrait banner below the pill + backing plate; left HUD fades to 35 % when Fizz or a meteor is behind it; wider darker HUD pills and exact "0.85 g" text; bigger zoom flame (+ a flame sprite at the nozzle); "+1" above Fizz's head and flyers hidden for 0.12 s; stronger pad wobble anchored at its feet; Gumdrop and Nebula sky planets moved away from the sling; tagline plate; brighter pips; softer bullseye flash; ghost hand off Fizz's belly.
+- After fixes: unit 26/26, smoke pass, functional `--quick` 260/260, `test_extras.js` pass, exe builds (PE32+ GUI x86-64).
+- Open (P3 in `docs/reports/visual.md`): plop dust faint on cream sand (no contact shadow), custom gem picture not used for the HUD icon/flyer, pad khaki-on-brown on Cocoa for colour-blind players, small moons behind the portrait hearts on Gumdrop/Cocoa. Internal names still farm-ish in places (`crops`, `drawCrows`, `SEASONS`, `rain` frame = landed cheer).
 - Not yet verified: real iPhone/iPad, music by ear, the exe on Windows.
 
 ## Stack
-HTML5 canvas + plain JS on `window.CFF`; `world.js` headless and deterministic (u ≈ 1 m, y up, grass at y 0, field 16 × 9 u, fixed 1/120 s steps); `render.js` maps u → px (landscape `unit = min(VH/9, VW/16.4)`, portrait `VW/16.4`, ground at 0.58·VH); Go + WebView2 wrapper → `dist/NubisFarmFling.exe`, port 48513 (fallbacks 48523/48533/48543); original SVG art from `tools/art-*`; WebAudio sound.
+HTML5 canvas + plain JS on `window.KCP`; `world.js` headless and deterministic (u ≈ 1 m, y up, surface at y 0, field 16 × 9 u, fixed 1/120 s steps; g = 9·gK, launch speed 14·gK^0.2, zoom 3.2·√gK); `render.js` maps u → px (landscape `unit = min(VH/9, VW/16.4)`, portrait `VW/16.4`, ground at 0.58·VH); Go + WebView2 wrapper → `dist/FizzsCandyPlanets.exe`, port 49313 (fallbacks 49323/49333/49343); original SVG art from `tools/art-*`; WebAudio sound.
 
 ## Rules
 - Keep all code inside this folder. `docs/DESIGN.md` is the contract; `docs/MECHANICS.md` has the numbers.
-- Kid-friendly (a miss is a soft "pfff", crows just bonk), original art and sound only. Yellow is reserved for fireflies.
-- `world.nubi.rot` uses the world convention (counter-clockwise positive): draw with `rotate(-rot)`.
-- Flight, `preview()`, `predictShot()` and the firefly arcs share ONE step function — keep it that way.
-- Storage keys use the `cff:` prefix (all games share one GitHub Pages origin).
-- After changing `audio.js` / `index.html`, re-run `python3 shared/daily-mobile/apply.py cloud-farm-fling` and `test_extras.js`.
+- Kid-friendly (a miss is a soft "poof" in sugar sand, meteors are sleepy marshmallows that just bonk), original art and sound only. Gold is reserved for golden gems.
+- `world.fizz.rot` uses the world convention (counter-clockwise positive): draw with `rotate(-rot)`.
+- Flight, `preview()`, `predictShot()` and the gem arcs share ONE step function — keep it that way.
+- Storage keys use the `kcp:` prefix (all games share one GitHub Pages origin).
+- After changing `audio.js` / `index.html`, re-run `python3 shared/daily-mobile/apply.py kitten-candy-planets` and `test_extras.js`.
 - `app/web/`, `build/`, `dist/` and `tests/out/` are build outputs and are gitignored.
