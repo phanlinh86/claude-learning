@@ -1,0 +1,184 @@
+// Bao's Dino Stones: Dino Valley preview scenes + seam proof + particle/prop sheet (Playwright + canvas).
+// Run after tools/art_env.js:   node tools/env_scenes.js [filter]      (filter e.g. "winter", "720x1556", "seams", "sheet", "items")
+// Writes docs/art/env_<1556x720|960x720|720x1556>_<spring|summer|autumn|winter>.png, docs/art/env_seams.png,
+// docs/art/env_particles.png, docs/art/env_items.png (homes items at 90 px on the cream geode tile) and prints a seam score + opacity check per layer.
+//
+// ================================== DRAW RECIPE (paste into render.js; logical px) ==================================
+// const ENV_SKY = {   // suggested SP.Weather sky per season (skyTop → skyBottom over 0..groundY), calmer than the answers
+//   spring: { stops: ['#9ECBEA', '#CFE6EE', '#F4F0DA'], horizon: '#F6F1DC' },
+//   summer: { stops: ['#5FB2EA', '#9BD0F0', '#DCF0F2'], horizon: '#EEF6E8' },
+//   autumn: { stops: ['#8DB6D8', '#D7DBD4', '#F6DFB6'], horizon: '#FBE4BE' },
+//   winter: { stops: ['#A6BCD4', '#CCD8E4', '#ECF0F4'], horizon: '#F3F1EC' },
+// };
+// Floor fill below the ground tile (render.js FLOOR) = GROUND_FILL from tools/art_env.js:
+//   { spring: '#BD9D71', summer: '#BC9C71', autumn: '#BE9E73', winter: '#AE9F89' }
+// Layers — identical to render.js _jungle() (k = H > W·1.6 ? 1.36 : 1), file names <layer>_<season>:
+//   far    : 1200k × 420k at y = gy − 26 − 100k − 420k, parallax 0.15  (svg y ≥ 300 opaque; hidden below svg y ≈ 392 by mid)
+//   mid    : 1200k × 360k at y = gy − 26 − 360k,        parallax 0.4   (svg y ≥ 232 opaque)
+//   ground : 1200k × 260k at y = gy − 30 − 40k,         parallax 1     (svg y 40 = floor edge lands on gy − 30; opaque y ≥ 46)
+//   fill   : FLOOR[season] from gy − 30 + 220k to H.
+// Boulder (env/log.svg, 320 × 140): render._log(x, y, h) draws w = 1.35h, hh = w·140/320 at (x − w/2, y − hh·34/140) →
+//   the seat top centre (160, 34) lands on (x, y). Unchanged from the log.
+// Draw order: sky → sun → clouds → far → mid → ground → fill → dig site → boulder → Bao → particles. Crossfade between seasons:
+// both stacks (old at 1, new at the mix alpha); every layer shares one layout so nothing jumps.
+// =====================================================================================================================
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const ROOT = path.join(__dirname, '..');
+const A = path.join(ROOT, 'game/assets/default');
+const ART = path.join(ROOT, 'docs/art');
+const { GROUND_FILL, MOODS } = require('./art_env.js');
+
+const SKY = {
+  spring: { stops: ['#9ECBEA', '#CFE6EE', '#F4F0DA'], horizon: '#F6F1DC', sun: [0.2, 0.2], clouds: 0.95 },
+  summer: { stops: ['#5FB2EA', '#9BD0F0', '#DCF0F2'], horizon: '#EEF6E8', sun: [0.75, 0.12], clouds: 1 },
+  autumn: { stops: ['#8DB6D8', '#D7DBD4', '#F6DFB6'], horizon: '#FBE4BE', sun: [0.8, 0.26], clouds: 0.9 },
+  winter: { stops: ['#A6BCD4', '#CCD8E4', '#ECF0F4'], horizon: '#F3F1EC', sun: null, clouds: 1 },
+};
+const PARTS = ['petal_a', 'petal_b', 'leaf_a', 'leaf_b', 'snow', 'pollen', 'firefly', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'dragonfly_s'];
+const ITEMS = ['dog', 'cat', 'bird', 'fish', 'bee', 'rabbit', 'duck', 'hen', 'spider'].map(a => 'animal_' + a).concat(['kennel', 'basket', 'nest', 'pond', 'hive', 'hutch', 'coop', 'web', 'bowl'].map(h => 'home_' + h));
+const NAMES = ['env/sun', 'env/moon', 'env/cloud1', 'env/cloud2', 'env/cloud3', 'env/log', ...PARTS.map(p => 'particles/' + p)];
+for (const m of MOODS) NAMES.push('env/far_' + m, 'env/mid_' + m, 'env/ground_' + m);
+for (const it of ITEMS) NAMES.push('items/' + it);
+const SRC = {}; for (const n of NAMES) SRC[n] = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(A, n + '.svg')).toString('base64');
+const SIZES = [[1556, 720], [960, 720], [720, 1556]];
+
+function pageScene({ W, H, mood, sky, src, fill, scroll, bare }) {
+  const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+  return (async () => {
+    const im = {}; for (const k of Object.keys(src)) im[k] = await load(src[k]);
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const portrait = H > W, gy = H - 90, k = H > W * 1.6 ? 1.36 : 1;
+    const lay = (n, h, y, par) => ({ n: 'env/' + n + '_' + mood, w: 1200 * k, h: h * k, y, x0: -(((scroll * par) % (1200 * k)) + 1200 * k) % (1200 * k) });
+    const L = { far: lay('far', 420, gy - 26 - 100 * k - 420 * k, 0.15), mid: lay('mid', 360, gy - 26 - 360 * k, 0.4), ground: lay('ground', 260, gy - 30 - 40 * k, 1), fillY: gy - 30 + 220 * k };
+    // sky
+    const sk = g.createLinearGradient(0, 0, 0, gy); sky.stops.forEach((s, i) => sk.addColorStop(i / (sky.stops.length - 1), s));
+    g.fillStyle = sk; g.fillRect(0, 0, W, H);
+    const hz = g.createLinearGradient(0, gy - 560 * k, 0, gy - 120 * k);
+    hz.addColorStop(0, sky.horizon + '00'); hz.addColorStop(0.7, sky.horizon + '77'); hz.addColorStop(1, sky.horizon + 'AA');
+    g.fillStyle = hz; g.fillRect(0, Math.max(0, gy - 560 * k), W, 440 * k);
+    const spr = (n, x, y, w, a = 1, rot = 0) => { const i = im[n]; const h = w * i.height / i.width; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(rot); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); };
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        if (sky.sun) spr('env/sun', sky.sun[0] * W, sky.sun[1] * H, portrait ? 150 : 160);
+    ['cloud1', 'cloud3', 'cloud2'].forEach((n, i) => spr('env/' + n, ((i + 0.4) / 3) * W, (portrait ? 170 : 60) + (i % 2) * 50, 280 * (1.05 - (i % 3) * 0.12), sky.clouds));
+    for (const nm of ['far', 'mid', 'ground']) { const l = L[nm]; for (let x = l.x0; x < W; x += l.w) g.drawImage(im[l.n], Math.round(x), Math.round(l.y), Math.round(l.w) + 1, Math.round(l.h)); }
+    if (L.fillY < H) { g.fillStyle = fill; g.fillRect(0, L.fillY - 1, W, H - L.fillY + 1); }
+    // dig-site placeholder (DESIGN §2: sandy-ochre terrace, one rock ledge per row, round sand-grey stones; one open geode)
+    if (!bare) {
+    const bx = portrait ? 150 : 300, bw = portrait ? W - 190 : W - 300 - 60, by = portrait ? 300 : 120;
+    const cols = portrait ? 3 : 4, rows = portrait ? 4 : 3, cw = portrait ? 140 : 118, gapX = Math.max(18, 0.16 * cw), gapY = Math.max(34, 0.30 * cw);
+    const gx0 = bx + (bw - (cols * cw + (cols - 1) * gapX)) / 2, gy0 = by + 60;
+    g.fillStyle = '#D9B77E'; g.strokeStyle = '#3A2E2A'; g.lineWidth = 4; g.beginPath(); g.roundRect(bx, by, bw, gy + 4 - by, 18); g.fill(); g.stroke();
+    for (let r = 0; r < rows; r++) {
+      const ry = gy0 + r * (cw + gapY);
+      g.fillStyle = '#A88C66'; g.beginPath(); g.roundRect(gx0 - 0.3 * cw, ry + cw, cols * cw + (cols - 1) * gapX + 0.6 * cw, 0.16 * cw, 8); g.fill(); g.stroke();
+      for (let q = 0; q < cols; q++) {
+        const cx = gx0 + q * (cw + gapX) + cw / 2, cy = ry + cw * 0.55, open = (r + q) % 5 === 2;
+        g.beginPath(); g.ellipse(cx, cy, cw * 0.48, cw * 0.43, 0, 0, 7); g.fillStyle = open ? '#C9B6E8' : '#B8A893'; g.fill(); g.stroke();
+        if (open) { g.fillStyle = '#FFF6E4'; g.beginPath(); g.arc(cx, cy, cw * 0.34, 0, 7); g.fill(); g.fillStyle = '#E84A4A'; g.beginPath(); g.arc(cx, cy, cw * 0.18, 0, 7); g.fill(); }
+        else { g.fillStyle = '#D9CCB8'; g.beginPath(); g.ellipse(cx - cw * 0.16, cy - cw * 0.2, cw * 0.14, cw * 0.06, -0.3, 0, 7); g.fill(); }
+      }
+    }
+    }
+    // log + Bao stand-in (cocoa blob) on it
+    const lo = portrait ? { x: 100, y: gy + 12, h: 140 } : { x: 110, y: gy + 10, h: 150 };
+    const ls = 1.3 * lo.h / 320, li = im['env/log'];
+    g.drawImage(li, lo.x - 160 * ls, lo.y - 34 * ls, 320 * ls, 140 * ls);
+    g.fillStyle = '#9A6A45'; g.strokeStyle = '#5A3A22'; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(lo.x, lo.y - lo.h * 0.3, lo.h * 0.28, lo.h * 0.3, 0, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.arc(lo.x + 6, lo.y - lo.h * 0.78, lo.h * 0.24, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#F6D2A8'; g.beginPath(); g.ellipse(lo.x + 14, lo.y - lo.h * 0.74, lo.h * 0.15, lo.h * 0.12, 0, 0, 7); g.fill();
+    // particles per season
+    const parts = { spring: ['petal_a', 'petal_b', 'pollen', 'petal_a', 'petal_b', 'pollen'], summer: ['dragonfly_s', 'sparkle', 'pollen', 'dragonfly_s'], autumn: ['leaf_a', 'leaf_b', 'leaf_a', 'leaf_b', 'leaf_a'], winter: [] }[mood];
+    parts.forEach((p, j) => spr('particles/' + p, 80 + j * (W - 160) / Math.max(1, parts.length - 1), (portrait ? 360 : 120) + ((j * 137) % 260), p === 'dragonfly_s' ? 46 : 26, 1, p === 'dragonfly_s' ? 0 : j * 0.8));
+    if (mood === 'winter') for (let i = 0; i < 40; i++) spr('particles/snow', rnd() * W, rnd() * gy, 10 + rnd() * 12, 0.7 + rnd() * 0.3, rnd() * 3);
+    // ground line marker
+    g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(200,0,120,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke(); g.restore();
+    return c.toDataURL('image/png');
+  })();
+}
+
+function pageSeams({ src, moods }) {
+  const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+  return (async () => {
+    const Ls = [['far', 420, 300], ['mid', 360, 232], ['ground', 260, 46]];   // name, height, opaque-from y
+    const rowOf = h => h / 2 + 12;
+    let total = 0; for (const m of moods) for (const [, h] of Ls) total += rowOf(h);
+    const out = document.createElement('canvas'); out.width = 1800; out.height = total;
+    const o = out.getContext('2d'); o.fillStyle = '#E04AC0'; o.fillRect(0, 0, out.width, out.height);   // magenta: holes show
+    const scores = []; let y = 0;
+    for (const m of moods) for (const [ln, h, op] of Ls) {
+      const n = 'env/' + ln + '_' + m, im = await load(src[n]), rowH = rowOf(h);
+      const c = document.createElement('canvas'); c.width = 2400; c.height = h; const g = c.getContext('2d');
+      g.drawImage(im, 0, 0, 1200, h); g.drawImage(im, 1200, 0, 1200, h);
+      const d = g.getImageData(0, 0, 2400, h).data;
+      const col = (x1, x2) => { let t = 0; for (let yy = 0; yy < h; yy++) { const i = (yy * 2400 + x1) * 4, j = (yy * 2400 + x2) * 4; for (let q = 0; q < 4; q++) t += Math.abs(d[i + q] - d[j + q]); } return t / h; };
+      const seam = col(1199, 1200); let sum = 0; for (let x = 100; x < 1100; x++) sum += col(x, x + 1);
+      let holes = 0; for (let yy = op; yy < h; yy++) for (let x = 0; x < 1200; x++) if (d[(yy * 2400 + x) * 4 + 3] < 250) holes++;
+      scores.push(`${n.padEnd(20)} seam=${seam.toFixed(2)} interiorAvg=${(sum / 1000).toFixed(2)} ${seam <= sum / 1000 * 3 ? 'OK' : 'CHECK'}  holes(y≥${op})=${holes}`);
+      o.drawImage(c, 0, y, 1200, h / 2);
+      o.save(); o.setLineDash([6, 6]); o.strokeStyle = 'red'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(600, y); o.lineTo(600, y + h / 2); o.stroke(); o.restore();
+      const zh = (rowH - 12) / 4, zy = ln === 'ground' ? 20 : 150;
+      o.imageSmoothingEnabled = false; o.drawImage(c, 1126, zy, 148, zh, 1210, y, 592, zh * 4); o.imageSmoothingEnabled = true;
+      o.save(); o.setLineDash([8, 6]); o.strokeStyle = 'red'; o.lineWidth = 2; o.beginPath(); o.moveTo(1506, y); o.lineTo(1506, y + zh * 4); o.stroke(); o.restore();
+      y += rowH;
+    }
+    return { url: out.toDataURL('image/png'), scores };
+  })();
+}
+
+function pageSheet({ src, parts }) {
+  const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+  return (async () => {
+    const c = document.createElement('canvas'); c.width = 1780; c.height = 900; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 240); gr.addColorStop(0, '#62B4EA'); gr.addColorStop(1, '#D6EEF8'); g.fillStyle = gr; g.fillRect(0, 0, 1100, 240);
+    g.fillStyle = '#26365C'; g.fillRect(1100, 0, 680, 240);
+    let x = 10; for (const n of ['env/sun', 'env/cloud1', 'env/cloud2', 'env/cloud3']) { const i = await load(src[n]); const s = n === 'env/sun' ? 1 : 0.85; g.drawImage(i, x, 30, i.width * s, i.height * s); x += i.width * s + 10; }
+    g.drawImage(await load(src['env/moon']), 1200, 20);
+    g.fillStyle = '#E4CB9C'; g.fillRect(0, 240, 1780, 220);
+    const lgI = await load(src['env/log']); g.drawImage(lgI, 40, 280); g.drawImage(lgI, 420, 330, 160, 70);
+    g.strokeStyle = 'red'; g.lineWidth = 2; g.beginPath(); g.moveTo(40 + 150, 280 + 34); g.lineTo(40 + 170, 280 + 34); g.moveTo(200, 304); g.lineTo(200, 324); g.stroke();
+    const bgs = ['#D6EEF8', '#E3EAF1', '#9ED07A'];
+    for (let r = 0; r < 3; r++) { g.fillStyle = bgs[r]; g.fillRect(0, 470 + r * 140, 1780, 140); for (let i = 0; i < parts.length; i++) g.drawImage(await load(src['particles/' + parts[i]]), 14 + i * 134, 488 + r * 140, 104, 104); }
+    return c.toDataURL('image/png');
+  })();
+}
+
+function pageItems({ src, items }) {
+  const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+  return (async () => {
+    const c = document.createElement('canvas'); c.width = 9 * 120 + 20; c.height = 2 * 130 + 20; const g = c.getContext('2d');
+    g.fillStyle = '#B8A893'; g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < items.length; i++) {
+      const x = 10 + (i % 9) * 120 + 60, y = 10 + Math.floor(i / 9) * 130 + 65;
+      g.fillStyle = '#C9B6E8'; g.beginPath(); g.arc(x, y, 60, 0, 7); g.fill(); g.fillStyle = '#FFF6E4'; g.beginPath(); g.arc(x, y, 52, 0, 7); g.fill();
+      const im = await load(src['items/' + items[i]]); g.drawImage(im, x - 45, y - 45, 90, 90);
+    }
+    return c.toDataURL('image/png');
+  })();
+}
+
+(async () => {
+  fs.mkdirSync(ART, { recursive: true });
+  const b = await chromium.launch(); const pg = await b.newPage();
+  await pg.setContent('<html><body style="margin:0"></body></html>');
+  const save = (url, file) => fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
+  const only = process.argv[2];
+  for (const [W, H] of SIZES) for (const m of MOODS) {
+    const tag = `${W}x${H}_${m}`; if (only && !tag.includes(only)) continue;
+    save(await pg.evaluate(pageScene, { W, H, mood: m, sky: SKY[m], src: SRC, fill: GROUND_FILL[m], scroll: 700 }), path.join(ART, `env_${tag}.png`));
+  }
+  for (const m of MOODS) { const tag = `bare_${m}`; if (only && !tag.includes(only)) continue;   // the valley alone (no dig site)
+    save(await pg.evaluate(pageScene, { W: 1556, H: 720, mood: m, sky: SKY[m], src: SRC, fill: GROUND_FILL[m], scroll: 300, bare: true }), path.join(ART, `env_${tag}.png`)); }
+  if (!only || only === 'seams') { const sm = await pg.evaluate(pageSeams, { src: SRC, moods: MOODS }); save(sm.url, path.join(ART, 'env_seams.png')); console.log(sm.scores.join('\n')); }
+  if (!only || only === 'sheet') save(await pg.evaluate(pageSheet, { src: SRC, parts: PARTS }), path.join(ART, 'env_particles.png'));
+  if (!only || only === 'items') save(await pg.evaluate(pageItems, { src: SRC, items: ITEMS }), path.join(ART, 'env_items.png'));
+  await b.close();
+  // keep docs/art small: 256-colour palette PNGs (Pillow, if present; otherwise the full-colour files stay)
+  try {
+    require('child_process').execFileSync('python3', ['-c', "import sys,glob\nfrom PIL import Image\nfor p in glob.glob(sys.argv[1]+'/env_*.png'):\n  Image.open(p).convert('RGB').quantize(256, method=2, dither=0).save(p, optimize=True)", ART]);
+  } catch (e) { console.warn('palette compression skipped:', e.message.split('\n')[0]); }
+  console.log('wrote', ART);
+})().catch(e => { console.error(e); process.exit(1); });
