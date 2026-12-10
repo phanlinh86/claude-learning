@@ -1,0 +1,1552 @@
+/* Popo's Star Pods — SP.CONFIG + SP.World (headless, deterministic memory game on round space pods floating in zero-g above
+ * the docking pads of a little space station; DESIGN §1, §2; docs/MECHANICS.md is the exact API / renderer contract).
+ * Internal names are still Bao's (stone, ledge, dig site, Bao, pterosaur, trike …) — see DESIGN §1 for what they now are.
+ *
+ * ============================== CONVENTIONS ==============================
+ *  Units: logical px (short side = 720), seconds, radians, y DOWN. rot > 0 = clockwise (canvas).
+ *  update(dt) runs fixed sub-steps of cfg.step (1/120 s) with an accumulator. At the START of every sub-step every moving
+ *  value stores its previous value in its `_p…` partner; the renderer draws v = _v + (v − _v)·w.alpha.
+ *  The result depends only on the seed and the sub-step at which inputs arrive.
+ *
+ *  Pod c (w.cards[], state down | up | matched; matched pods STAY, lit):
+ *    centre (x, y) at rest above its docking pad, size w × h (aspect 1). c.open 0 hatch … 1 porthole (≤ cfg.openMax 1.12 while it
+ *    overshoots); c.flip = clamp(open, 0, 1). The twirl is about the VERTICAL axis: the renderer uses sx = cos(open·π).
+ *    c.hop ≥ 0 px the pod floats UP (float-twirl: ease-out rise, smooth settle to exactly 0), c.squash 0..1 settle squash,
+ *    c.swing rad = zero-g tilt about the bottom point (c.px, c.py) = (c.x, c.y + c.h/2) (+ = clockwise), c.stem = 0,
+ *    c.bob px idle bob (± 3.5, + = down; add to y; hit tests ignore it). c.light 0..1 gold glow (after a match); c.bloom
+ *    0..≈1.2 the star sprouting from the docking pad; c.bounce ≥ 0 px the FACE hops in the porthole; c.wiggle rad face
+ *    rotation (mismatch "no-no"); c.glow 0..1 hint halo. During phase 'scroll' the NEW station is drawn offset by w.buildingDx.
+ *  Station: w.building = { rock, rockDark, sand, ledge, ledgeDark, flag, fern, kind, seed (+ old names) }, layout.grid.building =
+ *    rect + top band (roofH) + one rail per row (rows[i].y = the row's pod bottoms; the art draws the rail top at y + 0.10·h).
+ *  Popo: w.bao { mood, moodT, hop, lean, armA, armExt, armLen, lookX/Y, blink, tail, squash, flipRot, hang, vine, dx, … };
+ *    w.bao.vine = the rocket's tether during the scroll (anchor = the rocket's tail hook; v.fly / flyX / flyY after the release).
+ *  Critter: w.critter (surprise round) { type ptero_baby (satellite) | trike (moon bunny) | dragonfly (comet), x, y, … }.
+ *  w.traffic is always [].
+ * ========================================================================
+ */
+(function (SP) {
+  'use strict';
+
+  var CONFIG = {
+    // ---- timing / state machine (s)
+    step: 1 / 120,             // fixed simulation sub-step
+    maxFrame: 1.0,             // largest dt accepted per update() (speed mode passes big dt)
+    roundsPerLevel: 4,         // rounds (trees) per chapter (warm-up + 3)
+    chapterTimeLimit: 70,      // s since the chapter began: after ≥ chapterMinRounds rounds go to Talk time once exceeded (skill rule)
+    chapterMinRounds: 3,
+    introTime: 2.5,            // chapter banner + weather line + the 2.5 s weather crossfade
+    matchCelebrate: 0.7,       // s after the LAST pair's check → the tree cheers
+    cheerTime: 1.2,            // 'cheer' phase — the stones hop in a wave, sparkles, Bao somersaults
+    cheerWave: 0.06,           // s between the stones' cheer hops (slot order)
+    roundDoneTime: 0.8,        // stars + Bao's short praise, then the rope swing (pterosaur) / scroll
+    scrollTime: 1.6,           // the camera pans one screen width, smooth-step (a layout may need up to scrollTimeMax)
+    scrollTimeMax: 1.9,
+    scrollSettle: 0.15,        // s after the new dig site is in place → peek
+    talkAfterAnswer: 2.0,
+    levelDoneTime: 2.0,
+    talkAskTime: 12,
+    talkGlowAfterAsks: 2,
+
+    // ---- content tuning (playtest-tuned)
+    easyFirstMaxAge: 4,        // chapter 1 holds 2 pairs per round up to this age
+    pairsByAge: { 3: [2, 2, 2, 3], 4: [2, 2, 3, 3], 5: [2, 3, 4, 4], 6: [3, 3, 4, 5], 7: [3, 4, 4, 5] },
+    peekByAge: { 3: 2.8, 4: 2.2, 5: 2.0, 6: 1.5, 7: 1.5 },
+    peekPerCard: true,         // × (0.6 + 0.1·stones)
+
+    // ---- surprise round
+    surpriseRound: 2,
+    surpriseTypes: ['ptero_baby', 'trike', 'dragonfly'],
+    surpriseDelay: [3, 5],     // s after play starts (QA: later, so the child has settled into the round)
+    adaptHold: true, adaptSlowPlay: 40,
+
+    // ---- layout (DESIGN §2; px)
+    shortSide: 720, minLong: 960, maxLong: 1600,
+    groundOffset: 90,          // groundY = H − ins.bottom − 90 (top of the valley floor)
+    baoDxLand: 110, baoDyLand: 10, baoHLand: 150,   // Bao's feet / seat anchor + body height, landscape
+    baoDxPort: 100, baoDyPort: 12, baoHPort: 140,   // portrait (iPad: ≈ 150 CSS px already)
+    baoDxTall: 120, baoHTall: 170,   // tall portrait phones (H/W > 1.6): QA — 140 was only ≈ 76 CSS px on an iPhone
+    baoBoxW: 1.25, baoBoxH: 1.15,   // keep-out / hit box = 1.25·h × 1.15·h above the feet, centred on x
+    baoKeep: 16,              // no stone within 16 px of baoRect
+    bodyFeet: [128, 244], bodySocket: [128, 118], bodyShoulder: [152, 136], bodyTail: [84, 220], bodyBox: 256,
+    hangHand: [128, 18], hangTail: [84, 200],
+    headJoint: [96, 172], headBoxSvg: 192, headK: 0.6,   // head svg: 0.6·h square, joint at (96, 172)/192 on the socket
+    bubbleX: 24, bubbleY: 20, bubbleMaxW: 640, bubbleRightGap: 160, bubbleH: 122,
+    bubbleHPort: 124, bubbleGapPort: 24,
+    hudW: 160, hudH: 96,
+    boardTopGap: 24,           // board (dig site incl. its top pad) starts 24 px below the bubble
+    boardGroundGap: 14,        // stones end ≥ 14 px above groundY
+    boardBaoGapLand: 130,     // landscape: board x ≥ bao.x + 130 (stones ≥ pad further right of baoRect)
+    boardSide: 24,
+    boardBaoTopGap: 46,       // portrait board A (above Bao): bottom ≤ baoRect top − 46 (16 keep-out + 30 hop room)
+    boardBaoSideGap: 40,      // portrait board B (right of Bao): x ≥ baoRect right + 40
+
+    // ---- stones / grid / dig site (DESIGN §2)
+    cardAspect: 1.0,           // stone w : h (a round-ish stone)
+    gapFrac: 0.16, gapMin: 18, // gap x = max(18, 0.16·cw)
+    gapYFrac: 0.26, gapYMin: 30,   // gap y = max(30, 0.26·cw): the rail band + float room (a float-twirl lifts only ≈ 0.20·h)
+    padFrac: 0.22, padMin: 26, // dig site around the grid: pad = max(26, 0.22·cw) sides + top — the rock pillars live in it
+    roofFrac: 0.30,            // top band (flags / rope fence) above the dig rect = 0.30·cw (purely visual)
+    ledgeK: 0.16,              // ledge thickness = 0.16·cw (its top = the row's stone bottoms)
+    ledgeOver: 0.3,            // a ledge runs 0.3·cw past the outer stones (at most the pad: it stays on the site)
+    cardMin: { 3: 120, 4: 120, 5: 104, 6: 104, 7: 104 },
+    maxEmpty: 2, gridSizeTol: 0.08, gridFillW: 0.5, gridBalanceW: 0.5, gridEmptyW: 0.02,
+    cardMax: 200,
+    hitPad: 10,
+    sameTapHint: 3,
+    thirdTapAfter: 0.8,        // playtest: a spammer still sees a mismatched pair ≥ 1.3 s
+    yellowBaoGap: 40,
+
+    // ---- float-twirl (DESIGN §1): a full turn puffs the thrusters and lifts the pod in zero-g — an ease-out rise to the apex
+    //      (hopOver·h, clamped by c.hopMax) at floatRise·T, then an ease-in-out settle back to exactly 0 at T (hop ≥ 0, no
+    //      overshoot below the rest height) — while `open` twirls to its target along smooth(t / (openEase·T)); at the settle a
+    //      spring (ω 14 ζ 0.45) lets the twirl overshoot a little and settle
+    hopOver: 0.20, airOver: 0.46,   // turn over (0 → 1): apex 0.20·h, 0.46 s afloat
+    hopBack: 0.13, airBack: 0.34,   // turn back (1 → 0): apex 0.13·h, 0.34 s
+    hopSmall: 0.10, airSmall: 0.40, // cheer-wave float (open unchanged)
+    hopHint: 0.08, airHint: 0.30,   // the hint lift float (open springs to hintPeekOpen meanwhile)
+    floatRise: 0.42,           // the apex at 42 % of the airtime (ease-out cubic rise; smooth-step settle)
+    hopTopGap: 24,             // a float never lifts a pod above board top − 12 px (the bubble is 24 px higher; hudKeep + 8)
+    openEase: 0.50,            // the twirl is complete at 50 % of the airtime: open ≥ 0.95 after ≈ 0.20 s (as Lolo's flip) — the pod
+                               // spins on the way up and floats back down face-out
+    landOpenV: 1.6,            // /s pushed into `open` at a turn-over settle → overshoot ≈ 1.06 (≤ openMax), settles
+    clackLandV: 8,             // clack {v} at a turn-back settle
+    openOmega: 14, openZeta: 0.45,
+    openMax: 1.12, openStopBounce: 0.3,
+    clackBounce: 0.25, clackMinV: 4, clackStopV: 0.6,
+    peekStagger: 0.05,
+    playAtHide: 0.5,
+    // ---- settle squash (c.squash 0..1: spring, kicked at the settle; peak squashPeak for a full turn-over, ∝ apex otherwise)
+    stoneSquashOmega: 18, stoneSquashZeta: 0.35, squashPeak: 0.10,
+    // ---- zero-g tilt (c.swing about the pod's bottom point): soft damped spring, kicked by the thrusters at every LAUNCH
+    //      (turn / hint / cheer); NO breeze
+    swingOmega: 4.5, swingZeta: 0.22, swingMax: 0.10,
+    swingKick: 0.36,           // rad/s at a child's turn-over launch (sign alternates with the slot) → peak ≈ 0.06 rad
+    swingKickBack: 0.28,       // a turn-back launch (opposite sign)
+    swingKickHint: 0.16,       // the hint float
+    swingKickWave: 0.18,       // the peek / hide waves (a hide-wave launch pushes against the current tilt)
+    swingCheer: 0.2,           // cheer wave floats (same sign for all: a wave)
+    // ---- idle bob (c.bob px, + = down; the renderer adds it to the pod's y; hit tests ignore it — ≤ the hitPad slack)
+    bobAmp: 3.5, bobPeriod: [2.6, 3.4],
+    // ---- match / mismatch
+    matchAt: 0.95, matchHold: 0.25, matchResolveTime: 0.4, lightTime: 0.4,
+    bloomOmega: 14, bloomZeta: 0.45, bloomDelay: [0.05, 0.2], bloomDx: 0.40,   // the star sprouts out of the docking pad at x + 0.40·w
+    bounceG: 2000, bouncePx: 12, matchHops: 2,
+    mismatchShow: 1.6, mismatchShowByAge: { 3: 1.8, 4: 1.8 },   // QA: the mismatch line names the 2nd stone ≈ 1.5 s in
+    shakeAmp: 0.08, shakeWiggles: 3, shakeTime: 0.5,
+    fastReset: true,
+
+    // ---- help
+    hintAfterStreak: 2, hintCooldown: 6, hintGlowTime: 6,
+    hintPeekDelay: 0.2, hintPeekHold: 0.45, hintPeekOpen: 0.3,
+    idleTime: 12, idleBackoff: 1.5, idleMax: 30, idleHintFrom: 2,
+
+    // ---- Bao
+    moodTime: { happy: 0.9, cheer: 1.6, oops: 0.8, think: 1.4 },
+    hopPx: { happy: 14, cheer: 26 }, hopTime: 0.4, lookRate: 6, lookHold: 3,
+    leanOmega: 8, leanZeta: 0.5, leanMax: 0.16, leanDx: 120,
+    armOmega: 10, armZeta: 0.5, armRest: 1.0, armRestK: 0.3, armMaxK: 0.55, armLeafKeep: 4,
+    tailRate: 1.6, tailRateHappy: 3.6,
+    blinkEvery: [2.5, 5], blinkTime: 0.12,
+    squashOmega: 16, squashZeta: 0.35, squashLand: 0.15,
+    flipG: 1143, flipJump: 70, flipDelay: 0.1,     // somersault: 70 px ballistic jump (airtime 0.7 s), −2π
+    // ---- rope swing during the scroll (real pendulum + ballistic arcs); the rope hangs from the pterosaur's feet
+    swingG: 980, swingDamp: 0.15, leapDelay: 0.1, leapTime: 0.2, pteroFeetY: 150, handToFeetK: (244 - 18) / 256,
+    pteroFlyX: 220, pteroFlyY: 260, pteroFlyT: 1.0,   // after the release it flies off: (220, −260)·(fly / 1 s)² (ease-in)
+    hangBottomK: (256 - 18) / 256, hangHalfWK: 0.36, swingDegs: [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60],
+
+    // ---- critters (surprise round). Sprites: ptero_baby.svg 128 box (feet (64, 120)), trike.svg 192×128 (feet (96, 122)),
+    //      dragonfly.svg 128 box (centred) — drawn at the in-game widths below
+    babySize: 96, babyFly: 1.4, babyAway: 1.2, babyMove: [8, 14], babyBob: [1.2, 2.8], babyFlapHz: 7,
+    // moon bunny (trike): low gravity — bigger, slower, floatier trot steps and a high, slow tap hop
+    trikeW: 144, trikeH: 96, trikeDy: 52, trikeStep: [54, 68], trikeApex: 14, trikeG: 420, trikeStop: 2.5,
+    trikeNodEvery: 0.8, trikeBigApex: 120,
+    critterCore: 0.6,          // a turnable stone under the finger wins unless the finger is in the middle 60 % of the ptero_baby / dragonfly box
+    trikeStopGap: 40,          // the trike stops ≥ 40 px right of baoRect (never on the boulder / at his feet)
+    dflySize: 88, dflyRise: 45, dflySwayPx: 26, dflySwayHz: 0.5, dflyFlapHz: 24, dflyAway: 380, dflyLoopR: 46, dflyLoopT: 0.9
+  };
+  SP.CONFIG = CONFIG;
+
+  // dig-site palettes (DESIGN §3: sandy ochre rock, calmer than the answer colours). The stones themselves are identical on
+  // every site (PodArt colours) — no memory cue.
+  var ROCKS = [['#CDAE84', '#9E7F5A'], ['#C2A88C', '#907862'], ['#D4B690', '#A5865F'], ['#C7A27A', '#94744F']];   // [base, dark]
+  var LEDGES = [['#A88B6A', '#7A6248'], ['#9C8770', '#6E5D4C'], ['#B09276', '#82674F']];
+  var FLAGS = ['#E8735F', '#3FA7A3', '#F2B33D', '#7C9BE0'];
+  var FERNS = ['#6FAE5B', '#7FB86A', '#5E9E57'];
+  var KINDS = ['quarry', 'mesa', 'cliff'];
+  var SAND = '#E6CFA3', ROPE = '#B48A5A', ROPE_DARK = '#7E5E3A';
+  // old names (Lolo's tree) for shared code
+  var LEAVES = ROCKS, BARKS = LEDGES, FLOWERS = FERNS;
+
+  var TAU = Math.PI * 2;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function hyp(x, y) { return Math.sqrt(x * x + y * y); }
+  function smooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
+  function merge(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; if (b) for (k in b) o[k] = b[k]; return o; }
+  function inflate(R, m) { return { x: R.x - m, y: R.y - m, w: R.w + 2 * m, h: R.h + 2 * m }; }
+  function overlapArea(a, b) {
+    var w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return w > 0 && h > 0 ? w * h : 0;
+  }
+  function rectGap(a, b) {
+    var dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
+    return hyp(dx, dy);
+  }
+  function inRect(x, y, R) { return !!R && x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h; }
+  /** Damped spring step (semi-implicit Euler) on o[k] with velocity o[kv] towards target. */
+  function spring(o, k, kv, target, w, z, h) { o[kv] += (w * w * (target - o[k]) - 2 * z * w * o[kv]) * h; o[k] += o[kv] * h; }
+
+  /** DESIGN §2 short-side rule: CSS viewport → logical W×H. */
+  function logicalSize(cssW, cssH, cfg) {
+    cfg = cfg || CONFIG;
+    var S = cfg.shortSide, aspect = cssW / Math.max(1, cssH);
+    if (cssW >= cssH) return { W: clamp(Math.round(S * aspect), cfg.minLong, cfg.maxLong), H: S };
+    return { W: S, H: clamp(Math.round(S / aspect), cfg.minLong, cfg.maxLong) };
+  }
+
+  /** The row's ledge top at x (flat: sag 0 — kept as a quadratic for old callers: ye + 4·sag·u·(1 − u)). */
+  function vineY(row, x) {
+    var u = clamp((x - row.x0) / Math.max(1e-9, row.x1 - row.x0), 0, 1);
+    return row.ye + 4 * (row.sag || 0) * u * (1 - u);
+  }
+
+  // ------------------------------------------------------------------ Bao geometry
+  function baoGeometry(L, cfg) {
+    var g = L.bao, h = g.h, B = cfg.bodyBox;
+    L.baoRect = { x: g.x - cfg.baoBoxW * h / 2, y: g.y - cfg.baoBoxH * h, w: cfg.baoBoxW * h, h: cfg.baoBoxH * h };
+    L.baoSocket = { x: g.x + (cfg.bodySocket[0] - cfg.bodyFeet[0]) / B * h, y: g.y + (cfg.bodySocket[1] - cfg.bodyFeet[1]) / B * h };
+    L.baoShoulder = { x: g.x + (cfg.bodyShoulder[0] - cfg.bodyFeet[0]) / B * h, y: g.y + (cfg.bodyShoulder[1] - cfg.bodyFeet[1]) / B * h };
+    L.baoTail = { x: g.x + (cfg.bodyTail[0] - cfg.bodyFeet[0]) / B * h, y: g.y + (cfg.bodyTail[1] - cfg.bodyFeet[1]) / B * h };
+    L.baoRoom = 200;           // free px above baoRect (set per grid)
+  }
+  /** Head box from the body pose (socket rotated by lean about the feet, lifted by hop): 0.6·h square, joint on the socket. */
+  function headBox(L, cfg, lean, hop) {
+    var g = L.bao, h = g.h, sx = L.baoSocket.x - g.x, sy = L.baoSocket.y - g.y, c = Math.cos(lean), s = Math.sin(lean);
+    var jx = g.x + c * sx - s * sy, jy = g.y - hop + s * sx + c * sy, S = cfg.headK * h;
+    return { x: jx - cfg.headJoint[0] / cfg.headBoxSvg * S, y: jy - cfg.headJoint[1] / cfg.headBoxSvg * S, w: S, h: S, jx: jx, jy: jy };
+  }
+
+  function computeLayout(W, H, ins, cfg) {
+    ins = { top: +(ins && ins.top) || 0, right: +(ins && ins.right) || 0, bottom: +(ins && ins.bottom) || 0, left: +(ins && ins.left) || 0 };
+    var portrait = H > W, tall = H / W > 1.6;
+    var groundY = H - ins.bottom - cfg.groundOffset;
+    var bao = portrait ? (tall ? { x: ins.left + cfg.baoDxTall, y: groundY + cfg.baoDyPort, h: cfg.baoHTall }
+      : { x: ins.left + cfg.baoDxPort, y: groundY + cfg.baoDyPort, h: cfg.baoHPort })
+      : { x: ins.left + cfg.baoDxLand, y: groundY + cfg.baoDyLand, h: cfg.baoHLand };
+    var L = { W: W, H: H, ins: ins, portrait: portrait, tall: tall, groundY: groundY, bao: bao };
+    baoGeometry(L, cfg);
+    var GR = L.baoRect;
+    var bx = ins.left + cfg.bubbleX;
+    var bubble = portrait
+      ? { x: bx, y: ins.top + cfg.hudH + cfg.bubbleGapPort, w: Math.min(cfg.bubbleMaxW, W - bx - ins.right - cfg.bubbleX), h: cfg.bubbleHPort }
+      : { x: bx, y: ins.top + cfg.bubbleY, w: Math.min(cfg.bubbleMaxW, W - bx - ins.right - cfg.bubbleRightGap), h: cfg.bubbleH };
+    var hud = { x: W - ins.right - cfg.hudW, y: 0, w: cfg.hudW + ins.right, h: ins.top + cfg.hudH };
+    var top = bubble.y + bubble.h + cfg.boardTopGap, bottom = groundY - cfg.boardGroundGap, boards;
+    if (!portrait) {
+      var lx = bao.x + cfg.boardBaoGapLand;
+      boards = [{ x: lx, y: top, w: W - ins.right - cfg.boardSide - lx, h: bottom - top }];
+    } else {
+      var ax = ins.left + cfg.boardSide, bxx = GR.x + GR.w + cfg.boardBaoSideGap;
+      boards = [
+        { x: ax, y: top, w: W - ins.right - cfg.boardSide - ax, h: GR.y - cfg.boardBaoTopGap - top },   // A: above Bao
+        { x: bxx, y: top, w: W - ins.right - cfg.boardSide - bxx, h: bottom - top },                      // B: right of Bao
+        { x: ax, y: top, w: W - ins.right - cfg.boardSide - ax, h: bottom - top, bao: true }             // C: full; the last row's
+      ];                                                                                                     // empty slots over Bao
+    }
+    boards.forEach(function (b) { b.w = Math.max(0, b.w); b.h = Math.max(0, b.h); });
+    L.bubble = bubble; L.hud = hud; L.boards = boards; L.board = boards[0];
+    L.safe = { x: ins.left, y: ins.top, w: W - ins.left - ins.right, h: H - ins.top - ins.bottom };
+    L.floor = { y0: groundY, y1: H, trikeY: groundY + cfg.trikeDy, frogY: groundY + cfg.trikeDy };
+    L.road = { y0: groundY + 40, y1: H };      // old name
+    L.grid = null;
+    L.dee = bao; L.deeRect = GR;               // old names
+    return L;
+  }
+
+  /* ------------------------------------------------------------------ grid + dig site
+   * Every cols × rows with ≤ maxEmpty (2) empty slots in the last row (centred, ≥ 2 stones), on every board. The dig site (grid +
+   * pad on the sides and the top) must fit the board. Among the layouts whose leaf is within gridSizeTol (8 %) of the largest,
+   * the best score = size/largest + gridFillW·fill − gridBalanceW·offset − gridEmptyW·empty wins (fill = the tree's share of
+   * the play area, offset = |board centre − screen centre| / W); ties → squarer, board A, more columns / rows. */
+  function gapOf(cw, cfg) { return Math.max(cfg.gapMin, cfg.gapFrac * cw); }
+  function gapYOf(cw, cfg) { return Math.max(cfg.gapYMin, cfg.gapYFrac * cw); }
+  function padOf(cw, cfg) { return Math.max(cfg.padMin, cfg.padFrac * cw); }
+  /** Board C (portrait, full height): rows above Bao end ≥ boardBaoTopGap above baoRect, the last row is right-aligned and
+   * its leftmost leaf keeps baoKeep + 0.15·ch (swing) right of baoRect. Returns the largest cw (0 when none fits). */
+  function fitCardC(L, b, cols, rows, lastN, cfg) {
+    if (rows < 2 || lastN >= cols) return 0;
+    var a = cfg.cardAspect, R = L.baoRect, lo = 0, hi = Math.max(1, b.w / cols);
+    function okY(cw) {
+      var ch = cw / a, g = gapOf(cw, cfg), gy = gapYOf(cw, cfg), p = padOf(cw, cfg);
+      return cols * cw + (cols - 1) * g + 2 * p <= b.w + 1e-9 && rows * ch + (rows - 1) * gy + p <= b.h + 1e-9 &&
+        b.y + p + (rows - 1) * ch + (rows - 2) * gy <= R.y - cfg.boardBaoTopGap + 1e-9;
+    }
+    function okX(cw) {
+      var ch = cw / a, g = gapOf(cw, cfg), p = padOf(cw, cfg), gw = cols * cw + (cols - 1) * g;
+      var x0 = b.x + (b.w - gw - 2 * p) / 2 + p;
+      return x0 + (cols - lastN) * (cw + g) >= R.x + R.w + cfg.baoKeep + 0.15 * ch - 1e-9;
+    }
+    if (!okY(1e-6)) return 0;
+    for (var i = 0; i < 44; i++) { var m = (lo + hi) / 2; if (okY(m)) lo = m; else hi = m; }
+    var cw = Math.min(lo, cfg.cardMax);
+    while (cw >= 40 && !okX(cw)) cw -= 1;
+    return cw >= 40 ? cw : 0;
+  }
+  function fitCard(b, cols, rows, cfg) {
+    var a = cfg.cardAspect, lo = 0, hi = Math.max(1, b.w / cols);
+    function ok(cw) {
+      var g = gapOf(cw, cfg), gy = gapYOf(cw, cfg), p = padOf(cw, cfg);
+      return cols * cw + (cols - 1) * g + 2 * p <= b.w + 1e-9 && rows * cw / a + (rows - 1) * gy + p <= b.h + 1e-9;
+    }
+    if (!ok(lo + 1e-6)) return 0;
+    for (var i = 0; i < 44; i++) { var m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+    return lo;
+  }
+  function chooseGrid(L, n, age, cfg) {
+    // candidates: every board × cols × rows with ≤ maxEmpty empty slots, the last row holding ≥ 2 leaves (or full)
+    var cands = [], top = 0, bi, cols;
+    for (bi = 0; bi < L.boards.length; bi++) {
+      var b = L.boards[bi];
+      for (cols = 1; cols <= n; cols++) {
+        var rows = Math.ceil(n / cols), empty = cols * rows - n, lastN = n - (rows - 1) * cols;
+        if (empty > cfg.maxEmpty || (empty > 0 && lastN < 2 && !b.bao)) continue;   // board C: one stone in the corner is fine
+        if (cols === 1 && n > 2) continue;                                        // never a single column of stones
+        var raw = b.bao ? fitCardC(L, b, cols, rows, lastN, cfg) : fitCard(b, cols, rows, cfg), sc = Math.min(raw, cfg.cardMax);
+        if (!(sc > 0)) continue;
+        cands.push({ sc: sc, raw: raw, cols: cols, rows: rows, bi: bi, empty: empty });
+        top = Math.max(top, sc);
+      }
+    }
+    // the largest leaf wins — but among layouts within gridSizeTol of it, prefer the one that fills the play area best and
+    // sits horizontally balanced on the screen (QA: a 2×5 column right of Bao left 36 % of an iPhone empty)
+    var minW = cfg.cardMin[age] || cfg.cardMin[5], S = L.safe, areaTop = L.boards[0].y, areaH = Math.max(1, L.groundY - areaTop);
+    var best = null;
+    for (var k = 0; k < cands.length; k++) {
+      var q = cands[k];
+      if (q.sc < top * (1 - cfg.gridSizeTol) - 1e-9 || (top >= minW && q.sc < minW - 1e-9)) continue;
+      var gw = q.cols * q.sc + (q.cols - 1) * gapOf(q.sc, cfg) + 2 * padOf(q.sc, cfg);
+      var gh = q.rows * q.sc / cfg.cardAspect + (q.rows - 1) * gapYOf(q.sc, cfg) + padOf(q.sc, cfg);
+      var bb = L.boards[q.bi], cx = bb.x + bb.w / 2;
+      var fill = Math.min(1, gw / S.w) * Math.min(1, gh / areaH), off = Math.abs(cx - (S.x + S.w / 2)) / S.w;
+      q.score = q.sc / top + cfg.gridFillW * fill - cfg.gridBalanceW * off - cfg.gridEmptyW * q.empty;
+      var better = !best || q.score > best.score + 1e-6;
+      if (!better && Math.abs(q.score - best.score) <= 1e-6) {
+        var sq = Math.abs(q.cols - q.rows) - Math.abs(best.cols - best.rows);
+        if (sq !== 0) better = sq < 0; else if (q.bi !== best.bi) better = q.bi < best.bi;
+        else better = (L.portrait ? q.rows - best.rows : q.cols - best.cols) > 0;
+      }
+      if (better) best = q;
+    }
+    var B = L.boards[best.bi], cw = best.sc, ch = cw / cfg.cardAspect, gap = gapOf(cw, cfg), gapY = gapYOf(cw, cfg), pad = padOf(cw, cfg);
+    var gw = best.cols * cw + (best.cols - 1) * gap, gh = best.rows * ch + (best.rows - 1) * gapY;
+    var x0 = B.x + (B.w - gw - 2 * pad) / 2 + pad, y0 = B.y + (B.h - gh - pad) / 2 + pad, slots = [];
+    // board C: as low as Bao's keep-out lets it (the last row stands on the floor beside him — square stones leave height spare)
+    if (B.bao) y0 = Math.min(B.y + B.h - gh, L.baoRect.y - cfg.boardBaoTopGap - (best.rows - 1) * ch - (best.rows - 2) * gapY);
+    for (var k = 0; k < n; k++) {
+      var r = Math.floor(k / best.cols), c = k % best.cols, inRow = Math.min(best.cols, n - r * best.cols);
+      var off = (best.cols - inRow) * (cw + gap) * (B.bao ? 1 : 0.5);      // board C: the last row right-aligned
+      slots.push({ x: x0 + off + c * (cw + gap) + cw / 2, y: y0 + r * (ch + gapY) + ch / 2, row: r });
+    }
+    var g = { cols: best.cols, rows: best.rows, cw: cw, ch: ch, gap: gap, gapX: gap, gapY: gapY, pad: pad, x0: x0, y0: y0, n: n, slots: slots,
+      boardIndex: best.bi, board: B, rect: { x: x0, y: y0, w: gw, h: gh }, minOk: cw >= (cfg.cardMin[age] || cfg.cardMin[5]) - 1e-9 };
+    g.building = treeRect(L, g, cfg);
+    // every stone rests on its row's ledge: pivot = the bottom contact point, no stem
+    for (k = 0; k < n; k++) {
+      var s = slots[k];
+      s.px = s.x; s.py = s.y + ch / 2; s.stem = 0;
+    }
+    return g;
+  }
+  /** Dig-site rect around the grid down to the floor + top band + one ledge per row; no door. */
+  function treeRect(L, g, cfg) {
+    var R = g.rect, p = g.pad, ground = L.groundY + 4, rows = [], over = Math.min(cfg.ledgeOver * g.cw, p);   // stays on the site
+    for (var r = 0; r < g.rows; r++) {
+      var top = g.y0 + r * (g.ch + g.gapY), y = top + g.ch;           // ledge top = the row's stone bottoms
+      var x0 = R.x - over, x1 = R.x + R.w + over;
+      if (g.board.bao && r === g.rows - 1) {   // board C: the short last row's ledge starts at its first stone (not over Bao)
+        var first = g.slots[(g.rows - 1) * g.cols]; x0 = first.x - g.cw / 2 - over;
+      }
+      rows.push({ y: y, ye: y, x0: x0, x1: x1, sag: 0, top: top, thick: cfg.ledgeK * g.cw });
+    }
+    return { x: R.x - p, y: R.y - p, w: R.w + 2 * p, h: ground - (R.y - p), roofH: cfg.roofFrac * g.cw, pad: p, rows: rows,
+      door: null, doorX: null, doorW: null };
+  }
+  /** How high a stone at slot s may hop: never above board top − hopTopGap (nor into hudKeep + 8 when it is above the stone). */
+  function hopRoom(L, g, s, cfg) {
+    var top = s.y - g.ch / 2, lim = g.board.y - cfg.hopTopGap, K = L.hudKeep;
+    if (K && s.x + g.cw / 2 > K.x && s.x - g.cw / 2 < K.x + K.w && K.y + K.h <= top) lim = Math.max(lim, K.y + K.h + 8);
+    return Math.max(0, top - lim);
+  }
+  /** Free px above baoRect before the keep-out of a leaf that overlaps her horizontally (for hops / the backflip). */
+  function baoRoom(L, g, cfg) {
+    var R = L.baoRect, room = 200;
+    if (g) for (var i = 0; i < g.slots.length; i++) {
+      var s = g.slots[i], lx = s.x - g.cw / 2 - cfg.baoKeep, rx = s.x + g.cw / 2 + cfg.baoKeep;
+      if (rx <= R.x || lx >= R.x + R.w) continue;
+      var bot = s.y + g.ch / 2 + cfg.baoKeep;
+      if (bot <= R.y + 1e-6) room = Math.min(room, R.y - bot);
+    }
+    return Math.max(0, room);
+  }
+
+  // ------------------------------------------------------------------ rope swing plan
+  /* Bao's trip from the old boulder to the new one while the camera pans W in T s (world x = screen x at the scroll start;
+   * camera = W·smooth(t / T)). leap: ballistic for leapTime with its apex at the grab point G = the bottom of the rope hanging
+   * from the pterosaur's feet at y = ins.top + pteroFeetY (so the grab is tangential) → pendulum (g, small damping) until the release
+   * angle → ballistic flight → lands with her hand at the seat height, world x = bao.x + W. The release angle and the leap
+   * speed are searched so the landing is exact and the whole trip stays on screen (hand ≥ ins.top + hudH, body bottom ≤
+   * groundY + 24, |x − edge| ≥ hangHalfW·h), landing before T − 0.1 s; the widest release angle that fits wins (scroll time
+   * grows in 0.05 s steps up to scrollTimeMax only when nothing fits). Samples per sub-step. */
+  function planSwing(L, cfg, T0) {
+    var h = cfg.step, g = cfg.swingG, lo = L.bao, H = lo.h, W = L.W, ins = L.ins;
+    var ax = lo.x, ay = lo.y - cfg.handToFeetK * H, tl = cfg.leapTime, n0 = Math.round(cfg.leapDelay / h);
+    var topY = ins.top + cfg.hudH, botY = L.groundY + 24 - cfg.hangBottomK * H;
+    var xMin = ins.left + cfg.hangHalfWK * H, xMax = W - ins.right - cfg.hangHalfWK * H;
+    function sim(vx, thR, T, keep) {
+      var nl = Math.round(tl / h), vy0 = -g * nl * h;   // apex exactly after nl steps of the integrator
+      var x = ax, y = ay, vy = vy0, i, S = keep ? { x: [], y: [], a: [], ph: [], vth: [] } : null, n = 0, ok = true, ang = 0, av = 0;
+      function push(px, py, a, ph, vt) {
+        var t = (n0 + n) * h, cam = W * smooth(t / T), sx = px - cam;
+        if (py < topY - 1e-6 || py > botY + 1e-6 || sx < xMin - 1e-6 || sx > xMax + 1e-6) ok = false;
+        if (S) { S.x.push(sx); S.y.push(py); S.a.push(a); S.ph.push(ph); S.vth.push(vt || 0); }
+        n++;
+      }
+      // leap (semi-implicit Euler: v then x)
+      for (i = 0; i < nl; i++) { vy += g * h; x += vx * h; y += vy * h; push(x, y, 0, 0); }
+      var Gx = x, Gy = y, Py = ins.top + cfg.pteroFeetY, Lv = Gy - Py;
+      if (Lv < 40) return null;
+      var th = 0, om = vx / Lv, nGrab = n;
+      for (i = 0; i < 4000; i++) {
+        om += (-(g / Lv) * Math.sin(th) - cfg.swingDamp * om) * h; th += om * h;
+        if (om <= 0) return { short: true };
+        push(Gx + Lv * Math.sin(th), Py + Lv * Math.cos(th), -th, 1, om);
+        if (th >= thR) break;
+      }
+      var nRel = n;
+      x = Gx + Lv * Math.sin(th); y = Py + Lv * Math.cos(th);
+      var fvx = Lv * om * Math.cos(th), fvy = -Lv * om * Math.sin(th);
+      ang = -th; av = -om;
+      for (i = 0; i < 4000; i++) {
+        var px0 = x, py0 = y;
+        fvy += g * h; x += fvx * h; y += fvy * h;
+        // she rights herself in the air (spring to upright)
+        av += (-64 * ang - 2 * 0.8 * 8 * av) * h; ang += av * h;
+        if (fvy > 0 && y >= ay) {
+          var u = (ay - py0) / (y - py0), lx = px0 + (x - px0) * u;
+          if (S) push(lx, ay, 0, 2); else n++;
+          return { landX: lx, nGrab: nGrab, nRel: nRel, nLand: n, Gx: Gx, Py: Py, Lv: Lv, thR: thR, omR: om, vx: vx, S: S, ok: ok,
+            tLand: (n0 + n) * h };
+        }
+        push(x, y, ang, 2);
+      }
+      return null;
+    }
+    var T = T0, best = null;
+    for (; T <= cfg.scrollTimeMax + 1e-9 && !best; T += 0.05) {
+      for (var di = 0; di < cfg.swingDegs.length; di++) {
+        var thR = cfg.swingDegs[di] * Math.PI / 180, a = 100, b = 4000, r = null;
+        for (var it = 0; it < 40; it++) {
+          var m = (a + b) / 2, q = sim(m, thR, T, false);
+          if (!q || q.short || q.landX < ax + W) a = m; else b = m;
+        }
+        r = sim(b, thR, T, false);
+        if (!r || r.short || !r.ok || r.tLand > T - 0.1 || Math.abs(r.landX - (ax + W)) > 0.5) continue;
+        // the widest swing on the vine that fits (the shortest scroll time first)
+        if (!best || thR > best.thR) best = { vx: b, thR: thR, T: T };
+      }
+      if (best) break;
+    }
+    if (!best) { T = cfg.scrollTimeMax; best = { vx: 0, thR: 0, T: T, none: true }; return { none: true, T: T }; }
+    var P = sim(best.vx, best.thR, best.T, true);
+    P.T = best.T; P.n0 = n0; P.ax = ax; P.ay = ay; P.Gy = P.S.y[P.nGrab - 1];
+    return P;
+  }
+
+  // ------------------------------------------------------------------ World
+  function World(opts) {
+    opts = opts || {};
+    this.cfg = merge(CONFIG, opts.config);
+    this.seed = opts.seed !== undefined ? opts.seed : 1;
+    this.rng = new SP.RNG(this.seed);                                  // content / hints (the game's own stream)
+    this.arng = new SP.RNG(((this.seed >>> 0) ^ 0xA5A5F00D) >>> 0);    // ambient: trees, critters, blinks
+    this.age = SP.Content.ageOf(opts.age !== undefined ? opts.age : 4);
+    this.lang = opts.lang === 'vi' ? 'vi' : 'en';
+    this._pendingAge = this.age; this._pendingLang = this.lang;
+    this.state = 'menu'; this.phase = null;
+    this.level = 0; this.levels = []; this.topic = null; this.weather = 0;
+    this.round = 0; this.roundsPerLevel = this.cfg.roundsPerLevel;
+    this.stars = 0; this.levelStars = 0; this.roundStars = 0;
+    this.mismatches = 0; this.streak = 0; this.found = 0; this.pairs = 0;
+    this.time = 0; this.stateTime = 0; this.phaseTime = 0; this.alpha = 0; this._acc = 0;
+    this.cur = null; this.cards = []; this.rewards = []; this.collected = []; this.open = [];
+    this.talk = null; this.talkAnswered = null;
+    this.held = null; this.pairsHeld = false; this.wind = 0; this.hudKeep = opts.hudKeep || null; this.lastTopics = null; this.lastTopics2 = null;
+    this.surprise = null; this._surpriseOff = 0; this._sameN = 0; this._hard = false; this._lastPairs = 0; this._playStart = 0;
+    this.building = null; this.prevBuilding = null; this.lastBuilding = null;
+    this.scroll = 0; this.scrollT = 1; this._pscroll = 0; this._pscrollT = 1; this._scroll0 = 0; this.buildingDx = 0; this.prevDx = 0;
+    this.scrollTime = this.cfg.scrollTime; this._plan = null; this._planKey = '';
+    this.critter = null; this._critterAt = -1; this.traffic = [];
+    this.cheer = 0;
+    this.finger = { x: 0, y: 0, down: false };
+    this.bao = { mood: 'idle', moodT: 0, lookX: 0, lookY: 0, hop: 0, _phop: 0, _hopT: -1, _hopPx: 0, _hopN: 0,
+      lean: 0, _plean: 0, _vlean: 0, armA: this.cfg.armRest, _parmA: this.cfg.armRest, _varmA: 0, armExt: 0, _parmExt: 0, _varmExt: 0,
+      armLen: 0, _parmLen: 0, shX: 0, shY: 0, blink: 0, _blinkT: 3, _blinkOn: 0, tail: 0, _ptail: 0,
+      squash: 0, _psquash: 0, _vsquash: 0, flipRot: 0, _pflipRot: 0, _flipT: -1, _flipJ: 0, _flipV: 0, _flipDelay: -1,
+      hang: false, vine: null, dx: 0, _pdx: 0, _landed: true, tx: 0, ty: 0, walking: false, walk: 0 };
+    this.events = []; this.sessions = 0; this.interactive = false; this.solved = false;
+    this._mis = null; this._anims = []; this._idleN = 0; this._idleT = 0; this._idleGap = this.cfg.idleTime; this._doneT = -1;
+    this._lastHintT = -1e9; this.levelStartTime = 0; this._talkAskT = 0; this._talkAsks = 0; this._hist = [];
+    this._lookId = null; this._lookT = -1e9; this._holdT = -1; this._lastTapId = null; this._gridVer = 0;
+    this.setViewport(opts.width || 1280, opts.height || 720, opts.ins || null);
+    var Lb = this.layout.board;
+    this.bao.lookX = Lb.x + Lb.w / 2; this.bao.lookY = Lb.y + Lb.h / 2;
+    this._stepArm(0);
+    this.bao._parmLen = this.bao.armLen;
+  }
+  World.logicalSize = logicalSize;
+  World.computeLayout = function (W, H, ins, cfg) { return computeLayout(W, H, ins, merge(CONFIG, cfg)); };
+  World.chooseGrid = function (L, n, age, cfg) { return chooseGrid(L, n, SP.Content.ageOf(age || 4), merge(CONFIG, cfg)); };
+  World.planSwing = function (L, cfg, T) { var c = merge(CONFIG, cfg); return planSwing(L, c, T || c.scrollTime); };
+  World.vineY = vineY;
+  World.rectGap = rectGap; World.overlapArea = overlapArea;
+  World.ROCKS = ROCKS; World.LEDGES = LEDGES; World.FLAGS = FLAGS; World.FERNS = FERNS; World.KINDS = KINDS;
+  World.LEAVES = LEAVES; World.BARKS = BARKS; World.FLOWERS = FLOWERS;   // old names
+  World.hopRoom = hopRoom;
+  /** Bao's head box (from the body pose; alpha given → interpolated): { x, y, w, h, jx, jy } (jx, jy = the neck socket). */
+  World.baoHead = function (w, alpha) {
+    var g = w.bao, a = alpha === undefined ? 1 : alpha;
+    return headBox(w.layout, w.cfg, g._plean + (g.lean - g._plean) * a, g._phop + (g.hop - g._phop) * a);
+  };
+  /** Axis-aligned bounds of stone c rocked by `swing` about its bottom contact point (c.px, c.py) and lifted by `hop`
+   * (defaults: its current values; logical px, at its slot). */
+  World.stoneBounds = World.leafBounds = function (c, swing, hop) {
+    var a = swing === undefined ? c.swing : swing, up = hop === undefined ? (c.hop || 0) : hop;
+    var cs = Math.cos(a), sn = Math.sin(a), xs = [], ys = [];
+    [[-c.w / 2, -c.h / 2], [c.w / 2, -c.h / 2], [-c.w / 2, c.h / 2], [c.w / 2, c.h / 2]].forEach(function (p) {
+      var dx = c.x + p[0] - c.px, dy = c.y + p[1] - c.py;
+      xs.push(c.px + cs * dx - sn * dy); ys.push(c.py - up + sn * dx + cs * dy);
+    });
+    var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
+    return { x: x0, y: y0, w: Math.max.apply(null, xs) - x0, h: Math.max.apply(null, ys) - y0 };
+  };
+
+  var P = World.prototype;
+  Object.defineProperty(P, 'items', { get: function () { return this.cards; } });
+  Object.defineProperty(P, 'dee', { get: function () { return this.bao; } });
+  Object.defineProperty(P, 'miu', { get: function () { return this.bao; } });
+  P._emit = function (e) { this.events.push(e); };
+  P.drainEvents = function () { var e = this.events; this.events = []; return e; };
+  P.setAge = function (a) { this._pendingAge = SP.Content.ageOf(a); };
+  P.setLang = function (l) { this._pendingLang = l === 'vi' ? 'vi' : 'en'; };
+  P.cardById = function (id) { for (var i = 0; i < this.cards.length; i++) if (this.cards[i].id === id) return this.cards[i]; return null; };
+  P.itemById = P.cardById;
+  P._setState = function (s) { this.state = s; this.stateTime = 0; };
+  P._setPhase = function (p) { this.phase = p; this.phaseTime = 0; };
+  P._mood = function (m, noHop) {
+    var d = this.bao; d.mood = m; d.moodT = this.cfg.moodTime[m] || 1;
+    if (this.cfg.hopPx[m] && !noHop && !d.hang) {
+      d._hopT = 0; d._hopPx = Math.min(this.cfg.hopPx[m], this.layout.baoRoom); d._hopN = m === 'cheer' ? 3 : 1;
+    }
+  };
+  P.cancelDrag = function () { this.finger.down = false; };
+  P.skipTalk = function () { if (this.state === 'talk') this._levelDone(); };
+  P.prompt = function () { return this.cur ? { promptKey: this.cur.promptKey, params: this.cur.params } : null; };
+  P._mismatchShow = function () { var b = this.cfg.mismatchShowByAge; return (b && b[this.age] !== undefined) ? b[this.age] : this.cfg.mismatchShow; };
+  /** Stone rect (logical px, unrotated, at rest on its ledge; add w.buildingDx while scrolling). Hit tests use it. */
+  P.cardRect = function (c) { return { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h }; };
+  /** Tight hit box of the critter (logical px) or null. */
+  P.critterRect = function () {
+    var k = this.critter, cfg = this.cfg, s;
+    if (!k || k.state === 'gone') return null;
+    if (k.type === 'ptero_baby') { s = cfg.babySize; return { x: k.x - 0.42 * s, y: k.y - 0.85 * s, w: 0.84 * s, h: 0.85 * s }; }
+    if (k.type === 'trike') { return { x: k.x - 0.45 * cfg.trikeW, y: k.y - k.hy - 0.9 * cfg.trikeH, w: 0.9 * cfg.trikeW, h: 0.9 * cfg.trikeH }; }
+    s = cfg.dflySize; return { x: k.x - 0.5 * s, y: k.y - 0.4 * s, w: s, h: 0.8 * s };
+  };
+  /** Bao's hit box: baoRect, or the hanging body while she swings. */
+  P.baoBox = function () {
+    var g = this.bao, L = this.layout, cfg = this.cfg, H = L.bao.h;
+    if (g.hang && g.vine) return { x: g.vine.hx - cfg.hangHalfWK * H, y: g.vine.hy, w: 2 * cfg.hangHalfWK * H, h: cfg.hangBottomK * H };
+    var R = L.baoRect; return { x: R.x + g.dx, y: R.y, w: R.w, h: R.h };
+  };
+
+  // ---------------------------------------------------------------- viewport
+  P.setViewport = function (W, H, ins) {
+    var old = this.layout;
+    this.layout = computeLayout(W, H, ins, this.cfg);
+    var hk = this.hudKeep;
+    this.layout.hudKeep = hk && hk.w > 0 && hk.h > 0 ? { x: +hk.x, y: +hk.y, w: +hk.w, h: +hk.h } : null;
+    this.prevBuilding = null; this.lastBuilding = null;     // frozen snapshots of another layout: dropped
+    if (this.cur && this.cards.length) this._relayoutRound();
+    else this.layout.grid = null;
+    this._gridVer++;
+    var L = this.layout, d = this.bao;
+    // a resize / rotation mid-scroll: Bao is put on the NEW log at once (she rides in with it; one 'land' per scroll)
+    if (this.phase === 'scroll' && this.state === 'round') {
+      this.buildingDx = (1 - this.scrollT) * W; this.prevDx = -this.scrollT * W;
+      this._landNow();
+    }
+    else if (d.hang || d.vine) this._endSwing(false);
+    this._planKey = '';
+    if (old) {
+      var k = this.critter;
+      if (k) {
+        if (k.type === 'trike') { k.y = k._py = L.floor.trikeY; k.x = k._px = k.x * W / old.W; k.xStop = this._trikeStopX(); if (k._hop) k._hop.x0 = k.x; }
+        else if (k.type === 'ptero_baby' && L.grid && k.state === 'sit') { this._perch(k, k.perchI); k.x = k._px = k.sx0; k.y = k._py = k.sy0; }
+        else { k.x = k._px = k.x * W / old.W; k.y = k._py = k.y * H / old.H; if (k.x0 !== undefined) k.x0 = k.x0 * W / old.W; }
+      }
+    }
+  };
+
+  P._relayoutRound = function () {
+    var L = this.layout, g = chooseGrid(L, this.cards.length, this.age, this.cfg), i;
+    L.grid = g; L.board = g.board; L.baoRoom = baoRoom(L, g, this.cfg);
+    for (i = 0; i < this.cards.length; i++) this._placeCard(this.cards[i], g);
+    if (this.cur.topic === 'colors') this._yellowRule();
+  };
+  P._placeCard = function (c, g) {
+    var s = g.slots[c.slot];
+    c.hx = c.x = c._px = s.x; c.hy = c.y = c._py = s.y; c.w = g.cw; c.h = g.ch;
+    c.px = s.px; c.py = s.py; c.stem = s.stem; c.row = s.row;
+    c.hopMax = Math.max(0, hopRoom(this.layout, g, s, this.cfg) - this.cfg.bobAmp);   // float + bob never past the room
+  };
+
+  /** Colour rounds: swap yellow stones away from Bao (≥ yellowBaoGap from her box). */
+  P._yellowRule = function () {
+    var L = this.layout, cfg = this.cfg, cards = this.cards, D = L.baoRect, self = this;
+    function gap(c) { return rectGap(self.cardRect(c), D); }
+    for (var guard = 0; guard < cards.length; guard++) {
+      var bad = null, i;
+      for (i = 0; i < cards.length; i++) if (cards[i].face.color === 'yellow' && gap(cards[i]) < cfg.yellowBaoGap - 1e-6) { bad = cards[i]; break; }
+      if (!bad) return;
+      var best = null, bd = -1;
+      for (i = 0; i < cards.length; i++) {
+        var o = cards[i]; if (o.face.color === 'yellow' || o.state === 'matched') continue;
+        var dd = gap(o);
+        if (dd >= cfg.yellowBaoGap && dd > bd) { bd = dd; best = o; }
+      }
+      if (!best) return;
+      var s = bad.slot; bad.slot = best.slot; best.slot = s;
+      this._placeCard(bad, L.grid); this._placeCard(best, L.grid);
+    }
+  };
+
+  // ---------------------------------------------------------------- session flow
+  P.newSession = function (opts) {
+    this.age = this._pendingAge; this.lang = this._pendingLang;
+    this.sessions++;
+    var last = (opts && opts.lastTopics) || this.lastTopics || null, last2 = (opts && opts.lastTopics2) || this.lastTopics2 || null;
+    this.levels = SP.Content.topicsFor(this.age, this.rng, last, last2);
+    this.lastTopics2 = last ? last.slice() : null; this.lastTopics = this.levels.slice();   // "Play again" in the same world rotates too
+    this._surpriseOff = this.rng.int(0, this.cfg.surpriseTypes.length - 1);
+    this.stars = 0; this.collected = [];
+    this._emit({ type: 'session', levels: this.levels.slice() });
+    this.startLevel(0);
+  };
+
+  P.startLevel = function (i) {
+    if (!this.levels.length) this.levels = SP.Content.topicsFor(this.age);
+    this.level = clamp(i | 0, 0, this.levels.length - 1);
+    this.topic = this.levels[this.level];
+    this.weather = this.level;
+    this.round = 0; this.levelStars = 0; this.levelStartTime = this.time; this._hist = []; this._hard = false; this._lastPairs = 0;
+    this.roundsPerLevel = this.cfg.roundsPerLevel;
+    this.cards = []; this.open = []; this.cur = null; this.talk = null; this.talkAnswered = null;
+    this.interactive = false; this.solved = false; this._mis = null; this._anims = []; this.layout.grid = null; this._gridVer++;
+    this.surprise = null; this.critter = null; this.cheer = 0;
+    if (this.bao.hang) this._endSwing(false);
+    this._setState('intro'); this.phase = null;
+    this._emit({ type: 'level', level: this.level, topic: this.topic });
+  };
+
+  /** A new dig site, never the previous site's rock or flag colour. */
+  P._newBuilding = function () {
+    var r = this.arng, prev = this.building, rk, lg, fl;
+    do { rk = r.pick(ROCKS); } while (prev && rk[0] === prev.rock);
+    lg = r.pick(LEDGES);
+    do { fl = r.pick(FLAGS); } while (prev && fl === prev.flag);
+    var fern = r.pick(FERNS);
+    return { rock: rk[0], rockDark: rk[1], sand: SAND, ledge: lg[0], ledgeDark: lg[1], flag: fl, fern: fern, rope: ROPE, ropeDark: ROPE_DARK,
+      kind: r.pick(KINDS), seed: (r.next() * 4294967296) >>> 0,
+      // old names (Lolo's tree) so shared code keeps drawing something sensible
+      bark: rk[0], barkDark: rk[1], moss: fern, leaf: lg[0], leafDark: lg[1], vine: ROPE, vineDark: ROPE_DARK, flower: fl };
+  };
+  function freezeCards(cards) {
+    return cards.map(function (c) {
+      return { id: c.id, face: c.face, state: c.state, slot: c.slot, x: c.x, y: c.y, w: c.w, h: c.h, px: c.px, py: c.py, stem: c.stem, row: c.row,
+        open: Math.min(1, Math.max(0, c.open)), flip: c.flip, light: c.light, bloom: Math.min(1, c.bloom), bounce: 0, wiggle: 0, glow: 0,
+        swing: c.swing, _pswing: c.swing, vswing: c.vswing, hop: 0, _phop: 0, squash: 0, _psquash: 0, bob: 0, _pbob: 0, seed: c.seed };
+    });
+  }
+  P._snapshotBuilding = function () {
+    if (!this.building || !this.layout.grid) return null;
+    return { building: this.building, rect: this.layout.grid.building, grid: this.layout.grid, cards: freezeCards(this.cards) };
+  };
+
+  P._beginRound = function () {
+    var cfg = this.cfg, L = this.layout;
+    var rr = new SP.RNG((this.rng.next() * 4294967296) >>> 0);
+    var want = SP.Content.pairsFor(this.topic, this.age, this.lang, this.round, cfg.pairsByAge), held = false;
+    // skill rule: the first chapter at the youngest ages is trivially easy — 2 pairs every round
+    if (this.level === 0 && this.age <= cfg.easyFirstMaxAge) want = Math.min(want, 2);
+    if (cfg.adaptHold && this._hard && this._lastPairs && want > this._lastPairs) { want = this._lastPairs; held = true; }
+    var cur = SP.Content.makeRound(this.topic, { age: this.age, lang: this.lang, rng: rr, roundIndex: this.round, history: this._hist,
+      pairs: want, peekByAge: cfg.peekByAge });
+    this.pairsHeld = held;
+    if (cfg.peekPerCard) cur.peek = cur.peek * (0.6 + 0.1 * cur.cards.length);
+    var ST = cfg.surpriseTypes, sp = ST && ST.length && this.round === cfg.surpriseRound ? ST[(this.level + this._surpriseOff) % ST.length] : null;
+    this.surprise = sp; cur.surprise = sp; this._critterAt = -1;
+    this._sameN = 0;
+    // the valley: the old dig site (or the last one of the previous chapter) leaves, a new one slides in
+    this.prevBuilding = (this.cards.length ? this._snapshotBuilding() : null) || this.lastBuilding || null;
+    this.lastBuilding = null;
+    var first = !this.prevBuilding;
+    this.building = this._newBuilding();
+    this.cur = cur; this._hist.push(cur.sum);
+    this.mismatches = 0; this.streak = 0; this.found = 0; this.pairs = cur.pairs; this.open = []; this._mis = null; this._anims = [];
+    this._idleN = 0; this._idleT = 0; this._idleGap = cfg.idleTime; this._doneT = -1; this._holdT = -1;
+    this.interactive = false; this.solved = false; this.cheer = 0;
+    var g = chooseGrid(L, cur.cards.length, this.age, cfg);
+    L.grid = g; L.board = g.board; L.baoRoom = baoRoom(L, g, cfg); this._gridVer++;
+    var ar = this.arng, self = this;
+    this.cards = cur.cards.map(function (s, k) {
+      var c = { id: s.id, key: s.key, face: s.face, nameKind: s.nameKind, nameValue: s.nameValue, size: s.size || null, word: s.word || null,
+        obj: s.obj || null, slot: k, state: 'down', rot: 0, _prot: 0, sx: 1, sy: 1, alpha: 1, lift: 0,
+        open: 0, _popen: 0, _ov: 0, openT: 0, flip: 0, _pflip: 0, flipT: 0,
+        swing: 0, _pswing: 0, vswing: 0, hop: 0, _phop: 0, squash: 0, _psquash: 0, _vsq: 0, _air: null, hopMax: 200, bob: 0, _pbob: 0,
+        light: 0, bloom: 0, _pbloom: 0, _blv: 0, bounce: 0, _pbounce: 0, _bvy: 0, _bt: 0, _bq: 0, _bT: -1, _bPx: 0, wiggle: 0,
+        glow: 0, glowT: 0, peekT: -1, waveT: -1, shakeT: -1, _mt: -1, _popA: 0, _popped: false, _ph: ar.float(0, TAU), seed: (ar.next() * 65536) | 0 };
+      // idle bob: own period (2.6–3.4 s from the seed) and phase (slot + the random _ph), so neighbours never bob in step
+      c._bobW = TAU / (cfg.bobPeriod[0] + (cfg.bobPeriod[1] - cfg.bobPeriod[0]) * ((c.seed * 0.6180339887) % 1));
+      c._bobPh = c._ph + 1.9 * k;
+      c.bob = c._pbob = cfg.bobAmp * Math.sin(c._bobW * self.time + c._bobPh);
+      self._placeCard(c, g);
+      return c;
+    });
+    if (cur.topic === 'colors') this._yellowRule();
+    this._setState('round'); this._setPhase('scroll');
+    this._scroll0 = this.scroll; this.scrollT = this._pscrollT = 0;
+    this.buildingDx = L.W; this.prevDx = 0;
+    this._startSwing();
+    this._emit({ type: 'scroll', first: first, building: this.building, time: this.scrollTime });
+    this._emit({ type: 'round', round: this.round, topic: this.topic, promptKey: cur.promptKey, params: cur.params, pairs: cur.pairs, held: held,
+      surprise: sp, building: this.building });
+  };
+
+  // ---------------------------------------------------------------- Bao's rope swing under the pterosaur (phase 'scroll')
+  P._startSwing = function () {
+    var L = this.layout, cfg = this.cfg, key = L.W + 'x' + L.H + '|' + JSON.stringify(L.ins) + '|' + cfg.scrollTime;
+    if (key !== this._planKey) { this._plan = planSwing(L, cfg, cfg.scrollTime); this._planKey = key; }
+    var P0 = this._plan;
+    this.scrollTime = P0.T;
+    var d = this.bao;
+    d._hopT = -1; d.hop = d._phop = 0; d._flipT = -1; d._flipDelay = -1; d.flipRot = d._pflipRot = 0;
+    d._landed = false;
+    if (P0.none) { d.vine = null; d.hang = false; this._landNow(); return; }
+    // the pterosaur hovers (world-fixed: it scrolls with the camera) with the rope hanging right where Bao will grab it;
+    // (px, py) = its feet = the rope's top. After the release it flies off up and away (fly, flyX, flyY), the rope still in its feet.
+    d.vine = { px: P0.Gx, _ppx: P0.Gx, py: P0.Py, _ppy: P0.Py, len: P0.Lv, held: false, ang: 0, _pang: 0, hx: P0.ax, hy: P0.ay, _phx: P0.ax, _phy: P0.ay,
+      ex: P0.Gx, ey: P0.Py + P0.Lv, _pex: P0.Gx, _pey: P0.Py + P0.Lv, vth: 0, _vth: 0, _vom: 0, alpha: 0, _palpha: 0, phase: 'wait', n: -1,
+      fly: 0, _pfly: 0, flyX: 0, flyY: 0, _pflyX: 0, _pflyY: 0 };
+  };
+  /** Ends the swing (landed, or a resize / chapter change): Bao sits on her log. */
+  P._endSwing = function (landed) {
+    var d = this.bao;
+    d.hang = false; d.vine = null;
+    if (landed) { d.squash = this.cfg.squashLand; d._vsquash = 0; } else { d.dx = d._pdx = 0; }
+  };
+  /** Skips the rest of the swing (resize / rotation, or no plan): she is on the new log now — exactly one 'land' per scroll. */
+  P._landNow = function () {
+    var d = this.bao, L = this.layout;
+    if (d._landed) { if (d.hang) { d.hang = false; d.vine = null; } return; }
+    d._landed = true;
+    this._endSwing(true);
+    d.dx = d._pdx = (1 - this.scrollT) * L.W;
+    this._emit({ type: 'swing', phase: 'land', x: L.bao.x + d.dx, y: L.bao.y, skipped: true });
+  };
+  P._stepSwing = function (h) {
+    var d = this.bao, v = d.vine, P0 = this._plan, L = this.layout, cfg = this.cfg;
+    if (!v || !P0 || P0.none) { if (d._landed) d.dx = (1 - this.scrollT) * L.W; return; }
+    v._ppx = v.px; v._ppy = v.py; v._phx = v.hx; v._phy = v.hy; v._pang = v.ang; v._pex = v.ex; v._pey = v.ey; v._palpha = v.alpha;
+    v._pfly = v.fly; v._pflyX = v.flyX; v._pflyY = v.flyY;
+    var n = Math.round(this.phaseTime / h) - P0.n0, cam = L.W * smooth(this.phaseTime / this.scrollTime);
+    // the pterosaur leaves after the release: ease-in (constant acceleration) up and to the right
+    var ax = 0, ay = 0;
+    if (v.phase === 'fly' || v.phase === 'done') {
+      v.fly += h;
+      var q = v.fly / cfg.pteroFlyT;
+      v.flyX = cfg.pteroFlyX * q * q; v.flyY = -cfg.pteroFlyY * q * q;
+      ax = 2 * cfg.pteroFlyX / (cfg.pteroFlyT * cfg.pteroFlyT); ay = -2 * cfg.pteroFlyY / (cfg.pteroFlyT * cfg.pteroFlyT);
+    }
+    v.px = P0.Gx - cam + v.flyX; v.py = P0.Py + v.flyY;
+    v.alpha = clamp(v.phase === 'done' ? v.alpha - h / 0.3 : this.phaseTime / Math.max(h, cfg.leapDelay), 0, 1);
+    var S = P0.S, ex, ey;
+    if (n >= 0 && n < P0.nLand && v.phase !== 'done') {
+      if (n === 0 || v.phase === 'wait') { v.phase = 'leap'; d.hang = true; this._emit({ type: 'swing', phase: 'leap', x: S.x[0], y: S.y[0] }); }
+      var i = Math.min(n, S.x.length - 1);
+      v.hx = S.x[i]; v.hy = S.y[i]; v.ang = S.a[i];
+      if (n >= P0.nGrab && v.phase === 'leap') { v.phase = 'grab'; v.held = true; this._emit({ type: 'swing', phase: 'grab', x: v.hx, y: v.hy }); }
+      if (n >= P0.nRel && v.phase === 'grab') {
+        v.phase = 'fly'; v.held = false; v._vth = P0.thR; v._vom = P0.omR;
+        this._emit({ type: 'swing', phase: 'release', x: v.hx, y: v.hy });
+      }
+    } else if (n >= P0.nLand && v.phase !== 'done') {
+      v.phase = 'done'; v.held = false; d._landed = true;
+      this._endSwing(true);
+      d.vine = v;                    // the free liana stays (fading) until the scroll ends
+      this._emit({ type: 'swing', phase: 'land', x: L.bao.x + (1 - this.scrollT) * L.W, y: L.bao.y });
+    }
+    // the rope: hanging still / held (to his hand) / swinging free from the departing pterosaur (a damped pendulum whose
+    // pivot accelerates: L·θ'' = −g·sinθ − a_x·cosθ + a_y·sinθ, so it trails behind and below)
+    if (v.held) { ex = v.hx; ey = v.hy; v.vth = Math.atan2(v.hx - v.px, v.hy - v.py); }
+    else {
+      if (v.phase === 'fly' || v.phase === 'done') {
+        v._vom += ((-cfg.swingG * Math.sin(v._vth) - ax * Math.cos(v._vth) + ay * Math.sin(v._vth)) / v.len - 1.2 * v._vom) * h;
+        v._vth += v._vom * h; v.vth = v._vth;
+      }
+      ex = v.px + v.len * Math.sin(v.vth); ey = v.py + v.len * Math.cos(v.vth);
+    }
+    v.ex = ex; v.ey = ey;
+    if (!d.hang) d.dx = v.phase === 'done' ? (1 - this.scrollT) * L.W : -this.scrollT * L.W;   // she rides on her log
+  };
+
+  P._startPeek = function () {
+    this._setPhase('peek');
+    for (var i = 0; i < this.cards.length; i++) this.cards[i].waveT = this.cards[i].slot * this.cfg.peekStagger;
+    this._emit({ type: 'peek' });
+  };
+
+  P._startPlay = function () {
+    this._setPhase('play'); this.interactive = true; this._idleT = 0; this._playStart = this.time;
+    if (this.surprise && !this.critter && this._critterAt < 0) this._critterAt = this.time + this.arng.float(this.cfg.surpriseDelay[0], this.cfg.surpriseDelay[1]);
+    this._emit({ type: 'play' });
+  };
+
+  P._startCheer = function () {
+    var B = this.layout.grid.building, cfg = this.cfg, self = this;
+    this._setPhase('cheer');
+    this._mood('cheer', true);
+    this.cards.forEach(function (c) { c._cheerT = c.slot * cfg.cheerWave; });   // the stones hop in a wave (slot order)
+    this.bao._flipDelay = cfg.flipDelay;
+    var k = this.critter;
+    if (k && k.type === 'ptero_baby' && k.state !== 'away' && k.state !== 'gone') { this._babyAway(k); this._emit({ type: 'critter', critter: 'ptero_baby', action: 'leave', x: k.x, y: k.y }); }
+    this._emit({ type: 'cheer', x: B.x + B.w / 2, y: B.y - B.roofH / 2 });
+  };
+
+  P._endRound = function () {
+    var m = this.mismatches, N = this.pairs, st = m <= Math.max(1, N - 1) ? 3 : m <= 2 * N ? 2 : 1;
+    this.roundStars = st; this.stars += st; this.levelStars += st;
+    this._hard = st === 1 || this.time - this._playStart > this.cfg.adaptSlowPlay; this._lastPairs = N;
+    this.interactive = false;
+    this._setState('roundDone'); this.phase = 'done';
+    this._emit({ type: 'roundDone', round: this.round, stars: st, mismatches: m });
+  };
+
+  P._startTalk = function () {
+    var rr = new SP.RNG((this.rng.next() * 4294967296) >>> 0);
+    this.talk = SP.Content.makeTalk(this.topic, { age: this.age, lang: this.lang, rng: rr });
+    this.talk.glowAnswer = false;
+    this.talkAnswered = null; this._talkAskT = 0; this._talkAsks = 0;
+    this.lastBuilding = this._snapshotBuilding();      // the lit tree stays behind the Talk panel
+    this.cards = []; this.open = []; this.cur = null; this.layout.grid = null; this.layout.baoRoom = 200; this.phase = null; this._gridVer++;
+    this.critter = null; this.cheer = 0;
+    this._setState('talk');
+    this._emit({ type: 'talk', talk: this.talk });
+  };
+
+  P.talkAnswer = function (choiceId) {
+    if (this.state !== 'talk' || this.talkAnswered || !this.talk) return false;
+    var ok = choiceId === this.talk.answerId;
+    this.talkAnswered = { choiceId: choiceId, correct: ok };
+    if (ok) { this.stars += 1; this.levelStars += 1; this._mood('cheer'); } else this._mood('think');
+    this.stateTime = 0;
+    this._emit({ type: 'talkResult', correct: ok, choiceId: choiceId, answerId: this.talk.answerId });
+    return ok;
+  };
+
+  P._levelDone = function () {
+    this._setState('levelDone');
+    this._emit({ type: 'levelDone', level: this.level, stars: this.levelStars });
+  };
+
+  // ---------------------------------------------------------------- input
+  /** The leaf under (x, y): unrotated rect grown by hitPad; inside several → nearest centre. */
+  P._hit = function (x, y) {
+    var best = null, bd = 1e9, pad = this.cfg.hitPad;
+    for (var i = 0; i < this.cards.length; i++) {
+      var c = this.cards[i];
+      if (Math.abs(x - c.x) > c.w / 2 + pad || Math.abs(y - c.y) > c.h / 2 + pad) continue;
+      var d = hyp(x - c.x, y - c.y);
+      if (d < bd - 1e-9) { bd = d; best = c; }
+    }
+    return best;
+  };
+  P._hitBao = function (x, y) { return inRect(x, y, this.baoBox()) || (!this.bao.hang && inRect(x, y, World.baoHead(this))); };
+
+  /** Touch-down. Returns a stone id, 'critter', 'bao' or null. Order: the ptero_baby / dragonfly (drawn in front of the
+   * stones, tight box) → stones → Bao → the trike. Stones answer only in play / resolve. */
+  P.pointerDown = function (x, y) {
+    this.finger.x = x; this.finger.y = y; this.finger.down = true;
+    var inRound = this.state === 'round', cfg = this.cfg;
+    var kr = this.critterRect(), k = this.critter;
+    var scrolling = inRound && this.phase === 'scroll';
+    var c = inRound && !scrolling ? this._hit(x, y) : null;
+    if (kr && k.type !== 'trike' && k.state !== 'away' && k.state !== 'loop' && inRect(x, y, kr)) {
+      // a stone that would turn wins, unless the finger is right on the critter (the middle critterCore of its box)
+      var turnable = c && c.state === 'down' && !this.solved && (this.phase === 'play' || (this.phase === 'resolve' && this._mis));
+      var m = (1 - cfg.critterCore) / 2, core = { x: kr.x + m * kr.w, y: kr.y + m * kr.h, w: kr.w * cfg.critterCore, h: kr.h * cfg.critterCore };
+      if (!turnable || inRect(x, y, core)) { this._tapCritter(); return 'critter'; }
+    }
+    if (c) {
+      if (this.solved) return null;
+      var ph = this.phase;
+      if (ph !== 'play' && ph !== 'resolve') return null;
+      var same = c.state === 'up' && this.open.length === 1 && this.open[0] === c.id && !this._mis;
+      if (!same) { this._idleT = 0; this._idleGap = cfg.idleTime; }
+      this._lookId = c.id; this._lookT = this.time; this._lastTapId = c.id;
+      if (same) { if (++this._sameN >= cfg.sameTapHint) { this._sameN = 0; this._autoHint(); } }
+      else this._sameN = 0;
+      if (c.state === 'matched' || c.state === 'up') { this._emitTap(c); return c.id; }
+      if (ph === 'resolve' && !this._mis) return null;
+      if (this.open.length < 2) { this._openUp(c); return c.id; }
+      var a = this.cardById(this.open[0]), b = this.cardById(this.open[1]);
+      if (a.key === b.key || !cfg.fastReset) return null;
+      if (!this._mis || this._mis.t < cfg.thirdTapAfter) return null;
+      this._close(a); this._close(b);
+      this.open = []; this._mis = null; this._setPhase('play');
+      this._openUp(c);
+      return c.id;
+    }
+    if (this.state !== 'menu' && this._hitBao(x, y)) { this._idleT = 0; this._idleGap = cfg.idleTime; return 'bao'; }
+    if (kr && k.type === 'trike' && inRect(x, y, kr)) { this._tapCritter(); return 'critter'; }
+    if (inRound && (this.phase === 'play' || this.phase === 'resolve')) { this._idleT = 0; this._idleGap = cfg.idleTime; }
+    return null;
+  };
+  P.pointerMove = function (x, y) { this.finger.x = x; this.finger.y = y; };
+  P.pointerUp = function (x, y) { if (x !== undefined) { this.finger.x = x; this.finger.y = y; } this.finger.down = false; };
+
+  P._emitTap = function (c) { this._emit({ type: 'tap', id: c.id, nameKind: c.nameKind, nameValue: c.nameValue, face: c.face, size: c.size, obj: c.obj }); };
+  /** Sets a pod's turn target. A full turn (→ 1, or 1 → 0) is a float-twirl: the pod floats up and settles back while `open`
+   * twirls to the target; a partial one (the hint lift 0 ↔ 0.3) springs `open` while the pod does a little float.
+   * `kick` (rad/s) is the zero-g tilt kick given by the thrusters at the LAUNCH (sign alternating with the slot, opposite when
+   * turning back; wave = true: a turn-back pushes against the current tilt instead). */
+  P._target = function (c, v, kick, wave) {
+    if (v === c.openT) return;
+    var cfg = this.cfg, sg = c.slot % 2 ? -1 : 1, from = c.openT;
+    if (v === 1) this._launch(c, cfg.hopOver, cfg.airOver, 1, kick !== undefined ? kick : cfg.swingKick, sg, 'over');
+    else if (v === 0 && from === 1) this._launch(c, cfg.hopBack, cfg.airBack, 0, kick !== undefined ? kick : cfg.swingKickBack, wave ? 0 : -sg, 'back');
+    else if (v > 0) this._launch(c, cfg.hopHint, cfg.airHint, null, cfg.swingKickHint, sg, 'hint');
+    c.openT = c.flipT = v;
+  };
+  /** Float (zero-g lift): from the current height h0 an ease-out (cubic) rise to the apex max(h0, min(apexK·h, c.hopMax)) at
+   * floatRise·T, then a smooth-step settle to exactly 0 at T (hop ≥ 0 always; the airtime T never changes, so the twirl timing
+   * is the same on every viewport). o1 = the `open` target driven meanwhile (null = `open` keeps its spring). The thrusters
+   * kick the tilt NOW: dir ±1, or 0 = against the current tilt. */
+  P._launch = function (c, apexK, T, o1, kick, dir, kind) {
+    var h0 = Math.max(0, c.hop || 0), Hm = c.hopMax === undefined ? 1e9 : c.hopMax;
+    var top = Math.max(h0, Math.min(apexK * c.h, Hm));
+    c._air = { t: 0, T: Math.max(T, this.cfg.step), Tn: T, Tr: this.cfg.floatRise * T, h0: h0, top: top, A: top - h0,
+      o0: c.open, o1: o1, kind: kind, hard: kind === 'over' || kind === 'back' };
+    var d = dir || (Math.abs(c.vswing) > 1e-3 ? (c.vswing > 0 ? -1 : 1) : (c.slot % 2 ? 1 : -1));
+    c.vswing += d * kick;
+  };
+  /** The float height at time t of air a: ease-out rise, then an ease-in-out settle (both ≥ 0). */
+  function floatH(a, t) {
+    if (t < a.Tr) { var u = 1 - t / a.Tr; return a.h0 + (a.top - a.h0) * (1 - u * u * u); }
+    return a.top * (1 - smooth((t - a.Tr) / Math.max(1e-9, a.T - a.Tr)));
+  }
+  World.floatH = floatH;
+  /** Settle: event land {i, id, x, y, hard, kind} (renderer: a soft thruster-mist puff), squash kick, `open` to its spring. */
+  P._land = function (c, h) {
+    var cfg = this.cfg, a = c._air;
+    c._air = null; c.hop = 0;
+    var full = cfg.hopOver * c.h, k = clamp(a.top / Math.max(1, full), 0, 1) * (a.hard ? 1 : 0.6);
+    // squash spring: a velocity kick whose first peak is ≈ squashPeak·k (peak ≈ 0.58·v/ω for ζ 0.35 at the 1/120 s step)
+    c._vsq += cfg.squashPeak * Math.max(k, a.hard ? 0.5 : 0) * cfg.stoneSquashOmega / 0.58;
+    if (a.o1 === 1) { c.open = Math.max(c.open, 1); c._ov = cfg.landOpenV; }
+    else if (a.o1 === 0) {
+      c.open = 0; c._ov = 0;
+      this._emit({ type: 'clack', id: c.id, v: cfg.clackLandV });
+    }
+    this._emit({ type: 'land', i: this.cards.indexOf(c), id: c.id, x: c.px, y: c.py, hard: a.hard, kind: a.kind });
+  };
+  P._openUp = function (c) {
+    c.state = 'up'; this._target(c, 1); c.peekT = -1;
+    this.open.push(c.id);
+    this._emit({ type: 'flip', id: c.id, nameKind: c.nameKind, nameValue: c.nameValue, face: c.face, size: c.size, obj: c.obj, open: this.open.length });
+  };
+  P._close = function (c) { c.state = 'down'; this._target(c, 0); c.shakeT = -1; };
+
+  P._names = function (ev, a, b) {
+    ev.nameKindA = a.nameKind; ev.nameValueA = a.nameValue; ev.faceA = a.face; ev.sizeA = a.size; ev.objA = a.obj;
+    ev.nameKindB = b.nameKind; ev.nameValueB = b.nameValue; ev.faceB = b.face; ev.sizeB = b.size; ev.objB = b.obj;
+    return ev;
+  };
+  P._check = function () {
+    var a = this.cardById(this.open[0]), b = this.cardById(this.open[1]);
+    if (a.key === b.key) this._match(a, b); else this._mismatch(a, b);
+  };
+  P._kickBounce = function (c, delay, hops, px) { c._bT = delay; c._bq = hops; c._bPx = px; };
+
+  P._match = function (a, b) {
+    var cfg = this.cfg, info = this.cur.pairInfo[a.key];
+    a.state = b.state = 'matched'; this._target(a, 1); this._target(b, 1);
+    this.open = []; this.found++; this.streak = 0;
+    var last = this.found >= this.pairs;
+    this._anims.push({ a: a.id, b: b.id, t: 0, last: last });
+    a._mt = b._mt = 0; a.glowT = b.glowT = 0; a.peekT = b.peekT = -1;
+    a._popA = cfg.matchHold + cfg.bloomDelay[0]; b._popA = cfg.matchHold + cfg.bloomDelay[1]; a._popped = b._popped = false;
+    this._kickBounce(a, cfg.matchHold, cfg.matchHops, cfg.bouncePx); this._kickBounce(b, cfg.matchHold, cfg.matchHops, cfg.bouncePx);
+    this._setPhase('resolve');
+    this._mood(last ? 'cheer' : 'happy');
+    var ev = { type: 'match', a: a.id, b: b.id, key: a.key, nameKind: info.nameKind, nameValue: info.nameValue, found: this.found, pairs: this.pairs };
+    ['parity', 'animal', 'home', 'word', 'text', 'lower', 'obj'].forEach(function (k) { if (info[k] !== undefined) ev[k] = info[k]; });
+    this._emit(this._names(ev, a, b));
+    this.collected.push({ topic: this.topic, key: a.key, faceA: a.face, faceB: b.face });
+    if (last) { this.solved = true; this.interactive = false; this._doneT = 0; }
+  };
+
+  P._mismatch = function (a, b) {
+    var cfg = this.cfg;
+    this.mismatches++; this.streak++;
+    this._mood('oops');
+    this._mis = { a: a.id, b: b.id, t: 0 };
+    this._setPhase('resolve');
+    a.shakeT = b.shakeT = 0;
+    var ev = { type: 'mismatch', a: a.id, b: b.id, streak: this.streak, mismatches: this.mismatches };
+    this._emit(this._names(ev, a, b));
+    if (this.streak >= cfg.hintAfterStreak) { if (this._autoHint() !== null) this.streak = 0; }
+  };
+
+  P._hintPair = function () {
+    var cards = this.cards, i, key = null;
+    var free = function (c) { return c.state === 'down' || c.state === 'up'; };
+    if (this.open.length === 1) key = this.cardById(this.open[0]).key;
+    else if (this._lastTapId) { var lt = this.cardById(this._lastTapId); if (lt && free(lt)) key = lt.key; }
+    if (!key) {
+      var keys = [];
+      for (i = 0; i < cards.length; i++) if (free(cards[i]) && keys.indexOf(cards[i].key) < 0) keys.push(cards[i].key);
+      if (!keys.length) return null;
+      key = keys[Math.floor(this.rng.next() * keys.length)];
+    }
+    var pr = cards.filter(function (c) { return c.key === key && free(c); });
+    return pr.length === 2 ? pr : null;
+  };
+  P._autoHint = function () {
+    if (this.time - this._lastHintT < this.cfg.hintCooldown) return null;
+    return this._doHint(false);
+  };
+  P._doHint = function (fromIdle) {
+    var pr = this._hintPair();
+    if (!pr || pr[0].glowT > 0 || pr[1].glowT > 0) return null;
+    var cfg = this.cfg;
+    for (var i = 0; i < 2; i++) { pr[i].glowT = cfg.hintGlowTime; if (pr[i].state === 'down') pr[i].peekT = 0; }
+    this._lastHintT = this.time;
+    var lk = pr[0].state === 'down' ? pr[0] : pr[1];
+    this._lookId = lk.id; this._lookT = this.time;
+    this._mood('think');
+    var ev = { type: 'hint', a: pr[0].id, b: pr[1].id, nameKind: pr[0].nameKind, nameValue: pr[0].nameValue };
+    if (fromIdle) ev.idle = true;
+    this._emit(ev);
+    return pr[0].id;
+  };
+  P.hint = function () {
+    if (this.state !== 'round' || this.solved || (this.phase !== 'play' && this.phase !== 'resolve')) return null;
+    var pr = this._hintPair();
+    if (!pr) return null;
+    if (pr[0].glowT > 0) return pr[0].id;
+    return this._doHint(false);
+  };
+
+  // ---------------------------------------------------------------- critters (surprise round)
+  /** Baby-pterosaur perches: on the dig site's top rim (y = building top), wherever its box stays clear of the bubble, the
+   * HUD (and hudKeep) and the screen top; when the rim has no room (portrait: the bubble right above), on a ledge between two
+   * neighbouring stones or past a row's outer stone (≥ 24 px free), like Lolo's toucan. */
+  P._perches = function () {
+    var g = this.layout.grid, L = this.layout, out = [], cfg = this.cfg, sz = cfg.babySize;
+    if (!g) return out;
+    var B = g.building, keep = [L.bubble, L.hud, L.hudKeep].filter(Boolean), n = Math.max(1, Math.floor((B.w - sz) / (0.75 * sz)));
+    for (var i = 0; i <= n; i++) {
+      var x = B.x + sz / 2 + (B.w - sz) * (n ? i / n : 0.5), box = { x: x - 0.45 * sz, y: B.y - 0.92 * sz, w: 0.9 * sz, h: 0.92 * sz };
+      if (box.y < L.ins.top + 4) continue;
+      var ok = true;
+      for (var q = 0; q < keep.length; q++) if (overlapArea(inflate(keep[q], 6), box) > 0) { ok = false; break; }
+      if (ok) out.push({ row: -1, x: x, y: B.y });
+    }
+    if (out.length) return out;
+    var rows = B.rows;
+    for (var r = 0; r < rows.length; r++) {
+      var xs = this.cards.filter(function (c) { return c.row === r; }).map(function (c) { return c.x; }).sort(function (a, b) { return a - b; });
+      if (!xs.length) continue;
+      for (var k = 0; k + 1 < xs.length; k++) out.push({ row: r, x: (xs[k] + xs[k + 1]) / 2, y: rows[r].y });
+      if (xs[0] - g.cw / 2 - rows[r].x0 >= 24) out.push({ row: r, x: (rows[r].x0 + xs[0] - g.cw / 2) / 2, y: rows[r].y });
+      if (rows[r].x1 - xs[xs.length - 1] - g.cw / 2 >= 24) out.push({ row: r, x: (rows[r].x1 + xs[xs.length - 1] + g.cw / 2) / 2, y: rows[r].y });
+    }
+    return out;
+  };
+  P._perch = function (k, i) {
+    var ps = this._perches(); if (!ps.length) return;
+    k.perchI = clamp(i | 0, 0, ps.length - 1);
+    var p = ps[k.perchI];
+    k.sx0 = p.x; k.sy0 = p.y; k.perchRow = p.row;
+  };
+  P._spawnCritter = function () {
+    var cfg = this.cfg, L = this.layout, r = this.arng, g = L.grid, type = this.surprise, k;
+    k = { type: type, x: 0, y: 0, _px: 0, _py: 0, rot: 0, _prot: 0, state: 'in', t: 0, flap: 0, _pflap: 0, face: 1, color: null,
+      sx: 1, sy: 1, _q: 0, _qv: 0, bob: 0, peck: 0, croak: 0, nod: 0, air: false, hy: 0, _phy: 0, size: 0, tapped: false, loop: 0 };
+    if (type === 'ptero_baby') {
+      k.size = cfg.babySize;
+      var ps = this._perches();
+      this._perch(k, r.int(0, Math.max(0, ps.length - 1)));
+      var fromRight = r.chance(0.6);
+      this._fly(k, fromRight ? L.W + 70 : -70, L.ins.top + r.float(30, 90), k.sx0, k.sy0, cfg.babyFly);
+      k.state = 'fly';
+    } else if (type === 'trike') {
+      k.size = cfg.trikeW; k.x = -0.6 * cfg.trikeW; k.y = L.floor.trikeY; k.xStop = this._trikeStopX(); k.state = 'in';
+      k._next = 0.2; k._hop = null; k.stopT = cfg.trikeStop; k._croakT = 0.3; k._step = 0;
+    } else {
+      k.size = cfg.dflySize;
+      var cols = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
+      var used = {}; this.cards.forEach(function (q) { if (q.face.color) used[q.face.color] = 1; });
+      var free = cols.filter(function (q) { return !used[q]; });
+      k.color = r.pick(free.length ? free : cols);
+      var R = g.rect;
+      k.x0 = r.float(R.x + 0.15 * R.w, R.x + 0.85 * R.w); k.x = k.x0; k.y = L.groundY + 6; k.vx = 0; k.vy = -cfg.dflyRise;
+      k.state = 'rise'; k._ph = r.float(0, TAU);
+    }
+    k._px = k.x; k._py = k.y;
+    this.critter = k;
+    this._emit({ type: 'critter', critter: type, action: 'enter', x: k.x, y: k.y });
+  };
+  /** Where the trike stops: the first landing at x ≥ max(W/2 − 40, baoRect right + trikeStopGap + its half width). */
+  P._trikeStopX = function () {
+    var L = this.layout, R = L.baoRect;
+    return Math.max(L.W / 2 - 40, R.x + R.w + this.cfg.trikeStopGap + 0.45 * this.cfg.trikeW);
+  };
+  P._frogStopX = P._trikeStopX;   // old name
+  P._fly = function (k, x0, y0, x1, y1, T) {
+    var d = hyp(x1 - x0, y1 - y0);
+    k._bz = { x0: x0, y0: y0, cx: (x0 + x1) / 2, cy: Math.min(y0, y1) - 0.25 * d - 30, x1: x1, y1: y1, T: T };
+    k.x = x0; k.y = y0; k.t = 0; k.face = x1 >= x0 ? 1 : -1;
+  };
+  P._babyAway = function (k) {
+    var L = this.layout, right = k.x > L.W / 2 ? 1 : -1;
+    if (k.state === 'fly' && k._bz) right = k.face;
+    this._fly(k, k.x, k.y, right > 0 ? L.W + 100 : -100, L.ins.top - 90, this.cfg.babyAway);
+    k.state = 'away';
+  };
+  /** Trike: one ballistic hop (len px forward, apex px) starting now: a trot step (small) or the big happy hop. */
+  P._trikeHop = function (k, len, apex) {
+    var g = this.cfg.trikeG, v0 = Math.sqrt(2 * g * apex), T = 2 * v0 / g;
+    k._hop = { x0: k.x, len: len, v0: v0, T: T, t: 0, big: apex > this.cfg.trikeApex + 1 };
+    k.air = true;
+    if (k._hop.big) this._emit({ type: 'critter', critter: 'trike', action: 'hop', x: k.x, y: k.y, big: true });
+  };
+  P._tapCritter = function () {
+    var k = this.critter;
+    k.tapped = true;
+    if (k.type === 'ptero_baby') this._babyAway(k);
+    else if (k.type === 'trike') k._big = true;          // the big hop starts at once from the floor (or on the next landing)
+    else if (k.state === 'rise') { k.state = 'loop'; k.t = 0; k._ax = k.x; k._ay = k.y; }
+    var R = this.critterRect();
+    this._emit({ type: 'critter', critter: k.type, action: 'tap', x: k.x, y: R ? R.y + R.h / 2 : k.y });
+  };
+  P._stepCritter = function (h) {
+    var k = this.critter, cfg = this.cfg, L = this.layout, u, B;
+    k._px = k.x; k._py = k.y; k._prot = k.rot; k._phy = k.hy; k._pflap = k.flap;
+    k.t += h;
+    if (k.type === 'ptero_baby') {
+      if (k.state === 'fly' || k.state === 'away' || k.state === 'hop') {
+        B = k._bz; u = clamp(k.t / B.T, 0, 1);
+        var s = k.state === 'away' ? u * u : smooth(u), q = 1 - s;
+        k.x = q * q * B.x0 + 2 * q * s * B.cx + s * s * B.x1; k.y = q * q * B.y0 + 2 * q * s * B.cy + s * s * B.y1;
+        k.flap = 0.5 + 0.5 * Math.sin(TAU * cfg.babyFlapHz * k.t * (k.state === 'away' ? 1.4 : 1));
+        k.rot = 0.18 * k.face * Math.sin(Math.PI * u);
+        if (u >= 1) {
+          if (k.state === 'away') { k.state = 'gone'; return; }
+          if (k.state === 'fly') this._emit({ type: 'critter', critter: 'ptero_baby', action: 'land', x: k.x, y: k.y });
+          k.state = 'sit'; k.t = 0; k.rot = 0; k.flap = 0; k._q = 0.15; k._qv = 0;
+          k._bobT = this.arng.float(cfg.babyBob[0], cfg.babyBob[1]); k._moveT = this.arng.float(cfg.babyMove[0], cfg.babyMove[1]);
+        }
+      } else if (k.state === 'sit') {
+        k.x = k.sx0; k.y = k.sy0;
+        k._bobT -= h;
+        if (k._bobT <= 0) { k._bobT = this.arng.float(cfg.babyBob[0], cfg.babyBob[1]); k._bob0 = k.t; }
+        k.bob = k.peck = k._bob0 !== undefined && k.t - k._bob0 < 0.35 ? Math.sin(Math.PI * (k.t - k._bob0) / 0.35) : 0;
+        k._moveT -= h;
+        var ps = this._perches();
+        if (k._moveT <= 0 && ps.length > 1) {   // flutters along the rim to another perch now and then
+          var x0 = k.x, y0 = k.y, ni = this.arng.int(0, ps.length - 2); if (ni >= k.perchI) ni++;
+          this._perch(k, ni);
+          this._fly(k, x0, y0, k.sx0, k.sy0, 0.8); k.state = 'hop';
+        }
+      }
+      spring(k, '_q', '_qv', 0, 18, 0.3, h); k.sx = 1 + k._q; k.sy = 1 - k._q;
+    } else if (k.type === 'trike') {
+      var hp = k._hop;
+      if (hp) {
+        hp.t += h;
+        var tt = Math.min(hp.t, hp.T);
+        k.x = hp.x0 + hp.len * tt / hp.T;
+        k.hy = Math.max(0, hp.v0 * tt - 0.5 * cfg.trikeG * tt * tt);
+        // trot: a little rock per step (alternating); the big hop leans back then forward
+        k.rot = hp.big ? -0.12 * k.face * (1 - 2 * tt / hp.T) : 0.06 * (k._step % 2 ? 1 : -1) * Math.sin(Math.PI * tt / hp.T);
+        if (hp.t >= hp.T) {
+          k._hop = null; k.air = false; k.hy = 0; k.rot = 0; k._q = hp.big ? 0.2 : 0.05; k._qv = 0; k._step++;
+          k._next = hp.big ? 0.25 : 0;
+          if (k.state === 'in' && k.x >= k.xStop) { k.state = 'stop'; k.stopT = cfg.trikeStop; k._croakT = 0.3; this._emit({ type: 'critter', critter: 'trike', action: 'stop', x: k.x, y: k.y }); }
+        }
+      } else {
+        k._next -= h;
+        if (k._big) { k._big = false; this._trikeHop(k, 0, cfg.trikeBigApex); }
+        else if (k.state === 'stop') {
+          k.stopT -= h; k._croakT -= h;
+          if (k._croakT <= 0) { k._croakT = cfg.trikeNodEvery; k._croak0 = k.t; }
+          if (k.stopT <= 0) { k.state = 'out'; k._next = 0; }
+        } else if (k._next <= 0) this._trikeHop(k, this.arng.float(cfg.trikeStep[0], cfg.trikeStep[1]), cfg.trikeApex);
+      }
+      k.croak = k.nod = k._croak0 !== undefined && k.t - k._croak0 < 0.4 ? Math.sin(Math.PI * (k.t - k._croak0) / 0.4) : 0;
+      spring(k, '_q', '_qv', 0, 16, 0.3, h); k.sx = 1 + k._q; k.sy = 1 - k._q;
+      if (k.state === 'out' && k.x > L.W + 0.6 * cfg.trikeW) { k.state = 'gone'; this._emit({ type: 'critter', critter: 'trike', action: 'leave', x: k.x, y: k.y }); }
+    } else {   // dragonfly
+      var ax = k.x, ay = k.y;
+      if (k.state === 'rise') {
+        k.x = k.x0 + cfg.dflySwayPx * Math.sin(TAU * cfg.dflySwayHz * k.t + k._ph) + 0.3 * this.wind * k.t;
+        k.y += -cfg.dflyRise * h;
+      } else if (k.state === 'loop') {
+        // a loop-the-loop (circle of radius dflyLoopR above the tap point), then off and away
+        u = clamp(k.t / cfg.dflyLoopT, 0, 1); var ph = TAU * smooth(u);
+        k.loop = u;
+        k.x = k._ax + cfg.dflyLoopR * Math.sin(ph); k.y = k._ay - cfg.dflyLoopR * (1 - Math.cos(ph));
+        if (u >= 1) { k.state = 'away'; k.t = 0; k.vy = -60; k._spin = 0; }
+      } else if (k.state === 'away') {
+        k.vy = Math.max(-cfg.dflyAway, k.vy - 900 * h); k.y += k.vy * h;
+        k._spin += 2 * TAU * h;
+        k.x = k._ax + 20 * Math.sin(k._spin) * Math.min(1, k.t / 0.3);
+        k._ax += 0.3 * this.wind * h;
+      }
+      k.vx = (k.x - ax) / h; k.vy2 = (k.y - ay) / h;
+      k.flap = (k.flap + TAU * cfg.dflyFlapHz * h) % TAU;
+      k.rot = k.state === 'loop' ? Math.atan2(k.vy2, k.vx) : clamp(k.vx / 200, -0.3, 0.3);
+      if (k.y < -cfg.dflySize - 60) { k.state = 'gone'; if (!k.tapped) this._emit({ type: 'critter', critter: 'dragonfly', action: 'leave', x: k.x, y: 0 }); }
+    }
+  };
+
+  // ---------------------------------------------------------------- Bao
+  /** The arm: angle from the shoulder (rotated by lean, lifted by hop) and the drawable length (never into a leaf). */
+  P._stepArm = function (h) {
+    var d = this.bao, cfg = this.cfg, L = this.layout, H = L.bao.h, lo = L.bao;
+    var sx = L.baoShoulder.x - lo.x, sy = L.baoShoulder.y - lo.y, c = Math.cos(d.lean), s = Math.sin(d.lean);
+    d.shX = lo.x + c * sx - s * sy + d.dx; d.shY = lo.y - d.hop + s * sx + c * sy;
+    var look = this._lookId && this.time - this._lookT < cfg.lookHold && this.state === 'round' ? this.cardById(this._lookId) : null;
+    var tA = cfg.armRest, tE = 0, tLean = 0;
+    if (look && !d.hang) {
+      tA = Math.atan2(look.y - d.shY, look.x - d.shX); tE = 1;
+      tLean = cfg.leanMax * clamp((look.x - lo.x) / cfg.leanDx, -1, 1);
+    }
+    if (h > 0) {
+      spring(d, 'lean', '_vlean', tLean, cfg.leanOmega, cfg.leanZeta, h);
+      spring(d, 'armA', '_varmA', tA, cfg.armOmega, cfg.armZeta, h);
+      spring(d, 'armExt', '_varmExt', tE, cfg.armOmega, cfg.armZeta, h);
+      d.armExt = clamp(d.armExt, 0, 1);
+    }
+    // length: rest 0.3·h → up to 0.55·h when pointing, cut where the ray enters a leaf rect (+4 px)
+    var want = cfg.armRestK * H + (cfg.armMaxK - cfg.armRestK) * H * d.armExt, ux = Math.cos(d.armA), uy = Math.sin(d.armA), lim = want;
+    for (var i = 0; i < this.cards.length && L.grid; i++) {
+      var R = inflate(this.cardRect(this.cards[i]), cfg.armLeafKeep), t0 = 0, t1 = lim, ok = true;
+      [[ux, d.shX, R.x, R.x + R.w], [uy, d.shY, R.y, R.y + R.h]].forEach(function (a) {
+        if (!ok) return;
+        if (Math.abs(a[0]) < 1e-9) { if (a[1] < a[2] || a[1] > a[3]) ok = false; return; }
+        var ta = (a[2] - a[1]) / a[0], tb = (a[3] - a[1]) / a[0];
+        if (ta > tb) { var tmp = ta; ta = tb; tb = tmp; }
+        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) ok = false;
+      });
+      if (ok) lim = Math.min(lim, Math.max(0, t0));
+    }
+    d.armLen = Math.max(0.12 * H, lim);
+    if (lim < 0.12 * H) d.armLen = lim;          // a leaf right at the shoulder (never in a valid layout)
+  };
+  P._stepBao = function (h) {
+    var d = this.bao, cfg = this.cfg, L = this.layout;
+    d._phop = d.hop; d._plean = d.lean; d._parmA = d.armA; d._parmExt = d.armExt; d._parmLen = d.armLen; d._ptail = d.tail;
+    d._psquash = d.squash; d._pflipRot = d.flipRot; d._pdx = d.dx;
+    if (d.moodT > 0) { d.moodT -= h; if (d.moodT <= 0) { d.moodT = 0; d.mood = 'idle'; } }
+    // eyes
+    var B = L.grid ? L.grid.rect : L.board, lx = B.x + B.w / 2, ly = B.y + B.h / 2;
+    if (this._lookId && this.time - this._lookT < cfg.lookHold) { var c = this.cardById(this._lookId); if (c) { lx = c.x; ly = c.y; } }
+    if (this.phase === 'cheer' && L.grid) { lx = L.grid.building.x + L.grid.building.w / 2; ly = L.grid.building.y - L.grid.building.roofH / 2; }
+    if (d.hang && d.vine) { lx = d.vine.hx + 300; ly = d.vine.hy + 40; }
+    var k = Math.min(1, h * cfg.lookRate);
+    d.lookX += (lx - d.lookX) * k; d.lookY += (ly - d.lookY) * k;
+    // hops (mood)
+    var hop = 0;
+    if (d._hopT >= 0) {
+      d._hopT += h;
+      var n = d._hopT / cfg.hopTime;
+      if (n >= d._hopN) d._hopT = -1;
+      else { var ph = n - Math.floor(n); hop = d._hopPx * Math.pow(0.7, Math.floor(n)) * 4 * ph * (1 - ph); }
+    }
+    // backflip: a ballistic jump (apex ≤ 70 px, the room above her) with a constant spin of −2π over the airtime
+    if (d._flipDelay >= 0) {
+      d._flipDelay -= h;
+      if (d._flipDelay < 0) {
+        d._flipJ = Math.min(cfg.flipJump, L.baoRoom); d._flipV = Math.sqrt(2 * cfg.flipG * d._flipJ); d._flipT = 0;
+        d._hopT = -1; hop = 0;
+        this._emit({ type: 'backflip', jump: d._flipJ, time: 2 * d._flipV / cfg.flipG });
+      }
+    }
+    if (d._flipT >= 0) {
+      d._flipT += h;
+      var T = 2 * d._flipV / cfg.flipG;
+      if (d._flipT >= T || T <= 0) { d._flipT = -1; d.flipRot = 0; hop = 0; d.squash = cfg.squashLand; d._vsquash = 0; }
+      else { hop = d._flipV * d._flipT - 0.5 * cfg.flipG * d._flipT * d._flipT; d.flipRot = -TAU * d._flipT / T; }
+    }
+    d.hop = d.hang ? 0 : hop;
+    spring(d, 'squash', '_vsquash', 0, cfg.squashOmega, cfg.squashZeta, h);
+    d.squash = clamp(d.squash, -0.15, 0.15);
+    d.tail = (d.tail + (d.mood === 'happy' || d.mood === 'cheer' ? cfg.tailRateHappy : cfg.tailRate) * h) % TAU;
+    // blink
+    d._blinkT -= h;
+    if (d._blinkT <= 0) { d._blinkOn = cfg.blinkTime; d._blinkT = this.arng.float(cfg.blinkEvery[0], cfg.blinkEvery[1]); }
+    if (d._blinkOn > 0) d._blinkOn -= h;
+    d.blink = d._blinkOn > 0 ? 1 : 0;
+    if (this.state === 'round' && this.phase === 'scroll') this._stepSwing(h);
+    else if (d.vine || d.hang) this._endSwing(false);
+    if (this.state === 'round' && this.phase === 'scroll' && d._landed && !d.vine) d.dx = (1 - this.scrollT) * L.W;
+    if (!(this.state === 'round' && this.phase === 'scroll')) d.dx = 0;
+    this._stepArm(h);
+    d.tx = d.lookX; d.ty = d.lookY;
+  };
+
+  // ---------------------------------------------------------------- simulation
+  P.update = function (dt) {
+    if (!(dt > 0)) return;
+    var h = this.cfg.step;
+    this._acc += Math.min(dt, this.cfg.maxFrame);
+    while (this._acc >= h - 1e-12) { this._acc -= h; this._step(h); }
+    if (this._acc < 0) this._acc = 0;
+    this.alpha = this._acc / h;
+  };
+
+  P._step = function (h) {
+    var cfg = this.cfg, i;
+    for (i = 0; i < this.cards.length; i++) {
+      var o = this.cards[i]; o._px = o.x; o._py = o.y; o._prot = o.rot; o._popen = o.open; o._pflip = o.flip; o._pbloom = o.bloom;
+      o._pbounce = o.bounce; o._pswing = o.swing; o._phop = o.hop; o._psquash = o.squash; o._pbob = o.bob;
+    }
+    this._pscroll = this.scroll; this._pscrollT = this.scrollT;
+    this.time += h; this.stateTime += h; this.phaseTime += h;
+
+    switch (this.state) {
+      case 'intro': if (this.stateTime >= cfg.introTime) this._beginRound(); break;
+      case 'round': this._stepRound(h); break;
+      case 'roundDone':
+        if (this.stateTime >= cfg.roundDoneTime) {
+          this.round++;
+          var long = this.round >= cfg.chapterMinRounds && this.time - this.levelStartTime > cfg.chapterTimeLimit;
+          if (this.round < this.roundsPerLevel && !long) this._beginRound(); else this._startTalk();
+        }
+        break;
+      case 'talk':
+        if (this.talkAnswered) { if (this.stateTime >= cfg.talkAfterAnswer) this._levelDone(); break; }
+        this._talkAskT += h;
+        if (this._talkAskT >= cfg.talkAskTime - 1e-9) {
+          this._talkAskT = 0; this._talkAsks++;
+          if (this._talkAsks >= cfg.talkGlowAfterAsks) this.talk.glowAnswer = true;
+          this._emit({ type: 'talkAsk', talk: this.talk, n: this._talkAsks, glowAnswer: this.talk.glowAnswer });
+        }
+        break;
+      case 'levelDone':
+        if (this.stateTime >= cfg.levelDoneTime) {
+          if (this.level < this.levels.length - 1) this.startLevel(this.level + 1);
+          else { this._setState('sessionDone'); this.cards = []; this._emit({ type: 'sessionDone', stars: this.stars, rewards: this.collected.length, found: this.collected.length }); }
+        }
+        break;
+    }
+    for (i = 0; i < this.cards.length; i++) this._stepLeaf(this.cards[i], h);
+    var frozen = (this.prevBuilding && this.prevBuilding.cards) || (this.lastBuilding && this.lastBuilding.cards) || null;
+    if (frozen) for (i = 0; i < frozen.length; i++) { frozen[i]._pswing = frozen[i].swing; this._stepSwingOf(frozen[i], h); }
+    if (this.critter) { this._stepCritter(h); if (this.critter && this.critter.state === 'gone') this.critter = null; }
+    this._stepBao(h);
+  };
+
+  P._stepRound = function (h) {
+    var cfg = this.cfg, cards = this.cards, i, c, all;
+    switch (this.phase) {
+      case 'scroll': {
+        var L = this.layout, u = this.phaseTime / this.scrollTime, s = smooth(u), dPx = (s - this.scrollT) * L.W;
+        this.scrollT = s; this.scroll = this._scroll0 + s * L.W;
+        this.buildingDx = (1 - s) * L.W; this.prevDx = -s * L.W;
+        if (this.critter) { var k = this.critter; k.x -= dPx; if (k.x0 !== undefined) k.x0 -= dPx; if (k._ax !== undefined) k._ax -= dPx;
+          if (k._hop) k._hop.x0 -= dPx; if (k._bz) { k._bz.x0 -= dPx; k._bz.cx -= dPx; k._bz.x1 -= dPx; }
+          if (k.x < -400) this.critter = null; }
+        if (u >= 1) {
+          if (this._holdT < 0) {
+            this.scrollT = 1; this.buildingDx = 0; this.prevDx = -L.W; this.prevBuilding = null;
+            this._holdT = 0;
+          }
+          this._holdT += h;
+          if (this._holdT >= cfg.scrollSettle) { this._holdT = -1; this._startPeek(); }
+        }
+        break;
+      }
+      case 'peek':
+        for (i = 0; i < cards.length; i++) { c = cards[i]; if (c.waveT >= 0) { c.waveT -= h; if (c.waveT <= 0) { c.waveT = -1; this._target(c, 1, cfg.swingKickWave); } } }
+        all = true;
+        for (i = 0; i < cards.length; i++) if (cards[i].open < 0.95 || cards[i].openT < 1) { all = false; break; }
+        if (all && this._holdT < 0) this._holdT = 0;
+        if (this._holdT >= 0) {
+          this._holdT += h;
+          if (this._holdT >= this.cur.peek) {
+            this._holdT = -1; this._setPhase('hide');
+            var n = cards.length;
+            for (i = 0; i < n; i++) cards[i].waveT = (n - 1 - cards[i].slot) * cfg.peekStagger;
+            this._emit({ type: 'hide' });
+          }
+        }
+        break;
+      case 'hide':
+        for (i = 0; i < cards.length; i++) { c = cards[i]; if (c.waveT >= 0) { c.waveT -= h; if (c.waveT <= 0) { c.waveT = -1; this._target(c, 0, cfg.swingKickWave, true); } } }
+        all = true;
+        for (i = 0; i < cards.length; i++) if (cards[i].open >= cfg.playAtHide || cards[i].openT > 0) { all = false; break; }
+        if (all) this._startPlay();
+        break;
+      case 'play':
+      case 'resolve': {
+        if (!this._mis && this.open.length === 2) {
+          var a = this.cardById(this.open[0]), b = this.cardById(this.open[1]);
+          if (a.open >= cfg.matchAt && b.open >= cfg.matchAt) this._check();
+        }
+        var young = false;
+        for (i = this._anims.length - 1; i >= 0; i--) {
+          var M = this._anims[i]; M.t += h;
+          if (M.t < cfg.matchResolveTime) young = true; else this._anims.splice(i, 1);
+        }
+        if (this._mis) {
+          this._mis.t += h;
+          if (this._mis.t >= this._mismatchShow()) {
+            this._close(this.cardById(this._mis.a)); this._close(this.cardById(this._mis.b));
+            this.open = []; this._mis = null;
+          }
+        }
+        if (this.surprise && !this.critter && this._critterAt >= 0 && this.time >= this._critterAt && !this.solved) {
+          this._critterAt = -2; this._spawnCritter();
+        }
+        if (this._doneT >= 0) {
+          this._doneT += h;
+          if (this._doneT >= cfg.matchCelebrate) { this._doneT = -1; this._startCheer(); }
+          break;
+        }
+        if (this.solved) { if (this.phase !== 'resolve') this._setPhase('resolve'); break; }
+        var want = this._mis || young ? 'resolve' : 'play';
+        if (this.phase !== want) this._setPhase(want);
+        this._idleT += h;
+        if (this._idleT >= this._idleGap - 1e-9) {
+          this._idleT = 0;
+          this._idleGap = Math.min(cfg.idleMax, this._idleGap * cfg.idleBackoff);
+          this._idleN++;
+          this._mood('think');
+          this._emit({ type: 'idle', n: this._idleN, promptKey: this.cur.promptKey, params: this.cur.params });
+          if (this._idleN >= cfg.idleHintFrom) this._doHint(true);
+        }
+        break;
+      }
+      case 'cheer':
+        this.cheer = Math.sin(Math.PI * clamp(this.phaseTime / cfg.cheerTime, 0, 1));
+        if (this.phaseTime >= cfg.cheerTime) { this.cheer = 0; this._endRound(); }
+        break;
+    }
+  };
+
+  /** A pod's zero-g tilt about its bottom point: soft damped spring ω 4.5, ζ 0.22, clamp ±swingMax (no breeze). */
+  P._stepSwingOf = function (c, h) {
+    var cfg = this.cfg, w = cfg.swingOmega, z = cfg.swingZeta;
+    c.vswing += (-w * w * c.swing - 2 * z * w * c.vswing) * h;
+    c.swing += c.vswing * h;
+    if (c.swing > cfg.swingMax) { c.swing = cfg.swingMax; if (c.vswing > 0) c.vswing = 0; }
+    else if (c.swing < -cfg.swingMax) { c.swing = -cfg.swingMax; if (c.vswing < 0) c.vswing = 0; }
+  };
+
+  /** One pod: float-twirl (zero-g lift + driven turn, settle squash / thruster mist), the turn's settling spring, hint lift,
+   * tilt, idle bob, gold light, star sprout, face hops / wiggle. */
+  P._stepLeaf = function (c, h) {
+    var cfg = this.cfg, w, z, u;
+    if (c.glowT > 0) c.glowT = Math.max(0, c.glowT - h);
+    c.glow = c.glowT > 0 ? clamp(Math.min(c.glowT / 0.4, (cfg.hintGlowTime - c.glowT) / 0.2), 0, 1) : 0;
+    if (c.state === 'down') {
+      if (c.peekT >= 0) {
+        c.peekT += h;
+        var pk = c.peekT >= cfg.hintPeekDelay && c.peekT < cfg.hintPeekDelay + cfg.hintPeekHold ? cfg.hintPeekOpen : 0;
+        if (c.peekT >= cfg.hintPeekDelay + cfg.hintPeekHold) c.peekT = -1;
+        this._target(c, pk);
+      } else if (c.waveT < 0 && (this.phase === 'play' || this.phase === 'resolve' || this.phase === 'cheer')) this._target(c, 0);
+    }
+    // cheer wave: a small float per pod (slot order), open unchanged
+    if (c._cheerT !== undefined && c._cheerT >= 0) {
+      c._cheerT -= h;
+      if (c._cheerT < 0) { c._cheerT = -1; this._launch(c, cfg.hopSmall, cfg.airSmall, null, cfg.swingCheer, 1, 'cheer'); }
+    }
+    // the float: ease-out rise + ease-in-out settle; a driven turn twirls open → o1 along smooth(t / (openEase·T))
+    var a = c._air, driven = false;
+    if (a) {
+      a.t += h;
+      if (a.t >= a.T - 1e-9) this._land(c, h);
+      else {
+        c.hop = Math.max(0, floatH(a, a.t));
+        if (a.o1 !== null) { driven = true; c.open = a.o0 + (a.o1 - a.o0) * smooth(a.t / (cfg.openEase * Math.min(a.T, a.Tn))); c._ov = 0; }
+      }
+    }
+    // squash: spring to 0, kept in 0..1 (a stretch below 0 is not drawn)
+    w = cfg.stoneSquashOmega; z = cfg.stoneSquashZeta;
+    c._vsq += (-w * w * c.squash - 2 * z * w * c._vsq) * h; c.squash += c._vsq * h;
+    if (c.squash < 0) { c.squash = 0; if (c._vsq < 0) c._vsq = 0; } else if (c.squash > 1) { c.squash = 1; c._vsq = 0; }
+    // the turn settles: under-damped spring, stop at openMax, a soft clack when a partial lift settles back fast
+    if (!driven) {
+      w = cfg.openOmega; z = cfg.openZeta;
+      c._ov += (w * w * (c.openT - c.open) - 2 * z * w * c._ov) * h;
+      c.open += c._ov * h;
+      if (c.open > cfg.openMax) { c.open = cfg.openMax; if (c._ov > 0) c._ov = -c._ov * cfg.openStopBounce; }
+      if (c.open < 0) {
+        c.open = 0;
+        if (c._ov < 0) {
+          var vin = -c._ov;
+          c._ov = vin < cfg.clackStopV ? 0 : vin * cfg.clackBounce;
+          if (vin >= cfg.clackMinV) this._emit({ type: 'clack', id: c.id, v: vin });
+        }
+      }
+    }
+    c.flip = clamp(c.open, 0, 1);
+    this._stepSwingOf(c, h);
+    // idle bob (zero-g drift): world-time sine, own period / phase per pod
+    c.bob = cfg.bobAmp * Math.sin(c._bobW * this.time + c._bobPh);
+    // match: amber glow, fern, face hops
+    if (c.state === 'matched') {
+      c._mt += h;
+      c.light = smooth((c._mt - cfg.matchHold) / cfg.lightTime);
+      if (c._mt >= c._popA) {
+        if (!c._popped) {
+          c._popped = true;
+          // the fern frond unfurls out of the ledge at the stone's lower right (ledge-fixed: it does not rock)
+          this._emit({ type: 'bloom', id: c.id, x: c.px + cfg.bloomDx * c.w, y: c.py });
+        }
+        w = cfg.bloomOmega; z = cfg.bloomZeta;
+        c._blv += (w * w * (1 - c.bloom) - 2 * z * w * c._blv) * h; c.bloom += c._blv * h;
+      }
+    }
+    if (c._bT >= 0) { c._bT -= h; if (c._bT < 0 && c._bq > 0) { c._bq--; c._bvy = Math.sqrt(2 * cfg.bounceG * c._bPx); c._bt = 0; } }
+    if (c._bvy > 0) {
+      c._bt += h;
+      var tH = 2 * c._bvy / cfg.bounceG;
+      if (c._bt >= tH) {
+        if (c._bq > 0) { c._bq--; c._bt -= tH; } else { c._bvy = 0; c._bt = 0; }
+      }
+      c.bounce = c._bvy > 0 ? Math.max(0, c._bvy * c._bt - 0.5 * cfg.bounceG * c._bt * c._bt) : 0;
+    }
+    c.wiggle = 0;
+    if (c.shakeT >= 0) {
+      c.shakeT += h; u = c.shakeT / cfg.shakeTime;
+      if (u >= 1) c.shakeT = -1;
+      else c.wiggle = cfg.shakeAmp * Math.sin(TAU * cfg.shakeWiggles * u) * (1 - u) * (1 - u);
+    }
+  };
+
+  SP.World = World;
+})(window.SP = window.SP || {});
