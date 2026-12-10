@@ -6,11 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Dino Stones">
+<meta name="apple-mobile-web-app-title" content="Star Pods">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#D9B27A">
-<meta name="description" content="A gentle memory learning game for kids 3–7 with Bao the little panda explorer — tap the round stones of a dinosaur dig: they hop, turn over and show a sparkly picture; find the pairs of colours, shapes, numbers and animals with their homes, from spring to snowy winter. English and Vietnamese, with voice.">
-<title>Bao's Dino Stones · Gấu Trúc Bảo Tìm Đôi Đá Khủng Long</title>
+<meta name="theme-color" content="#2B2F5E">
+<meta name="description" content="A gentle memory learning game for kids 3–7 with Popo the baby elephant astronaut — tap the floating space pods: they puff, twirl round and show a picture in their porthole; find the pairs of colours, shapes, numbers and animals with their homes on four little planets. English and Vietnamese, with voice.">
+<title>Popo's Star Pods · Voi Popo Tìm Đôi Tàu Sao</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/default/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -18,10 +18,10 @@
 </head>
 <body>
 <div id="stage">
-  <canvas id="game" aria-label="Bao's Dino Stones"></canvas>
+  <canvas id="game" aria-label="Popo's Star Pods"></canvas>
   <div id="safeProbe" aria-hidden="true"></div>
 
-  <!-- Bao's speech bubble (positioned from world.layout.bubble) -->
+  <!-- Popo's speech bubble (positioned from world.layout.bubble) -->
   <div id="bubble" class="bubble hidden no-game-input" role="status" aria-live="polite"><span id="bubbleText"></span></div>
 
   <!-- In-game HUD -->
@@ -47,7 +47,7 @@
       </button>
     </div>
     <div class="title-wrap">
-      <h1 class="logo"><span id="logo1">Bao's</span> <span id="logo2">Dino Stones</span></h1>
+      <h1 class="logo"><span id="logo1">Popo's</span> <span id="logo2">Star Pods</span></h1>
       <p id="tagline" class="tagline"></p>
       <button id="btnPlay" class="btn-play" aria-label="Play">
         <svg viewBox="0 0 24 24"><path d="M8 4.8v14.4c0 .8.9 1.3 1.6.8l11-7.2a1 1 0 0 0 0-1.6l-11-7.2C8.9 3.5 8 4 8 4.8z"/></svg>
@@ -76,7 +76,7 @@
       <div class="set-grid">
         <label class="toggle"><input type="checkbox" id="optSfx"><span data-i18n="ui.sound">Sound effects</span></label>
         <label class="toggle"><input type="checkbox" id="optMusic"><span data-i18n="ui.music">Music</span></label>
-        <label class="toggle"><input type="checkbox" id="optVoice"><span data-i18n="ui.voice">Bao's voice</span></label>
+        <label class="toggle"><input type="checkbox" id="optVoice"><span data-i18n="ui.voice">Popo's voice</span></label>
         <label class="toggle"><input type="checkbox" id="optMic"><span data-i18n="ui.mic">Answer by talking</span></label>
       </div>
       <p id="voiceInfo" class="small-note"></p>

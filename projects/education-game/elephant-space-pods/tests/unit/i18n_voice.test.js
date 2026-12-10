@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Bao's Dino Stones — unit tests for i18n.js, voice.js, input.js.
-// Run from projects/education-game/panda-dino-stones:   node tests/unit/i18n_voice.test.js
+// Popo's Star Pods — unit tests for i18n.js, voice.js, input.js.
+// Run from projects/education-game/elephant-space-pods:   node tests/unit/i18n_voice.test.js
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,9 @@ const asyncTests = [];
 function ok(cond, msg) {
   if (cond) { pass++; } else { fail++; console.log('FAIL  ' + msg); }
 }
-function eq(a, b, msg) { ok(a === b, msg + '  (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')'); }
+// non-breaking spaces (kept so "lấp lánh" never splits across lines on screen) compare as plain spaces
+const nb = v => typeof v === 'string' ? v.replace(/\u00A0/g, ' ') : v;
+function eq(a, b, msg) { ok(nb(a) === nb(b), msg + '  (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')'); }
 function section(n) { console.log('-- ' + n); }
 const NEG_EN = /\b(no|not|wrong|bad|fail|failed|incorrect|oh no|mistake|oops)\b/i;
 const NEG_VI = /(^|[\s,.!?])(sai|dở|tệ|hỏng|không đúng|chưa đúng|trật|sai rồi)([\s,.!?]|$)/iu;
@@ -129,34 +131,62 @@ for (const lang of I.langs) for (const k of ['great', 'cheer', 'swing', 'backfli
 }
 eq(JSON.stringify(I.raw('en', 'walk')), JSON.stringify(I.raw('en', 'swing')), 'walk is an alias of swing (old main.js)');
 
+section('no leftovers from the dino-stone game (Bao\u2019s Dino Stones)');
+// whole words only: "đá" must not hit "đáp", "đào" not "Ta-đa", "Bao nhiêu" (how many) is fine Vietnamese
+const DINO_EN = /\b(bao|bao’s|stones?|dinos?|dinosaurs?|dig|digs|digging|valley|pandas?|ferns?|dragonfl(y|ies)|pterosaurs?|triceratops|fossils?|geodes?|ledges?|rocks?|boulders?)\b/iu;
+const DINO_VI = /(^|[^\p{L}])(bảo|đá|hòn|khủng long|đào|thung lũng|gấu trúc|dương xỉ|chuồn chuồn|ba sừng|tảng)(?![\p{L}])/iu;
+for (const lang of I.langs) for (const k of I.keys(lang)) for (const s of [].concat(I.raw(lang, k))) {
+  const t = s.replace(/\bBao nhiêu\b/gi, '');
+  const m = t.match(DINO_EN) || t.match(DINO_VI);
+  ok(!m, `${lang} ${k} has no old-theme word (${m && m[0].trim()}): ${s}`);
+}
+for (const lang of I.langs) {
+  // also every rendered line (names, derived params) for a few common params
+  for (const k of I.keys(lang)) {
+    const s = I.t(lang, k, { n: 3, stars: 5, child: 'Mai', animal: 'dog', home: 'nest', color: 'red', thing: 'kite' }, r0);
+    const t = s.replace(/\bBao nhiêu\b/gi, '');
+    ok(!DINO_EN.test(t) && !DINO_VI.test(t), `${lang} ${k} renders without old-theme words: ${s}`);
+  }
+}
+ok(DINO_EN.test('Find two stones!') && DINO_VI.test('Hai hòn đá') && !DINO_VI.test('Bé tìm đáp số nhé!') &&
+  !DINO_VI.test('Lộn nhào nè! Ta-đa!'), 'the old-theme word check itself works (whole words only)');
+for (const f of ['voice.js', 'input.js']) {
+  const src = fs.readFileSync(path.join(JS, f), 'utf8');
+  const m = src.match(/\b(Bao|stones?|dino|panda|pterosaur)\b|Bảo/i);
+  ok(!m, `${f} source has no Bao / stone / dino leftovers (${m && m[0]})`);
+}
+
 section('Vietnamese wording sanity, titles');
 const viAll = I.keys('vi').map(k => [].concat(I.raw('vi', k)).join(' ')).join(' ');
 for (const bad of ['Be oi', 'nhe!', 'Dung roi', 'mau do', 'hon da', 'con buom', 'gau truc', 'Bao dang', 'cho dao', 'khung long'])
   ok(viAll.indexOf(bad) < 0, `vi text has no un-accented "${bad}"`);
 ok(/Bé ơi/.test(viAll) && /nhé!/.test(viAll) && /nào!/.test(viAll) && /giỏi quá!/.test(viAll), 'vi uses "Bé ơi", "nhé!", "nào!", "giỏi quá!"');
-ok(/hòn đá/.test(viAll) && /chấm tròn/.test(viAll) && /một đôi/i.test(viAll) && /chỗ đào/.test(viAll) && /Thung Lũng Khủng Long/.test(viAll),
-  'vi uses hòn đá / chấm tròn / một đôi / chỗ đào / Thung Lũng Khủng Long');
-ok(!/\bBao\b/.test(viAll), 'vi texts always write the helper "Bảo" (never ASCII "Bao")');
-ok(/Bảo/.test(viAll) && /gấu trúc Bảo/.test(viAll), 'vi says "gấu trúc Bảo"');
-eq(I.t('en', 'ui.title'), 'Bao’s Dino Stones', 'en title');
-eq(I.t('vi', 'ui.title'), 'Gấu Trúc Bảo Tìm Đôi Đá Khủng Long', 'vi title');
-eq(I.t('en', 'ui.logo1') + ' / ' + I.t('en', 'ui.logo2'), 'Bao’s / Dino Stones', 'en logo lines (DESIGN §5)');
-eq(I.t('vi', 'ui.logo1') + ' / ' + I.t('vi', 'ui.logo2'), 'Gấu Trúc Bảo / Tìm Đôi Đá Khủng Long', 'vi logo lines (DESIGN §5)');
-eq(I.t('en', 'ui.voice'), 'Bao’s voice', 'en ui.voice');
-eq(I.t('vi', 'ui.voice'), 'Giọng của Bảo', 'vi ui.voice');
+ok(/tàu sao/.test(viAll) && /chấm tròn/.test(viAll) && /một đôi/i.test(viAll) && /trạm vũ trụ/.test(viAll) && /hành tinh/i.test(viAll),
+  'vi uses tàu sao / chấm tròn / một đôi / trạm vũ trụ / hành tinh');
+ok(/voi Popo/.test(viAll) && /Popo/.test(I.raw('vi', 'ui.listening')), 'vi says "voi Popo" and the bubble name "Popo"');
+for (const pl of ['Hành tinh Hoa', 'Hành tinh Nắng', 'Hành tinh Lá', 'Hành tinh Tuyết'])
+  ok(viAll.indexOf(pl) >= 0, `vi names the planet "${pl}"`);
+eq(I.t('en', 'ui.title'), 'Popo’s Star Pods', 'en title');
+eq(I.t('vi', 'ui.title'), 'Voi Popo Tìm Đôi Tàu Sao', 'vi title');
+eq(I.t('en', 'ui.logo1') + ' / ' + I.t('en', 'ui.logo2'), 'Popo’s / Star Pods', 'en logo lines (DESIGN §5)');
+eq(I.t('vi', 'ui.logo1') + ' / ' + I.t('vi', 'ui.logo2'), 'Voi Popo / Tìm Đôi Tàu Sao', 'vi logo lines (DESIGN §5)');
+eq(I.t('en', 'ui.voice'), 'Popo’s voice', 'en ui.voice');
+eq(I.t('vi', 'ui.voice'), 'Giọng của Popo', 'vi ui.voice');
 eq(I.t('en', 'ui.volume'), 'Volume', 'en ui.volume');
 eq(I.t('vi', 'ui.volume'), 'Âm lượng', 'vi ui.volume');
-eq(I.t('vi', 'ui.listening'), 'Bảo đang nghe…', 'vi listening');
-eq(I.t('vi', 'ui.tapBao'), 'Chạm vào Bảo để nghe lại nhé', 'vi tapBao');
+eq(I.t('vi', 'ui.listening'), 'Popo đang nghe…', 'vi listening');
+eq(I.t('vi', 'ui.tapBao'), 'Chạm vào Popo để nghe lại nhé', 'vi tapBao');
 // one season per chapter (REQUIREMENT voice lines)
-eq(I.t('en', 'weather.0', {}, r0), 'Spring in Dino Valley — the flowers are out!', 'weather 0 spring');
-eq(I.t('en', 'weather.1', {}, r0), 'Summer! The sun is hot.', 'weather 1 summer');
-eq(I.t('en', 'weather.2', {}, r0), 'Autumn — the leaves are golden!', 'weather 2 autumn');
-eq(I.t('en', 'weather.3', {}, r0), 'Winter! Snow is falling.', 'weather 3 winter');
-eq(I.t('vi', 'weather.0', {}, r0), 'Mùa xuân ở Thung Lũng Khủng Long — hoa nở rồi!', 'vi weather 0 spring');
-eq(I.t('vi', 'weather.1', {}, r0), 'Mùa hè! Nắng thật là nóng.', 'vi weather 1 summer');
-eq(I.t('vi', 'weather.2', {}, r0), 'Mùa thu — lá vàng rơi!', 'vi weather 2 autumn');
-eq(I.t('vi', 'weather.3', {}, r0), 'Mùa đông! Tuyết rơi rồi.', 'vi weather 3 winter');
+eq(I.t('en', 'weather.0', {}, r0), 'The Blossom Planet — pink petals everywhere!', 'weather 0 Blossom Planet (spring)');
+eq(I.t('en', 'weather.1', {}, r0), 'The Sunny Planet! So bright!', 'weather 1 Sunny Planet (summer)');
+eq(I.t('en', 'weather.2', {}, r0), 'The Leafy Planet — orange leaves!', 'weather 2 Leafy Planet (autumn)');
+eq(I.t('en', 'weather.3', {}, r0), 'The Snowy Planet! Brrr, snow!', 'weather 3 Snowy Planet (winter)');
+eq(I.t('vi', 'weather.0', {}, r0), 'Hành tinh Hoa — cánh hoa hồng bay khắp nơi!', 'vi weather 0 Hành tinh Hoa');
+eq(I.t('vi', 'weather.1', {}, r0), 'Hành tinh Nắng! Sáng quá!', 'vi weather 1 Hành tinh Nắng');
+eq(I.t('vi', 'weather.2', {}, r0), 'Hành tinh Lá — lá cam bay bay!', 'vi weather 2 Hành tinh Lá');
+eq(I.t('vi', 'weather.3', {}, r0), 'Hành tinh Tuyết! Lạnh quá, tuyết rơi!', 'vi weather 3 Hành tinh Tuyết');
+for (const [i, pl] of [[0, 'Blossom'], [1, 'Sunny'], [2, 'Leafy'], [3, 'Snowy']])
+  ok(I.raw('en', 'weather.' + i).every(s => s.indexOf(pl + ' Planet') >= 0), `en weather.${i} always names the ${pl} Planet`);
 
 section('no negative words in any line');
 for (const lang of I.langs) for (const k of I.keys(lang)) {
@@ -186,9 +216,9 @@ for (const lang of I.langs) for (const k of I.keys(lang)) {
 }
 eq(I.t('xx', 'ui.play'), 'Play', 'unknown language falls back to English');
 eq(I.t('en', 'no.such.key'), 'no.such.key', 'unknown key returns the key');
-eq(I.t('en', 'p.nosuchtopic', {}, r0), 'Find two stones that match!', 'unknown prompt → p.any');
-eq(I.t('vi', 'p.nosuchtopic', {}, r0), 'Bé ơi, tìm hai hòn đá giống nhau nhé!', 'vi unknown prompt → p.any');
-eq(I.t('en', 'p.food', {}, r0), 'Find two stones that match!', 'old topic food → p.any');
+eq(I.t('en', 'p.nosuchtopic', {}, r0), 'Find two pods that match!', 'unknown prompt → p.any');
+eq(I.t('vi', 'p.nosuchtopic', {}, r0), 'Bé ơi, tìm hai tàu sao giống nhau nhé!', 'vi unknown prompt → p.any');
+eq(I.t('en', 'p.food', {}, r0), 'Find two pods that match!', 'old topic food → p.any');
 ok(clean(I.t('en', null)) || I.t('en', null) === '', 't with a null key does not throw');
 
 section('prompts, peek/hide, cheer/swing/backflip, critters, talk');
@@ -206,8 +236,8 @@ eq(I.t('en', 'p.colors', {}, r0), 'Find the colour pairs!', 'en p.colors');
 eq(I.t('en', 'p.count', { n: 3 }, r0), 'Match the number with the dots!', 'en p.count ignores params');
 eq(I.t('en', 'p.homes', {}, r0), 'Who lives where? Find each animal’s home!', 'en p.homes (REQUIREMENT)');
 eq(I.t('vi', 'p.homes', {}, r0), 'Ai sống ở đâu? Bé tìm nhà cho các bạn nhé!', 'vi p.homes');
-eq(I.t('vi', 'p.any', {}, r0), 'Bé ơi, tìm hai hòn đá giống nhau nhé!', 'vi p.any (REQUIREMENT line)');
-eq(I.t('en', 'p.any', {}, r0), 'Find two stones that match!', 'en p.any (REQUIREMENT line)');
+eq(I.t('vi', 'p.any', {}, r0), 'Bé ơi, tìm hai tàu sao giống nhau nhé!', 'vi p.any (REQUIREMENT line)');
+eq(I.t('en', 'p.any', {}, r0), 'Find two pods that match!', 'en p.any (REQUIREMENT line)');
 eq(I.t('vi', 'p.animals', { animal: 'dog' }, r0), 'Bé ơi, tìm hai bạn thú giống nhau nhé!', 'vi p.animals');
 for (const lang of I.langs) for (const t of TOPICS) for (const params of [undefined, null, {}, { n: 4 }, { color: 'red', shape: 'x' }, 'junk', 7]) {
   const s = I.t(lang, 'p.' + t, params);
@@ -215,30 +245,35 @@ for (const lang of I.langs) for (const t of TOPICS) for (const params of [undefi
 }
 eq(I.t('en', 'peek', {}, r0), 'Look carefully!', 'en peek[0]');
 eq(I.t('vi', 'peek', {}, r0), 'Bé nhìn kỹ nhé!', 'vi peek[0]');
-eq(I.t('en', 'hide', {}, r0), 'Now they turn back!', 'en hide[0]');
-eq(I.t('vi', 'hide', {}, r0), 'Đá lật lại rồi!', 'vi hide[0] (REQUIREMENT)');
-eq(I.t('en', 'cheer', {}, r0), 'Every stone is sparkling!', 'en cheer[0] (DESIGN §5)');
-eq(I.t('vi', 'cheer', {}, r0), 'Hòn đá nào cũng lấp lánh!', 'vi cheer[0]');
-eq(I.t('en', 'swing', {}, r0), 'Wheee! To the next dig!', 'en swing[0] (DESIGN §5)');
-eq(I.t('vi', 'swing', {}, r0), 'Vèo! Đến chỗ đào mới nào!', 'vi swing[0] (REQUIREMENT)');
-eq(I.t('en', 'backflip', {}, r0), 'A somersault! Ta-da!', 'en backflip[0] (panda somersault)');
+eq(I.t('en', 'hide', {}, r0), 'Now they spin back!', 'en hide[0] (REQUIREMENT)');
+eq(I.t('vi', 'hide', {}, r0), 'Tàu quay lại rồi!', 'vi hide[0] (REQUIREMENT)');
+eq(I.t('en', 'cheer', {}, r0), 'Every pod is shining!', 'en cheer[0] (DESIGN §5)');
+eq(I.t('vi', 'cheer', {}, r0), 'Tàu nào cũng sáng lấp lánh!', 'vi cheer[0]');
+eq(I.t('en', 'swing', {}, r0), 'Whee! Off to the next planet!', 'en swing[0] (REQUIREMENT)');
+eq(I.t('vi', 'swing', {}, r0), 'Vèo! Bay tới hành tinh mới nào!', 'vi swing[0] (REQUIREMENT)');
+eq(I.t('en', 'backflip', {}, r0), 'A somersault! Ta-da!', 'en backflip[0] (zero-g somersault)');
+eq(I.speech('vi', I.t('vi', 'backflip', {}, r0)), 'Lộn nhào nè! Ta đa!', 'vi backflip speech: "Ta đa"');
 eq(I.speech('en', I.t('en', 'backflip', {}, r0)), 'A somersault! Ta da!', 'en backflip speech: "Ta da"');
-ok(I.raw('en', 'cheer').includes('Wow, {child}! Every stone is sparkling!'), 'en "Wow, {child}! Every stone is sparkling!" (REQUIREMENT)');
-ok(I.raw('vi', 'cheer').includes('Giỏi quá, {child}! Hòn đá nào cũng lấp lánh!'), 'vi "Giỏi quá, {child}! Hòn đá nào cũng lấp lánh!" (REQUIREMENT)');
-eq(I.t('vi', 'cheer', { child: 'Mai' }, () => 0.5), 'Giỏi quá, Mai! Hòn đá nào cũng lấp lánh!', 'vi cheer with the name');
-eq(I.t('en', 'cheer', { child: 'Mai' }, () => 0.5), 'Wow, Mai! Every stone is sparkling!', 'en cheer with the name');
+ok(I.raw('en', 'cheer').includes('Wow, {child}! Every pod is shining!'), 'en "Wow, {child}! Every pod is shining!" (REQUIREMENT)');
+ok(I.raw('vi', 'cheer').map(nb).includes('Giỏi quá, {child}! Tàu nào cũng sáng lấp lánh!'), 'vi "Giỏi quá, {child}! Tàu nào cũng sáng lấp lánh!" (REQUIREMENT)');
+eq(I.t('vi', 'cheer', { child: 'Mai' }, () => 0.5), 'Giỏi quá, Mai! Tàu nào cũng sáng lấp lánh!', 'vi cheer with the name');
+eq(I.t('en', 'cheer', { child: 'Mai' }, () => 0.5), 'Wow, Mai! Every pod is shining!', 'en cheer with the name');
 for (const lang of I.langs) for (const c of CRITTERS) {
   const s1 = I.sayCritter(lang, c), s2 = I.sayCritter(lang, c, 'tap'), s3 = I.sayCritter(lang, { type: c, action: 'tap' });
   ok(clean(s1) && clean(s2) && clean(s3) && positive(s1 + ' ' + s2), `${lang} sayCritter ${c}: ${s1} / ${s2}`);
   ok(I.raw(lang, 'critter.' + c + '.tap').includes(s2) && I.raw(lang, 'critter.' + c).includes(s1), `${lang} sayCritter ${c} uses its keys`);
 }
-eq(I.sayCritter('en', 'ptero_baby', 'tap', r0), 'Squawk! Bye bye, little pterosaur!', 'en baby pterosaur tap "Squawk!"');
-eq(I.sayCritter('en', 'trike', 'tap', r0), 'Squeak! What a happy hop!', 'en trike tap: hop + squeak');
+eq(I.sayCritter('en', 'ptero_baby', null, r0), 'Beep-boop! A little satellite!', 'en satellite (DESIGN §5)');
+eq(I.sayCritter('en', 'ptero_baby', 'tap', r0), 'Beep-boop! Bye bye, little satellite!', 'en satellite tap "Beep-boop!"');
+eq(I.sayCritter('en', 'trike', null, r0), 'Look! A moon bunny is hopping by!', 'en moon bunny');
+eq(I.sayCritter('en', 'trike', 'tap', r0), 'Boing! What a big floaty hop!', 'en moon bunny tap: low-gravity hop');
+eq(I.sayCritter('en', 'dragonfly', null, r0), 'Look! A shiny comet is flying by!', 'en comet');
 eq(I.sayCritter('en', 'dragonfly', 'tap', r0), 'Whee! Look at it loop!', 'en dragonfly tap: loop');
-eq(I.sayCritter('vi', 'ptero_baby', null, r9), 'Quác quác! Bạn khủng long bay đến chào bé nè!', 'vi baby pterosaur');
-eq(I.sayCritter('vi', 'trike', null, r0), 'Nhìn kìa! Bạn khủng long ba sừng nhỏ đi qua nè!', 'vi trike');
-eq(I.sayCritter('vi', { type: 'dragonfly', action: 'tap' }, r9), 'Vèo! Chuồn chuồn bay lên trời rồi!', 'vi dragonfly tap');
-eq(I.speech('en', 'A baby pterosaur! Pterosaur!'), 'A baby terosaur! Terosaur!', 'en speech: the p in pterosaur is silent');
+eq(I.sayCritter('vi', 'ptero_baby', null, r9), 'Nhìn kìa! Vệ tinh nhỏ đến chào bé nè!', 'vi satellite');
+eq(I.sayCritter('vi', 'trike', null, r0), 'Nhìn kìa! Bạn thỏ mặt trăng nhảy qua nè!', 'vi moon bunny');
+eq(I.sayCritter('vi', { type: 'dragonfly', action: 'tap' }, r9), 'Vèo! Sao chổi bay lên cao rồi!', 'vi comet tap');
+eq(I.speech('en', 'Beep-boop! A little satellite!'), 'Beep boop! A little satellite!', 'en speech: "Beep-boop" as two words');
+eq(I.speech('vi', 'Bíp-bíp! Một vệ tinh nhỏ xíu!'), 'Bíp bíp! Một vệ tinh nhỏ xíu!', 'vi speech: "Bíp-bíp" as two words');
 ok(I.raw('en', 'praise').includes(I.sayCritter('en', 'ufo')), 'unknown critter → praise');
 for (const old of ['toucan', 'frog', 'butterfly', 'pigeon']) ok(I.raw('en', 'praise').includes(I.sayCritter('en', old)), `old critter ${old} → praise`);
 for (const lang of I.langs) for (const old of ['toucan', 'frog', 'butterfly']) ok(!I.has(lang, 'critter.' + old), `${lang} critter.${old} removed`);
@@ -267,10 +302,10 @@ eq(I.t('en', 'talk.count'), 'How many dots?', 'en talk count');
 eq(I.t('vi', 'talk.count'), 'Có mấy chấm tròn nào?', 'vi talk count');
 eq(I.t('en', 'ui.chapter', { n: 2 }), 'Chapter 2', 'en chapter');
 eq(I.t('vi', 'ui.allDone', { stars: 12 }), 'Hoàn thành! 12\u00a0ngôi sao', 'vi allDone (no-break space keeps the number with its word)');
-eq(I.t('en', 'ui.welcome', { child: 'Mai' }), 'Hi Mai! I am Bao. Let’s find the sparkly dino stones!', 'welcome with name');
-eq(I.t('en', 'ui.welcome', { child: '' }), 'Hi! I am Bao. Let’s find the sparkly dino stones!', 'welcome without name');
-eq(I.t('vi', 'ui.welcome', { child: '' }), 'Chào bé! Mình là gấu trúc Bảo. Mình cùng tìm đá khủng long nhé!', 'vi welcome without name');
-eq(I.t('vi', 'ui.welcome', { child: 'Mai' }), 'Chào bé Mai! Mình là gấu trúc Bảo. Mình cùng tìm đá khủng long nhé!', 'vi welcome with name');
+eq(I.t('en', 'ui.welcome', { child: 'Mai' }), 'Hi Mai! I am Popo. Let’s find the space pod pairs!', 'welcome with name');
+eq(I.t('en', 'ui.welcome', { child: '' }), 'Hi! I am Popo. Let’s find the space pod pairs!', 'welcome without name');
+eq(I.t('vi', 'ui.welcome', { child: '' }), 'Chào bé! Mình là voi Popo. Mình cùng tìm đôi tàu sao nhé!', 'vi welcome without name');
+eq(I.t('vi', 'ui.welcome', { child: 'Mai' }), 'Chào bé Mai! Mình là voi Popo. Mình cùng tìm đôi tàu sao nhé!', 'vi welcome with name');
 I.setChild('An');
 ok(I.t('en', 'ui.welcome').indexOf('An') > 0, 'setChild is the default {child}');
 ok(I.raw('en', 'great').map((s, i) => I.t('en', 'great', {}, () => (i + 0.5) / 7)).some(s => s.includes('An')), 'great uses the child name');
@@ -548,9 +583,9 @@ eq(I.sayMismatch('en', { cardA: card('number', 3), cardB: card('dots', 5) }, r0)
 eq(I.sayMismatch('vi', { cardA: card('number', 3), cardB: card('dots', 1) }, r0), 'Số ba và một chấm tròn. Mình xem lại nhé!', 'vi count');
 eq(I.sayMismatch('en', { topic: 'homes', cardA: animalCard('dog'), cardB: homeCard('nest') }, r0), 'A dog and a nest. Where does the dog live?', 'en homes: animal + other home');
 eq(I.sayMismatch('vi', { topic: 'homes', cardA: homeCard('pond'), cardB: animalCard('hen') }, r0), 'Cái ao và con gà. Con gà sống ở đâu nhỉ?', 'vi homes: home + animal');
-eq(I.sayMismatch('en', { topic: 'homes', cardA: animalCard('dog'), cardB: homeCard('nest') }, r9), 'A dog and a nest! Try two more stones!', 'en homes mismatch variant');
+eq(I.sayMismatch('en', { topic: 'homes', cardA: animalCard('dog'), cardB: homeCard('nest') }, r9), 'A dog and a nest! Try two more pods!', 'en homes mismatch variant');
 eq(I.sayMismatch('en', { topic: 'homes', cardA: homeCard('hive'), cardB: homeCard('web') }, r0), 'A beehive and a web. Let’s look again!', 'en two homes');
-eq(I.sayMismatch('en', { cardA: card('shape', 'heart'), cardB: card('shape', 'circle') }, r9), 'A heart and a circle! Try two more stones!', 'en shapes variant');
+eq(I.sayMismatch('en', { cardA: card('shape', 'heart'), cardB: card('shape', 'circle') }, r9), 'A heart and a circle! Try two more pods!', 'en shapes variant');
 eq(I.sayMismatch('en', { topic: 'size', cardA: card('animal', 'dog', { kind: 'animal', scale: 1 }), cardB: card('animal', 'cat', { kind: 'animal', scale: 0.6 }) }, r0),
   'A big dog and a little cat. Let’s look again!', 'en size');
 eq(I.sayMismatch('en', { cardA: card('letter', 'A'), cardB: card('letter', 'E') }, r0), 'Letter A and letter E. Let’s look again!', 'mismatch letter A');
@@ -764,22 +799,27 @@ for (const lang of I.langs) for (const kind of Object.keys(VALUES)) for (const v
 }
 ok(clean(I.talkWrong('en')) && clean(I.talkWrong('vi', {})) && clean(I.talkWrong('en', 'home', 'castle')), 'talkWrong without a (known) value');
 
-section('speech text: letters, maths, dashes; vi helper is written and spoken "Bảo"');
+section('speech text: letters, maths, dashes; vi helper "Popo" is spoken "Pô Pô"');
 eq(I.speech('en', 'Find the letter B!'), 'Find the letter bee!', 'en letter speech');
 eq(I.speech('vi', '2+3'), '2 cộng 3', 'vi math speech');
 eq(I.speech('en', '7 − 2'), '7 minus 2', 'en math speech');
 eq(I.speech('en', 'Two red butterflies — a pair!'), 'Two red butterflies, a pair!', 'dash → comma pause');
 eq(I.speech('vi', 'Mùa thu — lá vàng rơi!'), 'Mùa thu, lá vàng rơi!', 'vi dash → comma pause');
-eq(V.spoken('vi', 'Chào bé! Mình là gấu trúc Bảo.'), 'Chào bé! Mình là gấu trúc Bảo.', 'vi spoken: "Bảo" needs no respelling');
-eq(V.spoken('vi', 'Bảo gợi ý nè: chữ B!'), 'Bảo gợi ý nè: chữ bờ!', 'vi spoken: name + phonics');
-eq(V.spoken('vi', 'Vút! Bao lộn một vòng!'), 'Vút! Bảo lộn một vòng!', 'vi spoken: a stray ASCII "Bao" is said "Bảo"');
+eq(V.spoken('vi', 'Chào bé! Mình là voi Popo.'), 'Chào bé! Mình là voi Pô Pô.', 'vi spoken: "Popo" is said "Pô Pô"');
+eq(V.spoken('vi', 'Popo gợi ý nè: chữ B!'), 'Pô Pô gợi ý nè: chữ bờ!', 'vi spoken: name + phonics');
 eq(V.spoken('vi', 'Bao nhiêu chấm tròn?'), 'Bao nhiêu chấm tròn?', 'vi "Bao nhiêu" (how many) is left alone');
-eq(V.spoken('en', 'Hi! I am Bao.'), 'Hi! I am Bao.', 'en spoken keeps Bao');
-eq(V.spoken('vi', 'Baos Baoo'), 'Baos Baoo', 'only the whole word Bao');
+eq(V.spoken('en', 'Hi! I am Popo.'), 'Hi! I am Popo.', 'en spoken keeps Popo');
+eq(V.spoken('vi', 'Popos Popoo'), 'Popos Popoo', 'only the whole word Popo');
+let popoLines = 0;
 for (const k of I.keys('vi')) for (const s of [].concat(I.raw('vi', k))) {
-  if (s.indexOf('Bảo') < 0) continue;
-  ok(V.spoken('vi', s).indexOf('Bảo') >= 0 && V.spoken('vi', s).indexOf('Lô') < 0, `vi ${k} spoken with "Bảo": ${V.spoken('vi', s)}`);
+  if (s.indexOf('Popo') < 0) continue;
+  popoLines++;
+  const sp = V.spoken('vi', s);
+  ok(sp.indexOf('Pô Pô') >= 0 && sp.indexOf('Popo') < 0 && sp.indexOf('Lô') < 0, `vi ${k} spoken with "Pô Pô": ${sp}`);
 }
+ok(popoLines >= 8, 'several vi lines name Popo (' + popoLines + ')');
+for (const k of I.keys('en')) for (const s of [].concat(I.raw('en', k)))
+  if (s.indexOf('Popo') >= 0) ok(V.spoken('en', s).indexOf('Popo') >= 0, `en ${k} spoken keeps "Popo"`);
 ok(!/Lô Lô/.test(fs.readFileSync(path.join(JS, 'voice.js'), 'utf8')), 'voice.js has no "Lô Lô" respelling left');
 
 // ------------------------------------------------------------------ matcher
@@ -905,7 +945,7 @@ section('input: tap-to-open, (x, y, ev) in logical px, one pointer');
   const e1 = pe(1, 100, 60);
   canvas.emit('pointerdown', e1);
   downSync = calls.length === 1 && calls[0][0] === 'down';
-  ok(downSync, 'down fires synchronously inside pointerdown (the stone starts hopping at once)');
+  ok(downSync, 'down fires synchronously inside pointerdown (the pod starts twirling at once)');
   ok(e1.prevented, 'pointerdown preventDefault (no emulated mouse / click delay)');
   canvas.emit('pointerdown', pe(2, 300, 300, { isPrimary: false }));   // a second finger is ignored
   canvas.emit('pointermove', pe(2, 310, 300));
@@ -1085,7 +1125,7 @@ asyncTests.push((async function () {
   const cur = E.spoken[E.spoken.length - 1];
   eq(cur.lang, 'en-US', 'utterance lang en-US');
   ok(cur.voice && cur.voice.name === 'Samantha', 'utterance voice set');
-  ok(Math.abs(cur.rate - 0.9) < 1e-9 && Math.abs(cur.pitch - 1.25) < 1e-9, 'Bao: rate 0.9, pitch 1.25');
+  ok(Math.abs(cur.rate - 0.9) < 1e-9 && Math.abs(cur.pitch - 1.25) < 1e-9, 'Popo: rate 0.9, pitch 1.25');
   ok(V2.isSpeaking(), 'isSpeaking true while talking');
   ok(starts >= 1, 'onStart fired');
   // queue: one speaking + at most 2 waiting; the oldest non-priority line is dropped
@@ -1122,15 +1162,15 @@ asyncTests.push((async function () {
   eq(E.spoken[E.spoken.length - 1].text, 'Find the letter bee!', 'speech() applied to the utterance');
   ok(V2.log.some(e => e.text === 'Find the letter B!'), 'log keeps the display text');
   E.end(); await wait(10);
-  // the Vietnamese voice says "Bảo" (written so); a stray ASCII "Bao" is spoken "Bảo" too, the display text is untouched
+  // the Vietnamese voice says "Pô Pô"; the bubble / log / onStart keep the display text "Popo"
   let startText = null; V2.onStart = (t) => { starts++; startText = t; };
-  const dv = V2.say('Mình là gấu trúc Bảo. Bao giúp bé nhé!', { lang: 'vi' }); await wait(20);
-  eq(E.spoken[E.spoken.length - 1].text, 'Mình là gấu trúc Bảo. Bảo giúp bé nhé!', 'vi utterance says "Bảo"');
-  ok(V2.log.some(e => e.text === 'Mình là gấu trúc Bảo. Bao giúp bé nhé!'), 'vi log keeps the display text');
-  eq(startText, 'Mình là gấu trúc Bảo. Bao giúp bé nhé!', 'onStart gets the display text');
+  const dv = V2.say('Mình là voi Popo. Popo giúp bé nhé!', { lang: 'vi' }); await wait(20);
+  eq(E.spoken[E.spoken.length - 1].text, 'Mình là voi Pô Pô. Pô Pô giúp bé nhé!', 'vi utterance says "Pô Pô"');
+  ok(V2.log.some(e => e.text === 'Mình là voi Popo. Popo giúp bé nhé!'), 'vi log keeps the display text');
+  eq(startText, 'Mình là voi Popo. Popo giúp bé nhé!', 'onStart gets the display text');
   E.end(); await dv;
-  const de = V2.say('I am Bao!', { lang: 'en' }); await wait(20);
-  eq(E.spoken[E.spoken.length - 1].text, 'I am Bao!', 'en utterance keeps "Bao"');
+  const de = V2.say('I am Popo!', { lang: 'en' }); await wait(20);
+  eq(E.spoken[E.spoken.length - 1].text, 'I am Popo!', 'en utterance keeps "Popo"');
   E.end(); await de;
   // volume follows setVolume
   V2.setVolume(0.4);

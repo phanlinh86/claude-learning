@@ -1,46 +1,57 @@
-// SP.PodArt — code-drawn fossil stones that hop-flip open into sparkly geodes, faces, the dino dig site (rock terrace,
-// one ledge per row, pillars, rope fence + dig flags, 4 seasons), colour things, dragonflies, bunting and star for
-// Bao's Dino Stones (character artist B). Contract: docs/DESIGN.md §1–§3.
+// SP.PodArt — code-drawn round space pods that float-twirl open to show a cream porthole with the face, the space station
+// (lilac-steel truss frame, one rail per row with a glowing docking pad under each pod, antenna lights + signal flags on the
+// top band, side pylons), star sprouts, shooting sparkles, colour things, signal-flag bunting and the star for
+// Popo's Star Pods (character artist B). Contract: docs/DESIGN.md §1–§3.
 // Classic script; safe to require() in node: document / canvases are only touched lazily inside draw calls (no canvas →
 // everything is painted directly, uncached).
 //
 // Everything is drawn CENTRED at (0,0) in the current transform unless stated:
-//   drawLeaf(ctx, w, h, face, open, opt)   (alias drawStone) a round fossil stone in the w × h card: body ≈ 0.96w × 0.86h,
-//                                          its BOTTOM resting at y = +h/2 (body centre y = +0.07h). Flip about the
-//                                          HORIZONTAL axis: sy = cos(open·π); sy ≥ 0 → the plain stone top (grey-sand,
-//                                          speckles, one ammonite print — identical on every stone) scaled vertically by
-//                                          sy about the body centre; sy < 0 → the cracked-open geode (cream centre with the
-//                                          face, lilac quartz crystal ring, sparkles, jagged crack rim) scaled by −sy;
-//                                          a stone-thickness band below the face while turning (never vanishes edge-on);
-//                                          open may overshoot to 1.12. The fern frond (bloom) grows from the ledge at the
-//                                          stone's lower right (geometry().fern), never wider than x = +0.68w.
-//   drawFace(ctx, w, h, face, opt)          the face alone on a cream geode tile (Talk time, title); opt.plain → no tile
-//   drawTree(ctx, rect, tree, opt)          NOT centred: the DIG SITE in rect = layout.grid.building
-//                                          {x, y, w, h, roofH, pad, rows:[{y (ledge top = stone bottoms), x0, x1}], cw?}
+//   drawLeaf(ctx, w, h, face, open, opt)   (aliases drawPod, drawStone) a round space pod in the w × h card: pearl hull
+//                                          ≈ 0.90w × 0.88h, its BOTTOM at y = +h/2 (hull centre y = +0.06h), two tiny
+//                                          side thrusters, an antenna with a warm bulb on top (reaches ≈ −0.49h).
+//                                          Turn about the VERTICAL axis: sx = cos(open·π). The hull stays round (it narrows
+//                                          a little, never below 0.82, so it never vanishes edge-on); the front decal
+//                                          slides toward the rim and is scaled horizontally by |sx|; thrusters and panel
+//                                          seams orbit with the turn. sx ≥ 0 → the closed hatch (mint trim ring, 4 rivets,
+//                                          crescent-moon emblem — identical on every pod); sx < 0 → the open porthole: cream
+//                                          glass disc (≈ 0.72w) ringed by the mint trim with a glassy highlight arc, and the
+//                                          face on it. The star sprout (bloom) grows from the docking pad at the pod's lower
+//                                          right (geometry().fern), never wider than x = +0.68w.
+//   drawFace(ctx, w, h, face, opt)          the face alone on a cream porthole tile (Talk time, title); opt.plain → no tile
+//   drawTree(ctx, rect, tree, opt)          NOT centred: the SPACE STATION in rect = layout.grid.building
+//                                          {x, y, w, h, roofH, pad, rows:[{y (= pod bottoms), x0, x1, pods?:[x…]}], cw?, pods?}
+//                                          rail top = row.y + 0.10·cw; docking pads at row.pods (else inferred from the grid)
+//   drawPad(ctx, x, y, w, opt)              one docking-pad ring centred at x on a rail top y for a pod of width w
+//                                          (opt.light 0..1 brighter, opt.t twinkle) — for the renderer if it draws pads itself
+//   drawFern(ctx, x, y, size, b, season, color, t)  (alias drawSprout) the STAR SPROUT: base (x, y) = the pod-bottom line
+//                                          above the docking pad (stem starts on the rail top y + size/6), b 0..1.2
 //   drawThing(ctx, obj, colorKey, size)     butterfly | balloon | flower | kite | cup | boot, fits a size × size box
-//   drawButterfly(ctx, colorKey, size, flap) a little DRAGONFLY (head up), wingspan ≈ size, flap = phase (rad); hex ok
-//   drawGarland(ctx, x0, y0, x1, y1, t)     absolute coords; bunting: small triangle flags on a sagging rope, swaying with t
+//   drawButterfly(ctx, colorKey, size, flap) (alias drawSparkle) a SHOOTING SPARKLE / tiny comet: head up, tail down,
+//                                          length ≈ size, flap = phase (rad) → twinkle; hex ok
+//   drawGarland(ctx, x0, y0, x1, y1, t)     absolute coords; tiny signal flags on a sagging cable, swaying with t
 //   drawStar(ctx, size, text, opt)          as Gigi
-//   geometry(w, h, stem)                    the stone's parts in local coords: {top, body, face, bottom, fern, pivot, …}
-//   vineY(row, x, t, i, sway)               the ledge top y of the row (flat) = row.y
+//   geometry(w, h, stem)                    the pod's parts in local coords: {top, body, face, bottom, fern, pivot, …}
+//   vineY(row, x, t, i, sway)               (alias ledgeY) the pods' bottom line of the row (flat) = row.y
+//   railY(row, cw)                          the rail top = row.y + 0.10·cw
 //
-// drawLeaf opt: { light 0..1 (amber match glow + rim), glow 0..1 (soft white-gold hint halo), bloom 0..1.2 (fern unfurls),
-//   squash 0..1 (landing squash, anchored at the bottom, widens to keep volume), bounce px / wiggle rad (the picture only),
-//   sprite(name, x, y, size), night 0..1 (cool tint), season 0..3 (fern tint only), fern '#hex' (w.building.fern),
-//   noFern (true → skip it: the renderer draws drawFern(ctx, x, y, size, bloom, season, color) ledge-fixed itself), alpha }. opt.stem / leaf / vine /
-//   flower are ignored (Lolo leftovers). The hop and the rocking are the renderer's transform (about (0, +h/2)).
+// drawLeaf opt: { light 0..1 (starlight-gold match halo + rim), glow 0..1 (soft white-cyan hint halo), bloom 0..1.2 (star
+//   sprout), squash 0..1 (landing squash, anchored at the bottom, widens to keep volume), bounce px / wiggle rad (the
+//   picture only), sprite(name, x, y, size), night 0..1 (cool tint), season 0..3 (sprout tint only), fern '#hex' (stem
+//   tint), noFern (true → skip the sprout: the renderer draws drawFern(...) pad-fixed itself), t (s, antenna twinkle), alpha }.
+//   opt.stem / leaf / vine / flower are ignored (Lolo leftovers). The lift and the tilt are the renderer's transform.
 // face: { kind:'color'|'shape'|'dots'|'number'|'letter'|'text'|'animal'|'home'|'food'|'parity', value, color?, obj?, shape?,
-//         sprite?, text?, n?, scale?, parity?:'odd'|'even' (a blue / orange ring round the cream centre on any kind) }
-// drawTree tree: the world's w.building {rock, rockDark, ledge, ledgeDark, flag, fern, kind, seed}: rock (ROCKS key | hex,
-//   calmed toward sand) = terrace wall + pillars, ledge / ledgeDark = ledge front, flag = one accent pennant (softened),
-//   fern = spring moss tint; kind 'block' | 'stack' | 'spire' pillar style (mesa / quarry / cliff and Lolo's kapok / fig /
-//   palm map to these); seed = layout variation. Lolo's bark / barkDark / moss / flower still work as a fallback.
-// drawTree opt: { season 0..3 (spring moss + flowers | summer dry grass | autumn ginkgo leaves | winter snow caps + cool
-//   rock), light 0..1 (cheer glow), night 0..1, t }. Ledge thickness = 0.16·cw where cw = rect.cw if given, else pad / 0.22
-//   (pad ≥ 26 → cw ≥ 118 estimate); ledges run 0.3·cw past row.x0 / row.x1.
+//         sprite?, text?, n?, scale?, parity?:'odd'|'even' (a blue / orange ring round the cream porthole on any kind) }
+// drawTree tree: the world's w.building. Station fields (any may be missing): frame / frameDark (steel tint), rail /
+//   railDark, flag (one accent flag, softened), light (pad glow tint), kind, seed. Bao's names map onto them: rock /
+//   rockDark → frame tint, ledge / ledgeDark → rail tint, fern → sprout stem tint; Lolo's bark / barkDark / flower still
+//   work. Every world colour is pulled strongly toward lilac-steel so the station stays calm. kind 'block' (lattice
+//   pylon) | 'stack' (stacked round modules) | 'spire' (tapering mast with a little dish); quarry / mesa / cliff and
+//   kapok / fig / palm map to these; seed = light / flag variation.
+// drawTree opt: { season 0..3 (planet light tint; winter frost caps), light 0..1 (cheer glow), night 0..1, t (antenna
+//   lights blink) }. Rails run 0.3·cw past row.x0 / row.x1 like Bao's ledges, thickness 0.09·cw.
 // Bitmaps cached per (key, size bucket of 2 px, device scale from the context's Y axis): face contents (transparent), the
-// stone top, the geode inside per parity, dig sites (≤ 4 bitmaps per season / night, ≤ 2× dpr). Halos, rims, shading,
-// the thickness band and the fern are drawn live (a handful of vector paths).
+// hull, the hatch, the porthole per parity, stations (≤ 4 bitmaps). Halos, rims, thrusters, seams, antenna, the sprout and
+// the station's blinking lights are drawn live (a handful of vector paths).
 (function (SP) {
   'use strict';
 
@@ -50,30 +61,40 @@
     green: ['#4CC26B', '#2A8343'], orange: ['#FF9A2E', '#C4650C'], purple: ['#9B6BE0', '#6840A8'],
     pink: ['#FF8FC0', '#C9558A']
   };
-  // the stone (top side, identical on every stone) and the geode inside (DESIGN §3)
-  var STONE = { base: '#B8A893', shade: '#8E7F6C', light: '#D9CCB8', line: '#4E4136', speck: '#7A6C5B', fleck: '#EEE5D6',
-    side: '#9A8A75', sideDark: '#6F6252', shell: '#A08F7A', shellDark: '#7B6C5A', crack: '#EADFCB' };
-  var GEODE = { fill: '#FFF6E4', fill2: '#FBEBD0', rim: '#C9B6E8', line: '#9F8AD0', deep: '#7E68B8', hi: '#E9E0F8', lit: '#FFF1CC' };
-  var UNDER = GEODE;   // Lolo's name for the picture side (render / tests may still read UNDER.fill)
-  var AMBER = '#FFC857', HINT = '#FFF1C4';
-  var FERN = { base: '#7DA650', dark: '#4E7232', light: '#A8C97A' };
+  var NAVY = '#2E2A44';   // outlines (never pure black)
+  // the pod (DESIGN §3): pearl hull, mint trim ring, grey thrusters, the hatch side (identical on every pod)
+  var HULL = { base: '#EEF0F7', shade: '#BAC1D8', light: '#FFFFFF', line: NAVY, deep: '#959DBA', trim: '#7FD1C7', trimDark: '#4E9E95',
+    trimLight: '#C2EEE7', thruster: '#9AA3BC', thrusterDark: '#6C7491', hatch: '#DDE1EE', hatchDark: '#C3C9DC', rivet: '#A4ACC6',
+    moon: '#C9C0EC', moonDark: '#8E84C4', bulb: '#FFF4D6', bulbGlow: '#FFE7A8', flame: '#FFC98A' };
+  // the open porthole: cream glass (the face sits on it), mint trim ring, glassy highlights
+  var PORT = { fill: '#FFF6E4', fill2: '#FBEBD0', rim: HULL.trim, line: '#9FB9C9', deep: HULL.trimDark, hi: '#FFFFFF', lit: '#FFF1CC' };
+  var STONE = HULL, GEODE = PORT, UNDER = PORT;   // Bao's / Lolo's names (render / tests may still read UNDER.fill)
+  var GOLDGLOW = '#FFD86B', AMBER = GOLDGLOW, HINT = '#CFF4FF';
+  // star sprout: a slim glowing mint stem (never answer green) + a starlight-gold star
+  var FERN = { base: '#8FDCCF', dark: '#4E9E95', light: '#D8F7F1' };
+  var SPROUT_STAR = { base: '#FFD86B', dark: '#C98F1C', light: '#FFF3C4' };
   var STEM = { base: '#6E8F3A', dark: '#46612A' };   // flower-thing stems
   var GOLD = AMBER;
   var INK = { ink: '#3D2814', soft: '#EADCC2' };
   var FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif';
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect'];
   var THINGS = ['butterfly', 'balloon', 'flower', 'kite', 'cup', 'boot'];
-  var DOT_COLORS = ['red', 'blue', 'purple', 'orange', 'red'];   // gem pebbles by n (never yellow/green on the cream)
-  // dig-site rock (calm sandy ochres; DESIGN §3: calmer than the answer colours) and pillar styles
-  var ROCKS = { sand: ['#DCC29A', '#A98D66'], ochre: ['#DDB989', '#AA8758'], rose: ['#D9B9A0', '#A6836B'], grey: ['#D0C5B2', '#9B8F7C'] };
-  var BARKS = ROCKS;   // Lolo's name
+  var DOT_COLORS = ['red', 'blue', 'purple', 'orange', 'red'];   // planet marbles by n (never yellow/green on the cream)
+  // station steel (calm lilac / blue / rose / sage greys; DESIGN §3: calmer than the answer colours) and pylon styles
+  var STEELS = { lilac: ['#BDB8D8', '#837FA6'], blue: ['#B3BED6', '#7A88A6'], rose: ['#C9B8CB', '#927D93'], sage: ['#B7C6C6', '#7E918F'] };
+  var ROCKS = STEELS, BARKS = STEELS;   // Bao's / Lolo's names
+  var STEEL = STEELS.lilac[0];
   var KINDS = ['block', 'stack', 'spire'];
-  var KIND_ALIAS = { kapok: 'block', fig: 'stack', palm: 'spire', mesa: 'block', quarry: 'stack', cliff: 'spire' };
-  var SEASON_TINT = [['#CFDDB0', 0.06], ['#F2DDB0', 0.1], ['#E4AE6A', 0.1], ['#C9D0D8', 0.42]];
-  var FLAGS = ['#DDA48C', '#7DBDB5', '#E2CB92', '#B9A6DC'];
+  var KIND_ALIAS = { kapok: 'block', fig: 'stack', palm: 'spire', mesa: 'block', quarry: 'stack', cliff: 'spire', lattice: 'block', modules: 'stack', mast: 'spire' };
+  // planet light on the station per season (spring rosy, summer warm, autumn amber, winter cool) [tint, amount]
+  var SEASON_TINT = [['#E8C8DA', 0.10], ['#F2E2B8', 0.10], ['#E8BE8E', 0.12], ['#CFE0F0', 0.18]];
+  var FLAGS = ['#E3A99A', '#8FC9C1', '#E6D39E', '#B9ADDB', '#A9C3E6'];
   var BUNTING = ['#F2B8A0', '#F0DCA8', '#A9D6C9', '#C9B6E8', '#F5C3D6', '#BFD8F0'];
-  var WOOD = { base: '#A88560', dark: '#6E543C', rope: '#9C7E5C', ropeDark: '#5E4A36' };
-  var MOSS = '#9BBF7A', GINKGO = ['#E6B443', '#C98A2A'], DRYGRASS = ['#CDB273', '#A58C50'], SNOW = ['#FFFFFF', '#D5E2EE'];
+  var CABLE = { base: '#A9A6C6', dark: '#5E5A80' };
+  var WOOD = { base: CABLE.base, dark: CABLE.dark, rope: CABLE.base, ropeDark: CABLE.dark };   // old name
+  var PADGLOW = '#9FEDE3';   // docking-pad ring glow (soft mint-cyan, calm)
+  var LIGHTS = ['#FFE7A8', '#AEEFE6', '#F7C1CF'];   // antenna bulbs (warm white, mint, soft pink)
+  var MOSS = FERN.light, SNOW = ['#FFFFFF', '#D5E2EE'];
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
@@ -591,95 +612,71 @@
     ctx.restore();
   }
 
-  // ================================================================ dragonfly (drawButterfly) — head up, top view
-  function drawDragonfly(ctx, colorKey, size, flap) {
+  // ================================================================ shooting sparkle (drawButterfly) — head up, tail down
+  function sparkle4(ctx, x, y, r, rot) {   // a 4-point twinkle path
+    ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.quadraticCurveTo(0.12 * r, -0.12 * r, r, 0); ctx.quadraticCurveTo(0.12 * r, 0.12 * r, 0, r);
+    ctx.quadraticCurveTo(-0.12 * r, 0.12 * r, -r, 0); ctx.quadraticCurveTo(-0.12 * r, -0.12 * r, 0, -r);
+    ctx.closePath(); ctx.restore();
+  }
+  function drawSparkle(ctx, colorKey, size, flap) {
     var s = Math.max(4, num(size, 40)), f = num(flap, 0), c = col(colorKey);
-    var ink = '#3A2E2A';
+    var tw = 0.5 + 0.5 * Math.sin(f), hy = -0.24 * s;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // wings: 4 translucent blades from the thorax; flapping = foreshortening (x scale) + a small sweep
-    var wings = [[-0.2, -0.18, 0.5, 0.11, f], [-0.13, 0.16, 0.46, 0.1, f + 1.9]];   // [y, sweep, length, width, phase]
-    for (var p = 1; p >= 0; p--) {
-      var W = wings[p], k = 0.3 + 0.7 * Math.abs(Math.cos(W[4])), sw = W[1] + 0.22 * Math.sin(W[4]);
-      for (var sd = -1; sd <= 1; sd += 2) {
-        ctx.save(); ctx.translate(0, W[0] * s); ctx.scale(sd * k, 1); ctx.rotate(sw);
-        var L = W[2] * s, wd = W[3] * s;
-        ctx.beginPath(); ctx.moveTo(0.02 * s, -0.01 * s);
-        ctx.bezierCurveTo(0.25 * L, -wd * 1.05, 0.8 * L, -wd * 0.95, L, -wd * 0.15);
-        ctx.bezierCurveTo(1.04 * L, wd * 0.45, 0.6 * L, wd * 0.75, 0.02 * s, 0.03 * s);
-        ctx.closePath();
-        var g = ctx.createLinearGradient(0, 0, L, 0);
-        g.addColorStop(0, rgba(c.light, 0.7)); g.addColorStop(1, 'rgba(235,248,255,0.55)');
-        ctx.fillStyle = g; ctx.fill();
-        ctx.lineWidth = Math.max(0.8, 0.018 * s); ctx.strokeStyle = rgba(c.dark, 0.7); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0.03 * s, 0); ctx.quadraticCurveTo(0.5 * L, -wd * 0.35, 0.95 * L, -wd * 0.12);
-        ctx.lineWidth = Math.max(0.6, 0.01 * s); ctx.strokeStyle = rgba(c.dark, 0.35); ctx.stroke();
-        ell(ctx, 0.86 * L, -wd * 0.3, 0.05 * L, 0.18 * wd, 0); ctx.fillStyle = rgba(c.dark, 0.8); ctx.fill();   // wing spot
-        ell(ctx, 0.35 * L, -wd * 0.45, 0.16 * L, 0.12 * wd, 0); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
-        ctx.restore();
-      }
+    // the tail: a soft tapering streak (wobbles a little with the phase)
+    var wob = 0.03 * s * Math.sin(f * 0.7);
+    ctx.beginPath(); ctx.moveTo(-0.1 * s, hy);
+    ctx.quadraticCurveTo(-0.07 * s + wob, 0.12 * s, wob * 2, 0.52 * s);
+    ctx.quadraticCurveTo(0.07 * s + wob, 0.12 * s, 0.1 * s, hy);
+    ctx.closePath();
+    var tg = ctx.createLinearGradient(0, hy, 0, 0.52 * s);
+    tg.addColorStop(0, rgba(c.light, 0.9)); tg.addColorStop(0.5, rgba(c.light, 0.4)); tg.addColorStop(1, rgba(c.light, 0));
+    ctx.fillStyle = tg; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-0.035 * s, hy); ctx.quadraticCurveTo(wob, 0.05 * s, wob * 1.4, 0.34 * s); ctx.quadraticCurveTo(wob, 0.05 * s, 0.035 * s, hy); ctx.closePath();
+    var cg = ctx.createLinearGradient(0, hy, 0, 0.34 * s);
+    cg.addColorStop(0, 'rgba(255,255,255,0.95)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = cg; ctx.fill();
+    // a few trailing glitter dots
+    for (var i = 0; i < 3; i++) {
+      var dy = (0.1 + 0.14 * i) * s, dx = (i % 2 ? 1 : -1) * (0.08 + 0.02 * i) * s * (0.6 + 0.4 * Math.sin(f + i * 2.1));
+      ctx.beginPath(); ctx.arc(dx, dy, Math.max(0.8, (0.035 - 0.008 * i) * s), 0, Math.PI * 2);
+      ctx.fillStyle = rgba(i % 2 ? '#FFFFFF' : c.light, 0.85 - 0.2 * i); ctx.fill();
     }
-    // abdomen (segmented, thin) + thorax + big-eyed head
-    ctx.beginPath(); ctx.moveTo(-0.035 * s, -0.08 * s); ctx.quadraticCurveTo(-0.03 * s, 0.25 * s, -0.012 * s, 0.48 * s);
-    ctx.quadraticCurveTo(0, 0.52 * s, 0.012 * s, 0.48 * s); ctx.quadraticCurveTo(0.03 * s, 0.25 * s, 0.035 * s, -0.08 * s); ctx.closePath();
-    ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(0.9, 0.02 * s) * lineK(c); ctx.strokeStyle = lineCol(c); ctx.stroke();
-    ctx.lineWidth = Math.max(0.7, 0.012 * s); ctx.strokeStyle = rgba(c.dark, 0.7);
-    for (var i = 0; i < 5; i++) { var y = (0.02 + i * 0.085) * s, hw = (0.032 - i * 0.004) * s; ctx.beginPath(); ctx.moveTo(-hw, y); ctx.lineTo(hw, y); ctx.stroke(); }
-    ell(ctx, 0, -0.15 * s, 0.065 * s, 0.09 * s, 0); ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(0.9, 0.02 * s) * lineK(c); ctx.strokeStyle = lineCol(c); ctx.stroke();
-    ell(ctx, -0.02 * s, -0.17 * s, 0.02 * s, 0.04 * s, 0); ctx.fillStyle = rgba(c.light, 0.9); ctx.fill();
-    [-1, 1].forEach(function (sd) {
-      ctx.beginPath(); ctx.arc(sd * 0.045 * s, -0.27 * s, 0.055 * s, 0, Math.PI * 2);
-      ctx.fillStyle = mix(c.dark, ink, 0.5); ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.015 * s); ctx.strokeStyle = ink; ctx.stroke();
-      ctx.beginPath(); ctx.arc(sd * 0.045 * s - 0.015 * s, -0.29 * s, 0.018 * s, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
-    });
+    // the glowing head
+    var hr = 0.24 * s;
+    var g = ctx.createRadialGradient(0, hy, 0.02 * s, 0, hy, hr);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, rgba(c.light, 0.7)); g.addColorStop(1, rgba(c.light, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.fill();
+    var sr = 0.2 * s * (0.88 + 0.24 * tw);
+    sparkle4(ctx, 0, hy, sr, 0.25 * Math.sin(f * 0.5));
+    ctx.fillStyle = mix(c.light, '#FFFFFF', 0.55); ctx.fill();
+    ctx.lineWidth = Math.max(0.8, 0.022 * s) * lineK(c); ctx.strokeStyle = rgba(lineCol(c), 0.75); ctx.stroke();
+    sparkle4(ctx, 0, hy, sr * 0.55, 0.785 + 0.25 * Math.sin(f * 0.5));
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, hy, Math.max(0.8, 0.05 * s), 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
     ctx.restore();
   }
 
-  // ================================================================ stone geometry (local coords, card centred in w × h)
+  // ================================================================ pod geometry (local coords, card centred in w × h)
   function geometry(w, h, stem) {
     w = Math.max(1, num(w, 120)); h = Math.max(1, num(h, w));
-    var cy = 0.07 * h, rx = 0.48 * w, ry = 0.43 * h;
-    var fw = 0.6 * w, fh = 0.58 * w;
-    var fern = { x: 0.4 * w, y: h / 2, size: 0.6 * h };   // = world bloomDx 0.40
+    var rx = 0.45 * w, ry = 0.44 * h, cy = h / 2 - ry;   // hull centre 0.06h below the card centre
+    var pr = 0.36 * w, tr = 0.405 * w;                   // porthole glass radius / trim ring outer radius
+    var fern = { x: 0.4 * w, y: h / 2, size: 0.6 * h };  // = world bloomDx 0.40
     return {
       w: w, h: h, stem: 0, top: cy - ry, notch: cy - ry, tip: { x: 0, y: h / 2 },
       body: { cx: 0, cy: cy, rx: rx, ry: ry, w: 2 * rx, h: 2 * ry },
-      // face: x / y = the centre of the cream geode circle; cx / cy / w / h = the picture box (centred there)
-      face: { x: 0, y: cy, r: 0.355 * w, rx: 0.355 * w, ry: Math.min(0.335 * w, 0.39 * h), cx: 0, cy: cy, w: fw, h: Math.min(fh, 0.66 * h) },
-      bottom: [0, h / 2], fern: fern, orchid: { x: fern.x, y: fern.y, r: 0.12 * w },
-      thick: 0.18 * h, pivot: { x: 0, y: h / 2 }
+      // face: x / y = the centre of the cream porthole; cx / cy / w / h = the picture box (centred there)
+      face: { x: 0, y: cy, r: pr, rx: pr, ry: Math.min(pr, 0.4 * h), cx: 0, cy: cy, w: 0.6 * w, h: Math.min(0.58 * w, 0.62 * h) },
+      trim: { r: tr }, hatch: { r: tr },
+      antenna: { x: 0, y: cy - ry, len: 0.08 * h, bulb: 0.045 * w },
+      thruster: { y: cy + 0.18 * ry, len: 0.075 * w, r: 0.055 * w },
+      bottom: [0, h / 2], fern: fern, sprout: fern, orchid: { x: fern.x, y: fern.y, r: 0.12 * w },
+      pad: { x: 0, y: h / 2 + 0.1 * h, rx: 0.3 * w },
+      thick: 0, pivot: { x: 0, y: h / 2 }
     };
-  }
-  // the pebble outline centred at (0,0), half sizes a × b: rounder top, flatter bottom, a few gentle lumps (same on all)
-  var BODY_N = 64, bodyUnit = null;
-  function bodyPts() {
-    if (bodyUnit) return bodyUnit;
-    bodyUnit = [];
-    for (var i = 0; i < BODY_N; i++) {
-      var t = i / BODY_N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
-      var n = s > 0 ? 2.9 : 2.15;   // y down: s > 0 = bottom half (flatter)
-      var x = Math.sign(c) * Math.pow(Math.abs(c), 2 / n), y = Math.sign(s) * Math.pow(Math.abs(s), 2 / n);
-      var k = 1 + 0.018 * Math.sin(3 * t + 0.7) + 0.012 * Math.sin(5 * t + 2.1);
-      if (s > 0.92) k = Math.min(k, 1 / Math.max(0.0001, Math.abs(y)));   // keep the resting point exactly on the bottom
-      bodyUnit.push([x * k, y * (s > 0 ? Math.min(1, k) : k)]);
-    }
-    return bodyUnit;
-  }
-  function bodyPath(ctx, a, b, k) {
-    var P = bodyPts(), n = P.length; k = k || 1;
-    ctx.beginPath();
-    ctx.moveTo((P[0][0] + P[n - 1][0]) / 2 * a * k, (P[0][1] + P[n - 1][1]) / 2 * b * k);
-    for (var i = 0; i < n; i++) { var p = P[i], q = P[(i + 1) % n]; ctx.quadraticCurveTo(p[0] * a * k, p[1] * b * k, (p[0] + q[0]) / 2 * a * k, (p[1] + q[1]) / 2 * b * k); }
-    ctx.closePath();
-  }
-  // the jagged crack rim (radius factor kr of the body) as a closed zigzag
-  function crackPts(a, b, kr) {
-    var P = bodyPts(), out = [], r = rng(77);
-    for (var i = 0; i < P.length; i += 2) {
-      var z = i % 4 === 0 ? 1 : 0.93 - 0.03 * r();
-      out.push([P[i][0] * a * kr * z, P[i][1] * b * kr * z]);
-    }
-    return out;
   }
   function sparkle(ctx, x, y, r, a) {
     ctx.beginPath();
@@ -688,119 +685,123 @@
     ctx.fillStyle = 'rgba(255,255,255,' + (a == null ? 1 : a) + ')'; ctx.fill();
   }
 
-  // ---- the plain stone top (identical on every stone): W × H = the body box (cached)
-  function paintTop(ctx, W, H) {
-    var a = W / 2, b = H / 2, lw = Math.max(2, 0.028 * W);
-    bodyPath(ctx, a, b);
-    var g = ctx.createRadialGradient(-0.32 * a, -0.42 * b, 0.05 * a, -0.1 * a, -0.05 * b, 1.15 * a);
-    g.addColorStop(0, STONE.light); g.addColorStop(0.5, STONE.base); g.addColorStop(1, STONE.shade);
+  // ---- the pearl hull (no decal): W × H = the hull box (cached)
+  function paintHull(ctx, W, H) {
+    var a = W / 2, b = H / 2, lw = Math.max(2, 0.032 * W);
+    ell(ctx, 0, 0, a, b, 0);
+    var g = ctx.createRadialGradient(-0.34 * a, -0.42 * b, 0.05 * a, -0.08 * a, -0.06 * b, 1.12 * a);
+    g.addColorStop(0, HULL.light); g.addColorStop(0.48, HULL.base); g.addColorStop(1, HULL.shade);
     ctx.fillStyle = g; ctx.fill();
-    ctx.save(); bodyPath(ctx, a, b); ctx.clip();
+    ctx.save(); ell(ctx, 0, 0, a, b, 0); ctx.clip();
     // one-step cel shade: a crescent on the lower right
-    ctx.beginPath(); ctx.ellipse(0, 0, 1.2 * a, 1.2 * b, 0, 0, Math.PI * 2); ctx.ellipse(-0.1 * a, -0.13 * b, 0.97 * a, 0.95 * b, 0, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(STONE.shade, 0.5); ctx.fill('evenodd');
-    // speckles (fixed positions, away from the fossil)
-    var r = rng(4242);
-    for (var i = 0; i < 26; i++) {
-      var t = r() * Math.PI * 2, d = 0.45 + 0.5 * Math.sqrt(r()), x = Math.cos(t) * d * a * 0.95, y = Math.sin(t) * d * b * 0.92;
-      var rr0 = (0.012 + 0.018 * r()) * W;
-      ell(ctx, x, y, rr0, rr0 * (0.7 + 0.3 * r()), r() * 3);
-      ctx.fillStyle = i % 3 === 0 ? rgba(STONE.fleck, 0.75) : rgba(STONE.speck, 0.5); ctx.fill();
-    }
-    // the ammonite print (embossed: a sunken disc, a dark spiral groove, a light lip, ribs between the whorls)
-    var fx = -0.06 * a, fy = -0.04 * b, R = 0.36 * a;
-    ell(ctx, fx, fy, R * 1.08, R * 1.02, 0); ctx.fillStyle = rgba(STONE.shade, 0.28); ctx.fill();
-    ell(ctx, fx + 0.03 * R, fy + 0.05 * R, R * 1.0, R * 0.95, 0); ctx.fillStyle = rgba(STONE.light, 0.35); ctx.fill();
-    var k = Math.log(0.16) / (2.6 * Math.PI);   // r = R·e^(kθ): from R down to 0.16 R over 1.3 turns
-    function spiral(off, col2, lwk) {
-      ctx.beginPath();
-      for (var j = 0; j <= 90; j++) {
-        var th = j / 90 * 2.6 * Math.PI, rad = R * Math.exp(k * th);
-        var px = fx + off + Math.cos(th - 0.6) * rad, py = fy + off + Math.sin(th - 0.6) * rad * 0.95;
-        if (j) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-      }
-      ctx.lineWidth = Math.max(1, lwk * W); ctx.strokeStyle = col2; ctx.lineCap = 'round'; ctx.stroke();
-    }
-    // risp: short strokes across the outer whorl
-    ctx.lineCap = 'round';
-    for (var q = 0; q < 16; q++) {
-      var th2 = q / 16 * 2 * Math.PI, r1 = R * Math.exp(k * th2), r2 = R * Math.exp(k * (th2 + 2 * Math.PI));
-      var ax = Math.cos(th2 - 0.6), ay = Math.sin(th2 - 0.6) * 0.95;
-      ctx.beginPath(); ctx.moveTo(fx + ax * r1 * 0.94, fy + ay * r1 * 0.94); ctx.lineTo(fx + ax * (r2 * 1.08), fy + ay * (r2 * 1.08));
-      ctx.lineWidth = Math.max(0.8, 0.012 * W); ctx.strokeStyle = rgba('#6E604F', 0.45); ctx.stroke();
-    }
-    spiral(0.012 * W, rgba(STONE.fleck, 0.8), 0.016);
-    spiral(0, rgba('#5E5143', 0.75), 0.02);
-    ell(ctx, fx - 0.01 * R, fy - 0.02 * R, 0.08 * R, 0.07 * R, 0); ctx.fillStyle = rgba('#5E5143', 0.6); ctx.fill();
-    // soft highlight upper left
-    ell(ctx, -0.5 * a, -0.55 * b, 0.22 * a, 0.1 * b, -0.5); ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.fill();
-    ell(ctx, -0.56 * a, -0.6 * b, 0.08 * a, 0.035 * b, -0.5); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
-    // a small chip line on the right
-    ctx.beginPath(); ctx.moveTo(0.78 * a, 0.12 * b); ctx.lineTo(0.66 * a, 0.2 * b); ctx.lineTo(0.7 * a, 0.32 * b);
-    ctx.lineWidth = Math.max(1, 0.012 * W); ctx.strokeStyle = rgba('#5E5143', 0.5); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, 1.2 * a, 1.2 * b, 0, 0, Math.PI * 2); ctx.ellipse(-0.09 * a, -0.11 * b, 0.97 * a, 0.96 * b, 0, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(HULL.deep, 0.45); ctx.fill('evenodd');
+    // soft mint bounce light from the docking pad below
+    var bg = ctx.createRadialGradient(0, 1.05 * b, 0.05 * a, 0, 1.05 * b, 0.75 * a);
+    bg.addColorStop(0, rgba(PADGLOW, 0.45)); bg.addColorStop(1, rgba(PADGLOW, 0));
+    ctx.fillStyle = bg; ctx.fillRect(-a, 0, 2 * a, b);
+    // a belly band (a slim seam ring round the bottom) + tiny bolts
+    ctx.beginPath(); ctx.ellipse(0, 0.62 * b, 0.82 * a, 0.2 * b, 0, 0.15, Math.PI - 0.15);
+    ctx.lineWidth = Math.max(1, 0.016 * W); ctx.strokeStyle = rgba(HULL.deep, 0.55); ctx.stroke();
     ctx.restore();
-    bodyPath(ctx, a, b); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = STONE.line; ctx.stroke();
+    // highlight upper left
+    ell(ctx, -0.5 * a, -0.56 * b, 0.22 * a, 0.1 * b, -0.6); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
+    ell(ctx, -0.67 * a, -0.34 * b, 0.05 * a, 0.035 * b, -0.6); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
+    ell(ctx, 0, 0, a, b, 0); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = HULL.line; ctx.stroke();
   }
-  // ---- the cracked-open geode: shell, jagged crack rim, crystal ring, cream centre (cached per parity)
-  function paintGeode(ctx, W, H, parity) {
-    var a = W / 2, b = H / 2, lw = Math.max(2, 0.028 * W);
-    var cw0 = W / 0.96;   // the card width
-    var crx = 0.355 * cw0, cry = Math.min(0.335 * cw0, 0.9 * b);   // cream ellipse half sizes
-    // shell
-    bodyPath(ctx, a, b);
-    var g = ctx.createRadialGradient(0, 0, 0.6 * a, 0, 0, a * 1.05);
-    g.addColorStop(0, STONE.shell); g.addColorStop(1, STONE.shellDark);
+  // a crescent moon (outer circle R1 at (0,0) minus a circle R2 at (dx, dy)), sampled as a polygon
+  function crescentPath(ctx, R1, R2, dx, dy) {
+    var d = Math.hypot(dx, dy), gam = Math.atan2(dy, dx);
+    var aa = (R1 * R1 - R2 * R2 + d * d) / (2 * d), beta = Math.acos(clamp(aa / R1, -1, 1));
+    var p1 = [Math.cos(gam + beta) * R1, Math.sin(gam + beta) * R1], p2 = [Math.cos(gam - beta) * R1, Math.sin(gam - beta) * R1];
+    var d1 = Math.atan2(p1[1] - dy, p1[0] - dx), d2 = Math.atan2(p2[1] - dy, p2[0] - dx);
+    ctx.beginPath();
+    var N = 28, i, t;
+    for (i = 0; i <= N; i++) { t = gam + beta + (2 * Math.PI - 2 * beta) * i / N; if (i) ctx.lineTo(Math.cos(t) * R1, Math.sin(t) * R1); else ctx.moveTo(Math.cos(t) * R1, Math.sin(t) * R1); }
+    // inner arc from p2 back to p1, the side facing the outer centre
+    var span = d1 - d2; while (span > 0) span -= 2 * Math.PI;   // go the short way through gam + π
+    if (span < -Math.PI * 1.999) span += 2 * Math.PI;
+    var mid = d2 + span / 2;
+    if (Math.cos(mid - (gam + Math.PI)) < 0) span += 2 * Math.PI;
+    for (i = 1; i <= N; i++) { t = d2 + span * i / N; ctx.lineTo(dx + Math.cos(t) * R2, dy + Math.sin(t) * R2); }
+    ctx.closePath();
+  }
+  // ---- the closed hatch (identical on every pod): W = trim outer diameter (cached)
+  function paintTrim(ctx, r, lw) {
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+    var tg = ctx.createLinearGradient(-r, -r, r, r);
+    tg.addColorStop(0, HULL.trimLight); tg.addColorStop(0.45, HULL.trim); tg.addColorStop(1, HULL.trimDark);
+    ctx.fillStyle = tg; ctx.fill();
+    ctx.lineWidth = lw; ctx.strokeStyle = HULL.line; ctx.stroke();
+  }
+  function paintHatch(ctx, W) {
+    var r = W / 2, lw = Math.max(1.8, 0.04 * r), ri = 0.885 * r;
+    paintTrim(ctx, r, lw);
+    // hinges on the left of the ring
+    [-0.3, 0.3].forEach(function (k) {
+      rr(ctx, -r - 0.05 * r, k * r - 0.08 * r, 0.2 * r, 0.16 * r, 0.05 * r); ctx.fillStyle = HULL.thruster; ctx.fill();
+      ctx.lineWidth = Math.max(1, 0.025 * r); ctx.strokeStyle = HULL.line; ctx.stroke();
+    });
+    // the plate
+    ctx.beginPath(); ctx.arc(0, 0, ri, 0, Math.PI * 2);
+    var g = ctx.createRadialGradient(-0.3 * ri, -0.35 * ri, 0.05 * ri, 0, 0, ri);
+    g.addColorStop(0, '#F6F7FC'); g.addColorStop(0.55, HULL.hatch); g.addColorStop(1, HULL.hatchDark);
     ctx.fillStyle = g; ctx.fill();
-    ctx.save(); bodyPath(ctx, a, b); ctx.clip();
-    // crack rim (light broken stone) then the crystal cavity inside it
-    var C = crackPts(a, b, 0.95);
-    poly(ctx, C); ctx.fillStyle = STONE.crack; ctx.fill();
-    var C2 = crackPts(a, b, 0.885);
-    poly(ctx, C2);
-    var cg = ctx.createRadialGradient(0, 0, Math.min(crx, cry) * 0.9, 0, 0, a);
-    cg.addColorStop(0, GEODE.rim); cg.addColorStop(1, GEODE.deep);
-    ctx.fillStyle = cg; ctx.fill();
-    // quartz crystals: facetted points from the rim toward the centre
-    ctx.save(); poly(ctx, C2); ctx.clip();
-    var N = 26, r = rng(99);
-    for (var pass = 0; pass < 2; pass++) {
-      for (var i = 0; i < N; i++) {
-        var t = (i + (pass ? 0.5 : 0)) / N * Math.PI * 2 + 0.05, ct = Math.cos(t), st = Math.sin(t);
-        var ox = ct * a * 0.9, oy = st * b * 0.9;                                  // base on the rim
-        var tl = pass ? 0.98 : 0.9 + 0.06 * r();                                 // tip on the cream edge
-        var tx = ct * crx * tl, ty = st * cry * tl;
-        var half = (pass ? 0.11 : 0.15) * Math.PI * 2 / N * 6;
-        var bx1 = Math.cos(t - half / 6) * a * 0.92, by1 = Math.sin(t - half / 6) * b * 0.92;
-        var bx2 = Math.cos(t + half / 6) * a * 0.92, by2 = Math.sin(t + half / 6) * b * 0.92;
-        // two facets: light (toward the upper left) and dark
-        poly(ctx, [[bx1, by1], [ox, oy], [tx, ty]]); ctx.fillStyle = pass ? GEODE.hi : mix(GEODE.rim, '#FFFFFF', 0.25); ctx.fill();
-        poly(ctx, [[ox, oy], [bx2, by2], [tx, ty]]); ctx.fillStyle = pass ? GEODE.rim : GEODE.line; ctx.fill();
-        poly(ctx, [[bx1, by1], [bx2, by2], [tx, ty]]);
-        ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(0.7, 0.008 * W); ctx.strokeStyle = rgba(GEODE.deep, 0.75); ctx.stroke();
-      }
+    ctx.lineWidth = Math.max(1, 0.025 * r); ctx.strokeStyle = HULL.trimDark; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 0.8 * ri, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, 0.022 * r); ctx.strokeStyle = rgba(HULL.deep, 0.55); ctx.stroke();
+    // 4 rivets
+    for (var k = 0; k < 4; k++) {
+      var an = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(an) * 0.9 * ri, y = Math.sin(an) * 0.9 * ri, rv = 0.06 * ri;
+      ctx.beginPath(); ctx.arc(x, y, rv, 0, Math.PI * 2); ctx.fillStyle = HULL.rivet; ctx.fill();
+      ctx.lineWidth = Math.max(0.8, 0.018 * r); ctx.strokeStyle = HULL.deep; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - 0.3 * rv, y - 0.3 * rv, 0.35 * rv, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
     }
+    // crescent-moon emblem + a tiny star
+    var R1 = 0.4 * ri;
+    ctx.save(); ctx.translate(-0.06 * ri, 0.02 * ri); ctx.rotate(-0.35);
+    crescentPath(ctx, R1, 0.82 * R1, 0.46 * R1, -0.12 * R1);
+    var mg = ctx.createLinearGradient(-R1, -R1, R1, R1);
+    mg.addColorStop(0, mix(HULL.moon, '#FFFFFF', 0.35)); mg.addColorStop(1, HULL.moon);
+    ctx.fillStyle = mg; ctx.fill();
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.2, 0.035 * r); ctx.strokeStyle = HULL.moonDark; ctx.stroke();
     ctx.restore();
-    // jagged rim edges
-    poly(ctx, C2); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.2, 0.014 * W); ctx.strokeStyle = rgba(STONE.shellDark, 0.9); ctx.stroke();
-    poly(ctx, C); ctx.lineWidth = Math.max(1, 0.01 * W); ctx.strokeStyle = rgba(STONE.shellDark, 0.6); ctx.stroke();
-    ctx.restore();
-    // cream centre
-    ell(ctx, 0, 0, crx + 0.014 * cw0, cry + 0.014 * cw0, 0); ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fill();
-    ell(ctx, 0, 0, crx, cry, 0);
-    var fg = ctx.createRadialGradient(-0.2 * crx, -0.25 * cry, 0.1 * crx, 0, 0, Math.max(crx, cry));
-    fg.addColorStop(0, '#FFFCF4'); fg.addColorStop(0.6, GEODE.fill); fg.addColorStop(1, GEODE.fill2);
+    sparkle4(ctx, 0.36 * ri, -0.28 * ri, 0.13 * ri, 0);
+    ctx.fillStyle = HULL.moon; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.02 * r); ctx.strokeStyle = HULL.moonDark; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0.3 * ri, 0.3 * ri, 0.045 * ri, 0, Math.PI * 2); ctx.fillStyle = HULL.moon; ctx.fill();
+    // glint on the plate
+    ell(ctx, -0.45 * ri, -0.5 * ri, 0.16 * ri, 0.06 * ri, -0.7); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
+  }
+  // ---- the open porthole: trim ring + cream glass (cached per parity); W = trim outer diameter
+  function paintPort(ctx, W, parity) {
+    var r = W / 2, lw = Math.max(1.8, 0.04 * r), rg = (0.36 / 0.405) * r;
+    paintTrim(ctx, r, lw);
+    for (var k = 0; k < 8; k++) {   // little bolts on the ring
+      var an = k * Math.PI / 4 + Math.PI / 8;
+      ctx.beginPath(); ctx.arc(Math.cos(an) * (r + rg) / 2, Math.sin(an) * (r + rg) / 2, Math.max(0.8, 0.025 * r), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, rg, 0, Math.PI * 2);
+    var fg = ctx.createRadialGradient(-0.2 * rg, -0.25 * rg, 0.1 * rg, 0, 0, rg);
+    fg.addColorStop(0, '#FFFCF4'); fg.addColorStop(0.62, PORT.fill); fg.addColorStop(1, PORT.fill2);
     ctx.fillStyle = fg; ctx.fill();
-    ctx.lineWidth = Math.max(0.8, 0.008 * W); ctx.strokeStyle = rgba(GEODE.line, 0.55); ctx.stroke();
+    ctx.lineWidth = Math.max(1, 0.025 * r); ctx.strokeStyle = HULL.trimDark; ctx.stroke();
+    // the ring's soft inner shadow along the top of the glass
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, rg, 0, Math.PI * 2); ctx.clip();
+    ctx.beginPath(); ctx.arc(0, 0, rg * 1.3, 0, Math.PI * 2); ctx.arc(0, 0.1 * rg, rg * 0.98, 0, Math.PI * 2, true);
+    ctx.fillStyle = rgba('#C8B48E', 0.28); ctx.fill();
+    ctx.restore();
     if (parity) {
       var pc = parity === 'odd' ? COLORS.blue : COLORS.orange;
-      ell(ctx, 0, 0, crx - 0.02 * cw0, cry - 0.02 * cw0, 0); ctx.lineWidth = Math.max(4, 0.05 * cw0); ctx.strokeStyle = pc.base; ctx.stroke();
-      ell(ctx, 0, 0, crx - 0.05 * cw0, cry - 0.05 * cw0, 0); ctx.lineWidth = Math.max(1, 0.01 * cw0); ctx.strokeStyle = pc.dark; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, rg - 0.06 * r, 0, Math.PI * 2); ctx.lineWidth = Math.max(4, 0.11 * r); ctx.strokeStyle = pc.base; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, rg - 0.12 * r, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, 0.022 * r); ctx.strokeStyle = pc.dark; ctx.stroke();
     }
-    // sparkles on the crystals
-    [[-0.62, -0.62, 0.07], [0.7, -0.5, 0.05], [0.8, 0.42, 0.06], [-0.78, 0.36, 0.045], [0.12, -0.86, 0.04]].forEach(function (s) {
-      sparkle(ctx, s[0] * a, s[1] * b, s[2] * W, 0.95);
-    });
-    bodyPath(ctx, a, b); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = STONE.line; ctx.stroke();
+  }
+  function glassGlint(ctx, rg, a) {   // the glassy highlight arc (drawn over the face, at the rim only)
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, 0.95 * rg, Math.PI * 1.08, Math.PI * 1.34);
+    ctx.lineWidth = Math.max(1.2, 0.045 * rg); ctx.strokeStyle = 'rgba(255,255,255,' + (0.7 * a).toFixed(3) + ')'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 0.95 * rg, Math.PI * 1.42, Math.PI * 1.48);
+    ctx.stroke();
   }
 
   function halo(ctx, rx, ry, cy, color, a, k) {
@@ -811,151 +812,215 @@
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, cy, r * rx / Math.max(rx, ry), r * ry / Math.max(rx, ry), 0, 0, Math.PI * 2); ctx.fill();
   }
 
-  // ---- the fern frond: base (x, y) on the ledge, size = full height, b 0..1.2 (spiral uncurls, leaflets appear)
-  function drawFern(ctx, x, y, size, b, season, color) {
+  // ---- the star sprout: (x, y) = the pod-bottom line above the docking pad; the stem starts on the rail top (y + size/6)
+  function starPath5(ctx, x, y, ro, ri, rot) {
+    var v = [], rad = [];
+    for (var k = 0; k < 10; k++) {
+      var ang = -Math.PI / 2 + k * Math.PI / 5 + (rot || 0), r = k % 2 ? ri : ro;
+      v.push([x + Math.cos(ang) * r, y + Math.sin(ang) * r]); rad.push(k % 2 ? 0.12 * ri : 0.16 * ro);
+    }
+    ctx.beginPath(); roundPoly(ctx, v, rad);
+  }
+  function drawFern(ctx, x, y, size, b, season, color, t) {
     b = clamp(num(b, 0), 0, 1.3); if (b < 0.01) return;
+    x = num(x, 0); y = num(y, 0); size = Math.max(4, num(size, 60));
+    t = num(t, (typeof Date !== 'undefined' ? Date.now() / 1000 : 0));
     var e = 1 - Math.pow(1 - Math.min(1, b), 2.2), over = Math.max(0, b - 1);
-    var C = season === 3 ? { base: '#8FAE7A', dark: '#58724A', light: '#C3D6B4' } : season === 2 ? { base: '#A3A24E', dark: '#6A6A2E', light: '#CFCB82' } :
-      isHex(color) ? { base: mix(color, FERN.base, 0.35), dark: mix(color, '#2E4A22', 0.5), light: mix(color, '#FFFFFF', 0.35) } : FERN;
-    var Lt = size * (0.22 + 0.78 * e) * (1 + 0.12 * over), N = 30, ds = Lt / N;
-    var ang = -Math.PI / 2 + 0.62, px = 0, py = 0, P = [[0, 0, ang]];
-    for (var i = 0; i < N; i++) {
-      var u = (i + 0.5) / N;
-      var kap = (0.55 + (1 - e) * 26 * Math.pow(u, 2.2) + e * 4.5 * Math.pow(u, 7)) / Lt;
-      ang -= kap * ds; px += Math.cos(ang) * ds; py += Math.sin(ang) * ds; P.push([px, py, ang]);
-    }
-    ctx.save(); ctx.translate(x, y);
+    var C = FERN;
+    if (season === 3) C = { base: '#B5E6EE', dark: '#5E98A8', light: '#E8FAFF' };
+    else if (isHex(color)) C = { base: mix(FERN.base, color, 0.18), dark: mix(FERN.dark, color, 0.15), light: FERN.light };
+    var y0 = y + size / 6, Hs = size * (0.12 + 0.46 * e), lw = Math.max(1.4, 0.04 * size);
+    var tx = 0.2 * size * e, ty = y0 - Hs;   // curls out to the right so the star sits beside the pod, not behind it
+    ctx.save(); ctx.translate(x, 0);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    var lw = Math.max(1.6, 0.045 * size);
-    // leaflets (pinnae) along the uncurled part
-    for (var j = 3; j < N - 2; j += 2) {
-      var uu = j / N, gr = clamp((e - uu * 0.75) * 3.2, 0, 1) * (1 + 0.1 * over); if (gr <= 0.02) continue;
-      var Lf = size * 0.2 * (1 - 0.65 * uu) * gr, pt = P[j];
-      for (var sd = -1; sd <= 1; sd += 2) {
-        ctx.save(); ctx.translate(pt[0], pt[1]); ctx.rotate(pt[2] + sd * (1.05 - 0.2 * uu));
-        leaflet(ctx, Lf, 0.4); ctx.fillStyle = sd < 0 ? C.light : C.base; ctx.fill();
-        ctx.lineWidth = Math.max(0.8, 0.014 * size); ctx.strokeStyle = C.dark; ctx.stroke();
-        ctx.restore();
-      }
-    }
-    // the stalk (tapering: thick then thin pass)
-    ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]);
-    for (var k2 = 1; k2 < P.length; k2++) ctx.lineTo(P[k2][0], P[k2][1]);
+    // the stem: glow, outline, body, core
+    ctx.beginPath(); ctx.moveTo(0, y0); ctx.bezierCurveTo(-0.02 * size, y0 - Hs * 0.45, tx - 0.06 * size, y0 - Hs * 0.85, tx, ty);
+    ctx.lineWidth = lw * 3.2; ctx.strokeStyle = rgba(PADGLOW, 0.25); ctx.stroke();
     ctx.lineWidth = lw + 2; ctx.strokeStyle = C.dark; ctx.stroke();
     ctx.lineWidth = lw; ctx.strokeStyle = C.base; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]);
-    for (k2 = 1; k2 < Math.round(P.length * 0.6); k2++) ctx.lineTo(P[k2][0] - 0.3 * lw, P[k2][1]);
-    ctx.lineWidth = Math.max(0.6, lw * 0.3); ctx.strokeStyle = rgba(C.light, 0.8); ctx.stroke();
-    // the fiddlehead knob at the tip
-    var tip = P[P.length - 1];
-    ctx.beginPath(); ctx.arc(tip[0], tip[1], lw * (0.75 + 0.4 * (1 - e)), 0, Math.PI * 2); ctx.fillStyle = C.base; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = C.dark; ctx.stroke();
-    // a tiny tuft at the base
-    [-2.4, -0.8].forEach(function (a2, n2) {
-      ctx.save(); ctx.rotate(a2); leaflet(ctx, size * 0.12 * Math.min(1, b * 2), 0.42); ctx.fillStyle = n2 ? C.base : C.light; ctx.fill();
-      ctx.lineWidth = Math.max(0.8, 0.012 * size); ctx.strokeStyle = C.dark; ctx.stroke(); ctx.restore();
-    });
+    ctx.lineWidth = Math.max(0.6, lw * 0.35); ctx.strokeStyle = rgba(C.light, 0.9); ctx.stroke();
+    // two little leaf buds
+    var lk = clamp((e - 0.3) / 0.5, 0, 1);
+    if (lk > 0.01) {
+      [[0.0, 0.3, -2.6, 1], [0.06 * e, 0.55, -0.5, 0.8]].forEach(function (L) {
+        ctx.save(); ctx.translate(L[0] * size, y0 - Hs * L[1] + 0.02 * size); ctx.rotate(L[2]);
+        leaflet(ctx, size * 0.13 * lk * L[3], 0.5); ctx.fillStyle = C.base; ctx.fill();
+        ctx.lineWidth = Math.max(0.8, 0.012 * size); ctx.strokeStyle = C.dark; ctx.stroke();
+        ctx.restore();
+      });
+    }
+    // the star pops at the tip and twinkles
+    var pk = backOut(clamp((b - 0.3) / 0.7, 0, 1)) * (1 + 0.12 * over);
+    var rs = 0.18 * size * pk;
+    if (rs > 0.5) {
+      var tw = 0.5 + 0.5 * Math.sin(t * 4.2 + x * 0.05), rot = 0.12 * Math.sin(t * 1.7 + x * 0.03);
+      var gr = ctx.createRadialGradient(tx, ty, rs * 0.2, tx, ty, rs * (2.1 + 0.3 * tw));
+      gr.addColorStop(0, rgba(SPROUT_STAR.light, 0.75)); gr.addColorStop(0.5, rgba(GOLDGLOW, 0.3)); gr.addColorStop(1, rgba(GOLDGLOW, 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(tx, ty, rs * (2.1 + 0.3 * tw), 0, Math.PI * 2); ctx.fill();
+      starPath5(ctx, tx, ty, rs, rs * 0.5, rot);
+      var sg = ctx.createRadialGradient(tx - 0.3 * rs, ty - 0.35 * rs, 0.05 * rs, tx, ty, rs);
+      sg.addColorStop(0, SPROUT_STAR.light); sg.addColorStop(0.55, SPROUT_STAR.base); sg.addColorStop(1, mix(SPROUT_STAR.base, SPROUT_STAR.dark, 0.35));
+      ctx.fillStyle = sg; ctx.fill();
+      ctx.lineWidth = Math.max(1, 0.11 * rs); ctx.strokeStyle = SPROUT_STAR.dark; ctx.stroke();
+      if (rs > 5) {   // a sleepy-happy little face
+        ctx.fillStyle = '#6B4A12';
+        ctx.beginPath(); ctx.arc(tx - 0.2 * rs, ty - 0.02 * rs, 0.075 * rs, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(tx + 0.2 * rs, ty - 0.02 * rs, 0.075 * rs, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(tx, ty + 0.1 * rs, 0.13 * rs, 0.2, Math.PI - 0.2);
+        ctx.lineWidth = Math.max(0.8, 0.06 * rs); ctx.strokeStyle = '#6B4A12'; ctx.stroke();
+        ctx.beginPath(); ctx.arc(tx - 0.36 * rs, ty + 0.12 * rs, 0.08 * rs, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,150,150,0.45)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(tx + 0.36 * rs, ty + 0.12 * rs, 0.08 * rs, 0, Math.PI * 2); ctx.fill();
+      }
+      ell(ctx, tx - 0.28 * rs, ty - 0.38 * rs, 0.14 * rs, 0.07 * rs, -0.6); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
+      // twinkle glints
+      sparkle4(ctx, tx + 0.7 * rs, ty - 1.05 * rs, rs * 0.38 * (0.4 + 0.6 * tw), 0); ctx.fillStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * tw).toFixed(3) + ')'; ctx.fill();
+      sparkle4(ctx, tx - 1.0 * rs, ty + 0.55 * rs, rs * 0.26 * (1 - 0.6 * tw), 0); ctx.fillStyle = 'rgba(255,248,214,0.9)'; ctx.fill();
+    }
     ctx.restore();
   }
 
-  // ================================================================ public: stone
+  // ---- a side thruster at azimuth phi (0 = facing the viewer), turn angle th; z > 0 → in front of the hull
+  function drawThruster(ctx, G, kxR, phi, th, sn) {
+    var a = phi + th, s = Math.sin(a), z = Math.cos(a), T = G.thruster;
+    var lat = 0.98, x0 = kxR * lat * s, y = T.y, L = T.len, r = T.r;
+    var x1 = x0 + L * s, droop = 0.25 * L;
+    var lw = Math.max(1.2, 0.022 * G.w);
+    ctx.save(); ctx.lineJoin = 'round';
+    // the nozzle body (a flaring trapezoid seen from the side) — shrinks to a disc when it points at the viewer
+    ctx.beginPath();
+    ctx.moveTo(x0, y - 0.7 * r); ctx.lineTo(x1, y + droop * Math.abs(s) - r); ctx.lineTo(x1, y + droop * Math.abs(s) + r); ctx.lineTo(x0, y + 0.7 * r); ctx.closePath();
+    var g = ctx.createLinearGradient(0, y - r, 0, y + r);
+    g.addColorStop(0, mix(HULL.thruster, '#FFFFFF', 0.35)); g.addColorStop(1, HULL.thrusterDark);
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = HULL.line; ctx.stroke();
+    // the mouth (a disc whose width is |z|) + a mount collar on the hull
+    var my = y + droop * Math.abs(s), mrx = Math.max(0.12 * r, r * Math.abs(z));
+    ell(ctx, x1, my, mrx, r, 0); ctx.fillStyle = z > 0 ? '#4D5470' : HULL.thruster; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = HULL.line; ctx.stroke();
+    if (z > 0.2) { ell(ctx, x1, my, mrx * 0.55, r * 0.55, 0); ctx.fillStyle = rgba(HULL.flame, 0.5 * z); ctx.fill(); }
+    ell(ctx, x0, y, Math.max(0.1 * r, 0.85 * r * Math.abs(z)), 0.85 * r, 0); ctx.fillStyle = HULL.trim; ctx.fill(); ctx.lineWidth = lw * 0.8; ctx.strokeStyle = HULL.line; ctx.stroke();
+    // a puff of thruster mist while twirling
+    if (sn > 0.25) {
+      var pa = (sn - 0.25) / 0.75, px = x1 + 0.9 * L * s, py = my + 0.4 * L;
+      var pg = ctx.createRadialGradient(px, py, 0.1 * r, px, py, 1.6 * r);
+      pg.addColorStop(0, rgba('#FFFFFF', 0.7 * pa)); pg.addColorStop(1, rgba(HINT, 0));
+      ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, 1.6 * r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawSeam(ctx, B, kxR, phi, th) {   // a panel seam (meridian) at azimuth phi
+    var a = phi + th, s = Math.sin(a), z = Math.cos(a);
+    if (z <= 0.02) return;
+    ctx.beginPath(); ctx.ellipse(0, B.cy, Math.max(0.5, kxR * 0.985 * Math.abs(s)), B.ry * 0.985, 0, -Math.PI / 2, Math.PI / 2, s < 0);
+    ctx.lineWidth = Math.max(1, 0.014 * B.w); ctx.strokeStyle = rgba(HULL.deep, 0.5 * Math.min(1, z * 2)); ctx.stroke();
+  }
+  function drawAntenna(ctx, G, kxR, th, light, t) {
+    var A = G.antenna, lean = 0.075 * G.w * Math.sin(0.5 + th), bx = 0.6 * lean, by = A.y + 0.012 * G.h;
+    var tx = lean, ty = A.y - A.len, lw = Math.max(1.4, 0.025 * G.w);
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(bx * 0.3, by); ctx.quadraticCurveTo(bx, A.y - 0.5 * A.len, tx, ty);
+    ctx.lineWidth = lw + 2.2; ctx.strokeStyle = HULL.line; ctx.stroke();
+    ctx.lineWidth = lw; ctx.strokeStyle = HULL.thruster; ctx.stroke();
+    // a little dome collar
+    ctx.beginPath(); ctx.ellipse(bx * 0.3, by, 0.06 * G.w, 0.035 * G.w, 0, Math.PI, 0); ctx.closePath();
+    ctx.fillStyle = HULL.trim; ctx.fill(); ctx.lineWidth = Math.max(1, 0.018 * G.w); ctx.strokeStyle = HULL.line; ctx.stroke();
+    // the bulb + its soft glow (pulses gently)
+    var pulse = 0.5 + 0.5 * Math.sin(num(t, 0) * 3.1), br = A.bulb, gr = br * (2.3 + 0.5 * pulse + 0.8 * light);
+    var g = ctx.createRadialGradient(tx, ty, br * 0.3, tx, ty, gr);
+    g.addColorStop(0, rgba(light > 0.05 ? GOLDGLOW : HULL.bulbGlow, 0.55 + 0.25 * light)); g.addColorStop(1, rgba(HULL.bulbGlow, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, gr, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(tx, ty, br, 0, Math.PI * 2); ctx.fillStyle = light > 0.05 ? mix(HULL.bulb, GOLDGLOW, 0.4 * light) : HULL.bulb; ctx.fill();
+    ctx.lineWidth = Math.max(1, 0.018 * G.w); ctx.strokeStyle = HULL.line; ctx.stroke();
+    ctx.beginPath(); ctx.arc(tx - 0.3 * br, ty - 0.3 * br, 0.3 * br, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+    ctx.restore();
+  }
+
+  // ================================================================ public: the pod
   function drawLeaf(ctx, w, h, face, open, opt) {
     opt = opt || {};
     w = Math.max(4, num(w, 120)); h = Math.max(4, num(h, w));
     var o = clamp(num(open, 0), -0.25, 1.25);
-    var th = o * Math.PI, sy = Math.cos(th), sn = Math.abs(Math.sin(th)), ay = Math.abs(sy);
-    var back = sy < 0;
+    var th = o * Math.PI, sx = Math.cos(th), sn = Math.abs(Math.sin(th)), ax = Math.abs(sx);
+    var back = sx < 0;
     var light = clamp(num(opt.light, 0), 0, 1), glow = clamp(num(opt.glow, 0), 0, 1), night = clamp(num(opt.night, 0), 0, 1);
     var bloom = clamp(num(opt.bloom, 0), 0, 1.3), squash = clamp(num(opt.squash, 0), 0, 1);
-    var season = num(opt.season, 0) | 0;
+    var season = num(opt.season, 0) | 0, t = num(opt.t, 0);
     var parity = parityOf(face);
-    var G = geometry(w, h), B = G.body, T = G.thick;
+    var G = geometry(w, h), B = G.body;
+    var kx = 0.82 + 0.18 * ax, kxR = B.rx * kx;   // the hull narrows a little edge-on (a slightly flat pod) — never a line
     ctx.save();
     if (opt.alpha != null && num(opt.alpha, 1) < 1) ctx.globalAlpha *= Math.max(0, num(opt.alpha, 1));
 
-    // ---- landing squash: anchored at the bottom contact point, wider to keep the volume
+    // ---- landing squash: anchored at the bottom, wider to keep the volume
     if (squash > 0.001) {
-      var ky = 1 - 0.5 * squash, kx = 1 + 0.42 * squash;
-      ctx.translate(0, h / 2); ctx.scale(kx, ky); ctx.translate(0, -h / 2);
+      var ky = 1 - 0.5 * squash, kq = 1 + 0.42 * squash;
+      ctx.translate(0, h / 2); ctx.scale(kq, ky); ctx.translate(0, -h / 2);
     }
     // ---- halos behind
-    if (glow > 0.01) halo(ctx, B.rx, B.ry * Math.max(0.45, ay), B.cy, HINT, glow, 1.45);
-    if (light > 0.01) halo(ctx, B.rx, B.ry * Math.max(0.45, ay), B.cy, AMBER, 0.85 * light, 1.38);
-    if (night > 0.01) halo(ctx, B.rx, B.ry, B.cy, '#9FC2FF', 0.18 * night, 1.25);
+    if (glow > 0.01) halo(ctx, kxR, B.ry, B.cy, HINT, glow, 1.45);
+    if (light > 0.01) halo(ctx, kxR, B.ry, B.cy, GOLDGLOW, 0.9 * light, 1.42);
+    if (night > 0.01) halo(ctx, kxR, B.ry, B.cy, '#9FC2FF', 0.18 * night, 1.25);
 
-    // ---- the turning stone: the face shifts up by half the visible thickness, the side band shows below it
-    var band = T * sn, fy = B.cy - band / 2;
-    if (band > 0.5) {
-      ctx.save(); ctx.translate(0, B.cy + band / 2); ctx.scale(1, Math.max(ay, 0.04));
-      bodyPath(ctx, B.rx, B.ry); ctx.fillStyle = STONE.sideDark; ctx.fill();
-      ctx.restore();
-      // the band between the two outlines (a plain rect is enough: the outlines' widest points line up)
-      ctx.fillStyle = STONE.side;
-      ctx.fillRect(-B.rx * 0.985, fy, B.rx * 1.97, band);
-      ctx.save(); ctx.translate(0, B.cy + band / 2); ctx.scale(1, Math.max(ay, 0.04));
-      bodyPath(ctx, B.rx, B.ry); ctx.fillStyle = STONE.side; ctx.fill();
-      ctx.restore();
-      ctx.beginPath(); ctx.moveTo(-B.rx * 0.99, fy); ctx.lineTo(-B.rx * 0.99, fy + band); ctx.moveTo(B.rx * 0.99, fy); ctx.lineTo(B.rx * 0.99, fy + band);
-      ctx.lineWidth = Math.max(1.5, 0.024 * w); ctx.strokeStyle = STONE.line; ctx.stroke();
-      ctx.save(); ctx.translate(0, B.cy + band / 2); ctx.scale(1, Math.max(ay, 0.04));
-      bodyPath(ctx, B.rx, B.ry); ctx.restore();
-      ctx.lineWidth = Math.max(1.5, 0.024 * w); ctx.strokeStyle = STONE.line; ctx.stroke();
-      // strata lines on the side band
-      ctx.beginPath(); ctx.moveTo(-B.rx * 0.8, fy + band * 0.45); ctx.lineTo(B.rx * 0.8, fy + band * 0.55);
-      ctx.lineWidth = Math.max(0.8, 0.01 * w); ctx.strokeStyle = rgba(STONE.sideDark, 0.7); ctx.stroke();
-    }
+    // ---- thrusters behind the hull, the antenna, the hull
+    var TH = [Math.PI / 2, -Math.PI / 2];
+    TH.forEach(function (phi) { if (Math.cos(phi + th) < 0) drawThruster(ctx, G, kxR, phi, th, sn); });
+    drawAntenna(ctx, G, kxR, th, light, t);
+    ctx.save(); ctx.translate(0, B.cy); ctx.scale(kx, 1);
+    cached(ctx, 'hull', B.w, B.h, function (c, W, H) { paintHull(c, W, H); }, Math.ceil(0.05 * w));
+    ctx.restore();
+    [1.22, -1.22, 2.2, -2.2].forEach(function (phi) { drawSeam(ctx, B, kxR, phi, th); });
+
+    // ---- the decal: hatch (front, sx ≥ 0) or porthole (back), sliding toward the rim and foreshortened by |sx|
+    var D = 0.2 * w, xc = (back ? -1 : 1) * D * Math.sin(th) * kx, TR = G.trim.r, kd = Math.max(ax, 0.02);
     ctx.save();
-    ctx.translate(0, fy);
-    var kv = Math.max(ay, 0.02);
-    ctx.scale(1, kv);
-    if (ay > 0.02) {
-      if (!back) cached(ctx, 'st', B.w, B.h, function (c, W, H) { paintTop(c, W, H); }, Math.ceil(0.04 * w));
+    ell(ctx, 0, B.cy, kxR * 0.985, B.ry * 0.985, 0); ctx.clip();
+    ctx.translate(xc, B.cy); ctx.scale(kd, 1);
+    if (ax > 0.02) {
+      if (!back) cached(ctx, 'hatch', 2 * TR, 2 * TR, function (c, W) { paintHatch(c, W); }, Math.ceil(0.06 * w));
       else {
-        cached(ctx, 'gd:' + (parity || ''), B.w, B.h, function (c, W, H) { paintGeode(c, W, H, parity); }, Math.ceil(0.04 * w));
-        if (light > 0.01) { ell(ctx, 0, 0, G.face.rx, G.face.ry, 0); ctx.fillStyle = rgba(GEODE.lit, 0.5 * light); ctx.fill(); }
+        cached(ctx, 'port:' + (parity || ''), 2 * TR, 2 * TR, function (c, W) { paintPort(c, W, parity); }, Math.ceil(0.06 * w));
+        if (light > 0.01) { ctx.beginPath(); ctx.arc(0, 0, G.face.r, 0, Math.PI * 2); ctx.fillStyle = rgba(PORT.lit, 0.5 * light); ctx.fill(); }
+        if (face && sx < -0.05) drawContent(ctx, face, { cx: 0, cy: 0, w: G.face.w, h: G.face.h }, opt);
+        glassGlint(ctx, G.face.r, 1);
       }
-      // shading while turning (the face tilts away from the light)
-      var shade = 0.32 * sn;
-      if (shade > 0.01) { bodyPath(ctx, B.rx, B.ry); ctx.fillStyle = rgba('#4A3D30', shade); ctx.fill(); }
-      if (night > 0.01) { bodyPath(ctx, B.rx, B.ry); ctx.fillStyle = rgba('#2A3A66', 0.22 * night); ctx.fill(); }
-      if (back && face && sy < -0.05) drawContent(ctx, face, { cx: 0, cy: 0, w: G.face.w, h: G.face.h }, opt);
-      if (back && light > 0.01) {   // twinkling sparkles on the lit geode
-        var tt = num(opt.t, 0);
-        for (var s = 0; s < 3; s++) {
-          var tw = 0.5 + 0.5 * Math.sin(tt * 5 + s * 2.1 + num(opt.seed, 0));
-          sparkle(ctx, [-0.7, 0.72, 0.15][s] * B.rx, [-0.55, -0.4, 0.85][s] * B.ry, (0.05 + 0.03 * tw) * w * light, 0.9 * light);
-        }
-      }
-    } else {   // edge-on: never vanish
-      bodyPath(ctx, B.rx, B.ry); ctx.fillStyle = STONE.side; ctx.fill();
+      // the decal turns away from the light
+      var shade = 0.4 * (1 - ax);
+      if (shade > 0.01) { ctx.beginPath(); ctx.arc(0, 0, TR + 1, 0, Math.PI * 2); ctx.fillStyle = rgba(HULL.deep, shade); ctx.fill(); }
     }
-    var rimK = 1 / Math.max(kv, 0.35);
+    ctx.restore();
+    if (night > 0.01) { ell(ctx, 0, B.cy, kxR, B.ry, 0); ctx.fillStyle = rgba('#2A3A66', 0.22 * night); ctx.fill(); }
+
+    // ---- thrusters in front
+    TH.forEach(function (phi) { if (Math.cos(phi + th) >= 0) drawThruster(ctx, G, kxR, phi, th, sn); });
+
+    // ---- match light / hint rims
     if (light > 0.01) {
-      bodyPath(ctx, B.rx, B.ry); ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(3, 0.06 * w) * rimK; ctx.strokeStyle = rgba(AMBER, light); ctx.stroke();
-      ctx.lineWidth = Math.max(1, 0.016 * w) * rimK; ctx.strokeStyle = rgba('#FFFFFF', 0.7 * light); ctx.stroke();
+      ell(ctx, 0, B.cy, kxR, B.ry, 0); ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(3, 0.06 * w); ctx.strokeStyle = rgba(GOLDGLOW, light); ctx.stroke();
+      ctx.lineWidth = Math.max(1, 0.016 * w); ctx.strokeStyle = rgba('#FFFFFF', 0.75 * light); ctx.stroke();
+      for (var s = 0; s < 3; s++) {   // twinkles round the lit pod
+        var tw = 0.5 + 0.5 * Math.sin(t * 5 + s * 2.1 + num(opt.seed, 0));
+        sparkle(ctx, [-0.78, 0.8, 0.5][s] * kxR, B.cy + [-0.62, -0.45, 0.8][s] * B.ry, (0.05 + 0.03 * tw) * w * light, 0.95 * light);
+      }
     }
     if (glow > 0.01) {
-      bodyPath(ctx, B.rx, B.ry); ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(4, 0.075 * w) * rimK; ctx.strokeStyle = rgba('#FFE39A', 0.95 * glow); ctx.stroke();
-      ctx.lineWidth = Math.max(1.5, 0.025 * w) * rimK; ctx.strokeStyle = rgba('#FFFFFF', 0.9 * glow); ctx.stroke();
+      ell(ctx, 0, B.cy, kxR, B.ry, 0); ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(4, 0.075 * w); ctx.strokeStyle = rgba(HINT, 0.95 * glow); ctx.stroke();
+      ctx.lineWidth = Math.max(1.5, 0.025 * w); ctx.strokeStyle = rgba('#FFFFFF', 0.9 * glow); ctx.stroke();
     }
-    if ((light > 0.01 || glow > 0.01) && ay > 0.02) {   // keep the warm dark outline crisp over the rims
-      bodyPath(ctx, B.rx, B.ry); ctx.lineWidth = Math.max(1.2, 0.016 * w) * Math.min(rimK, 1.6); ctx.strokeStyle = rgba(STONE.line, 0.85); ctx.stroke();
+    if (light > 0.01 || glow > 0.01) {   // keep the navy outline crisp over the rims
+      ell(ctx, 0, B.cy, kxR, B.ry, 0); ctx.lineWidth = Math.max(1.2, 0.018 * w); ctx.strokeStyle = rgba(HULL.line, 0.85); ctx.stroke();
     }
-    ctx.restore();
     ctx.restore();
 
-    // ---- fern frond unfurling from the ledge at the lower right (not squashed)
+    // ---- the star sprout from the docking pad at the lower right (not squashed)
     if (bloom > 0.01 && !opt.noFern) {
       ctx.save();
       if (opt.alpha != null && num(opt.alpha, 1) < 1) ctx.globalAlpha *= Math.max(0, num(opt.alpha, 1));
-      drawFern(ctx, G.fern.x, G.fern.y, G.fern.size, bloom, season, opt.fern);
+      drawFern(ctx, G.fern.x, G.fern.y, G.fern.size, bloom, season, opt.fern, t);
       ctx.restore();
     }
   }
 
-  // the face alone on a cream geode tile (Talk-time pictures, title)
+  // the face alone on a cream porthole tile (Talk-time pictures, title)
   function drawFace(ctx, w, h, face, opt) {
     opt = opt || {};
     w = Math.max(4, num(w, 120)); h = Math.max(4, num(h, w));
@@ -966,35 +1031,31 @@
     if (!opt.plain) {
       var parity = parityOf(face);
       cached(ctx, 'tile:' + (parity || ''), w, h, function (c, W, H) {
-        var r = 0.2 * Math.min(W, H), lw = Math.max(1.5, 0.026 * W), bandW = 0.09 * Math.min(W, H);
-        // stone frame
+        var m = Math.min(W, H), r = 0.22 * m, lw = Math.max(1.5, 0.026 * W);
+        // pearl frame
         rr(c, -W / 2 + lw / 2, -H / 2 + lw / 2, W - lw, H - lw, r);
-        c.fillStyle = STONE.shell; c.fill(); c.lineWidth = lw; c.strokeStyle = STONE.line; c.stroke();
-        // crystal band
-        var x0 = -W / 2 + lw + 0.035 * W, y0 = -H / 2 + lw + 0.035 * H, iw = W - 2 * (lw + 0.035 * W), ih = H - 2 * (lw + 0.035 * H);
-        rr(c, x0, y0, iw, ih, r * 0.8); c.fillStyle = GEODE.line; c.fill();
-        c.save(); rr(c, x0, y0, iw, ih, r * 0.8); c.clip();
-        var per = 2 * (iw + ih), n = Math.max(16, Math.round(per / (0.11 * W))), q = rng(5);
-        for (var i = 0; i < n; i++) {
-          var d = (i + 0.5) / n * per, px, py, nx, ny;
-          if (d < iw) { px = x0 + d; py = y0; nx = 0; ny = 1; }
-          else if (d < iw + ih) { px = x0 + iw; py = y0 + d - iw; nx = -1; ny = 0; }
-          else if (d < 2 * iw + ih) { px = x0 + iw - (d - iw - ih); py = y0 + ih; nx = 0; ny = -1; }
-          else { px = x0; py = y0 + ih - (d - 2 * iw - ih); nx = 1; ny = 0; }
-          var L = bandW * (1.1 + 0.4 * q()), hw = 0.5 * per / n * 0.95, tx = px + nx * L, ty = py + ny * L;
-          poly(c, [[px - ny * hw, py + nx * hw], [px, py], [tx, ty]]); c.fillStyle = mix(GEODE.rim, '#FFFFFF', 0.3); c.fill();
-          poly(c, [[px, py], [px + ny * hw, py - nx * hw], [tx, ty]]); c.fillStyle = GEODE.rim; c.fill();
-          poly(c, [[px - ny * hw, py + nx * hw], [px + ny * hw, py - nx * hw], [tx, ty]]); c.lineWidth = Math.max(0.6, 0.006 * W); c.strokeStyle = rgba(GEODE.deep, 0.7); c.stroke();
-        }
-        c.restore();
-        // cream centre
-        var m = bandW, pc = parity ? (parity === 'odd' ? COLORS.blue : COLORS.orange) : null;
-        rr(c, x0 + m, y0 + m, iw - 2 * m, ih - 2 * m, r * 0.6);
+        var g0 = c.createLinearGradient(0, -H / 2, 0, H / 2);
+        g0.addColorStop(0, HULL.light); g0.addColorStop(0.5, HULL.base); g0.addColorStop(1, HULL.shade);
+        c.fillStyle = g0; c.fill(); c.lineWidth = lw; c.strokeStyle = HULL.line; c.stroke();
+        // mint trim ring
+        var i1 = lw + 0.04 * m, x0 = -W / 2 + i1, y0 = -H / 2 + i1, iw = W - 2 * i1, ih = H - 2 * i1;
+        rr(c, x0, y0, iw, ih, r * 0.8);
+        var tg = c.createLinearGradient(x0, y0, x0 + iw, y0 + ih);
+        tg.addColorStop(0, HULL.trimLight); tg.addColorStop(0.5, HULL.trim); tg.addColorStop(1, HULL.trimDark);
+        c.fillStyle = tg; c.fill(); c.lineWidth = Math.max(1, 0.012 * W); c.strokeStyle = HULL.line; c.stroke();
+        // cream glass
+        var bw = 0.06 * m, pc = parity ? (parity === 'odd' ? COLORS.blue : COLORS.orange) : null;
+        rr(c, x0 + bw, y0 + bw, iw - 2 * bw, ih - 2 * bw, r * 0.6);
         var g = c.createRadialGradient(-0.1 * W, -0.15 * H, 0.05 * W, 0, 0, 0.6 * Math.max(W, H));
-        g.addColorStop(0, '#FFFCF4'); g.addColorStop(0.6, GEODE.fill); g.addColorStop(1, GEODE.fill2);
+        g.addColorStop(0, '#FFFCF4'); g.addColorStop(0.6, PORT.fill); g.addColorStop(1, PORT.fill2);
         c.fillStyle = g; c.fill();
-        c.lineWidth = pc ? Math.max(4, 0.06 * W) : Math.max(1.5, 0.014 * W); c.strokeStyle = pc ? pc.base : '#FFFFFF'; c.stroke();
-        [[-0.4, -0.4, 0.05], [0.42, 0.38, 0.04], [0.4, -0.42, 0.03]].forEach(function (s) { sparkle(c, s[0] * W, s[1] * H, s[2] * W, 0.95); });
+        c.lineWidth = pc ? Math.max(4, 0.06 * W) : Math.max(1, 0.012 * W); c.strokeStyle = pc ? pc.base : HULL.trimDark; c.stroke();
+        // corner rivets on the frame
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) {
+          var x = q[0] * (W / 2 - lw - 0.02 * m - 0.01 * m), y = q[1] * (H / 2 - lw - 0.02 * m - 0.01 * m);
+          c.beginPath(); c.arc(x * 0.985, y * 0.985, Math.max(1, 0.016 * m), 0, Math.PI * 2); c.fillStyle = HULL.rivet; c.fill();
+        });
+        sparkle(c, -0.36 * W, -0.36 * H, 0.04 * W, 0.95);
       }, Math.ceil(0.08 * w));
     }
     var bw = w * (opt.plain ? 0.94 : 0.66), bh = h * (opt.plain ? 0.94 : 0.66);
@@ -1002,286 +1063,289 @@
     ctx.restore();
   }
 
-  // ================================================================ public: the dig site
+  // ================================================================ public: the space station
   function isPastel(hex) { return isHex(hex) && lum(hex) > 0.45 && saturation(hex) < 0.75; }
+  function firstHex() { for (var i = 0; i < arguments.length; i++) if (isHex(arguments[i])) return arguments[i]; return null; }
   function siteCols(tree, season) {
     tree = tree || {};
-    var rock, dark;
-    if (isHex(tree.rock)) {   // the world's own rock colours (calmed a little toward sand so the stones pop)
-      rock = mix(tree.rock, ROCKS.sand[0], 0.3); dark = isHex(tree.rockDark) ? mix(tree.rockDark, ROCKS.sand[1], 0.2) : mix(rock, '#5A4632', 0.4);
-    } else if (tree.rock != null) { var p = pick(tree.rock, ROCKS, ROCKS.sand); rock = p[0]; dark = p[1] || mix(rock, '#5A4632', 0.4); }
-    else if (isHex(tree.bark)) {
-      rock = mix(tree.bark, ROCKS.sand[0], 0.7);
-      dark = isHex(tree.barkDark) ? mix(tree.barkDark, ROCKS.sand[1], 0.55) : mix(rock, '#5A4632', 0.4);
-    } else if (typeof tree.bark === 'string' && ROCKS[tree.bark]) { rock = ROCKS[tree.bark][0]; dark = ROCKS[tree.bark][1]; }
-    else { var keys = Object.keys(ROCKS), k = keys[Math.abs(num(tree.seed, 0) | 0) % keys.length]; rock = ROCKS[k][0]; dark = ROCKS[k][1]; }
+    var base, dark, src = firstHex(tree.frame, tree.rock, tree.bark), srcD = firstHex(tree.frameDark, tree.rockDark, tree.barkDark);
+    var keyed = typeof tree.frame === 'string' && !isHex(tree.frame) ? tree.frame : typeof tree.rock === 'string' && !isHex(tree.rock) ? tree.rock :
+      typeof tree.bark === 'string' && !isHex(tree.bark) ? tree.bark : null;
+    if (src) {   // the world's colour only TINTS the lilac steel (the station stays calm whatever the world picks)
+      base = mix(src, STEEL, 0.78); dark = srcD ? mix(srcD, STEELS.lilac[1], 0.72) : mix(base, '#4A4668', 0.4);
+    } else if (keyed != null) { var p = pick(keyed, STEELS, STEELS.lilac); base = p[0]; dark = p[1] || mix(base, '#4A4668', 0.4); }
+    else { var keys = Object.keys(STEELS), k = keys[Math.abs(num(tree.seed, 0) | 0) % keys.length]; base = STEELS[k][0]; dark = STEELS[k][1]; }
     var st = SEASON_TINT[clamp(season | 0, 0, 3)];
-    rock = mix(rock, st[0], st[1]); dark = mix(dark, st[0], st[1] * 0.7);
+    base = mix(base, st[0], st[1]); dark = mix(dark, st[0], st[1] * 0.6);
     var kind = KINDS.indexOf(tree.kind) >= 0 ? tree.kind : KIND_ALIAS[tree.kind] || KINDS[Math.abs(num(tree.seed, 0) | 0) % 3];
-    var ledge = isHex(tree.ledge) ? mix(mix(tree.ledge, rock, 0.35), st[0], st[1]) : mix(rock, dark, 0.38);
-    var ledgeDark = isHex(tree.ledgeDark) ? mix(mix(tree.ledgeDark, dark, 0.3), st[0], st[1] * 0.7) : mix(dark, '#5A4632', 0.25);
-    var flag = isHex(tree.flag) ? mix(tree.flag, '#F2E6D0', 0.38) : isPastel(tree.flower) ? tree.flower : null;
-    return {
-      wall: rock, wallLight: mix(rock, '#FFFFFF', 0.22), wallDark: mix(rock, dark, 0.38), dark: dark,
-      ledgeTop: mix(rock, '#FFFFFF', 0.5), ledge: ledge, ledgeDark: ledgeDark,
-      pillar: mix(rock, dark, 0.12), pillarLight: mix(rock, '#FFFFFF', 0.25),
-      line: mix(dark, '#3A2E2A', 0.45),
-      moss: isHex(tree.fern) ? mix(tree.fern, MOSS, 0.5) : isHex(tree.moss) ? mix(tree.moss, MOSS, 0.5) : MOSS,
-      flag: flag,
+    var railSrc = firstHex(tree.rail, tree.ledge), railDSrc = firstHex(tree.railDark, tree.ledgeDark);
+    var rail = railSrc ? mix(railSrc, mix(base, dark, 0.2), 0.8) : mix(base, dark, 0.2);
+    var railDark = railDSrc ? mix(railDSrc, mix(dark, '#4A4668', 0.2), 0.75) : mix(dark, '#4A4668', 0.2);
+    var flag = isHex(tree.flag) ? mix(tree.flag, '#ECE8F4', 0.42) : isPastel(tree.flower) ? tree.flower : null;
+    var padc = isHex(tree.light) ? mix(tree.light, PADGLOW, 0.5) : PADGLOW;
+    var T = {
+      frame: base, frameLight: mix(base, '#FFFFFF', 0.35), frameDark: mix(base, dark, 0.45), dark: dark,
+      rail: rail, railTop: mix(base, '#FFFFFF', 0.55), railDark: railDark,
+      pylon: mix(base, dark, 0.12), pylonLight: mix(base, '#FFFFFF', 0.32),
+      line: mix(dark, NAVY, 0.55), panel: '#1C1F44', flag: flag, pad: padc,
       kind: kind, seed: num(tree.seed, 1) >>> 0, season: clamp(season | 0, 0, 3)
     };
+    // Bao's names (tests / shared code)
+    T.wall = T.frame; T.wallLight = T.frameLight; T.wallDark = T.frameDark; T.ledge = T.rail; T.ledgeTop = T.railTop; T.ledgeDark = T.railDark;
+    T.pillar = T.pylon; T.pillarLight = T.pylonLight; T.moss = MOSS;
+    return T;
+  }
+  function inferPods(R, row, idx, rect) {
+    if (row.pods) return row.pods;
+    if (rect && Array.isArray(rect.pods) && Array.isArray(rect.pods[idx])) return rect.pods[idx].filter(function (x) { return isFinite(+x); }).map(Number);
+    // the world's grid: pods start at x + pad, gap = max(18, 0.16·cw)
+    var cw = R.cw, gap = Math.max(18, 0.16 * cw), gx0 = R.x + R.pad, gw = R.w - 2 * R.pad;
+    var cols = Math.max(1, Math.round((gw + gap) / (cw + gap)));
+    var step = cols > 1 ? (gw - cw) / (cols - 1) : 0, out = [];
+    for (var i = 0; i < cols; i++) {
+      var x = cols > 1 ? gx0 + cw / 2 + i * step : gx0 + gw / 2;
+      if (x - cw / 2 >= row.x0 - 2 && x + cw / 2 <= row.x1 + 2) out.push(x);
+    }
+    return out;
   }
   function siteGeom(rect) {
     var R = { x: num(rect.x, 0), y: num(rect.y, 0), w: Math.max(20, num(rect.w, 300)), h: Math.max(20, num(rect.h, 300)) };
     R.pad = Math.max(10, num(rect.pad, 26));
     R.cw = num(rect.cw, 0) > 10 ? num(rect.cw, 0) : Math.max(R.pad / 0.22, 118);
     R.roofH = Math.max(12, num(rect.roofH, 0.3 * R.cw));
-    R.th = num(rect.ledgeH, 0) > 2 ? num(rect.ledgeH, 0) : 0.16 * R.cw;
+    R.lift = 0.1 * R.cw;                                                   // rail top = row.y + 0.10·cw (the pods hover)
+    R.th = num(rect.railH, 0) > 2 ? num(rect.railH, 0) : Math.max(6, 0.09 * R.cw);
     R.ground = R.y + R.h;
-    R.rows = (rect.rows || []).filter(function (q) { return q && isFinite(+q.y); }).map(function (q) {
+    var raw = rect.rows || [];
+    R.rows = [];
+    raw.forEach(function (q, idx) {
+      if (!q || !isFinite(+q.y)) return;
       var x0 = num(q.x0, R.x + R.pad), x1 = num(q.x1, R.x + R.w - R.pad);
-      return { y: +q.y, x0: x0, x1: x1, e0: x0 - 0.3 * R.cw, e1: x1 + 0.3 * R.cw };
+      var row = { y: +q.y, x0: x0, x1: x1, e0: x0 - 0.3 * R.cw, e1: x1 + 0.3 * R.cw, railY: +q.y + R.lift,
+        pods: Array.isArray(q.pods) ? q.pods.filter(function (x) { return isFinite(+x); }).map(Number) : null };
+      row.pods = inferPods(R, row, idx, rect);
+      R.rows.push(row);
     });
     return R;
   }
-  function pillarSpec(R, side) {   // [outer x, inner x]; the inner edge never reaches a stone (stones start at x + pad)
-    var inner = side < 0 ? R.x + 0.62 * R.pad : R.x + R.w - 0.62 * R.pad, wd = Math.max(16, 1.05 * R.pad);
+  function pillarSpec(R, side) {   // [outer x, inner x]; the inner edge never reaches a pod (pods start at x + pad)
+    var inner = side < 0 ? R.x + 0.62 * R.pad : R.x + R.w - 0.62 * R.pad, wd = Math.max(14, 0.85 * R.pad);
     return { side: side, x0: side < 0 ? inner - wd : inner, x1: side < 0 ? inner : inner + wd, inner: inner, top: R.y - 0.45 * R.roofH };
   }
-  function topEdge(R, x) {   // the terrace's top rim y at x (gentle bumps)
-    var u = (x - R.x) / R.w;
-    return R.y + R.roofH * (0.06 * Math.sin(u * 9.4 + 0.5) + 0.04 * Math.sin(u * 23 + 1.3));
+  function rod(ctx, x0, y0, x1, y1, wd, T) {   // a steel rod: outline, body, highlight
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    ctx.lineWidth = wd + 2.4; ctx.strokeStyle = T.line; ctx.stroke();
+    ctx.lineWidth = wd; ctx.strokeStyle = T.pylon; ctx.stroke();
   }
-  function lumpyRect(ctx, x0, y0, x1, y1, r, rr0, amp) {   // a slab: flat top, rounded ends, a lumpy bottom edge
-    var n = Math.max(6, Math.round((x1 - x0) / 18)), q = rng(Math.round(x0 * 7 + y0 * 13));
-    ctx.beginPath(); ctx.moveTo(x0 + r, y0); ctx.lineTo(x1 - r, y0);
-    ctx.quadraticCurveTo(x1, y0, x1, y0 + r); ctx.quadraticCurveTo(x1, y1, x1 - r, y1);
-    for (var i = n - 1; i >= 1; i--) { var x = x0 + r + (x1 - x0 - 2 * r) * i / n; ctx.lineTo(x, y1 + (q() - 0.4) * amp); }
-    ctx.lineTo(x0 + r, y1); ctx.quadraticCurveTo(x0, y1, x0, y0 + r); ctx.quadraticCurveTo(x0, y0, x0 + r, y0);
-    ctx.closePath();
-  }
-  function drawBone(ctx, x, y, L, rot, color) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = color;
-    rr(ctx, -L / 2, -L * 0.08, L, L * 0.16, L * 0.08); ctx.fill();
-    [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { ctx.beginPath(); ctx.arc(s * L / 2, t * L * 0.09, L * 0.11, 0, Math.PI * 2); ctx.fill(); }); });
-    ctx.restore();
-  }
-  function drawShell(ctx, x, y, r, color) {
-    ctx.save(); ctx.translate(x, y); ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, r * 0.18); ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (var j = 0; j <= 30; j++) { var th = j / 30 * 4 * Math.PI, rad = r * Math.exp(-0.18 * th); if (j) ctx.lineTo(Math.cos(th) * rad, Math.sin(th) * rad); else ctx.moveTo(Math.cos(th) * rad, Math.sin(th) * rad); }
-    ctx.stroke(); ctx.restore();
-  }
-  function tuft(ctx, x, y, s, T, q) {   // season decor on a surface at (x, y)
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (T.season === 0) {   // moss + tiny flowers
-      ctx.fillStyle = T.moss; ctx.strokeStyle = mix(T.moss, '#2E4A22', 0.45); ctx.lineWidth = Math.max(1, s * 0.06);
-      ctx.beginPath(); ctx.moveTo(x - s, y + 1);
-      ctx.quadraticCurveTo(x - s * 0.9, y - s * 0.55, x - s * 0.4, y - s * 0.45); ctx.quadraticCurveTo(x - s * 0.1, y - s * 0.85, x + s * 0.35, y - s * 0.5);
-      ctx.quadraticCurveTo(x + s * 0.95, y - s * 0.5, x + s, y + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
-      for (var i = 0; i < 2; i++) {
-        var fx = x + (q() - 0.5) * s * 1.2, fy = y - s * (0.55 + 0.25 * q()), fc = i ? '#F6C9D8' : '#FFFFFF';
-        for (var p = 0; p < 5; p++) { var a = p * 1.2566; ctx.beginPath(); ctx.arc(fx + Math.cos(a) * s * 0.12, fy + Math.sin(a) * s * 0.12, s * 0.1, 0, Math.PI * 2); ctx.fillStyle = fc; ctx.fill(); }
-        ctx.beginPath(); ctx.arc(fx, fy, s * 0.08, 0, Math.PI * 2); ctx.fillStyle = '#F2C94C'; ctx.fill();
-      }
-    } else if (T.season === 1) {   // dry grass blades
-      for (var b = 0; b < 6; b++) {
-        var bx = x + (b - 2.5) * s * 0.22, hgt = s * (0.6 + 0.5 * q()), lean = (q() - 0.5) * s * 0.5;
-        ctx.beginPath(); ctx.moveTo(bx, y + 1); ctx.quadraticCurveTo(bx + lean * 0.3, y - hgt * 0.6, bx + lean, y - hgt);
-        ctx.lineWidth = Math.max(1.4, s * 0.09); ctx.strokeStyle = DRYGRASS[1]; ctx.stroke();
-        ctx.lineWidth = Math.max(0.8, s * 0.045); ctx.strokeStyle = DRYGRASS[0]; ctx.stroke();
-      }
-    } else if (T.season === 2) {   // fallen ginkgo fans
-      for (var g = 0; g < 3; g++) ginkgo(ctx, x + (g - 1) * s * 0.8, y - s * 0.2, s * 0.85, (q() - 0.5) * 1.6 + (g - 1) * 0.5);
-    }
-  }
-  function ginkgo(ctx, x, y, s, rot) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-    ctx.beginPath(); ctx.moveTo(0, 0.1 * s); ctx.lineTo(0, 0.55 * s); ctx.lineWidth = Math.max(1, 0.08 * s); ctx.strokeStyle = GINKGO[1]; ctx.lineCap = 'round'; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, 0.12 * s);
-    ctx.lineTo(-0.55 * s, -0.42 * s); ctx.quadraticCurveTo(-0.3 * s, -0.62 * s, -0.04 * s, -0.5 * s); ctx.lineTo(0, -0.36 * s);
-    ctx.lineTo(0.04 * s, -0.5 * s); ctx.quadraticCurveTo(0.3 * s, -0.62 * s, 0.55 * s, -0.42 * s); ctx.closePath();
-    ctx.fillStyle = GINKGO[0]; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.06 * s); ctx.strokeStyle = GINKGO[1]; ctx.stroke();
-    ctx.restore();
-  }
-  function snowCap(ctx, x0, x1, y, s, q) {   // a lumpy snow cap whose base is y; top ≤ y − 0.28 s; drips below
-    var n = Math.max(3, Math.round((x1 - x0) / (s * 1.4)));
-    ctx.beginPath(); ctx.moveTo(x0, y + s * 0.15);
-    ctx.quadraticCurveTo(x0 - s * 0.15, y - s * 0.15, x0 + s * 0.3, y - s * 0.22);
-    for (var i = 1; i <= n; i++) { var x = x0 + (x1 - x0) * i / n; ctx.quadraticCurveTo(x - (x1 - x0) / n / 2, y - s * (0.28 + 0.08 * q()), x - (i === n ? s * 0.3 : 0), y - s * 0.2); }
-    ctx.quadraticCurveTo(x1 + s * 0.15, y - s * 0.15, x1, y + s * 0.15);
+  function snowCap(ctx, x0, x1, y, s, q) {   // a little frost cap whose base is y
+    var n = Math.max(2, Math.round((x1 - x0) / (s * 1.6)));
+    ctx.beginPath(); ctx.moveTo(x0, y + s * 0.12);
+    ctx.quadraticCurveTo(x0 - s * 0.1, y - s * 0.14, x0 + s * 0.25, y - s * 0.2);
+    for (var i = 1; i <= n; i++) { var x = x0 + (x1 - x0) * i / n; ctx.quadraticCurveTo(x - (x1 - x0) / n / 2, y - s * (0.26 + 0.08 * q()), x - (i === n ? s * 0.25 : 0), y - s * 0.18); }
+    ctx.quadraticCurveTo(x1 + s * 0.1, y - s * 0.14, x1, y + s * 0.12);
     for (var j = n; j >= 1; j--) {
-      var xd = x0 + (x1 - x0) * (j - 0.5) / n, drip = q() < 0.45 ? s * (0.35 + 0.3 * q()) : s * 0.12;
-      ctx.quadraticCurveTo(xd + s * 0.2, y + drip, xd, y + drip * 0.9); ctx.quadraticCurveTo(xd - s * 0.25, y + drip, x0 + (x1 - x0) * (j - 1) / n + 1, y + s * 0.12);
+      var xd = x0 + (x1 - x0) * (j - 0.5) / n, drip = q() < 0.4 ? s * (0.28 + 0.2 * q()) : s * 0.1;
+      ctx.quadraticCurveTo(xd + s * 0.16, y + drip, xd, y + drip * 0.9); ctx.quadraticCurveTo(xd - s * 0.2, y + drip, x0 + (x1 - x0) * (j - 1) / n + 1, y + s * 0.1);
     }
     ctx.closePath();
-    var g = ctx.createLinearGradient(0, y - s * 0.3, 0, y + s * 0.6);
+    var g = ctx.createLinearGradient(0, y - s * 0.3, 0, y + s * 0.5);
     g.addColorStop(0, SNOW[0]); g.addColorStop(1, SNOW[1]);
-    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = Math.max(1, s * 0.06); ctx.strokeStyle = '#A9BCCF'; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = Math.max(1, s * 0.05); ctx.strokeStyle = '#A9BCCF'; ctx.lineJoin = 'round'; ctx.stroke();
   }
-  function drawPillar(ctx, R, T, P, q, lw) {
-    var x0 = P.x0, x1 = P.x1, top = P.top, bot = R.ground + 2, wd = x1 - x0;
-    ctx.lineJoin = 'round';
-    if (T.kind === 'stack') {   // stacked boulders, smaller toward the top
-      var y = bot, i = 0;
-      while (y > top + 4 && i < 30) {
-        var k = 1 - 0.25 * (bot - y) / Math.max(1, bot - top), hgt = wd * (1.0 + 0.3 * q()) * k, cx = (x0 + x1) / 2 + (q() - 0.5) * wd * 0.15;
-        hgt = Math.min(hgt, y - top + 2);
-        ell(ctx, cx, y - hgt / 2, wd * 0.62 * k + 3, hgt / 2 + 2, (q() - 0.5) * 0.25);
-        var g = ctx.createLinearGradient(cx - wd / 2, 0, cx + wd / 2, 0);
-        g.addColorStop(0, T.pillarLight); g.addColorStop(0.5, T.pillar); g.addColorStop(1, T.wallDark);
+  function drawPylon(ctx, R, T, P, q, lw) {
+    var x0 = P.x0, x1 = P.x1, top = P.top, bot = R.ground + 2, wd = x1 - x0, cx = (x0 + x1) / 2;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // a foot plate on the planet ground
+    rr(ctx, x0 - 0.3 * wd, bot - 0.22 * wd, wd * 1.6, 0.26 * wd, 0.1 * wd);
+    ctx.fillStyle = T.frameDark; ctx.fill(); ctx.lineWidth = lw * 0.8; ctx.strokeStyle = T.line; ctx.stroke();
+    if (T.kind === 'stack') {   // stacked round modules with little windows
+      var y = bot - 0.2 * wd, i = 0;
+      while (y > top + 4 && i < 40) {
+        var hgt = Math.min(wd * (0.95 + 0.15 * q()), y - top + 2), mw = wd * 0.92;
+        rr(ctx, cx - mw / 2, y - hgt, mw, hgt, Math.min(hgt, mw) * 0.4);
+        var g = ctx.createLinearGradient(cx - mw / 2, 0, cx + mw / 2, 0);
+        g.addColorStop(0, T.pylonLight); g.addColorStop(0.5, T.pylon); g.addColorStop(1, T.frameDark);
         ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-        ell(ctx, cx - wd * 0.18, y - hgt * 0.7, wd * 0.12, hgt * 0.08, -0.4); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill();
-        y -= hgt * 0.86; i++;
+        if (hgt > wd * 0.5) {
+          ctx.beginPath(); ctx.arc(cx, y - hgt / 2, wd * 0.16, 0, Math.PI * 2); ctx.fillStyle = '#3A3F6E'; ctx.fill();
+          ctx.lineWidth = Math.max(1, lw * 0.6); ctx.strokeStyle = T.line; ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx, y - hgt / 2, wd * 0.1, 0, Math.PI * 2); ctx.fillStyle = rgba(LIGHTS[i % 3], 0.75); ctx.fill();
+        }
+        rr(ctx, cx - mw * 0.36, y - 0.08 * wd, mw * 0.72, 0.12 * wd, 0.05 * wd); ctx.fillStyle = T.frameDark; ctx.fill();   // the joint
+        y -= hgt; i++;
       }
-      return y;
+      return top;
     }
-    // block (stacked squared stones) or spire (one tapering column with strata)
-    var taper = T.kind === 'spire' ? 0.22 : 0.04;
-    function shape() {
+    if (T.kind === 'spire') {   // a tapering mast with panel lines + a little dish on top
+      var tp = 0.24;
       ctx.beginPath();
-      ctx.moveTo(x0 - wd * 0.08, bot); ctx.lineTo(x0 + wd * taper, top + wd * 0.18);
-      ctx.quadraticCurveTo(x0 + wd * taper, top, x0 + wd * (taper + 0.2), top);
-      ctx.lineTo(x1 - wd * (taper + 0.2), top); ctx.quadraticCurveTo(x1 - wd * taper, top, x1 - wd * taper, top + wd * 0.18);
-      ctx.lineTo(x1 + wd * 0.08, bot); ctx.closePath();
+      ctx.moveTo(x0, bot); ctx.lineTo(x0 + wd * tp, top + wd * 0.2); ctx.quadraticCurveTo(cx, top - wd * 0.1, x1 - wd * tp, top + wd * 0.2);
+      ctx.lineTo(x1, bot); ctx.closePath();
+      var g2 = ctx.createLinearGradient(x0, 0, x1, 0);
+      g2.addColorStop(0, T.pylonLight); g2.addColorStop(0.45, T.pylon); g2.addColorStop(1, T.frameDark);
+      ctx.fillStyle = g2; ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.strokeStyle = rgba(T.dark, 0.45); ctx.lineWidth = Math.max(1, lw * 0.6);
+      for (var yy = bot - wd * 1.2; yy > top + wd * 0.5; yy -= wd * 1.2) { ctx.beginPath(); ctx.moveTo(x0 - 4, yy); ctx.lineTo(x1 + 4, yy); ctx.stroke(); }
+      ctx.fillStyle = rgba(T.dark, 0.16); ctx.fillRect(cx + wd * 0.12, top - 4, wd, bot - top + 8);
+      ctx.restore();
+      ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+      return top;
     }
-    shape();
-    var g2 = ctx.createLinearGradient(x0, 0, x1, 0);
-    g2.addColorStop(0, T.pillarLight); g2.addColorStop(0.45, T.pillar); g2.addColorStop(1, T.wallDark);
-    ctx.fillStyle = g2; ctx.fill();
-    ctx.save(); ctx.clip();
-    ctx.strokeStyle = rgba(T.dark, 0.5); ctx.lineWidth = Math.max(1, lw * 0.7); ctx.lineCap = 'round';
-    var step = T.kind === 'spire' ? wd * 0.7 : wd * 1.25, row = 0;
-    for (var yy = bot - step; yy > top + step * 0.3; yy -= step, row++) {
-      ctx.beginPath(); ctx.moveTo(x0 - wd, yy + Math.sin(yy * 0.07) * 2); ctx.lineTo(x1 + wd, yy - Math.sin(yy * 0.05) * 2); ctx.stroke();
-      if (T.kind === 'block') { var xj = x0 + wd * (row % 2 ? 0.35 : 0.65); ctx.beginPath(); ctx.moveTo(xj, yy); ctx.lineTo(xj, yy + step); ctx.stroke(); }
+    // block: an open lattice truss (two uprights, rungs, zigzag braces)
+    var ux0 = x0 + 0.16 * wd, ux1 = x1 - 0.16 * wd, rw = Math.max(2.5, 0.14 * wd), step = Math.max(14, 0.9 * (ux1 - ux0));
+    var yb = bot - 0.2 * wd, k = 0;
+    for (var yr = yb; yr > top + step * 0.5; yr -= step, k++) {
+      var y2 = Math.max(top, yr - step);
+      rod(ctx, k % 2 ? ux0 : ux1, yr, k % 2 ? ux1 : ux0, y2, rw * 0.7, T);
     }
-    ctx.fillStyle = rgba(T.dark, 0.18); ctx.fillRect(x1 - wd * 0.3, top - 4, wd * 0.5, bot - top + 8);
-    ctx.restore();
-    shape(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-    ell(ctx, x0 + wd * 0.3, top + wd * 0.3, wd * 0.1, wd * 0.05, -0.5); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    for (yr = yb; yr >= top; yr -= step) rod(ctx, ux0, yr, ux1, yr, rw * 0.8, T);
+    rod(ctx, ux0, bot - 0.2 * wd, ux0, top, rw, T); rod(ctx, ux1, bot - 0.2 * wd, ux1, top, rw, T);
+    ctx.beginPath(); ctx.moveTo(ux0 - rw * 0.2, bot - 0.2 * wd); ctx.lineTo(ux0 - rw * 0.2, top);
+    ctx.lineWidth = Math.max(1, rw * 0.3); ctx.strokeStyle = T.pylonLight; ctx.stroke();
     return top;
+  }
+  // antenna masts on the top band: [x, top y, light index]
+  function mastSpots(R, T) {
+    var x0 = R.x + 1.1 * R.pad, x1 = R.x + R.w - 1.1 * R.pad, n = Math.max(2, Math.round((x1 - x0) / Math.max(70, 1.05 * R.cw))), out = [];
+    var beamTop = R.y - 0.66 * R.roofH;
+    for (var i = 0; i <= n; i++) {
+      var x = x0 + (x1 - x0) * i / n, tall = (i + T.seed) % 2 === 0;
+      out.push([x, beamTop - R.roofH * (tall ? 0.62 : 0.4), (i + T.seed) % LIGHTS.length]);
+    }
+    return out;
+  }
+  function drawPad(ctx, x, y, w, opt) {
+    opt = opt || {};
+    x = num(x, 0); y = num(y, 0); w = Math.max(8, num(w, 120));
+    var lt = clamp(num(opt.light, 0), 0, 1), c = isHex(opt.color) ? opt.color : PADGLOW;
+    var rx = 0.3 * w, ry = 0.075 * w, lw = Math.max(1.2, 0.016 * w);
+    ctx.save();
+    // the soft light cone up toward the pod
+    var cg = ctx.createLinearGradient(0, y, 0, y - 0.16 * w);
+    cg.addColorStop(0, rgba(c, 0.38 + 0.3 * lt)); cg.addColorStop(1, rgba(c, 0));
+    ctx.beginPath(); ctx.moveTo(x - 0.24 * w, y); ctx.lineTo(x - 0.3 * w, y - 0.16 * w); ctx.lineTo(x + 0.3 * w, y - 0.16 * w); ctx.lineTo(x + 0.24 * w, y); ctx.closePath();
+    ctx.fillStyle = cg; ctx.fill();
+    // the dish
+    ell(ctx, x, y + 0.012 * w, rx, ry, 0);
+    var g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+    g.addColorStop(0, '#D9DCEC'); g.addColorStop(1, '#8C8FB2');
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = opt.line || '#4E4A70'; ctx.stroke();
+    // the glowing ring
+    ell(ctx, x, y + 0.008 * w, 0.22 * w, 0.05 * w, 0);
+    ctx.lineWidth = Math.max(3, 0.04 * w); ctx.strokeStyle = rgba(c, 0.4 + 0.3 * lt); ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, 0.016 * w); ctx.strokeStyle = rgba('#FFFFFF', 0.85); ctx.stroke();
+    // a little centre light
+    ell(ctx, x, y + 0.008 * w, 0.06 * w, 0.016 * w, 0); ctx.fillStyle = rgba(c, 0.9); ctx.fill();
+    ctx.restore();
   }
   function paintSite(ctx, R, T) {
     var q = rng(T.seed * 7919 + 13), lw = Math.max(1.6, Math.min(3.4, R.cw / 40)), cw = R.cw, th = R.th;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // ---- 1. the terrace wall
-    var xL = R.x + 0.1 * R.pad, xR = R.x + R.w - 0.1 * R.pad, n = 24;
-    ctx.beginPath(); ctx.moveTo(xL - 0.3 * R.pad, R.ground + 2);
-    ctx.quadraticCurveTo(xL - 0.25 * R.pad, topEdge(R, xL), xL + 0.3 * R.pad, topEdge(R, xL + 0.3 * R.pad));
-    for (var i = 1; i <= n; i++) { var x = xL + 0.3 * R.pad + (xR - xL - 0.6 * R.pad) * i / n; ctx.lineTo(x, topEdge(R, x)); }
-    ctx.quadraticCurveTo(xR + 0.25 * R.pad, topEdge(R, xR), xR + 0.3 * R.pad, R.ground + 2);
-    ctx.closePath();
-    var wg = ctx.createLinearGradient(0, R.y, 0, R.ground);
-    wg.addColorStop(0, T.wallLight); wg.addColorStop(0.35, T.wall); wg.addColorStop(1, mix(T.wall, T.wallDark, 0.55));
-    ctx.fillStyle = wg; ctx.fill();
+    var PL = pillarSpec(R, -1), PR = pillarSpec(R, 1);
+    var beamTop = R.y - 0.66 * R.roofH, beamBot = R.y - 0.14 * R.roofH, chord = Math.max(4, 0.16 * R.roofH);
+    // ---- 1. a faint back panel between the pylons (calms the stars behind the pods) + thin cross braces
+    var px0 = PL.inner - 2, px1 = PR.inner + 2;
+    rr(ctx, px0, beamBot, px1 - px0, R.ground - beamBot, Math.min(18, 0.12 * cw));
+    ctx.fillStyle = rgba(T.panel, 0.32); ctx.fill();
     ctx.save(); ctx.clip();
-    // strata bands + lines
-    var sb = Math.max(18, 0.42 * cw), k = 0;
-    for (var y = R.y + sb * 0.6; y < R.ground; y += sb, k++) {
-      var ph = q() * 6;
-      ctx.beginPath(); ctx.moveTo(R.x - 20, y);
-      for (var sx = R.x - 20; sx <= R.x + R.w + 20; sx += 24) ctx.lineTo(sx, y + Math.sin(sx * 0.018 + ph) * sb * 0.12);
-      ctx.lineTo(R.x + R.w + 20, y + sb * 0.5); ctx.lineTo(R.x - 20, y + sb * 0.5); ctx.closePath();
-      ctx.fillStyle = k % 2 ? rgba(T.wallDark, 0.13) : rgba('#FFFFFF', 0.08); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(R.x - 20, y);
-      for (sx = R.x - 20; sx <= R.x + R.w + 20; sx += 24) ctx.lineTo(sx, y + Math.sin(sx * 0.018 + ph) * sb * 0.12);
-      ctx.lineWidth = Math.max(1, lw * 0.5); ctx.strokeStyle = rgba(T.dark, 0.22); ctx.stroke();
-    }
-    // the recess behind each row of stones (depth: darker toward the ledge)
-    R.rows.forEach(function (row) {
-      var g = ctx.createLinearGradient(0, row.y - cw * 1.05, 0, row.y);
-      g.addColorStop(0, rgba(T.dark, 0)); g.addColorStop(0.6, rgba(T.dark, 0.12)); g.addColorStop(1, rgba(T.dark, 0.3));
-      ctx.fillStyle = g; ctx.fillRect(row.e0, row.y - cw * 1.05, row.e1 - row.e0, cw * 1.05);
-    });
-    // embedded fossils and pebbles (low contrast)
-    var nf = Math.max(3, Math.round(R.w * R.h / 60000));
-    for (var f = 0; f < nf; f++) {
-      var fx = R.x + R.w * (0.08 + 0.84 * q()), fy = R.y + R.h * (0.1 + 0.85 * q()), kind = f % 3;
-      if (kind === 0) drawBone(ctx, fx, fy, cw * (0.22 + 0.1 * q()), (q() - 0.5) * 2, rgba(T.wallLight, 0.75));
-      else if (kind === 1) drawShell(ctx, fx, fy, cw * 0.08, rgba(T.dark, 0.3));
-      else { ell(ctx, fx, fy, cw * 0.06, cw * 0.04, q()); ctx.fillStyle = rgba(T.wallDark, 0.45); ctx.fill(); }
+    var bands = [beamBot].concat(R.rows.map(function (r) { return r.railY + th; })).concat([R.ground]);
+    ctx.lineWidth = Math.max(1, lw * 0.6); ctx.strokeStyle = rgba(T.frameLight, 0.12);
+    for (var bi = 0; bi < bands.length - 1; bi++) {
+      var ya = bands[bi], yb = bands[bi + 1], nb = Math.max(1, Math.round((px1 - px0) / Math.max(80, 1.3 * cw)));
+      for (var j = 0; j < nb; j++) {
+        var xa = px0 + (px1 - px0) * j / nb, xb = px0 + (px1 - px0) * (j + 1) / nb;
+        ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.moveTo(xb, ya); ctx.lineTo(xa, yb); ctx.stroke();
+      }
     }
     ctx.restore();
-    ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-    // ---- 2. pillars (behind the ledges)
-    var PL = pillarSpec(R, -1), PR = pillarSpec(R, 1);
-    var topL = drawPillar(ctx, R, T, PL, q, lw), topR = drawPillar(ctx, R, T, PR, q, lw);
-    // ---- 3. the fence + dig flags along the top band
-    var fx0 = R.x + 0.9 * R.pad, fx1 = R.x + R.w - 0.9 * R.pad, np = Math.max(2, Math.round((fx1 - fx0) / Math.max(60, 0.95 * cw)));
-    var postH = 0.72 * R.roofH, posts = [];
-    for (var p = 0; p <= np; p++) { var px = fx0 + (fx1 - fx0) * p / np; posts.push([px, topEdge(R, px) + 0.08 * R.roofH]); }
-    [0.62, 0.3].forEach(function (hk) {   // two sagging ropes
-      ctx.beginPath(); ctx.moveTo(posts[0][0], posts[0][1] - postH * hk);
-      for (var j = 1; j < posts.length; j++) {
-        var a = posts[j - 1], b = posts[j];
-        ctx.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - postH * hk + postH * 0.22, b[0], b[1] - postH * hk);
-      }
-      ctx.lineWidth = Math.max(2, 0.022 * cw); ctx.strokeStyle = WOOD.ropeDark; ctx.stroke();
-      ctx.lineWidth = Math.max(1, 0.011 * cw); ctx.strokeStyle = WOOD.rope; ctx.stroke();
-    });
-    var pw = Math.max(4, 0.06 * cw);
-    posts.forEach(function (pp, j) {
-      rr(ctx, pp[0] - pw / 2, pp[1] - postH, pw, postH, pw * 0.35);
-      ctx.fillStyle = WOOD.base; ctx.fill(); ctx.lineWidth = Math.max(1, lw * 0.7); ctx.strokeStyle = WOOD.dark; ctx.stroke();
-      if (j % 2 === 0) {   // a pennant on a thin pole
-        var poleTop = pp[1] - postH - 0.55 * R.roofH, fc = T.flag && j % 4 === 0 ? T.flag : FLAGS[(j / 2 + T.seed) % FLAGS.length];
-        ctx.beginPath(); ctx.moveTo(pp[0], pp[1] - postH); ctx.lineTo(pp[0], poleTop); ctx.lineWidth = Math.max(1.2, 0.014 * cw); ctx.strokeStyle = WOOD.dark; ctx.stroke();
-        var fl = 0.28 * R.roofH + 6;
-        ctx.beginPath(); ctx.moveTo(pp[0], poleTop); ctx.quadraticCurveTo(pp[0] + fl * 0.9, poleTop + fl * 0.15, pp[0] + fl * 1.3, poleTop + fl * 0.42);
-        ctx.quadraticCurveTo(pp[0] + fl * 0.7, poleTop + fl * 0.5, pp[0], poleTop + fl * 0.85); ctx.closePath();
-        ctx.fillStyle = fc; ctx.fill(); ctx.lineWidth = Math.max(1, lw * 0.6); ctx.strokeStyle = mix(fc, '#3A2E2A', 0.45); ctx.stroke();
-        ctx.beginPath(); ctx.arc(pp[0], poleTop, Math.max(1.5, 0.016 * cw), 0, Math.PI * 2); ctx.fillStyle = WOOD.dark; ctx.fill();
+    // ---- 2. pylons
+    drawPylon(ctx, R, T, PL, q, lw); drawPylon(ctx, R, T, PR, q, lw);
+    // ---- 3. the top band: a truss beam (two chords + zigzag braces) and antenna masts with tiny signal flags
+    var bx0 = PL.x0 - 0.1 * R.pad, bx1 = PR.x1 + 0.1 * R.pad;
+    var nz = Math.max(4, Math.round((bx1 - bx0) / Math.max(18, 0.9 * (beamBot - beamTop))));
+    for (var z = 0; z < nz; z++) {
+      var za = bx0 + (bx1 - bx0) * z / nz, zb = bx0 + (bx1 - bx0) * (z + 1) / nz;
+      rod(ctx, z % 2 ? za : zb, beamTop + chord / 2, z % 2 ? zb : za, beamBot - chord / 2, Math.max(2, 0.45 * chord), T);
+    }
+    [beamTop, beamBot - chord].forEach(function (yy, n) {
+      rr(ctx, bx0, yy, bx1 - bx0, chord, chord / 2);
+      var g = ctx.createLinearGradient(0, yy, 0, yy + chord);
+      g.addColorStop(0, T.railTop); g.addColorStop(0.45, T.frame); g.addColorStop(1, T.frameDark);
+      ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+      if (n === 0) for (var b = 0; b < Math.max(3, Math.round((bx1 - bx0) / 46)); b++) {   // bolts
+        var xb2 = bx0 + chord + (bx1 - bx0 - 2 * chord) * (b + 0.5) / Math.max(3, Math.round((bx1 - bx0) / 46));
+        ctx.beginPath(); ctx.arc(xb2, yy + chord / 2, Math.max(0.8, chord * 0.14), 0, Math.PI * 2); ctx.fillStyle = T.frameDark; ctx.fill();
       }
     });
-    // ---- 4. ledges (one per row), with their shadow on the wall
+    var M = mastSpots(R, T);
+    // signal-flag line between the mast tips (sagging cable, tiny pastel triangles)
+    for (var m = 0; m < M.length - 1; m++) {
+      var a0 = M[m], a1 = M[m + 1], sx0 = a0[0], sy0 = a0[1] + 0.12 * R.roofH, sx1 = a1[0], sy1 = a1[1] + 0.12 * R.roofH;
+      var mx = (sx0 + sx1) / 2, my = Math.max(sy0, sy1) + 0.22 * R.roofH;
+      ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.quadraticCurveTo(mx, my, sx1, sy1);
+      ctx.lineWidth = Math.max(1, lw * 0.5); ctx.strokeStyle = CABLE.dark; ctx.stroke();
+      var nf = Math.max(2, Math.round((sx1 - sx0) / Math.max(14, 0.2 * cw))), fs = clamp(0.22 * R.roofH, 5, 14);
+      for (var f = 1; f < nf; f++) {
+        var u = f / nf, ua = 1 - u, fx = ua * ua * sx0 + 2 * ua * u * mx + u * u * sx1, fy = ua * ua * sy0 + 2 * ua * u * my + u * u * sy1;
+        var fc = T.flag && (f + m) % 3 === 0 ? T.flag : FLAGS[(f + m + T.seed) % FLAGS.length];
+        poly(ctx, [[fx - fs * 0.45, fy], [fx + fs * 0.45, fy], [fx, fy + fs]]);
+        ctx.fillStyle = fc; ctx.fill(); ctx.lineWidth = Math.max(0.8, lw * 0.4); ctx.strokeStyle = mix(fc, NAVY, 0.45); ctx.stroke();
+      }
+    }
+    M.forEach(function (S) {
+      rod(ctx, S[0], beamTop + chord * 0.3, S[0], S[1], Math.max(1.6, 0.022 * cw), T);
+      ctx.beginPath(); ctx.arc(S[0], S[1], Math.max(2.4, 0.032 * cw), 0, Math.PI * 2); ctx.fillStyle = '#E9E6F5'; ctx.fill();
+      ctx.lineWidth = Math.max(1, lw * 0.6); ctx.strokeStyle = T.line; ctx.stroke();
+    });
+    // ---- 4. rails (one per row) with their docking pads
     R.rows.forEach(function (row) {
-      var y0 = row.y, y1 = row.y + th;
-      var sg = ctx.createLinearGradient(0, y1, 0, y1 + 0.28 * cw);
-      sg.addColorStop(0, rgba(T.dark, 0.45)); sg.addColorStop(1, rgba(T.dark, 0));
-      ctx.fillStyle = sg; ctx.fillRect(row.e0 + 0.1 * cw, y1 - 2, row.e1 - row.e0 - 0.2 * cw, 0.28 * cw);
-      lumpyRect(ctx, row.e0, y0, row.e1, y1, Math.min(th * 0.5, 14), 0, th * 0.12);
-      var lg = ctx.createLinearGradient(0, y0, 0, y1);
-      lg.addColorStop(0, T.ledgeTop); lg.addColorStop(0.28, mix(T.ledgeTop, T.ledge, 0.25)); lg.addColorStop(0.3, T.ledge); lg.addColorStop(1, T.ledgeDark);
-      ctx.fillStyle = lg; ctx.fill();
-      ctx.save(); ctx.clip();
-      ctx.lineWidth = Math.max(1, lw * 0.6); ctx.strokeStyle = rgba(T.dark, 0.45);
-      for (var c = 0; c < Math.max(2, Math.round((row.e1 - row.e0) / 140)); c++) {   // little cracks on the front face
-        var cx = row.e0 + (row.e1 - row.e0) * (0.1 + 0.8 * q());
-        ctx.beginPath(); ctx.moveTo(cx, y0 + th * 0.34); ctx.lineTo(cx + th * 0.15, y0 + th * 0.6); ctx.lineTo(cx - th * 0.05, y1); ctx.stroke();
+      var y0 = row.railY, y1 = y0 + th, e0 = Math.max(row.e0, PL.x0), e1 = Math.min(row.e1, PR.x1);
+      var sg = ctx.createLinearGradient(0, y1, 0, y1 + 0.2 * cw);
+      sg.addColorStop(0, 'rgba(14,16,40,0.35)'); sg.addColorStop(1, 'rgba(14,16,40,0)');
+      ctx.fillStyle = sg; ctx.fillRect(e0 + 0.1 * cw, y1 - 2, e1 - e0 - 0.2 * cw, 0.2 * cw);
+      // little struts under the rail toward the back panel
+      for (var s = 0; s < Math.max(2, Math.round((e1 - e0) / Math.max(90, 1.2 * cw))) + 1; s++) {
+        var sx = e0 + 0.2 * cw + (e1 - e0 - 0.4 * cw) * s / Math.max(2, Math.round((e1 - e0) / Math.max(90, 1.2 * cw)));
+        rod(ctx, sx, y1, sx - 0.08 * cw, y1 + 0.12 * cw, Math.max(1.6, 0.025 * cw), T);
       }
-      ctx.beginPath(); ctx.moveTo(row.e0, y0 + th * 0.31); ctx.lineTo(row.e1, y0 + th * 0.31); ctx.strokeStyle = rgba(T.dark, 0.35); ctx.stroke();
-      ctx.restore();
-      lumpyRect(ctx, row.e0, y0, row.e1, y1, Math.min(th * 0.5, 14), 0, th * 0.12);
-      ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-    });
-    // ---- 5. season decor (behind the stones: only at ledge ends, pillar bases and the top rim)
-    var ds = Math.max(8, 0.13 * cw);
-    if (T.season === 3) {   // snow caps
-      R.rows.forEach(function (row) { snowCap(ctx, row.e0 - 2, row.e1 + 2, row.y + ds * 0.15, ds * 1.7, q); });
-      [PL, PR].forEach(function (P, j) { var tp = j ? topR : topL; snowCap(ctx, P.x0 - 2, P.x1 + 2, tp + ds * 0.15, ds * 1.1, q); });
-      snowCap(ctx, R.x + 1.7 * R.pad, R.x + R.w - 1.7 * R.pad, topEdge(R, R.x + R.w / 2) + ds * 0.2, ds * 0.9, q);
-      posts.forEach(function (pp) { ell(ctx, pp[0], pp[1] - postH, pw * 0.85, pw * 0.45, 0); ctx.fillStyle = SNOW[0]; ctx.fill(); });
-      // snow on the ground at the pillar bases
-      [PL, PR].forEach(function (P) { ell(ctx, (P.x0 + P.x1) / 2, R.ground, (P.x1 - P.x0) * 0.9, ds * 0.4, 0); ctx.fillStyle = SNOW[0]; ctx.fill(); });
-    } else {
-      R.rows.forEach(function (row) {
-        tuft(ctx, row.e0 + 0.15 * cw, row.y + 1, ds, T, q);
-        tuft(ctx, row.e1 - 0.15 * cw, row.y + 1, ds, T, q);
-        if (T.season === 2) {   // a few more ginkgo leaves lying along the ledge lip (they sit behind the stones)
-          for (var g = 0; g < Math.max(1, Math.round((row.e1 - row.e0) / 110)); g++) ginkgo(ctx, row.e0 + (row.e1 - row.e0) * (0.08 + 0.84 * q()), row.y + th * 0.45, ds * 0.8, Math.PI + (q() - 0.5) * 1.4);
-        }
+      rr(ctx, e0, y0, e1 - e0, th, th / 2);
+      var lg = ctx.createLinearGradient(0, y0, 0, y1);
+      lg.addColorStop(0, T.railTop); lg.addColorStop(0.35, T.rail); lg.addColorStop(1, T.railDark);
+      ctx.fillStyle = lg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+      // a row of tiny running lights along the front
+      var nl = Math.max(3, Math.round((e1 - e0) / Math.max(22, 0.28 * cw)));
+      for (var l = 0; l < nl; l++) {
+        var lx = e0 + th + (e1 - e0 - 2 * th) * (l + 0.5) / nl;
+        ctx.beginPath(); ctx.arc(lx, y0 + th * 0.62, Math.max(0.9, th * 0.12), 0, Math.PI * 2);
+        ctx.fillStyle = l % 2 ? rgba(T.pad, 0.85) : 'rgba(255,255,255,0.55)'; ctx.fill();
+      }
+      // end caps
+      [e0 + th * 0.5, e1 - th * 0.5].forEach(function (cx) {
+        ctx.beginPath(); ctx.arc(cx, y0 + th / 2, th * 0.32, 0, Math.PI * 2); ctx.fillStyle = HULL.trim; ctx.fill();
+        ctx.lineWidth = Math.max(1, lw * 0.6); ctx.strokeStyle = T.line; ctx.stroke();
       });
-      [PL, PR].forEach(function (P) { tuft(ctx, (P.x0 + P.x1) / 2, R.ground, ds * 1.2, T, q); });
-      tuft(ctx, R.x + 1.4 * R.pad, topEdge(R, R.x + 1.4 * R.pad) + 2, ds, T, q);
-      tuft(ctx, R.x + R.w - 1.4 * R.pad, topEdge(R, R.x + R.w - 1.4 * R.pad) + 2, ds, T, q);
+      row.pods.forEach(function (x) { drawPad(ctx, x, y0, cw, { color: T.pad, line: T.line }); });
+    });
+    // ---- 5. winter: frost caps on the top beam and the rail ends
+    if (T.season === 3) {
+      var ds = Math.max(8, 0.12 * cw);
+      snowCap(ctx, bx0 + 2, bx0 + 0.25 * (bx1 - bx0), beamTop + 1, ds, q);
+      snowCap(ctx, bx1 - 0.22 * (bx1 - bx0), bx1 - 2, beamTop + 1, ds, q);
+      R.rows.forEach(function (row) {
+        var e0 = Math.max(row.e0, PL.x0), e1 = Math.min(row.e1, PR.x1);
+        snowCap(ctx, e0, e0 + 0.28 * cw, row.railY + 1, ds * 0.8, q);
+        snowCap(ctx, e1 - 0.28 * cw, e1, row.railY + 1, ds * 0.8, q);
+      });
     }
   }
   function siteBounds(R) {
     var x0 = R.x - 0.6 * R.pad, x1 = R.x + R.w + 0.6 * R.pad;
     R.rows.forEach(function (r) { x0 = Math.min(x0, r.e0); x1 = Math.max(x1, r.e1); });
-    var bx = Math.floor(x0 - 24), by = Math.floor(Math.min(R.y - 0.45 * R.roofH, R.y - 0.72 * R.roofH - 0.55 * R.roofH) - 0.2 * R.roofH - 24);
-    return { x: bx, y: by, w: Math.ceil(x1 + 24 - bx), h: Math.ceil(R.ground + 10 - by) };
+    var bx = Math.floor(x0 - 24), by = Math.floor(R.y - 0.66 * R.roofH - 0.62 * R.roofH - 0.2 * R.roofH - 24);
+    var bot = R.ground + 10;
+    R.rows.forEach(function (r) { bot = Math.max(bot, r.railY + R.th + 0.2 * R.cw + 4); });
+    return { x: bx, y: by, w: Math.ceil(x1 + 24 - bx), h: Math.ceil(bot - by) };
   }
   function paintSiteAt(c, R, T, night) {
     var Bd = siteBounds(R);
@@ -1299,15 +1363,16 @@
     tcache.unshift(e); if (tcache.length > TCACHE_MAX) tcache.length = TCACHE_MAX;
     return e;
   }
-  // the ledge top of a row (flat; the stones' bottoms rest on it)
+  // the pods' bottom line of a row (flat); the rail top is railY
   function vineY(row, x, t, i, sway) { return row ? num(row.y, 0) : 0; }
+  function railY(row, cw) { return row ? num(row.y, 0) + 0.1 * Math.max(0, num(cw, 120)) : 0; }
   function drawTree(ctx, rect, tree, opt) {
     opt = opt || {}; rect = rect || {};
     var season = clamp(num(opt.season, 0) | 0, 0, 3);
     var R = siteGeom(rect), T = siteCols(tree, season);
-    var light = clamp(num(opt.light, 0), 0, 1), night = clamp(num(opt.night, 0), 0, 1);
-    var key = ['s', T.wall, T.dark, T.moss, T.flag, T.kind, T.seed, season, Math.round(R.x), Math.round(R.y), Math.round(R.w), Math.round(R.h),
-      Math.round(R.pad), Math.round(R.roofH), Math.round(R.cw), R.rows.map(function (r) { return [Math.round(r.y), Math.round(r.x0), Math.round(r.x1)].join(','); }).join(';')].join('|');
+    var light = clamp(num(opt.light, 0), 0, 1), night = clamp(num(opt.night, 0), 0, 1), t = num(opt.t, 0);
+    var key = ['s', T.frame, T.dark, T.rail, T.flag, T.pad, T.kind, T.seed, season, Math.round(R.x), Math.round(R.y), Math.round(R.w), Math.round(R.h),
+      Math.round(R.pad), Math.round(R.roofH), Math.round(R.cw), R.rows.map(function (r) { return [Math.round(r.y), Math.round(r.x0), Math.round(r.x1)].concat(r.pods.map(Math.round)).join(','); }).join(';')].join('|');
     ctx.save();
     var Bd = siteBounds(R);
     var day = night < 0.999 && opt.cache !== false ? siteBitmap(ctx, R, T, false, key) : null;
@@ -1320,15 +1385,23 @@
         ctx.fillStyle = rgba('#1E2A4A', 0.32 * night); ctx.fillRect(Bd.x, Bd.y, Bd.w, Bd.h);
       }
     }
-    if (light > 0.01) {   // cheer: warm glow over the dig site
+    // live: the antenna lights blink softly (each on its own rhythm)
+    mastSpots(R, T).forEach(function (S, i) {
+      var on = 0.35 + 0.65 * Math.max(0, Math.sin(t * (1.6 + 0.37 * (i % 3)) + i * 1.9)), r = Math.max(2.4, 0.032 * R.cw);
+      var g = ctx.createRadialGradient(S[0], S[1], r * 0.2, S[0], S[1], r * 3.2);
+      g.addColorStop(0, rgba(LIGHTS[S[2]], 0.75 * on)); g.addColorStop(1, rgba(LIGHTS[S[2]], 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(S[0], S[1], r * 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(S[0], S[1], r * 0.7, 0, Math.PI * 2); ctx.fillStyle = rgba(mix(LIGHTS[S[2]], '#FFFFFF', 0.4), 0.5 + 0.5 * on); ctx.fill();
+    });
+    if (light > 0.01) {   // cheer: warm starlight glow over the station
       var g = ctx.createRadialGradient(R.x + R.w / 2, R.y + R.h * 0.3, 0, R.x + R.w / 2, R.y + R.h * 0.3, Math.max(R.w, R.h) * 0.8);
-      g.addColorStop(0, rgba('#FFF1C2', 0.4 * light)); g.addColorStop(1, rgba('#FFE29A', 0));
+      g.addColorStop(0, rgba('#FFF1C2', 0.32 * light)); g.addColorStop(1, rgba(GOLDGLOW, 0));
       ctx.fillStyle = g; ctx.fillRect(Bd.x, Bd.y, Bd.w, Bd.h);
     }
     ctx.restore();
   }
 
-  // ================================================================ bunting (cheer)
+  // ================================================================ signal-flag bunting (cheer)
   function drawGarland(ctx, x0, y0, x1, y1, t) {
     x0 = num(x0, 0); y0 = num(y0, 0); x1 = num(x1, x0 + 100); y1 = num(y1, y0); t = num(t, 0);
     var len = Math.max(1, Math.hypot(x1 - x0, y1 - y0)), sag = len * (0.08 + 0.01 * Math.sin(t * 1.4));
@@ -1353,18 +1426,20 @@
   }
 
   SP.PodArt = {
-    YELLOW_LINE: YELLOW_LINE,
-    COLORS: COLORS, SHAPES: SHAPES, THINGS: THINGS, STONE: STONE, GEODE: GEODE, UNDER: UNDER, AMBER: AMBER, HINT: HINT, FERN: FERN,
-    ROCKS: ROCKS, BARKS: BARKS, KINDS: KINDS, FLAGS: FLAGS, BUNTING: BUNTING, MOSS: MOSS, GINKGO: GINKGO, GOLD: GOLD, INK: INK, STEM: STEM,
+    YELLOW_LINE: YELLOW_LINE, NAVY: NAVY,
+    COLORS: COLORS, SHAPES: SHAPES, THINGS: THINGS, HULL: HULL, PORT: PORT, STONE: STONE, GEODE: GEODE, UNDER: UNDER,
+    AMBER: AMBER, GOLDGLOW: GOLDGLOW, HINT: HINT, FERN: FERN, SPROUT_STAR: SPROUT_STAR, PADGLOW: PADGLOW, LIGHTS: LIGHTS,
+    STEELS: STEELS, ROCKS: ROCKS, BARKS: BARKS, KINDS: KINDS, FLAGS: FLAGS, BUNTING: BUNTING, CABLE: CABLE, MOSS: MOSS, GOLD: GOLD, INK: INK, STEM: STEM,
     DOT_LAYOUTS: DOTS, SEASONS: ['spring', 'summer', 'autumn', 'winter'],
-    drawLeaf: drawLeaf, drawStone: drawLeaf, drawFace: drawFace, drawTree: drawTree, drawSite: drawTree, drawThing: drawThing,
-    drawButterfly: drawDragonfly, drawDragonfly: drawDragonfly, drawGarland: drawGarland, drawBunting: drawGarland, drawStar: drawStar,
-    drawFern: drawFern, drawShape: drawShapeSolid, traceShape: traceShape,
-    geometry: geometry, vineY: vineY, ledgeY: vineY,
+    drawLeaf: drawLeaf, drawPod: drawLeaf, drawStone: drawLeaf, drawFace: drawFace, drawTree: drawTree, drawStation: drawTree, drawSite: drawTree,
+    drawThing: drawThing, drawButterfly: drawSparkle, drawSparkle: drawSparkle, drawDragonfly: drawSparkle,
+    drawGarland: drawGarland, drawBunting: drawGarland, drawStar: drawStar,
+    drawFern: drawFern, drawSprout: drawFern, drawPad: drawPad, drawShape: drawShapeSolid, traceShape: traceShape,
+    geometry: geometry, vineY: vineY, ledgeY: vineY, railY: railY,
     clearCache: function () { cache = {}; cacheN = 0; tcache = []; },
     _contrast: contrast, _saturation: saturation, _chroma: chroma, _lum: lum, _faceSig: faceSig, _mix: mix,
     _site: function (rect, tree, season) { var R = siteGeom(rect || {}); return { R: R, T: siteCols(tree, season), bounds: siteBounds(R) }; },
-    _pillarInner: function (rect) {   // innermost x of the left / right pillars (tests: pillars never under a stone)
+    _pillarInner: function (rect) {   // innermost x of the left / right pylons (tests: pylons never under a pod)
       var R = siteGeom(rect || {});
       return { left: pillarSpec(R, -1).inner, right: pillarSpec(R, 1).inner, pad: R.pad, x: R.x, w: R.w };
     },

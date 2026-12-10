@@ -1,4 +1,4 @@
-/* SP.Render — draws Dino Valley: sky (sun, clouds, summer sunbeams, spring haze), parallax valley layers in four seasons that
+/* SP.Render — Popo's Star Pods (forked from Bao's Dino Stones; comments below still say stone/ledge/Bao for pod/rail/Popo). Draws: sky (sun, clouds, summer sunbeams, spring haze), parallax valley layers in four seasons that
  * scroll as the pterosaur swings Bao to the next dig, the dig site whose round stones are the memory cards (SP.PodArt: hop,
  * somersault, squash, rocking about the bottom, ferns), Bao the little panda on his boulder (SVG body/head + code arm and tail from
  * SP.PopoArt), the baby pterosaur, the baby triceratops and the dragonfly, weather particles (petals, ginkgo leaves, snow) and juice
@@ -14,7 +14,7 @@
   const LA = () => SP.PodArt;
   const KA = () => SP.PopoArt;
   const MOODS = ['spring', 'summer', 'autumn', 'winter'];
-  const FLOOR = { spring: '#BD9D71', summer: '#BC9C71', autumn: '#BE9E73', winter: '#AE9F89' };
+  const FLOOR = { spring: '#86B47E', summer: '#C49F6A', autumn: '#A97650', winter: '#9EB2CB' };
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#9B6BE0', '#FF8FC0'];
   const BFLY = ['#3C8DE8', '#FF9A2E', '#FFD23F', '#9B6BE0', '#FF8FC0', '#5FC7C9'];
   const DEF_TREE = { rock: '#C9A878', rockDark: '#9A7B55', sand: '#E6CFA3', ledge: '#B79B74', ledgeDark: '#8A7152', flag: '#E88A5A', fern: '#7FB069', rope: '#CFA968', ropeDark: '#8A6A3E', kind: 'quarry', seed: 1 };
@@ -119,7 +119,7 @@
       }
       if (num(amb.sun, 0) > 0.01) {
         const sy = Math.max(top + 70, Math.min(H * num(amb.sunY, 0.14), gy - 300 * k));
-        this._sprite('sun', W * num(amb.sunX, 0.7), sy, 170, 0, amb.sun);
+        this._sprite('sun', W * num(amb.sunX, 0.7), sy, 170 * num(amb.sunSize, 1), 0, amb.sun);
       }
       if (num(amb.moon, 0) > 0.01) {
         const my = Math.max(top + 70, Math.min(H * num(amb.moonY, 0.16), gy - 360 * k));
@@ -214,13 +214,14 @@
       const g = this.g, R = B.rect;
       if (R.x + dx > this.W + 80 || R.x + R.w + dx < -80) return;
       const r = Object.assign({}, R, { x: R.x + dx });
-      if (R.rows) r.rows = R.rows.map(q => Object.assign({}, q, { x0: q.x0 + dx, x1: q.x1 + dx }));
+      if (R.rows) r.rows = R.rows.map((q, ri) => Object.assign({}, q, { x0: q.x0 + dx, x1: q.x1 + dx,
+        pods: (B.cards || []).filter(c => c.row === ri).map(c => c.x + dx) }));   // docking pads under the pods (PodArt)
       if (B.cards && B.cards[0] && !r.cw) r.cw = B.cards[0].w;
       const tree = B.building || DEF_TREE;
       const amb = this._amb || {};
       const cheer = frozen ? 1 : num(w.cheer, 0);
       const night = 0;
-      g.fillStyle = 'rgba(60,40,20,.18)'; g.beginPath(); g.ellipse(r.x + r.w / 2, r.y + r.h, r.w * 0.55, 10, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(20,18,50,.22)'; g.beginPath(); g.ellipse(r.x + r.w / 2, r.y + r.h, r.w * 0.55, 10, 0, 0, TAU); g.fill();
       if (art.drawTree) art.drawTree(g, r, tree, { light: frozen ? 0.5 : cheer, t: this.time, night, season: this._mood, sway: 0 });
       if (cheer > 0.01 && art.drawGarland) {
         g.save(); g.globalAlpha = clamp(cheer * 1.5, 0, 1);
@@ -237,7 +238,7 @@
       const py = frozen ? num(c.py, c.y + c.h / 2) : num(ip(c, 'py', a), num(c.py, c.y + c.h / 2));
       const open = frozen ? (c.state === 'matched' ? 1 : num(c.open, 0)) : num(ip(c, 'open', a), 0);
       const swing = frozen ? 0 : clamp(num(ip(c, 'swing', a), 0), -0.2, 0.2);
-      const hop = frozen ? 0 : Math.max(0, num(ip(c, 'hop', a), 0));
+      const hop = frozen ? 0 : Math.max(0, num(ip(c, 'hop', a), 0)) - num(ip(c, 'bob', a), 0);   // float lift minus the idle zero-g bob (+ = down)
       const squash = frozen ? 0 : clamp(num(ip(c, 'squash', a), 0), -0.3, 0.6);
       const O = this._lopt;
       O.light = clamp(num(c.light, 0) + (c.state === 'matched' ? cheer * 0.3 : 0), 0, 1);
@@ -250,8 +251,8 @@
       const bloom = frozen ? num(c.bloom, c.state === 'matched' ? 1 : 0) : num(ip(c, 'bloom', a), 0);
       if (bloom > 0.01 && art && art.drawFern) art.drawFern(g, px + 0.40 * c.w, py, 0.6 * c.h, bloom, this._mood, tree.fern);
       // soft contact shadow, smaller while the stone is in the air
-      const shk = 1 / (1 + hop / (0.25 * c.h));
-      g.fillStyle = `rgba(60,40,20,${0.22 * shk})`;
+      const shk = 1 / (1 + Math.max(0, hop) / (0.25 * c.h));
+      g.fillStyle = `rgba(150,235,225,${0.16 * shk})`;   // soft tractor-beam glow on the pad
       g.beginPath(); g.ellipse(px, py - 1, c.w * 0.4 * shk, c.h * 0.05 * shk, 0, 0, TAU); g.fill();
       g.save(); g.translate(px, py - hop); g.rotate(swing);
       g.scale(1 + 0.5 * squash, 1 - squash);

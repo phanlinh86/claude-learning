@@ -1,17 +1,17 @@
-/* Bao's Dino Stones — SP.I18N (English + Vietnamese). Bao the little panda explorer (vi "gấu trúc Bảo") talks to the
- * child about the sparkly pictures inside the round fossil stones of the dig sites in Dino Valley.
+/* Popo's Star Pods — SP.I18N (English + Vietnamese). Popo the baby elephant astronaut (vi "voi Popo") talks to the
+ * child about the pictures inside the round space pods floating at the space station of each little planet.
  *
  *   SP.I18N.t(lang, key, params, rng?)     → string (variants picked with rng.next()/rng()/Math.random)
  *   SP.I18N.name(lang, kind, value)        → display + spoken name ("red"/"màu đỏ", {value:'red', obj:'butterfly'} →
  *                                            "a red butterfly"/"con bướm màu đỏ", 7 → "seven"/"bảy", dog → "dog"/"con chó",
  *                                            nest → "nest"/"tổ chim", dots 3 → "three dots"/"ba chấm tròn")
  *   SP.I18N.words(lang, kind, value)       → accepted spoken forms for speech recognition (lower-case, + no-diacritic forms)
- *   SP.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, dashes, "pterosaur").
- *                                            The helper is written "Bao" (en) / "Bảo" (vi); voice.js only respells a
- *                                            stray ASCII "Bao" in a Vietnamese line as "Bảo".
+ *   SP.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, dashes, "Beep-boop" / "Bíp-bíp").
+ *                                            The helper is written "Popo" in both languages; voice.js speaks it
+ *                                            "Pô Pô" in Vietnamese lines (display text untouched).
  *
- *   Stone lines (memory game). Every function copes with a missing / partial event and never returns '' or "{x}":
- *   SP.I18N.sayFlip(lang, ev, rng)         → the picture inside the stone that turned over: "Red!", "A red butterfly!",
+ *   Pod lines (memory game). Every function copes with a missing / partial event and never returns '' or "{x}":
+ *   SP.I18N.sayFlip(lang, ev, rng)         → the picture inside the pod that twirled open: "Red!", "A red butterfly!",
  *                                            "One, two, three dots!", "Three!", "A dog!", "A nest!", "The letter B!"
  *   SP.I18N.sayMatch(lang, ev, rng)        → "Two red butterflies — a pair!", "The bird lives in a nest!" /
  *                                            "Chú chim sống trong tổ!", "Three — one, two, three! A pair!",
@@ -31,7 +31,7 @@
  * Event fields read by sayFlip / sayMatch / sayMismatch (all optional):
  *   ev.nameKind, ev.nameValue, ev.face {kind, value, color, obj, shape, sprite, text, n, scale, parity, animal},
  *   ev.topic, ev.parity, ev.size ('big'|'small'), ev.word (initial match), ev.animal + ev.home (homes match);
- *   per stone: ev.nameKindA/nameValueA/faceA/sizeA + …B (what SP.World sends), or ev.cardA / ev.cardB (card objects
+ *   per pod: ev.nameKindA/nameValueA/faceA/sizeA + …B (what SP.World sends), or ev.cardA / ev.cardB (card objects
  *   {nameKind, nameValue, face, size}), or ev.nameA / ev.nameB as {kind, value}; also ev.cards = [cardA, cardB].
  *
  * Name kinds: color, shape, size, animal, home, thing, number, dots, letter, text, sum, diff, parity, word.
@@ -114,7 +114,7 @@
     vi: { kennel: 'trong nhà chó', basket: 'trong cái giỏ', nest: 'trong tổ', bowl: 'trong bể cá', hive: 'trong tổ ong',
       hutch: 'trong chuồng thỏ', pond: 'dưới ao', coop: 'trong chuồng gà', web: 'trên mạng nhện' }
   };
-  // The dots on count stones are round coloured gems. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
+  // The dots on count pods are round coloured gems. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
   var DOT = { en: ['dot', 'dots'], vi: ['chấm tròn', 'chấm tròn'] };
 
   var NUM = {
@@ -285,11 +285,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Bao’s Dino Stones',
-      'ui.logo1': 'Bao’s',
-      'ui.logo2': 'Dino Stones',
-      'ui.subtitle': 'Turn over the magic stones and find the pairs with Bao!',
-      'ui.tagline': 'Turn over the magic stones and find the pairs with Bao!',
+      'ui.title': 'Popo’s Star Pods',
+      'ui.logo1': 'Popo’s',
+      'ui.logo2': 'Star Pods',
+      'ui.subtitle': 'Spin the magic space pods and find the pairs with Popo!',
+      'ui.tagline': 'Spin the magic space pods and find the pairs with Popo!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -305,20 +305,20 @@
       'ui.sound': 'Sound effects',
       'ui.music': 'Music',
       'ui.volume': 'Volume',
-      'ui.voice': 'Bao’s voice',
+      'ui.voice': 'Popo’s voice',
       'ui.mic': 'Answer by voice',
       'ui.done': 'Done',
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Bao. Let’s find the sparkly dino stones!',
-        'Hi! I am Bao. Let’s find the sparkly dino stones!'],
+      'ui.welcome': ['Hi {child}! I am Popo. Let’s find the space pod pairs!',
+        'Hi! I am Popo. Let’s find the space pod pairs!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
       'ui.tapOrSay': 'Tap or say the answer!',
-      'ui.listening': 'Bao is listening…',
-      'ui.tapBao': 'Tap Bao to hear it again',
+      'ui.listening': 'Popo is listening…',
+      'ui.tapBao': 'Tap Popo to hear it again',
       'ui.skip': 'Skip',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
@@ -336,21 +336,21 @@
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      // one season per chapter: 0 spring, 1 summer, 2 autumn, 3 winter
-      'weather.0': ['Spring in Dino Valley — the flowers are out!', 'Spring is here! Look at the pink blossoms!'],
-      'weather.1': ['Summer! The sun is hot.', 'Summer in Dino Valley! Can you see the dragonflies?'],
-      'weather.2': ['Autumn — the leaves are golden!', 'Autumn! The golden leaves are blowing!'],
-      'weather.3': ['Winter! Snow is falling.', 'Winter in Dino Valley! Look at the snowflakes!'],
+      // one planet (season) per chapter: 0 Blossom (spring), 1 Sunny (summer), 2 Leafy (autumn), 3 Snowy (winter)
+      'weather.0': ['The Blossom Planet — pink petals everywhere!', 'Hello, Blossom Planet! Look at the pink petals!'],
+      'weather.1': ['The Sunny Planet! So bright!', 'Hello, Sunny Planet! What a big, happy sun!'],
+      'weather.2': ['The Leafy Planet — orange leaves!', 'Hello, Leafy Planet! The orange leaves are blowing!'],
+      'weather.3': ['The Snowy Planet! Brrr, snow!', 'Hello, Snowy Planet! Look at the snowflakes!'],
 
-      'p.any': ['Find two stones that match!', 'Which two stones are the same?', 'Let’s find the matching pairs!'],
+      'p.any': ['Find two pods that match!', 'Which two pods are the same?', 'Let’s find the matching pairs!'],
       'p.colors': ['Find the colour pairs!', 'Find two things of the same colour!', 'Which colours go together?'],
       'p.size': ['Find the big one and the little one!', 'Match each big animal with its little one!', 'Big and little friends go together!'],
-      'p.shapes': ['Find the shape pairs!', 'Find two stones with the same shape!', 'Which shapes go together?'],
+      'p.shapes': ['Find the shape pairs!', 'Find two pods with the same shape!', 'Which shapes go together?'],
       'p.count': ['Match the number with the dots!', 'Count the dots and find the number!', 'Which number goes with the dots?'],
       'p.animals': ['Find two of each animal!', 'Find the animal friends that match!', 'Every animal has a twin. Find them!'],
       'p.homes': ['Who lives where? Find each animal’s home!', 'Find each animal and its home!',
         'Every animal has a home. Let’s find them!'],
-      'p.letters': ['Find the letter pairs!', 'Find two stones with the same letter!', 'Which letters are the same?'],
+      'p.letters': ['Find the letter pairs!', 'Find two pods with the same letter!', 'Which letters are the same?'],
       'p.lower': ['Match each big letter with its small letter!', 'Find the big and small letter pairs!', 'Every big letter has a small friend!'],
       'p.initial': ['Match each letter with an animal that starts with it!', 'Which animal starts with this letter?', 'Find the letter and its animal!'],
       'p.add': ['Match each sum with its answer!', 'Add them up and find the answer!', 'Which number is the answer?'],
@@ -358,16 +358,17 @@
       'p.oddeven': ['Match the number with the dots! Odd or even?', 'Count the dots and find the number!', 'Find the number pairs! Odd or even?'],
 
       // surprises (one round per chapter) — a tap is always fun, never a mistake
-      'critter.ptero_baby': ['Look! A baby pterosaur landed on the rocks!', 'Squawk! A baby pterosaur came to say hi!'],
-      'critter.ptero_baby.tap': ['Squawk! Bye bye, little pterosaur!', 'Flap, flap! Off it flies!'],
-      'critter.trike': ['Look! A baby triceratops is trotting by!', 'Stomp, stomp! Here comes a little triceratops!'],
-      'critter.trike.tap': ['Squeak! What a happy hop!', 'Boing! The little triceratops is so happy!'],
-      'critter.dragonfly': ['Look! A shiny dragonfly is flying by!', 'Zip, zip! A pretty dragonfly!'],
+      // ptero_baby = a tiny satellite, trike = a moon bunny, dragonfly = a little comet (DESIGN §1)
+      'critter.ptero_baby': ['Beep-boop! A little satellite!', 'Look! A little satellite came to say hi!'],
+      'critter.ptero_baby.tap': ['Beep-boop! Bye bye, little satellite!', 'Zoom! Off it flies!'],
+      'critter.trike': ['Look! A moon bunny is hopping by!', 'Boing, boing! Here comes a little moon bunny!'],
+      'critter.trike.tap': ['Boing! What a big floaty hop!', 'Wheee! The moon bunny hops so high!'],
+      'critter.dragonfly': ['Look! A shiny comet is flying by!', 'Whoosh! A sparkly little comet!'],
       'critter.dragonfly.tap': ['Whee! Look at it loop!', 'Loop and sparkle! Up it goes!'],
-      'peek': ['Look carefully!', 'Look at all the stones!', 'Remember the pictures!', 'Peekaboo! Look closely!',
+      'peek': ['Look carefully!', 'Look at all the pods!', 'Remember the pictures!', 'Peekaboo! Look closely!',
         'Watch carefully, {child}!'],
-      'hide': ['Now they turn back!', 'The stones flip back! Your turn!', 'Now find the pairs!', 'Swish! Where did they go?',
-        'All hidden! Turn over two stones!'],
+      'hide': ['Now they spin back!', 'The pods spin back! Your turn!', 'Now find the pairs!', 'Swish! Where did they go?',
+        'All hidden! Open two pods!'],
 
       'flip.color': ['{name}!', 'It is {name}!'],
       'flip.thing': ['A {color} {thing}!', 'Look, a {color} {thing}!'],
@@ -399,34 +400,34 @@
       'match.any': ['A pair!', 'A match! Hooray!', 'You found a pair!', 'They match!', 'Two the same! Yay!'],
 
       'mismatch.two': ['{A} and {B}. Let’s look again!', '{A} and {B}. Let’s remember them!',
-        '{A} and {B}! Try two more stones!'],
+        '{A} and {B}! Try two more pods!'],
       'mismatch.home': ['{A} and {B}. Where does the {animal} live?', '{A} and {B}. Let’s find the {animal}’s home!'],
-      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another stone!',
+      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another pod!',
         'So close! One more try!', 'Let’s think again!', 'Keep trying, you can do it!'],
-      'miss': ['Tap a stone!', 'The stones are up here!', 'Try a stone!', 'Touch a stone to turn it over!', 'Turn over a stone!'],
+      'miss': ['Tap a pod!', 'The pods are up here!', 'Try a pod!', 'Touch a pod to open it!', 'Open a space pod!'],
 
       'reward.star': ['A twinkly star!', 'Look, a little star!'],
-      'reward.light': ['The stones are glowing!', 'Look, a sunbeam!'],
-      'reward.bloom': ['Look, a fern uncurls!', 'A little fern is growing!'],
+      'reward.light': ['The pods are glowing!', 'Look, starlight!'],
+      'reward.bloom': ['Look, a little star sprouts!', 'A tiny star is twinkling!'],
       'say.countDone': '{num}! {num} {dots}!',
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Nice one!', 'Hooray!', 'Well done!'],
       'great': ['Great job, {child}!', 'You did it, {child}!', 'You found all the pairs!',
         'Super finding!', 'Hooray! All pairs found!', 'You are so clever!'],
-      'cheer': ['Every stone is sparkling!', 'Hooray! The whole dig site is shining!', 'Wow, {child}! Every stone is sparkling!',
-        'Look, sparkles! You found them all!', 'Dino Valley is cheering for you!'],
-      'backflip': ['A somersault! Ta-da!', 'Wheee! Bao rolls over!', 'Hooray! Roly-poly!', 'Ta-da! Bao is so happy!',
-        'Look, {child}! A panda somersault!'],
-      'swing': ['Wheee! To the next dig!', 'Hold on tight! Up we fly!', 'Off we swing to a new dig site!',
-        'Come on, {child}! Next dig!', 'Whoosh! Across Dino Valley we go!'],
-      'walk': ['Wheee! To the next dig!', 'Hold on tight! Up we fly!', 'Off we swing to a new dig site!',
-        'Come on, {child}! Next dig!', 'Whoosh! Across Dino Valley we go!'],
-      'hint': ['Psst! Look at the glowing stones!', 'Here is a clue! Peek at these two!', 'Bao will help! Look here!',
-        'Look! These stones are wiggling!', 'Try the sparkly stones!'],
-      'idle': ['Tap a stone to turn it over!', 'Want to play? Tap a stone!', 'Bao is waiting! Your turn!',
-        'The stones are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
+      'cheer': ['Every pod is shining!', 'Hooray! The whole space station is shining!', 'Wow, {child}! Every pod is shining!',
+        'Look, sparkles! You found them all!', 'The whole planet is cheering for you!'],
+      'backflip': ['A somersault! Ta-da!', 'Wheee! Popo flips in space!', 'Hooray! Roly-poly!', 'Ta-da! Popo is so happy!',
+        'Look, {child}! A space somersault!'],
+      'swing': ['Whee! Off to the next planet!', 'Hold on tight! Up we fly!', 'Off we swing to a new planet!',
+        'Come on, {child}! Next planet!', 'Whoosh! Across space we go!'],
+      'walk': ['Whee! Off to the next planet!', 'Hold on tight! Up we fly!', 'Off we swing to a new planet!',
+        'Come on, {child}! Next planet!', 'Whoosh! Across space we go!'],
+      'hint': ['Psst! Look at the glowing pods!', 'Here is a clue! Peek at these two!', 'Popo will help! Look here!',
+        'Look! These pods are wiggling!', 'Try the sparkly pods!'],
+      'idle': ['Tap a pod to open it!', 'Want to play? Tap a pod!', 'Popo is waiting! Your turn!',
+        'The pods are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
 
-      'talk.intro': 'Talk time! Bao has a question.',
+      'talk.intro': 'Talk time! Popo has a question.',
       'talk.colors': 'What colour is this {thing}?',
       'talk.colorsAny': 'What colour is this?',
       'talk.size': 'Is it big or little?',
@@ -453,14 +454,14 @@
       'talk.wrong.number': 'It is {answer}! Good try!',
 
       'session.done': ['You did it all! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'All of Dino Valley is sparkling! {stars} stars!']
+        'All the planets are sparkling! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Gấu Trúc Bảo Tìm Đôi Đá Khủng Long',
-      'ui.logo1': 'Gấu Trúc Bảo',
-      'ui.logo2': 'Tìm Đôi Đá Khủng Long',
-      'ui.subtitle': 'Cùng gấu trúc Bảo lật đá, tìm đôi giống nhau nhé!',
-      'ui.tagline': 'Cùng gấu trúc Bảo lật đá, tìm đôi giống nhau nhé!',
+      'ui.title': 'Voi Popo Tìm Đôi Tàu Sao',
+      'ui.logo1': 'Voi Popo',
+      'ui.logo2': 'Tìm Đôi Tàu Sao',
+      'ui.subtitle': 'Cùng voi Popo mở tàu sao, tìm đôi giống nhau nhé!',
+      'ui.tagline': 'Cùng voi Popo mở tàu sao, tìm đôi giống nhau nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -476,20 +477,20 @@
       'ui.sound': 'Âm thanh',
       'ui.music': 'Nhạc nền',
       'ui.volume': 'Âm lượng',
-      'ui.voice': 'Giọng của Bảo',
+      'ui.voice': 'Giọng của Popo',
       'ui.mic': 'Trả lời bằng giọng nói',
       'ui.done': 'Xong',
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là gấu trúc Bảo. Mình cùng tìm đá khủng long nhé!',
-        'Chào bé! Mình là gấu trúc Bảo. Mình cùng tìm đá khủng long nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là voi Popo. Mình cùng tìm đôi tàu sao nhé!',
+        'Chào bé! Mình là voi Popo. Mình cùng tìm đôi tàu sao nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
       'ui.tapOrSay': 'Bé chạm hoặc nói đáp án nhé!',
-      'ui.listening': 'Bảo đang nghe…',
-      'ui.tapBao': 'Chạm vào Bảo để nghe lại nhé',
+      'ui.listening': 'Popo đang nghe…',
+      'ui.tapBao': 'Chạm vào Popo để nghe lại nhé',
       'ui.skip': 'Bỏ qua',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
@@ -507,36 +508,36 @@
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': ['Mùa xuân ở Thung Lũng Khủng Long — hoa nở rồi!', 'Mùa xuân đến rồi! Bé xem hoa màu hồng kìa!'],
-      'weather.1': ['Mùa hè! Nắng thật là nóng.', 'Mùa hè rồi! Bé có thấy chuồn chuồn không?'],
-      'weather.2': ['Mùa thu — lá vàng rơi!', 'Mùa thu rồi! Lá vàng bay bay kìa!'],
-      'weather.3': ['Mùa đông! Tuyết rơi rồi.', 'Mùa đông rồi! Bé xem bông tuyết kìa!'],
+      'weather.0': ['Hành tinh Hoa — cánh hoa hồng bay khắp nơi!', 'Chào Hành tinh Hoa! Bé xem cánh hoa hồng kìa!'],
+      'weather.1': ['Hành tinh Nắng! Sáng quá!', 'Chào Hành tinh Nắng! Ông mặt trời to quá!'],
+      'weather.2': ['Hành tinh Lá — lá cam bay bay!', 'Chào Hành tinh Lá! Lá cam bay bay kìa!'],
+      'weather.3': ['Hành tinh Tuyết! Lạnh quá, tuyết rơi!', 'Chào Hành tinh Tuyết! Bé xem bông tuyết kìa!'],
 
-      'p.any': ['Bé ơi, tìm hai hòn đá giống nhau nhé!', 'Hai hòn đá nào giống nhau nhỉ?', 'Mình cùng tìm các đôi giống nhau nào!'],
-      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai hòn đá cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
+      'p.any': ['Bé ơi, tìm hai tàu sao giống nhau nhé!', 'Hai tàu sao nào giống nhau nhỉ?', 'Mình cùng tìm các đôi giống nhau nào!'],
+      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai tàu sao cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
       'p.size': ['Bé ơi, tìm bạn to và bạn nhỏ nhé!', 'Bé ghép bạn thú to với bạn nhỏ nhé!', 'Bạn to tìm bạn nhỏ nào!'],
-      'p.shapes': ['Bé ơi, tìm hai hòn đá cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
+      'p.shapes': ['Bé ơi, tìm hai tàu sao cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
       'p.count': ['Bé ơi, ghép số với chấm tròn nhé!', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Số nào đi với các chấm tròn nhỉ?'],
       'p.animals': ['Bé ơi, tìm hai bạn thú giống nhau nhé!', 'Bé tìm các bạn thú sinh đôi nhé!', 'Bạn thú nào giống nhau nhỉ?'],
       'p.homes': ['Ai sống ở đâu? Bé tìm nhà cho các bạn nhé!', 'Bé ghép con vật với ngôi nhà của nó nhé!',
         'Bạn nào cũng có nhà. Mình cùng tìm nhé!'],
-      'p.letters': ['Bé ơi, tìm hai chữ cái giống nhau nhé!', 'Bé tìm hai hòn đá cùng chữ nhé!', 'Chữ nào giống chữ nào nhỉ?'],
+      'p.letters': ['Bé ơi, tìm hai chữ cái giống nhau nhé!', 'Bé tìm hai tàu sao cùng chữ nhé!', 'Chữ nào giống chữ nào nhỉ?'],
       'p.lower': ['Bé ơi, ghép chữ hoa với chữ thường nhé!', 'Bé tìm cặp chữ hoa, chữ thường nhé!', 'Chữ hoa nào đi với chữ thường nào?'],
       'p.initial': ['Bé ghép chữ cái với tên con vật nhé!', 'Con vật nào bắt đầu bằng chữ này?', 'Bé tìm chữ cái và con vật nhé!'],
       'p.add': ['Bé ơi, ghép phép cộng với đáp số nhé!', 'Bé cộng lại rồi tìm đáp số nhé!', 'Đáp số là số nào nhỉ?'],
       'p.sub': ['Bé ơi, ghép phép trừ với đáp số nhé!', 'Bé bớt đi rồi tìm đáp số nhé!', 'Còn lại mấy nhỉ? Bé tìm đôi nhé!'],
       'p.oddeven': ['Bé ghép số với chấm tròn! Chẵn hay lẻ nhỉ?', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Bé tìm đôi số nhé! Chẵn hay lẻ?'],
 
-      'critter.ptero_baby': ['Nhìn kìa! Bạn khủng long bay nhỏ đậu trên tảng đá!', 'Quác quác! Bạn khủng long bay đến chào bé nè!'],
-      'critter.ptero_baby.tap': ['Quác quác! Tạm biệt bạn khủng long bay nhé!', 'Phành phạch! Bạn ấy bay đi rồi!'],
-      'critter.trike': ['Nhìn kìa! Bạn khủng long ba sừng nhỏ đi qua nè!', 'Thình thịch! Bạn khủng long ba sừng đến rồi!'],
-      'critter.trike.tap': ['Chít chít! Bạn ấy nhảy lên vui quá!', 'Tưng! Khủng long ba sừng vui quá!'],
-      'critter.dragonfly': ['Nhìn kìa! Bạn chuồn chuồn lấp lánh bay qua!', 'Vù vù! Chuồn chuồn xinh quá!'],
-      'critter.dragonfly.tap': ['Ui! Chuồn chuồn bay vòng lấp lánh!', 'Vèo! Chuồn chuồn bay lên trời rồi!'],
-      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình trong đá nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
+      'critter.ptero_baby': ['Bíp-bíp! Một vệ tinh nhỏ xíu!', 'Nhìn kìa! Vệ tinh nhỏ đến chào bé nè!'],
+      'critter.ptero_baby.tap': ['Bíp-bíp! Tạm biệt vệ tinh nhỏ nhé!', 'Vù! Vệ tinh bay đi rồi!'],
+      'critter.trike': ['Nhìn kìa! Bạn thỏ mặt trăng nhảy qua nè!', 'Tưng tưng! Thỏ mặt trăng nhỏ đến rồi!'],
+      'critter.trike.tap': ['Tưng! Thỏ nhảy cao quá!', 'Vút! Thỏ mặt trăng nhảy lên thật cao!'],
+      'critter.dragonfly': ['Nhìn kìa! Sao chổi lấp\u00A0lánh bay qua!', 'Vù vù! Sao chổi nhỏ xinh quá!'],
+      'critter.dragonfly.tap': ['Ui! Sao chổi bay vòng lấp\u00A0lánh!', 'Vèo! Sao chổi bay lên cao rồi!'],
+      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình trong tàu nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
         'Bé {child} nhìn kỹ nhé!'],
-      'hide': ['Đá lật lại rồi!', 'Đá úp lại rồi! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
-        'Vút! Hình trốn đâu rồi nhỉ?', 'Trốn hết rồi! Bé lật hai hòn đá nhé!'],
+      'hide': ['Tàu quay lại rồi!', 'Tàu sao đóng cửa rồi! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
+        'Vút! Hình trốn đâu rồi nhỉ?', 'Trốn hết rồi! Bé mở hai tàu sao nhé!'],
 
       'flip.color': ['{name}!', '{name} nè!'],
       'flip.thing': ['{thing} {color}!', '{thing} {color} nè!'],
@@ -566,38 +567,38 @@
       'match.initial': ['{word} bắt đầu bằng chữ {letter}! Một đôi rồi!'],
       'match.math': ['{expr} bằng {num}! Đúng rồi!', 'Đúng rồi! {expr} bằng {num}!'],
       'match.any': ['Một đôi rồi!', 'Giống nhau rồi! Hoan hô!', 'Bé tìm được một đôi!', 'Đúng một đôi rồi!',
-        'Hai hòn đá giống nhau! Giỏi quá!'],
+        'Hai tàu sao giống nhau! Giỏi quá!'],
 
       'mismatch.two': ['{A} và {B}. Mình xem lại nhé!', '{A} và {B}. Bé nhớ kỹ nhé!',
         '{A} và {B}! Bé thử tiếp nào!'],
       'mismatch.home': ['{A} và {B}. {animal} sống ở đâu nhỉ?', '{A} và {B}. Mình tìm nhà cho {animal} nhé!'],
-      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai hòn đá đó nhé!', 'Hì, bé thử hòn đá khác nào!',
+      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai tàu sao đó nhé!', 'Hì, bé thử tàu khác nào!',
         'Suýt nữa thôi! Thử tiếp nhé!', 'Không sao đâu, thử lại nhé!', 'Bé nghĩ thêm chút nữa nhé!'],
-      'miss': ['Bé chạm vào một hòn đá nhé!', 'Đá ở trên này nè bé!', 'Bé thử lật một hòn đá nào!',
-        'Chạm vào hòn đá để lật nhé!', 'Lật một hòn đá nào bé ơi!'],
+      'miss': ['Bé chạm vào một tàu sao nhé!', 'Tàu sao ở trên này nè bé!', 'Bé thử mở một tàu sao nào!',
+        'Chạm vào tàu sao để mở nhé!', 'Mở một tàu sao nào bé ơi!'],
 
-      'reward.star': ['Ngôi sao lấp lánh!', 'Nhìn kìa, một ngôi sao nhỏ!'],
-      'reward.light': ['Đá sáng rồi!', 'Nhìn kìa, tia nắng!'],
-      'reward.bloom': ['Nhìn kìa, lá dương xỉ duỗi ra!', 'Cây dương xỉ nhỏ mọc rồi!'],
+      'reward.star': ['Ngôi sao lấp\u00A0lánh!', 'Nhìn kìa, một ngôi sao nhỏ!'],
+      'reward.light': ['Tàu sao sáng rồi!', 'Nhìn kìa, ánh sao!'],
+      'reward.bloom': ['Nhìn kìa, ngôi sao nhỏ mọc lên!', 'Ngôi sao nhỏ lấp\u00A0lánh rồi!'],
       'say.countDone': '{num}! {num} {dots}!',
 
       'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Siêu quá!', 'Hay lắm!'],
       'great': ['Bé {child} giỏi quá!', 'Hoan hô bé {child}!', 'Bé tìm được hết các đôi rồi!',
         'Bé tìm giỏi quá!', 'Hoan hô, tìm hết rồi!', 'Bé thông minh quá!'],
-      'cheer': ['Hòn đá nào cũng lấp lánh!', 'Hoan hô! Cả chỗ đào sáng rực rồi!', 'Giỏi quá, {child}! Hòn đá nào cũng lấp lánh!',
-        'Lấp lánh quá! Bé tìm hết rồi!', 'Cả Thung Lũng Khủng Long reo hò cho bé đó!'],
-      'backflip': ['Lộn nhào nè! Ta-đa!', 'Vút! Bảo lộn một vòng!', 'Hoan hô! Lộn vòng nè!', 'Bảo vui quá, lộn một vòng!',
-        'Bé {child} xem nè! Bảo lộn nhào!'],
-      'swing': ['Vèo! Đến chỗ đào mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang chỗ đào mới nhé!',
-        'Bé {child} ơi, sang chỗ đào mới nào!', 'Vù! Mình bay qua Thung Lũng Khủng Long nào!'],
-      'walk': ['Vèo! Đến chỗ đào mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang chỗ đào mới nhé!',
-        'Bé {child} ơi, sang chỗ đào mới nào!', 'Vù! Mình bay qua Thung Lũng Khủng Long nào!'],
-      'hint': ['Nhìn nè! Hai hòn đá này đang sáng.', 'Bé thử hai hòn đá lấp lánh nhé!', 'Bảo gợi ý nè: nhìn hai hòn đá này!',
-        'Bảo giúp bé nhé, nhìn đây!', 'Đá đang lắc lư đó bé!'],
-      'idle': ['Bé ơi, lật đá tiếp nào!', 'Bé chạm vào một hòn đá nhé!', 'Bảo đang chờ bé nè!', 'Đến lượt bé rồi đó!',
-        'Bé {child} ơi, mình chơi tiếp nhé!', 'Các hòn đá đang chờ bé nè!'],
+      'cheer': ['Tàu nào cũng sáng lấp\u00A0lánh!', 'Hoan hô! Cả trạm vũ trụ sáng rực rồi!', 'Giỏi quá, {child}! Tàu nào cũng sáng lấp\u00A0lánh!',
+        'Lấp\u00A0lánh quá! Bé tìm hết rồi!', 'Cả hành tinh reo hò cho bé đó!'],
+      'backflip': ['Lộn nhào nè! Ta-đa!', 'Vút! Popo lộn một vòng!', 'Hoan hô! Lộn vòng nè!', 'Popo vui quá, lộn một vòng!',
+        'Bé {child} xem nè! Popo lộn nhào!'],
+      'swing': ['Vèo! Bay tới hành tinh mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang hành tinh mới nhé!',
+        'Bé {child} ơi, sang hành tinh mới nào!', 'Vù! Mình bay qua vũ trụ nào!'],
+      'walk': ['Vèo! Bay tới hành tinh mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang hành tinh mới nhé!',
+        'Bé {child} ơi, sang hành tinh mới nào!', 'Vù! Mình bay qua vũ trụ nào!'],
+      'hint': ['Nhìn nè! Hai tàu sao này đang sáng.', 'Bé thử hai tàu sao lấp\u00A0lánh nhé!', 'Popo gợi ý nè: nhìn hai tàu này!',
+        'Popo giúp bé nhé, nhìn đây!', 'Tàu sao đang lắc lư đó bé!'],
+      'idle': ['Bé ơi, mở tàu sao tiếp nào!', 'Bé chạm vào một tàu sao nhé!', 'Popo đang chờ bé nè!', 'Đến lượt bé rồi đó!',
+        'Bé {child} ơi, mình chơi tiếp nhé!', 'Các tàu sao đang chờ bé nè!'],
 
-      'talk.intro': 'Giờ trò chuyện! Bảo hỏi bé nhé.',
+      'talk.intro': 'Giờ trò chuyện! Popo hỏi bé nhé.',
       'talk.colors': '{thing} này màu gì nhỉ?',
       'talk.colorsAny': 'Cái này màu gì nhỉ?',
       'talk.size': 'Bạn này to hay nhỏ nhỉ?',
@@ -624,7 +625,7 @@
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
 
       'session.done': ['Bé làm xong hết rồi! {stars} ngôi sao! Hoan hô!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Cả Thung Lũng Khủng Long lấp lánh! {stars} ngôi sao!']
+        'Cả bốn hành tinh lấp\u00A0lánh! {stars} ngôi sao!']
     }
   };
   // required params → fallback key when one is missing (checked AFTER derived params are filled in)
@@ -1078,7 +1079,7 @@
   I18N.LETTER_VI = LETTER_VI;
   I18N.WORD_LIST = WORD_LIST;
 
-  // ---------------------------------------------------------------- stones → meaning
+  // ---------------------------------------------------------------- pods → meaning
   // sem = { k: 'color'|'shape'|'animal'|'home'|'dots'|'number'|'letter'|'expr'|'word'|'parity'|null, … }
   function semOf(kind, value, face, ctx, size) {
     face = (face && typeof face === 'object') ? face : {};
@@ -1206,7 +1207,7 @@
   function ctxOf(ev, lang) {
     return { topic: ev.topic || (ev.round && ev.round.topic) || null, parity: ev.parity, animal: ev.animal, lang: lang };
   }
-  // the two stones of a match / mismatch event, as sems (0, 1 or 2 entries)
+  // the two pods of a match / mismatch event, as sems (0, 1 or 2 entries)
   function twoCards(ev, lang) {
     var ctx = ctxOf(ev, lang), out = [];
     var A = null, B = null;
@@ -1267,7 +1268,7 @@
     return capFirst(head + ' ' + dotWord(lang, n) + '!');
   }
 
-  // The picture inside the stone that turned over: `flip` and `tap` events { nameKind, nameValue, face, topic? }
+  // The picture inside the pod that twirled open: `flip` and `tap` events { nameKind, nameValue, face, topic? }
   I18N.sayFlip = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
@@ -1379,7 +1380,7 @@
     return I18N.t(lang, 'match.any', null, rng);
   };
 
-  // `mismatch` event: "A red butterfly and a blue kite. Let's look again!" — names both stones, never negative.
+  // `mismatch` event: "A red butterfly and a blue kite. Let's look again!" — names both pods, never negative.
   I18N.sayMismatch = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
@@ -1425,7 +1426,7 @@
     return I18N.t(lang, 'say.countDone', { n: c }, rng);
   };
 
-  // Back-compat aliases for Kitten-style callers: a `correct` → the stone's picture; a `wrong` → the mismatch line.
+  // Back-compat aliases for Kitten-style callers: a `correct` → the pod's picture; a `wrong` → the mismatch line.
   I18N.sayCorrect = function (lang, ev, rng) { return I18N.sayFlip(lang, ev, rng); };
   I18N.sayWrong = function (lang, ev, rng) { return I18N.sayMismatch(lang, ev, rng); };
 
@@ -1467,11 +1468,11 @@
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 plus $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 minus $2')
         .replace(/\s=\s/g, ' equals ');
       s = s.replace(/\bTa-da\b/g, 'Ta da').replace(/\bBrrr\b/g, 'Brr')
-        .replace(/\b([Pp])terosaur/g, function (m, p) { return p === 'P' ? 'Terosaur' : 'terosaur'; });   // silent p
+        .replace(/\b([Bb])eep-boop\b/g, '$1eep boop');                     // satellite: two words, not "beep minus boop"
     } else {
       s = s.replace(RE_VI_LETTER, function (m, w, ch) { return w + ' ' + (LETTER_VI[ch.toUpperCase()] || ch.toLowerCase()); });
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 cộng $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 trừ $2')
-        .replace(/\s=\s/g, ' bằng ');
+        .replace(/\s=\s/g, ' bằng ').replace(/Bíp-bíp/g, 'Bíp bíp').replace(/Ta-đa/g, 'Ta đa');
     }
     return s.replace(/\s{2,}/g, ' ').replace(/,\s*([!?.])/g, '$1').trim();
   };

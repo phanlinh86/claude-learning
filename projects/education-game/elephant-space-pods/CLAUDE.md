@@ -1,16 +1,17 @@
-# Bao's Dino Stones · Gấu Trúc Bảo Tìm Đôi Đá Khủng Long (education game, 2026-12-03)
+# Popo's Star Pods · Voi Popo Tìm Đôi Tàu Sao (education game, 2026-12-10)
 
 ## Goal
-Memory learning game for ages 3–7 (default 4): the cards are round fossil stones resting on rock ledges of a dinosaur dig;
-a tapped stone hops, somersaults about its horizontal axis, lands with dust and rocks; inside is a geode with the picture.
-Bao the little panda explorer leans and points; found pairs glow amber, a fern unfurls and a dragonfly zips off; a finished
-dig site → Bao somersaults and a pterosaur swings him on a rope to the next dig; seasons spring → summer → autumn → winter.
-EN/VI voice. Requirement: `REQUIREMENT.md`.
+Memory learning game for ages 3–7 (default 4): the cards are round space pods floating in zero-g above docking pads on a
+little space station; a tapped pod puffs its thrusters, floats up and twirls about its VERTICAL axis, settling with a soft
+spring; its open porthole shows the picture. Popo the baby elephant astronaut leans and points; found pairs glow starlight
+gold, a little star sprouts above each docking pad and a shooting sparkle zips up; a finished station → Popo somersaults and
+a little rocket swings him on a tether to the next planet; four planets spring → summer → autumn → winter. EN/VI voice.
+Requirement: `REQUIREMENT.md`.
 
 ## Stack
 - HTML5 canvas + plain JS on `window.SP` in `game/` (classic scripts, no build step; GitHub Pages serves it as is).
-- Forked from `../monkey-jungle-leaves/` (namespace `LL → SP`, storage prefix `sp:`); stones, dig site, Bao, dinos, valley,
-  content (topic `homes`, from `../giraffe-city-windows/`) and sounds are new. Script order: rng, i18n, content, world,
+- Forked from `../panda-dino-stones/` (namespace `BS → SP`, storage prefix `sp:`); pods, station, Popo, rocket, satellite,
+  moon bunny, comet, planets, texts and sounds are new; internal ids keep Bao's names (stone/ledge/bao/ptero/trike/dragonfly). Script order: rng, i18n, content, world,
   weather, bot, storage, assets, audio, voice, input, popo_art, pod_art, render, ui, main.
 - Owners (DESIGN §4): mechanics `rng/content/world/weather/bot` (+ `MECHANICS.md`, `tests/unit/run.js`, `tests/sim/*`);
   voice & input `i18n/voice/input` (+ `VOICE.md`); artist A `popo_art.js` + `characters/*`, `ui/*`, `icon.svg`
@@ -21,11 +22,11 @@ EN/VI voice. Requirement: `REQUIREMENT.md`.
 ## Rules
 - Keep all code inside this folder; `docs/DESIGN.md` is the contract, `docs/MECHANICS.md` (wins where they differ) the
   world's real API / `SP.CONFIG` / events / renderer contract, `docs/VOICE.md` the event → line table.
-- Kid-friendly and original only; no fail states; every round solvable (content self-checks). Bao's arm and body never cover
-  a stone; the top side of every stone of a site is identical (no memory cue); answer faces only inside the geode.
-- Every text key in both `en` and `vi` with identical `{params}`; bubble "Bao" / "Bảo".
+- Kid-friendly and original only; no fail states; every round solvable (content self-checks). Popo's arm and body never cover
+  a pod; the hatch side of every pod of a station is identical (no memory cue); answer faces only inside the porthole.
+- Every text key in both `en` and `vi` with identical `{params}`; bubble "Popo" (vi-VN TTS is sent "Pô Pô"); no user-visible Bao/stone/dino/dig/valley words.
 - URL test flags never saved; storage prefix `sp:`. Loud audio chain + volume setting; all sound synthesized.
 - Speech: the prompt is protected from when it is queued until it has been spoken (`speakPrompt`); peek / hide / cheer /
-  swing lines only when Bao is quiet.
+  swing lines only when Popo is quiet; the bubble stays hidden during the rocket swing.
 - Tests: `node tests/unit/run.js && node tests/unit/i18n_voice.test.js && node tests/unit/pod_art.test.js &&
   node tests/unit/popo_art.test.js && node tests/e2e/smoke.js`; full `node tests/e2e/functional.js`.

@@ -1,4 +1,4 @@
-/* Bao's Dino Stones — SP.Bot (autoplay for tests / demo / ?bot=1; DESIGN §6.6)
+/* Popo's Star Pods — SP.Bot (autoplay for tests / demo / ?bot=1; DESIGN §6.6)
  *
  *   const bot = new SP.Bot(world, { skill: 0.8, seed: 1, critterTaps: 0.2 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)

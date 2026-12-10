@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Contact sheets for SP.PodArt (character artist B) → docs/art/stone_*.png
+// Contact sheets for SP.PodArt (character artist B, Popo's Star Pods) → docs/art/pod_*.png
 // Run from the game folder:  node tools/pod_sheet.js
-// Renders: the hop-flip sequence (open 0 … 1.12) at in-game size and 3×, squash / glow / light / bloom 0→1.2 states, every
-// face kind inside the geode (130 px and 3×), things × colours, drawFace tiles, dragonflies, bunting, star, and dig sites
-// 2×2, 3×2, 4×3 in all 4 seasons (landscape 1556×720 + one portrait). Animal / home sprites come from
+// Renders on the dark space background: the float-twirl sequence (open 0 … 1.12) at in-game size and 3×, squash / glow /
+// light / star-sprout 0→1.2 states, every face kind in the porthole (130 px and 3×), things × colours, drawFace tiles,
+// shooting sparkles, bunting, star, and space stations 2×2, 3×2, 4×3 in all 4 seasons (landscape 1556×720 + portrait). Animal / home sprites come from
 // game/assets/default/items/ (animal_*, home_*, food_*), falling back to ../giraffe-city-windows items, else a placeholder.
 'use strict';
 const fs = require('fs');
@@ -42,40 +42,48 @@ function pageMain(SPR) {
       ctx.fillText(name.replace(/^(animal|food|home)_/, ''), x, y);
     };
   }
-  const SKY = [['#DDF0F7', '#BFE3A8'], ['#BFE4FA', '#9ED07A'], ['#F6E2C2', '#E3B867'], ['#E3EBF2', '#E8EEF2']];
+  // DESIGN §3: deep indigo sky #24284F → #3B3F78, tinted per season; planet ground in season colours
+  const SKY = [['#2A2752', '#463F7A', '#C9E7B8'], ['#222A55', '#3B4A80', '#F3DFA2'], ['#2A2650', '#4A3F70', '#E8B47A'], ['#212A52', '#3B4778', '#E6EEF6']];
   function valleyBg(ctx, W, H, season, groundY) {
     const s = SKY[season || 0], g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, s[0]); g.addColorStop(1, '#F2E6CF');
+    g.addColorStop(0, s[0]); g.addColorStop(1, s[1]);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(170,150,120,0.35)';
-    for (let x = -60; x < W + 120; x += 260) { ctx.beginPath(); ctx.moveTo(x, H * 0.62); ctx.lineTo(x + 60, H * 0.35); ctx.lineTo(x + 190, H * 0.35); ctx.lineTo(x + 250, H * 0.62); ctx.fill(); }
-    if (groundY) { ctx.fillStyle = s[1]; ctx.fillRect(0, groundY, W, H - groundY); ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, groundY, W, 8); }
+    let a = 7; const r = () => ((a = (a * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < W * H / 3000; i++) { ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.6 * r()).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(r() * W, r() * H, 0.6 + 1.2 * r(), 0, 6.3); ctx.fill(); }
+    const ng = ctx.createRadialGradient(W * 0.3, H * 0.3, 10, W * 0.3, H * 0.3, W * 0.4);
+    ng.addColorStop(0, 'rgba(160,120,200,0.18)'); ng.addColorStop(1, 'rgba(160,120,200,0)'); ctx.fillStyle = ng; ctx.fillRect(0, 0, W, H);
+    if (groundY) {
+      ctx.fillStyle = s[2]; ctx.beginPath(); ctx.moveTo(0, groundY + 14); ctx.quadraticCurveTo(W / 2, groundY - 18, W, groundY + 14); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, groundY + 30, W, 8);
+    }
   }
   function sheet(W, H, dpr, bg, season) {
     const cv = document.createElement('canvas'); cv.width = W * dpr; cv.height = H * dpr;
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (bg === 'valley') valleyBg(ctx, W, H, season || 0); else { ctx.fillStyle = bg || '#D8C3A0'; ctx.fillRect(0, 0, W, H); }
+    if (bg === 'valley' || bg === 'space') valleyBg(ctx, W, H, season || 0); else { ctx.fillStyle = bg || '#D8C3A0'; ctx.fillRect(0, 0, W, H); }
     return { cv, ctx };
   }
-  function label(ctx, t, x, y, c) { ctx.fillStyle = c || '#3A2E2A'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(t, x, y); }
-  function ledge(ctx, x, y, w) {   // a stand-in ledge strip under single stones
-    ctx.fillStyle = '#E9D9BC'; ctx.fillRect(x - w / 2, y, w, 6); ctx.fillStyle = '#B79C74'; ctx.fillRect(x - w / 2, y + 6, w, 14);
+  function label(ctx, t, x, y, c) { ctx.fillStyle = c || '#E8E6F5'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(t, x, y); }
+  function ledge(ctx, x, y, w) {   // a stand-in rail + docking pad under single pods (y = pod bottom; rail top 0.10·cw lower)
+    const cw = w / 1.3, ry = y + 0.1 * cw;
+    ctx.fillStyle = '#BDB8D8'; ctx.fillRect(x - w / 2, ry, w, 0.09 * cw); ctx.fillStyle = '#837FA6'; ctx.fillRect(x - w / 2, ry + 0.06 * cw, w, 0.03 * cw);
+    LA.drawPad(ctx, x, ry, cw);
   }
   const out = {};
 
   return Promise.all(loads).then(() => {
     const F0 = { kind: 'color', value: 'red', color: 'red', obj: 'balloon' };
     // 1. hop-flip sequence (open values) at 130 px (dpr 2) and 3× (one row at 130 px css, dpr 3)
-    const opens = [0, 0.25, 0.45, 0.5, 0.55, 0.75, 1, 1.12];
+    const opens = [0, 0.25, 0.45, 0.5, 0.55, 0.75, 1, 1.12];   // float-twirl: hop ≈ 0.20·h
     function flipSheet(dpr, cw, key) {
       const gx = cw * 1.45, gy = cw * 1.75;
       const { cv, ctx } = sheet(30 + gx * opens.length, 30 + gy * 2, dpr, 'valley', 1);
       opens.forEach((o, i) => [0, 1].forEach(r => {
-        const x = 30 + gx * i + gx / 2 - 15, yb = 30 + gy * r + gy * 0.8, hop = r ? Math.sin(Math.min(1, o) * Math.PI) * 0.3 * cw : 0;
+        const x = 30 + gx * i + gx / 2 - 15, yb = 30 + gy * r + gy * 0.8, hop = r ? Math.sin(Math.min(1, o) * Math.PI) * 0.2 * cw : 0;
         ledge(ctx, x, yb, cw * 1.3);
         ctx.save(); ctx.translate(x, yb - cw / 2 - hop);
-        LA.drawStone(ctx, cw, cw, r ? { kind: 'animal', value: 'bird', sprite: 'animal_bird' } : F0, o, { sprite: sprite(ctx) });
-        ctx.restore(); label(ctx, 'open ' + o + (r ? ' (hop)' : ''), x, yb + 36);
+        LA.drawPod(ctx, cw, cw, r ? { kind: 'animal', value: 'bird', sprite: 'animal_bird' } : F0, o, { sprite: sprite(ctx), t: o * 3 });
+        ctx.restore(); label(ctx, 'open ' + o + (r ? ' (lift)' : ''), x, yb + 0.3 * cw + 14);
       }));
       out[key] = cv.toDataURL('image/png');
     }
@@ -84,7 +92,7 @@ function pageMain(SPR) {
     // 2. states: squash, glow, light, bloom 0→1.2, night, seasons of the fern
     {
       const cw = 130, gx = 210, gy = 230;
-      const { cv, ctx } = sheet(30 + gx * 7, 30 + gy * 3, 2, 'valley', 0);
+      const { cv, ctx } = sheet(30 + gx * 7, 30 + gy * 3, 2, 'space', 0);
       const F = { kind: 'shape', value: 'star', shape: 'star', color: 'blue' };
       const rows = [
         [['squash 0', 1, { squash: 0 }], ['squash .18', 1, { squash: 0.18 }], ['squash .5', 1, { squash: 0.5 }], ['squash 1', 0, { squash: 1 }],
@@ -96,9 +104,11 @@ function pageMain(SPR) {
       rows.forEach((row, r) => row.forEach((s, i) => {
         const x = 30 + gx * i + gx / 2 - 30, yb = 30 + gy * r + gy * 0.78;
         ledge(ctx, x, yb, cw * 1.5);
+        const o = Object.assign({ sprite: sprite(ctx), noFern: true }, s[2]);
+        if (o.bloom) LA.drawSprout(ctx, x + 0.4 * cw, yb, 0.6 * cw, o.bloom, o.season || 0, '#6FAE5B', 1.1 + i);
         ctx.save(); ctx.translate(x, yb - cw / 2);
-        LA.drawStone(ctx, cw, cw, F, s[1], Object.assign({ sprite: sprite(ctx) }, s[2]));
-        ctx.restore(); label(ctx, s[0], x, yb + 38);
+        LA.drawPod(ctx, cw, cw, F, s[1], o);
+        ctx.restore(); label(ctx, s[0], x, yb + 0.3 * cw + 14);
       }));
       out.states = cv.toDataURL('image/png');
     }
@@ -118,11 +128,11 @@ function pageMain(SPR) {
     ];
     function faceSheet(dpr, key, cols, cw) {
       const gx = cw * 1.22, gy = cw * 1.38, rows = Math.ceil(faces.length / cols);
-      const { cv, ctx } = sheet(20 + gx * cols, 20 + gy * rows, dpr, '#D8C3A0');
+      const { cv, ctx } = sheet(20 + gx * cols, 20 + gy * rows, dpr, '#2C2F5E');
       faces.forEach((f, i) => {
         const x = 20 + gx * (i % cols) + gx / 2 - 10, y = 20 + gy * Math.floor(i / cols) + gy / 2 - 10;
         ctx.save(); ctx.translate(x, y);
-        LA.drawStone(ctx, cw, cw, f, 1, { sprite: sprite(ctx) });
+        LA.drawPod(ctx, cw, cw, f, 1, { sprite: sprite(ctx) });
         ctx.restore();
         label(ctx, f.kind + ' ' + (f.obj || f.shape || f.text || f.value) + (f.parity ? ' ' + f.parity : '') + (f.scale ? ' ×' + f.scale : ''), x, y + cw / 2 + 16);
       });
@@ -138,7 +148,7 @@ function pageMain(SPR) {
         ctx.save(); ctx.translate(40 + g * i + g / 2, 20 + g * r + g / 2); LA.drawThing(ctx, t, c, 70); ctx.restore();
       }));
       const X = 40 + g * cols.length + 20;
-      ctx.fillStyle = '#BFE4FA'; ctx.fillRect(X - 10, 0, 540, cv.height);
+      ctx.fillStyle = '#2C2F5E'; ctx.fillRect(X - 10, 0, 540, cv.height);
       [{ kind: 'home', value: 'nest', sprite: 'home_nest' }, { kind: 'color', value: 'red', color: 'red', obj: 'butterfly' },
         { kind: 'shape', value: 'triangle', shape: 'triangle', color: 'green' }, { kind: 'number', value: 8, n: 8, text: '8', parity: 'even' }].forEach((t, i) => {
         ctx.save(); ctx.translate(X + 70 + (i % 2) * 160, 90 + Math.floor(i / 2) * 160); LA.drawFace(ctx, 140, 140, t, { sprite: sprite(ctx), glow: i === 0 ? 0.8 : 0 }); ctx.restore();
@@ -151,37 +161,45 @@ function pageMain(SPR) {
       LA.drawGarland(ctx, X, 500, X + 500, 490, 0.6);
       out.misc = cv.toDataURL('image/png');
     }
-    // 5. composed dig sites
+    // 5. composed space stations
     const FS = [
       { kind: 'color', value: 'red', color: 'red', obj: 'balloon' }, { kind: 'color', value: 'blue', color: 'blue', obj: 'kite' },
       { kind: 'shape', value: 'heart', shape: 'heart', color: 'pink' }, { kind: 'dots', value: 3, n: 3 },
       { kind: 'animal', value: 'bird', sprite: 'animal_bird' }, { kind: 'home', value: 'nest', sprite: 'home_nest' },
       { kind: 'number', value: 5, n: 5, text: '5' }, { kind: 'letter', value: 'M', text: 'M' }
     ];
-    function scene(W, H, cols, rows, cw, tree, season, states) {
+    function scene(W, H, cols, rows, cw, tree, season, states, opt) {
       const { cv, ctx } = sheet(W, H, 1, '#000');
       const groundY = H - 90;
       valleyBg(ctx, W, H, season, groundY);
       const gapx = Math.max(18, 0.16 * cw), gapy = Math.max(34, 0.3 * cw), pad = Math.max(26, 0.22 * cw);
       const gw = cols * cw + (cols - 1) * gapx, gh = rows * cw + (rows - 1) * gapy;
       const gx0 = W > H ? Math.round(W * 0.56 - gw / 2) : Math.round((W - gw) / 2), gy0 = Math.round(Math.max(W > H ? 110 : 260, groundY - 40 - gh - (W > H ? 0 : 160)));
-      const rect = { x: gx0 - pad, y: gy0 - pad, w: gw + 2 * pad, h: groundY + 4 - (gy0 - pad), roofH: 0.3 * cw, pad, rows: [] };
-      for (let r = 0; r < rows; r++) rect.rows.push({ y: gy0 + r * (cw + gapy) + cw, x0: gx0, x1: gx0 + gw });
+      const over = Math.min(0.3 * cw, pad), rect = { x: gx0 - pad, y: gy0 - pad, w: gw + 2 * pad, h: groundY + 4 - (gy0 - pad), roofH: 0.3 * cw, pad, cw, rows: [] };
+      const short = opt && opt.short;   // a centred short last row with explicit pods
+      for (let r = 0; r < rows; r++) {
+        const row = { y: gy0 + r * (cw + gapy) + cw, x0: gx0 - over, x1: gx0 + gw + over };
+        if (short && r === rows - 1) row.pods = [0, 1].map(c => gx0 + (cols - 2) * (cw + gapx) / 2 + c * (cw + gapx) + cw / 2);
+        rect.rows.push(row);
+      }
       LA.drawTree(ctx, rect, tree, { t: 0.8, season });
       let i = 0;
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
-        const cx = gx0 + c * (cw + gapx) + cw / 2, by = LA.vineY(rect.rows[r], cx);
-        const st = states[i % states.length];
-        ctx.save(); ctx.translate(cx, by - (st.hop || 0)); ctx.rotate(st.swing || 0); ctx.translate(0, -cw / 2);
-        LA.drawStone(ctx, cw, cw, FS[i % FS.length], st.open, { fern: tree.fern, light: st.light || 0, bloom: st.bloom || 0, glow: st.glow || 0, squash: st.squash || 0, season, sprite: sprite(ctx) });
+        const R0 = rect.rows[r];
+        if (R0.pods && c >= R0.pods.length) continue;
+        const cx = R0.pods ? R0.pods[c] : gx0 + c * (cw + gapx) + cw / 2, by = LA.vineY(R0, cx);
+        const st = states[i % states.length], bob = 3 * Math.sin(i * 1.7);
+        if (st.bloom) LA.drawSprout(ctx, cx + 0.4 * cw, by, 0.6 * cw, st.bloom, season, tree.fern, 1 + i);
+        ctx.save(); ctx.translate(cx, by - (st.hop || 0) + bob); ctx.rotate(st.swing || 0); ctx.translate(0, -cw / 2);
+        LA.drawPod(ctx, cw, cw, FS[i % FS.length], st.open, { fern: tree.fern, noFern: true, light: st.light || 0, glow: st.glow || 0, squash: st.squash || 0, season, sprite: sprite(ctx), t: i });
         ctx.restore();
       }
       if (season === 3) LA.drawGarland(ctx, rect.x + 10, rect.y - rect.roofH * 0.35, rect.x + rect.w - 10, rect.y - rect.roofH * 0.35, 0.5);
-      ctx.fillStyle = 'rgba(250,247,242,0.9)'; ctx.beginPath(); ctx.ellipse(W > H ? 110 : 100, groundY - 60, 50, 60, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(200,196,214,0.9)'; ctx.beginPath(); ctx.ellipse(W > H ? 110 : 100, groundY - 60, 50, 60, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#A99E8E'; ctx.beginPath(); ctx.ellipse(W > H ? 110 : 100, groundY, 80, 26, 0, 0, Math.PI * 2); ctx.fill();
       return cv.toDataURL('image/png');
     }
-    const S1 = [{ open: 0 }, { open: 1, light: 1, bloom: 1 }, { open: 0, swing: 0.08 }, { open: 0.45, hop: 30 }, { open: 1 }, { open: 0, squash: 0.18 }, { open: 1, light: 1, bloom: 0.5 }, { open: 0, glow: 1 }];
+    const S1 = [{ open: 0 }, { open: 1, light: 1, bloom: 1 }, { open: 0, swing: 0.08 }, { open: 0.3, hop: 20 }, { open: 1 }, { open: 0, squash: 0.18 }, { open: 1, light: 1, bloom: 0.5 }, { open: 0, glow: 1 }];
     const trees = [
       { bark: '#8A6A4E', barkDark: '#5E4532', moss: '#8DBA6A', kind: 'kapok', seed: 3 },
       { rock: '#C2A88C', rockDark: '#907862', ledge: '#9C8770', ledgeDark: '#6E5D4C', flag: '#3FA7A3', fern: '#7FB86A', kind: 'quarry', seed: 8 },
@@ -189,7 +207,8 @@ function pageMain(SPR) {
       { rock: '#CDAE84', rockDark: '#9E7F5A', ledge: '#A88B6A', ledgeDark: '#7A6248', flag: '#E8735F', fern: '#6FAE5B', kind: 'mesa', seed: 11 }
     ];
     const grids = [[2, 2, 170], [3, 2, 160], [4, 3, 118]];
-    for (let s = 0; s < 4; s++) grids.forEach((gd, k) => { out['site_' + gd[0] + 'x' + gd[1] + '_' + LA.SEASONS[s]] = scene(1556, 720, gd[0], gd[1], gd[2], trees[(s + k) % 4], s, S1); });
+    for (let s = 0; s < 4; s++) grids.forEach((gd, k) => { if ((s + k) % 2 === 0 || k === 2) out['site_' + gd[0] + 'x' + gd[1] + '_' + LA.SEASONS[s]] = scene(1556, 720, gd[0], gd[1], gd[2], trees[(s + k) % 4], s, S1); });
+    out.site_4x3_short_summer = scene(1556, 720, 4, 3, 118, trees[2], 1, S1, { short: true });
     out.site_port_3x4_winter = scene(720, 1556, 3, 4, 150, trees[1], 3, S1);
     out.site_port_3x4_spring = scene(720, 1556, 3, 4, 150, trees[0], 0, S1);
     return out;
@@ -208,7 +227,7 @@ function pageMain(SPR) {
   const t0 = Date.now();
   const out = await page.evaluate('(' + pageMain.toString() + ')(' + JSON.stringify(spr) + ')');
   for (const k of Object.keys(out)) {
-    const file = path.join(OUT, 'stone_' + k + '.png');
+    const file = path.join(OUT, 'pod_' + k + '.png');
     fs.writeFileSync(file, Buffer.from(out[k].split(',')[1], 'base64'));
     console.log('wrote', path.relative(ROOT, file));
   }
@@ -221,14 +240,14 @@ function pageMain(SPR) {
       ctx.clearRect(0, 0, 390, 844);
       for (let i = 0; i < 12; i++) {
         ctx.save(); ctx.translate(60 + (i % 3) * 130, 120 + Math.floor(i / 3) * 180); ctx.rotate(Math.sin(t + i) * 0.1);
-        LA.drawStone(ctx, 110, 110, f, (t * 0.7 + i * 0.13) % 1.12, { light: i % 4 === 0 ? 1 : 0, bloom: i % 4 === 0 ? 1 : 0, squash: i % 5 === 0 ? 0.15 : 0, t });
+        LA.drawPod(ctx, 110, 110, f, (t * 0.7 + i * 0.13) % 1.12, { light: i % 4 === 0 ? 1 : 0, bloom: i % 4 === 0 ? 1 : 0, squash: i % 5 === 0 ? 0.15 : 0, t });
         ctx.restore();
       }
     }
     for (let k = 0; k < 20; k++) frame(k * 0.05);
     const t0 = performance.now(); for (let k = 0; k < 120; k++) frame(k * 0.016); return (performance.now() - t0) / 120;
   });
-  console.log('perf: 12 stones/frame @dpr3 ≈', perf.toFixed(2), 'ms (desktop chromium); sheets in', Date.now() - t0, 'ms');
+  console.log('perf: 12 pods/frame @dpr3 ≈', perf.toFixed(2), 'ms (desktop chromium); sheets in', Date.now() - t0, 'ms');
   console.log('sprites loaded:', Object.keys(spr).length);
   if (errors.length) { console.error('page errors:\n' + errors.join('\n')); process.exitCode = 1; }
   await browser.close();

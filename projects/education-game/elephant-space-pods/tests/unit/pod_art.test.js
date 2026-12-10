@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SP.PodArt — headless unit tests (character artist B, Bao's Dino Stones). Run from the game folder: node tests/unit/pod_art.test.js
+// SP.PodArt — headless unit tests (character artist B, Popo's Star Pods). Run from the game folder: node tests/unit/pod_art.test.js
 // Uses a recording mock 2D context: every API and face kind must draw without throwing, never pass NaN/Infinity to the
 // canvas, keep save/restore balanced, and obey the colour rules of DESIGN §3.
 'use strict';
@@ -79,18 +79,22 @@ const OPENS = [0, 0.001, 0.05, 0.25, 0.3, 0.45, 0.5, 0.55, 0.75, 0.9, 1, 1.05, 1
 const sticker = f => f.kind === 'animal' || f.kind === 'food' || f.kind === 'home';
 
 // ---------------------------------------------------------------- API surface
-test('exports the DESIGN API (+ stone aliases)', () => {
-  ['drawLeaf', 'drawStone', 'drawFace', 'drawTree', 'drawThing', 'drawButterfly', 'drawGarland', 'drawStar', 'drawFern', 'geometry', 'vineY', 'clearCache'].forEach(k =>
+test('exports the DESIGN API (+ pod / stone aliases)', () => {
+  ['drawLeaf', 'drawPod', 'drawStone', 'drawPad', 'drawSprout', 'drawSparkle', 'railY', 'drawFace', 'drawTree', 'drawThing', 'drawButterfly', 'drawGarland', 'drawStar', 'drawFern', 'geometry', 'vineY', 'clearCache'].forEach(k =>
     assert.strictEqual(typeof LA[k], 'function', k));
-  assert.strictEqual(LA.drawStone, LA.drawLeaf);
+  assert.strictEqual(LA.drawStone, LA.drawLeaf); assert.strictEqual(LA.drawPod, LA.drawLeaf); assert.strictEqual(LA.drawSparkle, LA.drawButterfly);
   assert.deepStrictEqual(Array.from(LA.SEASONS), ['spring', 'summer', 'autumn', 'winter']);
   assert.deepStrictEqual(Object.keys(LA.COLORS).sort(), COLS.slice().sort());
   COLS.forEach(k => ['base', 'dark', 'light', 'shade'].forEach(p => assert.match(LA.COLORS[k][p], /^#[0-9A-F]{6}$/, k + '.' + p)));
   assert.strictEqual(LA.COLORS.red.base, '#E84A4A'); assert.strictEqual(LA.COLORS.pink.dark, '#C9558A');
   assert.strictEqual(JSON.stringify(LA.THINGS), JSON.stringify(THINGS));
-  assert.strictEqual(LA.STONE.base, '#B8A893'); assert.strictEqual(LA.STONE.shade, '#8E7F6C'); assert.strictEqual(LA.STONE.light, '#D9CCB8');
-  assert.strictEqual(LA.GEODE.fill, '#FFF6E4'); assert.strictEqual(LA.GEODE.rim, '#C9B6E8'); assert.strictEqual(LA.GEODE.line, '#9F8AD0');
-  assert.strictEqual(LA.UNDER, LA.GEODE); assert.strictEqual(LA.AMBER, '#FFC857');
+  // DESIGN §3 pod palette: pearl hull, mint trim, grey thrusters, plum-navy outline, cream porthole, starlight-gold glow
+  assert.strictEqual(LA.HULL.base, '#EEF0F7'); assert.strictEqual(LA.HULL.shade, '#BAC1D8'); assert.strictEqual(LA.HULL.light, '#FFFFFF');
+  assert.strictEqual(LA.HULL.trim, '#7FD1C7'); assert.strictEqual(LA.HULL.thruster, '#9AA3BC'); assert.strictEqual(LA.HULL.line, '#2E2A44');
+  assert.strictEqual(LA.PORT.fill, '#FFF6E4'); assert.strictEqual(LA.PORT.rim, '#7FD1C7');
+  assert.strictEqual(LA.STONE, LA.HULL); assert.strictEqual(LA.GEODE, LA.PORT); assert.strictEqual(LA.UNDER, LA.PORT);
+  assert.strictEqual(LA.AMBER, '#FFD86B'); assert.strictEqual(LA.GOLDGLOW, '#FFD86B');
+  assert.ok(!COLS.some(k => LA.COLORS[k].base === LA.HULL.trim), 'trim is not an answer colour');
 });
 
 test('every face kind × every open value × options draws cleanly (NaN-free, balanced)', () => {
@@ -151,19 +155,22 @@ test('the top side is identical for every face (no memory cue), and no parity co
   assert.ok(trace({ kind: 'dots', value: 4, n: 4, parity: 'even' }, 1).seen.has(LA.COLORS.orange.base), 'even → orange ring');
 });
 
-test('geometry: body 0.96w × 0.86h resting on +h/2, cream circle ≈ 0.72w, fern at the lower right inside +0.68w', () => {
+test('geometry: hull 0.90w × 0.88h with its bottom on +h/2, cream porthole ≈ 0.72w, sprout at the lower right inside +0.68w', () => {
   const w = 130, h = 130, G = LA.geometry(w, h, 30);
-  assert.ok(Math.abs(G.body.w - 0.96 * w) < 1e-9 && Math.abs(G.body.h - 0.86 * h) < 1e-9, 'body size');
-  assert.ok(Math.abs(G.body.cy + G.body.ry - h / 2) < 1e-9, 'bottom of the stone on +h/2');
+  assert.ok(Math.abs(G.body.w - 0.90 * w) < 1e-9 && Math.abs(G.body.h - 0.88 * h) < 1e-9, 'body size');
+  assert.ok(Math.abs(G.body.cy + G.body.ry - h / 2) < 1e-9, 'bottom of the pod on +h/2');
+  assert.ok(G.antenna.y - G.antenna.len - G.antenna.bulb > -h / 2 - 0.03 * h, 'antenna stays (almost) inside the card');
+  assert.ok(G.trim.r < G.body.rx && G.trim.r > G.face.r, 'trim ring between the glass and the hull rim');
+  assert.ok(Math.abs(G.pad.y - (h / 2 + 0.1 * h)) < 1e-9, 'docking pad 0.10·h below the pod');
   assert.deepStrictEqual(Array.from(G.bottom), [0, h / 2]); assert.strictEqual(G.pivot.y, h / 2); assert.strictEqual(G.stem, 0);
-  assert.ok(Math.abs(2 * G.face.r - 0.71 * w) < 0.02 * w, 'cream circle ≈ 0.72w');
+  assert.ok(Math.abs(2 * G.face.r - 0.72 * w) < 0.02 * w, 'cream porthole ≈ 0.72w');
   assert.strictEqual(G.face.x, 0); assert.strictEqual(G.face.y, G.body.cy);
   assert.ok(G.face.w <= 2 * G.face.r && G.face.h <= 2 * G.face.r, 'picture box inside the cream');
   assert.ok(G.top >= -h / 2 && G.top < 0, 'top inside the card');
-  assert.ok(G.fern.x > 0 && G.fern.y === h / 2 && G.fern.x + 0.25 * w <= 0.68 * w + 1e-9, 'fern base on the ledge, lower right');
+  assert.ok(G.fern.x > 0 && G.fern.y === h / 2 && G.fern.x + 0.25 * w <= 0.68 * w + 1e-9, 'sprout base by the pad, lower right');
   ['notch', 'tip', 'orchid'].forEach(k => assert.ok(k in G, 'old key ' + k));
 });
-test('fern stays inside the card + 0.18w on the right and never goes below the ledge (bounding probe)', () => {
+test('star sprout stays inside the card + 0.18w on the right and never goes below the rail top (bounding probe)', () => {
   for (const b of [0.05, 0.3, 0.6, 1, 1.2]) for (const se of [0, 2, 3]) {
     let maxX = -1e9, maxY = -1e9, tx = 0, ty = 0, sk = 1, stack = [];
     const m = mockCtx();
@@ -175,9 +182,10 @@ test('fern stays inside the card + 0.18w on the right and never goes below the l
       if (k === 'moveTo' || k === 'lineTo') return (x, y) => { maxX = Math.max(maxX, tx + x); maxY = Math.max(maxY, ty + y); };
       return t[k];
     } });
-    LA.drawFern(ctx, 0.43 * 130, 65, 0.6 * 130, b, se);
-    assert.ok(maxX <= 130 / 2 + 0.18 * 130, 'fern x ' + maxX.toFixed(1) + ' at bloom ' + b);
-    assert.ok(maxY <= 65 + 2, 'fern below the ledge ' + maxY.toFixed(1));
+    LA.drawFern(ctx, 0.43 * 130, 65, 0.6 * 130, b, se, undefined, 1.5);
+    assert.ok(maxX <= 130 / 2 + 0.18 * 130, 'sprout x ' + maxX.toFixed(1) + ' at bloom ' + b);
+    assert.ok(maxY <= 65 + 0.1 * 130 + 2, 'sprout below the rail top ' + maxY.toFixed(1));
+    assert.ok(maxY >= 65 + 0.1 * 130 - 2, 'sprout grows out of the pad on the rail top ' + maxY.toFixed(1));
   }
 });
 
@@ -201,7 +209,7 @@ test('drawFace, drawThing, drawButterfly, drawGarland, drawStar', () => {
   run('star plain', ctx => LA.drawStar(ctx, 40));
 });
 
-test('drawTree (dig site): every pillar kind × rock × season × night × light, rows, bad input', () => {
+test('drawTree (space station): every pillar kind × rock × season × night × light, rows, bad input', () => {
   const rect = { x: 300, y: 120, w: 760, h: 520, roofH: 48, pad: 36, door: null,
     rows: [{ y: 330, x0: 336, x1: 1024 }, { y: 560, x0: 336, x1: 1024 }] };
   LA.KINDS.concat(['kapok', 'fig', 'palm', 'bogus', undefined]).forEach((kind, i) => Object.keys(LA.ROCKS).concat(['#8A6A4E', 'nope']).forEach((rock, j) => {
@@ -221,18 +229,29 @@ test('drawTree (dig site): every pillar kind × rock × season × night × light
   run('tree junk', ctx => LA.drawTree(ctx, { x: NaN, y: 'a', w: -5, h: 0, rows: [null, { y: NaN }] }, { bark: 'zzz', seed: NaN }, { t: NaN, night: NaN, light: NaN }));
 });
 
-test('vineY: the ledge top is flat at row.y everywhere (stones rest on it)', () => {
+test('vineY: the pods\' bottom line is flat at row.y everywhere; railY = row.y + 0.10·cw', () => {
   const row = { y: 100, x0: 0, x1: 600 };
   [0, 150, 300, 600, -50, 900].forEach(x => assert.strictEqual(LA.vineY(row, x, 3, 1, 2), 100));
   assert.strictEqual(LA.vineY({ y: 100, x0: 0, x1: 600, knots: [200] }, 100), 100);
   assert.strictEqual(LA.vineY(null, 5), 0); assert.ok(isFinite(LA.vineY({ y: NaN }, 50, NaN, NaN, NaN)));
   assert.strictEqual(LA.ledgeY, LA.vineY);
+  assert.strictEqual(LA.railY({ y: 100 }, 150), 115); assert.strictEqual(LA.railY(null), 0);
 });
-test('dig-site geometry: ledges run 0.3·cw past x0 / x1, thickness 0.16·cw, bounds cover flags and ledges', () => {
+test('station geometry: rails run 0.3·cw past x0 / x1, top at row.y + 0.10·cw, 0.09·cw thick, pads under the pods, bounds cover masts and rails', () => {
   const rect = { x: 100, y: 100, w: 700, h: 500, roofH: 45, pad: 33, cw: 150, rows: [{ y: 300, x0: 133, x1: 767 }] };
   const S = LA._site(rect, {}, 0), r = S.R.rows[0];
-  assert.ok(Math.abs(r.e0 - (133 - 45)) < 1e-9 && Math.abs(r.e1 - (767 + 45)) < 1e-9, 'ledge ends');
-  assert.ok(Math.abs(S.R.th - 24) < 1e-9, 'ledge thickness 0.16·cw');
+  assert.ok(Math.abs(r.e0 - (133 - 45)) < 1e-9 && Math.abs(r.e1 - (767 + 45)) < 1e-9, 'rail ends');
+  assert.ok(Math.abs(r.railY - 315) < 1e-9, 'rail top 0.10·cw below the pods');
+  assert.ok(Math.abs(S.R.th - 13.5) < 1e-9, 'rail thickness 0.09·cw');
+  // pads inferred from the world grid (pods from x + pad, gap max(18, 0.16·cw)): 634 px → 4 pods of 150 + 3 gaps of 11.33
+  assert.strictEqual(r.pods.length, 4); assert.ok(Math.abs(r.pods[0] - 208) < 1e-6 && Math.abs(r.pods[3] - 692) < 1e-6, 'pads ' + r.pods);
+  // explicit pod centres win (a centred short last row)
+  const S2 = LA._site(Object.assign({}, rect, { rows: [{ y: 300, x0: 133, x1: 767, pods: [325, 575] }] }), {}, 0);
+  assert.deepStrictEqual(S2.R.rows[0].pods, [325, 575]);
+  const S3 = LA._site(Object.assign({}, rect, { pods: [[300, 'x', 500]] }), {}, 0);
+  assert.deepStrictEqual(S3.R.rows[0].pods, [300, 500]);
+  run('pad direct', ctx => LA.drawPad(ctx, 100, 200, 140, { light: 0.5, t: 2 }));
+  run('pad junk', ctx => LA.drawPad(ctx, NaN, undefined, NaN, null));
   assert.ok(S.bounds.x <= r.e0 && S.bounds.x + S.bounds.w >= r.e1 && S.bounds.y < rect.y - rect.roofH && S.bounds.y + S.bounds.h >= rect.y + rect.h);
   assert.ok(Math.abs(LA._site({ x: 0, y: 0, w: 300, h: 300, pad: 33 }).R.cw - 150) < 1e-9, 'cw from pad / 0.22');
 });
@@ -251,33 +270,35 @@ test('yellow outline ≥ 3:1 on the plain and the sunlit underside (QA)', () => 
   for (const bg of [LA.UNDER.fill, LA.UNDER.fill2, LA._mix(LA.UNDER.fill, LA.UNDER.lit, 0.55)])
     assert.ok(C(LA.YELLOW_LINE, bg) >= 3, 'yellow line on ' + bg + ' = ' + C(LA.YELLOW_LINE, bg).toFixed(2));
 });
-test('pillars stay inside the pad on the inner side for every pad (QA: never under a stone)', () => {
+test('pylons stay inside the pad on the inner side for every pad (QA: never under a pod)', () => {
   for (const pad of [26, 36, 48, 70]) {
     const rect = { x: 100, y: 100, w: 700, h: 500, roofH: 40, pad };
     const t = LA._pillarInner(rect);
-    assert.ok(t.left <= rect.x + pad - 1, 'left pillar under a stone: ' + (t.left - rect.x).toFixed(1) + ' > pad ' + pad);
-    assert.ok(t.right >= rect.x + rect.w - pad + 1, 'right pillar under a stone');
+    assert.ok(t.left <= rect.x + pad - 1, 'left pylon under a pod: ' + (t.left - rect.x).toFixed(1) + ' > pad ' + pad);
+    assert.ok(t.right >= rect.x + rect.w - pad + 1, 'right pylon under a pod');
   }
 });
-test('answer green is clearly different from the fern greens (Δ ≥ 40 in RGB)', () => {
+test('answer green is clearly different from the sprout stem (Δ ≥ 40 in RGB)', () => {
   const rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
   const d = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
   [LA.FERN.base, LA.FERN.light, LA.MOSS].forEach(b => assert.ok(d(b, LA.COLORS.green.base) >= 40, b + ' vs answer green ' + d(b, LA.COLORS.green.base).toFixed(1)));
 });
-test('rock and stone calmer than answer colours; crystals, flags and bunting paler than the answer purple / pink', () => {
+test('station steel and pod hull calmer than answer colours; trim, flags and bunting paler than the answer purple / pink', () => {
   const minAnswer = Math.min(...COLS.map(k => chroma(LA.COLORS[k].base)));
   Object.values(LA.ROCKS).forEach(([b, d]) => { assert.ok(chroma(b) < minAnswer * 0.8, b + ' muted'); assert.ok(lum(d) < lum(b)); });
-  [LA.STONE.base, LA.STONE.shade, LA.STONE.light].forEach(c => assert.ok(chroma(c) < minAnswer * 0.4, c + ' stone muted'));
+  [LA.HULL.base, LA.HULL.shade, LA.HULL.light, LA.HULL.thruster].forEach(c => assert.ok(chroma(c) < minAnswer * 0.4, c + ' hull muted'));
   const WORLD = [['#CDAE84', '#9E7F5A'], ['#C2A88C', '#907862'], ['#D4B690', '#A5865F'], ['#C7A27A', '#94744F']].map(([rock, rockDark]) => ({ rock, rockDark, ledge: '#A88B6A', ledgeDark: '#7A6248', flag: '#E8735F' }));
   for (let se = 0; se < 4; se++) for (const tr of ['#8A6A4E', '#7D7266', '#8E5E4A', '#B03030'].map(bark => ({ bark })).concat(WORLD)) {
     const T = LA._site({}, tr, se).T;
     if (T.flag) assert.ok(chroma(T.flag) < minAnswer, 'softened flag ' + T.flag);
-    [T.wall, T.ledge, T.ledgeTop, T.pillar].forEach(c => assert.ok(chroma(c) < minAnswer * 0.8, 'site colour ' + c + ' season ' + se + ' too loud'));
+    [T.frame, T.rail, T.railTop, T.pylon, T.wall, T.ledge, T.ledgeTop, T.pillar].forEach(c => assert.ok(chroma(c) < minAnswer * 0.8, 'site colour ' + c + ' season ' + se + ' too loud'));
   }
   [LA.GEODE.rim].concat(LA.FLAGS, LA.BUNTING).forEach(o => {
     ['purple', 'pink'].forEach(k => assert.ok(chroma(o) < chroma(LA.COLORS[k].base) * 0.75, o + ' far less saturated than ' + k));
   });
-  assert.ok(C(LA.STONE.line, LA.STONE.base) >= 3, 'stone outline reads');
+  assert.ok(C(LA.HULL.line, LA.HULL.base) >= 3, 'pod outline reads');
+  // the station is calmer than the pods: frame chroma well under the answer colours for any world colour
+  for (const se of [0, 1, 2, 3]) for (const rock of ['#E84A4A', '#4CC26B', '#CDAE84']) assert.ok(chroma(LA._site({}, { rock }, se).T.frame) < 0.2, 'frame too loud for ' + rock);
 });
 
 test('caching is node-safe and clearCache works', () => {

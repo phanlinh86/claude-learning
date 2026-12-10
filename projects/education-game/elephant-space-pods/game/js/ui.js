@@ -1,4 +1,4 @@
-/* SP.UI — DOM screens: title, parent settings, HUD, Bao's speech bubble, pause, Talk time, celebration. */
+/* SP.UI — DOM screens: title, parent settings, HUD, Popo's speech bubble, pause, Talk time, celebration. */
 (function (SP) {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -23,7 +23,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       const sub = T(lang, 'ui.subtitle'); $('tagline').textContent = sub === 'ui.subtitle' ? '' : sub;
-      document.title = title === 'ui.title' ? "Bao's Dino Stones" : title;
+      document.title = title === 'ui.title' ? "Popo's Star Pods" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },
@@ -68,10 +68,22 @@
     /* ---------- bubble ---------- */
     say(text) {
       const b = $('bubble'), t = $('bubbleText');
+      // while the rocket swings Popo to the next planet the bubble stays hidden (it would cover the rocket: visual QA P1)
+      const wait = (this.hideBubbleUntil || 0) - performance.now();
+      if (text && wait > 0) {   // keep the newest line and show it as soon as the rocket has gone
+        this._pendingSay = text; b.classList.add('hidden');
+        clearTimeout(this._pendingT); this._pendingT = setTimeout(() => this.flushBubble(), wait + 20);
+        return;
+      }
+      this._pendingSay = null;
       if (!text) { b.classList.add('hidden'); return; }
       t.textContent = text;
       b.classList.remove('hidden', 'say'); void b.offsetWidth; b.classList.add('say');
       this._fitBubble();
+    },
+    flushBubble() {   // the rocket swing is over: show the line that was held back (if any)
+      this.hideBubbleUntil = 0; clearTimeout(this._pendingT);
+      if (this._pendingSay) { const t = this._pendingSay; this._pendingSay = null; this.say(t); }
     },
     placeBubble(rect) { // CSS px rect
       const b = $('bubble');

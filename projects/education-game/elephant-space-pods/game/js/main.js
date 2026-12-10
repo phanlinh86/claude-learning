@@ -225,11 +225,11 @@
         SP.UI.say(txt); speakPrompt(txt, { priority: true });
         break;
       }
-      case 'scroll': SP.UI.say(''); break;   // the camera pans (bubble hidden so the pterosaur shows); the swing events carry the sounds
+      case 'scroll': SP.UI.hideBubbleUntil = performance.now() + 2400; SP.UI.say(''); break;   // the camera pans (bubble hidden so the pterosaur shows); the swing events carry the sounds
       case 'swing': {           // Bao grabs the pterosaur's rope, swings across the valley and lands on the next boulder
         if (e.phase === 'leap') { SP.Audio.play('hop'); if (quiet()) speak(T('swing')); }   // once per scroll, only when quiet
         else if (e.phase === 'grab') SP.Audio.play('swing'); else if (e.phase === 'land') {
-          SP.Audio.play('thump');
+          SP.Audio.play('thump'); SP.UI.flushBubble();
           const LG = world.layout.bao; if (LG) render.burst('land', LG.x, LG.y);
         }
         break;

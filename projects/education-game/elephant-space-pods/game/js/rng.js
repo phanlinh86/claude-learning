@@ -1,4 +1,4 @@
-/* Bao's Dino Stones — SP.RNG (seeded mulberry32, same style as the sister games)
+/* Popo's Star Pods — SP.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes SP.World,
  * SP.Content, SP.Weather and SP.Bot deterministic.
  *

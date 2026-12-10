@@ -1,40 +1,44 @@
-// SP.PopoArt — Bao the little panda cub explorer: code-drawn right arm + stubby round tail, sprite anchors (character
-// artist A). See docs/DESIGN.md §1, §3, §4. Classic script; node-safe at load (never touches document / window APIs; draw
-// calls only use the ctx passed in; no allocations per draw call). SVGs come from tools/art_popo.py.
+// SP.PopoArt — Popo the baby elephant astronaut: code-drawn right arm (white suit sleeve + mint cuff + grey hand) + little
+// tufted elephant tail, sprite anchors (character artist A). See docs/DESIGN.md §1, §3, §4. Classic script; node-safe at load
+// (never touches document / window APIs; draw calls only use the ctx passed in; no allocations per draw call).
+// SVGs come from tools/art_popo.py.
 //
 //   ANCHORS.body  sit/hop svg (256 box): feet [128,244], socket [128,118], shoulder [152,136], tail [84,220]
 //   ANCHORS.hang  hang svg (256 box):    hand [128,18],  socket [128,118], tail [84,200]
-//   ANCHORS.head  head svg (192 box):    joint [96,172], box 0.52 (= ANCHORS.headScale)
+//   ANCHORS.head  head svg (192 box):    joint [96,172], box 0.52 (= ANCHORS.headScale); the big round ears stay inside the box
 //     body svg drawn at s = h/256 with feet on layout.bao; head box side = headScale·h (hs = headScale·h/192),
 //     translate to the socket, rotate(tilt), drawImage at −joint·hs.
-//   ANCHORS.arm   {rest: 74, reach: 116, restAng: 1.0, w: 20} in body units: arm length from the shoulder to the paw centre
-//     (rest = paw on the knee, reach = fully pointing). armLen(h, ext) → px.
-//   ANCHORS.ptero      ptero.svg / ptero_flap.svg (256×192): feet [128,158] = where the rope leaves the knot in its feet
-//                      (rope hangs straight down from there to Bao's hand); body centre [128,104]
-//   ANCHORS.pteroBaby  ptero_baby(_flap).svg (128×128): feet [64,124] (bottom centre), faces right
-//   ANCHORS.trike      trike(_hop).svg (192×128): feet on the bottom edge [96,124], faces right
-//   ANCHORS.dragonfly  dragonfly.svg (128×128): centre [64,64], faces right
-//   ANCHORS.rope       rope colours for the renderer {fill, dark}
+//   ANCHORS.arm   {rest: 74, reach: 116, restAng: 1.0, w: 20} in body units: arm length from the shoulder to the hand centre
+//     (rest = hand on the knee, reach = fully pointing). armLen(h, ext) → px.
+//   ANCHORS.ptero      ptero.svg / ptero_flap.svg (256×192) = the little round ROCKET ship flying right (flap = flame
+//                      flicker): feet [128,158] = where the tether leaves the round clip of the hook under its belly
+//                      (tether hangs straight down from there to Popo's hand); body centre [128,104]
+//   ANCHORS.pteroBaby  ptero_baby(_flap).svg (128×128) = tiny SATELLITE: feet [64,124] (landing pads, bottom centre), faces right
+//   ANCHORS.trike      trike(_hop).svg (192×128) = MOON BUNNY: feet on the bottom edge [96,124], faces right
+//   ANCHORS.dragonfly  dragonfly.svg (128×128) = little COMET: centre [64,64], head right, tail left
+//   ANCHORS.rope       tether colours for the renderer {fill, dark}
 //   drawArm(ctx, sx, sy, ang, len, opt)  right arm from the shoulder (sx, sy) at screen angle ang (0 = right, −π/2 = up),
-//     length len px to the paw centre: soft-bent tapered black-brown fur arm (outline) + cream mitten paw.
-//     opt: {point (a little claw/finger out), scale (= h/150, default 1), bend (0..0.3, default 0.14), alpha}
-//   drawTail(ctx, x, y, h, phase, opt)   stubby round white panda tail at the root (x, y) (peeks out just behind the body),
-//     body height h; phase (rad) gives it a tiny wiggle. opt: {side −1 (default: sticks out to the left = behind a
-//     right-facing Bao) | +1 (mirrored), hang (hangs a little lower), alpha}
-//   drawHangPaws(ctx, x, y, h, opt)  the two cream paws gripping the rope at the hang hand point (x, y) (= ANCHORS.hang.hand),
-//     with short black-brown wrists. The hang body svg has them too, but the head (and its explorer hat) is drawn over them,
+//     length len px to the hand centre: soft-bent tapered white suit sleeve (outline) + mint cuff + round grey hand.
+//     opt: {point (a little finger out), scale (= h/150, default 1), bend (0..0.3, default 0.14), alpha}
+//   drawTail(ctx, x, y, h, phase, opt)   short thin grey elephant tail with a dark tuft at the root (x, y) (peeks out just
+//     behind the body), body height h; phase (rad) gives it a tiny swish. opt: {side −1 (default: sticks out to the left =
+//     behind a right-facing Popo) | +1 (mirrored), hang (hangs a little lower), alpha}
+//   drawHangPaws(ctx, x, y, h, opt)  the two grey hands gripping the tether at the hang hand point (x, y) (= ANCHORS.hang.hand),
+//     with short white sleeves + mint cuffs. The hang body svg has them too, but the head (and its antenna) is drawn over them,
 //     so render.js calls this AFTER the head in _baoHang (same transform). opt: {alpha}
 //   headTilt(lean, lookX, lookY, x, y) → rad (|a| ≤ 0.3): looking up-right tilts the face up (negative), down → positive.
-//   COLORS                                palette (DESIGN §3)
+//   COLORS                                palette (DESIGN §3). Legacy keys kept: fur/furHi/furLn = suit sleeve, paw* = grey hand.
 (function (SP) {
   'use strict';
 
   var COLORS = {
-    fur: '#2E2A2B', furHi: '#4E4648', furLn: '#1F1A1B', line: '#3A2E2A',
-    white: '#FAF7F2', whiteSh: '#E3DACD',
-    paw: '#FBEFDC', pawSh: '#E8D5B8', pawLn: '#B59C7E', pad: '#EDB9B0',
-    eye: '#241E1F', cheek: '#F5AFB4', hat: '#D9B27A', band: '#3FA7A3', bandDk: '#2A7C79',
-    rope: '#CFA968', ropeDk: '#8A6A3E'
+    fur: '#F4F5FA', furHi: '#D5D8E6', furLn: '#2E2A44', line: '#2E2A44',
+    white: '#F4F5FA', whiteSh: '#D5D8E6', suit: '#F4F5FA', suitSh: '#D5D8E6',
+    skin: '#B7B4C4', skinSh: '#9C98AD', skinLn: '#7D7891', belly: '#D9D6E2', earIn: '#F5B7C3',
+    paw: '#B7B4C4', pawSh: '#9C98AD', pawLn: '#7D7891', pad: '#F5B7C3',
+    eye: '#26223A', cheek: '#F5A3B5', mint: '#7FD1C7', mintDk: '#4FA79D', band: '#7FD1C7', bandDk: '#4FA79D',
+    tuft: '#5E5873', bulb: '#FFF3C4',
+    rope: '#EEF2FA', ropeDk: '#6E7898'
   };
   var HEAD_SCALE = 0.52;
   var ANCHORS = {
@@ -47,7 +51,7 @@
     pteroBaby: { w: 128, h: 128, feet: [64, 124] },
     trike: { w: 192, h: 128, feet: [96, 124] },
     dragonfly: { w: 128, h: 128, centre: [64, 64] },
-    rope: { fill: '#CFA968', dark: '#8A6A3E' }
+    rope: { fill: '#EEF2FA', dark: '#6E7898' }
   };
   var LW = 4.2;            // outline width in body units (same as the SVGs)
   var U150 = 150 / 256;    // px per body unit at h = 150 (opt.scale = 1)
@@ -150,56 +154,64 @@
     ctx.save();
     if (opt.alpha !== undefined) ctx.globalAlpha *= clamp(num(opt.alpha, 1), 0, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // fur ribbon + a round fur cap on the shoulder (no outline there: it melts into the body)
-    ctx.fillStyle = COLORS.fur;
+    // white sleeve ribbon + a round cap on the shoulder (no outline there: it melts into the suit)
+    ctx.fillStyle = COLORS.suit;
     ctx.beginPath();
     ribbon(ctx, AX, AY, ATX, ATY, AW, AN, 1, 0, 0, true);
     ribbonBack(ctx, AX, AY, ATX, ATY, AW, AN, -1);
     ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.arc(sx, sy, w0 * 0.5, 0, Math.PI * 2); ctx.fill();
-    // soft fur sheen along the inner / upper side (opposite the elbow) so the dark arm reads as round
-    var sd = (nx * -sa + ny * ca) >= 0 ? -1 : 1;
-    ctx.strokeStyle = COLORS.furHi; ctx.lineWidth = w0 * 0.2;
+    // soft cel shade along the elbow (lower / outer) side so the sleeve reads as round
+    var sd = (nx * -sa + ny * ca) >= 0 ? 1 : -1;
+    ctx.strokeStyle = COLORS.suitSh; ctx.lineWidth = w0 * 0.24;
     ctx.beginPath(); ribbon(ctx, AX, AY, ATX, ATY, AW, AN, sd, -w0 * 0.2, 2, true); ctx.stroke();
     // outline along both sides, starting a little away from the shoulder
-    ctx.strokeStyle = COLORS.furLn; ctx.lineWidth = LW * u;
+    ctx.strokeStyle = COLORS.line; ctx.lineWidth = LW * u;
     ctx.beginPath(); ribbon(ctx, AX, AY, ATX, ATY, AW, AN, 1, LW * u * 0.3, 2, true); ctx.stroke();
     ctx.beginPath(); ribbon(ctx, AX, AY, ATX, ATY, AW, AN, -1, LW * u * 0.3, 2, true); ctx.stroke();
+    // mint cuff ring just before the hand
+    var ci = AN - 2;
+    ctx.fillStyle = COLORS.mint; ctx.lineWidth = LW * u * 0.8;
+    ctx.beginPath(); ctx.arc(AX[ci], AY[ci], AW[ci] + 1.2 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     drawHand(ctx, hx, hy, r, ca, sa, !!opt.point, u);
     ctx.restore();
   }
 
   // ------------------------------------------------------------------ tail
-  // A panda's tail is a short white puff. Drawn first (behind the body), so its centre sits out past the body's back edge:
-  // 17 body units to the side of the root and a little up; radius 13 units. phase wiggles it ±2 units / ±0.12 rad.
+  // A baby elephant's tail: a short thin grey tail swishing out behind and a little down, ending in a dark hair tuft.
+  // Drawn first (behind the body). All points lie on the `side` of the root: tip ≈ 22 body units out (±2 with phase).
   function drawTail(ctx, x, y, h, phase, opt) {
     x = +x; y = +y; h = +h; phase = num(+phase, 0);
     if (!ctx || !isFinite(x) || !isFinite(y) || !(h > 0)) return;
     opt = opt || {};
     var s = h / 256, hang = !!opt.hang, side = num(opt.side, -1) >= 0 ? 1 : -1;
     var w = Math.sin(phase), w2 = Math.cos(phase * 0.5);
-    var cx = x + side * (17 + 2 * w) * s, cy = y + ((hang ? 4 : -3) + 1.2 * w2) * s;
-    var r = 13 * s, rx = r * (1.05 + 0.04 * w), ry = r * (0.95 - 0.04 * w);
-    var rot = 0.12 * w * side;
+    var tx = x + side * (22 + 2 * w) * s, ty = y + ((hang ? 14 : 8) + 2 * w2) * s;
+    var cx = x + side * (14 + w) * s, cy = y + ((hang ? 2 : -6) - 2 * w2) * s;
     ctx.save();
     if (opt.alpha !== undefined) ctx.globalAlpha *= clamp(num(opt.alpha, 1), 0, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.fillStyle = COLORS.white; ctx.strokeStyle = COLORS.line; ctx.lineWidth = LW * s;
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // two little fluff notches on the outer edge
+    // the tail itself: outline stroke + grey stroke
+    ctx.strokeStyle = COLORS.line; ctx.lineWidth = (6 + 2 * LW) * s;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(cx, cy, tx, ty); ctx.stroke();
+    ctx.strokeStyle = COLORS.skin; ctx.lineWidth = 6 * s;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(cx, cy, tx, ty); ctx.stroke();
+    // round grey root blob so it melts into the body edge
+    ctx.fillStyle = COLORS.skin;
+    ctx.beginPath(); ctx.arc(x, y, 4 * s, 0, Math.PI * 2); ctx.fill();
+    // dark hair tuft at the tip (a teardrop of three little strands)
+    ctx.fillStyle = COLORS.tuft; ctx.strokeStyle = COLORS.line; ctx.lineWidth = LW * 0.6 * s;
+    ctx.beginPath(); ctx.arc(tx, ty, 5.4 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = COLORS.tuft; ctx.lineWidth = 2.6 * s;
     ctx.beginPath();
-    ctx.moveTo(cx + side * rx * 0.62, cy - ry * 0.78);
-    ctx.lineTo(cx + side * rx * 0.86, cy - ry * 0.5);
-    ctx.moveTo(cx + side * rx * 0.98, cy + ry * 0.05);
-    ctx.lineTo(cx + side * rx * 0.8, cy + ry * 0.32);
+    ctx.moveTo(tx, ty); ctx.lineTo(tx + side * 4 * s, ty + 8 * s);
+    ctx.moveTo(tx, ty); ctx.lineTo(tx + side * 0.5 * s, ty + 9 * s);
+    ctx.moveTo(tx, ty); ctx.lineTo(tx + side * 7 * s, ty + 4 * s);
     ctx.stroke();
-    // soft cel shade at the bottom
-    ctx.fillStyle = COLORS.whiteSh;
-    ctx.beginPath(); ctx.ellipse(cx, cy + ry * 0.42, rx * 0.66, ry * 0.36, rot, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  // ------------------------------------------------------------------ hang paws (over the hat)
+  // ------------------------------------------------------------------ hang hands (over the antenna)
   function drawHangPaws(ctx, x, y, h, opt) {
     x = +x; y = +y; h = +h;
     if (!ctx || !isFinite(x) || !isFinite(y) || !(h > 0)) return;
@@ -208,22 +220,25 @@
     ctx.save();
     if (opt.alpha !== undefined) ctx.globalAlpha *= clamp(num(opt.alpha, 1), 0, 1);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // forearms: from just outside the hat dome's sides (where the svg arms come up behind the head) in to the paws
-    var W = [[-36, 30, -3, 8, COLORS.fur], [36, 20, 3, -10, COLORS.furHi]];
+    // forearms: white sleeves from just outside the head's sides in to the hands, a mint cuff at each wrist
+    var W = [[-36, 30, -3, 8, COLORS.suit], [36, 20, 3, -10, COLORS.suitSh]];
     for (var i = 0; i < 2; i++) {
       var w = W[i];
-      ctx.strokeStyle = COLORS.furLn; ctx.lineWidth = (17 + 2 * LW) * s;
+      ctx.strokeStyle = COLORS.line; ctx.lineWidth = (18 + 2 * LW) * s;
       ctx.beginPath(); ctx.moveTo(x + w[0] * s, y + w[1] * s); ctx.lineTo(x + w[2] * s, y + w[3] * s); ctx.stroke();
-      ctx.strokeStyle = w[4]; ctx.lineWidth = 17 * s;
+      ctx.strokeStyle = w[4]; ctx.lineWidth = 18 * s;
       ctx.beginPath(); ctx.moveTo(x + w[0] * s, y + w[1] * s); ctx.lineTo(x + w[2] * s, y + w[3] * s); ctx.stroke();
+      var mx = x + (w[0] * 0.3 + w[2] * 0.7) * s, my = y + (w[1] * 0.3 + w[3] * 0.7) * s;
+      ctx.fillStyle = COLORS.mint; ctx.strokeStyle = COLORS.line; ctx.lineWidth = LW * 0.8 * s;
+      ctx.beginPath(); ctx.arc(mx, my, 10 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
-    // paws: far one above (a little shaded), near one below; a grip crease on each
-    var P = [[3, -10, COLORS.pawSh], [-3, 8, COLORS.paw]];
+    // hands: far one above (a little shaded), near one below; a grip crease on each
+    var P = [[3, -10, COLORS.skinSh], [-3, 8, COLORS.skin]];
     for (i = 0; i < 2; i++) {
       var px = x + P[i][0] * s, py = y + P[i][1] * s;
       ctx.fillStyle = P[i][2]; ctx.strokeStyle = COLORS.line; ctx.lineWidth = LW * s;
       ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = COLORS.pawLn; ctx.lineWidth = 2.2 * s;
+      ctx.strokeStyle = COLORS.skinLn; ctx.lineWidth = 2.2 * s;
       ctx.beginPath(); ctx.moveTo(px - r * 0.7, py + r * 0.15); ctx.quadraticCurveTo(px, py + r * 0.7, px + r * 0.7, py + r * 0.15); ctx.stroke();
     }
     ctx.restore();

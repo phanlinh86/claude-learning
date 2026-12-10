@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Bao's Dino Stones — unit tests for game/js/popo_art.js (SP.PopoArt) and artist A's SVG files (no deps).
-// Run from projects/education-game/panda-dino-stones:   node tests/unit/popo_art.test.js
+// Popo's Star Pods — unit tests for game/js/popo_art.js (SP.PopoArt) and artist A's SVG files (no deps).
+// Run from projects/education-game/elephant-space-pods:   node tests/unit/popo_art.test.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -74,7 +74,7 @@ test('ANCHORS match DESIGN §4.1 / §6.3', () => {
   assert.deepStrictEqual([N.head.w, N.head.h], [192, 192]);
   assert.deepStrictEqual(Array.from(N.head.joint), [96, 172]);
   assert.ok(N.headScale > 0.3 && N.headScale < 0.8 && N.head.box === N.headScale);
-  // dino sprites (DESIGN §1 / §4): the carrier pterosaur's feet = where the rope leaves the knot
+  // critter sprites (DESIGN §1 / §4): the rocket's feet = where the tether leaves the hook clip
   assert.deepStrictEqual([N.ptero.w, N.ptero.h], [256, 192]);
   assert.deepStrictEqual(Array.from(N.ptero.feet), [128, 158]);
   assert.deepStrictEqual(Array.from(N.pteroBaby.feet), [64, 124]);
@@ -83,11 +83,12 @@ test('ANCHORS match DESIGN §4.1 / §6.3', () => {
   assert.deepStrictEqual(Array.from(N.dragonfly.centre), [64, 64]);
 });
 
-test('ptero SVGs document the feet anchor and the rope knot ends there', () => {
+test('rocket (ptero) SVGs document the feet anchor and the tether stub ends there', () => {
   for (const n of ['ptero', 'ptero_flap']) {
     const src = fs.readFileSync(path.join(ASSETS, 'characters', n + '.svg'), 'utf8');
     assert.ok(/FEET ANCHOR = \(128,158\)/.test(src), n + ': feet anchor comment');
-    assert.ok(src.includes('M128,156 L128,158'), n + ': rope stub ends at the anchor');
+    assert.ok(src.includes('M128,156 L128,158'), n + ': tether stub ends at the anchor');
+    assert.ok(/rocket/i.test(src), n + ': is the rocket');
   }
 });
 
@@ -131,7 +132,7 @@ test('drawArm ignores bad input', () => {
   assert.strictEqual(s.calls.length, 0);
 });
 
-test('drawTail (stubby panda puff) runs for sit / hang, both sides, many phases; side −1 sits left, +1 mirrors', () => {
+test('drawTail (short tufted elephant tail) runs for sit / hang, both sides, many phases; side −1 sits left, +1 mirrors', () => {
   for (const hang of [false, true]) for (const side of [-1, 1, undefined]) for (let ph = -7; ph <= 7; ph += 1.3) {
     const s = stubCtx();
     A.drawTail(s.ctx, 0, 0, 150, ph, { side, hang, alpha: 0.8 });
@@ -142,7 +143,7 @@ test('drawTail (stubby panda puff) runs for sit / hang, both sides, many phases;
   const maxX = side => { const s = stubCtx(); A.drawTail(s.ctx, 0, 0, 150, 0, { side }); return Math.max(...s.pts.map(p => p[0])); };
   const k = 150 / 256;
   assert.ok(minX(-1) < -12 * k && maxX(-1) <= 1e-9, 'default tail pokes out to the left (behind), never to the right');
-  assert.ok(minX(-1) > -40 * k, 'a short stubby tail, not a long one');
+  assert.ok(minX(-1) > -40 * k, 'a short tail, not a long one');
   assert.ok(Math.abs(maxX(1) + minX(-1)) < 1e-6, 'side +1 is the mirror image');
   const s = stubCtx();
   A.drawTail(s.ctx, 0, 0, 0, 0, {}); A.drawTail(s.ctx, NaN, 0, 150, 0, {});
@@ -211,7 +212,7 @@ test('SVGs are self-contained and safe (no text, fonts, scripts, external refs)'
 
 test('ids are unique across the sprites that are drawn together', () => {
   const ids = new Map();
-  for (const [rel] of SVGS.filter(([r]) => r.includes('bao_'))) {
+  for (const [rel] of SVGS.filter(([r]) => r.includes('popo_'))) {
     for (const m of fs.readFileSync(path.join(ASSETS, rel), 'utf8').matchAll(/id="([^"]+)"/g)) {
       assert.ok(!ids.has(m[1]) || ids.get(m[1]) === rel, `id ${m[1]} in ${rel} and ${ids.get(m[1])}`);
       ids.set(m[1], rel);
@@ -219,20 +220,41 @@ test('ids are unique across the sprites that are drawn together', () => {
   }
 });
 
-test('Bao + dinos use the DESIGN §3 palette (panda white / black-brown, outline, paw, cheeks, hat, band; dino pastels)', () => {
+test('Popo + critters use the DESIGN §3 palette (elephant grey, suit white, mint, pink ear, plum-navy outline)', () => {
   const body = fs.readFileSync(path.join(ASSETS, 'characters/popo_body_sit.svg'), 'utf8');
   const head = fs.readFileSync(path.join(ASSETS, 'characters/popo_head_idle.svg'), 'utf8');
-  for (const c of ['#FAF7F2', '#2E2A2B', '#3A2E2A', '#FBEFDC']) assert.ok(body.includes(c), 'body ' + c);
-  for (const c of ['#FAF7F2', '#2E2A2B', '#3A2E2A', '#F5AFB4', '#D9B27A', '#3FA7A3']) assert.ok(head.includes(c), 'head ' + c);
-  for (const rel of ['characters/popo_body_sit.svg', 'characters/popo_head_idle.svg'])
+  for (const c of ['#F4F5FA', '#B7B4C4', '#2E2A44', '#7FD1C7']) assert.ok(body.includes(c), 'body ' + c);
+  for (const c of ['#B7B4C4', '#D9D6E2', '#F5B7C3', '#2E2A44', '#7FD1C7']) assert.ok(head.includes(c), 'head ' + c);
+  assert.ok(!/#FFD23F|#FFC|yellow/i.test(body), 'star badge is mint/white, never yellow');
+  for (const rel of SVGS.map(([r]) => r).filter(r => r.startsWith('characters/')))
     assert.ok(!/#000000|#000"|"black"/i.test(fs.readFileSync(path.join(ASSETS, rel), 'utf8')), rel + ': never pure black');
   const C = A.COLORS;
-  assert.strictEqual(C.fur, '#2E2A2B'); assert.strictEqual(C.line, '#3A2E2A'); assert.strictEqual(C.paw, '#FBEFDC');
-  assert.strictEqual(C.white, '#FAF7F2'); assert.strictEqual(C.cheek, '#F5AFB4');
+  assert.strictEqual(C.line, '#2E2A44'); assert.strictEqual(C.skin, '#B7B4C4'); assert.strictEqual(C.suit, '#F4F5FA');
+  assert.strictEqual(C.mint, '#7FD1C7'); assert.strictEqual(C.earIn, '#F5B7C3');
+  assert.strictEqual(C.paw, C.skin, 'the arm ends in a grey hand'); assert.strictEqual(C.fur, C.suit, 'the arm is a suit sleeve');
   const pt = fs.readFileSync(path.join(ASSETS, 'characters/ptero.svg'), 'utf8');
-  assert.ok(pt.includes('#5BB8B0') && pt.includes('#F4B98A'), 'pterosaur teal + peach wing');
+  assert.ok(pt.includes('#F4A58A') && pt.includes('#7FD1C7') && pt.includes('#FFF7EA'), 'rocket coral fins + mint stripes + cream body');
+  const sat = fs.readFileSync(path.join(ASSETS, 'characters/ptero_baby.svg'), 'utf8');
+  assert.ok(sat.includes('#D9D5EB') && sat.includes('#7FD1C7'), 'satellite lilac-silver + mint panels');
   const tr = fs.readFileSync(path.join(ASSETS, 'characters/trike.svg'), 'utf8');
-  assert.ok(tr.includes('#F2A25C'), 'triceratops soft orange');
+  assert.ok(tr.includes('#ECE6F6') && tr.includes('#F5B7C3'), 'moon bunny white-lilac + pink ears');
+  const cm = fs.readFileSync(path.join(ASSETS, 'characters/dragonfly.svg'), 'utf8');
+  assert.ok(cm.includes('#FFE9A8'), 'comet pale gold');
+});
+
+test('head art stays inside the 192 box (ears, trunk tip, antenna bulb)', () => {
+  for (const n of HEADS) {
+    const src = fs.readFileSync(path.join(ASSETS, `characters/popo_head_${n}.svg`), 'utf8');
+    let checked = 0;
+    for (const m of src.matchAll(/<(?:circle|ellipse)\b[^>]*>/g)) {
+      const g = k => { const x = m[0].match(new RegExp(`\\b${k}="([-\\d.]+)"`)); return x ? +x[1] : null; };
+      if (/transform=/.test(m[0])) continue;
+      const cx = g('cx'), cy = g('cy'), rx = g('rx') ?? g('r'), ry = g('ry') ?? g('r');
+      assert.ok(cx - rx >= 0 && cx + rx <= 192 && cy - ry >= 0 && cy + ry <= 192, `${n}: ${m[0]} outside the head box`);
+      checked++;
+    }
+    assert.ok(checked > 10, n + ': shapes checked');
+  }
 });
 
 test('body frames share an identical torso; heads share an identical skull', () => {

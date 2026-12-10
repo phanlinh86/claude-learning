@@ -157,11 +157,17 @@ async function moods() {
     await sleep(350); await shot(page, f('1-peek')); await g('peek');
     await page.evaluate(() => SP.debug.toPlay());
     await sleep(300); await shot(page, f('2-closed')); await g('closed');
+    // mid-twirl (edge-on check): tap one pod and stop ~40% through the turn
+    await page.evaluate(() => { const D = SP.debug, w = D.world, c = w.cards.find(c => c.state === 'down'); D.tap(c); D.until(() => c.open >= 0.42, 2); D.sync(); window._qaTw = c.id; });
+    await sleep(250); await shot(page, f('2b-twirl')); await g('twirl');
+    await page.evaluate(() => { const D = SP.debug, w = D.world, c = w.cards.find(c => c.id === window._qaTw); D.until(() => c.open >= 0.5, 1); D.sync(); });
+    await sleep(250); await shot(page, f('2c-edgeon'));
+    await page.evaluate(() => { const D = SP.debug, w = D.world; D.adv(1.2); w.open = []; for (const c of w.cards) if (c.state === 'up') w._close(c); D.until(() => w.cards.every(c => c.open < 0.01), 3); D.until(() => w.phase === 'play', 3); D.sync(); });
     await page.evaluate(() => { const D = SP.debug; D.matchOne(); D.sync(); });
     await sleep(300); await shot(page, f('3-matched')); await g('matched');
     await page.evaluate(() => { const D = SP.debug, w = D.world; D.until(() => w.phase === 'play', 4);
-      const free = w.cards.filter(c => c.state === 'down'), a = free[0], b = free.find(c => c.key !== a.key);
-      D.tap(a); D.adv(0.4); D.tap(b); D.until(() => w._mis, 3); D.adv(0.25); D.sync(); });
+      const free = w.cards.filter(c => c.state === 'down'), a = free[0], b = a && free.find(c => c.key !== a.key);
+      if (!b) return; D.tap(a); D.adv(0.4); D.tap(b); D.until(() => w._mis, 3); D.adv(0.25); D.sync(); });
     await sleep(300); await shot(page, f('4-mismatch')); await g('mismatch');
     if (m === 0 || m === 2) {
       // Bao pointing at the farthest leaf (top-right)
@@ -254,6 +260,21 @@ async function topics() {
   }
 }
 
+
+// rope / rocket scroll at several points (is the rocket on screen? does Popo cross the pods?)
+async function scroll() {
+  const dir = mk(path.join(OUT, 'scroll'));
+  for (const dev of ['iphoneP', 'iphoneL', 'ipadL']) {
+    const { ctx, page } = await open(dev, 'age=4&lang=en', { seed: 9 });
+    await page.evaluate(() => { const D = SP.debug, w = D.world; D.toRound(1, 'colors', 2); D.toPlay(); D.solve(); D.until(() => w.phase === 'scroll', 12); });
+    for (const t of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+      await page.evaluate(t => { const D = SP.debug, w = D.world; D.until(() => w.scrollT >= t, 6); D.sync(); }, t);
+      await sleep(200); await shot(page, path.join(dir, `${dev}-t${String(t).replace('.', '')}.png`));
+    }
+    await ctx.close(); console.log('scroll', dev);
+  }
+}
+
 async function notch() {
   const dir = mk(path.join(OUT, 'notch')), J = path.join(dir, 'geometry.jsonl'); try { fs.unlinkSync(J); } catch (e) {}
   for (const [dev, n] of [['iphoneP', 'P'], ['iphoneL', 'L'], ['ipadP', 'PAD'], ['ipadL', 'PAD']]) for (const lang of ['en', 'vi']) {
@@ -284,5 +305,6 @@ async function notch() {
     if (on('talk')) await talk();
     if (on('notch')) await notch();
     if (on('topics')) await topics();
+    if (want.includes('scroll')) await scroll();
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

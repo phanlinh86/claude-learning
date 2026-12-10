@@ -1,19 +1,20 @@
-# Bao's Dino Stones · Gấu Trúc Bảo Tìm Đôi Đá Khủng Long
+# Popo's Star Pods · Voi Popo Tìm Đôi Tàu Sao
 
-A memory learning game for children aged 3–7 (default 4). Bao, a little panda explorer in a sand-coloured hat, digs for
-treasure in Dino Valley. The round stones on the dig site are magic: inside every one is a sparkly geode with a picture.
-The stones hop over for a quick look and turn back; then the child taps a stone — boing! it hops up, somersaults, lands with
-a puff of sand and rocks on its round bottom, and Bao leans, points and says what's inside. Find the other stone with the
-same picture and both glow amber, a fern unfurls beside each and a little dragonfly zips off. Find every pair and the
-stones hop in a wave, Bao somersaults, and a friendly pterosaur swoops down with a rope and swings him across the valley to
-the next dig. The season changes per chapter: spring blossoms → summer sun and dragonflies → golden autumn ginkgo leaves →
-snowy winter with a warm-glowing far volcano.
+A memory learning game for children aged 3–7 (default 4). Popo, a baby elephant astronaut with a little antenna headband,
+visits four little planets. Above each planet's space station, round space pods float in zero gravity, bobbing gently over
+glowing docking pads — and inside every pod is a picture! The pods twirl open for a quick look and twirl back; then the
+child taps a pod — whoosh! its tiny thrusters puff, it floats up, spins round and settles with its porthole open, and Popo
+leans, points and says what's inside. Find the other pod with the same picture and both glow starlight gold, a little star
+sprouts and twinkles above each docking pad and a shooting sparkle zips up. Find every pair and the pods bob in a wave,
+Popo does a zero-g somersault, and a little round rocket swoops in with a tether and swings him to the next planet.
+One planet per chapter: the Blossom Planet (spring petals) → the Sunny Planet (summer glints) → the Leafy Planet (autumn
+leaves) → the Snowy Planet (winter snow).
 
-Made on 2026-12-03 with `/build-education-game random 4` (see `REQUIREMENT.md` for the roll).
+Made on 2026-12-10 with `/build-education-game random 4` (see `REQUIREMENT.md` for the roll).
 
-**Play:** https://phanlinh86.github.io/claude-learning/projects/education-game/panda-dino-stones/game/
+**Play:** https://phanlinh86.github.io/claude-learning/projects/education-game/elephant-space-pods/game/
 
-## Ages and topics (4 chapters per session, one season each; topics rotate between sessions)
+## Ages and topics (4 chapters per session, one planet each; topics rotate between sessions)
 | age | chapters (find the pairs) |
 |---|---|
 | 3 | colours · shapes · big & small · animals |
@@ -23,13 +24,13 @@ Made on 2026-12-03 with `/build-education-game random 4` (see `REQUIREMENT.md` f
 | 7+ | first letter · adding within 20 · taking away within 10 · odd & even |
 
 ## How to play
-- Tap a stone to turn it over, then tap another. Same picture → a pair (amber glow + ferns + dragonflies). Different → Bao
-  says kindly what they were and the stones turn back. In a hurry? Tapping a third stone turns the two back.
-- No losing, no timer. After a few misses in a row one pair glows. Tap Bao or the bubble to hear the question again.
-  Stars: 3 / 2 / 1 per dig site, +1 for Talk time.
-- Surprises (one dig per chapter, never a mistake): a **baby pterosaur** lands on the dig site, a **baby triceratops** trots
-  along the valley floor, a big **dragonfly** flutters past — tap them!
-- After 4 dig sites: **Talk time** — one question with 2–3 picture answers (tap, or say it if the mic is on).
+- Tap a pod to spin it open, then tap another. Same picture → a pair (gold glow + star sprouts + sparkles). Different →
+  Popo says kindly what they were and the pods spin back. In a hurry? Tapping a third pod spins the two back.
+- No losing, no timer. After a few misses in a row one pair glows. Tap Popo or the bubble to hear the question again.
+  Stars: 3 / 2 / 1 per station, +1 for Talk time.
+- Surprises (one station per chapter): a tiny **satellite** beeps on the station rail, a **moon bunny** hops in low gravity,
+  a **comet** drifts by — tap them!
+- After 4 stations: **Talk time** — one question with 2–3 picture answers (tap, or say it if the mic is on).
 
 ## On iPhone / iPad
 1. Open the link in Safari and tap once anywhere (iOS only allows sound after the first tap).
@@ -39,7 +40,7 @@ Made on 2026-12-03 with `/build-education-game random 4` (see `REQUIREMENT.md` f
 4. Vietnamese voice: Settings → Accessibility → Spoken Content → Voices → Vietnamese → download "Linh".
 
 ## Development
-Plain HTML5 canvas + JS (no build step), forked from `../monkey-jungle-leaves/`. Tests: `node tests/unit/run.js &&
+Plain HTML5 canvas + JS (no build step), forked from `../panda-dino-stones/`. Tests: `node tests/unit/run.js &&
 node tests/unit/i18n_voice.test.js && node tests/unit/pod_art.test.js && node tests/unit/popo_art.test.js &&
 node tests/e2e/smoke.js`; full: `node tests/e2e/functional.js`, visual capture `node tests/visual/capture.js`, playtests
 `tests/sim/`. QA team reports: `docs/reports/`. Art is generated by the scripts in `tools/`.

@@ -1,14 +1,14 @@
-/* Bao's Dino Stones — SP.Voice: Bao the little panda explorer talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Popo's Star Pods — SP.Voice: Popo the baby elephant astronaut talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   SP.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   SP.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
  *   SP.Voice.setLang('en'|'vi')  setEnabled(bool)  stop()  isSpeaking()  hasVoice(lang)  voiceName(lang?)
  *   SP.Voice.say(text, { interrupt, priority, rate, pitch, lang }) → Promise<{ spoken, reason }>
  *   SP.Voice.sayKey(key, params, opts) → Promise (promise.text = the display text, for the speech bubble)
- *   SP.Voice.onStart = fn(text)  SP.Voice.onEnd = fn(text)   (Bao's talk frames, music ducking; text = display text)
+ *   SP.Voice.onStart = fn(text)  SP.Voice.onEnd = fn(text)   (Popo's talk frames, music ducking; text = display text)
  *   SP.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
- *   SP.Voice.log  — every line Bao said (also when muted): { t, lang, text }; mirrored to SP.debug.voiceLog
- *   SP.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech + vi "Bao" → "Bảo"); pure, unit-tested
+ *   SP.Voice.log  — every line Popo said (also when muted): { t, lang, text }; mirrored to SP.debug.voiceLog
+ *   SP.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech + vi "Popo" → "Pô Pô"); pure, unit-tested
  *   SP.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *
  *   SP.Voice.canListen()  → bool (false when unsupported, iOS home-screen app, or permission denied this session)
@@ -40,16 +40,15 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Bao is a bright, curious little panda cub: pitch 1.25 (young and warm — above ~1.3 iOS voices get squeaky and
+  // Popo is a bright, curious baby elephant: pitch 1.25 (young and warm — above ~1.3 iOS voices get squeaky and
   // Samantha starts to sound synthetic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85
   // Vietnamese tones get smeared (Linh drags the hỏi/ngã contours).
   var RATE = 0.9, PITCH = 1.25, MAXQ = 2, STALE_MS = 5000;
-  // The helper is "Bao" in English (Samantha says "bow", rhymes with "cow" — right) and "Bảo" in Vietnamese: the vi
-  // texts already write "Bảo", which Linh reads correctly (one syllable, hỏi tone), so no respelling is needed.
-  // Safety net: a stray ASCII "Bao" in a Vietnamese line would be read "bao" (level tone, "bag") → spoken as "Bảo".
-  // Only the SPOKEN text is changed. \b is ASCII-only in JS regex, fine here ("Bao" is ASCII; "Bảo" never matches);
-  // "Bao nhiêu" (how many) is left alone.
-  var NAME_SPOKEN = { vi: [/\bBao\b(?! nhiêu)/g, 'Bảo'] };
+  // The helper is "Popo" on screen in both languages. English voices (Samantha) say "POH-poh" — right, no change.
+  // "po" is not a Vietnamese syllable: vi-VN voices may spell it or read it with an English "o"; respelled
+  // "Pô Pô" (two level-tone syllables, the same "POH-poh") Linh / Google Tiếng Việt read it naturally.
+  // Only the SPOKEN text is changed; "Popo’s" (en possessive) never appears in a vi line.
+  var NAME_SPOKEN = { vi: [/\bPopo\b/g, 'Pô Pô'] };
 
   var V = {
     log: [], onStart: null, onEnd: null, onListen: null,
@@ -495,7 +494,7 @@
         resolve({ id: null, transcript: '', reason: denied ? 'not-allowed' : 'unsupported' }); return;
       }
       if (listenFinish) listenFinish({ id: null, transcript: '', reason: 'aborted' });
-      V.stop();                                   // Bao must not talk into the mic
+      V.stop();                                   // Popo must not talk into the mic
       var restoreSession = sessionFor('play-and-record');
       var lang = opts.lang === 'vi' || opts.lang === 'en' ? opts.lang : V._lang;
       var choices = prepChoices(opts.choices, lang);

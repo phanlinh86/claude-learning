@@ -1,4 +1,4 @@
-/* Bao's Dino Stones — SP.PALETTE, SP.ANIMALS, SP.HOMES, SP.THINGS, SP.AGE_TOPICS, SP.WORDS, SP.Content
+/* Popo's Star Pods — SP.PALETTE, SP.ANIMALS, SP.HOMES, SP.THINGS, SP.AGE_TOPICS, SP.WORDS, SP.Content
  * (pure + deterministic; DESIGN §6.1, docs/MECHANICS.md §2)
  *
  *   SP.Content.makeRound(topic, { age, lang, rng, roundIndex, history, pairs?, peek? }) → round

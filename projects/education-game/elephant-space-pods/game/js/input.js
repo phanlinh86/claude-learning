@@ -1,7 +1,7 @@
-/* Bao's Dino Stones — SP.Input: one-finger tap-to-flip input + kid-proofing + parent hold-gate.
+/* Popo's Star Pods — SP.Input: one-finger tap-to-flip input + kid-proofing + parent hold-gate.
  *
  * Tap-to-open: `down(x, y, ev)` fires SYNCHRONOUSLY inside pointerdown (no tap-vs-drag wait, no click delay), so the
- * world starts hopping the stone over on touch-down (taps on Bao / a critter are resolved by world.pointerDown). move/up are still delivered (harmless for a tap game, useful for tests).
+ * world starts twirling the pod open on touch-down (taps on Popo / a critter are resolved by world.pointerDown). move/up are still delivered (harmless for a tap game, useful for tests).
  *
  *   const detach = SP.Input.attach(canvas, {
  *     toLogical(clientX, clientY) → {x, y},

@@ -1,7 +1,7 @@
-// Functional QA suite for Bao's Dino Stones — REAL touch input on iPhone/iPad-sized mobile contexts.
+// Functional QA suite for Popo's Star Pods (forked from Bao's Dino Stones) — REAL touch input on iPhone/iPad-sized mobile contexts.
 //   node tests/e2e/functional.js                    (all groups)
 //   node tests/e2e/functional.js pair mismatch      (only some groups)
-// Groups: boot lang gate settings flags volume phases pair mismatch third tapopen sand bao critter talk talkhomes pause rotate assets bot
+// Groups: boot lang gate settings flags volume phases pair mismatch third tapopen sand bao critter talk talkhomes pause rotate assets theme bot
 // Prints PASS/FAIL per check + a summary table, writes tests/out/functional/results.json (+ screenshots on failure),
 // exits 1 on any FAIL. Env: GW_GAME_ROOT=<dir> tests another build of game/.
 const { chromium } = require('playwright');
@@ -38,7 +38,12 @@ function badText(s) {
   if (/\b(p|ui|topic|talk|say|session|chapter|weather|name|match|mismatch|flip|critter|walk|peek|hide|cheer)\.[a-zA-Z]/.test(s)) return 'raw i18n key';
   if (/\bGigi\b|giraffe|\bwindows?\b|shutter|umbrella|cửa sổ|\bHươu\b|\bDee\b/i.test(s)) return 'leftover from Gigi';
   if (/\bLolo\b|Lô Lô|monkey|\bKhỉ\b|jungle|rừng rậm|\bvines?\b|liana|toucan|\bfrog\b|orchid/i.test(s)) return 'leftover from Lolo (jungle)';
+  const tw = themeWord(s); if (tw) return 'leftover from Bao (dino): ' + tw;
   return null;
+}
+// Popo QA: user-visible / spoken text must never use Bao's theme words (DESIGN.md header, VOICE.md intro). Whole words, Unicode-aware.
+const THEME_RE = /(?<!\p{L})(Bao(?! nhiêu)|Bảo|stones?|dinos?(?:aurs?)?|dig(?:s|ging)?|valleys?|pandas?|gấu trúc|khủng long|thung lũng|hòn đá|fossils?|ferns?|dương xỉ|dragonfl(?:y|ies)|chuồn chuồn|pterosaurs?|triceratops|geodes?)(?!\p{L})/iu;
+function themeWord(s) { const m = THEME_RE.exec(String(s == null ? '' : s)); return m ? m[1] : null;
 }
 
 let srv, browser;
@@ -227,7 +232,7 @@ async function gBoot() {
     const st = await c.page.evaluate(() => ({ mode: SP.debug.mode, title: !document.getElementById('scrTitle').classList.contains('hidden'),
       loading: !document.getElementById('loading').classList.contains('hidden'), logo: document.querySelector('.logo').textContent.trim(),
       play: document.getElementById('btnPlay').getBoundingClientRect().toJSON(), W: SP.debug.getState().W, H: SP.debug.getState().H, sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight, ih: innerHeight }));
-    check(`boot/${d.name}: title shown, loader gone, logo "Bao"`, st.mode === 'title' && st.title && !st.loading && /Bao/.test(st.logo) && /Dino Stones/.test(st.logo), st);
+    check(`boot/${d.name}: title shown, loader gone, logo "Popo's Star Pods"`, st.mode === 'title' && st.title && !st.loading && /Popo/.test(st.logo) && /Star Pods/.test(st.logo) && !themeWord(st.logo), st);
     check(`boot/${d.name}: play button on screen & ≥ 60 px`, st.play.width >= 60 && st.play.left >= 0 && st.play.right <= d.viewport.width && st.play.bottom <= d.viewport.height, st.play);
     check(`boot/${d.name}: logical short side 720`, Math.min(st.W, st.H) === 720, { W: st.W, H: st.H });
     check(`boot/${d.name}: no page scroll`, st.sw <= st.iw + 1 && st.sh <= st.ih + 1, st);
@@ -252,21 +257,21 @@ async function gLang() {
     title: document.title, lang: document.documentElement.lang, on: [...document.querySelectorAll('#scrTitle [data-lang]')].filter(b => b.classList.contains('on')).map(b => b.dataset.lang),
     tag: document.getElementById('tagline').textContent, age: document.getElementById('titleAge').textContent, gear: (document.querySelector('.gear-tip') || {}).textContent }));
   const a = await read();
-  check('lang: default EN title / logo / document.title', a.lang === 'en' && /Bao/.test(a.l1) && /Dino Stones/.test(a.l2) && /Bao/.test(a.title) && a.on.join() === 'en', a);
+  check('lang: default EN title / logo / document.title', a.lang === 'en' && /Popo/.test(a.l1) && /Star Pods/.test(a.l2) && /Popo/.test(a.title) && a.on.join() === 'en', a);
   check('lang: EN tagline clean', !badText(a.tag), a.tag);
   const n0 = await voiceN(c.page);
   await tapEl(c, '#scrTitle [data-lang="vi"]');
   const b = await read();
-  check('lang: VI chip → "Gấu Trúc Bảo" / "Tìm Đôi Đá Khủng Long", document.title, html lang', b.lang === 'vi' && b.l1 === 'Gấu Trúc Bảo' && /Tìm Đôi Đá Khủng Long/.test(b.l2) && /Gấu Trúc Bảo/.test(b.title) && b.on.join() === 'vi', b);
+  check('lang: VI chip → "Voi Popo" / "Tìm Đôi Tàu Sao", document.title, html lang', b.lang === 'vi' && b.l1 === 'Voi Popo' && /Tìm Đôi Tàu Sao/.test(b.l2) && /Voi Popo/.test(b.title) && b.lang === 'vi' && b.on.join() === 'vi', b);
   check('lang: VI tagline / age / gear tip translated', !badText(b.tag) && VI_RE.test(b.tag) && /Tuổi|tuổi/.test(b.age) && b.gear !== a.gear, b);
   const vl = (await voiceSince(c.page, n0)).slice(-1)[0];
   check('lang: switching says a welcome line in VI', vl && vl.lang === 'vi' && !badText(vl.text) && VI_RE.test(vl.text), vl);
   await c.page.reload(); await waitTitle(c.page);
   const r = await read();
-  check('lang: VI choice persists across reload (sp:settings)', r.lang === 'vi' && r.l1 === 'Gấu Trúc Bảo', r);
+  check('lang: VI choice persists across reload (sp:settings)', r.lang === 'vi' && r.l1 === 'Voi Popo', r);
   await tapEl(c, '#scrTitle [data-lang="en"]');
   const e = await read();
-  check('lang: back to EN', e.lang === 'en' && /Bao/.test(e.title) && !/Gấu/.test(e.title), e);
+  check('lang: back to EN', e.lang === 'en' && /Popo/.test(e.title) && !/Voi/.test(e.title), e);
   // session-only ?lang=vi
   await c.page.goto(srv.url + '?mute=1&seed=5&lang=vi'); await waitTitle(c.page); await installEv(c.page);
   await startGame(c, 2); await waitPlay(c.page);
@@ -280,14 +285,14 @@ async function gLang() {
   check('lang: VI stone name + match lines are Vietnamese and clean', fl.length >= 2 && fl.every(l => l.lang === 'vi' && !badText(l.text)), fl);
   const saved = await c.page.evaluate(() => JSON.parse(localStorage.getItem('sp:settings') || '{}').lang);
   check('lang: ?lang=vi never saved (stored lang still en)', saved === 'en', saved);
-  // VOICE.md §0: VI lines write "Bảo"; Voice.spoken() only respells a stray ASCII "Bao" (never "Bao nhiêu"); display text untouched
+  // VOICE.md §0 (Popo): display text / Voice.log keep "Popo"; Voice.spoken() sends "Pô Pô" to the vi voice only; "Bao nhiêu" stays.
   const gg = await c.page.evaluate(() => {
     const lines = SP.debug.voiceLog.filter(l => l.lang === 'vi').map(l => l.text);
     const sample = SP.I18N.t('vi', 'ui.welcome');
-    return { asciiBaoInViLog: lines.filter(t => /\bBao\b(?! nhiêu)/.test(t)), sample, spokenVi: SP.Voice.spoken('vi', 'Mình là gấu trúc Bao'), spokenNhieu: SP.Voice.spoken('vi', 'Bao nhiêu hòn đá?'), spokenEn: SP.Voice.spoken('en', "I'm Bao"), spokenSample: SP.Voice.spoken('vi', sample) };
+    return { popoInViLog: lines.some(t => /Popo/.test(t)), poPoInLog: lines.filter(t => /Pô Pô/.test(t)), sample, spokenSample: SP.Voice.spoken('vi', sample), spokenNhieu: SP.Voice.spoken('vi', 'Bao nhiêu chấm tròn?'), spokenEn: SP.Voice.spoken('en', "I'm Popo") };
   });
-  check('lang: VI voice log writes "Bảo" (no stray ASCII "Bao", no "Lô Lô")', gg.asciiBaoInViLog.length === 0 && !/Lô Lô/.test(gg.spokenSample), gg);
-  check('lang: VI spoken text says "Bảo" (keeps "Bao nhiêu"); EN keeps "Bao"', /Bảo/.test(gg.spokenVi) && !/\bBao\b/.test(gg.spokenVi) && /^Bao nhiêu/.test(gg.spokenNhieu) && /Bao/.test(gg.spokenEn) && gg.spokenSample === gg.sample, gg);
+  check('lang: VI voice log writes "Popo" (never "Pô Pô" / "Lô Lô" in display text)', gg.poPoInLog.length === 0 && /Popo/.test(gg.sample) && !/Lô Lô/.test(gg.spokenSample), gg);
+  check('lang: VI spoken text says "Pô Pô" (keeps "Bao nhiêu"); EN keeps "Popo"', /Pô Pô/.test(gg.spokenSample) && !/Popo/.test(gg.spokenSample) && /^Bao nhiêu/.test(gg.spokenNhieu) && /Popo/.test(gg.spokenEn), gg);
   check('lang: zero console errors', c.errors.length === 0, c.errors);
   await ctx.close();
 }
@@ -345,7 +350,7 @@ async function gFlags() {
   const ctx = await newCtx();
   const c = await open(DEV.iphoneP, 'mute=1&lang=vi&age=6&speed=2&seed=9&level=1', { ctx });
   const t1 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, ls: localStorage.getItem('sp:settings') }));
-  check('flags: ?lang=vi&age=6 applied for the session', t1.l1 === 'Gấu Trúc Bảo' && /6/.test(t1.age), t1);
+  check('flags: ?lang=vi&age=6 applied for the session', t1.l1 === 'Voi Popo' && /6/.test(t1.age), t1);
   check('flags: nothing saved just by loading with flags', t1.ls == null, t1.ls);
   await openSettingsByHold(c);
   await tapEl(c, '#scrSettings label.toggle:has(#optSfx)');
@@ -364,7 +369,7 @@ async function gFlags() {
   check('flags: ?level=1 starts at chapter 2', (await c.page.evaluate(() => SP.debug.world.level)) === 1);
   await c.page.goto(srv.url + '?mute=1'); await waitTitle(c.page);
   const t2 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, s: SP.debug.getState().settings, sp: SP.debug.getState().speed }));
-  check('flags: without flags → saved lang, age 4, normal speed again', t2.l1 === 'Bao’s' && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
+  check('flags: without flags → saved lang, age 4, normal speed again', /^Popo/.test(t2.l1) && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
   check('flags: zero console errors', c.errors.length === 0, c.errors);
   await ctx.close();
 }
@@ -993,6 +998,47 @@ async function gAssets() {
 }
 
 /* Full bot sessions: ages 3–7 × en / vi at high speed, a few in parallel. */
+/* Popo QA: no Bao-theme word in any user-visible text — every raw i18n string, every DOM screen (text + aria-label/title/alt/
+ * placeholder, document.title, manifest name) in en and vi, and the voice log of a short real-touch round. */
+async function gTheme() {
+  for (const lang of ['en', 'vi']) {
+    const c = await open(DEV.iphoneP, 'mute=1&seed=11&lang=' + lang);
+    const raw = await c.page.evaluate(l => SP.I18N.keys(l).map(k => [k, [].concat(SP.I18N.raw(l, k)).join(' || ')]), lang);
+    const rawBad = raw.filter(([k, v]) => themeWord(v)).map(([k, v]) => k + ': ' + themeWord(v) + ' — ' + v.slice(0, 80));
+    check(`theme/${lang}: no Bao/stone/dino/dig/valley/panda word in any raw i18n string (${raw.length} keys)`, rawBad.length === 0, rawBad.slice(0, 8));
+    const domText = () => c.page.evaluate(() => {
+      const out = [document.title];
+      document.querySelectorAll('body *').forEach(el => {
+        if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+        for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) out.push(n.textContent.trim());
+        for (const a of ['aria-label', 'title', 'alt', 'placeholder']) if (el.getAttribute(a)) out.push(el.getAttribute(a));
+      });
+      return out;
+    });
+    const seen = new Set();
+    const scan = async where => { for (const t of await domText()) if (themeWord(t)) seen.add(where + ': "' + t.slice(0, 80) + '"'); };
+    await scan('title');
+    await openSettingsByHold(c); await scan('settings');
+    await tapEl(c, '#btnSettingsDone');
+    await installEv(c.page); await startGame(c, 2); await waitPlay(c.page);
+    await c.page.evaluate(() => SP.debug.setSpeed(1));
+    const p = await pairDown(c.page);
+    await tapWin(c, p[0].id); await sleep(250); await tapWin(c, p[1].id); await sleep(900);
+    await scan('play');
+    await tapEl(c, '#btnPause'); await sleep(300); await scan('pause');
+    check(`theme/${lang}: no old-theme word in any DOM text (title, settings, play, pause)`, seen.size === 0, [...seen].slice(0, 8));
+    const vl = await c.page.evaluate(() => SP.debug.voiceLog.map(l => l.text));
+    const vb = vl.filter(t => themeWord(t));
+    check(`theme/${lang}: voice log clean (${vl.length} lines)`, vl.length >= 2 && vb.length === 0, vb.slice(0, 5));
+    if (lang === 'en') {
+      const man = await c.page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); return l ? (await fetch(l.href)).text() : ''; });
+      check('theme: web manifest name clean', !themeWord(man), man.slice(0, 200));
+    }
+    check(`theme/${lang}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
 async function gBot() {
   const jobs = [];
   let k = 0;
@@ -1054,7 +1100,7 @@ async function gBot() {
   browser = await chromium.launch();
   const groups = [['boot', gBoot], ['lang', gLang], ['gate', gGate], ['settings', gSettings], ['flags', gFlags], ['volume', gVolume],
     ['phases', gPhases], ['pair', gPair], ['mismatch', gMismatch], ['third', gThird], ['tapopen', gTapOpen], ['sand', gSand], ['bao', gBao],
-    ['critter', gCritter], ['talk', gTalk], ['talkhomes', gTalkHomes], ['pause', gPause], ['rotate', gRotate], ['assets', gAssets], ['bot', gBot]];
+    ['critter', gCritter], ['talk', gTalk], ['talkhomes', gTalkHomes], ['pause', gPause], ['rotate', gRotate], ['assets', gAssets], ['theme', gTheme], ['bot', gBot]];
   const unknown = ONLY.filter(g => !groups.some(x => x[0] === g));
   if (unknown.length) { console.log('unknown group(s): ' + unknown.join(', ') + '\ngroups: ' + groups.map(g => g[0]).join(' ')); process.exit(2); }
   const times = {};

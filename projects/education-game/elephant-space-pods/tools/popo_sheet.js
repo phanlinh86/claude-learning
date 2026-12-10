@@ -1,8 +1,8 @@
-// Contact sheets for Bao + critters + UI (artist A).
+// Contact sheets for Popo + rocket + critters + UI (artist A).
 // Usage (from the game folder): node tools/popo_sheet.js [gameDir] [outDir]   (defaults: . and docs/art)
-// Composites Bao exactly as render.js does: log line → tail (code) → body svg (feet anchor) → head svg at the socket
-// (joint anchor, tilted) → right arm (code, last). Backgrounds: light sand, valley grass, dark night.
-// Also: dinos (ptero with a rope from its feet anchor, baby ptero, trike, dragonfly) at in-game size and large, stars, icon, title.
+// Composites Popo exactly as render.js does: seat line → tail (code) → body svg (feet anchor) → head svg at the socket
+// (joint anchor, tilted) → right arm (code, last). Backgrounds: light cream, planet ground (spring green), dark space.
+// Also: rocket (ptero, tether from its feet anchor), satellite (ptero_baby), moon bunny (trike), comet (dragonfly) at in-game size and large, stars, icon, title.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -21,7 +21,7 @@ const art = fs.readFileSync(path.join(ROOT, 'game/js/popo_art.js'), 'utf8');
 const page = `<html><body style="margin:0;background:#555"><canvas id="c"></canvas><script>${art}</script><script>
 const IM = ${JSON.stringify(imgs)};
 const L = {};
-const BGS = ['#F1E4C6', '#8DBF6A', '#1E2A4A'];
+const BGS = ['#F1E4C6', '#C9E7B8', '#24284F'];
 const HEADS_ = ${JSON.stringify(HEADS)};
 Promise.all(Object.keys(IM).map(k => new Promise(r => { const i = new Image(); i.onload = r; i.onerror = r; i.src = IM[k]; L[k] = i; }))).then(go);
 const LA = () => SP.PopoArt;
@@ -125,8 +125,8 @@ const tmp = path.join(OUT, '_popo_sheet.html');
 fs.writeFileSync(tmp, page);
 (async () => {
   const b = await chromium.launch();
-  for (const [name, hash] of [['bao_poses.png', 'poses'], ['bao_guides.png', 'guides'], ['bao_poses_3x.png', 'x3'],
-    ['bao_moods.png', 'moods'], ['bao_tilt.png', 'tilt'], ['popo_heads.png', 'heads'], ['bao_bodies.png', 'bodies']]) {
+  for (const [name, hash] of [['popo_poses.png', 'poses'], ['popo_guides.png', 'guides'], ['popo_poses_3x.png', 'x3'],
+    ['popo_moods.png', 'moods'], ['popo_tilt.png', 'tilt'], ['popo_heads.png', 'heads'], ['popo_bodies.png', 'bodies']]) {
     const q = await b.newPage({ viewport: { width: 1400, height: 900 } });
     q.on('pageerror', e => console.log('[err]', e.message));
     await q.goto('file://' + tmp + '#' + hash);
@@ -141,9 +141,9 @@ fs.writeFileSync(tmp, page);
   // ptero with the rope hanging from its documented feet anchor (red dot)
   const pt = (rel, w) => { const k = w / 256, F = [128, 158];
     return `<div style="position:relative;width:${w}px;height:${192 * k + 40 * k}px">${im(rel, w, 192 * k)}` +
-      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#CFA968;border:1px solid #8A6A3E"></div>` +
+      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#EEF2FA;border:1px solid #6E7898"></div>` +
       `<div style="position:absolute;left:${F[0] * k - 3}px;top:${F[1] * k - 3}px;width:6px;height:6px;border-radius:3px;background:red"></div></div>`; };
-  const misc = ['#F1E4C6', '#8DBF6A', '#1E2A4A'].map(bg => pan(bg,
+  const misc = ['#F1E4C6', '#C9E7B8', '#24284F'].map(bg => pan(bg,
     pt('characters/ptero.svg', 120) + pt('characters/ptero_flap.svg', 120) + im('characters/ptero_baby.svg', 56, 56) +
     im('characters/ptero_baby_flap.svg', 56, 56) + im('characters/trike.svg', 138, 92) + im('characters/trike_hop.svg', 138, 92) +
     im('characters/dragonfly.svg', 64, 64) + pt('characters/ptero.svg', 256) + pt('characters/ptero_flap.svg', 256) +
@@ -155,14 +155,14 @@ fs.writeFileSync(tmp, page);
   const q = await b.newPage({ viewport: { width: 1600, height: 400 } });
   await q.setContent(`<html><body style="margin:0">${misc}</body></html>`);
   await q.waitForTimeout(300);
-  await q.screenshot({ path: path.join(OUT, 'bao_misc.png'), fullPage: true });
-  console.log('bao_misc.png');
+  await q.screenshot({ path: path.join(OUT, 'popo_misc.png'), fullPage: true });
+  console.log('popo_misc.png');
   const q2 = await b.newPage({ viewport: { width: 1200, height: 560 } });
   await q2.setContent(`<html><body style="margin:0">${pan('#FFFFFF', im('icon.svg', 512, 512, 'border-radius:112px') +
-    im('characters/popo_title.svg', 320, 480, 'background:#8DBF6A') + im('characters/popo_title.svg', 320, 480, 'background:#1E2A4A'))}</body></html>`);
+    im('characters/popo_title.svg', 320, 480, 'background:#C9E7B8') + im('characters/popo_title.svg', 320, 480, 'background:#24284F'))}</body></html>`);
   await q2.waitForTimeout(300);
-  await q2.screenshot({ path: path.join(OUT, 'bao_icon_title.png'), fullPage: true });
-  console.log('bao_icon_title.png');
+  await q2.screenshot({ path: path.join(OUT, 'popo_icon_title.png'), fullPage: true });
+  console.log('popo_icon_title.png');
   await b.close();
   fs.unlinkSync(tmp);
 })();
