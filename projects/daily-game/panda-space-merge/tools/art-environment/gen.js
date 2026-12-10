@@ -208,7 +208,7 @@ function sky(z) {
     };
     b += curtain(-40, 320, 70, 170, 24, 3, 0.4, '#6fe0bc', 1);
     b += curtain(0, 250, 130, 130, 16, 2, 1.7, '#b69ae6', 0.8);
-    b += curtain(300, 660, 40, 90, 12, 2, 2.4, '#6fe0bc', 0.35);
+    // (no middle curtain: its hard ends read as a dark panel behind Bao — visual QA P2-7)
     b += curtain(640, 1000, 80, 180, 26, 3, 2.9, '#6fe0bc', 1);
     b += curtain(700, 960, 150, 120, 14, 2, 0.6, '#b69ae6', 0.8);
     b += planet(defs, { x: 845, y: 86, r: 30, col: '#7fc6b8', face: true, cheek: '#f0a6b6', craters: [] });

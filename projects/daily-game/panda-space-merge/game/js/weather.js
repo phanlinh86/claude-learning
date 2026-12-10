@@ -37,7 +37,7 @@
   var ZONES = [
     { key: 'sunny',  counts: { twinkle: 16, mote: 14, moteFront: 3 } },
     { key: 'meteor', counts: { meteorFar: 9, meteor: 7, twinkle: 8 } },
-    { key: 'breeze', counts: { ribbon: 12, streak: 7, twinkle: 6 } },
+    { key: 'breeze', counts: { ribbon: 8, streak: 7, twinkle: 6 } },
     { key: 'comet',  counts: { dustFar: 28, dustMid: 18, dustNear: 6 } }
   ];
   var NAME = { twinkle: 'twinkle', mote: 'sparkle', moteFront: 'sparkle', meteorFar: 'meteor', meteor: 'meteor',
@@ -129,7 +129,7 @@
       // an aurora bit: waving slowly in the upper sky, drifting right, breathing alpha
       p.size = r.range(26, 42) * k; p.x0 = r.range(-40, W + 40); p.y0 = r.range(0.06, 0.42) * H; p.x = p.x0; p.y = p.y0;
       p.vx = r.range(6, 14) * k; p.amp = r.range(6, 14) * k; p.swing = r.range(0.5, 0.9); p.rock = r.range(0.12, 0.25);
-      p.a0 = r.range(0.45, 0.75); p.layer = r.chance(0.35) ? 'sky' : 'back'; p.breath = r.range(0.25, 0.5); p.flipX = r.chance(0.5);
+      p.a0 = r.range(0.4, 0.65); p.layer = 'sky'; p.breath = r.range(0.25, 0.5); p.flipX = r.chance(0.5);
     } else if (kind === 'streak') {
       // a solar-wind line sweeping left → right (no force on anything)
       p.size = r.range(60, 110) * k; p.vx = r.range(300, 480) * k; p.vy = r.range(-6, 6) * k;

@@ -35,7 +35,7 @@ Test hook `setGravity(gK[, instant])` (clamped 0.2–2; returns false and emits 
 | rest dead-band / roll threshold | `REST_V·√gK`, `ROLL_MIN·√gK` | speeds scale with √g at low g; keeps a low-g pile settling as fast and dead still |
 | danger: fresh egg ignored | `OVER_AGE / √gK` | a slow floaty drop that briefly sits high is not punished |
 | Bao's jet/arm flap | `FLAP_HZ·(0.8 + 0.4·gK)` | heavy = working harder (0.98 → 1.32 × 2.4 Hz) |
-| the pod "lifts" | shift lighter by > `HOP_DG` 0.2 → every resting egg `vy += HOP_VY` 1.2 u/s (once, at the shift start) | gives the shift a physical beat; measured hop ≈ 0.03 u (1 px) at 1 → 0.45 g |
+| the pod "lifts" | shift lighter by > `HOP_DG` 0.2 → every resting egg `vy += HOP_VY` 2.5 u/s (once, at the shift start), skipped when the pile top is within `HOP_CLEAR` 1 u of the danger line | gives the shift a visible physical beat (hop ≈ 0.11–0.15 u, 4–6 px); the guard stops a near-full pod from being hopped over the line (playtest: 2 → 0 shift-caused rescues in 909 shifts) |
 
 `predictDrop(x[, vx])` copies `grav` and eases it step by step with the same `stepGrav` + `gravParams`, so the drop
 guide matches the live egg **bit for bit in free fall, also in the middle of a shift** (unit test: 1e-9 u along the
@@ -69,14 +69,14 @@ path) and the landing within 0.25 u on a real pile at each of the four gravities
 | WARN_ON / WARN_OFF / RESCUE_N | 0.35 / 0.25 / 4 | – | warning hysteresis; eggs Beep takes away |
 | BUMP_MIN / BUMP_GAP | 2 / 0.12 | u/s, s | egg–egg knock sound threshold / rate limit |
 | **GRAV_T** | 1.5 | s | smoothstep gravity shift (gauge needle + banner time) |
-| **HOP_DG / HOP_VY** | 0.2 / 1.2 | gK, u/s | lighter shift → resting eggs hop |
+| **HOP_DG / HOP_VY / HOP_CLEAR** | 0.2 / 2.5 / 1 | gK, u/s, u | lighter shift → resting eggs hop, unless the pile top is within 1 u of the line |
 | **G_MIN / G_MAX** | 0.2 / 2 | gK | `setGravity` clamp |
 | PREDICT_T / PATH_DT | 3 / 0.05 | s | longest predicted fall; guide path spacing |
 
 `DIFF`: Easy pool 45/35/20, `gEase` 0.25, 2 rescues, goals × 0.75; Normal 35/30/22/13, `gEase` 0, 1 rescue, × 1;
 Hard 30/28/20/14/8, `gEase` 0, 0 rescues, × 1.2.
-`GOALS` = **150 / 400 / 750**, then **+500** per Comet Snow loop (`GOAL_LOOP`), rounded to 5: Easy 115 / 300 / 565 / 940,
-Hard 180 / 480 / 900. Kept from the fork — the sims below put Normal levels at 45–85 s for a casual player.
+`GOALS` = **150 / 400 / 700** (playtest: 750 made Solar Breeze the longest level), then **+500** per Comet Snow loop (`GOAL_LOOP`), rounded to 5: Easy 115 / 300 / 525 / 900,
+Hard 180 / 480 / 840. The playtest (`docs/reports/playtest.md`) puts a casual Normal player at 68 / 70 / 73 s for the first three levels.
 
 ## 3. Contact solver (unchanged from the fork; why it is stable)
 

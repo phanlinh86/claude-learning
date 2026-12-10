@@ -1,6 +1,6 @@
 // Visual QA capture for Bao's Comet Nursery (report-only). Writes PNGs + metrics.json to tests/out/visual/ (gitignored).
 // Run:  node tests/visual/capture.js          (everything)
-//       ONLY=screens,seasons,wind,events,read,cvd,custom,views node tests/visual/capture.js
+//       ONLY=screens,seasons,gravity,events,read,cvd,custom,views,over node tests/visual/capture.js
 // Serves game/ over a tiny node http server; drives the game through the URL flags and window.PSM.debug.
 // The sim is frozen (setSpeed(0)) and advanced by hand so every frame is deterministic and ~80 ms apart.
 // Phones get a simulated iPhone safe area (notch / home bar) by overriding the env() paddings; a faint magenta
@@ -16,10 +16,10 @@ const errs = [], metrics = {};
 const VIEWS = {
   desk:   { viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 },
   ipad:   { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true },
-  phoneP: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, insets: [47, 0, 34, 0] },
-  phoneL: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, insets: [0, 47, 21, 47] }
+  phoneP: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, insets: [47, 0, 34, 0] },
+  phoneL: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, insets: [0, 47, 21, 47] }
 };
-const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+const SEASONS = ['sunny', 'meteor', 'breeze', 'comet'];
 
 // ---------- static server ----------
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -72,7 +72,8 @@ function installHelpers(p) {
     D.quiet = () => { const R = G.renderer; R.banner = null; R.hint = null; R.texts.length = 0; };
     // a resting pile: [kind, x, y] dropped in, then settled
     D.pile = (list, settle) => { for (const [k, x, y] of list) { D.spawnEgg(k, x, y); D.adv(0.12); } D.adv(settle == null ? 3 : settle); };
-    D.calm = () => { const w = G.world.wind; w.phase = 'calm'; w.t = 0; w.dur = 999; w.force = 0; w.dir = 0; };
+    D.calm = () => {};   // no wind in the space fork
+    D.lvl = (s) => { G.world.gotoLevel(s); G.renderer.setLevel(s, true); G.weather.setLevel(s, { instant: true }); G.world.setGravity(PSM.World.LEVELS[s].g, true); D.adv(0.1); D.quiet(); };
     // logical px → CSS px box (for crops)
     D.box = (lx, ly, lw, lh) => { const R = G.renderer, c = R.canvas.getBoundingClientRect(), s = c.width / R.px / R.VW;
       const k = c.width / R.VW / (R.canvas.width / c.width) ; const sc = c.width / R.VW;
@@ -194,7 +195,7 @@ async function makeInputs() {
     metrics.jitterHalf = await ev(p, () => { const w = PSM.Game.world, a = w.eggs.map(e => [e.id, e.x, e.y, e.rot]); PSM.debug.adv(1);
       let m = 0, mr = 0; for (const [id, x, y, r] of a) { const e = w.eggs.find(q => q.id === id); if (e) { m = Math.max(m, Math.hypot(e.x - x, e.y - y)); mr = Math.max(mr, Math.abs(e.rot - r)); } } return { maxMoveU: m, maxRot: mr }; });
     for (let s = 0; s < 4; s++) {
-      await ev(p, s => { const G = PSM.Game; G.world.gotoLevel(s); G.renderer.setLevel(s, true); G.weather.setLevel(s, { instant: true }); PSM.debug.adv(0.1); PSM.debug.quiet(); PSM.debug.calm(); G.world.moveTo(4.5); PSM.debug.adv(1.5); PSM.debug.quiet(); }, s);
+      await ev(p, s => { const G = PSM.Game; PSM.debug.lvl(s); G.world.moveTo(4.5); PSM.debug.adv(1.5); PSM.debug.quiet(); }, s);
       await raf(p);
       const full = await buf(p);
       fs.writeFileSync(path.join(OUT, `season_${s}_${SEASONS[s]}_half.png`), full);
@@ -214,7 +215,7 @@ async function makeInputs() {
         const back = samp(R.sx(4.5), R.sy(4), 6), backHi = samp(R.sx(4.5), R.sy(10.5), 6), sky = samp(R.sx(2), R.sy(12.8), 6), side = samp(R.sx(-3), R.sy(8), 6);
         w.eggs.push(...saved); w.bao.x = w.bao.px = 4.5; R.draw('playing');
         const K = PSM.Renderer.KCOL.map(h => CR(hex(h), back));
-        return { nestBack: back, nestBackTop: backHi, skyBehindBao: sky, beside: side, eggVsBack: K, baoBodyVsSky: CR(hex('#6cbb4a'), sky), baoOutlineVsSky: CR(hex('#336628'), sky), whiteVsSky: CR([255, 255, 255], sky) };
+        return { nestBack: back, nestBackTop: backHi, skyBehindBao: sky, beside: side, eggVsBack: K, baoBodyVsSky: CR(hex('#fbf6ee'), sky), baoDarkVsSky: CR(hex('#3b3346'), sky), whiteVsSky: CR([255, 255, 255], sky) };
       });
     }
     await ctx.close();
@@ -266,23 +267,33 @@ async function makeInputs() {
     await ctx.close();
   }
 
-  // ---------- 4. gusts: warn + each direction, bent guide, egg mid-flight; every viewport ----------
-  if (want('wind')) for (const view of Object.keys(VIEWS)) {
-    const { ctx, p } = await open(b, base, view, '&autostart=1&diff=normal&level=2');
-    await ev(p, () => { PSM.debug.freeze(); PSM.debug.adv(3); PSM.debug.quiet(); PSM.debug.calm(); PSM.debug.clear(); PSM.debug.pile([[5, 2, 1.3], [3, 5, 1], [4, 7.6, 1.1], [2, 3.6, 3]], 2); PSM.debug.quiet(); });
-    for (const dir of [-1, 1]) {
-      await ev(p, dir => { const G = PSM.Game, w = G.world, W = w.wind; G.world.moveTo(dir > 0 ? 2.5 : 6.5); PSM.debug.adv(1); W.phase = 'warn'; W.t = 0; W.dur = 1.5; W.nextDir = dir; W.dir = 0; W.force = 0; PSM.debug.adv(0.3); }, dir);
-      await raf(p); await shot(p, `wind_${view}_warn_${dir > 0 ? 'right' : 'left'}`);
-      await ev(p, dir => { PSM.debug.setWind(dir, null); PSM.debug.adv(0.7); }, dir); await raf(p);
-      await shot(p, `wind_${view}_gust_${dir > 0 ? 'right' : 'left'}`);
-      if (view === 'desk') {
+  // ---------- 4. gravity: level transition crossfade + banner + gauge on every viewport; drop sheets 0.45 g vs 1.3 g ----------
+  if (want('gravity')) for (const view of Object.keys(VIEWS)) {
+    const { ctx, p } = await open(b, base, view, '&autostart=1&diff=normal');
+    await ev(p, () => { PSM.debug.freeze(); PSM.debug.adv(3); PSM.debug.quiet(); PSM.debug.clear(); PSM.debug.lvl(0); PSM.debug.pile([[5, 2, 1.3], [3, 5, 1], [4, 7.6, 1.1], [2, 3.6, 3]], 2); PSM.debug.quiet(); PSM.Game.world.moveTo(4.5); PSM.debug.adv(0.5); });
+    for (const [from, to] of [[0, 1], [1, 2], [2, 3]]) {
+      await ev(p, ([f, t]) => { PSM.debug.lvl(f); PSM.debug.adv(0.6); PSM.debug.gotoLevel(t); }, [from, to]);
+      for (const [ms, dt] of [[300, 0.3], [700, 0.4], [1500, 0.8]]) {
+        await ev(p, d => PSM.debug.adv(d), dt); await raf(p);
+        await shot(p, `grav_${view}_${SEASONS[from]}_to_${SEASONS[to]}_${ms}ms`);
+      }
+      metrics[`grav_${view}_${to}`] = await ev(p, () => { const w = PSM.Game.world; return { g: w.grav.g, target: w.grav.target, needle: PSM.Game.renderer._needle }; });
+      if (view === 'desk') {   // gauge zoom after the needle settles
+        await ev(p, () => PSM.debug.adv(2)); await raf(p);
+        const P = await ev(p, () => { const R = PSM.Game.renderer, P = R.panelGeom(); return P.sock; });
+        const W = await ev(p, P => 1.7 * PSM.Game.renderer.unit * P[2], P);
+        await shot(p, `gauge_desk_${SEASONS[to]}`, await ev(p, ([P, W]) => PSM.debug.box(P[0] - W * 0.8, P[1] - W * 0.9, W * 1.6, W * 1.75), [P, W]));
+      }
+    }
+    if (view === 'desk') {
+      for (const [nm, gk] of [['045', 0.45], ['130', 1.3]]) {
+        await ev(p, gk => { const G = PSM.Game, D = PSM.debug; D.clear(); D.lvl(gk < 1 ? 3 : 2); G.world.setGravity(gk, true); D.pile([[5, 6.8, 1.3], [3, 2.2, 1]], 2); G.world.moveTo(4.2); D.adv(1.2); D.quiet(); }, gk);
+        await raf(p); await shot(p, `drop_guide_${nm}g`);
         const f = [], l = [];
         await ev(p, () => PSM.Game.world.drop());
-        for (let i = 0; i < 10; i++) { await ev(p, () => PSM.debug.adv(0.08)); await raf(p); f.push(await buf(p)); l.push((i + 1) * 80 + 'ms'); }
-        await sheet(`sheet_gust_${dir > 0 ? 'right' : 'left'}`, f, 5, 0.4, l);
-        await ev(p, () => PSM.debug.adv(1));
+        for (let i = 0; i < 15; i++) { await ev(p, () => PSM.debug.adv(0.08)); await raf(p); f.push(await buf(p)); l.push((i + 1) * 80 + 'ms g=' + nm); }
+        await sheet(`sheet_drop_${nm}g`, f, 5, 0.4, l);
       }
-      await ev(p, () => PSM.debug.calm());
     }
     await ctx.close();
   }
@@ -293,30 +304,49 @@ async function makeInputs() {
     await ev(p, () => { PSM.debug.freeze(); PSM.debug.adv(3); PSM.debug.calm(); PSM.debug.clear(); });
     await ev(p, HALF => PSM.debug.pile(HALF, 3), HALF);
     for (let s = 0; s < 4; s++) {
-      await ev(p, s => { const G = PSM.Game; G.world.gotoLevel(s); G.renderer.setLevel(s, true); G.weather.setLevel(s, { instant: true }); PSM.debug.adv(0.1); PSM.debug.quiet(); PSM.debug.calm(); G.world.moveTo(4.5); PSM.debug.adv(1.2); PSM.debug.quiet(); }, s);
+      await ev(p, s => { const G = PSM.Game; PSM.debug.lvl(s); G.world.moveTo(4.5); PSM.debug.adv(1.2); PSM.debug.quiet(); }, s);
       await raf(p); await shot(p, `view_${view}_${SEASONS[s]}`);
     }
     metrics['geo_' + view] = await ev(p, () => PSM.debug.geo());
     await ctx.close();
   }
 
-  // ---------- 6. custom pictures (photo + drawing) for hero and egg ----------
+  // ---------- 6. custom pictures through the Change Pictures screen's file inputs (photo hero + drawing egg + photo bg) ----------
   if (want('custom')) {
-    const [photo, drawing] = await makeInputs();
-    for (const view of ['desk', 'phoneP']) for (const [nm, src] of [['photo', photo], ['drawing', drawing]]) {
+    await makeInputs();
+    const files = { photo: path.join(OUT, 'input_photo.png'), drawing: path.join(OUT, 'input_drawing.png') };
+    for (const view of ['desk', 'phoneP', 'phoneL']) {
       const { ctx, p } = await open(b, base, view, '');
-      await ev(p, async src => { const bl = await (await fetch(src)).blob(); for (const slot of ['hero', 'egg']) { await PSM.Assets.setCustom(slot, new File([bl], 'x.png', { type: 'image/png' })); } PSM.Game.picturesChanged(); }, src);
       await ev(p, () => document.getElementById('btnCustomize').click()); await p.waitForTimeout(300);
-      await shot(p, `custom_${view}_${nm}_screen`);
-      await ev(p, () => { PSM.UI.back ? PSM.UI.back() : 0; PSM.debug.startGame(); }); await p.waitForTimeout(200);
-      await ev(p, HALF => { PSM.debug.freeze(); PSM.debug.adv(3); PSM.debug.quiet(); PSM.debug.calm(); PSM.debug.clear(); PSM.debug.pile(HALF, 3); PSM.Game.world.moveTo(4.5); PSM.debug.adv(1); PSM.debug.quiet(); }, HALF);
-      await raf(p); await shot(p, `custom_${view}_${nm}_play`);
-      if (view === 'desk') { const g = await ev(p, () => PSM.debug.geo()); await shot(p, `custom_${view}_${nm}_zoom`, await ev(p, g => PSM.debug.box(g.ox - 0.5 * g.unit, g.groundPx - 14.4 * g.unit, 10 * g.unit, 14.8 * g.unit), g)); }
-      // the round sticker option
+      const btns = p.locator('#slotGrid [data-act=pick]');
+      metrics['customSlots_' + view] = await btns.count();
+      for (const [i, f] of [[0, files.photo], [1, files.drawing], [2, files.photo]]) {
+        const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), btns.nth(i).click()]);
+        await fc.setFiles(f); await p.waitForTimeout(700);
+      }
+      await shot(p, `custom_${view}_screen`);
+      await ev(p, () => { document.querySelectorAll('.screen:not(.hidden), .screen:not(.hidden) .panel').forEach(e => e.scrollTop = 1e5); }); await p.waitForTimeout(100);
+      await shot(p, `custom_${view}_screen_bottom`);
+      await ev(p, () => { PSM.UI.back ? PSM.UI.back() : 0; PSM.debug.startGame(); }); await p.waitForTimeout(300);
+      await ev(p, HALF => { PSM.debug.freeze(); PSM.debug.adv(3); PSM.debug.quiet(); PSM.debug.clear(); PSM.debug.pile(HALF, 3); PSM.Game.world.moveTo(4.5); PSM.debug.adv(1); PSM.debug.quiet(); }, HALF);
+      await raf(p); await shot(p, `custom_${view}_play`);
+      if (view === 'desk') { const g = await ev(p, () => PSM.debug.geo()); await shot(p, `custom_${view}_zoom`, await ev(p, g => PSM.debug.box(g.ox - 0.5 * g.unit, g.groundPx - 14.4 * g.unit, 10 * g.unit, 14.8 * g.unit), g)); }
       await ev(p, () => { PSM.Assets.setShape('hero', 'circle'); PSM.Assets.setShape('egg', 'circle'); PSM.Game.picturesChanged(); PSM.debug.adv(0.1); }); await raf(p);
-      await shot(p, `custom_${view}_${nm}_round`);
+      await shot(p, `custom_${view}_round`);
       await ctx.close();
     }
+  }
+
+  // ---------- 7. game over on Hard (no rescue): full pod, frames up to the over screen ----------
+  if (want('over')) {
+    const { ctx, p } = await open(b, base, 'desk', '&autostart=1&diff=hard');
+    await ev(p, () => { PSM.debug.freeze(); PSM.debug.adv(3); PSM.debug.quiet(); PSM.debug.clear(); PSM.debug.lvl(1); });
+    await ev(p, FULL => PSM.debug.pile(FULL, 0.8), FULL);
+    const f = [], l = [];
+    for (let i = 0; i < 20; i++) { await ev(p, () => PSM.debug.adv(0.25)); await raf(p); f.push(await buf(p)); l.push((i + 1) * 250 + 'ms ' + (await ev(p, () => PSM.debug.mode + ' d=' + PSM.Game.world.danger.toFixed(2)))); }
+    await sheet('sheet_gameover', f, 5, 0.4, l);
+    await p.waitForTimeout(800); await shot(p, 'gameover_final');
+    await ctx.close();
   }
 
   fs.writeFileSync(path.join(OUT, 'metrics.json'), JSON.stringify({ metrics, errors: errs }, null, 1));

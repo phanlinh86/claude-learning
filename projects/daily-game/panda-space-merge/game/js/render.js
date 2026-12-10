@@ -20,14 +20,14 @@
   ];
   ZONE_INFO.forEach(z => { const p = PAL[z.key]; z.top = p.skyTop; z.bottom = p.skyBottom; z.pal = p; });
   // egg kinds 1..8: main colour (juice, rings, custom-picture rings) and names
-  const KCOL = ['#d3f6e5', '#8fd0f4', '#f78fbb', '#b7a2ec', '#5fd0bd', '#ff8a62', '#8f9cf0', '#f6c445'];
+  const KCOL = ['#d3f6e5', '#8fd0f4', '#f78fbb', '#b7a2ec', '#5fd0bd', '#e2603f', '#8f9cf0', '#f6c445'];
   const KNAME = ['Stardust', 'Comet', 'Bubblegum Moon', 'Ringed', 'Nebula', 'Mars', 'Galaxy', 'Golden Sun'];
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const lerp = (a, b, t) => a + (b - a) * t;
   const EGG_K = 128 / 116;   // egg art: the egg fits a circle of radius 58 in a 128 box
-  const BAO = 2.6;         // Bao's drawn size in u (2.2 in the art spec; the helmet makes him read small)
+  const BAO = 2.9;         // Bao's drawn size in u (2.2 in the art spec; the helmet makes him read small)
 
   const C = () => (PSM.World && PSM.World.CONFIG) || {};
   const kindR = k => { const K = PSM.World && PSM.World.KINDS; const e = K && (K[k - 1] || K.find(q => q.kind === k)); return e ? e.r : 0.5 + 0.23 * (k - 1); };
@@ -342,7 +342,11 @@
       const lw = this.ox - 0.7 * u, rx = this.sx(NW + 0.7), rw = this.VW - rx;
       const lcx = lw / 2, rcx = rx + rw / 2;
       const sw = Math.min(1.9, (rw - 20) / (1.9 * u * 1.3));
-      return { next: [lcx, this.sy(10.6), 1.15], sock: [rcx, this.sy(5.4), sw], ladder: { x: lcx, y0: this.sy(8.3), y1: this.sy(0.4), vertical: true }, score: [rcx, this.sy(12.6)] };
+      // gauge below the score card (+ Beep pill), never overlapping it on short landscape phones
+      const z = clamp(0.95 / (this.cssScale || 1), 1, 1.4), ys = Math.max((this.hudBottom || I.top + 64) + 8, this.sy(12.9));
+      const cardBottom = ys + ((this.world && this.world.maxRescues) ? 140 : 96) * z, GW = 1.7 * u * sw;
+      const gy = Math.min(Math.max(this.sy(5.4), cardBottom + 0.62 * GW + 10), this.VH - I.bottom - 0.9 * GW);
+      return { next: [lcx, this.sy(10.6), 1.15], sock: [rcx, gy, sw], ladder: { x: lcx, y0: this.sy(8.3), y1: this.sy(0.4), vertical: true }, score: [rcx, this.sy(12.6)] };
     }
     _ladderPortrait() {
       const top = this.groundPx + 1.4 * this.unit, room = this.VH - this.ins.bottom - top;
@@ -374,14 +378,14 @@
     }
     drawSock(g, P) { this.drawGauge(g, P); }
     gravLabel(gk) {
-      const v = Math.round(gk * 100) / 100, t = (v === 1 ? '1' : String(v)) + ' g';
+      const v = Math.round(gk * 100) / 100, r = Math.abs(v * 20 - Math.round(v * 20)) < 0.01 ? v : Math.round(v * 10) / 10, t = (r === 1 ? '1' : String(r)) + ' g';
       return gk < 0.8 ? t + ' floaty' : gk > 1.1 ? t + ' heavy' : t;
     }
     drawGauge(g, P) {
       const w = this.world, gr = w.grav || { g: 1, target: 1 }, [x, y, s] = P;
       const W = 1.7 * this.unit * s * (this.portrait ? 0.75 : 1);
       // the needle swings with a little spring overshoot toward grav.g
-      const tgt = clamp((gr.g - 1) / 0.6, -1, 1) * (2 * Math.PI / 3);   // 0.4 g → −120°, 1 g → 0°, 1.6 g → +120°
+      const d = gr.g - 1, tgt = clamp(d >= 0 ? d / 0.4 : d / 0.6, -1, 1) * (2 * Math.PI / 3);   // 0.4 g → −120°, 1 g → 0°, 1.4 g → +120° (DESIGN §4)
       if (this._needle == null) { this._needle = tgt; this._needleV = 0; }
       const dt = Math.min(0.05, this._dt || 0.016);
       this._needleV += ((tgt - this._needle) * 90 - this._needleV * 9) * dt; this._needle += this._needleV * dt;
@@ -400,6 +404,7 @@
       if (!this.portrait) this._label(g, 'Gravity', x, y - W * 0.5 - 4 * this.sc, 14);
     }
     _label(g, s, x, y, size, col) {
+      size *= clamp(0.95 / (this.cssScale || 1), 1, 1.4);   // phones show the canvas at ~0.7×: keep labels ≥ 13 CSS px
       g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.font = `900 ${Math.round(size * Math.max(0.85, this.sc))}px ${FONT}`;
       g.lineWidth = 5; g.strokeStyle = 'rgba(18,16,48,0.75)'; g.strokeText(s, x, y); g.fillStyle = col || '#fff'; g.fillText(s, x, y); g.restore();
@@ -413,14 +418,14 @@
       else { const rx = this.sx((C().NEST_W || 9) + 0.7) + 14, rw = this.VW - rx - 14 - I.right; W = Math.min(220 * z, rw); x = rx + (rw - W) / 2; y = Math.max((this.hudBottom || I.top + 64) + 8, this.sy(12.9)); }
       this._scoreBox = [x, y, W, z];
       g.save(); g.textBaseline = 'middle';
-      g.fillStyle = 'rgba(18,16,48,0.5)'; this._pill(g, x, y, W, 46 * z); g.fill();
+      g.fillStyle = 'rgba(18,16,48,0.78)'; this._pill(g, x, y, W, 46 * z); g.fill();
       const ps = 1 + 0.18 * this.scorePulse;
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `900 ${Math.round(30 * z * ps)}px ${FONT}`;
       g.fillText(String(w.score), x + 18 * z, y + 25 * z);
       g.font = `800 ${Math.round(14 * z)}px ${FONT}`; g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.85)';
       g.fillText('best ' + (PSM.Game ? PSM.Game.best(PSM.Game.runDifficulty) : 0), x + W - 16 * z, y + 25 * z);
       const sy2 = y + 54 * z, name = ZONE_INFO[w.zone || 0].name + (w.loop ? ' ★' + (w.loop + 1) : '');
-      g.fillStyle = 'rgba(18,16,48,0.45)'; this._pill(g, x, sy2, W, 40 * z); g.fill();
+      g.fillStyle = 'rgba(18,16,48,0.78)'; this._pill(g, x, sy2, W, 40 * z); g.fill();
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `800 ${Math.round(15 * z)}px ${FONT}`; g.fillText(name, x + 14 * z, sy2 + 13 * z);
       const goal = w.levelGoal || 1, start = w.levelStart || 0, k = clamp((w.score - start) / Math.max(1, goal - start), 0, 1);
       g.fillStyle = 'rgba(255,255,255,0.25)'; this._pill(g, x + 14 * z, sy2 + 24 * z, W - 28 * z, 9 * z); g.fill();
@@ -460,8 +465,7 @@
           case 'combo': this.texts = this.texts.filter(t => !t.combo); if (!title && e.n >= 2 && !(this.banner && this.banner.t < 2.3)) { const M = this._lastMerge || [this.sx((C().NEST_W || 9) / 2), this.sy(8.6)]; this.text('Combo ×' + e.n + '!', M[0], M[1] - 0.8 * u, '#ffd9a0', 1.45); } break;
           case 'newKind': if (!title && e.kind >= 3) this.text('New: ' + KNAME[e.kind - 1] + ' egg!', this.sx((C().NEST_W || 9) / 2), this.sy(7.2), KCOL[e.kind - 1], 1.1, 1.8); this.ladderPulse[e.kind] = 1.4; break;
           case 'hatch': {
-            this.hatches.push({ x: X, y: Y, t: -0.45 });   // 0.45 s cracking beat, then the pop (update())
-            if (!title) this.text('Hatched! +' + e.points, X, Math.min(this.sy(0.8), Y + 1.7 * u), '#ffe08a', 1.5, 2.4);
+            this.hatches.push({ x: X, y: Y, t: -0.45, pts: title ? 0 : e.points });   // 0.45 s cracking beat, then the pop (update())
             this.scorePulse = 1;
             break;
           }
@@ -489,7 +493,7 @@
       }
     }
     text(s, x, y, col, size, life, pill) {
-      x = clamp(x, 110, this.VW - 110); y = clamp(y, this.topHud + 40, this.VH - 40);
+      x = clamp(x, 110, this.VW - 110); y = clamp(y, Math.max(this.topHud + 40, this.sy((C().DANGER_Y || 9.8) + 0.4)), this.VH - 40);   // never up in Bao's flight band
       if (/^Combo/.test(s)) { this.texts.push({ s, x, y, col, size: size || 1, t: 0, life: life || 1.1, combo: true }); return; }
       for (const t of this.texts) if (Math.abs(t.y - y) < 26 * this.sc && Math.abs(t.x - x) < 160 && t.t < 0.6) y -= 30 * this.sc;
       this.texts.push({ s, x, y, col, size: size || 1, t: 0, life: life || 1.3, pill: !!pill });
@@ -511,6 +515,7 @@
         if (was < 0 && h.t >= 0) {   // CRACK: the pop
           if (this.weather) this.weather.burst('hatch', h.x, h.y, 26);
           this.flash = 0.45; this.flashCol = '#fff6d8'; this.shake = Math.max(this.shake, 7);
+          if (h.pts) this.text('Hatched! +' + h.pts, h.x, (this.banner && this.banner.t < 2.3) ? this.sy(2.2) : h.y - 2.6 * this.unit, '#ffe08a', 1.5, 2.4, true);   // after the crack, above the pop
         }
       }
       for (const q of this.ghosts) q.t += dt;

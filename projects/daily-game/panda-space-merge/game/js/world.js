@@ -93,7 +93,9 @@
     BUMP_GAP: 0.12,       // s: per-egg rate limit for bumps (global: 0.04 s)
     GRAV_T: 1.5,          // s: a gravity shift eases in with smoothstep over this long (gauge needle + banner)
     HOP_DG: 0.2,          // gK: a shift to a pull lighter by more than this makes the pod "lift"
-    HOP_VY: 2.5,          // u/s: … every resting egg gets this upward hop
+    HOP_VY: 2.5,          // u/s: … every resting egg gets this upward hop (≈ 0.11–0.15 u ≈ 4–6 px)
+    HOP_CLEAR: 1,         // u: … but only while the pile top is ≥ this far below the danger line (playtest: a hop on a
+                          //   near-full pod can resettle an egg 0.1 u higher, over the line → an unearned rescue)
     G_MIN: 0.2, G_MAX: 2, // gK range accepted by setGravity()
     PREDICT_T: 3,         // s: longest predicted fall
     PATH_DT: 0.05         // s: spacing of predictDrop path points
@@ -116,7 +118,7 @@
     normal: { pool: [35, 30, 22, 13],     gEase: 0,    rescues: 1, goal: 1 },
     hard:   { pool: [30, 28, 20, 14, 8],  gEase: 0,    rescues: 0, goal: 1.2 }
   };
-  var GOALS = [150, 400, 750], GOAL_LOOP = 500;
+  var GOALS = [150, 400, 700], GOAL_LOOP = 500;   // playtest: 750 made Solar Breeze the longest level (casual Normal 82 s, kid Easy 97 s)
 
   var LEVELS = [
     { name: 'Sunny Moonbase', key: 'sunny',  g: 1.0 },
@@ -230,9 +232,13 @@
     gr.from = from; gr.target = gK; gr.t = instant ? C.GRAV_T : 0; gr.dur = C.GRAV_T;
     if (instant) { gr.g = gK; this._gp = gravParams(gK, this._gp); }
     // lighter by more than HOP_DG: the pod "lifts" — every resting egg gets a gentle hop
-    if (from - gK > C.HOP_DG) for (var i = 0; i < this.eggs.length; i++) {
-      var e = this.eggs[i];
-      if (!e.falling && e.touch) e.vy += C.HOP_VY;
+    if (from - gK > C.HOP_DG) {
+      var top = 0, i, e;
+      for (i = 0; i < this.eggs.length; i++) { e = this.eggs[i]; if (!e.falling && e.y + e.r > top) top = e.y + e.r; }
+      if (top <= C.DANGER_Y - C.HOP_CLEAR) for (i = 0; i < this.eggs.length; i++) {
+        e = this.eggs[i];
+        if (!e.falling && e.touch) e.vy += C.HOP_VY;
+      }
     }
     this._emit('gravity', { from: from, to: gK, level: this.level, instant: !!instant });
     return true;

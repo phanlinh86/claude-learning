@@ -180,6 +180,7 @@
           if (this.mode === 'playing') { this.pause(); e.preventDefault(); return; }
           if (this.mode === 'paused' && ui === 'scrPause') { this.resume(); e.preventDefault(); return; }
           if (ui === 'scrHow' || ui === 'scrSettings' || ui === 'scrCustom') { PSM.UI.back(); e.preventDefault(); return; }
+          if (e.code === 'Escape' && this.fullscreen) { this.setFullscreen(false); PSM.UI.syncSettings(); }   // Esc leaves the exe's full screen (menus)
           return;
         }
         if (this.mode === 'playing' && MOVE_KEYS[e.code]) { e.preventDefault(); this.keys[e.code] = true; this.syncNudge(); return; }

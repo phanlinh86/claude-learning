@@ -76,7 +76,7 @@ Methods as before: `moveTo(x)`, `nudge(dir)`, `drop()`, `predictDrop(x[, vx])`, 
 - restitution `REST + REST_LOW·max(0, 1 − gK)` with `REST_LOW` ≈ 0.25 (floaty = a bit bouncier), still 0 below `REST_MIN·√gK`;
 - resting/rolling thresholds scale so a low-g pile still settles within ~1.5 s and stays dead still (tune `REST_V`, `ROLL_MIN` by √gK as needed);
 - danger: `OVER_AGE` scales by `1/√gK` (slow floaty drops aren't punished); `OVER_T` unchanged;
-- when gK drops by > 0.2 at a shift, every resting egg gets a gentle upward hop (vy += 1.2 u/s) → the pod visibly "lifts"; when it rises, nothing extra (they settle).
+- when gK drops by > 0.2 at a shift, every resting egg gets a gentle upward hop (vy += `HOP_VY` 2.5 u/s; skipped when the pile top is within `HOP_CLEAR` 1 u of the line) → the pod visibly "lifts"; when it rises, nothing extra (they settle).
 - `DIFF` drops the wind factor; Easy may soften gravity toward 1 by 25 % (`gEase: 0.25` → gK_eff = 1 + (gK − 1)·0.75); Normal 0; Hard 0.
 - First level must be easy for a 6-year-old: the pile must not reach the line for the first ~40 drops of random play on Easy.
 - Bao's wing/jet `flap` rate: `FLAP_HZ·(0.8 + 0.4·gK)` (heavy = working harder). Remove all gust references.

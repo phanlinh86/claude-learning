@@ -321,6 +321,19 @@ test('a lighter shift (> 0.2 g) makes resting eggs hop and settle again; a heavi
   }
 });
 
+test('no hop when the pile top is within HOP_CLEAR of the danger line (a near-full pod stays calm)', () => {
+  const C = W.CONFIG, w = calm('normal', 1, 1.3);
+  // a settled 9-egg pile (no twins touching) whose top is ≈ 9.0 u: 0.8 u under the line (< HOP_CLEAR 1)
+  for (const [k, x, y] of [[8, 2.1, 2.1], [7, 7.2, 1.78], [6, 4.6, 5], [5, 1.3, 6], [4, 7.9, 5], [3, 4.6, 8.5], [2, 1, 9], [1, 8, 8], [7, 3.5, 10]]) w.spawnEgg(k, x, y);
+  secs(w, 3); assert.strictEqual(w.eggs.length, 9, 'no merges in the setup');
+  const top = Math.max(...w.eggs.map(e => e.y + e.r));
+  assert.ok(top > C.DANGER_Y - C.HOP_CLEAR && top < C.DANGER_Y, 'setup top ' + top.toFixed(2));
+  const y0 = w.eggs.map(e => e.y); w.setGravity(0.45); let up = 0;
+  for (let i = 0; i < 180; i++) { w.update(H); w.eggs.forEach((e, k) => { up = Math.max(up, e.y - y0[k]); }); }
+  assert.ok(up < 0.01, 'no hop near the line: ' + up.toFixed(4));
+  assert.ok(w.eggs.every(e => e.over === 0) && w.danger === 0, 'danger timer untouched');
+});
+
 test('predictDrop lands within 0.25 u of the real drop at all 4 gravities and during an eased shift (real pile)', () => {
   for (const g of [1, 0.6, 1.3, 0.45, 'shift']) for (const seed of [1, 2]) {
     const w = mk('normal', seed); w.rescues = 99;
@@ -517,10 +530,10 @@ test('level up by score keeps the eggs; goals per difficulty; gotoLevel hook', (
   assert.strictEqual(lu.length, 1); deq([lu[0].zone, lu[0].level, lu[0].loop], [1, 1, 0]);
   assert.strictEqual(w.eggs.length, 3, 'eggs kept');
   assert.strictEqual(w.levelStart, 150); assert.strictEqual(w.levelGoal, 400);
-  w.gotoLevel(4); deq([w.zone, w.loop, w.levelStart, w.levelGoal], [3, 1, 1250, 1750]);
-  assert.ok(w.score >= 1250); assert.strictEqual(w.eggs.length, 3);
-  deq([0, 1, 2, 3].map(i => W.goalOf(i, W.DIFF.easy.goal)), [115, 300, 565, 940]);
-  deq([0, 1, 2].map(i => W.goalOf(i, W.DIFF.hard.goal)), [180, 480, 900]);
+  w.gotoLevel(4); deq([w.zone, w.loop, w.levelStart, w.levelGoal], [3, 1, 1200, 1700]);
+  assert.ok(w.score >= 1200); assert.strictEqual(w.eggs.length, 3);
+  deq([0, 1, 2, 3].map(i => W.goalOf(i, W.DIFF.easy.goal)), [115, 300, 525, 900]);
+  deq([0, 1, 2].map(i => W.goalOf(i, W.DIFF.hard.goal)), [180, 480, 840]);
 });
 
 // ---------- bot ----------

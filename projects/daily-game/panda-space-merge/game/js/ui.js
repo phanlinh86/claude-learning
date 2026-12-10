@@ -128,7 +128,7 @@
       $('medal').className = 'medal ' + m;
       $('medalName').textContent = m === 'none' ? 'Finish Sunny Moonbase for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
       const KN = PSM.Renderer.KNAME, mk = Math.max(1, Math.min(8, info.maxKind || 1));
-      $('overStats').innerHTML = `Biggest egg: <img class="egg-ico" src="${PSM.Assets.files['egg_' + mk]}" alt=""> <b>${KN[mk - 1]}</b>${info.hatches ? ` · Hatched: <b>${info.hatches}</b>` : ''}<br>Merges: <b>${info.merges}</b> · Best combo: <b>×${Math.max(1, info.combo)}</b> · Eggs dropped: <b>${info.drops}</b><br>Reached: <b>${info.reached}</b>${info.rescues ? ` · Fairy rescues: <b>${info.rescues}</b>` : ''}`;
+      $('overStats').innerHTML = `Biggest egg: <img class="egg-ico" src="${PSM.Assets.files['egg_' + mk]}" alt=""> <b>${KN[mk - 1]}</b>${info.hatches ? ` · Hatched: <b>${info.hatches}</b>` : ''}<br>Merges: <b>${info.merges}</b> · Best combo: <b>×${Math.max(1, info.combo)}</b> · Eggs dropped: <b>${info.drops}</b><br>Reached: <b>${info.reached}</b>${info.rescues ? ` · Beep rescues: <b>${info.rescues}</b>` : ''}`;
       this.show('scrOver');
     },
 

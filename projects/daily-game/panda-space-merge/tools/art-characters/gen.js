@@ -87,7 +87,7 @@ const EGGS = {
   3: { name: 'Bubblegum Moon', base: '#f78fbb', pat: '#de6a9d', pat2: '#ffc6de', out: '#9a3363' },
   4: { name: 'Ringed', base: '#b7a2ec', pat: '#f6efff', pat2: '#7d66c4', out: '#5b4699' },
   5: { name: 'Nebula', base: '#5fd0bd', pat: '#2c9a89', pat2: '#e2fbf5', out: '#1f6f62' },
-  6: { name: 'Mars', base: '#ff8a62', pat: '#c9472c', pat2: '#ffe0cc', out: '#a3361f' },
+  6: { name: 'Mars', base: '#e2603f', pat: '#9e3020', pat2: '#ffe0cc', out: '#a3361f' },
   7: { name: 'Galaxy', base: '#3f4aac', pat: '#ffffff', pat2: '#a9b4ff', rim: '#b9c2ff', out: '#1f2766' },
   8: { name: 'Golden Sun', base: '#f6c445', pat: '#d8961f', pat2: '#fff4c4', out: '#946112' },
 };
