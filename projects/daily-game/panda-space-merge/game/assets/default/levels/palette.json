@@ -1,0 +1,34 @@
+{
+  "sunny": {
+    "skyTop": "#2f2c5e",
+    "skyBottom": "#8a76a8",
+    "ground": "#7a7090",
+    "ink": "#2e2848",
+    "bar": "#f6f1fb",
+    "accent": "#f3b49c"
+  },
+  "meteor": {
+    "skyTop": "#121c3e",
+    "skyBottom": "#3b5486",
+    "ground": "#52607c",
+    "ink": "#1c2748",
+    "bar": "#eef3fc",
+    "accent": "#8ccff0"
+  },
+  "breeze": {
+    "skyTop": "#26193a",
+    "skyBottom": "#2f5f66",
+    "ground": "#664a62",
+    "ink": "#2a1f38",
+    "bar": "#f1fbf7",
+    "accent": "#78dcbc"
+  },
+  "comet": {
+    "skyTop": "#0e1530",
+    "skyBottom": "#2b3c62",
+    "ground": "#a2b2cc",
+    "ink": "#1a2340",
+    "bar": "#eef5fd",
+    "accent": "#b6e4fb"
+  }
+}
