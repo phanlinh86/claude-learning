@@ -1,0 +1,5 @@
+[
+  {"file": "main.js", "old": "        speak(line('sayTraceDone', Object.assign(ev2(e), pathOf(e.id)), 'trace.done.any'), { interrupt: true });",
+   "new": "        if (world.topic === 'count') RT.Voice.stop(); else speak(line('sayTraceDone', Object.assign(ev2(e), pathOf(e.id)), 'trace.done.any'), { interrupt: true });"},
+  {"file": "world.js", "old": "countDelay: 0.35, countGap: 0.55, countTail: 0.55,", "new": "countDelay: 0.35, countGap: 0.65, countTail: 0.55,"}
+]

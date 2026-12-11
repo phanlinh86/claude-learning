@@ -1,0 +1,14 @@
+{
+ "_about": "Bibi near (right) wing-tip point per frame, [x, y] in the 0 0 300 300 viewBox (feet anchor 150,292). \"point\" is the wing pointing up-right (use it for the hint); \"wave\" gives the waving FAR (left) wing tip; \"title\" gives the near wing tip holding the umbrella crook. Wing tip radius ~10 px at viewBox scale.",
+ "idle": [211, 256],
+ "blink": [211, 256],
+ "talk": [222, 250],
+ "happy": [236, 232],
+ "cheer": [244, 209],
+ "think": [188, 189],
+ "oops": [240, 217],
+ "wave": [79, 168],
+ "point": [242, 197],
+ "splash": [242, 159],
+ "title": [226, 246]
+}
