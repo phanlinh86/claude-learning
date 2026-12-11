@@ -1,0 +1,38 @@
+{
+  "orchard": {
+    "skyTop": "#6f93c4",
+    "skyBottom": "#e3a072",
+    "ink": "#4a2e1e",
+    "bar": "#fff3e2",
+    "glow": "#ff9f4a",
+    "ground": "#4f7a36",
+    "ground2": "#3d5f2a"
+  },
+  "meadow": {
+    "skyTop": "#6a5a9c",
+    "skyBottom": "#eaa08e",
+    "ink": "#4a2440",
+    "bar": "#fff0f2",
+    "glow": "#ff8fb0",
+    "ground": "#4f7d44",
+    "ground2": "#3c6036"
+  },
+  "patch": {
+    "skyTop": "#221a4e",
+    "skyBottom": "#a5628a",
+    "ink": "#2e1d4a",
+    "bar": "#f4ecff",
+    "glow": "#ffa54a",
+    "ground": "#5a3a36",
+    "ground2": "#3f2830"
+  },
+  "pond": {
+    "skyTop": "#0b1533",
+    "skyBottom": "#2c4a7c",
+    "ink": "#14244d",
+    "bar": "#e8f0ff",
+    "glow": "#8fd8ff",
+    "ground": "#1e3a5c",
+    "ground2": "#142844"
+  }
+}
