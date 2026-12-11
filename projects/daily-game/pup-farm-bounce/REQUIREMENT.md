@@ -26,12 +26,12 @@ Move Cogsy left and right → the glow-ball bounces off his bounce-mat in a grav
 - Block +10 (a tough block takes 2 hits: +10 each). Firefly caught +25. Clearing a biome gives +100 plus +20 per heart left.
 - Combo: every block after the 2nd before the ball comes back to Cogsy gives +5 extra.
 - If the ball falls past Cogsy you lose a heart and serve again. Start with 3 hearts (max 5); +1 heart for every 10 fireflies and +1 per biome cleared. 0 hearts = game over.
-- On Easy a soft hay-net saves the ball up to 12 times per biome (once on Normal, never on Hard).
+- On Easy a soft hay-net saves the ball up to 16 times per biome (once on Normal, never on Hard).
 
 ## Levels: four farm biomes, each with its own gravity
 1. **Apple Orchard** (golden afternoon) — normal gravity, 1 g. Apple-crate blocks, blossom petals fluttering down.
-2. **Dandelion Meadow** (pink sunset) — floaty, 0.6 g: long, slow, high arcs. Flower blocks, dandelion seeds drifting.
-3. **Pumpkin Patch** (purple dusk) — heavy, 1.3 g: quick, punchy arcs. Pumpkin blocks, autumn leaves tumbling.
+2. **Dandelion Meadow** (pink sunset) — floaty, 0.75 g: long, slow, high arcs. Flower blocks, dandelion seeds drifting.
+3. **Pumpkin Patch** (purple dusk) — heavy, 1.15 g: quick, punchy arcs. Pumpkin blocks, autumn leaves tumbling.
 4. **Moonlit Duck Pond** (night) — very floaty, 0.45 g: moon-bounce arcs. Lily-pad blocks, fireflies and mist.
 
 Gravity eases in over about a second at the start of each biome, with a "Floaty gravity!" banner, a gravity gauge in the HUD, and the dotted arc guide. Every arc reaches about the same height whatever the gravity, so lighter gravity means a slower, floatier ball (easier), heavier means quicker. After the pond, round 2 starts again in the orchard, a bit faster.

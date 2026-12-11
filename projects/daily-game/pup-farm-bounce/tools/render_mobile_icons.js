@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path');
   const b = await chromium.launch(); const p = await b.newPage();
   for (const [name, s] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
     await p.setViewportSize({ width: s, height: s });
-    const k = 1;   // full-bleed art: iOS rounds the corners; Wisp + pearl sit inside the maskable 80 % safe zone
+    const k = 1;   // full-bleed art: iOS rounds the corners; Cogsy + the ball sit inside the maskable 80 % safe zone
     await p.setContent(`<html><body style="margin:0;width:${s}px;height:${s}px;display:grid;place-items:center;overflow:hidden;
       background:#141a48">
       <img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" style="width:${s * k}px;height:${s * k}px;display:block"></body></html>`);

@@ -71,7 +71,7 @@ async function waitGameTime(p, sec) {
 }
 /** keep the ball on the cap (no auto-serve) — isolates tests from a ball falling by itself */
 const holdServe = p => W(p, () => { const w = CFF.debug.world; if (w.phase === 'serve') w.serveT = -1e6; });
-/** make the pearl drop past Wisp right now (from below the bounce line, far from the cap) */
+/** make the glow-ball drop past Cogsy right now (from below the bounce line, far from the mat) */
 const dropBall = (p, keepNet) => W(p, keep => {
   const w = CFF.debug.world;
   if (w.phase === 'serve') w.serve();
@@ -93,6 +93,8 @@ async function makeImage(p, w, h, type, kind) {
       g.fillStyle = '#fff'; g.beginPath(); g.arc(w * 0.42, h * 0.45, w * 0.05, 0, 7); g.arc(w * 0.58, h * 0.45, w * 0.05, 0, 7); g.fill();
     } else if (kind === 'green') {
       g.fillStyle = '#00c800'; g.fillRect(0, 0, w, h);
+    } else if (kind[0] === '#') {  // a solid colour (one per biome background, to find it on the canvas)
+      g.fillStyle = kind; g.fillRect(0, 0, w, h);
     } else {                   // a "photo": opaque gradient with shapes
       const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#3060c0'); gr.addColorStop(1, '#f0c040');
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -112,7 +114,7 @@ async function pickFile(p, slotIdx, file) {
   await p.waitForFunction(() => { const t = document.getElementById('toast'); return !t.classList.contains('hidden') && !/Saving/.test(t.textContent); }, null, { timeout: 15000 });
   return W(p, () => document.getElementById('toast').textContent);
 }
-const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 5, bg_lanes: 6 };
+const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 5, bg_pond: 6 };
 
 (async () => {
   const srv = await serve(); GAME = srv.url;
@@ -283,7 +285,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
       const x2 = await W(p, () => CFF.debug.world.paddle.x), vx = await W(p, () => CFF.debug.world.paddle.vx);
       await sleep(250);
       const x3 = await W(p, () => CFF.debug.world.paddle.x);
-      check(key + ' moves Wisp ' + (dir < 0 ? 'left' : 'right'), (x1 - x0) * dir > 1, x0.toFixed(2) + ' → ' + x1.toFixed(2));
+      check(key + ' moves Cogsy ' + (dir < 0 ? 'left' : 'right'), (x1 - x0) * dir > 1, x0.toFixed(2) + ' → ' + x1.toFixed(2));
       // KEY_RESP 22/s: from 20 u/s the cap glides ≈ 0.9 u, then stands still
       check(key + ' stops on keyup (short glide, then still)', Math.abs(x2 - x1) < 1.1 && Math.abs(x3 - x2) < 0.02 && Math.abs(vx) < 0.3, 'glide ' + (x2 - x1).toFixed(2) + ' drift ' + (x3 - x2).toFixed(3) + ' vx ' + vx.toFixed(2));
     }
@@ -305,7 +307,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     await W(p, () => CFF.debug.startGame()); await holdServe(p);
     await p.keyboard.down('ArrowLeft'); await p.keyboard.press('Escape'); await p.keyboard.up('ArrowLeft'); await p.keyboard.press('Escape');
     const xs0 = await W(p, () => CFF.debug.world.paddle.x); await sleep(300);
-    check('a key released during pause does not keep Wisp moving', Math.abs((await W(p, () => CFF.debug.world.paddle.x)) - xs0) < 0.15);
+    check('a key released during pause does not keep Cogsy moving', Math.abs((await W(p, () => CFF.debug.world.paddle.x)) - xs0) < 0.15);
     // auto-serve after 3 s
     await W(p, () => CFF.debug.startGame());
     await p.waitForFunction(() => CFF.debug.world.phase === 'play', null, { timeout: 8000 });
@@ -328,12 +330,12 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     await sleep(400);
     const want = await W(p, () => CFF.Game.renderer.toWorldX(CFF.Game.renderer.toLogical(690, 250)[0]));
     const x = await W(p, () => CFF.debug.world.paddle.x);
-    check('a finger slide moves Wisp to the finger', Math.abs(x - want) < 0.4, 'x=' + x.toFixed(2) + ' want ' + want.toFixed(2));
+    check('a finger slide moves Cogsy to the finger', Math.abs(x - want) < 0.4, 'x=' + x.toFixed(2) + ' want ' + want.toFixed(2));
     check('a slide does not serve', (await phase(p)) === 'serve');
     // a short tap serves
     await p.touchscreen.tap(300, 250); await sleep(100);
     check('a tap serves', (await phase(p)) === 'play');
-    // magnet on a phone: a stuck pearl aims by sliding, and a tap anywhere lets go without yanking Wisp
+    // magnet on a phone: a stuck glow-ball aims by sliding, and a tap anywhere lets go without yanking Cogsy
     await W(p, () => { CFF.debug.giveMagnet(); const w = CFF.debug.world, b = w.ball; w.paddle.target = w.paddle.x = w.paddle.px = 8; w.paddle.vx = 0; b.x = b.px = 8.5; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
     await p.waitForFunction(() => CFF.debug.world.ball && CFF.debug.world.ball.stuck, null, { timeout: 3000 }).catch(() => {});
     await W(p, () => { const b = CFF.debug.world.ball; if (b && b.stuck) b.stuckT = 6; });   // time to slide in a slow test browser
@@ -342,10 +344,10 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     for (let i = 1; i <= 6; i++) { await touch('touchMove', 420 - i * 30, 250); await sleep(30); }
     await touch('touchEnd'); await sleep(250);
     const aim = await W(p, () => ({ x: CFF.debug.world.paddle.x, stuck: !!(CFF.debug.world.ball && CFF.debug.world.ball.stuck), ev: window._ev.filter(e => /stick|release|magnet|serve/.test(e.type)).map(e => e.type + (e.auto != null ? ':' + e.auto : '')).join(' ') }));
-    check('touch: sliding while the pearl is stuck moves Wisp (aims) and keeps it stuck', aim.stuck && aim.x < sx0 - 0.5, JSON.stringify([sx0, aim]));
+    check('touch: sliding while the glow-ball is stuck moves Cogsy (aims) and keeps it stuck', aim.stuck && aim.x < sx0 - 0.5, JSON.stringify([sx0, aim]));
     await p.touchscreen.tap(780, 250); await sleep(80);
     const rel = await W(p, () => ({ x: CFF.debug.world.paddle.x, stuck: !!(CFF.debug.world.ball && CFF.debug.world.ball.stuck) }));
-    check('touch: a tap lets the stuck pearl go, Wisp stays put', !rel.stuck && Math.abs(rel.x - aim.x) < 0.3, JSON.stringify([aim, rel]));
+    check('touch: a tap lets the stuck glow-ball go, Cogsy stays put', !rel.stuck && Math.abs(rel.x - aim.x) < 0.3, JSON.stringify([aim, rel]));
     // HUD buttons via touch
     await W(p, () => CFF.debug.startGame()); await holdServe(p); await sleep(100);
     const xb = await W(p, () => CFF.debug.world.paddle.x);
@@ -407,23 +409,23 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     check('a tough block breaks on the 2nd hit (+10)', !t2.alive && t2.s - s1 === 10, JSON.stringify([t2, s1]));
     // gem block drops a gem; catching it scores +25 and counts
     const sb = await W(p, () => { const w = CFF.debug.world; const k = w.bricks.find(b => b.alive && b.kind === 'gem'); if (!k) return null; w.bricks.forEach(b => { if (b !== k && b.y < k.y && Math.abs(b.x - k.x) < 1.5) b.alive = false; }); return { id: k.id, n: w.gems.length }; });
-    check('layout 0 has a gem block', !!sb);
+    check('layout 0 has a firefly jar', !!sb);
     if (sb) {
       await hitFromBelow(sb.id); await sleep(250);
       const st = await W(p, () => CFF.debug.world.gems.length);
-      check('a gem block drops a falling gem', st > sb.n, 'gems ' + sb.n + ' → ' + st);
+      check('a firefly jar drops a falling firefly', st > sb.n, 'gems ' + sb.n + ' → ' + st);
     }
     await W(p, () => CFF.debug.drop('gem'));
     const c0 = await W(p, () => { const w = CFF.debug.world, s = w.gems[w.gems.length - 1]; const r = { score: w.score, count: w.gemCount }; if (w.ball) { w.ball.x = 15; w.ball.y = 3; } s.x = s.px = w.paddle.x; s.y = s.py = 1.5; s.vy = -2; return r; });
     await sleep(250);
     const c1 = await W(p, () => ({ score: CFF.debug.world.score, count: CFF.debug.world.gemCount, ev: window._ev.filter(e => e.type === 'gemCatch').pop() }));
-    check('catching a gem scores +25 and counts it (gemCatch event)', c1.count === c0.count + 1 && c1.score - c0.score >= 25 && c1.ev && c1.ev.count === c1.count, JSON.stringify([c0, c1]));
+    check('catching a firefly scores +25 and counts it (gemCatch event)', c1.count === c0.count + 1 && c1.score - c0.score >= 25 && c1.ev && c1.ev.count === c1.count, JSON.stringify([c0, c1]));
     // hearts lost when the ball falls (no vine)
     await W(p, () => CFF.debug.startGame());
     const h0 = await W(p, () => CFF.debug.world.hearts);
     await dropBall(p); await sleep(400);
     const lost = await W(p, () => ({ hearts: CFF.debug.world.hearts, phase: CFF.debug.world.phase, ev: window._ev.filter(e => e.type === 'heartLost').length }));
-    check('pearl past Wisp costs a heart and goes back to serve', lost.hearts === h0 - 1 && lost.phase === 'serve' && lost.ev >= 1, JSON.stringify(lost));
+    check('glow-ball past Cogsy costs a heart and goes back to serve', lost.hearts === h0 - 1 && lost.phase === 'serve' && lost.ev >= 1, JSON.stringify(lost));
     // Easy vine
     await W(p, () => CFF.debug.startGame());
     const n0 = await W(p, () => ({ saves: CFF.debug.world.net.saves, hearts: CFF.debug.world.hearts }));
@@ -431,34 +433,34 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     check('Easy starts with ' + NS + ' net saves (DIFF.easy.netSaves)', n0.saves === NS && NS >= 2);
     await dropBall(p, true); await sleep(400);
     const n1 = await W(p, () => ({ saves: CFF.debug.world.net.saves, hearts: CFF.debug.world.hearts, vy: CFF.debug.world.ball && CFF.debug.world.ball.vy, phase: CFF.debug.world.phase }));
-    check('the Easy moonbeam net saves the pearl (no heart lost, ball goes up)', n1.saves === NS - 1 && n1.hearts === n0.hearts && n1.phase === 'play', JSON.stringify(n1));
+    check('the Easy hay-net saves the glow-ball (no heart lost, ball goes up)', n1.saves === NS - 1 && n1.hearts === n0.hearts && n1.phase === 'play', JSON.stringify(n1));
     for (let i = 1; i <= NS; i++) { await dropBall(p, true); await sleep(400); }
     const n2 = await W(p, () => ({ saves: CFF.debug.world.net.saves, hearts: CFF.debug.world.hearts }));
     check('after all net saves the next fall costs a heart', n2.saves === 0 && n2.hearts === n0.hearts - 1, JSON.stringify(n2));
     check('net saves per difficulty: easy ' + NS + ', normal 1, hard 0', await W(p, n => ['easy', 'normal', 'hard'].map(d => new CFF.World({ seed: 1, difficulty: d }).net.saves).join() === n + ',1,0', NS));
-    // the magnet: catching the bubble turns it on; gems curve toward Wisp; the pearl sticks; tap/Space releases
+    // the magnet: catching the bubble turns it on; gems curve toward Cogsy; the glow-ball sticks; tap/Space releases
     await W(p, () => CFF.debug.startGame()); await holdServe(p); await p.keyboard.press('Space');
     await W(p, () => { window._ev = []; CFF.debug.drop('magnet'); const w = CFF.debug.world, m = w.powerups[w.powerups.length - 1]; m.x = m.px = w.paddle.x; m.y = m.py = 1.6; m.vy = -2; if (w.ball) { w.ball.x = 15; w.ball.y = 6; } });
     await p.waitForFunction(() => window._ev.some(e => e.type === 'magnetGet'), null, { timeout: 5000 }).catch(() => {});
     const mg = await W(p, () => ({ t: CFF.debug.world.magnet.t, max: CFF.debug.world.magnet.max, face: CFF.debug.world.paddle.face, stat: CFF.debug.world.stats.magnets }));
-    check('catching a magnet bubble turns the magnet on (magnetGet, face magnet)', mg.t > 0 && mg.t <= mg.max && mg.stat >= 1, JSON.stringify(mg));
-    check('the magnet lasts 12 s on Easy (10 Normal, 8 Hard)', Math.abs(mg.max - 12) < 0.01 && await W(p, () => ['normal', 'hard'].map(d => { const w = new CFF.World({ seed: 1, difficulty: d }); w.debugMagnet(); return w.magnet.max; }).join() === '10,8'), JSON.stringify(mg));
-    // a gem 4 u to the side is pulled toward Wisp (it moves sideways toward the paddle)
+    check('catching a lantern bubble turns the lantern on (magnetGet, face magnet)', mg.t > 0 && mg.t <= mg.max && mg.stat >= 1, JSON.stringify(mg));
+    check('the lantern lasts 12 s on Easy (10 Normal, 8 Hard)', Math.abs(mg.max - 12) < 0.01 && await W(p, () => ['normal', 'hard'].map(d => { const w = new CFF.World({ seed: 1, difficulty: d }); w.debugMagnet(); return w.magnet.max; }).join() === '10,8'), JSON.stringify(mg));
+    // a gem 4 u to the side is pulled toward Cogsy (it moves sideways toward the paddle)
     const pull = await W(p, () => { const w = CFF.debug.world; CFF.debug.drop('gem'); const g = w.gems[w.gems.length - 1]; g.x = g.px = Math.max(1, Math.min(15, w.paddle.x + (w.paddle.x > 8 ? -4 : 4))); g.y = g.py = 3.2; g.vx = 0; g.vy = 0; return { id: g.id, d0: Math.abs(g.x - w.paddle.x) }; });
     await sleep(350);
     const pull2 = await W(p, id => { const w = CFF.debug.world, g = w.gems.find(g => g.id === id); return g ? { d: Math.abs(g.x - w.paddle.x), pulled: g.pulled } : { caught: true }; }, pull.id);
-    check('the magnet pulls a nearby gem toward Wisp (smoothly, gem.pulled)', pull2.caught || (pull2.pulled && pull2.d < pull.d0 - 0.2), JSON.stringify([pull, pull2]));
-    // the pearl sticks when it lands on Wisp
+    check('the lantern pulls a nearby firefly toward Cogsy (smoothly, gem.pulled)', pull2.caught || (pull2.pulled && pull2.d < pull.d0 - 0.2), JSON.stringify([pull, pull2]));
+    // the glow-ball sticks when it lands on Cogsy
     await W(p, () => { const w = CFF.debug.world, b = w.ball; b.x = b.px = w.paddle.x + 0.7; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
     await p.waitForFunction(() => CFF.debug.world.ball && CFF.debug.world.ball.stuck, null, { timeout: 3000 }).catch(() => {});
     const sk = await W(p, () => { const b = CFF.debug.world.ball; return b && { stuck: b.stuck, onPaddle: b.onPaddle, off: b.stuckOff, t: b.stuckT, ev: window._ev.some(e => e.type === 'stick') }; });
-    check('a falling pearl sticks to Wisp (stuck, stick event, offset kept)', sk && sk.stuck && sk.onPaddle && sk.ev && Math.abs(sk.off - 0.7) < 0.35, JSON.stringify(sk));
+    check('a falling glow-ball sticks to Cogsy (stuck, stick event, offset kept)', sk && sk.stuck && sk.onPaddle && sk.ev && Math.abs(sk.off - 0.7) < 0.35, JSON.stringify(sk));
     await W(p, () => CFF.debug.setPaddle(4)); await sleep(400);
     const follow = await W(p, () => { const w = CFF.debug.world; return { dx: w.ball.x - w.paddle.x, stuck: w.ball.stuck }; });
-    check('the stuck pearl follows Wisp (aim by sliding)', follow.stuck && Math.abs(follow.dx - sk.off) < 0.05, JSON.stringify(follow));
+    check('the stuck glow-ball follows Cogsy (aim by sliding)', follow.stuck && Math.abs(follow.dx - sk.off) < 0.05, JSON.stringify(follow));
     await p.keyboard.press('Space'); await sleep(60);
     const rl = await W(p, () => { const b = CFF.debug.world.ball; return { stuck: b.stuck, vy: b.vy, vx: b.vx, ev: window._ev.filter(e => e.type === 'release').pop() }; });
-    check('Space releases the stuck pearl upward (release event, auto false)', !rl.stuck && rl.vy > 0 && rl.ev && rl.ev.auto === false, JSON.stringify(rl));
+    check('Space releases the stuck glow-ball upward (release event, auto false)', !rl.stuck && rl.vy > 0 && rl.ev && rl.ev.auto === false, JSON.stringify(rl));
     check('a right-of-centre release goes right', rl.vx > 0, JSON.stringify(rl));
     // auto release after ~1.5 s
     await W(p, () => { const w = CFF.debug.world, b = w.ball; b.x = b.px = w.paddle.x - 0.4; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
@@ -466,25 +468,30 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     const ts = await W(p, () => CFF.debug.world.time);
     await p.waitForFunction(() => window._ev.some(e => e.type === 'release' && e.auto), null, { timeout: 5000 }).catch(() => {});
     const tr = await W(p, () => CFF.debug.world.time);
-    check('a stuck pearl lets go by itself after ~1.5 s', tr - ts > 1.0 && tr - ts < 2.2 && !(await W(p, () => CFF.debug.world.ball.stuck)), (tr - ts).toFixed(2) + ' s');
-    // the magnet runs out (warn, end) and a pearl stuck at the end is released at once
+    check('a stuck glow-ball lets go by itself after ~1.5 s', tr - ts > 1.0 && tr - ts < 2.2 && !(await W(p, () => CFF.debug.world.ball.stuck)), (tr - ts).toFixed(2) + ' s');
+    // the magnet runs out (warn, end) and a glow-ball stuck at the end is released at once
     await W(p, () => { CFF.debug.world.magnet.t = 2.2; CFF.debug.setSpeed(2); });
     await p.waitForFunction(() => window._ev.some(e => e.type === 'magnetEnd'), null, { timeout: 8000 }).catch(() => {});
     await W(p, () => CFF.debug.setSpeed(1));
     const me = await W(p, () => ({ warn: window._ev.some(e => e.type === 'magnetWarn'), end: window._ev.some(e => e.type === 'magnetEnd'), t: CFF.debug.world.magnet.t, stuck: !!(CFF.debug.world.ball && CFF.debug.world.ball.stuck) }));
-    check('the magnet warns at 2 s and ends (magnetWarn, magnetEnd, nothing stuck)', me.warn && me.end && me.t === 0 && !me.stuck, JSON.stringify(me));
+    check('the lantern warns at 2 s and ends (magnetWarn, magnetEnd, nothing stuck)', me.warn && me.end && me.t === 0 && !me.stuck, JSON.stringify(me));
     // tap on touch: tested in the touch section; HUD shows the magnet timer (drawn when on)
     await W(p, () => { window._drawn = new Set(); const R = CFF.Game.renderer, ds = R.drawSpr; R.drawSpr = function (g, key) { window._drawn.add(key); return ds.apply(this, arguments); }; CFF.debug.giveMagnet(); });
     await sleep(200);
-    check('the HUD draws the magnet timer and the gem counter while the magnet is on', await W(p, () => window._drawn.has('magnet') && window._drawn.has('gem_hud')));
+    check('the HUD draws the lantern timer and the firefly counter while the lantern is on', await W(p, () => window._drawn.has('magnet') && window._drawn.has('gem_hud')));
     // zone clear → descend to the next zone (bot finishes the last block)
-    await W(p, () => { CFF.debug.startGame(); window._ev = []; CFF.debug.clearBricks(1); CFF.debug.setBot(true, 1); CFF.debug.setSpeed(6); });
+    await W(p, () => { const R = CFF.Game.renderer, d = R.descend; window._desc = []; R.descend = function (i, dur) { window._desc.push([i, dur]); return d.apply(this, arguments); }; CFF.debug.startGame(); window._ev = []; CFF.debug.clearBricks(1); CFF.debug.setBot(true, 1); CFF.debug.setSpeed(6); });
     await p.waitForFunction(() => window._ev.some(e => e.type === 'levelUp'), null, { timeout: 60000 });
     await W(p, () => CFF.debug.setSpeed(1));
     const lc = await W(p, () => { const c = window._ev.find(e => e.type === 'levelClear'), g = window._ev.find(e => e.type === 'heartGain' && e.why === 'zone'); const w = CFF.debug.world; return { c, g: !!g, level: w.level, zone: w.zone, left: w.bricksLeft(), phase: w.phase, saves: w.net.saves }; });
-    check('clearing the last block → levelClear, the descend, then the next zone (zone 1)', lc.c && lc.level === 1 && lc.zone === 1 && lc.left > 10, JSON.stringify(lc));
-    check('zone clear bonus = 100 + 20 per heart, +1 heart', lc.c && lc.c.pts >= 100 && (lc.c.pts - 100) % 20 === 0 && lc.g, JSON.stringify(lc.c));
-    check('net saves refill for the new zone', lc.saves === NS);
+    check('clearing the last block → levelClear, the trot, then the next biome (zone 1)', lc.c && lc.level === 1 && lc.zone === 1 && lc.left > 10, JSON.stringify(lc));
+    check('biome clear bonus = 100 + 20 per heart, +1 heart', lc.c && lc.c.pts >= 100 && (lc.c.pts - 100) % 20 === 0 && lc.g, JSON.stringify(lc.c));
+    check('net saves refill for the new biome', lc.saves === NS);
+    const gz = await W(p, () => { const i = window._ev.findIndex(e => e.type === 'levelUp'), g = window._ev.slice(i).find(e => e.type === 'gravity'); return g; });
+    check('a natural biome clear emits gravity {label floaty, mult 0.75, zone 1} after levelUp', gz && gz.label === 'floaty' && gz.mult === 0.75 && gz.zone === 1, JSON.stringify(gz));
+    const trot = await W(p, () => ({ scene: CFF.Game.renderer.vis.cur, t: CFF.Game.renderer.vis.t }));
+    const desc = await W(p, () => window._desc);
+    check('the trot transition starts once on levelClear and lands on the meadow scene', trot.scene === 1 && desc.length >= 1 && desc[0][0] === 1, JSON.stringify({ trot, desc }));
     await W(p, () => CFF.debug.setBot(false));
     await p.screenshot({ path: OUT + '/functional_zone2.png' });
     // game over at 0 hearts
@@ -496,6 +503,125 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     await p.waitForFunction(() => CFF.debug.mode === 'over', null, { timeout: 5000 });
     check('…then the game over screen', (await visibleScreen(p)) === 'scrOver');
     await close(o, 'rules');
+  });
+
+  // ------------------------------------------------------------------ gravity twist: per-biome g, ease, event, gauge, aim arc
+  await section('gravity per biome, gravity event, HUD gauge word', async () => {
+    const o = await open('mute=1&seed=7&diff=normal'), p = o.p;
+    await W(p, () => { window._ev = []; CFF.debug.startGame(); });   // spies are on now: catch the reset event too
+    await holdServe(p); await sleep(300);
+    const C = await W(p, () => ({ ZG: CFF.World.ZONE_G, Z: CFF.World.ZONES, base: CFF.World.CONFIG.DIFF.normal.gBase, ease: CFF.World.CONFIG.GRAV_EASE, SZ: CFF.World.CONFIG.SPEED_ZONE, SR: CFF.World.CONFIG.SPEED_ROUND, LC: CFF.World.CONFIG.LOOP_CAP, GW: CFF.Renderer.G_WORD }));
+    check('ZONE_G is [1, 0.75, 1.15, 0.45] for orchard/meadow/patch/pond (after the playtest tuning)', C.ZG.join() === '1,0.75,1.15,0.45' && C.Z.join() === 'orchard,meadow,patch,pond', JSON.stringify(C));
+    check('GRAV_EASE ≈ 1 s', Math.abs(C.ease - 1) < 0.01, C.ease);
+    const LABEL = ['normal', 'floaty', 'heavy', 'moon'];
+    const r0 = await W(p, () => ({ ev: window._ev.filter(e => e.type === 'gravity'), g: CFF.debug.world.gravity, st: CFF.debug.getState() }));
+    check('reset emits exactly one gravity event for biome 0 {g, mult 1, label normal, zone 0}', r0.ev.length === 1 && r0.ev[0].zone === 0 && r0.ev[0].mult === 1 && r0.ev[0].label === 'normal' && Math.abs(r0.ev[0].g - C.base) < 1e-6, JSON.stringify(r0.ev));
+    check('biome 0 starts AT its target (no ease from 0), getState g/gLabel', Math.abs(r0.g.g - C.base) < 1e-6 && r0.st.gLabel === 'normal' && Math.abs(r0.st.g - C.base) < 1e-3, JSON.stringify(r0));
+    // spy on HUD / banner text
+    await W(p, () => { const g = CFF.Game.renderer.ctx; if (!g._ft) { g._ft = g.fillText; window._txt = new Set(); g.fillText = function (s) { window._txt.add(String(s)); return g._ft.apply(this, arguments); }; } });
+    for (const lv of [1, 2, 3, 4, 5]) {
+      const z = lv % 4, loop = Math.floor(lv / 4);
+      const pre = await W(p, lv => { const w = CFF.debug.world, prev = w.gravity.g; const n0 = w.events.length; CFF.debug.gotoLevel(lv); w.serveT = -1e6; const ev = w.events.slice(n0);   /* not drained yet */ return { prev, g: w.gravity.g, target: w.gravity.target, label: w.gravity.label, mult: w.gravity.mult, ev: ev.map(e => e.type), gev: ev.filter(e => e.type === 'gravity') }; }, lv);
+      const s = (1 + C.SZ * z + C.SR * Math.min(loop, C.LC)), want = C.base * C.ZG[z] * s * s;
+      const tag = 'level ' + lv + ' (' + C.Z[z] + (loop ? ', round ' + (loop + 1) : '') + ')';
+      check(tag + ': gravity event after levelUp {g target, mult, label ' + LABEL[z] + ', zone}', pre.ev.indexOf('levelUp') >= 0 && pre.ev.indexOf('gravity') > pre.ev.indexOf('levelUp') && pre.gev.length === 1 && pre.gev[0].zone === z && pre.gev[0].label === LABEL[z] && pre.gev[0].mult === C.ZG[z] && Math.abs(pre.gev[0].g - want) < 1e-6, JSON.stringify(pre));
+      check(tag + ': target g = gBase·mult·tempo² (' + want.toFixed(3) + '), g starts at the previous biome\'s g', Math.abs(pre.target - want) < 1e-6 && Math.abs(pre.g - pre.prev) < 1e-6 && pre.label === LABEL[z], JSON.stringify(pre));
+      const t0 = await W(p, () => CFF.debug.world.time);
+      await p.waitForFunction(t => CFF.debug.world.time >= t, t0 + 0.45, { timeout: 5000, polling: 'raf' });
+      const mid = await W(p, () => ({ g: CFF.debug.world.gravity.g, t: CFF.debug.world.time }));
+      const lo = Math.min(pre.prev, want), hi = Math.max(pre.prev, want);
+      check(tag + ': g eases (between old and new after ~0.5 s)', Math.abs(hi - lo) < 0.2 || (mid.g > lo + 0.02 && mid.g < hi - 0.02), JSON.stringify({ prev: pre.prev, mid, want }));
+      await p.waitForFunction(t => CFF.debug.world.time >= t, t0 + 1.05, { timeout: 5000, polling: 'raf' });
+      await W(p, () => window._txt.clear()); await sleep(150);
+      const end = await W(p, () => ({ g: CFF.debug.world.gravity.g, st: CFF.debug.getState(), txt: [...window._txt] }));
+      check(tag + ': g reaches the target after 1 s; getState g/gLabel', Math.abs(end.g - want) < 1e-6 && end.st.gLabel === LABEL[z] && Math.abs(end.st.g - want) < 1e-3, JSON.stringify({ end: end.g, want, st: end.st.gLabel }));
+      check(tag + ': HUD gauge shows "' + C.GW[LABEL[z]] + '"', end.txt.includes(C.GW[LABEL[z]]), end.txt.filter(t => t.length < 20).join('|'));
+    }
+    // the banner names the gravity right after a biome change
+    await W(p, () => { window._txt.clear(); CFF.debug.gotoLevel(1); CFF.debug.world.serveT = -1e6; }); await sleep(700);
+    check('biome banner says "Floaty gravity!" in the meadow', await W(p, () => window._txt.has('Floaty gravity!')));
+    await close(o, 'gravity');
+  });
+
+  await section('previewArc and the real serve / release', async () => {
+    const o = await open('mute=1&seed=11&diff=normal&autostart=1'), p = o.p;
+    await holdServe(p);
+    // trace every world step after a launch
+    await W(p, () => {
+      const w = CFF.debug.world;
+      const st = w._step; w._step = function (h) { const r = st.call(this, h); if (window._t0 != null && this.ball && window._trace.length < 400) window._trace.push([this.time - window._t0, this.ball.x, this.ball.y, this.phase]); return r; };
+      const sv = w.serve; w.serve = function () { const t = this.time, r = sv.apply(this, arguments); if (r) window._t0 = t; return r; };
+    });
+    const still = () => W(p, () => { const w = CFF.debug.world; w.paddle.target = null; w.keyDir = 0; w.paddle.vx = 0; CFF.Game.keys = {}; });
+    const prep = () => W(p, () => { const w = CFF.debug.world; w.paddle.vx = 0; window._trace = []; window._t0 = null; w.noBrickT = 0; const pts = w.previewArc(); window._pts = pts; return { pts, bx: w.ball.x, by: w.ball.y, n: pts.length }; });
+    const compare = () => W(p, () => {
+      const pts = window._pts, n = pts.length, tr = window._trace, tEnd = Math.min(0.5, 0.05 * (n - 2));
+      let maxD = 0, cnt = 0;
+      for (const [t, x, y] of tr) {
+        if (t <= 0 || t > tEnd) continue;
+        const k = Math.min(n - 2, Math.floor(t / 0.05)), f = t / 0.05 - k, q = pts[k], r = pts[k + 1];
+        const d = Math.hypot(x - (q.x + (r.x - q.x) * f), y - (q.y + (r.y - q.y) * f)); maxD = Math.max(maxD, d); cnt++;
+      }
+      return { maxD, cnt, tEnd, n };
+    });
+    for (const lv of [0, 1, 2, 3]) {
+      if (lv) { await W(p, lv => { CFF.debug.gotoLevel(lv); CFF.debug.world.serveT = -1e6; }, lv); await waitGameTime(p, 1.3); }
+      await still(); await sleep(150);
+      const pr = await prep();
+      check('biome ' + lv + ': previewArc returns ≥ 5 points starting at the waiting ball', pr.n >= 5 && Math.abs(pr.pts[0].x - pr.bx) < 1e-6 && Math.abs(pr.pts[0].y - pr.by) < 1e-6, JSON.stringify({ n: pr.n, p0: pr.pts[0], bx: pr.bx, by: pr.by }));
+      if (lv === 0) await p.keyboard.press('Space'); else await W(p, () => CFF.debug.serve());
+      await sleep(700);
+      const c = await compare();
+      check('biome ' + lv + ': the real serve' + (lv === 0 ? ' (Space key)' : '') + ' follows the preview within 0.1 u for 0.5 s', c.cnt >= 20 && c.maxD < 0.1, JSON.stringify(c));
+    }
+    // lantern-held ball: the preview is the release arc
+    await W(p, () => { CFF.debug.gotoLevel(0); CFF.debug.world.serveT = -1e6; }); await waitGameTime(p, 1.3);
+    await W(p, () => CFF.debug.serve()); await sleep(100);
+    await W(p, () => { CFF.debug.giveMagnet(); const w = CFF.debug.world, b = w.ball; w.paddle.target = w.paddle.x = w.paddle.px = 8; w.paddle.vx = 0; b.x = b.px = 8.6; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
+    await p.waitForFunction(() => CFF.debug.world.ball && CFF.debug.world.ball.stuck, null, { timeout: 3000 }).catch(() => {});
+    await W(p, () => { CFF.debug.world.ball.stuckT = 6; }); await still(); await sleep(150);
+    const ph = await prep();
+    check('held ball: previewArc starts at the held ball', ph.n >= 5 && Math.abs(ph.pts[0].x - ph.bx) < 1e-6, JSON.stringify({ p0: ph.pts[0], bx: ph.bx }));
+    await p.keyboard.press('Space'); await sleep(700);
+    // a release goes through world.serve() → _release, so the serve() wrapper above sets _t0
+    const c2 = await compare();
+    check('held ball: the release follows the preview within 0.1 u for 0.5 s', c2.cnt >= 20 && c2.maxD < 0.1, JSON.stringify(c2));
+    await close(o, 'previewArc');
+  });
+
+  await section('aim arc only during serve / held ball', async () => {
+    const o = await open('mute=1&seed=7&autostart=1&diff=easy'), p = o.p;
+    await W(p, () => {
+      const R = CFF.Game.renderer, da = R.drawAim; window._aim = [];
+      R.drawAim = function (g, w) {
+        let n = 0; const pa = w.previewArc; w.previewArc = function () { n++; return pa.apply(this, arguments); };
+        try { return da.apply(this, arguments); } finally {
+          w.previewArc = pa;
+          if (window._aim.length < 20000) window._aim.push({ ph: w.phase, stuck: !!(w.ball && w.ball.stuck), banner: !!R.banner, drew: n > 0, mode: CFF.debug.mode });
+        }
+      };
+      CFF.debug.startGame();
+    });
+    await holdServe(p); await sleep(2400);   // past the 1.9 s banner (the arc waits for it)
+    await W(p, () => CFF.debug.serve()); await sleep(800);
+    await W(p, () => { CFF.debug.giveMagnet(); const w = CFF.debug.world, b = w.ball; b.x = b.px = w.paddle.x + 0.5; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
+    await p.waitForFunction(() => CFF.debug.world.ball && CFF.debug.world.ball.stuck, null, { timeout: 3000 }).catch(() => {});
+    await sleep(500); await W(p, () => CFF.debug.serve()); await sleep(500);
+    await W(p, () => { CFF.debug.world.magnet.t = 0; CFF.debug.clearBricks(1); CFF.debug.setBot(true, 1); CFF.debug.setSpeed(4); });
+    await p.waitForFunction(() => window._aim.some(a => a.ph === 'clear'), null, { timeout: 30000 }).catch(() => {});
+    await sleep(600); await W(p, () => { CFF.debug.setBot(false); CFF.debug.setSpeed(1); });
+    const A = await W(p, () => window._aim.filter(a => a.mode === 'playing'));
+    const serveDrew = A.filter(a => a.ph === 'serve' && !a.banner && a.drew).length;
+    const heldDrew = A.filter(a => a.ph === 'play' && a.stuck && a.drew).length;
+    const flyDrew = A.filter(a => a.ph === 'play' && !a.stuck && a.drew).length;
+    const clearDrew = A.filter(a => (a.ph === 'clear' || a.ph === 'over') && a.drew).length;
+    const bannerDrew = A.filter(a => a.banner && a.drew).length;
+    check('aim arc drawn during serve (after the banner)', serveDrew > 5, serveDrew);
+    check('aim arc drawn while the lantern holds the ball', heldDrew > 5, heldDrew);
+    check('aim arc never drawn while the ball flies', flyDrew === 0 && A.some(a => a.ph === 'play' && !a.stuck), flyDrew);
+    check('aim arc never drawn in the biome-clear trot', clearDrew === 0 && A.some(a => a.ph === 'clear'), clearDrew + ' / clear frames ' + A.filter(a => a.ph === 'clear').length);
+    check('aim arc hidden while the biome banner is read (first 1.2 s)', bannerDrew === 0, bannerDrew);
+    await close(o, 'aim arc');
   });
 
   // ------------------------------------------------------------------ best score
@@ -511,7 +637,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     await p.click('#btnSettings'); await p.click('#setDifficulty [data-v=normal]'); await p.click('#scrSettings .btn-back');
     check('title shows the Normal best (0) after switching difficulty', (await p.textContent('#bestTitle')) === '0');
     await p.click('#btnPlay');
-    check('the run uses the chosen difficulty (normal: Wisp narrower than on Easy)', (await W(p, () => CFF.debug.world.difficulty)) === 'normal' && (await W(p, () => CFF.debug.world.paddle.w < CFF.World.CONFIG.DIFF.easy.paddleW || CFF.debug.world.paddle.w < 3.6)));
+    check('the run uses the chosen difficulty (normal: Cogsy narrower than on Easy)', (await W(p, () => CFF.debug.world.difficulty)) === 'normal' && (await W(p, () => CFF.debug.world.paddle.w < CFF.World.CONFIG.DIFF.easy.paddleW || CFF.debug.world.paddle.w < 3.6)));
     await W(p, () => { CFF.debug.world.score = 50; });
     await forceGameOver(p);
     check('best_normal saved separately; best_easy untouched', await W(p, () => localStorage.getItem('cff:best_normal') === '50' && localStorage.getItem('cff:best_easy') === '123'));
@@ -641,16 +767,22 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     msg = await pickFile(p, SLOT.ball, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: jpg });
     const ball = await W(p, () => ({ has: CFF.Assets.hasCustom('ball'), shape: localStorage.getItem('cff:shape_ball'), w: CFF.Assets.custom.ball && CFF.Assets.custom.ball.width, h: CFF.Assets.custom.ball && CFF.Assets.custom.ball.height }));
     check('an opaque JPEG photo → round sticker', ball.has && ball.shape === 'circle' && ball.w === ball.h, JSON.stringify(ball));
-    msg = await pickFile(p, SLOT.bg_cloud, { name: 'huge.jpg', mimeType: 'image/jpeg', buffer: huge });
-    const bg = await W(p, () => { const i = CFF.Assets.customSrc.bg_cloud; return { has: CFF.Assets.hasCustom('bg_cloud'), w: i && i.naturalWidth, h: i && i.naturalHeight, len: (localStorage.getItem('cff:img_bg_cloud') || '').length }; });
+    msg = await pickFile(p, SLOT.bg_orchard, { name: 'huge.jpg', mimeType: 'image/jpeg', buffer: huge });
+    const bg = await W(p, () => { const i = CFF.Assets.customSrc.bg_orchard; return { has: CFF.Assets.hasCustom('bg_orchard'), w: i && i.naturalWidth, h: i && i.naturalHeight, len: (localStorage.getItem('cff:img_bg_orchard') || '').length }; });
     check('a huge 4000×3000 background is downscaled to 1600 px and saved', bg.has && bg.w === 1600 && bg.h === 1200 && bg.len < 1.5e6, JSON.stringify(bg));
     msg = await pickFile(p, SLOT.gem, { name: 'huge2.jpg', mimeType: 'image/jpeg', buffer: huge2 });
     const star = await W(p, () => { const i = CFF.Assets.customSrc.gem; return { has: CFF.Assets.hasCustom('gem'), w: i && i.naturalWidth, h: i && i.naturalHeight }; });
     check('a huge 4000×3000 character picture is downscaled to ≤ 512 px', star.has && Math.max(star.w, star.h) === 512, JSON.stringify(star));
-    msg = await pickFile(p, SLOT.bg_spires, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
-    check('a non-image file → friendly error, nothing saved', /picture file/i.test(msg) && !(await W(p, () => CFF.Assets.hasCustom('bg_spires'))), msg);
-    msg = await pickFile(p, SLOT.bg_gardens, { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not really a png') });
-    check('a broken image file → friendly error, nothing saved', /could not be opened/i.test(msg) && !(await W(p, () => CFF.Assets.hasCustom('bg_gardens'))), msg);
+    msg = await pickFile(p, SLOT.bg_meadow, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
+    check('a non-image file → friendly error, nothing saved', /picture file/i.test(msg) && !(await W(p, () => CFF.Assets.hasCustom('bg_meadow'))), msg);
+    msg = await pickFile(p, SLOT.bg_patch, { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not really a png') });
+    check('a broken image file → friendly error, nothing saved', /could not be opened/i.test(msg) && !(await W(p, () => CFF.Assets.hasCustom('bg_patch'))), msg);
+    // the other three biome backgrounds (after the error checks, which must not have saved anything there)
+    const BGCOL = { bg_meadow: '#c80000', bg_patch: '#0000c8', bg_pond: '#c800c8' };
+    for (const id of Object.keys(BGCOL)) {
+      msg = await pickFile(p, SLOT[id], { name: id + '.png', mimeType: 'image/png', buffer: await makeImage(p, 1200, 700, 'image/png', BGCOL[id]) });
+      check('background ' + id + ' saved', /saved/i.test(msg) && await W(p, id => CFF.Assets.hasCustom(id) && !!localStorage.getItem('cff:img_' + id), id), msg);
+    }
     // shape toggle
     await p.locator('#slotGrid .slot').nth(SLOT.hero).locator('[data-shape=circle]').click();
     check('the Round/Whole toggle changes and saves the shape', await W(p, () => localStorage.getItem('cff:shape_hero') === 'circle' && CFF.Assets.custom.hero.width === 512));
@@ -659,31 +791,40 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     // reset one
     await p.locator('#slotGrid .slot').nth(SLOT.ball).locator('[data-act=reset]').click();
     check('Reset one: ball back to the original, storage keys removed', await W(p, () => !CFF.Assets.hasCustom('ball') && !localStorage.getItem('cff:img_ball') && !localStorage.getItem('cff:shape_ball')));
-    check('Reset one leaves the others', await W(p, () => CFF.Assets.hasCustom('hero') && CFF.Assets.hasCustom('bg_cloud') && CFF.Assets.hasCustom('gem')));
+    check('Reset one leaves the others', await W(p, () => CFF.Assets.hasCustom('hero') && CFF.Assets.hasCustom('bg_orchard') && CFF.Assets.hasCustom('gem')));
     await p.locator('#slotGrid .slot').nth(SLOT.ball).locator('[data-act=pick]').evaluate(() => {});
     msg = await pickFile(p, SLOT.ball, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: jpg });
     await p.click('#scrCustom .btn-back');
     // persist across reload + show in game
     await p.reload(); await booted(p);
-    check('pictures persist after reload (Wisp, pearl, gem, Cloud Deck)', await W(p, () => ['hero', 'ball', 'gem', 'bg_cloud'].every(s => CFF.Assets.hasCustom(s))));
+    check('all 7 pictures persist after reload (Cogsy, glow-ball, firefly, 4 biome backgrounds)', await W(p, () => CFF.Assets.SLOTS.length === 7 && CFF.Assets.SLOTS.every(s => CFF.Assets.hasCustom(s.id))));
     await W(p, () => { window._drawn = new Set(); const R = CFF.Game.renderer, ds = R.drawSpr; R.drawSpr = function (g, key) { window._drawn.add(key); return ds.apply(this, arguments); }; });
     await p.click('#btnPlay'); await holdServe(p);
     await sleep(500);
     const drawn = await W(p, () => [...window._drawn]);
-    check('the custom Wisp is drawn in game (on a procedural cloud, no Wisp art)', drawn.includes('custom:hero') && !drawn.some(k => /^wisp_/.test(k)), drawn.filter(k => /hero|wisp/.test(k)).join());
+    check('the custom Cogsy is drawn in game (on a procedural cloud, no Cogsy art)', drawn.includes('custom:hero') && !drawn.some(k => /^pup_/.test(k)), drawn.filter(k => /hero|pup/.test(k)).join());
     check('the custom ball is drawn in game', drawn.includes('custom:ball'), drawn.filter(k => /ball/.test(k)).join());
-    check('the custom gem is drawn (HUD gem counter)', drawn.includes('custom:gem'));
+    check('the custom firefly is drawn (HUD firefly counter)', drawn.includes('custom:gem'));
     await W(p, () => { CFF.debug.drop('gem'); window._drawn.clear(); }); await sleep(200);
-    check('the custom gem is drawn for falling gems', await W(p, () => window._drawn.has('custom:gem') && ![...window._drawn].some(k => /^gem_\d/.test(k))));
+    check('the custom firefly is drawn for falling fireflies', await W(p, () => window._drawn.has('custom:gem') && ![...window._drawn].some(k => /^(gem|firefly)_\d/.test(k))));
     // background pixel: our green photo with a pale veil
     const px = await W(p, () => {
       const c = document.getElementById('game'), g = c.getContext('2d');
       const pts = [[0.03, 0.5], [0.97, 0.5], [0.5, 0.92], [0.03, 0.15]];
       return pts.map(([fx, fy]) => Array.from(g.getImageData(Math.round(c.width * fx), Math.round(c.height * fy), 1, 1).data));
     });
-    const greenish = px.filter(([r, g, b]) => g > r + 40 && g > b + 40).length;
-    check('the custom Cloud Deck background is drawn in game', greenish >= 2, JSON.stringify(px));
+    const greenish = px.filter(([r, g, b]) => g > r + 15 && g > b + 15).length;   // under the darker photo veil (visual QA P2-7)
+    check('the custom Apple Orchard background is drawn in game', greenish >= 2, JSON.stringify(px));
     await p.screenshot({ path: OUT + '/functional_custom_ingame.png' });
+    // each biome shows its own custom background (after the trot transition)
+    const want = { 1: ([r, g, b]) => r > g + 15 && r > b + 15, 2: ([r, g, b]) => b > r + 15 && b > g + 15, 3: ([r, g, b]) => r > g + 15 && b > g + 15 };
+    for (const z of [1, 2, 3]) {
+      await W(p, z => { CFF.debug.gotoLevel(z); }, z);
+      await p.waitForFunction(z => CFF.Game.renderer.vis.cur === z && CFF.Game.renderer.vis.t >= 1, z, { timeout: 8000 }).catch(() => {});
+      await holdServe(p); await sleep(250);
+      const px2 = await W(p, () => { const c = document.getElementById('game'), g = c.getContext('2d'); return [[0.03, 0.5], [0.97, 0.5], [0.5, 0.92], [0.03, 0.15]].map(([fx, fy]) => Array.from(g.getImageData(Math.round(c.width * fx), Math.round(c.height * fy), 1, 1).data)); });
+      check('biome ' + z + ' draws its own custom background', px2.filter(want[z]).length >= 2, JSON.stringify(px2));
+    }
     // custom pictures on the title demo too
     await p.keyboard.press('Escape'); await p.click('#btnPauseMenu');
     // reset all
@@ -767,6 +908,32 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
       } else {
         check(S.name + ' no rotate card in landscape', await isHidden(p, 'rotate'));
       }
+      // the canvas HUD (score pill + biome pill with the gravity gauge) never runs under the DOM pause / mute buttons,
+      // worst case: 5 hearts, a 6-digit score, the lantern timer, every biome name (+ round 2)
+      const hudFail = [], hudInfo = [];
+      for (const lv of [0, 1, 2, 3, 5]) {
+        const m = await W(p, lv => {
+          const R = CFF.Game.renderer, w = CFF.debug.world;
+          CFF.debug.gotoLevel(lv); w.serveT = -1e6; w.hearts = w.maxHearts; w.score = 123456; w.gemCount = 9; w.debugMagnet(); w.magnet.t = 9;
+          const boxes = [], pill = R.pill, g = R.ctx, ft = g.fillText;
+          R.pill = function (gg, x, y, ww, hh, col) { boxes.push([x, y, x + ww, y + hh]); return pill.apply(this, arguments); };
+          g.fillText = function (t, x, y) { const mw = g.measureText(t).width; boxes.push([x, y - 8, x + mw, y + 8]); return ft.apply(this, arguments); };
+          try { R.drawHud(R.ctx, w); } finally { R.pill = pill; g.fillText = ft; }
+          const cr = R.canvas.getBoundingClientRect(), k = cr.width / R.VW;
+          const css = boxes.map(([l, t, r, b]) => [cr.left + l * k, cr.top + t * k, cr.left + r * k, cr.top + b * k]);
+          const L = Math.min(...css.map(c => c[0])), T = Math.min(...css.map(c => c[1])), Rr = Math.max(...css.map(c => c[2])), B = Math.max(...css.map(c => c[3]));
+          const btns = ['btnPause', 'btnMuteHud'].map(id => { const q = document.getElementById(id).getBoundingClientRect(); return [id, q.left, q.top, q.right, q.bottom]; });
+          const hits = [];
+          for (const [id, l, t, r, b] of btns) for (const c of css) if (c[0] < r && c[2] > l && c[1] < b && c[3] > t) { hits.push(id + ' x ' + c.map(Math.round)); break; }
+          let top = 1e9; for (const br of w.bricks) if (br.alive) top = Math.min(top, cr.top + R.sy(br.y + br.h / 2) * k);
+          return { lv, hud: [L, T, Rr, B].map(Math.round), btnL: Math.round(Math.min(...btns.map(b => b[1]))), hits, off: L < -1 || T < -1 || Rr > innerWidth + 1, overBricks: Math.round(B - top) };
+        }, lv);
+        hudInfo.push(m.lv + ':' + m.hud.join(',') + ' btnL ' + m.btnL + ' Δbricks ' + m.overBricks);
+        if (m.hits.length || m.off) hudFail.push('level ' + m.lv + ': ' + (m.hits.join('; ') || 'off-screen ' + m.hud));
+      }
+      check(S.name + ' HUD pills + gravity gauge clear of the pause/mute buttons (all biomes, worst case)', hudFail.length === 0, hudFail.join(' | ') + ' || ' + hudInfo.join(' | '));
+      console.log('   hud ' + S.name + ': ' + hudInfo.join(' | '));
+      await W(p, () => { CFF.debug.gotoLevel(0); CFF.debug.world.serveT = -1e6; CFF.debug.world.magnet.t = 0; });
       const cv = await W(p, () => { const r = document.getElementById('game').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight, cw: document.getElementById('game').width, ch: document.getElementById('game').height }; });
       check(S.name + ' canvas fills the screen', cv.l <= 1 && cv.t <= 1 && cv.r >= cv.vw - 1 && cv.b >= cv.vh - 1 && cv.r <= cv.vw + 1 && cv.b <= cv.vh + 1, JSON.stringify(cv));
       const hud = await W(p, touch => ['btnPause', 'btnMuteHud'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.width, r.height, r.right <= innerWidth && r.top >= 0]; }));
@@ -812,11 +979,12 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     check('soak covered ≥ ' + (QUICK ? 60 : 180) + ' s of game time', gameTime >= (QUICK ? 60 : 180), gameTime.toFixed(0) + ' s');
     check('soak: weather particles ≤ 90', maxP <= 90, maxP);
     check('soak: juice fx bounded (≤ 260)', maxFx <= 260, maxFx);
-    check('soak: ball speed ≤ 16 u/s', maxSpeed <= 16.001, maxSpeed);
+    const VMAX = await W(p, () => CFF.World.CONFIG.V_MAX);
+    check('soak: ball speed ≤ CONFIG.V_MAX (' + VMAX + ' u/s)', maxSpeed <= VMAX + 0.001, maxSpeed);
     check('soak: ball / score / hearts always sane', bad.length === 0, bad.slice(0, 3).join('; '));
     check('soak: the bot breaks blocks and progresses (bricks > 100 or a zone cleared)', (r.bricks + r.wb) > 100 || r.level > 0 || r.levels.some(l => l > 0), JSON.stringify(r));
     check('soak: bot runs never saved a best score', r.best.length === 0, r.best.join());
-    check('soak: the bot catches gems and uses magnets', r.gems + r.wst.gems > 0 && r.magnets + r.wst.magnets > 0, JSON.stringify({ gems: r.gems + r.wst.gems, magnets: r.magnets + r.wst.magnets, catches: r.catches + r.wst.catches }));
+    check('soak: the bot catches fireflies and uses lanterns', r.gems + r.wst.gems > 0 && r.magnets + r.wst.magnets > 0, JSON.stringify({ gems: r.gems + r.wst.gems, magnets: r.magnets + r.wst.magnets, catches: r.catches + r.wst.catches }));
     await p.screenshot({ path: OUT + '/functional_soak.png' });
     await close(o, 'soak');
   });
@@ -826,7 +994,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_cloud: 3, bg_spires: 4, bg_gardens: 
     const go = fs.readFileSync(path.join(ROOT, 'app/main.go'), 'utf8');
     const js = ['storage.js', 'main.js'].map(f => fs.readFileSync(path.join(ROOT, 'game/js', f), 'utf8')).join('\n');
     const bound = [...go.matchAll(/w\.Bind\("(\w+)"/g)].map(m => m[1]).sort();
-    const used = [...new Set([...js.matchAll(/window\.(wr\w+)/g)].map(m => m[1]))].sort();
+    const used = [...new Set([...js.matchAll(/window\.(cf[A-Z]\w+)/g)].map(m => m[1]))].sort();
     check('Go binds every bridge the game calls (' + used.join(', ') + ')', used.every(n => bound.includes(n)), 'bound ' + bound.join() + ' used ' + used.join());
     check('bridge set is exactly cfStoreAll/cfStoreSet/cfStoreDel/cfFullscreen/cfQuit', bound.join() === 'cfFullscreen,cfQuit,cfStoreAll,cfStoreDel,cfStoreSet', bound.join());
     check('server listens on loopback only', /net\.Listen\("tcp", "127\.0\.0\.1:"/.test(go) && !/0\.0\.0\.0/.test(go));

@@ -106,7 +106,7 @@
     toWorldX(lx) { return (lx - this.ox) / this.unit; }
     attach(world, weather) {
       this.world = world; this.weather = weather; this.texts.length = 0; this.flyers.length = 0; this.rings.length = 0; this.trail.length = 0;
-      this.banner = null; this.shake = 0; this.flash = 0; this.heartPulse = 0; this.gemPulse = 0; this.squash = 0; this.netFlash = 0;
+      this.banner = null; this.shake = 0; this.flash = 0; this.heartPulse = 0; this.gemPulse = 0; this.squash = 0; this.netFlash = 0; this.gravPulse = 0;
       this.brickIn = 0; this.hint = world && (world.level || 0) === 0; this._lastGem = 0;
       this._syncWeather();
     }
@@ -196,8 +196,8 @@
       };
       let far = null, near = null, farM = 0;
       if (custom) {
-        g.filter = 'blur(2px) saturate(.85)'; cover(g, custom, custom.width, custom.height, gy + 10 * k); g.filter = 'none';
-        g.fillStyle = 'rgba(20,22,60,0.5)'; g.fillRect(0, 0, W, gy);   // a night veil keeps a busy photo behind the play (keeps Cogsy and the ball readable)
+        g.filter = 'blur(6px) saturate(.6) brightness(.85)'; cover(g, custom, custom.width, custom.height, gy + 10 * k); g.filter = 'none';
+        g.fillStyle = 'rgba(20,22,60,0.6)'; g.fillRect(0, 0, W, gy);   // a night veil keeps a busy photo behind the play (keeps Cogsy and the ball readable)
         groundFill(g, gy);
         g.fillStyle = 'rgba(220,225,255,0.35)'; g.fillRect(0, gy, W, 3 * k);
       } else {
@@ -224,6 +224,7 @@
     drawScene(g, b, dx, alpha, par) {
       const bg = this.background(b), P = this.px, d = Math.round(dx * P);
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha;
+      if (d) { g.beginPath(); g.rect(d, 0, Math.round(this.VW * P), this.canvas.height); g.clip(); }   // one clean seam during a trot
       g.drawImage(bg.sky, d, 0);
       if (bg.far) g.drawImage(bg.far.c, Math.round((-bg.far.m + par) * P) + d, Math.round(bg.far.top * P));
       if (bg.near) g.drawImage(bg.near.c, d, Math.round(bg.near.top * P));
@@ -324,9 +325,10 @@
       this.netFlash = Math.max(0, this.netFlash - dt * 2);
       this.gemPulse = Math.max(0, this.gemPulse - dt * 3);
       this.magPulse = Math.max(0, this.magPulse - dt * 2);
+      this.gravPulse = Math.max(0, (this.gravPulse || 0) - dt * 0.8);
       this.heartPulse = this.heartPulse > 0 ? Math.max(0, this.heartPulse - dt * 2) : Math.min(0, this.heartPulse + dt * 2);
       this.brickIn += dt;
-      if (this.banner) { this.banner.t += dt; if (this.world && this.world.phase === 'play' && this.banner.t < 2.1) this.banner.t = 2.1; if (this.banner.t > 2.6) this.banner = null; }
+      if (this.banner) { this.banner.t += dt; if (this.world && this.world.phase === 'play' && this.banner.t < 1.5) this.banner.t = 1.5; if (this.banner.t > 1.9) this.banner = null; }
       for (const f of this.flyers) {
         f.t += dt; f.vy += (f.g || 0) * dt;
         if (f.drag) { const d = Math.exp(-f.drag * dt); f.vx *= d; f.vy *= d; }
@@ -425,8 +427,8 @@
       for (let i = 0; i < Math.min(n, 8); i++) {
         const x = this.sx(8 + (i - (Math.min(n, 8) - 1) / 2) * 1.2), yy = wave(x);
         const r = (0.1 + 0.025 * Math.sin(t * 3 + i)) * u;
-        g.fillStyle = 'rgba(255,214,130,0.35)'; g.beginPath(); g.arc(x, yy, r * 2.2, 0, TAU); g.fill();
-        g.fillStyle = '#fff1c4'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,200,90,0.28)'; g.beginPath(); g.arc(x, yy, r * 2.2, 0, TAU); g.fill();
+        g.fillStyle = '#ffd36a'; g.beginPath(); g.arc(x, yy, r, 0, TAU); g.fill();
       }
       g.restore();
     }
@@ -535,7 +537,7 @@
     drawAim(g, w, a) {
       const b = w.ball, p = w.paddle;
       if (!b || !p || !(b.stuck || (w.phase === 'serve' && b.onPaddle)) || typeof w.previewArc !== 'function') return;
-      if (this.banner && this.banner.t < 1.2) return;   // let the biome banner be read first
+      if (this.banner) return;   // let the biome banner be read first (QA: the arc ran through its text)
       let pts; try { pts = w.previewArc(); } catch (e) { pts = null; }
       if (!pts || pts.length < 2) return;
       const u = this.unit, dxp = (lerp(p.px != null ? p.px : p.x, p.x, a) - p.x) * u + this._bob() * 0;
@@ -581,7 +583,7 @@
         const key = CFF.Assets.img['pup_' + face] ? 'pup_' + face : 'pup_idle';
         this.drawSpr(g, key, x, bottomY, W, H, 0.5, ay, lean, sxk, syk);
       }
-      if (mag) this.drawMagnetRing(g, w, x, lineY + hb * 0.5 + bob, p.w * u, hb);
+      if (mag) this.drawMagnetRing(g, w, x, lineY + hb * 0.3 + bob, p.w * u, hb);
     }
     /* the bounce-mat drawn in code over a custom hero picture: yellow mat, red rim, little springs */
     drawMat(g, x, top, wpx, k, sxk) {
@@ -611,7 +613,7 @@
     drawMagnetRing(g, w, x, cy, wpx, h) {
       const u = this.unit, m = w.magnet, f = clamp(m.t / (m.max || 10), 0, 1);
       const warn = m.t < 2 ? 0.55 + 0.45 * Math.sin(this.time * 18) : 1;
-      const rx = wpx * 0.5 + 0.22 * u, ry = h * 0.5 + 0.26 * u;
+      const rx = wpx * 0.5 + 0.22 * u, ry = h * 0.42 + 0.12 * u;
       g.save(); g.lineCap = 'round';
       g.globalAlpha = 0.22; g.strokeStyle = '#ffffff'; g.lineWidth = 0.09 * u;
       g.beginPath(); g.ellipse(x, cy, rx, ry, 0, 0, TAU); g.stroke();
@@ -666,7 +668,18 @@
       const s0 = Math.max(0.8, Math.min(1.15, this.VH / 540)) * (this.portrait ? 1.25 : Math.max(1, Math.min(1.4, 0.95 / (this.cssScale || 1))));
       const x0 = 10 + I.left, y0 = 8 + I.top;
       let top = 0; for (const b of w.bricks) top = Math.max(top, b.y + (b.h || 0.5) / 2);
-      const h = 34 * Math.min(s0, Math.max(0.8, top ? (this.sy(top) - 3 - y0) / 34 : s0)), s = Math.min(s0, h / 34 * 1.2);
+      const h0 = 34 * Math.min(s0, Math.max(0.8, top ? (this.sy(top) - 3 - y0) / 34 : s0));
+      let s = Math.min(s0, h0 / 34 * 1.2);
+      const sFull = s;
+      {   // the main pill must end before the pause / mute buttons (QA: upright phones ran it under Pause)
+        g.save(); g.font = '900 ' + (22 * s).toFixed(1) + 'px ' + FONT;
+        const tw0 = g.measureText(String(w.score)).width, sh = Math.min(w.maxHearts, Math.max(3, w.hearts + 1));
+        const W0 = 18 * s + tw0 + 14 * s + sh * 22 * s + 76 * s + (w.magnet && w.magnet.t > 0 ? 34 * s : 0);
+        g.restore();
+        const room = (this._btnL || this.VW) - 6 - x0;
+        if (W0 > room) s *= Math.max(0.55, room / W0);
+      }
+      const h = h0 * (s / sFull);
       g.save();
       g.font = '900 ' + (22 * s).toFixed(1) + 'px ' + FONT; g.textBaseline = 'middle';
       const sc = String(w.score), tw = g.measureText(sc).width;
@@ -714,18 +727,21 @@
       // zone name: a smaller dark pill on the same row, right of the first (shares its fade)
       g.globalAlpha = this._hudAl * 0.9;
       g.font = '800 ' + (14 * s).toFixed(1) + 'px ' + FONT;
-      this.pill(g, zx, zy, zw, zh, 'rgba(40,26,52,0.72)');
+      this.pill(g, zx, zy, zw, zh, 'rgba(40,26,52,0.72)'); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = '#fff6ea'; g.fillText(zn, zx + 10 * s, zy + zh / 2 + 1);
       // gravity gauge: feather/apple icon, a bar filled by the current g (eases with the world), the word
       {
         const C = (CFF.World && CFF.World.CONFIG) || {}, base = (C.DIFF && C.DIFF[w.difficulty] && C.DIFF[w.difficulty].gBase) || 6.9;
         let cx = zx + 10 * s + g.measureText(zn).width + 10 * s;
-        this.drawSpr(g, 'gravity_hud', cx + 8 * s, zy + zh / 2, 17 * s, 17 * s, 0.5, 0.5);
+        const gp = 1 + 0.3 * (this.gravPulse || 0);
+        this.drawSpr(g, 'gravity_hud', cx + 8 * s, zy + zh / 2, 20 * s * gp, 20 * s * gp, 0.5, 0.5);
         cx += 18 * s;
         const bh = 8 * s, by = zy + zh / 2 - bh / 2, f = clamp((gv.g / base) / 1.4, 0.05, 1);
         this.pill(g, cx, by, gaugeW, bh, 'rgba(255,255,255,0.22)');
-        const col = gv.label === 'heavy' ? '#ff9a5a' : gv.label === 'normal' ? '#ffe27a' : '#8ff5d6';
+        const col = gv.label === 'heavy' ? '#ff9a5a' : gv.label === 'normal' ? '#ffe27a' : gv.label === 'moon' ? '#b9a8ff' : '#8ff5d6';
         this.pill(g, cx, by, Math.max(bh, gaugeW * f), bh, col);
+        g.strokeStyle = 'rgba(20,22,60,.6)'; g.lineWidth = 1; g.stroke();
+        if (this.gravPulse > 0) { g.save(); g.globalAlpha *= this.gravPulse; g.strokeStyle = col; g.lineWidth = 2 * s; g.beginPath(); g.ellipse(cx + gaugeW / 2, zy + zh / 2, gaugeW * (0.6 + 0.3 * (1 - this.gravPulse)), bh * 1.6, 0, 0, TAU); g.stroke(); g.restore(); }
         for (let i = 1; i < 4; i++) { g.fillStyle = 'rgba(20,22,60,0.35)'; g.fillRect(cx + gaugeW * i / 4 - 0.5, by + 1, 1, bh - 2); }
         g.fillStyle = col; g.fillText(gw, cx + gaugeW + 6 * s, zy + zh / 2 + 1);
       }
@@ -765,16 +781,19 @@
     }
     drawBanner(g) {
       const b = this.banner, z = ZONE_INFO[b.s % 4], u = this.unit, t = b.t;
-      const al = t < 0.3 ? t / 0.3 : t > 2.1 ? Math.max(0, (2.6 - t) / 0.5) : 1;
-      const y = this.sy(3.0);
+      const al = t < 0.3 ? t / 0.3 : t > 1.5 ? Math.max(0, (1.9 - t) / 0.4) : 1;
+      // reads top-down: name, gravity word, hint — all above the ball resting on the mat (QA P1). Upright phones:
+      // the field is a strip at the bottom, so the banner goes in the empty sky above it, bigger
+      const pk = this.portrait ? 1.6 : 1;
+      const y = this.portrait ? Math.max(this.sy(8.6) - 2.6 * u, this.ins.top + 150) : this.sy(3.55) - 1.12 * u;
       const name = z.name + (b.loop > 0 ? ' · round ' + (b.loop + 1) : '');
       const hint = z.hint;
-      this.bigText(g, name, this.VW / 2, y + 0.9 * u, 0.75 * u * (this.portrait ? 1.1 : 1), '#ffffff', al);
-      this.bigText(g, z.grav, this.VW / 2, y + 0.05 * u, 0.5 * u * (this.portrait ? 1.1 : 1), z.pal.glow, al);
+      this.bigText(g, name, this.VW / 2, y, 0.75 * u * pk, '#ffffff', al);
+      this.bigText(g, z.grav, this.VW / 2, y + 0.62 * u * pk, 0.5 * u * pk, z.pal.glow, al);
       g.save(); g.globalAlpha = al * 0.95; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      const s2 = 0.34 * u * (this.portrait ? 1.15 : 1);
+      const s2 = 0.34 * u * pk;
       g.font = '800 ' + s2.toFixed(1) + 'px ' + FONT; g.lineWidth = s2 * 0.22; g.strokeStyle = 'rgba(24,22,64,0.88)';
-      g.strokeText(hint, this.VW / 2, y - 0.6 * u); g.fillStyle = '#fff3c8'; g.fillText(hint, this.VW / 2, y - 0.6 * u);
+      g.strokeText(hint, this.VW / 2, y + 1.12 * u * pk); g.fillStyle = '#fff3c8'; g.fillText(hint, this.VW / 2, y + 1.12 * u * pk);
       g.restore();
     }
     drawDebug(g, w, a) {

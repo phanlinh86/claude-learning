@@ -122,9 +122,29 @@ test('layouts: 4 farm biomes, 6–7 rows × 10 of b/t/g/m, 30–45 blocks, 1–3
     shapes.add(all.replace(/[btgm]/g, '#'));
   }
   assert.deepStrictEqual(Array.from(W.ZONES), ['orchard', 'meadow', 'patch', 'pond']);
-  assert.deepStrictEqual(Array.from(W.ZONE_G), [1, 0.6, 1.3, 0.45]);
+  assert.deepStrictEqual(Array.from(W.ZONE_G), [1, 0.75, 1.15, 0.45]);
   assert.strictEqual(shapes.size, 4, 'each biome has its own shape');
   assert.ok(!/t/.test(W.LAYOUTS[0].join('')), 'the orchard has no tough blocks (for a 6-year-old)');
+});
+
+test('a serve or release during the gravity ease launches with the target g (reaches the apex, follows previewArc)', () => {
+  for (const z of [1, 2, 3]) {
+    const w = mk('easy', 3); w.gotoLevel(z - 1); w.gotoLevel(z);
+    w.update(1 / 120);
+    assert.ok(w.gEaseT < W.CONFIG.GRAV_EASE || w.gravity.g === w.gravity.target);
+    const pre = w.previewArc(undefined, 0.5);
+    assert.ok(w.serve());
+    let top = -1, t = 0, err = 0;
+    while (w.ball && w.ball.vy > 0 && t < 4) {
+      w.update(1 / 120); t += 1 / 120;
+      if (!w.ball) break;
+      top = Math.max(top, w.ball.y);
+      const i = Math.round(t / 0.05);
+      if (i < pre.length - 1 && Math.abs(t - i * 0.05) < 1e-6) err = Math.max(err, Math.hypot(w.ball.x - pre[i].x, w.ball.y - pre[i].y));
+    }
+    assert.strictEqual(w.gravity.g, w.gravity.target);
+    assert.ok(err < 0.1, 'follows the preview (err ' + err + ')');
+  }
 });
 
 test('grid: 10 columns of 1.4 u centred on x 8, rows in the band y 4.3…8.0 (top edge 8.0)', () => {
@@ -154,7 +174,7 @@ test('round 2 (loop ≥ 1) turns some blocks tough; same seed → same layout', 
 });
 
 test('difficulty table: mat width, base gravity, net saves, lantern time (12/10/8 s)', () => {
-  const exp = { easy: [4.2, 4.6, 12, 12], normal: [2.5, 6.9, 1, 10], hard: [2.1, 8.6, 0, 8] };
+  const exp = { easy: [4.2, 4.6, 16, 12], normal: [2.5, 6.9, 1, 10], hard: [2.1, 8.6, 0, 8] };
   for (const d in exp) {
     const w = mk(d, 1), e = exp[d];
     assert.strictEqual(w.paddle.w, e[0]); assert.strictEqual(w.gravity.g, e[1]); assert.strictEqual(w.net.saves, e[2]);
@@ -636,11 +656,11 @@ test('biome clear: +100 + 20/heart, +1 heart, "clear" 2.5 s, then levelUp + grav
   near(r.t, C.CLEAR_T, 0.02);
   const up = of(r.ev, 'levelUp')[0];
   assert.deepStrictEqual([up.level, up.zone, up.loop], [1, 1, 0]);
-  const gr = of(r.ev, 'gravity')[0]; assert.ok(gr && gr.label === 'floaty' && gr.zone === 1 && gr.mult === 0.6);
+  const gr = of(r.ev, 'gravity')[0]; assert.ok(gr && gr.label === 'floaty' && gr.zone === 1 && gr.mult === 0.75);
   assert.ok(r.ev.indexOf(gr) > r.ev.indexOf(up), 'after levelUp');
   assert.strictEqual(w.phase, 'serve'); assert.strictEqual(w.bricksLeft(), W.LAYOUTS[1].join('').replace(/\./g, '').length);
   assert.strictEqual(w.net.saves, C.DIFF.normal.netSaves); assert.strictEqual(w.gems.length, 0);
-  near(w.gravity.target, 6.9 * 0.6 * 1.04 * 1.04, 1e-9, 'tempo +4 % per biome (g ×1.04²)');
+  near(w.gravity.target, 6.9 * 0.75 * 1.04 * 1.04, 1e-9, 'tempo +4 % per biome (g ×1.04²)');
   steps(w, 130); near(w.gravity.g, w.gravity.target, 1e-9, 'eased in');
   w.gotoLevel(4); assert.deepStrictEqual([w.zone, w.loop], [0, 1]); near(w.gravity.target, 6.9 * 1.06 * 1.06, 1e-9, '+6 % per round');
 });
@@ -660,8 +680,8 @@ test('hearts: lose one when the ball is lost (serve again), game over at 0', () 
   assert.strictEqual(w.serve(), false);
 });
 
-test('net: the hay-net relaunches the ball (a normal launch to the same apex) 12× per biome on Easy, 1× on Normal, never on Hard', () => {
-  for (const [d, N] of [['easy', 12], ['normal', 1], ['hard', 0]]) {
+test('net: the hay-net relaunches the ball (a normal launch to the same apex) 16× per biome on Easy, 1× on Normal, never on Hard', () => {
+  for (const [d, N] of [['easy', 16], ['normal', 1], ['hard', 0]]) {
     const w = empty(d, 1); park(w, 2);
     assert.strictEqual(w.net.saves, N);
     for (let i = 0; i < N; i++) {

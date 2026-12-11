@@ -112,7 +112,7 @@
     // gBase (u/s², at 1 g, tempo 1): mat→apex time t = sqrt(2·H/g), launch vy = sqrt(2·g·H)
     //   easy 4.6 → 1.65 s, vy 7.6 u/s · normal 6.9 → 1.35 s, vy 9.3 u/s · hard 8.6 → 1.21 s, vy 10.4 u/s
     DIFF: {
-      easy:   { gBase: 4.6, paddleW: 4.2, netSaves: 12, magnetT: 12 },  // a 4–6-year-old: wide mat, slow arcs, a forgiving net
+      easy:   { gBase: 4.6, paddleW: 4.2, netSaves: 16, magnetT: 12 },  // a 4–6-year-old: wide mat, slow arcs, a forgiving net (playtest: 12 saves ran out in the Pumpkin Patch, kid4 game over 20 % → 0 % with 16)
       normal: { gBase: 6.9, paddleW: 2.5, netSaves: 1, magnetT: 10 },
       hard:   { gBase: 8.6, paddleW: 2.1, netSaves: 0, magnetT: 8 }
     },
@@ -121,7 +121,7 @@
   CONFIG.APEX_Y = CONFIG.PADDLE_Y + CONFIG.BALL_R + CONFIG.APEX_H;   // u — 7.87: the apex height of every launch
 
   var ZONES = ['orchard', 'meadow', 'patch', 'pond'];
-  var ZONE_G = [1, 0.6, 1.3, 0.45];                       // gravity multiplier per biome
+  var ZONE_G = [1, 0.75, 1.15, 0.45];                     // gravity multiplier per biome (playtest: meadow 0.6 felt like the pond once tempo is in; patch 1.3 was a heart-loss spike)
   var G_LABELS = ['normal', 'floaty', 'heavy', 'moon'];   // gravity.label per biome
 
   // 'b' block (1 hit), 't' tough (2 hits), 'g' firefly jar (1 hit, always a firefly), 'm' lantern block (drops the lantern)
@@ -210,6 +210,10 @@
   };
   World.prototype._gTarget = function () { var s = this._tempo(); return this.D.gBase * ZONE_G[this.zone] * s * s; };
   /** advance the gravity ease by h seconds (h = 0: just refresh the target, e.g. after a rally-ramp step) */
+  /** jump the gravity ease to its end (before any launch, so the arc matches previewArc and reaches the apex) */
+  World.prototype._finishEase = function () {
+    if (this.gEaseT < CONFIG.GRAV_EASE) { this.gEaseT = CONFIG.GRAV_EASE; this._updateGravity(0); }
+  };
   World.prototype._updateGravity = function (h) {
     var gr = this.gravity;
     gr.target = this._gTarget();
@@ -286,7 +290,7 @@
    * velocity pvx. vy reaches APEX_Y exactly; vx = (offN + nudge)·tan(MAX_ANGLE)·vy. With `steer` and a stall going on
    * (no block hit for ANTI_STALL s), vx is blended toward the ballistic solution that hits the nearest block. */
   World.prototype._launch = function (x0, y0, offN, pvx, steer) {
-    var C = CONFIG, g = this.gravity.g;
+    var C = CONFIG, g = this.gravity.target;   // launches aim for the biome's apex (the ease is finished first on serve/release)
     var vy = M.sqrt(2 * g * M.max(0.5, C.APEX_Y - y0));
     var o = clamp(offN + clamp(pvx * C.NUDGE_K, -C.NUDGE_MAX, C.NUDGE_MAX), -1, 1);
     var vxMax = M.tan(C.MAX_ANGLE * DEG) * vy, vx = o * vxMax;
@@ -344,7 +348,7 @@
     var x0 = clamp((px === undefined || px === null ? p.x : px) + off, r, C.FIELD_W - r), y0 = C.PADDLE_Y + r;
     var steer = this.phase !== 'serve';             // serve() never steers; mat bounces and releases do
     var v = this._launch(x0, y0, clamp(off / this._reach(), -1, 1), p.vx, steer);
-    var g = this.gravity.g, pts = [{ x: x0, y: y0 }], DT = 1 / 240, self = this;
+    var g = this.gravity.target, pts = [{ x: x0, y: y0 }], DT = 1 / 240, self = this;   // a launch always finishes the ease first
     var at = function (t) { return { x: x0 + v.vx * t, y: y0 + v.vy * t - 0.5 * g * t * t }; };
     var alive = [];
     for (var i = 0; i < this.bricks.length; i++) if (this.bricks[i].alive) alive.push(this.bricks[i]);
@@ -393,6 +397,7 @@
   World.prototype.serve = function () {
     if (this.phase === 'play' && this.ball && this.ball.stuck) { this._release(false); return true; }
     if (this.phase !== 'serve') return false;
+    this._finishEase();   // QA: a tap during the 1 s gravity ease launched with half-changed g (missed apex + preview)
     var b = this.ball, p = this.paddle;
     b.x = this._serveX(b.stuckOff); b.y = CONFIG.PADDLE_Y + b.r;
     var v = this._launch(b.x, b.y, clamp(b.stuckOff / this._reach(), -1, 1), p.vx, false);
@@ -408,6 +413,7 @@
   World.prototype._release = function (auto) {
     var b = this.ball, p = this.paddle;
     if (!b || !b.stuck) return;
+    this._finishEase();
     b.x = this._serveX(b.stuckOff); b.y = CONFIG.PADDLE_Y + b.r;
     // the stall clock keeps running through a hold (fork playtest), and a release during a stall is steered
     var v = this._launch(b.x, b.y, clamp(b.stuckOff / this._reach(), -1, 1), p.vx, true);

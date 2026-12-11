@@ -11,7 +11,7 @@ Internal names stay from the fork: fireflies are `gem*` in state and events, the
 | Thing | Formula |
 |---|---|
 | Gravity | ball acceleration `ay = −g`, `g = gBase(difficulty) · ZONE_G[biome] · s²` |
-| Biomes | `ZONES = ['orchard','meadow','patch','pond']`, `ZONE_G = [1, 0.6, 1.3, 0.45]`, labels `normal / floaty / heavy / moon` |
+| Biomes | `ZONES = ['orchard','meadow','patch','pond']`, `ZONE_G = [1, 0.75, 1.15, 0.45]`, labels `normal / floaty / heavy / moon` |
 | Tempo s | `(1 + 0.04·biome + 0.06·min(round, 3)) · (1 + min(15 %, 1 % per 8 mat hits this life))`; max 1.30 · 1.15 = 1.495 |
 | Launch (every one: mat bounce, serve, lantern release, hay-net) | `vy = sqrt(2·g·(APEX_Y − y0))` so **every arc peaks at APEX_Y = 1.57 + 6.3 = 7.87** (ball centre; its top just reaches the top row's edge 8.0, 0.5 u under the ceiling). `vx = o · tan(40°) · vy` with `o = clamp(offN + clamp(0.02·mat vx, ±0.2), ±1)` |
 | Hit offset | `offN = (x_cross − paddle.x)/(w/2 + r)`, −1…1: centre = straight up, edge = 40° from vertical. An arc travels `2·tan(a)·H` sideways by its apex: 10.6 u at the edge ≈ what the fork's straight 60° line did |
@@ -26,7 +26,7 @@ Internal names stay from the fork: fireflies are `gem*` in state and events, the
 
 ### Measured arcs (round 1, tempo of that biome, no rally ramp)
 
-| diff | gBase | orchard (1 g) | meadow (0.6 g) | patch (1.3 g) | pond (0.45 g) |
+| diff | gBase | orchard (1 g) | meadow (0.6 g, before QA) | patch (1.3 g, before QA) | pond (0.45 g) |
 |---|---:|---|---|---|---|
 | easy | 4.6 | g 4.60, apex in 1.66 s | g 2.99, 2.06 s | g 6.98, 1.35 s | g 2.60, 2.21 s |
 | normal | 6.9 | g 6.90, **1.36 s** (target 1.35) | g 4.48, 1.68 s | g 10.46, 1.10 s | g 3.89, 1.80 s |
@@ -153,3 +153,10 @@ Shipped bot, per-biome clear time p50 (s):
 All skill-0.6 biome medians are inside the 45–90 s goal on Easy and Normal (94 % / 88 % of all its biome clears fall in 45–90 s). The floaty biomes are the slowest (longer flights), the heavy patch quick.
 
 Child models on **Easy** (no aiming, late eyes): `kid5` (0.5 s late) clears the Apple Orchard in **100 %** of 30 games (p50 74 s) and survives the 600 s cap in 87 %; `kid5fast` **100 %** (alive 100 %); `kid4` (0.65 s late, ±0.6 u hands) **100 %** (p50 65 s, alive 70 %, 7 biomes p50). Casual `adult`: Easy orchard 81 s, Normal 69 s. A player who never moves (`idle`/`park8`) still loses on Easy (≈ 60 s) but clears the orchard in 17 % thanks to the net and the anti-stall. On Normal and Hard the child models lose in ≈ 15 s (Normal is for older players; Easy is the default). Longest gap without a block hit, any model on Easy: **13.7 s** (63 s before the anti-stall down-branch).
+
+## QA tuning (2026-12-11, `docs/reports/playtest.md`)
+The table above was measured before the playtest. ~27,000 headless games found one spike, the Pumpkin Patch, and found that the meadow felt like the pond once the per-biome tempo is in. Applied:
+- `DIFF.easy.netSaves` 12 → **16**: kid4 game over 20 % → 0 %, patch hearts lost per visit 1.30 → 0.14.
+- `ZONE_G[2]` patch 1.3 → **1.15**: still clearly heavy (Easy apex 1.43 s vs the orchard's 1.66 s); adult on Normal game over 82 % → 61 %.
+- `ZONE_G[1]` meadow 0.6 → **0.75**: Easy apex times are now evenly spaced, 1.66 / 1.84 / 1.43 / 2.20 s (orchard / meadow / patch / pond).
+- Launches (`serve()`, lantern release, `previewArc`, `_launch`) use `gravity.target` and finish the 1 s ease first, so a tap during the ease reaches the apex and follows the dotted arc (functional QA P2-2).

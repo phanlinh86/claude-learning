@@ -12,9 +12,9 @@ Every module below must use these exact names. If you need to deviate, say so in
 |---|---|
 | One paddle, one ball, a wall of blocks | The paddle IS Cogsy: a round robot pup balancing a wide springy **bounce-mat** on his back. The mat's top is the bounce line; it squashes on every hit |
 | Hit point steers the ball | The hit offset sets the arc's sideways speed; the vertical launch speed is set so every arc reaches the same apex height |
-| Straight-line ball | **Twist: gravity.** Ballistic arcs with a per-biome g: Orchard 1 g, Meadow 0.6 g, Patch 1.3 g, Pond 0.45 g. Bounces off walls/blocks/ceiling are elastic |
+| Straight-line ball | **Twist: gravity.** Ballistic arcs with a per-biome g: Orchard 1 g, Meadow 0.75 g, Patch 1.15 g, Pond 0.45 g. Bounces off walls/blocks/ceiling are elastic |
 | Clear the wall → next level | Levels are 4 farm biomes; the transition is a sideways "trot" (old scene slides left, new one comes in from the right) |
-| Ball lost → heart lost | Easy: hay-net saves 12× per biome (1× Normal, 0× Hard); tap to serve, auto-serve after 3 s |
+| Ball lost → heart lost | Easy: hay-net saves 16× per biome (1× Normal, 0× Hard); tap to serve, auto-serve after 3 s |
 | Arkanoid "catch" power-up | The lantern: fireflies curve toward Cogsy and the ball is held on his mat so you can aim |
 | Speed creeps up | "tempo" s: +4 % per biome, +6 % per round, +1 % per 8 paddle hits (cap +15 % per life). Tempo s scales launch speed ×s and gravity ×s² (same apex height, shorter flight) |
 | Anti-stall | Keep: after 3 s without a block hit, bounces aim their arc at the nearest block (ballistic solve) |
@@ -86,7 +86,7 @@ Biome keys and names: `orchard` Apple Orchard, `meadow` Dandelion Meadow, `patch
 CFF.World.CONFIG   // tuning with unit + rationale comments; DIFF: { easy, normal, hard } overrides
 CFF.World.LAYOUTS  // 4 layouts, 6–7 strings of 10 chars: '.' empty, 'b' block, 't' tough, 'g' firefly jar, 'm' lantern block
 CFF.World.ZONES    // ['orchard','meadow','patch','pond']
-CFF.World.ZONE_G   // [1, 0.6, 1.3, 0.45] gravity multipliers per biome
+CFF.World.ZONE_G   // [1, 0.75, 1.15, 0.45] gravity multipliers per biome
 new CFF.World({ seed, difficulty: 'easy'|'normal'|'hard', level: 0 })
 ```
 State fields — everything from the fork stays (phase `'serve'|'play'|'clear'|'over'`, level, zone, loop, score, hearts, maxHearts, gemCount, combo, paddle `{x,px,y,w,vx,target,cheer,oops,squash,face}` (face 'magnet' = lantern frame), ball `{x,y,px,py,vx,vy,r,speed,onPaddle,stuck,stuckT,stuckOff}`, bricks, gems (+ add `flap` phase for render), powerups, magnet `{t,max}`, net `{saves}`, alpha, stats) **plus**:

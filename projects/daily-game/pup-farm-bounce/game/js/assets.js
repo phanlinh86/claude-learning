@@ -27,10 +27,10 @@
     { id: 'hero', name: 'Cogsy', kind: 'char', box: [96, 96] },
     { id: 'ball', name: 'Glow-ball', kind: 'char', box: [64, 64] },
     { id: 'gem', name: 'Firefly', kind: 'char', box: [64, 64] },
-    { id: 'bg_orchard', name: 'Apple Orchard', kind: 'bg', season: 0 },
-    { id: 'bg_meadow', name: 'Dandelion Meadow', kind: 'bg', season: 1 },
-    { id: 'bg_patch', name: 'Pumpkin Patch', kind: 'bg', season: 2 },
-    { id: 'bg_pond', name: 'Moonlit Duck Pond', kind: 'bg', season: 3 }
+    { id: 'bg_orchard', name: 'Orchard', kind: 'bg', season: 0 },
+    { id: 'bg_meadow', name: 'Meadow', kind: 'bg', season: 1 },
+    { id: 'bg_patch', name: 'Pumpkins', kind: 'bg', season: 2 },
+    { id: 'bg_pond', name: 'Duck Pond', kind: 'bg', season: 3 }
   ];
 
   function loadImage(src) {

@@ -311,7 +311,7 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 .btn-tiny.armed{background:#e8574f;color:#fff}
 @media (max-aspect-ratio: 3/4){ .logo{font-size:calc(var(--u)*6.4)} .title-wrap{padding:0 calc(var(--u)*2)} }
 
-/* ---------- Bolt's Rooftop Flip QA fixes (docs/reports/functional.md, visual.md) ---------- */
+/* ---------- QA fixes inherited from the fork (docs/reports/functional.md, visual.md) ---------- */
 /* How to Play: three firefly icons fit their card */
 .how-ico{flex-wrap:nowrap;max-width:100%}
 .how-ico img:nth-last-child(3):first-child,
@@ -333,7 +333,7 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 
 /* ---------- QA fixes carried over from the sister games (docs/reports/visual.md) ---------- */
 .logo{font-size:min(calc(var(--u)*7.4), 9.4vw);padding:0 2vw}            /* logo never touches the screen edges */
-.sc{padding-right:calc(var(--u)*6.5)} .new-best{position:absolute!important;right:0!important;top:50%!important;transform:translateY(-50%) rotate(8deg)}
+.sc{padding-right:calc(var(--u)*9)} .new-best{position:absolute!important;right:0!important;top:50%!important;transform:translateY(-50%) rotate(8deg)}
 .sc b{margin-left:auto}                                                    /* Score and Best numbers line up */
 .how-ico img{width:calc(var(--u)*6)}
 @media (max-aspect-ratio: 1/1){ #scrHow .how-ico img{width:calc(var(--u)*5)} }

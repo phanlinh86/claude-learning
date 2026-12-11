@@ -158,7 +158,7 @@ function skyPatch() {
   // rising moon low on the right, lavender-tinted, smiling softly
   const mx = 830, my = 278, mr = 34;
   b += circle(mx, my, 130, 'url(#halo)');
-  b += circle(mx, my, mr + 3, '#9a8ab8') + circle(mx, my, mr, '#cdbfe0') + circle(mx + 8, my + 7, mr * 0.84, '#c4b6da', ' opacity=".55"');
+  b += circle(mx, my, mr + 3, '#9a8ab8') + circle(mx, my, mr, '#b3a5cc') + circle(mx + 8, my + 7, mr * 0.84, '#c4b6da', ' opacity=".55"');
   b += circle(mx - 12, my - 12, 6, '#c2b4d8', ' opacity=".7"') + circle(mx + 14, my - 6, 4, '#c2b4d8', ' opacity=".7"');
   // a few thin violet cloud bands
   for (const [x, y, w, o] of [[260, 200, 320, 0.22], [600, 280, 260, 0.2], [120, 330, 200, 0.18]])
@@ -170,18 +170,18 @@ function skyPatch() {
 function skyPond() {
   const r = RNG(44);
   const defs = vgrad('sg', [[0, PAL.pond.skyTop], [0.5, '#172a58'], [1, PAL.pond.skyBottom]]) +
-    radial('halo', [[0, '#cfe0ff', 0.38], [0.4, '#a8c4f0', 0.12], [1, '#a8c4f0', 0]]) + radial('mn', [[0, '#d8e2f4', 1], [1, '#b6c6e4', 1]]);
+    radial('halo', [[0, '#cfe0ff', 0.2], [0.4, '#a8c4f0', 0.07], [1, '#a8c4f0', 0]]) + radial('mn', [[0, '#a9b8da', 1], [1, '#8e9fc6', 1]]);
   let b = rect(0, 0, 960, 540, 'url(#sg)');
-  const mx = 770, my = 150, mr = 64;
+  const mx = 800, my = 110, mr = 44;
   b += starfield(r, 130, 8, 380, '#e2ebff', 0.8, (x, y) => Math.hypot(x - mx, y - my) < mr + 30);
   // big moon upper right: silver-blue (not cream), gentle craters, soft halo
-  b += circle(mx, my, 220, 'url(#halo)');
-  b += circle(mx, my, mr + 3, '#8fa2c8') + circle(mx, my, mr, 'url(#mn)');
+  b += circle(mx, my, 150, 'url(#halo)');
+  b += circle(mx, my, mr + 3, '#7487b0') + circle(mx, my, mr, 'url(#mn)');
   b += pth(`M${mx + 10} ${my - mr + 2} A${mr} ${mr} 0 0 1 ${mx + 10} ${my + mr - 2} A${mr * 0.9} ${mr} 0 0 0 ${mx + 10} ${my - mr + 2}Z`, '#aebcdc', ' opacity=".5"');
-  for (const [dx, dy, cr] of [[-22, -18, 11], [16, 20, 8], [-8, 28, 6], [26, -24, 5]]) b += circle(mx + dx, my + dy, cr, '#b4c2df', ' opacity=".7"');
-  b += ell(mx - 26, my - 36, 14, 7, '#f4f8ff', ` opacity=".6" transform="rotate(-30 ${mx - 26} ${my - 36})"`);
+  for (const [dx, dy, cr] of [[-15, -12, 8], [11, 14, 6], [-5, 20, 4], [18, -16, 4]]) b += circle(mx + dx, my + dy, cr, '#b4c2df', ' opacity=".7"');
+  b += ell(mx - 18, my - 24, 10, 5, '#dfe8f8', ` opacity=".5" transform="rotate(-30 ${mx - 18} ${my - 24})"`);
   // a thin night cloud across the moon's foot
-  b += rr(mx - 150, my + 52, 220, 10, 5, '#3a5288', ' opacity=".55"') + rr(mx - 60, my + 44, 120, 9, 4.5, '#3a5288', ' opacity=".45"');
+  b += rr(mx - 150, my + 34, 220, 10, 5, '#3a5288', ' opacity=".55"') + rr(mx - 60, my + 27, 120, 9, 4.5, '#3a5288', ' opacity=".45"');
   b += rr(160, 240, 260, 9, 4.5, '#2a4174', ' opacity=".5"');
   const h1 = wave(444, [[12, 2, 0.9], [6, 5, 2.2]]), h2 = wave(472, [[8, 3, 1.4], [5, 8, 0.6]]);
   b += pth(curvePath(h1, 540), '#1f335e') + pth(curvePath(h2, 540), '#1a2b50');
@@ -624,9 +624,9 @@ function brickGem() {
     radial('g2', [[0, '#ffd0e4', 1], [0.4, '#ff9ec4', 0.6], [1, '#ff9ec4', 0]]) + radial('in', [[0, '#3a4a7a', 0.85], [1, '#22305a', 0.9]]);
   let s = '';
   // jar body: rounded glass with dark inside so the glows pop on any sky
-  s += rr(4, 5, 112, 40, 17, 'url(#in)', stroke('#5d8fb0', 3.5));
+  s += rr(4, 5, 112, 40, 17, 'url(#in)', stroke('#8fd0f0', 3.5));
   // neck + lid on the right
-  s += rr(112, 11, 10, 28, 3, '#2c3a64', stroke('#5d8fb0', 3));
+  s += rr(112, 11, 10, 28, 3, '#3e5288', stroke('#8fd0f0', 3));
   s += rr(121, 8, 15, 34, 4, '#c8964a', stroke('#7a5426', 3)) + rect(124, 10, 3, 30, '#e8bc74', ' opacity=".8"');
   for (const y of [16, 25, 34]) s += line(122, y, 135, y, '#9a6e34', 1.5);
   // three fireflies: glow + round body + wing
@@ -639,7 +639,7 @@ function brickGem() {
 // --- any biome: brass lantern emblem block ---
 function brickMagnet() {
   const defs = radial('lg', [[0, '#ffd88a', 0.95], [0.45, '#ffb04a', 0.45], [1, '#ffb04a', 0]]);
-  let s = rr(3, 3, 134, 44, 10, '#4a3a6e', stroke('#c8964a', 3.5));
+  let s = rr(3, 3, 134, 44, 10, '#6a5296', stroke('#f2b544', 4));
   s += rr(7, 7, 126, 36, 7, 'none', stroke('#2e2450', 2));
   s += rr(7, 32, 126, 11, 6, '#3c2e5c', ' opacity=".8"') + rr(12, 8, 60, 3, 1.5, '#7a6aa4', ' opacity=".6"');
   // soft warm pulse rings
