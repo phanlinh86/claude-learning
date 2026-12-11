@@ -1,0 +1,6 @@
+[
+  {"file": "world.js", "old": "    if (this._noProgT >= cfg.traceHintIdle) { this._noProgT = 0; this._autoHint(!p); }",
+   "new": "    if (this._noProgT >= (this._touched || cfg.traceHintFirst == null ? cfg.traceHintIdle : cfg.traceHintFirst)) { this._noProgT = 0; this._autoHint(!p); }"},
+  {"file": "world.js", "old": "    this.misses++; this.stepMisses++; this.streak++; this._touch();",
+   "new": "    this.misses++; this.stepMisses++; this.streak++; this._touch(); if (this.cfg.hintResetOnWrong) this._noProgT = 0;"}
+]

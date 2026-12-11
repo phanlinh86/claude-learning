@@ -176,7 +176,7 @@
   function glyphStrokes(text, cx, cy, h, maxW) {
     var chars = String(text).split(''), i, j, k;
     for (i = 0; i < chars.length; i++) if (!G[chars[i]]) throw new Error('RT.Trace: no glyph ' + chars[i]);
-    var gap = 0.16;
+    var gap = chars.length > 1 ? 0.05 : 0.16;   // visual QA P1: the digits of one number sit close together
     // unit layout: x advance, bbox over all strokes (dense) for the vertical fit
     var adv = [], x = 0, bb = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, dense = [];
     for (i = 0; i < chars.length; i++) {

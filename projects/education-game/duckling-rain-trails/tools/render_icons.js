@@ -1,4 +1,4 @@
-// Renders the app icon (game/assets/default/icon.svg: Bibi piping a heart) to the PNGs iOS / Android need for
+// Renders the app icon (game/assets/default/icon.svg: Bibi with her umbrella and a raindrop path
 // "Add to Home Screen": apple-touch-icon.png 180, icon-192.png, icon-512.png in game/assets/icons/.
 // Usage: node tools/render_icons.js
 const { chromium } = require('playwright');

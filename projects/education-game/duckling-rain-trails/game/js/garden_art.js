@@ -367,7 +367,7 @@
     var time = opt.time == null ? nowSec() : num(opt.time);
     var ph = opt.pulse == null ? (time * 1.1) % 1 : num(opt.pulse) % 1, pw = Math.sin(ph * TAU);
     var glow = clamp01(opt.glow), dim = amt(opt.dim), showStart = opt.start !== false;
-    var scl = screenScale(ctx, opt), DR = Math.max(7, 6.5 / scl), RR = Math.max(20, 20.5 / scl), f = RR / 20;
+    var scl = screenScale(ctx, opt), DR = Math.max(7, 4.6 / scl), RR = Math.max(18, 13 / scl)   /* lead fix: on iPhone the start drop must not hide the glyph it starts */, f = RR / 20;
     var SP = Math.max(29, DR * 3.9), px = 1 / scl;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';

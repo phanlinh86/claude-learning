@@ -49,8 +49,8 @@ A bed: the paths pop up (raindrops appear along each path) → Bibi asks (voice 
   find ("That's the circle. Let's trace the triangle!") — a mistake (costs a star), progress never lost on the right path;
 - a tap on a path's big start raindrop: Bibi names it ("That's the blue path!") — never a mistake.
 Done → the reward (bloom / pond / count / hop) → a flower flies into the flower box → the next ask (2 asks per bed) →
-the bed ends with Bibi's puddle SPLASH and the stars. 4 beds per chapter (bed 1 is a warm-up: 1 path, then 2), then Talk
-time, next chapter.
+the bed ends with Bibi's puddle SPLASH and the stars. up to 4 beds per chapter (bed 1 is a warm-up: 1 path, then 2; a chapter wraps up after ≈ 75 s, so ages 3–4 usually
+play 3 beds), then Talk time, next chapter.
 
 ## Rules
 No fail state, no timer pressure. Going off the path just stops the water ("Follow the raindrops!"). After 2 misses the

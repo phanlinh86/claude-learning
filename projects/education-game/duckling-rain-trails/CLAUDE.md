@@ -1,40 +1,40 @@
-# Mochi's Icing Bakery · Tiệm Bánh Quy Của Gấu Trúc Mochi (education game, 2026-11-19)
+# Bibi's Rain Trails · Vịt Bibi Dẫn Nước Tưới Vườn (education game, 2026-12-11)
 
 ## Goal
-Pick-and-trace game for ages 3–7 (default 4) with Mochi the little panda baker at a kitchen counter, seasons seen
-through the kitchen window (spring → summer → autumn → winter), EN/VI voice. Requirement: `REQUIREMENT.md`. Mechanic
-family *trace*: tap an icing bag / a choice cookie, then follow the glowing dotted path with a finger (icing flows under
-the finger), tap N chocolate chips, animals walk an icing road home; finished cookies hop onto the cooling rack.
-Play: https://phanlinh86.github.io/claude-learning/projects/education-game/panda-bakery-icing/game/
+Choose-by-tracing game for ages 3–7 (default 4) with Bibi the little duckling in a rainy back garden, times of day
+(morning drizzle → noon rain shower → sunset rainbow → starry night), EN/VI voice. Requirement: `REQUIREMENT.md`.
+Mechanic family *trace*: 1–4 glowing raindrop paths on a sandy garden bed; the child traces the right one (water runs
+under the finger, sprouts pop) — a slide along a wrong path is the mistake, a tap on a start only names it. Rewards: a bud
+opens (colours), a shape pond fills (shapes), N flowers pop along the numeral, counted aloud (count), a garden animal hops
+(animals); each ask plants a flower in the flower box; each bed ends with Bibi's puddle splash.
+Play: https://phanlinh86.github.io/claude-learning/projects/education-game/duckling-rain-trails/game/
 
 ## Stack
-- HTML5 canvas + plain JS on `window.IB` in `game/` (classic scripts, no build step; GitHub Pages serves it as is).
-- Started as a copy of `../turtle-sea-paint/` (state machine, voice, input, storage, loud audio with volume, ui, main,
-  tests), namespace `IB`, storage prefix `ib:`. New: `trace.js` (paths + forward-only tracking), the trace `world.js`,
-  bakery `content.js`, kitchen `weather.js`, `cookie_art.js` (tray, rack, cookies, bags, icing, guide dots, chips).
-- Render (`render.js`): env recipe from `tools/env_scenes.js` (`envLayout` / `tileXs` copied verbatim: wall → far window
-  tiles → (portrait) an extra cropped window in the freest wall spot above the tray (scored against Mochi / the rack) →
-  a per-season wall wash (glass excluded) → light bars → outside particles clipped to all windows → mid props → counter →
-  floor → tint; seasons crossfade; in portrait the counter goes just above the choice row; `weather.setWindows` gets every
-  visible window so petals / leaves / snow come from it) → rack + rack cookies → sack +
-  mouse → tray → home / side / board cookie → tray picture layer (icing, gleam sweep, guide dots, chips, walking animal)
-  → choices → bag copy behind Mochi's paw (grip points from `docs/art/mochi_hand.json`) → Mochi → hopping cookie →
-  bag front copy (fades out once the bag has settled in the paw, back in when it leaves: no layer pop) → sprinkles → bird → ghost hand → particles → fx → banner.
-- Decorated cookies (`ck.icing / chips / sprinkles`, cookie units) go through `renderCk()` in render.js, which scales them
-  to the 330 px icing box `CookieArt.drawCookie` expects; glyph cookies with `plain` draw without the emboss.
-- Script order: rng, i18n, trace, content, world, weather, bot, storage, assets, audio, voice, input, cookie_art, render, ui, main.
+- HTML5 canvas + plain JS on `window.RT` in `game/` (classic scripts, no build step; GitHub Pages serves it as is).
+- Fork of `../panda-bakery-icing/` (trace engine, state machine, voice, input, storage, loud audio, ui, main, tests),
+  namespace `RT`, storage prefix `rt:`; outdoor env recipe + weather API from `../hedgehog-chalk-dots/`.
+- Script order: rng, i18n, trace, content, world, weather, bot, storage, assets, audio, voice, input, garden_art, render, ui, main.
+- Render (`render.js`): env recipe copied verbatim from `tools/env_scenes.js` (sky → stars → sun/moon → clouds + rain
+  clouds → rainbow → far / mid / ground tiles crossfading per mood → gate lanterns at night → tint) → back particles →
+  flower box (one planter per slot row) + planted flowers → molehill + mole → bed (`GardenArt.drawBed`) → bed layer in
+  picture px (column plates, ponds, water, guides, sprouts, goals, count flowers, picture, raindrop head) → Bibi (mood
+  frames, blink, talk flaps, splash jump + squash) → flying flower → butterfly → ghost hand → front particles (rain) → fx →
+  banner. Guides get `screenScale` in CSS px per picture px so the start drop / dots have a minimum size on phones.
+- Audio (`audio.js`, all synthesized): water trickle loop while `world.flowing` (+ bubbly blips), plip, sprout pip, bloom,
+  pond bloop, count chime, animal calls, boing, plant pat, splash, flutter, mole, rain ambience by `ambient.rain`, night
+  crickets, music per time of day. Loud chain: `audioSession 'playback'`, compressor −18 dB / knee 12 / ratio 4 / 4 ms /
+  180 ms, ×1.6 makeup × volume.
 
 ## Rules
 - Keep all code inside this folder; `docs/DESIGN.md` is the contract, `docs/MECHANICS.md` the tuned numbers + events
-  (`IB.CONFIG`), `docs/VOICE.md` the event → line table main.js follows.
-- Kid-friendly and original only; no fail states; needPick / offPath / traceTap / already are never mistakes; kind words
-  name what was tapped, then the goal. Tracing is never wrong.
-- Every text key in both `en` and `vi`; the helper is "Mochi" (VI titles "Gấu Trúc Mochi"; TTS says "Mô Chi" in Vietnamese).
-- URL test flags never saved; storage prefix `ib:`. Loud audio chain + volume setting (skill rule); all sound synthesized
-  (the icing squeeze follows `world.flowing`, pitch by trace progress).
-- Prompts are protected: the guard in `speakPrompt` (main.js) lasts until the prompt has actually been spoken; feedback
-  may interrupt, praise / hints / counts queue, praise is skipped when one started < 1.2 s ago.
-- Touches reach the world only through `IB.Input` (HUD, bubble and menus never reach the canvas); every coalesced move
-  goes to `world.pointerMove`; rotation / pause / Talk cancel the press (the trace keeps its progress).
-- Test: `node tests/unit/run.js && node tests/unit/i18n_voice.test.js && node tests/unit/cookie_art.test.js && node tests/e2e/smoke.js && node tests/e2e/functional.js`;
-  screenshots `node tests/visual/screens.js` (dpr 1 JPEG; look at them); QA probe `node tests/e2e/qa_functional.js`.
+  (`RT.CONFIG`), `docs/VOICE.md` the event → line table main.js follows.
+- Kid-friendly and original only; no fail states; nameTap / offTap / offPath / soft are never mistakes; only a slide of
+  ≥ `wrongSlide` along a wrong path (measured from where the finger landed) costs a star. main.js sets
+  `world.cfg.nameTapMove` / `wrongSlide` from CSS px after every resize (phones have tiny logical px).
+- Every text key in both `en` and `vi`; the helper is "Bibi" (VI titles "Vịt Bibi"; TTS says "Bi Bi" in Vietnamese).
+- Count chapter: traceDone praise is bubble-only (voice stopped) so every count word is heard.
+- URL test flags never saved; storage prefix `rt:`. Touches reach the world only through `RT.Input`.
+- Test: `node tests/unit/run.js && node tests/unit/i18n_voice.test.js && node tests/unit/garden_art.test.js &&
+  node tests/unit/weather.test.js && node tests/e2e/smoke.js`, then `node tests/e2e/functional.js` (≈ 7 min; groups by
+  name). Screenshots `node tests/visual/screens.js` (→ `docs/reports/visual/`, git-ignored). Playtest
+  `node tests/sim/hs_playtest.js`.

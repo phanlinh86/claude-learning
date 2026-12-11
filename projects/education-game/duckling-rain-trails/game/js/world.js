@@ -50,7 +50,7 @@
     // ---- help
     hintAfterMisses: 2, hintAfterNoProg: 2,
     assistAfterMisses: 3, assistAfterNoProg: 4, assistAfterNoProgOld: 6, assistMaxAge: 4,
-    traceHintIdle: 8, assistIdleHints: 2, assistIdle: 20,
+    traceHintIdle: 8, traceHintFirst: 10, assistIdleHints: 2, assistIdle: 20,
     assistStepTime: 30,                    // s after the ask (once the child has touched the bed): magic rain, whatever happened
     pathHintTime: 3.6, pathHintCycle: 1.8, pathHintFrac: 0.3, hintCooldown: 6,
     idleTime: 12, idleBackoff: 1.5, idleMax: 30, idleHintFrom: 2,
@@ -66,7 +66,7 @@
     budTime: 1.4, budOmega: 10, budZeta: 0.45,
     pondTime: 1.6, pondOmega: 6, pondZeta: 0.8,
     critterTime: 1.7, hopAt: 0.12, hopTime: 0.42, hopH: 40, hops: 2, hopGap: 0.12,
-    countDelay: 0.35, countGap: 0.55, countTail: 0.55, countOmega: 18, countZeta: 0.5,
+    countDelay: 0.35, countGap: 0.65, countTail: 0.55, countOmega: 18, countZeta: 0.5,
     blossomTime: 1.3, blossomStagger: 0.05,
     squashOmega: 20, squashZeta: 0.32, landSquash: 0.22,
 
@@ -635,7 +635,8 @@
       var sc = p.scratch[i], ss = sc.st;
       RT.Trace.track(sc.path, ss, q.x, q.y, tol, cfg.look);
       var gone = ss.stroke > 0 || ss.complete ? 1e9 : Math.max(ss.done, ss.sF || 0, ss.sR || 0);
-      if (gone * s >= cfg.wrongSlide && rightGain * s < cfg.wrongSlide / 2) { this._wrong(this.pathById(sc.id), p); return; }
+      if (sc.g0 == null && ss.anchor) sc.g0 = gone < 1e9 ? gone : 0;   // QA: measure the slide from where THIS finger landed
+      if ((gone - (sc.g0 || 0)) * s >= cfg.wrongSlide && p.moved >= cfg.wrongSlide && rightGain * s < cfg.wrongSlide / 2) { this._wrong(this.pathById(sc.id), p); return; }
     }
   };
   P._nameTap = function (c) {
@@ -655,6 +656,7 @@
   P._wrong = function (q, p) {
     var cfg = this.cfg, s = this.stepInfo, rp = this.rightPath;
     this.misses++; this.stepMisses++; this.streak++; this._touch();
+    this._noProgT = 0;   // playtest P2: a wrong try restarts the hint timer (the 2-miss rule gives the hint)
     q.wv += kickFor(cfg.wobPeak, cfg.wobOmega, cfg.wobZeta) * (this._crng.chance(0.5) ? 1 : -1);
     q.flash = 1;
     if (p) { p.kind = 'consumed'; RT.Trace.lift(rp.st); if (p.prog) { this._rollback(p.st0); p.prog = false; } }
@@ -800,7 +802,8 @@
     this._setPhase('reward');
     for (i = 0; i < this.paths.length; i++) if (!this.paths[i].right) this.paths[i].state = 'out';
     for (i = 0; i < this.goals.length; i++) if (this.goals[i].pathId === rp.id) g = this.goals[i];
-    var flowerHex = hexOf(s.flower), box = rp.path.box, cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2, c;
+    // visual QA P2: count flowers never green (they would vanish among the green sprouts)
+    var flowerHex = hexOf(rp.what === 'number' && s.count > 0 && s.flower === 'green' ? 'yellow' : s.flower), box = rp.path.box, cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2, c;
     for (i = 0; i < this.water.length; i++) this.water[i].wet = 1;
     if (g && g.kind === 'bud') {
       R = { kind: 'bud', t: 0, T: cfg.budTime, goal: g, at: { x: g.x, y: g.y - 0.75 * g.size } };
@@ -1106,7 +1109,8 @@
         this._noProgress();
       }
     } else this._offT = 0;
-    if (this._noProgT >= cfg.traceHintIdle) { this._noProgT = 0; this._autoHint(!p); }
+    // playtest P2: before the first touch of a step wait longer (the prompt is still being spoken)
+    if (this._noProgT >= (this._touched ? cfg.traceHintIdle : cfg.traceHintFirst)) { this._noProgT = 0; this._autoHint(!p); }
     this.flowing = !!(this.time - this._lastProgT < cfg.flowHold && !st.complete);
   };
 

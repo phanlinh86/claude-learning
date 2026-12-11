@@ -291,3 +291,14 @@ shapes 110). Every model finishes every session: **0 NaN, 0 stuck states**. Abse
   has the 8 garden animals; new `RT.WATER`, `RT.ANIMAL_CLUE`, `Content.countSpots`, `Content.pathCount`, `Content.hexOf`.
 - `RT.Trace` additions: road `amp`, `state.anchorK`, `along`, `distTo`, `minDist`. Deleted sims: `hs_child2.js`, `loose_check.js`,
   `voice_icing.js` (bakery pick / chips specific). `tests/unit/load.js` no longer loads `weather.js` (the environment artist's).
+
+## 13. Changes after QA + playtest (lead, 2026-12-11)
+- `wrongSlide` is measured from where THIS finger first touched the wrong path (functional QA P2) and also needs
+  `press.moved ≥ wrongSlide`; main.js sets `cfg.nameTapMove = max(24, 26 / view.s)` and `cfg.wrongSlide = max(36, 34 / view.s)`
+  after every resize, so a tap / a wrong slide is the same size in real millimetres on a phone and an iPad (playtest P1).
+- `traceHintFirst: 10` — the first auto-hint of a step waits 10 s while nothing has been touched (8 s after a touch); a wrong
+  slide restarts the hint timer (playtest P2: the ghost hand gave the answer away before the prompt had ended).
+- `countGap: 0.65` (was 0.55); count flowers are never green (they vanished among the sprouts).
+- `pathCount('count', 4, ri ≥ 2)` = 3 numerals (no 50/50 at age 4).
+- Two-digit glyphs: the gap between the digits of one number is 0.05 (was 0.16) and render draws a soft plate behind every
+  column choice, so "16 6 17" reads as three numbers (visual QA P1).

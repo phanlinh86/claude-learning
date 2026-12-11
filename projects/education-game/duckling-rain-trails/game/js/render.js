@@ -260,6 +260,16 @@
       }
       const pulse = 0.5 + 0.5 * Math.sin(t * 4);
       const inBed = w.state === 'round';
+      // visual QA P1: a soft plate behind each column choice (numbers / letters / shapes) groups its strokes ("16" vs "6")
+      if (inBed) for (const p of w.paths || []) {
+        if (!(p.what === 'number' || p.what === 'letter' || p.what === 'shape') || p.state === 'out') continue;
+        const pop = clamp(ip(p, 'pop', a) || 0, 0, 1.2), bx = p.path && p.path.box; if (pop <= 0.02 || !bx) continue;
+        const pad = 22, al = 0.42 * clamp(pop, 0, 1) * (p.alpha == null ? 1 : p.alpha) * (1 - 0.6 * (p.dim || 0));
+        g.save(); g.globalAlpha = al; g.translate(ip(p, 'wob', a) || 0, 0);
+        g.fillStyle = '#FFFDF6'; g.strokeStyle = 'rgba(185,150,100,0.55)'; g.lineWidth = 2;
+        g.beginPath(); roundRect(g, bx.x0 - pad, bx.y0 - pad, bx.x1 - bx.x0 + 2 * pad, bx.y1 - bx.y0 + 2 * pad, 26); g.fill(); g.stroke();
+        g.restore();
+      }
       for (const p of w.paths || []) {
         if (!inBed || p.state === 'done' || p.state === 'out') continue;
         const pop = clamp(ip(p, 'pop', a) || 0, 0, 1.3); if (pop <= 0.02) continue;
@@ -270,7 +280,7 @@
         if (fl > 0.02 && bx) {   // a soft white flash behind a wrongly traced path
           g.globalAlpha = 0.35 * fl; g.fillStyle = '#FFFFFF'; g.beginPath(); roundRect(g, bx.x0 - 18, bx.y0 - 18, bx.x1 - bx.x0 + 36, bx.y1 - bx.y0 + 36, 30); g.fill(); g.globalAlpha = 1;
         }
-        safe(() => G.drawGuide(g, p.path, p.st, { hex: p.hex, pulse, glow: p.glow || 0, alpha: al, dim: p.dim || 0, start: true, time: t, screenScale: B.s, dpr: this.rs }));
+        safe(() => G.drawGuide(g, p.path, p.st, { hex: p.hex, pulse, glow: p.glow || 0, alpha: al, dim: p.dim || 0, start: true, time: t, screenScale: B.s * this.rs / this._dpr(), dpr: this._dpr() }));
         g.restore();
       }
       for (const s of w.sprouts || []) {
@@ -283,10 +293,17 @@
         const pop = clamp(ip(q, 'pop', a) == null ? 1 : ip(q, 'pop', a), 0, 1.3), al = q.alpha == null ? 1 : q.alpha;
         if (pop <= 0.02 || al <= 0.01) continue;
         // buds on stacked rows: a shorter stem (lifted by the same amount) so it never runs into the bud below
-        const many = (w.goals || []).length >= 3, sz = q.size || 70, lift = q.kind === 'bud' && many ? 0.22 * sz : 0;
+        const many = (w.goals || []).length >= 3;
+        let sz = q.size || 70;
+        if (q.kind === 'bud' && many) {   // visual QA P1: a bud never taller than ≈ 0.62 × the row spacing
+          const ys = (w.goals || []).map(o => o.y).sort((u, v) => u - v); let gap = 1e9;
+          for (let i = 1; i < ys.length; i++) gap = Math.min(gap, ys[i] - ys[i - 1]);
+          if (gap < 1e8) sz = Math.min(sz, 0.62 * gap / 0.75);
+        }
+        const lift = q.kind === 'bud' && many ? 0.22 * sz : 0;
         g.save(); g.translate(q.x, q.y - lift); g.scale(pop * (q.sx || 1), pop * (q.sy || 1));
         if (q.kind === 'bud') safe(() => G.drawBud(g, q.hex || q.color, sz, clamp(ip(q, 'open', a) || 0, 0, 1.3), { alpha: al, sway: Math.sin(t * 1.6 + q.x * 0.03) * 0.05, face: (q.open || 0) > 0.6, stem: many ? 0.4 : 0.62 }));
-        else safe(() => G.drawAnimal(g, q.animal, q.size || 86, { happy: !!q.happy, hop: ip(q, 'hop', a) || 0, time: t, alpha: al, look: -0.3 }));
+        else safe(() => G.drawAnimal(g, q.animal, (q.size || 86) * (many ? 0.88 : 1), { happy: !!q.happy, hop: ip(q, 'hop', a) || 0, time: t, alpha: al, look: -0.3 }));
         g.restore();
       }
       for (const c of w.counts || []) {
@@ -436,7 +453,7 @@
         safe(() => {
           const drawn = RT.Trace.drawn(P, { stroke: 0, done, total: u, complete: false });
           G.drawWater(g, drawn, 20, { hex: '#E84A4A', wet: 1, time: t });
-          G.drawGuide(g, P, { stroke: 0, done, total: u, complete: false }, { hex: '#E84A4A', pulse: 0.5 + 0.5 * Math.sin(t * 4), start: true, time: t, screenScale: s, dpr: this.rs });
+          G.drawGuide(g, P, { stroke: 0, done, total: u, complete: false }, { hex: '#E84A4A', pulse: 0.5 + 0.5 * Math.sin(t * 4), start: true, time: t, screenScale: s * this.rs / this._dpr(), dpr: this._dpr() });
           const e = RT.Trace.pointAt(P, 0, P.strokes[0].len);
           g.translate(e.x + 70, e.y + 60);
           G.drawBud(g, '#E84A4A', 120, clamp(u * 1.6 - 0.2, 0, 1), { face: true, sway: Math.sin(t * 1.4) * 0.05 });
@@ -455,22 +472,26 @@
       const fy0 = portrait ? (panel ? panel.y + panel.h + 16 : H * 0.4) : (ins.top || 0) + 20, fy1 = gy;
       const flowers = (w.gallery || []).map(x => (x && x.hex) || x).filter(x => typeof x === 'string');
       const list = flowers.length ? flowers : CONF.slice(0, 6);
-      let nh, nx, gx0, gx1 = fx1;
-      if (portrait) { nh = clamp((fy1 - fy0) * 0.34, 130, 280); nx = (fx0 + fx1) / 2; gx0 = fx0; }
-      else { nh = clamp((fy1 - fy0) * 0.52, 160, 320); const nW = nh * 0.72; nx = fx0 + nW / 2; gx0 = fx0 + nW + 14; }
+      // Bibi beside the meadow (never in front of it): left in landscape, bottom-left corner in portrait
+      let nh, nx, ny, gx0, gx1 = fx1, gy0 = fy0, gy1;
+      if (portrait) { nh = clamp((fy1 - fy0) * 0.3, 120, 240); nx = fx0 + nh * 0.36; ny = gy - 4; gx0 = fx0; gy1 = gy - nh * 1.02; }
+      else { nh = clamp((fy1 - fy0) * 0.52, 160, 320); const nW = nh * 0.72; nx = fx0 + nW / 2; ny = fy1 - 4; gx0 = fx0 + nW + 14; gy1 = gy - 8; }
       const I = RT.I18N, label = I ? I.t(this.lang, 'ui.gallery') : 'Our flowers';
-      // meadow: rows of flowers on the lawn in front of the wall
-      const n = list.length, mw = gx1 - gx0;
-      const rows = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(mw / 58))));
-      const perRow = Math.ceil(n / rows);
-      const size = clamp(Math.min(mw / perRow * 1.15, portrait ? 90 : 110), 40, 110);
-      const top = portrait ? gy - nh * 1.1 - rows * size * 0.55 : gy - rows * size * 0.6 - 30;
-      if (label && label !== 'ui.gallery') outlinedText(g, label, (gx0 + gx1) / 2, Math.max(fy0 + 24, top - size * 1.1), 36, '#ffffff', '#2F6E6A', gx1 - gx0 - 20);
-      if (G) for (let r = 0; r < rows; r++) {
-        const inRow = Math.min(perRow, n - r * perRow); if (inRow <= 0) break;
-        const cw = mw / inRow, y = top + r * size * 0.6 + size;
+      const lh = 34;
+      if (label && label !== 'ui.gallery' && gy1 - gy0 > 160) { outlinedText(g, label, (gx0 + gx1) / 2, gy0 + lh * 0.6, lh, '#ffffff', '#2F6E6A', gx1 - gx0 - 20); gy0 += lh * 1.4; }
+      const n = list.length, mw = Math.max(80, gx1 - gx0), mh = Math.max(80, gy1 - gy0);
+      let best = null;
+      for (let cols = 1; cols <= n; cols++) {
+        const rows = Math.ceil(n / cols); if (rows > 4 && cols < n) continue;
+        const sz = Math.min(mw / cols * 1.1, mh / rows * 0.95, 110);
+        if (!best || sz > best.s) best = { cols, rows, s: sz };
+      }
+      const size = clamp(best.s, 30, 110), cw = mw / best.cols, rh = mh / best.rows;
+      if (G) for (let r = 0; r < best.rows; r++) {
+        const inRow = Math.min(best.cols, n - r * best.cols); if (inRow <= 0) break;
+        const x0 = gx0 + (mw - inRow * cw) / 2, y = gy0 + rh * (r + 0.5) + size * 0.5;
         for (let c = 0; c < inRow; c++) {
-          const i = r * perRow + c, x = gx0 + cw * (c + 0.5), pop = clamp((t - i * 0.08) * 2.5, 0, 1);
+          const i = r * best.cols + c, x = x0 + cw * (c + 0.5), pop = clamp((t - i * 0.08) * 2.5, 0, 1);
           if (pop <= 0) continue;
           g.save(); g.translate(x, y); g.scale(easeOutBack(pop), easeOutBack(pop));
           safe(() => G.drawFlower(g, list[i], size, { open: 1, sway: Math.sin(t * 1.6 + i) * 0.08, face: i % 5 === 0 }));
@@ -478,10 +499,10 @@
         }
       }
       const jump = Math.max(0, Math.sin(t * 3)) * 40;
-      this._bibi({ blink: false }, jump > 5 ? 'splash' : 'cheer', { x: nx, y: portrait ? gy - 4 : fy1 - 4, h: nh }, { jump });
-      if (jump < 2 && this._lastJump >= 2) this.burst('splash', nx, gy - 6, {});
+      this._bibi({ blink: false }, jump > 5 ? 'splash' : 'cheer', { x: nx, y: ny, h: nh }, { jump });
+      if (jump < 2 && this._lastJump >= 2) this.burst('splash', nx, ny - 2, {});
       this._lastJump = jump;
-      this._doneGeom = { bibi: { x: nx - nh * 0.36, y: gy - nh, w: nh * 0.72, h: nh } };
+      this._doneGeom = { bibi: { x: nx - nh * 0.36, y: ny - nh, w: nh * 0.72, h: nh } };
       this._noteT = (this._noteT || 0) - (o.dt || 0);
       if (this._noteT <= 0) { this._noteT = 0.5; this.burst('sparkles', fx0 + Math.random() * (fx1 - fx0), fy0 + Math.random() * (gy - fy0) * 0.6, { n: 8 }); }
     }
@@ -603,6 +624,7 @@
       }
     }
     /* ---------- helpers ---------- */
+    _dpr() { return (typeof window !== 'undefined' && window.devicePixelRatio) || 1; }
     _sprite(name, x, y, size, rot, alpha, ctx, flipX) {
       const g = ctx || this.g;
       const spr = RT.Assets.sprite(name, size * this.rs * (ctx ? 2 : 1));

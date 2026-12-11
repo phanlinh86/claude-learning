@@ -87,11 +87,12 @@
     c.style.width = view.cssW + 'px'; c.style.height = view.cssH + 'px';
     c.style.left = view.left + 'px'; c.style.top = view.top + 'px';
     render.resize(view.W, view.H, rs);
-    world.tapMoveMin = Math.max(24, 18 / view.s);   // ≈ 18 pt of finger wobble is still a tap on small phones
     world.setViewport(view.W, view.H, view.ins);
     placeBubble();
     world.hudKeep = measureHud();                   // the real HUD (CSS px) may reach lower than the logical keep-out
     world.setViewport(view.W, view.H, view.ins);
+    // playtest P1: a tap / a wrong slide in real millimetres, not logical px (a phone's logical px are tiny)
+    world.cfg.nameTapMove = Math.max(24, 26 / view.s); world.cfg.wrongSlide = Math.max(36, 34 / view.s);
     weather.resize(view.W, view.H, world.layout && world.layout.groundY, world.layout && world.layout.keep);
     render.syncWeather(weather, world.layout);
     placeBubble();
@@ -293,7 +294,9 @@
         render.burst('sparkles', e.x, e.y, { n: 14, color: e.color || '#BDE6FA' });
         bibiMood('happy', 1.4);
         promptUntil = 0; pendingPrompt = null;   // lift the guard: the praise interrupts
-        speak(line('sayTraceDone', Object.assign(ev2(e), pathOf(e.id)), 'trace.done.any'), { interrupt: true });
+        // playtest P1: in the count chapter the counting follows at once — no praise line that would push "One!" out of the queue
+        if (world.topic === 'count' && world.stepInfo && world.stepInfo.count > 0) { if (RT.Voice && RT.Voice.stop) RT.Voice.stop(); RT.UI.say(line('sayTraceDone', Object.assign(ev2(e), pathOf(e.id)), 'trace.done.any')); }
+        else speak(line('sayTraceDone', Object.assign(ev2(e), pathOf(e.id)), 'trace.done.any'), { interrupt: true });
         break;
       }
       case 'bloom':
@@ -309,7 +312,7 @@
       case 'count': {
         stats.counts++;
         RT.Audio.play('count', { i: e.i });
-        render.burst('count', e.x, e.y - 40, { n: e.i });
+        { const B = world.layout && world.layout.bed; render.burst('count', e.x, Math.max(B ? B.y + 44 : 0, e.y - 40), { n: e.i }); }   // visual QA P2-2: never on the rim
         speak(line('sayCount', e.i) || String(e.i) + '!');   // queued, never interrupting: a fast pop still ends on the newest numbers
         promptUntil = now + 700;
         break;
@@ -541,6 +544,8 @@
     $('btnPlay').addEventListener('click', () => { RT.Audio.play('click'); startGame(); });
     $('bubble').addEventListener('click', repeatPrompt);
     $('btnPause').addEventListener('click', () => { RT.Audio.play('click'); pause(); });
+    // functional QA P3: a 2nd finger gets no click while another finger traces — pause on the touch's pointerdown too (pause() ignores the repeat)
+    $('btnPause').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && (mode === 'play' || mode === 'talk')) { RT.Audio.play('click'); pause(); } });
     $('btnResume').addEventListener('click', () => { RT.Audio.play('click'); resume(); });
     $('btnHome').addEventListener('click', () => { RT.Audio.play('click'); goTitle(); });
     $('btnAgain').addEventListener('click', () => { RT.Audio.play('click'); startGame(); });
@@ -624,7 +629,7 @@
       /** remaining points of the current stroke of the right path (or path id), CSS px */
       tracePoints(id) { return (world.pathScreen ? world.pathScreen(id) : []).map(p => { const q = pt({ x: p[0] != null ? p[0] : p.x, y: p[1] != null ? p[1] : p.y }); return [q.x, q.y]; }); },
       headScreen(id) { const h = world.headScreen ? world.headScreen(id) : null; return h ? pt(h) : null; },
-      bibiScreen() { return circ(world.bibiHit ? world.bibiHit() : null); },
+      bibiScreen() { const m = world.bibiHit ? world.bibiHit() : null; return m ? Object.assign(pt(m), { r: (m.r || Math.min(m.w || 0, m.h || 0) / 2) * view.s, w: (m.w || 0) * view.s, h: (m.h || 0) * view.s }) : null; },
       butterflyScreen() { return circ(world.butterflyHit ? world.butterflyHit() : null); },
       moleScreen() { return circ(world.moleHit ? world.moleHit() : null); },
       answer() { return world.answer ? world.answer() : null; },

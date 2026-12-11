@@ -150,7 +150,7 @@
     switch (topic) {
       case 'colors': case 'shapes': return age <= 3 ? 2 : age === 4 ? 3 : 4;
       case 'size': return 2;
-      case 'count': return age <= 4 ? 2 : 3;
+      case 'count': return age <= 3 ? 2 : age === 4 ? (ri >= 2 ? 3 : 2) : 3;   // playtest P2: not a 50/50 at age 4
       case 'animals': return age <= 3 ? 2 : 3;
       default: return 3;
     }

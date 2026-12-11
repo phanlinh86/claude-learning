@@ -456,7 +456,7 @@
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
-      'ui.tapOrSay': 'Bé chạm hoặc nói đáp án nhé!',
+      'ui.tapOrSay': 'Chạm hoặc nói nhé!',
       'ui.listening': 'Bibi đang nghe…',
       'ui.tapBibi': 'Chạm vào Bibi để nghe lại nhé',
       'ui.tapHint': 'Bé đặt ngón tay lên giọt mưa to rồi miết theo đường nhé',

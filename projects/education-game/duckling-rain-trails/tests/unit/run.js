@@ -217,7 +217,7 @@ function checkRound(r, topic, age, lang, ri, tag) {
   assert.strictEqual(r.steps.length, 2, tag + ' 2 steps');
   const asked = [];
   r.steps.forEach((s, si) => {
-    const n = s.paths.length, wantN = ri === 0 ? (si === 0 ? 1 : 2) : PATHS_N[topic] ? PATHS_N[topic][Math.min(2, age - 3)] : 3;
+    const n = s.paths.length, wantN = ri === 0 ? (si === 0 ? 1 : 2) : topic === 'count' && age === 4 && ri >= 2 ? 3 : PATHS_N[topic] ? PATHS_N[topic][Math.min(2, age - 3)] : 3;
     assert.strictEqual(n, wantN, tag + ' paths per step');
     assert.strictEqual(s.promptKey, (n === 1 ? 'p1.' : 'p.') + topic, tag + ' prompt key');
     assert.strictEqual(s.layout, topic === 'colors' || topic === 'animals' ? 'rows' : 'cols', tag + ' layout');
@@ -535,9 +535,10 @@ test('world: help — 2 misses hint, 3 misses turn on magic rain; offTaps: 2nd h
     }
     assert.strictEqual(w.misses, 0);
   }
-  // 8 s without progress → hint (the ghost hand slides along the right path from its head); assistStepTime → magic
+  // 10 s without a touch (8 s once touched) → hint (the ghost hand slides along the right path from its head); assistStepTime → magic
   w = roundOf(mkWorld({ age: 4, seed: 13 }), 'animals', 2);
   w.drainEvents(); run(w, 8.1);
+  assert.ok(!w.hintHand, 'no hint before traceHintFirst (10 s) when nothing was touched'); run(w, 2.0);
   assert.ok(w.hintHand && w.rightPath.glow > 0.3);
   const hh = w.headScreen(w.rightPath.id); assert.ok(Math.hypot(w.hintHand.pts[0][0] - hh.x, w.hintHand.pts[0][1] - hh.y) < 1e-6);
   let maxD = 0; run(w, 1.5, () => { maxD = Math.max(maxD, Math.hypot(w.hintHand ? w.hintHand.x - hh.x : 0, w.hintHand ? w.hintHand.y - hh.y : 0)); });

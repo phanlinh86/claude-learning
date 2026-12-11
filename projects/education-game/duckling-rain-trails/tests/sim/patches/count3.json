@@ -1,0 +1,3 @@
+[
+  {"file": "content.js", "old": "      case 'count': return age <= 4 ? 2 : 3;", "new": "      case 'count': return age <= 3 ? 2 : age === 4 ? (ri >= 2 ? 3 : 2) : 3;"}
+]
