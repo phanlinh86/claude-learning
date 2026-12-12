@@ -1,0 +1,315 @@
+{
+ "_about": "Miu the kitten baker per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = centre of the NEAR wooden-spoon bowl (the striking end; wave: the near paw holds both spoons, hand = that spoon bowl; point: the bowl to aim the hint / sparkle from); farHand = centre of the FAR spoon bowl (wave: the centre of the waving far paw); nearPaw / farPaw = paw centres; headTop = [x, y] of the chef-hat top (speech-bubble tail / stars over the head; the round head itself starts at y 82, the ears reach y 60, the hat y 31); eye = near eye centre; bbox = measured opaque box [x0, y0, x1, y1] (added by tools/miu_sheet.js).",
+ "idle": {
+  "hand": [
+   65,
+   194
+  ],
+  "farHand": [
+   257,
+   193
+  ],
+  "nearPaw": [
+   82,
+   254
+  ],
+  "farPaw": [
+   234,
+   250
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "blink": {
+  "hand": [
+   65,
+   194
+  ],
+  "farHand": [
+   257,
+   193
+  ],
+  "nearPaw": [
+   82,
+   254
+  ],
+  "farPaw": [
+   234,
+   250
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "talk": {
+  "hand": [
+   65,
+   194
+  ],
+  "farHand": [
+   282,
+   158
+  ],
+  "nearPaw": [
+   82,
+   254
+  ],
+  "farPaw": [
+   246,
+   208
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "happy": {
+  "hand": [
+   35,
+   179
+  ],
+  "farHand": [
+   275,
+   168
+  ],
+  "nearPaw": [
+   68,
+   232
+  ],
+  "farPaw": [
+   244,
+   222
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "cheer": {
+  "hand": [
+   57,
+   101
+  ],
+  "farHand": [
+   253,
+   99
+  ],
+  "nearPaw": [
+   70,
+   162
+  ],
+  "farPaw": [
+   240,
+   160
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "think": {
+  "hand": [
+   65,
+   194
+  ],
+  "farHand": [
+   172,
+   216
+  ],
+  "nearPaw": [
+   82,
+   254
+  ],
+  "farPaw": [
+   234,
+   222
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "oops": {
+  "hand": [
+   65,
+   194
+  ],
+  "farHand": [
+   281,
+   163
+  ],
+  "nearPaw": [
+   82,
+   254
+  ],
+  "farPaw": [
+   246,
+   214
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "wave": {
+  "hand": [
+   73,
+   193
+  ],
+  "farHand": [
+   246,
+   158
+  ],
+  "nearPaw": [
+   82,
+   254
+  ],
+  "farPaw": [
+   246,
+   158
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "point": {
+  "hand": [
+   65,
+   194
+  ],
+  "farHand": [
+   279,
+   143
+  ],
+  "nearPaw": [
+   82,
+   254
+  ],
+  "farPaw": [
+   246,
+   196
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "dance": {
+  "hand": [
+   26,
+   191
+  ],
+  "farHand": [
+   265,
+   102
+  ],
+  "nearPaw": [
+   64,
+   240
+  ],
+  "farPaw": [
+   244,
+   160
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "beat": {
+  "hand": [
+   203,
+   285
+  ],
+  "farHand": [
+   275,
+   281
+  ],
+  "nearPaw": [
+   150,
+   252
+  ],
+  "farPaw": [
+   240,
+   230
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ },
+ "full_wave": {
+  "hand": [
+   49,
+   105
+  ],
+  "farHand": [
+   257,
+   252
+  ],
+  "nearPaw": [
+   72,
+   162
+  ],
+  "farPaw": [
+   236,
+   194
+  ],
+  "headTop": [
+   152,
+   31
+  ],
+  "eye": [
+   130,
+   146
+  ]
+ }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Miu's Kitchen Band · Ban Nhạc Nhà Bếp Của Mèo Miu",
+  "short_name": "Kitchen Band",
+  "description": "Music learning game with Miu the kitten baker: bong the kitchen pot Miu asks for — it hops on its shelf, the lid jumps and a cookie light glows. Colours, shapes, counting beats, singing animals, letters. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#F6E7CC",
+  "theme_color": "#F6E7CC",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
