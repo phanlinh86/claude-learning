@@ -1,0 +1,2 @@
+# per-game sim dumps (10+ MB): regenerate with node tests/sim/playtest.js
+*.json
