@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Miu's Ice Band — the REAL page in Playwright (?speed=8&bot=1&mute=1): one full session per age × language; records every
+// Miu's Kitchen Band — the REAL page in Playwright (?speed=8&bot=1&mute=1): one full session per age × language; records every
 // line main.js hands to KB.Voice.say (with the world's clock and the say options) plus KB.debug.voiceLog, then checks the
 // text (no undefined / null / NaN / {param} / [object], no English words in Vietnamese lines, Vietnamese lines carry
 // diacritics — except the count words Hai! / Ba! / Tám! / Mười! that have none) and counts lines per game minute by kind.   node tests/sim/hs_voicelog.js [--ages 3,4,5,6,7] [--langs en,vi]

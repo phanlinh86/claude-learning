@@ -1,4 +1,4 @@
-/* Miu's Ice Band — KB.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Miu's Kitchen Band — KB.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
  *   const bot = new KB.Bot(world, { skill: 0.8, seed: 1 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)

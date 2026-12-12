@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Miu's Ice Band — lanterns in the wind, one weather mood held for the whole session (report-only; never edits game/js).
+// Miu's Kitchen Band — lanterns in the wind, one weather mood held for the whole session (report-only; never edits game/js).
 //   node tests/sim/lantern_wind.js [--n 40] [--age 4] [--model typical|absent] [--config '{…}'] [--moods 0,1,2,3]
 // Runs KB.Weather beside the world like main.js (world.setWind(ambient.wind) every frame) but forces ONE mood, so the breezy
 // day (wind ≈ 0.9 + gusts) is measured for a whole session. Per mood: |swing| distribution (p50 / p90 / p99 / max), time near

@@ -1,4 +1,4 @@
-// Miu's Cloud Drums — loads the classic browser scripts into a node `vm` sandbox with a fake `window` (no document: headless).
+// Miu's Kitchen Band — loads the classic browser scripts into a node `vm` sandbox with a fake `window` (no document: headless).
 'use strict';
 const fs = require('fs');
 const path = require('path');

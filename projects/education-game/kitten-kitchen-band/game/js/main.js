@@ -1,4 +1,4 @@
-/* KB main (Miu's Ice Band) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
+/* KB main (Miu's Kitchen Band) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
  * world events (a drum is struck and rings, the right note flies up and lights a lantern, the bells are counted, the
  * song cascades, Miu dances) into voice, sound, effects and UI, following the event → line table in docs/VOICE.md §1.1.
  * Touches reach the world only through KB.Input (HUD / bubble / menus never reach the canvas). */
@@ -105,6 +105,7 @@
       if (weather.setShore) weather.setShore(E.sea.shore + 4, E.sea.shore + 70);
       if (weather.setSea) weather.setSea(E.sea.y0 + 8, E.sea.shore - 4);
     }
+    if (E && E.panes && weather.setPanes) weather.setPanes(E.panes);   // rain + glass beads spawn inside the window panes
     placeBubble();
     updateHudStarTarget();
   }
@@ -461,7 +462,7 @@
         break;
       case 'fireflyTap': {
         stats.fireflyTaps++;
-        KB.Audio.play('twinkle');
+        KB.Audio.play('pop'); KB.Audio.bubble(0.03, 0.1);   // a soap bubble pops
         render.burst('sparkles', e.x, e.y, { n: 8, color: '#FFF3B0' });
         const now = performance.now();
         if (now - lastPopSay > 2000 && canInterrupt()) { lastPopSay = now; speak(T('firefly.tap'), { interrupt: true }); }

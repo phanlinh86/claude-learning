@@ -1,21 +1,29 @@
-// Miu's Ice Band: ARCTIC COAST environment + particle art generator (100 % original, hand-laid flat SVG; DESIGN §0.1, §0.2).
-// Writes game/assets/default/env/{far,mid,ground}_{sunny,breezy,rain,rainbow}.svg, env/{sun,moon,cloud_a,cloud_b,rainbow}.svg
-// and game/assets/default/particles/*.svg (glint, drift, flake, drop, splash + mote, sparkle, star, dust, note, mist, dot,
-// confetti_a, confetti_b, firefly, ember, leaf, butterfly). Nothing is deleted here (old files are removed by hand).
-// Usage: node tools/art_env.js        Preview scenes + seam proof + recipe: node tools/env_scenes.js
+// Miu's Kitchen Band: BAKERY KITCHEN environment + particle art generator (100 % original, hand-laid flat SVG; DESIGN §K.3/K.4).
+// Ported from ../puppy-bakery-peekaboo (Pudi's Peekaboo Bakery) and re-moodded for the weather chapters sunny → breezy → rain →
+// rainbow: the weather happens OUTSIDE, seen through two big arched windows per tile (render.js clips sky / sun / clouds /
+// rainbow / raindrops to the panes).
+// Writes game/assets/default/env/{far,mid,ground}_{sunny,breezy,rain,rainbow}.svg, env/{sun,cloud_a,cloud_b,rainbow}.svg and
+// game/assets/default/particles/*.svg (mote = flour mote, glint = sun glint, leaf = green-gold leaf blown in, drop = rain streak
+// on the glass, drip = a bead sliding down the glass, sparkle, star, dust = flour puff, splash = small flour puff, dot, note,
+// confetti_a/b, firefly = soap-bubble glint; mist, drift, flake, ember, butterfly kept harmless for old emitters).
+// Usage: node tools/art_env.js        Preview scenes + seam proof + recipe: node tools/env_scenes.js   Invariant: node tools/check_kitchen.js
 //
-// Tiling: every layer is 1200 wide. Every shape that crosses x = 0 / 1200 is drawn twice (x and x ∓ 1200, `both`), wavy
-// edges use sines with an integer number of periods per tile — both edges match pixel for pixel (docs/art/env_seams.png).
-// Colour rule: calm pastel ice / snow / slate, clearly less saturated than the answer drums. The SEA is not in these files:
-// the renderer paints it (render.js SEA table) from the horizon down to below the shore line.
+// Tiling: every layer is 1200 wide. Every shape that crosses x = 0 / 1200 is drawn twice (`both`) and repeating patterns use
+// periods that divide 1200, so both edges match pixel for pixel (docs/art/env_seams.png).
+// Colour rule: calm, warm cream / butter plaster, maple, dusty sage tiles — never an answer colour as a big area.
 //
 // Layer anchors (env_scenes.js / render.js envLayout() has the screen maths):
-//   far    0 0 1200 720 : transparent sky; snowy mountains (tops ≈ 330…470), a distant ice shelf + icebergs, ALL standing on
-//                         the horizon line FAR_HZ = 640; transparent below it.
-//   mid    0 0 1200 300 : distant floes, small icebergs, an igloo on a floe, a tiny fishing hut, sitting on the waterline
-//                         MID_WL = 262 (a thin waterline shadow reaches ≈ 270); transparent elsewhere.
-//   ground 0 0 1200 260 : the snowy shore; its wavy snow edge averages GROUND_LINE = 30 (≈ 16…40, banks bulge up to ≈ 12),
-//                         a thin ice rim lies on the water just above the edge; the snow fills down to 260.
+//   far    0 0 1200 720 : the back wall. Plaster with two big ARCHED WINDOWS per tile (window centres x 300 / 900) whose glass is
+//                         TRANSPARENT (render.js RECIPE PANES: glass x cx ± 146, arch spring y 246 (r 146, top y 100), bottom
+//                         y 478); inside the glass bottoms an opaque little town (y ≈ 392…478); breezy: a leafy branch in the glass,
+//                         rain: drops + trails on the glass. A curtain beside each window (breezy: blown in). Wall sconces between
+//                         the windows (x 0 / 600; lit in the rain), a wooden chair rail at y 528…544, dusty sage subway tiles below.
+//   mid    0 0 1200 300 : the back counter: its worktop line MID_WL = 250 (things stand on it), cream cabinet face below; a brick
+//                         bread oven, jars, a farmhouse SINK with a brass tap (x SINK_X = 540; soap bubbles in the rainbow mood),
+//                         a bread basket, a utensil rail, a flour canister + rolling pin, a stand mixer. Transparent above.
+//   ground 0 0 1200 260 : the front butcher-block counter: transparent 0…22, its back edge GROUND_LINE = 30, maple top surface
+//                         30…150 (Miu + the frying-pan stand + the chick on it), the rounded front lip GROUND_LIP 150…172, a cream
+//                         painted front panel 172…260 (render fills GROUND_BOTTOM below the tile).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +31,9 @@ const ROOT = path.join(__dirname, '..');
 const A = path.join(ROOT, 'game/assets/default');
 const W = 1200;
 const MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
-const FAR_HZ = 640, MID_WL = 262, GROUND_LINE = 30;
+const MID_WL = 250, GROUND_LINE = 30, GROUND_LIP = 150, SINK_X = 540;
+const WIN = [300, 900];                                    // window centres in the far tile
+const GLASS = { r: 146, spring: 246, top: 100, bot: 478 };  // pane = glass arch (render clips the sky to it)
 const f = n => (Math.round(n * 10) / 10).toString();
 const T = (s, ...v) => s.reduce((a, str, i) => a + str + (i < v.length ? (typeof v[i] === 'number' ? f(v[i]) : v[i]) : ''), '');
 
@@ -36,8 +46,8 @@ const C = (x, y, r, fill, extra = '') => `<circle cx="${f(x)}" cy="${f(y)}" r="$
 const E = (x, y, rx, ry, fill, extra = '') => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}"${extra}/>`;
 const S = (d, col, w, extra = '') => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
 const OL = (col, w) => ` stroke="${col}" stroke-width="${f(w)}" stroke-linejoin="round" stroke-linecap="round"`;
+const op = a => ` opacity="${f(a * 100) / 100}"`;
 const poly = pts => 'M' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z';
-const line = pts => 'M' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L');
 const stops = s => s.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a !== 1 ? ` stop-opacity="${a}"` : ''}/>`).join('');
 const rg = (id, s, extra = '') => `<radialGradient id="${id}"${extra}>${stops(s)}</radialGradient>`;
 const lg = (id, s, extra = '') => `<linearGradient id="${id}"${extra}>${stops(s)}</linearGradient>`;
@@ -48,336 +58,431 @@ function svg(w, h, body, defs = '', comment = '') {
 const both = (fn, x, half) => fn(x) + (x + half > W ? fn(x - W) : '') + (x - half < 0 ? fn(x + W) : '');
 const arc = (cx, cy, r, a0, a1) => { const p = a => [cx + r * Math.cos(a), cy + r * Math.sin(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return T`M${x0} ${y0}A${r} ${r} 0 ${Math.abs(a1 - a0) > Math.PI ? 1 : 0} 1 ${x1} ${y1}`; };
 const D2R = Math.PI / 180;
-const TAU = Math.PI * 2;
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 function star4(cx, cy, r, k = 0.18) { return T`M${cx} ${cy - r}Q${cx + r * k} ${cy - r * k} ${cx + r} ${cy}Q${cx + r * k} ${cy + r * k} ${cx} ${cy + r}Q${cx - r * k} ${cy + r * k} ${cx - r} ${cy}Q${cx - r * k} ${cy - r * k} ${cx} ${cy - r}Z`; }
 function star5(cx, cy, r, ri = 0.48, rot = -90) { const pts = []; for (let k = 0; k < 10; k++) { const a = (rot + k * 36) * D2R, rr = k % 2 ? r * ri : r; pts.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); } return poly(pts); }
+/** an arch outline (sub-path): straight sides from `bot` up to the spring line, a half circle of radius r on top */
+const archD = (cx, spring, r, bot) => T`M${cx - r} ${bot}L${cx - r} ${spring}A${r} ${r} 0 0 1 ${cx + r} ${spring}L${cx + r} ${bot}Z`;
 
 // ---------------- palettes ----------------
-// sky gradient per mood (DESIGN §0.4); render paints it from y 0 to the horizon (E.skyY1 = E.sea.y0)
+// sky inside the window panes, top → bottom of the glass (DESIGN §0.4; = weather.js top / mid / bottom; render.js SKY copies this)
 const SKY = {
-  sunny: [[0, '#8FD3F5'], [1, '#E6F7FF']],
-  breezy: [[0, '#A9C9E6'], [1, '#EAF2FA']],
-  rain: [[0, '#8C9DB4'], [1, '#C9D4E2']],
-  rainbow: [[0, '#9FD8F2'], [1, '#F1FAFF']],
+  sunny: [[0, '#8FD3F5'], [0.45, '#B9E5F9'], [1, '#E6F7FF']],
+  breezy: [[0, '#A9C9E6'], [0.45, '#C9DDF0'], [1, '#EAF2FA']],
+  rain: [[0, '#8C9DB4'], [0.45, '#AAB8CA'], [1, '#C9D4E2']],
+  rainbow: [[0, '#9FD8F2'], [0.45, '#C8EAF8'], [1, '#F1FAFF']],
 };
-// the sea band (render.js SEA): gradient top (at the horizon) → bottom (at the shore), shimmer line colour.
-// Muted grey-teal blues, clearly calmer than the answer blue #3C8DE8 so a blue drum still pops on its floe.
-const SEA = {
-  sunny: { top: '#AFD6E8', bottom: '#86B9D2', line: '#EAF7FD' },
-  breezy: { top: '#B3CCDE', bottom: '#8AABC4', line: '#F0F6FB' },
-  rain: { top: '#A2B1C1', bottom: '#7F92A6', line: '#CED8E3' },
-  rainbow: { top: '#B9E0EE', bottom: '#8DC1D8', line: '#F4FCFF' },
+// base kitchen colours (sunny); every mood is this mixed toward MOODTINT[m] (rain: a dimmer, lamp-lit warm grey)
+const BASE = {
+  plaster: '#F4E4C4', plasterLo: '#EDD9B6', speck: '#DEC7A2', reveal: '#E3CBA6', revealD: '#CFB28A',
+  frame: '#FBF5E9', frameD: '#E2D4BC', frameL: '#BBA685',
+  rail: '#C9A47C', railD: '#9E7B57', railL: '#E3C7A2',
+  tile: '#D3DDD3', tileHi: '#E3EAE2', tileLo: '#C2CEC3', grout: '#B3C1B6',
+  brick: '#D2A891', brickD: '#B68A74', brickL: '#E4C2AE', mortar: '#EADBC8',
+  cab: '#EFE4D0', cabD: '#D6C6AA', cabL: '#FAF3E6', cabLine: '#C2AE8D', worktop: '#E6DCCB', worktopD: '#C9BBA3',
+  maple: '#E4CBA5', mapleAlt: '#DDC197', mapleGrain: '#C9A97F', mapleJoint: '#BE9C72', mapleBack: '#A98A69',
+  lip: '#D7B68C', lipHi: '#F0DCBC', lipLo: '#AE8C64',
+  panel: '#EEE2CB', panelD: '#D8C7AA', panelL: '#FAF2E3', panelLine: '#C9B48F',
+  steel: '#D9DEE2', steelD: '#A9B1B9', steelL: '#F4F6F8', wood: '#D2AE84', woodD: '#9E7A56', woodL: '#EBD2B0',
+  wicker: '#D3B07E', wickerD: '#A98352', bread: '#DDA66C', breadD: '#B37C46', breadL: '#F0CB98',
+  herb: '#9DB58F', herbD: '#748E68', terra: '#CF9A7E', terraD: '#A97A61', sage: '#B9C7B0',
+  glass: '#E6EEF0', glassD: '#B9C8CE', cream: '#FBF6EC', brass: '#CDB07A', brassD: '#9F8352', shade: '#F6EEDD',
+  enamel: '#FBFAF6', enamelD: '#CFC8BC', curtain: '#FBF3E4', curtainD: '#E3D2B6', curtainL: '#FFFFFF',
+  leaf: '#9DBB7E', leafD: '#6F8F58', leafL: '#BFD39A', bark: '#8E765E', barkD: '#6C5644',
 };
-// mountains: [lit, shade, snow, snowShade]; ice: [lit, shade, edge]; shelf: [face, shade, edge, top]
-const PAL = {
-  sunny: { back: ['#CFDFEC', '#B7CBDD', '#F1F7FB', '#DCE8F2'], range: ['#B4CBDF', '#98B3CB', '#F7FBFE', '#D3E3F0'],
-    ice: ['#F7FCFF', '#C6DFF0', '#93B8D2'], shelf: ['#E8F3FA', '#C0DAEB', '#93B8D2', '#FBFEFF'], haze: '#E6F7FF', hazeA: 0.55 },
-  breezy: { back: ['#D4DEE8', '#BDCBD9', '#F2F6FA', '#DEE6EE'], range: ['#B9C9D9', '#A0B3C7', '#F6F9FB', '#D7E1EA'],
-    ice: ['#F4F8FB', '#CAD9E6', '#98B1C7'], shelf: ['#E8EFF5', '#C3D3E1', '#98B1C7', '#FAFCFE'], haze: '#EAF2FA', hazeA: 0.62 },
-  rain: { back: ['#AAB6C4', '#97A4B4', '#CBD3DD', '#B6C0CD'], range: ['#95A3B4', '#808FA2', '#C6CFDA', '#AEB9C7'],
-    ice: ['#D5DFE8', '#AABBCB', '#7E93A8'], shelf: ['#CBD7E2', '#A6B6C6', '#7E93A8', '#DCE4EC'], haze: '#C9D4E2', hazeA: 0.7 },
-  rainbow: { back: ['#D5E2F1', '#C1CDE8', '#F6F9FE', '#E1E7F6'], range: ['#BFD2EA', '#A9BCE0', '#FBFCFF', '#DCE4F6'],
-    ice: ['#FAFDFF', '#CBDDF2', '#9DBDDA'], shelf: ['#EEF6FC', '#C9DBF0', '#9DBDDA', '#FFFFFF'], haze: '#F1FAFF', hazeA: 0.5 },
+const MOODTINT = { sunny: ['#FFF4D0', 0.05], breezy: ['#E9F1EE', 0.07], rain: ['#5E5048', 0.17], rainbow: ['#FFF6F2', 0.03] };
+const PAL = Object.fromEntries(MOODS.map(m => [m, Object.fromEntries(Object.entries(BASE).map(([k, c]) => [k, mix(c, MOODTINT[m][0], MOODTINT[m][1])]))]));
+// per mood light: wash = soft window light on the plaster; lamp = the sconce glow (rain: lit); oven = the oven mouth glow;
+// beams = slanting sunbeams from the windows; sheen = glass sheen; blown = the curtains blow in (breezy)
+const LIGHT = {
+  sunny: { wash: '#FFF3CF', washA: 0.6, lamp: 0.0, oven: 0.4, beams: 0.17, sheen: 0.14, blown: 0 },
+  breezy: { wash: '#FFF8E4', washA: 0.4, lamp: 0.0, oven: 0.4, beams: 0.05, sheen: 0.14, blown: 1 },
+  rain: { wash: '#FFD9A0', washA: 0.0, lamp: 1, oven: 0.85, beams: 0, sheen: 0.08, blown: 0 },
+  rainbow: { wash: '#FFF6E6', washA: 0.55, lamp: 0.0, oven: 0.4, beams: 0.1, sheen: 0.16, blown: 0 },
 };
-// the snowy shore (ground tile): top, bottom (= GROUND_BOTTOM, the fill below the tile), soft shade, ice rim, rim line
-const SNOW = {
-  sunny: { top: '#FBFDFF', bot: '#DCE8F2', shade: '#C8DAE9', rim: '#DDF0FA', rimLine: '#9DC2DA', hi: '#FFFFFF' },
-  breezy: { top: '#F8FBFD', bot: '#DEE7EF', shade: '#CAD7E3', rim: '#E2EEF6', rimLine: '#A2BCD0', hi: '#FFFFFF' },
-  rain: { top: '#E2E9EF', bot: '#B9C5D1', shade: '#AAB8C6', rim: '#C8D6E2', rimLine: '#8297AB', hi: '#F2F6F9' },
-  rainbow: { top: '#FDFEFF', bot: '#E3ECF6', shade: '#CCD6EE', rim: '#E2F3FB', rimLine: '#A3C3DD', hi: '#FFFFFF' },
+// the little town seen through the window bottoms (opaque, in the far SVG)
+const TOWN = {
+  sunny: { far: '#C9DCE6', roof: ['#C99A86', '#9AA9BC', '#C2A27F'], wall: ['#F3E8DA', '#EDE4D6', '#F5EDE0'], win: '#CFE0EA', tree: ['#A3BE98', '#91AE88'], lit: 0 },
+  breezy: { far: '#CCD9E2', roof: ['#BC9A8C', '#9CA9B9', '#B9A286'], wall: ['#EEE7DC', '#E8E2D8', '#F0EAE0'], win: '#D3DFE8', tree: ['#9DB894', '#8BA882'], lit: 0 },
+  rain: { far: '#A9B4C2', roof: ['#8F8592', '#7F8A9C', '#958C8A'], wall: ['#C9C9CC', '#C2C3C8', '#CDCBCB'], win: '#FFDFA0', tree: ['#8A9A8C', '#7C8C80'], lit: 0.55 },
+  rainbow: { far: '#CBE2EA', roof: ['#CFA08A', '#9EB0C4', '#C9AA86'], wall: ['#F6EDE0', '#F0E9DC', '#F8F1E6'], win: '#D6E8F0', tree: ['#A6C59A', '#94B48A'], lit: 0 },
 };
-const GROUND_BOTTOM = Object.fromEntries(MOODS.map(m => [m, SNOW[m].bot]));
-// warm accent light per mood (render may use it as the drums' rim light; never darkens)
-const RIM = { sunny: '#FFFFFF', breezy: '#F4F8FF', rain: '#E6EEF6', rainbow: '#FFF6FA' };
+const GROUND_BOTTOM = Object.fromEntries(MOODS.map(m => [m, PAL[m].panel]));
+// the wall colour above / around the far tile (render.js WALL: [top of the screen, the far tile's plaster])
+const WALL = Object.fromEntries(MOODS.map(m => [m, [mix(PAL[m].plaster, PAL[m].railD, 0.16), PAL[m].plaster]]));
 
 // =====================================================================================================
-// shared shapes
+// FAR: the back wall with two arched windows per tile
 // =====================================================================================================
-// a snowy mountain standing on `base`: apex (x, base − h), feet x ± w. Rounded flat-cartoon outline (quadratics).
-function mtnPath(x, base, h, w, sk = 0) {
-  const ax = x + sk * w;
-  return T`M${x - w} ${base}Q${x - w * 0.5} ${base - h * 0.46} ${ax - w * 0.1} ${base - h * 0.94}Q${ax} ${base - h * 1.04} ${ax + w * 0.1} ${base - h * 0.93}Q${x + w * 0.52} ${base - h * 0.44} ${x + w} ${base}Z`;
+function townAt(cx, m, variant) {
+  const t = TOWN[m], r = rng(variant ? 71 : 13), x0 = cx - GLASS.r, x1 = cx + GLASS.r, bot = GLASS.bot;
+  let o = '';
+  // a far hazy hill line
+  o += P(T`M${x0} ${bot}L${x0} ${400}Q${cx - 60} ${382} ${cx + 10} ${396}T${x1} ${388}L${x1} ${bot}Z`, t.far);
+  // houses with gable roofs, chimneys and little windows (different per window)
+  const houses = variant ? [[-128, 46, 58], [-70, 38, 44], [-18, 54, 70], [44, 40, 50], [98, 50, 62]] : [[-136, 40, 52], [-84, 52, 66], [-20, 42, 48], [36, 56, 74], [104, 44, 54]];
+  houses.forEach(([dx, w, h], i) => {
+    const hx = cx + dx, top = bot - h * 0.62, roofTop = top - h * 0.38, wall = t.wall[i % 3], roof = t.roof[i % 3];
+    if (i % 2 === 0) o += R(hx + w * 0.18, roofTop - 6, 9, 22, mix(roof, '#000000', 0.12));
+    o += R(hx - w / 2, top, w, bot - top + 2, wall);
+    o += P(poly([[hx - w / 2 - 5, top + 1], [hx, roofTop], [hx + w / 2 + 5, top + 1]]), roof);
+    const wy = top + 10, ww = 8, wh = 11;
+    for (const k of [-0.22, 0.22]) {
+      const lit = t.lit > 0 && r() < 0.55 + 0.4 * t.lit;
+      o += R(hx + k * w - ww / 2, wy, ww, wh, lit ? t.win : mix(wall, '#000000', 0.12), ' rx="1.5"');
+      if (lit && t.lit > 0.5) o += C(hx + k * w, wy + wh / 2, 9, t.win, op(0.18));
+    }
+  });
+  // round tree tops in front
+  const trees = variant ? [[-100, 26], [8, 22], [126, 24]] : [[-112, 22], [-50, 26], [70, 24]];
+  trees.forEach(([dx, rr], i) => { const tx = cx + dx; o += C(tx, bot - rr * 0.5, rr, t.tree[i % 2]) + C(tx + rr * 0.55, bot - rr * 0.2, rr * 0.75, t.tree[(i + 1) % 2]); });
+  return `<g clip-path="url(#gl${variant})">${o}</g>`;
 }
-function mtnLeft(x, base, h, w, sk = 0) {   // the lit (left) half: same left edge, then a zig-zag ridge line down the middle
-  const ax = x + sk * w;
-  return T`M${x - w} ${base}Q${x - w * 0.5} ${base - h * 0.46} ${ax - w * 0.1} ${base - h * 0.94}Q${ax - w * 0.02} ${base - h * 1.0} ${ax + w * 0.02} ${base - h * 0.99}L${ax + w * 0.08} ${base - h * 0.7}L${ax - w * 0.04} ${base - h * 0.46}L${ax + w * 0.1} ${base - h * 0.22}L${ax + w * 0.02} ${base}Z`;
-}
-function mountain(x, base, h, w, pal, opt = {}) {
-  const [lit, shade, snow, snowS] = pal, sk = opt.sk || 0, ax = x + sk * w, ay = base - h;
-  let o = P(mtnPath(x, base, h, w, sk), shade);
-  o += P(mtnLeft(x, base, h, w, sk), lit);
-  // snow cap: the same mountain scaled about the apex (edges coincide near the top), with drips below
-  const s = opt.cap || 0.42, cb = ay + h * s;
-  o += P(mtnPath(ax + (x - ax) * s, cb, h * s, w * s, sk), snowS);
-  o += P(mtnLeft(ax + (x - ax) * s, cb, h * s, w * s, sk), snow);
-  // drips (scalloped lower edge of the snow)
-  const cw = w * s * 0.92, n = 5;
-  for (let k = 0; k < n; k++) {
-    const dx = ax - cw * 0.8 + (k + 0.5) * cw * 1.6 / n, dy = cb - h * s * 0.05, rr = cw * 0.2 * (k % 2 ? 0.75 : 1.15), dd = rr * (k % 2 ? 1.6 : 2.4);
-    o += P(T`M${dx - rr} ${dy - 3}Q${dx - rr * 0.2} ${dy + dd} ${dx + rr * 0.15} ${dy + dd * 0.9}Q${dx + rr * 0.5} ${dy + dd * 0.4} ${dx + rr} ${dy - 3}Z`, dx < ax + w * 0.03 ? snow : snowS);
+function windowAt(cx, m, variant) {
+  const p = PAL[m], L = LIGHT[m], G = GLASS;
+  let o = '';
+  // the deep recess (wall thickness) + its shadowed top-left: a ring between the reveal arch and the glass
+  o += P(archD(cx, G.spring, 182, 498) + archD(cx, G.spring, G.r, G.bot), p.reveal, ' fill-rule="evenodd"');
+  o += P(T`M${cx - 182} 498L${cx - 182} ${G.spring}A182 182 0 0 1 ${cx} ${G.spring - 182}L${cx} ${G.spring - 168}A168 168 0 0 0 ${cx - 168} ${G.spring}L${cx - 168} 498Z`, p.revealD, op(0.5));
+  // the cream window frame (ring) with a darker inner line
+  o += P(archD(cx, G.spring, 164, 488) + archD(cx, G.spring, G.r, G.bot), p.frame, ' fill-rule="evenodd"' + OL(p.frameL, 3.5));
+  o += S(T`M${cx - G.r} ${G.bot}L${cx - G.r} ${G.spring}A${G.r} ${G.r} 0 0 1 ${cx + G.r} ${G.spring}L${cx + G.r} ${G.bot}`, p.frameD, 5);
+  // the town in the glass bottom (opaque)
+  o += townAt(cx, m, variant);
+  // mullions: centre bar, the spring-line bar, a lower bar and two arch spokes
+  const bar = (d) => S(d, p.frameL, 15) + S(d, p.frame, 10);
+  o += bar(T`M${cx} ${G.top + 4}L${cx} ${G.bot}`) + bar(T`M${cx - G.r} ${G.spring}L${cx + G.r} ${G.spring}`) + bar(T`M${cx - G.r} 368L${cx + G.r} 368`);
+  o += bar(T`M${cx} ${G.spring}L${cx - G.r * 0.707} ${G.spring - G.r * 0.707}`) + bar(T`M${cx} ${G.spring}L${cx + G.r * 0.707} ${G.spring - G.r * 0.707}`);
+  o += C(cx, G.spring, 9, p.frame, OL(p.frameL, 2.5));
+  // breezy: a leafy branch reaching into the glass from outside (behind the glass, in front of the town / sky)
+  if (m === 'breezy') o += `<g clip-path="url(#gs${variant})">` + branchAt(cx, variant, p) + `</g>`;
+  // rain: drops + trails running down the glass
+  if (m === 'rain') o += `<g clip-path="url(#gs${variant})">` + rainGlass(cx, variant) + `</g>`;
+  // glass sheen (soft diagonal light streaks)
+  const sh = L.sheen;
+  o += `<g clip-path="url(#gs${variant})">` + P(poly([[cx - 120, 330], [cx - 64, 160], [cx - 40, 160], [cx - 96, 330]]), '#FFFFFF', op(sh)) +
+    P(poly([[cx + 40, 360], [cx + 96, 190], [cx + 108, 190], [cx + 52, 360]]), '#FFFFFF', op(sh * 0.8)) + `</g>`;
+  // the sill with its shadow
+  o += R(cx - 200, 506, 400, 12, '#000000', op(0.07) + ' rx="6"');
+  o += R(cx - 198, 486, 396, 22, p.frame, OL(p.frameL, 3) + ' rx="5"') + R(cx - 194, 500, 388, 5, p.frameD, ' rx="2"');
+  // something on the sill: a herb pot (variant 0) or a little cream jug of lavender (variant 1)
+  if (!variant) {
+    const hx = cx + 112;
+    for (let k = 0; k < 7; k++) { const a = (-150 + k * 20) * D2R; o += S(T`M${hx} 466Q${hx + Math.cos(a) * 14} ${466 + Math.sin(a) * 18} ${hx + Math.cos(a) * 26} ${466 + Math.sin(a) * 34}`, p.herbD, 4); }
+    for (let k = 0; k < 7; k++) { const a = (-150 + k * 20) * D2R; o += E(hx + Math.cos(a) * 26, 466 + Math.sin(a) * 34, 7, 4.5, p.herb, OL(p.herbD, 1.5) + ` transform="rotate(${f(k * 20 - 60)} ${f(hx + Math.cos(a) * 26)} ${f(466 + Math.sin(a) * 34)})"`); }
+    o += P(T`M${hx - 24} 460L${hx + 24} 460L${hx + 18} 488L${hx - 18} 488Z`, p.terra, OL(p.terraD, 3)) + R(hx - 27, 456, 54, 10, p.terra, OL(p.terraD, 3) + ' rx="3"');
+  } else {
+    const hx = cx - 118;
+    for (const [dx, h] of [[-8, 44], [0, 52], [8, 46]]) { o += S(T`M${hx + dx * 0.4} 462L${hx + dx} ${462 - h}`, p.herbD, 2.5); for (let k = 0; k < 4; k++) o += E(hx + dx, 462 - h + k * 7, 3.6, 4.6, mix('#B4A6C8', MOODTINT[m][0], MOODTINT[m][1])); }
+    o += P(T`M${hx - 16} 462Q${hx - 22} 486 ${hx - 12} 488L${hx + 12} 488Q${hx + 22} 486 ${hx + 16} 462Z`, p.cream, OL(p.frameL, 3));
+    o += S(T`M${hx + 16} 466Q${hx + 30} 470 ${hx + 18} 482`, p.frameL, 3) + S(T`M${hx - 14} 472L${hx + 14} 472`, p.sage, 3);
   }
-  if (opt.edge) o += S(mtnPath(x, base, h, w, sk).replace(/Z$/, ''), opt.edge, opt.edgeW || 2, ` opacity="${opt.edgeA || 0.5}"`);
+  // the curtain (window 0: left side, window 1: right side), on a little wooden rod above the arch
+  o += curtainAt(cx, variant ? 1 : -1, m);
   return o;
 }
-// an iceberg standing on `base`: type 'tab' (flat-topped) or 'peak'; lit left, shaded right, edge line
-function iceberg(x, base, h, w, pal, type, seed = 1) {
-  const [lit, shade, edge] = pal, r = rng(seed * 97 + 13);
-  let pts;
-  if (type === 'tab') {
-    const j = () => (r() - 0.5) * h * 0.12;
-    pts = [[x - w, base], [x - w * 0.97, base - h * 0.55], [x - w * 0.9, base - h + j()], [x - w * 0.4, base - h * 1.03 + j()], [x + w * 0.15, base - h + j()],
-      [x + w * 0.62, base - h * 1.02 + j()], [x + w * 0.92, base - h * 0.96], [x + w, base - h * 0.5], [x + w * 1.02, base]];
-  } else {
-    pts = [[x - w, base], [x - w * 0.7, base - h * 0.42], [x - w * 0.36, base - h * 0.62], [x - w * 0.08, base - h], [x + w * 0.22, base - h * 0.82],
-      [x + w * 0.42, base - h * 0.86], [x + w * 0.72, base - h * 0.44], [x + w, base]];
-  }
-  const top = pts.reduce((b, p) => (p[1] < b[1] ? p : b), pts[0]);
-  let o = P(poly(pts), shade, OL(edge, Math.max(1.6, h * 0.025)));
-  // lit facet: left part up to the top point, then a crease line back down
-  const li = pts.filter(p => p[0] <= top[0] + 0.5);
-  li.push([top[0] + w * 0.12, base - h * 0.55], [top[0] - w * 0.04, base - h * 0.2], [top[0] + w * 0.06, base]);
-  o += P(poly(li), lit);
-  if (type === 'tab') {   // snowy top strip + a couple of vertical cracks
-    const tp = pts.slice(2, 7);
-    o += S(line(tp.map(p => [p[0], p[1] + h * 0.07])), mix(lit, '#FFFFFF', 0.6), Math.max(2, h * 0.08), ' opacity="0.9"');
-    for (const u of [-0.55, -0.1, 0.45]) o += S(T`M${x + u * w} ${base - h * 0.78}L${x + u * w + w * 0.04} ${base - h * 0.35}`, edge, Math.max(1.2, h * 0.02), ' opacity="0.45"');
-  } else {
-    o += S(T`M${top[0]} ${top[1] + 2}L${top[0] + w * 0.12} ${base - h * 0.55}L${top[0] - w * 0.04} ${base - h * 0.2}`, edge, Math.max(1.2, h * 0.02), ' opacity="0.4"');
-    o += S(T`M${x - w * 0.62} ${base - h * 0.42}L${x - w * 0.36} ${base - h * 0.58}`, '#FFFFFF', Math.max(1.6, h * 0.03), ' opacity="0.85"');
-  }
-  o += S(poly(pts).replace(/Z$/, ''), edge, Math.max(1.6, h * 0.025));
+/** a leafy branch growing into the glass from the top corner (side −1 left / +1 right): bark + muted green-gold leaves */
+function branchAt(cx, variant, p) {
+  const sd = variant ? 1 : -1, r = rng(variant ? 31 : 17);           // on the curtain side (the sun keeps the other half of the pane)
+  const x0 = cx + sd * 170, y0 = 96;                                    // enters from outside the arch, top corner
+  const pts = [[x0, y0], [cx + sd * 112, 146], [cx + sd * 62, 196], [cx + sd * 16, 230]];
+  let o = S(T`M${pts[0][0]} ${pts[0][1]}C${pts[1][0]} ${pts[1][1]} ${pts[2][0]} ${pts[2][1]} ${pts[3][0]} ${pts[3][1]}`, p.barkD, 9) +
+    S(T`M${pts[0][0]} ${pts[0][1]}C${pts[1][0]} ${pts[1][1]} ${pts[2][0]} ${pts[2][1]} ${pts[3][0]} ${pts[3][1]}`, p.bark, 5.5);
+  // two twigs
+  o += S(T`M${cx + sd * 104} 156Q${cx + sd * 100} 200 ${cx + sd * 88} 244`, p.bark, 4) + S(T`M${cx + sd * 52} 204Q${cx + sd * 34} 178 ${cx + sd * 14} 170`, p.bark, 3.5);
+  // leaves along the branch and the twigs, blown to the right (the wind always blows right)
+  const along = [[0.12, 0], [0.25, 1], [0.38, 0], [0.5, 1], [0.62, 0], [0.75, 1], [0.88, 0], [1, 1]];
+  const bez = (t, k) => { const u = 1 - t; return u * u * u * pts[0][k] + 3 * u * u * t * pts[1][k] + 3 * u * t * t * pts[2][k] + t * t * t * pts[3][k]; };
+  const leaf = (x, y, a, s, c) => `<g transform="rotate(${f(a)} ${f(x)} ${f(y)})">` + P(T`M${x} ${y}Q${x + s * 0.5} ${y - s * 0.42} ${x + s} ${y}Q${x + s * 0.5} ${y + s * 0.42} ${x} ${y}Z`, c, OL(p.leafD, 2)) + S(T`M${x + 2} ${y}L${x + s * 0.8} ${y}`, p.leafD, 1.2, op(0.6)) + `</g>`;
+  for (const [t, up] of along) { const x = bez(t, 0), y = bez(t, 1); o += leaf(x, y, (up ? -30 : 30) + 10 * (r() - 0.5), 26 + 8 * r(), r() < 0.5 ? p.leaf : p.leafL); }
+  for (const [x, y, a] of [[cx + sd * 100, 200, 60], [cx + sd * 88, 244, 75], [cx + sd * 30, 176, -20], [cx + sd * 14, 170, -40], [cx + sd * 16, 230, 10]]) o += leaf(x, y, a + 10 * (r() - 0.5), 24 + 6 * r(), r() < 0.5 ? p.leaf : p.leafL);
   return o;
 }
-function sparkles(list, col = '#FFFFFF', a = 0.9) { return list.map(([x, y, s]) => both(xx => P(star4(xx, y, s), col, ` opacity="${a}"`), x, s)).join(''); }
-
-// =====================================================================================================
-// FAR (0 0 1200 720): snowy mountains, a distant ice shelf, icebergs — standing on FAR_HZ, transparent below
-// =====================================================================================================
+/** raindrops on the glass: beads with a highlight + a few wavy trails (white, translucent: the grey sky shows through) */
+function rainGlass(cx, variant) {
+  const r = rng(variant ? 91 : 57), G = GLASS;
+  let o = '';
+  for (let k = 0; k < 7; k++) {   // trails
+    const x = cx - G.r + 14 + r() * (2 * G.r - 28), y0 = 150 + r() * 120, len = 60 + r() * 110;
+    o += S(T`M${x} ${y0}Q${x + 3} ${y0 + len * 0.35} ${x - 1} ${y0 + len * 0.6}T${x + 1} ${y0 + len}`, '#FFFFFF', 2.2, op(0.32));
+    o += E(x + 1, y0 + len + 3, 3.4, 4.4, '#F4F8FC', op(0.7) + OL('#9EAEC0', 1)) + C(x, y0 + len + 1.5, 1.2, '#FFFFFF');
+  }
+  for (let k = 0; k < 26; k++) {  // beads
+    const x = cx - G.r + 8 + r() * (2 * G.r - 16), y = 120 + r() * 340, rr = 1.6 + r() * 2.6;
+    o += E(x, y, rr, rr * 1.2, '#F4F8FC', op(0.55) + OL('#9EAEC0', 0.8)) + C(x - rr * 0.3, y - rr * 0.4, rr * 0.35, '#FFFFFF', op(0.9));
+  }
+  return o;
+}
+/** a sheer cream curtain on a small wooden rod above the window; side −1 = the left side, +1 = the right side.
+ *  Calm moods: tied back beside the frame. Breezy: untied and blown INTO the room (billowing over the glass bottom corner). */
+function curtainAt(cx, side, m) {
+  const p = PAL[m], L = LIGHT[m], sd = side;
+  const xo = cx + sd * 212, xi = cx + sd * 150;   // outer / inner edge at the rod
+  let o = '';
+  // the rod with round finials (spans the whole window)
+  o += R(cx - 222, 48, 444, 9, p.wood, OL(p.woodD, 2.5) + ' rx="4.5"') + C(cx - 226, 52.5, 8, p.woodL, OL(p.woodD, 2.5)) + C(cx + 226, 52.5, 8, p.woodL, OL(p.woodD, 2.5));
+  for (let k = 0; k < 5; k++) o += C(xo + (xi - xo) * (k + 0.5) / 5, 58, 4, 'none', OL(p.brassD, 2));
+  if (!L.blown) {
+    // tied back: hangs straight from the rod, pinched by a tie at y 380, flaring again to the sill
+    const tie = 384, xt0 = cx + sd * 206, xt1 = cx + sd * 170;
+    const d = T`M${xo} 60L${xi} 60Q${xi + sd * 4} 230 ${xt1} ${tie}Q${xi - sd * 2} 440 ${xi - sd * 4} 500Q${(xo + xi) / 2} 508 ${xo + sd * 4} 500Q${xo} 440 ${xt0} ${tie}Q${xo - sd * 2} 230 ${xo} 60Z`;
+    o += P(d, p.curtain, OL(p.curtainD, 3));
+    // soft folds
+    for (const u of [0.3, 0.55, 0.78]) { const x = xo + (xi - xo) * u; o += S(T`M${x} 66Q${x + sd * 6} 230 ${xt0 + (xt1 - xt0) * u} ${tie - 6}`, p.curtainD, 2, op(0.6)); o += S(T`M${xt0 + (xt1 - xt0) * u} ${tie + 10}Q${x} 450 ${x - sd * 2} 496`, p.curtainD, 2, op(0.6)); }
+    o += S(T`M${xi - sd * 6} 70Q${xi - sd * 4} 220 ${xt1 + sd * 4} ${tie - 10}`, p.curtainL, 3, op(0.8));
+    // the tie: a dusty sage band with a small bow
+    o += R(Math.min(xt0, xt1) - 6, tie - 7, Math.abs(xt1 - xt0) + 12, 14, p.sage, OL(mix(p.sage, '#000000', 0.25), 2) + ' rx="6"');
+    o += P(T`M${(xt0 + xt1) / 2} ${tie}L${(xt0 + xt1) / 2 - 14} ${tie + 20}L${(xt0 + xt1) / 2 - 2} ${tie + 22}Z`, p.sage, OL(mix(p.sage, '#000000', 0.25), 2));
+  } else {
+    // blown in: untied; the top hangs along the frame, the lower half billows INTO the room over the glass corner, hem lifted
+    const xb = cx + sd * 84, hem = 446;
+    const d = T`M${xo} 60L${xi} 60Q${xi + sd * 2} 210 ${xi - sd * 18} 280Q${xb + sd * 6} 352 ${xb} 410Q${xb - sd * 4} ${hem - 8} ${xb + sd * 14} ${hem}` +
+      T`Q${(xb + xo) / 2} ${hem + 22} ${(xb + xo) / 2 + sd * 30} ${hem + 10}Q${xo - sd * 8} ${hem + 26} ${xo + sd * 10} ${hem + 44}Q${xo - sd * 8} 330 ${xo} 60Z`;
+    o += P(d, p.curtain, OL(p.curtainD, 3) + op(0.92));
+    for (const u of [0.3, 0.55, 0.8]) { const x0 = xo + (xi - xo) * u, x1 = xo + (xb - xo) * u; o += S(T`M${x0} 66Q${x0 + sd * 2} 250 ${x1 + sd * 4} ${hem - 4 + 24 * (1 - u)}`, p.curtainD, 2, op(0.6)); }
+    o += S(T`M${xi - sd * 5} 70Q${xi - sd * 4} 210 ${xi - sd * 22} 280Q${xb + sd * 4} 340 ${xb - sd * 6} 400`, p.curtainL, 3.2, op(0.85));
+    // the tie hangs loose on a little hook
+    o += C(cx + sd * 214, 384, 4, p.brass, OL(p.brassD, 1.5)) + S(T`M${cx + sd * 214} 388Q${cx + sd * 220} 410 ${cx + sd * 212} 430`, p.sage, 6) + S(T`M${cx + sd * 214} 388Q${cx + sd * 206} 412 ${cx + sd * 216} 436`, mix(p.sage, '#000000', 0.12), 5);
+  }
+  return o;
+}
+function sconceAt(x, m) {
+  const p = PAL[m], L = LIGHT[m];
+  let o = '';
+  if (L.lamp > 0) o += C(x, 262, 185, 'url(#lampGlow)', op(Math.min(1, L.lamp)));
+  o += E(x, 318, 13, 20, p.brass, OL(p.brassD, 3));                                         // back plate
+  o += S(T`M${x} 314Q${x} 284 ${x} 276`, p.brassD, 7) + S(T`M${x} 314Q${x} 284 ${x} 276`, p.brass, 4);   // arm
+  o += R(x - 8, 268, 16, 10, p.brass, OL(p.brassD, 2.5) + ' rx="2"');
+  // the tulip glass shade (warm when lit)
+  const lit = L.lamp > 0.5, sf = lit ? '#FFF0C8' : p.shade;
+  o += P(T`M${x - 30} 270Q${x - 34} 230 ${x - 22} 214L${x + 22} 214Q${x + 34} 230 ${x + 30} 270Z`, sf, OL(p.frameL, 3));
+  o += P(T`M${x - 22} 216Q${x - 26} 236 ${x - 20} 262`, 'none', OL('#FFFFFF', 3) + op(0.7));
+  if (L.lamp > 0) o += E(x, 268, 26, 5, '#FFE6A8', op(0.5 + 0.5 * Math.min(1, L.lamp)));
+  return o;
+}
 function far(m) {
-  const pal = PAL[m], HZ = FAR_HZ;
-  let o = '', defs = '';
-  // ---- 1 back range (hazy, tall)
-  const back = [[60, 200, 170, 0.05], [300, 330, 240, -0.08], [520, 210, 150, 0.12], [780, 260, 210, 0.04], [1000, 170, 150, -0.06], [1130, 230, 160, 0.08]];
-  for (const [x, h, w, sk] of back) o += both(xx => mountain(xx, HZ, h, w, pal.back, { sk, cap: 0.46 }), x, w + 4);
-  // breezy: snow streaming off the back peaks (to the right, the wind's way)
-  if (m === 'breezy') {
-    for (const [x, h, w, sk] of back) {
-      const ax = x + sk * w, ay = HZ - h;
-      o += both(xx => {
-        const a = xx + sk * w;
-        return P(T`M${a - 4} ${ay + 6}Q${a + 60} ${ay - 18} ${a + 190} ${ay - 10}Q${a + 110} ${ay + 2} ${a + 4} ${ay + 18}Z`, '#FFFFFF', ' opacity="0.55"') +
-          P(T`M${a + 8} ${ay + 16}Q${a + 80} ${ay + 2} ${a + 150} ${ay + 8}Q${a + 80} ${ay + 14} ${a + 12} ${ay + 26}Z`, '#FFFFFF', ' opacity="0.35"');
-      }, ax, 200);
+  const p = PAL[m], L = LIGHT[m], r = rng(5);
+  const defs = lg('pl', [[0, p.plaster], [0.6, p.plaster], [1, p.plasterLo]], V) +
+    rg('wash', [[0, L.wash, L.washA], [0.6, L.wash, L.washA * 0.35], [1, L.wash, 0]]) +
+    rg('lampGlow', [[0, '#FFE2A0', 0.75], [0.35, '#FFD68C', 0.32], [1, '#FFD68C', 0]]) +
+    lg('tl', [[0, p.tileHi], [1, p.tileLo]], V) +
+    WIN.map((cx, i) => `<clipPath id="gl${i}">${P(T`M${cx - GLASS.r} 380L${cx + GLASS.r} 380L${cx + GLASS.r} ${GLASS.bot}L${cx - GLASS.r} ${GLASS.bot}Z`, '#000')}</clipPath>` +
+      `<clipPath id="gs${i}">${P(archD(cx, GLASS.spring, GLASS.r, GLASS.bot), '#000')}</clipPath>`).join('');
+  let o = '';
+  // plaster with holes for the glass (evenodd), then a soft window-light wash
+  o += P(T`M0 0L${W} 0L${W} 540L0 540Z` + WIN.map(cx => archD(cx, GLASS.spring, GLASS.r, GLASS.bot)).join(''), 'url(#pl)', ' fill-rule="evenodd"');
+  // plaster speckles (subtle texture), never inside a window
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W, y = 20 + r() * 500, inWin = WIN.some(cx => Math.abs(x - cx) < 200 && y > 40);
+    if (inWin) continue;
+    o += both(xx => E(xx, y, 2 + r() * 5, 1.4 + r() * 2, p.speck, op(0.35 + 0.2 * r())), x, 8);
+  }
+  // window light on the wall (the clip keeps the glass clear): a ring path so the glass stays transparent
+  if (L.washA > 0) for (const cx of WIN) o += P(T`M${cx - 330} 0L${cx + 330} 0L${cx + 330} 540L${cx - 330} 540Z` + archD(cx, GLASS.spring, GLASS.r, GLASS.bot), 'url(#washF' + cx + ')', ' fill-rule="evenodd"');
+  // the wainscot: chair rail + dusty sage subway tiles (bricks 60 × 28; 1200 / 60 = 20 → tileable)
+  o += R(0, 544, W, 176, 'url(#tl)');
+  let gr = '';
+  for (let row = 0, y = 544; y < 720; row++, y += 28) {
+    gr += T`M0 ${y}L${W} ${y}`;
+    for (let x = row % 2 ? 30 : 0; x <= W; x += 60) gr += T`M${x} ${y}L${x} ${y + 28}`;
+    for (let x = row % 2 ? 30 : 0; x < W; x += 60) if (r() < 0.3) o += R(x + 6, y + 5, 48 * (0.4 + 0.3 * r()), 4, p.tileHi, op(0.8) + ' rx="2"');
+  }
+  o += S(gr, p.grout, 2.2);
+  o += R(0, 544, W, 10, '#000000', op(0.06));
+  o += R(0, 526, W, 20, p.rail, OL(p.railD, 3)) + R(0, 529, W, 5, p.railL, op(0.8)) + R(0, 544, W, 4, p.railD, op(0.5));
+  // windows, sconces between them, sunbeams
+  WIN.forEach((cx, i) => { o += windowAt(cx, m, i); });
+  // (the sunbeams are drawn by render.js over the room: RECIPE BEAMS)
+  o += both(x => sconceAt(x, m), 0, 40) + sconceAt(600, m);
+  const washDefs = WIN.map(cx => rg('washF' + cx, [[0, L.wash, L.washA], [0.55, L.wash, L.washA * 0.3], [1, L.wash, 0]], ` gradientUnits="userSpaceOnUse" cx="${cx}" cy="300" r="330"`)).join('');
+  return svg(1200, 720, o, defs + washDefs, `kitchen back wall, mood ${m}; panes transparent (RECIPE PANES); sky ${SKY[m].map(s => s[1]).join(' ')}`);
+}
+
+// =====================================================================================================
+// MID: the back counter line
+// =====================================================================================================
+function oven(x, m) {   // a brick dome bread oven, x = centre, base on the worktop
+  const p = PAL[m], L = LIGHT[m], b = MID_WL - 4;
+  let o = '';
+  o += C(x, b - 70, 120, 'url(#ovenGlow)', op(L.oven));
+  // dome
+  o += P(T`M${x - 104} ${b}L${x - 104} ${b - 100}Q${x - 104} ${b - 176} ${x} ${b - 178}Q${x + 104} ${b - 176} ${x + 104} ${b - 100}L${x + 104} ${b}Z`, p.brick, OL(p.brickD, 4));
+  // brick courses (clipped by drawing short dashes inside)
+  let br = '';
+  for (let row = 0; row < 7; row++) {
+    const y = b - 16 - row * 22, half = row < 4 ? 100 : Math.sqrt(Math.max(0, 1 - Math.pow((row - 3) / 4.4, 2))) * 100;
+    br += T`M${x - half} ${y}L${x + half} ${y}`;
+    for (let k = -3; k <= 3; k++) { const bx = x + k * 30 + (row % 2 ? 15 : 0); if (Math.abs(bx - x) < half - 6) br += T`M${bx} ${y}L${bx} ${y - 22}`; }
+  }
+  o += S(br, p.mortar, 2.4, op(0.75));
+  o += P(T`M${x - 86} ${b - 112}Q${x - 76} ${b - 160} ${x - 20} ${b - 168}`, 'none', OL(p.brickL, 6) + op(0.7));
+  // the oven mouth: arch, dark inside, warm fire glow, a few logs
+  o += P(archD(x, b - 54, 46, b), p.brickD) + P(archD(x, b - 54, 38, b), '#3E2C24');
+  o += E(x, b - 14, 30, 22, 'url(#fire)', op(0.35 + 0.65 * L.oven));
+  o += R(x - 24, b - 12, 48, 8, '#7A5236', ' rx="4"') + R(x - 18, b - 18, 36, 7, '#8E6242', ' rx="3.5"');
+  o += P(T`M${x - 10} ${b - 18}Q${x - 4} ${b - 40} ${x + 2} ${b - 30}Q${x + 8} ${b - 44} ${x + 12} ${b - 18}Z`, '#FFC56E', op(0.4 + 0.5 * L.oven));
+  o += R(x - 54, b - 8, 108, 10, p.brickL, OL(p.brickD, 3) + ' rx="3"');
+  // a little chimney flue
+  o += R(x - 16, b - 214, 32, 40, p.brick, OL(p.brickD, 3.5)) + R(x - 20, b - 220, 40, 10, p.brickL, OL(p.brickD, 3) + ' rx="3"');
+  return o;
+}
+function jars(x, m) {
+  const p = PAL[m], b = MID_WL - 4;
+  const sprink = ['#E7B7B2', '#B9CBE0', '#EAD9A6', '#BFD6B8', '#D7C0DD'].map(c => mix(c, MOODTINT[m][0], MOODTINT[m][1]));
+  let o = '';
+  [[0, 34, 62], [44, 28, 46], [82, 30, 72]].forEach(([dx, w, h], i) => {
+    const jx = x + dx, r = rng(40 + i);
+    o += R(jx - w, b - h, 2 * w, h, p.glass, OL(p.glassD, 3) + ' rx="10"');
+    // contents (muted sprinkles / sugar / flour), lower 60 %
+    o += R(jx - w + 4, b - h * 0.6, 2 * w - 8, h * 0.6 - 4, i === 1 ? p.cream : mix(p.cream, sprink[i], 0.35), ' rx="6"');
+    if (i !== 1) for (let k = 0; k < 14; k++) o += R(jx - w + 7 + r() * (2 * w - 16), b - h * 0.55 + r() * (h * 0.5 - 8), 5, 2.2, sprink[k % 5], ` rx="1" transform="rotate(${f(r() * 180)} ${f(jx)} ${f(b - h * 0.3)})"` + op(0.9));
+    o += R(jx - w - 2, b - h - 12, 2 * w + 4, 14, i === 1 ? p.wood : p.cab, OL(i === 1 ? p.woodD : p.cabLine, 3) + ' rx="5"');
+    o += R(jx - w + 6, b - h + 6, 6, h - 16, '#FFFFFF', op(0.5) + ' rx="3"');
+  });
+  return o;
+}
+function mixer(x, m) {   // a stand mixer: base, column, head, steel bowl
+  const p = PAL[m], b = MID_WL - 4, body = p.cab, bd = p.cabLine;
+  let o = '';
+  o += R(x - 58, b - 16, 116, 16, body, OL(bd, 3.5) + ' rx="7"');
+  o += P(T`M${x + 22} ${b - 14}L${x + 30} ${b - 118}Q${x + 32} ${b - 134} ${x + 48} ${b - 132}L${x + 52} ${b - 14}Z`, body, OL(bd, 3.5));
+  o += P(T`M${x - 66} ${b - 120}Q${x - 70} ${b - 152} ${x - 30} ${b - 156}L${x + 48} ${b - 156}Q${x + 66} ${b - 152} ${x + 62} ${b - 124}L${x + 56} ${b - 110}L${x - 54} ${b - 106}Z`, body, OL(bd, 3.5));
+  o += S(T`M${x - 50} ${b - 146}L${x + 40} ${b - 148}`, '#FFFFFF', 4, op(0.65));
+  o += R(x - 20, b - 108, 6, 30, p.steelD, ' rx="2"');
+  o += P(T`M${x - 52} ${b - 78}L${x + 14} ${b - 78}L${x + 6} ${b - 22}Q${x - 18} ${b - 14} ${x - 44} ${b - 22}Z`, p.steel, OL(p.steelD, 3));
+  o += E(x - 19, b - 78, 33, 6, p.steelL, OL(p.steelD, 2.5)) + S(T`M${x - 40} ${b - 66}L${x - 34} ${b - 30}`, '#FFFFFF', 4, op(0.7));
+  o += C(x + 40, b - 140, 5, p.sage, OL(bd, 2));
+  return o;
+}
+function basket(x, m) {   // wicker basket with loaves
+  const p = PAL[m], b = MID_WL - 4;
+  let o = '';
+  const loaf = (lx, ly, w, h, rot) => `<g transform="rotate(${rot} ${f(lx)} ${f(ly)})">` + E(lx, ly, w, h, p.bread, OL(p.breadD, 3)) +
+    S(T`M${lx - w * 0.45} ${ly - h * 0.1}Q${lx - w * 0.35} ${ly - h * 0.7} ${lx - w * 0.2} ${ly - h * 0.2}M${lx - w * 0.1} ${ly - h * 0.1}Q${lx} ${ly - h * 0.75} ${lx + w * 0.15} ${ly - h * 0.2}M${lx + w * 0.25} ${ly}Q${lx + w * 0.35} ${ly - h * 0.6} ${lx + w * 0.5} ${ly - h * 0.1}`, p.breadL, 3.5) + `</g>`;
+  o += loaf(x - 32, b - 60, 46, 22, -18) + loaf(x + 28, b - 64, 50, 24, 14) + E(x - 4, b - 72, 18, 32, p.bread, OL(p.breadD, 3) + ` transform="rotate(-8 ${f(x - 4)} ${f(b - 72)})"`);   // a baguette standing
+  o += P(T`M${x - 80} ${b - 52}L${x + 80} ${b - 52}L${x + 66} ${b}L${x - 66} ${b}Z`, p.wicker, OL(p.wickerD, 3.5));
+  let wv = '';
+  for (let y = b - 42; y < b; y += 10) wv += T`M${x - 74 + (b - y) * 0.1} ${y}L${x + 74 - (b - y) * 0.1} ${y}`;
+  for (let k = -7; k <= 7; k++) wv += T`M${x + k * 10} ${b - 50}L${x + k * 9} ${b - 2}`;
+  o += S(wv, p.wickerD, 1.8, op(0.55)) + R(x - 84, b - 58, 168, 10, p.wicker, OL(p.wickerD, 3) + ' rx="5"');
+  // a checked cloth corner (dusty slate + cream: never an answer colour)
+  o += P(T`M${x + 40} ${b - 56}L${x + 78} ${b - 56}L${x + 64} ${b - 28}Z`, mix('#B9C3CF', MOODTINT[m][0], MOODTINT[m][1]), OL(p.frameL, 2));
+  return o;
+}
+function rail(x0, x1, m) {   // a wooden utensil rail on the wall with hanging tools (wood / steel)
+  const p = PAL[m], y = 70;
+  let o = R(x0, y - 7, x1 - x0, 14, p.wood, OL(p.woodD, 3) + ' rx="7"') + C(x0 + 10, y, 5, p.woodD) + C(x1 - 10, y, 5, p.woodD);
+  const hook = hx => S(T`M${hx} ${y + 4}L${hx} ${y + 16}Q${hx} ${y + 22} ${hx - 5} ${y + 20}`, p.steelD, 3);
+  // whisk
+  let hx = x0 + 40; o += hook(hx) + R(hx - 4, y + 18, 8, 40, p.woodL, OL(p.woodD, 2.5) + ' rx="4"');
+  for (const k of [-1, -0.4, 0.4, 1]) o += S(T`M${hx} ${y + 58}Q${hx + k * 22} ${y + 92} ${hx} ${y + 112}`, p.steelD, 2.5);
+  // ladle
+  hx = x0 + 100; o += hook(hx) + S(T`M${hx} ${y + 20}L${hx} ${y + 92}`, p.steelD, 5) + S(T`M${hx} ${y + 20}L${hx} ${y + 92}`, p.steel, 2.5) + P(T`M${hx - 18} ${y + 92}Q${hx - 18} ${y + 116} ${hx} ${y + 116}Q${hx + 18} ${y + 116} ${hx + 18} ${y + 92}Z`, p.steel, OL(p.steelD, 2.5));
+  // wooden spoon
+  hx = x0 + 150; o += hook(hx) + S(T`M${hx} ${y + 20}L${hx} ${y + 86}`, p.woodD, 6) + S(T`M${hx} ${y + 20}L${hx} ${y + 86}`, p.wood, 3) + E(hx, y + 100, 11, 17, p.wood, OL(p.woodD, 2.5));
+  // spatula
+  hx = x0 + 200; o += hook(hx) + S(T`M${hx} ${y + 20}L${hx} ${y + 80}`, p.woodD, 6) + S(T`M${hx} ${y + 20}L${hx} ${y + 80}`, p.wood, 3) + R(hx - 13, y + 80, 26, 30, p.steel, OL(p.steelD, 2.5) + ' rx="4"');
+  return o;
+}
+function canister(x, m) {   // flour canister + a rolling pin
+  const p = PAL[m], b = MID_WL - 4;
+  let o = R(x - 30, b - 70, 60, 70, p.cream, OL(p.cabLine, 3) + ' rx="8"') + R(x - 33, b - 82, 66, 14, p.sage, OL(mix(p.sage, '#000000', 0.25), 3) + ' rx="6"') + C(x, b - 88, 6, p.sage, OL(mix(p.sage, '#000000', 0.25), 2.5));
+  o += P(T`M${x - 10} ${b - 50}Q${x} ${b - 62} ${x + 10} ${b - 50}Q${x} ${b - 30} ${x - 10} ${b - 50}Z`, p.wood, op(0.6));   // a wheat stamp
+  o += R(x + 44, b - 16, 96, 14, p.woodL, OL(p.woodD, 3) + ' rx="7"') + R(x + 34, b - 13, 14, 8, p.wood, OL(p.woodD, 2.5) + ' rx="4"') + R(x + 136, b - 13, 14, 8, p.wood, OL(p.woodD, 2.5) + ' rx="4"');
+  return o;
+}
+function sink(x, m) {   // a white enamel farmhouse sink set in the worktop, a brass gooseneck tap, a dish rack, soap (rainbow: bubbles)
+  const p = PAL[m], b = MID_WL - 4;
+  let o = '';
+  // the tap behind the sink: base, gooseneck, spout; two little cross handles
+  const tx = x + 6;
+  o += R(tx - 14, b - 30, 28, 14, p.brass, OL(p.brassD, 2.5) + ' rx="5"');
+  o += S(T`M${tx} ${b - 28}L${tx} ${b - 112}Q${tx} ${b - 140} ${tx - 26} ${b - 140}Q${tx - 50} ${b - 140} ${tx - 50} ${b - 112}L${tx - 50} ${b - 98}`, p.brassD, 11);
+  o += S(T`M${tx} ${b - 28}L${tx} ${b - 112}Q${tx} ${b - 140} ${tx - 26} ${b - 140}Q${tx - 50} ${b - 140} ${tx - 50} ${b - 112}L${tx - 50} ${b - 98}`, p.brass, 6.5);
+  o += S(T`M${tx - 3} ${b - 40}L${tx - 3} ${b - 110}`, '#FFFFFF', 2, op(0.5)) + R(tx - 56, b - 100, 12, 8, p.brassD, ' rx="3"');
+  for (const dx of [-30, 30]) o += R(tx + dx - 3, b - 40, 6, 14, p.brass, OL(p.brassD, 2) + ' rx="2"') + R(tx + dx - 12, b - 46, 24, 7, p.brass, OL(p.brassD, 2) + ' rx="3.5"') + C(tx + dx, b - 42.5, 3, p.cream);
+  // the dish rack with plates standing (left)
+  const rx = x - 74;
+  for (let k = 0; k < 4; k++) o += E(rx - 18 + k * 12, b - 46, 6, 32, k % 2 ? p.cream : mix(p.cream, p.sage, 0.15), OL(p.frameL, 2.5));
+  for (let k = 0; k < 4; k++) o += E(rx - 18 + k * 12, b - 46, 3, 22, 'none', OL(p.sage, 2) + op(0.8));
+  o += R(rx - 34, b - 22, 66, 8, p.steel, OL(p.steelD, 2) + ' rx="3"') + S(T`M${rx - 30} ${b - 14}L${rx - 30} ${b - 4}M${rx + 28} ${b - 14}L${rx + 28} ${b - 4}`, p.steelD, 3);
+  // soap bottle (pale lavender) + a sponge (peach) on the right
+  const sx = x + 74;
+  o += R(sx - 12, b - 44, 24, 40, mix('#CBBBDB', MOODTINT[m][0], MOODTINT[m][1]), OL(mix('#9C89B0', MOODTINT[m][0], MOODTINT[m][1]), 2.5) + ' rx="7"') +
+    R(sx - 4, b - 56, 8, 13, p.cream, OL(p.frameL, 2)) + S(T`M${sx} ${b - 56}L${sx + 12} ${b - 60}`, p.frameL, 3) + R(sx - 6, b - 36, 4, 22, '#FFFFFF', op(0.55) + ' rx="2"');
+  o += R(sx + 18, b - 16, 30, 14, mix('#F2C9A8', MOODTINT[m][0], MOODTINT[m][1]), OL(mix('#C99A78', MOODTINT[m][0], MOODTINT[m][1]), 2) + ' rx="4"');
+  // the sink: an enamel apron rising a little above the worktop, a rounded rim, the dark basin opening seen from above
+  o += R(x - 108, b - 26, 216, 34, p.enamel, OL(p.enamelD, 3) + ' rx="8"');
+  o += R(x - 98, b - 22, 196, 8, mix(p.enamelD, '#7D8A96', 0.25), ' rx="4"') + R(x - 94, b - 14, 188, 3, '#FFFFFF', op(0.8) + ' rx="1.5"');
+  o += S(T`M${x - 96} ${b}L${x + 96} ${b}`, p.enamelD, 2, op(0.6));
+  if (m === 'rainbow') {   // soap bubbles rising from the sink (the live ones are world.fireflies)
+    for (const [dx, dy, r] of [[-30, -44, 9], [-8, -70, 13], [22, -54, 7], [40, -96, 10], [-34, -110, 6], [8, -128, 8]]) {
+      o += C(x + dx, b + dy, r, '#FFFFFF', op(0.16) + OL('#FFFFFF', 1.6)) + S(arc(x + dx, b + dy, r * 0.72, 200 * D2R, 290 * D2R), '#F7C6D6', 1.6, op(0.8)) +
+        S(arc(x + dx, b + dy, r * 0.72, 20 * D2R, 100 * D2R), '#BFE0F2', 1.6, op(0.8)) + C(x + dx - r * 0.35, b + dy - r * 0.4, r * 0.18, '#FFFFFF');
     }
   }
-  // haze over the back range (sky-bottom colour, transparent at the top) → depth
-  defs += lg('hz', [[0, pal.haze, 0], [1, pal.haze, pal.hazeA]], V);
-  o += R(0, HZ - 260, W, 260, 'url(#hz)');
-  // ---- 2 front range (lower, crisper)
-  const front = [[180, 130, 170, 0.06], [420, 96, 130, -0.05], [650, 175, 190, 0.08], [900, 110, 150, -0.04], [1110, 140, 150, 0.02]];
-  for (const [x, h, w, sk] of front) o += both(xx => mountain(xx, HZ, h, w, pal.range, { sk, cap: 0.4, edge: mix(pal.range[1], '#5B6B85', 0.25), edgeW: 1.6, edgeA: 0.35 }), x, w + 4);
-  if (m === 'breezy') for (const [x, h, w, sk] of front) { const ax = x + sk * w, ay = HZ - h; o += both(xx => P(T`M${xx + sk * w} ${ay + 4}Q${xx + sk * w + 50} ${ay - 10} ${xx + sk * w + 120} ${ay - 4}Q${xx + sk * w + 60} ${ay + 6} ${xx + sk * w + 2} ${ay + 14}Z`, '#FFFFFF', ' opacity="0.5"'), ax, 130); }
-  defs += lg('hz2', [[0, pal.haze, 0], [1, pal.haze, pal.hazeA * 0.55]], V);
-  o += R(0, HZ - 120, W, 120, 'url(#hz2)');
-  // ---- 3 the distant ice shelf: long flat-topped cliffs on the horizon (two pieces)
-  const [face, sh, edge, topc] = pal.shelf;
-  const shelf = (x0, x1, h, seed) => {
-    const r = rng(seed), pts = [[x0, HZ], [x0 + 6, HZ - h * 0.7], [x0 + 14, HZ - h]];
-    for (let x = x0 + 40; x < x1 - 30; x += 34 + r() * 20) pts.push([x, HZ - h - (r() - 0.5) * 5]);
-    pts.push([x1 - 16, HZ - h * 0.96], [x1 - 4, HZ - h * 0.55], [x1, HZ]);
-    let s = P(poly(pts), face, OL(edge, 1.6));
-    // right end shading + vertical crevasse stripes
-    s += P(poly([[x1 - 70, HZ], [x1 - 60, HZ - h * 0.98], [x1 - 16, HZ - h * 0.96], [x1 - 4, HZ - h * 0.55], [x1, HZ]]), sh, ' opacity="0.9"');
-    for (let x = x0 + 26; x < x1 - 80; x += 18 + r() * 22) { const hh = h * (0.4 + r() * 0.45); s += S(T`M${x} ${HZ - h + 7}L${x + 1.5} ${HZ - h + 7 + hh}`, sh, 2.2 + r() * 2, ' opacity="0.75"'); }
-    s += S(line(pts.slice(2, -2).map(p => [p[0], p[1] + 3])), topc, 5);
-    s += S(poly(pts).replace(/Z$/, ''), edge, 1.6);
-    return s;
-  };
-  o += shelf(640, 1110, 44, 5) + shelf(40, 300, 32, 9);
-  // ---- 4 icebergs in front of the shelf
-  const bergs = [[360, 70, 46, 'peak', 1], [560, 46, 52, 'tab', 2], [1160, 58, 40, 'peak', 3], [860, 30, 34, 'tab', 4], [160, 40, 30, 'peak', 5]];
-  for (const [x, h, w, t, sd] of bergs) o += both(xx => iceberg(xx, HZ, h, w, pal.ice, t, sd), x, w + 4);
-  // ---- 5 mood touches
-  if (m === 'rainbow') o += sparkles([[320, HZ - 268, 9], [700, HZ - 150, 7], [828, HZ - 262, 10], [355, HZ - 64, 6], [1150, HZ - 50, 6], [560, HZ - 44, 5], [1060, HZ - 212, 7]]);
-  if (m === 'sunny') o += sparkles([[350, HZ - 62, 6], [700, HZ - 152, 6], [1158, HZ - 52, 5]], '#FFFFFF', 0.85);
-  // a crisp horizon line (exactly on FAR_HZ; nothing below it)
-  o += R(0, HZ - 1.5, W, 1.5, mix(pal.ice[2], pal.haze, 0.4), ' opacity="0.7"');
-  return svg(1200, 720, o, defs, `arctic far ${m}; horizon y ${HZ}`);
-}
-
-// =====================================================================================================
-// MID (0 0 1200 300): distant floes, small icebergs, an igloo on a floe, a tiny fishing hut — on MID_WL
-// =====================================================================================================
-function floe(x, w, pal, opt = {}) {
-  const [lit, shade, edge] = pal, WL = MID_WL, th = opt.th || Math.max(4, w * 0.09), ry = w * 0.17, top = WL - th;
-  let o = E(x, WL + 2, w * 1.04, ry * 0.7, edge, ' opacity="0.22"');                       // waterline shadow
-  o += P(T`M${x - w} ${top}L${x - w} ${WL - ry * 0.2}Q${x} ${WL + ry * 0.75} ${x + w} ${WL - ry * 0.2}L${x + w} ${top}Z`, shade, OL(edge, 1.4));
-  o += E(x, top, w, ry, lit, OL(edge, 1.4));
-  o += S(T`M${x - w * 0.7} ${top - ry * 0.45}Q${x - w * 0.2} ${top - ry * 0.85} ${x + w * 0.3} ${top - ry * 0.7}`, '#FFFFFF', 2, ' opacity="0.9"');
-  if (opt.shimmer !== false) o += S(T`M${x - w * 0.5} ${WL + ry * 0.9 + 3}L${x + w * 0.3} ${WL + ry * 0.9 + 3}`, '#FFFFFF', 1.6, ' opacity="0.45"');
-  return { o, top };
-}
-function igloo(x, base, r, pal, m) {
-  const [lit, shade, edge] = pal, rain = m === 'rain';
-  let o = P(T`M${x - r} ${base}A${r} ${r * 0.92} 0 0 1 ${x + r} ${base}Z`, shade, OL(edge, 1.8));
-  o += P(T`M${x - r} ${base}A${r} ${r * 0.92} 0 0 1 ${x + r * 0.18} ${base - r * 0.9}Q${x - r * 0.05} ${base - r * 0.5} ${x + r * 0.05} ${base}Z`, lit);
-  // block rows (arcs) + staggered joints
-  for (const k of [0.33, 0.62]) {
-    const yy = base - r * 0.92 * k, hw = r * Math.sqrt(1 - k * k);
-    o += S(T`M${x - hw} ${yy}Q${x} ${yy - r * 0.06} ${x + hw} ${yy}`, edge, 1.3, ' opacity="0.55"');
-  }
-  for (const [u, k0, k1] of [[-0.6, 0, 0.33], [-0.1, 0, 0.33], [0.45, 0, 0.33], [-0.35, 0.33, 0.62], [0.2, 0.33, 0.62], [0, 0.62, 0.86]]) {
-    const y0 = base - r * 0.92 * k0, y1 = base - r * 0.92 * k1;
-    o += S(T`M${x + u * r} ${y0 - 1}L${x + u * r * 0.95} ${y1 + 1}`, edge, 1.2, ' opacity="0.5"');
-  }
-  // entrance tunnel on the left
-  const tx = x - r * 0.78, tr = r * 0.36;
-  o += P(T`M${tx - tr} ${base}A${tr} ${tr} 0 0 1 ${tx + tr} ${base}Z`, lit, OL(edge, 1.6));
-  o += P(T`M${tx - tr * 0.55} ${base}A${tr * 0.55} ${tr * 0.6} 0 0 1 ${tx + tr * 0.55} ${base}Z`, rain ? '#5E6E82' : '#6A8299');
-  o += S(arc(x - r * 0.12, base - r * 0.05, r * 0.78, 200 * D2R, 250 * D2R), '#FFFFFF', 2.4, ' opacity="0.85"');
-  return o;
-}
-function hut(x, base, w, m) {
-  const rain = m === 'rain';
-  const wall = rain ? '#9C8682' : '#C2A094', wallS = rain ? '#86716E' : '#A6847A', ol = rain ? '#5E4E4C' : '#7A5E56';
-  const h = w * 0.62, top = base - h;
-  let o = R(x - w / 2, top, w, h, wall, OL(ol, 1.6));
-  o += R(x + w * 0.12, top + 1, w * 0.38 - 1, h - 2, wallS);
-  for (let k = 1; k < 4; k++) o += S(T`M${x - w / 2 + 1} ${top + h * k / 4}L${x + w / 2 - 1} ${top + h * k / 4}`, ol, 0.9, ' opacity="0.35"');
-  o += R(x - w * 0.36, base - h * 0.62, w * 0.2, h * 0.62, mix(ol, wall, 0.3), OL(ol, 1.2));            // door
-  o += R(x + w * 0.04, top + h * 0.24, w * 0.22, h * 0.26, rain ? '#F2DDA8' : '#E6F1F8', OL(ol, 1.2));  // window (rain: warm light)
-  // roof with a thick snow cap
-  const ro = w * 0.14;
-  o += P(T`M${x - w / 2 - ro} ${top + 2}L${x} ${top - h * 0.62}L${x + w / 2 + ro} ${top + 2}Z`, rain ? '#6D7484' : '#7D8796', OL(rain ? '#4F5563' : '#5B6577', 1.6));
-  o += P(T`M${x - w / 2 - ro - 1} ${top + 1}Q${x - w * 0.3} ${top - h * 0.16} ${x} ${top - h * 0.66}Q${x + w * 0.3} ${top - h * 0.16} ${x + w / 2 + ro + 1} ${top + 1}Q${x + w * 0.3} ${top - h * 0.02} ${x + w * 0.1} ${top + 3}Q${x - w * 0.2} ${top - h * 0.1} ${x - w / 2 - ro - 1} ${top + 1}Z`, '#FFFFFF', OL(rain ? '#B4C0CC' : '#C9DAE8', 1.2));
-  // chimney + smoke (breezy: smoke blown to the right)
-  const cx = x + w * 0.26, cy = top - h * 0.28;
-  o += R(cx - 3.5, cy - 10, 7, 12, rain ? '#6D7484' : '#7D8796', OL(rain ? '#4F5563' : '#5B6577', 1.2)) + R(cx - 4.5, cy - 12, 9, 3.5, '#FFFFFF');
-  const wind = m === 'breezy' ? 1 : m === 'rain' ? 0.4 : 0.12;
-  for (let k = 0; k < 3; k++) o += C(cx + k * (3 + wind * 12), cy - 16 - k * (8 - wind * 5), 3.6 + k * 1.6, '#FFFFFF', ` opacity="${0.75 - k * 0.18}"`);
-  // a fishing rod poking out over the water, with its line
-  o += S(T`M${x + w / 2 - 2} ${base - h * 0.4}Q${x + w * 0.9} ${base - h * 1.0} ${x + w * 1.25} ${base - h * 0.95}`, '#8A7462', 1.6);
-  o += S(T`M${x + w * 1.25} ${base - h * 0.95}L${x + w * 1.25} ${MID_WL + 1}`, '#F2F6FA', 0.9, ' opacity="0.9"');
-  o += C(x + w * 1.25, MID_WL - 1, 1.8, '#E9EEF3', OL('#8A7462', 0.8));
   return o;
 }
 function mid(m) {
-  const pal = PAL[m].ice, WL = MID_WL;
+  const p = PAL[m], L = LIGHT[m];
+  const defs = rg('ovenGlow', [[0, '#FFC772', 0.55], [0.4, '#FFB866', 0.2], [1, '#FFB866', 0]]) + rg('fire', [[0, '#FFE2A0', 1], [0.5, '#FFAF5E', 0.85], [1, '#E07A3E', 0]]) +
+    lg('cabF', [[0, p.cabL], [0.25, p.cab], [1, p.cabD]], V);
   let o = '';
-  // small icebergs on the waterline (behind the floes)
-  for (const [x, h, w, t, sd] of [[140, 64, 40, 'peak', 11], [640, 44, 46, 'tab', 12], [1040, 56, 34, 'peak', 13], [1110, 30, 30, 'tab', 14]]) {
-    o += both(xx => E(xx, WL + 2, w * 1.08, 4, pal[2], ' opacity="0.22"') + iceberg(xx, WL, h, w, pal, t, sd) +
-      S(T`M${xx - w * 0.6} ${WL + 6}L${xx + w * 0.4} ${WL + 6}`, '#FFFFFF', 1.4, ' opacity="0.4"'), x, w + 6);
-  }
-  // distant small floes (thin)
-  for (const [x, w] of [[40, 34], [250, 26], [520, 30], [760, 22], [900, 38], [1180, 24]]) o += both(xx => floe(xx, w, pal, { th: 3 }).o, x, w + 4);
-  // the igloo on its floe
-  { const fl = floe(390, 92, pal); o += fl.o + igloo(400, fl.top + 2, 44, pal, m); }
-  // the fishing hut on its floe
-  { const fl = floe(820, 70, pal); o += fl.o + hut(808, fl.top + 2, 40, m); }
-  if (m === 'rainbow') o += sparkles([[150, WL - 58, 6], [420, WL - 50, 5], [650, WL - 40, 4], [1040, WL - 50, 5]]);
-  if (m === 'sunny') o += sparkles([[140, WL - 56, 4.5], [650, WL - 40, 4]], '#FFFFFF', 0.85);
-  return svg(1200, 300, o, '', `arctic mid ${m}; waterline y ${WL}`);
+  // the back counter: cabinet face with door lines + knobs (period 150 → tileable), the worktop strip on top
+  o += R(0, MID_WL + 2, W, 300 - MID_WL - 2, 'url(#cabF)');
+  let dl = ''; for (let x = 0; x <= W; x += 150) dl += T`M${x} ${MID_WL + 8}L${x} 300`;
+  o += S(dl, p.cabLine, 3);
+  for (let x = 0; x < W; x += 150) { o += R(x + 12, MID_WL + 16, 126, 60, 'none', OL(p.cabLine, 2) + op(0.7) + ' rx="6"'); o += C(x + 75, MID_WL + 24, 4, p.brass, OL(p.brassD, 1.5)); }
+  o += R(0, MID_WL - 6, W, 12, p.worktop, OL(p.worktopD, 3)) + R(0, MID_WL - 5, W, 3, '#FFFFFF', op(0.6));
+  o += R(0, MID_WL + 6, W, 6, '#000000', op(0.08));
+  // things on it (none crosses the seam)
+  o += oven(150, m) + jars(285, m) + sink(SINK_X, m) + basket(750, m) + rail(800, 1050, m) + canister(880, m) + mixer(1110, m);
+  // contact shadows
+  for (const [x, w] of [[150, 110], [325, 90], [SINK_X, 120], [750, 76], [880, 34], [970, 56], [1100, 60]]) o += E(x, MID_WL - 3, w, 3, '#000000', op(0.08));
+  return svg(1200, 300, o, defs, `kitchen back counter, mood ${m}; worktop line ${MID_WL}`);
 }
 
 // =====================================================================================================
-// GROUND (0 0 1200 260): the snowy shore — ice rim on the water, snow edge, banks, pebbles, cotton grass
+// GROUND: the front butcher-block counter
 // =====================================================================================================
-const BANKS = [[170, 150, 16], [610, 210, 20], [960, 130, 13]];   // [x, half-width, height above the edge]
-function shoreEdge(x) {
-  let y = GROUND_LINE + 5 * Math.sin(TAU * 2 * x / W + 0.7) + 3 * Math.sin(TAU * 5 * x / W + 2.1);
-  for (const [bx, bw, bh] of BANKS) {
-    let d = ((x - bx) % W + W) % W; if (d > W / 2) d -= W;
-    if (Math.abs(d) < bw) y -= bh * 0.5 * (1 + Math.cos(Math.PI * d / bw));
-  }
-  return y;
-}
 function ground(m) {
-  const S0 = SNOW[m], rnd = rng(311 + MOODS.indexOf(m) * 7);
-  let o = '', defs = '';
-  defs += lg('gr', [[0, S0.top], [0.3, S0.top], [1, S0.bot]], ' gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="260"');
-  const xs = []; for (let x = 0; x <= W; x += 6) xs.push(x);
-  const edge = xs.map(x => [x, shoreEdge(x)]);
-  // 1 the thin ice rim lying on the water in front of the snow (top ≈ edge − 10)
-  const rimTop = xs.map(x => [x, shoreEdge(x) - 8 - 2.5 * Math.sin(TAU * 9 * x / W)]);
-  o += P(poly([...rimTop, ...edge.slice().reverse().map(([x, y]) => [x, y + 4])]), S0.rim, ' opacity="0.92"');
-  o += S(line(rimTop), S0.rimLine, 1.6, ' opacity="0.55"');
-  o += S(line(rimTop.map(([x, y]) => [x, y + 2.2])), '#FFFFFF', 1.6, ' opacity="0.8"');
-  // 2 the snow body
-  o += P(poly([...edge, [W, 260], [0, 260]]), 'url(#gr)');
-  // soft shade just under the snow lip + the lip highlight
-  o += S(line(edge.map(([x, y]) => [x, y + 8])), S0.shade, 4, ' opacity="0.22"');
-  o += S(line(edge.map(([x, y]) => [x, y + 1.6])), S0.hi, 3, ' opacity="0.95"');
-  // banks: a soft blue shade on their right slope, following the snow edge
-  for (const [bx, bw, bh] of BANKS) o += both(xx => {
-    const top = [], bot = [];
-    for (let u = 0.05; u <= 1.0001; u += 0.05) { const x = xx + u * bw, e = shoreEdge(((x % W) + W) % W) + 4, th = (bh * 0.9 + 4) * Math.sin(Math.PI * Math.min(1, u * 1.1)); top.push([x, e]); bot.push([x, e + th]); }
-    return P(poly([...top, ...bot.reverse()]), S0.shade, ' opacity="0.35"');
-  }, bx, bw);
-  // 3 rows of soft snow mounds (shade crescent under a cover ellipse in the same gradient)
-  const rows = [[84, 7, 110, 13, 0.5], [134, 6, 140, 17, 0.5], [186, 5, 180, 22, 0.55], [238, 4, 210, 26, 0.55]];
-  rows.forEach(([y, n, rx, ry, a], ri) => {
-    for (let k = 0; k < n; k++) {
-      const x = (k + (ri % 2 ? 0.5 : 0.15) + ((k * 7 + ri * 3) % 5) * 0.04) * W / n, yy = y + ((k * 13 + ri) % 5) - 2;
-      o += both(xx => E(xx + rx * 0.05, yy + ry * 0.22, rx, ry, S0.shade, ` opacity="${a * 0.6}"`) + E(xx, yy, rx * 0.98, ry * 0.92, 'url(#gr)') +
-        S(T`M${xx - rx * 0.7} ${yy - ry * 0.45}Q${xx - rx * 0.3} ${yy - ry * 1.02} ${xx + rx * 0.1} ${yy - ry * 0.92}`, S0.hi, 2.4, ' opacity="0.85"'), x, rx + 4);
-    }
+  const p = PAL[m], r = rng(9);
+  const defs = lg('pn', [[0, p.panelL], [0.3, p.panel], [1, p.panelD]], V) + lg('lp', [[0, p.lipHi], [0.45, p.lip], [1, p.lipLo]], V) +
+    rg('fl', [[0, '#FFFFFF', 0.75], [0.6, '#FFFFFF', 0.35], [1, '#FFFFFF', 0]]);
+  let o = '';
+  // a soft shadow on whatever is behind, then the back edge
+  o += R(0, 20, W, 12, '#000000', op(0.1));
+  o += R(0, 24, W, 10, p.mapleBack, ' rx="2"');
+  // the maple top: horizontal strips (butcher block), staggered joints (period 1200), grain lines
+  const rows = [[32, 22], [54, 24], [78, 24], [102, 24], [126, 26]];
+  rows.forEach(([y, h], i) => {
+    o += R(0, y, W, h, i % 2 ? p.mapleAlt : p.maple);
+    let j = '', gr = '';
+    const step = [240, 300, 200, 400, 240][i], off = [0, 120, 60, 200, 150][i];
+    for (let x = off; x < W + off; x += step) { j += T`M${x % W} ${y + 2}L${x % W} ${y + h - 2}`; if (x % W === 0) j += T`M${W} ${y + 2}L${W} ${y + h - 2}`; }
+    for (let k = 0; k < 9; k++) { const gx = r() * W, gl = 60 + r() * 120, gy = y + 5 + r() * (h - 10); gr += gx + gl > W ? T`M${gx} ${gy}L${W} ${gy}M0 ${gy}L${gx + gl - W} ${gy}` : T`M${gx} ${gy}L${gx + gl} ${gy}`; }
+    o += S(gr, p.mapleGrain, 1.6, op(0.55)) + S(j, p.mapleJoint, 2) + R(0, y, W, 1.5, '#FFFFFF', op(0.25));
   });
-  // 4 rain: shallow puddles on the shore (before the pebbles / grass)
-  if (m === 'rain') {
-    for (const [x, y, rx] of [[90, 96, 46], [380, 150, 62], [700, 112, 40], [930, 200, 70], [1130, 140, 38]]) {
-      const ry = rx * 0.22;
-      o += both(xx => E(xx, y, rx, ry, '#9EB0C1', OL('#8396AA', 1.4)) + E(xx - rx * 0.1, y - ry * 0.15, rx * 0.78, ry * 0.6, '#B3C3D2') +
-        S(T`M${xx - rx * 0.55} ${y - ry * 0.2}L${xx - rx * 0.1} ${y - ry * 0.2}M${xx + rx * 0.05} ${y + ry * 0.25}L${xx + rx * 0.45} ${y + ry * 0.25}`, '#E4ECF2', 1.6, ' opacity="0.8"'), x, rx + 2);
-    }
+  // flour dustings + a few crumbs
+  for (const [x, y, w] of [[260, 70, 70], [560, 118, 52], [880, 60, 60], [1130, 104, 80]]) {
+    o += both(xx => E(xx, y, w, w * 0.32, 'url(#fl)'), x, w);
+    for (let k = 0; k < 8; k++) { const dx = (r() - 0.5) * w * 1.4, dy = (r() - 0.5) * w * 0.4; o += both(xx => C(xx + dx, y + dy, 1.4 + r() * 1.6, '#FFFFFF', op(0.8)), x, w); }
   }
-  // 5 pebbles (grey, half snowed-in), little clusters
-  const PEB = m === 'rain' ? ['#8E98A4', '#737E8C', '#A9B2BC'] : ['#A7AFB9', '#88929F', '#C3CAD2'];
-  const pebs = [[60, 168], [300, 96], [455, 226], [690, 176], [820, 92], [1010, 236], [1150, 190]];
-  for (const [px, py] of pebs) {
-    const n = 2 + Math.floor(rnd() * 2), sc = 0.8 + (py - 90) / 150 * 0.6;
-    const parts = []; for (let k = 0; k < n; k++) parts.push([(k - (n - 1) / 2) * 15 * sc + (rnd() - 0.5) * 4, (k % 2) * 4 * sc, (7 + rnd() * 5) * sc]);
-    o += both(xx => parts.map(([dx, dy, r]) => {
-      const cx = xx + dx, cy = py + dy;
-      return E(cx + 1, cy + r * 0.5, r * 1.15, r * 0.3, S0.shade, ' opacity="0.6"') + E(cx, cy, r, r * 0.68, PEB[0], OL(PEB[1], 1.3)) +
-        E(cx - r * 0.3, cy - r * 0.26, r * 0.32, r * 0.16, PEB[2]) + P(T`M${cx - r * 0.75} ${cy - r * 0.32}Q${cx} ${cy - r * 0.95} ${cx + r * 0.7} ${cy - r * 0.38}Q${cx} ${cy - r * 0.5} ${cx - r * 0.75} ${cy - r * 0.32}Z`, S0.hi);
-    }).join(''), px, 40);
-  }
-  // 6 arctic cotton grass tufts (muted sage blades, white fluffy heads)
-  const BL = m === 'rain' ? '#8E9A88' : '#A2AE90', BLd = m === 'rain' ? '#76826F' : '#86936F';
-  const tufts = [[120, 120], [395, 192], [540, 118], [760, 230], [880, 150], [1080, 104]];
-  const lean = m === 'breezy' ? 10 : m === 'rain' ? 3 : 2;
-  for (const [tx, ty] of tufts) {
-    const sc = 0.8 + (ty - 100) / 140 * 0.5;
-    o += both(xx => {
-      let s = E(xx, ty + 1, 14 * sc, 3.2 * sc, S0.shade, ' opacity="0.55"');
-      for (const [dx, hh, bend] of [[-7, 14, -6], [-3, 18, -2], [2, 16, 4], [6, 12, 7]]) s += S(T`M${xx + dx * sc * 0.5} ${ty}Q${xx + dx * sc} ${ty - hh * sc * 0.6} ${xx + (dx + bend) * sc} ${ty - hh * sc}`, BL, 1.8 * sc);
-      for (const [dx, hh] of [[-4, 30], [3, 36], [9, 26]]) {
-        const hx = xx + (dx + lean * hh / 36) * sc, hy = ty - hh * sc;
-        s += S(T`M${xx + dx * 0.3 * sc} ${ty}Q${xx + dx * sc} ${ty - hh * sc * 0.5} ${hx} ${hy}`, BLd, 1.2 * sc);
-        s += C(hx + lean * 0.12 * sc, hy - 1, 4.4 * sc, '#FFFFFF', OL(m === 'rain' ? '#B9C3CD' : '#D4DCE4', 1)) + C(hx - 1.2 * sc, hy - 2.2 * sc, 1.6 * sc, S0.hi);
-      }
-      return s;
-    }, tx, 26);
-  }
-  // 7 mood touches
-  if (m === 'breezy') {   // wind-blown snow streaks hugging the drifts
-    for (let i = 0; i < 9; i++) {
-      const x = (i + 0.3) * W / 9 + (rnd() - 0.5) * 50, y = 64 + rnd() * 170, L = 50 + rnd() * 50;
-      o += both(xx => S(T`M${xx} ${y}Q${xx + L * 0.5} ${y - 5} ${xx + L} ${y - 1}`, S0.hi, 2.4, ' opacity="0.9"') + S(T`M${xx + L * 0.1} ${y + 4}Q${xx + L * 0.5} ${y} ${xx + L * 0.8} ${y + 3}`, S0.shade, 1.4, ' opacity="0.5"'), x, L + 4);
-    }
-  }
-  if (m === 'rainbow' || m === 'sunny') {
-    const n = m === 'rainbow' ? 16 : 9;
-    for (let i = 0; i < n; i++) { const x = (i + 0.5) * W / n + (rnd() - 0.5) * 40, y = 60 + rnd() * 185, s = 3 + rnd() * 3.5; o += both(xx => P(star4(xx, y, s), m === 'rainbow' && i % 3 === 1 ? '#FFF1F7' : '#FFFFFF', ' opacity="0.95"'), x, s); }
-  }
-  for (let i = 0; i < 20; i++) { const x = 10 + rnd() * (W - 20), y = 60 + rnd() * 190; o += both(xx => C(xx, y, 1 + rnd() * 0.8, S0.hi, ' opacity="0.8"'), x, 3); }
-  return svg(1200, 260, o, defs, `arctic shore ${m}; snow edge ≈ y ${GROUND_LINE}`);
+  for (let k = 0; k < 10; k++) o += C(r() * 1160 + 20, 40 + r() * 100, 1.8 + r() * 1.2, p.breadD, op(0.5));
+  // a rolling pin lying on the top
+  o += R(640, 72, 150, 20, p.woodL, OL(p.woodD, 3) + ' rx="10"') + R(622, 76, 22, 12, p.wood, OL(p.woodD, 2.5) + ' rx="6"') + R(786, 76, 22, 12, p.wood, OL(p.woodD, 2.5) + ' rx="6"') + R(652, 76, 120, 4, '#FFFFFF', op(0.5) + ' rx="2"');
+  o += E(715, 96, 92, 4, '#000000', op(0.08));
+  // the rounded front lip
+  o += R(0, 148, W, 26, 'url(#lp)') + R(0, 150, W, 3, '#FFFFFF', op(0.45)) + R(0, 172, W, 3, p.lipLo);
+  // the cream painted front panel: framed panels (period 300) + a shadow under the lip
+  o += R(0, 175, W, 85, 'url(#pn)') + R(0, 175, W, 8, '#000000', op(0.1));
+  for (let x = 0; x < W; x += 300) { o += R(x + 18, 192, 264, 56, 'none', OL(p.panelLine, 3) + ' rx="8"') + R(x + 22, 196, 256, 4, '#FFFFFF', op(0.45) + ' rx="2"'); o += R(x - 3, 175, 6, 85, p.panelD); }
+  o += R(W - 3, 175, 6, 85, p.panelD);
+  return svg(1200, 260, o, defs, `kitchen front counter, mood ${m}; back edge ${GROUND_LINE}, lip ${GROUND_LIP}; bottom fill ${GROUND_BOTTOM[m]}`);
 }
 
 // =====================================================================================================
-// SUN, MOON, CLOUDS, RAINBOW
+// SUN, CLOUDS, RAINBOW
 // =====================================================================================================
 function sun() {
   const d = rg('h', [[0, '#FFF8E2', 0.9], [0.45, '#FFF4DA', 0.4], [1, '#FFF4DA', 0]]);
@@ -385,17 +490,9 @@ function sun() {
   for (let k = 0; k < 12; k++) { const a = k * 30 * D2R; rays += S(T`M${100 + 56 * Math.cos(a)} ${100 + 56 * Math.sin(a)}L${100 + (k % 2 ? 66 : 72) * Math.cos(a)} ${100 + (k % 2 ? 66 : 72) * Math.sin(a)}`, '#FFF1C8', 5, ' opacity="0.8"'); }
   return svg(200, 200, C(100, 100, 98, 'url(#h)') + rays + C(100, 100, 46, '#FFF0C4', OL('#F0D8A4', 4)) + C(100, 100, 38, '#FFF9E6') + E(86, 84, 13, 8, '#FFFFFF', ' opacity="0.85" transform="rotate(-35 86 84)"'), d);
 }
-function moon() {
-  const d = rg('g', [[0, '#ECE8FF', 0.5], [0.5, '#DCD8FF', 0.18], [1, '#DCD8FF', 0]]);
-  const cres = 'M100 54A46 46 0 1 0 140 122.6A40 40 0 0 1 100 54Z';
-  return svg(200, 200, C(100, 100, 98, 'url(#g)') + P(cres, '#FBF4DE', OL('#DCD0B0', 3.5)) +
-    P('M88 63Q67 76 65 100Q65 117 74 130', 'none', OL('#FFFFFF', 4) + ' opacity="0.65"') + C(78, 112, 4, '#EADFC0') + C(92, 136, 3, '#EADFC0') + C(70, 90, 2.6, '#EADFC0'), d);
-}
-// white puffy cloud with a NEUTRAL cool-grey underside: render tints it per mood ('source-atop'), so a grey tint gives a
-// soft rain cloud whose shading survives (the shade is darker than the top in every tint).
 function cloud(type) {
   const blobs = type === 'a' ? [[66, 92, 34], [114, 70, 46], [170, 62, 44], [214, 82, 36], [250, 98, 26], [38, 104, 22]] : [[58, 94, 26], [98, 78, 34], [146, 72, 40], [194, 84, 32], [234, 98, 24], [34, 106, 18]];
-  const sh = '#D9DFE8', ol = '#C9D1DD';
+  const sh = '#E2E2EA', ol = '#D2D2DE';
   const base = 'M22 104Q22 126 46 126L258 126Q280 126 278 106L272 96L26 96Z';
   let o = P(base, sh, OL(ol, 3));
   for (const [x, y, r] of blobs) o += C(x, y, r, sh, OL(ol, 3));
@@ -403,87 +500,75 @@ function cloud(type) {
   for (const [x, y, r] of blobs) o += C(x, y, r, sh);
   for (const [x, y, r] of blobs) o += C(x - r * 0.1, y - r * 0.13, r * 0.85, '#FFFFFF');
   o += P('M32 104Q36 114 52 114L248 114Q266 114 268 104Z', '#FFFFFF');
-  o += S('M40 120L262 120', '#C5CEDA', 3, ' opacity="0.7"');
   o += E(type === 'a' ? 104 : 90, type === 'a' ? 50 : 60, 16, 7, '#FFFFFF') + S(arc(type === 'a' ? 160 : 140, type === 'a' ? 55 : 66, 34, 205 * D2R, 255 * D2R), '#FFFFFF', 3);
   return svg(300, 140, o);
 }
-function rainbow() {
-  // the celebration rainbow: soft pastel bands with white edges, little snowy ice floes at both feet (0 0 600 300)
+function rainbow() {   // the celebration rainbow: soft pastel bands, a little cloud puff at each foot (0 0 600 300)
   const bands = ['#F4A9B6', '#F8C9A2', '#F6E2A4', '#C0E2BE', '#AACFEE', '#C8B9EC'];
   const cx = 300, cy = 286, r0 = 262, bw = 18;
   let o = S(arc(cx, cy, r0 + 2, Math.PI, 2 * Math.PI), '#FFFFFF', 6, ' opacity="0.8"');
   bands.forEach((col, i) => { o += S(arc(cx, cy, r0 - bw * (i + 0.5), Math.PI, 2 * Math.PI), col, bw + 0.8); });
   o += S(arc(cx, cy, r0 - bw * 6 - 2, Math.PI, 2 * Math.PI), '#FFFFFF', 4, ' opacity="0.7"');
-  o += S(arc(cx, cy, r0 - bw * 1.5, 205 * D2R, 250 * D2R), '#FFFFFF', 4, ' opacity="0.55"');
-  const foot = fx => {
-    let s = E(fx, 284, 74, 13, '#C6DFF0', OL('#93B8D2', 2.5)) + R(fx - 74, 270, 148, 14, '#C6DFF0') + E(fx, 270, 74, 13, '#F7FCFF', OL('#93B8D2', 2.5));
-    for (const [x, y, r] of [[fx - 34, 264, 18], [fx - 6, 256, 24], [fx + 26, 262, 18]]) s += C(x, y, r, '#E6F1F8', OL('#BCD3E4', 2)) ;
-    for (const [x, y, r] of [[fx - 34, 264, 18], [fx - 6, 256, 24], [fx + 26, 262, 18]]) s += C(x - r * 0.1, y - r * 0.12, r * 0.82, '#FFFFFF');
-    return s + P(star4(fx + 40, 240, 7), '#FFFFFF');
-  };
+  const foot = fx => { let s = ''; for (const [x, y, r] of [[fx - 34, 270, 20], [fx - 4, 260, 27], [fx + 28, 270, 20]]) s += C(x, y, r, '#EDEAF3', OL('#D3CEDF', 2)); for (const [x, y, r] of [[fx - 34, 270, 20], [fx - 4, 260, 27], [fx + 28, 270, 20]]) s += C(x - r * 0.1, y - r * 0.12, r * 0.82, '#FFFFFF'); return s + P(star4(fx + 40, 236, 7), '#FFFFFF'); };
   o += foot(cx - (r0 - bw * 3)) + foot(cx + (r0 - bw * 3));
   return svg(600, 300, o);
 }
 
 // =====================================================================================================
-// PARTICLES (0 0 32 32; mist 0 0 64 32). Mostly white / pale so the renderer's tint (multiply) works.
+// PARTICLES (0 0 32 32; mist 0 0 64 32). Mostly white / pale so the renderer's tint works.
 // =====================================================================================================
-function flakePath(cx, cy, r) {
-  let d = '';
-  for (let k = 0; k < 6; k++) {
-    const a = (k * 60 - 90) * D2R, c = Math.cos(a), s = Math.sin(a), px = -s, py = c;
-    d += T`M${cx} ${cy}L${cx + c * r} ${cy + s * r}`;
-    const b = r * 0.55, bl = r * 0.3;
-    d += T`M${cx + c * b} ${cy + s * b}L${cx + c * (b + bl * 0.7) + px * bl} ${cy + s * (b + bl * 0.7) + py * bl}M${cx + c * b} ${cy + s * b}L${cx + c * (b + bl * 0.7) - px * bl} ${cy + s * (b + bl * 0.7) - py * bl}`;
-  }
-  return d;
-}
 function particles() {
   const out = {};
-  out.mist = svg(64, 32, E(32, 17, 31, 12, 'url(#m)') + E(22, 15, 16, 8, 'url(#m)') + E(44, 18, 16, 8, 'url(#m)'),
-    rg('m', [[0, '#FFFFFF', 0.7], [0.6, '#FFFFFF', 0.3], [1, '#FFFFFF', 0]]));
-  out.mote = svg(32, 32, C(16, 16, 15, 'url(#m)') + C(16, 16, 3, '#FFFFFF', ' opacity="0.95"'), rg('m', [[0, '#F4FAFF', 0.85], [0.4, '#EEF6FF', 0.3], [1, '#EEF6FF', 0]]));
+  // mist → a steam wisp: a soft S-curl rising (white, fading at both ends)
+  out.mist = svg(64, 32, S('M6 26Q16 26 20 18T34 10T52 8T62 4', 'url(#m)', 9) + S('M8 26Q17 25 21 18T35 10', '#FFFFFF', 3.4, op(0.55)) + C(52, 9, 5, '#FFFFFF', op(0.3)),
+    lg('m', [[0, '#FFFFFF', 0], [0.3, '#FFFFFF', 0.55], [0.75, '#FFFFFF', 0.4], [1, '#FFFFFF', 0]], ' x1="0" y1="0" x2="1" y2="0"'));
+  // mote → a flour mote floating in a sunbeam (pale gold glow, cream core; tintable)
+  out.mote = svg(32, 32, C(16, 16, 15, 'url(#m)') + C(16, 16, 3, '#FFFBEE', op(0.95)), rg('m', [[0, '#FFF1CF', 0.85], [0.4, '#FFEBC0', 0.3], [1, '#FFEBC0', 0]]));
   out.sparkle = svg(32, 32, C(16, 16, 15, 'url(#k)') + P(star4(16, 16, 15, 0.12), '#FFFFFF') + P(star4(16, 16, 8, 0.14), '#FFFFFF') + C(16, 16, 2.4, '#FFFFFF'),
-    rg('k', [[0, '#F2F9FF', 0.65], [1, '#F2F9FF', 0]]));
+    rg('k', [[0, '#FFF6E2', 0.65], [1, '#FFF6E2', 0]]));
   out.star = svg(32, 32, C(16, 16, 15, 'url(#t)') + P(star5(16, 17, 12, 0.48), '#FFF6D8', OL('#EED9A0', 1.2)) + C(14, 14, 2.4, '#FFFFFF'),
     rg('t', [[0, '#FFF6DA', 0.5], [1, '#FFF6DA', 0]]));
-  // glint: a crisp sun sparkle on the snow (white core, faint warm-gold halo, a small second sparkle)
+  // glint → a warm sun glint (sunny: on the glass / pots)
   out.glint = svg(32, 32, C(14, 16, 13, 'url(#g)') + P(star4(14, 16, 12, 0.1), '#FFFFFF') + P(star4(14, 16, 6, 0.12), '#FFFDF2') +
     P(star4(25, 7, 4.5, 0.14), '#FFFFFF', ' opacity="0.9"') + C(14, 16, 1.8, '#FFFFFF'),
     rg('g', [[0, '#FFF3C8', 0.7], [0.5, '#FFF3C8', 0.22], [1, '#FFF3C8', 0]]));
-  // drift: a wind-blown snow puff with a trailing tail (moves → right)
-  out.drift = svg(32, 32, P('M2 18Q10 13 20 13.5L20 21.5Q10 22 2 18Z', 'url(#d)') + C(22, 17.5, 6.2, '#E8EFF6') + C(26.5, 16.5, 4.2, '#E8EFF6') +
+  // drift → a drifting flour wisp (moves → right)
+  out.drift = svg(32, 32, P('M2 18Q10 13 20 13.5L20 21.5Q10 22 2 18Z', 'url(#d)') + C(22, 17.5, 6.2, '#EEE8DE') + C(26.5, 16.5, 4.2, '#EEE8DE') +
     C(21.4, 16.6, 5.2, '#FFFFFF') + C(26, 15.8, 3.4, '#FFFFFF') + C(10, 15.5, 1.4, '#FFFFFF', ' opacity="0.8"') + C(6, 20, 1.1, '#FFFFFF', ' opacity="0.7"'),
     lg('d', [[0, '#FFFFFF', 0], [1, '#FFFFFF', 0.85]], ' x1="0" y1="0" x2="1" y2="0"'));
-  // flake: a 6-point snowflake (white, soft cool outline so it reads on white sky / snow)
-  out.flake = svg(32, 32, C(16, 16, 15, 'url(#f)') + S(flakePath(16, 16, 12.5), '#B9D0E2', 4.2) + S(flakePath(16, 16, 12.5), '#FFFFFF', 2.2) + C(16, 16, 2.6, '#FFFFFF', OL('#B9D0E2', 1)),
+  // flake → a sugar crystal sparkle (harmless)
+  out.flake = svg(32, 32, C(16, 16, 15, 'url(#f)') + P(poly([[16, 6], [24, 14], [20, 25], [11, 24], [8, 13]]), '#FFFFFF', OL('#E4D9C6', 1.4)) + P(poly([[16, 6], [24, 14], [16, 15]]), '#FFF8EC'),
     rg('f', [[0, '#FFFFFF', 0.45], [1, '#FFFFFF', 0]]));
-  // drop: a vertical rain streak (thin tail on top → round head at the bottom), pale blue-white
-  out.drop = svg(32, 32, P('M16 1Q16.6 14 18.6 24Q19 29 16 29.6Q13 29 13.4 24Q15.4 14 16 1Z', 'url(#r)', OL('#9DB5CB', 0.9)) + E(15.2, 25, 1, 1.8, '#FFFFFF', ' opacity="0.9"'),
-    lg('r', [[0, '#EAF3FB', 0], [0.5, '#EAF3FB', 0.7], [1, '#F4F9FD', 1]], V));
-  // splash: droplets jumping out of a ring (water / shore)
-  out.splash = svg(32, 32, E(16, 25, 12.5, 4.2, 'none', OL('#FFFFFF', 2) + ' opacity="0.9"') + E(16, 25, 6.5, 2.1, 'none', OL('#E3EEF7', 1.3) + ' opacity="0.8"') +
-    S('M8.5 22Q7 16 5 13M23.5 22Q25 16 27 13M16 21Q16 14 16 10', '#FFFFFF', 1.8, ' opacity="0.85"') +
-    C(4.6, 11.4, 2.2, '#FFFFFF', OL('#A9C3DA', 0.8)) + C(27.4, 11.4, 2.2, '#FFFFFF', OL('#A9C3DA', 0.8)) + C(16, 7.6, 2.5, '#FFFFFF', OL('#A9C3DA', 0.8)) + C(10.5, 9.5, 1.4, '#FFFFFF') + C(21.6, 9, 1.5, '#FFFFFF'));
-  // firefly → a tiny 6-point glitter snowflake with a soft white-gold glow (rainbow chapter surprise)
-  out.firefly = svg(32, 32, C(16, 16, 15, 'url(#ff)') + S(flakePath(16, 16, 8.5), '#FFF6D6', 2.4) + C(16, 16, 2.4, '#FFFFF6'),
-    rg('ff', [[0, '#FFF6D0', 0.8], [0.4, '#FFF3C4', 0.3], [1, '#FFF3C4', 0]]));
-  // ember → a tiny pale ice crumb with a cool glow (unused)
-  out.ember = svg(32, 32, C(16, 16, 15, 'url(#e)') + P(poly([[11, 19], [14, 11], [21, 12], [22, 19], [16, 22]]), '#EEF6FC', OL('#B5CDE0', 1.2)) + P(poly([[14, 11], [21, 12], [17, 15]]), '#FFFFFF'),
-    rg('e', [[0, '#E4F1FB', 0.6], [0.5, '#E4F1FB', 0.2], [1, '#E4F1FB', 0]]));
-  // leaf → a pale willow leaf (unused here)
-  out.leaf = svg(32, 32, `<g transform="rotate(-30 16 16)">` + P('M16 4Q25 9 24 18Q22.5 26 16 28Q9.5 26 8 18Q7 9 16 4Z', '#D6E2C8', OL('#9FB08C', 1.4)) +
-    P('M16 4Q25 9 24 18Q22.5 26 16 28Q21 18 16 4Z', '#C3D2B2', ' opacity="0.8"') + S('M16 6L16 26', '#9FB08C', 1) + `</g>`);
-  // butterfly → pale arctic butterfly (unused here)
-  out.butterfly = svg(32, 32, P('M15.5 15Q8 4 3.5 8Q1 13 7 16Q2 21 6.5 25Q11 27 15.5 18Z', '#E8EEF8', OL('#A9B6CC', 1.4)) +
-    P('M16.5 15Q24 4 28.5 8Q31 13 25 16Q30 21 25.5 25Q21 27 16.5 18Z', '#DDE6F4', OL('#A9B6CC', 1.4)) +
-    C(7.5, 11, 2.2, '#F4DDE6') + C(24.5, 11, 2.2, '#F4DDE6') + R(15, 10, 2, 13, '#6E7A8E', ' rx="1"') + S('M15.6 10.5Q14 7 12.5 6M16.4 10.5Q18 7 19.5 6', '#6E7A8E', 1));
+  // drop → a rain streak on / behind the glass (vertical, the weather rotates it by the wind; drawn only inside the panes)
+  out.drop = svg(32, 32, P('M16 1Q16.6 14 18.4 24Q18.8 29 16 29.6Q13.2 29 13.6 24Q15.4 14 16 1Z', 'url(#r)', OL('#9DB5CB', 0.9)) + E(15.2, 25, 1, 1.8, '#FFFFFF', op(0.9)),
+    lg('r', [[0, '#EAF3FB', 0], [0.5, '#EAF3FB', 0.7], [1, '#F4F9FD']], V));
+  // drip → a water bead sliding down the glass with a faint wet trail above it (rain, pane)
+  out.drip = svg(32, 32, P('M14.6 1L17.4 1L18 19L14 19Z', 'url(#t)') + C(16, 23, 6.4, '#EEF5FB', op(0.85) + OL('#93A9BF', 1.1)) +
+    E(16, 25.6, 4.2, 2.2, '#C9D7E5', op(0.7)) + C(13.8, 20.6, 1.9, '#FFFFFF') + C(18.6, 25, 0.9, '#FFFFFF', op(0.8)),
+    lg('t', [[0, '#FFFFFF', 0], [1, '#FFFFFF', 0.55]], V));
+  // splash → a little flour splash (the landing-clatter puff)
+  out.splash = svg(32, 32, E(16, 25, 12.5, 4.2, '#FFFFFF', op(0.6)) + S('M8.5 22Q7 16 5 13M23.5 22Q25 16 27 13M16 21Q16 14 16 10', '#FFFFFF', 2, op(0.85)) +
+    C(4.6, 11.4, 2.2, '#FFFFFF', OL('#E0D6C6', 0.8)) + C(27.4, 11.4, 2.2, '#FFFFFF', OL('#E0D6C6', 0.8)) + C(16, 7.6, 2.5, '#FFFFFF', OL('#E0D6C6', 0.8)));
+  // firefly → a tiny 5-point twinkle star with a pale-gold glow (harmless; the soap bubbles are drawn by DrumArt.drawFirefly)
+  out.firefly = svg(32, 32, C(16, 16, 15, 'url(#ff)') + P(star5(16, 16.6, 8.5, 0.46), '#FFF6CF', OL('#F2DC92', 1)) + C(16, 16, 2.2, '#FFFFFA'),
+    rg('ff', [[0, '#FFF3B0', 0.85], [0.4, '#FFF3B0', 0.32], [1, '#FFF3B0', 0]]));
+  // ember → a warm crumb with a soft glow (harmless)
+  out.ember = svg(32, 32, C(16, 16, 15, 'url(#e)') + P(poly([[11, 19], [14, 11], [21, 12], [22, 19], [16, 22]]), '#E9C090', OL('#B98856', 1.2)) + P(poly([[14, 11], [21, 12], [17, 15]]), '#F6DDB6'),
+    rg('e', [[0, '#FFE2B0', 0.6], [0.5, '#FFE2B0', 0.2], [1, '#FFE2B0', 0]]));
+  // leaf → a small green-gold leaf blown in through the window (breezy; tumbles: drawn rotated by the weather)
+  out.leaf = svg(32, 32, `<g transform="rotate(-30 16 16)">` + P('M16 3Q26 9 24.5 18Q23 26 16 29Q9 26 7.5 18Q6 9 16 3Z', 'url(#lf)', OL('#6F8F4A', 1.5)) +
+    P('M16 3Q26 9 24.5 18Q23 26 16 29Q21.5 18 16 3Z', '#7E9E52', op(0.35)) + S('M16 5L16 30', '#6F8F4A', 1.3) +
+    S('M16 12L11.5 9M16 17L10.5 14M16 22L11 19.5M16 12L20.5 9M16 17L21.5 14M16 22L21 19.5', '#6F8F4A', 0.9, op(0.7)) + `</g>`,
+    lg('lf', [[0, '#C9CF6E'], [0.55, '#A6C46E'], [1, '#8DB466']], ' x1="0" y1="0" x2="0" y2="1"'));
+  out.butterfly = svg(32, 32, P('M15.5 15Q8 4 3.5 8Q1 13 7 16Q2 21 6.5 25Q11 27 15.5 18Z', '#F3EADF', OL('#BCAE9C', 1.4)) +
+    P('M16.5 15Q24 4 28.5 8Q31 13 25 16Q30 21 25.5 25Q21 27 16.5 18Z', '#EDE2D4', OL('#BCAE9C', 1.4)) +
+    C(7.5, 11, 2.2, '#F4DDE6') + C(24.5, 11, 2.2, '#F4DDE6') + R(15, 10, 2, 13, '#7A6E62', ' rx="1"') + S('M15.6 10.5Q14 7 12.5 6M16.4 10.5Q18 7 19.5 6', '#7A6E62', 1));
   out.dot = svg(32, 32, C(16, 16, 13, '#FFFFFF') + P('M3 16a13 13 0 1 0 26 0a13 13 0 1 0 -26 0ZM3.6 14.8a11.2 11.2 0 1 0 22.4 0a11.2 11.2 0 1 0 -22.4 0Z', '#DADADA', ' fill-rule="evenodd"') + E(11.5, 11, 4.2, 2.8, '#FFFFFF', ' transform="rotate(-35 11.5 11)"'));
   out.confetti_a = svg(32, 32, `<g transform="rotate(18 16 16)"><rect x="8" y="11" width="16" height="10" rx="2.5" fill="#FFFFFF"/><rect x="8" y="16.5" width="16" height="4.5" rx="2" fill="#D8D8D8"/></g>`);
   out.confetti_b = svg(32, 32, S('M5 21Q9 11 13 19T21 17T27 11', '#DADADA', 4.6) + S('M5 20.3Q9 10.3 13 18.3T21 16.3T27 10.3', '#FFFFFF', 2.6));
-  // dust → a snow puff (white with a cool blue-grey underside; tintable)
-  out.dust = svg(32, 32, C(11, 19, 7.5, '#DCE6EF') + C(17, 14, 9, '#DCE6EF') + C(23, 19.5, 6.5, '#DCE6EF') + R(5, 19, 23, 7.5, '#DCE6EF', ' rx="3.7"') +
-    C(10.2, 18, 6, '#FFFFFF') + C(16.2, 12.8, 7.4, '#FFFFFF') + C(22.4, 18.5, 5, '#FFFFFF') + C(6, 10, 1.4, '#FFFFFF') + C(27, 9, 1.2, '#FFFFFF') + C(24, 5, 1, '#FFFFFF'));
+  // dust → a FLOUR PUFF (white with a warm cream underside; tintable) + a few flour specks
+  out.dust = svg(32, 32, C(11, 19, 7.5, '#EFE6D8') + C(17, 14, 9, '#EFE6D8') + C(23, 19.5, 6.5, '#EFE6D8') + R(5, 19, 23, 7.5, '#EFE6D8', ' rx="3.7"') +
+    C(10.2, 18, 6, '#FFFFFF') + C(16.2, 12.8, 7.4, '#FFFFFF') + C(22.4, 18.5, 5, '#FFFFFF') + C(5, 9, 1.6, '#FFFFFF') + C(27, 8, 1.3, '#FFFFFF') + C(23, 4, 1.1, '#FFFFFF') + C(9, 4, 1, '#FFFFFF'));
   out.note = svg(32, 32, C(16, 16, 15, 'url(#n)') +
     P('M19 5L19 21.5', 'none', OL('#DCDCDC', 4.2)) + P('M19 5L19 21.5', 'none', OL('#FFFFFF', 2.4)) +
     P('M19 4.5Q25.5 6.5 26 12.5Q23.5 9.5 19.5 9.5Z', '#FFFFFF', OL('#DCDCDC', 1.2)) +
@@ -498,10 +583,11 @@ function main() {
   fs.mkdirSync(env, { recursive: true }); fs.mkdirSync(par, { recursive: true });
   const wr = (dir, n, s) => fs.writeFileSync(path.join(dir, n + '.svg'), s);
   for (const m of MOODS) { wr(env, 'far_' + m, far(m)); wr(env, 'mid_' + m, mid(m)); wr(env, 'ground_' + m, ground(m)); }
-  wr(env, 'sun', sun()); wr(env, 'moon', moon()); wr(env, 'cloud_a', cloud('a')); wr(env, 'cloud_b', cloud('b')); wr(env, 'rainbow', rainbow());
+  wr(env, 'sun', sun()); wr(env, 'cloud_a', cloud('a')); wr(env, 'cloud_b', cloud('b')); wr(env, 'rainbow', rainbow());
+  try { fs.unlinkSync(path.join(env, 'moon.svg')); } catch (e) { /* already gone */ }   // no night in the kitchen band
   const ps = particles();
   for (const k of Object.keys(ps)) wr(par, k, ps[k]);
-  console.log('wrote env (' + MOODS.length * 3 + ' layers + sun, moon, clouds, rainbow) and particles: ' + Object.keys(ps).join(', '));
+  console.log('wrote env (' + MOODS.length * 3 + ' layers + sun, clouds, rainbow) and particles: ' + Object.keys(ps).join(', '));
 }
-module.exports = { MOODS, SKY, SEA, GROUND_BOTTOM, RIM, FAR_HZ, MID_WL, GROUND_LINE, SNOW, PAL };
+module.exports = { MOODS, SKY, WALL, GROUND_BOTTOM, MID_WL, GROUND_LINE, GROUND_LIP, SINK_X, WIN, GLASS, PAL, TOWN, LIGHT };
 if (require.main === module) main();

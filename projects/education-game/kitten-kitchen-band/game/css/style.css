@@ -1,4 +1,4 @@
-/* Miu's Ice Band — mobile-first shell (iPhone / iPad Safari, portrait + landscape). Camp palette: warm log-wood rims
+/* Miu's Kitchen Band — mobile-first shell (iPhone / iPad Safari, portrait + landscape). Camp palette: warm log-wood rims
  * (the drum beam), cocoa ink, cream panels (answer colours stay for the drums only). */
 :root {
   --ink: #2f3a5e;
@@ -232,7 +232,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
   .toggle { min-height: 40px; }
 }
 
-/* the HUD keeps a visible edge over pale skies and snow */
+/* the HUD keeps a visible edge over the pale kitchen wall */
 .hud-stars, .hud-dots, #hud .icon-btn { border: 3px solid var(--rim); }
 
 /* ---------- QA round 1 fixes ---------- */

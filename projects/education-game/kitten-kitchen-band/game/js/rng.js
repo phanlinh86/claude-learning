@@ -1,4 +1,4 @@
-/* Miu's Ice Band — KB.RNG (seeded mulberry32, same style as the sister games)
+/* Miu's Kitchen Band — KB.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes KB.World,
  * KB.Content, KB.Weather and KB.Bot deterministic.
  *

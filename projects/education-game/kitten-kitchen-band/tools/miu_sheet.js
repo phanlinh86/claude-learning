@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Miu's Ice Band — contact sheets for character artist A's SVGs.
+// Miu's Kitchen Band — contact sheets for character artist A's SVGs.
 // Run from the game folder root:  python3 tools/art_miu.py && node tools/miu_sheet.js
-//   → docs/art/miu_sheet.png     (every Miu frame at in-game size (300 box at 230 px ≈ 195 px tall penguin) on light snow / sea blue / grey rain)
-//     docs/art/miu_3x.png        (every Miu frame at 3× in-game size on snow, sea and rain)
-//     docs/art/miu_surprise.png  (seal, seal_clap, puffin, puffin_sing at in-game size and 3× on the 3 backgrounds)
+//   → docs/art/miu_sheet.png     (every Miu frame at in-game size (300 box at 230 px ≈ 205 px tall kitten) on cream wall / wood counter / dark)
+//     docs/art/miu_3x.png        (every Miu frame at 3× in-game size on wall, counter and dark)
+//     docs/art/miu_surprise.png  (chick, chick_flap, robin, robin_sing at in-game size and 3× on the 3 backgrounds)
 //     docs/art/miu_icon.png      (icon at 512 / 180 / 60)
 //     docs/art/miu_bbox.json     (measured opaque bounding box of every file, viewBox px; Miu boxes merged into miu_hand.json)
 'use strict';
@@ -15,11 +15,11 @@ const ROOT = path.join(__dirname, '..');
 const CH = path.join(ROOT, 'game', 'assets', 'default', 'characters');
 const OUT = path.join(ROOT, 'docs', 'art');
 const POSES = ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'point', 'dance', 'beat', 'full_wave'];
-const OTHERS = [['seal', 160, 120], ['seal_clap', 160, 120], ['puffin', 120, 100], ['puffin_sing', 120, 100]];
+const OTHERS = [['chick', 160, 120], ['chick_flap', 160, 120], ['robin', 120, 100], ['robin_sing', 120, 100]];
 const BG = {
-  snow: 'linear-gradient(#E6F7FF,#F4FAFF 60%,#DCE9F4)',
-  sea: 'linear-gradient(#7CC0E4,#4E97C8)',
-  rain: 'linear-gradient(#8C9DB4,#C9D4E2)',
+  wall: '#F6E7CC',
+  counter: '#C9935F',
+  dark: '#3A2E2A',
 };
 const uri = f => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
 
@@ -48,13 +48,13 @@ async function shot(page, html, file) {
   await shot(page, [0, 1, 2].map(r => row(bgs[r], miu.slice(r * 4, r * 4 + 4).map(s => [s, 690, 690]))).join(''), 'miu_3x.png');
 
   const oth = OTHERS.map(([n, w, h]) => [uri(path.join(CH, n + '.svg')), w, h]);
-  // in-game: seal ≈ 136 px wide box, puffin ≈ 90 px wide box
-  const small = oth.map(([s, w, h]) => [s, w * (h === 120 ? 0.8 : 0.7), h * (h === 120 ? 0.8 : 0.7)]);
+  // in-game: chick ≈ 136 px wide box, robin ≈ 90 px wide box (×0.85 / ×0.75)
+  const small = oth.map(([s, w, h]) => [s, w * (h === 120 ? 0.85 : 0.75), h * (h === 120 ? 0.85 : 0.75)]);
   const big = oth.map(([s, w, h]) => [s, w * 3, h * 3]);
   await shot(page, Object.values(BG).map(bg => row(bg, [...small, ...big])).join(''), 'miu_surprise.png');
 
   const icon = uri(path.join(ROOT, 'game', 'assets', 'default', 'icon.svg'));
-  await shot(page, row('#FFFFFF', [[icon, 512, 512], [icon, 180, 180], [icon, 60, 60]]) + row('#1C2338', [[icon, 180, 180], [icon, 60, 60]]), 'miu_icon.png');
+  await shot(page, row('#FFFFFF', [[icon, 512, 512], [icon, 180, 180], [icon, 60, 60]]) + row('#3A2E2A', [[icon, 180, 180], [icon, 60, 60]]), 'miu_icon.png');
 
   // measured opaque bounding boxes (alpha > 8) in viewBox px
   const files = [...POSES.map(p => ['miu_' + p, 300, 300]), ...OTHERS];

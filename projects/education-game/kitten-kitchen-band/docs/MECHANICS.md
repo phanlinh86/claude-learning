@@ -1,4 +1,45 @@
-# Miu's Ice Band — Mechanics (`KB.CONFIG`, layout, motion, render contract, events, playtest numbers)
+# Miu's Kitchen Band — Mechanics (`KB.CONFIG`, layout, motion, render contract, events, playtest numbers)
+
+## Kitchen band changes (DESIGN §K — overrides the ice-band text below where they differ)
+Internal names / APIs / events are unchanged; only their meaning and a few numbers moved.
+- **Content**: `KB.ANIMALS = ['cow','duck','pig','frog','sheep','hen','mouse']` (Miu is the cat, so no cat). `KB.TOY_WORDS` EN cow,
+  duck, pig, frog, sheep, hen, mouse → initials C D P F S H M (7 distinct); VI bò, vịt, heo, ếch, cừu, gà, chuột → B V H — C G C
+  (ếch starts with Ê, not in the VI letter pool, so the frog sits out VI `initial` rounds; 5 distinct). `initialPool` EN 7 / VI 5 (both
+  ≥ the 5-pot cap, so `initial` rounds are no longer shortened). All generator self-checks and colour-pair rules unchanged.
+- **Shelves, not floes** (`cushion*` = the wall shelf + pot holder): `bobAmp` **1** px (was 3), `floeTiltAmp` **0.01** rad (was 0.03)
+  — the pot rests still. `dent` = the sprung wooden plank: **`dentOmega` 11, `dentZeta` 0.35** (was 7 / 0.22): a tap dips it to ≈ 0.8,
+  it springs back up past rest to ≈ −0.25, then one small dip, calm in ≈ 0.6–0.9 s (1–2 small bounces). `dentPx` 0.2 × cushionH,
+  `dentUpK` 0.5 unchanged. **`rip`** = age of the flour puff from the pot holder: 1 on a landing / a strike on the shelf, linear → 0
+  in **`ripT` 1.0 s** (was 1.2).
+- **Lid jump** (art lift = 0.20·size·`skin`·|sin `skinPh`|): `skin` = **1** on a right tap, a beat-mode tap and every song / out strike,
+  **`skinWrong` 0.55** on a wrong pot, `skinBrush` 0.5 on a brush, 0.4 per dots-count tick; decays linearly in `skinTime` 0.6 s.
+  `skinPh` restarts at 0 on a fresh jump and runs at **`skinRate` 26 / √max(`skinRateMin` 0.2, skin)** rad/s (≈ 26 right after the
+  hit → ≈ 58 at the end): the first hop lasts ≈ 0.12 s and the later hops get shorter, like a real lid clattering to rest.
+- **`splash` event** unchanged (same id / x / y / v, right after every `land`) but it now means the **landing clatter**: main plays a
+  soft lid clatter and calls `weather.burst(x, y, {kind: 'splash'})` = a small flour puff.
+- **Fireflies = soap bubbles** (rainbow chapter): 5 bubbles, 0.35 s apart, `r` **20–35** (`bubbleR`, 40–70 px diameter), start at
+  the **sink side** (x = stage right − 0…70, clamped inside the screen; y = groundY − r − 10…40) and rise to their anchors in
+  `fireflyInTime` **2.2 s** (ease-out: buoyant, decelerating; ±`bubbleWobble` 12 px side wobble that calms on arrival); anchors need a
+  gap ≥ 2·(35 + 14) + 8 = 106 px between pots (else the air above them); hover ±14 / ±10 px; new field `wobble` (±0.06, 1.7 Hz soap-film
+  breathing — render may squash the disc by 1 ± wobble). Tap → `fireflyTap`: **pop** — stays put, glow 1.6 → 0, removed after
+  `fireflyZip` × 0.5 = 0.4 s. Untapped after 14 s / at the next round → float up and away (vy → −`bubbleRise` 140 px/s, ±20 px/s sway,
+  fade over 1.6 s). Hit r 40.
+- **Weather particles** (§K.4; `Weather.SPRITES` = glint, mote, leaf, drop, sparkle, star, confetti_a, confetti_b, dot, dust, note —
+  no drift / flake / splash): sunny `mote` 12 (flour motes, cream `#FFF4DC`, rise 4–10 px/s, sway 6–14 px) + `glint` 4 (upper half
+  of the room, by the windows); breezy **`leaf`** 10 (size 14–24, enters at the left edge, vx = (60 + 320 wind) px/s ≈ 350 on a breezy day,
+  flutter ±10–22 px, sinks 12–30 px/s, a gust lifts it, spins 2.5–6 rad/s × (0.6 + 0.6 wind) and flips (`flipX`) as it tumbles) + `mote`
+  6; rain **`drop`** 40 with **`pane: true`** (streaks over the WHOLE screen width / height, 900–1200 px/s, vx = 320 wind + 30, rot =
+  −atan2(vx, vy); no landing, no splash rings — the renderer clips them to the window panes) + **beads** kind **`drip`** 12 (sprite
+  `drop`, upright, size 8–13, `pane: true`, slide down the glass in stick-slip jerks: vy = v0 (14–32) × (0.15 + 0.85 sin²), life 2–3 s,
+  fade in / out); rainbow `sparkle` 8 + `mote` 8. Bursts: **`dust`** = cream-white flour puff (`#FFFFFF` / `#FFF8EC` / `#F6EBD8`, size
+  16–30), **`splash`** = a small flour puff (default n 5, size 10–18, squeezed out sideways), the others as before. `setShore` / `setSea`
+  kept for API compatibility but unused. `SPLASH_MAX` = 0.
+- Tests: `node tests/unit/run.js` 57 tests (new / changed: farm-animal tables + initials, lid-jump strengths and phase rate, plank
+  spring 1–2 bounces + calm < 1.2 s, ±1 px settle, bubbles from the sink side, leaves, pane rain + beads, flour bursts). Playtest
+  `node tests/sim/hs_playtest.js --n 4 --jobs 4 --tag kitchen`: 304 sessions, 0 failed, 0 land/splash mismatches, 0 weather faults
+  (a splash ring indoors now counts as one; the "rings" column = beads on the glass).
+
+---
 
 > **Ice band (DESIGN §0.4 / §0.5).** Forked from the cloud drums: the "cushions" are now round **ice floes floating on the sea**
 > (field / API names unchanged: `cushion*`, `drawCushion`). New for the ice band: per drum `rip` (+ `_prip`) and `floeTilt`
@@ -120,7 +161,7 @@ w.lamb     {x, y (feet on the ground line), dir −1|1 (flip the RIGHT-facing ar
            bottom anchor (80, 116), drawn ≈ 120 px wide.
 w.bird     {x, y (feet; on the lantern string while perched), dir −1|1 (art faces LEFT: flip when 1), hop 0..1, sing 0..1
            (bird_sing.svg while > 0.2), flap 0..1, state 'fly'|'perch'|'leave'} — feet anchor (60, 96), ≈ 84 px wide.
-w.fireflies [{x, y (+_px _py), r 10, glow 0..1.6, state 'in'|'drift'|'zip'}] → DrumArt.drawFirefly(ctx, x, y, r, glow)
+w.fireflies [{x, y (+_px _py), r 20–35 (soap bubble radius), glow 0..1.6, wobble ±0.06, state 'in'|'drift'|'zip', tapped?}] → DrumArt.drawFirefly(ctx, x, y, r, glow)
 w.hintHand {x, y (fingertip, +_px _py), press 0..1, alpha, mode 'tap'|'swipe', id} → DrumArt.drawGhostHand(ctx, 96, press)
 ```
 
@@ -231,7 +272,7 @@ w.hintHand {x, y (fingertip, +_px _py), press 0..1, alpha, mode 'tap'|'swipe', i
 | `round` | round, topic, surprise, drums, lanterns, steps, mode ('find'\|'findAll'\|'beat'), short, key, x, y | the cushions start to pop |
 | `drumIn` | id, i, x, y (body centre) | a falling drum lands on its cushion (enter) |
 | **`land`** (new) | id, x, y (cushion top centre), v (impact ≈ 1 for a tap, ≈ 5–7 on enter) | every landing (dust / cushion "poof") |
-| **`splash`** (ice band) | id, x, y (floe top centre = land's), v | right after every `land`: main plays a splash, weather.burst(x, y, {kind:'splash'}) |
+| **`splash`** (= landing clatter) | id, x, y (pot-holder top centre = land's), v | right after every `land`: main plays a lid clatter, weather.burst(x, y, {kind:'splash'}) (small flour puff) |
 | `ask` | promptKey, params, mode, step, steps, first, round, nameKind, nameValue, need, x, y (Miu's mouth) | a step opens |
 | `ring` | id, thing, note, x, y, strength (1 tap, 0.6–1.6 swipe, 0.6 brush), judged, swipe, dull?, brush?, **beat?** | every strike (beat mode: the step's note) |
 | `right` | id, thing, note, step, lantern, x, y, count? {n}, all? {i, n}, **beat?** | right after its `ring` (beat: after the n-th `count`) |

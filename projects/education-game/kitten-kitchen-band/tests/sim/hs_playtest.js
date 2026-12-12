@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Miu's Ice Band — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Miu's Kitchen Band — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 120] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 2] [--tag name]
 // Every session is simulated at full speed through the real input API (a tap = press + lift; a swipe = press, touchmove
 // events along a wobbly path, lift; 1/30 s frames). Models (tests/sim/lib.js): typical, slow3 (slow 3-year-old), perfect,
@@ -61,10 +61,10 @@ function runOne(o) {
       for (const l of w.lanterns) { const a = Math.abs(l.swing); M.maxSwing = Math.max(M.maxSwing, a); M.maxV = Math.max(M.maxV, Math.abs(l.vswing)); if (a > 0.3) M.over03++; if (a > 0.2) M.over02++;
         const k = w.lanterns.indexOf(l), ps = prevSw[k]; if (ps && a >= cap - 1e-3 && ps.a < cap - 1e-3) M.capHits++; if (ps && Math.sign(l.vswing) !== Math.sign(ps.v) && l.vswing !== 0) M.turns++; prevSw[k] = { a, v: l.vswing }; }
       M.overDen = (M.overDen || 0) + w.lanterns.length;
-      const np = wx.particles.length; let drops = 0, rings = 0; for (const p of wx.particles) { if (p.type === 'drop' && p.kind !== 'drip') drops++; if (p.kind === 'ring') rings++; }
+      const np = wx.particles.length; let drops = 0, rings = 0; for (const p of wx.particles) { if (p.kind === 'drop') drops++; if (p.kind === 'drip') rings++; if (p.kind === 'ring' || p.sprite === 'splash') S.wxBad++; }   // rings = beads on the glass; a splash indoors is a fault
       M.maxP = Math.max(M.maxP, np); M.sumP += np; M.maxDrops = Math.max(M.maxDrops, drops); M.maxRings = Math.max(M.maxRings, rings); M.sumRings += rings; if (np >= 120) M.atCap++;
     }
-    { // floe: the asked drum's hit centre vs its rest position
+    { // shelf (field `floe` kept): the asked pot's hit centre vs its rest position
       const a = w.answer && w.answer();
       if (w.interactive && a && a.drum) { const c = w.drumById(a.drum); if (c && c.state === 'stand') { const d = Math.hypot(c.cx - c.padX, c.cy - (c.padBase + c.bcy)); S.floe.playN++; if (d > 0.25 * w._hitR(c)) S.floe.playFrac++;
         if (askWin && askWin.id === c.id && w.time - askWin.t0 <= 2) { askWin.max = Math.max(askWin.max, d); if (askWin.px != null) askWin.v = Math.max(askWin.v, Math.hypot(c.cx - askWin.px, c.cy - askWin.py) / dt); askWin.px = c.cx; askWin.py = c.cy; } } }
@@ -236,10 +236,10 @@ function table(rows, topicRows) {
     '| model | age | beat steps | ask → done s (p90) | done before prompt end % | early counted beats % | ignored taps % | over-taps / step (≥ 3 %) | steps with a nudge % (nudges/step) | 1st nudge after last beat s | steps with hint % / assist % | same answer as previous ask % | round opens with last answer % |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) { const b = r.beat; if (!b || !b.n) { out.push(`| ${r.model} | ${r.age} | 0 | | | | | | | | | ${f(r.repAns)} | ${f(r.repFirst)} |`); continue; }
     out.push(`| ${r.model} | ${r.age} | ${b.n} | ${f(b.dur)} (${f(b.durP90)}) | ${f(b.preDone)} | ${f(b.early)} | ${f(b.ignored)}${b.lis ? ' (listen ' + f(b.lis) + ')' : ''} | ${b.over.toFixed(2)} (${f(b.over3)}) | ${f(b.nudgeSteps)} (${b.nudges.toFixed(2)}) | ${f(b.nudgeLat)} | ${f(b.hintSteps)} / ${f(b.assistSteps)} | ${f(r.repAns)} | ${f(r.repFirst)} |${b.nudgeAt.length ? ' nudges at ' + b.nudgeAt.slice(0, 6).join(' ') : ''}`); }
-  out.push('', '**Floes at the ask** (the asked drum\'s hit centre vs its rest spot; r = hit radius). in-play = % of interactive frames the asked drum is > 0.25 r off rest. window = the 2 s after the ask (when the child reaches).', '',
+  out.push('', '**Pots at the ask** (the asked drum\'s hit centre vs its rest spot; r = hit radius). in-play = % of interactive frames the asked drum is > 0.25 r off rest. window = the 2 s after the ask (when the child reaches).', '',
     '| model | age | asks | disp at ask px mean / p99 / max | p99 / r | |dent| p99 | window max px p99 | centre speed px/s mean / p99 | in-play > 0.25 r % |', '|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) { const F = r.floe; if (!F || !F.n) continue; out.push(`| ${r.model} | ${r.age} | ${F.n} | ${f(F.disp)} / ${f(F.dispP99)} / ${f(F.dispMax)} | ${F.dispR.toFixed(3)} | ${F.dent.toFixed(2)} | ${f(F.win)} | ${f(F.speed)} / ${f(F.speedP99)} | ${F.playFrac.toFixed(2)} |`); }
-  out.push('', '**Lanterns + weather per mood** (0 sunny, 1 breezy, 2 rain, 3 rainbow; cap = lanternSwingMax; turns Hz = swing reversals / 2 per lantern-second; particles cap 120, ambient rings cap 14 + front splash rings)', '',
+  out.push('', '**Lanterns + weather per mood** (0 sunny, 1 breezy, 2 rain, 3 rainbow; cap = lanternSwingMax; turns Hz = swing reversals / 2 per lantern-second; particles cap 120; "rings" column = beads sliding down the window glass (rain), no splashes indoors)', '',
     '| model | age | mood | sim s | cap hits / min | |swing| > 0.2 % / > 0.3 % | max |swing| / |ω| rad/s | sway Hz | particles mean / max (at cap %) | rain drops max | rings mean / max |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) for (let i = 0; i < 4; i++) { const M = r.wxm && r.wxm[i]; if (!M || !M.sec) continue;
     out.push(`| ${r.model} | ${r.age} | ${i} | ${M.sec.toFixed(0)} | ${M.capPerMin.toFixed(2)} | ${M.over02.toFixed(1)} / ${M.over03.toFixed(2)} | ${M.maxSwing.toFixed(3)} / ${M.maxV.toFixed(2)} | ${M.turnsHz.toFixed(2)} | ${f(M.meanP)} / ${M.maxP} (${M.atCap.toFixed(2)}) | ${M.maxDrops} | ${M.meanRings.toFixed(1)} / ${M.maxRings} |`); }
@@ -273,7 +273,7 @@ if (process.argv.includes('--worker')) {
     fs.writeFileSync(path.join(dir, 'hs_' + TAG + '.md'), head + md + '\n');
     fs.writeFileSync(path.join(dir, 'hs_' + TAG + '.json'), JSON.stringify({ config, rows, topicRows }, null, 1));
     const bad = rows.filter(r => r.nan || r.stuckState || r.off || r.splashMiss || r.wxBad || (!QUIET(r.model) && r.stuck));
-    console.log('\nIce band invariants: land/splash mismatches ' + rows.reduce((a, r) => a + r.splashMiss, 0) + ', weather faults ' + rows.reduce((a, r) => a + r.wxBad, 0) +
+    console.log('\nKitchen band invariants: land/splash mismatches ' + rows.reduce((a, r) => a + r.splashMiss, 0) + ', weather faults ' + rows.reduce((a, r) => a + r.wxBad, 0) +
       ', max wind ' + Math.max(...rows.map(r => r.maxWind)).toFixed(2) + ', max lantern swing ' + Math.max(...rows.map(r => r.maxLantern)).toFixed(3) + ' rad');
     if (failed.length || bad.length) { console.log('\nFAIL: ' + (failed.length + ' failed sessions; ') + bad.map(r => r.model + '/' + r.age).join(', ')); process.exit(1); }
   });

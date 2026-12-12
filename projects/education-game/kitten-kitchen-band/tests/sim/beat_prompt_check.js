@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Miu's Ice Band — was the NUMBER of a beat ask heard before the first counted beat cut the prompt? (report-only)
+// Miu's Kitchen Band — was the NUMBER of a beat ask heard before the first counted beat cut the prompt? (report-only)
 // Reads tests/sim/out/voiceflow_<tag>.json (hs_voiceflow.js --level 2 …). A beat prompt starts with the number phrase
 // ("Three times!" / "Ba cái nhé!"); with the fake TTS (300 ms + 75 ms × chars / rate 0.9) that phrase needs
 // 300 + 75 × len / 0.9 ms. Number heard = the prompt played at least that long (ended or cut later).

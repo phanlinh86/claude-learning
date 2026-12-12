@@ -1,4 +1,4 @@
-/* Miu's Ice Band — KB.Voice: Miu the little penguin talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Miu's Kitchen Band — KB.Voice: Miu the little kitten baker talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   KB.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   KB.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -10,7 +10,7 @@
  *   KB.Voice.log  — every line Miu said (also when muted / at test speed): { t, lang, text }; mirrored to KB.debug.voiceLog
  *   KB.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech: letter names, + − =); pure, unit-tested
  *     "Miu" is spoken as written in both languages ("Lu-mi": two ordinary Vietnamese syllables).
- *   KB.Voice.RATE / KB.Voice.PITCH  → 0.9 / 1.2 (Miu's voice; per line overridable with opts.rate / opts.pitch)
+ *   KB.Voice.RATE / KB.Voice.PITCH  → 0.9 / 1.25 (Miu's voice; per line overridable with opts.rate / opts.pitch)
  *   KB.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *   KB.Voice.setSpeed(n)        → test speed (?speed=N): n > 1 → LOG ONLY, nothing is spoken (say resolves 'speed');
  *                                 init() also reads ?speed= from the URL, so tests never hear a word
@@ -44,10 +44,10 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Miu is a cheerful little penguin: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
+  // Miu is a cheerful little kitten: pitch 1.25 (young, bright and warm without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese
   // tones smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
-  var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;
+  var RATE = 0.9, PITCH = 1.25, MAXQ = 2, STALE_MS = 5000;
 
   var V = {
     log: [], onStart: null, onEnd: null, onListen: null,

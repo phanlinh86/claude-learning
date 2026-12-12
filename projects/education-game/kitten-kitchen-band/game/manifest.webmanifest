@@ -1,13 +1,13 @@
 {
-  "name": "Miu's Ice Band · Ban Nhạc Băng Của Cánh Cụt Miu",
-  "short_name": "Ice Band",
-  "description": "Music learning game with Miu the little penguin: boom the ice drum Miu asks for — it bounces on its ice floe and lights an ice lantern. Colours, shapes, counting beats, singing animals, letters. English & Vietnamese.",
+  "name": "Miu's Kitchen Band · Ban Nhạc Nhà Bếp Của Mèo Miu",
+  "short_name": "Kitchen Band",
+  "description": "Music learning game with Miu the kitten baker: bong the kitchen pot Miu asks for — it hops on its shelf, the lid jumps and a cookie light glows. Colours, shapes, counting beats, singing animals, letters. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#8FD3F5",
-  "theme_color": "#8FD3F5",
+  "background_color": "#F6E7CC",
+  "theme_color": "#F6E7CC",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

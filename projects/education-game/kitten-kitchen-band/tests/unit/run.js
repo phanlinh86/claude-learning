@@ -25,11 +25,11 @@ const HEX = { red: '#E84A4A', blue: '#3C8DE8', yellow: '#FFD23F', green: '#4CC26
 const SKY = { sunny: ['#8FD3F5', '#E6F7FF'], breezy: ['#A9C9E6', '#EAF2FA'], rain: ['#8C9DB4', '#C9D4E2'], rainbow: ['#9FD8F2', '#F1FAFF'] };   // DESIGN §0.4
 const MOODS = KB.Weather.MOODS, MOOD = {};
 MOODS.forEach(m => { MOOD[m.name] = { sky: [m.top, m.bottom], fire: m.amb.fire }; });
-// DESIGN §0.4 particle files (particles/<name>.svg)
-const SPRITES = ['glint', 'mote', 'drift', 'flake', 'drop', 'splash', 'sparkle', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'note'];
+// DESIGN §K.4 particle files (particles/<name>.svg)
+const SPRITES = ['glint', 'mote', 'leaf', 'drop', 'sparkle', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'note'];   // DESIGN §K.4
 const KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
 const ICON_KINDS = KINDS.concat(['number', 'color', 'size']);
-const ANIMALS = ['seal', 'walrus', 'owl', 'wolf', 'bear', 'fox'];   // DESIGN §0.1 arctic animals (no penguin: Miu is one)
+const ANIMALS = ['cow', 'duck', 'pig', 'frog', 'sheep', 'hen', 'mouse'];   // DESIGN §K.2 farm animals (no cat: Miu is one)
 const ITEM = { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 };
 const MAXC = { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 };
 /** CSS viewport + CSS safe-area insets → logical {W, H, ins} (short side 720). */
@@ -132,8 +132,8 @@ function inside(b, x, y, pad) { pad = pad || 0; return x >= b.x - pad && x <= b.
 function circleBox(c, b) { const nx = Math.max(b.x, Math.min(c.x, b.x + b.w)), ny = Math.max(b.y, Math.min(c.y, b.y + b.h)); return Math.hypot(c.x - nx, c.y - ny) < c.r; }
 function boxHit(a, b) { return a.x < b.x + b.w - 1e-6 && a.x + a.w > b.x + 1e-6 && a.y < b.y + b.h - 1e-6 && a.y + a.h > b.y + 1e-6; }
 function parity(n) { return n % 2 ? 'odd' : 'even'; }
-const VI_INI = { seal: 'H', walrus: 'H', owl: 'C', wolf: 'S', bear: 'G', fox: 'C' };   // hải cẩu, hải mã, cú tuyết, sói, gấu trắng, cáo tuyết
-const EN_INI = { seal: 'S', walrus: 'W', owl: 'O', wolf: 'W', bear: 'B', fox: 'F' };
+const VI_INI = { cow: 'B', duck: 'V', pig: 'H', frog: null, sheep: 'C', hen: 'G', mouse: 'C' };   // bò, vịt, heo, ếch (Ê: not in the pool), cừu, gà, chuột
+const EN_INI = { cow: 'C', duck: 'D', pig: 'P', frog: 'F', sheep: 'S', hen: 'H', mouse: 'M' };
 /** Independent matcher (DESIGN §5.1). */
 function myMatch(r, s, t) {
   const p = s.params;
@@ -382,10 +382,10 @@ test('content: tables (palette hex, topics per age, shapes, animals, notes, drum
   assert.ok(!KB.AGE_POOLS[3].includes('count') && !KB.AGE_TOPICS[3].includes('count'));
   const r = new KB.RNG(3); let last = AGE_TOPICS[3];
   for (let k = 0; k < 20; k++) { last = C.topicsFor(3, r, last); assert.ok(!last.includes('count')); }
-  // initials: every arctic animal has one in both languages; distinct initials EN 5 (walrus / wolf share W), VI 4 (H, C, S, G)
+  // initials: EN 7 distinct; VI bò B, vịt V, heo H, cừu / chuột C, gà G (5 distinct), ếch has none (Ê is not in the VI pool)
   for (const a of ANIMALS) { assert.strictEqual(C.initialOf(a, 'en'), EN_INI[a]); assert.strictEqual(C.initialOf(a, 'vi'), VI_INI[a]); }
-  assert.strictEqual(C.initialPool('en'), 5); assert.strictEqual(C.initialPool('vi'), 4);
-  assert.ok(!ANIMALS.some(a => /cow|duck|cat|pig|frog|sheep|hen|mouse|penguin|dog/.test(a)), 'no farm animals, no penguin');
+  assert.strictEqual(C.initialPool('en'), 7); assert.strictEqual(C.initialPool('vi'), 5);
+  assert.ok(!ANIMALS.some(a => /cat|seal|walrus|owl|wolf|bear|fox|penguin|dog/.test(a)), 'no cat (Miu), no arctic animals');
 });
 
 test('content: every topic × age 3–7 × 160 seeds × rounds 0–3 × level 0/1 × EN/VI (≈ 90 000 rounds) valid; one match per step (independent matcher)', () => {
@@ -595,7 +595,7 @@ test('world: a press during enter is soft {kind:"early"} (or a brush on a drum a
 /** A settled drum of a fresh round (no idle wiggle) for physics probes. */
 function settled(o) {
   const w = roundOf(mkWorld(Object.assign({ age: 4, config: { wiggleAmp: 0 } }, o || {})), 'animals', 1);
-  run(w, 3); evs(w);   // the floes bob 2–3 times after the drums land (ω 7, ζ 0.22): wait until they are calm
+  run(w, 3); evs(w);   // the shelf planks spring 1–2 times after the pots land (ω 11, ζ 0.35): wait until they are calm
   return w;
 }
 /** Track a drum over T s → {minSq, minSqT, maxSq, maxHop, hopT, maxDent, minDent, maxTilt, minTilt, landT, skin06}. */
@@ -629,9 +629,9 @@ test('world: drum bounce — anticipation squash (≈ 0.86) BEFORE the hop, hop 
   assert.ok(o.maxSq > 1.03 && o.maxSq < 1.15, 'stretch while rising ' + o.maxSq);
   assert.ok(o.lands === 1 && o.landV > 0.8 && o.landV < 1.2, 'one landing, impact ≈ 1');
   assert.ok(o.maxDent > 0.6 && o.maxDent <= 1, 'cushion dent ' + o.maxDent);
-  assert.ok(o.minDent < -0.2, 'the floe bobs back up past rest (floating, ζ 0.22) ' + o.minDent);
+  assert.ok(o.minDent < -0.12 && o.minDent > -0.45, 'the plank springs back up a little past rest (ζ 0.35) ' + o.minDent);
   assert.ok(o.maxTilt > 0.09 && o.maxTilt < 0.16 && o.minTilt > -0.08, 'tilts right, away from the finger ' + o.maxTilt);
-  assert.ok(o.skin06 !== undefined && o.skin06 < 0.05, 'skin ripple gone after 0.6 s');
+  assert.ok(o.skin06 !== undefined && o.skin06 < 0.05, 'lid jump (skin) gone after 0.6 s');
   assert.ok(Math.abs(c.sq - 1) < 0.01 && Math.abs(c.dent) < 0.03 && Math.abs(c.tilt) < 0.01 && c.hop === 0, 'settled');
   // landing squash ≈ 0.8: the deepest squash AFTER the landing
   const w2 = settled(), c2 = asked(w2), h2 = w2.drumHit(c2.id);
@@ -639,7 +639,12 @@ test('world: drum bounce — anticipation squash (≈ 0.86) BEFORE the hop, hop 
   let afterLand = 9, landed = false, skinPh0 = null, skinPh1 = null;
   run(w2, 0.8, (i) => { if (i === 2) skinPh0 = c2.skinPh; if (i === 14) skinPh1 = c2.skinPh; for (const e of evs(w2)) if (e.type === 'land') landed = true; if (landed) afterLand = Math.min(afterLand, c2.sq); });
   assert.ok(afterLand > 0.74 && afterLand < 0.86, 'landing squash ' + afterLand);
-  assert.ok(Math.abs((skinPh1 - skinPh0) / (12 * H) - CFG.skinRate) < 0.5, 'skin phase ≈ 40 rad/s');
+  // the lid's hops get shorter as it settles: skinPh rate = skinRate / √max(skinRateMin, skin) (26 rad/s at skin 1, faster later)
+  const rate0 = (skinPh1 - skinPh0) / (12 * H);
+  assert.ok(rate0 > CFG.skinRate && rate0 < CFG.skinRate / Math.sqrt(0.85), 'lid phase ≈ 26–28 rad/s just after the strike ' + rate0);
+  let ph2 = null, ph3 = null; const w2b = settled(), c2b = asked(w2b), h2b = w2b.drumHit(c2b.id); w2b.pointerDown(h2b.x, h2b.y); w2b.pointerUp();
+  run(w2b, 0.5, (i) => { if (i === 48) ph2 = c2b.skinPh; if (i === 54) ph3 = c2b.skinPh; });
+  assert.ok((ph3 - ph2) / (6 * H) > 1.8 * CFG.skinRate, 'later hops are faster ' + (ph3 - ph2) / (6 * H));
   assert.ok(c2.tilt !== 0 || true);
   const w3 = settled(), c3 = w3.drums[1], h3 = w3.drumHit(c3.id);
   w3.pointerDown(h3.x + 20, h3.y); w3.pointerUp();
@@ -661,36 +666,40 @@ test('world: strike strengths — swipe hops higher (≤ 30 px), a brush 14 px, 
   }
   assert.ok(Math.abs(peaks.tap.maxHop - 22) < 0.6 && Math.abs(peaks.swipe.maxHop - 30) < 0.6 && Math.abs(peaks.brush.maxHop - 14) < 0.6 && Math.abs(peaks.wrong.maxHop - 10) < 0.6 && Math.abs(peaks.song.maxHop - 26) < 0.6, JSON.stringify(Object.fromEntries(Object.entries(peaks).map(([k, v]) => [k, v.maxHop.toFixed(1)]))));
   assert.ok(peaks.wrong.maxTilt > peaks.tap.maxTilt * 1.3, 'wrong wobbles more');
-  // wrong ring: ring 0.5 + dull (no rim flash)
+  // wrong ring: ring 0.5 + dull (no rim flash); the lid jumps less (skinWrong) than on a right / song hit (skin 1); a brush 0.5
   const w = settled(), c = w.drums[0]; w._strike(c, 1, 1, 'wrong'); assert.ok(c.ring === CFG.wrongRing && c.dull === 1);
+  assert.strictEqual(c.skin, CFG.skinWrong); assert.ok(CFG.skinWrong >= 0.4 && CFG.skinWrong <= 0.7);
+  for (const k of ['tap', 'song']) { const wk = settled(), ck = wk.drums[0]; wk._strike(ck, 1, 1, k); assert.strictEqual(ck.skin, 1, k + ' lid jump'); assert.strictEqual(ck.skinPh, 0); }
+  const wb = settled(), cb = wb.drums[0]; wb._strike(cb, 1, 1, 'brush'); assert.strictEqual(cb.skin, CFG.skinBrush);
   // a strike in the air: no windup, a boost
   const w2 = settled(), c2 = w2.drums[0]; w2._strike(c2, 1, 1, 'tap'); run(w2, 0.15); assert.ok(c2.air && c2.hop > 5);
   const v = c2.vy; w2._strike(c2, 1, 1, 'tap'); assert.ok(c2.vy > v && c2._windT === 0, 'boosted at once');
 });
 
-test('world: idle — each cushion bobs ±3 px (period 2.6–3.4 s, own phase) and the drum rides on it; a tiny wiggle now and then keeps them alive', () => {
+test('world: idle — each shelf / pot barely settles ±1 px, tilt ±0.01 (period 2.6–3.4 s, own phase) and the pot rides on it; a tiny wiggle now and then keeps them alive', () => {
   const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
-  run(w, 4);   // the landing bobs die out (ω 7, ζ 0.22)
+  run(w, 4);   // the landing springs die out (ω 11, ζ 0.35)
   const ys = w.drums.map(() => []), fts = w.drums.map(() => []), tilts = new Set();
   run(w, 8, () => { w.drums.forEach((c, i) => {
     ys[i].push(c.padY - c.padBase); fts[i].push(c.floeTilt); assert.ok(Math.abs(c.y - (c.padY - c.hop)) < 1e-9); if (Math.abs(c.tilt) > 1e-4) tilts.add(c.id);
-    // the drum rides the floe's rock: its body centre turns with tilt + floeTilt about the anchor
+    // the pot rides the shelf's settle: its body centre turns with tilt + floeTilt about the anchor
     const tl = c.tilt + c.floeTilt; assert.ok(Math.abs(c.cx - (c.x - Math.sin(tl) * c.bcy)) < 1e-9 && Math.abs(c.cy - (c.y + Math.cos(tl) * c.bcy)) < 1e-9);
   }); });
-  for (const y of ys) { const lo = Math.min(...y), hi = Math.max(...y); assert.ok(hi - lo > 5 && hi - lo < 6.5 && hi <= 3.05 && lo >= -3.05, 'bob ' + lo.toFixed(2) + '…' + hi.toFixed(2)); }
-  for (const f of fts) { const lo = Math.min(...f), hi = Math.max(...f); assert.ok(hi - lo > 0.04 && hi <= CFG.floeTiltAmp + 1e-9 && lo >= -CFG.floeTiltAmp - 1e-9, 'floe tilt ' + lo.toFixed(3) + '…' + hi.toFixed(3)); }
+  assert.strictEqual(CFG.bobAmp, 1); assert.strictEqual(CFG.floeTiltAmp, 0.01);
+  for (const y of ys) { const lo = Math.min(...y), hi = Math.max(...y); assert.ok(hi - lo > 1.6 && hi - lo < 2.2 && hi <= 1.05 && lo >= -1.05, 'bob ' + lo.toFixed(2) + '…' + hi.toFixed(2)); }
+  for (const f of fts) { const lo = Math.min(...f), hi = Math.max(...f); assert.ok(hi - lo > 0.013 && hi <= CFG.floeTiltAmp + 1e-9 && lo >= -CFG.floeTiltAmp - 1e-9, 'settle tilt ' + lo.toFixed(3) + '…' + hi.toFixed(3)); }
   for (const c of w.drums) assert.ok(c._bobT >= 2.6 && c._bobT <= 3.4);
   assert.ok(new Set(w.drums.map(c => c._bobPh.toFixed(3))).size === w.drums.length, 'own phases');
   assert.ok(tilts.size >= 1, 'wiggles');
 });
 
-test('world: floes float (DESIGN §0.5) — a landing sets rip 1 (decays linearly in ripT 1.2 s) + a splash event {id, x, y} beside land; a strike on the floe also rips; the dent bobs 2–3 times (ω 7, ζ 0.22); _prip / _pfloeTilt twins', () => {
-  assert.strictEqual(CFG.dentOmega, 7); assert.strictEqual(CFG.dentZeta, 0.22); assert.strictEqual(CFG.ripT, 1.2);
+test('world: sprung shelves (DESIGN §K.1) — a landing sets rip (flour puff) 1 (decays linearly in ripT 1.0 s) + a splash (landing clatter) event {id, x, y} beside land; a strike on the shelf also puffs; the plank springs 1–2 small bounces (ω 11, ζ 0.35); _prip / _pfloeTilt twins', () => {
+  assert.strictEqual(CFG.dentOmega, 11); assert.strictEqual(CFG.dentZeta, 0.35); assert.strictEqual(CFG.ripT, 1.0);
   const w = settled(), c = asked(w), h = w.drumHit(c.id);
-  assert.ok(c.rip === 0 && c._prip === 0, 'calm floe');
+  assert.ok(c.rip === 0 && c._prip === 0, 'calm shelf');
   w.pointerDown(h.x, h.y); w.pointerUp();
   run(w, CFG.windup + 2 * H);
-  assert.ok(c.rip > 0.9, 'the strike pushes the floe: rip ' + c.rip);
+  assert.ok(c.rip > 0.9, 'the strike pushes the shelf: rip ' + c.rip);
   let land = null, splash = null, ripAtLand = null; const dents = []; let t0 = null;
   run(w, 3, () => {
     for (const e of evs(w)) { if (e.type === 'land' && e.id === c.id) land = e; if (e.type === 'splash' && e.id === c.id) { splash = e; ripAtLand = c.rip; t0 = w.time; } }
@@ -698,15 +707,16 @@ test('world: floes float (DESIGN §0.5) — a landing sets rip 1 (decays linearl
   });
   assert.ok(land && splash, 'land + splash');
   assert.ok(splash.x === land.x && splash.y === land.y && Number.isFinite(splash.x) && Number.isFinite(splash.y));
-  assert.ok(ripAtLand > 0.98, 'fresh splash ' + ripAtLand);
-  // rip decays linearly to 0 in 1.2 s
+  assert.ok(ripAtLand > 0.98, 'fresh flour puff ' + ripAtLand);
+  // rip decays linearly to 0 in 1.0 s
   const w2 = settled(), c2 = w2.drums[0]; w2._land(c2); assert.strictEqual(c2.rip, 1);
-  run(w2, 0.6); assert.ok(Math.abs(c2.rip - 0.5) < 0.02, 'half way ' + c2.rip); assert.ok(c2._prip >= c2.rip);
-  run(w2, 0.65); assert.strictEqual(c2.rip, 0);
-  // the dent bobs: count the sign changes of dent after the landing (2–3 visible bobs, |dent| > 0.05)
+  run(w2, 0.5); assert.ok(Math.abs(c2.rip - 0.5) < 0.02, 'half way ' + c2.rip); assert.ok(c2._prip >= c2.rip);
+  run(w2, 0.55); assert.strictEqual(c2.rip, 0);
+  // the plank springs: the first dip + 1–2 more visible extremes (|dent| > 0.05), not a floating bob
   let peaks = 0; for (let i = 1; i < dents.length - 1; i++) if (Math.abs(dents[i]) > 0.05 && Math.abs(dents[i]) >= Math.abs(dents[i - 1]) && Math.abs(dents[i]) > Math.abs(dents[i + 1])) peaks++;
-  assert.ok(peaks >= 3 && peaks <= 7, 'visible bob peaks ' + peaks);
-  assert.ok(Math.abs(dents[dents.length - 1]) < 0.03, 'calm again after ≈ 3 s');
+  assert.ok(peaks >= 2 && peaks <= 3, 'visible spring extremes ' + peaks);
+  const tCalm = dents.findIndex((d, i) => dents.slice(i).every(q => Math.abs(q) < 0.03)) * H;
+  assert.ok(tCalm > 0.3 && tCalm < 1.2, 'calm again after ≈ 0.5–1 s: ' + tCalm.toFixed(2));
   // render twins
   for (const q of w.drums) { assert.ok('_prip' in q && '_pfloeTilt' in q && Number.isFinite(q.floeTilt)); }
 });
@@ -769,7 +779,13 @@ test('world: wrong → a dull ring + wrong {got, want, streak}, Miu oops, a miss
 });
 
 test('world: gesture — first contact judged, later contacts brush (never a mistake, never progress); a drum already rung right just booms', () => {
-  const w = roundOf(mkWorld({ age: 4, seed: 4 }), 'animals', 2);
+  // a seed whose first two asked pots stand side by side (so the move from a to b crosses no third pot)
+  let seed = 4;
+  for (; seed < 80; seed++) {
+    const p = roundOf(mkWorld({ age: 4, seed }), 'animals', 2), s0 = p.cur.steps[0], s1 = p.cur.steps[1];
+    if (s1 && Math.abs(p.drumById(s0.targets[0]).i - p.drumById(s1.targets[0]).i) === 1) break;
+  }
+  const w = roundOf(mkWorld({ age: 4, seed }), 'animals', 2);
   const a = asked(w), others = w.drums.filter(q => q !== a);
   const h = w.drumHit(a.id), L = w.layout;
   w.pointerDown(h.x, h.y);
@@ -1256,21 +1272,38 @@ test('world: bird — lands on the lantern string between lanterns (feet on the 
   }
 });
 
-test('world: fireflies (twinkle stars, the night chapter) — 5 drift down between / above the drums (never on one), glow; tap → fireflyTap (flare + zip off); they stay through the song and leave at the next round', () => {
+test('world: fireflies (= soap bubbles, the rainbow chapter) — 5 rise from the sink side (lower right) with a wobble to spots between / above the pots (never on one), 40–70 px; tap → fireflyTap (pop: flare, gone fast); they stay through the song and float up and away at the next round', () => {
   for (const v of [VIEWPORTS[0], VIEWPORTS[9], VIEWPORTS[5]]) for (const topic of ['colors', 'count']) {
     const w = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), topic, 2, { surprise: 'fireflies' });
     assert.strictEqual(w.surprise, 'fireflies');
+    until(w, () => w.fireflies.length);
+    const L = w.layout;
+    for (const f of w.fireflies) {
+      assert.ok(f.r >= CFG.bubbleR[0] && f.r <= CFG.bubbleR[1], 'bubble diameter 40–70 px ' + 2 * f.r);
+      assert.ok(f.sx > L.W * 0.55 && f.sy > L.groundY - 120 && f.sy < L.groundY && f.sx + f.r <= L.W - L.ins.right, 'from the sink side (lower right) ' + f.sx.toFixed(0) + ',' + f.sy.toFixed(0));
+    }
+    { // the first bubble rises (y keeps going up toward its anchor, decelerating) and wobbles sideways
+      const f = w.fireflies[0], pys = [], pxs = [];
+      run(w, CFG.fireflyInTime * 0.9, () => { if (f.state === 'in' && f.t > 0) { pys.push(f.y); pxs.push(f.x - lerpX(f)); } });
+      function lerpX(q) { const u = Math.min(1, q.t / CFG.fireflyInTime), s = u * u * (3 - 2 * u); return q.sx + (q.ax - q.sx) * s; }
+      if (f.ay < f.sy - 20) { for (let i = 1; i < pys.length; i++) assert.ok(pys[i] <= pys[i - 1] + 1e-9, 'rises'); }
+      assert.ok(Math.max(...pxs) > 3 && Math.min(...pxs) < -3, 'wobbles');
+    }
     until(w, () => w.fireflies.length && w.fireflies.every(f => f.state === 'drift'));
     assert.strictEqual(w.fireflies.length, 5);
     run(w, 2, () => { for (const f of w.fireflies) { assert.strictEqual(w._drumAt(f.x, f.y), null, 'not on a drum'); assert.ok(f.y > w.layout.lanternBottom); } });
     const fh = w.fireflyHit(); assert.ok(fh);
     assert.strictEqual(w.pointerDown(fh.x, fh.y), 'firefly'); w.pointerUp();
     assert.ok(types(evs(w)).includes('fireflyTap'));
-    assert.strictEqual(w.fireflies[fh.i].state, 'zip'); assert.ok(w.fireflies[fh.i].glow > 1);
+    const popped = w.fireflies[fh.i]; assert.strictEqual(popped.state, 'zip'); assert.ok(popped.glow > 1);
+    const px0 = popped.x, py0 = popped.y; run(w, CFG.fireflyZip * 0.25); assert.ok(popped.x === px0 && popped.y === py0, 'a pop stays put');
+    run(w, CFG.fireflyZip * 0.3); assert.ok(!w.fireflies.includes(popped), 'popped bubble gone');
     solveRound(w);
     assert.ok(w.fireflies.filter(f => f.state === 'drift').length >= 3, 'they stay for the song');
     until(w, () => w.state !== 'roundDone');
     assert.ok(w.fireflies.every(f => f.state === 'zip'), 'and leave at the next round');
+    const left = w.fireflies.slice(), y0s = left.map(f => f.y); run(w, 0.6);
+    left.forEach((f, k) => { if (w.fireflies.includes(f)) assert.ok(f.y < y0s[k] - 20, 'floats up and away'); });
   }
 });
 
@@ -1485,7 +1518,7 @@ test('bot: its swipes really start off a drum and make the aimed drum the first 
 });
 
 // ================================================================ weather
-test('weather: sunny → breezy → rain → rainbow (DESIGN §0.4 skies), crossfade, ambient (wind, rain, rainbowA, light, sunA, cloudGrey; moonA = starsA = 0, fire 0.2), no star field, clouds grey in the rain, particle sprites, rain drops slanted by the wind splash on the shore / sea, bursts (splash), party, cap 120', () => {
+test('weather: sunny → breezy → rain → rainbow (DESIGN §0.4 skies, §K.4 particles), crossfade, ambient (wind, rain, rainbowA, light, sunA, cloudGrey; moonA = starsA = 0, fire 0.2), no star field, clouds grey in the rain, particle sprites, leaves blown in, rain streaks + beads on the window panes (pane: true, no splashes), bursts (dust / splash = flour puffs), party, cap 120', () => {
   const wx = new KB.Weather({ width: 1280, height: 720, groundY: 706, seed: 3 });
   const a = wx.ambient;
   assert.deepStrictEqual(KB.Weather.NAMES, ['sunny', 'breezy', 'rain', 'rainbow']);
@@ -1502,19 +1535,30 @@ test('weather: sunny → breezy → rain → rainbow (DESIGN §0.4 skies), cross
   const mean = v => v.reduce((s, x) => s + x, 0) / v.length;
   assert.ok(Math.abs(mean(ws) - 0.15) < 0.06 && Math.min(...ws) >= 0, 'sunny wind ≈ 0.15 ' + mean(ws));
   assert.ok(wx.particles.some(p => p.sprite === 'glint') && wx.particles.some(p => p.sprite === 'mote'), 'sunny glints + motes');
-  for (const p of wx.particles) if (p.sprite === 'glint') assert.ok(p.y >= 706 - 72 && p.y <= 706, 'glints on the snowy shore');
-  // breezy: fast horizontal snow drifts + flakes, wind ≈ 0.9
+  for (const p of wx.particles) if (p.sprite === 'glint') assert.ok(p.y >= 0 && p.y <= 706 * 0.5 + 1, 'glints by the windows (upper half)');
+  assert.ok(wx.particles.filter(p => p.sprite === 'glint').length <= 6, 'a few glints');
+  for (const p of wx.particles) { assert.ok(!p.pane, 'no pane particles in the sun'); if (p.sprite === 'mote') assert.ok(p.color === '#FFF4DC'); }
+  { const m = wx.particles.find(p => p.sprite === 'mote' && p.age < p.life - 1), y0 = m.y; wx.update(0.5); if (wx.particles.includes(m)) assert.ok(y0 - m.y >= 0.5 && y0 - m.y < 8, 'flour motes rise slowly ' + (y0 - m.y)); }
+  // breezy: leaves blown in through the window — fast, horizontal, tumbling — + motes, wind ≈ 0.9
   wx.setWeather(1);
   wx.update(1.0); assert.ok(a.envMix > 0.2 && a.envMix < 0.8, 'crossfading'); assert.strictEqual(a.envFrom, 'sunny');
   for (let i = 0; i < 10; i++) wx.update(0.5);
   assert.strictEqual(a.skyTop.toUpperCase(), SKY.breezy[0]); assert.strictEqual(a.skyBottom.toUpperCase(), SKY.breezy[1]);
   ws = []; const dx = [];
-  for (let i = 0; i < 40; i++) { const d = wx.particles.find(p => p.sprite === 'drift' && p.x > 0 && p.x < 1000); const x0 = d && d.x; wx.update(0.25); ws.push(a.wind); if (d && wx.particles.includes(d)) dx.push((d.x - x0) / 0.25); }
+  const dy = [], rots = [], flips = new Set();
+  for (let i = 0; i < 40; i++) {
+    const d = wx.particles.find(p => p.sprite === 'leaf' && p.x > 0 && p.x < 1000); const x0 = d && d.x, y0 = d && d.y, r0 = d && d.rot;
+    wx.update(0.25); ws.push(a.wind);
+    if (d && wx.particles.includes(d)) { dx.push((d.x - x0) / 0.25); dy.push(Math.abs(d.y - y0) / 0.25); rots.push(Math.abs(d.rot - r0) / 0.25); flips.add(d.flipX); }
+  }
   assert.ok(Math.abs(mean(ws) - 0.9) < 0.08 && Math.max(...ws) <= 1, 'breezy wind ≈ 0.9 ' + mean(ws));
-  assert.ok(dx.length > 5 && mean(dx) > 200, 'drifts blow fast to the right ' + mean(dx));
-  assert.ok(wx.particles.some(p => p.sprite === 'flake'));
+  assert.ok(dx.length > 5 && mean(dx) > 200, 'leaves blow fast to the right ' + mean(dx));
+  assert.ok(mean(dy) < 0.4 * mean(dx), 'mostly horizontal ' + mean(dy));
+  assert.ok(mean(rots) > 1 && flips.size === 2, 'tumbling (spin + flip) ' + mean(rots));
+  assert.ok(wx.particles.some(p => p.sprite === 'mote') && !wx.particles.some(p => p.pane));
   assert.strictEqual(a.light, 0.95);
-  // rain: grey sky, rain 1, light 0.78, sun low, streaks slanted by the wind, splash rings on the shore line / the sea, grey clouds
+  // rain: grey sky, rain 1, light 0.78, sun low, streaks slanted by the wind over the whole screen (pane: the renderer clips them
+  // to the window panes) + beads sliding down the glass; no splashes anywhere; grey clouds
   wx.setWeather(2);
   for (let i = 0; i < 12; i++) wx.update(0.5);
   assert.strictEqual(a.skyTop.toUpperCase(), SKY.rain[0]); assert.strictEqual(a.skyBottom.toUpperCase(), SKY.rain[1]);
@@ -1523,20 +1567,28 @@ test('weather: sunny → breezy → rain → rainbow (DESIGN §0.4 skies), cross
   assert.ok(Math.abs(mean(ws) - 0.4) < 0.07, 'rain wind ≈ 0.4 ' + mean(ws));
   const drops = wx.particles.filter(p => p.sprite === 'drop' && p.kind === 'drop');
   assert.ok(drops.length >= 30, 'rain drops ' + drops.length);
-  for (const d of drops) { assert.ok(d.size >= 18 && d.size <= 28); assert.ok(d.rot < 0 && d.rot > -0.5, 'slanted with the wind (bottom end downwind) ' + d.rot); assert.ok(d.vy > 600); }
-  let rings = 0, ringYs = [];
-  for (let i = 0; i < 30; i++) { wx.update(1 / 60); for (const p of wx.particles) if (p.sprite === 'splash' && p.layer === 'back') { rings++; ringYs.push(p.y); } }
-  assert.ok(rings > 0 && ringYs.every(y => y <= 706 && y > 706 * 0.5), 'splash rings on the shore / sea');
-  assert.ok(ringYs.some(y => y >= 706 - 72), 'some on the shore line');
-  assert.ok(wx.particles.filter(p => p.sprite === 'splash' && p.layer === 'back').length <= KB.Weather.SPLASH_MAX);
+  for (const d of drops) { assert.ok(d.size >= 18 && d.size <= 28); assert.ok(d.pane === true, 'drawn in the panes'); assert.ok(d.rot < 0 && d.rot > -0.5, 'slanted with the wind (bottom end downwind) ' + d.rot); assert.ok(d.vy > 600); }
+  let ys = [], xs = [], beads = [];
+  for (let i = 0; i < 120; i++) {
+    wx.update(1 / 60);
+    for (const p of wx.particles) { assert.ok(p.sprite !== 'splash' && p.kind !== 'ring', 'no splashes indoors'); if (p.kind === 'drop') { ys.push(p.y); xs.push(p.x); } }
+  }
+  assert.ok(Math.min(...ys) < 100 && Math.max(...ys) > 650, 'streaks cover the full height ' + Math.min(...ys).toFixed(0) + '…' + Math.max(...ys).toFixed(0));
+  assert.ok(Math.min(...xs) < 100 && Math.max(...xs) > 1150, 'and the full width');
+  beads = wx.particles.filter(p => p.kind === 'drip');
+  assert.ok(beads.length >= 6, 'beads on the glass ' + beads.length);
+  { const b = beads.find(p => p.age < p.life - 2.1), y0 = b.y; let vmax = 0, vmin = 1e9; for (let i = 0; i < 120; i++) { wx.update(1 / 60); vmax = Math.max(vmax, b.vy); vmin = Math.min(vmin, b.vy); }
+    assert.ok(b.pane && b.sprite === 'drip' && b.rot === 0 && b.size >= 8 && b.size <= 13, 'an upright bead in the pane');
+    assert.ok(b.y > y0 && b.y - y0 < 70 && vmax <= 32 && vmin < 0.5 * vmax, 'slides down slowly in stick-slip jerks ' + (b.y - y0).toFixed(1));
+    assert.ok(b.life >= 2 && b.life <= 3); }
   assert.ok(wx.clouds.length === 6 && wx.clouds.filter(c => c.alpha > 0.5).length >= 5 && wx.clouds.every(c => c.grey > 0.9), 'more, grey clouds');
-  // rainbow: rainbowA fades in to 0.75 over 3 s; the rain stops; sparkles + slow flakes
+  // rainbow: rainbowA fades in to 0.75 over 3 s; the rain stops; sparkles + motes
   wx.setWeather(3);
   wx.update(1); assert.ok(a.rainbowA > 0 && a.rainbowA < 0.75);
   for (let i = 0; i < 10; i++) wx.update(0.5);
   assert.strictEqual(a.skyTop.toUpperCase(), SKY.rainbow[0]); assert.strictEqual(a.skyBottom.toUpperCase(), SKY.rainbow[1]);
   assert.ok(Math.abs(a.rainbowA - 0.75) < 1e-9 && a.rain === 0 && a.light === 1, 'rainbow');
-  assert.ok(wx.particles.some(p => p.sprite === 'sparkle' && p.layer === 'back') && !wx.particles.some(p => p.sprite === 'drop' && p.kind === 'drop'), 'sparkles, the rain is gone');
+  assert.ok(wx.particles.some(p => p.sprite === 'sparkle' && p.layer === 'back') && wx.particles.some(p => p.sprite === 'mote') && !wx.particles.some(p => p.sprite === 'drop'), 'sparkles + motes, the rain is gone');
   assert.ok(wx.clouds.every(c => c.grey < 0.3), 'white clouds again');
   // bursts + party under the cap
   wx.setParty(true);
@@ -1549,7 +1601,11 @@ test('weather: sunny → breezy → rain → rainbow (DESIGN §0.4 skies), cross
   for (const p of wx.particles) { assert.ok(SPRITES.includes(p.sprite), 'sprite ' + p.sprite); assert.strictEqual(p.type, p.sprite); for (const k of ['x', 'y', 'r', 'rot', 'alpha', 'size']) assert.ok(Number.isFinite(p[k]), k); assert.ok(['back', 'front'].includes(p.layer)); }
   const wx2 = new KB.Weather({ width: 1280, height: 720, groundY: 706, seed: 4 });
   wx2.burst(640, 500, { kind: 'splash', n: 8 });
-  assert.ok(wx2.particles.some(p => p.sprite === 'splash' && p.layer === 'front') && wx2.particles.filter(p => p.kind === 'drip').length === 7, 'splash = a ring + droplets');
+  const pf = wx2.particles.filter(p => p.layer === 'front');
+  assert.ok(pf.length === 8 && pf.every(p => p.sprite === 'dust' && p.kind === 'dust' && p.layer === 'front' && p.size <= 18 && Math.abs(p.vx) > Math.abs(p.vy)), 'splash = a small flour puff spreading sideways');
+  const wx3 = new KB.Weather({ width: 1280, height: 720, groundY: 706, seed: 5 }); wx3.addDust(640, 500, 6);
+  const pd = wx3.particles.filter(p => p.layer === 'front');
+  assert.ok(pd.length === 6 && pd.every(p => p.sprite === 'dust' && ['#FFFFFF', '#FFF8EC', '#F6EBD8'].includes(p.color)), 'dust = a cream flour puff');
   for (let i = 0; i < 10; i++) wx.update(0.5);
   assert.ok(wx.particles.some(p => p.sprite === 'confetti_a' || p.sprite === 'confetti_b'), 'party confetti keeps falling');
   wx.resize(720, 1556, 1500); wx.update(1);

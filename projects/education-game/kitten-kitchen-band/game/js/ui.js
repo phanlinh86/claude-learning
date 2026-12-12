@@ -1,4 +1,4 @@
-/* KB.UI (Miu's Ice Band) — DOM screens: title, parent settings, HUD, Miu's speech bubble, pause, Talk time,
+/* KB.UI (Miu's Kitchen Band) — DOM screens: title, parent settings, HUD, Miu's speech bubble, pause, Talk time,
  * celebration. Talk-time pictures are drawn with KB.DrumArt.drawIcon (Renderer.preview) into small canvases. */
 (function (KB) {
   'use strict';
@@ -24,7 +24,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       let sub = T(lang, 'ui.subtitle'); if (sub === 'ui.subtitle') sub = T(lang, 'ui.tagline'); $('tagline').textContent = sub === 'ui.tagline' ? '' : sub;
-      document.title = title === 'ui.title' ? "Miu's Ice Band" : title;
+      document.title = title === 'ui.title' ? "Miu's Kitchen Band" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },

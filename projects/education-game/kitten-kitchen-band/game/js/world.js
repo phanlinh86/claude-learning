@@ -1,5 +1,6 @@
-/* Miu's Ice Band — KB.CONFIG + KB.World (headless, deterministic ice-drum simulation; DESIGN §0.5, §2, §5.2)
- *  (the 'cushion' of the cloud-drums code = the round ICE FLOE each drum stands on, floating on the sea)
+/* Miu's Kitchen Band — KB.CONFIG + KB.World (headless, deterministic pot-drum simulation; DESIGN §K.1, §0.5, §2, §5.2)
+ *  (the 'cushion' of the cloud-drums code = the little WOODEN WALL SHELF + quilted pot holder each pot stands on; `dent` =
+ *   the sprung plank bending down; `rip` = the age of the flour puff; `splash` = the landing clatter; the internal names stay)
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, tilt > 0 clockwise (the drum top leans RIGHT).
@@ -11,8 +12,10 @@
  *    padY (cushion top now: + idle bob + dent sink), hop (px above the cushion), vy, x, y (drum ANCHOR = bottom centre = padY −
  *    hop, + out sway), cx, cy (body centre, follows tilt), state 'enter'|'stand'|'out'|'gone', done, ring 0..1, dull 0|1,
  *    glow 0..1, sq (vertical squash, 1 = rest), skin 0..1, skinPh (rad), tilt (rad), dent (cushion squish, ≈ −0.35..1),
- *    cushionPop 0..1, count −1|0..n (dots drum run), dim, pop 0..1, alpha 0..1, rip 0..1 (age of the last splash on the
- *    floe: 1 fresh → 0 in cfg.ripT), floeTilt (rad, the floe's slow idle rock ±0.03; the drum rides it) }
+ *    cushionPop 0..1, count −1|0..n (dots drum run), dim, pop 0..1, alpha 0..1, rip 0..1 (age of the last flour puff from the
+ *    pot holder: 1 fresh → 0 in cfg.ripT), floeTilt (rad, a barely-there idle settle ±0.01; the pot rides it) }
+ *    skin / skinPh = the LID JUMP (art: lift 0.20·size·skin·|sin skinPh|): skin 1 on a right tap / song / beat, cfg.skinWrong on
+ *    a wrong tap, cfg.skinBrush on a brush; skinPh runs faster as skin decays (a bouncing lid's hops get shorter).
  *    + _px _py _pcx _pcy _psq _ptilt _pdent _pskin _ppop _pcushionPop _palpha _ppadY _prip _pfloeTilt.
  *    Draw: DrumArt.drawCushion(padX, padY, cushionW, {dent, rip, tilt: floeTilt, wind, t, pop: cushionPop, alpha}) then
  *    translate(x, y) rotate(tilt + floeTilt) → DrumArt.drawDrum(thing, size, {glow, ring, dull, sq, skin, skinPh, dim, pop, count}).
@@ -47,7 +50,7 @@
     maxDrums: { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 }, phoneMaxDrums: 4,   // ages ≥ 5 on phones / tall portrait: ≤ 4 drums (QA visual P1-1)
     spMin: 1.3, spMax: 1.7, spTight: 1.18, spZig: 0.95, zigK: 1.35, zigGap: 56, zigGain: 8, zigJit: 8,
     sizeK: { big: 1.25, small: 0.8, mid: 1 }, beatK: 1.45, cushionK: 1.25, cushionHK: 0.32,
-    stagger: 28, staggerMin: 24, bobAmp: 3, bobPeriod: [2.6, 3.4],
+    stagger: 28, staggerMin: 24, bobAmp: 1, bobPeriod: [2.6, 3.4],   // kitchen: the pot rests still on its shelf (±1 px)
     hitK: 0.6, hitPad: 14, hitDiaPhone: 200, cushionHitPad: 6,   // phones / tall: every drum's hit diameter ≥ 200 logical (≥ 100 css px even on a 360 px tall phone, the small drum too)
     fairSwipe: true, coreK: 0.42, corePad: 8,                   // judge the BODY core, brush the rim (playtest P1-1)
 
@@ -55,13 +58,15 @@
     gravity: 2600, hopTap: 22, hopMax: 30, hopBrush: 14, hopWrong: 10, hopSong: 26, hopMin: 8,
     windup: 0.06, windSq: 0.86,                                 // anticipation: the drum squashes to ≈ 0.86 first, then hops
     sqOmega: 18, sqZeta: 0.3, sqImpact: 0.17, sqImpactMax: 0.26, sqStretch: 0.07, sqMin: 0.66, sqMax: 1.3,
-    // the floe dent: a floating floe pushed down into the water bobs back 2–3 times (DESIGN §0.5: ω ≈ 7, ζ ≈ 0.22); a negative
-    // dent (the floe bobbing up past rest) lifts the floe top by dentUpK × as much as the same positive dent sinks it
-    dentOmega: 7, dentZeta: 0.22, dentImpact: 0.9, dentPx: 0.2, dentUpK: 0.5, dentMin: -0.5, dentMax: 1,
-    ripT: 1.2,                                                  // rip 1 → 0 (linear) after a landing / a strike on the floe
-    floeTiltAmp: 0.03, floeTiltK: 1.37,                         // idle floe rock ±0.03 rad, period = the bob period × 1.37
+    // the shelf dent: a sprung wooden plank pushed down bends and springs back with 1–2 small bounces (DESIGN §K.1: ω ≈ 11,
+    // ζ ≈ 0.35); a negative dent (the plank springing up past rest) lifts the pot holder by dentUpK × as much as the same dent sinks it
+    dentOmega: 11, dentZeta: 0.35, dentImpact: 0.9, dentPx: 0.2, dentUpK: 0.5, dentMin: -0.5, dentMax: 1,
+    ripT: 1.0,                                                  // rip (flour puff age) 1 → 0 (linear) after a landing / a strike on the shelf
+    floeTiltAmp: 0.01, floeTiltK: 1.37,                         // idle settle ±0.01 rad (shelves don't float), period = the bob period × 1.37
     windSway: 0.035, windSwayK: 2, windLean: 0.05, windPeriod: [2.2, 3.0], lanternSwingMax: 0.45,   // lanterns in the wind
-    skinTime: 0.6, skinRate: 40, skinBrush: 0.5,
+    // lid jump: skin 1 (right / song / beat) | skinWrong (a wrong pot: a smaller clatter) | skinBrush; skinPh rate = skinRate /
+    // √max(skinRateMin, skin): the first hop ≈ π / 26 ≈ 0.12 s, the later hops shorter, like a bouncing lid
+    skinTime: 0.6, skinRate: 26, skinRateMin: 0.2, skinBrush: 0.5, skinWrong: 0.55,
     tiltOmega: 9, tiltZeta: 0.3, tiltKick: 0.12, wrongTiltK: 1.5, tiltMax: 0.35,
     wiggleEvery: [1.2, 3], wiggleAmp: 0.025,
 
@@ -101,7 +106,10 @@
     lambAt: [3, 5], lambSpeed: 70, lambSniff: 7, lambR: 58, lambLift: 34, lambBallTime: 0.25, lambRoll: 40,
     lambRollTime: 0.6, lambUncurl: 0.35, lambBodyR: 30,
     birdAt: [3, 5], birdStay: 7, birdR: 48, birdLift: 30, birdW: 84, birdH: 72, birdFlyTime: 1.1, birdHopEvery: [0.9, 2], birdHopTime: 0.3, birdHopH: 14, birdSingTime: 1.0,
-    firefliesAt: [3, 5], fireflyN: 5, fireflyR: 40, fireflyInTime: 1.6, fireflyStay: 14, fireflyZip: 0.8, fireflyStagger: 0.35,
+    // fireflies = SOAP BUBBLES (DESIGN §K.1): rise from the sink side (lower right) with a wobble, hover at their anchors
+    // (buoyant bob), tap → pop (fireflyTap; glow flare, gone in fireflyZip × 0.5), untapped ones float up and away at the next round
+    firefliesAt: [3, 5], fireflyN: 5, fireflyR: 40, fireflyInTime: 2.2, fireflyStay: 14, fireflyZip: 0.8, fireflyStagger: 0.35,
+    bubbleR: [20, 35], bubbleRise: 140, bubbleWobble: 12,
 
     // ---- Miu
     moodTime: { happy: 0.9, cheer: 1.6, oops: 0.8, think: 1.4, talk: 1.0, wave: 1.4, point: 1.2, dance: 0.5, beat: 0.2 },
@@ -924,7 +932,9 @@
     else { c._windT = cfg.windup; c._launch = v0; c.vsq -= kickFor(1 - cfg.windSq, cfg.sqOmega, cfg.sqZeta); c.vdent += kickFor(0.25, cfg.dentOmega, cfg.dentZeta); c.rip = 1; }
     var tk = cfg.tiltKick * Math.min(1.3, kind === 'brush' ? 0.6 : str) * (kind === 'wrong' ? cfg.wrongTiltK : 1);
     c.vtilt += (dir >= 0 ? 1 : -1) * kickFor(tk, cfg.tiltOmega, cfg.tiltZeta);
-    c.skin = Math.max(c.skin, kind === 'brush' ? cfg.skinBrush : 1); c.skinPh = 0;
+    var lid = kind === 'brush' ? cfg.skinBrush : kind === 'wrong' ? cfg.skinWrong : 1;   // the lid jump: strong on a right / song / beat hit
+    if (lid >= c.skin - 0.05) c.skinPh = 0;   // a fresh jump restarts the hop (a weaker strike on a still-jumping lid does not)
+    c.skin = Math.max(c.skin, lid);
     if (kind === 'wrong') { c.ring = Math.max(c.ring, cfg.wrongRing); c.dull = 1; }
     else if (kind !== 'brush') { c.ring = 1; c.dull = 0; }
     else c.ring = Math.max(c.ring, 0.6);
@@ -1284,7 +1294,8 @@
     var tl = c.tilt + (c.floeTilt || 0);   // the drum rides the floe's rock
     c.cx = c.x - Math.sin(tl) * c.bcy; c.cy = c.y + Math.cos(tl) * c.bcy;
   };
-  /** The drum lands on its floe: squash + floe dent kicks scaled by the impact speed, rip = 1, `land` + `splash`. */
+  /** The pot lands on its shelf: squash + plank dent kicks scaled by the impact speed, rip (flour puff) = 1, `land` + `splash`
+   *  (= the landing clatter: main plays a lid clatter, weather bursts a small flour puff). */
   P._land = function (c) {
     var cfg = this.cfg, v = -c.vy, vRef = Math.sqrt(2 * cfg.gravity * cfg.hopTap), k = v / vRef;
     c.hop = 0; c.vy = 0; c.air = false;
@@ -1377,7 +1388,7 @@
     spring(c, 'tilt', 'vtilt', 0, cfg.tiltOmega, cfg.tiltZeta, h);
     if (Math.abs(c.tilt) > cfg.tiltMax) { c.tilt = clamp(c.tilt, -cfg.tiltMax, cfg.tiltMax); c.vtilt *= -0.3; }
     c.skin = Math.max(0, c.skin - h / cfg.skinTime);
-    c.skinPh = (c.skinPh + cfg.skinRate * h) % 1e4;
+    c.skinPh = (c.skinPh + cfg.skinRate / Math.sqrt(Math.max(cfg.skinRateMin, c.skin)) * h) % 1e4;
   };
   P._stepCard = function (h) {
     var C = this.card, cfg = this.cfg;
@@ -1482,7 +1493,7 @@
     my /= Math.max(1, this.drums.length);
     if (this.card) obs.push([this.card.x - this.card.w / 2 - 10, this.card.x + this.card.w / 2 + 10]);
     obs.sort(function (a, b) { return a[0] - b[0]; });
-    var cur = L.stage.x0, need = 2 * (18 + 12) + 16;
+    var cur = L.stage.x0, need = 2 * (cfg.bubbleR[1] + 14) + 8;   // a gap wide enough for the biggest bubble + its sway
     for (i = 0; i <= obs.length; i++) {
       var lo = i < obs.length ? obs[i][0] : L.stage.x1;
       if (lo - cur >= need) spots.push({ x: (cur + lo) / 2, y: my });
@@ -1573,14 +1584,16 @@
         if (b.stay >= cfg.birdStay) this._birdLeave();
       }
     }
-    // ---- fireflies (twinkle stars): drift down between / above the drums, glow, zip off when tapped (or after a while)
+    // ---- fireflies (= soap bubbles): rise from the sink side (lower right) to anchors between / above the pots, wobble and hover;
+    //      tap → pop; untapped ones float up and away (zip) at the next round or after fireflyStay
     if (this._firefliesNext >= 0 && play && !this.fireflies.some(function (q) { return q.state !== 'zip'; })) {
       this._firefliesNext -= h;
       if (this._firefliesNext < 0) {
         this._firefliesNext = -1;
         for (i = 0; i < cfg.fireflyN; i++) {
-          var sx = r.float(L.stage.x0, L.stage.x1);
-          this.fireflies.push({ x: sx, y: -30, _px: sx, _py: -30, r: 10, glow: 0, phase: r.float(0, TAU), state: 'in', t: -i * cfg.fireflyStagger, sx: sx, sy: -30, ax: 0, ay: 0, zt: 0, vx: 0, vy: 0 });
+          var br0 = r.float(cfg.bubbleR[0], cfg.bubbleR[1]);
+          var sx = Math.min(L.W - L.ins.right - br0 - 6, L.stage.x1 - r.float(0, 70)), sy = L.groundY - br0 - r.float(10, 40);
+          this.fireflies.push({ x: sx, y: sy, _px: sx, _py: sy, r: br0, glow: 0, phase: r.float(0, TAU), state: 'in', t: -i * cfg.fireflyStagger, sx: sx, sy: sy, ax: 0, ay: 0, zt: 0, vx: 0, vy: 0, wobble: 0 });
         }
         this._fireflyAnchors();
         var c0 = this._bandCentre();
@@ -1591,20 +1604,27 @@
       var f = this.fireflies[i];
       f.t += h;
       var tw = 0.5 + 0.5 * Math.sin(TAU * 0.9 * f.t + f.phase);
-      if (f.state === 'in') {
-        if (f.t < 0) { f.glow = 0; f.x = f.sx; f.y = -30; continue; }
-        var ui = smooth(f.t / cfg.fireflyInTime);
-        f.x = lerp(f.sx, f.ax, ui) + 14 * Math.sin(TAU * 0.6 * f.t + f.phase) * (1 - ui); f.y = lerp(f.sy, f.ay, ui); f.glow = 0.4 + 0.6 * tw * ui;
+      f.wobble = 0.06 * Math.sin(TAU * 1.7 * f.t + f.phase);   // the soap film's slow breathing (render may squash the disc by it)
+      if (f.state === 'in') {   // buoyant rise: eases out as it reaches its anchor, a side-to-side wobble that calms on arrival
+        if (f.t < 0) { f.glow = 0; f.x = f.sx; f.y = f.sy; continue; }
+        var ui = clamp(f.t / cfg.fireflyInTime, 0, 1), ue = 1 - (1 - ui) * (1 - ui);
+        f.x = lerp(f.sx, f.ax, smooth(ui)) + cfg.bubbleWobble * Math.sin(TAU * 0.8 * f.t + f.phase) * (1 - ui); f.y = lerp(f.sy, f.ay, ue);
+        f.glow = 0.4 + 0.6 * tw * ui;
         if (f.t >= cfg.fireflyInTime) f.state = 'drift';
-      } else if (f.state === 'drift') {
-        f.x = f.ax + 18 * Math.sin(TAU * 0.23 * f.t + f.phase); f.y = f.ay + 12 * Math.sin(TAU * 0.31 * f.t + 2 * f.phase); f.glow = 0.35 + 0.65 * tw;
+      } else if (f.state === 'drift') {   // hovering: a slow buoyant bob and sway
+        f.x = f.ax + 14 * Math.sin(TAU * 0.23 * f.t + f.phase); f.y = f.ay + 10 * Math.sin(TAU * 0.31 * f.t + 2 * f.phase); f.glow = 0.35 + 0.65 * tw;
         if (f.t >= cfg.fireflyInTime + cfg.fireflyStay) { f.state = 'zip'; f.zt = 0; }
-      } else if (f.state === 'zip') {   // flares, then zips off up and away
+      } else if (f.state === 'zip') {
         f.zt += h;
-        if (!f.vx && !f.vy) { var ang = r.float(-2.6, -0.5); f.vx = Math.cos(ang) * 60; f.vy = Math.sin(ang) * 60; }
-        f.vx *= 1 + 3 * h; f.vy *= 1 + 3 * h; f.x += f.vx * h; f.y += f.vy * h;
-        f.glow = f.tapped ? Math.max(0, 1.6 - 1.2 * f.zt / cfg.fireflyZip) : Math.max(0, 1 - f.zt / cfg.fireflyZip);
-        if (f.zt >= cfg.fireflyZip * 1.5 || f.y < -40 || f.x < -40 || f.x > L.W + 40) this.fireflies.splice(i, 1);
+        if (f.tapped) {   // popped: stays put, the flare fades fast, gone (render draws the pop sparkle from the glow)
+          f.glow = Math.max(0, 1.6 - 3.2 * f.zt / cfg.fireflyZip);
+          if (f.zt >= cfg.fireflyZip * 0.5) this.fireflies.splice(i, 1);
+        } else {   // floats up and away: buoyancy against air drag (terminal ≈ bubbleRise px/s), a gentle sway, fading
+          f.vy += (-cfg.bubbleRise - f.vy) * Math.min(1, 2.5 * h); f.vx = 20 * Math.sin(TAU * 0.7 * f.zt + f.phase);
+          f.x += f.vx * h; f.y += f.vy * h;
+          f.glow = Math.max(0, 1 - f.zt / (cfg.fireflyZip * 2));
+          if (f.zt >= cfg.fireflyZip * 2 || f.y < -f.r - 40 || f.x < -40 || f.x > L.W + 40) this.fireflies.splice(i, 1);
+        }
       }
     }
   };

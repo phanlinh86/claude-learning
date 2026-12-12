@@ -1,4 +1,4 @@
-/* Miu's Ice Band — KB.PALETTE, KB.COLORS, KB.SHAPES, KB.ANIMALS, KB.NOTES, KB.AGE_TOPICS, KB.AGE_POOLS, KB.TOY_WORDS,
+/* Miu's Kitchen Band — KB.PALETTE, KB.COLORS, KB.SHAPES, KB.ANIMALS, KB.NOTES, KB.AGE_TOPICS, KB.AGE_POOLS, KB.TOY_WORDS,
  * KB.DRUM_KINDS, KB.Content (pure + deterministic; DESIGN §5.1)
  *
  *   KB.Content.makeRound(topic, { age, lang, rng, roundIndex, level, surprise, short?, usedKeys?, prevKey?, prevAns?, prevAnsRun? })
@@ -16,7 +16,7 @@
  *   nameKind / nameValue name the drum the way this round's question is about:
  *     drum (colors) → 'color' / 'red'   · drum (size) → 'size' / 'big'|'small' (+ big: bool, size)  · animal (size-round distractor) → 'animal'
  *     shape → 'shape' / 'star' (+ color) · dots → 'number' / 3 · big (beat mode) → 'number' / n of the first step ·
- *     animal → 'animal' / 'seal' · glyph → 'letter' / 'B'|'b' or 'number' / 7
+ *     animal → 'animal' / 'cow' · glyph → 'letter' / 'B'|'b' or 'number' / 7
  * step: find = exactly ONE target; at every step exactly one drum not yet rung right matches (distractors never match).
  *       findAll (oddeven) = every right-parity drum (2–3); need = targets.length.
  *       beat (count at ages ≤ 4) = the ONE big drum, need = n beats; step.note = that step's note (one lantern per step).
@@ -45,7 +45,7 @@
   KB.COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var COLORS = KB.COLORS.slice(0, 6), COLORS5 = KB.COLORS.slice();
   KB.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  KB.ANIMALS = ['seal', 'walrus', 'owl', 'wolf', 'bear', 'fox'];   // arctic animals (DESIGN §0.1); Miu is the penguin, so no penguin
+  KB.ANIMALS = ['cow', 'duck', 'pig', 'frog', 'sheep', 'hen', 'mouse'];   // farm animals (DESIGN §K.2); Miu is the cat, so no cat
   KB.DRUM_KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
   KB.NOTES = ['C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6'];          // pentatonic; a drum's `note` is an index into this
   KB.NOTE_HZ = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66];
@@ -79,13 +79,13 @@
   var SIZE_K = { big: 1.25, small: 0.8, mid: 1 };   // mid = the size round's distractor (another colour, in between)
   /* 'initial' words (the animal drums are the pictures). VI without the classifier "con" / "bạn". Same approach as the sister
    * games: the initial is the word's first letter with tone marks dropped; a letter with its own marks (e.g. ế → Ê) is not in
-   * the VI letter pool, so such an animal would be left out of VI 'initial' rounds (none of the arctic six is).
-   * Initials: EN seal S, walrus W, owl O, wolf W, bear B, fox F (5 distinct: walrus / wolf share W);
-   *           VI hải cẩu H, hải mã H, cú tuyết C, sói S, gấu trắng G, cáo tuyết C (4 distinct: H, C, S, G).
-   * An 'initial' round holds animals with DISTINCT initials, so it has at most initialPool(lang) drums (VI: 3 + 1). */
+   * the VI letter pool, so that animal is left out of VI 'initial' rounds (ếch → Ê: the frog).
+   * Initials: EN cow C, duck D, pig P, frog F, sheep S, hen H, mouse M (7 distinct);
+   *           VI bò B, vịt V, heo H, ếch — (none), cừu C, gà G, chuột C (5 distinct: B, V, H, C, G; cừu / chuột share C).
+   * An 'initial' round holds animals with DISTINCT initials, so it has at most initialPool(lang) drums (EN 7, VI 5: both ≥ the 5-drum cap). */
   KB.TOY_WORDS = {
-    en: { seal: 'seal', walrus: 'walrus', owl: 'owl', wolf: 'wolf', bear: 'bear', fox: 'fox' },
-    vi: { seal: 'hải cẩu', walrus: 'hải mã', owl: 'cú tuyết', wolf: 'sói', bear: 'gấu trắng', fox: 'cáo tuyết' }
+    en: { cow: 'cow', duck: 'duck', pig: 'pig', frog: 'frog', sheep: 'sheep', hen: 'hen', mouse: 'mouse' },
+    vi: { cow: 'bò', duck: 'vịt', pig: 'heo', frog: 'ếch', sheep: 'cừu', hen: 'gà', mouse: 'chuột' }
   };
   function langOf(l) { return l === 'vi' ? 'vi' : 'en'; }
   /** The initial letter of the animal's word (capital, tone marks dropped), or null when it is not in that language's pool. */
@@ -269,7 +269,7 @@
         var byI = {};
         rng.shuffle(KB.ANIMALS.slice()).forEach(function (a) { var c = initialOf(a, lang); if (c && !byI[c]) byI[c] = a; });
         var pool = rng.shuffle(Object.keys(byI).map(function (c) { return byI[c]; }));
-        if (n + d > pool.length) n = Math.max(2, pool.length - d);   // VI has 4 distinct initials: 3 targets + 1 distractor
+        if (n + d > pool.length) n = Math.max(2, pool.length - d);   // a language with few distinct initials: fewer targets (EN 7 / VI 5 never need it)
         if (n + d > pool.length) d = Math.max(0, pool.length - n);
         for (i = 0; i < n + d; i++) (i < n ? real : extra).push(animal(pool[i]));
         break;

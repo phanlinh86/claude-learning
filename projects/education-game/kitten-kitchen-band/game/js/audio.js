@@ -1,4 +1,4 @@
-/* KB.Audio (Miu's Ice Band) — every sound is synthesized with WebAudio (no files to license or download).
+/* KB.Audio (Miu's Kitchen Band) — every sound is synthesized with WebAudio (no files to license or download).
  * The drums: a membrane boom (sine with a fast pitch drop + noise slap) with a quiet partial in its own pentatonic note
  * (KB.NOTES C5…D6) so the song has a tune; the big drum deeper; shape / dots / glyph drums brighter; animal drums add a
  * tiny synthesized voice (moo, quack, meow…). A brush is softer, a wrong strike a muffled "bumpf". Cushion poofs, the
@@ -22,7 +22,7 @@
     { root: 60, tempo: 74, prog: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], lead: 'bell' }      // night: soft lullaby bells
   ];
   // ambience per mood: [noise lowpass Hz, bed gain, LFO depth] — lake hush, a noon breeze, evening air, the fire's rumble
-  const AMB = [[520, 0.014, 0.008], [900, 0.04, 0.03], [2400, 0.03, 0.008], [500, 0.012, 0.008]];   // sunny sea hush, breezy wind, rain hiss, rainbow calm
+  const AMB = [[520, 0.014, 0.008], [900, 0.04, 0.03], [2400, 0.03, 0.008], [500, 0.012, 0.008]];   // sunny kitchen hush, breezy wind at the window, rain on the glass, rainbow calm
   const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const SCALE_C = [0, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
 
@@ -110,7 +110,7 @@
     tick(dt) {
       if (!this.ctx || !this._playing || this.muted || !this.sfxOn) return;
       this._bubT -= dt || 0; this._crT = (this._crT || 0) - (dt || 0);
-      if (this.mood === 2 && this._crT <= 0) {   // rain: drips plinking on the ice now and then
+      if (this.mood === 2 && this._crT <= 0) {   // rain: drops tapping on the window glass now and then
         this._crT = 0.35 + Math.random() * 0.9;
         const f = 1500 + Math.random() * 1500;
         this.tone(f, 0.05, { type: 'sine', vol: 0.03, slideTo: f * 1.5, attack: 0.002, dest: this.amb });
@@ -123,46 +123,43 @@
         this._bubT = 3 + Math.random() * 4;
         const f = NOTE(96 + [0, 4, 7, 12][(Math.random() * 4) | 0]);
         this.tone(f, 0.4, { type: 'sine', vol: 0.02, attack: 0.01, dest: this.amb });
-      } else if (this.mood === 0) {    // sunny: a far seabird call (two soft gliding cries)
+      } else if (this.mood === 0) {    // sunny: a little garden bird outside the window (two soft chirps)
         this._bubT = 4 + Math.random() * 5;
-        const f = 1300 + Math.random() * 400;
-        for (let i = 0; i < 2; i++) this.tone(f, 0.18, { type: 'triangle', vol: 0.025, at: i * 0.26, slideTo: f * 0.75, attack: 0.02, dest: this.amb });
+        const f = 2400 + Math.random() * 500;
+        for (let i = 0; i < 2; i++) this.tone(f, 0.08, { type: 'sine', vol: 0.022, at: i * 0.16, slideTo: f * 1.3, attack: 0.01, dest: this.amb });
       } else this._bubT = 2;
     },
     /* the song cascade: the music bed steps back so the child's tune rings out */
     setSong(on) { if (this._song !== !!on) { this._song = !!on; this.apply(); } },
-    /* a struck drum in its note: kind drum | shape | big | dots | animal | glyph; strength ≈ 0.6–1.6; brush = softer.
-     * Membrane = a sine that drops fast in pitch (the "boom") + a short noise slap; a quiet tonal partial at the drum's
-     * pentatonic note carries the melody of the song. The big drum is an octave lower and longer. */
+    /* a struck pot in its note: kind drum | shape | big | dots | animal | glyph; strength ≈ 0.6–1.6; brush = softer.
+     * A pot is a little metal bell: a fast "tonk" attack (short noise + a dropping partial), then a warm ringing "bong" of
+     * inharmonic modes (1, 2.32, 4.1) at the pot's pentatonic note; the big stock pot is an octave lower with a long hum. */
     drum(note, { kind = 'drum', strength = 1, brush = false, at = 0, dest = null, animal = null } = {}) {
       const m = DRUM_MIDI[((note | 0) % DRUM_MIDI.length + DRUM_MIDI.length) % DRUM_MIDI.length] || 76;
       const v = Math.max(0.08, Math.min(0.34, 0.26 * Math.max(0.5, Math.min(1.5, strength)) * (brush ? 0.45 : 1)));
-      const big = kind === 'big', bright = kind === 'shape' || kind === 'dots' || kind === 'glyph';
-      const f = NOTE(m - (big ? 36 : 24));
-      this.tone(f * 1.9, big ? 0.55 : 0.32, { type: 'sine', vol: v * (big ? 1.15 : 1), at, slideTo: f, attack: 0.002, dest });
-      this.tone(f * 2.95, 0.09, { type: 'triangle', vol: v * 0.25, at, slideTo: f * 1.6, attack: 0.001, dest });
-      this.noise(big ? 0.09 : 0.05, { vol: v * (bright ? 0.42 : 0.3), type: 'bandpass', f0: big ? 700 : bright ? 2600 : 1500, q: 0.9, at, attack: 0.001, dest });
-      this.tone(NOTE(m), big ? 0.5 : 0.7, { type: 'sine', vol: v * 0.32, at: at + 0.005, attack: 0.004, dest });   // the tune
+      const big = kind === 'big';
+      const f = NOTE(m - (big ? 24 : 12));
+      this.tone(f * 1.6, 0.06, { type: 'triangle', vol: v * 0.55, at, slideTo: f, attack: 0.001, dest });          // the spoon's "tonk"
+      this.noise(0.035, { vol: v * 0.35, type: 'bandpass', f0: big ? 1800 : 3200, q: 1.2, at, attack: 0.001, dest });
+      this.tone(f, big ? 1.4 : 0.8, { type: 'sine', vol: v * 0.9, at, attack: 0.002, dest });                       // "bong"
+      this.tone(f * 2.32, big ? 0.7 : 0.45, { type: 'sine', vol: v * 0.28, at, attack: 0.002, dest });
+      this.tone(f * 4.1, 0.18, { type: 'sine', vol: v * 0.12, at, attack: 0.001, dest });
+      if (big) this.tone(f * 0.5, 0.9, { type: 'sine', vol: v * 0.45, at, slideTo: f * 0.47, attack: 0.004, dest });   // the stock pot's hum
       if (kind === 'animal' && animal && !brush) this.voice(animal, { at: at + 0.1, vol: 0.2, dest });
     },
-    /* tiny synthesized animal voices (never samples): moo, quack, meow, oink, ribbit, baa, cluck, squeak */
+    /* tiny synthesized farm-animal voices (never samples): moo, quack, oink, ribbit, baa, cluck, squeak; chick = cheep */
     voice(animal, { at = 0, vol = 0.2, dest = null } = {}) {
       const r = 1 + (Math.random() - 0.5) * 0.06;
       switch (animal) {
-        case 'seal':     // arf arf: two short bright barks
-          for (let i = 0; i < 2; i++) { this.tone(560 * r, 0.13, { type: 'sawtooth', vol: vol * 0.3, at: at + i * 0.2, slideTo: 420 * r, attack: 0.006, dest }); this.noise(0.08, { vol: vol * 0.16, type: 'bandpass', f0: 1100, q: 2, at: at + i * 0.2, dest }); } break;
-        case 'walrus':   // hoonk: one deep nasal honk
-          this.tone(130 * r, 0.5, { type: 'sawtooth', vol: vol * 0.5, at, slideTo: 100 * r, attack: 0.04, dest }); this.tone(260 * r, 0.45, { type: 'square', vol: vol * 0.14, at, slideTo: 200 * r, attack: 0.04, dest }); break;
-        case 'owl':      // hoo hoo: two soft round hoots
-          for (let i = 0; i < 2; i++) this.tone(400 * r, 0.32, { type: 'sine', vol: vol * 0.7, at: at + i * 0.4, slideTo: 360 * r, attack: 0.05, dest }); break;
-        case 'wolf':     // awoo: a gliding howl (gentle)
-          this.tone(330 * r, 0.9, { type: 'triangle', vol: vol * 0.55, at, slideTo: 560 * r, attack: 0.12, dest }); this.tone(660 * r, 0.6, { type: 'sine', vol: vol * 0.12, at: at + 0.2, slideTo: 520 * r, attack: 0.1, dest }); break;
-        case 'bear':     // grr: a friendly low rumble
-          this.tone(90 * r, 0.5, { type: 'sawtooth', vol: vol * 0.4, at, slideTo: 80 * r, attack: 0.05, dest }); this.noise(0.45, { vol: vol * 0.22, type: 'lowpass', f0: 320, q: 1.2, at, attack: 0.05, dest }); break;
-        case 'fox':      // yip yip: two high yips
-          for (let i = 0; i < 2; i++) this.tone(900 * r, 0.09, { type: 'triangle', vol: vol * 0.5, at: at + i * 0.15, slideTo: 1300 * r, attack: 0.004, dest }); break;
-        case 'pup':      // the baby seal surprise: a tiny squeaky "arf"
-          this.tone(900 * r, 0.14, { type: 'triangle', vol: vol * 0.5, at, slideTo: 700 * r, attack: 0.006, dest }); break;
+        case 'cow': this.tone(150 * r, 0.6, { type: 'sawtooth', vol: vol * 0.55, at, slideTo: 115 * r, attack: 0.08, dest }); this.tone(300 * r, 0.5, { type: 'sine', vol: vol * 0.3, at, slideTo: 230 * r, attack: 0.08, dest }); break;
+        case 'duck': for (let i = 0; i < 2; i++) { this.tone(520 * r, 0.12, { type: 'square', vol: vol * 0.3, at: at + i * 0.16, slideTo: 380 * r, attack: 0.005, dest }); this.noise(0.1, { vol: vol * 0.2, type: 'bandpass', f0: 1400, q: 3, at: at + i * 0.16, dest }); } break;
+        case 'pig': for (let i = 0; i < 2; i++) this.tone(190 * r, 0.12, { type: 'square', vol: vol * 0.3, at: at + i * 0.17, slideTo: 140 * r, attack: 0.01, dest }); break;
+        case 'frog': for (let i = 0; i < 2; i++) this.tone(260 * r, 0.09, { type: 'square', vol: vol * 0.28, at: at + i * 0.13, slideTo: 330 * r, attack: 0.005, dest }); break;
+        case 'sheep': for (let i = 0; i < 6; i++) this.tone((420 + (i % 2) * 40) * r, 0.1, { type: 'sawtooth', vol: vol * 0.22, at: at + i * 0.07, attack: 0.01, dest }); break;
+        case 'hen': for (let i = 0; i < 3; i++) this.tone((700 + i * 90) * r, 0.07, { type: 'triangle', vol: vol * 0.5, at: at + i * 0.1, slideTo: 500 * r, attack: 0.004, dest }); break;
+        case 'mouse': for (let i = 0; i < 2; i++) this.tone(2300 * r, 0.06, { type: 'sine', vol: vol * 0.45, at: at + i * 0.09, slideTo: 2900 * r, attack: 0.004, dest }); break;
+        case 'pup':      // the chick surprise: two tiny "cheep"s (key kept)
+          for (let i = 0; i < 2; i++) this.tone(2600 * r, 0.09, { type: 'sine', vol: vol * 0.55, at: at + i * 0.14, slideTo: 3400 * r, attack: 0.004, dest }); break;
         default: break;
       }
     },
@@ -243,22 +240,22 @@
       const cn = NOTE(COLOR_NOTE[opt.color] || 76);
       switch (name) {
         case 'drum': this.drum(opt.note || 0, { kind: opt.kind, strength: opt.strength || 1, brush: !!opt.brush, animal: opt.animal }); break;
-        case 'bonk':     // a wrong strike: a muffled, friendly "bumpf" (+ its note very softly)
+        case 'bonk':     // a wrong strike: a muffled, friendly wooden "tonk" (+ its note very softly)
           this.tone(110 * r, 0.2, { type: 'sine', vol: 0.3, slideTo: 80 * r, attack: 0.003 });
           this.noise(0.06, { vol: 0.1, type: 'lowpass', f0: 600, q: 0.8 });
           if (opt.note != null) this.drum(opt.note, { kind: opt.kind, strength: 0.6, brush: true, at: 0.03 }); break;
-        case 'clink': this.drum(opt.note || 0, { kind: opt.kind, strength: 0.5, brush: true }); break;   // a drum lands on its cushion
+        case 'clink': this.drum(opt.note || 0, { kind: opt.kind, strength: 0.5, brush: true }); break;   // a pot lands on its shelf
         case 'poof':     // a cushion squish / a landing: a soft airy puff
           this.noise(0.18, { vol: Math.min(0.14, 0.05 + 0.015 * (opt.v || 1)), type: 'lowpass', f0: 700, f1: 300, q: 0.6, attack: 0.01 }); break;
-        case 'crash':    // the cymbal: bright filtered noise + a shimmering partial cluster, long tail
-          this.noise(opt.soft ? 0.7 : 1.6, { vol: opt.soft ? 0.09 : 0.2, type: 'highpass', f0: 5200, q: 0.5, attack: 0.002 });
-          this.noise(opt.soft ? 0.3 : 0.6, { vol: opt.soft ? 0.05 : 0.11, type: 'bandpass', f0: 3200, f1: 7000, q: 0.7, attack: 0.002 });
-          [1, 1.48, 2.13, 2.87].forEach((k, i) => this.tone(980 * k * r, opt.soft ? 0.4 : 1.0, { type: 'sine', vol: (opt.soft ? 0.015 : 0.03) / (i + 1), attack: 0.002 }));
+        case 'crash':    // the copper frying pan: a bright metallic "BONNNG" + shimmer, long tail (soft = a gentle tap)
+          [1, 2.41, 3.93, 5.4].forEach((k, i) => this.tone(330 * k * r, (opt.soft ? 0.5 : 1.6) / (1 + i * 0.4), { type: 'sine', vol: (opt.soft ? 0.05 : 0.13) / (i + 1), attack: 0.002 }));
+          this.noise(opt.soft ? 0.2 : 0.5, { vol: opt.soft ? 0.04 : 0.09, type: 'highpass', f0: 4200, q: 0.5, attack: 0.002 });
+          this.tone(165 * r, opt.soft ? 0.3 : 0.7, { type: 'triangle', vol: opt.soft ? 0.05 : 0.1, attack: 0.003 });
           break;
         case 'baa': this.voice('pup', { vol: 0.18 }); break;   // the baby seal's squeak (key kept)
-        case 'splash':   // a floe dips into the sea: a soft watery slosh + a tiny drip
-          this.noise(0.22, { vol: Math.min(0.16, 0.06 + 0.02 * (opt.v || 1)), type: 'bandpass', f0: 900, f1: 380, q: 0.9, attack: 0.01 });
-          this.tone(700 * r, 0.08, { type: 'sine', vol: 0.05, at: 0.08, slideTo: 1400 * r, attack: 0.002 }); break;
+        case 'splash':   // a pot lands back: the lid clatters (3 quick ticks, getting faster) + a soft flour "poof"
+          for (let i = 0; i < 3; i++) this.tone((1900 + i * 160) * r, 0.04, { type: 'triangle', vol: Math.min(0.09, 0.04 + 0.01 * (opt.v || 1)) / (1 + i * 0.5), at: [0, 0.07, 0.12][i], attack: 0.001 });
+          this.noise(0.16, { vol: 0.05, type: 'lowpass', f0: 900, f1: 300, q: 0.6, at: 0.02, attack: 0.01 }); break;
         case 'boing': this.tone(220 * r, 0.35, { type: 'sine', vol: 0.18, slideTo: 660 * r, attack: 0.005 }); this.tone(660 * r, 0.25, { type: 'sine', vol: 0.1, at: 0.3, slideTo: 330 * r }); break;
         case 'jingle': { const k = Math.min(opt.i || 1, 12); const f = NOTE(SCALE_C[k] + 79); this.bell(f, 0.5, { vol: 0.2 }); this.tone(f * 2, 0.2, { vol: 0.06, at: 0.02 }); break; }   // counting bell i
         case 'lantern':  // the note arrives: a warm "pop-glow"
