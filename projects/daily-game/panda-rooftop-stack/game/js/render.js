@@ -135,6 +135,16 @@
           cg.drawImage(im, 0, 0, tw, th); return c;
         };
         bg.sky = tile('sky'); bg.far = tile('far');
+        // visual QA P1: the 960-wide sky repeats on wide screens → a second planet. sky2 = the same tile with the planet
+        // covered by a full-height strip of the same sky taken 400 svg-px away (same vertical gradient, other stars).
+        const P = PLANET[info.key];
+        if (bg.sky && P) {
+          const c2 = this._canvas(tw, th), g2 = c2.getContext('2d'), pk = k * px, half = P.r * 2.9;
+          g2.drawImage(bg.sky, 0, 0);
+          const x0 = Math.max(0, P.x - half), x1 = Math.min(960, P.x + half), src = P.x < 480 ? x0 + 400 : x0 - 400;
+          g2.drawImage(bg.sky, Math.round(src * pk), 0, Math.round((x1 - x0) * pk), th, Math.round(x0 * pk), 0, Math.round((x1 - x0) * pk), th);
+          bg.sky2 = c2; bg.planetX = P.x;
+        }
         if (!bg.sky) { bg.sky = this._canvas(tw, th); const sg = bg.sky.getContext('2d'); sg.fillStyle = info.dark; sg.fillRect(0, 0, tw, th); }
       }
       const gw = 960 * u, gh = 180 * u;
@@ -156,6 +166,16 @@
     }
     /* Left edge (logical px) of the tile that holds svg x 0, so that svg x 480 sits at cx, shifted left by `off`. */
     _tileX0(off) { return this._cx() - 480 * this.VH / 540 - off; }
+    /* Like _blitTile, but only the copy whose planet is nearest the screen centre shows the planet (visual QA P1). */
+    _blitSky(g, bg, off, alpha) {
+      const tw = bg.sky.width, cw = this.canvas.width, pk = this.VH / 540 * this.px;
+      let x = Math.round(((this._tileX0(off) * this.px) % tw + tw) % tw);
+      if (x > 0) x -= tw;
+      let best = null, bd = 1e9;
+      for (let xx = x; xx < cw; xx += tw) { const d = Math.abs(xx + bg.planetX * pk - cw / 2); if (d < bd) { bd = d; best = xx; } }
+      g.globalAlpha = alpha;
+      for (; x < cw; x += tw) g.drawImage(x === best ? bg.sky : bg.sky2, x, 0);
+    }
     _blitTile(g, tile, off, dy, alpha) {
       if (!tile) return;
       const tw = tile.width, cw = this.canvas.width;
@@ -170,14 +190,15 @@
     _skyOff(b) {
       const k = this.VH / 540, P = PLANET[ZONE_INFO[b].key], vis = this.VW / k;
       let off = this.drift * 3;
-      if (P && vis < 900) { const side = P.x < 480 ? -1 : 1, want = side * Math.min(vis * 0.3, 260); off += (P.x - 480 - want) * k; }
+      if (P && vis < 900) { const side = P.x < 480 ? -1 : 1, want = side * Math.max(0, Math.min(vis * 0.3, 260, vis / 2 - P.r * 1.15 - 10)); off += (P.x - 480 - want) * k; }
       return off;
     }
     /* Sky (drifting) and far (sinks with the camera: −camY·0.15). */
     drawSceneBack(g, b, alpha, camY) {
       const bg = this.background(b);
       if (bg.custom) { g.globalAlpha = alpha; g.drawImage(bg.sky, 0, 0); g.globalAlpha = 1; return; }
-      this._blitTile(g, bg.sky, this._skyOff(b), 0, alpha);
+      if (bg.sky2) this._blitSky(g, bg, this._skyOff(b), alpha);
+      else this._blitTile(g, bg.sky, this._skyOff(b), 0, alpha);
       const dy = this._farDY(camY);
       if (dy < this.canvas.height) this._blitTile(g, bg.far, this.drift * 1.2, dy, alpha);
       g.globalAlpha = 1;
@@ -251,7 +272,7 @@
             const s = w.saucer;
             // never on top of the HUD: keep the toast below both HUD rows (visual QA P2-2)
             const py = Math.max(s.y - L.unit * 1.0, w.cam.y + this.ins.top + (L.portrait ? 225 : 140));
-            this.say(e.gained ? 'Birthday cake! +1 ♥' : 'Birthday cake! Yum!', s.x, py, '#ffd98a', 24, 'pie');
+            this.say(e.gained ? 'Birthday cake! +1 ♥' : 'Birthday cake! Yum!', this._beside(s.x, L), py + L.unit * 0.6, '#ffd98a', 24, 'pie');
             if (wx) wx.burst('heart', s.x, s.y, 10, { speed: 180 * u, life: 0.9, size: 16 * u, gravity: 80, layer: 'front' });
             break;
           }
@@ -260,7 +281,7 @@
           case 'magnet': {
             this.magnetPulse = 1;
             const s = w.saucer, py = Math.max(s.y - L.unit * 1.0, w.cam.y + this.ins.top + (L.portrait ? 225 : 140));
-            this.say('Magnet ×' + (e.charges || 3) + '!', s.x, py, '#bcd0ff', 26, 'pie');
+            this.say('Magnet ×' + (e.charges || 3) + '!', this._beside(s.x, L), py + L.unit * 0.6, '#bcd0ff', 26, 'pie');
             if (wx) wx.burst('magnet', e.x, e.y);
             break;
           }
@@ -288,6 +309,8 @@
         }
       }
     }
+    /* x for a message about Tofu: beside her balloon, on the roomier side (visual QA P2-2). */
+    _beside(sx, L) { return clamp(sx + (sx < L.cx ? 1 : -1) * 1.6 * L.unit, 120, this.VW - 120); }
     _quiet() { return TCS.Game && TCS.Game.mode === 'title'; }   // the title demo stays calm behind the menu
     ring(x, y, col, life, r, wdt) {
       if (this._quiet()) return; this.fx.push({ kind: 'ring', x, y, col, t: 0, life, r, w: wdt || 3 }); if (this.fx.length > 40) this.fx.shift(); }
@@ -373,7 +396,7 @@
       g.setTransform(px, 0, 0, px, 0, 0);
       const tint = this.weather && this.weather.ambient && this.weather.ambient.tint;
       if (tint) { g.fillStyle = tint; g.fillRect(0, 0, this.VW, this.VH); }
-      if (mode !== 'title') { this.drawFlyers(g, w); this.drawHud(g, w, mode); }
+      if (mode !== 'title') { this.drawFlyers(g, w); if (mode !== 'over') this.drawHud(g, w, mode); }
       else {
         const dg = g.createRadialGradient(this.VW / 2, this.VH / 2, 0, this.VW / 2, this.VH / 2, Math.max(this.VW, this.VH) * 0.6);
         dg.addColorStop(0, 'rgba(10,8,34,.5)'); dg.addColorStop(1, 'rgba(10,8,34,.12)');
@@ -415,7 +438,10 @@
           each(fx0, x * k, tw, r * k * 2.6, X => this._glowAt(g, '255,200,110', X, fdy + y * k, r * k * 2.6, 0.32 * wz * fl));
         }
         const P = PLANET[key];
-        if (P) each(this._tileX0(this._skyOff(z)), P.x * k, tw, P.r * k * 2.2, X => this._glowAt(g, P.c, X, P.y * k, P.r * k * 2.2, 0.22 * wz * (0.9 + 0.1 * Math.sin(this.time * 0.8))));
+        if (P && !this._custom(z)) {
+          let bx = null; each(this._tileX0(this._skyOff(z)), P.x * k, tw, P.r * k * 2.2, X => { if (bx === null || Math.abs(X - VW / 2) < Math.abs(bx - VW / 2)) bx = X; });
+          if (bx !== null) this._glowAt(g, P.c, bx, P.y * k, P.r * k * 2.2, 0.22 * wz * (0.9 + 0.1 * Math.sin(this.time * 0.8)));
+        }
       }
       g.restore(); g.globalAlpha = 1;
     }
@@ -837,14 +863,15 @@
     }
     /* Magnet charges (right end of the counter row): a small magnet + 3 dots, lit for each charge left. */
     _magnetHud(g, xr, y, charges, HA) {
-      const ms = 18, pk = 1 + (this.magnetPulse || 0) * 0.4, im = this.spr('magnet', ms, ms);
-      const x0 = xr - 3 * 11 - ms - 4;
+      const ms = 22, pk = 1 + (this.magnetPulse || 0) * 0.4, im = this.spr('magnet', ms, ms);
+      const x0 = xr - 3 * 13 - ms - 4;
       g.globalAlpha = (charges > 0 ? 1 : 0.35) * HA;
       if (im) g.drawImage(im, x0 + ms / 2 - ms * pk / 2, y - ms * pk / 2, ms * pk, ms * pk);
       for (let i = 0; i < 3; i++) {
         const on = i < charges;
         g.globalAlpha = (on ? 1 : 0.3) * HA;
-        g.beginPath(); g.arc(x0 + ms + 8 + i * 11, y, 4, 0, TAU); g.fillStyle = on ? '#9fb6ff' : 'rgba(255,255,255,.5)'; g.fill();
+        if (on) { g.save(); g.globalCompositeOperation = 'lighter'; this._glowAt(g, '150,180,255', x0 + ms + 8 + i * 13, y, 10, 0.6 * HA); g.restore(); g.globalAlpha = HA; }
+        g.beginPath(); g.arc(x0 + ms + 8 + i * 13, y, on ? 5.5 : 4, 0, TAU); g.fillStyle = on ? '#9fb6ff' : 'rgba(255,255,255,.5)'; g.fill();
       }
       g.globalAlpha = HA;
     }

@@ -177,7 +177,7 @@
 
     // ---- per difficulty (Easy is tuned for a 6-year-old; values from the kitten-apple-castle playtest) ----
     difficulty: {
-      easy:   { swing: 0.52, crate: 1.45, perfectTol: 0.22,  hearts: 5, inherit: 0.5,  sway: 0.65, assist: 0.6,  magnetEvery: 0.6 },
+      easy:   { swing: 0.45, crate: 1.45, perfectTol: 0.22,  hearts: 6, inherit: 0.5,  sway: 0.65, assist: 0.6,  magnetEvery: 0.4 },
       normal: { swing: 1.0,  crate: 1.0,  perfectTol: 0.15,  hearts: 3, inherit: 1.0,  sway: 1.0,  assist: 0.5,  magnetEvery: 1.0 },
       hard:   { swing: 1.22, crate: 0.9,  perfectTol: 0.11,  hearts: 3, inherit: 1.15, sway: 1.25, assist: 0.35, magnetEvery: 1.2 }
     },
@@ -574,7 +574,8 @@
         else if (this._touches(c, b, bx) || c.pullT >= MG.pullMax) this._takeApple(c, true);
       } else if (c.state === 'float') {
         this._floatPose(c, h);
-        if (c.y > this.tower.topY - c.r) { c.state = 'gone'; }   // the tower grew into it (rare)
+        if (this._camTarget() + c.sy > this.tower.topY - c.r) { c.state = 'gone'; }   // the tower grew into its float spot (judged on the target, not the lagged y: playtest)
+        else if (c.y > this.tower.topY - c.r) { var dc = c.y - (this.tower.topY - c.r); c.baseY -= dc; c.y -= dc; }   // still drifting up: ride on top, never inside the box
       } else if (c.state === 'collected') {
         if (c.t > 0.6) c.state = 'gone';
       }
@@ -670,7 +671,8 @@
       m.prevRot = m.rot; m.t += h;
       if (m.state === 'float') {
         this._floatPose(m, h);
-        if (m.y > this.tower.topY - m.r) this._magnetPop(m);
+        if (this._camTarget() + m.sy > this.tower.topY - m.r) this._magnetPop(m);   // target spot, not the lagged y (playtest: magnets now live their 3 boxes in landscape)
+        else if (m.y > this.tower.topY - m.r) { var dm = m.y - (this.tower.topY - m.r); m.baseY -= dm; m.y -= dm; }
       } else {
         // collected: zips up to Tofu's hook; gone: fades
         if (m.state === 'collected') {

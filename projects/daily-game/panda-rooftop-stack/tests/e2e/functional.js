@@ -2,10 +2,11 @@
 // Run: node tests/e2e/functional.js [sectionFilter]      (LONG_RUN_S=60 by default: ≈16 simulated minutes at ×16)
 // Serves game/ with `python3 -m http.server` on a free loopback port (like GitHub Pages: a real http origin).
 // Prints PASS/FAIL per check, screenshots in tests/out/func_*.png, exits 1 on any FAIL.
-// Sections: static (Go wrapper + iOS) · boot · menus · extras (volume, full screen, Score Card) · input · pointer ·
-// touch · rules · rules2 (combo cap, glow apples, pie cap) · zones (4 times of day + loop, light monotonic) · hearts ·
-// pause · settings · storage keys · best · pictures (7 slots) · light · layout (10 sizes / DPRs) · safe area · rotation ·
-// long bot run at ?speed=16.
+// Sections: static (Go wrapper + iOS + assets) · boot · menus · extras (volume, full screen, Score Card) · input · pointer ·
+// touch · rules · rules2 (combo cap, magnet cupcakes, cake cap) · zones (4 planets + loop) · hearts · magnet (power-up
+// end to end) · pause · settings · storage keys · best · pictures (7 slots) · night (no darkness layer, light ≡ 1) ·
+// layout (10 sizes / DPRs) · safe area · rotation · long bot run at ?speed=16.
+// Game words → code names (DESIGN §3): box = crate, cupcake = apple, birthday cake = pie, Zib = ghost, planets = zones.
 'use strict';
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), net = require('net'), http = require('http');
@@ -60,7 +61,7 @@ async function instrument(page) {
     window._ev = [];
     const h = G.handleEvents;
     G.handleEvents = function (evts) {
-      for (const e of evts) window._ev.push({ type: e.type, combo: e.combo, bonus: e.bonus, total: e.total, hearts: e.hearts, glow: e.glow, gained: e.gained, points: e.points, level: e.level, zone: e.zone, perfect: e.perfect, count: e.count, score: this.world.score });
+      for (const e of evts) window._ev.push({ type: e.type, combo: e.combo, bonus: e.bonus, total: e.total, hearts: e.hearts, glow: e.glow, magnet: e.magnet, charges: e.charges, gained: e.gained, points: e.points, level: e.level, zone: e.zone, perfect: e.perfect, count: e.count, score: this.world.score });
       if (window._ev.length > 4000) window._ev.splice(0, 2000);
       return h.apply(this, arguments);
     };
@@ -129,7 +130,7 @@ async function sStatic() {
   check('static/app: storage in %APPDATA%\\TofusCupcakeSkyline\\data', /filepath\.Join\(appData, "TofusCupcakeSkyline"\)/.test(go) && /filepath\.Join\(base, "data"\)/.test(go));
   check('static/app: binds ffStoreAll/Set/Del, ffFullscreen, ffQuit', ['ffStoreAll', 'ffStoreSet', 'ffStoreDel', 'ffFullscreen', 'ffQuit'].every(n => go.includes('"' + n + '"')));
   check('static/app: atomic write (tmp + rename) and key filter', /\.tmp"/.test(go) && /os\.Rename/.test(go) && /\^\[a-zA-Z0-9_\\-\]\{1,64\}\$/.test(go));
-  const keys = ['settings', 'best_easy', 'best_normal', 'best_hard', 'img_hero', 'shape_hero', 'img_crate', 'shape_crate', 'img_apple', 'img_bg_dawn', 'img_bg_night'];
+  const keys = ['settings', 'best_easy', 'best_normal', 'best_hard', 'img_hero', 'shape_hero', 'img_crate', 'shape_crate', 'shape_apple', 'img_apple', 'img_bg_moon', 'img_bg_mars', 'img_bg_saturn', 'img_bg_neptune', 'volume'];
   check('static/app: every storage key the game writes passes the Go key filter', keys.every(k => /^[a-zA-Z0-9_\-]{1,64}$/.test(k)));
   check('static/app: single-instance mutex + WebView2-missing browser fallback', go.includes('SingleInstance') && go.includes('FileProtocolHandler'));
   const fallbackUrlHasApp = /url := .*\?app=1/.test(go) && /FileProtocolHandler", url\)/.test(go);
@@ -147,16 +148,19 @@ async function sStatic() {
   assets.replace(/D \+ '([^']+)'/g, (m, f) => listed.push(f));
   const missing = [];
   for (const f of listed.filter(f => /\.svg$/.test(f))) if (!fs.existsSync(path.join(ROOT, 'game/assets/default', f))) missing.push(f);
-  for (const k of ['idle', 'drop', 'happy', 'oops']) if (!fs.existsSync(path.join(ROOT, 'game/assets/default/ziggy_' + k + '.svg'))) missing.push('ziggy_' + k);
-  for (const z of ['dawn', 'noon', 'sunset', 'night']) for (const l of ['sky', 'far', 'ground']) if (!fs.existsSync(path.join(ROOT, `game/assets/default/levels/${z}/${l}.svg`))) missing.push(z + '/' + l);
-  for (const pn of ['star', 'sparkle', 'puff', 'heart', 'spark', 'applebit', 'petal', 'leaf', 'mist', 'bat_0', 'bat_1', 'firefly', 'wisp']) if (!fs.existsSync(path.join(ROOT, 'game/assets/default/particles/' + pn + '.svg'))) missing.push('p_' + pn);
-  for (const f of ['beam', 'base', 'flag', 'ghost', 'ghost_wave', 'lantern', 'apple_0', 'apple_1', 'apple_glow', 'pie', 'heart', 'heart_empty', 'icon', 'crate_0', 'crate_3']) if (!fs.existsSync(path.join(ROOT, 'game/assets/default/' + f + '.svg'))) missing.push(f);
-  check('static: every default asset file exists', missing.length === 0, missing.length ? missing : undefined);
-  const art = fs.readdirSync(path.join(ROOT, 'game/assets/default')).filter(f => /^(juno|coin|rocket|flame)/.test(f));
-  check('static: no leftover fox-moon-stack art (juno/coin/rocket/flame)', art.length === 0, art.length ? art : undefined);
+  for (const k of ['idle', 'drop', 'happy', 'oops']) if (!fs.existsSync(path.join(ROOT, 'game/assets/default/tofu_' + k + '.svg'))) missing.push('tofu_' + k);
+  for (const z of ['moon', 'mars', 'saturn', 'neptune']) for (const l of ['sky', 'far', 'ground']) if (!fs.existsSync(path.join(ROOT, `game/assets/default/levels/${z}/${l}.svg`))) missing.push(z + '/' + l);
+  for (const pn of ['star', 'sparkle', 'puff', 'heart', 'spark', 'crumb', 'sprinkle', 'firefly', 'skylantern', 'snow', 'magspark', 'shoot']) if (!fs.existsSync(path.join(ROOT, 'game/assets/default/particles/' + pn + '.svg'))) missing.push('p_' + pn);
+  for (const f of ['beam', 'base', 'flag', 'zib', 'zib_wave', 'lantern', 'cupcake_0', 'cupcake_1', 'cupcake_glow', 'magnet', 'cake', 'heart', 'heart_empty', 'icon', 'box_0', 'box_1', 'box_2', 'box_3']) if (!fs.existsSync(path.join(ROOT, 'game/assets/default/' + f + '.svg'))) missing.push(f);
+  check('static: every default asset file exists (DESIGN §5)', missing.length === 0, missing.length ? missing : undefined);
+  const art = fs.readdirSync(path.join(ROOT, 'game/assets/default')).filter(f => /^(ziggy|ghost|apple|crate_|pie\.|juno|coin|rocket|flame)/.test(f));
+  const oldLv = fs.readdirSync(path.join(ROOT, 'game/assets/default/levels')).filter(z => !['moon', 'mars', 'saturn', 'neptune'].includes(z));
+  check('static: no leftover kitten-apple-castle art (ziggy/ghost/apple/crate/pie, dawn/noon/sunset/night)', art.length === 0 && oldLv.length === 0, (art.length || oldLv.length) ? art.concat(oldLv) : undefined);
   const code = ['js/render.js', 'js/main.js', 'js/ui.js', 'js/assets.js', 'js/audio.js', 'index.html'].map(f => fs.readFileSync(path.join(ROOT, 'game', f), 'utf8')).join('\n');
-  const old = (code.match(/\b(Juno|juno_|coinList|star-coin|rocket\.svg|Moon Stack|Rusty Dunes|Ring World|Comet Garden)\b/g) || []);
-  check('static: no leftover Juno / coin / planet names in the game code', old.length === 0, old.length ? [...new Set(old)] : undefined);
+  const old = (code.match(/\b(Ziggy|ziggy_|Granny Boo|Apple pie|Glow apple|kac:|Dawn|Noon|Sunset|Juno|coinList)\b/g) || []);
+  check('static: no leftover Ziggy / Granny Boo / apple-pie / time-of-day names or kac: keys in the game code', old.length === 0, old.length ? [...new Set(old)] : undefined);
+  const rjs = fs.readFileSync(path.join(ROOT, 'game/js/render.js'), 'utf8');
+  check('static: renderer has no darkness layer (no _darkA / darkness canvas) — DESIGN §7', !/_darkA|_dark\s*=|darkness\s*canvas/i.test(rjs));
 }
 
 // ======================================================================= boot
@@ -367,21 +371,21 @@ async function sRules() {
   let tries = 0, got = false;
   while (tries++ < 8 && !got) {
     const hasApple = await p.evaluate(() => TCS.debug.world.appleList.some(c => c.state === 'float'));
-    const b = await p.evaluate(() => ({ s: TCS.debug.world.score, c: TCS.debug.world.apples, light: TCS.debug.world.light, n: window._ev.length }));
+    const b = await p.evaluate(() => ({ s: TCS.debug.world.score, c: TCS.debug.world.apples, charges: TCS.debug.world.magnet.charges, n: window._ev.length }));
     await armDrop(p, hasApple ? 'apple' : 'perfect');
-    const a = await p.evaluate(n => ({ s: TCS.debug.world.score, c: TCS.debug.world.apples, combo: TCS.debug.world.combo, pts: window._ev.slice(n).filter(e => e.type === 'apple').map(e => e.points) }), b.n);
-    if (a.c > b.c) {
+    const a = await p.evaluate(n => ({ s: TCS.debug.world.score, c: TCS.debug.world.apples, combo: TCS.debug.world.combo, ev: window._ev.slice(n).filter(e => e.type === 'apple').map(e => ({ pts: e.points, magnet: !!e.magnet })) }), b.n);
+    if (a.c > b.c && b.charges === 0) {
       got = true;
-      const exp = 10 + (a.combo > 0 ? 10 * Math.min(a.combo, 5) : 0) + a.pts.reduce((x, y) => x + y, 0);
-      check('rules: an apple caught by the falling crate = +5 in daylight (and counted)', a.s - b.s === exp && a.pts.every(v => v === (b.light < 0.5 ? 10 : 5)), { delta: a.s - b.s, exp, pts: a.pts, light: b.light });
+      const exp = 10 + (a.combo > 0 ? 10 * Math.min(a.combo, 5) : 0) + a.ev.reduce((x, y) => x + y.pts, 0);
+      check('rules: a cupcake caught by a plain (non-magnetic) falling box = +5 (and counted)', a.s - b.s === exp && a.ev.every(v => v.pts === 5 && !v.magnet), { delta: a.s - b.s, exp, ev: a.ev });
     }
   }
-  if (!got) check('rules: an apple caught by the falling crate = +5 in daylight (and counted)', false, 'no apple collected in 8 drops');
+  if (!got) check('rules: a cupcake caught by a plain (non-magnetic) falling box = +5 (and counted)', false, 'no plain cupcake collected in 8 drops');
   // run to the goal with a perfect bot and check the whole ledger
   await p.evaluate(() => { TCS.debug.setBot(true, 1); TCS.debug.setSpeed(4); });
   const goal = await p.waitForFunction(() => window._ev.some(e => e.type === 'levelUp'), null, { timeout: 60000 }).then(() => true, () => false);
   await p.evaluate(() => TCS.debug.setSpeed(1));
-  check('rules: reaching the crate goal → levelUp', goal);
+  check('rules: reaching the box goal → levelUp', goal);
   const L = await p.evaluate(() => {
     const ev = window._ev, w = TCS.debug.world;
     let exp = 0;
@@ -395,18 +399,18 @@ async function sRules() {
     const order = ['goal', 'ghost', 'levelUp'].map(t => ev.findIndex(e => e.type === t));
     return { exp, score: w.score, goalBonus: g && g.bonus, lu: lu && { level: lu.level, zone: lu.zone }, level: w.level, zone: w.zone, vis: TCS.Game.renderer.vis.cur, order, maxCombo, placed: w.placed, goal: w.goal, hearts: w.hearts, maxHearts: w.maxHearts };
   });
-  check('rules: score ledger matches (10/placed + 10×min(combo,5)/perfect + apple points + goal bonus)', L.exp === L.score, { exp: L.exp, score: L.score });
-  check('rules: goal bonus on Dawn = 100 × (zone+1) × (loop+1) = 100', L.goalBonus === 100, L.goalBonus);
-  check('rules: goal show in order: goal → Granny Boo arrives (ghost) → levelUp', L.order.every(i => i >= 0) && L.order[0] < L.order[1] && L.order[1] < L.order[2], L.order);
-  check('rules: level 2 is Noon (zone 1), fresh tower, renderer switches scene', L.lu && L.lu.level === 1 && L.lu.zone === 1 && L.level === 1 && L.vis === 1 && L.placed <= 1 && L.goal === 12, L);
+  check('rules: score ledger matches (10/placed + 10×min(combo,5)/perfect + cupcake points + goal bonus)', L.exp === L.score, { exp: L.exp, score: L.score });
+  check('rules: goal bonus on the Moon = 100 × (zone+1) × (loop+1) = 100', L.goalBonus === 100, L.goalBonus);
+  check('rules: goal show in order: goal → Zib arrives (ghost event) → levelUp', L.order.every(i => i >= 0) && L.order[0] < L.order[1] && L.order[1] < L.order[2], L.order);
+  check('rules: level 2 is Mars (zone 1, goal 12), fresh tower, renderer switches scene', L.lu && L.lu.level === 1 && L.lu.zone === 1 && L.level === 1 && L.vis === 1 && L.placed <= 1 && L.goal === 12, L);
   check('rules: combo is capped at ×5 for points (ledger uses min) and grows past 2', L.maxCombo >= 3, L.maxCombo);
   // goal bonus on zone 3 loop 1: 100×3×2
   await p.evaluate(() => { TCS.debug.gotoLevel(6); window._ev = []; TCS.debug.setSpeed(6); });
   const g2 = await p.waitForFunction(() => window._ev.some(e => e.type === 'goal'), null, { timeout: 90000 }).then(() => true, () => false);
   await p.evaluate(() => TCS.debug.setSpeed(1));
   const gb = await p.evaluate(() => (window._ev.find(e => e.type === 'goal') || {}).bonus);
-  check('rules: goal bonus on level 7 (Sunset, round 2) = 100×3×2 = 600', g2 && gb === 600, gb);
-  // hearts reward on a new time of day
+  check('rules: goal bonus on level 7 (Saturn, round 2) = 100×3×2 = 600', g2 && gb === 600, gb);
+  // hearts reward on a new planet
   await p.evaluate(() => { TCS.debug.setBot(false); });
   await holding(p, 20000);
   // gotoLevel is a jump (no reward); the +1 heart belongs to goal → travel → levelUp: make the next crate the goal
@@ -416,7 +420,7 @@ async function sRules() {
   await p.waitForFunction(() => window._ev.some(e => e.type === 'levelUp'), null, { timeout: 30000 }).catch(() => {});
   await p.evaluate(() => TCS.debug.setSpeed(1));
   const hr = await p.evaluate(() => TCS.debug.world.hearts);
-  check('rules: +1 heart back on reaching a new time of day', hr === 2, hr);
+  check('rules: +1 heart back on reaching a new planet', hr === 2, hr);
   check('rules: no console errors', errs.length === 0 && await p.evaluate(() => TCS.debug.stats.errors.length === 0), errs.slice(0, 3));
   await ctx.close();
 }
@@ -430,7 +434,7 @@ async function sHearts() {
   await sleep(300);
   const s = await p.evaluate(() => ({ hearts: TCS.debug.world.hearts, miss: window._ev.filter(e => e.type === 'miss').length, hl: window._ev.filter(e => e.type === 'heartLost').length, mode: TCS.Game.mode }));
   check('hearts: a miss costs exactly one heart', s.hearts === 2 && s.miss === 1 && s.hl === 1, s);
-  // pie: the 5th apple bakes a pie = +1 heart
+  // cake: the 5th cupcake bakes a birthday cake = +1 heart
   await holding(p);
   await p.evaluate(() => { TCS.debug.world.pieApples = 4; });
   let pie = null;
@@ -439,7 +443,7 @@ async function sHearts() {
     await armDrop(p, has ? 'apple' : 'perfect');
     pie = await p.evaluate(() => { const e = window._ev.find(e => e.type === 'pie'); return e ? { gained: e.gained, hearts: TCS.debug.world.hearts, pieApples: TCS.debug.world.pieApples, pies: TCS.debug.world.stats.pies } : null; });
   }
-  check('hearts: 5 apples → Apple pie! +1 heart (pie event, counter back to 0)', pie && pie.gained && pie.hearts === 3 && pie.pieApples <= 1 && pie.pies === 1, pie);
+  check('hearts: 5 cupcakes → birthday cake, +1 heart (pie event, counter back to 0)', pie && pie.gained && pie.hearts === 3 && pie.pieApples <= 1 && pie.pies === 1, pie);
   await p.evaluate(() => { TCS.debug.world.hearts = 2; });
   // topple: build an offset tower so the COM leaves the support → one heart for miss+topple
   await holding(p);
@@ -606,9 +610,9 @@ async function sPictures() {
     txt: { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') },
     broken: { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not really a png') }
   };
-  const slotIndex = { hero: 0, crate: 1, apple: 2, bg_dawn: 3, bg_noon: 4, bg_sunset: 5, bg_night: 6 };
+  const slotIndex = { hero: 0, crate: 1, apple: 2, bg_moon: 3, bg_mars: 4, bg_saturn: 5, bg_neptune: 6 };
   await p.click('#btnCustomize'); await waitUi(p, 'scrCustom');
-  check('pictures: 7 slots (Ziggy, crate, apple, 4 times of day)', await p.evaluate(() => document.querySelectorAll('#slotGrid .slot').length) === 7);
+  check('pictures: 7 slots (Tofu, box, cupcake, 4 planets) with the right names', await p.evaluate(() => document.querySelectorAll('#slotGrid .slot').length === 7 && /Tofu/.test(document.querySelector('#slotGrid .slot:nth-child(1)').textContent) && /Box/.test(document.querySelector('#slotGrid .slot:nth-child(2)').textContent) && /Cupcake/.test(document.querySelector('#slotGrid .slot:nth-child(3)').textContent) && ['Moon', 'Mars', 'Saturn', 'Neptune'].every((n, i) => document.querySelector(`#slotGrid .slot:nth-child(${i + 4})`).textContent.includes(n))));
   async function pick(slot, file) {
     await p.evaluate(() => { const t = document.getElementById('toast'); t.classList.add('hidden'); t.textContent = ''; });
     const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click(`#slotGrid .slot:nth-child(${slotIndex[slot] + 1}) [data-act=pick]`)]);
@@ -622,23 +626,23 @@ async function sPictures() {
     return { w: im.naturalWidth, h: im.naturalHeight, kb: Math.round(d.length / 1024), type: d.slice(5, d.indexOf(';')), shape: localStorage.getItem('tcs:shape_' + slot) };
   }, slot);
   let toast = await pick('hero', files.png), s = await stored('hero');
-  check('pictures: PNG with transparency → Ziggy, kept whole ("fit")', /saved/i.test(toast) && s && s.shape === 'fit' && await p.evaluate(() => TCS.Assets.hasCustom('hero')), { toast, s });
+  check('pictures: PNG with transparency → Tofu (hero), kept whole ("fit")', /saved/i.test(toast) && s && s.shape === 'fit' && await p.evaluate(() => TCS.Assets.hasCustom('hero')), { toast, s });
   toast = await pick('crate', files.opaque); s = await stored('crate');
-  check('pictures: opaque picture → crate saved (whole picture: crates are boxes, never round by default)', /saved/i.test(toast) && s && s.shape !== 'circle', { toast, s });
+  check('pictures: opaque picture → box saved (whole picture: boxes are never round by default)', /saved/i.test(toast) && s && s.shape !== 'circle', { toast, s });
   toast = await pick('apple', files.png); s = await stored('apple');
-  check('pictures: apple picture saved', /saved/i.test(toast) && s, { toast, s });
+  check('pictures: cupcake picture saved', /saved/i.test(toast) && s, { toast, s });
   const tag = await p.textContent('#slotGrid .slot:nth-child(1) .tag');
   check('pictures: the card shows "Your picture"', /Your picture/.test(tag), tag);
-  toast = await pick('bg_noon', files.txt); s = await stored('bg_noon');
+  toast = await pick('bg_mars', files.txt); s = await stored('bg_mars');
   check('pictures: a text file → friendly error toast, nothing stored', /picture file/i.test(toast) && s === null, toast);
-  toast = await pick('bg_noon', files.broken); s = await stored('bg_noon');
+  toast = await pick('bg_mars', files.broken); s = await stored('bg_mars');
   check('pictures: a broken "PNG" → friendly error toast, nothing stored', /could not be opened/i.test(toast) && s === null, toast);
-  toast = await pick('bg_dawn', files.huge); s = await stored('bg_dawn');
-  check('pictures: 4000×3000 picture → Dawn background downscaled to 1600×1200 JPEG', /saved/i.test(toast) && s && s.w === 1600 && s.h === 1200 && s.type === 'image/jpeg', { toast, s });
+  toast = await pick('bg_moon', files.huge); s = await stored('bg_moon');
+  check('pictures: 4000×3000 picture → Moon background downscaled to 1600×1200 JPEG', /saved/i.test(toast) && s && s.w === 1600 && s.h === 1200 && s.type === 'image/jpeg', { toast, s });
   toast = await pick('crate', files.huge); s = await stored('crate');
-  check('pictures: 4000×3000 picture → crate downscaled to ≤ 512 px', /saved/i.test(toast) && s && Math.max(s.w, s.h) <= 512, { toast, s });
+  check('pictures: 4000×3000 picture → box downscaled to ≤ 512 px', /saved/i.test(toast) && s && Math.max(s.w, s.h) <= 512, { toast, s });
   await p.click('#slotGrid .slot:nth-child(1) .shape button[data-shape=circle]');
-  check('pictures: shape button switches Ziggy to Round', await p.evaluate(() => localStorage.getItem('tcs:shape_hero') === 'circle' && TCS.Assets.custom.hero.width === 512));
+  check('pictures: shape button switches Tofu to Round', await p.evaluate(() => localStorage.getItem('tcs:shape_hero') === 'circle' && TCS.Assets.custom.hero.width === 512));
   await p.screenshot({ path: OUT + '/func_pictures.png' });
   await p.click('#scrCustom .btn-back'); await waitUi(p, 'scrTitle');
   await p.evaluate(() => { TCS.Game.startGame(); TCS.debug.setBot(true, 0.9); TCS.debug.setSpeed(3); });
@@ -647,13 +651,13 @@ async function sPictures() {
   const play = await p.evaluate(() => { const R = TCS.Game.renderer, w = TCS.debug.world; return { custom: !!R.background(0).custom, zone: R.vis.cur, placed: w.placed, errors: TCS.debug.stats.errors.length }; });
   await p.screenshot({ path: OUT + '/func_custom_play.png' });
   const px = await p.evaluate(() => { const c = TCS.Game.renderer.canvas, g = c.getContext('2d'); const d = g.getImageData(0, Math.round(c.height * 0.3), c.width, 1).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4); });
-  check('pictures: the game plays with custom Ziggy / crate / apple / Dawn background (no errors)', play.custom && play.placed >= 4 && play.errors === 0, play);
+  check('pictures: the game plays with custom Tofu / box / cupcake / Moon background (no errors)', play.custom && play.placed >= 4 && play.errors === 0, play);
   check('pictures: the frame is actually drawn (not blank)', px > 30, Math.round(px));
   await p.evaluate(() => TCS.debug.gotoLevel(1)); await sleep(1500);
-  check('pictures: times of day without a custom picture still use the default scene', await p.evaluate(() => !TCS.Game.renderer.background(1).custom));
-  // the other three times of day (all 7 slots get a picture)
+  check('pictures: planets without a custom picture still use the default scene', await p.evaluate(() => !TCS.Game.renderer.background(1).custom));
+  // the other three planets (all 7 slots get a picture)
   await p.evaluate(() => TCS.Game.toTitle()); await p.click('#btnCustomize'); await waitUi(p, 'scrCustom');
-  for (const sl of ['bg_noon', 'bg_sunset', 'bg_night']) {
+  for (const sl of ['bg_mars', 'bg_saturn', 'bg_neptune']) {
     const t = await pick(sl, files.opaque), s2 = await stored(sl);
     check(`pictures: ${sl} background saved (JPEG, ≤ 1600 px)`, /saved/i.test(t) && s2 && Math.max(s2.w, s2.h) <= 1600, { t, s2 });
   }
@@ -661,9 +665,9 @@ async function sPictures() {
   check('pictures: all 7 cards show "Your picture"', tags.length === 7 && tags.every(Boolean), tags);
   await p.click('#scrCustom .btn-back'); await waitUi(p, 'scrTitle');
   await p.evaluate(() => { TCS.Game.startGame(); TCS.debug.gotoLevel(3); }); await sleep(2000);
-  const nb = await p.evaluate(() => { const R = TCS.Game.renderer; return { custom: [0, 1, 2, 3].map(z => !!R.background(z).custom), dark: R._darkA, vis: R.vis.cur, errors: TCS.debug.stats.errors.length }; });
-  await p.screenshot({ path: OUT + '/func_custom_night.png' });
-  check('pictures: every time of day uses its picture, and the darkness still falls over the Night picture', nb.custom.every(Boolean) && nb.vis === 3 && nb.dark > 0.3 && nb.errors === 0, nb);
+  const nb = await p.evaluate(() => { const R = TCS.Game.renderer; return { custom: [0, 1, 2, 3].map(z => !!R.background(z).custom), vis: R.vis.cur, errors: TCS.debug.stats.errors.length }; });
+  await p.screenshot({ path: OUT + '/func_custom_neptune.png' });
+  check('pictures: every planet uses its own picture (Neptune shown, no errors)', nb.custom.every(Boolean) && nb.vis === 3 && nb.errors === 0, nb);
   await p.reload(); await instrument(p);
   check('pictures: custom pictures survive a reload (all 7 slots)', await p.evaluate(() => TCS.Assets.SLOTS.every(s => TCS.Assets.hasCustom(s.id)) && TCS.Assets.SLOTS.length === 7));
   await p.click('#btnCustomize'); await waitUi(p, 'scrCustom');
@@ -705,8 +709,8 @@ async function sLayout() {
       const R = TCS.Game.renderer, w = TCS.debug.world, L = w.layout, c = R.canvas.getBoundingClientRect(), k = c.width / R.VW, camY = w.cam.y;
       const css = (x, y, ww, hh) => ({ l: c.left + x * k, t: c.top + y * k, r: c.left + (x + ww) * k, b: c.top + (y + hh) * k });
       const hud = document.getElementById('hud').getBoundingClientRect();
-      // Ziggy's visible sprite bounds (alpha scan of the idle frame; body centre at (80,78) of the 160 viewBox)
-      const im = TCS.Assets.img.ziggy_idle, sc = document.createElement('canvas'); sc.width = sc.height = 160;
+      // Tofu's visible sprite bounds (alpha scan of the idle frame; body centre at (80,78) of the 160 viewBox)
+      const im = TCS.Assets.img.tofu_idle, sc = document.createElement('canvas'); sc.width = sc.height = 160;
       const sg = sc.getContext('2d'); sg.drawImage(im, 0, 0, 160, 160); const d = sg.getImageData(0, 0, 160, 160).data;
       let x0a = 160, x1a = 0, y0a = 160, y1a = 0;
       for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) if (d[(y * 160 + x) * 4 + 3] > 40) { x0a = Math.min(x0a, x); x1a = Math.max(x1a, x); y0a = Math.min(y0a, y); y1a = Math.max(y1a, y); }
@@ -741,7 +745,7 @@ async function sLayout() {
     check(`layout ${tag}: saucer stays on screen across its whole swing`, geo.swing.every(r => inside(r, geo.canvas, 2)), geo.swing.map(R0));
     const hit = [];
     geo.panels.forEach(([n, r]) => geo.swing.forEach((sw, i) => { if (ov(r, sw)) hit.push([n, i]); }));
-    // by design (visual QA P1-2) a panel FADES while Ziggy flies under it: check the renderer's fade for each overlap
+    // by design (visual QA P1-2) a panel FADES while Tofu flies under it: check the renderer's fade for each overlap
     const fades = hit.length ? await p.evaluate(hits => {
       const R = TCS.Game.renderer, w = TCS.debug.world, L = w.layout, K = Math.min(R._hudK, 1.25), I = R.ins, x0 = I.left + 12, ptop = I.top + 12, pw = 190 * Math.min(K, 1.1), hb = R._hudBtn;
       const right = hb ? hb.l - 10 : R.VW - 110; let cx, cy, cw; const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -751,14 +755,14 @@ async function sLayout() {
       return hits.map(([n, i]) => { const sx = L.cx + [-1, 0, 1][i] * L.swingA, s = Object.assign({}, w.saucer, { x: sx, prevX: sx, prevY: w.saucer.y });
         return R._fadeFor({ phase: 'swing', saucer: s, layout: L, alpha: 0 }, ...P[n]); });
     }, hit) : [];
-    check(`layout ${tag}: HUD panels fade (≤ 0.55, still readable: visual QA 2026-11-19) whenever Ziggy flies under them`, fades.every(a => a <= 0.55 + 1e-9), hit.length ? { hit, fades } : undefined);
+    check(`layout ${tag}: HUD panels fade (≤ 0.55, still readable: visual QA 2026-11-19) whenever Tofu's balloon flies under them`, fades.every(a => a <= 0.55 + 1e-9), hit.length ? { hit, fades } : undefined);
     const hh = geo.panels.filter(([n, r]) => ov(r, geo.held)).map(([n]) => n);
     check(`layout ${tag}: HUD panels do not cover the held crate`, hh.length === 0, hh.length ? hh : undefined);
     check(`layout ${tag}: canvas backing store sharp for the DPR (within the pixel cap)`, geo.canvasPx >= Math.min(geo.vw * dpr, Math.sqrt((mobile ? 3.2e6 : 1920 * 1080) * geo.VW / geo.VH)) * 0.6, { px: +geo.px.toFixed(2), canvasPx: geo.canvasPx });
     for (const scr of ['scrTitle', 'scrHow', 'scrSettings', 'scrCustom', 'scrPause', 'scrOver']) {
       await p.evaluate(s => {
         if (s === 'scrPause') { TCS.Game.mode = 'playing'; TCS.Game.deadT = -1; TCS.Game.pause(); }
-        else if (s === 'scrOver') TCS.UI.showGameOver({ score: 12345, best: 67890, newBest: true, cleared: 4, placed: 140, perfect: 90, combo: 12, apples: 66, pies: 13, lanterns: 90, tallest: '18 crates', reached: 'Night · Moon Tower (round 2)' });
+        else if (s === 'scrOver') TCS.UI.showGameOver({ score: 12345, best: 67890, newBest: true, cleared: 4, placed: 140, perfect: 90, combo: 12, apples: 66, pies: 13, lanterns: 90, tallest: '18 boxes', magnets: 9, reached: 'Neptune · Harbour Lights (round 2)' });
         else TCS.UI.show(s);
       }, scr);
       await sleep(750);
@@ -797,35 +801,132 @@ async function sLayout() {
   await ctx.close();
 }
 
-// ======================================================================= light (the twist)
-async function sLight() {
+// ======================================================================= night (the old darkness twist is REMOVED: light ≡ 1)
+async function sNight() {
   const { page: p, errs, ctx } = await open({ viewport: { width: 960, height: 540 } }, '?mute=1&seed=5&diff=normal');
   await startPlaying(p);
   const lum = () => p.evaluate(() => { const c = TCS.Game.renderer.canvas, g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; } return s / n; });
-  await p.evaluate(() => TCS.debug.gotoLevel(1)); await sleep(3500);
-  const noon = await p.evaluate(() => ({ light: TCS.debug.world.light, dark: TCS.Game.renderer._darkA }));
-  check('light: Noon starts in full daylight (no darkness layer)', noon.light > 0.97 && !noon.dark, noon);
-  const lNoon = await lum();
-  await p.evaluate(() => TCS.debug.gotoLevel(3)); await sleep(3500);
-  const night = await p.evaluate(() => ({ light: TCS.debug.world.light, dark: TCS.Game.renderer._darkA, tint: TCS.debug.world.lightTint }));
-  const lNight = await lum();
-  check('light: Night is dark (light ≤ 0.31, darkness alpha 0.5–0.62)', night.light <= 0.31 && night.dark >= 0.5 && night.dark <= 0.63 && night.tint === 'night', night);
-  check('light: Night frame is clearly darker than Noon but never black (kids must see)', lNight < lNoon * 0.75 && lNight > 25, { noon: Math.round(lNoon), night: Math.round(lNight) });
-  // lanterns light up the tower top: compare the pixels around the top crate with and without lanterns
-  const topLum = () => p.evaluate(() => { const R = TCS.Game.renderer, w = TCS.debug.world, c = R.canvas, t = w.tower.list[w.tower.list.length - 1];
-    const x = Math.round((t.x - t.w) * R.px), y = Math.round((t.y - t.h * 1.5 - w.cam.y) * R.px), d = c.getContext('2d').getImageData(Math.max(0, x), Math.max(0, y), Math.round(t.w * 2 * R.px), Math.round(t.h * 2 * R.px)).data;
-    let s = 0, n = 0; for (let i = 0; i < d.length; i += 16) { s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; } return s / n; });
-  await p.evaluate(() => { TCS.debug.world.setTower([0, 0, 0, 0, 0, 0]); }); await sleep(400);
-  const dim = await topLum(), lit0 = await p.evaluate(() => TCS.debug.world.predictLanding().lit);
-  await p.evaluate(() => { TCS.debug.world.setTower([0, 0, 0, 0, 0, 0], { lanterns: true }); }); await sleep(400);
-  const bright = await topLum(), lit1 = await p.evaluate(() => TCS.debug.world.predictLanding().lit);
-  await p.screenshot({ path: OUT + '/func_night_lanterns.png' });
-  check('light: lanterns brighten the tower top on screen (≥ +15 %)', bright > dim * 1.15, { dim: Math.round(dim), bright: Math.round(bright) });
-  check('light: lanterns raise predictLanding().lit', lit1 > lit0 + 0.2, { lit0: +lit0.toFixed(2), lit1: +lit1.toFixed(2) });
-  const glow = await p.evaluate(() => TCS.debug.weather.particles.some(q => q.glow));
-  check('light: night has glow particles (fireflies / twinkles) drawn above the darkness', glow);
-  check('light: no console errors', errs.length === 0 && await p.evaluate(() => TCS.debug.stats.errors.length === 0), errs.slice(0, 3));
+  const L = [];
+  for (const z of [0, 1, 2, 3]) {
+    await p.evaluate(z => TCS.debug.gotoLevel(z), z); await sleep(2500);
+    const st = await p.evaluate(() => ({ light: TCS.debug.world.light, tint: TCS.debug.world.lightTint, dark: TCS.Game.renderer._darkA, glow: TCS.debug.weather.particles.filter(q => q.glow).length }));
+    st.lum = Math.round(await lum());
+    L.push(st);
+    await p.screenshot({ path: OUT + `/func_night_${['moon', 'mars', 'saturn', 'neptune'][z]}.png` });
+  }
+  check('night: world.light is exactly 1 on all 4 planets', L.every(l => l.light === 1), L.map(l => l.light));
+  check('night: the renderer has no darkness layer (_darkA unset on every planet)', L.every(l => !l.dark), L.map(l => l.dark));
+  check('night: every planet frame is cosy, never black (mean luminance > 25)', L.every(l => l.lum > 25), L.map(l => l.lum));
+  check('night: planets are similarly bright (no darkening ramp: Neptune ≥ 60 % of Moon)', L[3].lum >= 0.6 * L[0].lum, L.map(l => l.lum));
+  check('night: glow particles (fireflies / sky lanterns / twinkles) on every planet', L.every(l => l.glow > 0), L.map(l => l.glow));
+  // fairy-light bulbs are decoration only: they never change gameplay light
+  await p.evaluate(() => { TCS.debug.world.setTower([0, 0, 0, 0, 0, 0]); }); await holding(p);
+  const lit0 = await p.evaluate(() => TCS.debug.world.predictLanding().lit);
+  await p.evaluate(() => { TCS.debug.world.setTower([0, 0, 0, 0, 0, 0], { lanterns: true }); }); await holding(p); await sleep(300);
+  const r = await p.evaluate(() => ({ lit: TCS.debug.world.predictLanding().lit, lanterns: TCS.debug.world.getState().lanterns, kinds: [...new Set(TCS.debug.world.lights().map(l => l.kind))].sort() }));
+  await p.screenshot({ path: OUT + '/func_night_bulbs.png' });
+  check('night: predictLanding().lit ≡ 1 with or without fairy-light bulbs', lit0 === 1 && r.lit === 1, { lit0, lit1: r.lit });
+  check('night: bulbs hung by setTower(…, {lanterns}) appear in lights() as halos (kind "lantern"), tofu halo present', r.lanterns >= 6 && r.kinds.includes('lantern') && r.kinds.includes('tofu'), r);
+  check('night: no console errors', errs.length === 0 && await p.evaluate(() => TCS.debug.stats.errors.length === 0), errs.slice(0, 3));
   await ctx.close();
+}
+
+// ======================================================================= the magnet power-up (the twist)
+async function sMagnet() {
+  const { page: p, errs, ctx } = await open({ viewport: { width: 1280, height: 720 } }, '?mute=1&seed=31&diff=normal');
+  await startPlaying(p);
+  const M = () => p.evaluate(() => { const w = TCS.debug.world; return { charges: w.magnet.charges, active: w.magnet.active, magnets: w.magnets, stat: w.stats.magnets, st: w.getState().magnetCharges }; });
+  let m = await M();
+  check('magnet: a new game starts with 0 charges, inactive', m.charges === 0 && !m.active && m.magnets === 0, m);
+  // HUD + beam: grab pixels around the hook/held box and the HUD row, paused (frozen), with 0 then 3 charges
+  await p.evaluate(() => TCS.Game.pause());
+  const grab = () => p.evaluate(() => {
+    const R = TCS.Game.renderer, w = TCS.debug.world, c = R.canvas, k = c.width / R.VW, g = c.getContext('2d');
+    const h = w.held, s = w.saucer, camY = w.cam.y;
+    const box = (x0, y0, x1, y1) => { const X = Math.max(0, Math.round(x0 * k)), Y = Math.max(0, Math.round(y0 * k)); const d = g.getImageData(X, Y, Math.max(1, Math.round((x1 - x0) * k)), Math.max(1, Math.round((y1 - y0) * k))).data; let a = 0; for (let i = 0; i < d.length; i += 4) a += d[i] + d[i + 1] + 2 * d[i + 2]; return a / (d.length / 4); };
+    return { beam: box(s.x - h.w * 0.6, s.y - camY, s.x + h.w * 0.6, h.y - camY + h.h * 0.6), hud: box(R.VW * 0.3, R.ins.top + 50, R.VW * 0.75, R.ins.top + 96) };
+  });
+  await sleep(200); const px0 = await grab();
+  const ev0 = await p.evaluate(() => window._ev.length);
+  await p.evaluate(() => TCS.debug.giveMagnet()); await sleep(250);
+  const px1 = await grab();
+  m = await M();
+  check('magnet: the beam/field over the held box is drawn (pixels change around the hook with charges)', Math.abs(px1.beam - px0.beam) > 3, { before: Math.round(px0.beam), after: Math.round(px1.beam) });
+  check('magnet: the HUD magnet dots light up (HUD counter row pixels change)', Math.abs(px1.hud - px0.hud) > 0.5, { before: +px0.hud.toFixed(1), after: +px1.hud.toFixed(1) });
+  await p.evaluate(() => TCS.Game.resume()); await sleep(200);   // world events are handed to the game on the next step (none while paused)
+  const gev = await p.evaluate(n => window._ev.slice(n).filter(e => e.type === 'magnet'), ev0);
+  await p.screenshot({ path: OUT + '/func_magnet_charged.png' });
+  check('magnet: debug.giveMagnet() → 3 charges, active, magnet event (charges 3), magnets/stats counted, getState().magnetCharges', m.charges === 3 && m.active && m.magnets === 1 && m.stat === 1 && m.st === 3 && gev.length === 1 && gev[0].charges === 3, { m, gev });
+  // 3 drops consume the 3 charges; the 4th box is plain
+  const n0 = await p.evaluate(() => window._ev.length);
+  const mags = [];
+  for (let i = 0; i < 4; i++) {
+    await holding(p);
+    const id = await p.evaluate(() => TCS.debug.world.held.id);
+    await p.evaluate(() => { window._magDropped = null; const G = TCS.Game; G.drop(); const w = TCS.debug.world; window._magDropped = w.falling ? { magnetic: !!w.falling.magnetic, charges: w.magnet.charges, active: w.magnet.active } : null; });
+    mags.push(Object.assign({ id }, await p.evaluate(() => window._magDropped)));
+    await p.waitForFunction(() => { const w = TCS.debug.world; return w.phase === 'swing' && w.held; }, null, { timeout: 10000 }).catch(() => {});
+  }
+  const md = await p.evaluate(n => window._ev.slice(n).filter(e => e.type === 'magnetDrop').map(e => e.charges), n0);
+  m = await M();
+  check('magnet: drops 1–3 release magnetic boxes and use one charge each (3 → 2 → 1 → 0)', mags.slice(0, 3).every(x => x && x.magnetic) && mags.slice(0, 3).map(x => x.charges).join() === '2,1,0', mags);
+  check('magnet: magnetDrop events carry charges 2, 1, 0 (exactly three)', md.join() === '2,1,0', md);
+  check('magnet: the 4th box is plain; magnet inactive once the last magnetic box has landed', mags[3] && !mags[3].magnetic && m.charges === 0 && !m.active, { fourth: mags[3], m });
+  check('magnet: while the 3rd magnetic box falls, magnet.active stays true (charges 0)', mags[2] && mags[2].active === true, mags[2]);
+  // the curve: release a magnetic box whose plain landing would be ~0.6–0.95 box off centre; it must curve in smoothly
+  await holding(p);
+  await p.evaluate(() => { TCS.debug.giveMagnet(); TCS.debug.world.hearts = 99; });
+  await p.evaluate(() => {
+    const G = TCS.Game, st = G.step; window._curve = null; window._trk = null;
+    G.step = function (dt) {
+      const r = st.apply(this, arguments), w = this.world;
+      if (window._curveArm && this.mode === 'playing' && w.phase === 'swing' && w.held && w.magnet.charges > 0) {
+        const ch = w.magnet.charges; w.magnet.charges = 0; const pl0 = w.predictLanding(); w.magnet.charges = ch;
+        const pl1 = w.predictLanding();
+        if (pl0 && pl1 && Math.abs(pl0.dx) > 0.6 * w.held.w && Math.abs(pl0.dx) < 0.95 * w.held.w) {
+          window._curveArm = false; window._curve = { plain: pl0.dx, mag: pl1.dx, w: w.held.w, placed: w.placed, magnetic: pl1.magnetic };
+          this.drop(); const c = w.falling; window._trk = { c, xi: [], x: [], xp: [] };
+        }
+      }
+      const T = window._trk;
+      if (T && T.c.state === 'falling' && T.c.mag) { T.xi.push(T.c.mag.xi); T.x.push(T.c.x); T.xp.push(T.c.mag.xp); }
+      else if (T && !T.done) { T.done = true; T.state = T.c.state; T.finalX = T.c.x; T.D = T.c.mag && T.c.mag.D; }
+      return r;
+    };
+    window._curveArm = true;
+  });
+  const curved = await p.waitForFunction(() => window._trk && window._trk.done, null, { timeout: 30000 }).then(() => true, () => false);
+  const C = await p.evaluate(() => { const T = window._trk || {}; const xi = T.xi || []; let maxStep = 0, back = 0; for (let i = 1; i < xi.length; i++) { const d = xi[i] - xi[i - 1]; maxStep = Math.max(maxStep, Math.abs(d)); if (xi[xi.length - 1] * d < -1e-6) back++; } const sp = xi.slice(1).map((v, i) => Math.abs(v - xi[i])); const peak = sp.indexOf(Math.max(...sp)); return Object.assign({}, window._curve, { n: xi.length, xiEnd: xi[xi.length - 1], maxStep, back, peak, state: T.state, D: T.D, placedAfter: TCS.debug.world.placed }); });
+  await p.screenshot({ path: OUT + '/func_magnet_curve.png' });
+  check('magnet: an off-centre magnetic release was armed and fell', curved && C.n > 10 && C.magnetic === true, C);
+  check('magnet: the magnetic box is pulled toward the centre (predicted |dx| < 40 % of the plain |dx|, same direction of pull)', curved && Math.abs(C.mag) < 0.4 * Math.abs(C.plain) && Math.sign(C.xiEnd) === -Math.sign(C.plain), { plain: C.plain && +C.plain.toFixed(1), mag: C.mag && +C.mag.toFixed(1), xiEnd: C.xiEnd && +C.xiEnd.toFixed(1) });
+  check('magnet: the pull is a smooth curve, not a snap (monotonic, no step > 10 % of the offset, speed peak inside the fall)', curved && C.back === 0 && C.maxStep < 0.1 * Math.abs(C.xiEnd) && C.peak > 1 && C.peak < C.n - 2, { maxStep: C.maxStep && +C.maxStep.toFixed(2), xiEnd: C.xiEnd && +C.xiEnd.toFixed(1), back: C.back, peak: C.peak, n: C.n });
+  check('magnet: the pull never moves the box more than one box width', curved && Math.abs(C.xiEnd) <= C.w + 1e-6, { xiEnd: C.xiEnd, w: C.w });
+  check('magnet: the near-miss became a stay (placed +1)', curved && C.placedAfter === C.placed + 1, { before: C.placed, after: C.placedAfter, state: C.state });
+  await p.evaluate(() => { const w = TCS.debug.world; w.magnet.charges = 0; w.magnet.active = false; });
+  check('magnet: no console errors (debug magnet)', errs.length === 0 && await p.evaluate(() => TCS.debug.stats.errors.length === 0), errs.slice(0, 3));
+  await ctx.close();
+
+  // natural spawn + catch with the bot (Easy: a magnet every 2–3 boxes)
+  const o = await open({ viewport: { width: 1280, height: 720 } }, '?mute=1&seed=5&diff=easy&autostart=1&bot=1&skill=0.9&speed=6');
+  const q = o.page;
+  await waitMode(q, 'playing');
+  await q.evaluate(() => {
+    const G = TCS.Game, st = G.step; window._mx = { maxFloat: 0, seenFloat: false, magneticFalls: 0 };
+    G.step = function () { const r = st.apply(this, arguments), w = this.world; if (w) { const f = w.magnetList.filter(m => m.state === 'float').length; window._mx.maxFloat = Math.max(window._mx.maxFloat, f); if (f) window._mx.seenFloat = true; if (w.falling && w.falling.magnetic) window._mx.magneticFalls++; } return r; };
+  });
+  await q.waitForFunction(() => window._mx.seenFloat, null, { timeout: 30000 }).catch(() => {});
+  await q.evaluate(() => TCS.debug.setSpeed(1)); await sleep(400);
+  await q.screenshot({ path: OUT + '/func_magnet_float.png' });
+  await q.evaluate(() => TCS.debug.setSpeed(6));
+  const nat = await q.waitForFunction(() => { const s = TCS.debug.world.stats; return s.magnets >= 2 && s.magnetDrops >= 3; }, null, { timeout: 90000 }).then(() => true, () => false);
+  const N = await q.evaluate(() => { const ev = window._ev, s = TCS.debug.world.stats; return { spawns: s.magnetSpawns, caught: s.magnets, drops: s.magnetDrops, magApples: s.magnetApples, spawnEv: ev.filter(e => e.type === 'magnetSpawn').length, catchEv: ev.filter(e => e.type === 'magnet').map(e => e.charges), goneEv: ev.filter(e => e.type === 'magnetGone').length, mx: window._mx }; });
+  check('magnet: on Easy the bot sees a natural magnet spawn (magnetSpawn event)', N.spawns >= 1 && N.spawnEv >= 1, N);
+  check('magnet: the bot catches natural magnets with a falling box (magnet event, 3 charges), then drops magnetic boxes', nat && N.catchEv.length >= 1 && N.catchEv.every(c => c === 3) && N.drops >= 3 && N.mx.magneticFalls > 0, N);
+  check('magnet: never more than one floating magnet at a time', N.mx.maxFloat <= 1, N.mx.maxFloat);
+  check('magnet: every spawned magnet is caught or pops (spawns = caught + gone + ≤ 1 alive)', N.spawns - N.caught - N.goneEv >= 0 && N.spawns - N.caught - N.goneEv <= 1, { spawns: N.spawns, caught: N.caught, gone: N.goneEv });
+  check('magnet: no console errors (natural magnets)', o.errs.length === 0 && await q.evaluate(() => TCS.debug.stats.errors.length === 0), o.errs.slice(0, 3));
+  await o.ctx.close();
 }
 
 // ======================================================================= long bot run
@@ -964,12 +1065,12 @@ async function sPointer() {
   await ctx.close();
 }
 
-// ======================================================================= scoring rules 2: combo cap, glow apples, pie cap
+// ======================================================================= scoring rules 2: combo cap, magnet cupcakes, cake cap
 async function sRules2() {
   const { page: p, errs, ctx } = await open({}, '?mute=1&seed=13&diff=normal');
   await startPlaying(p);
-  const snap = () => p.evaluate(() => ({ s: TCS.debug.world.score, n: window._ev.length, light: TCS.debug.world.light }));
-  const after = n => p.evaluate(n => { const ev = window._ev.slice(n), w = TCS.debug.world; return { s: w.score, combo: w.combo, ap: ev.filter(e => e.type === 'apple').reduce((a, e) => a + e.points, 0), perf: ev.filter(e => e.type === 'perfect').map(e => e.combo), apples: ev.filter(e => e.type === 'apple'), pie: ev.filter(e => e.type === 'pie'), land: ev.filter(e => e.type === 'land').length }; }, n);
+  const snap = () => p.evaluate(() => ({ s: TCS.debug.world.score, n: window._ev.length }));
+  const after = n => p.evaluate(n => { const ev = window._ev.slice(n), w = TCS.debug.world; return { s: w.score, combo: w.combo, ap: ev.filter(e => e.type === 'apple').reduce((a, e) => a + e.points, 0), magnets: ev.filter(e => e.type === 'magnet').length, perf: ev.filter(e => e.type === 'perfect').map(e => e.combo), apples: ev.filter(e => e.type === 'apple'), pie: ev.filter(e => e.type === 'pie'), land: ev.filter(e => e.type === 'land').length }; }, n);
   for (const c0 of [4, 5, 9]) {
     await holding(p);
     await p.evaluate(c => { TCS.debug.world.combo = c; }, c0);
@@ -981,12 +1082,14 @@ async function sRules2() {
   }
   const hudCombo = await p.evaluate(() => Math.min(5, TCS.debug.world.combo));
   check('rules2: HUD combo text is capped at ×5', hudCombo === 5, hudCombo);
-  // apples by light: noon (light 1) → 5, night (light < 0.5) → 10 glow
-  async function catchApple(level) {
+  // cupcakes: +5 from a plain box, +10 "magnet cupcakes" from a magnetic box (light is gone: same on every planet)
+  async function catchApple(level, magnetic) {
     await p.evaluate(l => { TCS.debug.gotoLevel(l); TCS.debug.world.hearts = 99; }, level);
     await holding(p);
     for (let i = 0; i < 12; i++) {
       await p.waitForFunction(() => TCS.debug.world.appleList.some(c => c.state === 'float'), null, { timeout: 2500 }).catch(() => {});
+      await holding(p);
+      await p.evaluate(m => { const w = TCS.debug.world; if (m) { if (w.magnet.charges === 0) TCS.debug.giveMagnet(); } else { w.magnet.charges = 0; w.magnet.active = false; } }, magnetic);
       const has = await p.evaluate(() => TCS.debug.world.appleList.some(c => c.state === 'float'));
       const b = await snap();
       await armDrop(p, has ? 'apple' : 'perfect');
@@ -995,13 +1098,15 @@ async function sRules2() {
     }
     return null;
   }
-  let r = await catchApple(1);
-  check('rules2: Noon (light ≥ 0.5): an apple = +5, not glowing', r && r.b.light >= 0.5 && r.a.apples.every(e => e.points === 5 && !e.glow), r && { light: r.b.light, pts: r.a.apples.map(e => e.points) });
-  const g0 = await p.evaluate(() => TCS.debug.world.stats.glowApples);
-  r = await catchApple(3);
-  const g1 = await p.evaluate(() => TCS.debug.world.stats.glowApples);
-  check('rules2: Night (light < 0.5): an apple = +10 glow apple (event glow, stats.glowApples)', r && r.b.light < 0.5 && r.a.apples.every(e => e.points === 10 && e.glow) && g1 > g0, r && { light: r.b.light, pts: r.a.apples.map(e => e.points), glow: g1 - g0 });
-  check('rules2: night apples are drawn with a glow flag while floating', await p.evaluate(() => TCS.debug.world.appleList.filter(c => c.state === 'float').every(c => c.glow)));
+  let r = await catchApple(1, false);
+  check('rules2: Mars, plain box: a cupcake = +5, magnet:false', r && r.a.apples.every(e => e.points === 5 && !e.magnet && !e.glow), r && { pts: r.a.apples.map(e => e.points), magnet: r.a.apples.map(e => e.magnet) });
+  const g0 = await p.evaluate(() => TCS.debug.world.stats.magnetApples || 0);
+  r = await catchApple(3, true);
+  const g1 = await p.evaluate(() => TCS.debug.world.stats.magnetApples || 0);
+  check('rules2: Neptune, magnetic box: a magnet cupcake = +10 (event magnet:true, glow kept = same, stats.magnetApples)', r && r.a.apples.length > 0 && r.a.apples.every(e => e.points === 10 && e.magnet && e.glow) && g1 > g0, r && { pts: r.a.apples.map(e => e.points), magnet: r.a.apples.map(e => e.magnet), stat: g1 - g0 });
+  const lt = await p.evaluate(() => ({ light: TCS.debug.world.light, lit: TCS.debug.world.held ? TCS.debug.world.predictLanding().lit : 1 }));
+  check('rules2: on Neptune world.light ≡ 1 and predictLanding().lit ≡ 1 (darkness twist removed)', lt.light === 1 && lt.lit === 1, lt);
+  await p.evaluate(() => { const w = TCS.debug.world; w.magnet.charges = 0; w.magnet.active = false; });
   // pie at full hearts: no extra heart above the max
   await holding(p);
   await p.evaluate(() => { const w = TCS.debug.world; w.hearts = w.maxHearts; w.pieApples = 4; });
@@ -1010,17 +1115,17 @@ async function sRules2() {
     await p.waitForFunction(() => TCS.debug.world.appleList.some(c => c.state === 'float'), null, { timeout: 2500 }).catch(() => {});
     const has = await p.evaluate(() => TCS.debug.world.appleList.some(c => c.state === 'float'));
     const b = await snap();
-    await p.evaluate(() => { const w = TCS.debug.world; if (w.hearts < w.maxHearts) w.hearts = w.maxHearts; });
+    await p.evaluate(() => { const w = TCS.debug.world; if (w.hearts < w.maxHearts) w.hearts = w.maxHearts; if (w.pieApples < 4) w.pieApples = 4; });
     await armDrop(p, has ? 'apple' : 'perfect');
     const a = await after(b.n);
     if (a.pie.length) pie = Object.assign({}, a.pie[0], await p.evaluate(() => ({ h: TCS.debug.world.hearts, max: TCS.debug.world.maxHearts, pa: TCS.debug.world.pieApples })));
   }
-  check('rules2: a pie at full hearts → gained:false, hearts stay at the max, counter back to 0', pie && pie.gained === false && pie.h === pie.max && pie.pa <= 1, pie);
+  check('rules2: a birthday cake at full hearts → gained:false, hearts stay at the max, counter back to 0', pie && pie.gained === false && pie.h === pie.max && pie.pa <= 1, pie);
   check('rules2: no console errors', errs.length === 0 && await p.evaluate(() => TCS.debug.stats.errors.length === 0), errs.slice(0, 3));
   await ctx.close();
 }
 
-// ======================================================================= all 4 times of day + loop, light monotonic
+// ======================================================================= all 4 planets + loop
 async function sZones() {
   const { page: p, errs, ctx } = await open({ viewport: { width: 960, height: 540 } }, '?mute=1&seed=17&diff=easy');
   await startPlaying(p);
@@ -1030,12 +1135,10 @@ async function sZones() {
       const r = st.apply(this, arguments), w = this.world;
       if (this.mode === 'playing' && w) {
         const A = window._lt; let L = A[A.length - 1];
-        if (!L || L.level !== w.level) { L = { level: w.level, zone: w.zone, loop: w.loop, start: w.planet.light, end: w.planet.lightEnd, first: w.light, prev: w.light, ups: 0, downs: 0, maxUp: 0, maxDown: 0, n: 0, goal: w.goal, swingW: w.planet.swingW, vis: [], wz: [], minL: w.light }; A.push(L); }
+        if (!L || L.level !== w.level) { L = { level: w.level, zone: w.zone, key: w.planet.key, loop: w.loop, goal: w.goal, swingW: w.planet.swingW, g: w.planet.g, magnetEvery: w.planet.magnetEvery, minLight: w.light, maxLight: w.light, n: 0, vis: null, wz: null, music: null, tint: w.lightTint }; A.push(L); }
         else {
-          const d = w.light - L.prev;
-          if (d > 1e-7) { L.ups++; L.maxUp = Math.max(L.maxUp, d); } else if (d < -1e-7) { L.downs++; L.maxDown = Math.max(L.maxDown, -d); }
-          L.prev = w.light; L.n++; L.last = w.light; L.minL = Math.min(L.minL, w.light); L.dayT = w.dayT;
-          if (L.n === 240) { L.vis = this.renderer.vis.cur; L.wz = this.weather.zone; L.music = TCS.Audio._zone != null ? TCS.Audio._zone : null; }
+          L.n++; L.minLight = Math.min(L.minLight, w.light); L.maxLight = Math.max(L.maxLight, w.light);
+          if (L.n === 240) { L.vis = this.renderer.vis.cur; L.wz = this.weather.zone; L.music = TCS.Audio._zone != null ? TCS.Audio._zone : null; L.tint = w.lightTint; L.wkinds = [...new Set(this.weather.particles.map(q => q.sprite))].sort(); }
         }
       }
       return r;
@@ -1045,29 +1148,21 @@ async function sZones() {
   const ok = await p.waitForFunction(() => TCS.debug.world.level >= 4 && TCS.debug.world.placed >= 3, null, { timeout: 240000 }).then(() => true, () => false);
   await p.evaluate(() => TCS.debug.setSpeed(1));
   const R = await p.evaluate(() => ({ lt: window._lt, ups: window._ev.filter(e => e.type === 'levelUp').map(e => [e.level, e.zone]), goals: window._ev.filter(e => e.type === 'goal').map(e => e.bonus), ghosts: window._ev.filter(e => e.type === 'ghost').length, perf: window._ev.filter(e => e.type === 'perfect').length, lant: window._ev.filter(e => e.type === 'lantern').length, w: { level: TCS.debug.world.level, zone: TCS.debug.world.zone, loop: TCS.debug.world.loop, goal: TCS.debug.world.goal, phase: TCS.debug.world.phase }, mode: TCS.Game.mode }));
-  check('zones: a perfect bot plays Dawn → Noon → Sunset → Night → Dawn (round 2)', ok && JSON.stringify(R.ups) === JSON.stringify([[1, 1], [2, 2], [3, 3], [4, 0]]), { ok, ups: R.ups, w: R.w, mode: R.mode });
-  check('zones: 4 goal shows with bonuses 100 / 200 / 300 / 400 and Granny Boo each time', JSON.stringify(R.goals) === '[100,200,300,400]' && R.ghosts === 4, { goals: R.goals, ghosts: R.ghosts });
-  check('zones: round 2 Dawn: loop 1, goal 10 + 1 = 11, rocket swings faster than round 1', R.w.loop === 1 && R.w.goal === 11 && R.lt.length >= 5 && R.lt[4].swingW > R.lt[0].swingW, { loop: R.w.loop, goal: R.w.goal, sw: R.lt.map(l => +l.swingW.toFixed(2)) });
-  const vis = R.lt.slice(0, 5).map(l => [l.zone, l.vis, l.wz]);
-  check('zones: renderer scene and weather switch to each time of day', vis.every(([z, v, wz]) => v === z && wz === z), vis);
-  const names = ['dawn', 'noon', 'sunset', 'night', 'dawn2'];
-  for (let i = 0; i < Math.min(5, R.lt.length); i++) {
-    const L = R.lt[i], dir = Math.sign(L.end - L.start) || Math.sign(L.end - L.first);
-    const against = dir > 0 ? L.downs : L.ups, maxAgainst = dir > 0 ? L.maxDown : L.maxUp;
-    check(`zones: light monotonic within ${names[i]} (${L.first.toFixed(2)} → ${(L.last || 0).toFixed(2)}, target ${L.start} → ${L.end})`, against === 0 || maxAgainst < 1e-5, { ups: L.ups, downs: L.downs, maxAgainst });
-  }
-  const starts4 = R.lt.slice(0, 4).map(l => +l.first.toFixed(2)), ends4 = R.lt.slice(0, 4).map(l => +(l.last || 0).toFixed(2));
-  check('zones: light starts ≈ 0.85 / 1.0 / 0.55 / 0.3 and ends ≈ 1.0 / 0.55 / 0.3 / 0.24', [0.85, 1, 0.55, 0.3].every((v, i) => Math.abs(starts4[i] - v) < 0.06) && [1, 0.55, 0.3, 0.24].every((v, i) => Math.abs(ends4[i] - v) < 0.06), { starts4, ends4 });
-  check('zones: every perfect hung a lantern over the whole day', R.perf > 0 && R.perf === R.lant, { perf: R.perf, lant: R.lant });
-  // night at its darkest is still readable; lanterns keep the top lit
-  await p.evaluate(() => { TCS.debug.setBot(false); TCS.debug.gotoLevel(3); });
-  await holding(p);
-  await p.evaluate(() => { const w = TCS.debug.world; w.setTower([0, 1, 2, 3, 0, 1, 2], { lanterns: true }); w._prog = 1; w.light = w.planet.lightEnd; });
-  await sleep(1500);
-  const dk = await p.evaluate(() => { const R = TCS.Game.renderer, c = R.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; } return { lum: s / n, dark: R._darkA, light: TCS.debug.world.light, lit: TCS.debug.world.predictLanding().lit }; });
-  await p.screenshot({ path: OUT + '/func_night_end.png' });
-  check('zones: darkest night (light 0.24) is never black (mean luminance > 25, darkness ≤ 0.65)', dk.lum > 25 && dk.dark <= 0.65 && dk.light < 0.26, dk);
-  check('zones: with lanterns the tower top stays readable at the darkest point (lit ≥ 0.5)', dk.lit >= 0.5, dk.lit);
+  check('zones: a perfect bot plays Moon → Mars → Saturn → Neptune → Moon (round 2)', ok && JSON.stringify(R.ups) === JSON.stringify([[1, 1], [2, 2], [3, 3], [4, 0]]), { ok, ups: R.ups, w: R.w, mode: R.mode });
+  const keys = R.lt.slice(0, 5).map(l => l.key), goals = R.lt.slice(0, 5).map(l => l.goal);
+  check('zones: planet keys moon / mars / saturn / neptune / moon, goals 10 / 12 / 13 / 15 / 11', keys.join() === 'moon,mars,saturn,neptune,moon' && goals.join() === '10,12,13,15,11', { keys, goals });
+  check('zones: 4 goal shows with bonuses 100 / 200 / 300 / 400 and Zib each time', JSON.stringify(R.goals) === '[100,200,300,400]' && R.ghosts === 4, { goals: R.goals, ghosts: R.ghosts });
+  check('zones: round 2 Moon: loop 1, goal 10 + 1 = 11, balloon swings faster than round 1', R.w.loop === 1 && R.w.goal === 11 && R.lt.length >= 5 && R.lt[4].swingW > R.lt[0].swingW, { loop: R.w.loop, goal: R.w.goal, sw: R.lt.map(l => +l.swingW.toFixed(2)) });
+  check('zones: gravity ramps up across the planets (Moon < Mars < Saturn < Neptune)', R.lt.length >= 4 && R.lt[0].g < R.lt[1].g && R.lt[1].g < R.lt[2].g && R.lt[2].g < R.lt[3].g, R.lt.map(l => l.g));
+  check('zones: Easy magnetEvery = round(4/5/5/5 × 0.4) = 2 / 2 / 2 / 2 (playtest P1)', R.lt.slice(0, 4).map(l => l.magnetEvery).join() === '2,2,2,2', R.lt.map(l => l.magnetEvery));
+  const vis = R.lt.slice(0, 5).map(l => [l.zone, l.vis, l.wz, l.music]);
+  check('zones: renderer scene and weather switch to each planet', vis.every(([z, v, wz]) => v === z && wz === z), vis);
+  check('zones: world.light ≡ 1 on every planet (no darkness)', R.lt.every(l => l.minLight === 1 && l.maxLight === 1), R.lt.map(l => [l.minLight, l.maxLight]));
+  check('zones: lightTint = the planet key', R.lt.slice(0, 5).every(l => l.tint === l.key), R.lt.map(l => l.tint));
+  const wk = R.lt.slice(0, 4).map(l => l.wkinds || []);
+  const expK = [['firefly'], ['skylantern'], ['sprinkle'], ['snow']];
+  check('zones: each planet\'s weather (moon fireflies, mars sky lanterns, saturn sprinkles, neptune snow)', expK.every((k, i) => k.every(x => wk[i].includes(x))), wk);
+  check('zones: every perfect hung a fairy-light bulb over the whole trip', R.perf > 0 && R.perf === R.lant, { perf: R.perf, lant: R.lant });
   check('zones: no console errors', errs.length === 0 && await p.evaluate(() => TCS.debug.stats.errors.length === 0), errs.slice(0, 3));
   await ctx.close();
 }
@@ -1141,11 +1236,11 @@ async function sSafeArea() {
     check(`safe area ${tag}: the probe's insets reach the renderer (R.ins)`, expIns, { ins: Object.fromEntries(Object.entries(g.ins).map(([k, v]) => [k, +v.toFixed(1)])), sa });
     const inSafe = r => r.l >= sa.left - 1 && r.t >= sa.top - 1 && r.r <= g.vw - sa.right + 1 && r.b <= g.vh - sa.bottom + 1;
     const badP = Object.entries(g.panels).filter(([, r]) => !inSafe(r)).map(([n, r]) => n + ':' + [r.l, r.t, r.r, r.b].map(Math.round));
-    check(`safe area ${tag}: HUD panels (score, time of day) inside the safe area`, badP.length === 0, badP.length ? { badP, sa } : undefined);
+    check(`safe area ${tag}: HUD panels (score, planet) inside the safe area`, badP.length === 0, badP.length ? { badP, sa } : undefined);
     const badB = g.btns.filter(b => !inSafe(b)).map(b => b.id + ':' + [b.l, b.t, b.r, b.b].map(Math.round));
     check(`safe area ${tag}: pause / sound buttons inside the safe area`, badB.length === 0, badB.length ? { badB, sa } : undefined);
     const badS = g.swing.filter(r => r.l < sa.left - 1 || r.r > g.vw - sa.right + 1).map(r => [r.l, r.r].map(Math.round));
-    check(`safe area ${tag}: Ziggy's whole swing stays clear of the notch sides`, badS.length === 0, badS.length ? { badS, sa } : undefined);
+    check(`safe area ${tag}: Tofu's whole swing stays clear of the notch sides`, badS.length === 0, badS.length ? { badS, sa } : undefined);
     const rot = await p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 40 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && /rotate|turn your|landscape|portrait/i.test(e.textContent || '') && !e.closest('.hidden'); }).map(e => e.id || e.className));
     check(`safe area ${tag}: no rotate prompt blocks play (both orientations are supported)`, rot.length === 0 && await mode(p) === 'playing', rot);
     await p.screenshot({ path: OUT + `/func_safe_${tag.replace('@', '_')}.png` });
@@ -1177,7 +1272,7 @@ async function sSafeArea() {
   console.log('serving game/ at ' + GAME);
   process.on('exit', stopServer);
   const only = process.argv[2];
-  const sections = { sStatic, sBoot, sMenus, sExtras, sInput, sPointer, sTouch, sRules, sRules2, sZones, sHearts, sPause, sSettings, sStorage, sBest, sPictures, sLight, sLayout, sSafeArea, sLongRun };
+  const sections = { sStatic, sBoot, sMenus, sExtras, sInput, sPointer, sTouch, sRules, sRules2, sZones, sHearts, sMagnet, sPause, sSettings, sStorage, sBest, sPictures, sNight, sLayout, sSafeArea, sLongRun };
   for (const [name, fn] of Object.entries(sections)) {
     if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
     console.log('\n== ' + name);

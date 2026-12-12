@@ -1,4 +1,4 @@
-/* Ember's Glow Castle — TCS.RNG (same API as the sister games)
+/* Tofu's Cupcake Skyline — TCS.RNG (same API as the sister games)
  * Small, fast, seeded PRNG (mulberry32). Same seed => same sequence on every
  * platform, which is what makes TCS.World / TCS.Weather / TCS.Bot deterministic.
  *

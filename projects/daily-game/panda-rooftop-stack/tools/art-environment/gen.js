@@ -323,13 +323,14 @@ function far(zone) {
         o += wrapG(sx, sx + w, a);
       }
     }
-    // bakery cupcake sign (no text): a rounded board with a glowing cupcake, on the roof at x ~ 720
-    const bx = 728, by = 368, gid = uid('bg'); defs += glow(gid, '#ffb4d2', 0.5);
+    // bakery cupcake sign (no text): a rounded board with a dim, flat cupcake mark, on the roof at x ~ 720.
+    // Muted on purpose (visual QA P1-2): a bright pink cupcake with a cherry here looked like one you can catch.
+    const bx = 728, by = 368, gid = uid('bg'); defs += glow(gid, '#ffb4d2', 0.22);
     o += circ(bx, by, 34, `url(#${gid})`);
     o += stk(`M${bx - 12} ${by + 20}L${bx - 12} ${by + 34}M${bx + 12} ${by + 20}L${bx + 12} ${by + 34}`, p.far2, 3);
-    o += rect(bx - 20, by - 20, 40, 40, '#4a2246', OL('#ffb4d2', 2) + ' rx="9"');
-    o += pth(`M${bx - 9} ${by + 1}L${bx + 9} ${by + 1}L${bx + 6} ${by + 13}L${bx - 6} ${by + 13}Z`, '#ffcf86', op(0.95));
-    o += circ(bx - 5, by - 2, 6, '#ffa8cc') + circ(bx + 5, by - 2, 6, '#ffa8cc') + circ(bx, by - 8, 6.5, '#ffb8d6') + circ(bx + 1, by - 15, 2.6, '#ff7a8a');
+    o += rect(bx - 20, by - 20, 40, 40, '#3a1d3c', OL('#8a5a7a', 2) + ' rx="9"');
+    o += pth(`M${bx - 9} ${by + 1}L${bx + 9} ${by + 1}L${bx + 6} ${by + 13}L${bx - 6} ${by + 13}Z`, '#c98aa8', op(0.55));
+    o += `<g opacity="0.55">` + circ(bx - 5, by - 2, 6, '#c98aa8') + circ(bx + 5, by - 2, 6, '#c98aa8') + circ(bx, by - 8, 6.5, '#c98aa8') + `</g>`;
   } else if (zone === 'saturn') {
     // back: tall towers with setbacks and antennas
     o += row(ctx, x => { const w = 50 + R() * 36, calm = calmAt(x, w); return { w, top: calm ? 388 + R() * 12 : 292 + R() * 60, col: p.far1, back: true, roof: calm ? 'flat' : (R() < 0.45 ? 'step' : 'flat'), win: { lit: 0.3, alpha: 0.6, gx: 11, gy: 13, ww: 5, wh: 7 } }; });

@@ -1,4 +1,4 @@
-module junosmoonstack
+module tofuscupcakeskyline
 
 go 1.22
 

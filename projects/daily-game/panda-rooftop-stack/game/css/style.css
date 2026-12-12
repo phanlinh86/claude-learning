@@ -190,7 +190,7 @@ canvas#game{background:#3a2c66}
 @keyframes flipReady{0%,100%{box-shadow:0 0 0 0 rgba(255,230,120,.0),0 4px 10px rgba(0,0,0,.3)}50%{box-shadow:0 0 0 8px rgba(255,230,120,.35),0 4px 10px rgba(0,0,0,.3)}}
 .action-btn.hidden{display:none}
 .icon-btn{min-width:44px;min-height:44px}
-.new-best{right:calc(var(--u)*-5.6);top:calc(var(--u)*-1.6)}
+.new-best{right:0;top:calc(var(--u)*-2.2)}
 /* touch devices: hide keyboard-only wording */
 body.touch .kb-only{display:none}
 body:not(.touch) .touch-only{display:none}
@@ -317,7 +317,7 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
   #scrHow h2{margin:0 0 4px;font-size:calc(var(--u)*3.2)}
   #scrHow .how-grid{gap:6px}
   #scrHow .how{padding:6px 8px;gap:8px}
-  #scrHow .how p{font-size:12.5px;line-height:1.25}
+  #scrHow .how p{font-size:12px;line-height:1.22}
   #scrHow .how-ico{flex:none;min-width:0}
   #scrHow .how-ico img{width:calc(var(--u)*4)}
   #scrHow .menu{margin-top:6px}
@@ -325,3 +325,8 @@ body.touch .tagline{font-size:max(15px, calc(var(--u)*2.2))}body.touch .best-lin
 }
 /* belt and braces: if the panel still scrolls (big text settings), the exit button sticks to its bottom */
 #scrHow .menu{position:sticky;bottom:0;background:var(--panel);padding-top:6px;z-index:1}
+/* How to Play has 5 cards (the magnet card is new): the last one spans both columns in landscape (functional QA P2-1) */
+@media (orientation:landscape){ #scrHow .how:last-child{grid-column:1/-1} }
+@media (orientation:landscape) and (pointer:fine){ #scrHow .how p{font-size:calc(var(--u)*1.42)} }
+/* "Tofu's" sits on the cream moon on the title: a thin dark stroke keeps it readable (visual QA P3-2) */
+.logo .l1{-webkit-text-stroke:calc(var(--u)*.25) #2b1a5e;paint-order:stroke fill}

@@ -104,3 +104,15 @@ SFX: drop "whoop", soft cardboard "plop" landing, perfect "plop-ding" rising wit
 
 ## 10. Mobile (iPhone / iPad)
 Same platform layer as the scaffold: viewport-fit, safe-area probe, both orientations, pointer events with capture, ghost-click guard, kid-proofing, visibilitychange pause, letterbox filled with scenery, home-screen icons from `tools/render_mobile_icons.js`.
+
+## 11. Changes after QA (2026-12-12)
+From `docs/reports/functional.md`, `visual.md` and `playtest.md`:
+- **Easy balance** (playtest P1): `easy.swing` 0.52 → 0.45, `easy.hearts` 5 → 6, `easy.magnetEvery` 0.6 → 0.4. The 4–6-year-old model's Mars clear rate went 54 → 89 %; Normal/Hard unchanged.
+- **Floating cupcakes and magnets** (playtest): they pop only when the tower grows into their *target* float spot (`camTarget + sy`), not their lagging `y`; while they drift up they ride just above the top box. A magnet now really lasts its boxes in landscape.
+- **One planet on wide screens** (visual P1-1): `background()` builds `sky2`, the sky tile with the planet covered by sky from 400 svg-px away; `_blitSky` shows the planet only on the copy nearest the screen centre. The planet halo follows the same copy.
+- **Mars bakery sign muted** (visual P1-2): dim flat mark, no cherry, glow 0.22, so it no longer looks like a catchable cupcake.
+- **Portrait planet** (visual P2-1): `_skyOff` keeps the whole planet on screen.
+- **Texts** (visual P2-2): "Magnet ×3!" and "Birthday cake!" sit beside Tofu, not on her balloon.
+- **Game over / Score Card** (visual P2-3): no HUD drawn in mode `over`.
+- **Small things:** bigger magnet HUD (22 px, glowing dots), the NEW! badge stays on the score box, a dark stroke on "Tofu's" in the logo, How to Play's 5th card spans both columns in landscape (functional P2-1), `go.mod` and `rng.js` headers renamed.
+- **Not done:** visual P3-4 (topple text placement), P3-5 (hint panel), P3-6 (landscape camera trade-off), P3-7 (custom near-black background tint), P3-8 (scroll fade); playtest P2 (wider Easy boxes) — optional, left for feedback.
