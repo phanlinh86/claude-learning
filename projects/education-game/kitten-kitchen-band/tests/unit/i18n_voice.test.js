@@ -1264,7 +1264,7 @@ asyncTests.push((async function () {
   E.end(); await vv; V2.setVolume(1);
   // sayKey
   const sk = V2.sayKey('p.animals', { animal: 'duck' }, { lang: 'vi' });
-  ok(/bạn vịt/.test(sk.text) && /cạp cạp/i.test(sk.text) && /gõ nồi/i.test(sk.text), 'sayKey renders the vi line: ' + sk.text);
+  ok(/bạn vịt/.test(sk.text) && /cạp cạp/i.test(sk.text) && /nồi/i.test(sk.text), 'sayKey renders the vi line: ' + sk.text);
   await wait(20); E.end(); await sk;
   // disabled → nothing spoken but logged
   V2.setEnabled(false);

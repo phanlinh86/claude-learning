@@ -120,10 +120,17 @@
     // the sink(s) on the back counter (soap bubbles rise from there in the rainbow chapter)
     const sinks = [];
     for (const tx of tileXs(mid.x0, mid.w, W)) { const x = tx + ENV.SINK_X * km; if (x > ins.left && x < W - ins.right) sinks.push({ x, y: mid.wl - 30 * km }); }
+    // the wall sconces of the far tiles (art_env.js sconceAt at tile x 0 / 600 / 1200: shade + arm + plate y 210…340): the cookie
+    // lights keep clear of them (world.setSconces; QA visual P3-7)
+    const sconces = [];
+    for (const tx of tileXs(far.x0, far.w, W)) for (const sx of [0, 600, 1200]) {
+      const x = Math.round(tx + sx * kf);
+      if (x > -40 * kf && x < W + 40 * kf && !sconces.some(q => Math.abs(q.x - x) < 2)) sconces.push({ x, hw: Math.round(34 * kf), y0: Math.round(far.y + 210 * kf), y1: Math.round(far.y + 340 * kf) });
+    }
     const clouds = { y0: skyY0 + 40 * kf, y1: skyY0 + 170 * kf, s: 0.5 * kp };
     const sea = { y0: skyY1, y1: campY, shore: campY };      // no sea: kept for old readers (weather bands: setShore / setSea)
     return { portrait, tall, campY, streetY: campY, sandY: campY, kp, far, mid, ground, panes, wallTop: far.y, skyY0, skyY1, sea, lake: sea,
-      counter: { top: campY, lip }, sinks, rainbow, hillTop: skyY0, sun, clouds, stars: { y0: skyY0, y1: skyY1, n: 0 }, clock: [], volcano: [], starsY1: skyY1 };
+      counter: { top: campY, lip }, sinks, sconces, rainbow, hillTop: skyY0, sun, clouds, stars: { y0: skyY0, y1: skyY1, n: 0 }, clock: [], volcano: [], starsY1: skyY1 };
   }
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
 
@@ -178,6 +185,12 @@
       this._night = 0;   // no night in the kitchen: rain only dims the room art (mood tiles + half the weather tint), never the pots
       this._wind = clamp(amb.wind || 0, 0, 1);
       this._envFor(this._L);
+      // the soap bubbles rise from the sink the child can see (QA visual P3-9): the right-most sink on screen
+      if (typeof world.setSink === 'function') {
+        const sk = (this._env.sinks || []).filter(q => q.x > 40 && q.x < this.W - 40).sort((p, q) => q.x - p.x)[0];
+        world.setSink(sk ? sk.x : NaN, sk ? sk.y : NaN);
+      }
+      if (typeof world.setSconces === 'function') world.setSconces(this._env.sconces);   // cookie lights off the sconces (P3-7)
       g.setTransform(rs, 0, 0, rs, 0, 0);
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       // the done scene shows a rainbow in the windows (fades in) unless the weather already shows one
@@ -310,7 +323,8 @@
       this._miu(w.miu, L.miu);
       if (!C) return;
       const lan = (w.lanterns || []).map(q => Object.assign({}, q, { lit: ip(q, 'lit', a), swing: ip(q, 'swing', a) }));
-      if (L.garland) { try { C.drawGarland(g, L.garland, lan, { t, night, wind: this._wind }); } catch (e) { /* skip */ } }
+      // bigger cookie lights on phones / tall screens (≈ 37 CSS px on an iPhone; QA visual P2-3); they still clear noteRoom
+      if (L.garland) { try { C.drawGarland(g, L.garland, lan, { t, night, wind: this._wind, r: L.phone || L.tall ? 34 : 26 }); } catch (e) { /* skip */ } }
       const drums = w.drums || [];
       for (const c of drums) this._cushion(c, a, night);
       for (const c of drums) this._drum(c, a, night);
@@ -409,6 +423,18 @@
     }
 
     /* ---------- a small drum row (title / done): drums standing on cloud cushions, taking turns booming ---------- */
+    /** The bottom of a DOM element in logical px (null headless / hidden); cached ½ s. */
+    _domBottom(sel) {
+      const now = this.time, c = this._domC || (this._domC = {});
+      if (c[sel] && now - c[sel].t < 0.5 && c[sel].W === this.W) return c[sel].v;
+      let v = null;
+      try {
+        const el = typeof document !== 'undefined' && document.querySelector(sel), cr = this.canvas.getBoundingClientRect && this.canvas.getBoundingClientRect();
+        if (el && cr && cr.width) { const r = el.getBoundingClientRect(); if (r.height) v = (r.bottom - cr.top) * this.W / cr.width; }
+      } catch (e) { v = null; }
+      c[sel] = { t: now, W: this.W, v };
+      return v;
+    }
     _miniRow(x0, x1, y, things, size, opt = {}) {
       const C = CA(); if (!C) return;
       const g = this.g, n = things.length, t = this.time, night = this._night;
@@ -447,6 +473,13 @@
       const beat = this.time * 1.6, cur = Math.floor(beat) % 3, ph = beat - Math.floor(beat);
       const things = [{ kind: 'drum', color: 'red' }, { kind: 'shape', shape: 'star', color: 'yellow' }, { kind: 'drum', color: 'blue' }];
       const sz = portrait ? 104 : 100;
+      if (portrait) {   // the pot row stays below the star / age pill (QA visual P2-1); pushed down → it moves right of Miu
+        const pb = this._domBottom('.title-info');
+        if (pb != null) {
+          const want = pb + 16 + 26 + 0.95 * sz + 20;   // pill bottom + gap + the raised middle pot + its lid + the hop
+          if (want > by) { by = Math.min(want, gy - 0.3 * nh); x0 = Math.max(x0, px + nh * 0.42); }
+        }
+      }
       this._miniRow(x0, x1, by, things, sz, { hit: i => (i === cur ? ph : 0), ring: i => (i === cur ? Math.max(0, 1 - ph * 1.3) : 0),
         lanterns: portrait || H < 760 ? null : ['red', 'yellow', undefined, undefined], garlandY: by - sz * 2.3 });
     }

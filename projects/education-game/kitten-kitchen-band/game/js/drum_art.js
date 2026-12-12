@@ -69,7 +69,7 @@
   var WOOD = { base: '#D9B48A', dark: '#9E7550', light: '#F0D6B4', line: '#86603E' };     // birch: utensil stand, peg, spoons
   var OAK = { base: '#C99466', dark: '#8E5F3A', light: '#E9C29A', line: '#7A4E2E' };      // shelf plank (§3 neutral wood)
   var IRON = { base: '#4A4A52', light: '#7A7A86', line: '#2E2E34' };                      // curly shelf brackets
-  var QUILT = { base: '#EBDDC3', dark: '#BFA884', light: '#FFF7E8', line: '#8F7A5C', piping: '#8E9AAD', stitch: '#A8916C' };
+  var QUILT = { base: '#E9C9A0', dark: '#C29C6E', light: '#F8E6CB', line: '#8A6440', piping: '#B07D52', stitch: '#B07D52' };   // warmer, deeper: reads on the cream / rainy wall (QA visual P3-4)
   var BISCUIT = { base: '#D9A86C', dark: '#9C6A38', light: '#F0CF9A' };
   var FLOUR = { base: '#FFF8EC', edge: '#E4D6BC' };
   var BRASS = { base: '#D8B26A', dark: '#9C7838', light: '#F3DFAE' };
@@ -1051,7 +1051,7 @@
     var tone = c ? c.light : BULB_GOLD, deep = c ? c.base : GOLD.base;
     ctx.save(); ctx.translate(num(L.x, 0) + dx, num(L.y, 0) + dy);
     if (lit > 0.01 || flash > 0.01) {   // the halo
-      var gR = R * (2.5 + 1.3 * flash), gc = mix(tone, '#FFF6D0', 0.25), g = ctx.createRadialGradient(0, R * 0.12, R * 0.25, 0, R * 0.12, gR);
+      var gR = R * (3 + 1.3 * flash), gc = mix(tone, '#FFF6D0', 0.25), g = ctx.createRadialGradient(0, R * 0.12, R * 0.25, 0, R * 0.12, gR);
       g.addColorStop(0, rgba(gc, Math.min(1, 0.75 * lit + 0.4 * flash)));
       g.addColorStop(0.45, rgba(gc, 0.28 * lit + 0.2 * flash));
       g.addColorStop(1, rgba(gc, 0));
@@ -1064,10 +1064,11 @@
     // the sugar cookie (scalloped biscuit with a pale icing ring + sprinkles)
     var ck = function (t) { cookieEdge(t, R * 0.9); };
     cel(ctx, 'light.cookie.' + R, ck, BISCUIT, { s: R * 0.08, lw: 2.6, line: BISCUIT.dark, hl: false });
-    ctx.strokeStyle = 'rgba(255,248,232,0.95)'; ctx.lineWidth = R * 0.09; ctx.beginPath(); circ(ctx, 0, 0, R * 0.7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,248,232,0.97)'; ctx.lineWidth = R * 0.16; ctx.beginPath(); circ(ctx, 0, 0, R * 0.7); ctx.stroke();   // icing ring
+    ctx.strokeStyle = 'rgba(200,150,100,0.45)'; ctx.lineWidth = Math.max(1, R * 0.03); ctx.beginPath(); circ(ctx, 0, 0, R * 0.79); ctx.stroke();
     [[0.2, '#F7A0A0'], [1.3, '#A6CCF5'], [2.4, '#FFEB9C'], [3.5, '#A8E6B8'], [4.6, '#FFCCE2'], [5.6, '#FFFFFF']].forEach(function (q) {
       var a = q[0], x = Math.cos(a) * R * 0.68, y = Math.sin(a) * R * 0.68;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(a + 0.9); ctx.fillStyle = q[1]; ctx.beginPath(); rrect(ctx, -R * 0.08, -R * 0.03, R * 0.16, R * 0.06, R * 0.03); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a + 0.9); ctx.fillStyle = q[1]; ctx.beginPath(); rrect(ctx, -R * 0.12, -R * 0.045, R * 0.24, R * 0.09, R * 0.045); ctx.fill(); ctx.restore();   // sprinkles big enough to read on a phone
     });
     // the glass bulb dome in the middle (+ a cream collar on top)
     var br = R * 0.56, bulb = function (t) { circ(t, 0, R * 0.06, br); };
@@ -1324,7 +1325,7 @@
     } else if (k === 'number') {
       var n = Math.round(num(t.n != null ? t.n : t.text, 1)), s1 = size / 100;
       ctx.scale(s1, s1);
-      if (n >= 1 && n <= 12) { ctx.translate(0, 4); ctx.scale(0.84, 0.84); cardFace(ctx, n, 0, 0); }
+      if (n >= 1 && n <= 6 && !t.plain) { ctx.translate(0, 4); ctx.scale(0.84, 0.84); cardFace(ctx, n, 0, 0); }   // chips only ≤ 6 (QA visual P3-6)
       else {
         cel(ctx, 'ic.card', function (q) { rrect(q, -40, -46, 80, 92, 10); }, PAPER, { s: -2.4, shade: '#F1E4CA', lw: 3, hl: false, line: PAPER.line });
         carvedText(ctx, String(n), 0, 0, 66, 56, INK, false);

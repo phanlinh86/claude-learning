@@ -119,7 +119,7 @@ function fakeTTS() {
     if (get('protectNumber', '') === '1') await page.evaluate(() => {
       // PROPOSAL (sim only, through the voice layer): a beat COUNT word ("One!") never cuts the beat prompt before its number
       // phrase ("Three times!") has been spoken — it is skipped instead (the card still lights the dot).
-      const say = KB.Voice.say, BEAT = /(beat the big drum|gõ trống to)/i;
+      const say = KB.Voice.say, BEAT = /(beat the big pot|gõ nồi to|beat the big drum|gõ trống to)/i;
       window.__skippedCounts = 0;
       KB.Voice.say = (text, o) => {
         const cur = window.__tts.filter(x => !x.end).pop();
@@ -139,6 +139,12 @@ function fakeTTS() {
         if (key === 'song' && songs++ > 0) return lang === 'vi' ? 'Bé gõ các trống nào!' : 'Tap the drums!';
         return t(lang, key, p, r);
       };
+    });
+    if (VARIANT === 'nonext') await page.evaluate(() => {
+      // PROPOSAL (playtest 2026-12-12, sim only through the i18n layer): no "Next one!" / "One more!" / "Thêm nữa nhé!" opener on a
+      // round's 2nd+ ask — the prompt starts with the goal, so the colour / shape comes ≈ 1 s sooner and a quick tapper hears it.
+      const ask = KB.I18N.ask.bind(KB.I18N);
+      KB.I18N.ask = (lang, key, p, o) => ask(lang, key, p, Object.assign({}, o, { next: false }));
     });
     if (CHILD) await page.evaluate(child, VARIANT === 'drummer');
     await page.waitForTimeout(MIN * 60000);

@@ -99,12 +99,8 @@
     world.hudKeep = measureHud();                   // the real HUD (CSS px) may reach lower than the logical keep-out
     world.setViewport(view.W, view.H, view.ins);
     weather.resize(view.W, view.H, world.layout && world.layout.groundY);
-    // rain splashes and sun glints sit exactly on the art: the shore band and the sea (renderer's env layout)
+    // rain streaks + glass beads spawn inside the window panes (renderer env layout)
     const E = render._envFor ? render._envFor(world.layout) : null;
-    if (E && E.sea) {
-      if (weather.setShore) weather.setShore(E.sea.shore + 4, E.sea.shore + 70);
-      if (weather.setSea) weather.setSea(E.sea.y0 + 8, E.sea.shore - 4);
-    }
     if (E && E.panes && weather.setPanes) weather.setPanes(E.panes);   // rain + glass beads spawn inside the window panes
     placeBubble();
     updateHudStarTarget();
@@ -153,7 +149,7 @@
   let curDisplay = '', lastLetterbox = '';
   function onVoiceStart(display) {
     curDisplay = display || '';
-    if (pendingPrompt && display === pendingPrompt) { promptStart = performance.now(); promptUntil = promptStart + lineMs(display); pendingPrompt = null; }
+    if (pendingPrompt && display === pendingPrompt) { if (lastAsk && lastAsk.mode === 'beat' && world.beatPromptStarted) world.beatPromptStarted(); promptStart = performance.now(); promptUntil = promptStart + lineMs(display); pendingPrompt = null; }
   }
   const canInterrupt = () => performance.now() > promptUntil;
   /** feedback lines (placed / wrong / near miss) interrupt — but never the prompt while it is protected (then they queue) */
@@ -244,7 +240,7 @@
   function miuMood(m, t) { if (world.miu) { world.miu.mood = m; world.miu.moodT = t; } }
   function askText(e) {
     const I = KB.I18N;
-    if (I && I.ask) { try { return I.ask(curLang(), e.promptKey, Object.assign({ child: S.name || '' }, e.params || {}), { next: !e.first && e.step > 0 }); } catch (err) { /* fall back */ } }
+    if (I && I.ask) { try { return I.ask(curLang(), e.promptKey, Object.assign({ child: S.name || '' }, e.params || {}), { next: !e.first && e.step > 0 && curAge() > 4 }); } catch (err) { /* fall back */ } }
     return T(e.promptKey, e.params || {});
   }
 

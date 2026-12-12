@@ -655,6 +655,11 @@
       }
       default: throw new Error('KB.Content: unknown topic ' + topic);
     }
+    // number answers: plain numeral cards for sums / parity, or when any choice is > 6 (chips only up to 6, the same look
+    // for every choice of one question; QA visual P3-6)
+    var nums = ch.choices.map(function (c) { return c.thing; }).filter(function (t) { return t && t.kind === 'number'; });
+    if (nums.length && (topic === 'add' || topic === 'sub' || topic === 'oddeven' || nums.some(function (c) { return c.n > 6; })))
+      nums.forEach(function (c) { c.plain = true; });
     return { topic: topic, promptKey: 'talk.' + topic, params: params, show: show, choices: ch.choices, answer: ch.answer, answerId: ch.answer };
   }
 

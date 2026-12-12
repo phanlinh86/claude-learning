@@ -966,11 +966,11 @@ test('world: beat mode — ONE big drum; the number card pops up above / beside 
   assert.ok(w.card && w.card.n === n && w.card.lit === 0 && w.card.pop > 0.95, 'card popped up');
   assert.ok(Math.abs(w.card.x - (w.layout.beat.mode === 'side' ? c.padX + c.bw / 2 + CFG.cardSide + CFG.ringSideK * c.size + w.card.w / 2 : c.padX)) < 1e-6);
   checkCard(w, 'beat');
-  // beatListen: a beat in the first 0.9 s after the ask booms but does not count (the child hears the number first)
+  // beatListen: a beat in the first beatListen s after the ask booms but does not count (the child hears the number first)
   tapDrum(w, c.id);
   let e0 = evs(w);
   assert.ok(!e0.some(x => x.type === 'count') && e0.some(x => x.type === 'ring' && x.brush && x.beat), 'listening');
-  run(w, 0.75);
+  run(w, CFG.beatListen - 0.15);
   const counts = [], rings = [];
   let right = null, step = null;
   const collect = () => { for (const e of evs(w)) { if (e.type === 'count') counts.push(e); if (e.type === 'ring') rings.push(e); if (e.type === 'right') right = e; if (e.type === 'stepDone') step = e; if (e.type === 'wrong') assert.fail('no wrong in beat mode'); } };
@@ -987,10 +987,10 @@ test('world: beat mode — ONE big drum; the number card pops up above / beside 
   assert.ok(right && right.id === c.id && right.beat && right.count.n === n && right.note === s.note && right.lantern === 0);
   assert.ok(step && !step.last);
   assert.ok(!w.interactive && w.answer() === null);
-  // the card pops away after 0.6 s, the note lights lantern 0, the next step asks with a new card
+  // the card pops away after cardOut, the note lights lantern 0, the next step asks with a new card
   let gone = null, lantern = null, ask = null; const t0 = w.time;
   run(w, 3, () => { if (!w.card && gone === null) gone = w.time - t0; for (const e of evs(w)) { if (e.type === 'lantern') lantern = e; if (e.type === 'ask' && !ask) ask = e; } });
-  assert.ok(gone > 0.55 && gone < 0.9, 'card away at ' + gone);
+  assert.ok(gone > CFG.cardOut - 0.05 && gone < CFG.cardOut + CFG.cardOutTime + 0.1, 'card away at ' + gone);
   assert.ok(lantern && lantern.i === 0 && lantern.note === s.note);
   assert.ok(ask && ask.step === 1 && ask.mode === 'beat' && ask.need === w.cur.steps[1].need);
   assert.ok(w.card && w.card.n === w.cur.steps[1].need && w.card.lit === 0 && !c.done);
@@ -1000,7 +1000,7 @@ test('world: beat mode — ONE big drum; the number card pops up above / beside 
 test('world: beat mode — taps beside the drum are soft (hint at 2, assist at 3: the next band press counts a beat, ≤ 2★); a partial count nudges after 4 s (beatNudge {i, n}) with the idle backoff; no wrong is possible', () => {
   const w = beatWorld({ seed: 2 });
   const c = w.drums[0], n = w.stepInfo.need;
-  run(w, 1.0);
+  run(w, CFG.beatListen + 0.1);
   tapDrum(w, c.id); evs(w);
   const t0 = w.time, nudges = [];
   run(w, 12, () => { for (const e of evs(w)) if (e.type === 'beatNudge' || e.type === 'idle') nudges.push(Object.assign({ t: +(w.time - t0).toFixed(2) }, e)); });
@@ -1211,7 +1211,7 @@ test('world: lamb — 3–5 s (≤ the round length; ages ≤ 4: 1 s, starting j
     const t0 = w.time; let ev = null;
     until(w, () => { for (const e of evs(w)) if (e.type === 'lamb') ev = w.time - t0; return !!w.lamb; });
     const late = Math.max(2, w.cur.steps.reduce((a, s2) => a + s2.need, 0) * 1.8 - 1), young = age <= 4;
-    if (young) assert.ok(Math.abs(ev - 1) < 0.02, 'young: at 1 s (' + ev + ')');
+    if (young) assert.ok(Math.abs(ev - CFG.surpriseYoungAt) < 0.02, 'young: at surpriseYoungAt (' + ev + ')');
     else assert.ok(ev >= Math.min(3, late) - 0.02 && ev <= Math.min(5, late) + 0.05, 'at ' + ev + ' (≤ ' + late + ')');
     const g = w.lamb, L = w.layout;
     if (young) assert.ok(g.x <= L.W - L.ins.right - 30 + 1e-6 && w.lambHit(), 'young: starts just inside the edge, tappable at once');

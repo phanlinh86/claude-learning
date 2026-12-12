@@ -6,7 +6,7 @@
 //   node tests/sim/beat_prompt_check.js beat drum
 'use strict';
 const path = require('path');
-const BEAT = /(Beat the big drum|beat the big drum|gõ trống to)/;
+const BEAT = /(beat the big pot|gõ nồi to|beat the big drum|gõ trống to)/i;   // kitchen band: "pot" / "nồi" (drum kept for forks)
 for (const tag of process.argv.slice(2)) {
   const runs = require(path.join(__dirname, 'out', 'voiceflow_' + tag + '.json'));
   for (const x of runs) {

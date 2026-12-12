@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const serve = require('../e2e/serve');
 const args = process.argv.slice(2), get = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const AGES = get('ages', '3,4,5,6,7').split(',').map(Number), LANGS = get('langs', 'en,vi').split(','), SPEED = +get('speed', 8);
-const EN_WORDS = /\b(the|find|ring|bell|drum|song|swipe|great|hooray|let's|that's|where|one|two|three|letter|number|small|big|tap|look|hello)\b/i;
+const EN_WORDS = /\b(the|find|ring|bell|drum|pot|pots|cow|duck|pig|sheep|mouse|kitchen|song|swipe|great|hooray|let's|that's|where|one|two|three|letter|number|small|big|tap|look|hello)\b/i;
 const VI_MARKS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
 
 (async () => {

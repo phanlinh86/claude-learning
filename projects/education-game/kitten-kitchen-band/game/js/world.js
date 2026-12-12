@@ -28,9 +28,10 @@
   var CONFIG = {
     // ---- timing / state machine (s)
     step: 1 / 120, maxFrame: 1.0,
-    roundsPerLevel: 4, chapterTimeLimit: 70, chapterMinRounds: 2,
+    roundsPerLevel: 4, chapterTimeLimit: 110, chapterMinRounds: 2,
+    chapterCap: 95,   // PREDICTIVE chapter end (playtest R5): after ≥ chapterMinRounds rounds, start another only when the time so far + this chapter's mean round length ≤ chapterCap; chapterTimeLimit = hard backstop
     shortBudget: [1e9, 30, 48, 62],   // s into the chapter: a round starting later than this is short (2 targets / 2 beat steps)
-    introTime: 2.5, levelDoneTime: 3.6,
+    introTime: 3.5, levelDoneTime: 3.6,
     talkAfterAnswer: 1.6, talkAskTime: 12, talkGlowAfterAsks: 2, talkMaxAsks: 3, talkGiveUp: 12,
 
     // ---- layout (DESIGN §2; px)
@@ -79,9 +80,9 @@
     enterMin: 1.2, enterTail: 0.25,
 
     // ---- beat mode (count at ages ≤ 4)
-    beatGap: 0.2, beatListen: 0.9, beatNudge: 4, beatAboveMin: 1.3, cardSide: 30, cardH: 140, cardHPhone: 170, cardMinH: 110, cardWK: 0.8, cardGap: 24,
+    beatGap: 0.2, beatListen: 1.3, beatNudge: 4, beatAboveMin: 1.3, cardSide: 30, cardH: 140, cardHPhone: 170, cardMinH: 110, cardWK: 0.8, cardGap: 24,
     ringK: 0.3, ringSideK: 0.15,   // the sound rings rise ≈ 0.3 × size above the skin (and spread 0.15 × size sideways): the card stays clear of them
-    cardPop: 0.25, cardOut: 0.6, cardOutTime: 0.2, cardFlash: 0.4,
+    cardPop: 0.25, cardOut: 1.3, cardOutTime: 0.2, cardFlash: 0.4,
 
     // ---- notes → lanterns
     noteTime: 0.7, noteApex: 90, litRate: 3, flashTime: 0.6, lanternOmega: 5, lanternZeta: 0.12, lanternKick: 0.22, lanternSongKick: 0.12,
@@ -99,16 +100,16 @@
     idleTime: 12, idleBackoff: 1.5, idleMax: 30, idleHintFrom: 2,
 
     // ---- surprises: one round per chapter (round 1 or 2, never the warm-up); chapters 0–2 rotate the types, the night is fireflies
-    surpriseRounds: [1, 2], surpriseTypes: ['lamb', 'bird'], nightSurprise: 'fireflies', nightLevel: 3,
+    surpriseRounds: [1], surpriseTypes: ['lamb', 'bird'], nightSurprise: 'fireflies', nightLevel: 3,
     surpriseStepS: 1.8,   // a surprise comes ≤ (notes × 1.8 − 1) s after the first ask, so short rounds see it too
-    surpriseYoungAge: 4, surpriseYoungAt: 1.0, lambInYoung: 30,   // ages ≤ 4: ≈ 1 s after the first ask, the lamb starts just inside the edge (QA functional P2-1)
+    surpriseYoungAge: 4, surpriseYoungAt: 4.2, firefliesYoungAt: 1.0, lambInYoung: 30,   // ages ≤ 4: ≈ 4 s after the first ask (after the question: playtest R2), the lamb starts just inside the edge (QA functional P2-1)
     lambRPhone: 92, birdRPhone: 92,
     lambAt: [3, 5], lambSpeed: 70, lambSniff: 7, lambR: 58, lambLift: 34, lambBallTime: 0.25, lambRoll: 40,
     lambRollTime: 0.6, lambUncurl: 0.35, lambBodyR: 30,
     birdAt: [3, 5], birdStay: 7, birdR: 48, birdLift: 30, birdW: 84, birdH: 72, birdFlyTime: 1.1, birdHopEvery: [0.9, 2], birdHopTime: 0.3, birdHopH: 14, birdSingTime: 1.0,
     // fireflies = SOAP BUBBLES (DESIGN §K.1): rise from the sink side (lower right) with a wobble, hover at their anchors
     // (buoyant bob), tap → pop (fireflyTap; glow flare, gone in fireflyZip × 0.5), untapped ones float up and away at the next round
-    firefliesAt: [3, 5], fireflyN: 5, fireflyR: 40, fireflyInTime: 2.2, fireflyStay: 14, fireflyZip: 0.8, fireflyStagger: 0.35,
+    firefliesAt: [3, 5], fireflyN: 5, fireflyR: 40, fireflyInTime: 2.2, fireflyStay: 18, fireflyZip: 0.8, fireflyStagger: 0.35,
     bubbleR: [20, 35], bubbleRise: 140, bubbleWobble: 12,
 
     // ---- Miu
@@ -178,6 +179,7 @@
     return { w: w * size, h: hh * size, cy: -hh * size * 0.5 };
   }
   /** Size factor of a thing (size topic big / small, the beat drum). */
+  var SMALL_VIS = 116;   // logical px: the smallest visible pot on a phone (× 375 / 720 ≈ 60 CSS px)
   function kOf(thing, cfg) { return thing.kind === 'big' ? cfg.beatK : thing.size ? cfg.sizeK[thing.size] || 1 : 1; }
 
   /* ---------------------------------------------------------------- layout (DESIGN §2)
@@ -283,7 +285,8 @@
       fits = hi2 >= lo2 && (mode === 'above' ? cfg.cushionK * s : (cfg.cushionK + 1) * s / 2 + sideGap(cfg, s) + cardW) <= usable + 1e-6;
       L.base = clamp(hi2 - cfg.stagger, lo2, Math.max(lo2, hi2));
       // portrait: the drum (+ the card above it) is centred between the lantern string and Miu's head (QA visual P2-7)
-      if (portrait) L.base = clamp(vmid + (mode === 'above' ? (0.63 * s + cardClear(cfg, s) + cardH) / 2 : 0.315 * s), lo2, Math.max(lo2, hi2));
+      // landscape too: the band sits mid-wall, not low over the ovens / sink / basket (QA visual P2-2)
+      L.base = clamp(vmid + (mode === 'above' ? (0.63 * s + cardClear(cfg, s) + cardH) / 2 : 0.315 * s), lo2, Math.max(lo2, hi2));
     } else {
       var span = kMax * item * (spK * (n - 1) + cfg.cushionK);
       var lowest = padLow(u, floor), highest = padTop(u);
@@ -292,7 +295,7 @@
         if (fits && portrait) L.base = clamp(vmid + (L.zigDy + 0.54 * u) / 2, highest + L.zigDy + cfg.zigJit, lowest - cfg.zigJit);
       } else if (lowest - 2 * cfg.stagger >= highest) {
         L.base = lowest - cfg.stagger; fits = true;
-        if (portrait) L.base = clamp(vmid + 0.27 * u, highest + cfg.stagger, lowest - cfg.stagger);   // centred band (QA visual P2-7)
+        L.base = clamp(vmid + 0.27 * u, highest + cfg.stagger, lowest - cfg.stagger);   // centred band (QA visual P2-7; landscape too: P2-2)
       } else if (lowest >= highest) { L.base = (lowest + highest) / 2; L.tight = true; fits = true; }   // no room to stagger: one height
       else { L.base = lowest; fits = false; }
       // landscape: a drum standing over the cymbal keeps its cushion above the cymbal top
@@ -353,11 +356,42 @@
     return out;
   }
   /** n lantern centres, evenly spaced along the garland string, on its sag curve. */
-  function lanternsFor(L, n) {
-    var G = L.garland, out = [];
-    for (var i = 0; i < n; i++) {
-      var u = (i + 1) / (n + 1);
-      out.push({ x: lerp(G.x0, G.x1, u), y: G.y + G.sag * 4 * u * (1 - u) });
+  function lanternsFor(L, n, avoid) {
+    var G = L.garland, out = [], i;
+    // wall sconces (render envLayout E.sconces via setSconces) at the lights' height: spread the lights evenly over the cord
+    // OUTSIDE them, so no cookie light hangs on a sconce shade (QA visual P3-7); a light is ≤ 34 px round (+ a 14 px gap)
+    var zones = [], LR = 48;
+    (avoid || []).forEach(function (q) { if (q && q.y0 < G.y + G.sag + LR && q.y1 > G.y - LR) zones.push([q.x - q.hw - LR, q.x + q.hw + LR]); });
+    var segs = [[G.x0 + LR * 0.5, G.x1 - LR * 0.5]];
+    zones.forEach(function (z) {
+      var nx = [];
+      segs.forEach(function (sg) { if (z[1] <= sg[0] || z[0] >= sg[1]) nx.push(sg); else { if (z[0] > sg[0]) nx.push([sg[0], z[0]]); if (z[1] < sg[1]) nx.push([z[1], sg[1]]); } });
+      segs = nx;
+    });
+    var tot = 0; segs.forEach(function (sg) { tot += sg[1] - sg[0]; });
+    var even = !zones.length || tot < (G.x1 - G.x0) * 0.4 || n * 2 * LR > tot;   // no room: the plain even spacing
+    var mid = (G.x0 + G.x1) / 2, best = null;
+    var free = function (x) { if (x < G.x0 + LR * 0.5 || x > G.x1 - LR * 0.5) return false; for (var z = 0; z < zones.length; z++) if (x > zones[z][0] && x < zones[z][1]) return false; return true; };
+    if (!even) {   // first try the even row shifted / a little tighter or wider (keeps the even look); else spread over the free cord
+      [1, 0.92, 1.08, 0.85].forEach(function (k) {
+        for (var d = 0; d <= 240; d += 4) [d, -d].forEach(function (dd) {
+          var cost = Math.abs(dd) + 400 * Math.abs(1 - k);
+          if (best && cost >= best.cost) return;
+          var xs = [];
+          for (var j = 0; j < n; j++) { var x0 = mid + (lerp(G.x0, G.x1, (j + 1) / (n + 1)) - mid) * k + dd; if (!free(x0)) return; xs.push(x0); }
+          best = { cost: cost, xs: xs };
+        });
+      });
+    }
+    for (i = 0; i < n; i++) {
+      var u = (i + 1) / (n + 1), x = lerp(G.x0, G.x1, u);
+      if (best) { x = best.xs[i]; u = clamp((x - G.x0) / Math.max(1, G.x1 - G.x0), 0, 1); }
+      else if (!even) {
+        var d = (i + 0.5) / n * tot;
+        for (var k = 0; k < segs.length; k++) { var len = segs[k][1] - segs[k][0]; if (d <= len || k === segs.length - 1) { x = segs[k][0] + Math.min(d, len); break; } d -= len; }
+        u = clamp((x - G.x0) / Math.max(1, G.x1 - G.x0), 0, 1);
+      }
+      out.push({ x: x, y: G.y + G.sag * 4 * u * (1 - u) });
     }
     return out;
   }
@@ -416,6 +450,30 @@
   P._hop = function () { this.miu._hopT = 0; };
   P.skipTalk = function () { if (this.state === 'talk') this._levelDone(); };
   /** The weather's wind 0..1 (main calls it every frame with weather.ambient.wind): the lanterns sway more. */
+  /** main.js: the beat prompt really STARTED speaking (voice onstart; it may have been queued behind a long praise line). The
+   *  listen window (beatListen) restarts from now, so a fast drummer never cuts the number (playtest R7 / P1-1). Only before
+   *  the first counted beat of the step; returns true when applied. */
+  P.beatPromptStarted = function () {
+    var B = this._beat;
+    if (!B || B.i > 0 || this.state !== 'round' || this.phase !== 'play') return false;
+    B.askT = Math.max(B.askT, this.time);
+    return true;
+  };
+  /** Soap bubbles rise from here (render's envLayout sink: x, y = counter top by the sink); null → the old lower-right spot. */
+  /** The wall sconces on screen (render's envLayout E.sconces: {x, hw, y0, y1}); the cookie lights keep clear of them. A change
+   *  re-places the lights (only then). */
+  P.setSconces = function (list) {
+    var a = (list || []).filter(function (q) { return q && isFinite(q.x) && isFinite(q.hw) && isFinite(q.y0) && isFinite(q.y1); });
+    var key = a.map(function (q) { return [Math.round(q.x), Math.round(q.hw), Math.round(q.y0), Math.round(q.y1)].join(':'); }).join('|');
+    if (key === this._sconceKey) return;
+    this._sconceKey = key; this._sconces = a;
+    var L = this.layout;
+    if (L && L.garland) {
+      L.lanterns = lanternsFor(L, this.lanterns.length, a);
+      for (var i = 0; i < this.lanterns.length; i++) { var ln = this.lanterns[i], p = L.lanterns[i]; ln.x = p.x; ln.y = p.y; if ('_px' in ln) ln._px = p.x; }
+    }
+  };
+  P.setSink = function (x, y) { this._sink = isFinite(x) && isFinite(y) ? { x: +x, y: +y } : null; };
   P.setWind = function (wv) { this.wind = isFinite(wv) ? clamp(Math.abs(+wv), 0, 1) : 0; };
   P.drumById = function (id) { for (var i = 0; i < this.drums.length; i++) if (this.drums[i].id === id) return this.drums[i]; return null; };
   P._miuMouth = function () { var B = this.layout.miu; return { x: B.x + 0.18 * B.h, y: B.y - 0.62 * B.h }; };
@@ -536,7 +594,7 @@
     var K = this.layout.miu;
     this.miu.x = K.x; this.miu.y = K.y; this.miu.h = K.h; this.miu.w = K.w;
     this.layout.pads = padsFor(this.layout, sh.n, this.cfg, this.cur ? this.cur.seed : 1, null, !!(this.cur && this.cur.topic === 'size'));
-    this.layout.lanterns = lanternsFor(this.layout, this.lanterns.length);
+    this.layout.lanterns = lanternsFor(this.layout, this.lanterns.length, this._sconces);
     if (had) this._snapAll();
     return true;
   };
@@ -565,8 +623,11 @@
   P._placeDrums = function () {
     var L = this.layout, cfg = this.cfg, n = this.drums.length;
     var sizes = this.drums.map(function (c) {
-      var s = c.thing.kind === 'big' && L.beat ? L.beat.size : Math.floor(L.item * kOf(c.thing, cfg));
-      return { size: s, box: bodyBox(c.thing, s) };
+      var s = c.thing.kind === 'big' && L.beat ? L.beat.size : Math.floor(L.item * kOf(c.thing, cfg)), box = bodyBox(c.thing, s);
+      // phones / tall: a small pot stays ≥ SMALL_VIS logical px visible (≥ 60 CSS px on a 375-pt-wide phone; QA visual P3-3)
+      var vis = Math.max(box.w, box.h);
+      if ((L.phone || L.tall) && c.thing.size === 'small' && vis < SMALL_VIS) { s = Math.ceil(s * SMALL_VIS / vis); box = bodyBox(c.thing, s); }
+      return { size: s, box: box };
     });
     L.pads = padsFor(L, n, cfg, this.cur ? this.cur.seed : 1, sizes, !!(this.cur && this.cur.topic === 'size'));
     var top = 1e9, bot = -1e9, sy = 0;
@@ -672,7 +733,7 @@
     this._placeDrums();
     this.drums.forEach(function (c) { c.padY = c.padBase; c.hop = c.padBase + cfg.dropAbove; self._pose(c); self._twinDrum(c); });
     var nL = notesOf(cur);
-    L.lanterns = lanternsFor(L, nL);
+    L.lanterns = lanternsFor(L, nL, this._sconces);
     this.lanterns = L.lanterns.map(function (p) { return { x: p.x, y: p.y, lit: 0, color: null, swing: 0, vswing: 0, flash: 0, _plit: 0, _pswing: 0, _litT: 0,
       _swPh: br.float(0, TAU), _swT: br.float(cfg.windPeriod[0], cfg.windPeriod[1]) }; });
     // the ask comes once every drum stood up: last release + its fall (from above the top edge, initial speed dropV0)
@@ -711,7 +772,7 @@
     var at = function (r) { var v = self._crng.float(r[0], r[1]); return young ? cfg.surpriseYoungAt : Math.min(v, late); };
     if (first && this.surprise === 'lamb') this._lambNext = at(cfg.lambAt);
     if (first && this.surprise === 'bird') this._birdNext = at(cfg.birdAt);
-    if (first && this.surprise === 'fireflies') this._firefliesNext = at(cfg.firefliesAt);
+    if (first && this.surprise === 'fireflies') this._firefliesNext = young ? (cfg.firefliesYoungAt || 1.0) : at(cfg.firefliesAt);   // ambient bubbles: no question is cut, so they come early
   };
 
   P._startTalk = function () {
@@ -1268,8 +1329,15 @@
   };
   /** Will the chapter end after this round (Talk time next)? */
   P._chapterEnds = function () {
-    var r = this.round + 1, el = this.time - this.levelStartTime;
-    return r >= this.roundsPerLevel || (r >= this.cfg.chapterMinRounds && el > this.cfg.chapterTimeLimit);
+    return this._chapterLong(this.round + 1) || this.round + 1 >= this.roundsPerLevel;
+  };
+  /** After r finished rounds, is the chapter too long for another round? Predictive (playtest R5): the time so far + this
+   *  chapter's mean round length would pass chapterCap; chapterTimeLimit stays a hard backstop. */
+  P._chapterLong = function (r) {
+    var cfg = this.cfg, el = this.time - this.levelStartTime;
+    if (r < cfg.chapterMinRounds) return false;
+    var avg = (el - cfg.introTime) / Math.max(1, r);
+    return el > cfg.chapterTimeLimit || (cfg.chapterCap > 0 && el + avg > cfg.chapterCap);
   };
   P._stepRoundDone = function (h) {
     if (this.phase === 'song') this._stepSong(h);
@@ -1279,7 +1347,7 @@
     var cfg = this.cfg;
     this._surprisesLeave(); this._clearRound(true); this.cur = null;   // a lamb / bird / fireflies still here leave now
     this.round++;
-    var el = this.time - this.levelStartTime, long = this.round >= cfg.chapterMinRounds && el > cfg.chapterTimeLimit;
+    var long = this._chapterLong(this.round);
     if (this.round < this.roundsPerLevel && !long) this._beginRound();
     else { if (this.round < this.roundsPerLevel) this.roundsPerLevel = this.round; this._startTalk(); }
   };
@@ -1469,9 +1537,20 @@
       if (w > aw + 1e-6) { aw = w; any = i; }
       if (clear && w > bw + 1e-6) { bw = w; best = i; }
     }
-    if (best < 0) { best = any; bw = aw; }
+    var clearAt = function (x) {
+      var y = stringY(G, x), bx = { x: x - cfg.birdW / 2, y: y - cfg.birdH, w: cfg.birdW, h: cfg.birdH };
+      return L.keep.every(function (k) { return !boxHit(bx, k); }) && self.lanterns.every(function (l) { return Math.abs(x - l.x) > 24; });
+    };
+    if (best < 0) {   // no clear gap mid-point (big lights on a short phone cord): any clear spot on the cord, no hops
+      var fx = null;
+      for (var x = G.x0 + 30; x <= G.x1 - 30; x += 6) if (clearAt(x) && (fx === null || Math.abs(x - (G.x0 + G.x1) / 2) < Math.abs(fx - (G.x0 + G.x1) / 2))) fx = x;
+      if (fx === null) { best = any; bw = aw; }
+      else { b.perchX = fx; b.perchY = stringY(G, fx); b.gap = 0; b.hopMax = 0; return; }
+    }
     b.perchX = (xs[best] + xs[best - 1]) / 2; b.perchY = stringY(G, b.perchX); b.gap = bw;
-    b.hopMax = Math.max(0, bw / 2 - 34);
+    var hm = Math.max(0, bw / 2 - 34);
+    while (hm > 0 && !(clearAt(b.perchX - hm) && clearAt(b.perchX + hm))) hm = Math.max(0, hm - 4);   // hops stay clear of the bubble / HUD
+    b.hopMax = hm;
     void self;
   };
   P._birdLeave = function () {
@@ -1592,7 +1671,9 @@
         this._firefliesNext = -1;
         for (i = 0; i < cfg.fireflyN; i++) {
           var br0 = r.float(cfg.bubbleR[0], cfg.bubbleR[1]);
-          var sx = Math.min(L.W - L.ins.right - br0 - 6, L.stage.x1 - r.float(0, 70)), sy = L.groundY - br0 - r.float(10, 40);
+          var sk = this._sink, sx, sy;
+          if (sk) { sx = clamp(sk.x + r.float(-40, 40), L.ins.left + br0 + 6, L.W - L.ins.right - br0 - 6); sy = sk.y - br0 - r.float(0, 30); }   // up out of the sink (QA visual P3-9)
+          else { sx = Math.min(L.W - L.ins.right - br0 - 6, L.stage.x1 - r.float(0, 70)); sy = L.groundY - br0 - r.float(10, 40); }
           this.fireflies.push({ x: sx, y: sy, _px: sx, _py: sy, r: br0, glow: 0, phase: r.float(0, TAU), state: 'in', t: -i * cfg.fireflyStagger, sx: sx, sy: sy, ax: 0, ay: 0, zt: 0, vx: 0, vy: 0, wobble: 0 });
         }
         this._fireflyAnchors();

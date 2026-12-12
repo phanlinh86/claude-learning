@@ -1,5 +1,16 @@
 # Miu's Kitchen Band — Mechanics (`KB.CONFIG`, layout, motion, render contract, events, playtest numbers)
 
+
+### QA / playtest tuning (2026-12-12)
+`beatListen` 0.9 → 1.3 and `cardOut` 0.6 → 1.3 (the beat number is heard), `world.beatPromptStarted()` restarts the listen
+window when the beat prompt really starts speaking (main `onVoiceStart`); `surpriseYoungAt` 1.0 → 4.2 and `surpriseRounds`
+[1, 2] → [1] (no surprise mid-question; every chapter gets one); `introTime` 2.5 → 3.5 (the weather line is heard);
+`chapterCap` 95 s (new: a chapter ends after `chapterMinRounds` when time + the chapter's mean round length would pass it)
+with `chapterTimeLimit` 70 → 110 as the backstop; ages ≤ 4 get no "Next one!" opener (main `askText`). Landscape pot band
+centred like portrait (`layoutTier`), small pots ≥ 116 logical px visible on phones, cookie lights r 34 on phones / 26
+elsewhere and kept off the wall sconces (`world.setSconces(E.sconces)`), soap bubbles rise from the right-most sink
+(`world.setSink(x, y)`, both called by the renderer).
+
 ## Kitchen band changes (DESIGN §K — overrides the ice-band text below where they differ)
 Internal names / APIs / events are unchanged; only their meaning and a few numbers moved.
 - **Content**: `KB.ANIMALS = ['cow','duck','pig','frog','sheep','hen','mouse']` (Miu is the cat, so no cat). `KB.TOY_WORDS` EN cow,

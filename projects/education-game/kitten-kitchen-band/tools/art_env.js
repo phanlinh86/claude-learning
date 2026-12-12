@@ -149,13 +149,13 @@ function windowAt(cx, m, variant) {
   o += S(T`M${cx - G.r} ${G.bot}L${cx - G.r} ${G.spring}A${G.r} ${G.r} 0 0 1 ${cx + G.r} ${G.spring}L${cx + G.r} ${G.bot}`, p.frameD, 5);
   // the town in the glass bottom (opaque)
   o += townAt(cx, m, variant);
+  // breezy: a leafy branch outside, seen through the glass — drawn BEFORE the mullions so the bars cross over it (QA visual P3-1)
+  if (m === 'breezy') o += `<g clip-path="url(#gs${variant})">` + branchAt(cx, variant, p) + `</g>`;
   // mullions: centre bar, the spring-line bar, a lower bar and two arch spokes
   const bar = (d) => S(d, p.frameL, 15) + S(d, p.frame, 10);
   o += bar(T`M${cx} ${G.top + 4}L${cx} ${G.bot}`) + bar(T`M${cx - G.r} ${G.spring}L${cx + G.r} ${G.spring}`) + bar(T`M${cx - G.r} 368L${cx + G.r} 368`);
   o += bar(T`M${cx} ${G.spring}L${cx - G.r * 0.707} ${G.spring - G.r * 0.707}`) + bar(T`M${cx} ${G.spring}L${cx + G.r * 0.707} ${G.spring - G.r * 0.707}`);
   o += C(cx, G.spring, 9, p.frame, OL(p.frameL, 2.5));
-  // breezy: a leafy branch reaching into the glass from outside (behind the glass, in front of the town / sky)
-  if (m === 'breezy') o += `<g clip-path="url(#gs${variant})">` + branchAt(cx, variant, p) + `</g>`;
   // rain: drops + trails running down the glass
   if (m === 'rain') o += `<g clip-path="url(#gs${variant})">` + rainGlass(cx, variant) + `</g>`;
   // glass sheen (soft diagonal light streaks)
@@ -196,7 +196,8 @@ function branchAt(cx, variant, p) {
   const leaf = (x, y, a, s, c) => `<g transform="rotate(${f(a)} ${f(x)} ${f(y)})">` + P(T`M${x} ${y}Q${x + s * 0.5} ${y - s * 0.42} ${x + s} ${y}Q${x + s * 0.5} ${y + s * 0.42} ${x} ${y}Z`, c, OL(p.leafD, 2)) + S(T`M${x + 2} ${y}L${x + s * 0.8} ${y}`, p.leafD, 1.2, op(0.6)) + `</g>`;
   for (const [t, up] of along) { const x = bez(t, 0), y = bez(t, 1); o += leaf(x, y, (up ? -30 : 30) + 10 * (r() - 0.5), 26 + 8 * r(), r() < 0.5 ? p.leaf : p.leafL); }
   for (const [x, y, a] of [[cx + sd * 100, 200, 60], [cx + sd * 88, 244, 75], [cx + sd * 30, 176, -20], [cx + sd * 14, 170, -40], [cx + sd * 16, 230, 10]]) o += leaf(x, y, a + 10 * (r() - 0.5), 24 + 6 * r(), r() < 0.5 ? p.leaf : p.leafL);
-  return o;
+  // 40 px lower: off the arch spoke's diagonal, so the spoke crosses the branch instead of carrying it (QA visual P3-1)
+  return `<g transform="translate(0 40)">` + o + `</g>`;
 }
 /** raindrops on the glass: beads with a highlight + a few wavy trails (white, translucent: the grey sky shows through) */
 function rainGlass(cx, variant) {

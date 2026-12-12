@@ -106,10 +106,17 @@ function envLayout(W, H, ins) {
   // the sink(s) on the back counter (soap bubbles rise from there in the rainbow chapter)
   const sinks = [];
   for (const tx of tileXs(mid.x0, mid.w, W)) { const x = tx + ENV.SINK_X * km; if (x > ins.left && x < W - ins.right) sinks.push({ x, y: mid.wl - 30 * km }); }
+  // the wall sconces of the far tiles (art_env.js sconceAt at tile x 0 / 600 / 1200: shade + arm + plate y 210…340): the cookie
+  // lights keep clear of them (world.setSconces; QA visual P3-7)
+  const sconces = [];
+  for (const tx of tileXs(far.x0, far.w, W)) for (const sx of [0, 600, 1200]) {
+    const x = Math.round(tx + sx * kf);
+    if (x > -40 * kf && x < W + 40 * kf && !sconces.some(q => Math.abs(q.x - x) < 2)) sconces.push({ x, hw: Math.round(34 * kf), y0: Math.round(far.y + 210 * kf), y1: Math.round(far.y + 340 * kf) });
+  }
   const clouds = { y0: skyY0 + 40 * kf, y1: skyY0 + 170 * kf, s: 0.5 * kp };
   const sea = { y0: skyY1, y1: campY, shore: campY };      // no sea: kept for old readers (weather bands: setShore / setSea)
   return { portrait, tall, campY, streetY: campY, sandY: campY, kp, far, mid, ground, panes, wallTop: far.y, skyY0, skyY1, sea, lake: sea,
-    counter: { top: campY, lip }, sinks, rainbow, hillTop: skyY0, sun, clouds, stars: { y0: skyY0, y1: skyY1, n: 0 }, clock: [], volcano: [], starsY1: skyY1 };
+    counter: { top: campY, lip }, sinks, sconces, rainbow, hillTop: skyY0, sun, clouds, stars: { y0: skyY0, y1: skyY1, n: 0 }, clock: [], volcano: [], starsY1: skyY1 };
 }
 function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
 
