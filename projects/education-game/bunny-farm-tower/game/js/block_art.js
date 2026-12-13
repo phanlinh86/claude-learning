@@ -533,7 +533,8 @@
   // ---------------------------------------------------------------- sunflower → butterfly
   var SUN = { petal: '#F7D774', petalLine: '#C99A3A', petalDim: '#E9D9A6', disc: '#8A5A2E', discLine: '#5E3A1C', seed: '#6B421F',
     stem: '#7FB069', stemLine: '#4F7F3E', bud: '#9CC67E' };
-  var FLY = { wing: '#F6C3DC', wing2: '#C9B6F0', line: '#A0668A', spot: '#FFF6E4', body: '#6B4A3A' };
+  // visual QA P2-4: the sunflower's own yellow (the child sees the flower BECOME the butterfly), a dark outline, a dark body
+  var FLY = { wing: '#F7D774', wing2: '#F2B544', line: '#8A5A2E', spot: '#FFF6D8', body: '#4A3226' };
   function sparkle(ctx, x, y, s, a) {
     if (a <= 0.01) return;
     ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
@@ -600,7 +601,7 @@
 
   function drawButterfly(ctx, x, y, R, k, t) {
     if (k <= 0.01) return;
-    var flap = 0.3 + 0.7 * Math.abs(Math.cos(t * 11)), s = R * 1.05 * k, lw = Math.max(1, s * 0.09);
+    var flap = 0.3 + 0.7 * Math.abs(Math.cos(t * 11)), s = R * 1.05 * 1.6 * k, lw = Math.max(2, s * 0.08);
     ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 2.3) * 0.15);
     for (var side = -1; side <= 1; side += 2) {
       ctx.save(); ctx.scale(side * flap, 1);
@@ -627,7 +628,7 @@
     var cy = -0.29 * h, R = 0.19 * h;
     var e = smooth(out);
     var hy = cy - 1.6 * h * e + Math.sin(t * 3) * 0.05 * h * e, hx = Math.sin(out * 6 + t * 1.3) * 0.12 * h * e;
-    var morph = smooth(out / 0.35), fade = out < 0.7 ? 1 : clamp01(1 - (out - 0.7) / 0.3);
+    var morph = smooth(out / 0.3), fade = out < 0.8 ? 1 : clamp01(1 - (out - 0.8) / 0.2);
     var open = clamp01(easeOutBack(lit));
     ctx.save();
     var stemA = clamp01(1 - out / 0.45);

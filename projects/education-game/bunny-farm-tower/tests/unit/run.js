@@ -111,8 +111,8 @@ test('content: every topic × age × lang × round over 150 seeds — exactly on
   assert.strictEqual(n, 5 * 11 * 2 * 4 * 150);
 });
 
-test('content: layers per cake 3: 2,2,3,3 · 4: 2,2,3,4 · 5: 3,3,4,5 · 6–7: 3,4,4,5; choices 2 / 3 / 3 (6–7: 4 from round 2), warm-up 2, size 2', () => {
-  const T = { 3: [2, 2, 3, 3], 4: [2, 2, 3, 4], 5: [3, 3, 4, 5], 6: [3, 4, 4, 5], 7: [3, 4, 4, 5] };
+test('content: crates per tower (playtest 2b) 3: 1,2,2,3 · 4: 1,2,3,4 · 5: 2,2,3,4 · 6–7: 3,3,4,4; choices 2 / 3 / 3 (6–7: 4 from round 2), warm-up 2, size 2', () => {
+  const T = { 3: [1, 2, 2, 3], 4: [1, 2, 3, 4], 5: [2, 2, 3, 4], 6: [3, 3, 4, 4], 7: [3, 3, 4, 4] };
   for (const age of AGES) for (const topic of TOPICS) for (let ri = 0; ri < 4; ri++) {
     const r = C.makeRound(topic, { age, lang: 'en', rng: new BT.RNG(ri + 1), roundIndex: ri });
     assert.strictEqual(r.n, T[age][ri]); assert.strictEqual(r.asks.length, T[age][ri]);
@@ -387,7 +387,7 @@ test('world: full scripted session per age through the pointer — wrong taps, m
         }
         if (askN % 4 === 2) {
           const m0 = w.misses, Q = rightP(w);
-          assert.strictEqual(drag(w, Q, w.layout.momo.x + 40, w.layout.groundY - 300), 'miss');
+          assert.strictEqual(drag(w, Q, w.layout.momo.x + 40, Q.homeY - 20), 'miss');   // let go low on the grass: a quiet hop home
           drainAll(); assert.ok(all.some(e => e.type === 'miss' && e.pieceId === Q.id)); assert.strictEqual(w.misses, m0);
           until(w, () => Q.state === 'rest');
         }
@@ -547,7 +547,7 @@ test('world: a still drag (< 10 px for 6 s) — the idle clock keeps running, th
   w.tapMoveMin = 0; w.pointerDown(q.x, q.y); w.pointerMove(q.x + 30, q.y); w.update(0.1); assert.strictEqual(w.pointerUp(q.x + 30, q.y), 'miss', '…and a drag with the default 24');
 });
 
-test('world: tap vs drag — < 24 px and < 0.35 s is a TAP (tapPiece send:true → drop via tap, the block is sent); longer or farther is a drag (miss / drop)', () => {
+test('world: tap vs drag — < 24 px is a TAP however long (tapPiece send:true → drop via tap, the crate is sent; ≥ 0.35 s also says the name: grab); farther is a drag (miss / drop)', () => {
   const w = mkWorld({ age: 4 }); roundOf(w, 'colors', 2);
   const p = wrongP(w), x0 = p.x, y0 = p.y;
   w.pointerDown(x0, y0); w.pointerMove(x0 + 20, y0); w.update(0.2);
@@ -558,11 +558,13 @@ test('world: tap vs drag — < 24 px and < 0.35 s is a TAP (tapPiece send:true �
   assert.strictEqual(p.state, 'lift');
   until(w, () => w.phase === 'ask' && p.state === 'rest'); run(w, CFG.wrongLock);
   assert.strictEqual(w.misses, 1, 'a wrong tap counts as a miss'); evs(w);
-  w.pointerDown(p.x, p.y); w.update(0.4); assert.strictEqual(w.pointerUp(p.x, p.y), 'miss', 'a long press is not a tap');
-  e = evs(w); assert.ok(e.some(x => x.type === 'grab') && e.some(x => x.type === 'miss'));
-  until(w, () => p.state === 'rest');
+  // functional QA P1-1: a STILL press held ≥ 0.35 s is a slow tap — the name is said (grab) and on release the crate is sent
+  w.pointerDown(p.x, p.y); w.update(0.4); assert.strictEqual(w.pointerUp(p.x, p.y), 'drop', 'a still long press is a (slow) tap');
+  e = evs(w); assert.ok(e.some(x => x.type === 'grab') && e.some(x => x.type === 'tapPiece' && x.slow === true) && e.some(x => x.type === 'drop' && x.via === 'tap'));
+  until(w, () => w.phase === 'ask' && p.state === 'rest'); run(w, CFG.wrongLock); evs(w);
+  assert.strictEqual(w.misses, 2, 'the slow wrong tap is a wrong answer');
   const x1 = p.x, y1 = p.y; w.pointerDown(x1, y1); w.pointerMove(x1, y1 - 30); w.update(0.1); assert.strictEqual(w.pointerUp(x1, y1 - 30), 'miss', 'moved 30 px');
-  assert.strictEqual(w.misses, 1, 'grass releases are not mistakes');
+  assert.strictEqual(w.misses, 2, 'grass releases are not mistakes');
 });
 
 test('world: tap to send = the BARN HOIST — reach (trolley over the crate, hook down to its top) → hook + creak → reel (damped pendulum under the trolley, |φ| ≤ 0.35) → hookOpen near the drop x and height → gravity fall → land with hay; not grabbable while hoisted; the hoist reels back up; total ≤ 1.4 s typical', () => {
@@ -646,7 +648,7 @@ test('world: hoist geometry — layout.beam under the HUD / bubble when there is
     const L = BT.World.computeLayout(v.W, v.H, v.ins, {}, age), B = L.beam, tag = v.name + ' age ' + age;
     assert.ok(B && B.x0 === L.ins.left + CFG.beamPad && B.x1 === L.W - L.ins.right - CFG.beamPad, tag + ' beam span');
     assert.ok(B.y >= L.ins.top + CFG.beamTopMin && B.anchorY === B.y + CFG.hoistAnchorDy, tag + ' beam y ' + B.y);
-    assert.ok(B.y <= Math.max(L.hud.y + L.hud.h, L.bubble.y + L.bubble.h) + CFG.beamGap, tag + ' not lower than needed');
+    assert.ok(B.y <= Math.max(L.hud.y + L.hud.h + CFG.beamGap, L.bubble.y + L.bubble.h + (L.portrait ? CFG.beamGapBubble : CFG.beamGap)), tag + ' not lower than needed');
     const hang = B.anchorY + CFG.ropeMin + CFG.hoistHook * L.LH + L.LH / 2, topNm1 = L.tower.baseTop - (L.maxN - 1) * L.LH;
     const floor = B.y === Math.round(L.ins.top + CFG.beamTopMin);   // (a few tall landscape towers: the beam is as high as it goes)
     assert.ok(hang + L.LH / 2 <= topNm1 - (floor ? 16 : CFG.hoistClear) + 1e-6, tag + ' the shortest rope clears the top (' + (topNm1 - hang - L.LH / 2).toFixed(0) + ' px)');
@@ -709,7 +711,7 @@ test('world: every crate lands within tolerance at every age × viewport — tap
       else res = drag(w, p, R.float(D.x0, D.x1), w.dropPoint().y - 60, { steps: 2, dt: 0.016, hold: 0 });   // a flick
       assert.strictEqual(res, 'drop', v.name + ' age ' + age + ' mode ' + mode);
       let cx = null; const t0 = w.time;
-      until(w, () => { if (p.state === 'fall') cx = p.x; if (p.state === 'lift') maxPhi = Math.max(maxPhi, Math.abs(p.rot)); for (const q of [p.x, p.y, p.rot, p.vy]) assert.ok(isFinite(q)); return w.events.some(e => e.type === 'land'); });
+      until(w, () => { if (p.state === 'fall') cx = p.x; if (p.state === 'lift' && w.hoist.phase === 'reel') maxPhi = Math.max(maxPhi, Math.abs(p.rot)); if (p.state === 'lift' && w.hoist.phase === 'reel' && w.hoist.t < 0.02) assert.ok(Math.abs(p.rot) < 0.05, 'the hook takes an upright crate (flick tilt reset)'); for (const q of [p.x, p.y, p.rot, p.vy]) assert.ok(isFinite(q)); return w.events.some(e => e.type === 'land'); });
       assert.ok(w.time - t0 < CFG.hoistMax + 0.9, v.name + ' age ' + age + ' mode ' + mode + ' took ' + (w.time - t0).toFixed(2));
       const off = Math.abs(cx - w.towerTop().x) / L.LW; maxOff = Math.max(maxOff, off);
       assert.ok(off <= CFG.landWithin + 0.03, v.name + ' age ' + age + ' mode ' + mode + ' contact off ' + off.toFixed(3) + '·LW');
@@ -824,9 +826,9 @@ test('world: wrong → bonk off (restitution 0.45, kick towards home, spin), hop
 });
 
 test('world: stars per cake 3 / 2 / 1 for 0 / 1 / ≥ 2 wrong drops; cakes of ≥ 3 layers forgive one slip (2-layer cakes do not)', () => {
-  for (const [ri, wrongN, want] of [[0, 0, 3], [0, 1, 2], [0, 2, 1], [2, 0, 3], [2, 1, 3], [2, 2, 2], [2, 3, 1], [3, 1, 3], [3, 2, 2], [3, 3, 1]]) {
+  for (const [ri, wrongN, want] of [[0, 0, 3], [0, 1, 2], [0, 2, 1], [1, 1, 2], [2, 0, 3], [2, 1, 3], [2, 2, 2], [2, 3, 1], [3, 1, 3], [3, 2, 2], [3, 3, 1]]) {
     const w = mkWorld({ age: 4 }); roundOf(w, 'colors', ri);
-    assert.strictEqual(w.cur.n, [2, 2, 3, 4][ri]);
+    assert.strictEqual(w.cur.n, [1, 2, 3, 4][ri]);
     let left = wrongN;
     while (w.phase !== 'done') {
       untilPhase(w, 'ask');
@@ -886,13 +888,13 @@ test('world: a child who only taps — wrong taps are gentle misses (2nd hints),
   const rd = w.drainEvents().find(x => x.type === 'roundDone'); assert.ok(rd.assists >= 1 && rd.misses === 2 && rd.stars === w._starsFor(rd.misses + rd.assists), 'assisted stacks count like misses');
   const w3 = mkWorld({ age: 4 }); roundOf(w3, 'colors', 2); evs(w3);
   const Q3 = rightP(w3), L3 = w3.layout;
-  assert.strictEqual(drag(w3, Q3, L3.momo.x + 40, L3.groundY - 300), 'miss', 'not hinted yet: a plain miss');
+  assert.strictEqual(drag(w3, Q3, L3.momo.x + 40, Q3.homeY - 20), 'miss', 'not hinted yet: a plain miss (let go low on the grass)');
   until(w3, () => Q3.state === 'rest'); w3.hint(); evs(w3);
   const n3 = w3._liveCount();
-  assert.strictEqual(drag(w3, Q3, L3.momo.x + 40, L3.groundY - 300), 'drop');
+  assert.strictEqual(drag(w3, Q3, L3.momo.x + 40, Q3.homeY - 20), 'drop');
   assert.ok(evs(w3).some(x => x.type === 'drop' && x.assisted && x.via === 'grace'));
   until(w3, () => w3._liveCount() === n3 + 1);
-  untilPhase(w3, 'ask', 20000); w3.hint(); const X3 = wrongP(w3); assert.strictEqual(drag(w3, X3, L3.momo.x + 40, L3.groundY - 300), 'miss');
+  untilPhase(w3, 'ask', 20000); w3.hint(); const X3 = wrongP(w3); assert.strictEqual(drag(w3, X3, L3.momo.x + 40, X3.homeY - 20), 'miss');
   for (const mode of ['tapper', 'spammer']) {
     const v = mkWorld({ age: 4, seed: 8 }), r = new BT.RNG(3); let next = 0;
     while (v.state !== 'sessionDone' && v.time < 2400) {
@@ -926,7 +928,7 @@ function doneLog(w, ri, topic, onStep) {
 }
 
 test('world: tower done — towerDone → carrot hops off the cloud onto the top (squash; the cloud drifts up and away) → count 1…n every 0.45 s (flower i pops + lights) → SUPER HOP (crouch → ballistic leap, the carrot pops into the paws, grabCarrot at the apex, fall back, land squash) → munch (carrot eaten) → flowersOut → sprinkles → roundDone → clear: crates hop off to the right top first, land and slide out', () => {
-  const w = mkWorld({ age: 5 });
+  const w = mkWorld({ age: 5, config: { blocksByRound: [2, 2, 4, 4] } });   // a 4-crate tower that is not the chapter's last
   let minCsy = 1, cloudGone = false, carrotOnTop = 1e9, sawJump = false, sawBlow = false, crouchSy = 1, landSy = 1, maxStretch = 1, apexGap = null, heldGap = 0;
   let apexDy = 0, groundHit = false, clearMaxX = -1e9, clearMinY = 1e9, clearRot = [];
   const log = doneLog(w, 2, 'colors', L => {
@@ -949,7 +951,7 @@ test('world: tower done — towerDone → carrot hops off the cloud onto the top
     if (w.phase === 'clear') for (const b of w.tower.blocks) if (b.fly) { clearMaxX = Math.max(clearMaxX, b.fly.x); clearMinY = Math.min(clearMinY, b.fly.y); if (b.fly.ground) { groundHit = true; clearRot.push(b.fly.rot - b.fly.rest); } }
   });
   const ty = log.map(x => x[0]), ix = t => ty.indexOf(t), at = t => log.find(x => x[0] === t)[1], ev = t => log.find(x => x[0] === t)[2];
-  assert.strictEqual(log[0][0], 'towerDone'); assert.strictEqual(log[0][2].n, 4);
+  assert.strictEqual(log[0][0], 'towerDone'); assert.strictEqual(log[0][2].n, 4);   // (age 5, tower 4: 4 crates)
   const order = ['towerDone', 'carrot', 'carrotOn', 'count', 'superHop', 'grabCarrot', 'hopLand', 'munch', 'flowersOut', 'sprinkles', 'roundDone', 'clearBlock', 'round'];
   for (let i = 1; i < order.length; i++) assert.ok(ix(order[i - 1]) < ix(order[i]), order[i - 1] + ' before ' + order[i]);
   const counts = log.filter(x => x[0] === 'count');
@@ -994,8 +996,8 @@ test('world: rotation mid super hop (crouch, rising, held, landing) — Momo is 
   }
 });
 
-test('world: flowers — one per layer (n = 2…5) at World.flowerOffsets, pop with an overshoot, light, go out after the blow', () => {
-  for (const [age, ri, n] of [[3, 0, 2], [4, 2, 3], [5, 2, 4], [6, 3, 5]]) {
+test('world: flowers — one per layer (n = 2…4) at World.flowerOffsets, pop with an overshoot, light, go out after the blow', () => {
+  for (const [age, ri, n] of [[3, 1, 2], [4, 2, 3], [5, 3, 4], [6, 2, 4]]) {
     const w = mkWorld({ age, seed: 2 + n });
     let maxPop = 0, outEnd = 0, cand = null;
     const log = doneLog(w, ri, age >= 6 ? 'add' : 'colors', () => {
@@ -1031,7 +1033,7 @@ test('world: flower i hangs on block i’s LEFT side, outside the face (visual P
   const log = doneLog(w, 0, 'colors');
   assert.strictEqual(log[0][2].n, 1); assert.ok(log.some(x => x[0] === 'superHop') && log.some(x => x[0] === 'munch'));
   const w2 = mkWorld({ age: 5 }); let ys = null, rel = [];
-  doneLog(w2, 2, 'colors', () => {
+  doneLog(w2, 3, 'colors', () => {
     if (w2.phase === 'done' && w2.flowers.length === 4 && w2.flowers.every(c => c.pop > 0.5) && !ys) {
       ys = w2.flowers.map((c, j) => w2.flowerPose(j, 1).y);
       rel = w2.flowers.map((c, j) => { const q = w2.flowerPose(j, 1), b = w2.blockPose(j, 1); return [q.x - b.x, q.y - b.y]; });
@@ -1080,7 +1082,15 @@ test('world: dropCatch — a release up to 40 px beside the drop zone still drop
   assert.strictEqual(drag(w, X, D.x1 + 30, D.y1 - 200, { hold: 0.4 }), 'drop', '30 px beside');
   until(w, () => w.phase === 'deal' || w.phase === 'done'); untilPhase(w, 'ask');
   const Y = rightP(w);
-  assert.strictEqual(drag(w, Y, D.x1 + 75, D.y1 - 200, { hold: 0.4 }), 'miss', '75 px beside');
+  // functional QA P2-1: 75 px beside, LIFTED off the tray and above the ground → the hoist takes it (no miss)
+  assert.strictEqual(drag(w, Y, D.x1 + 75, D.y1 - 200, { hold: 0.4 }), 'drop', '75 px beside, lifted: the hoist');
+  assert.strictEqual(Y.state, 'lift'); assert.ok(evs(w).some(e => e.type === 'drop' && e.via === 'beside' && e.pieceId === Y.id));
+  until(w, () => w.phase === 'deal' || w.phase === 'done'); untilPhase(w, 'ask');
+  const Z = rightP(w);   // let go low on the grass (< 0.6·LH lifted): a quiet hop home
+  assert.strictEqual(drag(w, Z, D.x1 + 75, Z.homeY - 0.4 * L.LH, { hold: 0.4 }), 'miss', 'low on the grass');
+  until(w, () => Z.state === 'rest');
+  const Wz = wrongP(w);   // a wrong crate lifted beside the tower is a normal wrong answer (hoisted, bonks, home)
+  if (Wz) { const m0 = w.misses; assert.strictEqual(drag(w, Wz, D.x1 + 75, D.y1 - 200, { hold: 0.4 }), 'drop'); until(w, () => w.phase === 'ask' && Wz.state === 'rest'); assert.strictEqual(w.misses, m0 + 1); }
 });
 
 test('world: chapter time limit — after ≥ 2 cakes and > 80 s (or a predicted > 100 s) → Talk time; Talk re-asks every 12 s, glow from the 2nd', () => {
@@ -1473,6 +1483,74 @@ test('weather (farm, time of day): morning / noon / sunset / night — DESIGN sk
   const p = new BT.Weather({ seed: 9, weather: 2 }), q = new BT.Weather({ seed: 9, weather: 2 });
   for (let k = 0; k < 300; k++) { p.update(1 / 60); q.update(1 / 60); }
   assert.deepStrictEqual(p.particles, q.particles); assert.deepStrictEqual(p.clouds, q.clouds);
+});
+
+test('world: slow tap (functional QA P1-1) — a still press on the RIGHT crate held 0.15 / 0.42 / 0.9 / 3 s is tap-to-send (tapPiece → drop via tap → hook → stack), never a miss; every viewport', () => {
+  for (const vp of [VIEWPORTS[8], VIEWPORTS[3], VIEWPORTS[0]]) for (const hold of [0.15, 0.42, 0.9, 3]) {
+    const w = mkWorld({ age: 4, vp, seed: 13 }); roundOf(w, 'colors', 2); evs(w);
+    const R = rightP(w), n0 = w._liveCount(), tag = vp.name + ' hold ' + hold;
+    assert.strictEqual(w.pointerDown(R.x, R.y), R.id);
+    run(w, hold);
+    assert.strictEqual(w.pointerUp(R.x, R.y), 'drop', tag);
+    const e = evs(w);
+    assert.ok(e.some(x => x.type === 'tapPiece' && x.pieceId === R.id) && e.some(x => x.type === 'drop' && x.via === 'tap'), tag + ' ' + e.map(x => x.type));
+    assert.ok(!e.some(x => x.type === 'miss'), tag + ' no miss');
+    assert.strictEqual(hold >= CFG.tapTime, e.some(x => x.type === 'grab'), tag + ' the name is said only for a held press');
+    until(w, () => w._liveCount() === n0 + 1, 4 * 120);
+    assert.strictEqual(w.misses, 0);
+  }
+});
+
+test('world: the parked hoist never hides the goal (visual QA P1-1) — once the empty hook is reeled back up the trolley rolls ≥ max(LW/2, 80) + 50 px off the tower axis (wrong bounce, hint, landing) on every viewport', () => {
+  for (const vp of VIEWPORTS) {
+    const w = mkWorld({ age: 4, vp, seed: 5 }); roundOf(w, 'colors', 2);
+    const L = w.layout, k = Math.max(L.LW / 2, CFG.parkGoalHalfW) + CFG.parkClear;
+    for (const right of [false, true]) {
+      const P0 = right ? rightP(w) : wrongP(w);
+      tapPiece(w, P0);
+      until(w, () => w.hoist.phase === 'back', 4 * 120);
+      until(w, () => w.hoist.phase === null, 4 * 120); run(w, CFG.parkTime + 0.05);
+      assert.ok(Math.abs(w.hoist.x - L.tower.x) >= k - 1 || w.hoist.x === L.beam.x0 || w.hoist.x === L.beam.x1, vp.name + (right ? ' after a landing' : ' after a wrong bounce') + ': trolley ' + w.hoist.x.toFixed(0) + ' vs tower ' + L.tower.x.toFixed(0));
+      if (!right) { until(w, () => w.phase === 'ask' && P0.state === 'rest'); run(w, CFG.wrongLock); }
+    }
+  }
+});
+
+test('world: Talk time retry (functional QA P3-3) — after a wrong answer the glowing right one can be tapped once: talkRetry ("Yes!", no star); a wrong answer waits talkRetryWait longer; a right answer goes on as before', () => {
+  const mk = () => { const w = mkWorld({ age: 4 }); w.levels = ['colors', 'shapes', 'count', 'animals']; w.startLevel(0); w._startTalk(); evs(w); return w; };
+  let w = mk(); const ans = w.talk.answerId, wrong = w.talk.choices.find(c => c.id !== ans).id, s0 = w.stars;
+  assert.strictEqual(w.talkAnswer(wrong), false);
+  assert.strictEqual(w.talkRetry(wrong), false, 'not the wrong one again');
+  run(w, 1.0); assert.strictEqual(w.talkRetry(ans), true); assert.strictEqual(w.talkRetry(ans), false, 'once');
+  assert.ok(evs(w).some(e => e.type === 'talkRetry' && e.choiceId === ans)); assert.strictEqual(w.stars, s0, 'no star');
+  run(w, CFG.talkRetryAfter + 0.05); assert.strictEqual(w.state, 'levelDone');
+  w = mk(); w.talkAnswer(w.talk.choices.find(c => c.id !== w.talk.answerId).id);
+  run(w, CFG.talkAfterAnswer + 0.1); assert.strictEqual(w.state, 'talk', 'a wrong answer waits for the retry');
+  run(w, CFG.talkRetryWait); assert.strictEqual(w.state, 'levelDone');
+  w = mk(); assert.strictEqual(w.talkAnswer(w.talk.answerId), true); assert.strictEqual(w.talkRetry(w.talk.answerId), false);
+  run(w, CFG.talkAfterAnswer + 0.02); assert.strictEqual(w.state, 'levelDone', 'right: as before');
+});
+
+test('content/world: no tower is identical to an earlier tower of the same chapter (playtest P3-5: makeRound avoidRounds) — 300 chapters per age', () => {
+  let dup = 0, n = 0;
+  for (const age of AGES) for (let s = 0; s < 300; s++) {
+    const w = new BT.World({ seed: 500 + s, age, lang: 'en', config: { surpriseTypes: [] } }); w.setViewport(VP.W, VP.H, VP.ins); w.newSession();
+    const topic = BT.Content.topicsFor(age)[s % BT.Content.topicsFor(age).length];
+    w.levels = [topic, topic, topic, topic]; w.startLevel(0);
+    const sigs = [];
+    for (let ri = 0; ri < 4; ri++) { w.round = ri; w._beginRound(); sigs.push(BT.Content.roundSig(w.cur)); n++; }
+    dup += sigs.length - new Set(sigs).size;
+  }
+  assert.strictEqual(dup, 0, dup + ' identical towers in ' + n);
+});
+
+test('layout: iPhone / iPad portrait — the hoist beam + trolley sit BELOW the speech bubble (visual QA P2-2) at every age', () => {
+  for (const v of VIEWPORTS) for (const age of AGES) {
+    const L = BT.World.computeLayout(v.W, v.H, v.ins, {}, age);
+    if (!L.portrait) continue;
+    const B = L.bubble, over = B.w > 0 && B.x < L.W && B.x + B.w > 0;
+    if (L.tall && over) assert.ok(L.beam.y - 19 >= B.y + B.h + 16, v.name + ' age ' + age + ': beam / trolley top ' + (L.beam.y - 19) + ' vs 2-line bubble bottom ' + (B.y + B.h + 16));
+  }
 });
 
 // ======================================================================== run

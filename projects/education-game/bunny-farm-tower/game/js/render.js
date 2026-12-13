@@ -154,16 +154,16 @@
       // the sun on its arc (sunX / sunY are 0..1 of the screen), the moon at night
       const sunA = clamp(amb.sun || 0, 0, 1);
       if (sunA > 0.01) {
-        const sx = W * (amb.sunX == null ? 0.2 : amb.sunX), sy = Math.max((ins.top || 0) + (portrait ? 110 : 140), H * (amb.sunY == null ? 0.2 : amb.sunY));   // clear of the HUD
         const sz = portrait ? 250 : 236;
+        const sx = W * (amb.sunX == null ? 0.2 : amb.sunX), sy = Math.max((ins.top || 0) + (portrait ? 110 : 140), this._skyTop(portrait, sz * 0.3), H * (amb.sunY == null ? 0.2 : amb.sunY));   // clear of the HUD + bubble
         const sunsetW = this._moodW('sunset', from, to, mix);   // a warmer, oranger sun low at sunset (ambient.sunTint)
         if (BT.Assets.has('sun')) this._washed('sun', amb.sunTint && sunsetW > 0.02 ? [amb.sunTint, 0.35 * sunsetW] : null, sx, sy, sz, this.time * 0.04, sunA);
         else { g.save(); g.globalAlpha = sunA; g.fillStyle = '#FFE9A8'; g.beginPath(); g.arc(sx, sy, sz * 0.28, 0, TAU); g.fill(); g.restore(); }
       }
       const moonA = clamp(amb.moon || 0, 0, 1);
       if (moonA > 0.01) {
-        const mx = W * (amb.moonX == null ? 0.8 : amb.moonX), my = Math.max((ins.top || 0) + (portrait ? 110 : 150), H * (amb.moonY == null ? 0.14 : amb.moonY));
         const ms = portrait ? 170 : 156, bob = Math.sin(this.time * 0.5) * 3;
+        const mx = W * (amb.moonX == null ? 0.8 : amb.moonX), my = Math.max((ins.top || 0) + (portrait ? 110 : 150), this._skyTop(portrait, ms * 0.38), H * (amb.moonY == null ? 0.14 : amb.moonY));
         // a soft halo behind the friendly crescent
         const rg = g.createRadialGradient(mx, my + bob, 0, mx, my + bob, ms * 0.9);
         rg.addColorStop(0, `rgba(255,246,210,${0.28 * moonA})`); rg.addColorStop(1, 'rgba(255,246,210,0)');
@@ -274,26 +274,36 @@
       g.restore();
     }
 
+    /** Visual QA P2-2: in portrait the sun / moon disc (radius r) stays below the HUD pills and the speech bubble. */
+    _skyTop(portrait, r) {
+      const L = this._L; if (!portrait || !L) return 0;
+      const hb = L.hud ? L.hud.y + L.hud.h : 0, bb = L.bubble && L.bubble.w > 0 ? L.bubble.y + L.bubble.h : 0;
+      return Math.max(hb, bb) + r + 8;
+    }
+
     /* ---------- the round ---------- */
     _dims() { const L = this._L, S = L.S || 124; return { S, LW: L.LW || Math.round(1.12 * S), LH: L.LH || Math.round(0.8 * S) }; }
     _game(w, o, a) {
       const g = this.g, L = this._L, D = this._dims(), T = w.tower || { x: L.tower.x, baseTop: L.tower.baseTop, blocks: [] };
+      const order = w.drawOrder ? w.drawOrder() : (w.pieces || []);
       this._beam(w, D);
+      // visual QA P1-1: the rope, trolley and hook are drawn BEHIND the cloud and the golden carrot (and the tower), so a rope
+      // passing the goal reads as depth, never as a skewer through the carrot; the hooked crate itself is drawn late (z 4)
+      this._hoist(w, a, D, order);
       this._stand(T.x, T.baseTop, (L.tower && L.tower.baseW) || D.LW + 60);   // the big round hay bale
       this._cloud(w, a);
       // low wooden pallets under the second row of crates
       const used = new Set((w.pieces || []).filter(p => p.state !== 'gone' && p.state !== 'out' && p.row === 1).map(p => p.slot));
       if (BA() && BA().drawPlate) for (let si = 0; si < (L.slots || []).length; si++) { const sl = L.slots[si]; if (sl.row !== 1 || !used.has(si)) continue; g.save(); g.translate(sl.x, sl.y + D.LH / 2); try { BA().drawPlate(g, D.LW * 1.25, D.LH * 0.3); } catch (e) { /* skip */ } g.restore(); }
-      const order = w.drawOrder ? w.drawOrder() : (w.pieces || []);
       const jumping = this._jump(w);
       if (!jumping) this._momo(w, o);
+      this._hens(this._dt || 0);          // visual QA P2-3: the finale hens walk BEHIND the crates
       for (const p of order) if ((p.z || 0) <= 3 && !this._hoisted(w, p)) this._piece(w, p, a, D);
       this._tower(w, a, D);
       this._flowers(w, a, D);
       if (jumping) this._momo(w, o);     // the super hop: Momo leaps in front of the tower's side
       this._carrot(w, a);
       this._robin(w.bird, a);
-      this._hoist(w, a, D, order);        // rope + hook (+ the hanging crate) above the tower
       for (const p of order) if ((p.z || 0) > 3 && !this._hoisted(w, p)) this._piece(w, p, a, D);
       this._hintHand(w.hintHand, w, D);
     }
@@ -715,7 +725,7 @@
         const T0 = L.tower || { x: this.W / 2 }, LW = L.LW || 139;
         for (let i = 0; i < 2; i++) {
           const target = Math.min(this.W - ((L.ins && L.ins.right) || 0) - 50, T0.x + LW * 0.75 + 40 + i * 78);
-          fx.push({ k: 'hen', x: this.W + 60 + i * 70, y: gy, tx: target, t: -i * 0.25, life: opt.life || 4.6, flip: i === 1, ph: R() * TAU });
+          fx.push({ k: 'hen', x: this.W + 60 + i * 70, y: gy, tx: target, t: -i * 0.25, life: opt.life || 2.2, flip: i === 1, ph: R() * TAU });   // visual QA P2-3: 2.2 s (was 4.6): gone before the next deal
         }
       } else if (type === 'flame' || type === 'bloom') {   // a sunflower lights: one small soft flash
         fx.push({ k: 'flash', x, y, t: 0, life: 0.28, size: 34 });
@@ -730,12 +740,12 @@
         fx.push({ k: 'star', x0: x, y0: y, x1: this.hudStar.x, y1: this.hudStar.y, t: -(opt.delay || 0), life: 0.8, size: 70, onDone: opt.onDone });
       } else if (type === 'confetti' || type === 'petalConfetti') {   // petal confetti drifting down + paper confetti
         const n = Math.round((type === 'confetti' ? 70 : 34) * this.quality), W = this.W;
-        const cx = type === 'confetti' ? null : x;
+        const cx = type === 'confetti' ? null : x, t0 = -(opt.delay || 0);
         for (let i = 0; i < n; i++) {
           const px = cx == null ? R() * W : cx + (R() - 0.5) * (opt.w || 360);
           if (i % 3 === 0) fx.push({ k: 'p', sprite: R() < 0.5 ? 'confetti_a' : 'confetti_b', tint: CONF[i % CONF.length], x: px, y: (cx == null ? -20 : y) - R() * this.H * 0.35, vx: (R() - 0.5) * 40, vy: 40 + R() * 60,
-            g: 30, drag: 0.8, t: 0, life: 5 + R() * 2, size: 20 + R() * 10, rot: R() * TAU, vr: (R() - 0.5) * 4, sway: R() * TAU });
-          else fx.push({ k: 'petal', x: px, y: (cx == null ? -20 : y) - R() * this.H * 0.35, vx: (R() - 0.5) * 40, vy: 35 + R() * 45, t: 0, life: 5 + R() * 2.5, len: 14 + R() * 8, color: PETALC[i % PETALC.length], rot: R() * TAU, vr: (R() - 0.5) * 3, sway: R() * TAU });
+            g: 30, drag: 0.8, t: t0, life: 5 + R() * 2, size: 20 + R() * 10, rot: R() * TAU, vr: (R() - 0.5) * 4, sway: R() * TAU });
+          else fx.push({ k: 'petal', x: px, y: (cx == null ? -20 : y) - R() * this.H * 0.35, vx: (R() - 0.5) * 40, vy: 35 + R() * 45, t: t0, life: 5 + R() * 2.5, len: 14 + R() * 8, color: PETALC[i % PETALC.length], rot: R() * TAU, vr: (R() - 0.5) * 3, sway: R() * TAU });
         }
       } else if (type === 'hint') {
         const r0 = (opt.size || 110) * 0.6;
@@ -757,6 +767,7 @@
       const g = this.g, fx = this.fx;
       for (let i = fx.length - 1; i >= 0; i--) {
         const f = fx[i];
+        if (f.k === 'hen') continue;   // stepped + drawn by _hens (behind the crates)
         f.t += dt;
         if (f.t < 0) continue;
         const u = f.t / f.life;
@@ -765,15 +776,6 @@
           f.sway += dt * 2.4; f.x += (f.vx + Math.sin(f.sway) * 40) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
           g.save(); g.globalAlpha = (u > 0.8 ? (1 - u) / 0.2 : 1);
           this._drawPetal(f.x, f.y, f.len, f.color, f.rot + Math.sin(f.sway) * 0.6); g.restore();
-          continue;
-        }
-        if (f.k === 'hen') {   // walk in (mirrored: the art faces right) → peck → walk out to the right
-          const walkIn = 1.3, out0 = f.life - 1.3;
-          let x, peck = 0, flip, step = 0;
-          if (f.t < walkIn) { const e = 1 - Math.pow(1 - f.t / walkIn, 2); x = lerp(f.x, f.tx, e); flip = true; step = Math.abs(Math.sin(f.t * 14)) * 4; }
-          else if (f.t < out0) { x = f.tx; flip = f.flip; peck = Math.max(0, Math.sin((f.t - walkIn) * 5 + f.ph)) > 0.6 ? 0.42 : 0; }
-          else { const e = Math.pow((f.t - out0) / 1.3, 2); x = lerp(f.tx, this.W + 90, e); flip = false; step = Math.abs(Math.sin(f.t * 14)) * 4; }
-          if (BT.Assets.has('hen')) { g.save(); g.translate(0, -step); this._drawHen(x, f.y + step, 62, flip ? -peck : peck, flip); g.restore(); }
           continue;
         }
         if (f.k === 'p') {
@@ -807,6 +809,24 @@
         }
       }
     }
+    /** The finale hens (fx 'hen'): walk in (mirrored: the art faces right) → peck → walk out to the right. Drawn in _game
+     *  before the crates; main removes them on the next 'deal' (clearHens) so they never stand on the answer crates. */
+    _hens(dt) {
+      const g = this.g, fx = this.fx;
+      for (let i = fx.length - 1; i >= 0; i--) {
+        const f = fx[i]; if (f.k !== 'hen') continue;
+        f.t += dt;
+        if (f.t < 0) continue;
+        if (f.t >= f.life) { fx.splice(i, 1); continue; }
+        const walkIn = Math.min(1.3, 0.27 * f.life), walkOut = Math.min(1.3, 0.32 * f.life), out0 = f.life - walkOut;
+        let x, peck = 0, flip, step = 0;
+        if (f.t < walkIn) { const e = 1 - Math.pow(1 - f.t / walkIn, 2); x = lerp(f.x, f.tx, e); flip = true; step = Math.abs(Math.sin(f.t * 14)) * 4; }
+        else if (f.t < out0) { x = f.tx; flip = f.flip; peck = Math.max(0, Math.sin((f.t - walkIn) * 5 + f.ph)) > 0.6 ? 0.42 : 0; }
+        else { const e = Math.pow((f.t - out0) / walkOut, 2); x = lerp(f.tx, this.W + 90, e); flip = false; step = Math.abs(Math.sin(f.t * 14)) * 4; }
+        if (BT.Assets.has('hen')) { g.save(); g.translate(0, -step); this._drawHen(x, f.y + step, 62, flip ? -peck : peck, flip); g.restore(); }
+      }
+    }
+    clearHens() { this.fx = this.fx.filter(f => f.k !== 'hen'); }
     _tinted(name, color, x, y, size, rot, alpha) {
       const spr = BT.Assets.tinted ? BT.Assets.tinted(name, color, size * this.rs) : BT.Assets.sprite(name, size * this.rs);
       if (!spr) return;

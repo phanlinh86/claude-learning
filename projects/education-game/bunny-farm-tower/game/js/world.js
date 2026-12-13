@@ -42,6 +42,7 @@
     chapterBudget: 100,        // … and also when this chapter's pace (s per stacked block) says the next tower would end past 100 s
     introTime: 2.5,            // chapter banner + weather line (the 2.5 s weather crossfade)
     talkAfterAnswer: 1.6,
+    talkRetryWait: 1.6, talkRetryAfter: 1.4,   // a wrong Talk answer: +1.6 s to tap the glowing right one; after that tap 1.4 s to the next chapter
     levelDoneTime: 1.8,
     talkAskTime: 12,           // s without an answer → talkAsk (re-ask), repeating
     talkGlowAfterAsks: 2,
@@ -74,17 +75,19 @@
     //   (φ = piece.rot; φ > 0 → the crate swings LEFT, behind a trolley rolling right). The rope + hook have give: the crate
     // feels only part of the trolley's push, softly capped (a full-strength pendulum swings ≈ 1 rad on a 0.5 s run — far
     // too wild for a toddler's eye). Tuned: landscape peaks 0.15–0.25 rad (max 0.28), portrait runs are short → a gentle sway.
-    beamPad: 40, beamGap: 6, beamTopMin: 10, hoistAnchorDy: 34,   // rope top = beam.y + 34 (trolley art 80×60, rope leaves at (40, 52))
+    beamPad: 40, beamGap: 6, beamGapBubble: 36, beamTopMin: 10, hoistAnchorDy: 34,   // rope top = beam.y + 34 (trolley art 80×60, rope leaves at (40, 52))
     hoistHook: 0.30, ropeRest: 26, ropeMin: 24, hoistClear: 30,   // hook length × LH (rope end → crate top); empty rope; shortest rope; crate bottom ≥ 30 px over the top
     hoistReach: [0.24, 0.42], hoistReachV: 4500,   // 'reach': trolley to the crate + hook down, T = clamp(min + max(|dx|, |dy|)/v)
     hoistReel: [0.30, 0.62], hoistReelV: 2600,     // 'reel': the rope shortens (ease-out) until the crate hangs at the drop height
     hoistTravel: [0.40, 0.80], hoistTravelV: 1700, hoistTrolleyA: 6000, hoistTravelDelay: 0.06,   // the trolley rolls (min-jerk) to dropPoint().x, starting just after lift-off
-    hoistCouple: 0.5, hoistPushMax: 2500, hoistLref: 150, hoistDamp: 4.6, hoistMaxRot: 0.35, hookCouple: 0.2,
+    hoistCouple: 0.75, hoistPushMax: 2500, hoistLref: 280, hoistDamp: 4.6, hoistMaxRot: 0.35, hookCouple: 0.2,
     hoistLetX: 4, hoistLetTh: 0.08, hoistMax: 1.6, hoistBack: 0.3, hookClose: 0.08, hookOpenTime: 0.12,
     trackOmega: 14, parkTime: 0.8,                 // trolley follows the live drop x (sway) after its run; parks over the tray between asks
+    parkGoalHalfW: 80, parkClear: 50,              // … ≥ max(LW/2, 80) + 50 px off the tower axis: the trolley (±40) never hides the carrot + cloud (±75)
     dragOmega: 30, dragZeta: 0.8, dragLift: 1.08, liftOmega: 18, liftZeta: 0.6, grabClamp: 0.35,
     tiltK: 0.0007, tiltMax: 0.35, tiltOmega: 14, tiltZeta: 0.45,   // pendulum tilt while dragged (rad per px/s)
-    tapMovePx: 24, tapTime: 0.35,
+    tapMovePx: 24, tapTime: 0.35,   // a still press (< tapMovePx) is ALWAYS tap-to-send on a crate; tapTime only splits grab vs tap while held
+    liftSend: 0.6,             // a drag let go ≥ 0.6·LH above its home slot (and above the ground) beside the tower → the hoist sends it
     stillMove: 10, stillTime: 6,
     fallKeepVx: 0.4, fallSteer: 14, landWithin: 0.18, fallRotRate: 8, fallLift: 30,   // landWithin × LW
     landSquash: 0.10, squashOmega: 22, squashZeta: 0.45, belowSquash: 0.04,   // wooden clonk: sy 0.90 → tiny overshoot → settled ≈ 0.3 s
@@ -119,7 +122,7 @@
     // side) → land squash → 'munch' → flowersOut → sprinkles → roundDone
     hopAfter: 0.3, hopCrouch: 0.25, hopCrouchSy: 0.85, hopSide: 60, hopAbove: 36, hopMin: 70, hopPawX: 0.2, hopPawY: 0.88,
     hopLean: 0.12, hopLandSy: 0.80, hopOmega: 16, hopZeta: 0.4, hopSettle: 0.45, carrotHeldDy: 30, munchAfter: 0.1,
-    outAfter: 0.35, outTimeC: 0.4, sprinklesAfter: 0.3, roundDoneAfter: 0.4, doneMax: 9,
+    outAfter: 0.35, outTimeC: 1.2, sprinklesAfter: 0.3, roundDoneAfter: 0.4, doneMax: 9,
     // clear: crates hop off to the right top first on small ballistic arcs, land on the ground and slide out of view
     clearStagger: 0.1, clearTime: 0.95, clearVy: -520, clearSpin: [2, 4], clearSlide: 0.35, clearFade: 0.25, clearAfter: 0.1,
 
@@ -244,7 +247,8 @@
     var ins = L.ins, B = L.bubble, LW = L.LW, LH = L.LH, lo = L.tower.x - LW / 2, hi = L.tower.x + LW / 2, i;
     for (i = 0; i < L.slots.length; i++) { lo = Math.min(lo, L.slots[i].x - LW / 2); hi = Math.max(hi, L.slots[i].x + LW / 2); }
     var over = B.w > 0 && B.x < hi && B.x + B.w > lo;
-    var want = Math.max(L.hud.y + L.hud.h, over ? B.y + B.h : 0) + cfg.beamGap;
+    // visual QA P2-1: in portrait the whole beam + trolley (≈ ±19 px) shows below a 2-line bubble (+16 px), never behind it
+    var want = Math.max(L.hud.y + L.hud.h + cfg.beamGap, over ? B.y + B.h + (L.portrait ? cfg.beamGapBubble : cfg.beamGap) : 0);
     var maxY = L.tower.baseTop - (L.maxN - 1) * LH - cfg.hoistClear - LH - cfg.hoistHook * LH - cfg.ropeMin - cfg.hoistAnchorDy;
     var y = Math.max(Math.round(ins.top + cfg.beamTopMin), Math.floor(Math.min(want, maxY)));
     return { y: y, x0: ins.left + cfg.beamPad, x1: L.W - ins.right - cfg.beamPad, anchorY: y + cfg.hoistAnchorDy };
@@ -455,6 +459,7 @@
   P.flowerPose = function (j, alpha) {
     var C = this.flowers[j];
     if (!C || C.pop <= 0.001) return null;
+    if (C.free) return { x: C.free.x, y: C.free.y, rot: 0, s: C.pop, h: C.h, lit: C.lit, out: C.out, alpha: 1 };   // a butterfly: off its crate
     var q = this._onBlock(C.blockId, C.x, C.y, alpha === undefined ? this.alpha : alpha);
     if (!q) return null;
     return { x: q.x, y: q.y, rot: q.rot, s: C.pop, h: C.h, lit: C.lit, out: C.out, alpha: q.alpha };
@@ -498,6 +503,7 @@
     this.tower.x = this.layout.tower.x; this.tower.baseTop = this.layout.tower.baseTop;
     if (old) this._snapAll(old.LW);
     this._resetHoist(this.hoist ? this.hoist.x : this.layout.tower.x);
+    this._parkHoist();
   };
   P._slots = function (k) { return slotsFor(this.layout, this.cfg, k); };
   P._sizeOf = function (o, block) {
@@ -573,7 +579,7 @@
     this.weather = this.level % 4;   // 0 sunny, 1 breezy, 2 rain, 3 rainbow
     this.round = 0; this.levelStars = 0; this.levelStartTime = this.time; this._chapBlocks = 0;
     this.roundsPerLevel = this.cfg.roundsPerLevel;
-    this.cur = null; this.talk = null; this.talkAnswered = null; this.surprise = null; this._lastAskOf = null; this._asked = false;
+    this.cur = null; this.talk = null; this.talkAnswered = null; this.surprise = null; this._lastAskOf = null; this._asked = false; this._chapSigs = [];
     this._clearRound();
     this._setState('intro'); this.phase = null;
     this._mood('idle', 0.01);
@@ -589,7 +595,8 @@
     if (type === 'breeze' && !cfg.blocksByRound) while (at < 3 && BT.Content.blocksFor(this.topic, this.age, at) < 3) at++;
     var sp = type && this.round === at ? type : null;
     this.cur = BT.Content.makeRound(this.topic, { age: this.age, lang: this.lang, rng: rr, roundIndex: this.round, surprise: sp,
-      avoid: this._lastAskOf || null, blocks: cfg.blocksByRound ? cfg.blocksByRound[this.round] : undefined });
+      avoid: this._lastAskOf || null, avoidRounds: this._chapSigs || [], blocks: cfg.blocksByRound ? cfg.blocksByRound[this.round] : undefined });
+    (this._chapSigs = this._chapSigs || []).push(BT.Content.roundSig(this.cur));   // playtest P3-5: no identical tower twice in a chapter
     if (sp === 'breeze' && this.cur.n < 3) sp = 'bird';   // the breeze needs a 3rd block after the gust
     if (sp === 'bird' && this.cur.n < 2) sp = null;
     this.cur.surprise = sp;
@@ -694,6 +701,18 @@
     return ok;
   };
 
+  /** Functional QA P3-3: after a WRONG Talk-time answer the right choice glows; a tap on it ends the turn on a success
+   *  ("Yes!", no star). Once per Talk; → true when taken. */
+  P.talkRetry = function (choiceId) {
+    var A = this.talkAnswered;
+    if (this.state !== 'talk' || !A || A.correct || A.retried || !this.talk || choiceId !== this.talk.answerId) return false;
+    A.retried = true;
+    this.stateTime = Math.min(this.stateTime, Math.max(0, this.cfg.talkAfterAnswer - this.cfg.talkRetryAfter));
+    this._mood('cheer');
+    this._emit({ type: 'talkRetry', choiceId: choiceId });
+    return true;
+  };
+
   P._levelDone = function () {
     this._setState('levelDone');
     this._emit({ type: 'levelDone', level: this.level, stars: this.levelStars });
@@ -763,7 +782,10 @@
     this._press = null;
     if (!d) return null;
     if (x === undefined) { x = d.fx; y = d.fy; }
-    var m = Math.max(d.maxD, hyp(x - d.x0, y - d.y0)), tap = !d.moved && m < this._tapMove() && this.time - d.t0 < this.cfg.tapTime;
+    // functional QA P1-1: a press that never moved past the tap distance is a TAP on a crate however long it lasted (up to the
+    // stillTime limit, where 'stillDrag' cancels it) — toddlers press-and-hold. The quick-tap time only still decides grab vs
+    // tap while the finger is down (the name is spoken), and what counts as a tap on the grass / on Momo.
+    var m = Math.max(d.maxD, hyp(x - d.x0, y - d.y0)), still = !d.moved && m < this._tapMove(), tap = still && this.time - d.t0 < this.cfg.tapTime;
     if (d.kind === 'grass') {
       if (!tap || this.phase !== 'ask') return null;
       var R = this._rightPiece(), D0 = this.layout.drop;
@@ -787,14 +809,14 @@
     }
     var p = this.pieceById(d.id);
     if (!p || p.state !== 'drag') return null;
-    if (tap) {
+    if (still) {
       // TAP TO SEND (DESIGN §5.2): a tap on a block is an ANSWER — the block rides a bubble up over the tower and sinks onto it
       // (a wrong one bonks off and drifts home: a miss for the hint logic, gentle feedback). Not an assist.
       if (this.phase !== 'ask' || this._openAsk !== this.ask) { this._arcHome(p, this.cfg.tapApex); return 'tap'; }
       this._touch();
       if (p.right && this.hintHand) this.hintHand = null;
       this._emit({ type: 'tapPiece', pieceId: p.id, nameKind: p.block.nameKind, nameValue: p.block.nameValue, block: p.block, x: p.x, y: p.y,
-        right: p.right, assist: false, send: true });
+        right: p.right, assist: false, send: true, slow: !tap });
       var sx = p.x, sy = p.y;
       this._send(p, false);
       this._emit({ type: 'drop', pieceId: p.id, x: sx, y: sy, right: p.right, via: 'tap' });
@@ -805,6 +827,16 @@
     if ((p.x >= X0 && p.x <= X1 && p.y < D.y1) || (hx >= X0 && hx <= X1 && hy < D.y1)) {
       this._startFall(p);
       this._emit({ type: 'drop', pieceId: p.id, x: p.x, y: p.y, right: p.right });
+      return 'drop';
+    }
+    // functional QA P2-1 (DESIGN §1 "the hoist takes it from there"): a crate clearly LIFTED off the tray (≥ liftSend·LH above its
+    // home) and let go above the ground — beside the tower, too far to fall onto it — is sent with the hoist (a wrong one is
+    // then a normal wrong answer). A drop back down onto the grass band stays a quiet hop home.
+    if (p.homeY - p.y >= this.cfg.liftSend * this.layout.LH && p.y + p.bh / 2 < this.layout.groundY) {
+      this._touch();
+      var bx = p.x, by = p.y;
+      this._send(p, false);
+      this._emit({ type: 'drop', pieceId: p.id, x: bx, y: by, right: p.right, via: 'beside' });
       return 'drop';
     }
     if (this.cfg.graceAssist && p.right && p._hinted) {
@@ -853,13 +885,21 @@
     this.hoist = { x: x, _px: x, vx: 0, ax: 0, y: Bm.anchorY, ropeLen: c.ropeRest, _prope: c.ropeRest, hookOpen: 1, pieceId: null, phase: null,
       th: 0, om: 0, rot: 0, _prot: 0, t: 0, T: 0, mv: null, _track: false, _rope0: c.ropeRest, _ropeTo: c.ropeRest, reel: null };
   };
-  /** Between asks the empty trolley rolls over the middle of the tray (shorter reach for the next tap). */
+  /** Between asks (and as soon as the empty hook is reeled back up) the trolley rolls over the middle of the tray (shorter
+   *  reach for the next tap) — but never over the goal box (visual QA P1-1: the parked hook hid the golden carrot): its x
+   *  keeps ≥ parkClear of the tower axis, on the tray's side when there is room, else on the other side. */
   P._parkHoist = function () {
     var Hs = this.hoist, L = this.layout;
-    if (!Hs || Hs.pieceId) return;
-    var xs = this.pieces.filter(function (p) { return p.state === 'in' || p.state === 'rest'; }).map(function (p) { return p.homeX; });
-    if (!xs.length) return;
-    var x = clamp((Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, L.beam.x0, L.beam.x1);
+    if (!Hs || Hs.pieceId || (Hs.phase && Hs.phase !== 'back')) return;   // (the empty hook may roll off while it reels up)
+    var xs = this.pieces.filter(function (p) { return p.state === 'in' || p.state === 'rest' || p.state === 'home'; }).map(function (p) { return p.homeX; });
+    var x = xs.length ? (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2 : Hs.x;
+    var tx = L.tower.x, k = Math.max(L.LW / 2, this.cfg.parkGoalHalfW) + this.cfg.parkClear;
+    if (Math.abs(x - tx) < k) {
+      var side = xs.length ? (x >= tx ? 1 : -1) : (L.portrait ? -1 : 1), xa = tx + side * k;
+      if (xa < L.beam.x0 || xa > L.beam.x1) xa = tx - side * k;
+      x = xa;
+    }
+    x = clamp(x, L.beam.x0, L.beam.x1);
     if (Math.abs(x - Hs.x) < 2) return;
     Hs.mv = { x0: Hs.x, x1: x, t: 0, T: this.cfg.parkTime, delay: 0 }; Hs._track = false;
   };
@@ -916,7 +956,9 @@
         Hs.ropeLen = Hs._rope0 + (Hs._ropeTo - Hs._rope0) * mjerk(u);
         this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple);
         Hs.rot = Hs.th * (1 - smooth(u));   // the empty hook's little swing dies out as it reaches the crate
-        p.x = q.x0; p.y = q.y0; p.rot = q.rot0 * (1 - smooth(u)); p.vx = p.vy = 0;   // the crate waits (in its slot / where it was let go)
+        // the crate waits (in its slot / where it was let go); a flick's drag tilt settles in the first half of the reach, so
+        // the hook always takes an upright crate (playtest P3-6: the drag tilt used to ride along up to the 0.35 cap)
+        p.x = q.x0; p.y = q.y0; p.rot = q.rot0 * (1 - smooth(Math.min(1, 2 * u))); p.rv = 0; p.vx = p.vy = 0;
         q.t = Hs.t;
         if (u >= 1) this._hoistHook(p);
         break;
@@ -936,13 +978,13 @@
       }
       case 'let':       // the hook opens (the crate is already falling)
         this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
-        if (Hs.t >= c.hookOpenTime) { Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; }
+        if (Hs.t >= c.hookOpenTime) { Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; this._parkHoist(); }   // visual QA P1-1: roll off the goal at once
         break;
       case 'back': {    // the empty hook reels up to the beam
         var ub = Hs.t / c.hoistBack;
         Hs.ropeLen = Hs._rope0 + (c.ropeRest - Hs._rope0) * mjerk(ub);
         this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
-        if (ub >= 1) { Hs.phase = null; Hs.t = 0; Hs.ropeLen = c.ropeRest; }
+        if (ub >= 1) { Hs.phase = null; Hs.t = 0; Hs.ropeLen = c.ropeRest; this._parkHoist(); }   // visual QA P1-1: roll off the goal box
         break;
       }
       default:          // parked: the little hook dangles (it swings a bit when the trolley rolls)
@@ -971,6 +1013,7 @@
   P._hoistHook = function (p) {
     var c = this.cfg, Hs = this.hoist, dp = this._hoistDrop();
     Hs.phase = 'reel'; Hs.t = 0; Hs.th = 0; Hs.om = 0; Hs.rot = 0; Hs.x = p.x; Hs.vx = 0; Hs.ax = 0;
+    p.rot = p._prot = 0; p.rv = 0;   // (drag tilt reset: the pendulum starts from rest)
     var L0 = p.y - Hs.y, LT = this._hangY(p) - Hs.y;
     Hs.reel = { L0: L0, T: clamp(c.hoistReel[0] + Math.abs(L0 - LT) / c.hoistReelV, c.hoistReel[0], c.hoistReel[1]) };
     var D = Math.abs(dp.x - Hs.x);   // run time: distance-scaled, and long enough that the peak push stays ≤ hoistTrolleyA (min-jerk peak a = 5.77·D/T²)
@@ -1293,7 +1336,8 @@
     if (!D.munch && D.munchAt >= 0 && t >= D.munchAt) { D.munch = true; D.outAt = t + cfg.outAfter; this._munch(); }
     if (!D.out && D.outAt >= 0 && t >= D.outAt) {
       D.out = true; D.sprAt = t + cfg.sprinklesAfter;
-      this.flowers.forEach(function (c) { c._outOn = true; });
+      var self = this;   // visual QA P2-4: the butterflies fly free of the crates (they stay visible while the crates clear)
+      this.flowers.forEach(function (c) { c._outOn = true; var q = self._onBlock(c.blockId, c.x, c.y, 1); if (q) c.free = { x: q.x, y: q.y }; });
       var tp = this.towerTop();
       this._emit({ type: 'flowersOut', n: this.flowers.length, x: tp.x, y: tp.y });
     }
@@ -1669,7 +1713,11 @@
       case 'round': this._stepRound(h); break;
       case 'roundDone': this._stepClear(h); break;
       case 'talk':
-        if (this.talkAnswered) { if (this.stateTime >= cfg.talkAfterAnswer) this._levelDone(); break; }
+        if (this.talkAnswered) {   // a wrong answer waits talkRetryWait longer: room to tap the glowing right one (talkRetry)
+          var wait = cfg.talkAfterAnswer + (this.talkAnswered.correct || this.talkAnswered.retried ? 0 : cfg.talkRetryWait);
+          if (this.stateTime >= wait) this._levelDone();
+          break;
+        }
         this._talkAskT += h;
         if (this._talkAskT >= cfg.talkAskTime - 1e-9) {
           this._talkAskT = 0; this._talkAsks++;

@@ -1,49 +1,66 @@
-# Momo's Reef Tower · Tháp San Hô Của Bạch Tuộc Momo
+# Momo's Farm Tower · Thỏ Momo Xếp Tháp Nông Trại
 
-A learning game for children aged 3–7 (default 4). Momo, a little peach-coloured octopus with a mint diving mask pushed
-up on her head, builds a shell tower on the seabed for her fish friends. A golden starfish rides a little pink jellyfish
-high above the rock: "Let's build our tower all the way up to the starfish!" Momo asks "Find the RED block!" and the
-child **taps** it: a bubble wraps the block, carries it up over the tower and pops — the block sinks slowly through the
-water, rocking like a falling leaf and trailing bubbles, and settles with a soft *plonk* and a puff of sand; the tower
-sways gently in the water. Dragging works too. A wrong block bonks softly off the tower and drifts home ("Bloop! That's
-the blue block. Let's find red!"). When the tower reaches the starfish, it lands on top like a carrot, a glowing flower
-pops up on every block while Momo counts, Momo blows a stream of bubbles, the flowers float away and a school of little fish
-swirls around the tower. The weather above the waves changes each chapter: sunny → a sea current (the tower sways, Momo
-holds it) → rain on the waves → a rainbow party.
+A learning game for children aged 3–7 (default 4) for iPhone and iPad, in English or Vietnamese, with voice.
+Momo, a little bunny girl in a straw sun hat, wants the golden carrot that rides a little cloud above the farm.
+Wooden crates wait on the grass. Momo asks "Find the RED crate!" and the child **taps** it: the **barn hoist** rolls
+over on its beam, the hook drops and clicks on, the rope reels in and the crate swings like a real pendulum under the
+trolley, then drops — *clonk!* — onto the hay-bale tower, which wobbles like stacked wood but never falls. Dragging
+works too. A wrong crate bonks off the top and hops home ("Boing! That's blue. Find red!"); after two misses the right
+crate glows. When the tower reaches the carrot, a sunflower pops on every crate while Momo counts, Momo does a
+**super hop** up beside the tower, grabs the carrot at the top of her jump and munches it; the sunflowers turn into
+butterflies and two hens peck by. The time of day changes each chapter: morning → noon → sunset → starry night.
 
-Made on 2026-11-20 with `/build-education-game random 4`. Mechanic family *build* (tap to send, slow underwater sinking
-and swaying physics). One swap from the roll: helper owl → a little octopus (owls don't live under the sea).
+Made on 2026-12-13 with `/build-education-game random 4`. Mechanic family *build* (stack the right blocks, real
+physics).
 
-**Play:** https://phanlinh86.github.io/claude-learning/projects/education-game/octopus-reef-tower/game/
+**Play:** https://phanlinh86.github.io/claude-learning/projects/education-game/bunny-farm-tower/game/
 
 ## On iPhone / iPad
-1. Open the link in Safari and tap once (iOS only allows sound after the first tap).
-2. Sound is loud by default and plays through the media volume; adjust it in settings or with − / + in the pause menu.
-3. Optional: **Share → Add to Home Screen** for a full-screen icon.
-4. Vietnamese voice: Settings → Accessibility → Spoken Content → Voices → Vietnamese → download "Linh".
+1. Open the link in Safari and tap once (iOS only plays sound after the first tap).
+2. Sound is loud by default and follows the media volume; change it in the parent settings or with − / + in the
+   pause menu.
+3. **Add to Home Screen** for a full-screen app icon without the Safari bars: Safari → Share (square with an arrow) →
+   *Add to Home Screen* → *Add*. Start the game from the new "Farm Tower" icon.
+4. **Vietnamese voice:** iOS only speaks Vietnamese if a Vietnamese voice is installed. Settings → Accessibility →
+   Spoken Content → Voices → **Vietnamese** → download **Linh** (the "Enhanced" one sounds best). Then choose
+   *Tiếng Việt* in the game's parent settings. Without the voice, the words still show in Momo's speech bubble.
+5. Turn off Silent Mode (the switch / Control Centre bell) if there is no sound at all.
 
 ## For parents
 Hold ⚙ on the title screen for 2 seconds: age (3, 4, 5, 6, 7+), language, child's name, volume, sound effects, music,
-Momo's voice, answering by talking. No losing, no timers. After two misses the right block glows and a ghost hand shows
-the tap; after three, the wrong blocks float away. Nothing leaves the device. If nobody plays for about 2 minutes the
-game pauses itself.
+Momo's voice, answering by talking (microphone). No losing, no timers. A tap (quick or slow) on a crate is an answer;
+after two misses the right crate glows and a ghost hand shows the tap; after three the wrong crates go away. Nothing
+leaves the device (settings and stars are stored in the browser). If nobody plays for about 2 minutes the game pauses.
 
-Topics (four per session, one per weather, rotating): colours, shapes, counting (count-up towers 1, 2, 3… then flower
-dots), sea animals and clues ("Who has big claws?"), big & small (age 3); capital letters (5); small letters, first
-letters, adding (6); taking away, odd & even (7+).
+Four chapters per session (one per time of day), each ending with **Talk time** — one question with big picture or
+number buttons:
+
+| age | chapters |
+|---|---|
+| 3 | colours · shapes · big & small · farm animals by their sound ("Who says moo?") |
+| 4 (default) | colours · shapes · counting 1–5 (eggs on the crate) · farm animals |
+| 5 | shapes with mixed colours · counting 1–10 · capital letters · farm animals |
+| 6 | capital ↔ small letters · first letter of a word · adding within 10 · counting to 12 |
+| 7+ | adding within 20 · taking away within 10 · first letter · odd & even |
 
 ## Develop
 ```bash
-cd projects/education-game/octopus-reef-tower
+cd projects/education-game/bunny-farm-tower
 python3 -m http.server -d game 8000        # then open http://localhost:8000
-node tests/unit/run.js                     # mechanics unit tests
-node tests/unit/i18n_voice.test.js         # language + voice tests
-node tests/e2e/smoke.js                    # one real touch TAP + one real drag + bot sessions on iPhone/iPad viewports
-node tests/e2e/functional.js [groups]      # real touch, gate, settings, volume, tap-to-send, drags, rotation, talk time
-node tests/visual/bt_capture.js            # screenshots into docs/reports/visual
-node tests/sim/hs_playtest.js --n 60       # headless playtests with child models (tests/sim/hs_designer.js for voice)
+node tests/unit/run.js                     # mechanics, content and layout unit tests (≈ 75 s)
+node tests/unit/i18n_voice.test.js         # language + voice tests (EN and VI)
+node tests/e2e/smoke.js                    # real touch tap + drag + bot sessions on iPhone / iPad viewports
+node tests/e2e/functional.js [groups]      # real touch: gate, settings, volume, tap / slow tap, drags, hoist, rotation, Talk …
+node tests/e2e/qa_probe.js slowtap         # one QA probe group (see the file for the others)
+node tests/visual/ft_capture.js [sections] # screenshots into docs/reports/visual (screens moods topics contrast nonotch)
+node tests/sim/hs_pt4.js --n 30            # headless high-speed playtests with child models and the voice queue
 ```
-URL switches: `?speed=8&bot=1&autostart=1&autorestart=1&seed=3&mute=1&debug=1&age=5&lang=vi&level=2&novoice=1&skill=0.6`
-(never saved). `window.BT.debug` exposes the world, state and controls.
+`functional.js` takes about 10 minutes. Run it in the background (`nohup node tests/e2e/functional.js > tests/out/f.log
+2>&1 &`) or with fewer groups; a run killed by a 10-minute tool timeout shows false "browser closed" failures.
+The e2e tests need Playwright with Chromium (`require('playwright')`).
 
-Reports from the test team are in `docs/reports/`.
+URL switches (never saved): `?speed=8&bot=1&autostart=1&autorestart=1&seed=3&mute=1&debug=1&age=5&lang=vi&level=2&novoice=1&skill=0.6`.
+`window.BT.debug` exposes the world, the renderer, state and controls.
+
+Design contract: `docs/DESIGN.md`; tuned numbers: `docs/MECHANICS.md`; voice: `docs/VOICE.md`; test-team reports (with the
+fixes applied): `docs/reports/`.

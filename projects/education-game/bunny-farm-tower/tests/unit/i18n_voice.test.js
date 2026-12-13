@@ -183,8 +183,19 @@ eq(I.t('en', 'ui.tapMomo'), 'Tap Momo to hear it again', 'en tapMomo');
 for (const lang of I.langs) eq(I.t(lang, 'ui.tapLulu'), I.t(lang, 'ui.tapMomo'), lang + ' ui.tapLulu is an alias of ui.tapMomo');
 ok(!I.has('en', 'ui.tapBim') && !I.has('vi', 'ui.tapBim'), 'ui.tapBim removed');
 eq(I.t('en', 'ui.dragHint'), 'Tap a crate to hoist it up to the tower', 'en ui.dragHint talks about tapping + the hoist');
-eq(I.t('en', 'stillDrag', {}, r0), 'Let go over the tower!', 'en stillDrag');
-eq(I.t('vi', 'stillDrag', {}, r0), 'Bé thả thùng lên trên tháp nhé!', 'vi stillDrag');
+eq(I.t('en', 'stillDrag', {}, r0), 'Let go, and the hoist lifts it!', 'en stillDrag');
+eq(I.t('vi', 'stillDrag', {}, r0), 'Bé thả tay ra, ròng rọc sẽ kéo lên!', 'vi stillDrag');
+// functional QA P2-2: 'miss' / 'stillDrag' give ONE instruction — tap, the hoist lifts it (no "let go above the tower")
+for (const lang of I.langs) for (const k of ['miss', 'stillDrag']) {
+  const list = [].concat(I.raw(lang, k));
+  ok(list.length >= 3, lang + ' ' + k + ' has variety');
+  for (const t of list) {
+    ok(lang === 'en' ? /\b(tap|hoist|hook)\b/i.test(t) : /(chạm|ròng rọc|móc câu)/i.test(t), lang + ' ' + k + ' tap / hoist wording: ' + t);
+    ok(lang === 'en' ? !/(above|over) the tower/i.test(t) : !/(trên tháp|lên tháp)/i.test(t), lang + ' ' + k + ' no "let go over the tower": ' + t);
+  }
+}
+eq([].concat(I.raw('en', 'miss')).length, [].concat(I.raw('vi', 'miss')).length, 'miss: EN and VI the same number of lines');
+eq([].concat(I.raw('en', 'talk.yes')).length, [].concat(I.raw('vi', 'talk.yes')).length, 'talk.yes in both languages');
 eq(I.t('en', 'ui.chapter', { n: 2 }), 'Chapter 2', 'en chapter');
 eq(I.t('vi', 'ui.chapter', { n: 3 }), 'Chương 3', 'vi chapter');
 eq(I.t('en', 'weather.0'), 'Good morning, farm!', 'weather 0 morning (DESIGN §6)');

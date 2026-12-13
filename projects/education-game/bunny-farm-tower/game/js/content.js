@@ -65,7 +65,10 @@
   var DIFFICULTY = ['colors', 'animals', 'size', 'shapes', 'letters', 'count', 'lower', 'initial', 'add', 'sub', 'oddeven'];
 
   // ---- tables (DESIGN §5.1)
-  var BLOCKS = { 3: [2, 2, 3, 3], 4: [2, 2, 3, 4], 5: [3, 3, 4, 5], 6: [3, 4, 4, 5], 7: [3, 4, 4, 5] };   // blocks per tower, by round (QA P2-4: the tallest 4th tower was cut in 61 % of age-4 and 88–98 % of age-5–7 chapters; the 4th tower is the big one)
+  // playtest 2b: a 1-crate warm-up tower at ages 3–4 and lighter tables at 5–7 bring the 4th (tallest) tower back inside the
+  // chapter budget (skipped 66 / 67 / 99 / 82 / 51 % → 15 / 53 / 28 / 34 / 12 % with voice on). Not [2, 2, 2, 4] at age 4:
+  // count-up towers 1 and 2 would be identical.
+  var BLOCKS = { 3: [1, 2, 2, 3], 4: [1, 2, 3, 4], 5: [2, 2, 3, 4], 6: [3, 3, 4, 4], 7: [3, 3, 4, 4] };   // blocks per tower, by round (QA P2-4: the tallest 4th tower was cut in 61 % of age-4 and 88–98 % of age-5–7 chapters; the 4th tower is the big one)
   var MAX_BLOCKS = 5, MAX_CHOICES = 4;
   var COUNT_RANGE = { 3: [1, 4], 4: [1, 5], 5: [1, 10], 6: [2, 10], 7: [3, 10] };   // dots rounds (dice dots 1–10)
   var SMALL_SCALE = 0.72;                                                  // a small block is 0.72 × LW and 0.72 × LH (DESIGN §4.2)
@@ -172,8 +175,9 @@
   }
 
   /**
-   * makeRound(topic, { age, lang, rng, roundIndex, surprise, avoid? }) → round. `avoid` = the previous round's last ask:
-   * the first ask of this round never repeats it (count-up excepted).
+   * makeRound(topic, { age, lang, rng, roundIndex, surprise, avoid?, avoidRounds? }) → round. `avoid` = the previous round's last ask:
+   * the first ask of this round never repeats it (count-up excepted). `avoidRounds` = roundSig()s of the chapter's earlier towers:
+   * the new tower is never identical to one of them (playtest P3-5; falls back after 60 tries).
    */
   function makeRound(topic, o) {
     o = o || {};
@@ -182,17 +186,23 @@
     var n = o.blocks ? Math.max(1, Math.min(MAX_BLOCKS, o.blocks)) : blocksFor(topic, age, ri);
     var k = o.choices ? Math.max(2, Math.min(MAX_CHOICES, o.choices)) : choicesFor(topic, age, ri);
     var av = o.avoid && o.avoid.promptKey !== 'p.countUp' ? o.avoid.promptKey + JSON.stringify(o.avoid.params) : null;
-    var r = null, err = null;
+    var avR = o.avoidRounds || [], r = null, err = null;
     for (var attempt = 0; attempt < 60; attempt++) {
       r = buildRound(topic, age, lang, rng, ri, n, k);
       r.surprise = o.surprise || null;
       err = validate(r);
       if (!err && av && attempt < 59 && r.asks[0].promptKey + JSON.stringify(r.asks[0].params) === av) { err = 'repeats the previous ask'; continue; }
+      if (!err && avR.length && attempt < 59 && avR.indexOf(roundSig(r)) >= 0) { err = 'repeats an earlier round'; continue; }
       if (!err) break;
     }
     if (err) throw new Error('BT.Content: invalid round (' + topic + ', age ' + age + '): ' + err);
     r.seed = (rng.next() * 4294967296) >>> 0;
     return r;
+  }
+
+  /** Identity of a whole tower (every ask: prompt, params, the set of choices) — makeRound's avoidRounds. */
+  function roundSig(r) {
+    return r.asks.map(function (a) { return a.promptKey + JSON.stringify(a.params) + ':' + a.choices.map(blockKey).sort().join(','); }).join(';');
   }
 
   function finishAsk(promptKey, params, answerBlock, distractors, rng) {
@@ -569,7 +579,7 @@
   }
 
   BT.Content = {
-    makeRound: makeRound, makeTalk: makeTalk, validate: validate, matches: matches, blockKey: blockKey,
+    makeRound: makeRound, roundSig: roundSig, makeTalk: makeTalk, validate: validate, matches: matches, blockKey: blockKey,
     topicsFor: topicsFor, blocksFor: blocksFor, choicesFor: choicesFor,
     TOPICS: ALL_TOPICS, DIFFICULTY: DIFFICULTY, COLORS: COLORS, COLORS5: COLORS5, SHAPES: BT.SHAPES, SHAPES4: SHAPES4,
     ANIMALS: BT.ANIMALS, SOUND_ANIMALS: SOUND_ANIMALS, CLUES: BT.ANIMAL_SOUND, CLUE_AVOID: BT.CLUE_AVOID, WORD_OF: WORD_OF, BLOCKS: BLOCKS, MAX_BLOCKS: MAX_BLOCKS, MAX_CHOICES: MAX_CHOICES,

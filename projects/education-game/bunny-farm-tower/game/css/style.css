@@ -132,6 +132,8 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
   font-weight: 800; line-height: 1.15; color: var(--ink); transform-origin: 0 60%; cursor: pointer; }
 .bubble::before { content: ""; position: absolute; left: -16px; top: 54%; border: 12px solid transparent; border-right: 18px solid #e3c98f; transform: translateY(-50%); }
 .bubble::after { content: ""; position: absolute; left: -10px; top: 54%; border: 10px solid transparent; border-right: 14px solid #fffdf6; transform: translateY(-50%); }
+.bubble { transition: opacity .25s ease; }
+.bubble.hop { opacity: 0; transition: opacity .15s ease; pointer-events: none; }   /* visual QA P1-2: faded during the super hop */
 .bubble.say { animation: say .35s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes say { from { transform: scale(.85); } }
 

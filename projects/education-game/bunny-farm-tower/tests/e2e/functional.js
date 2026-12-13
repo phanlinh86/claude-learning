@@ -1339,6 +1339,8 @@ async function gHoist(check) {
   for (const d of [DEV.iphoneP, DEV.ipadL, DEV.iphoneL]) {
     const c = await open(d, 'mute=1&seed=13&age=4');
     const tag = `hoist/${d.name}`;
+    // the default first tower is a 1-crate warm-up (playtest 2b): this group needs a 3-crate tower (right, wrong, rotation, hop)
+    await c.page.evaluate(() => { BT.debug.world.cfg.blocksByRound = [3, 3, 4, 4]; });
     await begin(c); await sleep(800);
     const geo = await c.page.evaluate(() => { const L = BT.debug.world.layout, s = L.beam && BT.debug.toScreen(L.beam.x0, L.beam.y), e = L.beam && BT.debug.toScreen(L.beam.x1, L.beam.y); return { beam: L.beam || null, s, e, hoist: BT.debug.world.hoist || null }; });
     check(`${tag}: layout.beam {y, x0 < x1} on screen and w.hoist exists`, geo.beam && geo.beam.x0 < geo.beam.x1 && geo.s.y > 0 && geo.s.y < d.viewport.height && geo.s.x >= 0 && geo.e.x <= d.viewport.width && !!geo.hoist, geo);
@@ -1429,9 +1431,83 @@ async function gHoist(check) {
   }
 }
 
+/* Functional QA P1-1: a SLOW tap (finger still, held 0.45 / 0.9 s) on the right crate sends it with the hoist — never a miss. */
+async function gSlowTap(check) {
+  for (const d of [DEV.iphoneP, DEV.ipadL]) for (const ms of [450, 900]) {
+    const c = await open(d, 'mute=1&seed=13&age=4');
+    const tag = `slowtap/${d.name} ${ms} ms`;
+    await begin(c); await sleep(300);
+    await clearEv(c.page);
+    const r = (await piecesInfo(c.page)).find(i => i.right);
+    await tapAt(c, r, ms);
+    const st = await waitEv(c.page, 'stack', 5000);
+    const ev = await evTypes(c.page);
+    check(`${tag}: still press → tapPiece + drop (tap) → stack, no miss`, st && ev.includes('tapPiece') && ev.includes('grab') && !ev.includes('miss') && (await evOf(c.page, 'drop')).some(e => e.via === 'tap'), ev);
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
+/* Visual QA P2-3: the finale hens are gone (cleared on 'deal') before the next round's crates can be tapped; they are drawn
+ * behind the crates. A bot plays 3 towers at speed 1. */
+async function gHens(check) {
+  for (const d of [DEV.iphoneL, DEV.iphoneP]) {
+    const c = await open(d, 'mute=1&seed=41&age=4');
+    const tag = `hens/${d.name}`;
+    await c.page.evaluate(() => {
+      window.__hen = { seen: 0, bad: [] };
+      const R = BT.debug.render(), fx0 = R._fx.bind(R);
+      R._fx = function (dt) {
+        const w = BT.debug.world, hens = this.fx.filter(f => f.k === 'hen' && f.t >= 0).length;
+        if (hens) window.__hen.seen++;
+        if (hens && w.state === 'round' && (w.phase === 'ask' || (w.phase === 'deal' && w.pieces.some(p => p.askIdx === w.ask))))
+          window.__hen.bad.push({ phase: w.phase, round: w.round, ask: w.ask });
+        return fx0(dt);
+      };
+    });
+    await c.page.evaluate(() => { BT.debug.setBot(true, 1); BT.debug.setSpeed(2); BT.debug.startGame(); });
+    await c.page.waitForFunction(() => window.__ev.filter(e => e.type === 'roundDone').length >= 3 || BT.debug.world.state === 'talk', null, { timeout: 120000, polling: 250 }).catch(() => {});
+    await c.page.waitForFunction(() => BT.debug.world.state !== 'round' || BT.debug.world.phase === 'ask', null, { timeout: 15000, polling: 100 }).catch(() => {});
+    await sleep(500);
+    const h = await c.page.evaluate(() => window.__hen);
+    check(`${tag}: the hens came out at the finale`, h.seen > 0, h);
+    check(`${tag}: no hen on screen once the next round's crates are dealt`, h.bad.length === 0, h.bad.slice(0, 5));
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
+/* Functional QA P3-3: Talk time — a wrong answer, then a tap on the glowing right one → talkRetry ("Yes!"), no extra star. */
+async function gTalkRetry(check) {
+  for (const [d, lang] of [[DEV.iphoneL, 'en'], [DEV.ipadP, 'vi']]) {
+    const c = await open(d, `mute=1&seed=71&age=4&lang=${lang}`);
+    const tag = `talkretry/${d.name} ${lang}`;
+    await startGame(c, 2);
+    await toTalk(c);
+    const tk = await c.page.evaluate(() => { const t = BT.debug.world.talk; return { answerId: t.answerId, ids: t.choices.map(c => c.id) }; });
+    const s0 = await c.page.evaluate(() => BT.debug.world.stars);
+    await clearEv(c.page);
+    await tapEl(c, `#talkChoices button[data-id="${tk.ids.find(i => i !== tk.answerId)}"]`); await sleep(300);
+    const tr = await evOf(c.page, 'talkResult');
+    const glow = await c.page.evaluate(id => document.querySelector(`#talkChoices button[data-id="${id}"]`).className, tk.answerId);
+    check(`${tag}: wrong answer → talkResult wrong, the right one glows`, tr.length === 1 && tr[0].correct === false && /glow/.test(glow), { tr, glow });
+    const n0 = await vlen(c.page);
+    await tapEl(c, `#talkChoices button[data-id="${tk.answerId}"]`); await sleep(300);
+    const rr = await evOf(c.page, 'talkRetry'), lines = await vsince(c.page, n0);
+    const yes = await c.page.evaluate(l => [].concat(BT.I18N.raw(l, 'talk.yes')), lang);
+    check(`${tag}: tap on the glowing right one → talkRetry + "Yes!" line, no star`, rr.length === 1 && lines.some(l => yes.includes(l)) && (await c.page.evaluate(() => BT.debug.world.stars)) === s0, { rr, lines, yes });
+    await setSpeed(c.page, 3);
+    const nx = await c.page.waitForFunction(() => BT.debug.world.level === 1 && BT.debug.mode === 'play', null, { timeout: 15000 }).then(() => true).catch(() => false);
+    check(`${tag}: the next chapter starts`, nx, await wstate(c.page));
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
 const GROUPS = { boot: gBoot, lang: gLang, gate: gGate, settings: gSettings, flags: gFlags, volume: gVolume, drag: gDrag, wrong: gWrong,
   miss: gMiss, tap: gTap, poke: gPoke, multi: gMulti, talk: gTalk, pause: gPause, visibility: gVisibility, rotate: gRotate,
-  idle: gIdle, countup: gCountUp, bot: gBot, done: gDone, layout: gLayout, bird: gBird, tapx: gTapX, words: gWords, hoist: gHoist };
+  idle: gIdle, countup: gCountUp, bot: gBot, done: gDone, layout: gLayout, bird: gBird, tapx: gTapX, words: gWords, hoist: gHoist,
+  slowtap: gSlowTap, hens: gHens, talkretry: gTalkRetry };
 
 (async () => {
   const bad = ONLY.filter(g => !GROUPS[g]);

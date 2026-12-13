@@ -140,8 +140,11 @@
   }
 
   /* ---------- game flow ---------- */
+  let sessionRounds = 0;   // towers this session (the 'deal' line opens every session, not only the first after loading)
+  const hopBubble = on => { const b = $('bubble'); if (b) b.classList.toggle('hop', !!on); };   // visual QA P1-2
   function startGame() {
     BT.Audio.unlock();
+    sessionRounds = 0; hopBubble(false);
     world.setAge(curAge()); world.setLang(curLang());
     world.lastTopics = BT.Storage.getJSON('lastTopics', null);   // chapters rotate between sessions
     world.newSession({ lastTopics: world.lastTopics });
@@ -156,7 +159,7 @@
     requestAnimationFrame(() => { updateHudStarTarget(); placeBubble(); applySize(); });
   }
   function goTitle() {
-    mode = 'title';
+    mode = 'title'; hopBubble(false);
     if (BT.Voice) BT.Voice.stop();
     BT.Audio.stopMusic();
     BT.UI.only('scrTitle'); BT.UI.show('hud', false); BT.UI.say('');
@@ -224,13 +227,13 @@
         render.prewarm(world.layout, e.level);
         break;
       case 'round': {
-        lastRoundEvt = e; stats.rounds++; idleSaid = 0; lastAsk = null; lastPromptText = '';
+        lastRoundEvt = e; stats.rounds++; sessionRounds++; idleSaid = 0; lastAsk = null; lastPromptText = ''; hopBubble(false);
         BT.UI.setDots(world.roundsPerLevel || 4, e.round % (world.roundsPerLevel || 4));
         surpriseLine = e.surprise ? T('surprise.' + e.surprise) : '';
-        if (stats.rounds === 1) { const d = T('deal'); if (d && d !== 'deal') { BT.UI.say(d); speak(d); } }
+        if (sessionRounds === 1) { const d = T('deal'); if (d && d !== 'deal') { BT.UI.say(d); speak(d); } }
         break;
       }
-      case 'deal': BT.Audio.play('appear'); break;
+      case 'deal': BT.Audio.play('appear'); if (render.clearHens) render.clearHens(); break;   // visual QA P2-3: no hen on an answer crate
       case 'dealLand': {   // a crate drops into its slot on the grass: small wooden tok + a little hay puff
         BT.Audio.play('deal');
         if ((e.impact == null || e.impact > 0.05) && e.x != null) render.burst('hay', e.x, e.y, { w: (L.LW || 139) * 0.7, n: 3 });
@@ -331,12 +334,14 @@
       case 'superHop': {   // Momo crouches and leaps up beside the tower
         BT.Audio.play('whee');
         const M = L.momo; if (M || e.x != null) render.burst('whoosh', e.x != null ? e.x : M.x, e.y != null ? e.y : M.y, {});
-        { const bl = T('blow'); if (bl && bl !== 'blow' && !voiceBusy()) speak(bl); }   // "Super hop! Munch munch… yummy!" (TTS lags: say it at take-off)
+        // "Super hop! Munch munch… yummy!" — QUEUED behind the count line (playtest P3-4: the !voiceBusy() check skipped it every time)
+        { const bl = T('blow'); if (bl && bl !== 'blow') speak(bl); }
+        hopBubble(true);   // visual QA P1-2: the bubble fades so Momo's face is never hidden at the apex (back on 'munch')
         break;
       }
       case 'grabCarrot': BT.Audio.play('grabCarrot'); render.burst('sparkles', e.x != null ? e.x : view.W / 2, e.y != null ? e.y : view.H / 3); break;
       case 'munch': {   // back on the ground: munch munch
-        BT.Audio.play('munch');
+        BT.Audio.play('munch'); hopBubble(false);
         if (world.momo && world.momo.mood !== 'blow') { world.momo.mood = 'blow'; world.momo.moodT = 1.2; }
         const M = L.momo; const mx = e.x != null ? e.x : (M ? M.x + 50 : view.W / 3), my = e.y != null ? e.y : (M ? M.y - M.h * 0.55 : view.H / 2);
         render.burst('crumbs', mx, my, {});
@@ -348,7 +353,7 @@
         BT.Audio.play('petals'); BT.Audio.play('collect', { i: 3 });
         { const T0 = world.tower || {}, tx = T0.x || (L.tower && L.tower.x) || e.x || view.W / 2, th = (T0.n || (T0.blocks && T0.blocks.length) || 3) * (L.LH || 99);
           const top = ((L.tower && L.tower.baseTop) || view.H * 0.7) - th;
-          render.burst('petalConfetti', tx, top - 40, { w: (L.LW || 139) * 2.6 }); }
+          render.burst('petalConfetti', tx, top - 40, { w: (L.LW || 139) * 2.6, delay: 0.7 }); }   // visual QA P2-4: after the butterflies (≈ 1 s after flowersOut)
         render.burst('hens', 0, 0, { y: L.groundY });
         setTimeout(() => BT.Audio.play('hens'), 900 / speed);
         if (weather.burst) weather.burst(e.x, e.y, { kind: 'confetti', n: 20 });
@@ -367,7 +372,7 @@
       case 'gust': {
         BT.Audio.play('gust');
         if (world.momo) { world.momo.mood = 'hold'; world.momo.moodT = 1.8; }
-        const gl = T('gust'); if (gl && gl !== 'gust') speak(gl, { interrupt: canInterrupt() });
+        const gl = T('gust'); if (gl && gl !== 'gust') speak(gl);   // queued: never cuts the stack praise (functional QA P3-2)
         break;
       }
       case 'bird': {
@@ -382,7 +387,7 @@
         speak(T('bird.tap'), { interrupt: canInterrupt() });
         break;
       }
-      case 'talk': BT.UI.say(''); BT.UI.setDots(world.roundsPerLevel || 4, world.roundsPerLevel || 4); openTalk(e.talk || world.talk); break;
+      case 'talk': hopBubble(false); BT.UI.say(''); BT.UI.setDots(world.roundsPerLevel || 4, world.roundsPerLevel || 4); openTalk(e.talk || world.talk); break;
       case 'talkAsk': {   // no answer yet: ask again, and after the 2nd re-ask glow the right answer
         const tk = e.talk || world.talk;
         if (tk && e.n <= 3) speak(T(tk.promptKey, tk.params || {}), { priority: true });   // stop talking to an empty room
@@ -401,14 +406,21 @@
         } else {
           BT.Audio.play('wrong');
           speak(BT.I18N.talkWrong ? BT.I18N.talkWrong(curLang(), ans.kind, ans.value) : T('talk.wrong', { answer: NAME(ans.kind, ans.value) }), { interrupt: true });
+          BT.UI.glowTalk(e.answerId);   // … tap me!
         }
         break;
       }
+      case 'talkRetry':   // the child tapped the glowing right answer after a miss: a happy "Yes!" (no star)
+        BT.Audio.play('talkRight');
+        BT.UI.markTalk(e.choiceId, e.choiceId);
+        speak(T('talk.yes'), { interrupt: true });
+        break;
       case 'levelDone':
         BT.Audio.play('level'); BT.UI.say('');
         if (mode === 'talk') { mode = 'play'; BT.UI.only(); }
         break;
       case 'sessionDone': {
+        hopBubble(false);
         BT.Audio.play('fanfare');
         wxSet(3, {});                              // the starry-night party
         if (weather.party) weather.party(true);
@@ -434,7 +446,8 @@
     mode = 'talk';
     if (world.cancelDrag) world.cancelDrag();
     const canMic = S.mic && BT.Voice && BT.Voice.canListen && BT.Voice.canListen() && !FLAGS.bot;
-    BT.UI.openTalk(talk, curLang(), id => { BT.Audio.play('click'); world.talkAnswer(id); }, canMic, curAge());
+    // after a wrong answer the glowing right one can still be tapped once for a "Yes!" (functional QA P3-3; no star)
+    BT.UI.openTalk(talk, curLang(), id => { BT.Audio.play('click'); if (world.talkAnswered) { if (world.talkRetry) world.talkRetry(id); } else world.talkAnswer(id); }, canMic, curAge());
     const q = T(talk.promptKey, talk.params || {});
     speakPrompt(T('talk.intro') + ' ' + q, { priority: true });   // queued after the round's praise, not cutting it off
   }
