@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — content distribution report (report-only): answer values per topic × age, answer slot position,
+// Momo's Farm Tower — content distribution report (report-only): answer values per topic × age, answer slot position,
 // distractor variety, prompt repeats inside a chapter.   node tests/sim/content_stats.js [chapters=400]
 'use strict';
 const L = require('./lib');

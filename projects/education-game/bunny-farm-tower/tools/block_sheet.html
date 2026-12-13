@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Contact sheet for BT.BlockArt shell blocks (character artist B). Open directly or via `node tools/block_sheet.js`.
-     ?panel=sand|water|dark draws one panel only (default: all three stacked). ?dpr=2 for retina. -->
+<!-- Contact sheet for BT.BlockArt wooden crates (character artist B). Open directly or via `node tools/block_sheet.js`.
+     ?panel=grass|night draws one panel only (default: both stacked). ?dpr=2 for retina. -->
 <html><head><meta charset="utf-8"><title>Block sheet</title>
 <style>body{margin:0;background:#222}canvas{display:block}</style></head>
 <body><canvas id="c"></canvas>
@@ -9,10 +9,10 @@
 <script>
 (function () {
   var BA = BT.BlockArt;
-  var ANIMALS = BT.ANIMALS || ['fish', 'crab', 'turtle', 'whale', 'seahorse', 'dolphin', 'jellyfish', 'shrimp'];
+  var ANIMALS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'cat'];
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var SHAPES = BT.SHAPES || ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  var PANELS = { sand: '#F1E2BE', water: '#7FD0E3', dark: '#17364A' };
+  var PANELS = { grass: '#B9D39A', night: '#1E2A52' };
   var qp = new URLSearchParams(location.search), only = qp.get('panel');
   var LW = 139, LH = 99, W = 1800;
   var imgs = {};
@@ -35,7 +35,7 @@
       .concat([{ kind: 'parity', value: 'odd' }, { kind: 'parity', value: 'even' }]));
     R.push([{ kind: 'size', value: 'big', size: 'big', color: 'orange' }, { kind: 'size', value: 'small', size: 'small', color: 'orange', scale: 0.72 },
             { kind: 'size', value: 'big', size: 'big', color: 'blue' }, { kind: 'size', value: 'small', size: 'small', color: 'blue' },
-            { kind: 'size', value: 'big', size: 'big', animal: 'crab' }, { kind: 'size', value: 'small', size: 'small', animal: 'crab' }]);
+            { kind: 'size', value: 'big', size: 'big', animal: 'pig' }, { kind: 'size', value: 'small', size: 'small', animal: 'pig' }]);
     return R;
   }
 
@@ -54,24 +54,42 @@
       row.forEach(function (b, i) { cell(g, b, x0 + pad + LW / 2 + (i % 10) * step, y + 14 + LH / 2 + Math.floor(i / 10) * (LH + 22), 1, { id: i }); });
       y += Math.ceil(row.length / 10) * (LH + 22) + 6;
     });
-    // a stacked tower (ridge seeds vary by id) on the shell tray, with flowers on top (as world.flowerOffsets places them)
+    // size samples (LH 70 / 80 / 90 / 99 / 110 — small phone … iPad) with an age-typical crate each: 3 colour, 4 eggs, 5 animal, 6 letter, 7 sum
+    var ax = x0 + pad, samples = [[70, { kind: 'color', value: 'yellow', color: 'yellow' }], [80, { kind: 'dots', value: 4, n: 4 }],
+      [90, { kind: 'animal', value: 'sheep', animal: 'sheep' }], [99, { kind: 'letter', value: 'M', text: 'M' }], [110, { kind: 'text', value: '2 + 3', text: '2 + 3' }],
+      [70, { kind: 'shape', value: 'heart', shape: 'heart', color: 'pink' }], [70, { kind: 'dots', value: 5, n: 5 }], [70, { kind: 'animal', value: 'cat', animal: 'cat' }], [70, { kind: 'number', value: 7, n: 7, text: '7' }]];
+    samples.forEach(function (sm, i) {
+      var lh = sm[0], lw = Math.round(lh * 1.4);
+      g.save(); g.translate(ax + lw / 2, y + 14 + 55); BA.drawBlock(g, sm[1], lw, lh, { dpr: DPR, img: img, id: i + 5 }); g.restore();
+      ax += lw + 16;
+    });
+    y += 130;
+    // a stacked tower (grain seeds vary by id) on the pallet, with sunflowers on the LEFT side (as world.flowerOffsets places them)
     var bx = x0 + pad + 120, by = y + 6 * LH + 40;
     g.save(); g.translate(bx, by + 2); BA.drawPlate(g, LW * 1.25, LH * 0.3); g.restore();
     ['red', 'yellow', 'blue', 'green', 'purple', 'orange'].forEach(function (c, i) {
       g.save(); g.translate(bx, by - LH / 2 - i * LH); BA.drawBlock(g, { kind: 'color', value: c, color: c }, LW, LH, { dpr: DPR, id: i }); g.restore();
     });
-    var topY = by - 6 * LH + LH * 0.06, ph = Math.round(0.33 * LH);
-    [-56, -42, -29, -16, -3].forEach(function (f, i) { g.save(); g.translate(bx + f, topY); BA.drawFlower(g, ph, 1, 0, 0.4 + i); g.restore(); });
-    // flower states: lit 0→1, out 0→1 (1x, h = 0.4·LH) and 3x
-    var cx = x0 + 330, py = by - 470, h1 = Math.round(0.4 * LH);
-    [0, 0.3, 0.6, 1].forEach(function (l, i) { g.save(); g.translate(cx + i * 46, py); BA.drawFlower(g, h1, l, 0, i * 0.37); g.restore(); });
-    [0.15, 0.35, 0.55, 0.75, 0.88, 0.95].forEach(function (o, i) { g.save(); g.translate(cx + (i + 4) * 46, py); BA.drawFlower(g, h1, 1, o, 0.2); g.restore(); });
-    [[0, 0], [1, 0], [1, 0.4], [1, 0.9]].forEach(function (s, i) { g.save(); g.translate(cx + 520 + i * 110, py + 40); g.scale(3, 3); BA.drawFlower(g, h1, s[0], s[1], 0.3); g.restore(); });
-    // bubbles: sizes 4 → 60, alpha 1 / 0.5
-    [4, 7, 11, 18, 28, 44, 60].forEach(function (r, i) { g.save(); g.translate(cx + 30 + i * 80 + r * 0.2, by - 300); BA.drawBubble(g, r, 1); g.restore(); });
-    g.save(); g.translate(cx + 640, by - 300); BA.drawBubble(g, 40, 0.5); g.restore();
-    // a block in its lift bubble
-    g.save(); g.translate(cx + 860, by - 300); BA.drawBlock(g, { kind: 'color', value: 'green', color: 'green' }, LW, LH, { dpr: DPR, lift: 1, id: 2 }); BA.drawBubble(g, LW * 0.68, 1); g.restore();
+    var fh = Math.round(0.8 * LH);
+    for (var fi = 0; fi < 6; fi++) { g.save(); g.translate(bx - LW / 2 - 0.55 * 0.19 * fh, by - fi * LH - LH / 2 + 0.29 * fh); BA.drawFlower(g, fh, fi < 4 ? 1 : 0, 0, 0.4 + fi); g.restore(); }
+    // sunflower states: lit 0→1, out 0→1 (1x) and 3x
+    var cx = x0 + 330, py = by - 520, h1 = fh;
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (l, i) { g.save(); g.translate(cx + i * 46, py); BA.drawFlower(g, h1, l, 0, i * 0.37); g.restore(); });
+    [0.1, 0.25, 0.4, 0.6, 0.8, 0.92].forEach(function (o, i) { g.save(); g.translate(cx + (i + 5) * 46, py); BA.drawFlower(g, h1, 1, o, 0.2 + i * 0.13); g.restore(); });
+    [[0, 0], [0.5, 0], [1, 0], [1, 0.2], [1, 0.5]].forEach(function (st, i) { g.save(); g.translate(cx + 560 + i * 130, py - 10); g.scale(3, 3); BA.drawFlower(g, h1 * 0.6, st[0], st[1], 0.3 + i * 0.05); g.restore(); });
+    // the hoist hook: closed / half / open at s = 1 and s = 2, and holding a crate (crate top at HOOK.reach)
+    var hx0 = cx + 20, hy0 = by - 380, H = BA.HOOK || { reach: 66 };
+    [0, 0.5, 1].forEach(function (o, i) {
+      g.save(); g.translate(hx0 + i * 50, hy0); g.strokeStyle = '#8A6A44'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -30); g.lineTo(0, 0); g.stroke(); BA.drawHook(g, 1, o); g.restore();
+      g.save(); g.translate(hx0 + 190 + i * 90, hy0 - 20); g.strokeStyle = '#8A6A44'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 0); g.stroke(); BA.drawHook(g, 2, o); g.restore();
+    });
+    [[0, 0.0, 'red'], [0, 0.2, 'yellow'], [1, 0, 'green']].forEach(function (st, i) {
+      g.save(); g.translate(hx0 + 520 + i * 190, hy0 - 20); g.rotate(st[1]);
+      g.strokeStyle = '#8A6A44'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -40); g.lineTo(0, 0); g.stroke();
+      g.save(); g.translate(0, H.reach + LH / 2 + st[0] * 20); BA.drawBlock(g, { kind: 'color', value: st[2], color: st[2] }, LW, LH, { dpr: DPR, id: i }); g.restore();
+      BA.drawHook(g, 1, st[0]);
+      g.restore();
+    });
     // glow / lift states
     [{ glow: 0.5 }, { glow: 1 }, { lift: 1 }, { glow: 1, lift: 1 }].forEach(function (o, i) {
       g.save(); g.translate(cx + 30 + LW / 2 + i * (LW + 50), by - 150); if (o.lift) g.scale(1.08, 1.08);
@@ -79,18 +97,19 @@
     });
     // old API: drawBlock(ctx, block, S, opt)
     g.save(); g.translate(cx + 30 + LW / 2, by - 10); BA.drawBlock(g, { kind: 'dots', value: 4, n: 4 }, 124, { dpr: DPR }); g.restore();
-    // fish confetti (palette + hex tints), 1x and 3x; ghost hand at several tap phases; glow
+    // petal confetti (palette + hex tints), 1x and 3x; ghost hand at several tap phases; glow; one bubble
     var sx = cx + 230;
     COLORS.forEach(function (c, i) { g.save(); g.translate(sx + i * 34, by - 20); BA.drawSprinkle(g, 22, c, (i - 3) * 0.5); g.restore(); });
-    ['#FFFFFF', '#BFE8D8', '#DCCDF3'].forEach(function (c, i) { g.save(); g.translate(sx + (i + 7) * 34, by - 20); BA.drawSprinkle(g, 22, c, i); g.restore(); });
+    ['#FFFFFF', '#F7D774', '#DCCDF3'].forEach(function (c, i) { g.save(); g.translate(sx + (i + 7) * 34, by - 20); BA.drawSprinkle(g, 22, c, i); g.restore(); });
     ['red', 'yellow', 'blue'].forEach(function (c, i) { g.save(); g.translate(sx + i * 90, by + 30); g.scale(3, 3); BA.drawSprinkle(g, 22, c, 0); g.restore(); });
     [0.1, 0.45, 0.55, 0.8].forEach(function (t, i) { g.save(); g.translate(sx + 380 + i * 90, by - 70); BA.drawGhostHand(g, 80, t); g.restore(); });
     g.save(); g.translate(sx + 840, by - 10); BA.drawGlow(g, 120, 72, 0, 1); g.strokeStyle = 'rgba(255,255,255,.5)'; g.strokeRect(-60, -36, 120, 72); g.restore();
+    g.save(); g.translate(sx + 1000, by - 10); BA.drawBubble(g, 30, 1); g.restore();
     y = by + 80;
     // 3x row: colour, shape, dots 5, dots 8, number+dots 4, animal, letter
     var big = [{ kind: 'color', value: 'red', color: 'red' }, { kind: 'shape', value: 'star', shape: 'star', color: 'yellow' },
       { kind: 'dots', value: 5, n: 5 }, { kind: 'dots', value: 8, n: 8 }, { kind: 'number', value: 4, n: 4, text: '4', showDots: true },
-      { kind: 'animal', value: 'turtle', animal: 'turtle' }, { kind: 'letter', value: 'B', text: 'B' }, { kind: 'color', value: 'blue', color: 'blue' }];
+      { kind: 'animal', value: 'cow', animal: 'cow' }, { kind: 'letter', value: 'B', text: 'B' }, { kind: 'color', value: 'blue', color: 'blue' }];
     var s3 = 3;
     var per = Math.floor(W / (LW * s3 + 30));
     big.forEach(function (b, i) {

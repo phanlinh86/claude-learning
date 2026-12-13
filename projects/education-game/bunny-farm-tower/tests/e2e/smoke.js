@@ -1,4 +1,4 @@
-// Smoke test: boot on phone + tablet viewports, play a full session with the bot at high speed,
+// Smoke test (Momo's Farm Tower): boot on phone + tablet viewports (portrait + landscape), play a full session with the bot at high speed,
 // screenshot along the way, fail on any console error.   node tests/e2e/smoke.js
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -7,6 +7,7 @@ const OUT = path.join(__dirname, '..', 'out', 'smoke'); fs.mkdirSync(OUT, { recu
 const DEVICES = [
   { name: 'iphone-landscape', skip: !!process.env.ONLY, viewport: { width: 852, height: 393 }, dpr: 3 },
   { name: 'iphone-portrait', viewport: { width: 393, height: 852 }, dpr: 3 },
+  { name: 'ipad-portrait', viewport: { width: 820, height: 1180 }, dpr: 2 },
   { name: 'ipad-landscape', viewport: { width: 1180, height: 820 }, dpr: 2 }
 ];
 (async () => {
@@ -24,7 +25,7 @@ const DEVICES = [
     await page.waitForFunction(() => window.BT && BT.debug && BT.debug.mode === 'title', null, { timeout: 15000 });
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(OUT, d.name + '-0-title.png') });
-    // one REAL touch drag of the right block onto the tower (the bot bypasses the input layer — sister-game lesson)
+    // REAL touch input first (the bot bypasses the input layer — sister-game lesson): a tap (barn hoist) and a drag
     await page.evaluate(() => { BT.debug.setSpeed(3); BT.debug.startGame(); });
     await page.waitForFunction(() => BT.debug.world.state === 'round' && BT.debug.world.phase === 'ask', null, { timeout: 20000 });
     await page.evaluate(() => BT.debug.setSpeed(1));
@@ -32,7 +33,7 @@ const DEVICES = [
     const cdp = await ctx.newCDPSession(page);
     const pt = (x, y) => [{ x, y, id: 1 }];
     const waitAsk = () => page.waitForFunction(() => BT.debug.world.state === 'round' && BT.debug.world.phase === 'ask' && BT.debug.answerId() != null, null, { timeout: 20000 }).catch(() => {});
-    // 1) one REAL touch TAP on the right block: tap to send — a bubble lifts it onto the tower
+    // 1) one REAL touch TAP on the right crate: tap to send — the barn hoist swings it onto the tower
     let tgt = await page.evaluate(() => { const id = BT.debug.answerId(); return id != null ? { id, from: BT.debug.pieceScreen(id) } : null; });
     let before = await page.evaluate(() => BT.debug.world.tower.blocks.length);
     if (tgt) {
@@ -41,11 +42,11 @@ const DEVICES = [
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
     await page.waitForTimeout(400);
-    await page.screenshot({ path: path.join(OUT, d.name + '-0a-lift.png') });
+    await page.screenshot({ path: path.join(OUT, d.name + '-0a-hoist.png') });
     await page.waitForTimeout(2600);
     let after = await page.evaluate(() => BT.debug.world.tower.blocks.length);
-    if (!tgt || after !== before + 1) errors.push('real touch TAP did not send + stack the block ' + JSON.stringify({ tgt, before, after }));
-    // 2) one REAL touch DRAG of the next right block (drag + release still works)
+    if (!tgt || after !== before + 1) errors.push('real touch TAP did not hoist + stack the crate ' + JSON.stringify({ tgt, before, after }));
+    // 2) one REAL touch DRAG of the next right crate (drag + release still works)
     await waitAsk();
     tgt = await page.evaluate(() => { const id = BT.debug.answerId(); return id != null ? { id, from: BT.debug.pieceScreen(id), to: BT.debug.dropScreen() } : null; });
     before = await page.evaluate(() => BT.debug.world.tower.blocks.length);
@@ -62,7 +63,7 @@ const DEVICES = [
       after = await page.evaluate(() => BT.debug.world.tower.blocks.length);
       // the 2nd block may complete the warm-up tower (then the tower is cleared): count 'stack' events instead
       const st = await page.evaluate(() => (window.__smokeStacks || 0));
-      if (!(after === before + 1 || st >= 2)) errors.push('real touch drag did not stack the block ' + JSON.stringify({ tgt, before, after }));
+      if (!(after === before + 1 || st >= 2)) errors.push('real touch drag did not stack the crate ' + JSON.stringify({ tgt, before, after }));
     }
     await page.screenshot({ path: path.join(OUT, d.name + '-0b-tap.png') });
     await page.evaluate(() => { BT.debug.setBot(true, 0.7); BT.debug.setSpeed(6); });

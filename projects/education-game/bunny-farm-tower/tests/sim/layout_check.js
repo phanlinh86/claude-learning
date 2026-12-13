@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — layout sanity for a CONFIG override (report-only): slots on screen, no overlap, slot hit boxes clear of
+// Momo's Farm Tower — layout sanity for a CONFIG override (report-only): slots on screen, no overlap, slot hit boxes clear of
 // the drop zone by ≥ 44 px horizontally (landscape) and the drop zone ≥ LW/2 from the screen edge.
 //   node tests/sim/layout_check.js '{"dropPad":100}'
 'use strict';

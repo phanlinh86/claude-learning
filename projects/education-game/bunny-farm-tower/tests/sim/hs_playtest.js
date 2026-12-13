@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Momo's Farm Tower — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 60] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 4] [--tag name] [--fast]
 // Every session is simulated at full speed through the real input API (taps and drags with pointerDown/Move/Up).
 // Models: see tests/sim/hs_models.js. Also emulates main.js voice/auto-pause: idle lines spoken for the first 4 idles of an
@@ -37,7 +37,7 @@ function runOne(o) {
   const dt = 1 / 30, cap = o.cap || 1500;
   let ask = null, roundT0 = 0, chapT0 = 0, roundsInChap = 0, idleSaid = 0, roundSurprise = null, t = 0;
   while (w.state !== 'sessionDone' && t < cap) {
-    w.setBreeze(w.weather === 1 ? 0.8 : 0.08);   // main passes weather.ambient.wind (breezy ≈ 0.8)
+    w.setBreeze(Math.min(1, 0.03 + Math.abs(w.wind)));   // main: weather.setWind(world.wind) → world.setBreeze(weather.ambient.wind) (calm ≈ 0.03 + the breeze surprise)
     d.step(dt); w.update(dt); t += dt;
     const key = w.state === 'round' ? 'round:' + w.phase : w.state;
     S.phase[key] = (S.phase[key] || 0) + dt;

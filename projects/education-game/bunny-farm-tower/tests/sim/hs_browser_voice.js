@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — the REAL page at high speed with the bot, 2 back-to-back sessions per page (autorestart = "Play
+// Momo's Farm Tower — the REAL page at high speed with the bot, 2 back-to-back sessions per page (autorestart = "Play
 // again"), recording console errors, world events and every voice line (BT.Voice.say, logged even when muted) stamped with
 // the WORLD clock.   NODE_PATH=$(npm root -g) node tests/sim/hs_browser_voice.js [--ages 3,4,5,6,7] [--speed 8] [--plays 2]
 // Checks: errors, every ask has its prompt line, line rates per world minute, the same line again < 8 s, bursts, lines that

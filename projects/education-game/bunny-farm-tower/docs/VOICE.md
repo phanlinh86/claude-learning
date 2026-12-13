@@ -1,120 +1,134 @@
-# Momo's Reef Tower — Voice, language and input
+# Momo's Farm Tower — Voice, language and input
 
 Files: `game/js/i18n.js` (`BT.I18N`), `game/js/voice.js` (`BT.Voice`), `game/js/input.js` (`BT.Input`).
-Tests: `node tests/unit/i18n_voice.test.js` (≈ 51 000 checks). They cover:
+Tests: `node tests/unit/i18n_voice.test.js` (≈ 20 000 checks before content.js is rewritten; the content sweep adds
+≈ 30 000 more once `BT.ANIMALS` is the farm list). They cover:
 - every key in both languages, with identical key sets; every key the game code (main / ui / render / content / world /
   index.html) asks for exists
-- every prompt key × every value, with all params filled; `p.sound` with `{animal}`, `{animal, sound: clue id}`,
-  `{sound: clue id}` and `{sound: animal id}`
+- every prompt key × every value, with all params filled; `p.sound` with `{animal}`, `{animal, sound: sound id}`,
+  `{sound: sound id}` and `{sound: animal id}`
 - every name kind × value: name, spoken forms, digits, no-diacritic forms
-- every sea animal: name with classifier, bare name, spoken forms with and without diacritics, its clue
+- every farm animal: name with classifier, bare name, spoken forms with and without diacritics, its sound (as a question
+  phrase, as a short reaction, and as an accepted spoken answer); no spoken form is shared by two animals
 - `sayStack` / `sayWrong` / `sayTap`: exact lines, plus a sweep over all 11 topics
-- **every round and Talk time the real `content.js` makes** (ages 3–7, both languages: 1 320 rounds, ≈ 17 000 lines),
-  and `BT.ANIMAL_SOUND` = the clue ids i18n knows
-- **no old-theme word in either language**: cake, koala, Koko, cherry, candle, bee, honey, Bzzz, sprinkle, candy,
-  cookie, bake, frosting, layer, wish, Candy Village, the farm animals and their sounds; VI bánh, kem, nến, ong, kẹo,
-  anh đào, cốm, Làng Kẹo, tầng bánh, vo ve, mèo, cún, heo, bò, cừu, thỏ, gấu … (letter-bounded, so "trong" ≠ "ong")
+- **every round and Talk time the real `content.js` makes** (ages 3–7, both languages) once content.js has the farm
+  animals, and `BT.ANIMAL_SOUND` = the sound ids i18n knows
+- **no old-theme word in either language**: the whole reef (sea, reef, octopus, bubble, pearl, starfish, jellyfish,
+  jelly, puffer, bird fish, shell, coral, ocean, wave, current, fish, crab, turtle, whale, seahorse, dolphin, shrimp,
+  splash, bloop, float, block; VI biển, san hô, bạch tuộc, bong bóng, ngọc (trai), sao biển, sứa, cá, cá nóc, vỏ sò, cua,
+  rùa, tôm, dòng nước, sóng, tõm, khối, nổi) and the older games (cake, koala, Koko, candy, Lulu, jungle, fox …;
+  letter-bounded, so "trong" ≠ "ong", "các" ≠ "cá")
 - garbage events, never-negative wording, Vietnamese diacritics present
-- the EN/VI matcher (incl. "cá" vs "cá voi / cá ngựa / cá heo", "fish" vs "jelly fish"), the voice queue and interrupt
-  with a fake `speechSynthesis`, the recognizer, the tap/drag input rules and the parent hold gate
+- the EN/VI matcher (incl. "kitten" vs "chicken", "con gà mái" / "con gà" / "gà"), the voice queue and interrupt with a
+  fake `speechSynthesis`, the recognizer, the tap/drag input rules and the parent hold gate
 
-The engine (voice queue, iOS fixes, matcher, kid-proofing) is the proven one from Koko's Cake Tower. All wording is new.
+The engine (voice queue, iOS fixes, matcher, kid-proofing) is the proven one from Pip's Reef Tower / Koko's Cake Tower.
+All wording is new.
 
 ## 0. Wording principles (Momo)
-- **Momo** is a cheerful little octopus girl (peach, cream spots, a mint diving mask on her forehead). Her name is
-  written **and spoken** "Momo" in both languages. Vietnamese introduces her as "bạch tuộc Momo" ("Mình là bạch tuộc
-  Momo"); the logo is "Momo’s / Reef Tower", vi "Bạch Tuộc Momo / Tháp San Hô".
-- **Tapping is the verb.** A tap sends a block up in a bubble, so most prompts have a "Tap the …" / "Bé chạm vào …"
-  wording (tested: ≥ 10 prompt keys per language); drag hints ("Let go over the tower!") stay for children who drag.
-- **Short and concrete**: ≤ 13 words per key (tested), with the key word last ("Find the **red** block!").
+- **Momo** is a cheerful little bunny girl (oat-cream fur, straw sun hat, lilac overalls). Her name is written **and
+  spoken** "Momo" in both languages. Vietnamese introduces her as "thỏ Momo" ("Mình là thỏ Momo"); the logo is
+  "Momo’s / Farm Tower", vi "Thỏ Momo / Xếp Tháp Nông Trại"; title "Momo’s Farm Tower" / "Tháp Nông Trại của Momo".
+- **Tapping is the verb.** A tap sends a crate to the **barn hoist** (rope + hook on a trolley), so most prompts have a
+  "Tap the …" / "Bé chạm vào …" wording (tested: ≥ 10 prompt keys per language); drag hints ("Let go over the tower!")
+  stay for children who drag.
+- **Short and concrete**: ≤ 13 words per key (tested), with the key word last ("Find the **red** crate!").
 - **Reaction lines are tiny**, so they never cut off the next prompt:
-  - A landing is the name plus one sound / praise word: "Red! Plonk!". From the 2nd block on, a plain name (colour,
-    shape, size, sea animal, letter) also counts the tower (DESIGN §6): "Red! Two blocks tall!" / "Màu đỏ! Tháp cao hai
-    tầng rồi!" (`stack.tall`, ≤ 7 words EN / 9 VI, tested). Numbers, flowers, sums, clue, first-letter and small-letter
-    lines never add the height, so two numbers never collide ("Five! Two blocks tall!").
-  - A bounce is "Bloop! That’s blue. Find red!" (≤ 10 / 13 words; clue asks ≤ 12 / 13).
-  - The finished tower is counted once, by `sayTowerDone` (≤ 12 words for 6 blocks).
-- **Under-the-sea vocabulary**:
-  - EN: tap / **block** / **tower** / on top / **starfish** / **flowers** / **bubbles** / **sea current** / **bird fish**.
-  - VI: chạm / **khối** / **tháp** / lên trên / **bạn sao biển** / **ngọc trai** / **bong bóng** / **dòng nước** / **cá nóc**.
-  - Count tokens on blocks are glowing **flowers**, vi **viên ngọc** ("khối có ba viên ngọc"; "ngọc trai" also accepted).
-  - Stars are only the score ("ngôi sao").
+  - A landing is the name plus one sound / praise word: "Red! Plonk!" / "Màu đỏ! Cộp!" (a wooden *cộp*). From the 2nd
+    crate on, a plain name (colour, shape, size, farm animal, letter) also counts the tower (DESIGN §6): "Red! Two
+    crates tall!" / "Màu đỏ! Tháp cao hai tầng rồi!" (`stack.tall`, ≤ 7 words EN / 9 VI, tested). Numbers, eggs, sums,
+    sound, first-letter and small-letter lines never add the height, so two numbers never collide.
+  - A wrong crate bonks off: "Clonk! That’s blue. Find red!" / "Tưng! Thùng màu xanh dương. Tìm màu đỏ nhé!"
+    (≤ 10 / 13 words; sound asks ≤ 12 / 13).
+  - The finished tower is counted once, by `sayTowerDone` (≤ 12 words for 6 crates).
+- **Farm vocabulary**:
+  - EN: tap / **crate** / **tower** / on top / **hoist** / **golden carrot** / **eggs** / **sunflowers** → **butterflies** /
+    **super hop** + **munch** / **farm breeze** / **little robin** / **hens**.
+  - VI: chạm / **thùng** (gỗ) / **tháp** / lên trên / **ròng rọc** / **củ cà rốt vàng** / **quả trứng** / **hoa hướng
+    dương** → **bươm bướm** / nhảy thật cao + **măm măm** / **gió** (đồng) / **chim cổ đỏ** / **gà mái**.
+  - Count tokens on crates are little **eggs**, vi **quả trứng** ("thùng có ba quả trứng"; "trứng" / "cái trứng" /
+    "chấm" also accepted). Stars are only the score ("ngôi sao").
 - **Classifiers**:
-  - A block is "khối": "khối màu đỏ", "khối có hình ngôi sao", "khối số năm", "khối to".
-  - Sea animals always take "con" ("con cua", "con cá voi"), colours take "màu", shapes "hình", letters "chữ".
-- **Never negative.** A wrong block bonks off the tower and drifts home. Momo says the bounce word, names what bounced,
-  then repeats the goal: "Bloop! That’s blue. Find red!" / "Tưng! Khối màu xanh dương. Tìm màu đỏ nhé!".
-  - Maths and clue asks never give the answer away.
+  - A crate is "thùng": "thùng màu đỏ", "thùng có hình ngôi sao", "thùng số năm", "thùng to".
+  - Farm animals always take "con" ("con bò", "con gà mái"), colours take "màu", shapes "hình", letters "chữ".
+- **Never negative.** A wrong crate bonks off the tower and swings home. Momo says the bonk word, names what bonked,
+  then repeats the goal. Maths asks never give the answer away; a sound ask repeats the sound, never the animal.
   - The test bans these words in every non-UI line and every generated line: no / not / wrong / bad / fail /
     incorrect / mistake / oops / fall / crash / broken, and sai / dở / tệ / hỏng / không đúng / chưa đúng / trật / đổ /
-    ngã / rơi mất. The tower never falls, and Momo never says it might. Rain is "Tí tách, mưa rơi trên sóng biển!".
+    ngã / rơi mất. The tower never falls, and Momo never says it might.
 - **Vietnamese for a 4-year-old**: "Bé ơi, … nhé!", "nào!", "nè", "nhỉ?", "giỏi quá!". Every prompt key has a "Bé ơi /
   nhé! / nào!" wording (tested).
-  - Bounce word: **"Tưng!"** (EN "Bloop!" / "Boing!"). Soft landing: **"Bụp!"** (EN "Plonk!"), animals "Tõm!" / "Splash!".
+  - Bonk word: **"Tưng!"** (EN "Clonk!" / "Boing!"). Landing: **"Cộp!"** (EN "Plonk!"); animals "Chào bạn nhé!" /
+    "Hello, friend!".
   - Praise uses **{child}** ("Bé Mai xây tháp giỏi quá!"). Every `great` / `idle` / `talk.right` / `session.done`
     list has a name variant and a no-name variant. With no name, the no-name variant is used, or "bé" / "friend".
 - **3 wordings** for every prompt key, all different (tested).
 
-### Sea animals (`animal` kind) and their clues
-`BT.ANIMAL_SOUND` (content.js) keeps its name but holds **clue ids**; `p.sound` asks the clue ("Who has big claws?").
-| id | EN | VI | clue id → question phrase EN / VI | short clue after a landing | also accepted by the mic |
+### Farm animals (`animal` kind) and their sounds
+`BT.ANIMAL_SOUND` (content.js) holds **sound ids** (DESIGN §5.1); `p.sound` asks "Who says moo? Find that crate!" /
+"Bé ơi, bạn nào kêu ụm bò nhỉ?". After the right crate lands: "The cow! Moo moo!" / "Con bò! Ụm bò!".
+| id | EN | VI | sound id → question phrase EN / VI | short sound after a landing | also accepted by the mic |
 |---|---|---|---|---|---|
-| fish | fish | con cá | — (never asked by clue) | — | fishy, little fish · cá, cá con, chú cá, bạn cá |
-| crab | crab | con cua | claws → has big claws / có đôi càng to | Big claws! / Đôi càng to! | crabby, claws, big claws · cua, chú cua, cua biển, đôi càng, càng to |
-| turtle | turtle | con rùa | shell → carries a shell on its back / cõng mai trên lưng | A hard shell! / Chiếc mai cứng! | sea turtle, tortoise · rùa, rùa biển, mai rùa |
-| whale | whale | con cá voi | spout → sprays water up high / phun nước lên cao | Whoosh, a water spout! / Phun nước lên cao! | big whale, water spout · cá voi, chú cá voi, phun nước |
-| seahorse | seahorse | con cá ngựa | tail → has a curly tail / có đuôi xoăn | A curly tail! / Chiếc đuôi xoăn! | sea horse, horse, curly tail · cá ngựa, ngựa biển, đuôi xoăn |
-| dolphin | dolphin | con cá heo | — | — | dolphy, porpoise · cá heo, chú cá heo, bạn cá heo |
-| jellyfish | jellyfish | con sứa | — | — | jelly fish, jelly · sứa, sứa con, sứa biển |
-| shrimp | shrimp | con tôm | — | — | shrimps, prawn · tôm, tôm con, con tép |
+| cow | cow | con bò | moo → says moo / kêu ụm bò | Moo moo! / Ụm bò! | moo cow, moo · bò, bò sữa, chú bò, ụm bò |
+| pig | pig | con heo | oink → says oink / kêu ụt ịt | Oink oink! / Ụt ịt! | piggy, piglet, oink · heo, con lợn, lợn, ụt ịt |
+| sheep | sheep | con cừu | baa → says baa / kêu be be | Baa baa! / Be be! | lamb, baa · cừu, cừu con, be be |
+| duck | duck | con vịt | quack → says quack / kêu cạp cạp | Quack quack! / Cạp cạp! | ducky, duckling, quack · vịt, vịt con, cạp cạp |
+| hen | hen | con gà mái | cluck → says cluck / kêu cục tác | Cluck cluck! / Cục tác! | chicken, chick, cluck · gà mái, con gà, gà, cục tác |
+| horse | horse | con ngựa | neigh → says neigh / kêu hí hí | Neigh neigh! / Hí hí! | horsey, pony, neigh · ngựa, ngựa con, hí hí |
+| goat | goat | con dê | — (never asked by sound) | — | billy goat, baby goat · dê, dê con, chú dê |
+| cat | cat | con mèo | meow → says meow / kêu meo meo | Meow meow! / Meo meo! | kitty, kitten, meow · mèo, mèo con, meo meo |
 
 Notes on the animal table:
-- **"cá" is a prefix** of "cá voi", "cá ngựa", "cá heo" (and "fish" of "jelly fish"). The matcher scores the LONGER
-  form higher, and every "con / chú / bạn cá X" variant is listed, so "chú cá heo" → dolphin, "cá" → fish (tested in
-  both directions, with and without diacritics).
-- **Clues as answers**: a child may answer "big claws!" / "đôi càng!" — the clue words are accepted for their animal.
-- **No-diacritic forms** ("con ca voi", "rua", "sua", "tom") are all accepted. "con" / "chú" alone match nothing.
-- **No clue**: `p.sound` / `talk.sound` for fish, dolphin, jellyfish or shrimp falls back to `p.animals` /
-  `talk.animalsAny`. `I18N.sound(lang, x)` / `clue(lang, x)` / `hasSound(x)` take an animal id, a sprite id
-  (`animal_crab`) or a clue id.
+- **The VI cow sound "ụm bò" contains "bò"**: that is the real nursery onomatopoeia (DESIGN §6), so it is the one
+  allowed give-away (the test exempts exactly vi + cow). Every other phrase never names its animal.
+- **Sounds as answers**: a child may answer "moo!" / "ụm bò!" / "meo meo!" — the sound words are accepted for their
+  animal, with and without diacritics ("ut it", "cap cap", "hi hi").
+- **No-diacritic forms** ("con bo", "vit", "ga", "meo", "de") are all accepted. "con" / "chú" alone match nothing.
+  VI hen: the name is "con gà mái", but most children say "con gà" / "gà" — both accepted.
+- **No sound**: `p.sound` / `talk.sound` for the goat falls back to `p.animals` / `talk.animalsAny`.
+  `I18N.sound(lang, x)` / `clue(lang, x)` / `hasSound(x)` take an animal id, a sprite id (`animal_cow`) or a sound id.
+  `I18N.SOUND_IDS` = `['moo','oink','baa','quack','cluck','neigh','meow']`.
 
 ## 1. API for main.js (exact event fields)
 General API:
 - `BT.I18N.t(lang, key, params, rng?)`
-- `name(lang, kind, value)`, `sound(lang, animalOrClue)`, `clue(lang, animalOrClue)`, `hasSound(x)`, `words(lang, kind, value)`
+- `name(lang, kind, value)`, `sound(lang, animalOrSound)`, `clue(lang, animalOrSound)`, `hasSound(x)`, `words(lang, kind, value)`
 - `has(lang, key)`, `speech(lang, text)`, `setChild(name)`, `talkWrong(lang, kind, value)`
 - `phrase(lang, kind, value, block)`, `wordEntry(lang, id)`
 
 Name kinds: `color, shape, size, animal, number, dots, stars, letter, text, sum, diff, parity, word`.
 
 Tower helpers, all `(lang, ev, rng?)`. They never throw, and never return '' or a raw `{x}`:
-- `sayStack(lang, ev)`: ev `{ n, nameKind, nameValue, block?, topic, promptKey, params }`. **`n` (tower height, as the
-  world's `stack` event sends it) is now spoken** for plain names from n ≥ 2 ("Red! Two blocks tall!").
-- `sayTowerDone(lang, n)`: "One, two, three, four! We reached the starfish!" / "Một, hai, ba, bốn! Tới bạn sao biển
-  rồi!". Takes `n` or `{n}`; with no n it says `t('towerDone')`.
+- `sayStack(lang, ev)`: ev `{ n, nameKind, nameValue, block?, topic, promptKey, params }`. `n` (tower height) is
+  spoken for plain names from n ≥ 2 ("Red! Two crates tall!").
+- `sayTowerDone(lang, n)`: "One, two, three, four! We reached the golden carrot!" / "Một, hai, ba, bốn! Tới củ cà rốt
+  vàng rồi!". Takes `n` or `{n}`; with no n it says `t('towerDone')`.
 - `sayWrong(lang, ev)`: ev `{ nameKind, nameValue, want:{kind, value}, block?, topic, promptKey, params, streak }`.
-- `sayTap(lang, ev)`: ev `{ nameKind, nameValue, block? }` (also used for `grab` and the tap that sends a block).
-- `sayCount(lang, i)` = `t('count.' + i)` ("One!" … "Twelve!"), used for the flower count.
+- `sayTap(lang, ev)`: ev `{ nameKind, nameValue, block? }` (also used for `grab` and the tap that sends a crate).
+- `sayCount(lang, i)` = `t('count.' + i)` ("One!" … "Twelve!"), used for the sunflower count.
 - Aliases: `sayFound` / `sayGo` / `sayCorrect` = `sayStack`, `sayGrab` / `sayFlip` = `sayTap`, `sayMismatch` = `sayWrong`.
 
 ### Event keys (EN + VI) and aliases kept for older code
 | key | EN [0] | VI [0] | alias (same text) |
 |---|---|---|---|
-| `carrot` | Plop! The starfish is on top! | Bụp! Bạn sao biển lên đỉnh rồi! | `monkey` |
-| `flowers` | Flowers! Let’s count them! | Ngọc trai nè! Mình cùng đếm nhé! | `candles` |
-| `blow` | Bubbles… fffff! | Thổi bong bóng nào… phù! | — |
-| `flowersOut` | Pop, pop! Up go the flowers! | Bụp bụp! Ngọc trai bay lên rồi! | `candlesOut` |
-| `sprinkles` (fish school) | Look, a fish parade! | Nhìn kìa, đàn cá bơi vòng vòng! | `bloom` |
-| `clear` | Bye-bye, tower! Float away! | Tạm biệt tháp! Bay lên nào! | — |
-| `surprise.bird` | Look! A bird fish is coming! | Nhìn kìa! Bạn cá nóc bơi tới! | `surprise.butterfly` |
-| `bird` | A bird fish is visiting our tower! | Bạn cá nóc ghé thăm tháp rồi! | `butterfly.land` |
-| `bird.tap` | Puff! Look how round! Bye-bye, bird fish! | Phồng! Tròn xoe luôn! Tạm biệt cá nóc! | `butterfly.tap` |
-| `surprise.breeze` | A sea current is coming! | Có dòng nước chảy tới đó! | — |
-| `gust` | Whoa, a current! I’ve got it! | Ui, dòng nước mạnh! Momo giữ tháp nè! | — |
+| `hook` (**new**, optional) | Up it goes! | Kéo lên nào! | — speak only on the FIRST hoist of a session |
+| `carrot` | Hop! The golden carrot is on top! | Nhảy tót! Cà rốt vàng lên đỉnh rồi! | `monkey` |
+| `flowers` | Sunflowers! Let’s count them! | Hoa hướng dương nè! Mình cùng đếm nhé! | `candles` |
+| `blow` (super hop + munch) | Super hop! Munch munch… yummy! | Nhảy thật cao nào! Măm măm… ngon quá! | — |
+| `flowersOut` | Look! The sunflowers turn into butterflies! | Nhìn kìa! Hoa hóa thành bươm bướm! | `candlesOut` |
+| `sprinkles` (hens) | Look, the hens say hooray! | Nhìn kìa, các bạn gà mái vui quá! | `bloom` |
+| `clear` | Bye-bye, tower! Hop, hop, away! | Tạm biệt tháp! Các thùng nhảy đi nào! | — |
+| `surprise.bird` | Look! A little robin is coming! | Nhìn kìa! Bạn chim cổ đỏ bay tới! | `surprise.butterfly` |
+| `bird` | A robin on our tower! Tap it! | Chim cổ đỏ đậu trên tháp! Bé chạm thử nhé! | `butterfly.land` |
+| `bird.tap` | Tweet tweet! Bye-bye, little robin! | Chíp chíp! Tạm biệt chim cổ đỏ! | `butterfly.tap` |
+| `surprise.breeze` | A farm breeze is coming! | Có gió đồng thổi tới đó! | — |
+| `gust` | Whoa, a breeze! I’ve got it! | Ui, gió mạnh quá! Momo giữ tháp nè! | — |
 | `ui.tapMomo` | Tap Momo to hear it again | Chạm vào Momo để nghe lại nhé | `ui.tapLulu` |
-| `stack.tall` (new) | {it}! {tall} blocks tall! | {it}! Tháp cao {tall} tầng rồi! | — (used inside `sayStack`) |
+| `stack.tall` | {it}! {tall} crates tall! | {it}! Tháp cao {tall} tầng rồi! | — (used inside `sayStack`) |
 
-Key names main.js uses are unchanged; no new key is required in main.js.
+Key set: identical to Pip's Reef Tower **plus one new key, `hook`**; no key was removed. main.js needs no change
+unless it wants the optional first-hoist line (`world` event `hook` → `t('hook')` once per session, not protected,
+never over a prompt).
 
 ### 1.0 World event → line
 World events already carry `nameKind` / `nameValue` (DESIGN §5.2). main adds `topic`, `promptKey` and `params` of the
@@ -122,14 +136,15 @@ current ask, and optionally `block` (the piece's block). With `block`, content's
 
 | world event | line |
 |---|---|
-| `level` | `t('ui.chapter', {n}) + '. ' + t('topic.' + topic)`, then `t('weather.' + level)`: 0 "Sunny day under the sea!", 1 "Whoosh, a sea current! Hold on, tower!", 2 "Pitter-patter, rain on the waves!", 3 "Look, a rainbow above the waves!" |
+| `level` | `t('ui.chapter', {n}) + '. ' + t('topic.' + topic)`, then `t('weather.' + level)`: 0 "Good morning, farm!", 1 "Sunny noon on the farm!", 2 "The sun is going down — so pretty!", 3 "Good night, stars! Let’s build one more!" (vi "Chào buổi sáng, nông trại ơi!", "Buổi trưa nắng vàng trên nông trại!", "Mặt trời sắp lặn rồi, đẹp quá!", "Chào các vì sao! Mình xếp thêm một tháp nhé!") |
 | `round` (+ `surprise`) | `t('surprise.breeze')` / `t('surprise.bird')` |
-| `deal` (round start) | `t('deal')` "Let’s build a tower up to the starfish!" (only on the first deal of a round) |
+| `deal` (round start) | `t('deal')` "Let’s build a tower up to the golden carrot!" (only on the first deal of a round) |
 | `ask` | `t(promptKey, params)` (protected prompt) |
 | `grab` / `tapPiece` | `sayTap(lang, ev)` (short, never interrupts the prompt) |
-| `miss` | `t('miss')` "Tap the block to send it up!" (rate-limited) |
+| `hook` (first of the session only) | optional `t('hook')` "Up it goes!" |
+| `miss` | `t('miss')` "Tap the crate to hoist it up!" (rate-limited) |
 | `stillDrag` | `t('stillDrag')` "Let go over the tower!" |
-| `stack` | `sayStack(lang, ev)`; on the LAST block, say `sayTowerDone(lang, n)` instead |
+| `stack` | `sayStack(lang, ev)`; on the LAST crate, say `sayTowerDone(lang, n)` instead |
 | `wrong` | `sayWrong(lang, ev)`; after 2 misses `hint` follows → `t('hint')` |
 | `idle` | `t('idle') + ' ' + prompt` |
 | `pokeMomo` | repeat the prompt (`ui.tapMomo` is the bubble hint) |
@@ -137,51 +152,50 @@ current ask, and optionally `block` (the piece's block). With `block`, content's
 | `bird` / `birdTap` | `t('bird')` / `t('bird.tap')` |
 | `towerDone {n}` | `sayTowerDone(lang, n)` (interrupt) |
 | `carrot` | `t('carrot')` when Momo is quiet |
-| `count {i}` | optional `t('flowers')` once before i = 1, then `sayCount(lang, i)` per flower (or chimes only) |
-| `blow` | `t('blow')` "Bubbles… fffff!" (TTS says "fooo") |
+| `count {i}` | optional `t('flowers')` once before i = 1, then `sayCount(lang, i)` per sunflower (or chimes only) |
+| `superHop` / `munch` | `t('blow')` "Super hop! Munch munch… yummy!" |
 | `flowersOut` / `sprinkles` | optional `t('flowersOut')` / `t('sprinkles')` |
 | `roundDone` | star chime only; `t('great')` is available |
 | `clearBlock` | optional `t('clear')` once |
 | `talk` / `talkAsk` / `talkResult` | `t('talk.intro') + ' ' + t(talk.promptKey, talk.params)`; `t('talk.right')` / `talkWrong(lang, kind, value)` |
-| `sessionDone` | `t('party')` "Rainbow party time!", then `t('session.done', {stars})` |
+| `sessionDone` | `t('party')` "Sunflower party time!", then `t('session.done', {stars})` |
 
-UI keys: every `ui.*` key, including `ui.volume`, `ui.chapter`, `ui.welcome`, `ui.listening`, `ui.tapOrSay`,
+UI keys: every `ui.*` key, including `ui.volume`, `ui.chapter`, `ui.welcome` ("Hi! I am Momo the little bunny. Let’s
+build a farm tower!" / "Chào bé! Mình là thỏ Momo. Mình cùng xếp tháp nông trại nhé!"), `ui.listening`, `ui.tapOrSay`,
 `ui.micDenied`, `ui.micUnsupported`, `ui.holdForParents`, `ui.voice` ("Momo’s voice" / "Giọng của Momo"), `ui.tapMomo`
-and `ui.dragHint` (now "Tap a block to send it up to the tower").
-- Logo `ui.logo1` / `ui.logo2`: "Momo’s" / "Reef Tower", vi "Bạch Tuộc Momo" / "Tháp San Hô".
-- `ui.title`: "Momo’s Reef Tower" / "Tháp San Hô của Momo".
+and `ui.dragHint` ("Tap a crate to hoist it up to the tower").
 
 ### 1.1 Prompt keys and params (each has 3 wordings; a missing param falls back to `p.any`)
 | key | params | example EN / VI |
 |---|---|---|
-| `p.colors` | `{color}` | Find the red block! · Bé ơi, tìm khối màu đỏ nhé! |
-| `p.shapes` | `{shape}` | Put the star block on top! · Bé ơi, đặt khối có hình ngôi sao lên trên nhé! |
-| `p.countUp` | `{n}` | Count up! Block number 2! · Đếm lên nào! Bé tìm khối số 3 nhé! (every wording says count) |
-| `p.count` | `{n}` | Find the block with 3 flowers! (1 → "1 flower") · Bé tìm khối có 3 viên ngọc nhé! |
-| `p.animals` | `{animal}` | Find the crab block! · Bé ơi, tìm khối có con rùa nhé! |
-| `p.sound` | `{animal, sound: clue id}` (either is enough) | Who has big claws? Find that block! · Bé ơi, bạn nào có đôi càng to nhỉ? |
-| `p.size` | `{size}` | Find the big block! · Bé ơi, tìm khối nhỏ nhé! |
-| `p.letters` | `{letter}` | Find the letter B! · Bé ơi, tìm khối chữ B nhé! (TTS "chữ bờ") |
+| `p.colors` | `{color}` | Find the red crate! · Bé ơi, tìm thùng màu đỏ nhé! |
+| `p.shapes` | `{shape}` | Put the star crate on top! · Bé ơi, đặt thùng có hình ngôi sao lên trên nhé! |
+| `p.countUp` | `{n}` | Count up! Crate number 2! · Đếm lên nào! Bé tìm thùng số 3 nhé! (every wording says count) |
+| `p.count` | `{n}` | Find the crate with 3 eggs! (1 → "1 egg") · Bé tìm thùng có 3 quả trứng nhé! |
+| `p.animals` | `{animal}` | Find the cow crate! · Bé ơi, tìm thùng có con cừu nhé! |
+| `p.sound` | `{animal, sound: sound id}` (either is enough) | Who says moo? Find that crate! · Bé ơi, bạn nào kêu ụm bò nhỉ? |
+| `p.size` | `{size}` | Find the big crate! · Bé ơi, tìm thùng nhỏ nhé! |
+| `p.letters` | `{letter}` | Find the letter B! · Bé ơi, tìm thùng chữ B nhé! (TTS "chữ bờ") |
 | `p.lower` | `{letter}` (capital) | Big letter B! Find its small letter! |
-| `p.initial` | `{letter}` | Which one starts with the letter C? Tap it! · Bạn nào bắt đầu bằng chữ C? Bé chạm nhé! |
+| `p.initial` | `{letter}` | Which one starts with the letter C? Tap it! · Bạn nào bắt đầu bằng chữ B? Bé chạm nhé! |
 | `p.add` / `p.sub` | `{a, b}` (+ `op` '−') / `{text}` / `{expr}` | What is 2 + 3? Tap the answer! |
 | `p.oddeven` | `{parity}` | Find an odd number! · Bé ơi, tìm số chẵn nhé! |
 
-### 1.2 What Momo says when a block lands / bounces (short on purpose)
+### 1.2 What Momo says when a crate lands / bonks off (short on purpose)
 | topic | stack | wrong |
 |---|---|---|
-| colors | Red! Plonk! · (n ≥ 2) Red! Two blocks tall! / Màu đỏ! Tháp cao hai tầng rồi! | Bloop! That’s blue. Find red! / Tưng! Khối màu xanh dương. Tìm màu đỏ nhé! |
-| shapes | Star! Yes! / Hình trái tim! Tháp cao ba tầng rồi! | Bloop! That’s an oval. Find the star! |
-| count (flowers) | Three flowers! Plonk! / Ba viên ngọc! Bụp! | Bloop! That’s two flowers. Find three flowers! / Tưng! Hai viên ngọc. Tìm ba viên ngọc nhé! |
-| count-up | Three! Plonk! / Số ba! Bụp! | Bloop! That’s three. Find number two! |
-| animals | Crab! Splash! / Con cua! Tõm! · Fish! Two blocks tall! | Bloop! That’s the shrimp. Find the fish! / Tưng! Con tôm. Tìm con cá voi nhé! |
-| clue (`p.sound`) | The crab! Big claws! / Con cua! Đôi càng to! | Bloop! That’s the fish. Who has big claws? / Tưng! Con cá. Bạn nào có đôi càng to nhỉ? |
-| size | Big block! Plonk! / Khối nhỏ! Bụp! | Bloop! That’s the small one. Find the big one! / Tưng! Khối nhỏ. Tìm khối to nhé! |
-| letters | Letter B! Plonk! (TTS "letter bee") / Chữ B! Bụp! | Bloop! That’s letter C. Find letter B! |
-| lower | Small b! Plonk! / Chữ b thường! Bụp! | Bloop! That’s small d. Find small b! |
-| initial | D is for dolphin! / Chữ R, rùa! | Bloop! S is for shrimp. Find letter C! / Tưng! Sứa, chữ S. Tìm chữ T nhé! |
-| add / sub | 2 + 3 is five! / 7 − 3 bằng bốn! | Bloop! That’s six. What is 2 + 3? |
-| oddeven | Seven is odd! / Tám là số chẵn! | Bloop! Four is even. Find an odd one! |
+| colors | Red! Plonk! · (n ≥ 2) Red! Two crates tall! / Màu đỏ! Tháp cao hai tầng rồi! | Clonk! That’s blue. Find red! / Tưng! Thùng màu xanh dương. Tìm màu đỏ nhé! |
+| shapes | Star! Yes! / Hình trái tim! Tháp cao ba tầng rồi! | Clonk! That’s an oval. Find the star! |
+| count (eggs) | Three eggs! Plonk! / Ba quả trứng! Cộp! | Clonk! That’s two eggs. Find three eggs! / Tưng! Hai quả trứng. Tìm ba quả trứng nhé! |
+| count-up | Three! Plonk! / Số ba! Cộp! | Clonk! That’s three. Find number two! |
+| animals | Cow! Hello, friend! / Con bò! Chào bạn nhé! · Goat! Two crates tall! | Clonk! That’s the pig. Find the cow! / Tưng! Con heo. Tìm con ngựa nhé! |
+| sound (`p.sound`) | The cow! Moo moo! / Con cừu! Be be! | Clonk! That’s the goat. Who says moo? / Tưng! Con dê. Bạn nào kêu meo meo nhỉ? |
+| size | Big crate! Plonk! / Thùng nhỏ! Cộp! | Clonk! That’s the small one. Find the big one! / Tưng! Thùng nhỏ. Tìm thùng to nhé! |
+| letters | Letter B! Plonk! (TTS "letter bee") / Chữ B! Cộp! | Clonk! That’s letter C. Find letter B! |
+| lower | Small b! Plonk! / Chữ b thường! Cộp! | Clonk! That’s small d. Find small b! |
+| initial | D is for duck! / Chữ M, mèo! | Clonk! S is for sheep. Find letter C! / Tưng! Dê, chữ D. Tìm chữ T nhé! |
+| add / sub | 2 + 3 is five! / 7 − 3 bằng bốn! | Clonk! That’s six. What is 2 + 3? |
+| oddeven | Seven is odd! / Tám là số chẵn! | Clonk! Four is even. Find an odd one! |
 
 ## 2. How voices are chosen
 The voice list is read with `getVoices()` at init, on `voiceschanged`, and every 250 ms for 6 s (iOS fills the list
@@ -193,7 +207,7 @@ late). Each voice gets a score:
 - Enhanced/Premium/Natural: +12; Google off iOS: +8; local: +3
 - Apple novelty voices (Fred, Albert, Bubbles, Zarvox, Eddy, Flo, Grandma…): −60
 
-**Utterances**: **rate 0.9, pitch 1.2** (`BT.Voice.RATE` / `PITCH`). That makes Momo, a little octopus girl, young and bright. Above ≈ 1.3
+**Utterances**: **rate 0.9, pitch 1.2** (`BT.Voice.RATE` / `PITCH`). That makes Momo, a little bunny girl, young and bright. Above ≈ 1.3
 iOS voices sound robotic, and below rate 0.85 Vietnamese tones smear. `volume` = `Voice.setVolume()` (the game's volume
 slider).
 
@@ -205,7 +219,6 @@ slider).
 **Spoken text** = `Voice.spoken(lang, text)` = `I18N.speech`:
 - letters: "letter B" → "letter bee", vi "chữ B" → "chữ bờ"; "T is for" → "tee is for"
 - + − =, and "…" → a pause
-- "fffff" (Momo blowing bubbles) → "fooo"
 - English letter B is spoken "bee" (the code rename bee → bird had turned it into "bird"; fixed and tested)
 
 Every line is logged (`Voice.log`, `BT.debug.voiceLog`), also when muted.
@@ -215,10 +228,12 @@ a · ă→**á** · â→**ớ** · b→**bờ** · c→**cờ** · d→**dờ**
 m→**mờ** · n→**nờ** · o · ô · ơ · p→**pờ** · q→**quờ** · r→**rờ** · s→**sờ** · t→**tờ** · u · ư · v→**vờ** · x→**xờ** · y→**i dài**.
 The screen shows the letter ("chữ B") and the voice says the phonics name. The mic also accepts alphabet names (bê, xê…).
 
-`initial` words: content.js owns the live list (`BT.WORDS`, sea animals). i18n has the same default:
-- en: fish F, crab C, turtle T, whale W, seahorse S, dolphin D, jellyfish J, shrimp S
-- vi: cá C, cua C, rùa R, cá voi C, cá ngựa C, cá heo C, sứa S, tôm T (no digraph words). Many start with C, so
-  content.js keeps the initials unique inside one choice set.
+`initial` words: content.js owns the live list (`BT.WORDS`, farm animals). i18n has the same default:
+- en: cow C, pig P, sheep S, duck D, hen H, horse H, goat G, cat C (cow/cat and hen/horse share an initial, so
+  content.js keeps the initials unique inside one choice set)
+- vi: bò B, heo H, cừu C, vịt V, gà G, dê D, mèo M — all different. **ngựa is left out**: it starts with the digraph
+  "ng" (phonics "ngờ"), so "N is for ngựa" would teach the wrong sound. content.js should leave the horse out of the vi
+  first-letter words too. `name('vi', 'word', 'horse')` still says "ngựa".
 
 `name(lang, 'word', x)` works with **any** id content uses: a word, an `id`, a `sprite`, an animal id, a word from the
 other language (mapped through the shared id), or an `[{id, en, vi}]` list. An unknown id is shown readable
@@ -236,8 +251,8 @@ form scores higher than a shorter one ("cá voi" beats "cá"), and at equal scor
 - `=word` forms match the whole utterance only (en "to" → 2, vi "không" → 0).
 - Ties at the same position are ambiguous and match nothing.
 - Choices `{id, kind, value}` use `words()`.
-- `dots` choices accept "three flowers" / "three dots" / "three spots" / "ba viên ngọc" / "ba ngọc trai" / "ba chấm" /
-  "ba hạt" and plain numbers.
+- `dots` choices accept "three eggs" / "three dots" / "three spots" / "ba quả trứng" / "ba trứng" / "ba cái trứng" /
+  "ba chấm" / "ba hạt" and plain numbers.
 
 ## 5. iOS / Safari notes (re-checked 14 Nov 2026 for iOS 18 / 26 Safari and the Safari 27 notes)
 **Speaking**
@@ -252,7 +267,7 @@ form scores higher than a shorter one ("cá voi" beats "cá"), and at equal scor
   are built in. When `hasVoice('vi') === false`, show `ui.voiceMissing`.
 - The first `speak()` must come from a gesture. `unlock()` in the first `touchend`/`click` speaks a silent `' '`, and a
   line refused with `not-allowed` is kept and spoken on the next `unlock()`. A `pointerdown` is not enough on every iOS version,
-  so call `unlock()` on `pointerup`/`touchend` (main's first-gesture handler) — a TAP to send a block ends in exactly
+  so call `unlock()` on `pointerup`/`touchend` (main's first-gesture handler) — a TAP to send a crate ends in exactly
   such a `pointerup`.
 - After the app was in the background the synthesizer can be stuck paused. On `visibilitychange` back we `cancel()` +
   `resume()`.
@@ -278,7 +293,7 @@ Sources: [Apple forum: AVSpeechSynthesisVoice ignores user-selected voices in iO
 [iOS Safari Web Speech API bug (recognition hang after `<audio>`)](https://www.technetexperts.com/ios-safari-web-speech-api-bug-fix/).
 
 ## 6. Input and kid-proofing (`BT.Input`) — built for TAPPING (and dragging)
-- **Tap is the primary gesture** (DESIGN §5.2: a tap sends the block up in a bubble). Nothing in `BT.Input` waits,
+- **Tap is the primary gesture** (DESIGN §5.2: a tap hands the crate to the barn hoist). Nothing in `BT.Input` waits,
   debounces or swallows a quick tap: `down` and `up` fire synchronously in `pointerdown` / `pointerup`, there is no
   click delay (`touch-action: none` on the canvas, `manipulation` elsewhere), and two quick taps in a row each get their
   own down/up. Tap vs drag (< 24 px, < 0.35 s) is decided by `BT.World.pointerUp`, not here.
@@ -291,11 +306,11 @@ Sources: [Apple forum: AVSpeechSynthesisVoice ignores user-selected voices in iO
   without capture the window listeners deliver the active finger's moves/ups exactly once (tested).
 - One active pointer: a second finger never steals a MOVING drag; a swallowed `pointerup` recovers on the next primary
   touch. **Still drag (playtest P1-2):** when the active finger moved < 20 px for 1.5 s (`Input.STILL_PX` /
-  `STILL_MS`, e.g. an iPad thumb resting on a block), a new touch, even a second finger, takes over: `cancel()` for the
-  old drag (block goes home), then `down()` for the new finger; the old finger's later moves/ups are ignored (tested).
+  `STILL_MS`, e.g. an iPad thumb resting on a crate), a new touch, even a second finger, takes over: `cancel()` for the
+  old drag (crate goes home), then `down()` for the new finger; the old finger's later moves/ups are ignored (tested).
   The world also cancels a drag held still for 6 s and emits `stillDrag`.
 - `pointercancel` (canvas or window) / `lostpointercapture` / window `blur` / page hide → `cancel()` **once** (the world
-  sends the block home), later moves/ups of that finger are ignored. An `up` whose point cannot be mapped → `cancel()`.
+  sends the crate home), later moves/ups of that finger are ignored. An `up` whose point cannot be mapped → `cancel()`.
   **main should call `detach.cancel()` on resize / rotation / pause** so a late `up` of the old finger can never arrive
   at a re-laid-out world.
 - Targets `button, .screen, #hud, .no-game-input` are ignored on press; touch + mouse fallback; a throwing handler is caught.
@@ -304,6 +319,6 @@ Sources: [Apple forum: AVSpeechSynthesisVoice ignores user-selected voices in iO
 - `holdButton(el, ms, onDone, onProgress)`: the parent gate (a quick tap does nothing).
 
 ## 7. Adding a language
-`i18n.js`: `LANGS`, `NAMES[xx]`, `SOUNDS[xx]` + `CLUE_SHORT[xx]` (clue phrases), `NUM[xx]`, letters, `WORDS[xx]`,
-`WORD_LIST[xx]`, `DOT[xx]`, `STAR[xx]`, `LAYER[xx]` (the block classifier), a complete `STR[xx]` (identical key set —
+`i18n.js`: `LANGS`, `NAMES[xx]`, `SOUNDS[xx]` + `CLUE_SHORT[xx]` (animal sound phrases), `NUM[xx]`, letters, `WORDS[xx]`,
+`WORD_LIST[xx]`, `DOT[xx]`, `STAR[xx]`, `LAYER[xx]` (the crate classifier), a complete `STR[xx]` (identical key set —
 tested), `CHILD_FALLBACK[xx]`; `voice.js`: `LANG_TAG`, `PREFERRED`. Run the unit test.

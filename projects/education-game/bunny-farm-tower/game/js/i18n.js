@@ -1,27 +1,28 @@
-/* Momo's Reef Tower — BT.I18N (English + Vietnamese). Momo, a cheerful little octopus, stacks shell blocks up to the
- * golden starfish under the sea (DESIGN §6). "Momo" is written and spoken "Momo" in both languages (VI "bạch tuộc Momo").
+/* Momo's Farm Tower — BT.I18N (English + Vietnamese). Momo, a cheerful little bunny girl, stacks wooden crates with the
+ * barn hoist up to the golden carrot on a little cloud (DESIGN §6). "Momo" is written and spoken "Momo" in both
+ * languages (VI "thỏ Momo").
  *
  *   BT.I18N.t(lang, key, params, rng?)     → string (variants picked with rng.next()/rng()/Math.random)
  *   BT.I18N.name(lang, kind, value)        → display + spoken name ("red"/"màu đỏ", 7 → "seven"/"bảy",
- *                                            crab → "crab"/"con cua", dots 3 → "three flowers"/"ba viên ngọc")
- *   BT.I18N.sound(lang, animalOrClue)      → the CLUE phrase for an animal / a clue id (DESIGN §5.1: BT.ANIMAL_SOUND holds
- *                                            clue ids claws|shell|spout|tail): crab / 'claws' → "has big claws" /
- *                                            "có đôi càng to"; '' for fish / dolphin / jellyfish / shrimp.  hasSound(x)
- *   BT.I18N.clue(lang, animalOrClue)       → the SHORT clue ("big claws" / "đôi càng to") used after a right answer
+ *                                            cow → "cow"/"con bò", dots 3 → "three eggs"/"ba quả trứng")
+ *   BT.I18N.sound(lang, animalOrSound)     → the SOUND phrase for an animal / a sound id (DESIGN §5.1: BT.ANIMAL_SOUND
+ *                                            holds moo|oink|baa|quack|cluck|neigh|meow): cow / 'moo' → "says moo" /
+ *                                            "kêu ụm bò"; '' for the goat (no sound question).  hasSound(x)
+ *   BT.I18N.clue(lang, animalOrSound)      → the SHORT sound ("moo moo" / "ụm bò") said after a right answer
  *   BT.I18N.words(lang, kind, value)       → accepted spoken forms for speech recognition (lower-case, + no-diacritic forms)
- *   BT.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, "fffff").
+ *   BT.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =).
  *
  *   Tower lines. Every function copes with a missing / partial event and never returns '' or "{x}":
- *   BT.I18N.sayStack(lang, ev, rng)        → `stack`: SHORT: "Red! Plonk!"; from the 2nd block on (ev.n ≥ 2) names the
- *                                            block AND counts the tower: "Red! Two blocks tall!" / "Màu đỏ! Tháp cao hai
- *                                            tầng rồi!" (numbers / sums / clue / initial / lower asks stay without it)
- *   BT.I18N.sayWrong(lang, ev, rng)        → `wrong`: "Bloop! That’s blue. Find red!" / "Tưng! Khối màu xanh dương.
+ *   BT.I18N.sayStack(lang, ev, rng)        → `stack`: SHORT: "Red! Plonk!"; from the 2nd crate on (ev.n ≥ 2) names the
+ *                                            crate AND counts the tower: "Red! Two crates tall!" / "Màu đỏ! Tháp cao hai
+ *                                            tầng rồi!" (numbers / sums / sound / initial / lower asks stay without it)
+ *   BT.I18N.sayWrong(lang, ev, rng)        → `wrong`: "Clonk! That’s blue. Find red!" / "Tưng! Thùng màu xanh dương.
  *                                            Tìm màu đỏ nhé!" — names what bounced, repeats the goal, never negative
- *   BT.I18N.sayTowerDone(lang, n, rng)     → `towerDone`: "One, two, three, four! We reached the starfish!" /
- *                                            "Một, hai, ba, bốn! Tới bạn sao biển rồi!"
- *   BT.I18N.sayTap(lang, ev, rng)          → `tapPiece` / `grab`: just the name — "Blue!", "Three flowers!", "Con cua!"
- *   BT.I18N.sayCount(lang, i)              → `count {i}` (block i glows, flower i lights): "One!" … (= t('count.' + i))
- *   BT.I18N.phrase(lang, kind, value, block) → "the blue block" / "khối màu xanh dương"
+ *   BT.I18N.sayTowerDone(lang, n, rng)     → `towerDone`: "One, two, three, four! We reached the golden carrot!" /
+ *                                            "Một, hai, ba, bốn! Tới củ cà rốt vàng rồi!"
+ *   BT.I18N.sayTap(lang, ev, rng)          → `tapPiece` / `grab`: just the name — "Blue!", "Three eggs!", "Con bò!"
+ *   BT.I18N.sayCount(lang, i)              → `count {i}` (crate i glows, sunflower i lights): "One!" … (= t('count.' + i))
+ *   BT.I18N.phrase(lang, kind, value, block) → "the blue crate" / "thùng màu xanh dương"
  *   BT.I18N.talkWrong(lang, kind, value)   → gentle "it's X" line for a missed Talk-time answer
  *   BT.I18N.setChild(name)                 → default {child} for every t() call
  *   BT.I18N.langs = ['en', 'vi'];  has(lang, key);  keys(lang);  raw(lang, key);  PARAMS (required params per key)
@@ -37,13 +38,13 @@
  *   block = { kind, value, color?, shape?, n?, text?, animal?, size?, word?, initial?, nameKind, nameValue }
  *
  * Name kinds: color, shape, size, animal, number, dots, stars, letter, text, sum, diff, parity, word.
- * Params: values may be RAW ({animal:'crab'}, {color:'red'}) — keys named like a name kind (color, shape, size, animal,
+ * Params: values may be RAW ({animal:'cow'}, {color:'red'}) — keys named like a name kind (color, shape, size, animal,
  * parity) are named automatically; an object {kind, value} is always replaced by name(lang, kind, value).
- * Derived params: {sound} (the clue phrase) + {clue} (short clue) from sound = clue id | animal id, or from animal;
+ * Derived params: {sound} (the sound phrase) + {clue} (short sound) from sound = sound id | animal id, or from animal;
  * {letter}/{lower} from letter|text, {word} from word|animal, {expr} from expr|text|sum|diff|a,b(,op), {dotWord}
- * ("flower"/"flowers", vi "viên ngọc"), {starWord} and {num} from n.
+ * ("egg"/"eggs", vi "quả trứng"), {starWord} and {num} from n.
  * Keys with required params (PARAMS) fall back to a generic key when a param is missing (never "the !" on screen);
- * an unknown prompt key `p.<x>` falls back to `p.any`; `p.sound` for an animal without a clue (fish…) → `p.animals`.
+ * an unknown prompt key `p.<x>` falls back to `p.any`; `p.sound` for an animal without a sound (goat) → `p.animals`.
  * {child}: if the child's name is empty, variants containing {child} are skipped; if every variant has it, {child}
  * becomes "friend" / "bé". Missing params are removed.
  *
@@ -54,10 +55,10 @@
   'use strict';
 
   var LANGS = ['en', 'vi'];
-  var ANIMALS = ['fish', 'crab', 'turtle', 'whale', 'seahorse', 'dolphin', 'jellyfish', 'shrimp'];   // sea animals (DESIGN §5.1)
+  var ANIMALS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'cat'];   // farm animals (DESIGN §5.1)
 
   // ---------------------------------------------------------------- names
-  // Vietnamese animal names carry their classifier ("con cua"), as a kindergarten teacher says them.
+  // Vietnamese animal names carry their classifier ("con bò"), as a kindergarten teacher says them.
   var NAMES = {
     en: {
       color: { red: 'red', blue: 'blue', yellow: 'yellow', green: 'green', orange: 'orange', purple: 'purple', pink: 'pink',
@@ -65,8 +66,7 @@
       shape: { circle: 'circle', square: 'square', triangle: 'triangle', star: 'star', heart: 'heart', rect: 'rectangle',
         rectangle: 'rectangle', oval: 'oval', diamond: 'diamond' },
       size: { big: 'big', small: 'small', little: 'small' },
-      animal: { fish: 'fish', crab: 'crab', turtle: 'turtle', whale: 'whale', seahorse: 'seahorse', dolphin: 'dolphin',
-        jellyfish: 'jellyfish', shrimp: 'shrimp' },
+      animal: { cow: 'cow', pig: 'pig', sheep: 'sheep', duck: 'duck', hen: 'hen', horse: 'horse', goat: 'goat', cat: 'cat' },
       parity: { odd: 'odd', even: 'even' }
     },
     vi: {
@@ -76,29 +76,32 @@
         heart: 'hình trái tim', rect: 'hình chữ nhật', rectangle: 'hình chữ nhật', oval: 'hình bầu dục',
         diamond: 'hình thoi' },
       size: { big: 'to', small: 'nhỏ', little: 'nhỏ' },
-      animal: { fish: 'con cá', crab: 'con cua', turtle: 'con rùa', whale: 'con cá voi', seahorse: 'con cá ngựa',
-        dolphin: 'con cá heo', jellyfish: 'con sứa', shrimp: 'con tôm' },
+      animal: { cow: 'con bò', pig: 'con heo', sheep: 'con cừu', duck: 'con vịt', hen: 'con gà mái', horse: 'con ngựa',
+        goat: 'con dê', cat: 'con mèo' },
       parity: { odd: 'lẻ', even: 'chẵn' }
     }
   };
-  // CLUES (DESIGN §5.1 / §6): BT.ANIMAL_SOUND now holds a clue id per animal ("Who has big claws?"); a null clue is
-  // never asked. SOUNDS = the clue phrase used in the question ("Who {sound}?" / "Bạn nào {sound} nhỉ?"), CLUE_SHORT =
-  // the short form said after the right block landed ("The crab! Big claws!"). The phrase never names the animal.
-  var CLUE_OF = { crab: 'claws', turtle: 'shell', whale: 'spout', seahorse: 'tail' };
-  var CLUE_IDS = ['claws', 'shell', 'spout', 'tail'];
+  // SOUNDS (DESIGN §5.1 / §6): BT.ANIMAL_SOUND holds a sound id per animal ("Who says moo?"); a null sound (goat) is
+  // never asked. SOUNDS = the phrase used in the question ("Who {sound}?" / "Bạn nào {sound} nhỉ?"), CLUE_SHORT = the
+  // short form said after the right crate landed ("The cow! Moo moo!"). The EN phrase never names the animal; the VI
+  // cow sound is the real nursery onomatopoeia "ụm bò" (DESIGN §6), which does contain "bò" — accepted on purpose.
+  var CLUE_OF = { cow: 'moo', pig: 'oink', sheep: 'baa', duck: 'quack', hen: 'cluck', horse: 'neigh', cat: 'meow' };
+  var CLUE_IDS = ['moo', 'oink', 'baa', 'quack', 'cluck', 'neigh', 'meow'];
   var SOUNDS = {
-    en: { claws: 'has big claws', shell: 'carries a shell on its back', spout: 'sprays water up high',
-      tail: 'has a curly tail' },
-    vi: { claws: 'có đôi càng to', shell: 'cõng mai trên lưng', spout: 'phun nước lên cao', tail: 'có đuôi xoăn' }
+    en: { moo: 'says moo', oink: 'says oink', baa: 'says baa', quack: 'says quack', cluck: 'says cluck',
+      neigh: 'says neigh', meow: 'says meow' },
+    vi: { moo: 'kêu ụm bò', oink: 'kêu ụt ịt', baa: 'kêu be be', quack: 'kêu cạp cạp', cluck: 'kêu cục tác',
+      neigh: 'kêu hí hí', meow: 'kêu meo meo' }
   };
   var CLUE_SHORT = {
-    en: { claws: 'big claws', shell: 'a hard shell', spout: 'whoosh, a water spout', tail: 'a curly tail' },
-    vi: { claws: 'đôi càng to', shell: 'chiếc mai cứng', spout: 'phun nước lên cao', tail: 'chiếc đuôi xoăn' }
+    en: { moo: 'moo moo', oink: 'oink oink', baa: 'baa baa', quack: 'quack quack', cluck: 'cluck cluck',
+      neigh: 'neigh neigh', meow: 'meow meow' },
+    vi: { moo: 'ụm bò', oink: 'ụt ịt', baa: 'be be', quack: 'cạp cạp', cluck: 'cục tác', neigh: 'hí hí', meow: 'meo meo' }
   };
-  // Count tokens: glowing FLOWER dots on the shell blocks; stars only for the star count of a Talk-time picture / the score.
-  var DOT = { en: ['flower', 'flowers'], vi: ['viên ngọc', 'viên ngọc'] };   // vi "ba viên ngọc" (short; "ngọc trai" also accepted)
+  // Count tokens: little EGGS on the crate label (dice layout); stars only for the star count of a Talk-time picture / the score.
+  var DOT = { en: ['egg', 'eggs'], vi: ['quả trứng', 'quả trứng'] };   // vi "ba quả trứng" ("trứng" / "cái trứng" also accepted)
   var STAR = { en: ['star', 'stars'], vi: ['ngôi sao', 'ngôi sao'] };
-  var LAYER = { en: 'block', vi: 'khối' };
+  var LAYER = { en: 'crate', vi: 'thùng' };
 
   var NUM = {
     en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -138,9 +141,8 @@
     'F': ['ép'], 'J': ['gi'], 'W': ['vê kép'], 'Z': ['dét'] };
 
   // extra accepted spoken forms per kind/value (names are always accepted automatically).
-  // No form is shared by two animals. "cá" (fish) is a prefix of "cá voi" / "cá ngựa" / "cá heo": the matcher prefers
-  // the LONGER form, and every "chú / bạn / con cá X" variant is listed so "chú cá heo" never lands on the fish.
-  // The animal's clue is accepted too (a 3-year-old often answers "big claws!" / "đôi càng!").
+  // No form is shared by two animals. The animal's sound is accepted too (a 3-year-old often answers "moo!" /
+  // "ụm bò!" / "meo meo!"). VI hen: "con gà mái", but plain "gà" / "con gà" is what most children say.
   var WORDS = {
     en: {
       color: { red: ['red', 'read', 'reds'], blue: ['blue', 'blew', 'blues'], yellow: ['yellow', 'yello'],
@@ -153,14 +155,14 @@
       size: { big: ['big', 'large', 'huge', 'bigger', 'giant'], small: ['small', 'little', 'tiny', 'smaller', 'baby'],
         little: ['small', 'little', 'tiny', 'smaller', 'baby'] },
       animal: {
-        fish: ['fish', 'fishy', 'fishes', 'little fish', 'fishie'],
-        crab: ['crab', 'crabs', 'crabby', 'big claws', 'claws', 'pinchy'],
-        turtle: ['turtle', 'turtles', 'sea turtle', 'tortoise', 'turtle shell'],
-        whale: ['whale', 'whales', 'big whale', 'baby whale', 'water spout'],
-        seahorse: ['seahorse', 'sea horse', 'seahorses', 'sea horses', 'horse', 'curly tail'],
-        dolphin: ['dolphin', 'dolphins', 'dolphy', 'porpoise'],
-        jellyfish: ['jellyfish', 'jelly fish', 'jelly', 'jellies', 'jellyfishes'],
-        shrimp: ['shrimp', 'shrimps', 'shrimpy', 'prawn', 'prawns'] },
+        cow: ['cow', 'cows', 'moo cow', 'moo', 'moo moo', 'mooo'],
+        pig: ['pig', 'pigs', 'piggy', 'piglet', 'oink', 'oink oink'],
+        sheep: ['sheep', 'sheepy', 'lamb', 'little lamb', 'baa', 'baa baa'],
+        duck: ['duck', 'ducks', 'ducky', 'duckling', 'quack', 'quack quack'],
+        hen: ['hen', 'hens', 'chicken', 'chickens', 'chick', 'cluck', 'cluck cluck'],
+        horse: ['horse', 'horses', 'horsey', 'pony', 'neigh', 'neigh neigh'],
+        goat: ['goat', 'goats', 'billy goat', 'baby goat', 'goatie'],
+        cat: ['cat', 'cats', 'kitty', 'kitten', 'pussycat', 'meow', 'meow meow'] },
       parity: { odd: ['odd', 'odds'], even: ['even', 'evens'] }
     },
     vi: {
@@ -172,30 +174,32 @@
         star: ['ngôi sao', 'sao', 'hình ngôi sao', 'hình sao'], heart: ['trái tim', 'tim', 'hình trái tim', 'hình tim'],
         rect: ['chữ nhật', 'hình chữ nhật'], rectangle: ['chữ nhật', 'hình chữ nhật'], oval: ['bầu dục', 'hình bầu dục'],
         diamond: ['hình thoi', 'thoi'] },
-      size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn', 'khối to', 'khối lớn'],
-        small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'khối nhỏ', 'khối bé'],
-        little: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'khối nhỏ', 'khối bé'] },
+      size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn', 'thùng to', 'thùng lớn'],
+        small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'thùng nhỏ', 'thùng bé'],
+        little: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'thùng nhỏ', 'thùng bé'] },
       animal: {
-        fish: ['con cá', 'cá', 'cá con', 'chú cá', 'bạn cá', 'chú cá nhỏ'],
-        crab: ['con cua', 'cua', 'cua con', 'chú cua', 'bạn cua', 'cua biển', 'đôi càng', 'càng to'],
-        turtle: ['con rùa', 'rùa', 'rùa con', 'chú rùa', 'bạn rùa', 'rùa biển', 'con rùa biển', 'mai rùa'],
-        whale: ['con cá voi', 'cá voi', 'cá voi con', 'chú cá voi', 'bạn cá voi', 'phun nước'],
-        seahorse: ['con cá ngựa', 'cá ngựa', 'cá ngựa con', 'chú cá ngựa', 'bạn cá ngựa', 'ngựa biển', 'đuôi xoăn'],
-        dolphin: ['con cá heo', 'cá heo', 'cá heo con', 'chú cá heo', 'bạn cá heo'],
-        jellyfish: ['con sứa', 'sứa', 'sứa con', 'chú sứa', 'bạn sứa', 'sứa biển'],
-        shrimp: ['con tôm', 'tôm', 'tôm con', 'chú tôm', 'bạn tôm', 'con tép'] },
+        cow: ['con bò', 'bò', 'bò con', 'chú bò', 'bạn bò', 'bò sữa', 'ụm bò'],
+        pig: ['con heo', 'heo', 'heo con', 'chú heo', 'bạn heo', 'con lợn', 'lợn', 'ụt ịt'],
+        sheep: ['con cừu', 'cừu', 'cừu con', 'chú cừu', 'bạn cừu', 'be be'],
+        duck: ['con vịt', 'vịt', 'vịt con', 'chú vịt', 'bạn vịt', 'cạp cạp'],
+        hen: ['con gà mái', 'gà mái', 'con gà', 'gà', 'gà con', 'chú gà', 'bạn gà', 'cục tác'],
+        horse: ['con ngựa', 'ngựa', 'ngựa con', 'chú ngựa', 'bạn ngựa', 'hí hí'],
+        goat: ['con dê', 'dê', 'dê con', 'chú dê', 'bạn dê'],
+        cat: ['con mèo', 'mèo', 'mèo con', 'chú mèo', 'bạn mèo', 'meo meo'] },
       parity: { odd: ['lẻ', 'số lẻ', 'lẽ', 'lẹ'], even: ['chẵn', 'số chẵn', 'chặn', 'chắn'] }
     }
   };
 
-  // Default BT.WORDS (DESIGN §5.1) — sea-animal words for the 'initial' topic. content.js loads later and may replace
+  // Default BT.WORDS (DESIGN §5.1) — farm-animal words for the 'initial' topic. content.js loads later and may replace
   // it (any shape: {en:[{word, initial, sprite|animal|id}], vi:[…]}; name(lang,'word',x) copes with whatever ids it uses).
-  // vi: many words start with C (cá, cua, cá voi…) — content.js keeps initials unique inside one choice set.
+  // en: cow / cat share C — content.js keeps initials unique inside one choice set. vi: "ngựa" starts with the digraph
+  // "ng" (phonics "ngờ", not "nờ"), so the horse is left out of the vi first-letter words; name(vi,'word','horse') still
+  // says "ngựa".
   var WORD_LIST = {
-    en: [['fish', 'fish', 'F'], ['crab', 'crab', 'C'], ['turtle', 'turtle', 'T'], ['whale', 'whale', 'W'],
-      ['seahorse', 'seahorse', 'S'], ['dolphin', 'dolphin', 'D'], ['jellyfish', 'jellyfish', 'J'], ['shrimp', 'shrimp', 'S']],
-    vi: [['cá', 'fish', 'C'], ['cua', 'crab', 'C'], ['rùa', 'turtle', 'R'], ['cá voi', 'whale', 'C'],
-      ['cá ngựa', 'seahorse', 'C'], ['cá heo', 'dolphin', 'C'], ['sứa', 'jellyfish', 'S'], ['tôm', 'shrimp', 'T']]
+    en: [['cow', 'cow', 'C'], ['pig', 'pig', 'P'], ['sheep', 'sheep', 'S'], ['duck', 'duck', 'D'], ['hen', 'hen', 'H'],
+      ['horse', 'horse', 'H'], ['goat', 'goat', 'G'], ['cat', 'cat', 'C']],
+    vi: [['bò', 'cow', 'B'], ['heo', 'pig', 'H'], ['cừu', 'sheep', 'C'], ['vịt', 'duck', 'V'], ['gà', 'hen', 'G'],
+      ['dê', 'goat', 'D'], ['mèo', 'cat', 'M']]
   };
   function defaultEntries(lang) {
     return WORD_LIST[lang].map(function (w) {
@@ -220,11 +224,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Momo’s Reef Tower',
+      'ui.title': 'Momo’s Farm Tower',
       'ui.logo1': 'Momo’s',
-      'ui.logo2': 'Reef Tower',
-      'ui.subtitle': 'Tap, stack and learn under the sea with Momo!',
-      'ui.tagline': 'Tap, stack and learn under the sea with Momo!',
+      'ui.logo2': 'Farm Tower',
+      'ui.subtitle': 'Tap, stack and learn on the farm with Momo!',
+      'ui.tagline': 'Tap, stack and learn on the farm with Momo!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -246,112 +250,113 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Momo the little octopus. Let’s build a reef tower!',
-        'Hi! I am Momo the little octopus. Let’s build a reef tower!'],
+      'ui.welcome': ['Hi {child}! I am Momo the little bunny. Let’s build a farm tower!',
+        'Hi! I am Momo the little bunny. Let’s build a farm tower!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
       'ui.tapOrSay': 'Tap or say the answer!',
       'ui.listening': 'Momo is listening…',
       'ui.tapMomo': 'Tap Momo to hear it again',
-      'ui.dragHint': 'Tap a block to send it up to the tower',
+      'ui.dragHint': 'Tap a crate to hoist it up to the tower',
       'ui.skip': 'Skip',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
-      'topic.colors': 'Colour Shells',
+      'topic.colors': 'Colour Crates',
       'topic.size': 'Big and Small',
-      'topic.shapes': 'Shape Shells',
-      'topic.count': 'Counting Flowers',
-      'topic.animals': 'Sea Friends',
-      'topic.letters': 'Letter Shells',
+      'topic.shapes': 'Shape Crates',
+      'topic.count': 'Counting Eggs',
+      'topic.animals': 'Farm Friends',
+      'topic.letters': 'Letter Crates',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
       'topic.add': 'Adding Up',
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      'weather.0': 'Sunny day under the sea!',
-      'weather.1': 'Whoosh, a sea current! Hold on, tower!',
-      'weather.2': 'Pitter-patter, rain on the waves!',
-      'weather.3': 'Look, a rainbow above the waves!',
+      'weather.0': 'Good morning, farm!',
+      'weather.1': 'Sunny noon on the farm!',
+      'weather.2': 'The sun is going down — so pretty!',
+      'weather.3': 'Good night, stars! Let’s build one more!',
 
-      'deal': ['Let’s build a tower up to the starfish!', 'New tower! Up to the starfish!',
-        'Let’s stack shells up to the starfish!'],
+      'deal': ['Let’s build a tower up to the golden carrot!', 'New tower! Up to the golden carrot!',
+        'Let’s stack crates up to the golden carrot!'],
 
-      'p.any': ['Tap a block to stack it!', 'Send a block up to the tower!', 'Pick a block and tap it!'],
-      'p.colors': ['Find the {color} block!', 'Tap the {color} block!', 'Where is the {color} block? Tap it!'],
-      'p.shapes': ['Put the {shape} block on top!', 'Tap the {shape} block!', 'Which block has a {shape}? Tap it!'],
-      'p.countUp': ['Count up! Block number {n}!', 'Count up! Now tap number {n}!', 'Let’s count up! Find number {n}!'],
-      'p.count': ['Find the block with {n} {dotWord}!', 'Tap the block with {n} {dotWord}!',
-        'Count the flowers! Which block has {n}?'],
-      'p.animals': ['Find the {animal} block!', 'Where is the {animal}? Tap it!', 'Tap the {animal} block!'],
-      'p.sound': ['Who {sound}? Find that block!', 'Hmm! Who {sound}? Tap that block!', 'Which sea friend {sound}? Find it!'],
-      'p.size': ['Find the {size} block!', 'Tap the {size} block!', 'Which block is {size}? Tap it!'],
-      'p.letters': ['Find the letter {letter}!', 'Tap the letter {letter} block!', 'Where is the letter {letter}? Tap it!'],
+      'p.any': ['Tap a crate to stack it!', 'Hoist a crate up to the tower!', 'Pick a crate and tap it!'],
+      'p.colors': ['Find the {color} crate!', 'Tap the {color} crate!', 'Where is the {color} crate? Tap it!'],
+      'p.shapes': ['Put the {shape} crate on top!', 'Tap the {shape} crate!', 'Which crate has a {shape}? Tap it!'],
+      'p.countUp': ['Count up! Crate number {n}!', 'Count up! Now tap number {n}!', 'Let’s count up! Find number {n}!'],
+      'p.count': ['Find the crate with {n} {dotWord}!', 'Tap the crate with {n} {dotWord}!',
+        'Count the eggs! Which crate has {n}?'],
+      'p.animals': ['Find the {animal} crate!', 'Where is the {animal}? Tap it!', 'Tap the {animal} crate!'],
+      'p.sound': ['Who {sound}? Find that crate!', 'Hmm! Who {sound}? Tap that crate!', 'Which farm friend {sound}? Find it!'],
+      'p.size': ['Find the {size} crate!', 'Tap the {size} crate!', 'Which crate is {size}? Tap it!'],
+      'p.letters': ['Find the letter {letter}!', 'Tap the letter {letter} crate!', 'Where is the letter {letter}? Tap it!'],
       'p.lower': ['Big letter {letter}! Find its small letter!', 'Tap the small letter {lower}!',
         'Where is small letter {lower}? Tap it!'],
-      'p.initial': ['Which one starts with the letter {letter}? Tap it!', 'Find a sea friend that starts with the letter {letter}!',
-        'The letter {letter}! Which block starts with it?'],
-      'p.add': ['What is {expr}? Tap the answer!', '{expr} makes how many? Find that block!', 'Add them up! {expr}!'],
+      'p.initial': ['Which one starts with the letter {letter}? Tap it!', 'Find a farm friend that starts with the letter {letter}!',
+        'The letter {letter}! Which crate starts with it?'],
+      'p.add': ['What is {expr}? Tap the answer!', '{expr} makes how many? Find that crate!', 'Add them up! {expr}!'],
       'p.sub': ['What is {expr}? Tap the answer!', 'Take away! {expr} leaves how many?', '{expr}… how many are left?'],
       'p.oddeven': ['Find a {parity} number!', 'Tap a {parity} number!', 'Which number is {parity}? Tap it!'],
 
       'stack.name': ['{it}! Plonk!', '{it}! Yes!', 'Yes, {it}!'],
-      'stack.tall': ['{it}! {tall} blocks tall!', 'Yes, {it}! {tall} blocks tall!'],
-      'stack.animal': ['{it}! Splash!', 'Yes, the {animal}!'],
+      'stack.tall': ['{it}! {tall} crates tall!', 'Yes, {it}! {tall} crates tall!'],
+      'stack.animal': ['{it}! Hello, friend!', 'Yes, the {animal}!'],
       'stack.sound': ['The {animal}! {clue}!', 'Yes, the {animal}! {clue}!'],
       'stack.math': ['{expr} is {ans}!', 'Yes! {expr} is {ans}!'],
       'stack.oddeven': ['{ans} is {parity}!', 'Yes, {ans} is {parity}!'],
       'stack.initial': ['{letter} is for {word}!', 'Yes! {letter} is for {word}!'],
       'stack.lower': ['Small {lower}! Plonk!', 'Yes, small {lower}!'],
-      'towerDone.count': ['{count}! We reached the starfish!', '{count}! Up to the starfish!'],
+      'towerDone.count': ['{count}! We reached the golden carrot!', '{count}! Up to the golden carrot!'],
 
-      'wrong.it': ['Bloop! That’s {it}.', 'Boing! That’s {it}.'],
-      'wrong.oddeven': ['Bloop! {ans} is {parity}.', 'Boing! {ans} is {parity}.'],
-      'wrong.initialIt': ['Bloop! {first} is for {word}.', 'Boing! {first} is for {word}.'],
+      'wrong.it': ['Clonk! That’s {it}.', 'Boing! That’s {it}.'],
+      'wrong.oddeven': ['Clonk! {ans} is {parity}.', 'Boing! {ans} is {parity}.'],
+      'wrong.initialIt': ['Clonk! {first} is for {word}.', 'Boing! {first} is for {word}.'],
       'wrong.find': ['Find {want}!', 'Let’s find {want}!'],
       'wrong.sound': ['Who {sound}?', 'Now, who {sound}?'],
       'wrong.math': ['What is {expr}?', 'Count again: {expr}!'],
       'wrong.initial': ['Find letter {letter}!', 'Now find letter {letter}!'],
       'wrong.lower': ['Find small {lower}!', 'Now find small {lower}!'],
       'wrong.parity': ['Find a {parity} one!', 'Now find a {parity} one!'],
-      'wrong': ['Bloop! Let’s try another block!', 'Boing! Hmm, let’s look again!', 'So close! One more try!',
-        'Let’s think again!', 'Keep going, you can do it!', 'Bloop! Try a different block!'],
-      'stillDrag': ['Let go over the tower!', 'Up over the tower, then let go!', 'Let go, or just tap the block!'],
-      'miss': ['Tap the block to send it up!', 'Let go above the tower!', 'Just tap a block, it floats up!',
+      'wrong': ['Clonk! Let’s try another crate!', 'Boing! Hmm, let’s look again!', 'So close! One more try!',
+        'Let’s think again!', 'Keep going, you can do it!', 'Clonk! Try a different crate!'],
+      'stillDrag': ['Let go over the tower!', 'Up over the tower, then let go!', 'Let go, or just tap the crate!'],
+      'miss': ['Tap the crate to hoist it up!', 'Let go above the tower!', 'Just tap a crate, the hoist lifts it!',
         'Bring it up to the tower!', 'Up, up, over the tower, then let go!'],
+      'hook': ['Up it goes!', 'Hold on tight, little crate!'],
 
-      'towerDone': ['We reached the starfish!', 'Hooray! Up to the starfish!', 'So tall! What a reef tower!'],
-      'carrot': ['Plop! The starfish is on top!', 'Hooray! A starfish on top!'],
-      'flowers': ['Flowers! Let’s count them!', 'Look, flowers! Count with me!'],
-      'blow': ['Bubbles… fffff!', 'Big breath… fffff!'],
-      'flowersOut': ['Pop, pop! Up go the flowers!', 'Wheee! Bubbles everywhere!'],
-      'sprinkles': ['Look, a fish parade!', 'Swish! The fish say hooray!'],
-      'clear': ['Bye-bye, tower! Float away!', 'Up, up! Off they float!'],
+      'towerDone': ['We reached the golden carrot!', 'Hooray! Up to the golden carrot!', 'So tall! What a farm tower!'],
+      'carrot': ['Hop! The golden carrot is on top!', 'Hooray! A golden carrot on top!'],
+      'flowers': ['Sunflowers! Let’s count them!', 'Look, sunflowers! Count with me!'],
+      'blow': ['Super hop! Munch munch… yummy!', 'Boing, super hop! Crunch crunch… yummy!'],
+      'flowersOut': ['Look! The sunflowers turn into butterflies!', 'Flutter, flutter! Up go the butterflies!'],
+      'sprinkles': ['Look, the hens say hooray!', 'Cluck cluck! The hens are dancing!'],
+      'clear': ['Bye-bye, tower! Hop, hop, away!', 'Hop! Off go the crates!'],
 
-      'surprise.breeze': ['A sea current is coming!', 'Feel the current? Hold on, tower!'],
-      'gust': ['Whoa, a current! I’ve got it!', 'Whoosh! Momo holds the tower!'],
-      'surprise.bird': ['Look! A bird fish is coming!', 'Here comes a little bird fish!'],
-      'bird': ['A bird fish! Tap it!', 'Hello, bird fish! Tap it!'],
-      'bird.tap': ['Puff! Look how round! Bye-bye, bird fish!', 'Puff! So round! Bye-bye, bird fish!'],
+      'surprise.breeze': ['A farm breeze is coming!', 'Feel the breeze? Hold on, tower!'],
+      'gust': ['Whoa, a breeze! I’ve got it!', 'Whoosh! Momo holds the tower!'],
+      'surprise.bird': ['Look! A little robin is coming!', 'Here comes a little robin!'],
+      'bird': ['A robin on our tower! Tap it!', 'Hello, little robin! Tap it!'],
+      'bird.tap': ['Tweet tweet! Bye-bye, little robin!', 'Tweet! What a loop! Bye-bye, robin!'],
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Nice one!', 'Hooray!', 'Well done!'],
       'great': ['Great building, {child}!', 'You did it, {child}!', 'What a tall tower!', 'Wow, {child}, super builder!',
-        'Hooray! Tower done!', 'You are so clever!', 'Super reef builder!'],
-      'party': ['Rainbow party time!', 'Hooray! A party under the sea!'],
-      'hint': ['Psst! Look at the glowing block!', 'Watch the little hand!', 'Momo will help! Tap this one!',
-        'The shiny block! Tap it!', 'Look, this one is sparkling!'],
-      'idle': ['Tap a block to send it up!', 'Momo is waiting! Your turn!', 'Pick a block and tap it!',
-        'I am here, {child}! Let’s build!', 'Up, up! Let’s make the tower tall!', 'Which block goes on top?'],
+        'Hooray! Tower done!', 'You are so clever!', 'Super farm builder!'],
+      'party': ['Sunflower party time!', 'Hooray! A party on the farm!'],
+      'hint': ['Psst! Look at the glowing crate!', 'Watch the little hand!', 'Momo will help! Tap this one!',
+        'The shiny crate! Tap it!', 'Look, this one is sparkling!'],
+      'idle': ['Tap a crate to hoist it up!', 'Momo is waiting! Your turn!', 'Pick a crate and tap it!',
+        'I am here, {child}! Let’s build!', 'Up, up! Let’s make the tower tall!', 'Which crate goes on top?'],
 
       'talk.intro': 'Talk time! Momo has a question.',
       'talk.colors': 'What colour is this?',
       'talk.size': 'Is it big or small?',
       'talk.shapes': 'What shape is this?',
-      'talk.count': 'How many flowers?',
+      'talk.count': 'How many eggs?',
       'talk.animals': 'Where is the {animal}?',
-      'talk.animalsAny': 'Which sea animal is this?',
+      'talk.animalsAny': 'Which farm animal is this?',
       'talk.sound': 'Who {sound}?',
       'talk.letters': 'Which letter is this?',
       'talk.lower': 'Which letter is this?',
@@ -373,11 +378,11 @@
         'So many towers! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Tháp San Hô của Momo',
-      'ui.logo1': 'Bạch Tuộc Momo',
-      'ui.logo2': 'Tháp San Hô',
-      'ui.subtitle': 'Cùng bạch tuộc Momo chạm, xếp tháp và học nhé!',
-      'ui.tagline': 'Cùng bạch tuộc Momo chạm, xếp tháp và học nhé!',
+      'ui.title': 'Tháp Nông Trại của Momo',
+      'ui.logo1': 'Thỏ Momo',
+      'ui.logo2': 'Xếp Tháp Nông Trại',
+      'ui.subtitle': 'Cùng thỏ Momo chạm, xếp tháp và học ở nông trại nhé!',
+      'ui.tagline': 'Cùng thỏ Momo chạm, xếp tháp và học ở nông trại nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -399,71 +404,71 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là bạch tuộc Momo. Mình cùng xây tháp san hô nhé!',
-        'Chào bé! Mình là bạch tuộc Momo. Mình cùng xây tháp san hô nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là thỏ Momo. Mình cùng xếp tháp nông trại nhé!',
+        'Chào bé! Mình là thỏ Momo. Mình cùng xếp tháp nông trại nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
       'ui.tapOrSay': 'Bé chạm hoặc nói đáp án nhé!',
       'ui.listening': 'Momo đang nghe…',
       'ui.tapMomo': 'Chạm vào Momo để nghe lại nhé',
-      'ui.dragHint': 'Bé chạm vào khối để gửi lên tháp nhé',
+      'ui.dragHint': 'Bé chạm vào thùng để ròng rọc kéo lên tháp nhé',
       'ui.skip': 'Bỏ qua',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
-      'topic.colors': 'Vỏ sò sắc màu',
+      'topic.colors': 'Thùng gỗ sắc màu',
       'topic.size': 'To và nhỏ',
-      'topic.shapes': 'Hình trên vỏ sò',
-      'topic.count': 'Đếm ngọc trai',
-      'topic.animals': 'Bạn nhỏ dưới biển',
-      'topic.letters': 'Chữ cái trên vỏ sò',
+      'topic.shapes': 'Hình trên thùng gỗ',
+      'topic.count': 'Đếm trứng',
+      'topic.animals': 'Bạn nhỏ nông trại',
+      'topic.letters': 'Chữ cái trên thùng gỗ',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
       'topic.add': 'Phép cộng',
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': 'Dưới biển nắng đẹp quá!',
-      'weather.1': 'Vù vù, có dòng nước chảy! Tháp ơi, đứng vững nhé!',
-      'weather.2': 'Tí tách, mưa rơi trên sóng biển!',
-      'weather.3': 'Nhìn kìa, cầu vồng trên mặt biển!',
+      'weather.0': 'Chào buổi sáng, nông trại ơi!',
+      'weather.1': 'Buổi trưa nắng vàng trên nông trại!',
+      'weather.2': 'Mặt trời sắp lặn rồi, đẹp quá!',
+      'weather.3': 'Chào các vì sao! Mình xếp thêm một tháp nhé!',
 
-      'deal': ['Mình xây tháp lên tới bạn sao biển nhé!', 'Tháp mới nào! Xếp lên tới bạn sao biển nhé!',
-        'Bé ơi, mình xếp khối vỏ sò thật cao nào!'],
+      'deal': ['Mình xếp tháp lên tới củ cà rốt vàng nhé!', 'Tháp mới nào! Xếp lên tới cà rốt vàng nhé!',
+        'Bé ơi, mình xếp thùng gỗ thật cao nào!'],
 
-      'p.any': ['Bé chạm vào một khối nhé!', 'Bé gửi một khối lên tháp nào!', 'Bé chọn một khối rồi chạm vào nhé!'],
-      'p.colors': ['Bé ơi, tìm khối {color} nhé!', 'Bé chạm vào khối {color} nào!', 'Khối {color} đâu nhỉ? Bé chạm vào nhé!'],
-      'p.shapes': ['Bé ơi, đặt khối có {shape} lên trên nhé!', 'Bé chạm vào khối có {shape} nào!',
-        'Khối nào có {shape}? Bé chạm vào nhé!'],
-      'p.countUp': ['Đếm lên nào! Bé tìm khối số {n} nhé!', 'Đếm lên nào! Giờ bé chạm số {n} nhé!',
-        'Mình đếm lên nhé! Khối số {n} nào!'],
-      'p.count': ['Bé tìm khối có {n} {dotWord} nhé!', 'Bé chạm vào khối có {n} {dotWord} nào!',
-        'Bé đếm ngọc trai nhé! Khối nào có {n} viên?'],
-      'p.animals': ['Bé ơi, tìm khối có {animal} nhé!', '{animal} đâu rồi? Bé chạm vào nhé!',
-        'Bé chạm vào khối hình {animal} nào!'],
+      'p.any': ['Bé chạm vào một thùng nhé!', 'Bé kéo một thùng lên tháp nào!', 'Bé chọn một thùng rồi chạm vào nhé!'],
+      'p.colors': ['Bé ơi, tìm thùng {color} nhé!', 'Bé chạm vào thùng {color} nào!', 'Thùng {color} đâu nhỉ? Bé chạm vào nhé!'],
+      'p.shapes': ['Bé ơi, đặt thùng có {shape} lên trên nhé!', 'Bé chạm vào thùng có {shape} nào!',
+        'Thùng nào có {shape}? Bé chạm vào nhé!'],
+      'p.countUp': ['Đếm lên nào! Bé tìm thùng số {n} nhé!', 'Đếm lên nào! Giờ bé chạm số {n} nhé!',
+        'Mình đếm lên nhé! Thùng số {n} nào!'],
+      'p.count': ['Bé tìm thùng có {n} {dotWord} nhé!', 'Bé chạm vào thùng có {n} {dotWord} nào!',
+        'Bé đếm trứng nhé! Thùng nào có {n} quả?'],
+      'p.animals': ['Bé ơi, tìm thùng có {animal} nhé!', '{animal} đâu rồi? Bé chạm vào nhé!',
+        'Bé chạm vào thùng hình {animal} nào!'],
       'p.sound': ['Bé ơi, bạn nào {sound} nhỉ?', 'Đố bé, bạn nào {sound}? Bé tìm nhé!',
         'Ai {sound} thế nhỉ? Bé chạm vào nhé!'],
-      'p.size': ['Bé ơi, tìm khối {size} nhé!', 'Bé chạm vào khối {size} nào!', 'Khối nào {size} nhỉ? Bé chạm vào nhé!'],
-      'p.letters': ['Bé ơi, tìm khối chữ {letter} nhé!', 'Bé chạm vào khối có chữ {letter} nào!',
+      'p.size': ['Bé ơi, tìm thùng {size} nhé!', 'Bé chạm vào thùng {size} nào!', 'Thùng nào {size} nhỉ? Bé chạm vào nhé!'],
+      'p.letters': ['Bé ơi, tìm thùng chữ {letter} nhé!', 'Bé chạm vào thùng có chữ {letter} nào!',
         'Chữ {letter} đâu nhỉ? Bé chạm vào nhé!'],
       'p.lower': ['Chữ {letter} in hoa! Bé tìm chữ thường của nó nhé!', 'Bé chạm vào chữ {lower} viết thường nhé!',
         'Chữ {lower} viết thường đâu nhỉ? Bé chạm vào nhé!'],
-      'p.initial': ['Bạn nào bắt đầu bằng chữ {letter}? Bé chạm nhé!', 'Bé tìm khối bắt đầu bằng chữ {letter} nào!',
-        'Chữ {letter}! Khối nào bắt đầu bằng chữ này?'],
+      'p.initial': ['Bạn nào bắt đầu bằng chữ {letter}? Bé chạm nhé!', 'Bé tìm thùng bắt đầu bằng chữ {letter} nào!',
+        'Chữ {letter}! Thùng nào bắt đầu bằng chữ này?'],
       'p.add': ['{expr} bằng mấy? Bé chạm vào đáp số nhé!', 'Bé cộng nhé: {expr} bằng mấy?', '{expr} là bao nhiêu nhỉ? Bé tìm nào!'],
       'p.sub': ['{expr} bằng mấy? Bé chạm vào đáp số nhé!', 'Bé bớt đi nhé: {expr} còn mấy?', '{expr} còn lại bao nhiêu nhỉ?'],
       'p.oddeven': ['Bé ơi, tìm số {parity} nhé!', 'Bé chạm vào một số {parity} nào!', 'Số nào là số {parity} nhỉ? Bé chạm nhé!'],
 
-      'stack.name': ['{it}! Bụp!', '{it}! Đúng rồi!', 'Đúng rồi, {it}!'],
+      'stack.name': ['{it}! Cộp!', '{it}! Đúng rồi!', 'Đúng rồi, {it}!'],
       'stack.tall': ['{it}! Tháp cao {tall} tầng rồi!', '{it}! Cao {tall} tầng rồi!'],
-      'stack.animal': ['{it}! Tõm!', 'Đúng rồi, {animal}!'],
+      'stack.animal': ['{it}! Chào bạn nhé!', 'Đúng rồi, {animal}!'],
       'stack.sound': ['{animal}! {clue}!', 'Đúng rồi, {animal}! {clue}!'],
       'stack.math': ['{expr} bằng {ans}!', 'Đúng rồi! {expr} bằng {ans}!'],
       'stack.oddeven': ['{ans} là số {parity}!', 'Đúng rồi, {ans} là số {parity}!'],
       'stack.initial': ['Chữ {letter}, {word}!', 'Đúng rồi! Chữ {letter}, {word}!'],
-      'stack.lower': ['Chữ {lower} thường! Bụp!', 'Đúng rồi, chữ {lower} thường!'],
-      'towerDone.count': ['{count}! Tới bạn sao biển rồi!', '{count}! Chạm tới sao biển rồi!'],
+      'stack.lower': ['Chữ {lower} thường! Cộp!', 'Đúng rồi, chữ {lower} thường!'],
+      'towerDone.count': ['{count}! Tới củ cà rốt vàng rồi!', '{count}! Chạm tới cà rốt vàng rồi!'],
 
       'wrong.it': ['Tưng! {it}.', 'Tưng tưng! {it}.'],
       'wrong.oddeven': ['Tưng! {ans} là số {parity}.', 'Tưng tưng! {ans} là số {parity}.'],
@@ -474,40 +479,41 @@
       'wrong.initial': ['Tìm chữ {letter} nhé!', 'Bé tìm chữ {letter} nhé!'],
       'wrong.lower': ['Tìm chữ {lower} thường nhé!', 'Bé tìm chữ {lower} thường nhé!'],
       'wrong.parity': ['Tìm số {parity} nhé!', 'Bé tìm số {parity} nhé!'],
-      'wrong': ['Tưng! Mình thử khối khác nhé!', 'Tưng! Mình tìm lại nào!', 'Suýt nữa thôi! Thử tiếp nhé!',
-        'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!', 'Bật ra rồi! Bé thử khối khác nào!'],
-      'stillDrag': ['Bé thả khối lên trên tháp nhé!', 'Bé kéo lên trên tháp rồi thả nhé!', 'Bé thả tay ra, hoặc chạm vào khối nhé!'],
-      'miss': ['Bé chạm vào khối để gửi lên nhé!', 'Thả tay ở trên tháp nhé!', 'Bé chỉ cần chạm, khối sẽ nổi lên!',
-        'Bé đưa khối lên tháp nào!', 'Kéo lên, lên nữa, rồi thả nhé!'],
+      'wrong': ['Tưng! Mình thử thùng khác nhé!', 'Tưng! Mình tìm lại nào!', 'Suýt nữa thôi! Thử tiếp nhé!',
+        'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!', 'Bật ra rồi! Bé thử thùng khác nào!'],
+      'stillDrag': ['Bé thả thùng lên trên tháp nhé!', 'Bé kéo lên trên tháp rồi thả nhé!', 'Bé thả tay ra, hoặc chạm vào thùng nhé!'],
+      'miss': ['Bé chạm vào thùng để kéo lên nhé!', 'Thả tay ở trên tháp nhé!', 'Bé chỉ cần chạm, ròng rọc sẽ kéo lên!',
+        'Bé đưa thùng lên tháp nào!', 'Kéo lên, lên nữa, rồi thả nhé!'],
+      'hook': ['Kéo lên nào!', 'Thùng ơi, bám chắc nhé!'],
 
-      'towerDone': ['Mình chạm tới bạn sao biển rồi!', 'Hoan hô! Tháp cao tới sao biển rồi!', 'Cao quá! Tháp san hô đẹp quá!'],
-      'carrot': ['Bụp! Bạn sao biển lên đỉnh rồi!', 'Oa! Sao biển ngồi trên đỉnh tháp!'],
-      'flowers': ['Ngọc trai nè! Mình cùng đếm nhé!', 'Nhìn kìa, ngọc trai! Bé đếm với Momo nhé!'],
-      'blow': ['Thổi bong bóng nào… phù!', 'Hít thật sâu… phù phù!'],
-      'flowersOut': ['Bụp bụp! Ngọc trai bay lên rồi!', 'Oa! Bong bóng khắp nơi!'],
-      'sprinkles': ['Nhìn kìa, đàn cá bơi vòng vòng!', 'Đàn cá vui quá! Hoan hô!'],
-      'clear': ['Tạm biệt tháp! Bay lên nào!', 'Lên, lên! Các khối nổi đi rồi!'],
+      'towerDone': ['Mình chạm tới củ cà rốt vàng rồi!', 'Hoan hô! Tháp cao tới cà rốt vàng rồi!', 'Cao quá! Tháp nông trại đẹp quá!'],
+      'carrot': ['Nhảy tót! Cà rốt vàng lên đỉnh rồi!', 'Oa! Cà rốt vàng nằm trên đỉnh tháp!'],
+      'flowers': ['Hoa hướng dương nè! Mình cùng đếm nhé!', 'Nhìn kìa, hoa hướng dương! Bé đếm với Momo nhé!'],
+      'blow': ['Nhảy thật cao nào! Măm măm… ngon quá!', 'Nhảy siêu cao! Rộp rộp… ngon quá!'],
+      'flowersOut': ['Nhìn kìa! Hoa hóa thành bươm bướm!', 'Bươm bướm bay lên rồi! Đẹp quá!'],
+      'sprinkles': ['Nhìn kìa, các bạn gà mái vui quá!', 'Cục tác! Gà mái cũng hoan hô!'],
+      'clear': ['Tạm biệt tháp! Các thùng nhảy đi nào!', 'Tung tăng! Các thùng đi chơi rồi!'],
 
-      'surprise.breeze': ['Có dòng nước chảy tới đó!', 'Có dòng nước kìa! Tháp ơi, đứng vững nhé!'],
-      'gust': ['Ui, dòng nước mạnh! Momo giữ tháp nè!', 'Vù vù! Momo đỡ tháp rồi!'],
-      'surprise.bird': ['Nhìn kìa! Bạn cá nóc bơi tới!', 'Có bạn cá nóc nhỏ ghé chơi nè!'],
-      'bird': ['Cá nóc kìa! Bé chạm thử nhé!', 'Chào cá nóc! Bé chạm nhé!'],
-      'bird.tap': ['Phồng! Tròn xoe luôn! Tạm biệt cá nóc!', 'Phồng lên rồi! Tạm biệt bạn cá nóc!'],
+      'surprise.breeze': ['Có gió đồng thổi tới đó!', 'Gió thổi kìa! Tháp ơi, đứng vững nhé!'],
+      'gust': ['Ui, gió mạnh quá! Momo giữ tháp nè!', 'Vù vù! Momo đỡ tháp rồi!'],
+      'surprise.bird': ['Nhìn kìa! Bạn chim cổ đỏ bay tới!', 'Có bạn chim nhỏ ghé chơi nè!'],
+      'bird': ['Chim cổ đỏ đậu trên tháp! Bé chạm thử nhé!', 'Chào chim nhỏ! Bé chạm nhé!'],
+      'bird.tap': ['Chíp chíp! Tạm biệt chim cổ đỏ!', 'Chíp! Bay một vòng rồi! Tạm biệt chim nhỏ!'],
 
       'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Siêu quá!', 'Hay lắm!'],
       'great': ['Bé {child} xây tháp giỏi quá!', 'Hoan hô bé {child}!', 'Tháp cao quá!', 'Oa, bé {child} giỏi quá!',
         'Hoan hô, xong một tháp rồi!', 'Bé thông minh quá!', 'Bé là thợ xây tí hon!'],
-      'party': ['Tiệc cầu vồng nào!', 'Hoan hô! Tiệc dưới đáy biển!'],
-      'hint': ['Nhìn nè! Khối này đang sáng lên.', 'Bé xem bàn tay nhỏ chỉ nè!', 'Momo giúp bé nhé! Chạm khối này nào!',
-        'Khối lấp lánh đó! Bé chạm vào nhé!', 'Nhìn kìa, khối này lấp lánh!'],
-      'idle': ['Bé ơi, chạm vào một khối nào!', 'Momo đang chờ bé nè!', 'Bé chọn một khối rồi chạm nhé!',
-        'Bé {child} ơi, mình xây tháp tiếp nhé!', 'Lên nào, lên nào! Xây tháp thật cao nhé!', 'Khối nào lên trên nhỉ?'],
+      'party': ['Tiệc hoa hướng dương nào!', 'Hoan hô! Tiệc vui ở nông trại!'],
+      'hint': ['Nhìn nè! Thùng này đang sáng lên.', 'Bé xem bàn tay nhỏ chỉ nè!', 'Momo giúp bé nhé! Chạm thùng này nào!',
+        'Thùng lấp lánh đó! Bé chạm vào nhé!', 'Nhìn kìa, thùng này lấp lánh!'],
+      'idle': ['Bé ơi, chạm vào một thùng nào!', 'Momo đang chờ bé nè!', 'Bé chọn một thùng rồi chạm nhé!',
+        'Bé {child} ơi, mình xây tháp tiếp nhé!', 'Lên nào, lên nào! Xây tháp thật cao nhé!', 'Thùng nào lên trên nhỉ?'],
 
       'talk.intro': 'Giờ trò chuyện! Momo hỏi bé nhé.',
       'talk.colors': 'Cái này màu gì nhỉ?',
       'talk.size': 'Cái này to hay nhỏ nhỉ?',
       'talk.shapes': 'Cái này hình gì nhỉ?',
-      'talk.count': 'Có mấy viên ngọc trai nào?',
+      'talk.count': 'Có mấy quả trứng nào?',
       'talk.animals': '{animal} đâu rồi nhỉ?',
       'talk.animalsAny': 'Đây là con gì nhỉ?',
       'talk.sound': 'Bạn nào {sound} nhỉ?',
@@ -531,7 +537,7 @@
         'Bao nhiêu là tháp! {stars} ngôi sao!']
     }
   };
-  // aliases for older main.js event / UI keys (same text as the new key — DESIGN §6: no cake words anywhere)
+  // aliases for older main.js event / UI keys (same text as the new key — DESIGN §6: no old-theme words anywhere)
   var ALIAS = { 'monkey': 'carrot', 'bloom': 'sprinkles', 'candles': 'flowers', 'candlesOut': 'flowersOut',
     'surprise.butterfly': 'surprise.bird', 'butterfly.land': 'bird', 'butterfly.tap': 'bird.tap', 'ui.tapLulu': 'ui.tapMomo' };
   LANGS.forEach(function (l) { Object.keys(ALIAS).forEach(function (k) { STR[l][k] = STR[l][ALIAS[k]]; }); });
@@ -637,7 +643,7 @@
     for (var i = 0; i < parts.length; i++) if (ANIMALS.indexOf(parts[i]) >= 0) return parts[i];
     return null;
   }
-  // a clue id ('claws') or an animal ('crab', 'animal_crab', {value:'crab'}) → the clue id | null
+  // a sound id ('moo') or an animal ('cow', 'animal_cow', {value:'cow'}) → the sound id | null
   function clueIdOf(v) {
     v = rawVal(v);
     if (v && typeof v === 'object') v = v.animal != null ? v.animal : v.sprite;
@@ -797,10 +803,10 @@
         out = numberWords(lang, value);
         if (dn != null) {
           addForms(out, [name(lang, kind, dn), dn + ' ' + (kind === 'dots' ? dotWord : starWord)(lang, dn)]);
-          if (kind === 'dots') {               // "three dots" / "three flowers" / "ba chấm" / "ba viên ngọc" are fine too
+          if (kind === 'dots') {               // "three dots" / "three eggs" / "ba chấm" / "ba quả trứng" are fine too
             var nw = numberName(lang, dn);
-            addForms(out, (lang === 'vi' ? ['chấm', 'hạt', 'viên', 'viên ngọc', 'ngọc trai', 'hạt ngọc', 'hạt ngọc trai']
-              : ['dots', 'dot', 'spots', 'flowers', 'flower', 'balls'])
+            addForms(out, (lang === 'vi' ? ['chấm', 'hạt', 'quả', 'trứng', 'quả trứng', 'cái trứng', 'quả trứng gà']
+              : ['dots', 'dot', 'spots', 'eggs', 'egg', 'balls'])
               .map(function (x) { return nw + ' ' + x; }));
           }
         }
@@ -877,14 +883,14 @@
   function derive(lang, params) {
     var p = {}, k;
     if (params && typeof params === 'object') for (k in params) if (Object.prototype.hasOwnProperty.call(params, k)) p[k] = params[k];
-    // {sound} = the clue phrase, {clue} = the short clue. sound may be a clue id ('claws') or an animal id ('crab');
-    // without it, the animal's own clue is used. An animal without a clue (fish…) leaves {sound} empty → fallback key.
+    // {sound} = the sound phrase, {clue} = the short sound. sound may be a sound id ('moo') or an animal id ('cow');
+    // without it, the animal's own sound is used. An animal without a sound (goat) leaves {sound} empty → fallback key.
     var cid = null;
     if (present(p.sound)) {
       var sv = rawVal(p.sound);
       cid = clueIdOf(sv);
       if (!present(p.animal) && animalOf(sv)) p.animal = animalOf(sv);
-      if (!cid && animalOf(sv)) p.sound = '';                        // an animal without a clue
+      if (!cid && animalOf(sv)) p.sound = '';                        // an animal without a sound (goat)
     }
     if (!present(p.animal) && present(p.sprite) && animalOf(rawVal(p.sprite))) p.animal = animalOf(rawVal(p.sprite));
     if (!cid && !present(p.sound) && present(p.animal)) cid = clueIdOf(animalIn(rawVal(p.animal)));
@@ -1001,14 +1007,15 @@
   I18N.PROMPTS = PROMPTS;        // prompt keys + their required params (for tests / content)
   I18N.PARAMS = NEEDS;           // required params per key (for tests)
   I18N.NAME_TABLE = NAMES;       // read-only use (tests / UI)
-  I18N.SOUNDS = SOUNDS;          // clue phrases per clue id
-  I18N.CLUES = CLUE_SHORT;       // short clues per clue id
-  I18N.CLUE_OF = CLUE_OF;        // animal → clue id (mirror of BT.ANIMAL_SOUND)
+  I18N.SOUNDS = SOUNDS;          // sound phrases per sound id ("says moo" / "kêu ụm bò")
+  I18N.CLUES = CLUE_SHORT;       // short sounds per sound id ("moo moo" / "ụm bò")
+  I18N.CLUE_OF = CLUE_OF;        // animal → sound id (mirror of BT.ANIMAL_SOUND)
+  I18N.SOUND_IDS = CLUE_IDS.slice();
   I18N.LETTER_VI = LETTER_VI;
   I18N.WORD_LIST = WORD_LIST;
   I18N.MAX_COUNT = MAX_COUNT;
 
-  // ---------------------------------------------------------------- shell blocks → meaning
+  // ---------------------------------------------------------------- crates → meaning
   // sem = { k: 'color'|'shape'|'dots'|'stars'|'number'|'animal'|'size'|'letter'|'expr'|'word'|'parity'|null, … }
   function semOf(kind, value, blk, ctx) {
     blk = obj(blk); ctx = ctx || {};
@@ -1112,10 +1119,10 @@
     return s;
   }
 
-  // How a shell block is named. role 'tap' = a short exclamation ("Red", "Three flowers", "Con cua"),
-  // 'it' / 'want' = full phrases ("the blue block" — I18N.phrase), 'bounced' / 'goal' = the SHORT forms of the wrong
-  // line ("Bloop! That’s blue. Find red!" / "Tưng! Khối màu xanh dương. Tìm màu đỏ nhé!").
-  // vi classifier for a block: "khối" ("khối màu đỏ", "khối có ba viên ngọc", "khối số năm").
+  // How a crate is named. role 'tap' = a short exclamation ("Red", "Three eggs", "Con bò"),
+  // 'it' / 'want' = full phrases ("the blue crate" — I18N.phrase), 'bounced' / 'goal' = the SHORT forms of the wrong
+  // line ("Clonk! That’s blue. Find red!" / "Tưng! Thùng màu xanh dương. Tìm màu đỏ nhé!").
+  // vi classifier for a crate: "thùng" ("thùng màu đỏ", "thùng có ba quả trứng", "thùng số năm").
   function shortOf(lang, s, role) {
     var vi = lang === 'vi', goal = role === 'goal', out = '';
     switch (s.k) {
@@ -1142,20 +1149,20 @@
     switch (s.k) {
       case 'color':
         if (role === 'tap') out = name(lang, 'color', s.color);
-        else out = vi ? B + name(lang, 'color', s.color) : 'the ' + name(lang, 'color', s.color) + ' block';
+        else out = vi ? B + name(lang, 'color', s.color) : 'the ' + name(lang, 'color', s.color) + ' ' + LAYER.en;
         break;
       case 'shape':
         if (role === 'tap') out = name(lang, 'shape', s.shape);
-        else out = vi ? B + name(lang, 'shape', s.shape) : 'the ' + name(lang, 'shape', s.shape) + ' block';
+        else out = vi ? B + name(lang, 'shape', s.shape) : 'the ' + name(lang, 'shape', s.shape) + ' ' + LAYER.en;
         break;
       case 'size':
-        out = vi ? B + NAMES.vi.size[s.size] : (role === 'tap' ? '' : 'the ') + NAMES.en.size[s.size] + ' block';
+        out = vi ? B + NAMES.vi.size[s.size] : (role === 'tap' ? '' : 'the ') + NAMES.en.size[s.size] + ' ' + LAYER.en;
         break;
       case 'dots': case 'stars': {
         var cnt = name(lang, s.k, s.n);
         if (role === 'tap') out = cnt;
         else if (vi) out = LAYER.vi + ' có ' + cnt;
-        else out = (role === 'want' ? '' : 'the block with ') + cnt;
+        else out = (role === 'want' ? '' : 'the ' + LAYER.en + ' with ') + cnt;
         break;
       }
       case 'number':
@@ -1219,7 +1226,7 @@
     return { k: null };
   }
 
-  // initial topic: the word a block's sea animal stands for and its first letter ({word:'crab', first:'C'})
+  // initial topic: the word a crate's farm animal stands for and its first letter ({word:'cow', first:'C'})
   function initialOf(lang, s) {
     var w = null;
     if (s.k === 'word') w = s.word;
@@ -1236,9 +1243,9 @@
   }
 
   // ---------------------------------------------------------------- tower lines
-  // `stack` — the right block landed: names it; from the 2nd block on a plain name (colour, shape, size, sea animal,
-  // letter) also counts the tower — "Red! Two blocks tall!" (DESIGN §6). Number / maths / clue / first-letter / small-
-  // letter lines stay without the height so two numbers never collide ("Five! Two blocks tall!").
+  // `stack` — the right crate landed: names it; from the 2nd crate on a plain name (colour, shape, size, farm animal,
+  // letter) also counts the tower — "Red! Two crates tall!" (DESIGN §6). Number / maths / sound / first-letter / small-
+  // letter lines stay without the height so two numbers never collide ("Five! Two crates tall!").
   I18N.sayStack = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1268,7 +1275,7 @@
     return head;   // short on purpose (playtest P1-1): ≤ 6 words so the next prompt is heard
   };
 
-  // the finished tower: count every block, then the starfish — "One, two, three, four! We reached the starfish!"
+  // the finished tower: count every crate, then the carrot — "One, two, three, four! We reached the golden carrot!"
   I18N.sayTowerDone = function (lang, n, rng) {
     lang = L(lang);
     var c = num(n && typeof n === 'object' ? n.n : n);
@@ -1279,8 +1286,8 @@
     return I18N.t(lang, 'towerDone.count', { count: capFirst(parts.join(', ')) }, rng);
   };
 
-  // `wrong` — the block bounced off: names it kindly ("Bloop! That’s blue."), then repeats the goal
-  // ("Find red!"). Never negative, never gives a maths or clue answer away.
+  // `wrong` — the crate bonked off: names it kindly ("Clonk! That’s blue."), then repeats the goal
+  // ("Find red!"). Never negative, never gives a maths answer away; a sound ask repeats the sound, not the animal.
   I18N.sayWrong = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1313,7 +1320,7 @@
     return first ? first + ' ' + goal : goal;
   };
 
-  // `tapPiece` / `grab` — just the name: "Blue!", "Three flowers!", "Crab!", "Chữ B!"
+  // `tapPiece` / `grab` — just the name: "Blue!", "Three eggs!", "Cow!", "Chữ B!"
   I18N.sayTap = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1374,7 +1381,7 @@
       s = s.replace(/(^|[\s!?.,])([A-Z]) is for\b/g, function (m, pre, ch) { return pre + LETTER_SPEECH_EN[ch] + ' is for'; });
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 plus $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 minus $2')
         .replace(/\s=\s/g, ' equals ');
-      // effects that TTS would spell out: "fffff" (Momo blowing bubbles) → "fooo"
+      // effects that TTS would spell out: "fffff" (a long breath) → "fooo"
       s = s.replace(/\b([Ff])f{2,}\b/g, '$1ooo');
     } else {
       s = s.replace(RE_VI_LETTER, function (m, w, ch) { return w + ' ' + (LETTER_VI[ch.toUpperCase()] || ch.toLowerCase()); });

@@ -1,4 +1,4 @@
-// Momo's Reef Tower — headless playtest harness (report-only; never edits game code).
+// Momo's Farm Tower — headless playtest harness (report-only; never edits game code).
 //   const L = require('./lib'); const m = L.runSession({ age, lang, vp, driver, seed, config });
 // Loads rng/content/world/bot into node, drives ONLY the public input API (pointerDown/Move/Up, talkAnswer) like a
 // finger, and measures chapter / session times, wrong drops, grass releases, hints, idle nudges, stars, stuck states, NaN.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — analyse hs_designer.js output.   node tests/sim/hd_analyze.js <tag> [--md] [--compare <tag2>]
+// Momo's Farm Tower — analyse hs_designer.js output.   node tests/sim/hd_analyze.js <tag> [--md] [--compare <tag2>]
 // Prints per age × model: chapter / session times, cut %, chapter time by topic, hint timing, stars (now + 2 alternative
 // rules), sway visibility, content variety, count-chapter content, surprises per chapter, Talk pacing, voice metrics.
 'use strict';

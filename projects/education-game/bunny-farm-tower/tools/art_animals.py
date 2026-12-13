@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Momo's Reef Tower - SEA-ANIMAL stickers for the shell blocks (character artist B, DESIGN 3 / 4.2).
+"""Momo's Farm Tower - FARM-ANIMAL stickers for the wooden crates (character artist B, DESIGN 3 / 4.2).
 
 Writes game/assets/default/items/animal_<name>.svg for name in
-fish, crab, turtle, whale, seahorse, dolphin, jellyfish, shrimp  (8 files) and removes any other
-animal_*.svg left over from the cake game (bunny, bear, ...).
+cow, pig, sheep, duck, hen, horse, goat, cat  (8 files) and removes any other animal_*.svg left over from the
+reef game (fish, crab, ...).
 
-Each sticker is a friendly, ORIGINAL flat-cartoon sea animal with a thick white die-cut sticker border and a
-faint drop shadow, big dark eyes with white catch-lights and rosy cheeks.  Every animal reads by SILHOUETTE
-alone at 60 px (checked in the grey-scale row of docs/art/animals_sheet.png):
-  fish      round body, forked tail, top fin           (soft mint-teal, peach fins - no stripes, not a clownfish)
-  crab      front view, two BIG raised claws, eye stalks (soft coral)
-  turtle    side view, domed shell with plates, head out (sage shell, pale lime skin)
-  whale     big round body, tail flukes up, water spout  (periwinkle, cream belly)
-  seahorse  upright, tube snout, curly tail              (warm apricot)
-  dolphin   long body, beak, tall dorsal fin, flukes     (grey-blue, white belly)
-  jellyfish scalloped bell + wavy tentacles              (lilac-pink)
-  shrimp    curled C of segments, fan tail, long antennae (salmon pink)
+Each sticker is a friendly, ORIGINAL flat-cartoon farm-animal face / bust with a thick white die-cut sticker
+border and a faint warm drop shadow, big dark eyes with white catch-lights and rosy cheeks.  Every animal reads
+by SILHOUETTE alone at 60 px (checked in the grey-scale row of docs/art/animals_sheet.png):
+  cow    wide head, side ears, two cream horns, big pink muzzle, cocoa patches   (cream-white)
+  pig    round head, floppy ears folding forward, big oval snout                (soft shell pink)
+  sheep  fluffy wool cloud around a small cocoa face, side ears                 (cream wool)
+  duck   round head with a curl on top, wide flat bill                          (pale butter)
+  hen    comb of three bumps, small beak, wattle, feather ruff                  (honey brown)
+  horse  long face, upright pointed ears, dark mane + forelock, white blaze      (bay brown)
+  goat   swept-back horns, droopy side ears, little pointed beard               (soft grey-beige)
+  cat    pointy ears, wide cheeks, white muzzle, whiskers, forehead stripes      (lavender grey)
 Main colours are soft tints, never a pure answer colour (DESIGN 3 palette).
 
 viewBox 0 0 128 128 (width/height = viewBox). Built from simple primitives:
   * each part = outline (stroke UNDER the fill -> one merged outline per part) in a darker tone of the fill +
     one-step cel shade (base shifted up-left, clipped) + one soft highlight upper-left;
-  * thin bendy parts (tentacles, tails, antennae) are filled 'ribbons' (offset polygons) so they merge too.
+  * thin bendy parts (horns, mane) are filled 'ribbons' (offset polygons) so they merge too.
 No <text>, fonts, scripts, filters or external refs.
 
 Usage: python3 tools/art_animals.py
@@ -34,10 +34,10 @@ OUT = os.path.join(ROOT, 'game', 'assets', 'default', 'items')
 
 OUTLINE = 2.6         # visible outline width (px at 128; reads at 60 px)
 STICKER = 7           # sticker reach beyond the shapes' geometry
-EYE = '#2F2A3A'
+EYE = '#2F2A2A'
 CHEEK = '#F58C8C'
-SHADOW = '#1F4E5A'    # deep teal drop shadow (under water)
-MOUTH = '#5A2E3A'
+SHADOW = '#5A4630'    # warm wood-brown drop shadow (sits on a crate label)
+MOUTH = '#5A2E2A'
 
 
 def f(v):
@@ -181,218 +181,201 @@ def smile(x1, y1, x2, y2, depth, col=MOUTH, w=2.3):
     return stroke_path('M%s %s Q%s %s %s %s' % (f(x1), f(y1), f(mx), f((y1 + y2) / 2 + depth), f(x2), f(y2)), col, w)
 
 
-def bubble(x, y, r):
-    return [paint(C(x, y, r), 'fill="#E9FAFF" stroke="#7FBFD0" stroke-width="1.8"'),
-            fill(E(x - r * .35, y - r * .35, r * .3, r * .22, -30), '#FFFFFF')]
-
-
 # =====================================================================================
-# Bodies centred near (64, 64); outer silhouette inside ~8..120 so the sticker border fits.
+# Faces centred near (64, 64); outer silhouette inside ~8..120 so the sticker border fits.
 
-def fish():
-    BODY, BODY_L = '#7FD3C4', '#3C8E84'
-    FIN, FIN_L = '#FFC29E', '#C27650'
-    tail = Part(P('M40 64 C30 52 20 40 12 40 C10 50 14 58 20 64 C14 70 10 78 12 88 C20 88 30 76 40 64 Z'),
-                FIN, FIN_L, hl=(18, 48, 3, 7, 20),
-                details=[stroke_path('M16 48 Q24 56 30 62 M16 80 Q24 72 30 66', mix(FIN, FIN_L, .45), 2)])
-    top = Part(P('M50 40 C54 24 74 18 88 30 C82 32 76 36 72 40 Z'), FIN, FIN_L,
-               details=[stroke_path('M60 34 Q66 28 74 26', mix(FIN, FIN_L, .45), 1.8)])
-    bot = Part(P('M60 88 C60 100 70 104 78 98 C74 94 72 90 72 86 Z'), FIN, FIN_L)
-    face = [eye(88, 58, 1.55), cheek(94, 74, 5.2), smile(96, 80, 108, 74, 3.5)]
-    body = Part(E(72, 64, 40, 31), BODY, BODY_L, hl=(56, 44, 14, 6),
-                details=[fill(E(78, 82, 30, 12), mix(BODY, '#FFFFFF', .55)),           # pale belly
-                         stroke_path('M52 50 Q58 60 52 70 M62 46 Q69 58 62 72', mix(BODY, BODY_L, .4), 2.2, .8)],
-                over=face)
-    side = Part(P('M58 70 C64 64 74 66 72 78 C66 82 58 78 58 70 Z'), FIN, FIN_L, cel=False,
-                details=[stroke_path('M62 72 L68 76', mix(FIN, FIN_L, .45), 1.6)])
-    return [tail, top, bot, body, side]
+def pth(sx, cmds):
+    """Path from [('M', x, y), ('C', x1, y1, x2, y2, x, y), ('L', x, y), ('Q', ...), ('Z',)] given for the LEFT
+    side; sx = 1 mirrors it to the right side."""
+    out = []
+    for c in cmds:
+        op, nums = c[0], list(c[1:])
+        for i in range(0, len(nums), 2):
+            if sx > 0:
+                nums[i] = 128 - nums[i]
+        out.append(op + ' '.join(f(v) for v in nums))
+    return P(' '.join(out))
 
 
-def crab():
-    B, BL = '#F7957F', '#B9503F'
-    LIGHT = mix(B, '#FFFFFF', .5)
-    legs = []
-    for sx in (-1, 1):
-        for i, (lx, ly) in enumerate(((30, 84), (28, 94), (34, 102))):
-            x0 = 64 + sx * (64 - lx - 12)
-            legs.append(Part(ribbon([(x0, ly - 4, 7), (64 + sx * (64 - lx), ly, 6.5), (64 + sx * (64 - lx + 4), ly + 8, 5)]),
-                             B, BL, cel=False))
-    arms = [Part(ribbon([(64 + sx * 26, 72, 9), (64 + sx * 36, 60, 8.5), (64 + sx * 40, 50, 8)]), B, BL, cel=False)
+def eye_sclera(cx, cy, s=1.0, col='#FFFFFF'):
+    return fill(E(cx, cy, 6.6 * s, 7.4 * s), col) + eye(cx, cy + 0.4 * s, s)
+
+
+def nostril(x, y, col, rx=2.6, ry=3.6, rot=0):
+    return fill(E(x, y, rx, ry, rot), col)
+
+
+def cow():
+    W, WL = '#F8F3EA', '#8E7B68'
+    SPOT = '#6E574A'
+    HORN, HORNL = '#F3E2BC', '#A88B57'
+    MZ, MZL = '#F5C2B8', '#B9706A'
+    INNER = '#F4B9B4'
+    horns = [Part(ribbon([(x0, 40, 8.5), (x0 + sx * 6, 28, 7.5), (x0 + sx * 13, 19, 6), (x0 + sx * 17, 17, 4.6)]),
+                  HORN, HORNL, cel=False, hl=(x0 + sx * 6, 27, 2, 5, 20 * sx)) for x0, sx in ((44, -1), (84, 1))]
+    ears = [Part(E(64 + sx * 43, 52, 16, 8.5, -sx * 18), W, WL, cel=False,
+                 details=[fill(E(64 + sx * 44, 53, 10, 4.6, -sx * 18), INNER)]) for sx in (-1, 1)]
+    tuft = Part([C(56, 31, 7), C(64, 27, 8), C(72, 31, 7)], SPOT, mix(SPOT, '#000000', .25), cel=False)
+    head = Part(P('M30 58 C30 38 44 30 64 30 C84 30 98 38 98 58 C98 74 92 84 64 86 C36 84 30 74 30 58 Z'),
+                W, WL, hl=(44, 42, 10, 5, -20),
+                details=[fill_path('M30 44 C36 34 46 32 54 36 C58 44 56 56 46 62 C38 64 32 60 30 54 Z', SPOT),
+                         fill_path('M84 34 C92 36 98 44 98 52 C92 54 84 50 82 44 C81 40 82 36 84 34 Z', SPOT)],
+                over=[eye_sclera(47, 56, 1.3), eye(81, 56, 1.3)])
+    muzzle = Part(E(64, 89, 29, 19), MZ, MZL, hl=(52, 80, 8, 3.5, -10),
+                  over=[nostril(53, 86, mix(MZL, MZ, .2), 3, 4.4, 15), nostril(75, 86, mix(MZL, MZ, .2), 3, 4.4, -15),
+                        smile(56, 98, 72, 98, 4.5), cheek(36, 76, 5.4), cheek(92, 76, 5.4)])
+    return ears + horns + [tuft, head, muzzle]
+
+
+def pig():
+    B, BL = '#F7B9C4', '#B8687A'
+    SN, SNL = '#FBD3DB', '#B8687A'
+    INNER = '#EE97A9'
+    ears_back = [Part(pth(sx, [('M', 34, 50), ('C', 26, 36, 18, 22, 14, 14), ('C', 28, 14, 46, 22, 56, 34), ('Z',)]),
+                      B, BL, cel=False, details=[fill(pth(sx, [('M', 32, 44), ('C', 26, 34, 22, 26, 19, 20),
+                                                                ('C', 30, 22, 40, 28, 48, 36), ('Z',)]), INNER),
+                                                  stroke_path(pth(sx, [('M', 17, 25), ('Q', 26, 26, 30, 21)]).split('"')[1],
+                                                              BL, 2, .8)])
+                 for sx in (-1, 1)]
+    head = Part(E(64, 70, 42, 36), B, BL, hl=(42, 50, 12, 6, -25),
+                over=[eye(46, 60, 1.35), eye(82, 60, 1.35), cheek(32, 80, 5.6), cheek(96, 80, 5.6)])
+    snout = Part(E(64, 80, 19, 13.5), SN, SNL, hl=(56, 74, 6, 2.6, -10),
+                 over=[nostril(57, 80, '#A85467', 2.8, 4.4), nostril(71, 80, '#A85467', 2.8, 4.4),
+                       smile(57, 98, 71, 98, 4.2)])
+    return ears_back + [head, snout]
+
+
+def sheep():
+    WOOL, WOOLL = '#FBF7EE', '#A8987E'
+    FACE, FACEL = '#A3826F', '#5E4436'
+    MZ = '#C8A795'
+    ears = [Part(E(64 + sx * 36, 70, 15, 7, sx * 22), FACE, FACEL, cel=False,
+                 details=[fill(E(64 + sx * 37, 71, 9, 3.4, sx * 22), '#E7A9A2')]) for sx in (-1, 1)]
+    ring = []
+    for i in range(12):
+        a = math.radians(-90 + i * 30)
+        ring.append(C(64 + 34 * math.cos(a), 62 + 32 * math.sin(a), 15 if i % 2 else 16.5))
+    wool = Part(ring + [C(64, 62, 32)], WOOL, WOOLL, hl=(44, 34, 12, 6, -25),
+                details=[stroke_path('M40 36 q4 -4 8 0 M84 34 q4 -4 8 0 M28 62 q3 -4 7 -1 M94 64 q3 -4 7 -1 '
+                                     'M38 92 q4 -3 8 0 M82 92 q4 -3 8 0', mix(WOOL, WOOLL, .45), 1.8)])
+    face = Part(P('M44 64 C44 50 52 44 64 44 C76 44 84 50 84 64 C84 82 76 98 64 98 C52 98 44 82 44 64 Z'),
+                FACE, FACEL, hl=(54, 56, 5, 3, -20),
+                details=[fill(E(64, 90, 13, 9), MZ)],
+                over=[eye_sclera(55, 68, 1.12), eye_sclera(73, 68, 1.12),
+                      fill_path('M60 84 L68 84 C68 88 64 90 64 90 C64 90 60 88 60 84 Z', '#5E3A36'),
+                      smile(58, 93, 70, 93, 3.2, '#4A2E28', 2), cheek(49, 82, 3.6), cheek(79, 82, 3.6)])
+    fringe = Part([C(52, 48, 9.5), C(64, 44, 11), C(76, 48, 9.5)], WOOL, WOOLL, sticker=False,
+                  hl=(58, 40, 4, 2.4, -20))
+    return ears + [wool, face, fringe]
+
+
+def duck():
+    B, BL = '#FCE7A2', '#BE9A43'
+    BILL, BILLL = '#F6A85C', '#B8692C'
+    chest = Part([E(64, 100, 28, 16), E(40, 98, 10, 7, 30), E(88, 98, 10, 7, -30)], B, BL, cel=False)
+    tuft = Part([E(58, 27, 4, 9, -25), E(65, 24, 4.4, 10, 0), E(72, 27, 4, 9, 25)], B, BL, cel=False)
+    head = Part(C(64, 62, 34), B, BL, hl=(46, 42, 11, 6, -25),
+                over=[eye(49, 56, 1.4), eye(79, 56, 1.4), cheek(36, 74, 5.4), cheek(92, 74, 5.4)])
+    bill = Part(P('M38 82 C38 72 50 74 64 74 C78 74 90 72 90 82 C90 92 78 96 64 95 C50 96 38 92 38 82 Z'),
+                BILL, BILLL, hl=(52, 78, 9, 2.4, -6),
+                details=[stroke_path('M44 85 Q64 90 84 85', BILLL, 2.2, .85)],
+                over=[nostril(57, 79, BILLL, 1.6, 1.2), nostril(71, 79, BILLL, 1.6, 1.2)])
+    return [chest, tuft, head, bill]
+
+
+def hen():
+    B, BL = '#E8B67C', '#9C6634'
+    BELLY = '#F6DDB6'
+    COMB, COMBL = '#E46F6F', '#A13E46'
+    BEAK, BEAKL = '#F6C651', '#B5822A'
+    comb = Part([C(52, 30, 8.5), C(64, 22, 10), C(76, 30, 8.5)], COMB, COMBL, hl=(60, 17, 3, 2, -20))
+    ruff = Part([C(64 + 30 * math.cos(math.radians(a)), 96 + 14 * math.sin(math.radians(a)), 10)
+                 for a in (150, 120, 90, 60, 30)], B, BL, cel=False,
+                details=[stroke_path('M38 102 q5 4 10 0 M58 108 q6 4 12 0 M80 102 q5 4 10 0', mix(B, BL, .45), 1.8)])
+    head = Part(P('M30 66 C30 44 44 32 64 32 C84 32 98 44 98 66 C98 86 84 98 64 98 C44 98 30 86 30 66 Z'),
+                B, BL, hl=(44, 46, 10, 5, -25),
+                details=[fill(E(64, 92, 24, 10), BELLY, .8)],
+                over=[eye(49, 60, 1.35), eye(79, 60, 1.35), cheek(38, 76, 5), cheek(90, 76, 5)])
+    wattle = Part([E(60, 86, 4.4, 6), E(68, 86, 4.4, 6)], COMB, COMBL, cel=False, sticker=False)
+    beak = Part(P('M54 70 C58 66 70 66 74 70 C72 76 68 80 64 82 C60 80 56 76 54 70 Z'), BEAK, BEAKL, cel=False,
+                over=[stroke_path('M56 72 Q64 75 72 72', BEAKL, 1.4, .8)])
+    return [comb, ruff, head, wattle, beak]
+
+
+def horse():
+    B, BL = '#C08A5E', '#6E4428'
+    MZ = '#E4BE98'
+    MANE, MANEL = '#5A3E2E', '#2E2018'
+    BLAZE = '#FBF4E8'
+    ears = [Part(pth(sx, [('M', 42, 38), ('C', 38, 26, 38, 16, 42, 8), ('C', 50, 14, 56, 24, 56, 34), ('Z',)]),
+                 B, BL, cel=False, details=[fill(pth(sx, [('M', 45, 34), ('C', 43, 26, 43, 20, 45, 15),
+                                                          ('C', 50, 20, 52, 26, 52, 32), ('Z',)]), '#E8A9A0')])
             for sx in (-1, 1)]
-    claws = []
+    mane = Part(ribbon([(86, 30, 14), (96, 46, 15), (101, 66, 13), (102, 86, 10), (98, 100, 7)]), MANE, MANEL,
+                cel=False, details=[stroke_path('M90 40 Q98 56 100 74', mix(MANE, '#FFFFFF', .2), 2, .8)])
+    head = Part(P('M40 52 C40 34 50 26 64 26 C78 26 88 34 88 52 C88 66 86 76 84 84 L44 84 C42 76 40 66 40 52 Z'),
+                B, BL, hl=(50, 38, 6, 4, -20),
+                details=[fill_path('M60 30 C62 28 66 28 68 30 L68 72 C68 76 60 76 60 72 Z', BLAZE)],
+                over=[eye(51, 56, 1.3), eye(77, 56, 1.3)])
+    muzzle = Part(P('M42 86 C42 76 50 72 64 72 C78 72 86 76 86 86 C86 100 78 110 64 110 C50 110 42 100 42 86 Z'),
+                  MZ, mix(MZ, BL, .65), hl=(52, 80, 6, 2.6, -10),
+                  over=[nostril(55, 88, '#7A4E36', 2.8, 4, 20), nostril(73, 88, '#7A4E36', 2.8, 4, -20),
+                        smile(57, 100, 71, 100, 3.6), cheek(42, 74, 4.6), cheek(86, 74, 4.6)])
+    forelock = Part([E(56, 30, 8, 6, -30), E(66, 26, 8, 7, 10), E(73, 32, 6, 5, 40)], MANE, MANEL, cel=False,
+                    sticker=False)
+    return ears + [mane, head, muzzle, forelock]
+
+
+def goat():
+    B, BL = '#E4DDCF', '#857A66'
+    HORN, HORNL = '#B8A27E', '#6E5C3E'
+    BEARD = '#F7F2E8'
+    horns = [Part(ribbon([(64 + sx * 12, 36, 8), (64 + sx * 15, 24, 7), (64 + sx * 22, 14, 5.4), (64 + sx * 30, 12, 3.8)]),
+                  HORN, HORNL, cel=False,
+                  details=[stroke_path('M%s 30 l%s -1 M%s 22 l%s -2' % (f(64 + sx * 10), f(sx * 8), f(64 + sx * 14), f(sx * 7)),
+                                       HORNL, 1.4, .7)]) for sx in (-1, 1)]
+    ears = [Part(E(64 + sx * 38, 58, 17, 7, -sx * 28 * -1), B, BL, cel=False,
+                 details=[fill(E(64 + sx * 39, 59, 10, 3.2, sx * 28), '#E6B8AE')]) for sx in (-1, 1)]
+    beard = Part(P('M54 92 C54 104 60 114 64 122 C68 114 74 104 74 92 Z'), BEARD, mix(BL, BEARD, .2), cel=False,
+                 details=[stroke_path('M62 98 L63 112 M67 98 L65.5 110', mix(BEARD, BL, .35), 1.4)])
+    head = Part(P('M38 54 C38 38 50 32 64 32 C78 32 90 38 90 54 C90 66 84 76 80 86 C76 98 70 100 64 100 '
+                  'C58 100 52 98 48 86 C44 76 38 66 38 54 Z'), B, BL, hl=(48, 42, 8, 4, -25),
+                details=[fill(E(64, 90, 13, 10), mix(B, '#FFFFFF', .45))],
+                over=[eye(51, 58, 1.3), eye(77, 58, 1.3),
+                      fill_path('M60 84 L68 84 C68 88 64 90 64 90 C64 90 60 88 60 84 Z', '#8E5A52'),
+                      smile(59, 94, 69, 94, 2.6), cheek(44, 72, 4.6), cheek(84, 72, 4.6)])
+    return horns + ears + [beard, head]
+
+
+def cat():
+    B, BL = '#ABA6BB', '#625C76'
+    WHITE = '#FBF8F4'
+    INNER = '#F2B3BE'
+    WH = '#4E4860'
+    ears = [Part(pth(sx, [('M', 30, 56), ('L', 28, 14), ('C', 40, 18, 52, 28, 60, 38), ('Z',)]), B, BL, cel=False,
+                 details=[fill(pth(sx, [('M', 34, 48), ('L', 33, 23), ('C', 41, 26, 48, 32, 53, 38), ('Z',)]), INNER)])
+            for sx in (-1, 1)]
+    whisk = []
     for sx in (-1, 1):
-        cx = 64 + sx * 40
-        rot = -sx * 25
-        upper = P('M%s 50 C%s 34 %s 22 %s 18 C%s 22 %s 30 %s 40 Z' % (
-            f(cx - sx * 12), f(cx - sx * 16), f(cx - sx * 4), f(cx + sx * 8), f(cx + sx * 16), f(cx + sx * 16), f(cx + sx * 4)))
-        claws.append(Part([E(cx, 40, 15, 13, rot), P('M%s 34 C%s 22 %s 14 %s 10 C%s 18 %s 24 %s 34 Z' % (
-            f(cx - sx * 4), f(cx - sx * 4), f(cx + sx * 4), f(cx + sx * 12), f(cx + sx * 16), f(cx + sx * 16), f(cx + sx * 10)))],
-            B, BL, hl=(cx - 6, 36, 5, 3, rot),
-            over=[stroke_path('M%s 34 Q%s 30 %s 26' % (f(cx - sx * 2), f(cx + sx * 4), f(cx + sx * 9)), BL, 2.4)]))
-        del upper
-    stalks = [Part(ribbon([(64 + sx * 12, 60, 5), (64 + sx * 15, 46, 4.5)], cap=False), B, BL, cel=False, sticker=True)
-              for sx in (-1, 1)]
-    eyeballs = [Part(C(64 + sx * 15, 42, 8.5), '#FFFFFF', BL, cel=False,
-                     over=[eye(64 + sx * 15 + 1, 43, 1.08)]) for sx in (-1, 1)]
-    face = [cheek(44, 80, 5), cheek(84, 80, 5), smile(56, 80, 72, 80, 6)]
-    body = Part(P('M26 76 C26 58 44 54 64 54 C84 54 102 58 102 76 C102 92 86 98 64 98 C42 98 26 92 26 76 Z'),
-                B, BL, hl=(46, 62, 14, 5, -8),
-                details=[fill(E(64, 92, 26, 7), LIGHT, .7),
-                         fill(C(40, 66, 2.4), LIGHT), fill(C(88, 66, 2.4), LIGHT), fill(C(64, 60, 2.2), LIGHT)],
-                over=face)
-    return legs + arms + claws + stalks + [body] + eyeballs
+        for dy, ang in ((-3, -10), (3, 2), (9, 14)):
+            x0, y0 = 64 + sx * 16, 84 + dy * 0.6
+            x1 = 64 + sx * 47
+            y1 = y0 + math.tan(math.radians(ang)) * 36
+            whisk.append(stroke_path('M%s %s Q%s %s %s %s' % (f(x0), f(y0), f((x0 + x1) / 2), f(y0 + (y1 - y0) * 0.3 - 2),
+                                                              f(x1), f(y1)), WH, 1.8))
+    head = Part(P('M24 70 C24 46 42 34 64 34 C86 34 104 46 104 70 C104 92 86 104 64 104 C42 104 24 92 24 70 Z'),
+                B, BL, hl=(40, 48, 10, 5, -25),
+                details=[stroke_path('M58 38 L60 48 M64 37 L64 49 M70 38 L68 48', mix(B, BL, .55), 2.6),
+                         fill_path('M64 76 C56 72 44 74 42 84 C42 94 52 98 64 96 C76 98 86 94 86 84 C84 74 72 72 64 76 Z',
+                                   WHITE)],
+                over=[eye(49, 66, 1.5), eye(79, 66, 1.5), cheek(38, 84, 4.6), cheek(90, 84, 4.6),
+                      fill_path('M59 78 L69 78 C69 82 64 85 64 85 C64 85 59 82 59 78 Z', '#E98A9C'),
+                      stroke_path('M64 85 L64 88 M57 88 Q60.5 92 64 88 Q67.5 92 71 88', MOUTH, 2)] + whisk)
+    return ears + [head]
 
 
-def turtle():
-    SH, SHL = '#8FC79B', '#3F7E52'
-    SK, SKL = '#D6E9A6', '#7E9A48'
-    PLATE = '#B7DDB8'
-    flip_b = Part(E(30, 88, 13, 7, -25), SK, SKL, cel=False)
-    flip_f = Part(E(86, 92, 15, 7.5, 28), SK, SKL)
-    tail = Part(P('M16 78 L8 82 L18 86 Z'), SK, SKL, cel=False)
-    head = Part([E(102, 60, 16, 14.5), E(92, 72, 9, 8)], SK, SKL, hl=(96, 52, 6, 3, -15),
-                over=[eye(106, 57, 1.35), cheek(110, 68, 4.4), smile(103, 70, 116, 66, 3.2)])
-    plates = [
-        P('M52 44 L68 44 L74 58 L64 70 L52 70 L44 58 Z'),
-    ]
-    rim = Part(P('M14 80 C14 74 20 72 26 72 L94 72 C100 72 104 76 102 82 C100 86 96 88 90 88 L28 88 C20 88 14 86 14 80 Z'),
-               mix(SH, '#FFFFFF', .35), SHL, cel=False,
-               details=[stroke_path('M30 80 L32 88 M46 80 L47 88 M62 80 L62 88 M78 80 L77 88', SHL, 1.8, .5)])
-    shell = Part(P('M18 78 C18 46 38 30 58 30 C80 30 100 46 100 78 Z'), SH, SHL, hl=(40, 42, 13, 6),
-                 details=[fill(plates[0], PLATE),
-                          paint(plates[0], 'fill="none" stroke="%s" stroke-width="2.2" stroke-linejoin="round"' % SHL),
-                          fill_path('M24 74 C26 60 32 52 40 48 L44 58 L52 70 L46 78 Z', PLATE, .9),
-                          fill_path('M94 74 C92 60 86 52 78 48 L74 58 L64 70 L72 78 Z', PLATE, .9),
-                          stroke_path('M40 48 L44 58 L52 70 L46 78 M78 48 L74 58 L64 70 L72 78 M52 70 L50 78 M64 70 L66 78 M58 30 L60 44',
-                                      SHL, 2.2, .85)])
-    return [tail, flip_b, rim, shell, head, flip_f]
-
-
-def whale():
-    B, BL = '#93A6DC', '#4E5E9E'
-    BELLY = '#E4E9FA'
-    W, WL = '#D7F4FB', '#5FA9BF'
-    spout = Part(ribbon([(78, 40, 6), (78, 30, 5.5), (78, 22, 5)], cap=False) +
-                 [C(78, 18, 6), C(68, 18, 6), C(88, 18, 6), C(62, 24, 4.5), C(94, 24, 4.5), C(72, 12, 5), C(84, 12, 5)],
-                 W, WL, cel=False,
-                 details=[fill(C(70, 14, 1.8), '#FFFFFF'), fill(C(84, 10, 1.6), '#FFFFFF')])
-    flukes = Part(P('M34 70 C26 62 22 52 26 40 C18 40 10 44 8 50 C14 50 18 54 20 58 C14 58 8 62 6 68 '
-                    'C14 66 22 66 30 76 Z'), B, BL, hl=(14, 50, 3, 5, 20))
-    face = [eye(94, 66, 1.45), cheek(100, 80, 5.4), smile(96, 86, 112, 80, 3.5)]
-    body = Part(P('M24 74 C24 52 50 40 76 40 C104 40 120 56 120 74 C120 92 102 102 76 102 C52 102 34 92 24 74 Z'),
-                B, BL, hl=(64, 50, 16, 6, -10),
-                details=[fill_path('M30 84 C46 98 64 104 84 102 C102 100 116 92 120 80 L120 108 L30 108 Z', BELLY),
-                         stroke_path('M62 94 Q80 100 100 94 M66 99 Q84 105 104 98', mix(BELLY, BL, .35), 1.8)],
-                over=face)
-    fin = Part(P('M60 86 C56 98 48 102 42 102 C46 96 48 90 50 84 Z'), B, BL, cel=False)
-    return [spout, flukes, body, fin]
-
-
-def seahorse():
-    B, BL = '#F6C373', '#B47A26'
-    BELLY = '#FFE7B8'
-    FIN, FINL = '#F9D9A8', '#B47A26'
-    # curly tail: a tapering spiral ribbon from under the belly, curling forward (to the right)
-    pts = []
-    for i in range(29):
-        t = i / 28
-        if t < 0.45:
-            u = t / 0.45
-            x, y = 58 - 6 * u, 84 + 20 * u
-        else:
-            u = (t - 0.45) / 0.55
-            a = math.pi + u * 1.55 * math.pi              # spiral clockwise from the left
-            r = 10 * (1 - 0.62 * u)
-            x, y = 62 + r * math.cos(a) , 104 - r * math.sin(a) * -1
-            x, y = 62 + r * math.cos(a), 104 + r * math.sin(a)
-        pts.append((x, y, 13 - 8 * t))
-    tail = Part(ribbon(pts), B, BL, cel=False,
-                details=[stroke_path('M50 92 L58 92 M48 100 L56 101', mix(B, BL, .4), 1.8, .8)])
-    fin = Part(P('M40 52 C28 50 24 62 28 72 C34 70 38 66 42 62 Z'), FIN, FINL, cel=False,
-               details=[stroke_path('M30 58 L40 58 M29 64 L40 62', mix(FIN, FINL, .45), 1.6)])
-    crest = Part([E(52, 16, 4, 6, -20), E(60, 12, 4, 6, 0), E(46, 24, 3.6, 5, -40)], B, BL, cel=False)
-    snout = Part(P('M78 30 L96 32 C99 30 104 30 104 35 C104 40 99 40 96 38 L80 41 Z'), B, BL, cel=False,
-                 details=[fill(E(101, 35, 1.4, 2.4), mix(B, BL, .55))])
-    body = Part([P('M50 40 C38 50 38 72 46 82 C52 90 62 90 68 82 C76 70 74 52 66 42 Z'),
-                 E(66, 30, 18, 16, 10)], B, BL, hl=(56, 22, 8, 4),
-                details=[fill_path('M62 48 C72 56 72 72 64 84 C58 82 56 70 58 56 Z', BELLY),
-                         stroke_path('M58 56 L68 55 M58 64 L70 64 M58 72 L68 73 M60 79 L66 80', mix(BELLY, BL, .45), 1.6)],
-                over=[eye(72, 28, 1.4), cheek(78, 40, 4.4), smile(84, 43, 90, 42, 1.8, MOUTH, 2)])
-    return [tail, fin, crest, snout, body]
-
-
-def dolphin():
-    B, BL = '#A9C6DE', '#56789A'
-    BELLY = '#F2F7FB'
-    flukes = Part(P('M30 72 C22 66 14 56 6 54 C6 62 12 70 18 74 C12 80 8 88 8 96 C16 92 24 84 32 78 Z'),
-                  B, BL, hl=(12, 60, 3, 5, 30))
-    dorsal = Part(P('M54 52 C54 38 62 28 76 26 C70 34 68 44 70 52 Z'), B, BL, cel=False)
-    flipper = Part(P('M64 76 C62 88 56 96 46 98 C50 90 52 82 54 76 Z'), B, BL, cel=False)
-    face = [eye(90, 58, 1.35), cheek(94, 70, 4.6)]
-    body = Part(P('M22 76 C32 58 56 48 80 48 C92 48 100 52 104 58 C110 58 118 59 121 62 C122 65 120 68 116 68 '
-                  'L104 69 C96 80 76 86 54 84 C40 83 30 80 22 76 Z'), B, BL, hl=(62, 54, 16, 4, -8),
-                details=[fill_path('M34 80 C52 74 76 72 98 68 L116 68 L116 90 L34 90 Z', BELLY),
-                         stroke_path('M104 66 Q110 70 118 66', BL, 2.2)],
-                over=face + [fill(C(78, 52, 2.2), mix(B, '#FFFFFF', .5))])
-    return [flukes, dorsal, flipper, body]
-
-
-def jellyfish():
-    B, BL = '#EDB7E6', '#A2609E'
-    T, TL = '#F4CDEF', '#A2609E'
-    tents = []
-    for i, (x0, ph) in enumerate(((40, 0.0), (56, 1.6), (72, 0.6), (88, 2.2))):
-        tents.append(Part(ribbon(wave_pts(x0, 66, x0 + (i - 1.5) * 4, 112 + (i % 2) * 6, 6.5, 4.0, 4.0, 1.5, phase=ph)),
-                          T, TL, cel=False))
-    arms = [Part(ribbon(wave_pts(x0, 64, x0 + dx, 98, 9, 6, 3.0, 2.0, phase=ph)), mix(B, '#FFFFFF', .3), TL, cel=False)
-            for x0, dx, ph in ((60, -4, 0.8), (68, 4, 2.6))]
-    bell = Part(P('M24 62 C22 32 42 18 64 18 C86 18 106 32 104 62 C104 68 98 70 94 66 C90 72 82 72 79 66 '
-                  'C75 72 67 72 64 66 C61 72 53 72 49 66 C46 72 38 72 34 66 C30 70 24 68 24 62 Z'),
-                B, BL, hl=(46, 30, 14, 6, -20),
-                details=[fill(E(64, 60, 34, 6), mix(B, '#FFFFFF', .4), .8),
-                         fill(C(86, 32, 3), '#FFFFFF', .5), fill(C(92, 42, 2), '#FFFFFF', .5)],
-                over=[eye(52, 44, 1.35), eye(76, 44, 1.35), cheek(42, 54, 4.8), cheek(86, 54, 4.8),
-                      smile(58, 52, 70, 52, 5)])
-    return tents + arms + [bell]
-
-
-def shrimp():
-    B, BL = '#FFA898', '#C2564A'
-    STRIPE = '#FFD7CC'
-    # antennae (thin ribbons, part of the sticker) from the head out to the upper right / top
-    ant = [Part(ribbon([(84, 32, 3.2), (92, 20, 2.8), (104, 12, 2.4), (116, 12, 2.2)]), B, BL, cel=False),
-           Part(ribbon([(80, 30, 3.2), (80, 18, 2.8), (72, 10, 2.4), (60, 8, 2.2)]), B, BL, cel=False)]
-    # curled C body: segments along an arc centred (58, 66), from the head (upper right) round the left to the tail
-    segs = []
-    n = 6
-    for i in range(n):
-        a = math.radians(-60 - i * 40)                  # -60 (upper right) .. -260 (lower right) going left
-        r = 26
-        x, y = 58 + r * math.cos(a), 66 + r * math.sin(a)
-        rr = 15 - i * 1.5
-        segs.append(C(x, y, rr))
-    body = Part(segs, B, BL, hl=(46, 44, 10, 5, -40),
-                details=[stroke_path('M%s %s L%s %s' % (
-                    f(58 + 13 * math.cos(math.radians(-80 - i * 40))), f(66 + 13 * math.sin(math.radians(-80 - i * 40))),
-                    f(58 + 40 * math.cos(math.radians(-80 - i * 40))), f(66 + 40 * math.sin(math.radians(-80 - i * 40)))),
-                    STRIPE, 2.6, .9) for i in range(5)])
-    rx, ry = 58 + 26 * math.cos(math.radians(-275)), 66 + 26 * math.sin(math.radians(-275))   # tail root
-    lobes = []
-    for ang in (-25, 12, 50):
-        a = math.radians(ang)
-        lobes.append(E(rx + 10 * math.cos(a), ry + 10 * math.sin(a), 11, 5, ang))
-    tail = Part(lobes + [C(rx, ry, 6)], B, BL, cel=False,
-                details=[stroke_path('M%s %s L%s %s' % (f(rx), f(ry), f(rx + 16), f(ry + 3)), STRIPE, 1.6)])
-    legs = [Part(ribbon([(58 + 14 * math.cos(math.radians(a)), 66 + 14 * math.sin(math.radians(a)), 3.4),
-                         (58 + 6 * math.cos(math.radians(a)) + 4, 66 + 6 * math.sin(math.radians(a)), 3)]),
-                 mix(B, BL, .2), BL, cel=False, sticker=False) for a in (-150, -190, -230)]
-    head = Part(E(84, 44, 18, 15, 20), B, BL, hl=(78, 36, 6, 3, -10),
-                over=[eye(88, 42, 1.4), cheek(96, 52, 4.4), smile(90, 54, 100, 50, 2.8, MOUTH, 2.1)])
-    return ant + [tail, body] + legs + [head]
-
-
-ANIMALS = {'fish': fish, 'crab': crab, 'turtle': turtle, 'whale': whale, 'seahorse': seahorse,
-           'dolphin': dolphin, 'jellyfish': jellyfish, 'shrimp': shrimp}
+ANIMALS = {'cow': cow, 'pig': pig, 'sheep': sheep, 'duck': duck, 'hen': hen,
+           'horse': horse, 'goat': goat, 'cat': cat}
 
 
 def main():

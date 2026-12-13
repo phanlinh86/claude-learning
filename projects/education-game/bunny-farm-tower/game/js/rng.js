@@ -1,4 +1,4 @@
-/* Momo's Cake Tower — BT.RNG (seeded mulberry32, same style as the sister games)
+/* Momo's Farm Tower — BT.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes BT.World,
  * BT.Content, BT.Weather and BT.Bot deterministic.
  *

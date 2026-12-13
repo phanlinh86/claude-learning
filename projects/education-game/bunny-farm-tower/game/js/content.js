@@ -1,4 +1,4 @@
-/* Momo's Reef Tower — BT.PALETTE, BT.ANIMALS, BT.SHAPES, BT.ANIMAL_SOUND (clue ids), BT.CLUE_AVOID, BT.AGE_TOPICS, BT.WORDS, BT.Content
+/* Momo's Farm Tower — BT.PALETTE, BT.ANIMALS, BT.SHAPES, BT.ANIMAL_SOUND (sound ids), BT.CLUE_AVOID, BT.AGE_TOPICS, BT.WORDS, BT.Content
  * (pure + deterministic; DESIGN §5.1)
  *
  *   BT.Content.makeRound(topic, { age, lang, rng, roundIndex, surprise, avoid? }) → round
@@ -14,7 +14,7 @@
  *         number {n, text, showDots}     'number'           · dots  {n}            'dots'
  *         animal {animal, word?, initial?} 'animal'         · size  {size:'big'|'small', color}  'size'
  *         letter {text}                  'letter'
- * params per promptKey: p.colors {color} · p.shapes {shape} · p.size {size, color} · p.animals {animal} · p.sound {animal, sound (clue id)} ·
+ * params per promptKey: p.colors {color} · p.shapes {shape} · p.size {size, color} · p.animals {animal} · p.sound {animal, sound (sound id)} ·
  *   p.countUp {n, first} · p.count {n} · p.letters {letter} · p.lower {letter (capital), lower} · p.initial {letter} ·
  *   p.add {a, b, text:'2 + 3'} · p.sub {a, b, text:'5 − 2'} · p.oddeven {parity:'odd'|'even'}
  */
@@ -28,22 +28,22 @@
     yellow: { base: '#FFD23F', dark: '#C99A12', light: '#FFEB9C' },
     green:  { base: '#4CC26B', dark: '#2A8343', light: '#A8E6B8' },
     orange: { base: '#FF9A2E', dark: '#C4650C', light: '#FFCB8E' },
-    purple: { base: '#8E44AD', dark: '#5E2A78', light: '#C9A0DC' },
+    purple: { base: '#8E44AD', dark: '#6840A8', light: '#D2BDF3' },     // DESIGN §3 (farm)
     pink:   { base: '#FF8FC0', dark: '#C9558A', light: '#FFCCE2' }      // an answer colour from age 5
   };
   for (var pk in BT.PALETTE) BT.PALETTE[pk].fill = BT.PALETTE[pk].base;   // old field name (shared code)
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple'];
   var COLORS5 = COLORS.concat(['pink']);
 
-  // sea animals (DESIGN §1, §5.1)
-  BT.ANIMALS = ['fish', 'crab', 'turtle', 'whale', 'seahorse', 'dolphin', 'jellyfish', 'shrimp'];
+  // farm animals (DESIGN §1, §5.1)
+  BT.ANIMALS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'cat'];
   BT.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  // BT.ANIMAL_SOUND keeps its name (and the p.sound prompt key) but holds CLUE ids: "Who has big claws?" (claws), "Who carries
-  // a shell on its back?" (shell), "Who sprays water up high?" (spout), "Who has a curly tail?" (tail). null = never asked by clue.
-  BT.ANIMAL_SOUND = { crab: 'claws', turtle: 'shell', whale: 'spout', seahorse: 'tail', fish: null, dolphin: null, jellyfish: null, shrimp: null };
-  // a clue ask never shows a distractor a child could fairly match to the clue too (a crab has a shell, a shrimp has small
-  // claws and a curled tail, a dolphin breathes through a blowhole)
-  BT.CLUE_AVOID = { claws: ['shrimp'], shell: ['crab', 'shrimp'], spout: ['dolphin'], tail: ['shrimp'] };
+  // BT.ANIMAL_SOUND: the sound each farm animal makes — p.sound asks "Who says moo? Find that crate!" (sound ids; i18n has the
+  // spoken sound per language: vi bò "ụm bò", heo "ụt ịt" …). null = never asked by sound (a goat's bleat sounds like a sheep's).
+  BT.ANIMAL_SOUND = { cow: 'moo', pig: 'oink', sheep: 'baa', duck: 'quack', hen: 'cluck', horse: 'neigh', cat: 'meow', goat: null };
+  // every sound belongs to exactly one animal, so no look-alike has to be kept out of a sound set (validate() still honours
+  // the table: { soundId: [animals never shown with it] }). The goat is never ASKED by sound, but it may be a distractor.
+  BT.CLUE_AVOID = {};
   var SOUND_ANIMALS = BT.ANIMALS.filter(function (a) { return !!BT.ANIMAL_SOUND[a]; });
 
   BT.AGE_TOPICS = {
@@ -79,15 +79,15 @@
   var KIND_OF = { colors: ['color'], shapes: ['shape'], count: ['number', 'dots'], animals: ['animal'], size: ['size'], initial: ['animal'],
     letters: ['letter'], lower: ['letter'], add: ['number'], sub: ['number'], oddeven: ['number'] };
 
-  /* 'initial' words (age 6–7 "first letter"): the sea animals. Several share an initial (en seahorse / shrimp S; vi cá, cua,
-   * cá voi, cá ngựa, cá heo all C): the generator keeps the initials of ONE choice set all different, so exactly one block
-   * starts with the asked letter (validate() checks it). vi has 4 initials (C, R, S, T) — enough for 4 choices. */
+  /* 'initial' words (age 6–7 "first letter"): the farm animals. en: cow / cat share C, hen / horse share H; vi: bò, heo, cừu,
+   * vịt, gà, ngựa, dê, mèo — 8 different initials. The generator keeps the initials of ONE choice set all different, so
+   * exactly one crate starts with the asked letter (validate() checks it). */
   function Wd(word, animal, initial) { return { word: word, sprite: 'animal_' + animal, animal: animal, initial: initial }; }
   BT.WORDS = {
-    en: [Wd('fish', 'fish', 'F'), Wd('crab', 'crab', 'C'), Wd('turtle', 'turtle', 'T'), Wd('whale', 'whale', 'W'),
-      Wd('seahorse', 'seahorse', 'S'), Wd('dolphin', 'dolphin', 'D'), Wd('jellyfish', 'jellyfish', 'J'), Wd('shrimp', 'shrimp', 'S')],
-    vi: [Wd('cá', 'fish', 'C'), Wd('cua', 'crab', 'C'), Wd('rùa', 'turtle', 'R'), Wd('cá voi', 'whale', 'C'),
-      Wd('cá ngựa', 'seahorse', 'C'), Wd('cá heo', 'dolphin', 'C'), Wd('sứa', 'jellyfish', 'S'), Wd('tôm', 'shrimp', 'T')]
+    en: [Wd('cow', 'cow', 'C'), Wd('pig', 'pig', 'P'), Wd('sheep', 'sheep', 'S'), Wd('duck', 'duck', 'D'),
+      Wd('hen', 'hen', 'H'), Wd('horse', 'horse', 'H'), Wd('goat', 'goat', 'G'), Wd('cat', 'cat', 'C')],
+    vi: [Wd('bò', 'cow', 'B'), Wd('heo', 'pig', 'H'), Wd('cừu', 'sheep', 'C'), Wd('vịt', 'duck', 'V'),
+      Wd('gà', 'hen', 'G'), Wd('ngựa', 'horse', 'N'), Wd('dê', 'goat', 'D'), Wd('mèo', 'cat', 'M')]
   };
   var WORD_OF = {};
   (function () { for (var l in BT.WORDS) { WORD_OF[l] = {}; BT.WORDS[l].forEach(function (w) { WORD_OF[l][w.animal] = w; }); } })();

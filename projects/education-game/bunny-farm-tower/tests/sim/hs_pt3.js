@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — high-speed playtester sim #3 (report-only; never edits game/js). Focus: TAP TO SEND.
+// Momo's Farm Tower — high-speed playtester sim #3 (report-only; never edits game/js). Focus: TAP TO SEND.
 //   node tests/sim/hs_pt3.js [--n 40] [--ages 3,4,5,6,7] [--models …] [--config '{…}'] [--jobs 2] [--tag x] [--rotate 0.3]
 //                            [--cps 12,14] [--child Mia]
 // Adds to hs_playtest.js:
@@ -213,7 +213,7 @@ function runOne(o) {
   let ask = null, roundT0 = 0, chapT0 = 0, rIn = 0, t = 0, rotAt = -1, liftSince = {};
   const sendT = {};
   while (w.state !== 'sessionDone' && t < cap) {
-    w.setBreeze(w.weather === 1 ? 0.8 : 0.08);
+    w.setBreeze(Math.min(1, 0.03 + Math.abs(w.wind)));
     d.step(dt); w.update(dt); t += dt;
     const now = w.time;
     if (w.state === 'round' && w.phase === 'bounce') S.bounceT += dt;

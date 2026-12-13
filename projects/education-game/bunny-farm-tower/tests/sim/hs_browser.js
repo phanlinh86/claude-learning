@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — the REAL game in Playwright at high speed (?speed=8&bot=1&mute=1), sessions per age; compares the
+// Momo's Farm Tower — the REAL game in Playwright at high speed (?speed=8&bot=1&mute=1), sessions per age; compares the
 // world's own clock (sim seconds) with the headless numbers.   node tests/sim/hs_browser.js [--sessions 2] [--ages 3,4,5,6,7]
 // Needs playwright (NODE_PATH=$(npm root -g) if it is installed globally). Writes tests/sim/out/hs_browser.json.
 'use strict';

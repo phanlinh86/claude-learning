@@ -1,25 +1,32 @@
-/* Momo's Reef Tower — BT.CONFIG + BT.World (headless, deterministic shell-block stacking under water; DESIGN §2, §5.2)
+/* Momo's Farm Tower — BT.CONFIG + BT.World (headless, deterministic wooden-crate stacking on a farm; DESIGN §2, §5.2)
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, rot > 0 clockwise. Screen space = world space (no camera).
  *  update(dt) runs fixed sub-steps of cfg.step (1/120 s); at the START of every sub-step pieces / flying tower blocks / the
- *  bird store _px/_py/_prot, the tower stores _ptheta, the goal _pcarrotY/_pcloudY. Render v = _v + (v − _v)·alpha.
+ *  bird / the hoist / Momo's hop store their _p* values, the tower stores _ptheta, the goal _pcarrotX/Y/_pcloudY.
+ *  Render v = _v + (v − _v)·alpha (use the pose helpers: they interpolate).
  *
- *  BLOCK SIZE: layout.LW × layout.LH (= round(1.12·S) × round(0.80·S)); a small block is 0.72× both (piece.bw × piece.bh).
+ *  BLOCK SIZE: layout.LW × layout.LH (= round(1.12·S) × round(0.80·S)); a small crate is 0.72× both (piece.bw × piece.bh).
  *    BT.BlockArt.drawBlock(ctx, block, LW·scale, LH·scale, opt) is called with the FULL size — BlockArt shrinks 'small' itself.
- *  PIECE (a choice block): (x, y) = CENTRE; draw translate(x, y) · rotate(rot) · scale(sx, sy) · drawBlock(...) with
+ *  PIECE (a choice crate): (x, y) = CENTRE; draw translate(x, y) · rotate(rot) · scale(sx, sy) · drawBlock(...) with
  *    globalAlpha = alpha. y already includes the bottom-anchored squash offset. glow 0..1 = hint halo.
  *    Draw order: w.drawOrder() (resting 2nd row → 1st row → hopping → the active piece on top, above the tower).
  *  TOWER: w.blockPose(i, alpha) → { x, y (centre), rot, sx, sy, alpha } of tower.blocks[i] (i = 0 bottom); draw like a
- *    piece. The stand's top centre is (tower.x, tower.baseTop). Block i is rotated θ·(i+1)/n (the tower bends).
- *  GOAL: w.cloudPose(alpha) → {x, y (= the jellyfish bell top, anchor (100, 30) of env/jelly_ride.svg), s, alpha, pulse} | null;
- *    w.carrotPose(alpha) → {x, y (= carrot bottom anchor (40, 86)), rot, sx, sy, alpha} | null. goal.pulse 0..1 (0.9 Hz bell pulse).
+ *    piece. The stand (hay bale) top centre is (tower.x, tower.baseTop). Block i is rotated θ·(i+1)/n (the tower bends).
+ *  BARN HOIST: layout.beam = {y (beam centre line), x0, x1}; w.hoistPose(alpha) → {x (trolley = rope top), y (rope top),
+ *    hx, hy (rope end = top of the hook), rot (rope angle, same sign as piece.rot), ropeLen, open 0..1, phase, pieceId}.
+ *    Draw: beam → trolley (rope leaves it at (x, y)) → rope line (x, y)–(hx, hy) → BlockArt.drawHook(ctx, LH/99, open) at
+ *    (hx, hy) rotated rot → the hooked crate (it is a normal piece, state 'lift', z 4).
+ *  GOAL: w.cloudPose(alpha) → {x, y (= the ride-cloud top, anchor (100, 30) of env/cloud_ride.svg), s, alpha, pulse} | null;
+ *    w.carrotPose(alpha) → {x, y (= carrot bottom anchor (40, 86)), rot, sx, sy, alpha} | null (null once eaten: after 'munch').
  *  FLOWERS: w.flowerPose(j, alpha) → {x, y (flower BASE = anchor (24, 46) of flower.svg), rot, s (pop scale, overshoots), h, lit, out
- *    (floats up), alpha} for w.flowers[j]. Flower i sits on the FRONT of block i (left part), so the count reads bottom → top.
- *  MOMO: (x, y) = FEET, height layout.momo.h (art 300×400, feet (150, 392)).
- *  BIRD: (bird.x, bird.y) = centre of bird.svg (≈ 96×80); flip = travel / facing direction (+1 right, −1 left; the art
- *    faces LEFT, so mirror it when flip > 0); puff 0..1 → draw bird_up.svg (puffed round) when puff ≥ 0.5; rot = loop spin.
- *  WATER: a sent piece is state 'lift' with piece.bubble 0..1 (the lift bubble), events 'bubblePop' + 'trail' (render bubbles).
+ *    (turns into a butterfly and lifts off), alpha} for w.flowers[j]. Flower i hangs on block i's LEFT side.
+ *  MOMO: (x, y) = FEET, height layout.momo.h (art 300×400, feet (150, 392)); w.momoJump(alpha) → {dx, dy, rot, sx, sy, state}
+ *    = the SUPER HOP offsets (draw Momo at feet + (dx, dy), rotated rot about the feet, scaled sx/sy about the feet;
+ *    state 'air' → momo_jump.svg).
+ *  BIRD (robin): (bird.x, bird.y) = centre of bird.svg (≈ 96×80); flip = facing (+1 right, −1 left; the art faces LEFT, so
+ *    mirror it when flip > 0); flap 0..1 → draw bird_up.svg when flap ≥ 0.5; rot = loop / lean with the sway; peck 0..1
+ *    (render dips the bird forward by ≈ 0.35·peck rad; not included in rot).
  * ========================================================================
  */
 (function (BT) {
@@ -59,50 +66,62 @@
     hudW: 160, hudH: 96,
     hitPadX: 16, hitFrac: 0.6, hitPad: 14,    // piece hit box: |dx| ≤ LW/2 + 16, |dy| ≤ 0.6·S + 14; the nearest centre wins
 
-    // ---- motion (physics) — under water
-    g: 2600,                   // px/s² (legacy: nothing falls with it any more)
-    gWater: 900, vTerm: 420,   // sinking: gravity minus buoyancy, quadratic drag k = gWater/vTerm² → terminal speed 420 px/s
-    gHome: 1500,               // slower watery ballistic arcs: wrong bounce, drift home, out
-    // tap to send: the piece is wrapped in a bubble and lifted on an ease-in-out arc to dropPoint, the bubble pops, it sinks
-    sendTime: 0.55, sendApex: 0.5, sendApexPx: 30, sendRock: 0.06, bubbleIn: 0.1, trailEvery: 0.09,
-    rockA: 0.12, rockHz: 1.3, rockNear: 1.2, sinkSway: 6, sinkSwayHz: 0.7,   // leaf-like rocking while sinking (fades within 1.2·LH of the top)
+    // ---- motion (physics) — real gravity, wooden crates (Koko's numbers unless named)
+    g: 2600,                   // px/s² gravity (falls, hops, bounces, deal, clear, Momo's super hop)
+    gHome: 2600,               // ballistic arcs home (wrong bonk, missed drag)
+    // BARN HOIST (DESIGN §5.2): trolley on the beam, hook on a rope; the hooked crate is a damped pendulum of length L
+    //   φ'' = −(g/L)·sin φ + hoistCouple·(a/max(L, hoistLref))·cos φ − hoistDamp·φ',  a = hoistPushMax·tanh(a_trolley/hoistPushMax)
+    //   (φ = piece.rot; φ > 0 → the crate swings LEFT, behind a trolley rolling right). The rope + hook have give: the crate
+    // feels only part of the trolley's push, softly capped (a full-strength pendulum swings ≈ 1 rad on a 0.5 s run — far
+    // too wild for a toddler's eye). Tuned: landscape peaks 0.15–0.25 rad (max 0.28), portrait runs are short → a gentle sway.
+    beamPad: 40, beamGap: 6, beamTopMin: 10, hoistAnchorDy: 34,   // rope top = beam.y + 34 (trolley art 80×60, rope leaves at (40, 52))
+    hoistHook: 0.30, ropeRest: 26, ropeMin: 24, hoistClear: 30,   // hook length × LH (rope end → crate top); empty rope; shortest rope; crate bottom ≥ 30 px over the top
+    hoistReach: [0.24, 0.42], hoistReachV: 4500,   // 'reach': trolley to the crate + hook down, T = clamp(min + max(|dx|, |dy|)/v)
+    hoistReel: [0.30, 0.62], hoistReelV: 2600,     // 'reel': the rope shortens (ease-out) until the crate hangs at the drop height
+    hoistTravel: [0.40, 0.80], hoistTravelV: 1700, hoistTrolleyA: 6000, hoistTravelDelay: 0.06,   // the trolley rolls (min-jerk) to dropPoint().x, starting just after lift-off
+    hoistCouple: 0.5, hoistPushMax: 2500, hoistLref: 150, hoistDamp: 4.6, hoistMaxRot: 0.35, hookCouple: 0.2,
+    hoistLetX: 4, hoistLetTh: 0.08, hoistMax: 1.6, hoistBack: 0.3, hookClose: 0.08, hookOpenTime: 0.12,
+    trackOmega: 14, parkTime: 0.8,                 // trolley follows the live drop x (sway) after its run; parks over the tray between asks
     dragOmega: 30, dragZeta: 0.8, dragLift: 1.08, liftOmega: 18, liftZeta: 0.6, grabClamp: 0.35,
     tiltK: 0.0007, tiltMax: 0.35, tiltOmega: 14, tiltZeta: 0.45,   // pendulum tilt while dragged (rad per px/s)
     tapMovePx: 24, tapTime: 0.35,
     stillMove: 10, stillTime: 6,
-    fallKeepVx: 0.4, fallOmega: 10, fallZeta: 0.9, landWithin: 0.18, fallRotRate: 8, fallLift: 30,   // landWithin × LW
-    landSquash: 0.18, squashOmega: 18, squashZeta: 0.35, belowSquash: 0.06,   // soft plonk: sy 0.82 → overshoot ≈ 1.055 → settles (≈ 0.5 s)
-    swayK: 14, swayC: 1.9, swayMax: 0.12,                    // tower in water: θ'' = −k·θ − c·ω + torque (0.6 Hz, ζ 0.25)
+    fallKeepVx: 0.4, fallSteer: 14, landWithin: 0.18, fallRotRate: 8, fallLift: 30,   // landWithin × LW
+    landSquash: 0.10, squashOmega: 22, squashZeta: 0.45, belowSquash: 0.04,   // wooden clonk: sy 0.90 → tiny overshoot → settled ≈ 0.3 s
+    swayK: 26, swayC: 3.2, swayMax: 0.12,                    // Koko's tower: θ'' = −k·θ − c·ω + torque (0.81 Hz, ζ 0.31)
     swayBase: 0.02, swayOffset: 0.03, swayImpact: 0.03, swayPeakMax: 0.07, centreRate: 0.6,   // centreRate × LW per s
-    swayRoom: 0.1,             // landing / bounce / carrot / blow kicks never push the rocking amplitude past 0.1 rad (a landing right after the gust)
-    breezeTorque: 0.18, breezeHz: [0.3, 0.19], breezeMix: [0.75, 0.25], breezeTau: 1.2,   // setBreeze (sea current): |θ| from it ≤ ≈ 0.016 rad
+    swayRoom: 0.1,             // landing / bounce / carrot kicks never push the rocking amplitude past 0.1 rad (a landing right after the gust)
+    breezeTorque: 0.33, breezeHz: [0.3, 0.19], breezeMix: [0.75, 0.25], breezeTau: 1.2,   // setBreeze (farm breeze): |θ| from it ≤ ≈ 0.015 rad
     restitution: 0.45, bounceKick: 260, bounceSpin: 7, bounceSway: 0.025, bounceApex: 6,
-    homeApex: 50, tapApex: 22,
-    // QA P3-1: a wrong block drifts home through the water (Hermite curve from its bounce velocity to rest): peak ≈ homeDriftV,
-    // stretched only as far as the time budget allows (home ≤ homeBy s after it was sent)
-    homeDriftV: 420, homeBy: 2.4, homeDriftMin: 0.45, homeDriftRock: 0.06,
-    dealStagger: 0.08, dealDelay: 0.35, dealSettle: 0.08, nextDealDelay: 0.15,
+    homeApex: 50, tapApex: 22, homeBy: 2.4,
+    dealStagger: 0.08, dealFallTime: 0.45, dealBounce: 0.28, dealDelay: 0.35, dealSettle: 0.08, nextDealDelay: 0.15,   // crates drop in from above, one little bounce
     // playtest P1-1 ask gate (ages ≤ askGateAges): the ask (question + tappable blocks) opens only once Momo is quiet
     // (world.speechBusy(), set by main), waiting at most askGateMax s; without the hook (headless, speed mode) no wait
     askGateMax: 2.5, askGateAges: 5,
-    dealSink: 0.75, dealFrom: 300, dealRock: 0.14, dealSway: 10, dealFade: 0.25, dealSquash: 0.07,   // pieces drift down 300 px into their slots
-    outTime: 0.35, outVx: [60, 140], outVy: -200, outBuoy: -300, tossApex: 1.2,   // out: the unchosen blocks float up and fade
+    outTime: 0.35, outVx: [180, 320], outVy: -360,   // out: the unchosen crates hop away and fade
     dropAbove: 1.5,            // dropPoint = 1.5·LH above the tower top
     bobAmp: 2, bobHz: 0.7, wiggleAmp: 0.07, wiggleHz: 2.2,
-    // goal: the starfish carrot riding a little jellyfish
-    goalOmega: 7, goalZeta: 0.7, goalBob: 4, goalBobHz: 1.1, goalNear: 1.5, goalBump: 60, pulseHz: 0.9,   // swim-in spring (≈ 4 % overshoot), bob ± 4 px
+    // goal: the golden carrot riding a little smiling cloud
+    goalOmega: 7, goalZeta: 0.7, goalBob: 4, goalBobHz: 1.1, goalNear: 1.5, goalBump: 60, pulseHz: 0.9,   // float-in spring (≈ 4 % overshoot), bob ± 4 px
 
-    // ---- tower done → clear (DESIGN §5.2: ≈ 3.6 s for 4 blocks)
-    carrotAt: 0.15, carrotHop: 160, carrotG: 1400, carrotSquash: 0.3, carrotOmega: 22, carrotZeta: 0.3, carrotKick: 0.012,
-    jellyAway: 1.0, jellyUp: 340,   // the jellyfish swims up 340 px and fades in 1 s after it drops the carrot
+    // ---- tower done → clear
+    carrotAt: 0.15, carrotHop: 320, carrotG: 2600, carrotSquash: 0.3, carrotOmega: 22, carrotZeta: 0.3, carrotKick: 0.012,
+    cloudAway: 1.0, cloudUp: 340,   // the ride-cloud drifts up 340 px and fades in 1 s after the carrot hops off
     countAt: 0.65, countStep: 0.45,  // count i at countAt + (i − 1)·countStep (room for a spoken number)
     // the carrot sits at +min(0.28·LW, LW/2 − 32) on the top block (its 64 px stay on the top). Visual P2-1: flower i (art drawn
     // flowerH·LH = 79 px at age 4, ball 0.38·h ≈ 30 px ≈ 16 CSS px on iPhone portrait) hangs on block i's LEFT side, outside
     // the face (it never covers numerals / dots / pictures; the carrot and the count numerals are on the right): the ball centre
     // flowerOut·ball-radius outside the left edge, at the block's mid-height (flowerBallY = the art's ball centre above its base, × h)
     carrotOff: 0.28, carrotHalfW: 32, flowerH: 0.80, flowerOut: 0.55, flowerBallY: 0.29, flowerBallR: 0.19, flowerMaxBh: 1.0, popOmega: 18, popZeta: 0.4, litDelay: 0.1, litTime: 0.2,
-    blowAfter: 0.45, blowKick: 0.025, outAfter: 0.45, outTimeC: 0.4, sprinklesAfter: 0.3, roundDoneAfter: 0.4, doneMax: 7,
-    clearStagger: 0.1, clearTime: 0.8, clearVy: -80, clearBuoy: 1100, clearVt: 700, clearFade: 0.3, clearDrift: [20, 60], clearAfter: 0.1,
+    // SUPER HOP (after the last count + hopAfter): crouch → ballistic leap (g) to the apex beside the tower top, where Momo's
+    // paws (art (230, 40) of momo_jump.svg = feet + (0.2·h, −0.88·h)) meet the carrot (it pops off the top to meet them:
+    // 'toss', arriving exactly at the apex) → 'grabCarrot' → fall back to the feet anchor (vx reversed: a kick off the tower
+    // side) → land squash → 'munch' → flowersOut → sprinkles → roundDone
+    hopAfter: 0.3, hopCrouch: 0.25, hopCrouchSy: 0.85, hopSide: 60, hopAbove: 36, hopMin: 70, hopPawX: 0.2, hopPawY: 0.88,
+    hopLean: 0.12, hopLandSy: 0.80, hopOmega: 16, hopZeta: 0.4, hopSettle: 0.45, carrotHeldDy: 30, munchAfter: 0.1,
+    outAfter: 0.35, outTimeC: 0.4, sprinklesAfter: 0.3, roundDoneAfter: 0.4, doneMax: 9,
+    // clear: crates hop off to the right top first on small ballistic arcs, land on the ground and slide out of view
+    clearStagger: 0.1, clearTime: 0.95, clearVy: -520, clearSpin: [2, 4], clearSlide: 0.35, clearFade: 0.25, clearAfter: 0.1,
 
     // ---- help
     hintAfterMisses: 2, hintCooldown: 6, wrongLock: 1.3, hintTime: 4, hintStroke: 0.9, hintBob: 28,   // the ghost hand TAPS the piece (0.9 s per tap)
@@ -114,12 +133,14 @@
     surpriseRound: 1,
     surpriseTypes: ['breeze', 'bird'],
     gustAfter: 1.1, gustPeak: 0.1, gustDir: -1, holdDelay: 0.3, holdTime: 1.5, holdDamp: 3, holdStiff: 1.5, windDecay: 1.2,
-    // playtest P1-2: the bird stays when a block is sent (it leaves after birdSit or when tapped) and arrives sooner
-    birdDelay: [0.3, 0.8], birdIn: 1.2, birdSit: 4, birdOut: 1.2, birdLoop: 1.4, birdLoopR: 46, birdR: 64,
-    birdPuffIn: 0.25, birdSpin: [0.3, 1.05], birdHoverDx: 0.5, birdHoverPx: 44, birdHoverDy: 56,   // hover right of the top
+    // the robin: flies in from the right, lands ON the top crate (feet on its top surface, left part), bobs and pecks; it
+    // flutters aside while a crate is hoisted over / dropped onto the tower; leaves after birdStay or when tapped (loop)
+    birdDelay: [0.3, 0.8], birdIn: 1.2, birdStay: 4, birdOut: 1.2, birdLoop: 1.4, birdLoopR: 46, birdR: 64,
+    birdSpin: [0.3, 1.05], birdSitDx: -0.15, birdFeetDy: 34, birdPeck: [1.0, 2.2], birdAsideDx: 0.5, birdAsidePx: 56, birdAsideDy: 40,
+    birdHoverDx: 0.5, birdHoverPx: 44,   // (layout: the landscape bubble stops short of the bird's aside spot)
 
     // ---- Momo
-    moodTime: { happy: 0.9, cheer: 1.6, oops: 0.8, think: 1.4, talk: 1.0, hold: 1.5, blow: 0.9 }, lookRate: 6, blink: [2.2, 5], blinkTime: 0.13
+    moodTime: { happy: 0.9, cheer: 1.6, oops: 0.8, think: 1.4, talk: 1.0, hold: 1.5, blow: 1.2, jump: 1.0 }, lookRate: 6, blink: [2.2, 5], blinkTime: 0.13
   };
   BT.CONFIG = CONFIG;
 
@@ -137,16 +158,9 @@
     for (var i = 0; i < a.length; i++) { var b = a[i]; if (b && b.w > 0 && b.h > 0) out.push({ x: +b.x, y: +b.y, w: +b.w, h: +b.h }); }
     return out;
   }
-  /** Cubic Hermite drift A {x0, y0, vx0, vy0, x1, y1, T} at u = t/T (end velocity 0) → {x, y, vx, vy}. */
-  function herm(A, u) {
-    u = clamp(u, 0, 1);
-    var u2 = u * u, u3 = u2 * u, T = A.T;
-    var h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = 3 * u2 - 2 * u3;
-    var d00 = 6 * u2 - 6 * u, d10 = 3 * u2 - 4 * u + 1, d01 = 6 * u - 6 * u2;
-    return { x: h00 * A.x0 + h10 * T * A.vx0 + h01 * A.x1, y: h00 * A.y0 + h10 * T * A.vy0 + h01 * A.y1,
-      vx: (d00 * A.x0 + d01 * A.x1) / T + d10 * A.vx0, vy: (d00 * A.y0 + d01 * A.y1) / T + d10 * A.vy0 };
-  }
-  function driftPeak(A) { var m = 0; for (var i = 0; i <= 24; i++) { var q = herm(A, i / 24); m = Math.max(m, hyp(q.vx, q.vy)); } return m; }
+  /** Minimum-jerk position 0..1 (zero speed AND acceleration at both ends: smooth for the pendulum). */
+  function mjerk(u) { u = clamp(u, 0, 1); return u * u * u * (10 - 15 * u + 6 * u * u); }
+  function easeOut(u) { u = clamp(u, 0, 1); return 1 - (1 - u) * (1 - u) * (1 - u); }
   function insOf(ins) {
     return { top: +(ins && ins.top) || 0, right: +(ins && ins.right) || 0, bottom: +(ins && ins.bottom) || 0, left: +(ins && ins.left) || 0 };
   }
@@ -220,7 +234,20 @@
     L.lulu = momo;   // deprecated alias (Lulu's name)
     setGoalY(L, cfg, maxN);
     L.slots = slotsFor(L, cfg, 3);
+    L.beam = beamFor(L, cfg);
     return L;
+  }
+  /** DESIGN §2 hoist beam: just under the HUD (and under the speech bubble when the bubble spans the trolley's run), but
+   *  high enough that a crate hanging on the shortest rope clears the tallest-but-one tower by hoistClear; never above
+   *  ins.top + beamTopMin. x0 … x1 = the safe width minus beamPad. */
+  function beamFor(L, cfg) {
+    var ins = L.ins, B = L.bubble, LW = L.LW, LH = L.LH, lo = L.tower.x - LW / 2, hi = L.tower.x + LW / 2, i;
+    for (i = 0; i < L.slots.length; i++) { lo = Math.min(lo, L.slots[i].x - LW / 2); hi = Math.max(hi, L.slots[i].x + LW / 2); }
+    var over = B.w > 0 && B.x < hi && B.x + B.w > lo;
+    var want = Math.max(L.hud.y + L.hud.h, over ? B.y + B.h : 0) + cfg.beamGap;
+    var maxY = L.tower.baseTop - (L.maxN - 1) * LH - cfg.hoistClear - LH - cfg.hoistHook * LH - cfg.ropeMin - cfg.hoistAnchorDy;
+    var y = Math.max(Math.round(ins.top + cfg.beamTopMin), Math.floor(Math.min(want, maxY)));
+    return { y: y, x0: ins.left + cfg.beamPad, x1: L.W - ins.right - cfg.beamPad, anchorY: y + cfg.hoistAnchorDy };
   }
   function goalYFor(L, cfg, n) { return L.tower.baseTop - n * L.LH - cfg.goalGap; }
   function setGoalY(L, cfg, n) { L.goalY = goalYFor(L, cfg, n); L.goal = { x: L.tower.x, y: L.goalY, cloudY: L.goalY - cfg.cloudLift }; }
@@ -278,6 +305,8 @@
     this.tower = { x: 0, baseTop: 0, blocks: [], theta: 0, _ptheta: 0, omega: 0, n: 0 };
     this.goal = null; this.flowers = []; this.bird = null; this.hintHand = null;
     this.momo = { x: 0, y: 0, mood: 'idle', moodT: 0, blinkT: 3, blink: false, look: 0, lookX: 0, lookY: 0 };
+    this.momoHop = null;   // the SUPER HOP: { t, state 'crouch' | 'air' | 'land', dx, dy, rot, sx, sy, … } | null
+    this.hoist = null;     // the barn hoist (created by setViewport)
     this.events = []; this.sessions = 0; this._idN = 0;
     this._idleN = 0; this._idleT = 0; this._idleGap = this.cfg.idleTime; this._lastHintT = -1e9; this.levelStartTime = 0;
     this._talkAskT = 0; this._talkAsks = 0; this._lockUntil = -1; this._press = null; this._softN = 0;
@@ -392,7 +421,7 @@
     var b = T.blocks[i], p = this.blockPose(i, alpha), k = b.fly ? 1 : b.sy, s = Math.sin(p.rot), c = Math.cos(p.rot);
     return { x: p.x + c * ox - s * oy * k, y: p.y + s * ox + c * oy * k, rot: p.rot, alpha: p.alpha };
   };
-  /** The jellyfish: {x, y (bell top anchor), s (scale), alpha, pulse 0..1} | null (gone once it swam away). */
+  /** The ride-cloud: {x, y (top anchor (100, 30) of env/cloud_ride.svg), s (scale), alpha, pulse 0..1} | null (gone once it drifted away). */
   P.cloudPose = function (alpha) {
     var G = this.goal;
     if (!G || G.cloudA <= 0) return null;
@@ -400,7 +429,8 @@
     return { x: G.x, y: lerp(G._pcloudY, G.cloudY, alpha), s: G.cloudS, alpha: G.cloudA, pulse: G.pulse };
   };
   P.jellyPose = P.cloudPose;
-  /** The carrot: {x, y (bottom anchor), rot, sx, sy, alpha} | null (null once its block has flown away). */
+  /** The carrot: {x, y (bottom anchor), rot, sx, sy, alpha} | null (null once eaten — after 'munch'). States: float (on the
+   *  cloud) → drop → on (on the top crate) → toss (pops into Momo's paws) → held (in her paws, follows momoPaw()). */
   P.carrotPose = function (alpha) {
     var G = this.goal;
     if (!G) return null;
@@ -410,7 +440,16 @@
       if (!q) return null;
       return { x: q.x, y: q.y, rot: q.rot, sx: G.csx, sy: G.csy, alpha: q.alpha };
     }
-    return { x: lerp(G._pcarrotX, G.carrotX, alpha), y: lerp(G._pcarrotY, G.carrotY, alpha), rot: 0, sx: G.csx, sy: G.csy, alpha: 1 };
+    return { x: lerp(G._pcarrotX, G.carrotX, alpha), y: lerp(G._pcarrotY, G.carrotY, alpha), rot: lerp(G._pcrot || 0, G.crot || 0, alpha), sx: G.csx, sy: G.csy, alpha: 1 };
+  };
+  /** The barn hoist for render: {x, y (rope top at the trolley), hx, hy (rope end = hook top), rot, ropeLen, open 0..1, phase, pieceId}. */
+  P.hoistPose = function (alpha) {
+    var Hs = this.hoist;
+    if (!Hs) return null;
+    alpha = alpha === undefined ? this.alpha : alpha;
+    var x = lerp(Hs._px, Hs.x, alpha), r = lerp(Hs._prot, Hs.rot, alpha), L = lerp(Hs._prope, Hs.ropeLen, alpha);
+    return { x: x, y: Hs.y, hx: x - L * Math.sin(r), hy: Hs.y + L * Math.cos(r), rot: r, ropeLen: L, open: Hs.hookOpen, phase: Hs.phase, pieceId: Hs.pieceId,
+      beam: this.layout.beam };
   };
   /** Flower j: {x, y (base), rot, s (pop scale), lit, out, alpha} | null. */
   P.flowerPose = function (j, alpha) {
@@ -458,6 +497,7 @@
     this.momo.x = this.layout.momo.x; this.momo.y = this.layout.momo.y;
     this.tower.x = this.layout.tower.x; this.tower.baseTop = this.layout.tower.baseTop;
     if (old) this._snapAll(old.LW);
+    this._resetHoist(this.hoist ? this.hoist.x : this.layout.tower.x);
   };
   P._slots = function (k) { return slotsFor(this.layout, this.cfg, k); };
   P._sizeOf = function (o, block) {
@@ -477,7 +517,8 @@
     var ps = this.pieces.slice();
     ps.forEach(function (p) {
       self._home(p);
-      if (p.state === 'lift') { p.bubble = 0; p.lift = null; self._emit({ type: 'bubblePop', pieceId: p.id, x: p.x, y: p.y }); p.state = 'fall'; }
+      // a hoisted crate lets go at once (the hoist resets in setViewport): right → it is on the tower, wrong → bonk, home
+      if (p.state === 'lift') { p.hoist = null; self._emit({ type: 'hookOpen', pieceId: p.id, x: p.x, y: p.y }); p.state = 'fall'; }
       if (p.state === 'fall') {
         if (p.right) { self._land(p, 0.3); return; }
         self._bounce(p, 0.3);
@@ -491,6 +532,7 @@
       this.tower.blocks = this.tower.blocks.filter(function (b) { return !b.fly; });
       if (this.goal && this.goal.state === 'on' && !this.tower.blocks.some(function (b) { return b.id === self.goal.onId; })) { this.goal = null; this.flowers = []; }
     }
+    if (this.momoHop) this._finishHop();
     if (this.goal) this._placeGoal(true);
     this.bird = null;
     if (this.hintHand) this._hintGeo();
@@ -519,6 +561,9 @@
   P._clearRound = function () {
     this.pieces = []; this.tower.blocks = []; this.tower.theta = this.tower._ptheta = this.tower.omega = 0;
     this.goal = null; this.flowers = []; this.bird = null; this.hintHand = null; this._press = null; this.wind = 0; this.blowT = 0;
+    this.momoHop = null;
+    var Hs = this.hoist;
+    if (Hs && Hs.pieceId) { Hs.pieceId = null; Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; Hs.open = 1; }
   };
 
   P.startLevel = function (i) {
@@ -556,7 +601,7 @@
     this.tower.n = this.cur.n;
     setGoalY(this.layout, cfg, this.cur.n);
     this.goal = { x: 0, y: 0, cloudY: 0, _pcloudY: 0, state: 'float', bob: 0, pulse: 0, dy: 0, vy: 0, carrotX: 0, _pcarrotX: 0, carrotY: 0, _pcarrotY: 0,
-      cvy: 0, csx: 1, csy: 1, _cq: 0, _cqv: 0, cloudA: 1, cloudS: 1, swimY: 0, onId: null, _puffT: -1 };
+      cvx: 0, cvy: 0, csx: 1, csy: 1, _cq: 0, _cqv: 0, cloudA: 1, cloudS: 1, driftY: 0, swimY: 0, onId: null, _puffT: -1, crot: 0 };
     this._placeGoal(false);
     this._setState('round'); this._setPhase('deal');
     this._dealAt = this.time + cfg.dealDelay;
@@ -592,13 +637,16 @@
       var p = { id: self._newId('b'), block: b, askIdx: self.ask, choice: i, right: i === a.answer, slot: i, k: k,
         homeX: 0, homeY: 0, row: 0, bw: 0, bh: 0, side: 0, x: 0, y: 0, _px: 0, _py: 0, vx: 0, vy: 0, rot: 0, _prot: 0, rv: 0,
         sx: 1, sy: 1, _q: 0, _qv: 0, scale: 1, _sv: 0, alpha: 1, state: 'in', glow: 0, _glowT: 0, t: 0, z: 2,
-        delay: i * cfg.dealStagger, bounces: 0, arc: null, bubble: 0 };
+        delay: i * cfg.dealStagger, bounces: 0, arc: null, bubble: 0, hoist: null };
       self._home(p);
-      p._fy = p.homeY - cfg.dealFrom; p._ph = self._crng.float(0, TAU);   // drifts down dealFrom px into its slot (fading in)
-      p.x = p._px = p.homeX; p.y = p._py = p._fy; p.alpha = 0;
-      p.rot = p._prot = 0;
+      // drops in from above the screen into its slot (gravity, reaching it in ≈ dealFallTime), one little bounce
+      p.x = p._px = p.homeX; p.y = p._py = p._fy = -p.bh;
+      p.rot = p._prot = self._crng.float(-0.2, 0.2);
+      var dist = p.homeY - p.y;
+      p.gIn = Math.max(cfg.g, 2 * dist / (cfg.dealFallTime * cfg.dealFallTime));
       self.pieces.push(p); ids.push(p.id);
     });
+    this._parkHoist();
     this._gateT = 0;
     this._emit({ type: 'deal', ask: this.ask, n: k, pieces: ids });
   };
@@ -778,30 +826,14 @@
   };
 
   // ---------------------------------------------------------------- piece motion
-  P._arcHome = function (p, apexAbove) {
+  P._arcHome = function (p, apexAbove) {   // a ballistic hop home (Koko): missed drag, cancelled drag, after a wrong bonk
     var g = this.cfg.gHome, apexY = Math.min(p.y, p.homeY) - apexAbove;
     var t1 = Math.sqrt(2 * Math.max(0, p.y - apexY) / g), t2 = Math.sqrt(2 * Math.max(0, p.homeY - apexY) / g);
     p.arc = { x0: p.x, y0: p.y, x1: p.homeX, y1: p.homeY, t1: t1, T: Math.max(0.05, t1 + t2), t: 0, rot0: p.rot };
     p.state = 'home'; p.z = 3;
   };
-  /** QA P3-1: a bonked (wrong) block drifts home through the water instead of a fast ballistic drop: a cubic Hermite curve
-   *  from its bounce velocity to rest in its slot. T is chosen so the peak speed is ≈ homeDriftV (the sinking terminal speed),
-   *  but never longer than the time left until homeBy s after it was sent (then it moves a little faster). */
-  P._driftHome = function (p) {
-    var cfg = this.cfg, vC = cfg.homeDriftV, D = hyp(p.homeX - p.x, p.homeY - p.y);
-    var left = Math.max(cfg.homeDriftMin, cfg.homeBy - (this.time - (p._sentAt !== undefined ? p._sentAt : this.time)));
-    var A = { drift: true, x0: p.x, y0: p.y, x1: p.homeX, y1: p.homeY, vx0: p.vx, vy0: p.vy, T: 1, t: 0, t1: 0, rot0: p.rot };
-    var T = clamp(1.5 * D / vC, cfg.homeDriftMin, left), k;
-    for (k = 0; k < 12; k++) {   // stretch T until the sampled peak speed is ≤ vC (or the budget is used up)
-      A.T = T;
-      if (driftPeak(A) <= vC * 1.02 || T >= left) break;
-      T = Math.min(left, T * 1.1);
-    }
-    A.T = T;
-    p.arc = A; p.state = 'home'; p.z = 3;
-  };
   P._rest = function (p, snap) {
-    p.state = 'rest'; p.arc = null; p.vx = p.vy = 0; p.z = p.row ? 0 : 1;
+    p.state = 'rest'; p.arc = null; p.vx = p.vy = 0; p.z = p.row ? 0 : 1; p.hoist = null;
     if (snap) { p.x = p._px = p.homeX; p.y = p._py = p.homeY; p.rot = p._prot = 0; p.rv = 0; p.scale = 1; p._sv = 0; p._q = p._qv = 0; p.sx = p.sy = 1; p.alpha = 1; }
   };
   P._softTap = function () {
@@ -810,50 +842,188 @@
     if (n === k) this._doHint(false); else if (n > k && n % k === 0) this._autoHint(false);
   };
   P._beeAway = function () { var B = this.bird; if (B && (B.state === 'in' || B.state === 'sit')) { B.state = 'away'; B.t = 0; this._beeAwayGeo(B); } };
-  /** Legacy name (assisted stack): now the bubble lift. */
+  /** Legacy name (assisted stack): now the barn hoist. */
   P._toss = function (p) { this._send(p, true); };
-  /** Tap to send (also every assisted stack and a release below the tower top): the piece is wrapped in a bubble (p.bubble
-   *  0 → 1 in bubbleIn s) and flies on an ease-in-out Bézier arc (sendTime s; control point 2.5·(sendApex·LH + sendApexPx) above
-   *  the drop point, so the block passes over it) to dropPoint() — tracked live, so a swaying tower is followed — where the bubble pops ('bubblePop') and it sinks. */
+
+  // ---------------------------------------------------------------- the barn hoist (DESIGN §5.2)
+  /** Parks the empty hoist (rope reeled in) at x on the beam: after a re-layout, at the start. */
+  P._resetHoist = function (x) {
+    var Bm = this.layout.beam, c = this.cfg;
+    x = clamp(+x || this.layout.tower.x, Bm.x0, Bm.x1);
+    this.hoist = { x: x, _px: x, vx: 0, ax: 0, y: Bm.anchorY, ropeLen: c.ropeRest, _prope: c.ropeRest, hookOpen: 1, pieceId: null, phase: null,
+      th: 0, om: 0, rot: 0, _prot: 0, t: 0, T: 0, mv: null, _track: false, _rope0: c.ropeRest, _ropeTo: c.ropeRest, reel: null };
+  };
+  /** Between asks the empty trolley rolls over the middle of the tray (shorter reach for the next tap). */
+  P._parkHoist = function () {
+    var Hs = this.hoist, L = this.layout;
+    if (!Hs || Hs.pieceId) return;
+    var xs = this.pieces.filter(function (p) { return p.state === 'in' || p.state === 'rest'; }).map(function (p) { return p.homeX; });
+    if (!xs.length) return;
+    var x = clamp((Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, L.beam.x0, L.beam.x1);
+    if (Math.abs(x - Hs.x) < 2) return;
+    Hs.mv = { x0: Hs.x, x1: x, t: 0, T: this.cfg.parkTime, delay: 0 }; Hs._track = false;
+  };
+  /** Where the trolley rolls to: above the tower top's resting x (the sway is left to the fall steering, so the trolley
+   *  does not wiggle after a swaying tall tower) → {x, y (= dropPoint().y)}. */
+  P._hoistDrop = function () {
+    var T = this.tower, live = this._liveCount(), dp = this.dropPoint();
+    return { x: T.x + (live ? T.blocks[live - 1].dx : 0), y: dp.y };
+  };
+  /** The height the hooked crate's centre is reeled up to: the drop point, unless the rope would get shorter than ropeMin. */
+  P._hangY = function (p) {
+    var c = this.cfg, Hs = this.hoist;
+    return Math.max(this.dropPoint().y, Hs.y + c.ropeMin + c.hoistHook * this.layout.LH + p.bh / 2);
+  };
+  /** Trolley motion this step: a min-jerk run (x1 === null: towards the live drop x), then (while _track) a critically
+   *  damped follow of the live drop x (the tower sways). Sets Hs.ax (the push the pendulum feels). */
+  P._trolleyStep = function (Hs, h, live) {
+    var c = this.cfg, Bm = this.layout.beam, mv = Hs.mv;
+    if (mv) {
+      mv.t += h;
+      var u = (mv.t - mv.delay) / mv.T, x1 = mv.x1 === null ? (live === null ? Hs.x : live) : mv.x1;
+      var x = clamp(mv.x0 + (x1 - mv.x0) * mjerk(u), Bm.x0, Bm.x1), v = (x - Hs.x) / h;
+      Hs.ax = (v - Hs.vx) / h; Hs.vx = v; Hs.x = x;
+      if (u >= 1) { Hs.mv = null; Hs._track = mv.x1 === null && live !== null; }
+    } else if (Hs._track && live !== null) {
+      var w = c.trackOmega, a = w * w * (live - Hs.x) - 2 * w * Hs.vx;
+      Hs.ax = a; Hs.vx += a * h; Hs.x = clamp(Hs.x + Hs.vx * h, Bm.x0, Bm.x1);
+    } else { Hs.ax = -Hs.vx / h; Hs.vx = 0; }
+    Hs.ax = clamp(Hs.ax, -30000, 30000);
+  };
+  /** One step of the damped pendulum (length L): φ'' = −(g/L)·sin φ + couple·(a/L)·cos φ − damp·φ' (semi-implicit Euler). */
+  P._swingStep = function (Hs, h, L, couple) {
+    var c = this.cfg;
+    L = Math.max(20, L);
+    var aL = c.hoistPushMax, a = aL > 0 ? aL * Math.tanh(Hs.ax / aL) : Hs.ax;   // the rope's give: a soft cap on the push the crate feels
+    Hs.om += (-(c.g / L) * Math.sin(Hs.th) + couple * (a / Math.max(L, c.hoistLref)) * Math.cos(Hs.th) - c.hoistDamp * Hs.om) * h;
+    Hs.th += Hs.om * h;
+    if (Math.abs(Hs.th) > c.hoistMaxRot) { Hs.th = sgn(Hs.th) * c.hoistMaxRot; if (Hs.om * Hs.th > 0) Hs.om = 0; }
+  };
+  P._stepHoist = function (h) {
+    var Hs = this.hoist, c = this.cfg;
+    if (!Hs) return;
+    Hs.t += h;
+    var p = Hs.pieceId ? this.pieceById(Hs.pieceId) : null, hookL = c.hoistHook * this.layout.LH;
+    if (Hs.pieceId && (!p || p.state !== 'lift')) {   // the crate left the hook some other way (round cleared …): reel up
+      p = null; Hs.pieceId = null;
+      if (Hs.phase === 'reach' || Hs.phase === 'reel') { Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; if (Hs.mv && Hs.mv.x1 === null) Hs.mv.x1 = Hs.x; Hs._track = false; }
+    }
+    var dp = (Hs.phase === 'reel' && p) || Hs._track ? this._hoistDrop() : null;
+    this._trolleyStep(Hs, h, dp ? dp.x : null);
+    switch (Hs.phase) {
+      case 'reach': {   // the trolley rolls over the crate while the hook drops on its rope to the crate's top
+        var u = Hs.t / Hs.T, q = p.hoist;
+        Hs.ropeLen = Hs._rope0 + (Hs._ropeTo - Hs._rope0) * mjerk(u);
+        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple);
+        Hs.rot = Hs.th * (1 - smooth(u));   // the empty hook's little swing dies out as it reaches the crate
+        p.x = q.x0; p.y = q.y0; p.rot = q.rot0 * (1 - smooth(u)); p.vx = p.vy = 0;   // the crate waits (in its slot / where it was let go)
+        q.t = Hs.t;
+        if (u >= 1) this._hoistHook(p);
+        break;
+      }
+      case 'reel': {    // the rope shortens; the trolley rolls to the drop x; the crate swings as a damped pendulum under it
+        var R = Hs.reel, ur = Hs.t / R.T, LcT = this._hangY(p) - Hs.y;
+        var Lc = R.L0 + (LcT - R.L0) * easeOut(ur);
+        this._swingStep(Hs, h, Lc, c.hoistCouple);
+        Hs.rot = Hs.th; Hs.ropeLen = Math.max(c.ropeMin * 0.5, Lc - hookL - p.bh / 2);
+        var nx = Hs.x - Lc * Math.sin(Hs.th), ny = Hs.y + Lc * Math.cos(Hs.th);
+        p.vx = (nx - p.x) / h; p.vy = (ny - p.y) / h; p.x = nx; p.y = ny; p.rot = Hs.th;
+        var ph = p.hoist; ph.phase = 'reel'; ph.t = Hs.t; ph.L = Lc; ph.th = Hs.th; ph.om = Hs.om; ph.tx = dp.x; ph.ty = Hs.y + LcT;
+        Hs.hookOpen = Math.max(0, Hs.hookOpen - h / c.hookClose);
+        var ready = ur >= 1 && Math.abs(Hs.x - dp.x) <= c.hoistLetX && Math.abs(Hs.th) < c.hoistLetTh;
+        if (ready || this.time - p._sentAt >= c.hoistMax - 1e-9) this._hoistLet(p);
+        break;
+      }
+      case 'let':       // the hook opens (the crate is already falling)
+        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
+        if (Hs.t >= c.hookOpenTime) { Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; }
+        break;
+      case 'back': {    // the empty hook reels up to the beam
+        var ub = Hs.t / c.hoistBack;
+        Hs.ropeLen = Hs._rope0 + (c.ropeRest - Hs._rope0) * mjerk(ub);
+        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
+        if (ub >= 1) { Hs.phase = null; Hs.t = 0; Hs.ropeLen = c.ropeRest; }
+        break;
+      }
+      default:          // parked: the little hook dangles (it swings a bit when the trolley rolls)
+        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
+    }
+    if (Hs.phase !== 'reel') Hs.hookOpen = Math.min(1, Hs.hookOpen + h / c.hookOpenTime);
+  };
+  /** Tap to send (also every assisted stack and a drag let go beside / below the top): the BARN HOIST picks the crate up —
+   *  'reach' (trolley over the crate + hook down, T = clamp(hoistReach[0] + max(|dx|, |dy|)/hoistReachV)) → 'hook' →
+   *  'reel' (pendulum) → 'hookOpen' → gravity fall onto the tower. Every other piece is locked meanwhile (phase 'drop'). */
   P._send = function (p, assisted) {
-    var cfg = this.cfg;
+    var c = this.cfg, Hs = this.hoist;
     if (assisted) this.assists++;
     if (this._press && this._press.id === p.id) this._press = null;
-    p.state = 'lift'; p.z = 4; p.arc = null; p.vx = p.vy = 0; p.rv = 0; p.t = 0; p._trailT = 0; p.bubble = 0; p._fadeOut = p._fadeOut || false;
-    p.lift = { x0: p.x, y0: p.y, t: 0, T: cfg.sendTime, apex: cfg.sendApex * this.layout.LH + cfg.sendApexPx, rot0: p.rot };
+    if (Hs.pieceId && Hs.pieceId !== p.id) { var o = this.pieceById(Hs.pieceId); if (o && o.state === 'lift') this._hoistLet(o); }
+    p.state = 'lift'; p.z = 4; p.arc = null; p.vx = p.vy = 0; p.rv = 0; p.t = 0; p.bubble = 0; p._fadeOut = p._fadeOut || false;
     p._sentAt = this.time;
-    this._setPhase('drop');   // (playtest P1-2: the bird stays — it leaves after birdSit or when tapped)
+    var ropeTo = Math.max(c.ropeMin, p.y - p.bh / 2 - Hs.y - c.hoistHook * this.layout.LH);
+    var T = clamp(c.hoistReach[0] + Math.max(Math.abs(p.x - Hs.x), Math.abs(ropeTo - Hs.ropeLen)) / c.hoistReachV, c.hoistReach[0], c.hoistReach[1]);
+    Hs.pieceId = p.id; Hs.phase = 'reach'; Hs.t = 0; Hs.T = T; Hs._rope0 = Hs.ropeLen; Hs._ropeTo = ropeTo; Hs._track = false;
+    Hs.mv = { x0: Hs.x, x1: p.x, t: 0, T: T, delay: 0 };
+    p.hoist = { phase: 'reach', t: 0, tx: p.x, ty: p.y, L: 0, th: 0, om: 0, x0: p.x, y0: p.y, rot0: p.rot };
+    this._setPhase('drop');   // (the robin stays: it flutters aside while the crate comes down)
   };
+  /** The hook reaches the crate top and clicks on: 'hook' + 'creak'; the reel + the trolley run start. */
+  P._hoistHook = function (p) {
+    var c = this.cfg, Hs = this.hoist, dp = this._hoistDrop();
+    Hs.phase = 'reel'; Hs.t = 0; Hs.th = 0; Hs.om = 0; Hs.rot = 0; Hs.x = p.x; Hs.vx = 0; Hs.ax = 0;
+    var L0 = p.y - Hs.y, LT = this._hangY(p) - Hs.y;
+    Hs.reel = { L0: L0, T: clamp(c.hoistReel[0] + Math.abs(L0 - LT) / c.hoistReelV, c.hoistReel[0], c.hoistReel[1]) };
+    var D = Math.abs(dp.x - Hs.x);   // run time: distance-scaled, and long enough that the peak push stays ≤ hoistTrolleyA (min-jerk peak a = 5.77·D/T²)
+    Hs.mv = { x0: Hs.x, x1: null, t: 0, T: clamp(Math.max(c.hoistTravel[0] + D / c.hoistTravelV, Math.sqrt(5.77 * D / c.hoistTrolleyA)), c.hoistTravel[0], c.hoistTravel[1]), delay: c.hoistTravelDelay };
+    p.hoist.phase = 'reel'; p.hoist.L = L0;
+    this._emit({ type: 'hook', pieceId: p.id, x: Hs.x, y: p.y - p.bh / 2 });
+    this._emit({ type: 'creak', pieceId: p.id, x: Hs.x });
+  };
+  /** The hook opens: the crate keeps its velocity and falls with gravity (steered onto the top). */
+  P._hoistLet = function (p) {
+    var Hs = this.hoist, top = this.towerTop();
+    if (Hs.mv && Hs.mv.x1 === null) Hs.mv.x1 = clamp(this._hoistDrop().x, this.layout.beam.x0, this.layout.beam.x1);
+    Hs._track = false; Hs.phase = 'let'; Hs.t = 0; Hs.pieceId = null;
+    if (p.y + p.bh / 2 > top.y - 4) p.y = top.y - 4 - p.bh / 2;   // (safety: the layout keeps the hanging crate ≥ hoistClear over the top)
+    this._emit({ type: 'hookOpen', pieceId: p.id, x: Hs.x, y: p.y - p.bh / 2 });
+    this._fall(p, true);
+  };
+  /** A drag let go over the drop zone: it falls (gravity). Let go beside / below the top: the hoist takes it from there. */
   P._startFall = function (p) {
-    var cfg = this.cfg, top = this.towerTop(), LW = this.layout.LW;
-    if (p.y + p.bh / 2 > top.y - 4) { this._send(p, false); return; }   // let go beside / below the top: a bubble carries it up
-    if (p.state !== 'lift') p._sentAt = this.time;   // a dragged release: the home budget (homeBy) counts from here
-    p.state = 'fall'; p.z = 4; p.ft = 0; p._rot0 = p.rot; p._trailT = p._trailT || 0;
-    p.vx *= cfg.fallKeepVx;
-    p.vy = p.vy > 0 ? p.vy : p.vy * 0.3;
-    p.fallOff = clamp(p.x - top.x, -(cfg.landWithin * LW - cfg.sinkSway), cfg.landWithin * LW - cfg.sinkSway);
+    var top = this.towerTop();
+    if (p.y + p.bh / 2 > top.y - 4) { this._send(p, false); return; }
+    p._sentAt = this.time;   // (homeBy counts from here)
+    this._fall(p, false);
+  };
+  P._fall = function (p, fromHoist) {
+    var c = this.cfg, top = this.towerTop(), LW = this.layout.LW;
+    p.state = 'fall'; p.z = 4; p.ft = 0; p.hoist = null; p.arc = null;
+    if (!fromHoist) p.vx *= c.fallKeepVx;
+    p.vy = Math.min(p.vy, 0) * 0.3;
+    p.fallOff = clamp(p.x - top.x, -c.landWithin * LW, c.landWithin * LW);
     p.rv = 0;
     this._setPhase('drop');
   };
-  P._trail = function (p, h) {
-    p._trailT = (p._trailT || 0) + h;
-    if (p._trailT >= this.cfg.trailEvery) { p._trailT -= this.cfg.trailEvery; this._emit({ type: 'trail', pieceId: p.id, x: p.x, y: p.y + p.bh / 2 }); }
-  };
 
   P._stepPiece = function (p, h) {
-    var cfg = this.cfg, g = cfg.gHome, w, z, ax;
+    var cfg = this.cfg, g = cfg.g, w, z, ax;
     p.t += h;
     var liftT = 1;
     switch (p.state) {
-      case 'in': {   // drifts down dealFrom px through the water (decelerating), fading in, rocking a little; a soft settle
+      case 'in': {   // drops in from above the screen (gravity gIn), one little bounce, a wooden clonk squash
         if (p.t < p.delay) { p.alpha = 0; break; }
-        var ti = p.t - p.delay, ui = clamp(ti / cfg.dealSink, 0, 1), ei = 1 - Math.pow(1 - ui, 2.2);
-        var yi = p._fy + (p.homeY - p._fy) * ei;
-        p.vy = (yi - p.y) / h;
-        p.y = yi; p.x = p.homeX + cfg.dealSway * Math.sin(TAU * 0.8 * ti + p._ph) * (1 - ei);
-        p.alpha = clamp(ti / cfg.dealFade, 0, 1);
-        p.rot = cfg.dealRock * Math.sin(TAU * 1.1 * ti + p._ph) * (1 - ei);
-        if (ui >= 1) { p.y = p.homeY; p.x = p.homeX; p.rot = 0; p._q = cfg.dealSquash; p._qv = 0; this._rest(p, false); }
+        p.alpha = 1;
+        p.vy += p.gIn * h; p._fy += p.vy * h; p.y = p._fy;
+        p.rot *= Math.exp(-4 * h);
+        if (p._fy >= p.homeY) {
+          p.y = p._fy = p.homeY;
+          var vImp = p.vy;
+          p._q = cfg.landSquash * clamp(vImp / 1800, 0.3, 1.4); p._qv = 0;
+          if (p.bounces < 1 && vImp > 300) {
+            p.vy = -vImp * cfg.dealBounce * Math.sqrt(g / p.gIn); p.gIn = g; p.bounces++;
+            this._emit({ type: 'dealLand', pieceId: p.id, x: p.x, y: p.y + p.bh / 2, impact: clamp(vImp / 3000, 0, 1) });
+          } else { p.rot = 0; this._rest(p, false); }
+        }
         break;
       }
       case 'rest': {
@@ -878,70 +1048,42 @@
         liftT = cfg.dragLift;
         break;
       }
-      case 'lift': {   // wrapped in a bubble, on an ease-in-out arc to the drop point (tracked live), then the bubble pops
-        var Lf = p.lift, dpl = this.dropPoint();
-        Lf.t += h;
-        var ul = clamp(Lf.t / Lf.T, 0, 1), el = smooth(ul), ox = p.x, oy = p.y;
-        // quadratic Bézier: start → control (70 % of the way across, 2.5·apex above the drop point) → drop point: the block
-        // rises, passes OVER the drop point and comes down onto it (the control point stays below the top inset: on screen)
-        var cxl = Lf.x0 + 0.7 * (dpl.x - Lf.x0), cyl = Math.max(Math.min(Lf.y0, dpl.y) - 2.5 * Lf.apex, Math.min(dpl.y, this.layout.ins.top + p.bh / 2 + 8)), m0 = (1 - el) * (1 - el), m1 = 2 * el * (1 - el), m2 = el * el;
-        p.x = m0 * Lf.x0 + m1 * cxl + m2 * dpl.x;
-        p.y = m0 * Lf.y0 + m1 * cyl + m2 * dpl.y;
-        p.vx = (p.x - ox) / h; p.vy = (p.y - oy) / h;
-        p.rot = Lf.rot0 * (1 - el) + cfg.sendRock * Math.sin(TAU * 1.4 * Lf.t) * Math.sin(Math.PI * ul);
-        p.bubble = clamp(Lf.t / cfg.bubbleIn, 0, 1);
-        liftT = cfg.dragLift;
-        this._trail(p, h);
-        if (ul >= 1) {
-          p.x = dpl.x; p.y = dpl.y; p.bubble = 0; p.lift = null; p.vx = 0; p.vy = 0;
-          this._emit({ type: 'bubblePop', pieceId: p.id, x: p.x, y: p.y });
-          this._startFall(p);
-        }
+      case 'lift':   // on the hoist: _stepHoist moves it (x, y, rot = the rope angle); it looks picked up
+        liftT = p.hoist && p.hoist.phase === 'reach' ? 1 : cfg.dragLift;
         break;
-      }
-      case 'fall': {   // sinking: gWater with quadratic drag (terminal vTerm), steered onto the top, rocking like a leaf
-        var top = this.towerTop(), LHf = this.layout.LH;
+      case 'fall': {   // gravity; x is guided so it arrives over top.x + fallOff just as it reaches the top; rotation damped out
+        var top = this.towerTop(), txf = top.x + p.fallOff, gapF = top.y - (p.y + p.bh / 2);
         p.ft += h;
-        var gap = top.y - (p.y + p.bh / 2), near = smooth(clamp(gap / (cfg.rockNear * LHf), 0, 1));
-        var txf = top.x + p.fallOff + cfg.sinkSway * Math.sin(TAU * cfg.sinkSwayHz * p.ft) * near;
-        w = cfg.fallOmega; z = cfg.fallZeta;
-        var kd = cfg.gWater / (cfg.vTerm * cfg.vTerm);
-        p.vy += (cfg.gWater - kd * p.vy * Math.abs(p.vy)) * h;
-        ax = w * w * (txf - p.x) - 2 * z * w * p.vx;
-        p.vx += ax * h;
+        p.vy += g * h;
+        var tc = gapF > 0 ? (-p.vy + Math.sqrt(p.vy * p.vy + 2 * g * gapF)) / g : 0;   // time left until contact
+        p.vx += ((txf - p.x) / Math.max(tc, 0.04) - p.vx) * Math.min(1, cfg.fallSteer * h);
         p.x += p.vx * h; p.y += p.vy * h;
-        p.rot = p._rot0 * Math.exp(-cfg.fallRotRate * p.ft) + cfg.rockA * near * Math.sin(TAU * cfg.rockHz * p.ft); p.rv = 0;
-        this._trail(p, h);
+        p.rot *= Math.exp(-cfg.fallRotRate * h); p.rv = 0;
+        liftT = cfg.dragLift;
         if (p.vy > 0 && p.y + p.bh / 2 >= top.y) {
           p.y = top.y - p.bh / 2;
-          var imp = clamp(p.vy / cfg.vTerm, 0, 1);
+          var imp = clamp(p.vy / 1600, 0, 1);
           if (p.right) this._land(p, imp);
           else this._bounce(p, imp);
         }
         break;
       }
       case 'bounce': {
-        p.vy += cfg.gHome * h; p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rv * h;
-        if (p.vy >= 0) this._driftHome(p);
+        p.vy += g * h; p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rv * h;
+        if (p.vy >= 0) this._arcHome(p, cfg.bounceApex);
         break;
       }
       case 'home': {
-        var A = p.arc;
+        var A = p.arc, gh = cfg.gHome;
         A.t += h;
         var tt = Math.min(A.t, A.T);
-        if (A.drift) {   // QA P3-1: a watery drift (cubic Hermite: bounce velocity → rest), rocking a little
-          var hp = herm(A, tt / A.T);
-          p.x = hp.x; p.y = hp.y; p.vx = hp.vx; p.vy = hp.vy;
-          p.rot = A.rot0 * (1 - smooth(tt / A.T)) + cfg.homeDriftRock * Math.sin(TAU * cfg.rockHz * tt) * Math.sin(Math.PI * tt / A.T); p.rv = 0;
-        } else {
-          p.x = A.x0 + (A.x1 - A.x0) * tt / A.T;
-          p.y = A.y0 - g * A.t1 * tt + 0.5 * g * tt * tt;
-          p.vy = -g * A.t1 + g * tt; p.vx = (A.x1 - A.x0) / A.T;
-          p.rot = A.rot0 * (1 - smooth(tt / A.T)); p.rv = 0;
-        }
+        p.x = A.x0 + (A.x1 - A.x0) * tt / A.T;
+        p.y = A.y0 - gh * A.t1 * tt + 0.5 * gh * tt * tt;
+        p.vy = -gh * A.t1 + gh * tt; p.vx = (A.x1 - A.x0) / A.T;
+        p.rot = A.rot0 * (1 - smooth(tt / A.T)); p.rv = 0;
         if (A.t >= A.T) {
           p.x = A.x1; p.y = A.y1;
-          p._q = cfg.landSquash * clamp(p.vy / 1400, 0.25, 1); p._qv = 0;
+          p._q = cfg.landSquash * clamp(p.vy / 1400, 0.25, 1.4); p._qv = 0;
           this._rest(p, false); p.rot = 0;
           p._wrong = false;
           if (p._fadeOut && this.state === 'round') { p._fadeOut = false; this._out(p); }
@@ -949,15 +1091,15 @@
         }
         break;
       }
-      case 'out': {   // the unchosen blocks float up and fade (buoyant)
-        p.vy += cfg.outBuoy * h; p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rv * h;
+      case 'out': {   // the unchosen crates hop away and fade
+        p.vy += g * h; p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rv * h;
         p.alpha = clamp(1 - p.t / cfg.outTime, 0, 1);
         liftT = 0.8;
         if (p.t >= cfg.outTime) p.state = 'gone';
         break;
       }
     }
-    // squash & stretch (landing 1 − q → jelly overshoot → 1) and the lift scale
+    // squash & stretch (wooden clonk 1 − q → small overshoot → 1) and the lift scale
     p._qv += (-cfg.squashOmega * cfg.squashOmega * p._q - 2 * cfg.squashZeta * cfg.squashOmega * p._qv) * h; p._q += p._qv * h;
     p.sy = 1 - p._q; p.sx = 1 + 0.5 * p._q;
     if (p.state === 'rest' || p.state === 'in' || p.state === 'home') p.y += p.bh * p._q / 2;   // squash about the bottom
@@ -975,14 +1117,14 @@
     var dx0 = live ? T.blocks[live - 1].dx : 0;
     var nb = { id: p.id, block: p.block, dx: dx0 + off, bw: p.bw, bh: p.bh, side: p.bh, sy: 1 - cfg.landSquash, sx: 1 + 0.5 * cfg.landSquash,
       _q: cfg.landSquash, _qv: 0, glow: 0, _glowT: 0, counted: false, fly: null };
-    // the soft sponge below compresses a little (falloff with depth)
+    // the crates below give a little (falloff with depth)
     for (var i = live - 1, dep = 0; i >= 0 && dep < 4; i--, dep++) T.blocks[i]._q += cfg.belowSquash * (1 - 0.25 * dep) * (0.5 + 0.5 * impact);
     T.blocks.splice(live, 0, nb);
     var n = live + 1;
     var dir = Math.abs(off) > 0.02 * LW ? sgn(off) : (this._crng.chance(0.5) ? 1 : -1);
     var peak = Math.min(cfg.swayPeakMax, (cfg.swayBase + cfg.swayOffset * Math.abs(off) / (cfg.landWithin * LW) + cfg.swayImpact * impact) * (0.8 + 0.1 * n));
     this._swayKick(dir * peak, true);
-    // the jellyfish bumps up a little when the tower gets close
+    // the ride-cloud bumps up a little when the tower gets close
     var G = this.goal;
     if (G && G.state === 'float') {
       var gap = (top.y - p.bh) - G.y;
@@ -994,7 +1136,7 @@
     this.streak = 0;
     this._mood('happy');
     this.hintHand = null;
-    this._emit({ type: 'land', pieceId: p.id, n: n, impact: impact, x: pose.x, y: pose.y + p.bh / 2, right: true, sand: true });
+    this._emit({ type: 'land', pieceId: p.id, n: n, impact: impact, x: pose.x, y: pose.y + p.bh / 2, right: true, hay: true });
     this._emit({ type: 'stack', n: n, nameKind: p.block.nameKind, nameValue: p.block.nameValue, block: p.block, ask: this.ask, asks: this.asks,
       promptKey: a.promptKey, params: a.params, topic: this.topic, x: pose.x, y: pose.y });
     var self = this;
@@ -1008,7 +1150,7 @@
   P._out = function (q) {
     var cfg = this.cfg, L = this.layout, dir = q.homeX >= L.tower.x ? 1 : -1;
     if (q === this.pieceById(this._press && this._press.id)) this._press = null;
-    q.state = 'out'; q.t = 0; q.z = 2; q.arc = null;
+    q.state = 'out'; q.t = 0; q.z = 2; q.arc = null; q.hoist = null;
     q.vx = dir * this._crng.float(cfg.outVx[0], cfg.outVx[1]); q.vy = cfg.outVy; q.rv = dir * this._crng.float(2, 5);
   };
   /** A wrong block bounces off the top (restitution, sideways kick towards its home side, spin) and flies home. */
@@ -1117,7 +1259,7 @@
     var cfg = this.cfg, n = this._liveCount(), L = this.layout, T = this.tower;
     this._setPhase('done');
     this.hintHand = null;
-    this._done = { carrot: false, counted: 0, blowAt: -1, outAt: -1, sprAt: -1, rdAt: -1, blow: false, out: false, spr: false, roundDone: false };
+    this._done = { carrot: false, counted: 0, hopAt: -1, munchAt: -1, outAt: -1, sprAt: -1, rdAt: -1, hop: false, grab: false, munch: false, out: false, spr: false, roundDone: false };
     this.flowers = [];
     for (var j = 0; j < n; j++) {
       var bj = T.blocks[j], xs = flowerOffsets(1, L.LW, L.LH, cfg, bj.bw, bj.bh);
@@ -1133,7 +1275,7 @@
     var cfg = this.cfg, D = this._done, T = this.tower, n = this._liveCount(), t = this.phaseTime, G = this.goal, i;
     if (!D.carrot && t >= cfg.carrotAt) {
       D.carrot = true;
-      if (G && G.state === 'float') {   // the starfish drops off the jellyfish onto the top; the jellyfish swims up and away
+      if (G && G.state === 'float') {   // the golden carrot hops off the cloud onto the top; the cloud drifts up and away
         G.state = 'drop'; G._puffT = 0; G.cvy = -cfg.carrotHop; G.dy = 0; G.vy = 0;
         this._emit({ type: 'carrot', x: G.carrotX, y: G.carrotY });
       }
@@ -1145,16 +1287,10 @@
       if (C) { C._popAt = this.time; C._pv = 0; }
       var cp = C ? this._onBlock(C.blockId, C.x, C.y, 1) : null;
       this._emit({ type: 'count', i: i + 1, n: n, x: pose.x, y: pose.y, cx: cp ? cp.x : pose.x, cy: cp ? cp.y : pose.y });
-      if (D.counted >= n) D.blowAt = t + cfg.blowAfter;
+      if (D.counted >= n) D.hopAt = t + cfg.hopAfter;
     }
-    if (!D.blow && D.blowAt >= 0 && t >= D.blowAt) {
-      D.blow = true; D.outAt = t + cfg.outAfter;
-      this._mood('blow');
-      this.blowT = 1;
-      this._swayKick(cfg.blowKick, true);   // the breath gust: the tower jiggles towards the right
-      var top = this.towerTop(), mo = this.momoMouth();
-      this._emit({ type: 'blow', x: mo.x, y: mo.y, tx: top.x, ty: top.y });
-    }
+    if (!D.hop && D.hopAt >= 0 && t >= D.hopAt) { D.hop = true; if (G && G.state === 'drop') this._carrotOn(false); this._startHop(); }
+    if (!D.munch && D.munchAt >= 0 && t >= D.munchAt) { D.munch = true; D.outAt = t + cfg.outAfter; this._munch(); }
     if (!D.out && D.outAt >= 0 && t >= D.outAt) {
       D.out = true; D.sprAt = t + cfg.sprinklesAfter;
       this.flowers.forEach(function (c) { c._outOn = true; });
@@ -1163,13 +1299,14 @@
     }
     if (!D.spr && D.sprAt >= 0 && t >= D.sprAt) {
       D.spr = true; D.rdAt = t + cfg.roundDoneAfter;
-      this._mood('cheer', 1.6);
+      if (!this.momoHop) this._mood('cheer', 1.6);
       var ts = this.towerTop();
       this._emit({ type: 'sprinkles', x: ts.x, y: ts.y });
     }
     if ((!D.roundDone && D.rdAt >= 0 && t >= D.rdAt) || t >= cfg.doneMax) {
       if (!D.roundDone) {
         D.roundDone = true;
+        if (!D.munch) { D.munch = true; this._finishHop(); }   // (doneMax safety)
         var m = this.misses + this.assists, st = this._starsFor(m);   // an assisted stack counts like a miss
         this.roundStars = st; this.stars += st; this.levelStars += st;
         this._emit({ type: 'roundDone', round: this.round, stars: st, misses: this.misses, assists: this.assists });
@@ -1190,18 +1327,119 @@
     }
     this._emit({ type: 'carrotOn', x: G.carrotX, y: G.carrotY });
   };
+
+  // ---------------------------------------------------------------- the SUPER HOP (DESIGN §5.2)
+  /** Momo's paw point (art (230, 40) of momo_jump.svg) for the current hop pose → {x, y}. */
+  P.momoPaw = function (alpha) {
+    var c = this.cfg, Q = this.layout.momo, J = this.momoJump(alpha), k = Q.h;
+    var px = c.hopPawX * k * J.sx, py = -c.hopPawY * k * J.sy, s = Math.sin(J.rot), co = Math.cos(J.rot);
+    return { x: Q.x + J.dx + co * px - s * py, y: Q.y + J.dy + s * px + co * py };
+  };
+  /** Render offsets of the super hop: {dx, dy (px from layout.momo feet), rot (about the feet), sx, sy (about the feet), state}. */
+  P.momoJump = function (alpha) {
+    var J = this.momoHop;
+    if (!J) return { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, state: null };
+    alpha = alpha === undefined ? this.alpha : alpha;
+    return { dx: lerp(J._pdx, J.dx, alpha), dy: lerp(J._pdy, J.dy, alpha), rot: lerp(J._prot, J.rot, alpha), sx: lerp(J._psx, J.sx, alpha),
+      sy: lerp(J._psy, J.sy, alpha), state: J.state };
+  };
+  /** Crouch → leap (g) to the apex beside the tower top, where the paws meet the carrot; the carrot pops off the top on a
+   *  ballistic arc timed to arrive in the paws exactly at the apex. */
+  P._startHop = function () {
+    var c = this.cfg, L = this.layout, Q = L.momo, k = Q.h, top = this.towerTop(), g = c.g;
+    var fx = top.x - L.LW / 2 - c.hopSide, fy = top.y - c.hopAbove + c.hopPawY * k;   // apex feet: beside the top, paws hopAbove over it
+    fx = Math.max(fx, Q.x);
+    var H = Math.max(c.hopMin, Q.y - fy), tUp = Math.sqrt(2 * H / g);
+    this.momoHop = { state: 'crouch', t: 0, dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, _pdx: 0, _pdy: 0, _prot: 0, _psx: 1, _psy: 1,
+      q: 0, qv: 0, ax: fx - Q.x, H: H, tUp: tUp, grabbed: false };
+    this._mood('happy', 3);
+    var paw = { x: Q.x + (fx - Q.x) + c.hopPawX * k, y: Q.y - H - c.hopPawY * k };
+    this._emit({ type: 'superHop', x: Q.x, y: Q.y, tx: paw.x, ty: paw.y, H: H, tUp: tUp });
+  };
+  P._stepHop = function (h) {
+    var J = this.momoHop, c = this.cfg, g = c.g, G = this.goal;
+    if (!J) return;
+    J._pdx = J.dx; J._pdy = J.dy; J._prot = J.rot; J._psx = J.sx; J._psy = J.sy;
+    J.t += h;
+    var qT = 0;
+    switch (J.state) {
+      case 'crouch':
+        qT = 1 - c.hopCrouchSy;
+        if (J.t >= c.hopCrouch) {   // launch: the carrot pops off the top to meet the paws at the apex
+          J.state = 'air'; J.t = 0; J.qv -= 6;   // the legs push: the squash springs through into a stretch
+          this.momo.mood = 'jump'; this.momo.moodT = 9;
+          if (G && (G.state === 'on' || G.state === 'drop')) {
+            var Q = this.layout.momo, k = Q.h, tx = Q.x + J.ax + c.hopPawX * k, ty = Q.y - J.H - c.hopPawY * k + c.carrotHeldDy;
+            var T = J.tUp, x0 = G.carrotX, y0 = G.carrotY;
+            G.state = 'toss'; G.toss = { x0: x0, y0: y0, vx: (tx - x0) / T, vy: (ty - y0 - 0.5 * c.carrotG * T * T) / T, t: 0, T: T };
+            this._swayKick((this._crng.chance(0.5) ? 1 : -1) * c.carrotKick, true);
+          }
+        }
+        break;
+      case 'air': {
+        var t = J.t, up = J.tUp;
+        if (t <= up) {
+          J.dx = J.ax * t / up; J.dy = -g * up * t + 0.5 * g * t * t;
+          J.rot = c.hopLean * Math.sin(Math.PI * t / up);
+        } else {
+          var s = Math.min(t - up, up);
+          J.dx = J.ax * (1 - s / up); J.dy = -J.H + 0.5 * g * s * s;
+          J.rot = -0.6 * c.hopLean * Math.sin(Math.PI * s / up);
+        }
+        if (!J.grabbed && t >= up) {   // the apex: grab the carrot
+          J.grabbed = true;
+          if (this._done) this._done.grab = true;
+          if (G) { G.state = 'held'; G.toss = null; }
+          var pw = this.momoPaw(1);
+          this._emit({ type: 'grabCarrot', x: pw.x, y: pw.y });
+        }
+        if (t >= 2 * up) {   // back on the feet anchor: land squash
+          J.dx = 0; J.dy = 0; J.rot = 0; J.state = 'land'; J.t = 0; J.q = 1 - c.hopLandSy; J.qv = 0;
+          var Ql = this.layout.momo;
+          this._emit({ type: 'hopLand', x: Ql.x, y: Ql.y });
+          if (this._done && this._done.munchAt < 0) this._done.munchAt = this.phaseTime + c.munchAfter;
+        }
+        break;
+      }
+      case 'land':
+        if (J.t >= c.hopSettle) { this.momoHop = null; return; }
+        break;
+    }
+    var w = c.hopOmega, z = c.hopZeta;
+    J.qv += (w * w * (qT - J.q) - 2 * z * w * J.qv) * h; J.q += J.qv * h;
+    J.sy = 1 - J.q; J.sx = 1 + 0.5 * J.q;
+  };
+  /** Munch! The carrot is eaten (goal = null), Momo's munching pose (mood 'blow'). */
+  P._munch = function () {
+    var mo = this.momoMouth();
+    if (this.goal && this._done && !this._done.grab) this._emit({ type: 'grabCarrot', x: mo.x, y: mo.y });   // (re-layout skipped the apex)
+    if (this._done) this._done.grab = true;
+    this.goal = null;
+    this._mood('blow', this.cfg.moodTime.blow);
+    this.blowT = 1;
+    this._emit({ type: 'munch', x: mo.x, y: mo.y });
+  };
+  /** Rotation / resize / safety mid-hop: Momo is back on her feet at once; the munch follows next step. */
+  P._finishHop = function () {
+    this.momoHop = null;
+    var D = this._done, G = this.goal;
+    if (D && this.phase === 'done' && D.hop && !D.munch && D.munchAt < 0) D.munchAt = this.phaseTime;   // the munch follows next step
+    if (G && (G.state === 'toss' || G.state === 'held') && (!D || this.phase !== 'done' || D.munch)) this.goal = null;
+    if (this.momo.mood === 'jump') this._mood('happy', 0.5);
+  };
+
   P._stepFlowers = function (h) {
     var cfg = this.cfg, w = cfg.popOmega, z = cfg.popZeta, now = this.time;
     for (var j = 0; j < this.flowers.length; j++) {
       var C = this.flowers[j];
       if (C._popAt < 0) continue;
-      // pop: a spring from 0 to 1 with an overshoot (≈ 1.25) — the flower springs up out of its shell
+      // pop: a spring from 0 to 1 with an overshoot (≈ 1.25) — the sunflower pops up beside its crate
       C._pv += (w * w * (1 - C.pop) - 2 * z * w * C._pv) * h; C.pop = Math.max(0, C.pop + C._pv * h);
       var lt = now - C._popAt - cfg.litDelay;
       C.lit = clamp(lt / cfg.litTime, 0, 1) * (1 - C.out);
       if (C._outOn) C.out = Math.min(1, C.out + h / cfg.outTimeC);
     }
-    if (this.blowT > 0) this.blowT = Math.max(0, this.blowT - h / 0.9);
+    if (this.blowT > 0) this.blowT = Math.max(0, this.blowT - h / 1.2);
   };
   P._startClear = function () {
     this._setState('roundDone'); this.phase = 'clear'; this.phaseTime = 0;
@@ -1210,31 +1448,37 @@
     this.pieces.forEach(function (p) { if (p.state !== 'gone') p.state = 'gone'; });
     if (this.goal && this.goal.state === 'drop') this._carrotOn(false);   // (doneMax safety)
     this.flowers.forEach(function (c) { if (c._popAt < 0) { c._popAt = 0; c.pop = 1; } c._outOn = true; });
-    this._mood('happy', 1.0);
+    if (!this.momoHop) this._mood('happy', 1.0);
   };
+  /** Clear: top first, the crates hop off to the right on small ballistic arcs (tipping forward a little), land on the
+   *  ground, settle flat on a face and slide out of view. */
   P._stepClear = function (h) {
     var cfg = this.cfg, T = this.tower, L = this.layout, g = cfg.g, self = this, live = this._liveCount();
     for (var i = live - 1; i >= 0; i--) {
       var b = T.blocks[i];
       if (i !== live - 1 || this.phaseTime < b._clearAt) break;
       var pose = this.blockPose(i, 1);
-      var dr = (i % 2 ? 1 : -1) * this._crng.float(cfg.clearDrift[0], cfg.clearDrift[1]);
-      b.fly = { x: pose.x, y: pose.y, _px: pose.x, _py: pose.y, rot: pose.rot, _prot: pose.rot, vx: dr, vy: cfg.clearVy, rv: 0, alpha: 1, t: 0,
-        bubble: 1, _ph: this._crng.float(0, TAU), _x0: pose.x, _rot0: pose.rot };   // floats up and away in a bubble
+      b.fly = { x: pose.x, y: pose.y, _px: pose.x, _py: pose.y, rot: pose.rot, _prot: pose.rot,
+        vx: 1.2 * (L.W + L.LW - pose.x) / cfg.clearTime, vy: cfg.clearVy, rv: this._crng.float(cfg.clearSpin[0], cfg.clearSpin[1]),
+        alpha: 1, t: 0, floor: L.groundY - b.bh / 2, ground: false };
       this._emit({ type: 'clearBlock', i: i + 1, x: pose.x, y: pose.y });
       live--;
     }
-    var kc = cfg.clearBuoy / (cfg.clearVt * cfg.clearVt);
     T.blocks.forEach(function (b) {
       var F = b.fly; if (!F) return;
-      F.t += h; F.vy += (-cfg.clearBuoy + kc * F.vy * Math.abs(F.vy)) * h;   // buoyant rise with water drag (terminal clearVt)
-      F.x += (F.vx + 18 * Math.cos(TAU * 0.9 * F.t + F._ph)) * h; F.y += F.vy * h;
-      F.rot = F._rot0 * Math.exp(-4 * F.t) + 0.08 * Math.sin(TAU * 1.1 * F.t + F._ph);
+      F.t += h;
+      if (!F.ground) {
+        F.vy += g * h; F.x += F.vx * h; F.y += F.vy * h; F.rot += F.rv * h;
+        if (F.vy > 0 && F.y >= F.floor) { F.y = F.floor; F.ground = true; F.vy = 0; F.rest = Math.round(F.rot / (Math.PI / 2)) * Math.PI / 2; }
+      } else {   // sliding on the grass, settling onto a face
+        F.vx *= Math.pow(cfg.clearSlide, h); F.x += F.vx * h;
+        F.rot += (F.rest - F.rot) * Math.min(1, 14 * h);
+      }
       F.alpha = clamp(1 - (F.t - (cfg.clearTime - cfg.clearFade)) / cfg.clearFade, 0, 1);
     });
-    T.blocks = T.blocks.filter(function (b) { return !b.fly || b.fly.t < cfg.clearTime; });
+    T.blocks = T.blocks.filter(function (b) { return !b.fly || (b.fly.t < cfg.clearTime && b.fly.x - b.bw / 2 < L.W + 10); });
     var G = this.goal;
-    if (G && G.onId && !T.blocks.some(function (b) { return b.id === G.onId; })) this.goal = null;   // the carrot left with the top block
+    if (G && G.onId && G.state === 'on' && !T.blocks.some(function (b) { return b.id === G.onId; })) this.goal = null;   // (eaten anyway)
     if (this.flowers.length) this.flowers = this.flowers.filter(function (c) { return T.blocks.some(function (b) { return b.id === c.blockId; }); });
     if (!T.blocks.length) { this._clearT += h; if (this._clearT >= cfg.clearAfter) self._nextRound(); }
   };
@@ -1277,74 +1521,109 @@
   P._stepGoal = function (h) {
     var G = this.goal, cfg = this.cfg;
     if (!G) return;
-    // float-in / bump spring of the jellyfish (+ carrot while it sits on it)
+    // float-in / bump spring of the ride-cloud (+ carrot while it sits on it)
     var w = cfg.goalOmega, z = cfg.goalZeta;
     G.vy += (-w * w * G.dy - 2 * z * w * G.vy) * h; G.dy += G.vy * h;
-    if (G._puffT >= 0) {   // the jellyfish swims up (accelerating pulses) and fades
-      G._puffT += h; var u = clamp(G._puffT / cfg.jellyAway, 0, 1);
-      G.swimY = -cfg.jellyUp * (0.25 * u + 0.75 * u * u); G.cloudA = 1 - smooth(clamp((u - 0.3) / 0.7, 0, 1)); G.cloudS = 1;
+    if (G._puffT >= 0) {   // the cloud drifts up (accelerating) and fades
+      G._puffT += h; var u = clamp(G._puffT / cfg.cloudAway, 0, 1);
+      G.driftY = G.swimY = -cfg.cloudUp * (0.25 * u + 0.75 * u * u); G.cloudA = 1 - smooth(clamp((u - 0.3) / 0.7, 0, 1)); G.cloudS = 1;
     }
-    if (G.state === 'drop') {   // the carrot: a small hop, slow watery sinking, a magnet in x onto the top
-      var top = this._onTop(this.layout.carrotOff, 0, 1) || this.towerTop();   // a little hop sideways to its place on the top
+    if (G.state === 'drop') {   // the carrot: a hop, gravity, a magnet in x onto its place on the top
+      var top = this._onTop(this.layout.carrotOff, 0, 1) || this.towerTop();
       G.cvy += cfg.carrotG * h; G.carrotY += G.cvy * h;
       G.carrotX += (top.x - G.carrotX) * Math.min(1, 12 * h);
       if (G.cvy > 0 && G.carrotY >= top.y) { G.carrotY = top.y; this._carrotOn(true); }
+    } else if (G.state === 'toss' && G.toss) {   // popping off the top into Momo's paws (analytic ballistic arc), a little spin
+      var A = G.toss; A.t = Math.min(A.t + h, A.T);
+      G.carrotX = A.x0 + A.vx * A.t; G.carrotY = A.y0 + A.vy * A.t + 0.5 * cfg.carrotG * A.t * A.t;
+      G.crot = -0.5 * Math.sin(Math.PI * A.t / A.T);
+    } else if (G.state === 'held') {   // in Momo's paws
+      var pw = this.momoPaw(1), J = this.momoJump(1);
+      G.carrotX = pw.x; G.carrotY = pw.y + cfg.carrotHeldDy; G.crot = J.rot;
     }
     G._cqv += (-cfg.carrotOmega * cfg.carrotOmega * G._cq - 2 * cfg.carrotZeta * cfg.carrotOmega * G._cqv) * h; G._cq += G._cqv * h;
     G.csy = 1 - G._cq; G.csx = 1 + 0.5 * G._cq;
     this._goalPose();
   };
-  /** The bird surprise: swims in from the right, hovers beside the tower top (follows the sway), swims out right.
-   *  Tap (in / sit) → 'loop': it puffs up round (puff 0 → 1 in birdPuffIn s), spins one loop (rot 0 → 2π) on a circle of
-   *  birdLoopR px, deflates (the last 0.35 s) and zooms off to the right ('away'). */
-  P._birdHover = function () {
-    var cfg = this.cfg, L = this.layout, top = this.towerTop();
-    var x = top.x + Math.sin(top.rot) * 8 + cfg.birdHoverDx * L.LW + cfg.birdHoverPx, y = top.y - cfg.birdHoverDy;
-    return { x: Math.min(x, L.W - L.ins.right - 60), y: Math.max(y, L.ins.top + 50) };
+  /** The robin's centre when it sits on the top crate (feet on its top surface, left part; follows the sway) → {x, y, rot}. */
+  P._birdSit = function () {
+    var c = this.cfg, L = this.layout, top = this.towerTop(), ox = c.birdSitDx * L.LW, s = Math.sin(top.rot), co = Math.cos(top.rot);
+    return { x: top.x + co * ox + s * c.birdFeetDy, y: top.y + s * ox - co * c.birdFeetDy, rot: top.rot };
   };
+  /** Where it flutters while a crate comes down onto the tower: right of the top, a little higher (kept on screen). */
+  P._birdAside = function () {
+    var c = this.cfg, L = this.layout, top = this.towerTop();
+    var x = top.x + c.birdAsideDx * L.LW + c.birdAsidePx, y = top.y - c.birdFeetDy - c.birdAsideDy;
+    return { x: Math.min(x, L.W - L.ins.right - 50), y: Math.max(y, L.ins.top + 50) };
+  };
+  P._birdHover = P._birdSit;   // (old name)
+  /** Is a crate on its way onto the tower (the robin makes room)? */
+  P._towerBusy = function () {
+    var top = this.towerTop(), LW = this.layout.LW;
+    for (var i = 0; i < this.pieces.length; i++) {
+      var p = this.pieces[i];
+      if (p.state === 'fall' || p.state === 'bounce' || (p.state === 'lift' && p.hoist && p.hoist.phase === 'reel')) return true;
+      if (p.state === 'drag' && p.y < top.y && Math.abs(p.x - top.x) < LW) return true;
+    }
+    return false;
+  };
+  /** The robin surprise: flies in from the right on a wavy flapping path and lands ON the top crate; sits (bobbing, pecking
+   *  now and then; flutters aside while a crate comes down, then hops onto the new top); flies off right after birdStay.
+   *  Tap (in / sit) → 'loop': wings beating (flap), one loop of birdLoopR px, then off to the right ('away'). */
   P._stepBird = function (h) {
     var cfg = this.cfg, L = this.layout;
     if (this._beeAt > 0 && this.time >= this._beeAt && !this.bird && !this._beeDone) {
       this._beeAt = -1;
       if (this.phase === 'ask' && this._liveCount() > 0) {
         this._beeDone = true;
-        var hv = this._birdHover(), sx = L.W + 70, sy = hv.y - 40 - this._crng.float(0, 60);
-        this.bird = { x: sx, y: sy, _px: sx, _py: sy, sx: sx, sy: sy, t: 0, state: 'in', flip: -1, flap: 0, rot: 0, puff: 0 };
+        var st = this._birdSit(), sx = L.W + 70, sy = Math.max(L.ins.top + 60, st.y - 100 - this._crng.float(0, 60));
+        this.bird = { x: sx, y: sy, _px: sx, _py: sy, sx: sx, sy: sy, t: 0, state: 'in', flip: -1, flap: 0, rot: 0, puff: 0, peck: 0,
+          aside: 0, _av: 0, _peckT: this._crng.float(cfg.birdPeck[0], cfg.birdPeck[1]), _peckU: -1 };
         this._emit({ type: 'bird', x: sx, y: sy });
-      } else this._beeAt = this.time + 0.5;   // wait for a calm moment (an ask with a block on the tower)
+      } else this._beeAt = this.time + 0.5;   // wait for a calm moment (an ask with a crate on the tower)
     }
     var B = this.bird;
     if (!B) return;
     B._px = B.x; B._py = B.y;
     B.t += h;
-    var hov = this._birdHover();
+    var sit = this._birdSit(), wing = function (hz) { return (B.t * hz) % 1; };
+    // make room for a crate coming down (spring 0 ↔ 1, ≈ 0.35 s)
+    var want = B.state === 'sit' && this._towerBusy() ? 1 : 0, w = 10;
+    B._av += (w * w * (want - B.aside) - 2 * 0.85 * w * B._av) * h; B.aside = clamp(B.aside + B._av * h, 0, 1);
     switch (B.state) {
-      case 'in': {   // a gentle wavy swim from the right edge to its hover spot
+      case 'in': {   // a wavy flapping flight from the right edge down onto the top crate
         var u = smooth(B.t / cfg.birdIn);
-        B.x = lerp(B.sx, hov.x, u);
-        B.y = lerp(B.sy, hov.y, u) + Math.sin(B.t * 4.2) * 14 * (1 - u);
-        B.flip = -1; B.flap = (B.t * 6) % 1; B.rot = 0.12 * Math.sin(B.t * 4.2) * (1 - u); B.puff = 0;
+        B.x = lerp(B.sx, sit.x, u);
+        B.y = lerp(B.sy, sit.y, u) + Math.sin(B.t * 5.2) * 16 * (1 - u);
+        B.flip = -1; B.flap = u < 0.9 ? wing(7) : 0; B.rot = 0.1 * Math.sin(B.t * 5.2) * (1 - u); B.puff = 0;
         if (B.t >= cfg.birdIn) { B.state = 'sit'; B.t = 0; }
         break;
       }
-      case 'sit':   // hovers, bobbing slowly, fins fluttering
-        B.x = hov.x + Math.sin(B.t * 1.3) * 4; B.y = hov.y + Math.sin(B.t * 2.1) * 5; B.rot = 0.05 * Math.sin(B.t * 2.1); B.flap = (B.t * 3) % 1; B.puff = 0;
-        if (B.t >= cfg.birdSit) { B.state = 'away'; B.t = 0; this._beeAwayGeo(B); }
-        break;
-      case 'loop': {   // tapped: puff up, one spinning loop above its spot, deflate, then zoom off
-        var S0 = cfg.birdSpin[0], S1 = cfg.birdSpin[1], R = cfg.birdLoopR, T = cfg.birdLoop;
-        B.puff = B.t < cfg.birdPuffIn ? smooth(B.t / cfg.birdPuffIn) : B.t > T - 0.35 ? smooth((T - B.t) / 0.35) : 1;
-        var a = TAU * smooth(clamp((B.t - S0) / (S1 - S0), 0, 1));
-        B.x = B.lx + Math.sin(a) * R * B.flip; B.y = B.ly - R + Math.cos(a) * R;
-        B.rot = a * B.flip; B.flap = (B.t * 10) % 1;
-        if (B.t >= T) { B.x = B.lx; B.y = B.ly; B.rot = 0; B.puff = 0; B.state = 'away'; B.t = 0; this._beeAwayGeo(B); }
+      case 'sit': {   // on the top crate: a little bob, a peck now and then; aside while a crate comes down
+        var as = this._birdAside(), a = B.aside;
+        B._peckT -= h;
+        if (B._peckU < 0 && B._peckT <= 0 && a < 0.05) { B._peckU = 0; B._peckT = this._crng.float(cfg.birdPeck[0], cfg.birdPeck[1]); }
+        if (B._peckU >= 0) { B._peckU += h / 0.35; if (B._peckU >= 1) B._peckU = -1; }
+        B.peck = B._peckU >= 0 ? Math.sin(Math.PI * B._peckU) : 0;
+        B.x = lerp(sit.x, as.x, a);
+        B.y = lerp(sit.y, as.y, a) - 28 * Math.sin(Math.PI * a) - Math.abs(Math.sin(B.t * 3.1)) * 2 * (1 - a);
+        B.rot = sit.rot * (1 - a); B.flap = a > 0.04 && a < 0.96 || Math.abs(B._av) > 0.4 ? wing(8) : 0; B.flip = -1;
+        if (B.t >= cfg.birdStay) { B.state = 'away'; B.t = 0; this._beeAwayGeo(B); }
         break;
       }
-      case 'away': {   // zooms off to the right, rising a little
+      case 'loop': {   // tapped: wings beating, one loop above its spot, then off
+        var S0 = cfg.birdSpin[0], S1 = cfg.birdSpin[1], R = cfg.birdLoopR, T = cfg.birdLoop;
+        var al = TAU * smooth(clamp((B.t - S0) / (S1 - S0), 0, 1));
+        B.x = B.lx + Math.sin(al) * R * B.flip; B.y = B.ly - R + Math.cos(al) * R;
+        B.rot = -al * B.flip; B.flap = wing(10); B.peck = 0; B.puff = 0;
+        if (B.t >= T) { B.x = B.lx; B.y = B.ly; B.rot = 0; B.state = 'away'; B.t = 0; this._beeAwayGeo(B); }
+        break;
+      }
+      case 'away': {   // flies off to the right, rising
         var v = B.t / cfg.birdOut;
         B.x = B.ax + B.dir * (L.W * 0.9) * v * v + Math.sin(B.t * 7) * 6;
-        B.y = B.ay - 90 * v + Math.sin(B.t * 9) * 5;
-        B.flip = B.dir; B.flap = (B.t * 12) % 1; B.rot = 0; B.puff = 0;
+        B.y = B.ay - 120 * v + Math.sin(B.t * 9) * 5;
+        B.flip = B.dir; B.flap = wing(9); B.rot = -0.15 * B.dir; B.puff = 0; B.peck = 0;
         if (B.t >= cfg.birdOut) this.bird = null;
         break;
       }
@@ -1381,7 +1660,8 @@
     for (i = 0; i < this.pieces.length; i++) { var p = this.pieces[i]; p._px = p.x; p._py = p.y; p._prot = p.rot; }
     for (i = 0; i < T.blocks.length; i++) { var F = T.blocks[i].fly; if (F) { F._px = F.x; F._py = F.y; F._prot = F.rot; } }
     T._ptheta = T.theta;
-    if (this.goal) { var G = this.goal; G._pcloudY = G.cloudY; G._pcarrotY = G.carrotY; G._pcarrotX = G.carrotX; }
+    if (this.goal) { var G = this.goal; G._pcloudY = G.cloudY; G._pcarrotY = G.carrotY; G._pcarrotX = G.carrotX; G._pcrot = G.crot; }
+    var Hs = this.hoist; if (Hs) { Hs._px = Hs.x; Hs._prope = Hs.ropeLen; Hs._prot = Hs.rot; }
     this.time += h; this.stateTime += h; this.phaseTime += h;
 
     switch (this.state) {
@@ -1408,8 +1688,10 @@
         }
         break;
     }
+    this._stepHoist(h);
     for (i = 0; i < this.pieces.length; i++) this._stepPiece(this.pieces[i], h);
     this.pieces = this.pieces.filter(function (q) { return q.state !== 'gone'; });
+    this._stepHop(h);
     if (this.state === 'round' || this.state === 'roundDone') {
       this._stepTower(h); this._stepGoal(h); this._stepFlowers(h); this._stepBird(h); this._stepGust(h); this._stepHint(h);
     } else this.breeze += (this._breezeIn - this.breeze) * Math.min(1, h / cfg.breezeTau);

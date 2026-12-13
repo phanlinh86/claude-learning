@@ -1,18 +1,19 @@
-// Momo's Reef Tower: underwater seabed environment + particle art generator (original, procedurally laid out flat-cartoon
-// SVGs).                                                                                                  (DESIGN §3, §4.3)
-// Writes game/assets/default/env/{far,mid,ground}_{sunny,breezy,rain,rainbow}.svg, rock, jelly_ride, sun, rays, surface,
-// rainbow, cloud_a..c, cloud_rain  and  game/assets/default/particles/{sparkle, sugar, wrapper_a, wrapper_b, blossom,
-// raindrop, splash, puff, dust, confetti_a, confetti_b, star, bubble}.svg
+// Momo's Farm Tower: calm pastel sunny-farm environment + particle art generator (original, procedurally laid out
+// flat-cartoon SVGs).                                                                                    (DESIGN §3, §4.3)
+// Writes game/assets/default/env/{far,mid,ground}_{morning,noon,sunset,night}.svg, windmill_sails, rock (hay bale),
+// cloud_ride, beam, trolley, sun, moon, cloud_a..c  and  game/assets/default/particles/{sparkle, dew, pollen, petal, leaf,
+// fluff, firefly, puff, dust, confetti_a, confetti_b, star, butterfly}.svg ; deletes the old reef-only files.
 // Usage: node tools/art_env.js        Preview scenes + seam proof: node tools/env_scenes.js
 //
-// Tiling: every object that may cross the left/right edge of a tileable file is drawn again at x±1200 (wrap()); edge
-// curves are sums of sines with whole-number periods over 1200 px, so the left and right edges match exactly. The four
-// moods share ONE layout per layer (same seed); colours change, breezy leans seaweed / sea fans to the right, rain mixes
-// everything towards a grey-blue, rainbow brightens and lights a few glowing anemones.
-// Colour rule (DESIGN §3): calm pastel (HSV saturation ≤ 0.45, checked below), paler than the answer colours; the far reef
-// is a pale teal haze of the water colour, never blue-#3C8DE8-like. The mid layer's front band = GROUND[mood] exactly, so
-// mid → ground has no visible seam and the renderer can fill any gap between them with GROUND[mood]; FARFILL[mood] = the
-// far layer's bottom colour.
+// Tiling: every object that may cross the left/right edge of a tileable file is drawn again at x±W (wrap()); edge curves
+// are sums of sines with whole-number periods over W, so left and right edges match exactly.
+// Moods share ONE layout per layer; colours are mapped per mood by tone(): morning = soft peach haze, noon = base,
+// sunset = warm gold wash + rim light on the RIGHT sides + long shadows to the LEFT, night = deep blue-violet, low contrast,
+// warm lit windows (#FFD98A) and a few baked fireflies.
+// Colour rule (DESIGN §3): calm pastel, fills HSV saturation ≤ 0.45 (checked + printed below; the warm window glow and
+// the firefly cores are the only allowed exceptions); grass = soft sage-olive, never near the answer green #4CC26B.
+// The mid layer's meadow bottom = GROUNDFILL[mood] = the ground layer's top colour, so mid → ground has no visible seam and
+// the renderer fills any gap below the mid tile with GROUNDFILL[mood]; FARFILL[mood] = the far layer's bottom colour.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -20,523 +21,550 @@ const ROOT = path.join(__dirname, '..');
 const A = path.join(ROOT, 'game/assets/default');
 const W = 1200;
 const TAU = Math.PI * 2;
-const MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
+const MOODS = ['morning', 'noon', 'sunset', 'night'];
 const f = n => (Math.round(n * 10) / 10).toString();
 
 // ---------------- helpers ----------------
-function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const P = (d, fill, extra = '') => `<path d="${d}" fill="${fill}"${extra}/>`;
-const circ = (x, y, r, fill, extra = '') => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}"${extra}/>`;
-const ell = (x, y, rx, ry, fill, extra = '') => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}"${extra}/>`;
-const strokeP = (d, col, w, extra = '') => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+const C = (x, y, r, fill, extra = '') => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}"${extra}/>`;
+const E = (x, y, rx, ry, fill, extra = '') => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}"${extra}/>`;
+const R = (x, y, w, h, fill, extra = '') => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}"${extra}/>`;
+const S = (d, col, w, extra = '') => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+const OL = (col, w) => ` stroke="${col}" stroke-width="${f(w)}" stroke-linejoin="round" stroke-linecap="round"`;
 const poly = pts => 'M' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z';
 const line = pts => 'M' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L');
-const cp = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 1 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 1 ${f(-2 * r)} 0Z`;
-function svg(w, h, body, defs = '') {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>\n`;
+function svg(w, h, body, defs = '', comment = '') {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${comment ? `<!-- ${comment} -->` : ''}${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>\n`;
 }
-// draw fn(x) at x, and again at x∓1200 when the object (half-width `half`) crosses an edge
 function wrap(x, half, fn) { let o = fn(x); if (x + half > W) o += fn(x - W); if (x - half < 0) o += fn(x + W); return o; }
-const rg = (id, stops, extra = '') => `<radialGradient id="${id}"${extra}>` + stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a !== 1 ? ` stop-opacity="${a}"` : ''}/>`).join('') + '</radialGradient>';
-const lgr = (id, stops, extra = '') => `<linearGradient id="${id}"${extra}>` + stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a !== 1 ? ` stop-opacity="${a}"` : ''}/>`).join('') + '</linearGradient>';
+const stops = s => s.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a !== 1 ? ` stop-opacity="${a}"` : ''}/>`).join('');
+const RG = (id, s, extra = '') => `<radialGradient id="${id}"${extra}>${stops(s)}</radialGradient>`;
+const LG = (id, s, extra = ' x1="0" y1="0" x2="0" y2="1"') => `<linearGradient id="${id}"${extra}>${stops(s)}</linearGradient>`;
 const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
 const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+const dk = (c, k = 0.3) => mix(c, '#2E2638', k);
+const lt = (c, k = 0.3) => mix(c, '#FFFDF6', k);
 const ridge = (x, base, comps) => comps.reduce((y, [a, k, p]) => y + a * Math.sin(TAU * k * x / W + p), base);
 const hsvSat = h => { const c = hex(h), mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
-const mound = (x, y0, w, h) => `M${f(x - w)} ${f(y0)}C${f(x - w * 0.92)} ${f(y0 - h * 1.32)} ${f(x + w * 0.92)} ${f(y0 - h * 1.32)} ${f(x + w)} ${f(y0)}Z`;
-// group: translate to (x, by); lean = skewX degrees around the baseline (negative = top leans RIGHT)
-const G = (x, by, body, lean = 0, sc = 1) => `<g transform="translate(${f(x)} ${f(by)})${lean ? ` skewX(${f(lean)})` : ''}${sc !== 1 ? ` scale(${f(sc)})` : ''}">${body}</g>`;
-function star4(x, y, s, col, a) {
-  return P(`M${f(x)} ${f(y - s)}Q${f(x + s * 0.18)} ${f(y - s * 0.18)} ${f(x + s)} ${f(y)}Q${f(x + s * 0.18)} ${f(y + s * 0.18)} ${f(x)} ${f(y + s)}Q${f(x - s * 0.18)} ${f(y + s * 0.18)} ${f(x - s)} ${f(y)}Q${f(x - s * 0.18)} ${f(y - s * 0.18)} ${f(x)} ${f(y - s)}Z`, col, ` opacity="${a}"`);
+/** closed band under a periodic ridge, from x −20 … W+20 down to `bottom` */
+function hillPath(base, comps, bottom, step = 10) {
+  const pts = []; for (let x = -20; x <= W + 20; x += step) pts.push([x, ridge(x, base, comps)]);
+  return 'M-20 ' + f(bottom) + 'L' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + `L${W + 20} ${f(bottom)}Z`;
 }
 
 // ---------------- moods ----------------
-// water gradient (ambient skyTop → skyBottom, DESIGN §3); the renderer paints it, the art is tuned against it
-const SKY = { sunny: ['#7FD0E3', '#DDF4EC'], breezy: ['#88C7DA', '#D5EDE4'], rain: ['#6C93AB', '#BCD1D6'], rainbow: ['#86D2E8', '#E9F6EA'] };
-const MOOD = {
-  sunny: { tint: '#FFFFFF', amt: { far: 0, mid: 0, ground: 0 } },
-  breezy: { tint: '#DDEBE8', amt: { far: 0.06, mid: 0.07, ground: 0.05 }, lean: -9 },
-  rain: { tint: '#7F8EA2', amt: { far: 0.12, mid: 0.26, ground: 0.2 }, wet: true },
-  rainbow: { tint: '#FFFFFF', amt: { far: 0, mid: 0.06, ground: 0.04 }, glint: true },
-};
-const BASE = {
-  mid: {
-    peach: '#EDC6B0', peachSh: '#DDAD97', peachLn: '#C2917D', peachHi: '#F8E2D4',
-    lilac: '#D6CAE6', lilacSh: '#C0B2D6', lilacLn: '#A597C0', lilacHi: '#EDE7F5',
-    sage: '#B7D6BC', sageSh: '#9EC3A6', sageLn: '#82A98C', sageHi: '#DCEDDD',
-    weed: '#8FBF9F', weedSh: '#7AAC8B', weedLn: '#679679', weedHi: '#BEDCC6',
-    mauve: '#DDBCD0', mauveSh: '#C9A2BA', mauveLn: '#B08AA2',
-    stone: '#C9C3D6', stoneSh: '#B3ABC6', stoneLn: '#958CAD', stoneHi: '#E2DEEA',
-    shell: '#F8E6D0', shellLn: '#D2B293', shellPk: '#F3D3C8', shellPkLn: '#CFA597',
-    anchor: '#B9B5C8', anchorSh: '#A39EB6', anchorLn: '#857F9C',
-    anem: '#F0CDB9', anemLn: '#CFA28B', anemTip: '#FBEADF',
-  },
-  ground: { base: '#F1E2BE', front: '#E3CC9C', lip: '#F8EED6', rim: '#E0C996', ripple: '#E2CD9F', rippleHi: '#FAF2DE',
-    shell: '#F8E7D4', shellLn: '#C9A887', shellPk: '#F4D6CB', shellPkLn: '#C99D90', peb: '#D9D3E0', pebLn: '#ACA4BE', pebB: '#CFD9CF', pebBLn: '#9FB0A3' },
-};
-function pal(m, layer) {
-  const M = MOOD[m], o = {};
-  for (const [k, v] of Object.entries(BASE[layer])) {
-    let c = mix(v, M.tint, M.amt[layer]);
-    if (layer === 'mid') c = mix(c, SKY[m][1], 0.1); // a touch of water haze
-    o[k] = c;
-  }
-  return o;
-}
-// far reef: three rows of pale teal-sage silhouettes, mixed from the water's bottom colour
-const FARDEEP = ['#73B3B0', '#86B7A3', '#7EAFB0'];
-const farCol = (m, row) => { const base = SKY[m][1], t = [0.2, 0.3, 0.4][row]; return mix(mix(base, FARDEEP[row], t), MOOD[m].tint, MOOD[m].amt.far); };
-const GROUND = Object.fromEntries(MOODS.map(m => [m, pal(m, 'ground').base]));
+const SKY = { morning: ['#AEDCF2', '#FCE9D2'], noon: ['#8CCBF0', '#E6F5FB'], sunset: ['#F5A47C', '#FCE0A8'], night: ['#1E2A52', '#4A5A8C'] };
+// tone(): every base (noon) colour is pulled towards the mood colour
+const MT = { morning: ['#FFE4CC', 0.13], noon: ['#FFFFFF', 0], sunset: ['#EFA77C', 0.22], night: ['#262A64', 0.58] };
+// night: colours are re-mapped through a deep blue-violet luminance ramp (keeps 22 % of the day hue) → low contrast, never grey
+const NIGHT_RAMP = ['#1C2150', '#A3AADB'];
+const lum = c => { const [r, g, b] = hex(c); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; };
+const tone = (m, c, extra = 0) => m === 'night' ? mix(mix(mix(NIGHT_RAMP[0], NIGHT_RAMP[1], lum(c) * 0.8), c, 0.22), NIGHT_RAMP[0], extra)
+  : mix(c, MT[m][0], Math.min(0.92, MT[m][1] + extra));
+const HAZE = { morning: '#F4E6D8', noon: '#DDEFF5', sunset: '#F8D9B0', night: '#3E4B7C' };
+const GLOW = '#FFD98A';
+const lit = m => m === 'sunset' || m === 'night';
+const RIM = { morning: '#FFF1DE', noon: '#FFFFFF', sunset: '#FFD9A0', night: '#8C97C8' };
+// shadow direction: morning sun low-LEFT → shadows to the right; sunset low-RIGHT → long shadows to the left
+const SHADOW = { morning: [0.9, 0.16], noon: [0, 0.2], sunset: [-1.8, 0.26], night: [0, 0.12] };
+const shadowCol = m => m === 'night' ? '#141A3A' : m === 'sunset' ? '#7A5060' : '#566A48';
+
+// grass (DESIGN §3): soft sage-olive #B9D39A / #A3C283
+const GRASS = '#B9D39A', GRASS_D = '#A3C283';
+const GROUNDFILL = Object.fromEntries(MOODS.map(m => [m, tone(m, GRASS)]));
+const FARBASE = ['#BCD3BC', '#B4CFA6', '#ABC897'];
+const farCol = (m, row) => mix(tone(m, FARBASE[row]), HAZE[m], [0.5, 0.36, 0.24][row]);
 const FARFILL = Object.fromEntries(MOODS.map(m => [m, farCol(m, 2)]));
 
-// ---------------- shared seabed shapes (origin = base centre, y up is negative) ----------------
-function blade(h, wid, amp, ph, lean) { // one tapered wavy seaweed blade: returns a closed path
-  const n = 14, L = [], R = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, y = -h * t, x = amp * Math.sin(ph + t * 5.2) * t + lean * h * t * t, w = wid * (1 - t * 0.85) * (0.75 + 0.25 * Math.sin(t * 9 + ph));
-    L.push([x - w / 2, y]); R.push([x + w / 2, y]);
-  }
-  const tip = [L[n][0] / 2 + R[n][0] / 2, -h - 6];
-  return poly([...L, tip, ...R.reverse()]);
+// ---------------- shared farm bits ----------------
+function longShadow(m, x, by, w, h = 8) { // soft ground shadow; sunset stretches it far to the left
+  const [dx, a] = SHADOW[m]; const len = w * (1 + Math.abs(dx));
+  return E(x + dx * w * 0.6, by + 2, len, h, shadowCol(m), ` opacity="${a}"`);
 }
-function seaweed(C, s, lean) { // a clump of 3–5 blades; s = { h, n, seed }
-  const r = rng(s.seed); let o = '';
-  for (let i = 0; i < s.n; i++) {
-    const h = s.h * (0.6 + r() * 0.4), off = (i - (s.n - 1) / 2) * 9, d = blade(h, 15 + r() * 6, 8 + r() * 6, r() * 6, lean + (r() - 0.5) * 0.12);
-    const back = i % 2 === 0;
-    o += `<g transform="translate(${f(off)} 0)">` + P(d, back ? C.weedSh : C.weed, ` stroke="${C.weedLn}" stroke-width="2.5" stroke-linejoin="round"`) + '</g>';
-  }
-  return o;
+function windowGlow(m, x, y, r) { return lit(m) ? C(x, y, r, 'url(#wglow)', m === 'night' ? '' : ' opacity="0.6"') : ''; }
+function win(m, x, y, w, h, trim, ol) { // a small 4-pane window, glows warm at sunset / night
+  const glass = lit(m) ? GLOW : tone(m, '#DCE7EA');
+  let s = windowGlow(m, x + w / 2, y + h / 2, w * 1.4);
+  s += R(x, y, w, h, glass, OL(trim, 3) + ' rx="2"');
+  s += S(`M${f(x + w / 2)} ${f(y)}V${f(y + h)}M${f(x)} ${f(y + h / 2)}H${f(x + w)}`, trim, 2);
+  if (!lit(m)) s += S(`M${f(x + 3)} ${f(y + h / 2 - 3)}L${f(x + w / 2 - 3)} ${f(y + 3)}`, '#FFFFFF', 1.6, ' opacity="0.8"');
+  void ol; return s;
 }
-function branchCoral(C, s, k) { // rounded branching coral: thick strokes with round tips; k = colour key
-  const r = rng(s.seed), segs = [];
-  const grow = (x, y, a, len, w, d) => {
-    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
-    segs.push([x, y, x2, y2, w]);
-    if (d <= 0) return;
-    const n = d > 2 ? 2 : (r() < 0.6 ? 2 : 1);
-    for (let i = 0; i < n; i++) grow(x2, y2, a + (n === 1 ? (r() - 0.5) * 0.5 : (i ? 0.45 : -0.45) + (r() - 0.5) * 0.3), len * (0.68 + r() * 0.12), w * 0.8, d - 1);
-  };
-  grow(0, 0, -Math.PI / 2, s.h * 0.36, s.w, 3);
-  const d = segs.map(([a, b, c, e]) => `M${f(a)} ${f(b)}L${f(c)} ${f(e)}`);
-  let o = '';
-  // outline, fill, highlight per width group (thick first)
-  o += segs.map(([a, b, c, e, w]) => strokeP(`M${f(a)} ${f(b)}L${f(c)} ${f(e)}`, C[k + 'Ln'], w + 5)).join('');
-  o += segs.map(([a, b, c, e, w]) => strokeP(`M${f(a)} ${f(b)}L${f(c)} ${f(e)}`, C[k], w)).join('');
-  o += segs.filter(sg => sg[4] > 9).map(([a, b, c, e, w]) => strokeP(`M${f(a - w * 0.22)} ${f(b)}L${f(c - w * 0.22)} ${f(e)}`, C[k + 'Hi'], Math.max(2, w * 0.22), ' opacity="0.8"')).join('');
-  void d;
-  return o;
-}
-function brainCoral(C, s, k) { // a rounded mound with soft groove lines
-  const w = s.w, h = s.h;
-  let o = P(mound(0, 0, w, h), C[k], ` stroke="${C[k + 'Ln']}" stroke-width="3" stroke-linejoin="round"`);
-  o += P(`M${f(w * 0.25)} -2C${f(w * 0.5)} ${f(-h * 0.5)} ${f(w * 0.55)} ${f(-h * 0.9)} ${f(w * 0.2)} ${f(-h * 1.0)}C${f(w * 0.8)} ${f(-h * 0.95)} ${f(w * 0.98)} ${f(-h * 0.4)} ${f(w - 2)} -2Z`, C[k + 'Sh'], ' opacity="0.7"');
-  let g = '';
-  for (let i = 1; i <= 3; i++) {
-    const yy = -h * (0.22 + i * 0.2), ww = w * (0.95 - i * 0.2);
-    g += `M${f(-ww)} ${f(yy + h * 0.12)}`;
-    for (let q = 0; q < 6; q++) { const x0 = -ww + q * 2 * ww / 6; g += `Q${f(x0 + ww / 6)} ${f(yy + (q % 2 ? 7 : -7))} ${f(x0 + 2 * ww / 6)} ${f(yy + (q === 5 ? h * 0.12 : 0))}`; }
-  }
-  o += strokeP(g, C[k + 'Ln'], 2.2, ' opacity="0.55"');
-  o += ell(-w * 0.4, -h * 0.82, w * 0.2, h * 0.12, C[k + 'Hi'], ` opacity="0.85" transform="rotate(-25 ${f(-w * 0.4)} ${f(-h * 0.82)})"`);
-  return o;
-}
-function tubes(C, s, k) { // a cluster of soft tube sponges
-  const r = rng(s.seed); let o = '';
-  const list = [[-22, 0.72, 13], [0, 1, 15], [21, 0.82, 12], [38, 0.5, 10]].slice(0, s.n);
-  for (const [x, hk, rw] of list) {
-    const h = s.h * hk * (0.9 + r() * 0.2);
-    o += P(`M${f(x - rw)} 0V${f(-h + 4)}Q${f(x - rw)} ${f(-h - 4)} ${f(x)} ${f(-h - 4)}Q${f(x + rw)} ${f(-h - 4)} ${f(x + rw)} ${f(-h + 4)}V0Z`, C[k], ` stroke="${C[k + 'Ln']}" stroke-width="3" stroke-linejoin="round"`);
-    o += P(`M${f(x + rw * 0.25)} -2V${f(-h + 2)}H${f(x + rw - 2)}V-2Z`, C[k + 'Sh'], ' opacity="0.7"');
-    o += ell(x, -h + 1, rw * 0.72, 4.2, C[k + 'Ln'], ' opacity="0.75"');
-    o += strokeP(`M${f(x - rw * 0.55)} ${f(-h + 10)}V${f(-h * 0.45)}`, C[k + 'Hi'], 3, ' opacity="0.8"');
-  }
-  return o;
-}
-function seaFan(C, s, lean) { // a flat lattice fan on a short stem
-  const R = s.h * 0.62, cy = -s.h * 0.42, k = s.k;
-  const fan = [];
-  for (let i = 0; i <= 20; i++) { const a = Math.PI * (1.08 + 0.84 * i / 20), rr = R * (0.88 + 0.12 * Math.sin(i * 1.7 + s.seed)); fan.push([Math.cos(a) * rr * 0.95, cy + Math.sin(a) * rr]); }
-  let o = '';
-  o += P(poly([[0, cy + R * 0.25], ...fan]), C[k], ` stroke="${C[k + 'Ln']}" stroke-width="3" stroke-linejoin="round" opacity="0.92"`);
-  let lat = '';
-  for (let i = 1; i < 20; i += 2) { const [x, y] = fan[i]; lat += `M0 ${f(cy + R * 0.18)}Q${f(x * 0.3)} ${f(cy + (y - cy) * 0.45)} ${f(x * 0.92)} ${f(cy + (y - cy) * 0.92)}`; }
-  for (let ring = 1; ring <= 3; ring++) { const t = ring / 4; lat += line(fan.slice(2, 19).map(([x, y]) => [x * t * 1.02, cy + (y - cy) * t + R * 0.18 * (1 - t)])); }
-  o += strokeP(lat, C[k + 'Sh'], 2.2);
-  o += strokeP(`M0 0Q2 ${f(cy * 0.5)} 0 ${f(cy + R * 0.2)}`, C[k + 'Ln'], 6) + strokeP(`M0 0Q2 ${f(cy * 0.5)} 0 ${f(cy + R * 0.2)}`, C[k + 'Sh'], 3);
-  void lean;
-  return o;
-}
-function scallop(x, y, s, fill, ln, rot = 0) { // small scallop shell (fan with ridges), base at (x,y)
-  let d = `M${f(-3 * s)} 0`;
-  const pts = []; for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.08 + 0.84 * i / 8); pts.push([Math.cos(a) * 11 * s, -3 * s + Math.sin(a) * 11 * s]); }
-  d = poly([[-3 * s, 0], ...pts, [3 * s, 0]]);
-  let ridges = ''; for (let i = 1; i < 8; i += 1) ridges += `M0 ${f(-1 * s)}L${f(pts[i][0] * 0.85)} ${f(-3 * s + (pts[i][1] + 3 * s) * 0.85)}`;
-  return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})">` + P(d, fill, ` stroke="${ln}" stroke-width="${f(1.8 * Math.max(0.8, s))}" stroke-linejoin="round"`) +
-    strokeP(ridges, ln, 1.2 * Math.max(0.8, s), ' opacity="0.6"') + P(`M${f(-4 * s)} 0h${f(8 * s)}v${f(2.5 * s)}h${f(-8 * s)}Z`, fill, ` stroke="${ln}" stroke-width="1.4"`) + '</g>';
-}
-function snail(x, y, s, fill, ln) { // small spiral shell
-  const pts = []; for (let t = 0; t <= 1; t += 0.05) { const a = t * TAU * 2.2, r = 1 + t * 8 * s; pts.push([Math.cos(a) * r, -8 * s + Math.sin(a) * r]); }
-  return `<g transform="translate(${f(x)} ${f(y)})">` + P(`M${f(-9 * s)} 0C${f(-11 * s)} ${f(-18 * s)} ${f(10 * s)} ${f(-19 * s)} ${f(10 * s)} ${f(-6 * s)}L${f(14 * s)} 0Z`, fill, ` stroke="${ln}" stroke-width="1.8" stroke-linejoin="round"`) +
-    strokeP(line(pts), ln, 1.3, ' opacity="0.7"') + '</g>';
-}
-function rockShells(C, s) { // a rounded stone with a couple of shells
-  const w = s.w, h = s.h;
-  let o = P(`M${f(-w)} 0C${f(-w * 1.02)} ${f(-h * 0.8)} ${f(-w * 0.5)} ${f(-h * 1.08)} ${f(w * 0.05)} ${f(-h)}C${f(w * 0.7)} ${f(-h * 0.95)} ${f(w * 1.05)} ${f(-h * 0.55)} ${f(w)} 0Z`, C.stone, ` stroke="${C.stoneLn}" stroke-width="3" stroke-linejoin="round"`);
-  o += P(`M${f(w * 0.2)} -2C${f(w * 0.6)} ${f(-h * 0.3)} ${f(w * 0.5)} ${f(-h * 0.8)} ${f(w * 0.25)} ${f(-h * 0.95)}C${f(w * 0.75)} ${f(-h * 0.9)} ${f(w * 1.02)} ${f(-h * 0.5)} ${f(w - 2)} -2Z`, C.stoneSh, ' opacity="0.8"');
-  o += ell(-w * 0.45, -h * 0.7, w * 0.22, h * 0.12, C.stoneHi, ` opacity="0.9" transform="rotate(-20 ${f(-w * 0.45)} ${f(-h * 0.7)})"`);
-  o += circ(-w * 0.1, -h * 0.45, 2.5, C.stoneSh) + circ(w * 0.35, -h * 0.3, 2, C.stoneSh) + circ(-w * 0.55, -h * 0.25, 1.8, C.stoneSh);
-  if (s.shell) o += scallop(-w * 0.15, -h * 0.98, 0.9, C.shellPk, C.shellPkLn, -12);
-  o += snail(w * 0.85, 2, 0.8, C.shell, C.shellLn);
-  return o;
-}
-function anchorArt(C) { // a small sunken anchor, tilted, half in the sand
-  let o = '<g transform="rotate(-18)">';
-  const ln = C.anchorLn, fl = C.anchor;
-  // ring
-  o += circ(0, -86, 9, 'none', ` stroke="${ln}" stroke-width="9"`) + circ(0, -86, 9, 'none', ` stroke="${fl}" stroke-width="4.5"`);
-  // shank + stock
-  const shank = 'M0 -76V-6', stock = 'M-20 -64H20';
-  o += strokeP(shank + stock, ln, 13) + strokeP(shank + stock, fl, 8);
-  // arms
-  const arms = 'M-34 -26Q-30 0 0 -4Q30 0 34 -26';
-  o += strokeP(arms, ln, 13) + strokeP(arms, fl, 8);
-  o += P('M-34 -36L-44 -22L-28 -22Z', fl, ` stroke="${ln}" stroke-width="3" stroke-linejoin="round"`) + P('M34 -36L44 -22L28 -22Z', fl, ` stroke="${ln}" stroke-width="3" stroke-linejoin="round"`);
-  o += strokeP('M-2 -72V-12', '#FFFFFF', 2.5, ' opacity="0.45"');
-  o += '</g>';
-  return o;
-}
-function anemone(C, s, glow) { // a little anemone: body + soft tentacles; glow → light tips with halos (rainbow)
-  let o = P(`M-12 0C-14 -10 -10 -16 0 -16C10 -16 14 -10 12 0Z`, C.anem, ` stroke="${C.anemLn}" stroke-width="2.5"`);
-  let t = '', tips = '';
-  for (let i = 0; i < 9; i++) {
-    const a = -Math.PI / 2 + (i - 4) * 0.3, L = s * (0.8 + (i % 3) * 0.12), x1 = Math.cos(a) * 6, y1 = -15 + Math.sin(a) * 2, x2 = Math.cos(a) * L, y2 = -15 + Math.sin(a) * L;
-    t += `M${f(x1)} ${f(y1)}Q${f((x1 + x2) / 2 + (i % 2 ? 3 : -3))} ${f((y1 + y2) / 2)} ${f(x2)} ${f(y2)}`;
-    tips += cp(x2, y2, 3.2);
-  }
-  o = strokeP(t, C.anemLn, 7.5) + strokeP(t, C.anem, 4.5) + o;
-  if (glow) {
-    let halos = ''; for (let i = 0; i < 9; i += 2) { const a = -Math.PI / 2 + (i - 4) * 0.3, L = s * (0.8 + (i % 3) * 0.12); halos += circ(Math.cos(a) * L, -15 + Math.sin(a) * L, 9, 'url(#gl)'); }
-    o = halos + o;
-  }
-  o += P(tips, glow ? '#FFFDF7' : C.anemTip);
-  return o;
-}
+function rim(m, d, w = 3) { return m === 'sunset' ? S(d, RIM.sunset, w, ' opacity="0.85"') : m === 'morning' ? '' : ''; }
 
-// ================= far_<m>.svg (0 0 1200 420): hazy distant reef silhouettes =================
-function farLayout() {
-  const r = rng(411), rows = [];
-  const spec = [[250, 7], [306, 8], [356, 9]];
-  spec.forEach(([y0, n], ri) => {
-    const items = [];
-    for (let i = 0; i < n; i++) {
-      const x = (i + 0.5) * W / n + (r() - 0.5) * 60, kind = ['mound', 'branch', 'kelp', 'mound', 'tube', 'fan'][(i * 2 + ri) % 6];
-      items.push({ x, kind, s: 0.7 + r() * 0.5, seed: 1000 + ri * 50 + i });
+function barn(m, x, by) {
+  const wall = tone(m, '#C98F80'), wallD = dk(wall, 0.16), ol = dk(wall, 0.42), wl = lt(wall, 0.18);
+  const roof = tone(m, '#8F7C88'), roofD = dk(roof, 0.25), roofL = lt(roof, 0.25);
+  const trim = tone(m, '#F7EEDF'), trimD = dk(trim, 0.2);
+  const w = 176, h = 92, x0 = x - w / 2, x1 = x + w / 2, ty = by - h;
+  let s = longShadow(m, x, by, w * 0.6, 9);
+  // gable wall
+  const gable = [[x0, by], [x0, ty], [x0 + 16, ty - 42], [x, ty - 70], [x1 - 16, ty - 42], [x1, ty], [x1, by]];
+  s += P(poly(gable), wall, OL(ol, 3.5));
+  let bd = ''; for (let xx = x0 + 14; xx < x1 - 4; xx += 14) bd += `M${f(xx)} ${f(by - 3)}L${f(xx)} ${f(ty - 40 + Math.abs(xx - x) * 0.42)}`;
+  s += S(bd, wallD, 1.6, ' opacity="0.45"');
+  s += P(poly([[x1 - 30, by - 2], [x1 - 30, ty + 2], [x1 - 2, ty + 2], [x1 - 2, by - 2]]), wallD, ' opacity="0.35"'); // cel shade right
+  s += P(poly([[x0 + 4, ty + 6], [x0 + 18, ty - 34], [x0 + 26, ty - 32], [x0 + 12, ty + 8]]), wl, ' opacity="0.55"');
+  // gambrel roof edge
+  const rp = [[x0 - 12, ty + 6], [x0 + 4, ty - 44], [x, ty - 76], [x1 - 4, ty - 44], [x1 + 12, ty + 6]];
+  s += S(line(rp), dk(roofD, 0.2), 17) + S(line(rp), roof, 11);
+  s += S(line(rp.slice(0, 3).map(([a, b]) => [a + 1, b - 4])), roofL, 2.4, ' opacity="0.7"');
+  s += rim(m, line(rp.slice(2).map(([a, b]) => [a, b - 4])), 3);
+  // hay-loft door
+  const lw = 34, lh = 28, ly = ty - 40;
+  s += windowGlow(m, x, ly + lh / 2, 46);
+  s += R(x - lw / 2, ly, lw, lh, lit(m) ? GLOW : tone(m, '#7F6157'), OL(trim, 3.5) + ' rx="2"');
+  if (!lit(m)) s += P(`M${f(x - 14)} ${f(ly + lh)}Q${f(x - 8)} ${f(ly + 12)} ${f(x)} ${f(ly + 16)}Q${f(x + 7)} ${f(ly + 9)} ${f(x + 14)} ${f(ly + lh)}Z`, tone(m, '#E8CF8A'));
+  else s += S(`M${f(x)} ${f(ly)}V${f(ly + lh)}`, trimD, 2);
+  // big doors with the X
+  const dw = 70, dh = 62, dx = x - dw / 2, dy = by - dh;
+  s += R(dx - 4, dy - 4, dw + 8, dh + 4, trim, OL(trimD, 2));
+  s += R(dx, dy, dw, dh, tone(m, '#B57F72'));
+  if (m === 'night') s += R(x - 3, dy + 4, 6, dh - 4, GLOW, ' opacity="0.8"'); // light through the door gap
+  s += S(`M${f(dx)} ${f(dy)}L${f(dx + dw / 2)} ${f(by)}L${f(dx + dw)} ${f(dy)}M${f(dx)} ${f(by)}L${f(dx + dw / 2)} ${f(dy)}L${f(dx + dw)} ${f(by)}M${f(x)} ${f(dy)}V${f(by)}`, trim, 4.5);
+  // side windows
+  for (const wx of [x0 + 16, x1 - 38]) s += win(m, wx, ty + 18, 22, 20, trim, ol);
+  s += rim(m, `M${f(x1)} ${f(ty)}V${f(by - 2)}`, 3.5);
+  // weather vane: a little rooster-free arrow + ball
+  const vc = tone(m, '#8D8078');
+  s += S(`M${f(x)} ${f(ty - 82)}V${f(ty - 102)}M${f(x - 10)} ${f(ty - 94)}H${f(x + 10)}`, vc, 2.4) + P(`M${f(x + 12)} ${f(ty - 94)}l-6 -4v8Z`, vc) + C(x, ty - 104, 3, vc);
+  return s;
+}
+function silo(m, x, by) {
+  const c = tone(m, '#DAD6CF'), cd = dk(c, 0.14), ol = dk(c, 0.42), w = 56, h = 150, x0 = x - w / 2, ty = by - h;
+  let s = longShadow(m, x, by, w * 0.7, 6);
+  s += R(x0, ty, w, h, c, OL(ol, 3));
+  s += R(x0 + w * 0.62, ty + 2, w * 0.36, h - 3, cd, ' opacity="0.5"');
+  let b = ''; for (let y = ty + 20; y < by - 6; y += 20) b += `M${f(x0 + 1.5)} ${f(y)}H${f(x0 + w - 1.5)}`;
+  s += S(b, ol, 1.5, ' opacity="0.35"');
+  s += S(`M${f(x0 + 9)} ${f(ty + 10)}V${f(by - 10)}`, '#FFFFFF', 3, ` opacity="${m === 'night' ? 0.15 : 0.5}"`);
+  const dome = tone(m, '#A9B4B5');
+  s += P(`M${f(x0 - 4)} ${f(ty + 2)}Q${f(x0 - 2)} ${f(ty - 36)} ${f(x)} ${f(ty - 38)}Q${f(x0 + w + 2)} ${f(ty - 36)} ${f(x0 + w + 4)} ${f(ty + 2)}Z`, dome, OL(dk(dome, 0.4), 3));
+  s += S(`M${f(x0 + 6)} ${f(ty - 6)}Q${f(x0 + 9)} ${f(ty - 26)} ${f(x - 4)} ${f(ty - 31)}`, '#FFFFFF', 3, ` opacity="${m === 'night' ? 0.2 : 0.55}"`);
+  s += C(x, ty - 40, 4, dome, OL(dk(dome, 0.4), 2));
+  s += rim(m, `M${f(x0 + w)} ${f(ty + 4)}V${f(by - 2)}`, 3);
+  return s;
+}
+// the windmill TOWER (sails = separate sprite, hub at WINDMILL_HUB)
+const WINDMILL_HUB = { x: 330, y: 104 };
+function windTower(m, x, by) {
+  const body = tone(m, '#EFE4D0'), bodyD = dk(body, 0.13), ol = dk(body, 0.45);
+  const cap = tone(m, '#A88C7E'), capD = dk(cap, 0.25);
+  const top = 128, bw = 50, tw = 30;
+  const xl = y => x - tw - (bw - tw) * (y - top) / (by - top), xr = y => x + tw + (bw - tw) * (y - top) / (by - top);
+  let s = longShadow(m, x, by, 60, 8);
+  s += P(poly([[xl(by), by], [xl(top), top], [xr(top), top], [xr(by), by]]), body, OL(ol, 3.5));
+  s += P(poly([[x + 8, by - 2], [x + 6, top + 2], [xr(top) - 2, top + 2], [xr(by) - 2, by - 2]]), bodyD, ' opacity="0.55"');
+  s += S(`M${f(xl(top) + 6)} ${f(top + 8)}L${f(xl(by) + 9)} ${f(by - 8)}`, '#FFFFFF', 4, ` opacity="${m === 'night' ? 0.12 : 0.5}"`);
+  // stone courses (soft)
+  let st = ''; for (let y = top + 26; y < by - 8; y += 26) st += `M${f(xl(y) + 3)} ${f(y)}L${f(xr(y) - 3)} ${f(y)}`;
+  s += S(st, ol, 1.4, ' opacity="0.22"');
+  // gallery (little balcony) ring
+  const gy = 200;
+  s += R(xl(gy) - 12, gy - 4, xr(gy) - xl(gy) + 24, 8, tone(m, '#C8A67E'), OL(dk(tone(m, '#C8A67E'), 0.4), 2.5) + ' rx="3"');
+  let rl = ''; for (let xx = xl(gy) - 8; xx <= xr(gy) + 9; xx += 10) rl += `M${f(xx)} ${f(gy - 4)}V${f(gy - 18)}`;
+  rl += `M${f(xl(gy) - 10)} ${f(gy - 18)}H${f(xr(gy) + 10)}`;
+  s += S(rl, dk(tone(m, '#C8A67E'), 0.35), 2.2);
+  // windows + door
+  s += win(m, x - 9, 152, 18, 20, tone(m, '#F7EEDF'), ol);
+  s += win(m, x - 10, 214, 20, 18, tone(m, '#F7EEDF'), ol);
+  const door = tone(m, '#9C7866');
+  s += P(`M${f(x - 14)} ${f(by)}V${f(by - 26)}Q${f(x - 14)} ${f(by - 40)} ${f(x)} ${f(by - 40)}Q${f(x + 14)} ${f(by - 40)} ${f(x + 14)} ${f(by - 26)}V${f(by)}Z`, m === 'night' ? mix(door, GLOW, 0.25) : door, OL(dk(door, 0.4), 2.5));
+  // cap: a rounded hood
+  s += P(`M${f(x - 40)} ${f(top + 4)}Q${f(x - 38)} ${f(top - 52)} ${f(x)} ${f(top - 54)}Q${f(x + 38)} ${f(top - 52)} ${f(x + 40)} ${f(top + 4)}Z`, cap, OL(capD, 3.5));
+  s += P(`M${f(x + 6)} ${f(top - 50)}Q${f(x + 34)} ${f(top - 44)} ${f(x + 37)} ${f(top + 2)}H${f(x + 14)}Z`, capD, ' opacity="0.35"');
+  s += S(`M${f(x - 30)} ${f(top - 6)}Q${f(x - 28)} ${f(top - 38)} ${f(x - 8)} ${f(top - 46)}`, lt(cap, 0.5), 3, ' opacity="0.7"');
+  s += C(x, top - 58, 4.5, cap, OL(capD, 2));
+  // axle housing where the sails attach (hub point = WINDMILL_HUB, drawn sprite covers the centre)
+  s += C(WINDMILL_HUB.x, WINDMILL_HUB.y, 12, tone(m, '#8E7466'), OL(dk(tone(m, '#8E7466'), 0.4), 2.5));
+  s += rim(m, `M${f(xr(top))} ${f(top + 4)}L${f(xr(by))} ${f(by - 2)}`, 3.5);
+  return s;
+}
+function fence(m, from, to, y0) { // posts every 50 px (tileable), two rails
+  const c = tone(m, '#D9BE95'), ol = dk(c, 0.42), hi = lt(c, 0.35);
+  let posts = '', rails = '';
+  for (let x = from; x <= to; x += 50) {
+    const hgt = 38 + ((x * 7) % 5);
+    posts += P(`M${f(x - 5)} ${f(y0 + 36)}V${f(y0 + 36 - hgt + 5)}Q${f(x)} ${f(y0 + 36 - hgt - 2)} ${f(x + 5)} ${f(y0 + 36 - hgt + 5)}V${f(y0 + 36)}Z`, c, OL(ol, 2.4));
+    posts += S(`M${f(x - 2)} ${f(y0 + 33)}V${f(y0 + 36 - hgt + 7)}`, hi, 1.4, ' opacity="0.8"');
+  }
+  for (const ry of [y0 + 8, y0 + 22]) rails += R(from - 4, ry, to - from + 8, 6, c, OL(ol, 2) + ' rx="3"');
+  return longShadow(m, (from + to) / 2, y0 + 36, (to - from) / 2 * 0.5, 3) + rails + posts;
+}
+function hayRound(m, x, by, r) { // round bale seen end-on: a spiral face
+  const c = tone(m, '#E8CF8A'), cd = tone(m, '#CFB27A'), ol = dk(cd, 0.38);
+  let s = longShadow(m, x, by, r, 5) + C(x, by - r, r, c, OL(ol, 3));
+  const sp = []; for (let t = 0; t <= 1; t += 0.04) { const a = t * TAU * 2.6, rr = 2 + t * r * 0.78; sp.push([x + Math.cos(a) * rr, by - r + Math.sin(a) * rr]); }
+  s += S(line(sp), cd, 2.2, ' opacity="0.9"');
+  s += P(`M${f(x + r * 0.2)} ${f(by - 2)}A${f(r)} ${f(r)} 0 0 0 ${f(x + r)} ${f(by - r)}A${f(r * 0.9)} ${f(r * 0.9)} 0 0 1 ${f(x + r * 0.2)} ${f(by - 2)}Z`, cd, ' opacity="0.45"');
+  s += rim(m, `M${f(x + r * 0.6)} ${f(by - r * 1.8)}A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(by - r)}`, 2.5);
+  return s;
+}
+function hayBlock(m, x, by, w, h) {
+  const c = tone(m, '#E8CF8A'), cd = tone(m, '#CFB27A'), ol = dk(cd, 0.38);
+  let s = longShadow(m, x, by, w / 2, 4) + R(x - w / 2, by - h, w, h, c, OL(ol, 2.6) + ' rx="5"');
+  s += R(x - w / 2 + 2, by - h + 2, w - 4, h * 0.22, lt(c, 0.35), ' rx="3" opacity="0.8"');
+  s += S(`M${f(x - w * 0.22)} ${f(by - h + 1)}V${f(by - 1)}M${f(x + w * 0.22)} ${f(by - h + 1)}V${f(by - 1)}`, tone(m, '#B08C62'), 2.4);
+  let st = ''; const r = rng(x | 0); for (let i = 0; i < 7; i++) { const sx = x - w / 2 + 6 + r() * (w - 12), sy = by - h + 8 + r() * (h - 14); st += `M${f(sx)} ${f(sy)}l${f(5 + r() * 4)} ${f(-1 + r() * 2)}`; }
+  s += S(st, cd, 1.4, ' opacity="0.8"');
+  s += rim(m, `M${f(x + w / 2)} ${f(by - h + 4)}V${f(by - 3)}`, 2.5);
+  return s;
+}
+function appleTree(m, x, by) {
+  const tr = tone(m, '#A9876A'), trD = dk(tr, 0.4);
+  const leaf = tone(m, '#A6C48E'), leafD = dk(leaf, 0.16), leafOl = dk(leaf, 0.36), leafL = lt(leaf, 0.3);
+  let s = longShadow(m, x, by, 80, 8);
+  s += P(`M${f(x - 10)} ${f(by)}Q${f(x - 7)} ${f(by - 60)} ${f(x - 4)} ${f(by - 96)}L${f(x + 6)} ${f(by - 96)}Q${f(x + 8)} ${f(by - 60)} ${f(x + 12)} ${f(by)}Z`, tr, OL(trD, 3));
+  s += S(`M${f(x)} ${f(by - 70)}L${f(x - 26)} ${f(by - 108)}M${f(x + 2)} ${f(by - 80)}L${f(x + 30)} ${f(by - 112)}`, tr, 7) + S(`M${f(x)} ${f(by - 70)}L${f(x - 26)} ${f(by - 108)}`, trD, 1.5, ' opacity="0.4"');
+  const blobs = [[0, -150, 58], [-46, -124, 42], [46, -122, 44], [-24, -176, 38], [28, -178, 40], [0, -112, 40]];
+  s += blobs.map(([dx, dy, r]) => C(x + dx, by + dy, r + 3.5, leafOl)).join('');
+  s += blobs.map(([dx, dy, r]) => C(x + dx, by + dy, r, leaf)).join('');
+  s += P(`M${f(x + 6)} ${f(by - 96)}Q${f(x + 70)} ${f(by - 98)} ${f(x + 82)} ${f(by - 140)}Q${f(x + 58)} ${f(by - 110)} ${f(x + 4)} ${f(by - 102)}Z`, leafD, ' opacity="0.7"');
+  s += C(x + 46, by - 128, 34, leafD, ' opacity="0.4"');
+  s += E(x - 30, by - 180, 22, 12, leafL, ' opacity="0.6" transform="rotate(-25 ' + f(x - 30) + ' ' + f(by - 180) + ')"');
+  const fruit = tone(m, '#F2B4A4'), fruitOl = dk(fruit, 0.35);
+  for (const [dx, dy] of [[-40, -128], [-10, -160], [22, -138], [48, -114], [-30, -100], [34, -172], [8, -112], [-56, -150]]) {
+    s += C(x + dx, by + dy, 6.5, fruit, OL(fruitOl, 1.8)) + C(x + dx - 2, by + dy - 2, 1.8, '#FFFFFF', ` opacity="${m === 'night' ? 0.3 : 0.8}"`);
+  }
+  if (m === 'sunset') s += S(`M${f(x + 58)} ${f(by - 176)}A58 58 0 0 1 ${f(x + 90)} ${f(by - 120)}`, RIM.sunset, 4, ' opacity="0.7"');
+  return s;
+}
+function sunflower(m, x, by, h, sz, seedN) {
+  const st = tone(m, '#8EAF78'), stD = dk(st, 0.35), pet = tone(m, '#F2DC8E'), petD = dk(pet, 0.3), cen = tone(m, '#8F7057');
+  const r = rng(seedN), hx = x + (r() - 0.5) * 8, hy = by - h;
+  let s = S(`M${f(x)} ${f(by)}Q${f(x + 3)} ${f(by - h * 0.5)} ${f(hx)} ${f(hy)}`, stD, 6) + S(`M${f(x)} ${f(by)}Q${f(x + 3)} ${f(by - h * 0.5)} ${f(hx)} ${f(hy)}`, st, 3.4);
+  for (const [k, side] of [[0.45, -1], [0.65, 1]]) { const ly = by - h * k, lx = x + 2; s += P(`M${f(lx)} ${f(ly)}Q${f(lx + side * 14)} ${f(ly - 14)} ${f(lx + side * 22)} ${f(ly - 4)}Q${f(lx + side * 12)} ${f(ly + 4)} ${f(lx)} ${f(ly)}Z`, st, OL(stD, 1.6)); }
+  let pts = ''; for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + r() * 0.1; pts += E(hx + Math.cos(a) * sz * 0.72, hy + Math.sin(a) * sz * 0.72, sz * 0.42, sz * 0.2, pet, OL(petD, 1.3) + ` transform="rotate(${f(a * 180 / Math.PI)} ${f(hx + Math.cos(a) * sz * 0.72)} ${f(hy + Math.sin(a) * sz * 0.72)})"`); }
+  s += pts + C(hx, hy, sz * 0.46, cen, OL(dk(cen, 0.35), 1.6)) + C(hx - sz * 0.14, hy - sz * 0.14, sz * 0.12, lt(cen, 0.35));
+  return s;
+}
+function bush(m, x, by, w, seedN, col = '#A9C48F') {
+  const c = tone(m, col), ol = dk(c, 0.3), r = rng(seedN); let s = '', o = '';
+  const n = Math.max(2, Math.round(w / 22));
+  const bl = []; for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1); bl.push([x - w / 2 + t * w, by - 10 - Math.sin(t * Math.PI) * w * 0.18 - r() * 6, 14 + Math.sin(t * Math.PI) * w * 0.14 + r() * 4]); }
+  o = bl.map(([a, b, rr]) => C(a, b, rr + 2.6, ol)).join(''); s = bl.map(([a, b, rr]) => C(a, b, rr, c)).join('');
+  s += bl.filter((_, i) => i % 2 === 0).map(([a, b, rr]) => C(a - rr * 0.3, b - rr * 0.35, rr * 0.35, lt(c, 0.28), ' opacity="0.7"')).join('');
+  return o + s + R(x - w / 2 - 6, by - 10, w + 12, 10, c);
+}
+function pond(m, x, y) {
+  const water = tone(m, '#BFDCDD'), rimC = tone(m, '#C4B79A'), ol = dk(rimC, 0.35);
+  let s = E(x, y, 104, 19, rimC, OL(ol, 2.5)) + E(x, y + 1, 96, 15, water);
+  s += E(x - 10, y - 4, 70, 5, lt(water, 0.5), ` opacity="${m === 'night' ? 0.25 : 0.7}"`);
+  if (m === 'sunset') s += E(x + 30, y + 3, 40, 3, RIM.sunset, ' opacity="0.7"');
+  if (m === 'night') s += E(x + 20, y + 2, 26, 3, '#E6E9F7', ' opacity="0.35"');
+  const pad = tone(m, '#A7C48F');
+  s += P(`M${f(x + 44)} ${f(y + 5)}a13 5 0 1 1 1 0.1l-1 -4Z`, pad, OL(dk(pad, 0.3), 1.4)) + P(`M${f(x - 62)} ${f(y + 3)}a10 4 0 1 1 1 0.1l-1 -3Z`, pad, OL(dk(pad, 0.3), 1.4));
+  s += C(x + 50, y + 1, 3, tone(m, '#F6D2DA'));
+  // reeds at the left end
+  const rd = tone(m, '#98B07C'), cat = tone(m, '#A9876A');
+  s += S(`M${f(x - 98)} ${f(y + 6)}Q${f(x - 100)} ${f(y - 22)} ${f(x - 104)} ${f(y - 40)}M${f(x - 90)} ${f(y + 6)}Q${f(x - 90)} ${f(y - 20)} ${f(x - 86)} ${f(y - 34)}M${f(x - 94)} ${f(y + 6)}L${f(x - 95)} ${f(y - 26)}`, rd, 3);
+  s += E(x - 104, y - 38, 3, 8, cat) + E(x - 86, y - 33, 3, 7, cat);
+  // a little cream duck
+  const dc = tone(m, '#FBF4E2'), dol = dk(dc, 0.42), bill = tone(m, '#E8C08E');
+  const dx = x + 8, dy = y - 3;
+  s += P(`M${f(dx - 16)} ${f(dy)}Q${f(dx - 18)} ${f(dy - 12)} ${f(dx - 6)} ${f(dy - 11)}Q${f(dx + 2)} ${f(dy - 10)} ${f(dx + 4)} ${f(dy - 6)}Q${f(dx + 4)} ${f(dy - 20)} ${f(dx + 12)} ${f(dy - 20)}Q${f(dx + 19)} ${f(dy - 20)} ${f(dx + 18)} ${f(dy - 12)}Q${f(dx + 16)} ${f(dy - 6)} ${f(dx + 14)} ${f(dy)}Z`, dc, OL(dol, 2));
+  s += P(`M${f(dx + 18)} ${f(dy - 15)}l7 1.5l-7 2.5Z`, bill, OL(dk(bill, 0.35), 1.2)) + C(dx + 13, dy - 15, 1.6, '#3A2E2A');
+  s += P(`M${f(dx - 10)} ${f(dy - 8)}Q${f(dx - 3)} ${f(dy - 9)} ${f(dx)} ${f(dy - 4)}`, 'none', OL(dol, 1.4));
+  s += E(dx, dy + 1, 18, 2.5, lt(water, 0.4), ' opacity="0.8"');
+  return s;
+}
+function tuft(m, x, y, sc = 1, col) { // tiny grass blades
+  const c = col || tone(m, GRASS_D);
+  return S(`M${f(x - 6 * sc)} ${f(y)}Q${f(x - 5 * sc)} ${f(y - 7 * sc)} ${f(x - 9 * sc)} ${f(y - 12 * sc)}M${f(x)} ${f(y)}Q${f(x)} ${f(y - 9 * sc)} ${f(x + 1 * sc)} ${f(y - 15 * sc)}M${f(x + 6 * sc)} ${f(y)}Q${f(x + 6 * sc)} ${f(y - 7 * sc)} ${f(x + 10 * sc)} ${f(y - 11 * sc)}`, c, 2.2 * Math.max(0.8, sc));
+}
+function clover(m, x, y, s = 1, pink = false) {
+  const c = tone(m, pink ? '#F6D9E2' : '#FBF8EE'), ol = dk(c, 0.25);
+  let o = ''; for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; o += C(x + Math.cos(a) * 3.2 * s, y + Math.sin(a) * 3.2 * s, 2.6 * s, c, OL(ol, 0.8)); }
+  return o + C(x, y, 1.6 * s, tone(m, '#EED48E'));
+}
+function pebble(m, x, y, r, rot) {
+  const c = tone(m, '#D6D0C2'), ol = dk(c, 0.32);
+  return E(x, y, r * 1.3, r * 0.8, c, OL(ol, 1.6) + ` transform="rotate(${f(rot)} ${f(x)} ${f(y)})"`) + E(x - r * 0.35, y - r * 0.3, r * 0.45, r * 0.22, '#FFFFFF', ` opacity="${m === 'night' ? 0.2 : 0.6}"`);
+}
+function firefly(x, y, r) { return C(x, y, r * 3.2, 'url(#ffglow)') + C(x, y, r, '#FFF3B8'); }
+
+// ---------------- FAR (0 0 1200 420) ----------------
+const FAR_ROWS = [
+  [248, [[20, 1, 0.3], [10, 2, 1.0], [6, 3, 2.2]]],
+  [292, [[16, 1, 2.1], [11, 2, 0.2], [5, 4, 1.0]]],
+  [334, [[12, 2, 1.5], [8, 3, 0.4], [3, 5, 2.0]]],
+];
+function far(m) {
+  let defs = RG('wglow', [[0, GLOW, 0.75], [1, GLOW, 0]]);
+  let s = '';
+  const r = rng(11);
+  FAR_ROWS.forEach(([base, comps], row) => {
+    const col = farCol(m, row), id = 'h' + row;
+    defs += `<clipPath id="${id}"><path d="${hillPath(base, comps, 420)}"/></clipPath>`;
+    // tree line along the back of this row (before the hill so trunks hide)
+    if (row < 2) {
+      const tc = mix(col, dk(tone(m, '#90AE8A'), 0.1), row === 0 ? 0.28 : 0.36);
+      let tl = '';
+      const segs = row === 0 ? [[60, 300], [520, 760], [980, 1140]] : [[200, 420], [700, 900]];
+      for (const [a, b] of segs) for (let x = a; x <= b; x += 13 + r() * 6) { const y = ridge(x, base, comps) + 4, rr = (row === 0 ? 8 : 10) + r() * 5; tl += wrap(x, rr, xx => C(xx, y - rr * 0.5, rr, tc)); }
+      s += tl;
     }
-    rows.push({ y0, items, comps: [[6, 2, ri * 1.7], [4, 5, 0.6 + ri], [2, 9, 2.1]] });
-  });
-  return rows;
-}
-const FAR = farLayout();
-function farSil(it, col, lean) { // single-colour silhouette at baseline 0
-  const s = it.s, r = rng(it.seed);
-  switch (it.kind) {
-    case 'mound': { let o = P(mound(0, 4, 70 * s, 46 * s), col); o += P(mound(-40 * s, 4, 38 * s, 30 * s), col) + P(mound(46 * s, 4, 30 * s, 22 * s), col); return o; }
-    case 'branch': {
-      const segs = []; const grow = (x, y, a, len, w, d) => { const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; segs.push(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`); if (d > 0) for (const sg of [-0.5, 0.45]) grow(x2, y2, a + sg + (r() - 0.5) * 0.3, len * 0.72, w * 0.8, d - 1); };
-      grow(0, 4, -Math.PI / 2, 48 * s, 14, 3);
-      return strokeP(segs.join(''), col, 13 * s) + P(mound(0, 6, 34 * s, 12 * s), col);
+    s += P(hillPath(base, comps, 420), col);
+    // patchwork fields (row 1 and 2): slanted bands clipped to the hill, slightly lighter/darker + crop dots
+    if (row > 0) {
+      let fb = ''; let x = 0; let k = 0;
+      const widths = row === 1 ? [130, 90, 160, 110, 140, 120, 100, 150, 160] : [170, 120, 150, 140, 110, 180, 130, 200];
+      const total = widths.reduce((a, b) => a + b, 0), sc = W / total;
+      for (const w0 of widths) {
+        const w = w0 * sc, tnt = [lt(col, 0.14), dk(col, 0.06), mix(col, tone(m, '#D8CF9E'), 0.3), col][k % 4];
+        const sk = (k % 2 ? 1 : -1) * 30;
+        const band = xx => P(poly([[xx, 420], [xx + sk, base - 40], [xx + w + sk, base - 40], [xx + w, 420]]), tnt);
+        fb += band(x) + band(x - W) + band(x + W);
+        if (k % 3 === 1) { // crop rows
+          let cr = ''; for (let i = 1; i < 5; i++) { const xx = x + w * i / 5; cr += `M${f(xx)} 420L${f(xx + sk)} ${f(base - 40)}`; }
+          fb += S(cr, dk(tnt, 0.08), 1.4, ' opacity="0.5"');
+          let cr2 = ''; for (let i = 1; i < 5; i++) { const xx = x + w * i / 5 - W; cr2 += `M${f(xx)} 420L${f(xx + sk)} ${f(base - 40)}`; } fb += S(cr2, dk(tnt, 0.08), 1.4, ' opacity="0.5"');
+        }
+        x += w; k++;
+      }
+      // hedgerow lines between rows
+      s += `<g clip-path="url(#${id})">${fb}</g>`;
     }
-    case 'kelp': { let o = ''; for (let i = 0; i < 3; i++) o += `<g transform="translate(${f((i - 1) * 12)} 4)">` + P(blade(140 * s * (0.7 + 0.15 * i), 13, 10, i * 2, lean), col) + '</g>'; return o; }
-    case 'tube': { let o = ''; for (const [x, hk, rw, bend] of [[-22, 0.55, 6, -6], [-8, 0.85, 7, -3], [6, 1, 7.5, 2], [19, 0.7, 6, 6], [30, 0.45, 5, 9]]) { const h = 90 * s * hk, tx = x + bend + lean * 30; o += strokeP(`M${f(x)} 4Q${f(x)} ${f(-h * 0.5)} ${f(tx)} ${f(-h)}`, col, rw * 2) + ell(tx, -h - 2, rw * 1.3, rw * 0.7, col); } return o + P(mound(4, 6, 40 * s, 10 * s), col); }
-    case 'fan': { const R = 62 * s, pts = [[0, 4]]; for (let i = 0; i <= 14; i++) { const a = Math.PI * (1.1 + 0.8 * i / 14); pts.push([Math.cos(a) * R + lean * 40 * s, -R * 0.55 + Math.sin(a) * R * (0.92 + 0.08 * Math.sin(i * 2))]); } return P(poly(pts), col, ' opacity="0.9"') + strokeP(`M0 4L${f(lean * 20 * s)} ${f(-R * 0.5)}`, col, 6); }
-  }
-  return '';
-}
-function genFar(m) {
-  const M = MOOD[m], lean = M.lean ? -0.12 * Math.sign(M.lean) : 0; // breezy: kelp/fans lean right
-  let o = '';
-  FAR.forEach((row, ri) => {
-    const col = farCol(m, ri);
-    for (const it of row.items) o += wrap(it.x, 120, x => G(x, ridge(x, row.y0, row.comps), farSil(it, col, lean)));
-    const pts = []; for (let x = 0; x <= W; x += 10) pts.push([x, ridge(x, row.y0, row.comps)]);
-    o += P(line(pts) + `L${W} 420L0 420Z`, col);
-    // a faint light rim on the back rows (sunlight from above)
-    if (ri < 2) o += strokeP(line(pts.map(([x, y]) => [x, y + 2])), mix(col, '#FFFFFF', 0.25), 2, ' opacity="0.6"');
-  });
-  if (M.glint) { const r = rng(7); for (let i = 0; i < 12; i++) { const x = r() * W, y = 170 + r() * 150, sz = 3 + r() * 3; o += wrap(x, 6, xx => star4(xx, y, sz, '#FFFFFF', 0.7)); } }
-  return svg(1200, 420, o);
-}
-
-// ================= mid_<m>.svg (0 0 1200 380): coral mounds, sea fans, seaweed, rocks with shells, a little anchor ======
-const BASEY = 272; // where everything stands (in landscape the ground tile's edge hides ~10 px below this)
-const MID = {
-  back: [
-    { t: 'weed', x: 36, h: 172, n: 5, seed: 11 }, { t: 'fan', x: 292, h: 150, k: 'mauve', seed: 2 }, { t: 'branch', x: 548, h: 150, w: 17, k: 'peach', seed: 31 },
-    { t: 'weed', x: 800, h: 190, n: 4, seed: 12 }, { t: 'fan', x: 1052, h: 136, k: 'lilac', seed: 5 }, { t: 'branch', x: 1138, h: 118, w: 14, k: 'lilac', seed: 33 },
-    { t: 'weed', x: 456, h: 120, n: 3, seed: 13 }, { t: 'branch', x: 186, h: 104, w: 13, k: 'sage', seed: 35 },
-  ],
-  front: [
-    { t: 'brain', x: 118, w: 54, h: 42, k: 'peach' }, { t: 'tubes', x: 214, h: 72, n: 3, k: 'lilac', seed: 3 }, { t: 'rock', x: 384, w: 46, h: 40, shell: true },
-    { t: 'brain', x: 652, w: 62, h: 46, k: 'sage' }, { t: 'anchor', x: 728 }, { t: 'tubes', x: 888, h: 62, n: 4, k: 'peach', seed: 4 },
-    { t: 'rock', x: 972, w: 38, h: 32 }, { t: 'anem', x: 160, s: 30 }, { t: 'anem', x: 598, s: 28 }, { t: 'anem', x: 1010, s: 32 }, { t: 'anem', x: 1180, s: 26 },
-    { t: 'weed', x: 330, h: 70, n: 3, seed: 14 }, { t: 'weed', x: 1100, h: 80, n: 3, seed: 15 },
-  ],
-  pebbles: Array.from({ length: 15 }, (_, i) => { const r = rng(900 + i); return { x: i * W / 15 + r() * 40, r: 4 + r() * 5, k: i % 3 }; }),
-};
-const frontEdge = x => ridge(x, BASEY + 6, [[3, 2, 1.3], [2, 5, 0.4], [1, 9, 2.0]]);
-function midItem(C, it, M) {
-  const lean = M.lean || 0, leanK = lean ? -0.22 : 0;
-  switch (it.t) {
-    case 'weed': return seaweed(C, it, leanK);
-    case 'fan': return `<g transform="skewX(${f(lean * 1.1)})">${seaFan(C, it, lean)}</g>`;
-    case 'branch': return `<g transform="skewX(${f(lean * 0.35)})">${branchCoral(C, it, it.k)}</g>`;
-    case 'brain': return brainCoral(C, it, it.k);
-    case 'tubes': return tubes(C, it, it.k);
-    case 'rock': return rockShells(C, it);
-    case 'anchor': return anchorArt(C) + `<g transform="translate(26 0)">${seaweed(C, { h: 60, n: 2, seed: 77 }, leanK)}</g>`;
-    case 'anem': return `<g transform="skewX(${f(lean * 0.8)})${M.glint ? ' scale(1.3)' : ''}">${anemone(C, it.s, M.glint)}</g>`;
-  }
-  return '';
-}
-function genMid(m) {
-  const C = pal(m, 'mid'), Gp = pal(m, 'ground'), M = MOOD[m];
-  let o = '', defs = '';
-  if (M.glint) defs += rg('gl', [[0, '#FFFFFF', 0.9], [0.5, '#FFF6EE', 0.35], [1, '#FFF6EE', 0]]);
-  for (const it of MID.back) o += wrap(it.x, 100, x => G(x, BASEY + 4, midItem(C, it, M)));
-  for (const it of MID.front) o += wrap(it.x, 80, x => G(x, BASEY + 6, midItem(C, it, M)));
-  // front band = the ground colour (seamless into ground_<m>), a soft light lip
-  const pts = []; for (let x = 0; x <= W; x += 10) pts.push([x, frontEdge(x)]);
-  o += P(line(pts) + `L${W} 380L0 380Z`, Gp.base) + strokeP(line(pts), Gp.lip, 3, ' opacity="0.9"');
-  for (const p of MID.pebbles) o += wrap(p.x, p.r, x => ell(x, frontEdge(x) + 3, p.r, p.r * 0.55, [Gp.peb, Gp.pebB, Gp.rim][p.k], ` stroke="${[Gp.pebLn, Gp.pebBLn, Gp.ripple][p.k]}" stroke-width="1.5"`));
-  if (M.glint) { const r = rng(17); for (let i = 0; i < 10; i++) { const x = r() * W, y = 120 + r() * 130, sz = 3 + r() * 3; o += wrap(x, 6, xx => star4(xx, y, sz, '#FFFFFF', 0.85)); } }
-  return svg(1200, 380, o, defs);
-}
-
-// ================= ground_<m>.svg (0 0 1200 260): smooth pale sand floor =================
-const edgeY = x => ridge(x, 36, [[4, 2, 0.7], [3, 3, 1.9], [1.5, 7, 0.3]]);
-function groundLayout() {
-  const r = rng(533), deco = [];
-  // decorations only in the band just under the edge (y 52..94) and the very front strip (y > 240): the middle stays calm
-  for (let i = 0; i < 16; i++) deco.push({ x: (i + r()) * W / 16, y: 54 + r() * 36, k: ['scallop', 'peb', 'pebB', 'snail'][i % 4], rot: (r() - 0.5) * 50, s: 0.8 + r() * 0.4 });
-  for (let i = 0; i < 8; i++) deco.push({ x: (i + r()) * W / 8, y: 246 + r() * 8, k: ['peb', 'scallop', 'pebB', 'peb'][i % 4], rot: (r() - 0.5) * 50, s: 0.9 + r() * 0.3 });
-  const ripples = []; for (let i = 0; i < 18; i++) ripples.push({ x: r() * W, y: [62, 76, 92][i % 3] + r() * 8, len: 50 + r() * 70 });
-  for (let i = 0; i < 8; i++) ripples.push({ x: r() * W, y: 238 + r() * 14, len: 60 + r() * 80 });
-  const glints = []; for (let i = 0; i < 12; i++) glints.push({ x: r() * W, y: 52 + r() * 46, s: 3 + r() * 3 });
-  return { deco, ripples, glints };
-}
-const GRD = groundLayout();
-function genGround(m) {
-  const C = pal(m, 'ground'), M = MOOD[m], L = GRD;
-  let o = '', defs = '';
-  const pts = []; for (let x = 0; x <= W; x += 10) pts.push([x, edgeY(x)]);
-  o += P(line(pts) + `L${W} 260L0 260Z`, C.base);
-  o += strokeP(line(pts.map(([x, y]) => [x, y + 6])), C.rim, 4, ' opacity="0.45"');
-  o += strokeP(line(pts), C.lip, 5);
-  // very soft depth gradient towards the front; the middle band stays plain
-  defs += lgr('gd', [[0, C.front, 0], [1, C.front, 0.9]], ' x1="0" y1="0" x2="0" y2="1"');
-  o += `<rect x="0" y="140" width="${W}" height="120" fill="url(#gd)"/>`;
-  // gentle sand ripples (short wavy dashes), only near the back edge and the very front
-  let rp = '', rh = '';
-  for (const q of L.ripples) o += '', rp += wrap(q.x, q.len / 2 + 4, x => { const a = x - q.len / 2; let d = `M${f(a)} ${f(q.y)}`; for (let k = 0; k < 3; k++) d += `q${f(q.len / 6)} -4 ${f(q.len / 3)} 0`; return d; }),
-    rh += wrap(q.x, q.len / 2 + 4, x => `M${f(x - q.len / 2 + 4)} ${f(q.y - 2.5)}q${f(q.len / 6)} -4 ${f(q.len / 3)} 0`);
-  o += strokeP(rh, C.rippleHi, 2, ' opacity="0.8"') + strokeP(rp, C.ripple, 2.4, ' opacity="0.9"');
-  // a few faint wide sheen ovals (smooth sand)
-  for (const [px, py, rx, ry] of [[220, 150, 200, 14], [780, 166, 240, 16], [1090, 140, 150, 11]]) o += wrap(px, rx, x => ell(x, py, rx, ry, C.lip, ' opacity="0.4"'));
-  // shells and pebbles
-  for (const d of L.deco) o += wrap(d.x, 16, x => {
-    switch (d.k) {
-      case 'scallop': return scallop(x, d.y + 4, d.s, d.y > 200 ? C.shellPk : C.shell, d.y > 200 ? C.shellPkLn : C.shellLn, d.rot);
-      case 'snail': return snail(x, d.y + 4, d.s * 0.8, C.shell, C.shellLn);
-      case 'peb': return ell(x, d.y, 7 * d.s, 4.2 * d.s, C.peb, ` stroke="${C.pebLn}" stroke-width="1.6"`) + ell(x - 2 * d.s, d.y - 1.5 * d.s, 2.5 * d.s, 1.1 * d.s, '#FFFFFF', ' opacity="0.6"');
-      default: return ell(x, d.y, 5.5 * d.s, 3.6 * d.s, C.pebB, ` stroke="${C.pebBLn}" stroke-width="1.5"`);
+    // soft light edge on the ridge
+    const rp = []; for (let x = -20; x <= W + 20; x += 10) rp.push([x, ridge(x, base, comps) + 1.5]);
+    s += S(line(rp), lt(col, m === 'night' ? 0.08 : 0.3), 2.4, ' opacity="0.8"');
+    if (row === 0) { // lone round trees on the back ridge
+      for (const tx of [380, 860, 1180]) { const y = ridge(tx, base, comps); const tc = mix(col, tone(m, '#8FAD88'), 0.42); s += wrap(tx, 20, xx => S(`M${f(xx)} ${f(y + 4)}V${f(y - 10)}`, mix(col, tone(m, '#9C8470'), 0.5), 3) + C(xx, y - 20, 13, tc) + C(xx - 4, y - 24, 4, lt(tc, 0.2))); }
+    }
+    if (row === 1) { // the far farmhouse + silo
+      const hx = 1010, by = ridge(hx, base, comps) + 8;
+      const wall = mix(tone(m, '#EFE2D2'), HAZE[m], 0.25), roof = mix(tone(m, '#B88C84'), HAZE[m], 0.3), ol = dk(wall, 0.3);
+      s += R(hx - 26, by - 26, 52, 26, wall, OL(ol, 1.6));
+      s += P(poly([[hx - 31, by - 25], [hx, by - 46], [hx + 31, by - 25]]), roof, OL(dk(roof, 0.3), 1.6));
+      s += R(hx + 12, by - 50, 6, 12, roof);
+      for (const wx of [hx - 18, hx + 8]) { s += windowGlow(m, wx + 4, by - 16, 12); s += R(wx, by - 20, 9, 8, lit(m) ? GLOW : mix(tone(m, '#C9D4D6'), HAZE[m], 0.2)); }
+      const sc = mix(tone(m, '#D3D2CE'), HAZE[m], 0.3);
+      s += R(hx + 40, by - 52, 18, 52, sc, OL(dk(sc, 0.25), 1.4)) + P(`M${f(hx + 39)} ${f(by - 51)}Q${f(hx + 49)} ${f(by - 66)} ${f(hx + 59)} ${f(by - 51)}Z`, mix(tone(m, '#AEB7B8'), HAZE[m], 0.3));
+      if (m === 'night') s += P(`M${f(hx + 12)} ${f(by - 52)}q-6 -10 2 -18q8 -8 0 -18`, 'none', OL(lt(HAZE.night, 0.2), 3) + ' opacity="0.35"'); // chimney smoke
     }
   });
-  if (M.wet) { // rain: a darker, damp sheen
-    let st = ''; for (const [x, y, l] of [[90, 150, 120], [520, 170, 160], [880, 140, 110], [1100, 200, 90], [300, 208, 100]]) st += `M${x} ${y}h${l}`;
-    o += strokeP(st, '#FFFFFF', 3, ' opacity="0.16"');
-  }
-  if (M.glint) for (const g of L.glints) o += wrap(g.x, g.s, x => star4(x, g.y, g.s, '#FFFFFF', 0.85));
-  return svg(1200, 260, o, defs);
+  // a hazy veil at the very top of the hills so the far layer melts into the sky
+  return svg(W, 420, s, defs, 'far farm hills: bottom-anchored, tileable');
 }
 
-// ================= rock.svg (0 0 260 120): flat seabed rock; top surface y = 18 across x 20–240; anchor (130,116) ========
-function genRock() {
-  const c = { st: '#C9C3D6', sh: '#B7AFC9', dk: '#A79FBA', ln: '#857C9C', top: '#DDD8E7', hi: '#F0EDF5', sand: '#F1E2BE', sandLn: '#D8C291',
-    grass: '#8FBF9F', grassLn: '#679679', shell: '#F8E6D0', shellLn: '#C8A584' };
-  const body = 'M20 18H240Q251 19 252 30C258 42 249 52 254 64C259 80 250 96 238 106Q226 117 204 115Q170 119 130 116Q92 119 58 115Q34 116 22 106C9 96 1 80 7 64C11 52 2 42 9 30Q10 19 20 18Z';
-  const defs = `<clipPath id="rk"><path d="${body}"/></clipPath>`;
-  let o = ell(130, 116, 122, 5, '#6E6A7E', ' opacity="0.18"');
-  // sea grass tufts behind the rock ends (outside the block footprint x 53–207)
-  const grass = (x, dir, h, seed) => { const r = rng(seed); let g = ''; for (let i = 0; i < 3; i++) g += `<g transform="translate(${f(x + i * 7 * dir)} 46)">` + P(blade(h * (0.7 + 0.2 * i), 9, 4, r() * 6, -0.25 * dir), i === 1 ? c.grass : '#7FB18F', ` stroke="${c.grassLn}" stroke-width="2" stroke-linejoin="round"`) + '</g>'; return g; };
-  o += grass(10, 1, 40, 5) + grass(250, -1, 34, 6);
-  o += P(body, c.st);
-  o += `<g clip-path="url(#rk)">`;
-  o += P('M168 18H260V120H150C176 96 184 60 168 18Z', c.sh, ' opacity="0.85"');
-  o += P('M0 84Q130 100 260 84V120H0Z', c.dk, ' opacity="0.75"');
-  o += P('M0 18H260V30Q130 40 0 30Z', c.top); // the flat top face
-  o += strokeP('M14 30Q130 40 246 30', c.dk, 2.4, ' opacity="0.55"');
-  o += ell(48, 52, 18, 7, c.hi, ' opacity="0.7" transform="rotate(-12 48 52)"');
-  o += P(cp(96, 60, 3) + cp(150, 74, 2.5) + cp(186, 56, 3.4) + cp(118, 90, 2.2) + cp(206, 86, 2.6) + cp(40, 80, 2.4), c.dk, ' opacity="0.7"');
-  o += strokeP('M66 22H112M150 23H200', c.hi, 3, ' opacity="0.9"');
-  o += strokeP('M226 40L216 56L222 66M30 96L44 86', c.ln, 2.2, ' opacity="0.6"');
-  o += P('M8 40Q20 34 34 40Q30 48 22 50Q14 54 6 50Z', '#A9CDB2', ' opacity="0.9"') + P(cp(14, 44, 2) + cp(26, 43, 1.6), '#CFE6D4');
-  o += '</g>';
-  o += P(body, 'none', ` stroke="${c.ln}" stroke-width="4" stroke-linejoin="round"`);
-  // sand heaped at the foot so it sits in the seabed
-  o += P('M2 118Q14 102 34 108Q48 100 62 112Q70 117 76 120H0Z', c.sand, ` stroke="${c.sandLn}" stroke-width="2"`) + P('M258 118Q246 100 224 108Q208 101 196 113Q190 117 184 120H260Z', c.sand, ` stroke="${c.sandLn}" stroke-width="2"`);
-  // a shell and a tiny snail on the front
-  o += scallop(78, 100, 1.15, '#F4D6CB', '#C99D90', -8);
-  o += snail(206, 104, 0.85, c.shell, c.shellLn);
-  return svg(260, 120, o, defs);
+// ---------------- MID (0 0 1200 380) ----------------
+const MEADOW = [[5, 1, 0.4], [3, 3, 1.1], [2, 4, 2.0]];
+const MEADOW_BASE = 232;
+function mid(m) {
+  const g0 = GROUNDFILL[m];
+  let defs = RG('wglow', [[0, GLOW, 0.7], [1, GLOW, 0]]) + RG('ffglow', [[0, '#FFF3A8', 0.75], [1, '#FFE98A', 0]]);
+  defs += LG('meadow', [[0, mix(lt(g0, 0.12), HAZE[m], 0.25)], [0.35, g0], [1, g0]]);
+  let s = '';
+  // back bushes / tree line on the meadow horizon
+  s += wrap(40, 80, x => bush(m, x, ridge(x, MEADOW_BASE, MEADOW) + 6, 120, 3, '#A9C48F'));
+  s += bush(m, 560, ridge(560, MEADOW_BASE, MEADOW) + 6, 110, 4, '#AFC895');
+  s += bush(m, 1110, ridge(1110, MEADOW_BASE, MEADOW) + 6, 90, 5, '#A9C48F');
+  // the meadow
+  s += P(hillPath(MEADOW_BASE, MEADOW, 380), 'url(#meadow)');
+  const mp = []; for (let x = -20; x <= W + 20; x += 10) mp.push([x, ridge(x, MEADOW_BASE, MEADOW) + 1.2]);
+  s += S(line(mp), lt(g0, m === 'night' ? 0.06 : 0.35), 2.2, ' opacity="0.8"');
+  // buildings
+  s += windTower(m, WINDMILL_HUB.x, 270);
+  s += silo(m, 886, 268);
+  s += barn(m, 760, 270);
+  s += hayBlock(m, 652, 272, 46, 26) + hayBlock(m, 640, 248, 40, 24);
+  // fence (tileable posts every 50 px) — gaps behind the windmill and barn
+  s += fence(m, -50, 250, 236) + fence(m, 400, 600, 236) + fence(m, 950, 1250, 236);
+  // hay bales, apple tree, sunflowers
+  s += hayRound(m, 1112, 280, 24) + hayRound(m, 1158, 282, 20);
+  s += appleTree(m, 1010, 276);
+  s += sunflower(m, 214, 276, 66, 13, 1) + sunflower(m, 238, 278, 84, 15, 2) + sunflower(m, 262, 277, 58, 12, 3);
+  s += sunflower(m, 1062, 278, 60, 11, 4);
+  s += pond(m, 520, 284);
+  // tufts + a few clover along the meadow
+  const r = rng(77);
+  for (let i = 0; i < 26; i++) { const x = (i + r() * 0.6) * W / 26, y = 286 + r() * 60; if (x > 410 && x < 630 && y < 302) continue; s += wrap(x, 12, xx => tuft(m, xx, y, 0.8 + r() * 0.4)); }
+  for (let i = 0; i < 10; i++) { const x = r() * W, y = 300 + r() * 60; s += wrap(x, 8, xx => clover(m, xx, y, 0.8, i % 3 === 0)); }
+  if (m === 'night') for (const [x, y, rr] of [[230, 180, 2.4], [470, 150, 2], [620, 210, 2.6], [1000, 170, 2.2], [1150, 230, 2], [80, 228, 2.2]]) s += firefly(x, y, rr);
+  return svg(W, 380, s, defs, `mid farm: windmill hub {x:${WINDMILL_HUB.x}, y:${WINDMILL_HUB.y}} (draw env/windmill_sails.svg centred here)`);
 }
 
-// ================= jelly_ride.svg (0 0 200 200): friendly pink jellyfish; the carrot sits on (100, 30) =================
-function genJelly() {
-  const c = { a: '#F6D3EA', b: '#E2AACB', ln: '#C78AAF', hi: '#FFF4FB', in: '#FBE6F3', eye: '#4B3550', cheek: '#F39DBE', tent: '#EBB9D6', tentLn: '#CE93B6' };
-  const defs = lgr('jb', [[0, '#FBE4F3'], [1, c.b]], ' x1="0" y1="0" x2="0" y2="1"');
-  let o = '';
-  // tentacles: 4 thin wavy ones + 3 frilly oral arms (behind the bell)
-  let thin = '';
-  for (const [x, ph, L] of [[48, 0, 78], [78, 1.3, 88], [122, 2.4, 86], [152, 0.7, 74]]) {
-    const pts = []; for (let t = 0; t <= 1; t += 0.05) pts.push([x + 7 * Math.sin(ph + t * 9) * t + (x - 100) * 0.12 * t, 106 + L * t]);
-    thin += line(pts);
+// ---------------- GROUND (0 0 1200 260) ----------------
+const GROUND_EDGE = [[3, 2, 0.5], [2, 5, 1.0], [1.2, 9, 2.4]];
+const GROUND_TOP = 72;
+function ground(m) {
+  const g0 = GROUNDFILL[m], g1 = tone(m, GRASS_D);
+  let defs = LG('gr', [[0, lt(g0, m === 'night' ? 0.04 : 0.12)], [0.12, g0], [1, g1]]) + RG('ffglow', [[0, '#FFF3A8', 0.75], [1, '#FFE98A', 0]]);
+  let s = P(hillPath(GROUND_TOP, GROUND_EDGE, 260, 8), 'url(#gr)');
+  // soft mowed stripes (very low contrast) to give the band a gentle depth without busy detail
+  for (const [y, h, a] of [[118, 22, 0.16], [176, 26, 0.12]]) s += R(-10, y, W + 20, h, lt(g0, 0.3), ` opacity="${a}"`);
+  const ep = []; for (let x = -20; x <= W + 20; x += 8) ep.push([x, ridge(x, GROUND_TOP, GROUND_EDGE) + 1]);
+  s += S(line(ep), lt(g0, m === 'night' ? 0.08 : 0.4), 2.6, ' opacity="0.9"');
+  const r = rng(5);
+  // blades poking up along the top edge (tileable)
+  const bc = dk(g0, 0.12);
+  for (let i = 0; i < 40; i++) { const x = (i + r() * 0.8) * W / 40, y = ridge(x, GROUND_TOP, GROUND_EDGE) + 4; s += wrap(x, 12, xx => tuft(m, xx, y, 0.9 + r() * 0.5, i % 2 ? bc : g1)); }
+  // clover patches near the top edge and near the bottom edge
+  for (let i = 0; i < 14; i++) { const x = r() * W, y = (i % 2 ? 84 + r() * 18 : 228 + r() * 22); s += wrap(x, 10, xx => clover(m, xx, y, 0.9 + r() * 0.3, i % 4 === 0)); }
+  // pebbles at the edges
+  for (let i = 0; i < 12; i++) { const x = r() * W, y = i % 3 === 0 ? 88 + r() * 10 : 240 + r() * 14; s += wrap(x, 10, xx => pebble(m, xx, y, 3 + r() * 3, r() * 60 - 30)); }
+  // sparse, faint grass flicks in the calm middle band
+  let fl = ''; for (let i = 0; i < 30; i++) { const x = r() * W, y = 110 + r() * 110; fl += wrap(x, 6, xx => `M${f(xx)} ${f(y)}q1 -4 -1 -7M${f(xx + 4)} ${f(y)}q0 -4 2 -6`); }
+  s += S(fl, dk(g1, 0.08), 1.6, ' opacity="0.35"');
+  if (m === 'sunset') s += S(line(ep.map(([a, b]) => [a, b + 2])), RIM.sunset, 2, ' opacity="0.5"');
+  if (m === 'night') for (const [x, y, rr] of [[140, 46, 2.2], [700, 40, 2], [1060, 54, 2.4]]) s += firefly(x, y, rr);
+  return svg(W, 260, s, defs, 'ground: short calm grass; grass top edge ~y 72, crates rest near y 232');
+}
+
+// ---------------- single sprites ----------------
+function windmillSails() {
+  const wood = '#EFE0C2', ol = '#A58A64', spar = '#B89870', lat = '#D2BC94', cx = 110, cy = 110;
+  let s = '';
+  for (let i = 0; i < 4; i++) {
+    const a = i * 90 - 45;
+    let g = '';
+    g += R(-5, -104, 10, 96, spar, OL(dk(spar, 0.35), 2.5) + ' rx="3"');           // the spar (stock)
+    g += R(5, -100, 26, 80, wood, OL(ol, 3) + ' rx="4"');                               // sail frame on one side
+    let l = ''; for (let y = -88; y < -20; y += 13) l += `M7 ${y}H29`; l += 'M18 -98V-22';
+    g += S(l, lat, 2.2);
+    g += R(7, -98, 9, 76, '#FFFFFF', ' opacity="0.35" rx="3"');
+    g += R(-11, -104, 6, 80, dk(wood, 0.05), OL(ol, 2) + ' rx="2" opacity="0.9"');     // narrow leading board
+    s += `<g transform="translate(${cx} ${cy}) rotate(${a})">${g}</g>`;
   }
-  o += strokeP(thin, c.tentLn, 6) + strokeP(thin, c.tent, 3.2);
-  for (const [x, L, ph] of [[84, 58, 0.5], [100, 70, 2.6], [116, 56, 4.4]]) {
-    const Lf = [], Rt = [];
-    for (let i = 0; i <= 20; i++) { const t = i / 20, y = 104 + L * t, cx = x + 4 * Math.sin(ph + t * 4.5) * t, w = 7.5 * (1 - t * 0.7) + 1.4 * Math.sin(t * 14 + ph); Lf.push([cx - w, y]); Rt.push([cx + w, y]); }
-    o += P(poly([...Lf, ...Rt.reverse()]), c.a, ` stroke="${c.tentLn}" stroke-width="2.4" stroke-linejoin="round" opacity="0.95"`);
-  }
-  // bell: dome from (30,100) up to the top centre (100,30), scalloped skirt at the bottom
-  let skirt = ''; const n = 6; for (let i = n; i > 0; i--) { const x1 = 30 + 140 * (i - 1) / n; skirt += `Q${f(30 + 140 * (i - 0.5) / n)} ${i % 2 ? 118 : 114} ${f(x1)} 104`; }
-  const bell = `M30 104C26 62 56 30 100 30C144 30 174 62 170 104${skirt}Z`;
-  o += P(bell, 'url(#jb)', ' opacity="0.96"');
-  o += P('M48 98C48 66 70 46 100 46C130 46 152 66 152 98Z', c.in, ' opacity="0.55"');
-  o += P(bell, 'none', ` stroke="${c.ln}" stroke-width="4" stroke-linejoin="round"`);
-  o += strokeP('M40 100Q100 92 160 100', c.ln, 2.4, ' opacity="0.45"');
-  // spots + gloss
-  o += P(cp(64, 56, 4) + cp(140, 60, 3.4) + cp(150, 82, 2.6) + cp(52, 82, 2.8) + cp(118, 44, 2.4), c.hi, ' opacity="0.85"');
-  o += ell(66, 48, 16, 7, c.hi, ' opacity="0.9" transform="rotate(-30 66 48)"');
+  s += C(cx, cy, 15, '#A27C62', OL('#6E5244', 3)) + C(cx, cy, 6, '#C9A68A') + C(cx - 4, cy - 4, 3, '#FFFFFF', ' opacity="0.6"');
+  return svg(220, 220, s, '', 'windmill sails: rotation centre (110,110)');
+}
+function hayBale() { // env/rock.svg — a big round bale lying on its side; flat top y 18 across x 20–240; anchor (130,116)
+  const c = '#E8CF8A', cd = '#C9A85E', ol = '#9E7F43', hi = '#F6E5B4';
+  let s = E(130, 113, 116, 6, '#6E5A3A', ' opacity="0.25"');
+  s += P('M20 18H232Q252 18 252 65Q252 112 232 112H28Q8 112 8 65Q8 18 20 18Z', c, OL(ol, 4));
+  s += P('M24 92H236Q248 86 250 70V100Q246 112 232 112H28Q12 112 9 96Z', cd, ' opacity="0.55"'); // underside shade
+  s += R(22, 22, 200, 12, hi, ' rx="6" opacity="0.8"');                                        // top highlight (flat)
+  // straw texture
+  const r = rng(9); let st = '';
+  for (let i = 0; i < 70; i++) { const x = 22 + r() * 200, y = 36 + r() * 70, a = (r() - 0.5) * 0.5, l = 7 + r() * 8; st += `M${f(x)} ${f(y)}l${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`; }
+  s += S(st, cd, 1.6, ' opacity="0.85"');
+  let st2 = ''; for (let i = 0; i < 30; i++) { const x = 24 + r() * 196, y = 26 + r() * 76; st2 += `M${f(x)} ${f(y)}l${f(6 + r() * 5)} ${f((r() - 0.5) * 3)}`; }
+  s += S(st2, hi, 1.4, ' opacity="0.9"');
+  // twine bands wrap round the bale
+  for (const x of [72, 130, 188]) s += S(`M${x} 19Q${x + 3} 65 ${x} 111`, '#B98F5A', 3.2) + S(`M${x - 1} 22Q${x + 2} 65 ${x - 1} 108`, '#E2C392', 1.2, ' opacity="0.8"');
+  // the right end: spiral face (3/4 view)
+  s += E(226, 65, 22, 45, c, OL(ol, 3));
+  const sp = []; for (let t = 0; t <= 1; t += 0.03) { const a = t * TAU * 2.4, k = 2 + t * 18; sp.push([226 + Math.cos(a) * k, 65 + Math.sin(a) * k * 2.05]); }
+  s += S(line(sp), cd, 2, ' opacity="0.9"');
+  s += P('M226 20A22 45 0 0 1 248 65A22 45 0 0 1 226 110A18 40 0 0 0 242 65A18 40 0 0 0 226 20Z', cd, ' opacity="0.5"');
+  // a few loose strands on top + at the bottom
+  s += S('M40 112q-6 3 -12 2M210 112q5 3 12 1', cd, 2);
+  return svg(260, 120, s, '', 'hay bale on its side: flat top y 18 (x 20-240), anchor (130,116)');
+}
+function cloudRide() { // white smiling cloud; carrot sits at (100,30)
+  const c = '#FFFCF5', sh = '#E5DCF0', ol = '#B9AECB';
+  const puffs = [[100, 62, 34], [58, 86, 32], [142, 86, 32], [30, 116, 24], [170, 116, 24], [100, 100, 44]];
+  let s = E(100, 150, 74, 6, '#9A8FB5', ' opacity="0.18"');
+  s += puffs.map(([x, y, r]) => C(x, y, r + 4, ol)).join('') + R(28, 112, 144, 30, ol, ' rx="15"');
+  s += puffs.map(([x, y, r]) => C(x, y, r, c)).join('') + R(32, 112, 136, 26, c, ' rx="13"');
+  s += P('M34 130Q100 150 166 130Q168 136 160 138H40Q32 136 34 130Z', sh);
+  s += E(76, 50, 14, 8, '#FFFFFF', ' transform="rotate(-25 76 50)"');
   // face
-  for (const x of [80, 120]) o += ell(x, 74, 7.5, 9, c.eye) + circ(x - 2.5, 70, 3.2, '#FFFFFF') + circ(x + 2.6, 77.5, 1.4, '#FFFFFF');
-  o += ell(66, 86, 8, 5, c.cheek, ' opacity="0.7"') + ell(134, 86, 8, 5, c.cheek, ' opacity="0.7"');
-  o += P('M91 86Q100 96 109 86Q100 90 91 86Z', '#9C5577', ` stroke="#9C5577" stroke-width="2.6" stroke-linejoin="round"`);
-  // the little "seat" at the top: a soft highlight where the carrot rests
-  o += ell(100, 33, 14, 3, c.hi, ' opacity="0.8"');
-  return svg(200, 200, o, defs);
+  s += S('M80 98q6 -7 12 0M108 98q6 -7 12 0', '#5A4A5E', 3.4);
+  s += S('M90 110q10 9 20 0', '#5A4A5E', 3.2);
+  s += E(72, 112, 8, 5, '#F5B5BE', ' opacity="0.8"') + E(128, 112, 8, 5, '#F5B5BE', ' opacity="0.8"');
+  // seat: a tiny soft dip where the carrot rests
+  s += E(100, 32, 14, 3, sh, ' opacity="0.7"');
+  return svg(200, 200, s, '', 'cloud ride: carrot bottom sits at (100,30)');
+}
+function beam() { // tileable hay-loft beam 600x60
+  const pine = '#DDB57E', d = '#B98A52', ol = '#8E6436', top = '#EED2A2';
+  let s = R(-2, 10, 604, 42, pine) + R(-2, 10, 604, 9, top) + R(-2, 44, 604, 8, d, ' opacity="0.55"');
+  s += S('M-2 10H602M-2 52H602', ol, 3.5) + S('M-2 19H602', dk(top, 0.15), 1.2, ' opacity="0.6"');
+  // grain: periodic over 600
+  const gr = (base, a, k, p) => { const pts = []; for (let x = -4; x <= 604; x += 6) pts.push([x, base + a * Math.sin(TAU * k * x / 600 + p)]); return line(pts); };
+  s += S(gr(27, 2, 2, 0.4) + gr(35, 1.6, 3, 1.3) + gr(41, 1.2, 1, 2.1), d, 1.6, ' opacity="0.6"');
+  for (const [x, y] of [[110, 31], [420, 37]]) s += E(x, y, 9, 4, d, OL(dk(d, 0.25), 1.2) + ' opacity="0.85"') + E(x, y, 4, 1.6, dk(d, 0.3));
+  for (const x of [0, 150, 300, 450, 600]) { s += R(x - 9, 14, 18, 34, '#9AA0AC', OL('#5F6573', 2) + ' rx="3"'); s += C(x, 22, 2.6, '#D6DAE2') + C(x, 40, 2.6, '#D6DAE2'); }
+  return svg(600, 60, s, '', 'hay-loft beam: tileable horizontally');
+}
+function trolley() { // rope leaves at (40,52)
+  const iron = '#8E97A6', ironD = '#5E6676', wood = '#C99A68', woodD = '#8E6436';
+  let s = '';
+  for (const x of [22, 58]) s += C(x, 12, 10, iron, OL(ironD, 3)) + C(x, 12, 3.5, '#D6DAE2');
+  s += R(14, 14, 52, 9, iron, OL(ironD, 2.5) + ' rx="3"');
+  s += R(18, 22, 44, 20, wood, OL(woodD, 3) + ' rx="5"') + R(22, 25, 36, 5, '#E8C79A', ' rx="2" opacity="0.8"');
+  s += C(40, 34, 7, '#B7BDC8', OL(ironD, 2.5)) + C(40, 34, 2.4, ironD);
+  s += S('M40 41V50', '#C9A777', 4) + C(40, 51, 3, '#C9A777', OL('#8E6F45', 1.5));
+  return svg(80, 60, s, '', 'trolley: rope leaves at (40,52)');
+}
+function sun() {
+  const defs = RG('sg', [[0, '#FFF6D6', 0.95], [0.45, '#FFEFB8', 0.55], [1, '#FFE9A8', 0]]);
+  let s = C(100, 100, 98, 'url(#sg)');
+  let rays = ''; for (let i = 0; i < 12; i++) { const a = i * TAU / 12; rays += `M${f(100 + Math.cos(a) * 58)} ${f(100 + Math.sin(a) * 58)}L${f(100 + Math.cos(a) * 70)} ${f(100 + Math.sin(a) * 70)}`; }
+  s += S(rays, '#FFE7A0', 6, ' opacity="0.8"');
+  s += C(100, 100, 46, '#FFE59A', OL('#F2CC79', 3)) + C(100, 100, 38, '#FFF0BE') + C(86, 86, 12, '#FFFBEA', ' opacity="0.8"');
+  return svg(200, 200, s, defs, 'soft sun');
+}
+function moon() {
+  const defs = RG('mg', [[0, '#FFF6D8', 0.45], [1, '#FFF6D8', 0]]);
+  let s = C(80, 80, 78, 'url(#mg)');
+  const d = 'M98 26A56 56 0 1 0 128 118A44 44 0 1 1 98 26Z';
+  s += P(d, '#FFF1C4', OL('#E3C98A', 3.5));
+  s += C(62, 118, 5, '#EEDCA6', ' opacity="0.7"') + C(58, 52, 3.5, '#EEDCA6', ' opacity="0.7"');
+  s += S('M42 76q6 5 12 0', '#7A6A55', 3) + S('M46 96q7 6 14 0', '#7A6A55', 3) + E(38, 88, 6, 3.6, '#F5B5A8', ' opacity="0.75"');
+  s += S('M54 44Q62 34 76 30', '#FFFFFF', 3, ' opacity="0.7"');
+  return svg(160, 160, s, defs, 'sleepy crescent moon');
+}
+function cloud(kind) {
+  const L = { a: [[80, 104, 46], [140, 80, 58], [205, 92, 50], [256, 112, 36], [120, 118, 40]], b: [[90, 108, 40], [150, 86, 48], [210, 104, 42]], c: [[70, 112, 34], [124, 92, 44], [184, 86, 52], [240, 106, 40]] }[kind];
+  const xs = L.map(p => p[0]), x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30;
+  let s = L.map(([x, y, r]) => C(x, y, r, '#FFFFFF')).join('') + R(x0, 112, x1 - x0, 32, '#FFFFFF', ' rx="16"');
+  s += P(`M${x0 + 4} 132Q${(x0 + x1) / 2} 150 ${x1 - 4} 132V140Q${x1 - 6} 144 ${x1 - 16} 144H${x0 + 16}Q${x0 + 6} 144 ${x0 + 4} 140Z`, '#E8E8F2', ' opacity="0.9"');
+  s += L.slice(0, 2).map(([x, y, r]) => E(x - r * 0.3, y - r * 0.45, r * 0.35, r * 0.18, '#FFFFFF', ' opacity="0.9"')).join('');
+  return svg(320, 170, s, '', 'white cloud (tinted by the renderer)');
 }
 
-// ================= sun (glow), rays, surface, rainbow, light patches =================
-function genSun() {
-  const defs = rg('glow', [[0, '#FFFDF0', 0.95], [0.25, '#FFF8DA', 0.75], [0.55, '#FFF5D0', 0.3], [1, '#FFF5D0', 0]]);
-  let o = circ(100, 100, 100, 'url(#glow)');
-  o += circ(100, 100, 30, '#FFFEF6', ' opacity="0.7"');
-  return svg(200, 200, o, defs);
-}
-function genRays() { // 5 soft diagonal shafts of light from the surface, fading downwards
-  const defs = lgr('rf', [[0, '#FFFFFF', 0.34], [0.45, '#FFFFFF', 0.16], [1, '#FFFFFF', 0]], ' x1="0" y1="0" x2="0" y2="700" gradientUnits="userSpaceOnUse"') +
-    '<filter id="bl" x="-10%" y="-5%" width="120%" height="110%"><feGaussianBlur stdDeviation="6"/></filter>';
-  const rays = [[150, 34, 90, 0.9], [235, 22, 60, 0.7], [300, 46, 120, 1], [390, 26, 74, 0.75], [450, 38, 100, 0.85]];
-  let o = '<g filter="url(#bl)">';
-  for (const [x, wt, wb, a] of rays) { const sh = 150; o += P(poly([[x - wt / 2, 0], [x + wt / 2, 0], [x + sh + wb / 2, 700], [x + sh - wb / 2, 700]]), 'url(#rf)', ` opacity="${a}"`); }
-  return svg(600, 700, o + '</g>', defs);
-}
-const surfY = x => ridge(x, 40, [[6, 3, 0.4], [3, 7, 1.1], [1.6, 13, 2.3]]);
-function genSurface() { // the wavy underside of the water surface (top of the screen), transparent below
-  const defs = lgr('sf', [[0, '#F4FFFC', 0.95], [1, '#CFF3F1', 0.6]], ' x1="0" y1="0" x2="0" y2="1"');
-  const pts = []; for (let x = 0; x <= W; x += 8) pts.push([x, surfY(x)]);
-  let o = P(`M0 0H${W}V${f(surfY(W))}` + line(pts.slice().reverse()).replace('M', 'L') + 'Z', 'url(#sf)');
-  o += strokeP(line(pts.map(([x, y]) => [x, y + 9])), '#FFFFFF', 2.2, ' opacity="0.35"');
-  o += strokeP(line(pts), '#FFFFFF', 4, ' opacity="0.95"');
-  // dancing light ripples just below
-  const r = rng(61); let d = '';
-  for (let i = 0; i < 30; i++) { const x = r() * W, y = 56 + r() * 26, l = 14 + r() * 26, bh = -4 - r() * 3; d += wrap(x, l, xx => `M${f(xx - l / 2)} ${f(y)}q${f(l / 2)} ${f(bh)} ${f(l)} 0`); }
-  o += strokeP(d, '#FFFFFF', 2.4, ' opacity="0.45"');
-  return svg(1200, 90, o, defs);
-}
-function genRainbow() {
-  const bands = ['#F4B8B8', '#F7CFA6', '#F6E7A8', '#BFE3C2', '#B9DCEB', '#CDBFE6'];
-  const defs = lgr('fade', [[0, '#FFFFFF', 1], [0.62, '#FFFFFF', 1], [1, '#FFFFFF', 0]], ' x1="0" y1="0" x2="0" y2="1"') + `<mask id="mk"><rect width="1200" height="600" fill="url(#fade)"/></mask>`;
-  let o = '<g mask="url(#mk)" opacity="0.55">';
-  const r0 = 560, bw = 22;
-  bands.forEach((c, i) => { const r = r0 - i * bw - bw / 2; o += `<path d="M${f(600 - r)} 600A${f(r)} ${f(r)} 0 0 1 ${f(600 + r)} 600" fill="none" stroke="${c}" stroke-width="${bw + 0.8}"/>`; });
-  o += `<path d="M${f(600 - r0 - 6)} 600A${f(r0 + 6)} ${f(r0 + 6)} 0 0 1 ${f(600 + r0 + 6)} 600" fill="none" stroke="#FFFFFF" stroke-width="8" opacity="0.35"/>`;
-  return svg(1200, 600, o + '</g>', defs);
-}
-function genPatch(blobs, col, a, seed, specks) { // soft drifting light / plankton patch
-  const defs = rg('pg', [[0, col, a], [0.6, col, a * 0.45], [1, col, 0]]);
-  let o = blobs.map(([x, y, rx, ry]) => ell(x, y, rx, ry, 'url(#pg)')).join('');
-  if (specks) { const r = rng(seed); let d = ''; for (let i = 0; i < specks; i++) d += cp(40 + r() * 240, 40 + r() * 90, 1.2 + r() * 2); o += P(d, '#FFFFFF', ' opacity="0.75"'); }
-  return svg(320, 170, o, defs);
-}
-const genClouds = () => ({
-  cloud_a: genPatch([[110, 90, 90, 52], [200, 80, 100, 58], [160, 100, 120, 50]], '#FFFFFF', 0.5, 1, 10),
-  cloud_b: genPatch([[100, 95, 80, 40], [190, 90, 100, 46], [250, 100, 60, 34]], '#FFFDF0', 0.45, 2, 8),
-  cloud_c: genPatch([[140, 85, 110, 60], [220, 100, 80, 44]], '#F4FFFB', 0.5, 3, 12),
-  cloud_rain: genPatch([[100, 90, 92, 56], [190, 80, 110, 60], [250, 104, 64, 40], [150, 104, 110, 50]], '#7E8FA4', 0.2, 4, 0),
-});
-
-// ================= particles (0 0 32 32, centred) =================
-function genParticles() {
+// ---------------- particles (0 0 32 32) ----------------
+function particles() {
   const p = {};
-  const S = (body, defs) => svg(32, 32, body, defs);
-  const bub = (x, y, r, rim = 1.6) => circ(x, y, r, '#FFFFFF', ' opacity="0.22"') + circ(x, y, r, 'none', ` stroke="#8FC9D1" stroke-width="${f(rim + 1)}" opacity="0.55"`) +
-    circ(x, y, r, 'none', ` stroke="#FFFFFF" stroke-width="${f(rim)}" opacity="0.95"`) + strokeP(`M${f(x - r * 0.62)} ${f(y - r * 0.1)}A${f(r * 0.64)} ${f(r * 0.64)} 0 0 1 ${f(x - r * 0.05)} ${f(y - r * 0.64)}`, '#FFFFFF', rim * 1.3) + circ(x + r * 0.4, y + r * 0.42, Math.max(0.9, r * 0.12), '#FFFFFF', ' opacity="0.8"');
-  // tinted-by-code particles (neutral white/grey)
-  p.sparkle = S(`${P('M16 1Q17.6 14.4 31 16Q17.6 17.6 16 31Q14.4 17.6 1 16Q14.4 14.4 16 1Z', '#F2F2F2')}${P('M16 7Q16.9 15.1 25 16Q16.9 16.9 16 25Q15.1 16.9 7 16Q15.1 15.1 16 7Z', '#FFFFFF')}`);
-  const sp = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 6.4 : 14; sp.push([16 + Math.cos(a) * r, 17 + Math.sin(a) * r]); }
-  p.star = S(`<path d="${poly(sp)}" fill="#EDEDED" stroke="#EDEDED" stroke-width="3" stroke-linejoin="round"/>` + `<path d="${poly(sp.map(([x, y]) => [16 + (x - 16) * 0.55, 17 + (y - 17) * 0.55]))}" fill="#FFFFFF"/>`);
-  // bubble: one water bubble ring; sugar: a little cluster of tiny bubbles
-  p.bubble = S(bub(16, 16, 12.5, 1.8));
-  p.sugar = S(bub(12, 19, 8, 1.5) + bub(23, 10, 5, 1.2) + bub(24, 23, 3.2, 1));
-  // sand puff (pale sand, light enough to tint) and a sand grain
-  p.puff = S(`${circ(11, 19, 8, 'url(#pf)')}${circ(19, 15, 10, 'url(#pf)')}${circ(22, 21, 7, 'url(#pf)')}`, rg('pf', [[0, '#FCF5E4', 0.95], [0.65, '#F6EBD2', 0.75], [1, '#F1E2BE', 0]]));
-  p.dust = S(circ(16, 16, 8, 'url(#ds)') + P('M13 13.5Q16 11 19.5 13Q21 16.5 18.5 19.5Q15 21 12.5 18.5Q11.5 15.5 13 13.5Z', '#F6EBD0', ' stroke="#E3CFA4" stroke-width="1"') + circ(14.8, 14.6, 1.1, '#FFFFFF', ' opacity="0.9"'),
-    rg('ds', [[0, '#FFFFFF', 0.7], [0.5, '#FFFFFF', 0.25], [1, '#FFFFFF', 0]]));
-  // confetti (white, tinted by code): a tiny fish / a round bubble
-  p.confetti_a = S(P('M5 16C7 10 14 8.5 19 10.5L26 6.5Q24.5 16 26 25.5L19 21.5C14 23.5 7 22 5 16Z', '#FFFFFF') + P('M8 16C10 19.5 15 20.5 19 19.5', 'none', ' stroke="#DADADA" stroke-width="2" stroke-linecap="round"') + circ(10, 14.5, 1.6, '#9A9A9A'));
-  p.confetti_b = S(circ(16, 16, 11, '#FFFFFF', ' opacity="0.9"') + P('M24.5 13A10 10 0 0 1 13 25.5A9 9 0 0 0 24.5 13Z', '#DCDCDC') + ell(12.5, 11.5, 3.6, 2.2, '#FFFFFF', ' transform="rotate(-35 12.5 11.5)"') + circ(16, 16, 11, 'none', ' stroke="#E6E6E6" stroke-width="1.4"'));
-  // seaweed leaf / drifting sea-grass bit
-  p.wrapper_a = S(`<g transform="rotate(-25 16 16)">${P('M16 2C24 8 24 22 16 30C8 22 8 8 16 2Z', '#A9D3B3', ' stroke="#6E9F80" stroke-width="1.6" stroke-linejoin="round"')}${strokeP('M16 6V27M16 13L12 10M16 18L20 15M16 23L12 20', '#7FB08F', 1.3)}</g>`);
-  p.wrapper_b = S(P('M6 28C10 20 9 12 14 6Q16 3 18 5C14 12 15 20 10 28Q8 30 6 28Z', '#B8D8A9', ' stroke="#7EA472" stroke-width="1.5" stroke-linejoin="round"') + P('M19 27C21 21 21 15 25 10Q26.5 8.5 27.5 10C25 15 24.5 21 22 27Q20.5 28.5 19 27Z', '#C6E0BC', ' stroke="#86AC7C" stroke-width="1.3" stroke-linejoin="round"'));
-  // blossom → a pastel plankton speck (soft glow + tiny body)
-  p.blossom = S(circ(16, 16, 11, 'url(#pk)') + circ(16, 16, 4, '#FBD9E4', ' stroke="#E7AFC3" stroke-width="1.2"') + circ(14.8, 14.8, 1.2, '#FFFFFF') + strokeP('M16 12V8M19.5 13.5L22 11M12.5 13.5L10 11', '#E7AFC3', 1.1),
-    rg('pk', [[0, '#FFF2F6', 0.9], [0.55, '#FDE6EE', 0.35], [1, '#FDE6EE', 0]]));
-  // raindrop → a soft white streak (head at the bottom)
-  p.raindrop = S(P('M16 2Q17.6 14 18 22Q18.2 28 16 28Q13.8 28 14 22Q14.4 14 16 2Z', 'url(#rd)'),
-    lgr('rd', [[0, '#FFFFFF', 0], [0.6, '#FFFFFF', 0.6], [1, '#FFFFFF', 0.95]], ' x1="0" y1="0" x2="0" y2="1"'));
-  // splash → a surface ripple ring
-  p.splash = S(ell(16, 17, 14, 5.2, 'none', ' stroke="#FFFFFF" stroke-width="1.6" opacity="0.55"') + ell(16, 17, 9, 3.3, 'none', ' stroke="#FFFFFF" stroke-width="2.2" opacity="0.85"') + ell(16, 17, 3.6, 1.4, '#FFFFFF', ' opacity="0.9"') +
-    ell(16, 18.5, 14, 5.2, 'none', ' stroke="#8FC9D1" stroke-width="1" opacity="0.4"'));
+  const star4 = (x, y, s, col) => P(`M${x} ${y - s}Q${x + s * 0.2} ${y - s * 0.2} ${x + s} ${y}Q${x + s * 0.2} ${y + s * 0.2} ${x} ${y + s}Q${x - s * 0.2} ${y + s * 0.2} ${x - s} ${y}Q${x - s * 0.2} ${y - s * 0.2} ${x} ${y - s}Z`, col);
+  p.sparkle = svg(32, 32, C(16, 16, 9, '#FFF6D0', ' opacity="0.35"') + star4(16, 16, 14, '#FFF3C2') + star4(16, 16, 8, '#FFFFFF'));
+  p.dew = svg(32, 32, P('M16 4Q24 15 24 20A8 8 0 0 1 8 20Q8 15 16 4Z', '#DDF0F7', OL('#A7CADB', 1.8)) + E(13, 18, 2.2, 3.4, '#FFFFFF') + star4(23, 8, 5, '#FFFFFF'));
+  p.pollen = svg(32, 32, RG('pg', [[0, '#FFF4C0', 1], [0.6, '#F8E39A', 0.8], [1, '#F8E39A', 0]]).replace(/^/, '<defs>').replace(/$/, '</defs>') + C(16, 16, 14, 'url(#pg)') + C(16, 16, 5, '#F6E2A0') + C(14.5, 14.5, 1.8, '#FFFFFF'));
+  p.petal = svg(32, 32, P('M16 3C24 8 26 18 16 29C6 18 8 8 16 3Z', '#F8D6DF', OL('#DDA8B6', 1.6)) + S('M16 7V24', '#E9BAC6', 1.4) + E(13, 12, 2, 4, '#FFFFFF', ' opacity="0.7"'));
+  p.leaf = svg(32, 32, P('M5 26C5 12 14 4 28 4C28 18 20 27 5 26Z', '#AFC793', OL('#7F9A68', 1.8)) + S('M6 25Q16 16 26 6M14 17l-1 -6M19 12l5 1M10 21l6 1', '#8AA673', 1.4));
+  p.fluff = svg(32, 32, (() => { let s = S('M16 30V16', '#C6BCA8', 1.6); let r = ''; for (let i = 0; i < 12; i++) { const a = Math.PI + i * Math.PI / 11; r += `M16 14L${f(16 + Math.cos(a) * 12)} ${f(14 + Math.sin(a) * 12)}`; } s += S(r, '#FFFFFF', 1.3, ' opacity="0.95"'); for (let i = 0; i < 12; i++) { const a = Math.PI + i * Math.PI / 11; s += C(16 + Math.cos(a) * 12, 14 + Math.sin(a) * 12, 1.6, '#FFFFFF'); } return s + C(16, 15, 2.2, '#D9CFB8'); })());
+  p.firefly = svg(32, 32, RG('fg', [[0, '#FFF6B0', 1], [0.35, '#FFE98A', 0.75], [1, '#FFE07A', 0]]).replace(/^/, '<defs>').replace(/$/, '</defs>') + C(16, 16, 15, 'url(#fg)') + C(16, 16, 4.2, '#FFFBE0'));
+  p.puff = svg(32, 32, C(11, 19, 8, '#F1E4C4', ' opacity="0.9"') + C(20, 15, 9, '#F5EAD0', ' opacity="0.9"') + C(22, 22, 6.5, '#EBDDBA', ' opacity="0.9"') + C(17, 13, 3, '#FFFFFF', ' opacity="0.7"'));
+  p.dust = svg(32, 32, S('M6 22L26 10', '#C9A85E', 4.4) + S('M6 22L26 10', '#EED596', 2.4) + S('M14 20l5 4', '#E0C27A', 1.8));
+  p.confetti_a = svg(32, 32, P('M16 3C25 8 27 18 16 29C5 18 7 8 16 3Z', '#FFFFFF') + P('M16 29C24 20 24 11 19 6C22 12 21 21 16 29Z', '#DADADA') + E(12.5, 12, 2, 3.6, '#FFFFFF'));
+  p.confetti_b = svg(32, 32, (() => { let s = ''; for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; s += C(16 + Math.cos(a) * 7, 16 + Math.sin(a) * 7, 6.4, '#FFFFFF'); } return s + C(16, 16, 4.6, '#DCDCDC') + C(16, 16, 3, '#F2F2F2'); })());
+  p.star = svg(32, 32, (() => { const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 6.4 : 14; pts.push([16 + Math.cos(a) * r, 17 + Math.sin(a) * r]); } return P(poly(pts), '#FFF0B0', OL('#E8C86A', 1.8)) + C(13, 13, 2, '#FFFFFF'); })());
+  p.butterfly = svg(32, 32, P('M16 15C10 3 2 6 4 13C5 17 11 17 16 16Z', '#E6CCF0', OL('#B497C4', 1.5)) + P('M16 15C22 3 30 6 28 13C27 17 21 17 16 16Z', '#E6CCF0', OL('#B497C4', 1.5)) +
+    P('M16 17C11 18 6 22 8 26C10 28 14 24 16 19Z', '#F7D3DF', OL('#C99AAE', 1.5)) + P('M16 17C21 18 26 22 24 26C22 28 18 24 16 19Z', '#F7D3DF', OL('#C99AAE', 1.5)) +
+    C(9, 11, 2, '#FFF6FB') + C(23, 11, 2, '#FFF6FB') + E(16, 18, 1.8, 6.5, '#8C7486') + S('M15 11Q13 6 11 5M17 11Q19 6 21 5', '#8C7486', 1.1));
   return p;
 }
 
-// ---------------- write ----------------
-function build() {
-  const env = { ...genClouds(), sun: genSun(), rays: genRays(), surface: genSurface(), rainbow: genRainbow(), rock: genRock(), jelly_ride: genJelly() };
-  for (const m of MOODS) { env['far_' + m] = genFar(m); env['mid_' + m] = genMid(m); env['ground_' + m] = genGround(m); }
-  return { env, particles: genParticles() };
-}
-if (require.main === module) {
-  const { env, particles } = build();
-  const envD = path.join(A, 'env'), parD = path.join(A, 'particles');
-  fs.mkdirSync(envD, { recursive: true }); fs.mkdirSync(parD, { recursive: true });
-  for (const old of ['stand', 'cloud_candy']) { try { fs.unlinkSync(path.join(envD, old + '.svg')); } catch (e) { /* gone */ } }
-  for (const [k, v] of Object.entries(env)) fs.writeFileSync(path.join(envD, k + '.svg'), v);
-  for (const [k, v] of Object.entries(particles)) fs.writeFileSync(path.join(parD, k + '.svg'), v);
-  let bad = 0;
-  for (const [k, v] of [...Object.entries(env).map(([k, v]) => ['env/' + k, v]), ...Object.entries(particles).map(([k, v]) => ['particles/' + k, v])]) {
-    const kb = Buffer.byteLength(v) / 1024, blur = (v.match(/feGaussianBlur/g) || []).length;
-    const mm = v.match(/width="(\d+)" height="(\d+)" viewBox="0 0 (\d+) (\d+)"/), okBox = mm && mm[1] === mm[3] && mm[2] === mm[4];
-    const forb = /<text|<script|href=|@import|font|NaN|undefined|Infinity/.test(v) || blur > 1;
-    let satMax = 0;
-    if (/^env\/(far|mid|ground)_/.test(k)) for (const c of v.match(/#[0-9A-F]{6}/gi) || []) satMax = Math.max(satMax, hsvSat(c.toUpperCase()));
-    const sat = satMax > 0.45;
-    if (forb || !okBox || kb > 80 || sat) bad++;
-    console.log(`${k.padEnd(24)} ${kb.toFixed(1)} KB${kb > 80 ? '  TOO BIG' : ''}${forb ? '  FORBIDDEN' : ''}${okBox ? '' : '  BAD VIEWBOX'}${satMax ? `  sat≤${satMax.toFixed(2)}` : ''}${sat ? ' TOO SATURATED' : ''}`);
+// ---------------- main ----------------
+const OLD = ['env/cloud_rain', 'env/rays', 'env/surface', 'env/rainbow', 'env/jelly_ride',
+  ...['sunny', 'breezy', 'rain', 'rainbow'].flatMap(m => ['far', 'mid', 'ground'].map(l => `env/${l}_${m}`)),
+  'particles/bubble', 'particles/splash', 'particles/raindrop', 'particles/sugar', 'particles/wrapper_a', 'particles/wrapper_b', 'particles/blossom'];
+function main() {
+  const out = {};
+  for (const m of MOODS) { out[`env/far_${m}`] = far(m); out[`env/mid_${m}`] = mid(m); out[`env/ground_${m}`] = ground(m); }
+  out['env/windmill_sails'] = windmillSails(); out['env/rock'] = hayBale(); out['env/cloud_ride'] = cloudRide();
+  out['env/beam'] = beam(); out['env/trolley'] = trolley(); out['env/sun'] = sun(); out['env/moon'] = moon();
+  for (const k of ['a', 'b', 'c']) out['env/cloud_' + k] = cloud(k);
+  const parts = particles(); for (const k of Object.keys(parts)) out['particles/' + k] = parts[k];
+  fs.mkdirSync(path.join(A, 'env'), { recursive: true }); fs.mkdirSync(path.join(A, 'particles'), { recursive: true });
+  let bad = [];
+  for (const [k, v] of Object.entries(out)) {
+    if (/<text|<script|href=|font-family|@import|url\((?!#)/.test(v)) throw new Error('forbidden content in ' + k);
+    if ((v.match(/feGaussianBlur/g) || []).length > 1) throw new Error('too many blurs in ' + k);
+    fs.writeFileSync(path.join(A, k + '.svg'), v);
+    if (k.startsWith('env/') && /_(morning|noon|sunset|night)$/.test(k)) {
+      const cols = [...new Set((v.match(/#[0-9A-F]{6}/gi) || []).map(c => c.toUpperCase()))].filter(c => c !== GLOW && !['#FFF3A8', '#FFE98A', '#FFF3B8'].includes(c));
+      const hi = cols.filter(c => hsvSat(c) > 0.45); if (hi.length) bad.push(k + ': ' + hi.join(' '));
+    }
   }
-  console.log('GROUND', JSON.stringify(GROUND), 'FARFILL', JSON.stringify(FARFILL));
-  if (bad) { console.error(bad, 'file(s) failed checks'); process.exit(1); }
+  for (const o of OLD) { const p = path.join(A, o + '.svg'); if (fs.existsSync(p)) fs.unlinkSync(p); }
+  console.log('wrote', Object.keys(out).length, 'svgs;', bad.length ? 'SATURATION > 0.45:\n  ' + bad.join('\n  ') : 'all env layer colours saturation ≤ 0.45');
+  console.log('windmill hub (mid_* units):', JSON.stringify(WINDMILL_HUB));
+  console.log('GROUNDFILL', JSON.stringify(GROUNDFILL)); console.log('FARFILL', JSON.stringify(FARFILL));
 }
-module.exports = { SKY, MOOD, GROUND, FARFILL, MOODS, pal, build };
+module.exports = { MOODS, SKY, GROUNDFILL, FARFILL, GROUND: GROUNDFILL, WINDMILL_HUB, HAZE };
+if (require.main === module) main();

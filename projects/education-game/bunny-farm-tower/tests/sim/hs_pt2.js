@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — playtester's high-speed sim #2 (report-only; never edits game/js).
+// Momo's Farm Tower — playtester's high-speed sim #2 (report-only; never edits game/js).
 //   node tests/sim/hs_pt2.js [--n 40] [--ages 3,4,5,6,7] [--models …] [--config '{…}'] [--patch fadeWrong,…] [--jobs 2] [--tag x]
 // Adds to hs_playtest.js:
 //   · models: wrongFirst (tries every wrong layer before the right one), wrongAlways (always drags a wrong layer while one
@@ -228,7 +228,7 @@ function runOne(o) {
   const dt = 1 / 30, cap = o.cap || 1500;
   let ask = null, round = null, chap = null, t = 0, idleSaid = 0, tDone = null, tRD = null, birdOn = false;
   while (w.state !== 'sessionDone' && t < cap) {
-    w.setBreeze(w.weather === 1 ? (o.breeze != null ? o.breeze : 0.8) : 0.08);
+    w.setBreeze(Math.min(1, 0.03 + Math.abs(w.wind)));
     d.step(dt); w.update(dt); t += dt;
     const now = w.time;
     if (mv) mv.v.update(now);

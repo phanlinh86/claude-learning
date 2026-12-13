@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — GAME-DESIGNER playtest (report-only; never edits game/js). Complements hs_playtest.js with:
+// Momo's Farm Tower — GAME-DESIGNER playtest (report-only; never edits game/js). Complements hs_playtest.js with:
 //   · new child models: hoverer (drags a block over the tower and never lets go), returner (drags it over the tower, then
 //     brings it back down and lets go on the grass), hesitant (holds 3–8 s over the tower before letting go)
 //   · a VOICE model: main.js onEvent() speech calls replayed into a copy of BT.Voice's queue rules (MAXQ 2, stale 5 s,

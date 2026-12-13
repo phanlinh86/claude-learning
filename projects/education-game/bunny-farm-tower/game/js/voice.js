@@ -1,4 +1,4 @@
-/* Momo's Reef Tower — BT.Voice: Momo the little octopus talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Momo's Farm Tower — BT.Voice: Momo the little bunny girl talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   BT.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   BT.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -42,7 +42,7 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Momo is a cheerful little octopus girl: pitch 1.2 (young, bright and warm without going squeaky — iOS voices above ~1.3
+  // Momo is a cheerful little bunny girl: pitch 1.2 (young, bright and warm without going squeaky — iOS voices above ~1.3
   // start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese tones smear.
   var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;
 

@@ -1,10 +1,10 @@
-// Functional QA suite for Momo's Reef Tower — REAL touch input (CDP Input.dispatchTouchEvent) on iPhone/iPad-sized
+// Functional QA suite for Momo's Farm Tower — REAL touch input (CDP Input.dispatchTouchEvent) on iPhone/iPad-sized
 // mobile contexts (isMobile + hasTouch).
 //   node tests/e2e/functional.js                        (all groups)
 //   node tests/e2e/functional.js drag wrong rotate      (only some groups)
 //   JOBS=2 node tests/e2e/functional.js                 (groups run in parallel pages; default 2)
 // Groups: boot lang gate settings flags volume drag wrong miss tap poke multi talk pause visibility rotate idle countup
-//         bot done layout bird tapx words
+//         bot done layout bird tapx words hoist
 // Prints PASS/FAIL per check + a per-group summary, writes tests/out/functional/results.json (+ screenshots),
 // exits 1 on any FAIL. Never edits the game: it only reads BT.debug / world state and touches the screen.
 const { chromium } = require('playwright');
@@ -45,8 +45,8 @@ function badText(s) {
   return null;
 }
 
-/* Leftovers from Koko's Cake Tower (EN + VI). "bee" is allowed only as the spoken name of the letter B. */
-const OLD_RE = /\b(cakes?|cupcakes?|koalas?|koko|cherr(y|ies)|candles?|frosting|icing)\b|bánh kem|bánh ngọt|\bnến\b|anh đào|gấu túi|con ong|\bkoko\b/i;
+/* Leftovers from Koko's Cake Tower and Pip's Reef Tower (EN + VI). "bee" is allowed only as the spoken name of the letter B. */
+const OLD_RE = /\b(cakes?|cupcakes?|koalas?|koko|cherr(y|ies)|candles?|frosting|icing|reef|seas?|ocean|octopus|bubbles?|pearls?|starfish|jellyfish|puffer|shells?|coral|seabed|underwater)\b|bánh kem|bánh ngọt|\bnến\b|anh đào|gấu túi|con ong|\bkoko\b|biển|san hô|bạch tuộc|sao biển|con sứa|vỏ sò|bong bóng|cá nóc/i;
 function oldWord(s) {
   s = String(s || '');
   if (OLD_RE.test(s)) return true;
@@ -77,7 +77,7 @@ async function waitTitle(page) {
  * is trimmed at 600), every world.pointerDown call and every setViewport. */
 async function installEv(page) {
   await page.evaluate(() => {
-    const DONE_T = new Set(['towerDone', 'carrot', 'carrotOn', 'count', 'blow', 'flowersOut', 'sprinkles', 'roundDone']);
+    const DONE_T = new Set(['towerDone', 'carrot', 'carrotOn', 'count', 'superHop', 'grabCarrot', 'munch', 'blow', 'flowersOut', 'sprinkles', 'roundDone']);
     window.__ev = window.__ev || []; window.__downs = window.__downs || 0; window.__vl = window.__vl || [];
     window.__downLog = window.__downLog || []; window.__vpLog = window.__vpLog || [];
     if (BT.Voice && !BT.Voice.__hooked) {
@@ -91,7 +91,7 @@ async function installEv(page) {
     const o = w._emit;
     w._emit = function (e) {
       const c = Object.assign({ at: performance.now(), wt: this.time, ph: this.phase, st: this.state, lv: this.level, rd: this.round, vl: window.__vl.length }, e);
-      if (DONE_T.has(e.type)) { c.nc = this.flowers ? this.flowers.length : -1; c.nt = this.tower ? this.tower.blocks.length : -1; c.lit = (this.flowers || []).filter(k => k.lit > 0.5).length; }
+      if (DONE_T.has(e.type)) { c.nc = this.flowers ? this.flowers.length : -1; c.nt = this.tower ? this.tower.blocks.length : -1; c.lit = (this.flowers || []).filter(k => k.lit > 0.5).length; c.gs = this.goal ? this.goal.state : null; c.hop = this.momoHop ? this.momoHop.state : null; }
       if (e.talk) c.tk = { promptKey: e.talk.promptKey, params: e.talk.params, answerId: e.talk.answerId };
       delete c.talk; delete c.block; delete c.want;
       window.__ev.push(c);
@@ -117,10 +117,10 @@ async function installEv(page) {
     };
   });
 }
-/* The done sequence of every finished tower: towerDone → carrot → carrotOn → count 1…n → blow → flowersOut → sprinkles →
- * roundDone (n = layers), flowers = n (lit before the blow), total countAt + (n−1)·countStep + blow 0.45 + out 0.45 +
- * sprinkles 0.3 + roundDone 0.4 = 1.8 + 0.45·n s game time (± 0.25; 3.6 s at n = 4 as the unit test). Returns problems. */
-const DONE_TYPES = ['towerDone', 'carrot', 'carrotOn', 'count', 'blow', 'flowersOut', 'sprinkles', 'roundDone'];
+/* The done sequence of every finished tower (farm): towerDone → carrot (→ carrotOn) → count 1…n → superHop → grabCarrot
+ * (carrot 'held', Momo in the air) → munch → flowersOut → sprinkles → roundDone (n = crates), sunflowers = n, all lit
+ * before the hop. Timing: towerDone→roundDone between 1.5 s and 4.5 + 0.45·n s game time. Returns problems. */
+const DONE_TYPES = ['towerDone', 'carrot', 'carrotOn', 'count', 'superHop', 'grabCarrot', 'munch', 'flowersOut', 'sprinkles', 'roundDone'];
 const doneSeq = page => page.evaluate(T => {
   const ev = window.__ev.filter(e => T.includes(e.type)), out = [];
   let towers = 0;
@@ -130,17 +130,18 @@ const doneSeq = page => page.evaluate(T => {
     if (j < 0) { if (i < ev.length - 1) out.push(`tower @${ev[i].lv}:${ev[i].rd}: no roundDone after towerDone`); continue; }
     towers++;
     const seq = ev.slice(i, j + 1), n = ev[i].n, tag = `tower ${ev[i].lv}:${ev[i].rd} n=${n}`;
-    const want = ['towerDone', 'carrot', 'carrotOn'].concat(Array(n).fill('count'), ['blow', 'flowersOut', 'sprinkles', 'roundDone']);
-    const got = seq.map(e => e.type);
-    if (got.join() !== want.join()) out.push(`${tag}: order ${got.join('>')}`);
+    const want = ['towerDone', 'carrot'].concat(Array(n).fill('count'), ['superHop', 'grabCarrot', 'munch', 'flowersOut', 'sprinkles', 'roundDone']);
+    const got = seq.map(e => e.type).filter(t => t !== 'carrotOn');
+    if (got.join() !== want.join()) out.push(`${tag}: order ${seq.map(e => e.type).join('>')}`);
     const cnt = seq.filter(e => e.type === 'count');
-    if (cnt.map(e => e.i).join() !== want.filter(t => t === 'count').map((_, k) => k + 1).join() || cnt.some(e => e.n !== n)) out.push(`${tag}: count i ${cnt.map(e => e.i + '/' + e.n).join()}`);
-    if (ev[i].nt !== n) out.push(`${tag}: towerDone n ≠ tower layers ${ev[i].nt}`);
-    const co = seq.find(e => e.type === 'flowersOut'), bl = seq.find(e => e.type === 'blow');
-    if (!co || co.n !== n || co.nc !== n) out.push(`${tag}: flowersOut n=${co && co.n}, flowers=${co && co.nc}`);
-    if (bl && (bl.nc !== n || bl.lit !== n)) out.push(`${tag}: at blow flowers=${bl.nc} lit=${bl.lit}`);
-    const dt = ev[j].wt - ev[i].wt, exp = 1.8 + 0.45 * n;
-    if (Math.abs(dt - exp) > 0.25) out.push(`${tag}: towerDone→roundDone ${dt.toFixed(2)} s (want ${exp.toFixed(2)})`);
+    if (cnt.map(e => e.i).join() !== want.filter(t => t === 'count').map((_, k) => k + 1).join() || cnt.some(e => e.n != null && e.n !== n)) out.push(`${tag}: count i ${cnt.map(e => e.i + '/' + e.n).join()}`);
+    if (ev[i].nt !== n) out.push(`${tag}: towerDone n ≠ tower crates ${ev[i].nt}`);
+    const co = seq.find(e => e.type === 'flowersOut'), hop = seq.find(e => e.type === 'superHop'), gr = seq.find(e => e.type === 'grabCarrot');
+    if (!co || co.nc !== n) out.push(`${tag}: flowersOut flowers=${co && co.nc}`);
+    if (hop && (hop.nc !== n || hop.lit !== n)) out.push(`${tag}: at superHop sunflowers=${hop.nc} lit=${hop.lit}`);
+    if (gr && gr.gs !== 'held') out.push(`${tag}: at grabCarrot goal.state=${gr.gs} (want held)`);
+    const dt = ev[j].wt - ev[i].wt;
+    if (dt < 1.5 || dt > 4.5 + 0.45 * n) out.push(`${tag}: towerDone→roundDone ${dt.toFixed(2)} s`);
   }
   return { towers, out };
 }, DONE_TYPES);
@@ -246,7 +247,7 @@ async function gBoot(check) {
     const st = await c.page.evaluate(() => ({ mode: BT.debug.mode, title: !document.getElementById('scrTitle').classList.contains('hidden'),
       loading: !document.getElementById('loading').classList.contains('hidden'), logo: document.querySelector('.logo').textContent.trim(),
       play: document.getElementById('btnPlay').getBoundingClientRect().toJSON(), W: BT.debug.getState().W, H: BT.debug.getState().H, sw: document.documentElement.scrollWidth, iw: innerWidth }));
-    check(`boot/${d.name}: title shown, loader gone, logo "Momo's Reef Tower"`, st.mode === 'title' && st.title && !st.loading && /Momo/.test(st.logo) && /Reef Tower/.test(st.logo), st);
+    check(`boot/${d.name}: title shown, loader gone, logo "Momo's Farm Tower"`, st.mode === 'title' && st.title && !st.loading && /Momo/.test(st.logo) && /Farm Tower/.test(st.logo), st);
     check(`boot/${d.name}: play button on screen & ≥ 60 px`, st.play.width >= 60 && st.play.left >= 0 && st.play.right <= d.viewport.width && st.play.bottom <= d.viewport.height, st.play);
     check(`boot/${d.name}: logical short side 720`, Math.min(st.W, st.H) === 720, { W: st.W, H: st.H });
     check(`boot/${d.name}: no horizontal overflow`, st.sw <= st.iw + 1, { sw: st.sw, iw: st.iw });
@@ -277,20 +278,20 @@ async function gLang(check) {
     title: document.title, lang: document.documentElement.lang, on: [...document.querySelectorAll('.title-screen [data-lang]')].filter(b => b.classList.contains('on')).map(b => b.dataset.lang),
     tag: document.getElementById('tagline').textContent, age: document.getElementById('titleAge').textContent }));
   const a = await read();
-  check('lang: default EN title/logo (Momo’s / Reef Tower)', a.lang === 'en' && /Momo/.test(a.l1) && /Reef Tower/.test(a.l2) && /Reef Tower/.test(a.title) && a.on.join() === 'en', a);
+  check('lang: default EN title/logo (Momo’s / Farm Tower)', a.lang === 'en' && /Momo/.test(a.l1) && /Farm Tower/.test(a.l2) && /Farm Tower/.test(a.title) && a.on.join() === 'en', a);
   await tapEl(c, '.title-screen [data-lang="vi"]');
   const b = await read();
-  check('lang: VI chip → logo "Bạch Tuộc Momo" / "Tháp San Hô", document.title, html lang', b.lang === 'vi' && b.l1 === 'Bạch Tuộc Momo' && b.l2 === 'Tháp San Hô' && /Tháp San Hô/.test(b.title) && b.on.join() === 'vi', b);
+  check('lang: VI chip → logo "Thỏ Momo" / "Xếp Tháp Nông Trại", document.title, html lang', b.lang === 'vi' && b.l1 === 'Thỏ Momo' && b.l2 === 'Xếp Tháp Nông Trại' && /Nông Trại/.test(b.title) && b.on.join() === 'vi', b);
   check('lang: VI tagline / age translated (diacritics)', VI_RE.test(b.tag) && !badText(b.tag) && /Tuổi/.test(b.age), b);
   const vl = await c.page.evaluate(() => window.__vl.slice(-1)[0]);
   check('lang: switching says a welcome line in VI', vl && vl.lang === 'vi' && !badText(vl.text) && VI_RE.test(vl.text), vl);
   await c.page.reload(); await waitTitle(c.page);
   const r = await read();
-  check('lang: VI choice persists across reload', r.lang === 'vi' && r.l1 === 'Bạch Tuộc Momo', r);
+  check('lang: VI choice persists across reload', r.lang === 'vi' && r.l1 === 'Thỏ Momo', r);
   await installEv(c.page);
   await tapEl(c, '.title-screen [data-lang="en"]');
   const e = await read();
-  check('lang: back to EN', e.lang === 'en' && /Reef Tower/.test(e.title) && e.l1 !== 'Bạch Tuộc Momo', e);
+  check('lang: back to EN', e.lang === 'en' && /Farm Tower/.test(e.title) && e.l1 !== 'Thỏ Momo', e);
   // in-game bubble language
   await c.page.goto(srv.url + '?mute=1&seed=5&lang=vi'); await waitTitle(c.page); await installEv(c.page);
   await begin(c);
@@ -364,7 +365,7 @@ async function gFlags(check) {
   const ctx = await browser.newContext(ctxOpts(DEV.iphoneP));
   const c = await open(DEV.iphoneP, 'mute=1&lang=vi&age=7&speed=2&seed=9', { ctx });
   const t1 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, ls: localStorage.getItem('bt:settings') }));
-  check('flags: ?lang=vi&age=7 applied for the session', t1.l1 === 'Bạch Tuộc Momo' && /7/.test(t1.age), t1);
+  check('flags: ?lang=vi&age=7 applied for the session', t1.l1 === 'Thỏ Momo' && /7/.test(t1.age), t1);
   check('flags: nothing saved just by loading with flags', t1.ls == null, t1.ls);
   await begin(c);
   check('flags: ?age=7 is played', (await c.page.evaluate(() => BT.debug.world.age)) === 7);
@@ -378,7 +379,7 @@ async function gFlags(check) {
   await tapEl(c, '#btnSettingsDone');
   await c.page.goto(srv.url + '?mute=1'); await waitTitle(c.page);
   const t2 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, s: BT.debug.getState().settings, sp: BT.debug.getState().speed }));
-  check('flags: without flags → saved EN, age 4, normal speed again', t2.l1 !== 'Bạch Tuộc Momo' && /Momo/.test(t2.l1) && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
+  check('flags: without flags → saved EN, age 4, normal speed again', t2.l1 !== 'Thỏ Momo' && /Momo/.test(t2.l1) && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
   check('flags: zero console errors', c.errors.length === 0, c.errors);
   await ctx.close();
 }
@@ -460,7 +461,7 @@ async function gDrag(check) {
     const rd = await evOf(c.page, 'roundDone'), cnt = (await evOf(c.page, 'count')).map(e => e.i);
     check(`${tag}: tower done → count 1…n bottom-up, roundDone 3 stars`, rd.length === 1 && rd[0].stars === 3 && cnt.join() === [...Array(s0.asks)].map((_, i) => i + 1).join(), { rd, cnt });
     const ds = await doneSeq(c.page);
-    check(`${tag}: done sequence towerDone→carrot→carrotOn→count×n→blow→flowersOut→sprinkles→roundDone, flowers = layers, timing`, ds.towers === 1 && ds.out.length === 0, ds);
+    check(`${tag}: done sequence towerDone→carrot→count×n→superHop→grabCarrot→munch→flowersOut→sprinkles→roundDone, sunflowers = crates, timing`, ds.towers === 1 && ds.out.length === 0, ds);
     await shot(c, 'drag-done');
     await c.page.waitForFunction(() => BT.debug.world.round === 1 && BT.debug.world.phase === 'ask', null, { timeout: 15000 }).catch(() => {});
     await sleep(800);
@@ -572,8 +573,8 @@ async function gMiss(check) {
   }
 }
 
-/* TAP TO SEND: a short tap (< 24 px, < 0.35 s) on a block names it, wraps it in a bubble and sends it to the tower:
- * a wrong block bonks off and drifts home (kind words, tower unchanged); the right block sinks onto the tower (stack). */
+/* TAP TO SEND: a short tap (< 24 px, < 0.35 s) on a crate names it and the barn hoist carries it to the tower:
+ * a wrong crate bonks off and arcs home (kind words, tower unchanged); the right crate drops onto the tower (stack). */
 async function gTap(check) {
   for (const [d, lang] of [[DEV.iphoneP, 'en'], [DEV.ipadL, 'vi'], [DEV.iphoneL, 'en']]) {
     const c = await open(d, `mute=1&seed=29&age=4&lang=${lang}`);
@@ -981,7 +982,7 @@ async function gBot(check) {
     const wrongLang = vl.filter(t => !t.startsWith(lang + '|'));
     check(`${tag}: every voice line in ${lang}`, wrongLang.length === 0, wrongLang.slice(0, 5));
     const old = vl.filter(t => oldWord(t.slice(3)));
-    check(`${tag}: no Koko-era words (cake/koala/cherry/candle/bee) in any voice line`, old.length === 0, [...new Set(old)].slice(0, 6));
+    check(`${tag}: no cake/reef-era words (cake/koala/sea/bubble/octopus/bee) in any voice line`, old.length === 0, [...new Set(old)].slice(0, 6));
     const neg = vl.filter(t => NEG_RE.test(t.slice(3)));
     check(`${tag}: no negative words in any voice line`, neg.length === 0, [...new Set(neg)].slice(0, 6));
     if (lang === 'vi') { const viShare = vl.filter(t => VI_RE.test(t)).length / Math.max(1, vl.length); check(`${tag}: VI lines carry Vietnamese diacritics (≥ 80 %)`, viShare >= 0.8, { viShare, sample: vl.filter(t => !VI_RE.test(t)).slice(0, 8) }); }
@@ -1196,7 +1197,7 @@ async function gTapX(check) {
     check(`${tag}: wrong tap → lift > fall > bounce > home > rest, wrong event, back home`, gotW && home1 && /lift/.test(bs.states) && /bounce/.test(bs.states) && /home/.test(bs.states), bs);
     check(`${tag}: wrong tap counts as a miss (askMisses 1), tower unchanged, no hint yet`, w1.length === 1 && w1[0].misses === 1 && s1.askMisses === 1 && s1.tower === s0.tower && (await evOf(c.page, 'hint')).length === 0, { w1, s1 });
     check(`${tag}: the bounce is gentle: block always on screen, home within 2.5 s, tower sway ≤ 0.12 rad`, bs.off === 0 && bs.dur <= 2.5 && bs.maxTheta <= 0.12, bs);
-    check(`${tag}: bounce/home speed stays watery (peak ≤ 2.5 × sink terminal 420 = 1050 px/s; now ${bs.peak})`, bs.peak <= 1050, bs);
+    check(`${tag}: bounce/home speed stays gentle (peak ≤ 2400 px/s; now ${bs.peak})`, bs.peak <= 2400, bs);
     // --- wrong tap #2 (same or other wrong block) → hint on the right block, glow
     await waitAsk(c.page).catch(() => {}); await sleep(200);
     await clearEv(c.page);
@@ -1208,7 +1209,7 @@ async function gTapX(check) {
     const gl = await c.page.evaluate(() => { const w = BT.debug.world, p = w.pieceById(BT.debug.answerId()); return { glow: p && p.glow, glowT: p && p._glowT, hand: w.hintHand && w.hintHand.pieceId, misses: w.askMisses }; });
     check(`${tag}: 2nd wrong TAP → hint on the right block, it glows, ghost hand on it`, h.length === 1 && h[0].pieceId === aid && gl.glow > 0.05 && gl.hand === aid && gl.misses === 2, { h, gl, ev: await evTypes(c.page) });
     await shot(c, 'tapx-hint');
-    // --- taps during the lift are ignored: tap right, then tap it again + the other block while it rides the bubble
+    // --- taps during the hoist are ignored: tap right, then tap it again + the other crate while it hangs on the hook
     await waitAsk(c.page).catch(() => {}); await sleep(350);
     await clearEv(c.page);
     pl = await piecesInfo(c.page);
@@ -1291,16 +1292,16 @@ async function gTapX(check) {
   }
 }
 
-/* Every text string (EN + VI) and the title/settings DOM: no Koko-era words. */
+/* Every text string (EN + VI) and the title/settings DOM: no cake- or reef-era words. */
 async function gWords(check) {
   const c = await open(DEV.iphoneP, 'mute=1');
   for (const lang of ['en', 'vi']) {
     const bad = await c.page.evaluate(lang => BT.I18N.keys(lang).map(k => [k, BT.I18N.raw(lang, k)]).filter(([, v]) => v != null).map(([k, v]) => [k, Array.isArray(v) ? v.join(' | ') : typeof v === 'object' ? JSON.stringify(v) : String(v)]), lang);
     const hits = bad.filter(([, v]) => oldWord(v));
-    check(`words: no cake/koala/cherry/candle/bee words in any ${lang} string (${bad.length} keys)`, hits.length === 0, hits.slice(0, 8));
+    check(`words: no cake/reef/sea/bubble/octopus/bee words in any ${lang} string (${bad.length} keys)`, hits.length === 0, hits.slice(0, 8));
     if (lang === 'vi') await tapEl(c, '.title-screen [data-lang="vi"]');
     const dom = await c.page.evaluate(() => document.body.innerText + ' ' + document.title);
-    check(`words: page text (${lang}) has no Koko-era words`, !oldWord(dom), (dom.match(OLD_RE_SRC) || []).slice(0, 5));
+    check(`words: page text (${lang}) has no cake/reef-era words`, !oldWord(dom), (dom.match(OLD_RE_SRC) || []).slice(0, 5));
   }
   check('words: zero console errors', c.errors.length === 0, c.errors);
   await c.close();
@@ -1313,9 +1314,124 @@ async function pool(items, n, fn) {
   await Promise.all(ws);
 }
 
+/* THE BARN HOIST: a real tap on the right crate → the hook drops and clicks on (hook), the rope reels in (creak) while the
+ * crate swings as a pendulum (|rot| ≤ 0.35), the trolley ends over the drop point, the hook opens (hookOpen), the crate
+ * drops onto the tower (land {hay}, stack), the empty hook reels back (pieceId null). A wrong crate is hoisted too and
+ * comes home. The "hook" line is spoken at most once a session. Rotation mid-reel still stacks.
+ * Then the SUPER HOP: crouch → air → land, Momo rises, grabs the carrot in the air beside (never over) the tower, munches. */
+const startHoistRec = page => page.evaluate(() => {
+  window.__hr = []; window.__hrOn = true;
+  const loop = () => {
+    if (!window.__hrOn) return;
+    const w = BT.debug.world, H = w.hoist, L = w.layout;
+    let J = null; try { J = typeof w.momoJump === 'function' ? w.momoJump() : null; } catch (e) { J = null; }
+    const p = H && H.pieceId != null ? w.pieceById(H.pieceId) : null;
+    window.__hr.push({ t: w.time, ph: H && H.phase, x: H && H.x, L: H && H.ropeLen, open: H && H.hookOpen, pid: H ? H.pieceId : undefined, pst: p && p.state, rot: p ? p.rot || 0 : 0,
+      jst: J && J.state, jdx: J ? J.dx || 0 : 0, jdy: J ? J.dy || 0 : 0, gs: w.goal && w.goal.state, mx: L.momo && L.momo.x, tx: L.tower && L.tower.x, LW: L.LW, ev: window.__ev.length });
+    if (window.__hr.length > 4000) window.__hr.splice(0, 1000);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+});
+const stopHoistRec = page => page.evaluate(() => { window.__hrOn = false; return window.__hr; });
+const towerDoneSeen = page => page.evaluate(() => window.__ev.some(e => e.type === 'towerDone'));
+async function gHoist(check) {
+  for (const d of [DEV.iphoneP, DEV.ipadL, DEV.iphoneL]) {
+    const c = await open(d, 'mute=1&seed=13&age=4');
+    const tag = `hoist/${d.name}`;
+    await begin(c); await sleep(800);
+    const geo = await c.page.evaluate(() => { const L = BT.debug.world.layout, s = L.beam && BT.debug.toScreen(L.beam.x0, L.beam.y), e = L.beam && BT.debug.toScreen(L.beam.x1, L.beam.y); return { beam: L.beam || null, s, e, hoist: BT.debug.world.hoist || null }; });
+    check(`${tag}: layout.beam {y, x0 < x1} on screen and w.hoist exists`, geo.beam && geo.beam.x0 < geo.beam.x1 && geo.s.y > 0 && geo.s.y < d.viewport.height && geo.s.x >= 0 && geo.e.x <= d.viewport.width && !!geo.hoist, geo);
+    if (!geo.beam || !geo.hoist) { check(`${tag}: zero console errors`, c.errors.length === 0, c.errors); await c.close(); continue; }
+    // --- right crate: the full hoist
+    await clearEv(c.page);
+    const n0 = await towerN(c.page), v0 = await vlen(c.page);
+    const r = (await piecesInfo(c.page)).find(i => i.right);
+    await startHoistRec(c.page);
+    await tapAt(c, r, 70);
+    await sleep(450); await shot(c, 'hoist-reel');
+    const ok = await waitEv(c.page, 'stack', 5000);
+    await sleep(700);
+    const rec = await stopHoistRec(c.page);
+    const ev = await c.page.evaluate(() => window.__ev.map(e => ({ t: e.type, wt: e.wt, x: e.x, y: e.y, hay: e.hay, id: e.pieceId })));
+    const types = ev.map(e => e.t).filter(t => ['tapPiece', 'hook', 'creak', 'hookOpen', 'land', 'stack'].includes(t));
+    check(`${tag}: tap → tapPiece > hook > creak > hookOpen > land > stack (each once)`, ok && types.join() === 'tapPiece,hook,creak,hookOpen,land,stack', types);
+    const phases = [...new Set(rec.map(q => q.ph).filter(Boolean))];
+    check(`${tag}: hoist phases reach → reel → let → back seen`, ['reach', 'reel', 'let', 'back'].every(p => phases.includes(p)), phases);
+    const reel = rec.filter(q => q.ph === 'reel');
+    check(`${tag}: during the reel the crate hangs on the hook (pieceId = it, state lift)`, reel.length > 3 && reel.every(q => q.pid === r.id && q.pst === 'lift'), reel.slice(0, 3));
+    const maxRot = Math.max(0, ...reel.map(q => Math.abs(q.rot)));
+    check(`${tag}: the crate swings like a pendulum, gently (0.005 < max |rot| ≤ 0.36)`, maxRot > 0.005 && maxRot <= 0.36, maxRot);
+    const ho = ev.find(e => e.t === 'hookOpen'), tp = ev.find(e => e.t === 'tapPiece'), st = ev.find(e => e.t === 'stack'), ld = ev.find(e => e.t === 'land');
+    const dropX = await c.page.evaluate(() => BT.debug.world.dropPoint ? BT.debug.world.dropPoint().x : null);
+    // hookOpen carries the trolley x at the moment the hook opens (rAF samples are too coarse for a fast trolley)
+    const atOpen = ho ? (ho.x != null ? ho.x : (rec.find(q => q.t >= ho.wt - 0.001) || {}).x) : null;
+    check(`${tag}: the trolley is over the drop point when the hook opens (± 12 px)`, atOpen != null && dropX != null && Math.abs(atOpen - dropX) <= 12, { atOpen, dropX });
+    check(`${tag}: whole send ≤ 1.6 s game time (tap → stack)`, tp && st && st.wt - tp.wt <= 1.6, tp && st && +(st.wt - tp.wt).toFixed(2));
+    check(`${tag}: the landing is a wooden clonk with hay dust (land.hay)`, ld && ld.hay === true, ld);
+    const back = rec.slice(-5);
+    check(`${tag}: afterwards the empty hook is back (pieceId null)`, back.length && back.every(q => q.pid == null), back.map(q => [q.ph, q.pid]));
+    check(`${tag}: tower +1`, (await towerN(c.page)) === n0 + 1);
+    const hookLines = await c.page.evaluate(() => { if (!BT.I18N.raw) return []; return [].concat(BT.I18N.raw('en', 'hook') || [], BT.I18N.raw('vi', 'hook') || []).map(String); });
+    // --- a wrong crate: hoisted too, bonks off, comes home
+    await waitAsk(c.page, 8000).catch(() => {}); await sleep(300);
+    if ((await wstate(c.page)).phase === 'ask' && !(await towerDoneSeen(c.page))) {
+      await clearEv(c.page);
+      const wr = (await piecesInfo(c.page)).find(i => !i.right);
+      if (wr) {
+        await tapAt(c, wr, 70);
+        const gotW = await waitEv(c.page, 'wrong', 5000);
+        const home = await waitRest(c.page, wr.id, 6000);
+        const evw = await evTypes(c.page);
+        check(`${tag}: wrong crate → hoisted (hook) → wrong → back home, tower unchanged`, gotW && home && evw.includes('hook') && !evw.includes('stack') && (await towerN(c.page)) === n0 + 1, evw);
+      }
+    }
+    const said = (await vsince(c.page, v0)).filter(l => hookLines.some(h => h && l.includes(h)));
+    check(`${tag}: the "hook" line is spoken at most once in the session`, said.length <= 1, said);
+    // --- rotation mid-reel: the hanging crate still ends on the tower
+    await c.page.waitForFunction(() => !BT.debug.world._locked(), null, { timeout: 5000 }).catch(() => {});
+    await waitAsk(c.page, 8000).catch(() => {});
+    if ((await wstate(c.page)).phase === 'ask' && !(await towerDoneSeen(c.page))) {
+      await clearEv(c.page); await sleep(300);
+      const r2 = (await piecesInfo(c.page)).find(i => i.right), n1 = await towerN(c.page), rd0 = (await wstate(c.page)).round;
+      await tapAt(c, r2, 60);
+      await c.page.waitForFunction(() => BT.debug.world.hoist && BT.debug.world.hoist.phase === 'reel', null, { timeout: 2000, polling: 'raf' }).catch(() => {});
+      const ph = await c.page.evaluate(() => BT.debug.world.hoist && BT.debug.world.hoist.phase);
+      const other = d === DEV.iphoneP ? DEV.iphoneL : d === DEV.iphoneL ? DEV.iphoneP : DEV.ipadP;
+      await c.page.setViewportSize(other.viewport); await sleep(300);
+      const ok2 = await waitEv(c.page, 'stack', 5000); await sleep(400);
+      const au = await sceneAudit(c.page), ws = await wstate(c.page);
+      check(`${tag}: rotated → ${other.name} mid-hoist (${ph}) → the crate still lands on the tower, scene on screen`, ph === 'reel' && ok2 && (ws.tower === n1 + 1 || ws.round > rd0 || ws.phase === 'done') && au.length === 0, { ph, ok2, ws, au });
+      await c.page.setViewportSize(d.viewport); await sleep(400);
+    }
+    // --- finish the tower and watch the SUPER HOP
+    await startHoistRec(c.page);
+    for (let k = 0; k < 6 && !(await towerDoneSeen(c.page)); k++) {
+      await waitAsk(c.page, 8000).catch(() => {});
+      if (await towerDoneSeen(c.page)) break;
+      const rr = (await piecesInfo(c.page)).find(i => i.right); if (!rr) break;
+      await tapAt(c, rr, 60); await waitEv(c.page, 'stack', 5000); await sleep(150);
+    }
+    const gotGrab = await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'grabCarrot'), null, { timeout: 10000 }).then(() => true).catch(() => false);
+    await sleep(150); await shot(c, 'superhop');
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'roundDone'), null, { timeout: 10000 }).catch(() => {});
+    const hr = await stopHoistRec(c.page);
+    const jst = [...new Set(hr.map(q => q.jst).filter(Boolean))];
+    const minDy = Math.min(0, ...hr.map(q => q.jdy));
+    const grabEv = (await evOf(c.page, 'grabCarrot'))[0], gAt = grabEv ? hr.find(q => q.t >= grabEv.wt - 0.001) : null;
+    check(`${tag}: super hop: momoJump states crouch → air → land, Momo rises ≥ 40 px`, gotGrab && ['crouch', 'air', 'land'].every(s => jst.includes(s)) && minDy <= -40, { jst, minDy, gotGrab });
+    check(`${tag}: grabs the carrot in the air (state air, goal held) beside the tower, never over a crate`, gAt && gAt.jst === 'air' && gAt.gs === 'held' && gAt.mx + gAt.jdx <= gAt.tx - gAt.LW * 0.5, gAt);
+    check(`${tag}: munch after landing`, (await evTypes(c.page)).includes('munch'), await evTypes(c.page));
+    const ds = await doneSeq(c.page);
+    check(`${tag}: done sequence in order`, ds.towers >= 1 && ds.out.length === 0, ds);
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
 const GROUPS = { boot: gBoot, lang: gLang, gate: gGate, settings: gSettings, flags: gFlags, volume: gVolume, drag: gDrag, wrong: gWrong,
   miss: gMiss, tap: gTap, poke: gPoke, multi: gMulti, talk: gTalk, pause: gPause, visibility: gVisibility, rotate: gRotate,
-  idle: gIdle, countup: gCountUp, bot: gBot, done: gDone, layout: gLayout, bird: gBird, tapx: gTapX, words: gWords };
+  idle: gIdle, countup: gCountUp, bot: gBot, done: gDone, layout: gLayout, bird: gBird, tapx: gTapX, words: gWords, hoist: gHoist };
 
 (async () => {
   const bad = ONLY.filter(g => !GROUPS[g]);
@@ -1324,7 +1440,7 @@ const GROUPS = { boot: gBoot, lang: gLang, gate: gGate, settings: gSettings, fla
   browser = await chromium.launch();
   const T0 = Date.now();
   // heavy groups first so the pool finishes evenly
-  const order = ['bot', 'layout', 'rotate', 'countup', 'done', 'talk'];
+  const order = ['bot', 'layout', 'rotate', 'hoist', 'countup', 'done', 'talk'];
   const names = Object.keys(GROUPS).filter(g => !ONLY.length || ONLY.includes(g)).sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)));
   const time = {};
   await pool(names, JOBS, async g => {

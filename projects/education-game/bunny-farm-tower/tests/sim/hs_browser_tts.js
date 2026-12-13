@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Momo's Reef Tower — the REAL page at speed 1 with the bot and a MOCK speechSynthesis (duration model: en 12 / vi 14 chars/s
+// Momo's Farm Tower — the REAL page at speed 1 with the bot and a MOCK speechSynthesis (duration model: en 12 / vi 14 chars/s
 // at rate 0.9 + 0.25 s start latency, cancel → 'interrupted'), so the real main.js + voice.js queue decides which lines are
 // heard, cut, dropped or stale. Report-only.
 //   NODE_PATH=$(npm root -g) node tests/sim/hs_browser_tts.js [--age 4] [--langs en,vi] [--level 0] [--chapters 1] [--vp ipad-landscape,iphone-portrait]

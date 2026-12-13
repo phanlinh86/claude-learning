@@ -1,4 +1,4 @@
-/* BT main (Momo's Reef Tower) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
+/* BT main (Momo's Farm Tower) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
  * world events into voice, sound, effects and UI. */
 (function (BT) {
   'use strict';
@@ -13,6 +13,8 @@
   };
   const T = (key, p) => (BT.I18N ? BT.I18N.t(curLang(), key, Object.assign({ child: S.name || '' }, p || {})) : key);
   const NAME = (kind, v) => (BT.I18N ? BT.I18N.name(curLang(), kind, v) : String(v));
+  // the weather API: setMood(i) per the farm contract (setWeather kept as the older name)
+  const wxSet = (i, opt) => { if (!weather) return; if (weather.setMood) weather.setMood(i, opt || {}); else if (weather.setWeather) weather.setWeather(i, opt || {}); };
 
   /* ---------- settings (URL flags never saved) ---------- */
   const DEF = { age: 4, lang: (navigator.language || 'en').toLowerCase().startsWith('vi') ? 'vi' : 'en', name: '', sfx: true, music: true, voice: true, mic: true, volume: 1 };
@@ -29,6 +31,7 @@
   let speed = FLAGS.speed, autoRestart = FLAGS.autorestart;
   let view = { W: 960, H: 720, s: 1, left: 0, top: 0, ins: { top: 0, right: 0, bottom: 0, left: 0 } };
   const stats = { sessions: 0, rounds: 0, correct: 0, wrong: 0, misses: 0, talks: 0, talkRight: 0, frames: 0, slowFrames: 0 };
+  let hoistSaid = false;           // the "Up it goes!" line: only on the first hoist of a session
   let lastBoop = 0, surpriseLine = '', promptUntil = 0, lastWrongSay = 0, idleSaid = 0, lastName = '', shownStars = 0, lastRoundEvt = null, lastGrabSay = 0, lastPraise = 0, lastMissSay = 0;
 
   /* ---------- sizing ---------- */
@@ -82,8 +85,6 @@
     // the world re-lays out the tray, the tower and the goal itself in setViewport (rotation mid-drag is safe)
     weather.resize(view.W, view.H);
     if (world.layout && world.layout.groundY) weather.groundY = world.layout.groundY;
-    weather.surfaceY = ((view.ins && view.ins.top) || 0) + 40;      // rain ripples land on the water surface
-    if (world.layout && world.layout.momo) weather.momo = { x: world.layout.momo.x + 30, y: world.layout.momo.y - world.layout.momo.h * 0.5 };
     placeBubble();
     updateHudStarTarget();
   }
@@ -146,7 +147,7 @@
     world.newSession({ lastTopics: world.lastTopics });
     if (world.levels) BT.Storage.setJSON('lastTopics', world.levels);
     if (FLAGS.level != null) world.startLevel(Math.max(0, Math.min(3, FLAGS.level | 0)));
-    shownStars = 0; BT.UI.setStars(0); lastAsk = null; lastPromptText = ''; surpriseLine = '';
+    shownStars = 0; BT.UI.setStars(0); lastAsk = null; lastPromptText = ''; surpriseLine = ''; hoistSaid = false;
     mode = 'play';
     BT.UI.only(); BT.UI.show('hud'); BT.UI.say('');
     BT.Audio.setMood(world.level || 0); BT.Audio.startMusic();
@@ -160,7 +161,7 @@
     BT.Audio.stopMusic();
     BT.UI.only('scrTitle'); BT.UI.show('hud', false); BT.UI.say('');
     BT.UI.setTitleInfo(progress.totalStars, curAge(), curLang());
-    weather.setWeather(0, {}); if (weather.party) weather.party(false);
+    wxSet(0, {}); if (weather.party) weather.party(false); if (weather.setNight) weather.setNight(false, {});
   }
   function pause() {
     if (mode !== 'play' && mode !== 'talk') return;
@@ -213,12 +214,12 @@
     const L = world.layout || {};
     switch (e.type) {
       case 'level':
-        weather.setWeather(e.level, {});
+        wxSet(e.level, {});
         if (weather.party) weather.party(false);
         BT.Audio.setMood(e.level); BT.Audio.play('chapter');
         BT.UI.setDots(world.roundsPerLevel || 4, 0);
         speak(T('ui.chapter', { n: e.level + 1 }) + '. ' + T('topic.' + e.topic), { interrupt: true });
-        speak(T('weather.' + e.level));   // "Sunny day under the sea!" — queued after the chapter name
+        speak(T('weather.' + e.level));   // "Good morning, farm!" — queued after the chapter name
         BT.UI.say(T('weather.' + e.level));   // the banner already shows the chapter name (visual QA P3-6)
         render.prewarm(world.layout, e.level);
         break;
@@ -230,6 +231,11 @@
         break;
       }
       case 'deal': BT.Audio.play('appear'); break;
+      case 'dealLand': {   // a crate drops into its slot on the grass: small wooden tok + a little hay puff
+        BT.Audio.play('deal');
+        if ((e.impact == null || e.impact > 0.05) && e.x != null) render.burst('hay', e.x, e.y, { w: (L.LW || 139) * 0.7, n: 3 });
+        break;
+      }
       case 'ask': {
         lastAsk = e; idleSaid = 0;
         const txt = T(e.promptKey, e.params || {});
@@ -243,14 +249,24 @@
         sayName(line('sayTap', e, null), performance.now());
         break;
       }
-      case 'tapPiece': {   // tap to send: a bubble wraps the block and lifts it (e.send); old path: it hops home
-        BT.Audio.play(e.send ? 'bloop' : 'hop');
+      case 'tapPiece': {   // tap to send: the barn hoist comes for the crate (e.send); old path: it hops home
+        BT.Audio.play(e.send ? 'pick' : 'hop');
         if (!e.assist) sayName(line('sayTap', e, null), performance.now());
         break;
       }
-      case 'drop': BT.Audio.play(e.via === 'tap' ? 'swim' : 'drop'); break;
-      case 'bubblePop': BT.Audio.play('bubblePop'); render.burst('bubblepop', e.x, e.y, { size: (L.LW || 139) * 1.2 }); break;
-      case 'trail': render.burst('trail', e.x, e.y, { n: 1 + (Math.random() < 0.5 ? 1 : 0), w: (L.LW || 139) * 0.5 }); if (Math.random() < 0.15) BT.Audio.play('trail'); break;
+      case 'drop': BT.Audio.play(e.via === 'tap' ? 'trolley' : 'swing'); break;
+      case 'hook': {   // the hook clicks onto the crate
+        BT.Audio.play('hook');
+        if (!hoistSaid) {
+          hoistSaid = true;
+          // "Up it goes!" — only on the very first hoist of the session, only if the key exists; queued (never cuts the
+          // crate's name or the prompt; the stack praise interrupts it if it is still waiting)
+          if (hasKey('hook')) { const hl = T('hook'); if (hl && hl !== 'hook') speak(hl); }
+        }
+        break;
+      }
+      case 'creak': BT.Audio.play('creak'); break;   // the rope reels in (sound only, no speech)
+      case 'hookOpen': BT.Audio.play('hookOpen'); break;
       case 'miss': {
         BT.Audio.play('miss');
         const nm = performance.now();
@@ -258,8 +274,8 @@
         break;
       }
       case 'land': {
-        BT.Audio.play('plonk', { i: e.n || 1 }); if ((e.impact || 0) > 0.25) BT.Audio.play('wobble');
-        render.burst('sand', e.x, e.y, { w: (L.LW || 139) * 0.8 });
+        BT.Audio.play('clonk', { i: e.n || 1 }); if ((e.impact || 0) > 0.25) BT.Audio.play('wobble');
+        render.burst('hay', e.x, e.y, { w: (L.LW || 139) * 0.9, n: e.hay === false ? 4 : 7 });
         break;
       }
       case 'stack': {
@@ -267,6 +283,8 @@
         promptUntil = 0; pendingPrompt = null;
         render.burst('pop', e.x, e.y - (L.LH || 99) * 0.5, { size: L.S || 124, color: e.block && e.block.kind === 'color' ? e.block.color : null });
         if (world.momo) { world.momo.mood = 'happy'; world.momo.moodT = 1.1; }
+        { const an = e.block && e.block.kind === 'animal' ? (e.block.animal || e.block.value) : null;   // the animal says hello
+          if (an && BT.Audio.animal) setTimeout(() => BT.Audio.animal(an), 260 / speed); }
         const last = world.tower && e.n >= (world.tower.n || 99);
         if (last && BT.I18N.sayTowerDone) speak(BT.I18N.sayTowerDone(curLang(), e.n), { interrupt: true });   // one line: count + carrot
         else speak(line('sayStack', e, 'praise'), { interrupt: true });
@@ -274,9 +292,9 @@
       }
       case 'wrong': {
         stats.wrong++;
-        BT.Audio.play('bonk');
+        BT.Audio.play('boing');
         render.burst('wrong', e.x, e.y, { size: (L.LW || 139) * 0.8 });
-        render.burst('trail', e.x, e.y, { n: 4, w: (L.LW || 139) * 0.6 });
+        render.burst('hay', e.x, e.y + (L.LH || 99) * 0.4, { w: (L.LW || 139) * 0.6, n: 3 });
         if (world.momo) { world.momo.mood = 'oops'; world.momo.moodT = 1.0; }
         const nowW = performance.now();
         if (nowW - lastWrongSay > 1500) { lastWrongSay = nowW; speak(line('sayWrong', e, 'hint'), { interrupt: canInterrupt() }); }
@@ -307,23 +325,33 @@
         render.burst('count', e.x + (L.LW || 139) * 0.5 + 60, e.y, { n: e.i });   // clear of the swaying tower edge (QA P2-2)
         break;
       }
-      case 'carrot': BT.Audio.play('swim'); render.burst('bubbles', e.x, e.y + 30, { n: 8, w: 90 }); break;   // the jellyfish lets go and swims up
-      case 'carrotOn': BT.Audio.play('plop'); render.burst('sparkles', e.x, e.y - 80); break;
-      case 'fadeWrong': BT.Audio.play('puffOut'); for (const id of e.pieces || []) { const p = world.pieceById && world.pieceById(id); if (p) render.burst('land', p.x, p.y + 20, {}); } break;
-      case 'blow': {
-        BT.Audio.play('bubbles');
-        render.burst('breath', e.x, e.y, { tx: e.tx, ty: e.ty });
-        if (world.momo) { world.momo.mood = 'blow'; world.momo.moodT = 0.9; }
-        // no spoken line here: the blow sound + animation carry it (a TTS "fffff" arrived 2 s late — playtest P2-2)
+      case 'carrot': BT.Audio.play('carrot'); BT.Audio.play('cloudAway'); render.burst('sparkles', e.x, e.y); break;   // the carrot hops off its cloud
+      case 'carrotOn': BT.Audio.play('plop'); render.burst('sparkles', e.x, e.y - 40); break;
+      case 'fadeWrong': BT.Audio.play('puffOut'); for (const id of e.pieces || []) { const p = world.pieceById && world.pieceById(id); if (p) render.burst('hay', p.x, p.y + 20, { n: 4 }); } break;
+      case 'superHop': {   // Momo crouches and leaps up beside the tower
+        BT.Audio.play('whee');
+        const M = L.momo; if (M || e.x != null) render.burst('whoosh', e.x != null ? e.x : M.x, e.y != null ? e.y : M.y, {});
+        { const bl = T('blow'); if (bl && bl !== 'blow' && !voiceBusy()) speak(bl); }   // "Super hop! Munch munch… yummy!" (TTS lags: say it at take-off)
         break;
       }
-      case 'flowersOut': { BT.Audio.play('puffOut'); const n = e.n || 3; render.burst('smoke', e.x, e.y, { n, gap: (L.LW || 139) * 0.7 / Math.max(1, n - 1) }); break; }
-      case 'sprinkles':   // the fish school swirls around the finished tower
-        BT.Audio.play('fish'); BT.Audio.play('collect', { i: 3 });
+      case 'grabCarrot': BT.Audio.play('grabCarrot'); render.burst('sparkles', e.x != null ? e.x : view.W / 2, e.y != null ? e.y : view.H / 3); break;
+      case 'munch': {   // back on the ground: munch munch
+        BT.Audio.play('munch');
+        if (world.momo && world.momo.mood !== 'blow') { world.momo.mood = 'blow'; world.momo.moodT = 1.2; }
+        const M = L.momo; const mx = e.x != null ? e.x : (M ? M.x + 50 : view.W / 3), my = e.y != null ? e.y : (M ? M.y - M.h * 0.55 : view.H / 2);
+        render.burst('crumbs', mx, my, {});
+        break;
+      }
+      case 'blow': if (world.momo) { world.momo.mood = 'blow'; world.momo.moodT = 1.2; } break;   // (older event name: no sound of its own)
+      case 'flowersOut': { BT.Audio.play('butterfly'); const n = e.n || 3; render.burst('petals', e.x, e.y, { n: 4 + n, size: (L.LW || 139) }); break; }   // sunflowers → butterflies
+      case 'sprinkles':   // petal confetti + two hens peck by
+        BT.Audio.play('petals'); BT.Audio.play('collect', { i: 3 });
         { const T0 = world.tower || {}, tx = T0.x || (L.tower && L.tower.x) || e.x || view.W / 2, th = (T0.n || (T0.blocks && T0.blocks.length) || 3) * (L.LH || 99);
-          const cy = ((L.tower && L.tower.baseTop) || view.H * 0.7) - th / 2;
-          render.burst('fish', tx, cy, { n: 14, rx: (L.LW || 139) * 0.95, ry: Math.max(70, th * 0.55) }); }
-        if (weather.burst) weather.burst(e.x, e.y, { kind: 'sprinkles', n: 24 });
+          const top = ((L.tower && L.tower.baseTop) || view.H * 0.7) - th;
+          render.burst('petalConfetti', tx, top - 40, { w: (L.LW || 139) * 2.6 }); }
+        render.burst('hens', 0, 0, { y: L.groundY });
+        setTimeout(() => BT.Audio.play('hens'), 900 / speed);
+        if (weather.burst) weather.burst(e.x, e.y, { kind: 'confetti', n: 20 });
         if (world.momo) { world.momo.mood = 'cheer'; world.momo.moodT = 1.4; }
         { const gr = T('great'); if (gr && gr !== 'great') speak(gr); }   // praise with the child's name at every finished tower
         break;
@@ -335,7 +363,7 @@
         BT.UI.setDots(world.roundsPerLevel || 4, ((e.round != null ? e.round : world.round) % (world.roundsPerLevel || 4)) + 1);
         break;
       }
-      case 'clearBlock': BT.Audio.play('bloop'); render.burst('rustle', e.x, e.y, { n: 5, size: L.LW || 139 }); break;   // the blocks float away in bubbles
+      case 'clearBlock': BT.Audio.play('slide'); render.burst('hay', e.x, e.y + (L.LH || 99) * 0.4, { n: 3, w: L.LW || 139 }); break;   // the crates hop off to the right
       case 'gust': {
         BT.Audio.play('gust');
         if (world.momo) { world.momo.mood = 'hold'; world.momo.moodT = 1.8; }
@@ -343,14 +371,14 @@
         break;
       }
       case 'bird': {
-        BT.Audio.play('buzz');
+        BT.Audio.play('tweet');
         // playtest P2-2: a short line, and only when Momo is quiet (it used to cut, or be cut by, the praise / wrong lines)
         const bl = T('bird'); if (bl && bl !== 'bird' && !voiceBusy()) speak(bl);
         break;
       }
       case 'birdTap': {
-        BT.Audio.play('puff');
-        render.burst('sparkles', e.x, e.y);
+        BT.Audio.play('birdTap');
+        render.burst('sparkles', e.x, e.y); render.burst('feathers', e.x, e.y);
         speak(T('bird.tap'), { interrupt: canInterrupt() });
         break;
       }
@@ -382,7 +410,7 @@
         break;
       case 'sessionDone': {
         BT.Audio.play('fanfare');
-        weather.setWeather(3, {});                 // the rainbow party
+        wxSet(3, {});                              // the starry-night party
         if (weather.party) weather.party(true);
         render.burst('confetti', 0, 0);
         progress.totalStars += e.stars || 0; progress.sessions++;
@@ -449,7 +477,9 @@
     stats.frames++;
     if (mode === 'play' || mode === 'talk' || mode === 'done') {
       let left = dt * speed;
+      if (weather.setWind) weather.setWind(world.wind || 0);   // the farm-breeze surprise blows the leaves and petals sideways
       if (world.setBreeze) world.setBreeze((weather.ambient && weather.ambient.wind) || 0);
+      if (BT.Audio.setWind) BT.Audio.setWind((weather.ambient && weather.ambient.wind) || 0);
       while (left > 1e-6) {
         const step = Math.min(left, 1 / 30);
         if (bot && (mode === 'play' || mode === 'talk')) bot.step(step);
@@ -602,7 +632,7 @@
     hooks();
     bindUI();
     applySize();
-    weather.setWeather(0, { instant: true });
+    wxSet(0, { instant: true });
     await BT.Assets.load();
     render.prewarm(world.layout, 0);
     applyAudio();

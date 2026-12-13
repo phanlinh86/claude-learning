@@ -1,27 +1,33 @@
-/* Momo's Reef Tower — BT.BlockArt (character artist B), DESIGN §3 / §4.2.
+/* Momo's Farm Tower — BT.BlockArt (character artist B), DESIGN §3 / §4.2.
  *
- *   drawBlock(ctx, block, LW, LH, opt)   a chunky SHELL BLOCK, origin = CENTRE, LW × LH px (layout.LW / layout.LH).
- *       opt = { glow 0..1, lift 0..1, dpr, id (ridge seed), img(name) → Image|null, t, cache:false }
- *       Front view with a thin top face (top 14 % of LH), rounded corners r = 0.2·LH, a scalloped shell ridge along
- *       the top edge (5–7 bumps, pattern from opt.id), soft ridge lines fanning on the front and (not on colour
- *       blocks) a tiny pink fan shell in one corner. color blocks: the whole block in the answer colour (base front, light ridges/top, dark
- *       outline). Others: sand-stone #F3DDB2 / top #FBEFD4 / outline #B98A4E with a decoration: shape | dots (white
- *       flower dots with a lilac rim, dice / ten-frame layout 1–10) | number (+ flower dots when block.showDots) |
- *       animal (sticker 'animal_<x>') | letter | text | size (small = block.scale or 0.72 of both dims; an animal size
- *       block is sand with the sticker) | parity (text or pairs icon). Numerals / letters in dark teal #1F5E6B.
+ *   drawBlock(ctx, block, LW, LH, opt)   a chunky WOODEN FARM CRATE, origin = CENTRE, LW × LH px (layout.LW / layout.LH).
+ *       opt = { glow 0..1, lift 0..1, dpr, id (grain seed), img(name) → Image|null, t, cache:false }
+ *       Front view with a thin top face (top 14 % of LH), corner radius 0.16·LH, two corner posts, 3 horizontal planks with
+ *       soft grain lines + a knot (pattern from opt.id), 4 nail heads on the posts, a slightly darker frame.
+ *       color crates: painted in the answer colour (base front, light top, dark outline, grain = darker tint).
+ *       Others: natural pine #EDCB92 / top #F7E2B8 / outline #A8763E / grain #D9B27A with a decoration on a cream label
+ *       panel #FFF6E4: shape | dots (little EGGS #FFFDF6 with a brown rim #9A6B3E, dice / ten-frame layout 1–10) |
+ *       number (+ eggs when block.showDots) | animal (sticker 'animal_<x>') | letter | text | size (small = block.scale
+ *       or 0.72 of both dims; an animal size crate is pine with the sticker) | parity (text or egg pairs). Numerals /
+ *       letters in dark brown #5A3A1E.
  *       Backward compatible: drawBlock(ctx, block, S, opt) (4th arg not a number) → LW = round(1.12·S), LH = round(0.8·S).
  *       Static faces are cached per (key, LW, LH, dpr, seed) in lazily created offscreen canvases (node → drawn direct).
- *   drawFlower(ctx, h, lit 0..1, out 0..1, t)  a flower on a tiny open shell, origin = BASE; lit → glow halo + twinkle;
- *                                              out → the flower lifts (up to −1.2·h) inside a bubble, fades, pops
- *   drawBubble(ctx, r, a)                      a water bubble of radius r (thin rim, highlight), alpha a; origin = centre
- *   drawPlate(ctx, w, h)                       a flat sandy shell tray, origin = top-centre of its surface
- *   drawSprinkle(ctx, len, color, rot)         a tiny FISH (len = body length) tinted color (palette name or hex),
- *                                              facing angle rot; origin = centre
- *   drawGhostHand(ctx, size, t)                friendly pointing hand that TAPS (bobs down/up, ripple ring on contact);
+ *   drawFlower(ctx, h, lit 0..1, out 0..1, t)  a little SUNFLOWER, origin = BASE (head centre 0.29·h above it, head
+ *                                              radius ≈ 0.19·h): unlit = a closed green bud; lit → it pops open (petals
+ *                                              spring out) + warm glow; out → the head turns into a pastel BUTTERFLY
+ *                                              (wings flapping) that lifts −1.6·h, sways and fades
+ *   drawBubble(ctx, r, a)                      a soap bubble of radius r, alpha a; origin = centre (kept; unused on the farm)
+ *   drawPlate(ctx, w, h)                       a low wooden PALLET, origin = top-centre of its deck
+ *   drawSprinkle(ctx, len, color, rot)         a soft flower PETAL (len long) tinted color (palette name or hex), rotated rot
+ *   drawHook(ctx, s, open)                     the barn-hoist hook: iron shackle + wooden pulley block + swivel + iron hook
+ *                                              with a spring latch; origin = rope end (top of the shackle), s = scale (1 at
+ *                                              LH 99), open 0..1 (0 = closed, holding). HOOK.reach·s = where a hanging
+ *                                              crate's TOP edge sits below the origin; HOOK.bottom·s = lowest point.
+ *   drawGhostHand(ctx, size, t)                friendly pointing paw that TAPS (bobs down/up, ripple ring on contact);
  *                                              origin = fingertip, finger points UP
  *   drawGlow(ctx, w, h, t, strength)           golden pulsing halo around a w×h box centred at the origin
  *   COLORS = BT.PALETTE ;  faceRect(LW, LH), blockScale(b), layerSize(b, LW, LH), shapePath, bodyPath, clearCache()
- *   Kept for older callers: drawFlame (now a twinkle sparkle), drawLeafPad = drawPlate, drawFlower (a sea anemone).
+ *   Kept for older callers: drawFlame (a twinkle sparkle), drawLeafPad = drawPlate, SAND = VANILLA = PINE.
  */
 (function (BT) {
   'use strict';
@@ -43,16 +49,17 @@
     return FALLBACK_PALETTE.orange;
   }
 
-  // sand-stone block (DESIGN §3)
-  var SAND = { front: '#F3DDB2', top: '#FBEFD4', line: '#B98A4E' };
-  var VANILLA = SAND;                    // old name kept
-  var INK = '#1F5E6B';                   // dark teal: numerals, letters
-  var HALO = '#FFF9EC';                  // cream halo behind decorations
-  var FLOWER = { fill: '#FFFFFF', rim: '#9C95B8', sheen: '#F3E6FA' };
+  // natural pine crate (DESIGN §3)
+  var PINE = { front: '#EDCB92', top: '#F7E2B8', line: '#A8763E', grain: '#D9B27A' };
+  var SAND = PINE, VANILLA = PINE;       // old names kept
+  var LABEL = { fill: '#FFF6E4', line: '#C49A66', shade: '#F3E3C6' };
+  var INK = '#5A3A1E';                   // dark brown: numerals, letters
+  var HALO = LABEL.fill;                 // cream halo behind decorations
+  var EGG = { fill: '#FFFDF6', rim: '#9A6B3E', shade: '#F1E4CF' };
+  var NAIL = { head: '#6F6158', rim: '#4E433C', hl: '#D9D0C6' };
   var FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
-  var TOP = 0.14;                        // top face height (fraction of LH), incl. the scallops
-  var BUMP = 0.07;                       // scallop height (fraction of LH)
-  var RAD = 0.2;                         // corner radius (fraction of LH)
+  var TOP = 0.14;                        // top face height (fraction of LH)
+  var RAD = 0.16;                        // corner radius (fraction of LH)
   var SMALL = 0.72;
   var PI2 = Math.PI * 2;
 
@@ -67,6 +74,7 @@
   function hash(s) { s = String(s); var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rnd(seed) { var s = (seed >>> 0) || 1; return function () { s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x6D2B79F5) >>> 0; s = (s ^ (s >>> 13)) >>> 0; return (s % 100000) / 100000; }; }
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function smooth(v) { v = clamp01(v); return v * v * (3 - 2 * v); }
 
   // ---------------------------------------------------------------- geometry
   function lineW(LH) { return Math.max(2.5, LH * 0.05); }               // ≈ 5 px at LH 99
@@ -74,37 +82,7 @@
     if (LH == null) { var S = LW; LW = Math.round(1.12 * S); LH = Math.round(0.8 * S); }
     var lw = lineW(LH); return { x: -LW / 2 + lw, y: -LH / 2 + TOP * LH, w: LW - 2 * lw, h: LH * (1 - TOP) - lw };
   }
-
-  // scallop pattern for a seed: 5–7 bumps across the top edge, widths varied a little
-  function scallopsFor(seed, w) {
-    var R = rnd(seed * 2654435761 + 11), n = 5 + (seed % 3), ws = [], sum = 0, i;
-    for (i = 0; i < n; i++) { var v = 0.85 + R() * 0.3; if (i === 0 || i === n - 1) v *= 0.9; ws.push(v); sum += v; }
-    var span = w * 0.9, x = -span / 2, out = [];
-    for (i = 0; i < n; i++) { var bw = ws[i] / sum * span; out.push({ x0: x, x1: x + bw, k: 0.85 + 0.3 * ((i + seed) % 2) }); x += bw; }
-    return out;
-  }
-
-  // silhouette: front face (rounded) + thin top face whose back edge is a scalloped shell ridge
-  function bodyPath(ctx, w, h, seed) {
-    var hw = w / 2, hh = h / 2, yT = -hh + TOP * h, r = RAD * h, bh = BUMP * h, inset = 0.05 * w;
-    var sc = scallopsFor(seed || 0, w), yb = -hh + bh;
-    ctx.beginPath();
-    ctx.moveTo(-hw, yT + r * 0.35);
-    ctx.quadraticCurveTo(-hw, yb + 0.02 * h, -hw + inset, yb);       // back-left corner of the top face
-    ctx.lineTo(sc[0].x0, yb);
-    for (var i = 0; i < sc.length; i++) {
-      var s = sc[i], m = (s.x0 + s.x1) / 2, top = yb - bh * s.k * 1.9;
-      ctx.bezierCurveTo(s.x0, top, s.x1, top, s.x1, yb);
-    }
-    ctx.lineTo(hw - inset, yb);
-    ctx.quadraticCurveTo(hw, yb + 0.02 * h, hw, yT + r * 0.35);
-    ctx.lineTo(hw, hh - r);
-    ctx.arcTo(hw, hh, hw - r, hh, r);
-    ctx.lineTo(-hw + r, hh);
-    ctx.arcTo(-hw, hh, -hw, hh - r, r);
-    ctx.closePath();
-    void m;
-  }
+  function postW(w, h) { return Math.max(4, Math.min(0.085 * w, 0.13 * h)); }
 
   function roundRect(ctx, x, y, w, h, r, keep) {
     r = Math.min(r, w / 2, h / 2);
@@ -114,111 +92,136 @@
     ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
     ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
   }
+  // silhouette: a rounded box (front + thin top face share it); seed unused (kept for the old signature)
+  function bodyPath(ctx, w, h) { roundRect(ctx, -w / 2, -h / 2, w, h, RAD * h); }
 
-  // ---------------------------------------------------------------- the shell block
+  // ---------------------------------------------------------------- the crate
   function blockColors(b) {
     if (isColorBlock(b)) {
       var c = pal(b.color || b.value);
       return {
-        colour: true, line: c.dark, front: c.base, shade: mix(c.base, c.dark, 0.28),
-        top: mix(c.base, c.light, 0.6), ridge: mix(c.base, c.light, 0.75), ridgeShade: mix(c.base, c.dark, 0.35),
-        speck: mix(c.base, c.light, 0.5)
+        colour: true, line: c.dark, front: c.base, post: mix(c.base, c.dark, 0.17), top: mix(c.base, c.light, 0.62),
+        grain: mix(c.base, c.dark, 0.34), groove: c.dark, shade: mix(c.base, c.dark, 0.3), hl: mix(c.base, '#FFFFFF', 0.5)
       };
     }
     return {
-      colour: false, line: SAND.line, front: SAND.front, shade: mix(SAND.front, SAND.line, 0.2),
-      top: SAND.top, ridge: mix(SAND.front, '#FFFFFF', 0.55), ridgeShade: mix(SAND.front, SAND.line, 0.3),
-      speck: mix(SAND.front, SAND.line, 0.35)
+      colour: false, line: PINE.line, front: PINE.front, post: mix(PINE.front, PINE.line, 0.16), top: PINE.top,
+      grain: PINE.grain, groove: PINE.line, shade: mix(PINE.front, PINE.line, 0.28), hl: mix(PINE.front, '#FFFFFF', 0.6)
     };
   }
 
-  function barnacle(ctx, x, y, r, C) {           // a tiny flower (colour blocks) or a tiny pink fan shell (sand)
-    if (C.colour) {
-      ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.beginPath(); ctx.arc(x + r * 0.2, y + r * 0.25, r, 0, PI2); ctx.fill();
-      flowerDot(ctx, x, y, r, 0);
-      return;
-    }
-    var B = '#F7C3CC', BL = '#C27886', s2 = r * 1.7, i;
-    ctx.save(); ctx.translate(x, y + s2 * 0.35); ctx.rotate(x < 0 ? -0.25 : 0.25); ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-s2, 0);
-    for (i = 0; i < 5; i++) {
-      var a0 = Math.PI + i / 5 * Math.PI, a1 = Math.PI + (i + 0.5) / 5 * Math.PI, a2 = Math.PI + (i + 1) / 5 * Math.PI;
-      ctx.quadraticCurveTo(Math.cos(a1) * s2 * 1.18, Math.sin(a1) * s2 * 1.18, Math.cos(a2) * s2, Math.sin(a2) * s2);
-      void a0;
-    }
-    ctx.closePath();
-    ctx.fillStyle = B; ctx.fill(); ctx.lineWidth = Math.max(1, r * 0.3); ctx.strokeStyle = BL; ctx.stroke();
-    ctx.strokeStyle = rgba(BL, 0.6); ctx.lineWidth = Math.max(0.7, r * 0.18);
-    for (i = 1; i < 5; i++) { var a = Math.PI + i / 5 * Math.PI; ctx.beginPath(); ctx.moveTo(0, -s2 * 0.1); ctx.lineTo(Math.cos(a) * s2 * 0.85, Math.sin(a) * s2 * 0.85); ctx.stroke(); }
-    ctx.fillStyle = BL; ctx.beginPath(); ctx.ellipse(0, s2 * 0.05, s2 * 0.25, s2 * 0.14, 0, 0, PI2); ctx.fill();
-    ctx.restore();
+  function nail(ctx, x, y, r) {
+    ctx.fillStyle = 'rgba(60,40,20,0.22)'; ctx.beginPath(); ctx.arc(x + r * 0.25, y + r * 0.35, r * 1.05, 0, PI2); ctx.fill();
+    ctx.fillStyle = NAIL.rim; ctx.beginPath(); ctx.arc(x, y, r, 0, PI2); ctx.fill();
+    ctx.fillStyle = NAIL.head; ctx.beginPath(); ctx.arc(x - r * 0.08, y - r * 0.08, r * 0.74, 0, PI2); ctx.fill();
+    ctx.fillStyle = NAIL.hl; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.32, r * 0.3, 0, PI2); ctx.fill();
   }
 
-  function drawShellBlock(ctx, w, h, C, seed, decorated) {
-    var hw = w / 2, hh = h / 2, yT = -hh + TOP * h, lw = lineW(h), bh = BUMP * h, yb = -hh + bh;
-    var R = rnd(seed + 99), sc = scallopsFor(seed, w), i;
+  // a soft wavy grain line from x0 to x1 around y (amplitude a)
+  function grainLine(ctx, x0, x1, y, a, ph) {
+    var n = 3, dx = (x1 - x0) / n;
+    ctx.beginPath(); ctx.moveTo(x0, y);
+    for (var i = 0; i < n; i++) {
+      var xa = x0 + dx * (i + 0.5), xb = x0 + dx * (i + 1), s = ((i + ph) % 2 ? 1 : -1);
+      ctx.quadraticCurveTo(xa, y + s * a, xb, y);
+    }
+    ctx.stroke();
+  }
+
+  function drawCrate(ctx, w, h, C, seed) {
+    var hw = w / 2, hh = h / 2, yT = -hh + TOP * h, lw = lineW(h), pw = postW(w, h), fh = hh - yT;
+    var R = rnd(seed * 2654435761 + 17), i;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     // outline (fat stroke under the fill) + front
-    bodyPath(ctx, w, h, seed);
+    bodyPath(ctx, w, h);
     ctx.lineWidth = lw * 2; ctx.strokeStyle = C.line; ctx.stroke();
     ctx.fillStyle = C.front; ctx.fill();
     ctx.clip();
-    // cel shade: right strip + bottom strip
-    ctx.fillStyle = C.shade;
-    ctx.beginPath();
-    ctx.moveTo(hw - 0.07 * w, yT); ctx.lineTo(hw + 4, yT); ctx.lineTo(hw + 4, hh + 4); ctx.lineTo(-hw - 4, hh + 4);
-    ctx.lineTo(-hw - 4, hh - 0.12 * h); ctx.quadraticCurveTo(0, hh - 0.15 * h, hw - 0.07 * w, hh - 0.12 * h); ctx.closePath(); ctx.fill();
-    // shell ribs radiating from a hinge below the bottom centre up to every scallop trough (a scallop shell);
-    // colour blocks: soft grooves + light ribs over the whole front; sand blocks: only near the top, fading out
-    var hx = 0, hy = hh + 0.9 * h, tr = [], rib, g0;
-    for (i = 1; i < sc.length; i++) tr.push(sc[i].x0);
-    for (i = 0; i < tr.length; i++) {
-      var tx = tr[i], ty = yT, by0 = C.colour ? hh + 2 : yT + 0.42 * h;
-      var bx0 = hx + (tx - hx) * (hy - by0) / (hy - ty);
-      if (ctx.createLinearGradient) {
-        g0 = ctx.createLinearGradient(0, ty, 0, by0);
-        g0.addColorStop(0, rgba(C.ridgeShade, C.colour ? 0.5 : 0.42)); g0.addColorStop(1, rgba(C.ridgeShade, C.colour ? 0.25 : 0));
-        rib = ctx.createLinearGradient(0, ty, 0, by0);
-        rib.addColorStop(0, rgba(C.ridge, 0.95)); rib.addColorStop(1, rgba(C.ridge, C.colour ? 0.45 : 0));
-      } else { g0 = rgba(C.ridgeShade, 0.4); rib = rgba(C.ridge, 0.7); }
-      var rw = 0.03 * h;
-      ctx.strokeStyle = g0; ctx.lineWidth = rw;
-      ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = rib; ctx.lineWidth = rw * 1.1;
-      ctx.beginPath(); ctx.moveTo(bx0 - rw * 1.1, by0); ctx.lineTo(tx - rw * 1.1, ty); ctx.stroke();
+    // planks: grooves between the 3 boards (dark line + light lip below)
+    var ph = fh / 3, gw = Math.max(1.2, lw * 0.42);
+    for (i = 1; i < 3; i++) {
+      var gy = yT + ph * i;
+      ctx.strokeStyle = rgba(C.groove, C.colour ? 0.6 : 0.75); ctx.lineWidth = gw;
+      ctx.beginPath(); ctx.moveTo(-hw, gy); ctx.lineTo(hw, gy); ctx.stroke();
+      ctx.strokeStyle = rgba(C.hl, 0.55); ctx.lineWidth = Math.max(0.8, gw * 0.6);
+      ctx.beginPath(); ctx.moveTo(-hw, gy + gw * 0.95); ctx.lineTo(hw, gy + gw * 0.95); ctx.stroke();
     }
-    // specks (sand grains / shell texture), kept to the edges on decorated blocks
-    ctx.fillStyle = rgba(C.speck, 0.55);
-    for (i = 0; i < 14; i++) {
-      var px = (R() - 0.5) * 0.92 * w, py = yT + 0.1 * h + R() * (hh - yT - 0.2 * h);
-      if (decorated && Math.abs(px) < 0.36 * w) px = (px < 0 ? -1 : 1) * (0.36 * w + R() * 0.08 * w);
-      ctx.beginPath(); ctx.ellipse(px, py, (0.012 + R() * 0.01) * h, (0.009 + R() * 0.007) * h, R(), 0, PI2); ctx.fill();
+    // grain: two soft wavy lines per plank, varied by seed; one knot
+    ctx.strokeStyle = rgba(C.grain, C.colour ? 0.75 : 0.95); ctx.lineWidth = Math.max(0.9, h * 0.013);
+    var ix0 = -hw + pw, ix1 = hw - pw, iw = ix1 - ix0;
+    for (i = 0; i < 3; i++) {
+      for (var k = 0; k < 2; k++) {
+        var gx0 = ix0 + iw * (k ? 0.45 + R() * 0.2 : R() * 0.15), len = iw * (0.32 + R() * 0.25);
+        var gyy = yT + ph * i + ph * (0.3 + 0.4 * R());
+        grainLine(ctx, gx0, Math.min(ix1 + 2, gx0 + len), gyy, ph * 0.09, (seed + i + k) % 2);
+      }
     }
-    // top face: lighter band from the scallop crests down to yT, with a curved rim line
+    var kp = seed % 3, kx = (seed & 1 ? -1 : 1) * iw * (0.3 + 0.08 * ((seed >> 2) % 3)), ky = yT + ph * (kp + 0.5);
+    ctx.save(); ctx.translate(kx, ky);
+    ctx.fillStyle = rgba(C.grain, C.colour ? 0.55 : 0.9);
+    ctx.beginPath(); ctx.ellipse(0, 0, ph * 0.2, ph * 0.12, 0, 0, PI2); ctx.fill();
+    ctx.strokeStyle = rgba(C.groove, 0.35); ctx.lineWidth = Math.max(0.8, h * 0.01);
+    ctx.beginPath(); ctx.ellipse(0, 0, ph * 0.2, ph * 0.12, 0, 0, PI2); ctx.stroke();
+    ctx.strokeStyle = rgba(C.grain, C.colour ? 0.7 : 0.95); ctx.lineWidth = Math.max(0.9, h * 0.012);
+    ctx.beginPath(); ctx.ellipse(0, 0, ph * 0.36, ph * 0.24, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+    ctx.restore();
+    // corner posts (slightly darker frame) with a vertical grain line and an inner edge
+    ctx.fillStyle = C.post;
+    ctx.fillRect(-hw - 4, yT, pw + 4, fh + 4); ctx.fillRect(hw - pw, yT, pw + 4, fh + 4);
+    ctx.strokeStyle = rgba(C.groove, 0.6); ctx.lineWidth = gw;
+    ctx.beginPath(); ctx.moveTo(-hw + pw, yT); ctx.lineTo(-hw + pw, hh + 2); ctx.moveTo(hw - pw, yT); ctx.lineTo(hw - pw, hh + 2); ctx.stroke();
+    ctx.strokeStyle = rgba(C.hl, 0.5); ctx.lineWidth = Math.max(0.8, gw * 0.6);
+    ctx.beginPath(); ctx.moveTo(-hw + pw + gw, yT); ctx.lineTo(-hw + pw + gw, hh + 2); ctx.moveTo(hw - pw + gw, yT); ctx.lineTo(hw - pw + gw, hh + 2); ctx.stroke();
+    ctx.strokeStyle = rgba(C.grain, C.colour ? 0.6 : 0.9); ctx.lineWidth = Math.max(0.8, h * 0.011);
+    ctx.beginPath(); ctx.moveTo(-hw + pw * 0.45, yT + fh * 0.3); ctx.lineTo(-hw + pw * 0.5, yT + fh * 0.62);
+    ctx.moveTo(hw - pw * 0.5, yT + fh * 0.4); ctx.lineTo(hw - pw * 0.45, yT + fh * 0.72); ctx.stroke();
+    // cel shade: a darker strip along the bottom + the right post
+    ctx.fillStyle = rgba(C.shade, 0.75);
+    ctx.fillRect(-hw - 4, hh - 0.085 * h, w + 8, 0.085 * h + 4);
+    ctx.fillStyle = rgba(C.shade, 0.45);
+    ctx.fillRect(hw - pw * 0.55, yT, pw, fh + 4);
+    // top face: lighter band + the edge line where it meets the front
     ctx.fillStyle = C.top;
-    ctx.beginPath(); ctx.moveTo(-hw - 4, -hh - 6); ctx.lineTo(hw + 4, -hh - 6); ctx.lineTo(hw + 4, yT);
-    ctx.quadraticCurveTo(0, yT + 0.035 * h, -hw - 4, yT); ctx.closePath(); ctx.fill();
-    // each scallop bump: a soft lighter dome so the ridge reads as rounded shell lobes
-    ctx.fillStyle = rgba('#FFFFFF', C.colour ? 0.28 : 0.5);
-    for (i = 0; i < sc.length; i++) {
-      var mx = (sc[i].x0 + sc[i].x1) / 2, bw2 = (sc[i].x1 - sc[i].x0) / 2;
-      ctx.beginPath(); ctx.ellipse(mx - bw2 * 0.12, yb - bh * sc[i].k * 0.5, bw2 * 0.45, bh * 0.45, 0, 0, PI2); ctx.fill();
-    }
-    ctx.strokeStyle = rgba(C.line, 0.7); ctx.lineWidth = Math.max(1.2, lw * 0.5);
-    ctx.beginPath(); ctx.moveTo(-hw, yT); ctx.quadraticCurveTo(0, yT + 0.035 * h, hw, yT); ctx.stroke();
+    ctx.fillRect(-hw - 4, -hh - 4, w + 8, TOP * h + 4);
+    ctx.strokeStyle = rgba(C.grain, C.colour ? 0.45 : 0.7); ctx.lineWidth = Math.max(0.8, h * 0.01);
+    ctx.beginPath(); ctx.moveTo(-hw + pw * 1.6, -hh + TOP * h * 0.55); ctx.lineTo(-hw + w * 0.42, -hh + TOP * h * 0.55);
+    ctx.moveTo(hw - w * 0.36, -hh + TOP * h * 0.5); ctx.lineTo(hw - pw * 1.3, -hh + TOP * h * 0.5); ctx.stroke();
+    ctx.strokeStyle = rgba(C.line, 0.85); ctx.lineWidth = Math.max(1.2, lw * 0.5);
+    ctx.beginPath(); ctx.moveTo(-hw, yT); ctx.lineTo(hw, yT); ctx.stroke();
     // gloss: a streak on the top face + a soft highlight upper-left of the front
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.beginPath(); ctx.ellipse(-hw + 0.22 * w, yb + 0.02 * h, 0.12 * w, 0.018 * h, -0.02, 0, PI2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.24)';
-    ctx.beginPath(); ctx.ellipse(-hw + 0.085 * w, yT + 0.28 * h, 0.03 * w, 0.16 * h, 0, 0, PI2); ctx.fill();
-    // a tiny pink fan shell in one corner (side by seed). Visual P2-1: colour blocks no longer get a tiny white corner flower —
-    // it looked like the counting flower of the finale
-    var side = (seed & 1) ? 1 : -1;
-    if (!C.colour && decorated !== 'busy') barnacle(ctx, side * (hw - 0.075 * w - 0.02 * h), hh - 0.2 * h, 0.05 * h, C);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath(); ctx.ellipse(-hw + 0.24 * w, -hh + TOP * h * 0.42, 0.12 * w, 0.02 * h, 0, 0, PI2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,' + (C.colour ? 0.2 : 0.28) + ')';
+    ctx.beginPath(); ctx.ellipse(-hw + pw * 0.5, yT + fh * 0.32, pw * 0.22, fh * 0.2, 0, 0, PI2); ctx.fill();
+    // 4 nails on the posts
+    var nr = Math.max(1.4, 0.03 * h), ny0 = yT + fh * 0.2, ny1 = hh - fh * 0.24, nx = hw - pw * 0.5;
+    nail(ctx, -nx, ny0, nr); nail(ctx, nx, ny0, nr); nail(ctx, -nx, ny1, nr); nail(ctx, nx, ny1, nr);
     ctx.restore();
     // crisp outer outline on top
-    ctx.save(); bodyPath(ctx, w, h, seed); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = C.line; ctx.stroke(); ctx.restore();
+    ctx.save(); bodyPath(ctx, w, h); ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = C.line; ctx.stroke(); ctx.restore();
+  }
+
+  // the cream label panel; returns its rect
+  function labelRect(w, h, wide) {
+    var yT = -h / 2 + TOP * h, fh = h / 2 - yT, pw = postW(w, h);
+    var lw2 = wide ? Math.min(w - 2 * pw - 0.04 * w, 0.88 * w) : 0.7 * w, lh2 = 0.76 * fh;
+    return { x: -lw2 / 2, y: yT + (fh - lh2) / 2, w: lw2, h: lh2, cy: yT + fh / 2 };
+  }
+  function drawLabelPanel(ctx, w, h, wide) {
+    var r = labelRect(w, h, wide), rr = 0.11 * h, lw = Math.max(1.2, lineW(h) * 0.5);
+    ctx.save();
+    ctx.fillStyle = 'rgba(90,58,30,0.22)';
+    roundRect(ctx, r.x + 0.01 * h, r.y + 0.025 * h, r.w, r.h, rr); ctx.fill();
+    roundRect(ctx, r.x, r.y, r.w, r.h, rr);
+    ctx.fillStyle = LABEL.fill; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = LABEL.shade; ctx.fillRect(r.x, r.y + r.h - 0.06 * h, r.w, 0.08 * h);
+    ctx.restore();
+    roundRect(ctx, r.x, r.y, r.w, r.h, rr);
+    ctx.lineWidth = lw; ctx.strokeStyle = LABEL.line; ctx.stroke();
+    ctx.restore();
+    return r;
   }
 
   // ---------------------------------------------------------------- shapes
@@ -255,8 +258,7 @@
   function drawShape(ctx, shape, r, c, lw) {
     ctx.save();
     ctx.lineJoin = 'round';
-    shapePath(ctx, shape, r);                                    // cream halo so it pops off the sand
-    ctx.lineWidth = lw * 2.6; ctx.strokeStyle = HALO; ctx.stroke();
+    shapePath(ctx, shape, r);
     ctx.lineWidth = lw; ctx.strokeStyle = c.dark; ctx.stroke();
     ctx.fillStyle = c.base; ctx.fill();
     ctx.clip();
@@ -268,48 +270,62 @@
     ctx.save(); shapePath(ctx, shape, r); ctx.lineJoin = 'round'; ctx.lineWidth = lw * 0.55; ctx.strokeStyle = c.dark; ctx.stroke(); ctx.restore();
   }
 
-  // ---------------------------------------------------------------- flower dots
+  // ---------------------------------------------------------------- eggs
   var DICE = {
     1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
     5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
     6: [[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1]]
   };
-  function flowerDot(ctx, x, y, r, shadow) {
-    if (shadow !== 0) { ctx.fillStyle = 'rgba(70,50,30,' + (shadow == null ? 0.2 : 0.2 * shadow) + ')'; ctx.beginPath(); ctx.arc(x + r * 0.16, y + r * 0.26, r * 1.08, 0, PI2); ctx.fill(); }
-    ctx.fillStyle = FLOWER.rim; ctx.beginPath(); ctx.arc(x, y, r, 0, PI2); ctx.fill();
-    ctx.fillStyle = FLOWER.fill; ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, PI2); ctx.fill();
-    ctx.fillStyle = FLOWER.sheen; ctx.beginPath(); ctx.arc(x + r * 0.18, y + r * 0.22, r * 0.5, 0, PI2); ctx.fill();
-    ctx.fillStyle = FLOWER.fill; ctx.beginPath(); ctx.arc(x - r * 0.06, y - r * 0.06, r * 0.5, 0, PI2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,1)'; ctx.beginPath(); ctx.ellipse(x - r * 0.32, y - r * 0.34, r * 0.24, r * 0.16, -0.6, 0, PI2); ctx.fill();
+  function eggPath(ctx, x, y, rx, ry) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - ry);
+    ctx.bezierCurveTo(x + rx * 0.72, y - ry, x + rx, y - ry * 0.1, x + rx, y + ry * 0.28);
+    ctx.bezierCurveTo(x + rx, y + ry * 0.76, x + rx * 0.56, y + ry, x, y + ry);
+    ctx.bezierCurveTo(x - rx * 0.56, y + ry, x - rx, y + ry * 0.76, x - rx, y + ry * 0.28);
+    ctx.bezierCurveTo(x - rx, y - ry * 0.1, x - rx * 0.72, y - ry, x, y - ry);
+    ctx.closePath();
+  }
+  // a little egg; r ≈ its half-height
+  function eggDot(ctx, x, y, r, shadow) {
+    var rx = r * 0.8, ry = r;
+    if (shadow !== 0) { ctx.fillStyle = 'rgba(90,58,30,0.22)'; eggPath(ctx, x + r * 0.12, y + r * 0.2, rx * 1.02, ry * 1.0); ctx.fill(); }
+    eggPath(ctx, x, y, rx, ry);
+    ctx.fillStyle = EGG.fill; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = EGG.shade; ctx.beginPath(); ctx.ellipse(x + rx * 0.45, y + ry * 0.5, rx * 0.95, ry * 0.75, -0.4, 0, PI2); ctx.fill();
+    ctx.fillStyle = EGG.fill; ctx.beginPath(); ctx.ellipse(x - rx * 0.12, y - ry * 0.08, rx * 0.8, ry * 0.8, 0, 0, PI2); ctx.fill();
+    ctx.restore();
+    eggPath(ctx, x, y, rx, ry);
+    ctx.lineWidth = Math.max(1.1, r * 0.2); ctx.strokeStyle = EGG.rim; ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(x - rx * 0.36, y - ry * 0.4, rx * 0.2, ry * 0.15, -0.6, 0, PI2); ctx.fill();
   }
   // n 1–6: dice layout (6 = two rows of 3); 7–10: ten-frame (5 on top, the rest below)
-  function drawFlowerDots(ctx, n, LH, cx, cy, scale) {
+  function drawEggs(ctx, n, LH, cx, cy, scale) {
     n = Math.max(1, Math.min(10, n | 0)); scale = scale || 1;
     var i, r, d;
     if (n <= 6) {
-      r = (n <= 3 ? 0.12 : n <= 5 ? 0.108 : 0.1) * LH * scale;
-      var dx = (n === 6 ? 0.28 : 0.27) * LH * scale, dy = 0.2 * LH * scale;
-      if (n === 6) dy = 0.14 * LH * scale;
-      for (i = 0; i < DICE[n].length; i++) flowerDot(ctx, cx + DICE[n][i][0] * dx, cy + DICE[n][i][1] * dy, r);
+      r = (n <= 3 ? 0.15 : n <= 5 ? 0.125 : 0.11) * LH * scale;
+      var dx = (n === 6 ? 0.25 : n <= 3 ? 0.28 : 0.26) * LH * scale, dy = (n === 6 ? 0.145 : 0.16) * LH * scale;
+      for (i = 0; i < DICE[n].length; i++) eggDot(ctx, cx + DICE[n][i][0] * dx, cy + DICE[n][i][1] * dy, r);
       return;
     }
-    r = 0.095 * LH * scale; d = 0.24 * LH * scale;
-    var dyy = 0.15 * LH * scale;
-    for (i = 0; i < 5; i++) flowerDot(ctx, cx + (i - 2) * d, cy - dyy, r);
-    for (i = 0; i < n - 5; i++) flowerDot(ctx, cx + (i - 2) * d, cy + dyy, r);
+    r = 0.1 * LH * scale; d = 0.205 * LH * scale;
+    var dyy = 0.14 * LH * scale;
+    for (i = 0; i < 5; i++) eggDot(ctx, cx + (i - 2) * d, cy - dyy, r);
+    for (i = 0; i < n - 5; i++) eggDot(ctx, cx + (i - 2) * d, cy + dyy, r);
   }
-  // small counting flowers beside a numeral: rows of up to 5 (two rows from 6)
-  function drawDotGrid(ctx, n, LH, cx, cy, maxW) {
+  // small counting eggs beside a numeral: 1–3 in one row, 4–10 in two rows (top row gets the extra one)
+  function drawEggGrid(ctx, n, LH, cx, cy, maxW) {
     n = Math.max(0, Math.min(10, n | 0)); if (!n) return;
-    var rows = n > 5 ? 2 : 1, cols = rows > 1 ? 5 : n;
-    var gap = Math.min(0.24 * LH, maxW / Math.max(cols, 3)), r = Math.min(0.095 * LH, gap * 0.44);
+    var rows = n > 3 ? 2 : 1, cols = Math.ceil(n / rows);
+    var gap = Math.min(0.2 * LH, maxW / Math.max(cols, 2)), r = Math.min(rows > 1 ? 0.098 * LH : 0.14 * LH, gap * 0.5);
     for (var k = 0; k < rows; k++) {
-      var cnt = rows > 1 ? (k ? n - 5 : 5) : n, y = cy + (rows > 1 ? (k - 0.5) * Math.max(0.23 * LH, r * 3) : 0);
-      for (var i = 0; i < cnt; i++) flowerDot(ctx, cx + (i - (cols - 1) / 2) * gap, y, r);
+      var cnt = rows > 1 ? (k ? n - cols : cols) : n, y = cy + (rows > 1 ? (k - 0.5) * Math.max(0.235 * LH, r * 2.3) : 0);
+      for (var i = 0; i < cnt; i++) eggDot(ctx, cx + (i - (cnt - 1) / 2) * gap, y, r);
     }
   }
 
-  // ---------------------------------------------------------------- dark-teal lettering with a cream edge
+  // ---------------------------------------------------------------- dark-brown lettering
   function drawLabel(ctx, txt, cx, cy, maxH, maxW, col) {
     txt = String(txt);
     var fs = Math.round(maxH);
@@ -319,21 +335,22 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     var y = cy + fs * 0.05;
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(3, fs * 0.17); ctx.strokeStyle = HALO; ctx.strokeText(txt, cx, y);      // cream edge
-    ctx.lineWidth = Math.max(1.5, fs * 0.06); ctx.strokeStyle = col; ctx.strokeText(txt, cx, y);     // chunky weight
+    ctx.lineWidth = Math.max(1.5, fs * 0.07); ctx.strokeStyle = col; ctx.strokeText(txt, cx, y);     // chunky weight
     ctx.fillStyle = col; ctx.fillText(txt, cx, y);
     ctx.save();                                                                                      // soft top sheen
-    ctx.globalAlpha = 0.22; ctx.fillStyle = '#FFFFFF'; ctx.fillText(txt, cx - fs * 0.025, y - fs * 0.04);
+    ctx.globalAlpha = 0.18; ctx.fillStyle = '#FFFFFF'; ctx.fillText(txt, cx - fs * 0.02, y - fs * 0.035);
     ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.fillText(txt, cx + fs * 0.01, y + fs * 0.01);
     ctx.restore();
   }
 
-  // ---------------------------------------------------------------- animal sticker (or a placeholder fish)
+  // ---------------------------------------------------------------- animal sticker (or a placeholder paw print)
   function drawSticker(ctx, img, size, cx, cy) {
     if (img) { ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size); return; }
     ctx.save(); ctx.translate(cx, cy);
-    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, size * 0.44, 0, PI2); ctx.fill();
-    drawSprinkle(ctx, size * 0.62, '#7FD3C4', 0);
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, size * 0.4, 0, PI2); ctx.fill();
+    ctx.fillStyle = '#C49A66';
+    ctx.beginPath(); ctx.ellipse(0, size * 0.08, size * 0.14, size * 0.11, 0, 0, PI2); ctx.fill();
+    for (var i = 0; i < 4; i++) { var a = -2.5 + i * 0.55; ctx.beginPath(); ctx.arc(Math.cos(a) * size * 0.2, size * 0.06 + Math.sin(a) * size * 0.2, size * 0.055, 0, PI2); ctx.fill(); }
     ctx.restore();
   }
 
@@ -348,52 +365,59 @@
   function blockKey(b) {
     return [b.kind, b.value, b.color, b.shape, b.n, b.text, b.animal, b.size, b.showDots ? 1 : 0].join('|');
   }
-  function decoCentre(LH) { return 0.08 * LH; }
+  function isWide(b) {
+    var n = b.n != null ? b.n : +b.value;
+    if (b.kind === 'number' && b.showDots) return true;
+    if (b.kind === 'dots' && n > 6) return true;
+    if (b.kind === 'text' || b.kind === 'parity') return true;
+    return false;
+  }
 
   function paintBlock(ctx, b, LW, LH, seed, imgFn) {
     var C = blockColors(b), deco = !C.colour;
-    drawShellBlock(ctx, LW, LH, C, seed, deco && (b.showDots || b.kind === 'parity' || (b.kind === 'dots' && (b.n || +b.value) > 6)) ? 'busy' : deco);
+    drawCrate(ctx, LW, LH, C, seed);
     if (!deco) return;
-    var cy = decoCentre(LH), lw = lineW(LH);
+    var R = drawLabelPanel(ctx, LW, LH, isWide(b)), cy = R.cy, lw = lineW(LH);
     var ink = b.color && b.kind !== 'shape' && b.kind !== 'size' && pal(b.color) ? pal(b.color).dark : INK;
+    var maxW = R.w * 0.88, maxH = R.h * 0.9;
     switch (b.kind) {
       case 'shape':
         ctx.save(); ctx.translate(0, cy);
-        drawShape(ctx, b.shape || b.value, 0.28 * LH, pal(b.color || 'red'), lw * 1.15);
+        drawShape(ctx, b.shape || b.value, 0.25 * LH, pal(b.color || 'red'), lw * 0.95);
         ctx.restore();
         break;
       case 'dots':
-        drawFlowerDots(ctx, b.n != null ? b.n : +b.value, LH, 0, cy + 0.01 * LH);
+        drawEggs(ctx, b.n != null ? b.n : +b.value, LH, 0, cy);
         break;
       case 'number':
         var num = b.text != null ? b.text : (b.n != null ? b.n : b.value), nn = b.n != null ? b.n : +b.value;
         if (b.showDots && nn > 0) {
-          var fs = Math.round((String(num).length > 1 ? 0.5 : 0.62) * LH);
+          var fs = Math.round((String(num).length > 1 ? 0.44 : 0.54) * LH);
           ctx.font = 'bold ' + fs + 'px ' + FONT;
-          var nw = Math.min(0.34 * LW, ctx.measureText ? ctx.measureText(String(num)).width : fs * 0.6 * String(num).length);
-          var left = -LW / 2 + lw + 0.045 * LW, nx = left + nw / 2;
-          drawLabel(ctx, num, nx, cy, fs, 0.34 * LW, ink);
-          var a0 = left + nw + 0.05 * LW, a1 = LW / 2 - lw - 0.035 * LW;
-          drawDotGrid(ctx, nn, LH, (a0 + a1) / 2, cy, a1 - a0);
-        } else drawLabel(ctx, num, 0, cy, 0.66 * LH, 0.8 * LW, ink);
+          var nw = Math.min(0.26 * LW, ctx.measureText ? ctx.measureText(String(num)).width : fs * 0.6 * String(num).length);
+          var left = R.x + 0.04 * LW, nx = left + nw / 2;
+          drawLabel(ctx, num, nx, cy, fs, 0.26 * LW, ink);
+          var a0 = left + nw + 0.03 * LW, a1 = R.x + R.w - 0.03 * LW;
+          drawEggGrid(ctx, nn, LH, (a0 + a1) / 2, cy, a1 - a0);
+        } else drawLabel(ctx, num, 0, cy, Math.min(0.62 * LH, maxH * 1.05), maxW, ink);
         break;
       case 'letter':
-        drawLabel(ctx, b.text != null ? b.text : b.value, 0, cy, 0.66 * LH, 0.8 * LW, ink);
+        drawLabel(ctx, b.text != null ? b.text : b.value, 0, cy, Math.min(0.62 * LH, maxH * 1.05), maxW, ink);
         break;
       case 'animal':
       case 'size':
         var an = b.animal || b.value;
-        drawSticker(ctx, imgFn ? imgFn('animal_' + an) : null, 0.84 * LH, 0, cy);
+        drawSticker(ctx, imgFn ? imgFn('animal_' + an) : null, 0.76 * LH, 0, cy);
         break;
       case 'text':
         var t = String(b.text != null ? b.text : b.value);
-        drawLabel(ctx, t, 0, cy, (t.length > 6 ? 0.4 : t.length > 3 ? 0.5 : 0.62) * LH, 0.84 * LW, ink);
+        drawLabel(ctx, t, 0, cy, (t.length > 6 ? 0.38 : t.length > 3 ? 0.46 : 0.58) * LH, maxW, ink);
         break;
       case 'parity':
-        if (b.text != null) { drawLabel(ctx, b.text, 0, cy, 0.5 * LH, 0.84 * LW, ink); break; }
+        if (b.text != null) { drawLabel(ctx, b.text, 0, cy, 0.46 * LH, maxW, ink); break; }
         // pairs icon: even = 2 pairs, odd = 2 pairs + 1 alone
-        var odd = (b.value === 'odd'), r = 0.08 * LH, g = 0.24 * LH, cols = odd ? 3 : 2, x0 = -(cols - 1) / 2 * 0.3 * LH;
-        for (var p = 0; p < cols; p++) for (var q = 0; q < 2; q++) if (!(odd && p === 2 && q === 1)) flowerDot(ctx, x0 + p * 0.3 * LH, cy + (q - 0.5) * g, r);
+        var odd = (b.value === 'odd'), r = 0.09 * LH, g = 0.23 * LH, cols = odd ? 3 : 2, x0 = -(cols - 1) / 2 * 0.28 * LH;
+        for (var p = 0; p < cols; p++) for (var q = 0; q < 2; q++) if (!(odd && p === 2 && q === 1)) eggDot(ctx, x0 + p * 0.28 * LH, cy + (q - 0.5) * g, r);
         break;
       default: break;
     }
@@ -447,16 +471,16 @@
     }
     opt = opt || {};
     var sc = blockScale(block), w = LW * sc, h = LH * sc;
-    var glow = +opt.glow || 0, lift = +opt.lift || 0, seed = seedOf(block, opt);
+    var glow = +opt.glow || 0, lift = +opt.lift || 0, seed = Math.abs(seedOf(block, opt));
     if (glow > 0.01) drawGlow(ctx, w, h, opt.t != null ? opt.t : nowSec(), glow);
     var dpr = opt.dpr || 1, entry = null;
     if (opt.cache !== false) entry = faceCanvas(block, w, h, dpr, seed, opt.img);
     if (entry) ctx.drawImage(entry.canvas, -entry.w / 2, -entry.h / 2, entry.w, entry.h);
     else paintBlock(ctx, block, w, h, seed, opt.img);
-    if (lift > 0.01) {                                           // lifted: a cool watery sheen
-      ctx.save(); bodyPath(ctx, w, h, seed); ctx.clip();
+    if (lift > 0.01) {                                           // lifted: a warm sunny sheen
+      ctx.save(); bodyPath(ctx, w, h); ctx.clip();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = 'rgba(210,245,255,' + (0.14 * Math.min(1, lift)).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(255,244,214,' + (0.12 * Math.min(1, lift)).toFixed(3) + ')';
       ctx.fillRect(-w / 2, -h / 2, w, h);
       ctx.restore();
     }
@@ -482,7 +506,7 @@
     ctx.restore();
   }
 
-  // ---------------------------------------------------------------- bubble
+  // ---------------------------------------------------------------- bubble (kept: API compatibility)
   function drawBubble(ctx, r, a) {
     a = a == null ? 1 : clamp01(a);
     if (!(a > 0.003) || !(r > 0.3)) return;
@@ -498,20 +522,18 @@
     var lw = Math.max(1, r * 0.06);
     ctx.lineWidth = lw; ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * a).toFixed(3) + ')';
     ctx.beginPath(); ctx.arc(0, 0, r - lw / 2, 0, PI2); ctx.stroke();
-    ctx.lineWidth = Math.max(0.8, r * 0.035); ctx.strokeStyle = 'rgba(90,170,200,' + (0.35 * a).toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(0, 0, r - lw * 1.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();        // faint inner rim below
     ctx.lineCap = 'round';
     ctx.lineWidth = Math.max(1.2, Math.min(r * 0.12, 1.5 + r * 0.05)); ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * a).toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 1.08 * Math.PI, 1.4 * Math.PI); ctx.stroke();               // highlight arc
-    ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * a).toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(-r * 0.22, -r * 0.6, Math.max(0.7, r * 0.08), 0, PI2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,214,240,' + (0.35 * a).toFixed(3) + ')';                                   // soap sheen
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 1.08 * Math.PI, 1.4 * Math.PI); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,214,240,' + (0.35 * a).toFixed(3) + ')';
     ctx.beginPath(); ctx.ellipse(r * 0.45, r * 0.42, r * 0.22, r * 0.1, -0.8, 0, PI2); ctx.fill();
     ctx.restore();
   }
 
-  // ---------------------------------------------------------------- flower on a tiny shell
-  var SHELL = { fill: '#F8E6D0', line: '#B98A6A', inner: '#FBD3D3' };
+  // ---------------------------------------------------------------- sunflower → butterfly
+  var SUN = { petal: '#F7D774', petalLine: '#C99A3A', petalDim: '#E9D9A6', disc: '#8A5A2E', discLine: '#5E3A1C', seed: '#6B421F',
+    stem: '#7FB069', stemLine: '#4F7F3E', bud: '#9CC67E' };
+  var FLY = { wing: '#F6C3DC', wing2: '#C9B6F0', line: '#A0668A', spot: '#FFF6E4', body: '#6B4A3A' };
   function sparkle(ctx, x, y, s, a) {
     if (a <= 0.01) return;
     ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
@@ -519,76 +541,116 @@
     ctx.moveTo(x, y - s); ctx.quadraticCurveTo(x, y, x + s, y); ctx.quadraticCurveTo(x, y, x, y + s);
     ctx.quadraticCurveTo(x, y, x - s, y); ctx.quadraticCurveTo(x, y, x, y - s); ctx.fill();
   }
-  function drawShellCup(ctx, w, hgt) {                        // a tiny open scallop, origin = bottom centre
-    var hw = w / 2, lw = Math.max(1, w * 0.07);
-    ctx.save(); ctx.lineJoin = 'round';
-    // back half (open lid) behind the flower
-    ctx.beginPath(); ctx.moveTo(-hw * 0.9, -hgt * 0.62);
-    ctx.quadraticCurveTo(0, -hgt * 1.9, hw * 0.9, -hgt * 0.62); ctx.closePath();
-    ctx.fillStyle = SHELL.inner; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = SHELL.line; ctx.stroke();
+  function easeOutBack(v) { v = clamp01(v); var k = 2.2, u = v - 1; return 1 + (k + 1) * u * u * u + k * u * u; }
+
+  function drawStem(ctx, h, cy, R) {
+    var sw = Math.max(1.5, h * 0.055);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = SUN.stemLine; ctx.lineWidth = sw + Math.max(1.2, h * 0.03);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(h * 0.03, cy * 0.5, 0, cy + R * 0.3); ctx.stroke();
+    ctx.strokeStyle = SUN.stem; ctx.lineWidth = sw;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(h * 0.03, cy * 0.5, 0, cy + R * 0.3); ctx.stroke();
+    // a leaf
+    ctx.save(); ctx.translate(h * 0.02, -h * 0.08); ctx.rotate(-0.5);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(h * 0.09, -h * 0.07, h * 0.19, 0); ctx.quadraticCurveTo(h * 0.09, h * 0.06, 0, 0);
+    ctx.fillStyle = SUN.stem; ctx.fill(); ctx.lineWidth = Math.max(1, h * 0.02); ctx.strokeStyle = SUN.stemLine; ctx.stroke();
     ctx.restore();
   }
-  function drawShellFront(ctx, w, hgt) {
-    var hw = w / 2, lw = Math.max(1, w * 0.07);
-    ctx.save(); ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(-hw, -hgt * 0.62);
-    ctx.quadraticCurveTo(-hw * 0.85, 0, 0, 0); ctx.quadraticCurveTo(hw * 0.85, 0, hw, -hgt * 0.62);
-    ctx.quadraticCurveTo(0, -hgt * 0.45, -hw, -hgt * 0.62); ctx.closePath();
-    ctx.fillStyle = SHELL.fill; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = SHELL.line; ctx.stroke();
-    ctx.strokeStyle = rgba(SHELL.line, 0.55); ctx.lineWidth = Math.max(0.7, lw * 0.6);
-    ctx.beginPath(); ctx.moveTo(0, -hgt * 0.08); ctx.lineTo(0, -hgt * 0.5);
-    ctx.moveTo(-hw * 0.2, -hgt * 0.1); ctx.lineTo(-hw * 0.55, -hgt * 0.52); ctx.moveTo(hw * 0.2, -hgt * 0.1); ctx.lineTo(hw * 0.55, -hgt * 0.52);
-    ctx.stroke();
-    ctx.restore();
-  }
-  function drawFlower(ctx, h, lit, out, t) {
-    lit = clamp01(lit == null ? 1 : lit); out = clamp01(out || 0); t = t || 0;
-    var w = Math.max(8, h * 0.4), sh = Math.max(4, h * 0.21), r = Math.max(3.5, h * 0.19);
-    var py0 = -sh * 0.6 - r * 0.85;                              // resting flower centre
-    var e = out * out * (3 - 2 * out);
-    var py = py0 - 1.2 * h * e + Math.sin(t * 3) * 0.04 * h * e, px = Math.sin(out * 7) * 0.08 * h * out;
-    var pa = out < 0.75 ? 1 : clamp01(1 - (out - 0.75) / 0.17);   // flower + bubble gone by out ≈ 0.92 (pop)
-    var shellA = clamp01(1 - Math.max(0, out - 0.6) / 0.4);
-    ctx.save();
-    if (shellA > 0.01) { ctx.save(); ctx.globalAlpha *= shellA; drawShellCup(ctx, w, sh); ctx.restore(); }
-    // glow halo
-    var gl = lit * (1 - out * 0.6) * pa, tw = 0.85 + 0.15 * Math.sin(t * 6.3);
-    if (gl > 0.01 && ctx.createRadialGradient) {
-      var gr = r * 3.2 * tw, grd = ctx.createRadialGradient(px, py, r * 0.5, px, py, gr);
-      grd.addColorStop(0, 'rgba(255,248,220,' + (0.75 * gl).toFixed(3) + ')');
-      grd.addColorStop(0.5, 'rgba(240,220,255,' + (0.3 * gl).toFixed(3) + ')');
-      grd.addColorStop(1, 'rgba(240,220,255,0)');
-      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(px, py, gr, 0, PI2); ctx.fill();
+
+  function drawSunHead(ctx, x, y, R, open, lit, scale, t) {
+    if (scale <= 0.01) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    var n = 12, i, lwp = Math.max(1, R * 0.09);
+    var petal = mix(SUN.petalDim, SUN.petal, lit);
+    if (open < 0.999) {                                        // the green bud behind the petals
+      ctx.fillStyle = SUN.bud; ctx.strokeStyle = SUN.stemLine; ctx.lineWidth = lwp;
+      ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.58 * (1 - open * 0.4), 0, PI2); ctx.fill(); ctx.stroke();
     }
-    if (pa > 0.01) {
-      ctx.save(); ctx.globalAlpha *= pa;
-      // the flower: dull lilac-grey when unlit → bright white with a pink-blue sheen
-      var body = mix('#CFC8DD', '#FBF8FF', lit), rim = mix('#9C95B8', '#B9AED6', lit);
-      ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(px, py, r, 0, PI2); ctx.fill();
-      ctx.fillStyle = body; ctx.beginPath(); ctx.arc(px - r * 0.04, py - r * 0.05, r * 0.86, 0, PI2); ctx.fill();
-      ctx.fillStyle = rgba('#FFC9E3', 0.55 * lit); ctx.beginPath(); ctx.ellipse(px + r * 0.3, py + r * 0.35, r * 0.42, r * 0.28, -0.5, 0, PI2); ctx.fill();
-      ctx.fillStyle = rgba('#BFE6FF', 0.6 * lit); ctx.beginPath(); ctx.ellipse(px - r * 0.42, py + r * 0.22, r * 0.2, r * 0.32, 0.3, 0, PI2); ctx.fill();
-      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(px - r * 0.3, py - r * 0.36, r * 0.3, r * 0.2, -0.6, 0, PI2); ctx.fill();
-      if (lit > 0.5) sparkle(ctx, px + r * 0.95, py - r * 1.0, r * (0.5 + 0.35 * Math.sin(t * 5.1)), (lit - 0.5) * 2 * (0.6 + 0.4 * Math.sin(t * 4.3)));
-      // the bubble wrapping it as it floats away
-      if (out > 0.04) {
-        ctx.save(); ctx.translate(px, py);
-        drawBubble(ctx, r * (1.6 + 0.25 * clamp01(out * 3)), clamp01(out * 4));
-        ctx.restore();
-      }
+    var pl = R * (0.42 + 0.62 * open), pw = R * (0.2 + 0.08 * open), base = R * 0.3 * (0.4 + 0.6 * open);
+    for (var pass = 0; pass < 2; pass++) for (i = 0; i < n; i++) {
+      var a = i / n * PI2 + (i % 2 ? 0.08 : 0) + (1 - open) * 0.3;
+      ctx.save(); ctx.rotate(a);
+      ctx.beginPath(); ctx.ellipse(base + pl * 0.5, 0, pl * 0.55, pw, 0, 0, PI2);
+      if (pass === 0) { ctx.lineWidth = lwp * 2; ctx.strokeStyle = SUN.petalLine; ctx.stroke(); }
+      else { ctx.fillStyle = petal; ctx.fill(); }
       ctx.restore();
     }
-    if (out > 0.85 && out < 1) {                                // pop: a little ring of sparkles
-      var k = (out - 0.85) / 0.15, sa = 1 - k;
-      for (var i = 0; i < 6; i++) {
-        var an = i / 6 * PI2 + 0.3, rr = r * (1.6 + 2.2 * k);
-        sparkle(ctx, px + Math.cos(an) * rr, py + Math.sin(an) * rr, r * 0.55 * (1 - k * 0.5), sa);
+    if (open < 0.6) {                                           // sepals closing over the bud
+      ctx.fillStyle = SUN.stem; ctx.strokeStyle = SUN.stemLine; ctx.lineWidth = lwp;
+      for (i = -1; i <= 1; i++) {
+        ctx.save(); ctx.rotate(i * 0.7); ctx.globalAlpha *= clamp01(1 - open / 0.6);
+        ctx.beginPath(); ctx.ellipse(0, R * 0.34, R * 0.2, R * 0.42, 0, 0, PI2); ctx.fill(); ctx.stroke();
+        ctx.restore();
       }
     }
-    if (shellA > 0.01) { ctx.save(); ctx.globalAlpha *= shellA; drawShellFront(ctx, w, sh); ctx.restore(); }
+    // disc with seeds + a tiny smile when lit
+    var dr = R * (0.36 + 0.12 * open);
+    ctx.fillStyle = SUN.disc; ctx.strokeStyle = SUN.discLine; ctx.lineWidth = lwp;
+    ctx.beginPath(); ctx.arc(0, 0, dr, 0, PI2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = SUN.seed;
+    for (i = 0; i < 7; i++) { var sa = i * 2.4, sr = dr * 0.55 * Math.sqrt((i + 0.5) / 7); ctx.beginPath(); ctx.arc(Math.cos(sa) * sr, Math.sin(sa) * sr, dr * 0.1, 0, PI2); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,240,200,0.35)'; ctx.beginPath(); ctx.ellipse(-dr * 0.35, -dr * 0.38, dr * 0.32, dr * 0.2, -0.6, 0, PI2); ctx.fill();
+    if (lit > 0.4 && R * scale > 6) {
+      ctx.strokeStyle = 'rgba(255,236,190,' + ((lit - 0.4) / 0.6).toFixed(3) + ')'; ctx.lineWidth = Math.max(1, dr * 0.16); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, dr * 0.05, dr * 0.42, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+    }
+    ctx.restore();
+    void t;
+  }
+
+  function drawButterfly(ctx, x, y, R, k, t) {
+    if (k <= 0.01) return;
+    var flap = 0.3 + 0.7 * Math.abs(Math.cos(t * 11)), s = R * 1.05 * k, lw = Math.max(1, s * 0.09);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 2.3) * 0.15);
+    for (var side = -1; side <= 1; side += 2) {
+      ctx.save(); ctx.scale(side * flap, 1);
+      // upper wing
+      ctx.beginPath(); ctx.moveTo(0, -s * 0.05);
+      ctx.bezierCurveTo(s * 0.4, -s * 1.05, s * 1.25, -s * 0.85, s * 1.0, -s * 0.05); ctx.quadraticCurveTo(s * 0.5, s * 0.1, 0, -s * 0.05);
+      ctx.fillStyle = FLY.wing; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = FLY.line; ctx.stroke();
+      ctx.fillStyle = FLY.spot; ctx.beginPath(); ctx.arc(s * 0.62, -s * 0.42, s * 0.16, 0, PI2); ctx.fill();
+      // lower wing
+      ctx.beginPath(); ctx.moveTo(0, s * 0.05);
+      ctx.bezierCurveTo(s * 0.7, s * 0.0, s * 0.85, s * 0.75, s * 0.35, s * 0.72); ctx.quadraticCurveTo(s * 0.1, s * 0.6, 0, s * 0.05);
+      ctx.fillStyle = FLY.wing2; ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = FLY.body; ctx.beginPath(); ctx.ellipse(0, s * 0.08, s * 0.12, s * 0.48, 0, 0, PI2); ctx.fill();
+    ctx.strokeStyle = FLY.body; ctx.lineWidth = Math.max(0.8, s * 0.06); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-s * 0.04, -s * 0.36); ctx.quadraticCurveTo(-s * 0.12, -s * 0.7, -s * 0.3, -s * 0.78);
+    ctx.moveTo(s * 0.04, -s * 0.36); ctx.quadraticCurveTo(s * 0.12, -s * 0.7, s * 0.3, -s * 0.78); ctx.stroke();
     ctx.restore();
   }
-  /** Legacy: drawFlame(ctx, size, lit, out, t) → a twinkling light at the origin (no fire under water). */
+
+  function drawFlower(ctx, h, lit, out, t) {
+    lit = clamp01(lit == null ? 1 : lit); out = clamp01(out || 0); t = t || 0;
+    var cy = -0.29 * h, R = 0.19 * h;
+    var e = smooth(out);
+    var hy = cy - 1.6 * h * e + Math.sin(t * 3) * 0.05 * h * e, hx = Math.sin(out * 6 + t * 1.3) * 0.12 * h * e;
+    var morph = smooth(out / 0.35), fade = out < 0.7 ? 1 : clamp01(1 - (out - 0.7) / 0.3);
+    var open = clamp01(easeOutBack(lit));
+    ctx.save();
+    var stemA = clamp01(1 - out / 0.45);
+    if (stemA > 0.01) { ctx.save(); ctx.globalAlpha *= stemA; drawStem(ctx, h, cy, R); ctx.restore(); }
+    // warm glow halo
+    var gl = lit * (1 - morph * 0.7) * fade, tw = 0.88 + 0.12 * Math.sin(t * 6.3);
+    if (gl > 0.01 && ctx.createRadialGradient) {
+      var gr = R * 2.6 * tw, grd = ctx.createRadialGradient(hx, hy, R * 0.4, hx, hy, gr);
+      grd.addColorStop(0, 'rgba(255,246,200,' + (0.75 * gl).toFixed(3) + ')');
+      grd.addColorStop(0.55, 'rgba(255,226,140,' + (0.3 * gl).toFixed(3) + ')');
+      grd.addColorStop(1, 'rgba(255,226,140,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(hx, hy, gr, 0, PI2); ctx.fill();
+    }
+    if (fade > 0.01) {
+      ctx.save(); ctx.globalAlpha *= fade;
+      if (morph < 0.99) { ctx.save(); ctx.globalAlpha *= 1 - morph; drawSunHead(ctx, hx, hy, R, open, lit, 1 - 0.6 * morph, t); ctx.restore(); }
+      drawButterfly(ctx, hx, hy, R, morph, t);
+      if (lit > 0.5 && morph < 0.5) sparkle(ctx, hx + R * 1.05, hy - R * 1.05, R * (0.45 + 0.3 * Math.sin(t * 5.1)), (lit - 0.5) * 2 * (0.6 + 0.4 * Math.sin(t * 4.3)) * (1 - morph * 2));
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  /** Legacy: drawFlame(ctx, size, lit, out, t) → a twinkling light at the origin. */
   function drawFlame(ctx, size, lit, out, t) {
     lit = clamp01(lit == null ? 1 : lit) * clamp01(1 - (out || 0));
     if (lit <= 0.01) return;
@@ -597,67 +659,115 @@
     ctx.restore();
   }
 
-  // ---------------------------------------------------------------- plate: a flat sandy shell tray
+  // ---------------------------------------------------------------- plate: a low wooden pallet
   function drawPlate(ctx, w, h) {
-    var hw = w / 2, ry = h * 0.36, th = h * 0.32, lw = Math.max(2, h * 0.07);
-    var TOPC = '#F6E6C4', RIM = '#E6CC9A', LINE = '#B98A4E', RIB = '#FBF1DA';
-    var n = 12;
-    function edge(y0, k) {                                      // scalloped front edge of the tray (k = depth)
-      ctx.moveTo(-hw, y0);
-      for (var i = 0; i < n; i++) {
-        var a0 = Math.PI - i / n * Math.PI, a1 = Math.PI - (i + 1) / n * Math.PI, am = (a0 + a1) / 2;
-        var x1 = Math.cos(a1) * hw, y1 = y0 + Math.sin(a1) * ry;
-        var xm = Math.cos(am) * hw * 1.03, ym = y0 + Math.sin(am) * ry + k;
-        ctx.quadraticCurveTo(xm, ym, x1, y1);
-      }
-    }
+    var hw = w / 2, lw = Math.max(2, h * 0.08), deck = h * 0.34, foot0 = deck, foot1 = h * 0.76, bot = h;
+    var WOOD = '#DDB57E', WTOP = '#EED3A4', LINE = '#8E6434', SHADE = '#C29A62', GAP = '#5E4028', GR = '#C9A06A';
     ctx.save(); ctx.lineJoin = 'round';
-    ctx.fillStyle = 'rgba(80,60,30,0.14)';                                          // soft shadow on the sand
-    ctx.beginPath(); ctx.ellipse(0, th + ry * 0.6, hw * 0.98, ry * 0.7, 0, 0, PI2); ctx.fill();
-    // rim (thickness) with a scalloped lower edge
-    ctx.beginPath(); ctx.moveTo(hw, 0); ctx.lineTo(-hw, 0); ctx.lineTo(-hw, th);
-    edge(th, ry * 0.25); ctx.lineTo(hw, 0); ctx.closePath();
-    ctx.fillStyle = RIM; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = LINE; ctx.stroke();
-    // top surface + radial ribs + a darker inner rim
-    ctx.beginPath(); ctx.ellipse(0, 0, hw, ry, 0, 0, PI2);
-    ctx.fillStyle = TOPC; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = LINE; ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, hw * 0.94, ry * 0.86, 0, 0, PI2); ctx.clip();
-    ctx.strokeStyle = RIB; ctx.lineWidth = Math.max(1.5, h * 0.06); ctx.lineCap = 'round';
-    for (var i = 0; i <= 10; i++) {
-      var a = Math.PI * 0.08 + i / 10 * Math.PI * 0.84;
-      ctx.beginPath(); ctx.moveTo(0, ry * 1.4); ctx.lineTo(Math.cos(a) * hw * 1.1, ry * 1.4 - Math.sin(a) * ry * 2.6); ctx.stroke();
-    }
+    ctx.fillStyle = 'rgba(60,70,30,0.18)';                                          // soft shadow on the grass
+    ctx.beginPath(); ctx.ellipse(0, bot + h * 0.05, hw * 1.02, h * 0.18, 0, 0, PI2); ctx.fill();
+    // dark gap behind the feet
+    ctx.fillStyle = GAP; ctx.fillRect(-hw + lw, foot0, w - 2 * lw, foot1 - foot0);
+    // three feet blocks
+    var fw = w * 0.17;
+    [-hw + fw / 2 + lw * 0.2, 0, hw - fw / 2 - lw * 0.2].forEach(function (fx) {
+      roundRect(ctx, fx - fw / 2, foot0 - 1, fw, foot1 - foot0 + 2, h * 0.04);
+      ctx.fillStyle = SHADE; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = LINE; ctx.stroke();
+      ctx.fillStyle = rgba('#FFFFFF', 0.18); ctx.fillRect(fx - fw / 2 + lw * 0.5, foot0 + lw * 0.4, fw * 0.25, foot1 - foot0 - lw);
+    });
+    // bottom board
+    roundRect(ctx, -hw, foot1, w, bot - foot1, h * 0.06);
+    ctx.fillStyle = SHADE; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = LINE; ctx.stroke();
+    // top deck board (front edge) with slat seams, grain and nails
+    roundRect(ctx, -hw, 0, w, deck, h * 0.08);
+    ctx.fillStyle = WOOD; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = WTOP; ctx.fillRect(-hw, 0, w, deck * 0.28);
+    ctx.strokeStyle = rgba(LINE, 0.55); ctx.lineWidth = Math.max(1, lw * 0.5);
+    for (var i = 1; i < 5; i++) { var sx = -hw + w * i / 5; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, deck); ctx.stroke(); }
+    ctx.strokeStyle = rgba(GR, 0.9); ctx.lineWidth = Math.max(0.8, h * 0.035);
+    for (i = 0; i < 5; i++) { var gx = -hw + w * (i + 0.2) / 5; grainLine(ctx, gx, gx + w * 0.11, deck * 0.62, deck * 0.08, i % 2); }
     ctx.restore();
-    ctx.strokeStyle = rgba(LINE, 0.45); ctx.lineWidth = Math.max(1, lw * 0.6);
-    ctx.beginPath(); ctx.ellipse(0, 0, hw * 0.94, ry * 0.86, 0, 0, PI2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.beginPath(); ctx.ellipse(-hw * 0.45, -ry * 0.42, hw * 0.2, ry * 0.14, -0.1, 0, PI2); ctx.fill();
+    roundRect(ctx, -hw, 0, w, deck, h * 0.08);
+    ctx.lineWidth = lw; ctx.strokeStyle = LINE; ctx.stroke();
+    var nr = Math.max(1.2, h * 0.055);
+    for (i = 0; i < 5; i++) nail(ctx, -hw + w * (i + 0.5) / 5, deck * 0.58, nr);
     ctx.restore();
   }
 
-  // ---------------------------------------------------------------- confetti: a tiny fish
+  // ---------------------------------------------------------------- confetti: a soft flower petal
   function drawSprinkle(ctx, len, color, rot) {
-    var c = color && color[0] === '#' ? { base: color, dark: mix(color, '#000000', 0.3) } : pal(color || 'pink');
-    var L = Math.max(4, len), bh = L * 0.36, lw = Math.max(0.8, L * 0.06);
+    var c = color && color[0] === '#' ? { base: color, dark: mix(color, '#000000', 0.25) } : pal(color || 'pink');
+    var L = Math.max(4, len), wd = L * 0.24, lw = Math.max(0.7, L * 0.05);
     ctx.save(); ctx.rotate(rot || 0); ctx.lineJoin = 'round';
-    // tail (behind, at -x) and body (head at +x)
     ctx.beginPath();
-    ctx.moveTo(-L * 0.28, 0); ctx.lineTo(-L * 0.5, -bh * 0.62); ctx.quadraticCurveTo(-L * 0.44, 0, -L * 0.5, bh * 0.62); ctx.closePath();
-    ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = c.dark; ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(L * 0.06, 0, L * 0.36, bh / 2, 0, 0, PI2);
-    ctx.fillStyle = c.base; ctx.fill(); ctx.stroke();
-    if (L >= 10) {
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';                  // belly sheen
-      ctx.beginPath(); ctx.ellipse(L * 0.04, -bh * 0.17, L * 0.2, bh * 0.12, 0, 0, PI2); ctx.fill();
+    ctx.moveTo(-L * 0.5, 0);
+    ctx.bezierCurveTo(-L * 0.25, -wd * 1.25, L * 0.3, -wd * 1.2, L * 0.48, -wd * 0.25);
+    ctx.quadraticCurveTo(L * 0.42, 0, L * 0.48, wd * 0.25);                       // a tiny notch at the tip
+    ctx.bezierCurveTo(L * 0.3, wd * 1.2, -L * 0.25, wd * 1.25, -L * 0.5, 0);
+    ctx.closePath();
+    ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = rgba(c.dark, 0.8); ctx.stroke();
+    if (L >= 8) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(0.6, L * 0.045); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-L * 0.38, 0); ctx.quadraticCurveTo(0, -wd * 0.25, L * 0.3, -wd * 0.05); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.ellipse(-L * 0.05, -wd * 0.5, L * 0.18, wd * 0.22, -0.1, 0, PI2); ctx.fill();
     }
-    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(L * 0.24, -bh * 0.06, Math.max(0.9, bh * 0.2), 0, PI2); ctx.fill();
-    ctx.fillStyle = '#2F2A3A'; ctx.beginPath(); ctx.arc(L * 0.255, -bh * 0.05, Math.max(0.6, bh * 0.12), 0, PI2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------- the barn-hoist hook
+  var HOOK = { reach: 66, bottom: 72, width: 30 };                 // px at s = 1 (LH 99)
+  var IRON = { fill: '#8A909A', dark: '#4E535C', hl: '#D3D7DE' };
+  var BLOCKW = { fill: '#B98552', dark: '#6E4A26', hl: '#DDB17E' };
+  function drawHook(ctx, s, open) {
+    s = s || 1; open = clamp01(open || 0);
+    ctx.save(); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    var OL = 2.4;
+    // shackle (rope end at the origin)
+    ctx.lineWidth = 4 + OL * 2; ctx.strokeStyle = IRON.dark;
+    ctx.beginPath(); ctx.moveTo(-5, 10); ctx.lineTo(-5, 4); ctx.arc(0, 4, 5, Math.PI, 0); ctx.lineTo(5, 10); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = IRON.fill; ctx.stroke();
+    // pulley block: wooden cheek with an iron strap and the sheave wheel
+    roundRect(ctx, -13, 9, 26, 28, 7);
+    ctx.fillStyle = BLOCKW.fill; ctx.fill(); ctx.lineWidth = OL; ctx.strokeStyle = BLOCKW.dark; ctx.stroke();
+    ctx.save(); roundRect(ctx, -13, 9, 26, 28, 7); ctx.clip();
+    ctx.fillStyle = rgba(BLOCKW.hl, 0.6); ctx.fillRect(-13, 9, 6, 28);
+    ctx.fillStyle = rgba(BLOCKW.dark, 0.25); ctx.fillRect(7, 9, 6, 28);
+    ctx.restore();
+    ctx.fillStyle = IRON.fill; ctx.strokeStyle = IRON.dark; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.rect(-14, 12, 28, 3.5); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.rect(-14, 31, 28, 3.5); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 23, 7.5, 0, PI2); ctx.fillStyle = IRON.fill; ctx.fill(); ctx.lineWidth = OL; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 23, 4.6, 0, PI2); ctx.lineWidth = 1.4; ctx.strokeStyle = rgba(IRON.dark, 0.7); ctx.stroke();
+    ctx.fillStyle = IRON.dark; ctx.beginPath(); ctx.arc(0, 23, 1.9, 0, PI2); ctx.fill();
+    ctx.fillStyle = IRON.hl; ctx.beginPath(); ctx.arc(-2.6, 20.2, 1.4, 0, PI2); ctx.fill();
+    // swivel eye
+    ctx.lineWidth = 3.4 + OL * 2; ctx.strokeStyle = IRON.dark;
+    ctx.beginPath(); ctx.ellipse(0, 41, 3.6, 4.4, 0, 0, PI2); ctx.stroke();
+    ctx.lineWidth = 3.4; ctx.strokeStyle = IRON.fill; ctx.stroke();
+    // the hook: tilts open about the swivel (the bowl swings down-right to let go)
+    ctx.save(); ctx.translate(0, 44); ctx.rotate(open * 0.55);
+    var hookP = function () { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 16); ctx.arc(9, 16, 9, Math.PI, 0, true); ctx.lineTo(18, 10); };
+    hookP(); ctx.lineWidth = 6 + OL * 2; ctx.strokeStyle = IRON.dark; ctx.stroke();
+    hookP(); ctx.lineWidth = 6; ctx.strokeStyle = IRON.fill; ctx.stroke();
+    ctx.fillStyle = IRON.fill; ctx.strokeStyle = IRON.dark; ctx.lineWidth = OL * 0.8;   // pointed tip
+    ctx.beginPath(); ctx.moveTo(14.5, 11); ctx.lineTo(18, 4.5); ctx.lineTo(21.5, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = IRON.hl; ctx.lineWidth = 1.6;                                        // shine
+    ctx.beginPath(); ctx.moveTo(-1.2, 3); ctx.lineTo(-1.2, 14); ctx.arc(9, 16, 10.2, Math.PI, Math.PI * 0.72, true); ctx.stroke();
+    // spring latch: closed = bridging shank → tip; open = swung down inside the bowl
+    var la = open * 1.15, lx = Math.cos(-0.33 + la) * 18, ly = Math.sin(-0.33 + la) * 18;
+    ctx.strokeStyle = IRON.dark; ctx.lineWidth = 2.6 + OL;
+    ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(lx, 6 + ly + 4.5); ctx.stroke();
+    ctx.strokeStyle = '#B9BEC6'; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.fillStyle = IRON.dark; ctx.beginPath(); ctx.arc(0, 6, 2, 0, PI2); ctx.fill();
+    ctx.restore();
     ctx.restore();
   }
 
   // ---------------------------------------------------------------- ghost hand (taps)
   function drawGhostHand(ctx, size, t) {
-    var s = size, F = '#FFF4E4', L = '#B9835A', SH = '#F1D6B8';
+    var s = size, F = '#F7EBDB', L = '#9C7B5C', SH = '#E3CDB2';
     t = t || 0;
     var P = 1.1, ph = (t % P) / P;                               // one tap per 1.1 s
     // hover high (0..0.35) → press down (0.35..0.5) → hold (0.5..0.6) → lift (0.6..1)
@@ -667,8 +777,7 @@
     else if (ph < 0.6) lift = 0;
     else { var u = (ph - 0.6) / 0.4; lift = u * u * (3 - 2 * u); }
     ctx.save();
-    // ripple ring at the fingertip after contact
-    if (ph >= 0.5) {
+    if (ph >= 0.5) {                                             // ripple ring at the fingertip after contact
       var rp = (ph - 0.5) / 0.5;
       ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * (1 - rp)).toFixed(3) + ')'; ctx.lineWidth = s * 0.035;
       ctx.beginPath(); ctx.ellipse(0, 0, s * (0.08 + 0.26 * rp), s * (0.05 + 0.15 * rp), 0, 0, PI2); ctx.stroke();
@@ -695,45 +804,22 @@
     hand(); ctx.fillStyle = F; ctx.fill();
     ctx.strokeStyle = SH; ctx.lineWidth = s * 0.03;
     ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(s * 0.18, s * 0.5); ctx.moveTo(0, s * 0.62); ctx.lineTo(s * 0.18, s * 0.62); ctx.stroke();
+    ctx.fillStyle = '#F2A5A0';                                   // rosy paw pad on the fingertip
+    ctx.beginPath(); ctx.ellipse(0, s * 0.07, s * 0.045, s * 0.035, 0, 0, PI2); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.beginPath(); ctx.ellipse(-s * 0.03, s * 0.12, s * 0.025, s * 0.07, 0, 0, PI2); ctx.fill();
-    ctx.fillStyle = '#9ED8CB'; ctx.strokeStyle = '#5FA597'; ctx.lineWidth = s * 0.04;          // Momo's mint cuff
+    ctx.beginPath(); ctx.ellipse(-s * 0.03, s * 0.18, s * 0.025, s * 0.07, 0, 0, PI2); ctx.fill();
+    ctx.fillStyle = '#B6A7C9'; ctx.strokeStyle = '#8A7AA3'; ctx.lineWidth = s * 0.04;          // Momo's lilac overall cuff
     ctx.beginPath(); rr(-s * 0.24, s * 0.76, s * 0.44, s * 0.14, s * 0.05); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-
-  // ---------------------------------------------------------------- legacy: drawFlower → a little sea anemone
-  var FLOWER = {
-    coral: { petal: '#F6B6CF', line: '#C9789A', mid: '#FFF1B8' },
-    cream: { petal: '#FFF4DC', line: '#C9B48A', mid: '#F6C27A' },
-    lilac: { petal: '#DCCDF3', line: '#9C88C2', mid: '#FFF1B8' }
-  };
-  function drawFlower(ctx, size, t, hue) {
-    var key = typeof hue === 'number' ? ['coral', 'cream', 'lilac'][((hue % 3) + 3) % 3] : hue;
-    var c = FLOWER[key] || FLOWER.coral;
-    t = clamp01(t == null ? 1 : t);
-    if (t <= 0) return;
-    var k = 1.70158, u = t - 1, e = 1 + (k + 1) * u * u * u + k * u * u;
-    var r = size * 0.5 * Math.max(0, e);
-    ctx.save(); ctx.rotate((1 - t) * 0.9);
-    ctx.lineWidth = Math.max(1, size * 0.045); ctx.strokeStyle = c.line;
-    for (var pass = 0; pass < 2; pass++) for (var i = 0; i < 8; i++) {
-      ctx.save(); ctx.rotate(i * PI2 / 8 - Math.PI / 2);
-      ctx.beginPath(); ctx.ellipse(r * 0.55, 0, r * 0.45, r * 0.16, 0, 0, PI2);
-      if (pass === 0) ctx.stroke(); else { ctx.fillStyle = c.petal; ctx.fill(); }
-      ctx.restore();
-    }
-    ctx.fillStyle = c.mid; ctx.beginPath(); ctx.arc(0, 0, r * 0.26, 0, PI2); ctx.fill();
     ctx.restore();
   }
 
   BT.BlockArt = {
     drawBlock: drawBlock, drawGhostHand: drawGhostHand, drawFlower: drawFlower, drawFlame: drawFlame, drawPlate: drawPlate,
-    drawSprinkle: drawSprinkle, drawBubble: drawBubble, drawGlow: drawGlow,
-    drawLeafPad: drawPlate, drawFlower: drawFlower,
+    drawSprinkle: drawSprinkle, drawBubble: drawBubble, drawGlow: drawGlow, drawHook: drawHook,
+    drawLeafPad: drawPlate,
     get COLORS() { return palette(); },
     faceRect: faceRect, blockScale: blockScale, layerSize: layerSize, shapePath: shapePath, bodyPath: bodyPath,
     clearCache: function () { cache = {}; cacheN = 0; },
-    SAND: SAND, VANILLA: VANILLA, INK: INK, FONT: FONT, SMALL: SMALL, TOP: TOP, _mix: mix
+    PINE: PINE, LABEL: LABEL, EGG: EGG, HOOK: HOOK, SAND: SAND, VANILLA: VANILLA, INK: INK, FONT: FONT, SMALL: SMALL, TOP: TOP, RAD: RAD, _mix: mix
   };
 })(typeof window !== 'undefined' ? (window.BT = window.BT || {}) : (globalThis.BT = globalThis.BT || {}));

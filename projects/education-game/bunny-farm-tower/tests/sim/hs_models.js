@@ -1,4 +1,4 @@
-// Momo's Reef Tower — child models for the high-speed playtest (report-only).
+// Momo's Farm Tower — child models for the high-speed playtest (report-only).
 //   const M = require('./hs_models'); const d = M.makeModel('spammer', world, age, seed);
 // Models drive ONLY the public input API (pointerDown/Move/Up, talkAnswer), exactly like a finger.
 //   typical      per-age child (tests/sim/lib.js Kid): thinks, mostly TAPS the block (tap to send), else drags slowly to the drop point

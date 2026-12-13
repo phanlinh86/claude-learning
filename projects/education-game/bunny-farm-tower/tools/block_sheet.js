@@ -1,10 +1,10 @@
-// Renders tools/block_sheet.html (BT.BlockArt shell blocks) → docs/art/blocks_sheet.png, and the sea-animal sticker sheet
+// Renders tools/block_sheet.html (BT.BlockArt wooden crates) → docs/art/blocks_sheet_<grass|night>.png, and the farm-animal sticker sheet
 // (tools/art_animals_sheet.js) → docs/art/animals_sheet.png.
-// Blocks at age-4 size (LW 139 × LH 99) and 3x on sand, teal water and deep-sea dark: every kind, all colours, shapes,
-// dots 1–10, numbers, animals, letters, text, parity, big/small, a stacked tower on the shell tray with flowers, flower
-// lit/out states (1x + 3x), bubbles, a block in its lift bubble, glow/lift, fish confetti, tapping ghost hand.
-// --panels also writes blocks_sheet_<sand|water|dark>.png.
-// Usage: node tools/block_sheet.js [--panels]
+// Crates at age-4 size (LW 139 × LH 99) and 3x on sage grass and starry night: every kind, all colours, shapes,
+// eggs 1–10, numbers, animals, letters, text, parity, big/small, size samples LH 70–110, a stacked tower on the pallet
+// with sunflowers, sunflower lit/out (butterfly) states (1x + 3x), the hoist hook open/closed (+ holding a crate),
+// glow/lift, petal confetti, tapping ghost paw. PNGs are palette-quantized by tools/png_small.py (≤ 400 KB each).
+// Usage: node tools/block_sheet.js
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
@@ -26,11 +26,9 @@ const OUT = path.join(ROOT, 'docs/art');
     const h = await p.evaluate(() => window.SHEET_H);
     await p.setViewportSize({ width: 1800, height: Math.ceil(h) });
     await p.screenshot({ path: path.join(OUT, file), clip: { x: 0, y: 0, width: 1800, height: h } });
-    console.log('wrote docs/art/' + file, 1800 + 'x' + h);
+    require('child_process').execFileSync('python3', [path.join(__dirname, 'png_small.py'), path.join(OUT, file)], { stdio: 'inherit' });
   };
-  await shoot('', 'blocks_sheet.png');
-  if (process.argv.includes('--panels'))
-    for (const n of ['sand', 'water', 'dark']) await shoot('?panel=' + n, 'blocks_sheet_' + n + '.png');
+  for (const n of ['grass', 'night']) await shoot('?panel=' + n, 'blocks_sheet_' + n + '.png');
   await b.close();
   // the missing 'zebra' sticker is deliberate (placeholder test) → ignore its 404
   const real = errs.filter(e => !/animal_zebra|ERR_FILE_NOT_FOUND/.test(e));
