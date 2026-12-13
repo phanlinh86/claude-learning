@@ -1,0 +1,26 @@
+{
+  "blocks": {
+    "sky": "#cfe6f3",
+    "ground": "#e4d2b6",
+    "accent": "#7fb3d6",
+    "banner": "#34506e"
+  },
+  "plush": {
+    "sky": "#f0dbea",
+    "ground": "#ecdfd3",
+    "accent": "#c99ad0",
+    "banner": "#5e3462"
+  },
+  "trains": {
+    "sky": "#cdeadf",
+    "ground": "#dcc6a6",
+    "accent": "#5aa894",
+    "banner": "#264f46"
+  },
+  "attic": {
+    "sky": "#434b8c",
+    "ground": "#5c619f",
+    "accent": "#a8b4ec",
+    "banner": "#2c2a5c"
+  }
+}
