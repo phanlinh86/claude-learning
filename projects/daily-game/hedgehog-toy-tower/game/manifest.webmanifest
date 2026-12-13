@@ -1,0 +1,16 @@
+{
+  "name": "Quill's Toy Tower",
+  "short_name": "Toy Tower",
+  "description": "Skateboard up the Toy Tower with Quill the hedgehog and catch coins from wind-up toys!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2c5f6e",
+  "theme_color": "#2c5f6e",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
