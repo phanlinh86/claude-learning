@@ -1,0 +1,16 @@
+{
+  "name": "Momo's Farm Tower · Thỏ Momo Xếp Tháp Nông Trại",
+  "short_name": "Farm Tower",
+  "description": "Build a wobbly crate tower on the farm with Momo the little bunny and the barn hoist: colours, shapes, counting eggs and farm-animal sounds. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#AEDCF2",
+  "theme_color": "#AEDCF2",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

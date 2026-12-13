@@ -1,0 +1,11 @@
+node_modules/
+tests/out/
+tests/sim/out/*.json
+tests/sim/out/pt_browser/
+*.log
+docs/reports/visual/screens/
+docs/reports/visual/topics/
+docs/reports/visual/talk/
+docs/reports/visual/moods/
+docs/reports/visual/contrast/
+docs/reports/visual/sheets/
