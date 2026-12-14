@@ -1,0 +1,16 @@
+{
+  "name": "Kiki's Candy Cards · Cánh Cụt Kiki Lật Thẻ Kẹo",
+  "short_name": "Candy Cards",
+  "description": "Flip candy cards with Kiki the little penguin and find matching pairs: colours, shapes, numbers, animals and their homes. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#BFE3F2",
+  "theme_color": "#BFE3F2",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
