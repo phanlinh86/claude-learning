@@ -1,0 +1,2 @@
+{ "name": "c1b-easy-kids", "note": "c1 + resting coins wait longer on Easy", "config": {},
+  "diff": { "easy": { "magnetItemLife": 20, "chaseFrac": 0.12, "coinLife": 26 } } }

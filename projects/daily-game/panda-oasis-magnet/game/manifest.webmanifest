@@ -1,0 +1,16 @@
+{
+  "name": "Dango's Lucky Oasis",
+  "short_name": "Lucky Oasis",
+  "description": "Fly Dango the panda around a sunny oasis on a flying carpet and catch the lucky coins!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#8e7e70",
+  "theme_color": "#8e7e70",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

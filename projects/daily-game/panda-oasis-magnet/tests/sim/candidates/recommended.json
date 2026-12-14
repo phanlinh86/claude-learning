@@ -1,0 +1,3 @@
+{ "name": "recommended", "note": "c1b (Easy) + c3 (Hard, optional). Normal unchanged.", "config": {},
+  "diff": { "easy": { "magnetItemLife": 20, "chaseFrac": 0.12, "coinLife": 26 },
+            "hard": { "tumbleSpeed": [62, 68, 74, 80], "chaseFrac": 0.5 } } }

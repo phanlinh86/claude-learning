@@ -1,0 +1,2 @@
+{ "name": "c3b-hard-softer", "note": "Hard: c3 + a fixed 2 tumbles in the Starlit Well (3 → 2 plus loop tumbles)", "config": {},
+  "diff": { "hard": { "tumbleSpeed": [62, 68, 74, 80], "chaseFrac": 0.5, "tumbles": [2, 2, 2, 2] } } }

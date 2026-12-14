@@ -1,0 +1,2 @@
+{ "name": "c1-easy-kids", "note": "Easy only: the magnet waits longer for small kids, fewer chase spells", "config": {},
+  "diff": { "easy": { "magnetItemLife": 20, "chaseFrac": 0.12 } } }
