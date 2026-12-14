@@ -1,0 +1,34 @@
+{
+  "palms": {
+    "banner": "#3f7d52",
+    "accent": "#e0a63e",
+    "tint": "#fff3d6",
+    "tintAlpha": 0.05,
+    "sea": "#8e7e70",
+    "hud": "#5e4630"
+  },
+  "bazaar": {
+    "banner": "#a2465a",
+    "accent": "#e0a85e",
+    "tint": "#ffe6d6",
+    "tintAlpha": 0.05,
+    "sea": "#8e7e70",
+    "hud": "#5e3440"
+  },
+  "dunes": {
+    "banner": "#a44e24",
+    "accent": "#f0bc6a",
+    "tint": "#ffe2c0",
+    "tintAlpha": 0.06,
+    "sea": "#8e7e70",
+    "hud": "#5c3620"
+  },
+  "stars": {
+    "banner": "#5848a8",
+    "accent": "#f2c46a",
+    "tint": "#c8ccff",
+    "tintAlpha": 0.06,
+    "sea": "#8e7e70",
+    "hud": "#2a2856"
+  }
+}
