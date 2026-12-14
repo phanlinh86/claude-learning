@@ -1,7 +1,7 @@
 /* KC.Audio — every sound is synthesized with WebAudio (no files to license or download).
- * Soft toddler-friendly SFX for Popo's Star Pods (a pod's thruster "pff" + twirl "wheep", a soft settle "bip", porthole sparkle,
- * celesta chimes, a satellite's beep-boop, a moon bunny's squeak and floaty boing, rocket whoosh), a gentle generative
- * celesta/kalimba loop with a soft space pad per planet, twinkly space ambience and ducking while Popo speaks. iOS: call unlock() inside the first touchend/click. */
+ * Soft toddler-friendly SFX for Kiki's Candy Cards (a card flicked off the deck "fwip", a flip "fwip-tik", a sugary landing
+ * "tock", lollipop "bloop", candy-bell match chime, a bluebird's tweet, a cotton-candy lamb's "baa", balloon squeak), a gentle
+ * music-box / kalimba loop per season, village ambience and ducking while Kiki speaks. iOS: call unlock() inside the first touchend/click. */
 (function (KC) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -148,67 +148,64 @@
           if (now - (this._lastPlay.dealQ || 0) < 0.05) return;
           this._lastPlay.dealQ = now;
           this.noise(0.07, { vol: 0.16, type: 'bandpass', f0: 2600, f1: 1200, q: 1.1 }); break;
-        case 'flip':     // a pod puffs its thrusters and twirls: an airy "pff" + a rising "wheep" + the porthole's sparkle
-          this.noise(0.16, { vol: 0.13, type: 'bandpass', f0: 2400, f1: 900, q: 0.7 });
-          this.tone(380 * r, 0.26, { type: 'sine', vol: 0.18, slideTo: 880 * r, at: 0.03 });
-          [0, 7, 12].forEach((n, i) => this.tone(NOTE(91 + n) * r, 0.14, { type: 'sine', vol: 0.06, at: 0.2 + i * 0.04 })); break;
-        case 'thud': {   // a stone lands on its ledge: a soft sandy "tok"
+        case 'flip':     // a cookie card flicked over: a papery "fwip" + a light wooden "tik" + a sugar twinkle
+          this.noise(0.11, { vol: 0.15, type: 'bandpass', f0: 1800, f1: 3800, q: 0.9 });
+          this.mallet(NOTE(86) * r, 0.1, { vol: 0.12, at: 0.02 });
+          [0, 7].forEach((n, i) => this.tone(NOTE(96 + n) * r, 0.12, { type: 'sine', vol: 0.05, at: 0.16 + i * 0.05 })); break;
+        case 'thud': {   // a card lands on its wafer shelf: a sugary cookie "tock"
           if (now - (this._lastPlay.thudQ || 0) < 0.04) return;
           this._lastPlay.thudQ = now;
-          const v = opt.soft ? 0.45 : 1;   // the pod settles on its tractor beam: a soft "bip" + a puff of mist
-          this.tone(660 * r, 0.08, { type: 'sine', vol: 0.16 * v, slideTo: 520 * r });
-          this.noise(0.09, { vol: 0.05 * v, type: 'highpass', f0: 2500, q: 0.7 }); break;
+          const v = opt.soft ? 0.45 : 1;
+          this.mallet(NOTE(74) * r, 0.12, { vol: 0.2 * v });
+          this.noise(0.06, { vol: 0.06 * v, type: 'bandpass', f0: 1400, q: 1.2 }); break;
         }
-        case 'clack': {  // the stone turns back over and lands: a short stony "clack"
+        case 'clack': {  // the card flips back and lands: "fwip-tock"
           if (now - (this._lastPlay.clackQ || 0) < 0.05) return;
           this._lastPlay.clackQ = now;
           const v = Math.max(0.4, Math.min(1, (opt.v || 8) / 10));
-          this.noise(0.1, { vol: 0.1 * v, type: 'bandpass', f0: 1800 * r, f1: 700 * r, q: 0.9 });   // the pod twirls back: "pff-bup"
-          this.tone(560 * r, 0.07, { type: 'sine', vol: 0.15 * v, slideTo: 400 * r, at: 0.06 }); break;
+          this.noise(0.08, { vol: 0.1 * v, type: 'bandpass', f0: 3200 * r, f1: 1500 * r, q: 0.9 });
+          this.mallet(NOTE(69) * r, 0.1, { vol: 0.16 * v, at: 0.05 }); break;
         }
-        case 'pop':      // a little star sprouts on the docking pad: a springy "bloop"
+        case 'pop':      // a little lollipop pops up out of the shelf: a springy "bloop"
           this.tone(420 * r, 0.12, { type: 'sine', vol: 0.2, slideTo: 900 * r });
           this.tone(NOTE(91) * r, 0.14, { type: 'triangle', vol: 0.08, at: 0.05 }); break;
         case 'cheer':    // the dig site sparkles: a marimba run + shaker
           [0, 4, 7, 12, 16, 19].forEach((n, i) => this.mallet(NOTE(72 + n), 0.3, { vol: 0.22, at: i * 0.07 }));
           for (let i = 0; i < 8; i++) this.noise(0.05, { vol: 0.07, type: 'highpass', f0: 5000, at: 0.05 + i * 0.08 });
           break;
-        case 'swing':    // "wheee": the little rocket's rising whoosh
-          this.noise(0.7, { vol: 0.15, type: 'bandpass', f0: 300, f1: 2400, q: 0.8 });
-          this.tone(110 * r, 0.6, { type: 'triangle', vol: 0.07, slideTo: 160 * r });
-          this.tone(500 * r, 0.5, { type: 'sine', vol: 0.06, slideTo: 1100 * r, at: 0.05 }); break;
-        case 'thump':    // soft landing on the asteroid
-          this.tone(150 * r, 0.16, { type: 'sine', vol: 0.3, slideTo: 80 * r });
-          this.noise(0.1, { vol: 0.08, type: 'lowpass', f0: 600, q: 0.7 }); break;
+        case 'swing':    // "wheee": Kiki floats off under the cotton-candy balloons (a rubbery balloon squeak + breeze)
+          this.noise(0.6, { vol: 0.1, type: 'bandpass', f0: 400, f1: 1600, q: 0.7 });
+          this.tone(700 * r, 0.12, { type: 'triangle', vol: 0.08, slideTo: 980 * r });
+          this.tone(900 * r, 0.14, { type: 'triangle', vol: 0.07, slideTo: 760 * r, at: 0.13 });
+          this.tone(500 * r, 0.5, { type: 'sine', vol: 0.06, slideTo: 1000 * r, at: 0.1 }); break;
+        case 'thump':    // Kiki lands on the marshmallow: a squishy "pomf"
+          this.tone(180 * r, 0.2, { type: 'sine', vol: 0.3, slideTo: 95 * r });
+          this.tone(360 * r, 0.12, { type: 'sine', vol: 0.08, slideTo: 260 * r, at: 0.04 }); break;
         case 'boing':    // backflip
           this.tone(220 * r, 0.35, { type: 'sine', vol: 0.2, slideTo: 660 * r });
           this.tone(330 * r, 0.3, { type: 'triangle', vol: 0.08, slideTo: 990 * r, at: 0.03 }); break;
-        case 'squawk': { // the little satellite: a friendly "beep-boop"
+        case 'squawk': { // the bluebird: a little "tweet-tweet"
           const v = opt.soft ? 0.5 : 1;
-          this.tone(1320 * r, 0.09, { type: 'square', vol: 0.05 * v });
-          this.tone(1320 * r, 0.09, { type: 'sine', vol: 0.1 * v });
-          this.tone(880 * r, 0.14, { type: 'square', vol: 0.045 * v, at: 0.13 });
-          this.tone(880 * r, 0.14, { type: 'sine', vol: 0.1 * v, at: 0.13 }); break;
+          for (let k = 0; k < 2; k++) this.tone(2400 * r, 0.09, { type: 'sine', vol: 0.11 * v, slideTo: 3300 * r, at: k * 0.14 });
+          this.tone(3000 * r, 0.16, { type: 'sine', vol: 0.07 * v, slideTo: 2200 * r, at: 0.3 }); break;
         }
-        case 'flutter': for (let i = 0; i < 4; i++) this.tone(NOTE(96 + i * 2), 0.05, { type: 'sine', vol: 0.06, at: i * 0.06 }); break;   // panels tilt: tiny blips
-        case 'squeak': { // the moon bunny: a happy little "mee-mee"
+        case 'flutter': for (let i = 0; i < 5; i++) this.noise(0.035, { vol: 0.06, type: 'bandpass', f0: 1200, q: 1.5, at: i * 0.05 }); break;   // wing flaps
+        case 'squeak': { // the cotton-candy lamb: a soft, wobbly "baa-aa" (vibrato via quick alternating slides)
           const v = opt.soft ? 0.6 : 1;
-          for (let k = 0; k < 2; k++) {
-            this.tone((k ? 620 : 560) * r, 0.13, { type: 'triangle', vol: 0.14 * v, slideTo: (k ? 820 : 760) * r, at: k * 0.17 });
-            this.tone((k ? 1240 : 1120) * r, 0.1, { type: 'sine', vol: 0.05 * v, slideTo: (k ? 1600 : 1500) * r, at: k * 0.17 });
-          }
+          for (let k = 0; k < 5; k++) this.tone((k % 2 ? 470 : 500) * r, 0.11, { type: 'triangle', vol: 0.13 * v, slideTo: (k % 2 ? 500 : 470) * r, at: k * 0.1 });
+          this.tone(1000 * r, 0.5, { type: 'sine', vol: 0.03 * v, at: 0 });
           break;
         }
-        case 'trikehop': this.tone(180 * r, 0.5, { type: 'sine', vol: 0.16, slideTo: 520 * r }); this.tone(520 * r, 0.5, { type: 'sine', vol: 0.1, slideTo: 160 * r, at: 0.75 }); break;   // floaty low-gravity "booo-ing"
-        case 'twinkle':  // the comet loops
+        case 'trikehop': this.tone(200 * r, 0.3, { type: 'sine', vol: 0.18, slideTo: 560 * r }); this.tone(520 * r, 0.25, { type: 'sine', vol: 0.1, slideTo: 200 * r, at: 0.32 }); break;   // a happy "boing"
+        case 'twinkle':  // the lollipop butterfly loops
           [0, 4, 7, 12, 16].forEach((n, i) => this.tone(NOTE(88 + n), 0.15, { type: 'sine', vol: 0.1, at: i * 0.05 })); break;
         case 'tapcard': this.mallet(NOTE(84) * r, 0.18, { vol: 0.14 }); break;
         case 'peek': [0, 7, 12].forEach((n, i) => this.mallet(NOTE(84 + n), 0.22, { vol: 0.12, at: i * 0.05 })); break;
-        case 'chirp':    // ambience: a far star twinkles
-          for (let i = 0; i < 3; i++) this.tone(NOTE(98 + [0, 4, 7, 12][(Math.random() * 4) | 0]), 0.25, { type: 'sine', vol: 0.03, at: i * 0.11, dest: this.amb }); break;
-        case 'coo2':     // ambience: a soft deep-space hum swells and fades
+        case 'chirp':    // ambience: a far-away songbird in the village
+          for (let i = 0; i < 3; i++) this.tone(2600 + Math.random() * 900, 0.08, { type: 'sine', vol: 0.025, slideTo: 3400 + Math.random() * 600, at: i * 0.13, dest: this.amb }); break;
+        case 'coo2':     // ambience: a soft warm street hum swells and fades
           this.tone(NOTE(43), 2.4, { type: 'sine', vol: 0.06, attack: 0.9, dest: this.amb }); this.tone(NOTE(50), 2.2, { type: 'sine', vol: 0.035, attack: 1.0, at: 0.2, dest: this.amb }); break;
-        case 'cricket':  // ambience in winter: soft wind chimes
+        case 'cricket':  // ambience in winter: soft sleigh-bell chimes
           for (let i = 0; i < 3; i++) this.tone(NOTE(96 + [0, 4, 7, 9, 12][(Math.random() * 5) | 0]), 0.5, { type: 'sine', vol: 0.025, at: i * 0.18, dest: this.amb }); break;
         case 'shuffle':  // all cards flip down in a wave
           for (let i = 0; i < 5; i++) this.noise(0.06, { vol: 0.12, type: 'bandpass', f0: 2200 - i * 200, q: 1.2, at: i * 0.05 });
@@ -310,7 +307,7 @@
       if (s === 0 || s === 4) this.tone(NOTE(m.root - 12 + chord[0]), eighth * 3, { vol: 0.3, at, dest: this.music, attack: 0.01 });
       if (s === 2 || s === 6) chord.forEach(n => this.tone(NOTE(m.root + n), eighth * 1.6, { vol: 0.06, at, dest: this.music, attack: 0.01 }));
       const deg = this._phrase[step];
-      if (s === 0 && bar % 2 === 0) chord.forEach(n => this.tone(NOTE(m.root + n), eighth * 14, { type: 'sine', vol: 0.035, at, dest: this.music, attack: eighth * 3 }));   // a soft space pad
+      if (s === 0 && bar % 2 === 0) chord.forEach(n => this.tone(NOTE(m.root + n), eighth * 14, { type: 'sine', vol: 0.035, at, dest: this.music, attack: eighth * 3 }));   // a soft warm pad
       if (deg != null) {
         if (m.lead === 'marimba' || m.lead === 'kalimba') this.mallet(NOTE(m.root + 12 + SCALE[deg]), eighth * 2.2, { vol: 0.16, at, dest: this.music, kind: m.lead });
         else this.tone(NOTE(m.root + 12 + SCALE[deg]), eighth * 1.8, { type: m.lead, vol: 0.11, at, dest: this.music, attack: 0.01 });

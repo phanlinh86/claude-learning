@@ -1,14 +1,14 @@
-/* Popo's Star Pods — KC.Voice: Popo the baby elephant astronaut talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Kiki's Candy Cards — KC.Voice: Kiki the little candy-maker penguin talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   KC.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   KC.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
  *   KC.Voice.setLang('en'|'vi')  setEnabled(bool)  stop()  isSpeaking()  hasVoice(lang)  voiceName(lang?)
  *   KC.Voice.say(text, { interrupt, priority, rate, pitch, lang }) → Promise<{ spoken, reason }>
  *   KC.Voice.sayKey(key, params, opts) → Promise (promise.text = the display text, for the speech bubble)
- *   KC.Voice.onStart = fn(text)  KC.Voice.onEnd = fn(text)   (Popo's talk frames, music ducking; text = display text)
+ *   KC.Voice.onStart = fn(text)  KC.Voice.onEnd = fn(text)   (Kiki's talk frames, music ducking; text = display text)
  *   KC.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
- *   KC.Voice.log  — every line Popo said (also when muted): { t, lang, text }; mirrored to KC.debug.voiceLog
- *   KC.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech + vi "Popo" → "Pô Pô"); pure, unit-tested
+ *   KC.Voice.log  — every line Kiki said (also when muted): { t, lang, text }; mirrored to KC.debug.voiceLog
+ *   KC.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech + vi "Kiki" → "Ki Ki"); pure, unit-tested
  *   KC.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *
  *   KC.Voice.canListen()  → bool (false when unsupported, iOS home-screen app, or permission denied this session)
@@ -40,15 +40,18 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Popo is a bright, curious baby elephant: pitch 1.25 (young and warm — above ~1.3 iOS voices get squeaky and
-  // Samantha starts to sound synthetic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85
+  // Kiki is a little penguin girl, cheerful and bright: pitch 1.25 sounds like a small child without turning into a
+  // cartoon squeak (above ~1.3 iOS voices get squeaky and Samantha / Linh start to sound synthetic; 1.2 already
+  // reads as a young girl, 1.25 adds a smile), and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85
   // Vietnamese tones get smeared (Linh drags the hỏi/ngã contours).
   var RATE = 0.9, PITCH = 1.25, MAXQ = 2, STALE_MS = 5000;
-  // The helper is "Popo" on screen in both languages. English voices (Samantha) say "POH-poh" — right, no change.
-  // "po" is not a Vietnamese syllable: vi-VN voices may spell it or read it with an English "o"; respelled
-  // "Pô Pô" (two level-tone syllables, the same "POH-poh") Linh / Google Tiếng Việt read it naturally.
-  // Only the SPOKEN text is changed; "Popo’s" (en possessive) never appears in a vi line.
-  var NAME_SPOKEN = { vi: [/\bPopo\b/g, 'Pô Pô'] };
+  // The helper is "Kiki" on screen in both languages. English voices (Samantha) say "KEE-kee" — right, no change.
+  // vi-VN voices see "Kiki" as ONE unknown foreign word: Linh tends to read it as a single clipped syllable or
+  // with an English stress pattern, Google Tiếng Việt sometimes spells "K-I-K-I". "ki" IS a Vietnamese syllable
+  // (level tone, as in "ki lô"), so "Ki Ki" — two separate level-tone syllables, the same "KEE-kee" — is read
+  // naturally and evenly by every vi-VN voice. Only the SPOKEN text changes; "Kiki’s" (en possessive) never
+  // appears in a vi line. Whole word only ("Kikis" / "Kikii" stay as they are).
+  var NAME_SPOKEN = { vi: [/\bKiki\b/g, 'Ki Ki'] };
 
   var V = {
     log: [], onStart: null, onEnd: null, onListen: null,
@@ -494,7 +497,7 @@
         resolve({ id: null, transcript: '', reason: denied ? 'not-allowed' : 'unsupported' }); return;
       }
       if (listenFinish) listenFinish({ id: null, transcript: '', reason: 'aborted' });
-      V.stop();                                   // Popo must not talk into the mic
+      V.stop();                                   // Kiki must not talk into the mic
       var restoreSession = sessionFor('play-and-record');
       var lang = opts.lang === 'vi' || opts.lang === 'en' ? opts.lang : V._lang;
       var choices = prepChoices(opts.choices, lang);

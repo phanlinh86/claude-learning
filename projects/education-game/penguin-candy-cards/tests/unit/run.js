@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Popo's Star Pods — headless unit tests for rng / content / world / weather / bot.
-// Run from projects/education-game/elephant-space-pods:   node tests/unit/run.js   (or: node tests/unit/run.js swing)
+// Kiki's Candy Cards — headless unit tests for rng / content / world / weather / bot.
+// Run from projects/education-game/penguin-candy-cards:   node tests/unit/run.js   (or: node tests/unit/run.js swing)
 // (tests/unit/i18n_voice.test.js is the voice engineer's suite and runs on its own.)
 'use strict';
 const assert = require('assert');
@@ -378,8 +378,8 @@ test('grid + dig site: 12 viewports × 2–6 pairs × ages → stones (aspect 1)
       // rocked to ±0.12 rad about the contact point, the stone still keeps clear of Bao's box
       const c = { x: s.x, y: s.y, w: g.cw, h: g.ch, px: s.px, py: s.py };
       for (const a of [-CFG.swingMax, CFG.swingMax]) assert.ok(!rectsOverlap(KC.World.leafBounds(c, a, 0), L.baoRect), tag + ' rocked stone on Bao');
-      // at the top of its highest float (0.20·h, clamped by the room) + the idle bob it stays clear of the bubble / HUD and on screen
-      const room = KC.World.hopRoom(L, g, s, CFG), up = Math.min(CFG.hopOver * g.ch, room - CFG.bobAmp) + CFG.bobAmp;
+      // at the top of its highest hop (0.16·h, clamped by the room) it stays clear of the bubble / HUD and on screen
+      const room = KC.World.hopRoom(L, g, s, CFG), up = Math.min(CFG.hopOver * g.ch, room);
       assert.ok(room >= 0.2 * g.ch, tag + ' hop room ' + room.toFixed(1));
       const top = { x: r.x, y: r.y - up, w: r.w, h: r.h };
       assert.ok(!rectsOverlap(top, L.hud) && !rectsOverlap(top, L.bubble) && top.y >= L.safe.y, tag + ' hopping stone on the HUD / bubble');
@@ -563,48 +563,55 @@ test('scroll → peek → hide → play: the camera pans W in 1.6 s (smooth-step
   run(w, 1); assert.strictEqual(w.prevBuilding, null);
 });
 
-test('float-twirl: a tap lifts the pod in zero-g (ease-out rise to 0.20·h at ≈ 0.19 s, smooth settle to exactly 0 at 0.46 s, hop ≥ 0) while open twirls 0 → 1 (≥ 0.95 in ≈ 0.2 s), settles once (land {i, id, x, y, hard, kind}) with a soft squash ≈ 0.10 and a small overshoot ≤ 1.12 that settles; turning back = a 0.13·h / 0.34 s float with one clack + land per pod; flip = clamp(open)', () => {
+test('hop-flip: a tap at the centre flips about axis x (fdir +1); the card hops on a real-gravity parabola (apex min(0.16·h, hopMax) at T/2 = 0.21 s, touchdown at 0.42 s, hop ≥ 0) while open runs 0 → 1 (≥ 0.95 in ≈ 0.18 s); land {i, id, x, y, hard, kind, axis, fdir} at touchdown with squash ≈ 0.12 and an overshoot ≤ 1.12 that settles; turning back = a 0.11·h / 0.32 s hop on the same axis with fdir reversed, one clack + land per card; flip = clamp(open)', () => {
   const w = mkWorld(); roundOf(w, 'colors', 1); untilPhase(w, 'play'); run(w, 0.8); ev(w);
   const c = downCards(w)[0];
   assert.strictEqual(c.hop, 0); assert.strictEqual(c.squash, 0); assert.strictEqual(c.stem, 0);
   assert.strictEqual(tap(w, c), c.id);
+  assert.strictEqual(c.axis, 'x'); assert.strictEqual(c.fdir, 1);
+  c.swing = 0; c.vswing = 0;
   const E = ev(w); assert.strictEqual(E[0].type, 'flip'); assert.strictEqual(E[0].nameKind, 'color'); assert.strictEqual(E[0].nameValue, c.face.color); assert.strictEqual(E[0].obj, c.face.obj);
-  let t = 0, maxO = 0, t95 = null, maxHop = 0, tApex = 0, lands = [], sqBefore = 0, maxSq = 0, landT = null, prevHop = 0, maxDrop = 0, hopAtLand = null;
+  const A = Math.min(CFG.hopOver * c.h, c.hopMax), T = CFG.airOver, g = 8 * A / (T * T), v0 = 4 * A / T;
+  let t = 0, maxO = 0, t95 = null, maxHop = 0, tApex = 0, lands = [], sqBefore = 0, maxSq = 0, landT = null, maxDev = 0, swBefore = 0, firstSign = 0;
   while (t < 1.4) {
     w.update(H); t += H;
-    for (const e of ev(w)) if (e.type === 'land') { lands.push(e); landT = t; hopAtLand = prevHop; }
+    for (const e of ev(w)) if (e.type === 'land') { lands.push(e); landT = t; }
+    if (landT === null) { maxDev = Math.max(maxDev, Math.abs(c.hop - Math.max(0, v0 * t - 0.5 * g * t * t))); swBefore = Math.max(swBefore, Math.abs(c.swing)); }
+    else if (!firstSign && Math.abs(c.swing) > 1e-5) firstSign = Math.sign(c.swing);
     if (c.hop > maxHop) { maxHop = c.hop; tApex = t; }
     assert.ok(c.hop >= 0, 'hop ≥ 0');
-    maxDrop = Math.max(maxDrop, prevHop - c.hop); prevHop = c.hop;
     if (landT === null) sqBefore = Math.max(sqBefore, c.squash); else maxSq = Math.max(maxSq, c.squash);
     maxO = Math.max(maxO, c.open); if (t95 === null && c.open >= 0.95) t95 = t;
     assert.strictEqual(c.flip, Math.min(1, Math.max(0, c.open)));
-    if (landT === null) assert.ok(c.open <= 1 + 1e-9, 'no overshoot while afloat');
+    assert.strictEqual(c.bob, 0, 'no idle bob');
+    if (landT === null) assert.ok(c.open <= 1 + 1e-9, 'no overshoot in the air');
   }
-  const A = Math.min(CFG.hopOver * c.h, c.hopMax);
-  assert.ok(Math.abs(maxHop - A) < 0.6, 'apex ' + maxHop + ' / ' + A); assert.ok(Math.abs(tApex - CFG.floatRise * CFG.airOver) < 0.02, 'apex at 42 % ' + tApex);
-  assert.ok(maxHop <= c.hopMax + 1e-9, 'apex ≤ hopMax');
-  assert.ok(hopAtLand < 0.05 * A && maxDrop < 0.06 * A, 'a soft settle (no hard landing): last height ' + hopAtLand + ', max fall per step ' + maxDrop);
-  assert.strictEqual(lands.length, 1, 'one settle');
+  assert.ok(Math.abs(maxHop - A) < 0.6, 'apex ' + maxHop + ' / ' + A); assert.ok(Math.abs(tApex - T / 2) < 0.02, 'apex at T/2 ' + tApex);
+  assert.ok(A > 0.15 * c.h, 'the full 0.16·h hop fits'); assert.ok(maxHop <= c.hopMax + 1e-9, 'apex ≤ hopMax');
+  assert.ok(maxDev < 1e-6, 'an exact parabola (g = 8A/T²) ' + maxDev);
+  assert.strictEqual(lands.length, 1, 'one landing');
   const L0 = lands[0];
   assert.strictEqual(L0.id, c.id); assert.strictEqual(L0.i, w.cards.indexOf(c)); assert.strictEqual(L0.hard, true); assert.strictEqual(L0.kind, 'over');
-  assert.ok(L0.x === c.px && L0.y === c.py && Math.abs(c.py - (c.y + c.h / 2)) < 1e-9, 'settles at the bottom point');
-  assert.ok(Math.abs(landT - CFG.airOver) < 0.02, 'airtime ' + landT);
-  assert.ok(t95 > 0.17 && t95 <= 0.22, 'twirl time ' + t95);
-  assert.strictEqual(sqBefore, 0); assert.ok(maxSq > 0.08 && maxSq <= 0.115, 'squash ' + maxSq); assert.ok(c.squash < 0.01, 'squash settles');
+  assert.strictEqual(L0.axis, 'x'); assert.strictEqual(L0.fdir, 1);
+  assert.ok(L0.x === c.px && L0.y === c.py && Math.abs(c.py - (c.y + c.h / 2)) < 1e-9, 'lands on the bottom point');
+  assert.ok(Math.abs(landT - T) < 0.02, 'airtime ' + landT);
+  assert.ok(t95 > 0.15 && t95 <= 0.21, 'turn time ' + t95);
+  assert.strictEqual(sqBefore, 0); assert.ok(maxSq > 0.10 && maxSq <= 0.135, 'squash ' + maxSq); assert.ok(c.squash < 0.01, 'squash settles');
+  assert.strictEqual(swBefore, 0, 'no rock in the air'); assert.strictEqual(firstSign, -1, 'rocks toward −fdir after the landing');
   assert.ok(maxO > 1.03 && maxO <= 1.12 + 1e-9, 'overshoot ' + maxO);
   assert.ok(Math.abs(c.open - 1) < 0.01, 'settles ' + c.open); assert.strictEqual(c.hop, 0);
-  // a mismatch → both twirl back with a small float, one clack + one land each, never below 0
+  // a mismatch → both turn back with a small hop (same axis, fdir reversed), one clack + one land each, never below 0
   const other = downCards(w).find(x => x.key !== c.key); tap(w, other); ev(w);
-  const clacks = [], backs = [], hops = {}; let minO = 1, closeT = {};
+  const clacks = [], backs = [], hops = {}, backT = {}; let minO = 1;
   run(w, 2.6, () => {
     for (const e of w.events) { if (e.type === 'clack') clacks.push(e); if (e.type === 'land' && e.kind === 'back') backs.push(e); }
     w.events.length = 0; minO = Math.min(minO, c.open);
-    for (const x of [c, other]) { if (x.state === 'down' && closeT[x.id] === undefined) closeT[x.id] = w.time; if (x.state === 'down') hops[x.id] = Math.max(hops[x.id] || 0, x.hop); }
+    for (const x of [c, other]) if (x.state === 'down') { hops[x.id] = Math.max(hops[x.id] || 0, x.hop); if (x._air && backT[x.id] === undefined) backT[x.id] = w.time; }
   });
   assert.strictEqual(minO, 0, 'never below 0');
-  assert.deepStrictEqual(clacks.map(e => e.id).sort(), [c.id, other.id].sort(), 'one clack per pod');
-  assert.deepStrictEqual(backs.map(e => e.id).sort(), [c.id, other.id].sort(), 'one turn-back settle per pod');
+  assert.deepStrictEqual(clacks.map(e => e.id).sort(), [c.id, other.id].sort(), 'one clack per card');
+  assert.deepStrictEqual(backs.map(e => e.id).sort(), [c.id, other.id].sort(), 'one turn-back landing per card');
+  assert.ok(backs.every(e => e.axis === 'x' && e.fdir === -1 && e.hard), 'turn-back: same axis, fdir reversed');
   assert.ok(clacks.every(e => e.v >= 4), 'hit speed ' + clacks.map(e => e.v));
   for (const x of [c, other]) assert.ok(Math.abs(hops[x.id] - Math.min(CFG.hopBack * x.h, x.hopMax)) < 0.6, 'back apex ' + hops[x.id]);
   assert.ok(c.open < 1e-3 && c.hop === 0);
@@ -612,20 +619,47 @@ test('float-twirl: a tap lifts the pod in zero-g (ease-out rise to 0.20·h at �
   tap(w2, d); const E2 = ev(w2); assert.strictEqual(E2[0].type, 'tap'); assert.strictEqual(E2[0].id, d.id);
 });
 
-test('float-twirl everywhere: 12 viewports × 3 seeds × whole rounds (peek / hide / play / mismatch / hint / cheer, incl. impatient re-taps mid-float) → hop ≥ 0 always, apex ≤ hopMax, every float settles to exactly 0, exactly one land per launch; floatH() shape', () => {
-  let launches = 0, landsN = 0, worst = 0, bad = 0;
+test('flip where you touch: |dx| ≥ 0.8·|dy| → axis x (fdir = sign dx), else axis y (fdir = sign dy), 0 → +1; the rock after the landing goes −fdir; a turn-back keeps the axis and reverses fdir; peek / hide waves alternate x / y by slot; a hint lift uses x', () => {
+  const cases = [[0.3, 0, 'x', 1], [-0.3, 0, 'x', -1], [0, 0.3, 'y', 1], [0, -0.3, 'y', -1], [0.25, 0.3, 'x', 1], [0.23, -0.3, 'y', -1], [0, 0, 'x', 1], [-0.4, -0.4, 'x', -1], [0.1, 0.52, 'y', 1]];
+  for (const [fx, fy, ax, fd] of cases) {
+    const w = mkWorld({ config: { hintAfterStreak: 99, idleTime: 999 } }); roundOf(w, 'colors', 1); untilPhase(w, 'play'); run(w, 1.5); const c = downCards(w)[0];
+    const id = w.pointerDown(c.x + fx * c.w, c.y + fy * c.h); w.pointerUp();
+    const tag = `touch (${fx}, ${fy})`;
+    assert.strictEqual(id, c.id, tag); assert.strictEqual(c.axis, ax, tag); assert.strictEqual(c.fdir, fd, tag);
+    c.swing = 0; c.vswing = 0; let first = 0; run(w, 0.6, () => { if (!first && Math.abs(c.swing) > 1e-5) first = Math.sign(c.swing); });
+    assert.strictEqual(first, -fd, tag + ' rock sign');
+  }
+  // turn-back: same axis, fdir reversed (and the rock the other way)
+  const w = mkWorld({ config: { hintAfterStreak: 99, idleTime: 999 } }); roundOf(w, 'colors', 1); untilPhase(w, 'play'); ev(w);
+  const [a, b] = twoDifferent(w);
+  w.pointerDown(a.x, a.y - 0.3 * a.h); w.pointerUp(); w.pointerDown(b.x + 0.3 * b.w, b.y); w.pointerUp();
+  assert.deepStrictEqual([a.axis, a.fdir, b.axis, b.fdir], ['y', -1, 'x', 1]);
+  let n = 0; while (!(a.state === 'down' && a._air) && n++ < 1000) w.update(H);
+  assert.deepStrictEqual([a.axis, a.fdir, b.axis, b.fdir], ['y', 1, 'x', -1], 'turn-back');
+  // peek / hide waves: x / y alternate by slot; the hide keeps the axis and reverses fdir; hint lift → x
+  const w2 = mkWorld({ config: { hintAfterStreak: 99, idleTime: 999 } }); roundOf(w2, 'shapes', 3); untilPhase(w2, 'peek'); run(w2, 0.8);
+  for (const c of w2.cards) { assert.strictEqual(c.axis, c.slot % 2 ? 'y' : 'x', 'peek axis slot ' + c.slot); assert.strictEqual(c.fdir, 1); }
+  untilPhase(w2, 'play');
+  for (const c of w2.cards) { assert.strictEqual(c.axis, c.slot % 2 ? 'y' : 'x'); assert.strictEqual(c.fdir, -1, 'hide reverses fdir'); }
+  run(w2, 1); const hid = w2.hint(); assert.ok(hid); run(w2, 0.3);
+  const hc = w2.cardById(hid); assert.strictEqual(hc.axis, 'x'); assert.strictEqual(hc.fdir, 1);
+});
+
+test('hop-flip everywhere: 12 viewports × 3 seeds × whole rounds (deal / peek / hide / play / mismatch / hint / cheer, incl. impatient re-taps mid-air) → hop ≥ 0 always, apex ≤ hopMax and ≤ 0.16·h, every hop lands at exactly 0, exactly one land per launch; hopH() is a parabola', () => {
+  let launches = 0, landsN = 0, worst = 0, bad = 0, deals = 0;
   for (const v of VIEWPORTS) for (let s = 1; s <= 3; s++) {
     const w = mkWorld({ vp: v, seed: s, age: 4, config: { hintAfterStreak: 2 } });
     roundOf(w, 'shapes', 3);
-    const orig = w._launch.bind(w), pend = new Map();
-    w._launch = function (c, ...r) { launches++; if (c._air) { landsN++; } pend.set(c.id, (pend.get(c.id) || 0) + 1); return orig(c, ...r); };   // a re-launch mid-air replaces the float (no land for it)
+    const orig = w._launch.bind(w);
+    w._launch = function (c, ...r) { launches++; if (c._air) { landsN++; } return orig(c, ...r); };   // a re-launch mid-air replaces the hop (no land for it)
+    const origLand = w._land.bind(w);
+    w._land = function (c, h) { const n0 = w.events.length; origLand(c, h); if (c.hop !== 0 || c._air || !w.events.slice(n0).some(e => e.type === 'land' && e.id === c.id)) bad++; };
     const chk = () => {
-      for (const e of w.events) if (e.type === 'land') { landsN++; const c = w.cardById(e.id); if (c.hop !== 0 || c._air) bad++; }
+      for (const e of w.events) if (e.type === 'land') { if (e.kind === 'deal') { deals++; continue; } landsN++; }
       w.events.length = 0;
       for (const c of w.cards) { if (c.hop < 0 || !Number.isFinite(c.hop) || c.hop > c.hopMax + 1e-9) bad++; worst = Math.max(worst, c.hop / c.h); }
     };
     let n = 0; while (w.phase !== 'play' && n++ < 4000) { w.update(H); chk(); }
-    // two mismatches (→ hint), an impatient re-tap while a pod is still afloat, then solve
     for (let k = 0; k < 2; k++) { const [a, b] = twoDifferent(w); tap(w, a); run(w, 0.1, chk); tap(w, b); run(w, CFG.mismatchShow + 0.6, chk); }
     const [a, b] = twoDifferent(w); tap(w, a); run(w, 0.3, chk); tap(w, b); run(w, 0.25, chk); const third = downCards(w).find(x => x !== a && x !== b);
     if (third) { run(w, 0.4, chk); tap(w, third); } run(w, 2.5, chk);
@@ -638,86 +672,158 @@ test('float-twirl everywhere: 12 viewports × 3 seeds × whole rounds (peek / hi
     run(w, 0.6, chk);
     for (const c of w.cards) if (c.hop !== 0 || c._air) bad++;
   }
-  console.log('      ' + launches + ' launches · ' + landsN + ' settles (+ re-launches) · highest float ' + worst.toFixed(3) + '·h');
-  assert.strictEqual(bad, 0, 'bad floats'); assert.strictEqual(landsN, launches, 'one land per launch (or replaced by a re-launch)');
-  assert.ok(worst <= CFG.hopOver + 1e-9 && worst > 0.15, 'apex ' + worst);
-  // the profile: starts at h0, peaks at floatRise·T, smooth, ends at 0
-  const a = { t: 0, T: 0.46, Tr: 0.42 * 0.46, h0: 5, top: 40 };
-  assert.strictEqual(KC.World.floatH(a, 0), 5); assert.ok(Math.abs(KC.World.floatH(a, a.Tr) - 40) < 1e-9); assert.ok(Math.abs(KC.World.floatH(a, a.T)) < 1e-9);
-  let prev = 5, up = true; for (let t = 0; t <= a.T + 1e-9; t += 0.002) { const y = KC.World.floatH(a, t); assert.ok(y >= 0); if (t > a.Tr + 1e-9) { assert.ok(y <= prev + 1e-9); up = false; } else assert.ok(y >= prev - 1e-9); prev = y; }
-  void up;
+  console.log('      ' + launches + ' launches · ' + landsN + ' landings (+ re-launches) · ' + deals + ' deal landings · highest hop ' + worst.toFixed(3) + '·h');
+  assert.strictEqual(bad, 0, 'bad hops'); assert.strictEqual(landsN, launches, 'one land per launch (or replaced by a re-launch)');
+  assert.ok(worst <= CFG.hopOver + 1e-9 && worst > 0.12, 'apex ' + worst);
+  // the profile: an exact parabola from h0 (v0, g), ≥ 0
+  const a = { h0: 5, v0: 100, g: 1000 };
+  assert.strictEqual(KC.World.hopH(a, 0), 5); assert.ok(Math.abs(KC.World.hopH(a, 0.1) - 10) < 1e-9); assert.strictEqual(KC.World.floatH, KC.World.hopH, 'old name');
+  let prev = 5; for (let t = 0.002; t <= 0.3; t += 0.002) { const y = KC.World.hopH(a, t); assert.ok(y >= 0); if (t > 0.1 + 1e-9) assert.ok(y <= prev + 1e-9); else assert.ok(y >= prev - 1e-9); prev = y; }
+  assert.strictEqual(KC.World.hopH(a, 0.3), 0);
 });
 
-test('idle bob: every pod bobs ±3.5 px (c.bob, + = down; partner _pbob) with its own period 2.6–3.4 s and phase; frozen old pods do not bob; hit tests ignore it', () => {
-  const w = mkWorld({ seed: 3 }); roundOf(w, 'colors', 2); untilPhase(w, 'play'); ev(w);
-  assert.strictEqual(CFG.bobAmp, 3.5);
-  const lo = {}, hi = {}, zc = {}, prev = {};
-  run(w, 7, () => { for (const c of w.cards) { lo[c.id] = Math.min(lo[c.id] || 0, c.bob); hi[c.id] = Math.max(hi[c.id] || 0, c.bob);
-    if (prev[c.id] !== undefined && prev[c.id] < 0 && c.bob >= 0) (zc[c.id] = zc[c.id] || []).push(w.time); prev[c.id] = c.bob; } });
-  const periods = [];
-  for (const c of w.cards) {
-    assert.ok(lo[c.id] < -3.3 && hi[c.id] > 3.3 && lo[c.id] >= -3.5 - 1e-9 && hi[c.id] <= 3.5 + 1e-9, 'amplitude ' + lo[c.id] + ' ' + hi[c.id]);
-    const z = zc[c.id]; const P = (z[z.length - 1] - z[0]) / (z.length - 1); periods.push(P);
-    assert.ok(P >= 2.6 - 0.02 && P <= 3.4 + 0.02, 'period ' + P);
-  }
-  assert.ok(new Set(w.cards.map(c => Math.round(c.bob * 10))).size > 1, 'not all in step');
-  const c = w.cards[0], b0 = c.bob; w.update(H); assert.strictEqual(c._pbob, b0, '_pbob = previous sub-step');
-  // hit test on the rest rect + 10 px regardless of the bob
-  const d = downCards(w)[0]; d.bob = 3.5; assert.strictEqual(w._hit(d.x, d.y - d.h / 2 - 8), d); d.bob = -3.5; assert.strictEqual(w._hit(d.x, d.y + d.h / 2 + 8), d);
-  // the next scroll: the old pods are frozen without bob
-  solveRound(w); let n = 0; while (!(w.phase === 'scroll' && w.prevBuilding) && n++ < 4000) w.update(H);
-  assert.ok(w.prevBuilding && w.prevBuilding.cards.every(f => f.bob === 0 && f._pbob === 0), 'frozen pods: bob 0');
-  // determinism of the bob: same seed → same bob
-  const w2 = mkWorld({ seed: 3 }); roundOf(w2, 'colors', 2); untilPhase(w2, 'play'); run(w2, 2); const w3 = mkWorld({ seed: 3 }); roundOf(w3, 'colors', 2); untilPhase(w3, 'play'); run(w3, 2);
-  assert.deepStrictEqual(w2.cards.map(c => c.bob), w3.cards.map(c => c.bob));
-  console.log('      bob periods: ' + periods.map(p => p.toFixed(2)).join(' '));
+test('no idle bob: c.bob and _pbob stay 0 on every card through scroll / deal / peek / hide / play (the card stands on its shelf); frozen old cards 0; CONFIG has no bobAmp', () => {
+  const w = mkWorld({ seed: 3 }); roundOf(w, 'colors', 2);
+  assert.strictEqual(CFG.bobAmp, undefined); assert.strictEqual(CFG.bobPeriod, undefined);
+  let bad = 0; const chk = () => { for (const c of w.cards) if (c.bob !== 0 || c._pbob !== 0) bad++; };
+  let n = 0; while (w.phase !== 'play' && n++ < 4000) { w.update(H); chk(); }
+  run(w, 5, chk); assert.strictEqual(bad, 0, 'bob');
+  for (const c of w.cards) assert.ok(c.hop === 0 && c.deal === 1 && c.dealX === 0 && c.dealY === 0 && c.dealRot === 0, 'at rest on the shelf');
+  const d = downCards(w)[0]; assert.strictEqual(w._hit(d.x, d.y - d.h / 2 - 8), d); assert.strictEqual(w._hit(d.x, d.y + d.h / 2 + 8), d);
+  solveRound(w); n = 0; while (!(w.phase === 'scroll' && w.prevBuilding) && n++ < 4000) w.update(H);
+  assert.ok(w.prevBuilding && w.prevBuilding.cards.every(f => f.bob === 0 && f._pbob === 0 && f.deal === 1 && f.dealX === 0), 'frozen cards: bob 0, dealt');
 });
 
-test('zero-g tilt: the thrusters kick ±0.36 rad/s at a turn-over LAUNCH about the bottom point (sign alternating with the slot, opposite for a turn-back); ω 4.5 ζ 0.22 → ≈ 0.72 Hz, |swing| ≤ 0.10, decays; no breeze; hit test on the unrotated rect at rest', () => {
+test('rock: kicked at the LANDING (never at the launch) about the bottom point, sign −fdir (turn-over 0.8 rad/s; turn-back 0.6 the other way); ω 7 ζ 0.18 → ≈ 1.1 Hz, |swing| ≤ 0.12, decays; no breeze; hit test on the unrotated rect at rest', () => {
   const w = mkWorld({ config: { hintAfterStreak: 99, idleTime: 999 } }); roundOf(w, 'animals', 3); untilPhase(w, 'play'); run(w, 4); ev(w);
   w.wind = 16;
   for (const c of w.cards) { c.swing = 0; c.vswing = 0; }
   run(w, 1); assert.ok(w.cards.every(c => c.swing === 0), 'no breeze torque (wind 16)');
   const [a, b] = twoDifferent(w);
-  const sa = a.slot % 2 ? -1 : 1;
   tap(w, a);
-  assert.ok(Math.abs(a.vswing - sa * CFG.swingKick) < 1e-9, 'kick at the launch ' + a.vswing);
+  assert.strictEqual(a.vswing, 0, 'no kick at the launch');
+  let kick = null, n = 0;
+  while (kick === null && n++ < 200) { w.update(H); if (ev(w).some(e => e.type === 'land' && e.id === a.id)) kick = a.vswing; }
+  assert.ok(Math.abs(kick + CFG.swingKick) < 0.03, 'kick at the landing −fdir·0.8 ' + kick);
   let peak = 0, zc = [], prev = a.swing, maxAbs = 0;
   run(w, 5, () => { peak = Math.max(peak, Math.abs(a.swing)); maxAbs = Math.max(maxAbs, ...w.cards.map(c => Math.abs(c.swing)));
     if (prev * a.swing < 0) zc.push(w.time); prev = a.swing; });
-  assert.ok(peak > 0.045 && peak <= 0.075, 'peak ' + peak); assert.ok(maxAbs <= 0.10 + 1e-12, 'clamp');
+  assert.ok(peak > 0.07 && peak <= 0.105, 'peak ' + peak); assert.ok(maxAbs <= 0.12 + 1e-12, 'clamp');
   const period = 2 * (zc[zc.length - 1] - zc[0]) / (zc.length - 1);
-  assert.ok(Math.abs(period - 2 * Math.PI / (4.5 * Math.sqrt(1 - 0.22 * 0.22))) < 0.04, 'period ' + period);
-  a.swing = 0.1; a.vswing = 0; let late = 0; run(w, 3); run(w, 1, () => { late = Math.max(late, Math.abs(a.swing)); }); assert.ok(late < 0.1 * 0.1, 'decays ' + late);
-  // a mismatch: both twirl back; the turn-back launch kicks the other way (−sign), the settle adds nothing
-  tap(w, b); run(w, 0.6); for (const c of [a, b]) { c.swing = 0; c.vswing = 0; }
-  let kb = null, n = 0, settleKick = null;
-  while (kb === null && n++ < 600) { const v0 = b.vswing; w.update(H); if (b.state === 'down' && b._air) kb = b.vswing - v0; }   // swing was 0: one damping step only (< 2 %)
-  assert.ok(Math.abs(kb + (b.slot % 2 ? -1 : 1) * CFG.swingKickBack) < 0.02, 'turn-back kick ' + kb);
-  n = 0; while (settleKick === null && n++ < 200) { const v0 = b.vswing, s0 = b.swing; w.update(H); if (ev(w).some(e => e.type === 'land' && e.id === b.id)) settleKick = b.vswing - v0 - (-(CFG.swingOmega ** 2) * s0 - 2 * CFG.swingZeta * CFG.swingOmega * v0) * H; }
-  assert.ok(Math.abs(settleKick) < 0.02, 'no kick at the settle ' + settleKick);
-  // bounds: tilted + floated pod box (leafBounds) grows sideways and lifts with the hop
-  const c = downCards(w)[0], bx = KC.World.leafBounds(c, 0.10, 20);
-  assert.ok(bx.y < c.y - c.h / 2 - 19 && bx.x + bx.w > c.x + c.w / 2 && bx.y + bx.h <= c.py - 20 + 1e-6 + Math.sin(0.10) * c.w / 2, 'bounds (clockwise: the top leans right)');
-  // hit test ignores the tilt: the unrotated rect + 10 px
-  c.swing = 0.10; assert.strictEqual(w._hit(c.x + c.w / 2 + 8, c.y), c);
+  assert.ok(Math.abs(period - 2 * Math.PI / (7 * Math.sqrt(1 - 0.18 * 0.18))) < 0.04, 'period ' + period);
+  a.swing = 0.12; a.vswing = 0; let late = 0; run(w, 3); run(w, 1, () => { late = Math.max(late, Math.abs(a.swing)); }); assert.ok(late < 0.012, 'decays ' + late);
+  // a mismatch: both turn back; fdir reversed → the turn-back landing kicks the other way (+0.6)
+  tap(w, b); n = 0; while (!(a.state === 'down' && a._air) && n++ < 1000) w.update(H);
+  assert.strictEqual(a.fdir, -1); a.swing = 0; a.vswing = 0;
+  let kb = null; n = 0; while (kb === null && n++ < 200) { w.update(H); if (ev(w).some(e => e.type === 'land' && e.id === a.id && e.kind === 'back')) kb = a.vswing; }
+  assert.ok(Math.abs(kb - CFG.swingKickBack) < 0.03, 'turn-back kick ' + kb);
+  // bounds: rocked + lifted card box (leafBounds) grows sideways and lifts with the hop
+  const c = downCards(w)[0], bx = KC.World.leafBounds(c, 0.12, 20);
+  assert.ok(bx.y < c.y - c.h / 2 - 19 && bx.x + bx.w > c.x + c.w / 2 && bx.y + bx.h <= c.py - 20 + 1e-6 + Math.sin(0.12) * c.w / 2, 'bounds (clockwise: the top leans right)');
+  c.swing = 0.12; assert.strictEqual(w._hit(c.x + c.w / 2 + 8, c.y), c);
 });
 
-test('tilt at play start: the peek / hide waves (every pod floats) kick ±0.18 rad/s only — no pod reaches the 0.10 clamp; floats (+ bob) never reach the HUD / bubble (12 viewports × 4 seeds)', () => {
+test('rock at play start: the peek / hide waves kick ±0.4 rad/s only — no card reaches the 0.12 clamp; hops never reach the HUD / bubble (12 viewports × 4 seeds)', () => {
   let worst = 0, hopBad = 0, hops = 0;
   for (const v of VIEWPORTS) for (let s = 1; s <= 4; s++) {
     const w = mkWorld({ vp: v, seed: s, age: 6 }); w.wind = 16;
     roundOf(w, 'add', s % 4);
     const L = w.layout;
     const chk = () => { for (const c of w.cards) { worst = Math.max(worst, Math.abs(c.swing)); if (c.hop > 0) { hops++;
-      const r = KC.World.leafBounds(c, 0, c.hop - Math.min(0, c.bob)); if (rectsOverlap(r, L.hud) || rectsOverlap(r, L.bubble) || r.y < L.safe.y) hopBad++; } } };
+      const r = KC.World.leafBounds(c, 0, c.hop); if (rectsOverlap(r, L.hud) || rectsOverlap(r, L.bubble) || r.y < L.safe.y) hopBad++; } } };
     let n = 0; while (w.phase !== 'play' && n++ < 4000) { w.update(H); chk(); }
     run(w, 1, chk);
   }
-  console.log('      largest tilt from peek + hide: ' + worst.toFixed(3) + ' rad · ' + hops + ' float samples');
+  console.log('      largest rock from deal + peek + hide: ' + worst.toFixed(3) + ' rad · ' + hops + ' hop samples');
   assert.ok(worst < CFG.swingMax - 0.005, 'clamp reached ' + worst);
-  assert.strictEqual(hopBad, 0, 'a floating pod touched the HUD / bubble');
-  assert.strictEqual(CFG.swingKickWave, 0.18); assert.strictEqual(CFG.swingKick, 0.36);
+  assert.strictEqual(hopBad, 0, 'a hopping card touched the HUD / bubble');
+  assert.strictEqual(CFG.swingKickWave, 0.4); assert.strictEqual(CFG.swingKick, 0.8);
+});
+
+test('the deal: after every scroll (also the first round after the intro) phase deal — cards leave Kiki\'s deck (w.dealFrom = her flipper) in slot order every 0.09 s (deal {i, id, x0, y0, x1, y1, T}), fly 0.45–0.55 s on a ballistic arc (constant g, x linear; apex ≥ 60 px above the higher end, or clamped under the screen top / HUD), spin 1–1.5 turns easing to 0 exactly at landing, land {kind:"deal", hard:true} at their slot with a slap squash + a rock; taps ignored; peek 0.25 s after the last landing; whole deal ≤ 0.09·(n − 1) + 0.55 + 0.25 s (12 viewports)', () => {
+  const rows = [];
+  for (const v of VIEWPORTS) for (const [topic, ri, age] of [['colors', 0, 4], ['shapes', 3, 6]]) {
+    const w = mkWorld({ vp: v, age }); roundOf(w, topic, ri); ev(w);
+    const L = w.layout, F = w.dealFrom, tag = v.name + ' ' + topic;
+    assert.ok(Math.abs(F.x - (L.baoShoulder.x + 0.22 * L.bao.h)) < 1e-9 && Math.abs(F.y - (L.baoShoulder.y + 0.06 * L.bao.h)) < 1e-9, tag + ' deck at Kiki\'s flipper');
+    assert.ok(w.cards.every(c => c.deal === 0 && Math.abs(c.x + c.dealX - F.x) < 1e-9 && Math.abs(c.y + c.dealY - F.y) < 1e-9), tag + ' cards wait in the deck during the scroll');
+    untilPhase(w, 'deal'); const t0 = w.time, n = w.cards.length;
+    const E0 = ev(w); const ds = E0.find(e => e.type === 'dealStart'); assert.ok(ds && ds.n === n && ds.x === F.x && ds.y === F.y, tag + ' dealStart');
+    const launch = {}, landT = {}, S = {}, deals = [], landsE = [];
+    let peekT = null, guard = 0, flips = 0;
+    while (peekT === null && guard++ < 2000) {
+      w.update(H);
+      for (const e of ev(w)) {
+        if (e.type === 'deal') { deals.push(e); launch[e.id] = w.time; }
+        if (e.type === 'land') { landsE.push(e); landT[e.id] = w.time; }
+        if (e.type === 'peek') peekT = w.time;
+        if (e.type === 'flip' || e.type === 'tap') flips++;
+      }
+      for (const c of w.cards) if (c.deal > 0 && c.deal < 1) (S[c.id] = S[c.id] || []).push({ X: c.x + c.dealX, Y: c.y + c.dealY, r: c.dealRot, u: c.deal });
+      if (w.phase === 'deal') { const c = w.cards[guard % n]; assert.strictEqual(w.pointerDown(c.x, c.y), null, tag + ' no taps during the deal'); w.pointerUp(); }
+    }
+    assert.strictEqual(flips, 0);
+    const bySlot = w.cards.slice().sort((p, q) => p.slot - q.slot);
+    assert.deepStrictEqual(deals.map(e => e.id), bySlot.map(c => c.id), tag + ' slot order');
+    let lastLand = 0;
+    for (const c of bySlot) {
+      const e = deals.find(q => q.id === c.id), s = S[c.id], top = Math.min(e.y0, e.y1);
+      assert.ok(Math.abs(launch[c.id] - t0 - c.slot * KC.CONFIG.dealStagger) < H + 1e-9, tag + ' launch every 0.09 s');
+      assert.ok(e.x0 === F.x && e.y0 === F.y && e.x1 === c.x && e.y1 === c.y && e.i === w.cards.indexOf(c), tag + ' deal event');
+      const T = landT[c.id] - launch[c.id]; assert.ok(T >= KC.CONFIG.dealAir[0] - 1e-6 && T <= KC.CONFIG.dealAir[1] + H + 1e-6 && Math.abs(T - e.T) < H + 1e-6, tag + ' flight ' + T);
+      lastLand = Math.max(lastLand, landT[c.id]);
+      // ballistic: x linear in time, constant positive g (second difference), apex 60 px above the higher end unless clamped
+      const g2 = []; for (let i = 1; i + 1 < s.length; i++) g2.push(s[i + 1].Y - 2 * s[i].Y + s[i - 1].Y);
+      assert.ok(g2.length > 40 && g2.every(d => Math.abs(d - g2[0]) < 1e-6) && g2[0] > 0, tag + ' constant gravity');
+      assert.ok(s.every((p, i) => i === 0 || Math.abs(p.X - (e.x0 + (e.x1 - e.x0) * p.u)) < 1e-6) && Math.abs(s[0].X - e.x0) < 1e-9 && Math.abs(s[0].Y - e.y0) < 1e-9, tag + ' x linear');
+      const minY = Math.min(...s.map(p => p.Y)), r = 0.71 * c.h, lim = w._dealTop(c, e.x0, e.x1);
+      assert.ok(minY <= top - 60 + 0.5 || minY >= lim - 0.5 || minY >= top - 0.5, tag + ' apex ' + (top - minY).toFixed(0));
+      assert.ok(s.every(p => p.Y - r >= L.safe.y + 8 - 0.5 || p.Y >= top - 0.5), tag + ' under the screen top');
+      assert.ok(s.every(p => p.Y >= top - 0.5 || ![L.hud, L.hudKeep].some(K => K && p.X + r > K.x && p.X - r < K.x + K.w && p.Y - r < K.y + K.h + 8 - 0.5)), tag + ' under the HUD');
+      // spin: 1–1.5 turns at the launch, |rot| shrinking to 0 at the landing (angular speed → 0)
+      const R0 = Math.abs(s[0].r); assert.ok(R0 >= 2 * Math.PI * 0.98 && R0 <= 3 * Math.PI + 1e-9, tag + ' turns ' + R0 / (2 * Math.PI));
+      assert.ok(s.every((p, i) => i === 0 || Math.abs(p.r) <= Math.abs(s[i - 1].r) + 1e-12), tag + ' spin eases');
+      assert.ok(Math.abs(s[s.length - 1].r) < 0.01 * R0, tag + ' spin ≈ 0 at the landing');
+      assert.ok(Math.sign(-s[0].r) === Math.sign(e.x1 - e.x0 || 1), tag + ' spins the way it flies');
+      assert.ok(c.deal === 1 && c.dealX === 0 && c.dealY === 0 && c.dealRot === 0, tag + ' at rest');
+    }
+    const dl = landsE.filter(e => e.kind === 'deal');
+    assert.strictEqual(dl.length, n); assert.ok(dl.every(e => e.hard === true && e.x === w.cardById(e.id).px && e.y === w.cardById(e.id).py), tag + ' land {deal}');
+    assert.ok(Math.abs(peekT - lastLand - KC.CONFIG.dealPeekDelay) < 2 * H + 1e-9, tag + ' peek 0.25 s later');
+    assert.ok(peekT - t0 <= KC.CONFIG.dealStagger * (n - 1) + KC.CONFIG.dealAir[1] + KC.CONFIG.dealPeekDelay + 2 * H + 1e-9, tag + ' whole deal ' + (peekT - t0));
+    if (v === VIEWPORTS[8]) rows.push(topic + ' ' + n + ' cards: ' + (peekT - t0).toFixed(2) + ' s');
+  }
+  // the slap: squash + a rock at the landing (sign = the flight direction)
+  const w = mkWorld(); roundOf(w, 'colors', 1); untilPhase(w, 'deal'); const c = w.cards[0]; let sq = 0, rk = 0, n2 = 0;
+  while (c.deal < 1 && n2++ < 200) w.update(H);
+  run(w, 0.15, () => { sq = Math.max(sq, c.squash); if (!rk && Math.abs(c.swing) > 1e-5) rk = Math.sign(c.swing); });
+  assert.ok(sq > 0.07 && sq < 0.12, 'slap squash ' + sq); assert.strictEqual(rk, Math.sign(c.x - w.dealFrom.x), 'rock with the flight');
+  // a new session: intro → scroll → dealStart → deal × n → peek → hide → play
+  const ws = new KC.World({ seed: 5, age: 4, config: { surpriseTypes: [] } }); ws.setViewport(1280, 720, null); ws.newSession();
+  const order = []; let g = 0; while (ws.phase !== 'play' && g++ < 4000) { ws.update(H); for (const e of ws.drainEvents()) order.push(e.type); }
+  const o = order.filter(t => ['scroll', 'round', 'dealStart', 'deal', 'peek', 'hide', 'play'].includes(t));
+  assert.deepStrictEqual(o.slice(0, 3), ['scroll', 'round', 'dealStart']); assert.ok(o.indexOf('peek') > o.lastIndexOf('deal') && o.slice(-2).join() === 'hide,play', o.join());
+  console.log('      ' + rows.join(' · '));
+});
+
+test('resize mid-deal: every card snaps to rest at once (deal 1, offsets 0, partners too; no more deal / land events); the peek follows 0.25 s later; deck follows the layout', () => {
+  const w = mkWorld(); roundOf(w, 'shapes', 3); untilPhase(w, 'deal'); run(w, 0.2); ev(w);
+  assert.ok(w.cards.some(c => c.deal > 0 && c.deal < 1) && w.cards.some(c => c.deal === 0), 'mid-deal');
+  const v = VIEWPORTS[3]; w.setViewport(v.W, v.H, v.ins); const tR = w.time;
+  assert.ok(Math.abs(w.dealFrom.x - (w.layout.baoShoulder.x + 0.22 * w.layout.bao.h)) < 1e-9, 'deck re-placed');
+  const g = w.layout.grid;
+  for (const c of w.cards) {
+    assert.ok(c.deal === 1 && c._pdeal === 1 && c.dealX === 0 && c.dealY === 0 && c.dealRot === 0 && c._pdealX === 0 && c._pdealY === 0 && c._pdealRot === 0 && !c._dl, 'snapped');
+    assert.strictEqual(c.x, g.slots[c.slot].x);
+  }
+  let peekT = null, bad = 0, n = 0;
+  while (peekT === null && n++ < 400) { w.update(H); for (const e of ev(w)) { if (e.type === 'peek') peekT = w.time; if (e.type === 'deal' || (e.type === 'land' && e.kind === 'deal')) bad++; } }
+  assert.strictEqual(bad, 0); assert.ok(Math.abs(peekT - tR - KC.CONFIG.dealPeekDelay) < 2 * H + 1e-9, 'peek ' + (peekT - tR));
+  untilPhase(w, 'play'); baoOk(w, 'after the resize');
+  // a resize during the scroll: the waiting cards move with the deck
+  const w2 = mkWorld(); roundOf(w2, 'colors', 1); run(w2, 0.5); w2.setViewport(720, 960, null);
+  assert.ok(w2.cards.every(c => c.deal === 0 && Math.abs(c.x + c.dealX - w2.dealFrom.x) < 1e-9 && Math.abs(c.y + c.dealY - w2.dealFrom.y) < 1e-9), 'deck after a scroll resize');
+  untilPhase(w2, 'play');
 });
 
 test('match: check at open ≥ 0.95 → match event (homes: animal + home); after 0.25 s the amber glow lights (0.4 s), both ferns unfurl out of the ledge at the stone\'s lower right (bloom {id, x, y}, spring peak ≈ 1.2), the faces hop twice (12 px); stones stay turned + matched', () => {
@@ -852,7 +958,7 @@ test('stars: mismatches ≤ max(1, pairs − 1) → 3, ≤ 2·pairs → 2, else 
   assert.strictEqual(w.roundStars, 3);
 });
 
-test('cheer: 0.7 s after the last pair the dig site cheers 1.2 s (cheer {x, y} at the top-band centre, the pods float 0.10·h in a wave 0.06 s apart, tilted by the thrusters at each launch, Bao somersaults) → roundDone 0.8 s → the next scroll', () => {
+test('cheer: 0.7 s after the last pair the shop window cheers 1.2 s (cheer {x, y} at the top-band centre, the cards hop 0.10·h in a wave 0.06 s apart, rocked at each landing, Kiki somersaults) → roundDone 0.8 s → the next scroll', () => {
   const w = mkWorld({ age: 4, config: { hintAfterStreak: 3, hintGlowTime: 2.5 } }); roundOf(w, 'colors', 2); untilPhase(w, 'play'); ev(w);
   const keys = [...new Set(w.cards.map(c => c.key))];
   let cheerE = null, cheerT = null, doneT = null, hopStart = {}, kickT = {}, n = 0, flips = 0, maxHop = {};
@@ -876,9 +982,9 @@ test('cheer: 0.7 s after the last pair the dig site cheers 1.2 s (cheer {x, y} a
   const order = w.cards.slice().sort((a, b) => a.slot - b.slot);
   for (let i = 1; i < order.length; i++) {
     const dh = hopStart[order[i].id] - hopStart[order[i - 1].id], dk = kickT[order[i].id] - kickT[order[i - 1].id];
-    assert.ok(dh > 0.04 && dh < 0.08, 'float wave'); assert.ok(dk > 0.04 && dk < 0.08, 'tilt wave ' + dk);
+    assert.ok(dh > 0.04 && dh < 0.08, 'hop wave'); assert.ok(dk > 0.04 && dk < 0.08, 'rock wave ' + dk);
   }
-  for (const c of w.cards) assert.ok(Math.abs(maxHop[c.id] - Math.min(CFG.hopSmall * c.h, c.hopMax)) < 0.6 && Math.abs(kickT[c.id] - hopStart[c.id]) < 0.03, 'cheer float ' + maxHop[c.id] + ' kick at the launch');
+  for (const c of w.cards) assert.ok(Math.abs(maxHop[c.id] - Math.min(CFG.hopSmall * c.h, c.hopMax)) < 0.6 && Math.abs(kickT[c.id] - hopStart[c.id] - CFG.airSmall) < 0.03, 'cheer hop ' + maxHop[c.id] + ' kick at the landing ' + (kickT[c.id] - hopStart[c.id]));
   const w2 = mkWorld({ age: 4, config: { hintAfterStreak: 3, hintGlowTime: 2.5 } }); roundOf(w2, 'colors', 2); untilPhase(w2, 'play'); ev(w2);
   const ks = [...new Set(w2.cards.map(c => c.key))];
   for (let i = 0; i < ks.length - 1; i++) { const p = pairOf(w2, ks[i]); tap(w2, p[0]); tap(w2, p[1]); run(w2, 0.7); }
@@ -1033,7 +1139,7 @@ test('resize mid-round: leaves move to the new grid + tree (stems re-hung), open
   }
 });
 
-test('interpolation: _px/_py/_popen/_pflip/_pbloom/_pswing/_phop/_psquash/_pbob, Bao _plean/_parmA/_phop/_pflipRot/_pdx, vine _phx/_phy/_pang/_ppx/_ppy/_pfly/_pflyX/_pflyY, _pscroll are the previous sub-step; alpha in [0,1)', () => {
+test('interpolation: _px/_py/_popen/_pflip/_pbloom/_pswing/_phop/_psquash/_pbob (= 0)/_pdeal/_pdealX/_pdealY/_pdealRot, Bao _plean/_parmA/_phop/_pflipRot/_pdx, vine _phx/_phy/_pang/_ppx/_ppy/_pfly/_pflyX/_pflyY, _pscroll are the previous sub-step; alpha in [0,1)', () => {
   const w = mkWorld(); roundOf(w, 'colors', 1); run(w, 0.2);
   const s0 = w.scroll; w.update(H); assert.strictEqual(w._pscroll, s0);
   const V = w.bao.vine, hx = V.hx, hy = V.hy, an = V.ang, px = V.px, py = V.py; w.update(H);
@@ -1043,9 +1149,13 @@ test('interpolation: _px/_py/_popen/_pflip/_pbloom/_pswing/_phop/_psquash/_pbob,
   const fl = V.fly, fx = V.flyX, fy = V.flyY, py2 = V.py; w.update(H);
   assert.strictEqual(V._pfly, fl); assert.strictEqual(V._pflyX, fx); assert.strictEqual(V._pflyY, fy); assert.strictEqual(V._ppy, py2); assert.ok(V.py < py2, 'flies up');
   w.update(H * 0.4); assert.ok(w.alpha > 0.35 && w.alpha < 0.45);
+  untilPhase(w, 'deal'); run(w, 0.2);
+  const fc = w.cards.find(q => q.deal > 0 && q.deal < 1); assert.ok(fc, 'a card in flight');
+  const dl = fc.deal, dX = fc.dealX, dY = fc.dealY, dR = fc.dealRot; w.update(H);
+  assert.strictEqual(fc._pdeal, dl); assert.strictEqual(fc._pdealX, dX); assert.strictEqual(fc._pdealY, dY); assert.strictEqual(fc._pdealRot, dR); assert.ok(fc.dealX !== dX && fc.dealRot !== dR);
   untilPhase(w, 'play'); const c = w.cards[0]; tap(w, c); run(w, 0.1);
   const o0 = c.open, f0 = c.flip, sw = c.swing, hp = c.hop, bb = c.bob, g = w.bao, l0 = g.lean, a0 = g.armA, h0 = g.hop, d0 = g.dx; w.update(H);
-  assert.strictEqual(c._popen, o0); assert.strictEqual(c._pflip, f0); assert.strictEqual(c._pswing, sw); assert.strictEqual(c._phop, hp); assert.ok(hp > 0 && c.hop !== hp); assert.strictEqual(c._pbob, bb); assert.ok(c.bob !== bb);
+  assert.strictEqual(c._popen, o0); assert.strictEqual(c._pflip, f0); assert.strictEqual(c._pswing, sw); assert.strictEqual(c._phop, hp); assert.ok(hp > 0 && c.hop !== hp); assert.strictEqual(c._pbob, 0); assert.strictEqual(bb, 0); assert.strictEqual(c.bob, 0);
   assert.strictEqual(g._plean, l0); assert.strictEqual(g._parmA, a0); assert.strictEqual(g._phop, h0); assert.strictEqual(g._pdx, d0);
   run(w, 0.40); w._acc = 0; const sq = c.squash; assert.ok(sq > 0, 'settled'); w.update(H); assert.strictEqual(c._psquash, sq);
   const hb = KC.World.baoHead(w, 0), hb1 = KC.World.baoHead(w, 1); assert.ok(Number.isFinite(hb.jx + hb1.jy));
@@ -1149,7 +1259,7 @@ test('critter vs stone: a turnable stone under the finger wins unless the finger
   }
 });
 
-test('surprise trike (moon bunny, low gravity g 420): trots in from the left along the ground (floaty ballistic steps 54–68 px, apex 14 px, back to back), stops mid-screen 2.5 s nodding, trots off right; tap → a big slow 120 px hop (hop {big}); stone taps still work; hit box 0.9 × 0.9 of 144 × 96', () => {
+test('surprise trike (cotton-candy lamb, normal gravity g 980): trots in from the left along the street (ballistic steps 40–52 px, apex 9 px, back to back), stops mid-screen 2.5 s nodding, trots off right; tap → a big 90 px hop (hop {big}); card taps still work; hit box 0.9 × 0.9 of 144 × 96', () => {
   const w = surpriseRound('trike');
   const k = w.critter, L = w.layout; assert.ok(k.x < 0 && Math.abs(k.y - (L.groundY + 52)) < 1e-6);
   let steps = [], maxHy = 0, stopT = null, outT = null, n = 0, nods = 0, pc = 0, hopEv = 0, x0 = k.x, airT = 0, groundT = 0;
@@ -1162,7 +1272,7 @@ test('surprise trike (moon bunny, low gravity g 420): trots in from the left alo
     if (k.state === 'stop') { if (k.nod > 0 && pc === 0) nods++; pc = k.nod; assert.strictEqual(k.croak, k.nod); }
   }
   outT = w.time;
-  assert.ok(Math.abs(maxHy - CFG.trikeApex) < 0.3, 'step apex ' + maxHy); assert.strictEqual(CFG.trikeG, 420); assert.strictEqual(CFG.trikeApex, 14); assert.strictEqual(hopEv, 0, 'no hop events for trot steps');
+  assert.ok(Math.abs(maxHy - CFG.trikeApex) < 0.3, 'step apex ' + maxHy); assert.strictEqual(CFG.trikeG, 980); assert.strictEqual(CFG.trikeApex, 9); assert.strictEqual(hopEv, 0, 'no hop events for trot steps');
   assert.ok(steps.length > 5 && steps.slice(1, -1).every(d => d >= CFG.trikeStep[0] - 1e-6 && d <= CFG.trikeStep[1] + 1e-6), 'steps ' + steps.map(d => d.toFixed(0)));
   assert.ok(airT > 8 * groundT, 'trots back to back');
   const R0 = L.baoRect; assert.ok(k.x - 0.45 * CFG.trikeW >= R0.x + R0.w + 40 - 1e-6, 'never stops at Bao\'s feet ' + k.x);
@@ -1175,7 +1285,8 @@ test('surprise trike (moon bunny, low gravity g 420): trots in from the left alo
   assert.strictEqual(w2.pointerDown(R.x + R.w / 2, R.y + R.h / 2), 'critter');
   assert.ok(ev(w2).some(e => e.type === 'critter' && e.critter === 'trike' && e.action === 'tap'));
   let big = 0, bigT = 0; run(w2, 1.6, () => { if (k2.hy > big) { big = k2.hy; bigT = w2.time; } }); assert.ok(Math.abs(big - CFG.trikeBigApex) < 1, 'big hop ' + big);
-  assert.ok(CFG.trikeBigApex === 120 && Math.sqrt(2 * 120 / 420) > 0.7, 'a slow floaty hop (rise ≈ 0.76 s)');
+  const t0 = w2.time - 1.6, rise = bigT - t0;   // the big hop starts at once on the street, or after the current trot step (≤ 0.27 s)
+  assert.ok(CFG.trikeBigApex === 90 && rise >= Math.sqrt(2 * 90 / 980) - 0.02 && rise <= Math.sqrt(2 * 90 / 980) + 0.3, 'a real-gravity hop (rise ≈ 0.43 s) ' + rise);
   assert.ok(ev(w2).some(e => e.type === 'critter' && e.critter === 'trike' && e.action === 'hop' && e.big), 'hop {big}');
   n = 0; while (w2.critter && n++ < 40000) w2.update(H); assert.strictEqual(w2.critter, null, 'trotted off');
   const d = downCards(w2)[0]; assert.strictEqual(tap(w2, d), d.id);
@@ -1269,42 +1380,42 @@ test('performance: 10 full sessions simulated in < 6 s', () => {
 
 // ======================================================= weather (seasons)
 const AMB = [
-  { skyTop: '#28284F', mood: 0, season: 0, name: 'spring', darkness: 0, moon: 0, stars: 0.8, night: 0, snow: 0, rain: 0, rainbow: 0, wet: 0 },
-  { skyTop: '#222C58', mood: 1, name: 'summer', darkness: 0, sun: 1, sunSize: 1.0, moon: 0, stars: 0.8, night: 0, snow: 0, light: 1 },
-  { skyTop: '#2A274B', mood: 2, name: 'autumn', darkness: 0, moon: 0, stars: 0.8, night: 0, snow: 0 },
-  { skyTop: '#20284E', skyBottom: '#38457A', mood: 3, name: 'winter', darkness: 0, moon: 0, stars: 0.8, night: 0, snow: 1 }
+  { skyTop: '#BFE3F2', skyBottom: '#F7E3EA', mood: 0, season: 0, name: 'spring', darkness: 0, moon: 0, stars: 0, night: 0, snow: 0, rain: 0, rainbow: 0, wet: 0, sunSize: 1 },
+  { skyTop: '#A8D8F0', skyBottom: '#EAF5F2', mood: 1, name: 'summer', darkness: 0, sun: 1, sunSize: 1, moon: 0, stars: 0, night: 0, snow: 0, light: 1 },
+  { skyTop: '#C9D9E6', skyBottom: '#F4E2C8', mood: 2, name: 'autumn', darkness: 0, moon: 0, stars: 0, night: 0, snow: 0, sunSize: 1 },
+  { skyTop: '#CFDCE8', skyBottom: '#EEF2F6', mood: 3, name: 'winter', darkness: 0, moon: 0, stars: 0, night: 0, snow: 1, sunSize: 1 }
 ];
 const AMB_KEYS = ['skyTop', 'skyBottom', 'horizon', 'tint', 'wind', 'gust', 'windBase', 'sway', 'sun', 'sunX', 'sunY', 'moon', 'moonX', 'moonY', 'stars', 'darkness', 'night',
   'mist', 'rays', 'light', 'snow', 'rain', 'rainbow', 'wet', 'cloudSpeed', 'mood', 'season', 'name', 'sunSize'];
 /** Relative luminance (0..1) of #RRGGBB. */
 const lum = (hx) => { const n = parseInt(hx.slice(1), 16), f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
-test('weather: ambient per planet (spring, summer, autumn, winter) — a calm deep-indigo space sky (stars 0.8 always, never night / dark), summer the big bright sun, 2.5 s crossfade, gusty wind within ±40 px/s (autumn gustiest)', () => {
+test('weather: ambient per season (spring, summer, autumn, winter) — a pastel DAYTIME Candy Village sky (DESIGN §3 colours; stars 0, never night / dark), soft clouds, sun at normal size, 2.5 s crossfade, gusty wind within ±40 px/s (autumn gustiest)', () => {
   const wx = new KC.Weather({ width: 1280, height: 720, seed: 1 });
   for (let m = 0; m < 4; m++) {
     wx.setWeather(m, { instant: true });
     const a = wx.ambient, e = AMB[m];
     for (const k of AMB_KEYS) assert.ok(k in a, 'ambient.' + k);
     for (const k in e) assert.strictEqual(a[k], e[k], 'season ' + m + ' ' + k);
-    assert.ok(/^#[0-9A-F]{6}$/.test(a.horizon) && a.light > 0.8 && a.light <= 1 && a.darkness === 0 && a.night === 0 && a.stars === 0.8);
-    // deep calm indigo: dark (well below every answer colour), blue-dominant, top darker than the horizon side
-    for (const k of ['skyTop', 'skyBottom', 'horizon']) { const n = parseInt(a[k].slice(1), 16); assert.ok(lum(a[k]) < 0.15 && (n & 255) > ((n >> 8) & 255), 'indigo ' + k + ' ' + a[k]); }
+    assert.ok(/^#[0-9A-F]{6}$/.test(a.horizon) && a.light > 0.9 && a.light <= 1 && a.darkness === 0 && a.night === 0 && a.stars === 0 && a.sun > 0.3);
+    // daytime pastel: bright (above every answer colour), the top bluer than the warm / creamy bottom
+    for (const k of ['skyTop', 'skyBottom', 'horizon']) assert.ok(lum(a[k]) > 0.6, 'pale daytime ' + k + ' ' + a[k]);
     assert.ok(lum(a.skyTop) < lum(a.skyBottom), 'gradient');
-    if (m !== 1) assert.ok(a.sun === 1 && a.sunSize <= 0.5, 'small bright sun (visual QA: a dim sun looks muddy on indigo) ' + m);
+    assert.ok(wx.clouds.length >= 2 && wx.clouds.every(c => c.alpha >= 0.8), 'soft white clouds back');
   }
   const pal = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#9B6BE0', '#FF8FC0'];
-  assert.ok(Math.min(...pal.map(lum)) > 2 * lum('#5B4C82'), 'the sky is calmer than every answer colour');
-  const sp0 = parseInt(KC.Weather.SKY[0].bottom.slice(1), 16), su = parseInt(KC.Weather.SKY[1].bottom.slice(1), 16), wi = parseInt(KC.Weather.SKY[3].bottom.slice(1), 16), au = parseInt(KC.Weather.SKY[2].bottom.slice(1), 16);
-  assert.ok((sp0 >> 16) > (su >> 16) && lum(KC.Weather.SKY[1].bottom) >= lum(KC.Weather.SKY[3].bottom) && ((au >> 16) - (au & 255)) > ((wi >> 16) - (wi & 255)), 'spring rosier, summer brighter, autumn warmer than winter');
-  const st = new KC.Weather({ width: 1280, height: 720, seed: 1 }); const tw = new Set();
-  for (let i = 0; i < 60; i++) { st.update(1 / 30, { groundY: 630 }); tw.add(Math.round(st.stars[0].a * 20)); }
-  assert.ok(st.stars.length >= 50 && tw.size > 3 && st.stars.every(q => q.a >= 0.1 && q.a <= 1), 'stars twinkle');
+  const chroma = hx => { const n = parseInt(hx.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return Math.max(r, g, b) - Math.min(r, g, b); };
+  assert.ok(KC.Weather.SKY.every(q => chroma(q.top) < 80 && chroma(q.bottom) < 60 && chroma(q.horizon) < 60), 'low chroma');
+  assert.ok(Math.max(...KC.Weather.SKY.map(q => chroma(q.top))) < Math.min(...pal.map(chroma)) * 0.7, 'the sky is calmer (less saturated) than every answer colour');
+  assert.ok(Math.min(...KC.Weather.SKY.map(q => lum(q.top))) > Math.max(...pal.filter(c => c !== '#FFD23F').map(lum)), 'and paler than every answer colour but yellow');
+  const st = new KC.Weather({ width: 1280, height: 720, seed: 1 }); for (let i = 0; i < 60; i++) st.update(1 / 30, { groundY: 630 });
+  assert.strictEqual(st.ambient.stars, 0, 'no stars in the daytime sky');
   assert.deepStrictEqual(KC.Weather.NAMES, ['spring', 'summer', 'autumn', 'winter']);
   assert.strictEqual(KC.Weather.FADE_TIME, 2.5);
   wx.setWeather(0, { instant: true }); wx.setWeather(3);
   wx.update(0.6, { groundY: 630 }); wx.update(0.65, { groundY: 630 });
-  assert.notStrictEqual(wx.ambient.skyTop, '#28284F'); assert.notStrictEqual(wx.ambient.skyTop, '#20284E'); assert.ok(wx.ambient.snow > 0.3 && wx.ambient.snow < 0.7, 'snow ' + wx.ambient.snow);
-  wx.update(0.65, { groundY: 630 }); wx.update(0.65, { groundY: 630 }); assert.strictEqual(wx.ambient.skyTop, '#20284E'); assert.strictEqual(wx.ambient.mood, 3); assert.strictEqual(wx.ambient.snow, 1);
+  assert.notStrictEqual(wx.ambient.skyTop, '#BFE3F2'); assert.notStrictEqual(wx.ambient.skyTop, '#CFDCE8'); assert.ok(wx.ambient.snow > 0.3 && wx.ambient.snow < 0.7, 'snow ' + wx.ambient.snow);
+  wx.update(0.65, { groundY: 630 }); wx.update(0.65, { groundY: 630 }); assert.strictEqual(wx.ambient.skyTop, '#CFDCE8'); assert.strictEqual(wx.ambient.mood, 3); assert.strictEqual(wx.ambient.snow, 1);
   const his = [];
   for (let m = 0; m < 4; m++) {
     const w2 = new KC.Weather({ width: 1280, height: 720, seed: 5 + m }); w2.setWeather(m, { instant: true });
@@ -1315,7 +1426,7 @@ test('weather: ambient per planet (spring, summer, autumn, winter) — a calm de
   assert.ok(his[2] > 18 && his[2] === Math.max(...his), 'autumn gusts ' + his.map(x => x.toFixed(1)));
 });
 
-test('weather: particles per planet (petals + star dust; sun glints + star dust; gust-blown leaves; snow), thruster mist (dust) / petals bursts, cap 140, no birds / fireflies, deterministic, resize', () => {
+test('weather: particles per season (petals + sugar sparkles; sun glints + sugar sparkles; gust-blown toffee leaves; snow), icing-sugar puff (dust) / petals bursts, cap 140, no birds / fireflies, deterministic, resize', () => {
   const kinds = [];
   for (let m = 0; m < 4; m++) {
     const wx = new KC.Weather({ width: 1600, height: 720, seed: 3 }); wx.setWeather(m, { instant: true });
@@ -1350,9 +1461,9 @@ test('weather: particles per planet (petals + star dust; sun glints + star dust;
   const nSnow = sw.particles.filter(p => p.kind === 'snow').length; assert.ok(nSnow >= 40 && nSnow <= 110, 'snow count ' + nSnow);
   const sd = new KC.Weather({ width: 1280, height: 720, seed: 2 }); sd.burst(400, 500, { kind: 'dust' });
   const dust = sd.particles.filter(p => p.mood === -1); assert.strictEqual(dust.length, 8);
-  assert.ok(dust.every(p => p.sprite === 'puff' && p.kind === 'puff' && p.vy < 0 && Math.abs(p.vx) >= 20 && Math.abs(p.vx) <= 60), 'soft thruster mist');
+  assert.ok(dust.every(p => p.sprite === 'puff' && p.kind === 'puff' && p.color === '#FFF8EE' && p.layer === 'front' && p.vy < 0 && Math.abs(p.vx) >= 30 && Math.abs(p.vx) <= 90), 'icing-sugar puff (white-cream)');
   const y0 = dust.map(p => p.y), al = []; for (let i = 0; i < 20; i++) { sd.update(1 / 60, { groundY: 630 }); al.push(dust[0].alpha); }
-  assert.ok(dust.every((p, i) => p.y < y0[i] && y0[i] - p.y < 20), 'rises slightly'); assert.ok(al[19] < al[0] && al[0] <= 0.7, 'fades');
+  assert.ok(dust.every((p, i) => p.y < y0[i] && y0[i] - p.y < 20), 'rises slightly'); assert.ok(al[19] < al[0] && al[0] <= 0.85, 'fades');
   const a = new KC.Weather({ width: 1280, height: 720, seed: 4 }), b = new KC.Weather({ width: 1280, height: 720, seed: 4 });
   a.setWeather(3, { instant: true }); b.setWeather(3, { instant: true });
   for (let i = 0; i < 120; i++) a.update(1 / 30, { groundY: 630 });

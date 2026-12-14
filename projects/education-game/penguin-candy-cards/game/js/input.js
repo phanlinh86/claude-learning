@@ -1,7 +1,11 @@
-/* Popo's Star Pods — KC.Input: one-finger tap-to-flip input + kid-proofing + parent hold-gate.
+/* Kiki's Candy Cards — KC.Input: one-finger tap-to-flip input + kid-proofing + parent hold-gate.
  *
- * Tap-to-open: `down(x, y, ev)` fires SYNCHRONOUSLY inside pointerdown (no tap-vs-drag wait, no click delay), so the
- * world starts twirling the pod open on touch-down (taps on Popo / a critter are resolved by world.pointerDown). move/up are still delivered (harmless for a tap game, useful for tests).
+ * Flip where you touch: `down(x, y, ev)` fires SYNCHRONOUSLY inside pointerdown (no tap-vs-drag wait, no click delay),
+ * so the world flips the card over on touch-down. The (x, y) it receives is the TOUCH POINT itself, unchanged apart
+ * from the toLogical() mapping (no snapping to the card centre, no rounding): world.pointerDown(x, y) compares it with
+ * the card centre to choose the flip axis (left/right side → sideways about the vertical axis, top/bottom → head-first
+ * about the horizontal axis) and which edge lifts (DESIGN §1.1). Taps on Kiki / a critter are resolved by
+ * world.pointerDown too. move/up are still delivered (harmless for a tap game, useful for tests).
  *
  *   const detach = KC.Input.attach(canvas, {
  *     toLogical(clientX, clientY) → {x, y},

@@ -1,8 +1,8 @@
-// Contact sheets for Popo + rocket + critters + UI (artist A).
+// Contact sheets for Kiki the penguin + cotton-candy balloons + critters + UI (artist A).
 // Usage (from the game folder): node tools/kiki_sheet.js [gameDir] [outDir]   (defaults: . and docs/art)
-// Composites Popo exactly as render.js does: seat line → tail (code) → body svg (feet anchor) → head svg at the socket
-// (joint anchor, tilted) → right arm (code, last). Backgrounds: light cream, planet ground (spring green), dark space.
-// Also: rocket (ptero, tether from its feet anchor), satellite (ptero_baby), moon bunny (trike), comet (dragonfly) at in-game size and large, stars, icon, title.
+// Composites Kiki exactly as render.js does: seat line → tail (code) → body svg (feet anchor) → head svg at the socket
+// (joint anchor, tilted) → right flipper (code, last). Backgrounds: light cream, spring grass, dark.
+// Also: balloons (ptero, string from its feet anchor), bluebird (ptero_baby), candy lamb (trike), lollipop butterfly (dragonfly) at in-game size and large, stars, icon, title.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -141,7 +141,7 @@ fs.writeFileSync(tmp, page);
   // ptero with the rope hanging from its documented feet anchor (red dot)
   const pt = (rel, w) => { const k = w / 256, F = [128, 158];
     return `<div style="position:relative;width:${w}px;height:${192 * k + 40 * k}px">${im(rel, w, 192 * k)}` +
-      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#EEF2FA;border:1px solid #6E7898"></div>` +
+      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#FFF3DC;border:1px solid #B98A7A"></div>` +
       `<div style="position:absolute;left:${F[0] * k - 3}px;top:${F[1] * k - 3}px;width:6px;height:6px;border-radius:3px;background:red"></div></div>`; };
   const misc = ['#F1E4C6', '#C9E7B8', '#24284F'].map(bg => pan(bg,
     pt('characters/ptero.svg', 120) + pt('characters/ptero_flap.svg', 120) + im('characters/ptero_baby.svg', 56, 56) +

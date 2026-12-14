@@ -1,17 +1,18 @@
-/* Popo's Star Pods — KC.I18N (English + Vietnamese). Popo the baby elephant astronaut (vi "voi Popo") talks to the
- * child about the pictures inside the round space pods floating at the space station of each little planet.
+/* Kiki's Candy Cards — KC.I18N (English + Vietnamese). Kiki the little candy-maker penguin (vi "cánh cụt Kiki") talks
+ * to the child about the pictures on the sugar-cookie cards standing on the shelves of her candy shop in Candy Village
+ * (vi "Làng Kẹo"), one shop per season.
  *
  *   KC.I18N.t(lang, key, params, rng?)     → string (variants picked with rng.next()/rng()/Math.random)
  *   KC.I18N.name(lang, kind, value)        → display + spoken name ("red"/"màu đỏ", {value:'red', obj:'butterfly'} →
  *                                            "a red butterfly"/"con bướm màu đỏ", 7 → "seven"/"bảy", dog → "dog"/"con chó",
  *                                            nest → "nest"/"tổ chim", dots 3 → "three dots"/"ba chấm tròn")
  *   KC.I18N.words(lang, kind, value)       → accepted spoken forms for speech recognition (lower-case, + no-diacritic forms)
- *   KC.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, dashes, "Beep-boop" / "Bíp-bíp").
- *                                            The helper is written "Popo" in both languages; voice.js speaks it
- *                                            "Pô Pô" in Vietnamese lines (display text untouched).
+ *   KC.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, dashes, "Tweet-tweet" → "Tweet tweet").
+ *                                            The helper is written "Kiki" in both languages; voice.js speaks it
+ *                                            "Ki Ki" in Vietnamese lines (display text untouched).
  *
- *   Pod lines (memory game). Every function copes with a missing / partial event and never returns '' or "{x}":
- *   KC.I18N.sayFlip(lang, ev, rng)         → the picture inside the pod that twirled open: "Red!", "A red butterfly!",
+ *   Card lines (memory game). Every function copes with a missing / partial event and never returns '' or "{x}":
+ *   KC.I18N.sayFlip(lang, ev, rng)         → the picture on the card that flipped over: "Red!", "A red butterfly!",
  *                                            "One, two, three dots!", "Three!", "A dog!", "A nest!", "The letter B!"
  *   KC.I18N.sayMatch(lang, ev, rng)        → "Two red butterflies — a pair!", "The bird lives in a nest!" /
  *                                            "Chú chim sống trong tổ!", "Three — one, two, three! A pair!",
@@ -31,7 +32,7 @@
  * Event fields read by sayFlip / sayMatch / sayMismatch (all optional):
  *   ev.nameKind, ev.nameValue, ev.face {kind, value, color, obj, shape, sprite, text, n, scale, parity, animal},
  *   ev.topic, ev.parity, ev.size ('big'|'small'), ev.word (initial match), ev.animal + ev.home (homes match);
- *   per pod: ev.nameKindA/nameValueA/faceA/sizeA + …B (what KC.World sends), or ev.cardA / ev.cardB (card objects
+ *   per card: ev.nameKindA/nameValueA/faceA/sizeA + …B (what KC.World sends), or ev.cardA / ev.cardB (card objects
  *   {nameKind, nameValue, face, size}), or ev.nameA / ev.nameB as {kind, value}; also ev.cards = [cardA, cardB].
  *
  * Name kinds: color, shape, size, animal, home, thing, number, dots, letter, text, sum, diff, parity, word.
@@ -114,7 +115,7 @@
     vi: { kennel: 'trong nhà chó', basket: 'trong cái giỏ', nest: 'trong tổ', bowl: 'trong bể cá', hive: 'trong tổ ong',
       hutch: 'trong chuồng thỏ', pond: 'dưới ao', coop: 'trong chuồng gà', web: 'trên mạng nhện' }
   };
-  // The dots on count pods are round coloured gems. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
+  // The dots on count cards are round coloured gems. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
   var DOT = { en: ['dot', 'dots'], vi: ['chấm tròn', 'chấm tròn'] };
 
   var NUM = {
@@ -285,11 +286,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Popo’s Star Pods',
-      'ui.logo1': 'Popo’s',
-      'ui.logo2': 'Star Pods',
-      'ui.subtitle': 'Spin the magic space pods and find the pairs with Popo!',
-      'ui.tagline': 'Spin the magic space pods and find the pairs with Popo!',
+      'ui.title': 'Kiki’s Candy Cards',
+      'ui.logo1': 'Kiki’s',
+      'ui.logo2': 'Candy Cards',
+      'ui.subtitle': 'Flip the candy cards and find the pairs with Kiki!',
+      'ui.tagline': 'Flip the candy cards and find the pairs with Kiki!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -305,20 +306,20 @@
       'ui.sound': 'Sound effects',
       'ui.music': 'Music',
       'ui.volume': 'Volume',
-      'ui.voice': 'Popo’s voice',
+      'ui.voice': 'Kiki’s voice',
       'ui.mic': 'Answer by voice',
       'ui.done': 'Done',
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Popo. Let’s find the space pod pairs!',
-        'Hi! I am Popo. Let’s find the space pod pairs!'],
+      'ui.welcome': ['Hi {child}! I am Kiki. Let’s find the candy card pairs!',
+        'Hi! I am Kiki. Let’s find the candy card pairs!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
       'ui.tapOrSay': 'Tap or say the answer!',
-      'ui.listening': 'Popo is listening…',
-      'ui.tapBao': 'Tap Popo to hear it again',
+      'ui.listening': 'Kiki is listening…',
+      'ui.tapBao': 'Tap Kiki to hear it again',
       'ui.skip': 'Skip',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
@@ -336,21 +337,22 @@
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      // one planet (season) per chapter: 0 Blossom (spring), 1 Sunny (summer), 2 Leafy (autumn), 3 Snowy (winter)
-      'weather.0': ['The Blossom Planet — pink petals everywhere!', 'Hello, Blossom Planet! Look at the pink petals!'],
-      'weather.1': ['The Sunny Planet! So bright!', 'Hello, Sunny Planet! What a big, happy sun!'],
-      'weather.2': ['The Leafy Planet — orange leaves!', 'Hello, Leafy Planet! The orange leaves are blowing!'],
-      'weather.3': ['The Snowy Planet! Brrr, snow!', 'Hello, Snowy Planet! Look at the snowflakes!'],
+      // one shop per chapter, Candy Village through the seasons: 0 spring, 1 summer, 2 autumn, 3 winter
+      'weather.0': ['Spring in Candy Village — the candy-floss trees are blooming!',
+        'Hello, spring! Pink petals all over Candy Village!'],
+      'weather.1': ['Summer! Ice cream for everyone!', 'Hello, summer! The ice-cream street is so sunny!'],
+      'weather.2': ['Autumn — caramel apples and falling leaves!', 'Hello, autumn! The toffee leaves are blowing!'],
+      'weather.3': ['Winter! Peppermint snow!', 'Hello, winter! Look at the peppermint snowflakes!'],
 
-      'p.any': ['Find two pods that match!', 'Which two pods are the same?', 'Let’s find the matching pairs!'],
+      'p.any': ['Find two cards that match!', 'Which two cards are the same?', 'Let’s find the matching pairs!'],
       'p.colors': ['Find the colour pairs!', 'Find two things of the same colour!', 'Which colours go together?'],
       'p.size': ['Find the big one and the little one!', 'Match each big animal with its little one!', 'Big and little friends go together!'],
-      'p.shapes': ['Find the shape pairs!', 'Find two pods with the same shape!', 'Which shapes go together?'],
+      'p.shapes': ['Find the shape pairs!', 'Find two cards with the same shape!', 'Which shapes go together?'],
       'p.count': ['Match the number with the dots!', 'Count the dots and find the number!', 'Which number goes with the dots?'],
       'p.animals': ['Find two of each animal!', 'Find the animal friends that match!', 'Every animal has a twin. Find them!'],
       'p.homes': ['Who lives where? Find each animal’s home!', 'Find each animal and its home!',
         'Every animal has a home. Let’s find them!'],
-      'p.letters': ['Find the letter pairs!', 'Find two pods with the same letter!', 'Which letters are the same?'],
+      'p.letters': ['Find the letter pairs!', 'Find two cards with the same letter!', 'Which letters are the same?'],
       'p.lower': ['Match each big letter with its small letter!', 'Find the big and small letter pairs!', 'Every big letter has a small friend!'],
       'p.initial': ['Match each letter with an animal that starts with it!', 'Which animal starts with this letter?', 'Find the letter and its animal!'],
       'p.add': ['Match each sum with its answer!', 'Add them up and find the answer!', 'Which number is the answer?'],
@@ -358,17 +360,20 @@
       'p.oddeven': ['Match the number with the dots! Odd or even?', 'Count the dots and find the number!', 'Find the number pairs! Odd or even?'],
 
       // surprises (one round per chapter) — a tap is always fun, never a mistake
-      // ptero_baby = a tiny satellite, trike = a moon bunny, dragonfly = a little comet (DESIGN §1)
-      'critter.ptero_baby': ['Beep-boop! A little satellite!', 'Look! A little satellite came to say hi!'],
-      'critter.ptero_baby.tap': ['Beep-boop! Bye bye, little satellite!', 'Zoom! Off it flies!'],
-      'critter.trike': ['Look! A moon bunny is hopping by!', 'Boing, boing! Here comes a little moon bunny!'],
-      'critter.trike.tap': ['Boing! What a big floaty hop!', 'Wheee! The moon bunny hops so high!'],
-      'critter.dragonfly': ['Look! A shiny comet is flying by!', 'Whoosh! A sparkly little comet!'],
+      // ptero_baby = a little bluebird, trike = a cotton-candy lamb, dragonfly = a lollipop butterfly (DESIGN §1)
+      'critter.ptero_baby': ['Tweet-tweet! A little bluebird!', 'Look! A little bluebird came to say hi!'],
+      'critter.ptero_baby.tap': ['Tweet-tweet! Bye bye, little bluebird!', 'Flap, flap! Off it flies!'],
+      'critter.trike': ['Baa! A fluffy candy lamb!', 'Look! A cotton-candy lamb is trotting by!'],
+      'critter.trike.tap': ['Boing! What a big happy hop!', 'Wheee! The fluffy lamb hops so high!'],
+      'critter.dragonfly': ['Look! A lollipop butterfly!', 'Flutter, flutter! A swirly lollipop butterfly!'],
       'critter.dragonfly.tap': ['Whee! Look at it loop!', 'Loop and sparkle! Up it goes!'],
-      'peek': ['Look carefully!', 'Look at all the pods!', 'Remember the pictures!', 'Peekaboo! Look closely!',
+      // the deal: said only on a chapter's first round, while the cards fly from Kiki's deck
+      'deal': ['Here come the cards!', 'Kiki deals the candy cards!', 'Swish, swish! Here come the cards!',
+        'Fresh candy cards for you, {child}!', 'One by one, onto the shelf!'],
+      'peek': ['Look carefully!', 'Look at all the cards!', 'Remember the pictures!', 'Peekaboo! Look closely!',
         'Watch carefully, {child}!'],
-      'hide': ['Now they spin back!', 'The pods spin back! Your turn!', 'Now find the pairs!', 'Swish! Where did they go?',
-        'All hidden! Open two pods!'],
+      'hide': ['Now they flip back!', 'The cards flip back! Your turn!', 'Now find the pairs!', 'Swish! Where did they go?',
+        'All hidden! Flip two cards!'],
 
       'flip.color': ['{name}!', 'It is {name}!'],
       'flip.thing': ['A {color} {thing}!', 'Look, a {color} {thing}!'],
@@ -397,37 +402,37 @@
       'match.lower': ['Big letter {letter} and small letter {lower}! A pair!'],
       'match.initial': ['{word} starts with the letter {letter}! A pair!'],
       'match.math': ['{expr} is {num}! A match!', 'Yes! {expr} makes {num}!'],
-      'match.any': ['A pair!', 'A match! Hooray!', 'You found a pair!', 'They match!', 'Two the same! Yay!'],
+      'match.any': ['A pair!', 'A match! Sweet!', 'You found a pair!', 'They match!', 'Two the same! Yay!'],
 
       'mismatch.two': ['{A} and {B}. Let’s look again!', '{A} and {B}. Let’s remember them!',
-        '{A} and {B}! Try two more pods!'],
+        '{A} and {B}! Try two more cards!'],
       'mismatch.home': ['{A} and {B}. Where does the {animal} live?', '{A} and {B}. Let’s find the {animal}’s home!'],
-      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another pod!',
+      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another card!',
         'So close! One more try!', 'Let’s think again!', 'Keep trying, you can do it!'],
-      'miss': ['Tap a pod!', 'The pods are up here!', 'Try a pod!', 'Touch a pod to open it!', 'Open a space pod!'],
+      'miss': ['Tap a card!', 'The cards are up here!', 'Try a card!', 'Touch a card to flip it!', 'Flip a candy card!'],
 
       'reward.star': ['A twinkly star!', 'Look, a little star!'],
-      'reward.light': ['The pods are glowing!', 'Look, starlight!'],
-      'reward.bloom': ['Look, a little star sprouts!', 'A tiny star is twinkling!'],
+      'reward.light': ['The cards are glowing!', 'Look, candy-gold sparkles!'],
+      'reward.bloom': ['Look, a little lollipop pops up!', 'Pop! A yummy lollipop!'],
       'say.countDone': '{num}! {num} {dots}!',
 
-      'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Nice one!', 'Hooray!', 'Well done!'],
+      'praise': ['Yes!', 'Great job!', 'You got it!', 'Sweet!', 'Wonderful!', 'Yummy!', 'Hooray!', 'Well done!'],
       'great': ['Great job, {child}!', 'You did it, {child}!', 'You found all the pairs!',
-        'Super finding!', 'Hooray! All pairs found!', 'You are so clever!'],
-      'cheer': ['Every pod is shining!', 'Hooray! The whole space station is shining!', 'Wow, {child}! Every pod is shining!',
-        'Look, sparkles! You found them all!', 'The whole planet is cheering for you!'],
-      'backflip': ['A somersault! Ta-da!', 'Wheee! Popo flips in space!', 'Hooray! Roly-poly!', 'Ta-da! Popo is so happy!',
-        'Look, {child}! A space somersault!'],
-      'swing': ['Whee! Off to the next planet!', 'Hold on tight! Up we fly!', 'Off we swing to a new planet!',
-        'Come on, {child}! Next planet!', 'Whoosh! Across space we go!'],
-      'walk': ['Whee! Off to the next planet!', 'Hold on tight! Up we fly!', 'Off we swing to a new planet!',
-        'Come on, {child}! Next planet!', 'Whoosh! Across space we go!'],
-      'hint': ['Psst! Look at the glowing pods!', 'Here is a clue! Peek at these two!', 'Popo will help! Look here!',
-        'Look! These pods are wiggling!', 'Try the sparkly pods!'],
-      'idle': ['Tap a pod to open it!', 'Want to play? Tap a pod!', 'Popo is waiting! Your turn!',
-        'The pods are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
+        'Sweet finding!', 'Hooray! All pairs found!', 'You are so clever!'],
+      'cheer': ['Every card is sparkling!', 'Hooray! The whole candy shop is sparkling!', 'Yummy, {child}! Every card is sparkling!',
+        'Look, sprinkles! You found them all!', 'All of Candy Village is cheering for you!'],
+      'backflip': ['A belly-flop somersault! Ta-da!', 'Wheee! Kiki flips over!', 'Hooray! Roly-poly!', 'Ta-da! Kiki is so happy!',
+        'Look, {child}! A penguin somersault!'],
+      'swing': ['Whee! Off to the next shop!', 'Hold on tight! Up we float!', 'Off we swing to a new shop!',
+        'Come on, {child}! Next shop!', 'Whoosh! Up go the balloons!'],
+      'walk': ['Whee! Off to the next shop!', 'Hold on tight! Up we float!', 'Off we swing to a new shop!',
+        'Come on, {child}! Next shop!', 'Whoosh! Up go the balloons!'],
+      'hint': ['Psst! Look at the glowing cards!', 'Here is a clue! Peek at these two!', 'Kiki will help! Look here!',
+        'Look! These cards are wiggling!', 'Try the sparkly cards!'],
+      'idle': ['Tap a card to flip it!', 'Want to play? Tap a card!', 'Kiki is waiting! Your turn!',
+        'The cards are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
 
-      'talk.intro': 'Talk time! Popo has a question.',
+      'talk.intro': 'Talk time! Kiki has a question.',
       'talk.colors': 'What colour is this {thing}?',
       'talk.colorsAny': 'What colour is this?',
       'talk.size': 'Is it big or little?',
@@ -443,7 +448,7 @@
       'talk.add': 'What is the answer?',
       'talk.sub': 'What is the answer?',
       'talk.oddeven': 'Is it odd or even?',
-      'talk.right': ['Yes! You are right!', 'Correct! Hooray!', 'Wow, you know it!', 'That is it! Super!',
+      'talk.right': ['Yes! You are right!', 'Correct! Hooray!', 'Wow, you know it!', 'That is it! Sweet!',
         'Clever you!', 'Yes, {child}! Great answer!'],
       'talk.wrong': 'It is {answer}! Good try!',
       'talk.wrong.a': 'It is a {answer}! Good try!',
@@ -454,14 +459,14 @@
       'talk.wrong.number': 'It is {answer}! Good try!',
 
       'session.done': ['You did it all! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'All the planets are sparkling! {stars} stars!']
+        'All of Candy Village is sparkling! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Voi Popo Tìm Đôi Tàu Sao',
-      'ui.logo1': 'Voi Popo',
-      'ui.logo2': 'Tìm Đôi Tàu Sao',
-      'ui.subtitle': 'Cùng voi Popo mở tàu sao, tìm đôi giống nhau nhé!',
-      'ui.tagline': 'Cùng voi Popo mở tàu sao, tìm đôi giống nhau nhé!',
+      'ui.title': 'Cánh Cụt Kiki Lật Thẻ Kẹo',
+      'ui.logo1': 'Cánh Cụt Kiki',
+      'ui.logo2': 'Lật Thẻ Kẹo',
+      'ui.subtitle': 'Cùng cánh cụt Kiki lật thẻ kẹo, tìm đôi giống nhau nhé!',
+      'ui.tagline': 'Cùng cánh cụt Kiki lật thẻ kẹo, tìm đôi giống nhau nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -477,20 +482,20 @@
       'ui.sound': 'Âm thanh',
       'ui.music': 'Nhạc nền',
       'ui.volume': 'Âm lượng',
-      'ui.voice': 'Giọng của Popo',
+      'ui.voice': 'Giọng của Kiki',
       'ui.mic': 'Trả lời bằng giọng nói',
       'ui.done': 'Xong',
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là voi Popo. Mình cùng tìm đôi tàu sao nhé!',
-        'Chào bé! Mình là voi Popo. Mình cùng tìm đôi tàu sao nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là cánh cụt Kiki. Mình cùng tìm đôi thẻ kẹo nhé!',
+        'Chào bé! Mình là cánh cụt Kiki. Mình cùng tìm đôi thẻ kẹo nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
       'ui.tapOrSay': 'Bé chạm hoặc nói đáp án nhé!',
-      'ui.listening': 'Popo đang nghe…',
-      'ui.tapBao': 'Chạm vào Popo để nghe lại nhé',
+      'ui.listening': 'Kiki đang nghe…',
+      'ui.tapBao': 'Chạm vào Kiki để nghe lại nhé',
       'ui.skip': 'Bỏ qua',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
@@ -508,36 +513,38 @@
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': ['Hành tinh Hoa — cánh hoa hồng bay khắp nơi!', 'Chào Hành tinh Hoa! Bé xem cánh hoa hồng kìa!'],
-      'weather.1': ['Hành tinh Nắng! Sáng quá!', 'Chào Hành tinh Nắng! Ông mặt trời to quá!'],
-      'weather.2': ['Hành tinh Lá — lá cam bay bay!', 'Chào Hành tinh Lá! Lá cam bay bay kìa!'],
-      'weather.3': ['Hành tinh Tuyết! Lạnh quá, tuyết rơi!', 'Chào Hành tinh Tuyết! Bé xem bông tuyết kìa!'],
+      'weather.0': ['Mùa xuân ở Làng Kẹo — cây kẹo bông nở hoa!', 'Chào mùa xuân! Cánh hoa hồng bay khắp Làng Kẹo!'],
+      'weather.1': ['Mùa hè! Kem cho mọi người!', 'Chào mùa hè! Phố kem nắng vàng rực rỡ!'],
+      'weather.2': ['Mùa thu — táo caramen và lá rơi!', 'Chào mùa thu! Lá vàng bay bay khắp Làng Kẹo!'],
+      'weather.3': ['Mùa đông! Tuyết kẹo bạc hà!', 'Chào mùa đông! Bé xem bông tuyết bạc hà kìa!'],
 
-      'p.any': ['Bé ơi, tìm hai tàu sao giống nhau nhé!', 'Hai tàu sao nào giống nhau nhỉ?', 'Mình cùng tìm các đôi giống nhau nào!'],
-      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai tàu sao cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
+      'p.any': ['Bé ơi, tìm hai thẻ giống nhau nhé!', 'Hai thẻ nào giống nhau nhỉ?', 'Mình cùng tìm các đôi giống nhau nào!'],
+      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai thẻ cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
       'p.size': ['Bé ơi, tìm bạn to và bạn nhỏ nhé!', 'Bé ghép bạn thú to với bạn nhỏ nhé!', 'Bạn to tìm bạn nhỏ nào!'],
-      'p.shapes': ['Bé ơi, tìm hai tàu sao cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
+      'p.shapes': ['Bé ơi, tìm hai thẻ cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
       'p.count': ['Bé ơi, ghép số với chấm tròn nhé!', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Số nào đi với các chấm tròn nhỉ?'],
       'p.animals': ['Bé ơi, tìm hai bạn thú giống nhau nhé!', 'Bé tìm các bạn thú sinh đôi nhé!', 'Bạn thú nào giống nhau nhỉ?'],
       'p.homes': ['Ai sống ở đâu? Bé tìm nhà cho các bạn nhé!', 'Bé ghép con vật với ngôi nhà của nó nhé!',
         'Bạn nào cũng có nhà. Mình cùng tìm nhé!'],
-      'p.letters': ['Bé ơi, tìm hai chữ cái giống nhau nhé!', 'Bé tìm hai tàu sao cùng chữ nhé!', 'Chữ nào giống chữ nào nhỉ?'],
+      'p.letters': ['Bé ơi, tìm hai chữ cái giống nhau nhé!', 'Bé tìm hai thẻ cùng chữ nhé!', 'Chữ nào giống chữ nào nhỉ?'],
       'p.lower': ['Bé ơi, ghép chữ hoa với chữ thường nhé!', 'Bé tìm cặp chữ hoa, chữ thường nhé!', 'Chữ hoa nào đi với chữ thường nào?'],
       'p.initial': ['Bé ghép chữ cái với tên con vật nhé!', 'Con vật nào bắt đầu bằng chữ này?', 'Bé tìm chữ cái và con vật nhé!'],
       'p.add': ['Bé ơi, ghép phép cộng với đáp số nhé!', 'Bé cộng lại rồi tìm đáp số nhé!', 'Đáp số là số nào nhỉ?'],
       'p.sub': ['Bé ơi, ghép phép trừ với đáp số nhé!', 'Bé bớt đi rồi tìm đáp số nhé!', 'Còn lại mấy nhỉ? Bé tìm đôi nhé!'],
       'p.oddeven': ['Bé ghép số với chấm tròn! Chẵn hay lẻ nhỉ?', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Bé tìm đôi số nhé! Chẵn hay lẻ?'],
 
-      'critter.ptero_baby': ['Bíp-bíp! Một vệ tinh nhỏ xíu!', 'Nhìn kìa! Vệ tinh nhỏ đến chào bé nè!'],
-      'critter.ptero_baby.tap': ['Bíp-bíp! Tạm biệt vệ tinh nhỏ nhé!', 'Vù! Vệ tinh bay đi rồi!'],
-      'critter.trike': ['Nhìn kìa! Bạn thỏ mặt trăng nhảy qua nè!', 'Tưng tưng! Thỏ mặt trăng nhỏ đến rồi!'],
-      'critter.trike.tap': ['Tưng! Thỏ nhảy cao quá!', 'Vút! Thỏ mặt trăng nhảy lên thật cao!'],
-      'critter.dragonfly': ['Nhìn kìa! Sao chổi lấp\u00A0lánh bay qua!', 'Vù vù! Sao chổi nhỏ xinh quá!'],
-      'critter.dragonfly.tap': ['Ui! Sao chổi bay vòng lấp\u00A0lánh!', 'Vèo! Sao chổi bay lên cao rồi!'],
-      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình trong tàu nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
+      'critter.ptero_baby': ['Líu lo! Một chú chim xanh nhỏ xíu!', 'Nhìn kìa! Chim xanh nhỏ đến chào bé nè!'],
+      'critter.ptero_baby.tap': ['Líu lo! Tạm biệt chim xanh nhé!', 'Vù! Chim xanh bay đi rồi!'],
+      'critter.trike': ['Be be! Chú cừu kẹo bông xinh quá!', 'Nhìn kìa! Cừu kẹo bông chạy qua nè!'],
+      'critter.trike.tap': ['Tưng! Cừu nhảy cao quá!', 'Vút! Cừu kẹo bông nhảy lên thật cao!'],
+      'critter.dragonfly': ['Nhìn kìa! Bướm kẹo mút bay qua!', 'Rập rờn! Bướm kẹo mút xinh quá!'],
+      'critter.dragonfly.tap': ['Ui! Bướm bay vòng lấp lánh!', 'Vèo! Bướm kẹo mút bay lên cao rồi!'],
+      'deal': ['Kiki chia thẻ nè!', 'Thẻ kẹo bay tới rồi!', 'Vút vút! Kiki chia thẻ kẹo nè!',
+        'Thẻ kẹo mới cho bé {child} nè!', 'Từng thẻ một, lên kệ nào!'],
+      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình trên thẻ nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
         'Bé {child} nhìn kỹ nhé!'],
-      'hide': ['Tàu quay lại rồi!', 'Tàu sao đóng cửa rồi! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
-        'Vút! Hình trốn đâu rồi nhỉ?', 'Trốn hết rồi! Bé mở hai tàu sao nhé!'],
+      'hide': ['Thẻ lật lại rồi!', 'Thẻ úp lại rồi! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
+        'Vút! Hình trốn đâu rồi nhỉ?', 'Úp hết rồi! Bé lật hai thẻ nhé!'],
 
       'flip.color': ['{name}!', '{name} nè!'],
       'flip.thing': ['{thing} {color}!', '{thing} {color} nè!'],
@@ -567,38 +574,38 @@
       'match.initial': ['{word} bắt đầu bằng chữ {letter}! Một đôi rồi!'],
       'match.math': ['{expr} bằng {num}! Đúng rồi!', 'Đúng rồi! {expr} bằng {num}!'],
       'match.any': ['Một đôi rồi!', 'Giống nhau rồi! Hoan hô!', 'Bé tìm được một đôi!', 'Đúng một đôi rồi!',
-        'Hai tàu sao giống nhau! Giỏi quá!'],
+        'Hai thẻ giống nhau! Giỏi quá!'],
 
       'mismatch.two': ['{A} và {B}. Mình xem lại nhé!', '{A} và {B}. Bé nhớ kỹ nhé!',
         '{A} và {B}! Bé thử tiếp nào!'],
       'mismatch.home': ['{A} và {B}. {animal} sống ở đâu nhỉ?', '{A} và {B}. Mình tìm nhà cho {animal} nhé!'],
-      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai tàu sao đó nhé!', 'Hì, bé thử tàu khác nào!',
+      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai thẻ đó nhé!', 'Hì, bé thử thẻ khác nào!',
         'Suýt nữa thôi! Thử tiếp nhé!', 'Không sao đâu, thử lại nhé!', 'Bé nghĩ thêm chút nữa nhé!'],
-      'miss': ['Bé chạm vào một tàu sao nhé!', 'Tàu sao ở trên này nè bé!', 'Bé thử mở một tàu sao nào!',
-        'Chạm vào tàu sao để mở nhé!', 'Mở một tàu sao nào bé ơi!'],
+      'miss': ['Bé chạm vào một thẻ nhé!', 'Thẻ ở trên này nè bé!', 'Bé thử lật một thẻ nào!',
+        'Chạm vào thẻ để lật nhé!', 'Lật một thẻ kẹo nào bé ơi!'],
 
-      'reward.star': ['Ngôi sao lấp\u00A0lánh!', 'Nhìn kìa, một ngôi sao nhỏ!'],
-      'reward.light': ['Tàu sao sáng rồi!', 'Nhìn kìa, ánh sao!'],
-      'reward.bloom': ['Nhìn kìa, ngôi sao nhỏ mọc lên!', 'Ngôi sao nhỏ lấp\u00A0lánh rồi!'],
+      'reward.star': ['Ngôi sao lấp lánh!', 'Nhìn kìa, một ngôi sao nhỏ!'],
+      'reward.light': ['Thẻ sáng lấp lánh rồi!', 'Nhìn kìa, ánh vàng kẹo ngọt!'],
+      'reward.bloom': ['Nhìn kìa, cây kẹo mút nhỏ mọc lên!', 'Bụp! Kẹo mút ngon quá!'],
       'say.countDone': '{num}! {num} {dots}!',
 
-      'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Siêu quá!', 'Hay lắm!'],
+      'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Ngọt ngào quá!', 'Hay lắm!'],
       'great': ['Bé {child} giỏi quá!', 'Hoan hô bé {child}!', 'Bé tìm được hết các đôi rồi!',
         'Bé tìm giỏi quá!', 'Hoan hô, tìm hết rồi!', 'Bé thông minh quá!'],
-      'cheer': ['Tàu nào cũng sáng lấp\u00A0lánh!', 'Hoan hô! Cả trạm vũ trụ sáng rực rồi!', 'Giỏi quá, {child}! Tàu nào cũng sáng lấp\u00A0lánh!',
-        'Lấp\u00A0lánh quá! Bé tìm hết rồi!', 'Cả hành tinh reo hò cho bé đó!'],
-      'backflip': ['Lộn nhào nè! Ta-đa!', 'Vút! Popo lộn một vòng!', 'Hoan hô! Lộn vòng nè!', 'Popo vui quá, lộn một vòng!',
-        'Bé {child} xem nè! Popo lộn nhào!'],
-      'swing': ['Vèo! Bay tới hành tinh mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang hành tinh mới nhé!',
-        'Bé {child} ơi, sang hành tinh mới nào!', 'Vù! Mình bay qua vũ trụ nào!'],
-      'walk': ['Vèo! Bay tới hành tinh mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang hành tinh mới nhé!',
-        'Bé {child} ơi, sang hành tinh mới nào!', 'Vù! Mình bay qua vũ trụ nào!'],
-      'hint': ['Nhìn nè! Hai tàu sao này đang sáng.', 'Bé thử hai tàu sao lấp\u00A0lánh nhé!', 'Popo gợi ý nè: nhìn hai tàu này!',
-        'Popo giúp bé nhé, nhìn đây!', 'Tàu sao đang lắc lư đó bé!'],
-      'idle': ['Bé ơi, mở tàu sao tiếp nào!', 'Bé chạm vào một tàu sao nhé!', 'Popo đang chờ bé nè!', 'Đến lượt bé rồi đó!',
-        'Bé {child} ơi, mình chơi tiếp nhé!', 'Các tàu sao đang chờ bé nè!'],
+      'cheer': ['Thẻ nào cũng lấp lánh!', 'Hoan hô! Cả cửa hàng kẹo sáng rực rồi!', 'Giỏi quá, {child}! Thẻ nào cũng lấp lánh!',
+        'Lấp lánh quá! Bé tìm hết rồi!', 'Cả Làng Kẹo reo hò cho bé đó!'],
+      'backflip': ['Lộn nhào nè! Ta-đa!', 'Vút! Kiki lộn một vòng!', 'Hoan hô! Lộn vòng nè!', 'Kiki vui quá, lộn một vòng!',
+        'Bé {child} xem nè! Kiki lộn nhào!'],
+      'swing': ['Vèo! Tới cửa hàng mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang cửa hàng mới nhé!',
+        'Bé {child} ơi, sang cửa hàng mới nào!', 'Vù! Bóng bay kẹo bông bay lên nào!'],
+      'walk': ['Vèo! Tới cửa hàng mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang cửa hàng mới nhé!',
+        'Bé {child} ơi, sang cửa hàng mới nào!', 'Vù! Bóng bay kẹo bông bay lên nào!'],
+      'hint': ['Nhìn nè! Hai thẻ này đang sáng.', 'Bé thử hai thẻ lấp lánh nhé!', 'Kiki gợi ý nè: nhìn hai thẻ này!',
+        'Kiki giúp bé nhé, nhìn đây!', 'Thẻ đang lắc lư đó bé!'],
+      'idle': ['Bé ơi, lật thẻ tiếp nào!', 'Bé chạm vào một thẻ nhé!', 'Kiki đang chờ bé nè!', 'Đến lượt bé rồi đó!',
+        'Bé {child} ơi, mình chơi tiếp nhé!', 'Các thẻ kẹo đang chờ bé nè!'],
 
-      'talk.intro': 'Giờ trò chuyện! Popo hỏi bé nhé.',
+      'talk.intro': 'Giờ trò chuyện! Kiki hỏi bé nhé.',
       'talk.colors': '{thing} này màu gì nhỉ?',
       'talk.colorsAny': 'Cái này màu gì nhỉ?',
       'talk.size': 'Bạn này to hay nhỏ nhỉ?',
@@ -614,7 +621,7 @@
       'talk.add': 'Kết quả là bao nhiêu nào?',
       'talk.sub': 'Kết quả là bao nhiêu nào?',
       'talk.oddeven': 'Số này chẵn hay lẻ nhỉ?',
-      'talk.right': ['Đúng rồi! Bé giỏi quá!', 'Chính xác! Hoan hô!', 'Oa, bé biết rồi!', 'Đúng luôn! Siêu quá!',
+      'talk.right': ['Đúng rồi! Bé giỏi quá!', 'Chính xác! Hoan hô!', 'Oa, bé biết rồi!', 'Đúng luôn! Ngọt ngào quá!',
         'Bé thông minh quá!', 'Đúng rồi, bé {child} ơi!'],
       'talk.wrong': 'Là {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.a': 'Là {answer} đó! Bé cố gắng lắm!',
@@ -625,7 +632,7 @@
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
 
       'session.done': ['Bé làm xong hết rồi! {stars} ngôi sao! Hoan hô!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Cả bốn hành tinh lấp\u00A0lánh! {stars} ngôi sao!']
+        'Cả Làng Kẹo lấp lánh! {stars} ngôi sao!']
     }
   };
   // required params → fallback key when one is missing (checked AFTER derived params are filled in)
@@ -1079,7 +1086,7 @@
   I18N.LETTER_VI = LETTER_VI;
   I18N.WORD_LIST = WORD_LIST;
 
-  // ---------------------------------------------------------------- pods → meaning
+  // ---------------------------------------------------------------- cards → meaning
   // sem = { k: 'color'|'shape'|'animal'|'home'|'dots'|'number'|'letter'|'expr'|'word'|'parity'|null, … }
   function semOf(kind, value, face, ctx, size) {
     face = (face && typeof face === 'object') ? face : {};
@@ -1207,7 +1214,7 @@
   function ctxOf(ev, lang) {
     return { topic: ev.topic || (ev.round && ev.round.topic) || null, parity: ev.parity, animal: ev.animal, lang: lang };
   }
-  // the two pods of a match / mismatch event, as sems (0, 1 or 2 entries)
+  // the two cards of a match / mismatch event, as sems (0, 1 or 2 entries)
   function twoCards(ev, lang) {
     var ctx = ctxOf(ev, lang), out = [];
     var A = null, B = null;
@@ -1268,7 +1275,7 @@
     return capFirst(head + ' ' + dotWord(lang, n) + '!');
   }
 
-  // The picture inside the pod that twirled open: `flip` and `tap` events { nameKind, nameValue, face, topic? }
+  // The picture on the card that flipped over: `flip` and `tap` events { nameKind, nameValue, face, topic? }
   I18N.sayFlip = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
@@ -1380,7 +1387,7 @@
     return I18N.t(lang, 'match.any', null, rng);
   };
 
-  // `mismatch` event: "A red butterfly and a blue kite. Let's look again!" — names both pods, never negative.
+  // `mismatch` event: "A red butterfly and a blue kite. Let's look again!" — names both cards, never negative.
   I18N.sayMismatch = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
@@ -1426,7 +1433,7 @@
     return I18N.t(lang, 'say.countDone', { n: c }, rng);
   };
 
-  // Back-compat aliases for Kitten-style callers: a `correct` → the pod's picture; a `wrong` → the mismatch line.
+  // Back-compat aliases for Kitten-style callers: a `correct` → the card's picture; a `wrong` → the mismatch line.
   I18N.sayCorrect = function (lang, ev, rng) { return I18N.sayFlip(lang, ev, rng); };
   I18N.sayWrong = function (lang, ev, rng) { return I18N.sayMismatch(lang, ev, rng); };
 
@@ -1468,11 +1475,11 @@
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 plus $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 minus $2')
         .replace(/\s=\s/g, ' equals ');
       s = s.replace(/\bTa-da\b/g, 'Ta da').replace(/\bBrrr\b/g, 'Brr')
-        .replace(/\b([Bb])eep-boop\b/g, '$1eep boop');                     // satellite: two words, not "beep minus boop"
+        .replace(/\b([Tt])weet-tweet\b/g, '$1weet tweet');                  // bluebird: two words, not "tweet minus tweet"
     } else {
       s = s.replace(RE_VI_LETTER, function (m, w, ch) { return w + ' ' + (LETTER_VI[ch.toUpperCase()] || ch.toLowerCase()); });
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 cộng $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 trừ $2')
-        .replace(/\s=\s/g, ' bằng ').replace(/Bíp-bíp/g, 'Bíp bíp').replace(/Ta-đa/g, 'Ta đa');
+        .replace(/\s=\s/g, ' bằng ').replace(/Líu-lo/g, 'Líu lo').replace(/Ta-đa/g, 'Ta đa');
     }
     return s.replace(/\s{2,}/g, ' ').replace(/,\s*([!?.])/g, '$1').trim();
   };

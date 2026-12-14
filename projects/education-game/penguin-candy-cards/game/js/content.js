@@ -1,4 +1,4 @@
-/* Popo's Star Pods — KC.PALETTE, KC.ANIMALS, KC.HOMES, KC.THINGS, KC.AGE_TOPICS, KC.WORDS, KC.Content
+/* Kiki's Candy Cards — KC.PALETTE, KC.ANIMALS, KC.HOMES, KC.THINGS, KC.AGE_TOPICS, KC.WORDS, KC.Content
  * (pure + deterministic; DESIGN §6.1, docs/MECHANICS.md §2)
  *
  *   KC.Content.makeRound(topic, { age, lang, rng, roundIndex, history, pairs?, peek? }) → round
@@ -439,7 +439,9 @@
         var pool = age <= COLOR_SAFE_MAX_AGE ? rng.pick(SAFE_SETS) : COLORS5;
         a = rng.pick(pool); show = { kind: 'color', value: a, color: a, obj: rng.pick(KC.THINGS) };
         params = { obj: show.obj };
-        ch = choicesFrom(rng, 'color', a, pool, 3); break;
+        ch = choicesFrom(rng, 'color', a, pool, 3);
+        ch.choices.forEach(function (c) { c.obj = show.obj; });   // visual QA P3: the choices show the SAME thing in other colours
+        break;
       }
       case 'shapes': {
         var sp = shapesFor(age); a = rng.pick(sp); show = { kind: 'shape', value: a, shape: a, color: rng.pick(COLORS) };

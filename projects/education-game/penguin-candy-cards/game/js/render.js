@@ -14,7 +14,10 @@
   const LA = () => KC.CardArt;
   const KA = () => KC.KikiArt;
   const MOODS = ['spring', 'summer', 'autumn', 'winter'];
-  const FLOOR = { spring: '#86B47E', summer: '#C49F6A', autumn: '#A97650', winter: '#9EB2CB' };
+  const FLOOR = { spring: '#D6C4AE', summer: '#DCC694', autumn: '#D4B998', winter: '#C9D3E0' };
+  const CANDY = ['red', 'pink', 'purple', 'blue', 'green', 'orange', 'yellow'];
+  // the lollipop's colour: the pair's own colour on colour cards, otherwise a candy colour fixed per pair key
+  const candyColour = c => (c.face && c.face.color) || CANDY[[...String(c.key || c.id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % CANDY.length];
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#9B6BE0', '#FF8FC0'];
   const BFLY = ['#3C8DE8', '#FF9A2E', '#FFD23F', '#9B6BE0', '#FF8FC0', '#5FC7C9'];
   const DEF_TREE = { rock: '#C9A878', rockDark: '#9A7B55', sand: '#E6CFA3', ledge: '#B79B74', ledgeDark: '#8A7152', flag: '#E88A5A', fern: '#7FB069', rope: '#CFA968', ropeDark: '#8A6A3E', kind: 'quarry', seed: 1 };
@@ -230,15 +233,17 @@
       }
       for (const c of B.cards || []) this._leaf(c, tree, dx, frozen, a, cheer, night, B.grid);
     }
-    _leaf(c, tree, dx, frozen, a, cheer, night, grid) {   // one stone on its ledge (DESIGN §1, MECHANICS §2.2)
+    _leaf(c, tree, dx, frozen, a, cheer, night, grid) {   // one candy card on its wafer shelf (DESIGN §1.1/§1.2, MECHANICS §2)
       const g = this.g, art = LA();
+      const deal = frozen ? 1 : num(c.deal, 1);
+      if (deal <= 0) return;                       // still in Kiki's deck
       const cx = (frozen ? c.x : num(ip(c, 'x', a), c.x)) + dx;
       if (cx + c.w < -40 || cx - c.w > this.W + 40) return;
       const px = (frozen ? num(c.px, c.x) : num(ip(c, 'px', a), num(c.px, c.x))) + dx;
       const py = frozen ? num(c.py, c.y + c.h / 2) : num(ip(c, 'py', a), num(c.py, c.y + c.h / 2));
       const open = frozen ? (c.state === 'matched' ? 1 : num(c.open, 0)) : num(ip(c, 'open', a), 0);
       const swing = frozen ? 0 : clamp(num(ip(c, 'swing', a), 0), -0.2, 0.2);
-      const hop = frozen ? 0 : Math.max(0, num(ip(c, 'hop', a), 0)) - num(ip(c, 'bob', a), 0);   // float lift minus the idle zero-g bob (+ = down)
+      const hop = frozen ? 0 : Math.max(0, num(ip(c, 'hop', a), 0));
       const squash = frozen ? 0 : clamp(num(ip(c, 'squash', a), 0), -0.3, 0.6);
       const O = this._lopt;
       O.light = clamp(num(c.light, 0) + (c.state === 'matched' ? cheer * 0.3 : 0), 0, 1);
@@ -247,18 +252,27 @@
       O.bounce = frozen ? 0 : num(ip(c, 'bounce', a), 0);
       O.wiggle = num(c.wiggle, 0); O.night = night; O.t = this.time; O.seed = c.seed || 0;
       O.sprite = this._spr; O.alpha = c.alpha == null ? 1 : c.alpha;
-      // the fern grows out of the ledge (ledge-fixed: it does not rock or hop with the stone)
-      const bloom = frozen ? num(c.bloom, c.state === 'matched' ? 1 : 0) : num(ip(c, 'bloom', a), 0);
-      if (bloom > 0.01 && art && art.drawFern) art.drawFern(g, px + 0.40 * c.w, py, 0.6 * c.h, bloom, this._mood, tree.fern);
-      // soft contact shadow, smaller while the stone is in the air
-      const shk = 1 / (1 + Math.max(0, hop) / (0.25 * c.h));
-      g.fillStyle = `rgba(150,235,225,${0.16 * shk})`;   // soft tractor-beam glow on the pad
-      g.beginPath(); g.ellipse(px, py - 1, c.w * 0.4 * shk, c.h * 0.05 * shk, 0, 0, TAU); g.fill();
+      O.axis = c.axis || 'x'; O.fdir = c.fdir || 1; O.lift = clamp(hop / (0.16 * c.h), 0, 1.5); O.shadow = true;
+      if (!frozen && deal < 1) {                   // flying from the deck: spinning, face-down, about its centre
+        const ddx = num(ip(c, 'dealX', a), 0), ddy = num(ip(c, 'dealY', a), 0), rot = num(ip(c, 'dealRot', a), 0);
+        g.save(); g.translate(c.x + dx + ddx, c.y + ddy); g.rotate(rot);
+        O.light = 0; O.glow = 0; O.lift = 1;
+        if (art && art.drawLeaf) art.drawLeaf(g, c.w, c.h, c.face, 0, O);
+        g.restore();
+        return;
+      }
+      // soft contact shadow on the shelf, smaller while the card is in the air
+      const shk = 1 / (1 + hop / (0.25 * c.h));
+      g.fillStyle = `rgba(90,50,40,${0.16 * shk})`;
+      g.beginPath(); g.ellipse(px, py - 1, c.w * 0.42 * shk, c.h * 0.04 * shk, 0, 0, TAU); g.fill();
       g.save(); g.translate(px, py - hop); g.rotate(swing);
       g.scale(1 + 0.5 * squash, 1 - squash);
       g.translate(0, -c.h / 2);
       if (art && art.drawLeaf) art.drawLeaf(g, c.w, c.h, c.face, open, O);
       g.restore();
+      // the lollipop pops up out of the shelf (shelf-fixed), drawn after the card so its head reads
+      const bloom = frozen ? num(c.bloom, c.state === 'matched' ? 1 : 0) : num(ip(c, 'bloom', a), 0);
+      if (bloom > 0.01 && art && art.drawFern) art.drawFern(g, px + 0.40 * c.w, py, 0.6 * c.h, bloom, this._mood, candyColour(c), this.time);
       if (!frozen) this._leafRects.push({ x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h });
     }
     _pteroBaby(p, a) {   // 128 box, feet (64, 120), drawn 96 px
@@ -441,7 +455,7 @@
       for (let i = 0; i < n; i++) {
         const lx = cx - rowW / 2 + cw / 2 + i * (cw + gap);
         const o = opens[i], hop = o > 0.02 && o < 0.98 ? Math.sin(clamp(o, 0, 1) * Math.PI) * 0.3 * ch : 0;
-        if (lights[i] && art.drawFern) art.drawFern(g, lx + 0.4 * cw, ledgeY, 0.6 * ch, 1, this._mood, tree.fern);
+        if (lights[i] && art.drawFern) art.drawFern(g, lx + 0.4 * cw, ledgeY, 0.6 * ch, 1, this._mood, CANDY[i % CANDY.length], this.time);
         const O = { light: lights[i] || 0, bloom: 0, noFern: true, season: this._mood, fern: tree.fern, sprite: this._spr, t: this.time, night: 0, seed: i * 37 };
         g.save(); g.translate(lx, ledgeY - hop); g.rotate(Math.sin(this.time * 3.1 + i * 1.3) * 0.03 * (swingT == null ? 1 : swingT));
         g.translate(0, -ch / 2);

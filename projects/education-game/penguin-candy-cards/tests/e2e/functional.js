@@ -1,7 +1,7 @@
-// Functional QA suite for Popo's Star Pods (forked from Bao's Dino Stones) — REAL touch input on iPhone/iPad-sized mobile contexts.
+// Functional QA suite for Kiki's Candy Cards (forked from Popo's Star Pods / Bao's Dino Stones) — REAL touch input on iPhone/iPad-sized mobile contexts.
 //   node tests/e2e/functional.js                    (all groups)
 //   node tests/e2e/functional.js pair mismatch      (only some groups)
-// Groups: boot lang gate settings flags volume phases pair mismatch third tapopen sand bao critter talk talkhomes pause rotate assets theme bot
+// Groups: boot lang gate settings flags volume phases axis deal dealrotate pair mismatch third hint tapopen sand bao critter talk talkhomes pause rotate assets theme bot
 // Prints PASS/FAIL per check + a summary table, writes tests/out/functional/results.json (+ screenshots on failure),
 // exits 1 on any FAIL. Env: GW_GAME_ROOT=<dir> tests another build of game/.
 const { chromium } = require('playwright');
@@ -42,7 +42,8 @@ function badText(s) {
   return null;
 }
 // Popo QA: user-visible / spoken text must never use Bao's theme words (DESIGN.md header, VOICE.md intro). Whole words, Unicode-aware.
-const THEME_RE = /(?<!\p{L})(Bao(?! nhiêu)|Bảo|stones?|dinos?(?:aurs?)?|dig(?:s|ging)?|valleys?|pandas?|gấu trúc|khủng long|thung lũng|hòn đá|fossils?|ferns?|dương xỉ|dragonfl(?:y|ies)|chuồn chuồn|pterosaurs?|triceratops|geodes?)(?!\p{L})/iu;
+// Kiki QA: also Popo's theme words (DESIGN.md header: never Popo, pod, planet, space, rocket, station) + their Vietnamese forms.
+const THEME_RE = /(?<!\p{L})(Bao(?! nhiêu)|Bảo|stones?|dinos?(?:aurs?)?|dig(?:s|ging)?|valleys?|pandas?|gấu trúc|khủng long|thung lũng|hòn đá|fossils?|ferns?|dương xỉ|dragonfl(?:y|ies)|chuồn chuồn|pterosaurs?|triceratops|geodes?|Popo|Pô Pô|pods?|planets?|space|rockets?|stations?|astronauts?|elephants?|Voi|tàu sao|tàu vũ trụ|hành tinh|vũ trụ|tên lửa|trạm|phi hành gia)(?!\p{L})/iu;
 function themeWord(s) { const m = THEME_RE.exec(String(s == null ? '' : s)); return m ? m[1] : null;
 }
 
@@ -148,7 +149,7 @@ const nanCheck = page => page.evaluate(() => {
   for (const c of w.cards || []) fin(c, ['x', 'y', 'w', 'h', 'open', 'light', 'bloom', 'bounce', 'wiggle', 'glow', '_px', '_py', '_popen', 'hop', 'squash', '_phop', '_psquash', 'hopMax'], 'c' + c.id);
   fin(w.bao, ['hop', 'lean', 'armA', 'armExt', 'armLen', 'shX', 'shY', 'lookX', 'lookY', 'moodT', 'flipRot', 'squash', 'dx'], 'bao');
   if (w.bao && w.bao.vine) fin(w.bao.vine, ['px', 'py', 'hx', 'hy', 'ang', 'ex', 'ey', 'fly', 'flyX', 'flyY', 'alpha'], 'rope');
-  for (const c of w.cards || []) fin(c, ['swing', 'px', 'py', 'stem'], 'c' + c.id);
+  for (const c of w.cards || []) fin(c, ['swing', 'px', 'py', 'stem', 'deal', 'dealX', 'dealY', 'dealRot', '_pdealX', '_pdealY', '_pdealRot'], 'c' + c.id);
   if (w.critter) fin(w.critter, ['x', 'y', 'rot', 'sx', 'sy', 'swing', 'hy', 'flap', 'loop', 'nod'], 'critter');
   for (const c of w.cards || []) if (c.hop < -0.01 || c.squash < -0.01 || c.squash > 1.01 || Math.abs(c.swing || 0) > 0.1201) bad.push('c' + c.id + ' hop/squash/swing out of range ' + [c.hop, c.squash, c.swing].map(v => +(+v).toFixed(3)));
   for (const t of w.traffic || []) fin(t, ['x', 'y', 'vx'], 'car' + t.id);
@@ -232,7 +233,7 @@ async function gBoot() {
     const st = await c.page.evaluate(() => ({ mode: KC.debug.mode, title: !document.getElementById('scrTitle').classList.contains('hidden'),
       loading: !document.getElementById('loading').classList.contains('hidden'), logo: document.querySelector('.logo').textContent.trim(),
       play: document.getElementById('btnPlay').getBoundingClientRect().toJSON(), W: KC.debug.getState().W, H: KC.debug.getState().H, sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight, ih: innerHeight }));
-    check(`boot/${d.name}: title shown, loader gone, logo "Popo's Star Pods"`, st.mode === 'title' && st.title && !st.loading && /Popo/.test(st.logo) && /Star Pods/.test(st.logo) && !themeWord(st.logo), st);
+    check(`boot/${d.name}: title shown, loader gone, logo "Kiki's Candy Cards"`, st.mode === 'title' && st.title && !st.loading && /Kiki/.test(st.logo) && /Candy Cards/.test(st.logo) && !themeWord(st.logo), st);
     check(`boot/${d.name}: play button on screen & ≥ 60 px`, st.play.width >= 60 && st.play.left >= 0 && st.play.right <= d.viewport.width && st.play.bottom <= d.viewport.height, st.play);
     check(`boot/${d.name}: logical short side 720`, Math.min(st.W, st.H) === 720, { W: st.W, H: st.H });
     check(`boot/${d.name}: no page scroll`, st.sw <= st.iw + 1 && st.sh <= st.ih + 1, st);
@@ -257,21 +258,21 @@ async function gLang() {
     title: document.title, lang: document.documentElement.lang, on: [...document.querySelectorAll('#scrTitle [data-lang]')].filter(b => b.classList.contains('on')).map(b => b.dataset.lang),
     tag: document.getElementById('tagline').textContent, age: document.getElementById('titleAge').textContent, gear: (document.querySelector('.gear-tip') || {}).textContent }));
   const a = await read();
-  check('lang: default EN title / logo / document.title', a.lang === 'en' && /Popo/.test(a.l1) && /Star Pods/.test(a.l2) && /Popo/.test(a.title) && a.on.join() === 'en', a);
+  check('lang: default EN title / logo / document.title', a.lang === 'en' && /Kiki/.test(a.l1) && /Candy Cards/.test(a.l2) && /Kiki/.test(a.title) && a.on.join() === 'en', a);
   check('lang: EN tagline clean', !badText(a.tag), a.tag);
   const n0 = await voiceN(c.page);
   await tapEl(c, '#scrTitle [data-lang="vi"]');
   const b = await read();
-  check('lang: VI chip → "Voi Popo" / "Tìm Đôi Tàu Sao", document.title, html lang', b.lang === 'vi' && b.l1 === 'Voi Popo' && /Tìm Đôi Tàu Sao/.test(b.l2) && /Voi Popo/.test(b.title) && b.lang === 'vi' && b.on.join() === 'vi', b);
+  check('lang: VI chip → "Cánh Cụt Kiki" / "Lật Thẻ Kẹo", document.title, html lang', b.lang === 'vi' && b.l1 === 'Cánh Cụt Kiki' && /Lật Thẻ Kẹo/.test(b.l2) && /Cánh Cụt Kiki/.test(b.title) && b.lang === 'vi' && b.on.join() === 'vi', b);
   check('lang: VI tagline / age / gear tip translated', !badText(b.tag) && VI_RE.test(b.tag) && /Tuổi|tuổi/.test(b.age) && b.gear !== a.gear, b);
   const vl = (await voiceSince(c.page, n0)).slice(-1)[0];
   check('lang: switching says a welcome line in VI', vl && vl.lang === 'vi' && !badText(vl.text) && VI_RE.test(vl.text), vl);
   await c.page.reload(); await waitTitle(c.page);
   const r = await read();
-  check('lang: VI choice persists across reload (kc:settings)', r.lang === 'vi' && r.l1 === 'Voi Popo', r);
+  check('lang: VI choice persists across reload (kc:settings)', r.lang === 'vi' && r.l1 === 'Cánh Cụt Kiki', r);
   await tapEl(c, '#scrTitle [data-lang="en"]');
   const e = await read();
-  check('lang: back to EN', e.lang === 'en' && /Popo/.test(e.title) && !/Voi/.test(e.title), e);
+  check('lang: back to EN', e.lang === 'en' && /Kiki/.test(e.title) && !/Cánh Cụt/.test(e.title), e);
   // session-only ?lang=vi
   await c.page.goto(srv.url + '?mute=1&seed=5&lang=vi'); await waitTitle(c.page); await installEv(c.page);
   await startGame(c, 2); await waitPlay(c.page);
@@ -285,14 +286,14 @@ async function gLang() {
   check('lang: VI stone name + match lines are Vietnamese and clean', fl.length >= 2 && fl.every(l => l.lang === 'vi' && !badText(l.text)), fl);
   const saved = await c.page.evaluate(() => JSON.parse(localStorage.getItem('kc:settings') || '{}').lang);
   check('lang: ?lang=vi never saved (stored lang still en)', saved === 'en', saved);
-  // VOICE.md §0 (Popo): display text / Voice.log keep "Popo"; Voice.spoken() sends "Pô Pô" to the vi voice only; "Bao nhiêu" stays.
+  // VOICE.md (Kiki): display text / Voice.log keep "Kiki"; Voice.spoken() sends "Ki Ki" to the vi voice only; "Bao nhiêu" stays.
   const gg = await c.page.evaluate(() => {
     const lines = KC.debug.voiceLog.filter(l => l.lang === 'vi').map(l => l.text);
     const sample = KC.I18N.t('vi', 'ui.welcome');
-    return { popoInViLog: lines.some(t => /Popo/.test(t)), poPoInLog: lines.filter(t => /Pô Pô/.test(t)), sample, spokenSample: KC.Voice.spoken('vi', sample), spokenNhieu: KC.Voice.spoken('vi', 'Bao nhiêu chấm tròn?'), spokenEn: KC.Voice.spoken('en', "I'm Popo") };
+    return { kikiInViLog: lines.some(t => /Kiki/.test(t)), kiKiInLog: lines.filter(t => /Ki Ki/.test(t)), sample, spokenSample: KC.Voice.spoken('vi', sample), spokenNhieu: KC.Voice.spoken('vi', 'Bao nhiêu chấm tròn?'), spokenEn: KC.Voice.spoken('en', "I'm Kiki") };
   });
-  check('lang: VI voice log writes "Popo" (never "Pô Pô" / "Lô Lô" in display text)', gg.poPoInLog.length === 0 && /Popo/.test(gg.sample) && !/Lô Lô/.test(gg.spokenSample), gg);
-  check('lang: VI spoken text says "Pô Pô" (keeps "Bao nhiêu"); EN keeps "Popo"', /Pô Pô/.test(gg.spokenSample) && !/Popo/.test(gg.spokenSample) && /^Bao nhiêu/.test(gg.spokenNhieu) && /Popo/.test(gg.spokenEn), gg);
+  check('lang: VI voice log writes "Kiki" (never "Ki Ki" in display text)', gg.kiKiInLog.length === 0 && /Kiki/.test(gg.sample) && !themeWord(gg.spokenSample), gg);
+  check('lang: VI spoken text says "Ki Ki" (keeps "Bao nhiêu"); EN keeps "Kiki"', /Ki Ki/.test(gg.spokenSample) && !/Kiki/.test(gg.spokenSample) && /^Bao nhiêu/.test(gg.spokenNhieu) && /Kiki/.test(gg.spokenEn), gg);
   check('lang: zero console errors', c.errors.length === 0, c.errors);
   await ctx.close();
 }
@@ -350,7 +351,7 @@ async function gFlags() {
   const ctx = await newCtx();
   const c = await open(DEV.iphoneP, 'mute=1&lang=vi&age=6&speed=2&seed=9&level=1', { ctx });
   const t1 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, ls: localStorage.getItem('kc:settings') }));
-  check('flags: ?lang=vi&age=6 applied for the session', t1.l1 === 'Voi Popo' && /6/.test(t1.age), t1);
+  check('flags: ?lang=vi&age=6 applied for the session', t1.l1 === 'Cánh Cụt Kiki' && /6/.test(t1.age), t1);
   check('flags: nothing saved just by loading with flags', t1.ls == null, t1.ls);
   await openSettingsByHold(c);
   await tapEl(c, '#scrSettings label.toggle:has(#optSfx)');
@@ -369,7 +370,7 @@ async function gFlags() {
   check('flags: ?level=1 starts at chapter 2', (await c.page.evaluate(() => KC.debug.world.level)) === 1);
   await c.page.goto(srv.url + '?mute=1'); await waitTitle(c.page);
   const t2 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, s: KC.debug.getState().settings, kc: KC.debug.getState().speed }));
-  check('flags: without flags → saved lang, age 4, normal speed again', /^Popo/.test(t2.l1) && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
+  check('flags: without flags → saved lang, age 4, normal speed again', /^Kiki/.test(t2.l1) && /4/.test(t2.age) && t2.s.sfx === false && t2.kc === 1, t2);
   check('flags: zero console errors', c.errors.length === 0, c.errors);
   await ctx.close();
 }
@@ -434,7 +435,7 @@ async function gPhases() {
   const t0 = Date.now();
   while (Date.now() - t0 < 15000) {
     const s = await wstate(c.page);
-    if (s.state === 'round' && ['scroll', 'peek', 'hide'].includes(s.phase) && !seen[s.phase]) {
+    if (s.state === 'round' && ['scroll', 'deal', 'peek', 'hide'].includes(s.phase) && !seen[s.phase]) {
       seen[s.phase] = true;
       const cs = await wins(c.page);
       const n = (await c.page.evaluate(() => window.__ev.length));
@@ -446,16 +447,16 @@ async function gPhases() {
     if (s.phase === 'play') break;
     await sleep(30);
   }
-  check('phases: saw scroll, peek and hide before play', seen.scroll && seen.peek && seen.hide, seen);
-  const order = (await evTypes(c.page)).filter(t => ['scroll', 'round', 'peek', 'hide', 'play'].includes(t));
-  check('phases: event order scroll → round → peek → hide → play', order.slice(0, 5).join() === 'scroll,round,peek,hide,play', order);
+  check('phases: saw scroll, deal, peek and hide before play', seen.scroll && seen.deal && seen.peek && seen.hide, seen);
+  const order = (await evTypes(c.page)).filter(t => ['scroll', 'round', 'dealStart', 'peek', 'hide', 'play'].includes(t));
+  check('phases: event order scroll → round → dealStart → peek → hide → play', order.slice(0, 6).join() === 'scroll,round,dealStart,peek,hide,play', order);
   const sc = (await evOf(c.page, 'scroll'))[0];
   check('phases: first scroll of the session is first:true', sc && sc.first === true, sc);
   await c.page.waitForFunction(() => KC.debug.world.phase === 'play', null, { timeout: 8000 }).catch(() => {});
   await sleep(300);
   const all = await wins(c.page);
   check('phases: every stone closed at play start (unless tapped late)', all.filter(k => k.state === 'down').every(k => k.open < 0.5), all.map(k => [k.id, k.state, +k.open.toFixed(2)]));
-  check('phases: Bao swings during the scroll (leap → grab → release → land)', (await evOf(c.page, 'swing')).map(e => e.phase).join() === 'leap,grab,release,land', (await evOf(c.page, 'swing')).map(e => e.phase));
+  check('phases: Kiki swings during the scroll (leap → grab → release → land)', (await evOf(c.page, 'swing')).map(e => e.phase).join() === 'leap,grab,release,land', (await evOf(c.page, 'swing')).map(e => e.phase));
   await clearEv(c.page);
   await solveRound(c);
   await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'cheer'), null, { timeout: 5000 }).catch(() => {});
@@ -500,7 +501,7 @@ async function gPair() {
     check(`${tag}: no mismatch`, (await evOf(c.page, 'mismatch')).length === 0);
     await sleep(1200);
     const hp = await c.page.evaluate(id => { const k = KC.debug.world.cardById(id); return { max: window.__hopMax[id] || 0, h: k.h, hopMax: k.hopMax, now: k.hop }; }, a.id);
-    check(`${tag}: the stone hops (apex ≈ min(0.30·h, hopMax)) and is back on its ledge`, hp.max >= 0.6 * Math.min(0.30 * hp.h, hp.hopMax == null ? 1e9 : hp.hopMax) && hp.max <= Math.min(0.30 * hp.h, hp.hopMax == null ? 1e9 : hp.hopMax) + 1 && hp.now < 0.5, hp);
+    check(`${tag}: the card hops (apex ≈ min(0.16·h, hopMax), DESIGN §1.1) and is back on its shelf`, hp.max >= 0.85 * Math.min(0.16 * hp.h, hp.hopMax == null ? 1e9 : hp.hopMax) && hp.max <= Math.min(0.16 * hp.h, hp.hopMax == null ? 1e9 : hp.hopMax) + 1 && hp.now < 0.5, hp);
     const ld = (await evOf(c.page, 'land')).filter(e => e.id === a.id && e.kind !== 'back');
     const pxy = await c.page.evaluate(id => { const k = KC.debug.world.cardById(id); return { px: k.px, py: k.py }; }, a.id);
     check(`${tag}: one land {kind:'over', hard:true} event at the stone's bottom contact point`, ld.length === 1 && ld[0].id === a.id && ld[0].kind === 'over' && ld[0].hard === true && Math.abs(ld[0].x - pxy.px) < 1 && Math.abs(ld[0].y - pxy.py) < 1, { ld, pxy });
@@ -509,7 +510,7 @@ async function gPair() {
     const bl = await evOf(c.page, 'bloom');
     check(`${tag}: two bloom events (pop-pop)`, bl.length === 2, bl.length);
     const et = await evTypes(c.page);
-    check(`${tag}: no removed-event types (walk/deal/reward/shuffle/golden/gone)`, !et.some(t => ['walk', 'deal', 'reward', 'shuffle', 'golden', 'gone'].includes(t)), [...new Set(et)]);
+    check(`${tag}: no removed / out-of-phase event types during play (walk/deal/reward/shuffle/golden/gone)`, !et.some(t => ['walk', 'deal', 'dealStart', 'reward', 'shuffle', 'golden', 'gone'].includes(t)), [...new Set(et)]);
     const ld2 = (await evOf(c.page, 'land')).filter(e => e.id === b.id && e.kind === 'over');
     check(`${tag}: the 2nd stone lands too (land over)`, ld2.length === 1 && ld2[0].hard === true, ld2);
     const st = await wstate(c.page);
@@ -1039,6 +1040,235 @@ async function gTheme() {
   }
 }
 
+/* ---------- Kiki: flip where you touch (DESIGN §1.1) ---------- */
+const cardAx = (page, id) => page.evaluate(id => { const c = KC.debug.world.cardById(id); return { axis: c.axis, fdir: c.fdir, state: c.state }; }, id);
+async function tapAt(c, k, fx, fy) { const x = k.sx + fx * k.sw, y = k.sy + fy * k.sh; await c.page.touchscreen.tap(x, y); return { x, y }; }
+async function gAxis() {
+  for (const d of ALL) {
+    const c = await open(d, 'mute=1&seed=33&age=4');
+    await startGame(c, 1); await waitPlay(c.page);
+    const tag = `axis/${d.name}`;
+    await sleep(700);   // let the hide wave's turn-back landings finish first
+    // 1. mismatch: A tapped on its LEFT part, X on its BOTTOM part; the turn-back keeps the axis and reverses fdir
+    const [A, X] = await mismatchDown(c.page);
+    await clearEv(c.page);
+    const t0 = await c.page.evaluate(() => KC.debug.world.time);
+    await tapAt(c, A, -0.36, 0.02); await sleep(60);
+    const a1 = await cardAx(c.page, A.id);
+    check(`${tag}: tap on the LEFT part → axis 'x', fdir −1`, a1.axis === 'x' && a1.fdir === -1 && a1.state === 'up', a1);
+    await tapAt(c, X, 0.03, 0.38); await sleep(60);
+    const x1 = await cardAx(c.page, X.id);
+    check(`${tag}: tap on the BOTTOM part → axis 'y', fdir +1`, x1.axis === 'y' && x1.fdir === 1 && x1.state === 'up', x1);
+    await c.page.waitForFunction(([a, b]) => window.__ev.filter(e => e.type === 'land' && e.kind === 'back' && (e.id === a || e.id === b)).length >= 2, [A.id, X.id], { timeout: 5000 }).catch(() => {});
+    const lo = (await evOf(c.page, 'land')).filter(e => e.kind === 'over' && e.wt >= t0 && (e.id === A.id || e.id === X.id));
+    if (lo.length !== 2) console.log('      land log', JSON.stringify(await c.page.evaluate(() => window.__ev.filter(e => ['land', 'flip', 'hide', 'play', 'mismatch'].includes(e.type)).map(e => [e.type, e.id, e.kind, e.axis, e.fdir, +e.wt.toFixed(3), e.phase]))));
+    check(`${tag}: land {over} events carry the touch axis / fdir`, lo.length === 2 && lo.find(e => e.id === A.id).axis === 'x' && lo.find(e => e.id === A.id).fdir === -1 && lo.find(e => e.id === X.id).axis === 'y' && lo.find(e => e.id === X.id).fdir === 1, lo.map(e => [e.id, e.axis, e.fdir]));
+    const lb = (await evOf(c.page, 'land')).filter(e => e.kind === 'back' && e.wt >= t0 && (e.id === A.id || e.id === X.id));
+    const la = lb.find(e => e.id === A.id), lx = lb.find(e => e.id === X.id);
+    check(`${tag}: turn-back keeps the axis and reverses fdir`, la && lx && la.axis === 'x' && la.fdir === 1 && lx.axis === 'y' && lx.fdir === -1, lb.map(e => [e.id, e.axis, e.fdir]));
+    await waitPlay(c.page, 5000).catch(() => {});
+    // 2. pair 1: RIGHT part and TOP part
+    let [P, Q] = await pairDown(c.page);
+    await clearEv(c.page);
+    await tapAt(c, P, 0.37, -0.05); await sleep(60);
+    const p1 = await cardAx(c.page, P.id);
+    check(`${tag}: tap on the RIGHT part → axis 'x', fdir +1`, p1.axis === 'x' && p1.fdir === 1, p1);
+    await tapAt(c, Q, -0.04, -0.37); await sleep(60);
+    const q1 = await cardAx(c.page, Q.id);
+    check(`${tag}: tap on the TOP part → axis 'y', fdir −1`, q1.axis === 'y' && q1.fdir === -1, q1);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'match'), null, { timeout: 3000 }).catch(() => {});
+    check(`${tag}: the pair opened by edge taps matches`, (await evOf(c.page, 'match')).length === 1);
+    await sleep(900); await waitPlay(c.page, 5000).catch(() => {});
+    // 3. the 0.8 boundary: a corner (|dx| = |dy|) → 'x'; |dx| = 0.6·|dy| → 'y'; dead centre → 'x', +1
+    [P, Q] = await pairDown(c.page);
+    await clearEv(c.page);
+    await tapAt(c, P, -0.3, 0.3); await sleep(60);
+    const p2 = await cardAx(c.page, P.id);
+    check(`${tag}: bottom-left corner (|dx| = |dy|) → axis 'x', fdir −1`, p2.axis === 'x' && p2.fdir === -1, p2);
+    await tapAt(c, Q, 0.21, -0.35); await sleep(60);
+    const q2 = await cardAx(c.page, Q.id);
+    check(`${tag}: |dx| = 0.6·|dy| above centre → axis 'y', fdir −1`, q2.axis === 'y' && q2.fdir === -1, q2);
+    await sleep(900); await waitPlay(c.page, 5000).catch(() => {});
+    const R = (await wins(c.page)).find(x => x.state === 'down');
+    if (R) {
+      await tapAt(c, R, 0, 0); await sleep(60);
+      const r1 = await cardAx(c.page, R.id);
+      check(`${tag}: dead-centre tap → axis 'x', fdir +1`, r1.axis === 'x' && r1.fdir === 1, r1);
+    }
+    // 4. a tap in the 10 px hit margin just outside the card's left edge still opens it with axis x, fdir −1
+    await sleep(900); await waitPlay(c.page, 5000).catch(() => {});
+    const M = (await wins(c.page)).find(x => x.state === 'down' && x.open < 0.1);
+    if (M) {
+      const s = await c.page.evaluate(() => KC.debug.view().s);
+      await clearEv(c.page);
+      await c.page.touchscreen.tap(M.sx - M.sw / 2 - 5 * s, M.sy); await sleep(60);
+      const m1 = await cardAx(c.page, M.id), fl = await evOf(c.page, 'flip');
+      check(`${tag}: tap 5 px outside the left edge (hit margin) → opens, axis 'x', fdir −1`, fl.some(e => e.id === M.id) && m1.axis === 'x' && m1.fdir === -1, { m1, fl: fl.map(e => e.id) });
+    }
+    check(`${tag}: no NaN`, (await nanCheck(c.page)).length === 0, await nanCheck(c.page));
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    if (results.some(r => !r.ok && r.name.startsWith(tag))) await shot(c, 'axis-fail');
+    await c.close();
+  }
+}
+
+/* ---------- Kiki: the deal (DESIGN §1.2, MECHANICS §5) ---------- */
+/* Samples every frame during phase 'deal': flying cards' screen bounds (centre ± 0.71·h), HUD overlap, deal values. */
+async function installDealProbe(page) {
+  await page.evaluate(() => {
+    window.__dp = { off: [], hud: [], inFlight: 0, frames: 0, bad: [] };
+    (function lp() {
+      const w = KC.debug.world, v = KC.debug.view();
+      if (w && w.state === 'round' && w.phase === 'deal') {
+        window.__dp.frames++;
+        const hudEl = document.getElementById('hud'), H = hudEl && !hudEl.classList.contains('hidden') ? hudEl.getBoundingClientRect() : null;
+        for (const c of w.cards) {
+          if (!(c.deal > 0 && c.deal < 1)) { if (c.deal >= 1 && (c.dealX || c.dealY || c.dealRot)) window.__dp.bad.push('c' + c.id + ' at rest with offset ' + [c.dealX, c.dealY, c.dealRot].map(n => +n.toFixed(1))); continue; }
+          window.__dp.inFlight++;
+          const r = 0.71 * c.h, cx = v.left + (c.x + c.dealX) * v.s, cy = v.top + (c.y + c.dealY) * v.s, R = r * v.s;
+          if (c.deal >= 0.08 && (cx - R < -2 || cy - R < -2 || cx + R > innerWidth + 2 || cy + R > innerHeight + 2)) window.__dp.off.push('c' + c.id + ' @' + [cx, cy, R].map(n => n | 0) + ' u=' + c.deal.toFixed(2));
+          // the card's own rect (not the spin circle) under the DOM HUD
+          const hw = c.w / 2 * v.s;
+          if (H && Math.min(cx + hw, H.right) - Math.max(cx - hw, H.left) > 2 && Math.min(cy + hw, H.bottom) - Math.max(cy - hw, H.top) > 2) window.__dp.hud.push('c' + c.id + ' u=' + c.deal.toFixed(2));
+        }
+      }
+      requestAnimationFrame(lp);
+    })();
+  });
+}
+async function gDeal() {
+  for (const [d, age] of [[DEV.iphoneP, 7], [DEV.iphoneL, 7], [DEV.ipadP, 3], [DEV.ipadL, 5], [DEV.iphoneL, 4]]) {
+    const c = await open(d, `mute=1&seed=41&age=${age}`);
+    const tag = `deal/${d.name} age${age}`;
+    await installDealProbe(c.page);
+    await startGame(c, 1, false);
+    // real taps during the deal: at every card's rest slot and at Kiki's deck
+    await c.page.waitForFunction(() => KC.debug.world.phase === 'deal', null, { timeout: 15000 });
+    const n0 = await c.page.evaluate(() => window.__ev.length);
+    const ws = await wins(c.page);
+    for (const k of ws) { await c.page.touchscreen.tap(k.sx + 0.3 * k.sw, k.sy); if ((await c.page.evaluate(() => KC.debug.world.phase)) !== 'deal') break; }
+    const tapPhase = await c.page.evaluate(() => KC.debug.world.phase);
+    const tev = await c.page.evaluate(n => window.__ev.slice(n).filter(e => ['flip', 'tap', 'match', 'mismatch', 'hint'].includes(e.type)).map(e => e.type + '@' + e.phase), n0);
+    check(`${tag}: real taps on the cards during the deal do nothing`, tev.length === 0, { tev, tapPhase });
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'peek'), null, { timeout: 10000 }).catch(() => {});
+    const rest = await c.page.evaluate(() => KC.debug.world.cards.map(k => ({ id: k.id, deal: k.deal, dx: k.dealX, dy: k.dealY, rot: k.dealRot })));
+    check(`${tag}: at the peek every card rests in its slot (deal 1, dealX/dealY/dealRot 0)`, rest.length >= 4 && rest.every(k => k.deal === 1 && Math.abs(k.dx) < 0.01 && Math.abs(k.dy) < 0.01 && Math.abs(k.rot) < 0.001), rest.filter(k => !(k.deal === 1 && !k.dx && !k.dy)));
+    const ev = await c.page.evaluate(() => window.__ev.filter(e => ['dealStart', 'deal', 'land', 'peek'].includes(e.type)).map(e => ({ t: e.type, id: e.id, kind: e.kind, wt: e.wt, i: e.i, n: e.n, hard: e.hard })));
+    const n = rest.length, ds = ev.filter(e => e.t === 'deal'), ls = ev.filter(e => e.t === 'land' && e.kind === 'deal'), st = ev.find(e => e.t === 'dealStart'), pk = ev.find(e => e.t === 'peek');
+    check(`${tag}: one dealStart {n}, one deal + one land {kind:'deal', hard} per card`, st && st.n === n && ds.length === n && ls.length === n && new Set(ds.map(e => e.id)).size === n && new Set(ls.map(e => e.id)).size === n && ls.every(e => e.hard === true), { n, st, deals: ds.length, lands: ls.length });
+    const gaps = ds.slice(1).map((e, i) => +(e.wt - ds[i].wt).toFixed(3));
+    check(`${tag}: cards leave every ≈ 0.07 s (dealStagger)`, gaps.every(g => g > 0.05 && g < 0.09), gaps);
+    const dur = pk && st ? pk.wt - st.wt : null, lim = 0.07 * (n - 1) + 0.50 + 0.12 + 0.03;
+    check(`${tag}: whole deal ≤ 0.07·(n−1) + 0.50 + 0.12 s (${lim.toFixed(2)} s)`, dur != null && dur <= lim && dur > 0.5, { dur, lim, n });
+    const lastLand = Math.max(...ls.map(e => e.wt));
+    check(`${tag}: peek starts ≈ 0.12 s after the last landing`, pk && Math.abs(pk.wt - lastLand - 0.12) < 0.03, pk && pk.wt - lastLand);
+    const dp = await c.page.evaluate(() => window.__dp);
+    check(`${tag}: cards were seen in flight (${dp.inFlight} samples)`, dp.inFlight > n, dp.frames);
+    check(`${tag}: flying cards (spin circle) stay inside the screen`, dp.off.length === 0, dp.off.slice(0, 6));
+    check(`${tag}: flying cards never pass under the DOM HUD`, dp.hud.length === 0, dp.hud.slice(0, 6));
+    check(`${tag}: a dealt card never keeps an offset at rest`, dp.bad.length === 0, dp.bad.slice(0, 4));
+    await waitPlay(c.page).catch(() => {});
+    check(`${tag}: play follows, layout clean`, (await wstate(c.page)).phase === 'play' && (await layoutViolations(c.page)).length === 0, await layoutViolations(c.page));
+    // 2nd round: deal again after the scroll
+    await clearEv(c.page);
+    await c.page.evaluate(() => KC.debug.setSpeed(3));
+    await solveRound(c);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'peek'), null, { timeout: 15000 }).catch(() => {});
+    const ord = (await evTypes(c.page)).filter(t => ['scroll', 'dealStart', 'peek'].includes(t));
+    check(`${tag}: next round also deals (scroll → dealStart → peek)`, ord.join() === 'scroll,dealStart,peek', ord);
+    check(`${tag}: no NaN`, (await nanCheck(c.page)).length === 0, await nanCheck(c.page));
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    if (results.some(r => !r.ok && r.name.startsWith(tag))) await shot(c, `deal-age${age}-fail`);
+    await c.close();
+  }
+}
+
+/* Rotate mid-deal: every card snaps to rest (no more deal / land events), cards inside the screen, peek follows, no stuck phase. */
+async function gDealRotate() {
+  const pairsV = [[DEV.iphoneP, DEV.iphoneL], [DEV.iphoneL, DEV.iphoneP], [DEV.ipadL, DEV.ipadP], [DEV.ipadP, DEV.ipadL]];
+  for (const [a, b] of pairsV) {
+    const c = await open(a, 'mute=1&seed=52&age=6');
+    const tag = `dealrotate/${a.name}→${b.name}`;
+    await c.page.evaluate(() => { const w = KC.debug.world, o = w.setViewport; w.setViewport = function (...args) { window.__ev.push({ type: '__resize', phase: this.phase, wt: this.time, inFlight: (this.cards || []).filter(k => k.deal > 0 && k.deal < 1).length }); return o.apply(this, args); }; });
+    await startGame(c, 1, false);
+    await c.page.waitForFunction(() => KC.debug.world.phase === 'deal' && KC.debug.world.cards.some(k => k.deal > 0.2 && k.deal < 0.8), null, { timeout: 15000 });
+    await c.page.evaluate(() => { KC.debug.setSpeed(0.15); window.__ev = window.__ev.filter(e => e.type !== '__resize'); });   // keep the deal going through main's 120 ms resize debounce
+    await c.page.setViewportSize(b.viewport);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === '__resize'), null, { timeout: 3000 }).catch(() => {});
+    await sleep(100);
+    const rz = await c.page.evaluate(() => window.__ev.filter(e => e.type === '__resize').map(e => ({ phase: e.phase, inFlight: e.inFlight, wt: e.wt })));
+    const midDeal = rz.some(e => e.phase === 'deal');
+    check(`${tag}: the resize reached the world mid-deal`, midDeal, rz);
+    const snap = await c.page.evaluate(() => { const w = KC.debug.world; return { phase: w.phase, cards: w.cards.map(k => ({ id: k.id, deal: k.deal, dx: k.dealX, dy: k.dealY })) }; });
+    check(`${tag}: after the resize every card is at rest (deal 1, no offset)`, snap.cards.every(k => k.deal === 1 && !k.dx && !k.dy), snap);
+    await c.page.evaluate(() => KC.debug.setSpeed(1));
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'peek'), null, { timeout: 8000 }).catch(() => {});
+    const r0 = rz.find(e => e.phase === 'deal');
+    const late = await c.page.evaluate(t => window.__ev.filter(e => (e.type === 'deal' || (e.type === 'land' && e.kind === 'deal')) && e.wt > t).length, r0 ? r0.wt : 1e9);
+    check(`${tag}: no deal / land {deal} events after the snap`, late === 0, late);
+    const pk = await c.page.evaluate(t => { const p = window.__ev.find(e => e.type === 'peek'); return p ? +(p.wt - t).toFixed(3) : null; }, r0 ? r0.wt : 0);
+    check(`${tag}: peek follows ≈ 0.12 s after the snap`, pk != null && pk >= 0.08 && pk < 0.35, pk);
+    await waitPlay(c.page, 15000).catch(() => {});
+    check(`${tag}: no stuck phase — play starts`, (await wstate(c.page)).phase === 'play', await wstate(c.page));
+    const lv = await sampleLayout(c.page, 400);
+    check(`${tag}: cards inside the screen, no overlaps, clear of HUD/bubble/Kiki`, lv.length === 0, lv);
+    const k = (await wins(c.page)).find(x => x.state === 'down');
+    await clearEv(c.page); await tapAt(c, k, -0.35, 0); await sleep(80);
+    const ax = await cardAx(c.page, k.id);
+    check(`${tag}: taps work after the snap (left tap → axis x, −1)`, (await evOf(c.page, 'flip')).length === 1 && ax.axis === 'x' && ax.fdir === -1, ax);
+    check(`${tag}: no NaN`, (await nanCheck(c.page)).length === 0, await nanCheck(c.page));
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    if (results.some(r => !r.ok && r.name.startsWith(tag))) await shot(c, 'dealrotate-fail');
+    await c.close();
+  }
+}
+
+/* Mismatch streak → automatic hint (CONFIG hintAfterStreak 2): the two glowing cards are a pair, they do the hint lift (axis x, +1),
+ * stay face-down, and a 3rd mismatch inside the cooldown gives no second hint. */
+async function gHint() {
+  for (const d of [DEV.iphoneP, DEV.ipadL]) {
+    const c = await open(d, 'mute=1&seed=44&age=5');
+    await startGame(c, 1); await waitPlay(c.page); await sleep(700);
+    const tag = `hint/${d.name}`;
+    await clearEv(c.page);
+    const n0 = await voiceN(c.page);
+    const hintsAt = [];
+    for (let i = 0; i < 3; i++) {
+      const mm = await mismatchDown(c.page);
+      if (!mm) break;
+      await tapWin(c, mm[0].id); await sleep(120); await tapWin(c, mm[1].id);
+      await c.page.waitForFunction(n => window.__ev.filter(e => e.type === 'mismatch').length >= n, i + 1, { timeout: 3000 }).catch(() => {});
+      await sleep(150);
+      hintsAt.push((await evOf(c.page, 'hint')).length);
+      if (i === 1) {   // just after the 2nd mismatch: who glows, the lift
+        await sleep(400);
+        const g = await c.page.evaluate(() => KC.debug.world.cards.filter(k => k.glow > 0.05 || k.glowT > 0).map(k => ({ id: k.id, key: k.key, state: k.state, axis: k.axis, fdir: k.fdir, open: +k.open.toFixed(2) })));
+        const lh = (await evOf(c.page, 'land')).filter(e => e.kind === 'hint');
+        check(`${tag}: after 2 mismatches in a row → hint event`, (await evOf(c.page, 'hint')).length === 1, await evTypes(c.page));
+        check(`${tag}: two glowing cards, a real pair`, g.length === 2 && g[0].key === g[1].key, g);
+        await sleep(900);
+        const lh2 = (await evOf(c.page, 'land')).filter(e => e.kind === 'hint');
+        check(`${tag}: hint lift of the face-down glowing card lands (land {kind:'hint', axis 'x', fdir +1}) and it stays face-down`, lh2.length >= 1 && lh2.every(e => e.axis === 'x' && e.fdir === 1) &&
+          (await c.page.evaluate(ids => ids.every(id => { const k = KC.debug.world.cardById(id); return k.state !== 'down' || k.open < 0.45;   /* hint peek peaks ≈ 0.36; < 0.5 = face-down */ }), g.filter(x => x.state === 'down').map(x => x.id))) && lh2.every(e => g.some(x => x.id === e.id && x.state === 'down')), { lh, lh2, g, now: await c.page.evaluate(ids => ids.map(id => { const k = KC.debug.world.cardById(id); return [id, k.state, +k.open.toFixed(2)]; }), g.map(x => x.id)) });
+      }
+      await waitPlay(c.page, 6000).catch(() => {});
+    }
+    check(`${tag}: 3rd mismatch inside the 6 s cooldown → no second hint`, hintsAt.length === 3 && hintsAt[0] === 0 && hintsAt[2] === 1, hintsAt);
+    const lines = await voiceSince(c.page, n0);
+    check(`${tag}: hint / mismatch lines clean and kind`, lines.length >= 3 && lines.every(l => !badText(l.text) && !/\b(wrong|bad|sai)\b/i.test(l.text)), lines.slice(-4));
+    // the hinted pair matches by touch
+    const g = await c.page.evaluate(() => KC.debug.world.cards.filter(k => k.glowT > 0 && k.state === 'down').map(k => k.id));
+    if (g.length === 2) {
+      await clearEv(c.page);
+      for (const id of g) { await tapWin(c, id); await sleep(150); }
+      await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'match'), null, { timeout: 3000 }).catch(() => {});
+      check(`${tag}: the hinted pair matches by touch`, (await evOf(c.page, 'match')).length === 1);
+    }
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
 async function gBot() {
   const jobs = [];
   let k = 0;
@@ -1099,7 +1329,7 @@ async function gBot() {
   srv = await serve(process.env.GW_GAME_ROOT || undefined);
   browser = await chromium.launch();
   const groups = [['boot', gBoot], ['lang', gLang], ['gate', gGate], ['settings', gSettings], ['flags', gFlags], ['volume', gVolume],
-    ['phases', gPhases], ['pair', gPair], ['mismatch', gMismatch], ['third', gThird], ['tapopen', gTapOpen], ['sand', gSand], ['bao', gBao],
+    ['phases', gPhases], ['axis', gAxis], ['deal', gDeal], ['dealrotate', gDealRotate], ['pair', gPair], ['mismatch', gMismatch], ['third', gThird], ['hint', gHint], ['tapopen', gTapOpen], ['sand', gSand], ['bao', gBao],
     ['critter', gCritter], ['talk', gTalk], ['talkhomes', gTalkHomes], ['pause', gPause], ['rotate', gRotate], ['assets', gAssets], ['theme', gTheme], ['bot', gBot]];
   const unknown = ONLY.filter(g => !groups.some(x => x[0] === g));
   if (unknown.length) { console.log('unknown group(s): ' + unknown.join(', ') + '\ngroups: ' + groups.map(g => g[0]).join(' ')); process.exit(2); }

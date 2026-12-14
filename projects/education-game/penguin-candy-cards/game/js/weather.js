@@ -1,28 +1,31 @@
-/* Popo's Star Pods — KC.Weather (headless, deterministic "seasons" on four little planets in calm deep space; DESIGN §1, §3,
+/* Kiki's Candy Cards — KC.Weather (headless, deterministic daytime seasons in the Candy Village; DESIGN §1, §3,
  * docs/MECHANICS.md §8)
  *
  *   const wx = new KC.Weather({ width, height, seed });
  *   wx.resize(W, H);
- *   wx.setWeather(i, { instant });   // 0 spring (Blossom Planet), 1 summer (Sunny), 2 autumn (Leafy), 3 winter (Snowy) — 2.5 s crossfade
+ *   wx.setWeather(i, { instant });   // 0 spring (blossom candy-floss trees), 1 summer (ice-cream street), 2 autumn (caramel-apple
+ *                                    // orchard), 3 winter (peppermint snow) — 2.5 s crossfade
  *   wx.update(dt, { groundY });      // fixed 1/60 s sub-steps (accumulator) → same result for any dt split
  *   wx.burst(x, y, { kind:'confetti'|'puff'|'dust'|'sparkle'|'petals', n, color, w })   // one-shot effects (same cap)
- *        'dust' = a pod's soft THRUSTER MIST at its settle (kind 'puff': spreads a little, rises slowly, fades)
+ *        'dust' = a card's ICING-SUGAR PUFF at its landing (kind 'puff', color '#FFF8EE' white-cream: low puffs spreading
+ *        sideways along the shelf, lifting a little, fading)
  *   wx.particles[] { sprite, x, y, size, rot, flipX, alpha, layer:'sky'|'back'|'front', kind, color? }
- *   wx.clouds[]    { sprite:'cloud1..3', x, y, scale, alpha }   // = soft nebula wisps (drawn width 300·scale, centre x,y)
+ *   wx.clouds[]    { sprite:'cloud1..3', x, y, scale, alpha }   // soft daytime clouds (drawn width 300·scale, centre x,y)
  *   wx.birds[]     always [] in this game (kept for the renderer)
- *   wx.stars[]     { x, y, r, a } twinkling stars (a 0.1..1), ambient.stars ≈ 0.8 in every season
+ *   wx.stars[]     { x, y, r, a } kept for old renderers; ambient.stars = 0 (a daytime sky: never draw them)
  *   wx.kites[]     always [] (kept for an old renderer)
  *   wx.ambient     { skyTop, skyBottom, horizon, tint, wind, gust, windBase, sway, sun, sunSize, sunX, sunY, moon, moonX, moonY,
  *                    stars, darkness, night, mist, rays, light, snow, cloudSpeed, mood, season, name, rain 0, rainbow 0, wet 0 }
  *
  * Draw a particle: translate(x,y) → rotate(rot) → scale(flipX, 1) → sprite of width `size` centred, globalAlpha = alpha.
- * Layers: 'sky' (behind the far scenery), 'back' (in front of the scenery, behind the station / Popo), 'front' (over everything).
+ * Layers: 'sky' (behind the far scenery), 'back' (in front of the scenery, behind the shop window / Kiki), 'front' (over everything).
  *
- * The sky is always calm deep space (indigo gradient, stars on, night 0, darkness 0); the season tints it a little.
- *  0 spring : rosier indigo, a small dim sun, pastel petals drifting (petal_a / petal_b) + star dust (sprite 'pollen')
- *  1 summer : bluer, brighter indigo, a BIG friendly sun (sunSize 1.4, rays), twinkling glints + a little star dust
- *  2 autumn : warmer indigo, small sun, leaves (leaf_a / leaf_b) blown sideways by strong gusts
- *  3 winter : cooler indigo, a pale small sun, snow (sprite 'snow', back + a few big front flakes), snow 1
+ * The sky is a calm pastel DAYTIME sky (never night, never dark), paler than every answer colour; soft white clouds; the sun at
+ * normal size (sunSize 1).
+ *  0 spring : sky blue → rose-cream, blossom petals drifting (petal_a / petal_b) + sugar sparkles (sprite 'pollen')
+ *  1 summer : clear bright blue → mint-cream, a bright sun with rays, twinkling sun glints + a few sugar sparkles
+ *  2 autumn : grey-blue → caramel cream, a warm lower sun, toffee leaves (leaf_a / leaf_b) blown sideways by strong gusts
+ *  3 winter : pale grey-blue → snow white, a pale sun, peppermint snow (sprite 'snow', back + a few big front flakes), snow 1
  *  gusts    : every 4–7 s (0.6 s rise, 0.8 s hold, 1.5 s decay) push wind and sway, scaled by the season's gustiness.
  */
 (function (KC) {
@@ -34,43 +37,43 @@
   function hex(c) { var n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   function toHex(r, g, b) { return '#' + (16777216 + (Math.round(r) << 16) + (Math.round(g) << 8) + Math.round(b)).toString(16).slice(1).toUpperCase(); }
 
-  // ---- deep-space sky per planet (DESIGN §3: deep calm indigo #24284F → #3B3F78, calmer / darker than every answer colour)
+  // ---- daytime Candy Village sky per season (DESIGN §3: pastel, low chroma, calmer and paler than every answer colour)
   var SKY = [
-    { top: '#28284F', bottom: '#46407A', horizon: '#5B4C82', tint: 'rgba(255,170,210,0.04)' },   // 0 spring: a little rosier
-    { top: '#222C58', bottom: '#3D4C88', horizon: '#53639E', tint: 'rgba(170,210,255,0.03)' },   // 1 summer: bluer, brighter
-    { top: '#2A274B', bottom: '#463E72', horizon: '#5E4A74', tint: 'rgba(255,170,100,0.04)' },   // 2 autumn: warmer
-    { top: '#20284E', bottom: '#38457A', horizon: '#4C5C8E', tint: 'rgba(190,215,255,0.05)' }    // 3 winter: cooler
+    { top: '#BFE3F2', bottom: '#F7E3EA', horizon: '#FBEDEF', tint: 'rgba(255,200,220,0.04)' },   // 0 spring: sky blue → rose-cream
+    { top: '#A8D8F0', bottom: '#EAF5F2', horizon: '#F5F8EA', tint: 'rgba(255,240,200,0.03)' },   // 1 summer: clear blue → mint-cream
+    { top: '#C9D9E6', bottom: '#F4E2C8', horizon: '#F8E6CC', tint: 'rgba(255,190,120,0.05)' },   // 2 autumn: grey-blue → caramel cream
+    { top: '#CFDCE8', bottom: '#EEF2F6', horizon: '#F4F6F9', tint: 'rgba(210,225,255,0.05)' }    // 3 winter: pale grey-blue → snow
   ];
   var NUM_KEYS = ['windBase', 'gusty', 'sway', 'sun', 'sunSize', 'sunX', 'sunY', 'moon', 'moonX', 'moonY', 'stars', 'darkness', 'night', 'mist', 'rays',
     'light', 'snow', 'cloudSpeed'];
 
   var MOODS = [
     { name: 'spring',
-      amb: { windBase: 5, gusty: 5, sway: 0.15, sun: 1, sunSize: 0.5, sunX: 0.22, sunY: 0.2, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0.8, darkness: 0, night: 0, mist: 0.15, rays: 0.15, light: 0.94, snow: 0, cloudSpeed: 0.5 },
-      clouds: { n: 3, speed: [2, 5], alpha: 0.5, scale: [0.55, 0.85], sprites: ['cloud1', 'cloud2', 'cloud3'] },
+      amb: { windBase: 5, gusty: 5, sway: 0.15, sun: 1, sunSize: 1, sunX: 0.22, sunY: 0.16, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0, darkness: 0, night: 0, mist: 0.3, rays: 0.4, light: 0.96, snow: 0, cloudSpeed: 0.8 },
+      clouds: { n: 3, speed: [4, 8], alpha: 0.9, scale: [0.55, 0.85], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
-        { kind: 'petal', layer: 'back', count: 6, size: [14, 20], alpha: [0.85, 1], sprite: 'petal_a' },      // magnolia petals
+        { kind: 'petal', layer: 'back', count: 6, size: [14, 20], alpha: [0.85, 1], sprite: 'petal_a' },      // candy-floss blossom petals
         { kind: 'petal', layer: 'back', count: 6, size: [14, 20], alpha: [0.85, 1], sprite: 'petal_b' },
-        { kind: 'pollen', layer: 'back', count: 8, size: [6, 10], alpha: [0.4, 0.7], sprite: 'pollen' }      // star dust
+        { kind: 'pollen', layer: 'back', count: 8, size: [6, 10], alpha: [0.4, 0.7], sprite: 'pollen' }      // sugar sparkles
       ] },
     { name: 'summer',
-      amb: { windBase: 4, gusty: 4, sway: 0.12, sun: 1, sunSize: 1.0, sunX: 0.86, sunY: 0.14, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0.8, darkness: 0, night: 0, mist: 0.05, rays: 0.8, light: 1, snow: 0, cloudSpeed: 0.6 },
-      clouds: { n: 2, speed: [3, 6], alpha: 0.45, scale: [0.5, 0.8], sprites: ['cloud1', 'cloud2', 'cloud3'] },
+      amb: { windBase: 4, gusty: 4, sway: 0.12, sun: 1, sunSize: 1, sunX: 0.8, sunY: 0.12, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0, darkness: 0, night: 0, mist: 0.05, rays: 0.9, light: 1, snow: 0, cloudSpeed: 1 },
+      clouds: { n: 2, speed: [5, 10], alpha: 0.95, scale: [0.5, 0.8], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
         { kind: 'glint', layer: 'back', count: 12, size: [8, 16], alpha: [0.55, 0.9], sprite: 'sparkle' },     // sun glints
-        { kind: 'pollen', layer: 'back', count: 4, size: [5, 8], alpha: [0.35, 0.6], sprite: 'pollen' }       // star dust
+        { kind: 'pollen', layer: 'back', count: 4, size: [5, 8], alpha: [0.35, 0.6], sprite: 'pollen' }       // sugar sparkles
       ] },
     { name: 'autumn',
-      amb: { windBase: 8, gusty: 16, sway: 0.25, sun: 1, sunSize: 0.5, sunX: 0.8, sunY: 0.24, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0.8, darkness: 0, night: 0, mist: 0.1, rays: 0.1, light: 0.92, snow: 0, cloudSpeed: 0.8 },
-      clouds: { n: 3, speed: [3, 7], alpha: 0.5, scale: [0.6, 0.95], sprites: ['cloud1', 'cloud2', 'cloud3'] },
+      amb: { windBase: 8, gusty: 16, sway: 0.25, sun: 0.85, sunSize: 1, sunX: 0.8, sunY: 0.24, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0, darkness: 0, night: 0, mist: 0.2, rays: 0.4, light: 0.94, snow: 0, cloudSpeed: 1.2 },
+      clouds: { n: 3, speed: [6, 12], alpha: 0.9, scale: [0.6, 0.95], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
-        { kind: 'leaf', layer: 'back', count: 7, size: [18, 26], alpha: [0.9, 1], sprite: 'leaf_a' },          // orange leaves
+        { kind: 'leaf', layer: 'back', count: 7, size: [18, 26], alpha: [0.9, 1], sprite: 'leaf_a' },          // toffee leaves
         { kind: 'leaf', layer: 'back', count: 7, size: [18, 26], alpha: [0.9, 1], sprite: 'leaf_b' },
         { kind: 'pollen', layer: 'back', count: 3, size: [5, 8], alpha: [0.3, 0.5], sprite: 'pollen' }
       ] },
     { name: 'winter',
-      amb: { windBase: 4, gusty: 6, sway: 0.12, sun: 1, sunSize: 0.42, sunX: 0.72, sunY: 0.2, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0.8, darkness: 0, night: 0, mist: 0.2, rays: 0, light: 0.9, snow: 1, cloudSpeed: 0.4 },
-      clouds: { n: 3, speed: [2, 4], alpha: 0.5, scale: [0.6, 0.95], sprites: ['cloud1', 'cloud2', 'cloud3'] },
+      amb: { windBase: 4, gusty: 6, sway: 0.12, sun: 0.5, sunSize: 1, sunX: 0.72, sunY: 0.18, moon: 0, moonX: 0.78, moonY: 0.16, stars: 0, darkness: 0, night: 0, mist: 0.4, rays: 0.15, light: 0.92, snow: 1, cloudSpeed: 0.6 },
+      clouds: { n: 3, speed: [3, 6], alpha: 0.85, scale: [0.6, 0.95], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
         { kind: 'snow', layer: 'back', count: 44, size: [7, 14], alpha: [0.75, 1], sprite: 'snow' },
         { kind: 'snow', layer: 'front', count: 8, size: [14, 20], alpha: [0.6, 0.9], sprite: 'snow' }
@@ -117,7 +120,7 @@
 
   P.areaScale = function () { return clamp(this.width * this.height / REF_AREA, 0.55, 1.5); };
 
-  /** Space stars: fixed positions in the upper sky (fractions → px on resize), each with its own twinkle. */
+  /** Old stars (kept for old renderers; ambient.stars is 0 in the daytime sky): fixed positions, each with its own twinkle. */
   P._makeStars = function () {
     var r = this.rng.fork('stars');
     this._starsF = [];
@@ -218,7 +221,7 @@
     }
   };
 
-  // ---------------------------------------------------------------- birds (no season has them here) + twinkling stars
+  // ---------------------------------------------------------------- birds (no season has them here) + (unused) stars
   P._stepBirds = function (h) {
     var W = this.width, H = this.height, r = this.rng, bm = this.mood;
     if (MOODS[bm].birds && this.ramp[bm] > 0.3) {
@@ -289,7 +292,7 @@
     p.s0 = p.size;
     switch (em.kind) {
       case 'leaf':
-        // fallers from the canopy: start anywhere (instant) or just above the top edge
+        // fallers from the orchard: start anywhere (instant) or just above the top edge
         p.ph = r.float(0, TAU); p.w = r.float(0.6, 1.4); p.spin = r.float(-1.5, 1.5); p.fall = r.float(30, 48);
         p.x = r.float(-0.05, 1.05) * W;
         p.y = anywhere ? r.float(-0.05, 1) * (gY + 40) : -r.float(10, 60);
@@ -301,7 +304,7 @@
         p.vx = r.float(-4, 4); p.vy = r.float(-4, 2); p.fade = 1; p.rotV = r.float(-1, 1);
         break;
       case 'pollen':
-        // slow glowing motes drifting up and sideways
+        // sugar sparkles: slow glinting motes drifting up and sideways
         p.x = r.float(0, 1) * W; p.y = anywhere ? r.float(0.15, 1) * gY : gY + r.float(0, 30);
         p.ph = r.float(0, TAU); p.rise = r.float(6, 14); p.fade = anywhere ? 1 : 0;
         break;
@@ -311,7 +314,7 @@
         p.x0 = p.x; p.y0 = p.y; p.dashT = -1; p.hoverT = r.float(0.4, 1.4); p.ph = r.float(0, TAU); p.fade = 1;
         break;
       case 'petal':
-        // magnolia petals: slower fallers than leaves, a wide flutter
+        // blossom petals: slower fallers than leaves, a wide flutter
         p.ph = r.float(0, TAU); p.w = r.float(0.6, 1.2); p.spin = r.float(-1.2, 1.2); p.fall = r.float(20, 32);
         p.x = r.float(-0.05, 1.05) * W;
         p.y = anywhere ? r.float(-0.05, 1) * (gY + 40) : -r.float(10, 60);
@@ -353,15 +356,16 @@
         var ang = r.float(-Math.PI * 0.95, -Math.PI * 0.05), sp = r.float(220, 560);
         p.vx = Math.cos(ang) * sp; p.vy = Math.sin(ang) * sp; p.rotV = r.float(-10, 10); p.tumbleW = r.float(6, 14); p.life = r.float(1.4, 2.2);
       } else if (kind === 'petals') {
-        // orchid petals let go along the branch: a gentle pop, then they flutter down (terminal speed + sideways sway)
+        // blossom petals let go: a gentle pop, then they flutter down (terminal speed + sideways sway)
         p.sprite = r.chance(0.5) ? 'petal_a' : 'petal_b'; p.size = r.float(14, 22);
         p.x = x + r.float(-0.5, 0.5) * (o.w || 300); p.vx = r.float(-40, 40); p.vy = r.float(-120, -30);
         p.ph = r.float(0, TAU); p.w = r.float(0.7, 1.3); p.spin = r.float(-2, 2); p.fall = r.float(40, 70); p.life = r.float(2.6, 3.6);
       } else if (kind === 'dust') {
-        // a settling pod's thruster mist: soft puffs from under the pod, drifting a little sideways, rising slowly, fading
-        p.sprite = 'puff'; p.kind = 'puff'; p.size = r.float(16, 26); p.layer = 'front'; p.a0 = 0.75;
-        var side = i % 2 ? 1 : -1; p.x = x + side * r.float(0.05, 0.3) * (o.w || 60); p.y = y + r.float(-4, 4);
-        p.vx = side * r.float(24, 60); p.vy = r.float(-34, -12); p.life = r.float(0.55, 0.85); p.rotV = r.float(-1.2, 1.2);
+        // a landing card's icing-sugar puff: white-cream puffs from under the card, spreading sideways along the shelf,
+        // lifting a little, fading fast
+        p.sprite = 'puff'; p.kind = 'puff'; p.size = r.float(14, 24); p.layer = 'front'; p.a0 = 0.85; p.color = o.color || '#FFF8EE';
+        var side = i % 2 ? 1 : -1; p.x = x + side * r.float(0.05, 0.3) * (o.w || 60); p.y = y + r.float(-4, 2);
+        p.vx = side * r.float(30, 90); p.vy = r.float(-28, -6); p.life = r.float(0.45, 0.75); p.rotV = r.float(-1.5, 1.5);
       } else if (kind === 'puff') {
         p.sprite = 'puff'; p.size = r.float(18, 28); p.layer = 'back';
         var a2 = r.float(-Math.PI, 0); p.vx = Math.cos(a2) * r.float(30, 80); p.vy = Math.sin(a2) * r.float(10, 40); p.life = r.float(0.45, 0.7); p.rotV = r.float(-2, 2);
@@ -411,7 +415,7 @@
     switch (p.kind) {
       case 'leaf': {
         // terminal-speed fall + sideways flutter + wind drift; tumbling (flipX = a 3-D turn)
-        // ginkgo leaves: a gust blows them sideways (+90 px/s at full autumn gust) and lifts them a little
+        // toffee leaves: a gust blows them sideways (+90 px/s at full autumn gust) and lifts them a little
         p.vx = a.wind * 1.4 + 90 * this.gust * (a._gusty / 16) + 30 * Math.cos(p.ph + p.age * p.w * 2.2);
         p.vy = p.fall - 50 * this.gust + 16 * Math.sin(p.ph + p.age * 3.1);
         p.x += p.vx * h; p.y += p.vy * h;

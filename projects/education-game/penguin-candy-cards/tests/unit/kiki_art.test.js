@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Popo's Star Pods — unit tests for game/js/kiki_art.js (KC.KikiArt) and artist A's SVG files (no deps).
-// Run from projects/education-game/elephant-space-pods:   node tests/unit/kiki_art.test.js
+// Kiki's Candy Cards — unit tests for game/js/kiki_art.js (KC.KikiArt) and artist A's SVG files (no deps).
+// Run from projects/education-game/penguin-candy-cards:   node tests/unit/kiki_art.test.js
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -74,7 +74,7 @@ test('ANCHORS match DESIGN §4.1 / §6.3', () => {
   assert.deepStrictEqual([N.head.w, N.head.h], [192, 192]);
   assert.deepStrictEqual(Array.from(N.head.joint), [96, 172]);
   assert.ok(N.headScale > 0.3 && N.headScale < 0.8 && N.head.box === N.headScale);
-  // critter sprites (DESIGN §1 / §4): the rocket's feet = where the tether leaves the hook clip
+  // critter sprites (DESIGN §1 / §4): the balloons' feet = where the string leaves the ribbon knot
   assert.deepStrictEqual([N.ptero.w, N.ptero.h], [256, 192]);
   assert.deepStrictEqual(Array.from(N.ptero.feet), [128, 158]);
   assert.deepStrictEqual(Array.from(N.pteroBaby.feet), [64, 124]);
@@ -83,12 +83,14 @@ test('ANCHORS match DESIGN §4.1 / §6.3', () => {
   assert.deepStrictEqual(Array.from(N.dragonfly.centre), [64, 64]);
 });
 
-test('rocket (ptero) SVGs document the feet anchor and the tether stub ends there', () => {
+test('balloon bunch (ptero) SVGs document the feet anchor and the string stub ends there', () => {
   for (const n of ['ptero', 'ptero_flap']) {
     const src = fs.readFileSync(path.join(ASSETS, 'characters', n + '.svg'), 'utf8');
     assert.ok(/FEET ANCHOR = \(128,158\)/.test(src), n + ': feet anchor comment');
-    assert.ok(src.includes('M128,156 L128,158'), n + ': tether stub ends at the anchor');
-    assert.ok(/rocket/i.test(src), n + ': is the rocket');
+    assert.ok(src.includes('M128,156 L128,158'), n + ': string stub ends at the anchor');
+    assert.ok(/cotton-candy balloons/i.test(src), n + ': is the balloon bunch');
+    assert.strictEqual((src.match(/<clipPath id="bl/g) || []).length, 5, n + ': five balloons');
+    assert.ok(!/rocket|flame/i.test(src), n + ': no rocket leftovers');
   }
 });
 
@@ -98,22 +100,22 @@ test('armLen: rest < reach, scales with h', () => {
   assert.ok(Number.isFinite(A.armLen(150, NaN)));
 });
 
-test('drawArm runs on a mock ctx for many angles / lengths / options, balanced, finite', () => {
+test('drawArm (flipper) runs on a mock ctx for many angles / lengths / options, balanced, finite', () => {
   for (let ang = -Math.PI; ang <= Math.PI + 1e-9; ang += 0.25) for (const len of [0, 5, 44, 70, 140])
     for (const opt of [undefined, {}, { point: true }, { point: true, scale: 2, alpha: 0.5 }, { bend: 9 }]) {
       const s = stubCtx();
       A.drawArm(s.ctx, 200, 300, ang, len, opt);
       assert.strictEqual(s.depth(), 0, 'save/restore unbalanced');
-      assert.ok(s.calls.filter(c => c === 'fill').length >= 3, 'arm + cap + hand fills');
-      assert.ok(s.calls.filter(c => c === 'stroke').length >= 4, 'shade + 2 outlines + hand');
+      assert.ok(s.calls.filter(c => c === 'fill').length >= 3, 'tip + blade + cap fills');
+      assert.ok(s.calls.filter(c => c === 'stroke').length >= 4, 'tip + light edge + 2 outlines');
     }
 });
 
-test('drawArm: hand lands len px from the shoulder; up-left angles are clamped away from the face', () => {
-  const handAt = (ang, len) => {   // the hand circle = the arc call with the hand radius (the last arc whose r ≈ 10.5·u)
+test('drawArm: flipper tip lands len px from the shoulder; up-left angles are clamped away from the face', () => {
+  const handAt = (ang, len) => {   // the round flipper tip = the arc call with the tip radius (ANCHORS.arm.tip·u)
     const s = stubCtx();
     A.drawArm(s.ctx, 0, 0, ang, len, { scale: 1 });
-    const r = 10.5 * 150 / 256;
+    const r = A.ANCHORS.arm.tip * 150 / 256;
     const arcs = s.pts.filter(p => p.length >= 5 && Math.abs(p[2] - r) < 1e-6);
     return arcs[arcs.length - 1];
   };
@@ -132,7 +134,7 @@ test('drawArm ignores bad input', () => {
   assert.strictEqual(s.calls.length, 0);
 });
 
-test('drawTail (short tufted elephant tail) runs for sit / hang, both sides, many phases; side −1 sits left, +1 mirrors', () => {
+test('drawTail (short pointed penguin tail) runs for sit / hang, both sides, many phases; side −1 sits left, +1 mirrors', () => {
   for (const hang of [false, true]) for (const side of [-1, 1, undefined]) for (let ph = -7; ph <= 7; ph += 1.3) {
     const s = stubCtx();
     A.drawTail(s.ctx, 0, 0, 150, ph, { side, hang, alpha: 0.8 });
@@ -220,29 +222,35 @@ test('ids are unique across the sprites that are drawn together', () => {
   }
 });
 
-test('Popo + critters use the DESIGN §3 palette (elephant grey, suit white, mint, pink ear, plum-navy outline)', () => {
+test('Kiki + critters use the DESIGN §3 palette (navy-slate, white belly, peach beak & feet, mint apron, cocoa outline)', () => {
   const body = fs.readFileSync(path.join(ASSETS, 'characters/kiki_body_sit.svg'), 'utf8');
   const head = fs.readFileSync(path.join(ASSETS, 'characters/kiki_head_idle.svg'), 'utf8');
-  for (const c of ['#F4F5FA', '#B7B4C4', '#2E2A44', '#7FD1C7']) assert.ok(body.includes(c), 'body ' + c);
-  for (const c of ['#B7B4C4', '#D9D6E2', '#F5B7C3', '#2E2A44', '#7FD1C7']) assert.ok(head.includes(c), 'head ' + c);
-  assert.ok(!/#FFD23F|#FFC|yellow/i.test(body), 'star badge is mint/white, never yellow');
-  for (const rel of SVGS.map(([r]) => r).filter(r => r.startsWith('characters/')))
-    assert.ok(!/#000000|#000"|"black"/i.test(fs.readFileSync(path.join(ASSETS, rel), 'utf8')), rel + ': never pure black');
+  for (const c of ['#3E4C6E', '#FBFAF7', '#F5A97F', '#9ED9C8', '#FFF3DC', '#4A2E3A']) assert.ok(body.includes(c), 'body ' + c);
+  for (const c of ['#3E4C6E', '#FBFAF7', '#F5A97F', '#F7B5B5', '#FFF3DC', '#4A2E3A']) assert.ok(head.includes(c), 'head ' + c);
+  for (const rel of ['characters/kiki_body_sit.svg', 'characters/kiki_head_idle.svg'])
+    assert.ok(!/#FF9A2E/i.test(fs.readFileSync(path.join(ASSETS, rel), 'utf8')), rel + ': beak / feet are peach-coral, never answer orange');
+  for (const rel of SVGS.map(([r]) => r).filter(r => r.startsWith('characters/'))) {
+    const src = fs.readFileSync(path.join(ASSETS, rel), 'utf8');
+    assert.ok(!/#000000|#000"|"black"/i.test(src), rel + ': never pure black');
+    assert.ok(!/#2E2A44/i.test(src), rel + ': no Popo plum-navy outline left (cocoa #4A2E3A)');
+  }
   const C = A.COLORS;
-  assert.strictEqual(C.line, '#2E2A44'); assert.strictEqual(C.skin, '#B7B4C4'); assert.strictEqual(C.suit, '#F4F5FA');
-  assert.strictEqual(C.mint, '#7FD1C7'); assert.strictEqual(C.earIn, '#F5B7C3');
-  assert.strictEqual(C.paw, C.skin, 'the arm ends in a grey hand'); assert.strictEqual(C.fur, C.suit, 'the arm is a suit sleeve');
-  const pt = fs.readFileSync(path.join(ASSETS, 'characters/ptero.svg'), 'utf8');
-  assert.ok(pt.includes('#F4A58A') && pt.includes('#7FD1C7') && pt.includes('#FFF7EA'), 'rocket coral fins + mint stripes + cream body');
-  const sat = fs.readFileSync(path.join(ASSETS, 'characters/ptero_baby.svg'), 'utf8');
-  assert.ok(sat.includes('#D9D5EB') && sat.includes('#7FD1C7'), 'satellite lilac-silver + mint panels');
-  const tr = fs.readFileSync(path.join(ASSETS, 'characters/trike.svg'), 'utf8');
-  assert.ok(tr.includes('#ECE6F6') && tr.includes('#F5B7C3'), 'moon bunny white-lilac + pink ears');
-  const cm = fs.readFileSync(path.join(ASSETS, 'characters/dragonfly.svg'), 'utf8');
-  assert.ok(cm.includes('#FFE9A8'), 'comet pale gold');
+  assert.strictEqual(C.line, '#4A2E3A'); assert.strictEqual(C.navy, '#3E4C6E'); assert.strictEqual(C.belly, '#FBFAF7');
+  assert.strictEqual(C.beak, '#F5A97F'); assert.strictEqual(C.mint, '#9ED9C8'); assert.strictEqual(C.cheek, '#F7B5B5');
+  assert.strictEqual(C.paw, C.navy, 'the arm ends in a navy flipper tip'); assert.strictEqual(C.fur, C.navy, 'the arm is a flipper');
+  const bl = fs.readFileSync(path.join(ASSETS, 'characters/ptero.svg'), 'utf8');
+  for (const c of ['#F9CCD6', '#DCCBF0', '#C4EBDD', '#FBE7A6']) assert.ok(bl.includes(c), 'balloons pastel ' + c);
+  const bird = fs.readFileSync(path.join(ASSETS, 'characters/ptero_baby.svg'), 'utf8');
+  assert.ok(bird.includes('#8CC4E8') && bird.includes('#FFF3DC') && !bird.includes('#3C8DE8'), 'bluebird paler than answer blue, cream belly');
+  const lamb = fs.readFileSync(path.join(ASSETS, 'characters/trike.svg'), 'utf8');
+  assert.ok(lamb.includes('#F8E1EA') && lamb.includes('#7A4E3A'), 'lamb candy-floss wool + cocoa face');
+  const bf = fs.readFileSync(path.join(ASSETS, 'characters/dragonfly.svg'), 'utf8');
+  assert.ok(bf.includes('#BDE6D8') && bf.includes('#F7C6D2') && bf.includes('#7A4E3A'), 'lollipop butterfly pastel swirls, cocoa body');
+  const st = fs.readFileSync(path.join(ASSETS, 'ui/star.svg'), 'utf8');
+  assert.ok(st.includes('#FFD86B'), 'candy-gold star');
 });
 
-test('head art stays inside the 192 box (ears, trunk tip, antenna bulb)', () => {
+test('head art stays inside the 192 box (bandana knot, beak, cheeks)', () => {
   for (const n of HEADS) {
     const src = fs.readFileSync(path.join(ASSETS, `characters/kiki_head_${n}.svg`), 'utf8');
     let checked = 0;
@@ -253,7 +261,7 @@ test('head art stays inside the 192 box (ears, trunk tip, antenna bulb)', () => 
       assert.ok(cx - rx >= 0 && cx + rx <= 192 && cy - ry >= 0 && cy + ry <= 192, `${n}: ${m[0]} outside the head box`);
       checked++;
     }
-    assert.ok(checked > 10, n + ': shapes checked');
+    assert.ok(checked >= 8, n + ': shapes checked');   // blink has no eye ellipses: dots + knot + cheeks
   }
 });
 

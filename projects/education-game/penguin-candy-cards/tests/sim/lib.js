@@ -202,7 +202,14 @@ class Spammer {
     this.t -= dt; if (this.t > 0) return; this.t = r.float(0.05, 0.2);
     const o = w.cards.length ? r.pick(w.cards) : null, roll = r.next();
     const x = o && roll < 0.8 ? o.x + r.float(-15, 15) : r.float(0, L.W), y = o && roll < 0.8 ? o.y + r.float(-15, 15) : r.float(0, L.H);
-    this.stats.taps++; w.pointerDown(x, y); if (r.chance(0.7)) w.pointerUp(x, y);
+    this.stats.taps++;
+    const ph = w.state === 'round' ? w.phase : w.state, n0 = w.events.length;
+    const air = w.state === 'round' && w.cards.some(c => c.hop > 0.5 && Math.abs(c.x - x) < c.w / 2 + 10 && Math.abs(c.y - y) < c.h / 2 + 10);
+    const res = w.pointerDown(x, y); if (r.chance(0.7)) w.pointerUp(x, y);
+    const flipped = w.events.slice(n0).some(e => e.type === 'flip');
+    const S = this.stats; S.byPhase = S.byPhase || {}; const b = S.byPhase[ph] = S.byPhase[ph] || { taps: 0, flips: 0, hits: 0 };
+    b.taps++; if (flipped) b.flips++; if (res) b.hits++;
+    if (air) { S.air = (S.air || 0) + 1; if (flipped) S.airFlip = (S.airFlip || 0) + 1; }
     if (r.chance(0.02)) w.hint();
   }
 }
@@ -241,7 +248,7 @@ function runSession(o) {
   const m = {
     age, lang, vp: o.vp, driver: o.driver, seed, sessionTime: null, done: false, stars: 0,
     rounds: [], chapters: [], hints: 0, idles: 0, idleGaps: [], wrongs: 0, corrects: 0, talkAsks: 0,
-    stuck: [], slow: [], invariant: [], offscreen: 0, homesSeen: 0, packShrinkMin: 1e9, packFail: 0, errors: [], content: [], critters: 0, critterTaps: 0
+    ledger: {}, stuck: [], slow: [], invariant: [], offscreen: 0, homesSeen: 0, packShrinkMin: 1e9, packFail: 0, errors: [], content: [], critters: 0, critterTaps: 0
   };
   let rd = null, ch = null, lastIdleT = null, t = 0;
   function checkHead() {   // Bao: no leaf within 16 px of baoRect, hop / backflip off the leaves, the hand never in a leaf; the vine swing on screen
@@ -274,7 +281,7 @@ function runSession(o) {
       case 'level': if (ch) ch.end = w.time; ch = { level: e.level, topic: e.topic, start: w.time, end: null, stars: 0, rounds: 0 }; m.chapters.push(ch); break;
       case 'round':
         rd = { level: w.level, round: e.round, topic: e.topic, start: w.time, interactiveAt: null, end: null,
-          surprise: e.surprise || null, cards: w.cards.length, wrong: 0, hints: 0, idles: 0, stars: 0 };
+          surprise: e.surprise || null, cards: w.cards.length, deal: 0, scroll: 0, peekHide: 0, wrong: 0, hints: 0, idles: 0, stars: 0 };
         m.rounds.push(rd); lastIdleT = null; if (ch) ch.rounds++;
         if (o.keepContent) m.content.push({ l: w.level, r: e.round, topic: e.topic, pairs: e.pairs, keys: w.cards.map(c => c.key).sort().join(',') });
         break;
@@ -295,6 +302,8 @@ function runSession(o) {
     for (const e of w.drainEvents()) handle(e);
     let k = 0, noMove = 0;
     while (t < maxTime && w.state !== 'sessionDone') {
+      { const key = w.state === 'round' ? 'round:' + w.phase : w.state; m.ledger[key] = (m.ledger[key] || 0) + dt;
+        if (w.state === 'round' && rd) { if (w.phase === 'deal') rd.deal += dt; else if (w.phase === 'scroll') rd.scroll += dt; else if (w.phase === 'peek' || w.phase === 'hide') rd.peekHide += dt; } }
       drv.step(dt); w.update(dt); t += dt;
       for (const e of w.drainEvents()) handle(e);
       if (w.state === 'round' && rd) {

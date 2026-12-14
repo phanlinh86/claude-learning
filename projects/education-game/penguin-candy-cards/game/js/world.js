@@ -1,6 +1,6 @@
-/* Popo's Star Pods — KC.CONFIG + KC.World (headless, deterministic memory game on round space pods floating in zero-g above
- * the docking pads of a little space station; DESIGN §1, §2; docs/MECHANICS.md is the exact API / renderer contract).
- * Internal names are still Bao's (stone, ledge, dig site, Bao, pterosaur, trike …) — see DESIGN §1 for what they now are.
+/* Kiki's Candy Cards — KC.CONFIG + KC.World (headless, deterministic memory game on square sugar-cookie cards standing on
+ * the wafer shelves of a candy-shop display window; DESIGN §1, §1.1, §1.2, §2; docs/MECHANICS.md is the exact API / renderer
+ * contract). Internal names are still Bao's (stone, ledge, dig site, Bao, pterosaur, trike …) — see DESIGN §1 for what they are.
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side = 720), seconds, radians, y DOWN. rot > 0 = clockwise (canvas).
@@ -8,19 +8,23 @@
  *  value stores its previous value in its `_p…` partner; the renderer draws v = _v + (v − _v)·w.alpha.
  *  The result depends only on the seed and the sub-step at which inputs arrive.
  *
- *  Pod c (w.cards[], state down | up | matched; matched pods STAY, lit):
- *    centre (x, y) at rest above its docking pad, size w × h (aspect 1). c.open 0 hatch … 1 porthole (≤ cfg.openMax 1.12 while it
- *    overshoots); c.flip = clamp(open, 0, 1). The twirl is about the VERTICAL axis: the renderer uses sx = cos(open·π).
- *    c.hop ≥ 0 px the pod floats UP (float-twirl: ease-out rise, smooth settle to exactly 0), c.squash 0..1 settle squash,
- *    c.swing rad = zero-g tilt about the bottom point (c.px, c.py) = (c.x, c.y + c.h/2) (+ = clockwise), c.stem = 0,
- *    c.bob px idle bob (± 3.5, + = down; add to y; hit tests ignore it). c.light 0..1 gold glow (after a match); c.bloom
- *    0..≈1.2 the star sprouting from the docking pad; c.bounce ≥ 0 px the FACE hops in the porthole; c.wiggle rad face
- *    rotation (mismatch "no-no"); c.glow 0..1 hint halo. During phase 'scroll' the NEW station is drawn offset by w.buildingDx.
- *  Station: w.building = { rock, rockDark, sand, ledge, ledgeDark, flag, fern, kind, seed (+ old names) }, layout.grid.building =
- *    rect + top band (roofH) + one rail per row (rows[i].y = the row's pod bottoms; the art draws the rail top at y + 0.10·h).
- *  Popo: w.bao { mood, moodT, hop, lean, armA, armExt, armLen, lookX/Y, blink, tail, squash, flipRot, hang, vine, dx, … };
- *    w.bao.vine = the rocket's tether during the scroll (anchor = the rocket's tail hook; v.fly / flyX / flyY after the release).
- *  Critter: w.critter (surprise round) { type ptero_baby (satellite) | trike (moon bunny) | dragonfly (comet), x, y, … }.
+ *  Card c (w.cards[], state down | up | matched; matched cards STAY, lit):
+ *    centre (x, y) at rest standing on its shelf, size w × h (aspect 1). c.open 0 back … 1 face (≤ cfg.openMax 1.12 while it
+ *    overshoots); c.flip = clamp(open, 0, 1). "Flip where you touch" (DESIGN §1.1): c.axis 'x' (about the vertical axis,
+ *    sideways) | 'y' (about the horizontal axis, head-first), c.fdir ±1 = the side that lifts (+1 right / bottom). The renderer
+ *    uses k = cos(open·π) on that axis plus a perspective shear 0.18·sin(open·π)·fdir.
+ *    c.hop ≥ 0 px the card hops UP (real-gravity parabola, lands at touchdown), c.squash 0..1 landing squash, c.swing rad =
+ *    rock about the bottom point (c.px, c.py) = (c.x, c.y + c.h/2) (+ = clockwise; kicked at landings), c.stem = 0, c.bob = 0
+ *    (no idle bob; kept for old renderers). c.light 0..1 gold glow (after a match); c.bloom 0..≈1.2 the lollipop popping out of
+ *    the shelf; c.bounce ≥ 0 px the FACE hops on the card; c.wiggle rad face rotation (mismatch "no-no"); c.glow 0..1 hint halo.
+ *    The deal (phase 'deal'): c.deal 0 (in Kiki's deck, not drawn) → (0, 1) in flight → 1 at rest; c.dealX / c.dealY px offset
+ *    added to the rest position, c.dealRot rad spin. During phase 'scroll' the NEW shop window is drawn offset by w.buildingDx.
+ *  Shop window: w.building = { rock, rockDark, sand, ledge, ledgeDark, flag, fern, kind, seed (+ old names) }, layout.grid.building
+ *    = rect + top band (roofH, the awning) + one wafer shelf per row (rows[i].y = the shelf top = the row's card bottoms).
+ *  Kiki: w.bao { mood, moodT, hop, lean, armA, armExt, armLen, lookX/Y, blink, tail, squash, flipRot, hang, vine, dx, … };
+ *    w.bao.vine = the balloons' string during the scroll (anchor = the balloons' knot; v.fly / flyX / flyY after the release).
+ *    w.dealFrom {x, y} = Kiki's deck (the source of the deal).
+ *  Critter: w.critter (surprise round) { type ptero_baby (bluebird) | trike (cotton-candy lamb) | dragonfly (lollipop butterfly), … }.
  *  w.traffic is always [].
  * ========================================================================
  */
@@ -41,7 +45,7 @@
     roundDoneTime: 0.8,        // stars + Bao's short praise, then the rope swing (pterosaur) / scroll
     scrollTime: 1.6,           // the camera pans one screen width, smooth-step (a layout may need up to scrollTimeMax)
     scrollTimeMax: 1.9,
-    scrollSettle: 0.15,        // s after the new dig site is in place → peek
+    scrollSettle: 0.08,        // s after the new dig site is in place → peek
     talkAfterAnswer: 2.0,
     levelDoneTime: 2.0,
     talkAskTime: 12,
@@ -50,7 +54,7 @@
     // ---- content tuning (playtest-tuned)
     easyFirstMaxAge: 4,        // chapter 1 holds 2 pairs per round up to this age
     pairsByAge: { 3: [2, 2, 2, 3], 4: [2, 2, 3, 3], 5: [2, 3, 4, 4], 6: [3, 3, 4, 5], 7: [3, 4, 4, 5] },
-    peekByAge: { 3: 2.8, 4: 2.2, 5: 2.0, 6: 1.5, 7: 1.5 },
+    peekByAge: { 3: 2.4, 4: 2.0, 5: 2.0, 6: 1.5, 7: 1.5 },   // playtest: the deal already shows the cards arriving
     peekPerCard: true,         // × (0.6 + 0.1·stones)
 
     // ---- surprise round
@@ -83,7 +87,7 @@
     // ---- stones / grid / dig site (DESIGN §2)
     cardAspect: 1.0,           // stone w : h (a round-ish stone)
     gapFrac: 0.16, gapMin: 18, // gap x = max(18, 0.16·cw)
-    gapYFrac: 0.26, gapYMin: 30,   // gap y = max(30, 0.26·cw): the rail band + float room (a float-twirl lifts only ≈ 0.20·h)
+    gapYFrac: 0.26, gapYMin: 30,   // gap y = max(30, 0.26·cw): the shelf band + hop room (a hop-flip lifts only ≈ 0.16·h)
     padFrac: 0.22, padMin: 26, // dig site around the grid: pad = max(26, 0.22·cw) sides + top — the rock pillars live in it
     roofFrac: 0.30,            // top band (flags / rope fence) above the dig rect = 0.30·cw (purely visual)
     ledgeK: 0.16,              // ledge thickness = 0.16·cw (its top = the row's stone bottoms)
@@ -96,40 +100,48 @@
     thirdTapAfter: 0.8,        // playtest: a spammer still sees a mismatched pair ≥ 1.3 s
     yellowBaoGap: 40,
 
-    // ---- float-twirl (DESIGN §1): a full turn puffs the thrusters and lifts the pod in zero-g — an ease-out rise to the apex
-    //      (hopOver·h, clamped by c.hopMax) at floatRise·T, then an ease-in-out settle back to exactly 0 at T (hop ≥ 0, no
-    //      overshoot below the rest height) — while `open` twirls to its target along smooth(t / (openEase·T)); at the settle a
-    //      spring (ω 14 ζ 0.45) lets the twirl overshoot a little and settle
-    hopOver: 0.20, airOver: 0.46,   // turn over (0 → 1): apex 0.20·h, 0.46 s afloat
-    hopBack: 0.13, airBack: 0.34,   // turn back (1 → 0): apex 0.13·h, 0.34 s
-    hopSmall: 0.10, airSmall: 0.40, // cheer-wave float (open unchanged)
-    hopHint: 0.08, airHint: 0.30,   // the hint lift float (open springs to hintPeekOpen meanwhile)
-    floatRise: 0.42,           // the apex at 42 % of the airtime (ease-out cubic rise; smooth-step settle)
-    hopTopGap: 24,             // a float never lifts a pod above board top − 12 px (the bubble is 24 px higher; hudKeep + 8)
-    openEase: 0.50,            // the twirl is complete at 50 % of the airtime: open ≥ 0.95 after ≈ 0.20 s (as Lolo's flip) — the pod
-                               // spins on the way up and floats back down face-out
-    landOpenV: 1.6,            // /s pushed into `open` at a turn-over settle → overshoot ≈ 1.06 (≤ openMax), settles
-    clackLandV: 8,             // clack {v} at a turn-back settle
+    // ---- hop-flip (DESIGN §1.1): a full turn launches the card on a real-gravity parabola (apex hopOver·h clamped by c.hopMax,
+    //      airtime airOver — a lower apex keeps the airtime: g = 8·A/T²) while `open` runs to its target along
+    //      smooth(t / (openEase·T)); it lands at touchdown (event land, squash, rock kick) and a spring (ω 14 ζ 0.45) lets the
+    //      turn overshoot a little and settle
+    hopOver: 0.16, airOver: 0.42,   // turn over (0 → 1): apex 0.16·h, 0.42 s in the air
+    hopBack: 0.11, airBack: 0.32,   // turn back (1 → 0): apex 0.11·h, 0.32 s
+    hopSmall: 0.10, airSmall: 0.30, // cheer-wave hop (open unchanged)
+    hopHint: 0.06, airHint: 0.24,   // the hint lift hop (open springs to hintPeekOpen meanwhile)
+    hopTopGap: 24,             // a hop never lifts a card above board top − 12 px (the bubble is 24 px higher; hudKeep + 8)
+    openEase: 0.50,            // the turn is complete at 50 % of the airtime: open ≥ 0.95 after ≈ 0.18 s — the card turns over on
+                               // the way up and comes down face-up
+    axisK: 0.8,                // touch → axis 'x' when |dx| ≥ 0.8·|dy| (dx, dy from the card centre), else 'y'
+    landOpenV: 1.6,            // /s pushed into `open` at a turn-over landing → overshoot ≈ 1.06 (≤ openMax), settles
+    clackLandV: 8,             // clack {v} at a turn-back landing
     openOmega: 14, openZeta: 0.45,
     openMax: 1.12, openStopBounce: 0.3,
     clackBounce: 0.25, clackMinV: 4, clackStopV: 0.6,
     peekStagger: 0.05,
     playAtHide: 0.5,
-    // ---- settle squash (c.squash 0..1: spring, kicked at the settle; peak squashPeak for a full turn-over, ∝ apex otherwise)
-    stoneSquashOmega: 18, stoneSquashZeta: 0.35, squashPeak: 0.10,
-    // ---- zero-g tilt (c.swing about the pod's bottom point): soft damped spring, kicked by the thrusters at every LAUNCH
-    //      (turn / hint / cheer); NO breeze
-    swingOmega: 4.5, swingZeta: 0.22, swingMax: 0.10,
-    swingKick: 0.36,           // rad/s at a child's turn-over launch (sign alternates with the slot) → peak ≈ 0.06 rad
-    swingKickBack: 0.28,       // a turn-back launch (opposite sign)
-    swingKickHint: 0.16,       // the hint float
-    swingKickWave: 0.18,       // the peek / hide waves (a hide-wave launch pushes against the current tilt)
-    swingCheer: 0.2,           // cheer wave floats (same sign for all: a wave)
-    // ---- idle bob (c.bob px, + = down; the renderer adds it to the pod's y; hit tests ignore it — ≤ the hitPad slack)
-    bobAmp: 3.5, bobPeriod: [2.6, 3.4],
+    // ---- landing squash (c.squash 0..1: spring, kicked at the landing; peak squashPeak for a full turn-over, ∝ apex otherwise)
+    stoneSquashOmega: 18, stoneSquashZeta: 0.35, squashPeak: 0.12,
+    // ---- rock (c.swing about the bottom point on the shelf): damped spring, kicked at every LANDING, sign −fdir (the card
+    //      rocks back toward the side that lifted); NO breeze, no idle bob
+    swingOmega: 7, swingZeta: 0.18, swingMax: 0.12,
+    swingKick: 0.8,            // rad/s at a child's turn-over landing → peak ≈ 0.085 rad
+    swingKickBack: 0.6,        // a turn-back landing (fdir reversed → the other way)
+    swingKickHint: 0.35,       // the hint hop landing
+    swingKickWave: 0.4,        // the peek / hide waves (a hide-wave landing pushes against the current rock)
+    swingCheer: 0.45,          // cheer wave hop landings (same sign for all: a wave)
+    // ---- the deal (DESIGN §1.2): cards fly from Kiki's deck (w.dealFrom) in slot order on ballistic arcs, spinning
+    dealStagger: 0.07,         // s between launches
+    dealAir: [0.40, 0.50],     // flight time: 0.40 s + 0.10 s·min(1, distance / 900 px)
+    dealRise: 60, dealRiseK: 0.18,   // apex ≥ max(60, 0.18·|Δx|) px above the higher of deck / slot (card centre) …
+    dealTopGap: 8,             // … but the spinning card (half-diagonal 0.71·h) stays ≥ 8 px under the screen top / HUD
+    dealTurns: [1, 1.5],       // spin turns, easing to 0 exactly at landing: rot = ±turns·2π·(1 − u)²
+    dealPeekDelay: 0.12,       // peek starts 0.12 s after the last card lands
+    dealSquash: 0.10,          // squash peak of the deal slap
+    swingKickDeal: 0.5,        // rock kick at the deal landing (sign = the flight direction)
+    dealHand: [0.22, 0.06],    // Kiki's deck (w.dealFrom) = her flipper tip: shoulder + (0.22·h, 0.06·h) (h = Kiki's height)
     // ---- match / mismatch
     matchAt: 0.95, matchHold: 0.25, matchResolveTime: 0.4, lightTime: 0.4,
-    bloomOmega: 14, bloomZeta: 0.45, bloomDelay: [0.05, 0.2], bloomDx: 0.40,   // the star sprouts out of the docking pad at x + 0.40·w
+    bloomOmega: 14, bloomZeta: 0.45, bloomDelay: [0.05, 0.2], bloomDx: 0.40,   // the lollipop pops up out of the shelf at x + 0.40·w
     bounceG: 2000, bouncePx: 12, matchHops: 2,
     mismatchShow: 1.6, mismatchShowByAge: { 3: 1.8, 4: 1.8 },   // QA: the mismatch line names the 2nd stone ≈ 1.5 s in
     shakeAmp: 0.08, shakeWiggles: 3, shakeTime: 0.5,
@@ -157,9 +169,9 @@
     // ---- critters (surprise round). Sprites: ptero_baby.svg 128 box (feet (64, 120)), trike.svg 192×128 (feet (96, 122)),
     //      dragonfly.svg 128 box (centred) — drawn at the in-game widths below
     babySize: 96, babyFly: 1.4, babyAway: 1.2, babyMove: [8, 14], babyBob: [1.2, 2.8], babyFlapHz: 7,
-    // moon bunny (trike): low gravity — bigger, slower, floatier trot steps and a high, slow tap hop
-    trikeW: 144, trikeH: 96, trikeDy: 52, trikeStep: [54, 68], trikeApex: 14, trikeG: 420, trikeStop: 2.5,
-    trikeNodEvery: 0.8, trikeBigApex: 120,
+    // cotton-candy lamb (trike): normal gravity — Bao's trot (ballistic steps 40–52 px, apex 9 px, g 980) and a 90 px tap hop
+    trikeW: 144, trikeH: 96, trikeDy: 52, trikeStep: [40, 52], trikeApex: 9, trikeG: 980, trikeStop: 2.5,
+    trikeNodEvery: 0.8, trikeBigApex: 90,
     critterCore: 0.6,          // a turnable stone under the finger wins unless the finger is in the middle 60 % of the ptero_baby / dragonfly box
     trikeStopGap: 40,          // the trike stops ≥ 40 px right of baoRect (never on the boulder / at his feet)
     dflySize: 88, dflyRise: 45, dflySwayPx: 26, dflySwayHz: 0.5, dflyFlapHz: 24, dflyAway: 380, dflyLoopR: 46, dflyLoopT: 0.9
@@ -574,8 +586,12 @@
     this.layout = computeLayout(W, H, ins, this.cfg);
     var hk = this.hudKeep;
     this.layout.hudKeep = hk && hk.w > 0 && hk.h > 0 ? { x: +hk.x, y: +hk.y, w: +hk.w, h: +hk.h } : null;
+    this.dealFrom = this._dealFrom();
     this.prevBuilding = null; this.lastBuilding = null;     // frozen snapshots of another layout: dropped
-    if (this.cur && this.cards.length) this._relayoutRound();
+    if (this.cur && this.cards.length) {
+      this._relayoutRound();
+      if (this.state === 'round' && this.phase === 'deal') this._dealSnap();   // a resize mid-deal: every card is on its shelf now
+    }
     else this.layout.grid = null;
     this._gridVer++;
     var L = this.layout, d = this.bao;
@@ -606,7 +622,23 @@
     var s = g.slots[c.slot];
     c.hx = c.x = c._px = s.x; c.hy = c.y = c._py = s.y; c.w = g.cw; c.h = g.ch;
     c.px = s.px; c.py = s.py; c.stem = s.stem; c.row = s.row;
-    c.hopMax = Math.max(0, hopRoom(this.layout, g, s, this.cfg) - this.cfg.bobAmp);   // float + bob never past the room
+    c.hopMax = hopRoom(this.layout, g, s, this.cfg);   // a hop never passes the room above the card
+    // the deal: a card still in Kiki's deck sits at w.dealFrom with its full spin; a dealt one rests on its shelf
+    if (!(c.deal > 0)) {
+      var F = this.dealFrom || this._dealFrom();
+      c.dealX = c._pdealX = F.x - c.x; c.dealY = c._pdealY = F.y - c.y;
+      c.dealRot = c._pdealRot = -(c.x >= F.x ? 1 : -1) * TAU * this._dealTurns(c);
+    } else if (c.deal >= 1) { c.dealX = c._pdealX = c.dealY = c._pdealY = c.dealRot = c._pdealRot = 0; }
+  };
+  /** Kiki's deck (DESIGN §1.2): her flipper tip = shoulder + dealHand·h (logical px, at rest on her marshmallow). */
+  P._dealFrom = function () {
+    var L = this.layout, H = L.bao.h, k = this.cfg.dealHand;
+    return { x: L.baoShoulder.x + k[0] * H, y: L.baoShoulder.y + k[1] * H };
+  };
+  /** Spin turns of card c's deal flight: dealTurns[0..1] from its seed (deterministic). */
+  P._dealTurns = function (c) {
+    var t = this.cfg.dealTurns;
+    return t[0] + (t[1] - t[0]) * (((c.seed || 0) * 0.6180339887) % 1);
   };
 
   /** Colour rounds: swap yellow stones away from Bao (≥ yellowBaoGap from her box). */
@@ -673,7 +705,8 @@
     return cards.map(function (c) {
       return { id: c.id, face: c.face, state: c.state, slot: c.slot, x: c.x, y: c.y, w: c.w, h: c.h, px: c.px, py: c.py, stem: c.stem, row: c.row,
         open: Math.min(1, Math.max(0, c.open)), flip: c.flip, light: c.light, bloom: Math.min(1, c.bloom), bounce: 0, wiggle: 0, glow: 0,
-        swing: c.swing, _pswing: c.swing, vswing: c.vswing, hop: 0, _phop: 0, squash: 0, _psquash: 0, bob: 0, _pbob: 0, seed: c.seed };
+        swing: c.swing, _pswing: c.swing, vswing: c.vswing, hop: 0, _phop: 0, squash: 0, _psquash: 0, bob: 0, _pbob: 0, seed: c.seed,
+        axis: c.axis, fdir: c.fdir, deal: 1, _pdeal: 1, dealX: 0, dealY: 0, dealRot: 0, _pdealX: 0, _pdealY: 0, _pdealRot: 0 };
     });
   }
   P._snapshotBuilding = function () {
@@ -712,12 +745,9 @@
         obj: s.obj || null, slot: k, state: 'down', rot: 0, _prot: 0, sx: 1, sy: 1, alpha: 1, lift: 0,
         open: 0, _popen: 0, _ov: 0, openT: 0, flip: 0, _pflip: 0, flipT: 0,
         swing: 0, _pswing: 0, vswing: 0, hop: 0, _phop: 0, squash: 0, _psquash: 0, _vsq: 0, _air: null, hopMax: 200, bob: 0, _pbob: 0,
+        axis: 'x', fdir: 1, deal: 0, _pdeal: 0, dealX: 0, dealY: 0, dealRot: 0, _pdealX: 0, _pdealY: 0, _pdealRot: 0, _dl: null,
         light: 0, bloom: 0, _pbloom: 0, _blv: 0, bounce: 0, _pbounce: 0, _bvy: 0, _bt: 0, _bq: 0, _bT: -1, _bPx: 0, wiggle: 0,
         glow: 0, glowT: 0, peekT: -1, waveT: -1, shakeT: -1, _mt: -1, _popA: 0, _popped: false, _ph: ar.float(0, TAU), seed: (ar.next() * 65536) | 0 };
-      // idle bob: own period (2.6–3.4 s from the seed) and phase (slot + the random _ph), so neighbours never bob in step
-      c._bobW = TAU / (cfg.bobPeriod[0] + (cfg.bobPeriod[1] - cfg.bobPeriod[0]) * ((c.seed * 0.6180339887) % 1));
-      c._bobPh = c._ph + 1.9 * k;
-      c.bob = c._pbob = cfg.bobAmp * Math.sin(c._bobW * self.time + c._bobPh);
       self._placeCard(c, g);
       return c;
     });
@@ -808,6 +838,76 @@
     if (!d.hang) d.dx = v.phase === 'done' ? (1 - this.scrollT) * L.W : -this.scrollT * L.W;   // she rides on her log
   };
 
+  // ---------------------------------------------------------------- the deal (phase 'deal', DESIGN §1.2)
+  /** Kiki deals the cards from her deck: slot order every dealStagger s, ballistic arcs, spin easing to 0 at the landing. */
+  P._startDeal = function () {
+    this._setPhase('deal');
+    this.dealFrom = this._dealFrom();
+    for (var i = 0; i < this.cards.length; i++) { var c = this.cards[i]; c.deal = c._pdeal = 0; c._dl = null; this._placeCard(c, this.layout.grid); }
+    this._dealLeft = this.cards.length; this._dealHold = -1;
+    this._emit({ type: 'dealStart', n: this.cards.length, x: this.dealFrom.x, y: this.dealFrom.y, level: this.level, round: this.round });
+  };
+  /** The highest a flying card's centre may go: its spinning half-diagonal (0.71·h) stays dealTopGap under the safe top and,
+   * where the flight passes under it, under the HUD / hudKeep. */
+  P._dealTop = function (c, x0, x1) {
+    var L = this.layout, r = 0.71 * c.h, gap = this.cfg.dealTopGap, lim = L.safe.y + gap + r;
+    var lo = Math.min(x0, x1) - r, hi = Math.max(x0, x1) + r;
+    [L.hud, L.hudKeep].forEach(function (K) { if (K && hi > K.x && lo < K.x + K.w) lim = Math.max(lim, K.y + K.h + gap + r); });
+    return lim;
+  };
+  /** Launch card c from the deck: x linear in time, y a parabola through the apex (centre y = ay) — g = 2·((√a + √b) / T)²,
+   * a / b = the drops from the apex to the deck / slot. Event deal {i, id, x0, y0, x1, y1} (card centres). */
+  P._launchDeal = function (c) {
+    var cfg = this.cfg, F = this.dealFrom, x0 = F.x, y0 = F.y, x1 = c.x, y1 = c.y;
+    var dist = hyp(x1 - x0, y1 - y0), T = cfg.dealAir[0] + (cfg.dealAir[1] - cfg.dealAir[0]) * Math.min(1, dist / 900);
+    var top = Math.min(y0, y1), rise = Math.max(cfg.dealRise, cfg.dealRiseK * Math.abs(x1 - x0));
+    var ay = Math.min(top, Math.max(top - rise, this._dealTop(c, x0, x1)));
+    var sa = Math.sqrt(Math.max(0, y0 - ay)), sb = Math.sqrt(Math.max(0, y1 - ay)), g = 2 * Math.pow((sa + sb) / T, 2);
+    var t1 = sa + sb > 1e-9 ? T * sa / (sa + sb) : 0;
+    var sg = x1 >= x0 ? 1 : -1;
+    c._dl = { t: 0, T: T, x0: x0, y0: y0, x1: x1, y1: y1, vy: -g * t1, g: g, ay: ay, R0: -sg * TAU * this._dealTurns(c), sg: sg };
+    c.deal = 0.001; c.dealX = x0 - c.x; c.dealY = y0 - c.y; c.dealRot = c._dl.R0;
+    this._lookId = c.id; this._lookT = this.time;        // Kiki points at the card she just dealt
+    this._emit({ type: 'deal', i: this.cards.indexOf(c), id: c.id, x0: x0, y0: y0, x1: x1, y1: y1, T: T });
+  };
+  /** Moves the flying cards; at touchdown: land {kind:'deal', hard:true}, a soft slap squash and a little rock. Peek follows
+   * dealPeekDelay s after the last landing. */
+  P._stepDeal = function (h) {
+    var cfg = this.cfg, cards = this.cards;
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i], d = c._dl;
+      if (c.deal >= 1) continue;
+      if (!d) { if (this.phaseTime >= c.slot * cfg.dealStagger - 1e-9) this._launchDeal(c); continue; }
+      d.t += h;
+      if (d.t >= d.T - 1e-9) {
+        c._dl = null; c.deal = 1; c.dealX = c.dealY = c.dealRot = 0;
+        c._vsq += cfg.dealSquash * cfg.stoneSquashOmega / 0.58;
+        c.vswing += d.sg * cfg.swingKickDeal;
+        this._dealLeft--;
+        this._emit({ type: 'land', i: i, id: c.id, x: c.px, y: c.py, hard: true, kind: 'deal', axis: c.axis, fdir: c.fdir });
+        continue;
+      }
+      var u = d.t / d.T;
+      c.deal = Math.max(0.001, u);
+      c.dealX = d.x0 + (d.x1 - d.x0) * u - c.x;
+      c.dealY = d.y0 + d.vy * d.t + 0.5 * d.g * d.t * d.t - c.y;
+      c.dealRot = d.R0 * (1 - u) * (1 - u);
+    }
+    if (this._dealLeft <= 0) {
+      if (this._dealHold < 0) this._dealHold = 0;
+      this._dealHold += h;
+      if (this._dealHold >= cfg.dealPeekDelay - 1e-9) { this._dealHold = -1; this._startPeek(); }
+    }
+  };
+  /** A resize mid-deal: every card snaps to rest (deal = 1, no land events); the peek follows dealPeekDelay s later. */
+  P._dealSnap = function () {
+    for (var i = 0; i < this.cards.length; i++) {
+      var c = this.cards[i];
+      c._dl = null; c.deal = c._pdeal = 1; c.dealX = c.dealY = c.dealRot = c._pdealX = c._pdealY = c._pdealRot = 0;
+    }
+    this._dealLeft = 0; this._dealHold = 0;
+  };
+
   P._startPeek = function () {
     this._setPhase('peek');
     for (var i = 0; i < this.cards.length; i++) this.cards[i].waveT = this.cards[i].slot * this.cfg.peekStagger;
@@ -881,8 +981,9 @@
   };
   P._hitBao = function (x, y) { return inRect(x, y, this.baoBox()) || (!this.bao.hang && inRect(x, y, World.baoHead(this))); };
 
-  /** Touch-down. Returns a stone id, 'critter', 'bao' or null. Order: the ptero_baby / dragonfly (drawn in front of the
-   * stones, tight box) → stones → Bao → the trike. Stones answer only in play / resolve. */
+  /** Touch-down. Returns a card id, 'critter', 'bao' or null. Order: the ptero_baby / dragonfly (drawn in front of the
+   * cards, tight box) → cards → Kiki → the trike. Cards answer only in play / resolve (never during scroll / deal / peek / hide);
+   * a card that turns over takes its axis / fdir from (x, y) (DESIGN §1.1). */
   P.pointerDown = function (x, y) {
     this.finger.x = x; this.finger.y = y; this.finger.down = true;
     var inRound = this.state === 'round', cfg = this.cfg;
@@ -906,13 +1007,13 @@
       else this._sameN = 0;
       if (c.state === 'matched' || c.state === 'up') { this._emitTap(c); return c.id; }
       if (ph === 'resolve' && !this._mis) return null;
-      if (this.open.length < 2) { this._openUp(c); return c.id; }
+      if (this.open.length < 2) { this._touchAxis(c, x, y); this._openUp(c); return c.id; }
       var a = this.cardById(this.open[0]), b = this.cardById(this.open[1]);
       if (a.key === b.key || !cfg.fastReset) return null;
       if (!this._mis || this._mis.t < cfg.thirdTapAfter) return null;
       this._close(a); this._close(b);
       this.open = []; this._mis = null; this._setPhase('play');
-      this._openUp(c);
+      this._touchAxis(c, x, y); this._openUp(c);
       return c.id;
     }
     if (this.state !== 'menu' && this._hitBao(x, y)) { this._idleT = 0; this._idleGap = cfg.idleTime; return 'bao'; }
@@ -924,49 +1025,60 @@
   P.pointerUp = function (x, y) { if (x !== undefined) { this.finger.x = x; this.finger.y = y; } this.finger.down = false; };
 
   P._emitTap = function (c) { this._emit({ type: 'tap', id: c.id, nameKind: c.nameKind, nameValue: c.nameValue, face: c.face, size: c.size, obj: c.obj }); };
-  /** Sets a pod's turn target. A full turn (→ 1, or 1 → 0) is a float-twirl: the pod floats up and settles back while `open`
-   * twirls to the target; a partial one (the hint lift 0 ↔ 0.3) springs `open` while the pod does a little float.
-   * `kick` (rad/s) is the zero-g tilt kick given by the thrusters at the LAUNCH (sign alternating with the slot, opposite when
-   * turning back; wave = true: a turn-back pushes against the current tilt instead). */
+  /** "Flip where you touch" (DESIGN §1.1): the axis and lift side from the touch point (dx, dy from the card centre at rest):
+   * |dx| ≥ axisK·|dy| → 'x' (sideways, fdir = sign dx), else 'y' (head-first, fdir = sign dy); 0 → +1. */
+  P._touchAxis = function (c, x, y) {
+    var dx = x - c.x, dy = y - c.y;
+    if (Math.abs(dx) >= this.cfg.axisK * Math.abs(dy)) { c.axis = 'x'; c.fdir = dx < 0 ? -1 : 1; }
+    else { c.axis = 'y'; c.fdir = dy < 0 ? -1 : 1; }
+  };
+  /** Sets a card's turn target. A full turn (→ 1, or 1 → 0) is a hop-flip: the card launches on a parabola and `open` runs
+   * to the target during the airtime; a partial one (the hint lift 0 ↔ 0.3) springs `open` while the card does a little hop
+   * (axis 'x', fdir +1). A turn-back keeps the axis of its turn-over and reverses fdir. `kick` (rad/s) is the rock kick given
+   * at the LANDING, sign −fdir (wave = true: a turn-back landing pushes against the current rock instead). */
   P._target = function (c, v, kick, wave) {
     if (v === c.openT) return;
-    var cfg = this.cfg, sg = c.slot % 2 ? -1 : 1, from = c.openT;
-    if (v === 1) this._launch(c, cfg.hopOver, cfg.airOver, 1, kick !== undefined ? kick : cfg.swingKick, sg, 'over');
-    else if (v === 0 && from === 1) this._launch(c, cfg.hopBack, cfg.airBack, 0, kick !== undefined ? kick : cfg.swingKickBack, wave ? 0 : -sg, 'back');
-    else if (v > 0) this._launch(c, cfg.hopHint, cfg.airHint, null, cfg.swingKickHint, sg, 'hint');
+    var cfg = this.cfg, from = c.openT;
+    if (v === 1) this._launch(c, cfg.hopOver, cfg.airOver, 1, kick !== undefined ? kick : cfg.swingKick, -c.fdir, 'over');
+    else if (v === 0 && from === 1) {
+      c.fdir = -c.fdir;
+      this._launch(c, cfg.hopBack, cfg.airBack, 0, kick !== undefined ? kick : cfg.swingKickBack, wave ? 0 : -c.fdir, 'back');
+    }
+    else if (v > 0) { c.axis = 'x'; c.fdir = 1; this._launch(c, cfg.hopHint, cfg.airHint, null, cfg.swingKickHint, -c.fdir, 'hint'); }
     c.openT = c.flipT = v;
   };
-  /** Float (zero-g lift): from the current height h0 an ease-out (cubic) rise to the apex max(h0, min(apexK·h, c.hopMax)) at
-   * floatRise·T, then a smooth-step settle to exactly 0 at T (hop ≥ 0 always; the airtime T never changes, so the twirl timing
-   * is the same on every viewport). o1 = the `open` target driven meanwhile (null = `open` keeps its spring). The thrusters
-   * kick the tilt NOW: dir ±1, or 0 = against the current tilt. */
+  /** Real-gravity hop: the card's gravity for this hop is g = 8·Af/T² with Af = min(apexK·h, c.hopMax) (so a hop from the
+   * shelf peaks at Af after T/2 and lands after exactly T: v0 = 4·Af/T). Re-launched mid-air from h0 > 0 it rises to
+   * max(h0, Af) with the same g (v0 = √(2·g·(top − h0))) and lands later. No room (Af < 0.5 px): it just drops (g 2000) / stays.
+   * o1 = the `open` target driven during the flight (null = `open` keeps its spring). The rock kick (dir ±1, 0 = against the
+   * current rock) is given at the landing. */
   P._launch = function (c, apexK, T, o1, kick, dir, kind) {
-    var h0 = Math.max(0, c.hop || 0), Hm = c.hopMax === undefined ? 1e9 : c.hopMax;
-    var top = Math.max(h0, Math.min(apexK * c.h, Hm));
-    c._air = { t: 0, T: Math.max(T, this.cfg.step), Tn: T, Tr: this.cfg.floatRise * T, h0: h0, top: top, A: top - h0,
-      o0: c.open, o1: o1, kind: kind, hard: kind === 'over' || kind === 'back' };
-    var d = dir || (Math.abs(c.vswing) > 1e-3 ? (c.vswing > 0 ? -1 : 1) : (c.slot % 2 ? 1 : -1));
-    c.vswing += d * kick;
+    var h0 = Math.max(0, c.hop || 0), Af = Math.max(0, Math.min(apexK * c.h, c.hopMax === undefined ? 1e9 : c.hopMax));
+    var g = 8 * Af / (T * T), top = Math.max(h0, Af), A = top - h0, v0 = Math.sqrt(2 * g * A), Tl = T;
+    if (Af < 0.5) { v0 = 0; g = 2000; A = 0; top = h0; Tl = Math.sqrt(2 * h0 / g); }        // no room: just drop / stay
+    else if (h0 > 0) Tl = (v0 + Math.sqrt(v0 * v0 + 2 * g * h0)) / g;
+    c._air = { t: 0, T: Math.max(Tl, this.cfg.step), Tn: T, v0: v0, g: g, h0: h0, A: A, top: top, o0: c.open, o1: o1, kick: kick, dir: dir,
+      kind: kind, hard: kind === 'over' || kind === 'back' };
   };
-  /** The float height at time t of air a: ease-out rise, then an ease-in-out settle (both ≥ 0). */
-  function floatH(a, t) {
-    if (t < a.Tr) { var u = 1 - t / a.Tr; return a.h0 + (a.top - a.h0) * (1 - u * u * u); }
-    return a.top * (1 - smooth((t - a.Tr) / Math.max(1e-9, a.T - a.Tr)));
-  }
-  World.floatH = floatH;
-  /** Settle: event land {i, id, x, y, hard, kind} (renderer: a soft thruster-mist puff), squash kick, `open` to its spring. */
+  /** The hop height at time t of air a (an exact parabola, ≥ 0). */
+  function hopH(a, t) { return Math.max(0, a.h0 + a.v0 * t - 0.5 * a.g * t * t); }
+  World.hopH = hopH; World.floatH = hopH;   // old name
+  /** Landing (touchdown): event land {i, id, x, y, hard, kind, axis, fdir} (renderer: icing-sugar puff + "tock"), squash kick,
+   * rock kick, `open` handed to its spring. */
   P._land = function (c, h) {
     var cfg = this.cfg, a = c._air;
     c._air = null; c.hop = 0;
     var full = cfg.hopOver * c.h, k = clamp(a.top / Math.max(1, full), 0, 1) * (a.hard ? 1 : 0.6);
     // squash spring: a velocity kick whose first peak is ≈ squashPeak·k (peak ≈ 0.58·v/ω for ζ 0.35 at the 1/120 s step)
     c._vsq += cfg.squashPeak * Math.max(k, a.hard ? 0.5 : 0) * cfg.stoneSquashOmega / 0.58;
+    var dir = a.dir || (Math.abs(c.vswing) > 1e-3 ? (c.vswing > 0 ? -1 : 1) : (c.slot % 2 ? 1 : -1));
+    c.vswing += dir * a.kick;
     if (a.o1 === 1) { c.open = Math.max(c.open, 1); c._ov = cfg.landOpenV; }
     else if (a.o1 === 0) {
       c.open = 0; c._ov = 0;
       this._emit({ type: 'clack', id: c.id, v: cfg.clackLandV });
     }
-    this._emit({ type: 'land', i: this.cards.indexOf(c), id: c.id, x: c.px, y: c.py, hard: a.hard, kind: a.kind });
+    this._emit({ type: 'land', i: this.cards.indexOf(c), id: c.id, x: c.px, y: c.py, hard: a.hard, kind: a.kind, axis: c.axis, fdir: c.fdir });
   };
   P._openUp = function (c) {
     c.state = 'up'; this._target(c, 1); c.peekT = -1;
@@ -1331,6 +1443,7 @@
     for (i = 0; i < this.cards.length; i++) {
       var o = this.cards[i]; o._px = o.x; o._py = o.y; o._prot = o.rot; o._popen = o.open; o._pflip = o.flip; o._pbloom = o.bloom;
       o._pbounce = o.bounce; o._pswing = o.swing; o._phop = o.hop; o._psquash = o.squash; o._pbob = o.bob;
+      o._pdeal = o.deal; o._pdealX = o.dealX; o._pdealY = o.dealY; o._pdealRot = o.dealRot;
     }
     this._pscroll = this.scroll; this._pscrollT = this.scrollT;
     this.time += h; this.stateTime += h; this.phaseTime += h;
@@ -1384,12 +1497,15 @@
             this._holdT = 0;
           }
           this._holdT += h;
-          if (this._holdT >= cfg.scrollSettle) { this._holdT = -1; this._startPeek(); }
+          if (this._holdT >= cfg.scrollSettle) { this._holdT = -1; this._startDeal(); }
         }
         break;
       }
+      case 'deal': this._stepDeal(h); break;
       case 'peek':
-        for (i = 0; i < cards.length; i++) { c = cards[i]; if (c.waveT >= 0) { c.waveT -= h; if (c.waveT <= 0) { c.waveT = -1; this._target(c, 1, cfg.swingKickWave); } } }
+        // the peek wave: every card flips over in slot order, the axis alternating x / y by slot (the hide wave keeps it)
+        for (i = 0; i < cards.length; i++) { c = cards[i]; if (c.waveT >= 0) { c.waveT -= h; if (c.waveT <= 0) { c.waveT = -1;
+          c.axis = c.slot % 2 ? 'y' : 'x'; c.fdir = 1; this._target(c, 1, cfg.swingKickWave); } } }
         all = true;
         for (i = 0; i < cards.length; i++) if (cards[i].open < 0.95 || cards[i].openT < 1) { all = false; break; }
         if (all && this._holdT < 0) this._holdT = 0;
@@ -1456,7 +1572,7 @@
     }
   };
 
-  /** A pod's zero-g tilt about its bottom point: soft damped spring ω 4.5, ζ 0.22, clamp ±swingMax (no breeze). */
+  /** A card's rock about its bottom point on the shelf: damped spring ω 7, ζ 0.18, clamp ±swingMax (no breeze). */
   P._stepSwingOf = function (c, h) {
     var cfg = this.cfg, w = cfg.swingOmega, z = cfg.swingZeta;
     c.vswing += (-w * w * c.swing - 2 * z * w * c.vswing) * h;
@@ -1465,8 +1581,8 @@
     else if (c.swing < -cfg.swingMax) { c.swing = -cfg.swingMax; if (c.vswing < 0) c.vswing = 0; }
   };
 
-  /** One pod: float-twirl (zero-g lift + driven turn, settle squash / thruster mist), the turn's settling spring, hint lift,
-   * tilt, idle bob, gold light, star sprout, face hops / wiggle. */
+  /** One card: hop-flip (real-gravity hop + driven turn, landing squash / rock kick), the turn's settling spring, hint lift,
+   * rock, gold light, lollipop bloom, face hops / wiggle (no idle bob). */
   P._stepLeaf = function (c, h) {
     var cfg = this.cfg, w, z, u;
     if (c.glowT > 0) c.glowT = Math.max(0, c.glowT - h);
@@ -1479,18 +1595,18 @@
         this._target(c, pk);
       } else if (c.waveT < 0 && (this.phase === 'play' || this.phase === 'resolve' || this.phase === 'cheer')) this._target(c, 0);
     }
-    // cheer wave: a small float per pod (slot order), open unchanged
+    // cheer wave: a small hop per card (slot order), open unchanged
     if (c._cheerT !== undefined && c._cheerT >= 0) {
       c._cheerT -= h;
       if (c._cheerT < 0) { c._cheerT = -1; this._launch(c, cfg.hopSmall, cfg.airSmall, null, cfg.swingCheer, 1, 'cheer'); }
     }
-    // the float: ease-out rise + ease-in-out settle; a driven turn twirls open → o1 along smooth(t / (openEase·T))
+    // the hop: exact parabola; a driven turn runs open → o1 along smooth(t / (openEase·T))
     var a = c._air, driven = false;
     if (a) {
       a.t += h;
       if (a.t >= a.T - 1e-9) this._land(c, h);
       else {
-        c.hop = Math.max(0, floatH(a, a.t));
+        c.hop = hopH(a, a.t);
         if (a.o1 !== null) { driven = true; c.open = a.o0 + (a.o1 - a.o0) * smooth(a.t / (cfg.openEase * Math.min(a.T, a.Tn))); c._ov = 0; }
       }
     }
@@ -1515,8 +1631,7 @@
     }
     c.flip = clamp(c.open, 0, 1);
     this._stepSwingOf(c, h);
-    // idle bob (zero-g drift): world-time sine, own period / phase per pod
-    c.bob = cfg.bobAmp * Math.sin(c._bobW * this.time + c._bobPh);
+    c.bob = 0;                     // no idle bob (real gravity: the card stands on its shelf)
     // match: amber glow, fern, face hops
     if (c.state === 'matched') {
       c._mt += h;

@@ -1,11 +1,11 @@
-/* Popo's Star Pods — mobile-first shell (iPhone / iPad Safari, portrait + landscape). */
+/* Kiki's Candy Cards — mobile-first shell (iPhone / iPad Safari, portrait + landscape). */
 :root {
-  --ink: #33364f;
+  --ink: #4a2e3a;
   --cream: #fbfdff;
   --green: #45b864; --green-d: #2a8343;
   --orange: #ff9a2e; --orange-d: #c4650c;
   --blue: #3c8de8; --blue-d: #1f5ba8;
-  --sky: #2b2f5e;
+  --sky: #bfe3f2;
   --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px);
   --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
   --u: min(1vw, 1vh);            /* 1 % of the short side */
@@ -159,15 +159,15 @@ html[lang="vi"] #logo2 { white-space: nowrap; }
 
 /* ---------- done ---------- */
 #scrDone { align-items: flex-end; padding-bottom: calc(var(--sa-b) + 4vh); }
-/* short landscape phones: panel on the right so the cheering Bao (left) stays visible */
-/* every landscape screen: panel on the right so the cheering Bao (left) and the friends on the grass stay visible */
+/* short landscape phones: panel on the right so the cheering Kiki (left) stays visible */
+/* every landscape screen: panel on the right so the cheering Kiki (left) and the friends on the grass stay visible */
 @media (orientation: landscape) {
   #scrDone { align-items: flex-start; justify-content: flex-end; padding-top: calc(var(--sa-t) + 8vh); padding-bottom: 0; }
   #scrDone .done-panel { max-width: min(470px, 46vw); }
 }
 @media (orientation: portrait) {
   #scrDone { padding-bottom: calc(var(--sa-b) + 20vh); }
-  /* portrait title: logo + ▶ at the top, Bao and the building below (visual QA P1-2) */
+  /* portrait title: logo + ▶ at the top, Kiki and the building below (visual QA P1-2) */
   .title-wrap { justify-content: flex-start; padding-top: 4vh; padding-bottom: 0; gap: 6px; }
   .btn-play { width: clamp(110px, 22 * var(--u), 170px); }
 }
@@ -213,7 +213,7 @@ html[lang="vi"] #logo2 { white-space: nowrap; }
   .talk-choices button canvas { width: 84px; height: 84px; }
 }
 @media (prefers-reduced-motion: reduce) { .btn-play { animation: none; } }
-/* the smallest landscape phones (SE): no room for the tagline next to Bao */
+/* the smallest landscape phones (SE): no room for the tagline next to Kiki */
 @media (orientation: landscape) and (max-height: 380px) { .tagline { display: none; } }
 
 /* volume: slider in settings, big − / + in the pause menu (kid-reachable) */
@@ -233,7 +233,7 @@ html[lang="vi"] #logo2 { white-space: nowrap; }
   .toggle { min-height: 40px; }
 }
 
-/* session done in portrait: the panel at the top so the lit building and Bao below stay visible (visual QA P1-1) */
+/* session done in portrait: the panel at the top so the lit building and Kiki below stay visible (visual QA P1-1) */
 @media (orientation: portrait) { #scrDone { align-items: flex-start; padding-top: calc(var(--sa-t) + 110px); } }
 
 /* short landscape phones (852×393): two columns so every row, all 4 toggles (2×2) and Done fit with no scrolling */

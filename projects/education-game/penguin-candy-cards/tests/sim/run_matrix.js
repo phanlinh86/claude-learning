@@ -17,8 +17,8 @@ function compact(m) {
     sessionTime: m.sessionTime, simTime: m.simTime, stars: m.stars,
     chapters: m.chapters.map(c => ({ topic: c.topic, dur: c.end !== null ? c.end - c.start : null, stars: c.stars, rounds: c.rounds })),
     rounds: m.rounds.map(r => ({ l: r.level, r: r.round, topic: r.topic, dur: r.end !== null ? r.end - r.start : null, ia: r.interactiveAt,
-      n: r.cards, kc: r.surprise, wrong: r.wrong, hints: r.hints, idles: r.idles, stars: r.stars })),
-    hints: m.hints, idles: m.idles, idleGaps: m.idleGaps, wrongs: m.wrongs, corrects: m.corrects, talkAsks: m.talkAsks,
+      n: r.cards, kc: r.surprise, deal: r.deal, scroll: r.scroll, ph: r.peekHide, play: r.end !== null && r.interactiveAt !== null ? r.end - r.start - r.interactiveAt : null, wrong: r.wrong, hints: r.hints, idles: r.idles, stars: r.stars })),
+    ledger: m.ledger, driverStats: m.driverStats, hints: m.hints, idles: m.idles, idleGaps: m.idleGaps, wrongs: m.wrongs, corrects: m.corrects, talkAsks: m.talkAsks,
     stuck: m.stuck.length, stuckKinds: m.stuck.slice(0, 3), slow: m.slow.length, invariant: m.invariant.length, errors: m.errors.slice(0, 2),
     offscreen: m.offscreen, homesSeen: m.homesSeen, packShrinkMin: m.packShrinkMin, packFail: m.packFail, critters: m.critters, critterTaps: m.critterTaps,
     content: m.content.length ? m.content : undefined

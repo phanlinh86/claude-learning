@@ -1,4 +1,4 @@
-/* Popo's Star Pods — KC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §6.6)
+/* Kiki's Candy Cards — KC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §6.6)
  *
  *   const bot = new KC.Bot(world, { skill: 0.8, seed: 1, critterTaps: 0.2 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
@@ -11,7 +11,8 @@
  * leaf it has not seen (else any closed leaf). skill 1 = perfect memory (never a mismatch after the peek).
  * Plays ONLY through the public input API, like a finger: reaction (0.9 − 0.5·skill)·U(0.8, 1.25) s (+0.6 s before the
  * first tap of a round), eased path at 900–1300 px/s, pointerDown at the leaf ± 0.25·size (never on the critter's box),
- * pointerUp 0.06–0.12 s later. It waits while a mismatch is shown or a pair is being checked. Critters are mostly ignored:
+ * pointerUp 0.06–0.12 s later. It waits out the scroll / deal / peek / hide (not interactive) and while a mismatch is shown or a
+ * pair is being checked. Critters are mostly ignored:
  * a new critter is tapped once with p = critterTaps (default 0.2). Talk: answers after 1.0–2.2 s, right with p = skill.
  */
 (function (KC) {
