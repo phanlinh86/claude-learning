@@ -147,6 +147,7 @@
     tumbleG: 1100,          // px/s²; gravity on hops (a light bramble ball, but a quick snappy hop)
     tumbleHopV: [130, 170], // px/s; hop take-off speed → 8–13 px high, 0.24–0.31 s in the air
     tumbleHopCool: 0.4,     // s; min time between two hops
+    tumbleBumpHop: 1.22,    // × hop take-off speed after a bump (prop / tumble / Dango) → ≈ 1.5× higher
     tumbleBumpV: 22,        // px/s; normal speed into a prop / another tumble that makes it bounce + hop
     tumbleBounce: 0.45,     // restitution of that bounce (off props and each other)
     turnHop: 1.2,           // rad; a heading change faster than the smoothed heading can follow → hop
@@ -188,14 +189,14 @@
       goal: [16, 18, 20, 22],           // coins in the tune (palms 16: the first magnet arrives in chapter 1)
       blow: [10, 9, 9, 8],              // s between splashes
       coinsOnField: 3,                  // pop-up coins kept on the sand
-      coinLife: 20,                     // s a resting coin waits before it sinks
+      coinLife: 26,                     // s a resting coin waits before it sinks
       comboWindow: 6,                   // s to keep a chain going (small kids fly slowly)
-      chaseFrac: 0.2,                   // probability a tumble's next spell is a chase (else wander)
+      chaseFrac: 0.12,                  // probability a tumble's next spell is a chase (else wander)
       melonEvery: [8, 12],              // s between melon chances (only while a heart is missing)
       wanderPinch: false,               // a wandering tumble only bumps Dango aside; only a chasing one hurts
       loopTumbles: 0,                   // extra tumbles per loop (none on Easy)
       magnetTime: 10,                   // s of magnet (longer for small kids)
-      magnetItemLife: 14                // s the magnet item waits
+      magnetItemLife: 20                // s the magnet item waits
     },
     normal: {
       hearts: 3, speed: 230,
@@ -204,8 +205,8 @@
     },
     hard: {
       hearts: 3, speed: 235,
-      tumbleSpeed: [64, 72, 80, 88], tumbles: [2, 2, 2, 3], goal: [28, 30, 32, 34], blow: [7, 7, 6, 6],
-      coinsOnField: 2, coinLife: 9, comboWindow: 2.2, chaseFrac: 0.55, melonEvery: [18, 26], wanderPinch: true, loopTumbles: 1
+      tumbleSpeed: [62, 68, 74, 80], tumbles: [2, 2, 2, 3], goal: [28, 30, 32, 34], blow: [7, 7, 6, 6],
+      coinsOnField: 2, coinLife: 9, comboWindow: 2.2, chaseFrac: 0.5, melonEvery: [18, 26], wanderPinch: true, loopTumbles: 1
     }
   };
 
@@ -1058,10 +1059,10 @@
   };
 
   /* A little hop (only from the ground, with a cooldown unless forced). */
-  World.prototype._tumbleHop = function (k, force) {
+  World.prototype._tumbleHop = function (k, force, mult) {
     var c = this.cfg;
     if (k.z > 0 || k.vz > 0 || (!force && k._hopCool > 0)) return false;
-    k.vz = this.crng.range(c.tumbleHopV[0], c.tumbleHopV[1]);
+    k.vz = this.crng.range(c.tumbleHopV[0], c.tumbleHopV[1]) * (mult || 1);
     k._hopCool = c.tumbleHopCool;
     this._emit('tumbleHop', { id: k.id, x: k.x, y: k.y });
     return true;
@@ -1141,7 +1142,7 @@
       }
       var ox = k.x, oy = k.y;
       k.x += k.vx * dt; k.y += k.vy * dt;
-      if (collide(k, k.r, this.obstacles, c.tumbleBounce, c.tumbleBumpV) > c.tumbleBumpV) this._tumbleHop(k);
+      if (collide(k, k.r, this.obstacles, c.tumbleBounce, c.tumbleBumpV) > c.tumbleBumpV) this._tumbleHop(k, false, c.tumbleBumpHop);
       clampArena(k, k.r);
       // vertical: a gravity hop; landing kicks the squash spring
       if (k.z > 0 || k.vz > 0) {
@@ -1178,7 +1179,7 @@
             var e = bump && -rel > c.tumbleBumpV ? c.tumbleBounce : 0, imp = -(1 + e) * rel / 2;
             a.vx -= imp * ux; a.vy -= imp * uy; b.vx += imp * ux; b.vy += imp * uy;
             this._capTumble(a); this._capTumble(b);
-            if (e > 0) { this._tumbleHop(a); this._tumbleHop(b); }
+            if (e > 0) { this._tumbleHop(a, false, c.tumbleBumpHop); this._tumbleHop(b, false, c.tumbleBumpHop); }
           }
           collide(a, a.r, this.obstacles); collide(b, b.r, this.obstacles); clampArena(a, a.r); clampArena(b, b.r);
         }
@@ -1210,7 +1211,7 @@
         this._setDangoState('hurt');
         T.vx = ux * c.knockBack; T.vy = uy * c.knockBack;
         k.vx = -ux * c.tumbleKnock; k.vy = -uy * c.tumbleKnock;
-        this._tumbleHop(k, true);                              // boing: it bounces off the carpet
+        this._tumbleHop(k, true, c.tumbleBumpHop);             // boing: it bounces off the carpet
         this._endCombo();
         this._emit('pinch', { x: mx, y: my, hearts: this.hearts });
         if (this.hearts <= 0) { this._gameOver(); return; }

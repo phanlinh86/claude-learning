@@ -47,7 +47,7 @@ Contract: `docs/DESIGN.md` §5. Tests: `node tests/unit/run.js` (38 tests, ~12 s
 | rumbleTime / blowCount / blowJitter / firstBlow | 0.9 / 2–4 / ±20 % / ×0.55 | s, n | readable gurgle before a splash |
 | **magnetEvery** | 12 | coins | the twist (counted over the whole run) |
 | **magnetTime / magnetMaxFrac** | 8 (Easy 10) / 1.5 | s, × | magnet duration; a second grab adds time up to 12 s (Easy 15 s) |
-| **magnetItemLife** | 10 (Easy 14) | s | the item waits this long, then `magnetGone` |
+| **magnetItemLife** | 10 (Easy 20) | s | the item waits this long, then `magnetGone` |
 | magnetSpawnMin / Max / Edge / ObsPad | 160 / 320 / 40 / 34 | px | a short, reachable flight away (relaxed to 120–400 after 30 tries) |
 | magnetDropZ / magnetBounce | 120 / 0.35 | px, × | drops in under coinG with one little bounce (≈ 15 px) |
 | magnetHover / magnetBob / magnetBobHz | 8 / 4 / 0.9 | px, px, Hz | then hovers, easing in over 0.3 s |
@@ -64,6 +64,7 @@ Contract: `docs/DESIGN.md` §5. Tests: `node tests/unit/run.js` (38 tests, ~12 s
 | tumbleEnterTime / FirstDelay / Gap / SpawnMin | 0.9 / 0.6 / 2.5 / 300 | s, px | harmless roll-in from the rim, far from Dango, then a plop-hop into the field |
 | **tumbleG / tumbleHopV** | 1100 / 130–170 | px/s², px/s | hops 8–13 px high, 0.24–0.31 s in the air (light but snappy) |
 | **tumbleHopCool** | 0.4 | s | no hop chains |
+| **tumbleBumpHop** | 1.22 | × | hop take-off speed after a bump (prop, another tumble, Dango) → ≈ 1.5× higher (12–20 px): a readable "boing" |
 | **tumbleBumpV / tumbleBounce** | 22 / 0.45 | px/s, × | hitting a prop or another tumble faster than 22 px/s → bounce back (restitution 0.45) and hop |
 | **turnHop / turnEase / turnMinFrac** | 1.2 / 6 / 0.5 | rad, 1/s, × | a smoothed heading follows the velocity at 6/s; a turn it lags by > 1.2 rad (only above half speed) → hop. The 1.2 Hz weave lags ≈ 0.25 rad: never a hop |
 | chaseTime / wanderTime / wanderMul | 3–6 / 2–4 / 0.7 | s, s, × | mood spells |
@@ -79,16 +80,16 @@ Contract: `docs/DESIGN.md` §5. Tests: `node tests/unit/run.js` (38 tests, ~12 s
 |---|---|---|---|
 | hearts | 5 | 3 | 3 |
 | Dango speed (px/s) | 230 | 230 | 235 |
-| tumbleSpeed (px/s) | 32 / 36 / 40 / 44 | 46 / 52 / 58 / 64 | 64 / 72 / 80 / 88 |
+| tumbleSpeed (px/s) | 32 / 36 / 40 / 44 | 46 / 52 / 58 / 64 | 62 / 68 / 74 / 80 |
 | tumbles | 1 / 1 / 1 / 2 | 1 / 1 / 1 / 2 | 2 / 2 / 2 / 3 |
 | goal (coins) | 16 / 18 / 20 / 22 | 26 / 28 / 30 / 32 | 28 / 30 / 32 / 34 |
 | blow (s) | 10 / 9 / 9 / 8 | 9 / 8 / 8 / 8 | 7 / 7 / 6 / 6 |
-| coinsOnField / coinLife (s) | 3 / 20 | 2 / 11 | 2 / 9 |
+| coinsOnField / coinLife (s) | 3 / 26 | 2 / 11 | 2 / 9 |
 | comboWindow (s) | 6 | 2.6 | 2.2 |
-| chaseFrac | 0.2 | 0.35 | 0.55 |
+| chaseFrac | 0.12 | 0.35 | 0.5 |
 | melonEvery (s) | 8–12 | 14–20 | 18–26 |
 | wanderPinch / loopTumbles | false / 0 | true / 1 | true / 1 |
-| magnetTime / magnetItemLife (s) | 10 / 14 | 8 / 10 | 8 / 10 |
+| magnetTime / magnetItemLife (s) | 10 / 20 | 8 / 10 | 8 / 10 |
 
 Loops (after the Starlit Well): tumble speed × min(1.35, 1.1^loop) (still ≤ 0.5 × Dango), goal + 2·loop, and from loop 3
 one more tumble per loop (max +2) on Normal/Hard.
@@ -99,7 +100,13 @@ Windy Dunes on, slower tumbles and fewer chase spells, and melons a little more 
 faster (≈ 45 % of all coins are magnet coins), so the tunes are 2 coins longer. Easy Palm Spring needs 16 coins so
 the first magnet arrives inside chapter 1 (at coin 12): a small kid sees the twist in their first minute.
 
-### Measured (`tests/sim/run.js --n 40`, shipped tuning)
+**Playtest retune (2026-12-14, `docs/reports/playtest.md`, `tests/sim/candidates/recommended.json`).** Easy: the magnet
+item waits 20 s (was 14), chase spells 12 % (was 20 %), coins rest 26 s (was 20): the 4-year-old model clears the loop
+99 % (was 89 %), the slow "lazy" child 48 % (was 10 %), coins sunk 9 % (was 17 %), bumps/min 0.81 (was 1.33). Hard:
+tumbles 62–80 px/s (was 64–88), chase 50 % (was 55 %): the adult reaches chapter 3 in 52 % (was 42 %). The table
+below is from before this retune (Normal is unchanged).
+
+### Measured (`tests/sim/run.js --n 40`, tuning before the playtest retune)
 | player | diff | palms clear | loop cleared | s/chapter median (pa / ba / du / st) | bumps/min | magnets grabbed/chapter | magnet coins |
 |---|---|---|---|---|---|---|---|
 | 4-year-old model | easy | **100 %** | 90 % | 47 / 41 / 51 / 53 | 1.43 | 1.1 | 42 % |
@@ -154,7 +161,7 @@ simulation **evaluates it at the coin's age** each step (exact, deterministic, n
   tumble. If an item is already waiting the new one is skipped (no stacking). If the 12th coin is also the chapter's
   last one, the item appears in the next chapter at `go` (re-placed in the new layout).
 - The item drops from z = 120 under `coinG`, bounces once (restitution 0.35), then hovers at `8 + 4·sin(2π·0.9·t)`
-  (eased in over 0.3 s). After `magnetItemLife` (10 s, Easy 14 s) it is gone: `magnetGone {x,y}`, `stats.magnetsMissed++`.
+  (eased in over 0.3 s). After `magnetItemLife` (10 s, Easy 20 s) it is gone: `magnetGone {x,y}`, `stats.magnetsMissed++`.
 - Grab within `pickR + 6` (z < catchZ): `magnetOn {x,y,dur}`, `magnet = {on, left, dur, t}`, `left = magnetTime`
   (8 s, Easy 10 s). A grab while on: `left = min(left + magnetTime, 1.5 × magnetTime)` and `dur = left` (the meter
   refills). `left` counts down only while playing (the page turn pauses it); at 0 → `magnetOff`. `magnet.t` counts

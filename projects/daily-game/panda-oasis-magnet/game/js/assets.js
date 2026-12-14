@@ -116,7 +116,7 @@
     /* Only what the first screen needs blocks start-up; the deeper zones' art streams in behind the title. */
     async loadAll(onProgress) {
       this.palette = DEFAULT_PALETTE;
-      const pal = fetch(D + 'levels/palette.json').then(r => r.ok ? r.json() : null).then(j => {
+      const pal = location.protocol === 'file:' ? Promise.resolve() : fetch(D + 'levels/palette.json').then(r => r.ok ? r.json() : null).then(j => {
         if (j) this.palette = Object.assign({}, DEFAULT_PALETTE, j);
       }).catch(() => {});   // file:// or missing: keep the defaults
       const keys = Object.keys(files);

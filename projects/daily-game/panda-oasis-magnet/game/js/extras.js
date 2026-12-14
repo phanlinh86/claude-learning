@@ -115,7 +115,7 @@
     return s;
   }
 
-  async function makeCard() {
+  async function makeCard(noBg) {
     const W = 1080, H = 1350, info = readInfo();
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
@@ -124,7 +124,7 @@
     // background: the game itself (the canvas behind the game-over panel), cover-fitted, softly darkened
     const gc = $('game');
     g.fillStyle = '#2f6f8f'; g.fillRect(0, 0, W, H);
-    if (gc && gc.width) {
+    if (gc && gc.width && !noBg) {
       try {
         const k = Math.max(W / gc.width, H / gc.height), dw = gc.width * k, dh = gc.height * k;
         g.drawImage(gc, (W - dw) / 2, (H - dh) / 2, dw, dh);
@@ -184,7 +184,9 @@
     fitText(g, url, W - 100, 30, '600', FONT); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(url, W / 2, H - 100);
     g.font = '600 26px ' + FONT; g.fillStyle = 'rgba(255,255,255,.7)';
     g.fillText(d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }), W / 2, H - 55);
-    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    let blob;
+    try { blob = await new Promise(res => c.toBlob(res, 'image/png')); }
+    catch (e) { if (!noBg && e && e.name === 'SecurityError') return makeCard(true); throw e; }   // file://: tainted game canvas → card without it
     const text = 'I scored ' + info.score + ' in ' + title + '!' + (info.medal !== 'none' ? ' (' + info.medalName + ')' : '') + ' Can you beat me? ' + PLAY_URL();
     return { canvas: c, blob, text, info };
   }

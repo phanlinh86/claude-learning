@@ -1,4 +1,4 @@
-module dangosfrostykitchen
+module dangosluckyoasis
 
 go 1.22
 

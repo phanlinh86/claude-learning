@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."            # projects/daily-game/panda-oasis-magnet
 ROOT=$(pwd)
-export GOPROXY=${GOPROXY:-https://proxy.golang.org,direct}
-export GOSUMDB=${GOSUMDB:-sum.golang.org}
+export GOPROXY=${GOPROXY:-direct}   # straight from the source repos (works where proxy.golang.org is unreachable)
+export GOSUMDB=${GOSUMDB:-off}       # go.sum still pins every module
 
 echo "1/4  Copying game files into the app"
 rm -rf app/web && cp -r game app/web

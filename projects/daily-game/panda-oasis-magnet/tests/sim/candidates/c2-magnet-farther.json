@@ -1,0 +1,3 @@
+{ "name": "c2-magnet-farther", "note": "Normal/Hard: magnet item spawns farther away and waits less, so grabbing it is a detour (needs magnetSpawnMin/Max readable per difficulty: configByDiff)",
+  "configByDiff": { "normal": { "magnetSpawnMin": 240, "magnetSpawnMax": 420 }, "hard": { "magnetSpawnMin": 240, "magnetSpawnMax": 420 } },
+  "diff": { "normal": { "magnetItemLife": 7 }, "hard": { "magnetItemLife": 7 } } }

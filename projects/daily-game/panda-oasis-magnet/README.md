@@ -1,35 +1,36 @@
 # Dango's Lucky Oasis
 
-Game of the day for 2026-11-29, made with `/build-game random`. It's a snowy morning and Burble, the kitchen's chubby old ice-maker, is humming and puffing out **sparkly sandgrains**. Fly Dango the bee around to catch them before they melt; every sandgrain rings the next note of the zone's little song. Every **10th sandgrain** blows a **bubble shield** around Dango that bounces off one wobbly tumble. Dodge the grumpy-but-harmless tumbles, finish each song and fly deeper into the cold: Countertop → Fridge Shelf → Freezer Drawer → Ice Cellar.
+Game of the day for 2026-12-14, made with `/build-game random`. Once upon a time, in a sunny oasis, Dango the panda floats about on a little flying carpet. Burble, the oasis's sleepy old fountain, gurgles and **splashes lucky coins** high into the air; they spin, tumble down and bounce in the sand. Fly Dango around to catch them — each coin plucks the next note of the chapter's tune. Dodge the grumpy-but-harmless **tumbleweeds**. Every 12th coin a shiny **horseshoe magnet** appears: grab it and for a few seconds every coin nearby slides and hops straight to Dango. Four storybook chapters with a page turn: The Palm Spring → The Rug Bazaar → The Windy Dunes → The Starlit Well.
 
-**Play:** https://phanlinh86.github.io/claude-learning/projects/daily-game/bee-kitchen-frost/game/ (iPhone, iPad, desktop browser). On iPhone or iPad, choose "Add to Home Screen" to play full screen.
+**Play:** https://phanlinh86.github.io/claude-learning/projects/daily-game/panda-oasis-magnet/game/ (iPhone, iPad, desktop browser). On iPhone or iPad, choose "Add to Home Screen" to play full screen.
 
 ## How to play
-- **Touch / mouse:** press and hold — Dango flies towards your finger. Let go to hover.
+- **Touch / mouse:** press and hold — Dango's carpet flies towards your finger. Let go to hover.
 - **Keyboard:** arrows / WASD (8 directions). Esc/P pause, M sound, F11 full screen.
-- A sandgrain = **10 + 2 × your combo** (up to +20). Catch the next one quickly to keep the combo going.
-- Burble's sandgrains puff up and flutter down, swaying — the soft ring on the floor shows where each one will land. You can catch them in the air. Coins on the floor melt after a while.
-- Every 10th sandgrain: a **bubble shield** (lasts until a tumble bumps it — no heart lost). Already have one? +25 instead. The dots under the score count up to the next bubble.
-- A tumble bump without a bubble costs a heart (then Dango blinks safe for a moment). A melon pot gives a heart back. No hearts left → Dango curls up for a nap.
-- **Change Pictures** lets you use your own photo or drawing for Dango, the sandgrain and the kitchen floor.
+- A coin = **10 + 2 × your combo** (up to +20). Catch the next one quickly to keep the combo going.
+- Burble's coins fly up in an arc, flipping over, then bounce and wobble to a stop — the soft ring on the sand shows where each one will land. You can catch them in the air. Coins on the sand sink after a while.
+- **Magnet:** the dots under the score count up to the next magnet (every 12th coin). Grab it for 8 s of magnet (10 s on Easy): coins within reach are pulled to Dango. Another magnet while one is on adds time.
+- A tumbleweed bump costs a heart (then Dango blinks safe for a moment). A watermelon slice gives a heart back. No hearts left → Dango curls up for a nap on his carpet.
+- **Change Pictures** lets you use your own photo or drawing for Dango, the coin and the oasis sand.
 
 ## Difficulty
-Easy (default) is for ages 3–6: 5 hearts, slow tumbles that only bump when they really chase, long-lasting coins, a long combo window. Normal suits older kids and casual adults; Hard is an adult mode. After the Ice Cellar the trip starts again, a little faster.
+Easy (default) is for ages 3–6: 5 hearts, slow tumbleweeds that rarely chase, long-lasting coins and magnets, a long combo window. Normal suits older kids and casual adults; Hard is an adult mode. After The Starlit Well the story starts again, a little faster.
 
 ## Build (portable Windows exe)
 ```
 bash tools/build.sh      # → dist/DangosLuckyOasis.exe (PE32+ GUI x86-64)
 ```
-Needs Go 1.22+, Node + Playwright (icon render only) and Python 3 + Pillow. If the Go proxy is blocked, use `GOPROXY=direct GOSUMDB=off bash tools/build.sh`. On Windows, SmartScreen may warn on first run → **More info → Run anyway**. Saves settings/best score under `%APPDATA%\DangosLuckyOasis\data`.
+Needs Go 1.22+, Node + Playwright (icon render only) and Python 3 + Pillow. Modules are fetched straight from their source repos (`GOPROXY=direct`; go.sum pins them). On Windows, SmartScreen may warn on first run → **More info → Run anyway**. Saves settings/best score under `%APPDATA%\DangosLuckyOasis\data`.
 
 ## Test / dev URL switches
 `?speed=N&bot=1&skill=0.8&autostart=1&autorestart=1&seed=N&mute=1&debug=1&level=N&diff=easy|normal|hard`
-- `node tests/unit/run.js` — simulation unit tests (31).
+- `node tests/unit/run.js` — simulation unit tests (38).
 - `node tests/e2e/smoke.js` — Playwright smoke.
-- `node tests/e2e/functional.js` — full functional suite (398 checks, ~5 min).
+- `node tests/e2e/functional.js` — full functional suite (468 checks, ~6 min).
+- `node ../../../shared/daily-mobile/test_extras.js .` — volume slider + Score Card.
 - `node tests/visual/capture.js` — screenshots + motion contact sheets for art review.
-- `node tests/sim/run.js`, `node tests/sim/playtest.js` — high-speed playtest harnesses (bots, kid models, exploit players).
-- `node tests/perf/measure.js --suite quick`, `node tests/perf/frost.js` — frame-time and draw-cost measurements.
+- `node tests/sim/run.js`, `node tests/sim/audit.js` + `node tests/sim/audit-report.js` — high-speed playtest harnesses (bots, kid models, exploit players, per-frame stuck checks).
+- `node tests/perf/measure.js --suite quick` — frame-time measurements.
 - Art: `python3 tools/art-characters/gen.py`, `python3 tools/art-environment/gen.py`.
 
 ## Layout

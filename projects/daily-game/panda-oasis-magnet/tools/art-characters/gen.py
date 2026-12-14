@@ -437,7 +437,7 @@ COINS = [  # fill, shade, highlight, outline
     ("#ffc928", "#e29a12", "#fff1a0", "#9a6406"),   # 0 gold, round, star
     ("#a9c9ec", "#7aa2cf", "#e6f2ff", "#3d6590"),   # 1 silver-blue, octagon, square hole
     ("#ec6a2c", "#c24a18", "#ffb98a", "#82300c"),   # 2 copper, scalloped, heart
-    ("#2fbf72", "#1d9455", "#a8f0c6", "#0f6236"),   # 3 jade, hexagon, ring
+    ("#44d1b0", "#2a9e88", "#b8f4e6", "#136a5c"),   # 3 jade (light blue-green: clear of copper for colour-blind kids), hexagon, ring
 ]
 SW_C = 5.4   # 0.625 px/unit -> 3.4 px drawn
 

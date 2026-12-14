@@ -1,0 +1,55 @@
+# Functional QA — Dango's Lucky Oasis
+
+Date: 2026-12-14 · Suite: `tests/e2e/functional.js` (rewritten for this game; Playwright + bundled Chromium, serves `game/` on a local http port)
+Run: `node tests/e2e/functional.js [outDir] [--only=boot,input,rules,persist,pictures,card,layout,bot] [--bot-seconds=60]` (≈ 6 min). Screenshots go to `tests/out/functional/`.
+
+## Result
+
+**465 passed, 2 failed** (both failures are one real bug, B1). Zero console errors, zero frame errors across the suite.
+
+| Group | Checks | Result | What it covers |
+|---|---|---|---|
+| boot | 42 | all pass | boot, title + attract demo (magnet world, no shield left), How to Play (magnet, 12th coin), Settings (+ Volume row), Change Pictures; open/close by button and Esc; pause menu (button, Esc, P, Resume, Restart resets score + `toMagnet`, Settings from pause and back, Main Menu); game over (0.7 s lock for Play Again / Enter / Menu, stats show Magnets + "Reached: The Palm Spring") |
+| input | 54 | all pass | mouse hold-to-fly (+20 px aim), drag, release glide-to-stop, right button ignored; arrows + WASD (8 keys), diagonal normalised and not faster; blur / visibilitychange pause and release keys (no stuck key); M during play; HUD buttons never set a target; Enter/Space during play; Enter/Space on focused Play = exactly one start; Space on How/Settings/Pictures opens only that; Enter on auto-focused Done; Enter/Space on game over = one restart; Enter on Menu. Touch (iPad 1024×768, DPR 2): finger target 10 px above the finger, drag, lift, 2nd-finger Pause while steering, no ghost clicks (Pause, How to Play) |
+| rules | 112 | all pass | coin value 10 + 2·min(10, combo), combo chain/window/comboEnd, air flag, pick radius, high coins; **magnet**: spawn on the 12th coin (160–320 px from Dango, inside ARENA, off obstacles, drops from z 120, one bounce, hovers 8 ± 4), no stacking, missed → `magnetGone` after 10 s, grab by flying onto it (`magnetOn`, 8 s Normal / 10 s Easy, item life 10 / 14 s), pull of coins inside 220 px (hop, caught < 2 s, `coin.magnet`, combo kept, `stats.magnetCoins`), coins outside 220 px and the melon not pulled, timer drains in game time, 2nd grab adds time capped at 12 s, off → pulled coin let go and lands in the arena, timer frozen during clear + page turn, survives chapter change and `gotoLevel`, `reset()` clears it, 12th coin = last coin of a chapter → item at the next chapter's Go, waiting item re-placed next chapter; magnet is not a shield; pinch / invulnerability / game over / nap; melon refill, cap, spawn rules; chapter clear +50/+100; loop scaling. In game: "+20", "Combo ×5!", HUD magnet meter (pixel diff: dots fill, bar while on, dots again after), "A magnet!", grab with a mouse hold → "Magnet!" ribbon, coins fly in, it turns off; "Boing!", "+1 ♥"; all four chapters: "The end of the Palm Spring!" … banners, intro ribbons "The Rug Bazaar · Chapter 2" …, **page turn** animates (≥ 5 mid-turn frames each), renderer + weather zone, ambience per chapter (motes/ripples, wisps/glints, sand streaks, fireflies/glints), loop back to The Palm Spring; pause during the page turn freezes it; **no pause on the death frame** (Esc, blur, `pause()` all ignored; HUD hidden), P during the nap ignored, over screen (never the pause screen); restart lock ≈ 0.7 s |
+| persist | 28 | all pass | Easy default; sfx/music/difficulty/volume persist; `?mute=1` mutes the session only and is never saved; M persists; best per difficulty (`pom:best_easy/normal`), NEW!, not saved for bot / speed / level / diff / `setSpeed` runs; Reset best needs two taps; every key `pom:`; other games' `bkf:` keys ignored; corrupted / wrong-typed settings fall back to defaults |
+| pictures | 23 | all pass | 3 slots (Dango / The lucky coin / Oasis sand); good PNG via the file chooser, JPEG via `setInputFiles` → round coin sticker, huge 4000×3000 → ≤ 1600 px JPEG, very tall picture → square coin, bad text file and broken PNG → friendly toast and the old picture kept; Round / Whole picture; survive reload; drawn in game, with the magnet on and across a page turn; Reset one, Reset all → original art |
+| card | 17 | **15 pass, 2 fail** | Score Card button; 1080×1350 PNG, share text "I scored 345 in Dango's Lucky Oasis! …"; Esc closes only the card, focus back on the button; Enter/Space on the focused button open the card without a restart; **Enter/Space on the card's focused "Save picture" start a game behind the card (B1)**; Close; Play Again once; iPhone 844×390: button and the card's Close on screen, tap open/close, no ghost click |
+| layout | 163 | all pass | desktop 1280×720, iPhone 844×390 (DPR 3) and 390×844 (DPR 3), iPad 1024×768 (DPR 2), iPad Pro 1366×1024 (DPR 2), `hasTouch`/`isMobile`. Safe areas simulated on `#safeProbe` (Chromium has no notch): 47/47/21 px landscape, 47/34 portrait, 24/20 iPad Pro. Title, How/Settings/Pictures panels fit (or scroll), buttons ≥ 24 px; canvas fills the screen, backing ≤ ~1920×1080; HUD (score + magnet meter, tune meter, hearts) inside the safe area, no overlap with the pause/sound buttons, HUD buttons ≥ 44 px, arena fully visible; rotate prompt on the upright phone (waits, "Play upright anyway"), not elsewhere, and exactly when a phone is turned upright mid-game; pause / game-over panels, Play Again and Score Card on screen; hold on the field flies Dango |
+| bot | 28 (+1 suite-wide console check) | all pass | speed 16 on an iPad-sized touch context. botA (skill 1, Normal, 60 s): reached level 16 (four full stories), up to 39 magnets in one run, up to 5 coins pulled at once, 16 page turns. botB (skill 0.15, Hard, 30 s): 12 games through autorestart. No frame errors, no NaN coins, magnet time never > 12 s, particles ≤ 162 (cap 260), texts + rings ≤ 9, caches bounded (≤ 50 sprites, ≤ 4 backgrounds), ≤ 5 coins / 4 tumbles, event queue drained, heap flat, no best score written |
+
+## Bugs
+
+### B1 (P2) — Enter / Space on the Score Card's "Save picture" starts a new game behind the card
+- **Repro:** desktop browser without Web Share (Chrome on Linux/Windows, Firefox). Lose a game → click **Score Card** (or focus it and press Enter). The card opens and focuses **Save picture** (an `<a>`, because Share… is hidden). Press **Enter** or **Space**.
+- **Result:** `Game.startGame()` runs: the HUD comes back and the run starts *under* the still-open card overlay (z 60). The child plays blind until the card is closed, the download does not happen (the key event was `preventDefault`-ed), and a keyboard user who just wanted to save the picture lost the game-over screen. On iPhone/iPad with Web Share the focus goes to the Share… `<button>` and this does not happen (unless a hardware keyboard + no share support).
+- **Cause:** `game/js/main.js:207` — the game-over key handler only lets *buttons* other than Play Again keep their key: `if (f && f.tagName === 'BUTTON' && f.id !== 'btnAgain') return;`. The card's Save picture is an `<a role="button">` (`game/js/extras.js:198`, focused at `extras.js:244`), so the handler falls through to `startGame()`. Also `#scScreen` is not one of `UI.SCREENS` (`game/js/ui.js:5`), so `UI.hideAll()` in `startGame` never hides it.
+- **Fix (one of):**
+  1. `main.js:207`: ignore the key while any overlay outside the game owns the focus:
+     ```js
+     if (this.mode === 'over' && (e.code === 'Enter' || e.code === 'Space')) {
+       const f = document.activeElement;
+       if (f && f !== document.body && f.id !== 'btnAgain' && (f.closest('button, a, [role=button], input, label') || f.closest('#scScreen'))) return;
+       const sc = document.getElementById('scScreen'); if (sc && !sc.classList.contains('hidden')) return;
+       ...
+     ```
+  2. and/or in `extras.js` `ensureModal()`, extend the capture-phase keydown handler (it already eats Esc) so that while the card is open it calls `e.stopPropagation()` (without `preventDefault`) for Enter/Space too — the focused link/button still activates, the game never sees the key.
+  Also make `startGame()` hide `#scScreen` (e.g. add it to `SCREENS` or call `DailyExtras` close) so no path can leave it over a running game.
+- Failing checks: `card: Enter|Space on the card's focused control (scSave) does not start a game behind the card`.
+
+### B2 (P3) — opened from `file://` the game logs an error and the Score Card fails
+- **Repro:** open `game/index.html` directly from disk (double-click). Console: `Fetch API cannot load …/levels/palette.json. URL scheme "file" is not supported.` (`game/js/assets.js:119`; the built-in `DEFAULT_PALETTE` is used, so it looks fine). On game over, Score Card → toast "Could not make the score card" (`SecurityError: Tainted canvases may not be exported`, `extras.js:187`, because the SVGs drawn into `#game` count as cross-origin on `file://`).
+- **Impact:** none on GitHub Pages or the exe (both http). Only someone opening the file locally.
+- **Fix:** in `assets.js:119` skip the fetch when `location.protocol === 'file:'` (or inline the palette as a JS object); in `extras.js` `makeCard()` wrap `toBlob` and, on `SecurityError`, redraw the card without the game background (the plain colour fill already exists for that case).
+
+### B3 (P3) — stale project docs / names from the bee fork
+- `CLAUDE.md:4` still describes the bee game ("Dango the bee … cozy winter kitchen … bubble shield … Countertop → … Ice Cellar"), `CLAUDE.md:8` quotes the bee's QA numbers (functional 398/398), `CLAUDE.md:18` describes the shield, `CLAUDE.md:21` lists ports 49013–49043 but `app/main.go:228` uses **49513/49523/49533/49543** (correct and unique among the daily games — the doc is wrong), `CLAUDE.md:26` "the bee has no stinger".
+- `app/go.mod:1` module name `dangosfrostykitchen` (cosmetic).
+- **Fix:** rewrite the Goal/Status/Stack lines of `CLAUDE.md` for the panda/oasis/magnet game and these results; rename the module to `dangosluckyoasis`.
+
+## app/main.go (wrapper) — brief review
+Fine for its job. Embeds `web/` (`//go:embed all:web`), serves it only on `127.0.0.1` with `Cache-Control: no-store`, fixed MIME types (not the registry), fixed ports 49513–49543 with a free-port fallback (stable origin for the browser fallback), single-instance mutex + bring-to-front, WebView2 with its own data folder, browser fallback strips `?app=1`. The store validates keys (`^[a-zA-Z0-9_-]{1,64}$`), caps values at 12 MB, writes atomically (tmp + rename) under a mutex; `pomStoreAll/Set/Del/Fullscreen/Quit` match `storage.js` and `main.js`. Full screen keeps `WINDOWPLACEMENT` so a maximized window restores correctly. Only notes: B3 (go.mod name), and the file is `//go:build windows` so it was reviewed, not built or run here.
+
+## Not covered / limits
+- Real iPhone/iPad Safari (WebKit), real notch insets (`env(safe-area-inset-*)` is 0 in Chromium; the game's own probe was simulated — the HTML pause/sound buttons rely on `env()` in `style.css:376`, which could not be exercised), Web Share sheet, haptics (`navigator.vibrate`), audio by ear.
+- Heap numbers come from `performance.memory`, which is coarse in headless Chromium.

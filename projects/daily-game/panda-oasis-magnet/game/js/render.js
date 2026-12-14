@@ -15,7 +15,7 @@
   ];
   const PSIZE = { mote: [16, 16], wisp: [48, 64], firefly: [24, 24], glint: [24, 24], droplet: [16, 20], sandgrain: [24, 24], smoke: [64, 64], dust: [32, 32], sparkle: [32, 32], spark: [12, 12], ripple: [48, 24] };
   const PROP_SIZE = { jar: [96, 120], cube: [70, 56], bun: [80, 64] };
-  const COIN_COL = ['#e8a512', '#5f8fc4', '#d9622b', '#2f9e6a'];   // gold, silver-blue, copper, jade
+  const COIN_COL = ['#e8a512', '#5f8fc4', '#d9622b', '#23a58a'];   // gold, silver-blue, copper, jade
   const TURN_T = 1.2;   // s; the storybook page turn between chapters
 
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -32,6 +32,16 @@
   /* the few raster sizes a particle sprite is cached at (prewarm and draw must ask for the same key) */
   function partBox(sprite, w) { const ps = PSIZE[sprite] || [16, 16], bw = Math.ceil(ps[0] * 1.5 / 8) * 8 * (w > ps[0] * 1.5 ? 2 : 1); return [bw, bw * ps[1] / ps[0]]; }
   /* a popup's y: high above the catch point (clear of Dango's face), or under her when she is near the top */
+  /* '#rgb' / '#rrggbb' / 'rgb(…)' / 'rgba(…)' → the same colour at alpha 0 */
+  function transparent(col) {
+    let m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(col || '');
+    if (m) return 'rgba(' + parseInt(m[1] + m[1], 16) + ',' + parseInt(m[2] + m[2], 16) + ',' + parseInt(m[3] + m[3], 16) + ',0)';
+    m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(col || '');
+    if (m) return 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',0)';
+    m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(col || '');
+    if (m) return 'rgba(' + m[1] + ',' + m[2] + ',' + m[3] + ',0)';
+    return 'rgba(0,0,0,0)';
+  }
   function above(y, off) { return y - off >= 96 ? y - off : y + 30 + (off - 118); }
   function pal(zone) { const P = POM.Assets.palette || POM.Assets.DEFAULT_PALETTE; return P[SEASON_INFO[mod(zone, 4)].key] || POM.Assets.DEFAULT_PALETTE.palms; }
 
@@ -240,8 +250,10 @@
             const col = COIN_COL[e.kind || 0];
             if (wx) { wx.burst('sparkle', e.x, e.y - 22, 6); wx.burst('spark', e.x, e.y - 22, 4); }
             this.rings.push({ x: e.x, y: e.y - 22, r: 14, t: 0, life: 0.4, col: '255,232,150', w: 4 });
-            this.texts.push({ x: e.x, y: above(e.y, 118), text: '+' + e.score, t: 0, life: 0.8, col, size: 28 });
-            if (e.combo >= 2) { this.comboPop = 0; if (e.combo === 5 || e.combo % 10 === 0) this.texts.push({ x: e.x, y: above(e.y, 148), text: 'Combo ×' + e.combo + '!', t: 0, life: 0.95, col: '#e0662a', size: 24, delay: 0.06 }); }
+            // magnet catches come 4–6 in < 0.5 s: fan them out (±26 px, stepping up 20 px), smaller and shorter
+            const live = e.magnet ? this.texts.filter(t => t.t < 0.35 && /^\+\d/.test(t.text)).length : 0, slot = live % 3;
+            this.texts.push({ x: e.x + (e.magnet ? (slot - 1) * 26 : 0), y: above(e.y, 118) - (e.magnet ? slot * 20 : 0), text: '+' + e.score, t: 0, life: e.magnet ? 0.6 : 0.8, col, size: e.magnet ? 22 : 28 });
+            if (e.combo >= 2) { this.comboPop = 0; if (e.combo === 5 || e.combo % 10 === 0) this.texts.push({ x: e.x, y: e.magnet ? above(e.y, 118) - 64 : above(e.y, 148), text: 'Combo ×' + e.combo + '!', t: 0, life: 0.95, col: '#e0662a', size: e.magnet ? 22 : 24, delay: e.magnet ? 0 : 0.06 }); }
             this.meterPop = 0; this.magPop = 0;
             break;
           }
@@ -249,7 +261,7 @@
           case 'magnetSpawn':
             this.rings.push({ x: e.x, y: e.y, r: 10, t: 0, life: 0.6, col: '255,120,110', w: 4, flat: true });
             if (wx) wx.burst('sparkle', e.x, e.y - 40, 8);
-            this.texts.push({ x: e.x, y: above(e.y, 90), text: 'A magnet!', t: 0, life: 1.1, col: '#d8343a', size: 24 });
+            this.texts.push({ x: e.x, y: Math.max(110, above(e.y, 90)), text: 'A magnet!', t: 0, life: 1.1, col: '#d8343a', size: 24 });
             this.magPop = 0;
             break;
           case 'magnetOn':
@@ -261,7 +273,9 @@
             break;
           case 'magnetOff': { const T = w && w.dango; if (T) { this.rings.push({ x: T.x, y: T.y, r: 60, t: 0, life: 0.4, col: '255,190,180', w: 2, flat: true }); } break; }
           case 'magnetGone': if (wx && e.x != null) { wx.dust(e.x, e.y); wx.burst('sparkle', e.x, e.y - 24, 5); } break;
-          case 'pinch': this.shake = 0.35; this._shakeAmp = 6; this.heartPop = 0; if (wx) wx.burst('stars', e.x, e.y - 50, 7); this.texts.push({ x: e.x, y: above(e.y, 120), text: 'Boing!', t: 0, life: 0.8, col: '#d94a3a', size: 26 }); break;
+          case 'pinch': this.shake = 0.35; this._shakeAmp = 6; this.heartPop = 0; if (wx) wx.burst('stars', e.x, e.y - 50, 7); { const M = POM.MAKER, by = above(e.y, 120), onB = Math.abs(e.x - M.x) < 130 && by > M.y - 190 && by < M.y + 20;
+            // never on Burble's face (the last bump → nap happens right in front of the basin): step sideways, away from it
+            this.texts.push({ x: onB ? M.x + (e.x < M.x ? -1 : 1) * 150 : e.x, y: by, text: 'Boing!', t: 0, life: 0.8, col: '#d94a3a', size: 26 }); } break;
           case 'melonPop': this.rings.push({ x: e.x, y: e.y, r: 12, t: 0, life: 0.6, col: '255,150,150', w: 4, flat: true }); break;
           case 'melon': this.heartPop = 0; if (wx) wx.burst('sparkle', e.x, e.y - 20, 10); this.texts.push({ x: e.x, y: above(e.y, 112), text: '+1 ♥', t: 0, life: 0.9, col: '#ff4d6a', size: 28 }); break;
           case 'fade': if (wx && e.x != null) { if (wx.sink) wx.sink(e.x, e.y); else wx.dust(e.x, e.y); } break;
@@ -409,7 +423,12 @@
       const T = w.dango, tz = iz(T, a), tk = 1 / (1 + tz / 70);
       this._shadow(ix(T, a), iy(T, a) - 1, 30 * tk, 8 * tk, 0.24 * tk + 0.04);   // the carpet is wide
       for (const c of w.tumbles) { const z = iz(c, a), k = 1 / (1 + z / 60); this._shadow(ix(c, a), iy(c, a) - 1, 21 * k, 6 * k, (c.state === 'enter' ? 0.1 : 0.22) * k); }
-      for (const n of w.coins) { const z = iz(n, a), k = 1 / (1 + z / 120); this._shadow(ix(n, a), iy(n, a), 13 * k, 5 * k, 0.22 * k); }
+      const blink = (w.cfg && w.cfg.blinkTime) || (POM.CONFIG && POM.CONFIG.blinkTime) || 2;
+      for (const n of w.coins) {
+        const z = iz(n, a), k = 1 / (1 + z / 120), left = (n.life || 99) - (n.age || 0);
+        const s = n.state === 'ground' && left < blink ? 0.3 + 0.7 * clamp(left / blink, 0, 1) : 1;   // shrinks as the coin sinks (same s as _coin)
+        this._shadow(ix(n, a), iy(n, a), 13 * k * s, 5 * k * s, 0.22 * k * s);
+      }
       if (w.melon) { const m = w.melon, z = iz(m, a), k = 1 / (1 + z / 120); this._shadow(ix(m, a), iy(m, a), 13 * k, 5 * k, 0.22 * k); }
       const M = w.magnetItem; if (M) { const z = iz(M, a), k = 1 / (1 + z / 120); this._shadow(ix(M, a), iy(M, a), 15 * k, 5.5 * k, 0.24 * k); }
     }
@@ -649,11 +668,15 @@
     /* a small teal carpet with a gold border (under a custom hero picture / when the art is missing) */
     _carpet(ph, flat) {
       const g = this.g, wv = flat ? 0 : Math.sin(ph * TAU) * 4;
-      g.fillStyle = '#1fa3a0'; g.strokeStyle = '#e2b84a'; g.lineWidth = 3; g.lineJoin = 'round';
+      // a darker teal under-edge (≈ 5 px thick) so the carpet has body and grounds the picture riding it
+      g.fillStyle = '#137371'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(-40, -10 + wv); g.quadraticCurveTo(-10, -14, 34, -12); g.lineTo(44, -2 - wv * 0.6);
+      g.lineTo(44, 4 - wv * 0.6); g.quadraticCurveTo(0, 8, -32, 6 + wv); g.lineTo(-40, -4 + wv); g.closePath(); g.fill();
+      g.fillStyle = '#1fa3a0'; g.strokeStyle = '#e2b84a'; g.lineWidth = 3;
       g.beginPath(); g.moveTo(-40, -10 + wv); g.quadraticCurveTo(-10, -14, 34, -12); g.lineTo(44, -2 - wv * 0.6);
       g.quadraticCurveTo(0, 2, -32, 0 + wv); g.closePath(); g.fill(); g.stroke();
       g.strokeStyle = '#e2b84a'; g.lineWidth = 2;
-      for (const tx of [-36, -30, 40, 46]) { g.beginPath(); g.moveTo(tx, tx < 0 ? -1 + wv : -2); g.lineTo(tx - 2, (tx < 0 ? 6 + wv : 5)); g.stroke(); }
+      for (const tx of [-36, -30, 40, 46]) { g.beginPath(); g.moveTo(tx, tx < 0 ? 5 + wv : 3); g.lineTo(tx - 2, (tx < 0 ? 11 + wv : 10)); g.stroke(); }
     }
     _stars(x, y, r, n) {
       const g = this.g;
@@ -697,6 +720,7 @@
     }
     /* eased alpha for a HUD group: 0.3 while Dango (or a high coin) is behind it, so she is never hidden */
     _hudFade(id, x, y, ww, hh, w) {
+      const S = this._hudT; if (S && S.k !== 1) { x = S.left + (x - S.left) * S.k; y = S.top + (y - S.top) * S.k; ww *= S.k; hh *= S.k; }
       const T = w.dango, a = w.alpha || 0, bx = ix(T, a), by = iy(T, a) - iz(T, a);
       let hit = bx + 40 > x && bx - 40 < x + ww && by - 74 < y + hh && by + 4 > y;
       if (!hit) for (const n of w.coins) { const fy = iy(n, a) - 22 - iz(n, a), fx = ix(n, a); if (fx + 20 > x && fx - 20 < x + ww && fy - 20 < y + hh && fy + 20 > y) { hit = true; break; } }
@@ -704,11 +728,25 @@
       F[id] = cur + ((hit ? 0.3 : 1) - cur) * Math.min(1, dt * 10);
       return F[id];
     }
-    _hud(w) {
-      const g = this.g, sf = this.safe || { l: 0, r: 0, t: 0 }, P = pal(this.vis.cur), F = this._font();
+    /* HUD geometry in logical px. On an upright phone the whole HUD is drawn k× bigger (≤ 1.5, as much as fits
+     * between the left edge and the pause/sound buttons), scaled about (left, top); `right` is in the scaled space. */
+    hudLayout(w) {
+      const sf = this.safe || { l: 0, r: 0, t: 0 };
       const top = (this.portrait ? -this.oy + sf.t : Math.max(-this.oy + sf.t, -64)) + 8;
       const left = Math.max(12, -this.ox + sf.l + 12);
-      const right = Math.min(LW + this.ox - sf.r - 12, this.hudRight != null ? this.hudRight : LW - 110);
+      const right0 = Math.min(LW + this.ox - sf.r - 12, this.hudRight != null ? this.hudRight : LW - 110);
+      let k = 1;
+      if (this.portrait && this.cssScale < 0.625) {
+        const n = (w && w.maxHearts) || 3, need = 168 + 18 + 120 + 22 + n * 28 + 18;   // score, meter (min), hearts
+        k = clamp((right0 - left) / need, 1, 1.5);
+      }
+      return { top, left, right: left + (right0 - left) / k, k };
+    }
+    _hud(w) {
+      const g = this.g, P = pal(this.vis.cur), F = this._font();
+      const L = this.hudLayout(w), top = L.top, left = L.left, right = L.right;
+      this._hudT = L;
+      if (L.k !== 1) { g.translate(left, top); g.scale(L.k, L.k); g.translate(-left, -top); }
       g.textBaseline = 'middle';
       // score (+ the magnet meter under it)
       g.globalAlpha = this._hudFade('L', left, top, 168, 76, w);
@@ -771,11 +809,11 @@
           g.fillStyle = low ? '#ffd0c8' : '#ff6a5e'; rr(g, bx, by, Math.max(bh, bw * k), bh, 5); g.fill();
           g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; rr(g, bx, by, bw, bh, 5); g.stroke();
         } else {
-          const step = every > 1 ? Math.min(11, 122 / (every - 1)) : 0;
+          const step = every > 1 ? Math.min(11.2, 120 / (every - 1)) : 0;
           for (let i = 0; i < every; i++) {
-            const on = i < nOn, cx = left + 38 + i * step, cyy = sy + 13;
-            g.fillStyle = on ? '#ffcf4a' : 'rgba(255,255,255,.35)';
-            g.beginPath(); g.arc(cx, cyy, on ? 4.6 : 3.6, 0, TAU); g.fill();
+            const on = i < nOn, cx = left + 37 + i * step, cyy = sy + 13;
+            g.fillStyle = on ? '#ffcf4a' : 'rgba(255,255,255,.4)';
+            g.beginPath(); g.arc(cx, cyy, on ? 5.2 : 4.2, 0, TAU); g.fill();
             if (on) { g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke(); }
           }
         }
@@ -788,7 +826,9 @@
         const k = b.t, life = b.life, ain = Math.min(1, k / 0.18), aout = life < 50 ? Math.min(1, (life - k) / 0.3) : 1;
         const al = clamp(Math.min(ain, aout), 0, 1); if (al <= 0) return;
         const sc = 0.7 + 0.3 * Math.min(1, k / 0.18) + (k < 0.3 ? Math.sin(k / 0.3 * Math.PI) * 0.06 : 0);
-        g.save(); g.globalAlpha = al; g.translate(LW / 2, y); g.scale(sc, sc);
+        const ga = b.ga == null ? 1 : b.ga, gt = b.ghost ? 0.35 : 1;
+        b.ga = ga + (gt - ga) * Math.min(1, Math.min(0.05, this._dtLast || 0.016) * 10);   // eased like the HUD
+        g.save(); g.globalAlpha = al * b.ga; g.translate(LW / 2, y); g.scale(sc, sc);
         g.font = '900 ' + (big ? 46 : 36) + 'px ' + F; g.textAlign = 'center'; g.textBaseline = 'middle';
         const tw = g.measureText(b.text).width, bw = tw + 64, bh = big ? 70 : 58;
         g.fillStyle = 'rgba(0,0,0,.2)'; rr(g, -bw / 2, -bh / 2 + 5, bw, bh, bh / 2); g.fill();
@@ -804,8 +844,10 @@
       };
       if (mode === 'title') return;
       // banners sit in the top third, above the maker (Dango starts at the bottom)
-      const side = b => {   // pick the half of the screen away from Dango when the banner starts, then keep it
-        if (b.y == null) { const w = this.world, T = w && w.dango; b.y = T && (T.y - (T.z || 0)) < 250 ? 420 : 127; }
+      const side = b => {   // pick the half of the screen away from Dango when the banner starts, then keep it …
+        const w = this.world, T = w && w.dango, ty = T ? T.y - (T.z || 0) : 999;
+        if (b.y == null) b.y = ty < 250 ? 420 : 127;
+        b.ghost = !!T && Math.abs(ty - 40 - b.y) < 70 && Math.abs(T.x - LW / 2) < 270;   // … but fade it to 35 % while Dango's head is under it
         return b.y;
       };
       if (this.banner) draw(this.banner, side(this.banner), true);
@@ -814,7 +856,8 @@
 
     _seaBlend(col) {
       const g = this.g, F = 48;
-      const grad = (x0, y0, x1, y1) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, col); q.addColorStop(1, 'rgba(127,135,148,0)'); return q; };
+      const clear = transparent(col);   // the same colour at alpha 0 (a grey 'transparent' made a bluish band)
+      const grad = (x0, y0, x1, y1) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, col); q.addColorStop(1, clear); return q; };
       if (this.oy > 1) {
         g.fillStyle = grad(0, 0, 0, -F); g.fillRect(-this.ox, -F, this.VW, F);
         g.fillStyle = grad(0, LH, 0, LH + F); g.fillRect(-this.ox, LH, this.VW, F);

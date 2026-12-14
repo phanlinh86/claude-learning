@@ -492,7 +492,7 @@ test('magnet item: every 12th coin; reachable spot 160–320 px from Dango; drop
       ok(g && g.x === it.x && g.y === it.y, 'magnetGone {x,y}'); eq(w.stats.magnetsMissed, 1);
     }
   }
-  eq(POM.DIFFICULTY.easy.magnetItemLife, 14); eq(POM.DIFFICULTY.easy.magnetTime, 10);
+  eq(POM.DIFFICULTY.easy.magnetItemLife, 20); eq(POM.DIFFICULTY.easy.magnetTime, 10);
   eq(C.magnetItemLife, 10); eq(C.magnetTime, 8);
   return spots + ' spawns checked';
 });

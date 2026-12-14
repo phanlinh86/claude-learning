@@ -88,6 +88,7 @@
     startGame() {
       POM.Audio.unlock();
       { const t = document.getElementById('toast'); if (t) t.classList.add('hidden'); }
+      { const sc = document.getElementById('scScreen'); if (sc) sc.classList.add('hidden'); }   // never leave the Score Card over a run
       this.runDifficulty = this.difficulty();
       const lv = params.has('level') ? Math.max(0, num('level', 0) | 0) : 0;
       this.world = this.makeWorld(null, false, lv);
@@ -204,7 +205,14 @@
           if (DIRS[e.code]) { e.preventDefault(); POM.Audio.unlock(); this._keys[DIRS[e.code]] = true; this._syncAxis(); return; }
           if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); return; }
         }
-        if (this.mode === 'over' && (e.code === 'Enter' || e.code === 'Space')) { const f = document.activeElement; if (f && f.tagName === 'BUTTON' && f.id !== 'btnAgain') return; e.preventDefault(); if (!e.repeat && this.canRestart()) this.startGame(); return; }
+        if (this.mode === 'over' && (e.code === 'Enter' || e.code === 'Space')) {
+          // a focused control other than Play Again (e.g. the Score Card's "Save picture" link) keeps its key,
+          // and nothing restarts the game while the Score Card is open over the game-over screen
+          const f = document.activeElement, sc = document.getElementById('scScreen');
+          if (sc && !sc.classList.contains('hidden')) return;
+          if (f && f !== document.body && f.id !== 'btnAgain' && f.closest && (f.closest('button, a, [role=button], input, select, label') || f.closest('#scScreen'))) return;
+          e.preventDefault(); if (!e.repeat && this.canRestart()) this.startGame(); return;
+        }
         if (this.mode === 'title' && ui === 'scrTitle' && (e.code === 'Space' || e.code === 'Enter')) {
           const f = document.activeElement;
           if (f && f.tagName === 'BUTTON' && f.id !== 'btnPlay') return;
