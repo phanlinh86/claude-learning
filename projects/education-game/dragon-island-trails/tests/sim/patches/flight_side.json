@@ -1,0 +1,3 @@
+[{"file": "world.js",
+  "old": "      tx = dp.x - cfg.flyBehind * H * dx; ty = dp.y - cfg.flyUp * H - 0.5 * cfg.flyBehind * H * dy;",
+  "new": "      var up = Math.max(0, -dy);   // climbing: never sit ON the route above the spark — slide back-and-aside instead of down\n      tx = dp.x - cfg.flyBehind * H * dx - (cfg.flySide || 0) * H * up * F.dir; ty = dp.y - cfg.flyUp * H - 0.5 * cfg.flyBehind * H * Math.max(0, dy);"}]

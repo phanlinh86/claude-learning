@@ -1,0 +1,17 @@
+[
+ {
+  "file": "world.js",
+  "old": "    F._home = { x0: F.x, y0: F.y, B: ballistic(F.y, Pp.y, this.cfg.homeArc) };",
+  "new": "    var c9 = this.cfg, dH = hyp(Pp.x - F.x, Pp.y - F.y);   // the trip home takes longer when it is longer (\u2264 homeV px/s on average)\n    F._home = { x0: F.x, y0: F.y, B: ballistic(F.y, Pp.y, c9.homeArc), T: c9.homeV > 0 ? clamp(dH / c9.homeV, c9.homeTime, c9.homeTimeMax || c9.homeTime) : c9.homeTime };"
+ },
+ {
+  "file": "world.js",
+  "old": "uh = clamp(F.t / cfg.homeTime, 0, 1)",
+  "new": "uh = clamp(F.t / (Hm.T || cfg.homeTime), 0, 1)"
+ },
+ {
+  "file": "world.js",
+  "old": "      } else if (F.state !== 'perch') { F.x += F.vx * h; F.y += F.vy * h; }",
+  "new": "      } else if (F.state !== 'perch') {\n        if (cfg.flyVMax > 0) { var vv = hyp(F.vx, F.vy); if (vv > cfg.flyVMax) { F.vx *= cfg.flyVMax / vv; F.vy *= cfg.flyVMax / vv; } }   // a swoop, never a zip\n        F.x += F.vx * h; F.y += F.vy * h;\n      }"
+ }
+]

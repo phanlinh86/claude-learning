@@ -1,0 +1,32 @@
+[
+ {
+  "file": "world.js",
+  "old": "      tx = dp.x - cfg.flyBehind * H * dx; ty = dp.y - cfg.flyUp * H - 0.5 * cfg.flyBehind * H * dy;",
+  "new": "      var up = Math.max(0, -dy);   // climbing: never sit ON the route above the spark \u2014 slide back-and-aside instead of down\n      tx = dp.x - cfg.flyBehind * H * dx - (cfg.flySide || 0) * H * up * F.dir; ty = dp.y - cfg.flyUp * H - 0.5 * cfg.flyBehind * H * Math.max(0, dy);"
+ },
+ {
+  "file": "world.js",
+  "old": "      this._dropShow(q.x, q.y);\n      this._flyStart();\n    }\n    this._afterProgress(before);",
+  "new": "      this._dropShow(q.x, q.y);\n      if (cfg.takeoffOnSlide && this.bon.fly.state === 'perch') p.flyWait = true; else this._flyStart();\n    }\n    if (p.flyWait && p.moved >= cfg.nameTapMove) { p.flyWait = false; this._flyStart(); }\n    this._afterProgress(before);"
+ },
+ {
+  "file": "world.js",
+  "old": "    F._home = { x0: F.x, y0: F.y, B: ballistic(F.y, Pp.y, this.cfg.homeArc) };",
+  "new": "    var c9 = this.cfg, dH = hyp(Pp.x - F.x, Pp.y - F.y);   // the trip home takes longer when it is longer (\u2264 homeV px/s on average)\n    F._home = { x0: F.x, y0: F.y, B: ballistic(F.y, Pp.y, c9.homeArc), T: c9.homeV > 0 ? clamp(dH / c9.homeV, c9.homeTime, c9.homeTimeMax || c9.homeTime) : c9.homeTime };"
+ },
+ {
+  "file": "world.js",
+  "old": "uh = clamp(F.t / cfg.homeTime, 0, 1)",
+  "new": "uh = clamp(F.t / (Hm.T || cfg.homeTime), 0, 1)"
+ },
+ {
+  "file": "world.js",
+  "old": "      } else if (F.state !== 'perch') { F.x += F.vx * h; F.y += F.vy * h; }",
+  "new": "      } else if (F.state !== 'perch') {\n        if (cfg.flyVMax > 0) { var vv = hyp(F.vx, F.vy); if (vv > cfg.flyVMax) { F.vx *= cfg.flyVMax / vv; F.vy *= cfg.flyVMax / vv; } }   // a swoop, never a zip\n        F.x += F.vx * h; F.y += F.vy * h;\n      }"
+ },
+ {
+  "file": "world.js",
+  "old": "long = this.round >= cfg.chapterMinRounds && el > cfg.chapterTimeLimit;",
+  "new": "long = (this.round >= cfg.chapterMinRounds && el > cfg.chapterTimeLimit) || (cfg.chapterHardLimit > 0 && this.round >= 2 && el > cfg.chapterHardLimit);"
+ }
+]

@@ -1,0 +1,27 @@
+[
+ {
+  "file": "i18n.js",
+  "old": "'splash': ['WHEE! Loop-the-loop!', 'Look, Bon flies a loop! Sparkle fireworks!', 'Up, up and around! Sparkle fireworks!'],",
+  "new": "'splash': ['WHEE! Loop-the-loop!', 'Sparkle fireworks!', 'Up and around! Whee!'],"
+ },
+ {
+  "file": "i18n.js",
+  "old": "'splash': ['V\u00daT! Bon bay nh\u00e0o l\u1ed9n!', 'Nh\u00ecn k\u00eca, Bon bay m\u1ed9t v\u00f2ng! Ph\u00e1o b\u00f4ng l\u1ea5p l\u00e1nh!', 'Bay l\u00ean, l\u1ed9n m\u1ed9t v\u00f2ng! Ph\u00e1o b\u00f4ng l\u1ea5p l\u00e1nh!'],",
+  "new": "'splash': ['V\u00daT! Bon nh\u00e0o l\u1ed9n!', 'Ph\u00e1o b\u00f4ng l\u1ea5p l\u00e1nh!', 'Bay m\u1ed9t v\u00f2ng n\u00e8!'],"
+ },
+ {
+  "file": "main.js",
+  "old": "case 'mole': DT.Audio.play('moleUp'); if (!moleSaid && canInterrupt()) {",
+  "new": "case 'mole': DT.Audio.play('moleUp'); if (!moleSaid && world.interactive && canInterrupt()) {"
+ },
+ {
+  "file": "main.js",
+  "old": "if (!butterflySaid && canInterrupt()) {",
+  "new": "if (!butterflySaid && world.interactive && canInterrupt()) {"
+ },
+ {
+  "file": "world.js",
+  "old": "loopCrouch: 0.1, loopClimb: 0.3, bonLoopTime: 1.1, loopDescend: 0.32, loopTail: 0.2,",
+  "new": "loopCrouch: 0.1, loopClimb: 0.25, bonLoopTime: 0.9, loopDescend: 0.28, loopTail: 0.1,"
+ }
+]

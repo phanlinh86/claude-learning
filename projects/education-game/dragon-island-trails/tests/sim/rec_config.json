@@ -1,0 +1,2 @@
+{"flyUp": 0.9, "flySide": 0.5, "takeoffOnSlide": true, "flyVMax": 1000, "homeV": 700, "homeTime": 0.55, "homeTimeMax": 1.1,
+ "loopClimb": 0.25, "bonLoopTime": 0.9, "loopDescend": 0.28, "loopTail": 0.1, "chapterHardLimit": 90}

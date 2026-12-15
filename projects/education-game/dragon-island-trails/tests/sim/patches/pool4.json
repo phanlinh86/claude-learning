@@ -1,0 +1,1 @@
+[{"file": "content.js", "old": "    4: ['colors', 'size', 'shapes', 'count', 'animals'],", "new": "    4: ['colors', 'shapes', 'count', 'animals', 'size'],"}]
