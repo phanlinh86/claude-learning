@@ -1,0 +1,7 @@
+{
+  "rec": {
+    "easy":   { "counterBounceVy": -600, "cleanBonus": 20 },
+    "normal": { "gemsPerBattery": 35 },
+    "hard":   {}
+  }
+}

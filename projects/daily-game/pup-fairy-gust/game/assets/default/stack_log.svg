@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 70" width="150" height="70">
+<clipPath id="k1"><path d="M14,6 L128,6 L128,70 L14,70 Q8,70 8,64 L8,12 Q8,6 14,6 Z"/></clipPath>
+<path d="M14,6 L128,6 L128,70 L14,70 Q8,70 8,64 L8,12 Q8,6 14,6 Z" fill="#7c5e48"/>
+<g clip-path="url(#k1)"><g transform="translate(-2 -3)"><path d="M14,6 L128,6 L128,70 L14,70 Q8,70 8,64 L8,12 Q8,6 14,6 Z" fill="#9a7a62"/></g>
+<path d="M14,30 C44,28 74,32 104,30" fill="none" stroke="#7c5e48" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M30,44 C60,42 90,46 120,44" fill="none" stroke="#7c5e48" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M12,58 C42,56 72,60 102,58" fill="none" stroke="#7c5e48" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M16,24 L90,24" stroke="#c4a68a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<path d="M14,6 L128,6 L128,70 L14,70 Q8,70 8,64 L8,12 Q8,6 14,6 Z" fill="none" stroke="#4f3828" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k2"><ellipse cx="128" cy="38" rx="16" ry="32"/></clipPath>
+<ellipse cx="128" cy="38" rx="16" ry="32" fill="#d8b884"/>
+<g clip-path="url(#k2)"><g transform="translate(2 -2)"><ellipse cx="128" cy="38" rx="16" ry="32" fill="#ecd3a6"/></g>
+<ellipse cx="128" cy="38" rx="10.5" ry="22" fill="none" stroke="#c9a272" stroke-width="2"/><ellipse cx="128" cy="38" rx="5.4" ry="12" fill="none" stroke="#c9a272" stroke-width="2"/><ellipse cx="128" cy="38" rx="1.6" ry="3.4" fill="#c9a272"/>
+</g>
+<ellipse cx="128" cy="38" rx="16" ry="32" fill="none" stroke="#4f3828" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k3"><path d="M8,6 L124,6 L124,12 L108,12 Q102,19.2 96,12 L70,12 Q61,25 52,12 L32,12 Q25,21 18,12 L8,12 Z"/></clipPath>
+<path d="M8,6 L124,6 L124,12 L108,12 Q102,19.2 96,12 L70,12 Q61,25 52,12 L32,12 Q25,21 18,12 L8,12 Z" fill="#55a04f"/>
+<g clip-path="url(#k3)"><g transform="translate(-1 -1.4)"><path d="M8,6 L124,6 L124,12 L108,12 Q102,19.2 96,12 L70,12 Q61,25 52,12 L32,12 Q25,21 18,12 L8,12 Z" fill="#74c065"/></g>
+<path d="M14,8.4 L48.6,8.4" stroke="#c3eba0" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<path d="M8,6 L124,6 L124,12 L108,12 Q102,19.2 96,12 L70,12 Q61,25 52,12 L32,12 Q25,21 18,12 L8,12 Z" fill="none" stroke="#346b36" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k4"><path d="M20,70 Q22,60 32,62 Q38,56 46,64 Q52,62 54,70 Z"/></clipPath>
+<path d="M20,70 Q22,60 32,62 Q38,56 46,64 Q52,62 54,70 Z" fill="#55a04f"/>
+<g clip-path="url(#k4)"><g transform="translate(-1 -1.4)"><path d="M20,70 Q22,60 32,62 Q38,56 46,64 Q52,62 54,70 Z" fill="#74c065"/></g>
+</g>
+<path d="M20,70 Q22,60 32,62 Q38,56 46,64 Q52,62 54,70 Z" fill="none" stroke="#346b36" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="82" cy="4.6" r="3.2" fill="#ffffff" stroke="#346b36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="82" cy="4.6" r="1.2" fill="#fff3a0" />
+</svg>

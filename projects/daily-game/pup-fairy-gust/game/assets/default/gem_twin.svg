@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<circle cx="32" cy="32" r="30" fill="#fff8d6" opacity="0.35"/><circle cx="32" cy="32" r="25.5" fill="#fff8d6" opacity="0.6"/>
+<path d="M10,14 C20,9 36,9 50,14" fill="none" stroke="#583c22" stroke-width="7.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M10,14 C20,9 36,9 50,14" fill="none" stroke="#a7825e" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M10,14 C20,9 36,9 50,14" fill="none" stroke="#d6b58e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.7" transform="translate(-1.4 0)"/>
+<path d="M23,12 C21,18 21,22 22,26 M41,12 C44,20 44,24 43,30" fill="none" stroke="#2d6231" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M23,12 C21,18 21,22 22,26 M41,12 C44,20 44,24 43,30" fill="none" stroke="#62b05a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M23,12 C21,18 21,22 22,26 M41,12 C44,20 44,24 43,30" fill="none" stroke="#b0e195" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.7" transform="translate(-1.4 0)"/>
+<clipPath id="k1"><path d="M33,11 Q43.78,14.06 50,3 Q37.52,0.74 33,11 Z"/></clipPath>
+<path d="M33,11 Q43.78,14.06 50,3 Q37.52,0.74 33,11 Z" fill="#478f45"/>
+<g clip-path="url(#k1)"><g transform="translate(-1 -1.5)"><path d="M33,11 Q43.78,14.06 50,3 Q37.52,0.74 33,11 Z" fill="#62b05a"/></g>
+</g>
+<path d="M33,11 Q43.78,14.06 50,3 Q37.52,0.74 33,11 Z" fill="none" stroke="#2d6231" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M33,11 L46.6,4.6" fill="none" stroke="#2d6231" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.6"/>
+<clipPath id="k2"><polygon points="14.8,27.22 27.2,27.22 34.64,35.28 21,52.64 7.36,35.28"/></clipPath>
+<polygon points="14.8,27.22 27.2,27.22 34.64,35.28 21,52.64 7.36,35.28" fill="#21b064"/>
+<g clip-path="url(#k2)"><g transform="translate(-0.93 -1.24)"><polygon points="14.8,27.22 27.2,27.22 34.64,35.28 21,52.64 7.36,35.28" fill="#3fdc85"/></g>
+<polygon points="21,35.28 34.64,35.28 21,52.64" fill="#21b064"/>
+<polygon points="14.8,27.22 18.52,35.28 7.36,35.28" fill="#d4ffe4" opacity="0.75"/>
+<polygon points="14.8,27.22 27.2,27.22 23.48,35.28 18.52,35.28" fill="#3fdc85"/>
+<path d="M7.36,35.28 L34.64,35.28" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M14.8,27.22 L18.52,35.28 L21,52.64" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M27.2,27.22 L23.48,35.28 L21,52.64" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M12.94,35.28 L21,52.64 L29.06,35.28" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M11.7,34.04 L16.04,29.08" stroke="#ffffff" stroke-width="1.61" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<polygon points="14.8,27.22 27.2,27.22 34.64,35.28 21,52.64 7.36,35.28" fill="none" stroke="#11683a" stroke-width="3.57" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k3"><polygon points="36.8,31.22 49.2,31.22 56.64,39.28 43,56.64 29.36,39.28"/></clipPath>
+<polygon points="36.8,31.22 49.2,31.22 56.64,39.28 43,56.64 29.36,39.28" fill="#21b064"/>
+<g clip-path="url(#k3)"><g transform="translate(-0.93 -1.24)"><polygon points="36.8,31.22 49.2,31.22 56.64,39.28 43,56.64 29.36,39.28" fill="#3fdc85"/></g>
+<polygon points="43,39.28 56.64,39.28 43,56.64" fill="#21b064"/>
+<polygon points="36.8,31.22 40.52,39.28 29.36,39.28" fill="#d4ffe4" opacity="0.75"/>
+<polygon points="36.8,31.22 49.2,31.22 45.48,39.28 40.52,39.28" fill="#3fdc85"/>
+<path d="M29.36,39.28 L56.64,39.28" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M36.8,31.22 L40.52,39.28 L43,56.64" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M49.2,31.22 L45.48,39.28 L43,56.64" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M34.94,39.28 L43,56.64 L51.06,39.28" fill="none" stroke="#11683a" stroke-width="0.99" opacity="0.55" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M33.7,38.04 L38.04,33.08" stroke="#ffffff" stroke-width="1.61" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<polygon points="36.8,31.22 49.2,31.22 56.64,39.28 43,56.64 29.36,39.28" fill="none" stroke="#11683a" stroke-width="3.57" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M53,23.8 Q53.92,27.08 57.2,28 Q53.92,28.92 53,32.2 Q52.08,28.92 48.8,28 Q52.08,27.08 53,23.8 Z" fill="#ffffff"/>
+</svg>

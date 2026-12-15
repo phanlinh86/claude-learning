@@ -1,0 +1,5 @@
+{
+  "bounce600": { "easy": { "counterBounceVy": -600 } },
+  "bounce650": { "easy": { "counterBounceVy": -650 } },
+  "bounce700": { "easy": { "counterBounceVy": -700 } }
+}

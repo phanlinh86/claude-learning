@@ -1,0 +1,34 @@
+{
+  "sunny": {
+    "tint": "#fff2c4",
+    "tintAlpha": 0.06,
+    "sky": "#a8dcf0",
+    "music": "warm",
+    "banner": "#e2b93b",
+    "title": "Sunny Glade"
+  },
+  "rainy": {
+    "tint": "#8ea6c0",
+    "tintAlpha": 0.12,
+    "sky": "#a3b4c5",
+    "music": "soft",
+    "banner": "#5b93c7",
+    "title": "Rainy Hollow"
+  },
+  "windy": {
+    "tint": "#dcf2f0",
+    "tintAlpha": 0.08,
+    "sky": "#8fd0ee",
+    "music": "breezy",
+    "banner": "#4fa88c",
+    "title": "Windy Ridge"
+  },
+  "snowy": {
+    "tint": "#2e3f80",
+    "tintAlpha": 0.22,
+    "sky": "#22306a",
+    "music": "lullaby",
+    "banner": "#7385dc",
+    "title": "Snowy Moonwood"
+  }
+}
