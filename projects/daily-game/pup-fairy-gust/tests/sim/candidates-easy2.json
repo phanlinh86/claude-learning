@@ -1,0 +1,7 @@
+{
+  "b600":          { "easy": { "counterBounceVy": -600 } },
+  "b600_apb8":     { "easy": { "counterBounceVy": -600, "gemsPerBattery": 8 } },
+  "b700_apb8":     { "easy": { "counterBounceVy": -700, "gemsPerBattery": 8 } },
+  "b600_apb8_bat5":  { "easy": { "counterBounceVy": -600, "gemsPerBattery": 8, "batteries": 5, "maxBatteries": 5 } },
+  "b600_apb10_bat5": { "easy": { "counterBounceVy": -600, "gemsPerBattery": 10, "batteries": 5, "maxBatteries": 5 } }
+}
