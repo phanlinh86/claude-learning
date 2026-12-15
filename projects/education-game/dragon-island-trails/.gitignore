@@ -1,0 +1,7 @@
+tests/out/
+node_modules/
+__pycache__/
+tests/sim/out/*.json
+docs/reports/visual/
+tests/sim/out/*.json
+tests/sim/out/*.txt

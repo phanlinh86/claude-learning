@@ -1,0 +1,18 @@
+{
+ "_about": "Bon near paw (claw) tip per frame, [x, y] in the 0 0 300 300 viewBox. Standing frames: feet anchor (150,292). \"point\" is the near paw pointing up-right with one claw out (use it for the hint); \"wave\" gives the waving FAR paw; \"title\" gives the near paw holding the rolled map. fly / fly2: CENTRE anchor = flyAnchor (150,150); \"mouth\" = where the sparkle breath leaves his mouth in the fly frames (breathe forward-down from there). Paw radius ~11 px at viewBox scale.",
+ "idle": [193, 246],
+ "blink": [193, 246],
+ "talk": [203, 239],
+ "happy": [212, 227],
+ "cheer": [139, 167],
+ "think": [208, 174],
+ "oops": [215, 220],
+ "wave": [247, 180],
+ "point": [225, 184],
+ "splash": [216, 167],
+ "title": [211, 229],
+ "fly": [187, 195],
+ "fly2": [187, 195],
+ "mouth": {"fly": [213, 157], "fly2": [213, 157]},
+ "flyAnchor": [150, 150]
+}

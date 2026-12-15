@@ -1,0 +1,3 @@
+[{"file": "world.js",
+  "old": "      this._dropShow(q.x, q.y);\n      this._flyStart();\n    }\n    this._afterProgress(before);",
+  "new": "      this._dropShow(q.x, q.y);\n      if (cfg.takeoffOnSlide && this.bon.fly.state === 'perch') p.flyWait = true; else this._flyStart();\n    }\n    if (p.flyWait && p.moved >= cfg.nameTapMove) { p.flyWait = false; this._flyStart(); }\n    this._afterProgress(before);"}]

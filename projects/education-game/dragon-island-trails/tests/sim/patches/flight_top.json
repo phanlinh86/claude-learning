@@ -1,0 +1,7 @@
+[
+ {
+  "file": "world.js",
+  "old": "    return { x: clamp(tx, bd.x0, bd.x1), y: clamp(ty, bd.y0, bd.y1) };",
+  "new": "    var over = bd.y0 - ty;   // no room above the spark (top of the screen): step back along the route instead of sinking onto it\n    if (over > 0 && cfg.flyTopSide > 0) tx -= (F.dir || 1) * cfg.flyTopSide * Math.min(over, 0.8 * H);\n    return { x: clamp(tx, bd.x0, bd.x1), y: clamp(ty, bd.y0, bd.y1) };"
+ }
+]

@@ -1,0 +1,3 @@
+[{"file": "world.js",
+  "old": "long = this.round >= cfg.chapterMinRounds && el > cfg.chapterTimeLimit;",
+  "new": "long = (this.round >= cfg.chapterMinRounds && el > cfg.chapterTimeLimit) || (cfg.chapterHardLimit > 0 && this.round >= 2 && el > cfg.chapterHardLimit);"}]

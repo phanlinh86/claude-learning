@@ -1,0 +1,6 @@
+[{"file": "world.js",
+  "old": "      tx = dp.x - cfg.flyBehind * H * dx; ty = dp.y - cfg.flyUp * H - 0.5 * cfg.flyBehind * H * dy;",
+  "new": "      var up = Math.max(0, -dy);   // climbing: never sit ON the route above the spark — slide back-and-aside instead of down\n      tx = dp.x - cfg.flyBehind * H * dx - (cfg.flySide || 0) * H * up * F.dir; ty = dp.y - cfg.flyUp * H - 0.5 * cfg.flyBehind * H * Math.max(0, dy);"},
+ {"file": "world.js",
+  "old": "      this._dropShow(q.x, q.y);\n      this._flyStart();\n    }\n    this._afterProgress(before);",
+  "new": "      this._dropShow(q.x, q.y);\n      if (cfg.takeoffOnSlide && this.bon.fly.state === 'perch') p.flyWait = true; else this._flyStart();\n    }\n    if (p.flyWait && p.moved >= cfg.nameTapMove) { p.flyWait = false; this._flyStart(); }\n    this._afterProgress(before);"}]
