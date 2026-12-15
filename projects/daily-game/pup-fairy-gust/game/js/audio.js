@@ -1,6 +1,6 @@
 /* ZWW.Audio — every sound is synthesized with WebAudio (no audio files, nothing to license).
  * SFX: a propeller "fwip" per puff, a gem chime that climbs the scale as the run grows, a soft "bonk-boing" bump,
- * a charge-up arpeggio for a battery, an air-vent hiss, a fan ding + wind whoosh; a toy-factory groove per storybook chapter
+ * a charge-up arpeggio for a battery, a puffball hiss, a glow-cap ding + wind whoosh; a gentle forest tune per weather level
  * (music box over a soft pad; rain plinks, breezy whistles, a 6/8 lullaby with bells at night). Unlocks on the first gesture (iOS). */
 (function (ZWW) {
   'use strict';

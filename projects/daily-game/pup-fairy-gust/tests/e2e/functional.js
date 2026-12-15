@@ -1,6 +1,6 @@
 // Functional QA suite for Ziggy's Windy Wood (Playwright + Chromium, file:// URL).
-// Run from the project folder:  node tests/e2e/functional.js        (≈ 7 min; prints PASS/FAIL per check)
-// Sections: menus, focus, inputs, scoring, settings, pictures, layout, wind, autopause, text, soak
+// Run from the project folder:  node tests/e2e/functional.js        (≈ 8 min; prints PASS/FAIL per check)
+// Sections: menus, focus, inputs, scoring, settings, pictures, layout, wind, autopause, doubletap, text, assets, weather, gemwind, soak
 // Optional: node tests/e2e/functional.js --only=wind,scoring        (run some sections)
 //           --soak=60                                               (seconds of the high-speed bot run)
 // Exit code 1 when any check fails. The suite never changes the game; it drives it through the
@@ -158,7 +158,7 @@ async function section(name, fn) {
     check('game over reached', await forceOver(p));
     check('game over screen shown', await current(p) === 'scrOver' && await p.isVisible('#scrOver'));
     const ot = await p.textContent('#scrOver .over-title');
-    check('game over title fits the factory story (no kitchen "Soup\'s on!")', !/soup|kitchen|pot|ladle/i.test(ot), ot);
+    check('game over title fits the forest story (no factory/kitchen words)', !/soup|kitchen|pot|ladle|factory|conveyor|rusty|fox/i.test(ot), ot);
     await sleep(800);
     await p.click('#btnOverMenu'); await sleep(200);
     check('game over → Menu → title', await mode(p) === 'title');
@@ -326,6 +326,36 @@ async function section(name, fn) {
     }
   });
 
+  // ------------------------------------------------------------------ touch double-trigger: Play / Play Again tapped twice
+  await section('doubletap', async () => {
+    const t = await open({ ...devices['iPhone 13 landscape'] }, 'mute=1&seed=3');
+    await sleep(400);
+    const center = async sel => { const r = await t.locator(sel).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    const [px, py] = await center('#btnPlay');
+    await t.touchscreen.tap(px, py); await sleep(250);
+    let c = await counts(t);
+    check('touch: one tap on Play → ready, started once, no puff (no ghost click)', c.starts === 1 && c.mode === 'ready' && c.calls === 0, c);
+    await t.evaluate(() => ZWW.debug.toTitle ? ZWW.debug.toTitle() : ZWW.Game.toTitle()); await sleep(300);
+    await t.evaluate(() => { ZWW.Game._startCalls = 0; ZWW.Game._flapCalls = 0; });
+    await t.touchscreen.tap(px, py); await sleep(60); await t.touchscreen.tap(px, py); await sleep(300);
+    c = await counts(t);
+    check('touch: double tap on Play → started exactly once (2nd tap may only puff once)', c.starts === 1 && c.calls <= 1 && (c.mode === 'ready' || c.mode === 'playing'), c);
+    if (c.mode === 'ready') { await t.evaluate(() => ZWW.debug.flap()); await waitMode(t, 'playing'); }
+    await calm(t);
+    await forceOver(t);
+    await t.evaluate(() => { ZWW.Game._startCalls = 0; });
+    const [ax, ay] = await center('#btnAgain');
+    await t.touchscreen.tap(ax, ay); await sleep(40); await t.touchscreen.tap(ax, ay); await sleep(100);
+    c = await counts(t);
+    check('touch: taps on Play Again within the 0.7 s lock do nothing', c.starts === 0 && c.mode === 'over', c);
+    await sleep(800);
+    await t.touchscreen.tap(ax, ay); await sleep(50); await t.touchscreen.tap(ax, ay); await sleep(300);
+    c = await counts(t);
+    check('touch: double tap on Play Again after the lock → restarted exactly once', c.starts === 1 && (c.mode === 'ready' || c.mode === 'playing'), c);
+    check('doubletap: zero console errors', t.errs.length === 0, t.errs);
+    await t.context().close();
+  });
+
   // ------------------------------------------------------------------ scoring rules
   await section('scoring', async () => {
     const p = await open({}, undefined);
@@ -392,30 +422,34 @@ async function section(name, fn) {
     const hudLeft = await p.evaluate(() => ZWW.debug.world.batteries);
     check('battery count restored for the next checks', hudLeft === 3);
 
-    // chapter change: +5 for a clean chapter, storybook page turn, "Chapter N" + title banner
+    // weather level change: +5 for a clean level, soft weather crossfade (DESIGN §5, FADE_T 1.2 s), banner = level name
+    const PAL = JSON.parse(require('fs').readFileSync(path.resolve(__dirname, '../../game/assets/default/levels/palette.json'), 'utf8'));
+    const NAMES = ['sunny', 'rainy', 'windy', 'snowy'].map(z => PAL[z] && PAL[z].title);
+    const RNAMES = await p.evaluate(() => ZWW.Renderer.ZONE_INFO.map(z => z.name));
+    check('level names: renderer ZONE_INFO matches palette.json titles (Sunny Glade, Rainy Hollow, Windy Ridge, Snowy Moonwood)', JSON.stringify(RNAMES) === JSON.stringify(['Sunny Glade', 'Rainy Hollow', 'Windy Ridge', 'Snowy Moonwood']) && JSON.stringify(NAMES) === JSON.stringify(RNAMES), { NAMES, RNAMES });
     const lv = await p.evaluate(() => { const w = ZWW.debug.world; w.levelBumps = 0; const s = w.score; w.levelT = w.levelLen - 0.05; return s; });
     await p.waitForFunction(() => ZWW.debug.world.level === 1, null, { timeout: 3000 });
     let turn = await p.evaluate(() => { const v = ZWW.Game.renderer.vis; return { prev: v.prev, cur: v.cur, k: v.k }; });
     await sleep(150);
     r = await p.evaluate(() => { const w = ZWW.debug.world, R = ZWW.Game.renderer; return { level: w.level, zone: w.zone, score: w.score, banner: R.banner && R.banner.text, sub: R.banner && R.banner.sub, vis: R.vis.cur, k: R.vis.k, prev: R.vis.prev, wx: ZWW.debug.weather.zone, len: w.levelLen, txt: R.texts.map(t => t.text) }; });
-    check('chapter change after levelLen (60 s)', r.level === 1 && r.zone === 1 && r.len === 60, r);
-    check('clean chapter: +5 bonus and "No bumps! +5" text', r.score === lv + 5 && r.txt.includes('No bumps! +5'), { before: lv, r });
-    check('chapter change: banner "Chapter 2" + "The Paint Shop"', r.banner === 'The Paint Shop' && r.sub === 'Chapter 2', r);
-    check('chapter change: storybook page turn running (prev sunny → rainy, 0 < k < 1)', turn.prev === 0 && turn.cur === 1 && turn.k < 1 && r.prev === 0 && r.k > turn.k && r.k < 1, { turn, r });
-    check('chapter change: renderer + weather switch to rainy', r.vis === 1 && r.wx === 1, r);
+    check('level change after levelLen (60 s)', r.level === 1 && r.zone === 1 && r.len === 60, r);
+    check('clean level: +5 bonus and "No bumps! +5" text', r.score === lv + 5 && r.txt.includes('No bumps! +5'), { before: lv, r });
+    check('level change: banner shows the weather name "Rainy Hollow" (no chapter/factory words)', r.banner === 'Rainy Hollow' && !/chapter|paint|factory/i.test(r.sub || ''), r);
+    check('level change: weather crossfade running (prev sunny → rainy, 0 < k < 1)', turn.prev === 0 && turn.cur === 1 && turn.k < 1 && r.prev === 0 && r.k > turn.k && r.k < 1, { turn, r });
+    check('level change: renderer + weather switch to rainy', r.vis === 1 && r.wx === 1, r);
     await p.waitForFunction(() => ZWW.Game.renderer.vis.k === 1, null, { timeout: 5000 }).catch(() => {});
     r = await p.evaluate(() => { const v = ZWW.Game.renderer.vis, b = ZWW.Game.renderer.banner; return { prev: v.prev, k: v.k, bt: b && b.t }; });
-    check('page turn finishes (k = 1, prev cleared) ≈1.5 s after the change', r.k === 1 && r.prev === -1 && r.bt > 1.3 && r.bt < 2.0, r);
+    check('crossfade completes (vis.k reaches 1, prev cleared) ≈1.2 s after the change', r.k === 1 && r.prev === -1 && r.bt > 1.0 && r.bt < 1.7, r);
     await p.waitForFunction(() => !ZWW.Game.renderer.banner, null, { timeout: 5000 }).catch(() => {});
-    check('chapter banner gone after ~2.4 s', await p.evaluate(() => ZWW.Game.renderer.banner === null));
+    check('weather banner gone after ~2.4 s', await p.evaluate(() => ZWW.Game.renderer.banner === null));
     const lv2 = await p.evaluate(() => { const w = ZWW.debug.world; w.levelBumps = 1; const s = w.score; w.levelT = w.levelLen - 0.05; return s; });
     await sleep(400);
     r = await p.evaluate(() => ({ level: ZWW.debug.world.level, score: ZWW.debug.world.score, banner: ZWW.Game.renderer.banner && ZWW.Game.renderer.banner.text, sub: ZWW.Game.renderer.banner && ZWW.Game.renderer.banner.sub }));
-    check('chapter with a bump: no bonus, banner "Chapter 3" "The Gear Garden"', r.level === 2 && r.score === lv2 && r.banner === 'The Gear Garden' && r.sub === 'Chapter 3', { lv2, r });
+    check('level with a bump: no bonus, banner "Windy Ridge"', r.level === 2 && r.score === lv2 && r.banner === 'Windy Ridge', { lv2, r });
     await p.evaluate(() => ZWW.debug.gotoLevel(3));
     await sleep(1200);
     r = await p.evaluate(() => { const w = ZWW.debug.world; return { zone: w.zone, dark: w.darkness, vis: ZWW.Game.renderer.vis.cur, wx: ZWW.debug.weather.zone, banner: ZWW.Game.renderer.banner && ZWW.Game.renderer.banner.text, sub: ZWW.Game.renderer.banner && ZWW.Game.renderer.banner.sub }; });
-    check('gotoLevel(3): "Chapter 4" The Moonlit Dock, darkness > 0.5', r.zone === 3 && r.dark > 0.5 && r.vis === 3 && r.wx === 3 && r.banner === 'The Moonlit Dock' && r.sub === 'Chapter 4', r);
+    check('gotoLevel(3): "Snowy Moonwood" night, darkness > 0.5', r.zone === 3 && r.dark > 0.5 && r.vis === 3 && r.wx === 3 && r.banner === 'Snowy Moonwood', r);
     await p.evaluate(() => { ZWW.debug.world.levelT = 40; });
     await sleep(200);
     r = await p.evaluate(() => ZWW.debug.world.darkness);
@@ -423,7 +457,7 @@ async function section(name, fn) {
     await p.evaluate(() => ZWW.debug.gotoLevel(4));
     await sleep(300);
     r = await p.evaluate(() => ({ zone: ZWW.debug.world.zone, loop: ZWW.debug.world.loop, dark: ZWW.debug.world.darkness, banner: ZWW.Game.renderer.banner }));
-    check('after the snowy: round 2 sunny, light again, banner "Chapter 1 · Round 2"', r.zone === 0 && r.loop === 1 && r.dark < 0.05 && r.banner && r.banner.text === 'The Sorting Hall' && r.banner.sub === 'Chapter 1 · Round 2', r);
+    check('after the snowy: round 2 sunny, light again, banner "Sunny Glade" + "Round 2"', r.zone === 0 && r.loop === 1 && r.dark < 0.05 && r.banner && r.banner.text === 'Sunny Glade' && /Round 2/.test(r.banner.sub), r);
 
     // 0 batteries → down → over
     await p.evaluate(() => ZWW.debug.gotoLevel(0));
@@ -586,10 +620,12 @@ async function section(name, fn) {
       return toastAfter();
     };
     await p.click('#btnCustomize'); await sleep(200);
-    check('Change Pictures: 3 slots (Ziggy, Gems, Factory wall)', await p.evaluate(() => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|')) === 'Ziggy|Gems|Factory wall');
-    // the default "Factory wall" preview should show the outside view through the windows (window opening at preview x≈150, y≈80)
+    const slotNames = await p.evaluate(() => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|'));
+    check('Change Pictures: 3 slots (Ziggy, Gems, the forest background)', /^Ziggy\|Gems\|[^|]+$/.test(slotNames), slotNames);
+    check('Change Pictures: background slot is named for the forest, not the fork\'s "Factory wall"', !/factory/i.test(slotNames) && /forest|wood/i.test(slotNames), slotNames);
+    // the default background preview should show the outside view through the windows (window opening at preview x≈150, y≈80)
     const pv = await p.evaluate(() => { const c = document.querySelector('#slotGrid .slot:nth-child(3) .prev canvas'); if (!c) return 'no canvas'; try { return c.getContext('2d').getImageData(150, 80, 1, 1).data[3]; } catch (e) { return 'tainted'; } });
-    check('Factory wall preview shows the outside view in the windows (not see-through)', pv === 255 || pv === 'tainted', pv);
+    check('forest background preview shows the outside view in the windows (not see-through)', pv === 255 || pv === 'tainted', pv);
     let t = await pick(0, { name: 'pup.png', mimeType: 'image/png', buffer: png });
     let r = await p.evaluate(() => ({ has: !!ZWW.Assets.custom.pup, shape: ZWW.Storage.get('shape_pup'), w: ZWW.Assets.custom.pup && ZWW.Assets.custom.pup.width, tag: document.querySelector('#slotGrid .slot:nth-child(1) .tag').textContent }));
     check('transparent PNG → Ziggy custom, kept whole (fit)', r.has && r.shape === 'fit' && r.w === 300 && /Your picture/.test(r.tag) && /saved/.test(t), { r, t });
@@ -626,7 +662,7 @@ async function section(name, fn) {
     r = await p.evaluate(() => ({ keys: [...window._keys], cw: Object.keys(ZWW.Game.renderer._bgCache).some(k => k.startsWith('cw@')), defPup: [...window._keys].some(k => /^pup_/.test(k)), defGem: [...window._keys].some(k => /^gem_/.test(k)) }));
     check('game draws custom Ziggy (not the default pup)', r.keys.includes('custom:pup') && !r.defPup, r.keys);
     check('game draws custom gems (not the default gem art)', r.keys.includes('custom:gem') && !r.defGem, r.keys);
-    check('game draws the custom factory wall', r.cw, r);
+    check('game draws the custom forest background', r.cw, r);
     // persistence
     await p.reload(); await p.waitForFunction(() => ZWW.debug && ZWW.debug.mode === 'title');
     check('custom pictures survive a reload', await p.evaluate(() => !!(ZWW.Assets.custom.pup && ZWW.Assets.custom.gem && ZWW.Assets.custom.wall)));
@@ -784,21 +820,24 @@ async function section(name, fn) {
       return out;
     });
     const all = Object.values(sim);
-    check('wind: a gust happens in chapter 1 (The Sorting Hall) on every difficulty/seed', all.every(s => s.perLv[0] >= 1), Object.fromEntries(Object.entries(sim).map(([k, s]) => [k, s.perLv])));
-    check('wind: gusts in every chapter (1–4)', all.every(s => s.perLv.every(n => n >= 1)), Object.fromEntries(Object.entries(sim).map(([k, s]) => [k, s.perLv])));
-    check('wind: chapter 1 uses only up/down', all.every(s => /^(down|up|down,up)$/.test(s.dirs[0])), all.map(s => s.dirs[0]));
-    check('wind: later chapters also use back/fwd (headwind / tailwind)', all.some(s => s.dirs.slice(1).some(d => /back/.test(d))) && all.some(s => s.dirs.slice(1).some(d => /fwd/.test(d))), all.map(s => s.dirs));
+    check('wind: a gust happens in level 1 (Sunny Glade) on every difficulty/seed', all.every(s => s.perLv[0] >= 1), Object.fromEntries(Object.entries(sim).map(([k, s]) => [k, s.perLv])));
+    check('wind: gusts in every weather level (1–4)', all.every(s => s.perLv.every(n => n >= 1)), Object.fromEntries(Object.entries(sim).map(([k, s]) => [k, s.perLv])));
+    check('wind: Sunny Glade uses only up/down', all.every(s => /^(down|up|down,up)$/.test(s.dirs[0])), all.map(s => s.dirs[0]));
+    check('wind: later levels also use back/fwd (headwind / tailwind)', all.some(s => s.dirs.slice(1).some(d => /back/.test(d))) && all.some(s => s.dirs.slice(1).some(d => /fwd/.test(d))), all.map(s => s.dirs));
+    const nAvg = l => all.reduce((a, s) => a + s.perLv[l], 0) / all.length;
+    const gz = await p.evaluate(() => new ZWW.World({ seed: 1, difficulty: 'normal' }).cfg.gustZone.map(r => ({ accel: r.accel, every: r.every[0] + r.every[1], len: r.len })));
+    check('wind: Windy Ridge is the windiest level (most gusts, strongest accel)', [0, 1, 3].every(l => nAvg(2) >= nAvg(l)) && [0, 1, 3].every(l => gz[2].accel > gz[l].accel), { avg: [0, 1, 2, 3].map(nAvg), gz });
     check('wind: a gust never repeats the previous direction', all.every(s => !s.repeat), all.map(s => s.repeat));
-    check('wind: no push in the first firstGust (6 s) of a chapter', all.every(s => s.first.every(f => f == null || f >= s.firstGust - 0.01)), all.map(s => s.first));
+    check('wind: no push in the first firstGust (6 s) of a level', all.every(s => s.first.every(f => f == null || f >= s.firstGust - 0.01)), all.map(s => s.first));
     check('wind: every push is announced gustWarn (1.5 s) ahead', all.every(s => s.noWarn === 0 && Math.abs(s.warnLead[0] - s.gustWarn) < 0.02 && Math.abs(s.warnLead[1] - s.gustWarn) < 0.02), all.map(s => s.warnLead));
-    check('wind: no gust still blowing at chapter end', all.every(s => s.lateEnd === 0), all.map(s => s.lateEnd));
+    check('wind: no gust still blowing at level end', all.every(s => s.lateEnd === 0), all.map(s => s.lateEnd));
     check('wind: side drift of pup.x stays within ±windDriftMax', all.every(s => s.maxDrift <= s.D + 0.01 && s.maxDrift > 1), all.map(s => [s.maxDrift, s.D]));
     check('wind: wall fans spin faster in gusts (|fan| > 1 cycle/s)', all.every(s => s.fanMax > 1), all.map(s => s.fanMax));
 
     // live game: a real gust arrives in chapter 1 (bot, speed 8, Easy)
     await load(p, 'mute=1&seed=11&autostart=1&bot=1&speed=8');
     const live = await p.waitForFunction(() => { const w = ZWW.debug.world; return w && w.level === 0 && w.stats.gusts >= 1 ? { gusts: w.stats.gusts, lt: w.levelT } : (w && w.level > 0 ? { gusts: 0, level: w.level } : null); }, null, { timeout: 30000, polling: 50 }).then(h => h.jsonValue(), () => null);
-    check('live game: a gust blows in chapter 1', live && live.gusts >= 1, live);
+    check('live game: a gust blows in Sunny Glade', live && live.gusts >= 1, live);
 
     // forced gusts in the live game: HUD wind sign + fan lamps, drift on back / fwd
     await startPlaying(p);
@@ -942,10 +981,11 @@ async function section(name, fn) {
     await p.context().close();
   });
 
-  // ------------------------------------------------------------------ leftover kitchen words a player can see
+  // ------------------------------------------------------------------ leftover fork words (fox factory / kitchen) a player can see
   await section('text', async () => {
     const fs = require('fs'), root = path.resolve(__dirname, '../../game');
-    const BAD = /\b(kitchen|grandma|herbs?|soup|pots?|ladles?|kettles?|steamy|leaf|leaves|biscuit|pup|sunny morning|rainy noon|windy sunset|snowy night|nose lamp|day 2)\b/i;
+    // this game was forked from fox-factory-flight (itself from pup-kitchen-flight): none of their words may reach the player
+    const BAD = /\b(kitchen|grandma|soup|pots?|ladles?|kettles?|biscuit|factory|conveyor|crates?|claws?|magnets?|buckets?|rusty|fox|acorns?|chapters?|storybook|page turn|sorting hall|paint shop|gear garden|moonlit dock|wall fans?|air vents?)\b/i;
     const HE = /\b(he|his|him|himself)\b/i;   // Ziggy is "she"
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const visible = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<!--[\s\S]*?-->/g, '')
@@ -963,12 +1003,177 @@ async function section(name, fn) {
         if (BAD.test(strs) || HE.test(strs)) hits.push(`js/${f}:${i + 1}: ${strs.slice(0, 90)}`);
       });
     }
-    check('no kitchen-game words or "he/his" for Ziggy in player-visible text', hits.length === 0, hits);
+    check('no fox-factory / kitchen words or "he/his" for Ziggy in player-visible text', hits.length === 0, hits);
     // and the live DOM of every screen
     const p = await open({}, 'mute=1&seed=1');
     const dom = await p.evaluate(() => [...document.querySelectorAll('.screen, #rotate')].map(e => e.textContent).join(' '));
     const m = dom.match(BAD) || dom.match(HE);
-    check('no leftover kitchen words in the DOM of every screen', !m, m && m[0]);
+    check('no leftover fork words in the DOM of every screen', !m, m && m[0]);
+    await p.context().close();
+  });
+
+  // ------------------------------------------------------------------ default art: every file exists and loads
+  await section('assets', async () => {
+    const fs = require('fs'), root = path.resolve(__dirname, '../../game');
+    const p = await open({}, undefined);
+    const failed = [], warns = [];
+    p.on('requestfailed', r => failed.push(r.url().replace(/^.*\/game\//, '') + ' ' + (r.failure() && r.failure().errorText)));
+    p.on('console', m => { if (m.type() === 'warning' && /missing|404|failed/i.test(m.text())) warns.push(m.text()); });
+    await load(p, 'mute=1&seed=1');
+    await p.evaluate(() => ZWW.Assets.restLoaded);
+    const files = await p.evaluate(() => ZWW.Assets.files);
+    const missing = Object.entries(files).filter(([k, f]) => !fs_exists(f));
+    function fs_exists(f) { return fs.existsSync(path.join(root, f)); }
+    check(`assets.js: every one of the ${Object.keys(files).length} referenced files exists on disk`, missing.length === 0, missing);
+    const notLoaded = await p.evaluate(() => Object.keys(ZWW.Assets.files).filter(k => { const i = ZWW.Assets.img[k]; return !i || !(i.naturalWidth > 0); }));
+    check('assets: every default SVG decoded (incl. late-loaded rainy/windy/snowy outside art)', notLoaded.length === 0, notLoaded);
+    check('assets: the new particle "seed" is listed and loaded', 'p_seed' in files && !notLoaded.includes('p_seed'));
+    // other references: index.html / css / manifest / js strings "assets/…"
+    const refs = new Set();
+    const scan = (txt) => { for (const m of txt.matchAll(/assets\/[A-Za-z0-9_\-\/.]+\.(?:svg|png|json|jpg|webp)/g)) refs.add(m[0]); };
+    scan(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
+    scan(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+    for (const d of ['css', 'js']) for (const f of fs.readdirSync(path.join(root, d))) scan(fs.readFileSync(path.join(root, d, f), 'utf8'));
+    const badRefs = [...refs].filter(r => !fs.existsSync(path.join(root, r)));
+    check(`index.html / css / js / manifest: all ${refs.size} literal asset paths exist`, badRefs.length === 0, badRefs);
+    // open every menu (How-to images) and play 2 s so lazily used images are requested too
+    await p.evaluate(() => { ZWW.UI.open('scrHow', 'scrTitle'); }); await sleep(300); await p.evaluate(() => ZWW.UI.back());
+    await p.evaluate(() => ZWW.UI.open('scrCustom', 'scrTitle')); await sleep(300); await p.evaluate(() => ZWW.UI.back());
+    check('assets: no failed requests (404 / file not found) during boot + menus', failed.length === 0, failed);
+    check('assets: no "missing image" warnings', warns.length === 0, warns);
+    // SVG hygiene (DESIGN §3): well-formed XML, no <script>/<image>/<text>/external refs
+    const svgs = [];
+    const walk = d => { for (const f of fs.readdirSync(d)) { const q = path.join(d, f); if (fs.statSync(q).isDirectory()) walk(q); else if (f.endsWith('.svg')) svgs.push(q); } };
+    walk(path.join(root, 'assets'));
+    const bad = [];
+    for (const f of svgs) {
+      const t = fs.readFileSync(f, 'utf8'), rel = path.relative(root, f);
+      if (/<script|<image|<text|<foreignObject|href="(?:https?:|\/\/)/i.test(t)) bad.push(rel + ': forbidden element/ref');
+      const ok = await p.evaluate(t => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'); return !d.querySelector('parsererror') && d.documentElement.nodeName === 'svg'; }, t);
+      if (!ok) bad.push(rel + ': not well-formed');
+    }
+    check(`SVG hygiene: all ${svgs.length} SVGs well-formed, no script/image/text/external refs`, bad.length === 0, bad);
+    check('assets: zero console errors', p.errs.length === 0, p.errs);
+    await p.context().close();
+  });
+
+  // ------------------------------------------------------------------ the four weather levels: render, particles, banner, crossfade
+  await section('weather', async () => {
+    const fs = require('fs');
+    const PAL = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../game/assets/default/levels/palette.json'), 'utf8'));
+    const KEYS = ['sunny', 'rainy', 'windy', 'snowy'];
+    // what DESIGN §5 weather.js promises per level: [sprite, layer]
+    const EXPECT = {
+      sunny: [['dust', 'room'], ['sparkle', 'room']],
+      rainy: [['raindrop', 'outside'], ['raindrop', 'room']],
+      windy: [['outside_gem', 'outside'], ['seed', 'room']],
+      snowy: [['snowflake', 'outside'], ['snowflake', 'room'], ['snowflake', 'front']]
+    };
+    fs.mkdirSync(path.resolve(__dirname, '../out'), { recursive: true });
+    for (let z = 0; z < 4; z++) {
+      const key = KEYS[z];
+      const p = await open({}, undefined);
+      const failed = []; p.on('requestfailed', r => failed.push(r.url().replace(/^.*\/game\//, '')));
+      await load(p, `mute=1&seed=7&autostart=1&level=${z}`);
+      await waitMode(p, 'ready');
+      const b0 = await p.evaluate(() => { const b = ZWW.Game.renderer.banner; return b && { text: b.text, sub: b.sub, zone: b.zone }; });
+      check(`${key}: level banner on Get Ready shows "${PAL[key].title}"`, b0 && b0.text === PAL[key].title && b0.zone === z, b0);
+      await p.evaluate(() => ZWW.debug.flap()); await waitMode(p, 'playing'); await calm(p);
+      await p.evaluate(() => ZWW.Assets.restLoaded);
+      await p.evaluate(() => { window._keys = new Set(); const A = ZWW.Assets, s = A.sprite.bind(A); A.sprite = (k, a, b) => { window._keys.add(k); return s(k, a, b); };
+        const R = ZWW.Game.renderer, t = R._tile.bind(R); window._tiles = new Set(); R._tile = function (k) { window._tiles.add(k); return t.apply(R, arguments); }; });
+      await sleep(2200);
+      const r = await p.evaluate(() => {
+        const w = ZWW.debug.world, wx = ZWW.debug.weather, R = ZWW.Game.renderer;
+        const parts = {}; for (const q of wx.particles) { const k = q.sprite + '/' + q.layer; parts[k] = (parts[k] || 0) + 1; }
+        return { zone: w.zone, wx: wx.zone, vis: R.vis.cur, k: R.vis.k, parts, n: wx.particles.length, keys: [...window._keys].filter(k => /^p_/.test(k)), tiles: [...window._tiles] };
+      });
+      check(`${key}: world, weather and renderer all on level ${z}, crossfade settled (k = 1)`, r.zone === z && r.wx === z && r.vis === z && r.k === 1, r);
+      const miss = EXPECT[key].filter(([sp, ly]) => !r.parts[sp + '/' + ly]);
+      check(`${key}: weather particles present (${EXPECT[key].map(e => e.join('/')).join(', ')})`, miss.length === 0, { miss, parts: r.parts });
+      const notDrawn = [...new Set(EXPECT[key].map(e => 'p_' + e[0]))].filter(k => !r.keys.includes(k));
+      check(`${key}: those particle sprites are actually drawn`, notDrawn.length === 0, { notDrawn, drawn: r.keys });
+      check(`${key}: outside art "outside_${key}" is drawn`, r.tiles.includes('outside_' + key), r.tiles);
+      if (key === 'windy') {
+        const sd = await p.evaluate(() => { const i = ZWW.Assets.img.p_seed; return { ok: !!i && i.naturalWidth > 0, w: i && i.naturalWidth, src: i && i.src.replace(/^.*\/game\//, '') }; });
+        check('windy: the new "seed" sprite (dandelion seed) loaded', sd.ok, sd);
+      }
+      if (key === 'rainy') check('rainy: room-layer rain falls in front of the forest', (r.parts['raindrop/room'] || 0) >= 10, r.parts);
+      // a forced gust shows wind streaks (room) in any level
+      await p.evaluate(() => { const w = ZWW.debug.world, wd = w.wind, c = w.cfg; wd.phase = 'warn'; wd.dir = wd.last = 'back'; wd.warnT = 0.02; wd.len = 2.5; wd.accel = c.gustAccel * c.gustStrength; wd.scrollK = 0.3 * c.gustStrength; });
+      await sleep(900);
+      const st = await p.evaluate(() => ZWW.debug.weather.particles.filter(q => q.sprite === 'wind').length);
+      check(`${key}: wind streaks appear during a gust`, st > 0, st);
+      const png = await p.screenshot({ path: path.resolve(__dirname, `../out/weather-${z}-${key}.png`) });
+      const pix = await p.evaluate(async b64 => { const i = new Image(); await new Promise(r => { i.onload = r; i.src = 'data:image/png;base64,' + b64; }); const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'); g.drawImage(i, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; const s = new Set(); for (let j = 0; j < d.length; j += 4) s.add((d[j] >> 4) + ',' + (d[j + 1] >> 4) + ',' + (d[j + 2] >> 4)); return s.size; }, png.toString('base64'));
+      check(`${key}: frame is not blank (≥ 40 distinct colours in a 64×36 thumbnail)`, pix >= 40, pix);
+      check(`${key}: no failed requests`, failed.length === 0, failed);
+      check(`${key}: zero console errors`, p.errs.length === 0, p.errs);
+      await p.context().close();
+    }
+    // crossfade: both weathers drawn while it runs, then only the new one
+    const p = await open({}, undefined);
+    await startPlaying(p);
+    await p.evaluate(() => ZWW.Assets.restLoaded);
+    await p.evaluate(() => { const R = ZWW.Game.renderer, t = R._tile.bind(R); window._fade = []; R._tile = function (k, tw, th, sc, y, al) { if (/^outside_/.test(k)) window._fade.push([R.vis.k, k, al == null ? 1 : +al.toFixed(3)]); return t.apply(R, arguments); }; });
+    for (let z = 1; z <= 4; z++) {
+      await p.evaluate(() => { window._fade.length = 0; const w = ZWW.debug.world; w.levelT = w.levelLen - 0.02; });
+      await p.waitForFunction(z => ZWW.debug.world.level === z, z, { timeout: 4000 });
+      const t0 = Date.now();
+      const ok = await p.waitForFunction(() => ZWW.Game.renderer.vis.k === 1 && ZWW.Game.renderer.vis.prev === -1, null, { timeout: 4000 }).then(() => true, () => false);
+      const ms = Date.now() - t0;
+      const f = await p.evaluate(() => window._fade.slice());
+      const from = KEYS[(z + 3) % 4], to = KEYS[z % 4];
+      const mid = f.filter(e => e[0] > 0.15 && e[0] < 0.85);
+      const both = mid.some(e => e[1] === 'outside_' + from && e[2] > 0 && e[2] < 1) && mid.some(e => e[1] === 'outside_' + to);
+      const startI = f.findIndex(e => e[0] < 1);   // frames before the levelUp still show the old weather at k = 1
+      const end = f.slice(startI < 0 ? f.length : startI).filter(e => e[0] === 1).map(e => e[1]);
+      check(`crossfade ${from} → ${to}: completes (vis.k reaches 1) in ≈1.2 s`, ok && ms < 2000, { ok, ms });
+      check(`crossfade ${from} → ${to}: both weathers drawn mid-fade, old one fading out`, both, mid.slice(0, 4));
+      check(`crossfade ${from} → ${to}: afterwards only the new weather is drawn`, end.length > 0 && end.every(k => k === 'outside_' + to), [...new Set(end)]);
+      const bn = await p.evaluate(() => ZWW.Game.renderer.banner);
+      check(`crossfade ${from} → ${to}: banner names the new weather "${PAL[to].title}"`, bn && bn.text === PAL[to].title, bn);
+      await calm(p);
+    }
+    check('crossfade: zero console errors', p.errs.length === 0, p.errs);
+    await p.context().close();
+  });
+
+  // ------------------------------------------------------------------ gems ride the wind
+  await section('gemwind', async () => {
+    const p = await open({}, 'mute=1&seed=1');
+    const sim = await p.evaluate(() => {
+      const out = {};
+      for (const dir of ['none', 'up', 'down', 'back', 'fwd']) {
+        const w = new ZWW.World({ seed: 4, difficulty: 'normal', level: 2 }); w.reset(); w.noSpawn = true; w.flap();
+        for (let i = 0; i < 30; i++) w.update(1 / 120);
+        w.obstacles.length = 0; w.gems.length = 0;
+        const g = w.addGem(900, 250, 'round'); const c = w.cfg;
+        if (dir !== 'none') { const wd = w.wind; wd.phase = 'warn'; wd.dir = wd.last = dir; wd.warnT = 0.01; wd.len = 3; wd.accel = c.gustAccel * 1.1 * c.gustStrength; wd.scrollK = 0; }
+        else { w.wind.nextT = 1e9; }
+        let scrolled = 0, maxV = 0; const y0 = g.baseY, x0 = g.x;
+        for (let i = 0; i < 240; i++) { w.pup.y = 250; w.pup.vy = 0; w.pup.hurtT = 0; w.batteries = w.maxBatteries; const s0 = w.scroll; w.update(1 / 120); scrolled += w.scroll - s0; maxV = Math.max(maxV, Math.hypot(g.vx, g.vy)); }
+        out[dir] = { dy: +(g.baseY - y0).toFixed(1), dx: +((g.x - x0) + scrolled).toFixed(1), maxV: +maxV.toFixed(1), y: +g.baseY.toFixed(1), inBand: g.baseY >= c.gemYMin && g.baseY <= c.gemYMax, left: w.gems.includes(g) };
+      }
+      return out;
+    });
+    check('gems: no drift in calm air (control)', Math.abs(sim.none.dy) < 0.5 && Math.abs(sim.none.dx) < 0.5, sim.none);
+    check('gems: an up gust lifts them (≥ 15 px)', sim.up.dy <= -15, sim.up);
+    check('gems: a down gust pushes them down (≥ 15 px)', sim.down.dy >= 15, sim.down);
+    check('gems: a headwind (back) drifts them left relative to the scroll', sim.back.dx <= -5, sim.back);
+    check('gems: a tailwind (fwd) drifts them right relative to the scroll', sim.fwd.dx >= 5, sim.fwd);
+    check('gems: drift stays inside the flyable band (gemYMin..gemYMax)', Object.values(sim).every(s => s.inBand), sim);
+    // live game: gems on screen visibly move during a real (forced) gust
+    await startPlaying(p, 'level=2');
+    const live = await p.evaluate(() => new Promise(res => {
+      const w = ZWW.debug.world, c = w.cfg; w.gems.length = 0;
+      const gs = [w.addGem(700, 200), w.addGem(800, 300), w.addGem(880, 250)];
+      const y0 = gs.map(g => g.baseY);
+      const wd = w.wind; wd.phase = 'warn'; wd.dir = wd.last = 'down'; wd.warnT = 0.02; wd.len = 2.5; wd.accel = c.gustAccel * c.gustStrength; wd.scrollK = 0;
+      setTimeout(() => res({ dy: gs.map((g, i) => +(g.baseY - y0[i]).toFixed(1)), phase: wd.phase }), 1500);
+    }));
+    check('live: gems drift down during a down gust in Windy Ridge', live.dy.every(d => d > 5), live);
+    check('gemwind: zero console errors', p.errs.length === 0, p.errs);
     await p.context().close();
   });
 
@@ -1017,7 +1222,7 @@ async function section(name, fn) {
       seen.add(s.z); maxLevel = Math.max(maxLevel, s.l);
     }
     const st2 = await q.evaluate(() => JSON.parse(JSON.stringify(ZWW.debug.stats)));
-    check('soak (?bot=1&speed=16&autorestart=1): all 4 chapters reached, then round 2', seen.size === 4 && maxLevel >= 4, { seen: [...seen], maxLevel, games: st2.games });
+    check('soak (?bot=1&speed=16&autorestart=1): all 4 weather levels reached, then round 2', seen.size === 4 && maxLevel >= 4, { seen: [...seen], maxLevel, games: st2.games });
     check('soak (?bot=1&speed=16&autorestart=1): zero console errors', q.errs.length === 0 && st2.errors.length === 0, { errs: q.errs.slice(0, 3), st: st2.errors.slice(0, 2) });
     await q.context().close();
   });

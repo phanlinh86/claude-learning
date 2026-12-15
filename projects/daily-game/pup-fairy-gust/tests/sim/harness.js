@@ -88,7 +88,12 @@ HumanModel.prototype.decide = function () {
     const sx = s.kind === 'seg' ? Math.min(s.x1, s.x2) : s.x, ex = s.kind === 'seg' ? Math.max(s.x1, s.x2) : s.kind === 'rect' ? s.x + s.w : s.x, rad = s.r || 0;
     if (ex + rad < pu.x - 70 || sx - rad > pu.x + reach) continue;
     if (SOLID[s.tag]) { if (!p.blind) { s._x0 = sx - rad; s._x1 = ex + rad; shapes.push(s); } }
-    else if (s.tag === 'gem') gems.push(s);
+  }
+  // gems: a human sees where a gem is and how it is moving (drift velocity decays with gemDrag), but does not forecast new wind
+  const gd = c.gemDrag || 1.6, bw = 2 * Math.PI * c.gemBobHz;
+  for (const g of w.gems) {
+    if (g.x + 80 < pu.x - 70 || g.x - 80 > pu.x + reach) continue;
+    gems.push({ x: g.x, baseY: g.baseY, vx: p.noDrift ? 0 : (g.vx || 0), vy: p.noDrift ? 0 : (g.vy || 0), phase: g.phase, bw, gd });
   }
   for (const o of w.obstacles) if (o.kind === 'vent') vents.push(o);
   const ctx = {
@@ -144,7 +149,8 @@ HumanModel.prototype.sim = function (ctx, first, yT) {
     if (cl < p.margin) cost += (p.margin - cl) * p.marginW;
     for (let j = 0; j < ctx.gems.length; j++) {
       if (taken[j]) continue;
-      const L = ctx.gems[j], dx = L.x - X, dy = L.y - y, R = c.pupR + c.gemR;
+      const L = ctx.gems[j], E = (1 - Math.exp(-L.gd * (t + h))) / L.gd, R = c.pupR + c.gemR;
+      const dx = L.x + L.vx * E - X, dy = L.baseY + L.vy * E + Math.sin(L.phase + L.bw * (t + h)) * c.gemBobAmp - y;
       if (dx > R || dx < -R) continue;
       if (dx * dx + dy * dy < R * R) { taken[j] = true; cost -= p.gem * (1 - 0.5 * t / ctx.T); }
     }
@@ -208,12 +214,52 @@ function playRound(job) {
     batteryGains: 0, firstPoint: null, level: 0, flaps: 0, ceilingT: 0, cleanLevels: 0, gusts: 0, steamExits: 0, gustSecs: 0, zone2Secs: 0,
     levelTimes: [], zoneSecs: [0, 0, 0, 0], zoneDeaths: [0, 0, 0, 0], diedZone: -1, firstChapter: false
   };
-  let frames = 0, lastGust = -1e9, lastSteamExit = -1e9, inSteam = false, lastLevelT = 0;
+  let frames = 0, lastGust = -1e9, lastSteamExit = -1e9, inSteam = false, lastLevelT = 0, lastGustEnd = -1e9;
+  // per zone: calm vs gust-window seconds/bumps (window = gust push + 1 s after it ends)
+  r.zGustS = [0, 0, 0, 0]; r.zGustB = [0, 0, 0, 0]; r.zCalmS = [0, 0, 0, 0]; r.zCalmB = [0, 0, 0, 0];
+  // gems decided while playing, by the zone where they reached Ziggy: n / caught; "drifted" = moved > 25 px off their spawn spot
+  r.gN = [0, 0, 0, 0]; r.gC = [0, 0, 0, 0]; r.gDN = [0, 0, 0, 0]; r.gDC = [0, 0, 0, 0]; r.gDrift = [];
+  r.stuck = { nan: 0, xOut: 0, gemInside: 0, downLong: 0 };
+  const gm = new Map();
+  const tight = { cfg: Object.assign({}, w.cfg, { gemBobAmp: -2 }), obstacles: null, _tmp: { x: 0, y: 0, d: 0 } };
+  let downT = 0;
+  const finGem = (g, caught) => {
+    g.done = true;
+    if (g.zone === null || g.skip) return;
+    const z = g.zone, d = g.maxD > 25;
+    r.gN[z]++; if (caught) r.gC[z]++;
+    if (d) { r.gDN[z]++; if (caught) r.gDC[z]++; }
+    if (r.gDrift.length < 400) r.gDrift.push(Math.round(g.maxD));
+  };
+  const trackGems = () => {
+    const seen = new Set(), sc = w.scroll, pu = w.pup, c = w.cfg;
+    tight.obstacles = w.obstacles;
+    for (const l of w.gems) {
+      seen.add(l.id);
+      let g = gm.get(l.id);
+      if (!g) { g = { y0: l.baseY, xs0: l.x + sc, maxD: 0, zone: null, skip: false, done: false, lx: l.x, pinned: 0 }; gm.set(l.id, g); }
+      const dd = Math.hypot(l.x + sc - g.xs0, l.baseY - g.y0); if (dd > g.maxD) g.maxD = dd;
+      g.lx = l.x;
+      if (g.zone === null && l.x < pu.x) { g.zone = w.zone; g.skip = w.phase !== 'playing'; }
+      if (!g.inside && (frames & 3) === 0 && w._gemBlocked.call(tight, l.x, l.y)) { g.inside = true; r.stuck.gemInside++; }   // distinct gems that ever overlap a solid (true radii)
+    }
+    for (const [id, g] of gm) if (!g.done && !seen.has(id)) {
+      const caught = g.lx > c.despawnX + 40;
+      if (caught && g.zone === null) { g.zone = w.zone; g.skip = false; }
+      finGem(g, caught); gm.delete(id);
+    }
+  };
   const maxFrames = Math.round((cap + 40) / dt);
   while (w.phase !== 'over' && frames < maxFrames) {
     pl.step(dt, w);
     w.update(dt); frames++;
+    trackGems();
+    if (!isFinite(w.pup.y) || !isFinite(w.pup.x)) r.stuck.nan++;
+    if (w.phase === 'down') { downT += dt; if (downT > 20) { r.stuck.downLong++; break; } }
+    const winOn = w.wind.phase === 'gust' || w.t - lastGustEnd < 1.0;
     if (w.phase === 'playing') {
+      if (w.pup.x < 150 || w.pup.x > 360) r.stuck.xOut++;
+      if (winOn) r.zGustS[w.zone] += dt; else r.zCalmS[w.zone] += dt;
       if (w.t >= cap) break;
       if (w.pup.y - w.cfg.pupR <= w.cfg.ceilingY + 0.5) r.ceilingT += dt;
       r.zone2Secs += dt; if (w.wind.phase === 'gust') r.gustSecs += dt;   // (name kept) gusts now blow in every zone
@@ -225,6 +271,8 @@ function playRound(job) {
     for (const e of w.drainEvents()) {
       if ((e.type === 'gem' || e.type === 'pass') && r.firstPoint === null) r.firstPoint = w.t;
       if (e.type === 'gust') { lastGust = w.t; r.gusts++; }
+      if (e.type === 'gustEnd') lastGustEnd = w.t;
+      if ((e.type === 'bump') || (e.type === 'counter' && e.cost && !patch.includes('freeCounter'))) { if (winOn) r.zGustB[w.zone]++; else r.zCalmB[w.zone]++; }
       if (e.type === 'battery') r.batteryGains++;
       if (e.type === 'levelUp') { r.levelTimes.push(w.t - lastLevelT); lastLevelT = w.t; }
       if (e.type === 'bump') {
@@ -237,6 +285,7 @@ function playRound(job) {
       if (e.type === 'levelUp' && e.level === 1 && !e.skip) r.firstChapter = true;
     }
   }
+  for (const g of gm.values()) if (!g.done && g.zone !== null && g.lx < w.pup.x - 80) finGem(g, false);
   r.t = +Math.min(w.t, cap).toFixed(2);
   r.score = w.score; r.gems = w.gemCount; r.passed = w.passed; r.level = w.level; r.flaps = w.stats.flaps; r.cleanLevels = w.stats.cleanLevels;
   if (r.died) { const last = r.bumps[r.bumps.length - 1]; r.t = last ? last.t : r.t; }   // w.t keeps running while he floats down

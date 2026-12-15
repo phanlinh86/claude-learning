@@ -62,6 +62,7 @@
       ZWW.Assets.setScale(px);
       this._bgCache = {};
       this._measureHud();
+      try { document.documentElement.style.setProperty('--hud-top', Math.round((this.oy - Math.min(this.oy, 120) + 12) * this.cssScale) + 'px'); } catch (e) {}
       this.prewarm(this.vis.cur);
     }
     _measureHud() {
@@ -430,7 +431,11 @@
       const top = COUNTER_Y - 120 - o.steamH;
       const gr = g.createLinearGradient(0, COUNTER_Y - 120, 0, top);
       gr.addColorStop(0, 'rgba(215,200,240,.5)'); gr.addColorStop(1, 'rgba(215,200,240,0)');
-      g.fillStyle = gr; g.fillRect(x - 40, top, 80, o.steamH);
+      g.fillStyle = gr;
+      for (const [hw, al] of [[40, 0.35], [28, 0.45], [16, 0.55]]) {   // soft nested columns, no hard box edge
+        g.globalAlpha = al; g.beginPath(); if (g.roundRect) g.roundRect(x - hw, top, hw * 2, o.steamH + 20, hw); else g.rect(x - hw, top, hw * 2, o.steamH); g.fill();
+      }
+      g.globalAlpha = 1;
       // rising chevrons: "this lifts you up"
       g.strokeStyle = 'rgba(110,80,170,.8)'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
       const off = (this.t * 40) % 60;
@@ -564,7 +569,7 @@
       const g = this.g, dir = wd.dir || gw.dir, ang = DIR_ANG[dir] || 0;
       const fx = lerp(w.pup.prevX != null ? w.pup.prevX : w.pup.x, w.pup.x, a), fy = lerp(w.pup.prevY, w.pup.y, a);
       const off = { up: [0, -78], down: [0, 78], back: [-92, -46], fwd: [100, -46] }[dir] || [0, -78];
-      const x = fx + off[0] + (dir === 'up' || dir === 'down' ? 96 : 0), y = Math.max(180, Math.min(430, fy + off[1]));   // stay below the HUD wind sign
+      const x = fx + off[0] + (dir === 'up' || dir === 'down' ? 130 : 0), y = Math.max(180, Math.min(430, fy + off[1]));   // stay below the HUD wind sign
       const al = wd.phase === 'warn' ? 0.65 + 0.35 * Math.sin(this.t * 14) : 0.55 + 0.4 * (wd.k || 0);
       g.save(); g.translate(x, y); g.rotate(ang); g.scale(1.6, 1.6);
       g.globalAlpha = Math.max(0, al);
@@ -577,7 +582,7 @@
 
     _hud(w) {
       const g = this.g, sf = this.safe || { l: 0, r: 0, t: 0 };
-      const left = Math.max(-this.ox + 14 + sf.l, -this.ox + 14), top = -this.oy + 12 + sf.t;
+      const left = Math.max(-this.ox + 14 + sf.l, -this.ox + 14), top = Math.max(-this.oy + 12 + sf.t, -Math.min(this.oy, 120) + 12);   // tall iPad: HUD near the play area
       const pill = (x, y, ww, hh) => {
         g.fillStyle = 'rgba(255,247,230,.72)'; g.strokeStyle = 'rgba(122,66,34,.35)'; g.lineWidth = 2;
         g.beginPath(); if (g.roundRect) g.roundRect(x, y, ww, hh, hh / 2); else g.rect(x, y, ww, hh); g.fill(); g.stroke();

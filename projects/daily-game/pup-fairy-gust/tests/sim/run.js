@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Ziggy's Windy Wood — high-speed playtest runner.
-// Run from projects/daily-game/pup-factory-flight:
+// Run from projects/daily-game/pup-fairy-gust:
 //   node tests/sim/run.js                 # baseline + recommended configs, all players, all difficulties
 //   node tests/sim/run.js --quick         # fewer seeds (≈1/4)
 //   node tests/sim/run.js --tags=base     # only the current game
+//   node tests/sim/run.js --tags=base --diffs=easy --nh=100   # subset (--nh/--ne/--nb = seeds per human/exploit/bot)
+//   node tests/sim/run.js --from=tests/sim/out/raw-base.json   # re-summarise saved rounds without replaying
 //   node tests/sim/run.js --reach         # also the exact no-hit reachability proof (slow: ≈20 s per seed-minute)
-// Writes tests/sim/out/rounds-<tag>.json, static-<tag>.json and summary.md (tables used by docs/reports/playtest.md).
+// Writes tests/sim/out/raw-<tags>.json, rounds-<tag>.json, static-<tag>.json and summary.md (tables used by docs/reports/playtest.md).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,31 +18,26 @@ const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const arg = k => { const a = process.argv.find(s => s.startsWith('--' + k)); return a === undefined ? undefined : (a.includes('=') ? a.split('=')[1] : true); };
 const QUICK = !!arg('quick');
-const TAGS = (arg('tags') || 'base,rec,code').split(',');
+const TAGS = (arg('tags') || 'base,rec').split(',');
 const DIFFS = ['easy', 'normal', 'hard'];
-const CAP = 300;       // s: five chapters (Hall → Paint → Garden → Dock → Hall round 2)
+const CAP = 300;       // s: five levels (Sunny Glade → Rainy Hollow → Windy Ridge → Snowy Moonwood → Sunny Glade round 2)
 const REACH_S = 250;   // s: covers Hall, Paint, Garden and most of Dock (gusts in all)
 
-/* ------------------------------------------------------------------ the recommended changes (passed through World `config`) */
-const REC = {   // docs/reports/playtest.md (2026-11-28): key old → new
-  easy: { counterBounceVy: -600, cleanBonus: 20 },   // −520 → −600 (a lapse into the floor bounces back to mid-room); 5 → 20 (reward dodging)
-  normal: { gemsPerBattery: 35 },                   // 25 → 35 (a casual adult reaches chapter 3 ≈ half the time)
-  hard: {}
-};
-/* Optional CODE change (not a config key today), emulated by the harness: on Easy the counter is a free
- * trampoline (it bounces but costs no battery). Shown as tag `code` (Easy only) with the floaty physics and
- * the ORIGINAL 3 batteries, so the battery count of the requirement can stay as written. */
-const CODE = { easy: { gravity: 850, flapVy: -350, maxFall: 290, tiltVyFull: 300, counterBounceVy: -520, scrollSpeed: 140, gemsPerBattery: 10 } };
-const CONFIGS = { base: { easy: {}, normal: {}, hard: {} }, rec: REC, code: CODE };
-const PATCH = { code: ['freeCounter'] };
+/* ------------------------------------------------------------------ the recommended changes (passed through World `config`)
+ * Filled in from docs/reports/playtest.md (2026-12-15). Keys are DIFFICULTY overrides (old → new in the report). */
+const REC = fs.existsSync(path.join(__dirname, 'proposed.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'proposed.json'), 'utf8')) : { easy: {}, normal: {}, hard: {} };
+const NODRIFT = { easy: { gemWind: 0, gemWindX: 0 }, normal: { gemWind: 0, gemWindX: 0 }, hard: { gemWind: 0, gemWindX: 0 } };
+const CONFIGS = { base: { easy: {}, normal: {}, hard: {} }, rec: REC, nodrift: NODRIFT };
+const PATCH = {};
 const HUMANS = ['kid4', 'kid6', 'adult'];
 const EXPLOITS = ['spam', 'ceiling', 'reckless', 'idle'];
 const BOTS = ['bot0.3', 'bot0.5', 'bot0.7', 'bot0.85', 'bot1'];
-const NS = { human: QUICK ? 50 : 200, exploit: QUICK ? 30 : 100, bot: QUICK ? 12 : 40 };
+const NS = { human: +(arg('nh') || (QUICK ? 50 : 200)), exploit: +(arg('ne') || (QUICK ? 30 : 100)), bot: +(arg('nb') || (QUICK ? 12 : 40)) };
+const DIFFS_RUN = (arg('diffs') || DIFFS.join(',')).split(',');
 
 /* ------------------------------------------------------------------ job list */
 const jobs = [];
-for (const tag of TAGS) for (const diff of DIFFS) {
+for (const tag of TAGS) for (const diff of DIFFS_RUN) {
   const config = CONFIGS[tag][diff], patch = PATCH[tag] || [];
   if (!config) continue;
   for (const p of HUMANS) for (let s = 1; s <= NS.human; s++) jobs.push({ type: 'round', tag, diff, seed: s, player: p, cap: CAP, config, patch });
@@ -122,20 +119,22 @@ function fairness(rs) {
 (async () => {
   const t0 = Date.now();
   process.stderr.write(`${jobs.length} jobs on ${os.cpus().length} cores (${QUICK ? 'quick' : 'full'})\n`);
-  const res = await runPool(jobs);
+  let res;
+  if (arg('from')) res = JSON.parse(fs.readFileSync(arg('from'), 'utf8'));
+  else { res = await runPool(jobs); fs.writeFileSync(path.join(OUT, `raw-${TAGS.join('-')}.json`), JSON.stringify(res)); }
   const L = [];
   const line = s => L.push(s);
   line(`# Playtest simulation summary\n\nGenerated by \`node tests/sim/run.js${process.argv.slice(2).length ? ' ' + process.argv.slice(2).join(' ') : ''}\` in ${((Date.now() - t0) / 1000).toFixed(0)} s. Cap ${CAP} s per round.\n`);
-  line('Recommended config (tag `rec`):\n```json\n' + JSON.stringify(REC, null, 1) + '\n```\nOptional code change (tag `code`, Easy only, counter costs no battery):\n```json\n' + JSON.stringify(CODE, null, 1) + '\n```\n');
+  line('Recommended config (tag `rec`):\n```json\n' + JSON.stringify(REC, null, 1) + '\n```\n');
   for (const tag of TAGS) {
     const rounds = res.filter(r => r.type === 'round' && r.tag === tag);
     fs.writeFileSync(path.join(OUT, `rounds-${tag}.json`), JSON.stringify(rounds));
     fs.writeFileSync(path.join(OUT, `static-${tag}.json`), JSON.stringify(res.filter(r => r.type !== 'round' && r.tag === tag)));
     line(`\n## ${tag}: ${rounds.length} rounds\n`);
-    for (const diff of DIFFS) {
+    for (const diff of DIFFS_RUN) {
       if (!CONFIGS[tag][diff]) continue;
       line(`\n### ${tag} / ${diff}\n`);
-      line('| player | n | survival med (p10–p90) s | finishes Hall (60 s) | reach Paint / Garden / Dock / Round 2 | score med (p10–p90) | 1st point s | gems/min | bumps/min | batteries back/min | taps/min | at ceiling |');
+      line('| player | n | survival med (p10–p90) s | clears Sunny Glade | reach Rainy / Windy Ridge / Snowy / Round 2 | score med (p10–p90) | 1st point s | gems/min | bumps/min | batteries back/min | taps/min | at ceiling |');
       line('|---|---|---|---|---|---|---|---|---|---|---|---|');
       for (const p of [...HUMANS, ...BOTS, ...EXPLOITS]) {
         const rs = rounds.filter(r => r.diff === diff && r.player === p);
@@ -152,7 +151,7 @@ function fairness(rs) {
         const c = causes(rs), g = k => Object.keys(c.by).filter(k).reduce((s, x) => s + c.by[x], 0);
         line(`| ${LABEL[p].label} | ${c.n} | ${pct(g(k => k === 'counter'), c.n)} | ${pct(g(k => k === 'stack (top)'), c.n)} | ${pct(g(k => k.startsWith('stack') && k !== 'stack (top)'), c.n)} | ${pct(g(k => k === 'hanger head (under)'), c.n)} | ${pct(g(k => k.startsWith('hanger head') && k !== 'hanger head (under)'), c.n)} | ${pct(g(k => k.startsWith('hanger chain') || k.startsWith('hanger handle')), c.n)} | ${pct(g(k => k.startsWith('vent')), c.n)} | ${LABEL[p].kind === 'human' ? pct(c.lapse * c.n, c.n) : '–'} |`);
       }
-      line('\nGust and steam fairness (bumps per second; "gust" = from the start of a gust to 4 s later (≈ the gust + 1.5 s), "calm" = the rest, all chapters):\n');
+      line('\nGust and steam fairness (bumps per second; "gust" = from the start of a gust to 4 s later (≈ the gust + 1.5 s), "calm" = the rest, all levels):\n');
       line('| player | gusts seen | gust window | calm | steam exits | ≤ 1.5 s after steam | overall |');
       line('|---|---|---|---|---|---|---|');
       for (const p of [...HUMANS, 'bot0.85', 'bot1']) {
@@ -161,6 +160,33 @@ function fairness(rs) {
         const fz = fairness(rs);
         line(`| ${LABEL[p].label} | ${f0(fz.gusts)} | ${fz.gust.toFixed(3)} | ${fz.calm.toFixed(3)} | ${f0(fz.exits)} | ${fz.steam.toFixed(3)} | ${fz.all.toFixed(3)} |`);
       }
+      line('\nPer level: bumps per minute in calm vs in a gust window (gust push + 1 s), and gem catch rate (gems that reached Ziggy; "drifted" = moved > 25 px off their spawn spot by the wind):\n');
+      line('| player | level | calm bumps/min | gust bumps/min (×calm) | gust share of time | gems caught | drifted gems caught | share drifted |');
+      line('|---|---|---|---|---|---|---|---|');
+      const LV = ['Sunny', 'Rainy', 'Windy', 'Snowy'];
+      for (const p of [...HUMANS, 'bot0.5', 'bot1', 'reckless']) {
+        const rs = rounds.filter(r => r.diff === diff && r.player === p);
+        if (!rs.length) continue;
+        for (let z = 0; z < 4; z++) {
+          const S = k => rs.reduce((a, r) => a + r[k][z], 0);
+          if (S('zCalmS') + S('zGustS') < 120) continue;
+          const cb = 60 * S('zCalmB') / S('zCalmS'), gb = 60 * S('zGustB') / S('zGustS');
+          line(`| ${LABEL[p].label} | ${LV[z]} | ${f1(cb)} | ${f1(gb)} (${(gb / cb).toFixed(2)}×) | ${pct(S('zGustS'), S('zGustS') + S('zCalmS'))} | ${pct(S('gC'), S('gN'))} | ${pct(S('gDC'), S('gDN'))} | ${pct(S('gDN'), S('gN'))} |`);
+        }
+      }
+      line('\nLevel pacing: where rounds end (share of rounds that end in each level, round 1) and median time spent in that level before the end:\n');
+      line('| player | ends in Sunny | Rainy | Windy | Snowy | survives 300 s | median death time in level 1 s |');
+      line('|---|---|---|---|---|---|---|');
+      for (const p of [...HUMANS, ...EXPLOITS]) {
+        const rs = rounds.filter(r => r.diff === diff && r.player === p);
+        if (!rs.length) continue;
+        const end = L => rs.filter(r => r.died && r.level === L).length, d1 = rs.filter(r => r.died && r.level === 0).map(r => r.t);
+        line(`| ${LABEL[p].label} | ${[0, 1, 2, 3].map(L => pct(end(L), rs.length)).join(' | ')} | ${pct(rs.filter(r => !r.died).length, rs.length)} | ${d1.length ? f0(med(d1)) : '–'} |`);
+      }
+      const st = rounds.filter(r => r.diff === diff).reduce((a, r) => { for (const k in r.stuck) a[k] = (a[k] || 0) + r.stuck[k]; return a; }, {});
+      const gemsAll = rounds.filter(r => r.diff === diff).reduce((a, r) => a + r.gN.reduce((x, y) => x + y, 0), 0);
+      const dr = rounds.filter(r => r.diff === diff).flatMap(r => r.gDrift);
+      line(`\nStuck-state checks (${rounds.filter(r => r.diff === diff).length} rounds): NaN frames ${st.nan}, Ziggy x outside 150–360 px ${st.xOut} frames, powered-down > 20 s ${st.downLong}, gems that ever overlapped a solid ${st.gemInside} of ${gemsAll} decided. Gem drift off spawn spot: median ${f0(med(dr))} px, p90 ${f0(q(dr, 0.9))} px, max ${f0(dr.reduce((a, b) => Math.max(a, b), 0))} px.\n`);
       const fv = res.filter(r => r.type === 'first' && r.tag === tag && r.diff === diff);
       if (fv.length) line(`\nFirst obstacle on screen (${fv.length} seeds): 16:9 frame min ${Math.min(...fv.map(r => r.t960)).toFixed(2)} s (median ${med(fv.map(r => r.t960)).toFixed(2)} s); 2.2:1 phone min ${Math.min(...fv.map(r => r.tWide)).toFixed(2)} s.\n`);
       const rc = res.filter(r => r.type === 'reach' && r.tag === tag && r.diff === diff);

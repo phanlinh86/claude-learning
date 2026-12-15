@@ -18,7 +18,7 @@
   const SLOTS = [
     { id: 'pup', name: 'Ziggy', kind: 'char' },
     { id: 'gem', name: 'Gems', kind: 'char' },
-    { id: 'wall', name: 'Factory wall', kind: 'bg' }
+    { id: 'wall', name: 'Forest background', kind: 'bg' }
   ];
 
   function loadImage(src) {

@@ -15,7 +15,7 @@ const arg = k => { const a = process.argv.find(s => s.startsWith('--' + k)); ret
 if (process.argv[2] === 'worker') {
   const H = require('./harness.js');
   process.on('message', msg => {
-    if (msg.cmd === 'jobs') process.send({ cmd: 'done', out: msg.jobs.map(j => { const r = H.playRound(j); delete r.bumps; r.nb = j._nb; return r; }) });
+    if (msg.cmd === 'jobs') process.send({ cmd: 'done', out: msg.jobs.map(j => { const r = H.playRound(j); delete r.bumps; delete r.gDrift; return r; }) });
     else process.exit(0);
   });
   return;
@@ -56,14 +56,14 @@ function report() {
   const pc = (k, n) => (100 * k / n).toFixed(0) + ' %';
   const wl = (k, n) => { const z = 1.96, p = k / n, d = 1 + z * z / n; return (100 * (p + z * z / (2 * n) - z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d).toFixed(0); };
   const L = [`sweep: ${process.argv.slice(2).join(' ')} — ${((Date.now() - t0) / 1000).toFixed(0)} s, cap ${CAP} s, n ${N}/cell\n`,
-    '| tag | diff | player | finish ch.1 (95 % low) | reach ch.2 / 3 / 4 / round 2 | survival med (p10–p90) s | score med (p10–p90) | 1st point med s | taps/min | clean ch. / run |',
-    '|---|---|---|---|---|---|---|---|---|---|'];
+    '| tag | diff | player | clears Sunny Glade (95 % low) | reach Rainy / Windy Ridge / Snowy / round 2 | survival med (p10–p90) s | score med (p10–p90) | 1st point med s | taps/min | clean levels / run | gems caught Sunny / Rainy / Windy / Snowy | bumps/min calm / gust |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const tag of ONLY) for (const diff of DIFFS) for (const p of PL) {
     const rs = res.filter(r => r.tag === tag && r.diff === diff && r.player === p);
     if (!rs.length) continue;
     const n = rs.length, c1 = rs.filter(r => r.level >= 1).length, T = rs.map(r => r.t), S = rs.map(r => r.score);
     const fp = rs.map(r => r.firstPoint).filter(v => v !== null), mins = T.reduce((a, b) => a + b, 0) / 60;
-    L.push(`| ${tag} | ${diff} | ${H.PLAYERS[p].label} | ${pc(c1, n)} (${wl(c1, n)} %) | ${[1, 2, 3].map(lv => pc(rs.filter(r => r.level >= lv).length, n)).join(' / ')} / ${pc(rs.filter(r => r.level >= 4).length, n)} | ${q(T, 0.5).toFixed(0)} (${q(T, 0.1).toFixed(0)}–${q(T, 0.9).toFixed(0)}) | ${q(S, 0.5)} (${q(S, 0.1)}–${q(S, 0.9)}) | ${fp.length ? q(fp, 0.5).toFixed(1) : '–'} | ${(rs.reduce((a, r) => a + r.flaps, 0) / mins).toFixed(0)} | ${(rs.reduce((a, r) => a + r.cleanLevels, 0) / n).toFixed(2)} |`);
+    L.push(`| ${tag} | ${diff} | ${H.PLAYERS[p].label} | ${pc(c1, n)} (${wl(c1, n)} %) | ${[1, 2, 3].map(lv => pc(rs.filter(r => r.level >= lv).length, n)).join(' / ')} / ${pc(rs.filter(r => r.level >= 4).length, n)} | ${q(T, 0.5).toFixed(0)} (${q(T, 0.1).toFixed(0)}–${q(T, 0.9).toFixed(0)}) | ${q(S, 0.5)} (${q(S, 0.1)}–${q(S, 0.9)}) | ${fp.length ? q(fp, 0.5).toFixed(1) : '–'} | ${(rs.reduce((a, r) => a + r.flaps, 0) / mins).toFixed(0)} | ${(rs.reduce((a, r) => a + r.cleanLevels, 0) / n).toFixed(2)} | ${[0, 1, 2, 3].map(z => { const N = rs.reduce((a, r) => a + r.gN[z], 0); return N >= 50 ? (100 * rs.reduce((a, r) => a + r.gC[z], 0) / N).toFixed(0) : '–'; }).join(' / ')} % | ${(60 * rs.reduce((a, r) => a + r.zCalmB.reduce((x, y) => x + y, 0), 0) / rs.reduce((a, r) => a + r.zCalmS.reduce((x, y) => x + y, 0), 0)).toFixed(1)} / ${(60 * rs.reduce((a, r) => a + r.zGustB.reduce((x, y) => x + y, 0), 0) / rs.reduce((a, r) => a + r.zGustS.reduce((x, y) => x + y, 0), 0)).toFixed(1)} |`);
   }
   const txt = L.join('\n') + '\n';
   fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true });

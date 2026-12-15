@@ -26,7 +26,7 @@ Fantasy: **it must feel like a happy little robot pup riding the breezes of a ma
 - Logical stage **960×540 px**, y down, px and seconds. The renderer fits it with *contain* and fills the letterbox by drawing the tileable layers wider.
 - All entity `x` values are **screen-space x inside the 960 frame**. The world scrolls left at `world.scrollSpeed` px/s; `world.scroll` is total distance.
 - `COUNTER_Y = 470` (config key `counterY`): top of the mossy forest floor. `RAIL_Y = 40`: the big overhead branch. Ceiling clamp y = 24.
-- Ziggy's home x: `PUP_X = 260` (`pupX`). Wind may push him ±`windDriftMax` px around it (spring back).
+- Ziggy's home x: `PUP_X = 260` (`pupX`). Wind may push her ±`windDriftMax` px around it (spring back).
 - `SPAWN_X = 1240`; despawn x < −200.
 
 ## 3. Art style guide
@@ -35,7 +35,7 @@ Fantasy: **it must feel like a happy little robot pup riding the breezes of a ma
 - One-step shading: flat base + one darker shadow shape + one small highlight.
 - No `<text>`, fonts, `<script>`, `<image>`, heavy blur filters or external refs. Transparent backgrounds (except `levels/*/outside.svg`, opaque).
 - Palette mood: a **fairy forest** — moss and fern greens (mid-value, slightly blue-green), soft lavender and periwinkle shadows, cream mushrooms with soft berry-pink or plum caps, warm bark browns, pale gold glow. Everything is round and friendly (sleepy smiling faces allowed on bluebells, puffballs and lanterns; no teeth, no red eyes, nothing creepy).
-- **Ziggy** is a **rose-copper / coral robot pup** (#e8775a-ish body, cream belly panel and muzzle, teal LED eyes with a white glint, floppy soft ear flaps, a little stubby tail) with a **golden maple-seed (samara) twin-blade propeller** on a small backpack. He must pop against every level: the forest is green/lavender/blue and mid-value; **never put coral, orange or red-orange in the play band** (y 110–440) of the backgrounds.
+- **Ziggy** is a **rose-copper / coral robot pup** (#e8775a-ish body, cream belly panel and muzzle, teal LED eyes with a white glint, floppy soft ear flaps, a little stubby tail) with a **golden maple-seed (samara) twin-blade propeller** on a small backpack. She must pop against every level: the forest is green/lavender/blue and mid-value; **never put coral, orange or red-orange in the play band** (y 110–440) of the backgrounds.
 - **Gems** are jewel-bright faceted fairy gems with a soft pale halo shape so they read on dark backgrounds and against green.
 
 ## 4. Asset table (`game/assets/default/`)

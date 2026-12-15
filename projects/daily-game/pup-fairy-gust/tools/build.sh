@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."            # projects/daily-game/pup-factory-flight
 ROOT=$(pwd)
-export GOPROXY=${GOPROXY:-https://proxy.golang.org,direct}
+export GOPROXY=${GOPROXY:-direct}; export GOSUMDB=${GOSUMDB:-off}
 export GOSUMDB=${GOSUMDB:-sum.golang.org}
 
 echo "1/4  Copying game files into the app"

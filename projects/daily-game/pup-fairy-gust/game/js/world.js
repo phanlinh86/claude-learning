@@ -194,7 +194,7 @@
       weights: { hang: 0.36, stack: 0.42, gate: 0.2, vent: 0.18 },
       gemGroupChance: 0.8, hangDrive: 0.06
     },
-    normal: { gapMin: 180, gemsPerBattery: 35 },   // playtest 2026-11-28: a casual adult reached chapter 3 in 64 % → 50 %
+    normal: { gapMin: 180, gemsPerBattery: 45 },   // playtest 2026-12-15: casual adult reaches Windy Ridge 59 % → 50 %   // playtest 2026-11-28: a casual adult reached chapter 3 in 64 % → 50 %
     hard: {
       scrollSpeed: 220, beatGap: 300, gapMin: 175,
       gravity: 1350, flapVy: -440, maxFall: 600,    // rise 71.7 px, apex 0.33 s

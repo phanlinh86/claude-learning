@@ -1,180 +1,157 @@
-# Visual QA: Ziggy's Windy Wood (2026-11-28)
+# Visual QA: Ziggy's Windy Wood, fairy-forest build (2026-12-15)
 
-Report only. No game files were changed.
-Capture script: `tests/visual/capture.js`. Run it with `NODE_PATH=/opt/npm-tools/node_modules node tests/visual/capture.js`, or limit it with `ONLY=screens,chapters,wind,page,motion,custom`. The run finishes with no page errors.
-Screenshots go to `tests/out/visual/` (gitignored), at three sizes:
-- `desk`: 1280×720
-- `phone`: 844×390, touch, DPR 3
-- `ipadP`: 1024×1366, touch, DPR 2
-- `phoneUp`: 390×844, used for the rotate card
+Report only. No game files were changed. I wrote only in `tests/visual/`, `tests/out/` and this file.
 
-The motion sheets are frame-exact: the loop is frozen with `setSpeed(0)` and `Game.step(1/120)` is run by hand. The wind shots force each direction by starting a warning and overwriting `wind.dir`.
+**How to run**
+- `NODE_PATH=/opt/npm-tools/node_modules node tests/visual/capture.js` makes about 99 shots in about 5 minutes. To run only some parts, add `ONLY=screens,chapters,wind,page,motion,custom`.
+- `NODE_PATH=/opt/npm-tools/node_modules node tests/visual/extra.js` is new. It covers:
+  - the Score Card at 3 sizes
+  - overflow of the How-to panel
+  - Ziggy being covered by the game-over card
+  - a simulated iPhone notch (left and right 47 px, bottom 21 px, passed to `Renderer.resize`)
+  - a close-up of the night lamp
+
+Neither script logged page errors.
+
+**Where the shots go:** `tests/out/visual/`. That folder is gitignored, so run the scripts to get the shots again.
+- Sizes: `desk` 1280×720, `phone` 844×390 at DPR 3 with touch, `ipadP` 1024×1366 at DPR 2 with touch, and `phoneUp` 390×844.
+- Trial fixes I checked by injecting CSS: `x_fix_desk_how.png` and `x_fix_ipadP_over.png`.
 
 ## Summary
-The toy-factory art works well. Ziggy (orange, dark outline, red propeller) reads clearly in all four chapters, both by day and in the Moonlit Dock. The gem halos keep gems visible over the dark fan housings and at night. The friendly robots, the bunting and the mint machinery give the game a happy, kid-safe feel. The snowy is cozy blue, not scary, and the headlamp cone shows up well. The HUD wind sign ("Lift!" / "Push!" / "Slow!") is a clear, good idea.
+The fairy-forest reskin looks good and is safe for kids:
+- Ziggy is coral with a dark outline, goggles and a golden propeller. She reads clearly in all four weather levels:
+  - Sunny Glade
+  - Rainy Hollow: rainbow and rain streaks
+  - Windy Ridge: dandelion seeds and leaves
+  - Snowy Moonwood: icicles, moon and snow
+- The gems have soft halos. They stay readable over the dark pinwheel holes and at night.
+- At night, obstacles get a warm rim. The stump, log, stone and toadstool stacks, the bluebells and the lanterns can all be read.
+- The crossfade between levels is smooth (`page_*`). The banner (sun, cloud, swirl or snowflake, plus the name) is clear.
+- The wind cues work together and are easy to understand:
+  - the blinking HUD sign ("Lift!", "Push!", "Slow!", "Whoosh!"), which turns yellow while it blinks
+  - the amber glow-cap lamps (warning), which turn cyan with an arrow during the gust
+  - the big yellow arrow near Ziggy
+  - the gems drifting with the wind
+- Colour-blind checks (`cb_*`, deuteranopia and protanopia) pass for the gameplay signals:
+  - The lamps go amber to blue, and the gust lamp also shows an arrow shape.
+  - The three gem kinds have different shapes.
+  - Batteries are shown by fill.
+- The HUD stays inside the simulated notch (`x_phone_notch_play.png`).
+- No overlay covers Ziggy during play. "Bonk!" and "+N" follow above her (`motion_bump`, `motion_gem`).
+- Text fits on every screen at every size, except for the two P2 items below.
+- Custom pictures work in every level (`custom_*`):
+  - a round photo badge, with a propeller drawn by the game
+  - acorn gems
+  - a striped wall photo
 
-The problems fall into four groups:
-1. **Leftovers from the kitchen fork**: "Soup's on!", and the missing `outside_sunny` preview.
-2. **One overlay covers Ziggy**: the "Boing!" text on the conveyor.
-3. **Weak wind cues**: the gust lamp is nearly invisible, especially for colour-blind players and at night, and the arrow near Ziggy is faint.
-4. **Portrait letterbox fill**: a drawing bug creates a bow-tie pattern, and the bottom band stacks belts.
+## P1
+None.
 
----
+## P2
 
-## P1: fix before shipping
+1. **On iPad portrait, the game-over card covers the napping Ziggy.**
+   - Shots: `x_ipadP_over_scored.png`, `scr_ipadP_over.png`.
+   - In portrait the card is centred and stacks the medal above the stats, so it is 884 px tall (y 241–1125). Ziggy lies on the floor at y≈985 under the card. The child never sees her nap.
+   - Where: `game/css/style.css:349-352`. The portrait rule makes `.over-body` a column, and `.screen` centres the card.
+   - Fix: append this to `style.css`:
+     ```css
+     @media (orientation:portrait) and (min-width:600px){
+       #scrOver{align-items:flex-start;padding-top:max(3vh, calc(env(safe-area-inset-top) + 12px))}
+       #scrOver .over-body{flex-direction:row}
+       #scrOver .stats{text-align:left}
+     }
+     ```
+   - Checked: the card is now y 41–712 (657 px tall) and Ziggy is visible below it (`x_fix_ipadP_over.png`).
 
-### P1-1. The game-over title says "Soup's on!" (kitchen text)
-- Screenshots: `scr_desk_over.png`, `scr_phone_over.png`, `scr_ipadP_over.png`, `motion_nap_over.png`
-- What's wrong: this is the first word a child sees after every run, and it belongs to the kitchen game.
-- Fix: `game/index.html:67`: `<h2 class="over-title">Nap time, Ziggy!</h2>`. "Batteries empty!" would also work.
+2. **On a 1280×720 desktop, the How-to panel overflows and "OK, let's play!" is cut off.**
+   - Shot: `scr_desk_how.png`.
+   - The panel content is 740 px tall in a 692 px box. The OK button is half hidden and only shows if you scroll.
+   - Where: `game/css/style.css:103-106` (`.how-grid`, `.how`, `.how p`) together with the `.panel` rule `max-height:94vh` at `:26`.
+   - Fix: append this to `style.css`:
+     ```css
+     @media (min-aspect-ratio:1/1) and (min-height:431px) and (max-height:820px){
+       #scrHow .how{padding:calc(var(--u)*.7) calc(var(--u)*1)}
+       #scrHow .how-grid{gap:calc(var(--u)*.8)}
+       #scrHow .how p{font-size:calc(var(--u)*1.42);line-height:1.28}
+       #scrHow .panel{padding-top:calc(var(--u)*1.6);padding-bottom:calc(var(--u)*1.6)}
+     }
+     ```
+   - Checked: the content is now 594 px tall in a 594 px box, with no scroll, and the whole button shows (`x_fix_desk_how.png`).
 
-### P1-2. "Boing!" sits on Ziggy's face for the whole conveyor bounce
-- Screenshots: `motion_conveyor.png` (every frame from 120 to 720 ms), `motion_nap.png` (the "Boing!" and "Zzz…" stack on her head).
-- What's wrong: the text is placed once at `pup.y − 105`, at the moment she touches the belt (y ≈ 430 → text at y ≈ 325). The bounce then throws her up about 120 px, straight into the text. For about 0.6 s the child can't see Ziggy's face. This breaks the rule that overlays never cover the hero.
-- Fix in `game/js/render.js`:
-  - **:138**: make the text follow Ziggy.
-    ```js
-    this.texts.push({ follow: true, dx: 34, dy: -108, x: 0, y: 0, text: e.type === 'counter' ? 'Boing!' : 'Bonk!', t: 0, life: 0.9, col: '#e5483c', size: 32 });
-    ```
-  - **:146**: follow Ziggy for "Zzz…" too, at `dx: 46, dy: -96`.
-  - **:550–553** (`_juice`): resolve the position each frame.
-    ```js
-    const f = this.world.pup;
-    const tx = t.follow ? f.x + t.dx : t.x;
-    const ty = t.follow ? Math.max(-this.oy + 100, f.y + t.dy) : t.y;
-    this._text(t.text, tx, ty - k * 30, …)
-    ```
-  - When "Boing!" and "Zzz…" are both live, drop the older one: in the `down` case, first run `this.texts = this.texts.filter(t => !t.follow)`.
+3. **The Change Pictures card still says "Factory wall".**
+   - Shots: `scr_*_custom.png`, `custom_screen_3pics.png`.
+   - This is a leftover from the fork, in a fairy forest.
+   - Where: `game/js/assets.js:21`, `{ id: 'wall', name: 'Factory wall', kind: 'bg' }`.
+   - Fix: change it to `name: 'Forest background'`. If space is tight, use `'Background'`. The `h3` is already set to ellipsis and nowrap at `style.css:154`.
 
-### P1-3. The Change Pictures "Factory wall" preview has empty, checkerboard windows
-- Screenshots: `scr_desk_custom.png`, `scr_phone_custom.png`, `custom_screen_default.png`
-- What's wrong: `ui.js:164` draws `A.img.outside_sunny`, a kitchen-era key that no longer exists. Only the wall is drawn, so the windows show the transparency checkerboard and the fan housings are empty black holes. It looks broken on the very card that invites the child to change it.
-- Fix: `game/js/ui.js:164`: `A.img.outside_sunny`. Optionally also draw `A.img.room_fan` at each housing:
-  ```js
-  g.drawImage(A.img.room_fan, 50 - 18, 100 - 18, 36, 36);
-  g.drawImage(A.img.room_fan, 250 - 18, 100 - 18, 36, 36);
-  ```
-  These are the (150,300) and (750,300) housings at 1/3 scale.
+4. **The puffball lift column is a hard-edged pale box.** At night it reads as a glitch.
+   - Shots: `ch3_desk_t40.png` and `ch3_phone_t40.png`. There is a lighter rectangle at x 318–425 and y 200–465, with sharp vertical edges reaching up into the canopy. In daylight it is barely visible (`motion_vent.png`).
+   - Where: `game/js/render.js:431-433`, `g.fillRect(x - 40, top, 80, o.steamH)`.
+   - Fix: replace line 433 with three nested rounded columns, so the edges fade out. Do not use `ctx.filter`, because older iOS Safari does not support it.
+     ```js
+     g.fillStyle = gr;
+     for (const [hw, al] of [[40, 0.35], [28, 0.45], [16, 0.55]]) {
+       g.globalAlpha = al; g.beginPath();
+       if (g.roundRect) g.roundRect(x - hw, top, hw * 2, o.steamH, hw); else g.rect(x - hw, top, hw * 2, o.steamH);
+       g.fill();
+     }
+     g.globalAlpha = 1;
+     ```
+     Also lower the gradient's top stop. At line 432, change `'rgba(215,200,240,.5)'` to `'rgba(215,200,240,.55)'` and leave the `0` stop as it is, so the column fades out well below the canopy.
 
----
+5. **On iPad portrait, the canvas HUD and wind sign sit about 700 px above the play area.**
+   - Shots: `scr_ipadP_play.png`, `page_ipadP_0to1_mid.png`.
+   - The battery pill, the score, the day bar and the "Lift!" sign all draw at the very top of the leafy band. Ziggy flies near y≈1150 css. A 4-year-old watching Ziggy will not see the wind sign. The yellow arrow near Ziggy partly makes up for this.
+   - Where: `game/js/render.js:580`, `top = -this.oy + 12 + sf.t`.
+   - Fix: hug the stage on tall screens with `const top = Math.max(-this.oy + 12 + sf.t, -Math.min(this.oy, 120) + 12);`. The DOM `#hud` (pause and mute) should follow it: in `Renderer.resize()`, set `document.getElementById('hud').style.top = Math.max(8, (this.oy - 120) * this.cssScale) + 'px'` when `this.portrait`. That is the "hug the canvas" behaviour the comment at `style.css:149` already promises. Today the `!important` rule at `style.css:379` overrides it, so change that rule to `top:max(var(--hud-top, 0px), calc(env(safe-area-inset-top) + 6px))!important` and set `--hud-top` from JS instead.
 
-## P2: should fix
+## P3
+1. **The gust arrow lands on the "+N" text.**
+   - Shot: `motion_gem.png`, 800–880 ms. During an up gust, the arrow at (Ziggy x+96, y−78) overlaps "+3" at (x+36, y−96).
+   - Where: `render.js:567`.
+   - Fix: change `(dir === 'up' || dir === 'down' ? 96 : 0)` to `130`.
+2. **The "🔋 in N gems" hint still shows on the game-over screen, and it is hard to read.**
+   - Shots: `scr_*_over.png`, `x_ipadP_over_scored.png`.
+   - The hint is dark green `#2f6e3a` at 15 px on foliage. On iPad it shrinks to about 11 css px.
+   - Where: `render.js:618-621`.
+   - Fix:
+     - Only draw it when `ZWW.debug.mode === 'playing'`. The simplest way is to add `&& w.phase === 'playing'` to the `if`.
+     - Draw it inside a small pill: `pill(left - 8, top + 38, 150, 24)` before the text.
+     - Set the size to 17.
+3. **The night "nose lamp" is hard to make out.**
+   - Shots: `x_desk_night_lamp.png`, `ch3_desk_t15.png`.
+   - The darkness is 0.62. The lamp is just a lit hole with a warm glow at alpha `0.16*k`, so there is no visible lamp at the nose, even though the How-to promises one.
+   - Where: `render.js:498`.
+   - Fix:
+     - Raise the glow alpha to `0.26*k`.
+     - Add a dot at the nose: `glow(x + 46, y - 4, 22, '255,236,160', (0.6*k).toFixed(3))`, placed after line 498.
+4. **Two Ziggys appear on the title screen.**
+   - Shots: `scr_desk_title.png`, `scr_ipadP_title.png`.
+   - The DOM `#titleIcon` sits on the canopy branch, and the canvas attract-mode Ziggy flies under the logo. On iPad portrait the icon floats in the empty leaf band.
+   - Where: `index.html:35`.
+   - Fix: hide it (`.title-icon{display:none}`), or keep it only when the height is 430 px or less, where the canvas Ziggy is hidden behind the buttons.
+5. **In the deuteranopia and protanopia simulations, Ziggy's coral becomes olive-brown, close to the tree trunks.**
+   - Shots: `cb_deutan_ch2_t25.png`, `cb_protan_warn.png`.
+   - She stays readable because of her dark outline and goggles.
+   - Optional fix: draw a 2 px cream rim under her sprite. Draw the sprite at an offset with `globalAlpha .5` and `filter`-free tinting, or add a `stroke="#fff6e6" stroke-width="3"` outer path in `pup_*.svg`.
+6. **The level banner can sit over a hanging bluebell.**
+   - Shot: `page_desk_2to3.png`.
+   - The text is still readable because of its outline.
+   - Where: `render.js:625`, `y = 170`.
+   - Optional fix: set `y = 150`.
+7. **Upright phone (`scr_phoneUp_upright_ready.png`):** after "Play anyway", the canvas HUD is tiny (batteries about 14 px) next to the 44 px DOM buttons. This is acceptable because the rotate card asks for landscape first. If you want a fix, cap the HUD scale with `Math.max(1, 0.9 / this.cssScale * 0.5)` in `_hud`.
+8. **Custom wall:** the glow-cap lamps disappear on a custom wall, because the decor sits on the default tile. This is known from the fork. The HUD sign and the arrow still show the wind (`custom_play_ch0.png`).
 
-### P2-1. The gust lamp ("glows mint") is almost invisible and fails colour-blind safety
-- Screenshots: `wind_desk_gust_back.png`, `wind_desk_gust_up.png`, `cb_deutan_gust.png`, `cb_protan_gust.png`, `cb_deutan_warn.png`
-- What's wrong:
-  - The amber warn blink reads well, even under deutan and protan simulation, where it becomes bright yellow.
-  - The mint gust glow `120,235,190` on the pale mint wall `#e4efe2` has almost no contrast. Under deutan it turns pale grey and looks exactly like the lamp switched off.
-  - So the only difference between "wind coming" and "wind blowing" is blinking versus not visible at all.
-- Fix in `game/js/render.js:346–353`:
-  - Use a darker, saturated cyan for the gust: `const col = warn ? '255,176,0' : '0,170,200';` (a blue–orange pair is safe for every common colour-blindness).
-  - Draw a dark ring so the lamp reads on the pale wall: after the core fill, add `g.strokeStyle = '#1d4f5a'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, LAMP_Y, 9, 0, TAU); g.stroke();`
-  - Grow the core to r 9 and the glow to r 36.
-  - Add a shape cue that doesn't depend on colour: while gusting, draw a small white arrow (the HUD arrow path scaled 0.3) inside the lamp, rotated by `DIR_ANG[wd.dir]`.
-
-### P2-2. The fan lamps are swallowed by the snowy darkness
-- Screenshots: `wind_desk_snowy_warn.png` (no amber visible), `wind_desk_snowy_gust_down.png` (faint)
-- What's wrong: the lamps are drawn in `_windowDecor`, before `_night`, so the night layer covers them. In chapter 4 the only warning left is the HUD sign.
-- Fix: in `_night`, inside the `'lighter'` pass (render.js:500–504), add a glow for each on-screen lamp. Repeat the `FANS` / `base` loop from `_windowDecor`, then call `glow(x, LAMP_Y, 34, warn ? '255,176,0' : '0,170,200', (0.6 * k).toFixed(3))` while `warn` blinks on or while `gust` is active.
-
-### P2-3. iPad portrait and upright phone: the top band shows a dizzying "bow-tie" pattern
-- Screenshots: `scr_ipadP_title.png`, `scr_ipadP_play.png`, `ch2_ipadP_t25.png`, `scr_phoneUp_upright_ready.png`
-- What's wrong: this is a drawing bug. `render.js:373` draws four dots as **one path**, `q.arc(10,10…) q.arc(50,10…) q.arc(10,50…) q.arc(50,50…)`, with no `moveTo` between them. Canvas joins the arcs with straight lines, and filling that path draws an hourglass in every 60 px tile. The result covers about 37 % of an iPad screen with high-contrast X shapes and pulls the eye away from the game.
-- Fix: `render.js:373`:
-  ```js
-  q.fillStyle = '#b9cdc0'; for (const [cx, cy] of [[10,10],[50,10],[10,50],[50,50]]) { q.beginPath(); q.arc(cx, cy, 2.2, 0, TAU); q.fill(); }
-  ```
-  Then soften the seams: `#d3e3d4` → `#dae8db`. The band will read as calm riveted panels.
-
-### P2-4. iPad portrait: the bottom band stacks 8+ copies of the conveyor
-- Screenshots: `scr_ipadP_play.png` (bottom), `scr_ipadP_title.png`
-- What's wrong: `_bandBottom` (render.js:383–394) tiles rows y 30–70 of `room_counter` downward. Each copy carries the hazard stripe and half the rollers, so it looks like a ladder of belts fading to grey.
-- Fix: replace the loop with a solid machine base:
-  - `g.fillStyle = '#3e4c56'` fill from `y0`.
-  - One 10 px band at `y0`, `#2f3a42`.
-  - Bolt dots `#56646f`, r 3, every 80 px on rows `y0 + 40`, then every 120 px.
-  - Keep the existing gradient, but end it at `rgba(36,44,50,.9)`.
-  - Draw the yellow/black safety stripe only once: the counter tile already has it.
-
-### P2-5. The wind arrow near Ziggy is faint and blinks down to 0
-- Screenshots: `scr_desk_play.png`, `wind_desk_warn.png` (frames 1 and 2), `cb_deutan_warn.png`
-- What's wrong:
-  - During `warn` the alpha is `0.5 + 0.5·sin(14t)`, so half the time the arrow is invisible.
-  - The white fill with a 3.5 px teal stroke on the pale mint wall has low contrast.
-  - At gust start `0.7·k` is about 0.1.
-- Fix: `render.js:562–566`:
-  - `const al = wd.phase === 'warn' ? 0.65 + 0.35 * Math.sin(this.t * 14) : 0.55 + 0.4 * (wd.k || 0);`
-  - Fill `#ffd25a` (the same yellow as the HUD sign blink), stroke `#1a605b`, `lineWidth = 4.5`.
-  - This links the arrow to the HUD sign by colour.
-
-### P2-6. The HUD sign text "Whoosh!" overflows into the arrow
-- Screenshot: `wind_desk_gust_fwd.png`
-- What's wrong: the sign is 120 wide (render.js:605), and the 18 px "Whoosh!" centred at `sx2 + 14` runs into the arrow at `sx2 − 34`.
-- Fix:
-  - render.js:605: widen the sign to 150 (`sx2 - 75 … 150`).
-  - :606: put the arrow at `sx2 - 50`.
-  - :610: put the text at `sx2 + 18`.
-  - On phones the sign text is only about 13 CSS px. Raise it to 20 and the sign height to 40 (`sy2 - 20`, `40`).
-
-### P2-7. The vent lift column is invisible
-- Screenshot: `motion_vent.png` (the column over the vent can't be seen; the puffs don't show over the window)
-- What's wrong: the column gradient `rgba(225,240,250,.38)` and the chevrons `rgba(122,160,185,.55)` disappear on the pale wall. Children can't tell the vent is a lift.
-- Fix: `render.js:438–441`:
-  - Column `addColorStop(0,'rgba(140,200,235,.45)')`.
-  - Chevrons `rgba(40,120,165,.8)`, `lineWidth = 4`, half-width 14.
-
-### P2-8. "+N" sits on Ziggy's propeller, green on green
-- Screenshots: `motion_gem.png` (from 80 ms on, "+1/+2/+3" overlaps the hub and ears), `ch3_phone_t40.png`, `ch2_desk_t25.png`
-- What's wrong: it's drawn at `e.y − 40`, the gem's y, which is Ziggy's head height. `#3fae4a` is weak over the green trees in the windows.
-- Fix: `render.js:129`:
-  - Spawn at `x: e.x + 36, y: Math.max(-this.oy + 100, e.y - 96)`.
-  - Colour `#e0662a` (the score orange) or `#c98a00` (gem gold), size 32, which links it to the score counter.
-  - Keep the white outline.
-
-### P2-9. Leftover kitchen ("forest green") colours in the DOM screens
-The dim overlays, the title vignette and the pills use the kitchen's dark leaf green `rgb(16–25, 50–70, 30–40)` and `#1f4a2e`. Over the mint/teal factory this turns the screen murky olive (`scr_desk_how.png`, `scr_phoneUp_rotate.png`). The panels themselves (cream `#fffaf0`, safety-yellow edge `#f2c46b`, orange `#e0662a` headings, teal labels) fit the toy factory well, and the orange headings echo Ziggy. Keep those.
-
-Proposed toy-factory values (deep teal `#123a40` family):
-
-| file:line | now | change to |
-|---|---|---|
-| `game/css/style.css:21` `.screen.dim` | `rgba(16,50,30,.42)` | `rgba(18,58,64,.45)` |
-| `style.css:277` `.logo` stroke + shadow | `#1f4a2e` | `#1d5a63` |
-| `style.css:279` `.best-line` | `rgba(25,70,40,.6)` | `rgba(20,78,86,.65)` |
-| `style.css:362` `.tagline` | `rgba(25,70,40,.6)` | `rgba(20,78,86,.65)` |
-| `style.css:361` `#scrTitle` vignette | `rgba(20,50,30,.42/.2/0)` | `rgba(18,58,64,.40)`, `rgba(18,58,64,.18)`, `rgba(18,58,64,0)` |
-| `style.css:353` `#rotate` | `rgba(16,50,30,.86)` | `rgba(18,58,64,.92)` |
-| `style.css:304` `#scrTitle` (media) | `rgba(40,30,70,.25)` (purple) | `rgba(18,58,64,.25)` |
-| `style.css:269` `.icon-btn` | `rgba(30,45,70,.62)` (navy) | `rgba(29,103,99,.72)` (`#1d6763`, matches the theme colour) |
-| `style.css:184` `.action-btn` | `rgba(98,67,191,.62)` purple | not used in this game; delete the rule, or `rgba(29,103,99,.62)` |
-
-Also:
-- `ui.js:126` has a stale comment, "Sunny Morning", which should read "Sorting Hall".
-- `game/js/weather.js:5` says "kitchen scroll".
-- `CLAUDE.md` still describes Biscuit's Kitchen Flight, including the `bkf:` prefix. That isn't a visual issue, but the next agent will read it.
-
----
-
-## P3: polish
-
-1. **Page turn reads as a cream pillar, not a page.** Screenshots: `page_desk_0to1.png`, `page_desk_2to3_mid.png`.
-   - The curl is 30–120 px wide and runs the full height, so it looks like a ribbon. Widen it in `render.js:271` with `curl = 60 + 160 * sin(...)`.
-   - Put "Chapter N" and the title on the lifted page's back, as DESIGN §5 says.
-   - When turning into the snowy, the snowy darkness (render.js:477) already dims the old windy page. Scale it with `d *= (this.vis.prev >= 0 ? this.vis.k : 1)`.
-2. **Garden: Ziggy over the golden gear trees** (`wind_desk_warn_on.png`). The orange pup meets the brass/ochre gears at similar value. Under deutan both turn mustard (`cb_deutan_gust.png`). The outline saves it. In `tools/art-environment/gen.py` (windy), shift the near gear trees to teal or violet, or darken the brass gears by 20 %.
-3. **Custom wall loses the fans, lamps and bunting.** Screenshots: `custom_play_ch0.png`, `custom_phone_play.png`. With a photo wall the only wind cue is the HUD sign. After `_tileC(cw…)` at render.js:204, call a version of `_windowDecor` that draws only the lamps, for example on small brackets at the same x, so the warn blink survives.
-4. **A custom gem has no halo.** Screenshot: `custom_play_ch0.png`. On busy photos a brown custom gem gets lost. At render.js:227, before the sprite, draw `radial rgba(255,250,220,.55)` with r 30.
-5. **Hurt blink at 0.6 alpha over windows.** Screenshot: `motion_bump.png` (180 and 240 ms). Ziggy goes see-through against the sky. Blink to 0.75 (render.js:457).
-6. **Change Pictures on the phone.** Screenshot: `scr_phone_custom.png`. The "Whole picture / Round" pills are taller than the previews, which shrink to about 70 px. Cap the `.slot .shape button` height and give `.prev` a `min-height: calc(var(--u)*9)`.
-7. **How to Play: Ziggy's icon is tiny** next to the gems and claw (`scr_desk_how.png`). The pup SVG has a lot of empty top area (propeller). Use `object-fit: cover; transform: scale(1.35)` on `.how-ico img[src*=pup]`.
-8. **iPad portrait title**: the logo straddles the rail and the stage top. Shift `.title-wrap` with `margin-top: 18vh` in portrait so the logo sits on the wall band above the stage.
-
-## Checked and fine
-- **Readability:** Ziggy, gems and obstacles are readable in all chapters at every size. The snowy night is readable and cozy, the gems glow, and the headlamp cone shows.
-- **Colour clash:** there's no orange machinery; the crates are tan wood, with the mint gem emblem.
-- **Overlays:** "Bonk!" (hanger bump) stays above the propeller. The chapter banner and the ready prompt never cross Ziggy's column.
-- **Flap:** the downwash ring is under the propeller and reads well.
-- **Game over:** the panel sits right, so Ziggy's nap stays visible.
-- **Phone 844×390:** the HUD pills, the batteries and the pause/mute buttons fit and don't collide.
-- **Rotate card:** shows on an upright phone, and "Play upright anyway" works.
-- **Gust motion:** wind streaks show faintly, the pennants sway with back/fwd, and the fans spin up during the warning.
+## Checked and OK
+- **Every screen at 3 sizes** (`scr_*`):
+  - title, How-to, Settings, Change Pictures, ready, play, pause, game over
+  - the Score Card modal (`x_*_scorecard.png`)
+  - the rotate card
+- **The Pause card** never covers Ziggy.
+- **The game-over card** is pushed to the right in landscape.
+- **The crossfade halfway through** (`page_*_mid.png`): two weathers mixed, the banner readable, and the HUD on top.
+- **Gust warning and gust in all 4 directions**, on desk and phone, by day and at night (`wind_*`): the lamps blink amber and then glow cyan with an arrow, the HUD sign changes, and the gems drift.
+- **Flap sheet:** the squash and the propeller blur read well. The flat white ring is the puff.
+- **Bump sheet:** "Bonk!" follows above her, she flickers, and the battery empties.
+- **Catch sheet:** a sparkle burst, "+N" merging, and the gem flying to the score.
+- **Phone notch:** the batteries start right of the 47 px inset, and pause and mute sit inside the right inset.

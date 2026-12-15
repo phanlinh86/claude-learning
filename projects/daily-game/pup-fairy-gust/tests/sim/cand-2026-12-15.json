@@ -1,0 +1,6 @@
+{
+  "nodrift": { "easy": { "gemWind": 0, "gemWindX": 0 }, "normal": { "gemWind": 0, "gemWindX": 0 }, "hard": { "gemWind": 0, "gemWindX": 0 } },
+  "n_gpb45": { "normal": { "gapMin": 180, "gemsPerBattery": 45 } },
+  "n_gpb60": { "normal": { "gapMin": 180, "gemsPerBattery": 60 } },
+  "n_gap175": { "normal": { "gapMin": 175, "gemsPerBattery": 35 } }
+}
