@@ -159,8 +159,8 @@
    * glimpseHold s a firefly's glimpse stays full. */
   var DIFFICULTY = {
     easy:   { time: [145, 220, 295, 370], matchBonus: 6,   missDelay: 1.0, missTime: 1.5, peek: 2.5, peekPerPair: 0.25, missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75, fireflyEvery: 2.5, glimpseHold: 1.8 },
-    normal: { time: [70, 95, 120, 145],   matchBonus: 1.5, missDelay: 0.8, missTime: 2,   peek: 1.8, peekPerPair: 0.15, missLock: 0.6,  loopMul: 0.75, loopMin: 0.6,  fireflyEvery: 4,   glimpseHold: 1.4 },
-    hard:   { time: [22, 28, 35, 42],     matchBonus: 1,   missDelay: 0.6, missTime: 3,   peek: 1.2, peekPerPair: 0.10, missLock: 0.45, loopMul: 0.85, loopMin: 0.6,  fireflyEvery: 6,   glimpseHold: 1.0 }
+    normal: { time: [65, 90, 125, 155],   matchBonus: 1.5, missDelay: 0.8, missTime: 2,   peek: 1.8, peekPerPair: 0.15, missLock: 0.6,  loopMul: 0.85, loopMin: 0.7,  fireflyEvery: 4,   glimpseHold: 1.4 },
+    hard:   { time: [26, 34, 44, 54],     matchBonus: 1,   missDelay: 0.6, missTime: 3,   peek: 1.2, peekPerPair: 0.10, missLock: 0.45, loopMul: 0.85, loopMin: 0.6,  fireflyEvery: 6,   glimpseHold: 1.0 }
   };
 
   // apple kinds (internal names kept from the fork; DESIGN §4)

@@ -55,7 +55,7 @@
       if (this.maxPx) px = Math.min(px, this.maxPx);
       this.px = px;
       this.VW = W / this.cssScale; this.VH = H / this.cssScale;
-      this.ox = (this.VW - LW) / 2; this.oy = (this.VH - LH) * (H > W ? 0.62 : 0.5);   // portrait: factory a bit lower, the floor continues below
+      this.ox = (this.VW - LW) / 2; this.oy = (this.VH - LH) * (H > W ? 0.4 : 0.5);   // portrait: the jungle a bit higher, the stream continues below
       this.c.width = Math.round(this.VW * px); this.c.height = Math.round(this.VH * px);
       this.c.style.width = W + 'px'; this.c.style.height = H + 'px';
       this.portrait = H > W;
@@ -315,6 +315,13 @@
       g.fillStyle = gr; g.fillRect(-this.ox, -this.oy - 2, this.VW, this.oy + 3);
       g.fillStyle = 'rgba(150,210,120,.35)';
       for (let x = -this.ox - mod(-this.ox, 70) + 20, i = 0; x < LW + this.ox; x += 70, i++) for (let y = -30 - (i % 2) * 30; y > -this.oy; y -= 80) { g.beginPath(); g.ellipse(x, y, 18, 8, (i % 3 - 1) * 0.6, 0, TAU); g.fill(); }
+      // hanging vines with leaves (deterministic per column)
+      for (let x = -this.ox - mod(-this.ox, 96) + 30, i = 0; x < LW + this.ox; x += 96, i++) {
+        const len = Math.min(this.oy, 60 + ((i * 53) % 7) * 22), x0 = x + ((i * 37) % 30);
+        g.strokeStyle = '#2b5a2c'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, -this.oy - 2); g.quadraticCurveTo(x0 + 10, -this.oy + len * 0.5, x0 - 4, -this.oy + len); g.stroke();
+        g.fillStyle = '#6cbf55';
+        for (let yy = -this.oy + 18; yy < -this.oy + len; yy += 22) { g.beginPath(); g.ellipse(x0 + 7, yy, 8, 4, 0.6, 0, TAU); g.fill(); g.beginPath(); g.ellipse(x0 - 4, yy + 11, 8, 4, -0.6, 0, TAU); g.fill(); }
+      }
       g.fillStyle = '#3e7a3a'; g.fillRect(-this.ox, -6, this.VW, 6);
     }
     /* The cloud-floor band (tall screens) is static: draw it once per size into a plate and blit it 1:1. */
@@ -527,9 +534,11 @@
         if (!face && c.glimpse > 0.01 && c.state === 'down') {   // a firefly rests on it: the apple glows through the leaf card
           const gl = clamp(c.glimpse, 0, 1);
           g.save(); g.translate(x, y - liftPx);
-          g.globalAlpha = 0.45 * gl; g.fillStyle = CARD.glimpse; rr(g, -cw / 2 + 5, -ch / 2 + 5, cw - 10, ch - 10, Math.min(cw, ch) * 0.12); g.fill();
+          // a cream window over the leaf, a warm rim, then the apple almost solid: a peek must be readable
+          g.globalAlpha = 0.9 * gl; g.fillStyle = CARD.panel; rr(g, -cw / 2 + 5, -ch / 2 + 5, cw - 10, ch - 10, Math.min(cw, ch) * 0.12); g.fill();
+          g.globalAlpha = gl; g.lineWidth = 3; g.strokeStyle = CARD.glimpse; g.stroke();
           g.globalAlpha = 1;
-          this._gemOnCard(c.kind, gs * 0.86, 0.62 * gl);
+          this._gemOnCard(c.kind, gs * 0.82, 0.92 * gl);
           g.restore();
         }
         if (cur === c) {
@@ -598,12 +607,13 @@
       const sq = clamp(ip(m, 'squash', a) || 0, -0.25, 0.25);
       const onBoard = x > BOARD.x - 10 && y < FLOOR_Y && st !== 'sleep';
       // the scale eases between the perch (1) and the board (0.62) so he never hides an apple
-      const tgtS = onBoard ? 0.62 : 1, dt = this._dtLast || 1 / 60;
+      let minW = 1e9; for (const c of (w.cards || [])) minW = Math.min(minW, c.w);
+      const tgtS = onBoard ? clamp((minW < 1e9 ? minW : 105) / 170, 0.45, 0.62) : 1, dt = this._dtLast || 1 / 60;
       this.mangoS = this.mangoS == null ? tgtS : this.mangoS + (tgtS - this.mangoS) * Math.min(1, dt * 10);
       const small = this.mangoS;
       let over = false;
-      for (const c of (w.cards || [])) if ((c.state === 'up' || c.flip > 0.5) && c.state !== 'gone' && Math.abs(x - c.cx) < c.w * 0.5 + 6 && Math.abs(y - c.cy) < c.h * 0.5 + 6) { over = true; break; }
-      const tgt = over ? 0.45 : 1;
+      for (const c of (w.cards || [])) if ((c.state === 'up' || c.flip > 0.5) && c.state !== 'gone' && Math.abs(x - c.cx) < c.w * 0.5 + 14 && Math.abs(y - c.cy) < c.h * 0.5 + 14) { over = true; break; }
+      const tgt = over ? 0.32 : 1;
       this.mangoA = this.mangoA == null ? 1 : this.mangoA + (tgt - this.mangoA) * Math.min(1, dt * 18);
       // shadow on what is below him (the card he will land on, the perch, or the bank)
       const gy = m.hop ? m.hop.ty + 26 * small : y + 26 * small, air = m.hop ? clamp((gy - y) / 160, 0, 1) : 0;
@@ -647,8 +657,8 @@
      * with soft holes at every light; card outlines stay faintly visible so every card can still be found. */
     _night(w, a, mode) {
       const g = this.g, d = clamp(w.dark || 0, 0, 0.9), s = w.sun01 || 0;
-      const warm = clamp(1 - Math.abs(s - 0.62) / 0.2, 0, 1) * 0.16;
-      if (warm > 0.005) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = warm; g.fillStyle = '#ff8a3d'; g.fillRect(0, 0, this.c.width, this.c.height); g.globalAlpha = 1; this._logical(); }
+      const warm = clamp(1 - Math.abs(s - 0.5) / 0.22, 0, 1) * 0.22;
+      if (warm > 0.005) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = warm; g.fillStyle = '#ff9a4a'; g.fillRect(0, 0, this.c.width, this.c.height); g.globalAlpha = 1; this._logical(); }
       if (d < 0.01) return;
       const Q = 0.25, mw = Math.ceil(this.VW * Q) + 2, mh = Math.ceil(this.VH * Q) + 2;
       let M = this._mask;
@@ -656,7 +666,8 @@
       const mg = M.getContext('2d');
       mg.setTransform(1, 0, 0, 1, 0, 0); mg.globalCompositeOperation = 'source-over';
       mg.clearRect(0, 0, mw, mh);
-      mg.fillStyle = 'rgba(10,22,58,' + d.toFixed(3) + ')'; mg.fillRect(0, 0, mw, mh);
+      const nk = clamp(d / 0.62, 0, 1);   // dusk violet → night navy
+      mg.fillStyle = 'rgba(' + Math.round(lerp(64, 10, nk)) + ',' + Math.round(lerp(30, 22, nk)) + ',' + Math.round(lerp(96, 58, nk)) + ',' + d.toFixed(3) + ')'; mg.fillRect(0, 0, mw, mh);
       mg.globalCompositeOperation = 'destination-out';
       mg.setTransform(Q, 0, 0, Q, this.ox * Q, this.oy * Q);
       const L = this._lightSprite();
@@ -688,9 +699,29 @@
         rr(g, c.x + dx + 2, c.y + 2, c.w - 4, c.h - 4, Math.min(c.w, c.h) * 0.13); g.stroke();
       }
     }
-    /* Fireflies (gameplay ones from the world) and Glim, Mango's firefly friend, glow above the night layer. */
+    /* Fireflies (gameplay ones from the world) and Glim, Mango's firefly friend, glow above the night layer;
+     * a smiling moon and twinkling stars appear in the canopy as night falls. */
     _glows(w, a) {
       const g = this.g, d = clamp((w.dark || 0) / 0.62, 0, 1), G = this._glowSprite();
+      if (d > 0.05 && !MFM.Assets.custom.wall) {
+        g.globalAlpha = d * 0.9; g.fillStyle = '#fff6cf';
+        for (let i = 0; i < 18; i++) {
+          const sx = (i * 197 + 40) % 960, sy = i % 3 === 0 ? 96 + (i * 61) % 190 : 10 + (i * 29) % 62;
+          if (i % 3 === 0 && sx > 165) continue;                // stars only in the left opening and the top canopy
+          const tw = 0.5 + 0.5 * Math.sin(this.t * (1.3 + (i % 5) * 0.4) + i), r = 1.2 + tw * 1.3;
+          g.globalAlpha = d * (0.4 + 0.5 * tw); g.beginPath(); g.moveTo(sx, sy - r * 2); g.lineTo(sx + r * 0.6, sy); g.lineTo(sx, sy + r * 2); g.lineTo(sx - r * 0.6, sy); g.closePath(); g.fill();
+        }
+        // the moon (between the apple counter and the buttons), with a soft halo and a sleepy smile
+        const mx = 812, my = 42, R0 = 15;
+        g.globalAlpha = d * 0.5; g.drawImage(G, mx - 40, my - 40, 80, 80);
+        g.globalAlpha = d; g.fillStyle = '#fff2a6'; g.strokeStyle = '#c9b14a'; g.lineWidth = 2;
+        g.beginPath(); g.arc(mx, my, R0, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = '#efdc84'; g.beginPath(); g.arc(mx + 5, my + 5, 3, 0, TAU); g.fill(); g.beginPath(); g.arc(mx - 6, my + 7, 2, 0, TAU); g.fill();
+        g.strokeStyle = '#7a6a2a'; g.lineWidth = 1.6; g.beginPath(); g.arc(mx - 5, my - 2, 2.5, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+        g.beginPath(); g.arc(mx + 4, my - 2, 2.5, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+        g.beginPath(); g.arc(mx, my + 3, 4, 0.3, Math.PI - 0.3); g.stroke();
+        g.globalAlpha = 1;
+      }
       const one = (x, y, size, glow, ph) => {
         const tw = 0.75 + 0.25 * Math.sin(this.t * 5 + ph);
         if (glow > 0.02) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = glow * tw; g.drawImage(G, x - 22, y - 22, 44, 44); g.globalCompositeOperation = 'source-over'; }
@@ -753,11 +784,14 @@
         }
         if (mo > 0) {
           g.globalAlpha = mo;
-          g.fillStyle = '#fff2a6'; g.strokeStyle = '#b09a2e'; g.lineWidth = 2.5;
-          g.beginPath(); g.arc(sx0, sy0, 13, 0, TAU); g.fill(); g.stroke();
-          g.fillStyle = 'rgba(255,247,230,1)'; g.beginPath(); g.arc(sx0 + 7, sy0 - 4, 10, 0, TAU); g.fill();   // crescent (the pill colour bites it)
-          g.fillStyle = '#6a5a20'; g.beginPath(); g.arc(sx0 - 6, sy0 - 1, 1.6, 0, TAU); g.fill();
-          g.strokeStyle = '#6a5a20'; g.lineWidth = 1.6; g.beginPath(); g.arc(sx0 - 5, sy0 + 3, 3, 0.3, 2.2); g.stroke();
+          // a real crescent: the outer disc minus the bite (even-odd inside a clip to the disc)
+          g.save(); g.beginPath(); g.arc(sx0, sy0, 13, 0, TAU); g.clip();
+          g.beginPath(); g.arc(sx0, sy0, 13, 0, TAU); g.arc(sx0 + 7, sy0 - 4, 10, 0, TAU);
+          g.fillStyle = '#ffe680'; g.fill('evenodd');
+          g.strokeStyle = '#b09a2e'; g.lineWidth = 3; g.stroke();
+          g.restore();
+          g.fillStyle = '#6a5a20'; g.beginPath(); g.arc(sx0 - 7, sy0 - 1, 1.6, 0, TAU); g.fill();
+          g.strokeStyle = '#6a5a20'; g.lineWidth = 1.6; g.beginPath(); g.arc(sx0 - 6, sy0 + 3, 3, 0.3, 2.2); g.stroke();
         }
         g.globalAlpha = 1; }
       g.fillStyle = 'rgba(46,52,120,.16)'; rr(g, gx, gy, gw, gh, gh / 2); g.fill();
@@ -774,7 +808,7 @@
       g.globalAlpha = 1;
       // "+Ns" pops under the seconds label; several in a row stack 22 px apart
       let hi = 0;
-      for (const t of this.texts) if (t.hud) { t.x = gx + Math.max(40, (gw - 4) * k) - 4 - 44 * (t.slot || 0); t.y = gy + gh / 2 + 1; t.size = 20; this._oneText(t, 0); hi++; }   // under the seconds label, clear of the combo meter
+      for (const t of this.texts) if (t.hud) { t.x = Math.min(gx + gw - 40, gx + Math.max(40, (gw - 4) * k) - 4) - 44 * (t.slot || 0); t.y = gy + gh / 2 + 1; t.size = 20; this._oneText(t, 0); hi++; }   // under the seconds label, clear of the combo meter
       // apple counter (right of the gauge): how many apples are in Lulu's basket; it hops when one lands
       const cx = 628, cy = top + 4;
       pill(cx - 8, cy, 128, 40);
@@ -809,7 +843,9 @@
       const b = this.banner, k = b.t, al = k < 0.25 ? k / 0.25 : (b.life < 50 && k > b.life - 0.5) ? Math.max(0, (b.life - k) / 0.5) : 1;
       const y = 250, sz = Math.round(56 * (0.8 + 0.2 * Math.min(1, k / 0.25)));
       const g = this.g;
-      g.globalAlpha = al * 0.9; g.fillStyle = 'rgba(255,250,240,.9)'; rr(g, 540 - 260, y - 50, 520, b.sub ? 128 : 96, 30); g.fill(); g.globalAlpha = 1;
+      g.font = '900 ' + sz + 'px "Segoe UI Black","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+      const bw = Math.min(LW - 200, Math.max(520, g.measureText(b.text).width + 80));
+      g.globalAlpha = al * 0.9; g.fillStyle = 'rgba(255,250,240,.9)'; rr(g, 540 - bw / 2, y - 50, bw, b.sub ? 128 : 96, 30); g.fill(); g.globalAlpha = 1;
       this._text(b.text, 540, y, sz, b.col, al, '#fffaf0');
       if (b.sub) this._text(b.sub, 540, y + 50, 24, '#7a4222', al, '#fffaf0');
     }

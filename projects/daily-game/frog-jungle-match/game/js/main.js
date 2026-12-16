@@ -263,7 +263,7 @@
           case 'night': if (sound) A.play('night'); break;
           case 'glimpse': if (sound) A.play('glimpse'); break;
           case 'sunrise': if (sound) A.play('sunrise'); break;
-          case 'peekEnd': if (params.get('night') === '1' && this.mode !== 'title' && this.world.setTimeLeft) this.world.setTimeLeft(this.world.timeLimit * 0.3, true); break;
+          case 'peekEnd': if (params.get('night') === '1' && this.mode !== 'title' && this.world.setTimeLeft) this.world.setTimeLeft(this.world.timeLimit * 0.3, false); break;
           case 'timeBonus': if (sound) A.play('timeBonus'); break;
           case 'hurry': if (sound) A.play('hurry'); break;
           case 'tick': if (sound) A.play('tick', { s: e.s }); break;

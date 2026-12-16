@@ -1,10 +1,10 @@
-// Visual capture for art-direction review.
-// Usage: node tests/visual/capture.js [outDir] [sections]   (default tests/visual/out, gitignored)
-// Serves game/ with `python3 -m http.server` on a free port, drives the game through MFM.debug and
-// freezes time (speed 0) so every motion frame is stepped exactly with Game.step(1/120).
+// Visual capture for the art-direction review of Mango's Firefly Match.
+// Usage: node tests/visual/capture.js [outDir|-] [sections]
+//   sections (comma list, default all): screens, tod, glimpse, clear, motion, custom, cb
+// Output: tests/visual/out/ (gitignored). Serves game/ with a tiny node http server (like tests/e2e/smoke.js),
+// freezes the game (speed 0) and steps it exactly with Game.step(1/120) so every frame is deterministic.
 const { chromium } = require('playwright');
-const { spawn } = require('child_process');
-const net = require('net'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path');
 
 const GAME = path.join(__dirname, '..', '..', 'game');
 const OUT = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : path.join(__dirname, 'out');
@@ -15,25 +15,16 @@ fs.mkdirSync(OUT, { recursive: true });
 const SIZES = {
   desk: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
   iphone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
-  ipadL: { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
-  phoneP: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+  ipadP: { viewport: { width: 1024, height: 1366 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
 };
-// simulated notch insets (env() is always 0 in desktop Chromium): iPhone landscape 47 L/R, 21 bottom; portrait 47 top, 34 bottom
-const NOTCH = { iphone: [0, 47, 21, 47], phoneP: [47, 0, 34, 0] };
-async function notch(sz) {
-  const n = NOTCH[sz]; if (!n) return;
-  await page.addStyleTag({ content: `#safeProbe{padding:${n[0]}px ${n[1]}px ${n[2]}px ${n[3]}px !important} .screen{padding:${n[0]}px ${n[1]}px ${n[2]}px ${n[3]}px !important}` });
-  await page.evaluate(n => { MFM.Game.relayout(); const d = document.createElement('div'); d.id = '__notch'; d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99;box-shadow:inset ' + (n[3] ? '47px 0 0 rgba(255,0,0,.18), inset -47px 0 0 rgba(255,0,0,.18)' : '0 47px 0 rgba(255,0,0,.18)'); document.body.appendChild(d); }, n);
-}
+const TOD = { morning: 1.0, sunset: 0.4, night: 0.12 };   // fraction of timeLimit left
+const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 
-function freePort() {
-  return new Promise(res => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-}
-async function waitHttp(url, ms = 8000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) { try { const r = await fetch(url); if (r.ok) return; } catch (e) {} await new Promise(r => setTimeout(r, 150)); }
-  throw new Error('server did not start');
-}
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  const p = path.join(GAME, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  fs.readFile(p, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); res.end(d); });
+});
 
 // ---- in-page helpers ----------------------------------------------------------------------------
 const HELPERS = () => {
@@ -42,32 +33,33 @@ const HELPERS = () => {
     for (let i = 0; i < n; i++) { G.step(h); G.renderer.update(h); }
   };
   window.__freeze = () => { MFM.debug.setSpeed(0); };
-  window.__until = (pred, max = 30) => {   // step until pred() true (max seconds)
+  window.__until = (pred, max = 30) => {
     const G = MFM.Game, h = 1 / 120; let t = 0;
     while (!pred() && t < max) { G.step(h); G.renderer.update(h); t += h; }
     return t;
   };
-  window.__pair = (same) => {             // indices of two down cards that match (same) or differ
+  window.__pair = (same) => {
     const cs = MFM.debug.world.cards, d = cs.map((c, i) => [c, i]).filter(([c]) => c.state === 'down');
     for (const [a, i] of d) for (const [b, j] of d) if (i < j && (a.kind === b.kind) === same) return [i, j];
     return null;
   };
+  window.__tod = (k) => { const w = MFM.debug.world; MFM.debug.setTimeLeft(w.timeLimit * k, true); };
 };
 
 let page, shotN = 0;
+const errors = [];
 async function frame() { await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); }
 async function shot(name) { await frame(); await page.screenshot({ path: path.join(OUT, name + '.png') }); shotN++; }
 async function ev(fn, arg) { return page.evaluate(fn, arg); }
 async function open(ctx, base, q) {
   page = await ctx.newPage();
-  page.on('pageerror', e => console.log('pageerror', String(e)));
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(base + q);
   await page.waitForFunction(() => window.MFM && MFM.debug && MFM.Game && MFM.Game.mode !== 'boot', null, { timeout: 15000 });
   await page.evaluate(HELPERS);
   await page.waitForTimeout(400);
 }
-
-// contact sheet: stitch several screenshots (clip) into one PNG via an HTML page
 async function contact(ctx, name, files, cols, label) {
   const imgs = files.map(f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'));
   const p = await ctx.newPage({ viewport: { width: 1400, height: 900 } });
@@ -80,32 +72,33 @@ async function contact(ctx, name, files, cols, label) {
   await p.screenshot({ path: path.join(OUT, name + '.png'), fullPage: true });
   await p.close();
   files.forEach(f => fs.unlinkSync(f));
+  shotN++;
 }
 async function clipShot(file, clip) { await frame(); await page.screenshot({ path: file, clip }); }
-// logical stage rect → CSS px clip
 async function toClip(x, y, w, h) {
-  return ev(([x, y, w, h]) => { const R = MFM.Game.renderer, s = R.cssScale; return { x: (x + R.ox) * s, y: (y + R.oy) * s, width: w * s, height: h * s }; }, [x, y, w, h]);
+  return ev(([x, y, w, h]) => { const R = MFM.Game.renderer, s = R.cssScale; return { x: Math.max(0, (x + R.ox) * s), y: Math.max(0, (y + R.oy) * s), width: w * s, height: h * s }; }, [x, y, w, h]);
 }
-
-async function hideRotate() { await page.evaluate(() => { MFM.Game._rotOk = true; const r = document.getElementById('rotate'); if (r) r.classList.add('hidden'); }); }
 async function seq(ctx, name, n, stepSec, clipFn, cols, label) {
   const files = [];
   for (let i = 0; i < n; i++) { const f = path.join(OUT, `_${name}_${i}.png`); await clipShot(f, await clipFn(i)); files.push(f); await ev(s => window.__adv(s), stepSec); }
   await contact(ctx, name, files, cols, label);
 }
-const soraClip = (w = 200, h = 190) => async () => { const m = await ev(() => { const s = MFM.debug.world.sora; return [s.x, s.y]; }); return toClip(m[0] - w / 2, m[1] - h / 2, w, h); };
+async function hideRotate() { await ev(() => { MFM.Game._rotOk = true; const r = document.getElementById('rotate'); if (r) r.classList.add('hidden'); }); }
+async function startFrozen(ctx, base, q) {
+  await open(ctx, base, q); await hideRotate();
+  await ev(() => window.__freeze());
+  await ev(() => window.__until(() => MFM.debug.world.phase === 'playing', 30));
+  await ev(() => window.__adv(0.6));
+}
 
-(async () => {
-  const port = await freePort();
-  const srv = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '-d', GAME], { stdio: 'ignore' });
-  const base = `http://127.0.0.1:${port}/`;
-  await waitHttp(base);
+server.listen(0, '127.0.0.1', async () => {
+  const base = 'http://127.0.0.1:' + server.address().port + '/';
   const b = await chromium.launch();
   try {
-    // ================= 1. every screen at 4 sizes =================
+    // ================= 1. every screen at 3 sizes =================
     if (want('screens')) for (const [sz, opt] of Object.entries(SIZES)) {
       const ctx = await b.newContext(opt);
-      await open(ctx, base, '?mute=1&seed=7'); await notch(sz);
+      await open(ctx, base, '?mute=1&seed=7');
       await page.waitForTimeout(2200);
       await shot(`scr_${sz}_title`);
       for (const [btn, scr, id] of [['#btnHow', 'how', 'How'], ['#btnSettings', 'settings', 'Settings'], ['#btnCustomize', 'custom', 'Custom']]) {
@@ -115,161 +108,113 @@ const soraClip = (w = 200, h = 190) => async () => { const m = await ev(() => { 
       }
       await page.goto(base + '?mute=1&seed=7&autostart=1');
       await page.waitForFunction(() => MFM.debug && MFM.debug.world && MFM.Game.mode === 'playing', null, { timeout: 20000 });
-      await page.evaluate(HELPERS); await notch(sz);
-      if (sz === 'phoneP') { await page.waitForTimeout(800); await shot(`scr_${sz}_rotate`); await page.click('#btnRotateOk').catch(() => hideRotate()); }
+      await page.evaluate(HELPERS); await hideRotate();
+      await page.waitForFunction(() => MFM.debug.world.phase === 'peek', null, { timeout: 20000 });
+      await page.waitForTimeout(500); await shot(`scr_${sz}_peek`);
       await page.waitForFunction(() => MFM.debug.world.phase === 'playing', null, { timeout: 20000 });
       await page.waitForTimeout(300);
       await shot(`scr_${sz}_playing`);
       await ev(() => MFM.Game.pause()); await page.waitForTimeout(400);
       await shot(`scr_${sz}_pause`);
       await ev(() => MFM.Game.resume());
-      await ev(() => { MFM.debug.world.timeLeft = 0.05; });
-      await page.waitForTimeout(600); await shot(`scr_${sz}_timesup`);
+      await ev(() => { MFM.debug.setTimeLeft(0.05, true); });
+      await page.waitForTimeout(900); await shot(`scr_${sz}_timesup`);
       await page.waitForFunction(() => MFM.debug.mode === 'over', null, { timeout: 15000 });
       await page.waitForTimeout(800);
       await shot(`scr_${sz}_over`);
       await ctx.close();
     }
 
-    // ================= 2. every season: peek / play / one open / wiggle / match / flyers / clear =================
-    if (want('seasons')) for (const sz of ['desk', 'iphone', 'ipadL', 'phoneP']) {
+    // ================= 2. every season × morning / sunset / night =================
+    if (want('tod')) for (const sz of ['desk', 'iphone', 'ipadP']) {
       const ctx = await b.newContext(SIZES[sz]);
       for (let lv = 0; lv < 4; lv++) {
-        await open(ctx, base, `?mute=1&seed=${11 + lv}&autostart=1&level=${lv}`); await notch(sz); await hideRotate();
-        await ev(() => window.__freeze());
-        const P = `s${lv}_${sz}`;
-        await ev(() => window.__until(() => MFM.debug.world.phase === 'peek')); await ev(() => window.__adv(0.5)); await shot(`${P}_2peek`);
-        await ev(() => window.__until(() => MFM.debug.world.phase === 'playing')); await ev(() => window.__adv(0.6));
-        await shot(`${P}_3play`);
-        if (sz === 'phoneP' && lv !== 3) { await page.close(); continue; }
-        const wrong = await ev(() => window.__pair(false));
-        await ev(i => MFM.debug.tap(i), wrong[0]); await ev(() => window.__adv(0.5));
-        await shot(`${P}_4oneopen`);
-        await ev(i => MFM.debug.tap(i), wrong[1]); await ev(() => window.__adv(0.36));
-        await shot(`${P}_5wiggle`);
-        await ev(() => window.__adv(1.2));
-        const same = await ev(() => window.__pair(true));
-        await ev(i => MFM.debug.tap(i), same[0]); await ev(() => window.__adv(0.3));
-        await ev(i => MFM.debug.tap(i), same[1]); await ev(() => window.__adv(0.42));
-        await shot(`${P}_6match`);
-        await ev(() => window.__adv(0.25)); await shot(`${P}_7flyers`);
-        if (sz === 'desk' || sz === 'iphone') {
-          await ev(() => { MFM.debug.setBot(true, 1); });
-          await ev(() => window.__until(() => MFM.debug.world.phase === 'clear', 90));
-          await ev(() => window.__adv(0.5)); await shot(`${P}_8clear`);
-          await ev(() => window.__adv(1.2)); await shot(`${P}_9clear2`);
+        if (sz === 'ipadP' && lv !== 2) continue;   // portrait: one season is enough
+        await startFrozen(ctx, base, `?mute=1&seed=${11 + lv}&autostart=1&level=${lv}`);
+        // open one card so a lit face-up card shows at every time of day
+        const pr = await ev(() => window.__pair(false));
+        for (const [tod, k] of Object.entries(TOD)) {
+          await ev(k => { window.__tod(k); window.__adv(0.05); }, k);
+          await ev(() => { MFM.Game.renderer.ribbon = null; });
+          if (tod === 'night') { await ev(i => MFM.debug.tap(i), pr[0]); await ev(() => window.__adv(0.6)); }
+          await shot(`tod_${sz}_${lv}${SEASONS[lv]}_${tod}`);
         }
         await page.close();
       }
       await ctx.close();
     }
 
-    // ================= 3. level-change crossfade (spring → summer) =================
-    if (want('xfade')) {
-      const ctx = await b.newContext(SIZES.desk);
-      await open(ctx, base, '?mute=1&seed=5&autostart=1&level=0');
-      await ev(() => { window.__freeze(); window.__until(() => MFM.debug.world.phase === 'playing'); MFM.debug.setBot(true, 1); window.__until(() => MFM.debug.world.phase === 'clear', 90); });
-      await ev(() => window.__until(() => MFM.Game.renderer.vis.prev >= 0, 10));
-      await seq(ctx, 'motion_xfade', 12, 0.14, () => toClip(-100, 0, 1160, 540), 4, 'Level change crossfade spring→summer, 140 ms per frame');
+    // ================= 3. firefly glimpse in progress (night) =================
+    if (want('glimpse')) for (const sz of ['desk', 'iphone']) {
+      const ctx = await b.newContext(SIZES[sz]);
+      for (const lv of [1, 3]) {
+        await startFrozen(ctx, base, `?mute=1&seed=${5 + lv}&autostart=1&level=${lv}`);
+        await ev(() => window.__tod(0.2));
+        const ok = await ev(() => {
+          for (let s = 0; s < 40; s++) {
+            window.__adv(0.25);
+            if (MFM.debug.world.timeLeft < MFM.debug.world.timeLimit * 0.15) window.__tod(0.2);
+            if (MFM.debug.world.cards.some(c => c.glimpse > 0.5)) return true;
+          }
+          return false;
+        });
+        await shot(`glimpse_${sz}_l${lv}${ok ? '' : '_NOGLIMPSE'}`);
+        if (ok) {
+          const c = await ev(() => { const k = MFM.debug.world.cards.find(c => c.glimpse > 0.5); return [k.x, k.y, k.w, k.h]; });
+          await clipShot(path.join(OUT, `glimpse_${sz}_l${lv}_zoom.png`), await toClip(c[0] - 50, c[1] - 50, c[2] + 100, c[3] + 100)); shotN++;
+        }
+        await page.close();
+      }
       await ctx.close();
     }
 
-    // ================= 4. colour-blind check on the 6×4 winter board (all faces up) =================
-    if (want('cb')) {
-      for (const sz of ['desk', 'iphone']) {
-        const ctx = await b.newContext(SIZES[sz]);
-        await open(ctx, base, '?mute=1&seed=4&autostart=1&level=3');
-        await ev(() => { window.__freeze(); window.__until(() => MFM.debug.world.phase === 'peek'); window.__adv(0.6); });
-        await ev(() => document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter><filter id="trit"><feColorMatrix type="matrix" values="1.256 -0.077 -0.179 0 0  -0.078 0.931 0.148 0 0  0.005 0.691 0.304 0 0  0 0 0 1 0"/></filter></svg>`));
-        const clip = await toClip(170, 60, 740, 420);
-        const files = [];
-        for (const [n, f] of [['normal', 'none'], ['grey', 'grayscale(1)'], ['deuter', 'url(#deut)'], ['protan', 'url(#prot)'], ['tritan', 'url(#trit)']]) {
-          await ev(f => { document.getElementById('game').style.filter = f; }, f);
-          const fp = path.join(OUT, `_cb_${sz}_${n}.png`); await clipShot(fp, clip); files.push(fp);
-        }
-        await contact(ctx, 'cb_' + sz, files, 2, `Winter 6×4 peek (${sz}): normal, greyscale, deuteranopia, protanopia, tritanopia`);
-        await ctx.close();
-      }
+    // ================= 4. level-clear banner + game over =================
+    if (want('clear')) for (const sz of ['desk', 'iphone', 'ipadP']) {
+      const ctx = await b.newContext(SIZES[sz]);
+      await startFrozen(ctx, base, `?mute=1&seed=3&autostart=1&level=0`);
+      await ev(() => { MFM.debug.setBot(true, 1); window.__until(() => MFM.debug.world.phase === 'clear', 90); });
+      await ev(() => window.__adv(0.5)); await shot(`clear_${sz}_a`);
+      await ev(() => window.__adv(1.2)); await shot(`clear_${sz}_b`);
+      await ev(() => { MFM.debug.setBot(false); window.__until(() => MFM.debug.world.phase === 'playing', 30); window.__adv(0.5); MFM.debug.setTimeLeft(0.02, true); window.__adv(0.6); });
+      await shot(`over_${sz}_asleep`);
+      await ev(() => window.__adv(1.4)); await shot(`over_${sz}_asleep2`);
+      await page.close(); await ctx.close();
     }
 
     // ================= 5. motion contact sheets =================
     if (want('motion')) {
       const ctx = await b.newContext(SIZES.desk);
-      await open(ctx, base, '?mute=1&seed=21&autostart=1&level=1');
-      await ev(() => window.__freeze());
+      await startFrozen(ctx, base, '?mute=1&seed=21&autostart=1&level=2');
+      await ev(() => window.__adv(2.0));
       const full = await toClip(0, 0, 960, 540);
-      await ev(() => window.__until(() => MFM.debug.world.phase === 'playing')); await ev(() => window.__adv(2.5));
-      // wing flaps while hovering at home (1/60 s)
-      await seq(ctx, 'motion_wings_hover', 18, 1 / 60, soraClip(), 6, 'Sora hovering at home, 16.7 ms per frame (wing frames + body bob)');
-      // flip (zoomed)
-      const pr = await ev(() => window.__pair(false));
-      const card = await ev(i => { const c = MFM.debug.world.cards[i]; return [c.x, c.y, c.w, c.h]; }, pr[0]);
-      const cClip = await toClip(card[0] - 40, card[1] - 40, card[2] + 80, card[3] + 80);
-      await ev(i => MFM.debug.tap(i), pr[0]);
-      await seq(ctx, 'motion_flip', 12, 1 / 50, async () => cClip, 6, 'Card flip, 20 ms per frame');
-      await ev(i => MFM.debug.tap(i), pr[1]); await ev(() => window.__adv(0.22));
-      await seq(ctx, 'motion_wiggle', 12, 1 / 30, async () => cClip, 6, 'Wrong pair wiggle, 33 ms per frame (card A)');
-      await ev(() => window.__adv(1.5));
-      // sora flying a long trip (wings fast) — tracked crop
+      // Mango hop to the far card (10 frames over the hop)
       const far = await ev(() => { const cs = MFM.debug.world.cards; let best = -1, bx = -1; cs.forEach((c, i) => { if (c.state === 'down' && c.x > bx) { bx = c.x; best = i; } }); return best; });
-      await ev(() => window.__adv(2.2));
       await ev(i => MFM.debug.tap(i), far);
-      await seq(ctx, 'motion_sora_fly', 12, 0.06, async () => full, 4, 'Sora flying to the far card, 60 ms per frame');
-      // match → eggs float to the nest
+      const T = await ev(() => (MFM.debug.world.mango.hop && MFM.debug.world.mango.hop.T) || 0.5);
+      await seq(ctx, 'motion_hop', 10, T / 8, async () => full, 5, `Mango hops to the far card, ${(T / 8 * 1000).toFixed(0)} ms per frame (hop T=${T.toFixed(2)} s)`);
+      // match: apples fly to Lulu
       const twin = await ev(i => { const cs = MFM.debug.world.cards; const k = cs[i].kind; return cs.findIndex((c, j) => j !== i && c.kind === k && c.state === 'down'); }, far);
-      await ev(i => MFM.debug.tap(i), twin); await ev(() => window.__adv(0.2));
-      await seq(ctx, 'motion_match_flyers', 16, 0.06, async () => full, 4, 'Match → eggs arc to Puffle\'s nest, 60 ms per frame');
-      // puffle squash on landing (crop)
-      await ev(() => window.__adv(1.0));
-      const s2 = await ev(() => window.__pair(true));
-      await ev(i => MFM.debug.tap(i), s2[0]); await ev(() => window.__adv(0.3)); await ev(i => MFM.debug.tap(i), s2[1]);
-      await ev(() => window.__until(() => MFM.debug.world.flyers.length > 0 && MFM.debug.world.flyers.every(f => f.t / f.T > 0.8), 5));
-      const pClip = await toClip(0, 260, 200, 230);
-      await seq(ctx, 'motion_puffle_squash', 18, 1 / 30, async () => pClip, 6, 'Egg lands → Puffle squash, 33 ms per frame');
-      // sora oops close-up
-      await ev(() => window.__adv(1));
+      await ev(i => MFM.debug.tap(i), twin); await ev(() => window.__adv(0.15));
+      await seq(ctx, 'motion_match', 16, 0.07, async () => full, 4, 'Match → apples arc to Lulu\'s basket, 70 ms per frame');
+      await ev(() => window.__adv(1.5));
+      // miss wiggle close-up
+      const w = await ev(() => window.__pair(false));
+      const card = await ev(i => { const c = MFM.debug.world.cards[i]; return [c.x, c.y, c.w, c.h]; }, w[0]);
+      const cClip = await toClip(card[0] - 60, card[1] - 60, card[2] + 120, card[3] + 120);
+      await ev(i => MFM.debug.tap(i), w[0]); await ev(() => window.__adv(0.5));
+      await ev(i => MFM.debug.tap(i), w[1]); await ev(() => window.__adv(0.15));
+      await seq(ctx, 'motion_miss', 12, 1 / 25, async () => cClip, 6, 'Wrong pair wiggle (card A), 40 ms per frame');
+      // same at night: hop + miss full frame
+      await ev(() => { window.__adv(1.5); window.__tod(0.15); window.__adv(0.2); });
       const w2 = await ev(() => window.__pair(false));
-      await ev(i => MFM.debug.tap(i), w2[0]); await ev(() => window.__adv(0.6));
-      await ev(i => MFM.debug.tap(i), w2[1]); await ev(() => window.__adv(0.2));
-      await seq(ctx, 'motion_sora_oops', 12, 0.05, soraClip(), 6, 'Sora oops (wrong pair), 50 ms per frame');
+      await ev(i => MFM.debug.tap(i), w2[0]);
+      await seq(ctx, 'motion_hop_night', 10, 0.06, async () => full, 5, 'Night: Mango (with Glim) hops, 60 ms per frame');
       await ctx.close();
     }
 
-    // ================= 6. shield: appear, carry, pop =================
-    if (want('shield')) for (const sz of ['desk', 'iphone']) {
+    // ================= 6. custom pictures =================
+    if (want('custom')) for (const sz of ['iphone', 'desk']) {
       const ctx = await b.newContext(SIZES[sz]);
-      await open(ctx, base, '?mute=1&seed=33&autostart=1&level=1'); await notch(sz);
-      await ev(() => window.__freeze());
-      await ev(() => { window.__until(() => MFM.debug.world.phase === 'playing'); window.__adv(1.5); MFM.debug.world.eggs = 8; MFM.debug.world.shield01 = 0.8; });
-      const same = await ev(() => window.__pair(true));
-      await ev(i => MFM.debug.tap(i), same[0]); await ev(() => window.__adv(0.3));
-      await ev(i => MFM.debug.tap(i), same[1]);
-      await ev(() => window.__until(() => MFM.debug.world.shield, 3));
-      await seq(ctx, 'motion_shield_up_' + sz, 12, 1 / 25, soraClip(220, 210), 6, 'Shield appears (spring grow), 40 ms per frame');
-      await ev(() => window.__adv(0.6)); await shot(`shield_${sz}_up_full`);
-      // costly miss: flip A+B wrong, wait, then A again with C
-      const w1 = await ev(() => window.__pair(false));
-      await ev(i => MFM.debug.tap(i), w1[0]); await ev(() => window.__adv(0.5)); await ev(i => MFM.debug.tap(i), w1[1]); await ev(() => window.__adv(2.0));
-      const c3 = await ev(([a, bb]) => { const cs = MFM.debug.world.cards; const ka = cs[a].kind; return cs.findIndex((c, j) => j !== a && j !== bb && c.state === 'down' && c.kind !== ka); }, w1);
-      await ev(i => MFM.debug.tap(i), w1[0]); await ev(() => window.__adv(0.5)); await ev(i => MFM.debug.tap(i), c3);
-      await ev(() => window.__until(() => !MFM.debug.world.shield, 3));
-      await seq(ctx, 'motion_shield_pop_' + sz, 12, 1 / 25, soraClip(240, 240), 6, 'Shield pops with bubbles, 40 ms per frame');
-      await ev(() => window.__adv(-0)); 
-      await ctx.close();
-    }
-
-    // ================= 7. game-over sleep =================
-    if (want('sleep')) {
-      const ctx = await b.newContext(SIZES.desk);
-      await open(ctx, base, '?mute=1&seed=8&autostart=1&level=0');
-      await ev(() => { window.__freeze(); window.__until(() => MFM.debug.world.phase === 'playing'); window.__adv(1); MFM.debug.world.timeLeft = 0.02; window.__adv(0.05); });
-      await seq(ctx, 'motion_sleep', 12, 0.15, async () => toClip(0, 120, 480, 420), 4, 'Time up → Sora lands and sleeps, Puffle sleeps, 150 ms per frame');
-      await ctx.close();
-    }
-
-    // ================= 8. custom pictures =================
-    if (want('custom')) {
-      const ctx = await b.newContext(SIZES.iphone);
       const tp = await ctx.newPage();
       const pngs = await tp.evaluate(() => {
         const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c.toDataURL('image/png').split(',')[1]; };
@@ -279,30 +224,55 @@ const soraClip = (w = 200, h = 190) => async () => { const m = await ev(() => { 
         return [face, tall, wall];
       });
       await tp.close();
-      const files = pngs.map((p, i) => { const f = path.join(OUT, `_custom_${i}.png`); fs.writeFileSync(f, Buffer.from(p, 'base64')); return f; });
-      await open(ctx, base, '?mute=1&seed=7'); await notch('iphone');
+      const files = pngs.map((p, i) => { const f = path.join(OUT, `_custom_${sz}_${i}.png`); fs.writeFileSync(f, Buffer.from(p, 'base64')); return f; });
+      await open(ctx, base, '?mute=1&seed=7');
       await page.click('#btnCustomize'); await page.waitForTimeout(400);
       const n = (await page.$$('#slotGrid .slot [data-act=pick]')).length;
       for (let i = 0; i < n; i++) {
         const [fc] = await Promise.all([page.waitForEvent('filechooser'), (await page.$$('#slotGrid .slot [data-act=pick]'))[i].click()]);
         await fc.setFiles(files[i % files.length]); await page.waitForTimeout(900);
       }
-      await shot('custom_screen_filled');
+      await shot(`custom_${sz}_screen_filled`);
       await page.goto(base + '?mute=1&seed=7&autostart=1&level=1');
-      await page.waitForFunction(() => MFM.debug && MFM.debug.world && MFM.debug.world.phase !== 'deal', null, { timeout: 15000 });
-      await page.evaluate(HELPERS); await notch('iphone');
+      await page.waitForFunction(() => MFM.debug && MFM.debug.world && MFM.Game.mode === 'playing', null, { timeout: 15000 });
+      await page.evaluate(HELPERS); await hideRotate();
       await ev(() => { window.__freeze(); window.__until(() => MFM.debug.world.phase === 'peek'); window.__adv(0.4); });
-      await shot('custom_peek');
+      await shot(`custom_${sz}_peek`);
       await ev(() => { window.__until(() => MFM.debug.world.phase === 'playing'); window.__adv(1); });
-      await shot('custom_play');
       const cp = await ev(() => { const cs = MFM.debug.world.cards; const a = cs.findIndex(c => c.kind === 'custom'); const b2 = cs.findIndex((c, j) => j !== a && c.kind === 'custom'); return [a, b2]; });
-      if (cp[0] >= 0) { await ev(i => MFM.debug.tap(i), cp[0]); await ev(() => window.__adv(0.4)); await ev(i => MFM.debug.tap(i), cp[1]); await ev(() => window.__adv(0.45)); await shot('custom_match'); await ev(() => window.__adv(0.3)); await shot('custom_flyers'); }
+      if (cp[0] >= 0) { await ev(i => MFM.debug.tap(i), cp[0]); await ev(() => window.__adv(0.5)); }
+      await shot(`custom_${sz}_play`);
+      if (cp[0] >= 0) { await ev(i => MFM.debug.tap(i), cp[1]); await ev(() => window.__adv(0.5)); await shot(`custom_${sz}_match`); }
+      await ev(() => { window.__adv(1.5); window.__tod(0.12); window.__adv(0.3); }); await shot(`custom_${sz}_night`);
       files.forEach(f => fs.unlinkSync(f));
       await ctx.close();
     }
+
+    // ================= 7. colour-blind / greyscale on the 6×4 Misty board, all 12 apples up =================
+    if (want('cb')) for (const sz of ['desk', 'iphone']) {
+      const ctx = await b.newContext(SIZES[sz]);
+      await startFrozen(ctx, base, '?mute=1&seed=4&autostart=1&level=3');
+      await ev(() => { for (const c of MFM.debug.world.cards) { c.state = 'up'; c.flip = 1; c.prevFlip = 1; c.lift = 0; c.prevLift = 0; } MFM.Game.renderer.ribbon = null; });
+      await ev(() => document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter></svg>`));
+      const clip = await toClip(170, 66, 740, 410);
+      for (const dk of ['day', 'night']) {
+        if (dk === 'night') await ev(() => { window.__tod(0.1); MFM.Game.renderer.update(0); });
+        const files = [];
+        for (const [n, f] of [['normal', 'none'], ['grey', 'grayscale(1)'], ['deuter', 'url(#deut)'], ['protan', 'url(#prot)']]) {
+          await ev(f => { document.getElementById('game').style.filter = f; }, f);
+          const fp = path.join(OUT, `_cb_${sz}_${dk}_${n}.png`); await clipShot(fp, clip); files.push(fp);
+        }
+        await ev(() => { document.getElementById('game').style.filter = 'none'; });
+        await contact(ctx, `cb_${sz}_${dk}`, files, 2, `Misty 6×4, all 12 apples face up (${sz}, ${dk}): normal, greyscale, deuteranopia, protanopia`);
+      }
+      await ctx.close();
+    }
+  } catch (e) {
+    console.error(e); process.exitCode = 1;
   } finally {
     await b.close();
-    srv.kill();
+    server.close();
   }
-  console.log('captured', shotN, 'screens + contact sheets into', OUT);
-})().catch(e => { console.error(e); process.exit(1); });
+  console.log('captured', shotN, 'images into', OUT);
+  if (errors.length) console.log('page errors:\n  ' + [...new Set(errors)].slice(0, 20).join('\n  '));
+});
