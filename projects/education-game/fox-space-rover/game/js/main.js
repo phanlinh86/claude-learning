@@ -464,8 +464,8 @@
         const k = e.type.replace('Tap', '');
         stats[k + 'Taps']++;
         MR.Audio.play(k === 'mouse' ? 'squeak' : k === 'bird' ? 'song' : 'twinkle');
-        render.burst('sparkles', e.x, e.y, { n: 8, color: k === 'snow' ? '#FFFFFF' : null });
-        if (k === 'mouse' && weather.burst) weather.burst(e.x, e.y, { kind: 'crumbs', n: 5 });
+        render.burst('sparkles', e.x, e.y, { n: 8, color: k === 'snow' ? '#FFFFFF' : '#FFF4D6' });
+        if (k === 'mouse' && weather.burst) weather.burst(e.x, e.y, { kind: 'stardust', n: 6 });
         if (canInterrupt() && !speaking() && thr(k + '.tap', 2000)) speak(T(k + '.tap'), { interrupt: true });
         break;
       }

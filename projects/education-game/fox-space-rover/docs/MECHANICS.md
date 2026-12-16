@@ -88,7 +88,7 @@ Every DESIGN §5.2 / §5.5 name exists with the DESIGN meaning. Additions and pr
       puffs 2 dust clouds (`bumpDust`).
     - **`cart.antennaRot`** (rad, + `_pantennaRot`): the springy antenna, in the art's facing-RIGHT frame like `lean` (rotate after the
       `faceS` mirror; **< 0 = the tip leans BACK**, > 0 = forward), pivot = **`RIN_POINTS.cart.antenna`** (default [70, 60] until the
-      artist delivers; world px via **`w.antennaRoot()`** or `w.cartPoint(...)`). Damped spring **ω 9, ζ 0.18** (period ≈ 0.71 s) towards
+      artist delivers; world px via **`w.antennaRoot()`** or `w.cartPoint(...)`). Damped spring **ω 9, ζ 0.24** (playtest R2; was 0.18) (period ≈ 0.71 s) towards
       `−1.35e-4 × accel × fwd` (accel clamped ± 6000 px/s²: full drag acceleration 2600 → −0.35 rad); kicks: each crater bump ± 0.22 × k
       (alternating), the stop at a dome + 0.3 (whips forward), the face-flip − 0.4 (the tip lags behind the turn); clamped **± 0.6**
       (bouncing off the clamp).
@@ -189,7 +189,7 @@ down to 128 (6 px steps), then the loose pass; 26 attempts per size:
 | flow | step 1/120, roundsPerLevel 4, chapterTimeLimit 75 s (after ≥ 3 rounds), **shortBudget [∞, 32, 50, 58] s** (a round starting later into the chapter is short: 2 houses × 1), introTime 2.5, levelDoneTime 3.6, Talk: afterAnswer 1.6, re-ask 12 s, glow after the 2nd, Rin answers 2 s after the 3rd |
 | drag | vDrag 900 px/s, approach v = min(900, 9·dist), accel ≤ 2600 px/s², brake ≤ v/0.15 (6000 px/s²); projection radius roadW/2 + 140, hysteresis 48 px; tap = < 24 px & < 0.35 s; release: coast v²/(2·2600); auto-roll past 80 % of a branch |
 | auto | vAuto 520 (taps, assist, auto-roll, coast), vReturn 700, vReverse 380, vRollOut 320; v = min(vmax, √(2·2600·d) + 30) |
-| pose | lean = clamp(−3.2e-5·accel·fwd + 5.5e-5·κ·v²·face, ±0.16) → spring ω 12 ζ 0.5 (art frame, < 0 nose up); **bounce spring ω 11 ζ 0.22 (crater bump: peak 9.6 px × clamp(v/500, 0.3, 1.2); capped on screen; landing squash 0.1)**; squash spring ω 16 ζ 0.35 (brake 0.1, bump −0.06, landing cargo 0.04); cargoHop ω 14 ζ 0.25 (bump 0.5 × the bounce peak); **antennaRot spring ω 9 ζ 0.18 → −1.35e-4·accel·fwd, kicks bump ±0.22·k / stop +0.3 / flip −0.4, clamp ±0.6**; faceS → face at 2/0.18 per s, hop = 8·(1 − faceS²) px; face = sign(dir.x) when |dir.x| > 0.3 (locked while reversing); wheels: wheelRot += fwd·ds / (wheel r·k); dust puffs every 0.07 s above 260 px/s (+ 2 per crater bump), life 1.2–1.6 s, cap 40; `drive {on}` above 40 / below 10 px/s |
+| pose | lean = clamp(−3.2e-5·accel·fwd + 5.5e-5·κ·v²·face, ±0.16) → spring ω 12 ζ 0.5 (art frame, < 0 nose up); **bounce spring ω 11 ζ 0.22 (crater bump: peak 9.6 px × clamp(v/500, 0.3, 1.2); capped on screen; landing squash 0.1)**; squash spring ω 16 ζ 0.35 (brake 0.1, bump −0.06, landing cargo 0.04); cargoHop ω 14 ζ 0.25 (bump 0.5 × the bounce peak); **antennaRot spring ω 9 ζ 0.24 → −1.1e-4·accel·fwd, kicks bump ±0.16·k / stop +0.3 / flip −0.25, clamp ±0.7 (playtest R2)**; faceS → face at 2/0.18 per s, hop = 8·(1 − faceS²) px; face = sign(dir.x) when |dir.x| > 0.3 (locked while reversing); wheels: wheelRot += fwd·ds / (wheel r·k); dust puffs every 0.07 s above 260 px/s (+ 2 per crater bump), life 1.2–1.6 s, cap 40; `drive {on}` above 40 / below 10 px/s |
 | build / load | road reveal 1.0 s (ease-out by the arc distance from the root, `roads.maxDist`), houses pop 0.35 s (back-out) when the reveal reaches them, roll-out at 0.45 s from 0.35·startS; build ≥ 1.6 s; load 0.9 s (the cargo floats 0.6 s from `layout.oven` = the base hatch to the tray), stars: one every 0.45 s (`count`, 0.405 s arcs), 0.6 + 0.45·n s |
 | right (2.35 s) | door opens 0.12–0.42, cargo floats tray → door 0.35 + **0.75 s** (`deliver` at 1.1 s; apex max(80, 0.42·d) px), friend pops 0.3 s and waves, windows light 0.4 s, 3 heart puffs from 1.2 s every 0.18 s (`hearts`), door closes 2.0–2.3; then `return` (or `party`) |
 | wrong (1.1 s) | bounce 11.5 px (1.2 × bumpPeak) + house squash, door crack 0.25 (0.1–0.9 s), friend peeks 0.2 s (pop 0.6, head shake ± 0.18 rad), then reverse to the fork |
@@ -343,3 +343,10 @@ failed both passes (phone portrait, 3 houses, one too-sharp sample) are fixed by
 - Surprises: 28 % of rounds; a typical child taps ≈ 65 % of them. Idle nudges for an absent child: 17, 35, 62, 92, 122, 152 s into the
   session = 12, 30, 57, 87, 117, 147 s after the ask (the 2nd and later also hint); a round waits for the child (no auto-play).
 - Content: `content_stats.js 200` — 20 000 rounds, 0 invalid, 0 % repeated rounds in a chapter, 0 % repeated first asks.
+
+## Playtest fixes (2026-12-16)
+- **R1 fork fix** (`projectRoads`): the 48 px branch hysteresis only applies while the finger projects onto the middle of
+  the current edge; at either end (a fork) the strictly nearer edge wins, ties keep the current edge. Removes the portrait-iPad
+  case where a short branch right after a fork could not be entered (rounds > 60 s: 48 → 0 in 3 000 sessions).
+- **R2 antenna**: ζ 0.18 → 0.24, acc 1.35e-4 → 1.1e-4, bump 0.22 → 0.16, flip 0.4 → 0.25, clamp ±0.6 → ±0.7 (pinned at the
+  clamp 0.0–0.1 % of driving instead of ~40 pin entries per driving minute).

@@ -427,3 +427,13 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .loader { border-color: rgba(255, 255, 255, .35); border-top-color: #FFD86B; }
 .hud-dots i.done { background: #FFD86B; }
 .hud-dots i.now { box-shadow: 0 0 0 3px #FFD86B inset; }
+
+/* QA-V P2-2: the logo needs a dark navy edge on the light moon ground */
+.logo { -webkit-text-stroke: 4px #2E2A5A; text-shadow: 0 4px 0 #2E2A5A, 0 8px 0 rgba(20, 20, 60, .25), 0 0 26px rgba(31, 37, 80, .55); }
+.tagline { color: #2E2A5A; }
+/* QA-V P2-5: settings on a landscape phone start below the notch and fit */
+@media (orientation: landscape) and (max-height: 430px) {
+  .settings-panel { padding: 10px 16px; gap: 6px; max-height: calc(100dvh - 16px - var(--sa-t) - var(--sa-b)); margin-top: calc(8px + var(--sa-t)); }
+  .settings-panel h2 { font-size: 20px; margin: 0; }
+}
+#micLabel { text-wrap: balance; }

@@ -162,7 +162,7 @@
       if (T && w.roads) {
         const rev = clamp(ip(w, 'roadReveal', a) || 0, 0, 1);
         if (rev > 0.001) {
-          try { T.drawRoads(g, w.roads, L, { reveal: rev, glowEdges: w.hintEdges || null, glow: clamp(ip(w, 'hintGlow', a) || 0, 0, 1), trail: w.trail || null, trailT: 1, snow, t: this.time, quality: this.quality, dpr: this.rs }); } catch (e) { /* skip */ }
+          try { T.drawRoads(g, w.roads, L, { reveal: rev, glowEdges: w.hintEdges || null, glow: clamp(ip(w, 'hintGlow', a) || 0, 0, 1), trail: null, trailT: 1, snow, t: this.time, quality: this.quality, dpr: this.rs }); } catch (e) { /* skip */ }
         }
       }
       this._particles(weather.particles, 'table');
@@ -273,8 +273,9 @@
         const tx = x + (dx * cl - dy * sl) * face, ty = y + dx * sl + dy * cl - (opt ? 0 : ip(c, 'cargoHop', a) || 0);
         const th = cargo.kind === 'cookies' && c.cargoCount != null && !opt ? Object.assign({}, cargo, { n: c.cargoCount }) : cargo;
         if (!(th.kind === 'cookies' && !(th.n > 0))) {
-          g.save(); g.translate(tx, ty - 22 * k); g.rotate(lean * face * 0.6);
-          P.drawThing(g, th, 96 * k * (th.kind === 'animal' ? 1.0 : th.kind === 'tile' || th.kind === 'cookies' ? 1.12 : 1), { lang: this.lang, shadow: false });
+          const pk = (this._L && (this._L.phone || this._L.compact)) ? 1.4 : 1;   // QA-V P2-1: readable parcels on phones
+          g.save(); g.translate(tx, ty - 30 * k); g.rotate(lean * face * 0.6);
+          P.drawThing(g, th, pk * 96 * k * (th.kind === 'animal' ? 1.0 : th.kind === 'tile' || th.kind === 'cookies' ? 1.12 : 1), { lang: this.lang, shadow: false });
           g.restore();
         }
       }
@@ -282,16 +283,17 @@
     }
     /** the springy rover antenna (DESIGN §0.2): a thin line from cart.antenna, a glowing cream ball at the tip */
     _antenna(C, k, rot) {
+      // runs inside the cart pose (already scaled by k): everything here is in cart-art units (QA-V P1-1)
       const g = this.g, root = C.antenna || [70, 60], L = 70;
-      g.save(); g.translate(root[0] * k, root[1] * k); g.rotate(rot || 0);
+      g.save(); g.translate(root[0], root[1]); g.rotate(rot || 0);
       const bend = (rot || 0) * -22;
-      g.strokeStyle = '#8A86A6'; g.lineWidth = 3.4 * k; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(bend * k, -L * 0.55 * k, 0, -L * k); g.stroke();
+      g.strokeStyle = '#8A86A6'; g.lineWidth = 5; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(bend, -L * 0.55, 0, -L); g.stroke();
       const glow = 0.55 + 0.25 * Math.sin(this.time * 4);
-      g.fillStyle = 'rgba(255,240,190,' + (0.35 * glow).toFixed(3) + ')';
-      g.beginPath(); g.arc(0, -L * k, 12 * k, 0, TAU); g.fill();
-      g.fillStyle = '#FFF4D6'; g.strokeStyle = '#B9A97A'; g.lineWidth = 2 * k;
-      g.beginPath(); g.arc(0, -L * k, 7 * k, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,240,190,' + (0.45 * glow).toFixed(3) + ')';
+      g.beginPath(); g.arc(0, -L, 15, 0, TAU); g.fill();
+      g.fillStyle = '#FFF4D6'; g.strokeStyle = '#B9A97A'; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(0, -L, 9, 0, TAU); g.fill(); g.stroke();
       g.restore();
     }
     _mouse(m, a) {
@@ -397,14 +399,9 @@
       // the cart parked at the start, Rin standing beside it with a cupcake
       const st = (S.map && S.map.start) || L.start || { x: L.W * 0.3, y: L.H * 0.7 };
       const k = (S.map && S.map.cartK) || L.cartK || 0.5;
-      this._cart(null, 1, { x: st.x, y: st.y, k, faceS: 1, frame: 'happy', noRin: true, cargo: { kind: 'treat', obj: 'gem', color: 'red' } });
-      const th = 1.25 * k * 300, tk2 = th / 360;
-      const tx = clamp(st.x + (L.portrait ? 150 : 170) * k * 1.4, 80, L.W - 80), ty = Math.min(L.H - L.ins.bottom - 8, st.y + 26 * k);
-      g.save(); g.translate(tx, ty);
-      const br = 1 + 0.012 * Math.sin(t * 2.4); g.scale(1 / Math.sqrt(br), br); g.rotate(Math.sin(t * 2) * 0.03);
-      g.fillStyle = 'rgba(70,46,28,0.2)'; g.beginPath(); g.ellipse(0, 0, 90 * tk2, 14 * tk2, 0, 0, TAU); g.fill();
-      this._img('characters/rin_title', -150 * tk2, -350 * tk2, 300 * tk2, 360 * tk2);
-      g.restore();
+      // QA-V P1-2: Rin rides in her rover and waves (standing beside it she collided with the Play button)
+      const fr = Math.sin(t * 1.3) > 0.55 ? 'happy' : 'wave';
+      this._cart(null, 1, { x: st.x, y: st.y, k, faceS: 1, frame: fr, cargo: { kind: 'treat', obj: 'gem', color: 'lilac' } });
     }
     _doneScene(w, weather, o) {
       const L = this._L, g = this.g, t = this.time, dt = this._dt || 0, P = HA();
@@ -449,11 +446,11 @@
       const bw = Math.min(620, W - 80), bh = 170, cx = H > W ? W / 2 : clamp(W / 2, bw / 2 + 30, W - bw / 2 - 30);
       const cy = H > W ? Math.max((L.bubble ? L.bubble.y + L.bubble.h : 0) + bh / 2 + 50, H * 0.4) : H * 0.5;
       g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha = clamp(k * 1.5, 0, 1);
-      // a gingerbread board with piped icing
-      g.fillStyle = 'rgba(70,44,24,.25)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 10, bw, bh, 34); g.fill();
-      g.fillStyle = '#C98A52'; g.beginPath(); roundRect(g, -bw / 2 - 12, -bh / 2 - 12, bw + 24, bh + 24, 42); g.fill();
-      g.lineWidth = 3; g.strokeStyle = '#7E4E2A'; g.stroke();
-      g.fillStyle = '#FFF8EC'; for (let i = 0; i < 22; i++) { const u = (i + 0.5) / 22; g.beginPath(); g.arc(-bw / 2 + u * bw, -bh / 2 - 4, 5, 0, TAU); g.arc(-bw / 2 + u * bw, bh / 2 + 4, 5, 0, TAU); g.fill(); }
+      // a night-sky board with a row of moon-road lamps
+      g.fillStyle = 'rgba(30,30,70,.25)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 10, bw, bh, 34); g.fill();
+      g.fillStyle = '#2E3570'; g.beginPath(); roundRect(g, -bw / 2 - 12, -bh / 2 - 12, bw + 24, bh + 24, 42); g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#A9A3C4'; g.stroke();
+      g.fillStyle = '#FFF4D6'; for (let i = 0; i < 22; i++) { const u = (i + 0.5) / 22; g.beginPath(); g.arc(-bw / 2 + u * bw, -bh / 2 - 4, 5, 0, TAU); g.arc(-bw / 2 + u * bw, bh / 2 + 4, 5, 0, TAU); g.fill(); }
       g.fillStyle = '#FFFBF0'; g.beginPath(); roundRect(g, -bw / 2 + 4, -bh / 2 + 4, bw - 8, bh - 8, 28); g.fill();
       const I = MR.I18N, lang = this.lang;
       if (w.state === 'intro') {

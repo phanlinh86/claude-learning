@@ -52,7 +52,7 @@
     coastDecel: 2600, leanAcc: 3.2e-5, leanCurve: 5.5e-5, leanMax: 0.16, leanOmega: 12, leanZeta: 0.5,
     bounceOmega: 11, bounceZeta: 0.22, bumpEvery: 140, bumpPeak: 9.6, cargoOmega: 14, cargoZeta: 0.25,   // low gravity: 1.6 × the bakery kick
     landSquash: 0.1, landMinV: 30, landRefV: 70,   // touching down after a float: squash peak 0.1 (sy 0.9) × clamp(|v| / 70, 0.3, 1)
-    antennaOmega: 9, antennaZeta: 0.18, antennaMax: 0.6, antennaAcc: 1.35e-4, antennaAccMax: 6000, antennaBump: 0.22, antennaFlip: 0.4,
+    antennaOmega: 9, antennaZeta: 0.24, antennaMax: 0.7, antennaAcc: 1.1e-4, antennaAccMax: 6000, antennaBump: 0.16, antennaFlip: 0.25,
     antennaBrake: 0.3,
     faceTime: 0.18, faceHop: 8, faceMinX: 0.5, sqOmega: 16, sqZeta: 0.35, brakeSq: 0.1, bumpSq: 0.06,
     grabHyst: 48, projectR: 140, releaseNear: 40, tapMovePx: 24, tapTime: 0.35, autoRollFrac: 0.8, arriveTol: 6,
@@ -772,7 +772,10 @@
       if (eb && (!best || eb.d < best.d)) best = eb;
       if (eb && prefer && e === prefer) pref = eb;
     }
-    if (pref && best && pref !== best && pref.d <= best.d + (hyst || 0)) return pref;
+    // playtest R1: past either end of the current road (a fork) the strictly nearer road wins, so a short branch
+    // right after a fork can be entered; ties keep the current road (no wobble on the fork)
+    var atEnd = pref && (pref.s <= 1 || pref.s >= pref.e.len - 1);
+    if (pref && best && pref !== best && pref.d <= best.d + (atEnd ? 0 : (hyst || 0))) return pref;
     return best;
   }
   MR.Roads = { _place: placeHouses, gen: genMap, at: edgeAt, curvature: edgeCurv, path: treePath, project: projectRoads, edge: edgeById };

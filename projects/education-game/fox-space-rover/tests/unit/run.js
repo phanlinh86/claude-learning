@@ -857,7 +857,7 @@ test('moon: crater bumps float the rover (spring ω 11 ζ 0.22, kick 1.6×), a s
   c.edge = best.e; c.s = best.s; c.tgt = null; c.state = 'wait'; c.bounce = 0; c.bounceV = 4000;
   for (let k = 0; k < 120; k++) { w._stepCart(1 / 120); assert.ok(w.cartBox().y0 >= w.layout.ins.top + CFG.cartEdge - 0.5, 'art on screen'); }
 });
-test('moon: the springy antenna (ω 9 ζ 0.18) — leans back on acceleration, whips on the stop, kicked by bumps and the flip, clamped ±0.6, interpolated', () => {
+test('moon: the springy antenna (ω 9 ζ 0.24) — leans back on acceleration, whips on the stop, kicked by bumps and the flip, clamped ±0.7, interpolated', () => {
   const w = mkWorld({ age: 4, seed: 11 });
   toRound(w, 'colors', 1, 1);
   const c = w.cart;
@@ -869,7 +869,7 @@ test('moon: the springy antenna (ω 9 ζ 0.18) — leans back on acceleration, w
   assert.ok(zeros.length >= 2 && Math.abs(zeros[1] - zeros[0] - 0.708) < 0.05, 'period ' + (zeros[1] - zeros[0]));
   assert.ok(amp2 < 0.6 * amp1, 'damped');
   // clamp
-  c.antennaV = 80; for (let k = 0; k < 60; k++) { w._stepCart(1 / 120); assert.ok(Math.abs(c.antennaRot) <= 0.6 + 1e-9, 'clamp ±0.6'); }
+  c.antennaV = 80; for (let k = 0; k < 60; k++) { w._stepCart(1 / 120); assert.ok(Math.abs(c.antennaRot) <= 0.7 + 1e-9, 'clamp ±0.7'); }
   c.antennaRot = c.antennaV = 0; for (let k = 0; k < 240; k++) w._stepCart(1 / 120);
   // drive: speeding up leans the tip back (< 0), the stop at the dome whips it forward (> 0)
   let minRot = 0, maxRot = 0, moving = false, interp = false;

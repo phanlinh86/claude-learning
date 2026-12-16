@@ -60,8 +60,8 @@ Answer palette `MR.PALETTE` unchanged (§3). Below age 5 the same CVD pair rules
 - Crater bumps make the rover **float**: bounce spring ω 11, ζ 0.22, kick 1.6× the old one, capped so the rover box stays on
   screen; landing squash 0.9.
 - Dust puffs (`w.puffs`) rise slowly (vy −20..−40 px/s), drift, grow and fade over 1.2–1.6 s (moon dust hangs).
-- `cart.antennaRot` (rad) + `_pantennaRot`: a damped spring (ω 9, ζ 0.18) driven by the rover's acceleration along its
-  direction, by bumps (kick) and by the face-flip; clamp ±0.6.
+- `cart.antennaRot` (rad) + `_pantennaRot`: a damped spring (ω 9, ζ 0.24 after the playtest; was 0.18) driven by the rover's acceleration along its
+  direction, by bumps (kick) and by the face-flip; clamp ±0.7 (playtest R2).
 - Delivery arc (tray → door) 0.75 s with a higher apex (low gravity); the load arc (base hatch → tray) likewise floats.
 - Party sparkles: gravity 260 (floaty), slight drag, fade 1.6–2.2 s, no bounce; still never above the bubble/HUD band.
 - Wrong dome: the same kind bump + reverse; everything else as §5.2.
@@ -421,7 +421,7 @@ snowScreen(), answer() → {houseId} | null, targets() → [ids], toScreen(x,y),
 World supplies `cartHit()` {x,y,r}, `houseHit(id)` {x0,y0,x1,y1,cx,cy}, `route(houseId)` [[x,y]…] (logical px, from the cart's
 current point), `mouseHit()`, `birdHit()`, `snowHit()` (circles or null), `answer()` ({houseId} of the current order), `targets()`.
 
-## 6. Voice, language — as the river game §6 with helper **Rin** (written and spoken "Rin" in both languages; VI titles "Voi
+## 6. (superseded by §0.6 — Rin is a fox astronaut, VI "Cáo Rin") Voice, language — as the river game §6 with helper **Rin** (written and spoken "Rin" in both languages; VI titles "Voi
 Rin"), a cheerful little elephant baker: pitch ≈ 1.2, rate ≈ 0.9. Treats (VI): cupcake "bánh cupcake", macaron "bánh macaron",
 donut "bánh donut", cake pop "kẹo bánh", jelly "thạch rau câu"; cookies "bánh quy"; cake "bánh kem"; house "ngôi nhà"; road
 "con đường"; bakery "tiệm bánh"; shapes "hình …" (hình tròn, hình vuông, hình tam giác, ngôi sao, trái tim, hình chữ nhật, hình

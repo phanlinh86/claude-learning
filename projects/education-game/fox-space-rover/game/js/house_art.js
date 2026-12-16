@@ -70,6 +70,7 @@
   var SIGN = { base: '#F3EEDF', dark: '#DCD4C0', light: '#FFFCF3', line: '#8E88A8' };
   var POST = { base: '#B9B4CE', dark: '#9893B2', light: '#D9D6E6', line: '#6E6B8E' };
   var STAR = { base: '#FFD86B', dark: '#E0AE3C', light: '#FFF0B8', line: '#9A6E12' };
+  var CREAM_TRAY = { base: '#FFF6E2', dark: '#EADCC0', light: '#FFFFFF', line: '#9C8E6E' };
   var NIGHT = { base: '#3B4280', dark: '#2A2F62', light: '#5A62A0', line: '#24284E' };
   var CREAM = { base: '#FFF4D6', dark: '#E6D9B8', light: '#FFFFFF', line: '#9C9276' };
   var TRIM = { base: '#A9A3C4', dark: '#8A84A8', light: '#D6D2E6', line: '#5E5A7E' };
@@ -443,9 +444,9 @@
   }
   function drawCookies(ctx, th) {
     var L = cookieLayoutC(th.n);
-    cel(ctx, 'ck.plate', plOuter, NIGHT, { s: 3, line: TRIM.line, lw: 3, hl: false, inner: function (x) {
-      x.strokeStyle = rgba(TRIM.light, 0.9); x.lineWidth = 3; x.beginPath(); ell(x, 0, 1, 46.5, 44.5, 0); x.stroke();
-      [[-30, -28], [33, -22], [-36, 22], [30, 30], [2, -40], [-4, 40]].forEach(function (p) { dot(x, p[0], p[1], 1.2, 'rgba(255,255,255,0.55)'); });
+    // QA-V P2-1: a light cream tray so the gold stars read as separate stars (the night tray made one blob)
+    cel(ctx, 'ck.plate2', plOuter, CREAM_TRAY, { s: 3, line: TRIM.line, lw: 3, hl: false, inner: function (x) {
+      x.strokeStyle = rgba('#FFFFFF', 0.9); x.lineWidth = 3; x.beginPath(); ell(x, 0, 1, 46.5, 44.5, 0); x.stroke();
     } });
     L.pts.forEach(function (p) { goldStar(ctx, p[0], p[1], L.rs); });
   }
