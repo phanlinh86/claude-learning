@@ -1,4 +1,4 @@
-/* Rin's Bakery Delivery — MR.PALETTE, MR.COLORS, MR.SHAPES, MR.TREATS, MR.ANIMALS, MR.HOMES, MR.AGE_TOPICS, MR.AGE_POOLS,
+/* Rin's Moon Rover — MR.PALETTE, MR.COLORS, MR.SHAPES, MR.TREATS, MR.ANIMALS, MR.HOMES, MR.AGE_TOPICS, MR.AGE_POOLS,
  * MR.Content (pure + deterministic delivery-round generator with an independent self-check; DESIGN §5.1)
  *
  *   MR.Content.makeRound(topic, { age, lang, rng, roundIndex, level, surprise, short?, usedKeys?, prevRule?, maxN? (World.maxHouses) })
@@ -41,11 +41,16 @@
     purple: { base: '#8E44AD', dark: '#6840A8', light: '#D2BDF3' },
     pink:   { base: '#FF8FC0', dark: '#C9558A', light: '#FFCCE2' }      // an answer colour from age 5
   };
+  // NOT an answer colour (never in MR.COLORS): the neutral lilac of the size topic's moon gems (DESIGN §0.3). It lives in MR.PALETTE
+  // only so that every renderer's palette lookup (pal(), tintOf()) draws it without special code.
+  MR.PALETTE.lilac = { base: '#B9B0E0', dark: '#7F74B4', light: '#DCD7F2' };
+  MR.NEUTRAL_COLOR = 'lilac';
   for (var pk in MR.PALETTE) MR.PALETTE[pk].fill = MR.PALETTE[pk].base;
   MR.COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var COLORS = MR.COLORS.slice(0, 6), COLORS5 = MR.COLORS.slice();
   MR.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'oval', 'rect', 'diamond'];
-  MR.TREATS = ['cupcake', 'macaron', 'donut', 'cakepop', 'jelly'];
+  MR.TREATS = ['gem', 'planetball', 'rocket', 'lantern', 'balloon'];   // space parcels (DESIGN §0.3); round 0 of colours: a gem
+  MR.WARMUP_TREAT = 'gem';
   MR.ANIMALS = { cow: 'farm', pig: 'farm', sheep: 'farm', duck: 'farm', hen: 'farm', horse: 'farm', goat: 'farm',
     crab: 'sea', fishbowl: 'sea', penguin: 'ice', lion: 'savanna', monkey: 'jungle' };
   MR.HOMES = ['farm', 'sea', 'ice', 'savanna', 'jungle'];
@@ -80,24 +85,24 @@
   var LOOKALIKE = ['EF', 'OQCG', 'MNW', 'PRB', 'ILT', 'UV'];          // capitals that never meet in one round
   var LOWER_SKIP = 'IL';                                              // capital I and small l look alike
   var SMALL_PAIRS = ['bdpq', 'nu', 'mw', 'co'];                       // small letters that never meet in one round
-  var COUNT_RANGE = { 3: [1, 4], 4: [1, 5], 5: [1, 8], 6: [4, 12], 7: [4, 12] };   // house numbers (cookies)
+  var COUNT_RANGE = { 3: [1, 4], 4: [1, 5], 5: [1, 8], 6: [4, 12], 7: [4, 12] };   // dome numbers (the cookies kind = the counting stars)
   var ADD_RANGE = { 6: [2, 10], 7: [4, 20] }, SUB_TOP = 10, ODDEVEN = [2, 10];
   var MINUS = '−';
   var VI_DIGRAPHS = ['ngh', 'ng', 'nh', 'ch', 'gh', 'kh', 'ph', 'th', 'tr', 'gi', 'qu'];
   var VI_ALPHABET = ['A', 'Ă', 'Â', 'B', 'C', 'D', 'Đ', 'E', 'Ê', 'G', 'H', 'I', 'K', 'L', 'M', 'N', 'O', 'Ô', 'Ơ', 'P', 'Q', 'R', 'S', 'T', 'U', 'Ư', 'V', 'X', 'Y'];
   /* Fallback names (DESIGN §6) when MR.I18N.name is not loaded / does not know a thing (headless tests). */
   MR.THING_NAMES = {
-    en: { cupcake: 'cupcake', macaron: 'macaron', donut: 'donut', cakepop: 'cake pop', jelly: 'jelly',
+    en: { gem: 'moon gem', planetball: 'planet ball', rocket: 'toy rocket', lantern: 'star lantern', balloon: 'balloon',
       cow: 'cow', pig: 'pig', sheep: 'sheep', duck: 'duck', hen: 'hen', horse: 'horse', goat: 'goat', crab: 'crab', fishbowl: 'goldfish',
       penguin: 'penguin', lion: 'lion', monkey: 'monkey' },
-    vi: { cupcake: 'bánh cupcake', macaron: 'bánh macaron', donut: 'bánh donut', cakepop: 'kẹo bánh', jelly: 'thạch rau câu',
+    vi: { gem: 'viên đá mặt trăng', planetball: 'quả bóng hành tinh', rocket: 'tên lửa đồ chơi', lantern: 'đèn lồng ngôi sao', balloon: 'quả bóng bay',
       cow: 'con bò', pig: 'con heo', sheep: 'con cừu', duck: 'con vịt', hen: 'con gà mái', horse: 'con ngựa', goat: 'con dê', crab: 'con cua',
       fishbowl: 'bể cá vàng', penguin: 'chim cánh cụt', lion: 'sư tử', monkey: 'con khỉ' }
   };
   /* Things used by 'initial': the picture must say the word (the goldfish bowl is left out). */
   var INITIAL_TREATS = MR.TREATS.slice();
   var INITIAL_ANIMALS = ANIMAL_LIST.filter(function (a) { return a !== 'fishbowl'; });
-  var CLASSIFIERS = { en: ['the', 'a', 'an'], vi: ['con', 'cái', 'quả', 'chiếc', 'cây', 'bông', 'bánh'] };
+  var CLASSIFIERS = { en: ['the', 'a', 'an'], vi: ['con', 'cái', 'quả', 'chiếc', 'cây', 'bông', 'bánh', 'viên'] };
 
   function langOf(l) { return l === 'vi' ? 'vi' : 'en'; }
   function ageOf(a) { a = Math.round(+a || 4); return a < 3 ? 3 : a > 7 ? 7 : a; }
@@ -211,7 +216,9 @@
     return [t.kind, t.obj || '', t.color || '', t.shape || '', t.n === undefined ? '' : t.n, t.animal || '', t.home || '', t.text || '', t.big === false ? 's' : t.big ? 'b' : ''].join(':');
   }
   function roundKey(r) {
-    return r.topic + '|' + r.houses.map(function (h) { return thingKey(h.sign); }).sort().join(',') + '|' + r.orders.map(function (o) { return thingKey(o.cargo); }).join(',');
+    // size: every round has the same two lilac gems, so where the big one stands on the map (house order) is part of the round
+    var hk = r.houses.map(function (h) { return thingKey(h.sign); });
+    return r.topic + '|' + (r.topic === 'size' ? hk : hk.sort()).join(',') + '|' + r.orders.map(function (o) { return thingKey(o.cargo); }).join(',');
   }
 
   /** {n houses, d deliveries, forks} (DESIGN §5.1). The session warm-up (chapter 0, round 0) and short rounds are (2, 1). */
@@ -278,9 +285,9 @@
         if (avoid && cs.length > 1 && cs.indexOf(avoid) >= 0 && rng.chance(0.3)) { /* keep: the target simply is another one */ }
         signs = cs.map(blob); cols = cs.slice();
         idx = pickTargets(rng, cs, d, avoid);
-        var treats = ri === 0 ? ['cupcake'] : rng.shuffle(MR.TREATS.slice());
+        var treats = ri === 0 ? [MR.WARMUP_TREAT] : rng.shuffle(MR.TREATS.slice());
         idx.forEach(function (ti, q) {
-          var tr = ri === 0 ? 'cupcake' : age >= 4 ? treats[q % treats.length] : treats[0];
+          var tr = ri === 0 ? MR.WARMUP_TREAT : age >= 4 ? treats[q % treats.length] : treats[0];
           orders.push({ cargo: treat(tr, cs[ti]), ti: ti, promptKey: 'p.colors', params: { color: cs[ti], treat: tr }, rule: R('color', cs[ti], 'color') });
         });
         break;
@@ -302,7 +309,7 @@
         break;
       }
       case 'size': {
-        var tr2 = rng.pick(MR.TREATS), col = rng.pick(colorPool(age)), bigFirst = avoid === null || avoid === undefined ? rng.chance(0.5) : avoid !== 'big';
+        var tr2 = 'gem', col = MR.NEUTRAL_COLOR, bigFirst = avoid === null || avoid === undefined ? rng.chance(0.5) : rng.chance(0.85) ? avoid !== 'big' : avoid === 'big';   // mostly a new first ask (the retry loop prefers it); else room for a fresh round
         var ord = rng.chance(0.5) ? [true, false] : [false, true];
         signs = ord.map(function (b) { return treat(tr2, col, b); });
         var want = bigFirst ? [true, false] : [false, true];
@@ -479,7 +486,7 @@
         r = buildRound(topic, age, lang, rng, ri, level, !!o.short, src, o.prevRule || null, o.maxN || 4);
         err = validate(r);
         if (!err && attempt < 120 && used.indexOf(r.key) >= 0) err = 'the same round as an earlier one';
-        if (!err && attempt < 100 && sameRule(r, o.prevRule)) err = 'the same ask as the previous round';
+        if (!err && attempt < (topic === 'size' ? 40 : 100) && sameRule(r, o.prevRule)) err = 'the same ask as the previous round';   // size has only big / small: a fresh round wins
       } catch (e) { r = null; err = e.message; }
       if (!err) break;
     }
@@ -549,7 +556,7 @@
         if (!kinds(signs, 'blob') || !kinds(cargos, 'treat')) return 'colors kinds';
         if (r.houses.some(function (h) { return h.color !== h.sign.color; })) return 'colors: the house colour = its sign';
         if (r.orders.some(function (o) { return o.promptKey !== 'p.colors' || o.params.color !== o.cargo.color || o.params.treat !== o.cargo.obj; })) return 'colors prompt';
-        if (ri === 0 && cargos.some(function (t) { return t.obj !== 'cupcake'; })) return 'colors warm-up: a cupcake';
+        if (ri === 0 && cargos.some(function (t) { return t.obj !== MR.WARMUP_TREAT; })) return 'colors warm-up: a gem';
         if (ri > 0 && age >= 4 && uniq(cargos.map(function (t) { return t.obj; })).length !== cargos.length) return 'colors: a different treat per order';
         break;
       }
@@ -569,7 +576,7 @@
       }
       case 'size': {
         var a0 = all[0];
-        if (!all.every(function (t) { return t.kind === 'treat' && t.obj === a0.obj && t.color === a0.color && typeof t.big === 'boolean'; })) return 'size: one treat';
+        if (!all.every(function (t) { return t.kind === 'treat' && t.obj === 'gem' && t.color === MR.NEUTRAL_COLOR && typeof t.big === 'boolean'; })) return 'size: one lilac moon gem';
         if (signs[0].big === signs[1].big) return 'size: a big and a small house';
         break;
       }
@@ -667,7 +674,7 @@
         ch = choicesFrom(rng, a, sel, nC, function (s) { return shape(s, col); }); break;
       }
       case 'size': {
-        var ob = rng.pick(MR.TREATS), cz = rng.pick(colorPool(age)); a = rng.pick(['big', 'small']); params = { size: a };
+        var ob = 'gem', cz = MR.NEUTRAL_COLOR; a = rng.pick(['big', 'small']); params = { size: a };
         ch = choicesFrom(rng, a, ['big', 'small'], 2, function (s) { return treat(ob, cz, s === 'big'); }); break;
       }
       case 'animals': {

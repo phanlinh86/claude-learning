@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rin's Bakery Delivery — headless unit tests for rng / content / world (layout, road tree, cart physics, flow) / weather / bot
+// Rin's Moon Rover — headless unit tests for rng / content / world (layout, road tree, cart physics, flow) / weather / bot
 // (DESIGN §2, §5.1–5.5, docs/MECHANICS.md).
 // Run from the game folder:   node tests/unit/run.js [name part]      (exit 1 on any failure)
 //   BD_BOT_N=50 (bot sessions per age in the long bot test; it forks 2 workers)
@@ -298,7 +298,8 @@ test('content: every age × topic × 120 seeds × 4 rounds is valid; exactly one
         for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) for (const g of LOOK) assert.ok(!(g.includes(L[i]) && g.includes(L[j])), tag + ' look-alike ' + L[i] + L[j]);
         if (topic === 'lower') { const sm = r.houses.map(h => h.sign.text).join(''); assert.ok(!/[bdpq].*[bdpq]/.test(sm), tag + ' b/d/p/q'); assert.ok(!/l/.test(sm), tag + ' no l'); }
       }
-      if (topic === 'colors') { assert.ok(r.houses.every(h => h.color === h.sign.color)); if (ri === 0) assert.ok(r.orders.every(o => o.cargo.obj === 'cupcake')); }
+      if (topic === 'colors') { assert.ok(r.houses.every(h => h.color === h.sign.color)); if (ri === 0) assert.ok(r.orders.every(o => o.cargo.obj === 'gem'), tag + ' warm-up: a moon gem'); assert.ok(r.orders.every(o => MR.TREATS.includes(o.cargo.obj))); }
+      if (topic === 'size') assert.ok(r.houses.concat(r.orders.map(o => ({ sign: o.cargo }))).every(h => h.sign.kind === 'treat' && h.sign.obj === 'gem' && h.sign.color === 'lilac'), tag + ' size: lilac moon gems');
       if (topic === 'count') { const CR = { 3: [1, 4], 4: [1, 5], 5: [1, 8], 6: [4, 12], 7: [4, 12] }[age]; assert.ok(r.houses.every(h => h.sign.n >= CR[0] && h.sign.n <= CR[1] && h.sign.numeral)); assert.ok(r.orders.every(o => o.cargo.kind === 'cookies' && o.count === o.cargo.n)); }
       if (topic === 'animals' && (age <= 3 || ri === 0)) assert.ok(r.houses.every(h => h.sign.kind === 'animal' && MR.ANIMALS[h.sign.animal] === 'farm'));
       if (topic === 'animals' && age >= 4 && ri > 0) assert.ok(r.houses.every(h => h.sign.kind === 'home'));
@@ -332,6 +333,10 @@ test('content: Talk time for every topic × age (2 choices at age 3, else 3; the
   assert.strictEqual(later.length, 4); assert.notDeepStrictEqual(later, AGE_TOPICS[4]);
   assert.strictEqual(C.initialOfName('con bò', 'vi'), 'B'); assert.strictEqual(C.initialOfName('bánh donut', 'vi'), 'D');
   assert.strictEqual(C.initialOfName('chim cánh cụt', 'vi'), null); assert.strictEqual(C.initialOfName('cake pop', 'en'), 'C');
+  assert.strictEqual(C.initialOfName('viên đá mặt trăng', 'vi'), 'Đ'); assert.strictEqual(C.initialOfName('quả bóng bay', 'vi'), 'B');
+  assert.deepStrictEqual([...MR.TREATS], ['gem', 'planetball', 'rocket', 'lantern', 'balloon']);
+  assert.ok(!MR.COLORS.includes('lilac') && MR.PALETTE.lilac.base === '#B9B0E0', 'lilac: drawable, never an answer colour');
+  for (let s = 0; s < 20; s++) { const t = C.makeTalk('size', { age: 3, rng: new MR.RNG(s) }); assert.ok(t.choices.every(c => !c.thing || c.thing.kind !== 'treat' || (c.thing.obj === 'gem' && c.thing.color === 'lilac'))); }
 });
 
 // =====================================================================================================================  world flow
@@ -555,7 +560,7 @@ test('fix1: party sprinkles are r 7–10 and never fly up behind the speech bubb
     assert.ok(Math.abs(c.y - H.y) < 1 && c.z < H.z, 'parked: same ground y, the cart sorts first');
   }
 });
-test('world: the last delivery → party (honk, sprinkle fountain from the trunk tip: gravity, one bounce), roundDone stars, wipe → next build', () => {
+test('world: the last delivery → party (honk, sparkle fountain from the wand tip: low gravity, drag, no bounce, fade), roundDone stars, wipe → next build', () => {
   const w = mkWorld({ age: 4, seed: 17 });
   toPlay(w, 'colors', 0);   // the warm-up: 1 delivery
   assert.strictEqual(w.cur.d, 1);
@@ -564,8 +569,18 @@ test('world: the last delivery → party (honk, sprinkle fountain from the trunk
   const tip = w._trunkTip(), pe = run(w, x => x.sprinkles.length > 20, 3);
   assert.ok(w.sprinkles.length > 20 && w.sprinkles.length <= 80);
   assert.ok(w.sprinkles.some(p => Math.hypot(p.x - tip.x, p.y - tip.y) < 200), 'from the trunk');
-  pe.push(...run(w, null, 1.2));
-  assert.ok(w.sprinkles.some(p => p.bounced), 'they bounce on the table');
+  // low gravity (DESIGN §0.4): g 260, velocity × 0.6 per s, no bounce, each lives 1.6–2.2 s and fades over its last 40 %
+  const sp = w.sprinkles[w.sprinkles.length - 1], vy0 = sp.vy, vx0 = sp.vx;
+  w._stepSprinkles(1 / 120);
+  assert.ok(Math.abs(sp.vy - (vy0 * Math.pow(0.6, 1 / 120) + 260 / 120)) < 1e-6 && Math.abs(sp.vx - vx0 * Math.pow(0.6, 1 / 120)) < 1e-6, 'g 260 + slight drag');
+  assert.ok(w.sprinkles.every(p => p.life >= 1.6 && p.life <= 2.2), 'life 1.6–2.2 s');
+  const seen = new Map();
+  for (let k = 0; k < 300; k++) {
+    pe.push(...run(w, null, 1 / 120, null, 1 / 120));
+    for (const p of w.sprinkles) { assert.ok(!p.bounced, 'no bounce'); if (p.t < 0.55 * p.life) assert.strictEqual(p.a, 1); seen.set(p, p.t); }
+  }
+  assert.ok([...seen.keys()].some(p => p.a < 0.3), 'they fade');
+  assert.ok([...seen.values()].every(t => t <= 2.2 + 1e-6), 'gone by 2.2 s');
   const rest = until(w, x => x.state === 'round' && x.phase === 'build', 6);
   const all = evs.concat(pe, rest).map(e => e.type);
   for (const k of ['party', 'spray', 'roundDone', 'wipe', 'round']) assert.ok(all.includes(k), k);
@@ -691,7 +706,7 @@ test('world: interpolation twins + alpha; sub-steps ≤ 1/120 s; a 1 s frame is 
   w.update(1 / 120 * 2.5);
   assert.ok(w.alpha > 0.4 && w.alpha < 0.6);
   const c = w.cart;
-  for (const k of ['x', 'y', 'lean', 'bounce', 'faceS', 'hop', 'wheelRot', 'squash', 'alpha', 'cargoHop']) assert.ok(Number.isFinite(c['_p' + k]), '_p' + k);
+  for (const k of ['x', 'y', 'lean', 'bounce', 'faceS', 'hop', 'wheelRot', 'squash', 'alpha', 'cargoHop', 'antennaRot']) assert.ok(Number.isFinite(c['_p' + k]), '_p' + k);
   for (const H of w.houses) for (const k of ['x', 'y', 'appear', 's', 'door', 'lit', 'glow', 'squash']) assert.ok(Number.isFinite(H['_p' + k]), 'house _p' + k);
   assert.ok(Number.isFinite(w._proadReveal) && Number.isFinite(w._phintGlow));
   const t0 = w.time; w.update(5); assert.ok(w.time - t0 <= 1.0001);
@@ -699,6 +714,7 @@ test('world: interpolation twins + alpha; sub-steps ≤ 1/120 s; a 1 s frame is 
   w.pointerUp();
   const save = MR.RIN_POINTS; MR.RIN_POINTS = undefined;
   const tp = MR.World.rinPoints(); assert.deepStrictEqual(tp.cart.ground, [170, 232]); assert.deepStrictEqual(tp.seat, [150, 250]);
+  assert.deepStrictEqual(tp.cart.antenna, [70, 60], 'antenna root default until the artist delivers');
   MR.RIN_POINTS = save;
   assert.deepStrictEqual(MR.World.rinPoints().cart.seat, save.cart.seat);
 });
@@ -815,6 +831,132 @@ test('weather: bursts (stars, sparkle, confetti, petals, leaves, hearts, crumbs,
   assert.ok(wx.window.y + wx.window.h <= L2.wall.h && wx.particles.every(p => fin(p.x, p.y)));
 });
 
+// =====================================================================================================================  moon motion (DESIGN §0.4)
+test('moon: crater bumps float the rover (spring ω 11 ζ 0.22, kick 1.6×), a squash on landing, the float never lifts the art off screen', () => {
+  const w = mkWorld({ age: 4, seed: 41 });
+  toPlay(w, 'colors', 1);
+  const c = w.cart, e = w.roads.edges.find(q => q.id === c.edge);
+  assert.strictEqual(CFG.bounceOmega, 11); assert.strictEqual(CFG.bounceZeta, 0.22); assert.ok(Math.abs(CFG.bumpPeak - 6 * 1.6) < 1e-9);
+  c.spd = 500; w._bump(e, c.s); c.spd = 0;
+  let peak = 0, tPeak = 0, crossT = -1, minB = 0, sqAfter = 0, settle = 0;
+  for (let k = 1; k <= 240; k++) {
+    w._stepCart(1 / 120);
+    if (c.bounce > peak) { peak = c.bounce; tPeak = k / 120; }
+    if (crossT < 0 && peak > 1 && c.bounce <= 0) crossT = k / 120;
+    if (crossT >= 0) { minB = Math.min(minB, c.bounce); sqAfter = Math.max(sqAfter, c.squash); }
+    if (Math.abs(c.bounce) > 0.5) settle = k / 120;
+  }
+  assert.ok(peak > 8.6 && peak < 10.6, 'peak ≈ 9.6 px: ' + peak.toFixed(2));
+  assert.ok(tPeak > 0.1 && tPeak < 0.2, 'rises for ≈ 0.13 s: ' + tPeak);
+  assert.ok(minB < -3, 'it sinks into the suspension after the float: ' + minB.toFixed(2));
+  assert.ok(sqAfter > 0.06 && sqAfter < 0.13, 'landing squash ≈ 0.1 (sy ≈ 0.9): ' + sqAfter.toFixed(3));
+  assert.ok(settle > 0.55, 'floaty: still bobbing after 0.55 s (' + settle.toFixed(2) + ')');
+  // the cap: the highest road point of the map, a huge kick → the rover art still on screen
+  let best = null;
+  for (const q of w.roads.edges) for (let s = 0; s <= q.len; s += 8) { const p = MR.Roads.at(q, s); if (!best || p.y < best.y) best = { y: p.y, e: q.id, s }; }
+  c.edge = best.e; c.s = best.s; c.tgt = null; c.state = 'wait'; c.bounce = 0; c.bounceV = 4000;
+  for (let k = 0; k < 120; k++) { w._stepCart(1 / 120); assert.ok(w.cartBox().y0 >= w.layout.ins.top + CFG.cartEdge - 0.5, 'art on screen'); }
+});
+test('moon: the springy antenna (ω 9 ζ 0.18) — leans back on acceleration, whips on the stop, kicked by bumps and the flip, clamped ±0.6, interpolated', () => {
+  const w = mkWorld({ age: 4, seed: 11 });
+  toRound(w, 'colors', 1, 1);
+  const c = w.cart;
+  assert.ok('antennaRot' in c && '_pantennaRot' in c);
+  // free ringing after a kick: period ≈ 2π / (9·√(1 − 0.18²)) = 0.71 s, decaying
+  c.antennaRot = 0; c.antennaV = 2;
+  const zeros = []; let prev = 0, amp1 = 0, amp2 = 0;
+  for (let k = 1; k <= 240; k++) { w._stepCart(1 / 120); if (prev > 0 && c.antennaRot <= 0) zeros.push(k / 120); prev = c.antennaRot; if (k < 60) amp1 = Math.max(amp1, Math.abs(c.antennaRot)); else if (k > 120) amp2 = Math.max(amp2, Math.abs(c.antennaRot)); }
+  assert.ok(zeros.length >= 2 && Math.abs(zeros[1] - zeros[0] - 0.708) < 0.05, 'period ' + (zeros[1] - zeros[0]));
+  assert.ok(amp2 < 0.6 * amp1, 'damped');
+  // clamp
+  c.antennaV = 80; for (let k = 0; k < 60; k++) { w._stepCart(1 / 120); assert.ok(Math.abs(c.antennaRot) <= 0.6 + 1e-9, 'clamp ±0.6'); }
+  c.antennaRot = c.antennaV = 0; for (let k = 0; k < 240; k++) w._stepCart(1 / 120);
+  // drive: speeding up leans the tip back (< 0), the stop at the dome whips it forward (> 0)
+  let minRot = 0, maxRot = 0, moving = false, interp = false;
+  const id = w.answer().houseId;
+  dragTo(w, id, { stopAt: x => { minRot = Math.min(minRot, x.cart.antennaRot); if (x.cart.spd > 100) moving = true; if (x.cart._pantennaRot !== x.cart.antennaRot) interp = true; return false; } });
+  until(w, x => x.phase === 'arrive', 4);
+  for (let k = 0; k < 60; k++) { w.update(1 / 120); maxRot = Math.max(maxRot, c.antennaRot); }
+  assert.ok(moving && minRot < -0.08, 'leans back while speeding up: ' + minRot.toFixed(3));
+  assert.ok(maxRot > 0.08, 'whips forward on the stop: ' + maxRot.toFixed(3));
+  assert.ok(interp, '_pantennaRot twin follows');
+  // a bump kicks it; the face-flip kicks it back
+  c.antennaRot = c.antennaV = 0; const e = w.roads.edges.find(q => q.id === c.edge); c.spd = 400; w._bump(e, c.s); c.spd = 0;
+  assert.ok(Math.abs(c.antennaV) > 1, 'bump kick');
+  c.antennaRot = c.antennaV = 0; c.face = -c.face; w._stepCart(1 / 120); assert.ok(c.antennaV < -1, 'flip kick (tip lags behind)');
+  const r = w.antennaRoot(); assert.ok(fin(r.x, r.y), 'antennaRoot()');
+});
+test('moon: dust puffs hang (rise 20–40 px/s, drift, grow, fade over 1.2–1.6 s); hearts unchanged', () => {
+  const w = mkWorld({ age: 4, seed: 43 });
+  toPlay(w, 'colors', 1);
+  w.puffs = [];
+  for (let i = 0; i < 12; i++) w._dust();
+  const ps = w.puffs.slice(), y0 = ps.map(p => p.y), r0 = ps.map(p => p.r), life = new Map();
+  for (const p of ps) { assert.strictEqual(p.kind, 'dust'); assert.ok(p.vy <= -20 && p.vy >= -40, 'rise ' + p.vy); assert.ok(p.life >= 1.2 && p.life <= 1.6); }
+  let maxA = 0;
+  for (let k = 1; k <= 220; k++) {
+    w._stepPuffs(1 / 120);
+    for (const p of ps) { if (w.puffs.includes(p)) { life.set(p, k / 120); maxA = Math.max(maxA, p.a); } }
+  }
+  ps.forEach((p, i) => {
+    const rise = y0[i] - p.y;
+    assert.ok(rise > 12 && rise < 50, 'rises slowly: ' + rise.toFixed(1));
+    assert.ok(p.r > 2 * r0[i], 'grows'); assert.ok(p.a < 0.05, 'faded');
+    assert.ok(life.get(p) >= 1.18 && life.get(p) <= 1.61, 'life ' + life.get(p));
+  });
+  assert.ok(maxA > 0.4 && maxA <= 0.6 + 1e-9);
+});
+test('moon: the delivery hop floats (0.75 s, apex ≥ 80 px above the chord unless the bubble is near, below the bubble / HUD); the load arc floats too', () => {
+  for (const vp of [VP_IPAD, VP_PHONE_P]) {
+    const w = mkWorld({ age: 4, seed: 11, vp });
+    toRound(w, 'colors', 1, 1);
+    let fl = null, minY = 1e9, ld = null;
+    dragTo(w, w.answer().houseId);
+    until(w, x => { const f = x.flyers.find(q => q.kind === 'deliver'); if (f) { fl = f; minY = Math.min(minY, f.y); } return x.phase === 'return'; }, 6);
+    assert.ok(fl, 'a deliver flyer'); assert.strictEqual(fl.T, 0.75);
+    const L = w.layout, room = (fl.y0 + fl.y1) / 2 - CFG.arcTopGap;
+    assert.ok(fl.arc >= Math.min(80, room - L.ins.top - 12) - 1e-6, 'high apex ' + fl.arc.toFixed(0));
+    for (const k of L.keep) if (k.x < Math.max(fl.x0, fl.x1) + 60 && k.x + k.w > Math.min(fl.x0, fl.x1) - 60 && k.y < Math.min(fl.y0, fl.y1)) assert.ok(minY - CFG.arcTopGap >= k.y + k.h + 10 - 1, 'below the ' + k.kind);
+    until(w, x => { const f = x.flyers.find(q => q.kind === 'load'); if (f) ld = f; return x.interactive; }, 8);
+    assert.ok(ld && ld.T === 0.6 && ld.arc >= 24, 'the load arc floats');
+  }
+});
+test('moon: the shooting star does a loop-the-loop when tapped (radius 26 px; lx / ly / spin + twins; hop = −ly), clear of the bubble', () => {
+  const w = mkWorld({ age: 4, seed: 25, surprise: true, config: { surpriseTypes: ['bird'], surpriseRounds: [1] } });
+  toRound(w, 'colors', 0, 1);
+  until(w, x => x.bird && x.bird.state === 'sit', 10);
+  const b = w.bird; assert.ok(b, 'the star is there');
+  const h = w.birdHit(); assert.strictEqual(w.pointerDown(h.x, h.y), 'bird'); w.pointerUp(h.x, h.y);
+  let maxUp = 0, minLx = 0, maxLx = 0, spinAbs = 0;
+  for (let k = 0; k < 160; k++) {
+    w.update(1 / 120);
+    if (!w.bird) break;
+    assert.ok(fin(b._plx, b._ply, b._pspin, b.lx, b.ly));
+    assert.ok(Math.abs(b.hop + b.ly) < 1e-9, 'hop = −ly');
+    maxUp = Math.max(maxUp, -b.ly); minLx = Math.min(minLx, b.lx); maxLx = Math.max(maxLx, b.lx); spinAbs = Math.max(spinAbs, Math.abs(b.spin));
+    for (const q of w.layout.keep) assert.ok(!(b.x + b.lx > q.x && b.x + b.lx < q.x + q.w && b.y + b.ly - 30 > q.y && b.y + b.ly - 30 < q.y + q.h), 'the loop stays off the ' + q.kind);
+  }
+  assert.ok(Math.abs(maxUp - 52) < 1.5, 'loop height 2R: ' + maxUp.toFixed(1));
+  assert.ok(Math.abs(maxLx - minLx - 52) < 1.5, 'loop width 2R');
+  assert.ok(spinAbs > 6, 'it rolls round the loop');
+  assert.ok(b.lx === 0 && b.ly === 0 && b.loop === 0, 'back on its spot');
+});
+
+test('weather: low gravity — floatier falls, stardust in the wipe / party / bursts, falls back to sparkle when the sprite is missing', () => {
+  const L = MR.World.computeLayout(960, 720, null, {}, 4, null);
+  const wx = new MR.Weather({ width: 960, height: 720, seed: 8, layout: L });
+  wx.setWeather(3, { instant: true }); wx.update(0.5);
+  const snow = wx.particles.filter(p => p.kind === 'snow');
+  assert.ok(snow.length && snow.every(p => p.vy <= 0.7 * 36 * (0.6 + p.size / 16) + 1e-9), 'snow falls ≈ 0.7× as fast');
+  wx.wipeParticles({ x: 1, y: 0 });
+  assert.ok(wx.particles.some(p => p.kind === 'sweep' && p.sprite === 'stardust'), 'stardust in the wipe');
+  wx.burst(300, 300, { kind: 'stardust', n: 6 }); assert.ok(wx.particles.filter(p => p.sprite === 'stardust' && p.kind === 'spark').length === 6);
+  wx.setParty(true, { instant: true }); for (let k = 0; k < 60; k++) wx.update(1 / 60);
+  assert.ok(wx.particles.some(p => p.kind === 'twinkle' && p.sprite === 'stardust'), 'stardust at the party');
+  MR.Assets = { images: { sparkle: {} }, has(n) { return !!this.images[n]; } };
+  try { wx.burst(300, 300, { kind: 'stardust', n: 3 }); assert.strictEqual(wx.particles[wx.particles.length - 1].sprite, 'sparkle', 'missing sprite → sparkle'); }
+  finally { delete MR.Assets; }
+});
 // =====================================================================================================================  runner
 if (process.argv.includes('--bot-worker')) {
   process.on('message', jobs => {

@@ -1,4 +1,4 @@
-/* Rin's Bakery Delivery — MR.CONFIG + MR.World + MR.WindModel + MR.Roads (headless, deterministic road-map delivery simulation;
+/* Rin's Moon Rover — MR.CONFIG + MR.World + MR.WindModel + MR.Roads (headless, deterministic road-map delivery simulation;
  * DESIGN §2, §5.2). Full render contract, events and API deviations: docs/MECHANICS.md.
  *
  * ============================== CONVENTIONS ==============================
@@ -15,7 +15,12 @@
  *    face ±1, faceS −1..1, hop (px, the squash-flip hop), lean (rad, in the art's own facing-RIGHT frame: rotate after the faceS mirror;
  *    < 0 = nose up), bounce (px UP), wheelRot (rad), squash (> 0 squashed: sy = 1 − squash, sx = 1 + 0.5·squash), sx, sy, k (px per
  *    art unit), alpha, state 'hidden'|'rollout'|'wait'|'drag'|'coast'|'auto'|'arrive'|'reverse'|'return'|'home', cargo (thing | null),
- *    cargoCount (cookies landed so far), cargoHop (px) }  + _px _py _plean _pbounce _pfaceS _phop _pwheelRot _psquash _palpha _pcargoHop
+ *    cargoCount (counting stars landed so far), cargoHop (px), antennaRot (rad, the springy antenna in the art's facing-RIGHT frame,
+ *    < 0 = tip leans back; root = RIN_POINTS.cart.antenna) }
+ *    + _px _py _plean _pbounce _pfaceS _phop _pwheelRot _psquash _palpha _pcargoHop _pantennaRot
+ *  LOW GRAVITY (DESIGN §0.4): crater bumps float the rover (bounce spring ω 11 ζ 0.22, a squash on landing), dust hangs and rises,
+ *  flyers / sprinkles fall slowly. Code words stay the bakery's: cart = rover, house = dome, bakery = rocket base, cookies = stars,
+ *  mouse = crater robot, bird = shooting star, trunkTip = the sparkler-wand tip, chimney = the dome's antenna ball.
  * ========================================================================
  */
 (function (MR) {
@@ -45,19 +50,24 @@
     // ---- cart motion (DESIGN §5.2)
     vDrag: 900, kApproach: 9, vAuto: 520, vReturn: 700, vReverse: 380, vRollOut: 320, accel: 2600, brakeTime: 0.15, autoDecel: 2600,
     coastDecel: 2600, leanAcc: 3.2e-5, leanCurve: 5.5e-5, leanMax: 0.16, leanOmega: 12, leanZeta: 0.5,
-    bounceOmega: 18, bounceZeta: 0.3, bumpEvery: 140, bumpPeak: 6, cargoOmega: 14, cargoZeta: 0.25,
+    bounceOmega: 11, bounceZeta: 0.22, bumpEvery: 140, bumpPeak: 9.6, cargoOmega: 14, cargoZeta: 0.25,   // low gravity: 1.6 × the bakery kick
+    landSquash: 0.1, landMinV: 30, landRefV: 70,   // touching down after a float: squash peak 0.1 (sy 0.9) × clamp(|v| / 70, 0.3, 1)
+    antennaOmega: 9, antennaZeta: 0.18, antennaMax: 0.6, antennaAcc: 1.35e-4, antennaAccMax: 6000, antennaBump: 0.22, antennaFlip: 0.4,
+    antennaBrake: 0.3,
     faceTime: 0.18, faceHop: 8, faceMinX: 0.5, sqOmega: 16, sqZeta: 0.35, brakeSq: 0.1, bumpSq: 0.06,
     grabHyst: 48, projectR: 140, releaseNear: 40, tapMovePx: 24, tapTime: 0.35, autoRollFrac: 0.8, arriveTol: 6,
-    dustSpeed: 260, dustEvery: 0.07, puffCap: 30, driveOn: 40, driveOff: 10,
+    dustSpeed: 260, dustEvery: 0.07, puffCap: 40, driveOn: 40, driveOff: 10,
+    dustLife: [1.2, 1.6], dustRise: [20, 40], dustSway: 7, dustR0: [5, 8], dustR1: [16, 24], bumpDust: 2,
 
     // ---- phases
     revealTime: 1.0, buildTime: 1.3, housePop: 0.35, rollOutAt: 0.45,
-    loadTime: 0.9, loadArc: 0.5, loadAt: 0.15, countLoad0: 0.6, countStep: 0.45,
-    rightTime: 2.1, doorOpen: [0.12, 0.42], deliverAt: 0.35, deliverArc: 0.5, friendPop: 0.3, heartsAt: 0.95, heartsN: 3, heartsGap: 0.18,
-    doorClose: [1.75, 2.05], litTime: 0.4,
+    loadTime: 0.9, loadArc: 0.6, loadAt: 0.15, countLoad0: 0.6, countStep: 0.45,
+    rightTime: 2.35, doorOpen: [0.12, 0.42], deliverAt: 0.35, deliverArc: 0.75, friendPop: 0.3, heartsAt: 1.2, heartsN: 3, heartsGap: 0.18,
+    doorClose: [2.0, 2.3], litTime: 0.4,
+    arcK: 0.42, arcMin: 80, arcTopGap: 70,   // flyers float: apex = max(80, 0.42 × distance) above the chord, kept below the bubble / HUD
     wrongTime: 1.1, wrongCrack: 0.25, wrongPeek: [0.2, 0.9],
-    partyTime: 2.0, honkTime: 0.6, sprayEnd: 1.6, sprinkleRate: 48, sprinkleCap: 80, sprinkleG: 900, sprinkleV: [380, 560],
-    sprinkleAng: -1.22, sprinkleSpread: 0.32, sprinkleLife: 0.55, sprinkleR: [7, 10],
+    partyTime: 2.0, honkTime: 0.6, sprayEnd: 1.6, sprinkleRate: 48, sprinkleCap: 80, sprinkleG: 260, sprinkleV: [190, 300],
+    sprinkleAng: -1.22, sprinkleSpread: 0.32, sprinkleLife: [1.6, 2.2], sprinkleFade: 0.4, sprinkleDrag: 0.6, sprinkleR: [7, 10],
     wipeTime: 1.1, wipeSwap: 0.5, wipeBuild: 0.75,
 
     // ---- help (DESIGN §5.2 / skill rules)
@@ -67,7 +77,7 @@
     // ---- surprises: one round per chapter (round 1 or 2, never the warm-up); chapters 0–2 rotate mouse / bird, winter = snow
     surpriseRounds: [1, 2], surpriseTypes: ['mouse', 'bird'], winterSurprise: 'snow', winterLevel: 3, surpriseAt: [2, 5],
     mouseStay: 10, mousePeek: 0.4, mouseWave: 0.8, mouseR: 62, mouseGap: 90, mouseS: 0.7,
-    birdStay: 12, birdIn: 0.5, birdSing: 1.2, birdR: 58, birdS: 0.8,
+    birdStay: 12, birdIn: 0.5, birdSing: 1.2, birdR: 58, birdS: 0.8, birdLoopR: 26,
     snowN: 5, snowR: 36, snowV: 42, snowFall: 12, snowStagger: 0.7, snowTwinkle: 0.5,
 
     // ---- wind (MR.WindModel): px/s² horizontal force
@@ -81,7 +91,7 @@
 
   var TAU = Math.PI * 2;
   var TP_DEFAULT = { seat: [150, 250], trunkTip: [262, 70], trunkHold: [270, 190], mouth: [214, 168], box: [40, 30, 280, 255],
-    cart: { ground: [170, 232], seat: [150, 150], wheels: [[90, 200, 34], [255, 200, 34]], tray: [60, 140], box: [10, 20, 330, 236] } };
+    cart: { ground: [170, 232], seat: [150, 150], wheels: [[90, 200, 34], [255, 200, 34]], tray: [60, 140], box: [10, 20, 330, 236], antenna: [70, 60] } };
   var FRIENDS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat'];
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function hyp(x, y) { return Math.sqrt(x * x + y * y); }
@@ -118,7 +128,7 @@
     return { seat: okPt(p.seat, 2) ? p.seat : d.seat, trunkTip: okPt(p.trunkTip, 2) ? p.trunkTip : d.trunkTip, trunkHold: okPt(p.trunkHold, 2) ? p.trunkHold : d.trunkHold,
       mouth: okPt(p.mouth, 2) ? p.mouth : d.mouth, box: okPt(p.box, 4) ? p.box : d.box,
       cart: { ground: okPt(c.ground, 2) ? c.ground : dc.ground, seat: okPt(c.seat, 2) ? c.seat : dc.seat, wheels: wh, tray: okPt(c.tray, 2) ? c.tray : dc.tray,
-        box: okPt(c.box, 4) ? c.box : compositeBox(p, d) } };
+        box: okPt(c.box, 4) ? c.box : compositeBox(p, d), antenna: okPt(c.antenna, 2) ? c.antenna : dc.antenna } };
   }
   /** The composed cart + Rin box in cart coords when the artist's file gives none. */
   function compositeBox(p, d) {
@@ -822,6 +832,7 @@
     return { x: 0, y: 0, _px: 0, _py: 0, edge: 'trunk', s: 0, vel: 0, spd: 0, mdir: 0, dir: { x: 1, y: 0 }, face: 1, faceS: 1, _pfaceS: 1, hop: 0, _phop: 0,
       lean: 0, leanV: 0, _plean: 0, bounce: 0, bounceV: 0, _pbounce: 0, wheelRot: 0, _pwheelRot: 0, squash: 0, squashV: 0, _psquash: 0, sx: 1, sy: 1,
       cargoHop: 0, cargoHopV: 0, _pcargoHop: 0, alpha: 0, _palpha: 0, k: 0.5, state: 'hidden', cargo: null, cargoCount: 0, tgt: null, mode: null,
+      antennaRot: 0, antennaV: 0, _pantennaRot: 0, _antSign: 1, _face0: 1,
       faceLock: false, accel: 0, curv: 0, driving: false, _dustT: 0 };
   };
   P._emit = function (e) {
@@ -863,6 +874,8 @@
   P._tray = function () { var T = rinPoints(); return this.cartPoint(T.cart.tray[0], T.cart.tray[1]); };
   P._trunkTip = function () { var T = rinPoints(); return this.cartPoint(T.trunkTip[0], T.trunkTip[1], 'rin'); };
   P._trunkHold = function () { var T = rinPoints(); return this.cartPoint(T.trunkHold[0], T.trunkHold[1], 'rin'); };
+  /** The antenna root (RIN_POINTS.cart.antenna, default [70, 60]) in world px with the current pose. */
+  P.antennaRoot = function () { var T = rinPoints(); return this.cartPoint(T.cart.antenna[0], T.cart.antenna[1]); };
   /** {x, y, r} the cart's grab circle (its centre; r = hitR). */
   /** The cart's drawn extent for the current map (scaled with its houses) — {left, right, up, down, half, k}. */
   P.cartExt = function () { return this.roads ? this.roads.cart : this.layout.cart; };
@@ -1007,7 +1020,7 @@
     this.hintHand = null; this.hintEdges = []; this.hintHouse = null; this.hintGlow = 0; this.assistId = null; this._surpriseAt = -1; this._demoAt = -1; this.trail = []; this._hintPending = false;
     var c = this.cart;
     c.state = 'hidden'; c.alpha = c._palpha = 0; c.cargo = null; c.cargoCount = 0; c.tgt = null; c.mode = null; c.spd = c.vel = 0; c.mdir = 0;
-    c.lean = c.leanV = c.bounce = c.bounceV = c.squash = c.squashV = c.cargoHop = c.cargoHopV = c.hop = 0; c.face = c.faceS = 1; c.faceLock = false; c.k = this.layout.cartK;
+    c.lean = c.leanV = c.bounce = c.bounceV = c.squash = c.squashV = c.cargoHop = c.cargoHopV = c.hop = 0; c.antennaRot = c.antennaV = c._pantennaRot = 0; c.face = c.faceS = c._face0 = 1; c.faceLock = false; c.k = this.layout.cartK;
     if (c.driving) { c.driving = false; }
     this._parkCart();
   };
@@ -1276,6 +1289,7 @@
     this.cancelDrag();
     c.state = 'arrive'; c.mode = null; c.tgt = null; c.spd = 0; c.vel = 0;
     c.squashV += kickFor(cfg.brakeSq, cfg.sqOmega, cfg.sqZeta);
+    c.antennaV += kickFor(cfg.antennaBrake, cfg.antennaOmega, cfg.antennaZeta);   // the stop whips the antenna tip forward
     this._setPhase('arrive');
     if (h.id === o.target) {
       this.streak = 0; this._noProg = 0; this._touch();
@@ -1370,8 +1384,16 @@
   };
   P._flyer = function (thing, from, to, T, kind, houseId) {
     var f = { thing: thing, kind: kind, houseId: houseId || null, x: from.x, y: from.y, _px: from.x, _py: from.y, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, T: T,
-      arc: Math.max(50, 0.25 * hyp(to.x - from.x, to.y - from.y)), s: 1, _ps: 1, rot: 0, _prot: 0, spin: this._crng.float(-3, 3), alpha: 1, done: false };
+      arc: this._arcFor(from, to), s: 1, _ps: 1, rot: 0, _prot: 0, spin: this._crng.float(-3, 3), alpha: 1, done: false };
     return f;
+  };
+  /** Low-gravity hop height: max(arcMin, arcK × distance) above the chord, capped so the parcel (≈ arcTopGap px tall) stays below the
+   *  speech bubble / HUD and the safe top. */
+  P._arcFor = function (a, b) {
+    var cfg = this.cfg, L = this.layout, top = L.ins.top + 12, x0 = Math.min(a.x, b.x) - 60, x1 = Math.max(a.x, b.x) + 60, ymin = Math.min(a.y, b.y);
+    L.keep.forEach(function (q) { if (q.x < x1 && q.x + q.w > x0 && q.y < ymin) top = Math.max(top, q.y + q.h + 10); });
+    var want = Math.max(cfg.arcMin, cfg.arcK * hyp(b.x - a.x, b.y - a.y)), room = (a.y + b.y) / 2 - top - cfg.arcTopGap;
+    return Math.max(24, Math.min(want, room));
   };
   /** After a rotation: a flyer keeps its progress, its ends move to the new spots. */
   P._reaimFlyer = function (f) {
@@ -1387,7 +1409,8 @@
       f.t += h;
       if (f.kind === 'load') { var tr = this._tray(); f.x1 = tr.x; f.y1 = tr.y - 2; }
       var u = clamp(f.t / f.T, 0, 1);
-      f.x = lerp(f.x0, f.x1, u); f.y = lerp(f.y0, f.y1, u) - f.arc * 4 * u * (1 - u);
+      // floaty: the parabola hangs at the top (slow middle), x eases a little so the parcel drifts over rather than shoots
+      f.x = lerp(f.x0, f.x1, 0.55 * u + 0.45 * smooth(u)); f.y = lerp(f.y0, f.y1, u) - f.arc * 4 * u * (1 - u);
       f.rot = f.spin * Math.sin(Math.PI * u) * 0.25;
       f.s = 1 + 0.18 * Math.sin(Math.PI * u);
       if (u >= 1) {
@@ -1440,30 +1463,26 @@
     var vx = Math.cos(ang) * v * (c.faceS >= 0 ? 1 : -1), vy = Math.sin(ang) * v;
     // the fountain stays below the speech bubble / HUD (and the safe top): cap the rise by the room above the trunk tip
     var top = L.ins.top + 20;
-    L.keep.forEach(function (q) { if (q.x < tip.x + 220 && q.x + q.w > tip.x - 220 && q.y < tip.y) top = Math.max(top, q.y + q.h + 16); });
+    L.keep.forEach(function (q) { if (q.x < tip.x + 320 && q.x + q.w > tip.x - 320 && q.y < tip.y) top = Math.max(top, q.y + q.h + 16); });
     var room = Math.max(10, tip.y - top), vmax = Math.sqrt(2 * cfg.sprinkleG * room);
     if (-vy > vmax) { vx *= 1 + 0.4 * (1 - vmax / -vy); vy = -vmax; }
     var floor = clamp(c.y + r.float(-24, 46), L.play.y0 + 10, L.H - L.ins.bottom - 4);
-    this.sprinkles.push({ kind: r.int(0, 5), x: tip.x, y: tip.y, _px: tip.x, _py: tip.y, vx: vx, vy: vy, rot: r.float(0, TAU), _prot: 0, spin: r.float(-9, 9),
-      r: r.float(cfg.sprinkleR[0], cfg.sprinkleR[1]), a: 1, _pa: 1, floor: floor, bounced: false, t: 0, life: 0 });
+    this.sprinkles.push({ kind: r.int(0, 5), x: tip.x, y: tip.y, _px: tip.x, _py: tip.y, vx: vx, vy: vy, rot: r.float(0, TAU), _prot: 0, spin: r.float(-5, 5),
+      r: r.float(cfg.sprinkleR[0], cfg.sprinkleR[1]), a: 1, _pa: 1, floor: floor, bounced: false, t: 0, life: r.float(cfg.sprinkleLife[0], cfg.sprinkleLife[1]) });
   };
+  /** Low gravity: g 260 px/s², a slight air drag (velocity × sprinkleDrag per s), no bounce; each sparkle lives 1.6–2.2 s and fades
+   *  over the last 40 % of its life. (`floor` / `bounced` stay for old readers: bounced is always false.) */
   P._stepSprinkles = function (h) {
-    var g = this.cfg.sprinkleG, L = this.layout;
+    var cfg = this.cfg, g = cfg.sprinkleG, L = this.layout, drag = Math.pow(cfg.sprinkleDrag, h);
     for (var i = this.sprinkles.length - 1; i >= 0; i--) {
       var p = this.sprinkles[i];
       p.t += h;
-      if (p.life > 0) {   // resting on the table: fade
-        p.life -= h; p.a = clamp(p.life / this.cfg.sprinkleLife, 0, 1);
-        if (p.life <= 0) { this.sprinkles.splice(i, 1); continue; }
-        continue;
-      }
-      p.vy += g * h; p.x += p.vx * h; p.y += p.vy * h; p.rot += p.spin * h;
-      if (p.vy > 0 && p.y >= p.floor) {
-        p.y = p.floor;
-        if (!p.bounced) { p.bounced = true; p.vy *= -0.35; p.vx *= 0.6; p.spin *= 0.5; }
-        else { p.vy = 0; p.vx = 0; p.spin = 0; p.life = this.cfg.sprinkleLife; }
-      }
-      if (p.x < -20 || p.x > L.W + 20 || p.t > 4) this.sprinkles.splice(i, 1);
+      var u = p.t / p.life;
+      if (u >= 1) { this.sprinkles.splice(i, 1); continue; }
+      p.vx *= drag; p.vy = p.vy * drag + g * h;
+      p.x += p.vx * h; p.y += p.vy * h; p.rot += p.spin * h;
+      p.a = u < 1 - cfg.sprinkleFade ? 1 : clamp((1 - u) / cfg.sprinkleFade, 0, 1);
+      if (p.x < -20 || p.x > L.W + 20 || p.y > L.H + 20) this.sprinkles.splice(i, 1);
     }
   };
 
@@ -1658,10 +1677,23 @@
     c.lean = clamp(c.lean, -cfg.leanMax * 1.4, cfg.leanMax * 1.4);
     var wr = (rinPoints().cart.wheels[0][2] || 34) * c.k;
     c.wheelRot += fwd * moved / Math.max(1, wr);
+    var b0 = c.bounce;
     spring(c, 'bounce', 'bounceV', 0, cfg.bounceOmega, cfg.bounceZeta, h);
+    if (b0 > 0 && c.bounce <= 0 && c.bounceV < -cfg.landMinV) {   // touch-down after a float: a soft squash (sy ≈ 0.9)
+      c.squashV += kickFor(cfg.landSquash * clamp(-c.bounceV / cfg.landRefV, 0.3, 1), cfg.sqOmega, cfg.sqZeta);
+    }
     spring(c, 'squash', 'squashV', 0, cfg.sqOmega, cfg.sqZeta, h);
     spring(c, 'cargoHop', 'cargoHopV', 0, cfg.cargoOmega, cfg.cargoZeta, h);
     c.squash = clamp(c.squash, -0.2, 0.25); c.bounce = clamp(c.bounce, -10, 30);
+    // the float never lifts the rover art off the top of the screen
+    var bMax = Math.max(0, c.y - c.hop - this.cartExt().up - L.ins.top - cfg.cartEdge);
+    if (c.bounce > bMax) { c.bounce = bMax; if (c.bounceV > 0) c.bounceV = 0; }
+    // springy antenna: driven by the acceleration along the facing (tip lags back when speeding up, whips forward on a stop),
+    // bump kicks (alternating), and the face-flip (the tip lags behind the turn)
+    if (c.face !== c._face0) { c._face0 = c.face; c.antennaV -= kickFor(cfg.antennaFlip, cfg.antennaOmega, cfg.antennaZeta); }
+    var aT = -cfg.antennaAcc * clamp(acc, -cfg.antennaAccMax, cfg.antennaAccMax) * fwd;
+    spring(c, 'antennaRot', 'antennaV', clamp(aT, -cfg.antennaMax, cfg.antennaMax), cfg.antennaOmega, cfg.antennaZeta, h);
+    if (Math.abs(c.antennaRot) > cfg.antennaMax) { c.antennaRot = clamp(c.antennaRot, -cfg.antennaMax, cfg.antennaMax); if (c.antennaRot * c.antennaV > 0) c.antennaV *= -0.3; }
     c.sy = 1 - c.squash; c.sx = 1 + 0.5 * c.squash;
     c.z = c.y - 0.5;   // draw order: sort houses by house.z (= y) and the cart by cart.z — on a tie the cart is behind
     if (c.spd > cfg.dustSpeed) {
@@ -1683,15 +1715,21 @@
   P._bump = function (e, s) {
     var c = this.cart, cfg = this.cfg, k = clamp(c.spd / 500, 0.3, 1.2);
     c.bounceV += kickFor(cfg.bumpPeak * k, cfg.bounceOmega, cfg.bounceZeta);
-    c.cargoHopV += kickFor(cfg.bumpPeak * 0.8 * k, cfg.cargoOmega, cfg.cargoZeta);
+    c.cargoHopV += kickFor(cfg.bumpPeak * 0.5 * k, cfg.cargoOmega, cfg.cargoZeta);
     c.squashV -= kickFor(cfg.bumpSq * k, cfg.sqOmega, cfg.sqZeta);
-    if (c.spd > 80) { var q = edgeAt(e, s); this._emit({ type: 'bump', x: q.x, y: q.y }); }
+    c._antSign = -c._antSign; c.antennaV += c._antSign * kickFor(cfg.antennaBump * k, cfg.antennaOmega, cfg.antennaZeta);
+    if (c.spd > 80) {
+      var q = edgeAt(e, s); this._emit({ type: 'bump', x: q.x, y: q.y });
+      for (var j = 0; j < cfg.bumpDust; j++) this._dust(q.x + (j ? 1 : -1) * 0.3 * this.cartExt().half, q.y - 2);   // moon dust from the crater
+    }
   };
-  P._dust = function () {
-    var c = this.cart, r = this._crng, L = this.layout;
-    if (this.puffs.length >= this.cfg.puffCap) this.puffs.shift();
-    var bx = c.x - c.dir.x * this.cartExt().half * 0.55, by = c.y - 4;
-    this.puffs.push({ kind: 'dust', x: bx, y: by, _px: bx, _py: by, x0: bx, vx: -c.dir.x * 40 + r.float(-15, 15), vy: -r.float(10, 30), r: r.float(5, 8), _pr: 6, r1: r.float(12, 16), a: 0, _pa: 0, t: 0, life: 0.5, rot: 0, ph: 0 });
+  /** A moon-dust puff behind the wheels (or at x, y): it hangs — rises slowly (20–40 px/s), drifts, grows and fades in 1.2–1.6 s. */
+  P._dust = function (x, y) {
+    var c = this.cart, r = this._crng, cfg = this.cfg;
+    if (this.puffs.length >= cfg.puffCap) this.puffs.shift();
+    var bx = x !== undefined ? x : c.x - c.dir.x * this.cartExt().half * 0.55, by = y !== undefined ? y : c.y - 4, r0 = r.float(cfg.dustR0[0], cfg.dustR0[1]);
+    this.puffs.push({ kind: 'dust', x: bx, y: by, _px: bx, _py: by, x0: bx, vx: -c.dir.x * 30 + r.float(-12, 12), vy: -r.float(cfg.dustRise[0], cfg.dustRise[1]),
+      r: r0, _pr: r0, r0: r0, r1: r.float(cfg.dustR1[0], cfg.dustR1[1]), a: 0, _pa: 0, t: 0, life: r.float(cfg.dustLife[0], cfg.dustLife[1]), rot: r.float(0, TAU), spin: r.float(-0.6, 0.6), ph: r.float(0, TAU) });
   };
   P._stepPuffs = function (h) {
     for (var i = this.puffs.length - 1; i >= 0; i--) {
@@ -1700,7 +1738,11 @@
       var u = p.t / p.life;
       if (u >= 1) { this.puffs.splice(i, 1); continue; }
       if (p.kind === 'heart') { p.y += p.vy * h; p.x = p.x0 + 10 * Math.sin(p.ph + p.t * 3) + p.vx * p.t; p.a = Math.min(1, u * 6) * (1 - smooth((u - 0.6) / 0.4)); }
-      else { p.vx *= Math.pow(0.1, h); p.x += p.vx * h; p.y += p.vy * h; p.a = 0.7 * Math.min(1, u * 8) * (1 - u); }
+      else {   // moon dust hangs: the push dies away, it keeps rising slowly with a lazy sway
+        p.vx *= Math.pow(0.3, h); p.vy *= Math.pow(0.8, h);
+        p.x += (p.vx + this.cfg.dustSway * Math.cos(p.ph + 2.2 * p.t)) * h; p.y += p.vy * h; p.rot += (p.spin || 0) * h;
+        p.a = 0.6 * Math.min(1, u * 6) * Math.pow(1 - u, 1.3);
+      }
       p.r = lerp(p.r0 || (p.r0 = p.r), p.r1, easeOut(u));
     }
   };
@@ -1751,7 +1793,7 @@
   };
   P._twins = function () {
     var i, o, c = this.cart;
-    c._px = c.x; c._py = c.y; c._plean = c.lean; c._pbounce = c.bounce; c._pfaceS = c.faceS; c._phop = c.hop; c._pwheelRot = c.wheelRot; c._psquash = c.squash; c._palpha = c.alpha; c._pcargoHop = c.cargoHop;
+    c._px = c.x; c._py = c.y; c._plean = c.lean; c._pbounce = c.bounce; c._pfaceS = c.faceS; c._phop = c.hop; c._pwheelRot = c.wheelRot; c._psquash = c.squash; c._palpha = c.alpha; c._pcargoHop = c.cargoHop; c._pantennaRot = c.antennaRot;
     for (i = 0; i < this.houses.length; i++) {
       o = this.houses[i]; o._px = o.x; o._py = o.y; o._pappear = o.appear; o._ps = o.s; o._pdoor = o.door; o._plit = o.lit; o._pglow = o.glow; o._psquash = o.squash;
       if (o.friend) { o.friend._ppop = o.friend.pop; o.friend._pshake = o.friend.shake; }
@@ -1761,7 +1803,7 @@
     for (i = 0; i < this.puffs.length; i++) { o = this.puffs[i]; o._px = o.x; o._py = o.y; o._pr = o.r; o._pa = o.a; }
     for (i = 0; i < this.snowflakes.length; i++) { o = this.snowflakes[i]; o._px = o.x; o._py = o.y; o._prot = o.rot; }
     if (this.mouse) { o = this.mouse; o._px = o.x; o._py = o.y; o._ppeek = o.peek; o._pwave = o.wave; }
-    if (this.bird) { o = this.bird; o._px = o.x; o._py = o.y; o._phop = o.hop; o._pa = o.a; }
+    if (this.bird) { o = this.bird; o._px = o.x; o._py = o.y; o._phop = o.hop; o._pa = o.a; o._plx = o.lx; o._ply = o.ly; o._pspin = o.spin; }
     if (this.hintHand) { this.hintHand._px = this.hintHand.x; this.hintHand._py = this.hintHand.y; }
     if (this.wipe) this.wipe._pt = this.wipe.t;
     this._proadReveal = this.roadReveal; this._phintGlow = this.hintGlow; this.rin._plook = this.rin.look;
@@ -1916,13 +1958,14 @@
   /** The bird's spot: on the window sill (the back wall's bottom rim), off the bubble / HUD; else the table's back edge. */
   P._birdSpot = function () {
     var L = this.layout, cfg = this.cfg, bw = 60 * cfg.birdS, bh = 94 * cfg.birdS, ys = [L.wall.h * 0.86, L.wall.h * 0.6, L.bubble.y - 8, L.play.y0 + bh + 10], self = this;
-    for (var k = 0; k < ys.length; k++) {
-      var y = ys[k], cands = [];
+    // first pass: room for the whole loop-the-loop (birdLoopR) clear of the bubble / HUD; then the old sill rule
+    for (var pass = 0; pass < 2; pass++) for (var k = 0; k < ys.length; k++) {
+      var y = ys[k], cands = [], LR = pass === 0 ? cfg.birdLoopR : 0;
       for (var x = L.ins.left + bw + 8; x <= L.W - L.ins.right - bw - 8; x += 16) cands.push(x);
       cands.sort(function (a, b) { return Math.abs(a - L.W * 0.55) - Math.abs(b - L.W * 0.55); });
       for (var i = 0; i < cands.length; i++) {
-        var xx = cands[i], box = { x0: xx - bw, y0: y - bh, x1: xx + bw, y1: y };
-        if (box.y0 < L.ins.top + 4 || !L.keep.every(function (q) { return !rectOverlap(box, q, 10); })) continue;
+        var xx = cands[i], box = { x0: xx - bw - LR, y0: y - bh - 2 * LR, x1: xx + bw + LR, y1: y };   // + the loop
+        if (box.y0 < L.ins.top + 4 || box.x0 < L.ins.left || box.x1 > L.W - L.ins.right || !L.keep.every(function (q) { return !rectOverlap(box, q, 10); })) continue;
         if (self.houses.some(function (H) { var hb = self._houseBox(H); return boxesGap(hb, box) < 8; })) continue;
         return { x: xx, y: y };
       }
@@ -1945,7 +1988,8 @@
     }
     if (type === 'bird' && !this.bird) {
       var bs = this._birdSpot();
-      this.bird = { x: bs.x, y: bs.y, _px: bs.x, _py: bs.y, hop: 0, _phop: 0, sing: 0, a: 0, _pa: 0, state: 'in', t: 0, s: cfg.birdS, face: bs.x > L.W / 2 ? -1 : 1 };
+      this.bird = { x: bs.x, y: bs.y, _px: bs.x, _py: bs.y, hop: 0, _phop: 0, lx: 0, _plx: 0, ly: 0, _ply: 0, spin: 0, _pspin: 0, loop: 0,
+        sing: 0, a: 0, _pa: 0, state: 'in', t: 0, s: cfg.birdS, face: bs.x > L.W / 2 ? -1 : 1 };
       this._emit({ type: 'bird', x: bs.x, y: bs.y });
     } else if (type === 'snow' && !this.snowflakes.some(function (q) { return q.state === 'fall'; })) {
       var top = L.play.y0 + 10, x0 = L.ins.left + 60, x1 = L.W - L.ins.right - 60;
@@ -1974,14 +2018,18 @@
     var b = this.bird;
     if (b) {
       b.t += h;
-      if (b.state === 'in') { b.a = Math.min(1, b.t / cfg.birdIn); b.hop = 30 * (1 - easeOut(b.t / cfg.birdIn)); if (b.t >= cfg.birdIn) { b.state = 'sit'; b.t = 0; b.hop = 0; } }
+      var drift = 0;   // the star floats down into its spot / away again
+      if (b.state === 'in') { b.a = Math.min(1, b.t / cfg.birdIn); drift = 30 * (1 - easeOut(b.t / cfg.birdIn)); if (b.t >= cfg.birdIn) { b.state = 'sit'; b.t = 0; drift = 0; } }
       else if (b.state === 'sit') { if (b.t >= cfg.birdStay) { b.state = 'out'; b.t = 0; } }
-      else if (b.state === 'out') { b.a = Math.max(0, 1 - b.t / cfg.birdIn); b.hop = 30 * easeOut(b.t / cfg.birdIn); if (b.t >= cfg.birdIn) this.bird = null; }
-      if (this.bird && b._singT >= 0 && b.sing > 0) {
-        b._singT += h; var us = clamp(b._singT / cfg.birdSing, 0, 1);
-        b.sing = Math.sin(Math.PI * us); b.hop = Math.max(b.state === 'sit' ? 0 : b.hop, 14 * Math.abs(Math.sin(TAU * 1.5 * b._singT)) * (1 - us));
-        if (us >= 1) { b.sing = 0; b._singT = -1; }
+      else if (b.state === 'out') { b.a = Math.max(0, 1 - b.t / cfg.birdIn); drift = 30 * easeOut(b.t / cfg.birdIn); if (b.t >= cfg.birdIn) this.bird = null; }
+      var lx = 0, ly = -drift, spin = 0, loop = 0;
+      if (this.bird && b._singT >= 0 && b.sing > 0) {   // tapped: it sings and does one loop-the-loop (radius birdLoopR) in birdSing s
+        b._singT += h; var us = clamp(b._singT / cfg.birdSing, 0, 1), th = TAU * smooth(us), R0 = cfg.birdLoopR;
+        b.sing = Math.sin(Math.PI * us); loop = us;
+        lx += b.face * R0 * Math.sin(th); ly -= R0 * (1 - Math.cos(th)); spin = -b.face * th;
+        if (us >= 1) { b.sing = 0; b._singT = -1; loop = 0; lx = 0; ly = -drift; spin = 0; }
       }
+      b.lx = lx; b.ly = ly; b.hop = -ly; b.spin = spin; b.loop = loop;
     }
     for (i = this.snowflakes.length - 1; i >= 0; i--) {
       var q = this.snowflakes[i];

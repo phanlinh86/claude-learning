@@ -1,4 +1,4 @@
-/* Rin's Bakery Delivery — MR.RNG (seeded mulberry32, same style as the sister games)
+/* Rin's Moon Rover — MR.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes MR.World,
  * MR.Content, MR.Weather and MR.Bot deterministic.
  *

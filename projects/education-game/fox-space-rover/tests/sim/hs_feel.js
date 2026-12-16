@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rin's Bakery Delivery — HIGH-SPEED "driving feel" playtest (report-only; never edits game/js). Complements hs_playtest.js with
+// Rin's Moon Rover — HIGH-SPEED "driving feel" playtest (report-only; never edits game/js). Complements hs_playtest.js with
 // the numbers a parent notices: grabs per delivery, the cart stopping short after a lift, direction flips (oscillation) while held,
 // finger ↔ cart lag, wrong houses the child did NOT mean (projection / auto-drive mis-routes), dead time (nothing interactive),
 // help frequency, stars, Talk time.

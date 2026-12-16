@@ -1,27 +1,28 @@
-// Rin's Bakery Delivery: environment RECIPE + composed preview scenes (Playwright + canvas, the real MR.TableArt).
-// Run after tools/art_env.js:   node tools/env_scenes.js [filter]      (filter e.g. "winter", "720x1556", "junction", "states")
+// Rin's Moon Rover: environment RECIPE + composed preview scenes (Playwright + canvas, the real MR.TableArt).
+// Run after tools/art_env.js:   node tools/env_scenes.js [filter]      (filter e.g. "winter", "720x1556", "junction", "states", "sky")
 // Writes docs/art/env_scene_<season>_<WxH>.png (4 shapes × 4 seasons), docs/art/env_junction_3x.png (fork close-ups at 3×),
-// docs/art/env_states_960x720.png (pour-out reveal 0.35 / 0.7, hint glow + trail, winter snow dusting), prints a placement
-// check (decorations vs houses / cart / bakery / HUD / bubble / roads), the wall geometry per shape and a contrast table.
+// docs/art/env_states_960x720.png (lamp light-up reveal 0.35 / 0.7, hint glow + trail, winter snow dusting),
+// docs/art/env_sky_seams.png (the sky band alone at 1600 and 720 widths, tile seams marked) and prints a placement check
+// (decorations vs domes / rover / base / HUD / bubble / roads), the sky geometry per shape and a contrast table.
 // It also checks that game/js/table_art.js carries this RECIPE verbatim (`node tools/env_scenes.js sync` rewrites it there).
 //
 // ================================== RECIPE (render.js copies this; all numbers are logical px) ==================
-// The wall: env/wall_<m>.svg (1600×400) is drawn by MR.TableArt.drawWall — render.js does NOT draw it itself; it only needs
-// RECIPE.wallLayout(layout) (= MR.TableArt.wallLayout) for things that sit on / in the wall:
-//   * scale k = layout.wall.h / 400 — the whole SVG height always shows (plaster, shelf, window, sill, table rim).
+// The sky band: env/wall_<m>.svg (1600×400) is drawn by MR.TableArt.drawWall — render.js does NOT draw it itself; it only
+// needs RECIPE.wallLayout(layout) (= MR.TableArt.wallLayout) for things that sit in the sky:
+//   * scale k = layout.wall.h / 400 — the whole SVG height always shows (sky, horizon hills, ground strip).
 //     landscape 1556×720 / 960×720: wall 216 → k 0.54 · portrait 720×1556: wall 311 → k 0.7775 · 720×960: wall 192 → k 0.48.
-//   * window centre x: landscape → the middle of the gap between the speech bubble's right edge and the HUD's left edge when
-//     that gap ≥ 300·k (1556×720 → x 990, 960×720 → x 692), else W/2; portrait → W/2 (360). Clamped so the frame stays on screen.
-//   * horizontal cover: the SVG spans x0 = cx − 800·k … x0 + 1600·k; the strip x 0…400 of the SVG is repeated to the left and
-//     the strip 1200…1600 to the right (period 400·k, integer device px → seamless) until the screen is covered (crop rule:
-//     never scale up to cover, never crop vertically).
-//   * wallLayout(L) → { k, x0, y0, h, cx, glass {x,y,w,h,arcY,r}, frame {x,y,w,h}, sill {x0,x1,y} (the bird's perch),
-//     rimY (top of the table rim), sun: {spring|summer|autumn|winter: {x, y, r}} } — screen px.
-//   * SUN[m] (SVG units) = the sun disc painted in the window; Weather's light beams for summer start at wall.sun.summer.
-//   * SKY[m] = the window sky (top, bottom), also in each SVG's <!-- sky --> comment; Weather.ambient.skyTop/skyBottom.
-//   * ANIM[m] = the live view through the glass (clouds, cloud speed, branch kind, snowflakes) drawn by drawWall.
-// Render order (DESIGN §7): drawWall → back particles (clip them to wallLayout().glass if they are "outside") → drawTable →
-//   light beams → drawRoads → drawBakery → houses … ; season crossfade = drawWall/drawTable(old) then (new) with opt.alpha.
+//   * centre cx: landscape → the middle of the gap between the speech bubble's right edge and the HUD's left edge when that
+//     gap ≥ 300·k, else W/2; portrait → W/2. The SVG is PERIODIC (TILE 1600): tiled sideways from x0 = cx − 800·k, period
+//     1600·k rounded to whole device px (seamless; never scaled up to cover, never cropped vertically).
+//   * wallLayout(L) → { k, x0, y0, h, cx, tile, glass {x,y,w,h} (= the whole band: clip "outside" particles to it),
+//     frame (the planet's box), sill {x0,x1,y} (the near hill line round cx), rimY (ground strip top), horizonY,
+//     planet {x,y,r}, moon {x,y,r}, sun: {spring|summer|autumn|winter: {x,y,r}} } — screen px. A sky body that would hide
+//     behind the bubble / HUD is lifted above it when there is room.
+//   * SUN[m] = the main light in the sky: summer → the warm low sun; the other planets → the ringed planet.
+//   * SKY[m] = [top, horizon glow], also in each SVG's <!-- sky --> comment.
+//   * ANIM[m] = the live sky (twinkles, snowflakes, sun) drawn by drawWall.
+// Render order (DESIGN §7): drawWall → back particles (clip to wallLayout().glass) → drawTable → (light beams) → drawRoads →
+//   drawBakery → domes … ; season crossfade = drawWall/drawTable(old) then (new) with opt.alpha.
 // =================================================================================================================
 'use strict';
 const fs = require('fs');
@@ -31,44 +32,56 @@ const TA = path.join(ROOT, 'game/js/table_art.js');
 
 // ==== RECIPE BEGIN ====
   const RECIPE = {
-    WALL_VB: [1600, 400],                 // env/wall_<m>.svg viewBox
-    WIN_X: 800,                           // the window's centre x in the SVG
-    STRIP_L: [0, 400], STRIP_R: [1200, 1600],   // periodic strips repeated to the left / right of the SVG
-    OPENING: { x0: 630, x1: 970, top: 46, arcY: 216, r: 170, bottom: 316, mullX: [794, 806], mullY: [210, 222] },
-    FRAME: { x0: 560, x1: 1040, y0: 16, y1: 342 },   // window + curtains + rod + sill (the part redrawn over the live view)
-    SILL: { x0: 600, x1: 1000, y: 312 },  // the bird's perch line
-    RIM_Y: 372,                           // the top of the table's wooden back rim (the cloth starts at the SVG bottom)
+    WALL_VB: [1600, 400],                 // env/wall_<m>.svg viewBox (the sky band)
+    TILE: 1600,                           // the WHOLE SVG is periodic (x 0 = x 1600): tiled sideways from x0, period 1600·k
+    HORIZON: { far: 304, near: 342, ground: 380 },   // mean far / near hill line + the ground strip top (SVG units)
     WALL_FRAC: { landscape: 0.30, portrait: 0.20 },   // layout.wall.h ≈ frac · H (World owns the exact value)
-    SKY: { spring: ['#BFDDF2', '#E9F2F4'], summer: ['#8CCBEA', '#D3ECF3'], autumn: ['#F1C893', '#F8E3C4'], winter: ['#B9C8E2', '#E4EAF3'] },
-    SUN: { spring: { x: 700, y: 118, r: 22 }, summer: { x: 892, y: 104, r: 28 }, autumn: { x: 742, y: 214, r: 30 }, winter: { x: 868, y: 132, r: 20 } },
-    ANIM: {                               // the live view through the glass (wall units, per second)
-      spring: { clouds: 1, cloudA: 0.85, cloudV: 6, branch: 'blossom', snow: 0 },
-      summer: { clouds: 2, cloudA: 0.9, cloudV: 5, branch: null, snow: 0 },
-      autumn: { clouds: 1, cloudA: 0.6, cloudV: 9, branch: 'amber', snow: 0 },
-      winter: { clouds: 1, cloudA: 0.7, cloudV: 4, branch: null, snow: 28 },
+    SKY: { spring: ['#1F2550', '#5D5592'], summer: ['#1F2550', '#6A5A86'], autumn: ['#1F2550', '#5F4F7C'], winter: ['#1F2550', '#4F5F94'] },
+    PLANET: { x: 880, y: 112, r: 58, drift: 24, period: 90 },   // the soft ringed planet (SVG units from the band; x 800 = cx)
+    MOON: { x: 640, y: 70, r: 21, drift: 14, period: 130 },     // the far moon
+    SUN: { spring: { x: 880, y: 112, r: 58 }, summer: { x: 1140, y: 228, r: 42 }, autumn: { x: 880, y: 112, r: 58 }, winter: { x: 880, y: 112, r: 58 } },
+    ANIM: {                               // live sky per planet: star twinkles, snowflakes, the warm sun / the far moon
+      spring: { twinkle: 18, snow: 0, sun: 0, moon: 1 },
+      summer: { twinkle: 12, snow: 0, sun: 1, moon: 0 },   // the warm sun replaces the far moon (less crowded)
+      autumn: { twinkle: 18, snow: 0, sun: 0, moon: 1 },
+      winter: { twinkle: 16, snow: 34, sun: 0, moon: 1 },
     },
-    /** Screen geometry of the back wall. Scale k = wall.h / 400 (the whole SVG height always shows: plaster, shelf, window,
-     *  sill, rim). Window centre: landscape → the middle of the free gap between the speech bubble and the HUD (when that gap
-     *  is ≥ 300·k wide, else W/2); portrait → W/2. Clamped so the frame stays on screen. The SVG covers x0 … x0 + 1600·k;
-     *  the strip 0…400 repeats to the left of it, 1200…1600 to the right (period 400·k) until the screen is covered. */
+    /** Screen geometry of the sky band. Scale k = wall.h / 400 (the whole SVG height always shows). Centre cx: landscape →
+     *  the middle of the free gap between the speech bubble and the HUD (when that gap is ≥ 300·k wide, else W/2); portrait →
+     *  W/2. The SVG tiles sideways from x0 = cx − 800·k with period 1600·k. Sky bodies (planet, moon, sun) sit relative to
+     *  cx; a body that would hide behind the bubble / HUD is lifted above it when there is room, else it steps aside. glass = the whole band
+     *  (outside particles are clipped to it), sill = the near hill line round cx, rimY = the ground strip top. */
     wallLayout(L) {
       const W = L.W, wall = L.wall || { x: 0, y: 0, w: W, h: Math.round(L.H * (L.portrait ? 0.2 : 0.3)) };
-      const k = wall.h / 400, F = this.FRAME;
+      const k = wall.h / 400;
       let cx = W / 2;
       if (!L.portrait && L.bubble && L.hud) {
         const g0 = L.bubble.x + L.bubble.w, g1 = L.hud.x;
         if (g1 - g0 >= 300 * k) cx = (g0 + g1) / 2;
       }
-      const half = (F.x1 - F.x0) / 2 * k;
-      cx = Math.round(Math.max(half, Math.min(W - half, cx)));
-      const x0 = cx - 800 * k, y0 = wall.y, O = this.OPENING;
+      cx = Math.round(Math.max(0, Math.min(W, cx)));
+      const x0 = cx - 800 * k, y0 = wall.y, H = this.HORIZON;
       const sx = u => x0 + u * k, sy = v => y0 + v * k;
-      const out = { k, x0, y0, W, h: wall.h, cx,
-        glass: { x: sx(O.x0), y: sy(O.top), w: (O.x1 - O.x0) * k, h: (O.bottom - O.top) * k, arcY: sy(O.arcY), r: O.r * k },
-        frame: { x: sx(F.x0), y: sy(F.y0), w: (F.x1 - F.x0) * k, h: (F.y1 - F.y0) * k },
-        sill: { x0: sx(this.SILL.x0), x1: sx(this.SILL.x1), y: sy(this.SILL.y) },
-        rimY: sy(this.RIM_Y), sun: {} };
-      for (const m in this.SUN) { const s = this.SUN[m]; out.sun[m] = { x: sx(s.x), y: sy(s.y), r: s.r * k }; }
+      const body = (s) => {
+        const o = { x: sx(s.x), y: sy(s.y), r: s.r * k };
+        for (const b of [L.bubble, L.hud]) {
+          if (!b) continue;
+          const hit = o.x + o.r > b.x - 6 && o.x - o.r < b.x + b.w + 6 && o.y + o.r > b.y - 6 && o.y - o.r < b.y + b.h + 6;
+          if (!hit) continue;
+          if (b.y - y0 >= 2 * o.r + 10) o.y = Math.min(o.y, b.y - o.r - 6);
+          else if (b.x + b.w / 2 > W / 2 && b.x - o.r - 8 > o.r) o.x = b.x - o.r - 8;    // no room above: step aside
+          else if (b.x + b.w + o.r + 8 < W - o.r) o.x = b.x + b.w + o.r + 8;
+        }
+        return o;
+      };
+      const out = { k, x0, y0, W, h: wall.h, cx, tile: this.TILE * k,
+        glass: { x: 0, y: y0, w: W, h: wall.h, arcY: y0, r: 0 },
+        sill: { x0: Math.max(0, cx - 300 * k), x1: Math.min(W, cx + 300 * k), y: sy(H.near) },
+        rimY: sy(H.ground), horizonY: sy(H.far), sun: {}, planet: body(this.PLANET), moon: body(this.MOON) };
+      out.frame = { x: out.planet.x - out.planet.r * 1.6, y: out.planet.y - out.planet.r, w: out.planet.r * 3.2, h: out.planet.r * 2 };
+      for (const m in this.SUN) out.sun[m] = m === 'summer' ? body(this.SUN[m]) : out.planet;
+      const su = out.sun.summer, pl = out.planet;   // the sun never overlaps the planet's ring: step to its other side
+      if (Math.hypot(su.x - pl.x, su.y - pl.y) < pl.r * 1.6 + su.r + 4) su.x = pl.x - pl.r * 1.6 - su.r - 6;
       return out;
     },
   };
@@ -94,7 +107,7 @@ const { chromium } = require('playwright');
 const A = path.join(ROOT, 'game/assets/default');
 const ART = path.join(ROOT, 'docs/art');
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
-const NAMES = [...SEASONS.flatMap(m => ['env/wall_' + m, 'env/plant_' + m]), 'env/bakery', 'env/flour', 'env/rollingpin', 'env/jar', 'particles/crumb', 'particles/heart', 'particles/petal', 'particles/leaf', 'particles/snow', 'particles/mote'];
+const NAMES = [...SEASONS.flatMap(m => ['env/wall_' + m, 'env/plant_' + m]), 'env/bakery', 'env/crater', 'env/rock', 'env/flag', 'particles/stardust', 'particles/heart', 'particles/petal', 'particles/leaf', 'particles/snow', 'particles/mote'];
 const SRC = {}; for (const n of NAMES) SRC[n] = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(A, n + '.svg')).toString('base64');
 const VPS = [[1556, 720], [960, 720], [720, 1556], [720, 960]];
 const PAL = { red: ['#E84A4A', '#A8282E'], blue: ['#3C8DE8', '#1F5BA8'], yellow: ['#FFD23F', '#C99A12'], green: ['#4CC26B', '#2A8343'], orange: ['#FF9A2E', '#C4650C'], purple: ['#8E44AD', '#6840A8'], pink: ['#FF8FC0', '#C9558A'] };
@@ -112,8 +125,8 @@ function fakeLayout(W, H) {
   const houseS = 170, roadW = 78, cartS = Math.round(1.05 * houseS);
   const bw = 210, bh = Math.round(210 * 240 / 260);
   const bakery = portrait ? { x: Math.round(W * 0.3 - bw / 2), y: play.y1 - bh, w: bw, h: bh } : { x: play.x0 + 6, y: Math.round((play.y0 + play.y1) / 2 - bh / 2 + 30), w: bw, h: bh };
-  const start = { x: bakery.x + bw / 2, y: bakery.y + bh - 4 };
-  return { W, H, ins, portrait, tall: H / W > 1.6, phone: Math.max(W, H) / Math.min(W, H) > 1.9, bubble, hud, wall, table, play, bakery, start, houseS, roadW, cartS, hitR: 0.6 * cartS + 14 };
+  const door = { x: bakery.x + bw / 2, y: bakery.y + bh - 4 }, start = { x: door.x + bw / 2 + 38, y: door.y };   // like world.js: the trunk starts at the hatch, the rover waits just right of the base
+  return { W, H, ins, portrait, tall: H / W > 1.6, phone: Math.max(W, H) / Math.min(W, H) > 1.9, bubble, hud, wall, table, play, bakery, door, start, houseS, roadW, cartS, hitR: 0.6 * cartS + 14 };
 }
 // ---- a fake road tree: Catmull-Rom through hand-picked waypoints, resampled every 8 px ----
 function crSpline(P) {
@@ -136,10 +149,10 @@ function resample(dense, step) {
   return { pts, cum, len: cum[cum.length - 1] };
 }
 function fakeMap(L, variant) {
-  const { W, H, play: p, start: S0, houseS: S } = L, pw = p.x1 - p.x0, ph = p.y1 - p.y0;
+  const { W, H, play: p, door: S0, houseS: S } = L, pw = p.x1 - p.x0, ph = p.y1 - p.y0;
   const nodes = [], edges = [], houses = [];
   const node = (x, y) => (nodes.push({ x, y }), nodes.length - 1);
-  const edge = (a, b, via) => { const P = [[nodes[a].x, nodes[a].y], ...via, [nodes[b].x, nodes[b].y]]; const r = resample(crSpline(P), 8); edges.push({ id: 'e' + edges.length, from: a, to: b, ...r }); };
+  const edge = (a, b, via) => { const P = [[nodes[a].x, nodes[a].y], ...via, [nodes[b].x, nodes[b].y]]; const r = resample(crSpline(P), 8); const bumps = []; for (let s = 70; s < r.len - 40; s += 140) if (a !== 0 || s > 150) bumps.push(s); edges.push({ id: 'e' + edges.length, from: a, to: b, ...r, bumps }); };   // bumps like world.js (every 140 from 70)
   const root = node(S0.x, S0.y);
   if (!L.portrait) {
     const hy = [p.y0 + S * 0.95 + 26, p.y0 + ph * 0.64 + 20, p.y1 - 18];
@@ -187,26 +200,32 @@ function pageScene({ W, H, L, season, roads, houses, src, opt, roofs, crop }) {
     T.drawRoads(g, roads, L, Object.assign({ dpr }, opt.roads || {}));
     T.drawBakery(g, L, t, { puff: 0.8 });
     const tBuild = performance.now() - t0;
-    // houses (fake boxes): gingerbread body, coloured roof + door, sign board
-    houses.slice().sort((a, b) => a.y - b.y).forEach((h, i) => {
+    // houses (fake domes): glass dome on a base ring, coloured stripe + door, cream sign board
+    houses.slice().sort((a, b) => a.y - b.y).forEach((h) => {
       const x = h.x - S / 2, y = h.y - 0.95 * S, col = roofs[houses.indexOf(h) % roofs.length];
-      g.fillStyle = 'rgba(90,56,38,0.22)'; g.beginPath(); g.ellipse(h.x, h.y, S * 0.55, S * 0.09, 0, 0, 7); g.fill();
-      g.fillStyle = '#C98A52'; g.strokeStyle = '#7E4E2A'; g.lineWidth = 4; g.beginPath(); g.roundRect(x + S * 0.08, y + S * 0.36, S * 0.84, S * 0.59, 10); g.fill(); g.stroke();
-      g.fillStyle = col[0]; g.strokeStyle = col[1]; g.beginPath(); g.moveTo(x, y + S * 0.42); g.lineTo(h.x, y); g.lineTo(x + S, y + S * 0.42); g.closePath(); g.fill(); g.stroke();
-      g.fillStyle = col[0]; g.beginPath(); g.roundRect(h.x - S * 0.12, h.y - S * 0.3, S * 0.24, S * 0.3, 8); g.fill(); g.stroke();
-      g.fillStyle = '#F3E6CC'; g.strokeStyle = '#9C7A5A'; g.beginPath(); g.roundRect(h.x - S * 0.22, y + S * 0.4, S * 0.44, S * 0.22, 8); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(56,54,90,0.2)'; g.beginPath(); g.ellipse(h.x, h.y, S * 0.55, S * 0.09, 0, 0, 7); g.fill();
+      g.lineWidth = 4;
+      g.fillStyle = 'rgba(216,236,247,0.85)'; g.strokeStyle = '#7C8FB0'; g.beginPath(); g.ellipse(h.x, y + S * 0.62, S * 0.44, S * 0.5, 0, Math.PI, 0); g.fill(); g.stroke();
+      g.fillStyle = '#D4D2E0'; g.strokeStyle = '#6E6B8E'; g.beginPath(); g.roundRect(x + S * 0.02, y + S * 0.6, S * 0.96, S * 0.35, 14); g.fill(); g.stroke();
+      g.fillStyle = col[0]; g.fillRect(x + S * 0.04, y + S * 0.66, S * 0.92, S * 0.07);
+      g.fillStyle = col[0]; g.strokeStyle = col[1]; g.beginPath(); g.roundRect(h.x - S * 0.12, h.y - S * 0.27, S * 0.24, S * 0.27, 8); g.fill(); g.stroke();
+      g.fillStyle = '#F3EEDF'; g.strokeStyle = '#8E88A8'; g.beginPath(); g.roundRect(h.x - S * 0.22, y + S * 0.22, S * 0.44, S * 0.26, 8); g.fill(); g.stroke();
+      g.strokeStyle = '#6E6B8E'; g.beginPath(); g.moveTo(h.x + S * 0.2, y + S * 0.18); g.lineTo(h.x + S * 0.26, y + S * 0.02); g.stroke(); g.fillStyle = '#FFF4D6'; g.beginPath(); g.arc(h.x + S * 0.26, y + S * 0.02, 6, 0, 7); g.fill(); g.stroke();
     });
-    // fake cart box at the start
-    const cs = L.cartS, cx = L.start.x + 40, cy = L.start.y;
-    g.fillStyle = 'rgba(90,56,38,0.25)'; g.beginPath(); g.ellipse(cx, cy, cs * 0.45, cs * 0.08, 0, 0, 7); g.fill();
-    g.fillStyle = '#D29A5F'; g.strokeStyle = '#7A4C27'; g.lineWidth = 4; g.beginPath(); g.roundRect(cx - cs * 0.42, cy - cs * 0.5, cs * 0.84, cs * 0.42, 12); g.fill(); g.stroke();
-    g.fillStyle = '#B7B2B8'; g.strokeStyle = '#6B6574'; g.beginPath(); g.arc(cx - cs * 0.05, cy - cs * 0.62, cs * 0.2, 0, 7); g.fill(); g.stroke();
-    for (const dx of [-0.26, 0.26]) { g.fillStyle = '#7A5A44'; g.beginPath(); g.arc(cx + dx * cs, cy - cs * 0.1, cs * 0.12, 0, 7); g.fill(); g.stroke(); }
+    // fake rover box at the start
+    const cs = L.cartS, cx = L.start.x, cy = L.start.y;   // the rover waits on the road
+    g.fillStyle = 'rgba(56,54,90,0.22)'; g.beginPath(); g.ellipse(cx, cy, cs * 0.45, cs * 0.08, 0, 0, 7); g.fill();
+    g.fillStyle = '#EEF0F6'; g.strokeStyle = '#6E7090'; g.lineWidth = 4; g.beginPath(); g.roundRect(cx - cs * 0.42, cy - cs * 0.5, cs * 0.84, cs * 0.4, 14); g.fill(); g.stroke();
+    g.fillStyle = '#3E4F7A'; g.fillRect(cx - cs * 0.4, cy - cs * 0.58, cs * 0.26, cs * 0.1);
+    g.fillStyle = '#D8B48C'; g.strokeStyle = '#7A5C44'; g.beginPath(); g.arc(cx + cs * 0.05, cy - cs * 0.62, cs * 0.17, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(185,214,234,0.8)'; g.beginPath(); g.arc(cx + cs * 0.05, cy - cs * 0.64, cs * 0.23, 0, 7); g.stroke();
+    for (const dx of [-0.26, 0.26]) { g.fillStyle = '#6C6A80'; g.strokeStyle = '#46445A'; g.beginPath(); g.arc(cx + dx * cs, cy - cs * 0.1, cs * 0.12, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#FFF4D6'; g.beginPath(); g.arc(cx + dx * cs, cy - cs * 0.1, cs * 0.04, 0, 7); g.fill(); }
     // a few skid puffs behind the cart + front particles
     T.drawSkid(g, cx - cs * 0.52, cy - 6, 14, 0.8); T.drawSkid(g, cx - cs * 0.68, cy - 10, 10, 0.5);
     const pk = { spring: 'petal', summer: 'mote', autumn: 'leaf', winter: 'snow' }[season];
     for (let i = 0; i < 6; i++) g.drawImage(im['particles/' + pk], ((i * 0.71 + 0.33) % 1) * W, L.table.y + ((i * 0.43 + 0.2) % 1) * L.table.h * 0.9, 22, 22);
     g.drawImage(im['particles/heart'], houses[0].x - 10, houses[0].y - S * 1.15, 26, 26);
+    if (houses[1]) g.drawImage(im['particles/stardust'], houses[1].x + S * 0.3, houses[1].y - S * 1.05, 24, 24);
     // UI placeholders
     const rr = (r, fill) => { g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 22); g.fillStyle = fill; g.fill(); };
     rr(L.bubble, 'rgba(255,255,255,0.93)'); rr(L.hud, 'rgba(255,255,255,0.9)');
@@ -246,11 +265,11 @@ const cr = (a, b) => { const x = lum(hexRgb(a)), y = lum(hexRgb(b)); return (Mat
         ...houses.map((h, i) => ({ n: 'house' + i, x0: h.x - S / 2, y0: h.y - 0.95 * S, x1: h.x + S / 2, y1: h.y }))];
       for (const d of r.decor) for (const k of keep) if (hit(d, k)) issues.push(`${vp} ${m}: ${d.key} overlaps ${k.n}`);
       for (const d of r.decor) for (const e of roads.edges) for (const p of e.pts) if (p[0] > d.x + 6 && p[0] < d.x + d.w - 6 && p[1] > d.y + 6 && p[1] < d.y + d.h - 6) { issues.push(`${vp} ${m}: ${d.key} on road ${e.id}`); break; }
-      if (m === 'spring') { const w = r.wall; console.log(`${vp.padEnd(9)} wall h ${w.h} k ${w.k.toFixed(4)} window cx ${w.cx} glass ${Math.round(w.glass.x)}..${Math.round(w.glass.x + w.glass.w)} × ${Math.round(w.glass.y)}..${Math.round(w.glass.y + w.glass.h)} sill y ${Math.round(w.sill.y)} | decor ${r.decor.length}`); }
+      if (m === 'spring') { const w = r.wall; console.log(`${vp.padEnd(9)} sky h ${w.h} k ${w.k.toFixed(4)} cx ${w.cx} tile ${w.tile.toFixed(1)} planet ${Math.round(w.planet.x)},${Math.round(w.planet.y)} r ${Math.round(w.planet.r)} moon ${Math.round(w.moon.x)},${Math.round(w.moon.y)} sun(summer) ${Math.round(w.sun.summer.x)},${Math.round(w.sun.summer.y)} sill y ${Math.round(w.sill.y)} rimY ${Math.round(w.rimY)} | decor ${r.decor.length}`); }
     }
   }
   console.log(perf.join('\n'));
-  console.log(issues.length ? 'PLACEMENT ISSUES:\n  ' + issues.join('\n  ') : 'placement: no decoration overlaps a house, the bakery, HUD, bubble or a road');
+  console.log(issues.length ? 'PLACEMENT ISSUES:\n  ' + issues.join('\n  ') : 'placement: no decoration overlaps a dome, the rocket base, HUD, bubble or a road');
   // ---- junction close-ups at 3× (2-way fork landscape, 3-way fork portrait) ----
   if (!only || only === 'junction') {
     const parts = [];
@@ -283,10 +302,35 @@ const cr = (a, b) => { const x = lum(hexRgb(a)), y = lum(hexRgb(b)); return (Mat
     }, parts);
     save(url, path.join(ART, 'env_states_960x720.png'));
   }
-  // ---- contrast: road body vs the cloth tints; answer colours vs the cloth ----
-  const CL = { base: '#F6ECD8', spring: '#E3E6CF', summer: '#F1E3B9', autumn: '#EBD3B8', winter: '#DCE0E6' };
-  console.log('WCAG contrast vs cloth (base / darkest check per season):');
-  console.log('  road body #8C5E3F', Object.entries(CL).map(([k, v]) => `${k} ${cr('#8C5E3F', v).toFixed(2)}`).join(' · '), '| road outline #5A3826 vs base', cr('#5A3826', CL.base).toFixed(2));
+  // ---- contrast: road body vs the ground per planet; answer colours vs the ground ----
+  const CL = { spring: '#ECE6DA', summer: '#F1E6CB', autumn: '#EBDCC9', winter: '#E1E6EC' };
+  console.log('WCAG contrast vs ground (per planet):');
+  console.log('  road body #5F5C82', Object.entries(CL).map(([k, v]) => `${k} ${cr('#5F5C82', v).toFixed(2)}`).join(' · '), '| road outline #38365A vs spring', cr('#38365A', CL.spring).toFixed(2), '| lamp #FFF4D6 vs road', cr('#FFF4D6', '#5F5C82').toFixed(2));
   for (const [k, [base, dark]] of Object.entries(PAL)) console.log('  ' + k.padEnd(7), Object.entries(CL).map(([n, v]) => `${n} ${cr(base, v).toFixed(2)}/${cr(dark, v).toFixed(2)}`).join(' · '));
+  // ---- sky seams: the band alone at 1600 and 720 widths, tile boundaries marked below each strip ----
+  if (!only || only === 'sky') {
+    const url = await pg.evaluate(async ({ src }) => {
+      const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+      const im = {}; for (const k of Object.keys(src)) im[k] = await load(src[k]);
+      window.MR.Assets = { img: k => im[k] || null };
+      const T = window.MR.TableArt, rows = [];
+      for (const m of ['spring', 'summer', 'autumn', 'winter']) for (const [W, H, por] of [[1600, 720, false], [720, 1556, true], [720, 960, true]]) {
+        T._reset();
+        const wallH = Math.round(H * (por ? 0.2 : 0.3)), L = { W, H, portrait: por, wall: { x: 0, y: 0, w: W, h: wallH } };
+        const c = document.createElement('canvas'); c.width = W; c.height = wallH + 8; const g = c.getContext('2d');
+        T.drawWall(g, L, m, 7, { dpr: 1 });
+        const G = T.wallLayout(L); g.fillStyle = '#FF2E88';
+        for (let x = G.x0; x < W; x += G.tile) if (x > 0) g.fillRect(Math.round(x) - 1, wallH + 2, 2, 6);
+        for (let x = G.x0 - G.tile; x > 0; x -= G.tile) g.fillRect(Math.round(x) - 1, wallH + 2, 2, 6);
+        rows.push(c);
+      }
+      const out = document.createElement('canvas'); out.width = 1600 + 720 + 720 + 40; out.height = rows.filter((_, i) => i % 3 === 0).reduce((s, c) => s + Math.max(c.height, rows[1].height) + 10, 0);
+      const g = out.getContext('2d'); g.fillStyle = '#333'; g.fillRect(0, 0, out.width, out.height);
+      let y = 0;
+      for (let i = 0; i < rows.length; i += 3) { g.drawImage(rows[i], 0, y); g.drawImage(rows[i + 1], 1620, y); g.drawImage(rows[i + 2], 2360, y); y += Math.max(rows[i].height, rows[i + 1].height) + 10; }
+      return out.toDataURL('image/png');
+    }, { src: SRC });
+    save(url, path.join(ART, 'env_sky_seams.png'));
+  }
   await b.close(); console.log('wrote', ART);
 })().catch(e => { console.error(e); process.exit(1); });

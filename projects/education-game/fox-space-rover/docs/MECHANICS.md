@@ -1,8 +1,15 @@
-# Rin's Bakery Delivery — Mechanics (API deviations, `MR.CONFIG`, layout, motion, render contract, events, playtest numbers)
+# Rin's Moon Rover — Mechanics (API deviations, `MR.CONFIG`, layout, motion, render contract, events, playtest numbers)
+
+**Moon Rover note (2026-12-16).** This game is a copy of Tupi's Bakery Delivery re-dressed as a moon-base map (DESIGN §0). Every code
+identifier stays: cart = the rover, house = a dome, table = the planet ground, wall = the sky band, bakery = Rin's rocket base (oven =
+its hatch), cookies = the counting stars, sugar bumps = crater bumps, sprinkles = party sparkles, mouse = the crater robot, bird = the
+shooting star, trunkTip = the sparkler-wand tip, trunkHold = the paw holding out the parcel, chimney = the dome's antenna ball. What
+changed in the mechanics: the treats (§7), the **low-gravity motion** (§0.17, §4) and the new render fields (§5: `cart.antennaRot`,
+`bird.lx / ly / spin`, floaty dust puffs and sparkles).
 
 Owner: mechanics engineer. Code: `game/js/{rng,content,world,weather,bot}.js` (+ `rin_points.js` from character artist A, read at
 runtime with defaults). Contract: `docs/DESIGN.md` §2, §5.1–5.5 — **this file wins where they differ**. Tests: `node tests/unit/run.js`
-(34 tests; `node tests/unit/run.js <name part>` runs a subset; `BD_BOT_N=50` bot sessions per age, forked on 2 workers, ≈ 3–4 min in all).
+(42 tests; `node tests/unit/run.js <name part>` runs a subset; `BD_BOT_N=50` bot sessions per age, forked on 2 workers, ≈ 3–4 min in all).
 Sims (report-only, `tests/sim/`): `node tests/sim/hs_playtest.js [--n 40] [--ages 3,4] [--models typical,slow3,…] [--jobs 2] [--config '{…}']
 [--tag x]` (→ `tests/sim/out/hs_<tag>.md/.json`; exit 1 on a stuck round / stuck state / NaN / cart off the road or screen / event off
 screen / 2 wrong houses without a hint), `node tests/sim/content_stats.js [chapters]`, `node tests/sim/hs_browser.js` (the real page in
@@ -73,6 +80,39 @@ Every DESIGN §5.2 / §5.5 name exists with the DESIGN meaning. Additions and pr
       `hs_playtest --n 16 --ages 3,4,6` (288 sessions): every model 0 stuck / NaN / off-road / rounds > 120 s; **slow3 session p90
       7.2–7.4 min** (was 8.0–8.2), typical age 4 chapter 90.8 s, session 6.3 min (p90 6.5). The §8 table is from before this round.
 
+17. **Low gravity (Moon Rover, DESIGN §0.4)** — new fields and numbers (all in `MR.CONFIG`, unit-tested in the `moon:` tests):
+    - **Float over crater bumps**: `bounce` spring **ω 11, ζ 0.22** (was 18 / 0.3), kick `bumpPeak` **9.6 px** (1.6 × 6) × clamp(v/500,
+      0.3, 1.2): it rises ≈ 0.13 s, sinks ≈ 4.5 px into the suspension after the touch-down and is still bobbing 0.55 s later. **Landing
+      squash**: when `bounce` crosses 0 downwards faster than 30 px/s, `squash` gets a kick of peak 0.1 × clamp(|v|/70, 0.3, 1) (sy ≈ 0.9).
+      **Cap**: `bounce` ≤ `cart.y − hop − ext.up − ins.top − cartEdge` (the whole rover art stays on screen). Each crater bump also
+      puffs 2 dust clouds (`bumpDust`).
+    - **`cart.antennaRot`** (rad, + `_pantennaRot`): the springy antenna, in the art's facing-RIGHT frame like `lean` (rotate after the
+      `faceS` mirror; **< 0 = the tip leans BACK**, > 0 = forward), pivot = **`RIN_POINTS.cart.antenna`** (default [70, 60] until the
+      artist delivers; world px via **`w.antennaRoot()`** or `w.cartPoint(...)`). Damped spring **ω 9, ζ 0.18** (period ≈ 0.71 s) towards
+      `−1.35e-4 × accel × fwd` (accel clamped ± 6000 px/s²: full drag acceleration 2600 → −0.35 rad); kicks: each crater bump ± 0.22 × k
+      (alternating), the stop at a dome + 0.3 (whips forward), the face-flip − 0.4 (the tip lags behind the turn); clamped **± 0.6**
+      (bouncing off the clamp).
+    - **Dust puffs** hang: vy −20…−40 px/s (× 0.8 per s), the sideways push × 0.3 per s + a lazy 7 px/s sway, r 5–8 → 16–24 (ease-out),
+      alpha 0.6 × fade-in (u·6) × (1 − u)^1.3, **life 1.2–1.6 s**, `rot` turns slowly; cap 40 puffs.
+    - **Flyers float**: the delivery hop **0.75 s** (was 0.5), the load arc 0.6 s; apex `arc` = max(80, 0.42 × distance) above the chord
+      (was max(50, 0.25 ×)), capped so the parcel (≈ 70 px tall) stays ≥ 10 px below any bubble / HUD box over its x-range; x eases a
+      little (0.55·u + 0.45·smooth(u)) so the parcel drifts over. The right-dome sequence is now 2.35 s (deliver at 1.1 s, hearts
+      from 1.2 s, door closes 2.0–2.3 s).
+    - **Party sparkles** (`w.sprinkles`): gravity **260**, drag × 0.6 per s on both axes, **no bounce** (`bounced` always false, `floor`
+      kept for old readers), launch 190–300 px/s, `life` 1.6–2.2 s each, `a` = 1 then fades over the last 40 % of its life; removed
+      off screen. The launch is still capped below every bubble / HUD box within 320 px of the wand tip.
+    - **Shooting star** (`w.bird`): on a tap it sings and does one **loop-the-loop of radius `birdLoopR` 26 px** in `birdSing` 1.2 s:
+      θ = 2π·smooth(u), **`bird.lx`** = face·26·sin θ, **`bird.ly`** = −26·(1 − cos θ) (y down, so ≤ 0 = up), **`bird.spin`** = −face·θ
+      (rad, the star rolls round the loop), `bird.loop` 0..1; twins `_plx _ply _pspin`. `bird.x / y` stay the base (feet) point.
+      `ly` also carries the float-in / float-away drift (−30…0 px). **`bird.hop` = −ly** (old renderers keep working): draw at
+      **(x + lx, y + ly)** rotated by `spin`, OR at (x, y − hop) — never both. Its spot leaves room for the whole loop (± 26 px, 52 px
+      up) clear of the bubble / HUD and the screen; when no such spot exists the old sill rule is used.
+    - **Weather** (`MR.Weather`): falling particles fall 0.7× as fast and sway 1.3× as wide, burst gravity × 0.5 (crumbs = moon dust
+      motes, dots, stars, confetti, petal puffs); new burst kind **`'stardust'`** (soft twinkles that hang, g 20, life 1–1.6 s); the
+      wipe sweep has stardust in every 4th slot (+ white moon-dust motes, the old flour) and the party adds 8 stardust twinkles. Sprite
+      **`stardust`** = `particles/stardust.svg` (env artist): when `MR.Assets` is loaded without it, `'sparkle'` is used instead —
+      **integrator: add `'stardust'` to `PARTICLES` in assets.js**.
+
 ## 1. Conventions
 - Logical px (short side 720), seconds, radians, y DOWN, rot > 0 clockwise. **Screen space = world space** (no camera).
 - `update(dt)` runs fixed sub-steps of `CONFIG.step = 1/120 s` (dt capped at 1 s per call, so `?speed=N` works). At the start of every
@@ -134,7 +174,7 @@ down to 128 (6 px steps), then the loose pass; 26 attempts per size:
   4 houses) on a pair: landscape two neighbours by height, portrait the pair sharing all passages (f2 just above them).
 - **Curves**: tangent-continuous cubic pieces through the waypoints (handles 0.38·d), departures fanned 0.9 rad apart at a fork (25 %
   towards each branch's own direction),
-  optional seeded wiggles on legs > 260 px, resampled every 8 px (`pts`, `cum`), sugar bumps every 140 px (`edge.bumps`).
+  optional seeded wiggles on legs > 260 px, resampled every 8 px (`pts`, `cum`), crater bumps every 140 px (`edge.bumps`).
 - **Rules** (independently re-checked by the unit test on 6 shapes × 5 ages × the round sizes × seeds): houses on the safe screen, ≥ 24
   px (loose 12) from the bubble / HUD / screen edge, ≥ 24 px apart (centres ≥ S + 24), ≥ 40 px from the bakery; parked cart, start and
   forks: the whole Rin art on screen and clear of the bubble / HUD, a parked cart never over another house's sign; road centre lines on
@@ -149,13 +189,13 @@ down to 128 (6 px steps), then the loose pass; 26 attempts per size:
 | flow | step 1/120, roundsPerLevel 4, chapterTimeLimit 75 s (after ≥ 3 rounds), **shortBudget [∞, 32, 50, 58] s** (a round starting later into the chapter is short: 2 houses × 1), introTime 2.5, levelDoneTime 3.6, Talk: afterAnswer 1.6, re-ask 12 s, glow after the 2nd, Rin answers 2 s after the 3rd |
 | drag | vDrag 900 px/s, approach v = min(900, 9·dist), accel ≤ 2600 px/s², brake ≤ v/0.15 (6000 px/s²); projection radius roadW/2 + 140, hysteresis 48 px; tap = < 24 px & < 0.35 s; release: coast v²/(2·2600); auto-roll past 80 % of a branch |
 | auto | vAuto 520 (taps, assist, auto-roll, coast), vReturn 700, vReverse 380, vRollOut 320; v = min(vmax, √(2·2600·d) + 30) |
-| pose | lean = clamp(−3.2e-5·accel·fwd + 5.5e-5·κ·v²·face, ±0.16) → spring ω 12 ζ 0.5 (art frame, < 0 nose up); bounce spring ω 18 ζ 0.3 (bump: peak 6 px × clamp(v/500, 0.3, 1.2)); squash spring ω 16 ζ 0.35 (brake 0.1, bump −0.06, landing cargo 0.04); cargoHop ω 14 ζ 0.25; faceS → face at 2/0.18 per s, hop = 8·(1 − faceS²) px; face = sign(dir.x) when |dir.x| > 0.3 (locked while reversing); wheels: wheelRot += fwd·ds / (wheel r·k); dust puffs every 0.07 s above 260 px/s; `drive {on}` above 40 / below 10 px/s |
-| build / load | road reveal 1.0 s (ease-out by the arc distance from the root, `roads.maxDist`), houses pop 0.35 s (back-out) when the reveal reaches them, roll-out at 0.45 s from 0.35·startS; build ≥ 1.6 s; load 0.9 s (the cargo arcs 0.5 s from `layout.oven` to the tray), cookies: one every 0.45 s (`count`), 0.6 + 0.45·n s |
-| right (2.1 s) | door opens 0.12–0.42, cargo hops tray → door 0.35 + 0.5 s (`deliver`), friend pops 0.3 s and waves, windows light 0.4 s, 3 heart puffs from 0.95 s every 0.18 s (`hearts`), door closes 1.75–2.05; then `return` (or `party`) |
-| wrong (1.1 s) | bounce 7.2 px + house squash, door crack 0.25 (0.1–0.9 s), friend peeks 0.2 s (pop 0.6, head shake ± 0.18 rad), then reverse to the fork |
-| party (2.0 s) | honk 0.6 s, then spray to 1.6 s: 48 sprinkles/s from `trunkTip` at −70° ± 18° (mirrored), 380–560 px/s, gravity 900, one bounce (× −0.35) on a floor near the cart, rest 0.55 s, cap 80; delivered houses lit + 2 heart puffs; `roundDone` at 2.0 s |
+| pose | lean = clamp(−3.2e-5·accel·fwd + 5.5e-5·κ·v²·face, ±0.16) → spring ω 12 ζ 0.5 (art frame, < 0 nose up); **bounce spring ω 11 ζ 0.22 (crater bump: peak 9.6 px × clamp(v/500, 0.3, 1.2); capped on screen; landing squash 0.1)**; squash spring ω 16 ζ 0.35 (brake 0.1, bump −0.06, landing cargo 0.04); cargoHop ω 14 ζ 0.25 (bump 0.5 × the bounce peak); **antennaRot spring ω 9 ζ 0.18 → −1.35e-4·accel·fwd, kicks bump ±0.22·k / stop +0.3 / flip −0.4, clamp ±0.6**; faceS → face at 2/0.18 per s, hop = 8·(1 − faceS²) px; face = sign(dir.x) when |dir.x| > 0.3 (locked while reversing); wheels: wheelRot += fwd·ds / (wheel r·k); dust puffs every 0.07 s above 260 px/s (+ 2 per crater bump), life 1.2–1.6 s, cap 40; `drive {on}` above 40 / below 10 px/s |
+| build / load | road reveal 1.0 s (ease-out by the arc distance from the root, `roads.maxDist`), houses pop 0.35 s (back-out) when the reveal reaches them, roll-out at 0.45 s from 0.35·startS; build ≥ 1.6 s; load 0.9 s (the cargo floats 0.6 s from `layout.oven` = the base hatch to the tray), stars: one every 0.45 s (`count`, 0.405 s arcs), 0.6 + 0.45·n s |
+| right (2.35 s) | door opens 0.12–0.42, cargo floats tray → door 0.35 + **0.75 s** (`deliver` at 1.1 s; apex max(80, 0.42·d) px), friend pops 0.3 s and waves, windows light 0.4 s, 3 heart puffs from 1.2 s every 0.18 s (`hearts`), door closes 2.0–2.3; then `return` (or `party`) |
+| wrong (1.1 s) | bounce 11.5 px (1.2 × bumpPeak) + house squash, door crack 0.25 (0.1–0.9 s), friend peeks 0.2 s (pop 0.6, head shake ± 0.18 rad), then reverse to the fork |
+| party (2.0 s) | honk 0.6 s, then spray to 1.6 s: 48 sparkles/s from `trunkTip` (the wand star) at −70° ± 18° (mirrored), 190–300 px/s, **gravity 260, drag × 0.6 per s, no bounce, life 1.6–2.2 s (fade over the last 40 %)**, cap 80; delivered houses lit + 2 heart puffs; `roundDone` at 2.0 s (the sparkles still drifting are cleared at the wipe's half) |
 | help | hint after 2 misses (each further miss) or 3 no-progress presses (soft taps, honks); assist after 5 no-progress or 3 misses; hint glow 5 s, cooldown 6 s, ghost hand: 1.6 s × 2 drags along `route()`; idle 12 s × 1.5 up to 30 s (12, 30, 57, 87, 117 s after the ask), the 2nd idle hints; warm-up demo 0.6 s after the session's first ask |
-| surprises | rounds [1, 2], chapters 0–2 mouse / bird (rotating, random start), chapter 3 snow; 2–5 s after the round's first ask. mouse: a table spot ≥ 90 px from roads / houses / bakery, peek 0.4 s, stays 10 s, tap r 62 → wave 0.8 s; bird: on the wall's sill (0.86·wall.h, else higher / the table's back edge) off the bubble / HUD, in 0.5 s, 12 s, tap r 58 → sings 1.2 s + hops; snow: 5 flakes r 36, 0.7 s apart, ≈ 12 s fall |
+| surprises | rounds [1, 2], chapters 0–2 mouse / bird (rotating, random start), chapter 3 snow; 2–5 s after the round's first ask. mouse: a table spot ≥ 90 px from roads / houses / bakery, peek 0.4 s, stays 10 s, tap r 62 → wave 0.8 s; bird (shooting star): in the sky band (0.86·wall.h, else higher / the ground's back edge) off the bubble / HUD with room for its loop, floats in 0.5 s, 12 s, tap r 58 → sings 1.2 s + a loop-the-loop r 26 px; snow: 5 flakes r 36, 0.7 s apart, ≈ 12 s fall |
 | wind (`MR.WindModel`) | breeze 6 / 6 / 8 / 10 px/s²; autumn gusts first after 3–6 s, then every 6–10 s, ± 40–60, 1.5 s, `gust {dir}` |
 
 ## 5. Render contract (what render.js reads; use `_p*` + `alpha` for every moving value)
@@ -164,31 +204,36 @@ down to 128 (6 px steps), then the loose pass; 26 attempts per size:
 - **Table**: `layout.table`, `TableArt.drawTable(ctx, layout, season, {keep: [bakery box, house boxes, layout.keep…], seed: roads.seed})`.
 - **Roads**: `TableArt.drawRoads(ctx, w.roads, layout, {reveal: w.roadReveal (interpolate with w._proadReveal), glowEdges: w.hintEdges,
   glow: w.hintGlow (_phintGlow), trail: w.trail, snow: weather === 3 ? 1 : 0})`. Per edge: `pts` (8 px), `cum`, `len`, `d0` (arc distance
-  of pts[0] from the root: reveal by `(d0 + cum) / roads.maxDist ≤ reveal`), `bumps` (s of each sugar bump), `roads.key` for the bitmap cache.
+  of pts[0] from the root: reveal by `(d0 + cum) / roads.maxDist ≤ reveal`), `bumps` (s of each crater bump), `roads.key` for the bitmap cache.
   Width = `layout.roadW`.
 - Then particles `layer 'table'`, the bakery (`layout.bakery`, door `layout.door`, oven glow at `layout.oven`).
 - **Houses** `w.houses[]` back-to-front by `y` (skip `appear ≤ 0`): origin = the door `(x, y)`, size `house.S`:
   `HouseArt.drawHouse(ctx, S, {seed, color, sign: house.sign, door, lit, glow, active, squash, snow, alpha: appear})` scaled by `s`
   (pop with overshoot) about the door; `house.side` = where the cart parks. **Friend** `house.friend {animal, pop 0..1 (_ppop), wave 0..1,
   shake (rad, _pshake), state 'wait'|'peek'|'out'|'in'}` — draw `animals/<animal>` (+ `_step` when wave > 0.5) rising out of the door by
-  `pop`, rotated by `shake`. **Puffs** `w.puffs[] {kind 'heart'|'dust', x, y, r, a, rot}` → `drawHeartPuff(ctx, r, a)` / a soft dust disc.
+  `pop`, rotated by `shake`. **Puffs** `w.puffs[] {kind 'heart'|'dust', x, y, r, a, rot}` → `drawHeartPuff(ctx, r, a)` / a soft moon-dust cloud of radius `r`
+  (grows 5–8 → 16–24 px, alpha ≤ 0.6, rising slowly; `TableArt.drawSkid` or `particles/dust`), rotated by `rot`.
 - **Mouse** `w.mouse {x, y (feet), peek 0..1, wave 0..1, s, state}` → `characters/mouse(_wave).svg` (feet 70, 114), revealed by `peek`.
 - **Cart** `w.cart`: ground `(x, y − bounce − hop)`, then `scale(faceS · sx, sy)` → `rotate(lean)` (both about the ground point; art
   scale `k`, art frame facing RIGHT, ground anchor `RIN_POINTS.cart.ground`), `alpha`. Compose: shadow → `cart_back` → Rin
   (`characters/rin_<w.rin.frame>.svg` with its seat anchor on `cart.seat`) → cargo → `cart_front` → wheels (`wheel.svg`, r = wheel r · k,
-  rotated by `wheelRot`, at `cart.wheels`). **Cargo** `cart.cargo` (thing) at `cart.tray` raised by `cargoHop`; cookies: draw
+  rotated by `wheelRot`, at `cart.wheels`). **Antenna** (drawn by the renderer, between `cart_back` and Rin or after `cart_front`):
+  in the same art frame, translate to `RIN_POINTS.cart.antenna` (default [70, 60]), `rotate(antennaRot)` (interpolate `_pantennaRot`),
+  draw the thin line straight UP (−y) with the glowing ball at its tip. **Cargo** `cart.cargo` (thing) at `cart.tray` raised by `cargoHop`; cookies: draw
   `{kind:'cookies', n: cart.cargoCount}`. Rin: `rin.mood` / `frame` (`idle blink talk happy cheer think oops honk spray wave giggle
   hand`), `look` (rad, ± 0.5, optional eye offset). `w.cartPoint(u, v, 'rin')` maps an art point to world px (e.g. `trunkHold` for the
   treat in the `hand` frame).
 - **Flyers** `w.flyers[] {thing, kind 'load'|'deliver', x, y, s, rot}` → `HouseArt.drawThing(ctx, thing, size, …)` (centre-bottom at x, y).
-- **Sprinkles** `w.sprinkles[] {kind 0..5, x, y, r, rot, a}` → `HouseArt.drawSprinkle(ctx, kind, r, rot)`.
-- **Bird** `w.bird {x, y (feet), hop (px up), sing 0..1, a, s, face ±1, state}` → `bird(_sing).svg` (feet 60, 94).
+- **Sprinkles** (party sparkles) `w.sprinkles[] {kind 0..5, x, y, r, rot, a}` → `HouseArt.drawSprinkle(ctx, kind, r, rot)` at alpha `a`.
+- **Bird** (shooting star) `w.bird {x, y (base feet point), lx, ly (loop + drift offset px; ly ≤ 0 = up), spin (rad), loop 0..1, hop (= −ly),
+  sing 0..1, a, s, face ±1, state}` → `bird(_sing).svg` (feet 60, 94) at **(x + lx, y + ly)**, rotated by `spin` about its centre (≈ 47 art
+  units above the feet), mirrored by `face`. (An old renderer drawing at (x, y − hop) still sees the vertical part.)
 - **Snowflakes** `w.snowflakes[] {x, y, r, rot, a, tw}` (skip state `'wait'`) → `drawSnowflake(ctx, r·(1 + 0.3·tw), rot, a)`.
 - **Hint hand** `w.hintHand {x, y (fingertip), press 0..1, alpha, demo}` → `drawHintHand`. **Wipe** `w.wipe {t 0..1, dir {x, y}, season}`:
   the curtain covers the screen around t = 0.5; call `weather.wipeParticles(dir)` on the `wipe` event. Front particles, fx, banner.
-- Every moving field has a `_p` twin: cart `_px _py _plean _pbounce _pfaceS _phop _pwheelRot _psquash _palpha _pcargoHop`; house
+- Every moving field has a `_p` twin: cart `_px _py _plean _pbounce _pfaceS _phop _pwheelRot _psquash _palpha _pcargoHop _pantennaRot`; house
   `_px _py _pappear _ps _pdoor _plit _pglow _psquash` (+ friend `_ppop _pshake`); flyers `_px _py _ps _prot`; sprinkles `_px _py _prot _pa`;
-  puffs `_px _py _pr _pa`; snowflakes `_px _py _prot`; mouse `_px _py _ppeek _pwave`; bird `_px _py _phop _pa`; hint hand `_px _py`;
+  puffs `_px _py _pr _pa`; snowflakes `_px _py _prot`; mouse `_px _py _ppeek _pwave`; bird `_px _py _phop _pa _plx _ply _pspin`; hint hand `_px _py`;
   `w._proadReveal`, `w._phintGlow`, `w.rin._plook`, `w.wipe._pt`.
 
 ## 6. Events (`drainEvents()`; every positional event has `x, y` in logical px, clamped on screen — unit-tested over 250 bot sessions)
@@ -198,19 +243,19 @@ down to 128 (6 px steps), then the loose pass; 26 attempts per size:
 | `level` | `{level, topic, weather}` | `weather.setWeather(weather)`, banner, `weather.N` line |
 | `round` | `{round, topic, surprise, n, d, forks, short, key}` build starts | road pour (icing squeeze) |
 | `house` | `{houseId}` a house pops up | plop |
-| `rollOut` | the cart leaves the bakery | little bell |
-| `load` | `{cargo}` (x, y = the oven) | oven ding + pomf |
-| `count` | `{i (1-based), n}` 0.45 s apart while cookies hop in | pip + `sayCount(i)`; at i = n `sayCountRun(n, 'cookies')` |
+| `rollOut` | the rover leaves the rocket base | electric whirr-up |
+| `load` | `{cargo}` (x, y = the base hatch, `layout.oven`) | hatch "pssh" + ting |
+| `count` | `{i (1-based), n}` 0.45 s apart while the stars float in | pip + `sayCount(i)`; at i = n `sayCountRun(n, 'cookies')` (= stars) |
 | `ask` | `{promptKey, params, rule, cargo, first, orderIndex, left, round, n, d, houseId, count?}` (x, y = Rin's mouth) | `speakPrompt(I18N.ask(lang, promptKey, params, {first}))` |
 | `grab` | the cart is held | tiny squeak |
 | `drive` | `{on}` the cart starts / stops moving | pedal / motor loop on / off |
-| `bump` | a sugar bump | bonk (tiny) |
+| `bump` | a crater bump (x, y = the bump; 2 dust puffs) | soft low "boing" |
 | `fork` | `{node}` the cart passes a fork | ting |
 | `autoDrive` | `{houseId?}` a tap on a house / road | — |
 | `right` | `{houseId, cargo, rule, orderIndex, left (orders left after this), misses, count?, home?}` | brake squeak, door creak-ding, `sayRight` |
-| `deliver` | `{houseId, cargo, animal}` the treat reaches the door, the friend pops out | ta-da + the friend's cheer, `thanks[]` |
-| `hearts` | `{houseId}` (x, y = the chimney) | bloop |
-| `back` | the cart drives back to the bakery | — |
+| `deliver` | `{houseId, cargo, animal}` the parcel reaches the airlock (1.1 s after `right`), the friend pops out | ta-da + the friend's cheer, `thanks[]` |
+| `hearts` | `{houseId}` (x, y = the dome's antenna ball) | bloop |
+| `back` | the rover drives back to the rocket base | — |
 | `wrong` | `{houseId, sign, got {nameKind, nameValue}, want {kind, value, nameKind, nameValue, promptKey, params, cargo, houseId, count?}, streak, misses, cargo, hint?}` | soft boing-boing, `sayWrong` |
 | `reverse` | the cart backs up to the fork | beep-beep (soft) |
 | `honk` | `{promptKey, params, rule, left, cargo, count?}` a tap on the cart in play | trumpet toot + the question again |
@@ -220,23 +265,33 @@ down to 128 (6 px steps), then the loose pass; 26 attempts per size:
 | `assistArmed` / `assist` | `{houseId}` | — |
 | `idle` | `{n, promptKey, params, rule, cargo, left, count?}` | `idle[]` / the question again |
 | `party` | the last delivery done (x, y = Rin) | trumpet, `party[]` |
-| `spray` | the sprinkle fountain starts (x, y = the trunk tip) | fizzy sparkle |
+| `spray` | the sparkle fountain starts (x, y = the wand star) | fizzy sparkle |
 | `roundDone` | `{round, stars, misses, assisted}` (x, y above Rin) | stars fly to the HUD |
 | `wipe` | `{season, dir}` | whoosh, `weather.wipeParticles(dir)` |
-| `mouse` / `mouseTap` | — | squeak; `surprise.mouse` / `mouse.tap` + flour puff |
-| `bird` / `birdTap` | — | chirp; `surprise.bird` / `bird.tap` (song) |
+| `mouse` / `mouseTap` | the crater robot | robot beeps; `surprise.mouse` / `mouse.tap` + a dust puff |
+| `bird` / `birdTap` | the shooting star arrives / is tapped (it loops) | twinkle; `surprise.bird` / `bird.tap` (song) |
 | `snow` / `snowTap` | `{n}` / — | twinkle; `surprise.snow` / `snow.tap` |
 | `gust` | `{dir}` (autumn) | wind swell |
 | `talk {talk}`, `talkAsk {n, talk, glowAnswer}`, `talkResult {correct, choiceId, answerId, auto}`, `levelDone {level, stars}`, `sessionDone {stars}` | as the river game | as the river game (sessionDone: Rin `spray`, `weather.setParty(true)`) |
 
 ## 7. Content (`MR.Content`, DESIGN §5.1)
+- **Things (Moon Rover)**: `MR.TREATS = ['gem', 'planetball', 'rocket', 'lantern', 'balloon']` (space parcels; `MR.WARMUP_TREAT` = `'gem'`).
+  Emitted treat things: `{kind: 'treat', obj: <one of MR.TREATS>, color, nameKind, nameValue}` (+ `big` in the size topic); params
+  `p.colors {color, treat: obj}`, `p.size {big, treat: 'gem'}`, `p.initial {nameKind: 'treat'|'animal', nameValue: obj|animal, letter}`;
+  names are looked up as `MR.I18N.name(lang, 'treat', obj)` (fallback `MR.THING_NAMES`: moon gem / planet ball / toy rocket / star
+  lantern / balloon; viên đá mặt trăng / quả bóng hành tinh / tên lửa đồ chơi / đèn lồng ngôi sao / quả bóng bay — "viên" is now a VI
+  classifier for initials). **Size** (age 3, and in Talk time): always a big / small **`gem` in `'lilac'`** — `MR.PALETTE.lilac`
+  `#B9B0E0` (dark `#7F74B4`, light `#DCD7F2`) is drawable through the palette but is **never an answer colour** (not in `MR.COLORS`;
+  `MR.NEUTRAL_COLOR`). As the two size rounds always show the same pair of gems, the size round key keeps the dome order (big one
+  left / right) and the "first ask differs from the last round" rule gives way after 40 tries (20 % same first ask at age 4, where 3
+  rounds in a row have 2 deliveries; 0 repeated rounds). Counting cargo is still `{kind: 'cookies', n}` (drawn as stars).
 - (houses n, deliveries d): session warm-up (chapter 0 round 0) and short rounds (2, 1); age 3 (2,1) (2,2) (3,1) (3,2); age 4 (2,1) (3,2)
   (3,2) (3,2) — chapter 0: (2,1) (2,2) (3,2) (3,2); age 5 (3,2) (3,2) (4,2) (4,3); 6+ (3,2) (4,2) (4,3) (4,3); n ≤ `maxN`; size / oddeven
   always 2 houses; forks 2 from age 5 at round ≥ 2 or with 4 houses.
 - **Self-check** (`validate`, its own matcher `matches(round, cargo, sign)`): sizes per table, distinct house signs, every order matches
   EXACTLY one house = its target, the d orders target different houses, CVD pairs + no pink below 5, topic rules (colours: houses
-  coloured = their sign, warm-up cupcakes, a different treat per order from age 4; shapes: never square/rect, circle/oval, square/diamond,
-  heart/circle, one icing colour below 5, age 5 every house its own colour and the cargo in yet another one; size: one treat, a big and a
+  coloured = their sign, warm-up moon gems, a different treat per order from age 4; shapes: never square/rect, circle/oval, square/diamond,
+  heart/circle, one icing colour below 5, age 5 every house its own colour and the cargo in yet another one; size: lilac moon gems, a big and a
   small house; count: numerals 1–4 / 1–5 / 1–8 / 4–12, the warm-up never neighbours; animals: farm animals at age 3 / round 0, homes
   later; letters / lower / initial: no look-alikes, lower = small signs + capital cargo, never l / I, b d p q together; initial: the
   cargo's name's first letter in THAT language (classifiers con / cái / quả / chiếc / cây / bông / bánh dropped, digraph words never used);
@@ -246,6 +301,11 @@ down to 128 (6 px steps), then the loose pass; 26 attempts per size:
   round. Unit test: every topic × age 3–7 × 120 seeds × 4 rounds × EN / VI (26 400 rounds) with an independent matcher.
 
 ## 8. Playtest numbers
+**Moon Rover re-run (2026-12-16, low gravity: the right-dome sequence is 0.25 s longer)**: `node tests/unit/run.js` 42 / 42 (500 s on 2
+busy cores); `hs_playtest --n 8 --ages 3,4,6 --models typical,slow3,spammer --tag moon` (72 sessions): 0 failed, 0 NaN / stuck / off-road /
+off-screen events / 2-miss-no-hint; typical age 4 chapter 92.1 s [83.9–97.6], session 6.4 min (p90 6.6); slow3 6.8–6.9 min (p90 ≤ 7.8);
+`content_stats.js`: all rounds valid, 0 repeated rounds (size age 4: 20 % same first ask, see §7). The table below is the bakery's.
+
 `node tests/sim/hs_playtest.js --n 40 --tag final` — **1 295 sessions** (12 models × ages 3–7; typical / slow3 40 per age, kid 30, others 20),
 1/30 s frames through the real input API (presses, drags along the road with wobble, lifts, taps) on the 6 shapes (iPhone 720×1556 /
 1556×720 with the notch, iPad 960×720 / 720×960 with insets, iPad Air 1036×720 / 720×1036), EN / VI alternating; 275 s on 2 cores.

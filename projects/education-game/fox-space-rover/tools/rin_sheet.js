@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Rin's Bakery Delivery — contact sheets for character artist A's SVGs.
+// Rin's Moon Rover — contact sheets for character artist A's SVGs.
 // Run from the game folder root:  python3 tools/art_rin.py && node tools/rin_sheet.js
-//   → docs/art/rin_frames.png   every seated frame at in-game size (150 px = 0.5×) on the tablecloth #F6ECD8, the road
-//                                #8C5E3F and dark #3A4048, then at 3× (1.5×) with marks: seat (red), mouth (magenta),
-//                                trunkTip on spray / trunkHold on hand (blue), the box dashed, the cart front line (y 198)
-//     docs/art/rin_cart.png     "Rin in her cart" composed (cart_back → Rin → cupcake → cart_front → wheels) facing
-//                                right and mirrored, at in-game size (cart 180 px wide) on the three backgrounds and at 3×,
-//                                plus every mood in the cart at in-game size
+//   → docs/art/rin_frames.png   every seated frame at in-game size (150 px = 0.5×) on moon dust #ECE6DA, sand #F1E6CB
+//                                and deep space #1F2550, then at 3× (1.5×) with marks: seat (red), mouth (magenta),
+//                                trunkTip on spray / trunkHold on hand (blue), the box dashed, the rover front line (green)
+//     docs/art/rin_cart.png     "Rin in her rover" composed (cart_back → Rin → gem → cart_front → wheels + the antenna
+//                                as the renderer draws it) facing right and mirrored, at in-game size (rover ≈ 170 px
+//                                wide) on the three backgrounds and at 3×, plus every mood in the rover at in-game size
 //     docs/art/rin_extras.png   cart halves, wheel, mouse(+wave), bird(+sing), title, icon at 512 / 180 / 60
 // Prints JSON: the union bbox of the seated frames, the torso-region pixel diff vs idle (must be 0), and the composed bbox.
 'use strict';
@@ -21,12 +21,12 @@ const OUT = path.join(ROOT, 'docs', 'art');
 require(path.join(ROOT, 'game', 'js', 'rin_points.js'));
 const TP = globalThis.MR.RIN_POINTS;
 const FR = ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'honk', 'spray', 'wave', 'giggle', 'hand'];
-const BG = { cloth: '#F6ECD8', road: '#8C5E3F', dark: '#3A4048' };
+const BG = { cloth: '#ECE6DA', road: '#F1E6CB', dark: '#1F2550' };
 const uri = f => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
 const ch = n => uri(path.join(CH, n + '.svg'));
 const CUP = 'data:image/svg+xml;base64,' + Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M12,36 L52,36 L46,62 L18,62 Z" fill="#D29A5F" stroke="#7A4C27" stroke-width="3" stroke-linejoin="round"/>' +
-  '<ellipse cx="32" cy="32" rx="24" ry="10" fill="#E84A4A" stroke="#A8282E" stroke-width="3"/><ellipse cx="32" cy="22" rx="16" ry="9" fill="#E84A4A" stroke="#A8282E" stroke-width="3"/><circle cx="32" cy="10" r="6" fill="#A8282E"/></svg>').toString('base64');
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32,62 L10,38 L18,14 L32,4 L46,14 L54,38 Z" fill="#E84A4A" stroke="#A8282E" stroke-width="3.4" stroke-linejoin="round"/>' +
+  '<path d="M18,14 L32,4 L46,14 L32,24 Z" fill="#F7A0A0"/></svg>').toString('base64');
 
 const abs = (x, y, w, h, extra = '') => `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}`;
 function cross(x, y, k, col = 'red') {
@@ -41,7 +41,7 @@ function row(bg, cells, pad = 12) {
 }
 // composed cart: k = px per cart unit. Box spans cart x -10..350, y -90..240
 function composed(frame, k, flip, cargo = true) {
-  const X0 = -10, Y0 = -90, W = 360, H = 330;
+  const X0 = -10, Y0 = -110, W = 360, H = 350;
   const off = [TP.cart.seat[0] - TP.seat[0], TP.cart.seat[1] - TP.seat[1]];
   const im = (src, x, y, w, h) => `<img src="${src}" style="${abs((x - X0) * k, (y - Y0) * k, w * k, h * k)}">`;
   let h = '';
@@ -51,6 +51,10 @@ function composed(frame, k, flip, cargo = true) {
   if (cargo) h += im(CUP, TP.cart.tray[0] - 32, TP.cart.tray[1] - 64, 64, 64);
   h += im(ch('cart_front'), 0, 0, 340, 240);
   for (const [x, y, r] of TP.cart.wheels) h += im(ch('wheel'), x - r * 40 / 38, y - r * 40 / 38, 80 * r / 38, 80 * r / 38);
+  if (TP.cart.antenna) {  // the springy antenna as the renderer draws it (line ~70 up + a cream ball)
+    const [ax, ay] = TP.cart.antenna;
+    h += `<svg style="${abs(0, 0, W * k, H * k, 'overflow:visible')}" viewBox="${X0} ${Y0} ${W} ${H}"><path d="M${ax},${ay} L${ax},${ay - 66}" stroke="#8A86A6" stroke-width="3.4" stroke-linecap="round"/><circle cx="${ax}" cy="${ay - 70}" r="12" fill="#FFF4D6" opacity=".35"/><circle cx="${ax}" cy="${ay - 70}" r="7" fill="#FFF4D6" stroke="#B39A64" stroke-width="2.4"/></svg>`;
+  }
   if (frame === 'spray') h += cross(TP.trunkTip[0] + off[0] - X0, TP.trunkTip[1] + off[1] - Y0, k, '#06f');
   if (frame === 'hand') h += `<img src="${CUP}" style="${abs((TP.trunkHold[0] + off[0] - 24 - X0) * k, (TP.trunkHold[1] + off[1] - 48 - Y0) * k, 48 * k, 48 * k)}">`;
   return `<div style="position:relative;width:${W * k}px;height:${H * k}px;${flip ? 'transform:scaleX(-1)' : ''}">${h}</div>`;
@@ -75,7 +79,7 @@ async function shot(page, html, name, width) {
     if (p === 'hand') m += cross(TP.trunkHold[0], TP.trunkHold[1], k3, '#06f');
     const [x0, y0, x1, y1] = TP.box;
     m += `<div style="${abs(x0 * k3, y0 * k3, (x1 - x0) * k3, (y1 - y0) * k3, 'border:2px dashed rgba(0,0,0,.35);box-sizing:border-box')}"></div>`;
-    const fy = 116 - (TP.cart.seat[1] - TP.seat[1]);
+    const fy = 134 - (TP.cart.seat[1] - TP.seat[1]);
     m += `<div style="${abs(0, fy * k3, 300 * k3, 2, 'background:rgba(0,120,0,.5)')}"></div>`;
     return m;
   };
@@ -84,7 +88,7 @@ async function shot(page, html, name, width) {
   await shot(page, small + big, 'rin_frames.png', 1950);
 
   // ---- composed
-  const kIn = 180 / 340;
+  const kIn = 170 / 340;
   let html = ['cloth', 'road', 'dark'].map(k => row(BG[k], [composed('idle', kIn, false), composed('idle', kIn, true),
     composed('happy', kIn, false), composed('hand', kIn, true)])).join('');
   html += row(BG.cloth, [composed('idle', kIn * 3, false), composed('spray', kIn * 3, true)]);
@@ -92,7 +96,7 @@ async function shot(page, html, name, width) {
   await shot(page, html, 'rin_cart.png', 1950);
 
   // ---- metrics
-  const res = await page.evaluate(async ({ list, idle }) => {
+  const res = await page.evaluate(async ({ list, idle, cart }) => {
     const load = async (src) => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 300; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 300, 300); return x.getImageData(0, 0, 300, 300).data; };
     const base = await load(idle);
     const out = {}; const U = [300, 300, 0, 0];
@@ -109,8 +113,23 @@ async function shot(page, html, name, width) {
       U[0] = Math.min(U[0], x0); U[1] = Math.min(U[1], y0); U[2] = Math.max(U[2], x1 + 1); U[3] = Math.max(U[3], y1 + 1);
     }
     out.union = U;
+    // composed (idle) bbox in cart coords: draw cart_back, Rin, cart_front, wheels onto a canvas with a margin
+    const M = 120, c = document.createElement('canvas'); c.width = 340 + 2 * M; c.height = 240 + 2 * M;
+    const x = c.getContext('2d');
+    const img = async (src) => { const im = new Image(); im.src = src; await im.decode(); return im; };
+    x.drawImage(await img(cart.back), M, M, 340, 240);
+    x.drawImage(await img(idle), M + cart.off[0], M + cart.off[1], 300, 300);
+    x.drawImage(await img(cart.front), M, M, 340, 240);
+    const wi = await img(cart.wheel);
+    for (const [wx, wy, r] of cart.wheels) x.drawImage(wi, M + wx - r * 40 / 38, M + wy - r * 40 / 38, 80 * r / 38, 80 * r / 38);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    const B = [1e9, 1e9, -1e9, -1e9];
+    for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) if (d[(yy * c.width + xx) * 4 + 3] > 8) {
+      B[0] = Math.min(B[0], xx - M); B[1] = Math.min(B[1], yy - M); B[2] = Math.max(B[2], xx - M + 1); B[3] = Math.max(B[3], yy - M + 1); }
+    out.cartBox = B;
     return out;
-  }, { list: FR.map((p, i) => [p, srcs[i]]), idle: srcs[0] });
+  }, { list: FR.map((p, i) => [p, srcs[i]]), idle: srcs[0], cart: { back: ch('cart_back'), front: ch('cart_front'), wheel: ch('wheel'),
+    wheels: TP.cart.wheels, off: [TP.cart.seat[0] - TP.seat[0], TP.cart.seat[1] - TP.seat[1]] } });
   console.log(JSON.stringify(res));
 
   // ---- extras
@@ -119,7 +138,7 @@ async function shot(page, html, name, width) {
     sz('mouse_wave', 140, 120, k), sz('bird', 120, 100, k), sz('bird_sing', 120, 100, k)];
   const icon = uri(path.join(A, 'icon.svg'));
   html = ['cloth', 'road', 'dark'].map(k => row(BG[k], ex(0.6))).join('') + row(BG.cloth, ex(1.6)) +
-    row('#F2DFC4', [cell(ch('rin_title'), 150, 180), cell(ch('rin_title'), 450, 540), cell(icon, 512, 512), cell(icon, 180, 180), cell(icon, 60, 60)]);
+    row(BG.dark, [cell(ch('rin_title'), 150, 180), cell(ch('rin_title'), 450, 540), cell(icon, 512, 512), cell(icon, 180, 180), cell(icon, 60, 60)]);
   await shot(page, html, 'rin_extras.png', 1950);
   await b.close();
 })();

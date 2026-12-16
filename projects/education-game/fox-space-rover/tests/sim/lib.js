@@ -1,4 +1,4 @@
-// Rin's Bakery Delivery — headless playtest harness (report-only; never edits game code).
+// Rin's Moon Rover — headless playtest harness (report-only; never edits game code).
 //   const L = require('./lib'); const w = L.mkWorld({ age, lang, vp, seed, config }); const kid = L.makeModel('typical', w, age, seed);
 //   each frame: kid.step(dt); w.update(dt); for (const e of w.drainEvents()) kid.onEvent(e);
 // Loads rng / content / rin_points / world / bot into node and drives ONLY the public input API (pointerDown / pointerMove /

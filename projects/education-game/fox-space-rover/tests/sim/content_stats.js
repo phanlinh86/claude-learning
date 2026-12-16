@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rin's Bakery Delivery — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way the
+// Rin's Moon Rover — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way the
 // world calls makeRound: level 0 for every 4th chapter, usedKeys / prevRule chained, maxN 3 for every 3rd chapter (squat iPads), a short
 // last round now and then): validity, houses × deliveries, 2-fork rounds, the same round twice in a chapter, the same first ask as the
 // last round, distinct rounds, colours, values, make time.

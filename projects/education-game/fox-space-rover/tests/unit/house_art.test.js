@@ -1,7 +1,7 @@
-// Rin's Bakery Delivery — unit test for MR.HouseArt (game/js/house_art.js), plain node, no browser, no deps.
+// Rin's Moon Rover — unit test for MR.HouseArt (game/js/house_art.js), plain node, no browser, no deps.
 // A recording mock 2D context checks every call; Path2D is stubbed. Checks: public API, exact palette, outlines readable on
-// the tablecloth, every house option (colour / sign kind / door / lit / glow / active / squash / snow / seed), every thing
-// kind / treat / colour / shape / cookies + dots n 1–12 (± numeral) / tile (incl. '@odd' / '@even' EN + VI) / animal / home /
+// every moon-dust ground, every dome option (colour / sign kind / door / lit / glow / active / squash / snow / seed), every thing
+// kind / space parcel (+ old bakery names) / colour / shape / stars (cookies) + dots n 1–12 (± numeral) / tile (incl. '@odd' / '@even' EN + VI) / animal / home /
 // blob / big:false draws without throwing and actually draws, no NaN / undefined reaches the context, save/restore balanced,
 // dot + cookie layouts separate and inside, icons, hint hand, heart puff, sprinkles (pastel ≤ 0.5 saturation), snowflake,
 // animal images via MR.Assets, node-safe load.
@@ -89,10 +89,16 @@ for (const withP2D of [false, true]) {
   const want = { red: '#E84A4A/#A8282E/#F7A0A0', blue: '#3C8DE8/#1F5BA8/#A6CCF5', yellow: '#FFD23F/#C99A12/#FFEB9C',
     green: '#4CC26B/#2A8343/#A8E6B8', orange: '#FF9A2E/#C4650C/#FFCB8E', purple: '#8E44AD/#6840A8/#D2BDF3', pink: '#FF8FC0/#C9558A/#FFCCE2' };
   COLORS.forEach(c => { const p = A.PALETTE[c]; ok(p && [p.base, p.dark, p.light].join('/') === want[c], tag + 'palette ' + c); });
-  ok(A.HOUSE.wall === '#C98A52' && A.HOUSE.shade === '#A86C3C' && A.HOUSE.line === '#7E4E2A' && A.HOUSE.trim === '#FFF8EC'
-    && A.HOUSE.roof === '#FFF2DC' && A.HOUSE.door === '#B5773F', tag + 'house hex (DESIGN §3)');
-  ok(A.SIGN.base === '#F3E6CC' && A.SIGN.line === '#9C7A5A' && A.INK === '#3A3640', tag + 'sign + dot hex');
-  ok(A.TREATS.join() === 'cupcake,macaron,donut,cakepop,jelly', tag + 'treats');
+  ok(A.HOUSE.glass === '#D8ECF7' && A.HOUSE.glassA === 0.85 && A.HOUSE.rim === '#FFFFFF' && A.HOUSE.glassLine === '#7C8FB0'
+    && A.HOUSE.ring === '#D4D2E0' && A.HOUSE.ringShade === '#AEABC4' && A.HOUSE.ringLine === '#6E6B8E' && A.HOUSE.door === '#BDBAD2'
+    && A.HOUSE.lit === '#FFE7A8', tag + 'dome hex (DESIGN §0.2)');
+  ok(A.SIGN.base === '#F3EEDF' && A.SIGN.line === '#8E88A8' && A.INK === '#3A3640', tag + 'sign + dot hex');
+  ok(A.STAR.base === '#FFD86B', tag + 'counting stars gold #FFD86B');
+  ok(A.GROUNDS.join() === '#ECE6DA,#F1E6CB,#EBDCC9,#E1E6EC', tag + 'ground tints');
+  ok(A.TREATS.join() === 'gem,planetball,rocket,lantern,balloon', tag + 'space parcels');
+  // the dome itself never uses an answer colour
+  { const answers = Object.values(A.PALETTE).flatMap(p => [p.base, p.dark, p.light].map(h => h.toUpperCase()));
+    Object.keys(A.HOUSE).forEach(k => { const v = A.HOUSE[k]; if (typeof v === 'string') ok(!answers.includes(v.toUpperCase()), tag + 'dome colour ' + k + ' not an answer colour'); }); }
   ok(A.SHAPES.join() === 'circle,square,triangle,star,heart,oval,rect,diamond', tag + 'shapes');
   ok(A.HOMES.join() === 'farm,sea,ice,jungle,savanna', tag + 'homes');
   ok(A.KINDS.join() === 'treat,shape,cookies,dots,tile,animal,home,blob', tag + 'kinds');
@@ -101,16 +107,17 @@ for (const withP2D of [false, true]) {
   MR.PALETTE = { red: { base: '#123456', dark: '#000000', light: '#FFFFFF' }, blue: { base: 'oops' } };
   ok(A.pal('red').base === '#123456' && A.pal('blue').base === '#3C8DE8', tag + 'MR.PALETTE used when valid, fallback when broken');
   delete MR.PALETTE;
-  COLORS.forEach(c => { const l = A.lineOf(c), k = A.contrast(l, A.TABLE); ok(k >= 3, tag + 'outline contrast on the tablecloth ' + c + ' ' + k.toFixed(2)); });
+  COLORS.forEach(c => A.GROUNDS.forEach(gr => { const l = A.lineOf(c), k = A.contrast(l, gr); ok(k >= 3, tag + 'outline contrast on the ground ' + gr + ' ' + c + ' ' + k.toFixed(2)); }));
   A.SPRINKLES.forEach(h => { const q = hsl(h); ok(q.s <= 0.5 + 1e-9, tag + 'sprinkle pastel ' + h + ' S=' + q.s.toFixed(2)); });
-  A.GUMS.forEach(h => ok(hsl(h).s <= 0.5, tag + 'gumdrop calm ' + h));
+  A.GUMS.forEach(h => ok(hsl(h).s <= 0.5, tag + 'dome accent calm ' + h));
   ok(A.tileText({ text: '@odd' }, 'en') === 'odd' && A.tileText({ text: '@even' }, 'vi') === 'chẵn' && A.tileText({ text: '@odd' }, 'vi') === 'lẻ', tag + "'@odd' / '@even' words");
   ok(A.tileText({ text: '7-4' }) === '7−4' && A.tileText({ n: 15 }) === '15', tag + 'tile text normalised');
 
   // ---- every thing
   const things = [].concat(
     ...A.TREATS.map(o => COLORS.map(c => ({ kind: 'treat', obj: o, color: c }))),
-    [{ kind: 'treat' }, { kind: 'treat', obj: 'pizza', color: 'mauve' }],
+    [{ kind: 'treat' }, { kind: 'treat', obj: 'pizza', color: 'mauve' }, { kind: 'treat', obj: 'gem', color: 'lilac' }, { kind: 'treat', obj: 'gem', color: 'lilac', big: false }],
+    ...['cupcake', 'macaron', 'donut', 'cakepop', 'jelly'].map(o => ({ kind: 'treat', obj: o, color: 'blue' })),
     ...A.SHAPES.map(s => COLORS.map(c => ({ kind: 'shape', shape: s, color: c }))), [{ kind: 'shape', shape: 'blob' }],
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 13, -2, NaN].map(n => ({ kind: 'cookies', n })),
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 13, NaN].map(n => ({ kind: 'dots', n })),
@@ -120,7 +127,7 @@ for (const withP2D of [false, true]) {
     A.ANIMALS.concat(['dragon']).map(a => ({ kind: 'animal', animal: a })),
     A.HOMES.concat(['moon']).map(h => ({ kind: 'home', home: h })),
     COLORS.concat(['nope']).map(c => ({ kind: 'blob', color: c })),
-    [{ kind: 'treat', obj: 'cupcake', color: 'green', big: false }, { kind: 'animal', animal: 'sheep', big: false }, { kind: 'cookies', n: 3, big: false }, { kind: 'mystery' }]
+    [{ kind: 'treat', obj: 'rocket', color: 'green', big: false }, { kind: 'animal', animal: 'sheep', big: false }, { kind: 'cookies', n: 3, big: false }, { kind: 'mystery' }]
   );
   const opts = [{}, { glow: 1 }, { glow: 0.4, wiggle: -1 }, { wiggle: 0.5, rot: 0.1 }, { alpha: 0.5 }, { count: 3 }, { count: 99 }, { shadow: false },
     { direct: true, lang: 'vi' }, { glow: NaN, wiggle: 'x', count: 'y', alpha: NaN, rot: NaN }];
@@ -138,7 +145,7 @@ for (const withP2D of [false, true]) {
   const count = (f, what) => { const { m } = run(f); return what ? m.calls.filter(c => c === what).length : m.calls.length; };
   ok(count(m => A.drawThing(m.ctx, { kind: 'dots', n: 4 }, 93, { count: 4 })) > count(m => A.drawThing(m.ctx, { kind: 'dots', n: 4 }, 93, {})), tag + 'count rings dots');
   ok(count(m => A.drawThing(m.ctx, { kind: 'cookies', n: 4 }, 93, { count: 2 })) > count(m => A.drawThing(m.ctx, { kind: 'cookies', n: 4 }, 93, {})), tag + 'count rings cookies');
-  ok(count(m => A.drawThing(m.ctx, { kind: 'treat', obj: 'donut', color: 'red' }, 93, { glow: 1 })) > count(m => A.drawThing(m.ctx, { kind: 'treat', obj: 'donut', color: 'red' }, 93, {})), tag + 'glow adds a halo');
+  ok(count(m => A.drawThing(m.ctx, { kind: 'treat', obj: 'rocket', color: 'red' }, 93, { glow: 1 })) > count(m => A.drawThing(m.ctx, { kind: 'treat', obj: 'rocket', color: 'red' }, 93, {})), tag + 'glow adds a halo');
   { const { m } = run(m => A.drawThing(m.ctx, { kind: 'tile', text: '@even' }, 93, { lang: 'vi' })); ok(m.texts.includes('chẵn'), tag + "tile '@even' in VI draws chẵn"); }
   ok(count(m => A.drawThing(m.ctx, { kind: 'dots', n: 3, numeral: true }, 93, {}), 'fillText') === 1 && count(m => A.drawThing(m.ctx, { kind: 'dots', n: 3 }, 93, {}), 'fillText') === 0, tag + 'numeral only when asked');
   { // treats: the answer colour is used as a fill
@@ -148,12 +155,18 @@ for (const withP2D of [false, true]) {
       A.drawThing(px, { kind: 'treat', obj: o, color: c }, 80, { direct: true });
       ok(fills.filter(f => f === A.PALETTE[c].base).length >= 1, tag + 'treat ' + o + ' filled in ' + c);
     }
+    // old bakery names map onto the parcels (same drawing, same cache key)
+    const OLD = { cupcake: 'gem', macaron: 'planetball', donut: 'rocket', cakepop: 'lantern', jelly: 'balloon' };
+    for (const o in OLD) {
+      ok(A.thingKey({ kind: 'treat', obj: o, color: 'red' }) === A.thingKey({ kind: 'treat', obj: OLD[o], color: 'red' }), tag + 'alias ' + o + ' → ' + OLD[o]);
+      ok(A.thingTop({ kind: 'treat', obj: o }, 90) === A.thingTop({ kind: 'treat', obj: OLD[o] }, 90), tag + 'alias top ' + o);
+    }
   }
   { // small = ×0.6; things stand on the origin
     const sc = [], ys = [];
     const { m } = run(() => {});
     const px = new Proxy(m.ctx, { get(t, k) { if (k === 'scale') return (x) => { sc.push(x); }; if (k === 'translate') return (x, y) => { ys.push(y); }; return t[k]; }, set(t, k, v) { t[k] = v; return true; } });
-    A.drawThing(px, { kind: 'treat', obj: 'cupcake', color: 'red', big: false }, 100, {});
+    A.drawThing(px, { kind: 'treat', obj: 'gem', color: 'red', big: false }, 100, {});
     ok(Math.abs(sc[0] - 0.6) < 1e-9, tag + 'big:false scales by 0.6');
     ok(ys[0] < -40, tag + 'thing shifted up so its foot sits on the origin');
   }
@@ -167,7 +180,7 @@ for (const withP2D of [false, true]) {
       ok(n === 1 || minGap >= 0.6 * L.rs, tag + 'items separate n=' + n + ' gap ' + minGap.toFixed(2));
       ok(L.pts.every(p => Math.abs(p[0]) + L.rs <= 50 && p[1] - L.rs >= -100 && p[1] + L.rs <= 0), tag + 'items inside the box n=' + n);
     }
-    ok(A.cookieLayout(n).rs >= (n <= 4 ? 13 : n <= 8 ? 8.5 : 7), tag + 'cookies big enough to count n=' + n + ' rs ' + A.cookieLayout(n).rs.toFixed(1));
+    ok(A.cookieLayout(n).rs >= (n <= 4 ? 13 : n <= 8 ? 8.5 : 7), tag + 'stars big enough to count n=' + n + ' rs ' + A.cookieLayout(n).rs.toFixed(1));
   }
 
   // ---- houses
@@ -191,15 +204,24 @@ for (const withP2D of [false, true]) {
       const fills = []; const { m } = run(() => {});
       const px = new Proxy(m.ctx, { get(t, k) { if (k === 'fill') return () => fills.push(t.fillStyle); return t[k]; }, set(t, k, v) { t[k] = v; return true; } });
       A.drawHouse(px, 160, { color: c, seed: 1 });
-      ok(fills.filter(f => f === A.PALETTE[c].base).length >= 3, tag + 'colour house uses ' + c + ' (roof, door, blob)');
+      ok(fills.filter(f => f === A.PALETTE[c].base).length >= 3, tag + 'colour dome uses ' + c + ' (ring stripe, door, blob)');
       const fills2 = []; const px2 = new Proxy(m.ctx, { get(t, k) { if (k === 'fill') return () => fills2.push(t.fillStyle); return t[k]; }, set(t, k, v) { t[k] = v; return true; } });
       A.drawHouse(px2, 160, { sign: { kind: 'blob', color: c }, seed: 1 });
       ok(fills2.filter(f => f === A.PALETTE[c].base).length >= 3, tag + 'blob sign → colour mode ' + c);
     }
   }
+  { // outside the colour topic the dome (glass, ring, door, antenna, accessory, lit, snow) uses no answer colour at all
+    const answers = new Set(Object.values(A.PALETTE).map(p => p.base.toUpperCase()));
+    for (let seed = 0; seed < 45; seed++) {
+      const fills = []; const { m } = run(() => {});
+      const px = new Proxy(m.ctx, { get(t, k) { if (k === 'fill') return () => fills.push(String(t.fillStyle).toUpperCase()); return t[k]; }, set(t, k, v) { t[k] = v; return true; } });
+      A.drawHouse(px, 160, { seed, sign: { kind: 'dots', n: 3, numeral: true }, door: 0.4, lit: 1, snow: seed % 2, glow: 1 });
+      ok(!fills.some(f => answers.has(f)), tag + 'neutral dome seed ' + seed);
+    }
+  }
   ok(count(m => A.drawHouse(m.ctx, 150, { sign: { kind: 'dots', n: 3 }, glow: 1 })) > count(m => A.drawHouse(m.ctx, 150, { sign: { kind: 'dots', n: 3 } })), tag + 'house glow adds strokes');
   ok(count(m => A.drawHouse(m.ctx, 150, { lit: 1 })) > count(m => A.drawHouse(m.ctx, 150, {})), tag + 'lit adds the window glow');
-  ok(count(m => A.drawHouse(m.ctx, 150, { door: 0.5 })) > count(m => A.drawHouse(m.ctx, 150, { door: 0 })) && count(m => A.drawHouse(m.ctx, 150, { door: 1 })) < count(m => A.drawHouse(m.ctx, 150, { door: 0.5 })), tag + 'door opening draws the swung panel edge, the knob goes when wide open');
+  ok(count(m => A.drawHouse(m.ctx, 150, { door: 0.5 })) > count(m => A.drawHouse(m.ctx, 150, { door: 0 })) && count(m => A.drawHouse(m.ctx, 150, { door: 1 })) < count(m => A.drawHouse(m.ctx, 150, { door: 0.5 })), tag + 'airlock: sliding halves add edge shadows, gone when fully open');
   ok(count(m => A.drawHouse(m.ctx, 0, {})) === 0 && count(m => A.drawHouse(m.ctx, 150, { alpha: 0 })) === 0, tag + 'S 0 / alpha 0 draw nothing');
   { const { m } = run(m => A.drawHouse(m.ctx, 150, { sign: { kind: 'tile', text: '@odd' }, lang: 'vi' })); ok(m.texts.includes('lẻ'), tag + 'house tile sign in VI'); }
   for (const S of [128, 146, 150, 156, 170]) {
@@ -207,16 +229,16 @@ for (const withP2D of [false, true]) {
     ok([b.x0, b.y0, b.x1, b.y1, b.w, b.h, b.signR, b.signW, b.signH].every(Number.isFinite) && b.x0 < 0 && b.x1 > 0 && b.y0 < 0 && b.y1 >= 0, tag + 'houseBox finite S' + S);
     ok(b.h / S > 0.9 && b.h / S < 1.12, tag + 'house height ≈ S ' + (b.h / S).toFixed(2));
     ok(b.signH >= 0.55 * S, tag + 'sign board ≥ 0.55·S tall');
-    ok(b.chimney[1] < b.signC[1] && b.door.y1 === 0, tag + 'chimney above, door at the origin');
+    ok(b.chimney[1] < b.signC[1] && b.door.y1 === 0, tag + 'antenna ball above the sign, door at the origin');
     ok(A.houseBox(S, { color: 'red' }).signR < b.signR, tag + 'colour plaque smaller than the board');
   }
   ok(A.variant(3) === A.variant(3) && A.variant(-3) >= 0 && A.variant(0.37) >= 0 && A.variant(NaN) === 0, tag + 'variant');
   const styles = new Set(); for (let s = 0; s < 45; s++) { const st = A.houseStyle(s); styles.add(st.roof + ':' + st.win + ':' + st.gum); }
-  ok(styles.size === 45, tag + '45 seeded house styles');
+  ok(styles.size === 45, tag + '45 seeded dome styles');
 
   // ---- icons, badges, hand, puff, sprinkles, snowflake
   const icons = [].concat(things.filter((t, i) => i % 5 === 0), COLORS.map(c => ({ kind: 'color', color: c })), [0, 1, 5, 10, 12, 20, NaN].map(n => ({ kind: 'number', n })),
-    A.HOMES.map(h => ({ kind: 'home', home: h })), [{ kind: 'size', big: true }, { kind: 'size', big: false }, { kind: 'size', big: true, thing: { kind: 'treat', obj: 'donut', color: 'blue' } },
+    A.HOMES.map(h => ({ kind: 'home', home: h })), [{ kind: 'size', big: true }, { kind: 'size', big: false }, { kind: 'size', big: true, thing: { kind: 'treat', obj: 'gem', color: 'lilac' } }, { kind: 'size', big: false, thing: { kind: 'treat', obj: 'gem', color: 'lilac' } },
       { kind: 'letter', text: 'B' }, { kind: 'weird' }]);
   for (const ic of icons) for (const sz of [96, 60]) {
     const { m, err } = run(m => A.drawIcon(m.ctx, ic, sz));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rin's Bakery Delivery — the REAL page in Playwright, driven by a scripted "child" through REAL CDP touch events (no bot):
+// Rin's Moon Rover — the REAL page in Playwright, driven by a scripted "child" through REAL CDP touch events (no bot):
 // imprecise drags (± 30 CSS px wobble, a still pause mid-drag, a 70 px swing into the wrong branch at a fork, an 80 px overshoot past
 // the door, a lift half way + a new press where the finger was), 15 % wrong picks, Talk time answered by tapping a picture button.
 // Records every frame (world time, finger, cart, interactive) + every voice line (world time, tag, interrupt) + events.

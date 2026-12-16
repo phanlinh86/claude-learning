@@ -1,4 +1,4 @@
-/* Rin's Bakery Delivery — MR.Weather (headless, deterministic seasons for the bakery window + ambient life over the table;
+/* Rin's Moon Rover — MR.Weather (headless, deterministic seasons for the bakery window + ambient life over the table;
  * DESIGN §5.3). Node-safe.
  *
  *   const wx = new MR.Weather({ width, height, seed, layout });
@@ -9,8 +9,12 @@
  *   wx.setParty(on, { instant })       // session-done party: confetti + gold stars + hearts whatever the season
  *   wx.update(dt);                     // fixed 1/60 s steps
  *   wx.wind / wx.gust                  // px/s² horizontal / 0..1 gust envelope
- *   wx.burst(x, y, { kind: 'stars'|'sparkle'|'confetti'|'petals'|'leaves'|'hearts'|'crumbs'|'dots', n, color })   // one-shot effects
- *   wx.wipeParticles(dir)              // the round wipe: ≈ 60 seasonal particles + flour sweeping across along dir {x, y} in ≈ 1.1 s
+ *   wx.burst(x, y, { kind: 'stars'|'sparkle'|'stardust'|'confetti'|'petals'|'leaves'|'hearts'|'crumbs'|'dots', n, color })   // one-shot
+ *   wx.wipeParticles(dir)              // the round wipe: ≈ 60 seasonal particles + stardust + moon-dust motes sweeping across along dir
+ *                                      // {x, y} in ≈ 1.1 s
+ *   LOW GRAVITY (Rin's Moon Rover, DESIGN §0.4): every falling particle falls ≈ 0.7× as fast and sways ≈ 1.3× as wide as in the
+ *   bakery; bursts use ≈ half the gravity. Sprite 'stardust' (particles/stardust.svg, env artist) is used for the wipe / party /
+ *   burst twinkles; when MR.Assets is loaded and does not have it, 'sparkle' is used instead (headless: always 'stardust').
  *                                      // (layer 'front', kind 'sweep'; + 60 over the cap while it runs)
  *   wx.window { x, y, w, h }           // where the window sits in the back wall (an estimate; render.js may use the env RECIPE instead)
  *   wx.ambient { skyTop, skyMid, skyBottom (hex), tint (rgba | null), light 0..1, sunX, sunY (px, inside the window), sunA, beam 0..1
@@ -61,8 +65,16 @@
   var NUM_KEYS = ['light', 'sunX', 'sunY', 'sunA', 'frost', 'clouds', 'cloudA', 'beam'];
   var PARTY_EMIT = [{ kind: 'twinkle', sprite: 'star', layer: 'front', count: 10, size: [12, 20], alpha: [0.6, 0.95], color: '#FFD54A' },
     { kind: 'fall', sprite: 'confetti_a', alt: 'confetti_b', layer: 'front', count: 14, size: [12, 18], alpha: [0.85, 1] },
-    { kind: 'fall', sprite: 'heart', layer: 'front', count: 5, size: [14, 20], alpha: [0.8, 1] }];
+    { kind: 'fall', sprite: 'heart', layer: 'front', count: 5, size: [14, 20], alpha: [0.8, 1] },
+    { kind: 'twinkle', sprite: 'stardust', layer: 'front', count: 8, size: [10, 18], alpha: [0.6, 0.95] }];
   var SWEEP = [['petal', 'blossom'], ['mote', 'sparkle'], ['leaf', 'leaf'], ['snow', 'snow']];
+  var FALL = 0.7, SWAY = 1.3, LOWG = 0.5;   // low gravity: fall speed ×, sway amplitude ×, burst gravity ×
+  /** 'stardust' when its sprite exists (or headless), else 'sparkle'. */
+  function stardust() {
+    var A = MR.Assets;
+    if (!A || typeof A.has !== 'function' || !A.images || !Object.keys(A.images).length) return 'stardust';
+    return A.has('stardust') || A.has('particles/stardust') ? 'stardust' : 'sparkle';
+  }
   var CONFETTI = ['#E84A4A', '#FF9A2E', '#FFD23F', '#4CC26B', '#3C8DE8', '#8E44AD', '#FF8FC0'];
   var LEAVES = ['#D9A06A', '#C98A5E', '#E6B565', '#C2703F'];
   var CRUMBS = ['#C98A52', '#D9A86C', '#B5773F', '#E8C48E'];
@@ -212,17 +224,18 @@
       alpha: 0, layer: em.layer, kind: em.kind, group: g, emitter: e, a0: r.float(em.alpha[0], em.alpha[1]), fade: 0, dying: false, age: 0,
       vx: 0, vy: 0, color: em.color || null, ph: r.float(0, TAU) };
     if (em.alt && r.chance(0.5)) p.sprite = p.type = em.alt;
+    if (p.sprite === 'stardust') p.sprite = p.type = stardust();
     switch (em.kind) {
       case 'petal': case 'leaf': case 'snow':   // OUTSIDE (seen through the window): drifting down / across the window band
         p.x = Wn.x + r.float(-0.05, 1.05) * Wn.w; p.y = anywhere ? Wn.y + r.float(0, 1) * Wn.h : Wn.y - r.float(5, 30);
-        p.vx = em.kind === 'snow' ? 0 : r.float(-10, 22); p.vy = em.kind === 'snow' ? r.float(18, 36) * (0.6 + p.size / 16) : r.float(12, 26);
-        p.sway = r.float(8, 20); p.sw = r.float(0.8, 1.8); p.spin = em.kind === 'snow' ? 0 : r.float(-2.4, 2.4); p.rot = r.float(0, TAU);
+        p.vx = em.kind === 'snow' ? 0 : r.float(-10, 22); p.vy = FALL * (em.kind === 'snow' ? r.float(18, 36) * (0.6 + p.size / 16) : r.float(12, 26));
+        p.sway = SWAY * r.float(8, 20); p.sw = r.float(0.8, 1.8); p.spin = em.kind === 'snow' ? 0 : r.float(-2.4, 2.4); p.rot = r.float(0, TAU);
         if (em.kind === 'leaf') p.color = r.pick(LEAVES);
         break;
       case 'drift': {   // INSIDE: in through the window, tumbling down over the table, settling on it (layer 'table'), then fading
         p.x = anywhere ? r.float(PL.x0, PL.x1) : Wn.x + r.float(0.1, 0.9) * Wn.w; p.y = anywhere ? r.float(wallH, PL.y1) : Wn.y + Wn.h * r.float(0.5, 1);
-        p.vx = r.float(-30, 30) + (g === 2 ? 40 * (this.wind >= 0 ? 1 : -1) : 0); p.vy = r.float(22, 40);
-        p.sway = r.float(14, 30); p.sw = r.float(1.2, 2.2); p.spin = r.float(-2.6, 2.6); p.rot = r.float(0, TAU);
+        p.vx = r.float(-30, 30) + (g === 2 ? 40 * (this.wind >= 0 ? 1 : -1) : 0); p.vy = FALL * r.float(22, 40);
+        p.sway = SWAY * r.float(14, 30); p.sw = r.float(1.2, 2.2); p.spin = r.float(-2.6, 2.6); p.rot = r.float(0, TAU);
         p.floor = r.float(T.y + 0.1 * T.h, PL.y1 - 6); p.rest = r.float(4, 8);
         if (p.sprite === 'leaf') p.color = r.pick(LEAVES);
         if (anywhere && r.chance(0.5)) { p.y = p.floor; p.layer = 'table'; p.settled = true; p.restT = r.float(0, p.rest); p.vx = p.vy = 0; }
@@ -250,7 +263,7 @@
         p.life = r.float(0.9, 1.8); p.age = anywhere ? r.float(0, p.life) : 0; p.y = r.float(0.05, 0.6) * H; p.rotV = r.float(-1, 1); p.fade = 1;
         break;
       case 'fall':   // party confetti / hearts drifting down
-        p.y = anywhere ? r.float(-0.05, 0.95) * H : -r.float(10, 40); p.vx = r.float(-20, 20); p.vy = r.float(50, 90); p.sway = r.float(20, 40); p.sw = r.float(1, 2.2);
+        p.y = anywhere ? r.float(-0.05, 0.95) * H : -r.float(10, 40); p.vx = r.float(-20, 20); p.vy = FALL * r.float(50, 90); p.sway = SWAY * r.float(20, 40); p.sw = r.float(1, 2.2);
         p.rotV = r.float(-4, 4); p.color = p.sprite === 'heart' ? null : r.pick(CONFETTI); p.tumbleW = r.float(5, 11);
         break;
     }
@@ -292,17 +305,21 @@
         case 'crumbs':   // biscuit crumbs: a little puff that falls and bounces once on the table
           p.sprite = 'crumb'; p.kind = 'crumb'; p.size = r.float(6, 11); p.color = o.color ? tintOf(o.color) : r.pick(CRUMBS);
           a = r.float(-Math.PI * 0.9, -Math.PI * 0.1); sp = r.float(90, 240); p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
-          p.g = 900; p.floor = y + r.float(4, 18); p.life = r.float(0.7, 1.1); p.rotV = r.float(-8, 8); p.bounced = false;
+          p.g = 900 * LOWG; p.floor = y + r.float(4, 18); p.life = r.float(0.9, 1.4); p.rotV = r.float(-8, 8); p.bounced = false;
           break;
         case 'dots':
           p.sprite = 'dot'; p.kind = 'dot'; p.size = r.float(8, 16);
           a = r.float(-Math.PI * 0.95, -Math.PI * 0.05); sp = r.float(120, 320);
-          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.life = r.float(0.45, 0.8); p.g = 700; p.rot = 0;
+          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.life = r.float(0.55, 0.95); p.g = 700 * LOWG; p.rot = 0;
+          break;
+        case 'stardust':   // soft cream twinkles that hang and drift (moon dust in the light)
+          p.sprite = stardust(); p.size = r.float(10, 18); p.life = r.float(1.0, 1.6);
+          a = r.float(0, TAU); sp = r.float(40, 140); p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp - 30; p.rotV = r.float(-2, 2); p.g = 20;
           break;
         default:   // 'sparkle' | 'stars'
-          p.sprite = kind === 'stars' ? 'star' : 'sparkle'; p.size = r.float(12, 22); p.life = r.float(0.6, 1.1);
+          p.sprite = kind === 'stars' ? 'star' : 'sparkle'; p.size = r.float(12, 22); p.life = r.float(0.7, 1.3);
           a = r.float(0, TAU); sp = r.float(80, 240); p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp - (kind === 'stars' ? 100 : 0);
-          p.rotV = r.float(-3, 3); p.g = kind === 'stars' ? 300 : 0;
+          p.rotV = r.float(-3, 3); p.g = kind === 'stars' ? 300 * LOWG : 0;
           if (!o.color && kind === 'stars') p.color = '#FFD54A';
       }
       p.type = p.sprite; p.s0 = p.size; p.r = p.size / 2;
@@ -321,7 +338,7 @@
     var n = Math.min(SWEEP_CAP - have, 60);
     for (var k = 0; k < n; k++) {
       var along = -ext / 2 - r.float(30, 260), across = r.float(-0.55, 0.55) * wid, sp = (ext + 400) / r.float(0.95, 1.2);
-      var flour = k % 4 === 3, spr = flour ? 'mote' : sprites[k % 2];
+      var flour = k % 4 === 3, spr = flour ? 'mote' : k % 4 === 1 ? stardust() : sprites[(k >> 1) % 2];   // moon-dust motes + stardust
       var p = { type: spr, sprite: spr, x: cx + ux * along + px * across, y: cy + uy * along + py * across,
         size: flour ? r.float(22, 40) : r.float(16, 30), rot: r.float(0, TAU), alpha: 0, layer: 'front', kind: 'sweep', group: -2, emitter: -1, a0: flour ? r.float(0.5, 0.8) : r.float(0.8, 1), fade: 1,
         dying: false, age: 0, vx: ux * sp, vy: uy * sp, color: flour ? '#FFFFFF' : null, ph: r.float(0, TAU), sway: r.float(20, 60), sw: r.float(3, 6), spin: r.float(-6, 6), life: 2.2 };
@@ -425,8 +442,8 @@
       case 'confetti': {   // air drag: a quick slow-down, then a gentle tumbling fall
         u = p.age / p.life;
         if (u >= 1 || p.y > H + 30) { this._kill(p); return; }
-        var drag = Math.pow(0.15, h);
-        p.vx *= drag; p.vy = p.vy * drag + 520 * h;
+        var drag = Math.pow(0.2, h);
+        p.vx *= drag; p.vy = p.vy * drag + 520 * LOWG * h;
         p.vx += Math.sin(p.age * 5 + p.rotV) * 40 * h;
         p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rotV * h;
         p.flipX = Math.cos(p.age * p.tumbleW);
@@ -436,7 +453,7 @@
       case 'puff':
         u = p.age / p.life;
         if (u >= 1) { this._kill(p); return; }
-        p.vx *= Math.pow(0.05, h); p.vy = p.vy * Math.pow(0.05, h) + 60 * h;
+        p.vx *= Math.pow(0.05, h); p.vy = p.vy * Math.pow(0.05, h) + 60 * LOWG * h;
         p.x += (p.vx + p.sway * Math.cos(p.ph + p.age * p.sw)) * h; p.y += p.vy * h; p.rot = 0.6 * Math.sin(p.ph + p.age * p.sw);
         p.alpha = u > 0.7 ? (1 - u) / 0.3 : Math.min(1, u * 10);
         break;

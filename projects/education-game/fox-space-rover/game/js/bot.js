@@ -1,4 +1,4 @@
-/* Rin's Bakery Delivery — MR.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Rin's Moon Rover — MR.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
  *   const bot = new MR.Bot(world, { skill: 0.8, seed: 1, pace: 'quick'|'toddler' });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)

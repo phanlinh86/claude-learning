@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
-"""Character art generator for Rin's Bakery Delivery (character artist A). 100 % original vector art.
+"""Character art generator for Rin's Moon Rover (character artist A). 100 % original vector art.
 
 Writes (relative to game/assets/default/):
   characters/rin_{idle,blink,talk,happy,cheer,think,oops,honk,spray,wave,giggle,hand}.svg   0 0 300 300
-        Rin SEATED (she rides in the cart; the cart front hides her lower body), 3/4 view facing RIGHT, eyes on the
-        child. SEAT ANCHOR (150, 250) = the bottom of her bottom. The torso is identical in every frame; the head may tilt
-        (think / oops), only face, trunk and arms change.
-  characters/rin_title.svg      0 0 300 360   standing, waving, cupcake on a plate held by the trunk; feet (150, 350)
-  characters/cart_back.svg, cart_front.svg  0 0 340 240  facing RIGHT, ground anchor (170, 232), wheels not drawn
-  characters/wheel.svg           0 0 80 80     centre (40, 40)
-  characters/mouse.svg, mouse_wave.svg       0 0 140 120   mouse in a flour sack, feet anchor (70, 114)
-  characters/bird.svg, bird_sing.svg         0 0 120 100   round peach bird, feet anchor (60, 94)
-  icon.svg                       0 0 512 512   Rin in her cart on an icing road + a gingerbread house, full bleed
+        Rin, a baby fox astronaut, SEATED (she rides in the rover; its front hides her lower body), 3/4 view facing
+        RIGHT. SEAT ANCHOR (150, 250) = the bottom of her bottom. Torso, tail, helmet and collar are identical in every
+        frame; only the head (face, tilt, ears) and the arms change.
+  characters/rin_title.svg      0 0 300 360   standing, waving, holding a little lilac moon gem; feet (150, 350)
+  characters/cart_back.svg, cart_front.svg  0 0 340 240  the moon rover halves facing RIGHT, ground anchor (170, 232),
+                                wheels not drawn (back = solar-panel seat back + tray inside; front = the tub that hides
+                                Rin's lower body, steering, lamps, wheel wells)
+  characters/wheel.svg           0 0 80 80     chunky wheel, centre (40, 40), r 38 (tread bumps included)
+  characters/mouse.svg, mouse_wave.svg       0 0 140 120   a tiny round robot peeking out of a crater, feet (70, 114)
+  characters/bird.svg, bird_sing.svg         0 0 120 100   a smiling soft-cream shooting star, anchor (60, 94)
+  icon.svg                       0 0 512 512   Rin in her rover on a moon road + a dome, starry sky, full bleed
 Also writes game/js/rin_points.js (MR.RIN_POINTS).
 
-Rin is drawn at the SAME scale as the cart: 1 Rin unit = 1 cart unit. Place Rin's seat anchor (150, 250) on
-cart.seat (200, 168), i.e. translate Rin by (+50, -82) in cart coordinates.
+Rin is drawn at the SAME scale as the rover: 1 Rin unit = 1 cart unit. Put Rin's seat anchor (150, 250) on cart.seat,
+i.e. translate the Rin frame by (cart.seat - seat) in cart coordinates.
 
 Usage: python3 tools/art_rin.py   then   node tools/rin_sheet.js
-Style (docs/DESIGN.md section 3): flat cartoon, ~4 px outline (at 256) in a darker tone (never black), one-step cel
-shade (lower right) + one soft highlight (upper left); no <text>/fonts/scripts/external refs, no filters.
+Style (docs/DESIGN.md sections 0.2 and 3): flat cartoon, ~4 px outline in a darker tone of the fill (never black),
+one-step cel shade (lower right) + one soft highlight (upper left); no <text>/fonts/scripts/external refs, no filters.
 Deterministic: re-running gives byte-identical files.
 """
 import math
@@ -31,59 +33,56 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'game', 'assets',
 JS_OUT = os.path.join(ROOT, 'game', 'js', 'rin_points.js')
 LW = 4.6  # outline width at viewBox 300 (= 4 px at 256)
 
-P = {  # DESIGN.md section 3 (exact hex) — never an answer colour
-    'skin': '#B7B2B8', 'skinSh': '#9893A0', 'skinLine': '#6B6574', 'skinHi': '#CBC7CD',
-    'pink': '#F4B4B6', 'pinkSh': '#E39A9E',
-    'eye': '#2E2836', 'white': '#FFFFFF',
-    'hat': '#FFFDF6', 'hatSh': '#EDE6D8', 'hatLine': '#BDB3A3',
-    'apron': '#F3E4C8', 'apronSh': '#E2CFAE', 'apronLine': '#B89A70', 'trim': '#C98E4E',
+P = {  # DESIGN.md section 0.2 (exact hex) — never an answer colour
+    # Rin's fur (fawn, HSV saturation 0.35)
+    'fur': '#D8B48C', 'furSh': '#B8936D', 'furLine': '#7A5C44', 'furHi': '#E8CCA8',
+    'cream': '#FFF8EE', 'creamSh': '#EADFCF', 'tip': '#6A4E3E', 'tipLine': '#4A362B', 'inEar': '#F4D9CC',
+    'eye': '#2E2836', 'white': '#FFFFFF', 'cheek': '#F2B3A8', 'nose': '#3E2F33',
     'mouth': '#6E3A48', 'tongue': '#F08E9A',
-    # cart
-    'wood': '#D29A5F', 'woodSh': '#A8703C', 'woodLine': '#7A4C27', 'woodIn': '#B98048',
-    'cream': '#FFF4E2', 'creamSh': '#F0DFC4',
-    'wheel': '#7A5A44', 'wheelSh': '#634633', 'wheelLine': '#4A3324', 'hub': '#F3E4C8',
-    'copper': '#C98E4E', 'copperLine': '#8E5E2E',
-    # surprises
-    'mouse': '#C9A887', 'mouseSh': '#B08E6E', 'mouseLine': '#7E6248', 'sack': '#EADBC0', 'sackSh': '#D6C3A2',
-    'sackLine': '#9C8462', 'flour': '#FFFDF8', 'nose': '#8A5A5E',
-    'bird': '#F2B28A', 'birdSh': '#DE9670', 'birdLine': '#A8664A', 'belly': '#FBE3CF', 'beak': '#D98C5F',
-    'beakLine': '#9A5A36', 'leg': '#B8806A',
-    # cupcake (title + icon; neutral, never an answer colour)
-    'frost': '#F8D5DA', 'frostSh': '#EDB9C1', 'frostLine': '#C48A94', 'cup': '#D29A5F', 'cupLine': '#7A4C27',
-    'cherry': '#C9485A', 'plate': '#FFFFFF', 'plateLine': '#BDB3A3',
+    # space suit
+    'suit': '#F6F4EE', 'suitSh': '#D9D5E6', 'suitLine': '#8A86A6', 'trim': '#A9A3C4', 'trimSh': '#8F88AE',
+    'trimLine': '#6E6990', 'glass': '#B9D6EA', 'glassIn': '#DDEFFA',
+    # rover
+    'body': '#EEF0F6', 'bodySh': '#C9CBDB', 'bodyLine': '#6E7090', 'inside': '#B5B7CB', 'insideSh': '#9EA0B8',
+    'panel': '#3E4F7A', 'panelHi': '#8FA2CF', 'panelLine': '#2A3558',
+    'wheel': '#6C6A80', 'wheelSh': '#56546A', 'wheelLine': '#3C3A50', 'hub': '#FFF4D6', 'hubSh': '#E6D9B4',
+    'lamp': '#FFF4D6', 'lampLine': '#B39A64', 'well': '#4A4866',
+    # moon gem (title; neutral lilac)
+    'gem': '#B9B0E0', 'gemSh': '#9C92C8', 'gemLine': '#6E66A0', 'gemHi': '#E2DCF6',
+    # robot
+    'bot': '#D6D9E4', 'botSh': '#B5B9CB', 'botLine': '#6E7290', 'screen': '#34395E', 'screenHi': '#4A5180',
+    'dot': '#FFF4D6', 'heart': '#F2B3A8', 'heartLine': '#C07C74',
+    'dust': '#ECE6DA', 'dustSh': '#DCD4C6', 'dustLine': '#A59C8C', 'pebble': '#C9C2B6',
+    # shooting star
+    'star': '#FFF1C4', 'starSh': '#F2DC98', 'starLine': '#B8975A',
+    'tailA': '#D6CDF2', 'tailB': '#CDEBE0', 'tailC': '#F8DCCB',
 }
 
+# ------------------------------------------------------------------ geometry (Rin frame 300 x 300)
 SEAT = (150, 250)
-CART_SEAT = (200, 168)
-RIN_OFF = (CART_SEAT[0] - SEAT[0], CART_SEAT[1] - SEAT[1])     # (+50, -82)
+TORSO = (150, 216, 54, 34)         # suit torso ellipse (bottom = 250 = seat)
+HEAD = (158, 112, 50, 44)          # head ellipse
+SNOUT = (199, 128, 24, 15)
+HELM = (160, 104, 82)              # helmet bubble cx, cy, r
+COLLAR = (160, 182, 46, 10)
+NECK = (158, 118)                  # head tilt pivot
+EYE_N = (150, 106, 9.5, 12)
+EYE_F = (186, 102, 8, 10.5)
+NOSE = (220, 121)
+MOUTH = (205, 136)
+SH_N = (184, 196)                  # near shoulder
+SH_F = (120, 194)                  # far shoulder (behind the body)
+EARS = {'n': ((128, 80), (118, 44), 21), 'f': ((184, 74), (196, 40), 17)}   # base centre, tip, half width
+
+# ------------------------------------------------------------------ rover (cart 340 x 240)
+CART_SEAT = (212, 160)
+RIN_OFF = (CART_SEAT[0] - SEAT[0], CART_SEAT[1] - SEAT[1])     # (+62, -90)
 GROUND = (170, 232)
-WHEELS = [(92, 194, 38), (262, 194, 38)]                         # centre x, y, radius in cart coords (bottom y 232)
-TRAY = (86, 138)                                                 # bottom-centre of the cargo (tray floor)
-
-HEAD = (160, 120, 68, 63)          # head ellipse cx, cy, rx, ry
-TORSO = (148, 212, 60, 38)         # torso ellipse (bottom = 250 = seat)
-NECK = (162, 186)                  # head tilt pivot
-EYE_N = (184, 110, 11, 14)
-EYE_F = (222, 103, 9, 12.5)
-MOUTH = (196, 162)
-TRUNK_BASE = [(205, 128), (214, 136)]
-SH_N = (198, 192)                  # near shoulder
-SH_F = (118, 190)                  # far shoulder (behind the body)
-GRIP = (246, 184)                  # near hand on the handlebar (= cart (296, 102))
-
-# trunk centrelines (start inside the head); width base -> tip
-TRUNKS = {
-    'idle':  [(200, 128), (218, 138), (236, 148), (249, 160), (258, 172), (268, 172), (272, 162)],
-    'up':    [(200, 128), (220, 136), (238, 136), (252, 126), (258, 112), (252, 102)],
-    'think': [(200, 128), (218, 140), (226, 156), (220, 170), (206, 174), (198, 166)],
-    'honk':  [(200, 132), (222, 128), (238, 110), (246, 86), (250, 62), (252, 40)],
-    'spray': [(200, 130), (224, 130), (246, 120), (262, 100), (271, 78), (274, 58)],
-    'hand':  [(200, 130), (222, 142), (242, 155), (260, 166), (274, 174), (282, 180)],
-    'cheer': [(200, 130), (222, 128), (236, 112), (240, 92), (234, 78), (222, 78)],
-    'wave':  [(200, 128), (220, 136), (234, 132), (242, 120), (238, 108)],
-    'oops':  [(200, 128), (220, 140), (234, 156), (240, 174), (248, 186), (258, 186)],
-}
-TRUNK_W = (30, 19)
+WHEELS = [(84, 194, 38), (262, 194, 38)]                         # centre x, y, radius in cart coords (bottom y 232)
+TRAY = (56, 130)                                                 # bottom-centre of the cargo (tray floor)
+ANTENNA = (90, 26)                                              # antenna root (on top of the solar panel)
+GRIP = (296, 100)                                                # the steering knob Rin's near paw rests on (cart)
+GRIP_R = (GRIP[0] - RIN_OFF[0], GRIP[1] - RIN_OFF[1])            # ... in the Rin frame
 
 
 # ------------------------------------------------------------------ tiny SVG helpers
@@ -164,7 +163,6 @@ def rrect_d(x0, y0, x1, y1, r):
 
 
 def catmull(pts, per=10):
-    """Sample an open Catmull-Rom curve through pts."""
     out = []
     n = len(pts)
     for i in range(n - 1):
@@ -184,8 +182,9 @@ def area(pts):
     return sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
 
 
-def tube_pts(cl_pts, w0, w1, bulb=1.12):
-    """Closed outline of a tapered tube along a Catmull-Rom centreline, round cap at the tip; clockwise."""
+def tube_pts(cl_pts, w0, w1, prof=None):
+    """Closed outline of a tube along a Catmull-Rom centreline with a round cap at the tip; clockwise.
+    prof(t) -> width multiplier (default linear w0 -> w1)."""
     c = catmull(cl_pts)
     L = [0.0]
     for i in range(1, len(c)):
@@ -199,30 +198,53 @@ def tube_pts(cl_pts, w0, w1, bulb=1.12):
         dl = math.hypot(dx, dy) or 1
         nx, ny = -dy / dl, dx / dl
         t = L[i] / tot
-        w = (w0 + (w1 - w0) * t) * (1 + (bulb - 1) * max(0.0, (t - 0.8) / 0.2))
+        w = prof(t) if prof else (w0 + (w1 - w0) * t)
         left.append((p[0] + nx * w / 2, p[1] + ny * w / 2))
         right.append((p[0] - nx * w / 2, p[1] - ny * w / 2))
-    # round cap
-    tip = c[-1]
-    a = c[-2]
+    tip, a = c[-1], c[-2]
     ang0 = math.atan2(left[-1][1] - tip[1], left[-1][0] - tip[0])
     rr = math.dist(left[-1], tip)
-    dirx, diry = tip[0] - a[0], tip[1] - a[1]
-    cap = []
-    # sweep through the forward direction
-    fw = math.atan2(diry, dirx)
+    fw = math.atan2(tip[1] - a[1], tip[0] - a[0])
     s = 1 if math.sin(fw - ang0) > 0 else -1
-    for k in range(1, 12):
-        th = ang0 + s * math.pi * k / 12
-        cap.append((tip[0] + rr * math.cos(th), tip[1] + rr * math.sin(th)))
+    cap = [(tip[0] + rr * math.cos(ang0 + s * math.pi * k / 12), tip[1] + rr * math.sin(ang0 + s * math.pi * k / 12))
+           for k in range(1, 12)]
     pts = left + cap + right[::-1]
     if area(pts) < 0:
         pts = pts[::-1]
     return pts, c
 
 
-def tube_d(cl_pts, w0, w1, bulb=1.12):
-    return poly_d(tube_pts(cl_pts, w0, w1, bulb)[0])
+def tube_d(cl_pts, w0, w1, prof=None):
+    return poly_d(tube_pts(cl_pts, w0, w1, prof)[0])
+
+
+def star_pts(cx, cy, ro, ri, rot0=-90, n=5):
+    out = []
+    for k in range(2 * n):
+        a = math.radians(rot0 + k * 180 / n)
+        r = ro if k % 2 == 0 else ri
+        out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
+def round_star_d(cx, cy, ro, ri, rot0=-90, n=5, k=0.42):
+    """A chubby star: every corner rounded with a quadratic curve (k = how much of each edge the rounding eats)."""
+    pts = star_pts(cx, cy, ro, ri, rot0, n)
+    m = len(pts)
+    d = ''
+    for i in range(m):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % m]
+        a = (p1[0] + (p0[0] - p1[0]) * k * 0.5, p1[1] + (p0[1] - p1[1]) * k * 0.5)
+        b = (p1[0] + (p2[0] - p1[0]) * k * 0.5, p1[1] + (p2[1] - p1[1]) * k * 0.5)
+        d += (f'M{f(a[0])},{f(a[1])}' if i == 0 else f' L{f(a[0])},{f(a[1])}') + f' Q{f(p1[0])},{f(p1[1])} {f(b[0])},{f(b[1])}'
+    return d + ' Z'
+
+
+def twinkle_d(cx, cy, r):
+    """Four-point twinkle."""
+    q = r * 0.28
+    return (f'M{f(cx)},{f(cy - r)} Q{f(cx + q)},{f(cy - q)} {f(cx + r)},{f(cy)} Q{f(cx + q)},{f(cy + q)} {f(cx)},{f(cy + r)} '
+            f'Q{f(cx - q)},{f(cy + q)} {f(cx - r)},{f(cy)} Q{f(cx - q)},{f(cy - q)} {f(cx)},{f(cy - r)} Z')
 
 
 class Doc:
@@ -257,177 +279,258 @@ class Doc:
         return ''.join(self.defs)
 
 
-# ======================================================================= Rin
+def g(inner, tr):
+    return f'<g transform="{tr}">{inner}</g>' if tr else inner
+
+
+# ======================================================================= Rin: face parts
 def eyes(kind, look=(0, 0)):
     o = ''
-    for (cx, cy, rx, ry), near in ((EYE_N, True), (EYE_F, False)):
+    for (cx, cy, rx, ry) in (EYE_N, EYE_F):
         if kind == 'open':
             o += ell(cx, cy, rx, ry, f'fill="{P["eye"]}"')
-            o += circ(cx - rx * 0.32 + look[0], cy - ry * 0.42 + look[1], rx * 0.42, f'fill="{P["white"]}"')
-            o += circ(cx + rx * 0.35 + look[0], cy + ry * 0.35 + look[1], rx * 0.16, f'fill="{P["white"]}"')
+            o += circ(cx - rx * 0.3 + look[0], cy - ry * 0.4 + look[1], rx * 0.45, f'fill="{P["white"]}"')
+            o += circ(cx + rx * 0.38 + look[0] * 0.5, cy + ry * 0.38 + look[1] * 0.5, rx * 0.18, f'fill="{P["white"]}"')
         elif kind == 'shut':            # gentle closed arcs (blink)
-            o += path(f'M{f(cx - rx)},{f(cy)} Q{f(cx)},{f(cy + ry * 0.8)} {f(cx + rx)},{f(cy)}', st(P['eye'], 4.4))
+            o += path(f'M{f(cx - rx)},{f(cy + 1)} Q{f(cx)},{f(cy + ry * 0.8)} {f(cx + rx)},{f(cy + 1)}', st(P['eye'], 4.2))
         elif kind == 'happy':           # ^^
-            o += path(f'M{f(cx - rx)},{f(cy + 3)} Q{f(cx)},{f(cy - ry * 1.1)} {f(cx + rx)},{f(cy + 3)}', st(P['eye'], 4.8))
+            o += path(f'M{f(cx - rx)},{f(cy + 4)} Q{f(cx)},{f(cy - ry * 1.1)} {f(cx + rx)},{f(cy + 4)}', st(P['eye'], 4.6))
     return o
 
 
 def brows(kind):
     if kind == 'up':          # curious / "hmm?"
-        return (path(f'M174,86 Q184,78 195,83', st(P['skinLine'], 3.6)) +
-                path(f'M214,80 Q222,74 230,78', st(P['skinLine'], 3.2)))
+        return (path('M139,86 Q149,78 160,83', st(P['furLine'], 3.4)) +
+                path('M178,80 Q186,74 194,79', st(P['furLine'], 3)))
     if kind == 'think':
-        return (path(f'M173,88 Q184,84 195,88', st(P['skinLine'], 3.6)) +
-                path(f'M213,77 Q222,70 231,76', st(P['skinLine'], 3.2)))
+        return (path('M139,89 Q150,85 160,89', st(P['furLine'], 3.4)) +
+                path('M177,79 Q186,72 195,78', st(P['furLine'], 3)))
     return ''
 
 
 def mouth(kind):
     x, y = MOUTH
+    nose = ell(NOSE[0], NOSE[1], 6.5, 5, f'fill="{P["nose"]}"') + ell(NOSE[0] - 2, NOSE[1] - 2, 2.2, 1.4, f'fill="{P["white"]}" opacity="0.8"')
+    o = ''
     if kind == 'smile':
-        return path(f'M{f(x - 11)},{f(y - 3)} Q{f(x)},{f(y + 8)} {f(x + 10)},{f(y - 4)}', st(P['mouth'], 3.8))
-    if kind == 'talk':
-        return (ell(x, y + 1, 9, 10, fl(P['mouth'], P['mouth'], 2)) +
-                ell(x + 1, y + 6, 5.5, 4, f'fill="{P["tongue"]}"'))
-    if kind == 'big':
-        d = f'M{f(x - 15)},{f(y - 6)} Q{f(x)},{f(y - 2)} {f(x + 13)},{f(y - 7)} Q{f(x + 10)},{f(y + 14)} {f(x - 1)},{f(y + 14)} Q{f(x - 13)},{f(y + 13)} {f(x - 15)},{f(y - 6)} Z'
-        return path(d, fl(P['mouth'], P['mouth'], 2.4)) + ell(x - 1, y + 8, 7, 4.5, f'fill="{P["tongue"]}"')
-    if kind == 'o':
-        return ell(x, y, 5.5, 6.5, fl(P['mouth'], P['mouth'], 2))
-    if kind == 'toot':
-        return ell(x - 2, y, 7, 8, fl(P['mouth'], P['mouth'], 2)) + ell(x - 1, y + 4, 4, 3, f'fill="{P["tongue"]}"')
-    if kind == 'wavy':
-        return path(f'M{f(x - 9)},{f(y)} Q{f(x - 4)},{f(y - 4)} {f(x)},{f(y)} Q{f(x + 4)},{f(y + 4)} {f(x + 8)},{f(y - 1)}',
-                    st(P['mouth'], 3.4))
-    return ''
+        o = path(f'M{f(x - 12)},{f(y - 4)} Q{f(x - 6)},{f(y + 4)} {f(x)},{f(y - 1)} Q{f(x + 6)},{f(y + 4)} {f(x + 11)},{f(y - 4)}',
+                 st(P['mouth'], 3.2))
+    elif kind == 'talk':
+        o = (ell(x, y + 2, 8.5, 8.5, fl(P['mouth'], P['mouth'], 2)) + ell(x + 1, y + 6.5, 5, 3.4, f'fill="{P["tongue"]}"'))
+    elif kind == 'big':
+        d = (f'M{f(x - 14)},{f(y - 5)} Q{f(x)},{f(y - 1)} {f(x + 12)},{f(y - 6)} Q{f(x + 10)},{f(y + 13)} {f(x - 1)},{f(y + 13)} '
+             f'Q{f(x - 12)},{f(y + 12)} {f(x - 14)},{f(y - 5)} Z')
+        o = path(d, fl(P['mouth'], P['mouth'], 2.2)) + ell(x - 1, y + 7.5, 6.5, 4, f'fill="{P["tongue"]}"')
+    elif kind == 'o':
+        o = ell(x, y + 1, 5, 6, fl(P['mouth'], P['mouth'], 2))
+    elif kind == 'howl':
+        o = ell(x + 2, y, 8, 10, fl(P['mouth'], P['mouth'], 2)) + ell(x + 2, y + 5, 4.5, 3.4, f'fill="{P["tongue"]}"')
+    elif kind == 'wavy':
+        o = path(f'M{f(x - 10)},{f(y)} Q{f(x - 5)},{f(y - 4)} {f(x)},{f(y)} Q{f(x + 5)},{f(y + 4)} {f(x + 9)},{f(y - 1)}',
+                 st(P['mouth'], 3.2))
+    # the short line from the nose down to the mouth
+    line = path(f'M{f(NOSE[0] - 1)},{f(NOSE[1] + 4)} Q{f(x + 2)},{f(y - 6)} {f(x)},{f(y - 2)}', st(P['mouth'], 2.6)) \
+        if kind in ('smile', 'wavy') else ''
+    return line + o + nose
 
 
 def cheeks(big=False):
     k = 1.2 if big else 1.0
-    return (ell(166, 136, 13 * k, 8 * k, f'fill="{P["pink"]}" opacity="0.85"') +
-            ell(236, 128, 7 * k, 5 * k, f'fill="{P["pink"]}" opacity="0.8"'))
+    return (ell(140, 128, 11 * k, 7 * k, f'fill="{P["cheek"]}" opacity="0.9"') +
+            ell(184, 123, 6 * k, 4.4 * k, f'fill="{P["cheek"]}" opacity="0.85"'))
 
 
-def trunk_details(key):
-    """Wrinkle lines across the trunk + a nostril at the tip."""
-    pts, c = tube_pts(TRUNKS[key], *TRUNK_W)
-    o = ''
-    n = len(c)
-    for t in (0.42, 0.56, 0.7):
-        i = int(t * (n - 1))
-        a, b = c[max(i - 1, 0)], c[min(i + 1, n - 1)]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        dl = math.hypot(dx, dy) or 1
-        nx, ny = -dy / dl, dx / dl
-        w = (TRUNK_W[0] + (TRUNK_W[1] - TRUNK_W[0]) * t) * 0.32
-        p = c[i]
-        # short curved tick on the shaded side
-        o += path(f'M{f(p[0] + nx * w)},{f(p[1] + ny * w)} Q{f(p[0] + nx * w * 1.6 + dx / dl * 3)},{f(p[1] + ny * w * 1.6 + dy / dl * 3)} '
-                  f'{f(p[0] + nx * w * 2.1)},{f(p[1] + ny * w * 2.1)}', st(P['skinLine'], 2.4) + ' opacity="0.55"')
-    tip, pre = c[-1], c[-4]
-    ang = math.degrees(math.atan2(tip[1] - pre[1], tip[0] - pre[0]))
-    o += ell(0, 0, 4.2, 6.4, f'fill="{P["skinLine"]}" opacity="0.8" transform="translate({f(tip[0] - (tip[0] - pre[0]) * 0.05)},{f(tip[1] - (tip[1] - pre[1]) * 0.05)}) rotate({f(ang)})"')
-    return o
+def ear(doc, key, back=0):
+    (bx, by), (tx, ty), hw = EARS[key]
+    if back:
+        tx, ty = rot(tx, ty, back, bx, by)
+    ang = math.atan2(ty - by, tx - bx)
+    nx, ny = -math.sin(ang), math.cos(ang)
+    a = (bx + nx * hw, by + ny * hw + 6)
+    b = (bx - nx * hw, by - ny * hw + 6)
+    tip = (tx, ty)
+    # rounded triangle: control points bulge outwards a little
+    def mid(p, q, bulge):
+        mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+        vx, vy = q[0] - p[0], q[1] - p[1]
+        L = math.hypot(vx, vy) or 1
+        return mx - vy / L * bulge, my + vx / L * bulge
+    c1 = mid(a, tip, -6)
+    c2 = mid(tip, b, -6)
+    d = (f'M{f(a[0])},{f(a[1])} Q{f(c1[0])},{f(c1[1])} {f(tip[0])},{f(tip[1])} Q{f(c2[0])},{f(c2[1])} {f(b[0])},{f(b[1])} '
+         f'Q{f(bx)},{f(by + 14)} {f(a[0])},{f(a[1])} Z')
+    # dark tip: everything beyond 62 % of the way to the tip (a band across the ear)
+    ux, uy = (tx - bx), (ty - by)
+    L = math.hypot(ux, uy)
+    ux, uy = ux / L, uy / L
+    cx, cy = bx + ux * L * 0.6, by + uy * L * 0.6
+    band = poly_d([(cx + nx * 40, cy + ny * 40), (cx + nx * 40 + ux * 60, cy + ny * 40 + uy * 60),
+                   (cx - nx * 40 + ux * 60, cy - ny * 40 + uy * 60), (cx - nx * 40, cy - ny * 40)])
+    inner_pts = [(bx + nx * hw * 0.45 + ux * 8, by + ny * hw * 0.45 + uy * 8), (bx + ux * L * 0.62, by + uy * L * 0.62),
+                 (bx - nx * hw * 0.45 + ux * 8, by - ny * hw * 0.45 + uy * 8)]
+    inner = path(f'M{f(inner_pts[0][0])},{f(inner_pts[0][1])} Q{f(inner_pts[1][0] + nx * 5)},{f(inner_pts[1][1] + ny * 5)} '
+                 f'{f(inner_pts[1][0])},{f(inner_pts[1][1])} Q{f(inner_pts[1][0] - nx * 5)},{f(inner_pts[1][1] - ny * 5)} '
+                 f'{f(inner_pts[2][0])},{f(inner_pts[2][1])} Z', f'fill="{P["inEar"]}"')
+    return doc.solid(d, P['fur'], P['furSh'], P['furLine'], dx=-5, dy=-4, w=LW * 0.85,
+                     inner=inner + path(band, f'fill="{P["tip"]}"'))
 
 
-def hat(doc, dy=0):
-    """Baker's toque: a puffy top of three bumps + a band; sits on the head top, tilted back a little."""
-    dy += 4
-    puff = ' '.join([ell_d(133, 42 + dy, 23, 21), ell_d(162, 32 + dy, 27, 24), ell_d(192, 42 + dy, 22, 20),
-                     ell_d(162, 52 + dy, 39, 15)])
-    o = doc.solid(puff, P['hat'], P['hatSh'], P['hatLine'], dx=-6, dy=-6, w=LW * 0.9,
-                  inner=path(f'M146,{f(56 + dy)} Q150,{f(34 + dy)} 160,{f(30 + dy)}', st(P['hatSh'], 3)) +
-                  path(f'M178,{f(56 + dy)} Q182,{f(38 + dy)} 190,{f(32 + dy)}', st(P['hatSh'], 3)))
-    band = rrect_d(123, 54 + dy, 203, 74 + dy, 8)
-    o += doc.solid(band, P['hat'], P['hatSh'], P['hatLine'], dx=-4, dy=-5, w=LW * 0.9,
-                   inner=path(f'M128,{f(66 + dy)} L198,{f(66 + dy)}', st(P['hatSh'], 2.2)))
-    return f'<g transform="rotate(-8 163 {f(62 + dy)})">{o}</g>'
-
-
-def head_group(doc, face, trunk_key, tilt=0, dy=0):
-    """Far ear + head with trunk (one union outline) + near ear + face + hat."""
+def head(doc, face, tilt=0, ear_back=0):
+    """Ears + head (head, snout and cheek ruff in one outline) + white muzzle + face."""
     cx, cy, rx, ry = HEAD
-    o = ''
-    # far ear peeking behind the head (upper right)
-    # head + trunk union
-    d = ell_d(cx, cy, rx, ry) + ' ' + tube_d(TRUNKS[trunk_key], *TRUNK_W)
-    hi = ell(128, 84, 20, 12, f'fill="{P["skinHi"]}" opacity="0.7" transform="rotate(-30 128 84)"')
-    o += doc.solid(d, P['skin'], P['skinSh'], P['skinLine'], dx=-9, dy=-9, hi=hi)
-    o += trunk_details(trunk_key)
-    # near ear: big round ear over the back of the head
-    ear = ell_d(102, 128, 46, 54)
-    o += doc.solid(ear, P['skin'], P['skinSh'], P['skinLine'], dx=-7, dy=-7,
-                   inner=ell(108, 132, 30, 38, f'fill="{P["pink"]}"') +
-                   ell(114, 140, 22, 28, f'fill="{P["pinkSh"]}" opacity="0.45"'))
-    # face
+    o = ear(doc, 'f', ear_back) + ear(doc, 'n', ear_back)
+    ruff = ptsd([(118, 114), (106, 136), (116, 142), (114, 152), (132, 152), (148, 156), (152, 138)])
+    d = ell_d(cx, cy, rx, ry) + ' ' + ell_d(*SNOUT) + ' ' + ruff
+    white = (ptsd([(100, 140), (124, 132), (150, 138), (174, 130), (192, 118), (214, 114), (232, 124), (226, 146),
+                   (196, 160), (160, 164), (110, 162)]))
+    hi = ell(134, 84, 18, 10, f'fill="{P["furHi"]}" opacity="0.8" transform="rotate(-30 134 84)"')
+    # a little forehead tuft line + the muzzle
+    inner = path(white, f'fill="{P["cream"]}"') + \
+        path('M196,150 Q210,148 220,140', st(P['creamSh'], 4) + ' opacity="0.9"') + \
+        path('M156,70 Q160,62 168,64', st(P['furSh'], 3))
+    o += doc.solid(d, P['fur'], P['furSh'], P['furLine'], dx=-8, dy=-8, hi=hi, inner=inner)
     o += cheeks(face.get('cheeks', False))
     o += eyes(face.get('eyes', 'open'), face.get('look', (0, 0)))
     o += brows(face.get('brows', ''))
     o += mouth(face.get('mouth', 'smile'))
-    o += hat(doc)
-    t = []
-    if dy:
-        t.append(f'translate(0 {f(dy)})')
     if tilt:
-        t.append(f'rotate({f(tilt)} {NECK[0]} {NECK[1]})')
-    return f'<g transform="{" ".join(t)}">{o}</g>' if t else o
+        o = g(o, f'rotate({f(tilt)} {NECK[0]} {NECK[1]})')
+    return o
+
+
+def helmet_back():
+    """The glass: a faint tint behind the face + a soft inner rim shadow (so it reads on light ground)."""
+    cx, cy, r = HELM
+    return circ(cx, cy, r, f'fill="{P["glassIn"]}" opacity="0.22"')
+
+
+def helmet_front():
+    cx, cy, r = HELM
+    o = circ(cx, cy, r - 3.2, st('#7FA3C2', 1.6) + ' opacity="0.45"')
+    o += circ(cx, cy, r, st(P['glass'], 3.4) + ' opacity="0.8"')
+    # the big highlight arc upper-left + a small one
+    a0, a1, rr = math.radians(196), math.radians(252), r - 11
+    p0 = (cx + rr * math.cos(a0), cy + rr * math.sin(a0))
+    p1 = (cx + rr * math.cos(a1), cy + rr * math.sin(a1))
+    o += path(f'M{f(p0[0])},{f(p0[1])} A{f(rr)},{f(rr)} 0 0 1 {f(p1[0])},{f(p1[1])}', st(P['white'], 8) + ' opacity="0.85"')
+    a2 = math.radians(262)
+    p2 = (cx + rr * math.cos(a2), cy + rr * math.sin(a2))
+    o += circ(p2[0], p2[1], 4.2, f'fill="{P["white"]}" opacity="0.85"')
+    a3, a4, r2 = math.radians(18), math.radians(48), r - 9
+    o += path(f'M{f(cx + r2 * math.cos(a3))},{f(cy + r2 * math.sin(a3))} A{f(r2)},{f(r2)} 0 0 1 '
+              f'{f(cx + r2 * math.cos(a4))},{f(cy + r2 * math.sin(a4))}', st(P['white'], 4.4) + ' opacity="0.55"')
+    return o
+
+
+def collar(doc):
+    cx, cy, rx, ry = COLLAR
+    return doc.solid(ell_d(cx, cy, rx, ry), P['trim'], P['trimSh'], P['trimLine'], dx=-3, dy=-4, w=LW * 0.8,
+                     inner=path(f'M{f(cx - rx + 12)},{f(cy - 3)} Q{f(cx)},{f(cy - 9)} {f(cx + rx - 14)},{f(cy - 4)}',
+                                st(P['white'], 3) + ' opacity="0.6"'))
+
+
+def tail(doc, pts=None):
+    pts = pts or [(118, 236), (90, 222), (72, 198), (66, 170), (72, 148)]
+    prof = lambda t: 22 + 34 * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.8
+    d = tube_d(pts, 0, 0, prof)
+    tip = ell_d(pts[-1][0] + 2, pts[-1][1] + 4, 21, 19)
+    cid = doc.clip(f'<path d="{d}"/>')
+    o = path(d, fl(P['furLine'], P['furLine'], 2 * LW))
+    o += path(d, f'fill="{P["furSh"]}"')
+    o += (f'<g clip-path="url(#{cid})"><path d="{d}" fill="{P["fur"]}" transform="translate(-6,-4)"/>'
+          f'{path(tip, fl(P["cream"], "none", 0))}'
+          f'{path(ptsd([(74, 214), (68, 196), (70, 182)], False), st(P["furSh"], 3) + " opacity='0.7'")}</g>')
+    return o
 
 
 def torso(doc):
     cx, cy, rx, ry = TORSO
     d = ell_d(cx, cy, rx, ry)
-    # apron bib on the front (right) side with a caramel trim + neck strap
-    bib = (path('M170,180 Q192,174 212,181 Q214,214 204,236 Q190,246 176,236 Q166,212 170,180 Z', fl(P['apron'], P['apronLine'], 2.6)) +
-           path('M171,181 Q192,175 211,182', st(P['trim'], 5)) +
-           path('M182,212 Q191,218 200,212', st(P['trim'], 3.2)))
-    return doc.solid(d, P['skin'], P['skinSh'], P['skinLine'], dx=-8, dy=-8, inner=bib)
+    badge = (circ(150, 204, 11, fl(P['trim'], P['trimLine'], 2.6)) +
+             path('M154,196 A9,9 0 1 0 154,212 A6.5,6.5 0 1 1 154,196 Z', f'fill="{P["hub"]}"'))
+    stripe = path('M98,214 Q150,226 204,212', st(P['trim'], 5))
+    return doc.solid(d, P['suit'], P['suitSh'], P['suitLine'], dx=-8, dy=-6, inner=stripe + badge)
 
 
-def arm(doc, sh, hand, r=13, w=23, bend=6):
-    """A stubby arm (tube with a soft elbow bend to the lower right) + a round hand in one union outline."""
+def chest_fluff():
+    return path(ptsd([(132, 176), (142, 160), (150, 168), (160, 156), (168, 168), (178, 160), (186, 176), (160, 186)]),
+                f'fill="{P["cream"]}" stroke="{P["creamSh"]}" stroke-width="2"')
+
+
+def arm(doc, sh, hand, r=12, w=22, bend=6):
+    """A puffy suit sleeve (tube with a soft elbow bend) + lilac cuff + a dark-brown round paw."""
     mx, my = (sh[0] + hand[0]) / 2, (sh[1] + hand[1]) / 2
     dx, dy = hand[0] - sh[0], hand[1] - sh[1]
     dl = math.hypot(dx, dy) or 1
     nx, ny = dy / dl, -dx / dl
     if ny < 0:
         nx, ny = -nx, -ny
-    d = tube_d([sh, (mx + nx * bend, my + ny * bend), hand], w, w * 0.88, 1.0) + ' ' + ell_d(hand[0], hand[1], r, r)
-    return doc.solid(d, P['skin'], P['skinSh'], P['skinLine'], dx=-4, dy=-4,
-                     inner=ell(hand[0] - 3, hand[1] - 4, r * 0.45, r * 0.3, f'fill="{P["skinHi"]}" opacity="0.8"'))
+    ux, uy = dx / dl, dy / dl
+    end = (hand[0] - ux * r * 0.9, hand[1] - uy * r * 0.9)
+    d = tube_d([sh, (mx + nx * bend, my + ny * bend), end], w, w * 0.9)
+    o = doc.solid(d, P['suit'], P['suitSh'], P['suitLine'], dx=-4, dy=-4)
+    cuff = (end[0] - ux * 2, end[1] - uy * 2)
+    o += ell(cuff[0], cuff[1], w * 0.52, 5, fl(P['trim'], P['trimLine'], 2.6) +
+             f' transform="rotate({f(math.degrees(math.atan2(uy, ux)) + 90)} {f(cuff[0])} {f(cuff[1])})"')
+    o += doc.solid(ell_d(hand[0], hand[1], r, r), P['tip'], P['tipLine'], P['tipLine'], dx=-3, dy=-3, w=3.2,
+                   inner=ell(hand[0] - 3, hand[1] - 4, r * 0.42, r * 0.28, f'fill="#8E705E" opacity="0.9"'))
+    return o
+
+
+def wand(doc, hand, tipc):
+    o = path(f'M{f(hand[0])},{f(hand[1])} L{f(tipc[0])},{f(tipc[1])}', st(P['trimLine'], 7))
+    o += path(f'M{f(hand[0])},{f(hand[1])} L{f(tipc[0])},{f(tipc[1])}', st(P['hub'], 3.4))
+    o += doc.solid(round_star_d(tipc[0], tipc[1], 17, 8.5, -80), P['lamp'], P['hubSh'], P['lampLine'], dx=-2, dy=-2, w=3)
+    for (x, y, r) in ((tipc[0] + 17, tipc[1] - 15, 6), (tipc[0] - 18, tipc[1] - 16, 5), (tipc[0] + 18, tipc[1] + 13, 4.5)):
+        o += path(twinkle_d(x, y, r), f'fill="{P["lamp"]}" stroke="{P["lampLine"]}" stroke-width="1.4"')
+    return o
 
 
 FRAMES = {
-    #        face                                                         trunk    near hand        far hand    tilt
-    'idle':   ({'eyes': 'open', 'mouth': 'smile'},                         'idle',  GRIP,           None,       0),
-    'blink':  ({'eyes': 'shut', 'mouth': 'smile'},                         'idle',  GRIP,           None,       0),
-    'talk':   ({'eyes': 'open', 'mouth': 'talk'},                          'idle',  GRIP,           None,       0),
-    'happy':  ({'eyes': 'open', 'mouth': 'big', 'cheeks': True},           'up',    GRIP,           None,       0),
-    'cheer':  ({'eyes': 'happy', 'mouth': 'big', 'cheeks': True},          'cheer', (270, 112),     (66, 80),   0),
-    'think':  ({'eyes': 'open', 'mouth': 'o', 'brows': 'think', 'look': (2, -3)}, 'think', GRIP,    None,       6),
-    'oops':   ({'eyes': 'open', 'mouth': 'wavy', 'brows': 'up'},           'oops',  (254, 124),     None,       -6),
-    'honk':   ({'eyes': 'happy', 'mouth': 'toot', 'cheeks': True},         'honk',  GRIP,           None,       0),
-    'spray':  ({'eyes': 'happy', 'mouth': 'big', 'cheeks': True},          'spray', GRIP,           None,       0),
-    'wave':   ({'eyes': 'open', 'mouth': 'big'},                           'wave',  (266, 108),     None,       0),
-    'giggle': ({'eyes': 'happy', 'mouth': 'big', 'cheeks': True},          'up',    (202, 166),     None,       0),
-    'hand':   ({'eyes': 'open', 'mouth': 'big'},                           'hand',  GRIP,           None,       0),
+    #        face                                                          near paw         far paw     tilt  earBack
+    'idle':   ({'eyes': 'open', 'mouth': 'smile'},                         GRIP_R,          None,       0,    0),
+    'blink':  ({'eyes': 'shut', 'mouth': 'smile'},                         GRIP_R,          None,       0,    0),
+    'talk':   ({'eyes': 'open', 'mouth': 'talk'},                          GRIP_R,          None,       0,    0),
+    'happy':  ({'eyes': 'open', 'mouth': 'big', 'cheeks': True},           GRIP_R,          None,       0,    0),
+    'cheer':  ({'eyes': 'happy', 'mouth': 'big', 'cheeks': True},          (256, 112),      (70, 118),  0,    0),
+    'think':  ({'eyes': 'open', 'mouth': 'o', 'brows': 'think', 'look': (2, -3)}, (214, 168), None,     5,    0),
+    'oops':   ({'eyes': 'open', 'mouth': 'wavy', 'brows': 'up'},           (252, 126),      None,       -6,   0),
+    'honk':   ({'eyes': 'happy', 'mouth': 'howl', 'cheeks': True},         GRIP_R,          None,       -14,  -8),
+    'spray':  ({'eyes': 'happy', 'mouth': 'big', 'cheeks': True},          (246, 124),      None,       0,    0),
+    'wave':   ({'eyes': 'open', 'mouth': 'big', 'cheeks': True},           (258, 102),      None,       0,    0),
+    'giggle': ({'eyes': 'happy', 'mouth': 'big', 'cheeks': True},          (214, 150),      None,       0,    0),
+    'hand':   ({'eyes': 'open', 'mouth': 'big'},                           (250, 184),      None,       0,    0),
 }
+WAND_TIP = (274, 60)
+HOLD = (265, 166)        # bottom-centre of the held parcel in rin_hand (between the paws)
 
 
 def rin_body(doc, name):
-    face, tk, hand_n, hand_f, tilt = FRAMES[name]
-    o = ''
+    face, hand_n, hand_f, tilt, eb = FRAMES[name]
+    o = tail(doc)
+    if name == 'hand':   # the far paw reaches forward behind the body, a little higher than the near one
+        o += arm(doc, (186, 200), (280, 174), bend=-3)
     if hand_f:
-        o += arm(doc, SH_F, hand_f)
+        o += arm(doc, SH_F, hand_f, bend=-6)
     o += torso(doc)
-    o += head_group(doc, face, tk, tilt)
+    o += helmet_back()
+    o += chest_fluff()
+    o += head(doc, face, tilt, eb)
+    o += helmet_front()
+    o += collar(doc)
     if name == 'wave':   # motion ticks
-        o += path('M286,92 Q294,104 290,118', st(P['skinLine'], 3) + ' opacity="0.5"')
-        o += path('M250,84 Q244,92 245,102', st(P['skinLine'], 3) + ' opacity="0.5"')
-    if name == 'honk':   # little toot lines at the trunk tip
-        for a in (-60, -90, -120):
-            x0, y0 = 252 + 18 * math.cos(math.radians(a)), 36 + 18 * math.sin(math.radians(a))
-            x1, y1 = 252 + 30 * math.cos(math.radians(a)), 36 + 30 * math.sin(math.radians(a))
-            o += path(f'M{f(x0)},{f(y0)} L{f(x1)},{f(y1)}', st(P['skinLine'], 3.6))
+        o += path('M278,82 Q288,94 284,110', st(P['suitLine'], 3) + ' opacity="0.55"')
+        o += path('M266,74 Q276,72 282,76', st(P['suitLine'], 3) + ' opacity="0.55"')
+    if name == 'honk':   # "awoo" sound arcs above the helmet
+        for i, rr in enumerate((14, 24, 34)):
+            cx, cy = 246, 44
+            o += path(f'M{f(cx - rr * 0.6)},{f(cy - rr * 0.2)} A{f(rr)},{f(rr)} 0 0 1 {f(cx + rr * 0.5)},{f(cy + rr * 0.55)}',
+                      st(P['suitLine'], 3.6 - i * 0.6) + f' opacity="{f(0.85 - i * 0.2)}"')
+    if name == 'spray':
+        o += arm(doc, SH_N, hand_n)
+        o += wand(doc, (hand_n[0] + 4, hand_n[1] - 6), WAND_TIP)
+        o += circ(hand_n[0], hand_n[1], 12, fl(P['tip'], P['tipLine'], 3.2))   # paw wrapped over the stick
+        return o
     o += arm(doc, SH_N, hand_n)
     return o
 
@@ -438,87 +541,69 @@ def rin_svg(name):
     return svg(300, 300, body, doc.text())
 
 
-def cupcake(doc, cx, by, s=1.0):
-    """A neutral strawberry-cream cupcake, bottom-centre (cx, by), ~64*s tall."""
-    def T(x, y):
-        return cx + x * s, by + y * s
-    cup = poly_d([T(-22, -26), T(22, -26), T(16, 0), T(-16, 0)])
-    o = doc.solid(cup, P['cup'], P['woodSh'], P['cupLine'], dx=-3 * s, dy=-2 * s, w=LW * 0.75 * s,
-                  inner=''.join(path(f'M{f(T(x, -26)[0])},{f(T(x, -26)[1])} L{f(T(x * 0.72, 0)[0])},{f(T(x * 0.72, 0)[1])}',
-                                     st(P['woodSh'], 2.4 * s)) for x in (-11, 0, 11)))
-    fr = ' '.join([ell_d(*T(0, -32), 27 * s, 11 * s), ell_d(*T(0, -42), 21 * s, 10 * s), ell_d(*T(0, -51), 13 * s, 8 * s)])
-    o += doc.solid(fr, P['frost'], P['frostSh'], P['frostLine'], dx=-3 * s, dy=-3 * s, w=LW * 0.75 * s)
-    o += circ(*T(1, -62), 7 * s, fl(P['cherry'], '#8E2E3C', 2.4 * s)) + circ(*T(-1, -64), 2.2 * s, f'fill="{P["white"]}"')
-    o += path(f'M{f(T(3, -68)[0])},{f(T(3, -68)[1])} Q{f(T(6, -76)[0])},{f(T(6, -76)[1])} {f(T(12, -78)[0])},{f(T(12, -78)[1])}',
-              st('#7A5236', 2.2 * s))
+# ======================================================================= moon gem + title
+def moon_gem(doc, cx, by, s=1.0):
+    """A chunky faceted lilac moon crystal, bottom-centre (cx, by), ~54*s tall."""
+    T = lambda x, y: (cx + x * s, by + y * s)
+    out = [T(0, 0), T(-22, -22), T(-14, -44), T(0, -54), T(14, -44), T(22, -22)]
+    o = doc.solid(poly_d(out), P['gem'], P['gemSh'], P['gemLine'], dx=-4 * s, dy=-3 * s, w=LW * 0.75 * s,
+                  inner=path(poly_d([T(-14, -44), T(0, -54), T(14, -44), T(0, -34)]), f'fill="{P["gemHi"]}"') +
+                  path(poly_d([T(-22, -22), T(-14, -44), T(0, -34), T(0, 0)]), f'fill="{P["gem"]}"') +
+                  path(f'M{f(T(0, -34)[0])},{f(T(0, -34)[1])} L{f(T(0, 0)[0])},{f(T(0, 0)[1])}', st(P['gemLine'], 1.8 * s) + ' opacity="0.5"') +
+                  path(f'M{f(T(-22, -22)[0])},{f(T(-22, -22)[1])} L{f(T(0, -34)[0])},{f(T(0, -34)[1])} L{f(T(22, -22)[0])},{f(T(22, -22)[1])}',
+                       st(P['gemLine'], 1.8 * s) + ' opacity="0.5"'))
+    o += path(twinkle_d(*T(16, -50), 7 * s), f'fill="{P["white"]}"')
     return o
 
 
 def title_svg():
     doc = Doc('ti')
+    dx, dy = -8, 22     # the seated head/helmet set moved onto the standing body
     o = ''
-    dy = 40
-    # legs (stubby, standing)
-    for x, sh in ((126, 0), (170, 0)):
-        o += doc.solid(rrect_d(x - 18, 298, x + 18, 350, 14), P['skin'], P['skinSh'], P['skinLine'], dx=-4, dy=-4,
-                       inner=ell(x + 2, 346, 13, 4, f'fill="{P["skinSh"]}"'))
-        for k in (-8, 0, 8):
-            o += ell(x + k + 4, 346, 3.2, 2.4, f'fill="{P["hat"]}" stroke="{P["skinLine"]}" stroke-width="1.4"')
-    # far arm waving up behind the near ear (+ motion ticks)
-    o += arm(doc, (112, 246), (40, 168), bend=-8)
-    o += path('M22,150 Q16,162 20,176', st(P['skinLine'], 3) + ' opacity="0.5"')
-    o += path('M48,138 Q58,142 62,152', st(P['skinLine'], 3) + ' opacity="0.5"')
-    # tail
-    o += path('M92,286 Q78,284 74,272', st(P['skinLine'], 9)) + path('M92,286 Q78,284 74,272', st(P['skin'], 4.5))
-    o += circ(73, 270, 5, f'fill="{P["skinSh"]}" stroke="{P["skinLine"]}" stroke-width="2"')
+    # tail (behind)
+    o += tail(doc, [(118, 316), (86, 304), (64, 278), (58, 248), (66, 226)])
+    # far arm waving up behind (+ motion ticks)
+    o += arm(doc, (108, 238), (50, 160), bend=-8)
+    o += path('M30,146 Q22,160 28,176', st(P['suitLine'], 3) + ' opacity="0.55"')
+    o += path('M44,132 Q56,130 62,138', st(P['suitLine'], 3) + ' opacity="0.55"')
+    # legs + boots
+    for x in (128, 172):
+        o += doc.solid(rrect_d(x - 18, 288, x + 18, 334, 14), P['suit'], P['suitSh'], P['suitLine'], dx=-4, dy=-4)
+        o += doc.solid(rrect_d(x - 21, 326, x + 25, 350, 11), P['trim'], P['trimSh'], P['trimLine'], dx=-3, dy=-3,
+                       inner=path(f'M{x - 14},331 L{x + 16},331', st(P['white'], 2.6) + ' opacity="0.5"'))
     # body
-    d = ell_d(150, 268, 62, 56)
-    apron = (path('M164,228 Q196,222 210,236 Q216,280 200,318 L156,318 Q150,272 164,228 Z', fl(P['apron'], P['apronLine'], 2.6)) +
-             path('M164,229 Q196,223 210,237', st(P['trim'], 5)) +
-             path('M158,312 L202,312', st(P['trim'], 5)) +
-             path('M172,270 Q186,280 200,270 L198,288 Q186,294 174,288 Z', fl(P['apronSh'], P['apronLine'], 2)))
-    o += doc.solid(d, P['skin'], P['skinSh'], P['skinLine'], dx=-9, dy=-9, inner=apron)
-    # head: happy trunk curl
-    o += head_group(doc, {'eyes': 'open', 'mouth': 'big', 'cheeks': True}, 'up', 0, dy)
-    # near arm holds the plate out in front, the cupcake on it
-    px, py = 236, 262
-    o += arm(doc, (190, 250), (224, 270), bend=-4)
-    o += ell(px, py, 40, 8, fl(P['plate'], P['plateLine'], 3)) + ell(px, py - 1, 28, 4.5, f'fill="{P["hatSh"]}"')
-    o += cupcake(doc, px + 2, py - 2, 0.85)
-    o += circ(226, 270, 13, fl(P['skin'], P['skinLine'], LW)) + ell(223, 266, 6, 4, f'fill="{P["skinHi"]}"')
+    d = ell_d(150, 258, 56, 50)
+    badge = (circ(180, 238, 12, fl(P['trim'], P['trimLine'], 2.6)) +
+             path('M184,229 A10,10 0 1 0 184,247 A7,7 0 1 1 184,229 Z', f'fill="{P["hub"]}"'))
+    belt = path('M96,270 Q150,284 205,268', st(P['trim'], 6))
+    o += doc.solid(d, P['suit'], P['suitSh'], P['suitLine'], dx=-9, dy=-8, inner=belt + badge)
+    # head inside the helmet (shared with the seated frames)
+    hd = helmet_back() + chest_fluff() + head(doc, {'eyes': 'open', 'mouth': 'big', 'cheeks': True}) + helmet_front() + collar(doc)
+    o += g(hd, f'translate({dx} {dy})')
+    # near arm holds the moon gem out in front
+    o += arm(doc, (182, 230), (212, 262), bend=-4)
+    o += moon_gem(doc, 224, 270, 1.0)
+    o += circ(214, 266, 12, fl(P['tip'], P['tipLine'], 3.2)) + ell(211, 262, 5, 3.4, 'fill="#8E705E"')
     return svg(300, 360, o, doc.text())
 
 
-# ======================================================================= cart
-def canopy(doc):
-    """A little striped parasol over the cargo tray (scalloped edge)."""
-    o = ''
-    o += path('M34,148 L52,24', st(P['woodLine'], 10)) + path('M34,148 L52,24', st(P['wood'], 5))
-    d = f'M2,54 Q14,8 64,6 Q114,8 126,54 ' + ''.join(
-        f'Q{f(126 - k * 15.5 - 7.75)},{f(68)} {f(126 - (k + 1) * 15.5)},54 ' for k in range(8)) + 'Z'
-    stripes = ''
-    for k in range(-3, 6):
-        x = 64 + k * 26
-        stripes += path(f'M{f(64 + (x - 64) * 0.15)},6 L{f(x - 7)},70 L{f(x + 7)},70 L{f(64 + (x - 64) * 0.15 + 2)},6 Z',
-                        f'fill="{P["wood"]}"')
-    o += doc.solid(d, P['cream'], P['creamSh'], P['woodLine'], dx=-6, dy=-5, inner=stripes +
-                   path('M18,30 Q40,14 64,12', st(P['white'], 4) + ' opacity="0.7"'))
-    o += circ(64, 4, 6, fl(P['copper'], P['copperLine'], 3))
-    return o
-
-
+# ======================================================================= the rover
 def wheel_body(doc, cx=40, cy=40, r=38):
-    o = circ(cx, cy, r - LW / 2, fl(P['wheel'], P['wheelLine'], LW))
-    o += circ(cx, cy, r - 9, fl(P['wheelSh'], P['wheelLine'], 2.4))
-    o += circ(cx, cy, r - 13, f'fill="{P["cream"]}"')
+    o = ''
+    # tread bumps (round knobs on the rim) + the tyre
+    for k in range(12):
+        a = math.radians(k * 30)
+        o += circ(cx + (r - 7.5) * math.cos(a), cy + (r - 7.5) * math.sin(a), 5.8, fl(P['wheelSh'], P['wheelLine'], 3))
+    o += circ(cx, cy, r - 7, fl(P['wheel'], P['wheelLine'], 3.6))
+    o += path(f'M{f(cx - (r - 13) * 0.82)},{f(cy - (r - 13) * 0.57)} A{f(r - 13)},{f(r - 13)} 0 0 1 '
+              f'{f(cx - (r - 13) * 0.1)},{f(cy - (r - 13))}', st('#8C8AA2', 4))
+    # cream hub with 5 lilac bolts + a lilac cap
+    o += circ(cx, cy, 17, fl(P['hub'], P['wheelLine'], 3))
+    o += circ(cx + 2, cy + 2, 12, f'fill="{P["hubSh"]}"') + circ(cx - 1, cy - 1, 11, f'fill="{P["hub"]}"')
     for k in range(5):
         a = math.radians(k * 72 - 90)
-        o += path(f'M{f(cx)},{f(cy)} L{f(cx + (r - 13) * math.cos(a))},{f(cy + (r - 13) * math.sin(a))}', st(P['wheelSh'], 6))
-    o += circ(cx, cy, 9, fl(P['hub'], P['wheelLine'], 3)) + circ(cx, cy, 3, f'fill="{P["wheelLine"]}"')
-    o += path(f'M{f(cx - r * 0.62)},{f(cy - r * 0.5)} A{f(r * 0.8)},{f(r * 0.8)} 0 0 1 {f(cx - r * 0.1)},{f(cy - r * 0.8)}',
-              st('#9A7A62', 4))
-    # a tread notch so the spin is readable even when blurred
-    o += circ(cx, cy - r + 6, 3.6, f'fill="{P["cream"]}"')
+        o += circ(cx + 11 * math.cos(a), cy + 11 * math.sin(a), 2.4, f'fill="{P["trimLine"]}"')
+    o += circ(cx, cy, 5.5, fl(P['trim'], P['trimLine'], 2))
     return o
 
 
@@ -526,189 +611,250 @@ def wheel_svg():
     return svg(80, 80, wheel_body(Doc('w')))
 
 
-# ======================================================================= mouse + bird
+def solar_panel(doc):
+    """The seat back: a tilted solar panel on a lilac frame, with a little antenna mount on top."""
+    c = [(84, 30), (128, 38), (146, 150), (104, 146)]          # tl, tr, br, bl
+    o = path('M124,146 L134,104', st(P['bodyLine'], 9)) + path('M124,146 L134,104', st(P['trim'], 4.5))
+    o += doc.solid(poly_d(c), P['trim'], P['trimSh'], P['trimLine'], dx=-3, dy=-3, w=LW * 0.85)
+    inset = [(89, 38), (123, 45), (139, 140), (108, 137)]
+    lines = ''
+    for t in (1 / 3, 2 / 3):
+        a = (inset[0][0] + (inset[1][0] - inset[0][0]) * t, inset[0][1] + (inset[1][1] - inset[0][1]) * t)
+        b = (inset[3][0] + (inset[2][0] - inset[3][0]) * t, inset[3][1] + (inset[2][1] - inset[3][1]) * t)
+        lines += path(f'M{f(a[0])},{f(a[1])} L{f(b[0])},{f(b[1])}', st(P['panelHi'], 1.8) + ' opacity="0.75"')
+    for t in (0.2, 0.4, 0.6, 0.8):
+        a = (inset[0][0] + (inset[3][0] - inset[0][0]) * t, inset[0][1] + (inset[3][1] - inset[0][1]) * t)
+        b = (inset[1][0] + (inset[2][0] - inset[1][0]) * t, inset[1][1] + (inset[2][1] - inset[1][1]) * t)
+        lines += path(f'M{f(a[0])},{f(a[1])} L{f(b[0])},{f(b[1])}', st(P['panelHi'], 1.8) + ' opacity="0.75"')
+    o += path(poly_d(inset), fl(P['panel'], P['panelLine'], 2.2)) + lines
+    o += path(poly_d([(91, 41), (106, 44), (95, 70)]), f'fill="{P["white"]}" opacity="0.28"')
+    # antenna mount (the renderer draws the springy antenna from ANTENNA upwards)
+    o += doc.solid(rrect_d(ANTENNA[0] - 7, ANTENNA[1] - 2, ANTENNA[0] + 7, ANTENNA[1] + 10, 4), P['trim'], P['trimSh'],
+                   P['trimLine'], dx=-2, dy=-2, w=2.6)
+    return o
+
+
+def _cart_back(doc):
+    o = solar_panel(doc)
+    # the tray's inside (back wall + floor), seen over the tub's lip
+    o += doc.solid(rrect_d(16, 104, 116, 134, 10), P['inside'], P['insideSh'], P['bodyLine'], dx=-3, dy=-3, w=LW * 0.85,
+                   inner=path('M24,116 L108,116', st(P['insideSh'], 2.2)))
+    return o
+
+
+BODY_D = ('M22,118 L114,118 Q122,118 124,126 L126,134 L284,134 Q290,134 292,128 L296,118 Q300,112 306,116 '
+          'Q322,130 328,156 Q331,176 328,190 Q324,200 314,200 L26,200 Q12,200 10,186 L8,136 Q8,118 22,118 Z')
+
+
+def _cart_front(doc):
+    o = ''
+    # steering column + knob (Rin's near paw rests on the knob)
+    o += path(f'M282,134 L{GRIP[0]},{GRIP[1] + 6}', st(P['bodyLine'], 10)) + path(f'M282,134 L{GRIP[0]},{GRIP[1] + 6}', st(P['trim'], 5))
+    o += ell(GRIP[0] + 2, GRIP[1] + 4, 13, 5, fl(P['trim'], P['trimLine'], 3))
+    inner = (path('M14,150 L332,150', st(P['trim'], 9)) +
+             path('M14,150 L332,150', st(P['trimSh'], 2) + ' opacity="0.6" transform="translate(0 3)"') +
+             path('M20,128 L112,128', st(P['white'], 4) + ' opacity="0.9"') +
+             path('M134,142 L280,142', st(P['white'], 4) + ' opacity="0.9"') +
+             ''.join(circ(x, 172, 2.6, f'fill="{P["bodySh"]}"') for x in (140, 156, 172, 188, 204)))
+    o += doc.solid(BODY_D, P['body'], P['bodySh'], P['bodyLine'], dx=-7, dy=-7, inner=inner)
+    # the moon badge decal
+    o += circ(172, 176, 13, fl(P['trim'], P['trimLine'], 2.6))
+    o += path('M176,166 A11,11 0 1 0 176,186 A8,8 0 1 1 176,166 Z', f'fill="{P["hub"]}"')
+    # wheel wells (the wheels are drawn on top by the renderer)
+    for x, y, r in WHEELS:
+        o += path(f'M{f(x - r - 7)},200 A{f(r + 7)},{f(r + 7)} 0 0 1 {f(x + r + 7)},200 Z', fl(P['bodySh'], P['bodyLine'], LW))
+        o += path(f'M{f(x - r - 1)},200 A{f(r + 1)},{f(r + 1)} 0 0 1 {f(x + r + 1)},200 Z', f'fill="{P["well"]}"')
+    # headlight (front) + tail light (back)
+    o += doc.solid(ell_d(320, 152, 7.5, 10.5), P['lamp'], P['hubSh'], P['lampLine'], dx=-2, dy=-2, w=3) + \
+        ell(318, 148, 2.4, 3.2, f'fill="{P["white"]}"')
+    o += doc.solid(rrect_d(4, 132, 14, 150, 4), P['trim'], P['trimSh'], P['trimLine'], dx=-1, dy=-1, w=2.6)
+    # front bumper
+    o += doc.solid(rrect_d(314, 182, 332, 196, 6), P['trim'], P['trimSh'], P['trimLine'], dx=-2, dy=-2, w=3)
+    return o
+
+
+# ======================================================================= robot + shooting star
+def crater_back(doc):
+    return (ell(70, 98, 60, 18, fl(P['dustSh'], P['dustLine'], 3)) +
+            ell(70, 100, 48, 12, f'fill="#C9C0B0"'))
+
+
+def crater_front(doc):
+    d = 'M10,98 Q12,116 70,116 Q128,116 130,98 Q120,108 70,108 Q20,108 10,98 Z'
+    o = doc.solid(d, P['dust'], P['dustSh'], P['dustLine'], dx=-2, dy=-3, w=3)
+    o += circ(14, 110, 4, fl(P['pebble'], P['dustLine'], 1.6)) + circ(126, 112, 3.2, fl(P['pebble'], P['dustLine'], 1.6))
+    return o
+
+
 def mouse_svg(wave):
     doc = Doc('m')
-    o = ''
-    # mouse head peeking out of the sack top
-    hx, hy = 70, 50
-    if wave:
-        o += doc.solid(tube_d([(86, 66), (106, 54), (118, 40)], 10, 9, 1.0) + ' ' + ell_d(119, 38, 8, 8),
-                       P['mouse'], P['mouseSh'], P['mouseLine'], dx=-2, dy=-2, w=2.6,
-                       inner=ell(119, 39, 4, 3.4, f'fill="{P["pink"]}"'))
-        o += path('M130,30 Q135,38 131,46', st(P['mouseLine'], 2.2) + ' opacity="0.6"')
-        o += path('M110,26 Q114,22 120,22', st(P['mouseLine'], 2.2) + ' opacity="0.6"')
-    for ex in (-22, 22):
-        o += doc.solid(ell_d(hx + ex, hy - 18, 15, 15), P['mouse'], P['mouseSh'], P['mouseLine'], dx=-3, dy=-3, w=3,
-                       inner=ell(hx + ex, hy - 17, 9, 9, f'fill="{P["pink"]}"'))
-    o += doc.solid(ell_d(hx, hy, 24, 21), P['mouse'], P['mouseSh'], P['mouseLine'], dx=-5, dy=-5, w=3)
-    o += ell(hx, hy + 9, 4.5, 3.4, f'fill="{P["nose"]}"')
+    o = crater_back(doc)
+    cx, cy = 70, 72
+    # antenna
+    o += path(f'M{cx + 4},{cy - 26} Q{cx + 8},{cy - 38} {cx + 14},{cy - 44}', st(P['botLine'], 5)) + \
+        path(f'M{cx + 4},{cy - 26} Q{cx + 8},{cy - 38} {cx + 14},{cy - 44}', st(P['botSh'], 2.2))
+    o += circ(cx + 15, cy - 45, 5.5, fl(P['dot'], P['lampLine'], 2.4))
+    if wave:   # a little claw arm waving up
+        o += path(f'M{cx + 22},{cy + 6} Q{cx + 40},{cy} {cx + 44},{cy - 22}', st(P['botLine'], 9)) + \
+            path(f'M{cx + 22},{cy + 6} Q{cx + 40},{cy} {cx + 44},{cy - 22}', st(P['botSh'], 4.5))
+        o += path(f'M{cx + 38},{cy - 22} Q{cx + 38},{cy - 34} {cx + 44},{cy - 34} M{cx + 50},{cy - 22} Q{cx + 52},{cy - 34} {cx + 46},{cy - 35}',
+                  st(P['botLine'], 4))
+        o += path(f'M{cx + 56},{cy - 40} Q{cx + 62},{cy - 30} {cx + 58},{cy - 20}', st(P['botLine'], 2.4) + ' opacity="0.55"')
+    # side bolts (ears)
     for s in (-1, 1):
-        o += path(f'M{f(hx + s * 8)},{f(hy + 9)} L{f(hx + s * 22)},{f(hy + 6)} M{f(hx + s * 8)},{f(hy + 11)} L{f(hx + s * 21)},{f(hy + 13)}',
-                  st(P['mouseLine'], 1.4) + ' opacity="0.7"')
-    if wave:
-        for s in (-1, 1):
-            o += path(f'M{f(hx + s * 10 - 5)},{f(hy - 1)} Q{f(hx + s * 10)},{f(hy - 8)} {f(hx + s * 10 + 5)},{f(hy - 1)}',
-                      st(P['eye'], 3))
-        o += path(f'M{f(hx - 5)},{f(hy + 13)} Q{f(hx)},{f(hy + 21)} {f(hx + 5)},{f(hy + 13)} Z', fl(P['mouth'], P['mouth'], 1.5))
-    else:
-        for s in (-1, 1):
-            o += ell(hx + s * 10, hy - 1, 4.2, 5.2, f'fill="{P["eye"]}"') + circ(hx + s * 10 - 1.4, hy - 3, 1.6, f'fill="{P["white"]}"')
-        o += path(f'M{f(hx - 4)},{f(hy + 14)} Q{f(hx)},{f(hy + 17)} {f(hx + 4)},{f(hy + 14)}', st(P['mouth'], 1.8))
-    o += ell(hx - 16, hy + 7, 5, 3, f'fill="{P["pink"]}" opacity="0.8"') + ell(hx + 16, hy + 7, 5, 3, f'fill="{P["pink"]}" opacity="0.8"')
-    # sack (front) with a folded rim the mouse sits in
-    sack = 'M28,70 Q22,96 30,110 Q70,118 110,110 Q118,96 112,70 Q70,62 28,70 Z'
-    o += doc.solid(sack, P['sack'], P['sackSh'], P['sackLine'], dx=-6, dy=-5, w=3.4,
-                   inner=path('M50,84 L50,106 M70,86 L70,110 M90,84 L90,106', st(P['sackSh'], 2)) +
-                   ell(70, 96, 14, 10, f'fill="{P["flour"]}" opacity="0.6"'))
-    o += doc.solid(ptsd([(24, 70), (44, 62), (70, 66), (96, 62), (116, 70), (100, 78), (70, 74), (40, 78)]),
-                   P['sackSh'], P['sackSh'], P['sackLine'], dx=0, dy=0, w=3)
-    # little paws on the rim
-    for x in (58, 82) if not wave else (58,):
-        o += ell(x, 70, 8, 6, fl(P['mouse'], P['mouseLine'], 2.4))
-        o += path(f'M{x - 3},{71} L{x - 3},{75} M{x + 3},{71} L{x + 3},{75}', st(P['mouseLine'], 1.6))
-    o += circ(16, 112, 5, f'fill="{P["flour"]}"') + circ(124, 110, 4, f'fill="{P["flour"]}"') + circ(116, 114, 3, f'fill="{P["flour"]}"')
+        o += doc.solid(rrect_d(cx + s * 27 - 5, cy - 8, cx + s * 27 + 5, cy + 8, 4), P['trim'], P['trimSh'], P['trimLine'],
+                       dx=-1, dy=-1, w=2.4)
+    o += doc.solid(ell_d(cx, cy, 27, 26), P['bot'], P['botSh'], P['botLine'], dx=-5, dy=-5, w=3.2,
+                   hi=ell(cx - 12, cy - 15, 7, 4, f'fill="{P["white"]}" opacity="0.8" transform="rotate(-30 {cx - 12} {cy - 15})"'))
+    # eye-screen
+    o += circ(cx + 1, cy - 1, 16, fl(P['screen'], P['botLine'], 2.6))
+    o += path(f'M{cx - 10},{cy - 9} A14,14 0 0 1 {cx + 2},{cy - 15}', st(P['screenHi'], 3))
+    if wave:   # a heart on the screen
+        hx, hy = cx + 1, cy + 1
+        o += path(f'M{hx},{hy + 8} C{hx - 14},{hy - 1} {hx - 9},{hy - 13} {hx},{hy - 6} C{hx + 9},{hy - 13} {hx + 14},{hy - 1} {hx},{hy + 8} Z',
+                  fl(P['heart'], P['heartLine'], 1.8))
+    else:      # two happy dots + a tiny smile
+        o += circ(cx - 5, cy - 3, 3.3, f'fill="{P["dot"]}"') + circ(cx + 7, cy - 3, 3.3, f'fill="{P["dot"]}"')
+        o += path(f'M{cx - 4},{cy + 5} Q{cx + 1},{cy + 9} {cx + 6},{cy + 5}', st(P['dot'], 2.2))
+    o += ell(cx - 15, cy + 10, 4.5, 2.8, f'fill="{P["cheek"]}" opacity="0.85"') + ell(cx + 17, cy + 10, 4.5, 2.8, f'fill="{P["cheek"]}" opacity="0.85"')
+    o += crater_front(doc)
+    # claws resting on the rim
+    for x in ((50,) if wave else (50, 90)):
+        o += ell(x, 100, 8, 5.5, fl(P['botSh'], P['botLine'], 2.4)) + path(f'M{x},{98} L{x},{104}', st(P['botLine'], 1.8))
     return svg(140, 120, o, doc.text())
 
 
 def bird_svg(sing):
     doc = Doc('b')
     o = ''
-    lift = 6 if sing else 0
-    # legs
-    for x in (54, 66):
-        o += path(f'M{x},{80 - lift} L{x},94', st(P['leg'], 3.4)) + path(f'M{x - 5},94 L{x + 5},94', st(P['leg'], 3))
-    # tail
-    o += doc.solid(poly_d([(24, 58 - lift), (6, 48 - lift), (10, 66 - lift)]), P['birdSh'], P['birdSh'], P['birdLine'], dx=0, dy=0, w=3)
-    # body
-    o += doc.solid(ell_d(58, 56 - lift, 34, 28), P['bird'], P['birdSh'], P['birdLine'], dx=-5, dy=-5, w=3.2,
-                   inner=ell(70, 66 - lift, 18, 14, f'fill="{P["belly"]}"'))
-    # wing
-    wing_rot = -25 if sing else 0
-    o += f'<g transform="rotate({wing_rot} 46 {56 - lift})">' + doc.solid(
-        ptsd([(30, 52 - lift), (48, 46 - lift), (60, 56 - lift), (46, 70 - lift), (32, 66 - lift)]),
-        P['birdSh'], P['birdSh'], P['birdLine'], dx=0, dy=0, w=2.6) + '</g>'
-    # head tuft
-    o += path(f'M60,{30 - lift} Q56,{20 - lift} 64,{18 - lift} M64,{30 - lift} Q66,{22 - lift} 72,{22 - lift}', st(P['birdLine'], 3))
-    # face
-    ex, ey = 74, 48 - lift
+    cx, cy = 66, 58
+    spin = -8 if sing else 0
+    # pastel tail: three soft streamers behind (to the left)
+    for col, y0, y1, w in ((P['tailA'], -12, -26, 11), (P['tailB'], 0, 2, 12), (P['tailC'], 12, 26, 10)):
+        d = tube_d([(cx - 12, cy + y0 * 0.6), (cx - 30, cy + y0 * 0.9 + 2), (cx - 48, cy + y1 * 0.8), (cx - 60, cy + y1)],
+                   0, 0, lambda t, w=w: w * (1 - 0.75 * t))
+        o += path(d, fl(col, P['starLine'], 1.6) + ' opacity="0.95"')
+    star = round_star_d(cx, cy, 40, 23, -90 + spin, 5, 0.5)
+    o += doc.solid(star, P['star'], P['starSh'], P['starLine'], dx=-4, dy=-4, w=3.2,
+                   hi=ell(cx - 14, cy - 16, 7, 4, f'fill="{P["white"]}" opacity="0.9" transform="rotate(-35 {cx - 14} {cy - 16})"'))
+    ex, ey = cx, cy + 2
     if sing:
-        o += path(f'M{ex - 5},{ey} Q{ex},{ey - 6} {ex + 5},{ey}', st(P['eye'], 2.8))
-        o += path(f'M87,{47 - lift} L103,{40 - lift} L101,{50 - lift} L103,{60 - lift} L87,{56 - lift} Z', fl(P['mouth'], P['beakLine'], 2))
-        o += path(f'M87,{46 - lift} L104,{39 - lift} L90,{50 - lift} Z', fl(P['beak'], P['beakLine'], 2))
-        o += path(f'M87,{57 - lift} L103,{61 - lift} L90,{54 - lift} Z', fl(P['beak'], P['beakLine'], 2))
-        o += ell(93, 52 - lift, 3, 2, f'fill="{P["tongue"]}"')
+        for s in (-1, 1):
+            x = ex + s * 9
+            o += path(f'M{x - 5},{ey + 1} Q{x},{ey - 6} {x + 5},{ey + 1}', st(P['eye'], 2.8))
+        o += ell(ex, ey + 11, 5, 6, fl(P['mouth'], P['mouth'], 1.6)) + ell(ex, ey + 14, 3, 2, f'fill="{P["tongue"]}"')
+        for (x, y, r) in ((cx + 42, cy - 30, 6), (cx + 34, cy - 44, 4.2), (cx + 50, cy - 12, 3.6)):
+            o += path(twinkle_d(x, y, r), f'fill="{P["star"]}" stroke="{P["starLine"]}" stroke-width="1.4"')
     else:
-        o += ell(ex, ey, 4.4, 5.4, f'fill="{P["eye"]}"') + circ(ex - 1.4, ey - 2, 1.6, f'fill="{P["white"]}"')
-        o += path(f'M88,{48 - lift} L102,{52 - lift} L88,{57 - lift} Z', fl(P['beak'], P['beakLine'], 2))
-    o += ell(80, 58 - lift, 5, 3, f'fill="{P["pink"]}" opacity="0.9"')
+        for s in (-1, 1):
+            x = ex + s * 9
+            o += ell(x, ey, 3.6, 4.6, f'fill="{P["eye"]}"') + circ(x - 1.2, ey - 1.8, 1.5, f'fill="{P["white"]}"')
+        o += path(f'M{ex - 6},{ey + 9} Q{ex},{ey + 14} {ex + 6},{ey + 9}', st(P['mouth'], 2.4))
+    o += ell(ex - 16, ey + 8, 4.5, 3, f'fill="{P["cheek"]}" opacity="0.9"') + ell(ex + 16, ey + 8, 4.5, 3, f'fill="{P["cheek"]}" opacity="0.9"')
     return svg(120, 100, o, doc.text())
 
 
 # ======================================================================= icon
+def rover_with_rin(doc, frame='happy', cargo=True):
+    gg = _cart_back(doc)
+    gg += f'<g transform="translate({RIN_OFF[0]} {RIN_OFF[1]})">{rin_body(doc, frame)}</g>'
+    if cargo:
+        gg += moon_gem(doc, TRAY[0], TRAY[1] - 6, 1.05)
+    gg += _cart_front(doc)
+    for x, y, r in WHEELS:
+        gg += f'<g transform="translate({x - 40} {y - 40}) scale({f(r / 38)})">{wheel_body(doc)}</g>'
+    # antenna as the renderer draws it
+    ax, ay = ANTENNA
+    gg += path(f'M{ax},{ay} Q{ax - 6},{ay - 36} {ax - 4},{ay - 66}', st(P['suitLine'], 3.4))
+    gg += circ(ax - 4, ay - 70, 12, f'fill="{P["lamp"]}" opacity="0.35"') + circ(ax - 4, ay - 70, 7, fl(P['lamp'], P['lampLine'], 2.4))
+    return gg
+
+
 def icon_svg():
     doc = Doc('i')
-    o = f'<rect width="512" height="512" fill="#F6ECD8"/>'
-    # gingham
-    for k in range(0, 512, 64):
-        o += f'<rect x="{k}" y="0" width="32" height="512" fill="#EBDCC0" opacity="0.6"/>'
-        o += f'<rect x="0" y="{k}" width="512" height="32" fill="#EBDCC0" opacity="0.6"/>'
-    # road: a gentle S from bottom-left to the house at top-right
-    road = 'M-40,430 C120,400 160,300 300,290 S470,220 560,170'
-    o += path(road, st('#5A3826', 112)) + path(road, st('#8C5E3F', 100)) + path(road, st('#FFF4E2', 100) + ' stroke-dasharray="0.1 14" opacity="0.95"')
-    o += path(road, st('#8C5E3F', 86)) + path(road, st('#FFF4E2', 5) + ' stroke-dasharray="18 16"')
-    # gingerbread house (top right)
-    hx, hy = 420, 196
-    o += doc.solid(f'M{hx - 62},{hy} L{hx - 62},{hy - 70} L{hx},{hy - 124} L{hx + 62},{hy - 70} L{hx + 62},{hy} Z',
-                   '#C98A52', '#A86C3C', '#7E4E2A', dx=-6, dy=-6,
-                   inner=path(rrect_d(hx - 16, hy - 48, hx + 16, hy + 6, 14), fl('#B5773F', '#7E4E2A', 3.4)) +
-                   circ(hx - 36, hy - 52, 11, fl('#FFC977', '#7E4E2A', 3)))
-    o += path(f'M{hx - 74},{hy - 62} L{hx},{hy - 128} L{hx + 74},{hy - 62}', st('#7E4E2A', 26)) + \
-        path(f'M{hx - 74},{hy - 62} L{hx},{hy - 128} L{hx + 74},{hy - 62}', st('#FFF2DC', 17))
-    o += circ(hx, hy - 136, 12, fl('#8DBB82', '#5F8A57', 3))
-    # Rin in her cart, big and central
-    k, tx, ty = 1.22, 36, 168
-    g = ''
-    g += cart_back_body(doc)
-    g += f'<g transform="translate({RIN_OFF[0]} {RIN_OFF[1]})">{rin_body(doc, "happy")}</g>'
-    g += cupcake(doc, TRAY[0], TRAY[1], 0.9)
-    g += cart_front_body(doc)
-    for x, y, r in WHEELS:
-        g += f'<g transform="translate({x - 40} {y - 40}) scale({f(r / 38)})">{wheel_body(doc)}</g>'
-    o += ell(tx + GROUND[0] * k, ty + GROUND[1] * k, 150, 16, 'fill="#5A3826" opacity="0.3"')
-    o += f'<g transform="translate({tx} {ty}) scale({k})">{g}</g>'
+    sky = doc.add('linearGradient', '<stop offset="0" stop-color="#1F2550"/><stop offset="1" stop-color="#3B4280"/>',
+                  'x1="0" y1="0" x2="0" y2="1"')
+    o = f'<rect width="512" height="512" fill="url(#{sky})"/>'
+    # stars (deterministic)
+    s = 7
+    for i in range(46):
+        s = (s * 1103515245 + 12345) % 2147483648
+        x = s % 512
+        s = (s * 1103515245 + 12345) % 2147483648
+        y = s % 250
+        s = (s * 1103515245 + 12345) % 2147483648
+        r = 1.2 + (s % 100) / 100 * 1.8
+        o += circ(x, y, r, f'fill="#FFF4D6" opacity="{f(0.55 + (s % 7) / 16)}"')
+    for (x, y, r) in ((70, 60, 11), (452, 120, 9), (250, 40, 7)):
+        o += path(twinkle_d(x, y, r), 'fill="#FFF4D6"')
+    # ringed planet (top right)
+    o += ell(410, 70, 54, 13, st('#C9C1E8', 7) + ' transform="rotate(-16 410 70)" opacity="0.9"')
+    o += circ(410, 70, 34, fl('#B9B0E0', '#8C83B8', 3.4))
+    o += path('M384,58 Q400,44 420,42', st('#E2DCF6', 5) + ' opacity="0.8"')
+    o += path('M360,86 Q410,92 460,54', st('#C9C1E8', 6))
+    # ground
+    o += path('M0,250 Q128,226 256,240 Q384,254 512,232 L512,512 L0,512 Z', f'fill="{P["dust"]}"')
+    o += path('M0,250 Q128,226 256,240 Q384,254 512,232', st('#FFFFFF', 5) + ' opacity="0.5"')
+    for (x, y, rx, ry) in ((70, 300, 34, 9), (300, 282, 26, 7), (440, 496, 40, 9), (60, 506, 30, 6)):
+        o += ell(x, y, rx, ry, f'fill="{P["dustSh"]}"') + path(f'M{x - rx},{y} A{rx},{ry} 0 0 0 {x + rx},{y}', st('#FFFFFF', 3) + ' opacity="0.6"')
+    # dome (right)
+    dx_, dy_ = 438, 300
+    o += ell(dx_, dy_ + 4, 76, 14, f'fill="#AEABC4"')
+    o += path(f'M{dx_ - 64},{dy_} A64,64 0 0 1 {dx_ + 64},{dy_} Z', fl('#D8ECF7', '#7C8FB0', 4) + ' fill-opacity="0.9"')
+    o += path(f'M{dx_ - 46},{dy_ - 26} A52,52 0 0 1 {dx_ - 10},{dy_ - 56}', st('#FFFFFF', 6) + ' opacity="0.9"')
+    o += ell(dx_ + 10, dy_ - 18, 20, 14, 'fill="#FFE7A8" opacity="0.8"')
+    o += path(f'M{dx_},{dy_ - 64} L{dx_},{dy_ - 88}', st('#6E6B8E', 4)) + circ(dx_, dy_ - 92, 7, fl('#FFF4D6', '#B39A64', 2.4))
+    o += path(rrect_d(dx_ - 76, dy_ - 4, dx_ + 76, dy_ + 14, 8), fl('#D4D2E0', '#6E6B8E', 3.4))
+    o += path(rrect_d(dx_ - 14, dy_ - 30, dx_ + 14, dy_ + 4, 10), fl('#BDBAD2', '#6E6B8E', 3))
+    # moon road: a gentle curve across the foreground, lamps along both edges, a crater bump
+    rp = [(-60, 470), (100, 462), (260, 452), (400, 432), (580, 404)]
+    rd = ptsd(rp, False)
+    o += path(rd, st('#38365A', 116)) + path(rd, st('#5F5C82', 104))
+    o += path(rd, st('#4A4770', 30) + ' opacity="0.35" transform="translate(0 30)"')
+    o += path(rd, st('#D9D6EE', 5) + ' stroke-dasharray="22 20"')
+    c = catmull(rp, 40)
+    acc, nxt = 0.0, 0.0
+    for q in range(1, len(c)):
+        acc += math.dist(c[q], c[q - 1])
+        if acc >= nxt:
+            nxt += 44
+            dx_, dy_ = c[q][0] - c[q - 1][0], c[q][1] - c[q - 1][1]
+            L = math.hypot(dx_, dy_) or 1
+            for sgn in (-1, 1):
+                x, y = c[q][0] - dy_ / L * 49 * sgn, c[q][1] + dx_ / L * 49 * sgn
+                o += circ(x, y, 10, 'fill="#FFF4D6" opacity="0.28"') + circ(x, y, 4.8, fl('#FFF4D6', '#B39A64', 1.4))
+    o += ell(470, 432, 22, 7, 'fill="#4A4770"') + path('M448,432 A22,7 0 0 0 492,432', st('#8C89B0', 2.4))
+    # Rin in her rover, big and central, wheels on the road
+    k = 1.14
+    tx, ty = 214 - GROUND[0] * k, 462 - GROUND[1] * k
+    o += ell(214, 460, 176, 15, 'fill="#262446" opacity="0.4"')
+    o += f'<g transform="translate({f(tx)} {f(ty)}) scale({k})">{rover_with_rin(doc)}</g>'
     return svg(512, 512, o, doc.text())
 
 
-def cart_back_body(doc):
-    return _cart_back(doc)
-
-
-def cart_front_body(doc):
-    return _cart_front(doc)
-
-
-# cart halves (shared by the cart SVGs and the icon)
-def _cart_back(doc):
-    """Canopy + pole, the seat back behind Rin, the tray's inner back wall."""
-    o = canopy(doc)
-    o += doc.solid(rrect_d(124, 92, 152, 172, 12), P['wood'], P['woodSh'], P['woodLine'], dx=-5, dy=-5)
-    o += doc.solid(rrect_d(24, 112, 146, 160, 10), P['woodIn'], P['woodSh'], P['woodLine'], dx=-4, dy=-4,
-                   inner=path('M30,122 L140,122', st(P['woodSh'], 2.4)) + path('M30,136 L140,136', st(P['woodSh'], 2.4)))
-    return o
-
-
-def _cart_front(doc):
-    o = ''
-    o += path('M286,134 L296,100', st(P['woodLine'], 11)) + path('M286,134 L296,100', st(P['copper'], 5.5))
-    d = ('M30,132 Q24,132 24,140 L26,190 Q28,200 40,200 L298,200 Q310,200 312,188 L314,160 '
-         'Q316,124 290,116 L156,114 Q146,114 146,124 L146,132 Z')
-    inner = (path('M26,160 L314,160', st(P['cream'], 12)) +
-             ''.join(circ(x, 160, 2.6, f'fill="{P["trim"]}"') for x in range(38, 312, 16)) +
-             path('M150,124 Q220,118 292,124', st('#E4B27C', 4) + ' opacity="0.8"') +
-             path('M32,140 L140,140', st('#E4B27C', 3.4) + ' opacity="0.8"'))
-    emb = (ell(226, 138, 22, 14, fl(P['cream'], P['woodLine'], 3)) +
-           path('M212,142 Q212,128 226,128 Q240,128 240,142 Z', fl('#E0A35E', P['woodLine'], 2.6)) +
-           path('M220,131 L218,138 M227,130 L226,138 M234,131 L234,138', st(P['woodLine'], 1.8)))
-    o += doc.solid(d, P['wood'], P['woodSh'], P['woodLine'], dx=-8, dy=-8, inner=inner + emb)
-    for x, y, r in WHEELS:
-        o += path(f'M{f(x - r - 6)},200 A{f(r + 6)},{f(r + 6)} 0 0 1 {f(x + r + 6)},200 Z', fl(P['woodSh'], P['woodLine'], LW))
-        o += path(f'M{f(x - r + 2)},200 A{f(r - 2)},{f(r - 2)} 0 0 1 {f(x + r - 2)},200 Z', f'fill="{P["wheelLine"]}" opacity="0.55"')
-    o += doc.solid(rrect_d(304, 176, 326, 194, 8), P['copper'], P['copperLine'], P['copperLine'], dx=-3, dy=-3, w=3.2)
-    o += circ(312, 140, 8, fl('#FFF1C9', P['copperLine'], 3.2)) + circ(310, 138, 2.6, f'fill="{P["white"]}"')
-    o += path('M282,103 L310,101', st(P['copperLine'], 8)) + path('M282,103 L310,101', st(P['copper'], 3.6))
-    o += circ(312, 101, 5.5, fl(P['cream'], P['copperLine'], 2.6))
-    o += circ(316, 88, 7, fl(P['copper'], P['copperLine'], 3)) + circ(314, 86, 2, f'fill="{P["white"]}"')
-    o += path('M312,96 L314,94', st(P['copperLine'], 3))
-    return o
-
-
+# ======================================================================= points
 def write_points():
-    def tip(key, back=0.0):
-        pts, c = tube_pts(TRUNKS[key], *TRUNK_W)
-        return c[-1]
-    sp = tip('spray')
-    hd = tip('hand')
-    ys = [y for x, y, r in WHEELS]
-    js = f"""/* Rin's Bakery Delivery — MR.RIN_POINTS (written by tools/art_rin.py; do not edit by hand).
- * Rin frames: 300x300 viewBox, Rin seated facing RIGHT. Cart: 340x240 viewBox facing RIGHT.
- * Rin is drawn at the SAME scale as the cart (1 unit = 1 unit): put Rin's seat anchor on cart.seat, i.e. draw the
+    js = f"""/* Rin's Moon Rover — MR.RIN_POINTS (written by tools/art_rin.py; do not edit by hand).
+ * Rin frames: 300x300 viewBox, Rin (baby fox astronaut) seated facing RIGHT. Rover (cart): 340x240 viewBox facing RIGHT.
+ * Rin is drawn at the SAME scale as the rover (1 unit = 1 unit): put Rin's seat anchor on cart.seat, i.e. draw the
  * Rin frame at cart offset (cart.seat - seat) = ({RIN_OFF[0]}, {RIN_OFF[1]}). Compose: cart_back -> Rin -> cargo -> cart_front -> wheels.
  *   seat       Rin's seat anchor (bottom of her bottom) in the Rin frame
- *   trunkTip   tip of the trunk in rin_spray (emit the sprinkle fountain here, direction up-forward ~ -70 deg)
- *   trunkHold  where the held treat goes in rin_hand (bottom-centre of the treat)
+ *   trunkTip   the star of the sparkler wand in rin_spray (emit the sparkle fountain here, direction up-forward ~ -70 deg)
+ *   trunkHold  rin_hand: bottom-centre of the held parcel (just above the cupped paws)
  *   mouth      mouth centre; box = union of all seated frames' opaque pixels [x0, y0, x1, y1] (Rin frame)
  *   cart.ground  wheel contact point; cart.seat where Rin's seat anchor goes; cart.wheels [cx, cy, r] (wheel.svg is
  *              80x80 with r 38 -> scale r / 38, its centre (40, 40) on [cx, cy]); cart.tray bottom-centre of the cargo
- *              (the tray front lip in cart_front covers the bottom ~8 units); cart.box = the composed Rin + cart + wheels
- *              (idle frame) bounding box in CART coords (y0 < 0: Rin's hat rises above the cart viewBox). */
+ *              (the tub's lip in cart_front covers the bottom ~10 units); cart.antenna = the antenna root (top of the
+ *              solar panel; draw the springy line ~70 units straight up from here, ball at the tip);
+ *              cart.box = the composed Rin + rover + wheels (idle frame, no antenna) bounding box in CART coords
+ *              (y0 < 0: Rin's helmet rises above the cart viewBox). */
 (function (MR) {{
   'use strict';
-  MR.RIN_POINTS = {{ seat: [{SEAT[0]}, {SEAT[1]}], trunkTip: [{round(sp[0])}, {round(sp[1])}], trunkHold: [{round(hd[0])}, {round(hd[1]) - 4}],
+  MR.RIN_POINTS = {{ seat: [{SEAT[0]}, {SEAT[1]}], trunkTip: [{WAND_TIP[0]}, {WAND_TIP[1]}], trunkHold: [{HOLD[0]}, {HOLD[1]}],
     mouth: [{MOUTH[0]}, {MOUTH[1]}], box: {BOX},
     cart: {{ ground: [{GROUND[0]}, {GROUND[1]}], seat: [{CART_SEAT[0]}, {CART_SEAT[1]}],
       wheels: [{', '.join(f'[{x}, {y}, {r}]' for x, y, r in WHEELS)}], tray: [{TRAY[0]}, {TRAY[1]}],
-      box: {CART_BOX} }} }};
+      antenna: [{ANTENNA[0]}, {ANTENNA[1]}], box: {CART_BOX} }} }};
 }})(typeof window !== 'undefined' ? (window.MR = window.MR || {{}}) : (globalThis.MR = globalThis.MR || {{}}));
 """
     with open(JS_OUT, 'w') as fh:
@@ -716,8 +862,8 @@ def write_points():
 
 
 # measured with tools/rin_sheet.js (union of opaque pixels); update if the art changes
-BOX = [45, 4, 298, 255]
-CART_BOX = [0, -74, 338, 232]
+BOX = [40, 20, 299, 255]
+CART_BOX = [1, -70, 335, 232]
 
 
 def main():

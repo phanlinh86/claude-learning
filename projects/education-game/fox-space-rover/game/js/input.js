@@ -1,5 +1,5 @@
-/* Rin's Bakery Delivery — MR.Input: one-finger DRAG input (hold Rin's cart and steer it along the icing road; a tap on a
- * house / the road auto-drives there; a tap on the cart honks) + kid-proofing + parent hold-gate.
+/* Rin's Moon Rover — MR.Input: one-finger DRAG input (hold Rin's moon rover (`cart`) and steer it along the moon road; a tap on
+ * a dome (`house`) / the road auto-drives there; a tap on the rover beeps (`honk`)) + kid-proofing + parent hold-gate.
  *
  * ============================================================================================================
  *  CALLBACK SIGNATURE (read this first — the old pitfall: callbacks passed (x, y) while main read p.x, so no child

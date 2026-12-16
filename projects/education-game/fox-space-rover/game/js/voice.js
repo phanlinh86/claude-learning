@@ -1,4 +1,4 @@
-/* Rin's Bakery Delivery — MR.Voice: Rin the baby elephant baker talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Rin's Moon Rover — MR.Voice: Rin the baby fox astronaut talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   MR.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   MR.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -10,7 +10,7 @@
  *   MR.Voice.log  — every line Rin said (also when muted / at test speed): { t, lang, text }; mirrored to MR.debug.voiceLog
  *   MR.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech: letter names, + − =); pure, unit-tested
  *     "Rin" (EN + VI lines; VI titles "Cáo Rin") is spoken as written: ordinary syllables for the voices (docs/VOICE.md §0).
- *   MR.Voice.RATE / MR.Voice.PITCH  → 0.9 / 1.2 (Rin's voice; per line overridable with opts.rate / opts.pitch)
+ *   MR.Voice.RATE / MR.Voice.PITCH  → 0.9 / 1.25 (Rin's voice; per line overridable with opts.rate / opts.pitch)
  *   MR.Voice.throttle(name, ms) → true at most once per `ms` per name (cooldowns: honk ≤ 1 per 2 s, poke, fork …)
  *   MR.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *   MR.Voice.setSpeed(n)        → test speed (?speed=N): n > 1 → LOG ONLY, nothing is spoken (say resolves 'speed');
@@ -45,10 +45,10 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Rin is a cheerful baby elephant: pitch 1.2 (young and bright without going squeaky — iOS voices
+  // Rin is a cheerful baby fox astronaut: pitch 1.25 (young and bright without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese
   // tones smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
-  var RATE = 0.9, PITCH = 1.2, MAXQ = 2, MAXQP = 6, STALE_MS = 5000;
+  var RATE = 0.9, PITCH = 1.25, MAXQ = 2, MAXQP = 6, STALE_MS = 5000;
   // fix round 1 (QA P2-1): at most MAXQ waiting NON-priority lines (oldest dropped first); priority lines (prompts, count numbers,
   // the wrong / teaching line) are never dropped for a normal line — only past MAXQP, and then never a prompt (opts.prompt)
 

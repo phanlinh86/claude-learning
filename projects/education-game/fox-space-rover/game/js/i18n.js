@@ -1,30 +1,32 @@
-/* Rin's Bakery Delivery — MR.I18N (English + Vietnamese). Rin (written and spoken "Rin" in both languages; VI titles
- * "Cáo Rin") is a cheerful baby elephant baker. She drives a little bakery cart along an icing road from her bakery to the
- * gingerbread houses of a cookie town; every order goes to EXACTLY ONE house (DESIGN §5.1). The child drags the cart to the
- * right house (a tap on a house / the road also drives there). "Rin" is two ordinary syllables for every voice: no TTS rewrite.
+/* Rin's Moon Rover — MR.I18N (English + Vietnamese). Rin (written and spoken "Rin" in both languages; VI titles "Cáo Rin")
+ * is a cheerful baby fox astronaut. She drives a little moon rover along a glowing moon road from her rocket base to the
+ * moon-base domes of a little planet (Blossom / Sunny / Leafy / Snowy Planet); every order goes to EXACTLY ONE dome
+ * (DESIGN §0, §5.1). The child drags the rover to the right dome (a tap on a dome / the road also drives there). "Rin" is two
+ * ordinary syllables for every voice: no TTS rewrite. Code identifiers stay from the inherited contract (house = a dome,
+ * cart = the rover, `cookies` = the counting stars, {cookieWord} = "stars" / "ngôi sao", treat = a space parcel).
  *
  *   MR.I18N.t(lang, key, params?, rng?)               → string (a random wording; rng.next() / rng() / Math.random)
- *   MR.I18N.ask(lang, promptKey, params, {first, rng, cargo}) → the order ("Take the red cupcake to the red house!");
- *       first:true → the chapter's round-0 form ("Ding! A red cupcake is ready! Drive it to the RED house!")
+ *   MR.I18N.ask(lang, promptKey, params, {first, rng, cargo}) → the order ("Take the red moon gem to the red dome!");
+ *       first:true → the chapter's round-0 form ("Beep! A red moon gem is ready! Drive it to the RED dome!")
  *   MR.I18N.name(lang, kind, value)                   → kinds: color (vi "màu đỏ"), hue (bare "đỏ"), shape, shapes, treat
- *       (obj / toy aliases: "cupcake" / "bánh cupcake"), treatWord / objWord (the bare noun: "cupcake"), thing (a thing object),
- *       cookies (n → "3 cookies" / "3 cái bánh quy"), dots (n), animal, animals, word (bare animal noun), who, home, homeAt,
+ *       (obj / toy aliases: "moon gem" / "viên đá mặt trăng"), treatWord / objWord (the bare noun), thing (a thing object),
+ *       `cookies` (n → "3 stars" / "3 ngôi sao"), dots (n), animal, animals, word (bare animal noun), who, home, homeAt,
  *       lives, number / n (0–20), letter, lower, initial (a thing / animal / treat → its FIRST LETTER), sum, diff, parity,
- *       size, season (0..3 | spring…), text / tile, house (a house sign thing → "the red house" / "nhà màu đỏ")
+ *       size, season (0..3 | spring…), text / tile, house (a dome sign thing → "the red dome" / "mái vòm màu đỏ")
  *   MR.I18N.words(lang, kind, value)                  → accepted spoken forms (lower-case, + no-diacritic forms, digits)
  *   MR.I18N.choiceWords(lang, choice)                 → spoken forms of a Talk choice {id, thing}
  *   MR.I18N.initial(lang, kind, value | thing)        → first letter of the BARE noun (no classifier, diacritics → base)
- *   MR.I18N.bareWord(lang, kind, value | thing)       → that bare noun ("cow" / "bò", "cupcake" / "cupcake")
+ *   MR.I18N.bareWord(lang, kind, value | thing)       → that bare noun ("cow" / "bò", "moon gem" / "đá mặt trăng")
  *   MR.I18N.phrase(lang, thing, opts?) / sayName(lang, thing) → a thing named for a sentence
- *   MR.I18N.house(lang, sign, ruleKind?)              → a house named by its sign ("house number 3", "the cow’s house")
+ *   MR.I18N.house(lang, sign, ruleKind?)              → a dome named by its sign ("dome number 3", "the cow’s dome")
  *   MR.I18N.sayRight(lang, e, rng?)  sayWrong(lang, e, rng?)  sayWrongHint(lang, e, rng?)
- *   MR.I18N.sayCount(lang, i)  sayCountRun(lang, n, kind 'cookies'|'dots')  countList(lang, n)
+ *   MR.I18N.sayCount(lang, i)  sayCountRun(lang, n, kind 'cookies'|'stars'|'dots')  countList(lang, n)
  *   MR.I18N.talkWrong(lang, choice | kind, value, talk?)  speech(lang, text)  setChild(name) …
  *
  * Event `e` for sayRight = the world `right` event {houseId, cargo, left, home?, count?} + from main {topic, promptKey, params,
  * sign (world.houseById(e.houseId).sign), cargo (world.orderObj.cargo when the event has none)}.
  * sayWrong: the world `wrong` event {houseId, got:{nameKind, nameValue}, want, streak} + sign + cargo + topic/promptKey/params.
- * Without `sign` the house is rebuilt from `got`; without `cargo` the cargo is rebuilt from the order's params.
+ * Without `sign` the dome is rebuilt from `got`; without `cargo` the cargo is rebuilt from the order's params.
  * Rule kinds: color, shape, size, n (count), animal, home, letter, lower, initial, sum, diff, parity.
  * {child}: with an empty name, wordings containing {child} are skipped ("bé {child}" → "bé", ", {child}!" → "!").
  * Never negative: no "wrong", "no", "sai", "không đúng" … (tested).
@@ -35,8 +37,12 @@
   var LANGS = ['en', 'vi'];
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'oval', 'rect', 'diamond'];
-  var TREATS = ['cupcake', 'macaron', 'donut', 'cakepop', 'jelly'];
-  var TREATS_ALL = TREATS.concat(['cake', 'cookie']);          // + the size topic's cake and the plain cookie
+  var TREATS = ['gem', 'planetball', 'rocket', 'lantern', 'balloon'];   // the space parcels (DESIGN §0.3)
+  var TREATS_ALL = TREATS.concat(['star']);                    // + one plain star (a counting star as a parcel)
+  // LEGACY aliases: keys of the inherited contract that content.js / render.js may still send → the space parcel
+  var TREAT_ALIAS = { cupcake: 'gem', macaron: 'planetball', donut: 'rocket', cakepop: 'lantern', jelly: 'balloon', cake: 'gem', cookie: 'star', // LEGACY
+    cookies: 'star', stars: 'star', biscuit: 'star', moongem: 'gem', crystal: 'gem', planet: 'planetball', toyrocket: 'rocket', // LEGACY
+    starlantern: 'lantern', parcel: 'treat' };
   var ANIMALS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'crab', 'penguin', 'lion', 'monkey', 'fishbowl'];
   var HOMES = ['farm', 'sea', 'ice', 'savanna', 'jungle'];
   var ANIMAL_HOME = { cow: 'farm', pig: 'farm', sheep: 'farm', duck: 'farm', hen: 'farm', horse: 'farm', goat: 'farm',
@@ -47,7 +53,7 @@
   var THING_KINDS = ['treat', 'shape', 'cookies', 'dots', 'tile', 'animal', 'home', 'blob'];
   var MAX_COUNT = 20;
   // VI classifiers dropped for the 'initial' topic (DESIGN §5.1); EN articles
-  var CLASSIFIERS = { en: ['the', 'a', 'an'], vi: ['con', 'cái', 'quả', 'chiếc', 'cây', 'bông', 'bánh'] };
+  var CLASSIFIERS = { en: ['the', 'a', 'an'], vi: ['con', 'cái', 'quả', 'chiếc', 'cây', 'bông', 'viên'] };
 
   // ---------------------------------------------------------------- names
   var NAMES = { en: {}, vi: {} };
@@ -63,12 +69,13 @@
   NAMES.en.shapes = { circle: 'circles', square: 'squares', triangle: 'triangles', star: 'stars', heart: 'hearts', oval: 'ovals',
     rect: 'rectangles', diamond: 'diamonds' };
   NAMES.vi.shapes = NAMES.vi.shape;
-  NAMES.en.treat = { cupcake: 'cupcake', macaron: 'macaron', donut: 'donut', cakepop: 'cake pop', jelly: 'jelly', cake: 'cake',
-    cookie: 'cookie', treat: 'treat' };
-  NAMES.vi.treat = { cupcake: 'bánh cupcake', macaron: 'bánh macaron', donut: 'bánh donut', cakepop: 'kẹo bánh',
-    jelly: 'thạch rau câu', cake: 'bánh kem', cookie: 'bánh quy', treat: 'bánh' };
-  NAMES.en.treats = { cupcake: 'cupcakes', macaron: 'macarons', donut: 'donuts', cakepop: 'cake pops', jelly: 'jellies',
-    cake: 'cakes', cookie: 'cookies', treat: 'treats' };
+  // the space parcels; size topic = a big / little moon gem; 'treat' = a parcel of any kind
+  NAMES.en.treat = { gem: 'moon gem', planetball: 'planet ball', rocket: 'toy rocket', lantern: 'star lantern', balloon: 'balloon',
+    star: 'star', treat: 'parcel' };
+  NAMES.vi.treat = { gem: 'viên đá mặt trăng', planetball: 'quả bóng hành tinh', rocket: 'tên lửa đồ chơi',
+    lantern: 'đèn lồng ngôi sao', balloon: 'quả bóng bay', star: 'ngôi sao', treat: 'gói quà' };
+  NAMES.en.treats = { gem: 'moon gems', planetball: 'planet balls', rocket: 'toy rockets', lantern: 'star lanterns',
+    balloon: 'balloons', star: 'stars', treat: 'parcels' };
   NAMES.vi.treats = NAMES.vi.treat;
   NAMES.en.animal = { cow: 'cow', pig: 'pig', sheep: 'sheep', duck: 'duck', hen: 'hen', horse: 'horse', goat: 'goat',
     crab: 'crab', penguin: 'penguin', lion: 'lion', monkey: 'monkey', fishbowl: 'goldfish' };
@@ -96,8 +103,9 @@
   NAMES.vi.parity = { odd: 'lẻ', even: 'chẵn' };
   NAMES.en.season = { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' };
   NAMES.vi.season = { spring: 'mùa xuân', summer: 'mùa hè', autumn: 'mùa thu', winter: 'mùa đông' };
-  var NOUN = { en: { dot: ['dot', 'dots'], cookie: ['cookie', 'cookies'] },
-    vi: { dot: ['chấm', 'chấm'], cookie: ['cái bánh quy', 'cái bánh quy'] } };
+  // 'star' = the counting stars (the inherited `cookies` thing; {cookieWord} in the strings)
+  var NOUN = { en: { dot: ['dot', 'dots'], star: ['star', 'stars'] },
+    vi: { dot: ['chấm', 'chấm'], star: ['ngôi sao', 'ngôi sao'] } };
 
   var NUM = {
     en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -145,10 +153,11 @@
         triangle: ['triangle', 'try angle', 'triangles'], star: ['star', 'stars'], heart: ['heart', 'hearts', 'hart', 'love'],
         rect: ['rectangle', 'rectangles', 'long box'], oval: ['oval', 'ovals', 'egg shape'], diamond: ['diamond', 'diamonds'] },
       size: { big: ['big', 'large', 'huge', 'bigger', 'giant'], small: ['little', 'small', 'tiny', 'smaller', 'baby'] },
-      treat: { cupcake: ['cupcake', 'cup cake', 'cupcakes', 'muffin'], macaron: ['macaron', 'macaroon', 'macarons'],
-        donut: ['donut', 'doughnut', 'donuts', 'doughnuts'], cakepop: ['cake pop', 'cakepop', 'cake pops', 'lollipop'],
-        jelly: ['jelly', 'jello', 'jelly cup', 'jellies'], cake: ['cake', 'birthday cake', 'cakes'],
-        cookie: ['cookie', 'cookies', 'biscuit'] },
+      treat: { gem: ['moon gem', 'gem', 'gems', 'moon gems', 'crystal', 'jewel', 'moon rock'],
+        planetball: ['planet ball', 'planet', 'planet balls', 'ring ball', 'ball'],
+        rocket: ['toy rocket', 'rocket', 'rockets', 'spaceship', 'rocket ship'],
+        lantern: ['star lantern', 'lantern', 'lanterns', 'lamp'],
+        balloon: ['balloon', 'balloons', 'baloon', 'ballon'], star: ['star', 'stars', 'little star'] },
       animal: { cow: ['cow', 'cows', 'moo', 'moo cow'], pig: ['pig', 'piggy', 'pigs', 'oink', 'piglet'],
         sheep: ['sheep', 'lamb', 'baa', 'sheepy'], duck: ['duck', 'ducky', 'duckie', 'ducks', 'quack'],
         hen: ['hen', 'chicken', 'hens', 'cluck'], horse: ['horse', 'horsey', 'horsie', 'horses', 'pony', 'neigh'],
@@ -170,10 +179,11 @@
         star: ['ngôi sao', 'sao', 'hình ngôi sao', 'hình sao'], heart: ['trái tim', 'tim', 'hình trái tim', 'hình tim'],
         rect: ['chữ nhật', 'hình chữ nhật'], oval: ['bầu dục', 'hình bầu dục'], diamond: ['hình thoi', 'thoi'] },
       size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn', 'to nhất'], small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'nhỏ nhất'] },
-      treat: { cupcake: ['bánh cupcake', 'cupcake', 'bánh cốc', 'cắp kếch'], macaron: ['bánh macaron', 'macaron', 'ma ca rông'],
-        donut: ['bánh donut', 'donut', 'bánh vòng', 'đô nắt', 'bánh rán'], cakepop: ['kẹo bánh', 'cake pop', 'bánh que'],
-        jelly: ['thạch rau câu', 'thạch', 'rau câu'], cake: ['bánh kem', 'bánh sinh nhật', 'bánh gato', 'bánh ga tô'],
-        cookie: ['bánh quy', 'quy'] },
+      treat: { gem: ['viên đá mặt trăng', 'đá mặt trăng', 'viên đá', 'viên ngọc', 'ngọc', 'pha lê', 'đá quý'],
+        planetball: ['quả bóng hành tinh', 'bóng hành tinh', 'hành tinh', 'trái bóng hành tinh'],
+        rocket: ['tên lửa đồ chơi', 'tên lửa', 'hỏa tiễn', 'phi thuyền', 'con tên lửa'],
+        lantern: ['đèn lồng ngôi sao', 'đèn lồng', 'lồng đèn', 'đèn ông sao', 'đèn sao'],
+        balloon: ['quả bóng bay', 'bóng bay', 'trái bóng bay', 'bóng bay bay'], star: ['ngôi sao', 'sao', 'ngôi sao nhỏ'] },
       animal: { cow: ['con bò', 'bò', 'bò sữa', 'bò con'], pig: ['con heo', 'heo', 'con lợn', 'lợn', 'heo con', 'ụt ịt'],
         sheep: ['con cừu', 'cừu', 'cừu non', 'cừu con'], duck: ['con vịt', 'vịt', 'vịt con', 'cạp cạp'],
         hen: ['con gà mái', 'gà mái', 'con gà', 'gà', 'gà mẹ', 'cục tác'], horse: ['con ngựa', 'ngựa', 'ngựa con'],
@@ -200,11 +210,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Rin’s Bakery Delivery',
+      'ui.title': 'Rin’s Moon Rover',
       'ui.logo1': 'Rin’s',
-      'ui.logo2': 'Bakery Delivery',
-      'ui.subtitle': 'Drive the treats to the right houses!',
-      'ui.tagline': 'Drive the treats to the right houses!',
+      'ui.logo2': 'Moon Rover',
+      'ui.subtitle': 'Drive the parcels to the right domes!',
+      'ui.tagline': 'Drive the parcels to the right domes!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -228,141 +238,141 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Rin. Let’s deliver some treats!', 'Hi! I am Rin. Let’s deliver some treats!'],
+      'ui.welcome': ['Hi {child}! I am Rin. Let’s drive my moon rover!', 'Hi! I am Rin. Let’s drive my moon rover!'],
       'ui.micUnsupported': 'Voice answers are off on this device. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
       'ui.tapOrSay': 'Tap or say the answer!',
       'ui.listening': 'Rin is listening…',
       'ui.tapRin': 'Tap Rin to hear it again',
-      'ui.tapHint': 'Hold the cart and drive along the road',
-      'ui.doorHint': 'Drive to the right house',
+      'ui.tapHint': 'Hold the rover and drive along the moon road',
+      'ui.doorHint': 'Drive to the right dome',
       'ui.skip': 'Skip',
       'ui.gallery': 'Our deliveries',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
-      'topic.colors': 'Colour Treats',
-      'topic.shapes': 'Shape Cookies',
+      'topic.colors': 'Colour Parcels',
+      'topic.shapes': 'Shape Domes',
       'topic.size': 'Big and Little',
-      'topic.count': 'Counting Cookies',
+      'topic.count': 'Counting Stars',
       'topic.animals': 'Animal Friends',
-      'topic.letters': 'Letter Cookies',
+      'topic.letters': 'Letter Domes',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
       'topic.add': 'Adding Up',
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      'weather.0': ['Spring in the bakery!'],
-      'weather.1': ['Sunny summer!'],
-      'weather.2': ['Windy autumn!'],
-      'weather.3': ['Snowy winter!'],
+      'weather.0': ['Blossom Planet! It is spring!'],
+      'weather.1': ['Sunny Planet! Warm summer sun!'],
+      'weather.2': ['Leafy Planet! Whoosh, a solar wind!'],
+      'weather.3': ['Snowy Planet! Brr, it is winter!'],
 
       'odd': 'odd',
       'even': 'even',
 
-      'roadDone': ['Look, a new road!', 'Here is the cookie town!', 'The road is ready!'],
-      'wipe': ['Swish! A new town!', 'Here comes a new road!', 'Look, new houses!'],
-      'load': ['Ding! Ready!', 'Ding! Fresh from the oven!', 'Ding! Into the cart!'],
-      'back': ['Back to the bakery!', 'Toot toot, back we go!', 'Back for the next treat!'],
+      'roadDone': ['Look, a new moon road!', 'Here is the moon base!', 'The moon road is ready!'],
+      'wipe': ['Swish! A new moon base!', 'Here comes a new moon road!', 'Look, new domes!'],
+      'load': ['Beep! Ready!', 'Beep! The hatch is open!', 'Beep! Into the rover!'],
+      'back': ['Back to the rocket base!', 'Beep beep, back we go!', 'Back for the next parcel!'],
       'reverse': ['Beep beep! Back to the fork!', 'Beep beep! Let’s try another road!', 'Beep beep! Backing up!'],
       'fork': ['Which way?', 'Left or right?', 'Which road now?'],
-      'drag': ['Hold Rin’s cart and drive along the road!', 'Put your finger on the cart and drive!',
-        'Hold the cart and follow the road to the house!'],
-      'honk': ['Toot toot!', 'Toot toot! Here we go!', 'Toot! Toot!'],
-      'thanks': ['Thank you!', 'Thank you, Rin!', 'Yummy, thank you!'],
+      'drag': ['Hold Rin’s moon rover and drive along the moon road!', 'Put your finger on the rover and drive!',
+        'Hold the rover and follow the moon road to the dome!'],
+      'honk': ['Beep beep!', 'Beep beep! Here we go!', 'Beep beep! Awoo!'],
+      'thanks': ['Thank you, Rin!', 'Thank you so much!', 'Yay! Thank you, Rin!'],
 
-      'p.any': ['Drive the cart to a house!', 'Which house will you drive to?', 'Toot toot! Find the right house!'],
-      'p.colors': ['Take the {cargo} to the {color} house!', 'Where does the {cargo} go? Drive to the {color} house!',
-        'Vroom! The {cargo} goes to the {color} house!'],
-      'p.colors.first': ['Ding! A {cargo} is ready! Drive it to the {COLOR} house!'],
-      'p.shapes': ['Take the {shape} cookie to the {shape} house!', 'Who ordered the {shape} cookie? Drive to the {shape} house!',
-        'Find the house with the {shape}! Drive the cookie there!'],
-      'p.shapes.first': ['Ding! A {shape} cookie is ready! Drive it to the {shape} house!'],
-      'p.shapes5': ['Any colour is fine! Take the {shape} cookie to the {shape} house!',
-        'Look at the shapes! Drive the {shape} cookie to the {shape} house!',
-        'So many colours! Find the {shape} house and drive there!'],
-      'p.shapes5.first': ['Ding! A {shape} cookie! Lots of colours… look at the shapes! Drive to the {shape} house!'],
-      'p.size': ['Take the {size} {cargoWord} to the {size} house!', 'Vroom! The {size} {cargoWord} goes to the {size} house!',
-        'Where does the {size} {cargoWord} go? To the {size} house!'],
-      'p.size.first': ['Ding! A {SIZE} {cargoWord} is ready! Take it to the {size} house!'],
-      'p.count': ['Take {n} {cookieWord} to house number {n}!', 'We counted {n} {cookieWord}! Drive to house number {n}!',
-        'Who wants {n} {cookieWord}? House number {n}!'],
-      'p.count.first': ['Ding! The cookies are ready! Take {n} {cookieWord} to house number {n}!'],
-      'p.animal': ['Take the {animal} to her friend!', 'The {animal} wants to visit a friend! Find the {word} house!',
+      'p.any': ['Drive the rover to a dome!', 'Which dome will you drive to?', 'Beep beep! Find the right dome!'],
+      'p.colors': ['Take the {cargo} to the {color} dome!', 'Where does the {cargo} go? Drive to the {color} dome!',
+        'Vroom! The {cargo} goes to the {color} dome!'],
+      'p.colors.first': ['Beep! A {cargo} is ready! Drive it to the {COLOR} dome!'],
+      'p.shapes': ['Take the {shape} to the {shape} dome!', 'Who wants the {shape}? Drive to the {shape} dome!',
+        'Find the dome with the {shape}! Drive the parcel there!'],
+      'p.shapes.first': ['Beep! A {shape} is ready! Drive it to the {shape} dome!'],
+      'p.shapes5': ['Any colour is fine! Take the {shape} to the {shape} dome!',
+        'Look at the shapes! Drive the {shape} to the {shape} dome!',
+        'So many colours! Find the {shape} dome and drive there!'],
+      'p.shapes5.first': ['Beep! A {shape}! Lots of colours… look at the shapes! Drive to the {shape} dome!'],
+      'p.size': ['Take the {size} {cargoWord} to the {size} dome!', 'Vroom! The {size} {cargoWord} goes to the {size} dome!',
+        'Where does the {size} {cargoWord} go? To the {size} dome!'],
+      'p.size.first': ['Beep! A {SIZE} {cargoWord} is ready! Take it to the {size} dome!'],
+      'p.count': ['Take {n} {cookieWord} to dome number {n}!', 'We counted {n} {cookieWord}! Drive to dome number {n}!',
+        'Who wants {n} {cookieWord}? Dome number {n}!'],
+      'p.count.first': ['Beep! The stars are ready! Take {n} {cookieWord} to dome number {n}!'],
+      'p.animal': ['Take the {animal} to her friend!', 'The {animal} wants to visit a friend! Find the {word} dome!',
         'Where is the {word}’s friend? Drive there!'],
-      'p.animal.first': ['Ding! A friend jumps in! Take the {animal} to the {word} house!'],
+      'p.animal.first': ['Beep! A friend floats in! Take the {animal} to the {word} dome!'],
       'p.home': ['Take the {animal} home!', 'Where does the {animal} live? Drive there!',
-        'The {animal} wants to go home! Which house?'],
-      'p.home.first': ['Ding! A friend jumps in! Take the {animal} home!'],
-      'p.letters': ['Take letter {letter} to the house with letter {letter}!',
-        'Letter {letter} is ready! Drive to the letter {letter} house!', 'Who has letter {letter}? Drive the cookie there!'],
-      'p.letters.first': ['Ding! A letter cookie! Take letter {letter} to the house with letter {letter}!'],
-      'p.lower': ['Take big {letter} to small {lower}!', 'Big {letter} goes to the house with small {lower}!',
+        'The {animal} wants to go home! Which dome?'],
+      'p.home.first': ['Beep! A friend floats in! Take the {animal} home!'],
+      'p.letters': ['Take letter {letter} to the dome with letter {letter}!',
+        'Letter {letter} is ready! Drive to the letter {letter} dome!', 'Who has letter {letter}? Drive the parcel there!'],
+      'p.letters.first': ['Beep! A letter parcel! Take letter {letter} to the dome with letter {letter}!'],
+      'p.lower': ['Take big {letter} to small {lower}!', 'Big {letter} goes to the dome with small {lower}!',
         'Where is small {lower}? Drive big {letter} there!'],
-      'p.lower.first': ['Ding! Big letters and small letters! Take big {letter} to the house with small {lower}!'],
-      'p.initial': ['Listen: {word}! Drive to its first letter!', 'What does {word} start with? Find that letter house!',
-        'Take the {word} to the house with its first letter!'],
-      'p.initial.first': ['Ding! Listen to the name: {word}! Drive to the house with its first letter!'],
-      'p.add': ['Take {expr} to the house with the answer!', 'How much is {expr}? Drive to that number!',
-        'Let’s add! {expr} makes… which house?'],
-      'p.add.first': ['Ding! An adding cookie: {expr}! Drive it to the house with the answer!'],
-      'p.sub': ['Take {expr} to the house with the answer!', 'How much is {expr}? Drive to that number!',
-        'Let’s take away! {expr} makes… which house?'],
-      'p.sub.first': ['Ding! A take-away cookie: {expr}! Drive it to the house with the answer!'],
-      'p.oddeven': ['Count the cookies! Odd or even? Drive to the right house!',
-        'Odd or even? Take the cookies to the right house!', 'Let’s count the cookies! Is it odd or even?'],
-      'p.oddeven.first': ['Ding! The cookies are ready! Count them: odd or even? Drive to the right house!'],
+      'p.lower.first': ['Beep! Big letters and small letters! Take big {letter} to the dome with small {lower}!'],
+      'p.initial': ['Listen: {word}! Drive to its first letter!', 'What does {word} start with? Find that letter dome!',
+        'Take the {word} to the dome with its first letter!'],
+      'p.initial.first': ['Beep! Listen to the name: {word}! Drive to the dome with its first letter!'],
+      'p.add': ['Take {expr} to the dome with the answer!', 'How much is {expr}? Drive to that number!',
+        'Let’s add! {expr} makes… which dome?'],
+      'p.add.first': ['Beep! A number puzzle: {expr}! Drive it to the dome with the answer!'],
+      'p.sub': ['Take {expr} to the dome with the answer!', 'How much is {expr}? Drive to that number!',
+        'Let’s take away! {expr} makes… which dome?'],
+      'p.sub.first': ['Beep! A take-away puzzle: {expr}! Drive it to the dome with the answer!'],
+      'p.oddeven': ['Count the stars! Odd or even? Drive to the right dome!',
+        'Odd or even? Take the stars to the right dome!', 'Let’s count the stars! Is it odd or even?'],
+      'p.oddeven.first': ['Beep! The stars are ready! Count them: odd or even? Drive to the right dome!'],
 
-      'right.deliver': ['{cargo} for {house}!', 'Here you go! {cargo} for {house}!', 'Yum! {cargo} for {house}!'],
-      'right.count': ['{num} {cookieWord} for house number {n}!', 'Here you go! {num} {cookieWord} for house number {n}!',
-        'Yum! {num} {cookieWord} for house number {n}!'],
+      'right.deliver': ['{cargo} for {house}!', 'Here you go! {cargo} for {house}!', 'Whoosh! {cargo} for {house}!'],
+      'right.count': ['{num} {cookieWord} for dome number {n}!', 'Here you go! {num} {cookieWord} for dome number {n}!',
+        'Twinkle! {num} {cookieWord} for dome number {n}!'],
       'right.friend': ['The {animal} found her friend!', 'Hello, friend! The {animal} is here!', 'Hooray! The {word} friends are together!'],
       'right.home': ['{who} lives {home}!', 'Home sweet home! {who} lives {home}!', 'Yes! {who} lives {home}!'],
       'right.initial': ['{thing}! {word} starts with {first}!', 'Yes! {word} starts with {first}!', '{thing}! {first} is for {word}!'],
       'right.sum': ['{expr} makes {ans}!', 'Yes! {expr} is {ans}!', '{expr} makes {ans}! Super adding!'],
       'right.diff': ['{expr} makes {ans}!', 'Yes! {expr} is {ans}!', '{expr} makes {ans}! Super thinking!'],
       'right.parity': ['{num} is {parity}!', 'Yes! {num} is {parity}!', '{num} is an {parity} number!'],
-      'right.one': ['One more!', 'One more treat!', 'Just one more!'],
-      'right.more': ['More to deliver!', 'Next order!', 'Back for more!'],
-      'right.all': ['All delivered!', 'Every treat is delivered!', 'All done! Toot toot!'],
+      'right.one': ['One more!', 'One more parcel!', 'Just one more!'],
+      'right.more': ['More to deliver!', 'Next parcel!', 'Back for more!'],
+      'right.all': ['All delivered!', 'Every parcel is delivered!', 'All done! Beep beep!'],
       'right.any': ['Delivered! Yes!', 'You got it!', 'Yes! Here you go!'],
 
-      'wrong.is': ['This is {house}.', 'Look, this is {house}.', 'Knock knock! This is {house}.'],
+      'wrong.is': ['This is {house}.', 'Look, this is {house}.', 'Beep beep! This is {house}.'],
       'wrong.hint': ['Look at the glowing road!', 'Follow the little hand!', 'The shiny road goes there! Drive along it!'],
-      'wrong.any': ['Let’s look again!', 'Let’s try another house!', 'Hmm, let’s think again!', 'Keep going, you can do it!'],
-      'goal.color': ['The {cargoWord} is {color}!', 'Our {cargoWord} is {color}! Find the {color} house!', 'Let’s find the {color} house!'],
-      'goal.shape': ['We have a {shape} cookie!', 'Our cookie is a {shape}! Find the {shape} house!', 'Let’s find the {shape} house!'],
-      'goal.size': ['This {cargoWord} is {size}!', 'Our {cargoWord} is {size}! Find the {size} house!', 'Let’s find the {size} house!'],
-      'goal.n': ['We have {n} {cookieWord}!', 'Let’s count: {n} {cookieWord}! Find house number {n}!', 'Let’s find house number {n}!'],
-      'goal.animal': ['Let’s find the {word} house!', 'The {animal} wants her friend! Where is the {word} house?',
+      'wrong.any': ['Let’s look again!', 'Let’s try another dome!', 'Hmm, let’s think again!', 'Keep going, you can do it!'],
+      'goal.color': ['The {cargoWord} is {color}!', 'Our {cargoWord} is {color}! Find the {color} dome!', 'Let’s find the {color} dome!'],
+      'goal.shape': ['We have a {shape}!', 'Our parcel is a {shape}! Find the {shape} dome!', 'Let’s find the {shape} dome!'],
+      'goal.size': ['This {cargoWord} is {size}!', 'Our {cargoWord} is {size}! Find the {size} dome!', 'Let’s find the {size} dome!'],
+      'goal.n': ['We have {n} {cookieWord}!', 'Let’s count: {n} {cookieWord}! Find dome number {n}!', 'Let’s find dome number {n}!'],
+      'goal.animal': ['Let’s find the {word} dome!', 'The {animal} wants her friend! Where is the {word} dome?',
         'Where is the {word}’s friend?'],
-      'goal.home': ['{who} lives {home}!', '{who} lives {home}! Let’s find that house!', 'Where does {who} live? {home}!'],
-      'goal.letter': ['We have letter {letter}!', 'Our cookie is letter {letter}! Find letter {letter}!', 'Let’s find letter {letter}!'],
+      'goal.home': ['{who} lives {home}!', '{who} lives {home}! Let’s find that dome!', 'Where does {who} live? {home}!'],
+      'goal.letter': ['We have letter {letter}!', 'Our parcel is letter {letter}! Find letter {letter}!', 'Let’s find letter {letter}!'],
       'goal.lower': ['Big {letter} goes with small {lower}!', 'Let’s find small {lower}!', 'Where is small {lower}?'],
       'goal.initial': ['Listen: {word}! What does it start with?', 'Let’s say it slowly: {word}!', 'Listen again: {word}!'],
       'goal.sum': ['How much is {expr}?', 'Let’s count again: {expr}!', 'How much is {expr}? Let’s count on our fingers!'],
       'goal.diff': ['How much is {expr}?', 'Let’s count again: {expr}!', 'How much is {expr}? Let’s count on our fingers!'],
-      'goal.parity': ['We have {n} {cookieWord}!', 'Let’s count the cookies again!', 'We have {n} {cookieWord}! Odd or even?'],
-      'goal.any': ['Let’s look again!', 'Let’s try another house!', 'You can do it!'],
+      'goal.parity': ['We have {n} {cookieWord}!', 'Let’s count the stars again!', 'We have {n} {cookieWord}! Odd or even?'],
+      'goal.any': ['Let’s look again!', 'Let’s try another dome!', 'You can do it!'],
 
-      'poke': ['Hee hee! That tickles!', 'Hee hee! My trunk is wiggly!', 'Giggle, giggle!', 'Rin is happy!'],
-      'surprise.mouse': ['Look! A little mouse in the flour!', 'Who is peeking out of the flour sack?', 'A little mouse says hello!'],
-      'mouse.tap': ['Squeak squeak!', 'Hello, little mouse!', 'Squeak! A flour puff!'],
-      'surprise.bird': ['Look! A bird on the window!', 'Tweet! Who is that?', 'A little bird came to say hi!'],
-      'bird.tap': ['Tweet tweet!', 'The bird sings a song!', 'Tweet tweet! What a pretty song!'],
-      'surprise.snow': ['Look! Big snowflakes!', 'Snowflakes are falling!', 'Brr! Snowflakes!'],
+      'poke': ['Hee hee! That tickles!', 'Hee hee! My tail is wiggly!', 'Giggle, giggle!', 'Rin is happy!'],
+      'surprise.mouse': ['Look! A little robot! Beep boop!', 'Who is peeking out of the crater?', 'A little robot says hello! Beep boop!'],
+      'mouse.tap': ['Beep boop!', 'Hello, little robot!', 'Beep boop! It waves at you!'],
+      'surprise.bird': ['Look! A shooting star!', 'Twinkle! A shooting star is smiling!', 'A little shooting star came to say hi!'],
+      'bird.tap': ['Twinkle twinkle!', 'The shooting star sings a song!', 'Wheee! It does a loop!'],
+      'surprise.snow': ['Look! Big snowflakes!', 'Snowflakes on Snowy Planet!', 'Brr! Snowflakes!'],
       'snow.tap': ['Twinkle!', 'Sparkle, sparkle!', 'So pretty!'],
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Hooray!', 'Well done!', 'Lovely driving!'],
       'great': ['Great job, {child}!', 'You did it, {child}!', 'Wow, {child}, super driving!', 'What a delivery!',
         'You are so clever!', 'Hooray! Wonderful!'],
-      'party': ['Hooray, all delivered!', 'All the treats are delivered! Toot toot!', 'Hooray! Sprinkles for everyone!'],
+      'party': ['Awoo! All delivered!', 'Hooray, all delivered! Awoo!', 'Awoo! Sparkles for everyone!'],
       'hint': ['Psst! Look at the glowing road!', 'Follow the little hand!', 'Rin will help! Drive this way!',
-        'Look, this house is glowing!', 'The shiny road! Drive along it!'],
-      'idle': ['Rin is waiting! Your turn!', 'The treats are waiting for you!', 'I am here, {child}! Let’s drive!',
-        'Toot toot! Let’s play!', 'Your turn to drive!'],
+        'Look, this dome is glowing!', 'The shiny moon road! Drive along it!'],
+      'idle': ['Rin is waiting! Your turn!', 'The parcels are waiting for you!', 'I am here, {child}! Let’s drive!',
+        'Beep beep! Let’s play!', 'Your turn to drive!'],
 
       'talk.intro': 'Talk time!',
       'talk.color': 'What colour is this?',
@@ -376,7 +386,7 @@
       'talk.size': 'Which one is {size}?',
       'talk.sizeAny': 'Which one is the little one?',
       'talk.sizeWhich': 'Which one is {size}?',
-      'talk.count': 'How many cookies?',
+      'talk.count': 'How many stars?',
       'talk.countAny': 'How many are there?',
       'talk.home': 'Where does the {animal} live?',
       'talk.animals': 'Where does the {animal} live?',
@@ -410,15 +420,15 @@
       'talk.wrong.place': 'It lives {home}! Good try!',
       'talk.wrong.any': 'Good try! Let’s play more!',
 
-      'session.done': ['What a busy bakery day! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'So many treats delivered! {stars} stars!']
+      'session.done': ['What a busy day in space! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
+        'So many parcels delivered! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Cáo Rin Giao Bánh Ngọt',
+      'ui.title': 'Cáo Rin Lái Xe Vũ Trụ',
       'ui.logo1': 'Cáo Rin',
-      'ui.logo2': 'Giao Bánh Ngọt',
-      'ui.subtitle': 'Bé giúp Rin giao bánh đến đúng nhà nhé!',
-      'ui.tagline': 'Bé giúp Rin giao bánh đến đúng nhà nhé!',
+      'ui.logo2': 'Lái Xe Vũ Trụ',
+      'ui.subtitle': 'Bé giúp Rin lái xe vũ trụ đến đúng mái vòm nhé!',
+      'ui.tagline': 'Bé giúp Rin lái xe vũ trụ đến đúng mái vòm nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -442,142 +452,142 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là voi Rin. Mình cùng đi giao bánh nhé!',
-        'Chào bé! Mình là voi Rin. Mình cùng đi giao bánh nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là cáo Rin. Mình cùng lái xe vũ trụ nhé!',
+        'Chào bé! Mình là cáo Rin. Mình cùng lái xe vũ trụ nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
       'ui.tapOrSay': 'Bé chạm hoặc nói đáp án nhé!',
       'ui.listening': 'Rin đang nghe…',
       'ui.tapRin': 'Chạm vào Rin để nghe lại nhé',
-      'ui.tapHint': 'Bé giữ xe rồi chạy theo con đường nhé',
-      'ui.doorHint': 'Bé chạy đến đúng nhà nhé',
+      'ui.tapHint': 'Bé giữ xe vũ trụ rồi chạy theo đường mặt trăng nhé',
+      'ui.doorHint': 'Bé lái xe đến đúng mái vòm nhé',
       'ui.skip': 'Bỏ qua',
-      'ui.gallery': 'Bánh bé đã giao',
+      'ui.gallery': 'Quà bé đã giao',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
-      'topic.colors': 'Bánh sắc màu',
-      'topic.shapes': 'Bánh quy hình khối',
+      'topic.colors': 'Quà sắc màu',
+      'topic.shapes': 'Mái vòm hình khối',
       'topic.size': 'To và nhỏ',
-      'topic.count': 'Đếm bánh quy',
+      'topic.count': 'Đếm ngôi sao',
       'topic.animals': 'Các bạn thú',
-      'topic.letters': 'Bánh quy chữ cái',
+      'topic.letters': 'Mái vòm chữ cái',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
       'topic.add': 'Phép cộng',
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': ['Mùa xuân ở tiệm bánh!'],
-      'weather.1': ['Mùa hè nắng đẹp!'],
-      'weather.2': ['Mùa thu lộng gió!'],
-      'weather.3': ['Mùa đông có tuyết!'],
+      'weather.0': ['Hành tinh Hoa! Mùa xuân đến rồi!'],
+      'weather.1': ['Hành tinh Nắng! Mùa hè nắng ấm!'],
+      'weather.2': ['Hành tinh Lá! Vù vù, gió mặt trời thổi!'],
+      'weather.3': ['Hành tinh Tuyết! Brr, mùa đông rồi!'],
 
       'odd': 'lẻ',
       'even': 'chẵn',
 
-      'roadDone': ['Nhìn kìa, đường mới nè!', 'Thị trấn bánh quy đây rồi!', 'Con đường xong rồi nè!'],
-      'wipe': ['Vèo! Thị trấn mới nè!', 'Con đường mới đến rồi!', 'Nhìn kìa, nhà mới!'],
-      'load': ['Ting! Xong rồi!', 'Ting! Bánh mới ra lò!', 'Ting! Lên xe nào!'],
-      'back': ['Về tiệm bánh nào!', 'Bim bim, mình về nhé!', 'Về lấy bánh tiếp nào!'],
+      'roadDone': ['Nhìn kìa, đường mặt trăng mới nè!', 'Trạm mặt trăng đây rồi!', 'Đường mặt trăng sáng rồi nè!'],
+      'wipe': ['Vèo! Trạm mặt trăng mới nè!', 'Đường mặt trăng mới đến rồi!', 'Nhìn kìa, mái vòm mới!'],
+      'load': ['Bíp! Xong rồi!', 'Bíp! Cửa hầm mở rồi!', 'Bíp! Lên xe nào!'],
+      'back': ['Về trạm tên lửa nào!', 'Bíp bíp, mình về nhé!', 'Về lấy quà tiếp nào!'],
       'reverse': ['Bíp bíp! Lùi về ngã ba nào!', 'Bíp bíp! Mình thử đường khác nhé!', 'Bíp bíp! Lùi xe nào!'],
       'fork': ['Đi đường nào nhỉ?', 'Bên này hay bên kia?', 'Đường nào đây bé?'],
-      'drag': ['Bé giữ xe của Rin rồi chạy theo con đường nhé!', 'Bé đặt ngón tay lên xe rồi chạy nhé!',
-        'Bé giữ xe và đi theo con đường đến ngôi nhà nhé!'],
-      'honk': ['Bim bim!', 'Bim bim! Đi nào!', 'Bim! Bim!'],
-      'thanks': ['Cảm ơn Rin!', 'Cảm ơn bé nhé!', 'Ngon quá, cảm ơn nha!'],
+      'drag': ['Bé giữ xe vũ trụ của Rin rồi chạy theo đường mặt trăng nhé!', 'Bé đặt ngón tay lên xe rồi chạy nhé!',
+        'Bé giữ xe và đi theo đường mặt trăng đến mái vòm nhé!'],
+      'honk': ['Bíp bíp!', 'Bíp bíp! Đi nào!', 'Bíp bíp! A-hú!'],
+      'thanks': ['Cảm ơn Rin!', 'Cảm ơn bé nhiều nhé!', 'Tuyệt quá! Cảm ơn Rin nha!'],
 
-      'p.any': ['Bé chạy xe đến một ngôi nhà nhé!', 'Bé chạy đến nhà nào nhỉ?', 'Bim bim! Bé tìm đúng nhà nhé!'],
-      'p.colors': ['Bé chở {cargo} đến ngôi nhà {color} nhé!', '{cargo} đi đâu nhỉ? Bé chạy đến ngôi nhà {color} nhé!',
-        'Bim bim! Bé giao {cargo} đến nhà {color} nào!'],
-      'p.colors.first': ['Ting! {cargo} xong rồi! Bé chở đến ngôi nhà {COLOR} nhé!'],
-      'p.shapes': ['Bé chở bánh quy {shape} đến nhà {shape} nhé!', 'Nhà nào có {shape} nhỉ? Bé chở bánh quy {shape} đến đó nhé!',
-        'Bé tìm ngôi nhà có {shape} rồi chạy đến đó nào!'],
-      'p.shapes.first': ['Ting! Bánh quy {shape} xong rồi! Bé chở đến nhà {shape} nhé!'],
-      'p.shapes5': ['Màu nào cũng được! Bé chở bánh quy {shape} đến nhà {shape} nhé!',
-        'Bé nhìn hình nhé! Chở bánh quy {shape} đến nhà {shape} nào!',
-        'Nhiều màu quá! Bé tìm nhà {shape} rồi chạy đến đó nhé!'],
-      'p.shapes5.first': ['Ting! Bánh quy {shape} xong rồi! Nhiều màu quá… bé nhìn hình nhé! Chạy đến nhà {shape} nào!'],
-      'p.size': ['Bé chở {cargoWord} {size} đến ngôi nhà {size} nhé!', 'Bim bim! {cargoWord} {size} đi đến nhà {size} nào!',
-        '{cargoWord} {size} đi đâu nhỉ? Bé chở đến nhà {size} nhé!'],
-      'p.size.first': ['Ting! {cargoWord} {SIZE} xong rồi! Bé chở đến ngôi nhà {size} nhé!'],
-      'p.count': ['Bé chở {n} {cookieWord} đến nhà số {n} nhé!', 'Mình đếm được {n} {cookieWord}! Bé chạy đến nhà số {n} nào!',
-        'Ai đặt {n} {cookieWord} nhỉ? Nhà số {n} đó bé!'],
-      'p.count.first': ['Ting! Bánh quy ra lò rồi! Bé chở {n} {cookieWord} đến nhà số {n} nhé!'],
-      'p.animal': ['Bé chở {animal} đến nhà bạn {word} nhé!', '{animal} muốn đi thăm bạn! Nhà bạn {word} ở đâu nhỉ?',
+      'p.any': ['Bé lái xe đến một mái vòm nhé!', 'Bé lái xe đến mái vòm nào nhỉ?', 'Bíp bíp! Bé tìm đúng mái vòm nhé!'],
+      'p.colors': ['Bé chở {cargo} đến mái vòm {color} nhé!', '{cargo} đi đâu nhỉ? Bé lái xe đến mái vòm {color} nhé!',
+        'Bíp bíp! Bé giao {cargo} đến mái vòm {color} nào!'],
+      'p.colors.first': ['Bíp! {cargo} xong rồi! Bé lái xe đến mái vòm {COLOR} nhé!'],
+      'p.shapes': ['Bé chở {shape} đến mái vòm {shape} nhé!', 'Mái vòm nào có {shape} nhỉ? Bé chở {shape} đến đó nhé!',
+        'Bé tìm mái vòm có {shape} rồi lái xe đến đó nào!'],
+      'p.shapes.first': ['Bíp! {shape} xong rồi! Bé chở đến mái vòm {shape} nhé!'],
+      'p.shapes5': ['Màu nào cũng được! Bé chở {shape} đến mái vòm {shape} nhé!',
+        'Bé nhìn hình nhé! Chở {shape} đến mái vòm {shape} nào!',
+        'Nhiều màu quá! Bé tìm mái vòm {shape} rồi lái xe đến đó nhé!'],
+      'p.shapes5.first': ['Bíp! {shape} xong rồi! Nhiều màu quá… bé nhìn hình nhé! Lái xe đến mái vòm {shape} nào!'],
+      'p.size': ['Bé chở {cargoWord} {size} đến mái vòm {size} nhé!', 'Bíp bíp! {cargoWord} {size} đi đến mái vòm {size} nào!',
+        '{cargoWord} {size} đi đâu nhỉ? Bé chở đến mái vòm {size} nhé!'],
+      'p.size.first': ['Bíp! {cargoWord} {SIZE} xong rồi! Bé chở đến mái vòm {size} nhé!'],
+      'p.count': ['Bé chở {n} {cookieWord} đến mái vòm số {n} nhé!', 'Mình đếm được {n} {cookieWord}! Bé lái xe đến mái vòm số {n} nào!',
+        'Ai muốn {n} {cookieWord} nhỉ? Mái vòm số {n} đó bé!'],
+      'p.count.first': ['Bíp! Ngôi sao đến rồi! Bé chở {n} {cookieWord} đến mái vòm số {n} nhé!'],
+      'p.animal': ['Bé chở {animal} đến mái vòm của bạn {word} nhé!', '{animal} muốn đi thăm bạn! Mái vòm của bạn {word} ở đâu nhỉ?',
         'Bạn {word} đang chờ đó! Bé chở {animal} đến nhé!'],
-      'p.animal.first': ['Ting! Có bạn lên xe rồi! Bé chở {animal} đến nhà bạn {word} nhé!'],
+      'p.animal.first': ['Bíp! Có bạn lên xe rồi! Bé chở {animal} đến mái vòm của bạn {word} nhé!'],
       'p.home': ['Đưa {animal} về nhà nào!', '{animal} sống ở đâu nhỉ? Bé chở bạn ấy về nhé!',
-        '{animal} muốn về nhà! Bé chạy đến nhà nào nhỉ?'],
-      'p.home.first': ['Ting! Có bạn lên xe rồi! Bé đưa {animal} về nhà nhé!'],
-      'p.letters': ['Bé chở chữ {letter} đến nhà có chữ {letter} nhé!', 'Chữ {letter} xong rồi! Bé tìm nhà chữ {letter} nào!',
-        'Nhà nào có chữ {letter} nhỉ? Bé chở bánh đến đó nhé!'],
-      'p.letters.first': ['Ting! Bánh quy chữ cái xong rồi! Bé chở chữ {letter} đến nhà có chữ {letter} nhé!'],
-      'p.lower': ['Bé chở chữ {letter} hoa đến nhà chữ {lower} thường nhé!', 'Chữ {letter} hoa đi tìm chữ {lower} thường! Bé chạy đến đó nào!',
+        '{animal} muốn về nhà! Bé lái xe đến mái vòm nào nhỉ?'],
+      'p.home.first': ['Bíp! Có bạn lên xe rồi! Bé đưa {animal} về nhà nhé!'],
+      'p.letters': ['Bé chở chữ {letter} đến mái vòm có chữ {letter} nhé!', 'Chữ {letter} xong rồi! Bé tìm mái vòm chữ {letter} nào!',
+        'Mái vòm nào có chữ {letter} nhỉ? Bé chở đến đó nhé!'],
+      'p.letters.first': ['Bíp! Gói quà chữ cái xong rồi! Bé chở chữ {letter} đến mái vòm có chữ {letter} nhé!'],
+      'p.lower': ['Bé chở chữ {letter} hoa đến mái vòm chữ {lower} thường nhé!', 'Chữ {letter} hoa đi tìm chữ {lower} thường! Bé lái xe đến đó nào!',
         'Chữ {lower} thường ở đâu nhỉ? Bé chở chữ {letter} hoa đến nhé!'],
-      'p.lower.first': ['Ting! Có chữ hoa, có chữ thường! Bé chở chữ {letter} hoa đến nhà chữ {lower} thường nhé!'],
-      'p.initial': ['Bé nghe nè: {word}! Bé chạy đến chữ cái đầu tiên nhé!', '{word} bắt đầu bằng chữ gì nhỉ? Bé tìm nhà chữ đó nào!',
-        'Bé chở {word} đến nhà có chữ cái đầu của tên nhé!'],
-      'p.initial.first': ['Ting! Bé nghe tên nhé: {word}! Bé chạy đến nhà có chữ cái đầu tiên nhé!'],
-      'p.add': ['Bé chở {expr} đến nhà có kết quả nhé!', '{expr} bằng mấy nhỉ? Bé chạy đến số đó nào!',
-        'Mình cộng nào! {expr} bằng… nhà nào nhỉ?'],
-      'p.add.first': ['Ting! Bánh quy phép cộng: {expr}! Bé chở đến nhà có kết quả nhé!'],
-      'p.sub': ['Bé chở {expr} đến nhà có kết quả nhé!', '{expr} bằng mấy nhỉ? Bé chạy đến số đó nào!',
-        'Mình trừ nào! {expr} bằng… nhà nào nhỉ?'],
-      'p.sub.first': ['Ting! Bánh quy phép trừ: {expr}! Bé chở đến nhà có kết quả nhé!'],
-      'p.oddeven': ['Bé đếm bánh quy nhé! Số chẵn hay số lẻ? Bé chạy đến đúng nhà nào!',
-        'Chẵn hay lẻ nhỉ? Bé chở bánh quy đến đúng nhà nhé!', 'Mình đếm bánh quy nào! Chẵn hay lẻ đây bé?'],
-      'p.oddeven.first': ['Ting! Bánh quy ra lò rồi! Bé đếm xem chẵn hay lẻ rồi chạy đến đúng nhà nhé!'],
+      'p.lower.first': ['Bíp! Có chữ hoa, có chữ thường! Bé chở chữ {letter} hoa đến mái vòm chữ {lower} thường nhé!'],
+      'p.initial': ['Bé nghe nè: {word}! Bé lái xe đến chữ cái đầu tiên nhé!', '{word} bắt đầu bằng chữ gì nhỉ? Bé tìm mái vòm chữ đó nào!',
+        'Bé chở {word} đến mái vòm có chữ cái đầu của tên nhé!'],
+      'p.initial.first': ['Bíp! Bé nghe tên nhé: {word}! Bé lái xe đến mái vòm có chữ cái đầu tiên nhé!'],
+      'p.add': ['Bé chở {expr} đến mái vòm có kết quả nhé!', '{expr} bằng mấy nhỉ? Bé lái xe đến số đó nào!',
+        'Mình cộng nào! {expr} bằng… mái vòm nào nhỉ?'],
+      'p.add.first': ['Bíp! Câu đố phép cộng: {expr}! Bé chở đến mái vòm có kết quả nhé!'],
+      'p.sub': ['Bé chở {expr} đến mái vòm có kết quả nhé!', '{expr} bằng mấy nhỉ? Bé lái xe đến số đó nào!',
+        'Mình trừ nào! {expr} bằng… mái vòm nào nhỉ?'],
+      'p.sub.first': ['Bíp! Câu đố phép trừ: {expr}! Bé chở đến mái vòm có kết quả nhé!'],
+      'p.oddeven': ['Bé đếm ngôi sao nhé! Số chẵn hay số lẻ? Bé lái xe đến đúng mái vòm nào!',
+        'Chẵn hay lẻ nhỉ? Bé chở ngôi sao đến đúng mái vòm nhé!', 'Mình đếm ngôi sao nào! Chẵn hay lẻ đây bé?'],
+      'p.oddeven.first': ['Bíp! Ngôi sao đến rồi! Bé đếm xem chẵn hay lẻ rồi lái xe đến đúng mái vòm nhé!'],
 
-      'right.deliver': ['{cargo} cho {house}!', 'Của bạn đây! {cargo} cho {house}!', 'Ngon quá! {cargo} cho {house}!'],
-      'right.count': ['{num} {cookieWord} cho nhà số {n}!', 'Của bạn đây! {num} {cookieWord} cho nhà số {n}!',
-        'Ngon quá! {num} {cookieWord} cho nhà số {n}!'],
+      'right.deliver': ['{cargo} cho {house}!', 'Của bạn đây! {cargo} cho {house}!', 'Vèo! {cargo} cho {house}!'],
+      'right.count': ['{num} {cookieWord} cho mái vòm số {n}!', 'Của bạn đây! {num} {cookieWord} cho mái vòm số {n}!',
+        'Lấp lánh quá! {num} {cookieWord} cho mái vòm số {n}!'],
       'right.friend': ['{animal} gặp bạn rồi!', 'Chào bạn! {animal} đến chơi nè!', 'Hoan hô! Hai bạn {word} gặp nhau rồi!'],
       'right.home': ['{who} sống {home}!', 'Về nhà rồi! {who} sống {home}!', 'Đúng rồi! {who} sống {home} đó!'],
       'right.initial': ['{thing}! {word} bắt đầu bằng chữ {first}!', 'Đúng rồi! {word} bắt đầu bằng chữ {first}!', '{thing}! Chữ {first}, {word}!'],
       'right.sum': ['{expr} bằng {ans}!', 'Đúng rồi! {expr} bằng {ans}!', '{expr} bằng {ans}! Bé cộng giỏi quá!'],
       'right.diff': ['{expr} bằng {ans}!', 'Đúng rồi! {expr} bằng {ans}!', '{expr} bằng {ans}! Bé trừ giỏi quá!'],
       'right.parity': ['{num} là số {parity}!', 'Đúng rồi! {num} là số {parity}!', '{num} là số {parity} đó!'],
-      'right.one': ['Còn một đơn nữa!', 'Còn một cái bánh nữa thôi!', 'Một đơn nữa nào!'],
-      'right.more': ['Giao tiếp nào!', 'Còn bánh nữa nè!', 'Về lấy bánh tiếp nào!'],
-      'right.all': ['Giao hết bánh rồi!', 'Bánh đã giao xong hết rồi!', 'Xong hết rồi! Bim bim!'],
+      'right.one': ['Còn một đơn nữa!', 'Còn một gói quà nữa thôi!', 'Một đơn nữa nào!'],
+      'right.more': ['Giao tiếp nào!', 'Còn quà nữa nè!', 'Về lấy quà tiếp nào!'],
+      'right.all': ['Giao hết rồi!', 'Quà đã giao xong hết rồi!', 'Xong hết rồi! Bíp bíp!'],
       'right.any': ['Giao xong rồi!', 'Bé giỏi quá!', 'Đúng rồi! Của bạn đây!'],
 
-      'wrong.is': ['Đây là {house}.', 'Ồ, đây là {house}.', 'Cốc cốc! Đây là {house} nè.'],
-      'wrong.hint': ['Bé nhìn con đường đang sáng nè!', 'Bé đi theo bàn tay nhỏ nhé!', 'Con đường lấp lánh dẫn đến đó! Bé chạy theo nhé!'],
-      'wrong.any': ['Mình tìm lại nhé!', 'Bé thử nhà khác nhé!', 'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!'],
-      'goal.color': ['{cargoWord} này {color} cơ!', '{cargoWord} của mình {color} cơ! Bé tìm nhà {color} nhé!', 'Mình tìm nhà {color} nhé!'],
-      'goal.shape': ['Bánh quy của mình là {shape} cơ!', 'Bánh quy này là {shape}! Bé tìm nhà {shape} nhé!', 'Mình tìm nhà {shape} nhé!'],
-      'goal.size': ['{cargoWord} này {size} cơ!', '{cargoWord} của mình {size}! Bé tìm nhà {size} nhé!', 'Mình tìm nhà {size} nhé!'],
-      'goal.n': ['Mình có {n} {cookieWord} cơ!', 'Mình đếm nhé: {n} {cookieWord}! Bé tìm nhà số {n} nhé!', 'Mình tìm nhà số {n} nhé!'],
-      'goal.animal': ['Mình tìm nhà bạn {word} nhé!', '{animal} muốn gặp bạn! Nhà bạn {word} đâu nhỉ?',
+      'wrong.is': ['Đây là {house}.', 'Ồ, đây là {house}.', 'Bíp bíp! Đây là {house} nè.'],
+      'wrong.hint': ['Bé nhìn con đường đang sáng nè!', 'Bé đi theo bàn tay nhỏ nhé!', 'Con đường lấp lánh dẫn đến đó! Bé lái xe theo nhé!'],
+      'wrong.any': ['Mình tìm lại nhé!', 'Bé thử mái vòm khác nhé!', 'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!'],
+      'goal.color': ['{cargoWord} {color} cơ!', '{cargoWord} của mình {color} cơ! Bé tìm mái vòm {color} nhé!', 'Mình tìm mái vòm {color} nhé!'],
+      'goal.shape': ['Mình chở {shape} cơ!', 'Gói quà này là {shape}! Bé tìm mái vòm {shape} nhé!', 'Mình tìm mái vòm {shape} nhé!'],
+      'goal.size': ['{cargoWord} này {size} cơ!', '{cargoWord} của mình {size}! Bé tìm mái vòm {size} nhé!', 'Mình tìm mái vòm {size} nhé!'],
+      'goal.n': ['Mình có {n} {cookieWord} cơ!', 'Mình đếm nhé: {n} {cookieWord}! Bé tìm mái vòm số {n} nhé!', 'Mình tìm mái vòm số {n} nhé!'],
+      'goal.animal': ['Mình tìm mái vòm của bạn {word} nhé!', '{animal} muốn gặp bạn! Mái vòm của bạn {word} đâu nhỉ?',
         'Bạn của {word} ở đâu nhỉ?'],
-      'goal.home': ['{who} sống {home} cơ!', '{who} sống {home}! Mình tìm nhà đó nhé!', '{who} sống ở đâu nhỉ? {home} đó!'],
-      'goal.letter': ['Mình có chữ {letter} cơ!', 'Bánh quy này là chữ {letter}! Bé tìm chữ {letter} nhé!', 'Mình tìm chữ {letter} nhé!'],
+      'goal.home': ['{who} sống {home} cơ!', '{who} sống {home}! Mình tìm mái vòm đó nhé!', '{who} sống ở đâu nhỉ? {home} đó!'],
+      'goal.letter': ['Mình có chữ {letter} cơ!', 'Gói quà này là chữ {letter}! Bé tìm chữ {letter} nhé!', 'Mình tìm chữ {letter} nhé!'],
       'goal.lower': ['Chữ {letter} hoa đi với chữ {lower} thường!', 'Mình tìm chữ {lower} thường nhé!', 'Chữ {lower} thường đâu rồi nhỉ?'],
       'goal.initial': ['Bé nghe nè: {word}! Bắt đầu bằng chữ gì nhỉ?', 'Mình đọc chậm nhé: {word}!', 'Bé nghe lại nhé: {word}!'],
       'goal.sum': ['{expr} bằng mấy nhỉ?', 'Mình đếm lại nhé: {expr}!', '{expr} bằng mấy nhỉ? Mình đếm ngón tay nhé!'],
       'goal.diff': ['{expr} bằng mấy nhỉ?', 'Mình đếm lại nhé: {expr}!', '{expr} bằng mấy nhỉ? Mình đếm ngón tay nhé!'],
-      'goal.parity': ['Mình có {n} {cookieWord} nè!', 'Mình đếm lại bánh quy nhé!', 'Mình có {n} {cookieWord}! Chẵn hay lẻ nhỉ?'],
-      'goal.any': ['Mình tìm lại nhé!', 'Bé thử nhà khác nhé!', 'Bé làm được mà!'],
+      'goal.parity': ['Mình có {n} {cookieWord} nè!', 'Mình đếm lại ngôi sao nhé!', 'Mình có {n} {cookieWord}! Chẵn hay lẻ nhỉ?'],
+      'goal.any': ['Mình tìm lại nhé!', 'Bé thử mái vòm khác nhé!', 'Bé làm được mà!'],
 
-      'poke': ['Hi hi! Nhột quá!', 'Hi hi! Vòi của Rin ngọ nguậy nè!', 'Khúc khích, khúc khích!', 'Rin vui quá!'],
-      'surprise.mouse': ['Nhìn kìa! Một bạn chuột trong bao bột!', 'Ai đang ló ra khỏi bao bột thế nhỉ?', 'Bạn chuột nhỏ chào bé nè!'],
-      'mouse.tap': ['Chít chít!', 'Chào bạn chuột nhỏ!', 'Chít! Bột bay tung tóe!'],
-      'surprise.bird': ['Nhìn kìa! Bạn chim trên cửa sổ!', 'Líu lo! Ai thế nhỉ?', 'Bạn chim nhỏ đến chơi nè!'],
-      'bird.tap': ['Líu lo, líu lo!', 'Bạn chim hót một bài nè!', 'Líu lo! Bạn chim hót hay quá!'],
-      'surprise.snow': ['Nhìn kìa! Bông tuyết to quá!', 'Bông tuyết rơi rồi!', 'Brr! Bông tuyết nè!'],
+      'poke': ['Hi hi! Nhột quá!', 'Hi hi! Cái đuôi của Rin ngọ nguậy nè!', 'Khúc khích, khúc khích!', 'Rin vui quá!'],
+      'surprise.mouse': ['Nhìn kìa! Một bạn rô-bốt nhỏ! Bíp bốp!', 'Ai đang ló ra khỏi miệng hố thế nhỉ?', 'Bạn rô-bốt nhỏ chào bé nè! Bíp bốp!'],
+      'mouse.tap': ['Bíp bốp!', 'Chào bạn rô-bốt nhỏ!', 'Bíp bốp! Bạn ấy vẫy tay chào bé nè!'],
+      'surprise.bird': ['Nhìn kìa! Một ngôi sao băng!', 'Lấp lánh! Ngôi sao băng đang cười nè!', 'Ngôi sao băng nhỏ đến chơi nè!'],
+      'bird.tap': ['Lấp la lấp lánh!', 'Ngôi sao băng hát một bài nè!', 'Vèo! Bạn ấy nhào lộn một vòng!'],
+      'surprise.snow': ['Nhìn kìa! Bông tuyết to quá!', 'Hành tinh Tuyết có tuyết rơi nè!', 'Brr! Bông tuyết nè!'],
       'snow.tap': ['Lấp lánh!', 'Lung linh quá!', 'Đẹp quá đi!'],
 
       'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Hay quá!', 'Bé lái xe giỏi quá!'],
-      'great': ['Bé {child} giỏi quá!', 'Hoan hô bé {child}!', 'Oa, bé {child} lái xe siêu giỏi!', 'Giao bánh giỏi quá!',
+      'great': ['Bé {child} giỏi quá!', 'Hoan hô bé {child}!', 'Oa, bé {child} lái xe siêu giỏi!', 'Giao quà giỏi quá!',
         'Bé thông minh quá!', 'Hoan hô! Tuyệt vời!'],
-      'party': ['Giao hết bánh rồi! Giỏi quá!', 'Hoan hô! Giao hết bánh rồi! Bim bim!', 'Hoan hô! Rắc kẹo cho cả nhà nào!'],
-      'hint': ['Bé nhìn nè! Con đường này đang sáng lên.', 'Bé đi theo bàn tay nhỏ nhé!', 'Rin giúp bé nhé! Chạy đường này nè!',
-        'Nhìn kìa, ngôi nhà này lấp lánh!', 'Con đường sáng đó! Bé chạy theo nhé!'],
-      'idle': ['Rin đang chờ bé nè!', 'Bánh đang chờ bé giao nè!', 'Bé {child} ơi, mình chơi tiếp nhé!',
-        'Bim bim! Mình chơi nào!', 'Tới lượt bé lái xe rồi nè!'],
+      'party': ['A-hú! Giao hết rồi! Giỏi quá!', 'Hoan hô! Giao hết rồi! A-hú!', 'A-hú! Lấp lánh cho cả nhà nào!'],
+      'hint': ['Bé nhìn nè! Con đường này đang sáng lên.', 'Bé đi theo bàn tay nhỏ nhé!', 'Rin giúp bé nhé! Lái xe đường này nè!',
+        'Nhìn kìa, mái vòm này lấp lánh!', 'Đường mặt trăng sáng đó! Bé lái xe theo nhé!'],
+      'idle': ['Rin đang chờ bé nè!', 'Quà đang chờ bé giao nè!', 'Bé {child} ơi, mình chơi tiếp nhé!',
+        'Bíp bíp! Mình chơi nào!', 'Tới lượt bé lái xe rồi nè!'],
 
       'talk.intro': 'Mình cùng nói chuyện nhé!',
       'talk.color': 'Cái này màu gì nhỉ?',
@@ -591,7 +601,7 @@
       'talk.size': 'Cái nào {size} nhỉ?',
       'talk.sizeAny': 'Cái nào nhỏ xíu nhỉ?',
       'talk.sizeWhich': 'Cái nào {size} nhỉ?',
-      'talk.count': 'Có mấy cái bánh quy nào?',
+      'talk.count': 'Có mấy ngôi sao nào?',
       'talk.countAny': 'Có bao nhiêu cái nào?',
       'talk.home': '{animal} sống ở đâu nhỉ?',
       'talk.animals': '{animal} sống ở đâu nhỉ?',
@@ -625,8 +635,8 @@
       'talk.wrong.place': 'Bạn ấy sống {home} đó! Bé cố gắng lắm!',
       'talk.wrong.any': 'Bé cố gắng lắm! Mình chơi tiếp nhé!',
 
-      'session.done': ['Một ngày giao bánh thật vui! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Rin giao được thật nhiều bánh! {stars} ngôi sao!']
+      'session.done': ['Một ngày vũ trụ thật vui! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
+        'Rin giao được thật nhiều quà! {stars} ngôi sao!']
     }
   };
   // count.0 … count.20: "One!" / "Một!"
@@ -744,9 +754,7 @@
   function treatOf(v) {
     if (v && typeof v === 'object') v = v.obj != null ? v.obj : (v.treat != null ? v.treat : rawVal(v));
     var s = low(v).replace(/^(treats?|objs?)\//, '').replace(/[\s_-]+/g, '');
-    if (s === 'doughnut') s = 'donut';
-    if (s === 'macaroon') s = 'macaron';
-    if (s === 'cookies' || s === 'biscuit') s = 'cookie';
+    if (TREAT_ALIAS[s]) s = TREAT_ALIAS[s];
     return NAMES.en.treat[s] != null ? s : null;
   }
   function homeOf(v) { return inTable(NAMES.en.home, v); }
@@ -797,7 +805,7 @@
   // ---------------------------------------------------------------- thing kinds
   function thingKind(t) {
     var k = low(t.kind);
-    if (k === 'obj' || k === 'toy' || k === 'cake' || k === 'cookie') k = 'treat';
+    if (k === 'obj' || k === 'toy' || k === 'cake' || k === 'cookie' || k === 'parcel') k = 'treat';   // LEGACY kinds
     if (k === 'block') k = 'shape';
     if (k === 'stars' || k === 'crate' || k === 'dot') k = 'dots';
     if (k === 'paint') k = 'blob';
@@ -822,7 +830,7 @@
   function parityText(tx) { var m = /^@?(odd|even)$/i.exec(String(tx).trim()); return m ? m[1].toLowerCase() : null; }
 
   // ---------------------------------------------------------------- phrases: a thing named for a sentence
-  // thing = { kind treat|shape|cookies|dots|tile|animal|home|blob (or a Talk icon color|number|size), color?, obj?, shape?,
+  // thing = { kind `treat|shape|cookies|dots|tile|animal|home|blob` (or a Talk icon color|number|size), color?, obj?, shape?,
   //           n?, animal?, home?, text?, big?, nameKind?, nameValue? }
   // opts = { art: 'the' (default) | 'a' | null, color: bool (default true), size: bool (default: only when little), who }
   function phrase(lang, t, opts) {
@@ -841,21 +849,21 @@
     function en(s) { return anFix((art ? art + ' ' : '') + s); }
     switch (k) {
       case 'treat': {
-        var tr = treatOf(t.obj != null ? t.obj : (t.treat != null ? t.treat : (low(t.kind) === 'cake' ? 'cake' : low(t.kind) === 'cookie' ? 'cookie' : 'treat'))) || 'treat';
+        var tr = treatOf(t.obj != null ? t.obj : (t.treat != null ? t.treat : (low(t.kind) === 'cake' ? 'gem' : low(t.kind) === 'cookie' ? 'star' : 'treat'))) || 'treat';   // LEGACY kinds
         var nn = T.treat[tr];
         if (vi) return nn + (showSize ? ' ' + T.size[sz] : '') + (useCol ? ' ' + T.color[col] : '');
         return en((showSize ? T.size[sz] + ' ' : '') + (useCol ? T.color[col] + ' ' : '') + nn);
       }
-      case 'shape': {   // a shape cookie: "a red star cookie" / "bánh quy ngôi sao màu đỏ"
+      case 'shape': {   // a shape parcel: "a red star" / "ngôi sao màu đỏ", "a circle" / "hình tròn"
         var o = shapeOf(t.shape);
         var sn = o ? T.shape[o] : (vi ? 'hình' : 'shape');
-        if (vi) return 'bánh quy ' + sn + (showSize ? ' ' + T.size[sz] : '') + (useCol ? ' ' + T.color[col] : '');
-        return en((showSize ? T.size[sz] + ' ' : '') + (useCol ? T.color[col] + ' ' : '') + sn + ' cookie');
+        if (vi) return sn + (showSize ? ' ' + T.size[sz] : '') + (useCol ? ' ' + T.color[col] : '');
+        return en((showSize ? T.size[sz] + ' ' : '') + (useCol ? T.color[col] + ' ' : '') + sn);
       }
       case 'cookies': {
         var c = num(t.n);
-        if (c == null) return vi ? 'bánh quy' : 'cookies';
-        return c + ' ' + noun(lang, 'cookie', c);
+        if (c == null) return vi ? 'ngôi sao' : 'stars';
+        return c + ' ' + noun(lang, 'star', c);
       }
       case 'animal': {
         var a = animalOf(t.animal);
@@ -887,14 +895,14 @@
     }
     return '';
   }
-  // a thing rebuilt from {nameKind, nameValue} (a house sign or a cargo when main did not pass the thing)
+  // a thing rebuilt from {nameKind, nameValue} (a dome sign or a cargo when main did not pass the thing)
   function thingFromName(nk, nv) {
     nk = String(nk == null ? '' : nk);
     nv = rawVal(nv);
     switch (nk) {
       case 'color': case 'colour': case 'blob': return colorOf(nv) ? { kind: 'blob', color: colorOf(nv) } : null;
       case 'shape': return shapeOf(nv) ? { kind: 'shape', shape: shapeOf(nv) } : null;
-      case 'size': return sizeOf(nv) ? { kind: 'treat', obj: 'cake', big: sizeOf(nv) === 'big' } : null;
+      case 'size': return sizeOf(nv) ? { kind: 'treat', obj: 'gem', big: sizeOf(nv) === 'big' } : null;
       case 'n': case 'number': case 'count': case 'dots': return num(nv) != null ? { kind: 'dots', n: num(nv), numeral: true } : null;
       case 'cookies': return num(nv) != null ? { kind: 'cookies', n: num(nv) } : null;
       case 'treat': case 'obj': return treatOf(nv) ? { kind: 'treat', obj: treatOf(nv) } : null;
@@ -914,7 +922,7 @@
     return null;
   }
 
-  // ---------------------------------------------------------------- houses (named by the sign over the door)
+  // ---------------------------------------------------------------- domes (`house`, named by the sign over the airlock)
   // ruleKind decides when a sign could be read two ways (a coloured treat sign: colour / size / treat)
   function house(lang, sign, ruleKind) {
     lang = L(lang);
@@ -924,7 +932,7 @@
     var k = thingKind(t), vi = lang === 'vi', T = NAMES[lang];
     if (!k) return '';
     var col = colorOf(t.color), sz = thingSize(t);
-    function the(s) { return vi ? 'nhà ' + s : 'the ' + s + ' house'; }
+    function the(s) { return vi ? 'mái vòm ' + s : 'the ' + s + ' dome'; }
     if (ruleKind === 'color' && col) return the(T.color[col]);
     if (ruleKind === 'size' && sz) return the(T.size[sz]);
     switch (k) {
@@ -938,28 +946,28 @@
       }
       case 'dots': case 'cookies': case 'number': {
         var n = num(t.n != null ? t.n : t.value);
-        return n == null ? '' : (vi ? 'nhà số ' + n : 'house number ' + n);
+        return n == null ? '' : (vi ? 'mái vòm số ' + n : 'dome number ' + n);
       }
       case 'tile': case 'letter': {
         var tx = tileText(t);
         if (!tx) return '';
         var pt = parityText(tx);
-        if (pt) return vi ? 'nhà số ' + T.parity[pt] : 'the ' + T.parity[pt] + ' house';
+        if (pt) return vi ? 'mái vòm số ' + T.parity[pt] : 'the ' + T.parity[pt] + ' dome';
         if (isLetter(tx)) {
           var small = tx !== tx.toUpperCase();
-          return vi ? 'nhà chữ ' + tx + (small ? ' thường' : '') : 'the house with ' + (small ? 'small ' : 'letter ') + tx;
+          return vi ? 'mái vòm chữ ' + tx + (small ? ' thường' : '') : 'the dome with ' + (small ? 'small ' : 'letter ') + tx;
         }
-        if (splitOp(tx)) return vi ? 'nhà có ' + exprText(tx) : 'the house with ' + exprText(tx);
-        if (num(tx) != null) return vi ? 'nhà số ' + num(tx) : 'house number ' + num(tx);
+        if (splitOp(tx)) return vi ? 'mái vòm có ' + exprText(tx) : 'the dome with ' + exprText(tx);
+        if (num(tx) != null) return vi ? 'mái vòm số ' + num(tx) : 'dome number ' + num(tx);
         return '';
       }
       case 'animal': {
         var a = animalOf(t.animal);
-        return a ? (vi ? 'nhà bạn ' + T.word[a] : 'the ' + T.animal[a] + '’s house') : '';
+        return a ? (vi ? 'mái vòm của bạn ' + T.word[a] : 'the ' + T.animal[a] + '’s dome') : '';
       }
       case 'home': {
         var h = homeOf(t.home != null ? t.home : t.value);
-        return h ? (vi ? 'nhà ' + T.homeAt[h] : 'the ' + T.home[h] + ' house') : '';
+        return h ? (vi ? 'mái vòm ' + T.home[h] : 'the ' + T.home[h] + ' dome') : '';
       }
       case 'size': return sz ? the(T.size[sz]) : '';
     }
@@ -985,7 +993,7 @@
     switch (kind) {
       case 'number': case 'n': case 'count': return num(value) != null ? numberName(lang, num(value)) : S(value);
       case 'dots': { var ns = num(value); return ns == null ? noun(lang, 'dot', 2) : ns + ' ' + noun(lang, 'dot', ns); }
-      case 'cookies': { var nc = num(value); return nc == null ? noun(lang, 'cookie', 2) : nc + ' ' + noun(lang, 'cookie', nc); }
+      case 'cookies': case 'stars': { var nc = num(value); return nc == null ? noun(lang, 'star', 2) : nc + ' ' + noun(lang, 'star', nc); }
       case 'color': case 'hue': k = colorOf(value); return k ? T[kind][k] : S(value);
       case 'shape': case 'shapes': k = shapeOf(value); return k ? T[kind][k] : S(value);
       case 'treat': case 'obj': case 'toy': case 'treats': k = treatOf(value); return k ? T[kind === 'treats' ? 'treats' : 'treat'][k] : S(value);
@@ -1011,7 +1019,7 @@
     return S(value).replace(/_/g, ' ');
   }
 
-  // the bare noun for the initial topic: no classifier ("con bò" → "bò", "bánh cupcake" → "cupcake"); things or (kind, value)
+  // the bare noun for the initial topic: no classifier ("con bò" → "bò", "viên đá mặt trăng" → "đá mặt trăng"); things or (kind, value)
   function bareWord(lang, kind, value) {
     lang = L(lang);
     var t = (kind && typeof kind === 'object') ? kind : null;
@@ -1058,9 +1066,9 @@
     if (lang === 'vi' && v >= 0 && v <= MAX_COUNT) addForms(out, ['số ' + NUM.vi[v]]);
     if (v >= 1 && v <= MAX_COUNT) {
       addForms(out, [NUM[lang][v] + ' ' + noun(lang, 'dot', v), v + ' ' + noun(lang, 'dot', v),
-        NUM[lang][v] + ' ' + noun(lang, 'cookie', v), v + ' ' + noun(lang, 'cookie', v)]);
-      if (lang === 'vi') addForms(out, [NUM.vi[v] + ' cái', NUM.vi[v] + ' bánh', 'nhà số ' + NUM.vi[v]]);
-      else addForms(out, ['number ' + NUM.en[v], 'house ' + NUM.en[v]]);
+        NUM[lang][v] + ' ' + noun(lang, 'star', v), v + ' ' + noun(lang, 'star', v)]);
+      if (lang === 'vi') addForms(out, [NUM.vi[v] + ' cái', NUM.vi[v] + ' ngôi', NUM.vi[v] + ' sao', 'mái vòm số ' + NUM.vi[v], 'vòm số ' + NUM.vi[v]]);
+      else addForms(out, ['number ' + NUM.en[v], 'dome ' + NUM.en[v], 'dome number ' + NUM.en[v]]);
     }
     var alt = NUM_ALT[lang][v];
     if (alt) addForms(out, alt);
@@ -1159,7 +1167,7 @@
     var kind = kindFromPrompt(null, key);
     if (kind === 'color' || (colorOf(p.color) && !kind)) return { kind: 'treat', obj: treatOf(p.treat) || 'treat', color: colorOf(p.color) };
     if (kind === 'shape' && shapeOf(p.shape)) return { kind: 'shape', shape: shapeOf(p.shape), color: colorOf(p.color) || undefined };
-    if (kind === 'size') { var sz = sizeOf(p.big != null ? p.big : p.size); return sz ? { kind: 'treat', obj: treatOf(p.treat) || 'cake', big: sz === 'big' } : null; }
+    if (kind === 'size') { var sz = sizeOf(p.big != null ? p.big : p.size); return sz ? { kind: 'treat', obj: treatOf(p.treat) || 'gem', big: sz === 'big' } : null; }
     if ((kind === 'n' || kind === 'parity') && num(p.n) != null) return { kind: 'cookies', n: num(p.n) };
     if ((kind === 'animal' || kind === 'home') && animalOf(p.animal)) return { kind: 'animal', animal: animalOf(p.animal) };
     if ((kind === 'letter' || kind === 'lower') && p.letter != null) return { kind: 'tile', text: String(rawVal(p.letter)).toUpperCase() };
@@ -1239,7 +1247,7 @@
     var c = present(p.n) ? num(p.n) : null;
     if (!present(p.num) && c != null) p.num = numberName(lang, c);
     if (present(p.n) && typeof p.n === 'object') p.n = c != null ? c : '';
-    if (!present(p.cookieWord)) p.cookieWord = noun(lang, 'cookie', c == null ? 2 : c);
+    if (!present(p.cookieWord)) p.cookieWord = noun(lang, 'star', c == null ? 2 : c);
     if (!present(p.dotWord)) p.dotWord = noun(lang, 'dot', c == null ? 2 : c);
     if (/^p\.(add|sub)/.test(key) && !present(p.expr)) { var ex = exprOfParams(params, /sub/.test(key) ? 'diff' : 'sum'); if (ex) p.expr = ex; }
     if (present(p.a)) p.a = String(rawVal(p.a));
@@ -1295,7 +1303,7 @@
     return fill(lang, v, p, child);
   };
 
-  // The order. opts.first → the chapter's round-0 form ("Ding! A red cupcake is ready! …").
+  // The order. opts.first → the chapter's round-0 form ("Beep! A red moon gem is ready! …").
   // opts.cargo (the order's cargo thing) is used when params has none: p.initial / p.oddeven orders carry no params of their own.
   I18N.ask = function (lang, key, params, opts) {
     opts = opts || {};
@@ -1403,7 +1411,7 @@
     switch (r.kind) {
       case 'n': {
         var n = cargoNumber(cargo, sign, ev);
-        if (n != null) line = I18N.t(lang, 'right.count', { num: numberName(lang, n), n: n, cookieWord: noun(lang, 'cookie', n) }, rng);
+        if (n != null) line = I18N.t(lang, 'right.count', { num: numberName(lang, n), n: n, cookieWord: noun(lang, 'star', n) }, rng);
         break;
       }
       case 'animal': {
@@ -1452,10 +1460,10 @@
       case 'shape': return { shape: shapeOf(cargo.shape) || shapeOf(p.shape) || '' };
       case 'size': {
         var sz = thingSize(cargo) || sizeOf(p.big != null ? p.big : p.size);
-        var cw = thingKind(cargo) ? phrase(lang, cargo, { art: null, color: false, size: false }) : T.treat[treatOf(p.treat) || 'cake'];
+        var cw = thingKind(cargo) ? phrase(lang, cargo, { art: null, color: false, size: false }) : T.treat[treatOf(p.treat) || 'gem'];
         return { size: sz ? T.size[sz] : '', cargoWord: cw };
       }
-      case 'n': case 'parity': { var n = firstNum(cargo.n, p.n); return { n: n == null ? '' : n, cookieWord: noun(lang, 'cookie', n == null ? 2 : n) }; }
+      case 'n': case 'parity': { var n = firstNum(cargo.n, p.n); return { n: n == null ? '' : n, cookieWord: noun(lang, 'star', n == null ? 2 : n) }; }
       case 'animal': { var a = animalOf(cargo.animal) || animalOf(p.animal); return a ? { animal: T.animal[a], word: T.word[a] } : {}; }
       case 'home': {
         var ah = animalOf(cargo.animal) || animalOf(p.animal);
@@ -1478,9 +1486,9 @@
     if (!r.kind || !STR[lang]['goal.' + r.kind]) return I18N.t(lang, 'goal.any', null, rng);
     return I18N.t(lang, 'goal.' + r.kind, goalParams(lang, r, obj(cargoOf(ev, r)), ev), rng);
   }
-  // `wrong {houseId, got:{nameKind,nameValue}, want, streak}` (+ sign, cargo, topic, promptKey, params) → names the house,
-  // then the goal, kindly ("This is the blue house. The cupcake is red!" / "Đây là nhà màu xanh dương. Bánh cupcake này màu
-  // đỏ cơ!"); count: "This is house number 4. We have 2 cookies!"
+  // `wrong {houseId, got:{nameKind,nameValue}, want, streak}` (+ sign, cargo, topic, promptKey, params) → names the dome,
+  // then the goal, kindly ("This is the blue dome. The moon gem is red!" / "Đây là mái vòm màu xanh dương. Viên đá mặt trăng
+  // màu đỏ cơ!"); count: "This is dome number 4. We have 2 stars!"
   I18N.sayWrong = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1488,7 +1496,7 @@
     var line = join(wrongIs(lang, ev, r, rng), goalLine(lang, ev, r, rng));
     return line || I18N.t(lang, 'wrong.any', null, rng);
   };
-  // the miss that brings the hint: name the house + look at the glowing road
+  // the miss that brings the hint: name the dome + look at the glowing road
   I18N.sayWrongHint = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1505,20 +1513,20 @@
     if (STR[lang]['count.' + c]) return STR[lang]['count.' + c];
     return capFirst(String(c)) + '!';
   };
-  // The total after a count: "Three cookies!" / "Ba cái bánh quy!" (default) · kind 'dots' → "Four dots!" / "Bốn chấm!"
+  // The total after a count: "Three stars!" / "Ba ngôi sao!" (default; kind 'cookies' / 'stars') · 'dots' → "Four dots!" / "Bốn chấm!"
   I18N.sayCountRun = function (lang, n, kind) {
     lang = L(lang);
     var c = num(n);
     if (c == null) return I18N.t(lang, 'praise');
-    var which = /^dot/.test(String(kind || '')) ? 'dot' : 'cookie';
+    var which = /^dot/.test(String(kind || '')) ? 'dot' : 'star';
     return capFirst(numberName(lang, c) + ' ' + noun(lang, which, c)) + '!';
   };
   I18N.countList = countList;
 
-  // a thing's plain name: sayName(lang, thing | e) → "the red cupcake" / "bánh cupcake màu đỏ"
+  // a thing's plain name: sayName(lang, thing | e) → "the red moon gem" / "viên đá mặt trăng màu đỏ"
   I18N.sayName = function (lang, thing) { return phrase(L(lang), thing) || ''; };
 
-  // missed Talk-time answer → "It is red! Good try!", "The penguin lives on the ice! Good try!", "There are 4 cookies! …"
+  // missed Talk-time answer → "It is red! Good try!", "The penguin lives on the ice! Good try!", "There are 4 stars! …"
   // talkWrong(lang, choice, talk?) or talkWrong(lang, kind, value, talk?)
   I18N.talkWrong = function (lang, kind, value, ctx) {
     lang = L(lang);
@@ -1546,7 +1554,7 @@
         var n = num(value);
         if (n == null) return I18N.t(lang, 'talk.wrong.any');
         if (ctx.topic === 'count' || /count/.test(String(ctx.promptKey || ''))) {
-          return I18N.t(lang, n === 1 ? 'talk.wrong.cookie1' : 'talk.wrong.cookies', { num: String(n), cookieWord: noun(lang, 'cookie', n) });
+          return I18N.t(lang, n === 1 ? 'talk.wrong.cookie1' : 'talk.wrong.cookies', { num: String(n), cookieWord: noun(lang, 'star', n) });
         }
         return I18N.t(lang, 'talk.wrong.number', { answer: String(n) });
       }
@@ -1568,8 +1576,8 @@
   var VI_UP = 'A-ZĂÂĐÊÔƠƯ', VI_LO = 'a-zăâđêôơư';
   var RE_VI_LETTER = new RegExp('(chữ|Chữ) ([' + VI_UP + VI_LO + '])(?![\\p{L}\\p{N}])', 'gu');
   var RE_CAPS = /(^|[^\p{L}])(\p{Lu}{2,})(?![\p{L}])/gu;   // display emphasis "RED" → "red"
-  // English loan words in Vietnamese lines: the vi-VN voice reads them letter by letter otherwise
-  var VI_LOAN = [[/\bcupcake\b/gi, 'cắp kếch'], [/\bmacaron\b/gi, 'ma ca rông'], [/\bdonut\b/gi, 'đô nắt']];
+  // English loan words in Vietnamese lines (the vi-VN voice spells them otherwise): "rô-bốt" is read better without the hyphen
+  var VI_LOAN = [[/rô-bốt/gi, 'rô bốt'], [/A-hú/g, 'A hú']];
   I18N.speech = function (lang, text) {
     lang = L(lang);
     var s = String(text == null ? '' : text);
@@ -1618,6 +1626,7 @@
   I18N.TREATS = TREATS.slice();
   I18N.TREATS_ALL = TREATS_ALL.slice();
   I18N.OBJS = TREATS.slice();           // sister-game compat (content.js may still read OBJS)
+  I18N.TREAT_ALIAS = TREAT_ALIAS;       // LEGACY keys (cupcake …) → the space parcel
   I18N.ANIMALS = ANIMALS.slice();
   I18N.HOMES = HOMES.slice();
   I18N.SEASONS = SEASONS.slice();

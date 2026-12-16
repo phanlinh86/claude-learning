@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rin's Bakery Delivery — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Rin's Moon Rover — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 60] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 2] [--tag name]
 // Every session is simulated at full speed through the real input API (presses, drags along the road, lifts; 1/30 s frames) on the
 // 6 viewport shapes, EN / VI alternating.
@@ -25,7 +25,7 @@ const NON_POS = ['session', 'talkAsk', 'talkResult', 'levelDone', 'sessionDone',
 
 function finiteWorld(w) {
   const c = w.cart;
-  if (![c.x, c.y, c.lean, c.bounce, c.faceS, c.wheelRot, c.squash, c.spd, w.stars, w.wind].every(Number.isFinite)) return false;
+  if (![c.x, c.y, c.lean, c.bounce, c.faceS, c.wheelRot, c.squash, c.antennaRot, c.spd, w.stars, w.wind].every(Number.isFinite)) return false;
   return w.houses.every(h => [h.x, h.y, h.door, h.lit, h.squash].every(Number.isFinite)) && w.sprinkles.every(p => Number.isFinite(p.x + p.y)) && w.puffs.every(p => Number.isFinite(p.x + p.y));
 }
 
