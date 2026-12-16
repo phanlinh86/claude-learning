@@ -1,0 +1,63 @@
+{
+  "spring": {
+    "tint": "#ffe4ef",
+    "tintAlpha": 0.05,
+    "bench": "#eccfa6",
+    "accent": "#e27aa3"
+  },
+  "summer": {
+    "tint": "#cfe3ea",
+    "tintAlpha": 0.07,
+    "bench": "#e2c79a",
+    "accent": "#3f9aa0"
+  },
+  "autumn": {
+    "tint": "#ffd59c",
+    "tintAlpha": 0.08,
+    "bench": "#e8c591",
+    "accent": "#d9822e"
+  },
+  "winter": {
+    "tint": "#e2ecf2",
+    "tintAlpha": 0.08,
+    "bench": "#e6d6bb",
+    "accent": "#7fa8bd"
+  },
+  "gears": [
+    {
+      "x": 228,
+      "y": 44,
+      "r": 18
+    },
+    {
+      "x": 588,
+      "y": 40,
+      "r": 16
+    },
+    {
+      "x": 820,
+      "y": 34,
+      "r": 16
+    },
+    {
+      "x": 52,
+      "y": 104,
+      "r": 22
+    },
+    {
+      "x": 940,
+      "y": 372,
+      "r": 15
+    },
+    {
+      "x": 1086,
+      "y": 104,
+      "r": 24
+    },
+    {
+      "x": 1130,
+      "y": 400,
+      "r": 26
+    }
+  ]
+}
