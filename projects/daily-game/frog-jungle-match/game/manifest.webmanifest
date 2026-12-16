@@ -1,0 +1,16 @@
+{
+  "name": "Mango's Firefly Match",
+  "short_name": "Firefly Match",
+  "description": "Find the twin apples with Mango the tree frog!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2f6a3f",
+  "theme_color": "#2f6a3f",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
