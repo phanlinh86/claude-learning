@@ -1,6 +1,6 @@
-// Functional QA (Rin's Bakery Delivery) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
+// Functional QA (Rin's Moon Rover) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
 // Every gesture on the canvas is a REAL CDP touch sequence (Input.dispatchTouchEvent → pointer events → MR.Input → World):
-// the bot bypasses the input layer, so this suite is the proof that fingers drive Rin's cart.
+// the bot bypasses the input layer, so this suite is the proof that fingers drive Rin's moon rover (code name: cart; domes = houses).
 //   node tests/e2e/functional.js                              (4 devices × the per-device tests + 10 bot sessions, ages 3–7 × EN / VI)
 //   ONLY=iphone-portrait node tests/e2e/functional.js         (one device, no bot sessions)
 //   TESTS=drag_right,wrong_house node tests/e2e/functional.js (a subset of the per-device tests)
@@ -23,6 +23,18 @@ const BOT_RUNS = [];
 [3, 4, 5, 6, 7].forEach((age, i) => ['en', 'vi'].forEach((lang, j) => BOT_RUNS.push({ age, lang, dev: (2 * i + j) % 4 })));
 const VI_CHARS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 const LEAK = /undefined|NaN|\{|\}|\[object|\bnull\b/;
+// bakery-era words that must never reach the child (DOM text, attributes, voice lines, string tables) in either language
+const BAKERY = [/(?<!\p{L})(elephants?|cupcakes?|cookies?|bakery|bakeries|bakers?|gingerbread|ovens?)(?!\p{L})/iu, /(?<!\p{L})(voi|bánh|tiệm)(?!\p{L})/iu];
+const bakeryHits = txt => { const out = []; String(txt).split(/\n+/).forEach(l => { if (BAKERY.some(re => re.test(l))) out.push(l.trim().slice(0, 90)); }); return [...new Set(out)]; };
+/** every user-visible string in the DOM: text nodes (not script/style; hidden screens included) + title / aria / alt / placeholder */
+const domText = page => page.evaluate(() => {
+  const a = [document.title];
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => /^(SCRIPT|STYLE|NOSCRIPT)$/.test(n.parentNode.nodeName) ? 2 : 1 });
+  let n; while ((n = tw.nextNode())) { const t = n.nodeValue.trim(); if (t) a.push(t); }
+  document.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach(e => ['aria-label', 'title', 'placeholder', 'alt'].forEach(k => { const v = e.getAttribute(k); if (v) a.push(v); }));
+  document.querySelectorAll('meta[name="description"],meta[name="apple-mobile-web-app-title"],meta[property^="og:"]').forEach(m => a.push(m.content || ''));
+  return a.join('\n');
+});
 
 const results = [];
 function record(device, test, ok, detail) {
@@ -343,7 +355,7 @@ T.count_chapter = async (page, ctx, cdp, url) => {
   await touchDrag(page, cdp, [[q.cart.x, q.cart.y]].concat(q.pts), 16);
   await page.waitForFunction(n => MR.debug.events.filter(e => e.type === 'right').length > n, e0, { timeout: 8000 }).catch(() => {});
   check(await evCount(page, 'right') === e0 + 1, 'count delivery not right');
-  return `${r.n} cookies: ${r.want.join(' ')} ${r.run}; "${r.bubble}"`;
+  return `${r.n} stars: ${r.want.join(' ')} ${r.run}; "${r.bubble}"`;
 };
 
 T.talk_time = async (page, ctx, cdp, url) => {
@@ -498,7 +510,7 @@ T.second_finger = async (page, ctx, cdp, url) => {
 T.hud_bubble_taps = async (page, ctx, cdp, url) => {
   await boot(page, url);
   await toPlay(page, 'colors');
-  const vis = await visible(page, '#bubble');
+  const vis = await visible(page, '#bubble');   // (pokeRin = a tap on Rin herself)
   const e0 = await evCounts(page, ['grab', 'soft', 'autoDrive', 'honk', 'pokeRin']);
   const v0 = await page.evaluate(() => MR.debug.voiceLog.length);
   const hit = [];
@@ -524,6 +536,134 @@ T.hud_bubble_taps = async (page, ctx, cdp, url) => {
   return `bubble ${vis ? 'visible' : 'hidden'}; hit ${hit.join(', ')}; 0 world events`;
 };
 
+/* ---------------------------------------------------------------- Moon Rover re-theme checks */
+T.space_words = async (page, ctx, cdp, url) => {
+  const seen = {};
+  for (const lang of ['en', 'vi']) {
+    await boot(page, url, `?mute=1&seed=6&lang=${lang}`);
+    const parts = { title: await domText(page) };
+    // the settings screen through the real gate (its live texts: voice info, age chips)
+    const g = await page.evaluate(() => { const r = document.getElementById('btnParents').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tp(g)] });
+    await page.waitForTimeout(2250);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(250);
+    parts.settings = await domText(page);
+    await tapEl(page, '#btnSettingsDone'); await page.waitForTimeout(150);
+    for (const topic of ['colors', 'count']) { await toPlay(page, topic); parts['play_' + topic] = await domText(page); }
+    await tapEl(page, '#btnPause'); await page.waitForTimeout(200);
+    parts.pause = await domText(page);
+    await tapEl(page, '#btnResume'); await page.waitForTimeout(150);
+    // every string table entry of this language (also the ones a short session never reaches)
+    parts.strings = await page.evaluate(l => { const I = MR.I18N, a = []; I.keys(l).forEach(k => { const v = I.raw(l, k); a.push(...(Array.isArray(v) ? v : [v]).map(String)); });
+      I.TREATS.forEach(t => a.push(I.name(l, 'treat', t) || '')); a.push(I.sayCountRun(l, 3, 'cookies'), I.sayCountRun(l, 1, 'cookies')); return a.join('\n'); }, lang);
+    parts.voice = await page.evaluate(() => MR.debug.voiceLog.map(l => l.text).join('\n'));
+    const hits = {};
+    for (const [k, v] of Object.entries(parts)) { const h = bakeryHits(v); if (h.length) hits[k] = h.slice(0, 5); }
+    check(Object.keys(hits).length === 0, `${lang.toUpperCase()} bakery words: ` + JSON.stringify(hits));
+    seen[lang] = Object.values(parts).reduce((n, v) => n + v.length, 0);
+  }
+  const man = await page.evaluate(() => fetch('manifest.webmanifest').then(r => r.text()));
+  check(bakeryHits(man).length === 0, 'manifest: ' + bakeryHits(man).join(' | '));
+  check(/Moon Rover|Rin/.test(man), 'manifest name: ' + man.slice(0, 120));
+  return `0 bakery words in EN (${seen.en} chars) / VI (${seen.vi} chars) DOM + string tables + manifest`;
+};
+
+T.parcels = async (page, ctx, cdp, url) => {
+  await boot(page, url, '?mute=1&seed=17');
+  const r = await page.evaluate(() => {
+    const want = ['gem', 'planetball', 'rocket', 'lantern', 'balloon'], out = { treats: MR.TREATS.slice(), art: MR.HouseArt.TREATS.slice(), i18n: MR.I18N.TREATS.slice(), px: {}, names: {}, errs: [] };
+    const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const g = cv.getContext('2d');
+    for (const t of want) {
+      try { g.clearRect(0, 0, 160, 160); g.save(); g.translate(80, 150); MR.HouseArt.drawThing(g, { kind: 'treat', obj: t, color: 'blue' }, 120, { shadow: false }); g.restore();
+        const d = g.getImageData(0, 0, 160, 160).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; out.px[t] = n;
+      } catch (e) { out.errs.push(t + ': ' + e.message); }
+      out.names[t] = [MR.I18N.name('en', 'treat', t), MR.I18N.name('vi', 'treat', t)];
+    }
+    // counting stars + size gems draw too
+    try { g.clearRect(0, 0, 160, 160); g.save(); g.translate(80, 150); MR.HouseArt.drawThing(g, { kind: 'cookies', n: 5 }, 120, {}); g.restore(); } catch (e) { out.errs.push('cookies: ' + e.message); }
+    return { want, ...out };
+  });
+  check(r.errs.length === 0, 'drawThing threw: ' + r.errs.join(' | '));
+  check(JSON.stringify(r.treats) === JSON.stringify(r.want) && JSON.stringify(r.art) === JSON.stringify(r.want) && JSON.stringify(r.i18n) === JSON.stringify(r.want), 'parcel lists differ: ' + JSON.stringify([r.treats, r.art, r.i18n]));
+  const thin = r.want.filter(t => !(r.px[t] > 600));
+  check(thin.length === 0, 'parcels drawn (almost) empty: ' + JSON.stringify(r.px));
+  const badName = r.want.filter(t => { const [en, vi] = r.names[t]; return !en || !vi || en === 'planetball' || LEAK.test(en + vi) || VI_CHARS.test(en) || !VI_CHARS.test(vi); });
+  check(badName.length === 0, 'parcel names: ' + JSON.stringify(r.names));
+  // round 0 of colours is always a moon gem
+  await toPlay(page, 'colors');
+  const o = await page.evaluate(() => { const w = MR.debug.world, o = w.orderObj; return { cargo: o && (o.cargo || o.show || o.thing || o), bubble: document.getElementById('bubbleText').textContent }; });
+  check(/gem/.test(JSON.stringify(o.cargo)) && /moon gem/i.test(o.bubble), 'colours round 0 is not a moon gem: ' + JSON.stringify(o).slice(0, 200));
+  return Object.entries(r.names).map(([t, n]) => `${t}=${n[0]}/${n[1]} (${r.px[t]} px)`).join(', ');
+};
+
+T.antenna = async (page, ctx, cdp, url) => {
+  await boot(page, url, '?mute=1&seed=19');
+  await toPlay(page, 'colors');
+  const rest = await page.evaluate(() => { const c = MR.debug.world.cart; return { rot: c.antennaRot, prev: c._pantennaRot, pts: MR.debug.world.layout && 1 }; });
+  check(typeof rest.rot === 'number' && typeof rest.prev === 'number', 'cart.antennaRot / _pantennaRot missing: ' + JSON.stringify(rest));
+  check(Math.abs(rest.rot) < 0.08, 'antenna not at rest while waiting: ' + rest.rot);
+  const r = await page.evaluate(() => { const a = MR.debug.answer(); return { pts: MR.debug.routeScreen(a.houseId), cart: MR.debug.cartScreen() }; });
+  const rots = [];
+  const sample = async () => rots.push(await page.evaluate(() => { const c = MR.debug.world.cart; return [c.antennaRot, c.antennaV, c.state]; }));
+  // a jerky drag: fast, stop, fast again (acceleration drives the spring)
+  await touchDrag(page, cdp, [[r.cart.x, r.cart.y]].concat(r.pts), 12, async i => { if (i === Math.floor(r.pts.length / 3)) await page.waitForTimeout(400); if (i % 2 === 0) await sample(); });
+  for (let i = 0; i < 20; i++) { await sample(); await page.waitForTimeout(50); }
+  const vals = rots.map(x => x[0]);
+  const bad = vals.filter(v => !Number.isFinite(v));
+  const maxAbs = Math.max(...vals.map(Math.abs));
+  check(bad.length === 0, 'antennaRot not finite');
+  check(maxAbs > 0.03, 'antenna never wobbled during a drive (max |rot| ' + maxAbs.toFixed(3) + ')');
+  check(maxAbs <= 0.6 + 1e-6, 'antenna beyond the ±0.6 clamp: ' + maxAbs.toFixed(3));
+  // signs change = a spring, not a stuck offset
+  let flips = 0; for (let i = 1; i < vals.length; i++) if (Math.sign(vals[i]) !== Math.sign(vals[i - 1]) && Math.abs(vals[i]) > 0.005) flips++;
+  check(flips >= 1, 'antenna never swung back (no sign change) ' + vals.slice(0, 12).map(v => v.toFixed(2)).join(','));
+  // the renderer draws it without errors (an interpolated frame)
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  return `max |antennaRot| ${maxAbs.toFixed(2)} rad, ${flips} swings, ${rots.length} samples`;
+};
+
+T.surprises = async (page, ctx, cdp, url) => {
+  await boot(page, url, '?mute=1&seed=23');
+  await toPlay(page, 'colors');
+  // the shooting star: spawn it, wait until tappable, REAL tap, watch its loop-the-loop (bird.lx / ly / spin)
+  await page.evaluate(() => { const w = MR.debug.world; w.bird = null; w.surprise = 'bird'; w._spawnSurprise(); });
+  await page.waitForFunction(() => !!MR.debug.birdScreen(), null, { timeout: 4000 });
+  const bs = await page.evaluate(() => MR.debug.birdScreen());
+  check(bs && bs.x > 0 && bs.y > 0, 'star not on screen: ' + JSON.stringify(bs));
+  const e0 = await evCounts(page, ['birdTap', 'grab', 'autoDrive', 'honk']);
+  await page.touchscreen.tap(Math.round(bs.x), Math.round(bs.y));
+  const S = [];
+  const t0 = Date.now();
+  while (Date.now() - t0 < 1700) { S.push(await page.evaluate(() => { const b = MR.debug.world.bird, L = MR.debug.world.layout; return b ? { lx: b.lx, ly: b.ly, spin: b.spin, sing: b.sing, y: b.y, x: b.x, W: L.W, top: b.y + b.ly - 0.5 * MR.debug.world.cfg.birdR * b.s } : null; })); await page.waitForTimeout(30); }
+  const e1 = await evCounts(page, ['birdTap', 'grab', 'autoDrive', 'honk']);
+  const ok = S.filter(Boolean);
+  check(e1.birdTap === e0.birdTap + 1, 'no birdTap from a real tap on the shooting star ' + JSON.stringify([e0, e1]));
+  check(e1.grab === e0.grab && e1.autoDrive === e0.autoDrive, 'the star tap reached the rover');
+  check(ok.length > 10, 'the star vanished during its loop');
+  const minLy = Math.min(...ok.map(s => s.ly)), maxLx = Math.max(...ok.map(s => Math.abs(s.lx))), maxSpin = Math.max(...ok.map(s => Math.abs(s.spin)));
+  check(minLy < -40 && minLy > -60, 'loop height (≈ 2 × 26 px) ' + minLy.toFixed(1));
+  check(maxLx > 18 && maxLx < 32, 'loop width (≈ 26 px) ' + maxLx.toFixed(1));
+  check(maxSpin > 4.5 && maxSpin <= 2 * Math.PI + 0.01, 'spin (one turn) ' + maxSpin.toFixed(2));
+  const last = ok[ok.length - 1];
+  check(Math.abs(last.lx) < 0.5 && Math.abs(last.ly) < 0.5 && Math.abs(last.spin) < 0.01, 'loop did not settle: ' + JSON.stringify(last));
+  check(Math.min(...ok.map(s => s.top)) > 0, 'the star loops off the top of the screen: ' + Math.min(...ok.map(s => s.top)).toFixed(1));
+  const vb = await page.evaluate(() => MR.debug.voiceLog.slice(-3).map(l => l.text));
+  // the crater robot
+  await page.evaluate(() => { const w = MR.debug.world; w.mouse = null; w.surprise = 'mouse'; w._spawnSurprise(); });
+  const hasMouse = await page.waitForFunction(() => !!MR.debug.mouseScreen(), null, { timeout: 4000 }).then(() => true).catch(() => false);
+  let mnote = 'no robot spot (fell back to the star)';
+  if (hasMouse) {
+    const ms = await page.evaluate(() => MR.debug.mouseScreen());
+    const m0 = await evCount(page, 'mouseTap');
+    await page.touchscreen.tap(Math.round(ms.x), Math.round(ms.y));
+    await page.waitForTimeout(300);
+    check(await evCount(page, 'mouseTap') === m0 + 1, 'no mouseTap from a real tap on the robot');
+    mnote = 'robot tap ok';
+  }
+  return `star loop: min ly ${minLy.toFixed(0)}, |lx| ${maxLx.toFixed(0)}, spin ${maxSpin.toFixed(2)}; said ${JSON.stringify(vb.slice(-1))}; ${mnote}`;
+};
+
 /* ---------------------------------------------------------------- bot sessions */
 async function botSession(browser, url, run) {
   const dev = DEVICES[run.dev];
@@ -543,6 +683,7 @@ async function botSession(browser, url, run) {
     const r = await page.evaluate(() => ({ stats: MR.debug.stats, log: MR.debug.voiceLog.map(l => ({ lang: l.lang, text: l.text })), done: !document.getElementById('scrDone').classList.contains('hidden'),
       title: document.getElementById('doneTitle').textContent, missing: MR.Assets.missing.slice(), keys: Object.keys(localStorage), saved: localStorage.getItem('mr:settings'),
       topics: MR.debug.world.levels.slice(), age: MR.debug.world.age }));
+    const dt = await domText(page);
     const s = r.stats;
     check(r.done, 'done screen not visible');
     check(s.rounds >= 12 && s.correct >= 14 && s.deliveries >= 14 && s.talks >= 4, 'session too short: ' + JSON.stringify({ rounds: s.rounds, correct: s.correct, deliveries: s.deliveries, talks: s.talks }));
@@ -553,6 +694,8 @@ async function botSession(browser, url, run) {
     const wrongLang = r.log.filter(l => l.lang !== run.lang);
     check(wrongLang.length === 0, `lines in the wrong language (${wrongLang.length}): ` + wrongLang.slice(0, 3).map(l => l.text).join(' | '));
     check(r.keys.every(k => k.startsWith('mr:')), 'storage keys ' + r.keys.join(','));
+    const bk = bakeryHits(r.log.map(l => l.text).join('\n')).concat(bakeryHits(dt));
+    check(bk.length === 0, 'bakery words (voice / DOM): ' + bk.slice(0, 5).join(' | '));
     check(!r.saved, 'URL flags saved a settings record: ' + r.saved);
     let viNote = '';
     if (run.lang === 'vi') {
