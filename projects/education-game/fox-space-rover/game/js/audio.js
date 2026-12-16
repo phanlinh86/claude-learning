@@ -1,7 +1,7 @@
 /* MR.Audio (Rin's Bakery Delivery) — every sound is synthesized with WebAudio (no files to license or download), DESIGN §7.
- * Delivery sounds: road pour (icing squeeze), house pop, roll-out bell, oven ding, pedal clicks while the cart drives
+ * Moon-rover sounds: road lamps light up (chimes), dome pop, roll-out whirr, hatch pssh + ting, electric hum while the rover drives
  * (setDrive), sugar-bump bonk, fork ting, brake squeak, door creak-ding, deliver ta-da, heart bloops, soft boing-boing for a
- * wrong house, reverse beep-beep, Rin's baby-elephant trumpet (honk), sprinkle fizz, mouse squeak, bird song.
+ * wrong house, reverse beep-beep, rover beeps + Rin's fox yip (honk), sparkle fizz, robot beep-boop, shooting-star song.
  * Ambience: a warm oven hum (the old "brook" node, low-passed) + a soft kitchen clock tick + the season outside.
  * (Older notes from the river game below describe the shared building blocks.)
  * Stones rise out of the brook (a soft "plop" + bubbles), Nim hops (a springy "boing", pitch up) and lands (a wooden-stone
@@ -225,25 +225,27 @@
       this._lastPlay[name] = now;
       const r = 1 + (Math.random() - 0.5) * 0.08;
       switch (name) {
-        case 'pour':     // the road pours out of the bakery: a soft icing "squeeze" glide
-          this.noise(0.9, { vol: 0.07, type: 'bandpass', f0: 380, f1: 900, q: 2.2, attack: 0.15 });
-          this.tone(200 * r, 0.8, { type: 'sine', vol: 0.06, slideTo: 330 * r, attack: 0.1 }); break;
-        case 'plop':     // a house pops up
-          this.tone(300 * r * (opt.pitch || 1), 0.12, { type: 'sine', vol: 0.2, slideTo: 620 * r * (opt.pitch || 1), attack: 0.003 }); break;
-        case 'bell':     // the cart rolls out: a little bicycle bell
-          this.glass(NOTE(93), 0.35, { vol: 0.12 }); this.glass(NOTE(93), 0.3, { vol: 0.1, at: 0.12 }); break;
-        case 'ding':     // the oven: ding! + a soft pomf as the treat lands in the tray
-          this.bell(NOTE(91), 0.7, { vol: 0.14 });
-          this.tone(170 * r, 0.14, { type: 'sine', vol: 0.22, slideTo: 100 * r, attack: 0.004, at: 0.45 }); break;
+        case 'pour':     // the moon road lights up lamp by lamp: soft rising glass chimes over an airy hum
+          [0, 2, 4, 7, 9, 12].forEach((n, i) => this.glass(NOTE(79 + n), 0.3, { vol: 0.045, at: i * 0.14 }));
+          this.tone(180 * r, 0.9, { type: 'sine', vol: 0.05, slideTo: 300 * r, attack: 0.15 }); break;
+        case 'plop':     // a dome pops up: a round "bloop"
+          this.tone(260 * r * (opt.pitch || 1), 0.16, { type: 'sine', vol: 0.2, slideTo: 700 * r * (opt.pitch || 1), attack: 0.003 }); break;
+        case 'bell':     // the rover rolls out: an electric whirr-up + a little beep
+          this.tone(140 * r, 0.45, { type: 'triangle', vol: 0.05, slideTo: 420 * r, attack: 0.05 });
+          this.tone(NOTE(88), 0.08, { type: 'sine', vol: 0.1, at: 0.42, attack: 0.003 }); break;
+        case 'ding':     // the base hatch: "pssh" + a ting as the parcel floats into the tray
+          this.noise(0.35, { vol: 0.07, type: 'highpass', f0: 2500, f1: 1200, q: 0.6, attack: 0.01 });
+          this.bell(NOTE(91), 0.7, { vol: 0.13, at: 0.12 });
+          this.tone(160 * r, 0.16, { type: 'sine', vol: 0.18, slideTo: 110 * r, attack: 0.006, at: 0.55 }); break;
         case 'grab': this.tone(620 * r, 0.06, { type: 'triangle', vol: 0.1, slideTo: 880 * r, attack: 0.002 }); break;
-        case 'bump':     // a sugar bump under the wheels
-          this.tone(520 * r, 0.05, { type: 'triangle', vol: 0.09, slideTo: 380 * r, attack: 0.001 }); break;
+        case 'bump':     // a crater bump: a soft low-gravity "boing"
+          this.tone(240 * r, 0.16, { type: 'sine', vol: 0.11, slideTo: 330 * r, attack: 0.004, vib: 10, vibHz: 14 }); break;
         case 'fork': this.glass(NOTE(88), 0.25, { vol: 0.07 }); break;
-        case 'brake':    // a soft little brake squeak
-          this.tone(1500 * r, 0.12, { type: 'triangle', vol: 0.05, slideTo: 1100 * r, attack: 0.01, vib: 40, vibHz: 30 }); break;
-        case 'door':     // the door creaks open + a door-bell ding
-          this.tone(260 * r, 0.25, { type: 'sawtooth', vol: 0.025, slideTo: 340 * r, attack: 0.04, vib: 14, vibHz: 22 });
-          this.bell(NOTE(86), 0.5, { vol: 0.1, at: 0.12 }); break;
+        case 'brake':    // air brakes: a soft "pfff"
+          this.noise(0.25, { vol: 0.06, type: 'bandpass', f0: 2600, f1: 1400, q: 0.9, attack: 0.01 }); break;
+        case 'door':     // the airlock slides open: "shhk" + a ding
+          this.noise(0.22, { vol: 0.06, type: 'bandpass', f0: 1800, f1: 900, q: 1.4, attack: 0.01 });
+          this.bell(NOTE(86), 0.5, { vol: 0.1, at: 0.16 }); break;
         case 'deliver':  // ta-da! the treat reaches the friend
           this.kalimba(NOTE(76), 0.35, { vol: 0.16 }); this.kalimba(NOTE(83), 0.4, { vol: 0.15, at: 0.1 });
           [0, 4, 7, 12].forEach((n, i) => this.glass(NOTE(91 + n), 0.5, { vol: 0.05, at: 0.18 + i * 0.05 })); break;
@@ -252,19 +254,23 @@
           this.tone(200 * r, 0.3, { type: 'sine', vol: 0.22, slideTo: 140 * r, attack: 0.01, vib: 20, vibHz: 9 });
           this.tone(260 * r, 0.22, { type: 'sine', vol: 0.12, slideTo: 180 * r, attack: 0.01, vib: 18, vibHz: 9, at: 0.24 }); break;
         case 'reverse': for (let i = 0; i < 2; i++) this.tone(1180, 0.09, { type: 'sine', vol: 0.06, attack: 0.004, at: i * 0.22 }); break;
-        case 'honk': {   // Rin's baby-elephant trumpet: a short brassy toot that slides up and wobbles
+        case 'honk': {   // the rover beeps twice, then Rin's tiny fox yip "awoo"
           const p = (opt.pitch || 1) * r;
-          this.tone(330 * p, 0.42, { type: 'sawtooth', vol: 0.07, slideTo: 520 * p, attack: 0.03, vib: 12, vibHz: 7 });
-          this.tone(660 * p, 0.36, { type: 'square', vol: 0.025, slideTo: 1040 * p, attack: 0.03, vib: 18, vibHz: 7 });
-          this.tone(330 * p, 0.42, { type: 'sine', vol: 0.12, slideTo: 520 * p, attack: 0.02 }); break; }
+          this.tone(1040 * p, 0.09, { type: 'square', vol: 0.03, attack: 0.004 });
+          this.tone(1040 * p, 0.09, { type: 'sine', vol: 0.1, attack: 0.004 });
+          this.tone(1040 * p, 0.09, { type: 'square', vol: 0.03, attack: 0.004, at: 0.16 });
+          this.tone(1040 * p, 0.09, { type: 'sine', vol: 0.1, attack: 0.004, at: 0.16 });
+          this.tone(620 * p, 0.5, { type: 'triangle', vol: 0.1, slideTo: 880 * p, attack: 0.05, vib: 14, vibHz: 6, at: 0.36 });
+          this.tone(620 * p, 0.5, { type: 'sine', vol: 0.08, slideTo: 880 * p, attack: 0.05, at: 0.36 }); break; }
         case 'spray':    // the sprinkle fountain: fizzy sparkle
           this.noise(1.2, { vol: 0.06, type: 'highpass', f0: 3500, f1: 6000, q: 0.6, attack: 0.1 });
           [0, 4, 7, 12, 16].forEach((n, i) => this.glass(NOTE(86 + n), 0.4, { vol: 0.05, at: 0.1 + i * 0.12 })); break;
-        case 'squeak':   // the mouse
-          this.tone(2600 * r, 0.07, { type: 'sine', vol: 0.07, slideTo: 3400 * r, attack: 0.003 });
-          this.tone(2800 * r, 0.06, { type: 'sine', vol: 0.06, slideTo: 3600 * r, attack: 0.003, at: 0.1 }); break;
-        case 'song':     // the bird on the sill sings
-          this.chirp(2600 * r, 3, 0.05); this.tone(3000 * r, 0.25, { type: 'sine', vol: 0.04, slideTo: 2200 * r, attack: 0.01, at: 0.4, vib: 90, vibHz: 18 }); break;
+        case 'squeak':   // the crater robot: beep-boop
+          this.tone(1400 * r, 0.08, { type: 'square', vol: 0.03, attack: 0.003 });
+          this.tone(900 * r, 0.1, { type: 'square', vol: 0.03, attack: 0.003, at: 0.12 });
+          this.tone(1800 * r, 0.12, { type: 'sine', vol: 0.06, slideTo: 2200 * r, attack: 0.003, at: 0.26 }); break;
+        case 'song':     // the shooting star sings: a twinkling run
+          [0, 4, 7, 11, 14, 19].forEach((n, i) => this.glass(NOTE(84 + n), 0.35, { vol: 0.05, at: i * 0.08 })); break;
         case 'rise':     // a stone rises out of the brook: a soft low "plop" + a few little bubbles
           this.tone(180 * r, 0.14, { type: 'sine', vol: 0.22, slideTo: 420 * r, attack: 0.004 });
           this.noise(0.12, { vol: 0.05, type: 'lowpass', f0: 900, f1: 400, q: 0.7, attack: 0.004 });
@@ -354,7 +360,8 @@
       const v = Math.max(80, Math.min(900, this._driveV || 300));
       this._dT = 26 / v;   // ≈ one click per 26 px
       this._dI = ((this._dI || 0) + 1) % 2;
-      this.tone(this._dI ? 900 : 760, 0.025, { type: 'triangle', vol: 0.035, attack: 0.001 });
+      // the rover's soft electric hum: a short whirr whose pitch follows the speed
+      this.tone(180 + v * 0.35 + (this._dI ? 20 : 0), 0.05, { type: 'triangle', vol: 0.03, attack: 0.008 });
     },
     setMood(i) {
       i = ((i % 4) + 4) % 4;

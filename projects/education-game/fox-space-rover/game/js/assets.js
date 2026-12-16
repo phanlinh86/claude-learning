@@ -13,7 +13,7 @@
   const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
   const ANIMALS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'crab', 'penguin', 'lion', 'monkey', 'fishbowl'];
   const PARTICLES = ['mist', 'mote', 'sparkle', 'star', 'firefly', 'petal', 'blossom', 'butterfly', 'leaf', 'snow', 'glint',
-    'confetti_a', 'confetti_b', 'dot', 'dust', 'feather', 'crumb', 'heart'];
+    'confetti_a', 'confetti_b', 'dot', 'dust', 'feather', 'crumb', 'heart', 'stardust'];
   const RIN = ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'honk', 'spray', 'wave', 'giggle', 'hand', 'title'];
   const files = {};
   const add = k => { files[k] = D + k + '.svg'; };
@@ -23,7 +23,7 @@
   const TA = (MR.TableArt && MR.TableArt.SPRITES) || [];
   TA.forEach(k => { if (/^env\//.test(k)) add(k); });
   SEASONS.forEach(m => { add('env/wall_' + m); add('env/plant_' + m); });
-  ['bakery', 'flour', 'rollingpin', 'jar'].forEach(f => add('env/' + f));
+  ['bakery', 'crater', 'rock', 'flag'].forEach(f => add('env/' + f));
   PARTICLES.forEach(p => add('particles/' + p));
   add('ui/star'); add('ui/star_empty'); add('icon');
   // aliases (render / weather sprite names)

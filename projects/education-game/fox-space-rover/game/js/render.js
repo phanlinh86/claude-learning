@@ -1,10 +1,10 @@
-/* MR.Renderer (Rin's Bakery Delivery) — draws the bakery table town on one canvas (DESIGN §7, MECHANICS §5).
+/* MR.Renderer (Rin's Moon Rover) — draws the bakery table town on one canvas (DESIGN §7, MECHANICS §5).
  * Order: wall + season window (MR.TableArt.drawWall, crossfading seasons) → outside particles clipped to the glass → table
  * (gingham, cached) → warm light beams → roads (cached bitmap + reveal / hint glow / trail) → 'table' particles → bakery →
  * houses, the mouse and the cart back-to-front by y (house → its friend; cart: shadow → cart_back → Rin → cargo → cart_front
  * → wheels) → heart / dust puffs → flyers (cargo in the air) → sprinkles → bird on the sill → snowflakes → hint hand → front
  * particles → fx → wipe curtain → banner.
- * Title: Rin standing with a cupcake by her cart at the bakery, an icing road to two gingerbread houses.
+ * Title: Rin standing with a moon gem by her rover at the rocket base, a moon road to two domes.
  * Session done: every house lit, Rin cheering and spraying sprinkles, confetti.
  * Every moving world value is interpolated with its `_p` twin and world.alpha. Logical px × render scale rs = device px. */
 (function (MR) {
@@ -104,7 +104,7 @@
       this._mix = amb.envMix == null ? 1 : clamp(amb.envMix, 0, 1);
       g.setTransform(rs, 0, 0, rs, 0, 0);
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-      g.fillStyle = '#F6ECD8'; g.fillRect(0, 0, this.W, this.H);
+      g.fillStyle = '#ECE6DA'; g.fillRect(0, 0, this.W, this.H);
       if (!L || !L.table) { this._particles(weather.particles, 'front'); return; }
       this._wall(L, weather);
       if (o.title) this._titleScene(world, weather, o);
@@ -252,6 +252,7 @@
       g.save(); pose();
       const fr = opt ? (opt.frame ? 'characters/rin_' + opt.frame : this._rinFrame('idle')) : this._rinFrame(w.rin ? w.rin.frame || w.rin.mood : 'idle');
       this._imgK('characters/cart_back', 0, 0, 340, 240, k);
+      this._antenna(C, k, opt ? 0 : (ip(c, 'antennaRot', a) || 0));
       if (!(opt && opt.noRin)) this._imgK(fr, C.seat[0] - T.seat[0], C.seat[1] - T.seat[1], 300, 300, k);
       g.restore();
       g.save(); pose();
@@ -279,6 +280,20 @@
       }
       g.restore();
     }
+    /** the springy rover antenna (DESIGN §0.2): a thin line from cart.antenna, a glowing cream ball at the tip */
+    _antenna(C, k, rot) {
+      const g = this.g, root = C.antenna || [70, 60], L = 70;
+      g.save(); g.translate(root[0] * k, root[1] * k); g.rotate(rot || 0);
+      const bend = (rot || 0) * -22;
+      g.strokeStyle = '#8A86A6'; g.lineWidth = 3.4 * k; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(bend * k, -L * 0.55 * k, 0, -L * k); g.stroke();
+      const glow = 0.55 + 0.25 * Math.sin(this.time * 4);
+      g.fillStyle = 'rgba(255,240,190,' + (0.35 * glow).toFixed(3) + ')';
+      g.beginPath(); g.arc(0, -L * k, 12 * k, 0, TAU); g.fill();
+      g.fillStyle = '#FFF4D6'; g.strokeStyle = '#B9A97A'; g.lineWidth = 2 * k;
+      g.beginPath(); g.arc(0, -L * k, 7 * k, 0, TAU); g.fill(); g.stroke();
+      g.restore();
+    }
     _mouse(m, a) {
       const g = this.g, s = m.s || 0.8, pk = clamp(ip(m, 'peek', a) || 0, 0, 1);
       g.save(); g.globalAlpha = pk; g.translate(ip(m, 'x', a), ip(m, 'y', a) + (1 - pk) * 10);
@@ -290,7 +305,9 @@
     _bird(b, a) {
       if (!b || !(b.a > 0.01) || b.state === 'out') return;
       const g = this.g, s = b.s || 0.7, al = clamp(ip(b, 'a', a), 0, 1);
-      g.save(); g.globalAlpha = al; g.translate(ip(b, 'x', a), ip(b, 'y', a) - (ip(b, 'hop', a) || 0));
+      const lx = b.lx != null ? ip(b, 'lx', a) || 0 : 0, ly = b.ly != null ? ip(b, 'ly', a) || 0 : -(ip(b, 'hop', a) || 0);
+      g.save(); g.globalAlpha = al; g.translate(ip(b, 'x', a) + lx, ip(b, 'y', a) + ly);
+      if (b.spin != null) g.rotate(ip(b, 'spin', a) || 0);
       if ((b.face || 1) < 0) g.scale(-1, 1);
       this._img((b.sing || 0) > 0.05 ? 'characters/bird_sing' : 'characters/bird', -BIRD.ax * s, -BIRD.ay * s, BIRD.w * s, BIRD.h * s);
       g.restore();
@@ -380,7 +397,7 @@
       // the cart parked at the start, Rin standing beside it with a cupcake
       const st = (S.map && S.map.start) || L.start || { x: L.W * 0.3, y: L.H * 0.7 };
       const k = (S.map && S.map.cartK) || L.cartK || 0.5;
-      this._cart(null, 1, { x: st.x, y: st.y, k, faceS: 1, frame: 'happy', noRin: true, cargo: { kind: 'treat', obj: 'cupcake', color: 'red' } });
+      this._cart(null, 1, { x: st.x, y: st.y, k, faceS: 1, frame: 'happy', noRin: true, cargo: { kind: 'treat', obj: 'gem', color: 'red' } });
       const th = 1.25 * k * 300, tk2 = th / 360;
       const tx = clamp(st.x + (L.portrait ? 150 : 170) * k * 1.4, 80, L.W - 80), ty = Math.min(L.H - L.ins.bottom - 8, st.y + 26 * k);
       g.save(); g.translate(tx, ty);

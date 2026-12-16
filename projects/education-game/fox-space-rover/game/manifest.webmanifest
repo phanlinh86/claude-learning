@@ -1,13 +1,13 @@
 {
-  "name": "Rin's Bakery Delivery · Cáo Rin Giao Bánh Ngọt",
-  "short_name": "Rin Delivery",
-  "description": "Learning game with Rin the baby elephant baker: drive her cart along the icing roads and deliver each treat to the right house. Colours, shapes, counting, animal homes, letters, numbers. English & Vietnamese.",
+  "name": "Rin's Moon Rover · Cáo Rin Lái Xe Vũ Trụ",
+  "short_name": "Rin Rover",
+  "description": "Learning game with Rin the baby fox astronaut: drive her moon rover along the moon roads and take each parcel to the right dome. Colours, shapes, counting, animal homes, letters, numbers. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#F2DFC4",
-  "theme_color": "#F2DFC4",
+  "background_color": "#1F2550",
+  "theme_color": "#1F2550",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

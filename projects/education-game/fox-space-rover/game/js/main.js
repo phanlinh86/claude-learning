@@ -1,4 +1,4 @@
-/* MR main (Rin's Bakery Delivery) — boots the game, sizes the canvas for any phone / tablet shape, runs the loop and turns
+/* MR main (Rin's Moon Rover) — boots the game, sizes the canvas for any phone / tablet shape, runs the loop and turns
  * world events (the icing road pours out, houses pop up, the oven dings a treat into Rin's cart, the child drives the cart
  * along the road, the right house opens and a friend says thank you, a wrong house shakes its head and the cart backs up, the
  * trunk fountain, stars fly to the HUD, a seasonal swirl wipes the map, a mouse / bird / snowflakes drop by) into voice, sound,

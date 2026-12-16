@@ -405,7 +405,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 @media (min-width: 768px) and (min-height: 700px) { .talk-choices button { width: 150px; height: 128px; } }
 @media (min-width: 768px) and (min-height: 1000px) and (orientation: portrait) { .talk-choices button { width: 168px; height: 150px; } }
 
-/* ---------- Rin's Bakery Delivery ---------- */
+/* ---------- Rin's Moon Rover ---------- */
 /* Home in the pause menu is hold-to-confirm (1 s): a filling bar shows the hold */
 #btnHome { position: relative; overflow: hidden; }
 #btnHome::after { content: ''; position: absolute; left: 0; bottom: 0; height: 8px; width: calc(var(--p, 0) * 100%); background: rgba(255, 255, 255, .85); border-radius: 0 4px 4px 0; }
@@ -421,3 +421,9 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
   .talk-choices button canvas { width: 80px; height: 80px; }
   .talk-choices button { padding: 4px 8px; }
 }
+/* Rin's Moon Rover: space palette for the chrome (warm cream buttons over a deep-space loader) */
+:root { --ink: #2E2B4A; --rim: #B9B0E0; --rim-d: #7F74B4; --deep: #3B3770; --mustard: #FFD86B; --mustard-d: #C9A33E; }
+#loading { background: radial-gradient(circle at 70% 20%, #3B4280, #1F2550 70%); color: #FFF4D6; }
+.loader { border-color: rgba(255, 255, 255, .35); border-top-color: #FFD86B; }
+.hud-dots i.done { background: #FFD86B; }
+.hud-dots i.now { box-shadow: 0 0 0 3px #FFD86B inset; }

@@ -1,4 +1,4 @@
-/* MR.UI (Rin's Bakery Delivery) — DOM screens: title, parent settings, HUD, Rin's speech bubble, pause, Talk time,
+/* MR.UI (Rin's Moon Rover) — DOM screens: title, parent settings, HUD, Rin's speech bubble, pause, Talk time,
  * celebration. Talk-time pictures (the shown thing on a cake plate; answer cards: paint blobs, shape cookies,
  * numerals with dots, home badges, animals) are drawn with MR.HouseArt.drawIcon / drawThing
  * (Renderer.preview) into small canvases — pictures, never words to read. */
@@ -47,7 +47,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       let sub = T(lang, 'ui.subtitle'); if (sub === 'ui.subtitle') sub = T(lang, 'ui.tagline'); $('tagline').textContent = sub === 'ui.tagline' ? '' : sub;
-      document.title = title === 'ui.title' ? "Rin's Bakery Delivery" : title;
+      document.title = title === 'ui.title' ? "Rin's Moon Rover" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },
