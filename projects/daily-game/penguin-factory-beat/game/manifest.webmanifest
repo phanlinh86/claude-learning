@@ -1,0 +1,16 @@
+{
+  "name": "Pim's Leaf Factory",
+  "short_name": "Leaf Factory",
+  "description": "Keep the beat with Pim the penguin and catch fluttering tin leaves in a friendly robot factory!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1b4a57",
+  "theme_color": "#1b4a57",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
