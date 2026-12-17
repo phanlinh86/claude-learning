@@ -10,11 +10,14 @@ const ROOT = path.resolve(__dirname, '../..');
 const GAME = 'file://' + path.join(ROOT, 'game/index.html');
 const OUT = path.resolve(__dirname, '../out'); fs.mkdirSync(OUT, { recursive: true });
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
-const FLOORS = ['Root Hollow', 'Vine Lounge', 'Rain Deck', 'Moon Lookout'];
-const GRAV = ['normal', 'floaty', 'heavy', 'floaty'];
+const SHIFTS = ['Dawn Shift', 'Noon Shift', 'Sunset Shift', 'Night Shift'];
+const TODK = ['dawn', 'noon', 'sunset', 'night'];
+const FBEATS = [3, 3, 4, 4];
 const BPM = [84, 92, 100, 104];
-const BG = ['bg_roots', 'bg_vines', 'bg_rain', 'bg_moon'];
-// drum keys (DESIGN / REQUIREMENT): ← ↓ →, A S D, J K L
+const BG = ['bg_dawn', 'bg_noon', 'bg_sunset', 'bg_night'];
+const PB_PADX = [0.22, 0.50, 0.78];
+const COMBO_STEP = { easy: 4, normal: 8, hard: 10 };
+// pad keys (DESIGN / REQUIREMENT): ← ↓ →, A S D, J K L
 const KEYSETS = [['ArrowLeft', 'ArrowDown', 'ArrowRight'], ['KeyA', 'KeyS', 'KeyD'], ['KeyJ', 'KeyK', 'KeyL']];
 
 let pass = 0, fail = 0; const failures = [];
@@ -48,15 +51,15 @@ async function installHelpers(page) {
       now() { const w = PB.debug.world; return w.songTime + w._acc; },
       // advance so that songTime + _acc == t (the moment a tap is judged with speed 0)
       goto(t) { this.adv(t - this.now()); },
-      // next live leaf whose landing is still ahead of the good window (optionally on one drum / not a chord)
+      // next live leaf whose landing is still ahead of the good window (optionally on one pad / not a chord)
       nextLive(opt) {
         opt = opt || {}; const w = PB.debug.world, after = this.now() + w.cfg.goodWin + 0.001;
         return w.notes.find(n => n.state === 'live' && n.time > after && (opt.lane == null || n.lane === opt.lane) && (opt.chord == null || !!n.chord === opt.chord) && (opt.kind == null || n.kind === opt.kind));
       },
-      // advance to t, catching every leaf that lands before it exactly on time (keeps the buzz meter up)
+      // advance to t, catching every leaf that lands before it exactly on time (keeps the spark meter up)
       playTo(t) { const w = PB.debug.world; for (;;) { const n = w.notes.find(n => n.state === 'live' && n.time < t - w.cfg.goodWin - 0.002 && n.time >= this.now() - 1e-9); if (!n) break; this.goto(n.time); w.tap(n.lane); } this.goto(t); },
       note(id) { return PB.debug.world.notes.find(n => n.id === id); },
-      // client (CSS px) point inside drum column l, `dy` logical px above the drum skin
+      // client (CSS px) point inside pad column l, `dy` logical px above the pad skin
       clientOfLane(l, dy) {
         const R = PB.Game.renderer, r = R.canvas.getBoundingClientRect(), p = R.layout.pads[l];
         return { x: r.left + p[0] / R.VW * r.width, y: r.top + (p[1] - (dy == null ? 120 : dy)) / R.VH * r.height };
@@ -101,7 +104,7 @@ const SECTIONS = {
     check('title: attract demo runs (song time advances)', t1.s > t0.s + 3, `songTime ${t0.s.toFixed(2)} → ${t1.s.toFixed(2)}`);
     check('title: demo bot taps', t1.bot && t1.taps > 0, 'bot taps ' + t1.taps);
     check('title: HUD hidden', await page.evaluate(() => document.getElementById('hud').classList.contains('hidden')));
-    check('title: a tap on the title does not drum the demo', await page.evaluate(() => { const b = PB.debug.world.stats.taps; PB.Game.tap(0); return PB.debug.world.stats.taps === b; }));
+    check('title: a tap on the title does not pad the demo', await page.evaluate(() => { const b = PB.debug.world.stats.taps; PB.Game.tap(0); return PB.debug.world.stats.taps === b; }));
     check('title: Quit button hidden in the browser (no ?app=1)', await page.evaluate(() => document.getElementById('btnQuit').classList.contains('hidden')));
 
     for (const [btn, scr] of [['#btnHow', 'scrHow'], ['#btnSettings', 'scrSettings'], ['#btnCustomize', 'scrCustom']]) {
@@ -114,8 +117,8 @@ const SECTIONS = {
       check(`menu ${scr}: Esc returns to title`, await ui(page) === 'scrTitle');
     }
     const how = await page.evaluate(() => document.getElementById('scrHow').textContent);
-    check('How to Play is about Bolt, leaves, three drums and gravity (no Pip / gems / Momo)', /Bolt/.test(how) && /leaf/i.test(how) && /three leaf drums/.test(how) && /gravity/i.test(how) && !/Pip|gem|Momo|lane/i.test(how));
-    check('How to Play lists the drum keys ← ↓ →, A S D, J K L', ['←', '↓', '→', 'A', 'S', 'D', 'J', 'K', 'L'].every(k => how.includes(k)));
+    check('How to Play is about Bolt, leaves, three pads, Pim growing and the shifts (no fork words)', /Bolt/.test(how) && /leaf/i.test(how) && /three pads/.test(how) && /Pim grows/.test(how) && /shrink one size/.test(how) && /Dawn, Noon, Sunset and Night/.test(how) && !/Zuzu|Bongo|coin|gravity|drum|floor|honey|jar|Momo|lane/i.test(how), how.replace(/\s+/g, ' ').slice(0, 160));
+    check('How to Play lists the pad keys ← ↓ →, A S D, J K L', ['←', '↓', '→', 'A', 'S', 'D', 'J', 'K', 'L'].every(k => how.includes(k)));
     await page.keyboard.press('Escape'); await sleep(80);
     check('title: Esc on title does nothing', await ui(page) === 'scrTitle' && await mode(page) === 'title');
 
@@ -123,7 +126,7 @@ const SECTIONS = {
     await clickSel(page, '#btnPlay'); await sleep(200);
     check('play: Play button starts the game', await mode(page) === 'playing' && await ui(page) === null);
     check('play: HUD visible', await page.evaluate(() => !document.getElementById('hud').classList.contains('hidden')));
-    check('play: starts on Floor 1 Root Hollow, 84 BPM, normal gravity, count-in + banner', await page.evaluate(() => { const w = PB.debug.world; return w.level === 0 && w.tod === 0 && w.bpm === 84 && w.gravKind === 'normal' && w.state === 'ready' && PB.Game.renderer.banner && PB.Game.renderer.banner.s === 0; }));
+    check('play: starts on Shift 1 Dawn Shift, 84 BPM, 3-beat falls, Pim size 1, count-in + banner', await page.evaluate(() => { const w = PB.debug.world; return w.level === 0 && w.tod === 0 && w.todKey === 'dawn' && w.bpm === 84 && w.flightBeats === 3 && w.pim.size === 1 && w.mult === 1 && w.state === 'ready' && PB.Game.renderer.banner && PB.Game.renderer.banner.s === 0; }));
     await page.keyboard.press('Escape'); await sleep(80);
     check('pause: Esc pauses', await mode(page) === 'paused' && await ui(page) === 'scrPause');
     await page.keyboard.press('Escape'); await sleep(80);
@@ -157,8 +160,8 @@ const SECTIONS = {
     check('game over: music stopped', await page.evaluate(() => !PB.Audio._musicPlaying));
     check('game over: Pim is sleepy ("needs a nap")', await page.evaluate(() => PB.debug.world.pim.frame === 'sleepy'));
     const ov = await page.evaluate(() => ({ st: document.getElementById('overStats').textContent, medal: document.getElementById('medalName').textContent }));
-    check('game over: stats list perfect/good/miss, best combo, sun leaves and the floor reached', /Perfect/.test(ov.st) && /Best combo/.test(ov.st) && /Golden leaves/.test(ov.st) && /Floor 1 · Root Hollow/.test(ov.st), ov.st);
-    check('game over: "finish a song" hint when no floor cleared', /Finish a song/.test(ov.medal), ov.medal);
+    check('game over: stats list perfect/good/miss, best combo, golden leaves and the shift reached', /Perfect/.test(ov.st) && /Best combo/.test(ov.st) && /Golden leaves/.test(ov.st) && /Shift 1 · Dawn Shift/.test(ov.st), ov.st);
+    check('game over: "finish a shift" hint when no shift cleared', /Finish a shift/.test(ov.medal), ov.medal);
     check('game over: Score Card button added (extras.js)', await page.locator('#btnScoreCard').isVisible());
     await page.keyboard.press('Escape'); await sleep(80);
     check('game over: Esc keeps the game-over screen', await ui(page) === 'scrOver');
@@ -170,12 +173,12 @@ const SECTIONS = {
     await ctx.close();
   },
 
-  // ---------------- keyboard / mouse input: which drum ----------------
+  // ---------------- keyboard / mouse input: which pad ----------------
   async input() {
     const { ctx, page, errs } = await newPage();
     await boot(page, '?mute=1&seed=7&autostart=1', 'playing');
     await freezePlaying(page);
-    // every key set, every drum (a tap with no leaf near is 'empty' but still moves Pim to that drum)
+    // every key set, every pad (a tap with no leaf near is 'empty' but still moves Pim to that pad)
     for (const set of KEYSETS) {
       for (const lane of [2, 0, 1]) {
         const key = set[lane];
@@ -183,33 +186,33 @@ const SECTIONS = {
         const before = await taps(page);
         await page.keyboard.press(key); await frames(page, 1);
         const r = await page.evaluate(() => ({ lane: PB.debug.world.pim.lane, taps: PB.debug.world.stats.taps, ev: __ev.filter(e => e.type === 'tap').map(e => e.lane) }));
-        check(`key ${key} → drum ${lane}`, r.lane === lane && r.taps === before + 1 && r.ev.join() === String(lane), `pim.lane=${r.lane} taps +${r.taps - before} tapEv=${r.ev}`);
+        check(`key ${key} → pad ${lane}`, r.lane === lane && r.taps === before + 1 && r.ev.join() === String(lane), `pim.lane=${r.lane} taps +${r.taps - before} tapEv=${r.ev}`);
       }
     }
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowUp');
-    check('ArrowUp also plays the middle drum (alias)', await page.evaluate(() => PB.debug.world.pim.lane) === 1);
-    // Space / Enter on Normal: tap Pim's current drum
+    check('ArrowUp also plays the middle pad (alias)', await page.evaluate(() => PB.debug.world.pim.lane) === 1);
+    // Space / Enter on Normal: tap Pim's current pad
     await page.keyboard.press('ArrowRight');
     let b = await taps(page);
     await page.keyboard.press('Space'); await page.keyboard.press('Enter'); await frames(page, 1);
     let r = await page.evaluate(() => ({ lane: PB.debug.world.pim.lane, taps: PB.debug.world.stats.taps }));
-    check('normal: Space/Enter drum Pim\'s current drum', r.taps === b + 2 && r.lane === 2, JSON.stringify(r));
+    check('normal: Space/Enter pad Pim\'s current pad', r.taps === b + 2 && r.lane === 2, JSON.stringify(r));
     // key repeat ignored
     b = r.taps;
     await page.keyboard.down('KeyS'); await page.keyboard.down('KeyS'); await page.keyboard.down('KeyS'); await page.keyboard.up('KeyS');
     check('held key (auto-repeat) counts as one tap', await taps(page) === b + 1, `taps +${(await taps(page)) - b}`);
-    // non-drum letters on Normal do nothing; M toggles sound and never taps
+    // non-pad letters on Normal do nothing; M toggles sound and never taps
     b = await taps(page);
     await page.keyboard.press('KeyQ'); await page.keyboard.press('KeyZ'); await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM');
-    check('Normal: other letters and M are not drum taps', await taps(page) === b);
+    check('Normal: other letters and M are not pad taps', await taps(page) === b);
 
-    // mouse: click in each drum's column (renderer.laneAtX)
+    // mouse: click in each pad's column (renderer.laneAtX)
     for (const lane of [0, 2, 1, 2, 0]) {
       const p = await page.evaluate(l => __qa.clientOfLane(l), lane);
       b = await taps(page);
       await page.mouse.click(p.x, p.y); await frames(page, 1);
       r = await page.evaluate(() => ({ lane: PB.debug.world.pim.lane, taps: PB.debug.world.stats.taps }));
-      check(`mouse click in drum ${lane}'s column → drum ${lane}`, r.lane === lane && r.taps === b + 1, JSON.stringify(r));
+      check(`mouse click in pad ${lane}'s column → pad ${lane}`, r.lane === lane && r.taps === b + 1, JSON.stringify(r));
     }
     // the whole column counts: top of the screen, far left (Bolt), far right edge, just either side of each boundary
     const cols = await page.evaluate(() => {
@@ -220,9 +223,9 @@ const SECTIONS = {
       const p = await page.evaluate(([x, y]) => __qa.clientOfLogical(x, y), [x, fy * cols.VH]);
       await page.mouse.click(p.x, p.y); await frames(page, 1);
       const got = await page.evaluate(() => PB.debug.world.pim.lane);
-      check(`mouse at logical x=${Math.round(x)} (${Math.round(fy * 100)} % height) → drum ${lane}`, got === lane, 'got ' + got);
+      check(`mouse at logical x=${Math.round(x)} (${Math.round(fy * 100)} % height) → pad ${lane}`, got === lane, 'got ' + got);
     }
-    check('renderer.laneAtX boundaries are midway between the drum centres', await page.evaluate(() => {
+    check('renderer.laneAtX boundaries are midway between the pad centres', await page.evaluate(() => {
       const R = PB.Game.renderer, P = R.layout.pads;
       return R.laneAtX(-50) === 0 && R.laneAtX(P[0][0]) === 0 && R.laneAtX(P[1][0]) === 1 && R.laneAtX(P[2][0]) === 2 && R.laneAtX(1e4) === 2 &&
         R.laneAtX((P[0][0] + P[1][0]) / 2 - 0.01) === 0 && R.laneAtX((P[0][0] + P[1][0]) / 2) === 1 && R.laneAtX((P[1][0] + P[2][0]) / 2) === 2;
@@ -237,25 +240,25 @@ const SECTIONS = {
       const el = document.getElementById(id), r = el.getBoundingClientRect();
       el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5, pointerType: 'mouse', button: 0 }));
     }));
-    check('pointerdown on HUD buttons is not a drum tap', await taps(page) === b);
+    check('pointerdown on HUD buttons is not a pad tap', await taps(page) === b);
     await clickSel(page, '#btnMuteHud'); await frames(page, 1);
-    check('click on HUD sound button is not a drum tap', await taps(page) === b && await mode(page) === 'playing');
+    check('click on HUD sound button is not a pad tap', await taps(page) === b && await mode(page) === 'playing');
     {
       const m0 = await page.evaluate(() => ({ m: PB.Game.settings.muted || PB.Game.urlMute, f: document.activeElement && document.activeElement.id }));
       await page.keyboard.press('Space'); await frames(page, 1);
       const m1 = await page.evaluate(() => ({ m: PB.Game.settings.muted || PB.Game.urlMute, taps: PB.debug.world.stats.taps }));
-      check('Space after clicking the HUD sound button drums (does not toggle sound again)', m1.m === m0.m && m1.taps === b + 1, `focus ${m0.f}, muted ${m0.m}→${m1.m}, taps +${m1.taps - b}`);
+      check('Space after clicking the HUD sound button pads (does not toggle sound again)', m1.m === m0.m && m1.taps === b + 1, `focus ${m0.f}, muted ${m0.m}→${m1.m}, taps +${m1.taps - b}`);
       b = m1.taps;
     }
     await clickSel(page, '#btnMuteHud');
     await clickSel(page, '#btnPause'); await frames(page, 1);
     check('click on HUD pause button pauses without tapping', await taps(page) === b && await mode(page) === 'paused');
-    // pointerdown on the pause panel (over the drums) never plays
+    // pointerdown on the pause panel (over the pads) never plays
     await page.evaluate(() => { const p = document.querySelector('#scrPause .panel'), r = p.getBoundingClientRect(); p.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4, pointerType: 'mouse', button: 0 })); });
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('KeyK');
-    check('drum keys / pointerdown on the pause screen are ignored', await taps(page) === b);
+    check('pad keys / pointerdown on the pause screen are ignored', await taps(page) === b);
     await clickSel(page, '#btnResume'); await frames(page, 2);
-    check('Resume click is not a drum tap', await taps(page) === b);
+    check('Resume click is not a pad tap', await taps(page) === b);
     await noErrors(errs, 'input');
     await ctx.close();
   },
@@ -266,26 +269,66 @@ const SECTIONS = {
     await boot(page, '?mute=1&seed=7&autostart=1', 'playing');
     await freezePlaying(page);
     const cfg = await page.evaluate(() => PB.debug.world.cfg);
-    check('normal config: windows 0.075 / 0.17 / 0.34, wrong-drum miss on', cfg.perfectWin === 0.075 && cfg.goodWin === 0.17 && cfg.earlyWin === 0.34 && cfg.wrongLaneMiss === true && !cfg.oneButton);
-    // 1) exact taps on the right drum (key sets rotate): perfect, score (incl. sun ×3), combo, ×2 after 10
-    let expected = 0, mult = 1, combo = 0, ok = true, det = '', lanesSeen = new Set(), k = 0;
+    check('normal config: windows 0.075 / 0.17 / 0.34, wrong-pad miss on, Pim grows every 8 (comboStep), 4 sizes', cfg.perfectWin === 0.075 && cfg.goodWin === 0.17 && cfg.earlyWin === 0.34 && cfg.wrongLaneMiss === true && !cfg.oneButton && cfg.comboStep === COMBO_STEP.normal && cfg.multMax === 4);
+    check('per-difficulty comboStep: easy 4 / normal 8 / hard 10', await page.evaluate(() => { const c = d => new PB.World({ seed: 1, config: PB.DIFFICULTY[d] }).cfg.comboStep; return [c('easy'), c('normal'), c('hard')].join(); }) === [4, 8, 10].join());
+    // 0) the leaf fall: puffed out of Bolt's chute on a beat, lands on its pad exactly at note.time, rendered there
+    {
+      const r = await page.evaluate(() => {
+        const w = PB.debug.world, R = PB.Game.renderer, G = PB.GEOM, out = { bad: [], n: 0 };
+        for (const n of w.notes) {
+          out.n++;
+          const a = w.notePos(n, n.tLaunch), b = w.notePos(n, n.time), pad = G.pads[n.lane];
+          if (Math.abs(a.x - G.launch.x) > 1e-6 || Math.abs(a.y - G.launch.y) > 1e-6) out.bad.push(n.id + ' start ' + a.x.toFixed(3) + ',' + a.y.toFixed(3));
+          if (Math.abs(b.x - pad.x) > 1e-6 || Math.abs(b.y - pad.y) > 1e-6 || !b.vis) out.bad.push(n.id + ' land ' + b.x.toFixed(4) + ',' + b.y.toFixed(4) + ' pad ' + pad.x);
+          if (Math.abs(n.time - n.tLaunch - w.flight) > 1e-6) out.bad.push(n.id + ' flight');
+          const lb = (n.tLaunch / w.beatLen); if (Math.abs(lb * 2 - Math.round(lb * 2)) > 1e-6) out.bad.push(n.id + ' puff off-beat ' + lb.toFixed(3));
+          // in flight: inside the play box, above the pad, monotonic fall after the pop
+          let prevY = -1; for (let k = 1; k < 20; k++) { const p = w.notePos(n, n.tLaunch + w.flight * k / 20); if (p.x < 0.04 || p.x > 0.96 || p.y < G.top || p.y > pad.y + 1e-6) out.bad.push(n.id + ' out ' + k); if (k > 3 && p.y < prevY - 1e-9) out.bad.push(n.id + ' rises ' + k); prevY = p.y; }
+        }
+        const n0 = w.notes[0], s = R.P(w.notePos(n0, n0.time).x, w.notePos(n0, n0.time).y), pp = R.layout.pads[n0.lane];
+        out.screen = [s, pp];
+        out.screenOk = Math.abs(s[0] - pp[0]) < 0.5 && Math.abs(s[1] - pp[1]) < 0.5;
+        return out;
+      });
+      check('leaf fall: every leaf starts at Bolt\'s chute, flies flightBeats × beatLen, lands exactly on its pad at note.time (notePos)', r.bad.length === 0, r.n + ' leaves; ' + r.bad.slice(0, 4).join('; '));
+      check('leaf fall: landing point maps onto the drawn pad (renderer.P(notePos) == layout.pads[lane])', r.screenOk, JSON.stringify(r.screen));
+      // the puff event fires on the leaf's launch beat and Bolt shows his puff frame
+      const pf = await page.evaluate(() => {   // on a second, headless world (same seed) so the live run is not disturbed
+        const w = new PB.World({ seed: 7, config: PB.DIFFICULTY.normal }); w.reset();
+        const n = w.notes.find(n => n.tLaunch > w.songTime + 0.5), ev = [];
+        while (w.songTime + w._acc < n.tLaunch + 0.02) { w.update(1 / 60); ev.push(...w.drainEvents()); }
+        const p = ev.find(e => e.type === 'puff' && e.id === n.id);
+        return { id: n.id, puff: !!p, lane: p && p.lane === n.lane, frame: w.bolt.frame, fork: ev.some(e => e.type === 'toss' || e.type === 'multup'), types: [...new Set(ev.map(e => e.type))].join() };
+      });
+      check('puff {id, lane} event at the leaf\'s launch, Bolt frame "puff" (no fork toss / multup events)', pf.puff && pf.lane && pf.frame === 'puff' && !pf.fork, JSON.stringify(pf));
+    }
+    // 1) exact taps on the right pad (key sets rotate): perfect, score (incl. golden ×3), combo, Pim grows to size 2 after comboStep
+    let expected = 0, mult = 1, combo = 0, ok = true, det = '', lanesSeen = new Set(), k = 0, growEv = [];
+    await page.evaluate(() => __qa.rec());
     for (let i = 0; i < 12; i++) {
       const n = await page.evaluate(() => { const n = __qa.nextLive(); if (!n) return null; __qa.goto(n.time); return n; });
       if (!n) break;
       lanesSeen.add(n.lane);
-      await page.evaluate(() => __qa.rec());
       await page.keyboard.press(KEYSETS[k++ % 3][n.lane]); await frames(page, 1);
-      const a = await page.evaluate(id => ({ n: __qa.note(id), s: PB.debug.getState(), hit: __ev.find(e => e.type === 'hit') }), n.id);
+      const a = await page.evaluate(id => ({ n: __qa.note(id), s: PB.debug.getState(), hit: __ev.filter(e => e.type === 'hit').pop() }), n.id);
       const pts = cfg.perfectPts * mult * (n.kind === 'gold' ? cfg.goldMul : 1);
       expected += pts; combo++; if (combo % cfg.comboStep === 0 && mult < cfg.multMax) mult++;
       if (!(a.n.judge === 'perfect' && a.n.state === 'hit' && a.hit && a.hit.lane === n.lane && a.s.score === expected && a.s.combo === combo && a.s.mult === mult)) {
-        ok = false; det = `leaf ${n.id} drum ${n.lane} ${n.kind}: state=${a.n.state} judge=${a.n.judge} hitLane=${a.hit && a.hit.lane} score=${a.s.score}/${expected} combo=${a.s.combo}/${combo} mult=${a.s.mult}/${mult}`;
+        ok = false; det = `leaf ${n.id} pad ${n.lane} ${n.kind}: state=${a.n.state} judge=${a.n.judge} hitLane=${a.hit && a.hit.lane} score=${a.s.score}/${expected} combo=${a.s.combo}/${combo} mult=${a.s.mult}/${mult} size=${a.s.pim.size}`;
         break;
       }
+      if (a.s.pim.size !== a.s.mult || (a.hit && a.hit.size !== a.s.pim.size && a.hit.size !== a.s.pim.size - 1)) { ok = false; det = 'size != mult ' + JSON.stringify(a.s.pim); break; }
     }
-    check('tap exactly at landing on the right drum → perfect, right score and combo (12 leaves, all 3 key sets)', ok, det || `score ${expected}, drums ${[...lanesSeen]}`);
-    check('10 catches in a row → ×2 multiplier', (await st(page)).mult === 2, 'mult ' + (await st(page)).mult);
-    check('floor 1 leaves use all three drums', lanesSeen.size === 3, [...lanesSeen].join(','));
+    check('tap exactly at landing on the right pad → perfect, right score and combo (12 leaves, all 3 key sets)', ok, det || `score ${expected}, pads ${[...lanesSeen]}`);
+    {
+      const g = await page.evaluate(() => ({ s: PB.debug.getState(), grow: __ev.filter(e => e.type === 'grow'), at: __ev.findIndex(e => e.type === 'grow'), hits: __ev.slice(0, Math.max(0, __ev.findIndex(e => e.type === 'grow'))).filter(e => e.type === 'hit').length }));
+      check('8 catches in a row (Normal) → Pim grows to size 2 = ×2 (one grow {size: 2} event, right after the 8th hit)', g.s.mult === 2 && g.s.pim.size === 2 && g.grow.length === 1 && g.grow[0].size === 2 && g.hits === 8 && g.s.stats.grows === 1 && g.s.stats.maxSize === 2, JSON.stringify({ mult: g.s.mult, size: g.s.pim.size, grow: g.grow, hits: g.hits }));
+      await frames(page, 25);
+      const sc = await page.evaluate(() => { const w = PB.debug.world; return { scale: w.pim.scale, target: 1 + w.cfg.growScale * (w.pim.size - 1) }; });
+      check('grown Pim: scale eases toward 1 + 0.15·(size − 1) (1.15 at size 2)', Math.abs(sc.scale - sc.target) < 0.12 && sc.scale > 1.02, JSON.stringify(sc));
+      check('belly window: goodWinNow = goodWin + 8 ms per size above 1', await page.evaluate(() => { const w = PB.debug.world; return Math.abs(w.goodWinNow() - (w.cfg.goodWin + w.cfg.sizeWin * (w.pim.size - 1))) < 1e-9 && w.cfg.sizeWin === 0.008; }));
+    }
+    check('shift 1 leaves use all three pads', lanesSeen.size === 3, [...lanesSeen].join(','));
     // 1b) real time (speed 0.25): tap when a live leaf is inside the perfect window
     {
       await page.evaluate(() => PB.debug.setSpeed(0.25));
@@ -294,7 +337,7 @@ const SECTIONS = {
       await page.keyboard.press(KEYSETS[0][n.lane]);
       await page.evaluate(() => PB.debug.setSpeed(0)); await frames(page, 1);
       const a = await page.evaluate(id => __qa.note(id), n.id);
-      check('real-time tap at ¼ speed inside the perfect window → perfect on that drum', a.state === 'hit' && a.judge === 'perfect', `state=${a.state} judge=${a.judge} err=${a.err && a.err.toFixed(4)}`);
+      check('real-time tap at ¼ speed inside the perfect window → perfect on that pad', a.state === 'hit' && a.judge === 'perfect', `state=${a.state} judge=${a.judge} err=${a.err && a.err.toFixed(4)}`);
     }
     // 2) good: tap 0.1 s late
     {
@@ -303,7 +346,7 @@ const SECTIONS = {
       await page.keyboard.press(KEYSETS[0][n.lane]); await frames(page, 1);
       const a = await page.evaluate(id => ({ n: __qa.note(id), s: PB.debug.getState() }), n.id);
       check('tap 100 ms late → good, 50 × mult points', a.n.judge === 'good' && a.s.score - s0.score === cfg.goodPts * s0.mult * (n.kind === 'gold' ? cfg.goldMul : 1), `judge=${a.n.judge} +${a.s.score - s0.score}`);
-      check('good adds goodGain to the buzz meter', Math.abs(a.s.groove - Math.min(1, s0.groove + cfg.goodGain)) < 1e-6, `${s0.groove.toFixed(3)} → ${a.s.groove.toFixed(3)}`);
+      check('good adds goodGain to the spark meter', Math.abs(a.s.groove - Math.min(1, s0.groove + cfg.goodGain)) < 1e-6, `${s0.groove.toFixed(3)} → ${a.s.groove.toFixed(3)}`);
     }
     // 2b) just outside the good window → not a hit
     {
@@ -312,26 +355,29 @@ const SECTIONS = {
       const a = await page.evaluate(id => __qa.note(id), n.id);
       check('tap 20 ms after the good window → no catch', a.state !== 'hit', 'state ' + a.state);
     }
-    // 3) wrong drum at the right time → wrong-drum miss, groove − missCost × 0.5 (floor 1), combo + mult reset
+    // 3) wrong pad at the right time → wrong-pad miss, groove − missCost × 0.57 (shift 1), combo reset, Pim shrinks ONE size
     {
       const g0 = (await st(page)).groove;
-      await page.evaluate(() => { const w = PB.debug.world; w.combo = 7; w.mult = 2; });
+      await page.evaluate(() => { const w = PB.debug.world; w._setSize(3); w.combo = 7; });
       const n = await page.evaluate(() => { const n = __qa.nextLive(); __qa.goto(n.time); return n; });
       await page.evaluate(() => __qa.rec());
       await page.keyboard.press(KEYSETS[2][(n.lane + 1) % 3]); await frames(page, 1);
       const a1 = await page.evaluate(id => ({ n: __qa.note(id), s: PB.debug.getState(), ev: __ev.map(e => e.type) }), n.id);
-      check('tap on the wrong drum does not catch the leaf (wrong-drum miss)', a1.n.state === 'miss' && a1.ev.includes('miss') && !a1.ev.includes('hit'), 'state ' + a1.n.state + ' ev ' + a1.ev);
+      check('tap on the wrong pad does not catch the leaf (wrong-pad miss)', a1.n.state === 'miss' && a1.ev.includes('miss') && !a1.ev.includes('hit'), 'state ' + a1.n.state + ' ev ' + a1.ev);
       const cost = cfg.missCost * cfg.firstLevelCostMul;
-      check('miss lowers the buzz meter by missCost × floor-1 factor (0.04)', Math.abs((g0 - a1.s.groove) - cost) < 1e-6, `groove ${g0.toFixed(3)} → ${a1.s.groove.toFixed(3)}`);
-      check('miss resets combo and multiplier; combobreak at combo ≥ 5', a1.s.combo === 0 && a1.s.mult === 1 && a1.ev.includes('combobreak'));
+      check('miss lowers the spark meter by missCost × shift-1 factor (≈0.04)', Math.abs((g0 - a1.s.groove) - cost) < 1e-6, `groove ${g0.toFixed(3)} → ${a1.s.groove.toFixed(3)}`);
+      check('miss: combo 0, Pim shrinks ONE size (3 → 2 = ×2), events combobreak → miss → shrink {size 2}', a1.s.combo === 0 && a1.s.mult === 2 && a1.s.pim.size === 2 &&
+        a1.ev.indexOf('combobreak') >= 0 && a1.ev.indexOf('combobreak') < a1.ev.indexOf('miss') && a1.ev.indexOf('miss') < a1.ev.indexOf('shrink'), JSON.stringify({ combo: a1.s.combo, mult: a1.s.mult, size: a1.s.pim.size, ev: a1.ev }));
+      const sh = await page.evaluate(() => { const w = PB.debug.world; w._setSize(1); PB.Game.handleEvents(w.drainEvents()); __qa.rec(); const out = []; for (let i = 0; i < 2; i++) { const n = __qa.nextLive(); __qa.goto(n.time + w.goodWinNow() + 0.02); out.push(w.pim.size); } return { sizes: out, shrink: __ev.filter(e => e.type === 'shrink').length }; });
+      check('miss at size 1: Pim stays size 1, no shrink event', sh.sizes.every(z => z === 1) && sh.shrink === 0, JSON.stringify(sh));
     }
     // 3b) untapped leaf → miss
     {
       const n = await page.evaluate(() => { const n = __qa.nextLive(); __qa.goto(n.time + PB.debug.world.cfg.goodWin + 0.05); return n; });
       const a = await page.evaluate(id => __qa.note(id), n.id);
       check('untapped leaf → miss after the good window', a.state === 'miss', 'state ' + a.state);
-      const pos = await page.evaluate(id => { const w = PB.debug.world, n = __qa.note(id), out = []; for (const dt of [0.2, 0.6, 1.0, 1.3]) out.push(w.notePos(n, n.time + dt)); return out; }, n.id);
-      check('missed leaf bonks, bounces/rolls on the deck and fades out (≤ 1.2 s)', pos[0].vis && pos[1].y <= 0.97 + 1e-9 && pos[2].alpha < 1 && !pos[3].vis, JSON.stringify(pos.map(p => [p.x && +p.x.toFixed(2), p.y && +p.y.toFixed(2), p.alpha && +p.alpha.toFixed(2), p.vis])));
+      const pos = await page.evaluate(id => { const w = PB.debug.world, n = __qa.note(id), out = []; for (const dt of [0.2, 0.7, 1.0, 1.35]) out.push(w.notePos(n, n.time + dt)); return out; }, n.id);
+      check('missed leaf skids off the pad, flutters down to the floor (deckY 0.97), off the pad, fades out by 1.3 s', pos[0].vis && Math.abs(pos[1].y - 0.97) < 0.01 && Math.abs(pos[1].x - PB_PADX[a.lane]) > 0.08 && pos[2].alpha < 1 && !pos[3].vis, JSON.stringify(pos.map(p => [p.x && +p.x.toFixed(2), p.y && +p.y.toFixed(2), p.alpha && +p.alpha.toFixed(2), p.vis])));
     }
     // 4) early tap (anti-spam): 0.25 s before → early miss
     {
@@ -341,7 +387,7 @@ const SECTIONS = {
       const a = await page.evaluate(id => ({ n: __qa.note(id), early: PB.debug.world.stats.early }), n.id);
       check('tap 250 ms early → missed early (anti-spam)', a.n.state === 'miss' && a.early === e0 + 1, `state=${a.n.state} early=${a.early}`);
     }
-    // 4b) a tap with nothing near → empty; Normal floor 1 costs emptyCost × 0.5
+    // 4b) a tap with nothing near → empty; Normal shift 1 costs emptyCost × 0.57
     {
       const s0 = await st(page);
       const n = await page.evaluate(() => __qa.nextLive());
@@ -350,7 +396,7 @@ const SECTIONS = {
         await page.keyboard.press('KeyA'); await frames(page, 1);
         const s1 = await st(page);
         const ec = cfg.emptyCost * cfg.firstLevelCostMul;
-        check('tap with no leaf near → empty, no miss, buzz − emptyCost × 0.5 (Normal floor 1)', Math.abs((s0.groove - s1.groove) - ec) < 1e-6 && s1.stats.miss === s0.stats.miss, `groove ${s0.groove} → ${s1.groove}, expected cost ${ec}`);
+        check('tap with no leaf near → empty, no miss, spark − emptyCost × 0.57 (Normal shift 1)', Math.abs((s0.groove - s1.groove) - ec) < 1e-6 && s1.stats.miss === s0.stats.miss, `groove ${s0.groove} → ${s1.groove}, expected cost ${ec}`);
       } else check('tap with no leaf near → empty', true, 'skipped: next leaf too close');
     }
     // 5) timing offset
@@ -367,17 +413,17 @@ const SECTIONS = {
       check('timing offset −100 ms: tap 100 ms early → perfect', a2.judge === 'perfect', `judge=${a2.judge}`);
       await page.evaluate(() => PB.Game.setSetting('offset', 0));
     }
-    // 6) mouse click on the leaf's drum column at landing → caught on that drum; Space drums Pim's drum
+    // 6) mouse click on the leaf's pad column at landing → caught on that pad; Space pads Pim's pad
     {
       const n = await page.evaluate(() => { const n = __qa.nextLive(); __qa.goto(n.time); return n; });
       const p = await page.evaluate(l => __qa.clientOfLane(l, 200), n.lane);
       await page.mouse.click(p.x, p.y); await frames(page, 1);
-      check('mouse click in the landing drum\'s column at landing → perfect', await page.evaluate(id => __qa.note(id).judge, n.id) === 'perfect');
+      check('mouse click in the landing pad\'s column at landing → perfect', await page.evaluate(id => __qa.note(id).judge, n.id) === 'perfect');
       const m = await page.evaluate(() => { const z = PB.debug.world.pim.lane; const n = __qa.nextLive({ lane: z }); if (n) __qa.goto(n.time); return n; });
       if (m) {
         await page.keyboard.press('Space'); await frames(page, 1);
-        check('Space (Normal) catches a leaf landing on Pim\'s current drum', await page.evaluate(id => __qa.note(id).state, m.id) === 'hit');
-      } else check('Space (Normal) catches a leaf landing on Pim\'s current drum', false, 'no leaf on that drum left');
+        check('Space (Normal) catches a leaf landing on Pim\'s current pad', await page.evaluate(id => __qa.note(id).state, m.id) === 'hit');
+      } else check('Space (Normal) catches a leaf landing on Pim\'s current pad', false, 'no leaf on that pad left');
     }
     // 7) golden leaf ×3
     {
@@ -387,24 +433,29 @@ const SECTIONS = {
         await page.keyboard.press(KEYSETS[0][g.lane]); await frames(page, 1);
         const s1 = await st(page);
         check('golden leaf caught perfect = 100 × mult × 3, counted in stats.gold', s1.score - s0.score === cfg.perfectPts * s0.mult * cfg.goldMul && s1.stats.gold === s0.stats.gold + 1, `+${s1.score - s0.score} (mult ${s0.mult})`);
-      } else check('golden leaf caught perfect = 100 × mult × 3', true, 'skipped: no golden leaf left on floor 1 for seed 7');
+      } else check('golden leaf caught perfect = 100 × mult × 3', true, 'skipped: no golden leaf left on shift 1 for seed 7');
     }
-    // 8) multiplier ramps ×2, ×3, ×4 and stops at ×4 (exact taps through the rest of the song)
+    // 8) Pim grows ×2, ×3, ×4 at combo 8 / 16 / 24 (Normal) and stops at size 4 (exact taps through the rest of the song)
     {
       const r = await page.evaluate(() => {
         PB.debug.gotoLevel(3); __qa.adv(-PB.debug.world.songTime + 0.01);
-        const w = PB.debug.world, out = []; let guard = 0;
+        const w = PB.debug.world, grewAt = []; let guard = 0, bad = '';
+        w._setSize(1); w.combo = 0; __qa.rec();
         while (w.state === 'playing' && guard++ < 200) {
           const n = __qa.nextLive(); if (!n) break;
+          const before = w.pim.size;
           __qa.goto(n.time); w.tap(n.lane);
           if (n.chord) { const p = w.notes.find(m => m !== n && m.chord && m.state === 'live' && Math.abs(m.time - n.time) < 1e-9); if (p) w.tap(p.lane); }
-          out.push(w.mult);
+          if (w.pim.size !== before) grewAt.push(w.combo + ':' + w.pim.size);
+          if (w.mult !== w.pim.size) bad = 'mult ' + w.mult + ' != size ' + w.pim.size;
         }
-        return { mults: [...new Set(out)], combo: w.combo, max: w.maxCombo };
+        for (let i = 0; i < 60; i++) w.update(1 / 60);
+        return { grewAt, bad, size: w.pim.size, scale: +w.pim.scale.toFixed(3), grow: __ev.filter(e => e.type === 'grow').map(e => e.size).join(), max: w.stats.maxSize };
       });
-      check('combo multiplier steps ×2/×3/×4 every 10 and caps at ×4', r.mults.includes(3) && r.mults.includes(4) && Math.max(...r.mults) === 4, JSON.stringify(r));
+      check('Pim grows at combo 8 / 16 / 24 to sizes 2 / 3 / 4, caps at 4 (= ×4), mult === pim.size throughout', r.grewAt.join() === '8:2,16:3,24:4' && r.size === 4 && !r.bad && r.max === 4, JSON.stringify(r));
+      check('size 4: Pim\'s scale settles at 1.45', Math.abs(r.scale - 1.45) < 0.02, 'scale ' + r.scale);
     }
-    // 9) chords (two-drum leaves) on floor 3 (fresh floor-3 song; earlier leaves caught on time while advancing): two taps catch both; a single tap misses the partner
+    // 9) chords (two-pad leaves) on day 2 (Dawn Shift, lap 1): two taps catch both; a single tap misses the partner
     {
       await page.evaluate(() => { PB.debug.gotoLevel(4); __qa.adv(-PB.debug.world.songTime + 0.01); });   // playtest: Normal chords start on the second climb
       const c = await page.evaluate(() => { const w = PB.debug.world, n = w.notes.find(n => n.chord && n.state === 'live' && n.time > __qa.now() + 0.3); if (!n) return null; const p = w.notes.find(m => m !== n && m.chord && Math.abs(m.time - n.time) < 1e-9); __qa.playTo(n.time); return { a: n, b: p, chords: w.stats.chords }; });
@@ -412,8 +463,8 @@ const SECTIONS = {
         await page.keyboard.down(KEYSETS[0][c.a.lane]); await page.keyboard.down(KEYSETS[1][c.b.lane]);
         await page.keyboard.up(KEYSETS[0][c.a.lane]); await page.keyboard.up(KEYSETS[1][c.b.lane]); await frames(page, 1);
         const r = await page.evaluate(([a, b]) => ({ a: __qa.note(a).state, b: __qa.note(b).state, chords: PB.debug.world.stats.chords }), [c.a.id, c.b.id]);
-        check('floor 3 chord: two drum keys at once catch both leaves (stats.chords +1)', r.a === 'hit' && r.b === 'hit' && r.chords === c.chords + 1, JSON.stringify(r));
-      } else check('floor 3 chord: two drum keys at once catch both leaves', false, 'no chord on Normal floor 1 round 2 (seed 7)');
+        check('day-2 Dawn chord: two pad keys at once catch both leaves (stats.chords +1)', r.a === 'hit' && r.b === 'hit' && r.chords === c.chords + 1, JSON.stringify(r));
+      } else check('day-2 Dawn chord: two pad keys at once catch both leaves', false, 'no chord on Normal shift 1 round 2 (seed 7)');
     }
     await noErrors(errs, 'judging');
     await ctx.close();
@@ -432,11 +483,34 @@ const SECTIONS = {
       const a = await E.page.evaluate(id => ({ s: __qa.note(id).state, z: PB.debug.world.pim.lane }), n.id);
       res.push(`${key}@${n.lane}:${a.s}${a.z === n.lane ? '' : '(pim ' + a.z + ')'}`);
     }
-    check('easy: Space/Enter/drum keys/any letter or digit catch the next leaf on any drum; Pim flies to it', res.every(s => /:hit$/.test(s)), res.join(' '));
+    check('easy: Space/Enter/pad keys/any letter or digit catch the next leaf on any pad; Pim waddles to it', res.every(s => /:hit$/.test(s)), res.join(' '));
+    {
+      const g = await E.page.evaluate(() => ({ step: PB.debug.world.cfg.comboStep, size: PB.debug.world.pim.size, combo: PB.debug.world.combo, grows: PB.debug.world.stats.grows }));
+      check('easy: Pim grows every 4 in a row (10 one-button catches → size 3, two grows)', g.step === 4 && g.combo === 10 && g.size === 3 && g.grows === 2, JSON.stringify(g));
+    }
+    {
+      // headless, exact taps: the size steps per difficulty (Easy 6 / Normal 8 / Hard 10)
+      const r = await E.page.evaluate(() => {
+        const out = {};
+        for (const d of ['easy', 'normal', 'hard']) {
+          const w = new PB.World({ seed: 3, config: PB.DIFFICULTY[d] }); w.reset(); const at = []; let guard = 0;
+          while (at.length < 3 && guard++ < 400) {
+            const n = w.notes.find(n => n.state === 'live' && n.time > w.songTime + w._acc); if (!n) break;
+            while (w.songTime + w._acc < n.time - 1e-9) w.update(Math.min(0.4, n.time - (w.songTime + w._acc)));
+            const sz = w.pim.size; w.tap(w.cfg.oneButton ? -1 : n.lane);
+            if (n.chord) { const p = w.notes.find(m => m !== n && m.chord && m.state === 'live' && Math.abs(m.time - n.time) < 1e-9); if (p) w.tap(p.lane); }
+            if (w.pim.size !== sz) at.push(w.combo);
+          }
+          out[d] = at.join('/');
+        }
+        return out;
+      });
+      check('grow steps per difficulty: easy 4/8/12, normal 8/16/24, hard 10/20/30', r.easy === '4/8/12' && r.normal === '8/16/24' && r.hard === '10/20/30', JSON.stringify(r));
+    }
     {
       const b = await E.page.evaluate(() => PB.debug.world.stats.taps);
       await E.page.keyboard.press('KeyP'); await E.page.keyboard.press('KeyP'); await E.page.keyboard.press('KeyM'); await E.page.keyboard.press('KeyM');
-      check('easy: P (pause) and M (sound) keep their jobs, no drum tap', await E.page.evaluate(() => PB.debug.world.stats.taps) === b && await mode(E.page) === 'playing');
+      check('easy: P (pause) and M (sound) keep their jobs, no pad tap', await E.page.evaluate(() => PB.debug.world.stats.taps) === b && await mode(E.page) === 'playing');
       await E.page.keyboard.down('Control'); await E.page.keyboard.press('KeyC'); await E.page.keyboard.up('Control');
       check('easy: Ctrl+letter is not a tap', await E.page.evaluate(() => PB.debug.world.stats.taps) === b);
     }
@@ -445,17 +519,17 @@ const SECTIONS = {
       const n = await E.page.evaluate(() => { const n = __qa.nextLive(); __qa.goto(n.time); return n; });
       const p = await E.page.evaluate(l => __qa.clientOfLane(l), (n.lane + 2) % 3);
       await E.page.mouse.click(p.x, p.y); await frames(E.page, 1);
-      check('easy: a click on another drum\'s column still catches the next leaf', await E.page.evaluate(id => __qa.note(id).state, n.id) === 'hit');
+      check('easy: a click on another pad\'s column still catches the next leaf', await E.page.evaluate(id => __qa.note(id).state, n.id) === 'hit');
     }
-    // easy floor 1 can't be lost
+    // easy shift 1 can't be lost
     await E.page.evaluate(() => { PB.debug.setSpeed(16); });
     await E.page.waitForFunction(() => PB.debug.world.level >= 1 || PB.debug.mode !== 'playing', null, { timeout: 60000 });
-    check('easy: floor 1 with no taps cannot be lost (clears to floor 2)', await E.page.evaluate(() => PB.debug.world.level >= 1 && PB.debug.mode === 'playing'), JSON.stringify(await st(E.page)).slice(0, 120));
+    check('easy: Dawn Shift with no taps cannot be lost (clears to the Noon Shift)', await E.page.evaluate(() => PB.debug.world.level >= 1 && PB.debug.mode === 'playing'), JSON.stringify(await st(E.page)).slice(0, 120));
     await noErrors(E.errs, 'easy');
     await E.ctx.close();
   },
 
-  // ---------------- floors (gravity per floor), game over, best score ----------------
+  // ---------------- shifts (times of day), Pim's size across shifts, game over, best score ----------------
   async progression() {
     const { ctx, page, errs } = await newPage();
     await page.goto(GAME + '?mute=1');
@@ -465,23 +539,24 @@ const SECTIONS = {
     await page.waitForFunction(() => PB.debug.world.level >= 1, null, { timeout: 60000 });
     await frames(page, 3);
     const s = await page.evaluate(() => ({ st: PB.debug.getState(), ban: __banners, ev: __ev.filter(e => /cleared|level|songdone/.test(e.type)), vis: PB.Game.renderer.vis.cur, atod: PB.Audio.tod, growl: PB.Game.renderer.banner && PB.Game.renderer.banner.s }));
-    check('floor clear (bot): songdone + cleared events', s.ev.some(e => e.type === 'songdone') && s.ev.some(e => e.type === 'cleared'), JSON.stringify(s.ev).slice(0, 200));
+    check('shift clear (bot): songdone + cleared events', s.ev.some(e => e.type === 'songdone') && s.ev.some(e => e.type === 'cleared'), JSON.stringify(s.ev).slice(0, 200));
     const lev = s.ev.find(e => e.type === 'level' && e.level === 1);
-    check('floor clear: rides up to Vine Lounge (level 1) with floaty gravity, 3-beat flights', s.st.level === 1 && s.st.tod === 1 && s.st.levelsCleared === 1 && s.st.gravKind === 'floaty' && s.st.flightBeats === 3 && lev && lev.gravKind === 'floaty' && lev.name === 'Vine Lounge', JSON.stringify(lev));
-    check('floor clear: renderer + music switch to Vine Lounge', s.vis === 1 && s.atod === 1, `vis ${s.vis} audio ${s.atod}`);
+    check('shift clear: on to the Noon Shift (level 1, todKey noon, 92 BPM, 3-beat falls)', s.st.level === 1 && s.st.tod === 1 && s.st.todKey === 'noon' && s.st.levelsCleared === 1 && s.st.bpm === 92 && s.st.flightBeats === 3 && lev && lev.todKey === 'noon' && lev.name === 'Noon Shift' && !('gravKind' in lev), JSON.stringify(lev));
+    check('shift clear: renderer + music switch to the Noon Shift', s.vis === 1 && s.atod === 1, `vis ${s.vis} audio ${s.atod}`);
+    check('shift clear (bot skill 1): Pim keeps his size into the next shift (size 4 after a perfect shift)', s.st.pim.size === 4 && s.st.mult === 4, JSON.stringify(s.st.pim));
     const cleared = s.ev.find(e => e.type === 'cleared');
-    check('floor clear: bonus = round(buzz × 1000) (lap 0)', cleared && cleared.bonus > 0 && cleared.bonus <= 1000, cleared && 'bonus ' + cleared.bonus);
+    check('shift clear: bonus = round(spark × 1000) (lap 0)', cleared && cleared.bonus > 0 && cleared.bonus <= 1000, cleared && 'bonus ' + cleared.bonus);
     // let it die on purpose → game over, best saved
     const score = await page.evaluate(() => { PB.debug.setBot(false); return PB.debug.world.score; });
     await page.waitForFunction(() => PB.debug.mode === 'over', null, { timeout: 60000 });
     const o = await page.evaluate(() => ({ score: PB.debug.world.score, groove: PB.debug.world.groove, best: localStorage.getItem('pfb:best_normal'), shown: document.getElementById('overBest').textContent, sc: document.getElementById('overScore').textContent, nb: !document.getElementById('newBest').classList.contains('hidden'), stats: document.getElementById('overStats').textContent, medal: document.getElementById('medal').className }));
-    check('game over when the buzz meter empties (no taps)', o.groove === 0, 'groove ' + o.groove);
+    check('game over when the spark meter empties (no taps)', o.groove === 0, 'groove ' + o.groove);
     check('game over: score shown', +o.sc === o.score && o.score >= score);
     check('best saved per difficulty (pfb:best_normal)', +o.best === o.score, `stored ${o.best} score ${o.score}`);
     check('game over: NEW! best shown', o.nb && +o.shown === o.score);
     const want = await page.evaluate(sc => PB.UI.medalFor('normal', sc, 1), o.score);
-    check('game over: medal after clearing one floor follows the Normal thresholds', o.medal.includes(want) && want !== 'none', o.medal + ' want ' + want + ' score ' + o.score);
-    check('game over: "Reached: Floor 2 · Vine Lounge"', /Floor 2 · Vine Lounge/.test(o.stats), o.stats);
+    check('game over: medal after clearing one shift follows the Normal thresholds', o.medal.includes(want) && want !== 'none', o.medal + ' want ' + want + ' score ' + o.score);
+    check('game over: "Reached: Shift 2 · Noon Shift"', /Shift 2 · Noon Shift/.test(o.stats), o.stats);
     await page.screenshot({ path: OUT + '/qa_over.png' });
     // second, worse run → no NEW, best kept
     await sleep(800);
@@ -519,28 +594,32 @@ const SECTIONS = {
     await noErrors(errs, 'progression');
     await ctx.close();
 
-    // ---- every floor + the lap (gotoLevel): gravity kind, BPM, physics, visuals, music, HUD badge ----
+    // ---- every shift + the lap (gotoLevel): BPM, fall physics, visuals, music, HUD badge ----
     const F = await newPage();
     await boot(F.page, '?mute=1&seed=7&autostart=1&bot=1&skill=1&speed=2', 'playing');
     await F.page.evaluate(() => { const R = PB.Game.renderer, o = R.drawSprite; window.__spr = new Set(); R.drawSprite = function (g, k) { __spr.add(k); return o.apply(this, arguments); }; });
     for (const i of [0, 1, 2, 3, 4, 7]) {
       await F.page.evaluate(i => { PB.debug.gotoLevel(i); __spr.clear(); }, i);
       await F.page.waitForFunction(() => PB.debug.world.songTime > 2, null, { timeout: 20000 });
-      const r = await F.page.evaluate(() => { const w = PB.debug.world, ph = PB.World.physics(w.tod, w.lap, w.cfg); return { level: w.level, tod: w.tod, lap: w.lap, bpm: w.bpm, gk: w.gravKind, grav: w.grav, phg: ph.grav, fb: w.flightBeats, flight: w.flight, vis: PB.Game.renderer.vis.cur, audio: PB.Audio.tod, notes: w.notes.length, part: PB.debug.weather.particles.length, badge: [...__spr].filter(k => /^grav_/.test(k)), leafFlight: w.notes.every(n => Math.abs(n.time - n.tLaunch - w.flight) < 1e-6) }; });
-      await F.page.screenshot({ path: OUT + `/qa_floor_${i}.png` });
+      const r = await F.page.evaluate(() => { const w = PB.debug.world, ph = PB.World.physics(w.tod, w.lap, w.cfg), L = PB.LEVELS[w.tod];
+        return { level: w.level, tod: w.tod, key: w.todKey, lap: w.lap, bpm: w.bpm, fb: w.flightBeats, flight: w.flight, phFlight: ph.flight, sway: w.sway, lsway: L.sway, drag: w.drag, ldrag: L.drag, vt: w.vt, phvt: ph.vt,
+          vis: PB.Game.renderer.vis.cur, audio: PB.Audio.tod, notes: w.notes.length, part: PB.debug.weather.particles.length, badge: [...__spr].filter(k => /^tod_/.test(k)),
+          leafFlight: w.notes.every(n => Math.abs(n.time - n.tLaunch - w.flight) < 1e-6), fork: ['grav', 'gravKind', 'apexY'].filter(k => k in w) }; });
+      await F.page.screenshot({ path: OUT + `/qa_shift_${i}.png` });
       const tod = i % 4, lap = Math.floor(i / 4);
-      check(`level ${i}: ${FLOORS[tod]} (lap ${lap}, ${BPM[tod] + 8 * lap} BPM, ${GRAV[tod]} gravity) — physics, visuals, music, HUD badge`,
-        r.level === i && r.tod === tod && r.lap === lap && r.bpm === BPM[tod] + 8 * lap && r.gk === GRAV[tod] && Math.abs(r.grav - r.phg) < 1e-9 && r.flight >= 0.75 &&
-        r.vis === tod && r.audio === tod && r.notes > 10 && r.part > 0 && r.badge.includes('grav_' + GRAV[tod]) && r.leafFlight, JSON.stringify(r));
+      check(`level ${i}: ${SHIFTS[tod]} (lap ${lap}, ${BPM[tod] + 8 * lap} BPM, ${FBEATS[tod]}-beat falls) — physics, visuals, music, HUD badge`,
+        r.level === i && r.tod === tod && r.key === TODK[tod] && r.lap === lap && r.bpm === BPM[tod] + 8 * lap && r.fb === FBEATS[tod] && Math.abs(r.flight - r.phFlight) < 1e-9 && r.flight >= 0.9 &&
+        r.sway === r.lsway && r.drag === r.ldrag && Math.abs(r.vt - r.phvt) < 1e-9 && r.vis === tod && r.audio === tod && r.notes > 10 && r.part > 0 && r.badge.includes('tod_' + TODK[tod]) && r.leafFlight && r.fork.length === 0, JSON.stringify(r));
     }
-    // heavier per lap: lap 1 Root Hollow gravity > lap 0
-    check('later laps: same apex, gravity re-solved (heavier, quicker)', await F.page.evaluate(() => { const a = PB.World.physics(0, 0, PB.CONFIG), b = PB.World.physics(0, 1, PB.CONFIG); return b.grav > a.grav && b.flight < a.flight && a.apexY === b.apexY; }));
-    // natural Moon Lookout → lap 2 on Root Hollow
+    check('Sunset Shift has the widest sway (fan breeze)', await F.page.evaluate(() => PB.LEVELS[2].sway === Math.max(...PB.LEVELS.map(l => l.sway))));
+    // faster per lap: same drag + sway, terminal speed re-solved (quicker fall)
+    check('later laps: same drag and sway, quicker fall (vt re-solved)', await F.page.evaluate(() => { const a = PB.World.physics(0, 0, PB.CONFIG), b = PB.World.physics(0, 1, PB.CONFIG); return b.vt > a.vt && b.flight < a.flight && a.drag === b.drag && a.sway === b.sway; }));
+    // natural Night Shift → day 2 on the Dawn Shift
     await F.page.evaluate(() => { PB.debug.gotoLevel(3); PB.debug.setSpeed(16); });
     await F.page.waitForFunction(() => PB.debug.world.level >= 4, null, { timeout: 60000 }).catch(() => {});
-    const lap = await F.page.evaluate(() => ({ level: PB.debug.world.level, tod: PB.debug.world.tod, lap: PB.debug.world.lap, bpm: PB.debug.world.bpm, gk: PB.debug.world.gravKind, mode: PB.debug.mode }));
-    check('clearing the Moon Lookout starts round 2 on Root Hollow, 8 BPM faster, normal gravity', lap.level === 4 && lap.tod === 0 && lap.lap === 1 && lap.bpm === 92 && lap.gk === 'normal' && lap.mode === 'playing', JSON.stringify(lap));
-    await noErrors(F.errs, 'progression(floors)');
+    const lap = await F.page.evaluate(() => ({ level: PB.debug.world.level, tod: PB.debug.world.tod, key: PB.debug.world.todKey, lap: PB.debug.world.lap, bpm: PB.debug.world.bpm, mode: PB.debug.mode }));
+    check('clearing the Night Shift starts day 2 on the Dawn Shift, 8 BPM faster', lap.level === 4 && lap.tod === 0 && lap.key === 'dawn' && lap.lap === 1 && lap.bpm === 92 && lap.mode === 'playing', JSON.stringify(lap));
+    await noErrors(F.errs, 'progression(shifts)');
     await F.ctx.close();
   },
 
@@ -673,7 +752,7 @@ const SECTIONS = {
     await page.goto(GAME + '?mute=1'); await page.evaluate(() => localStorage.clear());
     await boot(page, '?mute=1&seed=7', 'title');
     const slotIds = await page.evaluate(() => PB.Assets.SLOTS.map(s => s.id));
-    check('slots: hero (Pim), leaf, helper (Bolt) and the 4 floors', slotIds.join(',') === 'hero,leaf,helper,' + BG.join(','), slotIds.join(','));
+    check('slots: hero (Pim), leaf, helper (Bolt) and the 4 shift walls bg_dawn/noon/sunset/night', slotIds.join(',') === 'hero,leaf,helper,' + BG.join(','), slotIds.join(','));
     const imgs = await page.evaluate(() => {
       function mk(w, h, opaque, kind) {
         const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
@@ -689,14 +768,14 @@ const SECTIONS = {
       hero: { name: 'photo.png', mimeType: 'image/png', buffer: buf(imgs.photo) },
       leaf: { name: 'cutout.png', mimeType: 'image/png', buffer: buf(imgs.cut) },
       helper: { name: 'huge.png', mimeType: 'image/png', buffer: buf(imgs.huge) },
-      bg_roots: { name: 'wide.png', mimeType: 'image/png', buffer: buf(imgs.wide) },
-      bg_vines: { name: 'huge.png', mimeType: 'image/png', buffer: buf(imgs.huge) },
-      bg_rain: { name: 'transparent.png', mimeType: 'image/png', buffer: buf(imgs.cutBg) },
-      bg_moon: { name: 'tall.png', mimeType: 'image/png', buffer: buf(imgs.tall) }
+      bg_dawn: { name: 'wide.png', mimeType: 'image/png', buffer: buf(imgs.wide) },
+      bg_noon: { name: 'huge.png', mimeType: 'image/png', buffer: buf(imgs.huge) },
+      bg_sunset: { name: 'transparent.png', mimeType: 'image/png', buffer: buf(imgs.cutBg) },
+      bg_night: { name: 'tall.png', mimeType: 'image/png', buffer: buf(imgs.tall) }
     };
     await clickSel(page, '#btnCustomize'); await sleep(100);
     const names = await page.evaluate(() => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join(','));
-    check('Change Pictures cards: Pim, Leaf, Bolt, Root Hollow, Vine Lounge, Rain Deck, Moon Lookout', names === 'Pim,Leaf,Bolt,' + FLOORS.join(','), names);
+    check('Change Pictures cards: Pim, Leaf, Bolt, Dawn Shift, Noon Shift, Sunset Shift, Night Shift', names === 'Pim,Leaf,Bolt,' + SHIFTS.join(','), names);
     const pick = async (slot, file) => {
       const i = slotIds.indexOf(slot);
       const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.locator('#slotGrid .slot').nth(i).locator('[data-act=pick]').click()]);
@@ -710,22 +789,22 @@ const SECTIONS = {
     }
     // setInputFiles directly on the hidden input
     await page.locator('#slotGrid .slot').nth(6).locator('[data-act=reset]').click(); await sleep(100);
-    await page.evaluate(() => { PB.UI._pickSlot = 'bg_moon'; });
+    await page.evaluate(() => { PB.UI._pickSlot = 'bg_night'; });
     await page.setInputFiles('#filePick', { name: 'moon.png', mimeType: 'image/png', buffer: buf(imgs.wide) });
-    await page.waitForFunction(() => PB.Assets.hasCustom('bg_moon'), null, { timeout: 15000 }).catch(() => {});
-    check('setInputFiles on #filePick stores bg_moon', await page.evaluate(() => PB.Assets.hasCustom('bg_moon') && !!localStorage.getItem('pfb:img_bg_moon')));
+    await page.waitForFunction(() => PB.Assets.hasCustom('bg_night'), null, { timeout: 15000 }).catch(() => {});
+    check('setInputFiles on #filePick stores bg_night', await page.evaluate(() => PB.Assets.hasCustom('bg_night') && !!localStorage.getItem('pfb:img_bg_night')));
     await page.locator('#slotGrid .slot').nth(6).locator('[data-act=reset]').click(); await sleep(100);
-    check('Reset on one card clears only that slot', await page.evaluate(() => !PB.Assets.hasCustom('bg_moon') && !localStorage.getItem('pfb:img_bg_moon') && PB.Assets.hasCustom('bg_rain')));
+    check('Reset on one card clears only that slot', await page.evaluate(() => !PB.Assets.hasCustom('bg_night') && !localStorage.getItem('pfb:img_bg_night') && PB.Assets.hasCustom('bg_sunset')));
     const shapes = await page.evaluate(() => ({ hero: localStorage.getItem('pfb:shape_hero'), leaf: localStorage.getItem('pfb:shape_leaf') }));
     check('opaque photo → round sticker; transparent cut-out → whole picture', shapes.hero === 'circle' && shapes.leaf === 'fit', JSON.stringify(shapes));
-    const big = await page.evaluate(() => ({ p: PB.Assets.customSrc.helper.naturalWidth, ph: PB.Assets.customSrc.helper.naturalHeight, n: PB.Assets.customSrc.bg_vines.naturalWidth, nh: PB.Assets.customSrc.bg_vines.naturalHeight }));
+    const big = await page.evaluate(() => ({ p: PB.Assets.customSrc.helper.naturalWidth, ph: PB.Assets.customSrc.helper.naturalHeight, n: PB.Assets.customSrc.bg_noon.naturalWidth, nh: PB.Assets.customSrc.bg_noon.naturalHeight }));
     check('4000×3000 picture is downscaled (Bolt ≤ 512, wall long edge ≤ 1600)', Math.max(big.p, big.ph) <= 512 && Math.max(big.n, big.nh) <= 1600, JSON.stringify(big));
     // bad files
-    await pick('bg_moon', { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not a png at all') });
+    await pick('bg_night', { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not a png at all') });
     await page.waitForFunction(() => /could not be opened/i.test(document.getElementById('toast').textContent), null, { timeout: 8000 }).catch(() => {});
     let t = await page.evaluate(() => document.getElementById('toast').textContent);
-    check('corrupted PNG → friendly message, slot unchanged', /could not be opened/i.test(t) && !(await page.evaluate(() => PB.Assets.hasCustom('bg_moon'))), t);
-    await pick('bg_moon', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+    check('corrupted PNG → friendly message, slot unchanged', /could not be opened/i.test(t) && !(await page.evaluate(() => PB.Assets.hasCustom('bg_night'))), t);
+    await pick('bg_night', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
     await sleep(300);
     t = await page.evaluate(() => document.getElementById('toast').textContent);
     check('non-image file → "choose a picture" message', /choose a picture/i.test(t), t);
@@ -735,20 +814,20 @@ const SECTIONS = {
     await clickSel(page, '#scrCustom .btn-back');
     await page.reload(); await page.waitForFunction(() => window.PB && PB.debug && PB.debug.mode === 'title');
     const after = await page.evaluate(() => PB.Assets.SLOTS.map(s => s.id + ':' + PB.Assets.hasCustom(s.id)).join(' '));
-    check('custom pictures persist after reload', after === 'hero:true leaf:true helper:true bg_roots:true bg_vines:true bg_rain:true bg_moon:false', after);
-    // gameplay with custom pictures on all 4 floors
+    check('custom pictures persist after reload', after === 'hero:true leaf:true helper:true bg_dawn:true bg_noon:true bg_sunset:true bg_night:false', after);
+    // gameplay with custom pictures on all 4 shifts
     await boot(page, '?mute=1&seed=7&autostart=1&bot=1&skill=1&speed=2', 'playing');
     await page.evaluate(() => { const A = PB.Assets, o = A.sprite; window.__spr = {}; A.sprite = function (k, w, h) { if (k.startsWith('custom:')) __spr[k] = 1; return o.apply(this, arguments); }; });
     await page.evaluate(() => { const R = PB.Game.renderer, o = R._bgKey; window.__bgk = new Set(); R._bgKey = function (b) { const k = o.apply(this, arguments); __bgk.add(k); return k; }; });
     for (const lv of [0, 1, 2, 3]) {
       await page.evaluate(l => PB.debug.gotoLevel(l), lv);
       await page.waitForFunction(() => PB.debug.world.songTime > 3, null, { timeout: 20000 });
-      await page.screenshot({ path: OUT + `/qa_custom_floor${lv}.png` });
+      await page.screenshot({ path: OUT + `/qa_custom_shift${lv}.png` });
     }
     const spr = await page.evaluate(() => Object.keys(__spr).sort().join(','));
     check('gameplay draws the custom Pim / leaf / Bolt', /custom:leaf/.test(spr) && /custom:hero/.test(spr) && /custom:helper/.test(spr), spr);
     const bgk = await page.evaluate(() => [...__bgk].map(k => k.split('|')[0] + ':' + k.split('|')[4]).filter((v, i, a) => a.indexOf(v) === i).sort().join(' '));
-    check('floor walls use the custom picture for roots/vines/rain, default for moon', /0:1/.test(bgk) && /1:1/.test(bgk) && /2:1/.test(bgk) && /3:0/.test(bgk), bgk);
+    check('shift walls use the custom picture for dawn/noon/sunset, default for night', /0:1/.test(bgk) && /1:1/.test(bgk) && /2:1/.test(bgk) && /3:0/.test(bgk), bgk);
     check('gameplay with custom pictures: no frame errors', (await page.evaluate(() => PB.debug.stats.errors.length)) === 0);
     await boot(page, '?mute=1&seed=7', 'title');
     await clickSel(page, '#btnCustomize'); await sleep(100);
@@ -898,24 +977,38 @@ const SECTIONS = {
         if (name !== 'play') await page.screenshot({ path: OUT + `/qa_layout_${vp.n.replace(/\W+/g, '_')}_${name}.png` });
       }
       if (summary.length) console.log('  info ' + vp.n + ': ' + summary.join(', '));
-      // gameplay geometry: drums ordered and on screen, Bolt's hand at the launch point, Pim on screen, HUD clear of the play
+      // gameplay geometry: pads ordered and on screen, Bolt's chute at the launch point (top centre), Pim on screen even at size 4,
+      // every leaf path of every shift inside the canvas and clear of the HUD buttons
       await page.evaluate(() => { PB.Game.toTitle(); PB.Game.startGame(); PB.debug.setBot(true, 1); });
       await sleep(600);
       const geoOk = async tag => {
         const g = await page.evaluate(() => {
-          const R = PB.Game.renderer, L = R.layout, VW = R.VW, VH = R.VH, z = R.pimXY(), B = L.bolt;
+          const R = PB.Game.renderer, L = R.layout, VW = R.VW, VH = R.VH, B = L.bolt, w = PB.debug.world, z = w.pim;
           const hud = document.getElementById('hud').getBoundingClientRect(), c = R.canvas.getBoundingClientRect();
-          // top of the highest leaf arc on this floor (apex) in logical px
-          const apex = L.box.y + Math.min(...PB.LEVELS.map(l => l.apexY)) * L.box.h;
-          return { top: L.top, VW, VH, pads: L.pads.map(p => p.map(Math.round)), padW: L.padW, deck: L.deck, pim: z.map(Math.round), zs: L.zs, bolt: [Math.round(B.x), Math.round(B.y), Math.round(B.s)], launch: L.launch.map(Math.round), apex: Math.round(apex), hudH: L.hudH,
-            hudBottom: (hud.bottom - c.top) / c.height * VH, hudLeft: (hud.left - c.left) / c.width * VW };
+          const hb = { l: (hud.left - c.left) / c.width * VW, r: (hud.right - c.left) / c.width * VW, t: (hud.top - c.top) / c.height * VH, b: (hud.bottom - c.top) / c.height * VH };
+          // Pim at the right pad and at size 4 (fully grown): the worst case for the right edge
+          const saved = { pos: z.pos, _ppos: z._ppos, scale: z.scale, _pscale: z._pscale };
+          Object.assign(z, { pos: 2, _ppos: 2, scale: 1.45, _pscale: 1.45 }); const big = R.pimXY(1); Object.assign(z, saved);
+          // leaf paths: one headless world per shift, every leaf sampled through its fall
+          const r2 = 17 * L.gs; let minY = 1e9, minX = 1e9, maxX = -1e9, hudHit = 0;
+          for (let tod = 0; tod < 4; tod++) {
+            const ww = new PB.World({ seed: 7, config: PB.DIFFICULTY.normal }); ww.reset(); ww.startLevel(tod);
+            for (const n of ww.notes.slice(0, 40)) for (let k = 0; k <= 24; k++) {
+              const p = ww.notePos(n, n.tLaunch + ww.flight * k / 24), q = R.P(p.x, p.y);
+              minY = Math.min(minY, q[1] - r2); minX = Math.min(minX, q[0] - r2); maxX = Math.max(maxX, q[0] + r2);
+              if (q[0] + r2 > hb.l && q[0] - r2 < hb.r && q[1] - r2 < hb.b && q[1] + r2 > hb.t) hudHit++;
+            }
+          }
+          return { VW, VH, pads: L.pads.map(p => p.map(Math.round)), padW: L.padW, deck: L.deck, zs: L.zs, big: big.map(Math.round), bolt: [Math.round(B.x), Math.round(B.y), Math.round(B.s), Math.round(B.h)], launch: L.launch.map(Math.round),
+            leaf: [Math.round(minX), Math.round(maxX), Math.round(minY)], hudHit, hb: [hb.l, hb.r, hb.t, hb.b].map(Math.round) };
         });
         const P = g.pads, ok = P[0][0] < P[1][0] && P[1][0] < P[2][0] && P[0][0] - g.padW / 2 >= 0 && P[2][0] + g.padW / 2 <= g.VW && P[0][1] < g.VH - 20 &&
           (P[1][0] - P[0][0]) >= g.padW * 0.98 &&
-          g.pim[0] - g.zs / 2 >= -2 && g.pim[0] + g.zs / 2 <= g.VW + 2 && g.pim[1] - g.zs / 2 >= 0 && g.pim[1] < g.VH &&
-          g.bolt[0] >= -12 && g.bolt[1] >= 0 && g.bolt[0] + g.bolt[2] <= P[0][0] && g.launch[0] < P[0][0];
-        check(`layout ${vp.n}${tag}: drums ordered/not overlapping, Pim + Bolt on screen`, ok, JSON.stringify(g));
-        check(`layout ${vp.n}${tag}: highest leaf arc (Moon Lookout) stays below the HUD band`, g.apex >= g.top - 8, `apex y ${g.apex}, HUD band bottom ${g.top | 0}`);
+          Math.abs(g.launch[0] - P[1][0]) <= 1 && g.launch[1] < P[1][1] - 20 &&
+          g.bolt[0] >= 0 && g.bolt[0] + g.bolt[2] <= g.VW && g.bolt[1] + g.bolt[3] > 0 &&
+          g.big[0] - g.zs * 1.45 / 2 >= -2 && g.big[0] + g.zs * 1.45 / 2 <= g.VW + 2 && g.big[1] - g.zs * 1.45 >= 0 && g.big[1] <= g.VH;
+        check(`layout ${vp.n}${tag}: pads ordered/not overlapping, Bolt's chute above the middle pad, size-4 Pim on screen`, ok, JSON.stringify(g));
+        check(`layout ${vp.n}${tag}: every leaf path (all 4 shifts) stays on the canvas and clear of the HUD buttons`, g.leaf[0] >= 0 && g.leaf[1] <= g.VW && g.leaf[2] >= 0 && g.hudHit === 0, `leaf x ${g.leaf[0]}..${g.leaf[1]} top ${g.leaf[2]}, HUD ${g.hb}, overlaps ${g.hudHit}`);
       };
       await geoOk('');
       const v0 = vp.o.viewport;
@@ -938,13 +1031,13 @@ const SECTIONS = {
     await page.evaluate(() => {
       const G = PB.Game, f = G.frame; window.__ft = [];
       G.frame = function (ts) { const a = performance.now(); f.call(this, ts); __ft.push(performance.now() - a); };
-      window.__lv = []; const H = G.handleEvents; G.handleEvents = function (ev) { ev.forEach(e => e.type === 'level' && __lv.push({ level: e.level, name: e.name, bpm: e.bpm, lap: e.lap, gk: e.gravKind })); return H.call(this, ev); };
+      window.__lv = []; const H = G.handleEvents; G.handleEvents = function (ev) { ev.forEach(e => e.type === 'level' && __lv.push({ level: e.level, name: e.name, bpm: e.bpm, lap: e.lap, key: e.todKey })); return H.call(this, ev); };
     });
-    const tods = new Set(), gks = new Set(); let maxP = 0, maxFx = 0, maxTexts = 0, maxNotes = 0, maxAir = 0, last = null;
+    const tods = new Set(), sizes = new Set(); let maxP = 0, maxFx = 0, maxTexts = 0, maxNotes = 0, maxAir = 0, last = null;
     const t0 = Date.now();
     while (Date.now() - t0 < 200000) {
       const s = await page.evaluate(() => ({ st: PB.debug.getState(), texts: PB.Game.renderer.texts.length, fly: PB.Game.renderer.fly.length }));
-      last = s.st; tods.add(s.st.tod); gks.add(s.st.gravKind);
+      last = s.st; tods.add(s.st.todKey); sizes.add(s.st.pim.size);
       maxP = Math.max(maxP, s.st.particles); maxFx = Math.max(maxFx, s.st.fx); maxTexts = Math.max(maxTexts, s.texts + s.fly);
       maxNotes = Math.max(maxNotes, s.st.notes); maxAir = Math.max(maxAir, s.st.inAir);
       if (s.st.mode !== 'playing' || s.st.level >= 6) break;
@@ -954,9 +1047,11 @@ const SECTIONS = {
     const bot = await page.evaluate(() => PB.Game.bot && PB.Game.bot.stats);
     const lvs = await page.evaluate(() => __lv);
     console.log('  soak: ' + JSON.stringify({ level: last.level, lap: last.lap, score: last.score, groove: +(+last.groove).toFixed(2), tods: [...tods], maxP, maxFx, maxTexts, maxNotes, maxAir, ft, bot, secs: (Date.now() - t0) / 1000 }));
-    check('soak: bot (skill 0.92) still playing after 6 floors', last.mode === 'playing' && last.level >= 6, `mode ${last.mode} level ${last.level}`);
-    check('soak: visited all 4 floors, all 3 gravity kinds, and round 2', tods.size === 4 && gks.size === 3 && last.lap >= 1, [...tods].join(',') + ' ' + [...gks].join(','));
-    check('soak: level events name the floors in order with rising BPM', lvs.slice(0, 5).map(l => l.name).join(',') === 'Vine Lounge,Rain Deck,Moon Lookout,Root Hollow,Vine Lounge' && lvs[3] && lvs[3].bpm === 92 && lvs[3].lap === 1 && lvs[4].bpm === 100, JSON.stringify(lvs.slice(0, 6)));
+    check('soak: bot (skill 0.92) still playing after 6 shifts', last.mode === 'playing' && last.level >= 6, `mode ${last.mode} level ${last.level}`);
+    check('soak: visited all 4 shifts and day 2; Pim seen at several sizes', tods.size === 4 && last.lap >= 1 && sizes.size >= 2, [...tods].join(',') + ' sizes ' + [...sizes].join(','));
+    const st2 = last.stats;
+    check('soak: Pim grew and shrank (grows ≥ 1, shrinks ≤ misses, maxSize ≥ 2)', st2.grows >= 1 && st2.shrinks <= st2.miss && st2.maxSize >= 2, JSON.stringify({ grows: st2.grows, shrinks: st2.shrinks, miss: st2.miss, maxSize: st2.maxSize }));
+    check('soak: level events name the shifts in order with rising BPM', lvs.slice(0, 5).map(l => l.name).join(',') === 'Noon Shift,Sunset Shift,Night Shift,Dawn Shift,Noon Shift' && lvs.slice(0, 5).map(l => l.key).join() === 'noon,sunset,night,dawn,noon' && lvs[3] && lvs[3].bpm === 92 && lvs[3].lap === 1 && lvs[4].bpm === 100, JSON.stringify(lvs.slice(0, 6)));
     check('soak: leaves per song bounded (≤ 140) and leaves in the air ≤ 8', maxNotes <= 140 && maxAir <= 8, `notes ${maxNotes} inAir ${maxAir}`);
     check('soak: weather particles bounded (< 160)', maxP < 160, 'max ' + maxP);
     check('soak: renderer fx bounded (≤ 400) and texts/fly bounded (< 200)', maxFx <= 400 && maxTexts < 200, `fx ${maxFx} texts ${maxTexts}`);
@@ -980,7 +1075,7 @@ const SECTIONS = {
     check('focused Play + Space starts exactly once', await D.page.evaluate(() => PB.Game._starts) === 1 && await mode(D.page) === 'playing');
     await D.page.evaluate(() => { PB.Game.toTitle(); PB.Game._starts = 0; }); await sleep(150);
     await D.page.keyboard.press('Enter'); await sleep(150);
-    check('focused Play + Enter starts exactly once, and is not also a drum tap', await D.page.evaluate(() => PB.Game._starts) === 1 && await mode(D.page) === 'playing' && await taps(D.page) === 0);
+    check('focused Play + Enter starts exactly once, and is not also a pad tap', await D.page.evaluate(() => PB.Game._starts) === 1 && await mode(D.page) === 'playing' && await taps(D.page) === 0);
     // title: focus on Settings + Space opens Settings (does not start a game)
     await D.page.evaluate(() => { PB.Game.toTitle(); PB.Game._starts = 0; }); await sleep(150);
     await D.page.evaluate(() => document.getElementById('btnSettings').focus());
@@ -999,7 +1094,7 @@ const SECTIONS = {
     await sleep(800);
     check('game over: Play Again has focus', await D.page.evaluate(() => document.activeElement && document.activeElement.id) === 'btnAgain');
     await D.page.keyboard.press('Space'); await sleep(150);
-    check('game over: Space on focused Play Again after 0.7 s restarts exactly once, no drum tap', await mode(D.page) === 'playing' && await D.page.evaluate(() => PB.Game._starts) === 1 && await taps(D.page) === 0);
+    check('game over: Space on focused Play Again after 0.7 s restarts exactly once, no pad tap', await mode(D.page) === 'playing' && await D.page.evaluate(() => PB.Game._starts) === 1 && await taps(D.page) === 0);
     for (const key of ['Enter', 'Space']) {
       await D.page.evaluate(() => { PB.debug.world._die(); });
       await D.page.waitForFunction(() => PB.debug.mode === 'over', null, { timeout: 10000 });
@@ -1041,7 +1136,7 @@ const SECTIONS = {
       await D.page.keyboard.press('Escape'); await sleep(100);
       const tb = await taps(D.page);
       await D.page.keyboard.press(key); await sleep(100);
-      check(`pause: focused Resume + ${key} resumes without a drum tap`, await mode(D.page) === 'playing' && await taps(D.page) === tb);
+      check(`pause: focused Resume + ${key} resumes without a pad tap`, await mode(D.page) === 'playing' && await taps(D.page) === tb);
     }
     // Play pressed twice quickly from the title → one run
     await D.page.evaluate(() => { PB.Game.toTitle(); PB.Game._starts = 0; }); await sleep(100);
@@ -1063,8 +1158,8 @@ const SECTIONS = {
     check('main.go: key whitelist matches JS keys, atomic tmp+rename writes, size cap', /\^\[a-zA-Z0-9_\\-\]\{1,64\}\$/.test(src) && /\.tmp"/.test(src) && /os\.Rename/.test(src) && /12 << 20|12<<20/.test(src));
     check('main.go: names use PimsLeafFactory (no fork names left)', !/Momo|Dino/i.test(src) && /PimsLeafFactory/.test(src));
     check('main.go: single-instance mutex + app URL has ?app=1, browser fallback has none', /CreateMutexW/.test(src) && /index\.html\?app=1/.test(src) && /\/index\.html"\)\.Start/.test(src));
-    check('go.mod module name renamed from the fork (momosdinodrums)', !/momosdinodrums/.test(gomod), gomod.split('\n')[0]);
-    check('tools/build.sh: no stale fork path comment', !/panda-dino-drums/.test(build), (build.match(/.*panda-dino-drums.*/) || [''])[0].trim());
+    check('go.mod module name renamed from the fork (momosdinopads)', !/momosdinopads/.test(gomod), gomod.split('\n')[0]);
+    check('tools/build.sh: no stale fork path comment', !/panda-dino-pads/.test(build), (build.match(/.*panda-dino-pads.*/) || [''])[0].trim());
   }
 };
 

@@ -97,6 +97,7 @@
 
     // --- combo / size (the twist) / score
     comboStep: 10,                 // catches in a row per size step
+    shrinkAfter: 1,                // misses in a row that shrink Pim one size
     multMax: 4,                    // = max size
     comboBreakMin: 5,              // 'combobreak' only for combos worth mentioning
     perfectPts: 100, goodPts: 50, goldMul: 3,
@@ -125,7 +126,8 @@
       grooveFloor: 0.05, grooveFloorLevels: 1,
       minGap: 0.5, eighthsFrom: 99, chordsFrom: 99, maxDensity: 4,
       densStart: [1.2, 1.4, 1.8, 2.2], densRamp: 0.8, densLap: 0.3,
-      comboStep: 6                                  // lead: small kids must SEE Pim grow (sim: ~15 grows / run vs 2.8 at 10)
+      comboStep: 4,                                 // playtest: toddler 3–4 grows 2.6× per shift (first grow at ~24 s) vs 0.9× at 6
+      shrinkAfter: 2                                // playtest: Easy shrinks Pim only on the 2nd miss in a row (time big 14 → 34 %)
     },
     normal: {
       name: 'normal',
@@ -157,8 +159,8 @@
   /* Shifts (times of day). drag k (1/s) and sway amplitude A (P) per shift; flight / vt / g below are the lap-0
    * values (filled in at load by physics()). */
   var LEVELS = [
-    { key: 'dawn', name: 'Dawn Shift', shift: 1, bpm: 84, flightBeats: 3, drag: 3.2, sway: 0.055 },
-    { key: 'noon', name: 'Noon Shift', shift: 2, bpm: 92, flightBeats: 3, drag: 3.6, sway: 0.06 },
+    { key: 'dawn', name: 'Dawn Shift', shift: 1, bpm: 84, flightBeats: 3, drag: 3.2, sway: 0.07 },
+    { key: 'noon', name: 'Noon Shift', shift: 2, bpm: 92, flightBeats: 3, drag: 3.6, sway: 0.075 },
     { key: 'sunset', name: 'Sunset Shift', shift: 3, bpm: 100, flightBeats: 4, drag: 2.6, sway: 0.09 },
     { key: 'night', name: 'Night Shift', shift: 4, bpm: 104, flightBeats: 4, drag: 3.0, sway: 0.07 }
   ];
@@ -499,7 +501,7 @@
     var r1 = hash01(this.seed, n.id * 7 + 1), r2 = hash01(this.seed, n.id * 7 + 2), r3 = hash01(this.seed, n.id * 7 + 3);
     var kick = c.missKick[0] + (c.missKick[1] - c.missKick[0]) * r2, kx = c.missDragX;
     var reach = kick / kx + c.missSway;
-    var sgn = r1 < 0.5 ? -1 : 1;
+    var sgn = r1 < 0.8 ? -1 : 1;                                                     // visual QA P2-7: mostly away from Pim (he stands right of the pad)
     if (pad.x + sgn * reach > 0.95 || pad.x + sgn * reach < 0.05) sgn = -sgn;        // never out of the box
     var q = 1 - GEOM.padHalfW * kx / kick;                                           // kick > padHalfW·kx (config)
     var s1 = q > 0.02 ? -Math.log(q) / kx : 0.3;
@@ -604,6 +606,7 @@
     }
     if (judge === 'perfect') { this._perfRun++; if (this._perfRun >= c.happyStreak) z.happy = c.happyTime; }
     else this._perfRun = 0;
+    this._missRun = 0;
     var e = { type: 'hit', id: n.id, lane: n.lane, judge: judge, err: err, points: points, kind: n.kind, pitch: n.pitch,
       combo: this.combo, mult: this.mult, size: z.size, chord: !!n.chord, vx: n.vx, vy: n.vy };
     this.score += points;
@@ -645,7 +648,8 @@
     this.pim.oops = c.oopsTime;
     e = { type: 'miss', id: n.id, lane: n.lane, kind: n.kind, early: !!early };
     this._emit(e);
-    this._setSize(this.pim.size - 1);
+    this._missRun = (this._missRun || 0) + 1;
+    if (this._missRun >= (c.shrinkAfter || 1)) this._setSize(this.pim.size - 1);   // Easy: only the 2nd miss in a row shrinks
     this._addGroove(-c.missCost * mul);
     return e;
   };

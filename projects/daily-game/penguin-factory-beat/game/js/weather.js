@@ -53,8 +53,8 @@
     { // 2 Sunset Shift — a fan breeze: small tin leaves tumbling across with a pendulum flutter + gold motes
       key: 'sunset', tint: [255, 170, 90, 0.08], glow: 0.15,
       emitters: [
-        { kind: 'breeze', layer: 'back', count: 7, size: [16, 24], alpha: [0.75, 0.95], sprite: 'leaf', wind: [40, 70], fall: [14, 26] },
-        { kind: 'breeze', layer: 'front', count: 2, size: [24, 30], alpha: [0.6, 0.8], sprite: 'leaf', wind: [70, 100], fall: [22, 34] },
+        // visual QA P1-1: small and faint, back layer only, so they never read as leaves to tap
+        { kind: 'breeze', layer: 'back', count: 6, size: [9, 13], alpha: [0.30, 0.45], sprite: 'leaf', wind: [40, 70], fall: [14, 26] },
         { kind: 'drift', layer: 'back', count: 12, size: [5, 8], alpha: [0.4, 0.8], sprite: 'mote' },
         { kind: 'drift', layer: 'back', count: 10, size: [2, 4], alpha: [0.35, 0.7], sprite: 'dot', color: 'rgba(255,206,100,1)' }
       ]

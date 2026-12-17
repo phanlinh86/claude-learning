@@ -123,9 +123,9 @@
     },
     setHud(on) { $('hud').classList.toggle('hidden', !on); if (on && this.game.renderer) this.game.renderer._measureHud(); },
 
-    /* Medal (playtest §5): bronze = finish floor 1; silver / gold / platinum by the run's score, per difficulty,
-     * so every age has a next medal to aim for. Needs at least one floor cleared. */
-    MEDALS: { easy: [5000, 20000, 75000], normal: [10000, 35000, 120000], hard: [35000, 110000, 300000] },   // playtest 2026-12-01
+    /* Medal (docs/reports/playtest.md): bronze = finish shift 1; silver / gold / platinum by the run's score, per difficulty,
+     * so every age has a next medal to aim for. Needs at least one shift cleared. */
+    MEDALS: { easy: [5000, 25000, 90000], normal: [10000, 40000, 160000], hard: [35000, 110000, 300000] },   // playtest 2026-12-17
     medalFor(diff, score, cleared) {
       const T = UI.MEDALS[diff] || UI.MEDALS.normal;
       if (!(cleared >= 1)) return 'none';

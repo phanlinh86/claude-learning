@@ -125,7 +125,8 @@ Continuous (no jumps), in the box, on the floor and flat before it fades (tested
 | `emptyCost` | 0.02 | 0 | 0 | meter | × firstLevelCostMul, level index 0 only (anti-metronome) |
 | `grooveFloor`, `grooveFloorLevels` | 0, 0 | 0.05, 1 | | | Easy shift 1 cannot be lost |
 | `grooveLow` | 0.25 | | | meter | `groovelow` warning |
-| `comboStep`, `multMax`, `comboBreakMin` | 10, 4, 5 | | | catches | grow every 10 in a row; sizes 1..4 |
+| `comboStep`, `multMax`, `comboBreakMin` | 10, 4, 5 | 4 | 8 | catches | grow every N in a row (Easy 4, Normal 8, Hard 10; playtest 2026-12-17); sizes 1..4 |
+| `shrinkAfter` | 1 | 2 | 1 | misses | misses in a row that shrink Pim one size (Easy: only the 2nd miss in a row) |
 | `perfectPts`, `goodPts`, `clearBonus` | 100, 50, 1000 | | | points | bonus = round(groove·1000)·(1 + lap) |
 | `pimOmega`, `pimZeta` | 44, 0.68 | | | rad/s, — | lane spring at size 1: ≈ 5 % overshoot, 90 % in ≈ 0.06 s, settled ≈ 0.13 s |
 | `growScale` | 0.15 | | | × / size | scale 1.00 / 1.15 / 1.30 / 1.45 |
@@ -147,8 +148,8 @@ Continuous (no jumps), in the box, on the floor and flat before it fades (tested
 
 ## 6. The twist: Pim grows
 - `pim.size` (1..4) **is** the multiplier: `w.mult === pim.size` always.
-- Every `comboStep` (10) catches in a row → `size + 1` (≤ 4) and a `grow {size}` event (after the `hit` event of the 10th catch).
-- A miss (late, early or wrong pad) → `combo = 0` and `size − 1` (≥ 1); events in this order: `combobreak {combo}` (if combo ≥ 5), `miss`, `shrink {size}` (only if the size changed). To grow again Pim needs another 10 in a row.
+- Every `comboStep` (Easy 4 / Normal 8 / Hard 10) catches in a row → `size + 1` (≤ 4) and a `grow {size}` event (after the `hit` event of the N-th catch).
+- A miss (late, early or wrong pad) → `combo = 0` and `size − 1` (≥ 1); events in this order: `combobreak {combo}` (if combo ≥ 5), `miss`, `shrink {size}` (only if the size changed). On Easy (`shrinkAfter` 2) only the second miss in a row shrinks him; a catch resets that count. To grow again Pim needs another `comboStep` in a row.
 - Pim keeps his size from one shift to the next (like the combo); `reset()` sets size 1.
 - **Scale spring**: `scale'' = −ω²(scale − target) − 2ζω·scale'`, target `1 + growScale·(size − 1)`, ω 19, ζ 0.6, integrated exactly per sub-step (`PB.World.springStep`). A step overshoots by ≈ 9 % of the step (3–15 % tested) and settles in ≈ 0.35 s; `pim._pscale` is saved at each sub-step for interpolation.
 - **Heavier when bigger**: the lane spring uses `ω = pimOmega / scale`. With a spring of fixed stiffness ω ∝ 1/√m; Pim's mass grows with his area (∝ scale²), so ω ∝ 1/scale. ζ is unchanged → same overshoot, but size 4 takes ≈ 1.45× longer to glide between pads (90 % in ≈ 0.09 s, settles ≈ 0.19 s; tested).
@@ -200,7 +201,7 @@ Speeds in px are for a 540 px tall canvas and scale with height (×h/540) for st
 - Every PB.Bot skill ≥ 0.3 clears 8 shifts on Normal; skill 1 clears 8 shifts all-perfect on all difficulties (unit test).
 - Pacing: ≈ 58 s songs on day 1 (61–66 s wall time per shift incl. count-in + cleared moment), ≈ 68 s on day 2.
 - Known soft spot (same as the fork): `normal · camper` (middle pad only) clears shift 1 in 87 % thanks to the halved shift-1 miss cost, then always fails shift 2.
-- **Open design point (not changed, REQUIREMENT says "every 10")**: with `comboStep` 10 the twist is rarely seen by small kids — Easy kid 4 averages 2.8 grows per 8-shift run (size > 1 only ~2 % of the time), Normal kid 6 about one grow per shift and back down soon after. Sweep (`tests/sim/sweep.js`, 25 runs): Easy `comboStep: 6` → kid 4 15 grows per run, max size 2.9; kid 4–6 31 grows, max 3.8; survival unchanged. A per-difficulty `comboStep` (e.g. Easy 6) would make "Pim grows" visible for 3–5-year-olds; the UI text would then need to say "every few in a row".
+- **Resolved 2026-12-17 (lead + playtest)**: Easy `comboStep` 4 + `shrinkAfter` 2, Normal 8, Hard 10 — see `docs/reports/playtest.md`. The original note: with `comboStep` 10 the twist is rarely seen by small kids — Easy kid 4 averages 2.8 grows per 8-shift run (size > 1 only ~2 % of the time), Normal kid 6 about one grow per shift and back down soon after. Sweep (`tests/sim/sweep.js`, 25 runs): Easy `comboStep: 6` → kid 4 15 grows per run, max size 2.9; kid 4–6 31 grows, max 3.8; survival unchanged. A per-difficulty `comboStep` (e.g. Easy 6) would make "Pim grows" visible for 3–5-year-olds; the UI text would then need to say "every few in a row".
 
 ## 11. For the integrator: names that changed (fork → this game)
 - Events: `toss` → **`puff {id, lane, kind}`**; `multup {mult}` → **`grow {size}`**; new **`shrink {size}`**; `level` gains `todKey, shift, flight, sway, drag`, loses `grav, gravKind`; `hit` gains `size` (`vx, vy` = leaf velocity at landing).

@@ -99,12 +99,13 @@
       const VW = v.VW, VH = v.VH, I = v.ins, portrait = VW < VH, G = GEOM();
       const gs = this.gs = portrait && v.s < 0.9 ? 1.3 : (!portrait && v.s < 0.85 ? 1.2 : 1);   // phones: bigger leaves / drums
       const hudH = (v.s < 0.75 ? 80 : HUD_H) * (portrait ? 1.1 : 1) * (this._hudK > 1.2 ? 1.15 : 1);
-      const top = I.top + hudH + 6;
+      // portrait: the shift plate sits under the score plate (top left), so the play box (Bolt, leaf paths) starts below both
+      const top = I.top + (portrait ? Math.max(hudH, 12 + 110 * (this._hudK || 1)) : hudH) + 6;
       const bx = I.left + 10, bw = VW - I.left - I.right - 20;
       // deck line = P y deckY; the drums' logs stand on it. Landscape: leave ~100 px of deck under the line.
       let deck, bh;
       if (!portrait) { deck = VH - I.bottom - Math.max(84, Math.round(VH * 0.18)); bh = (deck - top) / G.deckY; }
-      else { deck = Math.round(VH - I.bottom - Math.max(120, VH * 0.2)); bh = Math.min(bw * 1.15, (deck - top) / G.deckY); }
+      else { deck = Math.round(VH - I.bottom - Math.max(120, VH * 0.2)); bh = Math.min(bw * 1.5, (deck - top) / G.deckY); }   // tall: the leaves fall a long way on phones
       const by = deck - G.deckY * bh;
       const box = { x: bx, y: by, w: bw, h: bh };
       const P = (x, y) => [box.x + x * box.w, box.y + y * box.h];
@@ -114,15 +115,16 @@
       // Bolt: chute mouth (100,152 of 200×160) on the launch point; hangs from the beam above
       const [lx, ly] = P(G.launch.x, G.launch.y);
       let bs = Math.min(BOLT * gs, 0.3 * bw, (ly - I.top + 10) / 152 * 200 * 1.15);
+      if (portrait) bs = Math.max(60, Math.min(bs, (ly - (I.top + 14 + 112 * (this._hudK || 1))) / 152 * 200));   // hang below the score + shift plates
       const bk = bs / 200;
       const bolt = { x: lx - 100 * bk, y: ly - 152 * bk, s: bs, h: 160 * bk, k: bk };
       const zs = Math.min(PIM * gs, 0.17 * bw);
       // two factory windows, left and right of Bolt, above the pads' approach rings
-      const room = Math.max(90, pads[0][1] - 70 * gs - top);
+      const room = Math.max(90, pads[0][1] - 70 * gs - Math.max(top + 6, bolt.y + 24));
       const ww = clamp(Math.min(room * 0.62 * 320 / 260, VW * (portrait ? 0.32 : 0.27)), 100, 330), wh = ww * 260 / 320;
       const gap = bolt.s / 2 + 24;
       const cxL = Math.min(VW * 0.25, VW / 2 - gap - ww / 2), cxR = VW - cxL;
-      const win = [cxL, cxR].map(cx => ({ x: Math.round(cx - ww / 2), y: Math.round(top + 6), w: Math.round(ww), h: Math.round(wh) }));
+      const win = [cxL, cxR].map(cx => ({ x: Math.round(cx - ww / 2), y: Math.round(Math.max(top + 6, bolt.y + 24)), w: Math.round(ww), h: Math.round(wh) }));
       return { VW, VH, s: v.s, ins: I, portrait, gs, hudH, top, box, deck, pads, padW, ps, bolt, zs, win, launch: [lx, ly], pimDx: (G.pimDx || 0.095) * box.w };
     }
     _measureHud() {
@@ -247,7 +249,10 @@
       // factory floor from the deck line down (tileable plates), contact shadow at the wall
       const fl = A.img[n + '_floor'];
       g.fillStyle = info.deck; g.fillRect(0, L.deck, this.VW, this.VH - L.deck);
-      if (fl) for (let y = L.deck; y < this.VH; y += 190) this._strip(g, fl, 512, 192, y, 192);
+      if (fl) {   // visual QA P2-9: the safety stripe once at the deck line, then only the stripe-free plates below
+        this._strip(g, fl, 512, 192, L.deck, 192);
+        for (let y = L.deck + 190; y < this.VH; y += 142) { const w2 = 512; for (let x = -((this.VW * 0.37) % w2); x < this.VW; x += w2) g.drawImage(fl, 0, 48, 512, 144, x, y, w2 + 0.5, 144); }
+      }
       g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, L.deck - 3, this.VW, 3);
       // props on the floor corners (never under the pads)
       const toy = (k, x, base, s, flip) => { const im = A.img['decor_' + k]; if (!im) return; g.save(); g.translate(x, base); if (flip) g.scale(-1, 1); g.drawImage(im, -s / 2, -s * 150 / 160, s, s); g.restore(); };
@@ -292,13 +297,13 @@
             const [word, col] = JUDGE[e.judge] || JUDGE.good;
             // judgement on the deck under the drum: never over Pim or the leaves coming down (visual QA P1-3)
             const ty = this._judgeY();
-            this.texts.push({ text: word + (e.points ? '  +' + e.points : ''), x, y: ty, life: 0, max: 0.7, size: Math.round((e.judge === 'perfect' ? 22 : 19) * Math.sqrt(gs) * this._txtK()), color: col, deck: true });
+            this.texts.push({ text: word + (e.points ? '  +' + e.points : ''), lane: e.lane, x, y: ty, life: 0, max: 0.7, size: Math.round((e.judge === 'perfect' ? 22 : 19) * Math.sqrt(gs) * this._txtK()), color: col, deck: true });
             if (sun && this.weather && this.weather.burst) this.weather.burst('sparkle', x, y, 6);
             break;
           }
           case 'miss': {
             const [x, y] = this.padXY(e.lane), gs = L.gs || 1;
-            this.texts.push({ text: e.early ? 'Too early' : 'Oops', x, y: this._judgeY(), life: 0, max: 0.7, size: Math.round(19 * Math.sqrt(gs) * this._txtK()), color: '#efeaff', deck: true });
+            this.texts.push({ text: e.early ? 'Too early' : 'Oops', lane: e.lane, x, y: this._judgeY(), life: 0, max: 0.7, size: Math.round(19 * Math.sqrt(gs) * this._txtK()), color: '#efeaff', deck: true });
             break;
           }
           case 'empty': { const [x, y] = this.padXY(e.lane < 0 ? (this.world.pim ? this.world.pim.lane : 1) : e.lane); this.puffs(x, y, 2, 'rgba(255,255,255,.6)'); break; }
@@ -306,21 +311,22 @@
           case 'puff': { const [x, y] = L.launch; this.puffs(x, y + 4, 3, 'rgba(255,255,255,.75)'); break; }
           case 'grow': {
             const [px, py] = this._zxy || [this.VW / 2, L.deck];
-            this.texts.push({ text: (e.size >= 4 ? 'BIG Pim! ×' : 'Pim grew! ×') + e.size, x: px, y: py - L.zs * 1.7, life: 0, max: 1.3, size: 30, color: ['#fff', '#fff', '#9ff0c0', '#5ec2ff', '#ff9de2'][e.size] || '#ffe14d', big: true });
+            this.texts.push({ text: (e.size >= 4 ? 'BIG Pim! ×' : 'Pim grew! ×') + e.size, follow: 1.35, x: px, y: py - L.zs * 1.7, life: 0, max: 1.3, size: 30, color: ['#fff', '#fff', '#9ff0c0', '#5ec2ff', '#ff9de2'][e.size] || '#ffe14d', big: true });
             this.confetti(px, py - L.zs * 0.8, 16); this._growAt = this.time; break;
           }
-          case 'shrink': { const [px, py] = this._zxy || [this.VW / 2, L.deck]; this.puffs(px, py - L.zs * 0.5, 5, 'rgba(255,255,255,.7)'); this.texts.push({ text: 'shrink…', x: px, y: py - L.zs * 1.4, life: 0, max: 0.9, size: 18, color: '#dfe8ff' }); break; }
+          case 'shrink': { const [px, py] = this._zxy || [this.VW / 2, L.deck]; this.puffs(px, py - L.zs * 0.5, 5, 'rgba(255,255,255,.7)'); this.texts.push({ text: 'shrink…', follow: 1.1, x: px, y: py - L.zs * 1.4, life: 0, max: 0.9, size: Math.round(18 * this._txtK()), color: '#dfe8ff' }); break; }
           case 'count': this.count = { n: e.n, t: 0 }; break;
           case 'beat': this.beatPulse = 1; this._down = e.down; if (this.weather && this.weather.pulse) this.weather.pulse(); break;
           case 'groovelow': this.redFlash = 0.4; break;
-          case 'songdone': this.texts.push({ text: 'Shift complete!', x: this.VW / 2, y: this.VH * 0.3, life: 0, max: 2.4, size: 44, color: '#ffe14d', big: true }); this.confetti(this.VW / 2, this.VH * 0.3, 40); this._clearAt = this.time; break;
-          case 'cleared': if (e.bonus) this.texts.push({ text: 'Spark bonus +' + e.bonus, x: this.VW / 2, y: this.VH * 0.3 + 52, life: 0, max: 2.2, size: 24, color: '#ffffff', big: true }); if (this._clearAt == null) this._clearAt = this.time; break;
+          case 'songdone': this.texts.push({ text: 'Shift complete!', x: this.VW / 2, y: this._clearTextY(), life: 0, max: 2.4, size: 44, color: '#ffe14d', big: true }); this.confetti(this.VW / 2, this._clearTextY(), 40); this._clearAt = this.time; break;
+          case 'cleared': if (e.bonus) this.texts.push({ text: 'Spark bonus +' + e.bonus, x: this.VW / 2, y: this._clearTextY() + 52, life: 0, max: 2.2, size: 24, color: '#ffffff', big: true }); if (this._clearAt == null) this._clearAt = this.time; break;
           case 'level': this.showBanner(e.tod); this.setSeason(e.tod); this._deadAt = null; this._arriveAt = (e.level || 0) > 0 ? this.time : null; this._clearAt = null; break;
           case 'start': this._deadAt = null; this._clearAt = null; this._arriveAt = null; break;
           case 'dead': this._deadAt = this.time; this._deadPuffs = 0; this.banner = null; this.count = null; this.flash = 0.4; this.shake = 0.3; this.texts.push({ text: 'The factory takes a nap…', x: this.VW / 2, y: this.VH * 0.3, life: 0, max: 2.5, size: 40, color: '#ffe9a8', big: true }); break;
         }
       }
     }
+    _clearTextY() { const L = this.layout; return Math.max(this.VH * 0.3, L.bolt.y + L.bolt.h + 40); }
     _txtK() { return clamp(0.85 / (this.cssScale || 1), 1, 1.5); }   // ≥ ~16 CSS px on phones
     _judgeY() { const L = this.layout; return Math.min(L.deck + 26 * (L.gs || 1), this.VH - L.ins.bottom - 18); }
     sparks(x, y, n, color) {
@@ -347,10 +353,10 @@
       // out of sparks: Pim sits down by his pad and dozes off (three floating "z")
       if (this._deadAt != null && this.world && this.world.state === 'dead') {
         const dt2 = this.time - this._deadAt;
-        while (this._deadPuffs < 3 && dt2 >= 0.7 + 0.35 * this._deadPuffs) {
+        while (this._deadPuffs < 3 && dt2 >= 0.3 + 0.35 * this._deadPuffs) {
           this._deadPuffs++;
           const z = this._zxy || [this.VW / 2, this.VH / 2], gs = this.layout.gs || 1;
-          this.texts.push({ text: 'z', x: z[0] + (14 + 10 * this._deadPuffs) * gs, y: z[1] - (44 + 8 * this._deadPuffs) * gs, life: 0, max: 1.4, size: Math.round((16 + 5 * this._deadPuffs) * Math.sqrt(gs)), color: '#fff6c2' });
+          this.texts.push({ text: 'z', x: z[0] + (14 + 10 * this._deadPuffs) * gs, y: z[1] - (44 + 8 * this._deadPuffs) * gs, life: 0, max: 1.4, size: Math.round((22 + 7 * this._deadPuffs) * Math.sqrt(gs) * this._txtK()), color: '#ffffff' });
         }
       }
       if (this.count) { this.count.t += dt; if (this.count.t > 0.7) this.count = null; }
@@ -406,7 +412,11 @@
       g.setTransform(px, 0, 0, px, 0, 0);
       if (this.redFlash > 0) { g.fillStyle = 'rgba(255,120,150,' + (this.redFlash * 0.2) + ')'; g.fillRect(0, 0, this.VW, this.VH); }
       if (this.flash > 0) { g.fillStyle = 'rgba(255,255,255,' + (this.flash * 0.5) + ')'; g.fillRect(0, 0, this.VW, this.VH); }
-      if (mode !== 'title') { this.drawHud(g, w); this.drawBanner(g); this.drawCount(g); }
+      if (mode !== 'title') {
+        this.drawHud(g, w); this.drawBanner(g); this.drawCount(g);
+        // visual QA P1-2: during the count-in the first leaves fly OVER the banner, so Bolt's first puffs read
+        if (this.banner) { g.setTransform(px, 0, 0, px, shx, shy); this.drawCoins(g, w, false); g.setTransform(px, 0, 0, px, 0, 0); }
+      }
       this.drawTexts(g);
       if (this.debug) this.drawDebug(g, w);
     }
@@ -475,7 +485,8 @@
       const one = w.cfg && w.cfg.oneButton, s = 44 * Math.min(L.gs, 1.2), y = Math.min(L.deck + 10, this.VH - L.ins.bottom - s - 4);
       g.globalAlpha = 0.5 + 0.3 * this.beatPulse;
       const lanes = one ? [1] : [0, 1, 2];
-      for (const i of lanes) { const x = L.pads[i][0]; if (!this.drawSprite(g, 'tap_chip', x - s / 2, y, s, s)) { g.fillStyle = '#5cc65a'; g.beginPath(); g.arc(x, y + s / 2, s / 2.4, 0, TAU); g.fill(); } }
+      const busy = [0, 1, 2].map(i => this.texts.some(t => t.deck && (t.lane === i || one)));
+      for (const i of lanes) { const x = L.pads[i][0]; g.globalAlpha = (0.5 + 0.3 * this.beatPulse) * (busy[i] ? 0.15 : 1); if (!this.drawSprite(g, 'tap_chip', x - s / 2, y, s, s)) { g.fillStyle = '#5cc65a'; g.beginPath(); g.arc(x, y + s / 2, s / 2.4, 0, TAU); g.fill(); } }
       g.globalAlpha = 1;
     }
 
@@ -532,7 +543,10 @@
         g.globalAlpha = ga * glow; g.drawImage(gc, x - r, y - r, r * 2, r * 2); g.globalAlpha = ga;
       }
       // soft round halo so the leaf reads on light walls and in front of the bright windows
-      g.fillStyle = 'rgba(20,30,50,.28)'; g.beginPath(); g.arc(x, y + 1, s * 0.5, 0, TAU); g.fill();
+      if (glow < 0.5) {   // visual QA P2-1: a soft dark radial halo (baked per size) instead of a flat grey disc
+        const r = s * 0.62, hc = this._haloSprite(s0 * 0.62);
+        g.drawImage(hc, x - r, y + 1 - r, r * 2, r * 2);
+      }
       g.save(); g.translate(x, y); g.rotate(rot || 0);
       if (A.hasCustom('leaf')) {
         const r = s / 2;
@@ -548,11 +562,21 @@
       g.restore();
       g.globalAlpha = 1;
     }
+    _haloSprite(r) {
+      const key = 'h' + Math.round(r * 4) + '|' + this.px, G = this._glows || (this._glows = new Map());
+      if (G.has(key)) return G.get(key);
+      const px = this.px, n = Math.max(2, Math.ceil(2 * r * px)), c = document.createElement('canvas'); c.width = c.height = n;
+      const gg = c.getContext('2d'), gr = gg.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+      gr.addColorStop(0, 'rgba(20,24,50,0.4)'); gr.addColorStop(0.7, 'rgba(20,24,50,0.2)'); gr.addColorStop(1, 'rgba(20,24,50,0)');
+      gg.fillStyle = gr; gg.fillRect(0, 0, n, n);
+      G.set(key, c);
+      return c;
+    }
     /* The leaf glow (Moon / Rain): radial gradient 0.5 → 0 from r=2 to r, baked once per radius and pixel scale. */
     _glowSprite(r) {
       const key = Math.round(r * 4) + '|' + this.px, G = this._glows || (this._glows = new Map());
       if (G.has(key)) return G.get(key);
-      if (G.size > 7) G.clear();
+      if (G.size > 14) G.clear();
       const px = this.px, n = Math.max(2, Math.ceil(2 * r * px)), c = document.createElement('canvas'); c.width = c.height = n;
       const gg = c.getContext('2d'), k = n / (2 * r);
       const gr = gg.createRadialGradient(n / 2, n / 2, 2 * k, n / 2, n / 2, r * k);
@@ -624,8 +648,8 @@
       const pos = lerp(z._ppos != null ? z._ppos : z.pos, z.pos, al);
       const i = clamp(Math.floor(pos), 0, 1), f = pos - i;
       const sc = this.pimScale(al);
-      const px = lerp(L.pads[i][0], L.pads[i + 1][0], f) + L.pimDx;
-      const x = Math.min(px, this.VW - L.ins.right - L.zs * sc * 0.42), y = L.deck + 2;
+      const px = lerp(L.pads[i][0], L.pads[i + 1][0], f) + Math.max(L.pimDx, L.padW * 0.42 + L.zs * sc * 0.3);
+      const x = Math.min(px, this.VW - L.ins.right - L.zs * sc * 0.5), y = L.deck + 2;
       return [x, y];
     }
     pimScale(al) {
@@ -645,12 +669,17 @@
       const tk = u < 0.3 ? Math.sin(u / 0.3 * Math.PI / 2) : u < 1 ? Math.cos((u - 0.3) / 0.7 * Math.PI / 2) : 0;
       const dead = w.state === 'dead' && this._deadAt != null, dT = dead ? this.time - this._deadAt : 0;
       // shift change: he rides the hover lift up and out; on the next shift he comes down with it
+      // visual QA P2-3: he first slides to the right edge, so the lift never passes through Bolt or the HUD
       let liftY = null;
+      const sideX = this.VW - L.ins.right - zs * 0.75;
       if (this._clearAt != null && (w.state === 'cleared' || this._clearAt > this.time - 3)) {
-        const kk = clamp((this.time - this._clearAt - 1.0) / 1.4, 0, 1);
-        liftY = -easeInOut(kk) * (y + 40);
-      } else if (this._arriveAt != null && this.time - this._arriveAt < 1.0) {
-        liftY = -(1 - easeInOut(clamp((this.time - this._arriveAt) / 1.0, 0, 1))) * (y + 40);
+        const t0 = this.time - this._clearAt;
+        x = lerp(x, sideX, easeInOut(clamp((t0 - 0.6) / 0.5, 0, 1)));
+        liftY = -easeInOut(clamp((t0 - 1.1) / 1.3, 0, 1)) * (y + 40);
+      } else if (this._arriveAt != null && this.time - this._arriveAt < 1.4) {
+        const t0 = this.time - this._arriveAt;
+        liftY = -(1 - easeInOut(clamp(t0 / 0.9, 0, 1))) * (y + 40);
+        x = lerp(sideX, x, easeInOut(clamp((t0 - 0.9) / 0.5, 0, 1)));
       }
       const vel = (z.pos - (z._ppos != null ? z._ppos : z.pos)) / ((w.cfg && w.cfg.step) || 1 / 120);
       const moving = Math.abs(vel) > 0.6;
@@ -710,7 +739,7 @@
       if (this._clearAt == null || w.state === 'dead') return;
       const dtc = this.time - this._clearAt; if (dtc < 0.6 || dtc > 3.4) return;
       const L = this.layout, a = dtc < 0.9 ? (dtc - 0.6) / 0.3 : dtc > 3.0 ? (3.4 - dtc) / 0.4 : 1;
-      const R = Math.min(70, (L.pads[0][1] - L.top) * 0.28), cx = this.VW / 2, cy = L.bolt.y + L.bolt.h + R + 18;
+      const R = Math.min(56, (L.pads[0][1] - L.top) * 0.24), cx = this.VW / 2, cy = this._clearTextY() + 52 + 26 + R;
       const h0 = TOD_INFO[(w.tod || 0) % 4].hour, h1 = TOD_INFO[((w.tod || 0) + 1) % 4].hour;
       const span = ((h1 - h0) + 24) % 24 || 24, q = easeInOut(clamp((dtc - 1.0) / 1.6, 0, 1)), hr = h0 + span * q;
       g.globalAlpha = clamp(a, 0, 1);
@@ -761,6 +790,7 @@
       const L = this.layout;
       for (const t of this.texts) {
         if (t.life < 0) continue;
+        if (t.follow && this._zxy) { const z = this.world && this.world.pim, sz = z ? z.size || 1 : 1; t.x = this._zxy[0]; t.y = this._zxy[1] - L.zs * (t.follow + 0.15 * (sz - 1)); }
         const k = t.life / t.max, a = k > 0.7 ? (1 - k) / 0.3 : 1, sc = t.life < 0.18 ? easeOutBack(t.life / 0.18) : 1;
         g.globalAlpha = clamp(a, 0, 1);
         this.text(g, t.text, clamp(t.x, 70, this.VW - 70), Math.max(t.y, L.ins.top + L.hudH + t.size * 0.6), Math.max(1, Math.round(t.size * sc)), t.color);
@@ -835,7 +865,7 @@
       // below Bolt's chute, over the upper middle; the leaves' last third (near the pads) stays clear
       const cy = Math.max(L.top + 54 + (narrow ? 44 * (this._hudK || 1) : 0), L.launch[1] + 50);
       g.globalAlpha = clamp(a, 0, 1);
-      g.fillStyle = info.dark + 'd9'; this.rr(g, this.VW / 2 - w / 2, cy - 44, w, 104 + (TK - 1) * 40, 22); g.fill();
+      g.fillStyle = info.dark + 'b3'; this.rr(g, this.VW / 2 - w / 2, cy - 44, w, 104 + (TK - 1) * 40, 22); g.fill();
       g.strokeStyle = info.color; g.lineWidth = 4; g.stroke();
       this.text(g, info.floor + ' · ' + info.name + lap, this.VW / 2, cy - 20, Math.round((narrow ? 24 : 30) * Math.min(TK, 1.2)), '#ffffff');
       // the time-of-day line and the hint stay up for the whole count-in

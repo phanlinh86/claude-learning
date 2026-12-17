@@ -522,10 +522,23 @@ test('chords: two taps catch both (stats.chords), one tap misses the partner, a 
 });
 
 // ---------- groove / combo / Pim grows (the twist) / score ----------
+test('Easy: Pim shrinks only on the 2nd miss in a row; a catch in between resets the count', () => {
+  const w = custom('easy', [{ time: 1 }, { time: 2 }, { time: 3 }, { time: 4 }, { time: 5 }]);
+  w._setSize(3); w.drainEvents();
+  run(w, 1.6);                                              // note 1 missed (late)
+  assert.strictEqual(w.pim.size, 3, 'first miss keeps the size');
+  run(w, 2 - w.songTime - 0.01); tapAt(w, -1, 2);            // note 2 caught → miss run resets
+  run(w, 3.6 - w.songTime);                                 // note 3 missed
+  assert.strictEqual(w.pim.size, 3, 'a single miss after a catch keeps the size');
+  run(w, 4.6 - w.songTime);                                 // note 4 missed → 2nd in a row
+  assert.strictEqual(w.pim.size, 2, 'second miss in a row shrinks one size');
+});
+
 test('spark meter, combo, Pim grows every comboStep in a row (size = multiplier), shrinks ONE size on a miss, score (gold ×3)', () => {
   const times = []; for (let i = 0; i < 45; i++) times.push({ time: 1 + i * 0.5, lane: i % 3, kind: i === 12 ? 'gold' : 'leaf' });
   const w = custom('normal', times, { comboStep: 10 }); w.level = 1;   // the rule with a step of 10 (Hard's default)
-  assert.deepStrictEqual(DIFFS.map(d => mk(d).cfg.comboStep), [6, 8, 10], 'grow step per difficulty: easy 6, normal 8, hard 10');
+  assert.deepStrictEqual(DIFFS.map(d => mk(d).cfg.comboStep), [4, 8, 10], 'grow step per difficulty: easy 4, normal 8, hard 10');
+  assert.deepStrictEqual(DIFFS.map(d => mk(d).cfg.shrinkAfter), [2, 1, 1], 'misses in a row that shrink: easy 2, else 1');
   w.groove = 0.3;
   let ev = [], grows = [];
   for (let i = 0; i < 45; i++) {

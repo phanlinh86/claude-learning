@@ -30,9 +30,9 @@ In a cheerful robot factory, Bolt the leaf-press robot stamps out shiny tin leav
 - Each shift is one song (about a minute). Clear it → the factory clock spins to the next shift.
 
 ## The twist: Pim slowly grows bigger
-- Every 10 catches in a row Pim grows one size (4 sizes: small → medium → big → BIG), shown with a "Pim grew!" pop and a size badge. Size = score multiplier ×1…×4.
+- Every few catches in a row Pim grows one size (10 in the first draft; tuned by the playtest to 4 on Easy, 8 on Normal, 10 on Hard so small kids really see it) (4 sizes: small → medium → big → BIG), shown with a "Pim grew!" pop and a size badge. Size = score multiplier ×1…×4.
 - Bigger Pim is heavier: he glides between pads a bit slower (lower spring frequency, real mass), his bonk is deeper and squashes the pad more, and his belly makes the catch window a little wider (+8 ms per size).
-- A miss makes Pim shrink back **one** size (not all the way), so small kids keep their progress.
+- A miss makes Pim shrink back **one** size (not all the way), so small kids keep their progress. On Easy only the second miss in a row shrinks him.
 
 ## Levels (times of day)
 1. **Dawn Shift** — pink sunrise in the big windows, robots yawning awake, dust motes in sun beams. 84 BPM, leaves fall 3 beats, calm sway.

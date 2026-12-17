@@ -1,7 +1,7 @@
 // Pim's Leaf Factory — mobile test (iPhone / iPad: isMobile + hasTouch contexts, REAL touch events via CDP).
 // Per device: canvas fills the screen, menus open with real taps (UI buttons answer on pointerup, ghost click
-// swallowed), panels fit or scroll, finger taps in each drum's column hit that drum (leaves timed exactly), a
-// two-finger chord, HUD taps are never drum taps, tap chips under the drums on floors 1–2 only, drums / Pim /
+// swallowed), panels fit or scroll, finger taps in each pad's column hit that pad (leaves timed exactly), a
+// two-finger chord, HUD taps are never pad taps, tap chips under the pads on shifts 1–2 only, pads / Pim /
 // Bolt / HUD on screen, rotation mid-game (no rotate prompt: the game plays in both orientations), game over.
 // Plus: Easy one-button touch, simulated notch / home indicator (safe-area HUD).
 // Usage (from the project folder): node tests/e2e/mobile.js   → PASS/FAIL lines, screenshots in tests/out/mobile/
@@ -32,7 +32,7 @@ async function open(browser, w, h, dsf, q, insets) {
       now() { const w = PB.debug.world; return w.songTime + w._acc; },
       adv(dt) { const w = PB.debug.world; while (dt > 1e-12) { const h = Math.min(dt, 0.4); w.update(h); dt -= h; } PB.Game.handleEvents(w.drainEvents()); },
       goto(t) { this.adv(t - this.now()); },
-      // advance to t, catching every leaf on the way exactly on time (keeps the buzz meter full)
+      // advance to t, catching every leaf on the way exactly on time (keeps the spark meter full)
       playTo(t) { const w = PB.debug.world; for (;;) { const n = w.notes.find(n => n.state === 'live' && n.time < t - w.cfg.goodWin - 0.002 && n.time >= this.now() - 1e-9); if (!n) break; this.goto(n.time); w.tap(n.lane); } this.goto(t); },
       next(lane) { const w = PB.debug.world, a = this.now() + w.cfg.goodWin + 0.001; return w.notes.find(n => n.state === 'live' && n.time > a && !n.chord && (lane == null || n.lane === lane)); },
       note(id) { return PB.debug.world.notes.find(n => n.id === id); }
@@ -43,23 +43,41 @@ async function open(browser, w, h, dsf, q, insets) {
   return { ctx, page, errs, touch };
 }
 const center = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
-// a point in drum l's column, `up` logical px above the drum skin (the whole column counts)
+// a point in pad l's column, `up` logical px above the pad skin (the whole column counts)
 const laneXY = (page, l, up = 140) => page.evaluate(([l, up]) => { const R = PB.Game.renderer, r = R.canvas.getBoundingClientRect(), p = R.layout.pads[l]; return [r.left + p[0] / R.VW * r.width, r.top + Math.max(R.layout.top + 10, p[1] - up) / R.VH * r.height]; }, [l, up]);
 const taps = page => page.evaluate(() => PB.debug.world.stats.taps);
 const raf = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 const freeze = page => page.evaluate(() => { PB.debug.setSpeed(0); const w = PB.debug.world; if (w.state === 'ready') __m.adv(-w.songTime + 0.01); });
-// what is on screen during play (logical px)
+// what is on screen during play (logical px): pads, Pim (size 1 and fully grown size 4) over each pad, Bolt, HUD buttons,
+// the canvas score plate (+ shift strip under it), and every leaf path of all four shifts
 const geometry = page => page.evaluate(() => {
   const R = PB.Game.renderer, L = R.layout, VW = R.VW, VH = R.VH, I = R.ins, c = R.canvas.getBoundingClientRect();
   const hb = document.getElementById('hud').getBoundingClientRect(), toLx = x => (x - c.left) / c.width * VW, toLy = y => (y - c.top) / c.height * VH;
-  const zz = [0, 1, 2].map(l => { const z = PB.debug.world.pim, s = [z.pos, z._ppos]; z.pos = z._ppos = l; const p = R.pimXY(1); z.pos = s[0]; z._ppos = s[1]; return p.map(Math.round); });
-  const K = R._hudK || 1, plateR = I.left + 14 - 7 + Math.round(30 * K) + Math.round(150 * K) + 42 * K + 14, plateB = I.top + 12 - 6 + Math.round(70 * K);
-  const minApex = Math.min(...PB.LEVELS.map(l => l.apexY));
-  return { VW, VH, ins: I, pads: L.pads.map(p => p.map(Math.round)), padW: Math.round(L.padW), padH: Math.round(L.padW * 96 / 160), deck: Math.round(L.deck), zs: Math.round(L.zs), pim: zz,
-    bolt: [Math.round(L.bolt.x), Math.round(L.bolt.y), Math.round(L.bolt.s)], launch: L.launch.map(Math.round), top: Math.round(L.top),
-    hud: [toLx(hb.left), toLy(hb.top), toLx(hb.right), toLy(hb.bottom)].map(Math.round), plate: [Math.round(plateR), Math.round(plateB)],
-    apexY: Math.round(L.box.y + minApex * L.box.h), apexX: Math.round(L.box.x + 0.13 * L.box.w) };
+  const z = PB.debug.world.pim, sv = { pos: z.pos, _ppos: z._ppos, scale: z.scale, _pscale: z._pscale };
+  const pimAt = (l, sc) => { Object.assign(z, { pos: l, _ppos: l, scale: sc, _pscale: sc }); const p = R.pimXY(1); return p.map(Math.round); };
+  const zz = [0, 1, 2].map(l => pimAt(l, 1)), zz4 = [0, 1, 2].map(l => pimAt(l, 1.45)); Object.assign(z, sv);
+  // score plate as drawn by drawHud (render.js): x0 = ins.left + 14, y0 = ins.top + 12, plus the shift-name strip under it
+  const K = R._hudK || 1, x0 = I.left + 14, y0 = I.top + 12, plateW = Math.round(30 * K) + Math.round(150 * K) + 42 * K, plateH = Math.round(70 * K);
+  const plate = [x0 - 7, y0 - 6, x0 + plateW + 7, y0 - 6 + plateH + 12 * K + 26 * K].map(Math.round);
+  const hud = [toLx(hb.left), toLy(hb.top), toLx(hb.right), toLy(hb.bottom)].map(Math.round);
+  // Bolt's body (below the mount bar y 0..14 of 160; the hanger rods may touch the shift strip, see functional_qa.md)
+  const B = L.bolt, bolt = [B.x + 0.1 * B.s, Math.max(0, B.y + 0.12 * B.h), B.x + 0.9 * B.s, B.y + B.h].map(Math.round);
+  const over = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  const r2 = 16 * L.gs; let lp = 0, lh = 0, n = 0, minX = 1e9, maxX = -1e9, minY = 1e9;
+  for (let tod = 0; tod < 4; tod++) {
+    const ww = new PB.World({ seed: 4, config: PB.DIFFICULTY.normal }); ww.reset(); ww.startLevel(tod);
+    for (const nt of ww.notes.slice(0, 30)) for (let k = 0; k <= 20; k++) {
+      const p = ww.notePos(nt, nt.tLaunch + ww.flight * k / 20), q = R.P(p.x, p.y), box = [q[0] - r2, q[1] - r2, q[0] + r2, q[1] + r2]; n++;
+      minX = Math.min(minX, box[0]); maxX = Math.max(maxX, box[2]); minY = Math.min(minY, box[1]);
+      if (over(box, plate)) lp++; if (over(box, hud)) lh++;
+    }
+  }
+  return { VW, VH, ins: I, pads: L.pads.map(p => p.map(Math.round)), padW: Math.round(L.padW), padH: Math.round(L.padW * 96 / 160), deck: Math.round(L.deck), zs: Math.round(L.zs), pim: zz, pim4: zz4,
+    bolt, launch: L.launch.map(Math.round), top: Math.round(L.top), hud, plate,
+    boltHitsPlate: over(bolt, plate), boltHitsHud: over(bolt, hud), leaf: { samples: n, onPlate: lp, onHud: lh, x: [Math.round(minX), Math.round(maxX)], top: Math.round(minY) } };
 });
+const pimOk = g => g.pim.every(([x, y]) => x - g.zs / 2 >= -2 && x + g.zs / 2 <= g.VW + 2 && y - g.zs >= 0 && y <= g.VH) &&
+  g.pim4.every(([x, y]) => x - g.zs * 1.45 / 2 >= -2 && x + g.zs * 1.45 / 2 <= g.VW + 2 && y - g.zs * 1.45 >= 0 && y <= g.VH);
 
 (async () => {
   const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
@@ -109,51 +127,64 @@ const geometry = page => page.evaluate(() => {
     }
 
     // start with a real tap on Play; tap chips spy
-    await page.evaluate(() => { const R = PB.Game.renderer, o = R.drawSprite; window.__chips = []; R.drawSprite = function (g, k, x, y, w, h) { if (k === 'tap_chip') __chips.push([Math.round(x + w / 2), Math.round(y), Math.round(y + h)]); return o.apply(this, arguments); }; });
+    await page.evaluate(() => { const R = PB.Game.renderer, o = R.drawSprite; window.__chips = []; R.drawSprite = function (g, k, x, y, w, h) { if (k === 'tap_chip') __chips.push([Math.round(x + w / 2), Math.round(y), Math.round(y + h)]); if (k === 'size_badge') window.__badge = (window.__badge || 0) + 1; return o.apply(this, arguments); }; });
     const pb = await center(page, '#btnPlay');
     await page.touchscreen.tap(pb[0], pb[1]);
     await page.waitForFunction(() => PB.debug.mode === 'playing', null, { timeout: 5000 }).catch(() => {});
     check(`${name}: tapping Play starts the game`, await page.evaluate(() => PB.debug.mode === 'playing'));
     await page.waitForTimeout(700);
-    check(`${name}: the Play tap is not also a drum tap`, await taps(page) === 0);
+    check(`${name}: the Play tap is not also a pad tap`, await taps(page) === 0);
     await freeze(page);
     // geometry: nothing important off screen
     const g = await geometry(page);
     const P = g.pads;
-    check(`${name}: three drums ordered, not overlapping, fully on screen above the bottom edge`, P[0][0] < P[1][0] && P[1][0] < P[2][0] && P[1][0] - P[0][0] >= g.padW * 0.98 && P[0][0] - g.padW / 2 >= 0 && P[2][0] + g.padW / 2 <= g.VW && P[0][1] + g.padH <= g.VH - g.ins.bottom, g);
-    check(`${name}: Pim fully on screen over every drum`, g.pim.every(([x, y]) => x - g.zs / 2 >= -2 && x + g.zs / 2 <= g.VW + 2 && y - g.zs / 2 >= 0 && y + g.zs / 2 <= g.VH), { pim: g.pim, zs: g.zs, VW: g.VW });
-    check(`${name}: Bolt on screen, left of the drums, toss hand at the launch point`, g.bolt[0] >= -12 && g.bolt[1] >= g.top - 10 && g.bolt[0] + g.bolt[2] <= P[0][0] && g.launch[0] < P[0][0] - g.padW / 2, { bolt: g.bolt, launch: g.launch, pad0: P[0] });
-    check(`${name}: HUD buttons on screen, clear of the score plate`, g.hud[0] >= 0 && g.hud[2] <= g.VW + 1 && g.hud[1] >= 0 && g.hud[0] > g.plate[0], { hud: g.hud, plate: g.plate });
-    check(`${name}: the highest leaf arc (Moon Lookout) stays below the score plate`, g.apexY >= g.plate[1] - 4, { apexY: g.apexY, plateBottom: g.plate[1], apexX: g.apexX });
+    check(`${name}: three pads ordered, not overlapping, fully on screen above the bottom edge`, P[0][0] < P[1][0] && P[1][0] < P[2][0] && P[1][0] - P[0][0] >= g.padW * 0.98 && P[0][0] - g.padW / 2 >= 0 && P[2][0] + g.padW / 2 <= g.VW && P[0][1] + g.padH <= g.VH - g.ins.bottom, g);
+    check(`${name}: Pim fully on screen beside every pad, at size 1 and fully grown (size 4)`, pimOk(g), { pim: g.pim, pim4: g.pim4, zs: g.zs, VW: g.VW });
+    check(`${name}: Bolt on screen at the top centre, chute over the middle pad`, g.bolt[0] >= 0 && g.bolt[2] <= g.VW && g.bolt[3] > 0 && Math.abs(g.launch[0] - P[1][0]) <= 1 && g.launch[1] < P[1][1] - 40, { bolt: g.bolt, launch: g.launch, pad1: P[1] });
+    check(`${name}: HUD buttons on screen, clear of the score plate`, g.hud[0] >= 0 && g.hud[2] <= g.VW + 1 && g.hud[1] >= 0 && g.hud[0] > g.plate[2], { hud: g.hud, plate: g.plate });
+    check(`${name}: Bolt clear of the score plate and the HUD buttons`, !g.boltHitsPlate && !g.boltHitsHud, { bolt: g.bolt, plate: g.plate, hud: g.hud });
+    check(`${name}: leaf paths (4 shifts) on the canvas and never behind the score plate or HUD buttons`, g.leaf.onPlate === 0 && g.leaf.onHud === 0 && g.leaf.x[0] >= 0 && g.leaf.x[1] <= g.VW && g.leaf.top >= 0, { leaf: g.leaf, plate: g.plate, hud: g.hud });
     const hudCss = await page.evaluate(() => ['btnPause', 'btnMuteHud'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.width | 0, r.height | 0]; }));
     check(`${name}: HUD buttons ≥ 44 css px`, hudCss.every(r => r[0] >= 43.5 && r[1] >= 43.5), hudCss);
-    // tap chips on floor 1: three, under the drums, on screen
+    // tap chips on the Dawn Shift: three, under the pads, on screen
     await raf(page);
     const chips1 = await page.evaluate(() => { const c = __chips.slice(-3); __chips.length = 0; return c; });
-    check(`${name}: floor 1: tap chips under each drum, on screen`, chips1.length === 3 && chips1.every((c, i) => Math.abs(c[0] - g.pads[i][0]) < 2 && c[1] >= g.pads[i][1] && c[2] <= g.VH - g.ins.bottom), { chips1, VH: g.VH });
+    check(`${name}: shift 1: tap chips under each pad, on screen`, chips1.length === 3 && chips1.every((c, i) => Math.abs(c[0] - g.pads[i][0]) < 2 && c[1] >= g.pads[i][1] && c[2] <= g.VH - g.ins.bottom), { chips1, VH: g.VH });
 
-    // finger in each drum's column at a leaf's landing → caught on that drum
+    // finger in each pad's column at a leaf's landing → caught on that pad
     for (const lane of [0, 1, 2, 1]) {
       const n = await page.evaluate(l => { const n = __m.next(l); if (n) __m.playTo(n.time); return n; }, lane);
-      if (!n) { check(`${name}: finger on drum ${lane} at landing catches the leaf`, false, 'no leaf'); continue; }
+      if (!n) { check(`${name}: finger on pad ${lane} at landing catches the leaf`, false, 'no leaf'); continue; }
       const p = await laneXY(page, lane), b0 = await taps(page);
       await page.touchscreen.tap(p[0], p[1]); await raf(page);
       const r = await page.evaluate(id => ({ st: __m.note(id).state, judge: __m.note(id).judge, lane: PB.debug.world.pim.lane, taps: PB.debug.world.stats.taps }), n.id);
-      check(`${name}: finger on drum ${lane} at landing catches the leaf (perfect)`, r.st === 'hit' && r.judge === 'perfect' && r.lane === lane && r.taps === b0 + 1, r);
+      check(`${name}: finger on pad ${lane} at landing catches the leaf (perfect)`, r.st === 'hit' && r.judge === 'perfect' && r.lane === lane && r.taps === b0 + 1, r);
     }
-    // high in a column (just under the HUD) and on the deck below a drum still pick that drum
+    // keep catching (finger taps) until Pim grows: size 2 = ×2, the size badge shows on the score plate
+    {
+      let guard = 0;
+      while (guard++ < 12 && await page.evaluate(() => PB.debug.world.pim.size) < 2) {
+        const n = await page.evaluate(() => { const n = __m.next(); if (n) __m.playTo(n.time); return n; });
+        if (!n) break;
+        const p = await laneXY(page, n.lane); await page.touchscreen.tap(p[0], p[1]); await raf(page);
+      }
+      await page.evaluate(() => { window.__badge = 0; }); await raf(page);
+      const r = await page.evaluate(() => ({ size: PB.debug.world.pim.size, mult: PB.debug.world.mult, grows: PB.debug.world.stats.grows, badge: window.__badge }));
+      check(`${name}: finger catches in a row make Pim grow (size ≥ 2 = mult) and the size badge is drawn`, r.size >= 2 && r.mult === r.size && r.grows >= 1 && r.badge > 0, r);
+    }
+    // high in a column (just under the HUD) and on the deck below a pad still pick that pad
     for (const [lane, up] of [[0, 9999], [2, -90]]) {
       const p = await laneXY(page, lane, up);
       await page.touchscreen.tap(p[0], p[1]); await raf(page);
-      check(`${name}: finger ${up > 0 ? 'high up in' : 'on the deck below'} drum ${lane}'s column → drum ${lane}`, await page.evaluate(() => PB.debug.world.pim.lane) === lane);
+      check(`${name}: finger ${up > 0 ? 'high up in' : 'on the deck below'} pad ${lane}'s column → pad ${lane}`, await page.evaluate(() => PB.debug.world.pim.lane) === lane);
     }
-    // two fingers = two taps (and a chord on floor 3 is checked below)
+    // two fingers = two taps (and a chord on day 2 is checked below)
     {
       const p0 = await laneXY(page, 0), p2 = await laneXY(page, 2), b0 = await taps(page);
       await touch('touchStart', [[p0[0], p0[1], 1]]);
       await touch('touchStart', [[p0[0], p0[1], 1], [p2[0], p2[1], 2]]);
       await touch('touchEnd', []); await raf(page);
-      check(`${name}: second finger is a second drum tap`, await taps(page) === b0 + 2, await taps(page) - b0);
+      check(`${name}: second finger is a second pad tap`, await taps(page) === b0 + 2, await taps(page) - b0);
     }
     // swipe: one tap, no scroll / zoom
     {
@@ -164,31 +195,31 @@ const geometry = page => page.evaluate(() => {
       const s = await page.evaluate(() => ({ sx: scrollX, sy: scrollY, vv: window.visualViewport ? visualViewport.scale : 1 }));
       check(`${name}: a swipe is one tap and never scrolls/zooms the page`, await taps(page) === b0 + 1 && s.sx === 0 && s.sy === 0 && s.vv === 1, s);
     }
-    // HUD: Pause answers on finger up, never a drum tap
+    // HUD: Pause answers on finger up, never a pad tap
     {
       const b0 = await taps(page);
       const pp = await center(page, '#btnPause');
       await touch('touchStart', [[pp[0], pp[1], 7]]); await page.waitForTimeout(60);
       const mid = await page.evaluate(() => PB.debug.mode);
       await touch('touchEnd', []); await page.waitForTimeout(150);
-      check(`${name}: Pause: finger down does nothing, finger up pauses, no drum tap`, mid === 'playing' && await page.evaluate(() => PB.debug.mode) === 'paused' && await taps(page) === b0, mid);
+      check(`${name}: Pause: finger down does nothing, finger up pauses, no pad tap`, mid === 'playing' && await page.evaluate(() => PB.debug.mode) === 'paused' && await taps(page) === b0, mid);
       await page.screenshot({ path: `${OUT}/${name}_pause.png` });
       const pf = await page.evaluate(() => { const p = document.querySelector('#scrPause .panel').getBoundingClientRect(); return p.top >= 0 && p.bottom <= innerHeight + 0.5 && p.left >= 0 && p.right <= innerWidth + 0.5; });
       check(`${name}: pause panel fits on screen`, pf);
       const rp = await center(page, '#btnResume'); await page.touchscreen.tap(rp[0], rp[1]); await page.waitForTimeout(700);
-      check(`${name}: tap Resume resumes, ghost click swallowed, no drum tap`, await page.evaluate(() => PB.debug.mode) === 'playing' && await taps(page) === b0);
+      check(`${name}: tap Resume resumes, ghost click swallowed, no pad tap`, await page.evaluate(() => PB.debug.mode) === 'playing' && await taps(page) === b0);
       const mb = await center(page, '#btnMuteHud'), m0 = await page.evaluate(() => PB.Audio.muted);
       await page.touchscreen.tap(mb[0], mb[1]); await page.waitForTimeout(700);
-      check(`${name}: tap sound button toggles once, no drum tap`, await page.evaluate(() => PB.Audio.muted) === !m0 && await taps(page) === b0);
+      check(`${name}: tap sound button toggles once, no pad tap`, await page.evaluate(() => PB.Audio.muted) === !m0 && await taps(page) === b0);
       await page.touchscreen.tap(mb[0], mb[1]); await page.waitForTimeout(700);
     }
-    // floor 2 still has chips, floor 3 none
+    // Noon Shift still has chips, Sunset Shift none
     await page.evaluate(() => { PB.debug.gotoLevel(1); __chips.length = 0; }); await raf(page);
     const chips2 = await page.evaluate(() => __chips.length);
     await page.evaluate(() => { PB.debug.gotoLevel(2); __m.adv(-PB.debug.world.songTime + 0.01); __chips.length = 0; }); await raf(page);
     const chips3 = await page.evaluate(() => __chips.length);
-    check(`${name}: tap chips shown on floor 2, gone on floor 3`, chips2 >= 3 && chips3 === 0, { chips2, chips3 });
-    // two-finger chord (Normal: chords start on the second climb, level index 4)
+    check(`${name}: tap chips shown on the Noon Shift, gone on the Sunset Shift`, chips2 >= 3 && chips3 === 0, { chips2, chips3 });
+    // two-finger chord (Normal: chords start on day 2, level index 4)
     {
       await page.evaluate(() => { PB.debug.gotoLevel(4); __m.adv(-PB.debug.world.songTime + 0.01); }); await raf(page);
       const c = await page.evaluate(() => { const w = PB.debug.world, n = w.notes.find(n => n.chord && n.state === 'live' && n.time > __m.now() + 0.3); if (!n) return null; const p = w.notes.find(m => m !== n && m.chord && Math.abs(m.time - n.time) < 1e-9); __m.playTo(n.time); return { a: n, b: p, chords: w.stats.chords, state: w.state }; });
@@ -198,7 +229,7 @@ const geometry = page => page.evaluate(() => {
         await touch('touchStart', [[pa[0], pa[1], 11], [pbb[0], pbb[1], 12]]);
         await touch('touchEnd', []); await raf(page);
         const r = await page.evaluate(([a, b]) => ({ a: __m.note(a).state, b: __m.note(b).state, chords: PB.debug.world.stats.chords, mode: PB.debug.mode }), [c.a.id, c.b.id]);
-        check(`${name}: two-finger chord (drums ${c.a.lane}+${c.b.lane}) catches both leaves`, r.a === 'hit' && r.b === 'hit' && r.chords === c.chords + 1, r);
+        check(`${name}: two-finger chord (pads ${c.a.lane}+${c.b.lane}) catches both leaves`, r.a === 'hit' && r.b === 'hit' && r.chords === c.chords + 1, r);
       } else check(`${name}: two-finger chord catches both leaves`, false, 'no chord found on level 5');
     }
     // bot play for a screenshot
@@ -212,12 +243,12 @@ const geometry = page => page.evaluate(() => {
     check(`${name}: after rotating, canvas refills the screen and the game keeps playing (no rotate prompt)`, Math.abs(rot.cw - rot.vw) < 2 && Math.abs(rot.ch - rot.vh) < 2 && rot.mode === 'playing' && rot.portrait === (w > h), rot);
     await freeze(page);
     const g2 = await geometry(page);
-    check(`${name}: after rotating, drums / Pim / Bolt on screen`, g2.pads[0][0] - g2.padW / 2 >= 0 && g2.pads[2][0] + g2.padW / 2 <= g2.VW && g2.pim.every(([x, y]) => x + g2.zs / 2 <= g2.VW + 2 && y - g2.zs / 2 >= 0) && g2.bolt[0] >= -12 && g2.bolt[0] + g2.bolt[2] <= g2.pads[0][0], g2);
-    check(`${name}: after rotating, the highest leaf arc stays below the score plate`, g2.apexY >= g2.plate[1] - 4, { apexY: g2.apexY, plateBottom: g2.plate[1] });
+    check(`${name}: after rotating, pads / Pim (size 1 + 4) / Bolt on screen`, g2.pads[0][0] - g2.padW / 2 >= 0 && g2.pads[2][0] + g2.padW / 2 <= g2.VW && pimOk(g2) && g2.bolt[0] >= 0 && g2.bolt[2] <= g2.VW, g2);
+    check(`${name}: after rotating, Bolt and leaf paths clear of the score plate and HUD`, !g2.boltHitsPlate && !g2.boltHitsHud && g2.leaf.onPlate === 0 && g2.leaf.onHud === 0, { bolt: g2.bolt, plate: g2.plate, hud: g2.hud, leaf: g2.leaf });
     for (const lane of [2, 0]) {
       const p = await laneXY(page, lane);
       await page.touchscreen.tap(p[0], p[1]); await raf(page);
-      check(`${name}: after rotating, finger on drum ${lane} drums drum ${lane}`, await page.evaluate(() => PB.debug.world.pim.lane) === lane);
+      check(`${name}: after rotating, finger on pad ${lane} pads pad ${lane}`, await page.evaluate(() => PB.debug.world.pim.lane) === lane);
     }
     await page.evaluate(() => PB.debug.setSpeed(1)); await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/${name}_rotated.png` });
@@ -244,21 +275,21 @@ const geometry = page => page.evaluate(() => {
     await freeze(page);
     await page.evaluate(() => { __chips.clear(); }); await raf(page);
     const chips = await page.evaluate(() => ({ xs: [...__chips], mid: Math.round(PB.Game.renderer.layout.pads[1][0]) }));
-    check('easy (touch): one tap chip, under the middle drum', chips.xs.length === 1 && Math.abs(chips.xs[0] - chips.mid) <= 1, chips);
+    check('easy (touch): one tap chip, under the middle pad', chips.xs.length === 1 && Math.abs(chips.xs[0] - chips.mid) <= 1, chips);
     let ok = true; const det = [];
     for (const [fx, fy] of [[0.5, 0.3], [0.9, 0.95], [0.1, 0.6], [0.6, 0.5]]) {
       const n = await page.evaluate(() => { const n = __m.next(); __m.goto(n.time); return n; });
       const p = await page.evaluate(([fx, fy]) => { const r = PB.Game.renderer.canvas.getBoundingClientRect(); return [r.left + r.width * fx, r.top + r.height * fy]; }, [fx, fy]);
       await page.touchscreen.tap(p[0], p[1]); await raf(page);
       const s = await page.evaluate(id => __m.note(id).state, n.id);
-      det.push(`${fx},${fy}→drum ${n.lane}:${s}`); if (s !== 'hit') ok = false;
+      det.push(`${fx},${fy}→pad ${n.lane}:${s}`); if (s !== 'hit') ok = false;
     }
-    check('easy (touch): a tap anywhere catches the next leaf on any drum', ok, det.join(' '));
+    check('easy (touch): a tap anywhere catches the next leaf on any pad', ok, det.join(' '));
     check('easy (touch): no console errors', errs.length === 0, errs.slice(0, 3));
     await ctx.close();
   }
 
-  // ---- simulated notch / home indicator: HUD + drums + Pim + Bolt inside the safe area ----
+  // ---- simulated notch / home indicator: HUD + pads + Pim + Bolt inside the safe area ----
   for (const [name, w, h, ins] of [['notch-landscape', 844, 390, NOTCH.landscape], ['notch-portrait', 390, 844, NOTCH.portrait]]) {
     const { ctx, page, errs } = await open(browser, w, h, 3, '?mute=1&seed=4&autostart=1', ins);
     await page.waitForTimeout(1200);
@@ -271,16 +302,16 @@ const geometry = page => page.evaluate(() => {
       const x = v => c.left + v * s, y = v => c.top + v * s;
       const zz = R.pimXY(1), PH = L.padW * 96 / 160;
       return { sa, hud: [hb.left, hb.top, hb.right, hb.bottom].map(Math.round), iw: innerWidth, ih: innerHeight, ins: R.ins,
-        drumL: x(L.pads[0][0] - L.padW / 2), drumR: x(L.pads[2][0] + L.padW / 2), drumB: y(L.pads[0][1] + PH),
-        pimR: x(zz[0] + L.zs / 2), boltL: x(L.bolt.x + 0.1 * L.bolt.s), plateL: x(R.ins.left + 7), plateT: y(R.ins.top + 6) };
+        padL: x(L.pads[0][0] - L.padW / 2), padR: x(L.pads[2][0] + L.padW / 2), padB: y(L.pads[0][1] + PH),
+        pimR: x(zz[0] + L.zs / 2), boltL: x(L.bolt.x + 0.1 * L.bolt.s), boltR: x(L.bolt.x + 0.9 * L.bolt.s), plateL: x(R.ins.left + 7), plateT: y(R.ins.top + 6) };
     });
     check(`${name}: insets read by the renderer`, r.ins.top + r.ins.left + r.ins.right + r.ins.bottom > 10, r.ins);
     check(`${name}: HUD buttons inside the safe area`, r.hud[1] >= r.sa[0] - 0.5 && r.hud[2] <= r.iw - r.sa[1] + 0.5, r);
     check(`${name}: score plate inside the safe area`, r.plateL >= r.sa[3] - 0.5 && r.plateT >= r.sa[0] - 0.5, r);
-    check(`${name}: drums, Pim and Bolt clear of the notch sides`, r.drumL >= r.sa[3] - 0.5 && r.drumR <= r.iw - r.sa[1] + 0.5 && r.pimR <= r.iw - r.sa[1] + 0.5 && r.boltL >= r.sa[3] - 0.5, r);
-    check(`${name}: drums above the home indicator`, r.drumB <= r.ih - r.sa[2] + 0.5, r);
+    check(`${name}: pads, Pim and Bolt clear of the notch sides`, r.padL >= r.sa[3] - 0.5 && r.padR <= r.iw - r.sa[1] + 0.5 && r.pimR <= r.iw - r.sa[1] + 0.5 && r.boltL >= r.sa[3] - 0.5 && r.boltR <= r.iw - r.sa[1] + 0.5, r);
+    check(`${name}: pads above the home indicator`, r.padB <= r.ih - r.sa[2] + 0.5, r);
     const p = await laneXY(page, 2); await page.touchscreen.tap(p[0], p[1]); await raf(page);
-    check(`${name}: right-drum touch still works`, await page.evaluate(() => PB.debug.world.pim.lane) === 2);
+    check(`${name}: right-pad touch still works`, await page.evaluate(() => PB.debug.world.pim.lane) === 2);
     await page.screenshot({ path: `${OUT}/${name}.png` });
     check(`${name}: no console errors`, errs.length === 0, errs.slice(0, 3));
     await ctx.close();

@@ -9,7 +9,7 @@ Scaffold: forked from `projects/daily-game/bee-jungle-beat` (storage, assets, au
 | Notes scroll to a hit line | **Change:** a leaf pops out of Bolt's press on a beat and flutters down onto a pad, landing exactly on a later beat. Three cues: the puff on the beat, the sway crossing its centre on every beat ("tick … tock … boing"), and a ring shrinking on the target pad |
 | 4–7 lanes | **3 pads**, left / middle / right. **Easy = one button** |
 | Health bar | **Spark meter** (a friendly battery); empty = "the factory takes a nap" |
-| Combo multiplier as a number | **Pim's size is the multiplier** ×1…×4: he grows every 10 in a row and shrinks only ONE size on a miss |
+| Combo multiplier as a number | **Pim's size is the multiplier** ×1…×4: he grows every 4 / 8 / 10 in a row (Easy / Normal / Hard) and shrinks only ONE size on a miss (Easy: on the 2nd miss in a row) |
 | Same feel all song | Times of day: light, particles, sway width, fall time and music change per shift |
 | Spamming beats the chart | Keep early-miss anti-spam and the wrong-pad miss |
 
@@ -99,7 +99,7 @@ Feel / physics:
 - **Drift + pendulum sway**: base x drifts from launch.x to pad.x following the same normalised fall profile u_y = (y − y0)/(pad.y − y0) (so the base path is a straight chute→pad line), plus a sway `A·sin(π·τ/beatLen)·env(τ/T)` where env is 0 at both ends (e.g. `sin(π·u)^0.7`): the leaf crosses its centre line exactly on every beat and lands exactly on the pad centre. `A = level.sway` (later laps keep A). Rotation = pendulum tilt following the sway velocity (bounded ±0.7 rad) plus a little flutter; `swing` returns the normalised sway.
 - **Miss**: the leaf skids off the rim with a seeded sideways kick and flutters (same drag model, sway) down to `deckY`, rests (rot settles flat), fades within ~1.3 s.
 - **Chart, judging, groove**: unchanged from the fork (seeded bar patterns, early-miss, wrong-pad miss, windows normal 0.075 / 0.17 / 0.34 …). Pads are farther apart than in the fork, so keep floor-1 lane changes to neighbours.
-- **Pim grows (the twist)**: every `comboStep` (10) catches in a row → size +1 (≤ 4), `grow` event; size is the score multiplier. A miss → combo 0 and size −1 (≥ 1), `shrink` event if it changed, `combobreak` as before. `scale` eases toward `1 + 0.15·(size − 1)` with a little overshoot (spring, ~0.35 s) and is interpolated via `_pscale`. Bigger Pim is heavier: his lane spring uses `omega = pimOmega / scale` (real mass ∝ size); the good window widens by `sizeWin` (0.008 s) per size above 1.
+- **Pim grows (the twist)**: every `comboStep` (Easy 4 / Normal 8 / Hard 10) catches in a row → size +1 (≤ 4), `grow` event; size is the score multiplier. A miss → combo 0 and size −1 (≥ 1; Easy: only the 2nd miss in a row, `shrinkAfter` 2), `shrink` event if it changed, `combobreak` as before. `scale` eases toward `1 + 0.15·(size − 1)` with a little overshoot (spring, ~0.35 s) and is interpolated via `_pscale`. Bigger Pim is heavier: his lane spring uses `omega = pimOmega / scale` (real mass ∝ size); the good window widens by `sizeWin` (0.008 s) per size above 1.
 - **Bolt**: `puff` frame for 0.25 s after each `puff` event.
 - Dawn Shift on Normal very winnable for a 6-year-old; Easy shift 1 cannot be lost.
 
