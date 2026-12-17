@@ -318,3 +318,9 @@ Aside*}` / `clear{Spin, Slide}` / `fallSteer` / `parkTime` / `trackOmega` / `man
   end, then the plank tips back and it rolls down the plank to the pad end, drops onto the sand and fades (portrait: it rolls off
   the right edge). Gone ≈ 1.6 s after the thunk; the next ask's blocks drop in at ≈ 0.15 s after the landing, so the last 0.3 s of
   the fade can overlap the tray's first slot in landscape (alpha < 0.3 there).
+
+## 13. Post-QA tuning (2026-12-17)
+`cocoDelay 0`, `hopTime [0.26, 0.32]`, `nextDealDelay 0.05`, `dealFallTime 0.40`, `chapterBudget 102` (playtest),
+`hopTimeOver 0.38` — a hop whose path crosses the tower column peaks above the tower top (visual QA P1-1),
+`cocoMinR 0.17` — coconut radius ≥ 0.17·LH (visual QA P1-2), a raised row-2 block brought ≥ LW closer to the tower also counts as lifted
+for the beside-the-tower send (functional QA P2-1).

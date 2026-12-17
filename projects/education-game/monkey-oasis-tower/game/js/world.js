@@ -41,7 +41,7 @@
     roundsPerLevel: 4,         // towers per chapter
     chapterTimeLimit: 80,      // s since the chapter began: after ≥ chapterMinRounds towers go to Talk time once exceeded
     chapterMinRounds: 2,
-    chapterBudget: 100,        // … and also when this chapter's pace (s per stacked block) says the next tower would end past 100 s
+    chapterBudget: 102,        // … and also when this chapter's pace (s per stacked block) says the next tower would end past 100 s
     introTime: 2.5,            // chapter banner + weather line (the 2.5 s weather crossfade)
     talkAfterAnswer: 1.6,
     talkRetryWait: 1.6, talkRetryAfter: 1.4,   // a wrong Talk answer: +1.6 s to tap the glowing right one; after that tap 1.4 s to the next chapter
@@ -79,8 +79,8 @@
     seesawLen: 1.30, seesawTilt: 0.18, seesawThick: 18, seesawPadH: 8, seesawPadW: 150, seesawPadInset: 4, seesawHitInset: 26, seesawFulcrum: 44,
     seesawGround: 4, seesawTrayGap: 6, rockHalf: 0.545, standDy: 0.445,   // landscape: base on groundY − 4; portrait: the rock's foot (baseTop + 0.445·baseW), above the tray
     seesawRockGap: 6, seesawDropGap: 4, seesawEdge: 6, seesawSlotGap: 14, mimoGapPort: 12,   // clearances (px)
-    hopTime: [0.28, 0.36], hopV: 2400, hopApex: 60,            // 'hop': ballistic arc onto the pad, apex ≥ 60 px over the higher end; T = clamp(0.28 + dist/2400)
-    cocoDelay: 0.04, cocoG: 2600, cocoRest: 0.35, cocoKick: 120, cocoRollFade: 0.3, cocoLife: 2.2, cocoGrow: 0.4, cocoMaxFall: 0.7,
+    hopTime: [0.26, 0.32], hopV: 2400, hopApex: 60, hopTimeOver: 0.38,            // 'hop': ballistic arc onto the pad, apex ≥ 60 px over the higher end; T = clamp(0.28 + dist/2400)
+    cocoDelay: 0, cocoG: 2600, cocoMinR: 0.17, cocoRest: 0.35, cocoKick: 120, cocoRollFade: 0.3, cocoLife: 2.2, cocoGrow: 0.4, cocoMaxFall: 0.7,
     palmFall: 0.35, palmMinS: 0.45, palmMaxS: 0.95,           // the palm scale ps (= palm.h / 520) is set so the coconut falls ≈ 0.35 s
     launchDelay: 0.03, launchT: [0.55, 0.75], launchApex: 35, flipEnd: 0.75,   // arc onto dropPoint(): T in [0.55, 0.75], apex ≈ 35 px over it; 2π done by 75 %
     plankIdle: [9, 0.45], plankDip: [18, 0.5], plankSnap: [30, 0.35], dipKick: 1.6, snapKick: -14, snapHold: 0.25, plankMin: -0.32, plankMax: 0.27,
@@ -99,7 +99,7 @@
     breezeTorque: 0.33, breezeHz: [0.3, 0.19], breezeMix: [0.75, 0.25], breezeTau: 1.2,   // setBreeze (farm breeze): |θ| from it ≤ ≈ 0.015 rad
     restitution: 0.45, bounceKick: 260, bounceSpin: 7, bounceSway: 0.025, bounceApex: 6,
     homeApex: 50, tapApex: 22, homeBy: 2.4,
-    dealStagger: 0.08, dealFallTime: 0.45, dealBounce: 0.28, dealDelay: 0.35, dealSettle: 0.08, nextDealDelay: 0.15,   // crates drop in from above, one little bounce
+    dealStagger: 0.08, dealFallTime: 0.40, dealBounce: 0.28, dealDelay: 0.35, dealSettle: 0.08, nextDealDelay: 0.05,   // crates drop in from above, one little bounce
     // playtest P1-1 ask gate (ages ≤ askGateAges): the ask (question + tappable blocks) opens only once Mimo is quiet
     // (world.speechBusy(), set by main), waiting at most askGateMax s; without the hook (headless, speed mode) no wait
     askGateMax: 2.5, askGateAges: 5,
@@ -335,7 +335,7 @@
     }
     ps = clamp(ps, cfg.palmMinS, cfg.palmMaxS);
     var px = Ss.hitX - PALM_SPOTS[1][0] * ps;
-    return { x: px, y: base, crownX: px + PALM_CROWN[0] * ps, crownY: base + PALM_CROWN[1] * ps, h: 520 * ps, s: ps, r: 12 * ps,
+    return { x: px, y: base, crownX: px + PALM_CROWN[0] * ps, crownY: base + PALM_CROWN[1] * ps, h: 520 * ps, s: ps, r: Math.max(12 * ps, cfg.cocoMinR * L.LH),   // visual QA P1-2: a coconut a child can see
       spots: PALM_SPOTS.map(function (q) { return { x: px + q[0] * ps, y: base + q[1] * ps }; }),
       box: { l: px + PALM_FROND.l * ps, r: px + PALM_FROND.r * ps, t: base + PALM_FROND.t * ps, b: base + PALM_FROND.b * ps },
       trunk: { x0: px, y0: base, x1: px + PALM_CROWN[0] * ps, y1: base + PALM_CROWN[1] * ps, w: 34 * ps } };
@@ -931,7 +931,12 @@
     // functional QA P2-1 (DESIGN §1 "the seesaw takes it from there"): a block clearly LIFTED off the tray (≥ liftSend·LH above its
     // home) and let go above the ground — beside the tower, too far to fall onto it — is sent with the seesaw (a wrong one is
     // then a normal wrong answer). A drop back down onto the grass band stays a quiet hop home.
-    if (p.homeY - p.y >= this.cfg.liftSend * this.layout.LH && p.y + p.bh / 2 < this.layout.groundY) {
+    // (a raised row-2 block brought ≥ one block width closer to the tower counts as lifted too — functional QA P2-1;
+    // let go near its own slot it is still a quiet miss)
+    var r0 = this.layout.slots.filter(function (q) { return !q.row; })[0], TXc = this.layout.tower.x;
+    var nearer = p.row && r0 && r0.y - p.y >= this.cfg.liftSend * this.layout.LH && (p.x - TXc) * (p.homeX - TXc) > 0 &&
+      Math.abs(p.x - TXc) < Math.min(Math.abs(p.homeX - TXc) - this.layout.LW, this.layout.LW / 2 + 160);   // on the tray side, right beside the tower
+    if ((p.homeY - p.y >= this.cfg.liftSend * this.layout.LH || nearer) && p.y + p.bh / 2 < this.layout.groundY) {
       this._touch();
       var bx = p.x, by = p.y;
       this._send(p, false);
@@ -1033,7 +1038,15 @@
     // the hop: a ballistic arc (apex ≥ hopApex over the higher end) onto the pad, the block straightening to the plank angle
     var tgt = this._onPad(p.bh, c.seesawTilt), dx = tgt.x - p.x, dy = tgt.y - p.y;
     var T = clamp(c.hopTime[0] + hyp(dx, dy) / c.hopV, c.hopTime[0], c.hopTime[1]);
-    var apex = Math.min(p.y, tgt.y) - c.hopApex, up = Math.sqrt(2 * Math.max(1, p.y - apex)), dn = Math.sqrt(2 * Math.max(1, tgt.y - apex));
+    var apex = Math.min(p.y, tgt.y) - c.hopApex;
+    // visual QA P1-1: a hop whose path crosses the tower column (portrait: slots left of the tower) goes OVER the tower top,
+    // with a little longer hop time so it stays a gentle arc
+    var TW = this.layout.tower, half = this.layout.LW / 2 + 24, lo = Math.min(p.x, tgt.x), hi = Math.max(p.x, tgt.x);
+    if (hi > TW.x - half && lo < TW.x + half) {
+      var topY = Math.min(TW.baseTop, this.towerTop().y - this.layout.LH / 2) - p.bh / 2 - 46;
+      if (topY < apex) { apex = topY; T = Math.max(T, c.hopTimeOver); }
+    }
+    var up = Math.sqrt(2 * Math.max(1, p.y - apex)), dn = Math.sqrt(2 * Math.max(1, tgt.y - apex));
     var g = Math.pow((up + dn) / T, 2), t1 = up / Math.sqrt(g);
     p.see = { phase: 'hop', t: 0, T: T, g: g, x0: p.x, y0: p.y, vx: dx / T, vy: -g * t1, rot0: p.rot, tx: tgt.x, ty: tgt.y };
     p.vx = p.see.vx; p.vy = p.see.vy;

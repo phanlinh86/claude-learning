@@ -1,10 +1,10 @@
-// Functional QA suite for Mimo's Farm Tower — REAL touch input (CDP Input.dispatchTouchEvent) on iPhone/iPad-sized
+// Functional QA suite for Mimo's Oasis Tower (palm seesaw) — REAL touch input (CDP Input.dispatchTouchEvent) on iPhone/iPad-sized
 // mobile contexts (isMobile + hasTouch).
 //   node tests/e2e/functional.js                        (all groups)
 //   node tests/e2e/functional.js drag wrong rotate      (only some groups)
 //   JOBS=2 node tests/e2e/functional.js                 (groups run in parallel pages; default 2)
 // Groups: boot lang gate settings flags volume drag wrong miss tap poke multi talk pause visibility rotate idle countup
-//         bot done layout bird tapx words hoist
+//         bot done layout bird tapx words seesaw beside animals slowtap hens talkretry
 // Prints PASS/FAIL per check + a per-group summary, writes tests/out/functional/results.json (+ screenshots),
 // exits 1 on any FAIL. Never edits the game: it only reads OT.debug / world state and touches the screen.
 const { chromium } = require('playwright');
@@ -45,11 +45,12 @@ function badText(s) {
   return null;
 }
 
-/* Leftovers from Koko's Cake Tower and Pip's Reef Tower (EN + VI). "bee" is allowed only as the spoken name of the letter B. */
+/* Leftovers from Koko's Cake Tower, Pip's Reef Tower and Momo's Farm Tower (EN + VI). "bee" is allowed only as the spoken name of the letter B. */
 const OLD_RE = /\b(cakes?|cupcakes?|koalas?|koko|cherr(y|ies)|candles?|frosting|icing|reef|seas?|ocean|octopus|bubbles?|pearls?|starfish|jellyfish|puffer|shells?|coral|seabed|underwater)\b|bánh kem|bánh ngọt|\bnến\b|anh đào|gấu túi|con ong|\bkoko\b|biển|san hô|bạch tuộc|sao biển|con sứa|vỏ sò|bong bóng|cá nóc/i;
+const FARM_RE = /\b(farms?|barns?|hoists?|hooks?|crates?|carrots?|bunn(y|ies)|rabbits?|hens?|chickens?|robins?|sunflowers?|hay ?bales?|eggs?|cows?|pigs?|sheep|horses?|oink|moo)\b|thùng|\bthỏ\b|cà rốt|trứng|nông trại|hướng dương|ròng rọc|con gà|con bò|con heo|con lợn|con cừu|con ngựa/i;
 function oldWord(s) {
   s = String(s || '');
-  if (OLD_RE.test(s)) return true;
+  if (OLD_RE.test(s) || FARM_RE.test(s)) return true;
   const bee = s.replace(/\b(letter|big|small) bee\b/gi, '').replace(/\bbee is for\b/gi, '').replace(/(^|[\s"“(])bee([!.?,”")]|$)/gi, '$1$2');
   return /\bbees?\b/i.test(bee);
 }
@@ -92,6 +93,7 @@ async function installEv(page) {
     w._emit = function (e) {
       const c = Object.assign({ at: performance.now(), wt: this.time, ph: this.phase, st: this.state, lv: this.level, rd: this.round, vl: window.__vl.length }, e);
       if (DONE_T.has(e.type)) { c.nc = this.flowers ? this.flowers.length : -1; c.nt = this.tower ? this.tower.blocks.length : -1; c.lit = (this.flowers || []).filter(k => k.lit > 0.5).length; c.gs = this.goal ? this.goal.state : null; c.hop = this.mimoHop ? this.mimoHop.state : null; }
+      if (e.block && e.block.kind === 'animal') c.bAnimal = e.block.animal || e.block.value;
       if (e.talk) c.tk = { promptKey: e.talk.promptKey, params: e.talk.params, answerId: e.talk.answerId };
       delete c.talk; delete c.block; delete c.want;
       window.__ev.push(c);
@@ -138,7 +140,7 @@ const doneSeq = page => page.evaluate(T => {
     if (ev[i].nt !== n) out.push(`${tag}: towerDone n ≠ tower crates ${ev[i].nt}`);
     const co = seq.find(e => e.type === 'flowersOut'), hop = seq.find(e => e.type === 'superHop'), gr = seq.find(e => e.type === 'grabMango');
     if (!co || co.nc !== n) out.push(`${tag}: flowersOut flowers=${co && co.nc}`);
-    if (hop && (hop.nc !== n || hop.lit !== n)) out.push(`${tag}: at superHop sunflowers=${hop.nc} lit=${hop.lit}`);
+    if (hop && (hop.nc !== n || hop.lit !== n)) out.push(`${tag}: at superHop flowers=${hop.nc} lit=${hop.lit}`);
     if (gr && gr.gs !== 'held') out.push(`${tag}: at grabMango goal.state=${gr.gs} (want held)`);
     const dt = ev[j].wt - ev[i].wt;
     if (dt < 1.5 || dt > 4.5 + 0.45 * n) out.push(`${tag}: towerDone→roundDone ${dt.toFixed(2)} s`);
@@ -247,7 +249,7 @@ async function gBoot(check) {
     const st = await c.page.evaluate(() => ({ mode: OT.debug.mode, title: !document.getElementById('scrTitle').classList.contains('hidden'),
       loading: !document.getElementById('loading').classList.contains('hidden'), logo: document.querySelector('.logo').textContent.trim(),
       play: document.getElementById('btnPlay').getBoundingClientRect().toJSON(), W: OT.debug.getState().W, H: OT.debug.getState().H, sw: document.documentElement.scrollWidth, iw: innerWidth }));
-    check(`boot/${d.name}: title shown, loader gone, logo "Mimo's Farm Tower"`, st.mode === 'title' && st.title && !st.loading && /Mimo/.test(st.logo) && /Farm Tower/.test(st.logo), st);
+    check(`boot/${d.name}: title shown, loader gone, logo "Mimo's Oasis Tower"`, st.mode === 'title' && st.title && !st.loading && /Mimo/.test(st.logo) && /Oasis Tower/.test(st.logo), st);
     check(`boot/${d.name}: play button on screen & ≥ 60 px`, st.play.width >= 60 && st.play.left >= 0 && st.play.right <= d.viewport.width && st.play.bottom <= d.viewport.height, st.play);
     check(`boot/${d.name}: logical short side 720`, Math.min(st.W, st.H) === 720, { W: st.W, H: st.H });
     check(`boot/${d.name}: no horizontal overflow`, st.sw <= st.iw + 1, { sw: st.sw, iw: st.iw });
@@ -278,20 +280,20 @@ async function gLang(check) {
     title: document.title, lang: document.documentElement.lang, on: [...document.querySelectorAll('.title-screen [data-lang]')].filter(b => b.classList.contains('on')).map(b => b.dataset.lang),
     tag: document.getElementById('tagline').textContent, age: document.getElementById('titleAge').textContent }));
   const a = await read();
-  check('lang: default EN title/logo (Mimo’s / Farm Tower)', a.lang === 'en' && /Mimo/.test(a.l1) && /Farm Tower/.test(a.l2) && /Farm Tower/.test(a.title) && a.on.join() === 'en', a);
+  check('lang: default EN title/logo (Mimo’s / Oasis Tower)', a.lang === 'en' && /Mimo/.test(a.l1) && /Oasis Tower/.test(a.l2) && /Oasis Tower/.test(a.title) && a.on.join() === 'en', a);
   await tapEl(c, '.title-screen [data-lang="vi"]');
   const b = await read();
-  check('lang: VI chip → logo "Thỏ Mimo" / "Xếp Tháp Nông Trại", document.title, html lang', b.lang === 'vi' && b.l1 === 'Thỏ Mimo' && b.l2 === 'Xếp Tháp Nông Trại' && /Nông Trại/.test(b.title) && b.on.join() === 'vi', b);
+  check('lang: VI chip → logo "Khỉ Mimo" / "Xếp Tháp Ốc Đảo", document.title, html lang', b.lang === 'vi' && b.l1 === 'Khỉ Mimo' && b.l2 === 'Xếp Tháp Ốc Đảo' && /Ốc Đảo/.test(b.title) && b.on.join() === 'vi', b);
   check('lang: VI tagline / age translated (diacritics)', VI_RE.test(b.tag) && !badText(b.tag) && /Tuổi/.test(b.age), b);
   const vl = await c.page.evaluate(() => window.__vl.slice(-1)[0]);
   check('lang: switching says a welcome line in VI', vl && vl.lang === 'vi' && !badText(vl.text) && VI_RE.test(vl.text), vl);
   await c.page.reload(); await waitTitle(c.page);
   const r = await read();
-  check('lang: VI choice persists across reload', r.lang === 'vi' && r.l1 === 'Thỏ Mimo', r);
+  check('lang: VI choice persists across reload', r.lang === 'vi' && r.l1 === 'Khỉ Mimo', r);
   await installEv(c.page);
   await tapEl(c, '.title-screen [data-lang="en"]');
   const e = await read();
-  check('lang: back to EN', e.lang === 'en' && /Farm Tower/.test(e.title) && e.l1 !== 'Thỏ Mimo', e);
+  check('lang: back to EN', e.lang === 'en' && /Oasis Tower/.test(e.title) && e.l1 !== 'Khỉ Mimo', e);
   // in-game bubble language
   await c.page.goto(srv.url + '?mute=1&seed=5&lang=vi'); await waitTitle(c.page); await installEv(c.page);
   await begin(c);
@@ -365,7 +367,7 @@ async function gFlags(check) {
   const ctx = await browser.newContext(ctxOpts(DEV.iphoneP));
   const c = await open(DEV.iphoneP, 'mute=1&lang=vi&age=7&speed=2&seed=9', { ctx });
   const t1 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, ls: localStorage.getItem('ot:settings') }));
-  check('flags: ?lang=vi&age=7 applied for the session', t1.l1 === 'Thỏ Mimo' && /7/.test(t1.age), t1);
+  check('flags: ?lang=vi&age=7 applied for the session', t1.l1 === 'Khỉ Mimo' && /7/.test(t1.age), t1);
   check('flags: nothing saved just by loading with flags', t1.ls == null, t1.ls);
   await begin(c);
   check('flags: ?age=7 is played', (await c.page.evaluate(() => OT.debug.world.age)) === 7);
@@ -379,7 +381,7 @@ async function gFlags(check) {
   await tapEl(c, '#btnSettingsDone');
   await c.page.goto(srv.url + '?mute=1'); await waitTitle(c.page);
   const t2 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, s: OT.debug.getState().settings, sp: OT.debug.getState().speed }));
-  check('flags: without flags → saved EN, age 4, normal speed again', t2.l1 !== 'Thỏ Mimo' && /Mimo/.test(t2.l1) && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
+  check('flags: without flags → saved EN, age 4, normal speed again', t2.l1 !== 'Khỉ Mimo' && /Mimo/.test(t2.l1) && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
   check('flags: zero console errors', c.errors.length === 0, c.errors);
   await ctx.close();
 }
@@ -461,7 +463,7 @@ async function gDrag(check) {
     const rd = await evOf(c.page, 'roundDone'), cnt = (await evOf(c.page, 'count')).map(e => e.i);
     check(`${tag}: tower done → count 1…n bottom-up, roundDone 3 stars`, rd.length === 1 && rd[0].stars === 3 && cnt.join() === [...Array(s0.asks)].map((_, i) => i + 1).join(), { rd, cnt });
     const ds = await doneSeq(c.page);
-    check(`${tag}: done sequence towerDone→mango→count×n→superHop→grabMango→munch→flowersOut→sprinkles→roundDone, sunflowers = crates, timing`, ds.towers === 1 && ds.out.length === 0, ds);
+    check(`${tag}: done sequence towerDone→mango→count×n→superHop→grabMango→munch→flowersOut→sprinkles→roundDone, flowers = blocks, timing`, ds.towers === 1 && ds.out.length === 0, ds);
     await shot(c, 'drag-done');
     await c.page.waitForFunction(() => OT.debug.world.round === 1 && OT.debug.world.phase === 'ask', null, { timeout: 15000 }).catch(() => {});
     await sleep(800);
@@ -573,7 +575,7 @@ async function gMiss(check) {
   }
 }
 
-/* TAP TO SEND: a short tap (< 24 px, < 0.35 s) on a crate names it and the barn hoist carries it to the tower:
+/* TAP TO SEND: a short tap (< 24 px, < 0.35 s) on a block names it and the palm seesaw launches it onto the tower:
  * a wrong crate bonks off and arcs home (kind words, tower unchanged); the right crate drops onto the tower (stack). */
 async function gTap(check) {
   for (const [d, lang] of [[DEV.iphoneP, 'en'], [DEV.ipadL, 'vi'], [DEV.iphoneL, 'en']]) {
@@ -863,6 +865,8 @@ async function gRotate(check) {
     const v1 = await sceneAudit(c.page);
     const ps = await pieceState(c.page, r.id);
     check(`${tag}: blocks / tower / Mimo inside the rotated screen, block home`, v1.length === 0 && ps.state === 'rest' && ps.atHome, { v1, ps });
+    const ssR = await seesawSane(c.page, true);
+    check(`${tag}: seesaw idle + sane after the mid-drag rotation (pivot / pad on screen, no coconut)`, ssR.length === 0, ssR);
     const W = await c.page.evaluate(() => OT.debug.getState());
     check(`${tag}: logical size switched orientation`, (b.viewport.width > b.viewport.height) === (W.W > W.H), { W: W.W, H: W.H });
     await shot({ page: c.page, dev: b }, 'rotate-after-drag');
@@ -982,7 +986,7 @@ async function gBot(check) {
     const wrongLang = vl.filter(t => !t.startsWith(lang + '|'));
     check(`${tag}: every voice line in ${lang}`, wrongLang.length === 0, wrongLang.slice(0, 5));
     const old = vl.filter(t => oldWord(t.slice(3)));
-    check(`${tag}: no cake/reef-era words (cake/koala/sea/bubble/octopus/bee) in any voice line`, old.length === 0, [...new Set(old)].slice(0, 6));
+    check(`${tag}: no cake/reef/farm-era words (cake/sea/bubble/crate/hoist/bunny/carrot/hen…) in any voice line`, old.length === 0, [...new Set(old)].slice(0, 6));
     const neg = vl.filter(t => NEG_RE.test(t.slice(3)));
     check(`${tag}: no negative words in any voice line`, neg.length === 0, [...new Set(neg)].slice(0, 6));
     if (lang === 'vi') { const viShare = vl.filter(t => VI_RE.test(t)).length / Math.max(1, vl.length); check(`${tag}: VI lines carry Vietnamese diacritics (≥ 80 %)`, viShare >= 0.8, { viShare, sample: vl.filter(t => !VI_RE.test(t)).slice(0, 8) }); }
@@ -1209,7 +1213,7 @@ async function gTapX(check) {
     const gl = await c.page.evaluate(() => { const w = OT.debug.world, p = w.pieceById(OT.debug.answerId()); return { glow: p && p.glow, glowT: p && p._glowT, hand: w.hintHand && w.hintHand.pieceId, misses: w.askMisses }; });
     check(`${tag}: 2nd wrong TAP → hint on the right block, it glows, ghost hand on it`, h.length === 1 && h[0].pieceId === aid && gl.glow > 0.05 && gl.hand === aid && gl.misses === 2, { h, gl, ev: await evTypes(c.page) });
     await shot(c, 'tapx-hint');
-    // --- taps during the hoist are ignored: tap right, then tap it again + the other crate while it hangs on the hook
+    // --- taps during the seesaw send are ignored: tap right, then tap it again + the other block while it hops / rides the seesaw
     await waitAsk(c.page).catch(() => {}); await sleep(350);
     await clearEv(c.page);
     pl = await piecesInfo(c.page);
@@ -1298,10 +1302,10 @@ async function gWords(check) {
   for (const lang of ['en', 'vi']) {
     const bad = await c.page.evaluate(lang => OT.I18N.keys(lang).map(k => [k, OT.I18N.raw(lang, k)]).filter(([, v]) => v != null).map(([k, v]) => [k, Array.isArray(v) ? v.join(' | ') : typeof v === 'object' ? JSON.stringify(v) : String(v)]), lang);
     const hits = bad.filter(([, v]) => oldWord(v));
-    check(`words: no cake/reef/sea/bubble/octopus/bee words in any ${lang} string (${bad.length} keys)`, hits.length === 0, hits.slice(0, 8));
+    check(`words: no cake/reef/farm/hoist/crate/bee words in any ${lang} string (${bad.length} keys)`, hits.length === 0, hits.slice(0, 8));
     if (lang === 'vi') await tapEl(c, '.title-screen [data-lang="vi"]');
     const dom = await c.page.evaluate(() => document.body.innerText + ' ' + document.title);
-    check(`words: page text (${lang}) has no cake/reef-era words`, !oldWord(dom), (dom.match(OLD_RE_SRC) || []).slice(0, 5));
+    check(`words: page text (${lang}) has no cake/reef/farm-era words`, !oldWord(dom), [].concat(dom.match(OLD_RE_SRC) || [], dom.match(FARM_RE) || []).slice(0, 5));
   }
   check('words: zero console errors', c.errors.length === 0, c.errors);
   await c.close();
@@ -1314,100 +1318,142 @@ async function pool(items, n, fn) {
   await Promise.all(ws);
 }
 
-/* THE BARN HOIST: a real tap on the right crate → the hook drops and clicks on (hook), the rope reels in (creak) while the
- * crate swings as a pendulum (|rot| ≤ 0.35), the trolley ends over the drop point, the hook opens (hookOpen), the crate
- * drops onto the tower (land {hay}, stack), the empty hook reels back (pieceId null). A wrong crate is hoisted too and
- * comes home. The "hook" line is spoken at most once a session. Rotation mid-reel still stacks.
+/* THE PALM SEESAW (DESIGN §2 / §5.2, MECHANICS §seesaw): a real tap on the right block → it hops onto the pad (pad), a coconut
+ * drops from the palm (cocoFall) onto the coconut end (thunk), the plank snaps over and the block flies a solved ballistic arc
+ * with one somersault (launch) onto dropPoint() → land {sand} → stack. The coconut bounces away from the tower, fades, a new
+ * one grows (cocoGrow); the plank settles back to its rest tilt. A wrong block is launched too and comes home. The "seesaw"
+ * line is spoken at most once a session. Rotation mid-send (hop / pad / flight) still finishes cleanly.
  * Then the SUPER HOP: crouch → air → land, Mimo rises, grabs the mango in the air beside (never over) the tower, munches. */
-const startHoistRec = page => page.evaluate(() => {
-  window.__hr = []; window.__hrOn = true;
+/* State of the seesaw + coconut: problems (insane numbers, stale piece, coconut visible over a resting block, off screen). */
+const seesawSane = (page, idle) => page.evaluate(idle => {
+  const w = OT.debug.world, Ss = w.seesaw, L = w.layout, S = L.seesaw, c = w.cfg, out = [];
+  if (!Ss || !S || !L.palm) return ['no w.seesaw / layout.seesaw / layout.palm'];
+  if ('hoist' in w && w.hoist) out.push('w.hoist still exists');
+  if (!isFinite(Ss.rot) || Ss.rot < c.plankMin - 0.01 || Ss.rot > c.plankMax + 0.01) out.push('plank rot ' + Ss.rot);
+  if (Ss.pieceId != null) { const p = w.pieceById(Ss.pieceId); if (!p || p.state !== 'lift' || !p.see) out.push('seesaw.pieceId ' + Ss.pieceId + ' but piece ' + (p ? p.state : 'gone')); }
+  const lifted = w.pieces.filter(p => p.state === 'lift');
+  if (lifted.length > 1) out.push(lifted.length + ' blocks on the seesaw');
+  if (lifted.length === 1 && Ss.pieceId !== lifted[0].id) out.push('lifted piece ' + lifted[0].id + ' not on the seesaw (' + Ss.pieceId + ')');
+  Ss.crown.forEach((k, j) => { if (!(k.grow >= 0 && k.grow <= 1)) out.push('crown ' + j + ' grow ' + k.grow); });
+  const sp = OT.debug.toScreen(S.x, S.y), pad = OT.debug.toScreen(S.padX, S.padY);
+  for (const [n, q] of [['pivot', sp], ['pad', pad]]) if (!(q.x >= 0 && q.x <= innerWidth && q.y >= 0 && q.y <= innerHeight)) out.push(n + ' off screen ' + JSON.stringify(q));
+  const K = Ss.coco;
+  if (K && K.state !== 'gone') {
+    if (![K.x, K.y, K.vx, K.vy, K.a].every(isFinite)) out.push('coconut NaN');
+    const q = OT.debug.toScreen(K.x, K.y);
+    if (K.a > 0.05 && (q.x < -40 || q.y < -40 || q.y > innerHeight + 40)) out.push('coconut visible off screen (left/top/bottom) ' + JSON.stringify(q));   // (portrait: it rolls off the RIGHT edge by design)
+    if (K.a > 0.3 && K.state !== 'fall') for (const p of w.pieces) if (p.state === 'rest' && Math.abs(K.x - p.x) < p.bw / 2 + K.r * 0.5 && Math.abs(K.y - p.y) < p.bh / 2 + K.r * 0.5) out.push(`coconut (${K.state}, a ${K.a.toFixed(2)}) over resting block ${p.id}`);
+  }
+  if (idle) {
+    if (Ss.pieceId != null) out.push('idle: pieceId ' + Ss.pieceId);
+    if (K && K.state !== 'gone' && K.a > 0.05) out.push('idle: coconut still visible (' + K.state + ')');
+    if (Math.abs(Ss.rot - c.seesawTilt) > 0.03) out.push('idle: plank not at rest ' + Ss.rot.toFixed(3));
+    if (Ss.crown.some(k => k.grow < 0.999 && !k.growing)) out.push('idle: crown not regrowing ' + JSON.stringify(Ss.crown));
+  }
+  return out;
+}, !!idle);
+const startSeesawRec = page => page.evaluate(() => {
+  window.__sr = []; window.__srOn = true;
   const loop = () => {
-    if (!window.__hrOn) return;
-    const w = OT.debug.world, H = w.hoist, L = w.layout;
+    if (!window.__srOn) return;
+    const w = OT.debug.world, Ss = w.seesaw, L = w.layout;
     let J = null; try { J = typeof w.mimoJump === 'function' ? w.mimoJump() : null; } catch (e) { J = null; }
-    const p = H && H.pieceId != null ? w.pieceById(H.pieceId) : null;
-    window.__hr.push({ t: w.time, ph: H && H.phase, x: H && H.x, L: H && H.ropeLen, open: H && H.hookOpen, pid: H ? H.pieceId : undefined, pst: p && p.state, rot: p ? p.rot || 0 : 0,
+    const p = Ss && Ss.pieceId != null ? w.pieceById(Ss.pieceId) : null, K = Ss && Ss.coco;
+    let over = null;
+    if (K && K.state !== 'gone' && K.state !== 'fall' && K.a > 0.3) for (const q of w.pieces) if (q.state === 'rest' && Math.abs(K.x - q.x) < q.bw / 2 + K.r * 0.5 && Math.abs(K.y - q.y) < q.bh / 2 + K.r * 0.5) over = q.id;
+    window.__sr.push({ t: w.time, ph: Ss && Ss.phase, rot: Ss && Ss.rot, pid: Ss ? Ss.pieceId : undefined, pst: p && p.state, sph: p && p.see && p.see.phase, prot: p ? p.rot || 0 : 0,
+      kx: K && K.state !== 'gone' ? K.x : null, ky: K && K.state !== 'gone' ? K.y : null, ka: K ? K.a : 0, kst: K && K.state, over, wph: w.phase,
       jst: J && J.state, jdx: J ? J.dx || 0 : 0, jdy: J ? J.dy || 0 : 0, gs: w.goal && w.goal.state, mx: L.mimo && L.mimo.x, tx: L.tower && L.tower.x, LW: L.LW, ev: window.__ev.length });
-    if (window.__hr.length > 4000) window.__hr.splice(0, 1000);
+    if (window.__sr.length > 5000) window.__sr.splice(0, 1000);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 });
-const stopHoistRec = page => page.evaluate(() => { window.__hrOn = false; return window.__hr; });
+const stopSeesawRec = page => page.evaluate(() => { window.__srOn = false; return window.__sr; });
 const towerDoneSeen = page => page.evaluate(() => window.__ev.some(e => e.type === 'towerDone'));
-async function gHoist(check) {
-  for (const d of [DEV.iphoneP, DEV.ipadL, DEV.iphoneL]) {
+const waitIdleSeesaw = (page, timeout = 5000) => page.waitForFunction(() => { const S = OT.debug.world.seesaw; return S && S.phase == null && S.pieceId == null && (!S.coco || S.coco.state === 'gone') && S.crown.every(k => k.grow >= 1); }, null, { timeout }).then(() => true).catch(() => false);
+const ROT_OF = d => d === DEV.iphoneP ? DEV.iphoneL : d === DEV.iphoneL ? DEV.iphoneP : d === DEV.ipadP ? DEV.ipadL : DEV.ipadP;
+async function gSeesaw(check) {
+  for (const d of ALL) {
     const c = await open(d, 'mute=1&seed=13&age=4');
-    const tag = `hoist/${d.name}`;
-    // the default first tower is a 1-crate warm-up (playtest 2b): this group needs a 3-crate tower (right, wrong, rotation, hop)
+    const tag = `seesaw/${d.name}`;
+    // the default first tower is a 1-block warm-up: this group needs a 3-block tower (right, wrong, rotation, hop)
     await c.page.evaluate(() => { OT.debug.world.cfg.blocksByRound = [3, 3, 4, 4]; });
     await begin(c); await sleep(800);
-    const geo = await c.page.evaluate(() => { const L = OT.debug.world.layout, s = L.beam && OT.debug.toScreen(L.beam.x0, L.beam.y), e = L.beam && OT.debug.toScreen(L.beam.x1, L.beam.y); return { beam: L.beam || null, s, e, hoist: OT.debug.world.hoist || null }; });
-    check(`${tag}: layout.beam {y, x0 < x1} on screen and w.hoist exists`, geo.beam && geo.beam.x0 < geo.beam.x1 && geo.s.y > 0 && geo.s.y < d.viewport.height && geo.s.x >= 0 && geo.e.x <= d.viewport.width && !!geo.hoist, geo);
-    if (!geo.beam || !geo.hoist) { check(`${tag}: zero console errors`, c.errors.length === 0, c.errors); await c.close(); continue; }
-    // --- right crate: the full hoist
+    const geo = await c.page.evaluate(() => { const w = OT.debug.world, L = w.layout; return { seesaw: !!L.seesaw, palm: !!L.palm, beam: 'beam' in L, hoist: 'hoist' in w && !!w.hoist, pose: !!(w.seesawPose && w.seesawPose()), palmPose: !!(w.palmPose && w.palmPose()), ph: w.seesaw && w.seesaw.phase }; });
+    check(`${tag}: layout.seesaw + layout.palm, w.seesaw / seesawPose() / palmPose(); no beam / hoist`, geo.seesaw && geo.palm && geo.pose && geo.palmPose && !geo.beam && !geo.hoist, geo);
+    const s0 = await seesawSane(c.page, true);
+    check(`${tag}: idle seesaw at the start: empty, at rest tilt, crown full, on screen`, s0.length === 0, s0);
+    // --- right block: the full send
     await clearEv(c.page);
     const n0 = await towerN(c.page), v0 = await vlen(c.page);
-    const r = (await piecesInfo(c.page)).find(i => i.right);
-    await startHoistRec(c.page);
+    const r = (await piecesInfo(c.page)).find(i => i.right), o = (await piecesInfo(c.page)).find(i => !i.right);
+    const drop0 = await c.page.evaluate(() => OT.debug.world.dropPoint());
+    await startSeesawRec(c.page);
     await tapAt(c, r, 70);
-    await sleep(450); await shot(c, 'hoist-reel');
+    // a tap on ANOTHER block during the send is ignored (locked)
+    await sleep(150);
+    const dl0 = await c.page.evaluate(() => window.__downLog.length);
+    if (o) await tapAt(c, o, 50);
+    const midDowns = await c.page.evaluate(n => window.__downLog.slice(n), dl0);
+    await sleep(250); await shot(c, 'seesaw-pad');
     const ok = await waitEv(c.page, 'stack', 5000);
-    await sleep(700);
-    const rec = await stopHoistRec(c.page);
-    const ev = await c.page.evaluate(() => window.__ev.map(e => ({ t: e.type, wt: e.wt, x: e.x, y: e.y, hay: e.hay, id: e.pieceId })));
-    const types = ev.map(e => e.t).filter(t => ['tapPiece', 'hook', 'creak', 'hookOpen', 'land', 'stack'].includes(t));
-    check(`${tag}: tap → tapPiece > hook > creak > hookOpen > land > stack (each once)`, ok && types.join() === 'tapPiece,hook,creak,hookOpen,land,stack', types);
-    const phases = [...new Set(rec.map(q => q.ph).filter(Boolean))];
-    check(`${tag}: hoist phases reach → reel → let → back seen`, ['reach', 'reel', 'let', 'back'].every(p => phases.includes(p)), phases);
-    const reel = rec.filter(q => q.ph === 'reel');
-    check(`${tag}: during the reel the crate hangs on the hook (pieceId = it, state lift)`, reel.length > 3 && reel.every(q => q.pid === r.id && q.pst === 'lift'), reel.slice(0, 3));
-    const maxRot = Math.max(0, ...reel.map(q => Math.abs(q.rot)));
-    check(`${tag}: the crate swings like a pendulum, gently (0.005 < max |rot| ≤ 0.36)`, maxRot > 0.005 && maxRot <= 0.36, maxRot);
-    const ho = ev.find(e => e.t === 'hookOpen'), tp = ev.find(e => e.t === 'tapPiece'), st = ev.find(e => e.t === 'stack'), ld = ev.find(e => e.t === 'land');
-    const dropX = await c.page.evaluate(() => OT.debug.world.dropPoint ? OT.debug.world.dropPoint().x : null);
-    // hookOpen carries the trolley x at the moment the hook opens (rAF samples are too coarse for a fast trolley)
-    const atOpen = ho ? (ho.x != null ? ho.x : (rec.find(q => q.t >= ho.wt - 0.001) || {}).x) : null;
-    check(`${tag}: the trolley is over the drop point when the hook opens (± 12 px)`, atOpen != null && dropX != null && Math.abs(atOpen - dropX) <= 12, { atOpen, dropX });
-    check(`${tag}: whole send ≤ 1.6 s game time (tap → stack)`, tp && st && st.wt - tp.wt <= 1.6, tp && st && +(st.wt - tp.wt).toFixed(2));
-    check(`${tag}: the landing is a wooden clonk with hay dust (land.hay)`, ld && ld.hay === true, ld);
-    const back = rec.slice(-5);
-    check(`${tag}: afterwards the empty hook is back (pieceId null)`, back.length && back.every(q => q.pid == null), back.map(q => [q.ph, q.pid]));
+    await sleep(400);
+    const midSane = await seesawSane(c.page);
+    const idle = await waitIdleSeesaw(c.page, 5000);
+    await sleep(100);
+    const rec = await stopSeesawRec(c.page);
+    const ev = await c.page.evaluate(() => window.__ev.map(e => ({ t: e.type, wt: e.wt, x: e.x, y: e.y, sand: e.sand, id: e.pieceId, T: e.T, tx: e.tx, ty: e.ty, via: e.via, impact: e.impact, spot: e.spot })));
+    const types = ev.map(e => e.t).filter(t => ['tapPiece', 'drop', 'pad', 'cocoFall', 'thunk', 'launch', 'land', 'stack'].includes(t));
+    check(`${tag}: tap → tapPiece > drop(tap) > pad > cocoFall > thunk > launch > land > stack (each once)`, ok && types.join() === 'tapPiece,drop,pad,cocoFall,thunk,launch,land,stack' && (ev.find(e => e.t === 'drop') || {}).via === 'tap', types);
+    check(`${tag}: never emits hook / creak / hookOpen`, !ev.some(e => ['hook', 'creak', 'hookOpen'].includes(e.t)), ev.map(e => e.t));
+    check(`${tag}: a tap on another block during the send is ignored (locked / null), no 2nd send`, (!o || midDowns.every(x => x.r == null || x.r === 'locked')) && ev.filter(e => e.t === 'pad').length === 1 && ev.filter(e => e.t === 'tapPiece').length === 1, midDowns);
+    const phases = [...new Set(rec.map(q => q.ph).filter(Boolean))], sph = [...new Set(rec.map(q => q.sph).filter(Boolean))];
+    check(`${tag}: seesaw phases hop → drop → launch → settle and block phases hop → pad → ride → fly seen`, ['hop', 'drop', 'launch', 'settle'].every(p => phases.includes(p)) && ['hop', 'pad', 'fly'].every(p => sph.includes(p)), { phases, sph });
+    const onSee = rec.filter(q => q.pid === r.id);
+    check(`${tag}: while on the seesaw the block is state 'lift' and the seesaw carries it`, onSee.length > 5 && onSee.every(q => q.pst === 'lift'), onSee.slice(0, 3));
+    const fly = rec.filter(q => q.sph === 'fly'), minRot = Math.min(0, ...fly.map(q => q.prot));
+    check(`${tag}: one somersault in flight (rot reaches ≤ −4.5 rad)`, fly.length >= 2 && minRot <= -4.5, { frames: fly.length, minRot: +minRot.toFixed(2) });
+    const tp = ev.find(e => e.t === 'tapPiece'), pd = ev.find(e => e.t === 'pad'), cf = ev.find(e => e.t === 'cocoFall'), th = ev.find(e => e.t === 'thunk'), la = ev.find(e => e.t === 'launch'), ld = ev.find(e => e.t === 'land'), st = ev.find(e => e.t === 'stack');
+    check(`${tag}: hop 0.25–0.40 s, coconut fall 0.28–0.45 s, flight T 0.55–0.75 s`, pd && cf && th && la && pd.wt - tp.wt >= 0.25 && pd.wt - tp.wt <= 0.40 && th.wt - cf.wt >= 0.28 && th.wt - cf.wt <= 0.45 && la.T >= 0.549 && la.T <= 0.751, pd && th && la && { hop: +(pd.wt - tp.wt).toFixed(3), fall: +(th.wt - cf.wt).toFixed(3), T: la.T });
+    check(`${tag}: the launch arc aims at dropPoint() (± 3 px)`, la && Math.abs(la.tx - drop0.x) <= 3 && Math.abs(la.ty - drop0.y) <= 3, { la, drop0 });
+    check(`${tag}: whole send ≤ 1.7 s game time (tap → stack)`, tp && st && st.wt - tp.wt <= 1.7, tp && st && +(st.wt - tp.wt).toFixed(2));
+    check(`${tag}: the landing is on sand (land.sand), block upright`, ld && ld.sand === true && Math.abs((await c.page.evaluate(id => { const b = OT.debug.world.tower.blocks.find(b => b.id === id); return b ? b.rot || 0 : 9; }, r.id))) < 0.2, ld);
     check(`${tag}: tower +1`, (await towerN(c.page)) === n0 + 1);
-    const hookLines = await c.page.evaluate(() => { if (!OT.I18N.raw) return []; return [].concat(OT.I18N.raw('en', 'hook') || [], OT.I18N.raw('vi', 'hook') || []).map(String); });
-    // --- a wrong crate: hoisted too, bonks off, comes home
+    const kr = rec.filter(q => q.kx != null && q.kst !== 'fall');
+    const towerX = await c.page.evaluate(() => OT.debug.world.layout.tower.x);
+    const away = kr.length >= 2 && Math.abs(kr[kr.length - 1].kx - towerX) > Math.abs(kr[0].kx - towerX);
+    check(`${tag}: the coconut bounces / rolls AWAY from the tower, then fades (cocoGrow)`, away && ev.some(e => e.t === 'cocoGrow' && e.spot === cf.spot), { first: kr[0] && Math.round(kr[0].kx), last: kr.length && Math.round(kr[kr.length - 1].kx), towerX, grow: ev.filter(e => e.t === 'cocoGrow') });
+    const over = rec.filter(q => q.over != null);
+    check(`${tag}: the coconut is never drawn over a resting block`, over.length === 0, over.slice(0, 3).map(q => ({ kst: q.kst, ka: q.ka, over: q.over, wph: q.wph })));
+    check(`${tag}: no insane seesaw state 0.4 s after the stack`, midSane.length === 0, midSane);
+    check(`${tag}: afterwards the seesaw is idle again (empty, at rest, coconut gone, crown regrown) within 5 s`, idle, await c.page.evaluate(() => { const S = OT.debug.world.seesaw; return { ph: S.phase, pid: S.pieceId, rot: S.rot, coco: S.coco && { st: S.coco.state, a: S.coco.a, t: S.coco.t }, crown: S.crown }; }));
+    const seeLines = await c.page.evaluate(() => [].concat(OT.I18N.raw('en', 'seesaw') || [], OT.I18N.raw('vi', 'seesaw') || []).map(String));
+    // --- a wrong block: launched too, bonks off, comes home
     await waitAsk(c.page, 8000).catch(() => {}); await sleep(300);
     if ((await wstate(c.page)).phase === 'ask' && !(await towerDoneSeen(c.page))) {
       await clearEv(c.page);
       const wr = (await piecesInfo(c.page)).find(i => !i.right);
       if (wr) {
+        await startSeesawRec(c.page);
         await tapAt(c, wr, 70);
         const gotW = await waitEv(c.page, 'wrong', 5000);
         const home = await waitRest(c.page, wr.id, 6000);
+        const recW = await stopSeesawRec(c.page);
         const evw = await evTypes(c.page);
-        check(`${tag}: wrong crate → hoisted (hook) → wrong → back home, tower unchanged`, gotW && home && evw.includes('hook') && !evw.includes('stack') && (await towerN(c.page)) === n0 + 1, evw);
+        const tw = await c.page.evaluate(() => window.__ev.filter(e => e.type === 'tapPiece' || e.type === 'wrong').map(e => e.wt));
+        check(`${tag}: wrong block → pad > launch > wrong → back home ≤ 2.6 s, tower unchanged`, gotW && home && evw.indexOf('pad') >= 0 && evw.indexOf('launch') > evw.indexOf('pad') && evw.indexOf('wrong') > evw.indexOf('launch') && !evw.includes('stack') && (await towerN(c.page)) === n0 + 1, evw);
+        const overW = recW.filter(q => q.over != null);
+        check(`${tag}: wrong send: coconut never over a resting block`, overW.length === 0, overW.slice(0, 3));
+        const sw = await seesawSane(c.page);
+        check(`${tag}: wrong send: seesaw sane afterwards`, sw.length === 0, sw);
       }
     }
-    const said = (await vsince(c.page, v0)).filter(l => hookLines.some(h => h && l.includes(h)));
-    check(`${tag}: the "hook" line is spoken at most once in the session`, said.length <= 1, said);
-    // --- rotation mid-reel: the hanging crate still ends on the tower
-    await c.page.waitForFunction(() => !OT.debug.world._locked(), null, { timeout: 5000 }).catch(() => {});
-    await waitAsk(c.page, 8000).catch(() => {});
-    if ((await wstate(c.page)).phase === 'ask' && !(await towerDoneSeen(c.page))) {
-      await clearEv(c.page); await sleep(300);
-      const r2 = (await piecesInfo(c.page)).find(i => i.right), n1 = await towerN(c.page), rd0 = (await wstate(c.page)).round;
-      await tapAt(c, r2, 60);
-      await c.page.waitForFunction(() => OT.debug.world.hoist && OT.debug.world.hoist.phase === 'reel', null, { timeout: 2000, polling: 'raf' }).catch(() => {});
-      const ph = await c.page.evaluate(() => OT.debug.world.hoist && OT.debug.world.hoist.phase);
-      const other = d === DEV.iphoneP ? DEV.iphoneL : d === DEV.iphoneL ? DEV.iphoneP : DEV.ipadP;
-      await c.page.setViewportSize(other.viewport); await sleep(300);
-      const ok2 = await waitEv(c.page, 'stack', 5000); await sleep(400);
-      const au = await sceneAudit(c.page), ws = await wstate(c.page);
-      check(`${tag}: rotated → ${other.name} mid-hoist (${ph}) → the crate still lands on the tower, scene on screen`, ph === 'reel' && ok2 && (ws.tower === n1 + 1 || ws.round > rd0 || ws.phase === 'done') && au.length === 0, { ph, ok2, ws, au });
-      await c.page.setViewportSize(d.viewport); await sleep(400);
-    }
+    const said = (await vsince(c.page, v0)).filter(l => seeLines.some(h => h && l.includes(h)));
+    check(`${tag}: the "seesaw" line is spoken at most once in the session`, said.length <= 1, said);
     // --- finish the tower and watch the SUPER HOP
-    await startHoistRec(c.page);
+    await c.page.waitForFunction(() => !OT.debug.world._locked(), null, { timeout: 5000 }).catch(() => {});
+    await startSeesawRec(c.page);
     for (let k = 0; k < 6 && !(await towerDoneSeen(c.page)); k++) {
       await waitAsk(c.page, 8000).catch(() => {});
       if (await towerDoneSeen(c.page)) break;
@@ -1417,21 +1463,148 @@ async function gHoist(check) {
     const gotGrab = await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'grabMango'), null, { timeout: 10000 }).then(() => true).catch(() => false);
     await sleep(150); await shot(c, 'superhop');
     await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'roundDone'), null, { timeout: 10000 }).catch(() => {});
-    const hr = await stopHoistRec(c.page);
+    const hr = await stopSeesawRec(c.page);
     const jst = [...new Set(hr.map(q => q.jst).filter(Boolean))];
     const minDy = Math.min(0, ...hr.map(q => q.jdy));
     const grabEv = (await evOf(c.page, 'grabMango'))[0], gAt = grabEv ? hr.find(q => q.t >= grabEv.wt - 0.001) : null;
     check(`${tag}: super hop: mimoJump states crouch → air → land, Mimo rises ≥ 40 px`, gotGrab && ['crouch', 'air', 'land'].every(s => jst.includes(s)) && minDy <= -40, { jst, minDy, gotGrab });
-    check(`${tag}: grabs the mango in the air (state air, goal held) beside the tower, never over a crate`, gAt && gAt.jst === 'air' && gAt.gs === 'held' && gAt.mx + gAt.jdx <= gAt.tx - gAt.LW * 0.5, gAt);
+    check(`${tag}: grabs the mango in the air (state air, goal held) beside the tower, never over a block`, gAt && gAt.jst === 'air' && gAt.gs === 'held' && gAt.mx + gAt.jdx <= gAt.tx - gAt.LW * 0.5, gAt);
     check(`${tag}: munch after landing`, (await evTypes(c.page)).includes('munch'), await evTypes(c.page));
     const ds = await doneSeq(c.page);
     check(`${tag}: done sequence in order`, ds.towers >= 1 && ds.out.length === 0, ds);
     check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
     await c.close();
   }
+  // --- rotation mid-send, in each phase (right and wrong): nothing stuck, everything inside, the seesaw reset
+  const cases = [];
+  for (const d of [DEV.iphoneP, DEV.ipadL, DEV.iphoneL]) for (const [kind, at] of [['right', 'hop'], ['right', 'pad'], ['right', 'fly'], ['wrong', 'pad'], ['wrong', 'fly']]) cases.push([d, kind, at]);
+  for (const [d, kind, at] of cases) {
+    const c = await open(d, 'mute=1&seed=13&age=4');
+    const b = ROT_OF(d), tag = `seesaw-rotate/${d.name}→${b.name} ${kind} in ${at}`;
+    await c.page.evaluate(() => { OT.debug.world.cfg.blocksByRound = [3, 3, 4, 4]; });
+    await begin(c); await sleep(300);
+    await clearEv(c.page);
+    const p = (await piecesInfo(c.page)).find(i => kind === 'right' ? i.right : !i.right), n0 = await towerN(c.page);
+    await tapAt(c, p, 50);
+    const got = await c.page.waitForFunction(([id, at]) => { const q = OT.debug.world.pieceById(id); return q && q.see && q.see.phase === at; }, [p.id, at], { timeout: 3000, polling: 'raf' }).then(() => true).catch(() => false);
+    await c.page.setViewportSize(b.viewport);
+    await c.page.waitForFunction(land => (OT.debug.world.layout.W > OT.debug.world.layout.H) === land, b.viewport.width > b.viewport.height, { timeout: 3000, polling: 'raf' }).catch(() => {});
+    const sane1 = await seesawSane(c.page);
+    let ok;
+    if (kind === 'right') ok = await waitEv(c.page, 'stack', 3000); else ok = (await waitEv(c.page, 'wrong', 3000)) && await waitRest(c.page, p.id, 5000);
+    const back = await c.page.waitForFunction(() => { const w = OT.debug.world; return w.phase === 'ask' && !w._locked() && w.pieces.filter(p => p.askIdx === w.ask).every(p => p.state === 'rest'); }, null, { timeout: 6000 }).then(() => true).catch(() => false);
+    const au = await sceneAudit(c.page), sane2 = await seesawSane(c.page, true), n1 = await towerN(c.page);
+    check(`${tag}: caught in phase (${got}) → ${kind === 'right' ? 'stacks (tower +1)' : 'wrong + home (tower same)'}, back to ask, seesaw idle + sane, all on screen`,
+      got && ok && back && au.length === 0 && sane1.length === 0 && sane2.length === 0 && n1 === n0 + (kind === 'right' ? 1 : 0), { got, ok, back, au, sane1, sane2, n0, n1, ev: await evTypes(c.page) });
+    await shot({ page: c.page, dev: b }, `seesaw-rotate-${kind}-${at}`);
+    await clearEv(c.page);
+    const rr = (await piecesInfo(c.page)).find(i => i.right);
+    if (rr && back) { await tapAt(c, rr, 60); check(`${tag}: the next tap on the new layout sends and stacks`, await waitEv(c.page, 'stack', 4000), await evTypes(c.page)); }
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
 }
 
-/* Functional QA P1-1: a SLOW tap (finger still, held 0.45 / 0.9 s) on the right crate sends it with the hoist — never a miss. */
+/* DESIGN §5.2 / MECHANICS "tap vs drag": a block LIFTED and let go beside the tower (outside the drop zone, ≥ 0.6·LH above its
+ * slot, above the ground) is sent with the seesaw (drop via 'beside' → pad → launch → stack); let go low near its slot → quiet miss. */
+async function gBeside(check) {
+  for (const d of ALL) {
+    const c = await open(d, 'mute=1&seed=21&age=4');
+    const tag = `beside/${d.name}`;
+    await begin(c); await sleep(300);
+    const r = (await piecesInfo(c.page)).find(i => i.right);
+    const tgt = await c.page.evaluate(id => {
+      const w = OT.debug.world, L = w.layout, D = L.drop, p = w.pieceById(id), LW = L.LW, LH = L.LH;
+      const y = Math.max(L.ins.top + LH, Math.min(p.homeY - 1.6 * LH, L.groundY - 1.2 * LH));
+      for (const x of [D.x1 + 0.7 * LW, D.x0 - 0.7 * LW, D.x1 + 0.55 * LW]) {
+        if (x - LW / 2 < 4 || x + LW / 2 > L.W - 4) continue;
+        const s = OT.debug.toScreen(x, y), e = document.elementFromPoint(s.x, s.y);
+        if (e && e.id === 'game' && !(w._hit(x, y) === 'mimo')) return { x: s.x, y: s.y, lx: Math.round(x), ly: Math.round(y), D: [Math.round(D.x0), Math.round(D.x1), Math.round(D.y1)] };
+      }
+      return null;
+    }, r.id);
+    check(`${tag}: found a point beside the tower, above the ground, on the canvas`, !!tgt, tgt);
+    if (tgt) {
+      await clearEv(c.page);
+      const n0 = await towerN(c.page);
+      await drag(c, r, tgt, { steps: 14, dt: 18 });
+      const st = await waitEv(c.page, 'stack', 5000);
+      const ev = await c.page.evaluate(() => window.__ev.filter(e => ['grab', 'drop', 'pad', 'launch', 'land', 'stack', 'miss', 'wrong'].includes(e.type)).map(e => e.type + (e.via ? '/' + e.via : '')));
+      check(`${tag}: lifted + let go beside the tower → drop/beside > pad > launch > land > stack`, st && ev.join() === 'grab,drop/beside,pad,launch,land,stack' && (await towerN(c.page)) === n0 + 1, { ev, tgt });
+      await waitAsk(c.page, 8000).catch(() => {});
+      const sn = await seesawSane(c.page);
+      check(`${tag}: seesaw sane after a beside-send`, sn.length === 0, sn);
+    }
+    // low release near its own slot (lifted < 0.6·LH, sideways) → a quiet miss
+    if ((await wstate(c.page)).phase === 'ask') {
+      await sleep(300); await clearEv(c.page);
+      const p2 = (await piecesInfo(c.page)).find(i => i.right);
+      const low = await c.page.evaluate(id => { const w = OT.debug.world, L = w.layout, p = w.pieceById(id); const x = p.homeX + (p.homeX > L.drop.x1 ? 0.45 : -0.45) * L.LW, y = p.homeY - 0.3 * L.LH; return OT.debug.toScreen(x, y); }, p2.id);
+      const n0 = await towerN(c.page), s0 = await wstate(c.page);
+      await drag(c, p2, low, { steps: 8 });
+      await waitEv(c.page, 'miss', 3000);
+      const home = await waitRest(c.page, p2.id, 5000);
+      const ev = await evTypes(c.page), s1 = await wstate(c.page);
+      check(`${tag}: let go low near its slot → quiet miss, home, no seesaw, not a mistake`, ev.includes('miss') && !ev.includes('drop') && !ev.includes('pad') && home && (await towerN(c.page)) === n0 && s1.misses === s0.misses, { ev, s0: s0.misses, s1: s1.misses });
+    }
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
+/* Animals chapter: asked by name and (age ≥ 4) by SOUND ("Who says hee-haw?"); the answer block is the animal that makes that
+ * sound; the stacked animal says hello (OT.Audio.animal); prompts spoken in the session language. */
+async function gAnimals(check) {
+  for (const [d, age, lang] of [[DEV.iphoneP, 4, 'en'], [DEV.ipadL, 5, 'vi'], [DEV.iphoneL, 3, 'en']]) {   // (animals is a topic for ages 3–5 only)
+    let c = null, idx = -1, seed = 0;
+    for (const s of [7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
+      c = await open(d, `mute=1&seed=${s}&age=${age}&lang=${lang}`);
+      await startGame(c, 1);
+      await c.page.waitForFunction(() => OT.debug.world.levels && OT.debug.world.levels.length, null, { timeout: 8000 });
+      idx = await c.page.evaluate(() => OT.debug.world.levels.indexOf('animals'));
+      seed = s;
+      if (idx >= 0) break;
+      await c.close();
+    }
+    const tag = `animals/${d.name} age${age} ${lang}`;
+    check(`${tag}: found a session with an animals chapter (seed ${seed})`, idx >= 0);
+    if (idx < 0) continue;
+    await c.page.evaluate(() => { window.__anim = []; const A = OT.Audio, o = A.animal; A.animal = function (n) { window.__anim.push(n); return o.apply(this, arguments); }; });
+    await c.page.evaluate(i => { window.__ev = []; window.__vl = []; OT.debug.gotoLevel(i); OT.debug.setBot(true, 1); OT.debug.setSpeed(6); }, idx);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'talk' || e.type === 'levelDone'), null, { timeout: 120000, polling: 250 }).catch(() => {});
+    await c.page.evaluate(() => { OT.debug.setBot(false); OT.debug.setSpeed(1); });
+    await sleep(600);
+    const res = await c.page.evaluate(lang => {
+      const E = window.__ev, out = { asks: 0, byName: 0, bySound: 0, bad: [], stacks: 0, animalStacks: 0, unspoken: [] };
+      let last = null;
+      const variants = (key, params) => { const s = new Set(); for (let i = 0; i < 48; i++) s.add(OT.I18N.t(lang, key, Object.assign({ child: '' }, params || {}), () => (i + 0.5) / 48)); return s; };
+      for (const e of E) {
+        if (e.type === 'ask') {
+          last = e; out.asks++;
+          if (e.promptKey === 'p.sound') { out.bySound++; if (!e.params || OT.ANIMAL_SOUND[e.params.animal] !== e.params.sound) out.bad.push({ k: e.promptKey, p: e.params }); }
+          else if (e.promptKey === 'p.animals') out.byName++;
+          else out.bad.push({ k: e.promptKey });
+          const V = variants(e.promptKey, e.params);
+          if (!window.__vl.slice(e.vl, e.vl + 40).some(l => l.lang === lang && (V.has(l.text) || [...V].some(v => l.text.endsWith(' ' + v))))) out.unspoken.push(e.promptKey);
+        } else if (e.type === 'stack') {
+          out.stacks++;
+          if (e.bAnimal) out.animalStacks++;
+          if (last && last.params && last.params.animal && e.bAnimal !== last.params.animal) out.bad.push({ stacked: e.bAnimal, asked: last.params });
+        }
+      }
+      out.sounds = window.__anim.slice(); out.lv = OT.debug.world.level;
+      return out;
+    }, lang);
+    check(`${tag}: every ask is p.animals / p.sound, clue matches the animal, stacked block = asked animal`, res.asks >= 3 && res.bad.length === 0, res);
+    if (age >= 4) check(`${tag}: some asks are by sound (p.sound)`, res.bySound >= 1, res);
+    check(`${tag}: every animal prompt is spoken in ${lang}`, res.unspoken.length === 0, res.unspoken);
+    check(`${tag}: each stacked animal says hello (OT.Audio.animal called per stack)`, res.animalStacks === res.stacks && res.sounds.length >= res.stacks, { stacks: res.stacks, animalStacks: res.animalStacks, sounds: res.sounds });
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
+/* Functional QA P1-1: a SLOW tap (finger still, held 0.45 / 0.9 s) on the right block sends it with the seesaw — never a miss. */
 async function gSlowTap(check) {
   for (const d of [DEV.iphoneP, DEV.ipadL]) for (const ms of [450, 900]) {
     const c = await open(d, 'mute=1&seed=13&age=4');
@@ -1470,8 +1643,8 @@ async function gHens(check) {
     await c.page.waitForFunction(() => OT.debug.world.state !== 'round' || OT.debug.world.phase === 'ask', null, { timeout: 15000, polling: 100 }).catch(() => {});
     await sleep(500);
     const h = await c.page.evaluate(() => window.__hen);
-    check(`${tag}: the hens came out at the finale`, h.seen > 0, h);
-    check(`${tag}: no hen on screen once the next round's crates are dealt`, h.bad.length === 0, h.bad.slice(0, 5));
+    check(`${tag}: the baby camel came out at the finale`, h.seen > 0, h);
+    check(`${tag}: no baby camel on screen once the next round's blocks are dealt`, h.bad.length === 0, h.bad.slice(0, 5));
     check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
     await c.close();
   }
@@ -1506,7 +1679,7 @@ async function gTalkRetry(check) {
 
 const GROUPS = { boot: gBoot, lang: gLang, gate: gGate, settings: gSettings, flags: gFlags, volume: gVolume, drag: gDrag, wrong: gWrong,
   miss: gMiss, tap: gTap, poke: gPoke, multi: gMulti, talk: gTalk, pause: gPause, visibility: gVisibility, rotate: gRotate,
-  idle: gIdle, countup: gCountUp, bot: gBot, done: gDone, layout: gLayout, bird: gBird, tapx: gTapX, words: gWords, hoist: gHoist,
+  idle: gIdle, countup: gCountUp, bot: gBot, done: gDone, layout: gLayout, bird: gBird, tapx: gTapX, words: gWords, seesaw: gSeesaw, beside: gBeside, animals: gAnimals,
   slowtap: gSlowTap, hens: gHens, talkretry: gTalkRetry };
 
 (async () => {
@@ -1516,7 +1689,7 @@ const GROUPS = { boot: gBoot, lang: gLang, gate: gGate, settings: gSettings, fla
   browser = await chromium.launch();
   const T0 = Date.now();
   // heavy groups first so the pool finishes evenly
-  const order = ['bot', 'layout', 'rotate', 'hoist', 'countup', 'done', 'talk'];
+  const order = ['bot', 'layout', 'rotate', 'seesaw', 'countup', 'done', 'talk'];
   const names = Object.keys(GROUPS).filter(g => !ONLY.length || ONLY.includes(g)).sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)));
   const time = {};
   await pool(names, JOBS, async g => {

@@ -31,9 +31,10 @@
     hoot: { type: 'sine', f: [420, 380], dur: 0.32, vol: 0.2, lp: 1200, rep: 2, gap: 0.42 },
     ribbit: { type: 'square', f: [210, 260, 190], dur: 0.1, vol: 0.09, lp: 900, bp: 500, rep: 2, gap: 0.13 },
     grumble: { type: 'sawtooth', f: [120, 150, 110], dur: 0.5, vol: 0.12, lp: 500, vib: 5, depth: 10 },
+    plod: { type: 'triangle', f: [170, 120], dur: 0.12, vol: 0.2, lp: 600, rep: 2, gap: 0.22 },
     yip: { type: 'triangle', f: [900, 1300, 1000], dur: 0.1, vol: 0.12, lp: 2600, rep: 2, gap: 0.14 }
   };
-  const ANIMAL_OF = { camel: 'grumble', donkey: 'heehaw', owl: 'hoot', goat: 'meh', frog: 'ribbit', duck: 'quack', fox: 'yip', tortoise: null, maa: 'meh' };
+  const ANIMAL_OF = { camel: 'grumble', donkey: 'heehaw', owl: 'hoot', goat: 'meh', frog: 'ribbit', duck: 'quack', fox: 'yip', tortoise: 'plod', maa: 'meh' };
 
   const A = {
     ctx: null, master: null, user: null, sfx: null, music: null, amb: null, noiseBuf: null,

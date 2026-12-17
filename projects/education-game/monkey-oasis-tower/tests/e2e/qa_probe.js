@@ -1,6 +1,7 @@
 // Functional QA probe (independent of functional.js) — REAL CDP touch on isMobile/hasTouch contexts.
 //   node tests/e2e/qa_probe.js [group ...]
-// Groups: slowtap wobble beside multi pausehoist vishoist rotate tts gate flags talk tapspam still bot
+// Groups: slowtap wobble beside multi pauseseesaw rotate tts gate talk tapspam still bot robin talk3 coco
+// (palm seesaw: w.seesaw / seesawPose(); events pad, cocoFall, thunk, launch, cocoGrow — no hoist / hook / beam)
 // Report-only: prints JSON findings per group; never edits the game.
 const { chromium } = require('playwright');
 const serve = require('./serve');
@@ -67,7 +68,7 @@ async function drag(c, from, to, o = {}) {
 }
 const ev = (c, types) => c.page.evaluate(t => window.__ev.filter(e => !t || t.includes(e.type)).map(e => ({ t: e.type, id: e.pieceId, right: e.pieceId != null ? e.pieceId === OT.debug.answerId() || e.right : e.right, wt: +e.wt.toFixed(2), via: e.via })), types || null);
 const clearEv = c => c.page.evaluate(() => { window.__ev = []; });
-const st = c => c.page.evaluate(() => { const w = OT.debug.world; return { mode: OT.debug.mode, state: w.state, phase: w.phase, round: w.round, level: w.level, ask: w.ask, tower: w.tower ? w.tower.blocks.length : 0, misses: w.misses, askMisses: w.askMisses, hoist: w.hoist && { ph: w.hoist.phase, pid: w.hoist.pieceId }, locked: w._locked(), pieces: w.pieces.filter(p => p.askIdx === w.ask).map(p => p.state).join() }; });
+const st = c => c.page.evaluate(() => { const w = OT.debug.world; return { mode: OT.debug.mode, state: w.state, phase: w.phase, round: w.round, level: w.level, ask: w.ask, tower: w.tower ? w.tower.blocks.length : 0, misses: w.misses, askMisses: w.askMisses, seesaw: w.seesaw && { ph: w.seesaw.phase, pid: w.seesaw.pieceId, coco: w.seesaw.coco ? w.seesaw.coco.state : null }, locked: w._locked(), pieces: w.pieces.filter(p => p.askIdx === w.ask).map(p => p.state).join() }; });
 async function waitAsk(c, timeout = 25000) {
   await c.page.waitForFunction(() => { const w = OT.debug.world; return (OT.debug.mode === 'play') && w.state === 'round' && w.phase === 'ask' && OT.debug.answerId() != null && !w._locked() && w.pieces.filter(p => p.askIdx === w.ask).every(p => p.state === 'rest'); }, null, { timeout });
   await sleep(80);
@@ -83,7 +84,7 @@ async function elC(c, sel) { const bb = await c.page.locator(sel).first().boundi
 const hidePage = (c, h) => c.page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }, h);
 
 const G = {};
-/* 1. slow tap: a 4-year-old presses the right crate and lifts after 0.4–1.2 s without moving. */
+/* 1. slow tap: a 4-year-old presses the right block and lifts after 0.4–1.2 s without moving. */
 G.slowtap = async () => {
   for (const d of [DEV.iphoneP, DEV.ipadL]) {
     const c = await open(d, 'mute=1&seed=13&age=4');
@@ -94,7 +95,7 @@ G.slowtap = async () => {
       await tapAt(c, r, ms);
       await sleep(2200);
       const e = await ev(c, ['tapPiece', 'grab', 'drop', 'miss', 'stack', 'wrong']);
-      log('slowtap', `${d.name} hold ${ms} ms on RIGHT crate`, { events: e.map(x => x.t).join('>'), tower: `${n0}→${(await st(c)).tower}` });
+      log('slowtap', `${d.name} hold ${ms} ms on RIGHT block`, { events: e.map(x => x.t).join('>'), tower: `${n0}→${(await st(c)).tower}` });
       if ((await st(c)).phase !== 'ask') { await c.page.evaluate(() => OT.debug.setSpeed(4)); await settle(c, 20000); await c.page.evaluate(() => OT.debug.setSpeed(1)); }
     }
     const lines = await c.page.evaluate(() => OT.Voice.log.slice(-30).map(l => l.text));
@@ -133,7 +134,7 @@ G.beside = async () => {
       const to = f(g);
       await drag(c, r, to, { steps: 14, dt: 18 });
       await sleep(2500);
-      const e = await ev(c, ['grab', 'drop', 'miss', 'land', 'stack', 'wrong', 'hook']);
+      const e = await ev(c, ['grab', 'drop', 'pad', 'launch', 'miss', 'land', 'stack', 'wrong']);
       log('beside', `${d.name} release ${name} at ${Math.round(to.x)},${Math.round(to.y)} (drop x ${Math.round(g.D.x0)}..${Math.round(g.D.x1)}, y1 ${Math.round(g.D.y1)})`, { events: e.map(x => x.t + (x.via ? '/' + x.via : '')).join('>'), tower: `${n0}→${(await st(c)).tower}` });
       if ((await st(c)).phase !== 'ask') { await c.page.evaluate(() => OT.debug.setSpeed(4)); await settle(c, 20000); await c.page.evaluate(() => OT.debug.setSpeed(1)); }
     }
@@ -146,13 +147,13 @@ G.multi = async () => {
   await begin(c);
   await c.page.evaluate(() => { window.__pl = []; ['pointerdown', 'pointerup', 'pointercancel'].forEach(t => document.getElementById('game').addEventListener(t, e => window.__pl.push(t + '#' + e.pointerId + (e.isPrimary ? 'P' : '')))); });
   let ps = await pieces(c), r = ps.find(p => p.right), w = ps.find(p => !p.right);
-  // two fingers land together on two crates, lift together
+  // two fingers land together on two blocks, lift together
   await clearEv(c);
   await touch(c.cdp, 'touchStart', [{ x: w.x, y: w.y, id: 1 }, { x: r.x, y: r.y, id: 2 }]); await sleep(80); await touch(c.cdp, 'touchEnd', []);
   await sleep(2400);
-  log('multi', 'two fingers down together on wrong+right crate (palm)', { events: (await ev(c, ['tapPiece', 'grab', 'miss', 'stack', 'wrong'])).map(x => x.t + ':' + (x.right ? 'R' : 'W')).join('>'), st: await st(c) });
+  log('multi', 'two fingers down together on wrong+right block (palm)', { events: (await ev(c, ['tapPiece', 'grab', 'miss', 'stack', 'wrong'])).map(x => x.t + ':' + (x.right ? 'R' : 'W')).join('>'), st: await st(c) });
   await c.page.evaluate(() => OT.debug.setSpeed(4)); await settle(c, 20000); await c.page.evaluate(() => OT.debug.setSpeed(1));
-  // finger 1 drags the right crate (moving); finger 2 taps the wrong one meanwhile; finger 2 lifts; finger 1 releases above tower
+  // finger 1 drags the right block (moving); finger 2 taps the wrong one meanwhile; finger 2 lifts; finger 1 releases above tower
   await clearEv(c);
   ps = await pieces(c); r = ps.find(p => p.right); w = ps.find(p => !p.right);
   const top = await c.page.evaluate(() => { const t = OT.debug.world.towerTop(); return OT.debug.toScreen(t.x, t.y - 90); });
@@ -164,12 +165,12 @@ G.multi = async () => {
   for (let k = 6; k <= 10; k++) { await touch(c.cdp, 'touchMove', [{ x: r.x + (top.x - r.x) * k / 10, y: r.y + (top.y - r.y) * k / 10, id: 1 }]); await sleep(16); }
   await touch(c.cdp, 'touchEnd', []);
   await sleep(2400);
-  log('multi', '2nd finger taps wrong crate during a moving drag', { events: (await ev(c, ['tapPiece', 'grab', 'drop', 'miss', 'stack', 'wrong'])).map(x => x.t + ':' + (x.right ? 'R' : 'W')).join('>') });
+  log('multi', '2nd finger taps wrong block during a moving drag', { events: (await ev(c, ['tapPiece', 'grab', 'drop', 'miss', 'stack', 'wrong'])).map(x => x.t + ':' + (x.right ? 'R' : 'W')).join('>') });
   log('multi', 'pointer log', await c.page.evaluate(() => window.__pl));
   log('multi', 'errors', c.errors); await c.close();
 };
-/* 5. pause mid-hoist / resume */
-G.pausehoist = async () => {
+/* 5. pause mid-seesaw-send / resume */
+G.pauseseesaw = async () => {
   for (const d of [DEV.iphoneP, DEV.ipadL]) {
     const c = await open(d, 'mute=1&seed=13&age=4');
     await begin(c); await clearEv(c);
@@ -180,7 +181,7 @@ G.pausehoist = async () => {
     const s2 = await st(c);
     const rb = await elC(c, '#btnResume'); await c.page.touchscreen.tap(rb.x, rb.y); await sleep(2500);
     const s3 = await st(c);
-    log('pausehoist', d.name, { during: s1, paused: s2, after: s3, events: (await ev(c, ['tapPiece', 'hook', 'hookOpen', 'land', 'stack'])).map(x => x.t).join('>'), towerGrew: s3.tower === n0 + 1 || s3.round > s1.round });
+    log('pauseseesaw', d.name, { during: s1, paused: s2, after: s3, events: (await ev(c, ['tapPiece', 'pad', 'cocoFall', 'thunk', 'launch', 'land', 'stack'])).map(x => x.t).join('>'), towerGrew: s3.tower === n0 + 1 || s3.round > s1.round });
     // pause during a drag (finger down) then lift the finger on the pause screen
     await settle(c, 8000); await clearEv(c);
     const r2 = await right(c);
@@ -190,11 +191,11 @@ G.pausehoist = async () => {
     await touch(c.cdp, 'touchEnd', []); await hidePage(c, false); await sleep(600);
     const sv = await st(c);
     const rb2 = await elC(c, '#btnResume'); await c.page.touchscreen.tap(rb2.x, rb2.y); await sleep(1500);
-    log('pausehoist', d.name + ' visibility hidden mid-drag', { paused: sv.mode, pieces: sv.pieces, after: await st(c), events: (await ev(c)).map(x => x.t).join('>') });
-    log('pausehoist', d.name + ' errors', c.errors); await c.close();
+    log('pauseseesaw', d.name + ' visibility hidden mid-drag', { paused: sv.mode, pieces: sv.pieces, after: await st(c), events: (await ev(c)).map(x => x.t).join('>') });
+    log('pauseseesaw', d.name + ' errors', c.errors); await c.close();
   }
 };
-/* 6. rotation mid-hoist (each phase) and mid-bounce: nothing stuck, items inside */
+/* 6. rotation mid-seesaw-send (each phase) and mid-bounce: nothing stuck, items inside */
 G.rotate = async () => {
   const pairs = [[DEV.iphoneP, DEV.iphoneL], [DEV.ipadL, DEV.ipadP]];
   for (const [a, b] of pairs) {
@@ -206,11 +207,11 @@ G.rotate = async () => {
       const before = await st(c);
       await c.page.setViewportSize(b.viewport); await sleep(2600);
       const after = await st(c);
-      const audit = await c.page.evaluate(() => { const w = OT.debug.world, v = OT.debug.view(), out = []; for (const p of w.pieces) { if (p.state === 'out') continue; const s = OT.debug.toScreen(p.x, p.y); if (s.x < 0 || s.x > innerWidth || s.y < 0 || s.y > innerHeight) out.push({ id: p.id, st: p.state, s }); } const h = w.hoist; const hs = h && OT.debug.toScreen(h.x, h.y); return { off: out, hoist: h && { ph: h.phase, pid: h.pieceId, x: Math.round(hs.x), on: hs.x >= 0 && hs.x <= innerWidth } }; });
-      const e = (await ev(c, ['tapPiece', 'hook', 'hookOpen', 'land', 'stack', 'wrong'])).map(x => x.t).join('>');
+      const audit = await c.page.evaluate(() => { const w = OT.debug.world, v = OT.debug.view(), out = []; for (const p of w.pieces) { if (p.state === 'out') continue; const s = OT.debug.toScreen(p.x, p.y); if (s.x < 0 || s.x > innerWidth || s.y < 0 || s.y > innerHeight) out.push({ id: p.id, st: p.state, s }); } const h = w.seesaw, S = w.layout.seesaw, hs = OT.debug.toScreen(S.x, S.y), K = h && h.coco; return { off: out, seesaw: h && { ph: h.phase, pid: h.pieceId, rot: +h.rot.toFixed(3), x: Math.round(hs.x), y: Math.round(hs.y), on: hs.x >= 0 && hs.x <= innerWidth && hs.y >= 0 && hs.y <= innerHeight, coco: K && K.state !== 'gone' ? { st: K.state, a: +K.a.toFixed(2) } : null, crown: h.crown.map(k => +k.grow.toFixed(2)) } }; });
+      const e = (await ev(c, ['tapPiece', 'pad', 'cocoFall', 'thunk', 'launch', 'land', 'stack', 'wrong'])).map(x => x.t).join('>');
       await c.page.evaluate(() => OT.debug.setSpeed(4));
       const ok = await settle(c, 20000);
-      log('rotate', `${a.name}→${b.name} ${kind} +${delay} ms (hoist ${before.hoist && before.hoist.ph})`, { e, after: { phase: after.phase, tower: after.tower, pieces: after.pieces }, audit, recovers: ok, err: c.errors });
+      log('rotate', `${a.name}→${b.name} ${kind} +${delay} ms (seesaw ${before.seesaw && before.seesaw.ph})`, { e, after: { phase: after.phase, tower: after.tower, pieces: after.pieces }, audit, recovers: ok, err: c.errors });
       await c.close();
     }
   }
@@ -297,7 +298,7 @@ G.talk = async () => {
   log('talk', 'state after', await st(c));
   log('talk', 'errors', c.errors); await c.close();
 };
-/* 10. spam: rapid taps everywhere during hoist / bounce / done sequence */
+/* 10. spam: rapid taps everywhere during seesaw sends / bounce / done sequence */
 G.tapspam = async () => {
   const d = DEV.iphoneP; const c = await open(d, 'mute=1&seed=44&age=3');
   await begin(c);
@@ -315,7 +316,7 @@ G.tapspam = async () => {
   log('tapspam', `${n} taps in 45 s`, { e, s, recovers: ok, stars: await c.page.evaluate(() => OT.debug.world.stars), err: c.errors });
   await c.close();
 };
-/* 11. a thumb resting on a crate (still drag) */
+/* 11. a thumb resting on a block (still drag) */
 G.still = async () => {
   const d = DEV.ipadL; const c = await open(d, 'mute=1&seed=13&age=4');
   await begin(c); await clearEv(c);
@@ -323,15 +324,15 @@ G.still = async () => {
   await touch(c.cdp, 'touchStart', [{ x: w.x, y: w.y, id: 1 }]); await sleep(7000);
   const mid = await st(c);
   await touch(c.cdp, 'touchEnd', []); await sleep(1500);
-  log('still', 'finger rests 7 s on a WRONG crate, lifts', { mid, events: (await ev(c)).map(x => x.t).join('>'), lines: await c.page.evaluate(() => OT.Voice.log.slice(-3).map(l => l.text)) });
-  // resting thumb 2 s on one crate + other finger taps the right one
+  log('still', 'finger rests 7 s on a WRONG block, lifts', { mid, events: (await ev(c)).map(x => x.t).join('>'), lines: await c.page.evaluate(() => OT.Voice.log.slice(-3).map(l => l.text)) });
+  // resting thumb 2 s on one block + other finger taps the right one
   await settle(c); await clearEv(c);
   await c.page.evaluate(() => { window.__pl = []; const t0 = performance.now(); ['pointerdown', 'pointerup', 'pointercancel', 'pointermove'].forEach(t => document.getElementById('game').addEventListener(t, e => window.__pl.push(t + '#' + e.pointerId + (e.isPrimary ? 'P' : '') + '@' + Math.round(performance.now() - t0) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)))); });
   await touch(c.cdp, 'touchStart', [{ x: w.x, y: w.y, id: 1 }]); await sleep(1800);
   await touch(c.cdp, 'touchStart', [{ x: w.x, y: w.y, id: 1 }, { x: r.x, y: r.y, id: 2 }]); await sleep(70);
   await touch(c.cdp, 'touchEnd', [{ x: r.x, y: r.y, id: 2 }]); await sleep(2500);   // finger 2 lifts after 70 ms, thumb stays
   await touch(c.cdp, 'touchEnd', []); await sleep(500);
-  log('still', 'thumb rests 1.8 s, other finger taps right crate', (await ev(c, ['tapPiece', 'grab', 'miss', 'stack', 'wrong'])).map(x => x.t + ':' + (x.right ? 'R' : 'W')).join('>'));
+  log('still', 'thumb rests 1.8 s, other finger taps right block', (await ev(c, ['tapPiece', 'grab', 'miss', 'stack', 'wrong'])).map(x => x.t + ':' + (x.right ? 'R' : 'W')).join('>'));
   log('still', 'pointer log', await c.page.evaluate(() => window.__pl.filter(x => !x.startsWith('pointermove')).concat(window.__pl.filter(x => x.startsWith('pointermove')).slice(0, 4))));
   log('still', 'errors', c.errors); await c.close();
 };
@@ -348,7 +349,7 @@ G.bot = async () => {
       const lv = E.filter(e => e.type === 'level' || e.type === 'levelDone').map(e => [e.type, +e.wt.toFixed(1)]);
       let gap = 0, last = 0; for (const e of E) if (e.type === 'ask' || e.type === 'talk') { gap = Math.max(gap, e.wt - last); last = e.wt; }
       const vl = OT.Voice.log.map(l => l.text);
-      const old = vl.filter(t => /\b(sea|reef|octopus|bubbles?|pearls?|starfish|jellyfish|puffer|shells?|coral|ocean|underwater|cake|koala|candles?|cherr(y|ies))\b|biển|san hô|bạch tuộc|bong bóng|ngọc trai|sao biển|con sứa|vỏ sò|bánh kem|gấu túi/i.test(t));
+      const old = vl.filter(t => /\b(sea|reef|octopus|bubbles?|pearls?|starfish|jellyfish|puffer|shells?|coral|ocean|underwater|cake|koala|candles?|cherr(y|ies)|farm|barn|hoist|crates?|carrots?|bunny|hens?|sunflowers?|hay bales?)\b|thùng|cà rốt|nông trại|ròng rọc|biển|san hô|bạch tuộc|bong bóng|ngọc trai|sao biển|con sứa|vỏ sò|bánh kem|gấu túi/i.test(t));
       return { stats: OT.debug.stats, levels: OT.debug.world.levels, time: +OT.debug.world.time.toFixed(0), lv, maxGap: +gap.toFixed(1), counts: { round: n('round'), stack: n('stack'), wrong: n('wrong'), hint: n('hint'), talk: n('talk'), bird: n('bird'), gust: n('gust'), stars: OT.debug.world.stars }, old: [...new Set(old)].slice(0, 6), done: document.getElementById('doneTitle').textContent };
     });
     log('bot', `age ${age} ${lang} ${d.name} done=${ok}`, res);
@@ -357,7 +358,7 @@ G.bot = async () => {
     await c.close();
   }));
 };
-/* 13. robin + super hop at speed 1 on iPhone portrait; tap Mimo mid-hop; tap bubble */
+/* 13. sparrow (bird) + super hop at speed 1 on iPhone portrait; tap Mimo mid-hop; tap bubble */
 G.robin = async () => {
   const d = DEV.iphoneP; const c = await open(d, 'mute=1&seed=41&age=3');
   await c.page.evaluate(() => { const w = OT.debug.world, o = w._emit; w._emit = function (e) { if (e.type === 'bird' && !window.__bs) { window.__bs = 1; OT.debug.setBot(false); OT.debug.setSpeed(1); this.cancelDrag(); } return o.call(this, e); }; OT.debug.setBot(true, 1); OT.debug.setSpeed(8); OT.debug.startGame(); });
@@ -389,6 +390,36 @@ G.talk3 = async () => {
     await c.page.evaluate(() => { OT.debug.setBot(true, 1); OT.debug.setSpeed(16); OT.debug.startGame(); });
     await c.page.waitForFunction(() => OT.debug.mode === 'done', null, { timeout: 200000, polling: 500 }).catch(() => {});
     log('talk3', `age ${age} seed ${seed} skill 1`, await c.page.evaluate(() => ({ bot: OT.debug.bot && OT.debug.bot.stats && { talks: OT.debug.bot.stats.talks, talkRight: OT.debug.bot.stats.talkRight }, res: window.__ev.filter(e => e.type === 'talkResult').map(e => e.correct), talks: window.__ev.filter(e => e.type === 'talk').length })));
+    await c.close();
+  }
+};
+
+/* 15. coconut audit: 20 sends per device at speed 1 — the coconut's whole life (fall, bounce, roll, fade), where it is when the
+ * next ask opens, and every frame it is visible (a > 0.3) over a resting block. */
+G.coco = async () => {
+  for (const d of [DEV.iphoneP, DEV.iphoneL, DEV.ipadP, DEV.ipadL]) {
+    const c = await open(d, 'mute=1&seed=55&age=5');
+    await c.page.evaluate(() => {
+      window.__cr = { frames: 0, over: [], atAsk: [], life: [], offRight: 0 };
+      const loop = () => {
+        const w = OT.debug.world, S = w.seesaw;
+        if (S && S.coco && S.coco.state !== 'gone') {
+          const K = S.coco; window.__cr.frames++;
+          const q = OT.debug.toScreen(K.x, K.y); if (q.x > innerWidth && K.a > 0.05) window.__cr.offRight++;
+          if (K.a > 0.3 && K.state !== 'fall') for (const p of w.pieces) if (p.state === 'rest' && Math.abs(K.x - p.x) < p.bw / 2 + K.r * 0.5 && Math.abs(K.y - p.y) < p.bh / 2 + K.r * 0.5) { if (window.__cr.over.length < 12) window.__cr.over.push({ id: p.id, st: K.state, a: +K.a.toFixed(2), ph: w.phase, t: +K.t.toFixed(2) }); }
+          if (w.phase === 'ask' && K.a > 0.3 && window.__cr.atAsk.length < 12) window.__cr.atAsk.push({ st: K.state, a: +K.a.toFixed(2), t: +K.t.toFixed(2) });
+        }
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+      const w = OT.debug.world, o = w._emit;
+      w._emit = function (e) { if (e.type === 'cocoFall') window.__cf = this.time; if (e.type === 'cocoGrow' && window.__cf != null) window.__cr.life.push(+(this.time - window.__cf).toFixed(2)); return o.call(this, e); };
+      OT.debug.setBot(true, 0.8); OT.debug.setSpeed(1); OT.debug.startGame();
+    });
+    await c.page.waitForFunction(() => window.__ev.filter(e => e.type === 'pad').length >= 20 || OT.debug.mode === 'done', null, { timeout: 240000, polling: 500 }).catch(() => {});
+    const r = await c.page.evaluate(() => { const L = window.__cr.life; return Object.assign({}, window.__cr, { life: { n: L.length, min: Math.min(...L), max: Math.max(...L), mean: +(L.reduce((a, b) => a + b, 0) / Math.max(1, L.length)).toFixed(2) }, sends: window.__ev.filter(e => e.type === 'pad').length }); });
+    log('coco', d.name, r);
+    log('coco', d.name + ' errors', c.errors);
     await c.close();
   }
 };

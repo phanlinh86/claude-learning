@@ -26,7 +26,7 @@
   const MIMO = { w: 300, h: 400, ax: 150, ay: 392 };
   /* Barn / farmhouse windows on the mid layer (viewBox units) for the warm sunset/night glow; filled from ENV_NOTES. */
   const WINDOWS = [];
-  const COCO_K = 1.45;   // coconuts are drawn a bit bigger than the palm art's 12 px so a child sees them fall
+  const COCO_K = 1;   // coconuts are drawn a bit bigger than the palm art's 12 px so a child sees them fall
   const HOOK_H_UNUSED = 0;   // BlockArt.drawHook reaches ≈ 72 px at s = 1 (LH 99): rope end → crate top (fallback geometry only)
   const ip = (o, k, a) => { const p = o['_p' + k]; return p == null ? o[k] : p + (o[k] - p) * a; };
   const BA = () => OT.BlockArt;
@@ -271,6 +271,7 @@
       this._palm(w, a);   // the date palm stands behind the tower and the seesaw
       this._stand(T.x, T.baseTop, (L.tower && L.tower.baseW) || D.LW + 60);   // the flat sandstone rock
       this._cloud(w, a);
+      this._trayGlow(D);       // visual QA P2-4: a warm lantern glow under the tray at night so blue / purple blocks read
       this._seesaw(w, a, D);   // the palm-log seesaw + the coconuts (in the crown, falling, rolling away)
       // low stone slabs under the second row of blocks
       const used = new Set((w.pieces || []).filter(p => p.state !== 'gone' && p.state !== 'out' && p.row === 1).map(p => p.slot));
@@ -335,6 +336,17 @@
       g.save(); g.translate(P.x, P.y); if (P.sway) g.rotate(P.sway);
       this._imgWashed('palm', this._sw, -80 * s, -512 * s, 300 * s, 520 * s, 0.4);
       g.restore();
+    }
+    _trayGlow(D) {
+      const L = this._L, nw = this._moodW('night', this._from || 'noon', this._to || 'noon', this._mix == null ? 1 : this._mix);
+      if (!(nw > 0.01) || !L.slots) return;
+      const g = this.g;
+      for (const sl of L.slots) {
+        const cx = sl.x, cy = sl.y + D.LH * 0.15, r = D.LW * 1.0;
+        const rg = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        rg.addColorStop(0, `rgba(255,222,165,${0.55 * nw})`); rg.addColorStop(0.6, `rgba(255,214,150,${0.25 * nw})`); rg.addColorStop(1, 'rgba(255,214,150,0)');
+        g.fillStyle = rg; g.beginPath(); g.ellipse(cx, cy, r, r * 0.75, 0, 0, TAU); g.fill();
+      }
     }
     _coconut(x, y, r, rot, alpha) {
       const g = this.g; if (!(r > 0.5) || (alpha != null && alpha <= 0.01)) return;
@@ -642,8 +654,11 @@
         const L = this._L, gy = (opt.y != null ? opt.y : (L.groundY || this.H - 30)) - 2;
         const T0 = L.tower || { x: this.W / 2 }, LW = L.LW || 139;
         for (let i = 0; i < 1; i++) {   // one baby camel strolls in
-          const target = Math.min(this.W - ((L.ins && L.ins.right) || 0) - 70, T0.x + LW * 0.75 + 70 + i * 78);
-          fx.push({ k: 'hen', x: this.W + 60 + i * 70, y: gy, tx: target, t: -i * 0.25, life: opt.life || 2.2, flip: i === 1, ph: R() * TAU });   // visual QA P2-3: 2.2 s (was 4.6): gone before the next deal
+          // visual QA P2-1/2: the camel (1.25·LH tall) stops clear of the seesaw: right of its box, or else at the right edge
+          const ch = Math.round(1.25 * (L.LH || 99)), hw = ch * 0.6, SB = L.seesaw && L.seesaw.box;
+          let target = Math.max(T0.x + LW * 0.75 + hw + 20, SB ? SB.r + hw + 16 : 0);
+          target = Math.min(this.W - ((L.ins && L.ins.right) || 0) - hw - 8, target);
+          fx.push({ k: 'hen', h: ch, x: this.W + 60 + i * 70, y: gy, tx: target, t: -i * 0.25, life: opt.life || 2.2, flip: i === 1, ph: R() * TAU });   // visual QA P2-3: 2.2 s (was 4.6): gone before the next deal
         }
       } else if (type === 'flame' || type === 'bloom') {   // a sunflower lights: one small soft flash
         fx.push({ k: 'flash', x, y, t: 0, life: 0.28, size: 34 });
@@ -741,7 +756,7 @@
         if (f.t < walkIn) { const e = 1 - Math.pow(1 - f.t / walkIn, 2); x = lerp(f.x, f.tx, e); flip = true; step = Math.abs(Math.sin(f.t * 14)) * 4; }
         else if (f.t < out0) { x = f.tx; flip = f.flip; peck = Math.max(0, Math.sin((f.t - walkIn) * 5 + f.ph)) > 0.6 ? 0.42 : 0; }
         else { const e = Math.pow((f.t - out0) / walkOut, 2); x = lerp(f.tx, this.W + 90, e); flip = false; step = Math.abs(Math.sin(f.t * 14)) * 4; }
-        if (OT.Assets.has('camel')) { g.save(); g.translate(0, -step); this._drawHen(x, f.y + step, 100, flip ? -peck : peck, flip); g.restore(); }
+        if (OT.Assets.has('camel')) { g.save(); g.translate(0, -step); this._drawHen(x, f.y + step, f.h || 100, flip ? -peck : peck, flip); g.restore(); }
       }
     }
     clearHens() { this.fx = this.fx.filter(f => f.k !== 'hen'); }

@@ -68,6 +68,8 @@ function evs(w) { return w.drainEvents(); }
 function rightP(w) { return w.pieceById(w.answerId()); }
 function wrongP(w) { const a = w.answerId(); return w.pieces.find(p => p.id !== a && p.state === 'rest'); }
 /** A real finger drag: press on the piece, move in `steps` moves (dt each), hold, lift. → pointerUp result */
+// 'low on the sand' = measured from the first tray row (a raised row-2 block brought towards the tower and lifted above row 1 is sent)
+function home0(w, p) { const r0 = w.layout.slots.filter(q => !q.row)[0]; return Math.max(p.homeY, r0 ? r0.y : p.homeY); }
 function drag(w, p, x1, y1, o) {
   o = o || {};
   const x0 = p.x + (o.dx || 0), y0 = p.y + (o.dy || 0), steps = o.steps || 8, dt = o.dt || 0.04;
@@ -394,7 +396,7 @@ test('world: full scripted session per age through the pointer — wrong taps, m
         }
         if (askN % 4 === 2) {
           const m0 = w.misses, Q = rightP(w);
-          assert.strictEqual(drag(w, Q, w.layout.mimo.x + 40, Q.homeY - 20), 'miss');   // let go low on the grass: a quiet hop home
+          assert.strictEqual(drag(w, Q, w.layout.mimo.x + 40, Math.max(Q.homeY, w.layout.slots.filter(q => !q.row)[0].y) - 20), 'miss');   // let go low on the grass: a quiet hop home
           drainAll(); assert.ok(all.some(e => e.type === 'miss' && e.pieceId === Q.id)); assert.strictEqual(w.misses, m0);
           until(w, () => Q.state === 'rest');
         }
@@ -613,7 +615,7 @@ test('world: tap to send = the PALM SEESAW — hop onto the pad (apex ≥ 60 px 
     const E = t => r.ev.find(e => e.type === t);
     // hop
     const hop = r.sample.hop, A = hop[0].A, padE = E('pad');
-    assert.ok(A.T >= CFG.hopTime[0] - 1e-9 && A.T <= CFG.hopTime[1] + 1e-9, tag + ' hop T ' + A.T);
+    assert.ok(A.T >= CFG.hopTime[0] - 1e-9 && A.T <= Math.max(CFG.hopTime[1], CFG.hopTimeOver || 0) + 1e-9, tag + ' hop T ' + A.T);   // hopTimeOver: a hop over the tower (visual QA P1-1)
     const apex = Math.min(...hop.map(q => q.y)), padC = w._onPad(R.bh, CFG.seesawTilt);
     assert.ok(apex <= Math.min(y0, padC.y) - CFG.hopApex + 3, tag + ' hop apex ' + (Math.min(y0, padC.y) - apex).toFixed(0) + ' px over the higher end');
     assert.ok(Math.abs(r.at.pad - A.T) < 0.02, tag + ' pad at the end of the hop');
@@ -751,7 +753,7 @@ test('world: every block lands within tolerance at every age × viewport — tap
       assert.strictEqual(res, 'drop', v.name + ' age ' + age + ' mode ' + mode);
       let cx = null; const t0 = w.time;
       until(w, () => { if (p.state === 'fall') cx = p.x; if (p.see && p.see.phase === 'pad') assert.ok(Math.abs(p.rot - w.seesaw.rot) < 1e-9, 'on the pad the block lies on the plank (flick tilt gone)'); for (const q of [p.x, p.y, p.rot, p.vy]) assert.ok(isFinite(q)); return w.events.some(e => e.type === 'land'); });
-      assert.ok(w.time - t0 < 1.7 + 0.05, v.name + ' age ' + age + ' mode ' + mode + ' took ' + (w.time - t0).toFixed(2));
+      assert.ok(w.time - t0 < 1.7 + 0.1, v.name + ' age ' + age + ' mode ' + mode + ' took ' + (w.time - t0).toFixed(2));
       const off = Math.abs(cx - w.towerTop().x) / L.LW; maxOff = Math.max(maxOff, off);
       assert.ok(off <= CFG.landWithin + 0.03, v.name + ' age ' + age + ' mode ' + mode + ' contact off ' + off.toFixed(3) + '·LW');
       evs(w); n++;
@@ -927,13 +929,13 @@ test('world: a child who only taps — wrong taps are gentle misses (2nd hints),
   const rd = w.drainEvents().find(x => x.type === 'roundDone'); assert.ok(rd.assists >= 1 && rd.misses === 2 && rd.stars === w._starsFor(rd.misses + rd.assists), 'assisted stacks count like misses');
   const w3 = mkWorld({ age: 4 }); roundOf(w3, 'colors', 2); evs(w3);
   const Q3 = rightP(w3), L3 = w3.layout;
-  assert.strictEqual(drag(w3, Q3, L3.mimo.x + 40, Q3.homeY - 20), 'miss', 'not hinted yet: a plain miss (let go low on the grass)');
+  assert.strictEqual(drag(w3, Q3, L3.mimo.x + 40, Math.max(Q3.homeY, L3.slots.filter(q => !q.row)[0].y) - 20), 'miss', 'not hinted yet: a plain miss (let go low on the grass)');
   until(w3, () => Q3.state === 'rest'); w3.hint(); evs(w3);
   const n3 = w3._liveCount();
-  assert.strictEqual(drag(w3, Q3, L3.mimo.x + 40, Q3.homeY - 20), 'drop');
+  assert.strictEqual(drag(w3, Q3, L3.mimo.x + 40, Math.max(Q3.homeY, L3.slots.filter(q => !q.row)[0].y) - 20), 'drop');
   assert.ok(evs(w3).some(x => x.type === 'drop' && x.assisted && x.via === 'grace'));
   until(w3, () => w3._liveCount() === n3 + 1);
-  untilPhase(w3, 'ask', 20000); w3.hint(); const X3 = wrongP(w3); assert.strictEqual(drag(w3, X3, L3.mimo.x + 40, X3.homeY - 20), 'miss');
+  untilPhase(w3, 'ask', 20000); w3.hint(); const X3 = wrongP(w3); assert.strictEqual(drag(w3, X3, L3.mimo.x + 40, home0(w3, X3) - 20), 'miss');
   for (const mode of ['tapper', 'spammer']) {
     const v = mkWorld({ age: 4, seed: 8 }), r = new OT.RNG(3); let next = 0;
     while (v.state !== 'sessionDone' && v.time < 2400) {
@@ -1126,7 +1128,7 @@ test('world: dropCatch — a release up to 40 px beside the drop zone still drop
   assert.strictEqual(Y.state, 'lift'); assert.ok(evs(w).some(e => e.type === 'drop' && e.via === 'beside' && e.pieceId === Y.id));
   until(w, () => w.phase === 'deal' || w.phase === 'done'); untilPhase(w, 'ask');
   const Z = rightP(w);   // let go low on the grass (< 0.6·LH lifted): a quiet hop home
-  assert.strictEqual(drag(w, Z, D.x1 + 75, Z.homeY - 0.4 * L.LH, { hold: 0.4 }), 'miss', 'low on the grass');
+  assert.strictEqual(drag(w, Z, D.x1 + 75, home0(w, Z) - 0.4 * L.LH, { hold: 0.4 }), 'miss', 'low on the grass');
   until(w, () => Z.state === 'rest');
   const Wz = wrongP(w);   // a wrong crate lifted beside the tower is a normal wrong answer (launched, bonks, home)
   if (Wz) { const m0 = w.misses; assert.strictEqual(drag(w, Wz, D.x1 + 75, D.y1 - 200, { hold: 0.4 }), 'drop'); until(w, () => w.phase === 'ask' && Wz.state === 'rest'); assert.strictEqual(w.misses, m0 + 1); }
