@@ -437,7 +437,7 @@ function palmSprite() {
   const body = palmTree('noon', PALM.base.x, PALM.base.y, PALM.crown.x, PALM.crown.y, 1.2, {
     box: [4, 4, 296, 330], seed: 21, noShadow: true,
     fronds: [[-170, 1.35, 1], [-134, 1.1, 1], [-40, 0.9, 1], [150, 1.0, 1], [-100, 0.75, 0], [-62, 0.8, 0], [-154, 1.4, 0], [-14, 0.95, 0], [172, 1.3, 0], [14, 0.9, 0], [40, 0.8, 1]],
-    coco: PALM.coconuts.map(([x, y]) => [x, y, PALM.coconutR]),
+    coco: [],   // the coconuts are drawn by code (render: crown spots that fall and regrow)
   });
   const s = E(PALM.base.x + 4, PALM.base.y + 2, 40, 6, '#6E5A3A', ' opacity="0.22"') + body;
   return svg(300, 520, s, '', `date palm leaning right: trunk base (80,512), crown (210,90), coconuts ${JSON.stringify(PALM.coconuts)}`);

@@ -1,4 +1,4 @@
-/* OT.Assets (Mimo's Farm Tower) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
+/* OT.Assets (Mimo's Oasis Tower) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
  * sprite(name, px) returns a canvas whose longest side is ≥ px device pixels (rounded up to a size
  * bucket, so a handful of bitmaps serve every zoom level). */
 (function (OT) {
@@ -6,11 +6,11 @@
   const D = 'assets/default/';
   const files = {};
   ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'hold', 'blow', 'jump', 'full_wave'].forEach(f => { files['mimo_' + f] = D + 'characters/mimo_' + f + '.svg'; });
-  ['mango', 'bird', 'bird_up', 'flower', 'hen'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
+  ['mango', 'bird', 'bird_up', 'flower', 'camel'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
   (OT.ANIMALS || ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'cat']).forEach(a => { files['animal_' + a] = D + 'items/animal_' + a + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
   ['morning', 'noon', 'sunset', 'night'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
-  ['windmill_sails', 'rock', 'cloud_ride', 'beam', 'trolley', 'sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });
+  ['palm', 'rock', 'cloud_ride', 'sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });
   ['sparkle', 'dew', 'pollen', 'petal', 'leaf', 'fluff', 'firefly', 'puff', 'dust', 'confetti_a', 'confetti_b', 'star', 'butterfly']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 

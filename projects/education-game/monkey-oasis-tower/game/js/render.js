@@ -1,4 +1,4 @@
-/* OT.Render (Mimo's Farm Tower) — draws the farm on one canvas: the sky gradient of the time of day (weather.ambient), the
+/* OT.Render (Mimo's Oasis Tower) — draws the farm on one canvas: the sky gradient of the time of day (weather.ambient), the
  * sun on its arc, the moon and twinkling stars at night, mood-tinted clouds, the far / mid / ground farm layers (crossfaded
  * with the weather's fade) with the windmill sails turning on the mid-layer hub, a night veil on the SCENERY only (never on
  * crates, Mimo or the speech bubble) and warm window glow; the round: the hay bale with the wobbly crate tower
@@ -18,19 +18,16 @@
   const MOODS = ['morning', 'noon', 'sunset', 'night'];
   // flat fills under / between the tiled layers (in case a tile is missing or the screen is taller than the art)
   // (values from docs/art/ENV_NOTES.md — the layer art bakes each time of day)
-  const FARFILL = { morning: '#C5D2AC', noon: '#B7D1AE', sunset: '#C9C798', night: '#6B7697' };
-  const GROUNDFILL = { morning: '#C2D5A1', noon: '#B9D39A', sunset: '#C5C993', night: '#7F8AA3' };
+  const FARFILL = { morning: '#EDD6B4', noon: '#E7D6B3', sunset: '#EBC7A2', night: '#7B7D9F' };
+  const GROUNDFILL = { morning: '#F2E0BE', noon: '#F0DFBA', sunset: '#EED0AE', night: '#8F91B1' };
   // mood washes for sprites that are NOT baked per mood: [colour, strength]; clouds get their own (+ alpha at night)
   const SPRITE_WASH = { morning: null, noon: null, sunset: ['#F2A878', 0.15], night: ['#262A64', 0.4] };
   const CLOUD_WASH = { morning: ['#FFE3D2', 0.35], noon: null, sunset: ['#FFC2A2', 0.45], night: ['#5A6496', 0.7] };
   const MIMO = { w: 300, h: 400, ax: 150, ay: 392 };
-  /* Windmill hub on the mid layer, in mid_*.svg viewBox units (0 0 1200 380). The env artist records it in
-   * docs/art/ENV_NOTES.md; OT.Render.WINDMILL can be overridden at runtime. sails = drawn diameter in viewBox units. */
-  const WINDMILL = { x: 330, y: 104, sails: 220 };   // ENV_NOTES: hub {x: 330, y: 104}; sails.svg 220×220 at the mid tile's scale
   /* Barn / farmhouse windows on the mid layer (viewBox units) for the warm sunset/night glow; filled from ENV_NOTES. */
   const WINDOWS = [];
-  const HOOK_H = 0.73;   // BlockArt.drawHook reaches ≈ 72 px at s = 1 (LH 99): rope end → crate top (fallback geometry only)
-  const TROLLEY = { w: 80, h: 60, ropeX: 40, ropeY: 52 };   // env/trolley.svg, drawn 1:1 (world: rope top = beam.y + 34)
+  const COCO_K = 1.45;   // coconuts are drawn a bit bigger than the palm art's 12 px so a child sees them fall
+  const HOOK_H_UNUSED = 0;   // BlockArt.drawHook reaches ≈ 72 px at s = 1 (LH 99): rope end → crate top (fallback geometry only)
   const ip = (o, k, a) => { const p = o['_p' + k]; return p == null ? o[k] : p + (o[k] - p) * a; };
   const BA = () => OT.BlockArt;
   const imgOf = name => (OT.Assets && OT.Assets.images ? OT.Assets.images[name] || null : null);
@@ -61,7 +58,6 @@
       this.W = 960; this.H = 720; this.rs = 1; this.lang = 'en';
       this.fx = []; this.time = 0; this.quality = 1; this.hudStar = { x: 900, y: 40 };
       this._blinkT = 2; this._blink = 0; this._fwT = 0; this._mimoDx = 0; this._talkT = 0;
-      this._sailA = 0; this._hoistIdle = null;
     }
     resize(W, H, rs) {
       this.W = W; this.H = H; this.rs = rs;
@@ -181,13 +177,12 @@
         const size = 320 * (c.scale || c.s || 1) * (portrait ? 1.15 : 1);
         this._washed(nm, cw, c.x, c.y, size, 0, clamp(al, 0, 1) * 0.92 * (1 - 0.45 * nightW));
       }
-      this._sw = this._wash(SPRITE_WASH, from, to, mix);   // for the beam, trolley, sails and hay bale
+      this._sw = this._wash(SPRITE_WASH, from, to, mix);   // for the palm, coconuts and the rock
       // the farm: far hills → mid (barn, windmill + its turning sails) → ground
       if (!this._layer('far', from, to, mix)) { g.fillStyle = FARFILL[to]; g.beginPath(); g.ellipse(W * 0.3, farD.bottom, W * 0.6, 120, 0, Math.PI, 0); g.ellipse(W * 0.85, farD.bottom, W * 0.5, 90, 0, Math.PI, 0); g.fill(); }
-      g.fillStyle = FARFILL[to] || '#C5D2AC'; g.fillRect(0, farD.bottom - 1, W, H - farD.bottom + 1);
+      g.fillStyle = FARFILL[to] || '#E7D6B3'; g.fillRect(0, farD.bottom - 1, W, H - farD.bottom + 1);
       if (!this._layer('mid', from, to, mix)) { g.fillStyle = GROUNDFILL[to]; g.fillRect(0, midD.bottom - 60, W, 60); }
-      this._sails(midD, amb);
-      g.fillStyle = GROUNDFILL[to] || '#B9D39A'; g.fillRect(0, midD.bottom - 2, W, H - midD.bottom + 2);
+      g.fillStyle = GROUNDFILL[to] || '#F0DFBA'; g.fillRect(0, midD.bottom - 2, W, H - midD.bottom + 2);
       this._layer('ground', from, to, mix);
       // the time-of-day veil: on the SCENERY only (it is drawn before the crates, Mimo and the DOM bubble). The layer art
       // bakes each time of day (ENV_NOTES), so the weather's tint/dark is softened and capped at 0.12 here.
@@ -243,19 +238,6 @@
       }
       g.restore();
     }
-    _sails(midD, amb) {   // windmill sails turning on the mid-layer hub (one per visible mid tile); faster in the breeze
-      const wm = (OT.Renderer && OT.Renderer.WINDMILL) || WINDMILL;
-      this._sailA += (this._dt || 0) * (0.4 + clamp(Math.abs(amb.wind || 0), 0, 1) * 2.2 + clamp(amb.gust || 0, 0, 1) * 1.2);
-      if (!OT.Assets.has('windmill_sails')) return;
-      const k = midD.k, top = midD.bottom - midD.h, size = (wm.sails || 220) * k;
-      const twd = Math.round(midD.w * this.rs), x0 = this._tileX0(twd) / this.rs, tw = twd / this.rs;
-      const wash = this._wash(SPRITE_WASH, this._from || 'noon', this._to || 'noon', this._mix == null ? 1 : this._mix);
-      for (let x = x0; x < this.W + tw; x += tw) {
-        const hx = x + wm.x * k, hy = top + wm.y * k;
-        if (hx < -size || hx > this.W + size) continue;
-        this._washed('windmill_sails', wash, hx, hy, size, this._sailA, 1);
-      }
-    }
     _windowGlow(midD, a) {   // warm lit windows of the barn / farmhouse (sunset + night), drawn over the veil
       const list = (OT.Renderer && OT.Renderer.WINDOWS) || WINDOWS;
       if (!(a > 0.01) || !list.length) return;
@@ -286,25 +268,23 @@
     _game(w, o, a) {
       const g = this.g, L = this._L, D = this._dims(), T = w.tower || { x: L.tower.x, baseTop: L.tower.baseTop, blocks: [] };
       const order = w.drawOrder ? w.drawOrder() : (w.pieces || []);
-      this._beam(w, D);
-      // visual QA P1-1: the rope, trolley and hook are drawn BEHIND the cloud and the golden mango (and the tower), so a rope
-      // passing the goal reads as depth, never as a skewer through the mango; the hooked crate itself is drawn late (z 4)
-      this._hoist(w, a, D, order);
-      this._stand(T.x, T.baseTop, (L.tower && L.tower.baseW) || D.LW + 60);   // the big round hay bale
+      this._palm(w, a);   // the date palm stands behind the tower and the seesaw
+      this._stand(T.x, T.baseTop, (L.tower && L.tower.baseW) || D.LW + 60);   // the flat sandstone rock
       this._cloud(w, a);
-      // low wooden pallets under the second row of crates
+      this._seesaw(w, a, D);   // the palm-log seesaw + the coconuts (in the crown, falling, rolling away)
+      // low stone slabs under the second row of blocks
       const used = new Set((w.pieces || []).filter(p => p.state !== 'gone' && p.state !== 'out' && p.row === 1).map(p => p.slot));
       if (BA() && BA().drawPlate) for (let si = 0; si < (L.slots || []).length; si++) { const sl = L.slots[si]; if (sl.row !== 1 || !used.has(si)) continue; g.save(); g.translate(sl.x, sl.y + D.LH / 2); try { BA().drawPlate(g, D.LW * 1.25, D.LH * 0.3); } catch (e) { /* skip */ } g.restore(); }
       const jumping = this._jump(w);
       if (!jumping) this._mimo(w, o);
-      this._hens(this._dt || 0);          // visual QA P2-3: the finale hens walk BEHIND the crates
-      for (const p of order) if ((p.z || 0) <= 3 && !this._hoisted(w, p)) this._piece(w, p, a, D);
+      this._hens(this._dt || 0);          // the finale baby camel walks BEHIND the blocks
+      for (const p of order) if ((p.z || 0) <= 3 ) this._piece(w, p, a, D);
       this._tower(w, a, D);
       this._flowers(w, a, D);
       if (jumping) this._mimo(w, o);     // the super hop: Mimo leaps in front of the tower's side
       this._mango(w, a);
       this._robin(w.bird, a);
-      for (const p of order) if ((p.z || 0) > 3 && !this._hoisted(w, p)) this._piece(w, p, a, D);
+      for (const p of order) if ((p.z || 0) > 3 ) this._piece(w, p, a, D);
       this._hintHand(w.hintHand, w, D);
     }
     _shadow(x, y, w, al) {
@@ -348,96 +328,34 @@
       if (halo) this.g.restore();
     }
 
-    /* ---------- the barn hoist ---------- */
-    _beamGeo(w) {
-      const L = this._L, B = L.beam;
-      if (!B || B.y == null) return null;
-      const ins = L.ins || {};
-      return { y: B.y, x0: B.x0 != null ? B.x0 : (ins.left || 0) + 40, x1: B.x1 != null ? B.x1 : this.W - (ins.right || 0) - 40,
-        anchorY: B.anchorY != null ? B.anchorY : B.y + 34, h: 37 };   // beam tile 600×60 drawn 37 px tall (body ≈ 26 px)
-    }
-    _beam(w, D) {   // the hay-loft beam across the top (centred on beam.y) + two iron brackets going up out of view
-      const B = this._beamGeo(w); if (!B) return;
-      const g = this.g, h = B.h, y = B.y - h / 2, xa = B.x0 - 24, xb = B.x1 + 24;
-      g.fillStyle = '#6B4A2E';
-      for (const bx of [B.x0 - 10, B.x1 + 10]) { const top = Math.max(-4, y - 40); g.beginPath(); roundRect(g, bx - 5, top, 10, y + h * 0.5 - top, 4); g.fill(); }
-      const wash = this._sw;
-      let tile = OT.Assets.has('beam') ? OT.Assets.exact('beam', Math.round(600 * h / 60 * this.rs), Math.round(h * this.rs)) : null;
-      if (tile && wash && wash[1] > 0.01) {   // the wash on the exact tile (cached per mood strength by key)
-        const key = 'beam^' + wash[0] + (Math.round(wash[1] * 20) / 20) + '#' + tile.width + 'x' + tile.height, cache = OT.Assets._cache;
-        let c = cache.get(key);
-        if (!c) { c = OT.Assets.makeCanvas(tile.width, tile.height); const cg = c.getContext('2d'); cg.drawImage(tile, 0, 0); cg.globalCompositeOperation = 'source-atop'; cg.globalAlpha = Math.round(wash[1] * 20) / 20; cg.fillStyle = wash[0]; cg.fillRect(0, 0, c.width, c.height); cache.set(key, c); }
-        tile = c;
-      }
-      g.save(); g.shadowColor = 'rgba(60,40,20,.3)'; g.shadowBlur = 6 * this.rs; g.shadowOffsetY = 3 * this.rs;
-      if (tile) {
-        g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-        const ty = Math.round(y * this.rs), x1 = Math.round(xb * this.rs);
-        for (let x = Math.floor(xa * this.rs); x < x1; x += tile.width) { const wd = Math.min(tile.width, x1 - x); g.drawImage(tile, 0, 0, wd, tile.height, x, ty, wd, tile.height); }
-        g.restore();
-      } else {
-        g.fillStyle = '#C8955A'; g.strokeStyle = '#8A5A2E'; g.lineWidth = 3;
-        g.beginPath(); roundRect(g, xa, B.y - 13, xb - xa, 26, 8); g.fill(); g.stroke();
-        g.strokeStyle = 'rgba(138,90,46,.45)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xa + 8, B.y); g.lineTo(xb - 8, B.y); g.stroke();
-      }
+    /* ---------- the palm seesaw ---------- */
+    _palm(w, a) {   // env/palm.svg (300 × 520) scaled s about its trunk base (80, 512), rotated by the sway
+      const P = w.palmPose ? w.palmPose(a) : null; if (!P || !OT.Assets.has('palm')) return;
+      const g = this.g, s = P.s || 1;
+      g.save(); g.translate(P.x, P.y); if (P.sway) g.rotate(P.sway);
+      this._imgWashed('palm', this._sw, -80 * s, -512 * s, 300 * s, 520 * s, 0.4);
       g.restore();
+    }
+    _coconut(x, y, r, rot, alpha) {
+      const g = this.g; if (!(r > 0.5) || (alpha != null && alpha <= 0.01)) return;
+      g.save(); g.translate(x, y); if (alpha != null && alpha < 1) g.globalAlpha *= alpha;
+      if (BA() && BA().drawCoconut) { try { BA().drawCoconut(g, r, rot || 0); } catch (e) { /* skip */ } }
+      else { g.fillStyle = '#8A5A34'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }
+      const nw = this._sw;   // the palm's mood wash on the coconut too
+      if (nw && nw[1] > 0.01) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha *= Math.min(nw[1], 0.4); g.fillStyle = nw[0]; g.beginPath(); g.arc(0, 0, r + 1, 0, TAU); g.fill(); }
+      g.restore();
+    }
+    _seesaw(w, a, D) {
+      const S = w.seesawPose ? w.seesawPose(a) : null; if (!S) return;
+      const g = this.g;
+      for (const c of S.crown || []) if (c.grow > 0.02) this._coconut(c.x, c.y + c.r * (COCO_K - 1), c.r * COCO_K * clamp(c.grow, 0, 1), 0);
+      this._shadow(S.x, S.y + 44 * (S.s || 1), S.len * 0.75, 0.8);
+      g.save(); g.translate(S.x, S.y);
+      if (BA() && BA().drawSeesaw) { try { BA().drawSeesaw(g, S.len, S.rot || 0, S.s || 1); } catch (e) { /* skip */ } }
+      g.restore();
+      const K = S.coco;
+      if (K && (K.a == null || K.a > 0.01)) this._coconut(K.x, K.y - K.r * (COCO_K - 1), K.r * COCO_K, K.rot, K.a);
       void D;
-    }
-    _hoisted(w, p) {   // fallback only (no hoistPose): the crate hanging on the hook is drawn with the hoist
-      if (w.hoistPose) return false;
-      const Hs = w.hoist;
-      return !!(Hs && Hs.pieceId != null && p.id === Hs.pieceId && p.state === 'lift' && this._attached(Hs));
-    }
-    _attached(Hs) { return Hs.phase === 'reel' || (Hs.phase === 'let' && !((Hs.hookOpen || 0) > 0.5)); }
-    /* rope top (x, y), rope end = top of the hook (hx, hy), rope angle rot, hook open 0..1, + the crate drawn with it (fallback). */
-    _hoistGeo(w, a, D, B, order) {
-      let HP = null;
-      if (typeof w.hoistPose === 'function') { try { HP = w.hoistPose(a); } catch (e) { HP = null; } }
-      if (HP && HP.x != null && HP.hx != null) return { x: HP.x, y: HP.y != null ? HP.y : B.anchorY, hx: HP.hx, hy: HP.hy, rot: HP.rot || 0, open: clamp(HP.open == null ? 1 : HP.open, 0, 1), piece: null };
-      // fallback from w.hoist = {x, ropeLen, hookOpen, pieceId, phase}
-      const Hs = w.hoist || null;
-      if (this._hoistIdle == null) this._hoistIdle = B.x1 - 40;
-      const x = clamp(Hs && Hs.x != null ? ip(Hs, 'x', a) : this._hoistIdle, B.x0, B.x1), y = B.anchorY;
-      let p = null;
-      if (Hs && Hs.pieceId != null && this._attached(Hs)) p = (w.pieceById ? w.pieceById(Hs.pieceId) : (order || []).find(q => q.id === Hs.pieceId)) || null;
-      if (p && p.state !== 'lift') p = null;
-      let hx, hy, rot;
-      if (p) {
-        const px = ip(p, 'x', a), py = ip(p, 'y', a), r = clamp(ip(p, 'rot', a) || 0, -0.6, 0.6), bh = (p.bh || D.LH) * (p.scale || 1) * (p.sy || 1), hk = HOOK_H * D.LH;
-        hx = px + Math.sin(r) * (bh / 2 + hk); hy = py - Math.cos(r) * (bh / 2 + hk); rot = r;
-      } else {
-        const len = Hs && Hs.ropeLen != null ? Math.max(6, ip(Hs, 'ropeLen', a)) : 14;
-        rot = Math.sin(this.time * 1.7) * 0.03; hx = x + Math.sin(rot) * len; hy = y + len;
-      }
-      const open = Hs ? clamp(Hs.hookOpen != null ? +Hs.hookOpen : (p ? 0 : 1), 0, 1) : 1;
-      return { x, y, hx, hy, rot, open, piece: p };
-    }
-    _hoist(w, a, D, order) {
-      const B = this._beamGeo(w); if (!B) return;
-      const g = this.g, s = D.LH / 99, H = this._hoistGeo(w, a, D, B, order);
-      // the rope: dark brown (2.8 px) with a light twisted strand
-      g.save(); g.lineCap = 'round';
-      g.strokeStyle = '#5A3A1E'; g.lineWidth = 2.8; g.beginPath(); g.moveTo(H.x, H.y); g.lineTo(H.hx, H.hy); g.stroke();
-      g.strokeStyle = 'rgba(214,170,110,.55)'; g.lineWidth = 1; g.setLineDash([3, 4]); g.lineDashOffset = -H.hy * 0.5; g.beginPath(); g.moveTo(H.x, H.y); g.lineTo(H.hx, H.hy); g.stroke();
-      g.restore();
-      // the trolley: the rope leaves it at (40, 52) of its 80 × 60 art
-      const tx = H.x - TROLLEY.ropeX, ty = H.y - TROLLEY.ropeY;
-      if (OT.Assets.has('trolley')) this._imgWashed('trolley', this._sw, tx, ty, TROLLEY.w, TROLLEY.h, 0.45);
-      else {
-        g.fillStyle = '#7A7F8C'; g.beginPath(); roundRect(g, tx + 14, ty + 20, 52, 30, 6); g.fill();
-        g.fillStyle = '#4A4F5C'; for (const dx of [22, 58]) { g.beginPath(); g.arc(tx + dx, ty + 12, 9, 0, TAU); g.fill(); }
-      }
-      if (H.piece) this._piece(w, H.piece, a, D);   // fallback: the hanging crate, then the hook over its top edge
-      g.save(); g.translate(H.hx, H.hy); g.rotate(H.rot);
-      if (BA() && BA().drawHook) { try { BA().drawHook(g, s, H.open); } catch (e) { this._hookFallback(g, s, H.open); } }
-      else this._hookFallback(g, s, H.open);
-      g.restore();
-    }
-    _hookFallback(g, s, open) {
-      g.fillStyle = '#8A8F9C'; g.strokeStyle = '#4A4F5C'; g.lineWidth = 2;
-      g.beginPath(); roundRect(g, -10 * s, 8 * s, 20 * s, 26 * s, 6 * s); g.fill(); g.stroke();
-      g.strokeStyle = '#5A5F6C'; g.lineWidth = 5 * s; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(0, 34 * s); g.lineTo(0, 56 * s); g.arc(8 * s, 58 * s, 8 * s, Math.PI, Math.PI * (0.1 + open * 0.3), true); g.stroke();
     }
 
     _tower(w, a, D) {
@@ -622,19 +540,19 @@
       this._shadow(lx, gy + 2, MIMO.w * k * 0.55, 1);
       const nm = OT.Assets.has('mimo_cheer') ? 'mimo_cheer' : 'mimo_idle';
       if (OT.Assets.has(nm)) this._img(nm, lx - MIMO.ax * k, gy - MIMO.ay * k - hop, MIMO.w * k, lh);
-      // two hens peck happily on the grass beside the tower
-      if (OT.Assets.has('hen')) for (let i = 0; i < 2; i++) {
-        const hx = tx + LW * 0.9 + 40 + i * 80, peck = Math.max(0, Math.sin(t * 3 + i * 1.7)) > 0.85 ? 0.3 : 0;
+      // the baby camel stands beside the tower
+      if (OT.Assets.has('camel')) for (let i = 0; i < 1; i++) {
+        const hx = tx + LW * 0.9 + 70 + i * 80, peck = Math.max(0, Math.sin(t * 3 + i * 1.7)) > 0.85 ? 0.3 : 0;
         if (hx > W - (ins.right || 0) - 30) continue;
-        this._drawHen(hx, gy, 64, peck, i === 1);
+        this._drawHen(hx, gy, 96, peck, false);
       }
       void amb;
     }
-    _drawHen(x, y, h, peck, flip) {   // hen feet anchor (60, 104) of 120 × 110
-      const g = this.g, k = h / 110;
-      g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.rotate(peck);
-      this._shadow(0, 2, 70 * k, 0.8);
-      this._img('hen', -60 * k, -104 * k, 120 * k, 110 * k);
+    _drawHen(x, y, h, peck, flip) {   // the baby camel: feet anchor (80, 134) of 160 × 140; peck = a little head-bob tilt
+      const g = this.g, k = h / 140;
+      g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.rotate(peck * 0.25);
+      this._shadow(0, 2, 110 * k, 0.8);
+      this._img('camel', -80 * k, -134 * k, 160 * k, 140 * k);
       g.restore();
     }
     _banner(w) {
@@ -723,8 +641,8 @@
       } else if (type === 'hens') {   // the finale: two hens walk in from the right, peck, and walk out again
         const L = this._L, gy = (opt.y != null ? opt.y : (L.groundY || this.H - 30)) - 2;
         const T0 = L.tower || { x: this.W / 2 }, LW = L.LW || 139;
-        for (let i = 0; i < 2; i++) {
-          const target = Math.min(this.W - ((L.ins && L.ins.right) || 0) - 50, T0.x + LW * 0.75 + 40 + i * 78);
+        for (let i = 0; i < 1; i++) {   // one baby camel strolls in
+          const target = Math.min(this.W - ((L.ins && L.ins.right) || 0) - 70, T0.x + LW * 0.75 + 70 + i * 78);
           fx.push({ k: 'hen', x: this.W + 60 + i * 70, y: gy, tx: target, t: -i * 0.25, life: opt.life || 2.2, flip: i === 1, ph: R() * TAU });   // visual QA P2-3: 2.2 s (was 4.6): gone before the next deal
         }
       } else if (type === 'flame' || type === 'bloom') {   // a sunflower lights: one small soft flash
@@ -823,7 +741,7 @@
         if (f.t < walkIn) { const e = 1 - Math.pow(1 - f.t / walkIn, 2); x = lerp(f.x, f.tx, e); flip = true; step = Math.abs(Math.sin(f.t * 14)) * 4; }
         else if (f.t < out0) { x = f.tx; flip = f.flip; peck = Math.max(0, Math.sin((f.t - walkIn) * 5 + f.ph)) > 0.6 ? 0.42 : 0; }
         else { const e = Math.pow((f.t - out0) / walkOut, 2); x = lerp(f.tx, this.W + 90, e); flip = false; step = Math.abs(Math.sin(f.t * 14)) * 4; }
-        if (OT.Assets.has('hen')) { g.save(); g.translate(0, -step); this._drawHen(x, f.y + step, 62, flip ? -peck : peck, flip); g.restore(); }
+        if (OT.Assets.has('camel')) { g.save(); g.translate(0, -step); this._drawHen(x, f.y + step, 100, flip ? -peck : peck, flip); g.restore(); }
       }
     }
     clearHens() { this.fx = this.fx.filter(f => f.k !== 'hen'); }
@@ -886,10 +804,10 @@
       for (const p of w.pieces || []) { const b = w.pieceHit && w.pieceHit(p.id); if (b) g.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h); }
       if (L.drop) { g.strokeStyle = 'rgba(0,160,0,.7)'; g.strokeRect(L.drop.x0, 0, L.drop.x1 - L.drop.x0, L.drop.y1); }
       const lb = w.mimoHit && w.mimoHit(); if (lb) { g.strokeStyle = 'rgba(255,0,255,.6)'; g.strokeRect(lb.x - lb.w / 2, lb.y - lb.h / 2, lb.w, lb.h); }
-      if (L.beam) { g.strokeStyle = 'rgba(255,120,0,.7)'; g.beginPath(); g.moveTo(L.beam.x0, L.beam.y); g.lineTo(L.beam.x1, L.beam.y); g.stroke(); }
+      const SL = L.seesaw; if (SL) { g.strokeStyle = 'rgba(255,120,0,.7)'; g.strokeRect(SL.x - SL.len / 2, SL.y - 20, SL.len, 60); }
       g.strokeStyle = 'rgba(0,0,255,.5)';
       for (const k of [].concat(w.hudKeep || [])) if (k) g.strokeRect(k.x, k.y, k.w, k.h);
-      if (w.hoist) { g.fillStyle = '#000'; g.font = '14px sans-serif'; g.textAlign = 'left'; g.fillText('hoist ' + (w.hoist.phase || '-') + ' x' + Math.round(w.hoist.x || 0) + ' L' + Math.round(w.hoist.ropeLen || 0), 10, this.H - 10); }
+      if (w.seesaw) { g.fillStyle = '#000'; g.font = '14px sans-serif'; g.textAlign = 'left'; g.fillText('seesaw ' + (w.seesaw.phase || '-'), 10, this.H - 10); }
     }
     /* A Talk-time picture (question or answer button): the same crate the child stacks. */
     drawItemBody(g, it, s) {
@@ -904,7 +822,6 @@
     }
   }
 
-  Renderer.WINDMILL = WINDMILL;
   Renderer.WINDOWS = WINDOWS;
   Renderer.preview = function (canvas, thing) {
     const g = canvas.getContext('2d');

@@ -1,4 +1,4 @@
-/* OT main (Mimo's Farm Tower) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
+/* OT main (Mimo's Oasis Tower) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
  * world events into voice, sound, effects and UI. */
 (function (OT) {
   'use strict';
@@ -257,19 +257,20 @@
         if (!e.assist) sayName(line('sayTap', e, null), performance.now());
         break;
       }
-      case 'drop': OT.Audio.play(e.via === 'tap' ? 'trolley' : 'swing'); break;
-      case 'hook': {   // the hook clicks onto the crate
-        OT.Audio.play('hook');
+      case 'drop': OT.Audio.play('swing'); break;
+      case 'pad': OT.Audio.play('pad'); render.burst('hay', e.x, e.y, { w: (L.LW || 139) * 0.5, n: 3 }); break;
+      case 'cocoFall': OT.Audio.play('cocoFall'); break;
+      case 'thunk': OT.Audio.play('thunk'); render.burst('hay', e.x, e.y, { w: 40, n: 3 }); setTimeout(() => OT.Audio.play('roll'), 250 / speed); break;
+      case 'cocoGrow': OT.Audio.play('cocoGrow'); break;
+      case 'launch': {   // the seesaw flings the block up
+        OT.Audio.play('launch');
         if (!hoistSaid) {
           hoistSaid = true;
-          // "Up it goes!" — only on the very first hoist of the session, only if the key exists; queued (never cuts the
-          // crate's name or the prompt; the stack praise interrupts it if it is still waiting)
-          if (hasKey('hook')) { const hl = T('hook'); if (hl && hl !== 'hook') speak(hl); }
+          // "Boing! Up it flies!" — only on the very first launch of the session; queued (never cuts the block's name or the prompt)
+          if (hasKey('seesaw')) { const hl = T('seesaw'); if (hl && hl !== 'seesaw') speak(hl); }
         }
         break;
       }
-      case 'creak': OT.Audio.play('creak'); break;   // the rope reels in (sound only, no speech)
-      case 'hookOpen': OT.Audio.play('hookOpen'); break;
       case 'miss': {
         OT.Audio.play('miss');
         const nm = performance.now();
@@ -278,7 +279,7 @@
       }
       case 'land': {
         OT.Audio.play('clonk', { i: e.n || 1 }); if ((e.impact || 0) > 0.25) OT.Audio.play('wobble');
-        render.burst('hay', e.x, e.y, { w: (L.LW || 139) * 0.9, n: e.hay === false ? 4 : 7 });
+        render.burst('hay', e.x, e.y, { w: (L.LW || 139) * 0.9, n: 7 });
         break;
       }
       case 'stack': {

@@ -1,4 +1,4 @@
-/* OT.Audio (Mimo's Farm Tower) — every sound is synthesized with WebAudio (no files to license or download).
+/* OT.Audio (Mimo's Oasis Tower) — every sound is synthesized with WebAudio (no files to license or download).
  * Toddler-friendly farm SFX: a wooden CLONK when a crate lands (low knock + short click, pitch climbs with the tower),
  * the barn hoist (trolley roll, rope creak, hook click), a soft boing for a wrong crate, a rising "boing-whee" super hop,
  * a crunchy munch, robin tweets, hen clucks, tiny soft farm-animal calls (moo, oink, baa, quack, cluck, neigh, meh, meow),
@@ -26,9 +26,14 @@
     cluck: { type: 'triangle', f: [760, 520], dur: 0.06, vol: 0.16, lp: 2400, rep: 3, gap: 0.1 },
     neigh: { type: 'sawtooth', f: [560, 860, 720, 480], dur: 0.65, vol: 0.09, lp: 1700, vib: 11, depth: 30 },
     meh: { type: 'sawtooth', f: [400, 380], dur: 0.42, vol: 0.1, lp: 1500, vib: 13, depth: 22 },
-    meow: { type: 'triangle', f: [480, 760, 430], dur: 0.45, vol: 0.16, lp: 2200 }
+    meow: { type: 'triangle', f: [480, 760, 430], dur: 0.45, vol: 0.16, lp: 2200 },
+    heehaw: { type: 'sawtooth', f: [620, 300], dur: 0.32, vol: 0.12, lp: 1500, rep: 2, gap: 0.36 },
+    hoot: { type: 'sine', f: [420, 380], dur: 0.32, vol: 0.2, lp: 1200, rep: 2, gap: 0.42 },
+    ribbit: { type: 'square', f: [210, 260, 190], dur: 0.1, vol: 0.09, lp: 900, bp: 500, rep: 2, gap: 0.13 },
+    grumble: { type: 'sawtooth', f: [120, 150, 110], dur: 0.5, vol: 0.12, lp: 500, vib: 5, depth: 10 },
+    yip: { type: 'triangle', f: [900, 1300, 1000], dur: 0.1, vol: 0.12, lp: 2600, rep: 2, gap: 0.14 }
   };
-  const ANIMAL_OF = { cow: 'moo', pig: 'oink', sheep: 'baa', duck: 'quack', hen: 'cluck', horse: 'neigh', goat: 'meh', cat: 'meow' };
+  const ANIMAL_OF = { camel: 'grumble', donkey: 'heehaw', owl: 'hoot', goat: 'meh', frog: 'ribbit', duck: 'quack', fox: 'yip', tortoise: null, maa: 'meh' };
 
   const A = {
     ctx: null, master: null, user: null, sfx: null, music: null, amb: null, noiseBuf: null,
@@ -183,7 +188,7 @@
           [[0, 0], [4, .14], [7, .28], [12, .42], [7, .62], [12, .76], [16, .9]].forEach(([n, t]) => {
             this.tone(NOTE(72 + n), 0.4, { type: 'square', vol: 0.09, at: t }); this.tone(NOTE(60 + n), 0.4, { type: 'triangle', vol: 0.18, at: t });
           });
-          this.animal('cluck', 1.3); this.tweet(1.5, 2);
+          this.animal('hoot', 1.3); this.tweet(1.5, 2);
           break;
         case 'chapter': [0, 7, 12].forEach((n, i) => this.tone(NOTE(79 + n), 0.8, { vol: 0.14, at: i * 0.12 })); break;
         case 'wrong':    // Talk time: a soft "boing-hmm", never a buzzer
@@ -199,16 +204,32 @@
         case 'talkRight': [0, 4, 7, 12].forEach((n, i) => this.tone(NOTE(76 + n), 0.3, { type: 'triangle', vol: 0.23, at: i * 0.08 })); break;
         case 'listen': this.tone(NOTE(81), 0.12, { vol: 0.18 }); this.tone(NOTE(88), 0.12, { vol: 0.18, at: 0.1 }); break;
 
-        /* ---- farm & hoist ---- */
-        case 'plonk': case 'clonk': case 'land': {   // wooden crate lands: a low hollow knock + a short woody click; pitch climbs with the tower
+        /* ---- oasis & seesaw ---- */
+        case 'plonk': case 'clonk': case 'land': {   // sandstone block lands: a low hollow knock + a short woody click; pitch climbs with the tower
           const k = Math.min(opt.i || 1, 8), f = NOTE(48 + k * 2) * r;
           this.tone(f, 0.2, { type: 'triangle', vol: 0.36, slideTo: f * 0.72 });
           this.tone(f * 2.02, 0.09, { type: 'sine', vol: 0.12, slideTo: f * 1.7 });
           this.noise(0.035, { vol: 0.2, type: 'bandpass', f0: 2400, q: 3 });                    // the click
-          this.noise(0.12, { vol: 0.08, type: 'lowpass', f0: 500, f1: 180, q: 0.7, at: 0.01 });  // a puff of hay
+          this.noise(0.12, { vol: 0.08, type: 'lowpass', f0: 500, f1: 180, q: 0.7, at: 0.01 });  // a puff of sand
           break;
         }
-        case 'trolley':   // the hoist trolley rolls along the beam: a soft wheely rumble
+        case 'pad':       // the block hops onto the woven pad of the seesaw: a soft leafy thump
+          this.tone(200 * r, 0.1, { type: 'triangle', vol: 0.2, slideTo: 150 * r }); this.noise(0.08, { vol: 0.08, type: 'bandpass', f0: 1400, q: 1.2 }); break;
+        case 'cocoFall':  // the coconut lets go of the palm: a little falling whistle
+          this.tone(1300 * r, 0.32, { type: 'sine', vol: 0.08, slideTo: 600 * r }); break;
+        case 'thunk':     // the coconut hits the plank: a hollow coconut "thonk"
+          this.tone(330 * r, 0.16, { type: 'triangle', vol: 0.34, slideTo: 250 * r });
+          this.tone(660 * r, 0.06, { type: 'sine', vol: 0.12 });
+          this.noise(0.04, { vol: 0.18, type: 'bandpass', f0: 1100, q: 2.5 }); break;
+        case 'launch':    // the seesaw flings the block up: a springy "boing-whee"
+          this.tone(180 * r, 0.14, { type: 'triangle', vol: 0.22, slideTo: 340 * r });
+          this.tone(420 * r, 0.42, { type: 'sine', vol: 0.15, at: 0.08, slideTo: 1100 * r });
+          this.noise(0.25, { vol: 0.05, type: 'bandpass', f0: 600, f1: 1500, q: 0.8, at: 0.05 }); break;
+        case 'cocoGrow':  // a new coconut pops out in the palm
+          this.tone(NOTE(91) * r, 0.08, { type: 'sine', vol: 0.08, slideTo: NOTE(96) * r }); break;
+        case 'roll':      // the coconut rolls away on the sand
+          this.noise(0.45, { vol: 0.05, type: 'lowpass', f0: 500, f1: 200, q: 0.7 }); break;
+        case 'trolley':   // (legacy) a soft wheely rumble
           this.noise(0.42, { vol: 0.07, type: 'bandpass', f0: 380, f1: 620, q: 2.2 });
           for (let i = 0; i < 4; i++) this.tone(170 * r, 0.03, { type: 'triangle', vol: 0.05, at: i * 0.09 });
           break;
@@ -250,7 +271,8 @@
         case 'birdTap': case 'flap':   // the robin flaps off: flutter + a happy trill
           for (let i = 0; i < 5; i++) this.noise(0.04, { vol: 0.07, type: 'bandpass', f0: 1200, q: 1.2, at: i * 0.05 });
           this.tweet(0.15, 4); break;
-        case 'cluck': case 'hens': this.animal('cluck'); if (name === 'hens') this.animal('cluck', 0.55); break;
+        case 'cluck': this.animal('cluck'); break;
+        case 'hens': case 'camel': this.animal('grumble'); this.tone(NOTE(84) * r, 0.2, { type: 'triangle', vol: 0.06, at: 0.6 }); break;   // the baby camel's soft grumble
         case 'animal': this.animal(opt.animal || opt.sound); break;
         case 'butterfly': case 'flowersOut': [0, 4, 7, 12, 16].forEach((n, i) => this.tone(NOTE(86 + n), 0.12, { type: 'sine', vol: 0.1, at: i * 0.05 })); break;
         case 'petals': [0, 7, 12, 16, 19].forEach((n, i) => this.tone(NOTE(84 + n), 0.16, { type: 'triangle', vol: 0.08, at: i * 0.06 })); break;
