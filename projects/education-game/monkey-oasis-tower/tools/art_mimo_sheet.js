@@ -1,10 +1,10 @@
-// Contact sheets for artist A's sprites (Mimo, mango, robin, sunflower, hen, icon).
+// Contact sheets for artist A's sprites (Mimo, mango, sparrow, desert flower, baby camel, icon).
 // Usage: node tools/art_mimo_sheet.js [outDir]   (default docs/art)
 // Writes (PNG, each kept ≤ 400 KB):
-//   mimo_sheet.png     the 11 Mimo frames at in-game size (300 px tall) + mango 72 / robin 60 / sunflower / hen on light
-//                      sky, sage grass and night; an anchor panel (red cross = feet (150,392), hold tips (290,190), jump
-//                      paws (230,40), mango bottom (40,86), robin feet (60,92), flower centre/bottom, hen feet (60,104)).
-//   mimo_sheet_3x.png  Mimo frames at 3× on sky / grass / night (captured at 0.5 device scale → 1.5× pixels, palette-quantized), small sprites at 3×.
+//   mimo_sheet.png     the 11 Mimo frames at in-game size (200 px tall) + mango 72 / sparrow 60 / flower / camel on light
+//                      sand, sage and night; an anchor panel (red cross = feet (150,392), hold tips (290,190), jump
+//                      hands (230,40), mango bottom (40,86), sparrow feet (60,92), flower centre/bottom, camel feet (80,134)).
+//   mimo_sheet_3x.png  Mimo frames at 3× on sand / sage / night (captured at 0.5 device scale → 1.5× pixels, palette-quantized), small sprites at 3×.
 //   icon_sheet.png     icon at 60 / 180 / 512 px.
 // Also prints each SVG's drawn bounding box and an overlay check: the body-base pixels (feet + lower torso band,
 // outside the arms) must be identical in every standing frame.
@@ -19,10 +19,10 @@ const uri = rel => 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(A, r
 const MOODS = ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'hold', 'blow', 'jump', 'full_wave'];
 const MIMO = MOODS.map(m => `characters/mimo_${m}.svg`);
 const SMALL = [['characters/mango.svg', 80, 90, 72], ['characters/bird.svg', 120, 100, 60], ['characters/bird_up.svg', 120, 100, 60],
-  ['characters/flower.svg', 48, 48, 40], ['characters/hen.svg', 120, 110, 70]];
+  ['characters/flower.svg', 48, 48, 40], ['characters/camel.svg', 160, 140, 110]];
 const BGS = {
-  sky: 'linear-gradient(#8CCBF0,#E6F5FB)',
-  grass: '#B9D39A',
+  sand: '#F0DFBA',
+  sage: '#B9CFA0',
   night: '#1E2A52',
 };
 const img = (rel, w, h, style = '') => `<img src="${uri(rel)}" width="${w}" height="${h}" style="${style}">`;
@@ -51,23 +51,23 @@ async function shot(b, html, file, width, scale = 1) {
 
 (async () => {
   const b = await chromium.launch();
-  const H = 300, W = 225;
+  const H = 200, W = 150;
   let s = '';
   for (const bg of Object.values(BGS)) {
-    s += panel(bg, MIMO.map(f => img(f, W, H)).join('') + SMALL.map(([f, , , w]) => img(f, w, w * (f.includes('mango') ? 90 / 80 : f.includes('hen') ? 110 / 120 : f.includes('flower') ? 1 : 100 / 120))).join(''));
+    s += panel(bg, MIMO.map(f => img(f, W, H)).join('') + SMALL.map(([f, , , w]) => img(f, w, w * (f.includes('mango') ? 90 / 80 : f.includes('camel') ? 140 / 160 : f.includes('flower') ? 1 : 100 / 120))).join(''));
   }
   s += panel('#F6FAFF', MIMO.map(f => {
     const pts = [[150, 392]];
     if (f.includes('hold')) pts.push([290, 190]);
     if (f.includes('jump')) pts.push([230, 40]);
-    return anchor(f, W, H, 300, pts);
+    return anchor(f, 225, 300, 300, pts);
   }).join('') + anchor(SMALL[0][0], 160, 180, 80, [[40, 86]]) + anchor(SMALL[1][0], 180, 150, 120, [[60, 92]]) +
-    anchor(SMALL[3][0], 144, 144, 48, [[24, 20], [24, 46]]) + anchor(SMALL[4][0], 180, 165, 120, [[60, 104]]));
-  await shot(b, s, 'mimo_sheet.png', 3600, 1);
+    anchor(SMALL[3][0], 144, 144, 48, [[24, 20], [24, 46]]) + anchor(SMALL[4][0], 240, 210, 160, [[80, 134]]));
+  await shot(b, s, 'mimo_sheet.png', 2900, 1);
 
   let t = '';
-  t += panel(BGS.sky, MIMO.slice(0, 4).map(f => img(f, 900, 1200)).join(''));
-  t += panel(BGS.grass, MIMO.slice(4, 8).map(f => img(f, 900, 1200)).join(''));
+  t += panel(BGS.sand, MIMO.slice(0, 4).map(f => img(f, 900, 1200)).join(''));
+  t += panel(BGS.sage, MIMO.slice(4, 8).map(f => img(f, 900, 1200)).join(''));
   t += panel(BGS.night, MIMO.slice(8).map(f => img(f, 900, 1200)).join('') + '<div>' + SMALL.map(([f, w, h]) => img(f, w * 3, h * 3)).join('') + '</div>');
   await shot(b, t, 'mimo_sheet_3x.png', 3700, 0.5);
 
@@ -79,7 +79,7 @@ async function shot(b, html, file, width, scale = 1) {
     const bb = await p.evaluate(() => { const r = document.querySelector('svg').getBBox(); return [r.x, r.y, r.x + r.width, r.y + r.height].map(v => Math.round(v)); });
     console.log(f, 'bbox', bb.join(','));
   }
-  // overlay check: body band y 330..400 for x in 118..186 (between the idle paws, below every face/arm pose)
+  // overlay check: body band y 330..400 for x in 118..186 (between the idle hands, below every face/arm pose)
   const px = await p.evaluate(async (srcs) => {
     const out = [];
     for (const src of srcs) {

@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Contact sheet for OT.BlockArt wooden crates (character artist B). Open directly or via `node tools/block_sheet.js`.
-     ?panel=grass|night draws one panel only (default: both stacked). ?dpr=2 for retina. -->
+<!-- Contact sheet for OT.BlockArt sandstone blocks, palm seesaw, coconut, desert flower (character artist B).
+     Open directly or via `node tools/block_sheet.js`. ?panel=sand|night draws one panel only (default: both stacked). ?dpr=2 for retina. -->
 <html><head><meta charset="utf-8"><title>Block sheet</title>
 <style>body{margin:0;background:#222}canvas{display:block}</style></head>
 <body><canvas id="c"></canvas>
@@ -9,10 +9,10 @@
 <script>
 (function () {
   var BA = OT.BlockArt;
-  var ANIMALS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'cat'];
+  var ANIMALS = ['camel', 'donkey', 'owl', 'goat', 'frog', 'duck', 'fox', 'tortoise'];
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var SHAPES = OT.SHAPES || ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  var PANELS = { grass: '#B9D39A', night: '#1E2A52' };
+  var PANELS = { sand: '#E8C9B0', night: '#1E2A52' };
   var qp = new URLSearchParams(location.search), only = qp.get('panel');
   var LW = 139, LH = 99, W = 1800;
   var imgs = {};
@@ -35,13 +35,13 @@
       .concat([{ kind: 'parity', value: 'odd' }, { kind: 'parity', value: 'even' }]));
     R.push([{ kind: 'size', value: 'big', size: 'big', color: 'orange' }, { kind: 'size', value: 'small', size: 'small', color: 'orange', scale: 0.72 },
             { kind: 'size', value: 'big', size: 'big', color: 'blue' }, { kind: 'size', value: 'small', size: 'small', color: 'blue' },
-            { kind: 'size', value: 'big', size: 'big', animal: 'pig' }, { kind: 'size', value: 'small', size: 'small', animal: 'pig' }]);
+            { kind: 'size', value: 'big', size: 'big', animal: 'owl' }, { kind: 'size', value: 'small', size: 'small', animal: 'owl' }]);
     return R;
   }
 
   function cell(g, b, cx, cy, s, o) {
     var w = LW * s, h = LH * s, sc = BA.blockScale(b);
-    g.fillStyle = 'rgba(40,40,20,0.18)'; g.beginPath(); g.ellipse(cx, cy + h / 2 + 3, w * 0.5 * sc, 5 * s, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(80,50,20,0.18)'; g.beginPath(); g.ellipse(cx, cy + h / 2 + 3, w * 0.5 * sc, 5 * s, 0, 0, 7); g.fill();
     g.save(); g.translate(cx, cy + (h - h * sc) / 2);       // a small block rests on the same line
     BA.drawBlock(g, b, w, h, Object.assign({ dpr: DPR, img: img, id: o && o.id }, o || {}));
     g.restore();
@@ -56,15 +56,15 @@
     });
     // size samples (LH 70 / 80 / 90 / 99 / 110 — small phone … iPad) with an age-typical crate each: 3 colour, 4 eggs, 5 animal, 6 letter, 7 sum
     var ax = x0 + pad, samples = [[70, { kind: 'color', value: 'yellow', color: 'yellow' }], [80, { kind: 'dots', value: 4, n: 4 }],
-      [90, { kind: 'animal', value: 'sheep', animal: 'sheep' }], [99, { kind: 'letter', value: 'M', text: 'M' }], [110, { kind: 'text', value: '2 + 3', text: '2 + 3' }],
-      [70, { kind: 'shape', value: 'heart', shape: 'heart', color: 'pink' }], [70, { kind: 'dots', value: 5, n: 5 }], [70, { kind: 'animal', value: 'cat', animal: 'cat' }], [70, { kind: 'number', value: 7, n: 7, text: '7' }]];
+      [90, { kind: 'animal', value: 'camel', animal: 'camel' }], [99, { kind: 'letter', value: 'M', text: 'M' }], [110, { kind: 'text', value: '2 + 3', text: '2 + 3' }],
+      [70, { kind: 'shape', value: 'heart', shape: 'heart', color: 'pink' }], [70, { kind: 'dots', value: 5, n: 5 }], [70, { kind: 'animal', value: 'fox', animal: 'fox' }], [70, { kind: 'number', value: 7, n: 7, text: '7' }]];
     samples.forEach(function (sm, i) {
       var lh = sm[0], lw = Math.round(lh * 1.4);
       g.save(); g.translate(ax + lw / 2, y + 14 + 55); BA.drawBlock(g, sm[1], lw, lh, { dpr: DPR, img: img, id: i + 5 }); g.restore();
       ax += lw + 16;
     });
     y += 130;
-    // a stacked tower (grain seeds vary by id) on the pallet, with sunflowers on the LEFT side (as world.flowerOffsets places them)
+    // a stacked tower (speckle seeds vary by id) on the stone slab, with cactus flowers on the LEFT side (as world.flowerOffsets places them)
     var bx = x0 + pad + 120, by = y + 6 * LH + 40;
     g.save(); g.translate(bx, by + 2); BA.drawPlate(g, LW * 1.25, LH * 0.3); g.restore();
     ['red', 'yellow', 'blue', 'green', 'purple', 'orange'].forEach(function (c, i) {
@@ -72,24 +72,29 @@
     });
     var fh = Math.round(0.8 * LH);
     for (var fi = 0; fi < 6; fi++) { g.save(); g.translate(bx - LW / 2 - 0.55 * 0.19 * fh, by - fi * LH - LH / 2 + 0.29 * fh); BA.drawFlower(g, fh, fi < 4 ? 1 : 0, 0, 0.4 + fi); g.restore(); }
-    // sunflower states: lit 0→1, out 0→1 (1x) and 3x
+    // flower states: lit 0→1, out 0→1 (1x) and 3x
     var cx = x0 + 330, py = by - 520, h1 = fh;
     [0, 0.25, 0.5, 0.75, 1].forEach(function (l, i) { g.save(); g.translate(cx + i * 46, py); BA.drawFlower(g, h1, l, 0, i * 0.37); g.restore(); });
     [0.1, 0.25, 0.4, 0.6, 0.8, 0.92].forEach(function (o, i) { g.save(); g.translate(cx + (i + 5) * 46, py); BA.drawFlower(g, h1, 1, o, 0.2 + i * 0.13); g.restore(); });
     [[0, 0], [0.5, 0], [1, 0], [1, 0.2], [1, 0.5]].forEach(function (st, i) { g.save(); g.translate(cx + 560 + i * 130, py - 10); g.scale(3, 3); BA.drawFlower(g, h1 * 0.6, st[0], st[1], 0.3 + i * 0.05); g.restore(); });
-    // the hoist hook: closed / half / open at s = 1 and s = 2, and holding a crate (crate top at HOOK.reach)
-    var hx0 = cx + 20, hy0 = by - 380, H = BA.HOOK || { reach: 66 };
-    [0, 0.5, 1].forEach(function (o, i) {
-      g.save(); g.translate(hx0 + i * 50, hy0); g.strokeStyle = '#8A6A44'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -30); g.lineTo(0, 0); g.stroke(); BA.drawHook(g, 1, o); g.restore();
-      g.save(); g.translate(hx0 + 190 + i * 90, hy0 - 20); g.strokeStyle = '#8A6A44'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 0); g.stroke(); BA.drawHook(g, 2, o); g.restore();
-    });
-    [[0, 0.0, 'red'], [0, 0.2, 'yellow'], [1, 0, 'green']].forEach(function (st, i) {
-      g.save(); g.translate(hx0 + 520 + i * 190, hy0 - 20); g.rotate(st[1]);
-      g.strokeStyle = '#8A6A44'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -40); g.lineTo(0, 0); g.stroke();
-      g.save(); g.translate(0, H.reach + LH / 2 + st[0] * 20); BA.drawBlock(g, { kind: 'color', value: st[2], color: st[2] }, LW, LH, { dpr: DPR, id: i }); g.restore();
-      BA.drawHook(g, 1, st[0]);
+    // the palm seesaw at rot −0.18 / 0 / +0.18 with a block on the pad and a coconut on the hit end; then s = 0.7 and a 3x coconut
+    var hx0 = cx + 40, hy0 = by - 330, SL = 330;
+    [-0.18, 0, 0.18].forEach(function (rot, i) {
+      var ox = hx0 + i * (SL + 40) + SL / 2, oy = hy0;
+      g.save(); g.translate(ox, oy);
+      g.fillStyle = 'rgba(80,50,20,0.15)'; g.fillRect(-SL / 2 - 20, BA.SEESAW.fulcrum, SL + 40, 3);
+      BA.drawSeesaw(g, SL, rot, 1);
+      var P = BA.seesawPoint(SL, rot, 1, 'pad'), H = BA.seesawPoint(SL, rot, 1, 'hit'), cr = 14;
+      g.save(); g.translate(P.x, P.y); g.rotate(rot); g.translate(0, -LH / 2);
+      BA.drawBlock(g, { kind: 'color', value: ['red', 'yellow', 'blue'][i], color: ['red', 'yellow', 'blue'][i] }, LW, LH, { dpr: DPR, id: i }); g.restore();
+      g.save(); g.translate(H.x + Math.sin(rot) * cr, H.y - Math.cos(rot) * cr); BA.drawCoconut(g, cr, i * 0.9); g.restore();
+      g.fillStyle = '#E33'; [P, H].forEach(function (q) { g.fillRect(q.x - 1.5, q.y - 1.5, 3, 3); });
       g.restore();
     });
+    g.save(); g.translate(hx0 + 3 * (SL + 40) + 130, hy0 - 40); BA.drawSeesaw(g, 220, 0.18, 0.7); g.restore();
+    [6, 10, 14, 20].forEach(function (r, i) { g.save(); g.translate(hx0 + 3 * (SL + 40) + 40 + i * 50, hy0 + 40); BA.drawCoconut(g, r, i); g.restore(); });
+    g.save(); g.translate(hx0 + 3 * (SL + 40) + 300, hy0 + 20); BA.drawCoconut(g, 45, 0.4); g.restore();
+    BA.drawHook(g, 1, 0);                                        // the removed hook: a no-op stub
     // glow / lift states
     [{ glow: 0.5 }, { glow: 1 }, { lift: 1 }, { glow: 1, lift: 1 }].forEach(function (o, i) {
       g.save(); g.translate(cx + 30 + LW / 2 + i * (LW + 50), by - 150); if (o.lift) g.scale(1.08, 1.08);
@@ -109,7 +114,7 @@
     // 3x row: colour, shape, dots 5, dots 8, number+dots 4, animal, letter
     var big = [{ kind: 'color', value: 'red', color: 'red' }, { kind: 'shape', value: 'star', shape: 'star', color: 'yellow' },
       { kind: 'dots', value: 5, n: 5 }, { kind: 'dots', value: 8, n: 8 }, { kind: 'number', value: 4, n: 4, text: '4', showDots: true },
-      { kind: 'animal', value: 'cow', animal: 'cow' }, { kind: 'letter', value: 'B', text: 'B' }, { kind: 'color', value: 'blue', color: 'blue' }];
+      { kind: 'animal', value: 'fox', animal: 'fox' }, { kind: 'letter', value: 'B', text: 'B' }, { kind: 'color', value: 'blue', color: 'blue' }];
     var s3 = 3;
     var per = Math.floor(W / (LW * s3 + 30));
     big.forEach(function (b, i) {

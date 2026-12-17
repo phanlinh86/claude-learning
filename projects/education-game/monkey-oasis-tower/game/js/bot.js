@@ -1,4 +1,4 @@
-/* Mimo's Farm Tower — OT.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Mimo's Oasis Tower — OT.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
  *   const bot = new OT.Bot(world, { skill: 0.8, seed: 1, think: [1.0, 2.4], tap: 0.75, bird: 0.6, poke: 0.03 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
@@ -6,12 +6,12 @@
  *   bot.finger           // { x, y, down } virtual finger in SCREEN logical px (debug overlay)
  *
  * Plays ONLY through the public input API, like a finger: after each `ask` it thinks U(think) s, then picks a resting
- * crate (the right one with p = skill — a glowing hint: p = max(skill, 0.9) — else a random other piece it has not tried
- * for this ask). With p = tap it TAPS it (pointerDown + pointerUp near the piece centre, ± 0.1·LW / LH: the barn hoist
- * carries it over), else
+ * block (the right one with p = skill — a glowing hint: p = max(skill, 0.9) — else a random other piece it has not tried
+ * for this ask). With p = tap it TAPS it (pointerDown + pointerUp near the piece centre, ± 0.1·LW / LH: the palm
+ * seesaw launches it onto the tower — world.seesaw / world.seesawPose()), else
  * it drags it in 6–10 moves (40–70 ms each) to a point near world.dropPoint() (± 0.15·LW, ± 0.2·LH), holds 0.1–0.25 s and lets go.
  * After a wrong bounce it waits for the tap lock and thinks again (0.6–1.4 s). With p = poke per ask it taps Mimo first
- * (the prompt is repeated). The robin (surprise, sitting on the top crate) is tapped with p = bird after 0.4–1.2 s. Talk: answers after
+ * (the prompt is repeated). The robin (surprise, sitting on the top block) is tapped with p = bird after 0.4–1.2 s. Talk: answers after
  * 1.0–2.2 s, right with p = skill (a glowing answer: p = max(skill, 0.95)).
  */
 (function (OT) {

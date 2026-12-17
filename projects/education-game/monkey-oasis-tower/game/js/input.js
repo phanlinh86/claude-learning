@@ -1,13 +1,13 @@
-/* Mimo's Farm Tower — OT.Input: one-finger tap (primary) and drag input + kid-proofing + parent hold-gate.
+/* Mimo's Oasis Tower — OT.Input: one-finger tap (primary) and drag input + kid-proofing + parent hold-gate.
  *
- * The child TAPS a wooden crate and the barn hoist lifts it up to the tower (the primary gesture); dragging it up over
- * the tower and letting go still works. Tap Mimo to hear the prompt again; tap the robin. Tap vs drag (< 24 px,
+ * The child TAPS a sandstone block and the palm seesaw flips it up onto the tower (the primary gesture); dragging it up over
+ * the tower and letting go still works. Tap Mimo to hear the prompt again; tap the sparrow. Tap vs drag (< 24 px,
  * < 0.35 s) is decided by OT.World.pointerUp — nothing here waits, debounces or swallows a quick tap: down and up are
  * delivered synchronously, and two quick taps in a row each get their own down/up (a new primary pointer recovers a
  * lost one instead of being ignored).
  * `down(x, y, ev)` fires SYNCHRONOUSLY inside pointerdown (no tap-vs-drag wait, no click delay); EVERY move of the SAME
- * finger then fires `move(x, y, ev)` synchronously — no throttling, no rAF batching, so the crate's spring-follow and
- * the velocity the world measures for the throw / pendulum tilt see every point the browser delivers (60 Hz, 120 Hz on
+ * finger then fires `move(x, y, ev)` synchronously — no throttling, no rAF batching, so the block's spring-follow and
+ * the velocity the world measures for the throw / seesaw tilt see every point the browser delivers (60 Hz, 120 Hz on
  * ProMotion iPads). Coalesced sub-frame points are NOT replayed: they would arrive with the same world time and a zero
  * dt would spike the measured velocity. `ev.timeStamp` is passed along for anyone who wants it. Lifting fires
  * `up(x, y, ev)` at the release point. The world decides what a press means (OT.World.pointerDown/Move/Up/cancelDrag).
@@ -28,7 +28,7 @@
  *   OT.Input.kidProof();                                  // once at boot; idempotent
  *   const off = OT.Input.holdButton(el, 1500, onDone, onProgress);   // onProgress(p), p = 0..1
  *
- * Still drag (playtest P1-2): when the active finger has moved < 20 px for 1.5 s (a thumb resting on a crate), a NEW
+ * Still drag (playtest P1-2): when the active finger has moved < 20 px for 1.5 s (a thumb resting on a block), a NEW
  * touch — even a second finger — takes over: cancel() fires for the old drag, then down() for the new finger. (The world
  * itself also cancels a drag held still for 6 s and emits `stillDrag`.)
  *
@@ -36,7 +36,7 @@
  * keeps flowing to the canvas); only ONE active pointer (extra fingers are ignored, they never steal a MOVING drag); targets
  * matching IGNORE (buttons, menus, HUD) are skipped on press; pointercancel / lostpointercapture / window blur / page
  * hide → cancel() exactly once (iOS fires pointercancel on system gestures: Control Centre, home swipe, a call) — the
- * world then sends the dragged crate home. If pointer capture is unavailable, moves/ups of the active finger that land
+ * world then sends the dragged block home. If pointer capture is unavailable, moves/ups of the active finger that land
  * on other elements are still delivered through window listeners, so a drag never gets stuck.
  * Falls back to touch + mouse events when PointerEvent is missing.
  */
@@ -44,7 +44,7 @@
   'use strict';
   var W = (typeof window !== 'undefined') ? window : {};
   var IGNORE = 'button, .screen, #hud, .no-game-input';
-  // A finger resting on a crate (an iPad thumb in the bottom row) must not freeze the game: once the active pointer has
+  // A finger resting on a block (an iPad thumb in the bottom row) must not freeze the game: once the active pointer has
   // moved < STILL_PX for STILL_MS, a NEW touch (even a second finger) takes over — the old drag is cancelled first.
   var STILL_MS = 1500, STILL_PX = 20;
   var FORM = 'input, textarea, select, [contenteditable="true"]';

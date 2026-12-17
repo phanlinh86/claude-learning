@@ -1,36 +1,36 @@
-// Mimo's Farm Tower: composed farm preview scenes + seam test + asset sheet (Playwright + canvas, no network).
+// Mimo's Oasis Tower: composed desert-oasis preview scenes + seam test + asset sheet (Playwright + canvas, no network).
 // Run after tools/art_env.js:   node tools/env_scenes.js [filter]
 // Writes docs/art/env_scene_<1556x720|960x720|720x1556>_<morning|noon|sunset|night>.png, docs/art/env_seams.png (each
-// tileable layer drawn twice side by side, seam marked + 4x zoom on the join), docs/art/env_sheet.png (hay bale, cloud
-// ride, beam, trolley, sails, sun, moon, clouds, particles on each sky) and prints seam scores + the RECIPE.
+// tileable layer drawn twice side by side, seam marked + 4x zoom on the join), docs/art/env_sheet.png (palm, rock, cloud
+// ride, sun, moon, clouds, particles on each sky) and prints seam scores + the RECIPE.
 //
 // RECIPE = what render.js should do (logical px; landscape H = 720, portrait W = 720). All layers bottom-anchored: screen
 // y of the layer's BOTTOM edge = bottom·H, scale k (1 landscape, 1.36 portrait) → drawn size 1200k × hk, tiled from the
 // centre (tile centre at W/2):
 //   sky gradient (DESIGN §3, 0 → 0.85H landscape / 0.78H portrait) → stars (night) → sun / moon → clouds (tinted) →
-//   far → FARFILL below far → mid → windmill_sails at the hub (every tile) → GROUNDFILL from mid bottom − 2 down →
-//   ground → beam + trolley + rope → hay bale (top y 18 at tower.baseTop) → crates → cloud ride + mango → Mimo → particles.
+//   far → FARFILL below far → mid → GROUNDFILL from mid bottom − 2 down → ground → palm (crown over the coconut end) →
+//   seesaw → sandstone rock (top y 18 at tower.baseTop) → blocks → cloud ride + mango → Mimo → particles.
 // Night needs no extra tint over the layers (darkness is baked in); if the renderer still wants one, keep it ≤ 0.12 and
 // apply it to sky/far/mid only (never the ground band under the crates, crates, Mimo or the bubble).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-const { GROUNDFILL, FARFILL, SKY, MOODS, WINDMILL_HUB } = require('./art_env.js');
+const { GROUNDFILL, FARFILL, SKY, MOODS, PALM } = require('./art_env.js');
 const ROOT = path.join(__dirname, '..');
 const A = path.join(ROOT, 'game/assets/default');
 const ART = path.join(ROOT, 'docs/art');
 
 const PARTS = ['sparkle', 'dew', 'pollen', 'petal', 'leaf', 'fluff', 'firefly', 'puff', 'dust', 'confetti_a', 'confetti_b', 'star', 'butterfly'];
-const ENV1 = ['cloud_a', 'cloud_b', 'cloud_c', 'sun', 'moon', 'rock', 'cloud_ride', 'beam', 'trolley', 'windmill_sails'];
+const ENV1 = ['cloud_a', 'cloud_b', 'cloud_c', 'sun', 'moon', 'rock', 'cloud_ride', 'palm'];
 const NAMES = [...ENV1.map(n => 'env/' + n), ...MOODS.flatMap(m => ['far', 'mid', 'ground'].map(l => `env/${l}_${m}`)), ...PARTS.map(p => 'particles/' + p)];
 const SRC = {}; for (const n of NAMES) SRC[n] = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(A, n + '.svg')).toString('base64');
 
-// per mood: sun/moon position (fraction of W, H), cloud tint [colour, amount] + alpha, stars, sails angle, particles
+// per mood: sun/moon position (fraction of W, H), cloud tint [colour, amount] + alpha, stars, particles
 const AMB = {
   morning: { sun: [0.13, 0.33, 1], moon: 0, stars: 0, cloud: ['#FFE3D2', 0.35], cloudA: 0.95, rot: 0.2, parts: [['dew', 6, 16], ['sparkle', 4, 18], ['butterfly', 2, 26]] },
-  noon: { sun: [0.66, 0.1, 1], moon: 0, stars: 0, cloud: ['#FFFFFF', 0], cloudA: 1, rot: 0.5, parts: [['pollen', 7, 16], ['butterfly', 3, 26], ['leaf', 3, 20]] },
-  sunset: { sun: [0.86, 0.42, 1], moon: 0, stars: 0, cloud: ['#FFC2A2', 0.45], cloudA: 0.95, rot: 0.8, parts: [['fluff', 6, 24], ['sparkle', 5, 14]] },
+  noon: { sun: [0.66, 0.1, 1], moon: 0, stars: 0, cloud: ['#FFFFFF', 0], cloudA: 1, rot: 0.5, parts: [['pollen', 8, 14], ['butterfly', 3, 26], ['leaf', 3, 20]] },
+  sunset: { sun: [0.86, 0.42, 1], moon: 0, stars: 0, cloud: ['#FFC2A2', 0.45], cloudA: 0.95, rot: 0.8, parts: [['fluff', 6, 26], ['pollen', 5, 12]] },
   night: { sun: 0, moon: [0.8, 0.14], stars: 1, cloud: ['#5A6496', 0.7], cloudA: 0.55, rot: 1.1, parts: [['firefly', 10, 22], ['star', 3, 16]] },
 };
 const RECIPE = {
@@ -41,7 +41,7 @@ const VPS = [[1556, 720], [960, 720], [720, 1556]];
 const COLORS = { red: ['#E84A4A', '#A8282E', '#F7A0A0'], blue: ['#3C8DE8', '#1F5BA8', '#A6CCF5'], yellow: ['#FFD23F', '#C99A12', '#FFEB9C'], green: ['#4CC26B', '#2A8343', '#A8E6B8'],
   orange: ['#FF9A2E', '#C4650C', '#FFCB8E'], purple: ['#8E44AD', '#6840A8', '#D2BDF3'] };
 
-function pageScene({ W, H, mood, R, sky, ground, farfill, src, amb, colors, hub }) {
+function pageScene({ W, H, mood, R, sky, ground, farfill, src, amb, colors, palm }) {
   const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
   return (async () => {
     const im = {}; for (const k of Object.keys(src)) im[k] = await load(src[k]);
@@ -57,8 +57,7 @@ function pageScene({ W, H, mood, R, sky, ground, farfill, src, amb, colors, hub 
     for (const [kk, x, y, s] of R.clouds) { const t = tinted(im['env/cloud_' + kk], amb.cloud[0], amb.cloud[1]); spr(t, x * W, y * H, 320 * s, amb.cloudA, 170 * s); }
     const tile = (name, bottom) => { const img = im[name], tw = img.width * k, th = img.height * k, byy = bottom * H; const x0 = (((W / 2 - tw / 2) % tw) + tw) % tw - tw; /* tile CENTRE at W/2 */ const xs = []; for (let x = x0 - tw; x < W; x += tw) { g.drawImage(img, Math.round(x), Math.round(byy - th), Math.ceil(tw) + 1, th); xs.push(x); } return { top: byy - th, xs }; };
     tile('env/far_' + mood, R.far); const fb = R.far * H; g.fillStyle = farfill; g.fillRect(0, fb - 1, W, H - fb + 1);
-    const mid = tile('env/mid_' + mood, R.mid);
-    for (const x of mid.xs) spr(im['env/windmill_sails'], x + hub.x * k, mid.top + hub.y * k, 220 * k, 1, 220 * k, amb.rot);
+    tile('env/mid_' + mood, R.mid);
     const mb = R.mid * H; g.fillStyle = ground; g.fillRect(0, mb - 2, W, H - mb + 2);
     tile('env/ground_' + mood, R.ground + 2 / H);
     // ---- DESIGN §2 layout stand-ins (age 4: S 124, LW 139, LH 99, no insets) ----
@@ -66,8 +65,20 @@ function pageScene({ W, H, mood, R, sky, ground, farfill, src, amb, colors, hub 
     const tx = portrait ? 0.58 * W : Math.max(0.42 * W, 400);
     const baseW = LW + 60, ks = baseW / 220;
     const baseTop = portrait ? groundY - LH - 150 : groundY - 98 * ks;
-    g.drawImage(im['env/rock'], tx - 130 * ks, baseTop - 18 * ks, 260 * ks, 120 * ks);
-    if (portrait) { g.fillStyle = '#C9A85E'; g.fillRect(tx - 10, baseTop + 98 * ks, 20, groundY - baseTop - 98 * ks); } // (portrait: the renderer decides the stand)
+    // sprites that are not baked per mood get the renderer's wash (ENV_NOTES): sunset #F2A878 0.15, night #262A64 (palm 0.4, rock 0.2)
+    const wash = (img, nightA) => mood === 'night' ? tinted(img, '#262A64', nightA) : mood === 'sunset' ? tinted(img, '#F2A878', 0.15) : img;
+    // palm seesaw stand-in (DESIGN §2): pivot right of the tower on the stand level, coconut end nearer the tower
+    const sw = { x: portrait ? tx + LW / 2 + 110 : tx + LW / 2 + 150, y: portrait ? groundY - LH - 40 : groundY - 20, len: 190, tilt: 0.18 };
+    const hitX = sw.x - Math.cos(sw.tilt) * sw.len / 2, hitY = sw.y - Math.sin(sw.tilt) * sw.len / 2;
+    const ph = portrait ? 0.36 * H : 0.6 * H, ps = Math.min(ph / 520, (sw.y - 40) / (palm.base.y - palm.crown.y + 40));
+    const pbx = hitX - (palm.crown.x - palm.base.x) * ps, pby = Math.min(groundY - 30, sw.y + 6);
+    g.drawImage(wash(im['env/palm'], 0.4), pbx - palm.base.x * ps, pby - palm.base.y * ps, 300 * ps, 520 * ps);
+    g.save(); g.translate(sw.x, sw.y); g.fillStyle = '#CDB38A'; g.strokeStyle = '#8E7656'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(-26, 44); g.lineTo(26, 44); g.closePath(); g.fill(); g.stroke();
+    g.rotate(sw.tilt); g.fillStyle = '#B98A5A'; g.strokeStyle = '#6E4A2C'; g.beginPath(); g.roundRect(-sw.len / 2, -14, sw.len, 14, 7); g.fill(); g.stroke();
+    g.fillStyle = '#C9B27E'; g.beginPath(); g.roundRect(sw.len / 2 - 56, -20, 52, 8, 4); g.fill(); g.stroke(); g.restore();
+    g.fillStyle = '#8A5A34'; g.beginPath(); g.arc(hitX + 6, hitY - 26, 12, 0, 7); g.fill();
+    g.drawImage(wash(im['env/rock'], 0.2), tx - 130 * ks, baseTop - 18 * ks, 260 * ks, 120 * ks);
+    if (portrait) { g.fillStyle = '#C9A872'; g.fillRect(tx - 10, baseTop + 98 * ks, 20, groundY - baseTop - 98 * ks); } // (portrait: the renderer decides the stand)
     const crate = (x, y, col, rot = 0) => {
       g.save(); g.translate(x, y); g.rotate(rot); const r = 0.16 * LH;
       g.lineWidth = 5; g.strokeStyle = col[1]; g.fillStyle = col[0]; g.beginPath(); g.roundRect(-LW / 2, -LH / 2, LW, LH, r); g.fill(); g.stroke();
@@ -86,16 +97,8 @@ function pageScene({ W, H, mood, R, sky, ground, farfill, src, amb, colors, hub 
     // tray: answer colours on the ground band
     const slots = [];
     if (portrait) { const x0 = LW / 2 + 20, x1 = W - LW / 2 - 20; for (let i = 0; i < 4; i++) slots.push([x0 + (x1 - x0) * i / 3, groundY - LH / 2 - 6]); }
-    else { const dx1 = tx + LW / 2 + 60; let x = dx1 + 30 + LW / 2, y = groundY - LH / 2 - 6, n = 0; while (n < 6) { if (x > W - LW / 2 - 16) { x = dx1 + 30 + LW / 2; y -= LH + 40; } slots.push([x, y]); x += LW + 20; n++; } }
+    else { const dx1 = tx + LW / 2 + (W > 1200 ? 240 : 60); let x = dx1 + 30 + LW / 2, y = groundY - LH / 2 - 6, n = 0; while (n < 6) { if (x > W - LW / 2 - 16) { x = dx1 + 30 + LW / 2; y -= LH + 40; } slots.push([x, y]); x += LW + 20; n++; } }
     slots.forEach(([x, y], i) => crate(x, y, col(3 + i)));
-    // the barn hoist: beam across the top, trolley over a hanging crate
-    const beamY = portrait ? 150 : 96, bx0 = 40, bx1 = W - 40, bs = 0.8;
-    g.save(); g.beginPath(); g.rect(bx0, 0, bx1 - bx0, H); g.clip(); for (let x = bx0; x < bx1; x += 600 * bs) g.drawImage(im['env/beam'], x, beamY - 30 * bs, 600 * bs, 60 * bs); g.restore();
-    g.fillStyle = 'rgba(0,0,0,0.15)'; g.beginPath(); g.arc(bx0, beamY, 6, 0, 7); g.arc(bx1, beamY, 6, 0, 7); g.fill();
-    const hx = portrait ? 0.3 * W : 0.25 * W, ropeEnd = beamY + (portrait ? 300 : 170);
-    g.drawImage(im['env/trolley'], hx - 40, beamY - 30, 80, 60);
-    g.strokeStyle = '#B08A5A'; g.lineWidth = 4; g.beginPath(); g.moveTo(hx, beamY + 22); g.lineTo(hx + 6, ropeEnd); g.stroke();
-    crate(hx + 8, ropeEnd + LH / 2 + 10, col(4), -0.06);
     // Mimo stand-in (oat cream, lilac overalls)
     const kh = portrait ? 300 : 330, kx = portrait ? 110 : 120, ky = portrait ? baseTop + 70 : groundY - 4;
     g.lineWidth = 4; g.strokeStyle = '#9C7B5C';
@@ -146,11 +149,13 @@ function pageSheet({ src, parts, skies }) {
     g.strokeStyle = 'rgba(220,0,0,0.8)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(40 + 40, 30 + 36); g.lineTo(40 + 480, 30 + 36); g.stroke(); // top y=18 (x2)
     g.fillStyle = 'red'; g.beginPath(); g.arc(40 + 260, 30 + 232, 4, 0, 7); g.fill(); // anchor (130,116)
     g.drawImage(im['env/cloud_ride'], 600, 20, 300, 300); g.beginPath(); g.arc(600 + 150, 20 + 45, 4, 0, 7); g.fill(); // (100,30)
-    g.drawImage(im['env/windmill_sails'], 940, 20, 220, 220); g.beginPath(); g.arc(1050, 130, 3, 0, 7); g.fill();
-    g.drawImage(im['env/trolley'], 1190, 40, 160, 120); g.beginPath(); g.arc(1190 + 80, 40 + 104, 3, 0, 7); g.fill(); // rope (40,52)
-    g.drawImage(im['env/beam'], 0, 300, 600, 60); g.drawImage(im['env/beam'], 600, 300, 600, 60); g.drawImage(im['env/beam'], 1200, 300, 600, 60);
-    g.drawImage(im['env/sun'], 40, 390, 200, 200); g.drawImage(im['env/moon'], 1200, 410, 160, 160);
-    ['cloud_a', 'cloud_b', 'cloud_c'].forEach((n, i) => g.drawImage(im['env/' + n], 250 + i * 320, 400, 300, 160));
+    // palm 1:1 with its anchors: trunk base (80,512), crown (210,90), coconuts
+    const px = 1070, py = 40; g.drawImage(im['env/palm'], px, py, 300, 520);
+    g.strokeStyle = 'rgba(220,0,0,0.5)'; g.lineWidth = 1; g.strokeRect(px, py, 300, 520);
+    g.fillStyle = 'red'; for (const [x, y] of [[80, 512], [210, 90]]) { g.beginPath(); g.arc(px + x, py + y, 4, 0, 7); g.fill(); }
+    g.fillStyle = 'blue'; for (const [x, y] of [[195, 110], [215, 118], [232, 108]]) { g.beginPath(); g.arc(px + x, py + y, 2.5, 0, 7); g.fill(); }
+    g.drawImage(im['env/sun'], 40, 330, 200, 200); g.drawImage(im['env/moon'], 900, 360, 160, 160);
+    ['cloud_a', 'cloud_b', 'cloud_c'].forEach((n, i) => g.drawImage(im['env/' + n], 240 + i * 220, 360, 220, 117));
     parts.forEach((p, i) => { const x = 40 + i * 104, y = 640; g.drawImage(im['particles/' + p], x, y, 64, 64); g.drawImage(im['particles/' + p], x + 16, y + 90, 32, 32); g.drawImage(im['particles/' + p], x + 16, y + 150, 32, 32); });
     return c.toDataURL('image/png');
   })();
@@ -167,14 +172,13 @@ function pageSheet({ src, parts, skies }) {
   for (const [W, H] of VPS) for (const m of MOODS) {
     const vp = `${W}x${H}`; if (only && !`${vp}_${m}`.includes(only)) continue;
     const R = H > W ? RECIPE.portrait : RECIPE.landscape;
-    save(await pg.evaluate(pageScene, { W, H, mood: m, R, sky: SKY[m], ground: GROUNDFILL[m], farfill: FARFILL[m], src: SRC, amb: AMB[m], colors: COLORS, hub: WINDMILL_HUB }), path.join(ART, `env_scene_${vp}_${m}.png`));
+    save(await pg.evaluate(pageScene, { W, H, mood: m, R, sky: SKY[m], ground: GROUNDFILL[m], farfill: FARFILL[m], src: SRC, amb: AMB[m], colors: COLORS, palm: PALM }), path.join(ART, `env_scene_${vp}_${m}.png`));
   }
   if (!only) {
     const list = MOODS.flatMap(m => [['env/far_' + m, 420, 200], ['env/mid_' + m, 380, 180], ['env/ground_' + m, 260, 40]]);
-    list.push(['env/beam', 60, 0]);
     const sm = await pg.evaluate(pageSeams, { src: SRC, list }); save(sm.url, path.join(ART, 'env_seams.png')); console.log(sm.scores.join('\n'));
     save(await pg.evaluate(pageSheet, { src: SRC, parts: PARTS, skies: MOODS.map(m => SKY[m]) }), path.join(ART, 'env_sheet.png'));
   }
   await b.close(); console.log('wrote', ART);
-  console.log('RECIPE', JSON.stringify({ landscape: RECIPE.landscape, portrait: RECIPE.portrait, hub: WINDMILL_HUB, groundfill: GROUNDFILL, farfill: FARFILL, sky: SKY }));
+  console.log('RECIPE', JSON.stringify({ landscape: RECIPE.landscape, portrait: RECIPE.portrait, palm: PALM, groundfill: GROUNDFILL, farfill: FARFILL, sky: SKY }));
 })().catch(e => { console.error(e); process.exit(1); });

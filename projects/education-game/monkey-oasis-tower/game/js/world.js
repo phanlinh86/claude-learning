@@ -1,9 +1,9 @@
-/* Mimo's Farm Tower — OT.CONFIG + OT.World (headless, deterministic wooden-crate stacking on a farm; DESIGN §2, §5.2)
+/* Mimo's Oasis Tower — OT.CONFIG + OT.World (headless, deterministic sandstone-block stacking at a desert oasis; DESIGN §2, §5.2)
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, rot > 0 clockwise. Screen space = world space (no camera).
  *  update(dt) runs fixed sub-steps of cfg.step (1/120 s); at the START of every sub-step pieces / flying tower blocks / the
- *  bird / the hoist / Mimo's hop store their _p* values, the tower stores _ptheta, the goal _pmangoX/Y/_pcloudY.
+ *  bird / the seesaw (plank, coconut, palm sway) / Mimo's hop store their _p* values, the tower stores _ptheta, the goal _pmangoX/Y/_pcloudY.
  *  Render v = _v + (v − _v)·alpha (use the pose helpers: they interpolate).
  *
  *  BLOCK SIZE: layout.LW × layout.LH (= round(1.12·S) × round(0.80·S)); a small crate is 0.72× both (piece.bw × piece.bh).
@@ -13,10 +13,12 @@
  *    Draw order: w.drawOrder() (resting 2nd row → 1st row → hopping → the active piece on top, above the tower).
  *  TOWER: w.blockPose(i, alpha) → { x, y (centre), rot, sx, sy, alpha } of tower.blocks[i] (i = 0 bottom); draw like a
  *    piece. The stand (hay bale) top centre is (tower.x, tower.baseTop). Block i is rotated θ·(i+1)/n (the tower bends).
- *  BARN HOIST: layout.beam = {y (beam centre line), x0, x1}; w.hoistPose(alpha) → {x (trolley = rope top), y (rope top),
- *    hx, hy (rope end = top of the hook), rot (rope angle, same sign as piece.rot), ropeLen, open 0..1, phase, pieceId}.
- *    Draw: beam → trolley (rope leaves it at (x, y)) → rope line (x, y)–(hx, hy) → BlockArt.drawHook(ctx, LH/99, open) at
- *    (hx, hy) rotated rot → the hooked crate (it is a normal piece, state 'lift', z 4).
+ *  PALM SEESAW: layout.seesaw = {x, y (pivot top), len, padX, padY, hitX, hitY, tilt, s, base, box, padBox}, layout.palm =
+ *    {x, y (trunk base), crownX, crownY, h, s, r, spots, box, trunk}; w.seesawPose(alpha) → {x, y, rot, len, s, coco, crown,
+ *    phase, pieceId}: draw BlockArt.drawSeesaw(ctx, len, rot, s) at (x, y) (pivot top), the coconut(s) with
+ *    BlockArt.drawCoconut(ctx, r·grow, rot); w.palmPose(alpha) → {x, y, h, s, sway}: env/palm.svg scaled s about the trunk
+ *    base (art (80, 512)) rotated sway. The block on the seesaw is a normal piece (state 'lift', z 4, piece.see.phase
+ *    'hop' | 'pad' | 'ride' | 'fly').
  *  GOAL: w.cloudPose(alpha) → {x, y (= the ride-cloud top, anchor (100, 30) of env/cloud_ride.svg), s, alpha, pulse} | null;
  *    w.mangoPose(alpha) → {x, y (= mango bottom anchor (40, 86)), rot, sx, sy, alpha} | null (null once eaten: after 'munch').
  *  FLOWERS: w.flowerPose(j, alpha) → {x, y (flower BASE = anchor (24, 46) of flower.svg), rot, s (pop scale, overshoots), h, lit, out
@@ -70,24 +72,24 @@
     // ---- motion (physics) — real gravity, wooden crates (Koko's numbers unless named)
     g: 2600,                   // px/s² gravity (falls, hops, bounces, deal, clear, Mimo's super hop)
     gHome: 2600,               // ballistic arcs home (wrong bonk, missed drag)
-    // BARN HOIST (DESIGN §5.2): trolley on the beam, hook on a rope; the hooked crate is a damped pendulum of length L
-    //   φ'' = −(g/L)·sin φ + hoistCouple·(a/max(L, hoistLref))·cos φ − hoistDamp·φ',  a = hoistPushMax·tanh(a_trolley/hoistPushMax)
-    //   (φ = piece.rot; φ > 0 → the crate swings LEFT, behind a trolley rolling right). The rope + hook have give: the crate
-    // feels only part of the trolley's push, softly capped (a full-strength pendulum swings ≈ 1 rad on a 0.5 s run — far
-    // too wild for a toddler's eye). Tuned: landscape peaks 0.15–0.25 rad (max 0.28), portrait runs are short → a gentle sway.
-    beamPad: 40, beamGap: 6, beamGapBubble: 36, beamTopMin: 10, hoistAnchorDy: 34,   // rope top = beam.y + 34 (trolley art 80×60, rope leaves at (40, 52))
-    hoistHook: 0.30, ropeRest: 26, ropeMin: 24, hoistClear: 30,   // hook length × LH (rope end → crate top); empty rope; shortest rope; crate bottom ≥ 30 px over the top
-    hoistReach: [0.24, 0.42], hoistReachV: 4500,   // 'reach': trolley to the crate + hook down, T = clamp(min + max(|dx|, |dy|)/v)
-    hoistReel: [0.30, 0.62], hoistReelV: 2600,     // 'reel': the rope shortens (ease-out) until the crate hangs at the drop height
-    hoistTravel: [0.40, 0.80], hoistTravelV: 1700, hoistTrolleyA: 6000, hoistTravelDelay: 0.06,   // the trolley rolls (min-jerk) to dropPoint().x, starting just after lift-off
-    hoistCouple: 0.75, hoistPushMax: 2500, hoistLref: 280, hoistDamp: 4.6, hoistMaxRot: 0.35, hookCouple: 0.2,
-    hoistLetX: 4, hoistLetTh: 0.08, hoistMax: 1.6, hoistBack: 0.3, hookClose: 0.08, hookOpenTime: 0.12,
-    trackOmega: 14, parkTime: 0.8,                 // trolley follows the live drop x (sway) after its run; parks over the tray between asks
-    parkGoalHalfW: 80, parkClear: 50,              // … ≥ max(LW/2, 80) + 50 px off the tower axis: the trolley (±40) never hides the mango + cloud (±75)
+    // PALM SEESAW (DESIGN §2, §5.2): hop onto the pad → a coconut drops from the palm onto the other end (thunk) → the plank
+    //   snaps over and launches the block on a solved ballistic arc (one somersault) onto dropPoint() → the normal gravity
+    //   fall / land. Geometry mirrors OT.BlockArt.drawSeesaw (SEESAW = thick 18, padH 8, padW 150, padInset 4, hitInset 26,
+    //   fulcrum 44; × s = LH/99). Rest: the block end (+x, away from the tower) DOWN at +seesawTilt.
+    seesawLen: 1.30, seesawTilt: 0.18, seesawThick: 18, seesawPadH: 8, seesawPadW: 150, seesawPadInset: 4, seesawHitInset: 26, seesawFulcrum: 44,
+    seesawGround: 4, seesawTrayGap: 6, rockHalf: 0.545, standDy: 0.445,   // landscape: base on groundY − 4; portrait: the rock's foot (baseTop + 0.445·baseW), above the tray
+    seesawRockGap: 6, seesawDropGap: 4, seesawEdge: 6, seesawSlotGap: 14, mimoGapPort: 12,   // clearances (px)
+    hopTime: [0.28, 0.36], hopV: 2400, hopApex: 60,            // 'hop': ballistic arc onto the pad, apex ≥ 60 px over the higher end; T = clamp(0.28 + dist/2400)
+    cocoDelay: 0.04, cocoG: 2600, cocoRest: 0.35, cocoKick: 120, cocoRollFade: 0.3, cocoLife: 2.2, cocoGrow: 0.4, cocoMaxFall: 0.7,
+    palmFall: 0.35, palmMinS: 0.45, palmMaxS: 0.95,           // the palm scale ps (= palm.h / 520) is set so the coconut falls ≈ 0.35 s
+    launchDelay: 0.03, launchT: [0.55, 0.75], launchApex: 35, flipEnd: 0.75,   // arc onto dropPoint(): T in [0.55, 0.75], apex ≈ 35 px over it; 2π done by 75 %
+    plankIdle: [9, 0.45], plankDip: [18, 0.5], plankSnap: [30, 0.35], dipKick: 1.6, snapKick: -14, snapHold: 0.25, plankMin: -0.32, plankMax: 0.27,
+    sendMax: 2.4,              // safety: a send never lasts longer than this (s) before the block is in the normal fall
+    palmSway: [0.015, 0.21, 0.008, 0.53], palmBreeze: 0.04, palmGust: 0.09, palmOmega: 5, palmZeta: 0.4,
     dragOmega: 30, dragZeta: 0.8, dragLift: 1.08, liftOmega: 18, liftZeta: 0.6, grabClamp: 0.35,
     tiltK: 0.0007, tiltMax: 0.35, tiltOmega: 14, tiltZeta: 0.45,   // pendulum tilt while dragged (rad per px/s)
     tapMovePx: 24, tapTime: 0.35,   // a still press (< tapMovePx) is ALWAYS tap-to-send on a crate; tapTime only splits grab vs tap while held
-    liftSend: 0.6,             // a drag let go ≥ 0.6·LH above its home slot (and above the ground) beside the tower → the hoist sends it
+    liftSend: 0.6,             // a drag let go ≥ 0.6·LH above its home slot (and above the ground) beside the tower → the seesaw sends it
     stillMove: 10, stillTime: 6,
     fallKeepVx: 0.4, fallSteer: 14, landWithin: 0.18, fallRotRate: 8, fallLift: 30,   // landWithin × LW
     landSquash: 0.10, squashOmega: 22, squashZeta: 0.45, belowSquash: 0.04,   // wooden clonk: sy 0.90 → tiny overshoot → settled ≈ 0.3 s
@@ -137,7 +139,7 @@
     surpriseTypes: ['breeze', 'bird'],
     gustAfter: 1.1, gustPeak: 0.1, gustDir: -1, holdDelay: 0.3, holdTime: 1.5, holdDamp: 3, holdStiff: 1.5, windDecay: 1.2,
     // the robin: flies in from the right, lands ON the top crate (feet on its top surface, left part), bobs and pecks; it
-    // flutters aside while a crate is hoisted over / dropped onto the tower; leaves after birdStay or when tapped (loop)
+    // flutters aside while a block flies over / drops onto the tower; leaves after birdStay or when tapped (loop)
     birdDelay: [0.3, 0.8], birdIn: 1.2, birdStay: 4, birdOut: 1.2, birdLoop: 1.4, birdLoopR: 46, birdR: 64,
     birdSpin: [0.3, 1.05], birdSitDx: -0.15, birdFeetDy: 34, birdPeck: [1.0, 2.2], birdAsideDx: 0.5, birdAsidePx: 56, birdAsideDy: 40,
     birdHoverDx: 0.5, birdHoverPx: 44,   // (layout: the landscape bubble stops short of the bird's aside spot)
@@ -183,12 +185,26 @@
     return S;
   }
 
-  /** DESIGN §2 layout. maxN = the most blocks a tower of this age has (S is fixed for the session). */
+  /** The most choices an ask of this age shows (content: age 3: 2; 4–5: 3; 6–7: 4). */
+  function maxChoices(age) { return age <= 3 ? 2 : age <= 5 ? 3 : 4; }
+
+  /** DESIGN §2 layout. maxN = the most blocks a tower of this age has (S is fixed for the session). The seesaw + palm take
+   *  room on the tray side: when the tray then cannot hold the age's most choices in two rows (narrow landscape iPads at
+   *  ages 6–7) or the seesaw does not fit right of a portrait tower, S shrinks (≥ blockMin) until it does. */
   function computeLayout(W, H, ins, cfg, age, maxN) {
+    var cap = 1e9, L = null;
+    for (var guard = 0; guard < 40; guard++) {
+      L = layoutAt(W, H, ins, cfg, age, maxN, cap);
+      if (L.fits || L.S <= cfg.blockMin) break;
+      cap = L.S - 2;
+    }
+    return L;
+  }
+  function layoutAt(W, H, ins, cfg, age, maxN, cap) {
     ins = insOf(ins);
     var portrait = H > W, tall = H / W > cfg.tallRatio;
     var groundY = H - ins.bottom - (portrait ? cfg.groundPort : cfg.groundLand);
-    var S0 = cfg.blockS[age] || cfg.blockS[5], S, baseTop, tx, LH;
+    var S0 = Math.min(cfg.blockS[age] || cfg.blockS[5], cap), S, baseTop, tx, LH;
     if (portrait) {
       tx = cfg.towerFracPort * W;
       var bdy = tall ? cfg.baseDyPort : cfg.baseDyPortShort, room = tall ? cfg.topRoomPort : cfg.topRoomPortShort;
@@ -203,12 +219,19 @@
       S = fitS(S0, baseTop - ins.top - (wide ? cfg.topRoomWide : cfg.topRoomLand), maxN, cfg);
       LH = Math.round(cfg.layerH * S);
     }
-    var LW = Math.round(cfg.layerW * S);
-    var tower = { x: tx, baseTop: baseTop, baseW: LW + cfg.baseExtra };
-    var drop = { x0: tx - (LW / 2 + cfg.dropPad), x1: tx + LW / 2 + cfg.dropPad, y1: baseTop + cfg.dropBelow };
+    var LW = Math.round(cfg.layerW * S), fits = true;
     var mimo = portrait
       ? { x: ins.left + cfg.mimoXPort, y: baseTop + (tall ? cfg.mimoDyPort : cfg.mimoDyPortShort), h: cfg.mimoHPort }
       : { x: ins.left + cfg.mimoXLand, y: groundY - 4, h: W < cfg.mimoSmallW ? cfg.mimoHSmall : cfg.mimoHLand };
+    if (portrait) {   // the seesaw sits right of the tower base: move the tower left as far as it needs (never into Mimo)
+      var probe = seesawGeo({ portrait: true, LW: LW, LH: LH, groundY: groundY, tower: { x: tx, baseTop: baseTop, baseW: LW + cfg.baseExtra },
+        drop: { x1: tx + LW / 2 + cfg.dropPad, y1: baseTop + cfg.dropBelow } }, cfg);
+      var over = Math.max(probe.box.r, probe.padBox.r) - (W - ins.right - cfg.seesawEdge);
+      if (over > 0) tx -= over;
+      if (tx - LW / 2 - cfg.dropPad < mimo.x + cfg.mimoHalfW * mimo.h + cfg.mimoGapPort) fits = false;
+    }
+    var tower = { x: tx, baseTop: baseTop, baseW: LW + cfg.baseExtra };
+    var drop = { x0: tx - (LW / 2 + cfg.dropPad), x1: tx + LW / 2 + cfg.dropPad, y1: baseTop + cfg.dropBelow };
     var bx = ins.left + cfg.bubbleX;
     var bubble = portrait
       ? (tall ? { x: bx, y: ins.top + cfg.bubbleYPort, w: W - bx - ins.right - cfg.bubbleX, h: cfg.bubbleHPort }
@@ -236,22 +259,109 @@
     };
     L.lulu = mimo;   // deprecated alias (Lulu's name)
     setGoalY(L, cfg, maxN);
+    L.seesaw = seesawGeo(L, cfg);
+    L.palm = palmGeo(L, cfg);
+    L.tray = trayFor(L, cfg);
+    if (!portrait && (L.tray.fit1 < 1 || L.tray.fit1 + L.tray.fit2 < maxChoices(age))) fits = false;
+    if (Math.max(L.seesaw.box.r, L.seesaw.padBox.r) > W - ins.right - cfg.seesawEdge + 0.5) fits = false;
+    L.fits = fits;
     L.slots = slotsFor(L, cfg, 3);
-    L.beam = beamFor(L, cfg);
     return L;
   }
-  /** DESIGN §2 hoist beam: just under the HUD (and under the speech bubble when the bubble spans the trolley's run), but
-   *  high enough that a crate hanging on the shortest rope clears the tallest-but-one tower by hoistClear; never above
-   *  ins.top + beamTopMin. x0 … x1 = the safe width minus beamPad. */
-  function beamFor(L, cfg) {
-    var ins = L.ins, B = L.bubble, LW = L.LW, LH = L.LH, lo = L.tower.x - LW / 2, hi = L.tower.x + LW / 2, i;
-    for (i = 0; i < L.slots.length; i++) { lo = Math.min(lo, L.slots[i].x - LW / 2); hi = Math.max(hi, L.slots[i].x + LW / 2); }
-    var over = B.w > 0 && B.x < hi && B.x + B.w > lo;
-    // visual QA P2-1: in portrait the whole beam + trolley (≈ ±19 px) shows below a 2-line bubble (+16 px), never behind it
-    var want = Math.max(L.hud.y + L.hud.h + cfg.beamGap, over ? B.y + B.h + (L.portrait ? cfg.beamGapBubble : cfg.beamGap) : 0);
-    var maxY = L.tower.baseTop - (L.maxN - 1) * LH - cfg.hoistClear - LH - cfg.hoistHook * LH - cfg.ropeMin - cfg.hoistAnchorDy;
-    var y = Math.max(Math.round(ins.top + cfg.beamTopMin), Math.floor(Math.min(want, maxY)));
-    return { y: y, x0: ins.left + cfg.beamPad, x1: L.W - ins.right - cfg.beamPad, anchorY: y + cfg.hoistAnchorDy };
+  function rot2(x, y, a) { var c = Math.cos(a), s = Math.sin(a); return { x: x * c - y * s, y: x * s + y * c }; }
+  /** Pivot-relative plank points (mirrors OT.BlockArt.seesawPoint): 'pad' = centre of the pad's top surface (a resting
+   *  block's bottom-centre), 'hit' = the plank top where the coconut lands, 'start' / 'end' = the plank top at ∓len/2. */
+  function plankPoint(len, rot, s, which, cfg) {
+    var T = cfg.seesawThick * s, x, y;
+    if (which === 'pad') { var pw = Math.min(cfg.seesawPadW * s, 0.46 * len); x = len / 2 - cfg.seesawPadInset * s - pw / 2; y = -T - cfg.seesawPadH * s; }
+    else if (which === 'hit') { x = -len / 2 + cfg.seesawHitInset * s; y = -T; }
+    else if (which === 'start') { x = -len / 2; y = -T; }
+    else if (which === 'under') { x = 0; y = 0; }
+    else { x = len / 2; y = -T; }
+    return rot2(x, y, rot);
+  }
+  /** Axis-aligned box of a block (bw × bh) standing with its bottom-centre at pivot-relative pad point, rotated rot. */
+  function padBlockBox(len, rot, s, bw, bh, cfg) {
+    var p = plankPoint(len, rot, s, 'pad', cfg), xs = [], ys = [];
+    [[-bw / 2, 0], [bw / 2, 0], [-bw / 2, -bh], [bw / 2, -bh]].forEach(function (q) { var r = rot2(q[0], q[1], rot); xs.push(p.x + r.x); ys.push(p.y + r.y); });
+    return { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs), t: Math.min.apply(null, ys), b: Math.max.apply(null, ys) };
+  }
+  /** DESIGN §2 seesaw: on the ground (landscape) / the stand level above the tray (portrait), right of the tower's rock: the
+   *  plank's coconut end clears the rock, a block resting on the pad clears the drop zone. → layout.seesaw = { x, y (pivot top),
+   *  len, padX, padY (pad top centre at rest), hitX, hitY (plank top at the coconut spot, at rest), tilt, s, base (ground
+   *  line under the fulcrum), box (plank + fulcrum at rest), padBox (a full block resting on the pad, incl. the dip) }. */
+  function seesawGeo(L, cfg) {
+    var s = L.LH / 99, len = Math.round(cfg.seesawLen * L.LW), tilt = cfg.seesawTilt, T = L.tower;
+    var st = plankPoint(len, tilt, s, 'start', cfg), pb = padBlockBox(len, tilt, s, L.LW, L.LH, cfg), fH = cfg.seesawFulcrum * s;
+    var trayTop = L.groundY - cfg.slotLiftPort - L.LH - cfg.seesawTrayGap;
+    var base = L.portrait ? Math.min(T.baseTop + cfg.standDy * T.baseW, trayTop) : L.groundY - cfg.seesawGround;
+    // the empty plank stays below the drop zone (portrait: step down from the rock's foot when the tray leaves room)
+    var need = L.drop.y1 + 2 + fH - st.y + 4;
+    if (L.portrait && base < need) base = Math.min(need, trayTop);
+    base = Math.round(base);
+    var y = base - fH, below = y + st.y - 4 >= L.drop.y1;
+    var rockR = T.x + cfg.rockHalf * T.baseW, l0 = Math.min(st.x, -len / 2 * Math.cos(tilt));
+    var x = Math.max(rockR + cfg.seesawRockGap - l0, L.drop.x1 + cfg.seesawDropGap - pb.l, below ? -1e9 : L.drop.x1 + cfg.seesawDropGap + 4 - l0);
+    x = Math.round(x);
+    var pad = plankPoint(len, tilt, s, 'pad', cfg), hit = plankPoint(len, tilt, s, 'hit', cfg), en = plankPoint(len, tilt, s, 'end', cfg);
+    var pb2 = padBlockBox(len, tilt + cfg.plankMax - tilt, s, L.LW, L.LH, cfg), fw = 0.5 * 80 * s * 1.15;
+    return { x: x, y: y, len: len, tilt: tilt, s: s, base: base, padX: x + pad.x, padY: y + pad.y, hitX: x + hit.x, hitY: y + hit.y,
+      box: { l: x + Math.min(st.x, -len / 2 * Math.cos(tilt)) - 4, r: x + Math.max(en.x, len / 2 * Math.cos(tilt) + cfg.seesawThick * s * Math.sin(tilt)) + 4,
+        t: y + st.y - 4, b: base + 2 },
+      padBox: { l: x + Math.min(pb.l, pb2.l), r: x + Math.max(pb.r, pb2.r), t: y + Math.min(pb.t, pb2.t), b: y + Math.max(pb.b, pb2.b) },
+      fulcrumW: fw * 2 };
+  }
+  // palm.svg (0 0 300 520): trunk base (80, 512), crown centre (210, 90), coconuts (r 12) at (195,110), (215,118), (232,108),
+  // fronds inside x 4–296, y 4–330 (docs/art/ENV_NOTES.md). Offsets from the trunk base, × ps (= palm.h / 520):
+  var PALM_SPOTS = [[115, -402], [135, -394], [152, -404]], PALM_FROND = { l: -76, r: 216, t: -508, b: -182 }, PALM_CROWN = [130, -422];
+  /** DESIGN §2 palm: stands behind the seesaw on its ground line, leaning right so the middle coconut hangs right above the
+   *  coconut spot (crownX ≈ hitX). Scale ps: the coconut falls ≈ palmFall s onto the plank, clamped so the fronds stay below
+   *  the HUD / bubble band and never cover the (tallest tower's) goal box. → layout.palm = { x, y (trunk base), crownX, crownY,
+   *  h (= 520·ps, the art's height), s (= ps), r (coconut radius 12·ps), spots: [{x, y}] (the 3 hanging coconuts, no sway),
+   *  box (fronds), trunk: {x0, y0, x1, y1} }. */
+  function palmGeo(L, cfg) {
+    var Ss = L.seesaw, base = Ss.base, g = cfg.cocoG, fall = 0.5 * g * cfg.palmFall * cfg.palmFall;
+    // contact: the middle coconut's centre falls from base − 394·ps to hitY − 12·ps
+    var ps = (fall - (Ss.hitY - base)) / (394 - 12);
+    var gb = { l: L.tower.x - 90, t: L.goalY - L.goalH, r: L.tower.x + 90, b: L.goalY };
+    var obst = [kb(L.bubble), kb(L.hud), gb], ins = L.ins;
+    for (var it = 0; it < 6; it++) {
+      ps = clamp(ps, cfg.palmMinS, cfg.palmMaxS);
+      var x = Ss.hitX - PALM_SPOTS[1][0] * ps, fb = { l: x + PALM_FROND.l * ps, r: x + PALM_FROND.r * ps, t: base + PALM_FROND.t * ps, b: base + PALM_FROND.b * ps };
+      var top = ins.top + 6;
+      obst.forEach(function (o) { if (o.r > fb.l && o.l < fb.r && o.b + 4 > top) top = Math.max(top, o.b + 4); });
+      if (fb.t >= top - 1e-6) break;
+      ps = (base - top) / -PALM_FROND.t;
+    }
+    ps = clamp(ps, cfg.palmMinS, cfg.palmMaxS);
+    var px = Ss.hitX - PALM_SPOTS[1][0] * ps;
+    return { x: px, y: base, crownX: px + PALM_CROWN[0] * ps, crownY: base + PALM_CROWN[1] * ps, h: 520 * ps, s: ps, r: 12 * ps,
+      spots: PALM_SPOTS.map(function (q) { return { x: px + q[0] * ps, y: base + q[1] * ps }; }),
+      box: { l: px + PALM_FROND.l * ps, r: px + PALM_FROND.r * ps, t: base + PALM_FROND.t * ps, b: base + PALM_FROND.b * ps },
+      trunk: { x0: px, y0: base, x1: px + PALM_CROWN[0] * ps, y1: base + PALM_CROWN[1] * ps, w: 34 * ps } };
+  }
+  function kb(K) { return { l: K.x, t: K.y, r: K.x + K.w, b: K.y + K.h }; }
+  /** Landscape tray rows: row 1 on the ground right of the seesaw (and the block on its pad); row 2 (raised, on slabs) right
+   *  of the palm's fronds — lifted above a block on the pad when it would touch it. → {y1, a1, fit1, y2, a2, fit2, b} (a/b =
+   *  the first / last slot centre x a row may use). Portrait: null (one row across the width under the stand). */
+  function trayFor(L, cfg) {
+    if (L.portrait) return null;
+    var LW = L.LW, LH = L.LH, Ss = L.seesaw, Pm = L.palm, sp = LW + cfg.slotGap, b = L.W - L.ins.right - LW / 2 - cfg.slotEdge;
+    var trunk = { l: Pm.trunk.x0 - Pm.trunk.w / 2, r: Pm.trunk.x1 + Pm.trunk.w / 2, t: Pm.trunk.y1, b: Pm.trunk.y0 };
+    var obst = [Ss.box, Ss.padBox, Pm.box, trunk];
+    function start(yc) {
+      var e = L.drop.x1 + cfg.slotDropGap, t = yc - LH / 2, bt = yc + LH / 2;
+      obst.forEach(function (o) { if (o.b > t && o.t < bt) e = Math.max(e, o.r + cfg.seesawSlotGap); });
+      return e + LW / 2;
+    }
+    function fit(a) { return b + 1e-9 < a ? 0 : Math.floor((b - a) / sp + 1e-9) + 1; }
+    var y1 = L.groundY - LH / 2 - cfg.slotLift, y2 = y1 - LH - cfg.row2Gap;
+    if (y2 + LH / 2 > Ss.padBox.t - cfg.seesawTrayGap && Ss.padBox.r > L.drop.x1) {   // lift row 2 over a block on the pad if that frees room
+      var y2b = Ss.padBox.t - cfg.seesawTrayGap - LH / 2;
+      if (fit(start(y2b)) > fit(start(y2))) y2 = y2b;
+    }
+    var a1 = start(y1), a2 = start(y2);
+    return { y1: y1, a1: a1, fit1: fit(a1), y2: y2, a2: a2, fit2: fit(a2), b: b };
   }
   function goalYFor(L, cfg, n) { return L.tower.baseTop - n * L.LH - cfg.goalGap; }
   function setGoalY(L, cfg, n) { L.goalY = goalYFor(L, cfg, n); L.goal = { x: L.tower.x, y: L.goalY, cloudY: L.goalY - cfg.cloudLift }; }
@@ -270,20 +380,20 @@
 
   /** Resting centres of k choice blocks (full-size centres; a small block sits lower, bottom-aligned). */
   function slotsFor(L, cfg, k) {
-    var LW = L.LW, LH = L.LH, ins = L.ins, out = [], a, b, yr;
-    function row(m, y, r) {
+    var LW = L.LW, LH = L.LH, ins = L.ins, out = [];
+    function row(m, y, r, a, b) {
       var gap = m > 1 ? Math.min(LW + cfg.slotMaxGap, (b - a) / (m - 1)) : 0, w = gap * (m - 1), c = (a + b) / 2;
       for (var j = 0; j < m; j++) out.push({ x: c - w / 2 + j * gap, y: y, row: r });
     }
     if (L.portrait) {   // one row across the width under the stand
-      a = ins.left + LW / 2 + cfg.slotEdge; b = L.W - ins.right - LW / 2 - cfg.slotEdge;
-      row(k, L.groundY - LH / 2 - cfg.slotLiftPort, 0);
+      row(k, L.groundY - LH / 2 - cfg.slotLiftPort, 0, ins.left + LW / 2 + cfg.slotEdge, L.W - ins.right - LW / 2 - cfg.slotEdge);
       return out;
     }
-    yr = L.groundY - LH / 2 - cfg.slotLift; a = L.drop.x1 + cfg.slotDropGap + LW / 2; b = L.W - ins.right - LW / 2 - cfg.slotEdge;
-    var sp = LW + cfg.slotGap, fit = Math.max(1, Math.floor((b - a) / sp + 1e-9) + 1);
-    if (k <= fit) row(k, yr, 0);
-    else { row(fit, yr, 0); row(Math.min(fit, k - fit), yr - LH - cfg.row2Gap, 1); }
+    var Tr = L.tray || trayFor(L, cfg);
+    if (k <= Tr.fit1) { row(k, Tr.y1, 0, Tr.a1, Tr.b); return out; }
+    var m1 = Math.max(1, Tr.fit1);
+    row(m1, Tr.y1, 0, Tr.a1, Math.max(Tr.a1, Tr.b));
+    row(k - m1, Tr.y2, 1, Tr.a2, Math.max(Tr.a2, Tr.b));
     return out;
   }
 
@@ -310,7 +420,7 @@
     this.goal = null; this.flowers = []; this.bird = null; this.hintHand = null;
     this.mimo = { x: 0, y: 0, mood: 'idle', moodT: 0, blinkT: 3, blink: false, look: 0, lookX: 0, lookY: 0 };
     this.mimoHop = null;   // the SUPER HOP: { t, state 'crouch' | 'air' | 'land', dx, dy, rot, sx, sy, … } | null
-    this.hoist = null;     // the barn hoist (created by setViewport)
+    this.seesaw = null;    // the palm seesaw (created by setViewport)
     this.events = []; this.sessions = 0; this._idN = 0;
     this._idleN = 0; this._idleT = 0; this._idleGap = this.cfg.idleTime; this._lastHintT = -1e9; this.levelStartTime = 0;
     this._talkAskT = 0; this._talkAsks = 0; this._lockUntil = -1; this._press = null; this._softN = 0;
@@ -446,15 +556,6 @@
     }
     return { x: lerp(G._pmangoX, G.mangoX, alpha), y: lerp(G._pmangoY, G.mangoY, alpha), rot: lerp(G._pcrot || 0, G.crot || 0, alpha), sx: G.csx, sy: G.csy, alpha: 1 };
   };
-  /** The barn hoist for render: {x, y (rope top at the trolley), hx, hy (rope end = hook top), rot, ropeLen, open 0..1, phase, pieceId}. */
-  P.hoistPose = function (alpha) {
-    var Hs = this.hoist;
-    if (!Hs) return null;
-    alpha = alpha === undefined ? this.alpha : alpha;
-    var x = lerp(Hs._px, Hs.x, alpha), r = lerp(Hs._prot, Hs.rot, alpha), L = lerp(Hs._prope, Hs.ropeLen, alpha);
-    return { x: x, y: Hs.y, hx: x - L * Math.sin(r), hy: Hs.y + L * Math.cos(r), rot: r, ropeLen: L, open: Hs.hookOpen, phase: Hs.phase, pieceId: Hs.pieceId,
-      beam: this.layout.beam };
-  };
   /** Flower j: {x, y (base), rot, s (pop scale), lit, out, alpha} | null. */
   P.flowerPose = function (j, alpha) {
     var C = this.flowers[j];
@@ -502,8 +603,7 @@
     this.mimo.x = this.layout.mimo.x; this.mimo.y = this.layout.mimo.y;
     this.tower.x = this.layout.tower.x; this.tower.baseTop = this.layout.tower.baseTop;
     if (old) this._snapAll(old.LW);
-    this._resetHoist(this.hoist ? this.hoist.x : this.layout.tower.x);
-    this._parkHoist();
+    this._resetSeesaw();
   };
   P._slots = function (k) { return slotsFor(this.layout, this.cfg, k); };
   P._sizeOf = function (o, block) {
@@ -523,8 +623,8 @@
     var ps = this.pieces.slice();
     ps.forEach(function (p) {
       self._home(p);
-      // a hoisted crate lets go at once (the hoist resets in setViewport): right → it is on the tower, wrong → bonk, home
-      if (p.state === 'lift') { p.hoist = null; self._emit({ type: 'hookOpen', pieceId: p.id, x: p.x, y: p.y }); p.state = 'fall'; }
+      // a block on the seesaw finishes at once (the seesaw resets in setViewport): right → it is on the tower, wrong → bonk, home
+      if (p.state === 'lift') { p.see = null; p.state = 'fall'; }
       if (p.state === 'fall') {
         if (p.right) { self._land(p, 0.3); return; }
         self._bounce(p, 0.3);
@@ -568,8 +668,8 @@
     this.pieces = []; this.tower.blocks = []; this.tower.theta = this.tower._ptheta = this.tower.omega = 0;
     this.goal = null; this.flowers = []; this.bird = null; this.hintHand = null; this._press = null; this.wind = 0; this.blowT = 0;
     this.mimoHop = null;
-    var Hs = this.hoist;
-    if (Hs && Hs.pieceId) { Hs.pieceId = null; Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; Hs.open = 1; }
+    var Ss = this.seesaw;
+    if (Ss && Ss.pieceId) { Ss.pieceId = null; Ss.phase = 'settle'; Ss.spring = this.cfg.plankIdle; Ss.tgt = this.cfg.seesawTilt; }
   };
 
   P.startLevel = function (i) {
@@ -644,7 +744,7 @@
       var p = { id: self._newId('b'), block: b, askIdx: self.ask, choice: i, right: i === a.answer, slot: i, k: k,
         homeX: 0, homeY: 0, row: 0, bw: 0, bh: 0, side: 0, x: 0, y: 0, _px: 0, _py: 0, vx: 0, vy: 0, rot: 0, _prot: 0, rv: 0,
         sx: 1, sy: 1, _q: 0, _qv: 0, scale: 1, _sv: 0, alpha: 1, state: 'in', glow: 0, _glowT: 0, t: 0, z: 2,
-        delay: i * cfg.dealStagger, bounces: 0, arc: null, bubble: 0, hoist: null };
+        delay: i * cfg.dealStagger, bounces: 0, arc: null, bubble: 0, see: null };
       self._home(p);
       // drops in from above the screen into its slot (gravity, reaching it in ≈ dealFallTime), one little bounce
       p.x = p._px = p.homeX; p.y = p._py = p._fy = -p.bh;
@@ -653,7 +753,6 @@
       p.gIn = Math.max(cfg.g, 2 * dist / (cfg.dealFallTime * cfg.dealFallTime));
       self.pieces.push(p); ids.push(p.id);
     });
-    this._parkHoist();
     this._gateT = 0;
     this._emit({ type: 'deal', ask: this.ask, n: k, pieces: ids });
   };
@@ -829,8 +928,8 @@
       this._emit({ type: 'drop', pieceId: p.id, x: p.x, y: p.y, right: p.right });
       return 'drop';
     }
-    // functional QA P2-1 (DESIGN §1 "the hoist takes it from there"): a crate clearly LIFTED off the tray (≥ liftSend·LH above its
-    // home) and let go above the ground — beside the tower, too far to fall onto it — is sent with the hoist (a wrong one is
+    // functional QA P2-1 (DESIGN §1 "the seesaw takes it from there"): a block clearly LIFTED off the tray (≥ liftSend·LH above its
+    // home) and let go above the ground — beside the tower, too far to fall onto it — is sent with the seesaw (a wrong one is
     // then a normal wrong answer). A drop back down onto the grass band stays a quiet hop home.
     if (p.homeY - p.y >= this.cfg.liftSend * this.layout.LH && p.y + p.bh / 2 < this.layout.groundY) {
       this._touch();
@@ -865,7 +964,7 @@
     p.state = 'home'; p.z = 3;
   };
   P._rest = function (p, snap) {
-    p.state = 'rest'; p.arc = null; p.vx = p.vy = 0; p.z = p.row ? 0 : 1; p.hoist = null;
+    p.state = 'rest'; p.arc = null; p.vx = p.vy = 0; p.z = p.row ? 0 : 1; p.see = null;
     if (snap) { p.x = p._px = p.homeX; p.y = p._py = p.homeY; p.rot = p._prot = 0; p.rv = 0; p.scale = 1; p._sv = 0; p._q = p._qv = 0; p.sx = p.sy = 1; p.alpha = 1; }
   };
   P._softTap = function () {
@@ -874,175 +973,248 @@
     if (n === k) this._doHint(false); else if (n > k && n % k === 0) this._autoHint(false);
   };
   P._beeAway = function () { var B = this.bird; if (B && (B.state === 'in' || B.state === 'sit')) { B.state = 'away'; B.t = 0; this._beeAwayGeo(B); } };
-  /** Legacy name (assisted stack): now the barn hoist. */
+  /** Legacy name (assisted stack): now the palm seesaw. */
   P._toss = function (p) { this._send(p, true); };
 
-  // ---------------------------------------------------------------- the barn hoist (DESIGN §5.2)
-  /** Parks the empty hoist (rope reeled in) at x on the beam: after a re-layout, at the start. */
-  P._resetHoist = function (x) {
-    var Bm = this.layout.beam, c = this.cfg;
-    x = clamp(+x || this.layout.tower.x, Bm.x0, Bm.x1);
-    this.hoist = { x: x, _px: x, vx: 0, ax: 0, y: Bm.anchorY, ropeLen: c.ropeRest, _prope: c.ropeRest, hookOpen: 1, pieceId: null, phase: null,
-      th: 0, om: 0, rot: 0, _prot: 0, t: 0, T: 0, mv: null, _track: false, _rope0: c.ropeRest, _ropeTo: c.ropeRest, reel: null };
+  // ---------------------------------------------------------------- the PALM SEESAW (DESIGN §2, §5.2)
+  /** Idle seesaw (block end down at the rest tilt, empty, all 3 coconuts in the crown): at the start, after a re-layout. */
+  P._resetSeesaw = function () {
+    var c = this.cfg, Ss = this.seesaw;
+    var sway = Ss ? Ss.sway : 0, sends = Ss ? Ss.sends : 0;
+    this.seesaw = { rot: c.seesawTilt, _prot: c.seesawTilt, om: 0, tgt: c.seesawTilt, spring: c.plankIdle, phase: null, t: 0, holdT: 0,
+      pieceId: null, coco: null, crown: [{ grow: 1 }, { grow: 1 }, { grow: 1 }], sends: sends, sway: sway, _psway: sway, swayV: 0, _gust: 0 };
   };
-  /** Between asks (and as soon as the empty hook is reeled back up) the trolley rolls over the middle of the tray (shorter
-   *  reach for the next tap) — but never over the goal box (visual QA P1-1: the parked hook hid the golden mango): its x
-   *  keeps ≥ parkClear of the tower axis, on the tray's side when there is room, else on the other side. */
-  P._parkHoist = function () {
-    var Hs = this.hoist, L = this.layout;
-    if (!Hs || Hs.pieceId || (Hs.phase && Hs.phase !== 'back')) return;   // (the empty hook may roll off while it reels up)
-    var xs = this.pieces.filter(function (p) { return p.state === 'in' || p.state === 'rest' || p.state === 'home'; }).map(function (p) { return p.homeX; });
-    var x = xs.length ? (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2 : Hs.x;
-    var tx = L.tower.x, k = Math.max(L.LW / 2, this.cfg.parkGoalHalfW) + this.cfg.parkClear;
-    if (Math.abs(x - tx) < k) {
-      var side = xs.length ? (x >= tx ? 1 : -1) : (L.portrait ? -1 : 1), xa = tx + side * k;
-      if (xa < L.beam.x0 || xa > L.beam.x1) xa = tx - side * k;
-      x = xa;
-    }
-    x = clamp(x, L.beam.x0, L.beam.x1);
-    if (Math.abs(x - Hs.x) < 2) return;
-    Hs.mv = { x0: Hs.x, x1: x, t: 0, T: this.cfg.parkTime, delay: 0 }; Hs._track = false;
+  /** World point of a plank spot ('pad' | 'hit' | 'start' | 'end') for the plank angle rot. */
+  P._plankPt = function (which, rot) {
+    var S = this.layout.seesaw, q = plankPoint(S.len, rot === undefined ? this.seesaw.rot : rot, S.s, which, this.cfg);
+    return { x: S.x + q.x, y: S.y + q.y };
   };
-  /** Where the trolley rolls to: above the tower top's resting x (the sway is left to the fall steering, so the trolley
-   *  does not wiggle after a swaying tall tower) → {x, y (= dropPoint().y)}. */
-  P._hoistDrop = function () {
-    var T = this.tower, live = this._liveCount(), dp = this.dropPoint();
-    return { x: T.x + (live ? T.blocks[live - 1].dx : 0), y: dp.y };
+  /** Where a block of height bh stands on the pad (centre) for the plank angle rot → {x, y, rot}. */
+  P._onPad = function (bh, rot) {
+    var pt = this._plankPt('pad', rot), r = rot2(0, -bh / 2, rot);
+    return { x: pt.x + r.x, y: pt.y + r.y, rot: rot };
   };
-  /** The height the hooked crate's centre is reeled up to: the drop point, unless the rope would get shorter than ropeMin. */
-  P._hangY = function (p) {
-    var c = this.cfg, Hs = this.hoist;
-    return Math.max(this.dropPoint().y, Hs.y + c.ropeMin + c.hoistHook * this.layout.LH + p.bh / 2);
+  /** The hanging coconut j in the crown (with the palm's sway about the trunk base) → {x, y}. */
+  P._spot = function (j, sway) {
+    var Pm = this.layout.palm, q = Pm.spots[j], r = rot2(q.x - Pm.x, q.y - Pm.y, sway === undefined ? this.seesaw.sway : sway);
+    return { x: Pm.x + r.x, y: Pm.y + r.y };
   };
-  /** Trolley motion this step: a min-jerk run (x1 === null: towards the live drop x), then (while _track) a critically
-   *  damped follow of the live drop x (the tower sways). Sets Hs.ax (the push the pendulum feels). */
-  P._trolleyStep = function (Hs, h, live) {
-    var c = this.cfg, Bm = this.layout.beam, mv = Hs.mv;
-    if (mv) {
-      mv.t += h;
-      var u = (mv.t - mv.delay) / mv.T, x1 = mv.x1 === null ? (live === null ? Hs.x : live) : mv.x1;
-      var x = clamp(mv.x0 + (x1 - mv.x0) * mjerk(u), Bm.x0, Bm.x1), v = (x - Hs.x) / h;
-      Hs.ax = (v - Hs.vx) / h; Hs.vx = v; Hs.x = x;
-      if (u >= 1) { Hs.mv = null; Hs._track = mv.x1 === null && live !== null; }
-    } else if (Hs._track && live !== null) {
-      var w = c.trackOmega, a = w * w * (live - Hs.x) - 2 * w * Hs.vx;
-      Hs.ax = a; Hs.vx += a * h; Hs.x = clamp(Hs.x + Hs.vx * h, Bm.x0, Bm.x1);
-    } else { Hs.ax = -Hs.vx / h; Hs.vx = 0; }
-    Hs.ax = clamp(Hs.ax, -30000, 30000);
+  /** Render: the seesaw {x, y (pivot top), rot (+ = the pad end down), len, s, coco: {x, y, rot, r, a, grow} | null (the
+   *  falling / bouncing / rolling coconut), crown: [{x, y, r, grow 0..1}] (the 3 hanging coconuts, swaying with the palm;
+   *  grow < 1 while one regrows), phase, pieceId}. */
+  P.seesawPose = function (alpha) {
+    var Ss = this.seesaw, S = this.layout.seesaw, Pm = this.layout.palm;
+    if (!Ss) return null;
+    alpha = alpha === undefined ? this.alpha : alpha;
+    var sway = lerp(Ss._psway, Ss.sway, alpha), K = Ss.coco, self = this, coco = null;
+    if (K && K.state !== 'gone') coco = { x: lerp(K._px, K.x, alpha), y: lerp(K._py, K.y, alpha), rot: lerp(K._prot, K.rot, alpha), r: K.r, a: K.a, grow: 1, state: K.state };
+    return { x: S.x, y: S.y, rot: lerp(Ss._prot, Ss.rot, alpha), len: S.len, s: S.s, coco: coco,
+      crown: Ss.crown.map(function (c, j) { var q = self._spot(j, sway); return { x: q.x, y: q.y, r: Pm.r, grow: c.grow }; }),
+      phase: Ss.phase, pieceId: Ss.pieceId };
   };
-  /** One step of the damped pendulum (length L): φ'' = −(g/L)·sin φ + couple·(a/L)·cos φ − damp·φ' (semi-implicit Euler). */
-  P._swingStep = function (Hs, h, L, couple) {
-    var c = this.cfg;
-    L = Math.max(20, L);
-    var aL = c.hoistPushMax, a = aL > 0 ? aL * Math.tanh(Hs.ax / aL) : Hs.ax;   // the rope's give: a soft cap on the push the crate feels
-    Hs.om += (-(c.g / L) * Math.sin(Hs.th) + couple * (a / Math.max(L, c.hoistLref)) * Math.cos(Hs.th) - c.hoistDamp * Hs.om) * h;
-    Hs.th += Hs.om * h;
-    if (Math.abs(Hs.th) > c.hoistMaxRot) { Hs.th = sgn(Hs.th) * c.hoistMaxRot; if (Hs.om * Hs.th > 0) Hs.om = 0; }
+  /** Render: the palm {x, y (trunk base = art (80, 512)), h (= 520·s), s (scale of env/palm.svg), sway (rad, + = clockwise:
+   *  the crown leans right; rotate the art about the trunk base)}. */
+  P.palmPose = function (alpha) {
+    var Pm = this.layout.palm, Ss = this.seesaw;
+    alpha = alpha === undefined ? this.alpha : alpha;
+    return { x: Pm.x, y: Pm.y, h: Pm.h, s: Pm.s, sway: Ss ? lerp(Ss._psway, Ss.sway, alpha) : 0 };
   };
-  P._stepHoist = function (h) {
-    var Hs = this.hoist, c = this.cfg;
-    if (!Hs) return;
-    Hs.t += h;
-    var p = Hs.pieceId ? this.pieceById(Hs.pieceId) : null, hookL = c.hoistHook * this.layout.LH;
-    if (Hs.pieceId && (!p || p.state !== 'lift')) {   // the crate left the hook some other way (round cleared …): reel up
-      p = null; Hs.pieceId = null;
-      if (Hs.phase === 'reach' || Hs.phase === 'reel') { Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; if (Hs.mv && Hs.mv.x1 === null) Hs.mv.x1 = Hs.x; Hs._track = false; }
-    }
-    var dp = (Hs.phase === 'reel' && p) || Hs._track ? this._hoistDrop() : null;
-    this._trolleyStep(Hs, h, dp ? dp.x : null);
-    switch (Hs.phase) {
-      case 'reach': {   // the trolley rolls over the crate while the hook drops on its rope to the crate's top
-        var u = Hs.t / Hs.T, q = p.hoist;
-        Hs.ropeLen = Hs._rope0 + (Hs._ropeTo - Hs._rope0) * mjerk(u);
-        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple);
-        Hs.rot = Hs.th * (1 - smooth(u));   // the empty hook's little swing dies out as it reaches the crate
-        // the crate waits (in its slot / where it was let go); a flick's drag tilt settles in the first half of the reach, so
-        // the hook always takes an upright crate (playtest P3-6: the drag tilt used to ride along up to the 0.35 cap)
-        p.x = q.x0; p.y = q.y0; p.rot = q.rot0 * (1 - smooth(Math.min(1, 2 * u))); p.rv = 0; p.vx = p.vy = 0;
-        q.t = Hs.t;
-        if (u >= 1) this._hoistHook(p);
-        break;
-      }
-      case 'reel': {    // the rope shortens; the trolley rolls to the drop x; the crate swings as a damped pendulum under it
-        var R = Hs.reel, ur = Hs.t / R.T, LcT = this._hangY(p) - Hs.y;
-        var Lc = R.L0 + (LcT - R.L0) * easeOut(ur);
-        this._swingStep(Hs, h, Lc, c.hoistCouple);
-        Hs.rot = Hs.th; Hs.ropeLen = Math.max(c.ropeMin * 0.5, Lc - hookL - p.bh / 2);
-        var nx = Hs.x - Lc * Math.sin(Hs.th), ny = Hs.y + Lc * Math.cos(Hs.th);
-        p.vx = (nx - p.x) / h; p.vy = (ny - p.y) / h; p.x = nx; p.y = ny; p.rot = Hs.th;
-        var ph = p.hoist; ph.phase = 'reel'; ph.t = Hs.t; ph.L = Lc; ph.th = Hs.th; ph.om = Hs.om; ph.tx = dp.x; ph.ty = Hs.y + LcT;
-        Hs.hookOpen = Math.max(0, Hs.hookOpen - h / c.hookClose);
-        var ready = ur >= 1 && Math.abs(Hs.x - dp.x) <= c.hoistLetX && Math.abs(Hs.th) < c.hoistLetTh;
-        if (ready || this.time - p._sentAt >= c.hoistMax - 1e-9) this._hoistLet(p);
-        break;
-      }
-      case 'let':       // the hook opens (the crate is already falling)
-        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
-        if (Hs.t >= c.hookOpenTime) { Hs.phase = 'back'; Hs.t = 0; Hs._rope0 = Hs.ropeLen; this._parkHoist(); }   // visual QA P1-1: roll off the goal at once
-        break;
-      case 'back': {    // the empty hook reels up to the beam
-        var ub = Hs.t / c.hoistBack;
-        Hs.ropeLen = Hs._rope0 + (c.ropeRest - Hs._rope0) * mjerk(ub);
-        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
-        if (ub >= 1) { Hs.phase = null; Hs.t = 0; Hs.ropeLen = c.ropeRest; this._parkHoist(); }   // visual QA P1-1: roll off the goal box
-        break;
-      }
-      default:          // parked: the little hook dangles (it swings a bit when the trolley rolls)
-        this._swingStep(Hs, h, Hs.ropeLen + hookL / 2, c.hookCouple); Hs.rot = Hs.th;
-    }
-    if (Hs.phase !== 'reel') Hs.hookOpen = Math.min(1, Hs.hookOpen + h / c.hookOpenTime);
-  };
-  /** Tap to send (also every assisted stack and a drag let go beside / below the top): the BARN HOIST picks the crate up —
-   *  'reach' (trolley over the crate + hook down, T = clamp(hoistReach[0] + max(|dx|, |dy|)/hoistReachV)) → 'hook' →
-   *  'reel' (pendulum) → 'hookOpen' → gravity fall onto the tower. Every other piece is locked meanwhile (phase 'drop'). */
+  /** Tap to send (also every assisted stack and a drag let go beside / below the top): THE PALM SEESAW — 'hop' (the block
+   *  hops onto the pad: event 'pad') → 'drop' (a coconut falls from the crown: 'cocoFall' … 'thunk') → 'launch' (the plank
+   *  snaps over, the block flies a solved ballistic arc with one somersault onto dropPoint(): 'launch') → the normal gravity
+   *  fall + land / bonk. Every other piece is locked meanwhile (phase 'drop'). */
   P._send = function (p, assisted) {
-    var c = this.cfg, Hs = this.hoist;
+    var c = this.cfg, Ss = this.seesaw;
     if (assisted) this.assists++;
     if (this._press && this._press.id === p.id) this._press = null;
-    if (Hs.pieceId && Hs.pieceId !== p.id) { var o = this.pieceById(Hs.pieceId); if (o && o.state === 'lift') this._hoistLet(o); }
-    p.state = 'lift'; p.z = 4; p.arc = null; p.vx = p.vy = 0; p.rv = 0; p.t = 0; p.bubble = 0; p._fadeOut = p._fadeOut || false;
+    if (Ss.pieceId && Ss.pieceId !== p.id) { var o = this.pieceById(Ss.pieceId); if (o && o.state === 'lift') this._seesawRelease(o); }
+    p.state = 'lift'; p.z = 4; p.arc = null; p.rv = 0; p.t = 0; p.bubble = 0; p._fadeOut = p._fadeOut || false;
     p._sentAt = this.time;
-    var ropeTo = Math.max(c.ropeMin, p.y - p.bh / 2 - Hs.y - c.hoistHook * this.layout.LH);
-    var T = clamp(c.hoistReach[0] + Math.max(Math.abs(p.x - Hs.x), Math.abs(ropeTo - Hs.ropeLen)) / c.hoistReachV, c.hoistReach[0], c.hoistReach[1]);
-    Hs.pieceId = p.id; Hs.phase = 'reach'; Hs.t = 0; Hs.T = T; Hs._rope0 = Hs.ropeLen; Hs._ropeTo = ropeTo; Hs._track = false;
-    Hs.mv = { x0: Hs.x, x1: p.x, t: 0, T: T, delay: 0 };
-    p.hoist = { phase: 'reach', t: 0, tx: p.x, ty: p.y, L: 0, th: 0, om: 0, x0: p.x, y0: p.y, rot0: p.rot };
-    this._setPhase('drop');   // (the robin stays: it flutters aside while the crate comes down)
+    // the hop: a ballistic arc (apex ≥ hopApex over the higher end) onto the pad, the block straightening to the plank angle
+    var tgt = this._onPad(p.bh, c.seesawTilt), dx = tgt.x - p.x, dy = tgt.y - p.y;
+    var T = clamp(c.hopTime[0] + hyp(dx, dy) / c.hopV, c.hopTime[0], c.hopTime[1]);
+    var apex = Math.min(p.y, tgt.y) - c.hopApex, up = Math.sqrt(2 * Math.max(1, p.y - apex)), dn = Math.sqrt(2 * Math.max(1, tgt.y - apex));
+    var g = Math.pow((up + dn) / T, 2), t1 = up / Math.sqrt(g);
+    p.see = { phase: 'hop', t: 0, T: T, g: g, x0: p.x, y0: p.y, vx: dx / T, vy: -g * t1, rot0: p.rot, tx: tgt.x, ty: tgt.y };
+    p.vx = p.see.vx; p.vy = p.see.vy;
+    Ss.pieceId = p.id; Ss.phase = 'hop'; Ss.t = 0; Ss.sends++;
+    this._setPhase('drop');   // (the bird stays: it flutters aside while the block flies)
   };
-  /** The hook reaches the crate top and clicks on: 'hook' + 'creak'; the reel + the trolley run start. */
-  P._hoistHook = function (p) {
-    var c = this.cfg, Hs = this.hoist, dp = this._hoistDrop();
-    Hs.phase = 'reel'; Hs.t = 0; Hs.th = 0; Hs.om = 0; Hs.rot = 0; Hs.x = p.x; Hs.vx = 0; Hs.ax = 0;
-    p.rot = p._prot = 0; p.rv = 0;   // (drag tilt reset: the pendulum starts from rest)
-    var L0 = p.y - Hs.y, LT = this._hangY(p) - Hs.y;
-    Hs.reel = { L0: L0, T: clamp(c.hoistReel[0] + Math.abs(L0 - LT) / c.hoistReelV, c.hoistReel[0], c.hoistReel[1]) };
-    var D = Math.abs(dp.x - Hs.x);   // run time: distance-scaled, and long enough that the peak push stays ≤ hoistTrolleyA (min-jerk peak a = 5.77·D/T²)
-    Hs.mv = { x0: Hs.x, x1: null, t: 0, T: clamp(Math.max(c.hoistTravel[0] + D / c.hoistTravelV, Math.sqrt(5.77 * D / c.hoistTrolleyA)), c.hoistTravel[0], c.hoistTravel[1]), delay: c.hoistTravelDelay };
-    p.hoist.phase = 'reel'; p.hoist.L = L0;
-    this._emit({ type: 'hook', pieceId: p.id, x: Hs.x, y: p.y - p.bh / 2 });
-    this._emit({ type: 'creak', pieceId: p.id, x: Hs.x });
+  /** The block lands on the pad: 'pad'; the plank dips; the coconut lets go a beat later. */
+  P._seesawPad = function (p) {
+    var c = this.cfg, Ss = this.seesaw;
+    p.see.phase = 'pad'; p.see.t = 0;
+    var q = this._onPad(p.bh, Ss.rot); p.x = q.x; p.y = q.y; p.rot = Ss.rot; p.vx = p.vy = 0;
+    Ss.phase = 'drop'; Ss.t = 0; Ss.spring = c.plankDip; Ss.tgt = c.seesawTilt; Ss.om += c.dipKick;
+    var pt = this._plankPt('pad');
+    this._emit({ type: 'pad', pieceId: p.id, x: pt.x, y: pt.y });
   };
-  /** The hook opens: the crate keeps its velocity and falls with gravity (steered onto the top). */
-  P._hoistLet = function (p) {
-    var Hs = this.hoist, top = this.towerTop();
-    if (Hs.mv && Hs.mv.x1 === null) Hs.mv.x1 = clamp(this._hoistDrop().x, this.layout.beam.x0, this.layout.beam.x1);
-    Hs._track = false; Hs.phase = 'let'; Hs.t = 0; Hs.pieceId = null;
-    if (p.y + p.bh / 2 > top.y - 4) p.y = top.y - 4 - p.bh / 2;   // (safety: the layout keeps the hanging crate ≥ hoistClear over the top)
-    this._emit({ type: 'hookOpen', pieceId: p.id, x: Hs.x, y: p.y - p.bh / 2 });
+  /** A coconut lets go of the crown (the spot right above the coconut end first, then the others in turn). */
+  P._cocoFall = function () {
+    var c = this.cfg, Ss = this.seesaw, Pm = this.layout.palm, j = [1, 0, 2][(Ss.sends - 1) % 3];
+    if (Ss.coco && Ss.coco.state !== 'gone') this._cocoGone(Ss.coco);   // (an old one still rolling: it is gone)
+    var st = this._spot(j), hit = this._plankPt('hit'), Tf = Math.sqrt(2 * Math.max(10, hit.y - Pm.r - st.y) / c.cocoG);
+    Ss.crown[j].grow = 0; Ss.crown[j].wait = true;
+    Ss.coco = { x: st.x, y: st.y, _px: st.x, _py: st.y, vx: (hit.x - st.x) / Tf, vy: 0, rot: 0, _prot: 0, r: Pm.r, a: 1, state: 'fall', t: 0, spot: j, ground: false };
+    this._emit({ type: 'cocoFall', x: st.x, y: st.y, spot: j });
+  };
+  P._cocoGone = function (K) {
+    var Ss = this.seesaw;
+    K.state = 'gone'; K.a = 0;
+    var C = Ss.crown[K.spot];
+    if (C && C.wait) { C.wait = false; C.grow = 0; C.growing = true; var q = this._spot(K.spot); this._emit({ type: 'cocoGrow', x: q.x, y: q.y, spot: K.spot }); }
+  };
+  /** The coconut hits the plank's coconut end: 'thunk'; the plank snaps over and the block launches. */
+  P._thunk = function (p) {
+    var c = this.cfg, Ss = this.seesaw, K = Ss.coco;
+    if (K) {
+      K.state = 'bounce'; K.t = 0; K.hitNow = false;
+      this._emit({ type: 'thunk', x: K.x, y: K.y + K.r, impact: clamp(K.vy / 1200, 0, 1) });
+      K.vy = -c.cocoRest * Math.abs(K.vy); K.vx = c.cocoKick;
+    } else this._emit({ type: 'thunk', x: this._plankPt('hit').x, y: this._plankPt('hit').y, impact: 0 });
+    Ss.phase = 'launch'; Ss.t = 0; Ss.spring = c.plankSnap; Ss.tgt = -c.seesawTilt; Ss.om += c.snapKick; Ss.holdT = c.snapHold;
+    if (p) { p.see.phase = 'ride'; p.see.t = 0; }
+  };
+  /** The block leaves the pad: a ballistic arc (g) onto dropPoint() with flight time T ∈ launchT (apex ≈ launchApex over the
+   *  drop point, kept under the HUD / bubble band where possible) and one somersault; 'launch'. */
+  P._launch = function (p) {
+    var c = this.cfg, L = this.layout, g = c.g, D = this.dropPoint(), x0 = p.x, y0 = p.y;
+    function Tof(a) { var ap = D.y - a; return Math.sqrt(2 * Math.max(0, y0 - ap) / g) + Math.sqrt(2 * Math.max(0, a) / g); }
+    // the band: the apex (block top) stays below the HUD / bubble when they span the flight's x range
+    var lo = Math.min(x0, D.x) - p.bw / 2, hi = Math.max(x0, D.x) + p.bw / 2, band = L.ins.top + 6;
+    [kb(L.hud), kb(L.bubble)].forEach(function (o) { if (o.r > lo && o.l < hi && o.b > band) band = o.b + 4; });
+    var aMax = Math.max(0, D.y - p.bh / 2 - band), a = Math.min(c.launchApex, aMax);
+    var aLo = 0, aHi, i;
+    if (Tof(a) < c.launchT[0]) { aHi = Math.max(a, aMax); if (Tof(aHi) <= c.launchT[0]) a = aHi; else { aLo = a; for (i = 0; i < 40; i++) { var m = (aLo + aHi) / 2; if (Tof(m) < c.launchT[0]) aLo = m; else aHi = m; } a = aHi; } }
+    else if (Tof(a) > c.launchT[1]) { aHi = a; aLo = 0; if (Tof(0) >= c.launchT[1]) a = 0; else { for (i = 0; i < 40; i++) { var m2 = (aLo + aHi) / 2; if (Tof(m2) > c.launchT[1]) aHi = m2; else aLo = m2; } a = aLo; } }
+    var ap = D.y - a, t1 = Math.sqrt(2 * Math.max(0, y0 - ap) / g), T = Math.max(0.2, Tof(a));
+    p.see = { phase: 'fly', t: 0, T: T, g: g, x0: x0, y0: y0, vx: (D.x - x0) / T, vy: -g * t1, rot0: p.rot, flipped: false, apex: ap };
+    p.vx = p.see.vx; p.vy = p.see.vy;
+    this._emit({ type: 'launch', pieceId: p.id, x: x0, y: y0, vx: p.vx, vy: p.vy, T: T, tx: D.x, ty: D.y });
+  };
+  /** The block reaches the drop point (or the safety timeout / a re-layout): into the normal gravity fall. */
+  P._seesawRelease = function (p) {
+    var Ss = this.seesaw;
+    if (Ss.pieceId === p.id) Ss.pieceId = null;
+    if (p.see && p.see.phase !== 'fly') {   // (cut short: from where it is, a fall from rest)
+      var top = this.towerTop();
+      if (p.y + p.bh / 2 > top.y - 4) { p.x = top.x; p.y = top.y - 4 - p.bh / 2; }
+      p.vx = 0; p.vy = 0;
+    }
+    if (Math.abs(p.rot) > Math.PI) { var k = Math.round(p.rot / TAU) * TAU; p.rot -= k; p._prot -= k; }
+    p.see = null;
     this._fall(p, true);
   };
-  /** A drag let go over the drop zone: it falls (gravity). Let go beside / below the top: the hoist takes it from there. */
+  /** Plank spring, the palm's sway, the coconut and the block riding the seesaw (one sub-step). */
+  P._stepSeesaw = function (h) {
+    var c = this.cfg, Ss = this.seesaw, L = this.layout, i;
+    if (!Ss) return;
+    Ss._prot = Ss.rot; Ss._psway = Ss.sway;
+    Ss.t += h;
+    // palm sway: a slow idle sway + the weather breeze + the gust (spring towards the wind)
+    var sw = c.palmSway, tm = this.time;
+    var idle = sw[0] * Math.sin(TAU * sw[1] * tm) + sw[2] * Math.sin(TAU * sw[3] * tm + 1) + c.palmBreeze * this.breeze * Math.sin(TAU * 0.3 * tm + 0.4);
+    Ss._gust += (c.palmGust * this.wind - Ss._gust) * Math.min(1, 3 * h);
+    var pw = c.palmOmega;
+    Ss.swayV += (pw * pw * (idle + Ss._gust - Ss.sway) - 2 * c.palmZeta * pw * Ss.swayV) * h; Ss.sway += Ss.swayV * h;
+    // the plank: an angular spring towards its target
+    if (Ss.phase === 'launch' && Ss.holdT > 0) { Ss.holdT -= h; if (Ss.holdT <= 0) { Ss.phase = 'settle'; Ss.spring = c.plankIdle; Ss.tgt = c.seesawTilt; } }
+    var w = Ss.spring[0], z = Ss.spring[1];
+    Ss.om += (w * w * (Ss.tgt - Ss.rot) - 2 * z * w * Ss.om) * h; Ss.rot += Ss.om * h;
+    if (Ss.rot > c.plankMax) { Ss.rot = c.plankMax; if (Ss.om > 0) Ss.om *= -0.3; }
+    if (Ss.rot < c.plankMin) { Ss.rot = c.plankMin; if (Ss.om < 0) Ss.om *= -0.3; }
+    if (Ss.phase === 'settle' && !Ss.pieceId && Math.abs(Ss.rot - c.seesawTilt) < 0.002 && Math.abs(Ss.om) < 0.02 && (!Ss.coco || Ss.coco.state === 'gone')) Ss.phase = null;
+    // the regrowing coconut
+    for (i = 0; i < 3; i++) { var C = Ss.crown[i]; if (C.growing) { C.grow = Math.min(1, C.grow + h / c.cocoGrow); if (C.grow >= 1) C.growing = false; } }
+    // the block on the seesaw
+    var p = Ss.pieceId ? this.pieceById(Ss.pieceId) : null;
+    if (Ss.pieceId && (!p || p.state !== 'lift' || !p.see)) { Ss.pieceId = null; p = null; if (Ss.phase === 'hop' || Ss.phase === 'drop') { Ss.phase = 'settle'; Ss.spring = c.plankIdle; Ss.tgt = c.seesawTilt; } }
+    if (p) this._stepRider(p, h);
+    this._stepCoco(h);
+  };
+  P._stepRider = function (p, h) {
+    var c = this.cfg, Ss = this.seesaw, A = p.see, u, q;
+    A.t += h;
+    if (this.time - p._sentAt > c.sendMax && A.phase !== 'fly') { this._seesawRelease(p); return; }
+    switch (A.phase) {
+      case 'hop': {   // analytic arc; the target eases onto the live pad (the plank may still be settling)
+        var t = Math.min(A.t, A.T); u = t / A.T;
+        q = this._onPad(p.bh, Ss.rot);
+        var bx = A.x0 + A.vx * t, by = A.y0 + A.vy * t + 0.5 * A.g * t * t, e = smooth(u);
+        p.x = bx + (q.x - A.tx) * e; p.y = by + (q.y - A.ty) * e;
+        p.vx = A.vx; p.vy = A.vy + A.g * t;
+        p.rot = lerp(A.rot0, Ss.rot, smooth(Math.min(1, u * 1.25)));
+        if (A.t >= A.T) this._seesawPad(p);
+        break;
+      }
+      case 'pad':   // resting on the pad (the plank dips); the coconut drops
+        q = this._onPad(p.bh, Ss.rot); p.x = q.x; p.y = q.y; p.rot = Ss.rot; p.vx = p.vy = 0;
+        if (!A.coco && A.t >= c.cocoDelay) { A.coco = true; this._cocoFall(); }
+        if (A.coco && Ss.phase === 'drop' && (!Ss.coco || Ss.coco.hitNow || Ss.coco.state !== 'fall' || A.t >= c.cocoDelay + c.cocoMaxFall)) this._thunk(p);
+        break;
+      case 'ride':   // the plank snaps over: the block rides the pad for launchDelay, then flies
+        q = this._onPad(p.bh, Ss.rot); p.x = q.x; p.y = q.y; p.rot = Ss.rot;
+        if (A.t >= c.launchDelay) this._launch(p);
+        break;
+      case 'fly': {   // ballistic arc onto dropPoint(), one somersault (−2π, upright for the last 25 %)
+        var tf = Math.min(A.t, A.T);
+        p.x = A.x0 + A.vx * tf; p.y = A.y0 + A.vy * tf + 0.5 * A.g * tf * tf;
+        p.vx = A.vx; p.vy = A.vy + A.g * tf;
+        u = clamp(tf / (c.flipEnd * A.T), 0, 1);
+        if (!A.flipped) {
+          p.rot = A.rot0 * (1 - smooth(u)) - TAU * smooth(u);
+          if (u >= 1) { A.flipped = true; p.rot = 0; p._prot += TAU; }   // one full turn: back to 0 (the render lerp stays continuous)
+        } else p.rot = 0;
+        if (A.t >= A.T) { p.rot = 0; this._seesawRelease(p); }
+        break;
+      }
+    }
+  };
+  /** The coconut: falls (g) onto the coconut end → bounces (restitution 0.35, kicked away from the tower) → hops / rolls on
+   *  the plank (it rolls down the plank once it tips back) and onto the sand → fades → gone → a new one grows in the crown. */
+  P._stepCoco = function (h) {
+    var c = this.cfg, Ss = this.seesaw, K = Ss.coco, S = this.layout.seesaw;
+    if (!K || K.state === 'gone') return;
+    K._px = K.x; K._py = K.y; K._prot = K.rot;
+    K.t += h;
+    K.vy += c.cocoG * h; K.x += K.vx * h; K.y += K.vy * h; K.rot += K.vx / K.r * h;
+    // contact with the plank top (a moving line): push out along its normal, bounce / slide
+    var rot = Ss.rot, co = Math.cos(rot), sn = Math.sin(rot), T = c.seesawThick * S.s, dx = K.x - S.x, dy = K.y - S.y;
+    var u = dx * co + dy * sn, v = -dx * sn + dy * co;
+    if (Math.abs(u) <= S.len / 2 && v > -T - K.r && v < -T + K.r) {
+      if (K.state === 'fall') {   // landed on the coconut end: the rider's next step thunks (no rider: thunk now)
+        var bk = rot2(u, -T - K.r, rot); K.x = S.x + bk.x; K.y = S.y + bk.y; K.hitNow = true;
+        if (!Ss.pieceId) this._thunk(null);
+        return;
+      }
+      var vt = K.vx * co + K.vy * sn, vn = -K.vx * sn + K.vy * co;
+      var pp = rot2(u, -T - K.r, rot); K.x = S.x + pp.x; K.y = S.y + pp.y;
+      if (vn > 0) vn = vn > 90 ? -c.cocoRest * vn : 0;
+      vt *= Math.exp(-0.6 * h);
+      K.vx = vt * co - vn * sn; K.vy = vt * sn + vn * co;
+    }
+    // the sand (the seesaw's ground line)
+    if (K.y + K.r > S.base) {
+      K.y = S.base - K.r;
+      if (K.vy > 0) K.vy = K.vy > 120 ? -c.cocoRest * K.vy : 0;
+      K.vx *= Math.exp(-1.2 * h);
+      if (!K.ground) { K.ground = true; K.gt = 0; K.state = 'roll'; }
+    }
+    if (K.ground) { K.gt += h; K.a = clamp(1 - K.gt / c.cocoRollFade, 0, 1); }
+    if (K.t > c.cocoLife) K.a = Math.min(K.a, clamp((c.cocoLife + 0.3 - K.t) / 0.3, 0, 1));
+    if (K.a <= 0) this._cocoGone(K);
+  };
+  /** A drag let go over the drop zone: it falls (gravity). Let go beside / below the top: the seesaw takes it from there. */
   P._startFall = function (p) {
     var top = this.towerTop();
     if (p.y + p.bh / 2 > top.y - 4) { this._send(p, false); return; }
     p._sentAt = this.time;   // (homeBy counts from here)
     this._fall(p, false);
   };
-  P._fall = function (p, fromHoist) {
+  P._fall = function (p, fromSeesaw) {
     var c = this.cfg, top = this.towerTop(), LW = this.layout.LW;
-    p.state = 'fall'; p.z = 4; p.ft = 0; p.hoist = null; p.arc = null;
-    if (!fromHoist) p.vx *= c.fallKeepVx;
-    p.vy = Math.min(p.vy, 0) * 0.3;
+    p.state = 'fall'; p.z = 4; p.ft = 0; p.see = null; p.arc = null;
+    if (!fromSeesaw) { p.vx *= c.fallKeepVx; p.vy = Math.min(p.vy, 0) * 0.3; }   // (off the seesaw arc: it keeps its velocity)
     p.fallOff = clamp(p.x - top.x, -c.landWithin * LW, c.landWithin * LW);
     p.rv = 0;
     this._setPhase('drop');
@@ -1091,8 +1263,8 @@
         liftT = cfg.dragLift;
         break;
       }
-      case 'lift':   // on the hoist: _stepHoist moves it (x, y, rot = the rope angle); it looks picked up
-        liftT = p.hoist && p.hoist.phase === 'reach' ? 1 : cfg.dragLift;
+      case 'lift':   // on the seesaw: _stepSeesaw moves it (hop → pad → ride → fly); it looks picked up while it flies
+        liftT = p.see && p.see.phase === 'fly' ? cfg.dragLift : 1;
         break;
       case 'fall': {   // gravity; x is guided so it arrives over top.x + fallOff just as it reaches the top; rotation damped out
         var top = this.towerTop(), txf = top.x + p.fallOff, gapF = top.y - (p.y + p.bh / 2);
@@ -1179,7 +1351,7 @@
     this.streak = 0;
     this._mood('happy');
     this.hintHand = null;
-    this._emit({ type: 'land', pieceId: p.id, n: n, impact: impact, x: pose.x, y: pose.y + p.bh / 2, right: true, hay: true });
+    this._emit({ type: 'land', pieceId: p.id, n: n, impact: impact, x: pose.x, y: pose.y + p.bh / 2, right: true, sand: true });
     this._emit({ type: 'stack', n: n, nameKind: p.block.nameKind, nameValue: p.block.nameValue, block: p.block, ask: this.ask, asks: this.asks,
       promptKey: a.promptKey, params: a.params, topic: this.topic, x: pose.x, y: pose.y });
     var self = this;
@@ -1193,7 +1365,7 @@
   P._out = function (q) {
     var cfg = this.cfg, L = this.layout, dir = q.homeX >= L.tower.x ? 1 : -1;
     if (q === this.pieceById(this._press && this._press.id)) this._press = null;
-    q.state = 'out'; q.t = 0; q.z = 2; q.arc = null; q.hoist = null;
+    q.state = 'out'; q.t = 0; q.z = 2; q.arc = null; q.see = null;
     q.vx = dir * this._crng.float(cfg.outVx[0], cfg.outVx[1]); q.vy = cfg.outVy; q.rv = dir * this._crng.float(2, 5);
   };
   /** A wrong block bounces off the top (restitution, sideways kick towards its home side, spin) and flies home. */
@@ -1606,7 +1778,7 @@
     var top = this.towerTop(), LW = this.layout.LW;
     for (var i = 0; i < this.pieces.length; i++) {
       var p = this.pieces[i];
-      if (p.state === 'fall' || p.state === 'bounce' || (p.state === 'lift' && p.hoist && p.hoist.phase === 'reel')) return true;
+      if (p.state === 'fall' || p.state === 'bounce' || (p.state === 'lift' && p.see && (p.see.phase === 'fly' || p.see.phase === 'ride'))) return true;
       if (p.state === 'drag' && p.y < top.y && Math.abs(p.x - top.x) < LW) return true;
     }
     return false;
@@ -1705,7 +1877,6 @@
     for (i = 0; i < T.blocks.length; i++) { var F = T.blocks[i].fly; if (F) { F._px = F.x; F._py = F.y; F._prot = F.rot; } }
     T._ptheta = T.theta;
     if (this.goal) { var G = this.goal; G._pcloudY = G.cloudY; G._pmangoY = G.mangoY; G._pmangoX = G.mangoX; G._pcrot = G.crot; }
-    var Hs = this.hoist; if (Hs) { Hs._px = Hs.x; Hs._prope = Hs.ropeLen; Hs._prot = Hs.rot; }
     this.time += h; this.stateTime += h; this.phaseTime += h;
 
     switch (this.state) {
@@ -1736,7 +1907,7 @@
         }
         break;
     }
-    this._stepHoist(h);
+    this._stepSeesaw(h);
     for (i = 0; i < this.pieces.length; i++) this._stepPiece(this.pieces[i], h);
     this.pieces = this.pieces.filter(function (q) { return q.state !== 'gone'; });
     this._stepHop(h);

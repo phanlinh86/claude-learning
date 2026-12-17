@@ -57,14 +57,14 @@ class RobinTapper {   // a typical child who taps the robin 4×/s whenever it is
     this.k.step(dt);
   }
 }
-class Rotator {   // a typical child whose device is rotated 0.05–1.3 s after half of its sends (mid-hoist / mid-fall)
+class Rotator {   // a typical child whose device is rotated 0.05–1.3 s after half of its sends (mid-send / mid-fall)
   constructor(w, age, seed, vp) { this.w = w; this.k = new L.Kid(w, L.typicalProfile(age), seed); this.r = new OT.RNG(seed + 5); this.vp = vp; this.at = -1; this.stats = this.k.stats; this.stats.rot = 0; this.stats.rotPhase = {}; }
   onEvent(e) { if (e.type === 'drop' && this.at < 0 && this.r.chance(0.5)) this.at = this.w.time + this.r.float(0.05, 1.3); }
   step(dt) {
     const w = this.w;
     if (this.at >= 0 && w.time >= this.at) {
       this.at = -1; this.stats.rot++;
-      const ph = w.hoist && w.hoist.phase ? 'hoist:' + w.hoist.phase : (w.pieces.some(p => p.state === 'fall') ? 'fall' : (w.mimoHop ? 'hop' : w.state + ':' + w.phase));
+      const ph = w.seesaw && w.seesaw.pieceId ? 'seesaw:' + (w.pieceById(w.seesaw.pieceId) || { see: {} }).see.phase : (w.pieces.some(p => p.state === 'fall') ? 'fall' : (w.mimoHop ? 'hop' : w.state + ':' + w.phase));
       this.stats.rotPhase[ph] = (this.stats.rotPhase[ph] || 0) + 1;
       const v = this.vp; this.vp = { W: v.H, H: v.W, ins: { top: v.ins.left, right: v.ins.top, bottom: v.ins.right, left: v.ins.bottom } };
       w.setViewport(this.vp.W, this.vp.H, this.vp.ins);
@@ -145,7 +145,7 @@ class MainVoice {   // mirrors game/js/main.js onEvent() speech calls (2026-12-1
       case 'ask': { this.lastAsk = e; this.idleSaid = 0; const txt = T(e.promptKey, e.params || {}); this.lastPromptText = txt; this.speakPrompt(now, txt, { priority: true }, { ask: true, askT: now, waited: e.waited || 0 }); break; }
       case 'grab': this.sayName(now, this.line('sayTap', e, null)); break;
       case 'tapPiece': if (!e.assist) this.sayName(now, this.line('sayTap', e, null)); break;
-      case 'hook': if (!this.hoistSaid) { this.hoistSaid = true; if (this.has('hook')) { const hl = T('hook'); if (ok(hl, 'hook')) v.say(now, hl, {}, 'hook'); } } break;
+      case 'pad': if (!this.hoistSaid) { this.hoistSaid = true; const key = this.has('seesaw') ? 'seesaw' : 'hook'; if (this.has(key)) { const hl = T(key); if (ok(hl, key)) v.say(now, hl, {}, 'hook'); } } break;   // the first send's line (DESIGN §6 seesaw[])
       case 'miss': if (now - this.lastMissSay > 6 && this.has('miss')) { this.lastMissSay = now; v.say(now, T('miss'), { interrupt: this.canInt(now) }, 'miss'); } break;
       case 'stack': {
         this.promptUntil = 0; this.pending = null;
@@ -192,12 +192,11 @@ function runOne(o) {
     d.step(DT); w.update(DT); t += DT;
     if (mv) mv.v.update(w.time);
     if (w.pieces.some(p => !isFinite(p.x) || !isFinite(p.y)) || !isFinite(w.tower.theta)) { S.nan = true; break; }
-    // hoist swing sampling
-    const Hs = w.hoist;
+    // the palm seesaw (replaces the hoist): the block on it
+    const Hs = w.seesaw;
     if (Hs && Hs.pieceId && live[Hs.pieceId]) {
       const p = w.pieceById(Hs.pieceId), H = live[Hs.pieceId];
-      if (p && p.state === 'lift' && Hs.phase === 'reel') { H.peak = Math.max(H.peak, Math.abs(p.rot)); H.peakPx = Math.max(H.peakPx || 0, Math.abs(Math.sin(p.rot)) * (p.hoist && p.hoist.L ? p.hoist.L : 0)); }
-      if (p && p.state === 'lift' && Hs.phase === 'reach') H.reachT = w.time - H.t0;
+      if (p && p.see && p.see.phase === 'hop') H.reachT = w.time - H.t0;
     }
     for (const e of w.drainEvents()) {
       if (d.onEvent) d.onEvent(e);
@@ -226,10 +225,10 @@ function runOne(o) {
           if (e.via === 'tap' || e.via === undefined) live[e.pieceId] = { vp: o.vp, t0: w.time, via: e.via || 'drag', peak: 0, right: e.right, open: null, rel: null, land: null, run: 0 };
           break;
         }
-        case 'hook': { const H = live[e.pieceId]; if (H) { H.hookT = w.time - H.t0; H.x0 = e.x; } break; }
-        case 'hookOpen': {
-          const H = live[e.pieceId]; const p = w.pieceById(e.pieceId);
-          if (H && H.open == null) { H.open = w.time - H.t0; H.rel = p ? Math.abs(p.rot) : 0; H.run = H.x0 != null ? Math.abs(e.x - H.x0) : 0; H.timeout = H.open >= cfg.hoistMax - 1e-6; }
+        case 'pad': { const H = live[e.pieceId]; if (H) { H.hookT = w.time - H.t0; H.x0 = e.x; } break; }
+        case 'launch': {   // (the old 'hookOpen' column: tap → the block leaves the seesaw)
+          const H = live[e.pieceId];
+          if (H && H.open == null) { H.open = w.time - H.t0; H.rel = 0; H.run = Math.abs(e.tx - e.x); H.timeout = H.open >= cfg.sendMax - 1e-6; }
           break;
         }
         case 'land': { const H = live[e.pieceId]; if (H) { H.land = w.time - H.t0; S.hoists.push(H); delete live[e.pieceId]; } break; }
@@ -244,8 +243,8 @@ function runOne(o) {
         case 'levelDone': if (chap) { chap.dur = w.time - chap.t0; S.chapters.push(chap); } break;
       }
     }
-    // a crate stuck on the hook longer than hoistMax + 0.5 s?
-    if (Hs && Hs.pieceId && live[Hs.pieceId] && w.time - live[Hs.pieceId].t0 > cfg.hoistMax + 0.5) { S.stuckPiece++; delete live[Hs.pieceId]; }
+    // a block stuck on the seesaw longer than sendMax + 0.5 s?
+    if (Hs && Hs.pieceId && live[Hs.pieceId] && w.time - live[Hs.pieceId].t0 > cfg.sendMax + 0.5) { S.stuckPiece++; delete live[Hs.pieceId]; }
   }
   S.done = w.state === 'sessionDone'; S.time = w.time; S.stars = w.stars;
   if (d.stats && d.stats.rotPhase) S.rotPhase = d.stats.rotPhase;

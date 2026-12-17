@@ -1,26 +1,28 @@
-/* Mimo's Farm Tower — OT.Weather (headless, deterministic TIME OF DAY on the farm; DESIGN §5.3). Node-safe (no DOM).
+/* Mimo's Oasis Tower — OT.Weather (headless, deterministic TIME OF DAY at the desert oasis; DESIGN §3, §5.3). Node-safe (no DOM).
  * Moods: 0 morning, 1 noon, 2 sunset, 3 night (time-of-day logic from ../giraffe-jungle-tower, API + particle fields kept
  * from Pip's Reef Tower so render / main keep working).
  *
  *   const wx = new OT.Weather({ width, height, seed, groundY });
  *   wx.resize(W, H);  wx.groundY = layout.groundY;       // fireflies / dew stay above the ground line (default 0.92·H)
- *   wx.mimo = { x, y } | null                            // (optional, unused by the farm — kept for main)
- *   wx.surfaceY                                          // (unused by the farm — kept for main; harmless)
+ *   wx.mimo = { x, y } | null                            // (optional, unused — kept for main)
+ *   wx.surfaceY                                          // (unused — kept for main; harmless)
  *   wx.setWeather(i, { instant })  ≡  wx.setMood(i, { instant })   // 0 morning, 1 noon, 2 sunset, 3 night (2.5 s crossfade)
- *   wx.setWind(v)                    // the farm-breeze surprise: main passes world.wind (−1 … 1, signed) every frame; the
- *                                    // ambient wind is calm (≤ 0.05) otherwise. Leaves + petals blow sideways with it.
+ *   wx.setWind(v)                    // the desert-breeze surprise: main passes world.wind (−1 … 1, signed) every frame; the
+ *                                    // ambient wind is calm (≤ 0.05) otherwise. Sand wisps stream along the ground and palm
+ *                                    // leaflets + petals blow sideways with it.
  *   wx.setNight(on, { instant })     // optional starry finale whatever the time of day (stars + fireflies, darker sky)
  *   wx.update(dt);                   // fixed 1/60 s steps
  *   wx.party(on = true)              // session-end party: a stream of petal confetti + sparkles (until party(false))
  *   wx.burst(x, y, { kind, n, tint })   // one-shot effects (same cap), SCREEN px. kind:
  *       'confetti' | 'sprinkles' (petal confetti swirling out + falling: confetti_a / confetti_b / petal, tinted)
- *       | 'puff' (hay dust puff) | 'dust' (straw bits) | 'hay' (= puff + dust: a crate landing) | 'sparkle' | 'stars'
+ *       | 'puff' (pale sand puff) | 'dust' (sand grains) | 'sand' (= puff + dust: a block landing; 'hay' = old alias) | 'sparkle' | 'stars'
  *       | 'petals' | 'leaves' | 'butterflies' (a few butterflies flutter up and away)
  *   wx.night                         // 0..1 how much night is showing (the night mood's ramp, or the starry finale)
  *   wx.particles[] { kind, x, y, rot, s, a, tint?, layer, flipX?, flap?, glow? }  SCREEN px (centre)
- *       kind = asset name: game/assets/default/particles/<kind>.svg (32×32) — sparkle, dew (morning glint), pollen, petal,
- *       leaf, fluff (dandelion seed), firefly (glowing dot), puff (hay dust), dust (straw bit), confetti_a, confetti_b (white:
- *       tint them), pstar (= particles/star.svg), butterfly (pastel). Draw s px wide, rotated rot, globalAlpha a; tint = CSS
+ *       kind = asset name: game/assets/default/particles/<kind>.svg (32×32) — sparkle, dew (morning glint), pollen (= a sand
+ *       glint; gold-tinted at sunset = golden motes), petal (cactus-flower petal), leaf (palm leaflet), fluff (= a sand wisp),
+ *       firefly (glowing dot), puff (sand puff), dust (sand grain), confetti_a, confetti_b (white: tint them), pstar
+ *       (= particles/star.svg), butterfly (pastel). Draw s px wide, rotated rot, globalAlpha a; tint = CSS
  *       colour or null; flipX true → mirror. flap 0..1 (butterflies): squash the width by 0.35 + 0.65·flap (wing beat).
  *       glow 0..1 (fireflies, golden motes): an extra soft additive halo of ≈ 3·s.
  *       layer 'sky' = the night stars (draw right after the sky gradient, BEFORE the far hills), 'back' = behind the tower and
@@ -30,7 +32,7 @@
  *   wx.ambient     { skyTop, skyBottom, skyMid (hex), tint (rgba string | null: a light scenery tint), dark 0..0.30 (= darkness:
  *                    the scenery veil at night — never over the crates, Mimo or the bubble), sun 0..1, sunX, sunY (0..1 of the
  *                    screen: morning low-left, noon high, sunset low-right), sunTint (hex: noon white-gold … sunset orange),
- *                    moon 0..1, moonX, moonY, stars 0..1, windowGlow 0..1 (barn / farmhouse windows: sunset + night),
+ *                    moon 0..1, moonX, moonY, stars 0..1, windowGlow 0..1 (clay-house windows + the lantern: sunset + night),
  *                    cloudTint (hex | null), wind 0..1 (|breeze| + a tiny calm wander ≤ 0.05; main → world.setBreeze), windDir ±1,
  *                    gust 0..1, rain 0, rainbow 0, cloudSpeed px/s, mood 'morning'|'noon'|'sunset'|'night', moodIndex 0..3,
  *                    env (= mood: env/<far|mid|ground>_<env>.svg), envFrom, envMix 0..1 (crossfade from envFrom to env) }
@@ -48,14 +50,16 @@
   // ---- sky per time of day (DESIGN §3)
   var SKY = [
     { top: '#AEDCF2', bottom: '#FCE9D2', tint: [255, 236, 214, 0.05], sun: '#FFE7B0', cloud: '#FFF1E6' },   // morning: soft peach dawn
-    { top: '#8CCBF0', bottom: '#E6F5FB', tint: [255, 250, 230, 0.0], sun: '#FFF4C8', cloud: null },         // noon
+    { top: '#8CCBF0', bottom: '#E9F6FA', tint: [255, 250, 230, 0.0], sun: '#FFF4C8', cloud: null },         // noon
     { top: '#F5A47C', bottom: '#FCE0A8', tint: [255, 190, 140, 0.10], sun: '#FFB27A', cloud: '#FFD8C2' },   // sunset (paler than answer orange)
     { top: '#1E2A52', bottom: '#4A5A8C', tint: [40, 52, 110, 0.08], sun: '#FFF4C8', cloud: '#7E8AB8' }      // night (+ dark 0.26)
   ];
   var NUM_KEYS = ['sun', 'sunX', 'sunY', 'moon', 'moonX', 'moonY', 'dark', 'stars', 'windowGlow', 'cloudSpeed'];
   var GLINT = ['#FFFBE6', '#FFFFFF', '#EAF8FF'];
-  var PETAL = ['#F7C6D0', '#FBE3B8', '#E8D4F2', '#FFFFFF'];          // pale pink / cream / lilac petals (never an answer colour)
-  var LEAF = ['#A9C98C', '#B9D39A', '#C8D9A0', '#D8C88E'];            // sage / olive / straw (calm)
+  var PETAL = ['#F6C2B0', '#FBE3B8', '#F7D3C6', '#FFFFFF'];          // pale peach-pink cactus-flower petals / cream (never an answer colour)
+  var LEAF = ['#9DB77E', '#7F9A64', '#B3C792', '#C9C98E'];            // palm leaflets: muted sage-olive (DESIGN §3)
+  var SANDG = ['#FFF6DE', '#FFFFFF', '#FBE9C0'];                        // sand glints (warm white)
+  var WISP = ['#F0DFBA', '#E3CB98', '#F6E8CB'];                         // sand wisps / puffs (DESIGN §3 dune colours)
   var BUTTERFLY = ['#F7C6D0', '#FFE3A3', '#CFE3F7', '#E3D4F5', '#FFFFFF'];
   var GOLD = ['#FFE29A', '#FFD27A', '#FFEFC2'];
   var FIREFLY = ['#F2FF9E', '#FFF3A0', '#D8FFA8'];
@@ -65,18 +69,17 @@
     { name: 'morning', amb: { sun: 0.85, sunX: 0.18, sunY: 0.26, moon: 0, moonX: 0.8, moonY: 0.12, dark: 0, stars: 0, windowGlow: 0, cloudSpeed: 7 },
       clouds: 3, emitters: [
         { mode: 'glint', kind: 'dew', layer: 'back', count: 12, s: [8, 14], a: [0.55, 0.9], low: true },
-        { mode: 'flutter', kind: 'butterfly', layer: 'front', count: 3, s: [16, 22], a: [0.85, 1] },
-        { mode: 'drift', kind: 'pollen', layer: 'back', count: 6, s: [6, 10], a: [0.4, 0.7], vy: [-6, 6], sway: 10 }
+        { mode: 'flutter', kind: 'butterfly', layer: 'front', count: 3, s: [16, 22], a: [0.85, 1] }
       ] },
     { name: 'noon', amb: { sun: 1, sunX: 0.55, sunY: 0.07, moon: 0, moonX: 0.8, moonY: 0.12, dark: 0, stars: 0, windowGlow: 0, cloudSpeed: 9 },
       clouds: 4, emitters: [
-        { mode: 'drift', kind: 'pollen', layer: 'front', count: 12, s: [6, 11], a: [0.5, 0.85], vy: [-8, 8], sway: 14 },
+        { mode: 'glint', kind: 'pollen', layer: 'back', count: 14, s: [7, 12], a: [0.6, 0.95], low: true, sand: true },
         { mode: 'flutter', kind: 'butterfly', layer: 'front', count: 4, s: [16, 22], a: [0.85, 1] },
-        { mode: 'fall', kind: 'leaf', layer: 'front', count: 5, s: [14, 20], a: [0.8, 1], fall: [26, 42] }
+        { mode: 'fall', kind: 'leaf', layer: 'front', count: 4, s: [14, 20], a: [0.8, 1], fall: [26, 42] }
       ] },
     { name: 'sunset', amb: { sun: 0.8, sunX: 0.84, sunY: 0.3, moon: 0.1, moonX: 0.16, moonY: 0.14, dark: 0.06, stars: 0, windowGlow: 0.7, cloudSpeed: 6 },
       clouds: 3, emitters: [
-        { mode: 'drift', kind: 'fluff', layer: 'front', count: 10, s: [12, 18], a: [0.7, 0.95], vy: [-14, -4], sway: 18 },
+        { mode: 'wisp', kind: 'fluff', layer: 'front', count: 8, s: [18, 28], a: [0.45, 0.75] },
         { mode: 'drift', kind: 'pollen', layer: 'back', count: 10, s: [6, 10], a: [0.45, 0.8], vy: [-6, 6], sway: 10, gold: true }
       ] },
     { name: 'night', amb: { sun: 0, sunX: 0.84, sunY: 0.34, moon: 1, moonX: 0.78, moonY: 0.12, dark: 0.26, stars: 1, windowGlow: 1, cloudSpeed: 4 },
@@ -241,7 +244,7 @@
     switch (em.mode) {
       case 'glint':     // morning dew sparkling low over the grass (or sparkles), then respawns elsewhere
         p._life = r.float(1.0, 2.2); p._age = anywhere ? r.float(0, p._life) : 0; p._fade = 1;
-        p.y = em.low ? r.float(gy - 0.3 * H, gy) : r.float(0.08, 0.55) * H; p._rv = r.float(-1, 1); p.tint = r.pick(GLINT);
+        p.y = em.low ? r.float(gy - 0.3 * H, gy) : r.float(0.08, 0.55) * H; p._rv = r.float(-1, 1); p.tint = r.pick(em.sand ? SANDG : GLINT);
         break;
       case 'drift':     // pollen / golden motes / dandelion fluff: slow wander (fluff rises), carried by the breeze
         p.vy = r.float(em.vy[0], em.vy[1]); p._sway = em.sway * r.float(0.6, 1.3); p._sw = r.float(0.4, 1.0); p._spin = r.float(-0.6, 0.6);
@@ -254,7 +257,11 @@
         p.tint = r.pick(BUTTERFLY); p.rot = 0; p._fw = r.float(9, 13); p.flap = 1; p.flipX = false;
         if (!anywhere) { p.x = r.chance(0.5) ? -20 : W + 20; }
         break;
-      case 'fall':      // leaves twirling down (noon), pushed sideways by the breeze
+      case 'wisp':      // sand wisps: drift slowly along the sand, low over the ground, stretching and fading (sunset)
+        p.y = r.float(gy - 0.16 * H, gy - 6); p.vx = r.float(14, 30); p._sw = r.float(0.5, 1.1); p._life = r.float(3, 6);
+        p._age = anywhere ? r.float(0, p._life) : 0; p._fade = 1; p.tint = r.pick(WISP); p.rot = r.float(-0.2, 0.2);
+        break;
+      case 'fall':      // palm leaflets twirling down (noon), pushed sideways by the breeze
         p.vy = r.float(em.fall[0], em.fall[1]); p._sway = 30 * r.float(0.6, 1.2); p._sw = r.float(0.8, 1.6); p._spin = 2 * r.float(-1, 1);
         p._flipW = r.float(2, 5); p.tint = r.pick(LEAF);
         break;
@@ -278,7 +285,7 @@
   P.burst = function (x, y, o) {
     o = o || {};
     var kind = o.kind || 'confetti', n = o.n || 20, r = this.rng, i;
-    if (kind === 'hay') { this.burst(x, y, { kind: 'puff', n: Math.ceil(n / 2), tint: o.tint }); this.burst(x, y, { kind: 'dust', n: Math.ceil(n / 2), tint: o.tint }); return; }
+    if (kind === 'sand' || kind === 'hay') { this.burst(x, y, { kind: 'puff', n: Math.ceil(n / 2), tint: o.tint }); this.burst(x, y, { kind: 'dust', n: Math.ceil(n / 2), tint: o.tint }); return; }
     if (kind === 'rustle') kind = 'leaves';
     for (i = 0; i < n && this.particles.length < HARD_CAP; i++) {
       var p, a, sp;
@@ -292,8 +299,8 @@
           p._life = r.float(1.4, 2.2); p._g = 520; p._drag = 0.3; p._mode = 'confetti';
           break;
         }
-        case 'puff': case 'dust':   // hay: a dusty puff spreading along the ground / straw bits flicked up, settling
-          p = oneShot(kind, x + r.float(-10, 10), y, o.tint || null); p.layer = 'back'; p.rot = r.float(0, TAU);
+        case 'puff': case 'dust':   // sand: a pale sand puff spreading along the ground / sand grains flicked up, settling
+          p = oneShot(kind, x + r.float(-10, 10), y, o.tint || r.pick(WISP)); p.layer = 'back'; p.rot = r.float(0, TAU);
           if (kind === 'puff') {
             p.s = r.float(18, 30); a = r.float(Math.PI * 1.05, Math.PI * 1.95); sp = r.float(40, 120);
             p.vx = Math.cos(a) * sp * 1.5; p.vy = Math.sin(a) * sp * 0.45; p._life = r.float(0.5, 0.9); p._g = -12; p._drag = 0.08; p._grow = 1.0; p._a0 = 0.7;
@@ -358,6 +365,19 @@
       }
       if (this.rng.chance(h * 3) && this.particles.length < HARD_CAP) this.burst(this.rng.float(0.1, 0.9) * W, this.rng.float(0.2, 0.7) * this.height, { kind: 'sparkle', n: 3 });
     }
+    // the desert breeze (setWind): sand wisps stream along the ground (+ a few palm leaflets), in every mood
+    if (a.gust > 0.15) {
+      this._wispAcc = (this._wispAcc || 0) + h * 14 * a.gust;
+      while (this._wispAcc >= 1 && this.particles.length < HARD_CAP) {
+        this._wispAcc -= 1;
+        var rr = this.rng, leaf = rr.chance(0.25), dir = a.windDir;
+        var q = oneShot(leaf ? 'leaf' : 'fluff', dir < 0 ? W + 30 : -30, leaf ? rr.float(0.35, 0.75) * this.height : rr.float(this.groundY - 0.18 * this.height, this.groundY - 4),
+          rr.pick(leaf ? LEAF : WISP));
+        q.s = q._s0 = leaf ? rr.float(14, 20) : rr.float(20, 32); q.vx = dir * rr.float(220, 340); q.vy = rr.float(-10, 10);
+        q._life = rr.float(1.8, 2.8); q._drag = 1; q._rv = leaf ? rr.float(-5, 5) : 0; q._a0 = leaf ? 0.95 : 0.6; q.flipX = dir < 0; q.layer = 'front';
+        this.particles.push(q);
+      }
+    } else this._wispAcc = 0;
     this._populate(false);
     var ps = this.particles;
     for (var i = ps.length - 1; i >= 0; i--) if (i < ps.length) this._stepP(ps[i], h);
@@ -395,6 +415,13 @@
         if (p.x < -40) p.x = W + 30; else if (p.x > W + 40) p.x = -30;
         break;
       }
+      case 'wisp':      // the wind (breeze surprise) makes them stream sideways
+        u = p._age / p._life;
+        if (u >= 1) { this._kill(p); if (live) this._spawn(p._mood, p._em, false); return; }
+        p.x += (p.vx + wv * 260) * h; p.y += 3 * Math.sin(p._age * p._sw * 2 + p._ph) * h;
+        p.s = p._s0 * (0.8 + 0.5 * u); p.a = p._a0 * p._fade * Math.sin(Math.PI * u); p.flipX = wv < 0;
+        if (p.x < -40) p.x = W + 30; else if (p.x > W + 40) p.x = -30;
+        break;
       case 'fall':
         p.x += (wv * 160 + p._sway * Math.cos(p._ph + p._age * p._sw)) * h;
         p.y += p.vy * (1 + 0.25 * Math.sin(p._ph * 1.7 + p._age * p._sw * 1.3)) * h;
@@ -440,7 +467,7 @@
         p.x += p.vx * h; p.y += p.vy * h; p.rot += p._rv * h;
         p.s = p._s0 * (0.6 + 0.6 * Math.sin(Math.PI * u)); p.a = Math.sin(Math.PI * Math.min(1, u * 1.2 + 0.1));
         break;
-      default:   // 'shot': hay puff / straw dust
+      default:   // 'shot': sand puff / sand grains / breeze wisps
         u = p._age / p._life;
         if (u >= 1) { this._kill(p); return; }
         p.vx *= Math.pow(p._drag, h); p.vy = p.vy * Math.pow(p._drag, h) + p._g * h;

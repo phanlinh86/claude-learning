@@ -1,9 +1,9 @@
-// Renders tools/block_sheet.html (OT.BlockArt wooden crates) → docs/art/blocks_sheet_<grass|night>.png, and the farm-animal sticker sheet
-// (tools/art_animals_sheet.js) → docs/art/animals_sheet.png.
-// Crates at age-4 size (LW 139 × LH 99) and 3x on sage grass and starry night: every kind, all colours, shapes,
-// eggs 1–10, numbers, animals, letters, text, parity, big/small, size samples LH 70–110, a stacked tower on the pallet
-// with sunflowers, sunflower lit/out (butterfly) states (1x + 3x), the hoist hook open/closed (+ holding a crate),
-// glow/lift, petal confetti, tapping ghost paw. PNGs are palette-quantized by tools/png_small.py (≤ 400 KB each).
+// Renders tools/block_sheet.html (OT.BlockArt sandstone blocks) → docs/art/blocks_sheet_<sand|night>.png, and the oasis-animal
+// sticker sheet (tools/art_animals_sheet.js) → docs/art/animals_sheet.png.
+// Blocks at age-4 size (LW 139 × LH 99) and 3x on the rug colour and starry night: every kind, all colours, shapes,
+// dates 1–10, numbers, animals, letters, text, parity, big/small, size samples LH 70–110, a stacked tower on the stone slab
+// with cactus flowers, flower lit/out (butterfly) states (1x + 3x), the palm seesaw at rot −0.18 / 0 / +0.18 with a block
+// on the pad and a coconut on the hit end (red dots = seesawPoint pad / hit), coconuts, glow/lift, petal confetti, ghost paw. PNGs are palette-quantized by tools/png_small.py (≤ 400 KB each).
 // Usage: node tools/block_sheet.js
 const path = require('path');
 const fs = require('fs');
@@ -28,7 +28,7 @@ const OUT = path.join(ROOT, 'docs/art');
     await p.screenshot({ path: path.join(OUT, file), clip: { x: 0, y: 0, width: 1800, height: h } });
     require('child_process').execFileSync('python3', [path.join(__dirname, 'png_small.py'), path.join(OUT, file)], { stdio: 'inherit' });
   };
-  for (const n of ['grass', 'night']) await shoot('?panel=' + n, 'blocks_sheet_' + n + '.png');
+  for (const n of ['sand', 'night']) await shoot('?panel=' + n, 'blocks_sheet_' + n + '.png');
   await b.close();
   // the missing 'zebra' sticker is deliberate (placeholder test) → ignore its 404
   const real = errs.filter(e => !/animal_zebra|ERR_FILE_NOT_FOUND/.test(e));

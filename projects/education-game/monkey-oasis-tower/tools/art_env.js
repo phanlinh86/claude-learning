@@ -1,18 +1,19 @@
-// Mimo's Farm Tower: calm pastel sunny-farm environment + particle art generator (original, procedurally laid out
+// Mimo's Oasis Tower: calm pastel DESERT OASIS environment + particle art generator (100 % original, procedurally laid out
 // flat-cartoon SVGs).                                                                                    (DESIGN §3, §4.3)
-// Writes game/assets/default/env/{far,mid,ground}_{morning,noon,sunset,night}.svg, windmill_sails, rock (hay bale),
-// cloud_ride, beam, trolley, sun, moon, cloud_a..c  and  game/assets/default/particles/{sparkle, dew, pollen, petal, leaf,
-// fluff, firefly, puff, dust, confetti_a, confetti_b, star, butterfly}.svg ; deletes the old reef-only files.
+// Writes game/assets/default/env/{far,mid,ground}_{morning,noon,sunset,night}.svg, palm, rock (flat sandstone rock),
+// cloud_ride, sun, moon, cloud_a..c  and  game/assets/default/particles/{sparkle, dew, pollen (sand glint), petal,
+// leaf (palm leaflet), fluff (sand wisp), firefly, puff (sand puff), dust (sand grain), confetti_a, confetti_b, star,
+// butterfly}.svg ; deletes the farm-only files (beam, trolley, windmill_sails).
 // Usage: node tools/art_env.js        Preview scenes + seam proof: node tools/env_scenes.js
 //
 // Tiling: every object that may cross the left/right edge of a tileable file is drawn again at x±W (wrap()); edge curves
-// are sums of sines with whole-number periods over W, so left and right edges match exactly.
+// are sums of sines / |sines| with whole-number periods over W, so the left and right edges match exactly.
 // Moods share ONE layout per layer; colours are mapped per mood by tone(): morning = soft peach haze, noon = base,
-// sunset = warm gold wash + rim light on the RIGHT sides + long shadows to the LEFT, night = deep blue-violet, low contrast,
-// warm lit windows (#FFD98A) and a few baked fireflies.
-// Colour rule (DESIGN §3): calm pastel, fills HSV saturation ≤ 0.45 (checked + printed below; the warm window glow and
-// the firefly cores are the only allowed exceptions); grass = soft sage-olive, never near the answer green #4CC26B.
-// The mid layer's meadow bottom = GROUNDFILL[mood] = the ground layer's top colour, so mid → ground has no visible seam and
+// sunset = warm apricot wash + rim light on the RIGHT sides + long shadows to the LEFT, night = deep blue-violet, low
+// contrast, warm lit windows + a lantern (#FFD98A) and a few baked fireflies.
+// Colour rule (DESIGN §3): calm pastel, fills HSV saturation ≤ 0.45 (checked + printed below; the warm window/lantern glow
+// and the firefly cores are the only exceptions); sand is pale cream-beige, never answer yellow/orange.
+// The mid layer's sand bottom = GROUNDFILL[mood] = the ground layer's top colour, so mid → ground has no visible seam and
 // the renderer fills any gap below the mid tile with GROUNDFILL[mood]; FARFILL[mood] = the far layer's bottom colour.
 'use strict';
 const fs = require('fs');
@@ -43,476 +44,456 @@ const RG = (id, s, extra = '') => `<radialGradient id="${id}"${extra}>${stops(s)
 const LG = (id, s, extra = ' x1="0" y1="0" x2="0" y2="1"') => `<linearGradient id="${id}"${extra}>${stops(s)}</linearGradient>`;
 const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
 const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
-const dk = (c, k = 0.3) => mix(c, '#2E2638', k);
+const dk = (c, k = 0.3) => mix(c, '#3A2C30', k);
 const lt = (c, k = 0.3) => mix(c, '#FFFDF6', k);
-const ridge = (x, base, comps) => comps.reduce((y, [a, k, p]) => y + a * Math.sin(TAU * k * x / W + p), base);
 const hsvSat = h => { const c = hex(h), mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
-/** closed band under a periodic ridge, from x −20 … W+20 down to `bottom` */
-function hillPath(base, comps, bottom, step = 10) {
-  const pts = []; for (let x = -20; x <= W + 20; x += step) pts.push([x, ridge(x, base, comps)]);
+/** periodic edge: smooth sines [a, k, p] + pointed dune crests [c, k, p] (|sin| → cusp on top) */
+const ridge = (x, base, comps, cusps = []) => comps.reduce((y, [a, k, p]) => y + a * Math.sin(TAU * k * x / W + p), base)
+  + cusps.reduce((y, [a, k, p]) => y + a * (Math.abs(Math.sin(Math.PI * k * x / W + p)) - 0.64), 0);
+function bandPath(yf, bottom, step = 6) {
+  const pts = []; for (let x = -20; x <= W + 20; x += step) pts.push([x, yf(x)]);
   return 'M-20 ' + f(bottom) + 'L' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + `L${W + 20} ${f(bottom)}Z`;
 }
+/** lee-side shade of a dune row: a crescent under the ridge where it slopes down towards `side` (+1 right, −1 left) */
+function leePath(yf, depth, side, step = 6) {
+  const top = [], bot = [];
+  for (let x = -20; x <= W + 20; x += step) {
+    const y = yf(x), sl = (yf(x + 2) - yf(x - 2)) / 4 * side, d = depth * Math.max(0, Math.min(1, sl * 3.2));
+    top.push([x, y + 0.6]); bot.push([x, y + 0.6 + d]);
+  }
+  return 'M' + top.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'L' + bot.reverse().map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z';
+}
+const edgeLine = (yf, dy = 1.2, step = 6) => { const p = []; for (let x = -20; x <= W + 20; x += step) p.push([x, yf(x) + dy]); return line(p); };
 
 // ---------------- moods ----------------
-const SKY = { morning: ['#AEDCF2', '#FCE9D2'], noon: ['#8CCBF0', '#E6F5FB'], sunset: ['#F5A47C', '#FCE0A8'], night: ['#1E2A52', '#4A5A8C'] };
+const SKY = { morning: ['#AEDCF2', '#FCE9D2'], noon: ['#8CCBF0', '#E9F6FA'], sunset: ['#F5A47C', '#FCE0A8'], night: ['#1E2A52', '#4A5A8C'] };
 // tone(): every base (noon) colour is pulled towards the mood colour
-const MT = { morning: ['#FFE4CC', 0.13], noon: ['#FFFFFF', 0], sunset: ['#EFA77C', 0.22], night: ['#262A64', 0.58] };
-// night: colours are re-mapped through a deep blue-violet luminance ramp (keeps 22 % of the day hue) → low contrast, never grey
-const NIGHT_RAMP = ['#1C2150', '#A3AADB'];
+const MT = { morning: ['#FFE6D4', 0.14], noon: ['#FFFFFF', 0], sunset: ['#E9A08A', 0.24], night: ['#262A64', 0.58] };
+// night: colours are re-mapped through a deep blue-violet luminance ramp (keeps 22 % of the day hue) → low contrast
+const NIGHT_RAMP = ['#1E2452', '#98A0D6'];
 const lum = c => { const [r, g, b] = hex(c); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; };
 const tone = (m, c, extra = 0) => m === 'night' ? mix(mix(mix(NIGHT_RAMP[0], NIGHT_RAMP[1], lum(c) * 0.8), c, 0.22), NIGHT_RAMP[0], extra)
   : mix(c, MT[m][0], Math.min(0.92, MT[m][1] + extra));
-const HAZE = { morning: '#F4E6D8', noon: '#DDEFF5', sunset: '#F8D9B0', night: '#3E4B7C' };
+const HAZE = { morning: '#F6E4D6', noon: '#E4EEF0', sunset: '#F8D2B4', night: '#3E4A7C' };
 const GLOW = '#FFD98A';
 const lit = m => m === 'sunset' || m === 'night';
-const RIM = { morning: '#FFF1DE', noon: '#FFFFFF', sunset: '#FFD9A0', night: '#8C97C8' };
+const RIM = { morning: '#FFF1DE', noon: '#FFFFFF', sunset: '#FFDDB0', night: '#8C97C8' };
 // shadow direction: morning sun low-LEFT → shadows to the right; sunset low-RIGHT → long shadows to the left
-const SHADOW = { morning: [0.9, 0.16], noon: [0, 0.2], sunset: [-1.8, 0.26], night: [0, 0.12] };
-const shadowCol = m => m === 'night' ? '#141A3A' : m === 'sunset' ? '#7A5060' : '#566A48';
+const SHADOW = { morning: [0.9, 0.16], noon: [0, 0.18], sunset: [-1.8, 0.24], night: [0, 0.12] };
+const shadowCol = m => m === 'night' ? '#141A3A' : m === 'sunset' ? '#7A5060' : '#8A6A50';
+const LEE = { morning: 1, noon: 1, sunset: -1, night: 1 };   // which dune slopes are in shade (sun left → right slopes)
 
-// grass (DESIGN §3): soft sage-olive #B9D39A / #A3C283
-const GRASS = '#B9D39A', GRASS_D = '#A3C283';
-const GROUNDFILL = Object.fromEntries(MOODS.map(m => [m, tone(m, GRASS)]));
-const FARBASE = ['#BCD3BC', '#B4CFA6', '#ABC897'];
-const farCol = (m, row) => mix(tone(m, FARBASE[row]), HAZE[m], [0.5, 0.36, 0.24][row]);
+// sand (DESIGN §3): pale #F0DFBA / #E3CB98 — never answer yellow/orange
+const SAND = '#F0DFBA', SAND_D = '#E3CB98';
+const GROUNDFILL = Object.fromEntries(MOODS.map(m => [m, tone(m, SAND)]));
+const FARBASE = ['#EAD8BE', '#EBD5B0', '#E8D0A4'];
+const farCol = (m, row) => mix(tone(m, FARBASE[row]), HAZE[m], [0.5, 0.34, 0.2][row]);
 const FARFILL = Object.fromEntries(MOODS.map(m => [m, farCol(m, 2)]));
 
-// ---------------- shared farm bits ----------------
+// ---------------- shared oasis bits ----------------
 function longShadow(m, x, by, w, h = 8) { // soft ground shadow; sunset stretches it far to the left
   const [dx, a] = SHADOW[m]; const len = w * (1 + Math.abs(dx));
   return E(x + dx * w * 0.6, by + 2, len, h, shadowCol(m), ` opacity="${a}"`);
 }
 function windowGlow(m, x, y, r) { return lit(m) ? C(x, y, r, 'url(#wglow)', m === 'night' ? '' : ' opacity="0.6"') : ''; }
-function win(m, x, y, w, h, trim, ol) { // a small 4-pane window, glows warm at sunset / night
-  const glass = lit(m) ? GLOW : tone(m, '#DCE7EA');
-  let s = windowGlow(m, x + w / 2, y + h / 2, w * 1.4);
-  s += R(x, y, w, h, glass, OL(trim, 3) + ' rx="2"');
-  s += S(`M${f(x + w / 2)} ${f(y)}V${f(y + h)}M${f(x)} ${f(y + h / 2)}H${f(x + w)}`, trim, 2);
-  if (!lit(m)) s += S(`M${f(x + 3)} ${f(y + h / 2 - 3)}L${f(x + w / 2 - 3)} ${f(y + 3)}`, '#FFFFFF', 1.6, ' opacity="0.8"');
-  void ol; return s;
+function archWin(m, x, y, w, h, trim) { // arched window; glows warm at sunset / night
+  const glass = lit(m) ? GLOW : tone(m, '#8F7C80');
+  const d = `M${f(x)} ${f(y + h)}V${f(y + w / 2)}A${f(w / 2)} ${f(w / 2)} 0 0 1 ${f(x + w)} ${f(y + w / 2)}V${f(y + h)}Z`;
+  return windowGlow(m, x + w / 2, y + h / 2, w * 1.8) + P(d, glass, OL(trim, 2.6));
 }
-function rim(m, d, w = 3) { return m === 'sunset' ? S(d, RIM.sunset, w, ' opacity="0.85"') : m === 'morning' ? '' : ''; }
+const rim = (m, d, w = 3) => m === 'sunset' ? S(d, RIM.sunset, w, ' opacity="0.85"') : '';
 
-function barn(m, x, by) {
-  const wall = tone(m, '#C98F80'), wallD = dk(wall, 0.16), ol = dk(wall, 0.42), wl = lt(wall, 0.18);
-  const roof = tone(m, '#8F7C88'), roofD = dk(roof, 0.25), roofL = lt(roof, 0.25);
-  const trim = tone(m, '#F7EEDF'), trimD = dk(trim, 0.2);
-  const w = 176, h = 92, x0 = x - w / 2, x1 = x + w / 2, ty = by - h;
-  let s = longShadow(m, x, by, w * 0.6, 9);
-  // gable wall
-  const gable = [[x0, by], [x0, ty], [x0 + 16, ty - 42], [x, ty - 70], [x1 - 16, ty - 42], [x1, ty], [x1, by]];
-  s += P(poly(gable), wall, OL(ol, 3.5));
-  let bd = ''; for (let xx = x0 + 14; xx < x1 - 4; xx += 14) bd += `M${f(xx)} ${f(by - 3)}L${f(xx)} ${f(ty - 40 + Math.abs(xx - x) * 0.42)}`;
-  s += S(bd, wallD, 1.6, ' opacity="0.45"');
-  s += P(poly([[x1 - 30, by - 2], [x1 - 30, ty + 2], [x1 - 2, ty + 2], [x1 - 2, by - 2]]), wallD, ' opacity="0.35"'); // cel shade right
-  s += P(poly([[x0 + 4, ty + 6], [x0 + 18, ty - 34], [x0 + 26, ty - 32], [x0 + 12, ty + 8]]), wl, ' opacity="0.55"');
-  // gambrel roof edge
-  const rp = [[x0 - 12, ty + 6], [x0 + 4, ty - 44], [x, ty - 76], [x1 - 4, ty - 44], [x1 + 12, ty + 6]];
-  s += S(line(rp), dk(roofD, 0.2), 17) + S(line(rp), roof, 11);
-  s += S(line(rp.slice(0, 3).map(([a, b]) => [a + 1, b - 4])), roofL, 2.4, ' opacity="0.7"');
-  s += rim(m, line(rp.slice(2).map(([a, b]) => [a, b - 4])), 3);
-  // hay-loft door
-  const lw = 34, lh = 28, ly = ty - 40;
-  s += windowGlow(m, x, ly + lh / 2, 46);
-  s += R(x - lw / 2, ly, lw, lh, lit(m) ? GLOW : tone(m, '#7F6157'), OL(trim, 3.5) + ' rx="2"');
-  if (!lit(m)) s += P(`M${f(x - 14)} ${f(ly + lh)}Q${f(x - 8)} ${f(ly + 12)} ${f(x)} ${f(ly + 16)}Q${f(x + 7)} ${f(ly + 9)} ${f(x + 14)} ${f(ly + lh)}Z`, tone(m, '#E8CF8A'));
-  else s += S(`M${f(x)} ${f(ly)}V${f(ly + lh)}`, trimD, 2);
-  // big doors with the X
-  const dw = 70, dh = 62, dx = x - dw / 2, dy = by - dh;
-  s += R(dx - 4, dy - 4, dw + 8, dh + 4, trim, OL(trimD, 2));
-  s += R(dx, dy, dw, dh, tone(m, '#B57F72'));
-  if (m === 'night') s += R(x - 3, dy + 4, 6, dh - 4, GLOW, ' opacity="0.8"'); // light through the door gap
-  s += S(`M${f(dx)} ${f(dy)}L${f(dx + dw / 2)} ${f(by)}L${f(dx + dw)} ${f(dy)}M${f(dx)} ${f(by)}L${f(dx + dw / 2)} ${f(dy)}L${f(dx + dw)} ${f(by)}M${f(x)} ${f(dy)}V${f(by)}`, trim, 4.5);
-  // side windows
-  for (const wx of [x0 + 16, x1 - 38]) s += win(m, wx, ty + 18, 22, 20, trim, ol);
-  s += rim(m, `M${f(x1)} ${f(ty)}V${f(by - 2)}`, 3.5);
-  // weather vane: a little rooster-free arrow + ball
-  const vc = tone(m, '#8D8078');
-  s += S(`M${f(x)} ${f(ty - 82)}V${f(ty - 102)}M${f(x - 10)} ${f(ty - 94)}H${f(x + 10)}`, vc, 2.4) + P(`M${f(x + 12)} ${f(ty - 94)}l-6 -4v8Z`, vc) + C(x, ty - 104, 3, vc);
+/** a date palm: trunk curving from base (bx,by) to crown (cx,cy); sc = scale (1 = palm.svg); box = [x0,y0,x1,y1] keeps
+ *  the fronds inside; coco = coconut list; m = mood (palm.svg uses noon = base colours) */
+function palmTree(m, bx, by, cx, cy, sc, opt = {}) {
+  const box = opt.box || [-1e9, -1e9, 1e9, 1e9], seed = opt.seed || 1, r = rng(seed);
+  const hz = c => opt.haze ? mix(c, HAZE[m], opt.haze) : c;
+  const bark = hz(tone(m, '#C8A983')), barkD = hz(tone(m, '#A58764')), barkO = hz(dk(tone(m, '#8E7256'), 0.25));
+  const leaf = hz(tone(m, '#9DB77E')), leafD = hz(tone(m, '#7F9A64')), leafO = hz(dk(leafD, 0.38)), leafL = lt(leaf, 0.32);
+  let s = opt.noShadow ? '' : longShadow(m, bx + 6 * sc, by, 34 * sc, 6 * sc);
+  // trunk (quadratic bezier, tapering), outlined, with chevron bark rings
+  const k1 = [bx + (cx - bx) * 0.05, cy + (by - cy) * 0.42];
+  const B = t => [(1 - t) * (1 - t) * bx + 2 * (1 - t) * t * k1[0] + t * t * cx, (1 - t) * (1 - t) * by + 2 * (1 - t) * t * k1[1] + t * t * cy];
+  const Nn = t => { const a = B(Math.max(0, t - 0.01)), b = B(Math.min(1, t + 0.01)); const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [-dy / l, dx / l]; };
+  const wid = t => (15 - 7 * t) * sc;
+  const L = [], Rt = []; for (let i = 0; i <= 24; i++) { const t = i / 24 * 0.97, p = B(t), n = Nn(t), w = wid(t) * (i === 0 ? 1.25 : 1); L.push([p[0] + n[0] * w, p[1] + n[1] * w]); Rt.push([p[0] - n[0] * w, p[1] - n[1] * w]); }
+  s += P(poly([...L, ...Rt.reverse()]), bark, OL(barkO, 3.2 * Math.max(0.6, sc)));
+  Rt.reverse();
+  // shade on the lower/right side of the trunk
+  s += P(poly([...L.map((p, i) => { const q = B(i / 24 * 0.97); return [q[0] * 0.55 + p[0] * 0.45, q[1] * 0.55 + p[1] * 0.45]; }), ...L.slice().reverse()]), barkD, ' opacity="0.7"');
+  let rings = ''; for (let i = 1; i < 22; i++) { const t = i / 23 * 0.95, p = B(t), n = Nn(t), w = wid(t) * 0.92, a = B(t + 0.012); const dd = [a[0] - p[0], a[1] - p[1]]; rings += `M${f(p[0] + n[0] * w)} ${f(p[1] + n[1] * w)}L${f(p[0] - dd[0] * 1.6)} ${f(p[1] - dd[1] * 1.6)}L${f(p[0] - n[0] * w)} ${f(p[1] - n[1] * w)}`; }
+  s += S(rings, barkO, 1.6 * Math.max(0.6, sc), ' opacity="0.55"');
+  s += S(line(Rt.slice(3, 20).map(p => [p[0] + 3 * sc, p[1]])), lt(bark, 0.45), 2.2 * sc, ` opacity="${m === 'night' ? 0.2 : 0.55}"`);
+  if (m === 'sunset') s += S(line(L.slice(2, 22)), RIM.sunset, 2.4 * sc, ' opacity="0.8"');
+  // fronds: [angle deg (0 = right, + = down), length, back?]
+  const FR = opt.fronds || [[-165, 1.0, 1], [-30, 0.95, 1], [150, 0.85, 1], [25, 0.8, 1], [-118, 0.8, 0], [-66, 0.8, 0], [-150, 1.05, 0], [-10, 1.0, 0], [172, 0.95, 0], [8, 0.9, 0]];
+  const frond = (a, len, back) => {
+    const ar = a * Math.PI / 180, dir = [Math.cos(ar), Math.sin(ar)];
+    let Lf = len * 120 * sc;
+    const make = Lf => {
+      const droop = Lf * (0.5 + 0.2 * Math.max(0, -dir[1]));
+      const p0 = [cx, cy], p1 = [cx + dir[0] * Lf * 0.55, cy + dir[1] * Lf * 0.55 - Lf * 0.08], p2 = [cx + dir[0] * Lf, cy + dir[1] * Lf + droop];
+      const q = t => [(1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]];
+      const N = 14, up = [], dn = [], mid = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, p = q(t), a2 = q(Math.min(1, t + 0.02)), b2 = q(Math.max(0, t - 0.02)), dx = a2[0] - b2[0], dy = a2[1] - b2[1], l = Math.hypot(dx, dy) || 1;
+        const nx = -dy / l, ny = dx / l, w0 = 20 * sc * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.75) * (t < 0.08 ? t / 0.08 : 1);
+        const w = w0 * (i % 2 ? 1 : 0.6) + 0.4;   // zig-zag → leaflets
+        const tip = 7 * sc * (i % 2 ? 1 : 0);      // leaflets point towards the tip
+        up.push([p[0] + nx * w + dx / l * tip, p[1] + ny * w + dy / l * tip]); dn.push([p[0] - nx * w + dx / l * tip, p[1] - ny * w + dy / l * tip]); mid.push(p);
+      }
+      return { up, dn, mid };
+    };
+    let g = make(Lf);
+    for (let it = 0; it < 30; it++) { const all = [...g.up, ...g.dn]; if (all.every(([x, y]) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3])) break; Lf *= 0.94; g = make(Lf); }
+    const col = back ? leafD : leaf;
+    let o = P(poly([...g.up, ...g.dn.reverse()]), col, OL(leafO, 2.2 * Math.max(0.6, sc)));
+    o += S(line(g.mid), back ? dk(leafD, 0.2) : leafD, 2.4 * Math.max(0.6, sc));
+    if (!back && m !== 'night') o += S(line(g.mid.slice(2, 9).map(([x, y], i) => [x * 0.6 + g.up[i + 2][0] * 0.4, y * 0.6 + g.up[i + 2][1] * 0.4])), leafL, 2 * sc, ' opacity="0.6"');
+    if (!back && m === 'sunset' && dir[0] > 0) o += S(line(g.up.filter((_, i) => i % 2)), RIM.sunset, 1.6 * sc, ' opacity="0.7"');
+    return o;
+  };
+  void r;
+  s += FR.filter(q => q[2]).map(q => frond(...q)).join('');
+  // crown boss
+  s += C(cx, cy + 4 * sc, 13 * sc, barkD, OL(barkO, 2.4 * Math.max(0.6, sc)));
+  if (opt.dates) for (const [dx, dy] of opt.dates) { // little hanging date clusters (muted amber-brown)
+    const dc = tone(m, '#B49478'); s += S(`M${f(cx)} ${f(cy + 6 * sc)}Q${f(cx + dx * 0.5)} ${f(cy + dy * 0.4)} ${f(cx + dx)} ${f(cy + dy)}`, tone(m, '#C4A880'), 1.6 * sc);
+    for (let i = 0; i < 6; i++) s += C(cx + dx + (i % 3 - 1) * 4 * sc, cy + dy + 3 * sc + Math.floor(i / 3) * 4 * sc, 2.8 * sc, dc, OL(dk(dc, 0.3), 0.8));
+  }
+  s += FR.filter(q => !q[2]).map(q => frond(...q)).join('');
+  if (opt.coco) for (const [x, y, rr] of opt.coco) { // coconuts hanging just below the crown
+    s += S(`M${f(cx)} ${f(cy + 6)}L${f(x)} ${f(y - rr * 0.7)}`, '#7E6A48', 3);
+    s += C(x, y, rr, '#8A5A34', OL('#5A3A22', 3)) + P(`M${f(x + rr * 0.1)} ${f(y + rr * 0.95)}A${f(rr)} ${f(rr)} 0 0 0 ${f(x + rr * 0.95)} ${f(y + rr * 0.1)}A${f(rr * 0.8)} ${f(rr * 0.8)} 0 0 1 ${f(x + rr * 0.1)} ${f(y + rr * 0.95)}Z`, '#6E4628', ' opacity="0.8"');
+    s += S(`M${f(x - rr * 0.6)} ${f(y - rr * 0.1)}q${f(rr * 0.3)} ${f(-rr * 0.2)} ${f(rr * 0.5)} ${f(-rr * 0.05)}M${f(x - rr * 0.2)} ${f(y + rr * 0.45)}q${f(rr * 0.3)} ${f(-rr * 0.15)} ${f(rr * 0.6)} ${f(0)}`, '#A97A50', 1.4);
+    s += C(x - rr * 0.18, y - rr * 0.42, 1.6, '#3E2616') + C(x + rr * 0.18, y - rr * 0.46, 1.6, '#3E2616') + C(x, y - rr * 0.18, 1.6, '#3E2616');
+    s += E(x - rr * 0.45, y - rr * 0.45, rr * 0.28, rr * 0.16, '#D2A57A', ` opacity="0.8" transform="rotate(-35 ${f(x - rr * 0.45)} ${f(y - rr * 0.45)})"`);
+  }
   return s;
 }
-function silo(m, x, by) {
-  const c = tone(m, '#DAD6CF'), cd = dk(c, 0.14), ol = dk(c, 0.42), w = 56, h = 150, x0 = x - w / 2, ty = by - h;
-  let s = longShadow(m, x, by, w * 0.7, 6);
-  s += R(x0, ty, w, h, c, OL(ol, 3));
-  s += R(x0 + w * 0.62, ty + 2, w * 0.36, h - 3, cd, ' opacity="0.5"');
-  let b = ''; for (let y = ty + 20; y < by - 6; y += 20) b += `M${f(x0 + 1.5)} ${f(y)}H${f(x0 + w - 1.5)}`;
-  s += S(b, ol, 1.5, ' opacity="0.35"');
-  s += S(`M${f(x0 + 9)} ${f(ty + 10)}V${f(by - 10)}`, '#FFFFFF', 3, ` opacity="${m === 'night' ? 0.15 : 0.5}"`);
-  const dome = tone(m, '#A9B4B5');
-  s += P(`M${f(x0 - 4)} ${f(ty + 2)}Q${f(x0 - 2)} ${f(ty - 36)} ${f(x)} ${f(ty - 38)}Q${f(x0 + w + 2)} ${f(ty - 36)} ${f(x0 + w + 4)} ${f(ty + 2)}Z`, dome, OL(dk(dome, 0.4), 3));
-  s += S(`M${f(x0 + 6)} ${f(ty - 6)}Q${f(x0 + 9)} ${f(ty - 26)} ${f(x - 4)} ${f(ty - 31)}`, '#FFFFFF', 3, ` opacity="${m === 'night' ? 0.2 : 0.55}"`);
-  s += C(x, ty - 40, 4, dome, OL(dk(dome, 0.4), 2));
+
+function domeHouse(m, x, by, w, h, opt = {}) { // low clay house; opt.dome = dome radius (0 = flat roof with parapet)
+  const wall = tone(m, opt.col || '#E4BFA6'), wallD = dk(wall, 0.14), ol = dk(wall, 0.42), wl = lt(wall, 0.3);
+  const trim = tone(m, '#F4E6D6');
+  const x0 = x - w / 2, ty = by - h;
+  let s = longShadow(m, x, by, w * 0.55, 7);
+  s += P(`M${f(x0)} ${f(by)}V${f(ty + 6)}Q${f(x0)} ${f(ty)} ${f(x0 + 6)} ${f(ty)}H${f(x0 + w - 6)}Q${f(x0 + w)} ${f(ty)} ${f(x0 + w)} ${f(ty + 6)}V${f(by)}Z`, wall, OL(ol, 3));
+  s += R(x0 + w * 0.7, ty + 3, w * 0.3 - 2, h - 4, wallD, ' opacity="0.5"');
+  s += R(x0 + 4, ty + 4, 6, h - 10, wl, ' rx="3" opacity="0.6"');
+  if (opt.dome) {
+    const dr = opt.dome, dc = tone(m, opt.domeCol || '#EBD3BF'), dx = x + (opt.domeX || 0);
+    s += R(dx - dr - 3, ty - 6, dr * 2 + 6, 8, wall, OL(ol, 2.4) + ' rx="3"');
+    s += P(`M${f(dx - dr)} ${f(ty - 5)}A${f(dr)} ${f(dr * 0.95)} 0 0 1 ${f(dx + dr)} ${f(ty - 5)}Z`, dc, OL(dk(dc, 0.42), 3));
+    s += P(`M${f(dx + dr * 0.2)} ${f(ty - 5 - dr * 0.92)}A${f(dr)} ${f(dr * 0.95)} 0 0 1 ${f(dx + dr)} ${f(ty - 5)}H${f(dx + dr * 0.45)}Z`, dk(dc, 0.14), ' opacity="0.5"');
+    s += S(`M${f(dx - dr * 0.7)} ${f(ty - 10)}A${f(dr * 0.8)} ${f(dr * 0.8)} 0 0 1 ${f(dx - dr * 0.15)} ${f(ty - 4 - dr * 0.85)}`, '#FFFFFF', 2.6, ` opacity="${m === 'night' ? 0.15 : 0.55}"`);
+    s += C(dx, ty - 7 - dr * 0.95, 3.4, dc, OL(dk(dc, 0.42), 1.8));
+    s += rim(m, `M${f(dx + dr * 0.5)} ${f(ty - 5 - dr * 0.82)}A${f(dr)} ${f(dr * 0.95)} 0 0 1 ${f(dx + dr)} ${f(ty - 6)}`, 3);
+  } else {
+    s += R(x0 - 3, ty - 7, w + 6, 9, wall, OL(ol, 2.4) + ' rx="3"');
+    for (let xx = x0 + 8; xx < x0 + w - 6; xx += 16) s += R(xx, ty - 13, 8, 7, wall, OL(ol, 2) + ' rx="2"');   // little crenellations
+  }
+  // door + windows
+  const dw = opt.door || 18, ddx = x + (opt.doorX || 0) - dw / 2, dh = Math.min(h * 0.62, 34);
+  const door = m === 'night' ? mix(tone(m, '#9C7A6A'), GLOW, 0.3) : tone(m, '#A9836F');
+  s += P(`M${f(ddx)} ${f(by)}V${f(by - dh + dw / 2)}A${f(dw / 2)} ${f(dw / 2)} 0 0 1 ${f(ddx + dw)} ${f(by - dh + dw / 2)}V${f(by)}Z`, door, OL(dk(door, 0.4), 2.4));
+  for (const wx of opt.wins || []) s += archWin(m, x + wx - 6, ty + h * 0.28, 12, 16, trim);
   s += rim(m, `M${f(x0 + w)} ${f(ty + 4)}V${f(by - 2)}`, 3);
   return s;
 }
-// the windmill TOWER (sails = separate sprite, hub at WINDMILL_HUB)
-const WINDMILL_HUB = { x: 330, y: 104 };
-function windTower(m, x, by) {
-  const body = tone(m, '#EFE4D0'), bodyD = dk(body, 0.13), ol = dk(body, 0.45);
-  const cap = tone(m, '#A88C7E'), capD = dk(cap, 0.25);
-  const top = 128, bw = 50, tw = 30;
-  const xl = y => x - tw - (bw - tw) * (y - top) / (by - top), xr = y => x + tw + (bw - tw) * (y - top) / (by - top);
-  let s = longShadow(m, x, by, 60, 8);
-  s += P(poly([[xl(by), by], [xl(top), top], [xr(top), top], [xr(by), by]]), body, OL(ol, 3.5));
-  s += P(poly([[x + 8, by - 2], [x + 6, top + 2], [xr(top) - 2, top + 2], [xr(by) - 2, by - 2]]), bodyD, ' opacity="0.55"');
-  s += S(`M${f(xl(top) + 6)} ${f(top + 8)}L${f(xl(by) + 9)} ${f(by - 8)}`, '#FFFFFF', 4, ` opacity="${m === 'night' ? 0.12 : 0.5}"`);
-  // stone courses (soft)
-  let st = ''; for (let y = top + 26; y < by - 8; y += 26) st += `M${f(xl(y) + 3)} ${f(y)}L${f(xr(y) - 3)} ${f(y)}`;
-  s += S(st, ol, 1.4, ' opacity="0.22"');
-  // gallery (little balcony) ring
-  const gy = 200;
-  s += R(xl(gy) - 12, gy - 4, xr(gy) - xl(gy) + 24, 8, tone(m, '#C8A67E'), OL(dk(tone(m, '#C8A67E'), 0.4), 2.5) + ' rx="3"');
-  let rl = ''; for (let xx = xl(gy) - 8; xx <= xr(gy) + 9; xx += 10) rl += `M${f(xx)} ${f(gy - 4)}V${f(gy - 18)}`;
-  rl += `M${f(xl(gy) - 10)} ${f(gy - 18)}H${f(xr(gy) + 10)}`;
-  s += S(rl, dk(tone(m, '#C8A67E'), 0.35), 2.2);
-  // windows + door
-  s += win(m, x - 9, 152, 18, 20, tone(m, '#F7EEDF'), ol);
-  s += win(m, x - 10, 214, 20, 18, tone(m, '#F7EEDF'), ol);
-  const door = tone(m, '#9C7866');
-  s += P(`M${f(x - 14)} ${f(by)}V${f(by - 26)}Q${f(x - 14)} ${f(by - 40)} ${f(x)} ${f(by - 40)}Q${f(x + 14)} ${f(by - 40)} ${f(x + 14)} ${f(by - 26)}V${f(by)}Z`, m === 'night' ? mix(door, GLOW, 0.25) : door, OL(dk(door, 0.4), 2.5));
-  // cap: a rounded hood
-  s += P(`M${f(x - 40)} ${f(top + 4)}Q${f(x - 38)} ${f(top - 52)} ${f(x)} ${f(top - 54)}Q${f(x + 38)} ${f(top - 52)} ${f(x + 40)} ${f(top + 4)}Z`, cap, OL(capD, 3.5));
-  s += P(`M${f(x + 6)} ${f(top - 50)}Q${f(x + 34)} ${f(top - 44)} ${f(x + 37)} ${f(top + 2)}H${f(x + 14)}Z`, capD, ' opacity="0.35"');
-  s += S(`M${f(x - 30)} ${f(top - 6)}Q${f(x - 28)} ${f(top - 38)} ${f(x - 8)} ${f(top - 46)}`, lt(cap, 0.5), 3, ' opacity="0.7"');
-  s += C(x, top - 58, 4.5, cap, OL(capD, 2));
-  // axle housing where the sails attach (hub point = WINDMILL_HUB, drawn sprite covers the centre)
-  s += C(WINDMILL_HUB.x, WINDMILL_HUB.y, 12, tone(m, '#8E7466'), OL(dk(tone(m, '#8E7466'), 0.4), 2.5));
-  s += rim(m, `M${f(xr(top))} ${f(top + 4)}L${f(xr(by))} ${f(by - 2)}`, 3.5);
+function tent(m, x, by) { // a wide low striped tent (muted stripes), scalloped front valance, warm opening
+  const a = tone(m, '#DDB7A8'), b = tone(m, '#F3E6D2'), c = tone(m, '#B8C2B0'), ol = dk(tone(m, '#B99484'), 0.35);
+  const w = 150, h = 62, x0 = x - w / 2, x1 = x + w / 2, ty = by - h;
+  let s = longShadow(m, x, by, w * 0.55, 8);
+  const body = `M${f(x0 - 8)} ${f(by)}L${f(x0 + 10)} ${f(ty + 18)}Q${f(x - 30)} ${f(ty + 6)} ${f(x)} ${f(ty)}Q${f(x + 30)} ${f(ty + 6)} ${f(x1 - 10)} ${f(ty + 18)}L${f(x1 + 8)} ${f(by)}Z`;
+  s += `<clipPath id="tc${Math.round(x)}"><path d="${body}"/></clipPath>`;
+  s += P(body, b, OL(ol, 3));
+  let st = ''; const cols = [a, b, c, b]; for (let i = 0; i < 12; i++) { const sx = x0 - 8 + i * 14; st += P(poly([[sx, by], [x + (sx + 7 - x) * 0.6, ty - 4], [x + (sx + 7 + 14 - x) * 0.6, ty - 4], [sx + 14, by]]), cols[i % 4]); }
+  s += `<g clip-path="url(#tc${Math.round(x)})">${st}${R(x0 + w * 0.6, ty, w * 0.5, h, dk(a, 0.2), ' opacity="0.22"')}</g>`;
+  s += P(body, 'none', OL(ol, 3));
+  // opening
+  const ow = 34, oy = by - 40, glow = m === 'night' || m === 'sunset';
+  if (glow) s += C(x, by - 18, 40, 'url(#wglow)');
+  s += P(`M${f(x - ow / 2)} ${f(by)}L${f(x - 6)} ${f(oy)}H${f(x + 6)}L${f(x + ow / 2)} ${f(by)}Z`, glow ? mix(GLOW, '#F2D2A8', 0.3) : tone(m, '#8E7466'), OL(ol, 2.4));
+  s += P(`M${f(x - 6)} ${f(oy)}L${f(x - ow / 2 - 12)} ${f(by - 6)}L${f(x - ow / 2 - 2)} ${f(by)}Z`, a, OL(ol, 2));   // tied-back flap
+  // valance scallops
+  let v = ''; for (let xx = x0 + 14; xx < x1 - 14; xx += 16) v += `M${f(xx)} ${f(ty + 16 + Math.abs(xx - x) * 0.04)}q8 9 16 0`;
+  s += S(v, ol, 2.2, ' opacity="0.7"');
+  // poles and ropes
+  s += S(`M${f(x)} ${f(ty)}V${f(ty - 12)}M${f(x0 + 10)} ${f(ty + 18)}L${f(x0 - 22)} ${f(by - 2)}M${f(x1 - 10)} ${f(ty + 18)}L${f(x1 + 22)} ${f(by - 2)}`, tone(m, '#9C8268'), 1.8);
+  s += C(x, ty - 13, 3, tone(m, '#C8A67A'));
+  s += rim(m, `M${f(x)} ${f(ty)}Q${f(x + 30)} ${f(ty + 6)} ${f(x1 - 10)} ${f(ty + 18)}L${f(x1 + 8)} ${f(by)}`, 3);
   return s;
 }
-function fence(m, from, to, y0) { // posts every 50 px (tileable), two rails
-  const c = tone(m, '#D9BE95'), ol = dk(c, 0.42), hi = lt(c, 0.35);
-  let posts = '', rails = '';
-  for (let x = from; x <= to; x += 50) {
-    const hgt = 38 + ((x * 7) % 5);
-    posts += P(`M${f(x - 5)} ${f(y0 + 36)}V${f(y0 + 36 - hgt + 5)}Q${f(x)} ${f(y0 + 36 - hgt - 2)} ${f(x + 5)} ${f(y0 + 36 - hgt + 5)}V${f(y0 + 36)}Z`, c, OL(ol, 2.4));
-    posts += S(`M${f(x - 2)} ${f(y0 + 33)}V${f(y0 + 36 - hgt + 7)}`, hi, 1.4, ' opacity="0.8"');
+function lantern(m, x, by) { // a post with a hanging lantern; glows at sunset / night
+  const post = tone(m, '#A88B6C'), ol = dk(post, 0.4), on = lit(m);
+  let s = longShadow(m, x, by, 8, 3);
+  s += S(`M${f(x)} ${f(by)}V${f(by - 74)}H${f(x + 18)}`, ol, 6) + S(`M${f(x)} ${f(by)}V${f(by - 74)}H${f(x + 18)}`, post, 3.4);
+  if (on) s += C(x + 18, by - 56, 34, 'url(#wglow)');
+  const lc = tone(m, '#9C8E86');
+  s += S(`M${f(x + 18)} ${f(by - 74)}V${f(by - 68)}`, ol, 1.6);
+  s += P(`M${f(x + 12)} ${f(by - 64)}H${f(x + 24)}L${f(x + 26)} ${f(by - 50)}Q${f(x + 18)} ${f(by - 44)} ${f(x + 10)} ${f(by - 50)}Z`, on ? GLOW : tone(m, '#E9DCC8'), OL(lc, 2));
+  s += P(`M${f(x + 11)} ${f(by - 64)}L${f(x + 18)} ${f(by - 70)}L${f(x + 25)} ${f(by - 64)}Z`, lc);
+  return s;
+}
+function well(m, x, by) { // round stone well with a little wooden frame + bucket
+  const st = tone(m, '#DCC6A4'), stD = dk(st, 0.16), ol = dk(st, 0.45), wood = tone(m, '#B99A78'), woodO = dk(wood, 0.4);
+  let s = longShadow(m, x, by, 34, 6);
+  s += S(`M${f(x - 26)} ${f(by - 30)}V${f(by - 78)}M${f(x + 26)} ${f(by - 30)}V${f(by - 78)}`, woodO, 7) + S(`M${f(x - 26)} ${f(by - 30)}V${f(by - 78)}M${f(x + 26)} ${f(by - 30)}V${f(by - 78)}`, wood, 4);
+  s += P(`M${f(x - 38)} ${f(by - 74)}L${f(x)} ${f(by - 96)}L${f(x + 38)} ${f(by - 74)}Z`, tone(m, '#C9A69A'), OL(dk(tone(m, '#C9A69A'), 0.4), 2.6));
+  s += S(`M${f(x - 26)} ${f(by - 64)}H${f(x + 26)}`, woodO, 3) + S(`M${f(x)} ${f(by - 64)}V${f(by - 46)}`, tone(m, '#8E7A62'), 1.4);
+  s += P(`M${f(x - 6)} ${f(by - 46)}H${f(x + 6)}L${f(x + 5)} ${f(by - 38)}H${f(x - 5)}Z`, tone(m, '#A9A6A0'), OL(dk(tone(m, '#A9A6A0'), 0.4), 1.6));
+  s += P(`M${f(x - 30)} ${f(by - 32)}V${f(by - 4)}Q${f(x)} ${f(by + 6)} ${f(x + 30)} ${f(by - 4)}V${f(by - 32)}Z`, st, OL(ol, 3));
+  s += E(x, by - 32, 30, 7, lt(st, 0.2), OL(ol, 2.6)) + E(x, by - 32, 22, 4, tone(m, '#8EA6A6'));
+  let br = ''; for (const yy of [-22, -12]) br += `M${f(x - 30)} ${f(by + yy)}Q${f(x)} ${f(by + yy + 8)} ${f(x + 30)} ${f(by + yy)}`;
+  for (const [xx, y0] of [[-16, -32], [8, -32], [-4, -22], [18, -22], [-20, -12], [4, -12]]) br += `M${f(x + xx)} ${f(by + y0 + 4)}v8`;
+  s += S(br, stD, 1.6, ' opacity="0.7"');
+  s += P(`M${f(x + 16)} ${f(by - 30)}V${f(by - 3)}Q${f(x + 24)} ${f(by)} ${f(x + 30)} ${f(by - 4)}V${f(by - 32)}Z`, stD, ' opacity="0.4"');
+  s += rim(m, `M${f(x + 30)} ${f(by - 30)}V${f(by - 5)}`, 3);
+  return s;
+}
+function pool(m, x, y) { // turquoise-pale oasis pool with a sand rim, reeds at both ends
+  const water = tone(m, '#A9D9D2'), rimC = tone(m, '#E3CFA8'), ol = dk(rimC, 0.32);
+  let s = E(x, y, 128, 22, rimC, OL(ol, 2.4)) + E(x, y + 2, 118, 17, water);
+  s += E(x, y + 6, 100, 9, dk(water, 0.08), ' opacity="0.5"');
+  s += E(x - 24, y - 4, 74, 4, lt(water, 0.55), ` opacity="${m === 'night' ? 0.25 : 0.8}"`);
+  s += S(`M${f(x + 20)} ${f(y + 4)}h40M${f(x - 70)} ${f(y + 8)}h28`, lt(water, 0.6), 2, ' opacity="0.7"');
+  if (m === 'sunset') s += E(x + 40, y + 4, 46, 3, RIM.sunset, ' opacity="0.75"');
+  if (m === 'night') s += E(x + 30, y + 3, 26, 2.6, '#E6E9F7', ' opacity="0.45"');
+  const rd = tone(m, '#A7B98A'), cat = tone(m, '#B0927A');
+  for (const [rx, dir] of [[x - 120, -1], [x + 114, 1]]) {
+    let d = ''; for (let i = 0; i < 6; i++) { const bx = rx + i * 4 * dir, h = 26 + ((i * 7) % 5) * 5; d += `M${f(bx)} ${f(y + 6)}Q${f(bx + dir * 2)} ${f(y - h * 0.5)} ${f(bx + dir * (3 + i))} ${f(y - h)}`; }
+    s += S(d, dk(rd, 0.3), 3.6) + S(d, rd, 2.2);
+    s += E(rx + dir * 6, y - 30, 2.6, 7, cat) + E(rx + dir * 17, y - 34, 2.6, 7, cat);
   }
-  for (const ry of [y0 + 8, y0 + 22]) rails += R(from - 4, ry, to - from + 8, 6, c, OL(ol, 2) + ' rx="3"');
-  return longShadow(m, (from + to) / 2, y0 + 36, (to - from) / 2 * 0.5, 3) + rails + posts;
-}
-function hayRound(m, x, by, r) { // round bale seen end-on: a spiral face
-  const c = tone(m, '#E8CF8A'), cd = tone(m, '#CFB27A'), ol = dk(cd, 0.38);
-  let s = longShadow(m, x, by, r, 5) + C(x, by - r, r, c, OL(ol, 3));
-  const sp = []; for (let t = 0; t <= 1; t += 0.04) { const a = t * TAU * 2.6, rr = 2 + t * r * 0.78; sp.push([x + Math.cos(a) * rr, by - r + Math.sin(a) * rr]); }
-  s += S(line(sp), cd, 2.2, ' opacity="0.9"');
-  s += P(`M${f(x + r * 0.2)} ${f(by - 2)}A${f(r)} ${f(r)} 0 0 0 ${f(x + r)} ${f(by - r)}A${f(r * 0.9)} ${f(r * 0.9)} 0 0 1 ${f(x + r * 0.2)} ${f(by - 2)}Z`, cd, ' opacity="0.45"');
-  s += rim(m, `M${f(x + r * 0.6)} ${f(by - r * 1.8)}A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(by - r)}`, 2.5);
+  // two lily pads + a pale bloom
+  const pad = tone(m, '#A9C291');
+  s += P(`M${f(x + 54)} ${f(y + 6)}a12 4.5 0 1 1 1 0.1l-1 -4Z`, pad, OL(dk(pad, 0.3), 1.3)) + P(`M${f(x - 44)} ${f(y + 9)}a9 3.4 0 1 1 1 0.1l-1 -3Z`, pad, OL(dk(pad, 0.3), 1.3));
+  s += C(x + 60, y + 2, 3, tone(m, '#F6D6D2'));
   return s;
 }
-function hayBlock(m, x, by, w, h) {
-  const c = tone(m, '#E8CF8A'), cd = tone(m, '#CFB27A'), ol = dk(cd, 0.38);
-  let s = longShadow(m, x, by, w / 2, 4) + R(x - w / 2, by - h, w, h, c, OL(ol, 2.6) + ' rx="5"');
-  s += R(x - w / 2 + 2, by - h + 2, w - 4, h * 0.22, lt(c, 0.35), ' rx="3" opacity="0.8"');
-  s += S(`M${f(x - w * 0.22)} ${f(by - h + 1)}V${f(by - 1)}M${f(x + w * 0.22)} ${f(by - h + 1)}V${f(by - 1)}`, tone(m, '#B08C62'), 2.4);
-  let st = ''; const r = rng(x | 0); for (let i = 0; i < 7; i++) { const sx = x - w / 2 + 6 + r() * (w - 12), sy = by - h + 8 + r() * (h - 14); st += `M${f(sx)} ${f(sy)}l${f(5 + r() * 4)} ${f(-1 + r() * 2)}`; }
-  s += S(st, cd, 1.4, ' opacity="0.8"');
-  s += rim(m, `M${f(x + w / 2)} ${f(by - h + 4)}V${f(by - 3)}`, 2.5);
+function shrub(m, x, by, w, seedN, col = '#AFC093') {
+  const c = tone(m, col), ol = dk(c, 0.32), r = rng(seedN);
+  const n = Math.max(3, Math.round(w / 14));
+  const bl = []; for (let i = 0; i < n; i++) { const t = i / (n - 1); bl.push([x - w / 2 + t * w, by - 8 - Math.sin(t * Math.PI) * w * 0.16 - r() * 5, 10 + Math.sin(t * Math.PI) * w * 0.12 + r() * 3]); }
+  let s = longShadow(m, x, by, w * 0.4, 4);
+  s += bl.map(([a, b, rr]) => C(a, b, rr + 2.4, ol)).join('') + bl.map(([a, b, rr]) => C(a, b, rr, c)).join('');
+  s += bl.filter((_, i) => i % 2 === 0).map(([a, b, rr]) => C(a - rr * 0.3, b - rr * 0.35, rr * 0.35, lt(c, 0.3), ' opacity="0.7"')).join('');
+  return s + R(x - w / 2 - 6, by - 8, w + 12, 8, c);
+}
+function cactus(m, x, by, h) { // a small round-armed cactus (muted sage), never answer green
+  const c = tone(m, '#A9BF98'), ol = dk(c, 0.4), hi = lt(c, 0.35);
+  let s = longShadow(m, x, by, 12, 4);
+  const arm = (sx, dir, y0, hh) => S(`M${f(sx)} ${f(by - y0)}h${f(dir * 10)}v${f(-hh)}`, ol, 11) + S(`M${f(sx)} ${f(by - y0)}h${f(dir * 10)}v${f(-hh)}`, c, 6.5);
+  s += arm(x, -1, h * 0.4, h * 0.3) + arm(x, 1, h * 0.55, h * 0.25);
+  s += P(`M${f(x - 8)} ${f(by)}V${f(by - h + 8)}A8 8 0 0 1 ${f(x + 8)} ${f(by - h + 8)}V${f(by)}Z`, c, OL(ol, 2.6));
+  s += S(`M${f(x - 3)} ${f(by - 4)}V${f(by - h + 8)}`, hi, 1.8, ` opacity="${m === 'night' ? 0.3 : 0.8}"`);
+  s += C(x, by - h - 1, 3, tone(m, '#F2C9BC'));
   return s;
 }
-function appleTree(m, x, by) {
-  const tr = tone(m, '#A9876A'), trD = dk(tr, 0.4);
-  const leaf = tone(m, '#A6C48E'), leafD = dk(leaf, 0.16), leafOl = dk(leaf, 0.36), leafL = lt(leaf, 0.3);
-  let s = longShadow(m, x, by, 80, 8);
-  s += P(`M${f(x - 10)} ${f(by)}Q${f(x - 7)} ${f(by - 60)} ${f(x - 4)} ${f(by - 96)}L${f(x + 6)} ${f(by - 96)}Q${f(x + 8)} ${f(by - 60)} ${f(x + 12)} ${f(by)}Z`, tr, OL(trD, 3));
-  s += S(`M${f(x)} ${f(by - 70)}L${f(x - 26)} ${f(by - 108)}M${f(x + 2)} ${f(by - 80)}L${f(x + 30)} ${f(by - 112)}`, tr, 7) + S(`M${f(x)} ${f(by - 70)}L${f(x - 26)} ${f(by - 108)}`, trD, 1.5, ' opacity="0.4"');
-  const blobs = [[0, -150, 58], [-46, -124, 42], [46, -122, 44], [-24, -176, 38], [28, -178, 40], [0, -112, 40]];
-  s += blobs.map(([dx, dy, r]) => C(x + dx, by + dy, r + 3.5, leafOl)).join('');
-  s += blobs.map(([dx, dy, r]) => C(x + dx, by + dy, r, leaf)).join('');
-  s += P(`M${f(x + 6)} ${f(by - 96)}Q${f(x + 70)} ${f(by - 98)} ${f(x + 82)} ${f(by - 140)}Q${f(x + 58)} ${f(by - 110)} ${f(x + 4)} ${f(by - 102)}Z`, leafD, ' opacity="0.7"');
-  s += C(x + 46, by - 128, 34, leafD, ' opacity="0.4"');
-  s += E(x - 30, by - 180, 22, 12, leafL, ' opacity="0.6" transform="rotate(-25 ' + f(x - 30) + ' ' + f(by - 180) + ')"');
-  const fruit = tone(m, '#F2B4A4'), fruitOl = dk(fruit, 0.35);
-  for (const [dx, dy] of [[-40, -128], [-10, -160], [22, -138], [48, -114], [-30, -100], [34, -172], [8, -112], [-56, -150]]) {
-    s += C(x + dx, by + dy, 6.5, fruit, OL(fruitOl, 1.8)) + C(x + dx - 2, by + dy - 2, 1.8, '#FFFFFF', ` opacity="${m === 'night' ? 0.3 : 0.8}"`);
-  }
-  if (m === 'sunset') s += S(`M${f(x + 58)} ${f(by - 176)}A58 58 0 0 1 ${f(x + 90)} ${f(by - 120)}`, RIM.sunset, 4, ' opacity="0.7"');
-  return s;
-}
-function sunflower(m, x, by, h, sz, seedN) {
-  const st = tone(m, '#8EAF78'), stD = dk(st, 0.35), pet = tone(m, '#F2DC8E'), petD = dk(pet, 0.3), cen = tone(m, '#8F7057');
-  const r = rng(seedN), hx = x + (r() - 0.5) * 8, hy = by - h;
-  let s = S(`M${f(x)} ${f(by)}Q${f(x + 3)} ${f(by - h * 0.5)} ${f(hx)} ${f(hy)}`, stD, 6) + S(`M${f(x)} ${f(by)}Q${f(x + 3)} ${f(by - h * 0.5)} ${f(hx)} ${f(hy)}`, st, 3.4);
-  for (const [k, side] of [[0.45, -1], [0.65, 1]]) { const ly = by - h * k, lx = x + 2; s += P(`M${f(lx)} ${f(ly)}Q${f(lx + side * 14)} ${f(ly - 14)} ${f(lx + side * 22)} ${f(ly - 4)}Q${f(lx + side * 12)} ${f(ly + 4)} ${f(lx)} ${f(ly)}Z`, st, OL(stD, 1.6)); }
-  let pts = ''; for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + r() * 0.1; pts += E(hx + Math.cos(a) * sz * 0.72, hy + Math.sin(a) * sz * 0.72, sz * 0.42, sz * 0.2, pet, OL(petD, 1.3) + ` transform="rotate(${f(a * 180 / Math.PI)} ${f(hx + Math.cos(a) * sz * 0.72)} ${f(hy + Math.sin(a) * sz * 0.72)})"`); }
-  s += pts + C(hx, hy, sz * 0.46, cen, OL(dk(cen, 0.35), 1.6)) + C(hx - sz * 0.14, hy - sz * 0.14, sz * 0.12, lt(cen, 0.35));
-  return s;
-}
-function bush(m, x, by, w, seedN, col = '#A9C48F') {
-  const c = tone(m, col), ol = dk(c, 0.3), r = rng(seedN); let s = '', o = '';
-  const n = Math.max(2, Math.round(w / 22));
-  const bl = []; for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1); bl.push([x - w / 2 + t * w, by - 10 - Math.sin(t * Math.PI) * w * 0.18 - r() * 6, 14 + Math.sin(t * Math.PI) * w * 0.14 + r() * 4]); }
-  o = bl.map(([a, b, rr]) => C(a, b, rr + 2.6, ol)).join(''); s = bl.map(([a, b, rr]) => C(a, b, rr, c)).join('');
-  s += bl.filter((_, i) => i % 2 === 0).map(([a, b, rr]) => C(a - rr * 0.3, b - rr * 0.35, rr * 0.35, lt(c, 0.28), ' opacity="0.7"')).join('');
-  return o + s + R(x - w / 2 - 6, by - 10, w + 12, 10, c);
-}
-function pond(m, x, y) {
-  const water = tone(m, '#BFDCDD'), rimC = tone(m, '#C4B79A'), ol = dk(rimC, 0.35);
-  let s = E(x, y, 104, 19, rimC, OL(ol, 2.5)) + E(x, y + 1, 96, 15, water);
-  s += E(x - 10, y - 4, 70, 5, lt(water, 0.5), ` opacity="${m === 'night' ? 0.25 : 0.7}"`);
-  if (m === 'sunset') s += E(x + 30, y + 3, 40, 3, RIM.sunset, ' opacity="0.7"');
-  if (m === 'night') s += E(x + 20, y + 2, 26, 3, '#E6E9F7', ' opacity="0.35"');
-  const pad = tone(m, '#A7C48F');
-  s += P(`M${f(x + 44)} ${f(y + 5)}a13 5 0 1 1 1 0.1l-1 -4Z`, pad, OL(dk(pad, 0.3), 1.4)) + P(`M${f(x - 62)} ${f(y + 3)}a10 4 0 1 1 1 0.1l-1 -3Z`, pad, OL(dk(pad, 0.3), 1.4));
-  s += C(x + 50, y + 1, 3, tone(m, '#F6D2DA'));
-  // reeds at the left end
-  const rd = tone(m, '#98B07C'), cat = tone(m, '#A9876A');
-  s += S(`M${f(x - 98)} ${f(y + 6)}Q${f(x - 100)} ${f(y - 22)} ${f(x - 104)} ${f(y - 40)}M${f(x - 90)} ${f(y + 6)}Q${f(x - 90)} ${f(y - 20)} ${f(x - 86)} ${f(y - 34)}M${f(x - 94)} ${f(y + 6)}L${f(x - 95)} ${f(y - 26)}`, rd, 3);
-  s += E(x - 104, y - 38, 3, 8, cat) + E(x - 86, y - 33, 3, 7, cat);
-  // a little cream duck
-  const dc = tone(m, '#FBF4E2'), dol = dk(dc, 0.42), bill = tone(m, '#E8C08E');
-  const dx = x + 8, dy = y - 3;
-  s += P(`M${f(dx - 16)} ${f(dy)}Q${f(dx - 18)} ${f(dy - 12)} ${f(dx - 6)} ${f(dy - 11)}Q${f(dx + 2)} ${f(dy - 10)} ${f(dx + 4)} ${f(dy - 6)}Q${f(dx + 4)} ${f(dy - 20)} ${f(dx + 12)} ${f(dy - 20)}Q${f(dx + 19)} ${f(dy - 20)} ${f(dx + 18)} ${f(dy - 12)}Q${f(dx + 16)} ${f(dy - 6)} ${f(dx + 14)} ${f(dy)}Z`, dc, OL(dol, 2));
-  s += P(`M${f(dx + 18)} ${f(dy - 15)}l7 1.5l-7 2.5Z`, bill, OL(dk(bill, 0.35), 1.2)) + C(dx + 13, dy - 15, 1.6, '#3A2E2A');
-  s += P(`M${f(dx - 10)} ${f(dy - 8)}Q${f(dx - 3)} ${f(dy - 9)} ${f(dx)} ${f(dy - 4)}`, 'none', OL(dol, 1.4));
-  s += E(dx, dy + 1, 18, 2.5, lt(water, 0.4), ' opacity="0.8"');
-  return s;
-}
-function tuft(m, x, y, sc = 1, col) { // tiny grass blades
-  const c = col || tone(m, GRASS_D);
-  return S(`M${f(x - 6 * sc)} ${f(y)}Q${f(x - 5 * sc)} ${f(y - 7 * sc)} ${f(x - 9 * sc)} ${f(y - 12 * sc)}M${f(x)} ${f(y)}Q${f(x)} ${f(y - 9 * sc)} ${f(x + 1 * sc)} ${f(y - 15 * sc)}M${f(x + 6 * sc)} ${f(y)}Q${f(x + 6 * sc)} ${f(y - 7 * sc)} ${f(x + 10 * sc)} ${f(y - 11 * sc)}`, c, 2.2 * Math.max(0.8, sc));
-}
-function clover(m, x, y, s = 1, pink = false) {
-  const c = tone(m, pink ? '#F6D9E2' : '#FBF8EE'), ol = dk(c, 0.25);
-  let o = ''; for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; o += C(x + Math.cos(a) * 3.2 * s, y + Math.sin(a) * 3.2 * s, 2.6 * s, c, OL(ol, 0.8)); }
-  return o + C(x, y, 1.6 * s, tone(m, '#EED48E'));
+function tuft(m, x, y, sc = 1, col) { // a few dry desert grass blades
+  const c = col || tone(m, '#B9B48A');
+  return S(`M${f(x - 6 * sc)} ${f(y)}Q${f(x - 6 * sc)} ${f(y - 7 * sc)} ${f(x - 11 * sc)} ${f(y - 11 * sc)}M${f(x)} ${f(y)}Q${f(x)} ${f(y - 9 * sc)} ${f(x + 1 * sc)} ${f(y - 15 * sc)}M${f(x + 6 * sc)} ${f(y)}Q${f(x + 6 * sc)} ${f(y - 7 * sc)} ${f(x + 11 * sc)} ${f(y - 10 * sc)}`, c, 2 * Math.max(0.8, sc));
 }
 function pebble(m, x, y, r, rot) {
-  const c = tone(m, '#D6D0C2'), ol = dk(c, 0.32);
-  return E(x, y, r * 1.3, r * 0.8, c, OL(ol, 1.6) + ` transform="rotate(${f(rot)} ${f(x)} ${f(y)})"`) + E(x - r * 0.35, y - r * 0.3, r * 0.45, r * 0.22, '#FFFFFF', ` opacity="${m === 'night' ? 0.2 : 0.6}"`);
+  const c = tone(m, '#D9C7AA'), ol = dk(c, 0.32);
+  return E(x, y, r * 1.3, r * 0.8, c, OL(ol, 1.5) + ` transform="rotate(${f(rot)} ${f(x)} ${f(y)})"`) + E(x - r * 0.35, y - r * 0.3, r * 0.45, r * 0.22, '#FFFFFF', ` opacity="${m === 'night' ? 0.2 : 0.6}"`);
 }
 function firefly(x, y, r) { return C(x, y, r * 3.2, 'url(#ffglow)') + C(x, y, r, '#FFF3B8'); }
+function camelSil(x, y, s, col, rider) { // tiny caravan camel silhouette, walking left→right, feet at y
+  let o = S(`M${f(x - 6 * s)} ${f(y)}l${f(1 * s)} ${f(-9 * s)}M${f(x - 2 * s)} ${f(y)}l${f(-1 * s)} ${f(-9 * s)}M${f(x + 5 * s)} ${f(y)}l${f(1 * s)} ${f(-9 * s)}M${f(x + 9 * s)} ${f(y)}l${f(-1 * s)} ${f(-9 * s)}`, col, 1.6 * s);
+  o += E(x + 1.5 * s, y - 11 * s, 9 * s, 4 * s, col) + C(x + 1 * s, y - 14 * s, 4.5 * s, col);
+  o += S(`M${f(x + 9 * s)} ${f(y - 12 * s)}q${f(3 * s)} ${f(-2 * s)} ${f(4 * s)} ${f(-8 * s)}`, col, 2.4 * s) + E(x + 15 * s, y - 20 * s, 3 * s, 1.8 * s, col);
+  if (rider) o += C(x + 1 * s, y - 21 * s, 2.4 * s, col) + P(`M${f(x - 2 * s)} ${f(y - 15 * s)}L${f(x + 1 * s)} ${f(y - 20 * s)}L${f(x + 4 * s)} ${f(y - 15 * s)}Z`, col);
+  return o;
+}
 
 // ---------------- FAR (0 0 1200 420) ----------------
 const FAR_ROWS = [
-  [248, [[20, 1, 0.3], [10, 2, 1.0], [6, 3, 2.2]]],
-  [292, [[16, 1, 2.1], [11, 2, 0.2], [5, 4, 1.0]]],
-  [334, [[12, 2, 1.5], [8, 3, 0.4], [3, 5, 2.0]]],
+  [262, [[10, 1, 0.3], [6, 2, 1.0]], [[16, 3, 0.4], [8, 5, 1.7]]],
+  [300, [[9, 1, 2.1], [5, 3, 0.2]], [[18, 2, 1.1], [9, 4, 0.3]]],
+  [340, [[7, 2, 1.5], [4, 3, 0.4]], [[14, 3, 2.0], [6, 6, 0.9]]],
 ];
+const farY = (row, x) => ridge(x, FAR_ROWS[row][0], FAR_ROWS[row][1], FAR_ROWS[row][2]);
+function mesa(m, x, by, w, h, col) {
+  const tw = w * 0.62, top = by - h, ol = dk(col, 0.14);
+  let s = P(`M${f(x - w / 2)} ${f(by)}L${f(x - tw / 2 - 6)} ${f(top + 14)}Q${f(x - tw / 2)} ${f(top)} ${f(x - tw / 2 + 10)} ${f(top)}H${f(x + tw / 2 - 10)}Q${f(x + tw / 2)} ${f(top)} ${f(x + tw / 2 + 6)} ${f(top + 14)}L${f(x + w / 2)} ${f(by)}Z`, col);
+  const sh = LEE[m] > 0 ? [[x + tw * 0.15, top + 2], [x + tw / 2 - 8, top + 2], [x + tw / 2 + 6, top + 14], [x + w / 2, by], [x + w * 0.1, by]] : [[x - tw * 0.15, top + 2], [x - tw / 2 + 8, top + 2], [x - tw / 2 - 6, top + 14], [x - w / 2, by], [x - w * 0.1, by]];
+  s += P(poly(sh), ol, ' opacity="0.45"');
+  let st = ''; for (const k of [0.32, 0.55]) { const y = top + h * k, ww = tw / 2 + (w - tw) / 2 * k + 4; st += `M${f(x - ww + 8)} ${f(y)}H${f(x + ww - 8)}`; }
+  s += S(st, ol, 2, ' opacity="0.5"');
+  s += S(`M${f(x - tw / 2 + 8)} ${f(top + 1.5)}H${f(x + tw / 2 - 8)}`, lt(col, m === 'night' ? 0.08 : 0.4), 2.2, ' opacity="0.8"');
+  if (m === 'sunset') s += S(`M${f(x + tw / 2 - 6)} ${f(top + 2)}Q${f(x + tw / 2 + 2)} ${f(top + 4)} ${f(x + tw / 2 + 6)} ${f(top + 14)}L${f(x + w / 2 - 4)} ${f(by - 6)}`, RIM.sunset, 2.6, ' opacity="0.7"');
+  return s;
+}
 function far(m) {
-  let defs = RG('wglow', [[0, GLOW, 0.75], [1, GLOW, 0]]);
+  const defs = RG('wglow', [[0, GLOW, 0.75], [1, GLOW, 0]]);
   let s = '';
-  const r = rng(11);
-  FAR_ROWS.forEach(([base, comps], row) => {
-    const col = farCol(m, row), id = 'h' + row;
-    defs += `<clipPath id="${id}"><path d="${hillPath(base, comps, 420)}"/></clipPath>`;
-    // tree line along the back of this row (before the hill so trunks hide)
-    if (row < 2) {
-      const tc = mix(col, dk(tone(m, '#90AE8A'), 0.1), row === 0 ? 0.28 : 0.36);
-      let tl = '';
-      const segs = row === 0 ? [[60, 300], [520, 760], [980, 1140]] : [[200, 420], [700, 900]];
-      for (const [a, b] of segs) for (let x = a; x <= b; x += 13 + r() * 6) { const y = ridge(x, base, comps) + 4, rr = (row === 0 ? 8 : 10) + r() * 5; tl += wrap(x, rr, xx => C(xx, y - rr * 0.5, rr, tc)); }
-      s += tl;
+  // distant mesas behind the dunes
+  const mc = mix(tone(m, '#DDB9A6'), HAZE[m], 0.5), mc2 = mix(tone(m, '#D9BBA2'), HAZE[m], 0.58);
+  s += wrap(180, 150, x => mesa(m, x, 290, 260, 96, mc));
+  s += wrap(330, 80, x => mesa(m, x, 290, 120, 60, mc2));
+  s += wrap(860, 110, x => mesa(m, x, 296, 200, 76, mc2));
+  s += wrap(1080, 50, x => mesa(m, x, 296, 70, 92, mc));   // a lone butte
+  FAR_ROWS.forEach((_, row) => {
+    const col = farCol(m, row), yf = x => farY(row, x);
+    s += P(bandPath(yf, 420), col);
+    s += P(leePath(yf, [26, 34, 40][row], LEE[m]), dk(col, m === 'night' ? 0.1 : 0.08), ' opacity="0.8"');
+    s += S(edgeLine(yf), lt(col, m === 'night' ? 0.08 : 0.45), 2.2, ' opacity="0.85"');
+    if (row === 1) { // a faint caravan on the second dune row
+      const cc = mix(col, tone(m, '#9C8270'), 0.42);
+      for (const [cx, sc, rd] of [[620, 1, 1], [650, 0.95, 0], [678, 0.9, 0], [702, 0.62, 0]]) s += camelSil(cx, yf(cx) + 2, sc, cc, rd);
     }
-    s += P(hillPath(base, comps, 420), col);
-    // patchwork fields (row 1 and 2): slanted bands clipped to the hill, slightly lighter/darker + crop dots
-    if (row > 0) {
-      let fb = ''; let x = 0; let k = 0;
-      const widths = row === 1 ? [130, 90, 160, 110, 140, 120, 100, 150, 160] : [170, 120, 150, 140, 110, 180, 130, 200];
-      const total = widths.reduce((a, b) => a + b, 0), sc = W / total;
-      for (const w0 of widths) {
-        const w = w0 * sc, tnt = [lt(col, 0.14), dk(col, 0.06), mix(col, tone(m, '#D8CF9E'), 0.3), col][k % 4];
-        const sk = (k % 2 ? 1 : -1) * 30;
-        const band = xx => P(poly([[xx, 420], [xx + sk, base - 40], [xx + w + sk, base - 40], [xx + w, 420]]), tnt);
-        fb += band(x) + band(x - W) + band(x + W);
-        if (k % 3 === 1) { // crop rows
-          let cr = ''; for (let i = 1; i < 5; i++) { const xx = x + w * i / 5; cr += `M${f(xx)} 420L${f(xx + sk)} ${f(base - 40)}`; }
-          fb += S(cr, dk(tnt, 0.08), 1.4, ' opacity="0.5"');
-          let cr2 = ''; for (let i = 1; i < 5; i++) { const xx = x + w * i / 5 - W; cr2 += `M${f(xx)} 420L${f(xx + sk)} ${f(base - 40)}`; } fb += S(cr2, dk(tnt, 0.08), 1.4, ' opacity="0.5"');
-        }
-        x += w; k++;
+    if (row === 2) { // a far palm cluster on the nearest far dunes
+      const pc = mix(col, tone(m, '#8FA47A'), 0.45);
+      for (const [px, h, lean] of [[960, 46, 6], [984, 38, -5], [300, 34, 4]]) {
+        const by = yf(px) + 4;
+        s += wrap(px, 30, x => { let o = S(`M${f(x)} ${f(by)}Q${f(x + lean * 0.3)} ${f(by - h * 0.6)} ${f(x + lean)} ${f(by - h)}`, pc, 3); for (const a of [-160, -120, -60, -20, 200]) { const ar = a * Math.PI / 180; o += S(`M${f(x + lean)} ${f(by - h)}q${f(Math.cos(ar) * 9)} ${f(Math.sin(ar) * 9 - 3)} ${f(Math.cos(ar) * 16)} ${f(Math.sin(ar) * 16 + 5)}`, pc, 3.2); } return o; });
       }
-      // hedgerow lines between rows
-      s += `<g clip-path="url(#${id})">${fb}</g>`;
-    }
-    // soft light edge on the ridge
-    const rp = []; for (let x = -20; x <= W + 20; x += 10) rp.push([x, ridge(x, base, comps) + 1.5]);
-    s += S(line(rp), lt(col, m === 'night' ? 0.08 : 0.3), 2.4, ' opacity="0.8"');
-    if (row === 0) { // lone round trees on the back ridge
-      for (const tx of [380, 860, 1180]) { const y = ridge(tx, base, comps); const tc = mix(col, tone(m, '#8FAD88'), 0.42); s += wrap(tx, 20, xx => S(`M${f(xx)} ${f(y + 4)}V${f(y - 10)}`, mix(col, tone(m, '#9C8470'), 0.5), 3) + C(xx, y - 20, 13, tc) + C(xx - 4, y - 24, 4, lt(tc, 0.2))); }
-    }
-    if (row === 1) { // the far farmhouse + silo
-      const hx = 1010, by = ridge(hx, base, comps) + 8;
-      const wall = mix(tone(m, '#EFE2D2'), HAZE[m], 0.25), roof = mix(tone(m, '#B88C84'), HAZE[m], 0.3), ol = dk(wall, 0.3);
-      s += R(hx - 26, by - 26, 52, 26, wall, OL(ol, 1.6));
-      s += P(poly([[hx - 31, by - 25], [hx, by - 46], [hx + 31, by - 25]]), roof, OL(dk(roof, 0.3), 1.6));
-      s += R(hx + 12, by - 50, 6, 12, roof);
-      for (const wx of [hx - 18, hx + 8]) { s += windowGlow(m, wx + 4, by - 16, 12); s += R(wx, by - 20, 9, 8, lit(m) ? GLOW : mix(tone(m, '#C9D4D6'), HAZE[m], 0.2)); }
-      const sc = mix(tone(m, '#D3D2CE'), HAZE[m], 0.3);
-      s += R(hx + 40, by - 52, 18, 52, sc, OL(dk(sc, 0.25), 1.4)) + P(`M${f(hx + 39)} ${f(by - 51)}Q${f(hx + 49)} ${f(by - 66)} ${f(hx + 59)} ${f(by - 51)}Z`, mix(tone(m, '#AEB7B8'), HAZE[m], 0.3));
-      if (m === 'night') s += P(`M${f(hx + 12)} ${f(by - 52)}q-6 -10 2 -18q8 -8 0 -18`, 'none', OL(lt(HAZE.night, 0.2), 3) + ' opacity="0.35"'); // chimney smoke
     }
   });
-  // a hazy veil at the very top of the hills so the far layer melts into the sky
-  return svg(W, 420, s, defs, 'far farm hills: bottom-anchored, tileable');
+  return svg(W, 420, s, defs, 'far desert: mesas, soft dunes, faint caravan; bottom-anchored, tileable');
 }
 
 // ---------------- MID (0 0 1200 380) ----------------
-const MEADOW = [[5, 1, 0.4], [3, 3, 1.1], [2, 4, 2.0]];
-const MEADOW_BASE = 232;
+const SANDRIDGE = [[4, 1, 0.4], [3, 3, 1.1]], SANDCUSP = [[6, 2, 0.8], [3, 5, 2.0]];
+const MID_BASE = 236;
+const midY = x => ridge(x, MID_BASE, SANDRIDGE, SANDCUSP);
+// mid-layer lights (viewBox units) for render's warm glow list: windows, tent opening, lantern
+const MID_LIGHTS = [];
 function mid(m) {
   const g0 = GROUNDFILL[m];
   let defs = RG('wglow', [[0, GLOW, 0.7], [1, GLOW, 0]]) + RG('ffglow', [[0, '#FFF3A8', 0.75], [1, '#FFE98A', 0]]);
-  defs += LG('meadow', [[0, mix(lt(g0, 0.12), HAZE[m], 0.25)], [0.35, g0], [1, g0]]);
+  defs += LG('sandm', [[0, mix(lt(g0, 0.1), HAZE[m], 0.2)], [0.3, g0], [1, g0]]);
   let s = '';
-  // back bushes / tree line on the meadow horizon
-  s += wrap(40, 80, x => bush(m, x, ridge(x, MEADOW_BASE, MEADOW) + 6, 120, 3, '#A9C48F'));
-  s += bush(m, 560, ridge(560, MEADOW_BASE, MEADOW) + 6, 110, 4, '#AFC895');
-  s += bush(m, 1110, ridge(1110, MEADOW_BASE, MEADOW) + 6, 90, 5, '#A9C48F');
-  // the meadow
-  s += P(hillPath(MEADOW_BASE, MEADOW, 380), 'url(#meadow)');
-  const mp = []; for (let x = -20; x <= W + 20; x += 10) mp.push([x, ridge(x, MEADOW_BASE, MEADOW) + 1.2]);
-  s += S(line(mp), lt(g0, m === 'night' ? 0.06 : 0.35), 2.2, ' opacity="0.8"');
-  // buildings
-  s += windTower(m, WINDMILL_HUB.x, 270);
-  s += silo(m, 886, 268);
-  s += barn(m, 760, 270);
-  s += hayBlock(m, 652, 272, 46, 26) + hayBlock(m, 640, 248, 40, 24);
-  // fence (tileable posts every 50 px) — gaps behind the windmill and barn
-  s += fence(m, -50, 250, 236) + fence(m, 400, 600, 236) + fence(m, 950, 1250, 236);
-  // hay bales, apple tree, sunflowers
-  s += hayRound(m, 1112, 280, 24) + hayRound(m, 1158, 282, 20);
-  s += appleTree(m, 1010, 276);
-  s += sunflower(m, 214, 276, 66, 13, 1) + sunflower(m, 238, 278, 84, 15, 2) + sunflower(m, 262, 277, 58, 12, 3);
-  s += sunflower(m, 1062, 278, 60, 11, 4);
-  s += pond(m, 520, 284);
-  // tufts + a few clover along the meadow
+  // back palms + houses stand on / behind the near sand ridge
+  s += wrap(1150, 110, x => palmTree(m, x - 10, 262, x + 14, 150, 0.62, { haze: 0.22, seed: 3, dates: [[10, 18]] }));
+  s += domeHouse(m, 700, 262, 104, 58, { dome: 30, wins: [-30, 30], domeX: -10 });
+  s += domeHouse(m, 800, 266, 86, 44, { wins: [26], doorX: -14, col: '#E8C8B2' });
+  s += domeHouse(m, 870, 270, 62, 46, { dome: 20, wins: [], door: 16, col: '#E1BBA4', domeCol: '#EFD9C6' });
+  s += palmTree(m, 610, 266, 590, 140, 0.72, { haze: 0.15, seed: 4, dates: [[-8, 18], [12, 16]] });
+  s += palmTree(m, 380, 268, 404, 148, 0.66, { haze: 0.15, seed: 5, dates: [[8, 18]] });
+  // the sand
+  s += P(bandPath(midY, 380), 'url(#sandm)');
+  s += P(leePath(midY, 16, LEE[m]), dk(g0, 0.06), ' opacity="0.7"');
+  s += S(edgeLine(midY), lt(g0, m === 'night' ? 0.06 : 0.45), 2.2, ' opacity="0.85"');
+  // buildings / things on the sand (feet below the ridge)
+  s += well(m, 200, 300);
+  s += tent(m, 1010, 296);
+  s += lantern(m, 1100, 300);
+  s += pool(m, 500, 300);
+  s += palmTree(m, 300, 304, 330, 176, 0.78, { seed: 6, dates: [[10, 20]] });
+  s += shrub(m, 940, 302, 58, 8) + shrub(m, 1160, 300, 46, 9, '#B5C29A') + wrap(70, 40, x => shrub(m, x, 304, 52, 10));
+  s += cactus(m, 120, 312, 40) + cactus(m, 908, 314, 30);
+  // tufts + pebbles along the sand
   const r = rng(77);
-  for (let i = 0; i < 26; i++) { const x = (i + r() * 0.6) * W / 26, y = 286 + r() * 60; if (x > 410 && x < 630 && y < 302) continue; s += wrap(x, 12, xx => tuft(m, xx, y, 0.8 + r() * 0.4)); }
-  for (let i = 0; i < 10; i++) { const x = r() * W, y = 300 + r() * 60; s += wrap(x, 8, xx => clover(m, xx, y, 0.8, i % 3 === 0)); }
-  if (m === 'night') for (const [x, y, rr] of [[230, 180, 2.4], [470, 150, 2], [620, 210, 2.6], [1000, 170, 2.2], [1150, 230, 2], [80, 228, 2.2]]) s += firefly(x, y, rr);
-  return svg(W, 380, s, defs, `mid farm: windmill hub {x:${WINDMILL_HUB.x}, y:${WINDMILL_HUB.y}} (draw env/windmill_sails.svg centred here)`);
+  for (let i = 0; i < 20; i++) { const x = (i + r() * 0.6) * W / 20, y = 318 + r() * 44; if (x > 360 && x < 640 && y < 330) continue; s += wrap(x, 12, xx => tuft(m, xx, y, 0.8 + r() * 0.4)); }
+  for (let i = 0; i < 8; i++) { const x = r() * W, y = 330 + r() * 40; s += wrap(x, 8, xx => pebble(m, xx, y, 2.5 + r() * 2, r() * 60 - 30)); }
+  if (m === 'night') for (const [x, y, rr] of [[230, 200, 2.4], [470, 180, 2], [640, 230, 2.6], [960, 200, 2.2], [1150, 240, 2], [80, 236, 2.2]]) s += firefly(x, y, rr);
+  return svg(W, 380, s, defs, 'mid oasis: pool (x 500), palms, well, clay houses, striped tent, lantern; opaque sand from y ~236; tileable');
 }
 
 // ---------------- GROUND (0 0 1200 260) ----------------
 const GROUND_EDGE = [[3, 2, 0.5], [2, 5, 1.0], [1.2, 9, 2.4]];
 const GROUND_TOP = 72;
+const RUG = { top: 150, bottom: 236 };   // the calm woven rug band where the blocks rest
 function ground(m) {
-  const g0 = GROUNDFILL[m], g1 = tone(m, GRASS_D);
-  let defs = LG('gr', [[0, lt(g0, m === 'night' ? 0.04 : 0.12)], [0.12, g0], [1, g1]]) + RG('ffglow', [[0, '#FFF3A8', 0.75], [1, '#FFE98A', 0]]);
-  let s = P(hillPath(GROUND_TOP, GROUND_EDGE, 260, 8), 'url(#gr)');
-  // soft mowed stripes (very low contrast) to give the band a gentle depth without busy detail
-  for (const [y, h, a] of [[118, 22, 0.16], [176, 26, 0.12]]) s += R(-10, y, W + 20, h, lt(g0, 0.3), ` opacity="${a}"`);
-  const ep = []; for (let x = -20; x <= W + 20; x += 8) ep.push([x, ridge(x, GROUND_TOP, GROUND_EDGE) + 1]);
-  s += S(line(ep), lt(g0, m === 'night' ? 0.08 : 0.4), 2.6, ' opacity="0.9"');
-  const r = rng(5);
-  // blades poking up along the top edge (tileable)
-  const bc = dk(g0, 0.12);
-  for (let i = 0; i < 40; i++) { const x = (i + r() * 0.8) * W / 40, y = ridge(x, GROUND_TOP, GROUND_EDGE) + 4; s += wrap(x, 12, xx => tuft(m, xx, y, 0.9 + r() * 0.5, i % 2 ? bc : g1)); }
-  // clover patches near the top edge and near the bottom edge
-  for (let i = 0; i < 14; i++) { const x = r() * W, y = (i % 2 ? 84 + r() * 18 : 228 + r() * 22); s += wrap(x, 10, xx => clover(m, xx, y, 0.9 + r() * 0.3, i % 4 === 0)); }
-  // pebbles at the edges
-  for (let i = 0; i < 12; i++) { const x = r() * W, y = i % 3 === 0 ? 88 + r() * 10 : 240 + r() * 14; s += wrap(x, 10, xx => pebble(m, xx, y, 3 + r() * 3, r() * 60 - 30)); }
-  // sparse, faint grass flicks in the calm middle band
-  let fl = ''; for (let i = 0; i < 30; i++) { const x = r() * W, y = 110 + r() * 110; fl += wrap(x, 6, xx => `M${f(xx)} ${f(y)}q1 -4 -1 -7M${f(xx + 4)} ${f(y)}q0 -4 2 -6`); }
-  s += S(fl, dk(g1, 0.08), 1.6, ' opacity="0.35"');
+  const g0 = GROUNDFILL[m], g1 = tone(m, SAND_D);
+  const rugA = tone(m, '#E8C9B0'), rugB = tone(m, '#D9B69A'), rugC = tone(m, '#F2E2CF'), rugO = dk(rugB, 0.25);
+  const defs = LG('gr', [[0, lt(g0, m === 'night' ? 0.04 : 0.14)], [0.12, g0], [1, mix(g0, g1, 0.6)]]) + RG('ffglow', [[0, '#FFF3A8', 0.75], [1, '#FFE98A', 0]]);
+  const yf = x => ridge(x, GROUND_TOP, GROUND_EDGE);
+  let s = P(bandPath(yf, 260, 8), 'url(#gr)');
+  const ep = []; for (let x = -20; x <= W + 20; x += 8) ep.push([x, yf(x) + 1]);
+  s += S(line(ep), lt(g0, m === 'night' ? 0.08 : 0.45), 2.6, ' opacity="0.9"');
   if (m === 'sunset') s += S(line(ep.map(([a, b]) => [a, b + 2])), RIM.sunset, 2, ' opacity="0.5"');
+  // gentle wind ripples in the sand above the rug (whole-number periods → tileable)
+  for (const [y, a, k, p] of [[96, 2.4, 6, 0.3], [112, 2, 8, 1.4], [128, 2.4, 5, 2.2], [246, 1.6, 9, 0.8]]) {
+    const pts = []; for (let x = -20; x <= W + 20; x += 10) pts.push([x, y + a * Math.sin(TAU * k * x / W + p)]);
+    s += S(line(pts), dk(g0, 0.07), 1.6, ' opacity="0.55"') + S(line(pts.map(([q, w]) => [q, w + 2])), lt(g0, 0.4), 1.4, ` opacity="${m === 'night' ? 0.2 : 0.5}"`);
+  }
+  // the woven rug: soft shadow, field, border stripes, a quiet diamond chain on the borders only (period 60 → tileable)
+  const { top, bottom } = RUG;
+  s += R(-10, top + 3, W + 20, bottom - top, shadowCol(m), ' opacity="0.12"');
+  s += R(-10, top, W + 20, bottom - top, rugA);
+  s += R(-10, top, W + 20, 13, rugB) + R(-10, bottom - 13, W + 20, 13, rugB);
+  s += R(-10, top + 15, W + 20, 3, rugC, ' opacity="0.9"') + R(-10, bottom - 18, W + 20, 3, rugC, ' opacity="0.9"');
+  let dia = ''; for (let x = 0; x <= W; x += 30) { for (const yc of [top + 6.5, bottom - 6.5]) dia += `M${x} ${f(yc - 4.5)}l6 4.5l-6 4.5l-6 -4.5Z`; }
+  s += P(dia, rugC, ' opacity="0.75"');
+  // a very faint weave texture in the field (horizontal hairlines)
+  let wv = ''; for (let y = top + 24; y < bottom - 20; y += 8) wv += `M-10 ${y}H${W + 10}`;
+  s += S(wv, rugB, 1, ' opacity="0.25"');
+  s += S(`M-10 ${top}H${W + 10}M-10 ${bottom}H${W + 10}`, rugO, 2, ' opacity="0.55"');
+  // pebbles + tufts only at the edges (top sand strip and under the rug)
+  const r = rng(5);
+  const bc = tone(m, '#B9B48A');
+  for (let i = 0; i < 18; i++) { const x = (i + r() * 0.8) * W / 18, y = yf(x) + 8 + r() * 6; s += wrap(x, 12, xx => tuft(m, xx, y, 0.8 + r() * 0.4, i % 2 ? bc : dk(bc, 0.08))); }
+  for (let i = 0; i < 14; i++) { const x = r() * W, y = i % 2 ? 86 + r() * 30 : 242 + r() * 12; s += wrap(x, 10, xx => pebble(m, xx, y, 2.6 + r() * 2.6, r() * 60 - 30)); }
   if (m === 'night') for (const [x, y, rr] of [[140, 46, 2.2], [700, 40, 2], [1060, 54, 2.4]]) s += firefly(x, y, rr);
-  return svg(W, 260, s, defs, 'ground: short calm grass; grass top edge ~y 72, crates rest near y 232');
+  return svg(W, 260, s, defs, `ground: sand top edge ~y 72; woven rug y ${top}-${bottom}; blocks rest near y 232`);
 }
 
 // ---------------- single sprites ----------------
-function windmillSails() {
-  const wood = '#EFE0C2', ol = '#A58A64', spar = '#B89870', lat = '#D2BC94', cx = 110, cy = 110;
-  let s = '';
-  for (let i = 0; i < 4; i++) {
-    const a = i * 90 - 45;
-    let g = '';
-    g += R(-5, -104, 10, 96, spar, OL(dk(spar, 0.35), 2.5) + ' rx="3"');           // the spar (stock)
-    g += R(5, -100, 26, 80, wood, OL(ol, 3) + ' rx="4"');                               // sail frame on one side
-    let l = ''; for (let y = -88; y < -20; y += 13) l += `M7 ${y}H29`; l += 'M18 -98V-22';
-    g += S(l, lat, 2.2);
-    g += R(7, -98, 9, 76, '#FFFFFF', ' opacity="0.35" rx="3"');
-    g += R(-11, -104, 6, 80, dk(wood, 0.05), OL(ol, 2) + ' rx="2" opacity="0.9"');     // narrow leading board
-    s += `<g transform="translate(${cx} ${cy}) rotate(${a})">${g}</g>`;
-  }
-  s += C(cx, cy, 15, '#A27C62', OL('#6E5244', 3)) + C(cx, cy, 6, '#C9A68A') + C(cx - 4, cy - 4, 3, '#FFFFFF', ' opacity="0.6"');
-  return svg(220, 220, s, '', 'windmill sails: rotation centre (110,110)');
+const PALM = { base: { x: 80, y: 512 }, crown: { x: 210, y: 90 }, coconuts: [[195, 110], [215, 118], [232, 108]], coconutR: 12 };
+function palmSprite() {
+  const body = palmTree('noon', PALM.base.x, PALM.base.y, PALM.crown.x, PALM.crown.y, 1.2, {
+    box: [4, 4, 296, 330], seed: 21, noShadow: true,
+    fronds: [[-170, 1.35, 1], [-134, 1.1, 1], [-40, 0.9, 1], [150, 1.0, 1], [-100, 0.75, 0], [-62, 0.8, 0], [-154, 1.4, 0], [-14, 0.95, 0], [172, 1.3, 0], [14, 0.9, 0], [40, 0.8, 1]],
+    coco: PALM.coconuts.map(([x, y]) => [x, y, PALM.coconutR]),
+  });
+  const s = E(PALM.base.x + 4, PALM.base.y + 2, 40, 6, '#6E5A3A', ' opacity="0.22"') + body;
+  return svg(300, 520, s, '', `date palm leaning right: trunk base (80,512), crown (210,90), coconuts ${JSON.stringify(PALM.coconuts)}`);
 }
-function hayBale() { // env/rock.svg — a big round bale lying on its side; flat top y 18 across x 20–240; anchor (130,116)
-  const c = '#E8CF8A', cd = '#C9A85E', ol = '#9E7F43', hi = '#F6E5B4';
-  let s = E(130, 113, 116, 6, '#6E5A3A', ' opacity="0.25"');
-  s += P('M20 18H232Q252 18 252 65Q252 112 232 112H28Q8 112 8 65Q8 18 20 18Z', c, OL(ol, 4));
-  s += P('M24 92H236Q248 86 250 70V100Q246 112 232 112H28Q12 112 9 96Z', cd, ' opacity="0.55"'); // underside shade
-  s += R(22, 22, 200, 12, hi, ' rx="6" opacity="0.8"');                                        // top highlight (flat)
-  // straw texture
-  const r = rng(9); let st = '';
-  for (let i = 0; i < 70; i++) { const x = 22 + r() * 200, y = 36 + r() * 70, a = (r() - 0.5) * 0.5, l = 7 + r() * 8; st += `M${f(x)} ${f(y)}l${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`; }
-  s += S(st, cd, 1.6, ' opacity="0.85"');
-  let st2 = ''; for (let i = 0; i < 30; i++) { const x = 24 + r() * 196, y = 26 + r() * 76; st2 += `M${f(x)} ${f(y)}l${f(6 + r() * 5)} ${f((r() - 0.5) * 3)}`; }
-  s += S(st2, hi, 1.4, ' opacity="0.9"');
-  // twine bands wrap round the bale
-  for (const x of [72, 130, 188]) s += S(`M${x} 19Q${x + 3} 65 ${x} 111`, '#B98F5A', 3.2) + S(`M${x - 1} 22Q${x + 2} 65 ${x - 1} 108`, '#E2C392', 1.2, ' opacity="0.8"');
-  // the right end: spiral face (3/4 view)
-  s += E(226, 65, 22, 45, c, OL(ol, 3));
-  const sp = []; for (let t = 0; t <= 1; t += 0.03) { const a = t * TAU * 2.4, k = 2 + t * 18; sp.push([226 + Math.cos(a) * k, 65 + Math.sin(a) * k * 2.05]); }
-  s += S(line(sp), cd, 2, ' opacity="0.9"');
-  s += P('M226 20A22 45 0 0 1 248 65A22 45 0 0 1 226 110A18 40 0 0 0 242 65A18 40 0 0 0 226 20Z', cd, ' opacity="0.5"');
-  // a few loose strands on top + at the bottom
-  s += S('M40 112q-6 3 -12 2M210 112q5 3 12 1', cd, 2);
-  return svg(260, 120, s, '', 'hay bale on its side: flat top y 18 (x 20-240), anchor (130,116)');
+function rock() { // env/rock.svg — flat sandstone rock; flat top y 18 across x 20–240; anchor (130,116)
+  const c = '#E8CF9E', cd = '#C9A872', ol = '#9A7848', hi = '#F6E6C2';
+  let s = E(130, 113, 118, 6, '#6E5A3A', ' opacity="0.25"');
+  const body = 'M20 18H240Q252 18 253 30Q258 60 252 88Q250 112 230 113H30Q10 112 8 88Q2 60 7 30Q8 18 20 18Z';
+  s += P(body, c, OL(ol, 4));
+  s += P('M10 84Q60 98 130 96Q200 98 252 84Q250 110 230 112H30Q10 110 10 84Z', cd, ' opacity="0.55"');   // underside shade
+  s += P('M200 22H240Q250 22 251 32Q256 60 251 86Q246 110 230 110H214Q228 70 200 22Z', cd, ' opacity="0.4"');   // right side
+  s += P('M22 20H238Q246 20 247 28L245 34H15L13 28Q14 20 22 20Z', hi, ' opacity="0.9"');   // the flat top face
+  // soft strata lines + a couple of cracks and pits
+  s += S('M12 52Q70 47 130 52T248 50M10 72Q80 67 140 72T252 70M14 92Q60 88 110 92', cd, 2.4, ' opacity="0.8"');
+  s += S('M16 55Q70 50 130 55T246 53M12 75Q80 70 140 75T250 73', hi, 1.4, ' opacity="0.6"');
+  s += S('M70 34l4 10l-3 6M186 36l-3 9l4 5', ol, 1.6, ' opacity="0.5"');
+  for (const [x, y, r] of [[48, 62, 2.4], [160, 84, 2], [214, 60, 2.6], [98, 82, 1.8]]) s += C(x, y, r, cd, ' opacity="0.8"');
+  s += E(30, 112, 10, 5, cd, OL(ol, 2)) + E(232, 113, 7, 4, cd, OL(ol, 2));
+  return svg(260, 120, s, '', 'flat sandstone rock: flat top y 18 (x 20-240), anchor (130,116)');
 }
 function cloudRide() { // white smiling cloud; mango sits at (100,30)
-  const c = '#FFFCF5', sh = '#E5DCF0', ol = '#B9AECB';
+  const c = '#FFFCF5', sh = '#EADFEF', ol = '#BDAFC8';
   const puffs = [[100, 62, 34], [58, 86, 32], [142, 86, 32], [30, 116, 24], [170, 116, 24], [100, 100, 44]];
   let s = E(100, 150, 74, 6, '#9A8FB5', ' opacity="0.18"');
   s += puffs.map(([x, y, r]) => C(x, y, r + 4, ol)).join('') + R(28, 112, 144, 30, ol, ' rx="15"');
   s += puffs.map(([x, y, r]) => C(x, y, r, c)).join('') + R(32, 112, 136, 26, c, ' rx="13"');
   s += P('M34 130Q100 150 166 130Q168 136 160 138H40Q32 136 34 130Z', sh);
   s += E(76, 50, 14, 8, '#FFFFFF', ' transform="rotate(-25 76 50)"');
-  // face
   s += S('M80 98q6 -7 12 0M108 98q6 -7 12 0', '#5A4A5E', 3.4);
   s += S('M90 110q10 9 20 0', '#5A4A5E', 3.2);
   s += E(72, 112, 8, 5, '#F5B5BE', ' opacity="0.8"') + E(128, 112, 8, 5, '#F5B5BE', ' opacity="0.8"');
-  // seat: a tiny soft dip where the mango rests
   s += E(100, 32, 14, 3, sh, ' opacity="0.7"');
   return svg(200, 200, s, '', 'cloud ride: mango bottom sits at (100,30)');
 }
-function beam() { // tileable hay-loft beam 600x60
-  const pine = '#DDB57E', d = '#B98A52', ol = '#8E6436', top = '#EED2A2';
-  let s = R(-2, 10, 604, 42, pine) + R(-2, 10, 604, 9, top) + R(-2, 44, 604, 8, d, ' opacity="0.55"');
-  s += S('M-2 10H602M-2 52H602', ol, 3.5) + S('M-2 19H602', dk(top, 0.15), 1.2, ' opacity="0.6"');
-  // grain: periodic over 600
-  const gr = (base, a, k, p) => { const pts = []; for (let x = -4; x <= 604; x += 6) pts.push([x, base + a * Math.sin(TAU * k * x / 600 + p)]); return line(pts); };
-  s += S(gr(27, 2, 2, 0.4) + gr(35, 1.6, 3, 1.3) + gr(41, 1.2, 1, 2.1), d, 1.6, ' opacity="0.6"');
-  for (const [x, y] of [[110, 31], [420, 37]]) s += E(x, y, 9, 4, d, OL(dk(d, 0.25), 1.2) + ' opacity="0.85"') + E(x, y, 4, 1.6, dk(d, 0.3));
-  for (const x of [0, 150, 300, 450, 600]) { s += R(x - 9, 14, 18, 34, '#9AA0AC', OL('#5F6573', 2) + ' rx="3"'); s += C(x, 22, 2.6, '#D6DAE2') + C(x, 40, 2.6, '#D6DAE2'); }
-  return svg(600, 60, s, '', 'hay-loft beam: tileable horizontally');
-}
-function trolley() { // rope leaves at (40,52)
-  const iron = '#8E97A6', ironD = '#5E6676', wood = '#C99A68', woodD = '#8E6436';
-  let s = '';
-  for (const x of [22, 58]) s += C(x, 12, 10, iron, OL(ironD, 3)) + C(x, 12, 3.5, '#D6DAE2');
-  s += R(14, 14, 52, 9, iron, OL(ironD, 2.5) + ' rx="3"');
-  s += R(18, 22, 44, 20, wood, OL(woodD, 3) + ' rx="5"') + R(22, 25, 36, 5, '#E8C79A', ' rx="2" opacity="0.8"');
-  s += C(40, 34, 7, '#B7BDC8', OL(ironD, 2.5)) + C(40, 34, 2.4, ironD);
-  s += S('M40 41V50', '#C9A777', 4) + C(40, 51, 3, '#C9A777', OL('#8E6F45', 1.5));
-  return svg(80, 60, s, '', 'trolley: rope leaves at (40,52)');
-}
 function sun() {
-  const defs = RG('sg', [[0, '#FFF6D6', 0.95], [0.45, '#FFEFB8', 0.55], [1, '#FFE9A8', 0]]);
+  const defs = RG('sg', [[0, '#FFF6DC', 0.95], [0.45, '#FFF0C4', 0.55], [1, '#FFEBB4', 0]]);
   let s = C(100, 100, 98, 'url(#sg)');
   let rays = ''; for (let i = 0; i < 12; i++) { const a = i * TAU / 12; rays += `M${f(100 + Math.cos(a) * 58)} ${f(100 + Math.sin(a) * 58)}L${f(100 + Math.cos(a) * 70)} ${f(100 + Math.sin(a) * 70)}`; }
-  s += S(rays, '#FFE7A0', 6, ' opacity="0.8"');
-  s += C(100, 100, 46, '#FFE59A', OL('#F2CC79', 3)) + C(100, 100, 38, '#FFF0BE') + C(86, 86, 12, '#FFFBEA', ' opacity="0.8"');
-  return svg(200, 200, s, defs, 'soft sun');
+  s += S(rays, '#FFE9B0', 6, ' opacity="0.8"');
+  s += C(100, 100, 46, '#FFE7A8', OL('#F2CF8A', 3)) + C(100, 100, 38, '#FFF2C8') + C(86, 86, 12, '#FFFBEA', ' opacity="0.8"');
+  return svg(200, 200, s, defs, 'soft desert sun');
 }
 function moon() {
   const defs = RG('mg', [[0, '#FFF6D8', 0.45], [1, '#FFF6D8', 0]]);
   let s = C(80, 80, 78, 'url(#mg)');
-  const d = 'M98 26A56 56 0 1 0 128 118A44 44 0 1 1 98 26Z';
-  s += P(d, '#FFF1C4', OL('#E3C98A', 3.5));
+  s += P('M98 26A56 56 0 1 0 128 118A44 44 0 1 1 98 26Z', '#FFF1C4', OL('#E3C98A', 3.5));
   s += C(62, 118, 5, '#EEDCA6', ' opacity="0.7"') + C(58, 52, 3.5, '#EEDCA6', ' opacity="0.7"');
   s += S('M42 76q6 5 12 0', '#7A6A55', 3) + S('M46 96q7 6 14 0', '#7A6A55', 3) + E(38, 88, 6, 3.6, '#F5B5A8', ' opacity="0.75"');
   s += S('M54 44Q62 34 76 30', '#FFFFFF', 3, ' opacity="0.7"');
   return svg(160, 160, s, defs, 'sleepy crescent moon');
 }
-function cloud(kind) {
-  const L = { a: [[80, 104, 46], [140, 80, 58], [205, 92, 50], [256, 112, 36], [120, 118, 40]], b: [[90, 108, 40], [150, 86, 48], [210, 104, 42]], c: [[70, 112, 34], [124, 92, 44], [184, 86, 52], [240, 106, 40]] }[kind];
+function cloud(kind) { // soft flat-bottomed cloud (thin desert clouds), white — tinted by the renderer
+  const L = { a: [[80, 108, 40], [140, 86, 52], [205, 96, 44], [256, 114, 30], [120, 120, 34]], b: [[90, 112, 34], [150, 92, 42], [210, 108, 36]], c: [[70, 116, 28], [124, 98, 38], [184, 92, 46], [240, 110, 34]] }[kind];
   const xs = L.map(p => p[0]), x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30;
-  let s = L.map(([x, y, r]) => C(x, y, r, '#FFFFFF')).join('') + R(x0, 112, x1 - x0, 32, '#FFFFFF', ' rx="16"');
-  s += P(`M${x0 + 4} 132Q${(x0 + x1) / 2} 150 ${x1 - 4} 132V140Q${x1 - 6} 144 ${x1 - 16} 144H${x0 + 16}Q${x0 + 6} 144 ${x0 + 4} 140Z`, '#E8E8F2', ' opacity="0.9"');
+  let s = L.map(([x, y, r]) => C(x, y, r, '#FFFFFF')).join('') + R(x0, 114, x1 - x0, 28, '#FFFFFF', ' rx="14"');
+  s += P(`M${x0 + 4} 132Q${(x0 + x1) / 2} 148 ${x1 - 4} 132V136Q${x1 - 6} 142 ${x1 - 16} 142H${x0 + 16}Q${x0 + 6} 142 ${x0 + 4} 136Z`, '#ECE8F0', ' opacity="0.9"');
   s += L.slice(0, 2).map(([x, y, r]) => E(x - r * 0.3, y - r * 0.45, r * 0.35, r * 0.18, '#FFFFFF', ' opacity="0.9"')).join('');
   return svg(320, 170, s, '', 'white cloud (tinted by the renderer)');
 }
@@ -521,15 +502,22 @@ function cloud(kind) {
 function particles() {
   const p = {};
   const star4 = (x, y, s, col) => P(`M${x} ${y - s}Q${x + s * 0.2} ${y - s * 0.2} ${x + s} ${y}Q${x + s * 0.2} ${y + s * 0.2} ${x} ${y + s}Q${x - s * 0.2} ${y + s * 0.2} ${x - s} ${y}Q${x - s * 0.2} ${y - s * 0.2} ${x} ${y - s}Z`, col);
+  const defsOf = d => `<defs>${d}</defs>`;
   p.sparkle = svg(32, 32, C(16, 16, 9, '#FFF6D0', ' opacity="0.35"') + star4(16, 16, 14, '#FFF3C2') + star4(16, 16, 8, '#FFFFFF'));
-  p.dew = svg(32, 32, P('M16 4Q24 15 24 20A8 8 0 0 1 8 20Q8 15 16 4Z', '#DDF0F7', OL('#A7CADB', 1.8)) + E(13, 18, 2.2, 3.4, '#FFFFFF') + star4(23, 8, 5, '#FFFFFF'));
-  p.pollen = svg(32, 32, RG('pg', [[0, '#FFF4C0', 1], [0.6, '#F8E39A', 0.8], [1, '#F8E39A', 0]]).replace(/^/, '<defs>').replace(/$/, '</defs>') + C(16, 16, 14, 'url(#pg)') + C(16, 16, 5, '#F6E2A0') + C(14.5, 14.5, 1.8, '#FFFFFF'));
-  p.petal = svg(32, 32, P('M16 3C24 8 26 18 16 29C6 18 8 8 16 3Z', '#F8D6DF', OL('#DDA8B6', 1.6)) + S('M16 7V24', '#E9BAC6', 1.4) + E(13, 12, 2, 4, '#FFFFFF', ' opacity="0.7"'));
-  p.leaf = svg(32, 32, P('M5 26C5 12 14 4 28 4C28 18 20 27 5 26Z', '#AFC793', OL('#7F9A68', 1.8)) + S('M6 25Q16 16 26 6M14 17l-1 -6M19 12l5 1M10 21l6 1', '#8AA673', 1.4));
-  p.fluff = svg(32, 32, (() => { let s = S('M16 30V16', '#C6BCA8', 1.6); let r = ''; for (let i = 0; i < 12; i++) { const a = Math.PI + i * Math.PI / 11; r += `M16 14L${f(16 + Math.cos(a) * 12)} ${f(14 + Math.sin(a) * 12)}`; } s += S(r, '#FFFFFF', 1.3, ' opacity="0.95"'); for (let i = 0; i < 12; i++) { const a = Math.PI + i * Math.PI / 11; s += C(16 + Math.cos(a) * 12, 14 + Math.sin(a) * 12, 1.6, '#FFFFFF'); } return s + C(16, 15, 2.2, '#D9CFB8'); })());
-  p.firefly = svg(32, 32, RG('fg', [[0, '#FFF6B0', 1], [0.35, '#FFE98A', 0.75], [1, '#FFE07A', 0]]).replace(/^/, '<defs>').replace(/$/, '</defs>') + C(16, 16, 15, 'url(#fg)') + C(16, 16, 4.2, '#FFFBE0'));
-  p.puff = svg(32, 32, C(11, 19, 8, '#F1E4C4', ' opacity="0.9"') + C(20, 15, 9, '#F5EAD0', ' opacity="0.9"') + C(22, 22, 6.5, '#EBDDBA', ' opacity="0.9"') + C(17, 13, 3, '#FFFFFF', ' opacity="0.7"'));
-  p.dust = svg(32, 32, S('M6 22L26 10', '#C9A85E', 4.4) + S('M6 22L26 10', '#EED596', 2.4) + S('M14 20l5 4', '#E0C27A', 1.8));
+  p.dew = svg(32, 32, P('M16 4Q24 15 24 20A8 8 0 0 1 8 20Q8 15 16 4Z', '#DDF0F2', OL('#A7CAD0', 1.8)) + E(13, 18, 2.2, 3.4, '#FFFFFF') + star4(23, 8, 5, '#FFFFFF'));
+  // pollen → a SAND GLINT: a tiny pale sand grain catching the light (soft halo + 4-point twinkle)
+  p.pollen = svg(32, 32, defsOf(RG('pg', [[0, '#FFF8E4', 1], [0.55, '#F6E6C4', 0.6], [1, '#F6E6C4', 0]])) + C(16, 16, 14, 'url(#pg)') + star4(16, 16, 11, '#FFFBEE') + C(16, 16, 3.4, '#EED9AE') + C(15, 15, 1.4, '#FFFFFF'));
+  p.petal = svg(32, 32, P('M16 3C24 8 26 18 16 29C6 18 8 8 16 3Z', '#F8D6D6', OL('#DDA8AE', 1.6)) + S('M16 7V24', '#E9BABE', 1.4) + E(13, 12, 2, 4, '#FFFFFF', ' opacity="0.7"'));
+  // leaf → a little PALM LEAFLET: long, narrow, gently curved, with a midrib
+  p.leaf = svg(32, 32, P('M3 27Q10 15 22 7Q27 4 30 3Q28 7 24 11Q13 22 3 27Z', '#A9C08A', OL('#7F9A64', 1.6)) + S('M4 26Q14 16 28 4.5', '#86A06C', 1.3) + S('M10 20Q16 13 22 9', '#D2E0BC', 1.1, ' opacity="0.8"'));
+  // fluff → a SAND WISP: two soft curling streaks of pale sand with a few grains
+  p.fluff = svg(32, 32, S('M3 20Q10 13 17 17T30 12', '#EEDDBB', 3.6, ' opacity="0.85"') + S('M6 25Q13 20 19 23T29 20', '#F5EAD2', 2.4, ' opacity="0.8"') + S('M5 20Q11 15 16 18', '#FFFBF0', 1.2, ' opacity="0.9"') +
+    C(24, 9, 1.4, '#E2CB9E') + C(27, 17, 1.1, '#E2CB9E') + C(12, 27, 1.2, '#E2CB9E'));
+  p.firefly = svg(32, 32, defsOf(RG('fg', [[0, '#FFF6B0', 1], [0.35, '#FFE98A', 0.75], [1, '#FFE07A', 0]])) + C(16, 16, 15, 'url(#fg)') + C(16, 16, 4.2, '#FFFBE0'));
+  // puff → a pale SAND PUFF
+  p.puff = svg(32, 32, C(11, 19, 8, '#EFE2C6', ' opacity="0.9"') + C(20, 15, 9, '#F5ECD8', ' opacity="0.9"') + C(22, 22, 6.5, '#E8D8B6', ' opacity="0.9"') + C(17, 13, 3, '#FFFFFF', ' opacity="0.7"') + C(7, 24, 1.3, '#D9C49A') + C(27, 26, 1.1, '#D9C49A'));
+  // dust → a SAND GRAIN cluster (three rounded grains)
+  p.dust = svg(32, 32, E(14, 17, 6, 4.6, '#E6CF9F', OL('#BF9F68', 1.6) + ' transform="rotate(-20 14 17)"') + E(22, 22, 3.6, 3, '#EAD7AE', OL('#BF9F68', 1.4)) + C(21, 11, 2.4, '#DCC38E', OL('#BF9F68', 1.2)) + C(12, 15, 1.6, '#FFF6DE'));
   p.confetti_a = svg(32, 32, P('M16 3C25 8 27 18 16 29C5 18 7 8 16 3Z', '#FFFFFF') + P('M16 29C24 20 24 11 19 6C22 12 21 21 16 29Z', '#DADADA') + E(12.5, 12, 2, 3.6, '#FFFFFF'));
   p.confetti_b = svg(32, 32, (() => { let s = ''; for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; s += C(16 + Math.cos(a) * 7, 16 + Math.sin(a) * 7, 6.4, '#FFFFFF'); } return s + C(16, 16, 4.6, '#DCDCDC') + C(16, 16, 3, '#F2F2F2'); })());
   p.star = svg(32, 32, (() => { const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 6.4 : 14; pts.push([16 + Math.cos(a) * r, 17 + Math.sin(a) * r]); } return P(poly(pts), '#FFF0B0', OL('#E8C86A', 1.8)) + C(13, 13, 2, '#FFFFFF'); })());
@@ -540,31 +528,28 @@ function particles() {
 }
 
 // ---------------- main ----------------
-const OLD = ['env/cloud_rain', 'env/rays', 'env/surface', 'env/rainbow', 'env/jelly_ride',
-  ...['sunny', 'breezy', 'rain', 'rainbow'].flatMap(m => ['far', 'mid', 'ground'].map(l => `env/${l}_${m}`)),
-  'particles/bubble', 'particles/splash', 'particles/raindrop', 'particles/sugar', 'particles/wrapper_a', 'particles/wrapper_b', 'particles/blossom'];
+const OLD = ['env/beam', 'env/trolley', 'env/windmill_sails'];
 function main() {
   const out = {};
   for (const m of MOODS) { out[`env/far_${m}`] = far(m); out[`env/mid_${m}`] = mid(m); out[`env/ground_${m}`] = ground(m); }
-  out['env/windmill_sails'] = windmillSails(); out['env/rock'] = hayBale(); out['env/cloud_ride'] = cloudRide();
-  out['env/beam'] = beam(); out['env/trolley'] = trolley(); out['env/sun'] = sun(); out['env/moon'] = moon();
+  out['env/palm'] = palmSprite(); out['env/rock'] = rock(); out['env/cloud_ride'] = cloudRide();
+  out['env/sun'] = sun(); out['env/moon'] = moon();
   for (const k of ['a', 'b', 'c']) out['env/cloud_' + k] = cloud(k);
   const parts = particles(); for (const k of Object.keys(parts)) out['particles/' + k] = parts[k];
   fs.mkdirSync(path.join(A, 'env'), { recursive: true }); fs.mkdirSync(path.join(A, 'particles'), { recursive: true });
-  let bad = [];
+  const bad = [];
   for (const [k, v] of Object.entries(out)) {
     if (/<text|<script|href=|font-family|@import|url\((?!#)/.test(v)) throw new Error('forbidden content in ' + k);
     if ((v.match(/feGaussianBlur/g) || []).length > 1) throw new Error('too many blurs in ' + k);
     fs.writeFileSync(path.join(A, k + '.svg'), v);
     if (k.startsWith('env/') && /_(morning|noon|sunset|night)$/.test(k)) {
-      const cols = [...new Set((v.match(/#[0-9A-F]{6}/gi) || []).map(c => c.toUpperCase()))].filter(c => c !== GLOW && !['#FFF3A8', '#FFE98A', '#FFF3B8'].includes(c));
-      const hi = cols.filter(c => hsvSat(c) > 0.45); if (hi.length) bad.push(k + ': ' + hi.join(' '));
+      const cols = [...new Set((v.match(/#[0-9A-F]{6}/gi) || []).map(c => c.toUpperCase()))].filter(c => c !== GLOW && !['#FFF3A8', '#FFE98A', '#FFF3B8'].includes(c) && !c.startsWith('#141A3A'));
+      const hi = cols.filter(c => hsvSat(c) > 0.45); if (hi.length) bad.push(k + ': ' + hi.map(c => c + '(' + hsvSat(c).toFixed(2) + ')').join(' '));
     }
   }
   for (const o of OLD) { const p = path.join(A, o + '.svg'); if (fs.existsSync(p)) fs.unlinkSync(p); }
   console.log('wrote', Object.keys(out).length, 'svgs;', bad.length ? 'SATURATION > 0.45:\n  ' + bad.join('\n  ') : 'all env layer colours saturation ≤ 0.45');
-  console.log('windmill hub (mid_* units):', JSON.stringify(WINDMILL_HUB));
   console.log('GROUNDFILL', JSON.stringify(GROUNDFILL)); console.log('FARFILL', JSON.stringify(FARFILL));
 }
-module.exports = { MOODS, SKY, GROUNDFILL, FARFILL, GROUND: GROUNDFILL, WINDMILL_HUB, HAZE };
+module.exports = { MOODS, SKY, GROUNDFILL, FARFILL, GROUND: GROUNDFILL, HAZE, PALM, RUG };
 if (require.main === module) main();

@@ -1,4 +1,4 @@
-/* Mimo's Farm Tower — OT.PALETTE, OT.ANIMALS, OT.SHAPES, OT.ANIMAL_SOUND (sound ids), OT.CLUE_AVOID, OT.AGE_TOPICS, OT.WORDS, OT.Content
+/* Mimo's Oasis Tower — OT.PALETTE, OT.ANIMALS, OT.SHAPES, OT.ANIMAL_SOUND (sound ids), OT.CLUE_AVOID, OT.AGE_TOPICS, OT.WORDS, OT.Content
  * (pure + deterministic; DESIGN §5.1)
  *
  *   OT.Content.makeRound(topic, { age, lang, rng, roundIndex, surprise, avoid? }) → round
@@ -35,14 +35,15 @@
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple'];
   var COLORS5 = COLORS.concat(['pink']);
 
-  // farm animals (DESIGN §1, §5.1)
-  OT.ANIMALS = ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'cat'];
+  // oasis animals (DESIGN §1, §5.1; fox = fennec fox)
+  OT.ANIMALS = ['camel', 'donkey', 'owl', 'goat', 'frog', 'duck', 'fox', 'tortoise'];
   OT.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  // OT.ANIMAL_SOUND: the sound each farm animal makes — p.sound asks "Who says moo? Find that crate!" (sound ids; i18n has the
-  // spoken sound per language: vi bò "ụm bò", heo "ụt ịt" …). null = never asked by sound (a goat's bleat sounds like a sheep's).
-  OT.ANIMAL_SOUND = { cow: 'moo', pig: 'oink', sheep: 'baa', duck: 'quack', hen: 'cluck', horse: 'neigh', cat: 'meow', goat: null };
+  // OT.ANIMAL_SOUND: the sound each oasis animal makes — p.sound asks "Who says hee-haw? Find that block!" (sound ids; i18n has
+  // the spoken sound per language: donkey "hee-haw" / "hí ha", owl "hoo-hoo" / "cú cú" …). null = never asked by sound (a camel,
+  // a fennec fox and a tortoise have no sound a child knows) — they are asked by name and can be distractors.
+  OT.ANIMAL_SOUND = { donkey: 'heehaw', owl: 'hoot', goat: 'maa', frog: 'ribbit', duck: 'quack', camel: null, fox: null, tortoise: null };
   // every sound belongs to exactly one animal, so no look-alike has to be kept out of a sound set (validate() still honours
-  // the table: { soundId: [animals never shown with it] }). The goat is never ASKED by sound, but it may be a distractor.
+  // the table: { soundId: [animals never shown with it] }).
   OT.CLUE_AVOID = {};
   var SOUND_ANIMALS = OT.ANIMALS.filter(function (a) { return !!OT.ANIMAL_SOUND[a]; });
 
@@ -82,15 +83,16 @@
   var KIND_OF = { colors: ['color'], shapes: ['shape'], count: ['number', 'dots'], animals: ['animal'], size: ['size'], initial: ['animal'],
     letters: ['letter'], lower: ['letter'], add: ['number'], sub: ['number'], oddeven: ['number'] };
 
-  /* 'initial' words (age 6–7 "first letter"): the farm animals. en: cow / cat share C, hen / horse share H; vi: bò, heo, cừu,
-   * vịt, gà, ngựa, dê, mèo — 8 different initials. The generator keeps the initials of ONE choice set all different, so
-   * exactly one crate starts with the asked letter (validate() checks it). */
+  /* 'initial' words (age 6–7 "first letter"): the oasis animals. en: donkey / duck share D, frog / fox share F (6 initials);
+   * vi: lạc đà / lừa share L, cú / cáo share C, ếch starts with Ê (its own letter in Vietnamese) — 6 initials. The generator
+   * keeps the initials of ONE choice set all different, so exactly one block starts with the asked letter (validate() checks
+   * it; 4 choices at most, 6 initials per language). */
   function Wd(word, animal, initial) { return { word: word, sprite: 'animal_' + animal, animal: animal, initial: initial }; }
   OT.WORDS = {
-    en: [Wd('cow', 'cow', 'C'), Wd('pig', 'pig', 'P'), Wd('sheep', 'sheep', 'S'), Wd('duck', 'duck', 'D'),
-      Wd('hen', 'hen', 'H'), Wd('horse', 'horse', 'H'), Wd('goat', 'goat', 'G'), Wd('cat', 'cat', 'C')],
-    vi: [Wd('bò', 'cow', 'B'), Wd('heo', 'pig', 'H'), Wd('cừu', 'sheep', 'C'), Wd('vịt', 'duck', 'V'),
-      Wd('gà', 'hen', 'G'), Wd('ngựa', 'horse', 'N'), Wd('dê', 'goat', 'D'), Wd('mèo', 'cat', 'M')]
+    en: [Wd('camel', 'camel', 'C'), Wd('donkey', 'donkey', 'D'), Wd('owl', 'owl', 'O'), Wd('goat', 'goat', 'G'),
+      Wd('frog', 'frog', 'F'), Wd('duck', 'duck', 'D'), Wd('fox', 'fox', 'F'), Wd('tortoise', 'tortoise', 'T')],
+    vi: [Wd('lạc đà', 'camel', 'L'), Wd('lừa', 'donkey', 'L'), Wd('cú', 'owl', 'C'), Wd('dê', 'goat', 'D'),
+      Wd('ếch', 'frog', 'Ê'), Wd('vịt', 'duck', 'V'), Wd('cáo', 'fox', 'C'), Wd('rùa', 'tortoise', 'R')]
   };
   var WORD_OF = {};
   (function () { for (var l in OT.WORDS) { WORD_OF[l] = {}; OT.WORDS[l].forEach(function (w) { WORD_OF[l][w.animal] = w; }); } })();

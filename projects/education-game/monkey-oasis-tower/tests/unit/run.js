@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Mimo's Farm Tower — headless unit tests for rng / content / world / weather / bot.
-// Run from projects/education-game/bunny-farm-tower:   node tests/unit/run.js [name part]   (exit 1 on any failure)
+// Mimo's Oasis Tower — headless unit tests for rng / content / world / weather / bot.
+// Run from projects/education-game/monkey-oasis-tower:   node tests/unit/run.js [name part]   (exit 1 on any failure)
 // (tests/unit/i18n_voice.test.js is the voice engineer's suite and runs on its own.)
 'use strict';
 const assert = require('assert');
@@ -186,13 +186,13 @@ test('content: count — towers 0–2 count up 1, 2, … (numeral + dots), tower
   assert.ok(far / tot > 0.7, 'age 4 distractors mostly ≥ 2 apart (' + (far / tot).toFixed(2) + ')');
 });
 
-test('content: farm animals — sound asks ("Who says moo?") from round 2 at age ≥ 4 (about half, every animal but the goat, exactly one crate makes that sound), never earlier or at age 3; size: one colour big + small', () => {
+test('content: oasis animals — sound asks ("Who says hee-haw?") from round 2 at age ≥ 4 (about half, only the 5 animals with a sound, exactly one block makes that sound), never earlier or at age 3; size: one colour big + small', () => {
   let snd = 0, all = 0;
   for (const lang of LANGS) for (const age of AGES) for (let s = 0; s < 200; s++) for (let ri = 0; ri < 4; ri++) {
     const r = C.makeRound('animals', { age, lang, rng: new OT.RNG(s * 5 + ri), roundIndex: ri });
     for (const a of r.asks) {
       if (a.promptKey === 'p.sound') {
-        assert.ok(age >= 4 && ri >= 2); assert.ok(['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'cat'].includes(a.params.animal));
+        assert.ok(age >= 4 && ri >= 2); assert.ok(['donkey', 'owl', 'goat', 'frog', 'duck'].includes(a.params.animal));
         assert.strictEqual(a.params.sound, OT.ANIMAL_SOUND[a.params.animal], 'params.sound = the sound id');
         assert.strictEqual(a.choices.filter(b => OT.ANIMAL_SOUND[b.animal] === a.params.sound).length, 1, 'one crate makes the sound');
         for (const b of a.choices) assert.ok(!(OT.CLUE_AVOID[a.params.sound] || []).includes(b.animal), 'look-alike ' + b.animal + ' for ' + a.params.sound);
@@ -214,7 +214,7 @@ test('content: farm animals — sound asks ("Who says moo?") from round 2 at age
   }
 });
 
-test('content: initial (farm-animal words; every initial unique inside a choice set, incl. en cow / cat and hen / horse), letters / lower (no I/l), add / sub / oddeven arithmetic', () => {
+test('content: initial (oasis-animal words; every initial unique inside a choice set, incl. en donkey / duck, frog / fox and vi lạc đà / lừa, cú / cáo), letters / lower (no I/l), add / sub / oddeven arithmetic', () => {
   for (const lang of LANGS) for (let s = 0; s < 200; s++) for (const ri of [1, 2, 3]) {
     const r = C.makeRound('initial', { age: ri === 3 ? 7 : 6, lang, rng: new OT.RNG(s), roundIndex: ri });
     for (const a of r.asks) {
@@ -267,19 +267,23 @@ test('content: topic rotation between sessions (newSession lastTopics)', () => {
   }
 });
 
-test('content: farm animals + sound ids (DESIGN §5.1), empty CLUE_AVOID, unique sounds; every animal has a word in en and vi (vi: bò, heo, cừu, vịt, gà, ngựa, dê, mèo — 8 initials)', () => {
-  assert.deepStrictEqual(OT.ANIMALS, ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'goat', 'cat']);
-  assert.deepStrictEqual(OT.ANIMAL_SOUND, { cow: 'moo', pig: 'oink', sheep: 'baa', duck: 'quack', hen: 'cluck', horse: 'neigh', cat: 'meow', goat: null });
-  assert.deepStrictEqual(C.SOUND_ANIMALS, ['cow', 'pig', 'sheep', 'duck', 'hen', 'horse', 'cat']);
+test('content: oasis animals + sound ids (DESIGN §5.1), empty CLUE_AVOID, unique sounds; every animal has a word in en and vi (vi with diacritics: lạc đà, lừa, cú, dê, ếch, vịt, cáo, rùa; ếch starts with Ê)', () => {
+  assert.deepStrictEqual(OT.ANIMALS, ['camel', 'donkey', 'owl', 'goat', 'frog', 'duck', 'fox', 'tortoise']);
+  assert.deepStrictEqual(OT.ANIMAL_SOUND, { donkey: 'heehaw', owl: 'hoot', goat: 'maa', frog: 'ribbit', duck: 'quack', camel: null, fox: null, tortoise: null });
+  assert.deepStrictEqual(C.SOUND_ANIMALS, ['donkey', 'owl', 'goat', 'frog', 'duck']);
   const sounds = Object.values(OT.ANIMAL_SOUND).filter(Boolean); assert.strictEqual(new Set(sounds).size, sounds.length, 'every sound once');
   assert.deepStrictEqual(OT.CLUE_AVOID, {});
   assert.deepStrictEqual(OT.WORDS.en.map(w => w.animal), OT.ANIMALS);
   assert.deepStrictEqual(OT.WORDS.vi.map(w => w.animal), OT.ANIMALS);
-  assert.deepStrictEqual(OT.WORDS.vi.map(w => w.word), ['bò', 'heo', 'cừu', 'vịt', 'gà', 'ngựa', 'dê', 'mèo']);
-  assert.strictEqual(new Set(OT.WORDS.vi.map(w => w.initial)).size, 8, 'vi initials all different');
-  assert.deepStrictEqual(OT.PALETTE.purple, Object.assign({}, OT.PALETTE.purple, { base: '#8E44AD', dark: '#6840A8', light: '#D2BDF3' }), 'DESIGN §3 purple');
   assert.deepStrictEqual(OT.WORDS.en.map(w => w.word), OT.ANIMALS);
-  for (const l of LANGS) for (const w of OT.WORDS[l]) assert.strictEqual(w.initial, w.word[0].toUpperCase().normalize('NFD')[0], w.word);
+  assert.deepStrictEqual(OT.WORDS.vi.map(w => w.word), ['lạc đà', 'lừa', 'cú', 'dê', 'ếch', 'vịt', 'cáo', 'rùa']);
+  assert.deepStrictEqual(OT.WORDS.en.map(w => w.initial), ['C', 'D', 'O', 'G', 'F', 'D', 'F', 'T']);
+  assert.deepStrictEqual(OT.WORDS.vi.map(w => w.initial), ['L', 'L', 'C', 'D', 'Ê', 'V', 'C', 'R']);
+  // the initial is the word's first letter without its tone mark (Vietnamese keeps Ê as its own letter)
+  const TONES = /[\u0300\u0301\u0303\u0309\u0323]/g;
+  for (const l of LANGS) for (const w of OT.WORDS[l]) assert.strictEqual(w.initial, w.word[0].toUpperCase().normalize('NFD').replace(TONES, '').normalize('NFC'), w.word);
+  for (const l of LANGS) assert.ok(C.initialsOf(l).length >= 4, l + ': enough initials for a 4-block set');
+  assert.deepStrictEqual(OT.PALETTE.purple, Object.assign({}, OT.PALETTE.purple, { base: '#8E44AD', dark: '#6840A8', light: '#D2BDF3' }), 'DESIGN §3 purple');
   assert.strictEqual(C.SMALL_SCALE, 0.72);
 });
 
@@ -299,7 +303,10 @@ test('layout: DESIGN §2 numbers (S 124/110, LW/LH, stand, drop zone, Mimo, bubb
   L = OT.World.computeLayout(1280, 720, null, {}, 5); assert.strictEqual(L.S, 110); assert.strictEqual(L.LW, 123); assert.strictEqual(L.LH, 88);
   assert.ok(5 * L.LH <= L.tower.baseTop - 150);
   L = OT.World.computeLayout(720, 1556, { top: 108, right: 0, bottom: 62, left: 0 }, {}, 4);
-  assert.ok(L.portrait && L.tall); assert.strictEqual(L.groundY, 1556 - 62 - 40); assert.strictEqual(L.tower.x, 0.58 * 720);
+  assert.ok(L.portrait && L.tall); assert.strictEqual(L.groundY, 1556 - 62 - 40);
+  // portrait: the tower moves left from 0.58·W just enough for the seesaw (a block on its pad ends 6 px from the edge), never into Mimo
+  assert.ok(L.tower.x < 0.58 * 720 && Math.abs(Math.max(L.seesaw.padBox.r, L.seesaw.box.r) - (720 - CFG.seesawEdge)) < 1, 'tower x ' + L.tower.x);
+  assert.ok(L.drop.x0 >= L.mimo.x + CFG.mimoHalfW * L.mimo.h + CFG.mimoGapPort - 1e-6 && L.S >= 120, 'S ' + L.S);
   assert.strictEqual(L.tower.baseTop, L.groundY - L.LH - 150); assert.ok(4 * L.LH <= L.tower.baseTop - (108 + 364));
   assert.deepStrictEqual(L.mimo, { x: 110, y: L.tower.baseTop + 70, h: 300 });
   assert.strictEqual(OT.World.computeLayout(720, 1036, { top: 21, right: 0, bottom: 18, left: 0 }, {}, 4).mimo.y, OT.World.computeLayout(720, 1036, { top: 21, right: 0, bottom: 18, left: 0 }, {}, 4).tower.baseTop + 40, 'short portrait: Mimo 30 px higher');
@@ -376,7 +383,7 @@ test('world: full scripted session per age through the pointer — wrong taps, m
       if (w.state === 'round' && w.phase === 'ask' && w.phaseTime > 0.3) {
         askN++;
         const R = rightP(w), Wp = wrongP(w); void R;
-        if (askN % 3 === 1 && Wp) {   // a wrong TAP: the hoist carries it over → it drops → bonks off → hops home
+        if (askN % 3 === 1 && Wp) {   // a wrong TAP: the seesaw launches it → it drops → bonks off → hops home
           const m0 = w.misses;
           assert.strictEqual(w.pointerDown(Wp.x, Wp.y), Wp.id); w.update(0.1); assert.strictEqual(w.pointerUp(Wp.x, Wp.y), 'drop');
           drainAll(); const l2 = all.slice(-2);
@@ -418,14 +425,15 @@ test('world: full scripted session per age through the pointer — wrong taps, m
     const seq = all.map(e => e.type), r0 = seq.indexOf('round');
     const want = ['round', 'deal', 'dealLand', 'ask', 'grab', 'drop', 'land', 'stack', 'towerDone', 'mango', 'mangoOn', 'count', 'superHop', 'grabMango', 'hopLand', 'munch', 'flowersOut', 'sprinkles', 'roundDone', 'clearBlock'];
     let k = r0; for (const t of want) { k = seq.indexOf(t, k); assert.ok(k >= 0, 'event ' + t + ' in order'); }
-    k = seq.indexOf('tapPiece'); for (const t of ['drop', 'hook', 'creak', 'hookOpen']) { k = seq.indexOf(t, k); assert.ok(k >= 0, 'tap → ' + t); }
-    for (const t of ['tapPiece', 'hook', 'creak', 'hookOpen', 'miss', 'wrong', 'hint', 'talk', 'talkResult', 'levelDone', 'sessionDone'].concat(age >= 4 ? ['gust'] : [])) assert.ok(cnt[t] > 0, 'age ' + age + ' saw ' + t);
-    assert.ok(all.filter(e => e.type === 'land').every(e => e.hay === true), 'land.hay');
-    assert.strictEqual(cnt.hook, cnt.hookOpen, 'every hooked crate is let go'); assert.strictEqual(cnt.hook, cnt.creak);
+    k = seq.indexOf('tapPiece'); for (const t of ['drop', 'pad', 'cocoFall', 'thunk', 'launch']) { k = seq.indexOf(t, k); assert.ok(k >= 0, 'tap → ' + t); }
+    for (const t of ['tapPiece', 'pad', 'cocoFall', 'thunk', 'launch', 'cocoGrow', 'miss', 'wrong', 'hint', 'talk', 'talkResult', 'levelDone', 'sessionDone'].concat(age >= 4 ? ['gust'] : [])) assert.ok(cnt[t] > 0, 'age ' + age + ' saw ' + t);
+    assert.ok(all.filter(e => e.type === 'land').every(e => e.sand === true && e.hay === undefined), 'land.sand');
+    assert.strictEqual(cnt.pad, cnt.launch, 'every block on the pad is launched'); assert.strictEqual(cnt.pad, cnt.thunk); assert.strictEqual(cnt.pad, cnt.cocoFall);
+    assert.ok(cnt.cocoGrow >= cnt.cocoFall - 1, 'every fallen coconut regrows');
     for (const t of ['mango', 'mangoOn', 'superHop', 'grabMango', 'hopLand', 'munch', 'flowersOut', 'sprinkles']) assert.strictEqual(cnt[t], cnt.towerDone, t + ' once per tower');
     assert.strictEqual(cnt.towerDone, cnt.roundDone);
     assert.strictEqual(cnt.count, all.filter(e => e.type === 'towerDone').reduce((s, e) => s + e.n, 0));
-    for (const t of ['monkey', 'bananas', 'bloom', 'butterfly', 'pokeLulu', 'cherry', 'cherryOn', 'candlesOut', 'bee', 'beeTap', 'pokeKoko', 'bubblePop', 'trail', 'blow']) assert.ok(!cnt[t], 'no old event ' + t);
+    for (const t of ['monkey', 'bananas', 'bloom', 'butterfly', 'pokeLulu', 'cherry', 'cherryOn', 'candlesOut', 'bee', 'beeTap', 'pokeKoko', 'bubblePop', 'trail', 'blow', 'hook', 'hookOpen', 'creak']) assert.ok(!cnt[t], 'no old event ' + t);
   }
 });
 
@@ -567,97 +575,128 @@ test('world: tap vs drag — < 24 px is a TAP however long (tapPiece send:true �
   assert.strictEqual(w.misses, 2, 'grass releases are not mistakes');
 });
 
-test('world: tap to send = the BARN HOIST — reach (trolley over the crate, hook down to its top) → hook + creak → reel (damped pendulum under the trolley, |φ| ≤ 0.35) → hookOpen near the drop x and height → gravity fall → land with hay; not grabbable while hoisted; the hoist reels back up; total ≤ 1.4 s typical', () => {
+/** Taps piece P and runs until it lands / bonks. Records the seesaw story → {T, ev: [types], log}. */
+function sendLog(w, P, each) {
+  const ev = [], at = {}, S = w.layout.seesaw;
+  let done = false, sample = { hop: [], fly: [], plank: [], pad: [], coco: [] };
+  assert.strictEqual(tapPiece(w, P), 'drop');
+  const t0 = w.time;   // (the send starts at the finger's lift)
+  until(w, () => {
+    const Ss = w.seesaw;
+    if (P.see) sample[P.see.phase === 'fly' ? 'fly' : P.see.phase === 'hop' ? 'hop' : 'pad'].push({ t: w.time - t0, x: P.x, y: P.y, rot: P.rot, prot: P._prot, plank: Ss.rot, A: P.see, ph: P.see.phase });
+    sample.plank.push({ t: w.time - t0, rot: Ss.rot, phase: Ss.phase });
+    if (Ss.coco && Ss.coco.state !== 'gone') sample.coco.push({ t: w.time - t0, x: Ss.coco.x, y: Ss.coco.y, state: Ss.coco.state });
+    if (each) each();
+    for (const e of w.drainEvents()) { ev.push(e); at[e.type] = at[e.type] === undefined ? w.time - t0 : at[e.type]; if (e.type === 'land' || e.type === 'wrong') done = true; }
+    return done;
+  }, 4 * 120);
+  return { T: w.time - t0, ev, at, sample, S };
+}
+
+test('world: tap to send = the PALM SEESAW — hop onto the pad (apex ≥ 60 px over the higher end, 0.28–0.36 s, straightens to the plank) → pad (the plank dips) → cocoFall → thunk on the coconut end → launch (plank snaps over, overshoot; solved arc T 0.55–0.75 s ends on dropPoint, one somersault, upright for the last 25 %) → gravity fall → land {sand}; locked meanwhile; coconut bounces, rolls away from the tower, fades, regrows; plank back at rest; send ≤ 1.7 s', () => {
   const tot = [];
-  for (const vp of [VIEWPORTS[8], VIEWPORTS[3], VIEWPORTS[4], VIEWPORTS[0]]) for (const age of [3, 4, 6]) {
-    const w = mkWorld({ age, vp }); roundOf(w, age >= 6 ? 'add' : 'colors', 2);
-    const R = rightP(w), n0 = w._liveCount(), Hs = w.hoist, L = w.layout, top0 = R.y - R.bh / 2; evs(w);
-    assert.ok(Hs.phase === null || Hs.phase === 'back' || Hs.phase === 'let', 'idle hoist ' + Hs.phase);
-    const t0 = w.time;
-    assert.strictEqual(tapPiece(w, R), 'drop');
-    const e = evs(w); assert.deepStrictEqual(e.map(x => x.type), ['tapPiece', 'drop'], JSON.stringify(e.map(x => x.type))); assert.ok(e[0].right && e[1].right && e[1].via === 'tap');
-    assert.strictEqual(R.state, 'lift'); assert.strictEqual(w.phase, 'drop'); assert.strictEqual(w.answerId(), R.id);
-    assert.strictEqual(Hs.pieceId, R.id); assert.strictEqual(Hs.phase, 'reach'); assert.strictEqual(R.bubble, 0);
-    const seq = [], W2 = w.pieces.find(q => q !== R && q.state === 'rest');
-    let landE = null, maxPhi = 0, reelN = 0, rigid = 0;
-    until(w, () => {
+  for (const vp of [VIEWPORTS[8], VIEWPORTS[3], VIEWPORTS[4], VIEWPORTS[15], VIEWPORTS[12]]) for (const age of [3, 4, 6]) {
+    const w = mkWorld({ age, vp }); roundOf(w, age >= 6 ? 'add' : 'colors', 2); evs(w);
+    const R = rightP(w), n0 = w._liveCount(), Ss = w.seesaw, L = w.layout, S = L.seesaw, tag = vp.name + ' age ' + age;
+    assert.ok(Ss.phase === null && Ss.pieceId === null && Math.abs(Ss.rot - CFG.seesawTilt) < 1e-3, tag + ' idle seesaw ' + Ss.phase);
+    const W2 = w.pieces.find(q => q !== R && q.state === 'rest'), x0 = R.x, y0 = R.y, D0 = w.dropPoint();
+    let lockedOk = true;
+    const r = sendLog(w, R, () => {
       if (R.state === 'lift') {
-        const h = w.pieceHit(R.id); assert.notStrictEqual(w.pointerDown(h.x, h.y), R.id, 'not grabbable while hoisted'); w.cancelDrag();
-        if (W2 && W2.state === 'rest') { assert.notStrictEqual(w.pointerDown(W2.x, W2.y), W2.id, 'one crate at a time'); w.pointerUp(W2.x, W2.y); }
-        if (Hs.phase === 'reel') {
-          reelN++; maxPhi = Math.max(maxPhi, Math.abs(R.rot));
-          const Lc = Hs.ropeLen + CFG.hoistHook * L.LH + R.bh / 2;   // the crate hangs at the rope end, rotated with it
-          rigid = Math.max(rigid, Math.hypot(R.x - (Hs.x - Lc * Math.sin(Hs.th)), R.y - (Hs.y + Lc * Math.cos(Hs.th))), Math.abs(R.rot - Hs.th));
-        }
+        const h = w.pieceHit(R.id); if (w.pointerDown(h.x, h.y) === R.id) lockedOk = false; w.cancelDrag();
+        if (W2 && W2.state === 'rest') { if (w.pointerDown(W2.x, W2.y) === W2.id) lockedOk = false; w.pointerUp(W2.x, W2.y); }
       }
-      for (const x of w.drainEvents()) {
-        seq.push(x.type);
-        if (x.type === 'hook') assert.ok(Math.abs(Hs.x - R.x) < 1 && Math.abs(x.y - top0) < 3, 'the hook clicks on the crate top');
-        if (x.type === 'hookOpen') {
-          const dx = Math.abs(Hs.x - w._hoistDrop().x), sent = w.time - t0;
-          assert.ok((dx <= CFG.hoistLetX + 1e-6 && Math.abs(Hs.th) < CFG.hoistLetTh + 0.02) || sent >= CFG.hoistMax - 0.02, 'lets go over the tower when calm (dx ' + dx.toFixed(1) + ', φ ' + Hs.th.toFixed(3) + ')');
-          assert.ok(R.y + R.bh / 2 <= w.towerTop().y - CFG.hoistClear + 1, 'hangs clear of the top'); assert.strictEqual(R.state, 'fall');
-        }
-        if (x.type === 'land') landE = x;
-      }
-      return !!landE;
     });
-    const T = w.time - t0; tot.push(T);
-    assert.deepStrictEqual(seq.filter(t => ['hook', 'creak', 'hookOpen', 'land'].includes(t)), ['hook', 'creak', 'hookOpen', 'land']);
-    assert.ok(reelN > 20 && maxPhi <= CFG.hoistMaxRot + 1e-9, 'pendulum ' + maxPhi.toFixed(3)); assert.ok(rigid < 1e-6, 'rope + crate rigid ' + rigid);
-    assert.ok(T < CFG.hoistMax + 0.5, vp.name + ' send → land ' + T.toFixed(2) + ' s');
-    assert.ok(landE.hay === true && landE.pieceId === R.id); assert.strictEqual(w._liveCount(), n0 + 1);
-    const b = w.tower.blocks[w._liveCount() - 1]; assert.ok(Math.abs(b.sy - (1 - CFG.landSquash)) < 0.02, 'wooden clonk ' + b.sy);
-    run(w, 0.6); assert.strictEqual(Hs.phase, null, 'reeled back up'); assert.strictEqual(Hs.pieceId, null); assert.ok(Math.abs(Hs.ropeLen - CFG.ropeRest) < 1e-6 && Hs.hookOpen === 1);
-    const hp = w.hoistPose(1); assert.ok(isFinite(hp.x + hp.y + hp.hx + hp.hy + hp.rot) && hp.beam === L.beam && hp.y === L.beam.anchorY);
+    assert.ok(lockedOk, tag + ' nothing grabbable during a send');
+    const ty = r.ev.map(e => e.type).filter(t => ['tapPiece', 'drop', 'pad', 'cocoFall', 'thunk', 'launch', 'land', 'stack'].includes(t));
+    assert.deepStrictEqual(ty, ['tapPiece', 'drop', 'pad', 'cocoFall', 'thunk', 'launch', 'land', 'stack'], tag + ' ' + ty);
+    const E = t => r.ev.find(e => e.type === t);
+    // hop
+    const hop = r.sample.hop, A = hop[0].A, padE = E('pad');
+    assert.ok(A.T >= CFG.hopTime[0] - 1e-9 && A.T <= CFG.hopTime[1] + 1e-9, tag + ' hop T ' + A.T);
+    const apex = Math.min(...hop.map(q => q.y)), padC = w._onPad(R.bh, CFG.seesawTilt);
+    assert.ok(apex <= Math.min(y0, padC.y) - CFG.hopApex + 3, tag + ' hop apex ' + (Math.min(y0, padC.y) - apex).toFixed(0) + ' px over the higher end');
+    assert.ok(Math.abs(r.at.pad - A.T) < 0.02, tag + ' pad at the end of the hop');
+    assert.ok(Math.abs(padE.x - (S.padX)) < 3 && Math.abs(padE.y - S.padY) < 6, tag + ' pad event on the pad (' + (padE.x - S.padX).toFixed(1) + ', ' + (padE.y - S.padY).toFixed(1) + ')');
+    for (const q of hop) assert.ok(onScreen(w, q.x, q.y - R.bh / 2, 0) && q.y - R.bh / 2 >= L.ins.top, tag + ' hop on screen');
+    // pad: the block stands on the plank (rot = plank), the plank dips
+    const onPad = r.sample.pad.filter(q => q.ph === 'pad');
+    assert.ok(onPad.length > 5 && onPad.every(q => Math.abs(q.rot - q.plank) < 1e-9), tag + ' rides the plank');
+    const dip = Math.max(...r.sample.plank.filter(q => q.t >= r.at.pad && q.t < r.at.thunk).map(q => q.rot));
+    assert.ok(dip > CFG.seesawTilt + 0.01, tag + ' the plank dips (' + dip.toFixed(3) + ')');
+    // coconut: falls from a crown spot onto the coconut end
+    const cf = E('cocoFall'), th = E('thunk'), fallT = r.at.thunk - r.at.cocoFall;
+    assert.ok(fallT >= 0.28 && fallT <= 0.45, tag + ' coconut falls ' + fallT.toFixed(3) + ' s');
+    assert.ok(Math.abs(th.x - S.hitX) < 8, tag + ' thunk on the coconut end (' + (th.x - S.hitX).toFixed(1) + ')');
+    assert.ok(cf.y < th.y - 100, tag + ' from the crown');
+    // launch: the plank snaps over (to −tilt, overshoot), the arc ends on dropPoint
+    const after = r.sample.plank.filter(q => q.t > r.at.thunk);
+    const minRot = Math.min(...after.map(q => q.rot));
+    assert.ok(minRot < -CFG.seesawTilt - 0.01 && minRot >= CFG.plankMin - 1e-9, tag + ' snap + overshoot ' + minRot.toFixed(3));
+    const la = E('launch'), fly = r.sample.fly;
+    assert.ok(la.T >= CFG.launchT[0] - 1e-6 && la.T <= CFG.launchT[1] + 1e-6, tag + ' flight ' + la.T.toFixed(3));
+    const last = fly[fly.length - 1];
+    assert.ok(Math.abs(la.tx - D0.x) < 0.2 * L.LW && Math.abs(la.ty - D0.y) < 1, tag + ' aimed at dropPoint');
+    const endX = la.x + la.vx * la.T, endY = la.y + la.vy * la.T + 0.5 * CFG.g * la.T * la.T;
+    assert.ok(Math.abs(endX - la.tx) < 1e-6 && Math.abs(endY - la.ty) < 1e-6, tag + ' the solved arc ends on dropPoint');
+    const flyApex = Math.min(...fly.map(q => q.y)); assert.ok(flyApex <= la.ty + 1e-6, tag + ' apex at / over the drop point');
+    assert.ok(flyApex - R.bh / 2 >= L.ins.top - 1, tag + ' on screen');
+    // one somersault, continuous for the renderer (|rot − _prot| small every sub-step), upright for the last 25 %
+    let turned = 0; for (let i = 1; i < fly.length; i++) turned += fly[i].rot - fly[i].prot;
+    assert.ok(Math.abs(turned + 2 * Math.PI) < 0.35, tag + ' one somersault (' + turned.toFixed(2) + ' rad)');
+    assert.ok(fly.every(q => Math.abs(q.rot - q.prot) < 0.35), tag + ' no jump in the spin');
+    assert.ok(fly.filter(q => q.t - r.at.launch >= 0.76 * la.T).every(q => q.rot === 0), tag + ' upright for the last 25 %');
+    void last;
+    // land
+    const ld = E('land'); assert.ok(ld.sand === true && ld.hay === undefined && ld.pieceId === R.id); assert.strictEqual(w._liveCount(), n0 + 1);
+    tot.push(r.T); assert.ok(r.T <= 1.7 + 1e-9, tag + ' send → land ' + r.T.toFixed(2) + ' s');
+    // the coconut: bounces (vy up), rolls / hops AWAY from the tower (+x), fades → gone → the crown spot regrows
+    const cs = r.sample.coco; let k0 = cs.findIndex(q => q.state === 'bounce');
+    assert.ok(k0 > 0, tag + ' bounce');
+    const cocoT = []; let regrow = null, gone = false;
+    run(w, 2.5, () => { const K = w.seesaw.coco; if (K && K.state !== 'gone') cocoT.push(K.x); else gone = true; for (const e of w.drainEvents()) if (e.type === 'cocoGrow') regrow = e; });
+    assert.ok(gone && regrow, tag + ' coconut gone + cocoGrow');
+    assert.ok(cocoT.length === 0 || cocoT[cocoT.length - 1] > th.x, tag + ' it went away from the tower');
+    assert.ok(w.seesaw.crown.every(c => c.grow === 1), tag + ' crown regrown');
+    assert.ok(w.seesaw.phase === null && Math.abs(w.seesaw.rot - CFG.seesawTilt) < 0.005, tag + ' plank back at rest ' + w.seesaw.rot.toFixed(3));
+    const sp = w.seesawPose(1); assert.ok(isFinite(sp.x + sp.y + sp.rot + sp.len + sp.s) && sp.coco === null && sp.crown.length === 3 && sp.crown.every(c => isFinite(c.x + c.y + c.r) && c.grow === 1));
+    const pp = w.palmPose(1); assert.ok(isFinite(pp.x + pp.y + pp.h + pp.s + pp.sway) && Math.abs(pp.sway) < 0.06);
+    void x0;
   }
   const m = tot.reduce((a, b) => a + b, 0) / tot.length;
   console.log('     (send → land mean ' + m.toFixed(2) + ' s, max ' + Math.max(...tot).toFixed(2) + ' s)');
-  assert.ok(m <= 1.4, 'typical send ≤ 1.4 s (' + m.toFixed(2) + ')');
+  assert.ok(m >= 1.3 && m <= 1.6, 'whole send ≈ 1.3–1.6 s (' + m.toFixed(2) + ')');
 });
 
-test('world: hoist pendulum physics — swings behind the trolley as it starts (φ > 0 when rolling right… mirrored left), peak 0.1–0.3 rad on wide landscape runs, ≤ 0.35 everywhere, settles (|φ| < 0.08 at the release), every VIEWPORT × age completes', () => {
-  const peaks = [], wide = [];
-  for (const v of VIEWPORTS) for (const age of [3, 4, 5, 7]) {
-    const w = mkWorld({ age, vp: v, seed: 21 + age }); roundOf(w, age >= 6 ? 'add' : 'colors', 3);
-    for (let k = 0; k < 6 && w.phase !== 'done'; k++) {
-      untilPhase(w, 'ask', 20000);
-      const p = rightP(w), Hs = w.hoist, x0 = p.x, dir = Math.sign(w._hoistDrop().x - x0);
-      tapPiece(w, p);
-      let pk = 0, early = 0, letPhi = null, t0 = w.time, done = false;
-      until(w, () => {
-        if (Hs.phase === 'reel' && Hs.pieceId === p.id) { pk = Math.max(pk, Math.abs(Hs.th)); if (Hs.mv && Hs.mv.t < 0.5 * Hs.mv.T + Hs.mv.delay) early = Math.max(early, dir * Hs.th); }
-        for (const e of w.drainEvents()) { if (e.type === 'hookOpen') letPhi = { phi: Math.abs(w.hoist.th), t: w.time - t0 }; if (e.type === 'land') done = true; }
-        return done;
-      }, 4 * 120);
-      assert.ok(letPhi, v.name + ' age ' + age + ' released');
-      assert.ok(letPhi.phi < CFG.hoistLetTh + 0.02 || letPhi.t >= CFG.hoistMax - 0.02, 'calm at the release ' + letPhi.phi.toFixed(3));
-      assert.ok(pk <= CFG.hoistMaxRot + 1e-9, 'cap');
-      peaks.push(pk);
-      if (!v.ins && v.W >= 1280 && v.W > v.H && Math.abs(w._hoistDrop().x - x0) > 300) { wide.push(pk); assert.ok(early > 0.01, 'the crate lags behind the trolley (' + early.toFixed(3) + ')'); }
-    }
-  }
-  const mw = wide.reduce((a, b) => a + b, 0) / wide.length;
-  console.log('     (' + peaks.length + ' hoists: peak swing mean ' + (peaks.reduce((a, b) => a + b, 0) / peaks.length).toFixed(3) + ', max ' + Math.max(...peaks).toFixed(3) + '; long landscape runs mean ' + mw.toFixed(3) + ')');
-  assert.ok(mw >= 0.12 && mw <= 0.3, 'a visible but calm swing on long runs ' + mw.toFixed(3));
-  assert.ok(Math.max(...peaks) <= 0.32, 'never at the hard cap');
-});
-
-test('world: hoist geometry — layout.beam under the HUD / bubble when there is room, high enough that a crate on the shortest rope clears the tallest-but-one tower; every viewport × age; the trolley parks over the tray between asks', () => {
+test('world: every send lands on the tower — every VIEWPORT × age 3–7 × every slot of the biggest choice set (wrong ones bonk on the top and hop home, the right one lands within ±0.18·LW); send ≤ 1.7 s; the coconut always ends gone and regrown; deterministic at 1/120 and 1/40 frames', () => {
+  let n = 0, worst = 0, maxOff = 0;
   for (const v of VIEWPORTS) for (const age of AGES) {
-    const L = OT.World.computeLayout(v.W, v.H, v.ins, {}, age), B = L.beam, tag = v.name + ' age ' + age;
-    assert.ok(B && B.x0 === L.ins.left + CFG.beamPad && B.x1 === L.W - L.ins.right - CFG.beamPad, tag + ' beam span');
-    assert.ok(B.y >= L.ins.top + CFG.beamTopMin && B.anchorY === B.y + CFG.hoistAnchorDy, tag + ' beam y ' + B.y);
-    assert.ok(B.y <= Math.max(L.hud.y + L.hud.h + CFG.beamGap, L.bubble.y + L.bubble.h + (L.portrait ? CFG.beamGapBubble : CFG.beamGap)), tag + ' not lower than needed');
-    const hang = B.anchorY + CFG.ropeMin + CFG.hoistHook * L.LH + L.LH / 2, topNm1 = L.tower.baseTop - (L.maxN - 1) * L.LH;
-    const floor = B.y === Math.round(L.ins.top + CFG.beamTopMin);   // (a few tall landscape towers: the beam is as high as it goes)
-    assert.ok(hang + L.LH / 2 <= topNm1 - (floor ? 16 : CFG.hoistClear) + 1e-6, tag + ' the shortest rope clears the top (' + (topNm1 - hang - L.LH / 2).toFixed(0) + ' px)');
-    for (const s of L.slots) assert.ok(s.x >= B.x0 && s.x <= B.x1, tag + ' trolley reaches every slot');
-    if (L.portrait && L.tall) assert.ok(B.y >= L.bubble.y + L.bubble.h, tag + ' tall portrait: under the bubble');
+    const w = mkWorld({ age, vp: v, seed: 40 + age }); roundOf(w, age >= 6 ? 'add' : 'colors', 3);
+    const k = w.pieces.filter(p => p.askIdx === w.ask).length, tag = v.name + ' age ' + age;
+    assert.strictEqual(k, age === 3 ? 2 : age <= 5 ? 3 : 4, tag + ' choices');
+    const order = w.pieces.filter(p => !p.right).slice(0, CFG.fadeWrongAfter - 1).concat([rightP(w)]);
+    for (const P of order) {
+      until(w, () => w.phase === 'ask' && w.time >= w._lockUntil && P.state === 'rest');
+      const top = w.towerTop(), r = sendLog(w, P);
+      const out = r.ev.find(e => e.type === 'land' || e.type === 'wrong');
+      assert.ok(out && out.pieceId === P.id, tag + ' ' + P.id);
+      if (P.right) { const off = Math.abs(out.x - top.x) / w.layout.LW; maxOff = Math.max(maxOff, off); assert.ok(off <= CFG.landWithin + 0.03, tag + ' lands within (' + off.toFixed(3) + ')'); }
+      else assert.ok(Math.abs(out.y - top.y) < 0.3 * w.layout.LH, tag + ' a wrong block reaches the top (' + (out.y - top.y).toFixed(0) + ')');
+      worst = Math.max(worst, r.T); assert.ok(r.T <= 1.7 + 1e-9, tag + ' send ' + r.T.toFixed(2)); n++;
+    }
+    run(w, 2.6);
+    const Ss = w.seesaw; assert.ok((!Ss.coco || Ss.coco.state === 'gone') && Ss.crown.every(c => c.grow === 1), tag + ' coconut gone + regrown');
   }
-  const w = mkWorld({ age: 4 }); roundOf(w, 'colors', 2);
-  const xs = w.pieces.map(p => p.homeX); run(w, 1);
-  assert.ok(Math.abs(w.hoist.x - (Math.min(...xs) + Math.max(...xs)) / 2) < 1, 'parked over the middle of the tray');
+  console.log('     (' + n + ' sends: max ' + worst.toFixed(2) + ' s, max contact offset ' + maxOff.toFixed(3) + '·LW)');
+  // determinism: the same tap replayed at other frame sizes → the same seesaw / coconut / block at every shared time
+  const trace = (k) => {   // k sub-steps per frame, 288 sub-steps (2.4 s) in all
+    const w = mkWorld({ age: 4, vp: VIEWPORTS[3], seed: 9 }); roundOf(w, 'colors', 2); const R = rightP(w), out = [];
+    w.pointerDown(R.x, R.y); w.update(0.05); w.pointerUp(R.x, R.y);
+    for (let i = 0; i < 288 / k; i++) { w.update(k / 120); const s = w.seesawPose(0); out.push([w.time.toFixed(4), s.rot, s.coco && s.coco.x, s.coco && s.coco.y, R.x, R.y, R.rot].map(x => typeof x === 'number' ? Math.round(x * 1e6) : x).join()); }
+    return out;
+  };
+  const a = trace(1), b = trace(3);
+  for (const row of b) assert.ok(a.includes(row), 'same state at ' + row.split(',')[0]);
 });
 
 test('world: drop → real gravity (g 2600, no drag) onto the top within ± 0.18·LW, wooden clonk squash 0.90 → crisp settle, the crate below gives a little, Koko\'s tower sway (≤ 0.12 rad) settles', () => {
@@ -681,7 +720,7 @@ test('world: drop → real gravity (g 2600, no drag) onto the top within ± 0.18
       assert.ok(Math.abs(b.dx - (below ? below.dx : 0)) <= 0.18 * LW + 1e-6, 'within ±0.18·LW');
       assert.ok(Math.abs(b.sy - 0.90) < 0.01, 'clonk squash 0.90 at landing (' + b.sy.toFixed(3) + ')');
       if (below) assert.ok(below._q > 0.005, 'the crate below gives a little');
-      assert.ok(landed.impact > 0 && landed.impact <= 1 && landed.n === n0 + 1 && landed.hay);
+      assert.ok(landed.impact > 0 && landed.impact <= 1 && landed.n === n0 + 1 && landed.sand);
       evs(w);
       let maxSy = 0, peak = 0, settleT = null;
       for (let i = 0; i < 300; i++) { w.update(H); maxSy = Math.max(maxSy, b.sy); peak = Math.max(peak, Math.abs(w.tower.theta)); if (settleT === null && i > 10 && Math.abs(b.sy - 1) < 0.005 && Math.abs(b._qv) < 0.2) settleT = i * H; }
@@ -696,9 +735,9 @@ test('world: drop → real gravity (g 2600, no drag) onto the top within ± 0.18
   }
 });
 
-test('world: every crate lands within tolerance at every age × viewport — taps (hoist), drags released anywhere in the drop zone (high → fall, low beside the tower → the hoist takes it), flicks; the hoist always completes', () => {
+test('world: every block lands within tolerance at every age × viewport — taps (seesaw), drags released anywhere in the drop zone (high → fall, low beside the tower → the seesaw takes it), flicks; every send completes', () => {
   const R = new OT.RNG(55);
-  let n = 0, maxOff = 0, maxPhi = 0;
+  let n = 0, maxOff = 0;
   for (const v of VIEWPORTS) for (const age of AGES) {
     const w = mkWorld({ age, vp: v, seed: 90 + age }); roundOf(w, age >= 6 ? 'add' : 'colors', 3);
     while (w.phase !== 'done') {
@@ -711,29 +750,26 @@ test('world: every crate lands within tolerance at every age × viewport — tap
       else res = drag(w, p, R.float(D.x0, D.x1), w.dropPoint().y - 60, { steps: 2, dt: 0.016, hold: 0 });   // a flick
       assert.strictEqual(res, 'drop', v.name + ' age ' + age + ' mode ' + mode);
       let cx = null; const t0 = w.time;
-      until(w, () => { if (p.state === 'fall') cx = p.x; if (p.state === 'lift' && w.hoist.phase === 'reel') maxPhi = Math.max(maxPhi, Math.abs(p.rot)); if (p.state === 'lift' && w.hoist.phase === 'reel' && w.hoist.t < 0.02) assert.ok(Math.abs(p.rot) < 0.05, 'the hook takes an upright crate (flick tilt reset)'); for (const q of [p.x, p.y, p.rot, p.vy]) assert.ok(isFinite(q)); return w.events.some(e => e.type === 'land'); });
-      assert.ok(w.time - t0 < CFG.hoistMax + 0.9, v.name + ' age ' + age + ' mode ' + mode + ' took ' + (w.time - t0).toFixed(2));
+      until(w, () => { if (p.state === 'fall') cx = p.x; if (p.see && p.see.phase === 'pad') assert.ok(Math.abs(p.rot - w.seesaw.rot) < 1e-9, 'on the pad the block lies on the plank (flick tilt gone)'); for (const q of [p.x, p.y, p.rot, p.vy]) assert.ok(isFinite(q)); return w.events.some(e => e.type === 'land'); });
+      assert.ok(w.time - t0 < 1.7 + 0.05, v.name + ' age ' + age + ' mode ' + mode + ' took ' + (w.time - t0).toFixed(2));
       const off = Math.abs(cx - w.towerTop().x) / L.LW; maxOff = Math.max(maxOff, off);
       assert.ok(off <= CFG.landWithin + 0.03, v.name + ' age ' + age + ' mode ' + mode + ' contact off ' + off.toFixed(3) + '·LW');
       evs(w); n++;
       until(w, () => w.phase === 'deal' || w.phase === 'done' || w.phase === 'ask');
     }
   }
-  assert.ok(maxPhi <= CFG.hoistMaxRot + 1e-9);
-  console.log('     (' + n + ' landings, max contact offset ' + maxOff.toFixed(3) + '·LW, max hoist swing ' + maxPhi.toFixed(3) + ' rad)');
+  console.log('     (' + n + ' landings, max contact offset ' + maxOff.toFixed(3) + '·LW)');
 });
 
-test('world: rotation / resize mid-hoist (reach, reel, let) — the hooked crate lets go at once (hookOpen: right → it is on the tower, wrong → bonk, home), the hoist resets (idle, empty, rope in), nothing stuck; and the game goes on', () => {
-  for (const right of [true, false]) for (const at of [0.1, 0.5, 0.95]) for (const vp of [VIEWPORTS[8], VIEWPORTS[3]]) {
+test('world: rotation / resize mid-send (hop, on the pad, coconut falling, flying) — the block finishes at once (right → it is on the tower, wrong → bonk, home), the seesaw resets (idle, empty, plank at rest, crown full), nothing stuck; and the game goes on', () => {
+  for (const right of [true, false]) for (const at of [0.1, 0.5, 0.8, 1.2]) for (const vp of [VIEWPORTS[8], VIEWPORTS[3]]) {
     const w = mkWorld({ age: 4, vp }); roundOf(w, 'colors', 2);
     const P0 = right ? rightP(w) : wrongP(w), n0 = w._liveCount();
     tapPiece(w, P0); run(w, at); evs(w);
-    const ph = w.hoist.phase, st = P0.state;
+    const ph = P0.see ? P0.see.phase : P0.state;
     const L = w.layout; w.setViewport(L.H, L.W, { top: 47, right: 0, bottom: 34, left: 0 });
-    const e = evs(w), tag = (right ? 'right' : 'wrong') + ' at ' + at + ' (' + ph + '/' + st + ')';
-    if (st === 'lift') assert.ok(e.some(x => x.type === 'hookOpen'), tag + ' hookOpen');
-    const Hs = w.hoist; assert.ok(Hs.phase === null && Hs.pieceId === null && Hs.ropeLen === CFG.ropeRest && Hs.y === w.layout.beam.anchorY, tag + ' hoist reset');
-    assert.ok(Hs.x >= w.layout.beam.x0 && Hs.x <= w.layout.beam.x1, tag + ' trolley on the new beam');
+    evs(w); const tag = (right ? 'right' : 'wrong') + ' at ' + at + ' (' + ph + ')';
+    const Ss = w.seesaw; assert.ok(Ss.phase === null && Ss.pieceId === null && Ss.rot === CFG.seesawTilt && Ss.coco === null && Ss.crown.every(c => c.grow === 1), tag + ' seesaw reset');
     if (right) { assert.strictEqual(w._liveCount(), n0 + 1, tag); untilPhase(w, 'ask'); }
     else { assert.strictEqual(P0.state, 'rest', tag); assert.strictEqual(w.phase, 'ask'); }
     assert.ok(w.pieces.every(q => q.state !== 'lift' && q.state !== 'fall'), tag);
@@ -741,7 +777,7 @@ test('world: rotation / resize mid-hoist (reach, reel, let) — the hooked crate
   }
 });
 
-test('world: no stuck states under random pointer spam (taps, drags, presses on crates / hook / Mimo / bird / sky, mid-hoist rotations) — every session ends, the hoist never holds a crate > hoistMax, all finite', () => {
+test('world: no stuck states under random pointer spam (taps, drags, presses on blocks / the seesaw / the palm / Mimo / bird / sky, mid-send rotations) — every session ends, a send never lasts > sendMax, all finite', () => {
   const R = new OT.RNG(77);
   for (let s = 0; s < 24; s++) {
     const age = AGES[s % 5], vp = VIEWPORTS[(s * 7) % VIEWPORTS.length];
@@ -751,18 +787,21 @@ test('world: no stuck states under random pointer spam (taps, drags, presses on 
       if (w.state === 'talk' && !w.talkAnswered && w.stateTime > 1) w.talkAnswer(R.chance(0.7) ? w.talk.answerId : w.talk.choices[0].id);
       const L = w.layout, u = R.next();
       if (u < 0.08) {
-        const P = R.chance(0.6) && w.pieces.length ? R.pick(w.pieces) : null, hp = w.hoistPose(1);
-        x = P ? P.x + R.float(-30, 30) : R.chance(0.3) ? hp.hx : R.float(0, L.W); y = P ? P.y + R.float(-30, 30) : R.chance(0.3) ? hp.hy : R.float(0, L.H);
+        const P = R.chance(0.6) && w.pieces.length ? R.pick(w.pieces) : null, hp = w.seesawPose(1), pm = w.palmPose(1);
+        const onS = R.chance(0.5);
+        x = P ? P.x + R.float(-30, 30) : R.chance(0.3) ? (onS ? hp.x : pm.x + 40) : R.float(0, L.W); y = P ? P.y + R.float(-30, 30) : R.chance(0.3) ? (onS ? hp.y : pm.y - 0.6 * pm.h) : R.float(0, L.H);
         if (w.bird && R.chance(0.3)) { x = w.bird.x; y = w.bird.y; }
         w.pointerDown(x, y); down = true;
       } else if (down && u < 0.2) { x += R.float(-60, 60); y += R.float(-80, 40); w.pointerMove(x, y); }
       else if (down && u < 0.26) { w.pointerUp(x, y); down = false; }
       else if (u > 0.9995) { const v2 = R.pick(VIEWPORTS); w.setViewport(v2.W, v2.H, v2.ins); down = false; }
       w.update(1 / 60);
-      held = w.hoist.pieceId ? held + 1 / 60 : 0;
-      assert.ok(held <= CFG.hoistMax + 0.05, 'the hoist let go in time');
+      held = w.seesaw.pieceId ? held + 1 / 60 : 0;
+      assert.ok(held <= CFG.sendMax + 0.05, 'the seesaw let go in time');
       for (const p of w.pieces) for (const k of ['x', 'y', 'rot', 'sx', 'sy']) assert.ok(isFinite(p[k]), 'piece.' + k);
-      const hp = w.hoistPose(1); assert.ok(isFinite(hp.x + hp.hx + hp.hy + hp.rot) && Math.abs(hp.rot) <= CFG.hoistMaxRot + 1e-9);
+      const hp = w.seesawPose(1); assert.ok(isFinite(hp.x + hp.y + hp.rot) && hp.rot >= CFG.plankMin - 1e-9 && hp.rot <= CFG.plankMax + 1e-9);
+      if (hp.coco) assert.ok(isFinite(hp.coco.x + hp.coco.y + hp.coco.rot + hp.coco.a));
+      assert.ok(isFinite(w.palmPose(1).sway));
       const J = w.mimoJump(1); assert.ok(isFinite(J.dx + J.dy + J.rot + J.sx + J.sy));
       w.drainEvents();
     }
@@ -1082,14 +1121,14 @@ test('world: dropCatch — a release up to 40 px beside the drop zone still drop
   assert.strictEqual(drag(w, X, D.x1 + 30, D.y1 - 200, { hold: 0.4 }), 'drop', '30 px beside');
   until(w, () => w.phase === 'deal' || w.phase === 'done'); untilPhase(w, 'ask');
   const Y = rightP(w);
-  // functional QA P2-1: 75 px beside, LIFTED off the tray and above the ground → the hoist takes it (no miss)
-  assert.strictEqual(drag(w, Y, D.x1 + 75, D.y1 - 200, { hold: 0.4 }), 'drop', '75 px beside, lifted: the hoist');
+  // functional QA P2-1: 75 px beside, LIFTED off the tray and above the ground → the seesaw takes it (no miss)
+  assert.strictEqual(drag(w, Y, D.x1 + 75, D.y1 - 200, { hold: 0.4 }), 'drop', '75 px beside, lifted: the seesaw');
   assert.strictEqual(Y.state, 'lift'); assert.ok(evs(w).some(e => e.type === 'drop' && e.via === 'beside' && e.pieceId === Y.id));
   until(w, () => w.phase === 'deal' || w.phase === 'done'); untilPhase(w, 'ask');
   const Z = rightP(w);   // let go low on the grass (< 0.6·LH lifted): a quiet hop home
   assert.strictEqual(drag(w, Z, D.x1 + 75, Z.homeY - 0.4 * L.LH, { hold: 0.4 }), 'miss', 'low on the grass');
   until(w, () => Z.state === 'rest');
-  const Wz = wrongP(w);   // a wrong crate lifted beside the tower is a normal wrong answer (hoisted, bonks, home)
+  const Wz = wrongP(w);   // a wrong crate lifted beside the tower is a normal wrong answer (launched, bonks, home)
   if (Wz) { const m0 = w.misses; assert.strictEqual(drag(w, Wz, D.x1 + 75, D.y1 - 200, { hold: 0.4 }), 'drop'); until(w, () => w.phase === 'ask' && Wz.state === 'rest'); assert.strictEqual(w.misses, m0 + 1); }
 });
 
@@ -1178,7 +1217,7 @@ test('world: robin surprise — flies in from the right once (flapping), lands O
   let maxAside = 0, clash = 0;
   until(w2, () => {
     maxAside = Math.max(maxAside, B2.aside);
-    if (R2.state === 'fall' || (R2.state === 'lift' && w2.hoist.phase === 'reel')) { if (Math.abs(B2.x - R2.x) < R2.bw / 2 + 20 && Math.abs(B2.y - R2.y) < R2.bh / 2 + 20 && B2.aside < 0.5) clash++; }
+    if (R2.state === 'fall' || (R2.state === 'lift' && R2.see && R2.see.phase === 'fly')) { if (Math.abs(B2.x - R2.x) < R2.bw / 2 + 20 && Math.abs(B2.y - R2.y) < R2.bh / 2 + 20 && B2.aside < 0.5) clash++; }
     return R2.state === 'gone' || !w2.pieces.includes(R2);
   });
   assert.ok(maxAside > 0.9, 'flutters aside ' + maxAside.toFixed(2)); assert.strictEqual(clash, 0, 'never under the falling crate');
@@ -1224,7 +1263,7 @@ test('world: ask gate (playtest P1-1) — ages ≤ 5 the ask opens only once Mim
   assert.strictEqual(w4.state, 'sessionDone');
 });
 
-test('world: a wrong crate (hoisted the same way) bonks off the top edge and hops home on a ballistic arc — home ≤ 2.4 s after it was sent, on screen, every viewport × age', () => {
+test('world: a wrong block (launched the same way) bonks off the top edge and hops home on a ballistic arc — home ≤ 2.4 s after it was sent, on screen, every viewport × age', () => {
   let worstT = 0, all = 0;
   for (const v of VIEWPORTS) for (const age of [3, 4, 5, 7]) for (const ri of [0, 2]) {
     const w = mkWorld({ age, vp: v, seed: 7 + ri }); roundOf(w, 'colors', ri);
@@ -1240,7 +1279,7 @@ test('world: a wrong crate (hoisted the same way) bonks off the top edge and hop
       });
       evs(w);
       assert.ok(sawHome && Math.abs(X.x - X.homeX) < 1e-6 && Math.abs(X.y - X.homeY) < 0.1 * w.layout.LH, 'home');
-      assert.ok(wrongT !== null && wrongT < CFG.hoistMax + 0.5, 'bonk at ' + wrongT);
+      assert.ok(wrongT !== null && wrongT <= 1.7 + 1e-9, 'bonk at ' + wrongT);
       worstT = Math.max(worstT, w.time - t0); all++;
     }
   }
@@ -1379,7 +1418,8 @@ test('world: prompt() / answerId() / pieceHit() / mimoHit() / dropPoint() / inte
   const w = mkWorld({ age: 4 });
   assert.strictEqual(w.prompt(), null); assert.strictEqual(w.answerId(), null);
   assert.strictEqual(w.mangoPose(), null); assert.strictEqual(w.cloudPose(), null); assert.strictEqual(w.flowerPose(0), null); assert.strictEqual(w.birdHit(), null);
-  assert.deepStrictEqual(w.mimoJump(1), { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, state: null }); assert.ok(w.hoistPose(1) && w.hoistPose(1).pieceId === null);
+  assert.deepStrictEqual(w.mimoJump(1), { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, state: null }); assert.ok(w.seesawPose(1) && w.seesawPose(1).pieceId === null && w.seesawPose(1).coco === null && w.palmPose(1));
+  assert.strictEqual(w.hoistPose, undefined, 'no hoist any more'); assert.strictEqual(w.hoist, undefined); assert.strictEqual(w.layout.beam, undefined);
   roundOf(w, 'animals', 2);
   const p = w.prompt(); assert.ok(p && (p.promptKey === 'p.animals' || p.promptKey === 'p.sound') && p.params.animal);
   const R = rightP(w); assert.strictEqual(R.block.animal, p.params.animal);
@@ -1391,10 +1431,11 @@ test('world: prompt() / answerId() / pieceHit() / mimoHit() / dropPoint() / inte
   assert.strictEqual(w.hint(), R.id); assert.ok(w.drainEvents().some(e => e.type === 'hint' && e.pieceId === R.id));
   const w2 = mkWorld({ age: 4, surprise: true }), b = new OT.Bot(w2, { skill: 0.7, seed: 2 }), seen = {};
   const need = { level: ['level', 'topic', 'weather'], round: ['round', 'n', 'asks'], deal: ['ask', 'n', 'pieces'], ask: ['ask', 'asks', 'promptKey', 'params', 'answerId', 'nameKind', 'nameValue'],
-    grab: ['pieceId', 'nameKind', 'nameValue', 'x', 'y'], drop: ['pieceId', 'x', 'y'], land: ['pieceId', 'n', 'impact', 'x', 'y', 'hay'],
+    grab: ['pieceId', 'nameKind', 'nameValue', 'x', 'y'], drop: ['pieceId', 'x', 'y'], land: ['pieceId', 'n', 'impact', 'x', 'y', 'sand'],
     stack: ['n', 'nameKind', 'nameValue', 'block', 'x', 'y', 'promptKey', 'params'], wrong: ['pieceId', 'nameKind', 'nameValue', 'want', 'streak', 'x', 'y'],
     towerDone: ['n'], mango: ['x', 'y'], mangoOn: ['x', 'y'], count: ['i', 'n', 'x', 'y', 'cx', 'cy'], superHop: ['x', 'y', 'tx', 'ty', 'H', 'tUp'], grabMango: ['x', 'y'],
-    hopLand: ['x', 'y'], munch: ['x', 'y'], flowersOut: ['n', 'x', 'y'], hook: ['pieceId', 'x', 'y'], creak: ['pieceId', 'x'], hookOpen: ['pieceId', 'x', 'y'], dealLand: ['pieceId', 'x', 'y', 'impact'],
+    hopLand: ['x', 'y'], munch: ['x', 'y'], flowersOut: ['n', 'x', 'y'], pad: ['pieceId', 'x', 'y'], cocoFall: ['x', 'y'], thunk: ['x', 'y', 'impact'],
+    launch: ['pieceId', 'x', 'y', 'vx', 'vy', 'T', 'tx', 'ty'], cocoGrow: ['x', 'y'], dealLand: ['pieceId', 'x', 'y', 'impact'],
     sprinkles: ['x', 'y'], roundDone: ['round', 'stars', 'misses'], clearBlock: ['i', 'x', 'y'], talk: ['talk'], talkResult: ['correct', 'choiceId', 'answerId'],
     levelDone: ['level', 'stars'], sessionDone: ['stars', 'towers'] };
   while (w2.state !== 'sessionDone' && w2.time < 900) {
@@ -1420,12 +1461,12 @@ test('bot: taps (tap to send) most of the time, drags sometimes, right with p �
   assert.ok(bird > 0 && talks === 16, 'bird ' + bird + ' talks ' + talks);
 });
 
-test('weather (farm, time of day): morning / noon / sunset / night — DESIGN sky hex, sun arc (low-left, high, low-right), moon + stars + window glow at night, dark ≤ 0.30, calm wind unless the breeze (setWind), DESIGN §4.3 particle kinds per mood, 2.5 s crossfade, clouds, bursts, party, cap 120, deterministic', () => {
+test('weather (oasis, time of day): morning / noon / sunset / night — DESIGN sky hex, sun arc (low-left, high, low-right), moon + stars + window glow at night, dark ≤ 0.30, calm wind unless the breeze (setWind), DESIGN §4.3 particle kinds per mood, 2.5 s crossfade, clouds, bursts, party, cap 120, deterministic', () => {
   const wx = new OT.Weather({ width: 1280, height: 720, seed: 3 });
   const kinds = new Set(OT.Weather.KINDS);
   assert.deepStrictEqual(OT.Weather.KINDS.slice().sort(), ['butterfly', 'confetti_a', 'confetti_b', 'dew', 'dust', 'firefly', 'fluff', 'leaf', 'petal', 'pollen', 'pstar', 'puff', 'sparkle'], 'DESIGN §4.3 particle names');
   assert.deepStrictEqual(OT.Weather.NAMES, ['morning', 'noon', 'sunset', 'night']);
-  assert.deepStrictEqual(OT.Weather.SKY.map(s => s.top + s.bottom), ['#AEDCF2#FCE9D2', '#8CCBF0#E6F5FB', '#F5A47C#FCE0A8', '#1E2A52#4A5A8C']);
+  assert.deepStrictEqual(OT.Weather.SKY.map(s => s.top + s.bottom), ['#AEDCF2#FCE9D2', '#8CCBF0#E9F6FA', '#F5A47C#FCE0A8', '#1E2A52#4A5A8C']);
   assert.strictEqual(wx.setMood, wx.setWeather, 'setMood alias');
   const amb = [];
   for (let m = 0; m < 4; m++) {
@@ -1442,7 +1483,7 @@ test('weather (farm, time of day): morning / noon / sunset / night — DESIGN sk
     for (const p of wx.particles) { assert.ok(kinds.has(p.kind), 'kind ' + p.kind); for (const f of ['x', 'y', 'rot', 's', 'a']) assert.ok(isFinite(p[f]), f); assert.ok(['sky', 'back', 'front'].includes(p.layer)); }
     for (const c of wx.clouds) { assert.ok(['a', 'b', 'c'].includes(c.kind)); assert.ok(isFinite(c.x + c.y + c.s + c.alpha)); }
     assert.ok(wx.clouds.filter(c => c.alpha > 0.3).length >= 2, 'clouds');
-    for (const k of ['confetti', 'sprinkles', 'puff', 'dust', 'hay', 'sparkle', 'stars', 'petals', 'leaves', 'butterflies']) wx.burst(640, 360, { kind: k, n: 30 });
+    for (const k of ['confetti', 'sprinkles', 'puff', 'dust', 'sand', 'hay', 'sparkle', 'stars', 'petals', 'leaves', 'butterflies']) wx.burst(640, 360, { kind: k, n: 30 });
     assert.ok(wx.particles.length <= 120);
     assert.ok(wx.particles.every(p => kinds.has(p.kind)));
     for (let k = 0; k < 200; k++) wx.update(1 / 60);
@@ -1454,9 +1495,13 @@ test('weather (farm, time of day): morning / noon / sunset / night — DESIGN sk
   assert.ok(amb[1].sun === 1 && amb[1].dark === 0 && amb[0].stars === 0, 'noon');
   const make = s => { const x = new OT.Weather({ seed: 4, weather: s }); for (let k = 0; k < 300; k++) x.update(1 / 60); return x; };
   const ks = s => new Set(make(s).particles.map(p => p.kind));
-  assert.ok(ks(0).has('dew') && ks(0).has('butterfly'), 'morning: dew + butterflies');
-  assert.ok(ks(1).has('pollen') && ks(1).has('butterfly') && ks(1).has('leaf'), 'noon: pollen + butterflies + leaves');
-  assert.ok(ks(2).has('fluff') && make(2).particles.some(p => p.kind === 'pollen' && p.tint && p.glow), 'sunset: fluff + golden motes');
+  assert.ok(ks(0).has('dew') && ks(0).has('butterfly') && !ks(0).has('fluff'), 'morning: dew glints + butterflies');
+  const noon = make(1); assert.ok(ks(1).has('pollen') && ks(1).has('butterfly') && ks(1).has('leaf'), 'noon: sand glints + butterflies + palm leaflets');
+  assert.ok(noon.particles.filter(p => p.kind === 'pollen').every(p => p.y > noon.groundY - 0.32 * noon.height), 'sand glints low on the sand');
+  const ss = make(2); assert.ok(ks(2).has('fluff') && ss.particles.some(p => p.kind === 'pollen' && p.tint && p.glow), 'sunset: sand wisps + golden motes');
+  assert.ok(ss.particles.filter(p => p.kind === 'fluff').every(p => p.y > ss.groundY - 0.2 * ss.height), 'sand wisps hug the ground');
+  const sb = make(2); const sand0 = sb.particles.length; sb.burst(400, 600, { kind: 'sand', n: 12 });
+  assert.ok(sb.particles.slice(sand0).every(p => (p.kind === 'puff' || p.kind === 'dust') && /^#/.test(p.tint)), 'a sand puff (pale sand tint)');
   const nt = make(3); assert.ok(nt.particles.some(p => p.kind === 'firefly' && p.glow > 0) && nt.particles.some(p => p.kind === 'pstar' && p.layer === 'sky'), 'night: fireflies + stars (sky layer)');
   assert.ok(nt.night === 1 && make(1).night === 0, 'wx.night');
   // calm motion: ambient particles never zip (< 25 px per 0.1 s)
@@ -1464,9 +1509,10 @@ test('weather (farm, time of day): morning / noon / sunset / night — DESIGN sk
     const x = make(m), before = new Map(x.particles.map(p => [p, [p.x, p.y]])); x.update(0.1);
     for (const p of x.particles) if (before.has(p)) { const [bx, by] = before.get(p); const d = Math.hypot(p.x - bx, p.y - by); assert.ok(d < 25 || d > 300, p.kind + ' moves ' + d.toFixed(1) + ' px in 0.1 s'); }
   }
-  // the breeze surprise: main passes world.wind (signed) → wind + direction; leaves blow sideways; it dies down
+  // the breeze surprise: main passes world.wind (signed) → wind + direction; sand wisps stream along the ground, leaves blow sideways; it dies down
   const bz = make(1); bz.setWind(-1); for (let k = 0; k < 120; k++) bz.update(1 / 60);
   assert.ok(bz.ambient.wind > 0.9 && bz.ambient.windDir === -1, 'breeze ' + bz.ambient.wind);
+  const wisps = bz.particles.filter(p => p.kind === 'fluff'); assert.ok(wisps.length >= 5 && wisps.every(p => p.vx < -100), 'sand wisps stream left (' + wisps.length + ')');
   const lf = bz.particles.filter(p => p.kind === 'leaf'), lx = lf.map(p => p.x); bz.update(0.2);
   assert.ok(lf.filter((p, i) => p.x < lx[i] - 10 || p.x > lx[i] + 200).length >= lf.length * 0.6, 'leaves blow left');
   bz.setWind(0); for (let k = 0; k < 180; k++) bz.update(1 / 60); assert.ok(bz.ambient.wind <= 0.05, 'calm again');
@@ -1485,7 +1531,7 @@ test('weather (farm, time of day): morning / noon / sunset / night — DESIGN sk
   assert.deepStrictEqual(p.particles, q.particles); assert.deepStrictEqual(p.clouds, q.clouds);
 });
 
-test('world: slow tap (functional QA P1-1) — a still press on the RIGHT crate held 0.15 / 0.42 / 0.9 / 3 s is tap-to-send (tapPiece → drop via tap → hook → stack), never a miss; every viewport', () => {
+test('world: slow tap (functional QA P1-1) — a still press on the RIGHT crate held 0.15 / 0.42 / 0.9 / 3 s is tap-to-send (tapPiece → drop via tap → seesaw → stack), never a miss; every viewport', () => {
   for (const vp of [VIEWPORTS[8], VIEWPORTS[3], VIEWPORTS[0]]) for (const hold of [0.15, 0.42, 0.9, 3]) {
     const w = mkWorld({ age: 4, vp, seed: 13 }); roundOf(w, 'colors', 2); evs(w);
     const R = rightP(w), n0 = w._liveCount(), tag = vp.name + ' hold ' + hold;
@@ -1501,19 +1547,25 @@ test('world: slow tap (functional QA P1-1) — a still press on the RIGHT crate 
   }
 });
 
-test('world: the parked hoist never hides the goal (visual QA P1-1) — once the empty hook is reeled back up the trolley rolls ≥ max(LW/2, 80) + 50 px off the tower axis (wrong bounce, hint, landing) on every viewport', () => {
-  for (const vp of VIEWPORTS) {
+test('world: the seesaw between asks — after a landing / a wrong bonk / a cut-short send it is back at rest (block end down, tilt 0.18), empty, the crown full, before the next ask opens; the palm sways gently (more in the breeze, leaning with the gust)', () => {
+  for (const vp of [VIEWPORTS[8], VIEWPORTS[3], VIEWPORTS[4]]) {
     const w = mkWorld({ age: 4, vp, seed: 5 }); roundOf(w, 'colors', 2);
-    const L = w.layout, k = Math.max(L.LW / 2, CFG.parkGoalHalfW) + CFG.parkClear;
     for (const right of [false, true]) {
       const P0 = right ? rightP(w) : wrongP(w);
       tapPiece(w, P0);
-      until(w, () => w.hoist.phase === 'back', 4 * 120);
-      until(w, () => w.hoist.phase === null, 4 * 120); run(w, CFG.parkTime + 0.05);
-      assert.ok(Math.abs(w.hoist.x - L.tower.x) >= k - 1 || w.hoist.x === L.beam.x0 || w.hoist.x === L.beam.x1, vp.name + (right ? ' after a landing' : ' after a wrong bounce') + ': trolley ' + w.hoist.x.toFixed(0) + ' vs tower ' + L.tower.x.toFixed(0));
-      if (!right) { until(w, () => w.phase === 'ask' && P0.state === 'rest'); run(w, CFG.wrongLock); }
+      until(w, () => w.events.some(e => e.type === 'land' || e.type === 'wrong'), 4 * 120);
+      until(w, () => w.phase === 'ask' && w.time >= w._lockUntil, 8 * 120);
+      run(w, 1.2);
+      const Ss = w.seesaw;
+      assert.ok(Ss.phase === null && Ss.pieceId === null && Math.abs(Ss.rot - CFG.seesawTilt) < 0.005 && (!Ss.coco || Ss.coco.state === 'gone') && Ss.crown.every(c => c.grow === 1), vp.name + (right ? ' after a landing' : ' after a wrong bonk') + ': ' + Ss.phase + ' ' + Ss.rot.toFixed(3));
     }
   }
+  // the palm: idle sway ≤ 0.03 rad; the weather breeze makes it sway more; the gust (wind −1) leans it left
+  const w = mkWorld({ age: 4 }); roundOf(w, 'colors', 2);
+  let idle = 0; run(w, 6, () => { idle = Math.max(idle, Math.abs(w.palmPose(1).sway)); });
+  w.setBreeze(1); let br = 0; run(w, 10, () => { br = Math.max(br, Math.abs(w.palmPose(1).sway)); });
+  w.setBreeze(0); run(w, 4); w.wind = -1; let gust = 0; run(w, 0.8, () => { gust = Math.min(gust, w.palmPose(1).sway); });
+  assert.ok(idle > 0.005 && idle <= 0.03, 'idle sway ' + idle.toFixed(3)); assert.ok(br > idle + 0.01 && br < 0.08, 'breeze sway ' + br.toFixed(3)); assert.ok(gust < -0.05, 'leans with the gust ' + gust.toFixed(3));
 });
 
 test('world: Talk time retry (functional QA P3-3) — after a wrong answer the glowing right one can be tapped once: talkRetry ("Yes!", no star); a wrong answer waits talkRetryWait longer; a right answer goes on as before', () => {
@@ -1544,13 +1596,62 @@ test('content/world: no tower is identical to an earlier tower of the same chapt
   assert.strictEqual(dup, 0, dup + ' identical towers in ' + n);
 });
 
-test('layout: iPhone / iPad portrait — the hoist beam + trolley sit BELOW the speech bubble (visual QA P2-2) at every age', () => {
-  for (const v of VIEWPORTS) for (const age of AGES) {
-    const L = OT.World.computeLayout(v.W, v.H, v.ins, {}, age);
-    if (!L.portrait) continue;
-    const B = L.bubble, over = B.w > 0 && B.x < L.W && B.x + B.w > 0;
-    if (L.tall && over) assert.ok(L.beam.y - 19 >= B.y + B.h + 16, v.name + ' age ' + age + ': beam / trolley top ' + (L.beam.y - 19) + ' vs 2-line bubble bottom ' + (B.y + B.h + 16));
+const VIEWPORTS_EXTRA = [
+  { W: 1561, H: 720, ins: { top: 0, right: 126, bottom: 38, left: 126 }, name: 'iPhone 393×852 landscape (Dynamic Island 59 CSS px)' },
+  { W: 1563, H: 720, ins: { top: 0, right: 98, bottom: 35, left: 98 }, name: 'iPhone 430×932 landscape' },
+  { W: 1386, H: 720, ins: { top: 0, right: 83, bottom: 35, left: 83 }, name: 'iPhone 375×812 landscape (older notch)' },
+  { W: 720, H: 1386, ins: { top: 85, right: 0, bottom: 65, left: 0 }, name: 'iPhone 375×812 portrait' },
+  { W: 1086, H: 720, ins: { top: 18, right: 0, bottom: 18, left: 0 }, name: 'iPad mini landscape' },
+  { W: 720, H: 1086, ins: { top: 18, right: 0, bottom: 18, left: 0 }, name: 'iPad mini portrait' }
+];
+test('layout: the PALM SEESAW + palm (DESIGN §2) — every viewport (+ 6 more phones / iPads, insets) × age 3–7: seesaw + a block on its pad inside the safe area, below / right of the drop zone, clear of the rock, every slot (2–4 choices), Mimo, the bubble and the HUD; palm fronds + trunk clear of every slot, Mimo, the bubble, the HUD and the (tallest) goal box; the crown right above the coconut spot, the coconut falls 0.30–0.45 s; every slot on screen in ≤ 2 rows and reachable (hit test, hop arc on screen)', () => {
+  const hudBox = L => ({ l: L.W - L.ins.right - 160, t: -1e9, r: 1e9, b: L.ins.top + 96 });
+  let n = 0, minS = 1e9;
+  for (const v of VIEWPORTS.concat(VIEWPORTS_EXTRA)) for (const age of AGES) {
+    const w = mkWorld({ age, vp: v }), L = w.layout, S = L.seesaw, P = L.palm, ins = L.ins, tag = v.name + ' age ' + age;
+    minS = Math.min(minS, L.S);
+    assert.ok(L.fits, tag + ' layout fits');
+    assert.ok(S && P && L.beam === undefined, tag + ' seesaw + palm, no beam');
+    for (const k of ['x', 'y', 'len', 'padX', 'padY', 'hitX', 'hitY', 'tilt']) assert.ok(isFinite(S[k]), tag + ' seesaw.' + k);
+    for (const k of ['x', 'y', 'crownX', 'crownY', 'h']) assert.ok(isFinite(P[k]), tag + ' palm.' + k);
+    assert.strictEqual(S.tilt, CFG.seesawTilt); assert.ok(w._plankPt('end', S.tilt).y > w._plankPt('start', S.tilt).y + 0.15 * S.len && S.padY > S.hitY, tag + ' at rest the block end is DOWN');
+    assert.ok(S.padX > S.x && S.hitX < S.x && S.hitX > L.tower.x, tag + ' pad far from the tower, coconut end near it');
+    const sbox = S.box, pbox = S.padBox, mimo = (() => { const b = w._mimoBox(); return { l: b.l, t: b.t, r: b.r, b: b.b }; })();
+    const drop = { l: L.drop.x0, t: -1e9, r: L.drop.x1, b: L.drop.y1 }, rock = { l: L.tower.x - CFG.rockHalf * L.tower.baseW, t: L.tower.baseTop, r: L.tower.x + CFG.rockHalf * L.tower.baseW, b: L.tower.baseTop + 0.445 * L.tower.baseW };
+    const fr = P.box, trunk = { l: Math.min(P.trunk.x0, P.trunk.x1) - P.trunk.w / 2, t: P.trunk.y1, r: Math.max(P.trunk.x0, P.trunk.x1) + P.trunk.w / 2, b: P.trunk.y0 };
+    for (const [nm, b] of [['seesaw', sbox], ['pad block', pbox]]) {
+      assert.ok(b.l >= ins.left && b.r <= L.W - ins.right && b.t >= ins.top && b.b <= L.H - ins.bottom, tag + ' ' + nm + ' inside the safe area');
+      assert.ok(!ovl(b, drop), tag + ' ' + nm + ' in the drop zone');
+      assert.ok(!ovl(b, mimo) && !ovl(b, kbox(L.bubble)) && !ovl(b, hudBox(L)), tag + ' ' + nm + ' over Mimo / bubble / HUD');
+    }
+    assert.ok(!ovl(sbox, rock), tag + ' the plank clears the rock');
+    assert.ok(fr.l >= ins.left && fr.r <= L.W - ins.right && fr.t >= ins.top, tag + ' fronds inside the safe area');
+    for (const [nm, b] of [['fronds', fr], ['trunk', trunk]]) {
+      assert.ok(!ovl(b, mimo) && !ovl(b, kbox(L.bubble)) && !ovl(b, hudBox(L)), tag + ' palm ' + nm + ' over Mimo / bubble / HUD');
+      assert.ok(!ovl(b, gbox(L)), tag + ' palm ' + nm + ' covers the goal box');
+    }
+    // the crown: the middle coconut right above the coconut spot; the fall 0.30–0.45 s
+    assert.ok(Math.abs(P.spots[1].x - S.hitX) < 1e-6 && Math.abs(P.crownX - S.hitX) < 0.2 * P.h, tag + ' crown over the coconut end');
+    const fallT = Math.sqrt(2 * (S.hitY - P.r - P.spots[1].y) / CFG.g);
+    assert.ok(fallT >= 0.30 && fallT <= 0.45, tag + ' coconut fall ' + fallT.toFixed(3));
+    // slots: on screen, ≤ 2 rows, clear of the seesaw, the pad block and the palm
+    for (const k of age === 3 ? [2] : age <= 5 ? [2, 3] : [2, 3, 4]) {
+      const sl = OT.World.slotsFor(L, w.cfg, k);
+      assert.strictEqual(sl.length, k); assert.ok(sl.every(q => q.row <= 1), tag + ' ≤ 2 rows');
+      sl.forEach((q, i) => {
+        const b = { l: q.x - L.LW / 2, t: q.y - L.LH / 2, r: q.x + L.LW / 2, b: q.y + L.LH / 2 }, st = tag + ' k' + k + ' slot ' + i;
+        assert.ok(b.l >= ins.left && b.r <= L.W - ins.right && b.t >= ins.top && b.b <= L.groundY + 1, st + ' on screen');
+        for (const [nm, o] of [['seesaw', sbox], ['pad block', pbox], ['fronds', fr], ['trunk', trunk]]) assert.ok(!ovl(b, o), st + ' under the ' + nm);
+        // reachable: the hop from this slot onto the pad stays on screen (apex = 60 px over the higher end)
+        const padC = w._onPad(L.LH, CFG.seesawTilt), apexTop = Math.min(q.y, padC.y) - CFG.hopApex - L.LH / 2;
+        assert.ok(apexTop >= ins.top, st + ' hop apex on screen');
+      });
+    }
+    roundOf(w, age >= 6 ? 'add' : 'colors', 3);
+    for (const p of w.pieces) { const h = w.pieceHit(p.id); assert.strictEqual(w._hit(h.x, h.y), p, tag + ' tappable'); }
+    n++;
   }
+  console.log('     (' + n + ' viewport × age layouts; smallest S ' + minS + ')');
 });
 
 // ======================================================================== run
