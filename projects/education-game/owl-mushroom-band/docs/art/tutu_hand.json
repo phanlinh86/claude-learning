@@ -1,0 +1,315 @@
+{
+ "_about": "Tutu the little owlet per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = the knobbly striking tip of the NEAR twig drumstick (wave: the near wing holds both sticks, hand = that tip; point: the tip to aim the hint / sparkle from); farHand = the tip of the FAR twig (wave: the centre of the waving far wing tip; oops: the far stick held up behind the wing that covers the beak); nearPaw / farPaw = wing-tip centres; headTop = [x, y] of the ear-tuft tops (speech-bubble tail / stars over the head; the round head itself starts at y 36); eye = near eye centre; bbox = measured opaque box [x0, y0, x1, y1] (added by tools/tutu_sheet.js).",
+ "idle": {
+  "hand": [
+   56,
+   192
+  ],
+  "farHand": [
+   270,
+   188
+  ],
+  "nearPaw": [
+   78,
+   252
+  ],
+  "farPaw": [
+   244,
+   246
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "blink": {
+  "hand": [
+   56,
+   192
+  ],
+  "farHand": [
+   270,
+   188
+  ],
+  "nearPaw": [
+   78,
+   252
+  ],
+  "farPaw": [
+   244,
+   246
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "talk": {
+  "hand": [
+   56,
+   192
+  ],
+  "farHand": [
+   280,
+   145
+  ],
+  "nearPaw": [
+   78,
+   252
+  ],
+  "farPaw": [
+   250,
+   202
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "happy": {
+  "hand": [
+   26,
+   179
+  ],
+  "farHand": [
+   288,
+   166
+  ],
+  "nearPaw": [
+   62,
+   232
+  ],
+  "farPaw": [
+   254,
+   220
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "cheer": {
+  "hand": [
+   53,
+   93
+  ],
+  "farHand": [
+   257,
+   91
+  ],
+  "nearPaw": [
+   64,
+   156
+  ],
+  "farPaw": [
+   246,
+   154
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "think": {
+  "hand": [
+   56,
+   192
+  ],
+  "farHand": [
+   243,
+   148
+  ],
+  "nearPaw": [
+   78,
+   252
+  ],
+  "farPaw": [
+   186,
+   178
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "oops": {
+  "hand": [
+   56,
+   192
+  ],
+  "farHand": [
+   236,
+   120
+  ],
+  "nearPaw": [
+   78,
+   252
+  ],
+  "farPaw": [
+   178,
+   156
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "wave": {
+  "hand": [
+   69,
+   189
+  ],
+  "farHand": [
+   254,
+   150
+  ],
+  "nearPaw": [
+   78,
+   252
+  ],
+  "farPaw": [
+   254,
+   150
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "point": {
+  "hand": [
+   56,
+   192
+  ],
+  "farHand": [
+   288,
+   142
+  ],
+  "nearPaw": [
+   78,
+   252
+  ],
+  "farPaw": [
+   254,
+   196
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "dance": {
+  "hand": [
+   19,
+   191
+  ],
+  "farHand": [
+   254,
+   83
+  ],
+  "nearPaw": [
+   54,
+   245
+  ],
+  "farPaw": [
+   235,
+   144
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "beat": {
+  "hand": [
+   205,
+   286
+  ],
+  "farHand": [
+   282,
+   283
+  ],
+  "nearPaw": [
+   150,
+   254
+  ],
+  "farPaw": [
+   246,
+   230
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ },
+ "full_wave": {
+  "hand": [
+   36,
+   99
+  ],
+  "farHand": [
+   275,
+   264
+  ],
+  "nearPaw": [
+   60,
+   158
+  ],
+  "farPaw": [
+   236,
+   214
+  ],
+  "headTop": [
+   152,
+   30
+  ],
+  "eye": [
+   128,
+   118
+  ]
+ }
+}
