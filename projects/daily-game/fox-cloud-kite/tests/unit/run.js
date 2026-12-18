@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fen's Kite Kingdom — headless unit tests for rng / world / weather / bot (node, no deps).
-// Run from projects/daily-game/otter-volcano-lagoon:   node tests/unit/run.js
+// Run from projects/daily-game/fox-cloud-kite:   node tests/unit/run.js
 'use strict';
 const assert = require('assert');
 const { load } = require('./load');
@@ -13,6 +13,7 @@ const J = v => JSON.parse(JSON.stringify(v));
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, (m || '') + ' got ' + a + ' want ' + b + ' ±' + tol);
 const TAU = Math.PI * 2;
 const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+const angOf = v => Math.atan2(v.y, v.x);
 
 // ---------- helpers ----------
 function world(seed, cfg, level) {
@@ -23,18 +24,22 @@ function world(seed, cfg, level) {
   w.drainEvents();
   return w;
 }
-function quiet(w) { w.cfg.notesOnField = 0; w.notes.length = 0; w._goldNext = 1e9; w.cfg.goldEvery = 1e9; }
+// no wind at all (pure snake-engine tests)
+function calm(w) { w.cfg.windPush = 0; w._windBase = 0; w.wind.x = w.wind.y = w.wind.strength = 0; w._windT.x = w._windT.y = 0; w.windNext.x = w.windNext.y = w.windNext.strength = 0; }
+function quiet(w) { w.cfg.notesOnField = 0; w.notes.length = 0; calm(w); }
+// a fixed wind (no gusts)
+function setWind(w, x, y) { w._gustT = 1e9; w._warned = false; w.gustWarn = 0; w._windT.x = w.wind.x = x; w._windT.y = w.wind.y = y; w.wind.strength = Math.hypot(x, y); }
 function steps(w, n, each) { for (let i = 0; i < n; i++) { if (each && each(i) === false) return i; w.update(H); } return n; }
 function loop(n, fn) { for (let i = 0; i < n; i++) fn(i); }
 function run(w, seconds, each) { return steps(w, Math.round(seconds / H), each); }
-// append n notes to the train (as if collected) without finishing the song
+// append n gems to the tail (as if caught) without finishing the song
 function grow(w, n, settle) {
   w.songTarget = 999;
-  for (let i = 0; i < n; i++) w._pick({ x: w.hero.x, y: w.hero.y, kind: i % 4, gold: false, worth: 1, state: 'idle' });
+  for (let i = 0; i < n; i++) w._pick({ x: w.hero.x, y: w.hero.y, kind: i % 4, worth: 1, state: 'idle' });
   w.drainEvents();
   if (settle !== false) for (const t of w.trail) t.join = 1;
 }
-// move Kiko somewhere and give him a fresh straight path history behind him
+// move Fen somewhere and give her a fresh straight path history behind her
 function teleport(w, x, y, heading) {
   const s = w.hero; heading = heading || 0;
   s.x = s._px = x; s.y = s._py = y; s.heading = heading; s.turn = 0;
@@ -43,11 +48,9 @@ function teleport(w, x, y, heading) {
 }
 function inside(w, x, y, m) { const A = w.arena; return x >= A.x0 + m - 1e-6 && x <= A.x1 - m + 1e-6 && y >= A.y0 + m - 1e-6 && y <= A.y1 - m + 1e-6; }
 function snapshot(w) {
-  return J({ g: w.getState(), s: w.hero, trail: w.trail, notes: w.notes, score: w.score, golds: w.golds, missed: w.goldMissed,
-    color: w.color, left: w.colorLeft, wrongs: w.wrongs, wind: w.wind, windT: w._windT, gustT: w._gustT });
+  return J({ g: w.getState(), s: w.hero, trail: w.trail, notes: w.notes, score: w.score,
+    wind: w.wind, next: w.windNext, warn: w.gustWarn, windT: w._windT, gustT: w._gustT, gusts: w.gusts });
 }
-const fieldStars = w => w.notes.filter(n => !n._g && n.state !== 'loose');
-const matching = w => fieldStars(w).filter(n => n.kind === w.color).length;
 function playGame(seed, diff, skill, maxS, stopLevel) {
   const w = new FK.World({ seed, config: FK.DIFFICULTY[diff || 'normal'] });
   const bot = new FK.Bot(w, { skill, seed: seed * 3 + 1 });
@@ -59,17 +62,17 @@ function playGame(seed, diff, skill, maxS, stopLevel) {
 }
 
 // ---------- RNG ----------
-test('rng: deterministic, in range, FK namespace, same API as the sister games', () => {
+test('rng: deterministic, in range, FK namespace, same API as the sister games; four planets', () => {
   const a = new FK.RNG(42), b = new FK.RNG(42), c = new FK.RNG('42x');
   for (let i = 0; i < 200; i++) { const x = a.next(); assert.strictEqual(x, b.next()); assert.ok(x >= 0 && x < 1); }
   for (const f of ['range', 'int', 'pick', 'chance', 'sign', 'gauss', 'fork']) assert.strictEqual(typeof c[f], 'function', f);
   for (let i = 0; i < 200; i++) { const k = c.int(2, 5); assert.ok(k >= 2 && k <= 5 && k === (k | 0)); }
-  assert.strictEqual(FK.BIOMES.length, 4);
+  assert.deepStrictEqual(J(FK.BIOMES), ['Moon Meadow', 'Mars Sunset', 'Saturn Rings', 'Neptune Night']);
   assert.ok(FK.DIFFICULTY.easy && FK.DIFFICULTY.normal && FK.DIFFICULTY.hard);
 });
 
 // ---------- determinism ----------
-test('world: same seed + same inputs → same state (any dt partition, incl. dt = 0.1 × 64)', () => {
+test('world: same seed + same inputs → same state (any dt partition, incl. dt = 0.1 × 64), with gusts', () => {
   function script(w, t) {
     const k = Math.floor(t * 2 + 1e-9);
     if (k % 3 === 0) w.setDir(Math.cos(k), Math.sin(k)); else { w.setDir(0, 0); w.setTarget(480 + 300 * Math.sin(k), 300 + 150 * Math.cos(k * 1.7)); }
@@ -77,23 +80,21 @@ test('world: same seed + same inputs → same state (any dt partition, incl. dt 
   }
   function go(dt, total) {
     const w = new FK.World({ seed: 77 });
-    let t = 0;
-    while (t < total - 1e-9) { script(w, t); w.update(dt); t += dt; w.drainEvents(); }
-    return snapshot(w);
+    let t = 0, g = 0;
+    while (t < total - 1e-9) { script(w, t); w.update(dt); t += dt; g += w.drainEvents().filter(e => e.type === 'gust').length; }
+    return [snapshot(w), g];
   }
   const a = go(1 / 60, 60), b = go(1 / 30, 60), c = go(0.5, 60);
   assert.deepStrictEqual(a, b); assert.deepStrictEqual(a, c);
-  // the windy level (gusts use the world rng) and colour changes are deterministic too
-  function goWind(dt, total) {
-    const w = new FK.World({ seed: 78 }); w.startLevel(2);
+  assert.ok(a[1] >= 4, 'gusts happened: ' + a[1]);
+  // a bot game on Neptune (strongest gusts) is deterministic too
+  function goBot() {
+    const w = new FK.World({ seed: 78 }); w.startLevel(3);
     const bot = new FK.Bot(w, { skill: 0.7, seed: 4 });
-    let t = 0, ev = 0;
-    while (t < total - 1e-9) { bot.step(dt); w.update(dt); t += dt; ev += w.drainEvents().filter(e => e.type === 'gust' || e.type === 'color').length; }
-    return [snapshot(w), ev];
+    for (let i = 0; i < 40 * 60; i++) { bot.step(1 / 60); w.update(1 / 60); w.drainEvents(); }
+    return snapshot(w);
   }
-  const wa = goWind(1 / 60, 40), wb = goWind(1 / 60, 40);
-  assert.deepStrictEqual(wa, wb);
-  assert.ok(wa[1] >= 5, 'gusts / colour changes happened: ' + wa[1]);
+  assert.deepStrictEqual(goBot(), goBot());
   // high game speed: a single huge dt == many small ones (no inputs in between)
   const w1 = new FK.World({ seed: 5 }), w2 = new FK.World({ seed: 5 });
   w1.setTarget(100, 100); w2.setTarget(100, 100);
@@ -103,25 +104,31 @@ test('world: same seed + same inputs → same state (any dt partition, incl. dt 
   assert.ok(w1._acc >= 0 && w1._acc < w1.cfg.step);
 });
 
-test('world: _px/_py saved at the start of each step on hero, trail, notes (incl. the golden star)', () => {
+test('world: _px/_py saved at the start of each step on hero, trail, notes (incl. loose); no colour / gold / boop left', () => {
   const w = world(3);
-  grow(w, 5);
-  w.goldNow(); run(w, 1.0);
-  assert.ok(w.goldStar() && w.goldStar().state === 'flee');
+  grow(w, 12);
+  w._loosen(9, 12, w.hero.x, w.hero.y);
+  run(w, 0.4);
   const before = { s: [w.hero.x, w.hero.y], t: w.trail.map(t => [t.x, t.y]), n: w.notes.map(n => [n.id, n.x, n.y]) };
-  // a booping star moves too: it must carry _px/_py as well
-  const wrong = w.notes.find(n => !n._g && n.state !== 'loose' && n.kind !== w.color);
-  if (wrong) { wrong.state = 'boop'; wrong.life = 0.6; wrong.vx = 100; wrong.vy = 0; before.n = w.notes.map(n => [n.id, n.x, n.y]); }
   w.update(H);
-  assert.ok(!wrong || wrong._px !== wrong.x, 'boop star moved');
   assert.deepStrictEqual([w.hero._px, w.hero._py], before.s);
   w.trail.forEach((t, i) => assert.deepStrictEqual([t._px, t._py], before.t[i]));
   for (const n of w.notes) { const b = before.n.find(q => q[0] === n.id); if (b) assert.deepStrictEqual([n._px, n._py], [b[1], b[2]]); }
-  const g = w.goldStar(); assert.ok(g._px !== g.x || g._py !== g.y, 'the golden star moved this step');
-  // no boss / pillows any more
-  assert.strictEqual(w.boss, undefined); assert.strictEqual(w.pillows, undefined);
-  for (const k of Object.keys(FK.CONFIG)) assert.ok(!/boss|pillow|dodge/i.test(k), 'stale config key ' + k);
+  assert.ok(w.notes.some(n => n.state === 'loose' && (n._px !== n.x || n._py !== n.y)), 'a loose gem moved this step');
+  for (const k of Object.keys(FK.CONFIG)) assert.ok(!/gold|color|colour|boop|wrong|recolor|oops|matchOn|boss|pillow/i.test(k), 'stale config key ' + k);
+  for (const d of ['easy', 'normal', 'hard']) for (const k of Object.keys(FK.DIFFICULTY[d])) assert.ok(k in FK.CONFIG, d + ': unknown key ' + k);
+  for (const k of ['color', 'colorLeft', 'wrongs', 'golds', 'goldStar', 'goldNow']) assert.strictEqual(w[k], undefined, 'removed: ' + k);
+  // contract fields (DESIGN §5.1)
+  for (const k of ['state', 'level', 'biome', 'lap', 'time', 'levelTime', 'score', 'hearts', 'heartsMax', 'song', 'songTarget', 'notesTotal', 'bonks', 'flips', 'gusts', 'gustWarn'])
+    assert.ok(k in w, 'w.' + k);
+  for (const k of ['x', 'y', 'heading', 'speed', 'turn', 'lean', 'jump', 'z', 'flip', 'dizzy', 'invuln', 'frame', 'facing', '_px', '_py']) assert.ok(k in w.hero, 'hero.' + k);
+  for (const k of ['x', 'y', 'kind', 'z', 'phase', 'pop', 'worth', 'sx', 'sy', '_px', '_py']) assert.ok(k in w.trail[0], 'trail.' + k);
+  for (const k of ['id', 'x', 'y', 'kind', 't', 'state', 'life', 'vx', 'vy', 'z', 'vz', 'heading', '_px', '_py']) assert.ok(k in w.notes[0], 'note.' + k);
+  const g = w.getState();
+  for (const k of ['wind', 'windNext', 'gustWarn', 'gusts']) assert.ok(k in g, 'getState().' + k);
+  assert.ok(['x', 'y', 'strength'].every(k => k in g.wind && k in g.windNext));
 });
+
 
 // ---------- steering ----------
 test('steering: turn rate capped, angular velocity eased (no snap), smooth heading, lean into turns', () => {
@@ -174,7 +181,7 @@ test('edges: 10 min of random steering never leaves the arena and never sticks i
     w.update(H);
     for (const e of w.drainEvents()) if (e.type === 'bounce') { bounces++; dipOk.push(s.speed < sp); }
     assert.ok(inside(w, s.x, s.y, m), 'inside at step ' + i + ': ' + s.x + ',' + s.y);
-    if (i % 360 === 0) {       // every 3 s Kiko has travelled somewhere
+    if (i % 360 === 0) {       // every 3 s Fen has travelled somewhere
       if (Math.hypot(s.x - last[0], s.y - last[1]) < 30) stuck++;
       last = [s.x, s.y];
     }
@@ -207,7 +214,7 @@ test('edges: a head-on or corner hit glances off (never straight back into the t
     assert.ok(sep >= need - 0.02, label + ': glance away from straight back: ' + sep + ' ≥ ' + need);
     run(w, 3);
     assert.strictEqual(w.bonks, 0, label + ': no self-bonk after the bounce');
-    // a kid holding the key into the bush: Kiko slides along it (no loops back into the train)
+    // a kid holding the key into the bush: Fen slides along it (no loops back into the train)
     if (hx * hy === 0) {
       teleport(w, 480, 296, h0); grow(w, 0); run(w, 0.8);
       w.setDir(hx, hy);
@@ -221,7 +228,7 @@ test('edges: a head-on or corner hit glances off (never straight back into the t
 });
 
 // ---------- trail ----------
-test('trail: notes sit at (i+1)·spacing of arc length behind Kiko along his exact path', () => {
+test('trail: notes sit at (i+1)·spacing of arc length behind Fen along her exact path', () => {
   const w = world(5); quiet(w);
   const s = w.hero, c = w.cfg; teleport(w, 200, 296);
   grow(w, 10);
@@ -239,7 +246,7 @@ test('trail: notes sit at (i+1)·spacing of arc length behind Kiko along his exa
   // bouncy train: neighbouring notes are out of phase
   assert.ok(new Set(w.trail.map(t => t.z.toFixed(2))).size > 3);
   // a freshly picked note hops from the pickup spot to the end of the train
-  w._pick({ x: s.x, y: s.y, kind: 1, gold: false, state: 'idle' });
+  w._pick({ x: s.x, y: s.y, kind: 1, state: 'idle' });
   const nt = w.trail[w.trail.length - 1];
   assert.ok(nt.join === 0 && nt.pop === 1);
   run(w, 0.3);
@@ -248,54 +255,57 @@ test('trail: notes sit at (i+1)·spacing of arc length behind Kiko along his exa
   near(nt.x, p.x, 1e-6); near(nt.y, p.y, 1e-6);
 });
 
-// ---------- notes & scoring ----------
-test('notes: pickup, scoring 10 + 2 × parade, song/index, spawn rules, normal stars never gold', () => {
+// ---------- gems & scoring ----------
+test('gems: every gem is catchable; scoring 10 + 2 × tail; song/index; spawn rules; kinds 0..3', () => {
   const w = world(6);
   const s = w.hero, c = w.cfg;
-  w._goldNext = 1e9;
+  calm(w);
   w.setArena(28, 76, 932, 516, [{ x: 860, y: 450, r: 50 }]);
   assert.strictEqual(w.notes.length, c.notesOnField);
-  let got = [];
+  const got = [];
   for (let k = 0; k < 6; k++) {
-    // put a note right in front of Kiko
-    const n = w.notes.find(q => !q._g && q.kind === w.color); n.x = s.x + Math.cos(s.heading) * 20; n.y = s.y + Math.sin(s.heading) * 20;
+    // put a gem right in front of Fen (any kind: no colour matching)
+    const n = w.notes[k % w.notes.length]; n.x = s.x + Math.cos(s.heading) * 20; n.y = s.y + Math.sin(s.heading) * 20;
     for (const q of w.notes) if (q !== n) { q.x = 150; q.y = 450 - 60 * w.notes.indexOf(q); }   // others out of the way
     const len = w.trail.length, sc = w.score;
     let ev = null;
     run(w, 0.05, () => { for (const e of w.drainEvents()) if (e.type === 'note') ev = e; return !ev; });
     assert.ok(ev, 'note event');
-    assert.strictEqual(ev.points, 10 + 2 * len); assert.strictEqual(ev.worth, 1); assert.strictEqual(ev.gold, false);
+    assert.strictEqual(ev.points, 10 + 2 * len); assert.strictEqual(ev.worth, 1); assert.strictEqual(ev.regrab, false);
     assert.strictEqual(w.score - sc, ev.points);
     assert.strictEqual(ev.song, len + 1); assert.strictEqual(ev.index, len);
-    assert.strictEqual(w.song, w.trail.length); assert.strictEqual(w.trail[len].worth, 1);
+    assert.strictEqual(w.song, w.trail.length);
+    const t = w.trail[len];
+    assert.ok(t.worth === 1 && t.sx === 0 && t.sy === 0 && t.kind === ev.kind);
     got.push(ev.points);
     run(w, 0.4, () => { w.setTarget(480, 296); });
   }
   assert.deepStrictEqual(got, [10, 12, 14, 16, 18, 20]);
   // spawn rules over many spawns
-  const r = new FK.RNG(1);
+  const r = new FK.RNG(1), kinds = new Set();
   for (let k = 0; k < 300; k++) {
     s.x = r.range(60, 900); s.y = r.range(100, 490);
     w.notes.length = 0; w._fillNotes();
     for (const n of w.notes) {
       assert.ok(inside(w, n.x, n.y, c.spawnEdge), 'edge');
-      assert.ok(Math.hypot(n.x - s.x, n.y - s.y) >= c.spawnMinDist - 1e-9, 'far from Kiko');
-      assert.ok(Math.hypot(n.x - 860, n.y - 450) >= 50 + c.noteR, 'not under the flip button');
-      for (const t of w.trail) assert.ok(Math.hypot(n.x - t.x, n.y - t.y) >= c.spawnTrailClear, 'not on the trail');
-      assert.strictEqual(n.state, 'spawn');
+      assert.ok(Math.hypot(n.x - s.x, n.y - s.y) >= c.spawnMinDist - 1e-9, 'far from Fen');
+      assert.ok(Math.hypot(n.x - 860, n.y - 450) >= 50 + c.noteR, 'not under the hop button');
+      for (const t of w.trail) assert.ok(Math.hypot(n.x - t.x, n.y - t.y) >= c.spawnTrailClear, 'not on the tail');
+      assert.strictEqual(n.state, 'spawn'); assert.strictEqual(n.worth, 1);
+      kinds.add(n.kind);
     }
     assert.strictEqual(w.notes.length, c.notesOnField);
-    assert.ok(matching(w) >= c.matchOnField, 'enough stars of the flower colour');
   }
-  // goldChance 0: the golden star is its own twist, normal stars are never gold
-  let gold = 0;
-  for (let k = 0; k < 500; k++) { w.notes.length = 0; w._fillNotes(); for (const n of w.notes) if (n.gold || n.worth !== 1) gold++; }
-  assert.strictEqual(gold, 0);
+  assert.deepStrictEqual([...kinds].sort(), [0, 1, 2, 3]);
+  // loose gems don't count toward the field
+  w.notes.length = 0; w._fillNotes(); grow(w, 3); w._loosen(0, 3, s.x, s.y); w._fillNotes();
+  assert.strictEqual(w.notes.filter(n => n.state !== 'loose').length, c.notesOnField);
+  assert.strictEqual(FK.DIFFICULTY.easy.notesOnField, 3); assert.strictEqual(FK.DIFFICULTY.normal.notesOnField, 4);
 });
 
 // ---------- bonks ----------
 function orbitBonk(w) {
-  // tight circle around a point 40 px to the right of Kiko → runs into his own long trail
+  // tight circle around a point 40 px to the right of Fen → runs into his own long trail
   const s = w.hero; teleport(w, 480, 296);
   let ev = null;
   run(w, 8, () => { w.setTarget(480 + 6, 296 + 40); for (const e of w.drainEvents()) if (e.type === 'bonk') { ev = e; return false; } });
@@ -318,7 +328,7 @@ test('self-bonk: −1 heart, cuts the trail at the hit note, cut notes scatter i
   const n0 = loose[0], x0 = n0.x, y0 = n0.y;
   let maxZ = 0, landed = 0, bounced = false, prevVz = n0.vz;
   w.setDir(0, 0); w.setTarget(null);
-  w._collide = function () {};          // watch the flight without Kiko grabbing them
+  w._collide = function () {};          // watch the flight without Fen grabbing them
   loop(120, () => {
     w.update(H);
     maxZ = Math.max(maxZ, n0.z);
@@ -346,7 +356,7 @@ test('self-bonk: −1 heart, cuts the trail at the hit note, cut notes scatter i
 
 test('safe neck: notes 0..safeNeck−1 never bonk; note safeNeck does', () => {
   for (const diff of ['normal', 'easy']) {
-    const cfg = Object.assign({}, FK.DIFFICULTY[diff], { trailSpacing: 1.2 });   // squash the train onto Kiko
+    const cfg = Object.assign({}, FK.DIFFICULTY[diff], { trailSpacing: 1.2 });   // squash the train onto Fen
     let w = world(8, cfg); quiet(w);
     grow(w, w.cfg.safeNeck);
     run(w, 2);
@@ -359,8 +369,8 @@ test('safe neck: notes 0..safeNeck−1 never bonk; note safeNeck does', () => {
   assert.strictEqual(FK.DIFFICULTY.easy.safeNeck, 8); assert.strictEqual(FK.DIFFICULTY.normal.safeNeck, 8); assert.strictEqual(FK.World.CONFIG.safeNeck, 4);
 });
 
-// ---------- kickflip ----------
-test('kickflip: parabola z, jumps over the trail, recharge + events', () => {
+// ---------- hop ----------
+test('hop: parabola z, hops over the kite tail, recharge + events', () => {
   const w = world(9, { trailSpacing: 3 }); quiet(w);
   const c = w.cfg, s = w.hero;
   grow(w, 8);
@@ -386,10 +396,10 @@ test('kickflip: parabola z, jumps over the trail, recharge + events', () => {
   const w3 = world(10); quiet(w3);
   const s3 = w3.hero;
   grow(w3, 14);
-  // lay the trail as a vertical line at x = 600 (fake path: up the line, then a turn toward Kiko)
+  // lay the trail as a vertical line at x = 600 (fake path: up the line, then a turn toward Fen)
   w3._pathLen = 0; w3._pathHead = -1;
   for (let k = 0; k <= 140; k++) w3._pushPath(600, 120 + k * 3);
-  s3.x = 600; s3.y = 120 + 140 * 3 + 2;  // Kiko at the end of that path
+  s3.x = 600; s3.y = 120 + 140 * 3 + 2;  // Fen at the end of that path
   w3._layoutTrail(0);
   const line = w3.trail.map(t => [t.x, t.y]);
   assert.ok(line.slice(4).every(p => Math.abs(p[0] - 600) < 1e-6));
@@ -407,192 +417,17 @@ test('kickflip: parabola z, jumps over the trail, recharge + events', () => {
   assert.strictEqual(w4.bonks, 1, 'without the hop it bonks');
 });
 
-// ---------- golden sea star ----------
-test('gold: first at 10 s of play, then 18 s after the previous one is caught or hides; at most one; spawn rules', () => {
-  assert.strictEqual(FK.World.CONFIG.goldFirst, 1e9, 'golden star OFF by default');
-  for (const d of ['easy', 'normal', 'hard']) assert.strictEqual(FK.DIFFICULTY[d].goldFirst, 1e9, d);
-  for (const seed of [21, 22, 23]) {
-    const w = world(seed, { goldFirst: 10 });
-    const c = w.cfg, s = w.hero;
-    w.cfg.notesOnField = 0; w.notes.length = 0; w.songTarget = 999;     // only the golden stars on the sand
-    const spawns = [], ends = [];
-    let prev = null, maxOut = 0, hideAt = null;
-    run(w, 120, () => {
-      w.setTarget(480 + 330 * Math.sin(w.time * 0.6), 296 + 160 * Math.cos(w.time * 0.83));
-      const gs = w.notes.filter(n => n._g);
-      maxOut = Math.max(maxOut, gs.length);
-      const g = gs[0] || null;
-      if (prev && !g) ends.push(w.levelTime);
-      prev = g;
-      for (const e of w.drainEvents()) {
-        if (e.type === 'goldspawn') {
-          const g2 = w.goldStar();
-          spawns.push(w.levelTime);
-          assert.ok(Math.hypot(g2.x - s.x, g2.y - s.y) >= c.goldMinDist - 1e-9, 'spawns ≥ 160 px from Kiko');
-          assert.ok(inside(w, g2.x, g2.y, c.goldR), 'inside');
-          assert.ok(g2.gold && g2.worth === 5 && g2.state === 'spawn' && g2.life === c.goldLife);
-        }
-        if (e.type === 'goldhide') hideAt = w.levelTime;
-      }
-      if (w.state !== 'playing') return false;
-    });
-    assert.ok(spawns.length >= 3, 'several golden stars: ' + spawns.length);
-    near(spawns[0], c.goldFirst, 2 * H, 'first');
-    for (let k = 1; k < spawns.length; k++) {
-      const end = ends.filter(t => t < spawns[k] + 1e-9).pop();
-      near(spawns[k] - end, c.goldEvery, 2 * H, 'goldEvery after the previous one ended');
-    }
-    assert.strictEqual(maxOut, 1, 'never two at once');
-    assert.ok(hideAt !== null || w.golds > 0);
-  }
-  // goldNow(): spawns now if none, otherwise returns the live one
-  const w = world(24); const g = w.goldNow(); assert.ok(g && g._g); assert.strictEqual(w.goldNow(), g);
-  assert.strictEqual(w.notes.filter(n => n._g).length, 1);
-  // never during 'ready'
-  const w2 = new FK.World({ seed: 25, config: { goldFirst: 0.5, goldEvery: 18 } });
-  run(w2, 1.1); assert.strictEqual(w2.goldStar(), null, 'not during ready');
-  run(w2, 1.0); assert.ok(w2.goldStar(), 'after go');
-});
-
-test('gold: pops out (0.4 s, still), flees, hides after goldLife (11 s on Easy), goldhide + goldMissed, cannot be caught while hiding', () => {
-  for (const diff of ['normal', 'easy']) {
-    const w = world(26, FK.DIFFICULTY[diff]); quiet(w);
-    const c = w.cfg, s = w.hero;
-    teleport(w, w.arena.x0 + 30, w.arena.y0 + 30);
-    w._stepHero = function () {};                       // Kiko frozen in a corner, far away
-    const g = w.goldNow(), x0 = g.x, y0 = g.y;
-    run(w, c.goldSpawnTime - 0.02);
-    assert.ok(g.state === 'spawn' && g.x === x0 && g.y === y0, 'still while popping out');
-    run(w, 0.05); assert.strictEqual(g.state, 'flee');
-    let hide = null, events = [];
-    run(w, c.goldLife, () => { for (const e of w.drainEvents()) { events.push(e.type); if (e.type === 'goldhide' && hide === null) hide = w.levelTime; } });
-    assert.strictEqual(g.state, 'hide'); assert.ok(hide !== null);
-    assert.ok(Math.hypot(g.x - x0, g.y - y0) > 40, 'it wandered off');
-    // Kiko on top of it while it burrows: no catch
-    s.x = g.x; s.y = g.y; w._collide();
-    assert.strictEqual(w.golds, 0); assert.ok(w.goldStar() === g);
-    run(w, c.goldHideTime + 0.02);
-    assert.strictEqual(w.goldStar(), null, 'removed after hiding');
-    assert.strictEqual(w.goldMissed, 1);
-    assert.strictEqual(c.goldLife, diff === 'easy' ? 11 : 9);
-  }
-});
-
-test('gold: catch → song +5 (capped), points ×5, a gold star (worth 5) joins the parade, events note+gold', () => {
-  const w = world(27); quiet(w);
-  const c = w.cfg, s = w.hero;
-  teleport(w, 300, 296);
-  grow(w, 3);
-  w.songTarget = 20;
-  const g = w.goldNow(); g.state = 'flee';
-  const sc = w.score;
-  let note = null, gold = null;
-  run(w, 0.5, () => {
-    g.x = s.x + Math.cos(s.heading) * 12; g.y = s.y + Math.sin(s.heading) * 12;   // hold it in front of Kiko
-    for (const e of w.drainEvents()) { if (e.type === 'note') note = e; if (e.type === 'gold') gold = e; }
-    return !gold;
-  });
-  assert.ok(note && gold, 'note + gold events');
-  assert.strictEqual(note.points, (10 + 2 * 3) * 5); assert.strictEqual(gold.points, note.points);
-  assert.ok(note.gold && note.worth === 5);
-  assert.strictEqual(w.score - sc, 80);
-  assert.strictEqual(w.song, 8); assert.strictEqual(w.trail.length, 4);
-  const last = w.trail[3]; assert.ok(last.gold && last.worth === 5);
-  assert.strictEqual(w.golds, 1); assert.strictEqual(w.goldStar(), null);
-  near(w._goldNext, c.goldEvery, 2 * H, 'next one 18 s after the catch');
-  // cut off by a bonk it stays gold and keeps its worth; a regrab restores the song (+5) for 5 points
-  w._loosen(3, 4, s.x - 50, s.y);
-  assert.strictEqual(w.song, 3);
-  const loose = w.notes.find(n => n.state === 'loose');
-  assert.ok(loose.gold && loose.worth === 5 && !loose._g);
-  loose.t = 1; loose.z = 0; loose.x = s.x; loose.y = s.y; w.drainEvents();
-  w._collide();
-  const ev = w.drainEvents().find(e => e.type === 'note');
-  assert.ok(ev.regrab && ev.points === c.regrabPoints && ev.worth === 5);
-  assert.strictEqual(w.song, 8);
-  assert.strictEqual(w.golds, 1, 'a regrab is not a new golden star');
-  // song cap: 2 more needed, the golden star finishes the season and w.song never exceeds the target
-  const w2 = world(28); quiet(w2); grow(w2, 0); w2.songTarget = 10;
-  for (let i = 0; i < 8; i++) w2._pick({ x: 0, y: 0, kind: 0, gold: false, worth: 1, state: 'idle' });
-  w2.drainEvents();
-  const g2 = w2.goldNow(); w2._pick(g2);
-  const t2 = w2.drainEvents().map(e => e.type);
-  assert.strictEqual(w2.song, 10); assert.strictEqual(w2.state, 'cleared');
-  assert.ok(t2.includes('gold') && t2.includes('songdone') && t2.includes('cleared'));
-});
-
-test('gold: 10 min of random play with a golden star always out — never leaves the arena, never stuck, eased motion', () => {
-  const w = world(29); quiet(w);
-  const c = w.cfg, s = w.hero, r = new FK.RNG(8);
-  w.cfg.goldLife = 1e9;                                 // keep the same star fleeing (stress the motion)
-  w.setArena(28, 76, 932, 516, [{ x: 880, y: 470, r: 60 }]);
-  let g = w.goldNow(), last = null, win = 0, stuck = 0, loops = 0, path = 0, px0 = g.x, py0 = g.y, maxV = 0, maxW = 0, maxDV = 0, maxDW = 0, pv = 0, pw = 0, caught = 0;
-  const vCap = w._baseSpeed * c.goldSpeed * c.goldDart + 1e-6;
-  loop(600 * 120, i => {
-    if (i % 36 === 0) { if (r.chance(0.5)) w.setDir(r.range(-1, 1), r.range(-1, 1)); else { w.setDir(0, 0); w.setTarget(g.x + r.range(-80, 80), g.y + r.range(-80, 80)); } }
-    w.update(H);
-    if (!w.goldStar()) { caught++; w.trail.length = 0; w._songSum(); g = w.goldNow(); g.state = 'flee'; last = null; pv = 0; pw = 0; return; }
-    if (w.state !== 'playing') { w.state = 'playing'; }
-    assert.ok(inside(w, g.x, g.y, c.goldR), 'inside at step ' + i + ': ' + g.x + ',' + g.y);
-    assert.ok(Math.hypot(g.x - 880, g.y - 470) >= 60 + c.goldR - 1e-6, 'never under the flip button');
-    path += Math.hypot(g.x - px0, g.y - py0); px0 = g.x; py0 = g.y;
-    if (g.state === 'flee') {
-      maxV = Math.max(maxV, g.speed); maxW = Math.max(maxW, Math.abs(g.turn));
-      maxDV = Math.max(maxDV, Math.abs(g.speed - pv)); maxDW = Math.max(maxDW, Math.abs(g.turn - pw));
-      pv = g.speed; pw = g.turn;
-    }
-    if (i % 240 === 0) {                                // every 2 s: really stalled (barely swam) vs looping near Kiko
-      if (last && last.id === g.id) { if (path < 30) stuck++; else if (Math.hypot(g.x - last.x, g.y - last.y) < 15) loops++; }
-      last = { id: g.id, x: g.x, y: g.y }; win++; path = 0;
-    }
-  });
-  assert.strictEqual(stuck, 0, 'never stuck: ' + stuck + ' of ' + win + ' windows');
-  assert.ok(loops <= 6, 'rarely loops back to the same spot: ' + loops);
-  assert.ok(maxV <= vCap, 'speed ≤ goldSpeed × level speed × goldDart: ' + maxV);
-  assert.ok(maxW <= c.goldTurn * 1.4 + 1e-6, 'turn rate capped: ' + maxW);
-  assert.ok(maxDV <= c.goldAccel * H + 1e-6, 'speed eased: ' + maxDV);
-  assert.ok(maxDW <= c.goldTurn * 1.4 * (1 - Math.exp(-c.goldTurnEase * H)) * 2 + 1e-6, 'turn eased: ' + maxDW);
-  assert.ok(caught > 3, 'random play still catches it now and then: ' + caught);
-  console.log('      golden star: caught ' + caught + ' times in 10 min of random play, stalled ' + stuck + ', looped ' + loops + ' of ' + win + ' 2-s windows');
-});
-
-test('gold: cornered by Kiko it darts out along a wall; it flees away from her when she is close', () => {
-  const w0 = world(30); const A = w0.arena, c = w0.cfg, m = c.goldR;
-  for (const [cx, cy] of [[A.x0 + m, A.y0 + m], [A.x1 - m, A.y0 + m], [A.x0 + m, A.y1 - m], [A.x1 - m, A.y1 - m]]) {
-    const w = world(30); quiet(w);
-    const s = w.hero, ux = cx < 480 ? 1 : -1, uy = cy < 296 ? 1 : -1;
-    s.x = cx + ux * 90; s.y = cy + uy * 90; s.heading = Math.atan2(-uy, -ux);
-    w._stepHero = function () {};                       // Kiko parked at the corner's mouth
-    const g = w.goldNow(); g.x = cx; g.y = cy; g.state = 'flee'; g.heading = Math.atan2(uy, ux) + Math.PI; g.life = 99;
-    w._collide = function () {};
-    let esc = -1;
-    run(w, 4, i => {
-      assert.ok(inside(w, g.x, g.y, m));
-      if (esc < 0 && Math.hypot(g.x - cx, g.y - cy) > 140) esc = i * H;
-    });
-    assert.ok(esc > 0 && esc < 3.5, 'escaped the corner (' + cx + ',' + cy + ') in ' + esc + ' s');
-    assert.ok(Math.hypot(g.x - s.x, g.y - s.y) > 70, 'slipped past Kiko, not into her');
-  }
-  // open field: Kiko close behind → it turns away (distance grows while she is parked)
-  const w = world(31); quiet(w); w._stepHero = function () {}; w._collide = function () {};
-  const g = w.goldNow(); g.state = 'flee'; g.x = 480; g.y = 296; g.life = 99;
-  w.hero.x = 400; w.hero.y = 296;
-  run(w, 2);
-  assert.ok(Math.hypot(g.x - 400, g.y - 296) > 105, 'flees from Kiko (starts 80 px away; 110–150 px after 2 s over 30 seeds): ' + Math.hypot(g.x - 400, g.y - 296));
-  assert.ok(g.x > 480, 'away from her side');
-});
-
 // ---------- levels ----------
 test('song done → cleared (bonus hearts × 100, +1 heart) → next biome; biome cycles + laps', () => {
   const w = world(15); quiet(w);
   const c = w.cfg;
   w.hearts = 2;
   w.songTarget = 10;
-  for (let i = 0; i < 9; i++) w._pick({ x: w.hero.x, y: w.hero.y, kind: 0, gold: false, worth: 1, state: 'idle' });
+  for (let i = 0; i < 9; i++) w._pick({ x: w.hero.x, y: w.hero.y, kind: 0, worth: 1, state: 'idle' });
   assert.strictEqual(w.state, 'playing');
   w.drainEvents();
   const sc = w.score;
-  w._pick({ x: w.hero.x, y: w.hero.y, kind: 0, gold: false, worth: 1, state: 'idle' });
+  w._pick({ x: w.hero.x, y: w.hero.y, kind: 0, worth: 1, state: 'idle' });
   const ev = w.drainEvents().map(e => e.type);
   assert.deepStrictEqual(J(ev.filter(t => t === 'note' || t === 'songdone' || t === 'cleared')), ['note', 'songdone', 'cleared']);
   assert.strictEqual(w.state, 'cleared');
@@ -606,7 +441,7 @@ test('song done → cleared (bonus hearts × 100, +1 heart) → next biome; biom
   assert.ok(w.state === 'ready' || (w.state === 'playing' && w.levelTime < 0.1)); assert.strictEqual(w.level, 1); assert.strictEqual(w.trail.length, 0);
   assert.strictEqual(w.songTarget, 12); assert.strictEqual(w.hearts, 3);
   // hearts capped
-  w.hearts = 3; w.state = 'playing'; w.songTarget = 1; w._pick({ x: 0, y: 0, kind: 0, gold: false, worth: 1, state: 'idle' });
+  w.hearts = 3; w.state = 'playing'; w.songTarget = 1; w._pick({ x: 0, y: 0, kind: 0, worth: 1, state: 'idle' });
   assert.strictEqual(w.hearts, 3);
   // biome cycle + lap
   for (let i = 0; i < 10; i++) {
@@ -617,18 +452,18 @@ test('song done → cleared (bonus hearts × 100, +1 heart) → next biome; biom
   }
   // reset
   w.reset(); const e2 = w.drainEvents().map(e => e.type);
-  assert.deepStrictEqual(J(e2), ['start', 'biome', 'color']);
+  assert.deepStrictEqual(J(e2), ['start', 'biome']);
   assert.ok(w.level === 0 && w.score === 0 && w.hearts === c.heartsMax && w.state === 'ready' && w.trail.length === 0);
   near(w.hero.x, 480, 1e-9); near(w.hero.y, 296, 1e-9); assert.strictEqual(w.hero.heading, 0);
   // easy / hard song lengths
   assert.strictEqual(new FK.World({ config: FK.DIFFICULTY.easy }).songTarget, 8);
   assert.strictEqual(new FK.World({ config: FK.DIFFICULTY.hard }).songTarget, 16);
   assert.deepStrictEqual(J(FK.World.CONFIG.songTargets), [10, 12, 14, 16], 'REQUIREMENT: 10 / 12 / 14 / 16 on Normal');
-  assert.deepStrictEqual(J(FK.BIOMES), ['Sunny Beach', 'Rainy Lagoon', 'Windy Cove', 'Snowy Hot Spring']);
+  assert.deepStrictEqual(J(FK.BIOMES), ['Moon Meadow', 'Mars Sunset', 'Saturn Rings', 'Neptune Night']);
   assert.strictEqual(new FK.World({ config: FK.DIFFICULTY.easy }).hearts, 5);
 });
 
-test('dead: last heart → dead {score}, Kiko glides to a stop, no flip', () => {
+test('dead: last heart → dead {score}, Fen glides to a stop, no flip', () => {
   const w = world(16); quiet(w);
   w.hearts = 1; grow(w, 16);
   orbitBonk(w);
@@ -647,12 +482,10 @@ test('setArena at runtime (landscape → portrait 560×1100 → back) keeps ever
     assert.ok(inside(w, s.x, s.y, c.heroR), label + ' hero');
     for (const t of w.trail) assert.ok(inside(w, t.x, t.y, c.heroR - 1e-6), label + ' trail ' + t.x + ',' + t.y);
     for (const n of w.notes) assert.ok(inside(w, n.x, n.y, c.noteR), label + ' note');
-    const g = w.goldStar(); if (g) assert.ok(inside(w, g.x, g.y, c.goldR - 1e-6), label + ' gold');
   };
   const play = (sec, label) => { let t = 0; while (t < sec) { bot.step(1 / 60); w.update(1 / 60); w.drainEvents(); t += 1 / 60; check(label); } };
   play(14.5, 'landscape');
   assert.ok(w.trail.length > 2);
-  w.goldNow();
   const avoid = [{ x: 500, y: 1040, r: 50 }];
   w.setArena(28, 100, 532, 1072, avoid); check('portrait');
   for (const n of w.notes) if (n.state !== 'loose') assert.ok(Math.hypot(n.x - 500, n.y - 1040) > 50, 'not under the button');
@@ -662,195 +495,141 @@ test('setArena at runtime (landscape → portrait 560×1100 → back) keeps ever
   w.setArena(28, 76, 932, 516, []); check('same arena is a no-op');
 });
 
-// ---------- colour matching ----------
-test('colour: picked at startLevel (color event prev −1), changes after colorEvery matching pickups to another kind', () => {
+// ---------- wind (the twist, every planet) ----------
+test('wind: per difficulty × planet — breeze ×0.35 at the start, first gust 2–3 s after go, then every 6–9 s, ≥ 60° turns, strength windMin..1 × base', () => {
+  assert.strictEqual(FK.DIFFICULTY.easy.windPush, 13); assert.strictEqual(FK.DIFFICULTY.normal.windPush, 24); assert.strictEqual(FK.DIFFICULTY.hard.windPush, 34);
+  assert.deepStrictEqual(J(FK.CONFIG.windBiomeMul), [0.6, 1, 1.15, 1.3]);
+  let total = 0;
   for (const diff of ['easy', 'normal', 'hard']) {
-    const w0 = new FK.World({ seed: 40, config: FK.DIFFICULTY[diff] });
-    const ev0 = w0.drainEvents().filter(e => e.type === 'color');
-    assert.strictEqual(ev0.length, 1); assert.strictEqual(ev0[0].prev, -1); assert.strictEqual(ev0[0].kind, w0.color);
-    assert.ok(w0.color >= 0 && w0.color <= 3 && w0.colorLeft === w0.cfg.colorEvery && w0.colorEvery === w0.cfg.colorEvery);
-    const w = world(41, FK.DIFFICULTY[diff]);
-    const c = w.cfg, s = w.hero; w.songTarget = 999;
-    const seen = new Set([w.color]);
-    for (let round = 0; round < 6; round++) {
-      const col = w.color;
-      for (let k = 0; k < c.colorEvery; k++) {
-        assert.strictEqual(w.color, col, 'same colour until colorEvery');
-        assert.strictEqual(w.colorLeft, c.colorEvery - k);
-        const n = w.notes.find(q => !q._g && q.state !== 'loose' && q.kind === w.color);
-        assert.ok(n, 'a matching star is out');
-        n.x = s.x; n.y = s.y; w._collide(); w._fillNotes();
-      }
-      const ev = w.drainEvents(), ce = ev.filter(e => e.type === 'color');
-      assert.strictEqual(ce.length, 1, 'one color event'); assert.strictEqual(ce[0].prev, col); assert.strictEqual(ce[0].kind, w.color);
-      assert.notStrictEqual(w.color, col, 'a different colour');
-      assert.strictEqual(w.colorLeft, c.colorEvery);
-      assert.ok(matching(w) >= c.matchOnField, 'enough of the new colour right away');
-      for (const e of ev.filter(e2 => e2.type === 'recolor')) {
-        const q = w.notes.find(n2 => n2.id === e.id);
-        assert.ok(q && q.kind === w.color && q.recolor === 1 && e.kind === w.color);
-      }
-      seen.add(w.color);
+    const caps = [];
+    for (let b = 0; b < 4; b++) {
+      const w = new FK.World({ seed: 50 + b, config: Object.assign({}, FK.DIFFICULTY[diff], { readyTime: 0.5, notesOnField: 0 }) });
+      if (b) w.startLevel(b);
+      const c = w.cfg, base = c.windPush * c.windBiomeMul[b];
+      caps.push(base);
+      near(w.levelInfo(b).wind, base, 1e-9);
+      near(Math.hypot(w._windT.x, w._windT.y), base * c.windBreeze, 1e-9, 'breeze');
+      w.songTarget = 1e9;
+      let go = null, prevT = angOf(w._windT), gusts = [], warns = [], maxS = 0;
+      run(w, 120, () => {
+        w.setTarget(480 + 330 * Math.sin(w.time * 0.6), 296 + 160 * Math.cos(w.time * 0.83));
+        for (const e of w.drainEvents()) {
+          if (e.type === 'go') go = w.time;
+          if (e.type === 'gustwarn') { warns.push({ t: w.time, e }); near(e.lead, c.gustLead, H + 1e-9, 'lead'); }
+          if (e.type === 'gust') {
+            gusts.push({ t: w.time, e });
+            const a = angOf(e);
+            assert.ok(Math.abs(wrap(a - prevT)) >= c.gustTurnMin - 1e-9, diff + ' b' + b + ': gust turns ≥ 60°: ' + Math.abs(wrap(a - prevT)));
+            prevT = a;
+            assert.ok(e.strength >= base * c.windMin - 1e-9 && e.strength <= base + 1e-9, 'strength ' + e.strength);
+            near(Math.hypot(e.x, e.y), e.strength, 1e-9);
+          }
+        }
+        maxS = Math.max(maxS, w.wind.strength);
+        near(w.wind.strength, Math.hypot(w.wind.x, w.wind.y), 1e-9);
+      });
+      assert.ok(go !== null);
+      const first = gusts[0].t - go;
+      assert.ok(first >= c.gustFirst[0] - 2 * H && first <= c.gustFirst[1] + 2 * H, 'first gust ' + first + ' s after go');
+      for (let i = 1; i < gusts.length; i++) { const d = gusts[i].t - gusts[i - 1].t; assert.ok(d >= c.gustEvery[0] - 2 * H && d <= c.gustEvery[1] + 2 * H, 'gust gap ' + d); }
+      assert.ok(gusts.length >= 13 && gusts.length <= 20, 'gusts in 2 min: ' + gusts.length);
+      assert.strictEqual(w.gusts, gusts.length);
+      assert.ok(maxS <= base + 1e-9 && maxS >= base * c.windMin * 0.95, diff + ' planet ' + b + ': max wind ' + maxS + ' / ' + base);
+      total += gusts.length;
     }
-    assert.strictEqual(w.colorChanges, 6);
-    assert.ok(seen.size >= 3, 'colours vary: ' + [...seen]);
-    // regrabs (any colour) don't count toward the colour
-    const left = w.colorLeft;
-    w._pick({ x: s.x, y: s.y, kind: (w.color + 1) % 4, gold: false, worth: 1, state: 'loose' });
-    assert.strictEqual(w.colorLeft, left);
+    assert.ok(caps[0] < caps[1] && caps[1] < caps[2] && caps[2] < caps[3], 'Moon gentle … Neptune strongest');
   }
+  assert.ok(total > 150);
 });
 
-test('colour: recolor shimmer field 1 → 0 over 0.5 s; colour change never fires on the song-finishing star', () => {
-  const w = world(42); w.songTarget = 999;
-  w.notes.forEach(n => { n.kind = (w.color + 1) % 4; });         // nothing matches
-  w._fillNotes();
-  const rc = w.notes.filter(n => n.recolor === 1);
-  assert.strictEqual(rc.length, w.cfg.matchOnField, 'oldest others recolored');
-  assert.ok(rc.every(n => n.kind === w.color && n.fromKind === (w.color + 1) % 4));
-  run(w, 0.25); rc.forEach(n => near(n.recolor, 0.5, 0.02));
-  run(w, 0.3); rc.forEach(n => assert.strictEqual(n.recolor, 0));
-  const w2 = world(43); w2.songTarget = 2; w2.colorLeft = 2;
-  const col = w2.color;
-  w2._pick({ x: 0, y: 0, kind: col, gold: false, worth: 1, state: 'idle' });
-  w2.drainEvents();
-  w2._pick({ x: 0, y: 0, kind: col, gold: false, worth: 1, state: 'idle' });
-  assert.strictEqual(w2.state, 'cleared'); assert.strictEqual(w2.color, col);
-  assert.ok(!w2.drainEvents().some(e => e.type === 'color'));
-});
-
-test('colour: ≥ matchOnField matching stars on the field at every step while playing (bot, all difficulties, all levels)', () => {
+test('wind: every gust is announced gustLead (1.5 s) ahead — windNext = the gust, gustWarn counts down only in that window', () => {
   for (const diff of ['easy', 'normal', 'hard']) {
-    const w = new FK.World({ seed: 44, config: FK.DIFFICULTY[diff] });
-    const bot = new FK.Bot(w, { skill: 0.6, seed: 9 });
-    let steps2 = 0, changes = 0;
-    for (let i = 0; i < 60 * 240; i++) {
-      bot.step(1 / 60); w.update(1 / 60);
-      changes += w.drainEvents().filter(e => e.type === 'color' && e.prev >= 0).length;
-      if (w.state !== 'playing') continue;
-      steps2++;
-      assert.ok(matching(w) >= w.cfg.matchOnField, diff + ' step ' + i + ': ' + matching(w));
-      assert.ok(fieldStars(w).length <= w.cfg.notesOnField, 'field bounded');
-    }
-    assert.ok(steps2 > 1000 && changes >= 5 && w.level >= 2, diff + ': played ' + steps2 + ' steps, ' + changes + ' colour changes, level ' + w.level);
-  }
-});
-
-test('colour: wrong-colour touch = boop (no heart), star pushed away with a hop, stays inside, settles to idle; not while diving', () => {
-  const w = world(45); quiet(w);
-  const c = w.cfg, s = w.hero;
-  w.setArena(28, 76, 932, 516, [{ x: 860, y: 450, r: 50 }]);
-  teleport(w, 300, 296); run(w, 0.5);
-  const other = (w.color + 1) % 4;
-  const mk = (x, y) => { const n = { id: w._nextId++, x, y, kind: other, gold: false, worth: 1, t: 1, state: 'idle', life: 0, vx: 0, vy: 0, z: 0, vz: 0, heading: 0, recolor: 0, fromKind: other, _px: x, _py: y }; w.notes.push(n); return n; };
-  // grazing at the pick radius is forgiven (boop radius < pick radius)
-  assert.ok(c.heroR + c.boopPad < c.heroR + c.pickPad);
-  const g = mk(s.x + Math.cos(s.heading + Math.PI / 2) * (c.heroR + c.boopPad + 2), s.y + Math.sin(s.heading + Math.PI / 2) * (c.heroR + c.boopPad + 2));
-  w._collide(); assert.strictEqual(g.state, 'idle', 'graze forgiven'); w.notes.length = 0;
-  // straight hit
-  const n = mk(s.x + Math.cos(s.heading) * 12, s.y + Math.sin(s.heading) * 12);
-  const hearts = w.hearts, sc = w.score, len = w.trail.length, sp0 = s.speed;
-  let ev = null;
-  run(w, 0.05, () => { for (const e of w.drainEvents()) if (e.type === 'wrong') ev = e; return !ev; });
-  assert.ok(ev && ev.id === n.id && ev.kind === other && ev.points === 0, 'wrong event');
-  assert.strictEqual(w.hearts, hearts, 'no heart lost'); assert.strictEqual(w.score, sc); assert.strictEqual(w.trail.length, len);
-  assert.strictEqual(w.wrongs, 1); assert.strictEqual(n.state, 'boop');
-  assert.ok(s.oops > 0); assert.ok(s.speed < sp0 * 0.85, 'speed dip');
-  w.update(H); assert.strictEqual(s.frame, 'ouch', "'ouch' frame while oops");
-  const v0 = Math.hypot(n.vx, n.vy);
-  assert.ok(v0 >= c.boopSpeed && v0 <= c.boopSpeed + s.speed / c.oopsDip + 1, 'impulse ' + v0);
-  assert.ok((n.vx * Math.cos(s.heading) + n.vy * Math.sin(s.heading)) > 0, 'pushed away (ahead of Kiko)');
-  const x0 = n.x, y0 = n.y; let maxZ = 0, touched = 0;
-  run(w, c.boopTime + 0.1, () => {
-    maxZ = Math.max(maxZ, n.z);
-    assert.ok(inside(w, n.x, n.y, c.noteR - 1e-6), 'inside');
-    if (n.state === 'boop' && Math.hypot(n.x - s.x, n.y - s.y) < c.heroR + c.boopPad) touched++;
-  });
-  assert.ok(maxZ > 5 && maxZ < 20, 'small hop ' + maxZ);
-  assert.ok(Math.hypot(n.x - x0, n.y - y0) > 30, 'skidded ' + Math.hypot(n.x - x0, n.y - y0));
-  assert.strictEqual(n.state, 'idle', 'settled back'); assert.strictEqual(n.z, 0); assert.strictEqual(w.wrongs, 1, 'no double boop');
-  assert.ok(s.oops === 0 && s.frame !== 'ouch');
-  // pushed straight into the shore / the avoid circle: bounces, stays inside and out of the circle
-  for (const [x, y, h] of [[w.arena.x1 - 30, 296, 0], [w.arena.x0 + 30, 200, Math.PI], [800, 400, Math.atan2(50, 60)]]) {
-    teleport(w, x - Math.cos(h) * 40, y - Math.sin(h) * 40, h); s.speed = 150; w.notes.length = 0;
-    const q = mk(x, y); q.x = s.x + Math.cos(h) * 10; q.y = s.y + Math.sin(h) * 10;
-    w._collide(); assert.strictEqual(q.state, 'boop');
-    run(w, 1, () => { assert.ok(inside(w, q.x, q.y, c.noteR - 1e-6)); if (q.state === 'boop') assert.ok(Math.hypot(q.x - 860, q.y - 450) >= 50 + c.noteR - 1e-6, 'out of the avoid circle'); });
-  }
-  // diving: passes under
-  const w2 = world(46); quiet(w2); teleport(w2, 300, 296); w2.action(); run(w2, 0.2);
-  assert.ok(w2.hero.z > w2.cfg.airZ);
-  const q2 = { id: 999, x: w2.hero.x, y: w2.hero.y, kind: (w2.color + 2) % 4, gold: false, worth: 1, t: 1, state: 'idle', life: 0, vx: 0, vy: 0, z: 0, vz: 0, heading: 0, recolor: 0, _px: 0, _py: 0 };
-  w2.notes.push(q2); w2._collide();
-  assert.strictEqual(q2.state, 'idle'); assert.strictEqual(w2.wrongs, 0);
-  // matching star in the same spot is picked (also while diving)
-  q2.kind = w2.color; w2._collide(); assert.strictEqual(w2.notesTotal, 1);
-});
-
-test('colour: Hard boop costs 10 points, never below 0; loose stars regrab whatever their colour', () => {
-  const w = world(47, FK.DIFFICULTY.hard); quiet(w);
-  const s = w.hero; teleport(w, 300, 296);
-  const other = (w.color + 1) % 4;
-  const hit = () => { const n = { id: w._nextId++, x: s.x, y: s.y, kind: other, gold: false, worth: 1, t: 1, state: 'idle', life: 0, vx: 0, vy: 0, z: 0, vz: 0, heading: 0, recolor: 0, _px: 0, _py: 0 }; w.notes.push(n); w._collide(); w.notes.length = 0; return w.drainEvents().find(e => e.type === 'wrong'); };
-  w.score = 25;
-  assert.strictEqual(hit().points, -10); assert.strictEqual(w.score, 15);
-  assert.strictEqual(hit().points, -10); assert.strictEqual(w.score, 5);
-  assert.strictEqual(hit().points, -5); assert.strictEqual(w.score, 0);
-  assert.strictEqual(hit().points, 0); assert.strictEqual(w.score, 0);
-  assert.strictEqual(w.wrongs, 4); assert.strictEqual(w.hearts, w.cfg.heartsMax);
-  assert.strictEqual(FK.World.CONFIG.wrongPoints, 0); assert.strictEqual(FK.DIFFICULTY.hard.wrongPoints, 10);
-  // loose stars of every colour can be regrabbed
-  const w2 = world(48); quiet(w2); grow(w2, 12);
-  w2._loosen(6, 12, w2.hero.x - 60, w2.hero.y);
-  const loose = w2.notes.filter(n => n.state === 'loose');
-  loose.forEach((n, i) => { n.kind = i % 4; });
-  assert.ok(loose.some(n => n.kind !== w2.color));
-  let regrabs = 0;
-  for (const n of loose) { n.t = 1; n.z = 0; n.vz = 0; n.x = w2.hero.x; n.y = w2.hero.y; w2._collide(); regrabs += w2.drainEvents().filter(e => e.type === 'regrab').length; }
-  assert.strictEqual(regrabs, loose.length); assert.strictEqual(w2.wrongs, 0);
-});
-
-// ---------- wind ----------
-test('wind: only in Windy Cove (biome 2); bounded by windPush, smooth (eased), gusts every 5–8 s', () => {
-  for (const b of [0, 1, 3]) {
-    const w = world(50, {}, b); let g = 0, maxS = 0;
-    run(w, 30, () => { w.setTarget(480 + 300 * Math.sin(w.time), 296); maxS = Math.max(maxS, w.wind.strength); g += w.drainEvents().filter(e => e.type === 'gust').length; });
-    assert.strictEqual(maxS, 0, 'no wind in biome ' + b); assert.strictEqual(g, 0);
-    assert.deepStrictEqual(J(w.getState().wind), { x: 0, y: 0, strength: 0 });
-  }
-  for (const diff of ['easy', 'normal', 'hard']) {
-    const w = world(51, FK.DIFFICULTY[diff], 2), c = w.cfg;
-    w.songTarget = 999;   // stay in Windy Cove for the whole 120 s (Easy songs are short: the level would end)
-    let maxS = 0, maxDW = 0, px = w.wind.x, py = w.wind.y, gusts = [], dirs = [];
-    run(w, 120, () => {
-      for (const e of w.drainEvents()) if (e.type === 'gust') {
-        gusts.push(w.time); dirs.push(Math.atan2(e.y, e.x));
-        assert.ok(e.strength <= c.windPush + 1e-9 && e.strength >= c.windPush * c.windMin - 1e-9);
-        near(Math.hypot(e.x, e.y), e.strength, 1e-9);
+    const w = world(60, Object.assign({}, FK.DIFFICULTY[diff], { notesOnField: 0 }), 2); w.songTarget = 1e9;
+    const c = w.cfg;
+    let warn = null, n = 0, prevWarn = 0;
+    run(w, 90, () => {
+      w.setTarget(480 + 330 * Math.sin(w.time * 0.6), 296 + 160 * Math.cos(w.time * 0.83));
+      const evs = w.drainEvents();
+      for (const e of evs) {
+        if (e.type === 'gustwarn') {
+          assert.strictEqual(warn, null, 'one warning per gust');
+          warn = { t: w.time, x: e.x, y: e.y, s: e.strength };
+          assert.deepStrictEqual(J({ x: w.windNext.x, y: w.windNext.y, strength: w.windNext.strength }), J({ x: e.x, y: e.y, strength: e.strength }));
+        }
+        if (e.type === 'gust') {
+          assert.ok(warn, 'a warning came first');
+          near(w.time - warn.t, c.gustLead, H + 1e-9, 'warned gustLead ahead');
+          assert.deepStrictEqual([e.x, e.y, e.strength], [warn.x, warn.y, warn.s], 'the gust is what was announced');
+          assert.deepStrictEqual([w._windT.x, w._windT.y], [e.x, e.y]);
+          warn = null; n++;
+        }
       }
-      maxS = Math.max(maxS, w.wind.strength);
-      maxDW = Math.max(maxDW, Math.hypot(w.wind.x - px, w.wind.y - py)); px = w.wind.x; py = w.wind.y;
-      near(w.wind.strength, Math.hypot(w.wind.x, w.wind.y), 1e-9);
+      if (warn) {
+        assert.ok(w.gustWarn > 0 || evs.some(e => e.type === 'gust'));
+        assert.ok(w.gustWarn <= prevWarn + 1e-12 || prevWarn === 0, 'counts down');
+        near(w.gustWarn, c.gustLead - (w.time - warn.t), H + 1e-9);
+      } else assert.strictEqual(w.gustWarn, 0, 'gustWarn is 0 outside the warning window');
+      prevWarn = w.gustWarn;
     });
-    assert.ok(maxS <= c.windPush + 1e-9 && maxS > 0.5 * c.windPush, diff + ': bounded ' + maxS);
-    assert.ok(maxDW <= 2 * c.windPush * (1 - Math.exp(-c.windEase * H)) + 1e-9, diff + ': smooth, no snap ' + maxDW);
-    for (let i = 1; i < gusts.length; i++) { const d = gusts[i] - gusts[i - 1]; assert.ok(d >= c.gustEvery[0] - 2 * H && d <= c.gustEvery[1] + 2 * H, 'gust gap ' + d); }
-    assert.ok(gusts.length >= 14, 'gusts ' + gusts.length);
-    assert.ok(Math.max(...dirs) - Math.min(...dirs) > 2, 'directions vary');
-    assert.strictEqual(w.getState().wind.strength, w.wind.strength);
+    assert.ok(n >= 9, diff + ': gusts ' + n);
   }
-  assert.strictEqual(FK.DIFFICULTY.easy.windPush, 14); assert.strictEqual(FK.DIFFICULTY.normal.windPush, 24); assert.strictEqual(FK.DIFFICULTY.hard.windPush, 34);
+  // debug hook: gustNow(angle) → warning now, gust in gustLead s, in that direction
+  const w = world(61); w.drainEvents();
+  w.gustNow(Math.PI / 2);
+  const ev = w.drainEvents().find(e => e.type === 'gustwarn');
+  assert.ok(ev && Math.abs(wrap(angOf(ev) - Math.PI / 2)) < 1e-9);
+  let g = null; run(w, w.cfg.gustLead + 0.02, () => { for (const e of w.drainEvents()) if (e.type === 'gust') g = e; });
+  assert.ok(g && Math.abs(wrap(angOf(g) - Math.PI / 2)) < 1e-9);
 });
 
-test('wind: Kiko drifts (heading untouched); idle stars drift 0.25×, loose / boop stars 1×; stars stay inside and out of avoid circles', () => {
-  const w = world(52, {}, 2); quiet(w); const s = w.hero, c = w.cfg;
+test('wind: eases, never snaps (bounded Δ per step, also across level changes); no gusts outside playing', () => {
+  // a 4-minute bot game through several planets on Hard (strongest wind): |Δwind| per 1/120 s step is a first-order lag
+  const w = new FK.World({ seed: 62, config: FK.DIFFICULTY.hard });
+  const bot = new FK.Bot(w, { skill: 1, seed: 3 }), c = w.cfg, e = 1 - Math.exp(-c.windEase * H);
+  let maxD = 0, maxRatio = 0, levels = new Set(), px = w.wind.x, py = w.wind.y, outside = 0;
+  for (let i = 0; i < 240 * 120; i++) {
+    const tx = w._windT.x, ty = w._windT.y, st = w.state;
+    if (i % 2 === 0) bot.step(H * 2);
+    w.update(H);
+    const d = Math.hypot(w.wind.x - px, w.wind.y - py), gap = Math.hypot(tx - px, ty - py);
+    levels.add(w.level);
+    maxD = Math.max(maxD, d);
+    // same target before and after this step (a gust / new level swaps it at the start of the step): Δ = gap·e exactly
+    if (gap > 1e-6 && tx === w._windT.x && ty === w._windT.y) maxRatio = Math.max(maxRatio, d / gap);
+    for (const ev of w.drainEvents()) if ((ev.type === 'gust' || ev.type === 'gustwarn') && st !== 'playing') outside++;
+    if (st !== 'playing' && w.state !== 'playing') assert.strictEqual(w.gustWarn, 0);
+    px = w.wind.x; py = w.wind.y;
+  }
+  const cap = 34 * 1.3;
+  assert.ok(levels.size >= 3, 'crossed level changes: ' + levels.size);
+  assert.ok(maxRatio <= e * (1 + 1e-6), 'first-order lag: ' + maxRatio + ' ≤ ' + e);
+  assert.ok(maxD <= 2 * cap * e + 1e-9, 'max |Δwind| per step ' + maxD.toFixed(4) + ' px/s (≤ ' + (2 * cap * e).toFixed(4) + ')');
+  assert.strictEqual(outside, 0, 'no gust events outside playing');
+  // 'ready' (3 s): no warning, no gust, the breeze blows (Fen drifts with it)
+  const r = new FK.World({ seed: 63, config: { readyTime: 3 } });
+  let evs = []; run(r, 2.9, () => { evs.push(...r.drainEvents().map(x => x.type)); });
+  assert.ok(!evs.includes('gust') && !evs.includes('gustwarn') && r.gusts === 0 && r.gustWarn === 0);
+  near(r.wind.strength, r.cfg.windPush * 0.6 * 0.35, 1e-6, 'the breeze blows during ready');
+  // a level cleared during a warning: the warning is cancelled, no gust in 'cleared', the next level starts fresh
+  const w2 = world(64); w2.cfg.notesOnField = 0; w2.notes.length = 0;
+  w2.gustNow(0); assert.ok(w2.gustWarn > 0);
+  w2.songTarget = 1; w2._pick({ x: 0, y: 0, kind: 0, worth: 1, state: 'idle' });
+  assert.strictEqual(w2.state, 'cleared'); w2.drainEvents();
+  run(w2, w2.cfg.clearTime - 0.05, () => { assert.strictEqual(w2.gustWarn, 0); assert.ok(!w2.drainEvents().some(x => x.type === 'gust' || x.type === 'gustwarn')); });
+  // dead: no gusts; the wind dies down
+  const w3 = world(65); w3._die(); w3.drainEvents();
+  run(w3, 30, () => { assert.ok(!w3.drainEvents().some(x => x.type === 'gust' || x.type === 'gustwarn')); });
+  assert.ok(w3.wind.strength < 0.01);
+});
+
+test('wind: Fen drifts (position only, heading untouched); idle gems 0.25×, loose 1×; gems stay inside and out of avoid circles', () => {
+  const w = world(52); quiet(w); const s = w.hero, c = w.cfg;
   teleport(w, 480, 296, 0); w.setDir(1, 0);
-  w._gustT = 1e9; w._windT.x = 0; w._windT.y = 24; w.wind.x = 0; w.wind.y = 24; w.wind.strength = 24;
+  setWind(w, 0, 24);
   run(w, 1);
   near(s.heading, 0, 1e-9, 'heading not changed by the wind');
   near(s.y - 296, 24, 0.5, 'drifted 24 px down in 1 s');
-  // stars
-  const mkN = (x, y, st) => { const n = { id: w._nextId++, x, y, kind: (w.color + 1) % 4, gold: false, worth: 1, t: 1, state: st, life: st === 'loose' ? 99 : 0, vx: 0, vy: 0, z: 0, vz: 0, heading: 0, recolor: 0, _px: x, _py: y }; w.notes.push(n); return n; };
+  const mkN = (x, y, st) => { const n = { id: w._nextId++, x, y, kind: 1, worth: 1, t: 1, state: st, life: st === 'loose' ? 99 : 0, vx: 0, vy: 0, z: 0, vz: 0, heading: 0, _px: x, _py: y }; w.notes.push(n); return n; };
   w._collide = function () {}; w._stepHero = function () {};
   const idle = mkN(300, 200, 'idle'), loose = mkN(600, 200, 'loose');
   w.update(H * 120);
@@ -859,26 +638,25 @@ test('wind: Kiko drifts (heading untouched); idle stars drift 0.25×, loose / bo
   w.setArena(28, 76, 932, 516, [{ x: 860, y: 450, r: 60 }]);
   w.notes.length = 0;
   const many = []; for (let k = 0; k < 8; k++) many.push(mkN(200 + k * 80, 150 + (k % 3) * 100, 'idle'));
-  w.wind.x = w._windT.x = 60; w.wind.y = w._windT.y = 40;
+  setWind(w, 60, 40);
   run(w, 60, () => {
     for (const n of many) {
-      assert.ok(inside(w, n.x, n.y, c.spawnEdge - 1e-6), 'idle star inside the spawn margin');
+      assert.ok(inside(w, n.x, n.y, c.spawnEdge - 1e-6), 'idle gem inside the spawn margin');
       assert.ok(Math.hypot(n.x - 860, n.y - 450) >= 60 + c.noteR + 4 - 1e-6, 'out of the avoid circle');
     }
   });
-  assert.ok(many.every(n => n.x > 700 && n.y > 300), 'all blown down-wind to the shore / the circle');
+  assert.ok(many.every(n => n.x > 700 && n.y > 300), 'all blown downwind to the bank / the circle');
 });
 
-test('wind: 10 min in Windy Cove with random steering (Hard gusts, 34 px/s) — Kiko never leaves the arena, never sticks', () => {
-  const w = world(53, { windPush: FK.DIFFICULTY.hard.windPush }, 2); quiet(w); w.songTarget = 1e9;
-  const s = w.hero, r = new FK.RNG(5), m = w.cfg.heroR;
+test('wind: Fen is never pinned — 10 min of random steering on Hard Neptune; escapes any bank against the strongest wind', () => {
+  const w = world(53, Object.assign({}, FK.DIFFICULTY.hard, { notesOnField: 0 }), 3); w.songTarget = 1e9;
+  const s = w.hero, r = new FK.RNG(5), m = w.cfg.heroR, A = w.arena;
   let stuck = 0, stuckWall = 0, last = [s.x, s.y], gusts = 0;
-  const A = w.arena;
   loop(600 * 120, i => {
     if (i % 36 === 0) { if (r.chance(0.5)) w.setDir(r.range(-1, 1), r.range(-1, 1)); else { w.setDir(0, 0); w.setTarget(r.range(-100, 1060), r.range(-100, 640)); } }
     w.update(H);
     gusts += w.drainEvents().filter(e => e.type === 'gust').length;
-    assert.ok(inside(w, s.x, s.y, m), 'inside at step ' + i + ': ' + s.x + ',' + s.y);
+    assert.ok(inside(w, s.x, s.y, m), 'inside at step ' + i);
     if (i % 360 === 0 && i > 0) {
       if (Math.hypot(s.x - last[0], s.y - last[1]) < 30) {
         stuck++;
@@ -887,30 +665,106 @@ test('wind: 10 min in Windy Cove with random steering (Hard gusts, 34 px/s) — 
       last = [s.x, s.y];
     }
   });
-  assert.ok(gusts > 70, 'gusts ' + gusts);
-  // "stuck" windows are the random finger parking inside the 48 px dead zone (≈ 6 per 10 min without any wind,
-  // same as the reef game); pinned against the shore by a gust would show up as stuckWall. Even at 2× Hard's gusts
-  // (68 px/s) the near-shore parks seen over 6 seeds had the wind blowing AWAY from that shore (no pin).
-  assert.ok(stuck <= 6, 'rarely parked: ' + stuck);
-  assert.ok(stuckWall <= 1, 'never pinned on the shore: ' + stuckWall);
-  assert.strictEqual(w.bonks, 0);
+  assert.ok(gusts > 60, 'gusts ' + gusts);
+  // "stuck" windows are the random finger parking inside the dead zone; pinned on a bank by a gust would be stuckWall
+  assert.ok(stuck <= 8, 'rarely parked: ' + stuck);
+  assert.ok(stuckWall <= 1, 'never pinned on a bank: ' + stuckWall);
+  // each bank, the strongest wind of the game (Hard Neptune, lap 0 cap, and 2× that) blowing INTO it, Fen pressed on it
+  for (const mul of [1, 2]) {
+    for (const [nx, ny] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const v = world(54, FK.DIFFICULTY.hard, 3); quiet(v);
+      const W = 34 * 1.3 * mul, s2 = v.hero, B = v.arena, r0 = v.cfg.heroR;
+      const x0 = nx < 0 ? B.x0 + r0 : nx > 0 ? B.x1 - r0 : 480, y0 = ny < 0 ? B.y0 + r0 : ny > 0 ? B.y1 - r0 : 296;
+      teleport(v, x0, y0, Math.atan2(-nx, ny));          // flying along the bank
+      setWind(v, nx * W, ny * W);
+      run(v, 1, () => { v.setDir(nx === 0 ? 1 : 0, ny === 0 ? 1 : 0); });   // held on the bank: slides along it
+      v.setDir(-nx, -ny);                                 // now fly away from it
+      let t = -1;
+      run(v, 3, i => { if (t < 0 && Math.abs((nx ? s2.x - x0 : s2.y - y0)) > 120) t = i * H; });
+      assert.ok(t > 0 && t < 1.6, 'wind ' + W.toFixed(0) + ' px/s into bank ' + nx + ',' + ny + ': escaped 120 px in ' + t + ' s');
+      assert.strictEqual(v.bonks, 0);
+    }
+  }
 });
 
-// ---------- weather ----------
-test('weather: bounded particle counts for 6 sizes × 4 weathers (incl. 720×1600) with bursts, dives and switches; valid fields; deterministic', () => {
+test('wind: never makes a bonk unavoidable — the tail follows her drifted path; straight flight in any max crosswind never bonks', () => {
+  for (let k = 0; k < 8; k++) {
+    const w = world(55, FK.DIFFICULTY.hard, 3); quiet(w);
+    teleport(w, 120, 296, 0); grow(w, 20);
+    const a = k * TAU / 8, W = 34 * 1.3;
+    setWind(w, Math.cos(a) * W, Math.sin(a) * W);
+    let pathOk = true;
+    run(w, 3.5, i => {
+      w.setDir(1, 0);
+      if (!i) return;                                     // (grow() stacks the gems on Fen until the first layout)
+      const p = {};
+      for (let i = 0; i < w.trail.length; i++) { w.pathPoint((i + 1) * w.cfg.trailSpacing, p); if (Math.hypot(p.x - w.trail[i].x, p.y - w.trail[i].y) > 1e-6) pathOk = false; }
+    });
+    assert.ok(pathOk, 'the tail stays on her (drifted) path');
+    assert.strictEqual(w.bonks, 0, 'no bonk in a ' + (a * 180 / Math.PI).toFixed(0) + '° wind');
+  }
+});
+
+// ---------- kite-tail flutter ----------
+test('flutter: cosmetic sx/sy per tail gem — streams downwind (tip furthest), damped spring, ≤ flutterMax; collisions ignore it', () => {
+  const w = world(57); quiet(w); const c = w.cfg;
+  teleport(w, 150, 296, 0); grow(w, 12);
+  setWind(w, 0, 30);
+  run(w, 3, () => { w.setDir(1, 0); });
+  const T = w.trail, n = T.length;
+  // steady target: wind × gain × (0.3 + 0.7 i/(n−1)) + a ±2.2 px wave across the wind (here along x)
+  near(T[n - 1].sy, 30 * c.flutterGain, 0.6, 'tip streams downwind');
+  near(T[0].sy, 30 * c.flutterGain * 0.3, 0.5, 'first gem streams less');
+  assert.ok(T[n - 1].sy > T[0].sy + 3, 'tip furthest');
+  assert.ok(T.every(t => Math.abs(t.sx) <= c.flutterWave * 1.6 + 1e-6), 'small flutter across the wind');
+  const xs = []; run(w, 1, () => { w.setDir(1, 0); xs.push(T[n - 1].sx); });
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 1.5, 'the tip flutters');
+  // a gust: no snap, at most one soft overshoot, ≤ flutterMax; 10 min of Hard Neptune gusts + random flying
+  const v = world(58, Object.assign({}, FK.DIFFICULTY.hard, { notesOnField: 0 }), 3); v.songTarget = 1e9;
+  grow(v, 30);
+  const r = new FK.RNG(9);
+  let maxS = 0, maxStep = 0, prev = v.trail.map(t => [t.sx, t.sy]);
+  loop(600 * 120, i => {
+    if (i % 60 === 0) v.setTarget(r.range(80, 880), r.range(120, 470));
+    v.update(H);
+    v.trail.forEach((t, j) => {
+      const L = Math.hypot(t.sx, t.sy); maxS = Math.max(maxS, L);
+      if (prev[j]) maxStep = Math.max(maxStep, Math.hypot(t.sx - prev[j][0], t.sy - prev[j][1]));
+      assert.ok(isFinite(t.sx) && isFinite(t.sy));
+    });
+    prev = v.trail.map(t => [t.sx, t.sy]);
+  });
+  assert.ok(maxS <= c.flutterMax + 1e-9 && maxS > 5, 'bounded by flutterMax: ' + maxS);
+  assert.ok(maxStep < 0.5, 'smooth (≤ 0.5 px per 1/120 s step): ' + maxStep);
+  // collisions use the path: a huge wind (flutter pinned at 9 px) bonks at exactly the same step as no flutter at all
+  function bonkStep(noFlutter) {
+    const u = world(59); quiet(u); grow(u, 16);
+    u._flutter = noFlutter ? function () {} : function () { for (const t of this.trail) { t.sx = 9; t.sy = -9; } };
+    teleport(u, 480, 296);
+    let at = -1;
+    run(u, 8, i => { u.setTarget(486, 336); if (u.bonks && at < 0) { at = i; return false; } });
+    return at;
+  }
+  const a1 = bonkStep(true), a2 = bonkStep(false);
+  assert.ok(a1 > 0 && a1 === a2, 'same bonk step with / without flutter: ' + a1 + ' / ' + a2);
+});
+
+// ---------- weather (planets) ----------
+test('weather: bounded particle counts for 6 sizes × 4 planets (incl. 720×1600) with bursts, hops, gusts and switches; valid fields; deterministic', () => {
   const sizes = [[960, 540], [560, 1100], [720, 1600], [1280, 540], [320, 480], [960, 960]];
   const sprites = new Set(FK.Weather.SPRITES);
-  assert.deepStrictEqual(J(FK.Weather.SPRITES.slice().sort()), ['bubble', 'drop', 'glint', 'leaf', 'petal', 'ripple', 'smoke', 'snow', 'sparkle', 'splash', 'steam', 'streak']);
-  let worst = 0;
+  assert.deepStrictEqual(J(FK.Weather.SPRITES.slice().sort()), ['dust', 'glint', 'puff', 'ringbit', 'ripple', 'seed', 'snow', 'sparkle', 'streak', 'wisp']);
+  let worst = 0; const per = [0, 0, 0, 0];
   for (const [W, Hh] of sizes) {
     for (let b = 0; b < 4; b++) {
       const wx = new FK.Weather({ width: W, height: Hh, seed: b + 1 });
       wx.setBiome(b, { instant: true });
-      const env = { hero: { x: W / 2, y: Hh / 2, jump: 0, turn: 4, heading: 0, z: 0, speed: 150 }, wind: { x: 30, y: -10 } };
+      const env = { hero: { x: W / 2, y: Hh / 2, jump: 0, turn: 4, heading: 0, z: 0, speed: 150 }, wind: { x: 40, y: -15 } };
       let max = 0;
       for (let k = 0; k < 600; k++) {
-        if (k % 40 === 0) for (const sp of ['splash', 'ripple', 'bubble', 'sparkle', 'smoke']) wx.burst(sp, W / 3, Hh / 2, 12);
-        env.hero.jump = k % 50 < 20 ? 0.1 : 0; env.hero.z = env.hero.jump ? 12 : 0;      // dive every 1.7 s
+        if (k % 40 === 0) for (const sp of ['puff', 'ripple', 'sparkle', 'wisp']) wx.burst(sp, W / 3, Hh / 2, 12);
+        env.hero.jump = k % 50 < 20 ? 0.1 : 0; env.hero.z = env.hero.jump ? 12 : 0;      // a hop every 1.7 s
+        if (k % 200 === 100) { const a = k / 30; env.wind = { x: Math.cos(a) * 44, y: Math.sin(a) * 44 }; }  // gusts
         if (k === 300) wx.setBiome((b + 1) % 4);
         if (k === 450) wx.setBiome(b);                     // and straight back
         wx.update(1 / 30, env);
@@ -920,20 +774,19 @@ test('weather: bounded particle counts for 6 sizes × 4 weathers (incl. 720×160
           assert.ok(p.layer === 'back' || p.layer === 'front');
           assert.ok(p.alpha >= 0 && p.alpha <= 1 && isFinite(p.x) && isFinite(p.y) && isFinite(p.rot) && isFinite(p.flipX) && p.size > 0, 'fields ' + p.kind);
           assert.ok(typeof p.kind === 'string' && isFinite(p.depth) && Number.isInteger(p.biome));
-          if (p.sprite === 'drop') { near(p.w, p.size, 1e-9); near(p.h, 3 * p.size, 1e-9); }
-          else if (p.sprite === 'streak') { assert.ok(p.w > 0 && p.h > 0); near(p.h, p.size / 6, 1e-9); }
+          if (p.sprite === 'streak') { assert.ok(p.w > 0 && p.h > 0); near(p.h, p.size / 6, 1e-9); }
           else assert.ok(!p.w && !p.h, 'square sprites carry no w/h');
         }
       }
-      worst = Math.max(worst, max);
-      assert.ok(max < 160, W + 'x' + Hh + ' weather ' + b + ': ' + max);
+      worst = Math.max(worst, max); per[b] = Math.max(per[b], max);
+      assert.ok(max < 160, W + 'x' + Hh + ' planet ' + b + ': ' + max);
       assert.ok(wx.particles.length > 10, 'something to see');
     }
   }
-  console.log('      worst particle count over 6 sizes × 4 weathers with bursts + dives + switches: ' + worst + ' (cap 158)');
+  console.log('      worst particle count per planet (6 sizes, bursts + hops + gusts + switches): ' + per.join(' / ') + ' (cap 158)');
   // resize keeps the bound
   const wx = new FK.Weather({ width: 960, height: 540, seed: 3 }); wx.setBiome(3, { instant: true });
-  wx.resize(720, 1600); for (let k = 0; k < 400; k++) wx.update(1 / 30); assert.ok(wx.particles.length < 160);
+  wx.resize(720, 1600); for (let k = 0; k < 400; k++) wx.update(1 / 30, { wind: { x: 44, y: 0 } }); assert.ok(wx.particles.length < 160);
   wx.resize(960, 540); for (let k = 0; k < 400; k++) wx.update(1 / 30); assert.ok(wx.particles.length < 160);
   // deterministic for any dt partition (JSON-safe particles: no cycles), with an env
   for (let b = 0; b < 4; b++) {
@@ -943,182 +796,150 @@ test('weather: bounded particle counts for 6 sizes × 4 weathers (incl. 720×160
     for (let k = 0; k < 80; k++) B.update(1 / 20, env);
     assert.deepStrictEqual(J(A.particles), J(B.particles));
   }
-  // ambient per weather (DESIGN §5.2)
+  // ambient per planet (DESIGN §5.2)
   const am = b => { const w2 = new FK.Weather({ seed: 1 }); w2.setBiome(b, { instant: true }); w2.update(0.1); return w2.ambient; };
-  assert.ok(/^rgba\(255,214,120,0\.040\)$/.test(am(0).tint) && am(0).fog === 0);
-  near(am(1).fog, 0.05, 1e-9); near(am(2).fog, 0.02, 1e-9); near(am(3).fog, 0.06, 1e-9);
-  assert.ok(/0\.080\)$/.test(am(1).tint) && /0\.070\)$/.test(am(3).tint));
+  const want = [[0.05, 0.02], [0.05, 0.03], [0.04, 0.02], [0.10, 0.05]];
+  for (let b = 0; b < 4; b++) { near(am(b).fog, want[b][1], 1e-9); assert.ok(am(b).tint.endsWith(want[b][0].toFixed(3) + ')'), am(b).tint); }
+  assert.deepStrictEqual(J(FK.Weather.NAMES), ['moon', 'mars', 'saturn', 'neptune']);
 });
 
-test('weather: believable motion — glints twinkle, petals float, rain falls fast then rings grow + fade, leaves follow the wind, 3-layer snow, steam rises + grows + fades', () => {
-  const mk = (b, W, Hh) => { const w2 = new FK.Weather({ seed: 4, width: W || 960, height: Hh || 540 }); w2.setBiome(b, { instant: true }); return w2; };
-  const track = (wx, kind, secs, env, filter) => {
+test('weather: believable motion — Moon glints twinkle + wisps drift; Mars dust (2 layers) + swaying fluff; Saturn ring bits tumble; Neptune 3-layer ice; all follow the wind', () => {
+  const mk = (b, W, Hh, wind) => { const w2 = new FK.Weather({ seed: 4, width: W || 960, height: Hh || 540 }); w2.setBiome(b, { instant: true }); if (wind) for (let k = 0; k < 180; k++) w2.update(1 / 60, { wind }); return w2; };
+  const track = (wx, filter, secs, env) => {
     const seen = new Map();
     for (let k = 0; k < Math.round(secs * 60); k++) {
       wx.update(1 / 60, env);
-      for (const p of wx.particles) if (p.kind === kind && (!filter || filter(p))) { if (!seen.has(p)) seen.set(p, []); seen.get(p).push({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, size: p.size, flipX: p.flipX, rot: p.rot, alpha: p.alpha, sprite: p.sprite, age: p.age, stage: p.stage }); }
+      for (const p of wx.particles) if (filter(p)) { if (!seen.has(p)) seen.set(p, []); seen.get(p).push({ x: p.x, y: p.y, size: p.size, flipX: p.flipX, rot: p.rot, alpha: p.alpha }); }
     }
     return [...seen.values()].filter(a => a.length > 20);
   };
-  // sunny: 10–14 glints (back, additive) pulsing in size and alpha, barely moving; 5–7 petals floating slowly
+  // mean velocity along the wind (px/s), skipping respawn jumps
+  const along = (tr, wind) => {
+    const L = Math.hypot(wind.x, wind.y); let s = 0, n = 0;
+    for (const a of tr) for (let i = 1; i < a.length; i++) {
+      const dx = a[i].x - a[i - 1].x, dy = a[i].y - a[i - 1].y;
+      if (Math.hypot(dx, dy) > 30) continue;
+      s += (dx * wind.x + dy * wind.y) / L * 60; n++;
+    }
+    return s / n;
+  };
+  const kind = (k, sp) => p => p.kind === k && (!sp || p.sprite === sp);
+  // Moon: glints (back, additive) pulse in size + alpha; wisps drift along the wind
   let wx = mk(0);
   const gl = wx.particles.filter(p => p.sprite === 'glint');
   assert.ok(gl.length >= 10 && gl.length <= 14 && gl.every(p => p.layer === 'back' && p.additive), 'glints ' + gl.length);
-  const pt = wx.particles.filter(p => p.sprite === 'petal');
-  assert.ok(pt.length >= 5 && pt.length <= 7, 'petals ' + pt.length);
-  let tr = track(wx, 'glint', 4);
+  let tr = track(wx, kind('glint'), 4);
   assert.ok(tr.every(a => Math.max(...a.map(q => q.alpha)) - Math.min(...a.map(q => q.alpha)) > 0.3), 'glints twinkle');
   assert.ok(tr.every(a => Math.max(...a.map(q => q.size)) > 1.3 * Math.min(...a.map(q => q.size))), 'and pulse in size');
-  wx = mk(0); tr = track(wx, 'float', 6);
-  for (const a of tr) {
-    for (let i = 1; i < a.length; i++) { const v = Math.hypot(a[i].x - a[i - 1].x, a[i].y - a[i - 1].y) * 60; if (v < 200) assert.ok(v < 25, 'petal drifts slowly: ' + v); }
-    assert.ok(Math.max(...a.map(q => q.rot)) - Math.min(...a.map(q => q.rot)) > 0.05, 'rotates gently');
+  for (const wind of [{ x: 20, y: 0 }, { x: 0, y: -30 }]) {
+    const v = along(track(mk(0, 0, 0, wind), kind('drift'), 4, { wind }), wind);
+    assert.ok(v > 0.4 * Math.hypot(wind.x, wind.y) && v < 1.3 * Math.hypot(wind.x, wind.y), 'wisps drift with the wind: ' + v);
   }
-  // rain: drops fall 600–900 px/s with a slant (pointing along the fall), land, become a ring growing 6 → 34 that fades in 0.7 s
+  // Mars: dust in 2 depth layers, faster in a strong wind; seeds swing like a pendulum and float downwind
   wx = mk(1);
-  const drops = wx.particles.filter(p => p.kind === 'rain');
-  assert.ok(new Set(drops.map(p => p.layer)).size === 2, 'front + back');
-  tr = track(wx, 'rain', 3);
-  let falls = 0, rings = 0;
-  for (const a of tr) {
-    for (let i = 1; i < a.length; i++) {
-      if (a[i].stage === 'fall' && a[i - 1].stage === 'fall') {
-        const vy = (a[i].y - a[i - 1].y) * 60, vx = (a[i].x - a[i - 1].x) * 60;
-        if (vy > 0) { falls++; assert.ok(vy >= 590 && vy <= 910, 'fast fall ' + vy); assert.ok(Math.abs(vx / vy) < 0.3 && vx > 0, 'slight slant'); near(a[i].rot, Math.atan2(-a[i].vx, a[i].vy), 1e-9); }
-      }
-    }
-    // split into ring cycles (drop → ring → new drop → ring …); only cycles seen from their start
-    let cyc = [];
-    const flush = () => {
-      if (cyc.length > 30 && cyc[0].age < 0.03) {
-        rings++;
-        const mx = Math.max(...cyc.map(q => q.size));
-        assert.ok(cyc[0].size < 8 && mx > 30 && mx <= 34 + 1e-9, 'ring grows 6 → 34: ' + cyc[0].size + ' → ' + mx);
-        for (let i = 1; i < cyc.length; i++) { assert.ok(cyc[i].size >= cyc[i - 1].size - 1e-9); assert.ok(cyc[i].alpha <= cyc[i - 1].alpha + 1e-9, 'fades'); }
-        if (cyc[cyc.length - 1].age > 0.68) assert.ok(cyc[cyc.length - 1].alpha < 0.05, 'gone at the end');
-      }
-      cyc = [];
-    };
-    for (let i = 0; i < a.length; i++) {
-      if (a[i].stage === 'ring' && a[i].sprite === 'ripple') { if (cyc.length && a[i].age < cyc[cyc.length - 1].age) flush(); cyc.push(a[i]); }
-      else flush();
-    }
-    flush();
-  }
-  assert.ok(falls > 200 && rings > 10, 'falls ' + falls + ', rings ' + rings);
-  // wind: leaves and streaks follow env.wind; a stronger wind = faster leaves + faster tumbling
-  const leafSpeed = (wind) => {
-    const w2 = mk(2); for (let k = 0; k < 180; k++) w2.update(1 / 60, { wind });
-    const t2 = track(w2, 'tumble', 3, { wind });
-    let along = 0, n = 0, spinR = 0;
-    const L = Math.hypot(wind.x, wind.y);
-    for (const a of t2) {
-      let fl = 0;
-      for (let i = 1; i < a.length; i++) {
-        const dx = a[i].x - a[i - 1].x, dy = a[i].y - a[i - 1].y;
-        if (Math.hypot(dx, dy) > 30) continue;                     // respawned upwind
-        along += (dx * wind.x + dy * wind.y) / L * 60; n++;
-        if (Math.sign(a[i].flipX) !== Math.sign(a[i - 1].flipX)) fl++;
-      }
-      spinR += fl / ((a.length - 1) / 60);
-    }
-    return { v: along / n, flips: spinR / t2.length };
+  assert.strictEqual(new Set(wx.particles.filter(p => p.sprite === 'dust').map(p => p.depth)).size, 2, 'dust in 2 layers');
+  const w12 = { x: 12, y: 0 }, w34 = { x: -34, y: 10 };
+  const d1 = along(track(mk(1, 0, 0, w12), kind('tumble', 'dust'), 3, { wind: w12 }), w12), d2 = along(track(mk(1, 0, 0, w34), kind('tumble', 'dust'), 3, { wind: w34 }), w34);
+  assert.ok(d1 > 10 && d2 > 1.5 * d1, 'dust blows along the wind, faster when strong: ' + d1 + ' → ' + d2);
+  tr = track(mk(1, 0, 0, w12), kind('sway'), 4, { wind: w12 });
+  assert.ok(tr.length >= 4 && tr.every(a => Math.max(...a.map(q => q.rot)) - Math.min(...a.map(q => q.rot)) > 0.4), 'fluff swings');
+  assert.ok(along(tr, w12) > 5, 'fluff floats downwind');
+  // Saturn: ring bits tumble (flipX changes sign) faster in a strong wind; more streaks than the Moon in the same wind
+  const flips = (wind) => {
+    const t2 = track(mk(2, 0, 0, wind), kind('tumble', 'ringbit'), 3, { wind }); let f = 0;
+    for (const a of t2) for (let i = 1; i < a.length; i++) if (Math.sign(a[i].flipX) !== Math.sign(a[i - 1].flipX)) f++;
+    return { f: f / t2.length, v: along(t2, wind) };
   };
-  const calm = leafSpeed({ x: 0, y: 12 }), strong = leafSpeed({ x: 0, y: 34 }), left = leafSpeed({ x: -30, y: 0 });
-  assert.ok(calm.v > 15 && strong.v > calm.v * 1.5, 'leaves blow along the wind, faster when strong: ' + calm.v + ' → ' + strong.v);
-  assert.ok(strong.flips > calm.flips, 'tumble faster in a strong wind');
-  assert.ok(left.v > 40, 'any direction: ' + left.v);
-  wx = mk(2); for (let k = 0; k < 120; k++) wx.update(1 / 60, { wind: { x: 0, y: 30 } });
-  for (const p of wx.particles.filter(q => q.kind === 'streak')) near(p.rot, Math.PI / 2, 0.15, 'streak along the wind');
-  // without env.wind (or calm) an internal breeze keeps them moving
-  wx = mk(2); wx.update(2); assert.ok(wx.wind.strength > 8);
-  // snow: 3 depth layers, nearer = bigger + faster; steam rises, grows, fades
+  const calm = flips({ x: 0, y: 12 }), strong = flips({ x: 0, y: 40 });
+  assert.ok(strong.f > calm.f && strong.v > 1.5 * calm.v, 'tumble faster in a strong wind: ' + calm.f + ' → ' + strong.f);
+  // Neptune: ice in 3 depth layers, nearer = bigger + faster; drifts with the wind, more so when near
   wx = mk(3);
   const sinks = wx.particles.filter(p => p.kind === 'sink');
   const depths = [...new Set(sinks.map(p => p.depth))].sort();
-  assert.strictEqual(depths.length, 3, 'snow in 3 depth layers');
+  assert.strictEqual(depths.length, 3, 'ice in 3 depth layers');
   const avg = (d, k) => { const a = sinks.filter(p => p.depth === d); return a.reduce((s2, p) => s2 + p[k], 0) / a.length; };
   assert.ok(avg(depths[0], 'fall') < avg(depths[1], 'fall') && avg(depths[1], 'fall') < avg(depths[2], 'fall'), 'parallax speed');
   assert.ok(avg(depths[0], 'size0') < avg(depths[2], 'size0'), 'parallax size');
-  tr = track(wx, 'sink', 3);
-  assert.ok(tr.some(a => Math.max(...a.map(q => q.x)) - Math.min(...a.map(q => q.x)) > 5), 'snow sways');
-  tr = track(mk(3), 'steam', 6);
-  let st = 0;
-  for (const a of tr) {
-    const seg = []; for (let i = 0; i < a.length; i++) { if (i && a[i].age < a[i - 1].age) break; seg.push(a[i]); }
-    if (seg.length < 90) continue;
-    st++;
-    assert.ok(seg[seg.length - 1].y < seg[0].y - 12, 'rises');
-    assert.ok(seg[seg.length - 1].size > seg[0].size, 'grows');
-    const vy0 = seg[1].y - seg[0].y, vy1 = seg[seg.length - 1].y - seg[seg.length - 2].y;
-    assert.ok(Math.abs(vy1) <= Math.abs(vy0) + 1e-9 && vy1 < 0, 'never speeds up (drag), keeps rising');
-  }
-  assert.ok(st >= 3, 'steam tracks ' + st);
+  const wE = { x: 40, y: 0 };
+  const far = along(track(mk(3, 0, 0, wE), p => p.kind === 'sink' && p.depth === depths[0], 3, { wind: wE }), wE);
+  const nearV = along(track(mk(3, 0, 0, wE), p => p.kind === 'sink' && p.depth === depths[2], 3, { wind: wE }), wE);
+  assert.ok(far > 5 && nearV > far, 'ice drifts with the wind, near layer more: ' + far + ' / ' + nearV);
   // portrait 720×1600 still has content spread over the full height
   wx = mk(3, 720, 1600); wx.update(2);
   const ys = wx.particles.filter(p => p.kind === 'sink').map(p => p.y);
   assert.ok(Math.max(...ys) > 1200 && Math.min(...ys) < 400, 'covers a tall canvas');
+  // streaks in EVERY planet, along the wind, count and alpha ∝ strength
+  for (let b = 0; b < 4; b++) {
+    const st = (wind) => { const w2 = mk(b, 0, 0, wind); for (let k = 0; k < 180; k++) w2.update(1 / 60, { wind }); const s = w2.particles.filter(p => p.kind === 'streak' && !p.leaving); return s; };
+    const lo = st({ x: 0, y: 8 }), hi = st({ x: 0, y: 40 });
+    assert.ok(lo.length >= 1 && hi.length > lo.length, 'planet ' + b + ' streaks ' + lo.length + ' → ' + hi.length);
+    for (const p of hi) near(p.rot, Math.PI / 2, 0.15, 'streak along the wind');
+  }
+  // without env.wind (or calm) an internal breeze keeps things moving
+  wx = mk(2); wx.update(2); assert.ok(wx.wind.strength > 8);
 });
 
-test('weather: Kiko — trail ripples every 0.25 s while swimming, bubbles while diving, splash + ripples on dive / surface; bursts', () => {
+test('weather: Fen — wisp trail every 0.3 s while flying, puff + ripple on hop take-off and landing; bursts puff / ripple / sparkle / wisp', () => {
   const wx = new FK.Weather({ seed: 2 }); wx.setBiome(0, { instant: true });
   const hero = { x: 300, y: 300, jump: 0, z: 0, heading: 0, speed: 150 };
   const count = k => wx.particles.filter(p => p.kind === k).length;
   let made = 0, prev = 0;
-  for (let k = 0; k < 120; k++) { wx.update(1 / 60, { hero }); const n = count('ripplefx'); if (n > prev) made += n - prev; prev = n; }
-  assert.ok(made >= 7 && made <= 9, 'trail ripples in 2 s: ' + made);
-  assert.ok(wx.particles.filter(p => p.kind === 'ripplefx').every(p => p.layer === 'back' && p.sprite === 'ripple'));
-  hero.speed = 0; const before = count('ripplefx'); wx.update(1, { hero }); assert.ok(count('ripplefx') < before, 'no ripples when still');
+  for (let k = 0; k < 120; k++) { wx.update(1 / 60, { hero }); const n = count('wispfx'); if (n > prev) made += n - prev; prev = n; }
+  assert.ok(made >= 6 && made <= 7, 'wisp trail puffs in 2 s: ' + made);
+  assert.ok(wx.particles.filter(p => p.kind === 'wispfx').every(p => p.layer === 'back' && p.sprite === 'wisp' && p.x < hero.x));
+  hero.speed = 0; wx.update(1, { hero }); assert.strictEqual(count('wispfx'), 0, 'no trail when still');
   hero.speed = 150; hero.jump = 0.01; hero.z = 2;
   wx.update(1 / 60, { hero });
-  assert.ok(count('splash') >= 5, 'splash on dive'); assert.ok(wx.particles.some(p => p.kind === 'ripplefx' && p.delay > 0), 'staggered dive rings');
-  hero.z = 20; wx.update(0.4, { hero });
-  assert.ok(count('bubblefx') >= 3, 'bubbles while under');
-  hero.jump = 0; hero.z = 0; const sp0 = count('splash'); wx.update(1 / 60, { hero }); assert.ok(count('splash') > sp0, 'splash on surfacing');
-  // smoke puffs rise and grow; splash droplets fall back
-  const w2 = new FK.Weather({ seed: 3 }); w2.burst('smoke', 800, 120, 6); w2.burst('splash', 400, 300, 6);
-  const sm = w2.particles.filter(p => p.kind === 'smoke'), sl = w2.particles.filter(p => p.kind === 'splash');
-  assert.strictEqual(sm.length, 6); assert.strictEqual(sl.length, 6);
-  const y0 = sm.map(p => p.y), s0 = sm.map(p => p.size), vy0 = sl.map(p => p.vy);
-  w2.update(0.4);
-  sm.forEach((p, i) => { assert.ok(p.y < y0[i] - 10 && p.size > s0[i]); });
-  sl.forEach((p, i) => assert.ok(p.vy > vy0[i] + 150, 'gravity'));
+  assert.ok(count('puff') >= 5, 'puff on take-off'); assert.ok(count('ripplefx') >= 1, 'air ripple on take-off');
+  hero.z = 20; const w0 = count('wispfx'); wx.update(0.4, { hero }); assert.strictEqual(count('wispfx'), w0, 'no trail while up high');
+  hero.jump = 0; hero.z = 0; const pf = count('puff'), rp = count('ripplefx'); wx.update(1 / 60, { hero });
+  assert.ok(count('puff') > pf && count('ripplefx') >= rp + 2, 'puff + 2 rings on landing');
+  // puffs spread, slow down (drag), grow, fade; ripples grow; everything expires
+  const w2 = new FK.Weather({ seed: 3 }); w2.burst('puff', 400, 300, 6); w2.burst('ripple', 400, 300, 2); w2.burst('wisp', 400, 300, 4); w2.burst('mystery', 400, 300, 3);
+  const pu = w2.particles.filter(p => p.kind === 'puff');
+  assert.strictEqual(pu.length, 6); assert.strictEqual(w2.particles.filter(p => p.kind === 'sparkle').length, 3, 'unknown → sparkle');
+  assert.strictEqual(w2.particles.filter(p => p.kind === 'wispfx').length, 4);
+  const d0 = pu.map(p => Math.hypot(p.x - 400, p.y - 300)), s0 = pu.map(p => p.size), v0 = pu.map(p => Math.hypot(p.vx, p.vy));
+  w2.update(0.3);
+  pu.forEach((p, i) => { assert.ok(Math.hypot(p.x - 400, p.y - 300) > d0[i] + 5 && p.size > s0[i] && Math.hypot(p.vx, p.vy) < v0[i] * 0.5, 'puff spreads, slows, grows'); });
   w2.update(2); assert.strictEqual(w2.particles.filter(p => p.biome < 0).length, 0, 'fx expire');
-  w2.burst('sand', 1, 1, 3); assert.ok(w2.particles.some(p => p.kind === 'splash'), 'old name maps to splash');
+  // n is capped at 12 and fx at FX_MAX
+  const w3 = new FK.Weather({ seed: 5 }); for (let i = 0; i < 20; i++) w3.burst('puff', 100, 100, 50);
+  assert.ok(w3.particles.filter(p => p.biome < 0).length <= FK.Weather.FX_MAX);
 });
 
 // ---------- bot ----------
-test('bot: skill 1 clears season 1 on normal in > 90 % of 50 seeds; skill 0.4 survives season 1 on easy', () => {
+test('bot: skill 1 clears planet 1 on normal in > 90 % of 50 seeds; skill 0.4 clears it on easy', () => {
   let ok = 0, times = [];
   for (let k = 0; k < 50; k++) {
     const g = playGame(100 + k * 31, 'normal', 1, 240, 1);
     if (g.w.levelsCleared >= 1) { ok++; times.push(g.t); }
   }
   assert.ok(ok > 45, 'cleared ' + ok + '/50');
-  console.log('      season 1 cleared ' + ok + '/50, median ' + times.sort((a, b) => a - b)[times.length >> 1].toFixed(1) + ' s');
+  console.log('      planet 1 cleared ' + ok + '/50, median ' + times.sort((a, b) => a - b)[times.length >> 1].toFixed(1) + ' s');
   let okE = 0;
   for (let k = 0; k < 20; k++) { const g = playGame(400 + k * 17, 'easy', 0.4, 240, 1); if (g.w.levelsCleared >= 1) okE++; }
   assert.ok(okE >= 19, 'easy, skill 0.4: ' + okE + '/20');
 });
 
-test('bot: only uses the input API; 10 minutes simulate in ~1 s; survives; skill 1 almost never boops', () => {
+test('bot: only uses the input API; 10 minutes simulate in ~2 s; survives with gusts on every difficulty; hops over its tail', () => {
   const t0 = Date.now();
   const g = playGame(5, 'normal', 1, 600);
   const ms = Date.now() - t0;
-  assert.ok(ms < 3000, '10 min sim took ' + ms + ' ms');
-  console.log('      10 min (world + bot, 60 fps) in ' + ms + ' ms; level ' + g.w.level + ', bonks ' + g.w.bonks + ', boops ' + g.w.wrongs + ', colour changes ' + g.w.colorChanges);
+  assert.ok(ms < 4000, '10 min sim took ' + ms + ' ms');
+  console.log('      10 min (world + bot, 60 fps) in ' + ms + ' ms; level ' + g.w.level + ', bonks ' + g.w.bonks + ', hops ' + g.w.flips + ', gusts ' + g.w.gusts);
   assert.notStrictEqual(g.w.state, 'dead', 'skill-1 bot survives 10 min on normal');
-  assert.ok(g.w.level >= 8, 'passes the windy level twice: level ' + g.w.level);
-  assert.strictEqual(g.bot.stats.wrongs, g.w.wrongs);
-  // skill 1 steers around other-colour stars: almost never boops (≈ 0.5 per 10 min); the hard / easy bots survive too
-  let wr = g.w.wrongs, notes = g.w.notesTotal;
+  assert.ok(g.w.level >= 8, 'passes all four planets twice: level ' + g.w.level);
+  assert.ok(g.w.gusts >= 60, 'gusts ' + g.w.gusts);
+  let bonks = g.w.bonks, hops = g.bot.stats.trailFlips;
   for (const [seed, diff] of [[6, 'normal'], [7, 'hard'], [8, 'easy']]) {
     const g2 = playGame(seed, diff, 1, 600);
     assert.notStrictEqual(g2.w.state, 'dead', diff + ' skill-1 bot survives 10 min');
-    wr += g2.w.wrongs; notes += g2.w.notesTotal;
+    bonks += g2.w.bonks; hops += g2.bot.stats.trailFlips;
   }
-  assert.ok(wr <= 6, 'skill-1 bot boops ' + wr + ' times in 40 min (' + notes + ' stars)');
-  assert.ok(g.bot.stats.thinks > 1000 && g.bot.stats.levels === g.w.levelsCleared);
+  assert.ok(bonks <= 6, 'skill-1 bot bonks ' + bonks + ' times in 40 min');
+  assert.ok(hops > 0, 'hops when a bonk is imminent: ' + hops);
+  assert.ok(g.bot.stats.thinks > 1000 && g.bot.stats.levels === g.w.levelsCleared && g.bot.stats.gusts === g.w.gusts);
   // high speed: same game at dt 0.1 × 16 still plays
   const w = new FK.World({ seed: 3 }), bot = new FK.Bot(w, { skill: 1, seed: 1 });
   for (let i = 0; i < 400; i++) { bot.step(1.6); w.update(1.6); w.drainEvents(); }
@@ -1128,7 +949,9 @@ test('bot: only uses the input API; 10 minutes simulate in ~1 s; survives; skill
 // ---------- runner ----------
 let pass = 0, fail = 0;
 const t0 = Date.now();
+const only = process.argv[2];
 for (const t of tests) {
+  if (only && !t.name.includes(only)) continue;
   const s = Date.now();
   try { t.fn(); pass++; console.log('  ok   ' + t.name + '  (' + (Date.now() - s) + ' ms)'); }
   catch (e) { fail++; console.log('  FAIL ' + t.name + '\n       ' + (e && e.stack || e).toString().split('\n').slice(0, 4).join('\n       ')); }

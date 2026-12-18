@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fen's Kite Kingdom — quick config sweep for the kid model (prototype CONFIG overrides, no game/js edits).
 //   node tests/sim/sweep.js [N] [model] [arena]     default 80 rounds, kid, land
-// Each round stops after lap 1 (4 biomes) or game over or 8 min. Writes tests/sim/results/sweep-<model>-<arena>.md
+// Each round stops after lap 1 (4 planets) or game over or 8 min. Writes tests/sim/results/sweep-<model>-<arena>.md
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +12,8 @@ const VARIANTS = {
     A_current: {},
     B_closer: { spawnMinDist: 130 },
     C_farther: { spawnMinDist: 200 },
-    D_every3: { colorEvery: 3 }
+    D_calmer: { windPush: 18 },
+    E_windier: { windPush: 30 }
   }
 };
 const V = process.env.SWEEP ? JSON.parse(fs.readFileSync(process.env.SWEEP, 'utf8')) : VARIANTS;
@@ -38,14 +39,14 @@ if (process.argv[2] === '--worker') {
     const med = a => { a = a.filter(v => v !== undefined && v !== null && isFinite(v)).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : NaN; };
     const f = (v, d) => (isFinite(v) ? v.toFixed(d || 0) : '–');
     let md = `# Sweep — ${model} on ${arena}, ${N} rounds per row, stop after level 4 / game over / 8 min\n\n`;
-    md += '| Diff | Variant | Clear level 1 / 2 / 3 / 4 | s per level (median of clears) | Bonks/min | Boops/min | Survival min (median) | Overrides |\n|---|---|---|---|---|---|---|---|\n';
+    md += '| Diff | Variant | Clear level 1 / 2 / 3 / 4 | s per level (median of clears) | Bonks/min | Bonks ≤ 2.5 s after a gust | Survival min (median) | Overrides |\n|---|---|---|---|---|---|---|---|\n';
     let i = 0;
     for (const diff in V) for (const v in V[diff]) {
       const rs = out.slice(i, i + N); i += N;
       const mins = rs.reduce((a, r) => a + r.t / 60, 0);
       md += `| ${diff} | ${v} | ${[0, 1, 2, 3].map(z => f(100 * rs.filter(r => r.lap0[z] !== undefined).length / N) + '%').join(' / ')} | ` +
         `${[0, 1, 2, 3].map(z => f(med(rs.map(r => r.lap0[z])))).join(' / ')} | ${f(rs.reduce((a, r) => a + r.bonks, 0) / mins, 2)} | ` +
-        `${f(rs.reduce((a, r) => a + r.wrongs, 0) / mins, 2)} | ${f(med(rs.map(r => r.t / 60)), 1)} | \`${JSON.stringify(V[diff][v])}\` |\n`;
+        `${f(100 * rs.reduce((a, r) => a + (r.bonkTags['after-gust'] || 0), 0) / Math.max(1, rs.reduce((a, r) => a + r.bonks, 0)))}% | ${f(med(rs.map(r => r.t / 60)), 1)} | \`${JSON.stringify(V[diff][v])}\` |\n`;
     }
     md += `\n(${jobs.length} games, ${((Date.now() - t0) / 1000).toFixed(0)} s)\n`;
     console.log(md);

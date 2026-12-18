@@ -2,129 +2,198 @@
 
 Files: `game/js/rng.js` (`FK.RNG`), `game/js/world.js` (`FK.CONFIG`, `FK.DIFFICULTY`, `FK.BIOMES`, `FK.World`),
 `game/js/weather.js` (`FK.Weather`), `game/js/bot.js` (`FK.Bot`). Contract: `docs/DESIGN.md` §5.1–5.4.
-Tests: `node tests/unit/run.js` (33 tests, about 10 s). Balance: `node tests/sim/players.js quick [N] [maxMin]` (kid / casual / spam player models), `node tests/sim/run.js [N] [maxMin]` (bots), `SWEEP=file.json node tests/sim/sweep.js [N] [model]` (config variants). Results go to `tests/sim/results/`.
+Tests: `node tests/unit/run.js [name filter]` (27 tests, about 13 s). Balance: `node tests/sim/players.js quick [N] [maxMin]`
+(kid / casual / spam player models), `node tests/sim/playtest.js pacing|bots|exploits|stability|arenas [N] [maxMin]`,
+`node tests/sim/run.js [N] [maxMin]` (bots), `node tests/sim/orbit.js [N]` (finger on the gem),
+`SWEEP=file.json node tests/sim/sweep.js [N] [model]` (config variants), `node tests/sim/browser.js` (real browser, needs Playwright).
+Results go to `tests/sim/results/`.
 
-The engine is the QA'd snake engine of Dottie's Reef Parade. Internal names kept: `w.hero` = Kiko, `w.notes` / `note` events = stars on the water, `w.trail` = the star parade, `biome` = weather level, `flip` / `action()` = Kiko's **dive**. The reef's golden sea star is **switched off** (`goldFirst` = 1e9 in CONFIG and every preset); its code stays (`w.goldNow()` still spawns one for tests).
+The engine is the QA'd snake engine of the sister games (smooth turning, soft bounces, path-following tail, bonk / snap /
+re-catch, hop, songs, levels, laps). Internal names kept: `w.hero` = Fen on her cloud, `w.notes` / `note` events = kite gems
+in the sky, `w.trail` = the kite tail, `biome` = planet level, `flip` / `action()` = **hop**. The scaffold's colour matching,
+booping and golden star are **removed** (code, config, events and tests).
 
 ## 1. Model and units
-- Logical px (world coordinates = logical canvas coordinates), seconds, radians. y points down, so a **positive** heading change turns Kiko **clockwise** on screen.
-- `update(dt)` takes any dt (for example 0.1 × 64 at high game speed) and runs fixed sub-steps of `cfg.step = 1/120 s` with an accumulator `w._acc`. Same seed + same inputs at the same sub-step → identical state, whatever the dt partition (tested, also in the windy level with gusts and colour changes).
-- Each sub-step first saves `_px,_py` on Kiko, every parade star and every note (booping and drifting stars included). Renderer: `draw = _p + (now − _p) · (w._acc / w.cfg.step)`.
-- Hot loop: the path history is a `Float64Array` ring buffer; the parade layout is one pass along it. 10 simulated minutes (world + bot at 60 fps) run in about 1 s.
+- Logical px (world coordinates = logical canvas coordinates), seconds, radians. y points down, so a **positive** heading
+  change turns Fen **clockwise** on screen.
+- `update(dt)` takes any dt (for example 0.1 × 64 at high game speed) and runs fixed sub-steps of `cfg.step = 1/120 s` with
+  an accumulator `w._acc`. Same seed + same inputs at the same sub-step → identical state, whatever the dt partition (tested,
+  with gusts, and with the bot on Neptune).
+- Each sub-step first saves `_px,_py` on Fen, every tail gem and every gem in the sky. Renderer:
+  `draw = _p + (now − _p) · (w._acc / w.cfg.step)`. The flutter offset `sx, sy` is small and smooth (< 0.5 px per step) and
+  is added on top without interpolation.
+- Hot loop: the path history is a `Float64Array` ring buffer; the tail layout is one pass along it. 10 simulated minutes
+  (world + bot at 60 fps) run in about 1.1 s.
 
-## 2. Kiko
-- **Speed**: target `v = min(speedMax, (speed0 + speedPerBiome·level)·speedLapMul^lap + speedPerNote·parade)`, ×0.4 in ready/cleared, ×0.85 while dizzy, eased at `speedAccel` (160 px/s²). A boop dips it once (× `oopsDip`).
-- **Steering**: the wished heading comes from `setDir`, or from the pointer target (ignored within `targetDead` 48 px). Desired turn rate = `clamp(err·turnGain, ±turnRate·auth)`; the angular velocity eases to it with `turnEase` 12/s. Min radius ≈ 36 px. Dizzy: auth = 0.35.
-- **Wall slide**, **edge bounce** (`bounceHeading`, never straight back along the parade, inward ≥ 15°, speed × 0.78, 0.15 s lock, `bounceGrace` 0.8 s without self-bonks): unchanged from the scaffold.
-- **Dive** (`action()`): when `flip ≥ 1`. z = 4·H·u(1−u), H = 28 px, u = jump/jumpTime (0.65 s; Easy 0.8). The renderer draws z > 0 as *under* the water. While z > `airZ` (6 px) she passes under her parade **and under wrong-colour stars**; matching stars are still picked up. Recharge `flipRecharge` 3 s. Events `flip` → `land` → `flipready`.
-- **Wind drift** (Windy Cove): after the swim step and the bounce, `x += wind.x·h, y += wind.y·h`, clamped to the swim bounds **without** a bounce (so a gust can never pin her in a bounce loop). Her heading is not touched: she drifts, she doesn't get steered.
-- `hero.oops` (s): the boop wobble; frame = `jump` > `ouch` (dizzy or oops) > `happy` > `idle`.
+## 2. Fen
+- **Speed**: target `v = min(speedMax, (speed0 + speedPerBiome·level)·speedLapMul^lap + speedPerNote·tail)`, ×0.4 in
+  ready/cleared, ×0.85 while dizzy, eased at `speedAccel` (160 px/s²).
+- **Steering**: the wished heading comes from `setDir`, or from the pointer target (ignored within `targetDead`; a target
+  inside her turning circle on its side → keep flying straight until it can be reached, no orbiting the finger). Desired turn
+  rate = `clamp(err·turnGain, ±turnRate·auth)`; the angular velocity eases to it at `turnEase` 12/s (no snap). Min radius
+  ≈ 36 px. Dizzy: auth = 0.35. `lean` follows ω·v.
+- **Wall slide**: a wish pointing into a cloud bank she is within `wallSlide` (36 px) of becomes "along the bank".
+- **Soft bounce** (`bounceHeading`): mirror, never straight back along the tail (≥ `bounceSep` 60° from the reverse), inward
+  ≥ 15°, speed × 0.78, 0.15 s steering lock, `bounceGrace` 0.8 s without self-bonks; one `bounce` event per 0.08 s.
+- **Hop** (`action()`): when `flip ≥ 1`. z = 4·H·u(1−u), H = 28 px, u = jump/jumpTime (0.65 s; Easy 0.8). z is **up**: the
+  renderer draws her up to ×1.35 bigger with a shrinking shadow. While z > `airZ` (6 px) she passes over her tail. Recharge
+  `flipRecharge` 3 s (Easy 2.4). Events `flip` → `land` → `flipready`. Gems are still caught while hopping.
+- **Wind drift**: after the fly step and the bounce, `x += wind.x·h, y += wind.y·h`, clamped to the fly bounds **without** a
+  bounce. Her heading is not touched: she drifts, she doesn't get steered. Why it can never pin her: the strongest wind in the
+  game (Hard Neptune 44 px/s) is < 25 % of her slowest speed on Hard (185 px/s), so flying away from any bank always wins
+  (tested: escapes 120 px from each bank in < 1.6 s even against 2× that wind), and the clamp has no bounce to loop in.
+- `frame` = `jump` > `ouch` (dizzy) > `happy` (pickup / cleared) > `idle`; `facing` ±1 with hysteresis.
 
-## 3. Parade
-- A path point every `pathStep` 3 px; parade star *i* sits at arc length `(i+1)·trailSpacing` behind Kiko on her exact path (tested to 1e-6). Bob wave down the parade; a picked star hops onto the end over 0.25 s.
-- **Self-bonk**: parade index ≥ `safeNeck`, distance < `bonkR`; ignored while diving, invulnerable, in `bounceGrace`, or in the soft edge strip. −1 heart, dizzy 0.6 s, the parade is cut and the rest goes **loose** (scatter in ballistic arcs, slide to a stop, can be regrabbed after 0.35 s for `looseLife`, **whatever their colour**).
-- `w.song` = sum of `worth` over the parade (the song *is* the parade): a bonk lowers it, regrabs restore it.
-- Since there is no golden star (worth 5) any more, every song point is a real parade star, so parades are ≈ 1.6× longer than in the reef game at the same song. That is why Normal uses `trailSpacing` 20 and `safeNeck` 8 (§10).
+## 3. Kite tail
+- A path point every `pathStep` 3 px; tail gem *i* sits at arc length `(i+1)·trailSpacing` behind Fen on her exact path
+  (tested to 1e-6, also in a crosswind — the path records where she really flew, drift included). Bob wave down the tail; a
+  caught gem flies onto the end over 0.25 s (`join` 0 → 1, `pop` 1 → 0).
+- **Self-bonk**: tail index ≥ `safeNeck`, distance < `bonkR` between **path positions (x, y)**; ignored while hopping,
+  invulnerable, in `bounceGrace`, or in the soft `edgeSafe` strip. −1 heart, dizzy 0.6 s, the tail is cut and the rest goes
+  **loose**: ballistic tumble (70–140 px/s out, 150–230 px/s up, g 700, one small bounce), then air drag 5/s; the **full
+  wind** carries it; re-catchable after 0.35 s for `looseLife` (4 s) for `regrabPoints`.
+- `w.song` = sum of `worth` over the tail (the song *is* the tail): a bonk lowers it, re-catches restore it.
+- **Flutter (cosmetic)**: every tail gem has `sx, sy` — a damped spring (semi-implicit Euler: `v += (k(target − s) − d·v)·h`,
+  `s += v·h`, k = `flutterK` 60/s², d = `flutterDamp` 7/s → ω ≈ 7.7 rad/s, ζ ≈ 0.45: one soft overshoot then rest) pulled to
+  `wind × flutterGain (0.25 s) × (0.3 + 0.7·i/(n−1))` + a sideways wave `flutterWave (2.2 px) × min(1, |wind|/25) × f ×
+  sin(2π·flutterHz·t − 0.9·i)` across the wind. |s| ≤ `flutterMax` 9 px (clamped, velocity scaled with it). The renderer
+  draws at `(x + sx, y + sy − z)`. Collisions never use it (tested: same bonk step with a 9 px flutter as with none).
+  A gem cut loose starts at its drawn spot `(x + sx, y + sy)`.
 
-## 4. Stars and colour matching (the twist)
-- Kinds 0..3 (`colors` 4: coral, yellow, lavender, lime). `w.color` = Kiko's flower colour = the only kind she may gather. `w.colorLeft` = matching pickups before the next colour; `w.colorEvery` = `cfg.colorEvery` (HUD dots).
-- **Field**: `notesOnField` stars (spawn / idle / boop; loose stars don't count). Each spawn picks `w.color` while fewer than `matchOnField` match, otherwise a random **other** kind (uniform). Spawn spot: ≥ `spawnMinDist` from Kiko (capped at 0.4 × the short arena side + 40), ≥ 40 px inside, ≥ 30 px from the parade, ≥ 70 px from other stars, outside the avoid circles; 0.3 s `spawn`, then `idle`.
-- **Invariant** (tested every step for all difficulties over 4 min of bot play): while `playing`, at least `matchOnField` field stars have `w.color`. If the field is full and too few match, the oldest others are recolored.
-- **Matching pickup** (distance < heroR + `pickPad`): joins the parade, `10 + 2 × parade` points, song +1, `note` event, `colorLeft−−`. When it hits 0 and the song is not done: new colour = rng pick among the 3 other kinds, `colorLeft = colorEvery`, `colorChanges++`, event `color {kind, prev}`; then, if fewer than `matchOnField` field stars have the new colour, the oldest non-matching ones (idle / spawn first, then booping) switch kind: `fromKind` = old kind, `recolor` = 1 → 0 over `recolorTime` 0.5 s, event `recolor {id, x, y, kind, from}`. The song-finishing star never changes the colour. Regrabs and golden stars don't count toward `colorLeft`.
-- **Wrong colour** (idle / spawn star of another kind, distance < heroR + `boopPad` — smaller than the pick radius, so grazing is forgiven; not while diving): `state 'boop'` for `boopTime` 0.9 s (playtest 2026-12-02; was 0.6):
-  - impulse away from Kiko: `boopSpeed` 150 px/s + her velocity component along the push (150–300 px/s), a hop `vz` = `boopVz` 120 with g = `boopG` 700 (apex ≈ 10 px, 0.34 s in the air);
-  - water drag `boopFric` 4.5/s (skids ≈ 35–65 px), the full wind, bounces off the shore (restitution `boopBounce` 0.6), pushed out of the avoid circles;
-  - it cannot be touched while booping; after `boopTime` (and once it is back on the water) it settles to `idle`;
-  - Kiko: `oops` = `oopsTime` 0.35 s ('ouch' frame), speed × `oopsDip` 0.8. `w.wrongs++`, score −= `wrongPoints` (Easy/Normal 0, Hard 10, never below 0). Event `wrong {x, y, kind, id, points (0 or negative), color}`. **No heart is lost.**
-- **New level**: `w.color` = rng pick, `colorLeft = colorEvery`, event `color {kind, prev: −1}` (emitted at `startLevel`, after `biome`).
+## 4. Gems
+- `notesOnField` gems in the sky (Easy 3, Normal 4, Hard 4); loose gems don't count. Each spawn is a random `kind` 0..3
+  (looks only; **every gem can be caught**). Spawn spot: ≥ `spawnMinDist` from Fen (capped at 0.4 × the short arena side + 40),
+  ≥ `spawnEdge` 40 px inside, ≥ 30 px from the tail, ≥ 70 px from other gems, outside the avoid circles; 0.3 s `spawn`, then `idle`.
+- **Catch** (distance < heroR + `pickPad`): joins the tail, `10 + 2 × tail` points, song +1, `note` event. Re-catch of a
+  loose gem: 5 points, `regrab` + `note {regrab: true}`.
+- **Wind**: idle / spawning gems drift at `windStarMul` 0.25 × wind (Normal Neptune ≤ 8 px/s: they wander but are easy to
+  catch); they never leave the `spawnEdge` margin (a gem already closer is just not pushed further out) and never enter the
+  avoid circles. Loose gems get the full wind.
 
-## 5. Wind (Windy Cove, biome 2 only)
-- `w.wind {x, y, strength}` px/s eases toward a gust target with a first-order lag (`windEase` 0.8/s: |Δwind| per step ≤ |target − wind|·(1 − e^(−0.8·h)), never a snap). A new target every `gustEvery` 5–8 s (rng; the first `gustFirst` 0.8–1.6 s after `startLevel`): any direction, strength `windMin`–1 × `windPush` (Easy 14, Normal 24, Hard 34 px/s; Kiko swims 105 / 150 / 185). Event `gust {x, y, strength}` with x, y = the new **target** vector (for the windsock / weather).
-- Kiko drifts (§2). Idle / spawning stars drift at `windStarMul` 0.25 × wind; they never leave the `spawnEdge` margin (a star already closer is just not pushed further out) and never enter the avoid circles. Loose and booping stars get the full wind.
-- Other levels: wind = (0, 0) every step and no `gust` events (tested). In `dead` the target eases back to 0.
-- Tested: bounded by windPush, smooth, gusts 5–8 s apart, directions vary; 10 min of random steering with Hard gusts: Kiko never leaves the arena, never pinned on the shore; 60 s of strong wind into a corner with an avoid circle: stars stay inside the margin and out of the circle.
+## 5. Wind — the twist (every planet)
+| Quantity | Value | Why |
+|---|---|---|
+| base `windPush × windBiomeMul[planet]` | Normal 24 × [0.6, 1, 1.15, 1.3] = 14.4 / 24 / 27.6 / 31.2 px/s; Easy 13 → 7.8 … 16.9; Hard 34 → 20.4 … 44.2 | gentle Moon, steady Mars, gusty Saturn, strongest Neptune; ≤ 25 % of Fen's speed |
+| level start | a light breeze `windBreeze` 0.35 × base, random direction; `w.wind` eases into it (a new game starts in it) | the first seconds are calm |
+| gust strength | `windMin`..1 (0.6–1) × base, rng | |
+| gust direction | previous target ± U(`gustTurnMin` 60°, 180°) | a change is always visible on the windsock |
+| gust timing | first `gustFirst` 2–3 s after `go`, then every `gustEvery` 6–9 s; the clock runs **only while `playing`** | |
+| warning | `gustLead` 1.5 s before: `w.windNext` = the gust, `w.gustWarn` counts 1.5 → 0, event `gustwarn {x, y, strength, lead}` | Breezy turns and puffs his cheeks; a child sees it coming |
+| gust | event `gust {x, y, strength}` (= windNext), `w.gusts++`, the target becomes windNext | |
+| easing | `w.wind += (target − wind)·(1 − e^(−windEase·h))`, `windEase` 1.2/s (63 % in 0.83 s, 95 % in 2.5 s) | never snaps: tested |Δwind| per step = gap·(1 − e^(−1.2/120)) exactly, also across level changes |
+| outside play | no gusts or warnings in `ready` / `cleared` / `dead`; a warning pending when a level is cleared (or lost) is cancelled at once (`gustWarn` 0); in `dead` the wind eases to 0 | |
+
+`w.windNext` is only meaningful while `w.gustWarn > 0`; otherwise it holds the last gust (or the breeze at a level start).
+`w.gustNow(angle?)` (debug / `FK.debug.gustNow`) starts a warning now (gust in 1.5 s), optionally in a given direction (rad).
 
 ## 6. Levels
-- `startLevel(i)`: level = i % 4 (`FK.BIOMES` = Sunny Beach, Rainy Lagoon, Windy Cove, Snowy Hot Spring), lap = ⌊i/4⌋, song = `songTargets[level] + songPerLap·lap` (cap 40). New colour, calm wind. `ready` 1.2 s → `go` → `playing`.
-- Song done → `songdone` + `cleared {bonus = hearts·100, level}` → hearts + `healOnClear`; all stars removed; after 2.4 s → next level. Last heart → `dead {score}`.
+- `startLevel(i)`: planet = i % 4 (`FK.BIOMES` = Moon Meadow, Mars Sunset, Saturn Rings, Neptune Night), lap = ⌊i/4⌋,
+  song = `songTargets[planet] + songPerLap·lap` (cap 40), new breeze and gust clock. `ready` 1.2 s → `go` → `playing`.
+- Song done → `songdone` + `cleared {bonus = hearts·100, level}` → hearts + `healOnClear`; all gems removed; after 2.4 s →
+  next planet (event `biome`). Last heart → `dead {score}`.
+- Events, in full: `start`, `biome {biome, level, lap}`, `go {level}`, `note {x, y, kind, worth, points, song, index, regrab}`,
+  `regrab {x, y, worth}`, `bonk {x, y, hearts, lost}`, `bounce {x, y}`, `flip {x, y}` (hop take-off), `land {x, y}`,
+  `flipready`, `loosegone {x, y}`, `songdone {level}`, `cleared {bonus, level}`, `dead {score}`,
+  `gustwarn {x, y, strength, lead}`, `gust {x, y, strength}`. A reset emits `start`, `biome`.
 
 ## 7. Weather (`FK.Weather`)
-Fixed 1/60 s steps, deterministic for any dt partition (with the same env), catch-up capped at 5 s per call. Counts scale with the canvas area (×0.6…×1.6; `fixed` emitters with √area ×0.75…×1.3). Hard cap 158 (fx ≤ 40); tested for 6 sizes incl. 720×1600 × 4 weathers with all bursts every 1.3 s, a dive every 1.7 s and weather switches back and forth: worst 136. Hand-over between weathers: new particles fade in over 2 s, old ones fade out.
+Fixed 1/60 s steps, deterministic for any dt partition (same env), catch-up capped at 5 s per call. Counts scale with the
+canvas area (×0.6…×1.6; `fixed` emitters with √area ×0.75…×1.3). Hard cap 158 (fx ≤ 40); tested for 6 sizes incl.
+720×1600 × 4 planets with all bursts every 1.3 s, a hop every 1.7 s, 44 px/s gusts and planet switches: worst
+100 / 96 / 138 / 127 (Moon / Mars / Saturn / Neptune). Hand-over between planets: new particles fade in over 2 s, old ones out.
 
-**Size / aspect convention**: `size` = drawn **width**. Square sprites: size × size, `w = h = 0`. Non-square sprites also carry `w`, `h` (px to draw, aspect included): `drop` (16×48) `w = size, h = 3·size`; `streak` (96×16) `w ≈ size, h = size/6` (w breathes 0.75–1.1 × size over its life). `Weather.ASPECT = {drop: 3, streak: 1/6}`. `additive: true` (glint, twinkle sparkle) = draw with `'lighter'`.
+**Wind**: `env.wind` (pass `w.wind`) smoothed at 1.5/s (air has inertia); below 10 px/s an internal 10–16 px/s breeze is
+blended in. **Everything follows it.** **Size convention**: `size` = drawn width; only `streak` (96×16) carries `w ≈ size`,
+`h = size/6`, `rot` = wind direction. `additive: true` (glints, twinkles) = draw with `'lighter'`.
 
-| Weather | Emitters at 960×540 | Motion |
+| Planet | Emitters at 960×540 | Motion |
 |---|---|---|
-| Sunny Beach | 12 `glint` (back, additive), 6 `petal`, 3 `sparkle` twinkles | glints: fixed spots drifting 0–3 px/s, scale 0.45–1.1 and alpha pulse² at 1.6–3.2 rad/s; at the bottom of a pulse (invisible) 35 % jump to a new spot. Petals float **on** the water: eased random drift (≤ 10 px/s, water drag 0.6/s) + 0.3 × wind, slow spin ±0.3 rad/s + rocking 0.18 rad, bob (y ±1.6 px/s sway, size ±6 %), wrap. Twinkles: wait 1–3.5 s, pop 0.6–0.85 s (grow, spin, fade), elsewhere |
-| Rainy Lagoon | 30 back + 9 front `drop`s (each one becomes its own `ripple`) | a drop falls at 600–750 (back) / 780–900 (front) px/s with a slant of 6–10° (+ breeze), `rot = atan2(−vx, vy)` so the streak points along its fall, to a random landing point on the screen; there it turns into a `ripple` ring (back layer) growing 6 → 34 px (ease-out) while alpha fades (1 − u)^1.5 over 0.7 s, then a new drop starts above the screen. Drops + rings are one bounded pool |
-| Windy Cove | 8 back + 3 front `leaf`, 7 `streak` | wind = `env.wind` (the world's), smoothed (1.5/s); when calm (< 10 px/s) an internal 10–16 px/s breeze is blended in. Leaves: velocity eases (air drag 1.2/s) to (28 + 3.2·strength)·(0.6 + 0.4·depth) px/s along the wind (24 px/s wind → ≈ 100 px/s), a pendulum swing across the wind, spin + tumble (flipX) faster in a strong wind; they re-enter from the upwind edges. Streaks slide along the wind at (50 + 5·strength) px/s, `rot` = wind direction, alpha fades in/out over 1.2–2.2 s and scales with strength |
-| Snowy Hot Spring | snow 24 far / 15 mid / 6 front, steam 6 back + 2 front | snow: 3 depth layers, fall 14–22 / 26–36 / 44–58 px/s, size ∝ depth, pendulum sway, 0.3 × depth × wind drift. Steam: a wisp at a random spot on the water, first puff 18–28 px/s slows by drag (0.6/s) to a steady buoyant rise of 10–14 px/s, grows ×2.2, curls (sideways sine with growing amplitude + spin), fades in (15 % of life) and out, life 3–5 s, then rises again elsewhere |
+| Moon Meadow | 12 `glint` (back, additive), 6 + 2 `wisp` (back / front), 3 `sparkle` twinkles, ≤ 4 `streak` | glints: fixed spots + 0.08 × wind, scale 0.45–1.1 and alpha pulse² at 1.6–3.2 rad/s, at the bottom of a pulse 35 % hop to a new spot. Wisps: velocity eases (air drag 0.8/s) to (0.6 + 0.4·depth) × wind + a slow ±6 px/s wander, breathing size ±7 %, wrap. Twinkles: wait 1–3.5 s, pop 0.6–0.85 s |
+| Mars Sunset | 14 back + 4 front `dust`, 7 `seed`, ≤ 5 `streak` | dust ("tumble"): velocity eases (1.2/s) to (16 + 2.6·|wind|)·(0.6 + 0.4·depth) along the wind, a swing across it, slow spin; enter upwind. Seeds ("sway"): carried at (10 + 1.6·|wind|), a buoyant bob, a pendulum swing ±0.35–0.6 rad (`rot`) leaning downwind |
+| Saturn Rings | 8 back + 3 front `ringbit`, ≤ 8 `streak`, 5 `glint` | ring bits: like dust but (28 + 3.2·|wind|), spin and a flipX tumble that speed up with the wind |
+| Neptune Night | `snow` 20 far / 12 mid / 5 front, 10 `glint` (additive), ≤ 7 `streak` | ice: 3 depth layers, fall 14–22 / 26–36 / 44–58 px/s, size ∝ depth, pendulum sway, drift (0.3 + 0.6·depth) × wind.x and 0.4·depth × wind.y; in a strong side wind new flakes enter from the upwind side |
+| every planet | `streak`s | count = full × clamp(|wind| / 30, 0.2, 1) (extra ones fade out over 1 s), slide along the wind at (50 + 5·|wind|) px/s, alpha × clamp(0.2 + |wind|/30, 0.2, 1) |
 
-`ambient`: sunny warm gold 0.04 / fog 0; rain grey-blue 0.08 / 0.05; wind teal 0.04 / 0.02; snow cool blue 0.07 / 0.06; blended during the hand-over.
+`ambient`: moon lilac (190,170,255) 0.05 / fog 0.02; mars warm pink (255,160,150) 0.05 / 0.03; saturn gold (255,210,120)
+0.04 / 0.02; neptune deep blue (20,50,110) 0.10 / 0.05; blended during the hand-over.
 
-**Kiko and bursts** (`update(dt, {hero, wind})`, fx particles have `biome −1`):
-- a trail `ripple` every 0.25 s while she swims on the surface (speed > 25), 12 px behind her, 10 → ~31 px over 0.8 s;
-- `bubble`s 12/s while she is under (z > 6): pop up around her, drift with drag, swell, pop;
-- **dive and surfacing are detected from `hero.jump`**: a `splash` crown (6 / 5 droplets) + 2 staggered ripple rings. The renderer does **not** need to call `burst` for `flip` / `land`.
-- `burst(sprite, x, y, n ≤ 12)`: `'splash'` (droplets outward + up 110–170 px/s, gravity 520, fade 0.45–0.6 s), `'ripple'` (rings 8 → 38–52 px, 0.14 s apart), `'bubble'`, `'sparkle'`, `'smoke'` (soft puffs rising 45–75 px/s with drag, growing ×2.4, fade in then out over 1.3–1.9 s; untinted — the renderer tints it). The reef name `'sand'` maps to `'splash'`; anything else to `'sparkle'`.
+**Fen and bursts** (`update(dt, {hero, wind})`, fx particles have `biome −1`):
+- a `wisp` puff ("wispfx", back) every 0.3 s while she flies at cruise height (speed > 25, z ≤ 6), 16 px behind her cloud;
+  it drifts back, grows ×1.7 and fades in 0.8 s, carried by half the wind;
+- **hop take-off and landing are detected from `hero.jump`**: a `puff` burst (6 / 5) + an air `ripple` ring (1 / 2). The
+  renderer does **not** burst for `flip` / `land`.
+- `burst(sprite, x, y, n ≤ 12)`: `'puff'` (soft clouds pushed out 40–90 px/s in a flattened ring, drag 3/s, grow ×1.8,
+  fade in 0.1 then out over 0.6–0.9 s, + half the wind), `'ripple'` (rings 8 → 40–52 px, 0.14 s apart), `'sparkle'`,
+  `'wisp'`; anything else → `'sparkle'`.
 
 ## 8. Bot (`FK.Bot`)
 Uses only `setDir` / `action`; thinks every 0.05 s + (1 − skill)·0.25 s.
-1. **Target**: only stars of `w.color`, loose stars (any colour) or a golden star; lowest `d/v + |Δθ|/turnRate` (+ a loop penalty inside the turning circle), loose ×0.6, 25 % hysteresis.
-2. **Rollouts**: 7 turn rates over 0.35 + 0.45·skill s with the world's eased turn, bounce model **and the wind drift**. Danger = a parade star within bonkR + margin (cost 1e5); **other-colour idle stars are obstacles** within heroR + boopPad + 6 + 6·skill (cost 2e4). Cost = closest approach to the target + a small turn penalty.
-3. **Dive** if the best line still bonks within 0.32 s and a dive clears it. Aim noise 0.3·(1 − skill) rad.
-`bot.stats`: thinks, flips, trailFlips, notes, bonks, **wrongs**, golds, goldMissed, goldChases, levels, maxLevel. Skill 1 boops ≈ 0.07 / min on Normal (1–2 per 40 min in the unit test).
+1. **Target**: the gem with the lowest `d/v + |Δθ|/turnRate` (+ a loop penalty inside the turning circle), loose ×0.6
+   (skipped if it would vanish first), 25 % hysteresis. The target carries its wind drift velocity (0.25× / 1× wind).
+2. **Rollouts**: 7 turn rates over 0.35 + 0.45·skill s with the world's eased turn, bounce model **and the wind drift** (the
+   wind is eased toward its target inside the rollout, switching to `windNext` when the announced gust lands within the
+   look-ahead). Danger = a tail gem within bonkR + margin (cost 1e5). Cost = closest approach to the target + a turn penalty.
+3. **Hop** if the best line still bonks within 0.32 s and a hop clears it. Aim noise 0.3·(1 − skill) rad.
+`bot.stats`: thinks, flips, trailFlips, notes, bonks, regrabs, gusts, levels, maxLevel.
 
 ## 9. CONFIG (normal) and difficulty overrides
 | Key | Normal | Easy | Hard | Why |
 |---|---|---|---|---|
 | speed0 / speedPerBiome / speedMax / speedLapMul | 150 / 6 / 230 px/s / 1.08 | 105 / 4 | 185 / 7 / 330 / 1.15 | ≈ 6 s to cross on Normal |
 | turnRate / turnGain / turnEase | 4.2 rad/s / 9 / 12 | | 3.6 | radius ≈ 36 px |
-| trailSpacing / safeNeck / bonkR / edgeSafe | **20 / 8** / 14 / 36 px | **20 / 8** / 12 / 40 | 26 / 3 / 18 / 0 | sim 2026-12-02: 22 → 20 halves a kid's bonks now that every song point is a parade star |
-| heartsMax / invulnTime / healOnClear | 3 / 1.5 s / 1 | 5 / 1.8 | – / 1.2 / 0 | |
-| jumpTime / jumpHeight / flipRecharge | 0.65 s / 28 px / 3 s | 0.8 / – / 2.4 | | |
-| **notesOnField / matchOnField** | **5 / 3** | **4 / 3** | **5 / 2** | DESIGN said 4/2, 3/2, 4/1; sim: those made levels 30–40 % too slow (kid Normal level 4 63 s, casual Hard 71 s). Still 2 / 1 / 3 wrong-colour stars on the water |
-| **colorEvery** | **4** | **3** | **3** | DESIGN |
-| **boopPad** (boop radius) | **6** (20 px) | **2** (16) | **8** (22) | pick radius 30 / 36 / 30: grazing is forgiven |
-| **wrongPoints** | **0** | **0** | **10** | floor 0 |
-| boopTime / boopSpeed / boopVz / boopG / boopFric / boopBounce | 0.9 s / 150 (+60 sideways) px/s / 120 / 700 / 4.5 /s / 0.6 | | | playtest 2026-12-02: pushed sideways out of her path; no repeat boop of the same star until she is clear (`_lastBoop`) |
-| oopsTime / oopsDip / recolorTime | 0.35 s / 0.8 / 0.5 s | | | DESIGN |
-| **windPush** / windMin / windEase / gustEvery / gustFirst / windStarMul / windBiome | **24** px/s / 0.6 / 0.8 /s / 5–8 s / 0.8–1.6 s / 0.25 / 2 | **14** | **34** | DESIGN |
-| spawnMinDist / pickPad | 160 / 16 px | 110 / 22 | 180 / – | sweeps: spawn distance barely changes the pace once 3 stars match |
-| songTargets / songPerLap / songMax | 10, 12, 14, 16 / 2 / 40 | 8, 10, 12, 14 / 1 | 16, 20, 24, 28 / 3 | REQUIREMENT |
+| trailSpacing / safeNeck / bonkR / edgeSafe | 20 / 8 / 14 / 36 px | 20 / 8 / 12 / 40 | 26 / 3 / 18 / 0 | a long tail without many bonks for a 6-year-old |
+| heartsMax / invulnTime / healOnClear | 3 / 1.5 s / 1 | 5 / 1.8 | – / 1.2 / 0 | REQUIREMENT |
+| jumpTime / jumpHeight / flipRecharge | 0.65 s / 28 px / 3 s | 0.8 / – / 2.4 | | REQUIREMENT (longer hop on Easy) |
+| notesOnField / spawnMinDist / pickPad | 4 / 160 px / 16 px | 3 / 110 / 28 | 4 / 180 / – | every gem catchable: 4 keeps the pace of the old "3 matching of 5" |
+| songTargets / songPerLap / songMax | 10, 12, 14, 16 / 2 / 40 | 8, 9, 10, 11 / 1 | 16, 20, 24, 28 / 3 | REQUIREMENT (Easy shorter) |
 | notePoints / notePerTrail / regrabPoints / clearBonusPerHeart | 10 / 2 / 5 / 100 | | | REQUIREMENT |
 | looseLife | 4 s | 5 | 3.5 | |
-| goldFirst | **1e9 (off)** | 1e9 | 1e9 | the golden star is not in this game |
+| **windPush** / windBiomeMul | **24** px/s / 0.6, 1, 1.15, 1.3 | **13** | **34** | DESIGN §5.1 |
+| windMin / windBreeze / windEase | 0.6 / 0.35 / 1.2 /s | | | DESIGN |
+| gustEvery / gustFirst / gustLead / gustTurnMin | 6–9 s / 2–3 s / 1.5 s / 60° | | | DESIGN |
+| windStarMul | 0.25 | | | idle gems wander, never run away |
+| flutterMax / flutterGain / flutterK / flutterDamp / flutterWave / flutterHz | 9 px / 0.25 s / 60 /s² / 7 /s / 2.2 px / 1.6 Hz | | | tail streams ≈ 3.6 (Moon) … 7.8 px (Neptune) at the tip on Normal |
 | readyTime / clearTime / step | 1.2 / 2.4 / 1/120 s | | | |
 
-## 10. Tuning results (2026-12-02)
-Player models (`node tests/sim/players.js quick 30 8`, landscape 960×540, 8 min cap): **kid** = 5–6-year-old: finger on the nearest star of the flower colour (or a loose one), but each time it picks a new star it is **confused 20 % of the time and goes for the nearest star of any colour** (so boops happen); keeps that star until it is gone, the colour changes or 3 s pass; never steers around other-colour stars; 350–600 ms reaction, ±25° aim, finger holds / drags every ~8 s, notices the parade 35 % of the time. **casual** = adult: matching stars by travel time, plans around the parade *and* other-colour stars. **spam** = casual + dive every frame. Models play about 1.5–2× faster than real children, so model times × 1.5–2 ≈ real.
+## 10. Tuning results (2026-12-18)
+`node tests/sim/players.js quick 30 8` (landscape 960×540, 8 min cap; `tests/sim/results/players-quick.md`). **kid** =
+5–6-year-old: finger on the nearest gem, keeps it ≤ 3 s, 350–600 ms reaction, ±25° aim, holds / drags the finger every ~8 s,
+notices the tail 35 % of the time, does not allow for the wind. **casual** = adult planner. **spam** = casual + hop every frame.
+Models play about 1.5–2× faster than real children.
 
-| Diff | Model | Died ≤ 8 min | Clear level 1 / 2 / 3 / 4 | s per level (median) sunny / rain / wind / snow | Level-1 s p10/p50/p90 | Bonks/min | Boops/min (per 100 stars) |
-|---|---|---|---|---|---|---|---|
-| easy | kid | 0/30 | 100 / 100 / 100 / 100 % | 28 / 33 / 40 / 47 | 19 / 28 / 38 | 0.42 | 1.38 (7.4) |
-| easy | casual | 0/30 | 100 % all | 16 / 21 / 25 / 26 | 13 / 16 / 20 | 0.02 | 0.09 (0.3) |
-| normal | kid | 12/30 (10 of them in level 8, lap 2) | 100 / 97 / 97 / 93 % | 34 / 40 / 45 / 51 | 25 / 34 / 43 | 0.38 | 3.04 (16.4) |
-| normal | casual | 0/30 | 100 % all | 17 / 20 / 24 / 28 | 15 / 17 / 20 | 0.06 | 0.58 (1.6) |
-| hard | kid | 30/30 | 47 / 0 / 0 / 0 % | 69 / – | 60 / 69 / 108 | 1.65 | 5.00 (33) |
-| hard | casual | 20/30 (mostly lap 2) | 100 / 100 / 93 / 83 % | 32 / 39 / 49 / 55 | 28 / 32 / 37 | 0.40 | 1.49 (4.8) |
-| any | spam | ≈ casual | | | | | diving every frame gives no advantage |
+| Diff | Model | Died ≤ 8 min | Clear planet 1 / 2 / 3 / 4 | s per planet (median) moon / mars / saturn / neptune | Planet-1 s p10/p50/p90 | Bonks/min |
+|---|---|---|---|---|---|---|
+| easy | kid | 0/30 | 100 % all | 24 / 28 / 28 / 33 | 17 / 24 / 27 | 0.08 |
+| easy | casual | 0/30 | 100 % all | 16 / 18 / 20 / 24 | 12 / 16 / 21 | 0.00 |
+| normal | kid | 4/30 (lap 1–2) | 100 / 100 / 100 / 97 % | 31 / 36 / 43 / 48 | 24 / 31 / 37 | 0.38 |
+| normal | casual | 0/30 | 100 % all | 15 / 19 / 22 / 24 | 14 / 15 / 18 | 0.06 |
+| hard | kid | 30/30 | 73 / 3 / 0 / 0 % | 54 / 55 / – / – | 42 / 54 / 78 | 1.81 |
+| hard | casual | 27/30 (mostly lap 2–3) | 100 / 100 / 83 / 67 % | 25 / 32 / 38 / 45 | 21 / 25 / 28 | 0.63 |
+| any | spam | ≈ casual | | | | hopping every frame gives no advantage |
 
-Bots (`node tests/sim/run.js 12 10`): easy and normal 0/12 deaths for skill 0.4–1, level 1 in 18–22 s, ≤ 0.43 boops/min; hard skill 0.4: 5/12 died, 36 / 47 / 62 / 79 s per level; hard skill 0.7 / 1: 0/12, 34–59 s per level.
+- **Normal, Moon Meadow** is cleared 30/30 by the kid model (median 31 s → ≈ 45–60 s for a real 6-year-old). **Easy**:
+  0 deaths, 0.08 bonks/min; a **toddler** model (3–4 y: 0.6–1 s reaction, ±40°, never looks at the tail) clears all four
+  Easy planets in 20/20 games, 40 / 47 / 48 / 48 s each, 0.21 bonks/min, no deaths (`playtest.js pacing 20 8`,
+  `tests/sim/results/playtest-pacing.md`).
+- **The wind is fair**: 31 of 81 kid bonks on Normal came ≤ 2.5 s after a gust ≈ the 33 % expected by chance (gusts every
+  7.5 s), so gusts don't cause bonks; the longest "pinned" stretch (on a bank, wind into it, < 40 px moved) in 270 games was
+  0.4 s. Sweep (`sweep.js`, kid Normal): windPush 18 / 24 / 30 changes level times by only a few seconds.
+- **Hard** is clearly harder than in the sister game (casual 27/30 died within 8 min, mostly lap 2–3): the wind blows in every
+  level. Left as is (Hard is for grown-ups); `windPush` 30 on Hard would be the first knob if the playtest wants it easier.
+- Bots (`run.js`): skill 1 clears the Moon on Normal 50/50 (median 18 s), survives 10 min on every difficulty.
 
-- **Normal level 1** is cleared 30/30 by the kid model (median 34 s → ≈ 50–70 s for a real 6-year-old), levels 1–4 in 34–51 s model time (≈ 50–100 s real).
-- **Easy** is very forgiving: 0/30 deaths in 8 min, every level of lap 1 cleared, 1.4 boops/min (each one only a wobble).
-- **Boops**: with the 20 % confusion the kid boops ≈ 3 times a minute on Normal; a kid that never mixes colours still boops ≈ 1.7/min (it doesn't steer around stars). The skill-1 bot almost never boops.
-- **Bonks** were the surprise: the reef game's kid bonked 0.05/min only because the golden star (worth 5) kept parades short. With every song point a real star, a reef-like config bonks 0.6/min. Neck / bonk radius changes did nothing; `trailSpacing` 22 → 20 halved it (Normal 0.64 → 0.30 in the sweep).
-- Sweeps: `tests/sim/results/sweep-kid-land-sw*.md` (Normal / Easy), `sweep-casual-land-sw4.md` (Hard); a sweep takes a JSON file `{diff: {variant: {overrides}}}` via `SWEEP=file.json node tests/sim/sweep.js N model`.
-
-## 11. Contract additions (beyond DESIGN §5.1–5.4)
-- World: `w.colorChanges`, `w.colorEvery`, `w._windT` (gust target), `w._gustT` (s to the next gust), `w.arena`, `w.avoid`, `w.levelsCleared`, `w.regrabs`, `w.levelInfo(i)`, `w.pathPoint(d, out)`, `w.bounceHeading(...)`, `w.inEdgeZone(x, y)`, `w.goldStar()`, `w.goldNow()`; `getState()` adds `color, colorLeft, colorEvery, colorChanges, wrongs, wind {x,y,strength}`, `hero.oops`.
-- Notes: `recolor` (1 → 0) **and `fromKind`** (the kind before a recolor, for the shimmer cross-fade); `state 'boop'` uses `life` (s left), `vx, vy, z, vz`.
-- Events: `color {kind, prev}`, `recolor {id, x, y, kind, from}`, `wrong {x, y, kind, id, points, color}` (`points` is 0 or negative: the amount actually taken), `gust {x, y, strength}` (x, y = target vector, px/s). `biome` → `color` order at a level start.
-- Weather: `update(dt, {hero, wind})` (pass `w.wind`), `wind {x,y,strength}` (alias `current`), `burst(sprite, x, y, n)`, particle `w`, `h` (drop / streak), `additive`, `Weather.ASPECT`, `Weather.FX_MAX`, `fullCount(b)`, `stats()` (+ `fx`), `Weather.SPRITES`, `Weather.BIOMES`, `Weather.MAX`. Particle kinds: `glint, float, twinkle, rain, tumble, streak, sink, steam, ripplefx, bubblefx, splash, sparkle, smoke`. Dive / surface splashes are automatic (from `hero.jump`).
-
-## 12. Playtest changes (2026-12-02, see docs/reports/playtest.md)
-- Boop: impulse = 0.45 × away + 0.89 × sideways (the side of her path the star is on), speed `boopSpeed + 60 + her forward speed`, `boopTime` 0.9; `w._lastBoop` = the star just booped, ignored until Kiko is more than 2 × the boop radius away. Repeat boops 15–27 % → 0 %.
-- Pointer steering: if the target is inside Kiko's turning circle on its side (radius = speed / turnRate), she keeps her heading until it is not, instead of orbiting the finger. `targetDead` 56 on Normal / Hard (48 on Easy).
-- Easy: `songTargets` [8, 9, 10, 11], `pickPad` 28.
+## 11. Contract notes for the integrator
+- Removed: `w.color`, `w.colorLeft`, `w.colorEvery`, `w.colorChanges`, `w.wrongs`, `w.golds`, `w.goldMissed`, `w.goldStar()`,
+  `w.goldNow()`, `hero.oops`, note `gold` / `recolor` / `fromKind`, state `'boop'`, events `color`, `recolor`, `wrong`,
+  `gold`, `goldspawn`, `goldhide`; CONFIG `colors`, `colorEvery`, `matchOnField`, `boop*`, `oops*`, `wrongPoints`,
+  `recolorTime`, `windBiome`, `gold*`.
+- New: `w.windNext`, `w.gustWarn`, `w.gusts`, `w.gustNow(angle?)`, trail `sx`, `sy`, events `gustwarn`, `gust`;
+  `levelInfo(i).wind`; `getState()` = `{state, level, biome, biomeName, lap, time, levelTime, score, hearts, heartsMax, song,
+  songTarget, trail, notes, notesTotal, bonks, flips, regrabs, levelsCleared, wind, windNext, gustWarn, gusts, gustIn,
+  hero {x, y, heading, speed, z, flip, dizzy, invuln, frame}}`.
+- Weather: `burst()` takes `'puff' | 'ripple' | 'sparkle' | 'wisp'` (old `'splash'`, `'smoke'`, `'sand'`, `'bubble'` now give a
+  sparkle); `Weather.SPRITES` = `glint wisp dust seed ringbit snow streak ripple sparkle puff`; `Weather.ASPECT = {streak: 1/6}`
+  (no more `drop`); `Weather.NAMES` = `moon mars saturn neptune`. Particle kinds: `glint, drift, twinkle, tumble, sway, streak,
+  sink, ripplefx, wispfx, puff, sparkle`.
+- Other: `w.arena`, `w.avoid`, `w.levelsCleared`, `w.regrabs`, `w.levelInfo(i)`, `w.pathPoint(d, out)`,
+  `w.bounceHeading(...)`, `w.inEdgeZone(x, y)`, `w._windT` (current gust target).

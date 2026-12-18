@@ -25,7 +25,7 @@ function runGame(job) {
     }
   }
   return { t, score: w.score, cleared: w.levelsCleared, dead: w.state === 'dead', bonks: w.bonks,
-    golds: w.golds, goldMissed: w.goldMissed, wrongs: w.wrongs, flips: w.flips, lap0, l1 };
+    regrabs: w.regrabs, gusts: w.gusts, flips: w.flips, lap0, l1 };
 }
 
 if (process.argv[2] === '--worker') {
@@ -49,7 +49,7 @@ if (process.argv[2] === '--worker') {
     const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
     const f = (v, d) => isFinite(v) ? v.toFixed(d === undefined ? 0 : d) : '–';
     let md = `# Sim results — ${N} rounds per cell, ${maxMin} min cap (FK.Bot sees everything; a 6-year-old plays roughly like skill ≤ 0.4, about 2× slower)\n\n`;
-    md += '| Diff | Skill | Survival min (median) | Died ≤ cap | Levels cleared (median) | Clear level 1 | Level 1 s (median) | s per level, lap 1: sunny / rain / wind / snow | Bonks/min | Dives/min | Boops/min | Score (median) |\n';
+    md += '| Diff | Skill | Survival min (median) | Died ≤ cap | Levels cleared (median) | Clear level 1 | Level 1 s (median) | s per level, lap 1: moon / mars / saturn / neptune | Bonks/min | Hops/min | Gusts/min | Score (median) |\n';
     md += '|---|---|---|---|---|---|---|---|---|---|---|---|\n';
     let i = 0;
     for (const diff of DIFFS) for (const skill of SKILLS) {
@@ -59,7 +59,7 @@ if (process.argv[2] === '--worker') {
         `${rs.filter(r => r.l1 !== null).length}/${N} | ${f(med(rs.map(r => r.l1)))} | ` +
         `${[0, 1, 2, 3].map(z => f(med(rs.map(r => r.lap0[z])))).join(' / ')} | ` +
         `${f(rs.reduce((a, r) => a + r.bonks, 0) / mins, 2)} | ${f(rs.reduce((a, r) => a + r.flips, 0) / mins, 1)} | ` +
-        `${f(rs.reduce((a, r) => a + r.wrongs, 0) / mins, 2)} | ${f(med(rs.map(r => r.score)))} |\n`;
+        `${f(rs.reduce((a, r) => a + r.gusts, 0) / mins, 1)} | ${f(med(rs.map(r => r.score)))} |\n`;
     }
     md += `\n(${((Date.now() - t0) / 1000).toFixed(1)} s wall time)\n`;
     console.log(md);

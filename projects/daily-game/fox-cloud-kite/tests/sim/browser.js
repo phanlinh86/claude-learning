@@ -45,12 +45,12 @@ const server = http.createServer((q, r) => {
     }
     const errors = await page.evaluate(() => FK.debug.stats.errors || []);
     rows.push({ view: v.name, fps: frames0, maxLevel, simMin: (last.time / 60).toFixed(1), score: last.score, hearts: last.hearts, state: last.state,
-      bonks: last.bonks, golds: last.golds, goldMissed: last.goldMissed, maxParticles: maxP, maxFx, errors: errs.concat(errors).slice(0, 5) });
+      bonks: last.bonks, gusts: last.gusts !== undefined ? last.gusts : (last.world && last.world.gusts), maxParticles: maxP, maxFx, errors: errs.concat(errors).slice(0, 5) });
     await ctx.close();
   }
   await browser.close(); server.close();
-  let md = `# Browser bot run — ?bot=1&speed=16&autostart=1, ${secs} s real per viewport (headless Chromium)\n\n| Viewport | rAF fps | Sim min | Max level | Score | Hearts | Bonks | Gold | Max particles | Max fx | Errors |\n|---|---|---|---|---|---|---|---|---|---|---|\n`;
-  for (const r of rows) md += `| ${r.view} | ${r.fps} | ${r.simMin} | ${r.maxLevel} | ${r.score} | ${r.hearts} | ${r.bonks} | ${r.golds}/${r.golds + r.goldMissed} | ${r.maxParticles} | ${r.maxFx} | ${r.errors.length ? r.errors.join('<br>') : 'none'} |\n`;
+  let md = `# Browser bot run — ?bot=1&speed=16&autostart=1, ${secs} s real per viewport (headless Chromium)\n\n| Viewport | rAF fps | Sim min | Max level | Score | Hearts | Bonks | Gusts | Max particles | Max fx | Errors |\n|---|---|---|---|---|---|---|---|---|---|---|\n`;
+  for (const r of rows) md += `| ${r.view} | ${r.fps} | ${r.simMin} | ${r.maxLevel} | ${r.score} | ${r.hearts} | ${r.bonks} | ${r.gusts === undefined ? '–' : r.gusts} | ${r.maxParticles} | ${r.maxFx} | ${r.errors.length ? r.errors.join('<br>') : 'none'} |\n`;
   fs.mkdirSync(path.join(__dirname, 'results'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'results', 'browser.md'), md);
   console.log(md);

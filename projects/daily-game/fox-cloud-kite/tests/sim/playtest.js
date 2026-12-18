@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // Fen's Kite Kingdom — high-speed playtest harness (QA): pacing, survival, exploits, long-run stability.
 //
-//   node tests/sim/playtest.js <suite> [N] [maxMin]      suites: pacing | bots | exploits | stability | gold
+//   node tests/sim/playtest.js <suite> [N] [maxMin]      suites: pacing | bots | exploits | stability | arenas
 //   VARIANTS=file.json node tests/sim/playtest.js pacing N   → compares CONFIG override sets {label: {diff: {...}}}
 //
 // Reuses the player models of players.js (kid, kid-oblivious, casual, spam, circle, orbit, wallhug, edgedart, bot<S>)
 // and adds:
-//   toddler    age 3–4: 0.6–1.0 s reaction, ±40° aim, never looks at the parade, finger often still for 1.5–3 s,
-//              random flip taps every ~10 s, chases the golden star 90 % of the time.
-//   neverturn  no input at all (Kiko swims straight and bounces off the coral).
-//   flipcircle max-rate circle + flip mashing.
+//   toddler    age 3–4: 0.6–1.0 s reaction, ±40° aim, never looks at the kite tail, finger often still for 1.5–3 s,
+//              random hop taps every ~10 s.
+//   neverturn  no input at all (Fen flies straight, drifts with the wind and bounces off the cloud banks).
+//   flipcircle max-rate circle + hop mashing.
 //   cornercamp sits in a corner pointing into it (wall slide + bounces) — can it farm anything or get stuck?
 // Writes tests/sim/results/playtest-<suite>[-variants].md (+ .json). Report-only: game/ is never modified.
 'use strict';
@@ -24,7 +24,7 @@ class Toddler {
     // players.js Kid with toddler parameters: build it via makePlayer('kid') then patch its params
     this.inner = makePlayer(FK, w, 'kid', seed);
     Object.assign(this.inner.p, { delay: [0.6, 1.0], aim: 40, every: [0.3, 0.5], holdEvery: 5, hold: [1.5, 3],
-      tailAware: 0, flipOnDanger: 0, randomFlipEvery: 10, goldLove: 0.9 });
+      tailAware: 0, flipOnDanger: 0, randomFlipEvery: 10 });
   }
   get mode() { return this.inner.mode; }
   step(dt) { this.inner.step(dt); }
@@ -55,36 +55,23 @@ function runGame(job) {
   w.setArena(AR.a[0], AR.a[1], AR.a[2], AR.a[3], AR.avoid);
   const pl = player(FK, w, job.model, job.seed);
   const dt = job.dt || 1 / 60, maxT = job.maxMin * 60;
-  let t = 0, playT = 0, firstPt = null, maxTrail = 0, bad = 0, goldSpawnAt = null, lvGolds = 0, lvGoldStars = 0;
-  const lapT = [], goldLat = [], goldShare = [], hearts = [];
-  let goldCorner = 0, goldOutT = 0;
+  let t = 0, playT = 0, firstPt = null, maxTrail = 0, bad = 0, maxFlutter = 0;
+  const lapT = [], hearts = [];
   while (w.state !== 'dead' && t < maxT && !(job.stopAfter !== undefined && w.levelsCleared >= job.stopAfter)) {
     pl.step(dt); w.update(dt); t += dt;
     if (w.state === 'playing') playT += dt;
     if (w.trail.length > maxTrail) maxTrail = w.trail.length;
     const s = w.hero;
     if (!isFinite(s.x) || !isFinite(s.y) || !isFinite(w.score) || !isFinite(s.heading)) bad++;
-    const g = w.notes.find(n => n._g && n.state === 'flee');
-    if (g) {
-      goldOutT += dt;
-      const A = w.arena, m = 70;
-      if ((g.x < A.x0 + m || g.x > A.x1 - m) && (g.y < A.y0 + m || g.y > A.y1 - m)) goldCorner += dt;
-    }
+    for (const q of w.trail) { const L = Math.hypot(q.sx, q.sy); if (L > maxFlutter) maxFlutter = L; if (!isFinite(L)) bad++; }
     for (const e of w.drainEvents()) {
       if (e.type === 'note' && firstPt === null && !e.regrab) firstPt = w.levelTime;
-      if (e.type === 'goldspawn') goldSpawnAt = w.time;
-      if (e.type === 'gold') { if (goldSpawnAt !== null) goldLat.push(w.time - goldSpawnAt); lvGolds++; }
-      if (e.type === 'note' && !e.regrab) lvGoldStars += e.gold ? 5 : 1;
-      if (e.type === 'cleared') {
-        lapT[e.level] = w.levelTime; hearts[e.level] = w.hearts;
-        goldShare[e.level] = lvGolds;
-        lvGolds = 0; lvGoldStars = 0;
-      }
+      if (e.type === 'cleared') { lapT[e.level] = w.levelTime; hearts[e.level] = w.hearts; }
     }
   }
   return { t: playT, score: w.score, cleared: w.levelsCleared, dead: w.state === 'dead', level: w.level,
-    bonks: w.bonks, flips: w.flips, golds: w.golds, goldMissed: w.goldMissed, firstPt, lapT, goldLat, goldShare,
-    maxTrail, bad, pathLen: w._pathLen, goldCorner, goldOutT, regrabs: w.regrabs };
+    bonks: w.bonks, flips: w.flips, gusts: w.gusts, firstPt, lapT, maxFlutter,
+    maxTrail, bad, pathLen: w._pathLen, regrabs: w.regrabs };
 }
 
 /* ------------------------------ suites ------------------------------ */
@@ -113,7 +100,7 @@ function jobsFor(suite, N, maxMin, variants) {
     for (const diff of ['easy', 'normal', 'hard'])
       for (const m of ['neverturn', 'circle', 'flipcircle', 'orbit', 'wallhug', 'edgedart', 'cornercamp', 'spam']) add(m, diff, 'land');
     for (const m of ['wallhug', 'edgedart', 'cornercamp']) add(m, 'normal', 'ipad');
-  } else if (suite === 'gold') {
+  } else if (suite === 'arenas') {
     for (const arena of ['land', 'ipad', 'port', 'wide']) for (const m of ['bot1', 'casual', 'kid']) add(m, 'normal', arena, { stopAfter: 8 });
     for (const arena of ['ipad', 'port']) add('toddler', 'easy', arena, { stopAfter: 8 });
   } else if (suite === 'stability') {
@@ -130,9 +117,8 @@ function summarize(rs) {
     cleared: rs.map(r => r.cleared), firstPt: rs.map(r => r.firstPt),
     lap: [0, 1, 2, 3, 4, 5, 6, 7].map(z => rs.map(r => r.lapT[z])),
     lapN: [0, 1, 2, 3, 4, 5, 6, 7].map(z => rs.filter(r => r.lapT[z] !== undefined).length),
-    bpm: sum('bonks') / Math.max(1e-9, mins), fpm: sum('flips') / Math.max(1e-9, mins), golds: sum('golds'), goldMissed: sum('goldMissed'),
-    goldLat: rs.flatMap(r => r.goldLat), goldInS1: rs.filter(r => r.goldShare[0] > 0).length,
-    goldCorner: sum('goldCorner'), goldOutT: sum('goldOutT'),
+    bpm: sum('bonks') / Math.max(1e-9, mins), fpm: sum('flips') / Math.max(1e-9, mins), gpm: sum('gusts') / Math.max(1e-9, mins),
+    maxFlutter: Math.max(...rs.map(r => r.maxFlutter)),
     maxTrail: Math.max(...rs.map(r => r.maxTrail)), bad: sum('bad'), pathLen: Math.max(...rs.map(r => r.pathLen)),
     maxScore: Math.max(...rs.map(r => r.score)), maxLevel: Math.max(...rs.map(r => r.level)), regrabs: sum('regrabs')
   };
@@ -143,22 +129,17 @@ function report(suite, N, maxMin, jobs, out, wall, vname) {
   jobs.forEach((j, i) => { const k = [j.label, j.model, j.diff, j.arena].join('|'); if (!G.has(k)) G.set(k, []); G.get(k).push(out[i]); });
   const S = {}; for (const [k, rs] of G) S[k] = summarize(rs);
   let md = `# Playtest — suite \`${suite}\`${vname ? ' (variants ' + vname + ')' : ''}, ${N} rounds per cell, cap ${maxMin} min of play\n\n`;
-  if (suite === 'pacing' || suite === 'gold') {
-    md += '| Variant | Model | Diff | Arena | Died | First star s (p50/p90) | Clear S1/S2/S3/S4 | s per season lap 1 (median) | S1 s p10/p50/p90 | s per season lap 2 (median) | Gold in S1 | Bonks/min | Gold caught | Gold catch s (p50/p90) | Score (med) |\n|' + '---|'.repeat(15) + '\n';
+  if (suite === 'pacing' || suite === 'arenas') {
+    md += '| Variant | Model | Diff | Arena | Died | First gem s (p50/p90) | Clear moon/mars/saturn/neptune | s per planet lap 1 (median) | Moon s p10/p50/p90 | s per planet lap 2 (median) | Bonks/min | Hops/min | Gusts/min | Score (med) |\n|' + '---|'.repeat(14) + '\n';
     for (const [k, s] of Object.entries(S)) {
       md += `| ${k.split('|').join(' | ')} | ${s.dead}/${s.N} | ${f(P(s.firstPt, 0.5), 1)} / ${f(P(s.firstPt, 0.9), 1)} | ${s.lapN.slice(0, 4).map(n => f(100 * n / s.N) + '%').join(' / ')} | ` +
-        `${s.lap.slice(0, 4).map(a => f(P(a, 0.5))).join(' / ')} | ${d3(s.lap[0])} | ${s.lap.slice(4).map(a => f(P(a, 0.5))).join(' / ')} | ${f(100 * s.goldInS1 / s.N)}% | ${f(s.bpm, 2)} | ` +
-        `${f(100 * s.golds / Math.max(1, s.golds + s.goldMissed))}% of ${s.golds + s.goldMissed} | ${f(P(s.goldLat, 0.5), 1)} / ${f(P(s.goldLat, 0.9), 1)} | ${f(P(s.score, 0.5))} |\n`;
-    }
-    if (suite === 'gold') {
-      md += '\n| Variant | Model | Diff | Arena | Gold time in a corner (share of time out) |\n|---|---|---|---|---|\n';
-      for (const [k, s] of Object.entries(S)) md += `| ${k.split('|').join(' | ')} | ${f(100 * s.goldCorner / Math.max(1e-9, s.goldOutT), 1)}% |\n`;
+        `${s.lap.slice(0, 4).map(a => f(P(a, 0.5))).join(' / ')} | ${d3(s.lap[0])} | ${s.lap.slice(4).map(a => f(P(a, 0.5))).join(' / ')} | ${f(s.bpm, 2)} | ${f(s.fpm, 1)} | ${f(s.gpm, 1)} | ${f(P(s.score, 0.5))} |\n`;
     }
   } else {
-    md += '| Variant | Model | Diff | Arena | Died ≤ cap | Survival min p10/p50/p90 | Levels p10/p50/p90 | Max level | Bonks/min | Flips/min | Gold caught | Score p10/p50/p90 | Max score | Max parade | NaN steps | Path pts |\n|' + '---|'.repeat(16) + '\n';
+    md += '| Variant | Model | Diff | Arena | Died ≤ cap | Survival min p10/p50/p90 | Levels p10/p50/p90 | Max level | Bonks/min | Hops/min | Gusts/min | Score p10/p50/p90 | Max score | Max tail | Max flutter px | NaN steps | Path pts |\n|' + '---|'.repeat(17) + '\n';
     for (const [k, s] of Object.entries(S)) {
-      md += `| ${k.split('|').join(' | ')} | ${s.dead}/${s.N} | ${d3(s.surv)} | ${d3(s.cleared)} | ${s.maxLevel} | ${f(s.bpm, 2)} | ${f(s.fpm, 1)} | ` +
-        `${f(100 * s.golds / Math.max(1, s.golds + s.goldMissed))}% of ${s.golds + s.goldMissed} | ${d3(s.score)} | ${s.maxScore} | ${s.maxTrail} | ${s.bad} | ${s.pathLen} |\n`;
+      md += `| ${k.split('|').join(' | ')} | ${s.dead}/${s.N} | ${d3(s.surv)} | ${d3(s.cleared)} | ${s.maxLevel} | ${f(s.bpm, 2)} | ${f(s.fpm, 1)} | ${f(s.gpm, 1)} | ` +
+        `${d3(s.score)} | ${s.maxScore} | ${s.maxTrail} | ${f(s.maxFlutter, 1)} | ${s.bad} | ${s.pathLen} |\n`;
     }
   }
   md += `\n(${jobs.length} games, ${(wall / 1000).toFixed(0)} s wall time)\n`;
