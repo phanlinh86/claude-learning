@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><clipPath id="kt"><path d="M30,4 L52,26 L30,52 L10,26 Z"/></clipPath></defs>
+<path d="M30,52 C32,56 38,56 40,59 C42,62 46,62 49,60" fill="none" stroke="#4c2a6e" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M30,52 C32,56 38,56 40,59 C42,62 46,62 49,60" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<g transform="translate(38 57)"><path d="M0,0 L-5,-4 L-5,3 Z M0,0 L5,-3 L4,4 Z" fill="#ffc531" stroke="#875300" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><circle r="1.6" fill="#ff5a7a" stroke="#8e1533" stroke-width="1"/></g>
+<g transform="translate(49 60)"><path d="M0,0 L-4.4,-3.6 L-4.4,2.8 Z M0,0 L4.4,-2.8 L3.6,3.6 Z" fill="#3fd17a" stroke="#126236" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<path d="M30,4 L52,26 L30,52 L10,26 Z" fill="#ff5a7a" stroke="#6e1530" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+<g clip-path="url(#kt)">
+  <path d="M30,4 L52,26 L30,26 Z" fill="#ffc531"/><path d="M30,26 L52,26 L30,52 Z" fill="#3fd17a"/><path d="M10,26 L30,26 L30,52 Z" fill="#a77bff"/>
+  <path d="M30,4 L30,52 M10,26 L52,26" stroke="#6e1530" stroke-width="2" opacity=".8"/>
+</g>
+<path d="M30,4 L52,26 L30,52 L10,26 Z" fill="none" stroke="#6e1530" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M27,10 L17,21" stroke="#ffffff" stroke-width="2.6" opacity=".85" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
