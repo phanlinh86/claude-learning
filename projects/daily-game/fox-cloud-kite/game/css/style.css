@@ -10,10 +10,10 @@
   --u: min(1vw, 1.78vh); /* 1/100 of the 16:9 game width */
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#1e6f78;overflow:hidden;font-family:var(--font);color:var(--ink);
+html,body{margin:0;height:100%;background:#4a4f8f;overflow:hidden;font-family:var(--font);color:var(--ink);
   user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-canvas#game{display:block;background:#2f9fa6;touch-action:none;cursor:pointer}
+canvas#game{display:block;background:#9fa8e8;touch-action:none;cursor:pointer}
 .hidden{display:none !important}
 
 /* ---------- screens ---------- */

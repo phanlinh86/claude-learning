@@ -1,27 +1,27 @@
 /* FK.Audio — every sound is synthesized with WebAudio (no audio files, nothing to license).
- * Island-lagoon flavour: kalimba / marimba-like plucks, splashy bloops, airy pads and a gentle generative loop whose key,
- * tempo and brightness change with the weather level. Every star plays the next note of the level's TUNE, so the
- * parade "sings" the song. */
+ * Sky-kingdom flavour: kalimba / music-box plucks, soft bloops, airy whooshes and a gentle generative loop whose key,
+ * tempo and brightness change with the planet. Every gem plays the next note of the planet's TUNE, so the
+ * kite tail "sings" the song. */
 (function (FK) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12); // MIDI → Hz
 
   const SEASON_MUSIC = [
-    // Sunny Beach: bright C major, the quickest and sparkliest
+    // Moon Meadow: bright C major, the quickest and sparkliest
     { root: 60, tempo: 108, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], scale: [0, 2, 4, 7, 9], swing: 0.14, bright: 3400, bubbles: 0.16 },
-    // Rainy Lagoon: warm D dorian, calm and a little dreamy (pitter-patter plucks)
+    // Mars Sunset: warm D dorian, calm and a little dreamy
     { root: 62, tempo: 86, prog: [[0, 3, 7], [5, 9, 12], [3, 7, 10], [-2, 2, 5]], scale: [0, 2, 3, 7, 9], swing: 0.06, bright: 1500, bubbles: 0.08 },
-    // Windy Cove: breezy F major, light and bouncy
+    // Saturn Rings: breezy F major, light and bouncy
     { root: 65, tempo: 96, prog: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]], scale: [0, 2, 4, 7, 9], swing: 0.10, bright: 2400, bubbles: 0.10 },
-    // Snowy Hot Spring: calm, glassy A with a lydian shimmer, slowest and darkest
+    // Neptune Night: calm, glassy A with a lydian shimmer, slowest and darkest
     { root: 57, tempo: 76, prog: [[0, 4, 7], [2, 6, 9], [-3, 0, 4], [-5, -1, 2]], scale: [0, 2, 4, 6, 7, 11], swing: 0.0, bright: 1100, bubbles: 0.05 }
   ];
   /* The "song" of each season: semitones above the root (original little tunes). Star k of the parade plays TUNES[b][k % len]. */
   const TUNES = [
-    [0, 2, 4, 7, 9, 7, 12, 9, 7, 4, 7, 9, 12, 14, 12, 9, 7, 12],   // Sunny: "sunny splash"
-    [0, 3, 7, 10, 9, 7, 3, 5, 7, 3, 0, -2, 0, 3, 5, 7, 10, 12],   // Rain: "pitter-patter"
-    [0, 4, 7, 9, 7, 4, 2, 4, 5, 9, 12, 9, 7, 5, 4, 2, 0, 7],   // Wind: "kites in the breeze"
-    [0, 7, 4, 11, 9, 7, 6, 4, 7, 12, 11, 7, 6, 4, 2, 4, 7, 12]   // Snow: "warm spring, cold flakes"
+    [0, 2, 4, 7, 9, 7, 12, 9, 7, 4, 7, 9, 12, 14, 12, 9, 7, 12],   // Moon: "moonbeam hop"
+    [0, 3, 7, 10, 9, 7, 3, 5, 7, 3, 0, -2, 0, 3, 5, 7, 10, 12],   // Mars: "red sunset"
+    [0, 4, 7, 9, 7, 4, 2, 4, 5, 9, 12, 9, 7, 5, 4, 2, 0, 7],   // Saturn: "kites in the breeze"
+    [0, 7, 4, 11, 9, 7, 6, 4, 7, 12, 11, 7, 6, 4, 2, 4, 7, 12]   // Neptune: "blue night, ice stars"
   ];
 
   const A = {
@@ -189,6 +189,10 @@
           this.tone(480, 0.2, { type: 'triangle', vol: 0.05, slideTo: 240, at: 0.03 });
           [0.12, 0.18, 0.25, 0.31].forEach((at, i) => this.bloop((380 + i * 140) * r, { vol: 0.06, at }));
           break;
+        case 'gustwarn':         // Breezy takes a big breath: a soft rising "hhhff" and a little two-note call
+          this.noise(1.2, { vol: 0.045, type: 'bandpass', f0: 350, f1: 1100, q: 1.2 });
+          [12, 19].forEach((d, i) => this.tone(NOTE(m.root + 12 + d), 0.22, { type: 'triangle', vol: 0.05, at: 0.15 + i * 0.16 }));
+          break;
         case 'wrong':            // wrong colour: a soft cartoon "boop" (down-up), a little splash — never a buzzer
           this.tone(520 * r, 0.12, { type: 'sine', vol: 0.12, slideTo: 330 * r });
           this.tone(330 * r, 0.14, { type: 'triangle', vol: 0.06, slideTo: 440 * r, at: 0.1 });
@@ -201,15 +205,16 @@
         case 'recolor':          // a star shimmers into the new colour
           [19, 24].forEach((d, i) => this.tone(NOTE(m.root + d), 0.2, { type: 'sine', vol: 0.03, at: i * 0.05 }));
           break;
-        case 'gust':             // a gentle whoosh of wind
-          this.noise(0.9, { vol: 0.05, type: 'bandpass', f0: 500, f1: 1400, q: 0.7 });
+        case 'gust':             // Breezy blows: a full whoosh of wind sweeping down
+          this.noise(1.3, { vol: 0.08, type: 'bandpass', f0: 1500, f1: 400, q: 0.7 });
+          this.noise(0.8, { vol: 0.04, type: 'highpass', f0: 2500, q: 0.4, at: 0.05 });
           break;
-        case 'bounce':           // a soft whoosh of water off the coral
+        case 'bounce':           // a soft "pomf" off the cloud bank
           this.noise(0.22, { vol: 0.06, f0: 400, f1: 1300, q: 0.9 });
           this.bloop(260 * r, { vol: 0.04, at: 0.04, dur: 0.12 });
           break;
-        case 'flip':             // bubbly "bloop" up and over
-          this.bloop(300 * r, { vol: 0.12, dur: 0.14 });
+        case 'flip':             // springy "boing-up" hop over the kite tail
+          this.tone(300 * r, 0.22, { type: 'sine', vol: 0.12, slideTo: 760 * r });
           [0.08, 0.14, 0.2].forEach((at, i) => this.bloop((620 + i * 180) * r, { vol: 0.05, at }));
           this.noise(0.2, { vol: 0.03, f0: 900, f1: 2600, q: 0.8 });
           break;

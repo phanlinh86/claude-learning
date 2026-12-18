@@ -115,7 +115,7 @@
       const m = c >= 4 ? 'platinum' : c >= 3 ? 'gold' : c >= 2 ? 'silver' : c >= 1 ? 'bronze' : 'none';
       $('medal').className = 'medal ' + m;
       $('medalName').textContent = m === 'none' ? 'Finish a level for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
-      $('overStats').innerHTML = `Stars: <b>${info.notes}</b> · Colour changes: <b>${info.colors || 0}</b><br>Longest parade: <b>${info.longest}</b> · Bonks: <b>${info.bonks}</b> · Boops: <b>${info.wrongs || 0}</b><br>Weather: <b>${info.zoneName}</b>`;
+      $('overStats').innerHTML = `Gems: <b>${info.notes}</b> · Wind changes: <b>${info.colors || 0}</b><br>Longest kite tail: <b>${info.longest}</b> · Bonks: <b>${info.bonks}</b><br>Planet: <b>${info.zoneName}</b>`;
       this.show('scrOver');
     },
 
@@ -130,7 +130,7 @@
     renderSlots() {
       const A = FK.Assets, grid = $('slotGrid');
       grid.innerHTML = '';
-      const defaultPreview = s => s.id === 'hero' ? A.files.otter_idle : s.id === 'note' ? A.files.star_0 : null;
+      const defaultPreview = s => s.id === 'hero' ? A.files.fox_idle : s.id === 'note' ? A.files.gem_0 : null;
       A.SLOTS.forEach(s => {
         const custom = A.hasCustom(s.id);
         const el = document.createElement('div');
@@ -149,7 +149,7 @@
           const c = document.createElement('canvas'); c.width = 320; c.height = 180;
           c.style.width = '100%'; c.style.height = '100%';
           const g = c.getContext('2d'); const n = A.SEASONS[s.season];
-          const gr = A.img[n + '_ground'], ed = A.img[n + '_edge'], dc = A.img[n + '_decor_3'];
+          const gr = A.img[n + '_ground'], ed = A.img[n + '_edge'], dc = A.img[n + '_decor_0'];
           if (gr) { g.drawImage(gr, 0, 0, 180, 180); g.drawImage(gr, 180, 0, 180, 180); }
           if (ed) { g.drawImage(ed, 0, 0, 180, 25); g.drawImage(ed, 180, 0, 180, 25); }
           if (dc) g.drawImage(dc, 230, 80, 90, 90);

@@ -2,27 +2,27 @@
  * Sprites are rasterized once at (logical size × render scale) so drawing stays fast and crisp. */
 (function (FK) {
   'use strict';
-  const SEASONS = ['sunny', 'rain', 'wind', 'snow'];   // the four weather levels (folder names under biomes/)
+  const SEASONS = ['moon', 'mars', 'saturn', 'neptune'];   // the four planet levels (folder names under biomes/)
   const LAYERS = ['ground', 'edge', 'decor_0', 'decor_1', 'decor_2', 'decor_3'];
   const D = 'assets/default/';
   const files = { icon: D + 'icon.svg', flip: D + 'flip.svg', songbar: D + 'songbar.svg',
-    heart_full: D + 'heart_full.svg', heart_empty: D + 'heart_empty.svg', flower: D + 'flower.svg', volcano: D + 'volcano.svg', volcano_snow: D + 'volcano_snow.svg', smoke: D + 'smoke.svg' };
-  ['idle', 'happy', 'ouch', 'jump'].forEach(f => { files['otter_' + f] = D + 'otter_' + f + '.svg'; });
-  [0, 1, 2, 3].forEach(k => { files['star_' + k] = D + 'star_' + k + '.svg'; });
-  ['glint', 'petal', 'drop', 'ripple', 'leaf', 'streak', 'snow', 'steam', 'bubble', 'splash', 'sparkle']
+    heart_full: D + 'heart_full.svg', heart_empty: D + 'heart_empty.svg', breezy: D + 'breezy.svg', breezy_blow: D + 'breezy_blow.svg', puff: D + 'puff.svg', windsock: D + 'windsock.svg', p_puff: D + 'puff.svg' };
+  ['idle', 'happy', 'ouch', 'jump'].forEach(f => { files['fox_' + f] = D + 'fox_' + f + '.svg'; });
+  [0, 1, 2, 3].forEach(k => { files['gem_' + k] = D + 'gem_' + k + '.svg'; });
+  ['glint', 'wisp', 'dust', 'seed', 'ringbit', 'snow', 'streak', 'ripple', 'sparkle']
     .forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
   SEASONS.forEach(s => LAYERS.forEach(l => { files[s + '_' + l] = D + 'biomes/' + s + '/' + l + '.svg'; }));
   const LAYER_SIZE = { ground: [512, 512], edge: [512, 72] };
   // particles that are not square (logical w/h ratio); the renderer draws p.size as the width
-  const PARTICLE_ASPECT = { drop: 3, streak: 1 / 6 };
+  const PARTICLE_ASPECT = { streak: 1 / 6 };
 
   const SLOTS = [
-    { id: 'hero', name: 'Kiko', kind: 'char', box: [64, 64] },
-    { id: 'note', name: 'Star', kind: 'char', box: [34, 34] },
-    { id: 'bg_sunny', name: 'Sunny Beach', kind: 'bg', season: 0 },
-    { id: 'bg_rain', name: 'Rainy Lagoon', kind: 'bg', season: 1 },
-    { id: 'bg_wind', name: 'Windy Cove', kind: 'bg', season: 2 },
-    { id: 'bg_snow', name: 'Snowy Hot Spring', kind: 'bg', season: 3 }
+    { id: 'hero', name: 'Fen', kind: 'char', box: [64, 64] },
+    { id: 'note', name: 'Gem', kind: 'char', box: [34, 34] },
+    { id: 'bg_moon', name: 'Moon Meadow', kind: 'bg', season: 0 },
+    { id: 'bg_mars', name: 'Mars Sunset', kind: 'bg', season: 1 },
+    { id: 'bg_saturn', name: 'Saturn Rings', kind: 'bg', season: 2 },
+    { id: 'bg_neptune', name: 'Neptune Night', kind: 'bg', season: 3 }
   ];
   const BG_SLOT0 = SLOTS.findIndex(s => s.kind === 'bg');
 

@@ -1,10 +1,10 @@
-/* main.js — game controller: boot, loop, input (arrow keys / pointer-follow steering / touch / Dive button), modes,
+/* main.js — game controller: boot, loop, input (arrow keys / pointer-follow steering / touch / Hop button), modes,
  * settings, test hooks. Modes: 'title' (bot demo) → 'playing' ⇄ 'paused' → 'over'. World states live in FK.World. */
 (function (FK) {
   'use strict';
   const params = new URLSearchParams(location.search);
   const num = (k, d) => { const v = parseFloat(params.get(k)); return isFinite(v) ? v : d; };
-  const ZONES = ['Sunny Beach', 'Rainy Lagoon', 'Windy Cove', 'Snowy Hot Spring'];
+  const ZONES = ['Moon Meadow', 'Mars Sunset', 'Saturn Rings', 'Neptune Night'];
   const newRun = () => ({ notes: 0, golds: 0, flips: 0, bonks: 0, longest: 0, wrongs: 0, colors: 0 });
   /* weather: setBiome is the contract name, setSeason the older alias */
   const setWeather = (wx, b, opt) => { if (!wx) return; (wx.setBiome || wx.setSeason).call(wx, b, opt); };
@@ -37,7 +37,7 @@
       this.bindInput();
       this.relayout();
       // rotation / resize / Safari toolbar changes: re-layout (debounced); the world keeps running and everything is
-      // mapped into the new arena. A finger that was steering is released so Kiko doesn't swerve.
+      // mapped into the new arena. A finger that was steering is released so Fen doesn't swerve.
       const onResize = () => { clearTimeout(this._rsz); this._rsz = setTimeout(() => this.relayout(), 120); };
       window.addEventListener('resize', onResize);
       window.addEventListener('orientationchange', () => { this.releasePointer(); onResize(); });
@@ -212,26 +212,26 @@
       const stage = document.getElementById('stage');
       const setPtr = e => { this.renderer.pointer = this.renderer.toLogical(e.clientX, e.clientY); };
       stage.addEventListener('pointerdown', e => {
-        if (e.target.closest && e.target.closest('button, .screen, #hud, input, label')) return;   // HUD/menu clicks never steer Kiko
+        if (e.target.closest && e.target.closest('button, .screen, #hud, input, label')) return;   // HUD/menu clicks never steer Fen
         if (this.mode !== 'playing') return;
         e.preventDefault(); FK.Audio.unlock();
         if (e.button === 2) { this.action(); return; }
         if (e.pointerType === 'touch' && this._touches && this._touches.size >= 1) { this.action(); return; }   // second finger = action
         (this._touches = this._touches || new Set()).add(e.pointerId);
-        this._steerId = e.pointerId;   // only this finger / button steers Kiko
+        this._steerId = e.pointerId;   // only this finger / button steers Fen
         this.pointerDown = true; setPtr(e);
         try { if (e.pointerType === 'touch') stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       });
       stage.addEventListener('pointermove', e => {
         if (this.mode !== 'playing') return;
-        if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('button, .screen, #hud')) { this._mouseFollow = false; return; }   // hovering the HUD never pulls Kiko
-        if (this.pointerDown && e.pointerId !== this._steerId) return;   // a second finger (Dive tap) never steers
+        if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('button, .screen, #hud')) { this._mouseFollow = false; return; }   // hovering the HUD never pulls Fen
+        if (this.pointerDown && e.pointerId !== this._steerId) return;   // a second finger (Hop tap) never steers
         if (e.pointerType === 'mouse') { const p0 = this._lastMouse; this._lastMouse = [e.clientX, e.clientY]; if (p0 && Math.abs(p0[0] - e.clientX) + Math.abs(p0[1] - e.clientY) > 2) this._mouseFollow = true; }
         if (this.pointerDown || e.pointerType === 'mouse') setPtr(e);
       });
       const up = e => {
         if (this._touches) this._touches.delete(e.pointerId);
-        // the steering finger lifted: Kiko keeps her heading, even if a second (Dive) finger is still down
+        // the steering finger lifted: Fen keeps her heading, even if a second (Hop) finger is still down
         if (e.pointerId === this._steerId || !this._touches || !this._touches.size) {
           this._steerId = null; this.pointerDown = false; if (e.pointerType !== 'mouse') this.renderer.pointer = null;
         }
@@ -284,13 +284,9 @@
             if (!e.regrab) { if (e.gold) this.run.golds++; else this.run.notes++; }
             this.run.longest = Math.max(this.run.longest, w.trail ? w.trail.length : 0);
             break;
-          case 'goldspawn': if (sound) A.play('goldspawn'); break;
-          case 'goldhide': if (sound) A.play('goldhide'); break;
           case 'bonk': if (sound) A.play('bonk'); this.run.bonks++; break;
-          case 'wrong': if (sound) A.play('wrong'); this.run.wrongs++; break;
-          case 'color': if (sound && e.prev >= 0) A.play('color'); if (e.prev >= 0) this.run.colors++; break;
-          case 'recolor': if (sound) A.play('recolor'); break;
-          case 'gust': if (sound) A.play('gust'); break;
+          case 'gustwarn': if (sound) A.play('gustwarn'); break;
+          case 'gust': if (sound) A.play('gust'); this.run.colors++; break;
           case 'bounce': if (sound) A.play('bounce'); break;
           case 'flip': if (sound) A.play('flip'); this.run.flips++; break;
           case 'land': if (sound) A.play('land'); break;
@@ -372,10 +368,8 @@
     setBot(on, skill) { Game.botMode = on; Game.bot = on ? new FK.Bot(Game.world, { skill: skill == null ? 1 : skill, seed: 11 }) : null; },
     setAutoRestart(on) { Game.autoRestart = on; },
     gotoLevel(i) { Game.world.startLevel(i); },
-    /* force Kiko's flower colour (0..3) for tests / screenshots */
-    setColor(k) { const w = Game.world; if (!w) return; w.color = ((k % 4) + 4) % 4; w.colorLeft = w.cfg.colorEvery || 4; },
-    /* golden star (switched off in this game; kept for the engine tests) (world.goldNow when the mechanics have it) */
-    goldNow() { const w = Game.world; if (w && typeof w.goldNow === 'function') return w.goldNow(); return false; }
+    /* start a gust warning now (gust 1.5 s later), optional direction in radians */
+    gustNow(a) { const w = Game.world; if (w && typeof w.gustNow === 'function') return w.gustNow(a); return false; }
   };
 
   window.addEventListener('DOMContentLoaded', () => Game.boot().catch(e => {

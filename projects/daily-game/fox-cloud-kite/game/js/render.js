@@ -1,31 +1,31 @@
 /* FK.Renderer — mobile-first top-down renderer for Fen's Kite Kingdom. The canvas fills the screen in portrait and
  * landscape (logical VW×VH, see computeView); world coordinates = logical canvas coordinates. The playable arena is the
- * canvas minus safe-area insets, the HUD band and a shore border; the world is told about it with setArena().
- * The static background (tiled water + rotated shore strips + decor + Old Puff the volcano + tint) is pre-rendered ONCE per
- * weather level and size into a device-pixel canvas and blitted pixel-exact. On top: sun shimmer, the windsock, stars on the
- * water, the parade, Kiko swimming (with her colour flower), weather particles, juicy effects and the HUD. */
+ * canvas minus safe-area insets, the HUD band and a cloud-bank border; the world is told about it with setArena().
+ * The static background (tiled sky + rotated cloud-bank strips + decor + the planet + tint) is pre-rendered ONCE per
+ * planet level and size into a device-pixel canvas and blitted pixel-exact. On top: Breezy the wind cloud and the
+ * windsocks (live, they follow the wind), gems in the sky, the kite string and its gem tail, Fen on her cloud, weather
+ * particles, juicy effects and the HUD with the wind badge. */
 (function (FK) {
   'use strict';
-  // island palette per weather level: color = accent, dark = deep water behind everything, sand = fallback water colour,
-  // wash = depth tint baked into the background (winter darker/bluer), edge = vignette at the arena edges, caus = caustic strength
+  // planet palette: color = accent, dark = deep sky behind everything, sand = fallback sky colour,
+  // wash = tint baked into the background, edge = vignette at the arena edges
   const BIOME_INFO = [
-    { name: 'Sunny Beach', color: '#ffd23f', dark: '#7a5a2e', sand: '#42c9cd', wash: 'rgba(255,225,140,0.04)', edge: 'rgba(8,60,70,0.22)', caus: 0.07, hint: 'Gather the stars that match your flower!' },
-    { name: 'Rainy Lagoon', color: '#9cc6cc', dark: '#262d36', sand: '#4b8790', wash: 'rgba(40,60,85,0.10)', edge: 'rgba(8,18,36,0.38)', caus: 0.03, hint: "Don't bump into your own parade!" },
-    { name: 'Windy Cove', color: '#7fe0c4', dark: '#4e4a40', sand: '#2c9c86', wash: 'rgba(40,120,100,0.04)', edge: 'rgba(8,40,36,0.30)', caus: 0.03, hint: 'Whoosh! The wind gives Kiko a push.' },
-    { name: 'Snowy Hot Spring', color: '#d6f0ff', dark: '#1b1d22', sand: '#2a7c80', wash: 'rgba(30,60,110,0.12)', edge: 'rgba(6,14,40,0.45)', caus: 0.025, hint: 'Dive under your parade to slip free!' }
+    { name: 'Moon Meadow', color: '#e9e3d0', dark: '#4a4f8f', sand: '#9fa8e8', wash: 'rgba(255,255,255,0.03)', edge: 'rgba(40,40,110,0.20)', hint: 'Catch the gems for your kite tail!' },
+    { name: 'Mars Sunset', color: '#ffb08a', dark: '#7a3d3a', sand: '#f3a99a', wash: 'rgba(255,200,170,0.03)', edge: 'rgba(110,40,40,0.20)', hint: "Don't bump into your own kite tail!" },
+    { name: 'Saturn Rings', color: '#ffd77a', dark: '#6e5528', sand: '#efcf8a', wash: 'rgba(255,240,200,0.03)', edge: 'rgba(100,70,20,0.20)', hint: 'Watch Breezy: the wind is changing!' },
+    { name: 'Neptune Night', color: '#8fe8ff', dark: '#123a4d', sand: '#2f7f9a', wash: 'rgba(20,40,90,0.06)', edge: 'rgba(6,14,40,0.35)', hint: 'Hop over your kite tail to slip free!' }
   ];
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const lerp = (a, b, t) => a + (b - a) * t;
   const easeOutBack = t => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
-  const STAR_COLORS = ['#ff6f9a', '#ffd23f', '#b48cff', '#8fe05a'];   // coral pink (dots), sunny yellow (stripes), lavender (ring), lime (tip caps)
-  const STAR_DARK = ['#9a1f4c', '#8f5a00', '#4c2a9c', '#2f6e17'];
-  const STAR_NAMES = ['pink', 'yellow', 'purple', 'green'];
+  const STAR_COLORS = ['#ff5a7a', '#ffc531', '#a77bff', '#3fd17a'];   // ruby (round, dots), topaz (square, stripes), amethyst (rhombus, ring), emerald (hexagon, tip caps)
+  const STAR_DARK = ['#8e1533', '#875300', '#41208f', '#126236'];
   const GOLD = '#ffd23f';
   const HERO = 64, HERO_CX = 50 / 100 * HERO, HERO_CY = 52 / 100 * HERO, STAR = 34, STAR_G = 36;
-  const CRUISE = 3;             // px Kiko floats above her reflection/shadow on the water
-  const FLOWER = { cx: 49 / 100 * HERO, cy: 27 / 100 * HERO, s: 28 / 100 * HERO };   // flower anchor in the 100×100 otter box
+  const CRUISE = 3;             // px Fen floats above her shadow on the misty cloud floor
+  const PAW = { x: 70 / 100 * HERO, y: 52 / 100 * HERO };   // kite-string anchor (Fen's paw) in the 100×100 fox box
   const HUD_H = 64, BORDER = 28, TILE = 384;
 
   /* Tileable caustic light pattern: bright where two Voronoi cells meet (the classic pool-floor network). */
@@ -76,10 +76,11 @@
       this.VW = 960; this.VH = 540; this.ins = { top: 0, right: 0, bottom: 0, left: 0 };
       this._bg = new Map();
       this._sortBuf = [];
-      this._tints = new Map();             // tinted copies of white sprites (flower, smoke) per colour + scale
-      this._flowerPop = 0; this._badgePop = 0;
+      this._tints = new Map();             // tinted copies of white sprites per colour + scale
+      this._badgePop = 0;
       this._socks = []; this._volc = null;
-      this._hv = { fx: 1, tilt: 0 };       // Kiko's smoothed facing (scale x, passes through 0 when she turns round) and body tilt
+      this._bz = { face: 1, blow: 0, turn: 0 };   // Breezy: facing (−1/1, eased), blowing amount 0..1, turn squash
+      this._hv = { fx: 1, tilt: 0 };       // Fen's smoothed facing (scale x, passes through 0 when she turns round) and body tilt
       this._hide = new Map();              // golden-star id → renderer time it started to burrow
       this._bubT = 0; this._sparkT = 0;
       this.debug = /[?&]debug=1/.test(location.search);
@@ -137,11 +138,11 @@
       }
       if (this.weather && this.weather.resize) this.weather.resize(v.VW, v.VH);
       this._measureHud();
-      // live props on the shore: the windsock spots (decor 0 of the windy level) and Old Puff's crater (smoke source)
+      // live props on the cloud banks: windsocks and Breezy the wind cloud (base x, y; size)
       this._socks = []; this._volc = null;
       for (const [x, y, k, sz] of this._decorSpots()) {
-        if (k === 'v') { const S = sz * 0.9; this._volc = { x, y: y - S * (190 - 47) / 200, s: S }; }
-        else if (k === 0 && x > sz && x < this.VW - sz && y < this.VH - 20) this._socks.push({ x, y, s: sz });   // only socks with room to swing
+        if (k === 'v') this._volc = { x, y, s: sz };
+        else if (k === 's' && x > sz * 0.5 && x < this.VW - sz * 0.5) this._socks.push({ x, y, s: sz });
       }
       FK.Assets.setScale(this.px);
     }
@@ -233,12 +234,7 @@
       const spots = this._decorSpots();
       g.setTransform(px, 0, 0, px, 0, 0);
       for (const [x, y, k, s, flip] of spots) {
-        if (k === 'v') {   // Old Puff the volcano on the top shore (snow cap in the snowy level); crater = smoke source
-          const im = A.img[b === 3 ? 'volcano_snow' : 'volcano'] || A.img.volcano, S = s * 0.9;
-          if (im) g.drawImage(im, x - S / 2, y - S * 190 / 200, S, S);
-          continue;
-        }
-        if (b === 2 && k === 0 && x > s && x < this.VW - s && y < this.VH - 20) continue;   // the windsock is drawn live (it follows the wind)
+        if (k === 'v' || k === 's') continue;   // Breezy and the windsocks are drawn live (they follow the wind)
         const im = A.img[n + '_decor_' + k]; if (!im) continue;
         g.save(); g.translate(x, y); if (flip) g.scale(-1, 1);
         g.drawImage(im, -s / 2, -s * 112 / 128, s, s); g.restore();
@@ -260,20 +256,20 @@
       const nSide = Math.max(1, Math.round(H / 260));
       for (let i = 0; i < nSide; i++) {
         const y = ar.y0 + H * (i + 0.6) / (nSide + 0.2);
-        out.push([Math.max(ar.x0 - 30, s * 0.5 + 2), y, i % 2 === 0 ? 3 : 0, s, false]);   // on the shore strip, never off-screen
-        out.push([Math.min(ar.x1 + 30, this.VW - s * 0.45 - 2), y + 40, i % 2 === 0 ? 1 : 2, s * 0.9, true]);
+        out.push([Math.max(ar.x0 - 30, s * 0.5 + 2), y, i % 2 === 0 ? 1 : 's', i % 2 === 0 ? s : s * 0.8, false]);   // on the bank strip, never off-screen
+        out.push([Math.min(ar.x1 + 30, this.VW - s * 0.45 - 2), y + 40, i % 2 === 0 ? 2 : 3, s * 0.9, true]);
       }
       const nB = Math.max(1, Math.round(W / 330));
       for (let i = 0; i < nB; i++) {
         const x = ar.x0 + W * (i + 0.5) / nB;
         if (touch && x > L.act.x - 60) continue;
-        out.push([x, ar.y1 + 50, [0, 2, 1][i % 3], s, i % 2 === 1]);
+        if (Math.abs(x - (ar.x0 + W * 0.2)) < 90 && W <= 1000) continue;   // the planet's spot
+        out.push([x, ar.y1 + 50, [3, 's', 1, 2][i % 4], s, i % 2 === 1]);
       }
-      // top: only between the hearts and the score, and between the score and the buttons
-      // Old Puff sits on the top shore between the score and the buttons (wide screens); narrow screens puff from the HUD badge
-      if (W > 700) out.push([ar.x0 + W * 0.71, ar.y0 - 2, 'v', s, false]);
-      if (W > 1000) out.push([ar.x0 + W * 0.28, ar.y0 - 18, 2, s * 0.8, true]);
-      if (W > 700) out.push([ar.x0 + W * 0.36, ar.y0 - 6, 0, s * 0.8, false]);   // windy level: a windsock on the top shore with room to swing
+      // top bank: the planet between the hearts and the score (once), Breezy between the score and the buttons
+      if (W > 1000) out.push([ar.x0 + W * 0.30, ar.y0 - 4, 0, 98, false]);
+      else out.push([ar.x0 + W * 0.2, ar.y1 + 30, 0, 92, false]);   // no room up top: the planet sits on the bottom bank, fully on screen
+      if (W > 700) out.push([ar.x0 + W * 0.71, ar.y0 + 2, 'v', s * 1.05, false]);
       return out;
     }
 
@@ -292,18 +288,17 @@
       }
       return t;
     }
-    /* Old Puff puffs coloured smoke rings out of the crater (or from the HUD badge when the volcano is not on screen) */
-    smoke(kind) {
-      const v = this._volc, col = STAR_COLORS[kind || 0];
-      const src = v ? { x: v.x, y: v.y } : (this._badgeAt || { x: this.VW / 2, y: 40 });
-      for (let i = 0; i < 9; i++) {
-        // seen from above the smoke drifts out over the lagoon (down the screen) and grows: it never leaves the screen
-        const a = Math.PI / 2 + (Math.random() - 0.5) * 1.8, sp = 30 + Math.random() * 60;
-        this.fx.push({ k: 'smoke', color: col, x: src.x + (Math.random() - .5) * 12, y: src.y + (v ? 6 : 40), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0, drag: 1.6, life: -i * 0.04, max: 1.3 + Math.random() * 0.5, size: 22 + Math.random() * 14, rot: Math.random() * TAU, vr: (Math.random() - .5) * 1.2 });
+    /* Breezy blows: soft cloud puffs out of his mouth along the new wind (or from the HUD wind badge on narrow screens) */
+    blow(e) {
+      const v = this._volc, dir = Math.atan2(e.y || 0, e.x || 1), f = (e.x || 0) < 0 ? -1 : 1;
+      const src = v ? { x: v.x + f * v.s * 0.25, y: v.y - v.s * 0.36 } : (this._badgeAt || { x: this.VW / 2, y: 40 });
+      for (let i = 0; i < 8; i++) {
+        const a = dir + (Math.random() - 0.5) * 0.7, sp = 90 + Math.random() * 90;
+        this.fx.push({ k: 'smoke', x: src.x, y: src.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0, drag: 1.4, life: -i * 0.05, max: 1.1 + Math.random() * 0.5, size: 18 + Math.random() * 14, rot: Math.random() * TAU, vr: (Math.random() - .5) * 1.2 });
       }
-      if (v) this.fx.push({ k: 'circle', x: v.x, y: v.y - 6, life: 0, max: 0.8, r0: 10, r1: 46, color: col });
+      for (let i = 0; i < 4; i++) this.fx.push({ k: 'streakfx', x: src.x + Math.cos(dir) * 20, y: src.y + Math.sin(dir) * 20 + (i - 1.5) * 9, vx: Math.cos(dir) * 260, vy: Math.sin(dir) * 260, rot: dir, g: 0, drag: 1.2, life: -i * 0.06, max: 0.7, size: 56 });
     }
-    splash(x, y, n) { this.burst('splash', x, y, n || 3); }
+    splash(x, y, n) { this.burst('puff', x, y, n || 3); }
 
     // ---------------- events → effects ----------------
     burst(sprite, x, y, n) { if (this.weather && this.weather.burst) { try { this.weather.burst(sprite, x, y, n); } catch (e) { /* older weather */ } } }
@@ -311,7 +306,7 @@
       this._goldFxAt = this.time;
       this.goldFlash = 1; this.shake = Math.max(this.shake, 0.12);
       this.sparks(x, y - 10, 20, GOLD); this.ring(x, y - 8, GOLD, 0.55, true); this.ring(x, y - 8, '#fff6c2', 0.35, false);
-      // pop-ups sit behind and above Kiko so she never swims under them
+      // pop-ups sit behind and above Fen so she never swims under them
       const h = (this.world && this.world.hero && this.world.hero.heading) || 0;
       const ox = -Math.cos(h) * 46, oy = -Math.abs(Math.sin(h)) * 20;
       this.texts.push({ text: '+5!', x: x + ox, y: y - 78 + oy, life: 0, max: 1.4, size: 58, color: '#ffd84a', stroke: 'rgba(120,70,0,.9)', pop: true });
@@ -324,7 +319,6 @@
       for (const e of evts) {
         switch (e.type) {
           case 'note': {
-            if (e.gold) { if (this.time - (this._goldFxAt == null ? -9 : this._goldFxAt) > 0.05) this.goldFx(e.x, e.y, e.points); break; }
             const col = STAR_COLORS[e.kind || 0];
             this.sparks(e.x, e.y - 10, 8, col);
             this.ring(e.x, e.y - 6, col, 0.4, false);
@@ -333,43 +327,13 @@
             if (!e.regrab) this._badgePop = Math.max(this._badgePop, 0.6);
             break;
           }
-          case 'wrong': {   // a wrong-colour star: "Boop!", a grey ring and a splash; Kiko wobbles (world: hero.oops)
-            this.ring(e.x, e.y, 'rgba(255,255,255,.85)', 0.35, false);
-            this.splash(e.x, e.y, 3);
-            const h = (w && w.hero) || e;
-            this.texts.push({ text: e.points ? 'Boop! ' + e.points : 'Boop!', x: h.x, y: h.y - 52, life: 0, max: 0.8, size: 24, color: '#e8f4ff', stroke: 'rgba(30,50,80,.9)' });
-            this._badgePop = 1;   // look at the badge: this is the colour you need
-            break;
-          }
-          case 'color': {   // Old Puff puffs a new colour; Kiko's flower pops
-            this._flowerPop = 1; this._badgePop = 1;
-            if (e.prev == null || e.prev < 0) break;   // level start: the banner already says what to do
-            this.smoke(e.kind);
-            const col = STAR_COLORS[e.kind || 0], sp = w && w.hero;
-            if (sp) this.ring(sp.x, sp.y - 8, col, 0.6, true);
-            const ar = L.arena, W = ar.x1 - ar.x0, hx = sp ? sp.x : this.VW / 2;
-            const tx = hx < (ar.x0 + ar.x1) / 2 ? ar.x0 + W * 0.72 : ar.x0 + W * 0.28;   // away from Kiko, just under the HUD
-            this.texts.push({ text: 'New colour: ' + STAR_NAMES[e.kind || 0] + '!', x: tx, y: ar.y0 + 22, life: 0, max: 1.6, size: 24, color: col, stroke: 'rgba(25,30,50,.95)', still: true, pill: true, star: e.kind || 0 });
-            break;
-          }
-          case 'recolor': this.sparks(e.x, e.y - 4, 10, '#ffffff'); this.sparks(e.x, e.y - 4, 6, STAR_COLORS[e.kind || 0]); break;
-          case 'gust': {
+          case 'gustwarn': {   // Breezy turns to face the new wind and puffs his cheeks; the badge blinks the new arrow
+            this._bz.blow = 1; this._bz.turn = 1; this._badgePop = 1;
             const ar = L.arena, sp = w && w.hero, hx = sp ? sp.x : this.VW / 2, W = ar.x1 - ar.x0;
-            this.texts.push({ text: 'Whoosh!', x: hx < (ar.x0 + ar.x1) / 2 ? ar.x0 + W * 0.75 : ar.x0 + W * 0.25, y: ar.y0 + 70, life: 0, max: 1.1, size: 24, color: '#ffffff', still: true });
-            this._sockKick = 1;
+            this.texts.push({ text: 'Whoosh!', x: hx < (ar.x0 + ar.x1) / 2 ? ar.x0 + W * 0.72 : ar.x0 + W * 0.28, y: ar.y0 + 24, life: 0, max: 1.6, size: 24, color: '#ffffff', stroke: 'rgba(25,30,70,.95)', still: true, pill: true, arrow: Math.atan2(e.y || 0, e.x || 1) });
             break;
           }
-          case 'gold': if (this.time - (this._goldFxAt == null ? -9 : this._goldFxAt) > 0.05) this.goldFx(e.x, e.y, e.points); else this.goldFlash = 1; break;
-          case 'goldspawn': {
-            const hx = w && w.hero ? w.hero.x : this.VW / 2, ar = L.arena, W = ar.x1 - ar.x0;
-            const tx = hx < (ar.x0 + ar.x1) / 2 ? ar.x0 + W * 0.74 : ar.x0 + W * 0.26;   // away from Kiko, just under the HUD
-            this.texts.push({ text: 'Golden star!', x: tx, y: ar.y0 + 30, life: 0, max: 1.8, size: 26, color: '#ffe066', stroke: 'rgba(70,35,0,.95)', still: true, pill: true });
-            this.ring(e.x, e.y, GOLD, 0.6, true);
-            this.puffs(e.x, e.y + 4, 6, 'rgba(240,215,160,.85)');
-            this.burst('sand', e.x, e.y, 4); this.burst('sparkle', e.x, e.y, 4);
-            break;
-          }
-          case 'goldhide': this.puffs(e.x, e.y + 4, 8, 'rgba(235,210,160,.85)'); this.burst('sand', e.x, e.y, 5); break;
+          case 'gust': this.blow(e); this._sockKick = 1; this._bz.blow = Math.max(this._bz.blow, 0.9); break;
           case 'regrab': break;
           case 'bonk':
             this.shake = 0.3; this.redFlash = 0.45;
@@ -378,10 +342,10 @@
             this.splash(e.x, e.y, 5);
             break;
           case 'bounce': this.puffs(e.x, e.y + 6, 4, 'rgba(240,252,255,.8)'); this.splash(e.x, e.y, 2); break;
-          case 'flip': case 'land': break;   // the weather adds the dive splash + ripples (hero.jump)
+          case 'flip': case 'land': break;   // the weather adds the hop puffs + air rings (hero.jump)
           case 'flipready': this._flipPop = 1; break;
           case 'loosegone': this.splash(e.x, e.y, 2); break;
-          case 'songdone': this.texts.push({ text: 'Parade complete!', x: this.VW / 2, y: this.VH * 0.4, life: 0, max: 2.2, size: 44, color: '#ffe14d', big: true }); break;
+          case 'songdone': this.texts.push({ text: 'Kite tail complete!', x: this.VW / 2, y: this.VH * 0.4, life: 0, max: 2.2, size: 44, color: '#ffe14d', big: true }); break;
           case 'cleared': {
             if (e.bonus) this.texts.push({ text: 'Heart bonus +' + e.bonus, x: this.VW / 2, y: this.VH * 0.4 + 52, life: 0, max: 2.2, size: 24, color: '#ffffff', big: true });
             const sp = w && w.hero, cx = sp ? sp.x : this.VW / 2, cy = sp ? sp.y : this.VH / 2;
@@ -392,7 +356,7 @@
             this.splash(cx, cy, 6);
             break;
           }
-          case 'go': this.texts.push({ text: 'Swim!', x: this.VW / 2, y: this.VH * 0.66, life: 0, max: 0.8, size: 42, color: '#ffffff', big: true }); break;
+          case 'go': this.texts.push({ text: 'Fly!', x: this.VW / 2, y: this.VH * 0.66, life: 0, max: 0.8, size: 42, color: '#ffffff', big: true }); break;
           case 'biome': case 'season': { const z = e.biome != null ? e.biome : e.season; this.showBanner(z); this.setSeason(z); break; }
           case 'dead': this.flash = 0.4; this.shake = 0.3; this.texts.push({ text: 'Out of hearts!', x: this.VW / 2, y: this.VH * 0.45, life: 0, max: 2.5, size: 40, color: '#ffd1e6', big: true }); break;
         }
@@ -420,32 +384,25 @@
       this.redFlash = Math.max(0, this.redFlash - dt * 2);
       this.goldFlash = Math.max(0, this.goldFlash - dt * 3);
       this._flipPop = Math.max(0, (this._flipPop || 0) - dt * 2);
-      this._flowerPop = Math.max(0, this._flowerPop - dt * 2.5);
       this._badgePop = Math.max(0, this._badgePop - dt * 2);
       this._sockKick = Math.max(0, (this._sockKick || 0) - dt * 1.5);
       const w = this.world, s = w && w.hero;
       if (s) {
-        // Kiko's body: smooth facing (passes through 0 = a quick turn-round squash) and a tilt toward her heading (±0.5 rad)
+        // Fen's body: smooth facing (passes through 0 = a quick turn-round squash) and a tilt toward her heading (±0.5 rad)
         const hv = this._hv, f = s.facing < 0 ? -1 : 1, h = s.heading || 0;
         hv.fx += (f - hv.fx) * Math.min(1, dt * 18);
         const tt = clamp(Math.atan2(Math.sin(h), Math.cos(h) * f), -0.5, 0.5);
         hv.tilt += (tt - hv.tilt) * Math.min(1, dt * 8);
-        // golden star sparkles + burrow tracking
-        this._sparkT -= dt;
-        for (const n of w.notes) {
-          if (!n.gold) continue;
-          if (n.state === 'hide' && !this._hide.has(n.id)) { this._hide.set(n.id, this.time); this.puffs(n.x, n.y + 4, 5, 'rgba(235,210,160,.85)'); }
-          if (this._sparkT <= 0 && n.state !== 'hide') {
-            const a = Math.random() * TAU, r = 14 + Math.random() * 12;
-            this.fx.push({ k: 'sprite', spr: 'p_sparkle', x: n.x + Math.cos(a) * r, y: n.y - 4 + Math.sin(a) * r * 0.8, vx: 0, vy: -18, g: 0, life: 0, max: 0.6, size: 10 + Math.random() * 6, rot: 0, vr: 3 });
-          }
-        }
-        if (this._sparkT <= 0) this._sparkT = 0.16;
-        if (this._hide.size > 8) this._hide.clear();
+        // Breezy faces the wind he is about to blow (the warning) or the current wind
+        const bz = this._bz, wd = w.gustWarn > 0 && w.windNext ? w.windNext : (w.wind || { x: 1 });
+        const want = (wd.x || 0) < -0.5 ? -1 : (wd.x || 0) > 0.5 ? 1 : (bz.face < 0 ? -1 : 1);
+        bz.face += (want - bz.face) * Math.min(1, dt * 7);
+        if (!(w.gustWarn > 0)) bz.blow = Math.max(0, bz.blow - dt * 1.4);
+        bz.turn = Math.max(0, bz.turn - dt * 3);
       }
       for (const fx of this.fx) {
         fx.life += dt; if (fx.life < 0) continue;
-        if (fx.drag) { const k = Math.exp(-fx.drag * dt); fx.vx *= k; fx.vy *= k; }   // water slows everything down
+        if (fx.drag) { const k = Math.exp(-fx.drag * dt); fx.vx *= k; fx.vy *= k; }   // air drag
         fx.vy += (fx.g || 0) * dt; fx.x += (fx.vx || 0) * dt; fx.y += (fx.vy || 0) * dt;
         if (fx.vr) fx.rot += fx.vr * dt;
       }
@@ -489,26 +446,7 @@
       this.syncActionButton(w, mode);
     }
 
-    /* Light caustics: one (or two, at full quality) scrolled copies of a pre-rendered tileable pattern, added with
-     * 'lighter' at low alpha over the arena only. The pattern tile is small (128 px) and scaled up: soft and cheap. */
-    drawCaustics(g) {
-      const ar = this.layout.arena, info = BIOME_INFO[this.vis.cur], t = this.time;
-      if (!this._caus) {
-        try { this._caus = makeCaustics(128, 11); this._causPat = g.createPattern(this._caus, 'repeat'); }
-        catch (e) { this._caus = 'none'; }
-      }
-      const pat = this._causPat; if (!pat || !pat.setTransform || typeof DOMMatrix === 'undefined') return;
-      const layers = this.maxPx && FK.Game && FK.Game._adaptHold != null ? 1 : 2;   // adaptive quality dropped the resolution → one layer
-      g.save(); g.globalCompositeOperation = 'lighter';
-      g.beginPath(); g.rect(ar.x0 - 6, ar.y0 - 6, ar.x1 - ar.x0 + 12, ar.y1 - ar.y0 + 12); g.clip();
-      for (let i = 0; i < layers; i++) {
-        const k = i ? 2.3 : 1.75, ox = i ? -t * 7 + Math.sin(t * 0.31) * 30 : t * 9 + Math.sin(t * 0.23) * 24, oy = i ? t * 6 : t * 4 + Math.cos(t * 0.27) * 20;
-        pat.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy]));
-        g.globalAlpha = info.caus * (i ? 0.75 : 1) * (0.85 + 0.15 * Math.sin(t * 0.9 + i * 2));
-        g.fillStyle = pat; g.fillRect(ar.x0 - 6, ar.y0 - 6, ar.x1 - ar.x0 + 12, ar.y1 - ar.y0 + 12);
-      }
-      g.restore();
-    }
+    drawCaustics() { /* the sky has no water caustics */ }
 
     spr(key, w, h) { return FK.Assets.sprite(key, w, h); }
     drawSprite(g, key, x, y, w, h) { const c = this.spr(key, w, h); if (c) g.drawImage(c, x, y, w, h); return !!c; }
@@ -541,7 +479,7 @@
     glow() { return this._glow || (this._glow = radial(128, [[0, 'rgba(255,236,140,0.95)'], [0.35, 'rgba(255,214,70,0.55)'], [0.7, 'rgba(255,190,40,0.16)'], [1, 'rgba(255,190,40,0)']])); }
     softDisc() { return this._disc || (this._disc = radial(64, [[0, 'rgba(255,255,255,0.55)'], [0.6, 'rgba(255,255,255,0.18)'], [1, 'rgba(255,255,255,0)']])); }
 
-    /* one sea star; x, y = its centre. scale 1 = default size, rot in rad. */
+    /* one kite gem; x, y = its centre. scale 1 = default size, rot in rad. */
     drawStar(g, x, y, kind, gold, scale, alpha, rot) {
       const A = FK.Assets;
       if (alpha != null) g.globalAlpha = alpha;
@@ -553,7 +491,7 @@
         const c = this.spr('custom:note', fw, fh);
         if (c) { g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.5); g.drawImage(c, -fw * scale / 2, -fh * scale / 2, fw * scale, fh * scale); g.restore(); }
       } else {
-        const s = gold ? STAR_G : STAR, d = (this.layout && this.layout.s < 0.75 ? 40 / 34 : 1) * s * scale,   /* bigger on phones (patterns stay readable) */ c = this.spr(gold ? 'star_gold' : 'star_' + (kind || 0), s, s);
+        const s = gold ? STAR_G : STAR, d = (this.layout && this.layout.s < 0.75 ? 40 / 34 : 1) * s * scale,   /* bigger on phones (patterns stay readable) */ c = this.spr('gem_' + (kind || 0), s, s);
         if (c) {
           if (rot) { g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(c, -d / 2, -d / 2, d, d); g.restore(); }
           else g.drawImage(c, x - d / 2, y - d / 2, d, d);
@@ -568,119 +506,83 @@
     }
 
     drawWorld(g, al) {
-      const w = this.world, s = w.hero, t = this.time, C = w.cfg || {};
+      const w = this.world, s = w.hero, t = this.time;
       const ip = o => lerp(o._px != null ? o._px : o.x, o.x, al);
       const iq = o => lerp(o._py != null ? o._py : o.y, o.y, al);
       this.drawSocks(g, w);
-      const easy = !!(FK.Game && FK.Game.runDifficulty === 'easy'), cur = w.color;
-      // stars on the water (spawn / idle / loose / boop / recolour); the ones matching Kiko's flower get a pulsing ring
+      this.drawBreezy(g, w);
+      // gems in the sky (spawn / idle / loose): a soft glow disc, a gentle sway; loose ones get a dashed "grab me" ring
       for (const n of w.notes) {
         const x = ip(n), y = iq(n), id = n.id || 0;
-        let sc = 1, a = 1, z = n.z || 0, rot = Math.sin(t * 1.3 + id) * 0.22, dy = 0;
-        if (n.state === 'spawn') sc = easeOutBack(clamp((n.t || 0) / (n.gold ? (C.goldSpawnTime || 0.4) : 0.3), 0, 1));
-        if (n.state === 'idle') { sc *= 1 + Math.sin(t * 2.4 + id) * 0.04; g.globalAlpha = 0.8; g.drawImage(this.softDisc(), x - 22, y - 22, 44, 44); g.globalAlpha = 1; }
-        if (n.state === 'loose') {   // cut-off star: a dashed "grab me" ring, blinking before it pops
+        let sc = 1, a = 1, z = n.z || 0, rot = Math.sin(t * 1.3 + id) * 0.22;
+        if (n.state === 'spawn') sc = easeOutBack(clamp((n.t || 0) / 0.3, 0, 1));
+        if (n.state === 'idle') { sc *= 1 + Math.sin(t * 2.4 + id) * 0.04; g.globalAlpha = 0.8; g.drawImage(this.softDisc(), x - 24, y - 24, 48, 48); g.globalAlpha = 1; }
+        if (n.state === 'loose') {
           rot = t * 1.6 + id; if (n.life < 1.2) a = (Math.floor(n.life * 8) % 2) ? 0.35 : 1;
-          g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,' + (0.8 * a) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - 2, 20, 0, TAU); g.stroke(); g.setLineDash([]);
+          g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,' + (0.85 * a) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - 2, 20, 0, TAU); g.stroke(); g.setLineDash([]);
         }
-        if (n.state === 'boop') rot = t * 9 + id;   // skidding away, spinning
-        const match = cur != null && !n.gold && n.kind === cur && (n.state === 'idle' || n.state === 'spawn');
-        if (match) {   // "this one!": a soft ring in the star's colour, brighter on Easy
-          const pk = 0.5 + 0.5 * Math.sin(t * 5 + id), rr = (21 + pk * 4) * sc;
-          g.strokeStyle = STAR_COLORS[n.kind]; g.globalAlpha = (easy ? 0.85 : 0.6) * (0.6 + 0.4 * pk); g.lineWidth = easy ? 4 : 3;
-          g.beginPath(); g.arc(x, y - 2, rr, 0, TAU); g.stroke();
-          g.strokeStyle = '#ffffff'; g.globalAlpha *= 0.6; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y - 2, rr + 3, 0, TAU); g.stroke();
-          g.globalAlpha = 1;
-          if (easy && Math.random() < 0.03) this.fx.push({ k: 'sprite', spr: 'p_sparkle', x: x + (Math.random() - .5) * 30, y: y - 10 + (Math.random() - .5) * 20, vx: 0, vy: -16, g: 0, life: 0, max: 0.5, size: 10, rot: 0, vr: 3 });
-        } else if (!n.gold && (n.state === 'idle' || n.state === 'spawn')) { a *= 0.88; sc *= 0.94; }   // other colours: a touch quieter (never hidden)
-        if (n.gold) {
-          rot = Math.sin(t * 7 + id) * 0.28;
-          if (n.state === 'flee' && n.life != null && n.life < (C.goldBlink || 2)) a = (Math.floor(n.life * 5) % 2) ? 0.5 : 1;
-          if (n.state === 'hide') {   // burrow: sink and shrink into a sand puff
-            const k = C.goldHideTime && n.t != null ? clamp(n.t / C.goldHideTime, 0, 1) : clamp((t - (this._hide.get(id) != null ? this._hide.get(id) : t)) / 0.5, 0, 1);
-            sc *= 1 - k * 0.85; dy = k * 7; a *= 1 - k * 0.6; rot += k * 3;
+        this.shadow(g, x + 4, y + 10, 10 * sc, 4 * sc, 0.13 * a);
+        this.drawStar(g, x, y - 2 - z, n.kind, false, sc, a, rot);
+      }
+      // kite string from Fen's paw through the tail gems (drawn at their flutter offset), then the gems, then Fen on top
+      const hx = ip(s), hy = iq(s), jt = this._hopK(s), hk = 1 + 0.35 * jt, f = this._hv.fx < 0 ? -1 : 1;
+      const pax = hx + f * (PAW.x - HERO_CX) * hk, pay = hy - CRUISE - jt * 16 + (PAW.y - HERO_CY) * hk;
+      const pts = [[pax, pay]];
+      for (const tr of w.trail) pts.push([ip(tr) + (tr.sx || 0), iq(tr) + (tr.sy || 0) - 3 - (tr.z || 0) - 12]);
+      for (const tr of w.trail) this.shadow(g, ip(tr) + (tr.sx || 0) + 4, iq(tr) + (tr.sy || 0) + 9, 9, 3.5, 0.13);
+      if (pts.length > 1) {
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        for (const [lw, col] of [[3.2, 'rgba(30,30,70,.28)'], [1.6, 'rgba(255,255,255,.85)']]) {
+          g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) {   // a soft sag between gems (the string is not tight)
+            const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+            g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 4, x1, y1);
           }
-          // dark halo base so the additive glow pops on every sand colour (autumn amber too)
-          g.fillStyle = 'rgba(70,35,0,' + (0.22 * a) + ')';
-          g.beginPath(); g.arc(x, y - 2, 24 * sc, 0, TAU); g.fill();
-          // glow ring
-          const gr = 34 * sc * (1 + Math.sin(t * 5) * 0.08);
-          g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.75 * a;
-          g.drawImage(this.glow(), x - gr, y - gr, gr * 2, gr * 2);
-          g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-          g.strokeStyle = 'rgba(255,224,90,' + ((0.65 + 0.3 * Math.sin(t * 6)) * a) + ')'; g.lineWidth = 3;
-          g.beginPath(); g.arc(x, y - 2, (22 + Math.sin(t * 6) * 3) * sc, 0, TAU); g.stroke();
+          g.stroke();
         }
-        this.shadow(g, x + 2, y + 4, 11 * sc, 4.5 * sc, 0.16 * a);
-        if (n.recolor > 0 && n.fromKind != null && n.fromKind !== n.kind) {   // shimmer: old colour fades out under a white flash
-          this.drawStar(g, x, y - 2 - z + dy, n.fromKind, false, sc, a * n.recolor, rot);
-          this.drawStar(g, x, y - 2 - z + dy, n.kind, false, sc, a * (1 - n.recolor), rot);
-          g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.sin(n.recolor * Math.PI) * 0.8;
-          g.drawImage(this.softDisc(), x - 26, y - 28, 52, 52); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-        } else this.drawStar(g, x, y - 2 - z + dy, n.kind, n.gold, sc, a, rot);
       }
-      // parade + Kiko, y-sorted (Kiko UNDER everything while she dives)
-      const list = this._sortBuf; list.length = 0;
-      for (let i = 0; i < w.trail.length; i++) list.push(i);
-      list.push(-1);
-      const sy = (s.z || 0) > 3 ? -1e4 : 1e9;   // on the surface Kiko is always above her parade; diving she is under it
-      const ty = i => i < 0 ? sy : iq(w.trail[i]);
-      list.sort((a, b) => ty(a) - ty(b));
-      for (const tr of w.trail) this.shadow(g, ip(tr) + 3, iq(tr) + 6, 10, 4, 0.16);
       const neck = (w.cfg && w.cfg.safeNeck) || 4;
-      for (const i of list) {
-        if (i < 0) { this.drawHero(g, ip(s), iq(s), s); continue; }
-        const tr = w.trail[i], x = ip(tr), y = iq(tr);
+      for (let i = w.trail.length - 1; i >= 0; i--) {
+        const tr = w.trail[i], x = ip(tr) + (tr.sx || 0), y = iq(tr) + (tr.sy || 0);
         const sc = tr.join != null ? 0.5 + 0.5 * easeOutBack(clamp(tr.join, 0, 1)) : 1;
-        const pop = tr.pop ? 1 + tr.pop * 0.3 : 1, wave = 1 + Math.sin(t * 6 - i * 0.6) * 0.05;   // a happy wave runs down the parade
-        if (tr.gold) { const gr = 26; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(this.glow(), x - gr, y - 2 - gr, gr * 2, gr * 2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
-        this.drawStar(g, x, y - 3 - (tr.z || 0), tr.kind, tr.gold, sc * pop * wave, s.invuln > 0 && i >= neck ? 0.75 : 1, Math.sin(t * 5 + i * 0.7) * 0.2);
+        const pop = tr.pop ? 1 + tr.pop * 0.3 : 1, wave = 1 + Math.sin(t * 6 - i * 0.6) * 0.05;   // a happy wave runs down the tail
+        const sway = Math.sin(t * 5 + i * 0.7) * 0.2 + clamp((tr.sx || 0) * 0.04, -0.4, 0.4);
+        this.drawStar(g, x, y - 3 - (tr.z || 0), tr.kind, false, sc * pop * wave, s.invuln > 0 && i >= neck ? 0.75 : 1, sway);
       }
+      this.drawHero(g, hx, hy, s);
     }
+    _hopK(s) { const cfg = (this.world && this.world.cfg) || {}; const jt = s.jump > 0 && cfg.jumpTime ? clamp(s.jump / cfg.jumpTime, 0, 1) : 0; return jt ? Math.sin(jt * Math.PI) : 0; }
 
-    /* Kiko swimming on the water: a soft dark reflection under her, body tilted toward her heading (never upside down:
-     * the sprite is mirrored for left), a gentle bob and paddle squash-stretch (faster on turns). A dive takes her UNDER the
-     * water: smaller, see-through and bluish, then back up. Her flower is tinted with the colour she is collecting. */
+    /* Fen on her cloud: a soft shadow on the cloud floor below, body tilted toward her heading (never upside down:
+     * the sprite is mirrored for left), a gentle bob and squash-stretch (faster on turns). A hop lifts her UP: bigger,
+     * her shadow shrinks, fades and slides down-right (light from the top-left). */
     drawHero(g, x, y, s) {
-      const A = FK.Assets, t = this.time, cfg = (this.world && this.world.cfg) || {}, hv = this._hv;
-      const jt = s.jump > 0 && cfg.jumpTime ? clamp(s.jump / cfg.jumpTime, 0, 1) : 0;
-      const dk = jt ? Math.sin(jt * Math.PI) : 0;              // 0 → 1 (deepest) → 0
-      this.shadow(g, x + 3, y + 7, 24 * (1 - 0.4 * dk), 9 * (1 - 0.4 * dk), 0.22 * (1 - 0.7 * dk));
+      const A = FK.Assets, t = this.time, hv = this._hv;
+      const dk = this._hopK(s);                                // 0 → 1 (highest) → 0
+      this.shadow(g, x + 4 + dk * 14, y + 10 + dk * 22, 24 * (1 - 0.35 * dk), 9 * (1 - 0.35 * dk), 0.2 * (1 - 0.6 * dk));
       const inv = s.invuln > 0 && Math.floor(t * 12) % 2 === 0;
-      let alpha = (inv ? 0.55 : 1) * (1 - 0.55 * dk);
-      g.globalAlpha = alpha;
+      g.globalAlpha = inv ? 0.55 : 1;
       const turnK = clamp(Math.abs(s.lean || 0), 0, 1);
-      const stroke = jt ? 0 : Math.sin(t * (7 + 6 * turnK));
-      const amp = 0.03 + 0.06 * turnK;
-      const bob = jt ? 0 : Math.sin(t * 3.4) * 1.6;
-      const k = 1 - 0.2 * dk;
+      const stroke = dk ? 0 : Math.sin(t * (5 + 5 * turnK));
+      const amp = 0.025 + 0.05 * turnK;
+      const bob = dk ? 0 : Math.sin(t * 3.1) * 2;
+      const k = 1 + 0.35 * dk;
       const fxs = Math.abs(hv.fx) < 0.45 ? (hv.fx < 0 ? -0.45 : 0.45) : hv.fx;   // quick squash-and-flip, never a paper-thin sliver
-      const oops = s.oops > 0 ? Math.sin(t * 30) * 0.1 : 0;
       g.save();
-      g.translate(x, y - CRUISE + bob + dk * 4);
+      g.translate(x, y - CRUISE + bob - dk * 16);
       g.scale(fxs * k, k);
-      g.rotate(hv.tilt + (s.dizzy > 0 ? Math.sin(t * 20) * 0.12 : 0) + oops + dk * 0.35);
+      g.rotate(hv.tilt * 0.8 + (s.dizzy > 0 ? Math.sin(t * 20) * 0.12 : 0) - dk * 0.15);
       g.scale(1 + amp * stroke, 1 - amp * stroke);
-      const fcol = this.world && this.world.color != null ? STAR_COLORS[this.world.color] : null;
-      const fp = 1 + this._flowerPop * 0.5 * Math.sin(this._flowerPop * Math.PI);
       if (A.hasCustom('hero')) {
         const [fw, fh] = A.fit('hero', 58, 58), c = this.spr('custom:hero', fw, fh);
         const sq = s.frame === 'ouch' ? 0.9 : s.frame === 'happy' ? 1.06 : 1;
         if (c) g.drawImage(c, -fw / 2, -fh * sq / 2, fw, fh * sq);
-        if (fcol) { const fs = 20 * fp, fc = this.tinted('flower', 20, fcol); if (fc) g.drawImage(fc, fw * 0.18 - fs / 2, -fh * 0.42 - fs / 2, fs, fs); }
       } else {
-        const c = this.spr('otter_' + (s.frame || 'idle'), HERO, HERO) || this.spr('otter_idle', HERO, HERO);
+        const c = this.spr('fox_' + (s.frame || 'idle'), HERO, HERO) || this.spr('fox_idle', HERO, HERO);
         if (c) g.drawImage(c, -HERO_CX, -HERO_CY, HERO, HERO);
         else this.drawOtterFallback(g, s.frame);
-        if (fcol) {
-          const fs = FLOWER.s * fp, fc = this.tinted('flower', Math.round(FLOWER.s), fcol);
-          if (fc) g.drawImage(fc, FLOWER.cx - HERO_CX - fs / 2, FLOWER.cy - HERO_CY - fs / 2, fs, fs);
-        }
       }
       g.restore();
-      if (dk > 0.05) {   // under water: a blue veil over her
-        g.globalAlpha = dk * 0.35; g.fillStyle = '#1d7f95'; g.beginPath(); g.ellipse(x, y - CRUISE + dk * 4, 26 * k, 20 * k, 0, 0, TAU); g.fill();
-      }
       g.globalAlpha = 1;
       if (s.dizzy > 0) {   // dizzy sparkles circling her head
         for (let i = 0; i < 3; i++) {
@@ -690,7 +592,7 @@
         }
       }
     }
-    /* simple otter drawn with paths (only while the SVGs are missing), facing right, centred on the body */
+    /* simple placeholder hero drawn with paths (only while the SVGs are missing), facing right, centred on the body */
     drawOtterFallback(g, frame) {
       g.lineJoin = 'round'; g.lineWidth = 3;
       g.fillStyle = '#6f4630'; g.beginPath(); g.ellipse(-26, 6, 12, 5, 0.3, 0, TAU); g.fill();            // tail
@@ -700,23 +602,31 @@
       g.fillStyle = '#2a170e'; g.beginPath(); g.arc(18, -12, frame === 'happy' ? 2 : 2.8, 0, TAU); g.fill();
       g.beginPath(); g.arc(25, -5, 2.2, 0, TAU); g.fill();                                               // nose
     }
-    /* the windsock (windy level): drawn live so it swings round and fills out with the wind */
+    /* the windsocks: drawn live in every level so they swing round and fill out with the wind */
     drawSocks(g, w) {
-      if (this.vis.cur !== 2 && !(this.vis.prev === 2 && this.vis.t < 1)) return;
-      const a = this.vis.cur === 2 ? (this.vis.prev !== 2 ? this.vis.t : 1) : 1 - this.vis.t;
-      const wd = w.wind || { x: 0, y: 0, strength: 0 }, push = (w.cfg && w.cfg.windPush) || 24;
+      const wd = w.wind || { x: 0, y: 0, strength: 0 }, C = w.cfg || {}, push = (C.windPush || 24) * 1.3;
       const st = clamp((wd.strength || Math.hypot(wd.x, wd.y)) / push, 0, 1);
       const dir = wd.x < -0.5 ? -1 : 1, t = this.time;
       for (const so of this._socks) {
-        const S = so.s, c = this.spr('wind_decor_0', S, S); if (!c) continue;
-        g.save(); g.globalAlpha = a; g.translate(so.x, so.y);
-        const flap = Math.sin(t * (6 + 6 * st) + so.x) * 0.04 * (0.4 + st) + this._sockKick * Math.sin(t * 20) * 0.05;
-        g.rotate(clamp(Math.atan2(wd.y, Math.abs(wd.x) + 1), -0.9, 0.9) * dir + flap);
-        g.scale(dir * (0.55 + 0.45 * st), 1);
+        const S = so.s, c = this.spr('windsock', S, S); if (!c) continue;
+        g.save(); g.translate(so.x, so.y);
+        const flap = Math.sin(t * (6 + 6 * st) + so.x) * 0.04 * (0.4 + st) + (this._sockKick || 0) * Math.sin(t * 20) * 0.05;
+        g.rotate(clamp(Math.atan2(wd.y, Math.abs(wd.x) + 1), -0.9, 0.9) * dir * 0.6 + flap);
+        g.scale(dir * (0.6 + 0.4 * st), 1);
         g.drawImage(c, -S / 2, -S * 112 / 128, S, S);
         g.restore();
       }
-      g.globalAlpha = 1;
+    }
+    /* Breezy the wind cloud on the top bank: bobs, turns toward the coming gust, puffs his cheeks while he blows */
+    drawBreezy(g, w) {
+      const v = this._volc; if (!v) return;
+      const bz = this._bz, t = this.time, blow = bz.blow > 0.15;
+      const c = this.spr(blow ? 'breezy_blow' : 'breezy', v.s, v.s) || this.spr('breezy', v.s, v.s); if (!c) return;
+      const fx = Math.abs(bz.face) < 0.3 ? (bz.face < 0 ? -0.3 : 0.3) : bz.face, puff = blow ? 1 + 0.06 * Math.sin(t * 14) : 1;
+      g.save(); g.translate(v.x, v.y + Math.sin(t * 1.6) * 2.5);
+      g.scale(fx * puff * (1 + bz.turn * 0.06), puff * (1 - bz.turn * 0.05));
+      g.drawImage(c, -v.s / 2, -v.s * 190 / 200, v.s, v.s);
+      g.restore();
     }
 
     drawFx(g) {
@@ -738,11 +648,15 @@
           if (c) { g.save(); g.translate(f.x, f.y); g.rotate(f.rot || 0); g.drawImage(c, -f.size / 2, -f.size / 2, f.size, f.size); g.restore(); }
           else { g.fillStyle = '#fff4b0'; starPath(g, f.x, f.y, f.size * 0.4, f.rot || 0); g.fill(); }
         }
-        else if (f.k === 'smoke') {   // tinted puff: grows and fades as it rises
-          const sz = f.size * (0.6 + k * 0.9), c = this.tinted('smoke', 48, f.color);
-          g.globalAlpha = a * 0.85;
+        else if (f.k === 'smoke') {   // Breezy's cloud puff: grows and fades as it flies out
+          const sz = f.size * (0.6 + k * 0.9), c = this.spr('puff', 48, 48);
+          g.globalAlpha = a * 0.9;
           if (c) { g.save(); g.translate(f.x, f.y); g.rotate(f.rot || 0); g.drawImage(c, -sz / 2, -sz / 2, sz, sz); g.restore(); }
-          else { g.fillStyle = f.color; g.beginPath(); g.arc(f.x, f.y, sz / 2, 0, TAU); g.fill(); }
+          else { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(f.x, f.y, sz / 2, 0, TAU); g.fill(); }
+        }
+        else if (f.k === 'streakfx') {   // a wind line shooting out of Breezy's mouth
+          const c = this.spr('p_streak', f.size, f.size / 6); g.globalAlpha = a * 0.9;
+          if (c) { g.save(); g.translate(f.x, f.y); g.rotate(f.rot); g.drawImage(c, -f.size / 2, -f.size / 12, f.size, f.size / 6); g.restore(); }
         }
         else if (f.k === 'star') { this.drawStar(g, f.x, f.y, f.kind, false, f.size / STAR, a, f.rot); }
       }
@@ -762,11 +676,15 @@
         if (t.pill) {   // soft plate behind the call-out, like the hearts plate (readable on light sand)
           g.font = '900 ' + ts + 'px ' + FONT;
           const pw = (g.measureText(t.text).width || ts * t.text.length * 0.55) + ts * 1.1, ph = ts * 1.45;
-          const ex = t.star != null ? ts * 1.3 : 0;
+          const ex = t.star != null || t.arrow != null ? ts * 1.3 : 0;
           g.fillStyle = 'rgba(10,30,55,.45)'; this.rr(g, tx - pw / 2 - ex / 2, ty - ph / 2, pw + ex, ph, ph / 2); g.fill();
           if (t.star != null) { g.font = '900 ' + ts + 'px ' + FONT; const tw = g.measureText(t.text).width || ts * t.text.length * 0.55; this.drawStar(g, tx + ts * 0.5 - tw / 2 - ts * 0.75, ty, t.star, false, ts * 1.15 / STAR, g.globalAlpha, 0); g.globalAlpha = clamp(a, 0, 1); }
         }
-        this.text(g, t.text, tx + (t.star != null ? ts * 0.5 : 0), ty, ts, t.color, 'center', t.stroke);
+        if (t.pill && t.arrow != null) {   // the new wind direction, as an arrow left of the word
+          g.font = '900 ' + ts + 'px ' + FONT; const tw = g.measureText(t.text).width || ts * t.text.length * 0.55;
+          this.arrow(g, tx + ts * 0.5 - tw / 2 - ts * 0.8, ty, ts * 0.5, t.arrow, '#ffffff');
+        }
+        this.text(g, t.text, tx + (t.star != null || t.arrow != null ? ts * 0.5 : 0), ty, ts, t.color, 'center', t.stroke);
       }
       g.globalAlpha = 1;
     }
@@ -789,25 +707,20 @@
       const f = w.songTarget ? clamp(w.song / w.songTarget, 0, 1) : 0;
       if (f > 0) { const grd = g.createLinearGradient(bx, 0, bx + bw, 0); grd.addColorStop(0, STAR_COLORS[0]); grd.addColorStop(0.35, STAR_COLORS[1]); grd.addColorStop(0.7, STAR_COLORS[2]); grd.addColorStop(1, STAR_COLORS[3]); g.fillStyle = grd; this.rr(g, bx, by, Math.max(bh, bw * f), bh, bh / 2); g.fill(); }
       this.text(g, w.song + '/' + w.songTarget, bx + bw + 6, by + bh / 2, Math.round(16 * K), '#ffffff', 'left');
-      // colour badge: the star Kiko needs right now, with one dot per star until the colour changes
+      // wind badge: an arrow where the wind blows (length ∝ strength); during the warning it blinks the NEXT direction
       const bs = plateH, bxx = x0 - 7 + plateW + 8, byy = y0 - 6;
-      if (w.color != null) {
+      {
         const pop = 1 + this._badgePop * 0.18 * Math.sin(this._badgePop * Math.PI * 3);
-        const cxb = bxx + bs / 2, cyb = byy + bs * 0.42;
+        const cxb = bxx + bs / 2, cyb = byy + bs / 2;
         this._badgeAt = { x: cxb, y: cyb };
+        const warn = w.gustWarn > 0 && w.windNext, wd = warn && Math.floor(this.time * 6) % 2 === 0 ? w.windNext : (w.wind || { x: 1, y: 0 });
+        const C = w.cfg || {}, top = (C.windPush || 24) * 1.3, st = clamp(Math.hypot(wd.x || 0, wd.y || 0) / top, 0.25, 1);
         g.fillStyle = 'rgba(10,30,55,.62)'; this.rr(g, bxx, byy, bs, bs, 12); g.fill();
-        g.strokeStyle = STAR_COLORS[w.color]; g.lineWidth = 3; this.rr(g, bxx + 1.5, byy + 1.5, bs - 3, bs - 3, 11); g.stroke();
-        this.drawStar(g, cxb, cyb, w.color, false, bs * 0.56 * pop / STAR, 1, Math.sin(this.time * 2) * 0.12);
-        const n = w.colorEvery || (w.cfg && w.cfg.colorEvery) || 4, got = n - clamp(w.colorLeft == null ? n : w.colorLeft, 0, n);
-        const dr = Math.max(3.5, 4.2 * K), gap = dr * 2.8, dx0 = cxb - (n - 1) * gap / 2, dy = byy + bs - dr - 5 * K;
-        for (let i = 0; i < n; i++) {
-          g.beginPath(); g.arc(dx0 + i * gap, dy, dr, 0, TAU);
-          g.fillStyle = i < got ? STAR_COLORS[w.color] : 'rgba(255,255,255,.5)'; g.fill();
-          g.lineWidth = 1.2; g.strokeStyle = i < got ? 'rgba(255,255,255,.9)' : 'rgba(10,30,55,.7)'; g.stroke();
-        }
+        g.strokeStyle = warn ? '#ffe066' : 'rgba(255,255,255,.55)'; g.lineWidth = warn ? 3 : 2; this.rr(g, bxx + 1.5, byy + 1.5, bs - 3, bs - 3, 11); g.stroke();
+        this.arrow(g, cxb, cyb, bs * 0.36 * (0.55 + 0.45 * st) * pop, Math.atan2(wd.y || 0, wd.x || 1), warn ? '#ffe066' : '#ffffff');
       }
       // score: centred between the badge and the HUD buttons
-      const right = this._hudBtn ? this._hudBtn.l : this.VW - 120, leftEdge = x0 + plateW + (w.color != null ? bs + 8 : 0);
+      const right = this._hudBtn ? this._hudBtn.l : this.VW - 120, leftEdge = x0 + plateW + bs + 8;
       const avail = Math.max(40, right - leftEdge - 10);
       let ss = Math.round(Math.min(36, 26 * K * 1.15));
       g.font = '900 ' + ss + 'px ' + FONT; const tw = g.measureText(String(w.score)).width * 1.08;   // + outline
@@ -822,6 +735,16 @@
         g.fillStyle = fc >= 1 ? '#ffd34d' : '#7fd8ff'; this.rr(g, mx + 26, my, Math.max(9, 66 * fc), 9, 4.5); g.fill();
         if (this._flipPop > 0) { g.globalAlpha = this._flipPop; g.strokeStyle = '#fff'; g.lineWidth = 2; this.rr(g, mx + 24, my - 2, 70, 13, 6); g.stroke(); g.globalAlpha = 1; }
       }
+    }
+    /* a chunky rounded arrow centred at (x, y), half-length r, pointing at angle a */
+    arrow(g, x, y, r, a, color) {
+      g.save(); g.translate(x, y); g.rotate(a);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      for (const [lw, col] of [[Math.max(5, r * 0.5), 'rgba(15,25,60,.85)'], [Math.max(2.5, r * 0.28), color]]) {
+        g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0);
+        g.moveTo(r - r * 0.55, -r * 0.5); g.lineTo(r, 0); g.lineTo(r - r * 0.55, r * 0.5); g.stroke();
+      }
+      g.restore();
     }
     rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
     drawBanner(g) {
@@ -848,7 +771,7 @@
       for (let i = 0; i < w.trail.length; i++) { const t = w.trail[i]; g.strokeStyle = i < w.cfg.safeNeck ? 'rgba(0,255,0,.6)' : 'rgba(255,80,80,.8)'; g.beginPath(); g.arc(t.x, t.y, w.cfg.bonkR, 0, TAU); g.stroke(); }
       for (const a of this.layout.avoid) { g.strokeStyle = 'rgba(255,255,0,.7)'; g.beginPath(); g.arc(a.x, a.y, a.r, 0, TAU); g.stroke(); }
       const st = FK.debug && FK.debug.getState && FK.debug.getState();
-      if (st) { g.font = '12px monospace'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(JSON.stringify({ st: st.state, lvl: st.level, tr: st.trail, gold: (w.notes || []).filter(n => n.gold).map(n => n.state).join(), fx: this.fx.length, p: st.particles }), 10, this.VH - 10); }
+      if (st) { g.font = '12px monospace'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(JSON.stringify({ st: st.state, lvl: st.level, tr: st.trail, wind: Math.round(st.wind ? st.wind.strength : 0), warn: st.gustWarn, fx: this.fx.length, p: st.particles }), 10, this.VH - 10); }
     }
   }
   Renderer.BIOME_INFO = BIOME_INFO;
