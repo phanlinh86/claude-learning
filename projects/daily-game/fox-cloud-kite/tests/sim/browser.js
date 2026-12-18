@@ -37,6 +37,30 @@ const server = http.createServer((q, r) => {
     await page.waitForFunction(() => window.FK && FK.debug && FK.debug.getState() && FK.debug.mode === 'playing', null, { timeout: 20000 });
     let maxP = 0, maxFx = 0, maxLevel = 0, last = null;
     const t0 = Date.now();
+    // in-page stuck watchdog: every frame, the longest stretch of play time (s) without a pickup, and the longest
+    // stretch Fen stayed inside a 60 px circle, plus the time spent in each state
+    await page.evaluate(() => {
+      const W = window.__stuck = { drought: 0, still: 0, states: {}, levels: 0 };
+      let lastN = -1, lastT = 0, ref = null, refT = 0, prevT = null;
+      const tick = () => {
+        const w = FK.debug.world;
+        if (w) {
+          if (prevT !== null && w.time > prevT) W.states[w.state] = (W.states[w.state] || 0) + (w.time - prevT);
+          prevT = w.time;
+          if (w.state === 'playing') {
+            if (w.notesTotal !== lastN) { lastN = w.notesTotal; lastT = w.levelTime; }
+            if (w.levelTime < lastT) lastT = 0;
+            W.drought = Math.max(W.drought, w.levelTime - lastT);
+            const s = w.hero;
+            if (!ref || Math.hypot(s.x - ref.x, s.y - ref.y) > 60) { ref = { x: s.x, y: s.y }; refT = w.time; }
+            W.still = Math.max(W.still, w.time - refT);
+          } else { ref = null; lastT = 0; }
+          W.levels = Math.max(W.levels, w.levelsCleared);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
     const frames0 = await page.evaluate(() => new Promise(r => { let n = 0; const t = performance.now(); const f = () => { n++; if (performance.now() - t < 1000) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); }));
     while (Date.now() - t0 < secs * 1000) {
       await page.waitForTimeout(1000);
@@ -44,13 +68,14 @@ const server = http.createServer((q, r) => {
       maxP = Math.max(maxP, last.particles); maxFx = Math.max(maxFx, last.fx); maxLevel = Math.max(maxLevel, last.level);
     }
     const errors = await page.evaluate(() => FK.debug.stats.errors || []);
+    const stuck = await page.evaluate(() => window.__stuck);
     rows.push({ view: v.name, fps: frames0, maxLevel, simMin: (last.time / 60).toFixed(1), score: last.score, hearts: last.hearts, state: last.state,
-      bonks: last.bonks, gusts: last.gusts !== undefined ? last.gusts : (last.world && last.world.gusts), maxParticles: maxP, maxFx, errors: errs.concat(errors).slice(0, 5) });
+      bonks: last.bonks, gusts: last.gusts !== undefined ? last.gusts : (last.world && last.world.gusts), maxParticles: maxP, maxFx, stuck, errors: errs.concat(errors).slice(0, 5) });
     await ctx.close();
   }
   await browser.close(); server.close();
-  let md = `# Browser bot run — ?bot=1&speed=16&autostart=1, ${secs} s real per viewport (headless Chromium)\n\n| Viewport | rAF fps | Sim min | Max level | Score | Hearts | Bonks | Gusts | Max particles | Max fx | Errors |\n|---|---|---|---|---|---|---|---|---|---|---|\n`;
-  for (const r of rows) md += `| ${r.view} | ${r.fps} | ${r.simMin} | ${r.maxLevel} | ${r.score} | ${r.hearts} | ${r.bonks} | ${r.gusts === undefined ? '–' : r.gusts} | ${r.maxParticles} | ${r.maxFx} | ${r.errors.length ? r.errors.join('<br>') : 'none'} |\n`;
+  let md = `# Browser bot run — ?bot=1&speed=16&autostart=1, ${secs} s real per viewport (headless Chromium)\n\n| Viewport | rAF fps | Sim min | Max level | Score | Hearts | Bonks | Gusts | Max particles | Max fx | Longest no-pickup s | Longest still s | Sim s ready/playing/cleared/dead | Errors |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
+  for (const r of rows) md += `| ${r.view} | ${r.fps} | ${r.simMin} | ${r.maxLevel} | ${r.score} | ${r.hearts} | ${r.bonks} | ${r.gusts === undefined ? '–' : r.gusts} | ${r.maxParticles} | ${r.maxFx} | ${r.stuck.drought.toFixed(1)} | ${r.stuck.still.toFixed(1)} | ${['ready','playing','cleared','dead'].map(k => (r.stuck.states[k] || 0).toFixed(0)).join(' / ')} | ${r.errors.length ? r.errors.join('<br>') : 'none'} |\n`;
   fs.mkdirSync(path.join(__dirname, 'results'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'results', 'browser.md'), md);
   console.log(md);

@@ -1,43 +1,41 @@
 # Fen's Kite Kingdom
 
-Daily game for 2026-12-02, made with `/build-game random`. On a tiny volcano island, Old Puff the friendly volcano sneezes wish stars into the warm lagoon. Kiko, a little sea otter with a flower behind her ear, paddles loops around the water gathering them, and every star she gathers bobs along behind her in a star parade that follows her exact path (a smooth, touch-friendly take on Snake). The twist: **Kiko can only gather stars the same colour as her flower**. Wrong colours just go *boop* and skid away. Every few stars Old Puff puffs a new colour. Finish each level's song and the weather changes: Sunny Beach, Rainy Lagoon, Windy Cove (with wind gusts) and Snowy Hot Spring.
+Daily game for 2026-12-18, made with `/build-game random`. High above the clouds, the Kite Kingdom floats past the planets. Fen, a little red fox, rides her puffy cloud across the sky and catches sparkly kite gems. Every gem clips onto her kite string and flutters behind her as a glittering kite tail that follows her exact path (a smooth, touch-friendly take on Snake). The twist: **the wind keeps changing direction**. Breezy the wind cloud turns and puffs his cheeks 1.5 s before every change, then blows: the wind pushes Fen, makes the gems drift and the kite tail stream downwind. Fill each planet's song to fly on: Moon Meadow, Mars Sunset, Saturn Rings and Neptune Night (gentle → strongest wind).
 
 ## Play
-- **iPhone / iPad (portrait or landscape) and any browser:** https://phanlinh86.github.io/claude-learning/projects/daily-game/otter-volcano-lagoon/game/
+- **iPhone / iPad (portrait or landscape) and any browser:** https://phanlinh86.github.io/claude-learning/projects/daily-game/fox-cloud-kite/game/
   On iPhone/iPad: Safari → Share → **Add to Home Screen** for a full-screen app icon. You can also open `game/index.html` straight from disk.
 - **Windows:** run `bash tools/build.sh` to make `dist/FensKiteKingdom.exe`, a portable exe that uses WebView2. Saves go to `%APPDATA%\FensKiteKingdom\data`.
 
 | Action | Keyboard / mouse | Touch |
 |---|---|---|
-| Swim | arrow keys / WASD point Kiko that way, or move the mouse | hold a finger where Kiko should swim |
-| Dive (swim under your parade) | Space / Enter / right-click | round Dive button or a second finger |
+| Fly | arrow keys / WASD point Fen that way, or move the mouse | hold a finger where Fen should fly |
+| Hop (over your kite tail) | Space / Enter / right-click | round Hop button or a second finger |
 | Pause / sound / full screen | Esc or P / M / F11 | buttons at the top right |
 
 **Rules:**
-- The badge next to the hearts shows the star colour Kiko needs (her flower has the same colour). Each colour also has its own white pattern (dots, stripes, ring, tip caps), so colour-blind players can play too.
-- A matching star is worth 10 + 2 × the parade length and plays the next note of the level's tune. After 4 matching stars (Easy and Hard 3) Old Puff puffs a new colour.
-- A wrong-colour star goes *boop*: it skids away sideways and Kiko wobbles. No heart is lost (Hard: −10 points, never below 0).
-- Bumping into your parade (past the first few stars) costs a heart and breaks it. The loose stars (dashed ring) can be grabbed back for a few seconds, whatever their colour.
-- The shore is soft: Kiko bounces off it, no damage. In Windy Cove the gusts (watch the windsock) gently push Kiko and the stars.
-- Finishing a level's song gives 100 points per heart left and +1 heart. After the Snowy Hot Spring the island loops a little faster.
+- A gem is worth 10 + 2 × the kite-tail length and plays the next note of the planet's tune. The four gems also differ in shape (round, square, rhombus, hexagon), so colour-blind players can tell them apart.
+- Bumping into your kite tail (past the first few gems) costs a heart and snaps it. The loose gems (dashed ring) can be grabbed back for a few seconds.
+- The cloud banks are soft: Fen bounces off them, no damage.
+- The wind badge next to the hearts shows where the wind blows; it turns yellow and shows the new direction during Breezy's warning.
+- Finishing a planet's song gives 100 points per heart left and +1 heart (not on Hard). After Neptune the kingdom loops a little faster.
 
-**On iPhone and iPad** (same mobile layer as the other daily games): the canvas fills the screen and keeps clear of the notch and home bar; stars never appear under the Dive button; sound starts on the first tap (loud "playback" audio on iOS, Volume slider in Settings); switching apps pauses; zoom gestures and scroll bounce are blocked; the game-over screen has a Score Card to share.
+**On iPhone and iPad** (same mobile layer as the other daily games): the canvas fills the screen and keeps clear of the notch and home bar; gems never appear under the Hop button, Breezy or the planet; sound starts on the first tap (loud "playback" audio on iOS, Volume slider in Settings); switching apps pauses; zoom gestures and scroll bounce are blocked; the game-over screen has a Score Card to share.
 
 ## Build and test
 ```bash
-node tests/unit/run.js            # mechanics unit tests
+node tests/unit/run.js            # mechanics unit tests (wind, flutter, hop, bonks, bot)
 node tests/e2e/smoke.js           # boot + bot run + game over, no console errors
-node tests/e2e/functional.js      # functional suite: menus, input, colours, weather, pictures, layouts
-node tests/e2e/mobile.js          # iPhone / iPad emulation
-node tests/visual/capture.js      # screenshots and motion sheets → tests/out/visual/
-node tests/sim/players.js quick 30 8   # kid / casual / spam player models
-node tests/sim/fairness.js        # playtest fairness probes (see docs/reports/playtest.md)
-(cd ../../.. && node shared/daily-mobile/test_extras.js projects/daily-game/otter-volcano-lagoon)   # Volume slider + Score Card
+node tests/e2e/functional.js      # functional suite: menus, input, wind twist, planets, pictures, layouts
+node tests/e2e/mobile.js          # iPhone / iPad emulation + loudness
+node tests/visual/capture.js      # screenshots → tests/out/visual/
+node tests/sim/deep.js            # playtest harness (player models × difficulties; see docs/reports/playtest.md)
+(cd ../../.. && node shared/daily-mobile/test_extras.js projects/daily-game/fox-cloud-kite)   # Volume slider + Score Card
 node tools/art-characters/gen.js && node tools/art-environment/gen.js   # regenerate the SVG art
 node tools/render_mobile_icons.js # home-screen icons
 GOPROXY=direct GOSUMDB=off bash tools/build.sh   # Windows exe (cross-compiles from Linux)
 ```
-**URL switches:** `?speed=N&bot=1&skill=S&autostart=1&autorestart=1&seed=N&mute=1&debug=1&level=N`. For tests, `window.FK.debug` exposes the game state (`setColor(k)` forces Kiko's colour).
+**URL switches:** `?speed=N&bot=1&skill=S&autostart=1&autorestart=1&seed=N&mute=1&debug=1&level=N`. For tests, `window.FK.debug` exposes the game state (`gustNow(angle)` starts a gust warning now).
 
 ## Layout
 - `game/`: the HTML5 game (classic scripts on `window.FK`), with original SVG art in `assets/default/`.
@@ -47,7 +45,7 @@ GOPROXY=direct GOSUMDB=off bash tools/build.sh   # Windows exe (cross-compiles f
 - `tests/`: unit, e2e, visual and sim tests.
 
 ## How it looks and sounds
-- Top-down view of the lagoon water, ringed by the island shore; a soft sun shimmer on the water; Old Puff the smiling volcano on the top shore (snow-capped in the last level) puffs coloured smoke when the colour changes.
-- Weather: sun glints and floating hibiscus petals; rain drops with spreading ripple rings; tumbling leaves, wind streaks and a windsock that swings with the gusts; snow in depth layers and steam curling off the warm water.
-- Kiko tilts toward where she swims (never upside down), bobs, paddles harder on tight turns, leaves ripples, and dives under the water (smaller, see-through, bluish) with a splash.
-- All sound is synthesized: kalimba-like plucks sing each level's tune, a soft "boop" for wrong colours, a "pff" + sparkle for a new colour, a gentle whoosh for gusts, a "boing" for bonks, and a generative music loop per weather.
+- Top-down view of a calm patch of sky ringed by puffy cloud banks with castle turrets, balloons, lanterns and the level's smiling planet.
+- Weather per planet, all blowing with the wind: star dust and little cloud wisps (Moon), pink dust and dandelion fluff (Mars), icy ring bits (Saturn), ice crystals in depth layers under an aurora (Neptune); wind streaks and windsocks everywhere.
+- Fen tilts toward where she flies (never upside down), bobs on her cloud and hops up (bigger, shadow sliding away) over her tail; the kite tail flutters downwind on a white string.
+- All sound is synthesized: music-box plucks sing each planet's tune, Breezy's breath and whoosh announce gusts, a springy "boing-up" for hops, a soft "boing" for bonks, and a generative music loop per planet.

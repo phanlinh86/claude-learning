@@ -1,4 +1,4 @@
-module kikosvolcanolagoon
+module fenskitekingdom
 
 go 1.22
 

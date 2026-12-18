@@ -3,12 +3,14 @@
 //   Serves game/ with `python3 -m http.server` on a free port (real http origin, like GitHub Pages).
 //   --quick: long bot run 30 s instead of 180 s, loudness 15 s instead of 40 s.
 // Covers what tests/e2e/functional.js does not: iPhone/iPad layouts with simulated safe-area insets and DPR 2–3
-// (every panel incl. Pause / Game Over / Score Card fits or scrolls, HUD inside the safe area, Dive button vs HUD),
+// (every panel incl. Pause / Game Over / Score Card fits or scrolls, HUD + wind badge inside the safe area, Hop button vs HUD,
+// Breezy / windsocks drawn without errors and gust warnings reaching the HUD on a phone),
 // HUD pointerdown never steering / flipping, the 0.7 s restart lock measured in page time, double start, real
 // setInputFiles uploads (PNG, JPEG, 6000×4000, corrupt, non-image, reset), fck: storage, a multi-minute 16× bot run
 // and a loudness measurement (AnalyserNode tapped after FK.Audio's output gain).
-// Updated for Fen's Kite Kingdom (fork of puffin-reef-parade): otter hero, weather levels (bg_sunny|bg_rain|bg_wind|bg_snow),
-// colour badge in the HUD, the golden star switched off, "Dive" instead of "Flip".
+// Updated 2026-12-18 for Fen's Kite Kingdom (fork of otter-volcano-lagoon): Fen the fox, four planets
+// (bg_moon|bg_mars|bg_saturn|bg_neptune), wind badge in the HUD, wind gusts in every level, "Hop" (no colour matching,
+// no boop, no golden star any more).
 // Exits 1 on any FAIL.
 'use strict';
 const { chromium } = require('playwright');
@@ -36,7 +38,7 @@ const info = m => console.log('     ' + m);
 const HELPERS = `
 window.T = {
   toPlaying() { const G = FK.Game; let i = 0; while (G.world.state !== 'playing' && i++ < 3000) G.step(1 / 60); G.renderer.update(1 / 60); G.renderer.banner = null; },
-  isolate() { const w = FK.Game.world; w.cfg.notesOnField = 0; w.cfg.matchOnField = 0; w.notes.length = 0; w.trail.length = 0; w.song = 0; w._goldNext = 1e9;
+  isolate() { const w = FK.Game.world; w.cfg.notesOnField = 0; w.notes.length = 0; w.trail.length = 0; w.song = 0; w._songRaw = 0; w._gustT = 1e9; w._warned = false; w.gustWarn = 0;
     const G = FK.Game; G.keys = {}; G.renderer.pointer = null; G.pointerDown = false; G._mouseFollow = false; G._steerId = null; if (G._touches) G._touches.clear(); w.setDir(0, 0); w.setTarget(null); },
   die() { const G = FK.Game, w = G.world; this.toPlaying(); w._die(); let i = 0; while (G.mode === 'playing' && i++ < 600) G.step(1 / 60); return G.mode; },
   countStarts() { window._starts = 0; const G = FK.Game; if (!G._wrapped) { const o = G.startGame.bind(G); G.startGame = function () { window._starts++; return o(); }; G._wrapped = true; } },
@@ -141,7 +143,7 @@ async function testLayout() {
       check(`${t}: ${scr} fits (or scrolls) and every button is reachable`, !r.err && r.bad.length === 0 && (!r.scrolls || r.scrollable), r);
       await page.screenshot({ path: path.join(OUT, `lay_${vp.w}x${vp.h}_${scr}.png`) });
     }
-    // play: HUD inside safe area, Dive button vs HUD
+    // play: HUD inside safe area, Hop button vs HUD
     await ev(page, () => { FK.UI.show('scrTitle'); FK.debug.startGame(); FK.debug.setSpeed(0); T.toPlaying(); });
     await page.waitForTimeout(250);
     const hud = await ev(page, () => (FK.Game.world.score = 2480, { pause: T.rect('#btnPause'), mute: T.rect('#btnMuteHud'), act: T.rect('#btnAction'), actVis: !document.getElementById('btnAction').classList.contains('hidden'), texts: T.hudCss(), cv: T.rect('#game') }));
@@ -149,14 +151,28 @@ async function testLayout() {
     const inSafe = r => r && r.l >= safe.l - 0.5 && r.t >= safe.t - 0.5 && r.r <= safe.r + 0.5 && r.b <= safe.b + 0.5;
     check(`${t}: HUD Pause + Sound buttons inside the safe area, ≥ 44 css px`, inSafe(hud.pause) && inSafe(hud.mute) && hud.pause.w >= 44 && hud.mute.w >= 44, { pause: hud.pause, mute: hud.mute, safe });
     const bdg = await ev(page, () => { const R = FK.Game.renderer, c = R.canvas.getBoundingClientRect(), k = c.width / R.VW, b = R._badgeAt; return b ? { l: c.left + (b.x - 30) * k, r: c.left + (b.x + 30) * k, t: c.top + (b.y - 30) * k, b: c.top + (b.y + 30) * k } : null; });
-    check(`${t}: HUD colour badge drawn inside the safe area, clear of the Pause / Sound / Dive buttons`, !!bdg && inSafe(bdg) && !inter(bdg, hud.pause) && !inter(bdg, hud.mute) && !inter(bdg, hud.act), { bdg, pause: hud.pause });
+    check(`${t}: HUD wind badge drawn inside the safe area, clear of the Pause / Sound / Hop buttons`, !!bdg && inSafe(bdg) && !inter(bdg, hud.pause) && !inter(bdg, hud.mute) && !inter(bdg, hud.act), { bdg, pause: hud.pause });
     const outTexts = hud.texts.filter(x => !inSafe(x));
     check(`${t}: HUD score / hearts / song text inside the safe area`, outTexts.length === 0, outTexts.slice(0, 3));
-    check(`${t}: Dive button visible, inside the safe area, ≥ 66 css px`, hud.actVis && inSafe(hud.act) && hud.act.w >= 66, { act: hud.act, safe });
+    check(`${t}: Hop button visible, inside the safe area, ≥ 66 css px`, hud.actVis && inSafe(hud.act) && hud.act.w >= 66, { act: hud.act, safe });
     const hit = [hud.pause, hud.mute, ...hud.texts].filter(r => inter(r, hud.act));
-    check(`${t}: Dive button does not overlap the HUD buttons or HUD text`, hit.length === 0, hit.slice(0, 3));
+    check(`${t}: Hop button does not overlap the HUD buttons or HUD text`, hit.length === 0, hit.slice(0, 3));
     const btnHit = hud.texts.filter(x => inter(x, hud.pause) || inter(x, hud.mute));
     check(`${t}: HUD text (4-digit score 2480) does not overlap the Pause / Sound buttons`, btnHit.length === 0, btnHit.slice(0, 3));
+    // the wind twist on a phone / tablet: a gust warning shows on the HUD badge; Breezy (wide screens) or the badge puffs
+    const wnd = await ev(page, () => {
+      const G = FK.Game, R = G.renderer, w = G.world; const used = new Set(), o = R.spr;
+      w._gustT = 99; FK.debug.gustNow(Math.PI);   // warning now, wind will blow to the left
+      R.spr = function (k) { used.add(k); return o.apply(this, arguments); };
+      let err = null; try { for (let i = 0; i < 20; i++) { G.step(1 / 60); R.update(1 / 60); R.draw(G.mode); } } catch (e) { err = String(e); } finally { R.spr = o; }
+      const warnMid = w.gustWarn;
+      for (let i = 0; i < 120; i++) G.step(1 / 60); R.update(2);
+      return { err, warnMid, gusts: w.gusts, breezy: !!R._volc, used: [...used].filter(k => /breezy|windsock/.test(k)), W: w.arena.x1 - w.arena.x0 };
+    });
+    check(`${t}: gust warning → gust plays without errors (warning counts down, gust lands)`, !wnd.err && wnd.warnMid > 0 && wnd.gusts >= 1, wnd);
+    // DESIGN §6: Breezy on the top bank on wide screens, small next to the wind badge on narrow ones — he must be visible in every layout
+    check(`${t}: Breezy is drawn and puffs his cheeks (breezy_blow) during the warning`, wnd.used.some(k => /breezy_blow/.test(k)), wnd);
+    if (wnd.W <= 700) info(`${t}: arena ${Math.round(wnd.W)} px wide → renderer skips Breezy (render.js _decorSpots: only when W > 700)`);
     await page.screenshot({ path: path.join(OUT, `lay_${vp.w}x${vp.h}_play.png`) });
     // Pause panel
     await ev(page, () => FK.Game.pause()); await page.waitForTimeout(700);
@@ -171,12 +187,12 @@ async function testLayout() {
     const sc = await ev(page, () => { const b = [...document.querySelectorAll('#scrOver button')].find(b => /score card/i.test(b.textContent)); return b ? T.rect(b) : null; });
     check(`${t}: Score Card button present on Game Over`, !!sc && sc.w > 0, sc);
     await page.screenshot({ path: path.join(OUT, `lay_${vp.w}x${vp.h}_over.png`) });
-    // rotate the device mid-game: everything re-lays out, Dive still clear of the HUD
+    // rotate the device mid-game: everything re-lays out, Hop still clear of the HUD
     await page.setViewportSize({ width: vp.h, height: vp.w }); await page.waitForTimeout(400);
     await setInsets(page, vp.w > vp.h ? { top: 47, right: 0, bottom: 34, left: 0 } : { top: 0, right: 47, bottom: 21, left: 47 });
     await ev(page, () => { FK.debug.startGame(); FK.debug.setSpeed(0); T.toPlaying(); }); await page.waitForTimeout(250);
     const rot = await ev(page, () => ({ pause: T.rect('#btnPause'), act: T.rect('#btnAction'), cv: T.rect('#game'), vw: innerWidth, vh: innerHeight, A: FK.Game.world.arena, L: FK.Game.renderer.layout.arena }));
-    check(`${t}: after rotation canvas fills, arena synced, Dive clear of Pause`, Math.abs(rot.cv.w - rot.vw) < 2 && Math.abs(rot.cv.h - rot.vh) < 2 && JSON.stringify(rot.A) === JSON.stringify(rot.L) && !inter(rot.act, rot.pause), rot);
+    check(`${t}: after rotation canvas fills, arena synced, Hop clear of Pause`, Math.abs(rot.cv.w - rot.vw) < 2 && Math.abs(rot.cv.h - rot.vh) < 2 && JSON.stringify(rot.A) === JSON.stringify(rot.L) && !inter(rot.act, rot.pause), rot);
     errorsOk(page, t);
     await page._ctx.close();
   }
@@ -196,13 +212,13 @@ async function testInput() {
   const mb = await ev(page, () => T.rect('#btnMuteHud'));
   await page.touchscreen.tap(mb.cx, mb.cy); await page.waitForTimeout(120);
   const after = await ev(page, () => ({ f: FK.Game.world.flips, m: FK.Game.settings.muted, ptr: FK.Game.renderer.pointer, down: FK.Game.pointerDown, tgt: FK.Game.world._target || null, mode: FK.debug.mode }));
-  check('input: tapping the HUD Sound button toggles sound, never flips or steers', after.m !== before.m && after.f === before.f && !after.ptr && !after.down && after.mode === 'playing', { before, after });
+  check('input: tapping the HUD Sound button toggles sound, never hops or steers', after.m !== before.m && after.f === before.f && !after.ptr && !after.down && after.mode === 'playing', { before, after });
   await page.touchscreen.tap(mb.cx, mb.cy); await page.waitForTimeout(120);   // back to the ?mute=1 state
   // HUD Pause pointerdown
   const pb = await ev(page, () => T.rect('#btnPause'));
   await page.touchscreen.tap(pb.cx, pb.cy); await page.waitForTimeout(150);
   const p = await ev(page, () => ({ mode: FK.debug.mode, f: FK.Game.world.flips, ptr: FK.Game.renderer.pointer, down: FK.Game.pointerDown }));
-  check('input: tapping HUD Pause pauses, never flips or steers', p.mode === 'paused' && p.f === before.f && !p.ptr && !p.down, p);
+  check('input: tapping HUD Pause pauses, never hops or steers', p.mode === 'paused' && p.f === before.f && !p.ptr && !p.down, p);
   await ev(page, () => FK.Game.resume());
   // touch steering on the field: pointer set while down
   const fld = await ev(page, () => { const R = FK.Game.renderer, c = R.canvas.getBoundingClientRect(), A = FK.Game.world.arena; return { x: c.left + (A.x0 + 120) / R.VW * c.width, y: c.top + (A.y1 - 60) / R.VH * c.height }; });
@@ -212,14 +228,14 @@ async function testInput() {
   check('input: a finger on the field steers (pointer captured)', st.down && !!st.ptr, st);
   const f0 = await ev(page, () => { const s = FK.Game.world.hero; s.jump = 0; s.z = 0; s.flip = 1; return FK.Game.world.flips; });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fld.x, y: fld.y, id: 1 }, { x: fld.x + 200, y: fld.y - 60, id: 2 }] }); await page.waitForTimeout(60);
-  check('input: a second finger flips', await ev(page, () => FK.Game.world.flips) === f0 + 1);
+  check('input: a second finger hops', await ev(page, () => FK.Game.world.flips) === f0 + 1);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(60);
-  // Dive button
+  // Hop button
   await ev(page, () => { const s = FK.Game.world.hero; s.jump = 0; s.z = 0; s.flip = 1; });
   const ab = await ev(page, () => T.rect('#btnAction'));
   await page.touchscreen.tap(ab.cx, ab.cy); await page.waitForTimeout(80);
   const fb = await ev(page, () => ({ f: FK.Game.world.flips, ptr: FK.Game.renderer.pointer, down: FK.Game.pointerDown }));
-  check('input: Dive button flips without steering', fb.f === f0 + 2 && !fb.ptr && !fb.down, fb);
+  check('input: Hop button hops without steering', fb.f === f0 + 2 && !fb.ptr && !fb.down, fb);
   errorsOk(page, 'input');
   await page._ctx.close();
 }
@@ -286,25 +302,25 @@ async function testCustom() {
   await ev(page, () => FK.UI.show('scrCustom')); await page.waitForTimeout(300);
   let r = await upload(page, 'hero', png);
   let s = await stored(page, 'img_hero');
-  check('custom: PNG for Kiko saved (toast) and downscaled ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512 && s.ls > 0, { r, s });
+  check('custom: PNG for Fen saved (toast) and downscaled ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512 && s.ls > 0, { r, s });
   r = await upload(page, 'note', jpg); s = await stored(page, 'img_note');
-  check('custom: JPEG for the star saved, ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512, { r, s });
-  r = await upload(page, 'bg_snow', huge); s = await stored(page, 'img_bg_snow');
-  check('custom: 6000×4000 JPEG for Snowy Hot Spring accepted, downscaled ≤ 1280×720, < 6 s', /saved/i.test(r.txt) && s && s.w <= 1280 && s.h <= 720 && r.ms < 6000, { r, s });
-  for (const slot of ['bg_sunny', 'bg_rain', 'bg_wind']) {
+  check('custom: JPEG for the gem saved, ≤ 512', /saved/i.test(r.txt) && s && Math.max(s.w, s.h) <= 512, { r, s });
+  r = await upload(page, 'bg_neptune', huge); s = await stored(page, 'img_bg_neptune');
+  check('custom: 6000×4000 JPEG for Neptune Night accepted, downscaled ≤ 1280×720, < 6 s', /saved/i.test(r.txt) && s && s.w <= 1280 && s.h <= 720 && r.ms < 6000, { r, s });
+  for (const slot of ['bg_moon', 'bg_mars', 'bg_saturn']) {
     r = await upload(page, slot, jpg); s = await stored(page, 'img_' + slot);
     check(`custom: JPEG for ${slot} saved, ≤ 1280×720`, /saved/i.test(r.txt) && s && s.w <= 1280 && s.h <= 720, { r, s });
   }
   const prevHero = await ev(page, () => FK.Storage.get('img_hero').length);
   r = await upload(page, 'hero', bad);
-  check('custom: corrupt PNG → friendly error, previous Kiko kept', /could not|choose/i.test(r.txt) && await ev(page, () => FK.Storage.get('img_hero').length) === prevHero, r);
+  check('custom: corrupt PNG → friendly error, previous Fen kept', /could not|choose/i.test(r.txt) && await ev(page, () => FK.Storage.get('img_hero').length) === prevHero, r);
   r = await upload(page, 'hero', txt);
   check('custom: text file → friendly "choose a picture" error', /picture/i.test(r.txt) && !/saved/i.test(r.txt), r);
   const cards = await ev(page, () => [...document.querySelectorAll('#slotGrid .tag')].map(t => t.textContent));
   check('custom: all six cards show "Your picture"', cards.filter(c => /Your picture/.test(c)).length === 6, cards);
   const titles = await ev(page, () => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|'));
-  check('custom: cards are Kiko / Star / Sunny Beach / Rainy Lagoon / Windy Cove / Snowy Hot Spring', titles === 'Kiko|Star|Sunny Beach|Rainy Lagoon|Windy Cove|Snowy Hot Spring', titles);
-  // play every weather with the custom pictures: no errors
+  check('custom: cards are Fen / Gem / Moon Meadow / Mars Sunset / Saturn Rings / Neptune Night', titles === 'Fen|Gem|Moon Meadow|Mars Sunset|Saturn Rings|Neptune Night', titles);
+  // play every planet with the custom pictures: no errors
   await ev(page, () => { FK.UI.back(); FK.debug.startGame(); FK.debug.setSpeed(1); });
   for (const L of [0, 1, 2, 3]) {
     await ev(page, L => FK.debug.gotoLevel(L), L); await page.waitForTimeout(900);
@@ -346,18 +362,24 @@ async function testStorage() {
 async function testLong() {
   const page = await newPage({ viewport: { width: 844, height: 390 }, dsf: 3, touch: true });
   await boot(page, 'bot=1&speed=16&autorestart=1&autostart=1&seed=21');
-  const t0 = Date.now(); let maxLevel = 0, maxP = 0, maxFx = 0, weathers = new Set(), modes = new Set();
+  const t0 = Date.now(); let maxLevel = 0, maxP = 0, maxFx = 0, weathers = new Set(), modes = new Set(), gustsSeen = 0, lastG = -1, lastLevel = -1;
+  await ev(page, () => { window._gw = { warn: 0, gust: 0, order: 0 }; const G = FK.Game, o = G.handleEvents.bind(G); G.handleEvents = function (e) { for (const x of e) { if (x.type === 'gustwarn') window._gw.warn++; if (x.type === 'gust') { window._gw.gust++; } } return o(e); }; });
   while (Date.now() - t0 < LONG_S * 1000) {
     await page.waitForTimeout(2000);
-    const s = await ev(page, () => { const st = FK.debug.getState(); return { level: st.level, biome: st.biome, p: st.particles, fx: st.fx, mode: st.mode, lap: st.lap }; });
+    const s = await ev(page, () => { const st = FK.debug.getState(); return { level: st.level, biome: st.biome, p: st.particles, fx: st.fx, mode: st.mode, lap: st.lap, gusts: st.gusts }; });
     maxLevel = Math.max(maxLevel, s.level); maxP = Math.max(maxP, s.p); maxFx = Math.max(maxFx, s.fx); weathers.add(s.biome); modes.add(s.mode);
+    if (s.gusts !== lastG && lastG >= 0) gustsSeen++; lastG = s.gusts; lastLevel = s.level;
   }
+  const gw = await ev(page, () => window._gw);
+  info('long gust events: ' + JSON.stringify(gw));
+  check('long: every gust was announced (gustwarn count ≥ gust count, both > 0)', gw.gust > 0 && gw.warn >= gw.gust, gw);
   const st = await ev(page, () => ({ games: FK.debug.stats.games, errors: FK.debug.stats.errors, scores: FK.debug.stats.scores.slice(0, 5), t: FK.debug.world.time }));
-  info(`long ${LONG_S}s @16x: maxLevel ${maxLevel}, weathers ${[...weathers]}, games ${st.games}, world time ${Math.round(st.t)}s, maxParticles ${maxP}, maxFx ${maxFx}`);
+  info(`long ${LONG_S}s @16x: maxLevel ${maxLevel}, planets ${[...weathers]}, games ${st.games}, world time ${Math.round(st.t)}s, maxParticles ${maxP}, maxFx ${maxFx}`);
   check(`long: ${LONG_S} s at 16× on iPhone landscape — zero runtime errors`, st.errors.length === 0, st.errors.slice(0, 2));
-  check('long: the bot went through all 4 weathers and into lap 2 (level ≥ 4)', weathers.size === 4 && maxLevel >= 4, { maxLevel, weathers: [...weathers] });
-  const g = await ev(page, () => ({ golds: FK.debug.stats.golds + FK.Game.run.golds, gold: FK.Game.world.notes.some(n => n.gold) }));
-  check('long: the golden star never appeared', g.golds === 0 && !g.gold, g);
+  check('long: the bot went through all 4 planets and into lap 2 (level ≥ 4)', weathers.size === 4 && maxLevel >= 4, { maxLevel, weathers: [...weathers] });
+  const g = await ev(page, () => ({ gusts: FK.Game.world.gusts, warned: FK.Game.world.gustWarn, wind: FK.Game.world.wind.strength }));
+  info('long wind: ' + JSON.stringify(g) + ', gusts seen ' + gustsSeen);
+  check('long: gusts keep coming in a long 16× run (gust counter advanced in every sample window)', gustsSeen >= 4, gustsSeen);
   check('long: particles < 160, fx ≤ 400', maxP < 160 && maxFx <= 400, { maxP, maxFx });
   errorsOk(page, 'long');
   await page._ctx.close();

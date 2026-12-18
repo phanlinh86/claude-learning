@@ -126,6 +126,9 @@
       const B = Math.max(84, 70 / S);
       const ab = { x: v.VW - I.right - 14 - B, y: v.VH - I.bottom - 14 - B, w: B, h: B };
       const avoid = touch ? [{ x: ab.x + B / 2, y: ab.y + B / 2, r: B * 0.75 + 20 }] : [];
+      const aw = ar.x1 - ar.x0;
+      if (aw <= 700) avoid.push({ x: ar.x0 + 34, y: ar.y0 + 30, r: 52 });            // the small Breezy (narrow screens)
+      if (aw <= 1000) avoid.push({ x: ar.x0 + aw * 0.2, y: ar.y1 - 10, r: 56 });      // the planet on the bottom bank
       this.layout = { VW: v.VW, VH: v.VH, s: S, ins: I, arena: ar, avoid, act: ab };
       const hud = document.getElementById('hud'), toast = document.getElementById('toast'), act = document.getElementById('btnAction');
       if (hud) { hud.style.top = (v.top + (I.top + 12) * S) + 'px'; hud.style.right = (v.left + (I.right + 12) * S) + 'px'; }
@@ -267,9 +270,10 @@
         out.push([x, ar.y1 + 50, [3, 's', 1, 2][i % 4], s, i % 2 === 1]);
       }
       // top bank: the planet between the hearts and the score (once), Breezy between the score and the buttons
-      if (W > 1000) out.push([ar.x0 + W * 0.30, ar.y0 - 4, 0, 98, false]);
+      if (W > 1000) out.push([ar.x0 + W * 0.39, ar.y0 - 4, 0, 98, false]);   // clear of the wind badge (iPhone landscape)
       else out.push([ar.x0 + W * 0.2, ar.y1 + 30, 0, 92, false]);   // no room up top: the planet sits on the bottom bank, fully on screen
       if (W > 700) out.push([ar.x0 + W * 0.71, ar.y0 + 2, 'v', s * 1.05, false]);
+      else out.push([ar.x0 + 34, ar.y0 + 50, 'v', 62, false]);   // narrow screens: a small Breezy in the top-left corner of the sky
       return out;
     }
 
@@ -394,7 +398,7 @@
         const tt = clamp(Math.atan2(Math.sin(h), Math.cos(h) * f), -0.5, 0.5);
         hv.tilt += (tt - hv.tilt) * Math.min(1, dt * 8);
         // Breezy faces the wind he is about to blow (the warning) or the current wind
-        const bz = this._bz, wd = w.gustWarn > 0 && w.windNext ? w.windNext : (w.wind || { x: 1 });
+        const bz = this._bz, wd = w.gustWarn > 0 && w.windNext ? w.windNext : (w._windT || w.wind || { x: 1 });
         const want = (wd.x || 0) < -0.5 ? -1 : (wd.x || 0) > 0.5 ? 1 : (bz.face < 0 ? -1 : 1);
         bz.face += (want - bz.face) * Math.min(1, dt * 7);
         if (!(w.gustWarn > 0)) bz.blow = Math.max(0, bz.blow - dt * 1.4);
@@ -527,12 +531,20 @@
       // kite string from Fen's paw through the tail gems (drawn at their flutter offset), then the gems, then Fen on top
       const hx = ip(s), hy = iq(s), jt = this._hopK(s), hk = 1 + 0.35 * jt, f = this._hv.fx < 0 ? -1 : 1;
       const pax = hx + f * (PAW.x - HERO_CX) * hk, pay = hy - CRUISE - jt * 16 + (PAW.y - HERO_CY) * hk;
-      const pts = [[pax, pay]];
-      for (const tr of w.trail) pts.push([ip(tr) + (tr.sx || 0), iq(tr) + (tr.sy || 0) - 3 - (tr.z || 0) - 12]);
+      const pts = [[pax, pay]], TS = 0.8, gd = (this.layout && this.layout.s < 0.75 ? 40 : 34) * TS;   // tail gems drawn at ×0.8: the string shows between them
+      for (const tr of w.trail) { if (tr.join != null && tr.join < 1) break; pts.push([ip(tr) + (tr.sx || 0), iq(tr) + (tr.sy || 0) - 3 - (tr.z || 0) - gd * 0.42]); }   // through the bows; not to a gem still flying in
       for (const tr of w.trail) this.shadow(g, ip(tr) + (tr.sx || 0) + 4, iq(tr) + (tr.sy || 0) + 9, 9, 3.5, 0.13);
+      const neck = (w.cfg && w.cfg.safeNeck) || 4;
+      for (let i = w.trail.length - 1; i >= 0; i--) {
+        const tr = w.trail[i], x = ip(tr) + (tr.sx || 0), y = iq(tr) + (tr.sy || 0);
+        const sc = tr.join != null ? 0.5 + 0.5 * easeOutBack(clamp(tr.join, 0, 1)) : 1;
+        const pop = tr.pop ? 1 + tr.pop * 0.3 : 1, wave = 1 + Math.sin(t * 6 - i * 0.6) * 0.05;   // a happy wave runs down the tail
+        const sway = Math.sin(t * 5 + i * 0.7) * 0.2 + clamp((tr.sx || 0) * 0.04, -0.4, 0.4);
+        this.drawStar(g, x, y - 3 - (tr.z || 0), tr.kind, false, TS * sc * pop * wave, s.invuln > 0 && i >= neck ? 0.75 : 1, sway);
+      }
       if (pts.length > 1) {
         g.lineJoin = 'round'; g.lineCap = 'round';
-        for (const [lw, col] of [[3.2, 'rgba(30,30,70,.28)'], [1.6, 'rgba(255,255,255,.85)']]) {
+        for (const [lw, col] of [[4.2, 'rgba(30,30,70,.3)'], [2.2, 'rgba(255,255,255,.9)']]) {
           g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
           for (let i = 1; i < pts.length; i++) {   // a soft sag between gems (the string is not tight)
             const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
@@ -540,14 +552,6 @@
           }
           g.stroke();
         }
-      }
-      const neck = (w.cfg && w.cfg.safeNeck) || 4;
-      for (let i = w.trail.length - 1; i >= 0; i--) {
-        const tr = w.trail[i], x = ip(tr) + (tr.sx || 0), y = iq(tr) + (tr.sy || 0);
-        const sc = tr.join != null ? 0.5 + 0.5 * easeOutBack(clamp(tr.join, 0, 1)) : 1;
-        const pop = tr.pop ? 1 + tr.pop * 0.3 : 1, wave = 1 + Math.sin(t * 6 - i * 0.6) * 0.05;   // a happy wave runs down the tail
-        const sway = Math.sin(t * 5 + i * 0.7) * 0.2 + clamp((tr.sx || 0) * 0.04, -0.4, 0.4);
-        this.drawStar(g, x, y - 3 - (tr.z || 0), tr.kind, false, sc * pop * wave, s.invuln > 0 && i >= neck ? 0.75 : 1, sway);
       }
       this.drawHero(g, hx, hy, s);
     }
@@ -691,7 +695,7 @@
     drawHud(g, w) {
       const I = this.ins, K = this._hudK || 1, x0 = I.left + 14, y0 = I.top + 12, touch = !!(FK.Game && FK.Game.isTouch);
       // hearts on a soft plate (readable on every sand colour)
-      const hs = Math.round(26 * K), bw = Math.round(130 * K), bh = Math.round(13 * K);
+      const hs = Math.round(26 * K), bw = Math.round((this.VW < 700 ? 96 : 130) * K), bh = Math.round(13 * K);
       const plateW = Math.max(w.heartsMax * (hs + 3), 30 * K + bw + 48 * K) + 14, plateH = hs + bh + 30 * K;
       g.fillStyle = 'rgba(10,30,55,.62)'; this.rr(g, x0 - 7, y0 - 6, plateW, plateH, 12); g.fill();
       for (let i = 0; i < w.heartsMax; i++) {
@@ -713,19 +717,25 @@
         const pop = 1 + this._badgePop * 0.18 * Math.sin(this._badgePop * Math.PI * 3);
         const cxb = bxx + bs / 2, cyb = byy + bs / 2;
         this._badgeAt = { x: cxb, y: cyb };
-        const warn = w.gustWarn > 0 && w.windNext, wd = warn && Math.floor(this.time * 6) % 2 === 0 ? w.windNext : (w.wind || { x: 1, y: 0 });
-        const C = w.cfg || {}, top = (C.windPush || 24) * 1.3, st = clamp(Math.hypot(wd.x || 0, wd.y || 0) / top, 0.25, 1);
+        const warn = w.gustWarn > 0 && w.windNext, cw = w.wind || { x: 1, y: 0 }, dirv = warn ? w.windNext : (w._windT && (w._windT.x || w._windT.y) ? w._windT : cw);
+        const wd = { x: dirv.x, y: dirv.y }, C = w.cfg || {}, top = (C.windPush || 24) * 1.3;
+        const st = clamp((warn ? Math.hypot(wd.x || 0, wd.y || 0) : (cw.strength || Math.hypot(cw.x, cw.y))) / top, 0.25, 1);
+        const blinkOn = !warn || Math.floor(this.time * 6) % 2 === 0;
         g.fillStyle = 'rgba(10,30,55,.62)'; this.rr(g, bxx, byy, bs, bs, 12); g.fill();
         g.strokeStyle = warn ? '#ffe066' : 'rgba(255,255,255,.55)'; g.lineWidth = warn ? 3 : 2; this.rr(g, bxx + 1.5, byy + 1.5, bs - 3, bs - 3, 11); g.stroke();
-        this.arrow(g, cxb, cyb, bs * 0.36 * (0.55 + 0.45 * st) * pop, Math.atan2(wd.y || 0, wd.x || 1), warn ? '#ffe066' : '#ffffff');
+        this.arrow(g, cxb, cyb, bs * 0.36 * (0.55 + 0.45 * st) * pop, Math.atan2(wd.y || 0, wd.x || 1), warn ? (blinkOn ? '#ffe066' : '#fff6cc') : '#ffffff');
       }
       // score: centred between the badge and the HUD buttons
       const right = this._hudBtn ? this._hudBtn.l : this.VW - 120, leftEdge = x0 + plateW + bs + 8;
       const avail = Math.max(40, right - leftEdge - 10);
       let ss = Math.round(Math.min(36, 26 * K * 1.15));
       g.font = '900 ' + ss + 'px ' + FONT; const tw = g.measureText(String(w.score)).width * 1.08;   // + outline
-      if (tw > avail) ss = Math.max(14, Math.floor(ss * avail / tw));   // phones: shrink to fit, never under the pause button
+      if (tw > avail) ss = Math.max(18, Math.floor(ss * avail / tw));   // phones: shrink to fit, never under the pause button
       const cx = (right - leftEdge) > 260 ? clamp(this.VW / 2, leftEdge + 70, right - 70) : (leftEdge + right) / 2;
+      if (this.VW < 700) {   // phones: a dark plate so the score reads on every sky
+        g.font = '900 ' + ss + 'px ' + FONT; const pw = g.measureText(String(w.score)).width + ss * 0.9;
+        g.fillStyle = 'rgba(10,30,55,.5)'; this.rr(g, cx - pw / 2, y0 + ss * 0.55 - ss * 0.68, pw, ss * 1.36, ss * 0.5); g.fill();
+      }
       this.text(g, String(w.score), cx, y0 + ss * 0.55, ss, '#ffffff');
       // Flip charge (desktop: small meter under the score; touch: the button shows it)
       if (!touch) {

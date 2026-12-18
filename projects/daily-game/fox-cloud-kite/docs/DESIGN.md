@@ -128,3 +128,13 @@ URL `?speed=N&bot=1&skill=S&autostart=1&autorestart=1&seed=N&mute=1&debug=1&leve
 
 ## 8. Performance rules / Mobile
 Unchanged from the scaffold: pre-render the static background (tiles + border + decor) once per level and size, blit pixel-exact; render interpolation; pre-warm the next level in idle time; backing store capped (desktop 1920×1080, touch 3.2 MP) + adaptive quality; mobile layer + `shared/daily-mobile/apply.py`.
+
+## QA fixes applied (2026-12-18)
+From `docs/reports/visual.md`, `functional.md` and `playtest.md`:
+- **Breezy** faces the gust target (`w._windT`) after a gust instead of the slowly eased wind, so he never blows out of the back of his head; on narrow screens (arena ≤ 700 px wide) a small Breezy (62 px) sits in the top-left corner of the sky, and gems never spawn under him.
+- **Kite string**: tail gems drawn at ×0.8, the string drawn over them through their bows (4.2 / 2.2 px), and it stops at a gem still flying in (no long line across the sky on a catch). `flutterMax` 9 → 16, `flutterGain` 0.25 → 0.4, so the tail visibly streams downwind.
+- **Wind badge**: during the warning only the next arrow, blinking yellow; afterwards the gust direction with the current strength.
+- **Phones**: song bar 96 instead of 130 on narrow screens, the score never under 18 px and on a dark plate; the planet moved to 0.39 × the top bank (clear of the badge on iPhone landscape); the bottom-bank planet is a no-spawn zone.
+- **Hard**: `bounceGrace` 0 → 0.8 s (35–64 % of Hard bonks came right after a bank bounce; casual-adult deaths in 8 min 58/60 → 37/60). Hard `windPush` stays 34 (30 made no difference).
+- Home-screen icons re-rendered from the new `icon.svg`; `app/go.mod` module renamed; late-loading art keyed on the planet names.
+- **Skipped (P3)**: "+N" pop-ups near Fen, Neptune planet contrast, emerald vs ruby under deuteranopia (shapes still differ), loose-gem ring on light skies, landing squash, small slot overflows on iPhone SE.

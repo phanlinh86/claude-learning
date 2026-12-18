@@ -111,11 +111,11 @@
     scale: 1,
     _cache: new Map(),
 
-    /* P4: only what the first screen needs blocks start-up (characters, particles, sunny);
-     * rain/wind/snow art (~150 KB raw) streams in behind the title screen. */
+    /* P4: only what the first screen needs blocks start-up (characters, particles, the Moon);
+     * Mars / Saturn / Neptune art (~150 KB raw) streams in behind the title screen. */
     async loadAll(onProgress) {
       const keys = Object.keys(files);
-      const later = k => /^(rain|wind|snow)_/.test(k);
+      const later = k => /^(mars|saturn|neptune)_/.test(k);
       let done = 0;
       const one = async k => { this.img[k] = await loadImage(files[k]); done++; if (onProgress) onProgress(done / keys.length); };
       this.restLoaded = Promise.all(keys.filter(later).map(one)).then(() => { this.restDone = true; if (FK.Game && FK.Game.renderer) FK.Game.renderer.prewarm(1); });

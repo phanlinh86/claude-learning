@@ -1,8 +1,8 @@
-// Visual QA capture for Fen's Kite Kingdom: every screen at 4 viewports, gameplay per weather level, banners,
-// level crossfade, motion contact sheets (pickup, wrong-colour boop, colour change smoke + flower pop, dive, bonk + loose
-// stars, windsock in gusts), star readability on all waters + colour-blind simulation, HUD crops, custom pictures.
+// Visual QA capture for Fen's Kite Kingdom: every screen at 4 viewports, every planet in play, banners + crossfade,
+// gust warning + gust (Breezy, Whoosh pill, badge blink), hop contact sheet, bonk + loose gems, long kite tail in strong
+// wind, gem readability per sky + colour-blind simulation, HUD crops, custom pictures.
 // Output: tests/out/visual/*.png      Run: node tests/visual/capture.js [section ...]
-//   sections: screens play events bursts lineup custom   (default: all)
+//   sections: screens play events gust hop bonk tail lineup custom   (default: all)
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const GAME = 'file://' + path.resolve(__dirname, '../../game/index.html');
@@ -12,10 +12,10 @@ fs.mkdirSync(FIX, { recursive: true });
 
 const TOUCH = { isMobile: true, hasTouch: true };
 const VIEWPORTS = {
-  'desk': { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
-  'iphoneL': Object.assign({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3 }, TOUCH),
-  'iphoneP': Object.assign({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 }, TOUCH),
-  'ipad': Object.assign({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2 }, TOUCH)
+  desk: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  iphoneL: Object.assign({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3 }, TOUCH),
+  iphoneP: Object.assign({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 }, TOUCH),
+  ipad: Object.assign({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2 }, TOUCH)
 };
 const errs = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -40,14 +40,16 @@ async function installHelpers(p) {
       advance(t) { const h = 1 / 120; let n = Math.round(t / h); while (n-- > 0) { G.step(h); G.renderer.update(h); } G.renderer.draw(G.mode); },
       clearFx() { G.renderer.fx.length = 0; G.renderer.texts.length = 0; G.renderer.banner = null; },
       keepAlive() { clearInterval(QA._ka); QA._ka = setInterval(() => { const w = G.world; if (w.hearts < 2) w.hearts = w.heartsMax; if (w.songTarget < 99 && w.state === 'playing') w.songTarget = 99; }, 100); },
-      longSong() { G.world.songTarget = 99; },
-      L() { const R = G.renderer; return { VW: R.VW, VH: R.VH, arena: R.layout.arena }; },
+      immortal() { const w = G.world; w.songTarget = 99; w.hearts = w.heartsMax = Math.max(w.heartsMax, 3); },
+      L() { const R = G.renderer; return { VW: R.VW, VH: R.VH, arena: R.layout.arena, volc: R._volc, badge: R._badgeAt }; },
       rect() { const r = document.getElementById('game').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, VW: G.renderer.VW, VH: G.renderer.VH }; },
       note(x, y, kind, state) {
-        const w = G.world; const n = { id: w._nextId++, x, y, kind, gold: false, t: 1, state: state || 'idle', life: 3, vx: 0, vy: 0, z: 0, vz: 0, _px: x, _py: y, recolor: 0 };
+        const w = G.world; const n = { id: w._nextId++, x, y, kind, t: 1, state: state || 'idle', life: 3, vx: 0, vy: 0, z: 0, vz: 0, heading: 0, _px: x, _py: y };
         w.notes.push(n); return n.id;
       },
-      place(x, y, heading) { const s = G.world.hero; s.x = s._px = x; s.y = s._py = y; s.heading = heading || 0; s.facing = Math.cos(heading || 0) < 0 ? -1 : 1; }
+      place(x, y, heading) { const s = G.world.hero; s.x = s._px = x; s.y = s._py = y; s.heading = heading || 0; s.facing = Math.cos(heading || 0) < 0 ? -1 : 1; },
+      // grow the kite tail by n gems (as if caught), with the bot flying so the tail lays out along a real path
+      grow(n) { const w = G.world; w.songTarget = 99; for (let i = 0; i < n; i++) { const s = w.hero; w._pick({ x: s.x, y: s.y, kind: i % 4, state: 'idle' }); } }
     };
   });
 }
@@ -58,11 +60,10 @@ async function clipL(p, x, y, w, h) {
   x = Math.max(0, Math.min(r.VW - w, x)); y = Math.max(0, Math.min(r.VH - h, y));
   return { x: r.left + x * k, y: r.top + y * k, width: w * k, height: h * k };
 }
-// freeze in a given level (bot off, speed 0, banner done)
 async function freeze(p, level) {
   await p.evaluate(l => { FK.debug.setBot(false); FK.debug.setSpeed(1); if (l != null) FK.debug.gotoLevel(l); }, level);
-  await sleep(2300);
-  await p.evaluate(() => { FK.debug.setSpeed(0); QA.clearFx(); });
+  await sleep(300);
+  await p.evaluate(() => { FK.debug.setSpeed(0); QA.advance(2.2); QA.clearFx(); });
 }
 
 async function sheet(b, name, title, imgs, dt, cols = 4) {
@@ -70,22 +71,25 @@ async function sheet(b, name, title, imgs, dt, cols = 4) {
   await cp.setContent(`<html><body style="margin:0;background:#222;font:600 14px system-ui;color:#fff">
     <div style="padding:8px 12px;font-size:18px">${title} — ${imgs.length} frames${dt ? ', ' + Math.round(dt * 1000) + ' ms game-time apart' : ''}</div>
     <div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:6px;padding:6px">
-    ${imgs.map((d, i) => `<div style="position:relative"><img style="width:100%;display:block" src="data:image/png;base64,${d.img || d}"><span style="position:absolute;left:4px;top:2px;background:#000a;padding:1px 5px;border-radius:4px">${d.label || ('#' + i + ' +' + Math.round(i * dt * 1000) + 'ms')}</span></div>`).join('')}
+    ${imgs.map((d, i) => `<div><div style="padding:1px 4px;font-size:12px">${d.label || ('#' + i + ' +' + Math.round(i * dt * 1000) + 'ms')}</div><img style="width:100%;display:block" src="data:image/jpeg;base64,${d.img || d}"></div>`).join('')}
     </div></body></html>`);
   await shot(cp, name, { fullPage: true });
   await cp.close();
 }
-async function burst(b, p, name, { frames = 8, dt = 0.06, region, setup, title, cols }) {
+async function burst(b, p, name, { frames = 8, dt = 0.06, region, setup, title, cols, label }) {
   const imgs = [];
   if (setup) await p.evaluate(setup);
   for (let i = 0; i < frames; i++) {
     if (i) await p.evaluate(t => QA.advance(t), dt); else await p.evaluate(() => QA.advance(1 / 120));
     await raf(p);
-    const reg = typeof region === 'string' || typeof region === 'function' ? await p.evaluate(region) : region;
-    imgs.push((await p.screenshot({ clip: await clipL(p, ...reg) })).toString('base64'));
+    const reg = typeof region === 'string' ? await p.evaluate(region) : region;
+    const img = (await p.screenshot({ clip: await clipL(p, ...reg), scale: 'css', type: 'jpeg', quality: 88 })).toString('base64');
+    imgs.push(label ? { img, label: await p.evaluate(label) + ' #' + i } : img);
   }
   await sheet(b, name, title || name, imgs, dt, cols);
 }
+const near = (w, h, dy = 20) => `(()=>{const s=FK.debug.world.hero; return [s.x-${w / 2}, s.y-${h / 2 + dy}, ${w}, ${h}];})()`;
+const FULL = `(()=>{const L=QA.L(); return [0,0,L.VW,L.VH];})()`;
 
 // ---------------------------------------------------------------- sections
 async function screens(b) {
@@ -97,14 +101,14 @@ async function screens(b) {
     for (const [id, nm] of [['scrHow', 'how'], ['scrSettings', 'settings'], ['scrCustom', 'custom']]) {
       await p.evaluate(i => FK.UI.open(i, 'scrTitle'), id); await sleep(700);
       await shot(p, `screen_${nm}_${vp}`);
-      const ov = await p.evaluate(i => { const e = document.querySelector('#' + i + ' .panel'); return { sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth }; }, id);
+      const ov = await p.evaluate(i => { const e = document.querySelector('#' + i + ' .panel'); return e ? { sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth } : null; }, id);
       console.log(`   ${nm} panel overflow`, JSON.stringify(ov));
       await p.evaluate(() => FK.UI.back()); await sleep(400);
     }
     await ctx.close();
     ({ ctx, p } = await open(b, vp, '&autostart=1&bot=1'));
     await sleep(900); await shot(p, `play_banner_${vp}`);
-    await sleep(5000); await shot(p, `play_sunny_${vp}`);
+    await sleep(5000); await shot(p, `play_moon_${vp}`);
     await p.evaluate(() => FK.Game.pause()); await sleep(600);
     await shot(p, `screen_pause_${vp}`);
     await p.evaluate(() => FK.Game.resume()); await sleep(800);
@@ -120,14 +124,13 @@ async function play(b) {
     for (let lv = 0; lv < 4; lv++) {
       const { ctx, p } = await open(b, vp, `&autostart=1&bot=1&speed=3&level=${lv}`);
       await p.evaluate(() => { QA.keepAlive(); });
-      await sleep(vp === 'desk' ? 14000 : 9000);
+      await sleep(vp === 'desk' ? 12000 : 9000);
       const st = await p.evaluate(() => FK.debug.getState());
-      console.log(`   ${vp} lv${lv} trail=${st.trail} state=${st.state} color=${st.color}`);
+      console.log(`   ${vp} lv${lv} trail=${st.trail} state=${st.state} wind=${st.wind && st.wind.strength.toFixed(1)}`);
       await p.evaluate(() => FK.debug.setSpeed(0)); await raf(p);
       await shot(p, `level${lv}_${vp}`);
-      // check: any overlay text drawn over Kiko? (renderer.texts boxes vs hero)
-      const hit = await p.evaluate(() => { const R = FK.Game.renderer, s = FK.debug.world.hero; return R.texts.filter(t => Math.abs(t.x - s.x) < 80 && Math.abs(t.y - s.y) < 40).map(t => t.text); });
-      if (hit.length) console.log('   TEXT NEAR KIKO', vp, lv, hit);
+      const hit = await p.evaluate(() => { const R = FK.Game.renderer, s = FK.debug.world.hero; return R.texts.filter(t => Math.abs(t.x - s.x) < 90 && Math.abs(t.y - s.y) < 50).map(t => t.text); });
+      if (hit.length) console.log('   TEXT NEAR FEN', vp, lv, hit);
       await ctx.close();
     }
   }
@@ -138,99 +141,106 @@ async function play(b) {
 async function events(b) {
   for (const vp of ['desk', 'iphoneP', 'iphoneL']) {
     const { ctx, p } = await open(b, vp, '&autostart=1');
+    await p.evaluate(() => { FK.debug.setBot(false); FK.debug.setSpeed(0); });
     for (let lv = 0; lv < 4; lv++) {
-      await p.evaluate(l => { FK.debug.setBot(false); FK.debug.setSpeed(0); FK.debug.gotoLevel(l); QA.advance(0.6); }, lv); await raf(p);
+      await p.evaluate(l => { FK.debug.gotoLevel(l); QA.advance(0.6); }, lv); await raf(p);
       await shot(p, `banner${lv}_${vp}`);
     }
     await p.evaluate(() => { FK.debug.gotoLevel(4); QA.advance(0.6); }); await raf(p); await shot(p, `banner_lap2_${vp}`);
-    // crossfade sheet: 0→1, 1→2, 2→3, 3→0 at 0.15 / 0.35 / 0.55 s
     const imgs = [];
     for (const [f, t] of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
       await p.evaluate(f => { FK.debug.gotoLevel(f); QA.advance(2.5); QA.clearFx(); }, f);
       await p.evaluate(t => { FK.debug.gotoLevel(t); QA.advance(0.15); }, t);
       for (const tt of [0.15, 0.35, 0.55]) {
         await raf(p);
-        imgs.push({ label: `${f}→${t} +${tt}s`, img: (await p.screenshot()).toString('base64') });
+        imgs.push({ label: `${f}→${t} +${tt}s`, img: (await p.screenshot({ scale: 'css', type: 'jpeg', quality: 88 })).toString('base64') });
         await p.evaluate(() => QA.advance(0.2));
       }
     }
     await sheet(b, `crossfade_${vp}`, 'Level crossfade', imgs, 0, 3);
-    // a colour-change call-out in context
-    await p.evaluate(() => { FK.debug.gotoLevel(0); QA.advance(2.5); FK.debug.setBot(true, 1); QA.longSong(); QA.advance(8); QA.clearFx(); const w = FK.debug.world; w.colorLeft = 1; });
-    for (let i = 0; i < 40; i++) { const c = await p.evaluate(() => { QA.advance(0.1); return FK.debug.world.colorChanges; }); if (i > 0 && await p.evaluate(() => FK.Game.renderer.texts.some(t => /New colour/.test(t.text)))) break; }
-    await p.evaluate(() => QA.advance(0.3)); await raf(p); await shot(p, `colorcall_${vp}`);
-    // song complete + cleared
-    await p.evaluate(() => { const w = FK.debug.world; FK.debug.setBot(true, 1); w.songTarget = w.song + 1; QA.advance(6); });
-    const st = await p.evaluate(() => FK.debug.getState());
-    if (st.state !== 'cleared') await p.evaluate(() => FK.debug.world._clear());
-    await p.evaluate(() => QA.advance(0.35)); await raf(p); await shot(p, `songdone_${vp}`);
+    // song complete + cleared, with a medium tail
+    await p.evaluate(() => { FK.debug.gotoLevel(0); QA.advance(2.5); FK.debug.setBot(true, 1); QA.grow(8); QA.advance(3); QA.clearFx(); });
+    await p.evaluate(() => { const w = FK.debug.world; w._clear(); QA.advance(0.35); }); await raf(p); await shot(p, `songdone_${vp}`);
     await p.evaluate(() => QA.advance(0.8)); await raf(p); await shot(p, `cleared_${vp}`);
-    await p.evaluate(() => { const w = FK.debug.world; FK.debug.setBot(false); w.hearts = 0; w._die(); QA.advance(0.3); }); await raf(p); await shot(p, `dead_${vp}`);
+    await p.evaluate(() => { const w = FK.debug.world; FK.debug.setBot(false); QA.advance(3); w.hearts = 0; w._die(); QA.advance(0.3); }); await raf(p); await shot(p, `dead_${vp}`);
     await ctx.close();
   }
 }
 
-async function bursts(b) {
-  const { ctx, p } = await open(b, 'desk', '&autostart=1');
-  await freeze(p, 0);
-  const near = (w, h) => `(()=>{const s=FK.debug.world.hero; return [s.x-${w / 2}, s.y-${h / 2 + 20}, ${w}, ${h}];})()`;
-  // medium parade for context
-  await p.evaluate(() => { FK.debug.setBot(true, 1); QA.longSong(); QA.advance(10); FK.debug.setBot(false); FK.debug.world.notes.length = 0; QA.clearFx(); const A = FK.debug.world.arena; QA.place((A.x0 + A.x1) / 2 - 100, (A.y0 + A.y1) / 2, 0); FK.debug.world.setDir(1, 0); QA.advance(0.4); FK.debug.world.hero.flip = 1; });
-  // pickup
-  await burst(b, p, 'burst_pickup', { title: 'Matching star pickup (ring, sparks, +points, joins parade)', dt: 0.06, frames: 8, region: near(300, 220),
-    setup: `(()=>{const w=FK.debug.world,s=w.hero; w.notes.length=0; QA.note(s.x+Math.cos(s.heading)*40, s.y+Math.sin(s.heading)*40, w.color);})()` });
-  // wrong colour boop
-  await p.evaluate(() => QA.advance(0.5));
-  await burst(b, p, 'burst_boop', { title: 'Wrong-colour star: Boop! (skids away, Kiko wobbles)', dt: 0.06, frames: 12, region: near(360, 260),
-    setup: `(()=>{const w=FK.debug.world,s=w.hero; w.notes.length=0; QA.note(s.x+Math.cos(s.heading)*36, s.y+Math.sin(s.heading)*36, (w.color+1)%4);})()` });
-  // colour change: smoke from Old Puff + flower pop (whole screen, since the volcano is on the top shore)
-  await p.evaluate(() => { QA.advance(0.6); QA.clearFx(); });
-  await burst(b, p, 'burst_color', { title: 'Colour change: Old Puff smoke + flower pop + call-out (whole screen)', dt: 0.12, frames: 8,
-    region: `(()=>{const L=QA.L(); return [0,0,L.VW,L.VH];})()`,
-    setup: `(()=>{const w=FK.debug.world,s=w.hero; w.notes.length=0; w.colorLeft=1; QA.note(s.x+Math.cos(s.heading)*40, s.y+Math.sin(s.heading)*40, w.color);})()` });
-  await p.evaluate(() => { QA.clearFx(); });
-  // close-up of the flower pop
-  await burst(b, p, 'burst_flower', { title: 'Flower pop close-up (colour change)', dt: 0.05, frames: 8, region: near(160, 130),
-    setup: `(()=>{const w=FK.debug.world,s=w.hero; w.notes.length=0; w.colorLeft=1; QA.note(s.x+Math.cos(s.heading)*30, s.y+Math.sin(s.heading)*30, w.color);})()` });
-  // smoke close-up
-  const volc = await p.evaluate(() => FK.Game.renderer._volc);
-  console.log('   volcano', JSON.stringify(volc));
-  if (volc) {
-    await burst(b, p, 'burst_smoke', { title: 'Old Puff smoke close-up', dt: 0.12, frames: 8, region: [volc.x - 140, volc.y - 120, 280, 220],
-      setup: `(()=>{QA.clearFx(); FK.Game.renderer.smoke((FK.debug.world.color+1)%4);})()` });
+// gust warning → gust: full-screen sheet + close-ups of Breezy and the HUD badge, at desk and phone portrait
+async function gust(b) {
+  for (const vp of ['desk', 'iphoneP', 'iphoneL', 'ipad']) {
+    const { ctx, p } = await open(b, vp, '&autostart=1');
+    for (const lv of vp === 'desk' ? [0, 2, 3] : [3]) {
+      await freeze(p, lv);
+      await p.evaluate(() => { FK.debug.setBot(true, 1); QA.immortal(); QA.grow(6); QA.advance(2); QA.clearFx(); const w = FK.debug.world; w._gustT = 99; w._warned = false; w.gustWarn = 0; });
+      const L = await p.evaluate(() => QA.L());
+      console.log(`   ${vp} lv${lv} breezy`, JSON.stringify(L.volc), 'badge', JSON.stringify(L.badge));
+      // aim the gust the opposite way of the current wind so Breezy must turn round
+      const lab = `(()=>{const w=FK.debug.world;return 'warn '+w.gustWarn.toFixed(2)+' wind '+w.wind.strength.toFixed(0)+'@'+Math.round(Math.atan2(w.wind.y,w.wind.x)*57.3)+'°'})()`;
+      await burst(b, p, `gust_full_l${lv}_${vp}`, { title: `Gust warning → gust (planet ${lv}, ${vp})`, dt: 0.25, frames: 12, cols: vp === 'iphoneP' ? 6 : 4, region: FULL, label: lab,
+        setup: `(()=>{const w=FK.debug.world; const a=Math.atan2(w.wind.y,w.wind.x)+Math.PI; FK.debug.gustNow(a);})()` });
+      if (L.volc) {
+        await p.evaluate(() => { QA.advance(4); QA.clearFx(); const w = FK.debug.world; w._gustT = 99; w._warned = false; });
+        const v = L.volc;
+        await burst(b, p, `gust_breezy_l${lv}_${vp}`, { title: 'Breezy close-up: turn, puff cheeks, blow', dt: 0.12, frames: 16, cols: 4, region: [v.x - 190, Math.max(0, v.y - v.s * 1.05), 380, v.s * 1.6], label: lab,
+          setup: `(()=>{const w=FK.debug.world; const a=Math.atan2(w.wind.y,w.wind.x)+Math.PI; FK.debug.gustNow(a);})()` });
+      }
+      await p.evaluate(() => { QA.advance(4); QA.clearFx(); const w = FK.debug.world; w._gustT = 99; w._warned = false; });
+      await burst(b, p, `gust_hud_l${lv}_${vp}`, { title: 'HUD wind badge during the warning (blink) and after', dt: 0.09, frames: 16, cols: 4, region: `(()=>{const L=QA.L(); return [0,0,Math.min(L.VW,560),150];})()`, label: lab,
+        setup: `(()=>{const w=FK.debug.world; const a=Math.atan2(w.wind.y,w.wind.x)+Math.PI*0.6; FK.debug.gustNow(a);})()` });
+    }
+    await ctx.close();
   }
-  // dive
-  await p.evaluate(() => { const w = FK.debug.world, A = w.arena; QA.advance(1.5); QA.clearFx(); w.hero.flip = 1; QA.place((A.x0 + A.x1) / 2 - 100, (A.y0 + A.y1) / 2, 0); w.setDir(1, 0); w.notes.length = 0; QA.advance(0.1); });
-  await burst(b, p, 'burst_dive', { title: 'Dive under the water and back up', dt: 0.06, frames: 14, region: near(220, 170), cols: 7,
-    setup: `(()=>{const w=FK.debug.world; w.hero.flip=1; w.action();})()` });
-  // dive under own parade
-  await p.evaluate(() => { const w = FK.debug.world; QA.advance(3.5); });
-  // bonk
-  await p.evaluate(() => { const w = FK.debug.world; if (w.trail.length < 10) { FK.debug.setBot(true, 1); QA.longSong(); QA.advance(14); FK.debug.setBot(false); } w.notes.length = 0; QA.advance(0.3); QA.clearFx(); });
-  await burst(b, p, 'burst_bonk', { title: 'Bonk: Boing!, parade breaks, loose stars drift (and blink)', dt: 0.12, frames: 12,
-    region: near(520, 380),
-    setup: `(()=>{const w=FK.debug.world; const n=w.trail.length; if (n > w.cfg.safeNeck + 1) w._bonk(Math.max(w.cfg.safeNeck, Math.floor(n/2)));})()` });
-  await p.evaluate(() => QA.advance(1.6)); await raf(p);
-  await shot(p, 'loose_late_desk', { clip: await clipL(p, ...(await p.evaluate(() => { const s = FK.debug.world.hero; return [s.x - 300, s.y - 220, 600, 440]; }))) });
-  // windsock in gusts (windy level)
-  await freeze(p, 2);
-  const socks = await p.evaluate(() => FK.Game.renderer._socks);
-  console.log('   socks', JSON.stringify(socks));
-  const imgs = [];
-  await p.evaluate(() => { FK.debug.setBot(true, 1); QA.keepAlive(); });
-  for (let i = 0; i < 12; i++) {
-    await p.evaluate(() => QA.advance(1.2)); await raf(p);
-    const wd = await p.evaluate(() => FK.debug.world.wind);
-    const so = socks[0] || { x: 100, y: 300, s: 84 };
-    imgs.push({ label: `t+${(i * 1.2).toFixed(1)}s wind ${wd.x.toFixed(0)},${wd.y.toFixed(0)} s=${wd.strength.toFixed(0)}`, img: (await p.screenshot({ clip: await clipL(p, so.x - 80, so.y - 110, 200, 140) })).toString('base64') });
+}
+
+async function hop(b) {
+  for (const lv of [0, 3]) {
+    const { ctx, p } = await open(b, 'desk', '&autostart=1');
+    await freeze(p, lv);
+    await p.evaluate(() => { FK.debug.setBot(true, 1); QA.immortal(); QA.grow(10); QA.advance(5); FK.debug.setBot(false); const w = FK.debug.world; w.notes.length = 0; w._gustT = 99; w._warned = false; QA.advance(0.2); QA.clearFx(); w.hero.flip = 1; });
+    await burst(b, p, `hop_l${lv}`, { title: `Hop: take-off → apex → landing (planet ${lv})`, dt: 0.06, frames: 14, cols: 7, region: near(260, 200),
+      label: `(()=>{const s=FK.debug.world.hero;return 'z '+(s.z||0).toFixed(1)+' jump '+(s.jump||0).toFixed(2)})()`,
+      setup: `(()=>{const w=FK.debug.world; w.hero.flip=1; w.action();})()` });
+    await ctx.close();
   }
-  await sheet(b, 'burst_windsock', 'Windsock following the gusts (1.2 s apart)', imgs, 0, 6);
-  await raf(p); await shot(p, 'windy_full_desk');
-  await ctx.close();
+}
+
+async function bonk(b) {
+  for (const lv of [0, 2, 3]) {
+    const { ctx, p } = await open(b, 'desk', '&autostart=1');
+    await freeze(p, lv);
+    await p.evaluate(() => { FK.debug.setBot(true, 1); QA.immortal(); QA.grow(14); QA.advance(6); FK.debug.setBot(false); const w = FK.debug.world; w.notes.length = 0; w._gustT = 99; w._warned = false; w.hearts = 3; QA.advance(0.3); QA.clearFx(); });
+    await burst(b, p, `bonk_l${lv}`, { title: `Bonk: Boing!, tail snaps, loose gems tumble + blink (planet ${lv})`, dt: 0.25, frames: 16, cols: 4, region: near(600, 420),
+      label: `(()=>{const w=FK.debug.world;return 'tail '+w.trail.length+' loose '+w.notes.filter(n=>n.state==='loose').length})()`,
+      setup: `(()=>{const w=FK.debug.world; const n=w.trail.length; w._bonk(Math.max(w.cfg.safeNeck||4, Math.floor(n/2)));})()` });
+    await ctx.close();
+  }
+}
+
+// a long kite tail at strong wind (Neptune / Saturn), plus a flutter close-up sheet
+async function tail(b) {
+  for (const vp of ['desk', 'iphoneP']) {
+    for (const lv of [2, 3]) {
+      const { ctx, p } = await open(b, vp, '&autostart=1');
+      await freeze(p, lv);
+      await p.evaluate(() => { FK.debug.setBot(true, 1); QA.immortal(); QA.grow(18); QA.advance(8); const w = FK.debug.world; w._gustT = 99; w._warned = false; const b = w._windBase || 34; w._windT.x = b; w._windT.y = 0; QA.advance(3); QA.clearFx(); });
+      const st = await p.evaluate(() => { const w = FK.debug.world; return { tail: w.trail.length, wind: w.wind.strength.toFixed(1), maxFl: Math.max(...w.trail.map(t => Math.hypot(t.sx || 0, t.sy || 0))).toFixed(1) }; });
+      console.log(`   tail ${vp} lv${lv}`, JSON.stringify(st));
+      await raf(p); await shot(p, `tail_l${lv}_${vp}`);
+      if (vp === 'desk') {
+        await burst(b, p, `tail_flutter_l${lv}`, { title: `Long tail (${st.tail}) at wind ${st.wind} px/s: flutter over time`, dt: 0.15, frames: 8, cols: 4, region: FULL });
+        // a zoomed crop around the tail mid-point
+        const mid = await p.evaluate(() => { const t = FK.debug.world.trail; const m = t[Math.floor(t.length / 2)]; return [m.x - 160, m.y - 110, 320, 220]; });
+        await shot(p, `tail_zoom_l${lv}`, { clip: await clipL(p, ...mid) });
+      }
+      await ctx.close();
+    }
+  }
 }
 
 async function lineup(b) {
-  const FILT = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter></svg>';
+  const FILT = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute"><filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter><filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter><filter id="trit"><feColorMatrix type="matrix" values="1.256 -0.077 -0.179 0 0  -0.078 0.931 0.148 0 0  0.005 0.691 0.304 0 0  0 0 0 1 0"/></filter></svg>';
   const { ctx, p } = await open(b, 'desk', '&autostart=1');
   await p.evaluate(s => document.body.insertAdjacentHTML('beforeend', s), FILT);
   const rows = [], full = [];
@@ -238,47 +248,36 @@ async function lineup(b) {
     await freeze(p, lv);
     await p.evaluate(() => {
       const w = FK.debug.world, A = w.arena, cy = (A.y0 + A.y1) / 2;
-      w.notes.length = 0; w.trail.length = 0; FK.debug.setColor(1);
+      w.notes.length = 0; w.trail.length = 0; w._gustT = 99;
       const x0 = (A.x0 + A.x1) / 2 - 250;
       for (let k = 0; k < 4; k++) QA.note(x0 + k * 60, cy, k);
-      for (let k = 0; k < 4; k++) w.trail.push({ x: x0 + 300 + k * 30 + 120, y: cy + 50, kind: k, gold: false, z: 0, phase: 0, pop: 0, worth: 1, _px: x0 + 420 + k * 30, _py: cy + 50 });
-      QA.place(x0 + 300, cy + 10, 0);
+      QA.note(x0 + 4 * 60, cy, 1, 'loose');
+      QA.place(x0 + 360, cy + 10, 0);
+      for (let k = 0; k < 4; k++) w.trail.push({ x: x0 + 330 - k * 34 + 150, y: cy + 60, kind: k, z: 0, phase: 0, pop: 0, worth: 1, sx: 0, sy: 0, _px: x0 + 480 - k * 34, _py: cy + 60 });
       QA.advance(1 / 60);
     });
-    for (const f of ['none', 'grayscale(1)', 'url(#deut)', 'url(#prot)']) {
+    for (const f of ['none', 'grayscale(1)', 'url(#deut)', 'url(#prot)', 'url(#trit)']) {
       await p.evaluate(f => { document.getElementById('game').style.filter = f; }, f); await raf(p);
-      const reg = await p.evaluate(() => { const A = FK.debug.world.arena; return [(A.x0 + A.x1) / 2 - 290, (A.y0 + A.y1) / 2 - 70, 640, 150]; });
-      rows.push({ label: `level ${lv} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, ...reg) })).toString('base64') });
-      if (lv === 0 || lv === 3) full.push({ label: `level ${lv} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, 0, 0, 1280, 720) })).toString('base64') });
+      const reg = await p.evaluate(() => { const A = FK.debug.world.arena; return [(A.x0 + A.x1) / 2 - 290, (A.y0 + A.y1) / 2 - 70, 640, 170]; });
+      rows.push({ label: `planet ${lv} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, ...reg), type: 'jpeg', quality: 92 })).toString('base64') });
+      if (lv === 2 || lv === 3) full.push({ label: `planet ${lv} · ${f}`, img: (await p.screenshot({ scale: 'css', type: 'jpeg', quality: 88 })).toString('base64') });
     }
     await p.evaluate(() => { document.getElementById('game').style.filter = ''; });
-    await p.evaluate(() => { const w = FK.debug.world; w.hearts = 2; w.song = 6; w.score = 4820; w.colorLeft = 2; w.hero.flip = 0.55; QA.advance(1 / 60); });
+    await p.evaluate(() => { const w = FK.debug.world; w.hearts = 2; w.song = 6; w.score = 4820; w.hero.flip = 0.55; QA.advance(1 / 60); });
     await raf(p);
-    await shot(p, `hud_level${lv}_desk`, { clip: await clipL(p, 0, 0, 1280, 110) });
+    await shot(p, `hud_level${lv}_desk`, { clip: await clipL(p, 0, 0, 1280, 120) });
   }
-  await sheet(b, 'lineup_colorblind', 'Stars pink/yellow/purple/green (yellow = current), parade, Kiko · per level & filter', rows, 0, 2);
-  await sheet(b, 'colorblind_full', 'Gameplay frames under colour-blind filters', full, 0, 2);
-  // HUD badge per colour under filters
-  const badge = [];
-  await freeze(p, 0);
-  for (let k = 0; k < 4; k++) {
-    await p.evaluate(k => { FK.debug.setColor(k); FK.debug.world.colorLeft = 2; QA.advance(1 / 60); }, k);
-    for (const f of ['none', 'grayscale(1)', 'url(#deut)', 'url(#prot)']) {
-      await p.evaluate(f => { document.getElementById('game').style.filter = f; }, f); await raf(p);
-      badge.push({ label: `colour ${k} · ${f}`, img: (await p.screenshot({ clip: await clipL(p, 0, 0, 420, 100) })).toString('base64') });
-    }
-  }
-  await p.evaluate(() => { document.getElementById('game').style.filter = ''; });
-  await sheet(b, 'badge_colorblind', 'HUD colour badge per colour and filter', badge, 0, 4);
+  await sheet(b, 'lineup_colorblind', 'Gems ruby/topaz/amethyst/emerald + loose topaz, tail, Fen · per planet & filter', rows, 0, 5);
+  await sheet(b, 'colorblind_full', 'Gameplay frames under colour-blind filters (Saturn, Neptune)', full, 0, 5);
   await ctx.close();
   for (const vp of ['iphoneP', 'iphoneL', 'ipad']) {
     const { ctx, p } = await open(b, vp, '&autostart=1');
     for (const lv of [0, 3]) {
       await freeze(p, lv);
-      await p.evaluate(() => { const w = FK.debug.world; w.hearts = 2; w.song = 6; w.score = 14820; w.colorLeft = 2; QA.advance(1 / 60); });
+      await p.evaluate(() => { const w = FK.debug.world; w.hearts = 2; w.song = 6; w.score = 14820; QA.advance(1 / 60); });
       await raf(p);
       const L = await p.evaluate(() => QA.L());
-      await shot(p, `hud_level${lv}_${vp}`, { clip: await clipL(p, 0, 0, L.VW, 150) });
+      await shot(p, `hud_level${lv}_${vp}`, { clip: await clipL(p, 0, 0, L.VW, 170) });
     }
     await ctx.close();
   }
@@ -319,7 +318,7 @@ async function custom(b) {
     const { ctx, p } = await open(b, vp);
     const F = await makeFixtures(p);
     await p.evaluate(() => FK.UI.open('scrCustom', 'scrTitle')); await sleep(500);
-    for (const [slot, file] of [['hero', F.photo_pet], ['note', F.star_png], ['bg_sunny', F.photo_bg]]) {
+    for (const [slot, file] of [['hero', F.photo_pet], ['note', F.star_png], ['bg_moon', F.photo_bg]]) {
       await p.evaluate(s => { FK.UI._pickSlot = s; }, slot);
       await p.setInputFiles('#filePick', file);
       await p.waitForFunction(() => /saved|Could not|use/i.test(document.getElementById('toast').textContent) && !/Saving/.test(document.getElementById('toast').textContent), null, { timeout: 10000 }).catch(() => console.log('   no toast for ' + slot));
@@ -332,8 +331,8 @@ async function custom(b) {
     await sleep(8000);
     await p.evaluate(() => FK.debug.setSpeed(0)); await raf(p);
     await shot(p, `custom_play_${vp}`);
-    await p.evaluate(() => { FK.debug.setSpeed(1); FK.debug.gotoLevel(1); }); await sleep(2500);
-    await shot(p, `custom_play_rain_${vp}`);
+    await p.evaluate(() => { FK.debug.setSpeed(1); FK.debug.gotoLevel(3); }); await sleep(2500);
+    await shot(p, `custom_play_neptune_${vp}`);
     await ctx.close();
   }
 }
@@ -343,12 +342,7 @@ async function custom(b) {
   const run = n => !want.length || want.includes(n);
   const b = await chromium.launch({ args: ['--allow-file-access-from-files'] });
   try {
-    if (run('screens')) await screens(b);
-    if (run('play')) await play(b);
-    if (run('events')) await events(b);
-    if (run('bursts')) await bursts(b);
-    if (run('lineup')) await lineup(b);
-    if (run('custom')) await custom(b);
+    for (const [n, f] of Object.entries({ screens, play, events, gust, hop, bonk, tail, lineup, custom })) if (run(n)) { console.log('== ' + n); try { await f(b); } catch (e) { console.error('SECTION FAILED ' + n, e); errs.push(n + ': ' + String(e).slice(0, 200)); } }
   } catch (e) { console.error('CAPTURE FAILED', e); errs.push(String(e)); }
   await b.close();
   console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'no console errors');

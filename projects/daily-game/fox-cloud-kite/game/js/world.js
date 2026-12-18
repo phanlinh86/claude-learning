@@ -74,8 +74,8 @@
     airZ: 6,                       // px, above this hop height Fen passes over her tail
     edgeSafe: 36,                  // px from the banks (Fen-centre bounds): no bonks in this soft strip
     // cosmetic flutter (DESIGN §5.1): a damped spring per tail gem, driven by the wind
-    flutterMax: 9,                 // px, |(sx, sy)| cap
-    flutterGain: 0.25,             // s: steady offset = wind × gain × (0.3 + 0.7·i/n)  (31 px/s → 7.8 px at the tip)
+    flutterMax: 16,                // px, |(sx, sy)| cap (visual QA: 9 read as no flutter at all)
+    flutterGain: 0.4,              // s: steady offset = wind × gain × (0.3 + 0.7·i/n)  (31 px/s → 7.8 px at the tip)
     flutterK: 60,                  // 1/s² spring stiffness (ω ≈ 7.7 rad/s: settles in ≈ 0.6 s)
     flutterDamp: 7,                // 1/s damping (ζ ≈ 0.45: one soft overshoot, then rest)
     flutterWave: 2.2,              // px, sideways flutter amplitude at the tip in a full wind
@@ -153,7 +153,7 @@
       songTargets: [16, 20, 24, 28], songPerLap: 3, spawnMinDist: 180, targetDead: 56,
       notesOnField: 4, windPush: 34,
       safeNeck: 3, bonkR: 18, edgeSafe: 0, trailSpacing: 26,
-      invulnTime: 1.2, looseLife: 3.5, healOnClear: 0, bounceGrace: 0
+      invulnTime: 1.2, looseLife: 3.5, healOnClear: 0, bounceGrace: 0.8   // playtest 2026-12-18: 35–64 % of Hard bonks came right after a bank bounce; 0.8 s grace → 0 %
     }
   };
 
