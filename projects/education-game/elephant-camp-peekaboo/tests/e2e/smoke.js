@@ -1,4 +1,4 @@
-// Smoke test (Nunu's Peekaboo Bakery): boot on iPhone portrait + landscape with no console errors, start a round, ONE REAL
+// Smoke test (Nunu's Camp Peekaboo): boot on iPhone portrait + landscape with no console errors, start a round, ONE REAL
 // CDP touch TAP on the asked friend while it is up (must give a 'right' event — the bot bypasses the input layer, so this
 // is the only proof that fingers work), ONE real tap on another UP friend (→ 'wrong', giggle), ONE real swipe across the
 // pots in party time (→ a non-auto wave), then a fast bot session (?speed=8&bot=1&autostart=1&mute=1) until the done screen.

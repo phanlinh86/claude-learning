@@ -1,4 +1,4 @@
-// Functional QA (Nunu's Peekaboo Bakery) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
+// Functional QA (Nunu's Camp Peekaboo; forked from the bakery — internal names: drum = peeker, cushion/pot = hole, lantern = bunting flag, cymbal = camp triangle, lamb = chipmunk, bird = bluebird, fireflies = summer fireflies) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
 // Every tap / swipe is a REAL CDP touch sequence (Input.dispatchTouchEvent → pointer events → CP.Input → World): the bot
 // bypasses the input layer, so this suite is the proof that fingers work.
 // Peekaboo semantics (docs/MECHANICS.md §2/§5): answer() → {drum} (the asked friend is up: tap now) | {wait: true, drum}
@@ -26,9 +26,10 @@ const BOT_RUNS = [];
 const BOT_SPEED = +process.env.BOT_SPEED || 8, BOT_PAR = +process.env.BOT_PAR || 4;
 const VI_CHARS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 // leftovers of the ice-band fork that must never be spoken / shown (VOICE.md: no word of the ice-band game left)
-const BANNED = /\b(penguins?|seals?|puffins?|ice|drums?|floes?|snowflakes?|lanterns?|walrus|arctic|cymbal|boom)\b|(^|[^\p{L}])(cánh cụt|hải cẩu|tuyết|trống|băng|bùm|xoảng)(?=$|[^\p{L}])/iu;
-const MOODS = ['morning', 'noon', 'sunset', 'night'];
-const REQ_ASSETS = ['hedgehog', 'hedgehog_ball', 'sparrow', 'sparrow_sing', 'sun', 'moon', 'mote', 'dust', 'mist', 'sparkle', 'pstar', 'confetti_a', 'confetti_b', 'dot', 'note']
+// + leftovers of the bakery (cookies, pots, cupcakes, the bell, the puppy, hedgehog, sparrow); winter snow (tuyết) is allowed now
+const BANNED = /\b(penguins?|seals?|puffins?|ice|drums?|floes?|lanterns?|walrus|arctic|cymbal|boom|cookies?|bakery|cupcakes?|frosting|hedgehogs?|sparrows?|pupp(y|ies)|oven)\b|(^|[^\p{L}])(cánh cụt|hải cẩu|trống|băng|bùm|xoảng|bánh quy|tiệm bánh|nhím|chim sẻ|cún)(?=$|[^\p{L}])/iu;
+const MOODS = ['spring', 'summer', 'autumn', 'winter'];
+const REQ_ASSETS = ['chipmunk', 'chipmunk_cheeks', 'bluebird', 'bluebird_sing', 'sun', 'cloud_a', 'cloud_b', 'petal', 'leaf', 'flake', 'butterfly', 'firefly', 'mote', 'dust', 'sparkle', 'pstar', 'confetti_a', 'confetti_b', 'dot', 'note']
   .concat(...['far', 'mid', 'ground'].map(l => MOODS.map(m => l + '_' + m)));
 // a raw i18n key, an unfilled {param}, or a JS hole in a spoken line
 const RAW = /\{|\}|undefined|NaN|\bnull\b|\[object|\b(ui|p|talk|topic|weather|right|wrong|surprise|lamb|bird|firefly|nunu|count|name|idle|session|peekTap|leap)\.[a-z0-9]/i;
@@ -271,7 +272,7 @@ T.boot_title = async ({ page, url, d, errors }) => {
   await gotoTitle(page, url + '?mute=1&seed=3');
   await page.waitForTimeout(800);
   await shot(page, d, '0-title');
-  check(/Nunu/.test(await page.title()) && /Peekaboo Bakery/.test(await page.title()), 'document title: ' + await page.title());
+  check(/Nunu/.test(await page.title()) && /Camp Peekaboo/.test(await page.title()), 'document title: ' + await page.title());
   check(await visible(page, 'scrTitle'), 'title screen hidden');
   check(!(await visible(page, 'loading')), 'loading screen still shown');
   const pb = await page.locator('#btnPlay').boundingBox();
@@ -289,11 +290,11 @@ T.boot_title = async ({ page, url, d, errors }) => {
   check(errors.length === e0, 'boot errors: ' + errors.slice(e0).join(' | '));
   const as = await page.evaluate(req => ({ missing: CP.Assets.missing.slice(), loaded: CP.Assets.loaded, total: CP.Assets.total, absent: req.filter(n => !CP.Assets.files[n] || !CP.Assets.has(n)),
     bad: Object.keys(CP.Assets.images).filter(n => CP.Assets.images[n] && !(CP.Assets.images[n].naturalWidth > 0)),
-    leftovers: Object.keys(CP.Assets.files).filter(n => /seal|puffin|penguin|lumi/i.test(n)) }), REQ_ASSETS);
+    leftovers: Object.keys(CP.Assets.files).filter(n => /seal|puffin|penguin|lumi|hedgehog|sparrow|moon|mist|morning|noon|sunset|night/i.test(n)) }), REQ_ASSETS);
   check(as.missing.length === 0, 'CP.Assets.missing: ' + as.missing.join(', '));
-  check(as.absent.length === 0, 'required bakery assets not loaded: ' + as.absent.join(', '));
+  check(as.absent.length === 0, 'required camp assets not loaded: ' + as.absent.join(', '));
   check(as.bad.length === 0 && as.loaded === as.total && as.total > 0, 'assets with zero size / not all loaded: ' + JSON.stringify(as));
-  check(as.leftovers.length === 0, 'ice-band asset names still registered: ' + as.leftovers.join(', '));
+  check(as.leftovers.length === 0, 'ice-band / bakery asset names still registered: ' + as.leftovers.join(', '));
 };
 // the BANNED regexp inside page.evaluate-free code paths (a function so it can be referenced before its line)
 function BANNED_RE() { return BANNED; }
@@ -319,10 +320,10 @@ T.tap_right = async ({ page, cdp, url, d }) => {
   check(!evs.some(e => e.type === 'wrong' || e.type === 'peekTap'), 'a wrong / peekTap event on the right tap: ' + types(evs));
   const li = evs.findIndex(e => e.type === 'leap' && e.id === i.a), la = evs.findIndex(e => e.type === 'land' && e.id === i.a);
   check(li >= 0 && la > li, 'no leap → land of the found friend: ' + types(evs));
-  check(evs.some(e => e.type === 'lantern'), 'no lantern (frosting) event: ' + types(evs));
+  check(evs.some(e => e.type === 'lantern'), 'no lantern (bunting flag) event: ' + types(evs));
   check(st.trk.spin > 6.0 && st.trk.spin < 6.6, 'somersault |spin| max ' + st.trk.spin.toFixed(2) + ' (want ≈ 2π)');
   check(st.trk.hop > 15 && st.trk.front, 'leap hop ' + st.trk.hop.toFixed(0) + ' px, front ' + st.trk.front);
-  check(st.done && st.lit[0] > 0.9, 'friend not done / cupcake 0 not frosted: ' + JSON.stringify(st));
+  check(st.done && st.lit[0] > 0.9, 'friend not done / flag 0 not painted: ' + JSON.stringify(st));
   check(st.pk === 'hidden' && st.up < 0.05 && st.sparkle > 0.5, 'the found friend did not duck away with a sparkle: ' + JSON.stringify(st));
   console.log(`      tap_right ${d.name}: leap hop ${st.trk.hop.toFixed(0)} px, spin ${st.trk.spin.toFixed(2)}, pk ${st.trk.pks.join('>')}`);
 };
@@ -638,8 +639,8 @@ T.count_dots = async ({ page, cdp, url, d }) => {
   for (let rr = 0; rr < 2; rr++) {
     if (rr > 0) await botToNextRound(page);
     const st = await page.evaluate(() => { const w = CP.debug.world, live = w.drums.filter(c => c.state !== 'gone'); return { mode: w.stepInfo.mode, need: w.stepInfo.need, kinds: [...new Set(live.map(c => c.thing.kind))], ns: live.map(c => c.thing.n), n: live.length, card: w.card, big: live.some(c => c.thing.kind === 'big'), steps: w.cur.steps.length }; });
-    check(st.mode === 'find' && st.kinds.length === 1 && st.kinds[0] === 'dots' && !st.card && !st.big, 'not a find round of dots cookies: ' + JSON.stringify(st));
-    check(new Set(st.ns).size === st.ns.length, 'two cookies with the same chip count: ' + JSON.stringify(st.ns));
+    check(st.mode === 'find' && st.kinds.length === 1 && st.kinds[0] === 'dots' && !st.card && !st.big, 'not a find round of moles with acorns (dots): ' + JSON.stringify(st));
+    check(new Set(st.ns).size === st.ns.length, 'two log slices with the same acorn count: ' + JSON.stringify(st.ns));
     const i = await info(page);
     const want = await page.evaluate(id => CP.debug.world.drumById(id).thing.n, i.a);
     const n0 = await evLen(page);
@@ -677,9 +678,9 @@ T.song_swipe = async ({ page, cdp, url, d }) => {
 async function checkCymbal(page, evs) {
   const cd = await page.evaluate(() => CP.CONFIG.cymbalDelay);
   const notes = evs.filter(e => e.type === 'songNote'), cy = evs.filter(e => e.type === 'cymbal'), done = evs.find(e => e.type === 'songDone');
-  check(cy.length === 1, 'bell (cymbal) events in the party: ' + cy.length + ' — ' + types(evs));
+  check(cy.length === 1, 'triangle (cymbal) events in the party: ' + cy.length + ' — ' + types(evs));
   const last = notes[notes.length - 1];
-  check(last && cy[0]._t > last._t && (!done || done._t > cy[0]._t), 'the bell is not between the last party pop and songDone: ' + types(evs));
+  check(last && cy[0]._t > last._t && (!done || done._t > cy[0]._t), 'the triangle is not between the last party pop and songDone: ' + types(evs));
   check(Math.abs(cy[0]._t - last._t - cd) < 0.05, `cymbal ${(cy[0]._t - last._t).toFixed(3)} s after the last note (want CONFIG.cymbalDelay ${cd})`);
 }
 T.song_tap = async ({ page, cdp, url, d }) => {
@@ -711,21 +712,21 @@ T.cymbal_tap = async ({ page, cdp, url, d }) => {
   // rhythm round with a friend hidden
   await setupRound(page, url, { seed: 22, age: 5 });
   const c = await page.evaluate(() => { const k = CP.debug.cymbalScreen(), p = window.__qa.toL(k.x, k.y), el = document.elementFromPoint(k.x, k.y); return { k, onDrum: !!CP.debug.world._drumAt(p.x, p.y), el: el && el.id, nunu: (() => { const b = CP.debug.world.layout.nunuBox; return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; })() }; });
-  check(c.k && c.k.x > 0 && c.k.y > 0 && c.k.x < d.viewport.width && c.k.y < d.viewport.height, 'bell off screen: ' + JSON.stringify(c.k));
-  check(!c.onDrum && c.el === 'game' && !c.nunu, 'the bell centre is covered: ' + JSON.stringify(c));
+  check(c.k && c.k.x > 0 && c.k.y > 0 && c.k.x < d.viewport.width && c.k.y < d.viewport.height, 'triangle off screen: ' + JSON.stringify(c.k));
+  check(!c.onDrum && c.el === 'game' && !c.nunu, 'the triangle centre is covered: ' + JSON.stringify(c));
   const n0 = await evLen(page), ans = await page.evaluate(() => CP.debug.answer().drum);
   for (let k = 0; k < 3; k++) { await tap(cdp, page, { x: c.k.x, y: c.k.y }, 60); await page.waitForTimeout(250); }
   const evs = await evSince(page, n0);
   const ring = await page.evaluate(() => ({ ring: CP.debug.world.cymbal.ring, tilt: CP.debug.world.cymbal.tilt }));
   check(evs.filter(e => e.type === 'cymbalTap').length === 3, 'cymbalTap events: ' + types(evs));
-  check(!evs.some(e => ['soft', 'ring', 'wrong', 'hint', 'assistArmed'].includes(e.type)), 'a bell tap counted as soft / no-progress / a judged tap: ' + types(evs));
-  check(ring.ring > 0, 'the bell does not ring after a tap: ' + JSON.stringify(ring));
-  check(await page.evaluate(() => CP.debug.world.misses) === 0, 'bell taps counted as misses');
+  check(!evs.some(e => ['soft', 'ring', 'wrong', 'hint', 'assistArmed'].includes(e.type)), 'a triangle tap counted as soft / no-progress / a judged tap: ' + types(evs));
+  check(ring.ring > 0, 'the triangle does not ring after a tap: ' + JSON.stringify(ring));
+  check(await page.evaluate(() => CP.debug.world.misses) === 0, 'triangle taps counted as misses');
   const i = await info(page);
-  check(i.a === ans, 'the asked friend changed after bell taps');
+  check(i.a === ans, 'the asked friend changed after triangle taps');
   const n1 = await evLen(page);
   await tap(cdp, page, i.at); await page.waitForTimeout(300);
-  check((await evSince(page, n1)).some(e => e.type === 'right' && e.id === i.a), 'asked friend after bell taps');
+  check((await evSince(page, n1)).some(e => e.type === 'right' && e.id === i.a), 'asked friend after triangle taps');
 };
 T.song_band_press = async ({ page, cdp, url, d }) => {
   // a press on the empty pot band in party time starts the party (the left → right wave)
@@ -943,8 +944,8 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="vi"]');
   await page.waitForTimeout(200);
   let s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), age: document.getElementById('titleAge').textContent, title: document.title, saved: CP.debug.getState().settings.lang }));
-  check(s.html === 'vi' && /Tiệm Bánh Ú\sÒa/.test(s.logo) && /Cún Nunu/.test(s.logo) && s.play === 'Chơi' && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
-  check(/Tiệm Bánh|Cún Nunu/.test(s.title), 'VI document title: ' + s.title);
+  check(s.html === 'vi' && /Chơi Ú\sÒa Ở Trại/.test(s.logo) && /Voi Nunu/.test(s.logo) && s.play === 'Chơi' && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
+  check(/Voi Nunu|Ú Òa Ở Trại/.test(s.title), 'VI document title: ' + s.title);
   await shot(page, d, 'a-title-vi');
   await tapEl(page, '#btnPlay');
   await page.evaluate(() => window.__qa.hook());
@@ -952,7 +953,7 @@ T.language_switch = async ({ page, url, d }) => {
   await waitAsk(page);
   await shot(page, d, 'b-vi-round');
   const vb = await page.evaluate(() => ({ bubble: document.getElementById('bubbleText').textContent, last: window.__asks.slice(-1)[0], said: window.__said.slice(-4) }));
-  check(VI_CHARS.test(vb.bubble) && /bánh quy|bé/i.test(vb.bubble), 'bubble not Vietnamese / not a cookie prompt: ' + vb.bubble);
+  check(VI_CHARS.test(vb.bubble) && /chuột chũi|mũ|bé/i.test(vb.bubble), 'bubble not Vietnamese / not a mole-in-a-hat prompt: ' + vb.bubble);
   check(vb.last && vb.last.lang === 'vi', 'ask built in ' + (vb.last && vb.last.lang));
   check(vb.said.some(x => x.text === vb.bubble), 'the VI prompt was not sent to the voice: ' + JSON.stringify(vb.said));
   // back to English through pause → home
@@ -964,12 +965,12 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="en"]');
   await page.waitForTimeout(200);
   s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), saved: CP.debug.getState().settings.lang }));
-  check(s.html === 'en' && /Nunu/.test(s.logo) && /Peekaboo Bakery/.test(s.logo) && s.play === 'Play' && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
-  check(/Peekaboo Bakery/.test(await page.title()), 'EN document title: ' + await page.title());
+  check(s.html === 'en' && /Nunu/.test(s.logo) && /Camp Peekaboo/.test(s.logo) && s.play === 'Play' && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
+  check(/Camp Peekaboo/.test(await page.title()), 'EN document title: ' + await page.title());
   await tapEl(page, '#btnPlay');
   await waitAsk(page, 25000);
   const eb = await page.evaluate(() => document.getElementById('bubbleText').textContent);
-  check(!VI_CHARS.test(eb) && eb.length > 3 && /cookie|who|find|tap|where/i.test(eb), 'bubble not English after switching back: ' + eb);
+  check(!VI_CHARS.test(eb) && eb.length > 3 && /mole|hat|who|find|tap|where/i.test(eb), 'bubble not English after switching back: ' + eb);
   const all = await page.evaluate(() => window.__said.map(x => x.text).concat(CP.debug.voiceLog.map(x => x.text), [document.getElementById('bubbleText').textContent]));
   const banned = all.filter(t => BANNED.test(t));
   check(banned.length === 0, 'ice-band leftovers spoken: ' + JSON.stringify(banned.slice(0, 4)));
@@ -1113,9 +1114,9 @@ T.url_age_shown = async ({ page, url }) => {
   check(bad.length === 0, 'the title age differs from the age played: ' + bad.join('; '));
 };
 T.animal_prompt = async ({ page, cdp, url, d }) => {
-  // "Who says moo? … cow!" / "Ai kêu ùm bò? … con bò" — find a cow ask (seeded), check the bubble + voice, tap it (right line
-  // "Moo! The cow!" / "Ùm bò! Con bò!")
-  const LANGS = [['en', /moo/i, /cow/i], ['vi', /ùm bò/i, /con bò/i]];
+  // "Who says hoo-hoo? … owl!" / "Ai kêu cú cú? … con cú" — find an owl ask (seeded), check the bubble + voice, tap it (right line
+  // "Hoo-hoo! The owl!" / "Cú cú! Con cú!")
+  const LANGS = [['en', /hoo-hoo/i, /owl/i], ['vi', /cú cú/i, /con cú/i]];
   for (const [lang, snd, nm] of LANGS) {
     let found = null; const tried = [];
     for (let seed = 30; seed < 60 && !found; seed++) {
@@ -1124,38 +1125,55 @@ T.animal_prompt = async ({ page, cdp, url, d }) => {
         const a = await page.evaluate(() => { const w = CP.debug.world, an = CP.debug.answer(); const c = an && an.drum != null && !an.wait ? w.drumById(an.drum) : null; return c ? { id: c.id, animal: c.thing.animal, bubble: document.getElementById('bubbleText').textContent, at: CP.debug.drumScreen(c.id) } : null; });
         if (!a) break;
         tried.push(a.animal);
-        if (a.animal === 'cow') { found = a; break; }
+        if (a.animal === 'owl') { found = a; break; }
         await tap(cdp, page, a.at); await page.waitForTimeout(300);
         if (await page.evaluate(() => CP.debug.world.state !== 'round')) break;
         try { await waitAsk(page, 8000); } catch (e) { break; }
       }
     }
-    check(found, `[${lang}] no cow asked in 30 seeds: ` + tried.join(','));
+    check(found, `[${lang}] no owl asked in 30 seeds: ` + tried.join(','));
     const log0 = await page.evaluate(() => CP.debug.voiceLog.slice(-6).map(x => x.text));
-    check(snd.test(found.bubble) && nm.test(found.bubble), `[${lang}] the cow prompt does not name the sound + the cow: ` + found.bubble);
-    check(log0.includes(found.bubble), `[${lang}] the cow prompt is not in the voice log: ` + JSON.stringify({ bubble: found.bubble, log0 }));
+    check(snd.test(found.bubble) && nm.test(found.bubble), `[${lang}] the owl prompt does not name the sound + the cow: ` + found.bubble);
+    check(log0.includes(found.bubble), `[${lang}] the owl prompt is not in the voice log: ` + JSON.stringify({ bubble: found.bubble, log0 }));
     console.log(`      animal_prompt ${d.name} [${lang}]: "${found.bubble}"`);
     const v1 = await page.evaluate(() => CP.debug.voiceLog.length), n0 = await evLen(page);
     await tap(cdp, page, found.at);
     await page.waitForTimeout(600);
     const evs = await evSince(page, n0);
     const log = await page.evaluate(n => CP.debug.voiceLog.slice(n).map(x => x.text), v1);
-    check(evs.some(e => e.type === 'right' && e.id === found.id), `[${lang}] tap on the cow: ` + types(evs));
-    check(log.some(t => snd.test(t) && (nm.test(t) || /bò/i.test(t))), `[${lang}] no "Moo! The cow!" right line: ` + JSON.stringify(log));
+    check(evs.some(e => e.type === 'right' && e.id === found.id), `[${lang}] tap on the owl: ` + types(evs));
+    check(log.some(t => snd.test(t) && (nm.test(t) || /\bcú\b/i.test(t))), `[${lang}] no "Hoo-hoo! The owl!" right line: ` + JSON.stringify(log));
   }
 };
 T.surprise_lamb = async (ctx) => surpriseTest(ctx, 'lamb', 0);
-T.surprise_bird = async (ctx) => surpriseTest(ctx, 'bird', 1);
-T.surprise_fireflies = async (ctx) => surpriseTest(ctx, 'fireflies', 3);
+T.surprise_bird = async (ctx) => surpriseTest(ctx, 'bird', 2);
+T.surprise_fireflies = async (ctx) => surpriseTest(ctx, 'fireflies', 1);
+T.surprise_winter = async (ctx) => surpriseTest(ctx, 'bird', 3);
+T.fireflies_summer_only = async ({ page, url }) => {
+  // DESIGN §0.2: fireflies are the summer chapter's (chapter 2, level 1) surprise only; every other chapter → chipmunk / bluebird
+  await setupRound(page, url, { seed: 31, level: 0 });
+  const r = await page.evaluate(() => { const w = CP.debug.world, out = [];
+    for (let lv = 0; lv < 4; lv++) for (let off = 0; off < 2; off++) { w.level = lv; w._surpriseOff = off; out.push({ lv, off, t: w._surpriseType() }); }
+    return out; });
+  const bad = r.filter(x => (x.lv === 1) !== (x.t === 'fireflies') || !['lamb', 'bird', 'fireflies'].includes(x.t));
+  check(bad.length === 0, 'surprise types by chapter: ' + JSON.stringify(r));
+};
 async function surpriseTest({ page, cdp, url, d }, kind, level) {
-  // chapter `level`, the surprise forced into round 1: hedgehog (lamb) / sparrow (bird) / twinkle stars (fireflies, night)
-  const off = kind === 'lamb' ? (2 - level % 2) % 2 : (3 - level % 2) % 2;   // (level + off) % 2 → 0 hedgehog, 1 sparrow
+  // chapter `level`, the surprise forced into round 1: chipmunk (lamb) / bluebird (bird) / fireflies (summer, level 1)
+  const off = ((kind === 'bird' ? 1 : 0) - level % 2 + 2) % 2;   // (level + off) % 2 → 0 chipmunk, 1 bluebird
   await setupRound(page, url, { topic: 'colors', age: 4, seed: 17 + level, level, prep: `w._surpriseRound = 1; w._surpriseOff = ${off};` });
   await botToNextRound(page);
   const sp = await page.evaluate(() => CP.debug.world.surprise);
   check(sp === kind, 'surprise of round 1: ' + sp);
   const fn = { lamb: 'lambScreen', bird: 'birdScreen', fireflies: 'fireflyScreen' }[kind];
   await page.evaluate(() => CP.debug.setSpeed(3));
+  // ages ≤ 4: the surprise waits for the first find (playtest P1) — find the asked friend once
+  await page.waitForFunction(() => {
+    const w = CP.debug.world; if (!w._surpPend) return true;
+    const a = CP.debug.answer(); if (!a || !a.drum || a.wait || !w.interactive) return false;
+    const c = w.drumById(a.drum); if (!c) return false;
+    w.pointerDown(c.hx, c.hy); w.pointerUp(); return !w._surpPend;
+  }, null, { timeout: 20000, polling: 100 });
   await page.waitForFunction(f => !!CP.debug[f](), fn, { timeout: 20000, polling: 'raf' });
   await page.evaluate(() => CP.debug.setSpeed(1));
   await page.waitForTimeout(kind === 'fireflies' ? 400 : 200);
@@ -1174,10 +1192,10 @@ async function surpriseTest({ page, cdp, url, d }, kind, level) {
   }, fn);
   check(chk.bad.length === 0, kind + ': ' + chk.bad.join('; '));
   const env = await page.evaluate(() => CP.debug.weather.ambient.env);
-  if (kind === 'fireflies') check(env === 'night', 'twinkle stars outside the night chapter: env ' + env);
-  const want = { lamb: [/hedgehog/i, /nhím/i], bird: [/sparrow/i, /chim sẻ/i], fireflies: [/star/i, /sao/i] }[kind];
+  check(env === MOODS[level], `${kind}: chapter ${level + 1} env ${env} (want ${MOODS[level]})`);
+  const want = { lamb: [/chipmunk/i, /sóc chuột/i], bird: [/bluebird/i, /chim xanh/i], fireflies: [/firefl/i, /đom đóm/i] }[kind];
   const tab = await page.evaluate(k => ['en', 'vi'].map(l => [].concat(CP.I18N.raw(l, 'surprise.' + k) || [])), kind);
-  check(tab[0].length && tab[0].every(t => want[0].test(t)) && tab[1].length && tab[1].every(t => want[1].test(t)), `${kind}: surprise.${kind} lines do not name the bakery friend: ` + JSON.stringify(tab));
+  check(tab[0].length && tab[0].every(t => want[0].test(t)) && tab[1].length && tab[1].every(t => want[1].test(t)), `${kind}: surprise.${kind} lines do not name the camp friend: ` + JSON.stringify(tab));
   const sl = await page.evaluate(() => CP.debug.voiceLog.slice(-8).map(x => x.text));
   check(!sl.some(t => BANNED.test(t)), `${kind}: ice-band leftovers spoken: ` + JSON.stringify(sl));
   await shot(page, d, '9-' + kind);
@@ -1191,7 +1209,28 @@ async function surpriseTest({ page, cdp, url, d }, kind, level) {
   check(evs.some(e => e.type === tapEv), `tap on the ${kind} gave no ${tapEv}: ` + types(evs));
   check(!evs.some(e => e.type === 'ring' || e.type === 'wrong' || e.type === 'peekTap'), `${kind} tap touched a pot: ` + types(evs));
   check(await page.evaluate(() => CP.debug.world.misses) === 0, kind + ' tap counted as a miss');
-  if (kind === 'lamb') { await page.waitForTimeout(250); await shot(page, d, '9-lamb-ball'); }
+  // the chipmunk sits up and puffs its cheeks (state 'cheeks', sit → 1, cheeks → 1, then back to its walk / sniff); the
+  // bluebird sings (sing 1, singT > 0); a tapped firefly zips off (state 'zip')
+  if (kind === 'lamb') {
+    const g0 = await page.evaluate(() => { const g = CP.debug.world.lamb; return g && { state: g.state, tapped: g.tapped }; });
+    check(g0 && g0.state === 'cheeks' && g0.tapped, 'chipmunk after a tap: ' + JSON.stringify(g0));
+    let mx = { sit: 0, cheeks: 0 };
+    for (let k = 0; k < 12; k++) { const g = await page.evaluate(() => { const g = CP.debug.world.lamb; return g && { sit: g.sit, cheeks: g.cheeks, state: g.state }; }); if (g) { mx.sit = Math.max(mx.sit, g.sit); mx.cheeks = Math.max(mx.cheeks, g.cheeks); if (k === 3) await shot(page, d, '9-lamb-cheeks'); } await page.waitForTimeout(100); }
+    check(mx.sit > 0.9 && mx.cheeks > 0.9, 'chipmunk did not sit up / puff its cheeks: ' + JSON.stringify(mx));
+    await page.waitForTimeout(800);
+    const g2 = await page.evaluate(() => { const g = CP.debug.world.lamb; return g ? g.state : 'gone'; });
+    check(g2 !== 'cheeks', 'chipmunk stuck in the cheeks pose: ' + g2);
+  }
+  if (kind === 'bird') {
+    const b = await page.evaluate(() => { const b = CP.debug.world.bird; return b && { sing: b.sing, singT: b.singT, state: b.state }; });
+    check(b && b.sing > 0 && b.singT > 0, 'bluebird does not sing after a tap: ' + JSON.stringify(b));
+    const bt = evs.find(e => e.type === 'birdTap');
+    check(bt && Number.isFinite(bt.note), 'birdTap without a note: ' + JSON.stringify(bt));
+  }
+  if (kind === 'fireflies') {
+    const z = await page.evaluate(() => CP.debug.world.fireflies.filter(f => f.tapped).map(f => f.state));
+    check(z.length >= 1 && z.every(x => x === 'zip'), 'tapped firefly state: ' + JSON.stringify(z));
+  }
   await waitAsk(page);
   const i = await info(page);
   const n1 = await evLen(page);
@@ -1201,42 +1240,49 @@ async function surpriseTest({ page, cdp, url, d }, kind, level) {
   check(evs.some(e => e.type === 'right' && e.id === i.a), 'asked friend during the ' + kind + ': ' + types(evs));
 }
 T.weather_chapters = async ({ page, url, d }) => {
-  // chapters 1..4 → morning → noon → sunset → night (window skies); indoors: wind ≈ 0.05, no rain / rainbow; moon + stars
-  // at night only (sunset may show a faint early moon); indoor particles per mood
+  // chapters 1..4 → spring → summer → autumn → winter, all outdoors in daylight (DESIGN §0.7 / §0.8): no rain / rainbow, no
+  // moon / stars, sun up; autumn = the windiest (gusts); winter = snow 1 (only winter); particles per season; every season's
+  // far / mid / ground env image loaded (no 404, CP.Assets.missing empty)
   await setupRound(page, url, { seed: 24, level: 0 });
   const got = [];
-  const wantParts = { morning: ['mote', 'dust'], noon: ['mist'], sunset: ['mote'], night: ['star'] };
+  const wantParts = { spring: ['petal', 'butterfly'], summer: ['mote', 'butterfly'], autumn: ['leaf'], winter: ['flake'] };
+  const winds = [];
   for (let lv = 0; lv < 4; lv++) {
     if (lv > 0) await page.evaluate(l => { const w = CP.debug.world; w.levels[l] = 'colors'; w.startLevel(l); }, lv);
     await page.evaluate(() => CP.debug.setSpeed(4));
     await page.waitForFunction(m => { const a = CP.debug.weather.ambient; return a.env === m && a.envMix >= 0.999; }, MOODS[lv], { timeout: 20000, polling: 'raf' }).catch(() => {});
     await page.waitForTimeout(1500);
     const smp = [];
-    for (let k = 0; k < 10; k++) {
-      smp.push(await page.evaluate(() => { const W = CP.debug.weather, a = W.ambient, ps = W.particles || []; const cnt = {}; ps.forEach(p => { cnt[p.type] = (cnt[p.type] || 0) + 1; });
-        return { env: a.env, mix: a.envMix, wind: a.wind, rain: a.rain || 0, rb: a.rainbowA || 0, moonA: a.moonA, starsA: a.starsA, sunA: a.sunA, cnt, n: ps.length, mood: CP.debug.getState().weather }; }));
+    for (let k = 0; k < 14; k++) {
+      smp.push(await page.evaluate(() => { const W = CP.debug.weather, a = W.ambient, ps = W.particles || []; const cnt = {}; ps.forEach(p => { cnt[p.sprite || p.type] = (cnt[p.sprite || p.type] || 0) + 1; });
+        return { env: a.env, mix: a.envMix, wind: a.wind, snow: a.snow, rain: a.rain || 0, rb: a.rainbowA || 0, moonA: a.moonA, starsA: a.starsA, sunA: a.sunA, night: a.night, cnt, n: ps.length, mood: CP.debug.getState().weather }; }));
       await page.waitForTimeout(150);
     }
     await page.evaluate(() => CP.debug.setSpeed(1));
     const last = smp[smp.length - 1], maxW = Math.max(...smp.map(x => Math.abs(x.wind)));
+    winds.push(maxW);
     const types_ = Object.keys(smp.reduce((o, x) => Object.assign(o, x.cnt), {}));
-    got.push({ env: last.env, wind: +maxW.toFixed(3), moon: +last.moonA.toFixed(2), stars: +last.starsA.toFixed(2), sun: +last.sunA.toFixed(2), parts: types_.join('/'), n: last.n });
-    check(last.env === MOODS[lv] && last.mood === MOODS[lv], `chapter ${lv + 1}: ambient.env ${last.env} (want ${MOODS[lv]})`);
-    check(maxW < 0.15, `chapter ${lv + 1}: indoor wind ${maxW.toFixed(3)} (want ≈ 0.05)`);
-    check(smp.every(x => x.rain === 0 && x.rb === 0), `chapter ${lv + 1}: rain / rainbow indoors: ` + JSON.stringify(last));
-    check(!types_.some(t => ['drop', 'splash', 'flake', 'leaf', 'drift'].includes(t)), `chapter ${lv + 1}: outdoor / ice-band particles: ` + types_.join(','));
+    got.push({ env: last.env, wind: +maxW.toFixed(3), snow: last.snow, sun: +last.sunA.toFixed(2), parts: types_.join('/'), n: last.n });
+    check(last.env === MOODS[lv] && last.mood === MOODS[lv], `chapter ${lv + 1}: ambient.env ${last.env} / state.weather ${last.mood} (want ${MOODS[lv]})`);
+    check(smp.every(x => x.rain === 0 && x.rb === 0), `chapter ${lv + 1}: rain / rainbow: ` + JSON.stringify(last));
+    check(smp.every(x => !x.moonA && !x.starsA && !x.night && x.sunA > 0.3), `chapter ${lv + 1}: not daylight (moon / stars / night / no sun): ` + JSON.stringify(last));
+    check(lv === 3 ? last.snow > 0.95 : last.snow === 0, `chapter ${lv + 1}: ambient.snow ${last.snow}`);
+    check(lv === 3 || !types_.includes('flake'), `chapter ${lv + 1}: snowflakes outside winter: ` + types_.join(','));
+    check(lv === 2 || !types_.includes('leaf'), `chapter ${lv + 1}: autumn leaves outside autumn: ` + types_.join(','));
+    check(!types_.some(t => ['drop', 'splash', 'mist'].includes(t)), `chapter ${lv + 1}: rain / steam particles: ` + types_.join(','));
     check(last.n <= 120, `chapter ${lv + 1}: ${last.n} particles (cap 120)`);
-    if (lv === 3) check(last.moonA > 0.95 && last.starsA > 0.95 && last.sunA < 0.05, 'night: moonA / starsA / sunA ' + JSON.stringify(last));
-    if (lv < 2) check(last.moonA === 0 && last.starsA === 0 && last.sunA > 0.9, `chapter ${lv + 1}: moon / stars by day or no sun: ` + JSON.stringify(last));
     const miss = wantParts[MOODS[lv]].filter(t => !types_.includes(t));
     check(miss.length === 0, `chapter ${lv + 1} (${MOODS[lv]}): no ${miss.join(', ')} particles (got ${types_.join(',')})`);
+    const ea = await page.evaluate(m => ({ missing: CP.Assets.missing.slice(), bad: ['far', 'mid', 'ground'].map(l => l + '_' + m).filter(n => !CP.Assets.has(n) || !(CP.Assets.images[n] && CP.Assets.images[n].naturalWidth > 0)) }), MOODS[lv]);
+    check(ea.missing.length === 0 && ea.bad.length === 0, `chapter ${lv + 1} (${MOODS[lv]}): env assets not loaded: ` + JSON.stringify(ea));
     await shot(page, d, 'w' + lv + '-' + MOODS[lv]);
   }
+  check(winds[2] > winds[0] && winds[2] > winds[1] && winds[2] > winds[3] && winds[2] >= 0.4, 'autumn is not the windiest season: ' + winds.map(w => w.toFixed(2)).join('/'));
   console.log(`      weather_chapters ${d.name}: ` + JSON.stringify(got));
 };
 
 const CORE = ['boot_title', 'tap_right', 'tap_wrong', 'wrong_giggle_duck', 'peek_tap_hidden', 'wait_answer', 'hidden_cap_and_ask', 'swipe_from_right',
-  'rim_tap', 'tap_sky_soft', 'song_tap', 'song_swipe', 'cymbal_tap', 'rotate_mid_round', 'rotate_leap', 'surprise_lamb', 'surprise_bird', 'surprise_fireflies'];
+  'rim_tap', 'tap_sky_soft', 'song_tap', 'song_swipe', 'cymbal_tap', 'rotate_mid_round', 'rotate_leap', 'surprise_lamb', 'surprise_bird', 'surprise_fireflies', 'surprise_winter', 'fireflies_summer_only'];
 const EXTRA = ['two_misses_hint', 'hint_hidden_target', 'assist_young', 'count_dots', 'animal_prompt', 'song_band_press', 'song_auto', 'nunu_repeat', 'talk_time_tap',
   'pause_resume', 'visibility_pause', 'second_finger_ignored', 'language_switch', 'parent_gate', 'settings_persist', 'audio_chain_volume', 'release_over_hud',
   'url_age_shown', 'weather_chapters'];
@@ -1271,7 +1317,7 @@ async function runBot(browser, url, r) {
     await page.goto(`${url}?bot=1&speed=${BOT_SPEED}&autostart=1&mute=1&age=${r.age}&lang=${r.lang}&seed=${20 + r.age}`);
     // the chapter moods of a real session: record every distinct weather.ambient.env (morning → noon → sunset → night)
     await page.waitForFunction(() => window.CP && CP.debug && CP.debug.weather && CP.debug.weather.ambient && CP.debug.world, null, { timeout: 30000, polling: 50 });
-    await page.evaluate(() => { window.__qa.hook(); window.__qa.capSampler(); window.__envs = []; const f = () => { const a = CP.debug.weather.ambient, e = a && a.envMix >= 0.999 ? a.env : null; if (e && window.__envs[window.__envs.length - 1] !== e) window.__envs.push(e); if (CP.debug.mode !== 'done') requestAnimationFrame(f); }; f(); });
+    await page.evaluate(() => { window.__qa.hook(); window.__qa.capSampler(); window.__ffBad = []; window.__ffLv = []; window.__upd.push(w => { const live = (w.fireflies || []).some(f => f.state !== 'zip'); if (live && w.level !== 1 && window.__ffBad.length < 5) window.__ffBad.push('level ' + w.level + ' round ' + w.round); if (live && !window.__ffLv.includes(w.level)) window.__ffLv.push(w.level); }); window.__envs = []; const f = () => { const a = CP.debug.weather.ambient, e = a && a.envMix >= 0.999 ? a.env : null; if (e && window.__envs[window.__envs.length - 1] !== e) window.__envs.push(e); if (CP.debug.mode !== 'done') requestAnimationFrame(f); }; f(); });
     await page.waitForFunction(() => window.CP && CP.debug && CP.debug.mode === 'done', null, { timeout: 600000, polling: 500 });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(OUT, `bot-age${r.age}-${r.lang}-done.png`) });
@@ -1281,7 +1327,10 @@ async function runBot(browser, url, r) {
     const secs = ((Date.now() - t0) / 1000).toFixed(0);
     check(res.age === r.age, 'played age ' + res.age);
     const envs = await page.evaluate(() => window.__envs.slice());
-    check(/morning,noon,sunset,night/.test(envs.join(',')), 'chapter mood sequence: ' + envs.join(' → '));
+    check(/spring,summer,autumn,winter/.test(envs.join(',')), 'chapter season sequence: ' + envs.join(' → '));
+    const ff = await page.evaluate(() => ({ bad: window.__ffBad, lv: window.__ffLv, taps: window.__ev.filter(e => e.type === 'fireflyTap').length, sp: window.__ev.filter(e => e.type === 'level').map(e => e.level) }));
+    check(ff.bad.length === 0, 'fireflies outside the summer chapter: ' + ff.bad.join('; '));
+    check(res.evTypes.includes('cymbal'), 'no triangle (cymbal) in the whole session: ' + res.evTypes.join(','));
     check(res.doneVisible && res.doneTitle && !RAW.test(res.doneTitle) && !BANNED.test(res.doneTitle), 'done screen: ' + JSON.stringify(res.doneTitle));
     check(s.rounds >= 12 && s.correct >= 24 && s.talks >= 4 && s.songs >= 12, 'session too short: ' + JSON.stringify(s));
     check(res.cap.bad.length === 0, 'hidden cap broken in the session: ' + res.cap.bad.slice(0, 3).join('; '));

@@ -36,15 +36,15 @@
     groundLand: 14, groundPort: 26,
     bubbleX: 24, bubbleYLand: 18, bubbleMaxW: 560, bubbleRight: 200, bubbleHLand: 134, bubbleYPort: 110, bubbleHPort: 124,
     hudW: 160, hudH: 96, bubbleMinW: 220,
-    nunuXLand: 118, nunuXPort: 104, nunuHLand: 230, nunuHPort: 200, nunuTallK: 1.15, nunuFeet: 4, nunuWFrac: 0.62, nunuPad: 10,
+    nunuXLand: 118, nunuXPort: 116, nunuHLand: 230, nunuHPort: 200, nunuTallK: 1.15, nunuFeet: 4, nunuWFrac: 0.62, nunuPad: 10,
     cymOffLand: 180, cymRightPort: 120, cymSLand: 1, cymSPort: 1.1, cymW: 120, cymH: 140, cymUp: 6, cymClear: 20,
     stageX0Land: 250, stageRightLand: 40, stageSide: 36,
-    floorLand: 110,          // landscape: hole shadows ≥ 110 px above the ground line (the chipmunk scurries below them)
+    floorLand: 72,           // landscape: hole shadows ≥ 72 px (visual QA P2-2: was 110; bigger friends on iPhone landscape) above the ground line (the chipmunk scurries below them)
     floorClear: 40,          // portrait: hole shadows ≥ 40 px above Nunu's head, the triangle top and the ground line
     // the bunting rope (DESIGN §0.5 / §0.8): pole tops ropeGap under the bubble / HUD, sag = min(0.06 × span, 70), flags 46 × 56
     // hanging from the rope (drop 60: lanternBottom = rope y + 60), all × k = clamp(item / 112, 1, 1.35)
     ropeGapLand: 12, ropeGapPort: 52, garlandSide: 60, sagK: 0.06, sagMax: 70, flagW: 46, flagH: 56, flagDrop: 60,
-    garlandKK: 1, garlandKMax: 1.35, noteRoom: 14, ropeLeapClear: 4,   // leaps: under rope + 60 k + 4 (= garland.y + sag + 64 at k 1)
+    garlandKK: 1, garlandKMax: 1.35, noteRoom: 14, ropeLeapClear: -30,   // leaps: under rope + 60 k − 30 (playtest P1: the spinning body may rise into the flags' bottom 30 px; leaps were 24–55 px in landscape)
     meadowMargin: 30,        // layout.meadowTop = the highest hole opening's top − 30 (never above the rope's middle)
     item: { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 }, itemCap: 150, itemCapTall: 170, itemMin: { 3: 96, 4: 96, 5: 92, 6: 88, 7: 88 },
     maxDrums: { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 }, phoneMaxDrums: 4,   // ages ≥ 5 on phones / tall portrait: ≤ 4 holes
@@ -102,7 +102,7 @@
     // ---- surprises: one round per chapter (round 1 or 2); spring / autumn / winter: chipmunk (lamb) / bluebird (bird) in turn,
     //      the summer chapter (index 1): fireflies
     surpriseRounds: [1, 2], surpriseTypes: ['lamb', 'bird'], summerSurprise: 'fireflies', summerLevel: 1,
-    surpriseStepS: 1.8, surpriseYoungAge: 4, surpriseYoungAt: 1.0, lambInYoung: 30,
+    surpriseStepS: 1.8, surpriseYoungAge: 4, surpriseYoungAt: 1.0, surpriseFoundDelay: 0.3, surpriseAskDelay: 3.0, lambInYoung: 30,
     lambRPhone: 92, birdRPhone: 92,
     // chipmunk: scurries in (speed 110 px/s with little stop-and-go darts), sits and looks around 7 s, leaves; tap → sits up
     // (0.22 s), stuffs an acorn into its cheeks (cheeks puff 0 → 1 over 0.5 s, held to 1.3 s), drops back down (0.25 s)
@@ -716,7 +716,7 @@
     this.fireflies = keep ? this.fireflies.filter(function (f) { return f.state === 'zip'; }) : [];
     this.hintHand = null; this.assistId = null; this.card = null;
     this._stepDone = false; this._waitAsk = -1; this._song = null; this._lit = 0;
-    this._lambNext = -1; this._birdNext = -1; this._firefliesNext = -1;
+    this._lambNext = -1; this._birdNext = -1; this._firefliesNext = -1; this._surpPend = null;
     this.layout.lanterns = [];
   };
   P.startLevel = function (i) {
@@ -756,7 +756,7 @@
     this.misses = 0; this.stepMisses = 0; this.streak = 0; this._noProg = 0;
     var br = new CP.RNG(((cur.seed || 1) ^ 0x7f4a7c15) >>> 0), pot0 = br.int(0, 3);   // per-round cosmetic phases; pot kinds
     this.drums = cur.drums.map(function (q, i) {
-      return { id: q.id, i: i, thing: q.thing, note: q.note, target: q.target, potKind: (pot0 + i) % 4, row: 0, size: 0, bw: 0, bh: 0, bcy: 0, cushionW: 0, cushionH: 0,
+      return { id: q.id, i: i, thing: q.thing, note: q.note, target: q.target, potKind: [0, 1, 3][(pot0 + i) % 3], row: 0, size: 0, bw: 0, bh: 0, bcy: 0, cushionW: 0, cushionH: 0,
         padX: 0, padBase: 0, padY: 0, clipY: 0, hideDepth: 0, hx: 0, hy: 0, leapPeak: 0, x: 0, y: 0, cx: 0, cy: 0,
         state: 'enter', done: false, up: 0, vup: 0, pk: 'hidden', face: 'idle', look: 0, blink: 0, spin: 0, hop: 0, vy: 0, air: false, bob: 0, front: false,
         ring: 0, dull: 0, glow: 0, potGlow: 0, sparkle: 0, sq: 1, vsq: 0, skin: 0, skinPh: 0, tilt: 0, vtilt: 0, tiltW: cfg.tiltOmega, tiltZ: cfg.tiltZeta,
@@ -806,6 +806,9 @@
     var notes = notesOf(cur), late = Math.max(2, notes * cfg.surpriseStepS - 1);
     var young = this.age <= cfg.surpriseYoungAge;
     var at = function (r) { var v = self._crng.float(r[0], r[1]); return young ? cfg.surpriseYoungAt : Math.min(v, late); };
+    // playtest P1: at ages ≤ surpriseYoungAge the surprise waits for the first find (it used to pop up while Nunu was still
+    // asking, and 70 % of 3–4-year-olds tapped it before answering); it is armed at the first stepDone (see _judge)
+    if (first && young && this.surprise) { this._surpPend = this.surprise; return; }
     if (first && this.surprise === 'lamb') this._lambNext = at(cfg.lambAt);
     if (first && this.surprise === 'bird') this._birdNext = at(cfg.birdAt);
     if (first && this.surprise === 'fireflies') this._firefliesNext = at(cfg.firefliesAt);
@@ -1031,6 +1034,11 @@
       this._stepDone = true;
       this._waitAsk = countT + Math.max(cfg.askGap, fl.land + 0.15);
       if (lastStep) this._waitAsk = Math.max(this._waitAsk, countT + fl.apex + cfg.noteTime + 0.2);
+      if (this._surpPend) {
+        var sp = this._surpPend; this._surpPend = null;
+        if (sp === 'lamb') this._lambNext = cfg.surpriseFoundDelay; else if (sp === 'bird') this._birdNext = cfg.surpriseFoundDelay; else if (sp === 'fireflies') this._firefliesNext = cfg.surpriseFoundDelay;
+        if (!lastStep) this._waitAsk += cfg.surpriseAskDelay;   // a moment to enjoy it before the next question
+      }
       this._emit({ type: 'stepDone', step: this.step, steps: this.cur.steps.length, last: lastStep, x: c.cx, y: c.cy });
     }
   };
@@ -1635,7 +1643,7 @@
   // ---------------------------------------------------------------- surprises (chipmunk = lamb, bluebird = bird, fireflies in summer)
   P._surprisesLeave = function () {
     var hg = this.lamb, b = this.bird;
-    this._lambNext = -1; this._birdNext = -1; this._firefliesNext = -1;
+    this._lambNext = -1; this._birdNext = -1; this._firefliesNext = -1; this._surpPend = null;
     if (hg && hg.state !== 'leave') { hg.state = 'leave'; hg.dir = 1; hg.sit = hg.ball = 0; hg.cheeks = 0; }
     if (b && b.state !== 'leave') this._birdLeave();
     this.fireflies.forEach(function (f) { if (f.state !== 'zip') { f.state = 'zip'; f.zt = 0; } });

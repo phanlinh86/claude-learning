@@ -369,7 +369,7 @@ eq(I.ask('en', 'p.colors', { color: 'red' }, { next: true, rng: r9 }), 'Now, can
 eq(I.ask('en', 'p.animals', { animal: 'bee' }, { next: true, rng: r9 }), 'One more! Peekaboo! Who says buzz? Tap the bee!', 'next "Now," never runs into "Peekaboo!"');
 eq(I.ask('vi', 'p.animals', { animal: 'duck' }, { next: true, rng: r5 }), 'Thêm nữa nhé! Bạn nào kêu cạp cạp nhỉ? Tìm con vịt nào!', 'next vi drops "Bé ơi,"');
 eq(I.ask('vi', 'p.colors', { color: 'red' }, { next: true, rng: r5 }), 'Tiếp nào! Bé tìm bạn chuột chũi đội mũ đỏ nhé!', 'next vi: "Bé ơi, tìm" → "Bé tìm", no "nhé! … nhé!"');
-eq(I.ask('vi', 'p.colors', { color: 'red' }, { next: true, rng: r9 }), 'Giờ thì bạn chuột chũi đội mũ đỏ trốn đâu rồi nhỉ? Bé chạm nào!', 'next vi "Giờ thì …"');
+eq(I.ask('vi', 'p.colors', { color: 'red' }, { next: true, rng: r9 }), 'Giờ thì bạn chuột chũi đội mũ đỏ trốn đâu rồi nhỉ?', 'next vi "Giờ thì …"');
 eq(I.ask('en', 'p.beat', { n: 4 }, { next: true, rng: r0 }), 'Four times! Tap the big mole four times!', 'next p.beat: no opener, the number first');
 for (const lang of I.langs) for (const k of PROMPT_KEYS) for (let v = 0; v < 3; v++) for (let w = 0; w < 3; w++) {
   const P = { color: 'green', shape: 'heart', size: 'small', animal: 'goat', n: 4, kind: 'dots', letter: 'M', a: 3, b: 1, parity: 'even' };

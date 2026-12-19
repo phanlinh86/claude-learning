@@ -160,7 +160,7 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 #scrDone { align-items: flex-end; padding-bottom: calc(var(--sa-b) + 4vh); }
 /* every landscape screen: panel on the right so Nunu and the drums stay visible */
 @media (orientation: landscape) {
-  #scrDone { align-items: flex-start; justify-content: flex-end; padding-top: calc(var(--sa-t) + 8vh + 24px); padding-bottom: 0; }
+  #scrDone { align-items: flex-start; justify-content: flex-end; padding-top: calc(var(--sa-t) + 8vh + 48px); padding-bottom: 0; }   /* visual QA P2-3: clear the gallery flags */
   #scrDone .done-panel { max-width: min(470px, 46vw); }
 }
 @media (orientation: portrait) {

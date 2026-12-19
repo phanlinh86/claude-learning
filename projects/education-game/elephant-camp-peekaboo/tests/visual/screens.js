@@ -1,8 +1,8 @@
-// Visual QA sweep (Nunu's Peekaboo Bakery): every screen x 4 device shapes (ip-p, ip-l, pad-p, pad-l) x EN/VI with emulated
+// Visual QA sweep (Nunu's Camp Peekaboo): every screen x 4 device shapes (ip-p, ip-l, pad-p, pad-l) x EN/VI with emulated
 // notch insets (CSS --sa-* overrides -> #safeProbe -> main.js readInsets), every pool topic per age (3..7) in its chapter mood
-// (chapter i -> morning / noon / sunset / night), the colour-critical rounds on all 4 moods, and in-page measurements
-// (logical px): pots / shelves vs each other, Nunu, the bell, the bubble, the HUD, the cupcake shelf; peekers hidden fully
-// below the rim clip; the leap apex vs the cupcake shelf + screen; icing colour vs the background beside it; frame luminance.
+// (chapter i -> spring / summer / autumn / winter), the colour-critical rounds on all 4 moods, and in-page measurements
+// (logical px): holes vs each other, Nunu, the triangle, the bubble, the HUD, the bunting; holes on the meadow (not sky); peekers hidden fully
+// below the rim clip; the leap apex vs the bunting + screen; beanie colour vs the background beside it; frame luminance.
 //   node tests/visual/screens.js            -> tests/out/visual/*.png + geometry[-DEV].json + issues[-DEV].txt
 //   DEV=ip-p,pad-l  LANGS=en  PART=screens,topics,moods  AGES=3,4  DPR=1|native (default: native for screens, 1 otherwise)
 // Report-only: drives the page through CP.debug and world input calls, never edits game/.
@@ -21,12 +21,12 @@ const POOLS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'size'
   7: ['count', 'initial', 'add', 'sub', 'oddeven'] };
 const env = (k, d) => (process.env[k] ? process.env[k].split(',') : d);
 const DEV_LIST = env('DEV', Object.keys(DEVS)), LANGS = env('LANGS', ['en', 'vi']);
-const PARTS = new Set(env('PART', ['screens', 'topics', 'moods'])), AGES = env('AGES', ['3', '4', '5', '6', '7']).map(Number);
+const PARTS = new Set(env('PART', ['screens', 'topics', 'moods'])), AGES = env('AGES', ['3', '4', '5', '7']).map(Number);
 const DPR = process.env.DPR;
 const until = (page, fn, arg, t = 30000) => page.waitForFunction(fn, arg, { timeout: t, polling: 30 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const geo = {};
-const OLD_THEME = /penguin|\bice\b|\bfloe|\bdrum|\bseal\b|puffin|snow|lantern|cymbal|cánh cụt|\bbăng\b|\btrống\b|hải cẩu|tuyết/i;
+const OLD_THEME = /penguin|\bice\b|\bdrum|bakery|cookie|cupcake|\bpots?\b|frosting|puppy|\bbell\b|hedgehog|sparrow|lantern|cymbal|cánh cụt|\btrống\b|tiệm bánh|\bhũ\b|\bcún\b|\bnhím\b|chim sẻ/i;
 
 async function open(browser, srv, dev, lang, age, seed = 5, part = 'screens') {
   const d = DEVS[dev], dpr = DPR === 'native' || (!DPR && part === 'screens') ? d.dpr : 1;
@@ -88,12 +88,12 @@ function installProbe() {
         if (q.hiddenGap < 0) iss.push(`peeker ${q.id} (${q.kind}) top ${-q.hiddenGap} px ABOVE the rim clip when hidden`);
         for (const o of ch) if (o.id > q.id && ov(q.pot, o.pot) > 0) iss.push(`pot/shelf ${q.id} overlaps pot/shelf ${o.id} (${Math.round(ov(q.pot, o.pot))} px²)`);
         for (const o of ch) if (o.id !== q.id && ov(q.peek, o.pot) > 0) iss.push(`up peeker ${q.id} overlaps pot ${o.id} (${Math.round(ov(q.peek, o.pot))} px²)`);
-        for (const [nm, b] of [['Nunu', kb], ['bell', cb], ['HUD', hud], ['bubble', bubble], ['cupcake shelf', shelf]]) {
+        for (const [nm, b] of [['Nunu', kb], ['triangle', cb], ['HUD', hud], ['bubble', bubble], ['bunting', shelf]]) {
           if (b && ov(q.pot, b) > 0) iss.push(`pot ${q.id} overlaps ${nm} (${Math.round(ov(q.pot, b))} px²)`);
           if (b && ov(q.peek, b) > 0) iss.push(`up peeker ${q.id} (${q.kind}) overlaps ${nm} (${Math.round(ov(q.peek, b))} px²)`);
         }
         if (q.pot.x < L.ins.left || q.pot.x + q.pot.w > L.W - L.ins.right) iss.push(`pot ${q.id} outside the safe width (${Math.round(q.pot.x)}..${Math.round(q.pot.x + q.pot.w)} of ${L.W})`);
-        if (q.pot.y + q.pot.h > L.groundY + 4) iss.push(`pot ${q.id} brackets below the counter top (${Math.round(q.pot.y + q.pot.h)} > ${Math.round(L.groundY)})`);
+        if (q.pot.y + q.pot.h > L.groundY + 4) iss.push(`pot ${q.id} front below the meadow ground (${Math.round(q.pot.y + q.pot.h)} > ${Math.round(L.groundY)})`);
         if (phone && q.hitCss < 100) iss.push(`peeker ${q.id} hit ${q.hitCss} css px < 100`);
         if (q.visCss < 60) iss.push(`peeker ${q.id} visible ${q.visCss} css px < 60`);
         // icing colour vs what is beside the peeker (pot rim/wall) when up
@@ -106,18 +106,25 @@ function installProbe() {
       }
       if (bubble && hud && ov(bubble, hud) > 0) iss.push('bubble overlaps HUD');
       if (bubble && ov(bubble, kb) > 0) iss.push('bubble overlaps Nunu');
-      if (bubble && ov(bubble, shelf) > 0) iss.push(`bubble overlaps cupcake shelf (${Math.round(ov(bubble, shelf))} px²)`);
-      if (hud && ov(hud, shelf) > 0) iss.push('HUD overlaps cupcake shelf');
-      if (ov(kb, cb) > 0) iss.push(`Nunu box overlaps bell box by ${Math.round(ov(kb, cb))} px²`);
+      if (bubble && ov(bubble, shelf) > 0) iss.push(`bubble overlaps bunting (${Math.round(ov(bubble, shelf))} px²)`);
+      if (hud && ov(hud, shelf) > 0) iss.push('HUD overlaps bunting');
+      if (ov(kb, cb) > 0) iss.push(`Nunu box overlaps triangle box by ${Math.round(ov(kb, cb))} px²`);
       if (bubble && bubble.y < L.ins.top) iss.push('bubble under top inset');
-      if (shelf.x < L.ins.left - 1 || shelf.x + shelf.w > L.W - L.ins.right + 1) iss.push(`cupcake shelf outside safe width ${Math.round(shelf.x)}..${Math.round(shelf.x + shelf.w)}`);
-      for (const l of (w.lanterns || [])) { const lb = { x: l.x - 26, y: l.y - 30, w: 52, h: 56 }; if (hud && ov(lb, hud) > 0) iss.push(`cupcake at ${Math.round(l.x)} under HUD`); if (bubble && ov(lb, bubble) > 0) iss.push(`cupcake at ${Math.round(l.x)} under bubble`); }
+      if (shelf.x < L.ins.left - 1 || shelf.x + shelf.w > L.W - L.ins.right + 1) iss.push(`bunting outside safe width ${Math.round(shelf.x)}..${Math.round(shelf.x + shelf.w)}`);
+      for (const l of (w.lanterns || [])) { const lb = { x: l.x - 26, y: l.y - 30, w: 52, h: 56 }; if (hud && ov(lb, hud) > 0) iss.push(`flag at ${Math.round(l.x)} under HUD`); if (bubble && ov(lb, bubble) > 0) iss.push(`flag at ${Math.round(l.x)} under bubble`); }
+      const skyish = p => p && p[2] > p[1] + 8 && p[2] > p[0] + 25;   // blue sky / blue-grey mountain
+      for (const q of ch) { const c = q.c, ry = 0.13 * c.cushionW, yy = c.padY - ry - 4;
+        const ss = [sample(c.padX - 0.62 * c.cushionW, yy), sample(c.padX + 0.62 * c.cushionW, yy)];
+        q.besideRim = ss; if (ss.some(skyish)) iss.push(`hole ${q.id} rim beside sky/mountain (${JSON.stringify(ss)}) - floating?`);
+        if (L.meadowTop && c.padY - ry < L.meadowTop) iss.push(`hole ${q.id} opening top ${Math.round(c.padY - ry)} above meadowTop ${Math.round(L.meadowTop)}`); }
+      if (w.bird && w.bird.state === 'perch') { const G2 = L.garland, u = (w.bird.x - G2.x0) / (G2.x1 - G2.x0), ry2 = G2.y + 4 * G2.sag * u * (1 - u); if (Math.abs(w.bird.y - ry2) > 4) iss.push(`bluebird y ${Math.round(w.bird.y)} off the rope ${Math.round(ry2)}`); if (hud && ov({ x: w.bird.x - 42, y: w.bird.y - 72, w: 84, h: 72 }, hud) > 0) iss.push('bluebird under HUD'); if (bubble && ov({ x: w.bird.x - 42, y: w.bird.y - 72, w: 84, h: 72 }, bubble) > 0) iss.push('bluebird under bubble'); }
+      if (w.lamb) { const lb = { x: w.lamb.x - 50, y: w.lamb.y - 70, w: 100, h: 70 }; if (L.meadowTop && w.lamb.y < L.meadowTop) iss.push(`chipmunk y ${Math.round(w.lamb.y)} above meadow ${Math.round(L.meadowTop)}`); for (const q of ch) if (ov(lb, q.pot) > 0) iss.push(`chipmunk overlaps hole ${q.id}`); if (ov(lb, kb) > 0) iss.push('chipmunk overlaps Nunu'); }
       const cols = ch.map(c => c.color).filter(Boolean);
       if (w.age < 5) for (const [p, q] of BAD) if (cols.includes(p) && cols.includes(q)) iss.push(`colour pair ${p}+${q} at age ${w.age}`);
       return { W: L.W, H: L.H, s: +v.s.toFixed(3), ins: L.ins, item: L.item, zig: L.zig, tight: L.tight, mood: CP.debug.weather.ambient && CP.debug.weather.ambient.mood,
-        frameLum: frameLum(), garlandY: Math.round(G.y), lanternBottom: Math.round(L.lanternBottom), groundY: Math.round(L.groundY), nunu: rnd(kb), bell: rnd(cb), hud: rnd(hud), bubble: rnd(bubble), shelf: rnd(shelf),
+        meadowTop: Math.round(L.meadowTop || 0), frameLum: frameLum(), garlandY: Math.round(G.y), lanternBottom: Math.round(L.lanternBottom), groundY: Math.round(L.groundY), nunu: rnd(kb), bell: rnd(cb), hud: rnd(hud), bubble: rnd(bubble), shelf: rnd(shelf),
         peekers: ch.map(q => ({ id: q.id, kind: q.kind, color: q.color, shape: q.shape, animal: q.animal, text: q.text, n: q.n, size: q.size, up: q.up, pk: q.pk, visCss: q.visCss, hitCss: q.hitCss,
-          hiddenGap: q.hiddenGap, colCR: q.colCR, colDist: q.colDist, pot: rnd(q.pot), peek: rnd(q.peek), leapPeak: Math.round(q.c.leapPeak) })),
+          besideRim: q.besideRim, hiddenGap: q.hiddenGap, colCR: q.colCR, colDist: q.colDist, pot: rnd(q.pot), peek: rnd(q.peek), leapPeak: Math.round(q.c.leapPeak) })),
         issues: iss };
     },
     // track a leap frame by frame: highest spinning-body top vs the cupcake shelf bottom and the screen
@@ -154,7 +161,7 @@ function installProbe() {
       if (bubVis && (bt.scrollHeight > bub.clientHeight + 2)) iss.push(`bubble text taller than bubble (${bt.scrollHeight} > ${bub.clientHeight})`);
       // leftover theme words in visible text
       const txt = [...document.querySelectorAll('.screen:not(.hidden), #bubble:not(.hidden)')].map(e => e.innerText).join(' | ');
-      const old = txt.match(/penguin|\bice\b|\bfloe|\bdrum|\bseal\b|puffin|snow|lantern|cymbal|cánh cụt|\bbăng\b|\btrống\b|hải cẩu|tuyết/i);
+      const old = txt.match(/penguin|\bice\b|\bdrum|bakery|cookie|cupcake|\bpots?\b|frosting|puppy|\bbell\b|hedgehog|sparrow|lantern|cymbal|cánh cụt|\btrống\b|tiệm bánh|\bhũ\b|\bcún\b|\bnhím\b|chim sẻ/i);
       if (old) iss.push(`old theme word "${old[0]}" in visible text`);
       return { issues: iss, buttons: btns, choices, panel: pr ? [Math.round(pr.left), Math.round(pr.top), Math.round(pr.width), Math.round(pr.height)] : null,
         bubbleFont: bubVis ? parseFloat(getComputedStyle(bt).fontSize) : null, bubbleText: bt ? bt.textContent : '',
@@ -203,7 +210,7 @@ async function screens(browser, srv, dev, lang) {
   await shot(page, `${k}-03-banner`);
   await step(page, k, 'play', async () => {
     await round(page, 'colors', 0, 1);
-    await shot(page, `${k}-04-morning-play`); await G(page, k + '-play');
+    await shot(page, `${k}-04-spring-play`); await G(page, k + '-play');
     // a peek moment: force a non-target hidden friend to peek (peek phase, eyes over the rim)
     const pid = await page.evaluate(() => { const w = CP.debug.world, a = w.answer(); const c = w.drums.find(q => q.state === 'stand' && !q.done && q.id !== (a && a.drum)); if (!c) return null;
       c.up = 0; c._pup = 0; c.vup = 0; c.pk = 'hidden'; c._hiddenT = 0; w._peekUp(c, false); return c.id; });
@@ -220,6 +227,9 @@ async function screens(browser, srv, dev, lang) {
     await until(page, () => { const a = CP.debug.answer(); return a && a.drum != null && !a.wait; }, null, 6000).catch(() => {});
     const oid = await page.evaluate(() => QA.other());
     if (oid != null) { await page.evaluate(id => QA.tap(id), oid); await sleep(250); await shot(page, `${k}-06-wrong-giggle`); await sleep(1700); }
+    await until(page, () => { const a = CP.debug.answer(); return a && a.drum != null && !a.wait; }, null, 6000).catch(() => {});
+    const oid2 = await page.evaluate(() => QA.other());
+    if (oid2 != null) { await page.evaluate(id => QA.tap(id), oid2); await sleep(1800); await quiet(page); await shot(page, `${k}-06b-assist-glow`); }
     await until(page, () => { const a = CP.debug.answer(); return a && a.drum != null && !a.wait; }, null, 6000).catch(() => {});
     const aid = await page.evaluate(() => CP.debug.answer() && CP.debug.answer().drum);
     if (aid != null) {
@@ -239,13 +249,13 @@ async function screens(browser, srv, dev, lang) {
   await step(page, k, 'surprises', async () => {
     await page.evaluate(() => { const w = CP.debug.world; w.surprise = 'lamb'; w._lambNext = 0.02; });
     await until(page, () => { const h = CP.debug.world.lamb; return h && h.state === 'sniff'; }, null, 20000);
-    await shot(page, `${k}-10-hedgehog`);
+    await shot(page, `${k}-10-chipmunk`); await G(page, k + '-lamb');
     await page.evaluate(() => { const w = CP.debug.world, h = w.lambHit(); if (h) { w.pointerDown(h.x, h.y); w.pointerUp(h.x, h.y); } }); await sleep(400);
-    await shot(page, `${k}-10b-hedgehog-ball`);
+    await shot(page, `${k}-10b-chipmunk-cheeks`);
     await quiet(page);
     await page.evaluate(() => { const w = CP.debug.world; w.surprise = 'bird'; w._birdNext = 0.02; });
     await until(page, () => { const b = CP.debug.world.bird; return b && b.state === 'perch'; }, null, 20000);
-    await sleep(300); await shot(page, `${k}-11-sparrow`);
+    await sleep(300); await shot(page, `${k}-11-bluebird`); await G(page, k + '-bird');
     await quiet(page); await page.evaluate(() => { CP.debug.world.surprise = null; });
   });
   await step(page, k, 'pause', async () => {
@@ -261,18 +271,19 @@ async function screens(browser, srv, dev, lang) {
     await page.evaluate(() => { window.__ev0 = CP.debug.world.time; const w = CP.debug.world, c = w.drums.filter(q => q.state === 'stand'); const a = w.drumHit(c[0].id); w.pointerDown(a.x, a.y); w.pointerUp(a.x, a.y); });
     await sleep(420); await shot(page, `${k}-14-party-wave`);
     await until(page, () => CP.debug.events.some(e => e.type === 'cymbal' && e.t > window.__ev0), null, 15000).catch(() => {}); await sleep(150);
-    await shot(page, `${k}-15-bell`);
+    await shot(page, `${k}-15-triangle`);
   });
-  await step(page, k, 'noon', async () => { await round(page, 'shapes', 1, 1); await shot(page, `${k}-16-noon-shapes`); await G(page, k + '-noon'); });
-  await step(page, k, 'sunset', async () => {
-    await round(page, 'count', 2, 1); await shot(page, `${k}-17-sunset-chips`); await G(page, k + '-sunset');
-    const aid = await page.evaluate(() => CP.debug.answer() && CP.debug.answer().drum);
-    if (aid != null) { await page.evaluate(id => QA.tap(id), aid); await sleep(650); await shot(page, `${k}-17b-chip-count`); }
-  });
-  await step(page, k, 'night', async () => {
-    await round(page, 'animals', 3, 1);
+  await step(page, k, 'summer', async () => { await round(page, 'shapes', 1, 1); await shot(page, `${k}-16-summer-shapes`); await G(page, k + '-summer');
     await page.evaluate(() => { const w = CP.debug.world; w.surprise = 'fireflies'; w._firefliesNext = 0.02; }); await sleep(2600);
-    await shot(page, `${k}-18-night-animals-stars`); await G(page, k + '-night');
+    await shot(page, `${k}-16b-summer-fireflies`); await quiet(page); });
+  await step(page, k, 'autumn', async () => {
+    await round(page, 'count', 2, 1); await shot(page, `${k}-17-autumn-acorns`); await G(page, k + '-autumn');
+    const aid = await page.evaluate(() => CP.debug.answer() && CP.debug.answer().drum);
+    if (aid != null) { await page.evaluate(id => QA.tap(id), aid); await sleep(650); await shot(page, `${k}-17b-acorn-count`); }
+  });
+  await step(page, k, 'winter', async () => {
+    await round(page, 'animals', 3, 1);
+    await shot(page, `${k}-18-winter-animals`); await G(page, k + '-winter');
     await quiet(page);
   });
   await step(page, k, 'talk', async () => {

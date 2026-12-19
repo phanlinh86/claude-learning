@@ -136,7 +136,7 @@ hop, look, blink}`; `w.hintHand`; `w.card` is always null.
   tall bubble leaves no room); `sag = min(0.06 × span, 70)`; flags × `k = clamp(item / 112, 1, 1.35)`, `drop = 60 k`.
   `topLimitAt(x)` = max(the lowest flag bottom over the circle's width + 14, bubble bottom + 8, keep boxes + 8): every hit circle and
   popped-up peeker top stays below it (the scalar `topLimit` is the mid-span value).
-- **Leap ceiling** per x: max(`leapCeil` (bubble / HUD / keep boxes + 12), the lowest rope y over x ± 0.55 size + 60 k + 4) — DESIGN's
+- **Leap ceiling** per x: max(`leapCeil` (bubble / HUD / keep boxes + 12), the lowest rope y over x ± 0.55 size + 60 k − 30) — DESIGN's
   `garland.y + sag + 64` at k 1 — with a 6 px margin (`leapMargin`: bob + a little pop overshoot): `leapPeak = min(0.9 size + 30,
   restCy − 0.55 size − ceilAt(x) − 6)`; the highest allowed pad keeps ≥ 0.3 size of leap.
 - **Holes** for a peeker of size s: opening `w = 1.3 s` (ry 0.13 w), the front + shadow `0.45 w + 14` below the pad, the popped-up

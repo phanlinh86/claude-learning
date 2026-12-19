@@ -1,4 +1,4 @@
-/* CP.Audio (Nunu's Peekaboo Bakery) — every sound is synthesized with WebAudio (no files to license or download).
+/* CP.Audio (Nunu's Camp Peekaboo) — every sound is synthesized with WebAudio (no files to license or download).
  * The drums: a membrane boom (sine with a fast pitch drop + noise slap) with a quiet partial in its own pentatonic note
  * (CP.NOTES C5…D6) so the song has a tune; the big drum deeper; shape / dots / glyph drums brighter; animal drums add a
  * tiny synthesized voice (moo, quack, meow…). A brush is softer, a wrong strike a muffled "bumpf". Cushion poofs, the

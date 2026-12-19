@@ -974,14 +974,14 @@
       if (dim > 0) ctx.globalAlpha *= 1 - 0.55 * dim;
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       if (glow > 0.01) {          // soft gold halo (not squashed)
-        var R = 62 + 16 * glow, gr = ctx.createRadialGradient(0, cy, R * 0.2, 0, cy, R);
-        gr.addColorStop(0, 'rgba(255,230,140,' + (0.75 * glow).toFixed(3) + ')');
-        gr.addColorStop(0.55, 'rgba(255,214,100,' + (0.42 * glow).toFixed(3) + ')');
+        var R = 72 + 26 * glow, gr = ctx.createRadialGradient(0, cy, R * 0.2, 0, cy, R);
+        gr.addColorStop(0, 'rgba(255,230,140,' + (0.95 * glow).toFixed(3) + ')');
+        gr.addColorStop(0.55, 'rgba(255,210,80,' + (0.62 * glow).toFixed(3) + ')');
         gr.addColorStop(1, 'rgba(255,210,90,0)');
         ctx.fillStyle = gr; ctx.beginPath(); circ(ctx, 0, cy, R); ctx.fill();
       }
       ctx.scale(wob / Math.sqrt(sq), sq / wob);
-      if (glow > 0.01) outlineOf(ctx, thing, 8 + 6 * glow, 'rgba(255,236,160,' + (0.9 * glow).toFixed(3) + ')');
+      if (glow > 0.01) outlineOf(ctx, thing, 10 + 8 * glow, 'rgba(255,214,63,' + (0.95 * glow).toFixed(3) + ')');
       outlineOf(ctx, thing, 2.4, 'rgba(255,255,255,0.55)');           // thin light rim: reads on the dark hole opening
       if (ring > 0.01) outlineOf(ctx, thing, 5 + 9 * ring, 'rgba(255,250,225,' + (0.92 * ring).toFixed(3) + ')');
       Kd.draw(ctx, thing, o, face);
@@ -1062,7 +1062,7 @@
   }
   function glowRing(ctx, H, glow) {
     if (glow <= 0.01) return;
-    ctx.strokeStyle = 'rgba(255,214,90,' + (0.95 * glow).toFixed(3) + ')'; ctx.lineWidth = 3.5 + 2.5 * glow;
+    ctx.strokeStyle = 'rgba(255,214,90,' + (0.95 * glow).toFixed(3) + ')'; ctx.lineWidth = 5 + 5 * glow;
     ctx.beginPath(); ell(ctx, 0, 0, H.orx + 4, H.ory + 3, 0); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * glow).toFixed(3) + ')'; ctx.lineWidth = 1.3; ctx.beginPath(); ell(ctx, 0, 0, H.orx + 4, H.ory + 3, 0); ctx.stroke();
   }
@@ -1191,7 +1191,7 @@
   }
   function glowRingD(ctx, hp, glow) {
     if (glow <= 0.01) return;
-    ctx.strokeStyle = 'rgba(255,214,90,' + (0.95 * glow).toFixed(3) + ')'; ctx.lineWidth = 3.5 + 2.5 * glow; strokeP(ctx, hp);
+    ctx.strokeStyle = 'rgba(255,214,90,' + (0.95 * glow).toFixed(3) + ')'; ctx.lineWidth = 5 + 5 * glow; strokeP(ctx, hp);
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * glow).toFixed(3) + ')'; ctx.lineWidth = 1.3; strokeP(ctx, hp);
   }
 
