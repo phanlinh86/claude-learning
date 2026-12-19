@@ -1,0 +1,29 @@
+{
+  "name": "Gizmo's Apple Splash",
+  "short_name": "Apple Splash",
+  "description": "Fish apples up the Ember Lighthouse with Gizmo the robot pup!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1f6f9a",
+  "theme_color": "#ffd23f",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
