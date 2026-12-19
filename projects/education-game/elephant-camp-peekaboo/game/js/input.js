@@ -1,5 +1,5 @@
-/* Nunu's Peekaboo Bakery — CP.Input: one-finger TAP input (tap a peekaboo friend or its pot; a finger sliding across
- * the pots is still delivered move by move) +
+/* Nunu's Camp Peekaboo — CP.Input: one-finger TAP input (tap a peekaboo friend or its hole; a finger sliding across
+ * the holes is still delivered move by move) +
  * kid-proofing + parent hold-gate.
  *
  * ============================================================================================================
@@ -14,10 +14,10 @@
  *      down: p => world.pointerDown(p.x, p.y)           // WRONG: p is a number, p.x is undefined
  * ============================================================================================================
  *
- * The child taps a friend peeking out of a pot (World.pointerDown judges it at once: a right one leaps out with a
- * somersault, a wrong one giggles and ducks; a tap on a hidden pot makes its friend peek up) or slides a finger across
- * the pots (World.pointerMove tests the finger SEGMENT from the previous point against every pot, so a fast slide that
- * jumps 60 px between two moves still reaches each pot it crossed; the FIRST peeker a gesture reaches is the judged
+ * The child taps a friend peeking out of a hole (World.pointerDown judges it at once: a right one leaps out with a
+ * somersault, a wrong one giggles and ducks; a tap on a hidden hole makes its friend peek up) or slides a finger across
+ * the holes (World.pointerMove tests the finger SEGMENT from the previous point against every hole, so a fast slide that
+ * jumps 60 px between two moves still reaches each hole it crossed; the FIRST peeker a gesture reaches is the judged
  * answer, the others are soft brushes). This module guarantees ONE active finger whose whole life reaches the world, in
  * order, exactly once:
  *   - `down(x, y, ev)`  fires SYNCHRONOUSLY inside pointerdown (the tap lands at once — no tap delay; the canvas has

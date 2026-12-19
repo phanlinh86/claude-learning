@@ -1,4 +1,4 @@
-/* Nunu's Peekaboo Bakery — CP.PALETTE, CP.COLORS, CP.SHAPES, CP.ANIMALS, CP.NOTES, CP.AGE_TOPICS, CP.AGE_POOLS, CP.TOY_WORDS,
+/* Nunu's Camp Peekaboo — CP.PALETTE, CP.COLORS, CP.SHAPES, CP.ANIMALS, CP.NOTES, CP.AGE_TOPICS, CP.AGE_POOLS, CP.TOY_WORDS,
  * CP.DRUM_KINDS, CP.Content (pure + deterministic; DESIGN §5.1)
  *
  *   CP.Content.makeRound(topic, { age, lang, rng, roundIndex, level, surprise, short?, usedKeys?, prevKey?, prevAns?, prevAnsRun? })
@@ -12,15 +12,15 @@
  *   drums: [ { id 'c0'…, thing, note (index into CP.NOTES), target: bool } ]   (order = pad order on the stage, left → right)
  *   steps:  [ { mode 'find'|'findAll', targets [drumId], need, promptKey, params, nameKind, nameValue } ]
  *   song:   [drumId…]   the targets in step order (= the tune; their notes climb) }
- *   (a `drum` is a peeker in a pot; beat mode / the big drum of the ice band are never generated)
+ *   (a `drum` is a peeker in a meadow hole: a mole buddy or a forest friend; beat mode / the big drum are never generated)
  * thing = { kind 'drum'|'shape'|'big'|'dots'|'animal'|'glyph', color?, shape?, n?, animal?, text?, big?, size?, nameKind, nameValue }
  *   nameKind / nameValue name the drum the way this round's question is about:
  *     drum (colors) → 'color' / 'red'   · drum (size) → 'size' / 'big'|'small' (+ big: bool, size)  · animal (size-round distractor) → 'animal'
  *     shape → 'shape' / 'star' (+ color) · dots → 'number' / 3 ·
- *     animal → 'animal' / 'seal' · glyph → 'letter' / 'B'|'b' or 'number' / 7
+ *     animal → 'animal' / 'owl' · glyph → 'letter' / 'B'|'b' or 'number' / 7
  * step: find = exactly ONE target; at every step exactly one drum not yet rung right matches (distractors never match).
  *       findAll (oddeven) = every right-parity drum (2–3); need = targets.length.
- *       count at ages ≤ 4 = find with `dots` cookies (n 1–5): warm-up 1 + 2, later 3 cookies (2 asked + 1).
+ *       count at ages ≤ 4 = find with `dots` moles (a log slice with n acorns, 1–5): warm-up 1 + 2, later 3 moles (2 asked + 1).
  * Prompt keys / params: p.colors {color} · p.shapes {shape, color} · p.shapes5 {shape, color} · p.size {size, color} ·
  *   p.beat {n} · p.count {n, kind 'dots'} · p.animals {animal} · p.letters {letter} · p.lower {letter (CAPITAL shown), small} ·
  *   p.initial {letter, animal} · p.add {a, b} · p.sub {a, b} · p.oddeven {parity}
@@ -46,7 +46,7 @@
   CP.COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var COLORS = CP.COLORS.slice(0, 6), COLORS5 = CP.COLORS.slice();
   CP.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  CP.ANIMALS = ['cow', 'duck', 'cat', 'pig', 'frog', 'sheep', 'hen', 'mouse'];   // farm friends (DESIGN §0.3); Nunu is the dog, so no dog
+  CP.ANIMALS = ['owl', 'frog', 'duck', 'bear', 'mouse', 'wolf', 'bee', 'goat'];   // forest friends (DESIGN §0.3); Nunu is the elephant, the mole is the buddy
   CP.DRUM_KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
   CP.NOTES = ['C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6'];          // pentatonic; a drum's `note` is an index into this
   CP.NOTE_HZ = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66];
@@ -81,18 +81,20 @@
   /* 'initial' words (the animal friends are the pictures). VI without the classifier "con". Same approach as the sister games:
    * the initial is the word's first letter with tone marks dropped; a letter with its own marks (ếch → Ê) is not in the VI
    * letter pool, so that animal is left out of VI 'initial' rounds.
-   * Initials: EN cow C, duck D, cat C, pig P, frog F, sheep S, hen H, mouse M (7 distinct);
-   *           VI bò B, vịt V, mèo M, heo H, ếch –, cừu C, gà G, chuột C (6 distinct).
-   * An 'initial' round holds animals with DISTINCT initials. */
+   * The words mirror CP.I18N's WORD_LIST (the voice engineer owns the words; content only needs the first letters, and stays
+   * loadable without i18n.js). Initials: EN owl O, frog F, duck D, bear B, mouse M, wolf W, bee B, goat G (7 distinct: bear /
+   * bee share B); VI cú C, ếch – (Ê is not in the pool), vịt V, gấu G, chuột – (the digraph "ch": INITIAL_SKIP, as in i18n),
+   * sói S, ong O, dê D (6 distinct). An 'initial' round holds animals with DISTINCT initials. */
   CP.TOY_WORDS = {
-    en: { cow: 'cow', duck: 'duck', cat: 'cat', pig: 'pig', frog: 'frog', sheep: 'sheep', hen: 'hen', mouse: 'mouse' },
-    vi: { cow: 'bò', duck: 'vịt', cat: 'mèo', pig: 'heo', frog: 'ếch', sheep: 'cừu', hen: 'gà', mouse: 'chuột' }
+    en: { owl: 'owl', frog: 'frog', duck: 'duck', bear: 'bear', mouse: 'mouse', wolf: 'wolf', bee: 'bee', goat: 'goat' },
+    vi: { owl: 'cú', frog: 'ếch', duck: 'vịt', bear: 'gấu', mouse: 'chuột', wolf: 'sói', bee: 'ong', goat: 'dê' }
   };
+  var INITIAL_SKIP = { en: [], vi: ['mouse', 'frog'] };   // = CP.I18N INITIAL_SKIP: the written first letter is not the heard sound
   function langOf(l) { return l === 'vi' ? 'vi' : 'en'; }
   /** The initial letter of the animal's word (capital, tone marks dropped), or null when it is not in that language's pool. */
   function initialOf(animal, lang) {
     var w = CP.TOY_WORDS[langOf(lang)][animal];
-    if (!w) return null;
+    if (!w || INITIAL_SKIP[langOf(lang)].indexOf(animal) >= 0) return null;
     var c = w.charAt(0).normalize('NFD');
     if (c.length > 1) return null;
     c = c.toUpperCase();
@@ -167,10 +169,10 @@
     var k = r.drums.map(function (c) { return (c.target ? 'T' : 'D') + thingKey(c.thing); }).sort().join(',');
     return k;
   }
-  /** Beat mode (the ice band's big drum) is never generated in the bakery: counting at ages ≤ 4 is find mode with `dots` cookies. */
+  /** Beat mode (the big drum) is never generated: counting at ages ≤ 4 is find mode with `dots` moles (acorns on a log slice). */
   function beatMode() { return false; }
-  /** Counting cookies at ages ≤ 4 (n 1–5): never two cookies whose chip counts are neighbours unless both are within the
-   *  subitizing range 1–3 (1 / 2 / 3 chips are seen at a glance; 4 vs 5 must be counted). Warm-up 1 and 2. */
+  /** Counting moles at ages ≤ 4 (n 1–5 acorns): never two moles whose acorn counts are neighbours unless both are within the
+   *  subitizing range 1–3 (1 / 2 / 3 acorns are seen at a glance; 4 vs 5 must be counted). Warm-up 1 and 2. */
   function youngCountOk(vals) {
     for (var i = 0; i < vals.length; i++) for (var j = 0; j < i; j++) if (Math.abs(vals[i] - vals[j]) <= 1 && Math.max(vals[i], vals[j]) >= 4) return false;
     return true;
@@ -274,14 +276,14 @@
         var byI = {};
         rng.shuffle(CP.ANIMALS.slice()).forEach(function (a) { var c = initialOf(a, lang); if (c && !byI[c]) byI[c] = a; });
         var pool = rng.shuffle(Object.keys(byI).map(function (c) { return byI[c]; }));
-        if (n + d > pool.length) n = Math.max(2, pool.length - d);   // VI has 4 distinct initials: 3 targets + 1 distractor
+        if (n + d > pool.length) n = Math.max(2, pool.length - d);   // VI has 6 distinct initials (EN 7)
         if (n + d > pool.length) d = Math.max(0, pool.length - n);
         for (i = 0; i < n + d; i++) (i < n ? real : extra).push(animal(pool[i]));
         break;
       }
       case 'count': {
         var vals;
-        if (age <= 4) {   // chocolate-chip cookies: warm-up 1 and 2; later 3 cookies (2 asked + 1 more) of distinct n in 1–5
+        if (age <= 4) {   // acorn moles: warm-up 1 and 2; later 3 moles (2 asked + 1 more) of distinct n in 1–5
           if (ri === 0) vals = rng.shuffle([1, 2]);
           else {
             n = 2; d = 1;
@@ -434,7 +436,7 @@
       else {
         wantD = age <= 3 ? (ri >= 2 && !lvl0 ? 1 : 0) : age === 4 ? (lvl0 ? 0 : 1) : 1;
         if (r.topic === 'initial' && extra.length < wantD && nC >= 5) wantD = extra.length;
-        if (r.topic === 'count' && age <= 4) wantD = 1;   // 3 cookies: 2 asked + 1
+        if (r.topic === 'count' && age <= 4) wantD = 1;   // 3 moles: 2 asked + 1
         if (extra.length !== wantD) return 'distractors ' + extra.length + ' (want ' + wantD + ')';
         var lo = age <= 3 ? 2 : age === 4 ? 3 : age === 5 ? 3 : 4, hi = age <= 4 ? lo : 4;
         if (r.short || r.topic === 'size' || (r.topic === 'count' && age <= 4)) lo = hi = 2;
@@ -524,8 +526,8 @@
         var nn = r.drums.map(function (q) { return q.thing.n; });
         if (Math.max.apply(null, nn) > (ri === 0 ? 5 : DOTS_MAX[age] || 10)) return 'count: too many dots';
         if (age === 5 && hasNeighbours(nn)) return 'count: neighbours at age 5';
-        if (age <= 4 && Math.max.apply(null, nn) > 5) return 'count: more than 5 chips at age ' + age;
-        if (age <= 4 && ri > 0 && !youngCountOk(nn)) return 'count: neighbours at 4–5 chips at age ' + age;
+        if (age <= 4 && Math.max.apply(null, nn) > 5) return 'count: more than 5 acorns at age ' + age;
+        if (age <= 4 && ri > 0 && !youngCountOk(nn)) return 'count: neighbours at 4–5 acorns at age ' + age;
         break;
       }
       default: {   // glyphs

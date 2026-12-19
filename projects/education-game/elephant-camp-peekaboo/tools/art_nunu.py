@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Character art generator for Nunu's Peekaboo Bakery (character artist A). 100 % original vector art.
+"""Character art generator for Nunu's Camp Peekaboo (character artist A). 100 % original vector art.
 
 Writes (relative to game/assets/default/):
   characters/nunu_{idle,blink,talk,happy,cheer,think,oops,wave,point,dance,beat}.svg + nunu_full_wave.svg
-        0 0 300 300, FEET ANCHOR (150,292). Nunu (a small round dove-grey puppy with long darker floppy ears, a cream
-        muzzle, a tall puffy white chef's hat and a cream apron with slate piping + a heart pocket) sits facing RIGHT in
-        3/4 view, eyes on the viewer, and holds a wooden spoon.
-        Head, hat, body, apron and feet are IDENTICAL in every frame; only eyes, mouth, brows, the ear flop, the front
-        paws + spoon and the tail change. beat = PEEKABOO (both paws over the eyes); full_wave = title pose beside a
-        cream mixing bowl with a red cookie buddy peeking out.
-        docs/art/nunu_hand.json gives per frame the spoon bowl, both paws, the hat top and the eye.
-  characters/hedgehog.svg, hedgehog_ball.svg   0 0 160 120, bottom anchor (80,116), facing right
-  characters/sparrow.svg, sparrow_sing.svg     0 0 120 100, feet anchor (60,96), facing LEFT
-  icon.svg                                     0 0 512 512, full bleed, opaque, no text: Nunu + bowl + red cookie buddy
+        0 0 300 300, FEET ANCHOR (150,292). Nunu (a small round warm-grey baby elephant with big round ears with pink
+        insides, a short curly trunk, a khaki bucket hat and a cream neckerchief with a wooden woggle) sits facing RIGHT
+        in 3/4 view, eyes on the viewer.
+        Body, hind legs, neckerchief, head and hat are IDENTICAL in every frame; only eyes, mouth, brows, the ears, the
+        trunk and the front feet change (oops tilts the whole head). beat = PEEKABOO (both big ears folded forward over the
+        eyes, the far eye peeking); full_wave = title pose waving the trunk beside a grassy burrow with a mole in a red
+        beanie peeking out.
+        docs/art/nunu_hand.json gives per frame the trunk tip, both front feet, the hat top and the eye.
+  characters/chipmunk.svg, chipmunk_cheeks.svg   0 0 160 120, bottom anchor (80,116), facing right
+  characters/bluebird.svg, bluebird_sing.svg     0 0 120 100, feet anchor (60,96), facing LEFT
+  icon.svg                                       0 0 512 512, full bleed, opaque, no text: Nunu + burrow + red-beanie mole
 
 Usage: python3 tools/art_nunu.py [outDir]
 Style (docs/DESIGN.md section 3): flat cartoon, ~4 px outline (at 256) in a darker tone (never black), one-step cel
@@ -30,18 +31,18 @@ HAND_JSON = os.path.join(ROOT, 'docs', 'art', 'nunu_hand.json')
 LW = 4.6  # outline width at viewBox 300 (= 4 px at 256)
 
 P = {  # Nunu palette (DESIGN.md section 0.6) — never an answer colour
-    'fur': '#BDB7C9', 'sh': '#9E98AE', 'line': '#5F5A70', 'farFur': '#ADA7BB', 'farSh': '#938DA4',
-    'ear': '#8E889E', 'earSh': '#787290', 'bean': '#E9B7B0',
-    'cream': '#FBF3E6', 'creamSh': '#E6D9C4', 'creamLine': '#ADA28E',
+    'fur': '#A9A2A8', 'sh': '#8B848C', 'line': '#5A5460', 'farFur': '#9C959C', 'farSh': '#827B84',
+    'hi': '#C9C3C8', 'belly': '#BDB7BC',
+    'earIn': '#F2B8C0', 'earInSh': '#E39DA8',
+    'nail': '#F6EEDF', 'nailLine': '#B5A99A', 'sole': '#C8BFBF',
     'cheek': '#F2A99A', 'pupil': '#2F2A3A', 'white': '#FFFFFF', 'mouth': '#7A3A3C', 'tongue': '#EE8F8A',
-    'nose': '#3E2E26',
-    'hat': '#FFFFFF', 'hatSh': '#E3E6EE', 'hatLine': '#A9AFC2',
-    'apron': '#FFF8EC', 'apronSh': '#ECE1CD', 'slate': '#5B6478', 'slateD': '#434A5C',
-    'wood': '#D9B48A', 'woodSh': '#BF9466', 'woodLine': '#9E7550',
+    'hat': '#D8C49A', 'hatSh': '#B8A274', 'hatLine': '#8A774E',
+    'scarf': '#F3E9D6', 'scarfSh': '#DDD0B8', 'scarfLine': '#A8987C', 'woggle': '#9B6E46', 'woggleD': '#6E4A2C',
 }
-BOWL = ('#FFF6E6', '#EADBC0', '#B89B72')            # cream mixing bowl (neutral)
-RED = ('#E84A4A', '#A8282E', '#F7A0A0')             # the red cookie buddy's icing
-DOUGH = ('#E2B27A', '#B9814A', '#8E5F3A')           # cookie rim
+RED = ('#E84A4A', '#A8282E', '#F7A0A0')             # the red beanie (title pose + icon only — on the mole, never Nunu)
+MOLE = {'fur': '#7A6A62', 'dark': '#4E423D', 'light': '#A3948B', 'nose': '#F29AA8', 'paw': '#F6B9BF'}
+EARTH = {'rim': '#8A6A4A', 'rimD': '#5E4630', 'in0': '#3A2C22', 'in1': '#1F1712',
+         'grass': '#7FB069', 'grassD': '#5E9150', 'grassL': '#A6CC8A', 'line': '#4F6E3C'}
 
 
 # ------------------------------------------------------------------ tiny SVG helpers
@@ -149,22 +150,8 @@ def star4(x, y, s, fill='#FFF6C8', line='#E2C86A', w=1.6):
                 f'fill="{fill}" stroke="{line}" stroke-width="{f(w)}" stroke-linejoin="round"')
 
 
-def scallop(cx, cy, rx, ry, n, bulge=0.62, a0=-90):
-    """A puffy cloud / wool outline: n points on an ellipse joined by outward arcs."""
-    pts = [(cx + rx * math.cos(math.radians(a0 + 360 * i / n)), cy + ry * math.sin(math.radians(a0 + 360 * i / n)))
-           for i in range(n)]
-    d = f'M{f(pts[0][0])},{f(pts[0][1])}'
-    for i in range(n):
-        x0, y0 = pts[i]
-        x1, y1 = pts[(i + 1) % n]
-        r = math.hypot(x1 - x0, y1 - y0) * bulge
-        d += f' A{f(r)},{f(r)} 0 0 1 {f(x1)},{f(y1)}'
-    return d + ' Z'
-
-
-def poly(pts):
-    return 'M' + ' L'.join(f'{f(x)},{f(y)}' for x, y in pts) + ' Z'
-
+def poly(pts, close=True):
+    return 'M' + ' L'.join(f'{f(x)},{f(y)}' for x, y in pts) + (' Z' if close else '')
 
 
 def blob(doc, d, base, shade, line, dx, dy, w=LW, hi=''):
@@ -183,82 +170,120 @@ def circs(lst):
                     for cx, cy, r in lst)
 
 
-def heart(cx, cy, s):
-    """Heart outline path centred at (cx, cy), about 2s wide."""
-    return (f'M{f(cx)},{f(cy + s * 0.9)} C{f(cx - s * 1.3)},{f(cy + s * 0.1)} {f(cx - s * 0.9)},{f(cy - s * 0.95)} '
-            f'{f(cx)},{f(cy - s * 0.35)} C{f(cx + s * 0.9)},{f(cy - s * 0.95)} {f(cx + s * 1.3)},{f(cy + s * 0.1)} '
-            f'{f(cx)},{f(cy + s * 0.9)} Z')
+def catmull(pts, k=8):
+    out = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2 = pts[max(0, i - 1)], pts[i], pts[i + 1]
+        p3 = pts[min(len(pts) - 1, i + 2)]
+        for j in range(k):
+            t = j / k
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 +
+                                    (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3) for c in (0, 1)))
+    out.append(pts[-1])
+    return out
 
 
-# ======================================================================= PUDI
-# head: a wide soft puppy head (cheeks fuller low), centre ≈ (150,128), y 62..198
-HEAD = [(150, 62), (186, 66), (214, 82), (229, 108), (232, 138), (224, 166), (202, 189), (170, 199), (134, 198),
-        (102, 188), (79, 166), (70, 136), (76, 106), (96, 80), (120, 66)]
-MUZZLE = (181, 163, 35, 25)        # cream snout, x 146-216, y 138-188
-NOSE = (193, 149)
-MOUTH = (190, 168)
-EYE_N = (136, 122, 17)             # near eye (viewer's left, bigger)
-EYE_F = (199, 117, 13.5)           # far eye (towards the pots)
-BODY = (148, 242, 48, 45)          # x 100-196, y 197-287
-SH_F = (170, 216)                  # far shoulder (behind the body)
-SH_N = (178, 220)                  # near shoulder (in front)
-ARM_W = 23                         # arm tube outer width
-PAW_R = 12.5
-SPOON_L = 60                       # paw centre → spoon bowl centre
-HAT_ROT = -5                       # the chef's hat leans back a touch
-HAT_TOP = 7                        # visible top of the hat (outline incl.), viewBox px
+def ribbon(pts, w0, w1):
+    """Closed tapered ribbon polygon along pts; returns (d, left, right, widths)."""
+    n = len(pts)
+    L, R, W = [], [], []
+    for i in range(n):
+        a = pts[max(0, i - 1)]
+        b = pts[min(n - 1, i + 1)]
+        tx, ty = b[0] - a[0], b[1] - a[1]
+        tl = math.hypot(tx, ty) or 1
+        tx, ty = tx / tl, ty / tl
+        w = (w0 + (w1 - w0) * (i / (n - 1)) ** 0.8) / 2
+        W.append(w)
+        L.append((pts[i][0] + ty * w, pts[i][1] - tx * w))
+        R.append((pts[i][0] - ty * w, pts[i][1] + tx * w))
+    return poly(L + R[::-1]), L, R, W
 
-# ear: local shape hanging DOWN from its root (0,0); rotated per pose (+ = clockwise on screen)
-EAR = [(0, -2), (13, 2), (19, 20), (16, 46), (7, 72), (-8, 83), (-23, 77), (-29, 55), (-25, 27), (-14, 6)]
-EAR_N = (96, 86)
-EAR_F = (206, 78)
 
-REST_F = [SH_F, (198, 236), (212, 252)]            # far paw resting on the lap, peeking past the apron
-# per pose: far arm (pts, spoon angle | None, paw kind), near arm (pts, spoon angle | None, paw kind)
-# paw kind: 'paw' (gripping / resting), 'open' (waving pad), 'cover' (back of the paw over an eye: peekaboo)
+# ======================================================================= NUNU
+# head: a big round baby-elephant head, centre ≈ (150,128), x 84..216, y 70..190
+HEAD_C = (150, 130, 66, 60)
+NECK = (150, 190)                  # head rotation pivot (oops)
+EYE_N = (146, 124, 15.5)           # near eye (viewer's left, bigger)
+EYE_F = (196, 119, 12.5)           # far eye (towards the holes)
+MOUTH = (158, 168)
+CHEEK_N = (118, 152, 14, 9)
+CHEEK_F = (214, 146, 6, 5)
+BODY = (146, 238, 50, 48)          # x 96-196, y 190-286
+SH_F = (184, 212)                  # far shoulder (behind the body)
+SH_N = (164, 218)                  # near shoulder (in front)
+LEG_W = 27                         # front leg tube outer width
+FOOT_R = 14
+HAT_TOP = 37                       # visible top of the bucket hat (outline incl.), viewBox px (set after measuring)
+TRUNK_ROOT = (178, 146)
+
+# ear: local outline around its root (0,0) at the head edge, extending LEFT (near ear); rotated per pose
+EAR = [(0, -34), (-26, -46), (-54, -42), (-72, -20), (-76, 8), (-68, 36), (-48, 56), (-22, 58), (-6, 42), (2, 14)]
+EAR_N = (102, 118)
+EAR_F = (210, 106)
+BEAT_N = (70, 120)                 # peekaboo: near ear root (folded over the near eye, extends RIGHT)
+BEAT_F = (244, 104)                # peekaboo: far ear root (folded over the far eye, extends LEFT)
+PEEK_EYE = (205, 140, 10)
+EAR_F_K = 0.6                      # far ear scale (it is mostly behind the head)
+
+TRUNKS = {   # centre line from the root (between the eyes) to the curl tip
+    'down':  [TRUNK_ROOT, (184, 162), (194, 176), (208, 182), (220, 176), (222, 164)],
+    'up':    [TRUNK_ROOT, (198, 162), (222, 160), (240, 146), (244, 128), (234, 118)],
+    'cheer': [TRUNK_ROOT, (202, 148), (222, 128), (234, 102), (240, 78), (244, 56)],
+    'think': [TRUNK_ROOT, (188, 164), (184, 182), (170, 192), (158, 188)],
+    'point': [TRUNK_ROOT, (202, 152), (228, 140), (252, 120), (270, 100)],
+    'droop': [TRUNK_ROOT, (184, 164), (188, 182), (198, 194), (210, 194)],
+    'wave':  [TRUNK_ROOT, (202, 158), (228, 148), (242, 124), (240, 100), (252, 82)],
+}
+TRUMPET = ('cheer', 'point', 'wave')   # trunk tip flared open (a trumpet bell) instead of curled
+
+# front legs per pose: far (pts, kind), near (pts, kind); kind 'rest' (foot on the lap) or 'up' (sole to the viewer)
+REST_F = [SH_F, (204, 240), (214, 262)]
+REST_N = [SH_N, (182, 246), (190, 266)]
 ARMS = {
-    'idle':  (REST_F, None, 'paw',   [SH_N, (192, 244), (206, 252)], -62, 'paw'),
-    'talk':  (REST_F, None, 'paw',   [SH_N, (204, 232), (222, 218)], -68, 'paw'),
-    'happy': (REST_F, None, 'paw',   [SH_N, (198, 236), (214, 238)], -52, 'paw'),
-    'cheer': ([(122, 214), (96, 186), (84, 150)], None, 'open', [SH_N, (212, 190), (226, 154)], -72, 'paw'),
-    'think': (REST_F, None, 'paw',   [SH_N, (204, 240), (222, 238)], -122, 'paw'),
-    'oops':  (REST_F, None, 'paw',   [SH_N, (210, 214), (230, 198)], -58, 'paw'),
-    'wave':  ([SH_F, (200, 228), (218, 238)], -44, 'paw', [SH_N, (218, 194), (234, 150)], None, 'open'),
-    'point': (REST_F, None, 'paw',   [SH_N, (210, 210), (228, 196)], -38, 'paw'),
-    'dance': (REST_F, None, 'paw',   [SH_N, (214, 192), (224, 156)], -84, 'paw'),
-    'beat':  ([(192, 212), (236, 182), (208, 122)], -46, 'cover', [(150, 214), (104, 186), (132, 126)], None, 'cover'),
-    'full_wave': ([SH_F, (200, 232), (208, 240)], None, 'paw', [SH_N, (214, 192), (228, 152)], None, 'open'),
-    'icon':  (REST_F, None, 'paw',   [SH_N, (212, 196), (226, 160)], -66, 'paw'),
+    'idle':  (REST_F, 'rest', REST_N, 'rest'),
+    'talk':  (REST_F, 'rest', [SH_N, (196, 236), (214, 226)], 'rest'),
+    'happy': (REST_F, 'rest', REST_N, 'rest'),
+    'cheer': ([(130, 208), (100, 186), (86, 156)], 'up', [SH_N, (206, 196), (222, 160)], 'up'),
+    'think': (REST_F, 'rest', REST_N, 'rest'),
+    'oops':  (REST_F, 'rest', REST_N, 'rest'),
+    'wave':  (REST_F, 'rest', [SH_N, (214, 198), (234, 154)], 'up'),
+    'point': (REST_F, 'rest', REST_N, 'rest'),
+    'dance': (REST_F, 'rest', [SH_N, (210, 200), (226, 166)], 'up'),
+    'beat':  (REST_F, 'rest', REST_N, 'rest'),
+    'full_wave': ([SH_F, (200, 242), (204, 264)], 'rest', [SH_N, (174, 248), (180, 268)], 'rest'),
+    'icon':  (REST_F, 'rest', REST_N, 'rest'),
 }
 ARMS['blink'] = ARMS['idle']
 
 POSES = {
-    #             eyes      mouth     brows    look      ears (near, far)  tail
-    'idle':      ('open',   'smile',  None,    (1, 2),   (0, 0),           'rest'),
-    'blink':     ('closed', 'smile',  None,    (1, 2),   (0, 0),           'rest'),
-    'talk':      ('open',   'talk',   None,    (1, 2),   (4, -4),          'rest'),
-    'happy':     ('wide',   'tongue', None,    (0, 1),   (14, -12),        'up'),
-    'cheer':     ('happy',  'big',    None,    (0, 0),   (26, -24),        'up'),
-    'think':     ('look',   'hmm',    (0, 6),  (4, -5),  (6, -2),          'rest'),
-    'oops':      ('wide',   'o',      (7, 0),  (-1, 1),  (-4, -34),        'rest'),
-    'wave':      ('open',   'big',    None,    (1, 2),   (10, -8),         'up'),
-    'point':     ('look',   'talk',   (4, 4),  (5, -3),  (4, -6),          'rest'),
-    'dance':     ('happy',  'tongue', None,    (0, 0),   (52, -50),        'wag'),
-    'beat':      ('closed', 'big',    None,    (0, 0),   (16, -16),        'wag'),
-    'full_wave': ('wide',   'big',    None,    (1, 2),   (12, -10),        'up'),
-    'icon':      ('happy',  'big',    None,    (0, 0),   (10, -8),         'up'),
+    #             eyes      mouth     brows    look      ears (near, far)  trunk    head tilt
+    'idle':      ('open',   'smile',  None,    (1, 2),   (0, 0),           'down',  0),
+    'blink':     ('closed', 'smile',  None,    (1, 2),   (0, 0),           'down',  0),
+    'talk':      ('open',   'talk',   None,    (1, 2),   (-4, 4),          'down',  0),
+    'happy':     ('wide',   'big',    None,    (0, 1),   (-8, 8),          'up',    0),
+    'cheer':     ('happy',  'big',    None,    (0, 0),   (-18, 18),        'cheer', 0),
+    'think':     ('look',   'hmm',    (0, 6),  (4, -5),  (-2, 2),          'think', 0),
+    'oops':      ('wide',   'o',      (7, 0),  (-1, 1),  (6, -6),          'droop', -9),
+    'wave':      ('open',   'big',    None,    (1, 2),   (-6, 6),          'up',    0),
+    'point':     ('look',   'talk',   (4, 4),  (5, -3),  (-4, 4),          'point', 0),
+    'dance':     ('happy',  'big',    None,    (0, 0),   (-30, 30),        'up',    0),
+    'beat':      ('peek',   'big',    None,    (0, 0),   (0, 0),           'down',  0),
+    'full_wave': ('wide',   'big',    None,    (1, 2),   (-6, 6),          'wave',  0),
+    'icon':      ('wide',   'big',    None,    (1, 1),   (-8, 8),          'up',    0),
 }
 
 
 def eye(cx, cy, r, mode='open', look=(0, 2)):
     o = ''
     if mode in ('open', 'wide', 'look'):
-        rr = r * (1.06 if mode == 'wide' else 1)
-        o += ell(cx, cy, rr * 0.92, rr * 1.04, f'fill="{P["pupil"]}"')
+        rr = r * (1.08 if mode == 'wide' else 1)
+        o += ell(cx, cy, rr * 0.9, rr * 1.04, f'fill="{P["pupil"]}"')
         px, py = cx + look[0] * 0.5, cy + look[1] * 0.5
-        o += circ(px - rr * 0.3, py - rr * 0.36, rr * 0.36, 'fill="#FFFFFF"')
+        o += circ(px - rr * 0.3, py - rr * 0.38, rr * 0.36, 'fill="#FFFFFF"')
         o += circ(px + rr * 0.34, py + rr * 0.34, rr * 0.15, 'fill="#FFFFFF"')
-        o += ell(cx, cy + rr * 0.55, rr * 0.5, rr * 0.2, 'fill="#6C6488" opacity=".55"')
+        o += ell(cx, cy + rr * 0.56, rr * 0.5, rr * 0.2, 'fill="#6C6488" opacity=".55"')
     elif mode == 'closed':          # gentle U: blink
         o += path(f'M{f(cx - r * 0.85)},{f(cy)} Q{f(cx)},{f(cy + r * 0.7)} {f(cx + r * 0.85)},{f(cy)}', st(P['pupil'], 4.8))
     elif mode == 'happy':           # ^ arcs
@@ -270,304 +295,378 @@ def eye(cx, cy, r, mode='open', look=(0, 2)):
 def mouth(mode):
     mx, my = MOUTH
     line = P['line']
-    w = f'M{mx - 13},{my - 3} Q{mx - 7},{my + 5} {mx},{my - 2} Q{mx + 7},{my + 5} {mx + 13},{my - 4}'
-    if mode == 'smile':     # the puppy "w"
-        return path(w, st(line, 3.6))
+    if mode == 'smile':
+        return path(f'M{mx - 10},{my - 2} Q{mx - 1},{my + 8} {mx + 8},{my - 3}', st(line, 3.6))
     if mode == 'talk':
-        o = path(f'M{mx - 11},{my - 3} Q{mx},{my - 5} {mx + 11},{my - 4} Q{mx + 10},{my + 12} {mx},{my + 13} '
-                 f'Q{mx - 10},{my + 12} {mx - 11},{my - 3} Z', fl(P['mouth'], line, 3.2))
-        o += ell(mx, my + 8, 6.4, 3.6, f'fill="{P["tongue"]}"')
+        o = path(f'M{mx - 10},{my - 3} Q{mx},{my - 5} {mx + 9},{my - 4} Q{mx + 8},{my + 11} {mx},{my + 12} '
+                 f'Q{mx - 9},{my + 11} {mx - 10},{my - 3} Z', fl(P['mouth'], line, 3.2))
+        o += ell(mx, my + 7, 5.6, 3.2, f'fill="{P["tongue"]}"')
         return o
-    if mode in ('big', 'tongue'):
-        ww, h = 16, 15
-        o = path(f'M{f(mx - ww)},{f(my - 4)} Q{mx},{f(my - 1)} {f(mx + ww)},{f(my - 6)} '
-                 f'Q{f(mx + ww * 0.8)},{f(my + h)} {mx},{f(my + h)} Q{f(mx - ww * 0.8)},{f(my + h)} {f(mx - ww)},{f(my - 4)} Z',
+    if mode == 'big':
+        ww, h = 14, 14
+        o = path(f'M{f(mx - ww)},{f(my - 4)} Q{mx},{f(my - 1)} {f(mx + ww - 2)},{f(my - 6)} '
+                 f'Q{f(mx + ww * 0.7)},{f(my + h)} {mx - 1},{f(my + h)} Q{f(mx - ww * 0.8)},{f(my + h)} {f(mx - ww)},{f(my - 4)} Z',
                  fl(P['mouth'], line, 3.2))
-        if mode == 'tongue':
-            o += path(f'M{mx - 8},{my + 6} Q{mx - 9},{my + 24} {mx},{my + 24} Q{mx + 9},{my + 24} {mx + 8},{my + 6} Z',
-                      fl(P['tongue'], '#C9645A', 2.8))
-            o += path(f'M{mx},{my + 9} L{mx},{my + 17}', st('#C9645A', 2.2))
-        else:
-            o += ell(mx, my + h - 5, 8, 4, f'fill="{P["tongue"]}"')
+        o += ell(mx - 1, my + h - 5, 7, 3.6, f'fill="{P["tongue"]}"')
         return o
     if mode == 'o':
-        return ell(mx + 1, my + 3, 5.8, 7, fl(P['mouth'], line, 3))
+        return ell(mx, my + 2, 5.4, 6.6, fl(P['mouth'], line, 3))
     if mode == 'hmm':
-        return path(f'M{mx - 11},{my + 2} Q{mx - 5},{my - 3} {mx},{my + 1} Q{mx + 5},{my + 5} {mx + 11},{my}', st(line, 3.6))
+        return path(f'M{mx - 10},{my + 2} Q{mx - 5},{my - 3} {mx},{my + 1} Q{mx + 5},{my + 5} {mx + 9},{my}', st(line, 3.6))
     return ''
 
 
-def ear(doc, root, ang, far=False):
-    sx = -0.86 if far else 1      # the far ear is mirrored (hangs to the right) and a bit smaller
-    pts = [rot(root[0] + x * sx, root[1] + y * abs(sx), ang, *root) for (x, y) in EAR]
+def ear_pts(root, ang, k=1.0, mirror=False):
+    sx = -k if mirror else k
+    return [rot(root[0] + x * sx, root[1] + y * k, ang, *root) for (x, y) in EAR]
+
+
+def ear_shape(doc, pts, root, far=False, peek=False):
+    """A big round elephant ear: grey rim, pink inside, a soft fold near the root."""
     d = ptsd(pts)
-    base, sh = (P['earSh'], '#6A6482') if far else (P['ear'], P['earSh'])
-    return doc.shaded(f'<path d="{d}" {{a}}/>', base, sh, P['line'], dx=-5 * sx, dy=-4)
+    base, sh = (P['farFur'], P['farSh']) if far else (P['fur'], P['sh'])
+    cx = sum(p[0] for p in pts) / len(pts)
+    cy = sum(p[1] for p in pts) / len(pts)
+    inner = [(cx + (x - cx) * 0.72 + (root[0] - cx) * 0.1, cy + (y - cy) * 0.72 + 2) for (x, y) in pts]
+    deep = [(cx + (x - cx) * 0.42 + (root[0] - cx) * 0.3, cy + (y - cy) * 0.5 + 6) for (x, y) in pts]
+    hi = path(ptsd(inner), f'fill="{P["earIn"]}"') + path(ptsd(deep), f'fill="{P["earInSh"]}" opacity=".55"')
+    if peek:   # a soft shine on the pink so the folded-over ear reads as a separate flap
+        hi += ell(cx - 6, cy - 8, 10, 5, f'fill="#FFFFFF" opacity=".35" transform="rotate(-25 {f(cx - 6)} {f(cy - 8)})"')
+    sdx = 5 if (far and not peek) else -7
+    return doc.shaded(f'<path d="{d}" {{a}}/>', base, sh, P['line'], dx=sdx, dy=-6, hi=hi)
 
 
-def chef_hat(doc):
-    """Tall puffy white toque: a union of puffs over a pleated band, leaning back a touch."""
-    puff = circs([(124, 50, 21), (151, 36, 25), (178, 48, 21), (138, 62, 16), (166, 62, 16)])
-    o = blob(doc, puff, P['hat'], P['hatSh'], P['hatLine'], dx=-8, dy=-7, w=4)
-    o += path('M139,60 Q134,46 141,31 M165,60 Q169,48 163,35', st(P['hatLine'], 2.6) + ' opacity=".7"')
-    band = 'M113,62 Q152,54 191,62 L191,84 Q152,77 113,84 Z'
-    o += doc.shaded(f'<path d="{band}" {{a}}/>', P['hat'], P['hatSh'], P['hatLine'], dx=-6, dy=-3, w=4)
-    for x in (128, 143, 158, 174):
-        o += path(f'M{x},{63 - (x - 152) * 0 - 2} L{x},{79}', st(P['hatSh'], 2.6))
-    return f'<g transform="rotate({HAT_ROT} 152 80)">{o}</g>'
+def ear(doc, root, ang, far=False):
+    k = EAR_F_K if far else 1.0
+    return ear_shape(doc, ear_pts(root, ang, k, mirror=far), root, far)
 
 
-def head(doc, pose):
-    eyes, mo, brows, look, (ean, eaf), _ = POSES[pose]
-    o = ''
-    hd = ptsd(HEAD)
-    hi = ell(104, 104, 14, 7, 'fill="#FFFFFF" opacity=".32" transform="rotate(-42 104 104)"')
-    o += doc.shaded(f'<path d="{hd}" {{a}}/>', P['fur'], P['sh'], P['line'], dx=-12, dy=-11, hi=hi)
-    mx, my, mrx, mry = MUZZLE
-    o += doc.shaded(f'<ellipse cx="{mx}" cy="{my}" rx="{mrx}" ry="{mry}" {{a}}/>', P['cream'], P['creamSh'], P['creamLine'],
-                    dx=-6, dy=-6, w=3)
-    o += ell(118, 152, 13, 8, f'fill="{P["cheek"]}" opacity=".85"')
-    o += ell(222, 146, 6.5, 5.5, f'fill="{P["cheek"]}" opacity=".85"')
-    nx, ny = NOSE
-    o += path(f'M{nx - 11},{ny - 4} Q{nx},{ny - 10} {nx + 11},{ny - 4} Q{nx + 10},{ny + 7} {nx},{ny + 8} Q{nx - 10},{ny + 7} {nx - 11},{ny - 4} Z',
-              f'fill="{P["nose"]}"')
-    o += ell(nx - 3, ny - 3, 3.8, 2, 'fill="#FFFFFF" opacity=".6"')
-    o += path(f'M{nx},{ny + 8} L{MOUTH[0]},{MOUTH[1] - 2}', st(P['line'], 3))
-    o += mouth(mo)
-    o += eye(*EYE_N, mode=eyes, look=look)
-    o += eye(*EYE_F, mode=eyes, look=(look[0] * 0.8, look[1] * 0.8))
-    if brows:
-        for (cx, cy, r), lift in zip((EYE_N, EYE_F), brows):
-            y = cy - r - 8 - lift
-            o += path(f'M{f(cx - 7)},{f(y + 3)} Q{f(cx)},{f(y - 3)} {f(cx + 7)},{f(y + 3)}', st(P['line'], 3.6))
-    o += chef_hat(doc)
-    far_ear = ear(doc, EAR_F, eaf, far=True)
-    near_ear = ear(doc, EAR_N, ean)
-    return far_ear, o + near_ear
-
-
-def spoon(px, py, ang):
-    """A wooden spoon gripped at (px, py) pointing at ang. Returns svg and the bowl centre."""
-    a = math.radians(ang)
-    tx, ty = math.cos(a), math.sin(a)
-    bx, by = px - tx * 12, py - ty * 12
-    ex, ey = px + tx * (SPOON_L - 12), py + ty * (SPOON_L - 12)
-    d = f'M{f(bx)},{f(by)} L{f(ex)},{f(ey)}'
-    o = path(d, st(P['woodLine'], 11.5)) + path(d, st(P['wood'], 6.2))
-    cx, cy = px + tx * SPOON_L, py + ty * SPOON_L
-    tr = f'transform="rotate({f(ang)} {f(cx)} {f(cy)})"'
-    o += ell(cx, cy, 14.5, 10.5, fl(P['wood'], P['woodLine'], 3.4) + ' ' + tr)
-    o += ell(cx + tx * 1.5, cy + ty * 1.5, 9.5, 6.4, f'fill="{P["woodSh"]}" {tr}')
-    o += ell(cx - tx * 3 - 2, cy - ty * 3 - 2, 3.4, 2, f'fill="#F6E3C8" {tr}')
-    return o, (cx, cy)
-
-
-def paw(hx, hy, tx, ty, far=False):
-    fur = P['farFur'] if far else P['fur']
-    o = circ(hx, hy, PAW_R, fl(fur, P['line'], 3.8))
-    for s in (-1, 1):
-        ox, oy = hx + tx * 5 + (-ty) * s * 3.2, hy + ty * 5 + tx * s * 3.2
-        o += path(f'M{f(ox)},{f(oy)} L{f(ox + tx * 5)},{f(oy + ty * 5)}', st(P['line'], 2.4) + ' opacity=".8"')
+def cover_ear(doc, root, kx, ky, ang, mirror, far=False):
+    """Peekaboo: a big ear pulled forward across the face over an eye (pink side showing so it reads instantly as an
+    ear at 150 px); a fold crease at the root."""
+    sx = -kx if mirror else kx
+    pts = [rot(root[0] + x * sx, root[1] + y * ky, ang, *root) for (x, y) in EAR]
+    o = ear_shape(doc, pts, root, far, peek=True)
+    rx_, ry_ = root
+    dx = 7 if mirror else -7
+    o += path(f'M{f(rx_ + dx)},{f(ry_ - 22 * ky)} Q{f(rx_ + dx * 2)},{f(ry_)} {f(rx_ + dx)},{f(ry_ + 24 * ky)}',
+              st(P['line'], 3) + ' opacity=".55"')
     return o
 
 
-def cover_paw(hx, hy, rx, ry, ang, far=False):
-    """The back of a paw held flat over an eye (fingers pointing up)."""
+def bucket_hat(doc):
+    """Khaki bucket hat: a soft round crown with a darker band, a wide drooping brim, two little air-hole grommets."""
+    o = ''
+    brim = 'M72,100 Q80,76 150,70 Q220,76 230,100 Q190,112 150,110 Q110,112 72,100 Z'
+    o += doc.shaded(f'<path d="{brim}" {{a}}/>', P['hat'], P['hatSh'], P['hatLine'], dx=-6, dy=-5, w=4.2)
+    crown = 'M104,82 Q100,56 116,46 Q150,34 186,46 Q202,56 198,82 Q150,92 104,82 Z'
+    hi = ell(124, 52, 12, 5, 'fill="#FFFFFF" opacity=".3" transform="rotate(-24 124 52)"')
+    o += doc.shaded(f'<path d="{crown}" {{a}}/>', P['hat'], P['hatSh'], P['hatLine'], dx=-9, dy=-6, w=4.2, hi=hi)
+    band = 'M102,68 Q150,76 200,68 L199,82 Q150,92 103,82 Z'
+    o += path(band, fl(P['hatSh'], P['hatLine'], 3.4))
+    o += path('M86,100 Q150,112 216,100', st(P['hatLine'], 2.2) + ' opacity=".55" stroke-dasharray="4 5"')   # brim stitching
+    o += path('M151,40 Q148,56 150,70', st(P['hatLine'], 2.2) + ' opacity=".5"')                          # crown seam
+    for x, y in ((124, 60), (178, 60)):
+        o += circ(x, y, 3, fl('#EDE2C8', P['hatLine'], 1.8))
+    return f'<g transform="rotate(-4 150 84)">{o}</g>'
+
+
+def trunk(kind):
+    pts = catmull(TRUNKS[kind], 8)
+    d, L, R, W = ribbon(pts, 36, 17)
+    o = path(d, fl(P['fur'], P['line'], LW))
+    o += path(poly(R[2:-1], close=False), st(P['sh'], 5) + ' opacity=".85"')
+    n = len(pts)
+    for i in range(int(n * 0.3), n - 4, 8):   # wrinkle creases across the trunk
+        a, b = L[i], R[i]
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        tx, ty = pts[i + 1][0] - pts[i - 1][0], pts[i + 1][1] - pts[i - 1][1]
+        tl = math.hypot(tx, ty) or 1
+        bx, by = mx + tx / tl * 3, my + ty / tl * 3
+        o += path(f'M{f(a[0] + (mx - a[0]) * 0.3)},{f(a[1] + (my - a[1]) * 0.3)} Q{f(bx)},{f(by)} '
+                  f'{f(b[0] + (mx - b[0]) * 0.3)},{f(b[1] + (my - b[1]) * 0.3)}', st(P['line'], 2) + ' opacity=".55"')
+    rx_, ry_ = pts[0]   # hide the flat end at the root so the trunk grows out of the face
+    o += ell(rx_, ry_ + 1, W[0] - 1.5, 9, f'fill="{P["fur"]}"')
+    tx, ty = pts[-1]
+    if kind in TRUMPET:   # flared open tip
+        a = math.atan2(pts[-1][1] - pts[-3][1], pts[-1][0] - pts[-3][0])
+        deg = math.degrees(a)
+        o += ell(tx, ty, 6, W[-1] + 3.5, fl(P['fur'], P['line'], 3.6) + f' transform="rotate({f(deg)} {f(tx)} {f(ty)})"')
+        o += ell(tx + math.cos(a) * 1.5, ty + math.sin(a) * 1.5, 3, W[-1] * 0.6,
+                 f'fill="{P["earInSh"]}" transform="rotate({f(deg)} {f(tx)} {f(ty)})"')
+    else:
+        o += circ(tx, ty, W[-1] + 0.8, fl(P['fur'], P['line'], 3.6))
+        o += ell(tx, ty, W[-1] * 0.45, W[-1] * 0.32, f'fill="{P["earInSh"]}"')
+    return o, (round(tx), round(ty))
+
+
+def head(doc, pose):
+    eyes, mo, brows, look, (ean, eaf), tk, _ = POSES[pose]
+    peek = pose == 'beat'
+    hx, hy, hrx, hry = HEAD_C
+    back = ''
+    if not peek:
+        back += ear(doc, EAR_F, eaf, far=True)
+    o = ''
+    hi = ell(110, 96, 16, 8, 'fill="#FFFFFF" opacity=".28" transform="rotate(-40 110 96)"')
+    hi += ell(162, 150, 40, 28, f'fill="{P["belly"]}" opacity=".45"')     # soft light muzzle
+    o += doc.shaded(f'<ellipse cx="{hx}" cy="{hy}" rx="{hrx}" ry="{hry}" {{a}}/>', P['fur'], P['sh'], P['line'],
+                    dx=-12, dy=-10, hi=hi)
+    cx, cy, crx, cry = CHEEK_N
+    o += ell(cx, cy, crx, cry, f'fill="{P["cheek"]}" opacity=".85"')
+    cx, cy, crx, cry = CHEEK_F
+    o += ell(cx, cy, crx, cry, f'fill="{P["cheek"]}" opacity=".85"')
+    o += mouth(mo)
+    tr_up = tk in ('up', 'cheer', 'point', 'wave')
+    if peek:
+        o += eye(PEEK_EYE[0], PEEK_EYE[1], PEEK_EYE[2], mode='open', look=(-2, 2))   # the far eye peeks out under its ear
+    else:
+        o += eye(*EYE_N, mode=eyes, look=look)
+        o += eye(*EYE_F, mode=eyes, look=(look[0] * 0.8, look[1] * 0.8))
+    if brows:
+        for (ex, ey, r), lift in zip((EYE_N, EYE_F), brows):
+            y = ey - r - 8 - lift
+            o += path(f'M{f(ex - 7)},{f(y + 3)} Q{f(ex)},{f(y - 3)} {f(ex + 7)},{f(y + 3)}', st(P['line'], 3.6))
+    tsvg, tip = trunk(tk)
+    o += tsvg
+    if not peek:
+        o = ear(doc, EAR_N, ean) + o
+    else:   # both ears folded forward over the eyes; the far one sits a little high so one eye peeks
+        o += cover_ear(doc, BEAT_F, 0.7, 0.58, -8, False, far=True)
+        o += cover_ear(doc, BEAT_N, 1.1, 0.76, 2, True)
+    o += bucket_hat(doc)
+    return back, o, tip, tr_up
+
+
+def foot(hx, hy, tx, ty, kind, far=False):
+    """Round elephant foot at the end of a front leg. rest: three cream toenails along the end; up: the sole faces the
+    viewer (a soft pad ringed by toenails)."""
     fur = P['farFur'] if far else P['fur']
-    g = ell(0, 0, rx, ry, fl(fur, P['line'], 3.8))
-    g += ell(-rx * 0.3, -ry * 0.35, rx * 0.4, ry * 0.22, 'fill="#FFFFFF" opacity=".28"')
-    for x in (-rx * 0.38, 0, rx * 0.38):
-        g += path(f'M{f(x)},{f(-ry + 1)} L{f(x)},{f(-ry + 8)}', st(P['line'], 2.6) + ' opacity=".85"')
-    return f'<g transform="translate({f(hx)},{f(hy)}) rotate({f(ang)})">{g}</g>'
+    o = circ(hx, hy, FOOT_R, fl(fur, P['line'], 3.8))
+    if kind == 'up':
+        o += circ(hx, hy, FOOT_R + 1.5, fl(fur, P['line'], 3.8))
+        o += ell(hx, hy + 2, 8.5, 7.5, f'fill="{P["sole"]}" stroke="{P["nailLine"]}" stroke-width="1.6"')
+        for a in (-50, 0, 50):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            dx, dy = tx * c - ty * s, tx * s + ty * c
+            o += ell(hx + dx * 11.5, hy + dy * 11.5, 3.6, 3, fl(P['nail'], P['nailLine'], 1.4))
+    else:
+        nx, ny = -ty, tx
+        for s in (-1, 0, 1):
+            x, y = hx + tx * 9 + nx * s * 6.5, hy + ty * 9 + ny * s * 6.5
+            o += ell(x, y, 3.8, 3.2, fl(P['nail'], P['nailLine'], 1.4))
+    return o
 
 
-def arm(pts, sang, kind, far=False):
-    """Front leg tube through pts + paw (+ spoon behind the paw). Returns svg and the spoon bowl centre (or None)."""
+def front_leg(pts, kind, far=False):
     d = ptsd(pts, close=False)
     fur = P['farFur'] if far else P['fur']
-    o = tube(d, ARM_W + (4 if kind == 'cover' else 0), P['line'], fur)
+    o = tube(d, LEG_W, P['line'], fur)
     hx, hy = pts[-1]
     ex, ey = pts[-2]
     ln = math.hypot(hx - ex, hy - ey) or 1
     tx, ty = (hx - ex) / ln, (hy - ey) / ln
-    tip = None
-    if sang is not None:
-        sk, tip = spoon(hx, hy, sang)
-        o += sk
-    if kind == 'open':
-        o += circ(hx, hy, PAW_R + 2.5, fl(fur, P['line'], 3.8))
-        o += ell(hx, hy + 2.5, 6.4, 5, f'fill="{P["bean"]}"')
-        for a in (-40, 0, 40):
-            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-            dx, dy = tx * c - ty * s, tx * s + ty * c
-            o += circ(hx + dx * 8.6, hy + dy * 8.6 + 1, 2.6, f'fill="{P["bean"]}"')
-    elif kind == 'cover':
-        o += cover_paw(hx, hy, 19.5 if far else 23, 17 if far else 20, 8 if far else -10, far)
-    else:
-        o += paw(hx, hy, tx, ty, far)
-    return o, tip
-
-
-TAILS = {
-    'rest': [(104, 258), (86, 254), (74, 240), (74, 224)],
-    'up':   [(104, 256), (88, 246), (82, 228), (88, 212)],
-    'wag':  [(104, 256), (84, 238), (86, 218), (100, 206)],
-}
-
-
-def tail(kind):
-    pts = TAILS[kind]
-    o = tube(ptsd(pts, close=False), 19, P['line'], P['fur'])
-    x, y = pts[-1]
-    o += circ(x, y, 5.4, f'fill="{P["cream"]}"')
-    if kind == 'wag':
-        o += path('M70,206 Q64,218 68,232 M80,190 Q70,198 70,210', st(P['line'], 3.2) + ' opacity=".7"')
+    o += foot(hx, hy, tx, ty, kind, far)
     return o
 
 
-def legs(doc):
-    """(far foot behind the body, near haunch, near foot in front of the apron). Identical in every frame."""
-    far = ell(196, 284, 16, 8, fl(P['farFur'], P['line'], 3.8))
-    hi = ell(114, 250, 8, 4.5, 'fill="#FFFFFF" opacity=".22" transform="rotate(-36 114 250)"')
-    haunch = doc.shaded('<ellipse cx="124" cy="262" rx="27" ry="25" {a}/>', P['fur'], P['sh'], P['line'], dx=-6, dy=-7, hi=hi)
-    foot = ell(150, 284, 23, 8.4, fl(P['fur'], P['line'], 3.8))
-    foot += path('M162,280 L164,287 M154,279 L155,287', st(P['line'], 2.4) + ' opacity=".8"')
-    return far, haunch, foot
+def hind_legs(doc):
+    """(far hind foot behind the body, near haunch + near hind foot in front). Identical in every frame."""
+    far = tube('M170,258 Q190,270 198,280', 30, P['line'], P['farFur'])
+    far += ell(200, 283, 18, 10, fl(P['farFur'], P['line'], 3.8))
+    for s in (-1, 0, 1):
+        far += ell(214, 283 + s * 4.5, 2.8, 2.4, fl(P['nail'], P['nailLine'], 1.2))
+    hi = ell(106, 246, 9, 5, 'fill="#FFFFFF" opacity=".22" transform="rotate(-36 106 246)"')
+    haunch = doc.shaded('<ellipse cx="118" cy="258" rx="30" ry="28" {a}/>', P['fur'], P['sh'], P['line'], dx=-7, dy=-7, hi=hi)
+    ft = doc.shaded('<ellipse cx="146" cy="280" rx="27" ry="12" {a}/>', P['fur'], P['sh'], P['line'], dx=-5, dy=-4, w=3.8)
+    for s in (-1, 0, 1):   # cream toenails along the front of the foot
+        ft += ell(164 + s * 2, 282 + s * 5.2, 3.6, 3, fl(P['nail'], P['nailLine'], 1.4))
+    return far, haunch, ft
 
 
-APRON = [(148, 203), (190, 199), (193, 236), (208, 274), (186, 285), (134, 286), (110, 276), (127, 236), (146, 236)]
-
-
-def apron(doc):
-    """Cream apron: bib + flared skirt, slate piping all round, slate waist tie, heart-shaped pocket (outline only)."""
-    d = poly(APRON)
-    cid = doc.clip(f'<path d="{d}"/>')
-    o = path(d, f'fill="{P["apron"]}"')
-    o += (f'<g clip-path="url(#{cid})"><path d="M180,190 L230,190 L230,300 L120,300 Z" fill="{P["apronSh"]}" opacity=".9"/>'
-          f'<path d="M100,292 Q160,272 220,288 L220,300 L100,300 Z" fill="{P["apronSh"]}"/></g>')
-    o += path(d, f'fill="none" stroke="{P["slate"]}" stroke-width="4.2" stroke-linejoin="round"')
-    o += path('M128,240 Q160,236 193,240', st(P['slate'], 5.4))
-    o += path('M126,240 Q114,246 108,256 M128,242 Q120,252 120,262', st(P['slate'], 3.4))   # tie ends at the back
-    o += path(heart(162, 262, 9.5), f'fill="none" stroke="{P["slate"]}" stroke-width="3" stroke-linejoin="round"')
+def tail():
+    o = path('M98,262 Q80,264 76,250 Q74,240 80,236', st(P['line'], 9)) + path('M98,262 Q80,264 76,250 Q74,240 80,236', st(P['fur'], 3.6))
+    o += path('M80,236 L75,228 M80,236 L82,227 M80,236 L87,230', st(P['line'], 3.4))
     return o
 
 
 def body(doc):
     bx, by, brx, bry = BODY
+    hi = ell(166, 246, 26, 30, f'fill="{P["belly"]}" opacity=".7"')
     return doc.shaded(f'<ellipse cx="{bx}" cy="{by}" rx="{brx}" ry="{bry}" {{a}}/>', P['fur'], P['sh'], P['line'],
-                      dx=-11, dy=-9)
+                      dx=-11, dy=-9, hi=hi)
 
 
-# ---------------------------------------------------------------- bakery props (title pose + icon)
-def cookie(doc, cx, cy, r, face='peek'):
-    """A round iced cookie buddy: dough rim, red icing with a drippy edge, sprinkles, a cute face."""
-    lw = max(2.4, r * 0.1)
-    o = doc.shaded(f'<circle cx="{f(cx)}" cy="{f(cy)}" r="{f(r)}" {{a}}/>', DOUGH[0], DOUGH[1], DOUGH[2],
-                   dx=-r * 0.12, dy=-r * 0.12, w=lw)
-    ic = scallop(cx, cy - r * 0.03, r * 0.8, r * 0.8, 16, 0.52)
-    hi = ell(cx - r * 0.34, cy - r * 0.42, r * 0.26, r * 0.13, f'fill="{RED[2]}" transform="rotate(-35 {f(cx - r * 0.34)} {f(cy - r * 0.42)})"')
-    o += doc.shaded(f'<path d="{ic}" {{a}}/>', RED[0], '#CC3A3E', RED[1], dx=-r * 0.08, dy=-r * 0.1, w=lw * 0.8, hi=hi)
-    for (ax, ay, ang) in ((0.42, -0.3, 30), (-0.05, -0.55, -20), (0.5, 0.28, -50), (-0.52, 0.12, 70)):
-        x, y = cx + ax * r, cy + ay * r
-        a = math.radians(ang)
-        dx, dy = math.cos(a) * r * 0.07, math.sin(a) * r * 0.07
-        o += path(f'M{f(x - dx)},{f(y - dy)} L{f(x + dx)},{f(y + dy)}', st('#FFF6E6', max(1.8, r * 0.06)))
-    ey = cy - r * 0.08
-    for sx in (-1, 1):
-        ex = cx + sx * r * 0.28
-        if face == 'happy':
-            o += path(f'M{f(ex - r * 0.11)},{f(ey + r * 0.04)} Q{f(ex)},{f(ey - r * 0.14)} {f(ex + r * 0.11)},{f(ey + r * 0.04)}',
-                      st(P['pupil'], max(2.4, r * 0.075)))
-        else:
-            o += ell(ex, ey, r * 0.1, r * 0.13, f'fill="{P["pupil"]}"')
-            o += circ(ex - r * 0.035, ey - r * 0.05, r * 0.042, 'fill="#FFFFFF"')
-        o += ell(cx + sx * r * 0.47, ey + r * 0.2, r * 0.1, r * 0.06, f'fill="{RED[2]}"')
-    o += path(f'M{f(cx - r * 0.16)},{f(ey + r * 0.18)} Q{f(cx)},{f(ey + r * 0.36)} {f(cx + r * 0.16)},{f(ey + r * 0.18)}',
-              st('#6E1E22', max(2, r * 0.07)))
+def neckerchief(doc):
+    """Cream neckerchief knotted under the chin: a scarf band + a triangle point on the chest, a brown wooden woggle."""
+    o = ''
+    band = 'M104,180 Q150,200 200,176 L204,190 Q152,214 104,194 Z'
+    o += doc.shaded(f'<path d="{band}" {{a}}/>', P['scarf'], P['scarfSh'], P['scarfLine'], dx=-4, dy=-4, w=3.4)
+    tri = 'M140,196 Q160,200 184,192 Q176,214 164,230 Q158,236 154,228 Q146,212 140,196 Z'
+    o += doc.shaded(f'<path d="{tri}" {{a}}/>', P['scarf'], P['scarfSh'], P['scarfLine'], dx=-5, dy=-5, w=3.4)
+    o += path('M150,204 Q160,206 176,200', st(P['scarfSh'], 2.4))
+    o += ell(162, 200, 9.5, 7.5, fl(P['woggle'], P['woggleD'], 3))
+    o += path('M156,197 L168,197 M156,203 L168,203', st(P['woggleD'], 1.6) + ' opacity=".7"')
+    o += ell(159, 197.5, 2.6, 1.6, 'fill="#FFFFFF" opacity=".45"')
     return o
 
 
-def bowl_back(cx, rim, w):
+# ---------------------------------------------------------------- camp props (title pose + icon)
+def burrow_back(cx, rim, w):
+    """The dark opening of a burrow (its rim's back half) — origin = opening centre."""
     ry = w * 0.13
-    return ell(cx, rim, w / 2, ry, fl(BOWL[1], BOWL[2], max(3, w * 0.04))) + ell(cx, rim + ry * 0.25, w / 2 - w * 0.07, ry * 0.62, 'fill="#DCC9A8"')
-
-
-def bowl_front(doc, cx, rim, w, h):
-    a, ry = w / 2, w * 0.13
-    lw = max(3, w * 0.045)
-    d = (f'M{f(cx - a)},{f(rim)} Q{f(cx - a * 0.96)},{f(rim + h)} {f(cx)},{f(rim + h)} '
-         f'Q{f(cx + a * 0.96)},{f(rim + h)} {f(cx + a)},{f(rim)} A{f(a)},{f(ry)} 0 0 1 {f(cx - a)},{f(rim)} Z')
-    cid = doc.clip(f'<path d="{d}"/>')
-    hi = path(f'M{f(cx - a * 0.7)},{f(rim + h * 0.3)} Q{f(cx - a * 0.6)},{f(rim + h * 0.62)} {f(cx - a * 0.36)},{f(rim + h * 0.78)}',
-              st('#FFFFFF', max(3, w * 0.04)) + ' opacity=".8"')
-    o = path(d, f'fill="{BOWL[1]}"')
-    o += (f'<g clip-path="url(#{cid})"><g transform="translate({f(-w * 0.1)},{f(-h * 0.06)})">{path(d, f"fill=\"{BOWL[0]}\"")}</g>'
-          f'{path(f"M{f(cx - a - 4)},{f(rim + ry + h * 0.22)} Q{f(cx)},{f(rim + ry * 2.2 + h * 0.22)} {f(cx + a + 4)},{f(rim + ry + h * 0.22)}", st("#E7CDA2", max(4, h * 0.12)))}'
-          f'{hi}</g>')
-    o += path(d, f'fill="none" stroke="{BOWL[2]}" stroke-width="{f(lw)}" stroke-linejoin="round"')
-    o += path(f'M{f(cx + a - 2)},{f(rim + 3)} A{f(a - 2)},{f(ry - 1)} 0 0 1 {f(cx - a + 2)},{f(rim + 3)}',
-              st('#FFFFFF', max(2, w * 0.022)) + ' opacity=".9"')
+    lw = max(3, w * 0.035)
+    o = ell(cx, rim, w / 2, ry + w * 0.03, fl(EARTH['rim'], EARTH['rimD'], lw))
+    o += ell(cx, rim + ry * 0.12, w / 2 - w * 0.07, ry * 0.8, f'fill="{EARTH["in1"]}"')
+    o += ell(cx, rim - ry * 0.12, w / 2 - w * 0.1, ry * 0.55, f'fill="{EARTH["in0"]}"')
     return o
 
 
-def cookie_hands(cx, y, dxs, r):
-    return ''.join(circ(cx + dx, y, r, fl(DOUGH[0], DOUGH[2], max(2.2, r * 0.36))) + circ(cx + dx - r * 0.3, y - r * 0.3, r * 0.3, 'fill="#F6D7AE"')
-                   for dx in dxs)
+def grass_tuft(x, y, s, col=EARTH['grassD']):
+    return path(f'M{f(x - s)},{f(y)} Q{f(x - s * 0.8)},{f(y - s * 1.2)} {f(x - s * 1.2)},{f(y - s * 2)} '
+                f'Q{f(x - s * 0.2)},{f(y - s * 1.2)} {f(x)},{f(y - s * 0.5)} Q{f(x + s * 0.2)},{f(y - s * 1.6)} '
+                f'{f(x + s * 0.4)},{f(y - s * 2.4)} Q{f(x + s * 0.7)},{f(y - s * 1.2)} {f(x + s)},{f(y)} Z', f'fill="{col}"')
+
+
+def daisy(x, y, r):
+    o = ''
+    for i in range(6):
+        a = math.radians(i * 60)
+        o += circ(x + math.cos(a) * r * 0.75, y + math.sin(a) * r * 0.75, r * 0.5, 'fill="#FFFFFF" stroke="#C9CDB8" stroke-width="0.8"')
+    return o + circ(x, y, r * 0.42, 'fill="#F6C945"')
+
+
+def burrow_front(doc, cx, rim, w, h):
+    """A grassy mound in front of the opening: earthy front rim, grass, tufts, two daisies."""
+    a, ry = w / 2, w * 0.13
+    lw = max(3, w * 0.04)
+    d = (f'M{f(cx - a)},{f(rim)} A{f(a)},{f(ry)} 0 0 0 {f(cx + a)},{f(rim)} '
+         f'Q{f(cx + a * 1.3)},{f(rim + h * 0.25)} {f(cx + a * 1.32)},{f(rim + h * 0.8)} '
+         f'Q{f(cx + a * 1.32)},{f(rim + h)} {f(cx + a * 1.05)},{f(rim + h)} L{f(cx - a * 1.05)},{f(rim + h)} '
+         f'Q{f(cx - a * 1.32)},{f(rim + h)} {f(cx - a * 1.32)},{f(rim + h * 0.8)} '
+         f'Q{f(cx - a * 1.3)},{f(rim + h * 0.25)} {f(cx - a)},{f(rim)} Z')
+    hi = path(f'M{f(cx - a * 1.1)},{f(rim + h * 0.5)} Q{f(cx - a * 0.6)},{f(rim + h * 0.3)} {f(cx - a * 0.2)},{f(rim + h * 0.42)}',
+              st(EARTH['grassL'], max(3, w * 0.035)) + ' opacity=".8"')
+    o = doc.shaded(f'<path d="{d}" {{a}}/>', EARTH['grass'], EARTH['grassD'], EARTH['line'], dx=-w * 0.06, dy=-h * 0.08,
+                   w=lw, hi=hi)
+    # earthy lip just in front of the hole
+    o += path(f'M{f(cx - a + 2)},{f(rim)} A{f(a - 2)},{f(ry)} 0 0 0 {f(cx + a - 2)},{f(rim)}',
+              st(EARTH['rim'], max(5, w * 0.08)))
+    o += path(f'M{f(cx - a + 2)},{f(rim + ry * 0.4)} A{f(a - 2)},{f(ry * 0.9)} 0 0 0 {f(cx + a - 2)},{f(rim + ry * 0.4)}',
+              st(EARTH['rimD'], max(2, w * 0.02)) + ' opacity=".6"')
+    s = w * 0.06
+    for k, col in ((-0.9, EARTH['grassD']), (0.95, EARTH['grassD']), (0.35, EARTH['line'])):
+        o += grass_tuft(cx + a * k, rim + h * (0.55 if abs(k) > 0.5 else 0.8), s, col)
+    o += daisy(cx - a * 0.45, rim + h * 0.62, w * 0.05) + daisy(cx + a * 0.7, rim + h * 0.4, w * 0.04)
+    return o
+
+
+def mole(doc, cx, rim, r, face='peek'):
+    """A round velvety mole in a big RED knit beanie peeking over a rim at y=rim; head centre (cx, rim - r*0.55)."""
+    hy = rim - r * 0.55
+    lw = max(2.4, r * 0.08)
+    hi = ell(cx - r * 0.35, hy - r * 0.05, r * 0.22, r * 0.12, 'fill="#FFFFFF" opacity=".2"')
+    o = doc.shaded(f'<ellipse cx="{f(cx)}" cy="{f(hy)}" rx="{f(r)}" ry="{f(r * 0.95)}" {{a}}/>', MOLE['fur'], MOLE['dark'],
+                   MOLE['dark'], dx=-r * 0.12, dy=-r * 0.1, w=lw, hi=hi)
+    o += ell(cx, hy + r * 0.38, r * 0.5, r * 0.32, f'fill="{MOLE["light"]}" opacity=".8"')
+    # beanie: dome over the top 45 %, ribbed brim, pom-pom
+    by = hy - r * 0.12
+    dome = (f'M{f(cx - r * 1.02)},{f(by)} Q{f(cx - r * 1.02)},{f(hy - r * 1.3)} {f(cx)},{f(hy - r * 1.32)} '
+            f'Q{f(cx + r * 1.02)},{f(hy - r * 1.3)} {f(cx + r * 1.02)},{f(by)} Z')
+    hi2 = ell(cx - r * 0.45, hy - r * 0.8, r * 0.22, r * 0.12, f'fill="{RED[2]}" transform="rotate(-30 {f(cx - r * 0.45)} {f(hy - r * 0.8)})"')
+    o += doc.shaded(f'<path d="{dome}" {{a}}/>', RED[0], '#CC3A3E', RED[1], dx=-r * 0.12, dy=-r * 0.08, w=lw, hi=hi2)
+    for k in (-0.5, 0, 0.5):
+        o += path(f'M{f(cx + k * r)},{f(by - r * 0.15)} Q{f(cx + k * r * 1.1)},{f(hy - r * 0.8)} {f(cx + k * r * 0.6)},{f(hy - r * 1.2)}',
+                  st(RED[1], max(1.6, r * 0.05)) + ' opacity=".55"')
+    o += rect(cx - r * 1.1, by - r * 0.08, r * 2.2, r * 0.32, r * 0.14, fl(RED[1], '#7E1C21', lw * 0.8))
+    for i in range(9):
+        x = cx - r * 0.95 + i * r * 0.2375
+        o += path(f'M{f(x)},{f(by - r * 0.02)} L{f(x)},{f(by + r * 0.18)}', st('#C2353A', max(1.4, r * 0.04)))
+    o += blob(doc, circs([(cx + r * 0.15, hy - r * 1.42, r * 0.3), (cx + r * 0.32, hy - r * 1.3, r * 0.2),
+                          (cx - r * 0.05, hy - r * 1.3, r * 0.2)]), RED[2], '#E98989', RED[1], dx=-r * 0.04, dy=-r * 0.04, w=lw * 0.6)
+    # face
+    ey = hy + r * 0.1
+    for sx in (-1, 1):
+        ex = cx + sx * r * 0.36
+        if face == 'happy':
+            o += path(f'M{f(ex - r * 0.13)},{f(ey + r * 0.05)} Q{f(ex)},{f(ey - r * 0.16)} {f(ex + r * 0.13)},{f(ey + r * 0.05)}',
+                      st(P['pupil'], max(2.4, r * 0.08)))
+        else:
+            o += ell(ex, ey, r * 0.12, r * 0.15, f'fill="{P["pupil"]}"')
+            o += circ(ex - r * 0.04, ey - r * 0.06, r * 0.05, 'fill="#FFFFFF"')
+        o += ell(cx + sx * r * 0.62, ey + r * 0.26, r * 0.13, r * 0.08, 'fill="#F2A99A" opacity=".9"')
+    o += ell(cx, ey + r * 0.22, r * 0.15, r * 0.11, fl(MOLE['nose'], '#C66C7C', max(1.4, r * 0.04)))
+    o += path(f'M{f(cx - r * 0.13)},{f(ey + r * 0.4)} Q{f(cx)},{f(ey + r * 0.52)} {f(cx + r * 0.13)},{f(ey + r * 0.4)}',
+              st(MOLE['dark'], max(1.8, r * 0.06)))
+    return o
+
+
+def mole_paws(cx, y, r):
+    o = ''
+    for sx in (-1, 1):
+        x = cx + sx * r * 0.62
+        o += ell(x, y, r * 0.24, r * 0.15, fl(MOLE['paw'], '#C9858E', max(1.6, r * 0.05)))
+        for k in (-1, 0, 1):
+            o += path(f'M{f(x + k * r * 0.1)},{f(y + r * 0.02)} L{f(x + k * r * 0.1)},{f(y + r * 0.12)}', st('#C9858E', max(1.2, r * 0.035)))
+    return o
 
 
 def nunu(doc, pose):
-    eyes, mo, brows, look, ears_, tail_kind = POSES[pose]
-    aF, sF, kF, aN, sN, kN = ARMS[pose]
-    peek = pose == 'beat'
-    o = tail(tail_kind)
-    far_ear, head_svg = head(doc, pose)
-    far_arm, far_tip = arm(aF, sF, kF, far=True)
-    far_leg, haunch, foot = legs(doc)
-    o += far_ear + far_leg
-    if not peek:
-        o += far_arm
-    o += body(doc) + haunch + apron(doc) + foot
-    if pose == 'full_wave':   # cream mixing bowl, a red cookie buddy peeking over the rim, the far paw on the rim
-        cx, rim, w = 248, 236, 96
-        o += bowl_back(cx, rim, w)
-        sp, _ = spoon(cx + 30, rim - 44, 104)       # a spoon standing in the batter, handle up behind the cookie
-        o += sp
-        o += cookie(doc, cx + 2, rim - 4, 29)
-        o += bowl_front(doc, cx, rim, w, 52)
-        o += cookie_hands(cx + 2, rim + w * 0.13 - 2, (-24, 27), 6.5)
-        o += far_arm
-    o += head_svg
-    if peek:
-        o += far_arm
-    near_arm, near_tip = arm(aN, sN, kN)
+    eyes, mo, brows, look, ears_, tk, tilt = POSES[pose]
+    aF, kF, aN, kN = ARMS[pose]
+    o = tail()
+    back, head_svg, tip, _ = head(doc, pose)
+    far_leg, haunch, foot_n = hind_legs(doc)
+    o += far_leg
+    o += front_leg(aF, kF, far=True)
+    o += body(doc) + haunch + foot_n
+    if pose == 'full_wave':   # a grassy burrow with a red-beanie mole peeking out (near the right edge)
+        cx, rim, w = 246, 252, 76
+        o += burrow_back(cx, rim, w)
+        o += mole(doc, cx, rim - 6, 24)
+        o += mole_paws(cx, rim + 2, 24)
+        o += burrow_front(doc, cx, rim, w, 36)
+    o += neckerchief(doc)
+    hd = back + head_svg
+    if tilt:
+        hd = f'<g transform="rotate({f(tilt)} {NECK[0]} {NECK[1]})">{hd}</g>'
+        tip = tuple(round(v) for v in rot(tip[0], tip[1], tilt, *NECK))
+    o += hd
+    near = front_leg(aN, kN)
     soft = st(P['line'], 3.6) + ' opacity=".75"'
     ex = ''
-    if pose in ('wave', 'full_wave'):
+    if pose == 'wave':
         hx, hy = aN[-1]
         ex += path(f'M{f(hx + 22)},{f(hy - 14)} Q{f(hx + 32)},{f(hy - 2)} {f(hx + 30)},{f(hy + 14)} '
                    f'M{f(hx + 32)},{f(hy - 30)} Q{f(hx + 46)},{f(hy - 12)} {f(hx + 42)},{f(hy + 10)}', soft)
-    if pose == 'cheer':
-        for (x, y, r) in ((40, 116, 5), (272, 100, 5), (34, 88, 3.4), (282, 72, 3.4)):
+    if pose == 'full_wave':
+        hx, hy = tip
+        ex += path(f'M{f(hx - 22)},{f(hy - 8)} Q{f(hx - 18)},{f(hy - 26)} {f(hx - 2)},{f(hy - 32)} '
+                   f'M{f(hx + 16)},{f(hy - 18)} Q{f(hx + 28)},{f(hy - 6)} {f(hx + 26)},{f(hy + 10)}', soft)
+    if pose == 'cheer':   # trumpet notes out of the trunk + joy circles
+        for (x, y, r) in ((40, 116, 5), (34, 88, 3.4)):
             ex += circ(x, y, r, f'fill="none" stroke="{P["line"]}" stroke-width="2.6" opacity=".8"')
+        ex += path('M254,40 L272,30 M258,54 L280,54 M252,26 L262,12', st(P['line'], 4) + ' opacity=".8"')
+    if pose == 'point':
+        ex += path('M280,82 L289,72 M283,100 L293,100 M268,74 L271,64', st(P['line'], 3.6) + ' opacity=".7"')
     if pose == 'dance':
-        ex += path('M264,150 Q278,162 276,178', soft)
-        ex += circ(268, 132, 3.6, f'fill="none" stroke="{P["line"]}" stroke-width="2.6" opacity=".8"')
+        ex += path('M42,132 Q32,148 38,164 M264,96 Q278,108 276,124', soft)
+        ex += circ(268, 150, 3.6, f'fill="none" stroke="{P["line"]}" stroke-width="2.6" opacity=".8"')
     if pose == 'oops':
-        ex += path('M246,58 Q246,46 256,46 Q266,46 264,56 Q262,64 254,66 L254,72', st(P['line'], 4) + ' opacity=".8"')
-        ex += circ(254, 82, 2.8, f'fill="{P["line"]}" opacity=".8"')
+        ex += path('M240,50 Q240,38 250,38 Q260,38 258,48 Q256,56 248,58 L248,64', st(P['line'], 4) + ' opacity=".8"')
+        ex += circ(248, 74, 2.8, f'fill="{P["line"]}" opacity=".8"')
     if pose == 'think':
-        for (x, y, r) in ((236, 96, 3.4), (250, 78, 5), (266, 58, 7)):
+        for (x, y, r) in ((232, 92, 3.4), (246, 74, 5), (262, 54, 7)):
             ex += circ(x, y, r, f'fill="none" stroke="{P["line"]}" stroke-width="2.6" opacity=".75"')
-    if peek:   # giggle marks on both sides of the covered face
-        ex += path('M62,112 Q54,122 58,134 M50,100 Q40,116 46,134', soft)
-        ex += path('M244,128 Q254,138 250,150', soft)
-    if ex:   # a soft cream halo under the motion marks so they also read on a dark wall
+    if pose == 'beat':   # giggle marks on both sides of the covered face
+        ex += path('M84,110 Q76,120 80,132 M72,98 Q62,114 68,132', soft)
+        ex += path('M246,118 Q256,128 252,140', soft)
+    if ex:   # a soft cream halo under the motion marks so they also read on a dark background
         halo = (ex.replace(f'stroke="{P["line"]}"', 'stroke="#FFF4E0"').replace(f'fill="{P["line"]}"', 'fill="#FFF4E0"')
                 .replace('stroke-width="2.6"', 'stroke-width="6"').replace('stroke-width="3.6"', 'stroke-width="7"')
                 .replace('stroke-width="4"', 'stroke-width="7.4"'))
         o += f'<g opacity=".55">{halo}</g>' + ex
-    o += near_arm
-    tip = near_tip or far_tip or aN[-1]
+    o += near
     return o, tip, {'nearPaw': list(aN[-1]), 'farPaw': list(aF[-1])}
 
 
@@ -579,179 +678,219 @@ def write_nunu():
         d = Doc('k')
         b, tip, paws = nunu(d, pose)
         write(f'characters/nunu_{pose}.svg', svg(300, 300, b, ''.join(d.defs)))
-        out[pose] = {'hand': [round(tip[0]), round(tip[1])], 'farHand': [round(paws['farPaw'][0]), round(paws['farPaw'][1])],
+        out[pose] = {'hand': [tip[0], tip[1]], 'farHand': paws['farPaw'],
                      'nearPaw': paws['nearPaw'], 'farPaw': paws['farPaw'],
-                     'headTop': [148, HAT_TOP], 'eye': [EYE_N[0], EYE_N[1]]}
+                     'headTop': [150, HAT_TOP], 'eye': [EYE_N[0], EYE_N[1]]}
     os.makedirs(os.path.dirname(HAND_JSON), exist_ok=True)
     with open(HAND_JSON, 'w') as fh:
-        json.dump({'_about': ('Nunu per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = centre of the '
-                              'wooden SPOON bowl (in whichever paw holds it; aim hints / sparkles from here); farHand = '
-                              'far paw centre; nearPaw / farPaw = paw centres (beat: the paws over the eyes); headTop = '
-                              '[x, y] of the chef-hat top (speech-bubble tail / stars over the head; the round head itself '
-                              'starts at y 62, the hat band at y ~58); eye = near eye centre; bbox = measured opaque box '
-                              '[x0, y0, x1, y1] (added by tools/nunu_sheet.js).'),
+        json.dump({'_about': ('Nunu (baby elephant camper) per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). '
+                              'hand = TRUNK TIP (aim hints / sparkles / the triangle strike from here; point = trunk '
+                              'pointing up-right); farHand = far front-foot centre; nearPaw / farPaw = front-foot centres; '
+                              'headTop = [x, y] of the bucket-hat top (speech-bubble tail / stars over the head; the round '
+                              'head itself starts at y 70, the hat brim at y ~66-104); eye = near eye centre (beat: covered '
+                              'by the near ear); bbox = measured opaque box [x0, y0, x1, y1] (added by tools/nunu_sheet.js).'),
                    **out}, fh, indent=1)
         fh.write('\n')
     return out
 
 
-# ======================================================================= HEDGEHOG (faces RIGHT)
-HG = {'sp': '#9A7656', 'spSh': '#6E5038', 'spLine': '#4E3826', 'spMark': '#5E442E',
-      'face': '#F3E3CC', 'faceSh': '#DCC6A6', 'faceLine': '#A0805E', 'nose': '#3A2A22', 'cheek': '#F2A99A',
-      'ear': '#E7C9A6'}
+# ======================================================================= CHIPMUNK (faces RIGHT)
+CH = {'fur': '#B9824E', 'sh': '#9A673A', 'dark': '#7A5232', 'line': '#5E3E24', 'belly': '#F3E3CC', 'bellySh': '#DFC9A8',
+      'stripe': '#4E3420', 'cream': '#F6EAD3', 'nose': '#4A3226', 'ear': '#E8B9A0',
+      'acornCap': '#8A5A34', 'acornNut': '#C9893F', 'acornHi': '#E6B272'}
 
 
-def spiky(cx, cy, rx, ry, a0, a1, n, spike):
-    pts = []
-    for i in range(2 * n + 1):
-        a = math.radians(a0 + (a1 - a0) * i / (2 * n))
-        k = spike if i % 2 else 0
-        pts.append((cx + (rx + k) * math.cos(a), cy + (ry + k) * math.sin(a)))
-    return pts
+def acorn(cx, cy, s):
+    o = ell(cx, cy + s * 0.25, s * 0.62, s * 0.72, fl(CH['acornNut'], CH['line'], 2.4))
+    o += ell(cx - s * 0.2, cy + s * 0.1, s * 0.16, s * 0.28, f'fill="{CH["acornHi"]}"')
+    o += path(f'M{f(cx - s * 0.78)},{f(cy - s * 0.05)} Q{f(cx)},{f(cy - s * 0.9)} {f(cx + s * 0.78)},{f(cy - s * 0.05)} '
+              f'Q{f(cx)},{f(cy + s * 0.2)} {f(cx - s * 0.78)},{f(cy - s * 0.05)} Z', fl(CH['acornCap'], CH['line'], 2.4))
+    o += path(f'M{f(cx - s * 0.3)},{f(cy - s * 0.4)} L{f(cx + s * 0.2)},{f(cy - s * 0.05)} M{f(cx + s * 0.3)},{f(cy - s * 0.4)} '
+              f'L{f(cx - s * 0.2)},{f(cy - s * 0.05)}', st(CH['line'], 1.4) + ' opacity=".6"')
+    o += path(f'M{f(cx)},{f(cy - s * 0.48)} L{f(cx + s * 0.1)},{f(cy - s * 0.75)}', st(CH['line'], 2.4))
+    return o
 
 
-def hedgehog(ball=False):
-    d = Doc('h')
+def chip_eye(x, y, r, closed=False):
+    o = ell(x, y, r * 1.9, r * 1.35, f'fill="{CH["cream"]}"')    # cream eye ring
+    if closed:
+        return o + path(f'M{f(x - r)},{f(y + r * 0.2)} Q{f(x)},{f(y - r * 0.9)} {f(x + r)},{f(y + r * 0.2)}', st(P['pupil'], 2.6))
+    o += ell(x, y, r, r * 1.15, f'fill="{P["pupil"]}"')
+    o += circ(x - r * 0.35, y - r * 0.4, r * 0.4, 'fill="#FFFFFF"') + circ(x + r * 0.35, y + r * 0.4, r * 0.16, 'fill="#FFFFFF"')
+    return o
+
+
+def chipmunk(cheeks=False):
+    d = Doc('m')
     o = ''
-    if not ball:
-        o += ell(80, 113.5, 52, 3, f'fill="{HG["spLine"]}" opacity=".15"')
-        for x, far in ((62, True), (104, True), (50, False), (92, False)):
-            o += ell(x, 108, 8.5, 6, fl(HG['faceSh'] if far else HG['face'], HG['faceLine'], 2.4))
-        o += ell(80, 99, 44, 11, fl(HG['faceSh'], HG['faceLine'], 2.6))
-        pts = spiky(66, 80, 50, 40, 168, 338, 9, 11) + [(112, 92), (58, 102), (20, 96)]
-        hi = ell(48, 58, 14, 6, 'fill="#FFFFFF" opacity=".22" transform="rotate(-35 48 58)"')
-        o += d.shaded(f'<path d="{poly(pts)}" {{a}}/>', HG['sp'], HG['spSh'], HG['spLine'], dx=-6, dy=-6, w=3.4, hi=hi)
-        for (x, y) in ((44, 74), (64, 60), (84, 72), (54, 88), (76, 88), (94, 58)):
-            o += path(f'M{x - 5},{y + 4} L{x},{y - 3} L{x + 5},{y + 4}', st(HG['spMark'], 2.4) + ' opacity=".8"')
-        o += ell(104, 52, 7, 6.5, fl(HG['ear'], HG['faceLine'], 2.4)) + ell(104, 53, 3.4, 3, f'fill="{HG["cheek"]}"')
-        face = 'M96,56 C110,48 126,58 134,68 C140,75 148,76 151,83 C152,92 142,96 130,98 C116,102 98,100 92,90 C86,78 86,62 96,56 Z'
-        o += d.shaded(f'<path d="{face}" {{a}}/>', HG['face'], HG['faceSh'], HG['faceLine'], dx=-4, dy=-4, w=3)
-        o += circ(149, 82, 5.6, f'fill="{HG["nose"]}"') + circ(147.4, 80.2, 1.8, 'fill="#FFFFFF" opacity=".7"')
-        o += ell(118, 72, 4.6, 5.4, f'fill="{P["pupil"]}"') + circ(116.6, 70.2, 1.9, 'fill="#FFFFFF"')
-        o += ell(119, 86, 6.5, 3.8, f'fill="{HG["cheek"]}" opacity=".9"')
-        o += path('M131,90 Q137,94 142,89', st(HG['spLine'], 2.4))
-    else:
-        o += ell(80, 114, 40, 3, f'fill="{HG["spLine"]}" opacity=".16"')
-        pts = spiky(80, 72, 35, 35, -90, 270, 14, 8)
-        hi = ell(62, 50, 13, 6, 'fill="#FFFFFF" opacity=".22" transform="rotate(-35 62 50)"')
-        o += d.shaded(f'<path d="{poly(pts)}" {{a}}/>', HG['sp'], HG['spSh'], HG['spLine'], dx=-6, dy=-6, w=3.4, hi=hi)
-        for (x, y) in ((64, 66), (82, 52), (96, 70), (70, 88), (56, 80), (86, 86)):
-            o += path(f'M{x - 5},{y + 4} L{x},{y - 3} L{x + 5},{y + 4}', st(HG['spMark'], 2.4) + ' opacity=".8"')
-        # the tucked-in face peeking out at the front-bottom
-        o += d.shaded('<ellipse cx="104" cy="92" rx="15" ry="11" transform="rotate(-20 104 92)" {a}/>', HG['face'],
-                      HG['faceSh'], HG['faceLine'], dx=-2, dy=-2, w=2.8)
-        o += circ(116, 88, 4.4, f'fill="{HG["nose"]}"') + circ(114.8, 86.8, 1.4, 'fill="#FFFFFF" opacity=".7"')
-        o += path('M97,88 Q101,91 105,87', st(P['pupil'], 2.4))
-        o += ell(101, 96, 4, 2.4, f'fill="{HG["cheek"]}" opacity=".9"')
+    if not cheeks:   # scurrying on all fours, tail up behind
+        o += ell(80, 114, 50, 3, f'fill="{CH["line"]}" opacity=".15"')
+        tail = [(46, 88), (28, 80), (16, 60), (20, 36), (34, 22), (44, 30), (38, 48), (40, 66), (54, 80)]
+        o += d.shaded(f'<path d="{ptsd(tail)}" {{a}}/>', CH['fur'], CH['dark'], CH['line'], dx=-4, dy=-4, w=3.2)
+        o += path('M44,80 Q30,66 30,46 Q32,34 38,28', st(CH['dark'], 3) + ' opacity=".6"')
+        for x, far in ((58, True), (100, True), (48, False), (92, False)):
+            o += ell(x, 108, 7.5, 6, fl(CH['dark'] if far else CH['sh'], CH['line'], 2.4))
+        bd = 'M44,92 Q40,66 66,60 Q96,54 114,66 Q124,82 112,98 Q96,108 70,106 Q50,104 44,92 Z'
+        hi = ell(64, 66, 12, 5, 'fill="#FFFFFF" opacity=".22" transform="rotate(-15 64 66)"')
+        o += d.shaded(f'<path d="{bd}" {{a}}/>', CH['fur'], CH['sh'], CH['line'], dx=-5, dy=-5, w=3.2, hi=hi)
+        o += path('M56,100 Q82,110 108,98 Q98,90 80,92 Q64,94 56,100 Z', f'fill="{CH["belly"]}"')
+        # back stripes: dark, cream, dark
+        o += path('M50,80 Q80,62 112,70', st(CH['stripe'], 4.4))
+        o += path('M52,86 Q82,70 114,78', st(CH['cream'], 3.4))
+        o += path('M54,92 Q84,78 114,86', st(CH['stripe'], 3.6))
+        hx, hy = 122, 66
+        o += ell(110, 46, 7, 7.5, fl(CH['fur'], CH['line'], 2.6)) + ell(110, 47, 3.4, 3.8, f'fill="{CH["ear"]}"')
+        hd = f'M100,62 Q100,44 118,42 Q134,42 144,56 Q152,64 150,72 Q144,84 124,84 Q104,82 100,62 Z'
+        o += d.shaded(f'<path d="{hd}" {{a}}/>', CH['fur'], CH['sh'], CH['line'], dx=-4, dy=-4, w=3.2)
+        o += path('M108,76 Q128,90 148,72 Q130,78 108,76 Z', f'fill="{CH["belly"]}"')
+        o += path('M106,58 Q122,54 146,62', st(CH['stripe'], 2.8) + ' opacity=".8"')      # face stripe through the eye
+        o += chip_eye(126, 59, 4.6)
+        o += circ(150, 67, 3.6, f'fill="{CH["nose"]}"')
+        o += ell(132, 72, 5, 3, 'fill="#F2A99A" opacity=".9"')
+        o += path('M138,76 Q142,79 146,75', st(CH['line'], 2))
+        o += path('M150,70 L160,68 M150,72 L159,74', st(CH['line'], 1.2) + ' opacity=".6"')
+    else:            # sitting up, holding an acorn, cheeks puffed round
+        o += ell(80, 114, 36, 3, f'fill="{CH["line"]}" opacity=".15"')
+        tail = [(62, 104), (40, 100), (26, 80), (26, 52), (36, 30), (50, 24), (52, 38), (44, 58), (48, 82), (66, 92)]
+        o += d.shaded(f'<path d="{ptsd(tail)}" {{a}}/>', CH['fur'], CH['dark'], CH['line'], dx=-4, dy=-4, w=3.2)
+        o += path('M50,90 Q34,74 36,50 Q40,36 48,30', st(CH['dark'], 3) + ' opacity=".6"')
+        bd = 'M56,108 Q50,80 62,64 Q80,52 98,64 Q110,80 104,108 Z'
+        o += d.shaded(f'<path d="{bd}" {{a}}/>', CH['fur'], CH['sh'], CH['line'], dx=-4, dy=-4, w=3.2)
+        o += path('M70,106 Q66,84 80,72 Q98,80 96,106 Z', f'fill="{CH["belly"]}"')
+        o += path('M62,96 Q58,80 66,68', st(CH['stripe'], 3.6)) + path('M66,98 Q63,84 70,72', st(CH['cream'], 2.6))
+        for x in (64, 96):
+            o += ell(x, 110, 10, 5.5, fl(CH['sh'], CH['line'], 2.4))
+        o += ell(66, 24, 6.5, 7, fl(CH['fur'], CH['line'], 2.6)) + ell(66, 25, 3, 3.6, f'fill="{CH["ear"]}"')
+        hd = 'M60,44 Q60,22 82,20 Q102,20 106,38 Q110,46 108,52 Z'
+        hd = 'M58,46 Q56,24 80,20 Q100,18 106,34 Q112,44 108,54 Q100,64 82,64 Q62,62 58,46 Z'
+        o += d.shaded(f'<path d="{hd}" {{a}}/>', CH['fur'], CH['sh'], CH['line'], dx=-4, dy=-4, w=3.2)
+        # puffed cheeks: two round pouches bulging past the head outline
+        # puffed cheeks: two round fur pouches bulging past the jaw line, cream underneath
+        for (cx, cy, r, a0, a1) in ((104, 52, 11, -50, 130), (74, 56, 14, 50, 230)):
+            cid = d.clip(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>')
+            o += circ(cx, cy, r, f'fill="{CH["fur"]}"')
+            o += (f'<g clip-path="url(#{cid})">' + ell(cx, cy + r * 0.55, r * 0.9, r * 0.6, f'fill="{CH["belly"]}"') +
+                  ell(cx - r * 0.3, cy - r * 0.45, r * 0.32, r * 0.16, 'fill="#FFFFFF" opacity=".3"') + '</g>')
+            x0, y0 = cx + r * math.cos(math.radians(a0)), cy + r * math.sin(math.radians(a0))
+            x1, y1 = cx + r * math.cos(math.radians(a1)), cy + r * math.sin(math.radians(a1))
+            o += path(f'M{f(x0)},{f(y0)} A{r},{r} 0 0 1 {f(x1)},{f(y1)}', st(CH['line'], 3))
+        o += ell(72, 56, 6.5, 3.8, 'fill="#F2A99A" opacity=".9"') + ell(106, 52, 4.4, 2.8, 'fill="#F2A99A" opacity=".8"')
+        o += path('M64,30 Q80,26 104,32', st(CH['stripe'], 2.6) + ' opacity=".8"')
+        o += chip_eye(90, 32, 4.8)
+        o += circ(110, 40, 3.4, f'fill="{CH["nose"]}"')
+        o += path('M88,58 Q92,62 96,57', st(CH['line'], 2.2))
+        o += acorn(84, 80, 11)
+        for x in (74, 94):   # little paws holding it
+            o += ell(x, 82, 5, 4.4, fl(CH['fur'], CH['line'], 2.2))
     return svg(160, 120, o, ''.join(d.defs))
 
 
-# ======================================================================= SPARROW (faces LEFT)
-SP = {'back': '#A57A55', 'sh': '#86603F', 'line': '#5A3E28', 'belly': '#F1E4CF', 'bellySh': '#DFCDB0',
-      'wing': '#94693F', 'wingSh': '#7A5332', 'bar': '#F6ECD8', 'cap': '#A3A0AA', 'stripe': '#7A5236',
-      'beak': '#6E5A4E', 'beakD': '#4A3A30', 'leg': '#B08A70'}
+# ======================================================================= BLUEBIRD (faces LEFT)
+BB = {'back': '#6F92C4', 'sh': '#5677A8', 'line': '#3E4F72', 'chest': '#E7A27A', 'chestSh': '#CF8A63',
+      'belly': '#F6EEE0', 'wing': '#5F84BA', 'wingSh': '#4D6E9E', 'bar': '#A9C2E2',
+      'beak': '#4A4450', 'beakD': '#2F2A36', 'leg': '#8C7F86'}
 
 
-def sparrow(sing=False):
+def bluebird(sing=False):
     d = Doc('b')
     o = ''
-    o += d.shaded('<path d="M84,62 L110,42 C115,46 114,52 110,56 L92,74 Z" {a}/>', SP['wing'], SP['wingSh'], SP['line'],
+    o += d.shaded('<path d="M84,62 L110,44 C115,48 114,54 110,58 L92,74 Z" {a}/>', BB['wing'], BB['wingSh'], BB['line'],
                   dx=-3, dy=-3, w=3.2)
     for x in (54, 66):
-        o += path(f'M{x},84 L{x},94', st(SP['leg'], 3.2))
-        o += path(f'M{x - 6},95 L{x + 4},95 M{x},95 L{x - 3},91', st(SP['leg'], 3))
-    o += d.shaded('<ellipse cx="64" cy="64" rx="30" ry="25" {a}/>', SP['back'], SP['sh'], SP['line'], dx=-5, dy=-5, w=3.6)
-    o += path('M40,70 C46,88 74,94 88,78 C80,86 54,86 40,70 Z', f'fill="{SP["bellySh"]}"')
-    o += ell(56, 72, 20, 14, f'fill="{SP["belly"]}"')
+        o += path(f'M{x},84 L{x},94', st(BB['leg'], 3.2))
+        o += path(f'M{x - 6},95 L{x + 4},95 M{x},95 L{x - 3},91', st(BB['leg'], 3))
+    o += d.shaded('<ellipse cx="64" cy="64" rx="30" ry="25" {a}/>', BB['back'], BB['sh'], BB['line'], dx=-5, dy=-5, w=3.6)
+    o += path('M38,66 C42,88 72,94 88,80 C78,88 52,86 38,66 Z', f'fill="{BB["chestSh"]}"')
+    o += ell(54, 70, 19, 15, f'fill="{BB["chest"]}"')
+    o += ell(62, 82, 14, 7, f'fill="{BB["belly"]}"')
     h = ''
     hc = '<circle cx="44" cy="44" r="20" {a}/>'
     cid = d.clip(hc.format(a=''))
-    h += hc.format(a=f'fill="{SP["sh"]}"')
-    h += (f'<g clip-path="url(#{cid})"><circle cx="40" cy="40" r="20" fill="{SP["back"]}"/>'
-          f'<ellipse cx="48" cy="26" rx="22" ry="12" fill="{SP["cap"]}"/>'
-          f'<path d="M34,44 Q46,38 64,44 L64,50 Q48,46 36,50 Z" fill="{SP["stripe"]}"/>'
-          f'<path d="M24,52 C30,64 48,66 60,56 L60,70 L20,70 Z" fill="{SP["belly"]}"/>'
+    h += hc.format(a=f'fill="{BB["sh"]}"')
+    h += (f'<g clip-path="url(#{cid})"><circle cx="40" cy="40" r="20" fill="{BB["back"]}"/>'
+          f'<path d="M22,54 C28,66 46,68 60,58 L60,72 L18,72 Z" fill="{BB["chest"]}"/>'
           f'<ellipse cx="36" cy="30" rx="7" ry="3.6" fill="#FFFFFF" opacity=".35" transform="rotate(-30 36 30)"/></g>')
-    h += hc.format(a=f'fill="none" stroke="{SP["line"]}" stroke-width="3.6"')
+    h += hc.format(a=f'fill="none" stroke="{BB["line"]}" stroke-width="3.6"')
     if sing:
-        h += path('M27,40 L12,34 L28,46 Z', fl(SP['beak'], SP['beakD'], 2.2))
-        h += path('M28,48 L13,52 L27,52 Z', fl(SP['beak'], SP['beakD'], 2.2))
+        h += path('M27,40 L13,34 L28,46 Z', fl(BB['beak'], BB['beakD'], 2.2))
+        h += path('M28,48 L14,52 L27,52 Z', fl(BB['beak'], BB['beakD'], 2.2))
         h += path('M27,44 L18,44 L28,49 Z', 'fill="#B5615A"')
-        h += path('M36,40 Q40,35 45,40', st(P['pupil'], 2.8))
+        h += path('M35,40 Q40,35 45,40', st(P['pupil'], 2.8))
     else:
-        h += path('M27,42 L14,46 L27,51 Z', fl(SP['beak'], SP['beakD'], 2.2))
-        h += circ(38, 42, 5, f'fill="{P["pupil"]}"') + circ(36.6, 40.4, 1.9, 'fill="#FFFFFF"') + circ(40, 44, 0.8, 'fill="#FFFFFF"')
-    h += ell(41, 54, 4.4, 2.8, 'fill="#F2A99A" opacity=".85"')
+        h += path('M27,42 L15,46 L27,50 Z', fl(BB['beak'], BB['beakD'], 2.2))
+        h += circ(30 + 7, 41, 6.6, 'fill="#FFFFFF" opacity=".55"')          # pale eye ring
+        h += circ(37, 41, 5, f'fill="{P["pupil"]}"') + circ(35.6, 39.4, 1.9, 'fill="#FFFFFF"') + circ(39, 43, 0.8, 'fill="#FFFFFF"')
+    h += ell(41, 53, 4.4, 2.8, 'fill="#F2A99A" opacity=".85"')
     if sing:
         h = f'<g transform="rotate(14 54 58)">{h}</g>'
     o += h
-    o += d.shaded('<path d="M58,60 C66,50 86,52 92,62 C94,72 84,82 70,80 C62,78 56,70 58,60 Z" {a}/>', SP['wing'], SP['wingSh'],
-                  SP['line'], dx=-3, dy=-3, w=3.2)
-    o += path('M66,66 C72,70 80,70 86,66 M68,73 C74,76 80,76 84,73', st(SP['bar'], 2.6))
+    o += d.shaded('<path d="M58,60 C66,50 86,52 92,62 C94,72 84,82 70,80 C62,78 56,70 58,60 Z" {a}/>', BB['wing'], BB['wingSh'],
+                  BB['line'], dx=-3, dy=-3, w=3.2)
+    o += path('M66,66 C72,70 80,70 86,66 M68,73 C74,76 80,76 84,73', st(BB['bar'], 2.6))
     if sing:
-        o += path('M8,24 Q2,32 6,42 M16,14 Q6,26 10,38', st(SP['line'], 2.6) + ' opacity=".75"')
+        o += path('M8,24 Q2,32 6,42 M16,14 Q6,26 10,38', st(BB['line'], 2.6) + ' opacity=".75"')
     return svg(120, 100, o, ''.join(d.defs))
 
 
 # ======================================================================= ICON
+def pine(x, y, h, col, colD):
+    w = h * 0.42
+    o = rect(x - h * 0.04, y - h * 0.12, h * 0.08, h * 0.14, 2, f'fill="{colD}"')
+    for k in range(3):
+        top = y - h + k * h * 0.28
+        bw = w * (0.55 + k * 0.25)
+        o += path(f'M{f(x)},{f(top)} L{f(x + bw)},{f(top + h * 0.42)} Q{f(x)},{f(top + h * 0.48)} {f(x - bw)},{f(top + h * 0.42)} Z',
+                  f'fill="{col}" stroke="{colD}" stroke-width="2.4" stroke-linejoin="round"')
+    return o
+
+
 def icon():
     d = Doc('i')
-    g = d.uid('w')
-    d.defs.append(f'<linearGradient id="{g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8E8CF"/>'
-                  f'<stop offset="1" stop-color="#EFD2AC"/></linearGradient>')
     sky = d.uid('s')
     d.defs.append(f'<linearGradient id="{sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD0F4"/>'
-                  f'<stop offset="1" stop-color="#E2F5FD"/></linearGradient>')
-    o = rect(0, 0, 512, 512, 0, f'fill="url(#{g})"')
-    # a soft tile dado on the wall
-    for x in range(0, 512, 64):
-        o += rect(x + 3, 300, 58, 58, 8, 'fill="#F6DFC0" stroke="#E2C39C" stroke-width="3"')
-    # arched window, top right
-    wx0, wx1, wy0, wy1 = 300, 470, 40, 236
-    win = f'M{wx0},{wy1} L{wx0},{wy0 + 85} A85,85 0 0 1 {wx1},{wy0 + 85} L{wx1},{wy1} Z'
-    o += path(win, f'fill="url(#{sky})"')
-    o += circ(420, 112, 26, fl('#FFE58A', '#F2C65A', 4))
-    o += path(scallop(350, 186, 36, 14, 6, 0.6), fl('#FFFFFF', '#C9DDEB', 3))
-    o += path(f'M385,{wy0 + 4} L385,{wy1} M{wx0},150 L{wx1},150', st('#B98A5E', 9))
-    o += path(win, f'fill="none" stroke="#9E7550" stroke-width="14" stroke-linejoin="round"')
-    o += path(win, f'fill="none" stroke="#D9B48A" stroke-width="7" stroke-linejoin="round"')
-    o += rect(288, 232, 194, 18, 6, fl('#D9B48A', '#9E7550', 4))
-    # counter
-    o += rect(-10, 448, 532, 80, 0, fl('#C99466', '#8E5F3A', 5))
-    o += rect(-10, 440, 532, 18, 8, fl('#E9C29A', '#8E5F3A', 5))
-    o += path('M40,478 L120,478 M200,492 L300,492 M380,476 L470,476', st('#B07E52', 4))
+                  f'<stop offset="1" stop-color="#E6F6EC"/></linearGradient>')
+    o = rect(0, 0, 512, 512, 0, f'fill="url(#{sky})"')
+    o += circ(420, 88, 40, 'fill="#FFF1B8" opacity=".55"') + circ(420, 88, 28, fl('#FFE58A', '#F2C65A', 4))
+    # mountains
+    o += path('M-20,300 L90,150 L150,210 L250,96 L360,230 L420,170 L540,300 Z', fl('#A9B8CF', '#8798B4', 4))
+    o += path('M250,96 L284,138 L266,134 L252,148 L236,130 L220,134 Z', 'fill="#F7FAFF"')
+    o += path('M90,150 L114,182 L100,178 L88,190 L76,174 Z', 'fill="#F7FAFF"')
+    o += path('M-20,330 Q120,250 260,300 Q400,250 540,320 L540,400 L-20,400 Z', fl('#9DBB7A', '#7A9A5C', 4))
+    for (x, y, h) in ((40, 330, 120), (92, 320, 90), (330, 300, 100), (380, 312, 120), (470, 318, 110)):
+        o += pine(x, y, h, '#5E8F5A', '#3F6B45')
+    # meadow
+    o += path('M-20,380 Q256,330 540,370 L540,540 L-20,540 Z', fl('#8FBF6A', '#6E9C52', 4))
+    o += grass_tuft(60, 470, 10) + grass_tuft(240, 490, 9) + grass_tuft(470, 492, 10)
+    o += daisy(200, 470, 7) + daisy(30, 420, 6)
+    # burrow + mole (right)
+    cx, rim, w = 384, 380, 170
+    o += burrow_back(cx, rim, w)
+    o += mole(d, cx, rim - 14, 54, face='happy')
+    o += mole_paws(cx, rim + 4, 54)
+    o += burrow_front(d, cx, rim, w, 84)
+    for (x, y, s) in ((cx - 80, rim - 120, 14), (cx + 76, rim - 110, 11), (cx + 10, rim - 160, 9)):
+        o += star4(x, y, s, fill='#FFF6C8', line='#E2B44A', w=2.4)
     # Nunu (big, left)
-    sc = 1.36
-    tx, ty = 166 - 150 * sc, 458 - 292 * sc
+    sc = 1.34
+    tx, ty = 172 - 150 * sc, 488 - 292 * sc
     kd = Doc('ik')
     kb, _, _ = nunu(kd, 'icon')
     d.defs.extend(kd.defs)
-    o += ell(166, 458, 106, 9, 'fill="#8E5F3A" opacity=".22"')
+    o += ell(172, 488, 110, 10, 'fill="#3F6B45" opacity=".25"')
     o += f'<g transform="translate({f(tx)},{f(ty)}) scale({sc})">{kb}</g>'
-    # mixing bowl (right) with the red cookie buddy popping out
-    cx, rim, w = 404, 368, 176
-    o += ell(cx, 458, 76, 8, 'fill="#8E5F3A" opacity=".22"')
-    o += bowl_back(cx, rim, w)
-    o += cookie(d, cx + 4, rim - 46, 62, face='happy')
-    o += bowl_front(d, cx, rim, w, 88)
-    o += cookie_hands(cx + 4, rim + w * 0.13 - 6, (-50, 56), 13)
-    for (x, y, s) in ((cx - 74, rim - 108, 14), (cx + 78, rim - 96, 11), (cx + 6, rim - 140, 9)):
-        o += star4(x, y, s, fill='#FFF6C8', line='#E2B44A', w=2.4)
-    o += path(f'M{cx - 88},{rim - 40} L{cx - 102},{rim - 52} M{cx + 92},{rim - 36} L{cx + 108},{rim - 46}', st('#FFFFFF', 9))
-    o += path(f'M{cx - 88},{rim - 40} L{cx - 102},{rim - 52} M{cx + 92},{rim - 36} L{cx + 108},{rim - 46}', st(RED[2], 4.5))
     return svg(512, 512, o, ''.join(d.defs))
 
 
 def main():
     tbl = write_nunu()
-    write('characters/hedgehog.svg', hedgehog(False))
-    write('characters/hedgehog_ball.svg', hedgehog(True))
-    write('characters/sparrow.svg', sparrow(False))
-    write('characters/sparrow_sing.svg', sparrow(True))
+    write('characters/chipmunk.svg', chipmunk(False))
+    write('characters/chipmunk_cheeks.svg', chipmunk(True))
+    write('characters/bluebird.svg', bluebird(False))
+    write('characters/bluebird_sing.svg', bluebird(True))
     write('icon.svg', icon())
     chars = os.path.join(OUT, 'characters')
     for fn in sorted(os.listdir(chars)):   # retired surprise animals from the forks
-        if fn.split('_')[0].split('.')[0] in ('seal', 'puffin', 'lamb', 'bird'):
+        if fn.split('_')[0].split('.')[0] in ('seal', 'puffin', 'lamb', 'bird', 'hedgehog', 'sparrow'):
             os.remove(os.path.join(chars, fn))
     for k, v in tbl.items():
         print(f'{k:10s} {v}')

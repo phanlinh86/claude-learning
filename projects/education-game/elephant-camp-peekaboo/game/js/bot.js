@@ -1,4 +1,4 @@
-/* Nunu's Peekaboo Bakery — CP.Bot (autoplay for tests / demo / ?bot=1; DESIGN §0.9)
+/* Nunu's Camp Peekaboo — CP.Bot (autoplay for tests / demo / ?bot=1; DESIGN §0.9)
  *
  *   const bot = new CP.Bot(world, { skill: 0.8, seed: 1 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
@@ -10,10 +10,10 @@
  *   after an `ask` it waits 0.8–2.2 s × (1.3 − 0.5·skill); then, when world.answer() gives {drum} (the asked friend is up ≥ 0.6),
  *   it touches it with p = skill (always while the hint glows), else another friend that is up. When the answer is {wait} (the
  *   asked friend is hidden) it waits 0.1 s and looks again; with skill < 1 it sometimes (p 0.4 (1 − skill)) knocks on a hidden
- *   pot instead (a neutral peek). A touch is a tap (aim error ± 0.3 × hit radius, held 0.06–0.16 s) or, with p = 0.25, a short
+ *   hole instead (a neutral peek). A touch is a tap (aim error ± 0.3 × hit radius, held 0.06–0.16 s) or, with p = 0.25, a short
  *   horizontal swipe that starts just outside the hit circle so the FIRST contact is the friend it aims at. Party: swipes left →
- *   right across the pots (p 0.8) or waits for the auto wave. Talk: answers after 1.0–2.4 s, right with p = skill (always
- *   when the answer glows). Surprises: taps the hedgehog / sparrow / a twinkle star with p = 0.6 per round.
+ *   right across the holes (p 0.8) or waits for the auto wave. Talk: answers after 1.0–2.4 s, right with p = skill (always
+ *   when the answer glows). Surprises: taps the chipmunk / bluebird / a firefly with p = 0.6 per round.
  */
 (function (CP) {
   'use strict';
@@ -142,7 +142,7 @@
     if (this._t > 0) return;
     if (!a || !a.drum) return;
     var miss = 1 - this.skill, hidden = w.drums.filter(function (c) { return c.state === 'stand' && !c.done && c.up < w.cfg.tapUpMin; });
-    if (a.wait) {   // the asked friend is hidden: wait for it (sometimes knock on a hidden pot)
+    if (a.wait) {   // the asked friend is hidden: wait for it (sometimes knock on a hidden hole)
       if (hidden.length && r.chance(0.4 * miss)) { this._t = this._delay() * 0.6; this._touchDrum(r.pick(hidden).id, true); return; }
       this.stats.waits++; this._t = 0.1;
       return;

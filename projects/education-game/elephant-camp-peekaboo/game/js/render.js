@@ -1,10 +1,10 @@
-/* CP.Renderer (Nunu's Peekaboo Bakery) — draws the bakery kitchen and the peekaboo pots on one canvas (MECHANICS §3):
+/* CP.Renderer (Nunu's Camp Peekaboo) — draws the mountain campsite meadow and the peekaboo holes on one canvas (MECHANICS §3):
  * the wall + the sky / sun / moon / stars / clouds inside the arched window panes (moods morning → noon → sunset → night
  * crossfading), far wall, mid back counter, the front counter (tools/env_scenes.js RECIPE), back particles, the service
- * bell, Nunu the puppy baker (mood frames, blink, talk flaps, hop), the cupcake display shelf, the pots (back → the
- * peeker clipped at the rim → front; leaping peekers over everything), frosting dollops, surprises (hedgehog, sparrow,
+ * camp triangle, Nunu the baby elephant camper (mood frames, blink, talk flaps, hop), the camp bunting, the holes (back → the
+ * peeker clipped at the rim → front; leaping peekers over everything), frosting dollops, surprises (chipmunk, bluebird,
  * twinkle stars), the hint hand, front particles, fx and the chapter banner. Title: Nunu waving beside 3 peeking pots.
- * Session done: Nunu dances under a shelf of every cupcake frosted this session. Logical coordinates (short side 720). */
+ * Session done: Nunu dances under a bunting of every flag painted this session. Logical coordinates (short side 720). */
 (function (CP) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -13,31 +13,30 @@
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const easeOutBack = t => { const c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
-  const MOODS = ['morning', 'noon', 'sunset', 'night'];
-  // tools/env_scenes.js RECIPE tables (bakery kitchen; DESIGN §0.7). SKY = inside the window panes (pane top → pane bottom)
-  const SKY = { morning: [[0, '#F4C3CF'], [0.55, '#FBDCD6'], [1, '#FFEEDC']], noon: [[0, '#86C7EE'], [0.6, '#BFE3F7'], [1, '#E4F5FC']],
-    sunset: [[0, '#B98AC0'], [0.5, '#F2A992'], [1, '#FFD7A6']], night: [[0, '#18204A'], [0.6, '#2B3568'], [1, '#3D4A86']] };
-  // the plaster wall behind / above the far tile: [screen top, the far tile's plaster colour (reached at the far tile top)]
-  const WALL = { morning: ['#E5D1B9', '#F1E0CA'], noon: ['#E4D2B8', '#F1E2CB'], sunset: ['#E5CCAD', '#F1DABD'], night: ['#C5B39B', '#D0C0AA'] };
-  const GROUND_BOTTOM = { morning: '#EEE0CA', noon: '#EEE2CB', sunset: '#EEDABD', night: '#CEC0AA' };
-  // window glass in far-tile coords (2 per 1200 tile): centre x, half width r (= arch radius), arch spring line, bottom
-  const PANES = [{ cx: 300, r: 146, spring: 246, bot: 478 }, { cx: 900, r: 146, spring: 246, bot: 478 }];
-  // far: scale per orientation, its bottom overlaps the counter by FAR_DROP tile px; mid: worktop MID_WL sits MID_UP tile px above the
-  // counter's back edge; ground: back edge GROUND_LINE, front lip GROUND_LIP (tile px), the lip lands LIP_UP px above the
-  // bottom safe edge. kp = 1 landscape, 1.15 portrait, 1.36 tall portrait (skill rule) scales every layer.
-  const ENV = { FAR: { landscape: 0.85, portrait: 1.15, tall: 1.5 }, MID: 0.62, FAR_DROP: 24, MID_WL: 250, MID_UP: 30, GROUND_LINE: 30, GROUND_LIP: 150,
-    LIP_UP: { landscape: 8, portrait: 10, tall: 10 }, MOODS };
-  // sun / moon: wanted x (fraction of the safe width) → snapped to the nearest fully visible pane; y = fraction of the pane
-  // (top of the arch → pane bottom); size capped at 0.95 × the pane half-width. hi = high in the sky: avoid panes under the bubble.
-  // dx = offset from the pane centre in pane half-widths (keeps it off the centre mullion)
-  const SUN = { morning: { x: .2, y: .6, dx: -.45, size: 140, hi: 0 }, noon: { x: .62, y: .26, dx: .42, size: 150, hi: 1 },
-    sunset: { x: .85, y: .66, dx: .4, size: 170, hi: 0 }, night: { x: .75, y: .26, dx: .42, size: 130, hi: 1 } };
-  const MOON = { x: .75, y: .26, dx: .42, size: 120, hi: 1 };
-  const STARS = { density: 1 / 1900, max: 260, r: [0.7, 2.1], twinkle: 0.35 };
-  const CLOUDS = { morning: { alpha: .85, tint: 'rgba(255,214,226,0.35)' }, noon: { alpha: .95, tint: null },
-    sunset: { alpha: .85, tint: 'rgba(255,190,170,0.42)' }, night: { alpha: .3, tint: 'rgba(84,94,160,0.62)' } };
-  // Nunu: 300×300 frames, feet anchor (150, 292); visible body y 7…295 (chef's hat included) (docs/art/nunu_bbox.json)
-  const PUDI = { w: 300, h: 300, ax: 150, ay: 292, body: 288 };
+  const MOODS = ['spring', 'summer', 'autumn', 'winter'];   // weather mood index 0..3 = chapters 1..4
+  const OLD_MOODS = ['morning', 'noon', 'sunset', 'night'];  // old weather names → same index (tolerated)
+  // tools/env_scenes.js RECIPE tables (mountain campsite meadow; DESIGN §0.7). SKY = full-width gradient, screen top → campY
+  const SKY = { spring: [[0, '#9FD3F2'], [1, '#E8F6F0']], summer: [[0, '#6EC1F0'], [1, '#D8F1FA']],
+    autumn: [[0, '#F3C98F'], [1, '#FBE9CF']], winter: [[0, '#B9CDE3'], [1, '#EEF3F8']] };
+  // the meadow colour under the ground tile (the strip repeats on top of it)
+  const GROUND_BOTTOM = { spring: '#B9D19B', summer: '#B0CB8D', autumn: '#D3CA9C', winter: '#EDF2F7' };
+  // campY (the meadow top) = ins.top + CAMP[orientation] × safe height, raised to the world's meadowTop when that is higher,
+  // never above ins.top + CAMP_MIN × safe height. far: the highest peak (tile y FAR_PEAK) stands FAR_FILL × the sky height
+  // above campY (k clamped to FAR_K), its bottom FAR_DROP tile px below campY. mid: things stand on MID_BASE, MID_UP·kp px
+  // above campY. ground: its solid grass line GROUND_LINE on campY; rows BODY0…260 repeat below the tile (each strip shifted
+  // BODY_SHIFT tile widths). kp = 1 landscape, 1.15 portrait, 1.36 tall portrait (skill rule).
+  const ENV = { CAMP: { landscape: 0.5, portrait: 0.45, tall: 0.4 }, CAMP_MIN: 0.2, FAR_PEAK: 300, FAR_DROP: 60, FAR_FILL: 0.62, FAR_K: [0.5, 1.4],
+    MID: 0.95, MID_BASE: 276, MID_UP: 10, GROUND_LINE: 46, BODY0: 130, BODY_SHIFT: 0.37, MOODS };
+  // sun: x = fraction of the safe width, y = fraction of the sky height (ins.top → campY), size × kp, a = alpha (winter pale);
+  // portrait: px / py instead (top-left, above the speech bubble; the HUD is top-right)
+  const SUN = { spring: { x: .76, y: .3, px: .2, py: .1, size: 112, a: 1, glow: '255,240,200' }, summer: { x: .62, y: .2, px: .3, py: .08, size: 126, a: 1, glow: '255,248,220' },
+    autumn: { x: .8, y: .42, px: .16, py: .12, size: 118, a: .95, glow: '255,214,160' }, winter: { x: .7, y: .32, px: .24, py: .1, size: 100, a: .55, glow: '240,246,255' } };
+  const CLOUDS = { spring: { alpha: .95, tint: null }, summer: { alpha: 1, tint: null },
+    autumn: { alpha: .9, tint: 'rgba(255,214,170,0.32)' }, winter: { alpha: .92, tint: 'rgba(205,218,236,0.4)' } };
+  // a soft depth shade over the near meadow (transparent at campY → this colour at the bottom)
+  const MEADOW_SHADE = { spring: 'rgba(96,120,64,0.10)', summer: 'rgba(90,116,56,0.11)', autumn: 'rgba(120,100,60,0.10)', winter: 'rgba(130,150,185,0.10)' };
+  // Nunu: 300×300 frames, feet anchor (150, 292); visible body y 37…295 (bucket hat included) (docs/art/nunu_bbox.json)
+  const PUDI = { w: 300, h: 300, ax: 150, ay: 292, body: 258 };
   const HOG = { w: 160, h: 120, ax: 80, ay: 116 };
   const BIRD = { w: 120, h: 100, ax: 60, ay: 96 };
   const ip = (o, k, a) => { const p = o['_p' + k], v = o[k]; return p == null || v == null ? v : p + (v - p) * a; };
@@ -63,49 +62,41 @@
   }
 
   /* ---------- env recipe: copied verbatim from tools/env_scenes.js (pure) ---------- */
-  function envLayout(W, H, ins) {
+  /** E = envLayout(W, H, ins, meadowTop): screen placement of the sky / far / mid / ground layers. meadowTop (optional) = the
+   *  screen y the meadow must reach up to (world layout.meadowTop); the grass line campY is never lower than it. */
+  function envLayout(W, H, ins, meadowTop) {
     ins = ins || { top: 0, left: 0, right: 0, bottom: 0 };
     const portrait = H > W, tall = H / W > 1.6, ok = portrait ? (tall ? 'tall' : 'portrait') : 'landscape';
-    const cw = W - ins.left - ins.right;
-    const kp = portrait ? (tall ? 1.36 : 1.15) : 1;          // skill rule: background layers ×1.36 on tall portrait
-    const kf = ENV.FAR[ok], km = ENV.MID * kp, kg = kp;   // far: its own scale per orientation (portrait: one big window)
-    // the front counter: its lip just above the bottom safe edge; its back edge (campY) (LIP − LINE) × kg higher
-    const lip = Math.round(H - ins.bottom - ENV.LIP_UP[ok]);
-    const campY = Math.round(lip - (ENV.GROUND_LIP - ENV.GROUND_LINE) * kg);
-    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(W / 2 - (portrait ? 300 : 600) * kf), y: Math.round(campY + ENV.FAR_DROP * kf - 720 * kf) };   // portrait: one window centred
-    const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(W / 2 - 600 * km), y: Math.round(campY - (ENV.MID_UP + ENV.MID_WL) * km) };
-    mid.wl = Math.round(mid.y + ENV.MID_WL * km);
-    const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(W / 2 - 600 * kg), y: campY - ENV.GROUND_LINE * kg, lip };
-    ground.fillY = ground.y + 258 * kg;
-    // the window panes on screen (every far tile that shows); full = not cut by a screen / safe-area side
-    const panes = [];
-    for (const tx of tileXs(far.x0, far.w, W)) for (const p of PANES) {
-      const cx = tx + p.cx * kf, r = p.r * kf, spring = far.y + p.spring * kf, bot = far.y + p.bot * kf;
-      if (cx + r <= 0 || cx - r >= W) continue;
-      panes.push({ cx, r, spring, top: spring - r, bot, full: cx - r >= ins.left - 2 && cx + r <= W - ins.right + 2 });
-    }
-    const skyY0 = panes.length ? Math.min(...panes.map(p => p.top)) : far.y, skyY1 = panes.length ? Math.max(...panes.map(p => p.bot)) : far.y;
-    // sun / moon snapped into the nearest fully visible pane (high ones avoid the speech bubble in landscape)
-    const bx = ins.left + 24 + Math.min(560, W - ins.right - 200 - ins.left - 24);
-    const pick = s => {
-      const want = ins.left + s.x * cw; let best = null, bd = Infinity;
-      for (const p of panes) {
-        const d = Math.abs(p.cx - want) + (p.full ? 0 : 1e5) + (s.hi && !portrait && p.cx - p.r < bx ? 5e4 : 0);
-        if (d < bd) { bd = d; best = p; }
-      }
-      if (!best) return { x: ins.left + s.x * cw, y: far.y + 300 * kf, size: s.size, pane: -1 };
-      return { x: best.cx + s.dx * best.r, y: best.top + s.y * (best.bot - best.top), size: Math.min(s.size, 0.95 * best.r), pane: panes.indexOf(best) };
-    };
+    const cw = W - ins.left - ins.right, top = ins.top, sh = H - ins.top - ins.bottom;
+    const kp = portrait ? (tall ? 1.36 : 1.15) : 1;
+    const mt = typeof meadowTop === 'number' && isFinite(meadowTop) ? meadowTop : null;
+    let cy = top + ENV.CAMP[ok] * sh;
+    if (mt !== null) cy = Math.min(cy, mt);
+    const campY = Math.round(Math.max(cy, top + ENV.CAMP_MIN * sh)), skyH = campY - top;
+    const kf = Math.min(ENV.FAR_K[1], Math.max(ENV.FAR_K[0], ENV.FAR_FILL * skyH / (720 - ENV.FAR_DROP - ENV.FAR_PEAK))), km = ENV.MID * kp, kg = kp;
+    const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(W / 2 - 600 * kf), y: Math.round(campY + ENV.FAR_DROP * kf - 720 * kf) };
+    const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(W / 2 - 520 * km), y: Math.round(campY - ENV.MID_UP * kp - ENV.MID_BASE * km) };
+    mid.base = Math.round(mid.y + ENV.MID_BASE * km);
+    const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(W / 2 - 600 * kg), y: Math.round(campY - ENV.GROUND_LINE * kg) };
+    ground.fillY = ground.y + 260 * kg; ground.bodyY = ground.y + ENV.BODY0 * kg; ground.bodyH = (260 - ENV.BODY0) * kg;
     const sun = {};
-    for (const m of ENV.MOODS) sun[m] = pick(SUN[m]);
-    const moon = pick(MOON);
-    const stars = { y0: skyY0, y1: skyY1, n: Math.min(STARS.max, Math.round(W * skyY1 * STARS.density)) };
-    const clouds = { y0: skyY0 + 40 * kf, y1: skyY0 + 170 * kf, s: 0.5 * kp };
-    const sea = { y0: skyY1, y1: campY, shore: campY };      // no sea: kept for old readers (done-scene rainbow, weather bands)
-    return { portrait, tall, campY, streetY: campY, sandY: campY, kp, far, mid, ground, panes, wallTop: far.y, skyY0, skyY1, sea, lake: sea,
-      hillTop: skyY0, sun, moon, stars, clouds, clock: [], volcano: [], starsY1: skyY1 };
+    for (const m of ENV.MOODS) { const s = SUN[m]; sun[m] = { x: Math.round(ins.left + (portrait ? s.px : s.x) * cw), y: Math.round(top + (portrait ? s.py : s.y) * skyH), size: Math.round(s.size * (portrait ? 1 : kp)), a: s.a }; }
+    const clouds = { y0: Math.round(top + 0.08 * skyH), y1: Math.round(top + 0.5 * skyH), s: 0.5 * kp };
+    const sea = { y0: campY, y1: H, shore: campY };   // no sea: kept for old readers (main.js weather.setShore = the meadow top band)
+    return { portrait, tall, campY, meadowY: campY, meadowTop: mt, streetY: campY, sandY: campY, kp, far, mid, ground, panes: [], wallTop: 0,
+      skyY0: 0, skyY1: campY, sea, lake: sea, hillTop: Math.round(far.y + ENV.FAR_PEAK * kf), sun, moon: null, stars: { y0: 0, y1: campY, n: 0 },
+      clouds, clock: [], volcano: [], starsY1: campY };
   }
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
+  /** the mood name for a weather mood index (0..3) or name (new or old names); null when neither is usable */
+  function moodOf(idx, name) {
+    if (typeof idx === 'number' && isFinite(idx)) return MOODS[((idx | 0) % 4 + 4) % 4];
+    if (typeof name === 'string') { let i = MOODS.indexOf(name); if (i < 0) i = OLD_MOODS.indexOf(name); if (i >= 0) return MOODS[i]; }
+    return null;
+  }
+
+
+
 
   class Renderer {
     constructor(canvas) {
@@ -134,14 +125,19 @@
     /* ---------- env ---------- */
     _envFor(L) {
       const ins = (L && L.ins) || { top: 0, left: 0, right: 0, bottom: 0 };
-      const key = [this.W, this.H, Math.round(ins.top), Math.round(ins.left), Math.round(ins.right)].join(',');
+      const base = [this.W, this.H, Math.round(ins.top), Math.round(ins.left), Math.round(ins.right), Math.round(ins.bottom)].join(',');
+      if (base !== this._envBase) { this._envBase = base; this._meadow = null; }
+      // the meadow must reach up to the world's layout.meadowTop; without it: the highest hole top seen in this viewport
+      // (min pad y − 0.35 × hole width; it only ever rises, so the background never jumps back down between rounds)
+      if (L && typeof L.meadowTop === 'number' && isFinite(L.meadowTop)) this._meadow = Math.floor(L.meadowTop / 4) * 4;
+      else if (L && L.pads && L.pads.length && L.cushion) {
+        let mt = Infinity; for (const p of L.pads) if (isFinite(p.y)) mt = Math.min(mt, p.y);
+        if (isFinite(mt)) { mt = Math.floor((mt - 0.35 * L.cushion.w) / 4) * 4; this._meadow = this._meadow == null ? mt : Math.min(this._meadow, mt); }
+      }
+      const key = base + ',' + this._meadow;
       if (this._envKey === key && this._env) return this._env;
-      this._env = envLayout(this.W, this.H, ins);
+      this._env = envLayout(this.W, this.H, ins, this._meadow == null ? undefined : this._meadow);
       this._envKey = key;
-      // our own star field (weather.stars may be absent): deterministic per size
-      let s = 12345; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-      const n = this._env.stars.n, y1 = this._env.stars.y1;
-      this._stars = Array.from({ length: n }, () => ({ x: R() * this.W, y: R() * y1, r: lerp(STARS.r[0], STARS.r[1], R() * R()), tw: R() < STARS.twinkle ? R() * TAU : -1 }));
       return this._env;
     }
     _tile(layer, m) {
@@ -151,6 +147,7 @@
 
     /* ---------- frame ---------- */
     draw(world, weather, o) {
+      this._season = world && world.weather != null ? world.weather % 4 : 1;
       const g = this.g, rs = this.rs, dt = o.dt || 0;
       this.lang = o.lang || 'en';
       this.time += dt; this._dt = dt; this._speaking = !!o.speaking;
@@ -176,88 +173,73 @@
       if (o.debug && !o.title && !o.done) this._debug(world);
     }
 
-    /* ---------- backdrop: wall fill → [clip to the window panes: sky → stars → sun / moon → clouds] → far → mid → ground (+ fill);
-     * moods crossfade (env / envFrom / envMix); the weather tint over everything last ---------- */
+    /* ---------- backdrop (outdoor, DESIGN §0.7): full-width sky gradient → sun → clouds → far (mountains) → mid (campsite) →
+     * ground (the meadow, its body strip repeated down to the bottom) → a soft depth shade; moods crossfade by weather mood
+     * index (moodIndex / envFrom / envMix); the weather tint over everything last ---------- */
     _backdrop(amb, weather) {
       const g = this.g, W = this.W, H = this.H, E = this._env;
-      const to = MOODS.includes(amb.env) ? amb.env : 'morning', from = MOODS.includes(amb.envFrom) ? amb.envFrom : to;
-      const mix = amb.envMix == null ? 1 : clamp(amb.envMix, 0, 1), fading = from !== to && mix < 1;
+      const to = moodOf(amb.moodIndex, amb.env) || 'spring';
+      const from = moodOf(amb.fromIndex != null ? amb.fromIndex : amb.moodFrom, amb.envFrom) || to;
+      const mix = amb.envMix == null ? 1 : clamp(amb.envMix, 0, 1), fading = from !== to && mix < 1, u = fading ? mix : 1;
       const both = (fn) => { if (fading) { fn(from, 1); fn(to, mix); } else fn(to, 1); };
-      // 1. the plaster wall over the whole screen (a little darker toward the top, the far tile's plaster from its top down)
+      // 1. the sky over the whole screen (gradient top → the meadow line; its bottom colour continues below)
       both((m, al) => {
         if (al <= 0.01) return;
-        const c = WALL[m] || WALL.morning, y1 = E.far.y;
-        if (y1 > 24) { const gr = g.createLinearGradient(0, 0, 0, y1); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); g.fillStyle = gr; }
-        else g.fillStyle = c[1];
-        g.globalAlpha = al; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+        const gr = g.createLinearGradient(0, 0, 0, Math.max(E.campY, 1));
+        for (const [o, c] of SKY[m] || SKY.spring) gr.addColorStop(o, c);
+        g.globalAlpha = al; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
       });
-      // 2. the view through the windows: clip to the panes (arched glass), then sky, stars, sun / moon, clouds
-      const panes = E.panes || [];
-      if (panes.length) {
-        g.save(); g.beginPath();
-        for (const p of panes) { g.moveTo(p.cx - p.r, p.bot); g.lineTo(p.cx - p.r, p.spring); g.arc(p.cx, p.spring, p.r, Math.PI, 0); g.lineTo(p.cx + p.r, p.bot); g.closePath(); }
-        g.clip();
-        const y0 = E.skyY0, y1 = Math.max(E.skyY1, y0 + 1);
-        both((m, al) => {
-          if (al <= 0.01) return;
-          const gr = g.createLinearGradient(0, y0, 0, y1);
-          for (const [o, c] of SKY[m] || SKY.morning) gr.addColorStop(o, c);
-          g.globalAlpha = al; g.fillStyle = gr; g.fillRect(0, y0 - 2, W, y1 - y0 + 4); g.globalAlpha = 1;
-        });
-        const nightF = lerp(from === 'night' ? 1 : 0, to === 'night' ? 1 : 0, fading ? mix : 1);
-        // stars (weather starsA, else the night-ness)
-        const sA = clamp(Math.max(amb.starsA || 0, nightF), 0, 1);
-        if (sA > 0.02 && this._stars) {
-          g.fillStyle = '#FFF8E6';
-          for (const s of this._stars) {
-            if (s.y < y0 - 4) continue;
-            const tw = s.tw >= 0 ? 0.55 + 0.45 * Math.sin(this.time * 2.2 + s.tw) : 1;
-            g.globalAlpha = sA * tw * 0.9; g.beginPath(); g.arc(s.x, s.y, s.r, 0, TAU); g.fill();
-            if (s.r > 1.9 && tw > 0.9) { g.globalAlpha = sA * 0.7; this._sprite('pstar', s.x, s.y, 14, 0, 1); }
-          }
-          g.globalAlpha = 1;
-        }
-        // the sun glides between the moods' panes (always snapped inside a visible pane by envLayout); the moon at night
-        const sunA = clamp(Math.min(amb.sunA == null ? 1 : amb.sunA, 1 - nightF), 0, 1);
-        const s1 = E.sun[to] || E.sun.morning, s0 = fading ? (E.sun[from] || s1) : s1;
-        const sp = { x: lerp(s0.x, s1.x, mix), y: lerp(s0.y, s1.y, mix), size: lerp(s0.size, s1.size, mix) };
-        if (sunA > 0.02) {
-          const warm = to === 'sunset' ? '255,196,140' : to === 'morning' ? '255,226,190' : '255,248,220';
-          const glow = g.createRadialGradient(sp.x, sp.y, sp.size * 0.2, sp.x, sp.y, sp.size * 1.3);
-          glow.addColorStop(0, `rgba(${warm},${0.45 * sunA})`); glow.addColorStop(1, `rgba(${warm},0)`);
-          g.fillStyle = glow; g.beginPath(); g.arc(sp.x, sp.y, sp.size * 1.3, 0, TAU); g.fill();
-          g.globalAlpha = sunA; this._img('sun', sp.x - sp.size / 2, sp.y - sp.size / 2, sp.size, sp.size); g.globalAlpha = 1;
-        }
-        const moonA = clamp(Math.max(amb.moonA || 0, nightF), 0, 1);
-        if (moonA > 0.02) { const m = E.moon; g.globalAlpha = moonA; this._img('moon', m.x - m.size / 2, m.y - m.size / 2, m.size, m.size); g.globalAlpha = 1; }
-        // clouds: white art tinted per mood (offscreen, source-atop); only seen through the glass
-        const cs = E.clouds.s / 0.6, CT = CLOUDS[to] || CLOUDS.noon;
-        for (const c of weather.clouds || []) {
-          if (!(c.alpha > 0.01)) continue;
-          const w = 300 * (c.s || 0.6) * cs, h = 140 * (c.s || 0.6) * cs;
-          const spr = this._cloud(c.type || 'cloud_a', to, w, h);
-          g.save(); g.globalAlpha = c.alpha * (CT.alpha || 1); g.translate(c.x, c.y); if (c.flipX) g.scale(-1, 1);
-          if (spr) g.drawImage(spr, -w / 2, -h / 2, w, h);
-          g.restore();
-        }
+      // 2. the sun (pale in winter; weather sunA may dim it further), gliding between the moods' spots
+      const S0 = SUN[from], S1 = SUN[to], s0 = E.sun[from], s1 = E.sun[to];
+      const sunA = clamp(lerp(S0.a, S1.a, u) * (amb.sunA == null ? 1 : clamp(amb.sunA, 0, 1)), 0, 1);
+      if (sunA > 0.02) {
+        const sp = { x: lerp(s0.x, s1.x, u), y: lerp(s0.y, s1.y, u), size: lerp(s0.size, s1.size, u) };
+        const glow = g.createRadialGradient(sp.x, sp.y, sp.size * 0.2, sp.x, sp.y, sp.size * 1.4);
+        glow.addColorStop(0, `rgba(${S1.glow},${0.5 * sunA})`); glow.addColorStop(1, `rgba(${S1.glow},0)`);
+        g.fillStyle = glow; g.beginPath(); g.arc(sp.x, sp.y, sp.size * 1.4, 0, TAU); g.fill();
+        g.globalAlpha = sunA; this._img('sun', sp.x - sp.size / 2, sp.y - sp.size / 2, sp.size, sp.size); g.globalAlpha = 1;
+      }
+      // 3. clouds (weather.clouds; white art tinted per mood) — behind the mountains
+      const cs = E.clouds.s / 0.6, CT = CLOUDS[to] || CLOUDS.spring;
+      for (const c of weather.clouds || []) {
+        if (!(c.alpha > 0.01)) continue;
+        const w = 300 * (c.s || 0.6) * cs, h = 140 * (c.s || 0.6) * cs;
+        const spr = this._cloud(c.type || 'cloud_a', to, w, h);
+        g.save(); g.globalAlpha = c.alpha * (CT.alpha || 1); g.translate(c.x, c.y); if (c.flipX) g.scale(-1, 1);
+        if (spr) g.drawImage(spr, -w / 2, -h / 2, w, h);
         g.restore();
       }
-      // 3. the kitchen layers: far wall (panes transparent) → back counter → front counter (+ its panel colour below)
+      // 4. the layers: mountains → campsite → meadow (+ the meadow body strip repeated below the tile, each strip shifted)
       const layer = l => {
         const Ly = E[l];
         both((m, al) => {
           if (al <= 0.01) return;
-          const t = this._tile(l, m); if (!t) return;
+          const t = this._tile(l, m);
           g.globalAlpha = al;
-          for (const x of tileXs(Ly.x0, Ly.w, W)) g.drawImage(t, x, Ly.y, Ly.w + 0.5, Ly.h);
-          if (l === 'ground' && Ly.fillY < H) { g.fillStyle = GROUND_BOTTOM[m]; g.fillRect(0, Ly.fillY - 0.5, W, H - Ly.fillY + 0.5); }
+          if (l === 'ground' && Ly.fillY < H) { g.fillStyle = GROUND_BOTTOM[m]; g.fillRect(0, Ly.fillY - 1, W, H - Ly.fillY + 1); }
+          if (t) {
+            for (const x of tileXs(Ly.x0, Ly.w, W)) g.drawImage(t, x, Ly.y, Ly.w + 0.5, Ly.h);
+            if (l === 'ground' && Ly.fillY < H) {
+              const sy = Math.round(t.height * ENV.BODY0 / 260), shh = t.height - sy, dh = Ly.h * shh / t.height;
+              for (let j = 0, y = Ly.fillY; y < H; j++, y += dh) {
+                for (const x of tileXs(Ly.x0 + Ly.w * ((ENV.BODY_SHIFT * (j + 1)) % 1), Ly.w, W)) g.drawImage(t, 0, sy, t.width, shh, x, y - 0.5, Ly.w + 0.5, dh + 1);
+              }
+            }
+          }
           g.globalAlpha = 1;
         });
       };
       layer('far'); layer('mid'); layer('ground');
+      // 5. a soft depth shade over the near meadow
+      both((m, al) => {
+        if (al <= 0.01 || !MEADOW_SHADE[m]) return;
+        const y0 = E.campY + 40 * E.kp, gr = g.createLinearGradient(0, y0, 0, H);
+        gr.addColorStop(0, MEADOW_SHADE[m].replace(/[\d.]+\)$/, '0)')); gr.addColorStop(1, MEADOW_SHADE[m]);
+        g.globalAlpha = al; g.fillStyle = gr; g.fillRect(0, y0, W, H - y0); g.globalAlpha = 1;
+      });
       if (amb.tint) { g.fillStyle = typeof amb.tint === 'string' ? amb.tint : `rgba(${amb.tint.join(',')})`; g.fillRect(0, 0, W, H); }
     }
-    /** no sea in the bakery (kept as a no-op for old callers) */
+    /** no sea at the camp (kept as a no-op for old callers) */
     _sea() {}
     _cloud(name, mood, w, h) {
       const key = name + mood + Math.round(w);
@@ -313,7 +295,7 @@
       const padY = ip(c, 'padY', a) != null ? ip(c, 'padY', a) : c.padY;
       return { x: c.padX, y: padY, w: c.cushionW || this._L.cushion.w,
         o: { kind: c.potKind || 0, dent: Math.max(0, ip(c, 'dent', a) || 0), pop: cp, alpha: c.state === 'out' ? Math.min(al, clamp(cp, 0, 1)) : al,
-          glow: c.potGlow || 0, sparkle: c.sparkle || 0, shelfW: c.shelfW || 0, t: this.time + (c.id || 0) * 0.7 } };
+          glow: c.potGlow || 0, sparkle: c.sparkle || 0, season: this._season, t: this.time + (c.id || 0) * 0.7 } };
     }
     /** a peeker: clipped at its pot's front rim (clipY) unless it is leaping in front of everything (clipY null) */
     _drum(c, a, clipY) {
@@ -361,17 +343,18 @@
       if (!h) return;
       const g = this.g, x = ip(h, 'x', a), y = h.y, size = this._L && (this._L.phone || this._L.tall) ? 160 : 136, k = size / HOG.w;
       if (!(x > -size && x < this.W + size)) return;
-      const ball = clamp(ip(h, 'ball', a) || 0, 0, 1), walk = h.state === 'walk' || h.state === 'leave' ? Math.sin((h.step || 0) * TAU) : 0;
+      const sit = clamp(ip(h, 'sit', a) != null ? ip(h, 'sit', a) : (ip(h, 'ball', a) || 0), 0, 1), walk = h.state === 'walk' || h.state === 'leave' ? Math.sin((h.step || 0) * TAU) : 0;
       g.save();
       g.fillStyle = 'rgba(40,35,30,0.18)'; g.beginPath(); g.ellipse(x, y + 1, size * 0.34, size * 0.05, 0, 0, TAU); g.fill();
-      g.translate(x, y - Math.abs(walk) * 2 - (h.sniff || 0) * 2);
+      g.translate(x, y - Math.abs(walk) * 3 - (h.sniff || 0) * 2);
       if ((h.dir || 1) < 0) g.scale(-1, 1);
-      if (ball > 0.5) {
-        g.translate(0, -44 * k); g.rotate((ip(h, 'roll', a) || 0) * 0.35 * ((h.dir || 1) < 0 ? -1 : 1)); g.translate(0, 44 * k);
-        this._img('hedgehog_ball', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
+      if (sit > 0.5) {
+        const ch = clamp(ip(h, 'cheeks', a) || 0, 0, 1), sq = 1 + ch * 0.04;
+        g.scale(sq, 2 - sq);
+        this._img('chipmunk_cheeks', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
       } else {
         g.rotate(walk * 0.05);
-        this._img('hedgehog', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
+        this._img('chipmunk', -HOG.ax * k, -HOG.ay * k, HOG.w * k, HOG.h * k);
       }
       g.restore();
     }
@@ -379,7 +362,7 @@
       if (!b) return;
       const g = this.g, x = ip(b, 'x', a), y = ip(b, 'y', a), size = this._L && (this._L.phone || this._L.tall) ? 104 : 90, k = size / BIRD.w;
       if (!(x > -size && x < this.W + size)) return;
-      const nm = (b.sing || 0) > 0.2 && CP.Assets.has('sparrow_sing') ? 'sparrow_sing' : 'sparrow';
+      const nm = (b.sing || 0) > 0.2 && CP.Assets.has('bluebird_sing') ? 'bluebird_sing' : 'bluebird';
       g.save(); g.translate(x, y - (b.hop || 0) * 14);
       if ((b.dir || -1) > 0) g.scale(-1, 1);
       if (b.state === 'fly') g.rotate(Math.sin(this.time * 18) * 0.08);
@@ -401,8 +384,9 @@
       const C = CA(); if (!C) return;
       const g = this.g, n = things.length, t = this.time;
       if (opt.lanterns) {
-        const gl = { x0, x1, y: opt.garlandY != null ? opt.garlandY : y - size * 2.2, sag: 0 }, m = opt.lanterns.length;
-        const lan = opt.lanterns.map((col, i) => ({ x: lerp(gl.x0, gl.x1, (i + 0.5) / m), y: gl.y, lit: col === undefined ? 0 : 1, color: col || null, swing: Math.sin(t * 1.4 + i) * 0.04, flash: 0 }));
+        const gl = { x0, x1, y: opt.garlandY != null ? opt.garlandY : y - size * 2.2, sag: Math.min(40, (x1 - x0) * 0.06), poles: false }, m = opt.lanterns.length;
+        const lan = opt.lanterns.map((col, i) => ({ x: lerp(gl.x0, gl.x1, (i + 0.5) / m), y: 0, lit: col === undefined ? 0 : 1, color: col || null, swing: Math.sin(t * 1.4 + i) * 0.04, flash: 0 }));
+        lan.forEach(L => { L.y = C.ropeY ? C.ropeY(gl, L.x) : gl.y; });
         try { C.drawGarland(g, gl, lan, { t }); } catch (e) { /* skip */ }
       }
       const pw = size * 1.3;
@@ -411,7 +395,7 @@
         // each friend: up for 2.4 s, down 0.8 s, staggered; a springy pop
         const T = ((t + i * 1.07) % 3.2), up = T < 0.25 ? easeOutBack(T / 0.25) : T < 2.4 ? 1 + Math.sin(t * 2.2 + i) * 0.02 : T < 2.6 ? 1 - (T - 2.4) / 0.2 : 0;
         const bh = size, y0 = py + (1 - clamp(up, 0, 1.2)) * (0.84 * bh + 0.11 * pw + 6) + 0.16 * bh;
-        const po = { kind: i % 4, dent: T < 0.3 ? 0.5 * (1 - T / 0.3) : 0, t: t + i, shelfW: pw * 1.15 };
+        const po = { kind: i % 4, dent: T < 0.3 ? 0.5 * (1 - T / 0.3) : 0, t: t + i, season: 0 };
         try { C.drawPot(g, px, py, pw, Object.assign({ part: 'back' }, po)); } catch (e) { /* skip */ }
         g.save(); g.beginPath(); g.rect(-50, -50, this.W + 100, py + 0.11 * pw + 50); g.clip(); g.translate(px, y0);
         try { C.drawDrum(g, th, size, { face: T < 0.7 ? 'boo' : 'idle', look: Math.sin(t * 0.9 + i * 2), blink: Math.sin(t * 1.7 + i * 3) > 0.97 ? 1 : 0, sq: T < 0.15 ? 1.1 : 1, sing: th.kind === 'animal' && T < 0.7 ? 1 : 0 }); } catch (e) { /* skip */ }
@@ -435,7 +419,7 @@
       if (C) { try { C.drawCymbal(this.g, { x: px + nh * 0.62, y: gy - 4, s: 0.75 }, { tilt: Math.sin(this.time * 2) * 0.04, ring: 0, night: this._night, t: this.time }); } catch (e) { /* skip */ } }
       this._nunu({ blink }, { x: px, y: gy - 4, h: nh }, { frame: 'nunu_full_wave' });
       const beat = this.time * 1.6, cur = Math.floor(beat) % 3, ph = beat - Math.floor(beat);
-      const things = [{ kind: 'drum', color: 'red' }, { kind: 'animal', animal: 'cat' }, { kind: 'shape', shape: 'star', color: 'yellow' }];
+      const things = [{ kind: 'drum', color: 'red' }, { kind: 'animal', animal: 'owl' }, { kind: 'shape', shape: 'star', color: 'yellow' }];
       let sz = portrait ? 104 : 100;
       if (portrait) {
         // QA visual P2-5: the pots' shelves stay clear of Nunu's chef hat, the peeking friends clear of the logo / ▶ / stars pill

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Nunu's Peekaboo Bakery — the REAL page in Playwright at high speed (?speed=N&bot=1&mute=1&skill=S): one full session per
+// Nunu's Camp Peekaboo — the REAL page in Playwright at high speed (?speed=N&bot=1&mute=1&skill=S): one full session per
 // age × language × viewport (iPhone portrait 393×852 @3, iPad landscape 1180×820 @2). Records every line main.js hands to
 // CP.Voice.say (world clock, options, the world event that caused it) and every world event, then checks:
 //   - zero console / page errors; every round that started got roundDone + drumsOut; the session ended;

@@ -1,6 +1,7 @@
-/* Nunu's Peekaboo Bakery — CP.CONFIG + CP.World (headless, deterministic peekaboo simulation; DESIGN §0.8, §0.9, §2, §5.2)
- *  Internal names are inherited: a `drum` is a PEEKER (cookie buddy / farm animal) sitting inside a POT (`cushion`) on its own
- *  wall shelf; `lanterns` are the cupcakes on the display shelf (`garland`); `note` = a frosting dollop; `cymbal` = the bell.
+/* Nunu's Camp Peekaboo — CP.CONFIG + CP.World (headless, deterministic peekaboo simulation; DESIGN §0.8, §0.9, §2, §5.2)
+ *  Internal names are inherited: a `drum` is a PEEKER (mole buddy / forest friend) sitting inside a HOLE (`cushion`) in the
+ *  campsite meadow; `lanterns` are the pennant flags on the bunting rope (`garland`); `note` = a glowing paint star; `cymbal` =
+ *  the camp dinner triangle; `lamb` = the chipmunk, `bird` = the bluebird, `fireflies` = summer fireflies.
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, tilt / spin > 0 clockwise.
@@ -8,8 +9,9 @@
  *  sub-step every moving field is copied into its `_p` twin; render v = _v + (v − _v)·w.alpha.
  *
  *  PEEKERS w.drums[] (pad order, left → right) = { id, i, thing, note, target, size, bw, bh, bcy (visible box; bcy < 0),
- *    cushionW (pot rim width = 1.3 size), cushionH (0.62 cushionW + 30: rim centre → shelf brackets), shelfW, padX, padY (pot RIM
- *    CENTRE; fixed), clipY (= padY + 0.11 cushionW: the peeker is drawn only ABOVE this line), hideDepth,
+ *    row (0 front, 1 back: × 0.9), cushionW (hole opening width = 1.3 size), cushionH (0.45 cushionW + 14: opening centre → the
+ *    front's shadow), padX, padY (hole OPENING CENTRE; fixed), clipY (= padY + 0.13 cushionW: the peeker is drawn only ABOVE
+ *    this line), hideDepth,
  *    up 0..≈1.13 (0 hidden in the pot, 1 fully up), pk 'hidden'|'peek'|'rise'|'up'|'duck'|'leap', face 'idle'|'peek'|'boo'|
  *    'giggle'|'yay', look −1..1, blink 0..1, spin rad (somersault), hop px (leap / party hop), x, y (ANCHOR = bottom centre:
  *    padX, padY + (1 − up)·hideDepth + 0.16·bh − hop − bob), cx, cy (body centre, follows tilt), hx, hy (hit circle centre:
@@ -37,15 +39,21 @@
     nunuXLand: 118, nunuXPort: 104, nunuHLand: 230, nunuHPort: 200, nunuTallK: 1.15, nunuFeet: 4, nunuWFrac: 0.62, nunuPad: 10,
     cymOffLand: 180, cymRightPort: 120, cymSLand: 1, cymSPort: 1.1, cymW: 120, cymH: 140, cymUp: 6, cymClear: 20,
     stageX0Land: 250, stageRightLand: 40, stageSide: 36,
-    floorLand: 110,          // landscape: shelf brackets ≥ 110 px above the counter (the hedgehog trundles below them)
-    floorClear: 40,          // portrait: shelf brackets ≥ 40 px above Nunu's head, the bell top and the counter
-    garlandBelowLand: 46, garlandBelowPort: 84, garlandSag: 0, garlandSide: 60, garlandBoard: 26, garlandBottom: 44, noteRoom: 14,
-    garlandKK: 1.25, garlandKMax: 1.6, garlandGap: 10,   // cupcake shelf scale k = clamp(item / 112 × 1.25, 1, 1.6); cupcake tops ≥ 10 px below the bubble
+    floorLand: 110,          // landscape: hole shadows ≥ 110 px above the ground line (the chipmunk scurries below them)
+    floorClear: 40,          // portrait: hole shadows ≥ 40 px above Nunu's head, the triangle top and the ground line
+    // the bunting rope (DESIGN §0.5 / §0.8): pole tops ropeGap under the bubble / HUD, sag = min(0.06 × span, 70), flags 46 × 56
+    // hanging from the rope (drop 60: lanternBottom = rope y + 60), all × k = clamp(item / 112, 1, 1.35)
+    ropeGapLand: 12, ropeGapPort: 52, garlandSide: 60, sagK: 0.06, sagMax: 70, flagW: 46, flagH: 56, flagDrop: 60,
+    garlandKK: 1, garlandKMax: 1.35, noteRoom: 14, ropeLeapClear: 4,   // leaps: under rope + 60 k + 4 (= garland.y + sag + 64 at k 1)
+    meadowMargin: 30,        // layout.meadowTop = the highest hole opening's top − 30 (never above the rope's middle)
     item: { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 }, itemCap: 150, itemCapTall: 170, itemMin: { 3: 96, 4: 96, 5: 92, 6: 88, 7: 88 },
-    maxDrums: { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 }, phoneMaxDrums: 4,   // ages ≥ 5 on phones / tall portrait: ≤ 4 pots
-    spMin: 1.45, spMax: 1.9, spTight: 1.38, spZig: 0.95, zigGap: 14, zigGain: 8, zigJit: 6,
-    sizeK: { big: 1.25, small: 0.8, mid: 1 }, cushionK: 1.3, potHK: 0.62, potBase: 30, rimK: 0.11, shelfK: 1.2, shelfGap: 10,
-    stagger: 24, staggerMin: 20,
+    maxDrums: { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 }, phoneMaxDrums: 4,   // ages ≥ 5 on phones / tall portrait: ≤ 4 holes
+    tallBandK: 0.85,         // tall portrait: the two-row hole band ≤ 0.85 W tall
+    spMin: 1.45, spMax: 1.9, spTight: 1.38,                       // one row: neighbours 1.45–1.9 u apart
+    spRow: 1.3, spRowMax: 1.75, rowDyMin: 0.3, rowDyMax: 0.62,    // two staggered rows: neighbours ≥ 1.3 u apart, back row 0.3–0.62 u higher
+    spZig: 0.95, zigGap: 14,                                      // portrait deep rows: back holes clear the front peekers (+ 14)
+    backK: 0.9, arcK: 0.16, rowJit: 6,                            // back row × 0.9; one row: the ends 0.16 u higher; ± 6 px per round
+    sizeK: { big: 1.25, small: 0.8, mid: 1 }, cushionK: 1.3, holeHK: 0.45, holeBase: 14, rimK: 0.13,   // opening ry = 0.13 w
     hitCK: 0.32, hitK: 0.62, hitPad: 14, hitDiaPhone: 200, cushionHitPad: 6,   // hit circle at (padX, padY − 0.32 s), r 0.62 s + pad
     fairSwipe: true, coreK: 0.42, corePad: 8,                   // judge the core, brush the rim
 
@@ -64,8 +72,9 @@
       judgedHold: 1.2, missHold: 2, blockedRetry: [0.3, 0.9], firstUp: [0.6, 1.2], firstStagger: 0.45 },
     askHold: 2.0,              // the asked friend stays up ≥ upTime + askHold after the ask (Nunu needs ≈ 2.5 s to say the prompt)
     tapUpMin: 0.4, answerUpMin: 0.6, potGlowMin: 0.35,
-    // right: the leap + somersault (peak clamp(0.9 size + 30, …, below the cupcake shelf)), land, stay 0.45 s, duck
-    gravity: 2600, leapK: 0.9, leapAdd: 30, leapMinK: 0.3, leapSpinK: 0.55, leapClear: 12, leapWind: 0.08, leapSq: 0.85,
+    // right: the leap + somersault (peak clamp(0.9 size + 30, …, under the bunting flags)), land, stay 0.45 s, duck
+    gravity: 2600, leapK: 0.9, leapAdd: 30, leapMinK: 0.3, leapSpinK: 0.55, leapClear: 12, leapMargin: 6,   // margin: bob + a little pop overshoot
+    leapWind: 0.08, leapSq: 0.85,
     landSq: 0.2, landDent: 1, leapStay: 0.45, spinFrom: 0.1, spinTo: 0.9, sparkleTime: 0.3,
     // wrong: giggle wiggle (tilt spring ω 14, ζ 0.18 kicked ± 0.2), then a duck after 0.7 s; hidden ≥ 1.5 s
     giggleTime: 1.0, giggleKick: 0.2, giggleOmega: 14, giggleZeta: 0.18, wrongDuckAfter: 0.7, wrongHide: 1.5,
@@ -75,7 +84,7 @@
     // ---- enter: the pots pop in, then the peekers peek up one by one
     cushionDelay: 0.05, cushionStagger: 0.08, cushionPopTime: 0.32, peekAfterPots: 0.2, peekStagger: 0.15, enterMin: 1.2, enterTail: 0.25,
 
-    // ---- frosting dollops → cupcakes
+    // ---- paint stars → bunting flags
     noteTime: 0.7, noteApex: 90, litRate: 3, flashTime: 0.6, lanternOmega: 6, lanternZeta: 0.2, lanternKick: 0.12, lanternSongKick: 0.08, lanternSwingMax: 0.3,
 
     // ---- play
@@ -90,12 +99,15 @@
     hintAfterMisses: 2, assistAfter: 6, assistAfterYoung: 3, assistMaxAge: 4, hintTime: 3.2, hintCooldown: 6, hintCycle: 1.6, swipeCycle: 2.0,
     idleTime: 12, idleBackoff: 1.5, idleMax: 30, idleHintFrom: 2,
 
-    // ---- surprises: one round per chapter (round 1 or 2); chapters 0–2 hedgehog / sparrow, the night: twinkle stars
-    surpriseRounds: [1, 2], surpriseTypes: ['lamb', 'bird'], nightSurprise: 'fireflies', nightLevel: 3,
+    // ---- surprises: one round per chapter (round 1 or 2); spring / autumn / winter: chipmunk (lamb) / bluebird (bird) in turn,
+    //      the summer chapter (index 1): fireflies
+    surpriseRounds: [1, 2], surpriseTypes: ['lamb', 'bird'], summerSurprise: 'fireflies', summerLevel: 1,
     surpriseStepS: 1.8, surpriseYoungAge: 4, surpriseYoungAt: 1.0, lambInYoung: 30,
     lambRPhone: 92, birdRPhone: 92,
-    lambAt: [3, 5], lambSpeed: 70, lambSniff: 7, lambR: 58, lambLift: 34, lambBallTime: 0.25, lambRoll: 40,
-    lambRollTime: 0.6, lambUncurl: 0.35, lambBodyR: 30,
+    // chipmunk: scurries in (speed 110 px/s with little stop-and-go darts), sits and looks around 7 s, leaves; tap → sits up
+    // (0.22 s), stuffs an acorn into its cheeks (cheeks puff 0 → 1 over 0.5 s, held to 1.3 s), drops back down (0.25 s)
+    lambAt: [3, 5], lambSpeed: 110, lambSniff: 7, lambR: 58, lambLift: 34, lambSitTime: 0.22, lambStuffTime: 0.5,
+    lambCheekHold: 1.3, lambDropTime: 0.25, lambDart: 2.2,
     birdAt: [3, 5], birdStay: 7, birdR: 48, birdLift: 30, birdW: 84, birdH: 72, birdFlyTime: 1.1, birdHopEvery: [0.9, 2], birdHopTime: 0.3, birdHopH: 14, birdSingTime: 1.0,
     firefliesAt: [3, 5], fireflyN: 5, fireflyR: 40, fireflyInTime: 1.6, fireflyStay: 14, fireflyZip: 0.8, fireflyStagger: 0.35,
 
@@ -151,7 +163,7 @@
   function ageKey(age) { return clamp(Math.round(+age || 4), 3, 7); }
 
   /** The visible body box {w, h, cy} of a peeker on its bottom anchor; cy < 0. DrumArt.bodyBox when it follows that contract,
-   *  else an estimate: cookies (drum / shape / dots / glyph / big) w 1.0 h 1.0, animal w 0.9 h 1.0 (× size), cy = −h/2. */
+   *  else an estimate: moles (drum / shape / dots / glyph / big) w 1.0 h 1.0, animal w 0.9 h 1.0 (× size), cy = −h/2. */
   function bodyBox(thing, size) {
     var A = CP.DrumArt;
     if (A && typeof A.bodyBox === 'function') {
@@ -165,56 +177,86 @@
   }
   /** Size factor of a thing (size topic big / small). */
   function kOf(thing, cfg) { return thing.size ? cfg.sizeK[thing.size] || 1 : 1; }
-  /** Pot geometry of a pot for a peeker of size s: rim width, rim → bracket depth, shelf board width. */
+  /** Hole geometry for a peeker of size s: opening width w = 1.3 s; below the pad (the opening centre) the hole's front + its
+   *  soft shadow reach 0.45 w + 14 (DESIGN §0.4 / §0.8). */
   function potW(cfg, s) { return cfg.cushionK * s; }
-  function potH(cfg, s) { return cfg.potHK * cfg.cushionK * s + cfg.potBase; }
-  /** Highest point of a peeker above its pad while up (overshoot 1.13 + bob), body height bh. */
+  function potH(cfg, s) { return cfg.holeHK * cfg.cushionK * s + cfg.holeBase; }
+  /** Highest point of a peeker above its pad while up (pop overshoot + bob), body height bh. */
   function peekTop(cfg, s, bh) { return cfg.upTopK * bh + cfg.upOver * (cfg.upTopK * bh + cfg.rimK * cfg.cushionK * s + cfg.hideGap) + cfg.bobAmp; }
+  /** The hit radius of a peeker of size s: 0.62 s + hitPad, at least hitDiaPhone / 2 on phones / tall screens. */
+  function hitROf(L, cfg, s) { return Math.max(cfg.hitK * s + L.hitPad, L.hitMin || 0); }
+
+  /* ---------------------------------------------------------------- the bunting rope (DESIGN §0.5 / §0.8)
+   * The rope hangs between two pine-pole tops (x0, y) and (x1, y) as a parabola through them with its lowest point y + sag in the
+   * middle: ropeY(x) = y + 4·sag·u·(1 − u), u = (x − x0) / (x1 − x0). (A quadratic Bézier from (x0, y) to (x1, y) with its
+   * control point at ((x0 + x1) / 2, y + 2·sag) draws exactly this curve.) Flags hang `drop` = 60·k below the rope. */
+  function ropeY(G, x) {
+    if (!G) return 0;
+    var span = G.x1 - G.x0;
+    if (!(span > 0) || !G.sag) return G.y;
+    var u = clamp((x - G.x0) / span, 0, 1);
+    return G.y + 4 * G.sag * u * (1 - u);
+  }
+  /** The rope's lowest point over [xa, xb]. */
+  function ropeLow(G, xa, xb) { return ropeY(G, clamp((G.x0 + G.x1) / 2, xa, xb)); }
+  /** The lowest flag bottom over x ± half. */
+  function flagsBottom(G, x, half) { return ropeLow(G, x - half, x + half) + G.drop; }
+  /** Hit circle / peeker tops stay below this at x (± half): below the flags (+ noteRoom), the bubble and the top keep boxes. */
+  function topLimitAt(L, cfg, x, half) { return Math.max(L.topFloor, flagsBottom(L.garland, x, half) + cfg.noteRoom); }
+  /** A leaping peeker's spinning body stays below this at x (± half): under the flags (+ ropeLeapClear) and the bubble / HUD. */
+  function leapCeilAt(L, cfg, x, half) { return Math.max(L.leapCeil, flagsBottom(L.garland, x, half) + cfg.ropeLeapClear); }
 
   /* ---------------------------------------------------------------- layout (DESIGN §0.8)
-   * Sized for n pots (the round's real count; maxDrums[age] between rounds) whose biggest is kMax × item. Candidates, the first
-   * that fits wins (u = kMax × item): zig (portrait, n ≥ 3) → row at the cap → itemMin at spMin → itemMin at spTight → squeezed. */
+   * The holes stand on the meadow. Modes:
+   *   'row'  — one gently arced row (the middle hole lowest, the ends raised arcK × u; n = 2: one line), every n ≤ 3 and the
+   *            fallback for 4–5 when two rows do not fit;
+   *   'rows' — two staggered rows (n ≥ 4): odd pads = BACK row (× backK smaller, dy higher), even pads = FRONT row; neighbours
+   *            sp ≥ spRow × u apart so holes / peekers never overlap sideways; dy ∈ [rowDyMin, rowDyMax] × u;
+   *   'deep' — portrait two rows far enough apart (zigDy) that the back holes clear the front peekers: sp ≥ spZig × u.
+   * Sized for n holes (the round's real count; maxDrums[age] between rounds) whose biggest is kMax × item. The first candidate
+   * that fits wins: two-row candidates by size (n ≥ 4) → rows at the cap … itemMin → itemMin at spTight → squeezed. */
   function computeLayout(W, H, ins, cfg, age, hudKeep, n, kMax) {
     var a = ageKey(age), portrait = H > W, phone = (portrait ? H / W : W / H) > cfg.phoneRatio, tall = H / W > cfg.tallRatio;
     n = Math.max(1, Math.round(n || cfg.maxDrums[a])); kMax = kMax || 1;
     var base = cfg.item[a], lo = cfg.itemMin[a] || base;
     var caps = tall ? [Math.max(base, cfg.itemCapTall), Math.max(base, cfg.itemCap)] : phone ? [Math.max(base, cfg.itemCap)] : [base];
-    var probe = layoutTier(W, H, ins, cfg, a, hudKeep, base, cfg.spMin, n, false, kMax), usable = probe.usable, L;
+    var probe = layoutTier(W, H, ins, cfg, a, hudKeep, base, n, 'row', kMax, cfg.spMin), usable = probe.usable0, L, sz;
     var per = function (sp) { return kMax * (sp * (n - 1) + cfg.cushionK); };
-    var zigs = [], rows = [];
+    var two = [], rows = [];
     caps.forEach(function (cap) {
-      var row = Math.min(cap, Math.floor(usable / per(cfg.spMin)));
-      if (portrait && n >= 3 && kMax === 1 && row < cap) {   // zig-zag candidates at shrinking sizes, while clearly bigger than the row
-        var zi = Math.min(cap, Math.floor(usable / per(cfg.spZig)));
-        for (var sz = zi; sz >= Math.max(lo, row + cfg.zigGain); sz -= 8) zigs.push([sz, cfg.spZig, true]);
+      if (n >= 4 && kMax === 1) {
+        if (portrait) { for (sz = Math.min(cap, Math.floor(usable / per(cfg.spZig))); sz >= lo; sz -= 8) two.push([sz, 'deep', 0, two.length]); if (sz + 8 > lo && Math.floor(usable / per(cfg.spZig)) >= lo) two.push([lo, 'deep', 0, two.length]); }
+        for (sz = Math.min(cap, Math.floor(usable / per(cfg.spRow))); sz >= lo; sz -= 8) two.push([sz, 'rows', 0, two.length]);
+        if (sz + 8 > lo && Math.floor(usable / per(cfg.spRow)) >= lo) two.push([lo, 'rows', 0, two.length]);   // … down to itemMin exactly
       }
-      if (row >= lo) { rows.push([row, cfg.spMin, false]); for (var s2 = row - 8; s2 >= lo; s2 -= 8) rows.push([s2, cfg.spMin, false]); }
+      for (sz = Math.min(cap, Math.floor(usable / per(cfg.spMin))); sz >= lo; sz -= 8) rows.push([sz, 'row', cfg.spMin]);
     });
-    rows.push([lo, cfg.spMin, false]); rows.push([lo, cfg.spTight, false]);
-    // a tall bubble (2–3 lines in hudKeep) pushes the cupcake shelf down: the portrait zig-zag may then use the closer shelf gap
-    var low = portrait && cfg.garlandBelowPort > cfg.garlandBelowLand ? merge(cfg, { garlandBelowPort: cfg.garlandBelowLand }) : null;
-    var plan = [[cfg, zigs]];
-    if (low) plan.push([low, zigs]);
+    two.sort(function (p, q) { return q[0] - p[0] || p[3] - q[3]; });   // biggest first; deep before rows at one size
+    rows.push([lo, 'row', cfg.spMin]); rows.push([lo, 'row', cfg.spTight]);
+    // a tall bubble (2–3 lines in hudKeep) on a portrait screen: the rope may then hang closer under it (the bluebird may then
+    // overlap the bubble a little)
+    var low = portrait && cfg.ropeGapPort > cfg.ropeGapLand ? merge(cfg, { ropeGapPort: cfg.ropeGapLand }) : null;
+    var plan = [[cfg, two]];
+    if (low) plan.push([low, two]);
     plan.push([cfg, rows]);
     if (low) plan.push([low, rows]);
     var tn = 0;
     for (var pi = 0; pi < plan.length; pi++) for (var t = 0; t < plan[pi][1].length; t++) {
       var T0 = plan[pi][1][t];
-      L = layoutTier(W, H, ins, plan[pi][0], a, hudKeep, T0[0], T0[1], n, T0[2], kMax);
+      L = layoutTier(W, H, ins, plan[pi][0], a, hudKeep, T0[0], n, T0[1], kMax, T0[2] || cfg.spMin);
       L.tier = tn++;
       if (L.fits) return L;
     }
-    var tiers = rows;
     var sq = Math.max(64, Math.floor(usable / per(cfg.spTight)));   // an odd viewport (never an Apple device)
     for (var s3 = Math.min(lo, sq); s3 >= 64; s3 -= 4) {
-      L = layoutTier(W, H, ins, cfg, a, hudKeep, s3, cfg.spTight, n, false, kMax); L.tier = tiers.length; L.squeezed = true;
+      L = layoutTier(W, H, ins, low || cfg, a, hudKeep, s3, n, 'row', kMax, cfg.spTight); L.tier = tn; L.squeezed = true;
       if (L.fits) return L;
     }
     return L;
   }
   /** The HUD's measured box among the hudKeep boxes (the one in the right half; main.js passes [HUD, bubble]). */
   function hudBox(hk, W) { var best = null; for (var i = 0; i < hk.length; i++) { var b = hk[i]; if (b.x + b.w / 2 > W / 2 && (!best || b.y + b.h > best.y + best.h)) best = b; } return best; }
-  function layoutTier(W, H, ins, cfg, a, hudKeep, item, spK, n, zig, kMax) {
+  function layoutTier(W, H, ins, cfg, a, hudKeep, item, n, mode, kMax, spK) {
     ins = insOf(ins);
     var portrait = H > W, tall = H / W > cfg.tallRatio, phone = (portrait ? H / W : W / H) > cfg.phoneRatio;
     var groundY = H - ins.bottom - (portrait ? cfg.groundPort : cfg.groundLand);
@@ -232,7 +274,7 @@
     var kh = portrait ? Math.round(cfg.nunuHPort * (tall ? cfg.nunuTallK : 1)) : cfg.nunuHLand;
     var nunu = { x: ins.left + (portrait ? cfg.nunuXPort : cfg.nunuXLand), y: groundY - cfg.nunuFeet, h: kh, w: cfg.nunuWFrac * kh };
     var nunuBox = { x: nunu.x - nunu.w / 2 - cfg.nunuPad, y: nunu.y - kh - cfg.nunuPad, w: nunu.w + 2 * cfg.nunuPad, h: kh + 2 * cfg.nunuPad };
-    // the service bell on its crate (decoration): landscape right of Nunu, portrait bottom-right
+    // the camp triangle on its tripod (cymbal): landscape right of Nunu, portrait bottom-right
     var cs = portrait ? cfg.cymSPort : cfg.cymSLand, cw = cfg.cymW * cs, ch = cfg.cymH * cs;
     var cymbal = { x: portrait ? W - ins.right - cfg.cymRightPort : nunu.x + cfg.cymOffLand, y: groundY - cfg.cymUp, s: cs, w: cw, h: ch };
     var cymbalBox = { x: cymbal.x - cw / 2, y: cymbal.y - ch, w: cw, h: ch };
@@ -240,118 +282,152 @@
     var keepTop = 0;
     hk.forEach(function (b) { if (b.y + b.h < H / 2) keepTop = Math.max(keepTop, b.y + b.h); });
     var bb = bubble.y + bubble.h;
-    // the cupcake shelf scales with the cookies (k = clamp(item / 112 × 1.25, 1, 1.6)); the cupcake tops (26 k above the
-    // centres) stay garlandGap below the bubble and every hudKeep box
+    // the bunting rope: pole tops ropeGap under the bubble / HUD / top keep boxes, sag ≈ 0.06 × span (≤ 70), flags scale k
     var gk = clamp(item / 112 * cfg.garlandKK, 1, cfg.garlandKMax);
-    var gy = Math.max(bb, keepTop) + Math.max(portrait ? cfg.garlandBelowPort : cfg.garlandBelowLand, cfg.garlandBoard * gk + cfg.garlandGap);
-    var garland = { x0: ins.left + cfg.garlandSide, x1: W - ins.right - cfg.garlandSide, y: gy, sag: cfg.garlandSag, k: gk, board: gy + cfg.garlandBoard * gk, bottom: gy + cfg.garlandBottom * gk };
-    var lanternBottom = garland.bottom;
-    var topLimit = Math.max(lanternBottom + cfg.noteRoom, bb + 8, keepTop + 8);   // hit circle tops stay below this
-    // floor: the lowest shelf bracket (landscape: the hedgehog trundles below; portrait: above Nunu's head and the bell)
+    var gy = Math.max(bb, keepTop, hud.y + hud.h) + (portrait ? cfg.ropeGapPort : cfg.ropeGapLand);
+    var gx0 = ins.left + cfg.garlandSide, gx1 = W - ins.right - cfg.garlandSide, sag = Math.min(cfg.sagK * (gx1 - gx0), cfg.sagMax);
+    var garland = { x0: gx0, x1: gx1, y: gy, sag: sag, k: gk, drop: cfg.flagDrop * gk, flagW: cfg.flagW * gk, flagH: cfg.flagH * gk };
+    garland.bottom = gy + sag + garland.drop;   // the lowest flag bottom (the middle of the rope)
+    var lanternBottom = garland.bottom, topFloor = Math.max(bb + 8, keepTop + 8);
+    var topLimit = Math.max(lanternBottom + cfg.noteRoom, topFloor);   // the most conservative (middle) limit; per x: topLimitAt
+    // floor: the lowest hole shadow (landscape: the chipmunk scurries below; portrait: above Nunu's head and the triangle)
     var floor = portrait ? Math.min(nunuBox.y + cfg.nunuPad, cymbalBox.y, groundY) - cfg.floorClear : groundY - cfg.floorLand;
     var hitPad = (tall || phone) ? Math.max(cfg.hitPad, cfg.hitDiaPhone / 2 - cfg.hitK * item) : cfg.hitPad, hitMin = (tall || phone) ? cfg.hitDiaPhone / 2 : 0;
-    var hr = function (s) { return Math.max(cfg.hitK * s + hitPad, hitMin); };
     var u = kMax * item, cushion = { w: potW(cfg, item), h: potH(cfg, item) };
-    var usable = x1 - x0;
     var L = { W: W, H: H, ins: ins, portrait: portrait, tall: tall, phone: phone, groundY: groundY, bubble: bubble, hud: hud,
       nunu: nunu, nunuBox: nunuBox, cymbal: cymbal, cymbalBox: cymbalBox, stage: { x0: x0, x1: x1, y: 0 }, pads: [],
-      garland: garland, lanterns: [], item: item, spK: spK, kMax: kMax, cushion: cushion, maxSize: u, usable: usable,
-      hitPad: hitPad, hitMin: hitMin, hitR: hr(item), n: n, zig: !!zig, beat: null, topLimit: topLimit, lanternBottom: lanternBottom,
-      floor: floor, cymFloor: cymbalBox.y - cfg.cymClear, keepTop: keepTop, band: null,
+      garland: garland, lanterns: [], item: item, kMax: kMax, cushion: cushion, maxSize: u, usable: x1 - x0, usable0: x1 - x0,
+      hitPad: hitPad, hitMin: hitMin, n: n, mode: mode, rows: mode !== 'row', zig: mode === 'deep', beat: null, topLimit: topLimit,
+      topFloor: topFloor, lanternBottom: lanternBottom, floor: floor, cymFloor: cymbalBox.y - cfg.cymClear, keepTop: keepTop, band: null,
+      base: 0, dy: 0, arc: 0, jit: 0, sp: 0, meadowTop: 0,
       safe: { x: ins.left, y: ins.top, w: W - ins.left - ins.right, h: H - ins.bottom - ins.top } };
+    L.hitR = hitROf(L, cfg, item);
     L.keep = [{ x: bubble.x, y: bubble.y, w: bubble.w, h: bubble.h, kind: 'bubble' }, { x: hud.x, y: hud.y, w: hud.w, h: hud.h, kind: 'hud' }];
     hk.forEach(function (b) { b.kind = 'hudKeep'; L.keep.push(b); });
-    // the leap ceiling: a leaping friend is drawn over everything, so it may pass in front of the cupcake shelf, but never under
-    // the bubble / HUD / any top keep box (or off the top)
+    // the leap ceiling: never under the bubble / HUD / any top keep box (per x also under the flags: leapCeilAt)
     var ceil = ins.top;
     L.keep.forEach(function (b) { if (b.y + b.h < H / 2) ceil = Math.max(ceil, b.y + b.h); });
     L.leapCeil = ceil + cfg.leapClear;
-    var vmid = (lanternBottom + floor) / 2, fits;
-    var padTop = function (s) { return padTopOf(L, cfg, s, s); };
-    var padLow = function (s, fl) { return fl - potH(cfg, s); };
-    var span = kMax * item * (spK * (n - 1) + cfg.cushionK);
-    var lowest = padLow(u, floor), highest = padTop(u);
-    if (zig) {   // two rows: the upper row's shelf brackets stay above the lower row's peekers (+ zigGap)
-      L.zigDy = potH(cfg, u) + Math.max(peekTop(cfg, u, u), cfg.hitCK * u + hr(u)) + cfg.zigGap;
-      L.base = lowest - cfg.zigJit; fits = L.base - L.zigDy - cfg.zigJit >= highest;
-      if (fits && portrait) L.base = clamp(vmid + L.zigDy / 2 + 0.2 * u, highest + L.zigDy + cfg.zigJit, lowest - cfg.zigJit);
-    } else if (lowest - 2 * cfg.stagger >= highest) {
-      L.base = lowest - cfg.stagger; fits = true;
-      if (portrait) L.base = clamp(vmid + 0.2 * u, highest + cfg.stagger, lowest - cfg.stagger);   // centred band
-    } else if (lowest >= highest) { L.base = (lowest + highest) / 2; L.tight = true; fits = true; }   // no room to stagger: one height
-    else { L.base = lowest; fits = false; }
-    // landscape: a pot over the bell keeps its brackets above the bell top
-    var sp0 = n <= 1 ? 0 : clamp((usable - cfg.cushionK * u) / (n - 1), spK * u, (zig ? cfg.spMin : cfg.spMax) * u), xFirst = (x0 + x1) / 2 - (n - 1) / 2 * sp0;
-    if (!portrait && Math.abs(xFirst - cymbal.x) < cymbal.w / 2 + shelfOf(cfg, u, sp0, zig) / 2 + 10 && padLow(u, L.cymFloor) < highest) {
-      L.stage.x0 = x0 = Math.max(x0, cymbalBox.x + cymbalBox.w + 10 + (cfg.shelfK - 1) / 2 * potW(cfg, u)); L.usable = usable = x1 - x0; L.cymShift = true;
-    }
-    fits = fits && span <= usable + 1e-6;
-    L.fits = fits;
+    L.spK = mode === 'deep' ? cfg.spZig : mode === 'rows' ? cfg.spRow : spK;
+    L.spHi = mode === 'deep' ? cfg.spMin : mode === 'rows' ? cfg.spRowMax : cfg.spMax;
+    // landscape: the stage starts right of the triangle when the holes still fit there (no hole over the triangle), else it
+    // starts beside Nunu and a hole over the triangle keeps its shadow above the triangle top
+    var sx0 = Math.max(x0, cymbalBox.x + cymbalBox.w + 10);
+    var shiftOk = !portrait && sx0 > x0 && (n - 1) * L.spK * u + cfg.cushionK * u <= x1 - sx0 + 1e-6;
+    if (shiftOk) { L.stage.x0 = sx0; L.usable = x1 - sx0; L.cymShift = true; }
+    L.fits = solvePads(L, cfg, n);
+    if (!L.fits && shiftOk) { L.stage.x0 = x0; L.usable = x1 - x0; L.cymShift = false; L.fits = solvePads(L, cfg, n); }
     L.stage.y = L.base;
-    L.band = { x: x0 - 20, y: topLimit - 10, w: x1 - x0 + 40, h: Math.max(60, floor + 20 - (topLimit - 10)) };
+    var pads = L.fits ? padsFor(L, n, cfg, 1) : [];
+    L.meadowTop = meadowTopOf(L, cfg, pads);
+    var top = topLimit, bot = floor;
+    pads.forEach(function (p) { top = Math.min(top, p.y - cfg.hitCK * p.size - hitROf(L, cfg, p.size)); bot = Math.max(bot, p.y + potH(cfg, p.size)); });
+    L.band = { x: L.stage.x0 - 20, y: top - 10, w: x1 - L.stage.x0 + 40, h: Math.max(60, bot + 20 - (top - 10)) };
     return L;
   }
-  /** Highest allowed pad (smallest y) for a peeker of size s (body height bh): its hit circle top below topLimit, and room for a
-   *  somersault leap of at least leapMinK × s below the cupcake shelf. */
-  function padTopOf(L, cfg, s, bh) {
-    var hitTop = L.topLimit + cfg.hitCK * s + hitROf(L, cfg, s);
-    var leapTop = L.leapCeil + cfg.leapSpinK * s + (0.5 - cfg.upBottomK) * bh + cfg.leapMinK * s;
-    return Math.max(hitTop, leapTop, L.topLimit + peekTop(cfg, s, bh));
+  /** Where the meadow must begin (screen y): meadowMargin above the highest hole opening's top, never above the rope's middle. */
+  function meadowTopOf(L, cfg, pads) {
+    var y = L.floor;   // from the un-jittered targets − jit, so a round's ± jit never moves it
+    pads.forEach(function (p) { y = Math.min(y, Math.min(p.y, p.y0 - L.jit) - cfg.rimK * potW(cfg, p.size)); });
+    return Math.max(L.garland.y + L.garland.sag, y - cfg.meadowMargin);
   }
-  /** The shelf board width under a pot of size s when neighbours are sp apart (never wider than 1.2 × the rim; a gap of
-   *  shelfGap to the neighbour's board; zig-zag rows: same-row neighbours are 2 sp apart). */
-  function shelfOf(cfg, s, sp, zig) {
-    var full = cfg.shelfK * potW(cfg, s);
-    if (!(sp > 0)) return full;
-    return Math.max(potW(cfg, s) * 1.02, Math.min(full, (zig ? 2 * sp : sp) - cfg.shelfGap));
+  /** Highest allowed pad (smallest y) at x for a peeker of size s (body height bh): its hit circle and its popped-up top below
+   *  the flags / bubble, and room for a somersault leap of at least leapMinK × s under the flags. */
+  function padTopOf(L, cfg, x, s, bh) {
+    var hr = hitROf(L, cfg, s), half = 0.55 * s;
+    var hitTop = topLimitAt(L, cfg, x, hr) + cfg.hitCK * s + hr;
+    var peek = topLimitAt(L, cfg, x, half) + peekTop(cfg, s, bh);
+    var leap = leapCeilAt(L, cfg, x, half) + cfg.leapSpinK * s + (0.5 - cfg.upBottomK) * bh + cfg.leapMinK * s + cfg.leapMargin;
+    return Math.max(hitTop, peek, leap);
   }
-  /** The hit radius of a peeker of size s: 0.62 s + hitPad, at least hitDiaPhone / 2 on phones / tall screens. */
-  function hitROf(L, cfg, s) { return Math.max(cfg.hitK * s + L.hitPad, L.hitMin || 0); }
+  /** Lowest allowed pad at x for size s: the hole's shadow above the floor (landscape: above the triangle when over it). */
+  function padLowOf(L, cfg, x, s) {
+    var fl = L.floor;
+    if (!L.portrait && Math.abs(x - L.cymbal.x) < L.cymbal.w / 2 + potW(cfg, s) / 2 + 10) fl = Math.min(fl, L.cymFloor);
+    return fl - potH(cfg, s);
+  }
+  /** Per pad: x, back row?, size (back row × backK), body height, allowed y range [lo, hi], the row offset d (≤ 0: higher). */
+  function padPlan(L, cfg, n, sizes, flat) {
+    var u = L.kMax * L.item, mid = (L.stage.x0 + L.stage.x1) / 2, out = [], two = L.mode !== 'row' && !flat && n > 1;
+    var sp = n <= 1 ? 0 : clamp((L.usable - cfg.cushionK * u) / (n - 1), L.spK * u, L.spHi * u);
+    L.sp = sp;
+    for (var i = 0; i < n; i++) {
+      var sz = sizes && sizes[i] ? sizes[i] : { size: u, box: { h: u, cy: -0.5 * u, w: u } };
+      var back = two && i % 2 === 1, s = back ? Math.floor(sz.size * cfg.backK) : sz.size, bh = sz.box.h * s / sz.size, x = mid + (i - (n - 1) / 2) * sp;
+      var d = two ? (back ? -L.dy : 0) : (!flat && n >= 3 ? -L.arc * Math.pow(2 * i / (n - 1) - 1, 2) : 0);
+      out.push({ x: x, back: back, size: s, bh: bh, lo: padTopOf(L, cfg, x, s, bh), hi: padLowOf(L, cfg, x, s), d: d });
+    }
+    return out;
+  }
+  /** Picks L.base (the front line), L.dy (two rows), L.arc (one row) and L.jit for the default sizes; false when nothing fits. */
+  function solvePads(L, cfg, n) {
+    var u = L.kMax * L.item, i;
+    if ((n - 1) * L.spK * u + cfg.cushionK * u > L.usable + 1e-6) return false;
+    var vmid = (L.topLimit + L.floor) / 2, port = L.portrait;
+    var tryJit = [cfg.rowJit, 0];
+    for (var ji = 0; ji < tryJit.length; ji++) {
+      var jit = tryJit[ji];
+      if (L.mode === 'row') {
+        var arcs = n >= 3 && jit ? [cfg.arcK * u, 0.5 * cfg.arcK * u, 0] : [0];
+        for (var ai = 0; ai < arcs.length; ai++) {
+          L.arc = arcs[ai]; L.dy = 0;
+          var P = padPlan(L, cfg, n, null, false), bl = -1e9, bh = 1e9;
+          for (i = 0; i < n; i++) { bl = Math.max(bl, P[i].lo - P[i].d + jit); bh = Math.min(bh, P[i].hi - P[i].d - jit); }
+          if (bl <= bh + 1e-9) { L.base = port ? clamp(vmid + 0.2 * u, bl, bh) : bh; L.jit = jit; L.tight = !jit; return true; }
+        }
+        continue;
+      }
+      var dys = [];
+      if (L.mode === 'deep') {
+        var sb = Math.floor(u * cfg.backK);
+        L.zigDy = potH(cfg, sb) + Math.max(peekTop(cfg, u, u), cfg.hitCK * u + hitROf(L, cfg, u)) + cfg.zigGap;
+        dys.push(L.zigDy);
+      } else for (var dv = cfg.rowDyMax * u; dv >= cfg.rowDyMin * u - 1e-9; dv -= 2) dys.push(dv);
+      for (var di = 0; di < dys.length; di++) {
+        L.dy = dys[di]; L.arc = 0;
+        var Q = padPlan(L, cfg, n, null, false), fl = -1e9, fh = 1e9, kl = -1e9, kh = 1e9;
+        for (i = 0; i < n; i++) {
+          if (Q[i].back) { kl = Math.max(kl, Q[i].lo + jit); kh = Math.min(kh, Q[i].hi - jit); } else { fl = Math.max(fl, Q[i].lo + jit); fh = Math.min(fh, Q[i].hi - jit); }
+        }
+        var lo = Math.max(fl, kl + L.dy), hi = Math.min(fh, kh + L.dy);
+        if (lo > hi + 1e-9) continue;
+        var b = port ? clamp(vmid + L.dy / 2 + 0.2 * u, lo, hi) : hi;
+        if (L.tall) {   // tall portrait: the hole band (back hit top … front shadow) ≤ 0.85 W
+          var sB = Math.floor(u * cfg.backK), band = b + potH(cfg, u) - (b - L.dy - cfg.hitCK * sB - hitROf(L, cfg, sB));
+          if (band > cfg.tallBandK * L.W) continue;
+        }
+        L.base = b; L.jit = jit; L.tight = !jit; return true;
+      }
+    }
+    return false;
+  }
   /**
-   * Pads (pot RIM centres) for n pots: centred on the stage, spacing clamp((usable − rim) / (n − 1), spK × u, spMax × u)
-   * (zig-zag ≤ spMin × u); heights staggered per round seed (± stagger, neighbours ≥ staggerMin apart; zig-zag: alternate rows
-   * zigDy apart), then clipped per pot to [hit circle / leap room below the cupcake shelf, shelf brackets above the floor / the
-   * bell]. sizes = [{size, box}] (optional, else the biggest peeker).
+   * Pads (hole opening centres) for n holes: centred on the stage, spacing L.sp; one arced row or two staggered rows (odd pads
+   * = the back row, smaller × backK and dy higher), ± jit px per round seed, then clipped per pad to [hit circle / peeker / leap
+   * room under the flags, shadow above the floor / the triangle]. sizes = [{size, box}] (unscaled; optional, else the biggest
+   * peeker). flat (size rounds): one line, no back row. → [{x, y, lo, hi, clipped, row 0 front | 1 back, k, size, sp, flat}]
    */
   function padsFor(L, n, cfg, seed, sizes, flat) {
     cfg = cfg || CONFIG;
-    var u = L.kMax * L.item, foot = cfg.cushionK * u, mid = (L.stage.x0 + L.stage.x1) / 2, out = [], i;
-    var sp = n <= 1 ? 0 : L.zig ? clamp((L.usable - foot) / (n - 1), L.spK * u, cfg.spMin * u) : clamp((L.usable - foot) / (n - 1), L.spK * u, cfg.spMax * u);
-    var rr = new CP.RNG(((seed === undefined ? 1 : seed) ^ 0x2c1b3a77) >>> 0), prev = null, A = cfg.stagger, first = rr.chance(0.5) ? 0 : 1;
-    for (i = 0; i < n; i++) {
-      var x = mid + (i - (n - 1) / 2) * sp, sz = sizes && sizes[i] ? sizes[i] : { size: u, box: { h: u, cy: -0.5 * u, w: u } };
-      var s = sz.size, bx = sz.box, shelf = shelfOf(cfg, s, sp, L.zig);
-      var lo = padTopOf(L, cfg, s, bx.h);   // highest allowed pad (smallest y)
-      var fl = L.floor;
-      if (!L.portrait && Math.abs(x - L.cymbal.x) < L.cymbal.w / 2 + shelf / 2 + 10) fl = Math.min(fl, L.cymFloor);
-      var hi = fl - potH(cfg, s);                                                   // lowest allowed pad
-      var y;
-      if (n === 1 || flat) y = L.base;
-      else if (L.zig) y = L.base - ((i + first) % 2 ? L.zigDy : 0) + rr.float(-cfg.zigJit, cfg.zigJit);
-      else if (L.tight) y = L.base;
-      else {
-        var v = -1e9;
-        for (var t = 0; t < 24 && v < -1e8; t++) { var q = rr.float(-A, A); if (prev === null || Math.abs(q - prev) >= cfg.staggerMin - 1e-6) v = q; }
-        if (v < -1e8) v = prev >= 0 ? -A : A;
-        prev = v; y = L.base + v;
-      }
-      out.push({ x: x, y: clamp(y, lo, Math.max(lo, hi)), lo: lo, hi: hi, clipped: y < lo || y > hi, shelfW: shelf, sp: sp });
+    var P = padPlan(L, cfg, n, sizes, !!flat), rr = new CP.RNG(((seed === undefined ? 1 : seed) ^ 0x2c1b3a77) >>> 0), out = [];
+    for (var i = 0; i < n; i++) {
+      var p = P[i], j = L.jit && !flat ? rr.float(-L.jit, L.jit) : 0, y0 = L.base + p.d + j;
+      out.push({ x: p.x, y: clamp(y0, p.lo, Math.max(p.lo, p.hi)), y0: clamp(L.base + p.d, p.lo, Math.max(p.lo, p.hi)), lo: p.lo, hi: p.hi, clipped: y0 < p.lo - 1e-6 || y0 > p.hi + 1e-6,
+        row: p.back ? 1 : 0, k: p.back ? cfg.backK : 1, size: p.size, sp: L.sp });
     }
-    if (flat && n > 1) {   // size rounds: every pot on ONE line so big and small compare at a glance
+    if (flat && n > 1) {   // size rounds: every hole on ONE line so big and small compare at a glance
       var mlo = -1e9, mhi = 1e9;
-      out.forEach(function (p) { mlo = Math.max(mlo, p.lo); mhi = Math.min(mhi, p.hi); });
-      if (mlo <= mhi) out.forEach(function (p) { p.y = clamp(L.base, mlo, mhi); p.clipped = false; p.flat = true; });
+      out.forEach(function (q) { mlo = Math.max(mlo, q.lo); mhi = Math.min(mhi, q.hi); });
+      if (mlo <= mhi) out.forEach(function (q) { q.y = clamp(L.base, mlo, mhi); q.clipped = false; q.flat = true; });
     }
     return out;
   }
-  /** n cupcake centres, evenly spaced along the (flat) display shelf. */
+  /** n pennant flags hanging from the bunting rope, evenly spaced: {x, y (= the flag's top centre ON the rope), bottom}. */
   function lanternsFor(L, n) {
     var G = L.garland, out = [];
-    for (var i = 0; i < n; i++) out.push({ x: lerp(G.x0, G.x1, (i + 1) / (n + 1)), y: G.y });
+    for (var i = 0; i < n; i++) { var x = lerp(G.x0, G.x1, (i + 1) / (n + 1)), y = ropeY(G, x); out.push({ x: x, y: y, bottom: y + G.drop }); }
     return out;
   }
-  /** The y the sparrow's feet stand on (the display board top). */
-  function boardY(G) { return G.board !== undefined ? G.board : G.y + CONFIG.garlandBoard; }
 
   // ------------------------------------------------------------------ World
   function World(opts) {
@@ -393,6 +469,10 @@
   World.arc = arc;
   World.segHit = segHit;
   World.potH = function (s, cfg) { return potH(merge(CONFIG, cfg), s); };
+  /** The bunting rope's y at x (layout.garland): a parabola through the two pole tops, y + sag in the middle. */
+  World.ropeY = ropeY;
+  World._tier = function (W, H, ins, cfg, age, hk, item, n, mode, kMax, spK) { cfg = merge(CONFIG, cfg); return layoutTier(W, H, ins, cfg, ageKey(age), hk, item, n, mode, kMax || 1, spK || cfg.spMin); };   // tests / tools
+  World._plan = function (L, n, cfg) { return padPlan(L, merge(CONFIG, cfg), n, null, false); };
 
   var P = World.prototype;
   /** true while a first contact on the asked peeker would be judged right now (round, play phase, the step open). */
@@ -435,7 +515,7 @@
     for (var i = 0; i < this.drums.length; i++) { var q = this.drums[i]; if (this._judgeable(q) && hyp(x - q.hx, y - q.hy) <= this._coreR(q)) o[q.id] = true; }
     return o;
   };
-  /** The pot's tap box {x, y, w, h} (rim top … shelf brackets). */
+  /** The hole's tap box {x, y, w, h} (opening top … the front's shadow). */
   P._cushionBox = function (c) {
     var p = this.cfg.cushionHitPad, top = c.padY - this.cfg.rimK * c.cushionW;
     return { x: c.padX - c.cushionW / 2 - p, y: top - p, w: c.cushionW + 2 * p, h: c.padY + c.cushionH - top + 2 * p };
@@ -449,14 +529,23 @@
   P._judgeable = function (c) { return c.state === 'stand' && c.up >= this.cfg.tapUpMin && c.pk !== 'leap'; };
   /** Up enough to aim at NOW (answer(), the bot): up ≥ 0.6 and not ducking / leaping. */
   P._aimable = function (c) { return c.state === 'stand' && c.up >= this.cfg.answerUpMin && (c.pk === 'up' || c.pk === 'rise'); };
-  /** The pot under (x, y): inside its hit circle or its pot box; the nearest hit centre wins. */
+  /** The hole under (x, y): inside an up peeker's core (its body) → that one; else inside a hit circle or a hole box — the
+   *  FRONT row wins where a back-row and a front-row area overlap (DESIGN §0.8), then the nearest hit centre. */
   P._drumAt = function (x, y) {
-    var best = null, bd = 1e9;
-    for (var i = 0; i < this.drums.length; i++) {
-      var c = this.drums[i];
+    var best = null, bd = 1e9, i, c, d;
+    for (i = 0; i < this.drums.length; i++) {
+      c = this.drums[i];
+      if (!this._judgeable(c)) continue;
+      d = hyp(x - c.hx, y - c.hy);
+      if (d <= this._coreR(c) && d < bd) { bd = d; best = c; }
+    }
+    if (best) return best;
+    for (i = 0; i < this.drums.length; i++) {
+      c = this.drums[i];
       if (!this._touchable(c)) continue;
-      var d = hyp(x - c.hx, y - c.hy), ok = d <= this._hitR(c) || inBox(this._cushionBox(c), x, y);
-      if (ok && d < bd) { bd = d; best = c; }
+      d = hyp(x - c.hx, y - c.hy);
+      var ok = d <= this._hitR(c) || inBox(this._cushionBox(c), x, y);
+      if (ok && (!best || (c.row || 0) < (best.row || 0) || ((c.row || 0) === (best.row || 0) && d < bd))) { bd = d; best = c; }
     }
     return best;
   };
@@ -547,11 +636,18 @@
     this.nunu.x = K.x; this.nunu.y = K.y; this.nunu.h = K.h; this.nunu.w = K.w;
     this.layout.pads = padsFor(this.layout, sh.n, this.cfg, this.cur ? this.cur.seed : 1, null, !!(this.cur && this.cur.topic === 'size'));
     this.layout.lanterns = lanternsFor(this.layout, this.lanterns.length);
+    // the meadow top stays put between rounds on one screen: the higher of this layout's and the one for the most holes
+    var capN = Math.min(this.cfg.maxDrums[this.age], this._drumCap());
+    if (capN !== sh.n || sh.k !== 1) {
+      var Lc = computeLayout(v.W, v.H, v.ins, this.cfg, this.age, this.hudKeep, capN, 1);
+      if (Lc.fits) this.layout.meadowTop = Math.min(this.layout.meadowTop, Lc.meadowTop);
+    }
+    this._meadowTop = this.layout.meadowTop;
     if (had) this._snapAll();
     return true;
   };
   /** Rotation / resize mid-round: cancel the gesture, pots re-placed (deterministic per round), peekers keep their state
-   *  (up, hop, spin, springs), cupcakes move, dollops in flight retarget, surprises re-placed. */
+   *  (up, hop, spin, springs), flags move, paint stars in flight retarget, surprises re-placed. */
   P._snapAll = function () {
     var i, L = this.layout, self = this;
     this.cancelDrag();
@@ -567,34 +663,35 @@
       n.x0 = n.x; n.y0 = n.y; n.x1 = to.x; n.y1 = to.y; n.T = n.t + T; n.t0 = n.t; n._px = n.x; n._py = n.y;
     }
     if (this.lamb) { var hg = this.lamb; hg.y = hg._py = this._lambY(); hg.stopX = this._lambStop(); if (hg.state !== 'walk' && hg.state !== 'leave') hg.x = hg._px = hg.stopX; }
-    if (this.bird) { var b = this.bird; this._birdPlan(); if (b.state === 'perch') { b.x = b._px = b.perchX + b.hopX; b.y = b._py = boardY(L.garland); } else if (b.f && b.state === 'fly') { b.f = arc(b.x, b.y, b.perchX, b.perchY, Math.max(0.3, b.f.T - b.ft), 40, 0); b.ft = 0; } }
+    if (this.bird) { var b = this.bird; this._birdPlan(); if (b.state === 'perch') { b.x = b._px = b.perchX + b.hopX; b.y = b._py = ropeY(L.garland, b.x); } else if (b.f && b.state === 'fly') { b.f = arc(b.x, b.y, b.perchX, b.perchY, Math.max(0.3, b.f.T - b.ft), 40, 0); b.ft = 0; } }
     if (this.fireflies.length) this._fireflyAnchors();
     this.hintHand && this._stepHint(0);
   };
-  /** Pads, sizes, boxes, pots of the round's peekers (heights staggered per round seed); leap heights below the cupcake shelf. */
+  /** Pads, sizes, boxes, holes of the round's peekers (one arced row / two staggered rows per round seed; the back row × 0.9);
+   *  leap heights under the bunting flags; layout.meadowTop never below a hole opening. */
   P._placeDrums = function () {
     var L = this.layout, cfg = this.cfg, n = this.drums.length;
     var sizes = this.drums.map(function (c) { var s = Math.floor(L.item * kOf(c.thing, cfg)); return { size: s, box: bodyBox(c.thing, s) }; });
     L.pads = padsFor(L, n, cfg, this.cur ? this.cur.seed : 1, sizes, !!(this.cur && this.cur.topic === 'size'));
-    var top = 1e9, bot = -1e9, sy = 0, self = this;
+    var top = 1e9, bot = -1e9, sy = 0;
     this.drums.forEach(function (c, i) {
-      var z = sizes[i], p = L.pads[i];
-      c.i = i; c.size = z.size; c.bw = z.box.w; c.bh = z.box.h; c.bcy = z.box.cy;
-      c.cushionW = potW(cfg, c.size); c.cushionH = potH(cfg, c.size); c.shelfW = p.shelfW;
+      var p = L.pads[i], box = bodyBox(c.thing, p.size);
+      c.i = i; c.row = p.row; c.size = p.size; c.bw = box.w; c.bh = box.h; c.bcy = box.cy;
+      c.cushionW = potW(cfg, c.size); c.cushionH = potH(cfg, c.size);
       c.padX = p.x; c.padY = c.padBase = p.y;
       c.clipY = p.y + cfg.rimK * c.cushionW;
       c.hideDepth = cfg.upTopK * c.bh + cfg.rimK * c.cushionW + cfg.hideGap;
       c.hx = p.x; c.hy = p.y - cfg.hitCK * c.size;
-      // the leap: the spinning body's top stays below the bubble / HUD (+ leapClear); it may pass in front of the cupcakes
-      var restCy = p.y + cfg.upBottomK * c.bh - c.bh / 2, lim = restCy - cfg.leapSpinK * c.size - L.leapCeil;
+      // the leap: the spinning body's top stays under the bunting flags (rope + 60 k + 4) and the bubble / HUD (+ leapClear)
+      var restCy = p.y + cfg.upBottomK * c.bh - c.bh / 2, lim = restCy - cfg.leapSpinK * c.size - leapCeilAt(L, cfg, p.x, cfg.leapSpinK * c.size) - cfg.leapMargin;
       c.leapPeak = Math.max(0, Math.min(cfg.leapK * c.size + cfg.leapAdd, lim));
       top = Math.min(top, c.hy - hitROf(L, cfg, c.size)); bot = Math.max(bot, p.y + c.cushionH); sy += p.y;
-      void self;
     });
     if (n) {
       L.stage.y = sy / n;
       var y0 = Math.min(top, L.topLimit) - 10;
       L.band = { x: L.stage.x0 - 20, y: y0, w: L.stage.x1 - L.stage.x0 + 40, h: bot + 20 - y0 };
+      L.meadowTop = Math.min(this._meadowTop !== undefined ? this._meadowTop : L.meadowTop, meadowTopOf(L, cfg, L.pads));
     }
   };
 
@@ -640,10 +737,10 @@
   P._surpriseType = function () {
     var ST = this.cfg.surpriseTypes;
     if (!ST || !ST.length) return null;
-    if (this.level === this.cfg.nightLevel && this.cfg.nightSurprise) return this.cfg.nightSurprise;
+    if (this.level === this.cfg.summerLevel && this.cfg.summerSurprise) return this.cfg.summerSurprise;
     return ST[(this.level + this._surpriseOff) % ST.length];
   };
-  /** Cupcakes of a round: one per target. */
+  /** Bunting flags of a round: one per target. */
   function notesOf(cur) { return cur.steps.reduce(function (s, st) { return s + st.need; }, 0); }
 
   P._beginRound = function () {
@@ -659,7 +756,7 @@
     this.misses = 0; this.stepMisses = 0; this.streak = 0; this._noProg = 0;
     var br = new CP.RNG(((cur.seed || 1) ^ 0x7f4a7c15) >>> 0), pot0 = br.int(0, 3);   // per-round cosmetic phases; pot kinds
     this.drums = cur.drums.map(function (q, i) {
-      return { id: q.id, i: i, thing: q.thing, note: q.note, target: q.target, potKind: (pot0 + i) % 4, size: 0, bw: 0, bh: 0, bcy: 0, cushionW: 0, cushionH: 0, shelfW: 0,
+      return { id: q.id, i: i, thing: q.thing, note: q.note, target: q.target, potKind: (pot0 + i) % 4, row: 0, size: 0, bw: 0, bh: 0, bcy: 0, cushionW: 0, cushionH: 0,
         padX: 0, padBase: 0, padY: 0, clipY: 0, hideDepth: 0, hx: 0, hy: 0, leapPeak: 0, x: 0, y: 0, cx: 0, cy: 0,
         state: 'enter', done: false, up: 0, vup: 0, pk: 'hidden', face: 'idle', look: 0, blink: 0, spin: 0, hop: 0, vy: 0, air: false, bob: 0, front: false,
         ring: 0, dull: 0, glow: 0, potGlow: 0, sparkle: 0, sq: 1, vsq: 0, skin: 0, skinPh: 0, tilt: 0, vtilt: 0, tiltW: cfg.tiltOmega, tiltZ: cfg.tiltZeta,
@@ -917,7 +1014,7 @@
     var li = Math.min(this._lit, this.lanterns.length - 1);
     this._lit++;
     c._noteLi = li;
-    var cnt = c.thing.kind === 'dots' ? c.thing.n : 0;   // a dots cookie lights its chips 1..n first (the count run)
+    var cnt = c.thing.kind === 'dots' ? c.thing.n : 0;   // a dots mole lights its acorns 1..n first (the count run)
     var countT = cnt ? cnt * cfg.countStep + 0.3 : 0;
     if (cnt) { c.count = 0; c._countT = 0; }
     if (c.pk !== 'up' && c.pk !== 'rise') this._peekUp(c, true);
@@ -956,7 +1053,7 @@
       streak: this.streak, misses: this.misses, x: c.cx, y: c.cy });
     this._noProgress();
   };
-  /** A press on nothing: every pot wobbles a little, the up friends jiggle, the cupcakes wobble. */
+  /** A press on nothing: every hole wobbles a little, the up friends jiggle, the flags flutter. */
   P._softNudge = function () {
     var cfg = this.cfg, self = this;
     this.drums.forEach(function (c) {
@@ -1086,7 +1183,7 @@
     for (i = 0; i < this.lanterns.length; i++) { o = this.lanterns[i]; o._pswing = o.swing; o._plit = o.lit; }
     for (i = 0; i < this.notes.length; i++) { o = this.notes[i]; o._px = o.x; o._py = o.y; }
     for (i = 0; i < this.fireflies.length; i++) { o = this.fireflies[i]; o._px = o.x; o._py = o.y; }
-    if (this.lamb) { o = this.lamb; o._px = o.x; o._py = o.y; o._proll = o.roll; o._pball = o.ball; }
+    if (this.lamb) { o = this.lamb; o._px = o.x; o._py = o.y; o._proll = o.roll; o._pball = o.ball; o._psit = o.sit; o._pcheeks = o.cheeks; }
     if (this.bird) { o = this.bird; o._px = o.x; o._py = o.y; }
     if (this.hintHand) { this.hintHand._px = this.hintHand.x; this.hintHand._py = this.hintHand.y; }
     this.cymbal._ptilt = this.cymbal.tilt;
@@ -1375,7 +1472,7 @@
     c.vdent += kickFor(leap ? cfg.landDent : clamp(0.3 * k, 0.1, 0.5), cfg.dentOmega, cfg.dentZeta);
     if (leap) { c.spin = 0; c._pspin = c._pspin - c._spinDir * TAU; c.pk = 'up'; c._stayT = cfg.leapStay; c._leap = null; }   // the twin follows the 2π wrap
     this._pose(c);
-    this._emit({ type: 'land', id: c.id, x: c.padX, y: c.padY, v: +k.toFixed(3) });
+    this._emit({ type: 'land', id: c.id, x: c.padX, y: c.padY, v: +k.toFixed(3), season: this.weather });
   };
   P._launchNote = function (c) {
     var cfg = this.cfg, li = c._noteLi, ln = this.lanterns[li];
@@ -1436,7 +1533,7 @@
           Lp.phase = 'air'; Lp.t = 0;
           var lt = this._leapTimes(c);
           Lp.T = lt.T; c.air = true; c.vy = lt.v0; c.hop = 0;
-          this._emit({ type: 'leap', id: c.id, x: c.padX, y: c.padY });
+          this._emit({ type: 'leap', id: c.id, x: c.padX, y: c.padY, season: this.weather });
           if (c.leapPeak <= 0) this._launchNote(c);
         }
       }
@@ -1535,11 +1632,11 @@
     }
   };
 
-  // ---------------------------------------------------------------- surprises (hedgehog = lamb, sparrow = bird, twinkle stars = fireflies)
+  // ---------------------------------------------------------------- surprises (chipmunk = lamb, bluebird = bird, fireflies in summer)
   P._surprisesLeave = function () {
     var hg = this.lamb, b = this.bird;
     this._lambNext = -1; this._birdNext = -1; this._firefliesNext = -1;
-    if (hg && hg.state !== 'leave') { hg.state = 'leave'; hg.dir = 1; hg.ball = 0; }
+    if (hg && hg.state !== 'leave') { hg.state = 'leave'; hg.dir = 1; hg.sit = hg.ball = 0; hg.cheeks = 0; }
     if (b && b.state !== 'leave') this._birdLeave();
     this.fireflies.forEach(function (f) { if (f.state !== 'zip') { f.state = 'zip'; f.zt = 0; } });
   };
@@ -1555,26 +1652,24 @@
   };
   P._tapLamb = function () {
     var g = this.lamb, c = this.lambHit() || { x: g.x, y: g.y };
-    g._back = g.state; g.state = 'ball'; g.bt = 0; g.rollFrom = g.x; g.tapped = true;
+    g._back = g.state; g.state = 'cheeks'; g.bt = 0; g.tapped = true;
     this._emit({ type: 'lambTap', x: c.x, y: c.y });
   };
-  /** The sparrow's perch: the middle of the widest gap between cupcakes on the display board whose bird box is clear of the
-   *  bubble / HUD (feet on the board top). */
+  /** The bluebird's perch: ON the bunting rope (feet at ropeY(x)), the middle of the widest gap between flags whose bird box is
+   *  clear of the bubble / HUD; it hops along the rope (its feet follow the rope's curve). */
   P._birdPlan = function () {
     var b = this.bird, L = this.layout, G = L.garland, cfg = this.cfg;
     if (!b) return;
-    var xs = [G.x0 + 30].concat(this.lanterns.map(function (l) { return l.x; })).concat([G.x1 - 30]), best = -1, bw = -1, any = 0, aw = -1, by = boardY(G);
+    var xs = [G.x0 + 30].concat(this.lanterns.map(function (l) { return l.x; })).concat([G.x1 - 30]), best = -1, bw = -1, any = 0, aw = -1;
+    var clearAt = function (x) { var by = ropeY(G, x), bx = { x: x - cfg.birdW / 2, y: by - cfg.birdH - cfg.birdHopH, w: cfg.birdW, h: cfg.birdH + cfg.birdHopH }; return L.keep.every(function (k) { return !boxHit(bx, k); }); };
     for (var i = 1; i < xs.length; i++) {
       var w = xs[i] - xs[i - 1], mx = (xs[i] + xs[i - 1]) / 2;
-      var box = { x: mx - cfg.birdW / 2, y: by - cfg.birdH - cfg.birdHopH, w: cfg.birdW, h: cfg.birdH + cfg.birdHopH };
-      var clear = L.keep.every(function (k) { return !boxHit(box, k); });
       if (w > aw + 1e-6) { aw = w; any = i; }
-      if (clear && w > bw + 1e-6) { bw = w; best = i; }
+      if (clearAt(mx) && w > bw + 1e-6) { bw = w; best = i; }
     }
     if (best < 0) { best = any; bw = aw; }
-    b.perchX = (xs[best] + xs[best - 1]) / 2; b.perchY = by; b.gap = bw;
+    b.perchX = (xs[best] + xs[best - 1]) / 2; b.perchY = ropeY(G, b.perchX); b.gap = bw;
     // hops stay inside the gap and keep the (lifted) bird box clear of the bubble / HUD
-    var clearAt = function (x) { var bx = { x: x - cfg.birdW / 2, y: by - cfg.birdH - cfg.birdHopH, w: cfg.birdW, h: cfg.birdH + cfg.birdHopH }; return L.keep.every(function (k) { return !boxHit(bx, k); }); };
     var hm = Math.max(0, bw / 2 - 34);
     while (hm > 0 && !(clearAt(b.perchX - hm) && clearAt(b.perchX + hm))) hm -= 4;
     b.hopMax = clearAt(b.perchX) ? Math.max(0, hm) : 0;
@@ -1589,8 +1684,8 @@
     b.sing = 1; b.singT = this.cfg.birdSingTime; b.hopT = 0; b.hopFrom = b.hopTo = b.hopX;
     this._emit({ type: 'birdTap', note: note, x: c.x, y: c.y });
   };
-  /** Twinkle-star anchors: free spots (with room for their ± 18 / 12 px wander) in the pot band and the air below the cupcake
-   *  shelf — never over a pot, a hit circle, Nunu, the bell or the bubble / HUD; spread out (farthest-point picks). */
+  /** Firefly anchors: free spots (with room for their ± 18 / 12 px wander) in the hole band and the air under the bunting —
+   *  never over a hole, a hit circle, Nunu, the triangle or the bubble / HUD; spread out (farthest-point picks). */
   P._fireflyAnchors = function () {
     var L = this.layout, self = this, n = this.fireflies.length, cand = [], i, k;
     var y0 = L.lanternBottom + 30, y1 = Math.max(y0, L.floor - 10), x0 = L.stage.x0 + 30, x1 = L.stage.x1 - 30, my = 0;
@@ -1598,7 +1693,7 @@
     my = this.drums.length ? my / this.drums.length : (y0 + y1) / 2;
     var clear = function (x, y) {
       for (var j = 0; j < self.drums.length; j++) {
-        var c = self.drums[j], r = self._hitR(c) + 34, sw = Math.max(c.cushionW, c.shelfW || 0) / 2 + 30;
+        var c = self.drums[j], r = self._hitR(c) + 34, sw = c.cushionW / 2 + 30;
         if (hyp(x - c.hx, y - c.hy) < r) return false;
         if (Math.abs(x - c.padX) < sw && y > c.padY - 0.2 * c.cushionW - 30 && y < c.padY + c.cushionH + 30) return false;
       }
@@ -1623,13 +1718,14 @@
   };
   P._stepSurprises = function (h) {
     var cfg = this.cfg, L = this.layout, play = this.state === 'round' && this.phase === 'play', r = this._crng, i;
-    // ---- hedgehog: trundles in from the right along the counter, sniffs for crumbs near the middle, leaves
+    // ---- chipmunk: scurries in from the right along the meadow's front edge (quick darts), sits near the middle and looks
+    //      around, leaves; tapped: sits up and stuffs an acorn into its cheeks, then scurries on
     if (this._lambNext >= 0 && play && !this.lamb) {
       this._lambNext -= h;
       if (this._lambNext < 0) {
         this._lambNext = -1;
         var x0 = this.age <= cfg.surpriseYoungAge ? L.W - L.ins.right - cfg.lambInYoung : L.W - L.ins.right + 90;
-        this.lamb = { x: x0, y: this._lambY(), _px: x0, _py: this._lambY(), dir: -1, step: 0, ball: 0, _pball: 0, roll: 0, _proll: 0,
+        this.lamb = { x: x0, y: this._lambY(), _px: x0, _py: this._lambY(), dir: -1, step: 0, sit: 0, _psit: 0, cheeks: 0, _pcheeks: 0, ball: 0, _pball: 0, roll: 0, _proll: 0,
           state: 'walk', t: 0, stopX: this._lambStop(), sniffT: 0, bt: 0, sniff: 0, tapped: false };
         this._emit({ type: 'lamb', x: L.W - L.ins.right - 40, y: this._lambY() });
       }
@@ -1637,25 +1733,25 @@
     var g = this.lamb;
     if (g) {
       g.t += h; g.y = this._lambY();
-      if (g.state === 'walk' || g.state === 'leave') {
-        g.x += g.dir * cfg.lambSpeed * (g.state === 'leave' ? 1.6 : 1) * h; g.step = (g.step + h * 2.6) % 1; g.sniff = 0;
+      if (g.state === 'walk' || g.state === 'leave') {   // scurry: speed pulses (little stop-and-go darts), legs at 4 steps / s
+        var dart = 0.55 + 0.45 * Math.abs(Math.sin(Math.PI * cfg.lambDart * g.t));
+        g.x += g.dir * cfg.lambSpeed * dart * (g.state === 'leave' ? 1.5 : 1) * h; g.step = (g.step + h * 4) % 1; g.sniff = 0;
         if (g.state === 'walk' && g.x <= g.stopX) { g.x = g.stopX; g.state = 'sniff'; g.sniffT = 0; }
         if (g.state === 'leave' && g.x > L.W + 120) this.lamb = null;
-      } else if (g.state === 'sniff') {
+      } else if (g.state === 'sniff') {   // sits still, nose twitching, looking around
         g.sniffT += h; g.step = 0; g.sniff = 0.5 + 0.5 * Math.sin(TAU * 2.2 * g.sniffT);
         if (g.sniffT >= cfg.lambSniff) { g.state = 'leave'; g.dir = 1; }
-      } else if (g.state === 'ball') {   // curls up (0.25 s), rolls 40 px (0.6 s), uncurls (0.35 s)
-        g.bt += h;
-        var tb = cfg.lambBallTime, tr = cfg.lambRollTime, tu = cfg.lambUncurl;
-        if (g.bt < tb) g.ball = smooth(g.bt / tb);
-        else if (g.bt < tb + tr) {
-          g.ball = 1; var ur = smooth((g.bt - tb) / tr), nx = g.rollFrom + g.dir * cfg.lambRoll * ur;
-          g.roll += (nx - g.x) / cfg.lambBodyR; g.x = nx;
-        } else if (g.bt < tb + tr + tu) g.ball = 1 - smooth((g.bt - tb - tr) / tu);
-        else { g.ball = 0; g.state = g._back === 'walk' ? 'walk' : 'sniff'; if (g.state === 'walk' && g.x < g.stopX) g.stopX = g.x; }
+      } else if (g.state === 'cheeks') {   // sits up (0.22 s), cheeks puff 0 → 1 (0.5 s), holds (to 1.3 s), drops back (0.25 s)
+        g.bt += h; g.step = 0; g.sniff = 0;
+        var ts = cfg.lambSitTime, tf = cfg.lambStuffTime, th = cfg.lambCheekHold, tdn = cfg.lambDropTime;
+        if (g.bt < ts) g.sit = smooth(g.bt / ts);
+        else if (g.bt < ts + th) { g.sit = 1; g.cheeks = smooth((g.bt - ts) / tf); }
+        else if (g.bt < ts + th + tdn) { g.sit = 1 - smooth((g.bt - ts - th) / tdn); g.cheeks = 1; }
+        else { g.sit = 0; g.cheeks = 1; g.state = g._back === 'walk' ? 'walk' : 'sniff'; }
+        g.ball = g.sit;   // the old field name (the renderer may still read it)
       }
     }
-    // ---- sparrow: flies in, perches on the cupcake shelf between cupcakes, hops along it, sings when tapped, leaves
+    // ---- bluebird: flies in, perches ON the bunting rope between flags, hops along it, sings when tapped, leaves
     if (this._birdNext >= 0 && play && !this.bird) {
       this._birdNext -= h;
       if (this._birdNext < 0) {
@@ -1685,11 +1781,11 @@
           b.hopX = lerp(b.hopFrom, b.hopTo, uh); b.hop = 4 * uh * (1 - uh);
           if (uh >= 1) { b.hopT = -1; b.hop = 0; }
         }
-        b.x = b.perchX + b.hopX; b.y = boardY(L.garland) - b.hop * cfg.birdHopH;
+        b.x = b.perchX + b.hopX; b.y = ropeY(L.garland, b.x) - b.hop * cfg.birdHopH;
         if (b.stay >= cfg.birdStay) this._birdLeave();
       }
     }
-    // ---- twinkle stars: drift in from the window, glow, zip off when tapped (or after a while)
+    // ---- fireflies (summer): drift in from the sky, glow, zip off when tapped (or after a while)
     if (this._firefliesNext >= 0 && play && !this.fireflies.some(function (q) { return q.state !== 'zip'; })) {
       this._firefliesNext -= h;
       if (this._firefliesNext < 0) {

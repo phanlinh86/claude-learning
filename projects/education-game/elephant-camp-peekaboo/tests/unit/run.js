@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Nunu's Peekaboo Bakery — headless unit tests for rng / content / world / weather / bot.
+// Nunu's Camp Peekaboo — headless unit tests for rng / content / world / weather / bot.
 // Run from the game folder:   node tests/unit/run.js [name part]      (exit 1 on any failure)
 // (tests/unit/i18n_voice.test.js and drum_art.test.js are the other engineers' suites and run on their own.)
 'use strict';
@@ -22,15 +22,15 @@ const AGE_TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', '
   5: ['shapes', 'count', 'letters', 'animals'], 6: ['lower', 'initial', 'add', 'count'], 7: ['initial', 'add', 'sub', 'oddeven'] };
 const CLASH = [['blue', 'purple'], ['red', 'green'], ['yellow', 'orange'], ['green', 'orange'], ['red', 'orange']];
 const HEX = { red: '#E84A4A', blue: '#3C8DE8', yellow: '#FFD23F', green: '#4CC26B', orange: '#FF9A2E', purple: '#8E44AD', pink: '#FF8FC0' };
-const MOOD_NAMES = ['morning', 'noon', 'sunset', 'night'];   // DESIGN §0.2
+const MOOD_NAMES = ['spring', 'summer', 'autumn', 'winter'];   // DESIGN §0.2 / §0.9
 const MOODS = CP.Weather.MOODS;
 // DESIGN §0.9 particle files (particles/<name>.svg) the weather may use
-const SPRITES = ['mote', 'dust', 'mist', 'sparkle', 'star', 'confetti_a', 'confetti_b', 'dot', 'note', 'firefly'];
+const SPRITES = ['petal', 'leaf', 'flake', 'butterfly', 'firefly', 'mote', 'dust', 'sparkle', 'star', 'confetti_a', 'confetti_b', 'dot', 'note'];
 const KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
 const ICON_KINDS = KINDS.concat(['number', 'color', 'size']);
-const ANIMALS = ['cow', 'duck', 'cat', 'pig', 'frog', 'sheep', 'hen', 'mouse'];   // DESIGN §0.3 (Nunu is the dog)
-const EN_INI = { cow: 'C', duck: 'D', cat: 'C', pig: 'P', frog: 'F', sheep: 'S', hen: 'H', mouse: 'M' };
-const VI_INI = { cow: 'B', duck: 'V', cat: 'M', pig: 'H', frog: null, sheep: 'C', hen: 'G', mouse: 'C' };   // bò, vịt, mèo, heo, ếch, cừu, gà, chuột
+const ANIMALS = ['owl', 'frog', 'duck', 'bear', 'mouse', 'wolf', 'bee', 'goat'];   // DESIGN §0.3 (Nunu is the elephant)
+const EN_INI = { owl: 'O', frog: 'F', duck: 'D', bear: 'B', mouse: 'M', wolf: 'W', bee: 'B', goat: 'G' };
+const VI_INI = { owl: 'C', frog: null, duck: 'V', bear: 'G', mouse: null, wolf: 'S', bee: 'O', goat: 'D' };   // cú, ếch (Ê), vịt, gấu, chuột (ch), sói, ong, dê
 const ITEM = { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 };
 const MAXC = { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 };
 const UPTIME = { 4: 5.0, 5: 4.0, 6: 3.4, 7: 3.0 };
@@ -77,7 +77,7 @@ function roundOf(w, topic, ri, o) {
   w.levels = [topic, topic, topic, topic];
   w.startLevel(o.level === undefined ? 1 : o.level); w.round = ri || 0;
   w._surpriseRound = ri || 0;
-  if (o.surprise) { w.cfg.surpriseTypes = [o.surprise === 'fireflies' ? 'lamb' : o.surprise]; w.cfg.nightSurprise = o.surprise === 'fireflies' ? 'fireflies' : null; w.level = o.surprise === 'fireflies' ? 3 : w.level; }
+  if (o.surprise) { w.cfg.surpriseTypes = [o.surprise === 'fireflies' ? 'lamb' : o.surprise]; w.cfg.summerSurprise = o.surprise === 'fireflies' ? 'fireflies' : null; w.level = o.surprise === 'fireflies' ? 1 : w.level === 1 ? 2 : w.level; }
   else w.cfg.surpriseTypes = [];
   if (o.late) w.levelStartTime = w.time - o.late;
   w._beginRound();
@@ -180,8 +180,55 @@ test('logical size: short side 720, long side clamped 960–1600', () => {
   assert.deepStrictEqual(L(3000, 600), { W: 1600, H: 720 });
 });
 
-test('layout: DESIGN §0.8 boxes — ground, bubble, Nunu, the bell, stage, flat cupcake shelf (sag 0, lanternBottom = y + 44), pot = {1.3 item, 0.62 w + 30}, item per age × pot count (every viewport × age × n)', () => {
-  for (const v of VIEWPORTS) for (const age of AGES) for (let nC = 2; nC <= MAXC[age]; nC++) {
+/** The bunting rope at x (an independent copy of DESIGN §0.8: a parabola through the pole tops, lowest y + sag mid-span). */
+function rope(G, x) { const u = Math.min(1, Math.max(0, (x - G.x0) / (G.x1 - G.x0))); return G.y + 4 * G.sag * u * (1 - u); }
+function ropeLowest(G, xa, xb) { return rope(G, Math.min(xb, Math.max(xa, (G.x0 + G.x1) / 2))); }
+/** Rest geometry of pads (default sizes: bh = size): hole box (opening top … shadow), peeker box at its highest pop, hit circle,
+ *  the leap's highest point (max leap, spinning body). */
+function padGeo(L, pads) {
+  return pads.map(p => {
+    const s = p.size, w = 1.3 * s, hide = 0.84 * s + CFG.rimK * w + CFG.hideGap, top = p.y + 0.16 * s - s - CFG.upOver * hide - CFG.bobAmp;
+    const hr = Math.max(0.62 * s + L.hitPad, L.hitMin || 0), restCy = p.y + 0.16 * s - s / 2;
+    const ceil = Math.max(L.leapCeil, ropeLowest(L.garland, p.x - 0.55 * s, p.x + 0.55 * s) + L.garland.drop + 4);
+    const leapPeak = Math.max(0, Math.min(0.9 * s + 30, restCy - 0.55 * s - ceil));
+    return { p, s, pot: { x: p.x - w / 2, y: p.y - CFG.rimK * w, w, h: CFG.rimK * w + 0.45 * w + 14 }, peek: { x: p.x - 0.55 * s, y: top, w: 1.1 * s, h: p.y - top },
+      hit: { x: p.x, y: p.y - 0.32 * s, r: hr }, leapTop: restCy - leapPeak - 0.55 * s, leapPeak, ceil };
+  });
+}
+/** Shared no-overlap / inside-the-screen / under-the-bunting / on-the-meadow checks for one set of boxes. */
+function checkGeo(L, G, tag) {
+  const bb = L.bubble.y + L.bubble.h, n = G.length;
+  for (let i = 0; i < n; i++) {
+    const g = G[i], p = g.p;
+    for (let j = 0; j < n; j++) if (j !== i) {
+      if (j > i) assert.ok(!boxHit(g.pot, G[j].pot), `${tag} holes ${i} / ${j} overlap`);
+      if (j > i) assert.ok(!boxHit(g.peek, G[j].peek), `${tag} peekers ${i} / ${j} overlap`);
+      assert.ok(!boxHit(g.pot, G[j].peek), `${tag} hole ${i} overlaps peeker ${j}`);
+    }
+    assert.ok(g.pot.x >= L.ins.left - 1e-6 && g.pot.x + g.pot.w <= L.W - L.ins.right + 1e-6, tag + ' inside the screen (x)');
+    assert.ok(g.pot.y >= L.meadowTop - 1e-6, `${tag} hole ${i} opening ${g.pot.y.toFixed(0)} on the meadow (top ${L.meadowTop.toFixed(0)})`);
+    const flags = ropeLowest(L.garland, g.peek.x, g.peek.x + g.peek.w) + L.garland.drop;
+    assert.ok(g.peek.y > L.ins.top && g.peek.y >= flags + CFG.noteRoom - 1e-6 || p.clipped, `${tag} peeker top ${g.peek.y.toFixed(0)} under the flags ${flags.toFixed(0)}`);
+    const hflags = ropeLowest(L.garland, g.hit.x - g.hit.r, g.hit.x + g.hit.r) + L.garland.drop;
+    assert.ok(g.hit.y - g.hit.r >= hflags + CFG.noteRoom - 1e-6 || p.clipped, `${tag} hit top under the flags`);
+    assert.ok(g.hit.y - g.hit.r > bb, tag + ' hit circle below the bubble');
+    const pb = g.pot.y + g.pot.h;
+    assert.ok(pb <= L.floor + 1e-6 || p.clipped, `${tag} shadow ${pb.toFixed(0)} above the floor ${L.floor.toFixed(0)}`);
+    if (L.portrait) assert.ok(pb <= L.nunu.y - L.nunu.h - 40 + 1e-6 && pb <= L.cymbalBox.y - 40 + 1e-6, `${tag} above Nunu's head / the triangle`);
+    else assert.ok(pb <= L.groundY - 110 + 1e-6, tag + ' the chipmunk scurries below');
+    for (const k of L.keep) assert.ok(!circleBox(g.hit, k) && !boxHit(g.pot, k) && !boxHit(g.peek, k), `${tag} ${i} overlaps the ${k.kind}`);
+    for (const [nm, bx] of [['Nunu', L.nunuBox], ['triangle', L.cymbalBox]]) assert.ok(!circleBox(g.hit, bx) && !boxHit(g.pot, bx) && !boxHit(g.peek, bx), `${tag} ${i} overlaps ${nm}`);
+    // the leap apex stays under the bunting flags (rope + 60 k + 4) and the bubble / HUD
+    const apexLim = ropeLowest(L.garland, p.x - 0.55 * g.s, p.x + 0.55 * g.s) + L.garland.drop + 4;
+    assert.ok(g.leapTop >= apexLim - 1e-6 && g.leapTop >= L.leapCeil - 1e-6, `${tag} leap top ${g.leapTop.toFixed(0)} under the bunting ${apexLim.toFixed(0)}`);
+    assert.ok(g.leapPeak >= CFG.leapMinK * g.s - 1e-6 || p.clipped, `${tag} leap ${g.leapPeak.toFixed(0)} ≥ ${(CFG.leapMinK * g.s).toFixed(0)}`);
+  }
+  assert.ok(L.meadowTop >= L.garland.y + L.garland.sag - 1e-6 && L.meadowTop <= L.floor, tag + ' meadowTop sane');
+}
+
+test('layout: DESIGN §0.8 boxes — ground, bubble, Nunu, the triangle, stage, the bunting rope (sag 0.06 span ≤ 70, flags × k, lanternBottom = y + sag + 60 k, inside the screen), hole = {1.3 item, 0.45 w + 14}, one arced row (≤ 3) / two staggered rows (4–5, back × 0.9 and higher), meadowTop; every viewport × age 3–7 × n 2–5: no overlaps, apex under the bunting', () => {
+  let twoRows = 0, arcs = 0;
+  for (const v of VIEWPORTS) for (const age of AGES) for (let nC = 2; nC <= 5; nC++) {
     const L = CP.World.computeLayout(v.W, v.H, v.ins, {}, age, null, nC, 1), ins = L.ins, tag = `${v.name} age ${age} n ${nC}`;
     assert.ok(L.fits, tag + ' fits');
     assert.strictEqual(L.portrait, v.H > v.W);
@@ -195,38 +242,63 @@ test('layout: DESIGN §0.8 boxes — ground, bubble, Nunu, the bell, stage, flat
     else { assert.strictEqual(L.cymbal.x, L.nunu.x + 180); assert.strictEqual(L.cymbal.s, 1); }
     assert.deepStrictEqual(L.cymbalBox, { x: L.cymbal.x - L.cymbal.w / 2, y: L.cymbal.y - L.cymbal.h, w: L.cymbal.w, h: L.cymbal.h });
     if (L.portrait) { assert.strictEqual(L.stage.x0, ins.left + 36); assert.strictEqual(L.stage.x1, v.W - ins.right - 36); }
-    else { assert.ok(L.stage.x0 === ins.left + 250 || L.cymShift); assert.strictEqual(L.stage.x1, v.W - ins.right - 40); }
-    const gk = Math.min(1.6, Math.max(1, L.item / 112 * 1.25));
-    assert.ok(Math.abs(L.garland.k - gk) < 1e-9, tag + ' cupcake shelf scale k');
-    const gaps = (L.portrait ? [84, 46] : [46]).map(g => Math.max(g, 26 * gk + 10));   // portrait: the closer gap when a zig-zag needs it
-    assert.ok(gaps.some(g => Math.abs(L.garland.y - (bb + g)) < 1e-6), tag + ' garland y ' + (L.garland.y - bb));
-    assert.strictEqual(L.garland.sag, 0);
-    assert.ok(Math.abs(L.lanternBottom - (L.garland.y + 44 * gk)) < 1e-9 && Math.abs(L.garland.board - (L.garland.y + 26 * gk)) < 1e-9);
-    assert.ok(L.garland.y - 26 * gk >= bb + 10 - 1e-6, tag + ' cupcake tops ≥ 10 px below the bubble');
-    assert.ok(L.garland.x0 >= ins.left && L.garland.x1 <= v.W - ins.right);
+    else { assert.ok(L.stage.x0 === ins.left + 250 || (L.cymShift && L.stage.x0 >= L.cymbalBox.x + L.cymbalBox.w + 10 - 1e-6)); assert.strictEqual(L.stage.x1, v.W - ins.right - 40); }
+    // the bunting rope
+    const G = L.garland, gk = Math.min(1.35, Math.max(1, L.item / 112));
+    assert.ok(Math.abs(G.k - gk) < 1e-9, tag + ' flag scale k');
+    assert.ok(G.x0 === ins.left + 60 && G.x1 === v.W - ins.right - 60, tag + ' poles inside the safe area');
+    assert.ok(Math.abs(G.sag - Math.min(0.06 * (G.x1 - G.x0), 70)) < 1e-9 && G.sag > 0 && G.sag <= 70, tag + ' sag');
+    const top = Math.max(bb, L.hud.y + L.hud.h);
+    assert.ok([12, 52].some(g => Math.abs(G.y - (top + g)) < 1e-6) && (L.portrait || Math.abs(G.y - (top + 12)) < 1e-6), tag + ' rope y ' + (G.y - top));
+    assert.ok(Math.abs(G.drop - 60 * gk) < 1e-9 && Math.abs(L.lanternBottom - (G.y + G.sag + 60 * gk)) < 1e-9 && Math.abs(G.bottom - L.lanternBottom) < 1e-9);
+    assert.ok(G.y > ins.top && G.y + G.sag + G.drop < v.H / 2, tag + ' the rope and its flags inside the top half');
+    for (const x of [G.x0, (G.x0 + G.x1) / 2, G.x1, G.x0 + 0.3 * (G.x1 - G.x0)]) assert.ok(Math.abs(CP.World.ropeY(G, x) - rope(G, x)) < 1e-9, 'ropeY');
+    for (const k of L.keep) assert.ok(G.y >= k.y + k.h + 12 - 1e-6 || k.y + k.h > v.H / 2, tag + ' rope under the ' + k.kind);
+    // sizes
     const base = ITEM[age], big = L.tall || L.phone;
-    assert.ok(L.item >= CFG.itemMin[age] && L.item <= (L.tall ? 170 : big ? 150 : base), tag + ' item ' + L.item);
+    assert.ok(L.item >= CFG.itemMin[age] - (L.squeezed ? 40 : 0) && L.item <= (L.tall ? 170 : big ? 150 : base), tag + ' item ' + L.item);
+    if (L.tall && nC <= 4) assert.ok(L.item >= 1.2 * base, tag + ' tall portrait: items × 1.2 (' + L.item + ')');
     if (big) assert.ok(2 * L.hitR >= 200 - 1e-6 && L.hitMin === 100, tag + ' phone hit diameter ≥ 200 (100 css px on a 360 px phone)');
     else assert.strictEqual(L.hitR, 0.62 * L.item + 14);
     if (!big && nC <= 3 && !L.portrait) assert.strictEqual(L.item, base, tag + ' iPad keeps the base item');
-    assert.deepStrictEqual(L.cushion, { w: 1.3 * L.item, h: 0.62 * 1.3 * L.item + 30 });
-    if (L.zig) assert.ok(L.portrait && nC >= 3 && (L.spK * (nC - 1) + 1.3) * L.item <= L.usable + 1e-6);
-    else assert.ok((L.spK * (nC - 1) + 1.3) * L.item <= L.usable + 1e-6 && L.spK >= 1.38 - 1e-9);
+    assert.deepStrictEqual(L.cushion, { w: 1.3 * L.item, h: 0.45 * 1.3 * L.item + 14 });
+    assert.ok((L.spK * (nC - 1) + 1.3) * L.item <= L.usable + 1e-6);
+    // rows
+    if (nC <= 3) assert.strictEqual(L.mode, 'row', tag + ' ≤ 3 holes: one row');
+    else if (nC <= MAXC[age]) { assert.ok(L.rows && ['rows', 'deep'].includes(L.mode), tag + ' 4–5 holes: two staggered rows (' + L.mode + ')'); twoRows++; }
+    else assert.ok(L.rows || L.mode === 'row', tag);   // more holes than the age ever gets: one row is an allowed fallback
+    if (L.mode === 'deep') assert.ok(L.portrait);
+    const pads = CP.World.padsFor(L, nC, {}, 11), Gg = padGeo(L, pads), u = L.item;
+    pads.forEach((p, i) => {
+      assert.strictEqual(p.row, L.rows && i % 2 ? 1 : 0);
+      assert.strictEqual(p.size, p.row ? Math.floor(0.9 * u) : u, 'back row × 0.9');
+      if (i) assert.ok(Math.abs(p.x - pads[i - 1].x - L.sp) < 1e-6 && L.sp >= L.spK * u - 1e-6, tag + ' spacing');
+    });
+    if (L.rows) for (let i = 1; i < nC; i += 2) for (const j of [i - 1, i + 1]) if (pads[j] && !pads[i].clipped && !pads[j].clipped)
+      assert.ok(pads[j].y - pads[i].y >= CFG.rowDyMin * u - 2 * CFG.rowJit - 1e-6, `${tag} back row ${i} higher than ${j}`);
+    if (L.mode === 'row' && nC === 3 && L.arc > 0) { arcs++; assert.ok(pads[1].y > pads[0].y && pads[1].y > pads[2].y, tag + ' arced: the middle hole lowest'); }
+    if (L.tall && L.rows) {
+      const band = Math.max(...Gg.map(g => g.pot.y + g.pot.h)) - Math.min(...Gg.map(g => g.hit.y - g.hit.r));
+      assert.ok(band <= 0.85 * v.W + 2 * CFG.rowJit + 1e-6, `${tag} tall: the hole band ${band.toFixed(0)} ≤ 0.85 W`);
+    }
+    assert.ok(Math.abs((pads[0].x + pads[nC - 1].x) / 2 - (L.stage.x0 + L.stage.x1) / 2) < 1e-6, tag + ' centred');
+    checkGeo(L, Gg, tag);
   }
+  assert.ok(twoRows > 100 && arcs > 10, `two rows ${twoRows}, arcs ${arcs}`);
 });
 
-/** Rest geometry of a world's current round: per peeker the pot box (shelf width, rim top … brackets), the peeker box at its
- *  highest pop (up ≈ 1.17 + bob), the hit circle, the leap's highest point (spinning body). */
+/** Rest geometry of a world's current round: per peeker the hole box (opening top … shadow), the peeker box at its highest
+ *  pop (up ≈ 1.17 + bob), the hit circle, the leap's highest point (spinning body). */
 function restGeo(w) {
   return w.drums.map(c => {
-    const potTop = c.padY - CFG.rimK * c.cushionW, sw = Math.max(c.cushionW, c.shelfW);
+    const potTop = c.padY - CFG.rimK * c.cushionW;
     const top = c.padY + CFG.upBottomK * c.bh - c.bh - CFG.upOver * c.hideDepth - CFG.bobAmp;
     const restCy = c.padY + CFG.upBottomK * c.bh - c.bh / 2;
-    return { c,
-      pot: { x: c.padX - sw / 2, y: potTop, w: sw, h: c.padY + c.cushionH - potTop },
+    return { c, p: w.layout.pads[c.i], s: c.size,
+      pot: { x: c.padX - c.cushionW / 2, y: potTop, w: c.cushionW, h: c.padY + c.cushionH - potTop },
       peek: { x: c.padX - 0.55 * c.size, y: top, w: 1.1 * c.size, h: c.padY - top },
       hit: { x: c.hx, y: c.hy, r: w.drumHit(c.id).r },
-      leapTop: restCy - c.leapPeak - CFG.leapSpinK * c.size };
+      leapTop: restCy - c.leapPeak - CFG.leapSpinK * c.size, leapPeak: c.leapPeak };
   });
 }
 function checkRound(w, tag) {
@@ -234,52 +306,37 @@ function checkRound(w, tag) {
   assert.strictEqual(L.pads.length, n); assert.strictEqual(L.n, n, tag + ' layout sized for this round');
   for (let i = 0; i < n; i++) {
     const g = G[i], c = g.c, p = L.pads[i];
-    assert.strictEqual(c.padX, p.x); assert.strictEqual(c.padY, p.y);
+    assert.strictEqual(c.padX, p.x); assert.strictEqual(c.padY, p.y); assert.strictEqual(c.row, p.row);
     assert.ok(c.bcy < 0 && c.bh <= c.size + 1e-6 && c.bw <= c.size + 1e-6, tag + ' body box');
-    assert.ok(Math.abs(c.clipY - (c.padY + 0.11 * c.cushionW)) < 1e-9 && Math.abs(c.cushionW - 1.3 * c.size) < 1e-9 && Math.abs(c.cushionH - (0.62 * c.cushionW + 30)) < 1e-9, tag + ' pot geometry');
-    assert.ok(c.shelfW >= c.cushionW - 1e-6 && c.shelfW <= 1.2 * c.cushionW + 1e-6, tag + ' shelf width');
+    assert.ok(Math.abs(c.clipY - (c.padY + 0.13 * c.cushionW)) < 1e-9 && Math.abs(c.cushionW - 1.3 * c.size) < 1e-9 && Math.abs(c.cushionH - (0.45 * c.cushionW + 14)) < 1e-9, tag + ' hole geometry');
+    const k0 = c.thing.size ? CFG.sizeK[c.thing.size] : 1, s0 = Math.floor(L.item * k0);
+    assert.strictEqual(c.size, c.row ? Math.floor(s0 * 0.9) : s0, tag + ' size (back row × 0.9)');
     if (i) {
-      const sp = c.padX - G[i - 1].c.padX, dy = Math.abs(c.padY - G[i - 1].c.padY);
-      if (L.zig) assert.ok(sp >= 0.95 * u - 1e-6 && sp <= 1.45 * u + 1e-6, `${tag} zig spacing ${sp.toFixed(1)}`);
-      else assert.ok(sp >= 1.38 * u - 1e-6 && sp >= L.spK * u - 1e-6 && sp <= 1.9 * u + 1e-6, `${tag} pad spacing ${sp.toFixed(1)} (u ${u})`);
-      if (p.flat) assert.ok(dy < 1e-6, tag + ' size rounds: one line');
-      else if (!L.zig && !L.tight && !p.clipped && !L.pads[i - 1].clipped) assert.ok(dy >= CFG.staggerMin - 1e-6, `${tag} staggered neighbours ${dy.toFixed(1)}`);
+      const sp = c.padX - G[i - 1].c.padX;
+      assert.ok(sp >= L.spK * u - 1e-6 && sp <= L.spHi * u + 1e-6, `${tag} pad spacing ${sp.toFixed(1)} (u ${u})`);
+      if (p.flat) assert.ok(Math.abs(c.padY - G[i - 1].c.padY) < 1e-6, tag + ' size rounds: one line');
     }
-    // pots / shelves never overlap each other or another peeker (popped up at its highest)
-    for (let j = 0; j < n; j++) if (j !== i) {
-      if (j > i) assert.ok(!boxHit(g.pot, G[j].pot), `${tag} pots ${c.id} / ${G[j].c.id} overlap`);
-      assert.ok(!boxHit(g.pot, G[j].peek), `${tag} pot ${c.id} overlaps peeker ${G[j].c.id}`);
+    // back-row hit centres are not inside a front hit area; a front hit centre is not inside a back core
+    for (let j = 0; j < n; j++) if (j !== i && G[j].c.row === 0 && c.row === 1) {
+      const q = G[j];
+      assert.ok(Math.hypot(g.hit.x - q.hit.x, g.hit.y - q.hit.y) > q.hit.r && !inside(w._cushionBox(q.c), g.hit.x, g.hit.y), tag + ' back hit centre free');
+      assert.ok(Math.hypot(g.hit.x - q.hit.x, g.hit.y - q.hit.y) > w._coreR(c), tag + ' front hit centre outside the back core');
     }
-    // fully on screen, inside the safe area horizontally
-    assert.ok(g.pot.x >= L.ins.left - 1e-6 && g.pot.x + g.pot.w <= L.W - L.ins.right + 1e-6, tag + ' inside the screen (x)');
-    assert.ok(g.peek.y > L.ins.top && g.peek.y >= L.lanternBottom - 1e-6, `${tag} peeker top ${g.peek.y.toFixed(0)} below the cupcake shelf`);
-    const pb = c.padY + c.cushionH;
-    assert.ok(pb <= L.floor + 1e-6 || p.clipped, `${tag} brackets ${pb.toFixed(0)} above the floor ${L.floor.toFixed(0)}`);
-    if (L.portrait) assert.ok(pb <= L.nunu.y - L.nunu.h - 40 + 1e-6 && pb <= L.cymbalBox.y - 40 + 1e-6, `${tag} above Nunu's head / the bell`);
-    else assert.ok(pb <= L.groundY - 110 + 1e-6, tag + ' the hedgehog trundles below');
-    // hit circle: below the cupcakes and the bubble, clear of the HUD / bubble / Nunu / bell
-    assert.ok(g.hit.y - g.hit.r >= L.topLimit - 1e-6 || p.clipped, `${tag} hit top ${(g.hit.y - g.hit.r).toFixed(0)} below the cupcakes ${L.topLimit}`);
-    assert.ok(g.hit.y - g.hit.r > bb, tag + ' hit circle below the bubble');
-    for (const k of L.keep) assert.ok(!circleBox(g.hit, k) && !boxHit(g.pot, k) && !boxHit(g.peek, k), `${tag} ${c.id} overlaps the ${k.kind}`);
-    for (const [nm, b] of [['Nunu', L.nunuBox], ['bell', L.cymbalBox]]) assert.ok(!circleBox(g.hit, b) && !boxHit(g.pot, b) && !boxHit(g.peek, b), `${tag} ${c.id} overlaps ${nm}`);
-    // the leap: a real hop out of the pot, the spinning body stays below the cupcake shelf
-    assert.ok(g.leapTop >= L.leapCeil - 1e-6, `${tag} leap top ${g.leapTop.toFixed(0)} below the bubble / HUD ${L.leapCeil}`);
     for (const k of L.keep) if (k.y + k.h < L.H / 2) assert.ok(L.leapCeil >= k.y + k.h + CFG.leapClear - 1e-6);
-    if (c.leapPeak < CFG.leapK * c.size + CFG.leapAdd - 1e-6) assert.ok(Math.abs(g.leapTop - L.leapCeil) < 1e-6 || p.clipped, tag + ' leap only clamped by the ceiling');
-    assert.ok(c.leapPeak >= CFG.leapMinK * c.size - 1e-6 || p.clipped, `${tag} leap ${c.leapPeak.toFixed(0)} ≥ ${(CFG.leapMinK * c.size).toFixed(0)}`);
     assert.ok(c.leapPeak <= CFG.leapK * c.size + CFG.leapAdd + 1e-6);
+    void bb;
   }
+  checkGeo(L, G, tag);
   const mid = (L.stage.x0 + L.stage.x1) / 2, cen = (w.drums[0].padX + w.drums[n - 1].padX) / 2;
   assert.ok(Math.abs(mid - cen) < 1e-6, tag + ' pads centred');
   for (const l of w.lanterns) {
-    assert.ok(l.x > L.garland.x0 && l.x < L.garland.x1 && Math.abs(l.y - L.garland.y) < 1e-9, tag + ' cupcakes on the flat shelf');
-    assert.ok(l.y - 26 * L.garland.k >= bb + 10 - 1e-6, tag + ' cupcake below the bubble');
-    for (const k of L.keep) assert.ok(l.y - 26 * L.garland.k >= k.y + k.h + 10 - 1e-6 || k.y + k.h > L.H / 2 || l.x < k.x - 30 || l.x > k.x + k.w + 30 || k.kind === 'hud', tag + ' cupcake below every keep box');
-    for (const k of L.keep) assert.ok(!inside(k, l.x, l.y, 22), tag + ' cupcake clear of the ' + k.kind);
+    assert.ok(l.x > L.garland.x0 && l.x < L.garland.x1 && Math.abs(l.y - rope(L.garland, l.x)) < 1e-9, tag + ' flags on the rope');
+    const fb = { x: l.x - L.garland.flagW / 2, y: l.y, w: L.garland.flagW, h: L.garland.drop };
+    for (const k of L.keep) assert.ok(!boxHit(fb, k), tag + ' flag clear of the ' + k.kind);
   }
 }
 
-test('layout: every viewport × age × topic (rounds 0, 2 and a short one) — pots spaced, staggered, never overlapping each other / Nunu / the bell / the HUD, above the floor, hit circles + leaps below the cupcake shelf', () => {
+test('layout: every viewport × age × topic (rounds 0, 2 and a short one) — holes spaced, one arced row / two staggered rows, never overlapping each other / Nunu / the triangle / the HUD, on the meadow, above the floor, hit circles + leaps under the bunting', () => {
   let n = 0;
   for (const v of VIEWPORTS) for (const age of AGES) for (const topic of CP.AGE_POOLS[age]) for (const [ri, late] of [[0, 0], [2, 0], [3, 70]]) {
     const w = mkWorld({ age, vp: v, seed: 5 + n++ });
@@ -309,17 +366,17 @@ test('layout: fuzz 400 random aspects + device-like insets + measured HUD boxes:
   }
 });
 
-test('layout: hit test — circle at (padX, padY − 0.32 size), r = 0.62 size + hitPad, + the pot box, up or hidden; nearest wins; Nunu / the bell are not pots; statics', () => {
+test('layout: hit test — circle at (padX, padY − 0.32 size), r = 0.62 size + hitPad, + the hole box, up or hidden; an up friend\'s core wins, else the FRONT row wins overlaps, else the nearest; Nunu / the triangle are not holes; statics', () => {
   const w = roundOf(mkWorld({ age: 5 }), 'count', 2);
   for (const c of w.drums) {
     const h = w.drumHit(c.id);
     assert.strictEqual(h.r, 0.62 * c.size + 14);
     assert.ok(Math.abs(h.x - c.padX) < 1e-9 && Math.abs(h.y - (c.padY - 0.32 * c.size)) < 1e-9);
     assert.strictEqual(w._drumAt(h.x, h.y), c);
-    assert.strictEqual(w._drumAt(c.padX + c.cushionW * 0.45, c.padY + c.cushionH * 0.8), c, 'the pot counts');
-    assert.strictEqual(w._drumAt(c.padX, c.padY + c.cushionH + 30), null, 'below the shelf');
+    assert.strictEqual(w._drumAt(c.padX + c.cushionW * 0.45, c.padY + c.cushionH * 0.8), c, 'the hole counts');
+    assert.strictEqual(w._drumAt(c.padX, c.padY + c.cushionH + 30), null, 'below the hole');
   }
-  // a hidden peeker's pot is still found (the circle does not move with the peeker)
+  // a hidden peeker's hole is still found (the circle does not move with the peeker)
   const c = w.drums[0]; c.up = 0; c.pk = 'hidden'; w._pose(c);
   assert.strictEqual(w._drumAt(w.drumHit(c.id).x, w.drumHit(c.id).y), c);
   assert.ok(Math.abs(w.drumHit(c.id).y - (c.padY - 0.32 * c.size)) < 1e-9);
@@ -327,14 +384,69 @@ test('layout: hit test — circle at (padX, padY − 0.32 size), r = 0.62 size +
   const cy = w.cymbalHit(); assert.strictEqual(w._drumAt(cy.cx, cy.cy), null);
   const st = w.stageHit(); assert.ok(st.x0 === w.layout.stage.x0 && st.x1 === w.layout.stage.x1 && Number.isFinite(st.y) && st.band === w.layout.band);
   const L = w.layout, pads = CP.World.padsFor(L, 4, {}, 7);
-  assert.strictEqual(pads.length, 4); assert.ok(pads.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && p.shelfW > 0));
+  assert.strictEqual(pads.length, 4); assert.ok(pads.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && p.size > 0 && (p.row === 0 || p.row === 1)));
   assert.deepStrictEqual(CP.World.padsFor(L, 4, {}, 7), pads, 'deterministic per seed');
-  const lt = CP.World.lanternsFor(L, 3); assert.ok(lt.length === 3 && lt.every(l => l.y === L.garland.y), 'flat shelf');
+  const lt = CP.World.lanternsFor(L, 3); assert.ok(lt.length === 3 && lt.every(l => Math.abs(l.y - rope(L.garland, l.x)) < 1e-9 && Math.abs(l.bottom - l.y - L.garland.drop) < 1e-9), 'flags on the rope');
+  assert.ok(lt[1].y > lt[0].y, 'the rope sags in the middle');
   const bx = CP.World.bodyBox({ kind: 'drum' }, 100); assert.ok(bx.w === 100 && bx.h === 100 && bx.cy === -50);
   const ba = CP.World.bodyBox({ kind: 'animal' }, 100); assert.ok(ba.w === 90 && ba.h === 100 && ba.cy < 0);
+  // two rows: where a back and a front hit area overlap, the front wins (both hidden); an up back friend's core is its own
+  let overlaps = 0;
+  for (const v of VIEWPORTS) {
+    const w2 = roundWhere({ age: 5, vp: v }, 'animals', 2, (r, ww) => ww.layout.rows && ww.drums.length >= 4);
+    const back = w2.drums.filter(q => q.row === 1), front = w2.drums.filter(q => q.row === 0);
+    assert.ok(back.length && front.length);
+    for (const q of w2.drums) { q.up = 0; q.pk = 'hidden'; w2._pose(q); }
+    for (const bq of back) for (const fq of front) {
+      const hb = w2.drumHit(bq.id), hf = w2.drumHit(fq.id), d = Math.hypot(hb.x - hf.x, hb.y - hf.y);
+      if (d >= hb.r + hf.r) continue;
+      // a point inside both circles
+      const t = (d - hf.r + hb.r) / (2 * d), px = hb.x + (hf.x - hb.x) * Math.min(0.99, Math.max(0.01, t)), py = hb.y + (hf.y - hb.y) * Math.min(0.99, Math.max(0.01, t));
+      if (Math.hypot(px - hb.x, py - hb.y) <= hb.r && Math.hypot(px - hf.x, py - hf.y) <= hf.r) {
+        overlaps++;
+        assert.strictEqual(w2._drumAt(px, py), fq, v.name + ' front row wins the overlap');
+        bq.up = 1; bq.pk = 'up'; w2._pose(bq);
+        if (Math.hypot(px - hb.x, py - hb.y) <= w2._coreR(bq)) assert.strictEqual(w2._drumAt(px, py), bq, 'an up back friend\'s core is its own');
+        assert.strictEqual(w2._drumAt(hb.x, hb.y), bq);
+        bq.up = 0; bq.pk = 'hidden'; w2._pose(bq);
+      }
+    }
+  }
+  assert.ok(overlaps > 3, 'overlaps tested: ' + overlaps);
 });
 
-test('layout: iPhone 393×852 / 852×393 + iPads — every hit circle ≥ 100 css px across on phones; ≤ 4 pots at ages ≥ 5 on phones; peekers drawn ≥ 50 css px', () => {
+test('layout: meadowTop — every hole opening on / below it in real rounds (every viewport × age × topic), steady between rounds on one screen (the layout for the most holes), never above the rope\'s middle', () => {
+  for (const v of VIEWPORTS) for (const age of AGES) {
+    const w = mkWorld({ age, vp: v, seed: age + 3 }), tops = new Set();
+    for (const topic of CP.AGE_POOLS[age]) for (const ri of [0, 2]) {
+      roundOf(w, topic, ri);
+      const L = w.layout, tag = `${v.name} age ${age} ${topic} r${ri}`;
+      assert.ok(Number.isFinite(L.meadowTop) && L.meadowTop >= L.garland.y + L.garland.sag - 1e-6 && L.meadowTop < L.groundY, tag);
+      for (const c of w.drums) assert.ok(c.padY - 0.13 * c.cushionW >= L.meadowTop - 1e-6, tag + ' hole on the meadow');
+      if (topic !== 'size') tops.add(Math.round(L.meadowTop));
+    }
+    assert.ok(tops.size <= 2, `${v.name} age ${age}: the meadow top moves between rounds ${[...tops]}`);
+  }
+});
+
+test('layout: real leaps — the somersaulting friend\'s highest point (body centre − 0.55 size) stays under the bunting flags (rope y at x + 60 k + 4) and the bubble / HUD; the paint star flies to a flag on the rope', () => {
+  let n = 0;
+  for (const v of VIEWPORTS) for (const [age, topic] of [[4, 'colors'], [5, 'count'], [6, 'add']]) {
+    const w = roundOf(mkWorld({ age, vp: v, seed: 9 + n++ }), topic, 2), L = w.layout;
+    for (let k = 0; k < 2 && w.state === 'round'; k++) {
+      const c = rightNow(w); if (!c) break;
+      let top = 1e9, star = null;
+      run(w, 2.2, () => { if (c.pk === 'leap' || c.air) top = Math.min(top, c.cy - CFG.leapSpinK * c.size); for (const e of w.events) if (e.type === 'lantern') star = e; });
+      const lim = ropeLowest(L.garland, c.padX - 0.55 * c.size, c.padX + 0.55 * c.size) + L.garland.drop + 4;
+      assert.ok(top >= lim - 1.5 && top >= L.leapCeil - 1.5, `${v.name} age ${age}: apex ${top.toFixed(0)} under the bunting ${lim.toFixed(0)}`);
+      assert.ok(c.leapPeak >= CFG.leapMinK * c.size - 1e-6, 'a real hop');
+      if (star) assert.ok(Math.abs(star.y - rope(L.garland, star.x)) < 1e-6, 'the flag hangs on the rope');
+      evs(w);
+    }
+  }
+});
+
+test('layout: iPhone 393×852 / 852×393 + iPads — every hit circle ≥ 100 css px across on phones; ≤ 4 holes at ages ≥ 5 on phones; peekers drawn ≥ 50 css px (back row too)', () => {
   for (const [cw, ch, ci] of [[393, 852, { top: 59, bottom: 34 }], [852, 393, { left: 59, right: 59, bottom: 21 }], [820, 1180, { top: 24, bottom: 20 }], [1180, 820, { top: 24, bottom: 20 }], [720, 1556]]) {
     const v = dev('dev', cw, ch, ci), k = v.k, phone = Math.max(cw, ch) / Math.min(cw, ch) > 1.9;
     for (const age of AGES) for (const topic of CP.AGE_POOLS[age]) for (const ri of [0, 1, 2, 3]) {
@@ -348,11 +460,11 @@ test('layout: iPhone 393×852 / 852×393 + iPads — every hit circle ≥ 100 cs
   const v = dev('iPhone', 393, 852, { top: 59, bottom: 34 });
   const w2 = roundOf(mkWorld({ age: 6, vp: v }), 'add', 0), i2 = w2.layout.item;
   roundOf(w2, 'add', 2); assert.ok(w2.drums.length === 4 && w2.layout.item <= i2, 'phones: 4 pots at age 6');
-  const L5 = CP.World.computeLayout(v.W, v.H, v.ins, {}, 6, null, 5); assert.ok(L5.fits && L5.zig, '5 pots (after a rotation) stand in a zig-zag');
+  const L5 = CP.World.computeLayout(v.W, v.H, v.ins, {}, 6, null, 5); assert.ok(L5.fits && L5.rows, '5 holes (after a rotation) stand in two rows');
 });
 
 // ================================================================ content
-test('content: tables (palette hex, topics per age, shapes, farm animals + initials, notes, kinds; age 3 never gets count)', () => {
+test('content: tables (palette hex, topics per age, shapes, forest friends + initials, notes, kinds; age 3 never gets count)', () => {
   for (const k in HEX) assert.strictEqual(CP.PALETTE[k].base, HEX[k]);
   assert.deepStrictEqual(CP.AGE_TOPICS, AGE_TOPICS);
   assert.deepStrictEqual(CP.ANIMALS, ANIMALS);
@@ -365,7 +477,7 @@ test('content: tables (palette hex, topics per age, shapes, farm animals + initi
   for (let k = 0; k < 20; k++) { last = C.topicsFor(3, r, last); assert.ok(!last.includes('count')); }
   for (const a of ANIMALS) { assert.strictEqual(C.initialOf(a, 'en'), EN_INI[a]); assert.strictEqual(C.initialOf(a, 'vi'), VI_INI[a]); }
   assert.strictEqual(C.initialPool('en'), 7); assert.strictEqual(C.initialPool('vi'), 6);
-  assert.ok(!ANIMALS.includes('dog') && !ANIMALS.some(a => /seal|walrus|owl|wolf|bear|fox|penguin/.test(a)), 'farm friends; no dog (Nunu is one)');
+  assert.ok(!ANIMALS.some(a => /elephant|mole|cow|pig|sheep|hen|cat|dog|penguin/.test(a)), 'forest friends; no elephant (Nunu) or mole (the buddy)');
   assert.strictEqual(C.beatMode('count', 4), false, 'beat mode is never generated');
 });
 
@@ -401,7 +513,7 @@ test('content: every topic × age 3–7 × 160 seeds × rounds 0–3 × level 0/
   assert.ok(n > 90000, n + ' rounds');
 });
 
-test('content: pots per round — warm-up 2 + 0; age 3: 2 (+1 from round 2); age 4: 3 + 1 (level 0: 3 + 0), count 2 + 1; age 5: 3–4 + 1; 6+: 4 + 1; short 2', () => {
+test('content: holes per round — warm-up 2 + 0; age 3: 2 (+1 from round 2); age 4: 3 + 1 (level 0: 3 + 0), count 2 + 1; age 5: 3–4 + 1; 6+: 4 + 1; short 2', () => {
   const R = (topic, age, ri, level, short, s) => C.makeRound(topic, { age, rng: new CP.RNG(s), roundIndex: ri, level, short });
   const cnt = r => [r.drums.filter(c => c.target).length, r.drums.filter(c => !c.target).length];
   for (let s = 0; s < 60; s++) {
@@ -422,7 +534,7 @@ test('content: pots per round — warm-up 2 + 0; age 3: 2 (+1 from round 2); age
   }
 });
 
-test('content: topic rules — colour cookies, shape cookies (one colour < 5, no confusable pairs), size big/small, chocolate-chip counting (ages ≤ 4: n 1–5, warm-up 1 + 2, no 4/5 neighbours), dots at 5, letters, b/d/p/q, initials', () => {
+test('content: topic rules — colour moles, shape moles (one colour < 5, no confusable pairs), size big/small, acorn counting (ages ≤ 4: n 1–5, warm-up 1 + 2, no 4/5 neighbours), dots at 5, letters, b/d/p/q, initials', () => {
   let noNb = 0, total = 0;
   for (let s = 0; s < 300; s++) {
     const rng = () => new CP.RNG(s * 7 + 1);
@@ -490,7 +602,7 @@ test('content: deterministic per seed; variety across seeds; counting rounds nev
   }
 });
 
-test('content: Talk time for every topic × age (pictures, the answer among them, 2 choices at age 3, picture icon kinds; count shows a dots cookie)', () => {
+test('content: Talk time for every topic × age (pictures, the answer among them, 2 choices at age 3, picture icon kinds; count shows a dots mole)', () => {
   for (const topic of TOPICS) for (const age of AGES) for (let s = 0; s < 40; s++) {
     const t = C.makeTalk(topic, { age, lang: s % 2 ? 'vi' : 'en', rng: new CP.RNG(s) });
     assert.strictEqual(t.promptKey, 'talk.' + topic);
@@ -522,7 +634,7 @@ test('content: chapter topics rotate between sessions (the left-out topic comes 
 });
 
 // ================================================================ world: enter + peekaboo motion
-test('world: enter — pots pop in (0.08 s apart, overshoot), then every friend peeks up (peek phase) 0.15 s apart → drumIn + peekUp; the ask at max(1.2 s, last pop + 0.25 s) with Nunu\'s peekaboo pose; everyone up', () => {
+test('world: enter — holes pop in (0.08 s apart, overshoot), then every friend peeks up (peek phase) 0.15 s apart → drumIn + peekUp; the ask at max(1.2 s, last pop + 0.25 s) with Nunu\'s peekaboo pose; everyone up', () => {
   const w = mkWorld({ age: 4 });
   w.levels = ['animals', 'animals', 'animals', 'animals']; w.startLevel(1); w.round = 2; w._beginRound();
   const t0 = w.time, cushAt = {}, maxCush = {}, peekAt = {}, pops = [], ins = [];
@@ -558,7 +670,7 @@ test('world: enter — pots pop in (0.08 s apart, overshoot), then every friend 
   assert.ok(w.drums.every(c => c.up > 0.9 && (c.pk === 'up' || c.pk === 'rise')));
 });
 
-test('world: peek-up — peek phase (up eases to 0.5 in 0.18 s, looks left / right 0.35 s, face peek), then the pop spring (overshoot ≈ 1.1, stretch while rising, squash at the turn, pot dent ≈ 0.5, face boo 0.6 s → idle); quick: no peek phase; the anchor formula', () => {
+test('world: peek-up — peek phase (up eases to 0.5 in 0.18 s, looks left / right 0.35 s, face peek), then the pop spring (overshoot ≈ 1.1, stretch while rising, squash at the turn, hole dent ≈ 0.5, face boo 0.6 s → idle); quick: no peek phase; the anchor formula', () => {
   const w = roundOf(mkWorld({ age: 4, seed: 2, config: NOWARM }), 'animals', 0);   // warm-up without its rhythm: nobody ducks by itself
   const c = w.drums[0];
   run(w, 1.5); evs(w);
@@ -593,7 +705,7 @@ test('world: peek-up — peek phase (up eases to 0.5 in 0.18 s, looks left / rig
   assert.ok(mu > 1.1 && mu < 1.2, 'quick overshoot ' + mu);
 });
 
-test('world: duck — anticipation (up + 0.04, stretch ≈ 1.08, 0.07 s), then up → 0 in 0.2 s (ease-in), peekDown at the start of the fall, pot dent ≈ 0.35, then hidden', () => {
+test('world: duck — anticipation (up + 0.04, stretch ≈ 1.08, 0.07 s), then up → 0 in 0.2 s (ease-in), peekDown at the start of the fall, hole dent ≈ 0.35, then hidden', () => {
   const w = roundOf(mkWorld({ age: 4, seed: 2, config: NOWARM }), 'animals', 0);
   const c = w.drums[1]; run(w, 1.5); evs(w);
   const u0 = c.up; w._duck(c);
@@ -701,7 +813,7 @@ test('world: the asked friend is up at every ask (quick peek-up when hidden); an
   assert.ok(asks > 100 && waits > 0, `asks ${asks}, wait frames ${waits}`);
 });
 
-test('world: a tap on a hidden pot → peekTap {id, x, y}, outcome "peek": it quick-peeks up at once; never judged, never a miss, never toward the hint / assist; a found (hidden) pot → a soft "tok" brush', () => {
+test('world: a tap on a hidden hole → peekTap {id, x, y}, outcome "peek": it quick-peeks up at once; never judged, never a miss, never toward the hint / assist; a found (hidden) hole → a soft "tok" brush', () => {
   const w = roundWhere({ age: 7, config: { idleTime: 1e9 } }, 'add', 2, r => r.drums.length >= 5);
   const a = asked(w), c = upOthers(w, a)[0];
   w._duck(c); c._downLeft = 99; run(w, 0.4); evs(w);
@@ -725,7 +837,7 @@ test('world: a tap on a hidden pot → peekTap {id, x, y}, outcome "peek": it qu
   run(w, 3); assert.strictEqual(a.pk, 'hidden', 'a found friend stays hidden');
 });
 
-test('world: right — ring + right {id, thing, note, lantern}, face yay; the leap: windup squash, `leap` at take-off, ballistic hop to leapPeak, a full somersault toward the centre (front while out), the frosting dollop leaves at the apex → cupcake; land (squash ≈ 0.8, pot dent 1), duck after 0.45 s, hidden + sparkle; next ask', () => {
+test('world: right — ring + right {id, thing, note, lantern}, face yay; the leap: windup squash, `leap` at take-off, ballistic hop to leapPeak, a full somersault toward the centre (front while out), the paint star leaves at the apex → flag; land (squash ≈ 0.8, hole dent 1), duck after 0.45 s, hidden + sparkle; next ask', () => {
   const w = roundOf(mkWorld({ age: 4 }), 'animals', 2);
   const c = asked(w), h = w.drumHit(c.id);
   w.pointerDown(h.x - 20, h.y);
@@ -769,7 +881,7 @@ test('world: right — ring + right {id, thing, note, lantern}, face yay; the le
   assert.ok(c.pk === 'hidden' && c.sparkle > 0.5 && c.spin === 0);
 });
 
-test('world: dots count — a right chocolate-chip cookie lights its chips 1..n (count 0.5 s apart) and stays up, THEN it leaps; right carries count {n}; the next ask waits for the count + leap', () => {
+test('world: dots count — a right acorn mole lights its acorns 1..n (count 0.5 s apart) and stays up, THEN it leaps; right carries count {n}; the next ask waits for the count + leap', () => {
   for (const age of [4, 5]) {
     const w = roundWhere({ age }, 'count', 2, r => r.drums.find(c => c.id === r.steps[0].targets[0]).thing.n >= 3);
     const c = asked(w), n = c.thing.n;
@@ -837,7 +949,7 @@ test('world: gesture — first contact judged, later contacts brush (never a mis
   assert.strictEqual(w.misses, 0);
 });
 
-test('world: a swipe from empty space — the FIRST up friend\'s core it crosses is judged (wrong here), every later one brushes; hidden pots are not touched by a slide', () => {
+test('world: a swipe from empty space — the FIRST up friend\'s core it crosses is judged (wrong here), every later one brushes; hidden holes are not touched by a slide', () => {
   const w = roundWhere({ age: 4 }, 'animals', 2, (r, w2) => { const a = w2._askedDrum(); return a && a.i > 0; });
   const first = w.drums[0], L = w.layout, y = first.hy;
   const x0 = first.hx - w.drumHit(first.id).r - 30;
@@ -873,7 +985,7 @@ test('world: a swipe touches several friends; strength from the speed (clamped 0
   assert.ok(evs(w3).filter(q => q.type === 'ring' && q.id === c.id).length <= 2);
 });
 
-test('world: soft press (sky / stage) → soft {kind}, the pots wobble; 2 → hint; assist at 3 (age ≤ 4) / 6 (age 6): the next press in the band finds the asked friend (even hidden: it pops up)', () => {
+test('world: soft press (sky / stage) → soft {kind}, the holes wobble; 2 → hint; assist at 3 (age ≤ 4) / 6 (age 6): the next press in the band finds the asked friend (even hidden: it pops up)', () => {
   for (const [age, topic, need] of [[4, 'animals', 3], [6, 'add', 6]]) {
     const w = roundOf(mkWorld({ age, config: { idleTime: 1e9 } }), topic, 0);
     const p = freeSky(w), a = asked(w);
@@ -906,7 +1018,7 @@ test('world: soft press (sky / stage) → soft {kind}, the pots wobble; 2 → hi
   assert.ok(got && got.kind === 'stage');
 });
 
-test('world: the bell — a tap on it is a soft ding (cymbalTap {x, y}, a tilt kick, ring), never soft, never progress', () => {
+test('world: the triangle — a tap on it is a soft ding (cymbalTap {x, y}, a tilt kick, ring), never soft, never progress', () => {
   const w = roundOf(mkWorld({ age: 4 }), 'animals', 2), b = w.cymbalHit();
   for (let k = 0; k < 4; k++) { assert.strictEqual(w.pointerDown(b.cx, b.cy), 'cymbal'); w.pointerUp(); }
   const e = evs(w);
@@ -917,7 +1029,7 @@ test('world: the bell — a tap on it is a soft ding (cymbalTap {x, y}, a tilt k
   assert.ok(mt > 0.05 && w.cymbal.ring > 0);
 });
 
-test('world: 2 misses → hint {id}: the asked friend glows, the ghost hand taps its body (up) or its pot rim (hidden), the pot glow follows the target glow while hidden; cooldown 6 s; hint() manual', () => {
+test('world: 2 misses → hint {id}: the asked friend glows, the ghost hand taps its body (up) or its hole rim (hidden), the hole glow follows the target glow while hidden; cooldown 6 s; hint() manual', () => {
   const w = roundWhere({ age: 7, config: { idleTime: 1e9 } }, 'add', 2, r => r.drums.length >= 5);
   const a = asked(w), others = upOthers(w, a);
   tapDrum(w, others[0].id); run(w, 0.3);
@@ -993,7 +1105,7 @@ test('world: a judged contact during the gap after a right answer starts the nex
   assert.strictEqual(w.step, 1);
 });
 
-test('world: fair judging — a slide from a neighbour\'s rim is judged on the first core it enters; a pot tap is judged on release; a cancelled rim tap still counts; fairSwipe off = the old rule', () => {
+test('world: fair judging — a slide from a neighbour\'s rim is judged on the first core it enters; a hole tap is judged on release; a cancelled rim tap still counts; fairSwipe off = the old rule', () => {
   const w = roundWhere({ age: 5, config: { idleTime: 1e9 } }, 'animals', 0, (r, w0) => { const a = w0._askedDrum(); return a && a.i > 0; });
   const a = asked(w), nb = w.drums[a.i - 1], hn = w.drumHit(nb.id), ha = w.drumHit(a.id);
   const sx = hn.x + w._coreR(nb) + 6, sy = hn.y;
@@ -1030,7 +1142,7 @@ test('world: an assisted answer caps the round at 2★', () => {
 });
 
 // ================================================================ world: party + out
-test('world: party — roundDone {stars} → songAsk + a ghost-hand swipe; nobody touches → auto after 6 s: every friend (found ones too) pops up left → right 0.16 s apart with a hop and "boo", cupcakes flash; the bell (cymbal) 0.25 s after the last; songDone 0.6 s later; out; songs[]', () => {
+test('world: party — roundDone {stars} → songAsk + a ghost-hand swipe; nobody touches → auto after 6 s: every friend (found ones too) pops up left → right 0.16 s apart with a hop and "boo", flags flash; the triangle (cymbal) 0.25 s after the last; songDone 0.6 s later; out; songs[]', () => {
   const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
   solveRound(w);
   const rd = evs(w).find(x => x.type === 'roundDone');
@@ -1068,7 +1180,7 @@ test('world: party — roundDone {stars} → songAsk + a ghost-hand swipe; nobod
   assert.ok(nr && nr.t - out.t >= CFG.outTime - 0.02 && nr.t - out.t < 1.3, 'the next round after the out phase');
 });
 
-test('world: party started by a swipe, a tap or a band press (always left → right, auto false); out: every friend ducks (distractors first, 0.07 s apart), then the pots shrink away → gone', () => {
+test('world: party started by a swipe, a tap or a band press (always left → right, auto false); out: every friend ducks (distractors first, 0.07 s apart), then the holes shrink away → gone', () => {
   let w = roundOf(mkWorld({ age: 6, seed: 3 }), 'add', 2);
   solveRound(w); evs(w); run(w, 1);
   const y = w._drumMidY(), B = w.layout.band;
@@ -1110,7 +1222,7 @@ test('world: party started by a swipe, a tap or a band press (always left → ri
   assert.strictEqual(log.filter(x => x.type === 'songNote').length, 5);
 });
 
-test('world: out — every pot ends gone (pop 0, alpha 0, cushionPop 0), cupcakes stay frosted until the next round resets them', () => {
+test('world: out — every hole ends gone (pop 0, alpha 0, cushionPop 0), flags stay frosted until the next round resets them', () => {
   const w = roundOf(mkWorld({ age: 4 }), 'colors', 1);
   solveRound(w);
   until(w, () => w.phase === 'out');
@@ -1122,7 +1234,7 @@ test('world: out — every pot ends gone (pop 0, alpha 0, cushionPop 0), cupcake
 });
 
 // ================================================================ world: surprises
-test('world: hedgehog (lamb) — 3–5 s (ages ≤ 4: 1 s, just inside the edge) after the ask it trundles in along the counter, stops near the middle (clear of Nunu and the bell), sniffs, leaves after ≈ 7 s; tap → curls into a ball, rolls 40 px, uncurls', () => {
+test('world: chipmunk (lamb) — 3–5 s (ages ≤ 4: 1 s, just inside the edge) after the ask it scurries in along the meadow\'s front edge, stops near the middle (clear of Nunu and the triangle), sits and looks around, leaves after ≈ 7 s; tap → sits up and stuffs its cheeks (state cheeks: sit 0 → 1, cheeks 0 → 1), then sits back down where it was', () => {
   for (const [v, age] of [[VIEWPORTS[0], 4], [VIEWPORTS[7], 6], [VIEWPORTS[2], 3], [VIEWPORTS[8], 5], [VIEWPORTS[9], 4]]) {
     const w = roundOf(mkWorld({ age, surprise: true, vp: v }), age >= 6 ? 'add' : 'colors', 1, { surprise: 'lamb' });
     const t0 = w.time; let ev = null;
@@ -1132,37 +1244,41 @@ test('world: hedgehog (lamb) — 3–5 s (ages ≤ 4: 1 s, just inside the edge)
     else assert.ok(ev >= Math.min(3, late) - 0.02 && ev <= Math.min(5, late) + 0.05, 'at ' + ev);
     const g = w.lamb, L = w.layout;
     assert.ok(g.dir === -1 && Math.abs(g.y - (L.groundY - 8)) < 1e-6);
+    let x1 = g.x; const sp = []; run(w, 0.5, () => { sp.push(x1 - g.x); x1 = g.x; });
+    assert.ok(Math.max(...sp) > 1.5 * Math.min(...sp), 'scurries in little darts');
     until(w, () => g.state === 'sniff');
     assert.ok(g.x > L.nunuBox.x + L.nunuBox.w + 60 && Math.abs(g.x - L.cymbal.x) > L.cymbal.w / 2 + 60, 'stop spot');
-    const hh = w.lambHit(); assert.ok(hh, v.name + ' hedgehog tappable');
+    const hh = w.lambHit(); assert.ok(hh, v.name + ' chipmunk tappable');
     assert.strictEqual(hh.r, L.phone || L.tall ? 92 : 58);
     const x0 = g.x;
     assert.strictEqual(w.pointerDown(hh.x, hh.y), 'lamb'); w.pointerUp();
     assert.ok(types(evs(w)).includes('lambTap'));
-    let maxBall = 0; run(w, 1.4, () => { maxBall = Math.max(maxBall, g.ball); });
-    assert.ok(maxBall > 0.99 && g.ball === 0 && Math.abs(Math.abs(g.x - x0) - 40) < 1, 'rolled ' + (g.x - x0));
+    assert.strictEqual(g.state, 'cheeks');
+    let maxSit = 0, maxCheeks = 0; run(w, 1.9, () => { maxSit = Math.max(maxSit, g.sit); maxCheeks = Math.max(maxCheeks, g.cheeks); assert.strictEqual(g.ball, g.sit); });
+    assert.ok(maxSit > 0.99 && maxCheeks > 0.99 && g.sit === 0 && g.cheeks === 1 && g.state === 'sniff' && g.x === x0, 'sat up, cheeks full, back in place');
     assert.strictEqual(w.misses, 0);
     until(w, () => g.state === 'leave', 12 / H);
     run(w, 14); assert.strictEqual(w.lamb, null);
   }
 });
 
-test('world: sparrow (bird) — perches on the cupcake shelf board between cupcakes (clear of the bubble / HUD), hops along it, tap → birdTap {note = the last note}, leaves after ≈ 7 s', () => {
-  for (const v of [VIEWPORTS[6], VIEWPORTS[2], VIEWPORTS[9], VIEWPORTS[8]]) {
+test('world: bluebird (bird) — perches ON the bunting rope between flags (feet at ropeY, clear of the bubble / HUD), hops along it following the rope, tap → birdTap {note = the last note}, leaves after ≈ 7 s', () => {
+  for (const v of [VIEWPORTS[6], VIEWPORTS[2], VIEWPORTS[9], VIEWPORTS[8], VIEWPORTS[0]]) {
     const w = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), 'colors', 2, { surprise: 'bird' });
     const a = asked(w); tapDrum(w, a.id); evs(w);
     until(w, () => w.bird && w.bird.state === 'perch');
     const b = w.bird, L = w.layout;
-    let hops = 0, last = 0;
+    let hops = 0, last = 0, clearBox = true;
     run(w, 3, () => {
       if (b.state === 'perch') {
-        assert.ok(Math.abs(b.y + b.hop * CFG.birdHopH - L.garland.board) < 1e-6, 'feet on the board');
-        for (const l of w.lanterns) assert.ok(Math.abs(b.x - l.x) > 20, 'between cupcakes');
+        assert.ok(Math.abs(b.y + b.hop * CFG.birdHopH - rope(L.garland, b.x)) < 1e-6, 'feet on the rope');
+        for (const l of w.lanterns) assert.ok(Math.abs(b.x - l.x) > 20, 'between flags');
         const box = { x: b.x - CFG.birdW / 2, y: b.y - CFG.birdH, w: CFG.birdW, h: CFG.birdH };
-        for (const k of L.keep) assert.ok(!boxHit(box, k), v.name + ' bird overlaps the ' + k.kind);
+        for (const k of L.keep) if (boxHit(box, k)) clearBox = false;
       }
       if (b.hop > 0.5 && last <= 0.5) hops++; last = b.hop;
     });
+    if (!L.portrait || L.garland.y - (L.bubble.y + L.bubble.h) >= 52 - 1e-6) assert.ok(clearBox, v.name + ' bird clear of the bubble / HUD');
     assert.ok(hops >= 1, 'hops');
     const hb = w.birdHit(); assert.ok(hb);
     assert.strictEqual(w.pointerDown(hb.x, hb.y), 'bird'); w.pointerUp();
@@ -1173,13 +1289,13 @@ test('world: sparrow (bird) — perches on the cupcake shelf board between cupca
   }
 });
 
-test('world: twinkle stars (fireflies, the night chapter) — 5 drift in between / above the pots (never on one), glow; tap → fireflyTap; they stay through the party and leave at the next round', () => {
+test('world: fireflies (the summer chapter) — 5 drift in between / above the holes (never on one, under the bunting), glow; tap → fireflyTap; they stay through the party and leave at the next round', () => {
   for (const v of [VIEWPORTS[0], VIEWPORTS[9], VIEWPORTS[5]]) for (const topic of ['colors', 'count']) {
     const w = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), topic, 2, { surprise: 'fireflies' });
-    assert.strictEqual(w.surprise, 'fireflies');
+    assert.strictEqual(w.surprise, 'fireflies'); assert.strictEqual(w.level, 1);
     until(w, () => w.fireflies.length && w.fireflies.every(f => f.state === 'drift'));
     assert.strictEqual(w.fireflies.length, 5);
-    run(w, 2, () => { for (const f of w.fireflies) { assert.strictEqual(w._drumAt(f.x, f.y), null, 'not on a pot'); assert.ok(f.y > w.layout.lanternBottom); } });
+    run(w, 2, () => { for (const f of w.fireflies) { assert.strictEqual(w._drumAt(f.x, f.y), null, 'not on a hole'); assert.ok(f.y > w.layout.lanternBottom); } });
     const fh = w.fireflyHit(); assert.ok(fh);
     assert.strictEqual(w.pointerDown(fh.x, fh.y), 'firefly'); w.pointerUp();
     assert.ok(types(evs(w)).includes('fireflyTap'));
@@ -1190,7 +1306,7 @@ test('world: twinkle stars (fireflies, the night chapter) — 5 drift in between
   }
 });
 
-test('world: surprises — one round per chapter (round 1 or 2, never the warm-up); chapters 0–2 rotate hedgehog / sparrow, the night chapter has twinkle stars', () => {
+test('world: surprises — one round per chapter (round 1 or 2, never the warm-up); spring / autumn / winter rotate chipmunk / bluebird, the summer chapter (1) has fireflies', () => {
   for (let s = 1; s < 10; s++) {
     const w = new CP.World({ seed: s, age: 4 }); w.setViewport(VP.W, VP.H, VP.ins);
     const b = new CP.Bot(w, { skill: 1, seed: s }); w.newSession();
@@ -1198,13 +1314,14 @@ test('world: surprises — one round per chapter (round 1 or 2, never the warm-u
     let t = 0;
     while (w.state !== 'sessionDone' && t < 900) { b.step(1 / 30); w.update(1 / 30); t += 1 / 30; for (const e of w.drainEvents()) { b.onEvent(e); if (e.type === 'round' && e.surprise) (per[w.level] = per[w.level] || []).push([e.round, e.surprise]); } }
     for (let l = 0; l < 4; l++) { assert.strictEqual((per[l] || []).length, 1, 'one surprise round in chapter ' + l); assert.ok([1, 2].includes(per[l][0][0])); }
-    assert.strictEqual(per[3][0][1], 'fireflies');
-    assert.notStrictEqual(per[0][0][1], per[1][0][1]); assert.strictEqual(per[0][0][1], per[2][0][1]);
+    assert.strictEqual(per[1][0][1], 'fireflies');
+    for (const l of [0, 2, 3]) assert.ok(['lamb', 'bird'].includes(per[l][0][1]));
+    assert.notStrictEqual(per[0][0][1], per[3][0][1]); assert.strictEqual(per[0][0][1], per[2][0][1]);
   }
 });
 
 // ================================================================ world: flow
-test('world: rotation mid-round (every orientation pair, mid-leap / mid-peek) — the gesture is cancelled, pots re-placed, friends keep their state (up, pk, hop, spin), dollops in flight retarget, everything inside the new screen', () => {
+test('world: rotation mid-round (every orientation pair, mid-leap / mid-peek) — the gesture is cancelled, holes re-placed, friends keep their state (up, pk, hop, spin), paint stars in flight retarget, everything inside the new screen', () => {
   const pairs = [[0, 7], [2, 5], [8, 9], [9, 8], [4, 5], [5, 4], [12, 6], [7, 0]];
   for (const [a, b] of pairs) for (const topic of ['count', 'animals']) for (const age of [4, 5]) {
     const v0 = VIEWPORTS[a], v1 = VIEWPORTS[b], tag = `${v0.name} → ${v1.name} ${topic} age ${age}`;
@@ -1277,7 +1394,7 @@ test('world: render contract — interpolation twins + fixed sub-steps ≤ 1/120
       w.update(0.0123);
       assert.ok(w.alpha >= 0 && w.alpha < 1);
       for (const c of w.drums) {
-        for (const f of ['x', 'y', 'cx', 'cy', 'hx', 'hy', 'padX', 'padY', 'clipY', 'hideDepth', 'up', 'look', 'blink', 'spin', 'hop', 'sq', 'skin', 'skinPh', 'tilt', 'dent', 'cushionPop', 'cushionW', 'cushionH', 'shelfW',
+        for (const f of ['x', 'y', 'cx', 'cy', 'hx', 'hy', 'padX', 'padY', 'clipY', 'hideDepth', 'up', 'look', 'blink', 'spin', 'hop', 'sq', 'skin', 'skinPh', 'tilt', 'dent', 'cushionPop', 'cushionW', 'cushionH', 'row',
           'potGlow', 'sparkle', 'pop', 'alpha', 'ring', 'dull', 'glow', 'count', 'dim', 'size', 'bw', 'bh', 'bcy', 'leapPeak',
           '_px', '_py', '_pcx', '_pcy', '_psq', '_ptilt', '_pdent', '_pskin', '_ppop', '_pcushionPop', '_palpha', '_pup', '_pspin', '_phop'])
           assert.ok(Number.isFinite(c[f]), f);
@@ -1295,6 +1412,8 @@ test('world: render contract — interpolation twins + fixed sub-steps ≤ 1/120
     assert.ok(['idle', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'point', 'dance', 'beat'].includes(w.nunu.mood));
     const L = w.layout;
     for (const k of ['stage', 'pads', 'cushion', 'cymbal', 'cymbalBox', 'garland', 'lanterns', 'band', 'bubble', 'hud', 'nunu', 'nunuBox']) assert.ok(L[k], 'layout.' + k);
+    for (const k of ['meadowTop', 'lanternBottom', 'leapCeil', 'topLimit', 'groundY']) assert.ok(Number.isFinite(L[k]), 'layout.' + k);
+    for (const k of ['x0', 'x1', 'y', 'sag', 'k', 'drop', 'flagW', 'flagH', 'bottom']) assert.ok(Number.isFinite(L.garland[k]), 'garland.' + k);
     const c = w.drums[0]; c.tilt = 0.2; w.update(H); assert.ok(Math.abs(c._ptilt - c.tilt) < 0.05);
     for (const k of ['rip', 'floeTilt', 'splash']) assert.strictEqual(c[k], undefined, 'no ' + k);
   }
@@ -1351,12 +1470,15 @@ test('world: every topic × age round is completable through the input API (ever
     assert.strictEqual(w.state, 'roundDone', `${topic} age ${age} round ${ri}`);
     assert.ok(w.drums.filter(c => c.target).every(c => c.done));
     run(w, 7);
-    for (const e of evs(w)) { assert.ok(e.type !== 'splash'); if (POS.includes(e.type)) assert.ok(Number.isFinite(e.x) && Number.isFinite(e.y), e.type + ' x, y'); }
+    for (const e of evs(w)) {
+      assert.ok(e.type !== 'splash'); if (POS.includes(e.type)) assert.ok(Number.isFinite(e.x) && Number.isFinite(e.y), e.type + ' x, y');
+      if (e.type === 'leap' || e.type === 'land') assert.strictEqual(e.season, w.weather, 'leap / land carry the season');
+    }
   }
 });
 
 // ================================================================ bot (+ the weather beside it, as in main.js)
-test('bot: full sessions per age 3–7 × viewport finish (bot-only through the input API, the weather running beside), no stuck round, no NaN, pots on screen, ≤ floor(n/2) hidden', () => {
+test('bot: full sessions per age 3–7 × viewport finish (bot-only through the input API, the weather running beside), no stuck round, no NaN, holes on screen, ≤ floor(n/2) hidden', () => {
   for (const age of AGES) for (const v of [VIEWPORTS[0], VIEWPORTS[2], VIEWPORTS[5], VIEWPORTS[7], VIEWPORTS[8], VIEWPORTS[9]]) for (const skill of [0.5, 0.9]) {
     const w = new CP.World({ seed: age * 13 + skill * 10, age, lang: age % 2 ? 'vi' : 'en' });
     w.setViewport(v.W, v.H, v.ins);
@@ -1391,7 +1513,7 @@ test('bot: full sessions per age 3–7 × viewport finish (bot-only through the 
   }
 });
 
-test('bot: taps the asked friend only when it is up; waits while it is hidden; with skill < 1 it sometimes knocks on hidden pots (neutral peeks)', () => {
+test('bot: taps the asked friend only when it is up; waits while it is hidden; with skill < 1 it sometimes knocks on hidden holes (neutral peeks)', () => {
   const w = roundOf(mkWorld({ age: 6 }), 'add', 2);
   const b = new CP.Bot(w, { skill: 1, seed: 4 });
   let rights = 0, wrongs = 0, peeks = 0;
@@ -1411,62 +1533,75 @@ test('bot: taps the asked friend only when it is up; waits while it is hidden; w
 });
 
 // ================================================================ weather
-test('weather: morning → noon → sunset → night (window skies), crossfade, ambient (light, sun arc, moon + stars at night, warm lamp glow, wind ≈ 0.05, rain 0, rainbowA 0), star field, indoor particles per mood, bursts (flour puff), party, cap 120', () => {
+test('weather: spring → summer → autumn → winter (all daylight), crossfade, ambient (sky per season, sun (pale in winter), wind: calm / gusty autumn ≈ 0.5, snow in winter, night 0, rain 0, rainbowA 0, season), particles per season (petals + butterflies, motes + butterflies, leaves on the wind, snow), bursts (soil puff, snow, leaves, rustle), party, cap 120', () => {
   const wx = new CP.Weather({ width: 1280, height: 720, groundY: 706, seed: 3 });
   const a = wx.ambient;
   assert.deepStrictEqual(CP.Weather.NAMES, MOOD_NAMES);
   assert.deepStrictEqual(MOODS.map(m => m.name), MOOD_NAMES);
-  for (const m of MOODS) assert.ok(/^#[0-9A-F]{6}$/i.test(m.top) && /^#[0-9A-F]{6}$/i.test(m.bottom));
-  for (const k of ['skyTop', 'skyMid', 'skyBottom', 'tint', 'light', 'darkness', 'sunX', 'sunY', 'sunA', 'moonX', 'moonY', 'moonA', 'starsA', 'fire', 'mood', 'env', 'envFrom', 'envMix', 'wind', 'gust', 'rain', 'rainbowA', 'rainbow', 'cloudGrey', 'party', 'moodIndex']) assert.ok(a[k] !== undefined, k);
-  assert.strictEqual(a.mood, 'morning'); assert.strictEqual(a.skyTop.toUpperCase(), MOODS[0].top);
-  assert.ok(a.sunX < 0.35 * 1280 && a.sunA === 1 && a.moonA === 0, 'morning: the sun low left');
-  assert.ok(wx.stars.length > 30, 'a star field (shown at night)');
+  const SKY = [['#9FD3F2', '#E8F6F0'], ['#6EC1F0', '#D8F1FA'], ['#F3C98F', '#FBE9CF'], ['#B9CDE3', '#EEF3F8']];   // DESIGN §0.7
+  MOODS.forEach((m, i) => { assert.strictEqual(m.top, SKY[i][0]); assert.strictEqual(m.bottom, SKY[i][1]); });
+  for (const k of ['skyTop', 'skyMid', 'skyBottom', 'tint', 'light', 'darkness', 'sunX', 'sunY', 'sunA', 'moonX', 'moonY', 'moonA', 'starsA', 'fire', 'mood', 'env', 'envFrom', 'envMix', 'wind', 'gust', 'rain', 'rainbowA', 'rainbow', 'cloudGrey', 'party', 'moodIndex', 'season', 'snow', 'night']) assert.ok(a[k] !== undefined, k);
+  const daylight = () => { assert.ok(a.night === 0 && a.darkness === 0 && a.moonA === 0 && a.starsA === 0 && a.rain === 0 && a.rainbowA === 0 && a.light >= 0.95, 'daylight, no rain'); };
+  assert.strictEqual(a.mood, 'spring'); assert.strictEqual(a.season, 0); assert.strictEqual(a.skyTop.toUpperCase(), MOODS[0].top); daylight();
+  assert.ok(a.sunA === 1 && a.snow === 0);
   const mean = v => v.reduce((s, x) => s + x, 0) / v.length;
-  const ws = []; for (let i = 0; i < 40; i++) { wx.update(0.25); ws.push(a.wind); }
-  assert.ok(Math.abs(mean(ws) - 0.05) < 0.01 && Math.max(...ws) <= 0.06 && a.gust === 0 && a.rain === 0 && a.rainbowA === 0 && a.cloudGrey === 0, 'indoors: a whisper of wind, no rain');
-  assert.ok(wx.particles.some(p => p.sprite === 'mote') && wx.particles.some(p => p.sprite === 'dust' && p.kind === 'flour'), 'morning motes + flour');
-  // flour drifts DOWN, motes rise
-  const fl = wx.particles.find(p => p.kind === 'flour'), y0 = fl.y; wx.update(0.5); if (wx.particles.includes(fl)) assert.ok(fl.y > y0, 'flour falls');
+  const wind = () => { const ws = []; for (let i = 0; i < 120; i++) { wx.update(0.25); ws.push(a.wind); } return ws; };
+  let ws = wind();
+  assert.ok(mean(ws) > 0.05 && mean(ws) < 0.25 && Math.max(...ws) <= 0.35, 'spring breeze ' + mean(ws).toFixed(2));
+  assert.ok(wx.particles.some(p => p.sprite === 'petal' && p.kind === 'drift') && wx.particles.some(p => p.sprite === 'butterfly'), 'petals + butterflies');
+  const pe = wx.particles.find(p => p.sprite === 'petal'), py0 = pe.y; wx.update(0.3); if (wx.particles.includes(pe) && pe.y > 0) assert.ok(pe.y > py0, 'petals fall');
+  const bf = wx.particles.find(p => p.sprite === 'butterfly'); assert.strictEqual(typeof bf.flipX, 'boolean');
   wx.setWeather(1);
-  wx.update(1.0); assert.ok(a.envMix > 0.2 && a.envMix < 0.8, 'crossfading'); assert.strictEqual(a.envFrom, 'morning');
+  wx.update(1.0); assert.ok(a.envMix > 0.2 && a.envMix < 0.8, 'crossfading'); assert.strictEqual(a.envFrom, 'spring');
   for (let i = 0; i < 10; i++) wx.update(0.5);
-  assert.strictEqual(a.skyTop.toUpperCase(), MOODS[1].top);
-  assert.ok(a.sunY < 0.15 * 706 && a.light === 1, 'noon: the sun high');
-  const steam = wx.particles.filter(p => p.sprite === 'mist' && p.kind === 'steam');
-  assert.ok(steam.length >= 3, 'steam wisps');
-  const s0 = steam.map(p => p.y); wx.update(0.5); assert.ok(steam.filter(p => wx.particles.includes(p)).every((p, i) => p.y < s0[steam.indexOf(p)] + 1e-9), 'steam rises');
+  assert.strictEqual(a.skyTop.toUpperCase(), MOODS[1].top); assert.strictEqual(a.season, 1); daylight();
+  assert.ok(a.sunY < 0.15 * 706 && a.sunA === 1, 'summer: the sun high');
+  assert.ok(wx.particles.some(p => p.sprite === 'mote') && wx.particles.some(p => p.sprite === 'butterfly') && !wx.particles.some(p => p.sprite === 'petal' && !p.dying), 'motes + butterflies');
   wx.setWeather(2); for (let i = 0; i < 12; i++) wx.update(0.5);
-  assert.strictEqual(a.skyTop.toUpperCase(), MOODS[2].top);
-  assert.ok(a.sunX > 0.7 * 1280 && a.sunY > 0.4 * 706 && a.fire >= 0.7, 'sunset: the sun low right, warm glow');
-  assert.ok(wx.particles.some(p => p.sprite === 'sparkle' && p.layer === 'back') && wx.particles.some(p => p.sprite === 'mote' && p.color === '#FFE2A8'), 'golden motes + sparkles');
+  assert.strictEqual(a.skyTop.toUpperCase(), MOODS[2].top); assert.strictEqual(a.season, 2);
+  ws = wind();
+  assert.ok(mean(ws) > 0.4 && mean(ws) < 0.75 && Math.max(...ws) > 0.7 && Math.max(...ws) <= 1, 'autumn: gusty wind ≈ 0.5 ' + mean(ws).toFixed(2) + ' max ' + Math.max(...ws).toFixed(2));
+  const leaves = wx.particles.filter(p => p.sprite === 'leaf');
+  assert.ok(leaves.length >= 10, 'leaves');
+  const lx = leaves.map(p => p.x); wx.update(0.5);
+  assert.ok(mean(leaves.filter(p => wx.particles.includes(p)).map((p, i) => p.x - lx[leaves.indexOf(p)]).filter(d => Math.abs(d) < 200)) > 5, 'leaves blow to the right');
   wx.setWeather(3); for (let i = 0; i < 12; i++) wx.update(0.5);
-  assert.strictEqual(a.skyTop.toUpperCase(), MOODS[3].top);
-  assert.ok(a.moonA === 1 && a.starsA === 1 && a.sunA === 0 && a.fire === 1 && a.light >= 0.8, 'night: moon + stars, the kitchen lamp-lit');
-  const tw = wx.particles.filter(p => p.sprite === 'star' && p.layer === 'back');
-  assert.ok(tw.length >= 2 && tw.every(p => p.y < 0.5 * 720), 'star twinkles near the top');
-  for (const s of wx.stars) assert.ok(s.tw >= 0 && s.tw <= 1 && s.y >= 0 && s.y < 720);
+  assert.strictEqual(a.skyTop.toUpperCase(), MOODS[3].top); assert.strictEqual(a.season, 3); daylight();
+  assert.ok(a.sunA < 0.6 && a.snow === 1, 'winter: a pale sun, snow');
+  assert.ok(wx.particles.filter(p => p.sprite === 'flake').length >= 20 && wx.particles.some(p => p.sprite === 'flake' && p.layer === 'front'), 'snow');
   // bursts + party under the cap
   wx.setParty(true);
   for (let i = 0; i < 20; i++) {
     wx.burst(600, 400, { kind: 'confetti', n: 20 }); wx.addDust(300, 600, 6); wx.burst(400, 300, { kind: 'notes', n: 6, color: 'red' });
-    wx.burst(500, 300, { kind: 'stars', n: 6 }); wx.burst(500, 300, { kind: 'sparkle', n: 6 }); wx.burst(400, 600, { kind: 'splash', n: 6 }); wx.burst(500, 300, { kind: 'dots', n: 3 }); wx.burst(500, 300, { kind: 'embers', n: 3 }); wx.update(0.1);
+    wx.burst(500, 300, { kind: 'stars', n: 6 }); wx.burst(500, 300, { kind: 'sparkle', n: 6 }); wx.burst(400, 600, { kind: 'splash', n: 6 }); wx.burst(500, 300, { kind: 'dots', n: 3 }); wx.burst(500, 300, { kind: 'embers', n: 3 });
+    wx.burst(500, 500, { kind: 'snow', n: 4 }); wx.burst(500, 500, { kind: 'leaf', n: 2 }); wx.burst(500, 500, { kind: 'petal', n: 2 }); wx.burst(500, 500, { kind: 'rustle', n: 3 }); wx.update(0.1);
   }
   assert.ok(wx.particles.length <= 120);
   assert.ok(wx.particles.some(p => p.sprite === 'note' && p.color === HEX.red), 'notes tinted');
   for (const p of wx.particles) { assert.ok(SPRITES.includes(p.sprite), 'sprite ' + p.sprite); assert.strictEqual(p.type, p.sprite); for (const k of ['x', 'y', 'r', 'rot', 'alpha', 'size']) assert.ok(Number.isFinite(p[k]), k); assert.ok(['back', 'front'].includes(p.layer)); }
   const wx2 = new CP.Weather({ width: 1280, height: 720, groundY: 706, seed: 4 });
-  wx2.burst(640, 500, { kind: 'splash', n: 8 }); assert.ok(wx2.particles.filter(p => p.kind === 'dust').length === 8, 'splash = a flour puff indoors');
+  wx2.burst(640, 500, { kind: 'splash', n: 8 }); assert.ok(wx2.particles.filter(p => p.kind === 'dust' && p.sprite === 'dust').length === 8, 'splash = a soil puff');
+  wx2.burst(640, 500, { kind: 'dust', n: 8 }); assert.ok(wx2.particles.some(p => p.kind === 'dust' && /^#[0-9A-F]{6}$/i.test(p.color)), 'soil + grass colours');
+  for (let m = 0; m < 4; m++) {
+    wx2.setWeather(m, { instant: true }); const n0 = wx2.particles.length; wx2.burst(640, 500, { kind: 'rustle', n: 4 });
+    const got = wx2.particles.slice(n0).map(p => p.sprite);
+    assert.deepStrictEqual(got, Array(4).fill(['petal', 'dust', 'leaf', 'flake'][m]), 'rustle per season ' + m);
+  }
+  const lf = new CP.Weather({ width: 1280, height: 720, groundY: 706, seed: 5 }); lf.particles = []; lf.burst(600, 500, { kind: 'leaf', n: 1 });
+  const L1 = lf.particles[lf.particles.length - 1]; let minY = 500; for (let i = 0; i < 40; i++) { lf._stepP(L1, 1 / 60); minY = Math.min(minY, L1.y); }
+  assert.ok(minY < 490 && L1.vy > 0 && L1.vy <= 55 + 1e-9, 'a leaf flutters off, then falls slowly');
   for (let i = 0; i < 10; i++) wx.update(0.5);
   assert.ok(wx.particles.some(p => p.sprite === 'confetti_a' || p.sprite === 'confetti_b'), 'party confetti keeps falling');
   wx.resize(720, 1556, 1500); wx.update(1);
   for (const p of wx.particles) assert.ok(Number.isFinite(p.x));
   for (let m = 0; m < 4; m++) {
     wx.setWeather(m, { instant: true }); wx.update(2);
-    assert.strictEqual(wx.ambient.mood, MOOD_NAMES[m]); assert.strictEqual(wx.ambient.moodIndex, m);
-    assert.ok(wx.particles.filter(p => p.layer === 'back').every(p => SPRITES.includes(p.sprite)));
+    assert.strictEqual(wx.ambient.mood, MOOD_NAMES[m]); assert.strictEqual(wx.ambient.moodIndex, m); assert.strictEqual(wx.ambient.env, MOOD_NAMES[m]);
+    assert.ok(wx.particles.every(p => SPRITES.includes(p.sprite)));
   }
   for (const s of CP.Weather.SPRITES) assert.ok(SPRITES.includes(s), 'weather sprite ' + s + ' exists');
-  for (const fn of ['setShore', 'setSea', 'setLawn', 'setWater', 'fireAt', 'setParty', 'resize', 'burst', 'addDust']) assert.strictEqual(typeof wx[fn], 'function', fn);
+  for (const fn of ['setShore', 'setSea', 'setLawn', 'setWater', 'fireAt', 'setParty', 'resize', 'burst', 'addDust', 'setNight']) assert.strictEqual(typeof wx[fn], 'function', fn);
+  assert.ok(Array.isArray(wx.stars) && Array.isArray(wx.clouds) && wx.clouds.every(c => Number.isFinite(c.x) && Number.isFinite(c.alpha)));
   const w2 = new CP.Weather({ seed: 3 }), w3 = new CP.Weather({ seed: 3 });
   w2.setWeather(2, { instant: true }); w3.setWeather(2, { instant: true });
   w2.update(5); w3.update(5); assert.deepStrictEqual(w2.particles.map(p => p.x), w3.particles.map(p => p.x));

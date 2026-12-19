@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Nunu's Peekaboo Bakery — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Nunu's Camp Peekaboo — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 120] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 2] [--tag name]
 // Every session is simulated at full speed through the real input API (a tap = press + lift; a swipe = press, touchmove
 // events along a wobbly path, lift; 1/30 s frames). Models (tests/sim/lib.js): typical, slow3 (slow 3-year-old), perfect,
@@ -7,12 +7,12 @@
 // (never touches), bot<skill> (CP.Bot).
 // Output: markdown tables on stdout + tests/sim/out/hs_<tag>.md + .json (the whole out/ folder is git-ignored).
 // Targets: typical age 3–4 chapter 60–100 s, session ≤ 8 min (p90); 0 stuck rounds (> 120 s) for an engaged model, 0 stuck
-// states (no progress for 200 s) for any model, 0 NaN, 0 pots off screen, never more than floor(n/2) open friends hidden;
+// states (no progress for 200 s) for any model, 0 NaN, 0 holes off screen, never more than floor(n/2) open friends hidden;
 // every 2 wrong rings in a row (no right answer between) got a hint (unless within the 6 s cooldown).
 // Peekaboo probes: how long the asked friend is hidden while the step is open (the child must wait), knocks on hidden pots,
 // "ducked as the child reached" (the model decides on a friend it SEES up, the finger lands U(reach) s later: was it gone?),
 // the rhythm's liveliness (rhythm ducks per minute of play, % of play time with ≥ 1 open friend down, rounds with no duck).
-// Models added for the bakery: impatient (taps the first friend that pops, does not wait for the prompt), hidden (knocks on
+// Models added in the bakery fork: impatient (taps the first friend that pops, does not wait for the prompt), hidden (knocks on
 // hidden pots half the time), slow3 now reaches 1.5–3 s after it decided.
 // --proto '{"warmRhythm":1}' plays the rhythm in the warm-up round too; '{"warmGentle":1}' only distractors duck in the warm-up.
 'use strict';
@@ -84,7 +84,7 @@ function runOne(o) {
     const Lw = w.layout;
     for (const c of w.drums) {   // a standing drum (+ its cushion) must be fully on screen (enter falls from above, out floats away)
       if (c.state !== 'stand') continue;
-      const sw = Math.max(c.cushionW, c.shelfW || 0);
+      const sw = c.cushionW;
       if (c.y - c.bh - (c.spin ? 0.3 * c.size : 0) < 0 || c.padY + c.cushionH > Lw.H || c.padX - sw / 2 < 0 || c.padX + sw / 2 > Lw.W) S.offScreen++;
       S.maxSwing = Math.max(S.maxSwing, c.hop); S.leapMax = Math.max(S.leapMax, c.hop);
     }
@@ -262,7 +262,7 @@ function table(rows, topicRows) {
     '| model | age | ducks / min (pops / min) | down % of play | rounds 2–4 with no duck % | warm-up ducks / min (down %) | aimed at an up friend | reach gone % (asked friend %) | mid-duck % (asked %) | hidden-pot knocks | pop chases |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) { const P = r.pk || {}, K = r.kid || {}, pm = P.playT / 60 || 1e-9, wm = P.warmT / 60 || 1e-9;
     out.push(`| ${r.model} | ${r.age} | ${f((P.ducks || 0) / pm)} (${f((P.pops || 0) / pm)}) | ${f((P.downT || 0) / (P.playT || 1e-9) * 100)} | ${f((P.roundsNoDuck || 0) / Math.max(1, P.rounds || 0) * 100)} | ${f((P.warmDucks || 0) / wm)} (${f((P.warmDownT || 0) / (P.warmT || 1e-9) * 100)}) | ${K.aimUp || 0} | ${f((K.reachGone || 0) / Math.max(1, K.aimUp || 0) * 100)} (${f((K.reachGoneT || 0) / Math.max(1, K.aimUpT || 0) * 100)}) | ${f((K.reachDucking || 0) / Math.max(1, K.aimUp || 0) * 100)} (${f((K.reachDuckingT || 0) / Math.max(1, K.aimUpT || 0) * 100)}) | ${K.hiddenTaps || 0} | ${K.popTaps || 0} |`); }
-  out.push('', '**Weather per mood** (0 morning, 1 noon, 2 sunset, 3 night; particles cap 120)', '', '| model | age | mood | sim s | particles mean / max |', '|---|---|---|---|---|');
+  out.push('', '**Weather per season** (0 spring, 1 summer, 2 autumn, 3 winter; particles cap 120)', '', '| model | age | mood | sim s | particles mean / max |', '|---|---|---|---|---|');
   for (const r of rows) for (let i = 0; i < 4; i++) { const M = r.wxm && r.wxm[i]; if (!M || !M.sec) continue; out.push(`| ${r.model} | ${r.age} | ${i} | ${M.sec.toFixed(0)} | ${f(M.meanP)} / ${M.maxP} |`); }
   return out.join('\n');
 }
@@ -294,7 +294,7 @@ if (process.argv.includes('--worker')) {
     fs.writeFileSync(path.join(dir, 'hs_' + TAG + '.md'), head + md + '\n');
     fs.writeFileSync(path.join(dir, 'hs_' + TAG + '.json'), JSON.stringify({ config, rows, topicRows }, null, 1));
     const bad = rows.filter(r => r.nan || r.stuckState || r.off || r.splashMiss || r.wxBad || r.overHid || (!QUIET(r.model) && r.stuck));
-    console.log('\nBakery invariants: splash events ' + rows.reduce((a, r) => a + r.splashMiss, 0) + ', weather faults ' + rows.reduce((a, r) => a + r.wxBad, 0) +
+    console.log('\nCamp invariants: splash events ' + rows.reduce((a, r) => a + r.splashMiss, 0) + ', weather faults ' + rows.reduce((a, r) => a + r.wxBad, 0) +
       ', hidden-cap faults ' + rows.reduce((a, r) => a + r.overHid, 0) + ', max wind ' + Math.max(...rows.map(r => r.maxWind)).toFixed(2));
     if (failed.length || bad.length) { console.log('\nFAIL: ' + (failed.length + ' failed sessions; ') + bad.map(r => r.model + '/' + r.age).join(', ')); process.exit(1); }
   });

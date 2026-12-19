@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Nunu's Peekaboo Bakery — contact sheets for character artist A's SVGs.
+// Nunu's Camp Peekaboo — contact sheets for character artist A's SVGs.
 // Run from the game folder root:  python3 tools/art_nunu.py && node tools/nunu_sheet.js
-//   → docs/art/nunu_sheet.png     (every Nunu frame at in-game size 230 px on warm plaster wall / noon window blue / night lamp-lit plum)
-//     docs/art/nunu_3x.png        (every Nunu frame at 3× in-game size on wall, noon and night)
-//     docs/art/nunu_surprise.png  (hedgehog, hedgehog_ball, sparrow, sparrow_sing at in-game size and 3× on the 3 backgrounds)
+//   → docs/art/nunu_sheet.png     (every Nunu frame at in-game size 150 px on light / meadow grass #9DBB7A / dark)
+//     docs/art/nunu_3x.png        (every Nunu frame at 3× in-game size on light, grass and dark)
+//     docs/art/nunu_surprise.png  (chipmunk, chipmunk_cheeks, bluebird, bluebird_sing at in-game size and 3× on the 3 backgrounds)
 //     docs/art/nunu_icon.png      (icon at 512 / 180 / 60)
 //     docs/art/nunu_bbox.json     (measured opaque bounding box of every file, viewBox px; Nunu boxes merged into nunu_hand.json)
 'use strict';
@@ -15,11 +15,11 @@ const ROOT = path.join(__dirname, '..');
 const CH = path.join(ROOT, 'game', 'assets', 'default', 'characters');
 const OUT = path.join(ROOT, 'docs', 'art');
 const POSES = ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'point', 'dance', 'beat', 'full_wave'];
-const OTHERS = [['hedgehog', 160, 120], ['hedgehog_ball', 160, 120], ['sparrow', 120, 100], ['sparrow_sing', 120, 100]];
+const OTHERS = [['chipmunk', 160, 120], ['chipmunk_cheeks', 160, 120], ['bluebird', 120, 100], ['bluebird_sing', 120, 100]];
 const BG = {
-  wall: '#F3E2C8',
-  noon: 'linear-gradient(#8FD0F4,#E2F5FD)',
-  night: 'radial-gradient(circle at 30% 20%,#7A6470,#5A4A5E 60%)',
+  light: '#F6F1E4',
+  grass: '#9DBB7A',
+  dark: '#3B4250',
 };
 const uri = f => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
 
@@ -42,13 +42,13 @@ async function shot(page, html, file) {
   const page = await b.newPage({ viewport: { width: 3000, height: 1200 } });
   const nunu = POSES.map(p => uri(path.join(CH, `nunu_${p}.svg`)));
 
-  // in-game: Nunu h = 230 → the 300 box is drawn at 230 px
-  await shot(page, Object.values(BG).map(bg => row(bg, nunu.map(s => [s, 230, 230]), 6)).join(''), 'nunu_sheet.png');
+  // in-game: Nunu ≈ 150 px tall → the 300 box is drawn at 150 px
+  await shot(page, Object.values(BG).map(bg => row(bg, nunu.map(s => [s, 150, 150]), 6)).join(''), 'nunu_sheet.png');
   const bgs = Object.values(BG);
-  await shot(page, [0, 1, 2].map(r => row(bgs[r], nunu.slice(r * 4, r * 4 + 4).map(s => [s, 690, 690]))).join(''), 'nunu_3x.png');
+  await shot(page, [0, 1, 2].map(r => row(bgs[r], nunu.slice(r * 4, r * 4 + 4).map(s => [s, 450, 450]))).join(''), 'nunu_3x.png');
 
   const oth = OTHERS.map(([n, w, h]) => [uri(path.join(CH, n + '.svg')), w, h]);
-  // in-game: hedgehog ≈ 96 px tall box, sparrow ≈ 70 px tall box
+  // in-game: chipmunk ≈ 96 px tall box, bluebird ≈ 70 px tall box
   const small = oth.map(([s, w, h]) => [s, w * (h === 120 ? 0.8 : 0.7), h * (h === 120 ? 0.8 : 0.7)]);
   const big = oth.map(([s, w, h]) => [s, w * 3, h * 3]);
   await shot(page, Object.values(BG).map(bg => row(bg, [...small, ...big])).join(''), 'nunu_surprise.png');

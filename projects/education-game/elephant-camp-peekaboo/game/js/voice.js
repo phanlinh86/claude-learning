@@ -1,4 +1,4 @@
-/* Nunu's Peekaboo Bakery — CP.Voice: Nunu the puppy baker talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Nunu's Camp Peekaboo — CP.Voice: Nunu the baby elephant camper talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   CP.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   CP.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -44,7 +44,7 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Nunu is a cheerful puppy baker: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
+  // Nunu is a cheerful little elephant camper: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese
   // tones smear. Queue: 1 speaking + MAXQ waiting; non-priority lines older than STALE_MS are skipped.
   var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;

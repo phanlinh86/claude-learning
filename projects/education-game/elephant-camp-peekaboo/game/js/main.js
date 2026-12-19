@@ -358,12 +358,13 @@
       }
       case 'leap':
         CP.Audio.play('leap');
-        render.burst('puff', e.x, e.y, { n: 6, color: '#FFFBF2' });
+        render.burst('puff', e.x, e.y, { n: 6, color: e.season === 3 ? '#F4F8FF' : '#E2D3B0' });   // a puff of soil (snow in winter)
+        if (weather && weather.burst) { try { weather.burst(e.x, e.y, { kind: e.season === 3 ? 'snow' : e.season === 2 ? 'leaf' : e.season === 0 ? 'petal' : 'rustle', n: 5 }); } catch (err) { /* skip */ } }
         // playtest P2-3: no leap line — it only queued behind the right line on iOS and got cut
         break;
       case 'land':
         CP.Audio.play('poof', { v: e.v || 1 });
-        if ((e.v || 1) > 2) render.burst('puff', e.x, e.y, { n: 5, color: '#FFFBF2' });
+        if ((e.v || 1) > 2) render.burst('puff', e.x, e.y, { n: 5, color: e.season === 3 ? '#F4F8FF' : '#E2D3B0' });
         break;
       case 'cymbal':
         CP.Audio.play('crash');

@@ -1,59 +1,64 @@
-/* Nunu's Peekaboo Bakery — CP.I18N (English + Vietnamese). Nunu (EN/VI lines "Nunu", VI titles "Cún Nunu") is a cheerful
- * puppy baker with a tall chef's hat and a wooden spoon. Cookie buddies and farm friends live in pots on the bakery wall
- * shelves and play peekaboo ("Ú òa!"): they peek out, pop up and duck down again. The child taps the asked one while it is
- * up ("Peekaboo! Where's the red cookie?" / "Ú òa! Bánh quy màu đỏ đâu rồi?"); a right one leaps out with a somersault and
- * a frosting dollop lands on a cupcake ("bánh kem"); a wrong one giggles ("Hee-hee!" / "Hi hi!") and ducks; a tap on a
- * hidden pot makes it peek up ("Knock knock!" / "Cốc cốc!"). Counting = the cookie with N chocolate chips ("bánh quy có ba
- * hạt sô-cô-la"). Farm friends: cow, duck, cat, pig, frog, sheep, hen, mouse ("con bò", "con vịt", "con mèo", "con heo",
- * "con ếch", "con cừu", "con gà mái", "con chuột"). Round end = the peekaboo party and the service bell ("Ding!" /
- * "Reng reng!"). "Nunu" is read naturally by English and Vietnamese voices, so no TTS rewrite (docs/VOICE.md §0).
+/* Nunu's Camp Peekaboo — CP.I18N (English + Vietnamese). Nunu (EN/VI lines "Nunu", VI titles "Voi Nunu") is a cheerful
+ * baby elephant camper in a khaki bucket hat. Mole buddies in knit beanies and forest friends live in holes in a mountain
+ * campsite meadow (a burrow, a hollow stump, a hollow log, a rocky den — "hole" / "cái hang" in every line) and play
+ * peekaboo ("Ú òa!"): they peek out, pop up and duck down again. The child taps the asked one while it is up
+ * ("Peekaboo! Where's the mole in the red hat?" / "Ú òa! Bạn chuột chũi đội mũ đỏ đâu rồi?"); a right one leaps out with
+ * a somersault and a paint star paints the next flag of the camp bunting ("cờ trại"); a wrong one giggles ("Hee-hee!" /
+ * "Hi hi!") and ducks; a tap on a hidden hole makes it peek up ("Knock knock!" / "Cốc cốc!"). Shapes = a mole holding a
+ * painted wooden sign ("the mole with the star sign" / "bạn chuột chũi cầm biển hình ngôi sao"); counting = a mole with N
+ * acorns on a log slice ("bạn chuột chũi có ba quả sồi"). Forest friends: owl, frog, duck, bear, mouse, wolf, bee, goat
+ * ("con cú", "con ếch", "con vịt", "con gấu", "con chuột", "con sói", "con ong", "con dê"). Round end = the peekaboo
+ * party and the camp triangle ("Ting-a-ling!" / "Leng keng!"). Chapters = spring, summer, autumn, winter.
+ * "Nunu" is read naturally by English and Vietnamese voices, so no TTS rewrite (docs/VOICE.md §0).
  *
  *   CP.I18N.t(lang, key, params, rng?)            → string (variants picked with rng.next()/rng()/Math.random)
  *   CP.I18N.ask(lang, promptKey, params, {next, rng}) → the step prompt; next:true → "Next one! Peekaboo! Where's …"
  *   CP.I18N.name(lang, kind, value, opts?)        → a name. kinds: color (vi "màu đỏ"), hue (bare, vi "đỏ"), shape (vi
  *                                                   "ngôi sao", "hình tròn"), shapeH (vi "hình ngôi sao"), size, drum (a
- *                                                   colour or big/small → "red cookie" / "bánh quy màu đỏ"), big ("big
- *                                                   cookie" / "bánh quy to"), dots (n → "three chocolate chips" / "ba hạt
- *                                                   sô-cô-la"), animal (vi "con bò"), sound ("moo" / "ùm bò"), word (vi
- *                                                   animal without "con"), number, letter, text, sum, diff, parity
+ *                                                   colour or big/small → "mole in the red hat" / "bạn chuột chũi đội mũ
+ *                                                   đỏ"), big ("big mole" / "bạn chuột chũi to"), dots (n → "three acorns"
+ *                                                   / "ba quả sồi"), animal (vi "con cú"), sound ("hoo-hoo" / "cú cú"),
+ *                                                   word (vi animal without "con"), number, letter, text, sum, diff, parity
  *   CP.I18N.words(lang, kind, value)              → accepted spoken forms (lower-case, + no-diacritic forms, digits;
  *                                                   animals also by their sound: "quack" → duck)
  *   CP.I18N.choiceWords(lang, choice)             → spoken forms for a Talk choice {id, thing:{kind, …}}
- *   CP.I18N.drumPhrase(lang, thing, opts?)        → a peeker named for a sentence: "the red cookie", "the big cookie",
- *                                                   "the star cookie", "the cookie with five chocolate chips", "the cow",
- *                                                   "letter B", "small b", "number five" / "bánh quy màu đỏ", "bánh quy to",
- *                                                   "bánh quy hình ngôi sao", "bánh quy có năm hạt sô-cô-la", "con bò",
- *                                                   "chữ B", "chữ b thường", "số năm"   (alias: piecePhrase)
+ *   CP.I18N.drumPhrase(lang, thing, opts?)        → a peeker named for a sentence: "the mole in the red hat", "the big
+ *                                                   mole", "the mole with the star sign", "the mole with five acorns",
+ *                                                   "the owl", "letter B", "small b", "number five" / "bạn chuột chũi đội
+ *                                                   mũ đỏ", "bạn chuột chũi to", "bạn chuột chũi cầm biển hình ngôi sao",
+ *                                                   "bạn chuột chũi có năm quả sồi", "con cú", "chữ B", "chữ b thường",
+ *                                                   "số năm"   (alias: piecePhrase; opts.short → vi "bạn đội mũ đỏ")
  *   CP.I18N.phrase(lang, thing)                   → the same for any thing / icon / {nameKind, nameValue}
- *   CP.I18N.sayName(lang, thing)                  → a peeker's plain name ("the red cookie" / "bánh quy màu đỏ")
- *   CP.I18N.sayRight(lang, e, rng?)               → `right`: "Peekaboo! The red cookie!", animals "Moo! The cow!" /
- *                                                   "Ùm bò! Con bò!", dots with e.count → the count run "One, two, three
- *                                                   chips!", add/sub "Peekaboo! 2 + 3 is five!", oddeven "Seven is odd!",
- *                                                   initial "C is for cow!"   (aliases: sayPlaced; sayPickup / sayTap =
- *                                                   "The red cookie!" / "Look, the red cookie!")
- *   CP.I18N.sayWrong(lang, e, rng?)               → `wrong`: "Hee-hee! That’s the blue cookie. Where’s the red one?"
- *                                                   (names what was tapped, then the goal; animals "Hee-hee! The cat says
- *                                                   meow! Where’s the cow?"; maths never gives the answer away)
- *   CP.I18N.sayCount(lang, i)                     → "One!" … "Twenty!" (one chip counted aloud)
- *   CP.I18N.sayCountRun(lang, n, kind?)           → "One, two, three!" (kind 'beat' / default) | "One, two, three chips!"
+ *   CP.I18N.sayName(lang, thing)                  → a peeker's plain name ("the mole in the red hat")
+ *   CP.I18N.sayRight(lang, e, rng?)               → `right`: "Peekaboo! The mole in the red hat!", animals "Hoo-hoo! The
+ *                                                   owl!" / "Cú cú! Con cú!", dots with e.count → the count run "One, two,
+ *                                                   three acorns!", add/sub "Five! 2 + 3 is five!", oddeven "Seven is
+ *                                                   odd!", initial "O is for owl!"   (aliases: sayPlaced; sayPickup /
+ *                                                   sayTap = "The mole in the red hat!" / "Look, the owl!")
+ *   CP.I18N.sayWrong(lang, e, rng?)               → `wrong`: "Hee-hee! That’s the mole in the blue hat. Where’s the red
+ *                                                   one?" / "Hi hi! Đó là bạn đội mũ xanh dương. Bạn đội mũ đỏ đâu nhỉ?"
+ *                                                   (names what was tapped, then the goal; animals "Hee-hee! The frog
+ *                                                   says ribbit! Where’s the owl?"; maths never gives the answer away)
+ *   CP.I18N.sayCount(lang, i)                     → "One!" … "Twenty!" (one acorn counted aloud)
+ *   CP.I18N.sayCountRun(lang, n, kind?)           → "One, two, three!" (kind 'beat' / default) | "One, two, three acorns!"
  *                                                   (kind 'dots' or a dots thing)
- *   CP.I18N.sayCountDone(lang, n, kind?, rng?)    → "Three chocolate chips! Hooray!" / "Ba hạt sô-cô-la! Hoan hô!"
+ *   CP.I18N.sayCountDone(lang, n, kind?, rng?)    → "Three acorns! Hooray!" / "Ba quả sồi! Hoan hô!"
  *   CP.I18N.sayBeatNudge(lang, e, rng?)           → `beatNudge {i, n}` (unused here: no beat mode) "Two! One more!"
  *   CP.I18N.talkWrong(lang, choice | kind, value) → gentle "It is red! Good try!" for a missed Talk-time answer
- *   CP.I18N.speech(lang, text)                    → text tuned for TTS (letter names, + − =, " — " pause, "sô-cô-la")
- *   CP.I18N.soundOf(lang, animal)                 → "moo" / "ùm bò"
+ *   CP.I18N.speech(lang, text)                    → text tuned for TTS (letter names, + − =, " — " pause, "grr")
+ *   CP.I18N.soundOf(lang, animal)                 → "hoo-hoo" / "cú cú"
  *   CP.I18N.setChild(name)  has(lang, key)  keys(lang)  raw(lang, key)  langs  PARAMS  TOPICS  ANIMALS  SHAPES  COLORS
  *
  * Event objects `e` (main passes the world event + { topic, params (the current step's params), promptKey, thing (the
  * peeker's thing) }): thing = { kind 'drum'|'shape'|'big'|'dots'|'animal'|'glyph', color?, shape?, n?, animal?, text?,
- * big?, nameKind, nameValue } ('drum' = a round cookie buddy: the internal name stays). When `thing` is missing, it is
- * rebuilt from {nameKind, nameValue} + topic (`got`).
- * Params: values may be RAW ({color:'red'}, {animal:'cow'}, {n:3}) — keys named like a name kind are named automatically;
+ * big?, nameKind, nameValue } ('drum' = a mole buddy in a knit beanie: the internal name stays). When `thing` is missing,
+ * it is rebuilt from {nameKind, nameValue} + topic (`got`).
+ * Params: values may be RAW ({color:'red'}, {animal:'owl'}, {n:3}) — keys named like a name kind are named automatically;
  * an object {kind, value} or {nameKind, nameValue} is replaced by its name / phrase; {thing: {...}} → its phrase.
- * Derived params: {hue} (bare colour) from color, {word} and {sound} from animal, {lower} from letter, {expr} from a,b /
- * text, {num} (number word), {times} ("once" / "three times", vi "ba lần") and {timesHead} (the same; vi n = 1
- * "một lần thôi") from n, {done} / {left} (number words: taps so far / still to go) from i + n, {items} ("chocolate
- * chips" / "chocolate chip", vi "hạt sô-cô-la") and {itemsPl} (always plural) from n + kind.
+ * Derived params: {hue} (bare colour, "the red hat" / "mũ đỏ") from color, {word} and {sound} from animal, {lower} from
+ * letter, {expr} from a,b / text, {num} (number word), {times} ("once" / "three times", vi "ba lần") and {timesHead} (the
+ * same; vi n = 1 "một lần thôi") from n, {done} / {left} (number words: taps so far / still to go) from i + n, {items}
+ * ("acorns" / "acorn", vi "quả sồi") and {itemsPl} (always plural) from n + kind.
  * Vietnamese shapes say "hình ngôi sao", "hình trái tim" in prompts and Talk questions ({shape} → shapeH).
  * Keys with required params (PARAMS) fall back to a generic key when a param is missing (never "the !" on screen).
  * {child}: if the child's name is empty, variants containing {child} are skipped (and "bé {child}" → "bé", ", {child}!" → "!").
@@ -62,11 +67,11 @@
   'use strict';
 
   var LANGS = ['en', 'vi'];
-  var ANIMALS = ['cow', 'duck', 'cat', 'pig', 'frog', 'sheep', 'hen', 'mouse'];   // DESIGN §0.3: the farm friends (Nunu is the dog)
+  var ANIMALS = ['owl', 'frog', 'duck', 'bear', 'mouse', 'wolf', 'bee', 'goat'];   // DESIGN §0.3: the forest friends (Nunu is the elephant, the mole is the buddy)
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var DRUM_KINDS = ['drum', 'shape', 'big', 'dots', 'animal', 'glyph'];
-  var KIND_ALIAS = { tom: 'drum', obj: 'drum', cookie: 'drum', tag: 'glyph', number: 'glyph', bass: 'big' };
+  var KIND_ALIAS = { tom: 'drum', obj: 'drum', mole: 'drum', beanie: 'drum', hat: 'drum', tag: 'glyph', number: 'glyph', bass: 'big' };
 
   // ---------------------------------------------------------------- names
   var NAMES = { en: {}, vi: {} };
@@ -77,8 +82,8 @@
   NAMES.vi.hue = { red: 'đỏ', blue: 'xanh dương', yellow: 'vàng', green: 'xanh lá', orange: 'cam', purple: 'tím', pink: 'hồng' };
   NAMES.en.shape = { circle: 'circle', square: 'square', triangle: 'triangle', star: 'star', heart: 'heart', rect: 'rectangle',
     rectangle: 'rectangle', diamond: 'diamond', oval: 'oval' };
-  // shape cookies "bánh quy hình tròn / hình vuông / hình tam giác / hình ngôi sao / hình trái tim / hình chữ nhật /
-  // hình thoi / hình bầu dục" (shapeH, DESIGN §0.10); the bare shape (a Talk answer "Là ngôi sao đó!") is `shape`
+  // shape signs "biển hình tròn / hình vuông / hình tam giác / hình ngôi sao / hình trái tim / hình chữ nhật / hình thoi /
+  // hình bầu dục" (shapeH, DESIGN §0.10); the bare shape (a Talk answer "Là ngôi sao đó!") is `shape`
   NAMES.vi.shape = { circle: 'hình tròn', square: 'hình vuông', triangle: 'hình tam giác', star: 'ngôi sao',
     heart: 'trái tim', rect: 'hình chữ nhật', rectangle: 'hình chữ nhật', diamond: 'hình thoi', oval: 'hình bầu dục' };
   NAMES.en.shapeH = NAMES.en.shape;
@@ -86,22 +91,23 @@
     heart: 'hình trái tim', rect: 'hình chữ nhật', rectangle: 'hình chữ nhật', diamond: 'hình thoi', oval: 'hình bầu dục' };
   NAMES.en.size = { big: 'big', small: 'small' };
   NAMES.vi.size = { big: 'to', small: 'nhỏ' };
-  NAMES.en.animal = { cow: 'cow', duck: 'duck', cat: 'cat', pig: 'pig', frog: 'frog', sheep: 'sheep', hen: 'hen', mouse: 'mouse' };
-  // DESIGN §0.10: "con bò" — the classifier "con" every Vietnamese child uses for animals
-  NAMES.vi.animal = { cow: 'con bò', duck: 'con vịt', cat: 'con mèo', pig: 'con heo', frog: 'con ếch', sheep: 'con cừu',
-    hen: 'con gà mái', mouse: 'con chuột' };
+  NAMES.en.animal = { owl: 'owl', frog: 'frog', duck: 'duck', bear: 'bear', mouse: 'mouse', wolf: 'wolf', bee: 'bee', goat: 'goat' };
+  // DESIGN §0.10: "con cú" — the classifier "con" every Vietnamese child uses for animals
+  NAMES.vi.animal = { owl: 'con cú', frog: 'con ếch', duck: 'con vịt', bear: 'con gấu', mouse: 'con chuột', wolf: 'con sói',
+    bee: 'con ong', goat: 'con dê' };
   NAMES.en.word = NAMES.en.animal;
-  NAMES.vi.word = { cow: 'bò', duck: 'vịt', cat: 'mèo', pig: 'heo', frog: 'ếch', sheep: 'cừu', hen: 'gà mái', mouse: 'chuột' };
-  // the animal sounds (DESIGN §0.10; the Vietnamese ones kindergartens use). Every stripped form is unique.
-  NAMES.en.sound = { cow: 'moo', duck: 'quack', cat: 'meow', pig: 'oink', frog: 'ribbit', sheep: 'baa', hen: 'cluck', mouse: 'squeak' };
-  NAMES.vi.sound = { cow: 'ùm bò', duck: 'cạp cạp', cat: 'meo meo', pig: 'ụt ịt', frog: 'ộp ộp', sheep: 'be be', hen: 'cục tác',
-    mouse: 'chít chít' };
+  NAMES.vi.word = { owl: 'cú', frog: 'ếch', duck: 'vịt', bear: 'gấu', mouse: 'chuột', wolf: 'sói', bee: 'ong', goat: 'dê' };
+  // the animal sounds (DESIGN §0.10; the Vietnamese ones kindergartens use). Every stripped form is unique
+  // (owl "cú cú", never "hù hù": stripped it would be the wolf's "hu hu").
+  NAMES.en.sound = { owl: 'hoo-hoo', frog: 'ribbit', duck: 'quack', bear: 'grr', mouse: 'squeak', wolf: 'awoo', bee: 'buzz', goat: 'maa' };
+  NAMES.vi.sound = { owl: 'cú cú', frog: 'ộp ộp', duck: 'cạp cạp', bear: 'gừ gừ', mouse: 'chít chít', wolf: 'hú hú', bee: 'vo ve',
+    goat: 'be be' };
   NAMES.en.parity = { odd: 'odd', even: 'even' };
   NAMES.vi.parity = { odd: 'lẻ', even: 'chẵn' };
-  // counted things: [singular, plural]; RUN = the word said after a count run ("Một, hai, ba hạt!"; taps: none)
-  var ITEMS = { en: { dots: ['chocolate chip', 'chocolate chips'], beat: ['tap', 'taps'] },
-    vi: { dots: ['hạt sô-cô-la', 'hạt sô-cô-la'], beat: ['lần', 'lần'] } };
-  var RUN = { en: { dots: ['chip', 'chips'], beat: ['', ''] }, vi: { dots: ['hạt', 'hạt'], beat: ['', ''] } };
+  // counted things: [singular, plural]; RUN = the word said after a count run ("Một, hai, ba quả sồi!"; taps: none)
+  var ITEMS = { en: { dots: ['acorn', 'acorns'], beat: ['tap', 'taps'] },
+    vi: { dots: ['quả sồi', 'quả sồi'], beat: ['lần', 'lần'] } };
+  var RUN = { en: { dots: ['acorn', 'acorns'], beat: ['', ''] }, vi: { dots: ['quả sồi', 'quả sồi'], beat: ['', ''] } };
 
   var NUM = {
     en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -148,15 +154,15 @@
         triangle: ['triangle', 'try angle', 'triangles'], star: ['star', 'stars'], heart: ['heart', 'hearts', 'hart', 'love'],
         rect: ['rectangle', 'rectangles', 'long box'], rectangle: ['rectangle', 'rectangles'], oval: ['oval', 'ovals', 'egg shape'],
         diamond: ['diamond', 'diamonds'] },
-      size: { big: ['big', 'large', 'huge', 'bigger', 'giant'], small: ['small', 'little', 'tiny', 'smaller', 'baby'] },
-      animal: { cow: ['cow', 'cows', 'a cow', 'moo moo', 'mooo', 'moo cow'],
-        duck: ['duck', 'ducks', 'ducky', 'duckie', 'a duck', 'quack quack'],
-        cat: ['cat', 'cats', 'kitty', 'kitten', 'kitty cat', 'a cat', 'meow meow', 'miaow', 'mew'],
-        pig: ['pig', 'pigs', 'piggy', 'piglet', 'a pig', 'oink oink'],
+      size: { big: ['big', 'large', 'huge', 'bigger', 'giant', 'big mole'], small: ['small', 'little', 'tiny', 'smaller', 'baby', 'small mole'] },
+      animal: { owl: ['owl', 'owls', 'owlet', 'an owl', 'hoo hoo', 'hoot', 'hoot hoot', 'hoo hoo hoo'],
         frog: ['frog', 'frogs', 'froggy', 'a frog', 'ribbit ribbit', 'croak'],
-        sheep: ['sheep', 'sheepy', 'a sheep', 'baa baa', 'ba ba'],
-        hen: ['hen', 'hens', 'chicken', 'chick', 'a hen', 'cluck cluck', 'bawk'],
-        mouse: ['mouse', 'mice', 'mousey', 'mousie', 'a mouse', 'squeak squeak', 'eek'] },
+        duck: ['duck', 'ducks', 'ducky', 'duckie', 'duckling', 'a duck', 'quack quack'],
+        bear: ['bear', 'bears', 'teddy', 'teddy bear', 'bear cub', 'a bear', 'grrr', 'growl'],
+        mouse: ['mouse', 'mice', 'mousey', 'mousie', 'a mouse', 'squeak squeak', 'eek'],
+        wolf: ['wolf', 'wolves', 'wolfie', 'a wolf', 'wolf pup', 'awoooo', 'aroo', 'howl', 'ah woo'],
+        bee: ['bee', 'bees', 'bumblebee', 'bumble bee', 'honeybee', 'honey bee', 'a bee', 'buzz buzz', 'bzz'],
+        goat: ['goat', 'goats', 'goatie', 'billy goat', 'a goat', 'maa maa', 'meh'] },
       parity: { odd: ['odd', 'odds'], even: ['even', 'evens'] }
     },
     vi: {
@@ -167,32 +173,44 @@
         star: ['ngôi sao', 'sao', 'hình ngôi sao', 'hình sao'], heart: ['trái tim', 'tim', 'hình trái tim', 'hình tim'],
         rect: ['chữ nhật', 'hình chữ nhật'], rectangle: ['chữ nhật', 'hình chữ nhật'], oval: ['bầu dục', 'hình bầu dục'],
         diamond: ['hình thoi', 'thoi'] },
-      size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn', 'bánh to', 'bánh quy to', 'bánh lớn'],
-        small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'bánh nhỏ', 'bánh quy nhỏ'] },
-      animal: { cow: ['bò', 'con bò', 'bò sữa', 'bò con', 'ụm bò', 'ò ò'],
-        duck: ['vịt', 'con vịt', 'vịt con', 'quạc quạc', 'cạp', 'cạp cạp cạp'],
-        cat: ['mèo', 'con mèo', 'mèo con', 'mèo meo', 'meo', 'meo meo meo'],
-        pig: ['heo', 'con heo', 'lợn', 'con lợn', 'heo con', 'ủn ỉn', 'ụt ịt ụt ịt'],
+      size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn', 'bạn to', 'chuột chũi to', 'bạn chuột chũi to'],
+        small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon', 'bạn nhỏ', 'chuột chũi nhỏ', 'bạn chuột chũi nhỏ'] },
+      animal: { owl: ['cú', 'con cú', 'cú mèo', 'cú con', 'chim cú', 'cú cú cú'],
         frog: ['ếch', 'con ếch', 'ếch con', 'con nhái', 'ộp', 'ộp ộp ộp'],
-        sheep: ['cừu', 'con cừu', 'cừu con', 'be be be', 'bee be'],
-        hen: ['gà', 'con gà', 'gà mái', 'con gà mái', 'gà mẹ', 'cục ta cục tác', 'cục cục'],
-        mouse: ['chuột', 'con chuột', 'chuột con', 'chuột nhắt', 'chút chít', 'chít', 'chít chít chít'] },
+        duck: ['vịt', 'con vịt', 'vịt con', 'quạc quạc', 'cạp', 'cạp cạp cạp'],
+        bear: ['gấu', 'con gấu', 'gấu con', 'gấu nâu', 'gừ', 'gừ gừ gừ'],
+        mouse: ['chuột', 'con chuột', 'chuột con', 'chuột nhắt', 'chút chít', 'chít', 'chít chít chít'],
+        wolf: ['sói', 'con sói', 'sói con', 'chó sói', 'hú', 'hú hú hú', 'a hú'],
+        bee: ['ong', 'con ong', 'ong mật', 'ong con', 'vo ve vo ve', 'vù vù'],
+        goat: ['dê', 'con dê', 'dê con', 'be be be', 'bê bê'] },
       parity: { odd: ['lẻ', 'số lẻ', 'lẽ', 'lẹ'], even: ['chẵn', 'số chẵn', 'chặn', 'chắn'] }
     }
   };
 
-  // Default CP.WORDS for the 'initial' topic (animal peekers are the pictures). content.js may replace it
+  // Default CP.WORDS for the 'initial' topic (the forest friends are the pictures). content.js may replace it
   // ({en:[{word, initial, animal}], vi:[…]}). vi words are the animal names WITHOUT "con"; the VI initial keeps the
-  // letter's own marks but never a tone mark ("ếch" → Ê). Two animals may share an initial (cow / cat C; cừu / chuột C):
-  // content.js picks animals with distinct initials per round.
+  // letter's own marks but never a tone mark ("ếch" → Ê, "cú" → C). Shared initials (bear / bee B; cú / chuột C):
+  // content.js picks animals with distinct initials per round. INITIAL_SKIP = words whose written first letter is not the
+  // sound a child hears (vi "chuột": the digraph "ch"; vi "ếch": Ê is not in the letter pool) — keep them out of
+  // 'initial' rounds.
   var WORD_LIST = {
-    en: [['cow', 'cow', 'C'], ['duck', 'duck', 'D'], ['cat', 'cat', 'C'], ['pig', 'pig', 'P'], ['frog', 'frog', 'F'],
-      ['sheep', 'sheep', 'S'], ['hen', 'hen', 'H'], ['mouse', 'mouse', 'M']],
-    vi: [['bò', 'cow', 'B'], ['vịt', 'duck', 'V'], ['mèo', 'cat', 'M'], ['heo', 'pig', 'H'], ['ếch', 'frog', 'Ê'],
-      ['cừu', 'sheep', 'C'], ['gà mái', 'hen', 'G'], ['chuột', 'mouse', 'C']]
+    en: [['owl', 'owl', 'O'], ['frog', 'frog', 'F'], ['duck', 'duck', 'D'], ['bear', 'bear', 'B'], ['mouse', 'mouse', 'M'],
+      ['wolf', 'wolf', 'W'], ['bee', 'bee', 'B'], ['goat', 'goat', 'G']],
+    vi: [['cú', 'owl', 'C'], ['ếch', 'frog', 'Ê'], ['vịt', 'duck', 'V'], ['gấu', 'bear', 'G'], ['chuột', 'mouse', 'C'],
+      ['sói', 'wolf', 'S'], ['ong', 'bee', 'O'], ['dê', 'goat', 'D']]
+  };
+  var INITIAL_SKIP = { en: [], vi: ['mouse', 'frog'] };
+  // camp words for first-letter lines beyond the animals (a word with no picture of its own: initialOf / right.initial
+  // still name them). Each starts with a plain, unambiguous letter in its language.
+  var CAMP_WORDS = {
+    en: [['tent', 'tent', 'T'], ['acorn', 'acorn', 'A'], ['hat', 'hat', 'H'], ['log', 'log', 'L'], ['flag', 'flag', 'F']],
+    vi: [['lều', 'tent', 'L'], ['hạt sồi', 'acorn', 'H'], ['mũ', 'hat', 'M'], ['gỗ', 'log', 'G'], ['cờ', 'flag', 'C']]
   };
   function defaultEntries(lang) {
     return WORD_LIST[lang].map(function (w) { return { id: w[1], word: w[0], animal: w[1], initial: w[2] }; });
+  }
+  function campEntries(lang) {
+    return CAMP_WORDS[lang].map(function (w) { return { id: w[1], word: w[0], animal: null, initial: w[2] }; });
   }
   if (!CP.WORDS) {
     CP.WORDS = {};
@@ -213,11 +231,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Nunu’s Peekaboo Bakery',
+      'ui.title': 'Nunu’s Camp Peekaboo',
       'ui.logo1': 'Nunu’s',
-      'ui.logo2': 'Peekaboo Bakery',
-      'ui.subtitle': 'Find the peekaboo friends, frost the cupcakes!',
-      'ui.tagline': 'Play peekaboo in the bakery with Nunu the puppy!',
+      'ui.logo2': 'Camp Peekaboo',
+      'ui.subtitle': 'Find the peekaboo friends, paint the camp flags!',
+      'ui.tagline': 'Play peekaboo at camp with Nunu the little elephant!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -241,8 +259,8 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Nunu the puppy baker. Let’s play peekaboo!',
-        'Hi! I am Nunu the puppy baker. Let’s play peekaboo!'],
+      'ui.welcome': ['Hi {child}! I am Nunu the little elephant. Let’s play peekaboo at camp!',
+        'Hi! I am Nunu the little elephant. Let’s play peekaboo at camp!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
@@ -250,47 +268,49 @@
       'ui.listening': 'Nunu is listening…',
       'ui.tapNunu': 'Tap Nunu to hear it again',
       'ui.tapHint': 'Tap a friend when it peeks out',
-      'ui.swipeHint': 'Tap a pot to say hello',
+      'ui.swipeHint': 'Tap a hole to say hello',
       'ui.skip': 'Skip',
-      'ui.gallery': 'Our cupcakes',
+      'ui.gallery': 'Our camp flags',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
       'topic.colors': 'Colours',
       'topic.shapes': 'Shapes',
       'topic.size': 'Big and Small',
-      'topic.count': 'Count the Chips',
-      'topic.animals': 'Animal Friends',
-      'topic.letters': 'Letter Cookies',
+      'topic.count': 'Count the Acorns',
+      'topic.animals': 'Forest Friends',
+      'topic.letters': 'Letter Signs',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
       'topic.add': 'Adding Up',
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      // chapters = the time of day through the bakery windows (DESIGN §0.1): morning, noon, sunset, starry night
-      'weather.0': 'Good morning, bakery!',
-      'weather.1': 'Noon! The oven is nice and warm!',
-      'weather.2': 'Look, a pink sunset!',
-      'weather.3': 'Starry night — last batch!',
+      // chapters = the seasons at the mountain camp (DESIGN §0.1, mood index 0..3): spring, summer, autumn, winter
+      'weather.0': 'Spring at the camp — flowers everywhere!',
+      'weather.1': 'Summer! Sunny and warm!',
+      'weather.2': 'Autumn leaves are falling!',
+      'weather.3': 'Winter! Snow on the tents!',
 
-      'enter': ['Here come the peekaboo friends!', 'Look! Who is in the pots?', 'Peekaboo! New friends!'],
+      'enter': ['Here come the peekaboo friends!', 'Look! Who is in the holes?', 'Peekaboo! New friends!'],
 
-      'p.any': ['Peekaboo! Who is in the pots? Tap one!', 'Who is peeking out? Tap one!', 'Let’s play peekaboo! Tap a pot!'],
+      'p.any': ['Peekaboo! Who is in the holes? Tap one!', 'Who is peeking out? Tap one!', 'Let’s play peekaboo! Tap a hole!'],
       'p.next': ['Next one!', 'One more!', 'Now,'],
-      'p.colors': ['Peekaboo! Where’s the {color} cookie?', 'Find the {color} cookie and tap it!', 'Can you spot the {color} cookie?'],
-      'p.shapes': ['Peekaboo! Where’s the {shape} cookie?', 'Find the {shape} cookie and tap it!', 'Can you spot the {shape} cookie?'],
-      'p.shapes5': ['Peekaboo! Where’s the {color} {shape} cookie?', 'Find the {color} {shape} cookie and tap it!',
-        'Can you spot the {color} {shape} cookie?'],
-      'p.size': ['Peekaboo! Where’s the {size} cookie?', 'Which cookie is {size}? Tap it!', 'Can you spot the {size} cookie?'],
-      'p.sizeAny': ['Peekaboo! Where’s the big cookie?', 'Which cookie is big? Tap it!', 'Can you spot the big cookie?'],
+      'p.colors': ['Peekaboo! Where’s the mole in the {hue} hat?', 'Find the mole in the {hue} hat and tap it!',
+        'Can you spot the mole in the {hue} hat?'],
+      'p.shapes': ['Peekaboo! Where’s the mole with the {shape} sign?', 'Find the {shape} sign and tap it!',
+        'Can you spot the mole with the {shape} sign?'],
+      'p.shapes5': ['Peekaboo! Where’s the mole with the {color} {shape} sign?', 'Find the {color} {shape} sign and tap it!',
+        'Can you spot the mole with the {color} {shape} sign?'],
+      'p.size': ['Peekaboo! Where’s the {size} mole?', 'Which mole is {size}? Tap it!', 'Can you spot the {size} mole?'],
+      'p.sizeAny': ['Peekaboo! Where’s the big mole?', 'Which mole is big? Tap it!', 'Can you spot the big mole?'],
       'p.animals': ['Who says {sound}? Find the {animal}!', 'Listen: {sound}! Where’s the {animal}?',
         'Peekaboo! Who says {sound}? Tap the {animal}!'],
       // kept for the inherited beat mode (never generated here): the number first
-      'p.beat': ['{timesHead}! Tap the big cookie {times}!', '{timesHead}! Can you tap the big cookie {times}?',
-        '{timesHead}! Let’s tap the big cookie {times}!'],
-      'p.count': ['Find the cookie with {num} {items}!', 'Let’s count! Which cookie has {num} {items}?',
-        'Peekaboo! Where’s the cookie with {num} {items}?'],
+      'p.beat': ['{timesHead}! Tap the big mole {times}!', '{timesHead}! Can you tap the big mole {times}?',
+        '{timesHead}! Let’s tap the big mole {times}!'],
+      'p.count': ['Find the mole with {num} {items}!', 'Let’s count! Which mole has {num} {items}?',
+        'Peekaboo! Where’s the mole with {num} {items}?'],
       'p.letters': ['Peekaboo! Where’s the letter {letter}?', 'Find the letter {letter} and tap it!', 'Can you spot letter {letter}?'],
       'p.lower': ['Big {letter} has a little friend. Find small {lower}!', 'Peekaboo! Where’s small {lower}?',
         'Where is small {lower}? It goes with big {letter}!'],
@@ -315,8 +335,9 @@
       'right.any': ['Peekaboo! Hooray!', 'Boo! You found it!', 'Whee! Just right!'],
       'countDone': ['{num} {items}! Hooray!', 'We counted {num} {items}!', '{num} {items}! Super counting!'],
       'beatNudge': ['{done}! {left} more!', 'That’s {done}! {left} more!', '{done}! Keep going, {left} more!'],
-      'lantern': ['Yum! A cupcake gets frosting!', 'Look, a pretty cupcake!', 'One more frosted cupcake!'],
-      // new peekaboo events (VOICE §1.1)
+      // a flag on the camp bunting gets painted (internal key "lantern")
+      'lantern': ['A new flag for the camp!', 'Look, a pretty flag!', 'One more painted flag!'],
+      // peekaboo events (VOICE §1.1)
       'peekTap': ['Knock knock!', 'Who’s in there?', 'Hello in there!', 'Knock knock! Peekaboo!'],
       'leap': ['Whee!', 'Boing!', 'Up, up, up!', 'What a flip!'],
 
@@ -324,7 +345,7 @@
         'Hee-hee, that’s {got}! Where is {want}?'],
       'wrong.animal': ['Hee-hee! {got} says {gotSound}! Where’s {want}?', '{gotSound}! That’s {got}. Who says {sound}? Find {want}!',
         'Hee-hee, that’s {got}, {gotSound}! Let’s find {want}!'],
-      'wrong.count': ['Hee-hee! That cookie has {got}. Where’s the cookie with {want}?', 'Hee-hee, {got}! Let’s find {want}!',
+      'wrong.count': ['Hee-hee! That mole has {got}. Where’s the mole with {want}?', 'Hee-hee, {got}! Let’s find {want}!',
         'Let’s count: {got}! We need {want}!'],
       'wrong.math': ['Hee-hee! That’s {got}. Let’s count again!', 'Hmm, {got}. Let’s count one more time!', 'That’s {got}! Let’s think again!'],
       'wrong.parity': ['Hee-hee! {num} is {parity}! Let’s look for another one!', '{num} is {parity}. Let’s find a different one!',
@@ -332,39 +353,40 @@
       'wrong.initial': ['{word} starts with {first}! Let’s look again!', '{word} starts with {first}. Let’s find another one!',
         '{word} starts with {first}! Let’s try another animal!'],
       'wrong.any': ['Hee-hee! Let’s look again!', 'Let’s find another one!', 'Hmm, let’s think again!', 'Keep going, you can do it!'],
-      'stepDone': ['Hooray!', 'Peekaboo!', 'Wonderful!', 'Yummy!'],
+      'stepDone': ['Hooray!', 'Peekaboo!', 'Wonderful!', 'Yippee!'],
       // the peekaboo party (internal key "song"): ≤ 8 words
-      'song': ['Peekaboo party! Tap a pot!', 'Party time! Tap any pot!', 'Everybody, peekaboo! Tap a pot!'],
-      'songShort': ['Peekaboo party!', 'Party time!', 'Tap a pot!'],
-      'songDone': ['Ding! Peekaboo, everybody!', 'Ding! What a party, {child}!', 'Ding ding! Peekaboo!', 'Ding! What a yummy party!'],
-      // the brass service bell (internal key "cymbal")
-      'cymbal.tap': ['Ding!', 'Ding ding!', 'Ding! A shiny bell!'],
-      // surprises: keys stay lamb / bird / fireflies (DESIGN §0.2) — a little hedgehog, a sparrow, twinkle stars
-      'surprise.lamb': ['A little hedgehog came for crumbs!', 'Look! Who is that? A little hedgehog!', 'A hedgehog came to visit!'],
-      'lamb.tap': ['Roll, roll! A spiky ball!', 'Hee hee! The hedgehog curls up!', 'Hello, little hedgehog!'],
-      'surprise.bird': ['A sparrow on the cupcake shelf!', 'Look! A little sparrow!', 'Tweet tweet! Who is that? A sparrow!'],
-      'bird.tap': ['Tweet! The sparrow sings!', 'Tweet tweet! What a pretty tune!', 'The sparrow sings along!'],
-      'surprise.fireflies': ['Twinkle stars came in the window!', 'Look! Little stars are dancing!', 'Twinkle, twinkle! Little stars!'],
+      'song': ['Peekaboo party! Tap a hole!', 'Party time! Tap any hole!', 'Everybody, peekaboo! Tap a hole!'],
+      'songShort': ['Peekaboo party!', 'Party time!', 'Tap a hole!'],
+      'songDone': ['Ting-a-ling! Peekaboo, everybody!', 'Ting-a-ling! What a party, {child}!', 'Ting ting! Peekaboo!',
+        'Ting-a-ling! What a happy party!'],
+      // the camp dinner triangle on its tripod (internal key "cymbal")
+      'cymbal.tap': ['Ting!', 'Ting-a-ling!', 'Ting! The camp triangle!'],
+      // surprises: keys stay lamb / bird / fireflies (DESIGN §0.2) — a chipmunk, a bluebird, summer fireflies
+      'surprise.lamb': ['A chipmunk is filling its cheeks!', 'Look! Who is that? A little chipmunk!', 'A chipmunk came to visit!'],
+      'lamb.tap': ['Munch munch! Puffy cheeks!', 'Hee hee! An acorn for the chipmunk!', 'Hello, little chipmunk!'],
+      'surprise.bird': ['A bluebird on the flags!', 'Look! A little bluebird!', 'Tweet tweet! Who is that? A bluebird!'],
+      'bird.tap': ['Tweet! The bluebird sings!', 'Tweet tweet! What a pretty tune!', 'The bluebird sings along!'],
+      'surprise.fireflies': ['Fireflies! Tap them!', 'Look! Little fireflies are glowing!', 'Glow, glow! Little fireflies!'],
       'firefly.tap': ['Twinkle!', 'Zip! Sparkle!', 'Sparkle, sparkle!'],
-      'nunu.poke': ['Hee hee! That tickles!', 'Woof woof! Hi there!', 'Nunu is happy!'],
+      'nunu.poke': ['Hee hee! That tickles!', 'Toot toot! Hi there!', 'Nunu is happy!'],
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Lovely!', 'Hooray!', 'Well done!'],
       'great': ['Great finding, {child}!', 'You did it, {child}!', 'What a peekaboo star!', 'Wow, {child}, super finding!',
-        'Hooray! Yummy cupcakes!', 'You are so clever!', 'Lovely baking!'],
-      'party': ['Look at all our cupcakes!', 'Hooray! What a yummy day!', 'Every cupcake has frosting!'],
+        'Hooray! So many flags!', 'You are so clever!', 'Happy camping!'],
+      'party': ['Look at all our camp flags!', 'Hooray! What a happy camp day!', 'Every flag has a star!'],
       'hint': ['Psst! Look at the shining one!', 'Watch the little hand!', 'Nunu will help! Tap this one!',
         'Look, this one is sparkling!', 'The shiny one! Tap it!'],
-      'idle': ['Peekaboo! Who is hiding? Tap a pot!', 'Nunu is waiting! Your turn!', 'Who is peeking out? Tap it!',
+      'idle': ['Peekaboo! Who is hiding? Tap a hole!', 'Nunu is waiting! Your turn!', 'Who is peeking out? Tap it!',
         'I am here, {child}! Let’s play!', 'The friends want to play peekaboo!', 'Who is next?'],
 
       'talk.intro': 'Talk time!',
-      'talk.colors': 'What colour is this cookie?',
+      'talk.colors': 'What colour is this hat?',
       'talk.colorsAny': 'What colour is this?',
-      'talk.colorsWhich': 'Which cookie is {color}?',
+      'talk.colorsWhich': 'Which hat is {color}?',
       'talk.shapes': 'Which one is the {shape}?',
-      'talk.shapesAny': 'What shape is this?',
+      'talk.shapesAny': 'Which shape is the sign?',
       'talk.shapes5': 'Which one is the {color} {shape}?',
-      'talk.size': 'Which cookie is {size}?',
+      'talk.size': 'Which mole is {size}?',
       'talk.sizeAny': 'Which one is big?',
       'talk.count': 'How many {itemsPl}?',
       'talk.countAny': 'How many are there?',
@@ -393,15 +415,15 @@
       'talk.wrong.number': 'It is {answer}! Good try!',
       'talk.wrong.any': 'Good try! Let’s play more peekaboo!',
 
-      'session.done': ['What a yummy day in the bakery! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
+      'session.done': ['What a happy day at camp! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
         'So much peekaboo with Nunu! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Tiệm Bánh Ú Òa Của Cún Nunu',
-      'ui.logo1': 'Tiệm Bánh Ú Òa',
-      'ui.logo2': 'Của Cún Nunu',
-      'ui.subtitle': 'Bé tìm các bạn ú òa, phết kem lên bánh nhé!',
-      'ui.tagline': 'Bé cùng cún Nunu chơi ú òa trong tiệm bánh nhé!',
+      'ui.title': 'Voi Nunu Chơi Ú Òa Ở Trại',
+      'ui.logo1': 'Voi Nunu',
+      'ui.logo2': 'Chơi Ú Òa Ở Trại',
+      'ui.subtitle': 'Bé tìm các bạn ú òa, tô màu cờ trại nhé!',
+      'ui.tagline': 'Bé cùng voi Nunu chơi ú òa ở khu cắm trại nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -425,8 +447,8 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là cún Nunu, thợ làm bánh. Mình cùng chơi ú òa nhé!',
-        'Chào bé! Mình là cún Nunu, thợ làm bánh. Mình cùng chơi ú òa nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là voi Nunu. Mình cùng chơi ú òa ở trại nhé!',
+        'Chào bé! Mình là voi Nunu. Mình cùng chơi ú òa ở trại nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
@@ -434,45 +456,47 @@
       'ui.listening': 'Nunu đang nghe…',
       'ui.tapNunu': 'Chạm vào Nunu để nghe lại nhé',
       'ui.tapHint': 'Bạn nào ló ra thì bé chạm vào nhé',
-      'ui.swipeHint': 'Bé chạm vào hũ để chào các bạn nhé',
+      'ui.swipeHint': 'Bé chạm vào cái hang để chào các bạn nhé',
       'ui.skip': 'Bỏ qua',
-      'ui.gallery': 'Bánh kem của bé',
+      'ui.gallery': 'Cờ trại của bé',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
       'topic.colors': 'Màu sắc',
       'topic.shapes': 'Hình dạng',
       'topic.size': 'To và nhỏ',
-      'topic.count': 'Đếm hạt sô-cô-la',
-      'topic.animals': 'Bạn động vật',
-      'topic.letters': 'Bánh quy chữ cái',
+      'topic.count': 'Đếm quả sồi',
+      'topic.animals': 'Bạn trong rừng',
+      'topic.letters': 'Biển chữ cái',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
       'topic.add': 'Phép cộng',
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': 'Chào buổi sáng, tiệm bánh!',
-      'weather.1': 'Trưa rồi! Lò nướng ấm quá!',
-      'weather.2': 'Nhìn kìa, hoàng hôn hồng!',
-      'weather.3': 'Trời đầy sao — mẻ bánh cuối nào!',
+      'weather.0': 'Mùa xuân ở trại — hoa nở khắp nơi!',
+      'weather.1': 'Mùa hè rồi! Nắng ấm quá!',
+      'weather.2': 'Mùa thu lá rơi kìa!',
+      'weather.3': 'Mùa đông! Tuyết phủ trên lều kìa!',
 
-      'enter': ['Các bạn ú òa tới rồi nè!', 'Nhìn kìa! Ai ở trong hũ thế nhỉ?', 'Ú òa! Bạn mới tới nè!'],
+      'enter': ['Các bạn ú òa tới rồi nè!', 'Nhìn kìa! Ai ở trong hang thế nhỉ?', 'Ú òa! Bạn mới tới nè!'],
 
-      'p.any': ['Bé ơi, chạm vào một bạn nhé!', 'Ú òa! Bạn nào đang ló ra nhỉ? Bé chạm nào!', 'Mình chơi ú òa nào! Bé chạm vào một bạn nhé!'],
+      'p.any': ['Bé ơi, chạm vào một bạn nhé!', 'Ú òa! Bạn nào đang ló ra nhỉ? Bé chạm nào!', 'Mình chơi ú òa nào! Bé chạm vào một cái hang nhé!'],
       'p.next': ['Tiếp nào!', 'Thêm nữa nhé!', 'Giờ thì'],
-      'p.colors': ['Ú òa! Bánh quy {color} đâu rồi?', 'Bé ơi, tìm bánh quy {color} nhé!', 'Bánh quy {color} trốn đâu rồi nhỉ? Bé chạm nào!'],
-      'p.shapes': ['Ú òa! Bánh quy {shape} đâu rồi?', 'Bé ơi, tìm bánh quy {shape} nhé!', 'Bánh quy {shape} trốn đâu rồi nhỉ? Bé chạm nào!'],
-      'p.shapes5': ['Ú òa! Bánh quy {shape} {color} đâu rồi?', 'Bé ơi, tìm bánh quy {shape} {color} nhé!',
-        'Bánh quy {shape} {color} trốn đâu rồi nhỉ? Bé chạm nào!'],
-      'p.size': ['Ú òa! Bánh quy {size} đâu rồi?', 'Bé ơi, tìm bánh quy {size} nhé!', 'Bánh quy nào {size} nhỉ? Bé chạm nào!'],
-      'p.sizeAny': ['Ú òa! Bánh quy to đâu rồi?', 'Bé ơi, tìm bánh quy to nhé!', 'Bánh quy nào to nhỉ? Bé chạm nào!'],
+      'p.colors': ['Ú òa! Bạn chuột chũi đội mũ {hue} đâu rồi?', 'Bé ơi, tìm bạn chuột chũi đội mũ {hue} nhé!',
+        'Bạn chuột chũi đội mũ {hue} trốn đâu rồi nhỉ? Bé chạm nào!'],
+      'p.shapes': ['Ú òa! Bạn chuột chũi cầm biển {shape} đâu rồi?', 'Bé ơi, tìm biển {shape} nhé!',
+        'Bạn chuột chũi cầm biển {shape} trốn đâu rồi nhỉ? Bé chạm nào!'],
+      'p.shapes5': ['Ú òa! Bạn chuột chũi cầm biển {shape} {color} đâu rồi?', 'Bé ơi, tìm biển {shape} {color} nhé!',
+        'Bạn chuột chũi cầm biển {shape} {color} trốn đâu rồi nhỉ? Bé chạm nào!'],
+      'p.size': ['Ú òa! Bạn chuột chũi {size} đâu rồi?', 'Bé ơi, tìm bạn chuột chũi {size} nhé!', 'Bạn chuột chũi nào {size} nhỉ? Bé chạm nào!'],
+      'p.sizeAny': ['Ú òa! Bạn chuột chũi to đâu rồi?', 'Bé ơi, tìm bạn chuột chũi to nhé!', 'Bạn chuột chũi nào to nhỉ? Bé chạm nào!'],
       'p.animals': ['Ai kêu {sound}? Bé tìm {animal} nhé!', 'Bé ơi, bạn nào kêu {sound} nhỉ? Tìm {animal} nào!',
         'Ú òa! Ai kêu {sound} nhỉ? Bé chạm vào {animal} nhé!'],
-      'p.beat': ['{timesHead} nhé! Bé chạm bánh quy to {times} nhé!', '{timesHead} nào! Bé chạm vào bánh quy to {times} nhé!',
-        '{timesHead} nha! Bé chạm bánh quy to {times} nào!'],
-      'p.count': ['Bé tìm bánh quy có {num} {items} nhé!', 'Mình đếm nhé! Bánh quy nào có {num} {items}?',
-        'Bé ơi, bánh quy có {num} {items} trốn đâu rồi nhỉ?'],
+      'p.beat': ['{timesHead} nhé! Bé chạm bạn chuột chũi to {times} nhé!', '{timesHead} nào! Bé chạm vào bạn chuột chũi to {times} nhé!',
+        '{timesHead} nha! Bé chạm bạn chuột chũi to {times} nào!'],
+      'p.count': ['Bé tìm bạn chuột chũi có {num} {items} nhé!', 'Mình đếm nhé! Bạn chuột chũi nào có {num} {items}?',
+        'Bé ơi, bạn chuột chũi có {num} {items} trốn đâu rồi nhỉ?'],
       'p.letters': ['Ú òa! Chữ {letter} đâu rồi?', 'Bé ơi, tìm chữ {letter} nhé!', 'Chữ {letter} trốn đâu rồi nhỉ? Bé chạm nào!'],
       'p.lower': ['Bé ơi, chữ {letter} hoa có một bạn nhỏ. Bé tìm chữ {lower} thường nhé!', 'Ú òa! Chữ {lower} thường đâu rồi?',
         'Chữ {lower} thường ở đâu nhỉ? Bạn ấy đi cùng chữ {letter} hoa đó!'],
@@ -498,15 +522,15 @@
       'countDone': ['{num} {items}! Hoan hô!', 'Mình đếm được {num} {items} rồi!', '{num} {items}! Bé đếm giỏi quá!'],
       'beatNudge': ['{done} lần rồi! Thêm {left} lần nữa!', 'Được {done} lần rồi! Bé chạm thêm {left} lần nữa nhé!',
         '{done} rồi nè! Chạm thêm {left} lần nào!'],
-      'lantern': ['Ngon quá! Thêm một chiếc bánh kem!', 'Nhìn kìa, chiếc bánh kem xinh quá!', 'Phết kem lên bánh rồi nè!'],
-      'peekTap': ['Cốc cốc!', 'Ai ở trong đó?', 'Chào bạn trong hũ!', 'Cốc cốc! Ú òa!'],
+      'lantern': ['Thêm một lá cờ cho trại nè!', 'Nhìn kìa, lá cờ xinh quá!', 'Tô màu thêm một lá cờ nữa!'],
+      'peekTap': ['Cốc cốc!', 'Ai ở trong đó?', 'Chào bạn trong hang!', 'Cốc cốc! Ú òa!'],
       'leap': ['Hú hà!', 'Hây da!', 'Nhảy nào!', 'Lộn một vòng nè!'],
 
       'wrong.thing': ['Hi hi! Đó là {got}. {want} đâu nhỉ?', 'Hi hi! {got} nè! Bé tìm {want} nhé!',
         'Hi hi, đây là {got}! {want} trốn đâu rồi nhỉ?'],
       'wrong.animal': ['Hi hi! {got} kêu {gotSound}! {want} đâu nhỉ?', '{gotSound}! Đây là {got}. Ai kêu {sound} nhỉ? Bé tìm {want} nhé!',
         'Hi hi, đây là {got} nè, {gotSound}! Mình tìm {want} nhé!'],
-      'wrong.count': ['Hi hi! Bánh quy này có {got}. Bánh quy có {want} đâu nhỉ?', 'Hi hi, {got} nè! Bé tìm bánh quy có {want} nhé!',
+      'wrong.count': ['Hi hi! Bạn này có {got}. Bạn có {want} đâu nhỉ?', 'Hi hi, {got} nè! Bé tìm bạn có {want} nhé!',
         'Mình đếm nhé: {got}! Mình cần {want} nè!'],
       'wrong.math': ['Hi hi! Đây là {got}. Mình đếm lại nhé!', 'Ồ, {got}. Bé đếm thêm lần nữa nào!', 'Đây là {got}! Bé nghĩ thêm chút nhé!'],
       'wrong.parity': ['Hi hi! {num} là số {parity}! Mình tìm số khác nhé!', '{num} là số {parity}. Bé tìm số khác nào!',
@@ -514,38 +538,38 @@
       'wrong.initial': ['{word} bắt đầu bằng chữ {first}! Mình tìm lại nhé!', '{word} bắt đầu bằng chữ {first}. Bé tìm bạn khác nào!',
         '{word} bắt đầu bằng chữ {first}! Bé thử bạn khác nhé!'],
       'wrong.any': ['Hi hi! Mình tìm lại nhé!', 'Bé thử bạn khác nào!', 'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!'],
-      'stepDone': ['Hoan hô!', 'Ú òa!', 'Tuyệt vời!', 'Ngon quá!'],
+      'stepDone': ['Hoan hô!', 'Ú òa!', 'Tuyệt vời!', 'Vui quá!'],
       // ≈ 2.5 s of speech: ≤ 10 words
-      'song': ['Tiệc ú òa nào! Bé chạm vào hũ nhé!', 'Đến giờ tiệc rồi! Bé chạm vào hũ nào!', 'Cả nhà ú òa nào! Bé chạm vào hũ nhé!'],
-      'songShort': ['Tiệc ú òa!', 'Tiệc nào!', 'Chạm vào hũ!'],
-      'songDone': ['Reng! Ú òa cả nhà!', 'Reng! Vui quá, bé {child} ơi!', 'Reng reng! Ú òa!', 'Reng! Bữa tiệc vui quá!'],
-      'cymbal.tap': ['Reng reng!', 'Reng!', 'Reng! Chuông kêu nè!'],
-      'surprise.lamb': ['Bạn nhím nhỏ đến ăn vụn bánh kìa!', 'Nhìn kìa! Ai đó nhỉ? Bạn nhím nhỏ nè!', 'Bạn nhím đến chơi nè!'],
-      'lamb.tap': ['Lăn lăn! Một quả bóng gai!', 'Hi hi! Bạn nhím cuộn tròn rồi!', 'Chào bạn nhím nhỏ!'],
-      'surprise.bird': ['Chim sẻ đậu trên kệ bánh kìa!', 'Nhìn kìa! Một chú chim sẻ nhỏ!', 'Chíp chíp! Ai đó nhỉ? Chú chim sẻ nè!'],
-      'bird.tap': ['Chíp chíp! Chim sẻ hót nè!', 'Chíp chíp! Hay quá!', 'Chú chim sẻ hót theo bé nè!'],
-      'surprise.fireflies': ['Sao nhỏ bay vào cửa sổ kìa!', 'Nhìn kìa! Các ngôi sao nhỏ nhảy múa nè!', 'Lấp lánh, lấp lánh! Sao nhỏ nè!'],
+      'song': ['Tiệc ú òa nào! Bé chạm vào cái hang nhé!', 'Đến giờ tiệc rồi! Bé chạm vào hang nào!', 'Cả nhà ú òa nào! Bé chạm vào hang nhé!'],
+      'songShort': ['Tiệc ú òa!', 'Tiệc nào!', 'Chạm vào hang!'],
+      'songDone': ['Leng keng! Ú òa cả nhà!', 'Leng keng! Vui quá, bé {child} ơi!', 'Leng keng keng! Ú òa!', 'Leng keng! Bữa tiệc vui quá!'],
+      'cymbal.tap': ['Leng keng!', 'Keng keng!', 'Leng keng! Kẻng trại kêu nè!'],
+      'surprise.lamb': ['Bạn sóc chuột nhét đầy má kìa!', 'Nhìn kìa! Ai đó nhỉ? Bạn sóc chuột nè!', 'Bạn sóc chuột đến chơi nè!'],
+      'lamb.tap': ['Măm măm! Má phồng to quá!', 'Hi hi! Sóc chuột giấu quả sồi nè!', 'Chào bạn sóc chuột nhỏ!'],
+      'surprise.bird': ['Chim xanh đậu trên dây cờ kìa!', 'Nhìn kìa! Một chú chim xanh nhỏ!', 'Chíp chíp! Ai đó nhỉ? Chú chim xanh nè!'],
+      'bird.tap': ['Chíp chíp! Chim xanh hót nè!', 'Chíp chíp! Hay quá!', 'Chú chim xanh hót theo bé nè!'],
+      'surprise.fireflies': ['Đom đóm kìa! Bé chạm thử nhé!', 'Nhìn kìa! Đom đóm sáng lấp lánh!', 'Lấp lánh, lấp lánh! Đom đóm nhỏ nè!'],
       'firefly.tap': ['Lấp lánh!', 'Vụt! Lấp lánh!', 'Lung linh quá!'],
-      'nunu.poke': ['Hi hi! Nhột quá!', 'Gâu gâu! Chào bé nè!', 'Nunu vui quá!'],
+      'nunu.poke': ['Hi hi! Nhột quá!', 'Voi Nunu chào bé nè!', 'Nunu vui quá!'],
 
       'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Hay quá!', 'Hay lắm!'],
       'great': ['Bé {child} tìm giỏi quá!', 'Hoan hô bé {child}!', 'Ngôi sao ú òa đây rồi!', 'Oa, bé {child} giỏi quá đi!',
-        'Hoan hô! Bánh kem đẹp quá!', 'Bé thông minh quá!', 'Bé làm bánh giỏi quá!'],
-      'party': ['Nhìn bánh kem của mình nè!', 'Hoan hô! Một ngày làm bánh vui quá!', 'Bánh kem nào cũng có kem rồi!'],
+        'Hoan hô! Cờ trại đẹp quá!', 'Bé thông minh quá!', 'Cắm trại vui quá!'],
+      'party': ['Nhìn cờ trại của mình nè!', 'Hoan hô! Một ngày cắm trại vui quá!', 'Lá cờ nào cũng có ngôi sao rồi!'],
       'hint': ['Nhìn nè! Bạn này đang lấp lánh.', 'Bé xem bàn tay nhỏ chỉ nè!', 'Nunu giúp bé nhé! Chạm vào bạn này nè!',
         'Nhìn kìa, bạn này sáng lên!', 'Bạn lấp lánh đó! Bé chạm vào nhé!'],
-      'idle': ['Ú òa! Bé chạm vào một bạn nhé!', 'Nunu đang chờ bé nè!', 'Bạn nào đang ló ra đó? Bé chạm vào nhé!',
+      'idle': ['Ú òa! Bé chạm vào một cái hang nhé!', 'Nunu đang chờ bé nè!', 'Bạn nào đang ló ra đó? Bé chạm vào nhé!',
         'Bé {child} ơi, mình chơi tiếp nhé!', 'Các bạn muốn chơi ú òa nè!', 'Bạn nào tiếp theo đây nhỉ?'],
 
       'talk.intro': 'Mình cùng nói chuyện nhé!',
-      'talk.colors': 'Bánh quy này màu gì nhỉ?',
+      'talk.colors': 'Cái mũ này màu gì nhỉ?',
       'talk.colorsAny': 'Cái này màu gì nhỉ?',
-      'talk.colorsWhich': 'Bánh quy nào {color} nhỉ?',
+      'talk.colorsWhich': 'Cái mũ nào {color} nhỉ?',
       'talk.shapes': '{shape} là cái nào nhỉ?',
-      'talk.shapesAny': 'Cái này hình gì nhỉ?',
+      'talk.shapesAny': 'Tấm biển này hình gì nhỉ?',
       'talk.shapes5': '{shape} {color} là cái nào nhỉ?',
-      'talk.size': 'Bánh quy nào {size} nhỉ?',
-      'talk.sizeAny': 'Cái nào to nhỉ?',
+      'talk.size': 'Bạn chuột chũi nào {size} nhỉ?',
+      'talk.sizeAny': 'Bạn nào to nhỉ?',
       'talk.count': 'Có mấy {itemsPl} nào?',
       'talk.countAny': 'Có bao nhiêu cái nào?',
       'talk.animals': 'Ai kêu {sound} nhỉ?',
@@ -567,13 +591,13 @@
       'talk.wrong': 'Là {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.a': 'Là {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.animal': 'Là {answer} đó, {sound}! Bé cố gắng lắm!',
-      'talk.wrong.size': 'Là bánh quy {answer} đó! Bé cố gắng lắm!',
+      'talk.wrong.size': 'Là bạn chuột chũi {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.letter': 'Là chữ {letter} đó! Bé cố gắng lắm!',
       'talk.wrong.small': 'Là chữ {letter} thường đó! Bé cố gắng lắm!',
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.any': 'Bé cố gắng lắm! Mình chơi ú òa tiếp nhé!',
 
-      'session.done': ['Một ngày ở tiệm bánh vui quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
+      'session.done': ['Một ngày ở trại vui quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
         'Bé chơi ú òa cùng Nunu vui quá! {stars} ngôi sao!']
     }
   };
@@ -680,9 +704,12 @@
     if (v == null) return null;
     var s = String(v).toLowerCase().replace(/\.svg$/, '').replace(/^(animal|drum|sound)_/, '');
     s = s.replace(/[\s-]+/g, '_');
-    if (s === 'chicken' || s === 'hen_chicken') s = 'hen';
-    if (s === 'kitty' || s === 'kitten') s = 'cat';
-    if (s === 'piggy' || s === 'piglet') s = 'pig';
+    if (s === 'owlet' || s === 'baby_owl') s = 'owl';
+    if (s === 'duckling' || s === 'ducky') s = 'duck';
+    if (s === 'bear_cub' || s === 'cub' || s === 'teddy') s = 'bear';
+    if (s === 'wolf_pup' || s === 'wolfie') s = 'wolf';
+    if (s === 'bumblebee' || s === 'honeybee') s = 'bee';
+    if (s === 'goat_kid' || s === 'billy_goat') s = 'goat';
     return ANIMALS.indexOf(s) >= 0 ? s : null;
   }
   function soundOf(lang, a) { a = animalOf(a); return a ? NAMES[L(lang)].sound[a] : null; }
@@ -754,7 +781,7 @@
     if (v && typeof v === 'object') v = v.word != null ? v.word : rawVal(v) != null ? rawVal(v) : v.id;
     if (v == null || v === '') return null;
     var s = String(v), i, k;
-    var pools = [entries(lang), defaultEntries(lang)];
+    var pools = [entries(lang), defaultEntries(lang), campEntries(lang)];
     for (k = 0; k < pools.length; k++) for (i = 0; i < pools[k].length; i++) {
       var e = pools[k][i];
       if (e.word === s || String(e.id) === s || e.animal === s) return e;
@@ -781,6 +808,7 @@
     return { word: w, first: String(f) };
   }
 
+  var MOLE_VI = 'bạn chuột chũi';   // "the mole buddy" (bạn = friend; chuột chũi = mole)
   function name(lang, kind, value, opts) {
     lang = L(lang);
     opts = opts || {};
@@ -792,13 +820,13 @@
         var n = num(value);
         return n == null ? String(value) : numberName(lang, n) + ' ' + itemsWord(lang, 'dots', n);
       }
-      case 'drum': {
+      case 'drum': {   // a mole buddy in a knit beanie
         var bc = colorOf(value), bs = sizeOf(value);
-        if (bs) return vi ? 'bánh quy ' + NAMES.vi.size[bs] : NAMES.en.size[bs] + ' cookie';
-        if (bc) return vi ? 'bánh quy ' + NAMES.vi.color[bc] : NAMES.en.color[bc] + ' cookie';
-        return vi ? 'bánh quy' : 'cookie';
+        if (bs) return vi ? MOLE_VI + ' ' + NAMES.vi.size[bs] : NAMES.en.size[bs] + ' mole';
+        if (bc) return vi ? MOLE_VI + ' đội mũ ' + NAMES.vi.hue[bc] : 'mole in the ' + NAMES.en.color[bc] + ' hat';
+        return vi ? MOLE_VI : 'mole';
       }
-      case 'big': return vi ? 'bánh quy to' : 'big cookie';
+      case 'big': return vi ? MOLE_VI + ' to' : 'big mole';
       case 'letter': {
         var s = String(value);
         if (vi) return LETTER_VI[upper(s)] || s.toLowerCase();
@@ -861,7 +889,7 @@
   }
 
   // a Talk-time choice / picture thing → [kind, value].
-  // Peeker things: drum (cookie) {color} → colour (with `big` → size); shape {shape} → shape; big {n} → number (else size big);
+  // Peeker things: drum (beanie mole) {color} → colour (with `big` → size); shape {shape} → shape; big {n} → number (else size big);
   // dots / number {n} → number; animal / sound {animal} → animal; glyph {text} → text; icons: color {color},
   // number {n}, size {big}; {nameKind, nameValue} wins; {id, thing, value}.
   function kvOf(t) {
@@ -1005,7 +1033,7 @@
       case 'animal': case 'word': out = vi ? name(lang, 'animal', v) : 'the ' + name(lang, 'animal', v); break;
       case 'sound': out = name(lang, 'sound', v); break;
       case 'drum': case 'big': out = vi ? name(lang, k, v) : 'the ' + name(lang, k, v); break;
-      case 'size': out = vi ? 'bánh quy ' + name(lang, 'size', v) : 'the ' + name(lang, 'size', v) + ' one'; break;
+      case 'size': out = vi ? MOLE_VI + ' ' + name(lang, 'size', v) : 'the ' + name(lang, 'size', v) + ' one'; break;
       case 'dots': out = num(v) != null ? name(lang, k, num(v)) : ''; break;
       case 'letter': {
         var s = String(v == null ? th.text : v);
@@ -1034,10 +1062,11 @@
   // ---------------------------------------------------------------- drumPhrase: a peeker named
   // thing = { kind: drum|shape|big|dots|animal|glyph (or a Talk icon: color|number|size|sound), color?, shape?, n?, animal?,
   //           text?, big?, nameKind?, nameValue? }
-  // opts = { art: 'the' (default) | 'a' | null (EN article), color: true|false (shape cookie: say its colour; default no),
-  //          size: bool (colour cookie: say big/small; default when nameKind is 'size' or big is set), drum: bool (kept for
+  // opts = { art: 'the' (default) | 'a' | null (EN article), color: true|false (shape sign: say its colour; default no),
+  //          size: bool (beanie mole: say big/small; default when nameKind is 'size' or big is set), short: bool (vi: "bạn
+  //          đội mũ đỏ" instead of "bạn chuột chũi đội mũ đỏ" — the tapped mole in a wrong line), drum: bool (kept for
   //          callers; ignored), bare: bool (numbers without "number": "five") }. Unknown things → their name phrase (or '').
-  // Internal kind 'drum' = a round cookie buddy ("the red cookie" / "bánh quy màu đỏ").
+  // Internal kind 'drum' = a mole buddy in a knit beanie ("the mole in the red hat" / "bạn chuột chũi đội mũ đỏ").
   function drumPhrase(lang, t, opts) {
     lang = L(lang);
     t = obj(t);
@@ -1048,28 +1077,32 @@
     if (t.kind === 'number' && t.text == null && t.n != null) kind = 'number';
     if (!kind) return t.nameKind != null ? phraseOf(lang, thingOf(t)) : '';
     var col = colorOf(t.color);
+    var mole = vi && opts.short ? 'bạn' : MOLE_VI;
     function withArt(s) { return art ? art + ' ' + s : s; }
     switch (kind) {
       case 'drum': {
         var sz = opts.size === false ? null : thingSize(t);
         if (opts.size !== true && t.nameKind !== 'size' && t.big !== true && t.big !== false) sz = null;
         var useCol = col && (opts.color === true || !sz);   // color:false only hides the colour when the size is said
-        if (vi) return 'bánh quy' + (sz ? ' ' + NAMES.vi.size[sz] : '') + (useCol ? ' ' + NAMES.vi.color[col] : '');
-        return anFix(withArt((sz ? NAMES.en.size[sz] + ' ' : '') + (useCol ? NAMES.en.color[col] + ' ' : '') + 'cookie'));
+        if (vi) return (sz ? MOLE_VI + ' ' + NAMES.vi.size[sz] : mole) + (useCol ? ' đội mũ ' + NAMES.vi.hue[col] : '');
+        return anFix(withArt((sz ? NAMES.en.size[sz] + ' ' : '') + 'mole' + (useCol ? ' in the ' + NAMES.en.color[col] + ' hat' : '')));
       }
       case 'shape': {
         var sh = shapeOf(t.shape != null ? t.shape : (t.nameKind === 'shape' ? t.nameValue : null));
         var useC = col && opts.color === true;
-        if (!sh) return useC ? (vi ? 'bánh quy ' + NAMES.vi.color[col] : anFix(withArt(NAMES.en.color[col] + ' cookie'))) : (vi ? 'bánh quy' : withArt('cookie'));
-        if (vi) return 'bánh quy ' + NAMES.vi.shapeH[sh] + (useC ? ' ' + NAMES.vi.color[col] : '');
-        return anFix(withArt((useC ? NAMES.en.color[col] + ' ' : '') + NAMES.en.shape[sh] + ' cookie'));
+        if (!sh) {
+          if (vi) return mole + ' cầm biển' + (useC ? ' ' + NAMES.vi.color[col] : '');
+          return withArt('mole with ' + (useC ? 'the ' + NAMES.en.color[col] + ' sign' : 'a sign'));
+        }
+        if (vi) return mole + ' cầm biển ' + NAMES.vi.shapeH[sh] + (useC ? ' ' + NAMES.vi.color[col] : '');
+        return withArt('mole with the ' + (useC ? NAMES.en.color[col] + ' ' : '') + NAMES.en.shape[sh] + ' sign');
       }
       case 'big':
-        return vi ? 'bánh quy to' : withArt('big cookie');
+        return vi ? MOLE_VI + ' to' : withArt('big mole');
       case 'dots': {
         var n = num(t.n != null ? t.n : (t.nameKind === 'number' || t.nameKind === 'dots' ? t.nameValue : null));
-        if (n == null) return vi ? 'bánh quy sô-cô-la' : withArt('chocolate chip cookie');
-        return vi ? 'bánh quy có ' + name(lang, 'dots', n) : withArt('cookie with ' + name(lang, 'dots', n));
+        if (n == null) return vi ? mole + ' có quả sồi' : withArt('mole with the acorns');
+        return vi ? mole + ' có ' + name(lang, 'dots', n) : withArt('mole with ' + name(lang, 'dots', n));
       }
       case 'animal': case 'sound': {
         var an = animalOf(t.animal != null ? t.animal : (t.nameKind === 'animal' || t.nameKind === 'sound' ? t.nameValue : null));
@@ -1104,7 +1137,7 @@
     var pth = obj(p.thing);
     // {hue} = bare colour (vi "đỏ")
     if (!present(p.hue) && present(p.color)) p.hue = name(lang, 'hue', rawVal(p.color));
-    // VI shapes in prompts and Talk: "bánh quy hình ngôi sao", "Hình trái tim là cái nào nhỉ?"
+    // VI shapes in prompts and Talk: "biển hình ngôi sao", "Hình trái tim là cái nào nhỉ?"
     if (lang === 'vi' && present(p.shape) && /^(talk|p)\.shapes/.test(key) && shapeOf(rawVal(p.shape)))
       p.shape = { kind: 'shapeH', value: shapeOf(rawVal(p.shape)) };
     // {size} from big
@@ -1150,7 +1183,7 @@
     if (!present(p.items) || typeof p.items !== 'string' || /^(dots?|beats?|big)$/.test(p.items)) {
       p.items = itemsWord(lang, present(p.items) ? p.items : ik, c == null ? 2 : c);
     }
-    // {itemsPl}: always the plural ("How many chocolate chips?" even when the shown cookie has one chip)
+    // {itemsPl}: always the plural ("How many acorns?" even when the shown mole has one acorn)
     if (!present(p.itemsPl)) p.itemsPl = itemsWord(lang, ik, 2);
     // {got}/{want}/{label} objects → phrases; {thing} object → its peeker phrase
     ['got', 'want', 'label'].forEach(function (q) {
@@ -1225,7 +1258,7 @@
     return fill(lang, v, p, child);
   };
 
-  // the step prompt; opts.next → "Next one! Peekaboo! Where's the red cookie?" / "Now, who says moo? …" (main: the 2nd+
+  // the step prompt; opts.next → "Next one! Peekaboo! Where's the mole in the red hat?" / "Now, who says ribbit? …" (main: the 2nd+
   // step). A p.next variant without end punctuation ("Now," / "Giờ thì") runs into the prompt (its first letter
   // lower-cased) — but never into an exclamation ("Peekaboo!", "Ú òa!", "Listen:"): then a "Next one!" kind of prefix.
   I18N.ask = function (lang, key, params, opts) {
@@ -1286,6 +1319,15 @@
   I18N.NAME_TABLE = NAMES;
   I18N.LETTER_VI = LETTER_VI;
   I18N.WORD_LIST = WORD_LIST;
+  I18N.CAMP_WORDS = CAMP_WORDS;
+  I18N.INITIAL_SKIP = INITIAL_SKIP;
+  // is this animal's word a fair first-letter question in this language? (vi "chuột" starts with the digraph "ch",
+  // vi "ếch" with Ê — both stay out of 'initial' rounds)
+  I18N.initialOk = function (lang, animal) {
+    lang = L(lang);
+    var a = animalOf(animal);
+    return !!a && INITIAL_SKIP[lang].indexOf(a) < 0;
+  };
   I18N.MAX_COUNT = MAX_COUNT;
 
   // ---------------------------------------------------------------- game lines
@@ -1331,7 +1373,7 @@
   function nameOpts(t, cx, drum) {
     var k = drumKind(t.kind);
     return { size: k === 'drum' ? (cx.size || undefined) : undefined,
-      color: k === 'shape' ? cx.mix : (k === 'drum' && cx.size ? false : undefined), drum: !!drum };
+      color: k === 'shape' ? cx.mix : (k === 'drum' && cx.size ? false : undefined), drum: !!drum, short: !!drum };
   }
   // the spoken name of a drum ("the red drum", "the drum with three dots", "letter B", "five")
   function plainName(lang, ev, drum) {
@@ -1346,20 +1388,20 @@
     return s;
   }
 
-  // a peeker's plain name: sayName(lang, thing | e) → "the red cookie" / "bánh quy màu đỏ"
+  // a peeker's plain name: sayName(lang, thing | e) → "the mole in the red hat" / "bạn chuột chũi đội mũ đỏ"
   I18N.sayName = function (lang, thing) {
     lang = L(lang);
     var e = obj(thing);
     if (!e.thing && !drumKind(e.kind) && e.nameKind == null) return '';
     return plainName(lang, e.thing || drumKind(e.kind) ? e : { thing: e }, false) || '';
   };
-  // "The red cookie!" / "Bánh quy màu đỏ!" (a brush, a Talk picture tap)
+  // "The mole in the red hat!" / "Bạn chuột chũi đội mũ đỏ!" (a brush, a Talk picture tap)
   I18N.sayPickup = function (lang, ev, rng) {
     lang = L(lang);
     var s = plainName(lang, ev, false);
     return s ? I18N.t(lang, 'name.say', { thing: s }, rng) : I18N.t(lang, 'praise', null, rng);
   };
-  // "Look, the red cookie!" / "Nhìn nè, bánh quy màu đỏ!"
+  // "Look, the owl!" / "Nhìn nè, con cú!"
   I18N.sayTap = function (lang, ev, rng) {
     lang = L(lang);
     var s = plainName(lang, ev, false);
@@ -1377,14 +1419,14 @@
       var bn = num(cnt.n) != null ? num(cnt.n) : num(params.n);
       if (bn != null && bn >= 1) return I18N.t(lang, 'right.beat', { n: bn }, rng);
     }
-    // dots with a count run (e.count): "One, two, three dots!"
+    // dots with a count run (e.count): "One, two, three acorns!"
     if (k === 'dots' && num(cnt.n) != null) return I18N.sayCountRun(lang, num(cnt.n), 'dots');
     var an = animalOf(t.animal || (t.nameKind === 'animal' ? t.nameValue : null));
     if (topic === 'initial' && an) {
       var ini = initialOf(lang, an);
       return I18N.t(lang, 'right.initial', { letter: ini.first, word: ini.word }, rng);
     }
-    // animals: the sound + the name ("Moo! The cow!" / "Ùm bò! Con bò!")
+    // animals: the sound + the name ("Hoo-hoo! The owl!" / "Cú cú! Con cú!")
     if (k === 'animal' && an) return I18N.t(lang, 'right.animal', { sound: NAMES[lang].sound[an], thing: drumPhrase(lang, t) }, rng);
     if (k === 'glyph' || (!k && ['letter', 'number', 'text', 'sum', 'diff', 'parity'].indexOf(t.nameKind) >= 0)) {
       var tx = t.text != null ? t.text : t.nameValue, gn = num(tx);
@@ -1402,24 +1444,26 @@
   };
   I18N.sayPlaced = I18N.sayRight;
 
-  // what we look for, named for the wrong line ("the red one", "the triangle cookie", "the big one" / "bánh quy màu đỏ",
-  // "bánh quy to", "bánh quy hình tam giác", "con bò")
+  // what we look for, named for the wrong line ("the red one", "the triangle sign", "the big one", "the owl" / "bạn đội mũ
+  // đỏ", "bạn chuột chũi to", "biển hình tam giác", "con cú")
   function wantPhrase(lang, want, t, cx) {
     var vi = lang === 'vi', params = cx.params;
     switch (want.k) {
       case 'color': {
         var c = colorOf(want.v);
         if (!c) break;
-        return vi ? 'bánh quy ' + NAMES.vi.color[c] : 'the ' + NAMES.en.color[c] + ' one';
+        return vi ? 'bạn đội mũ ' + NAMES.vi.hue[c] : 'the ' + NAMES.en.color[c] + ' one';
       }
       case 'size': {
         var sz = sizeOf(want.v);
         if (!sz) break;
-        return vi ? 'bánh quy ' + NAMES.vi.size[sz] : 'the ' + NAMES.en.size[sz] + ' one';
+        return vi ? MOLE_VI + ' ' + NAMES.vi.size[sz] : 'the ' + NAMES.en.size[sz] + ' one';
       }
       case 'shape': {
-        var col = cx.mix ? colorOf(params.color) : null;
-        return drumPhrase(lang, { kind: 'shape', shape: want.v, color: col }, { color: !!col });
+        var col = cx.mix ? colorOf(params.color) : null, wsh = shapeOf(want.v);
+        if (!wsh) break;
+        return vi ? 'biển ' + NAMES.vi.shapeH[wsh] + (col ? ' ' + NAMES.vi.color[col] : '') :
+          anFix('the ' + (col ? NAMES.en.color[col] + ' ' : '') + NAMES.en.shape[wsh] + ' sign');
       }
       case 'animal': case 'sound': return drumPhrase(lang, { kind: 'animal', animal: want.v }, { drum: true });
     }
@@ -1429,7 +1473,7 @@
   // `wrong {id, got:{nameKind,nameValue}, want:{nameKind,nameValue}, streak, x, y}` (+ main adds thing = the tapped
   // drum's thing, topic, params = the step's params) → names what was tapped, then the goal.
   // Maths never names the right answer; parity says what the tapped number is; initial says the word's first letter;
-  // animals say the tapped animal's sound ("Hee-hee! The cat says meow! Where's the cow?").
+  // animals say the tapped animal's sound ("Hee-hee! The frog says ribbit! Where's the owl?").
   I18N.sayWrong = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1449,13 +1493,13 @@
       var ini = initialOf(lang, gotAnimal);
       return I18N.t(lang, 'wrong.initial', { word: capFirst(ini.word), first: ini.first }, rng);
     }
-    // animals: "Hee-hee! The cat says meow! Where's the cow?" / "Hi hi! Con mèo kêu meo meo! Con bò đâu nhỉ?"
+    // animals: "Hee-hee! The frog says ribbit! Where's the owl?" / "Hi hi! Con ếch kêu ộp ộp! Con cú đâu nhỉ?"
     var wantAnimal = (want.k === 'animal' || want.k === 'sound') ? animalOf(want.v) : null;
     if (gotAnimal && wantAnimal && gotAnimal !== wantAnimal) {
       return I18N.t(lang, 'wrong.animal', { got: drumPhrase(lang, { kind: 'animal', animal: gotAnimal }),
         gotSound: NAMES[lang].sound[gotAnimal], want: wantPhrase(lang, want, t, cx), sound: NAMES[lang].sound[wantAnimal] }, rng);
     }
-    // counting chips: "Hee-hee! That cookie has four chocolate chips. Where's the cookie with three chocolate chips?"
+    // counting acorns: "Hee-hee! That mole has four acorns. Where's the mole with three acorns?"
     if (k === 'dots' || topic === 'count') {
       var gN = num(t.n != null ? t.n : got.v), wN = num(want.v != null ? want.v : params.n);
       if (gN != null && wN != null && gN !== wN)
@@ -1479,8 +1523,8 @@
     if (STR[lang]['count.' + c]) return STR[lang]['count.' + c];
     return capFirst(numberName(lang, c)) + '!';
   };
-  // the whole count in one line: "One, two, three!" (beats, default) / "One, two, three dots!" (kind 'dots' or a dots
-  // thing); n = 1: "One!" / "One dot!"
+  // the whole count in one line: "One, two, three!" (beats, default) / "One, two, three acorns!" (kind 'dots' or a dots
+  // thing); n = 1: "One!" / "One acorn!"
   I18N.sayCountRun = function (lang, n, kind) {
     lang = L(lang);
     var c = num(n);
@@ -1490,7 +1534,7 @@
     var w = itemsWord(lang, itemsKind(kind, 'beat'), c, true);
     return capFirst(list.join(', ') + (w ? ' ' + w : '')) + '!';
   };
-  // the count is complete: "Three beats! Hooray!" / "Three dots! Hooray!"
+  // the count is complete: "Three taps! Hooray!" / "Three acorns! Hooray!"
   I18N.sayCountDone = function (lang, n, kind, rng) {
     if (rng === undefined && kind && typeof kind !== 'string' && typeof kind.kind !== 'string') { rng = kind; kind = null; }
     return I18N.t(lang, 'countDone', { n: num(n), kind: itemsKind(kind, 'beat') }, rng);
@@ -1541,11 +1585,13 @@
       s = s.replace(/(^|[\s!?.,])([A-Z]) is for\b/g, function (m, pre, ch) { return pre + LETTER_SPEECH_EN[ch] + ' is for'; });
       s = s.replace(/\bstarts with ([A-Z])\b/g, function (m, ch) { return 'starts with ' + LETTER_SPEECH_EN[ch]; });
       s = s.replace(/\bListen: ([A-Z])!/g, function (m, ch) { return 'Listen: ' + LETTER_SPEECH_EN[ch] + '!'; });
+      // short animal sounds some voices would spell out letter by letter: "grr" → "gurr", "maa" → "mah", "awoo" → "ah-woo"
+      s = s.replace(/\b([Gg])rr\b/g, function (m, g) { return g + 'urr'; })
+        .replace(/\b([Mm])aa\b/g, '$1ah').replace(/\b([Aa])woo\b/g, '$1h-woo');
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 plus $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 minus $2')
         .replace(/\s=\s/g, ' equals ');
     } else {
       s = s.replace(RE_VI_LETTER, function (m, w, ch) { return w + ' ' + (LETTER_VI[ch.toUpperCase()] || ch.toLowerCase()); });
-      s = s.replace(/sô-cô-la/gi, function (m) { return m.replace(/-/g, ' '); });   // Linh reads "sô cô la" smoothly
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 cộng $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 trừ $2')
         .replace(/\s=\s/g, ' bằng ');
     }

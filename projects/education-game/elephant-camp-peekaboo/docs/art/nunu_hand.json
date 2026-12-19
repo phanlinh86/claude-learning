@@ -1,386 +1,386 @@
 {
- "_about": "Nunu per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = centre of the wooden SPOON bowl (in whichever paw holds it; aim hints / sparkles from here); farHand = far paw centre; nearPaw / farPaw = paw centres (beat: the paws over the eyes); headTop = [x, y] of the chef-hat top (speech-bubble tail / stars over the head; the round head itself starts at y 62, the hat band at y ~58); eye = near eye centre; bbox = measured opaque box [x0, y0, x1, y1] (added by tools/nunu_sheet.js).",
+ "_about": "Nunu (baby elephant camper) per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = TRUNK TIP (aim hints / sparkles / the triangle strike from here; point = trunk pointing up-right); farHand = far front-foot centre; nearPaw / farPaw = front-foot centres; headTop = [x, y] of the bucket-hat top (speech-bubble tail / stars over the head; the round head itself starts at y 70, the hat brim at y ~66-104); eye = near eye centre (beat: covered by the near ear); bbox = measured opaque box [x0, y0, x1, y1] (added by tools/nunu_sheet.js).",
  "idle": {
   "hand": [
-   234,
-   199
+   222,
+   164
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   206,
-   252
+   190,
+   266
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   63,
-   7,
-   248,
+   23,
+   37,
+   258,
    295
   ]
  },
  "blink": {
   "hand": [
-   234,
-   199
+   222,
+   164
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   206,
-   252
+   190,
+   266
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   63,
-   7,
-   248,
+   23,
+   37,
+   258,
    295
   ]
  },
  "talk": {
   "hand": [
-   244,
-   162
+   222,
+   164
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   222,
-   218
+   214,
+   226
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   60,
-   7,
+   23,
+   37,
    258,
    295
   ]
  },
  "happy": {
   "hand": [
-   251,
-   191
+   234,
+   118
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   214,
-   238
+   190,
+   266
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   50,
-   7,
-   265,
+   23,
+   37,
+   258,
    295
   ]
  },
  "cheer": {
   "hand": [
-   245,
-   97
+   244,
+   56
   ],
   "farHand": [
-   84,
-   150
+   86,
+   156
   ],
   "nearPaw": [
-   226,
-   154
+   222,
+   160
   ],
   "farPaw": [
-   84,
-   150
+   86,
+   156
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   27,
-   7,
-   289,
+   24,
+   8,
+   284,
    295
   ]
  },
  "think": {
   "hand": [
-   190,
-   187
+   158,
+   188
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   222,
-   238
+   190,
+   266
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   59,
-   7,
-   276,
+   23,
+   37,
+   272,
    295
   ]
  },
  "oops": {
   "hand": [
-   262,
-   147
+   210,
+   185
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   230,
-   198
+   190,
+   266
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   63,
-   7,
-   276,
+   13,
+   34,
+   262,
    295
   ]
  },
  "wave": {
   "hand": [
-   261,
-   196
+   234,
+   118
   ],
   "farHand": [
-   218,
-   238
+   214,
+   262
   ],
   "nearPaw": [
    234,
-   150
+   154
   ],
   "farPaw": [
-   218,
-   238
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   55,
-   7,
+   23,
+   37,
    281,
    295
   ]
  },
  "point": {
   "hand": [
-   275,
-   159
+   270,
+   100
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   228,
-   196
+   190,
+   266
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   60,
-   7,
-   291,
+   23,
+   37,
+   297,
    295
   ]
  },
  "dance": {
   "hand": [
-   230,
-   96
+   234,
+   118
   ],
   "farHand": [
-   212,
-   252
+   214,
+   262
   ],
   "nearPaw": [
-   224,
-   156
+   226,
+   166
   ],
   "farPaw": [
-   212,
-   252
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   18,
-   7,
+   27,
+   37,
    280,
    295
   ]
  },
  "beat": {
   "hand": [
-   250,
-   79
+   222,
+   164
   ],
   "farHand": [
-   208,
-   122
+   214,
+   262
   ],
   "nearPaw": [
-   132,
-   126
+   190,
+   266
   ],
   "farPaw": [
-   208,
-   122
+   214,
+   262
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   40,
-   7,
-   264,
+   62,
+   37,
+   257,
    295
   ]
  },
  "full_wave": {
   "hand": [
-   228,
-   152
+   252,
+   82
   ],
   "farHand": [
-   208,
-   240
+   204,
+   264
   ],
   "nearPaw": [
-   228,
-   152
+   180,
+   268
   ],
   "farPaw": [
-   208,
-   240
+   204,
+   264
   ],
   "headTop": [
-   148,
-   7
+   150,
+   37
   ],
   "eye": [
-   136,
-   122
+   146,
+   124
   ],
   "bbox": [
-   53,
-   7,
-   299,
+   23,
+   37,
+   298,
    295
   ]
  }

@@ -1,4 +1,4 @@
-/* Nunu's Ice Band — CP.RNG (seeded mulberry32, same style as the sister games)
+/* Nunu's Camp Peekaboo — CP.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes CP.World,
  * CP.Content, CP.Weather and CP.Bot deterministic.
  *

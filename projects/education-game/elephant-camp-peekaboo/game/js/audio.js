@@ -22,7 +22,7 @@
     { root: 60, tempo: 74, prog: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], lead: 'bell' }      // night: soft lullaby bells
   ];
   // ambience per mood: [noise lowpass Hz, bed gain, LFO depth] — lake hush, a noon breeze, evening air, the fire's rumble
-  const AMB = [[600, 0.012, 0.006], [380, 0.02, 0.006], [520, 0.014, 0.008], [320, 0.014, 0.006]];   // morning room hush, noon oven hum, sunset hush, night warm hum
+  const AMB = [[600, 0.012, 0.006], [700, 0.014, 0.008], [520, 0.02, 0.012], [420, 0.012, 0.006]];   // spring meadow hush, summer breeze, autumn wind (louder), winter soft hush
   const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const SCALE_C = [0, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
 
@@ -159,7 +159,14 @@
         case 'sheep': { const c = this.ctx; if (!c) break; for (let i = 0; i < 6; i++) this.tone((420 + (i % 2) * 40) * r, 0.1, { type: 'sawtooth', vol: vol * 0.22, at: at + i * 0.07, attack: 0.01, dest }); break; }
         case 'hen': for (let i = 0; i < 3; i++) this.tone((700 + i * 90) * r, 0.07, { type: 'triangle', vol: vol * 0.5, at: at + i * 0.1, slideTo: 500 * r, attack: 0.004, dest }); break;
         case 'mouse': for (let i = 0; i < 2; i++) this.tone(2300 * r, 0.06, { type: 'sine', vol: vol * 0.45, at: at + i * 0.09, slideTo: 2900 * r, attack: 0.004, dest }); break;
-        case 'pup':      // the hedgehog: a tiny snuffly squeak
+        case 'owl': for (let i = 0; i < 2; i++) this.tone(420 * r, 0.32, { type: 'sine', vol: vol * 0.7, at: at + i * 0.42, slideTo: 370 * r, attack: 0.05, dest }); break;
+        case 'bear': this.tone(150 * r, 0.45, { type: 'sawtooth', vol: vol * 0.22, at, slideTo: 120 * r, attack: 0.05, dest }); this.noise(0.4, { vol: vol * 0.12, type: 'lowpass', f0: 500, q: 1, at, dest }); break;
+        case 'wolf': this.tone(480 * r, 0.9, { type: 'sine', vol: vol * 0.55, at, slideTo: 760 * r, attack: 0.15, dest }); this.tone(760 * r, 0.5, { type: 'sine', vol: vol * 0.4, at: at + 0.8, slideTo: 560 * r, attack: 0.02, dest }); break;
+        case 'bee': this.tone(230 * r, 0.7, { type: 'sawtooth', vol: vol * 0.16, at, slideTo: 250 * r, attack: 0.05, dest }); this.tone(236 * r, 0.7, { type: 'sawtooth', vol: vol * 0.12, at, attack: 0.05, dest }); break;
+        case 'goat': for (let i = 0; i < 5; i++) this.tone((560 + (i % 2) * 50) * r, 0.08, { type: 'sawtooth', vol: vol * 0.2, at: at + i * 0.065, attack: 0.01, dest }); break;
+        case 'chip':     // the chipmunk: quick little chitters
+          for (let i = 0; i < 3; i++) this.tone(2600 * r, 0.04, { type: 'sine', vol: vol * 0.4, at: at + i * 0.07, slideTo: 3100 * r, attack: 0.003, dest }); break;
+        case 'pup':      // (old key) a tiny snuffly squeak: a tiny snuffly squeak
           this.tone(1500 * r, 0.08, { type: 'sine', vol: vol * 0.4, at, slideTo: 1900 * r, attack: 0.004, dest }); this.noise(0.12, { vol: vol * 0.2, type: 'bandpass', f0: 2400, q: 2, at: at + 0.1, dest }); break;
         default: break;
       }
@@ -263,23 +270,27 @@
         case 'giggle':   // a wrong friend: "hee-hee" — two quick squeaky rising chirps
           for (let i = 0; i < 2; i++) this.tone((1150 + i * 120) * r, 0.1, { type: 'triangle', vol: 0.11, at: 0.05 + i * 0.14, slideTo: (1500 + i * 120) * r, attack: 0.004 });
           break;
-        case 'crash':    // the service bell: "ding!" — a bright brass bell with a long shimmer (key kept)
-          [1, 2.76, 5.4, 8.9].forEach((k, i) => this.tone(1320 * k * r, (opt.soft ? 0.7 : 1.6) / (1 + i * 0.6), { type: 'sine', vol: (opt.soft ? 0.12 : 0.22) / (i + 1), attack: 0.002 }));
-          this.noise(0.03, { vol: 0.05, type: 'highpass', f0: 4000, q: 0.7, attack: 0.001 });
+        case 'crash': {  // the camp dinner triangle: "ting-a-ling!" — bright steel partials, struck 1 (soft) or 3 times (key kept)
+          const hits = opt.soft ? [0] : [0, 0.13, 0.26];
+          hits.forEach((at, j) => {
+            [1, 2.43, 3.97, 5.62].forEach((k, i) => this.tone(1760 * k * r, (opt.soft ? 0.8 : 1.5) / (1 + i * 0.5), { type: 'sine', vol: (opt.soft ? 0.12 : 0.2) / (i + 1) * (j ? 0.75 : 1), at, attack: 0.002 }));
+            this.noise(0.02, { vol: 0.04, type: 'highpass', f0: 5000, q: 0.7, at, attack: 0.001 });
+          });
           break;
+        }
         case 'crashOld':   // bright filtered noise + a shimmering partial cluster, long tail
           this.noise(opt.soft ? 0.7 : 1.6, { vol: opt.soft ? 0.09 : 0.2, type: 'highpass', f0: 5200, q: 0.5, attack: 0.002 });
           this.noise(opt.soft ? 0.3 : 0.6, { vol: opt.soft ? 0.05 : 0.11, type: 'bandpass', f0: 3200, f1: 7000, q: 0.7, attack: 0.002 });
           [1, 1.48, 2.13, 2.87].forEach((k, i) => this.tone(980 * k * r, opt.soft ? 0.4 : 1.0, { type: 'sine', vol: (opt.soft ? 0.015 : 0.03) / (i + 1), attack: 0.002 }));
           break;
-        case 'baa': this.voice('pup', { vol: 0.18 }); break;   // the baby seal's squeak (key kept)
+        case 'baa': this.voice('chip', { vol: 0.2 }); break;   // the chipmunk's chitter (key kept)
         case 'splash':   // a floe dips into the sea: a soft watery slosh + a tiny drip
           this.noise(0.22, { vol: Math.min(0.16, 0.06 + 0.02 * (opt.v || 1)), type: 'bandpass', f0: 900, f1: 380, q: 0.9, attack: 0.01 });
           this.tone(700 * r, 0.08, { type: 'sine', vol: 0.05, at: 0.08, slideTo: 1400 * r, attack: 0.002 }); break;
         case 'boing': this.tone(220 * r, 0.35, { type: 'sine', vol: 0.18, slideTo: 660 * r, attack: 0.005 }); this.tone(660 * r, 0.25, { type: 'sine', vol: 0.1, at: 0.3, slideTo: 330 * r }); break;
         case 'jingle': { const k = Math.min(opt.i || 1, 12); const f = NOTE(SCALE_C[k] + 79); this.bell(f, 0.5, { vol: 0.2 }); this.tone(f * 2, 0.2, { vol: 0.06, at: 0.02 }); break; }   // counting bell i
-        case 'lantern':  // the frosting lands on the cupcake: a soft "splat" + a sparkly chime
-          this.noise(0.12, { vol: 0.08, type: 'lowpass', f0: 900, f1: 300, q: 0.8, attack: 0.005 });
+        case 'lantern':  // the paint star reaches its flag: a soft fabric "flap" + a sparkly chime
+          this.noise(0.1, { vol: 0.08, type: 'bandpass', f0: 1200, f1: 600, q: 0.8, attack: 0.005 });
           this.bell(NOTE(84 + SCALE[(opt.i || 0) % 6]), 0.5, { vol: 0.08, at: 0.06 }); break;
         case 'lanternOld':
           this.tone(NOTE(84) * r, 0.1, { type: 'sine', vol: 0.18, slideTo: NOTE(91), attack: 0.003 });

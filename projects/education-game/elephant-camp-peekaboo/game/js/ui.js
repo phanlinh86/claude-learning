@@ -1,4 +1,4 @@
-/* CP.UI (Nunu's Peekaboo Bakery) — DOM screens: title, parent settings, HUD, Nunu's speech bubble, pause, Talk time,
+/* CP.UI (Nunu's Camp Peekaboo) — DOM screens: title, parent settings, HUD, Nunu's speech bubble, pause, Talk time,
  * celebration. Talk-time pictures are drawn with CP.DrumArt.drawIcon (Renderer.preview) into small canvases. */
 (function (CP) {
   'use strict';
@@ -24,7 +24,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       let sub = T(lang, 'ui.subtitle'); if (sub === 'ui.subtitle') sub = T(lang, 'ui.tagline'); $('tagline').textContent = sub === 'ui.tagline' ? '' : sub;
-      document.title = title === 'ui.title' ? "Nunu's Peekaboo Bakery" : title;
+      document.title = title === 'ui.title' ? "Nunu's Camp Peekaboo" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },

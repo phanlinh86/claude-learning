@@ -1,13 +1,13 @@
 {
-  "name": "Nunu's Peekaboo Bakery · Tiệm Bánh Ú Òa Của Cún Nunu",
+  "name": "Nunu's Camp Peekaboo · Voi Nunu Chơi Ú Òa Ở Trại",
   "short_name": "Peekaboo",
-  "description": "Peekaboo learning game with Nunu the puppy baker: tap the cookie or farm friend that peeks out of its pot. Colours, shapes, counting chips, animals, letters. English & Vietnamese.",
+  "description": "Peekaboo learning game with Nunu the baby elephant camper: tap the mole or forest friend that peeks out of its hole. Colours, shapes, counting acorns, animals, letters. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#F3E2C8",
-  "theme_color": "#F3E2C8",
+  "background_color": "#CFE6F2",
+  "theme_color": "#CFE6F2",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",
