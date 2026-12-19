@@ -1,0 +1,29 @@
+{
+  "name": "Nunu's Camp Peekaboo · Voi Nunu Chơi Ú Òa Ở Trại",
+  "short_name": "Peekaboo",
+  "description": "Peekaboo learning game with Nunu the baby elephant camper: tap the mole or forest friend that peeks out of its hole. Colours, shapes, counting acorns, animals, letters. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#CFE6F2",
+  "theme_color": "#CFE6F2",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

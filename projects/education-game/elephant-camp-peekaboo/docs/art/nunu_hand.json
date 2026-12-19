@@ -1,0 +1,387 @@
+{
+ "_about": "Nunu (baby elephant camper) per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). hand = TRUNK TIP (aim hints / sparkles / the triangle strike from here; point = trunk pointing up-right); farHand = far front-foot centre; nearPaw / farPaw = front-foot centres; headTop = [x, y] of the bucket-hat top (speech-bubble tail / stars over the head; the round head itself starts at y 70, the hat brim at y ~66-104); eye = near eye centre (beat: covered by the near ear); bbox = measured opaque box [x0, y0, x1, y1] (added by tools/nunu_sheet.js).",
+ "idle": {
+  "hand": [
+   222,
+   164
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   190,
+   266
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   258,
+   295
+  ]
+ },
+ "blink": {
+  "hand": [
+   222,
+   164
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   190,
+   266
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   258,
+   295
+  ]
+ },
+ "talk": {
+  "hand": [
+   222,
+   164
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   214,
+   226
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   258,
+   295
+  ]
+ },
+ "happy": {
+  "hand": [
+   234,
+   118
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   190,
+   266
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   258,
+   295
+  ]
+ },
+ "cheer": {
+  "hand": [
+   244,
+   56
+  ],
+  "farHand": [
+   86,
+   156
+  ],
+  "nearPaw": [
+   222,
+   160
+  ],
+  "farPaw": [
+   86,
+   156
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   24,
+   8,
+   284,
+   295
+  ]
+ },
+ "think": {
+  "hand": [
+   158,
+   188
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   190,
+   266
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   272,
+   295
+  ]
+ },
+ "oops": {
+  "hand": [
+   210,
+   185
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   190,
+   266
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   13,
+   34,
+   262,
+   295
+  ]
+ },
+ "wave": {
+  "hand": [
+   234,
+   118
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   234,
+   154
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   281,
+   295
+  ]
+ },
+ "point": {
+  "hand": [
+   270,
+   100
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   190,
+   266
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   297,
+   295
+  ]
+ },
+ "dance": {
+  "hand": [
+   234,
+   118
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   226,
+   166
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   27,
+   37,
+   280,
+   295
+  ]
+ },
+ "beat": {
+  "hand": [
+   222,
+   164
+  ],
+  "farHand": [
+   214,
+   262
+  ],
+  "nearPaw": [
+   190,
+   266
+  ],
+  "farPaw": [
+   214,
+   262
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   62,
+   37,
+   257,
+   295
+  ]
+ },
+ "full_wave": {
+  "hand": [
+   252,
+   82
+  ],
+  "farHand": [
+   204,
+   264
+  ],
+  "nearPaw": [
+   180,
+   268
+  ],
+  "farPaw": [
+   204,
+   264
+  ],
+  "headTop": [
+   150,
+   37
+  ],
+  "eye": [
+   146,
+   124
+  ],
+  "bbox": [
+   23,
+   37,
+   298,
+   295
+  ]
+ }
+}
