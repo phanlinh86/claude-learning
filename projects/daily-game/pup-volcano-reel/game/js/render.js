@@ -23,7 +23,7 @@
   const ROD = { idle: [150, 22], happy: [150, 22], oops: [150, 22], reel: [146, 14] };
   const FLAKE = 40, FLAKE_G = 44, BUBBLE = 62, HOOK = [24, 36], GUM = [64, 53], GUM_P = 80, FISH = [50, 30], JAR = 44;
   const HOOK_K = HOOK[0] / 32, HOOK_ATTACH = [16 * HOOK_K, 2 * HOOK_K], HOOK_HIT = 32 * HOOK_K;   // hook.svg: line (16,2), hit (16,32)
-  const FLAKE_COL = { berry: '#ff5a5a', lime: '#a8f03c', grape: '#ffe34a', gold: '#ffb21a' };
+  const FLAKE_COL = { berry: '#ff5a5a', lime: '#a8f03c', grape: '#ffe34a', gold: '#ffd84a' };
   const PIPS = { berry: 1, lime: 2, grape: 3 };
   const GAP = 64;                                          // the hatch in the balcony (DESIGN §2)
   const GAUGE = [72, 48];                                  // gauge.svg 96×64, needle pivot (48,54)
@@ -215,14 +215,14 @@
             this.say(it.type === 'gold' ? 'Golden apple!' : 'Got it!', it.x + side * 40, it.y - 50, it.type === 'gold' ? '#ffe14d' : '#e3fbff', 26, side < 0 ? 'right' : 'left');
             break;
           }
-          case 'reelGood': {
+          case 'reelGood': { this._reelIdle = 0;
             const hk = w.hook, [sx, sy] = this.tapWordPos(w, -30);
             if (e.perfect) { this.say('Perfect!', sx, sy, '#ffe14d', 24); this.ring(hk.x, e.y + 18, '#ffe14d', 0.4, 40); }
             else { this.say('Good!', sx, sy, '#9dffbf', 20); this.ring(hk.x, e.y + 18, '#53d88a', 0.35, 34); }
             if (wx) wx.burst('bubble_s', hk.x, hk.y + 10, e.perfect ? 7 : 4, { speed: 70, life: 0.7, size: 10, up: 0.9 });
             break;
           }
-          case 'reelSlip': { const [sx, sy] = this.tapWordPos(w, -20); this.say('Oops!', sx, sy, '#ff8a7a', 22); this.reelFlash = 0.3; break; }
+          case 'reelSlip': this._reelIdle = 0; { const [sx, sy] = this.tapWordPos(w, -20); this.say('Oops!', sx, sy, '#ff8a7a', 22); this.reelFlash = 0.3; break; }
           case 'escape':
             this.texts = this.texts.filter(t => !(t.text === 'Oops!' && t.life < 0.05));   // the slip that caused it: one message, not two
             if (e.item) this.say('It floated away!', e.item.x, e.item.y - 50, '#ffd0b0', 22);
@@ -253,8 +253,8 @@
             this.showBanner(e.zone); this.banner.t = -0.7; this.banner.shift = true; this.cheer = 1.4;
             if (wx && L) wx.burst('star', L.holeX - 150, L.surfaceY - 30, 16, { speed: 230, gravity: 160, life: 1.1, size: 20, up: 0.8, layer: 'sky' });
             const P = this.pillRect(w), tall = this.VW < this.VH;
-            if (tall) this.say('Next floor!', this.VW * 0.72, L.waterTop + 46, '#ffe14d', 26);   // portrait: under the balcony, clear of the combo bubbles
-            else this.say('Next floor!', P ? P.x + P.w / 2 : L.holeX, P ? P.y + P.h + 24 : L.surfaceY - 100, '#ffe14d', 26);
+            if (tall) { this.say('Next floor!', this.VW * 0.72, L.waterTop + 46, '#ffe14d', 26); this.texts[this.texts.length - 1].max = 0.7; }   // portrait: gone before the banner arrives
+            else this.say('Next floor!', Math.max(this.ins.left + 90, L.holeX - 210), L.surfaceY - 95, '#ffe14d', 26);   // landscape: over the basket, clear of the pill and gauge
             break;
           }
           case 'gravityShift': this.gaugePop = 1; break;
@@ -301,6 +301,7 @@
       const gv = this.world && this.world.gravity ? this.world.gravity.value : 1;
       this.needle = this.needle == null ? gv : this.needle + (gv - this.needle) * (1 - Math.exp(-dt * 6));
       this._reelDt = dt;
+      const rl = this.world && this.world.reel; this._reelIdle = rl && rl.active && this.world.phase === 'reel' ? (this._reelIdle || 0) + dt : 0;
       if (this.world && this.world.reel && !this.world.reel.active) this._reelSide = null;
       if (this.vis.t < 1) this.vis.t = Math.min(1, this.vis.t + dt / 1.1);
       if (this.banner) { this.banner.t += dt; if (this.banner.t > 2.6) this.banner = null; }
@@ -354,7 +355,12 @@
       g.setTransform(px, 0, 0, px, 0, 0);
       if (this.flash > 0) { g.fillStyle = 'rgba(255,255,255,' + (this.flash * 0.35) + ')'; g.fillRect(0, 0, this.VW, this.VH); }
       if (this.goldFlash > 0) { g.fillStyle = 'rgba(255,220,90,' + (this.goldFlash * 0.22) + ')'; g.fillRect(0, 0, this.VW, this.VH); }
-      if (w.reel && w.reel.active && mode !== 'title') this.drawReel(g, w);
+      if (w.reel && w.reel.active && mode !== 'title') {
+        this.drawReel(g, w);
+        // a little one who never taps: after 6 s a pulsing "Tap, tap!" under the meter
+        if ((this._reelIdle || 0) > 6) { const [rx, ry, R] = this.reelPos(w), k = 1 + 0.12 * Math.sin(this.time * 8); g.globalAlpha = clamp((this._reelIdle - 6) * 2, 0, 1);
+          this.text(g, PR.Game && PR.Game.isTouch ? 'Tap, tap!' : 'Tap SPACE!', rx, Math.min(this.VH - this.ins.bottom - 18, ry + R + 30), Math.round(22 * k), '#ffe14d'); g.globalAlpha = 1; }
+      }
       if (mode !== 'title') { this.drawHint(g, w); this.drawHud(g, w); this.drawBanner(g); }
       if (mode !== 'title') this.drawTexts(g);
       if (this.debug) this.drawDebug(g, w);
@@ -464,10 +470,11 @@
       return [Math.round(x), L.surfaceY];
     }
     /* drawn bigger in landscape (there is room in the sky under the level pill); 72×48 in portrait */
-    sockScale() { return this.VW < this.VH || this.VW < 800 ? 1 : 1.3; }
+    sockScale() { return this.VW < this.VH ? 1.15 : this.VW < 800 ? 1 : 1.3; }
     /* Gravity gauge on the balcony right of the hatch: a dial from feather (0.3×) to rock (1.5×). The needle eases to
      * world.gravity.value (it already blends over 2.5 s), wobbles a little when a shift starts, and the plate glows. */
-    comboPos(w) { const [x, y] = this.sockPos(w), SC = this.sockScale(); return [x, y - 22 * SC]; }
+    /* portrait: the gauge is mounted lower, on the balcony front, so the one-line level pill fits above it under the buttons */
+    comboPos(w) { const [x, y] = this.sockPos(w), SC = this.sockScale(); return [x, y - 22 * SC + (this.VW < this.VH ? 24 : 0)]; }
     drawGauge(g, w) {
       const SC = this.sockScale(), [cx, cy] = this.comboPos(w), gw = GAUGE[0] * SC, gh = GAUGE[1] * SC, K = gw / 96;
       const v = this.needle == null ? 1 : this.needle, pop = this.gaugePop || 0;
@@ -484,7 +491,7 @@
       g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(ang) * len, py - Math.sin(ang) * len); g.stroke(); g.lineCap = 'butt';
       g.fillStyle = '#7a4a1a'; g.beginPath(); g.arc(px, py, 4 * K, 0, TAU); g.fill();
       // value label under the dial, on a small plate
-      const lbl = (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') + '× gravity', fs = Math.round(12 * SC);
+      const lbl = (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') + '× gravity', fs = Math.round(12 * SC * (this.VW < this.VH ? 1.3 : 1));
       g.font = '900 ' + fs + 'px ' + FONT; const tw = g.measureText(lbl).width;
       g.fillStyle = 'rgba(16,34,70,.78)'; this.rr(g, cx - tw / 2 - 7, y0 + gh + 1, tw + 14, fs + 6, (fs + 6) / 2); g.fill();
       this.text(g, lbl, cx, y0 + gh + 1 + (fs + 6) / 2, fs, '#fff3c4');
@@ -496,7 +503,9 @@
       for (const ts of T) {
         const x = lerp(ts.prevX == null ? ts.x : ts.prevX, ts.x, al), y = lerp(ts.prevY == null ? ts.y : ts.prevY, ts.y, al);
         const k = ts.T ? clamp(ts.t / ts.T, 0, 1) : 0;
-        this.drawFlake(g, ts.type, x, y, IK * (1 - 0.25 * k), false, 1, ts.rot || 0);
+        const s = (ts.type === 'gold' ? FLAKE_G : FLAKE) * IK * (1 - 0.25 * k), cu = this.custom('flake', s, s);
+        if (cu) this.drawC(g, cu.key, x, y, cu.w, cu.h, false, ts.rot || 0);
+        else if (!this.drawC(g, this.flakeKey(ts.type), x, y, s, s, false, ts.rot || 0)) { g.fillStyle = FLAKE_COL[ts.type] || '#f44'; g.beginPath(); g.arc(x, y, s / 2.4, 0, TAU); g.fill(); }
       }
     }
     hookPos(w, al) { const h = w.hook; return [lerp(h.prevX == null ? h.x : h.prevX, h.x, al), lerp(h.prevY == null ? h.y : h.prevY, h.y, al)]; }
@@ -587,16 +596,16 @@
     }
     /* value pips under a apple (a second cue beside colour): berry 1, lime 2, grape 3 dots; gold a 4-point star */
     drawPips(g, type, x, y, scale) {
-      g.lineWidth = 1.2 * scale; g.strokeStyle = '#16305a';
+      g.lineWidth = 1.6 * scale; g.strokeStyle = '#16305a';
       if (type === 'gold') {
-        const R = 6.5 * scale, q = 2.2 * scale;
+        const R = 8 * scale, q = 2.8 * scale;
         g.fillStyle = '#fff3a8'; g.beginPath();
         for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 4, rr = i % 2 ? q : R; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
         g.closePath(); g.fill(); g.stroke(); return;
       }
-      const n = PIPS[type] || 0, d = 9 * scale;
+      const n = PIPS[type] || 0, d = 11 * scale;
       g.fillStyle = '#ffffff';
-      for (let i = 0; i < n; i++) { g.beginPath(); g.arc(x + (i - (n - 1) / 2) * d, y, 3.4 * scale, 0, TAU); g.fill(); g.stroke(); }
+      for (let i = 0; i < n; i++) { g.beginPath(); g.arc(x + (i - (n - 1) / 2) * d, y, 4.6 * scale, 0, TAU); g.fill(); g.stroke(); }
     }
     drawItems(g, w, al, top) {
       const IK = (w.layout && w.layout.itemK) || 1;   // portrait: items 15% bigger (matches the world's hit radii)
@@ -725,9 +734,11 @@
         let ty = clamp(hy, w.layout.waterTop + 30, this.VH - 40);
         if (roomR < 0 && roomL < 0) ty = hy > this.VH - 110 ? hy - 56 : Math.min(this.VH - 40, Math.max(w.layout.waterTop + 40, hy + 56));   // narrow: above / below
         const near = w.items.some(it => it.kind === 'flake' && it.state === 'swim' && Math.abs(it.x - cx) < tw / 2 + 40 && Math.abs(it.y - ty) < 50);
+        // narrow screens: the start banner sits in the water; show only the arrow until it is gone
+        const bannerUp = this.banner && this.banner.t >= 0 && this.banner.t < 2.6 && !(w.layout.holeX - 150 >= 300);
         g.globalAlpha = near ? 0.3 : a;
-        g.fillStyle = 'rgba(16,34,70,.62)'; this.rr(g, cx - tw / 2 - 12, ty - fs * 0.8, tw + 24, fs * 1.6, fs * 0.8); g.fill();
-        this.text(g, msg, cx, ty, fs, '#ffffff');
+        if (!bannerUp) { g.fillStyle = 'rgba(16,34,70,.62)'; this.rr(g, cx - tw / 2 - 12, ty - fs * 0.8, tw + 24, fs * 1.6, fs * 0.8); g.fill();
+          this.text(g, msg, cx, ty, fs, '#ffffff'); }
         g.globalAlpha = a;
         // arrow under the hook
         const ay = hy + 24 + Math.sin(this.time * 5) * 4;
@@ -793,7 +804,7 @@
       }
       left = L.holeX + 34; right = this.VW - I.right - 8;
       // fit between the buttons and the combo widget's plate (a very tall notch inset leaves no room: then sit under the buttons)
-      const SC = this.sockScale(), sockTop = this.comboPos(w)[1] - 21 * SC - 2, y = btnB + 3;
+      const SC = this.sockScale(), sockTop = this.comboPos(w)[1] - 30 * SC - 4, y = btnB + 6;
       const room = sockTop - y, h = Math.round(room >= 20 ? Math.min(28 * K, room) : 28 * K), PK = Math.min(K, h / 28);
       if (right - left < 120) return null;
       return { x: left, y, w: right - left, h, K: PK, row: true };
@@ -819,8 +830,8 @@
       this.text(g, info.name + loop, mx, cy - 12, fit(info.name + loop, w < 420 ? 26 : 32), '#ffffff');
       this.text(g, info.hint, mx, cy + 24, fit(info.hint, w < 420 ? 14 : 17), '#e3fbff');
       // "Gravity shift!" tag on top of the banner (not on the first floor of a new game)
-      if (b.shift) { const tg = 'Gravity shift! ' + info.grav.replace('Gravity ', ''), fs = fit(tg, 15); g.font = '900 ' + fs + 'px ' + FONT; const tw = g.measureText(tg).width;
-        g.fillStyle = '#ffe14d'; this.rr(g, mx - tw / 2 - 10, cy - 42 - fs * 0.7, tw + 20, fs * 1.4, fs * 0.7); g.fill(); this.text(g, tg, mx, cy - 42, fs, '#4a2a00'); }
+      if (b.shift) { const tg = 'Gravity shift! ' + info.grav.replace('Gravity ', ''), fs = fit(tg, 18); g.font = '900 ' + fs + 'px ' + FONT; const tw = g.measureText(tg).width;
+        g.fillStyle = '#ffe14d'; this.rr(g, mx - tw / 2 - 12, cy - 42 - fs * 0.75, tw + 24, fs * 1.5, fs * 0.75); g.fill(); this.text(g, tg, mx, cy - 42, fs, '#4a2a00', 'center', '#ffe14d'); }
       g.globalAlpha = 1;
     }
     drawDebug(g, w) {

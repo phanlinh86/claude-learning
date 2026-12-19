@@ -17,7 +17,7 @@ Internal ids are kept from the scaffold: `kind:'flake'` = apple (`berry` red, `l
 | `world.tosses[]` | `{type, item, x, y, prevX, prevY, vx, vy, rot, vr, t, T, G, …}`: apples flying to the basket. Draw at `lerp(prev, cur, alpha)`, rotated by `rot` |
 | event `{type:'toss', item, x, y, T}` | a toss starts (at the same time as `catch`): whoosh |
 | event `{type:'tossLand', item, x, y, appleType}` | the apple drops into the basket rim (`x, y` = `layout.basketX/basketY`): thunk + `leaf` burst. The toss is removed then |
-| `layout.basketX`, `layout.basketY` | basket **bottom centre x** (`holeX − 118`) and **rim y** (`surfaceY − 30`) |
+| `layout.basketX`, `layout.basketY` | basket **bottom centre x** (`holeX − 150`) and **rim y** (`surfaceY − 26`) |
 | `taffy.hop`, `taffy.prevHop`, `taffy.hopV`, `taffy.squash` | Gizmo's happy hop: draw at `y − lerp(prevHop, hop, alpha)`; `squash` 0..1 after landing (decays) |
 | crab in state `'puffed'` | the popped crab: `puff` 0..1 (bubble pop), then falls with `rot` (spin, rad), `landed` once on the pool bed (then it scuttles sideways off screen) |
 | `getState().gravity`, `.gravityTarget`, `.tosses` | for the debug hook |
@@ -84,14 +84,14 @@ Through a 1.3 → 0.5 blend no swimmer moves more than 0.6 px vertically per ste
 On a catch the apple leaves `items` and becomes a toss from where it hangs under the claw (`x = hook.x`, `y = waterTop − 4`):
 
 ```
-G = tossG · g = 900·g px/s²        T = clamp(0.62 / √g, 0.45, 0.95) s
+G = tossG · g = 900·g px/s²        T = clamp(1.0 · g^−0.75, 0.8, 1.6) s
 vx = (basketX − x0) / T            vy = (basketY − y0 − ½·G·T²) / T        (solved so it lands exactly in the rim)
 x(t) = x0 + vx·t ,  y(t) = y0 + vy·t + ½·G·t²        evaluated in closed form each step → lands exactly (0 px error) at t = T
 ```
 
-`G·T²` is the same on every floor (900·0.62² = 346 px), so **the arc has the same shape everywhere, and only its speed changes**: a slow, dreamy 0.88 s lob on the Lookout, a quick 0.54 s throw on the Terrace. That keeps the apple out of the HUD on every floor. Apex ≈ 83 px above the launch point (y ≈ 103 at 960×540, 17 px above the rim), landing about 42° downward into the basket. Spin ±5–8 rad/s. At most 4 tosses in the air (a 5th lands the oldest at once; never happens in play). A layout change re-aims tosses in flight at the moved basket. Tested on 960×540, 1280×540 and 560×1212 for every g: the landing is within 2 px of `(basketX, basketY)` (in fact exact).
+`G·T² ∝ g^−0.5` (changed after visual QA: the first version had the same arc shape on every floor and passed through Gizmo's face), so **the lob is higher and slower when floaty and flatter and quicker when heavy**: apex at 960×540 ≈ y 54 on the Terrace (1.3×, 0.82 s), y 40 on the Dock (1×, 1.0 s), y 19 in the Loft (0.7×, 1.31 s), y 9 on the Lookout (0.5×, 1.6 s, the cap), always on screen and over Gizmo's head before it comes down into the basket. Spin ±5–8 rad/s. At most 4 tosses in the air (a 5th lands the oldest at once; never happens in play). A layout change re-aims tosses in flight at the moved basket. Tested on 960×540, 1280×540 and 560×1212 for every g: the landing is within 2 px of `(basketX, basketY)` (in fact exact).
 
-Note for the renderer: with these numbers the arc passes over Gizmo's shoulder at body height (the basket at `holeX − 118` is behind Gizmo). Draw tosses **in front of** Gizmo.
+Note for the renderer: with these numbers the arc passes over Gizmo's shoulder at body height (the basket at `holeX − 150` is just left of Gizmo). Draw tosses **in front of** Gizmo.
 
 ### 1.5 Gizmo's happy hop
 
@@ -132,8 +132,8 @@ On a catch (only from the ground): `hopV = 240` px/s, `hopV −= 1400·g·h`, `h
 | `snipSink`, `snipTerm` | 260, 120 | px/s², px/s | popped crab: heavier than water, terminal 120·√g |
 | `snipSpin`, `snipSpinDrag` | [2.5, 4.5], 0.6 | rad/s, 1/s | a readable tumble |
 | `snipWalk`, `snipBounce` | 130, 0.3 | px/s, — | lands, bounces a little, scuttles off |
-| `basketDX`, `basketRimUp` | −118, 30 | px | the renderer's basket: bottom centre `holeX − 118`, rim 30 px above `surfaceY` |
-| `tossG`, `tossT`, `tossTMin`, `tossTMax` | 900, 0.62, 0.45, 0.95 | px/s², s | DESIGN; same arc shape on every floor |
+| `basketDX`, `basketRimUp` | −150, 26 | px | the renderer's basket: bottom centre `holeX − 150`, rim 26 px above `surfaceY` |
+| `tossG`, `tossT`, `tossTMin`, `tossTMax` | 900, 1.0, 0.8, 1.6 | px/s², s | T = tossT·g^−0.75: higher, slower lob when floaty |
 | `tossSpin`, `maxTosses` | [5, 8], 4 | rad/s, — | spin; bounded |
 | `hopV0`, `hopG`, `squashDecay` | 240, 1400, 9 | px/s, px/s², 1/s | DESIGN hop; 16–41 px high |
 | `bandWeights[3]` | [0.32, 0.38, 0.30] | frac | **tuned**: was [0.24, 0.36, 0.40]. The Lookout has the slowest claw (0.5×) and is the hardest floor of the loop; fewer deep apples bring its median floor time down 8–10 s on portrait (§5.3) |
@@ -146,9 +146,9 @@ On a catch (only from the ground): `hopV = 240` px/s, `hopV −= 1400·g·h`, `h
 | sinkTerm / riseTerm (at g = 1) | 190 / 125 | 230 / 150 | 265 / 170 | px/s |
 | flakeR / gummyR | 30 / 16 | 27 / 19 | 24 / 21 | px |
 | flakeSpeed | 30–44 | 38–56 | 46–68 | px/s |
-| reelWidth (min) | 0.38 (0.30) | 0.30 (0.20) | 0.24 (0.17) | frac of meter, −0.02 per floor |
+| reelWidth (min) | 0.44 (0.38), −0.01 per floor (playtest: kid 3–5 model) | 0.30 (0.20) | 0.24 (0.17) | frac of meter, −0.02 per floor |
 | perfect | 0.11 | 0.08 | 0.06 | frac |
-| needle (+ per floor) | 0.5 (+0.04) | 0.65 (+0.05) | 0.85 (+0.06) | sweeps/s |
+| needle (+ per floor) | 0.42 (+0.02) | 0.65 (+0.05) | 0.85 (+0.06) | sweeps/s |
 | stepsFull | 4 | 5 | 6 | Good taps from the bottom |
 | gummyEvery / Min / Max / Cap | 24 / 10 / 1 / 1 | 13 / 5 / 2 / 4 | 8 / 3.2 / 3 / 5 | s, s, alive, alive |
 | driftMax / currentPush | 18 / 5 | 26 / 8 | 34 / 11 | px, px/s at \|current\| = 1 |

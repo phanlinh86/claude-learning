@@ -1,4 +1,4 @@
-// Smoke test: boot, title (bot demo), play with the bot, every floor, Inky the helper, a golden shell, game over;
+// Smoke test: boot, title (bot demo), play with the bot, every floor and its gravity, a golden apple, the gravity shift, game over;
 // zero console errors. Screenshots in tests/out/.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');

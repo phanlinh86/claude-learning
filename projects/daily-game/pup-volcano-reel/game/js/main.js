@@ -282,7 +282,8 @@
           case 'levelUp': this._setLevelVisuals(e.zone, false); if (sound) A.play('level'); break;
           case 'toss': if (sound) A.play('toss'); break;
           case 'tossLand': if (sound) A.play('thunk', { gold: e.appleType === 'gold' }); break;
-          case 'gravityShift': if (sound) A.play('gravity', { from: e.from, to: e.to }); A.setGravity && A.setGravity(e.to); break;
+          case 'gravityShift': if (sound) A.play('gravity', { from: e.from, to: e.to }); break;
+          case 'combo': if (sound && e.combo >= 3 && e.combo % 3 === 0) A.play('combo', { combo: Math.min(5, e.combo / 3) }); break;   // a little rising blip every 3 good taps in a row
           case 'gameOver': if (sound) A.play('over'); A.stopMusic(); this.deadT = 0; break;
         }
       }

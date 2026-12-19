@@ -87,9 +87,9 @@
     basketDX: -150,         // px    basket bottom centre relative to holeX (the renderer draws the basket here)
     basketRimUp: 26,        // px    basket opening (rim) is this far above surfaceY: the toss lands here
     tossG: 900,             // px/s² toss gravity at g = 1 (× g)
-    tossT: 0.62,            // s     flight time at g = 1; T = clamp(tossT/√g, tossTMin, tossTMax). With G ∝ g and T ∝ 1/√g the
-    tossTMin: 0.45,         // s     arc has the SAME shape on every floor (G·T² is constant): only its speed changes —
-    tossTMax: 0.95,         // s     a dreamy slow lob on the Lookout, a quick throw on the Terrace
+    tossT: 1.0,             // s     flight time at g = 1; T = clamp(tossT·g^−0.75, tossTMin, tossTMax). G·T² ∝ g^−0.5, so the lob is
+    tossTMin: 0.8,          // s     higher and slower when floaty and flatter and quicker when heavy (visual QA: the old
+    tossTMax: 1.6,          // s     same-shape arc went through Gizmo's face); the apex always clears his head
     tossSpin: [5, 8],       // rad/s apple spin in flight (random sign)
     maxTosses: 4,           // —     tosses in the air at once (bounded; catches are ≥ 1 s apart anyway)
     hopV0: 240,             // px/s  Gizmo's happy hop launch speed…
@@ -158,9 +158,9 @@
         flakeR: 30, gummyR: 16,        // px    big apples, small crabs
         flakeEvery: [3.0, 4.4],        // s     apple spawn interval
         flakeSpeed: [30, 44],          // px/s  slow drift
-        reelWidth: 0.38, reelWidthZone: 0.02, reelWidthMin: 0.30, // frac of meter
+        reelWidth: 0.44, reelWidthZone: 0.01, reelWidthMin: 0.38, // frac of meter
         perfect: 0.11,                 // frac  gold centre width
-        needle: 0.5, needleZone: 0.04, // sweeps/s (one sweep = 0→1)
+        needle: 0.42, needleZone: 0.02, // sweeps/s (one sweep = 0→1)
         stepsFull: 4,                  // good taps to land a apple from the deepest point
         maxSlips: 3,
         gummyEvery: 24, gummyMin: 10, gummyMax: 1, gummyMaxCap: 1, // s, s, alive, alive cap (one crab at a time on Easy)
@@ -998,9 +998,9 @@
   World.prototype._zoneWidth = function () { return this._reelWidth; };
 
   // ------------------------------------------------------------------ the toss + Gizmo's hop
-  /** Toss flight time at gravity g: T = clamp(tossT/√g, tossTMin, tossTMax). */
+  /** Toss flight time at gravity g: T = clamp(tossT·g^−0.75, tossTMin, tossTMax). */
   World.prototype.tossTime = function (g) {
-    return clamp(CONFIG.tossT / M.sqrt(g === undefined ? this.gravity.value : g), CONFIG.tossTMin, CONFIG.tossTMax);
+    return clamp(CONFIG.tossT * M.pow(g === undefined ? this.gravity.value : g, -0.75), CONFIG.tossTMin, CONFIG.tossTMax);
   };
   /** Solve the launch so the ballistic arc (gravity ts.G) from (x0, y0) hits the basket rim in `left` s. */
   World.prototype._aimToss = function (ts, x0, y0, left) {

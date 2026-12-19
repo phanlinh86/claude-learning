@@ -807,7 +807,7 @@ test('bob: period ∝ 1/√g, amplitude ∝ 1/g (clamped), smooth through a grav
   assert.ok(maxDy < 0.6, 'max vertical move per step through the blend ' + maxDy.toFixed(3) + ' px');
 });
 
-test('toss: ballistic arc lands in the basket rim within 2 px for every g and screen; tossLand fires; T = clamp(0.62/√g)', () => {
+test('toss: ballistic arc lands in the basket rim within 2 px for every g and screen; tossLand fires; T = clamp(1.0·g^−0.75)', () => {
   for (const [Wd, Hh] of SIZES3) for (const z of [0, 1, 2, 3]) {
     const w = mk('normal', 21, Wd, Hh, z), g = C.gravityZone[z], L = w.layout;
     assert.strictEqual(L.basketX, L.holeX - 150); assert.strictEqual(L.basketY, L.surfaceY - 26);
@@ -816,7 +816,7 @@ test('toss: ballistic arc lands in the basket rim within 2 px for every g and sc
     while (w.phase === 'reel' && k++ < 20) { tapAt(w, w.reel.zone); run(w, 0.3); ev = ev.concat(w.drainEvents()); if (w.tosses.length) break; }
     const ts = w.tosses[0];
     assert.ok(ts, 'a toss after the catch');
-    const T = Math.min(C.tossTMax, Math.max(C.tossTMin, C.tossT / Math.sqrt(g)));
+    const T = Math.min(C.tossTMax, Math.max(C.tossTMin, C.tossT * Math.pow(g, -0.75)));
     near(ts.T, T, 1e-9); near(ts.G, C.tossG * g, 1e-9);
     for (const f of ['type', 'x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'rot', 'vr', 't', 'T']) assert.ok(f in ts, 'toss.' + f);
     let land = null, minY = 1e9, maxStep = 0, last = null, t = 0;
