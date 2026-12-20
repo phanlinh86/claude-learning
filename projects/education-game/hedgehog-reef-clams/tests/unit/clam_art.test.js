@@ -159,17 +159,18 @@ test('the outside is identical on every clam (no memory cue), and no parity colo
   assert.ok(trace({ kind: 'dots', value: 4, n: 4, parity: 'even' }, 1).seen.has(LA.COLORS.orange.base), 'even → orange ring');
 });
 
-test('geometry: a scallop clam in w × h — bottom on +h/2, shell 0.96·w wide, closed in the bottom ≈ half, picture ≈ 0.5·w on the open lid, anemone at +0.42·w on the ledge', () => {
+test('geometry: a scallop clam in w × h — bottom on +h/2, shell 0.96·w wide, closed in the bottom ≈ half, picture box ≈ 0.6·w on the open lid, anemone at +0.42·w on the ledge', () => {
   const w = 130, h = 130, G = LA.geometry(w, h);
   assert.ok(Math.abs(G.body.w - w) < 1e-9 && Math.abs(G.body.h - h) < 1e-9, 'body size');
   assert.ok(Math.abs(G.body.cy + G.body.ry - h / 2) < 1e-9, 'bottom of the box on +h/2');
   assert.ok(Math.abs(G.shellW - 0.96 * w) < 1e-6, 'shell width 0.96w');
   assert.ok(G.closedTop > -0.12 * h && G.closedTop < 0.1 * h, 'the closed clam fills the bottom ≈ half: top ' + (G.closedTop / h).toFixed(3));
-  assert.ok(G.openTop < -0.45 * h && G.openTop > -0.6 * h, 'the open lid reaches the top of the box: ' + (G.openTop / h).toFixed(3));
+  assert.ok(G.openTop < -0.45 * h && G.openTop > -0.66 * h, 'the open lid reaches the top of the box (≤ 0.16·h into the row gap): ' + (G.openTop / h).toFixed(3));
   assert.ok(G.hy > G.closedTop && G.hy < h / 2, 'hinge at the back of the closed clam');
   assert.deepStrictEqual(Array.from(G.bottom), [0, h / 2]); assert.strictEqual(G.pivot.y, h / 2); assert.strictEqual(G.stem, 0);
   assert.strictEqual(G.shelf.y, h / 2, 'rests on the ledge, no gap');
-  assert.ok(G.face.w >= 0.45 * w && G.face.w <= 0.6 * w, 'picture ≈ 0.5w');
+  assert.ok(G.face.w >= 0.58 * w && G.face.w <= 0.64 * w, 'picture box ≈ 0.6w (visual QA)');
+  assert.ok(G.face.safe >= 0.2 * w, 'safe content radius');
   assert.ok(G.face.cy - G.face.h / 2 >= G.openTop - 0.08 * h && G.face.cy + G.face.h / 2 <= G.hy, 'picture inside the open lid');
   assert.ok(G.top === -h / 2, 'top edge');
   assert.ok(Math.abs(G.fern.x - 0.42 * w) < 1e-9 && G.fern.y === h / 2 && G.lollipop === G.fern && G.anemone === G.fern, 'anemone base by the clam, lower right');
@@ -206,6 +207,17 @@ test('anemone: the tentacle tips are the pair colour; unknown colours fall back 
   { const m = mockCtx(); LA.drawLollipop(m.ctx, 80, 'red', NaN); assert.strictEqual(m.calls.length, 0, 'bloom NaN → nothing'); }
 });
 
+test('dot layouts: every count 1–12 fits the safe circle of the picture box, dots ≥ 0.055·w for counts ≤ 10 on the 0.62·w box (visual QA)', () => {
+  const fb = LA.geometry(100, 100).face.w / 100;
+  for (let n = 1; n <= 12; n++) {
+    const L = LA.DOT_LAYOUTS[n]; assert.strictEqual(L[2].length, n, 'count ' + n);
+    const far = Math.max(...L[2].map(p => Math.hypot(p[0], p[1]) * L[1] + L[0]));
+    assert.ok(far <= (n <= 2 ? 0.45 : 0.43), 'layout ' + n + ' reaches ' + far.toFixed(3) + ' of the box');
+    if (n <= 10) assert.ok(L[0] * fb >= 0.054, 'dot radius for ' + n + ' = ' + (L[0] * fb).toFixed(3) + 'w');
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) assert.ok(Math.hypot(L[2][i][0] - L[2][j][0], L[2][i][1] - L[2][j][1]) * L[1] >= 2 * L[0], 'dots ' + n + ' overlap');
+  }
+});
+
 // ---------------------------------------------------------------- opening on the hinge (DESIGN §1.1)
 test('hinge: θ = open·0.62π; the lid\'s outer side shrinks toward the hinge, turns edge-on at the camera angle, then the inner side grows above it', () => {
   const G = LA.geometry(120, 120), E = LA.CAMERA;
@@ -217,7 +229,7 @@ test('hinge: θ = open·0.62π; the lid\'s outer side shrinks toward the hinge, 
   const oE = E / LA.LID_MAX;
   assert.ok(Math.abs(top(oE) - G.hy) < 1e-9, 'edge-on at θ = E');
   assert.ok(top(0.75) < G.hy - 0.3 * 120, 'open 0.75: the inner side stands well above the hinge');
-  assert.ok(top(1) >= -0.6 * 120 && top(1.12) >= -0.62 * 120, 'the open lid stays near the box (≤ 0.12·h above it)');
+  assert.ok(top(1) >= -0.66 * 120 && top(1.12) >= -0.68 * 120, 'the open lid stays near the box (≤ 0.18·h above it)');
   assert.ok(top(1.12) > top(1) - 0.05 * 120, 'the overshoot past upright adds only a little height (the lid swings back over the hinge)');
   assert.ok(isFinite(top(NaN)) && top(-1) === top(0), 'junk open → closed');
 });

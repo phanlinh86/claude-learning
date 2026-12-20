@@ -737,7 +737,20 @@ eq(I.sayMatch('en', { nameKind: 'number', nameValue: 6, parity: 'even' }, r9), '
 eq(I.sayMatch('en', pair('size', card('size', 'big', { kind: 'animal', sprite: 'animal_dog', scale: 1 }), card('size', 'small', { kind: 'animal', sprite: 'animal_dog', scale: 0.6 })), r0),
   'A big dog and a little dog! A pair!', 'en size');
 eq(I.sayMatch('vi', { topic: 'size', nameKind: 'animal', nameValue: 'hen' }, r0), 'Con gà to và con gà nhỏ! Một đôi rồi!', 'vi size');
-eq(I.sayMatch('en', pair('letters', card('letter', 'B'), card('letter', 'B')), r0), 'Letter B and letter B! A pair!', 'en letters');
+eq(I.sayMatch('en', pair('letters', card('letter', 'B'), card('letter', 'B')), r0), 'Letter B and letter B! A pair!', 'en letters (old same-letter data still reads well)');
+// age 5 letters = capital letter ↔ picture (content.js builds it like initial, keys I:<letter>)
+eq(I.t('en', 'p.letters', {}, r0), 'Find the letter and the picture that starts with it!', 'en p.letters: letter ↔ picture');
+eq(I.t('vi', 'p.letters', {}, r0), 'Bé ơi, tìm chữ và hình bắt đầu bằng chữ đó nhé!', 'vi p.letters: letter ↔ picture');
+for (const lang of I.langs) ok(I.raw(lang, 'p.letters').every(s => /picture|hình/i.test(s) && !/same|giống/i.test(s)), `${lang} p.letters never asks for two same letters`);
+eq(I.sayMatch('en', pair('letters', card('letter', 'D'), card('animal', 'dog', { kind: 'animal', value: 'dog', sprite: 'animal_dog' })), r0),
+  'Dog starts with the letter D! A pair!', 'en letters match: letter ↔ picture');
+eq(I.sayMatch('vi', { topic: 'letters', nameKind: 'letter', nameValue: 'M', nameKindA: 'letter', nameValueA: 'M', faceA: { kind: 'letter', value: 'M', text: 'M' },
+  nameKindB: 'animal', nameValueB: 'cat', faceB: { kind: 'animal', value: 'cat', sprite: 'animal_cat' }, animal: 'cat', word: 'mèo' }, r0),
+  'Mèo bắt đầu bằng chữ M! Một đôi rồi!', 'vi letters match via World fields');
+eq(I.sayFlip('vi', { topic: 'letters', nameKind: 'animal', nameValue: 'cat', face: { kind: 'animal', value: 'cat', sprite: 'animal_cat' } }, r0), 'Mèo!',
+  'vi letters picture clam says the word with the letter (Mèo, not con mèo)');
+eq(I.sayFlip('en', { topic: 'letters', nameKind: 'animal', nameValue: 'rabbit', face: { kind: 'animal', value: 'rabbit', sprite: 'animal_rabbit' } }, r0), 'A rabbit!',
+  'en letters picture clam: rabbit (R), not bunny');
 eq(I.sayMatch('vi', { nameKind: 'letter', nameValue: 'Ê' }, r0), 'Chữ Ê và chữ Ê! Một cặp rồi!', 'vi letters');
 eq(I.sayMatch('en', pair('lower', card('letter', 'A'), card('letter', 'a')), r0), 'Big letter A and small letter a! A pair!', 'letter A is never "An"');
 eq(I.sayMatch('vi', pair('lower', card('letter', 'G'), card('letter', 'g')), r0), 'Chữ G in hoa và chữ g thường! Một cặp rồi!', 'vi lower');

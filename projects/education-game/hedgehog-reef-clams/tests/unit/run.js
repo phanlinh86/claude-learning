@@ -163,6 +163,9 @@ test('content: palette, sea friends + their homes (DESIGN §5), land animals / h
   for (const a of AGES) { assert.ok(SC.AGE_POOLS[a].length >= 5, 'pool ' + a); SC.AGE_TOPICS[a].forEach(t => assert.ok(SC.AGE_POOLS[a].includes(t))); }
   assert.deepStrictEqual(SC.AGE_POOLS[4], ['colors', 'shapes', 'count', 'homes', 'animals', 'size']);
   assert.deepStrictEqual(SC.AGE_POOLS[5], ['shapes', 'count', 'letters', 'homes', 'animals', 'colors']);
+  assert.deepStrictEqual(SC.AGE_POOLS[6], ['lower', 'initial', 'add', 'count', 'shapes'], 'age 6: no letters (= the age-5 twin of initial)');
+  assert.deepStrictEqual(SC.Content.SAFE_SETS3.map(x => x.join()).sort(), ['blue,yellow,green', 'red,blue,yellow', 'red,yellow,purple', 'yellow,green,purple'].sort());
+  assert.strictEqual(CFG.thirdTapAfter, 1.25, 'playtest P2');
   for (const a of AGES) if (SC.AGE_POOLS[a].includes('homes')) assert.strictEqual(CFG.pairsByAge[a][0], 2, 'homes warm-up 2 pairs in the game');
   for (const l of LANGS) for (const w of SC.WORDS[l]) { assert.ok(SC.ANIMALS.includes(w.animal)); assert.strictEqual(w.sprite, 'animal_' + w.animal);
     assert.strictEqual(w.word[0].toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC'), w.initial, w.word); }
@@ -173,7 +176,7 @@ test('content: palette, sea friends + their homes (DESIGN §5), land animals / h
 
 test('content: every topic × age 3–7 × en/vi × 200 seeds → valid, solvable chapters within the rules', () => {
   const COLORS = SC.Content.COLORS;
-  let rounds = 0;
+  let rounds = 0, repeats = 0;
   for (const topic of TOPICS) for (const age of AGES) for (const lang of LANGS) for (let s = 0; s < 200; s++) {
     const ch = chapter(topic, age, lang, s * 7919 + age * 13 + (lang === 'vi' ? 5 : 0));
     let prevSet = null;
@@ -191,12 +194,14 @@ test('content: every topic × age 3–7 × en/vi × 200 seeds → valid, solvabl
       assert.ok(Object.values(keys).every(v => v === 2), tag + ' every key on exactly 2 leaves');
       assert.strictEqual(new Set(r.cards.map(c => c.id)).size, r.cards.length);
       assert.notStrictEqual(r.sum.set, prevSet, tag + ' identical consecutive rounds'); prevSet = r.sum.set;
+      if (ch.slice(0, ri).some(q => q.sum.set === r.sum.set)) repeats++;
       const info = r.pairInfo, ks = Object.keys(info);
       const pairs = ks.map(k => r.cards.filter(c => c.key === k));
       switch (topic) {
         case 'colors': {
           const cs = ks.map(k => info[k].nameValue);
           if (age <= 5) { assert.ok(!SC.Content.clash(cs), tag + ' colour clash ' + cs); assert.ok(cs.every(c => COLORS.includes(c)), 'no pink up to 5'); }
+          if (age <= 3) assert.ok(!(cs.includes('red') && cs.includes('orange')), tag + ' age 3: never red + orange');
           r.cards.forEach(c => { assert.ok(SC.THINGS.includes(c.face.obj), tag + ' thing'); assert.strictEqual(c.obj, c.face.obj); });
           if (age <= 4) { pairs.forEach(p => assert.strictEqual(p[0].face.obj, p[1].face.obj, tag + ' same thing ≤ 4'));
             assert.strictEqual(new Set(r.cards.map(c => c.face.obj)).size, 1, tag + ' one thing per round: the colour is the only cue');
@@ -233,6 +238,9 @@ test('content: every topic × age 3–7 × en/vi × 200 seeds → valid, solvabl
           break;
         }
         case 'lower': r.cards.forEach(c => assert.ok(!/[IilL]/.test(c.face.text), tag + ' no I/l')); break;
+        case 'letters': pairs.forEach(p => { const Lt = p.find(c => c.face.kind === 'letter'), A = p.find(c => c.face.kind === 'animal');   // REQUIREMENT age 5: capital ↔ picture
+          assert.ok(Lt && A, tag + ' letter ↔ picture'); assert.strictEqual(Lt.face.text, Lt.face.text.toUpperCase()); assert.strictEqual(SC.WORDS[lang].find(w => w.word === A.word).initial, Lt.face.text);
+          assert.strictEqual(info[Lt.key].word, A.word); assert.strictEqual(info[Lt.key].animal, A.face.value); assert.strictEqual(info[Lt.key].nameKind, 'letter'); }); break;
         case 'initial': pairs.forEach(p => { const L = p.find(c => c.face.kind === 'letter'), A = p.find(c => c.face.kind === 'animal');
           assert.ok(L && A); assert.strictEqual(SC.WORDS[lang].find(w => w.word === A.word).initial, L.face.text); }); break;
         case 'add': case 'sub': pairs.forEach(p => { const T = p.find(c => c.face.kind === 'text'), N = p.find(c => c.face.kind === 'number');
@@ -242,6 +250,8 @@ test('content: every topic × age 3–7 × en/vi × 200 seeds → valid, solvabl
     });
   }
   assert.ok(rounds >= 96000, rounds);
+  console.log('      rounds repeating an earlier set of their chapter: ' + repeats + ' / ' + rounds);
+  assert.ok(repeats < 0.002 * rounds, 'a chapter does not repeat a card set (fallback only when the pool is tiny) ' + repeats);
 });
 
 test('content: topic rotation — 4 of the ≥ 5 pool topics, chapter 1 = easiest not first last time, 2–4 easiest first, prefer topics left out last time', () => {
@@ -374,7 +384,7 @@ test('grid + dig site: 12 viewports × 2–6 pairs × ages → stones (aspect 1)
     assert.ok(g.gap >= 18 - 1e-9 && Math.abs(g.gap - Math.max(18, 0.16 * g.cw)) < 1e-9, tag + ' gap x');
     assert.ok(Math.abs(g.gapY - Math.max(30, 0.26 * g.cw)) < 1e-9, tag + ' gap y');
     if (pairs <= Math.max(...CFG.pairsByAge[age])) assert.ok(g.cw >= CFG.cardMin[age] - 1e-9, tag + ' leaf ' + g.cw.toFixed(1) + ' < ' + CFG.cardMin[age]);
-    assert.ok(g.cw <= CFG.cardMax + 1e-9);
+    assert.ok(g.cw <= (L.tall ? CFG.cardMaxTall : CFG.cardMax) + 1e-9);
     const R = g.slots.map(s => ({ x: s.x - g.cw / 2, y: s.y - g.ch / 2, w: g.cw, h: g.ch }));
     const B = g.building;
     R.forEach((r, i) => {
@@ -439,7 +449,11 @@ test('grid: the tuned game never needs a leaf below the minimum; ties prefer the
   console.log('      smallest leaf in a tuned round: ' + smallest.toFixed(0) + ' px');
   assert.ok(smallest >= 104 - 1e-9);
   const P = SC.World.computeLayout(720, 1600, null), gp = SC.World.chooseGrid(P, 4, 4);
-  assert.ok(gp.cw >= 0.95 * CFG.cardMax && gp.cw <= CFG.cardMax, 'big stones ' + gp.cw); assert.strictEqual(gp.cols, 2); assert.strictEqual(gp.boardIndex, 0, 'board A, 2×2');
+  assert.ok(P.tall && gp.cw > CFG.cardMax + 20 && gp.cw <= CFG.cardMaxTall, 'big clams on a tall phone ' + gp.cw); assert.strictEqual(gp.cols, 2); assert.strictEqual(gp.boardIndex, 0, 'board A, 2×2');
+  // QA P2: a 393×852 iPhone portrait gets clams larger than the old 200 cap (≈ 109 CSS px); iPad / landscape keep 200
+  const Lq = SC.World.logicalSize(393, 852), Pq = SC.World.computeLayout(Lq.W, Lq.H, { top: 59 * 720 / 393, right: 0, bottom: 34 * 720 / 393, left: 0 });
+  for (const n of [4, 6, 8]) { const gq = SC.World.chooseGrid(Pq, n, 4); assert.ok(gq.cw > 200 + 1e-9 || n === 8, 'iPhone 393×852 ' + n + ' clams ' + gq.cw.toFixed(0)); }
+  for (const v of [VIEWPORTS[0], VIEWPORTS[4], VIEWPORTS[6], VIEWPORTS[8]]) assert.ok(SC.World.chooseGrid(SC.World.computeLayout(v.W, v.H, v.ins), 4, 4).cw <= CFG.cardMax + 1e-9, v.name + ' cap 200');
   // QA: 10 leaves on an iPhone portrait fill the width (board C, empty corner over Bao), not a 2×5 column right of her;
   // on an iPad portrait they reach down to the floor beside her instead of leaving it empty
   for (const v of [VIEWPORTS[2], VIEWPORTS[3], VIEWPORTS[10], VIEWPORTS[6], VIEWPORTS[7]]) {
@@ -1059,64 +1073,62 @@ test('cheer: 0.7 s after the last pair the reef cheers 1.2 s (cheer {x, y} at th
   run(w2, CFG.cheerTime + CFG.roundDoneTime + 0.03); assert.strictEqual(w2.phase, 'scroll'); assert.strictEqual(w2.round, 3);
 });
 
-test('rope swing: on 12 viewports Bao leaps (apex = the grab: tangential), swings on a real pendulum under the pterosaur (|hand − feet| = len), lets go, flies a ballistic arc (g 980) and lands on the new boulder at his seat — on screen, under the HUD, above the floor the whole time; after the release the pterosaur flies off up-right (fly, flyX/flyY = (220, −260)·fly²) with the rope still in its feet', () => {
+test('manta tow: on 12 viewports Suri leaps up to the kelp rope (ballistic g 980, 0.2 s), the SCREEN-FIXED manta lifts her to the tow height (paws ≥ hudH + 8 under the top, ≤ crest − 20 of both reefs; "low" tow just above her rock on tall portrait screens), glides right toward the incoming reef, dives, lets go at 0.8·T and she drops (ballistic) onto her new rock — on screen, under the HUD, above the floor; the rope stays taut while held; after the release the manta flies off up-right (flyX/flyY = (220, −260)·fly²) with the rope swinging from its feet', () => {
   const rows = [];
   for (const v of VIEWPORTS) {
     const w = mkWorld({ vp: v, age: 4 }); roundOf(w, 'colors', 1); untilPhase(w, 'play'); solveRound(w); run(w, CFG.roundDoneTime + 0.01); ev(w);
     assert.strictEqual(w.phase, 'scroll', v.name);
-    const L = w.layout, g = w.bao, Hh = L.bao.h, P = w._plan;
-    assert.ok(!P.none && w.scrollTime >= 1.6 && w.scrollTime <= 1.9, v.name + ' plan');
-    const ph = []; let prevV = null, prevP = null, land = null, maxDev = 0, maxAcc = 0, n = 0, held = 0, relT = null, ropeDev = 0, flyChk = 0;
-    const vsamples = [];
-    while (w.phase === 'scroll' && n++ < 400) {
+    const L = w.layout, g = w.bao, Hh = L.bao.h, P = w._plan, T = w.scrollTime;
+    assert.ok(P.ok && T === 1.6, v.name + ' plan');
+    const crest = Math.min(w.layout.grid.building.y, w.prevBuilding.rect.y);
+    const ph = []; let land = null, relT = null, grabT = null, maxDev = 0, held = 0, ropeDev = 0, flyChk = 0, mantaOff = 0, towBad = 0, grabX = null, relX = null, relM = null;
+    const vs = [];
+    while (w.phase === 'scroll') {
       w.update(H);
-      for (const e of ev(w)) if (e.type === 'swing') { ph.push(e.phase); if (e.phase === 'land') land = e; if (e.phase === 'release') relT = w.time; }
-      const V0 = g.vine;
-      if (V0) {
-        const cam0 = L.W * smooth(w.phaseTime / w.scrollTime);
-        if (relT === null) { assert.strictEqual(V0.fly, 0); assert.strictEqual(V0.py, L.ins.top + CFG.pteroFeetY, 'the feet hover below the screen top'); }
-        else {
-          const q = V0.fly / CFG.pteroFlyT;
-          assert.ok(V0.fly > 0 || w.time - relT < 2 * H, 'fly runs'); flyChk++;
-          assert.ok(Math.abs(V0.flyX - 220 * q * q) < 1e-6 && Math.abs(V0.flyY + 260 * q * q) < 1e-6 && Math.abs(V0.py - (L.ins.top + CFG.pteroFeetY + V0.flyY)) < 1e-9, 'flies off');
-          assert.ok(Math.abs(V0.px - (P.Gx - cam0 + V0.flyX)) < 1e-6, 'feet x');
-          if (!V0.held) ropeDev = Math.max(ropeDev, Math.abs(Math.hypot(V0.ex - V0.px, V0.ey - V0.py) - V0.len));
-        }
+      for (const e of ev(w)) if (e.type === 'swing') { ph.push(e.phase); if (e.phase === 'land') land = e; if (e.phase === 'release') { relT = w.phaseTime; relX = g.vine.hx; relM = { x: g.vine.px, y: g.vine.py }; } if (e.phase === 'grab') { grabT = w.phaseTime; grabX = g.vine.hx; } }
+      const V = g.vine;
+      if (V && relT === null) {
+        assert.strictEqual(V.fly, 0);
+        if (V.px < -20 || V.px > L.W + 20 || V.py - CFG.towMantaAbove < L.ins.top - CFG.towMantaOff - 1e-6) mantaOff++;
+      } else if (V) {
+        const q = V.fly / CFG.pteroFlyT; flyChk++;
+        assert.ok(Math.abs(V.flyX - 220 * q * q) < 1e-6 && Math.abs(V.flyY + 260 * q * q) < 1e-6 && Math.abs(V.px - relM.x - V.flyX) < 1e-6 && Math.abs(V.py - relM.y - V.flyY) < 1e-6, 'flies off from where it let go');
+        if (!V.held) ropeDev = Math.max(ropeDev, Math.abs(Math.hypot(V.ex - V.px, V.ey - V.py) - V.len));
       }
       if (g.hang) {
-        const V = g.vine;
         assert.ok(V.hy >= L.ins.top + CFG.hudH - 1e-6, v.name + ' under the HUD ' + V.hy);
         assert.ok(V.hy + CFG.hangBottomK * Hh <= L.groundY + 24 + 1e-6, v.name + ' above the floor');
         assert.ok(V.hx - 0.36 * Hh >= L.ins.left - 1e-6 && V.hx + 0.36 * Hh <= L.W - L.ins.right + 1e-6, v.name + ' on screen x ' + V.hx);
-        assert.ok(V.py <= L.ins.top + CFG.pteroFeetY + 1e-9 && V.py < V.hy, 'the rope hangs from the pterosaur');
         assert.ok(Number.isFinite(V.ang + V.ex + V.ey + V.px));
-        if (V.held) { held++; maxDev = Math.max(maxDev, Math.abs(Math.hypot(V.hx - V.px, V.hy - V.py) - V.len)); assert.ok(V.ex === V.hx && V.ey === V.hy); }
-        // ballistic in the world frame (screen + camera): constant gravity while flying
-        const cam = L.W * smooth(w.phaseTime / w.scrollTime);
-        vsamples.push({ x: V.hx + cam, y: V.hy, f: V.phase });
+        if (V.held) { held++; maxDev = Math.max(maxDev, Math.abs(Math.hypot(V.hx - V.px, V.hy - V.py) - V.len)); assert.ok(V.ex === V.hx && V.ey === V.hy && V.py < V.hy, 'held rope, the manta above her paws');
+          // towing at height (between the lift and the dive): above the crest
+          if (!P.low && w.phaseTime > grabT + CFG.towLiftTime + H && Math.abs(V.hy - P.yT) < 1e-6 && V.hy > crest - CFG.towCrestGap + 1e-6) towBad++; }
+        vs.push({ x: V.hx, y: V.hy, f: V.phase, t: w.phaseTime });
       }
     }
     assert.deepStrictEqual(ph, ['leap', 'grab', 'release', 'land'], v.name);
-    assert.ok(flyChk > 20 && ropeDev < 1e-6, v.name + ' the rope stays in the departing pterosaur\'s feet ' + ropeDev);
-    assert.ok(held > 5 && maxDev < 1e-6, v.name + ' pendulum length ' + maxDev);
-    const fly = vsamples.filter(s => s.f === 'fly').slice(0, -1);   // the last one is the exact touch-down point
-    for (let i = 2; i < fly.length; i++) { const ay = (fly[i].y - 2 * fly[i - 1].y + fly[i - 2].y) / (H * H), ax = (fly[i].x - 2 * fly[i - 1].x + fly[i - 2].x) / (H * H);
-      maxAcc = Math.max(maxAcc, Math.abs(ay - 980), Math.abs(ax)); }
-    assert.ok(fly.length > 20 && maxAcc < 1, v.name + ' ballistic ' + maxAcc);
-    const leap = vsamples.filter(s => s.f === 'leap');
+    assert.strictEqual(mantaOff, 0, v.name + ' the manta stays on screen (screen-fixed) while towing');
+    assert.strictEqual(towBad, 0, v.name + ' the tow clears the reef crest');
+    assert.ok(Math.abs(relT - CFG.towRelK * T) < 2 * H, v.name + ' release at 0.8·T ' + relT);
+    assert.ok(relX > grabX + 20, v.name + ' towed right, toward the new reef');
+    assert.ok(flyChk > 20 && ropeDev < 1e-6, v.name + ' the rope stays in the departing manta\'s feet ' + ropeDev);
+    assert.ok(held > 60 && maxDev < 1e-6, v.name + ' taut rope ' + maxDev);
+    const fly = vs.filter(s => s.f === 'fly').slice(0, -1); let maxAcc = 0;
+    for (let i = 2; i < fly.length; i++) { const ay = (fly[i].y - 2 * fly[i - 1].y + fly[i - 2].y) / (H * H), ax = (fly[i].x - 2 * fly[i - 1].x + fly[i - 2].x) / (H * H); maxAcc = Math.max(maxAcc, Math.abs(ay - 980), Math.abs(ax)); }
+    assert.ok(fly.length > 5 && maxAcc < 1, v.name + ' ballistic drop ' + maxAcc);
+    const leap = vs.filter(s => s.f === 'leap');
     for (let i = 2; i < leap.length; i++) assert.ok(Math.abs((leap[i].y - 2 * leap[i - 1].y + leap[i - 2].y) / (H * H) - 980) < 1, 'leap ballistic');
     assert.ok(Math.abs(leap.length * H - 0.2) < 0.02, 'leap 0.2 s');
-    // landing: the seat of the new log, then she rides it in with the camera
+    assert.ok(Math.abs(P.landX - P.landSeatX) < 2.5, v.name + ' lands on the new rock ' + (P.landX - P.landSeatX));
     assert.ok(land && Math.abs(land.y - L.bao.y) < 1e-9);
     assert.strictEqual(g.dx, 0); assert.strictEqual(g.hang, false); assert.strictEqual(g.vine, null);
-    rows.push(`${v.name} ${w.scrollTime.toFixed(2)} s θ ${(P.thR * 180 / Math.PI).toFixed(0)}° L ${P.Lv.toFixed(0)}`);
+    rows.push(`${v.name} ${P.low ? 'low' : 'high'} ${P.yT.toFixed(0)}`);
   }
   console.log('      ' + rows.join(' · '));
-  // the hand point at the land event = the new seat (world): x = seat + W − camera at landing
   const w = mkWorld({ vp: VIEWPORTS[8] }); roundOf(w, 'colors', 1); untilPhase(w, 'play'); solveRound(w); run(w, CFG.roundDoneTime + 0.01); ev(w);
   let landDx = null, sq = 0, n = 0;
   while (w.phase === 'scroll' && n++ < 400) { w.update(H); for (const e of ev(w)) if (e.type === 'swing' && e.phase === 'land') landDx = w.bao.dx; sq = Math.max(sq, w.bao.squash); }
-  assert.ok(landDx > 0, 'lands before the scroll ends and rides in on the new log'); assert.ok(sq > 0.1, 'landing squash');
+  assert.ok(landDx > 0, 'lands before the scroll ends and rides in on the new rock'); assert.ok(sq > 0.1, 'landing squash');
   assert.strictEqual(w.pointerDown(w.layout.bao.x, w.layout.bao.y - 30), 'bao');
 });
 
@@ -1263,7 +1275,7 @@ test('surprise round: round index 2 of every chapter, ptero_baby / trike / drago
   assert.strictEqual(offs.size, 3);
 });
 
-test('surprise ptero_baby: flies in on an arc, lands on the dig site\'s top rim clear of the bubble / HUD (portrait: on a ledge between stones), bobs, flutters to another perch; tap → "critter", flaps off; never a mistake; leaves at the cheer; hit box 0.84 × 0.85 of 96 px', () => {
+test('surprise ptero_baby (puffer fish): flies in on an arc, perches on the reef crest clear of the bubble / HUD / clams (no room: hovers in open water, never over a clam\'s tap area), bobs, flutters to another perch; tap → "critter", flaps off; never a mistake; leaves at the cheer; hit box 0.84 × 0.85 of 96 px', () => {
   const w = surpriseRound('ptero_baby');
   const k = w.critter; assert.strictEqual(k.state, 'fly');
   let landed = null, n = 0, minY = 1e9;
@@ -1280,16 +1292,20 @@ test('surprise ptero_baby: flies in on an arc, lands on the dig site\'s top rim 
   const E = ev(w); assert.ok(E.some(e => e.type === 'critter' && e.critter === 'ptero_baby' && e.action === 'tap'));
   assert.ok(!E.some(e => e.type === 'flip')); assert.strictEqual(w.mismatches, m0); assert.strictEqual(w.open.length, op);
   assert.strictEqual(k.state, 'away'); run(w, 1.4); assert.strictEqual(w.critter, null, 'gone');
-  // every viewport: a rim perch box never touches the bubble / HUD; without room it sits on a ledge between stones
-  for (const vp of VIEWPORTS) {
-    const wv = surpriseRound('ptero_baby', { vp, seed: 2 }), L = wv.layout, Bv = L.grid.building;
-    for (const p of wv._perches()) {
-      if (p.row < 0) { const box = { x: p.x - 0.45 * s, y: p.y - 0.92 * s, w: 0.9 * s, h: 0.92 * s };
-        assert.ok(!rectsOverlap(box, L.bubble) && !rectsOverlap(box, L.hud) && box.y >= L.ins.top, vp.name + ' rim perch clear');
-        assert.strictEqual(p.y, Bv.y); }
-      else assert.ok(Math.abs(p.y - Bv.rows[p.row].y) < 1e-9 && !wv.cards.some(c => c.row === p.row && Math.abs(p.x - c.x) < c.w / 2 - 1e-6), vp.name + ' ledge perch between stones');
+  // every viewport × age: a perch box never touches the bubble / HUD / Suri or any clam's tap rect (+10 px); crest first, else water
+  const kinds = {};
+  for (const vp of VIEWPORTS) for (const age of [3, 4, 6]) {
+    const wv = surpriseRound('ptero_baby', { vp, seed: 2, age }), L = wv.layout, Bv = L.grid.building, ps = wv._perches();
+    assert.ok(ps.length >= 1, vp.name + ' has a perch');
+    for (const p of ps) {
+      kinds[p.row] = (kinds[p.row] || 0) + 1;
+      const box = { x: p.x - 0.45 * s, y: p.y - 0.92 * s, w: 0.9 * s, h: 0.92 * s };
+      assert.ok(!rectsOverlap(box, L.bubble) && !rectsOverlap(box, L.hud) && !rectsOverlap(box, L.baoRect) && box.y >= L.ins.top, vp.name + ' perch clear of the UI');
+      assert.ok(!wv.cards.some(c => rectsOverlap(box, grow(wv.cardRect(c), CFG.hitPad))), vp.name + ' perch never over a clam tap rect');
+      if (p.row === -1) assert.strictEqual(p.y, Bv.y); else assert.strictEqual(p.row, -2);
     }
   }
+  console.log('      perches: crest ' + (kinds[-1] || 0) + ' · open water ' + (kinds[-2] || 0));
   // flutters to another perch every 8–14 s
   const w4 = surpriseRound('ptero_baby', { seed: 11, age: 6 }); let hops = 0; n = 0;
   run(w4, 16, () => { if (w4.critter && w4.critter.state === 'hop' && !w4._h) { hops++; w4._h = 1; } if (w4.critter && w4.critter.state === 'sit') w4._h = 0; });
@@ -1301,27 +1317,29 @@ test('surprise ptero_baby: flies in on an arc, lands on the dig site\'s top rim 
   assert.ok(left || !w3.critter, 'flies off at the cheer');
 });
 
-test('critter vs stone: a turnable stone under the finger wins unless the finger is in the middle 60 % of the ptero_baby / dragonfly box', () => {
-  for (const [type, vp] of [['dragonfly', VIEWPORTS[8]], ['ptero_baby', VIEWPORTS[3]]]) {
-    let checked = 0;
-    for (let s = 1; s <= 30 && checked < 3; s++) {
-      const w = surpriseRound(type, { seed: s, age: 6, vp }); const k = w.critter;
-      let n = 0; while (k.state === 'fly' && n++ < 400) w.update(H);
-      const R = w.critterRect(); if (!R) continue;
-      const m = 0.2, core = { x: R.x + m * R.w, y: R.y + m * R.h, w: 0.6 * R.w, h: 0.6 * R.h };
-      let pt = null;
-      for (const [fx, fy] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95], [0.05, 0.05], [0.95, 0.95], [0.05, 0.95], [0.95, 0.05]]) {
-        const x = R.x + fx * R.w, y = R.y + fy * R.h, c = w._hit(x, y);
-        if (c && c.state === 'down' && !(x >= core.x && x <= core.x + core.w && y >= core.y && y <= core.y + core.h)) { pt = [x, y, c]; break; }
-      }
-      if (!pt) continue;
-      assert.strictEqual(w.pointerDown(pt[0], pt[1]), pt[2].id, type + ' edge → the stone'); w.pointerUp();
-      assert.ok(w.critter && w.critter.state !== 'away' && w.critter.state !== 'loop');
-      assert.strictEqual(w.pointerDown(R.x + R.w / 2, R.y + R.h / 2), 'critter', type + ' core → the critter');
-      checked++;
+test('critter vs clam: perches / lanes never share a tap point with a clam; if a critter ever is over a clam (in flight) a turnable clam under the finger wins unless the finger is in the middle 60 % of the puffer / seahorse box', () => {
+  // in flight the box may pass over clams: put the critter on a clam and check the priority rule
+  for (const type of ['dragonfly', 'ptero_baby']) {
+    const w = surpriseRound(type, { seed: 3, age: 6, vp: VIEWPORTS[8] }); const k = w.critter, c = downCards(w)[0];
+    k.state = type === 'dragonfly' ? 'rise' : 'sit'; k.x = c.x + 0.3 * c.w; k.y = type === 'dragonfly' ? c.y : c.y + 0.4 * c.h; if (type === 'ptero_baby') { k.sx0 = k.x; k.sy0 = k.y; }
+    const R = w.critterRect(), m = 0.2, core = { x: R.x + m * R.w, y: R.y + m * R.h, w: 0.6 * R.w, h: 0.6 * R.h };
+    let pt = null;
+    for (const [fx, fy] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95], [0.05, 0.05], [0.95, 0.95], [0.05, 0.95], [0.95, 0.05]]) {
+      const x = R.x + fx * R.w, y = R.y + fy * R.h, h2 = w._hit(x, y);
+      if (h2 && h2.state === 'down' && !(x >= core.x && x <= core.x + core.w && y >= core.y && y <= core.y + core.h)) { pt = [x, y, h2]; break; }
     }
-    assert.ok(checked >= 1, type + ' found a case');
+    assert.ok(pt, type + ' an edge point over the clam');
+    assert.strictEqual(w.pointerDown(pt[0], pt[1]), pt[2].id, type + ' edge → the clam'); w.pointerUp();
+    assert.strictEqual(w.pointerDown(R.x + R.w / 2, R.y + R.h / 2), 'critter', type + ' core → the critter');
   }
+  // at rest / on its path the seahorse box never overlaps a clam tap rect (lane beside the clams, or along the sand)
+  const modes = {};
+  for (const vp of VIEWPORTS) for (const age of [3, 4, 6]) {
+    const w = surpriseRound('dragonfly', { vp, seed: 4, age }); const k = w.critter; modes[k.state] = (modes[k.state] || 0) + 1;
+    let bad = 0; run(w, 6, () => { const R = w.critterRect(); if (R && (k.state === 'rise' || k.state === 'swim') && w.cards.some(c => rectsOverlap(R, grow(w.cardRect(c), CFG.hitPad)))) bad++; });
+    assert.strictEqual(bad, 0, vp.name + ' age ' + age + ' seahorse path over a clam (' + k.state + ')');
+  }
+  console.log('      seahorse: lane ' + (modes.rise || 0) + ' · sand ' + (modes.swim || 0));
 });
 
 test('surprise trike (cotton-candy lamb, normal gravity g 980): trots in from the left along the street (ballistic steps 40–52 px, apex 9 px, back to back), stops mid-screen 2.5 s nodding, trots off right; tap → a big 90 px hop (hop {big}); card taps still work; hit box 0.9 × 0.9 of 144 × 96', () => {
@@ -1357,14 +1375,19 @@ test('surprise trike (cotton-candy lamb, normal gravity g 980): trots in from th
   const d = downCards(w2)[0]; assert.strictEqual(tap(w2, d), d.id);
 });
 
-test('surprise dragonfly: rises from the floor at 45 px/s in front of the stones on a wavy path (±26 px, 0.5 Hz), wings buzz 24 Hz, a colour not on the round; tap → a loop-the-loop (radius 46, 0.9 s) then up and away fast; gone off the top', () => {
-  const w = surpriseRound('dragonfly');
-  const k = w.critter, g = w.layout.grid.rect;
-  assert.ok(k.x >= g.x && k.x <= g.x + g.w, 'in front of the stones'); assert.ok(SC.PALETTE[k.color]);
+test('surprise dragonfly (seahorse): rises from the floor at 45 px/s in a free lane beside the clams on a wavy path (≤ ±26 px, 0.5 Hz; no lane → swims along the sand at 60 px/s), wings buzz 24 Hz, a colour not on the round; tap → a loop-the-loop (radius 46, 0.9 s) then up and away fast; gone off the top', () => {
+  let w = null;
+  for (const vp of VIEWPORTS) for (const age of [3, 4, 6]) { if (w) break; const wv = surpriseRound('dragonfly', { vp, age, seed: 4 }); if (wv.critter.state === 'rise' && wv.critter.sway > 10) w = wv; }
+  assert.ok(w, 'some layout has a lane');
+  // no lane: along the sand at 60 px/s, under every clam
+  { let ws = null; for (const vp of VIEWPORTS) for (const age of [3, 4, 6]) { if (ws) break; const wv = surpriseRound('dragonfly', { vp, age, seed: 4 }); if (wv.critter.state === 'swim') ws = wv; }
+    assert.ok(ws, 'some layout swims'); const ks = ws.critter, x0 = ks.x; run(ws, 1); assert.ok(Math.abs(ks.x - x0 - CFG.dflySwim) < 1, 'swims 60 px/s');
+    const Rs = ws.critterRect(); assert.ok(ws.cards.every(c => Rs.y > c.y + c.h / 2 + CFG.hitPad), 'under the clams'); }
+  const k = w.critter; assert.ok(!w.cards.some(c => Math.abs(k.x - c.x) < c.w / 2 + CFG.dflySize / 2), 'beside the clams'); assert.ok(SC.PALETTE[k.color]);
   assert.ok(!w.cards.some(c => c.face.color === k.color), 'not a colour of the round');
   w.wind = 0;
   const y0 = k.y; let lo = 1e9, hi = -1e9; run(w, 2, () => { w.wind = 0; lo = Math.min(lo, k.x - k.x0); hi = Math.max(hi, k.x - k.x0); });
-  assert.ok(Math.abs((y0 - k.y) / 2 - 45) < 1, 'rise 45 px/s'); assert.ok(hi <= 26 + 1e-6 && lo >= -26 - 1e-6 && hi - lo > 40, 'wavy ' + lo + ' ' + hi);
+  assert.ok(Math.abs((y0 - k.y) / 2 - 45) < 1, 'rise 45 px/s'); assert.ok(hi <= k.sway + 1e-6 && lo >= -k.sway - 1e-6 && k.sway <= 26 && (k.sway < 1 || hi - lo > 1.5 * k.sway), 'wavy ' + lo + ' ' + hi);
   const f0 = k.flap; w.update(H); assert.ok(Math.abs(((k.flap - f0 + 2 * Math.PI) % (2 * Math.PI)) - 2 * Math.PI * 24 * H) < 1e-9, 'buzz 24 Hz');
   const R = w.critterRect(); assert.ok(Math.abs(R.w - CFG.dflySize) < 1e-9);
   assert.strictEqual(w.pointerDown(R.x + R.w / 2, R.y + R.h / 2), 'critter'); assert.strictEqual(k.state, 'loop');

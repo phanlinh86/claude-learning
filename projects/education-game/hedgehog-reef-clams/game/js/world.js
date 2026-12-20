@@ -98,9 +98,11 @@
     cardMin: { 3: 120, 4: 120, 5: 104, 6: 104, 7: 104 },
     maxEmpty: 2, gridSizeTol: 0.08, gridFillW: 0.5, gridBalanceW: 0.5, gridEmptyW: 0.02,
     cardMax: 200,
+    cardMaxTall: 264,          // tall portrait phones (H/W > 1.6): bigger clams fill the wall (QA: 200 left ≈ 200 CSS px empty on a
+                               // 393×852 iPhone); the open lid (+0.07·h above the box) and the 0.05·h hop fit in the pad / gaps
     hitPad: 10,
     sameTapHint: 3,
-    thirdTapAfter: 0.8,        // playtest: a spammer still sees a mismatched pair ≥ 1.3 s
+    thirdTapAfter: 1.25,       // playtest P2: even the fastest third tap leaves both pictures readable ≥ 1.4 s (≈ 0.2 s to open + 1.25)
     yellowBaoGap: 40,
 
     // ---- the clam hinge (DESIGN §1.1). open 0 shut … 1 open; lid angle θ = open·lidAngle from shut (renderer / ClamArt)
@@ -173,10 +175,26 @@
     blinkEvery: [2.5, 5], blinkTime: 0.12,
     squashOmega: 16, squashZeta: 0.35, squashLand: 0.15,
     flipG: 1143, flipJump: 70, flipDelay: 0.1,     // somersault: 70 px ballistic jump (airtime 0.7 s), −2π
-    // ---- rope swing during the scroll (real pendulum + ballistic arcs); the rope hangs from the pterosaur's feet
-    swingG: 980, swingDamp: 0.15, leapDelay: 0.1, leapTime: 0.2, pteroFeetY: 150, handToFeetK: (244 - 18) / 256,
+    // ---- the manta tow during the scroll (DESIGN §1: manta + kelp rope). Everything is planned in SCREEN space: Suri leaps up
+    //      to the rope (ballistic, g 980), the manta (screen-fixed, never carried off by the old reef) lifts her to the tow
+    //      height and glides right toward where her new rock arrives, dives, lets go at towRelK·T and she drops onto the rock
+    swingG: 980, leapDelay: 0.05, leapTime: 0.2, handToFeetK: (244 - 18) / 256,
+    pteroFeetY: 150,           // (old) manta feet height before the grab when it cannot fly lower
+    towRelK: 0.8,              // release at 0.8·T (T = the scroll time)
+    towRopeK: 0.45,            // kelp rope length = 0.45·h (h = Suri's height)
+    towAngle: 0.8,             // rad: the rope slants forward (manta ahead / up-right of Suri's paws) while towing
+    towMantaAbove: 105,        // px the manta sprite reaches above its feet (170 px wide drawing) …
+    towMantaOff: 15,           // … of which ≤ 15 px may leave the screen top while towing
+    towHudGap: 8,              // the paws stay ≥ hudH + 8 below the safe top
+    towCrestGap: 20,           // … and ≥ 20 px above the reef crest (building.y) of both reefs while high
+    towClimbMax: 650,          // climb higher than this (tall portrait screens) → "low" tow just above her rock
+    towLowLift: 0.35,          // low tow: paws 0.35·h + 30 px above the seat height
+    towLiftTime: 0.3,          // s from the grab to the tow height (quick: the old reef slides in under her)
+    towDiveSpeed: 1500,        // px/s average dive speed before the release (sets when the dive starts, ≥ 0.12·T)
+    towGlideK: 0.6,            // the paws glide right 60 % of the way to the release x before the dive
+    towDrop: 0.35, towDropV: 300,   // released 0.35·h above the seat height, moving down at 300 px/s
     pteroFlyX: 220, pteroFlyY: 260, pteroFlyT: 1.0,   // after the release it flies off: (220, −260)·(fly / 1 s)² (ease-in)
-    hangBottomK: (256 - 18) / 256, hangHalfWK: 0.36, swingDegs: [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60],
+    hangBottomK: (256 - 18) / 256, hangHalfWK: 0.36,
 
     // ---- critters (surprise round). Sprites: ptero_baby.svg 128 box (feet (64, 120)), trike.svg 192×128 (feet (96, 122)),
     //      dragonfly.svg 128 box (centred) — drawn at the in-game widths below
@@ -186,7 +204,11 @@
     trikeNodEvery: 0.8, trikeBigApex: 90,
     critterCore: 0.6,          // a turnable stone under the finger wins unless the finger is in the middle 60 % of the ptero_baby / dragonfly box
     trikeStopGap: 40,          // the trike stops ≥ 40 px right of baoRect (never on the boulder / at his feet)
-    dflySize: 88, dflyRise: 45, dflySwayPx: 26, dflySwayHz: 0.5, dflyFlapHz: 24, dflyAway: 380, dflyLoopR: 46, dflyLoopT: 0.9
+    dflySize: 88, dflyRise: 45, dflySwayPx: 26, dflySwayHz: 0.5, dflyFlapHz: 24, dflyAway: 380, dflyLoopR: 46, dflyLoopT: 0.9,
+    // QA P2: critters never overlap a clam's tap box — the seahorse rises in a free vertical LANE beside the clams (sway shrunk to
+    // fit, ≥ critterGap from every clam column) or, with no lane, swims along the sand below the clams at dflySwim px/s;
+    // the puffer fish perches on the reef crest or hovers in open water, its box ≥ critterGap from every clam
+    critterGap: 12, dflySwim: 60, dflySwimDy: 44   // critterGap > hitPad (10): a tap never hits both
   };
   SC.CONFIG = CONFIG;
 
@@ -291,6 +313,8 @@
    * pad on the sides and the top) must fit the board. Among the layouts whose leaf is within gridSizeTol (8 %) of the largest,
    * the best score = size/largest + gridFillW·fill − gridBalanceW·offset − gridEmptyW·empty wins (fill = the tree's share of
    * the play area, offset = |board centre − screen centre| / W); ties → squarer, board A, more columns / rows. */
+  /** The clam size cap: cardMaxTall on tall portrait phones, cardMax elsewhere. */
+  function cardMaxOf(L, cfg) { return L.tall && cfg.cardMaxTall ? cfg.cardMaxTall : cfg.cardMax; }
   function gapOf(cw, cfg) { return Math.max(cfg.gapMin, cfg.gapFrac * cw); }
   function gapYOf(cw, cfg) { return Math.max(cfg.gapYMin, cfg.gapYFrac * cw); }
   function padOf(cw, cfg) { return Math.max(cfg.padMin, cfg.padFrac * cw); }
@@ -311,7 +335,7 @@
     }
     if (!okY(1e-6)) return 0;
     for (var i = 0; i < 44; i++) { var m = (lo + hi) / 2; if (okY(m)) lo = m; else hi = m; }
-    var cw = Math.min(lo, cfg.cardMax);
+    var cw = Math.min(lo, cardMaxOf(L, cfg));
     while (cw >= 40 && !okX(cw)) cw -= 1;
     return cw >= 40 ? cw : 0;
   }
@@ -334,7 +358,7 @@
         var rows = Math.ceil(n / cols), empty = cols * rows - n, lastN = n - (rows - 1) * cols;
         if (empty > cfg.maxEmpty || (empty > 0 && lastN < 2 && !b.bao)) continue;   // board C: one stone in the corner is fine
         if (cols === 1 && n > 2) continue;                                        // never a single column of stones
-        var raw = b.bao ? fitCardC(L, b, cols, rows, lastN, cfg) : fitCard(b, cols, rows, cfg), sc = Math.min(raw, cfg.cardMax);
+        var raw = b.bao ? fitCardC(L, b, cols, rows, lastN, cfg) : fitCard(b, cols, rows, cfg), sc = Math.min(raw, cardMaxOf(L, cfg));
         if (!(sc > 0)) continue;
         cands.push({ sc: sc, raw: raw, cols: cols, rows: rows, bi: bi, empty: empty });
         top = Math.max(top, sc);
@@ -412,77 +436,73 @@
     return Math.max(0, room);
   }
 
-  // ------------------------------------------------------------------ rope swing plan
-  /* Bao's trip from the old boulder to the new one while the camera pans W in T s (world x = screen x at the scroll start;
-   * camera = W·smooth(t / T)). leap: ballistic for leapTime with its apex at the grab point G = the bottom of the rope hanging
-   * from the pterosaur's feet at y = ins.top + pteroFeetY (so the grab is tangential) → pendulum (g, small damping) until the release
-   * angle → ballistic flight → lands with her hand at the seat height, world x = bao.x + W. The release angle and the leap
-   * speed are searched so the landing is exact and the whole trip stays on screen (hand ≥ ins.top + hudH, body bottom ≤
-   * groundY + 24, |x − edge| ≥ hangHalfW·h), landing before T − 0.1 s; the widest release angle that fits wins (scroll time
-   * grows in 0.05 s steps up to scrollTimeMax only when nothing fits). Samples per sub-step. */
-  function planSwing(L, cfg, T0) {
-    var h = cfg.step, g = cfg.swingG, lo = L.bao, H = lo.h, W = L.W, ins = L.ins;
-    var ax = lo.x, ay = lo.y - cfg.handToFeetK * H, tl = cfg.leapTime, n0 = Math.round(cfg.leapDelay / h);
-    var topY = ins.top + cfg.hudH, botY = L.groundY + 24 - cfg.hangBottomK * H;
+  // ------------------------------------------------------------------ the manta tow plan
+  /* Suri's trip from the old rock to the new one while the camera pans W in T s (camera = W·smooth(t / T)). Everything is in
+   * SCREEN coordinates, so the manta never rides off with the old reef. Per sub-step n (from leapDelay):
+   *   leap   : ballistic (g = swingG) from her paws at the seat straight up, apex at the rope end G after leapTime;
+   *   grab   : the manta lifts her (cubic Hermite, towLiftTime) to the tow point at height yT, glides right (towGlideK of the way
+   *            to the release x), dives so that at tR = towRelK·T her paws are at R = (new seat x at tR, seat y − towDrop·h)
+   *            moving (vx, towDropV) with vx = the rock's mean screen speed over the drop;
+   *   fly    : ballistic drop (g = swingG, vx constant) — her paws meet the new seat (it moves left with the camera) exactly at
+   *            the landing (seat height).
+   * yT = "high": ≥ hudH + towHudGap under the safe top, the manta at most towMantaOff above the screen, and ≤ min crest − towCrestGap
+   * of both reefs (crests: building.y; pass `crestY`); or "low" (just above her rock) when the climb would exceed towClimbMax.
+   * The manta's feet = paws + rope (towRopeK·h) slanted forward by towAngle (eased in at the grab, out at the dive).
+   * Returns S {x, y (paws), a (body tilt), ph (0 leap, 1 towed, 2 drop), mx, my (manta feet)} and nGrab, nRel, nLand. */
+  function planSwing(L, cfg, T0, crestY) {
+    var h = cfg.step, g = cfg.swingG, lo = L.bao, H = lo.h, W = L.W, ins = L.ins, T = T0;
+    var ax = lo.x, ay = lo.y - cfg.handToFeetK * H, n0 = Math.round(cfg.leapDelay / h), nl = Math.round(cfg.leapTime / h);
+    var Lr = cfg.towRopeK * H, phiT = cfg.towAngle, cs = Math.cos(phiT);
+    function cam(t) { return W * smooth(t / T); }
+    function seatX(t) { return ax + W - cam(t); }              // the NEW seat (paws x) on screen
+    var yHigh = Math.max(ins.top + cfg.hudH + cfg.towHudGap, ins.top + cfg.towMantaAbove - cfg.towMantaOff + Lr * cs);
+    if (crestY !== undefined && crestY !== null) yHigh = Math.max(ins.top + cfg.hudH + cfg.towHudGap, Math.min(yHigh, crestY - cfg.towCrestGap));
+    var low = ay - yHigh > cfg.towClimbMax, yT = low ? ay - cfg.towLowLift * H - 30 : yHigh;
+    // the leap: straight up from the seat (screen), apex at G after nl steps of the integrator
+    var t0 = n0 * h, x0 = ax - cam(t0), vy = -g * nl * h, x = x0, y = ay, S = { x: [], y: [], a: [], ph: [], mx: [], my: [] };
+    var phi = 0;
+    function push(px, py, a, ph, fx, fy) { S.x.push(px); S.y.push(py); S.a.push(a); S.ph.push(ph); S.mx.push(fx); S.my.push(fy); }
+    for (var i = 0; i < nl; i++) { vy += g * h; y += vy * h; push(x, y, 0, 0, x + Lr * Math.sin(phi), y - Lr); }
+    var nGrab = S.x.length, G = { x: x, y: y }, tG = t0 + nl * h;
+    // the release point / velocity: R right above where the new seat is at tR, drifting with it during the drop
+    var tR = cfg.towRelK * T, drop = cfg.towDrop * H, vyR = cfg.towDropV, tf = (-vyR + Math.sqrt(vyR * vyR + 2 * g * drop)) / g;
+    var R = { x: seatX(tR), y: ay - drop }, vxR = (seatX(tR + tf) - seatX(tR)) / tf;
+    var tL1 = tG + cfg.towLiftTime;                                        // at the tow height
+    var tD = Math.max(tL1 + 0.05, tR - Math.max(0.12 * T, Math.abs(R.y - yT) / cfg.towDiveSpeed));   // the dive starts
+    var Pt = { x: G.x + 0.25 * cfg.towGlideK * (R.x - G.x), y: yT }, Pd = { x: G.x + cfg.towGlideK * (R.x - G.x), y: yT };
+    function herm(p0, v0, p1, v1, u, D) { var u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * D * v0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * D * v1; }
+    function towAt(t) {
+      if (t <= tL1) { var D1 = tL1 - tG, u1 = (t - tG) / D1; return { x: herm(G.x, 0, Pt.x, 0, u1, D1), y: herm(G.y, 0, Pt.y, 0, u1, D1), k: smooth(u1) }; }
+      if (t <= tD) { var D2 = tD - tL1, u2 = (t - tL1) / D2; return { x: herm(Pt.x, 0, Pd.x, 0, u2, D2), y: yT, k: 1 }; }
+      var D3 = tR - tD, u3 = (t - tD) / D3; return { x: herm(Pd.x, 0, R.x, vxR, u3, D3), y: herm(yT, 0, R.y, vyR, u3, D3), k: 1 - smooth(u3) };
+    }
+    var nR = Math.round(tR / h) - n0, px = x, ok = true;
+    for (var n = nGrab; n < nR; n++) {
+      var t = (n0 + n + 1) * h, q = towAt(t), vx = (q.x - px) / h;
+      phi = phiT * q.k; px = q.x;
+      push(q.x, q.y, clamp(-vx / 3000, -0.3, 0.3), 1, q.x + Lr * Math.sin(phi), q.y - Lr * Math.cos(phi));
+    }
+    var nRel = S.x.length;
+    // the drop: ballistic, vx constant; she rights herself (spring to upright)
+    var lastX = S.x[nRel - 1], lastY = S.y[nRel - 1], fvx = vxR, fvy = vyR, ang = S.a[nRel - 1], av = 0, fx = S.mx[nRel - 1], fy = S.my[nRel - 1];
+    x = lastX; y = lastY;
+    for (i = 0; i < 2000; i++) {
+      var py0 = y, px0 = x;
+      fvy += g * h; x += fvx * h; y += fvy * h;
+      av += (-64 * ang - 2 * 0.8 * 8 * av) * h; ang += av * h;
+      if (fvy > 0 && y >= ay) {
+        var u = (ay - py0) / (y - py0), lx = px0 + (x - px0) * u;
+        push(lx, ay, 0, 2, fx, fy);
+        break;
+      }
+      push(x, y, ang, 2, fx, fy);
+    }
+    var nLand = S.x.length, tLand = (n0 + nLand) * h;
     var xMin = ins.left + cfg.hangHalfWK * H, xMax = W - ins.right - cfg.hangHalfWK * H;
-    function sim(vx, thR, T, keep) {
-      var nl = Math.round(tl / h), vy0 = -g * nl * h;   // apex exactly after nl steps of the integrator
-      var x = ax, y = ay, vy = vy0, i, S = keep ? { x: [], y: [], a: [], ph: [], vth: [] } : null, n = 0, ok = true, ang = 0, av = 0;
-      function push(px, py, a, ph, vt) {
-        var t = (n0 + n) * h, cam = W * smooth(t / T), sx = px - cam;
-        if (py < topY - 1e-6 || py > botY + 1e-6 || sx < xMin - 1e-6 || sx > xMax + 1e-6) ok = false;
-        if (S) { S.x.push(sx); S.y.push(py); S.a.push(a); S.ph.push(ph); S.vth.push(vt || 0); }
-        n++;
-      }
-      // leap (semi-implicit Euler: v then x)
-      for (i = 0; i < nl; i++) { vy += g * h; x += vx * h; y += vy * h; push(x, y, 0, 0); }
-      var Gx = x, Gy = y, Py = ins.top + cfg.pteroFeetY, Lv = Gy - Py;
-      if (Lv < 40) return null;
-      var th = 0, om = vx / Lv, nGrab = n;
-      for (i = 0; i < 4000; i++) {
-        om += (-(g / Lv) * Math.sin(th) - cfg.swingDamp * om) * h; th += om * h;
-        if (om <= 0) return { short: true };
-        push(Gx + Lv * Math.sin(th), Py + Lv * Math.cos(th), -th, 1, om);
-        if (th >= thR) break;
-      }
-      var nRel = n;
-      x = Gx + Lv * Math.sin(th); y = Py + Lv * Math.cos(th);
-      var fvx = Lv * om * Math.cos(th), fvy = -Lv * om * Math.sin(th);
-      ang = -th; av = -om;
-      for (i = 0; i < 4000; i++) {
-        var px0 = x, py0 = y;
-        fvy += g * h; x += fvx * h; y += fvy * h;
-        // she rights herself in the air (spring to upright)
-        av += (-64 * ang - 2 * 0.8 * 8 * av) * h; ang += av * h;
-        if (fvy > 0 && y >= ay) {
-          var u = (ay - py0) / (y - py0), lx = px0 + (x - px0) * u;
-          if (S) push(lx, ay, 0, 2); else n++;
-          return { landX: lx, nGrab: nGrab, nRel: nRel, nLand: n, Gx: Gx, Py: Py, Lv: Lv, thR: thR, omR: om, vx: vx, S: S, ok: ok,
-            tLand: (n0 + n) * h };
-        }
-        push(x, y, ang, 2);
-      }
-      return null;
-    }
-    var T = T0, best = null;
-    for (; T <= cfg.scrollTimeMax + 1e-9 && !best; T += 0.05) {
-      for (var di = 0; di < cfg.swingDegs.length; di++) {
-        var thR = cfg.swingDegs[di] * Math.PI / 180, a = 100, b = 4000, r = null;
-        for (var it = 0; it < 40; it++) {
-          var m = (a + b) / 2, q = sim(m, thR, T, false);
-          if (!q || q.short || q.landX < ax + W) a = m; else b = m;
-        }
-        r = sim(b, thR, T, false);
-        if (!r || r.short || !r.ok || r.tLand > T - 0.1 || Math.abs(r.landX - (ax + W)) > 0.5) continue;
-        // the widest swing on the vine that fits (the shortest scroll time first)
-        if (!best || thR > best.thR) best = { vx: b, thR: thR, T: T };
-      }
-      if (best) break;
-    }
-    if (!best) { T = cfg.scrollTimeMax; best = { vx: 0, thR: 0, T: T, none: true }; return { none: true, T: T }; }
-    var P = sim(best.vx, best.thR, best.T, true);
-    P.T = best.T; P.n0 = n0; P.ax = ax; P.ay = ay; P.Gy = P.S.y[P.nGrab - 1];
-    return P;
+    for (i = 0; i < nLand; i++) if (S.x[i] < xMin - 1e-6 || S.x[i] > xMax + 1e-6 || S.y[i] < ins.top + cfg.hudH - 1e-6 || S.y[i] + cfg.hangBottomK * H > L.groundY + 24 + 1e-6) ok = false;
+    if (tLand > T - 0.02) ok = false;
+    return { S: S, T: T, n0: n0, nGrab: nGrab, nRel: nRel, nLand: nLand, tLand: tLand, ax: ax, ay: ay, Lv: Lr, yT: yT, low: low, ok: ok,
+      Gx: S.mx[0], Py: S.my[0], R: R, vxR: vxR, tR: tR, landX: S.x[nLand - 1], landSeatX: seatX(tLand) };
   }
 
   // ------------------------------------------------------------------ World
@@ -529,12 +549,12 @@
   World.logicalSize = logicalSize;
   World.computeLayout = function (W, H, ins, cfg) { return computeLayout(W, H, ins, merge(CONFIG, cfg)); };
   World.chooseGrid = function (L, n, age, cfg) { return chooseGrid(L, n, SC.Content.ageOf(age || 4), merge(CONFIG, cfg)); };
-  World.planSwing = function (L, cfg, T) { var c = merge(CONFIG, cfg); return planSwing(L, c, T || c.scrollTime); };
+  World.planSwing = function (L, cfg, T, crestY) { var c = merge(CONFIG, cfg); return planSwing(L, c, T || c.scrollTime, crestY); };
   World.vineY = vineY;
   World.rectGap = rectGap; World.overlapArea = overlapArea;
   World.ROCKS = ROCKS; World.LEDGES = LEDGES; World.FLAGS = FLAGS; World.FERNS = FERNS; World.KINDS = KINDS;
   World.LEAVES = LEAVES; World.BARKS = BARKS; World.FLOWERS = FLOWERS;   // old names
-  World.hopRoom = hopRoom;
+  World.hopRoom = hopRoom; World.cardMaxOf = function (L, cfg) { return cardMaxOf(L, merge(CONFIG, cfg)); };
   /** Bao's head box (from the body pose; alpha given → interpolated): { x, y, w, h, jx, jy } (jx, jy = the neck socket). */
   World.baoHead = function (w, alpha) {
     var g = w.bao, a = alpha === undefined ? 1 : alpha;
@@ -782,19 +802,27 @@
 
   // ---------------------------------------------------------------- Bao's rope swing under the pterosaur (phase 'scroll')
   P._startSwing = function () {
-    var L = this.layout, cfg = this.cfg, key = L.W + 'x' + L.H + '|' + JSON.stringify(L.ins) + '|' + cfg.scrollTime;
-    if (key !== this._planKey) { this._plan = planSwing(L, cfg, cfg.scrollTime); this._planKey = key; }
+    var L = this.layout, cfg = this.cfg, crest = this._towCrest();
+    var key = L.W + 'x' + L.H + '|' + JSON.stringify(L.ins) + '|' + cfg.scrollTime + '|' + crest;
+    if (key !== this._planKey) { this._plan = planSwing(L, cfg, cfg.scrollTime, crest); this._planKey = key; }
     var P0 = this._plan;
     this.scrollTime = P0.T;
     var d = this.bao;
     d._hopT = -1; d.hop = d._phop = 0; d._flipT = -1; d._flipDelay = -1; d.flipRot = d._pflipRot = 0;
     d._landed = false;
     if (P0.none) { d.vine = null; d.hang = false; this._landNow(); return; }
-    // the pterosaur hovers (world-fixed: it scrolls with the camera) with the rope hanging right where Bao will grab it;
-    // (px, py) = its feet = the rope's top. After the release it flies off up and away (fly, flyX, flyY), the rope still in its feet.
-    d.vine = { px: P0.Gx, _ppx: P0.Gx, py: P0.Py, _ppy: P0.Py, len: P0.Lv, held: false, ang: 0, _pang: 0, hx: P0.ax, hy: P0.ay, _phx: P0.ax, _phy: P0.ay,
-      ex: P0.Gx, ey: P0.Py + P0.Lv, _pex: P0.Gx, _pey: P0.Py + P0.Lv, vth: 0, _vth: 0, _vom: 0, alpha: 0, _palpha: 0, phase: 'wait', n: -1,
-      fly: 0, _pfly: 0, flyX: 0, flyY: 0, _pflyX: 0, _pflyY: 0 };
+    // the manta waits (screen-fixed) with the rope end where Suri grabs it; (px, py) = its feet = the rope's top
+    var mx = P0.S.mx[P0.nGrab - 1], my = P0.S.my[P0.nGrab - 1], gx = P0.S.x[P0.nGrab - 1], gy = P0.S.y[P0.nGrab - 1];
+    d.vine = { px: mx, _ppx: mx, py: my, _ppy: my, len: P0.Lv, held: false, ang: 0, _pang: 0, hx: P0.ax, hy: P0.ay, _phx: P0.ax, _phy: P0.ay,
+      ex: gx, ey: gy, _pex: gx, _pey: gy, vth: 0, _vth: 0, _vom: 0, alpha: 0, _palpha: 0, phase: 'wait', n: -1,
+      fly: 0, _pfly: 0, flyX: 0, flyY: 0, _pflyX: 0, _pflyY: 0, low: !!P0.low };
+  };
+  /** The lowest reef crest the tow must clear (building.y of the old and the new reef), or null. */
+  P._towCrest = function () {
+    var g = this.layout.grid, ys = [];
+    if (g && g.building) ys.push(g.building.y);
+    if (this.prevBuilding && this.prevBuilding.rect) ys.push(this.prevBuilding.rect.y);
+    return ys.length ? Math.round(Math.min.apply(null, ys)) : null;
   };
   /** Ends the swing (landed, or a resize / chapter change): Bao sits on her log. */
   P._endSwing = function (landed) {
@@ -816,45 +844,45 @@
     if (!v || !P0 || P0.none) { if (d._landed) d.dx = (1 - this.scrollT) * L.W; return; }
     v._ppx = v.px; v._ppy = v.py; v._phx = v.hx; v._phy = v.hy; v._pang = v.ang; v._pex = v.ex; v._pey = v.ey; v._palpha = v.alpha;
     v._pfly = v.fly; v._pflyX = v.flyX; v._pflyY = v.flyY;
-    var n = Math.round(this.phaseTime / h) - P0.n0, cam = L.W * smooth(this.phaseTime / this.scrollTime);
-    // the pterosaur leaves after the release: ease-in (constant acceleration) up and to the right
-    var ax = 0, ay = 0;
+    var n = Math.round(this.phaseTime / h) - P0.n0, S = P0.S;
+    // the manta (screen coords): waits over the grab point, tows (plan), and after the release flies off up-right (ease-in)
+    var ax = 0, ay = 0, mi = clamp(n, P0.nGrab - 1, P0.nRel - 1);
     if (v.phase === 'fly' || v.phase === 'done') {
       v.fly += h;
       var q = v.fly / cfg.pteroFlyT;
       v.flyX = cfg.pteroFlyX * q * q; v.flyY = -cfg.pteroFlyY * q * q;
       ax = 2 * cfg.pteroFlyX / (cfg.pteroFlyT * cfg.pteroFlyT); ay = -2 * cfg.pteroFlyY / (cfg.pteroFlyT * cfg.pteroFlyT);
+      mi = P0.nRel - 1;
     }
-    v.px = P0.Gx - cam + v.flyX; v.py = P0.Py + v.flyY;
+    v.px = S.mx[mi] + v.flyX; v.py = S.my[mi] + v.flyY;
     v.alpha = clamp(v.phase === 'done' ? v.alpha - h / 0.3 : this.phaseTime / Math.max(h, cfg.leapDelay), 0, 1);
-    var S = P0.S, ex, ey;
+    var ex, ey;
     if (n >= 0 && n < P0.nLand && v.phase !== 'done') {
       if (n === 0 || v.phase === 'wait') { v.phase = 'leap'; d.hang = true; this._emit({ type: 'swing', phase: 'leap', x: S.x[0], y: S.y[0] }); }
       var i = Math.min(n, S.x.length - 1);
       v.hx = S.x[i]; v.hy = S.y[i]; v.ang = S.a[i];
       if (n >= P0.nGrab && v.phase === 'leap') { v.phase = 'grab'; v.held = true; this._emit({ type: 'swing', phase: 'grab', x: v.hx, y: v.hy }); }
       if (n >= P0.nRel && v.phase === 'grab') {
-        v.phase = 'fly'; v.held = false; v._vth = P0.thR; v._vom = P0.omR;
+        v.phase = 'fly'; v.held = false;
+        v._vth = Math.atan2(S.x[P0.nRel - 1] - S.mx[P0.nRel - 1], S.y[P0.nRel - 1] - S.my[P0.nRel - 1]); v._vom = 0;
         this._emit({ type: 'swing', phase: 'release', x: v.hx, y: v.hy });
       }
     } else if (n >= P0.nLand && v.phase !== 'done') {
       v.phase = 'done'; v.held = false; d._landed = true;
       this._endSwing(true);
-      d.vine = v;                    // the free liana stays (fading) until the scroll ends
+      d.vine = v;                    // the free rope stays (fading) until the scroll ends
       this._emit({ type: 'swing', phase: 'land', x: L.bao.x + (1 - this.scrollT) * L.W, y: L.bao.y });
     }
-    // the rope: hanging still / held (to his hand) / swinging free from the departing pterosaur (a damped pendulum whose
-    // pivot accelerates: L·θ'' = −g·sinθ − a_x·cosθ + a_y·sinθ, so it trails behind and below)
+    // the rope: hanging (before the grab: its end where she will grab it) / held (to her paws) / swinging free from the departing
+    // manta (a damped pendulum whose pivot accelerates: L·θ'' = −g·sinθ − a_x·cosθ + a_y·sinθ)
     if (v.held) { ex = v.hx; ey = v.hy; v.vth = Math.atan2(v.hx - v.px, v.hy - v.py); }
-    else {
-      if (v.phase === 'fly' || v.phase === 'done') {
-        v._vom += ((-cfg.swingG * Math.sin(v._vth) - ax * Math.cos(v._vth) + ay * Math.sin(v._vth)) / v.len - 1.2 * v._vom) * h;
-        v._vth += v._vom * h; v.vth = v._vth;
-      }
+    else if (v.phase === 'fly' || v.phase === 'done') {
+      v._vom += ((-cfg.swingG * Math.sin(v._vth) - ax * Math.cos(v._vth) + ay * Math.sin(v._vth)) / v.len - 1.2 * v._vom) * h;
+      v._vth += v._vom * h; v.vth = v._vth;
       ex = v.px + v.len * Math.sin(v.vth); ey = v.py + v.len * Math.cos(v.vth);
-    }
+    } else { ex = S.x[P0.nGrab - 1]; ey = S.y[P0.nGrab - 1]; v.vth = Math.atan2(ex - v.px, ey - v.py); }
     v.ex = ex; v.ey = ey;
-    if (!d.hang) d.dx = v.phase === 'done' ? (1 - this.scrollT) * L.W : -this.scrollT * L.W;   // she rides on her log
+    if (!d.hang) d.dx = v.phase === 'done' ? (1 - this.scrollT) * L.W : -this.scrollT * L.W;   // she rides on her rock
   };
 
   // ---------------------------------------------------------------- the sink (phase 'deal', DESIGN §1.2)
@@ -1213,30 +1241,43 @@
   };
 
   // ---------------------------------------------------------------- critters (surprise round)
-  /** Baby-pterosaur perches: on the dig site's top rim (y = building top), wherever its box stays clear of the bubble, the
-   * HUD (and hudKeep) and the screen top; when the rim has no room (portrait: the bubble right above), on a ledge between two
-   * neighbouring stones or past a row's outer stone (≥ 24 px free), like Lolo's toucan. */
+  /** Puffer-fish perches (QA P2: never ambiguous with a clam): on the reef crest (y = building top) wherever its box (0.9 × 0.92
+   * of babySize above the perch point) stays clear of the bubble, the HUD (and hudKeep), the screen top, Suri and every clam
+   * (+ critterGap); with no room there, hover spots in open water (row −2) with the same clearances, nearest the crest first. */
   P._perches = function () {
-    var g = this.layout.grid, L = this.layout, out = [], cfg = this.cfg, sz = cfg.babySize;
+    var g = this.layout.grid, L = this.layout, out = [], cfg = this.cfg, sz = cfg.babySize, self = this;
     if (!g) return out;
-    var B = g.building, keep = [L.bubble, L.hud, L.hudKeep].filter(Boolean), n = Math.max(1, Math.floor((B.w - sz) / (0.75 * sz)));
-    for (var i = 0; i <= n; i++) {
-      var x = B.x + sz / 2 + (B.w - sz) * (n ? i / n : 0.5), box = { x: x - 0.45 * sz, y: B.y - 0.92 * sz, w: 0.9 * sz, h: 0.92 * sz };
-      if (box.y < L.ins.top + 4) continue;
-      var ok = true;
-      for (var q = 0; q < keep.length; q++) if (overlapArea(inflate(keep[q], 6), box) > 0) { ok = false; break; }
-      if (ok) out.push({ row: -1, x: x, y: B.y });
+    var B = g.building, keep = [L.bubble, L.hud, L.hudKeep].filter(Boolean).map(function (K) { return inflate(K, 6); });
+    keep.push(inflate(L.baoRect, 8));
+    this.cards.forEach(function (c) { keep.push(inflate(self.cardRect(c), cfg.critterGap)); });
+    function clear(x, y) {
+      var box = { x: x - 0.45 * sz, y: y - 0.92 * sz, w: 0.9 * sz, h: 0.92 * sz };
+      if (box.y < L.ins.top + 4 || box.x < L.ins.left || box.x + box.w > L.W - L.ins.right || y > L.groundY) return false;
+      for (var q = 0; q < keep.length; q++) if (overlapArea(keep[q], box) > 0) return false;
+      return true;
     }
+    var n = Math.max(1, Math.floor((B.w - sz) / (0.75 * sz)));
+    for (var i = 0; i <= n; i++) { var x = B.x + sz / 2 + (B.w - sz) * (n ? i / n : 0.5); if (clear(x, B.y)) out.push({ row: -1, x: x, y: B.y }); }
     if (out.length) return out;
-    var rows = B.rows;
-    for (var r = 0; r < rows.length; r++) {
-      var xs = this.cards.filter(function (c) { return c.row === r; }).map(function (c) { return c.x; }).sort(function (a, b) { return a - b; });
-      if (!xs.length) continue;
-      for (var k = 0; k + 1 < xs.length; k++) out.push({ row: r, x: (xs[k] + xs[k + 1]) / 2, y: rows[r].y });
-      if (xs[0] - g.cw / 2 - rows[r].x0 >= 24) out.push({ row: r, x: (rows[r].x0 + xs[0] - g.cw / 2) / 2, y: rows[r].y });
-      if (rows[r].x1 - xs[xs.length - 1] - g.cw / 2 >= 24) out.push({ row: r, x: (rows[r].x1 + xs[xs.length - 1] + g.cw / 2) / 2, y: rows[r].y });
-    }
-    return out;
+    var step = 0.5 * sz, cx = B.x + B.w / 2, water = [];
+    for (var y = L.ins.top + sz; y <= L.groundY + 1e-9; y += step)
+      for (var xx = L.ins.left + sz / 2; xx <= L.W - L.ins.right - sz / 2 + 1e-9; xx += step) if (clear(xx, y)) water.push({ row: -2, x: xx, y: y, d: Math.abs(y - B.y) + 0.25 * Math.abs(xx - cx) });
+    water.sort(function (p, q) { return p.d - q.d || p.x - q.x; });
+    return water.slice(0, 12).map(function (p) { return { row: -2, x: p.x, y: p.y }; });
+  };
+  /** The seahorse's free vertical lane: the widest x-interval (≥ dflySize + 2·critterGap) clear of every clam column and of Suri;
+   * returns { x, sway } (sway ≤ dflySwayPx so the wavy path stays in the lane) or null. */
+  P._dflyLane = function () {
+    var L = this.layout, cfg = this.cfg, gap = cfg.critterGap, obs = [], self = this;
+    this.cards.forEach(function (c) { var r = self.cardRect(c); obs.push([r.x - gap, r.x + r.w + gap]); });
+    var R = L.baoRect; obs.push([R.x - gap, R.x + R.w + gap]);
+    obs.sort(function (a, b) { return a[0] - b[0]; });
+    var x = L.ins.left, best = null, need = cfg.dflySize;
+    function cand(a, b) { if (b - a >= need && (!best || b - a > best[1] - best[0])) best = [a, b]; }
+    for (var i = 0; i < obs.length; i++) { cand(x, obs[i][0]); x = Math.max(x, obs[i][1]); }
+    cand(x, L.W - L.ins.right);
+    if (!best) return null;
+    return { x: (best[0] + best[1]) / 2, sway: Math.min(cfg.dflySwayPx, (best[1] - best[0] - need) / 2) };
   };
   P._perch = function (k, i) {
     var ps = this._perches(); if (!ps.length) return;
@@ -1264,9 +1305,9 @@
       var used = {}; this.cards.forEach(function (q) { if (q.face.color) used[q.face.color] = 1; });
       var free = cols.filter(function (q) { return !used[q]; });
       k.color = r.pick(free.length ? free : cols);
-      var R = g.rect;
-      k.x0 = r.float(R.x + 0.15 * R.w, R.x + 0.85 * R.w); k.x = k.x0; k.y = L.groundY + 6; k.vx = 0; k.vy = -cfg.dflyRise;
-      k.state = 'rise'; k._ph = r.float(0, TAU);
+      var lane = this._dflyLane(); k._ph = r.float(0, TAU);
+      if (lane) { k.x0 = k.x = lane.x; k.sway = lane.sway; k.y = L.groundY + 6; k.vx = 0; k.vy = -cfg.dflyRise; k.state = 'rise'; }
+      else { k.x0 = k.x = L.baoRect.x + L.baoRect.w + cfg.dflySize; k.y0 = k.y = L.groundY + cfg.dflySwimDy; k.sway = 0; k.state = 'swim'; }
     }
     k._px = k.x; k._py = k.y;
     this.critter = k;
@@ -1301,7 +1342,7 @@
     k.tapped = true;
     if (k.type === 'ptero_baby') this._babyAway(k);
     else if (k.type === 'trike') k._big = true;          // the big hop starts at once from the floor (or on the next landing)
-    else if (k.state === 'rise') { k.state = 'loop'; k.t = 0; k._ax = k.x; k._ay = k.y; }
+    else if (k.state === 'rise' || k.state === 'swim') { k.state = 'loop'; k.t = 0; k._ax = k.x; k._ay = k.y; }
     var R = this.critterRect();
     this._emit({ type: 'critter', critter: k.type, action: 'tap', x: k.x, y: R ? R.y + R.h / 2 : k.y });
   };
@@ -1365,8 +1406,13 @@
     } else {   // dragonfly
       var ax = k.x, ay = k.y;
       if (k.state === 'rise') {
-        k.x = k.x0 + cfg.dflySwayPx * Math.sin(TAU * cfg.dflySwayHz * k.t + k._ph) + 0.3 * this.wind * k.t;
+        // up its free lane beside the clams (sway shrunk to the lane)
+        k.x = k.x0 + k.sway * Math.sin(TAU * cfg.dflySwayHz * k.t + k._ph);
         k.y += -cfg.dflyRise * h;
+      } else if (k.state === 'swim') {
+        // no lane: along the sand under the clams, bobbing, off to the right
+        k.x += cfg.dflySwim * h; k.y = k.y0 + 6 * Math.sin(TAU * cfg.dflySwayHz * k.t + k._ph);
+        if (k.x > L.W + cfg.dflySize) { k.state = 'gone'; if (!k.tapped) this._emit({ type: 'critter', critter: 'dragonfly', action: 'leave', x: k.x, y: k.y }); return; }
       } else if (k.state === 'loop') {
         // a loop-the-loop (circle of radius dflyLoopR above the tap point), then off and away
         u = clamp(k.t / cfg.dflyLoopT, 0, 1); var ph = TAU * smooth(u);

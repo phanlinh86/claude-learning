@@ -10,10 +10,10 @@
 //                                          w × h box, its BOTTOM at y = +h/2 (it rests on the ledge). DESIGN §1.1: the
 //                                          closed clam fills the bottom ≈ 52 % of the box (shell width 0.96·w); the lid is
 //                                          hinged at the back; θ = open·0.62π. The view looks down on the clam a little
-//                                          (camera elevation E = 40°): the lid's outer ridged side shrinks toward the hinge
+//                                          (camera elevation E = 32°): the lid's outer ridged side shrinks toward the hinge
 //                                          as it lifts (dark gap + glint inside), turns edge-on at θ = E, then its INNER
 //                                          pearly side grows above the hinge; at open = 1 it stands past upright (its far
-//                                          edge ≈ 0.07·h above the box), facing the child. The face (≈ 0.50·w) fades in on the inner panel from
+//                                          edge ≈ 0.1·h above the box; the panel swells ≤ 16 % as it turns), facing the child. The face box (0.62·w) fades in on the inner panel from
 //                                          open 0.6 (FACE_OPEN) and is full from 0.72, squashing with the panel's tilt.
 //                                          The outside is identical on every clam (no memory cue).
 //   drawFace(ctx, w, h, face, opt)          the face alone on a pearly shell tile (Talk time, title); opt.plain → no tile
@@ -532,8 +532,8 @@
     hull(); outline(ctx, c, s);
     [-0.2, 0, 0.2].forEach(function (x) { ctx.beginPath(); ctx.arc(x * s, 0.265 * s, 0.03 * s, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.018 * s); ctx.strokeStyle = lineCol(c); ctx.stroke(); });
     // a ripple under the hull
-    ctx.beginPath(); ctx.moveTo(-0.42 * s, 0.45 * s); ctx.quadraticCurveTo(-0.3 * s, 0.41 * s, -0.18 * s, 0.45 * s); ctx.quadraticCurveTo(-0.06 * s, 0.49 * s, 0.06 * s, 0.45 * s);
-    ctx.quadraticCurveTo(0.18 * s, 0.41 * s, 0.3 * s, 0.45 * s); ctx.lineWidth = Math.max(1.2, 0.03 * s); ctx.strokeStyle = 'rgba(110,170,190,0.7)'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-0.3 * s, 0.45 * s); ctx.quadraticCurveTo(-0.18 * s, 0.41 * s, -0.06 * s, 0.45 * s);
+    ctx.quadraticCurveTo(0.06 * s, 0.49 * s, 0.18 * s, 0.45 * s); ctx.lineWidth = Math.max(1.2, 0.03 * s); ctx.strokeStyle = 'rgba(110,170,190,0.7)'; ctx.stroke();
   }
   // beach ball: the answer colour dominant, two narrow white bands and a white cap
   function thingBall(ctx, c, s) {
@@ -641,20 +641,23 @@
     ctx.restore();
   }
 
-  // ================================================================ dots = round jungle berries in a dice layout
+  // ================================================================ dots = glossy pearls-in-colour in compact layouts
+  // n → [dot radius, step (centre spacing), positions in steps], all in units of the picture box width. Every layout fits a
+  // circle of radius ≈ 0.37·box (the open lid's safe area, 0.08·w inside its rim); 6–12 use tight 2- / 3-row packings.
+  var HX = 0.866;
   var DOTS = {
-    1: [1, 1, [[0, 0]]],
-    2: [2, 2, [[1, 0], [0, 1]]],
-    3: [3, 3, [[2, 0], [1, 1], [0, 2]]],
-    4: [2, 2, [[0, 0], [1, 0], [0, 1], [1, 1]]],
-    5: [3, 3, [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]],
-    6: [2, 3, [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]]],
-    7: [3, 3, [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [2, 2]]],
-    8: [2, 4, [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2], [0, 3], [1, 3]]],
-    9: [3, 3, [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]]],
-    10: [2, 5, [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2], [0, 3], [1, 3], [0, 4], [1, 4]]],
-    11: [3, 4, [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2], [0, 3], [2, 3], [1, 0.5], [1, 1.5], [1, 2.5]]],
-    12: [3, 4, [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [0, 3], [1, 3], [2, 3]]]
+    1: [0.27, 0.0, [[0, 0]]],
+    2: [0.176, 0.419, [[-0.5, 0], [0.5, 0]]],
+    3: [0.139, 0.336, [[0, -0.48], [-0.55, 0.42], [0.55, 0.42]]],
+    4: [0.131, 0.331, [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]],
+    5: [0.112, 0.289, [[-0.62, -0.62], [0.62, -0.62], [0, 0], [-0.62, 0.62], [0.62, 0.62]]],
+    6: [0.11, 0.259, [[-1, -0.5], [0, -0.5], [1, -0.5], [-1, 0.5], [0, 0.5], [1, 0.5]]],
+    7: [0.109, 0.256, [[0, 0], [-1, 0], [1, 0], [-0.5, -HX], [0.5, -HX], [-0.5, HX], [0.5, HX]]],
+    8: [0.093, 0.21, [[-1, -HX], [0, -HX], [1, -HX], [-0.5, 0], [0.5, 0], [-1, HX], [0, HX], [1, HX]]],
+    9: [0.088, 0.2, [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]],
+    10: [0.09, 0.207, [[-1, -HX], [0, -HX], [1, -HX], [-1.5, 0], [-0.5, 0], [0.5, 0], [1.5, 0], [-1, HX], [0, HX], [1, HX]]],
+    11: [0.078, 0.183, [[-1.5, -HX], [-0.5, -HX], [0.5, -HX], [1.5, -HX], [-1, 0], [0, 0], [1, 0], [-1.5, HX], [-0.5, HX], [0.5, HX], [1.5, HX]]],
+    12: [0.074, 0.175, [[-1.5, -1], [-0.5, -1], [0.5, -1], [1.5, -1], [-1.5, 0], [-0.5, 0], [0.5, 0], [1.5, 0], [-1.5, 1], [-0.5, 1], [0.5, 1], [1.5, 1]]]
   };
   function drawBerry(ctx, r, c) {
     var g = ctx.createRadialGradient(-0.32 * r, -0.36 * r, 0.05 * r, 0, 0, r);
@@ -667,14 +670,8 @@
   }
   function drawBerries(ctx, n, bw, bh, colorKey) {
     n = clamp(n | 0, 1, 12);
-    var L = DOTS[n], cols = L[0], rows = L[1], c = col(colorKey || DOT_COLORS[(n - 1) % DOT_COLORS.length]);
-    var cw = bw / cols, ch = bh / rows;
-    var r = Math.min(cw, ch) * 0.36;
-    if (n === 2 || n === 3) r = bw * (n === 2 ? 0.17 : 0.135);   // diagonal layouts: stay inside the round geode
-    r = Math.min(r, bw * (n === 1 ? 0.27 : n <= 3 ? 0.2 : n === 4 ? 0.19 : n <= 6 ? 0.15 : 0.12));
-    var gx = n <= 3 ? r * (n === 3 ? 2.25 : 2.3) : Math.min(cw, r * 2.9), gy = n <= 3 ? r * (n === 3 ? 2.0 : 2.1) : Math.min(ch, r * 2.9);
-    var x0 = -gx * (cols - 1) / 2, y0 = -gy * (rows - 1) / 2 + 0.06 * r;
-    L[2].forEach(function (p) { ctx.save(); ctx.translate(x0 + p[0] * gx, y0 + p[1] * gy); drawBerry(ctx, r, c); ctx.restore(); });
+    var L = DOTS[n], m = Math.min(bw, bh), r = L[0] * m, st = L[1] * m, c = col(colorKey || DOT_COLORS[(n - 1) % DOT_COLORS.length]);
+    L[2].forEach(function (p) { ctx.save(); ctx.translate(p[0] * st, p[1] * st); drawBerry(ctx, r, c); ctx.restore(); });
   }
 
   // ================================================================ offscreen cache
@@ -737,20 +734,27 @@
     return pre + face.value;
   }
   // the face content alone, transparent background, centred in a bw × bh box (cached)
+  // picture sizes inside the 0.62·w face box, measured on the open lid (tools/clam_sheet.js fit probe): dots / numbers / letters
+  // keep ≥ 0.08·w from the lid rim, pictures ≥ ≈ 0.04·w (the lid's cream rim band is another 0.037·w)
+  var THING_FIT = { fish: 0.92, shell: 1.0, starfish: 0.9, boat: 0.84, ball: 0.98, bucket: 0.86 };
+  var SHAPE_FIT = { circle: 0.79, square: 0.7, triangle: 0.66, star: 0.78, heart: 0.84, rect: 0.8 };
+  var STICKER_FIT = 0.9;
   function paintContent(ctx, bw, bh, face) {
     var k = face.scale == null ? 1 : num(face.scale, 1), kind = faceKind(face);
+    if (parityOf(face)) k *= 0.85;   // room for the parity ring
     ctx.save();
     if (kind !== 'shape') ctx.scale(k, k);
     switch (kind) {
       case 'color': {
-        var sz = Math.min(bw * 1.0, bh * 1.0);
-        drawThing(ctx, face.obj || 'fish', face.color || face.value, sz);
+        var ob = face.obj || 'fish', sz = Math.min(bw, bh) * (THING_FIT[ob] || 0.9);   // per-thing fit on the open lid (fit probe)
+        drawThing(ctx, ob, face.color || face.value, sz);
         break;
       }
       case 'shape': {
         var sh = face.shape || face.value; if (SHAPES.indexOf(sh) < 0) sh = 'circle';
-        var ls = Math.min(bw, bh) * (sh === 'rect' ? 0.88 : sh === 'triangle' ? 0.84 : sh === 'star' ? 0.9 : sh === 'heart' ? 0.9 : 0.8) * k;
-        drawShapeSolid(ctx, sh, face.color || 'red', ls);
+        var ls = Math.min(bw, bh) * SHAPE_FIT[sh] * k;
+        ctx.save(); if (sh === 'triangle') ctx.translate(0, -0.05 * ls);   // the lid narrows toward the hinge
+        drawShapeSolid(ctx, sh, face.color || 'red', ls); ctx.restore();
         break;
       }
       case 'dots': drawBerries(ctx, face.n != null ? face.n : +face.value, bw, bh, face.color); break;
@@ -758,8 +762,8 @@
       default: {
         var str = String(face.text != null ? face.text : face.value != null ? face.value : face.n != null ? face.n : '?');
         var isText = kind === 'text' || str.length > 2;
-        var px = isText ? 0.4 * bh : str.length === 2 ? 0.7 * bh : 0.82 * bh;
-        px = fitFont(ctx, str, bw * (isText ? 1.12 : str.length === 2 ? 0.62 : 1.0), Math.round(px));
+        var px = isText ? 0.4 * bh : str.length === 2 ? 0.88 * bh : 0.92 * bh;
+        px = fitFont(ctx, str, bw * (isText ? 1.05 : str.length === 2 ? 0.76 : 0.6), Math.round(px));
         centredText(ctx, str, 0.02 * bw, 0.03 * bh, INK.soft);
         centredText(ctx, str, 0, 0, INK.ink);
       }
@@ -767,20 +771,18 @@
     ctx.restore();
     if (isSticker(kind)) {
       var A = stickerBox(bw, bh, k);
-      var rb = 0.46 * A.size;
+      var rb = 0.4 * A.size;
       var gb = ctx.createRadialGradient(0, A.y, rb * 0.2, 0, A.y, rb);
       gb.addColorStop(0, rgba('#EAF4EF', 0.95)); gb.addColorStop(1, rgba('#D9EBE4', 0.95));
       ctx.beginPath(); ctx.arc(0, A.y, rb, 0, Math.PI * 2); ctx.fillStyle = gb; ctx.fill();
       ctx.lineWidth = Math.max(1.2, 0.025 * A.size); ctx.strokeStyle = rgba('#9CC7BC', 0.75); ctx.stroke();
-      ell(ctx, 0, A.ground + 0.015 * A.sz, 0.34 * A.sz * k, 0.055 * A.sz * Math.max(0.7, k), 0);
-      ctx.fillStyle = 'rgba(36,56,74,0.14)'; ctx.fill();
     }
   }
   // sticker box (animals / foods): sz = full box, ground = y of the sticker feet (stickers ≈ 110/128 of the box)
   function stickerBox(bw, bh, k) {
-    var sz = Math.min(bw * 1.1, bh * 1.1), ground = 0.43 * sz;
+    var sz = Math.min(bw, bh) * STICKER_FIT, ground = 0.43 * sz;
     if (ground > bh * 0.5) ground = bh * 0.5;
-    return { sz: sz, ground: ground, y: ground - 0.43 * sz * k, size: sz * k };
+    return { sz: sz, ground: ground, y: ground - 0.43 * sz * k - 0.03 * sz, size: sz * k };   // a little up: the lid is wider at the top
   }
   function drawContent(ctx, face, box, opt) {
     var bounce = num(opt && opt.bounce, 0), wig = num(opt && opt.wiggle, 0);
@@ -815,9 +817,10 @@
   // NRIB radiating ribs). Seen from the front and a little above (camera elevation E), a point (u, v) of a valve (u across, v
   // forward from the hinge, unit = the valve length R) lands at
   //   bowl: x = u·ux·R,                y = hy + v·R·sin E
-  //   lid:  x = u·ux·R·(1 − 0.08·sin θ·v), y = hy − v·R·sin(θ − E)      (θ = open·0.62π; the far edge narrows ≤ 8 %)
+  //   lid:  x = u·ux·R·(1 − 0.04·sin θ·v)·(1 + 0.12·g), y = hy − v·R·(1 + 0.16·g)·sin(θ − E)   (θ = open·0.62π; g = 0 → 1 as the
+  //         inner side turns to the child: a small cartoon swell so the picture can be big)
   // so the lid's outer side shrinks toward the hinge while θ < E and its inner side grows above the hinge for θ > E.
-  var LIDMAX = Math.PI * 0.62, E = 40 * Math.PI / 180, SE = Math.sin(E), CE = Math.cos(E);
+  var LIDMAX = Math.PI * 0.62, E = 32 * Math.PI / 180, GROW_V = 0.16, GROW_U = 0.12, PERSP = 0.04, SE = Math.sin(E), CE = Math.cos(E);
   var BETA = Math.PI / 3, NRIB = 11, PER = 6, FACE_OPEN = 0.6, FACE_FULL = 0.72;
   var SHAPE = (function () {   // the unit valve outline + where its front arc starts / ends
     var pts = [], i;
@@ -838,8 +841,8 @@
     w = Math.max(1, num(w, 120)); h = Math.max(1, num(h, w));
     var R = 0.58 * h, T0 = 0.11 * h, hy = h / 2 - T0 - 1.03 * R * SE, ux = 0.48 * w / (SHAPE.umax * R);
     var fern = { x: 0.42 * w, y: h / 2, size: 0.6 * h };   // DESIGN §1: the anemone at (px + 0.42·w, py) on the ledge
-    var fb = 0.5 * w, vF = 0.5;
-    var openTop = hy - 1.03 * R * Math.sin(LIDMAX - E);
+    var fb = 0.62 * w, vF = 0.54, LF = R * (1 + GROW_V) * Math.sin(LIDMAX - E);
+    var openTop = hy - 1.03 * LF;
     return {
       w: w, h: h, R: R, T0: T0, hy: hy, ux: ux, E: E, lidMax: LIDMAX, faceOpen: FACE_OPEN, faceFull: FACE_FULL,
       hinge: { x: 0, y: hy }, shellW: 2 * SHAPE.umax * ux * R, closedTop: hy - 0.045 * R * SE, openTop: openTop,
@@ -847,7 +850,7 @@
       body: { cx: 0, cy: 0, rx: w / 2, ry: h / 2, w: w, h: h },
       bowl: { y0: hy, y1: hy + 1.03 * R * SE, bottom: h / 2 },
       // face: x / y = the picture centre on the fully open lid; cx / cy / w / h = the picture box
-      face: { x: 0, y: hy - vF * R * Math.sin(LIDMAX - E), v: vF, cx: 0, cy: hy - vF * R * Math.sin(LIDMAX - E), w: fb, h: fb },
+      face: { x: 0, y: hy - vF * LF, v: vF, cx: 0, cy: hy - vF * LF, w: fb, h: fb, safe: 0.23 * w },
       panel: { x: -0.48 * w, y: openTop, w: 0.96 * w, h: hy - openTop, r: 0.1 * w },
       pearl: { x: 0, y: hy + 0.5 * R * SE, r: 0.07 * w },
       thick: 0.035 * w,
@@ -857,9 +860,12 @@
     };
   }
   function lidAngle(open) { return clamp(num(open, 0), 0, 1.15) * LIDMAX; }
+  // as the inner side turns toward the child the lid's panel swells a little (a cartoon cheat masked by the motion): its
+  // length +GROW_V and width +GROW_U at full open, so the picture can be big
+  function lidGrow(th) { var x = clamp((th - E) / (LIDMAX - E), 0, 1); return x * x * (3 - 2 * x); }
   function lidPt(G, th, u, v) {
-    var k = 1 - 0.08 * Math.max(0, Math.sin(th)) * Math.max(0, v);
-    return [u * G.ux * G.R * k, G.hy - v * G.R * Math.sin(th - E)];
+    var g = lidGrow(th), k = (1 - PERSP * Math.max(0, Math.sin(th)) * Math.max(0, v)) * (1 + GROW_U * g);
+    return [u * G.ux * G.R * k, G.hy - v * G.R * (1 + GROW_V * g) * Math.sin(th - E)];
   }
   function bowlPt(G, u, v) { return [u * G.ux * G.R, G.hy + v * G.R * SE]; }
   function lidTop(w, h, open) {   // the screen y of the lid's far edge (box-centred coords)
@@ -1015,15 +1021,17 @@
     // the face
     var fa = clamp((num(open, 0) - FACE_OPEN) / (FACE_FULL - FACE_OPEN), 0, 1);
     if (face && fa > 0) {
-      var c = lidPt(G, th, 0, G.face.v), kf = clamp(k1 / Math.sin(LIDMAX - E), 0, 1.05), kx = 1 - 0.08 * Math.sin(th) * G.face.v;
+      var c = lidPt(G, th, 0, G.face.v), gg = lidGrow(th);
+      var kf = clamp(k1 * (1 + GROW_V * gg) / (Math.sin(LIDMAX - E) * (1 + GROW_V)), 0, 1.05);
+      var kx = (1 - PERSP * Math.sin(th) * G.face.v) * (1 + GROW_U * gg) / ((1 - PERSP * Math.sin(LIDMAX) * G.face.v) * (1 + GROW_U));
       ctx.save();
       ctx.globalAlpha *= fa;
       ctx.translate(c[0], c[1]); ctx.scale(kx, kf);
       var par = parityOf(face);
       if (par) {
         var pc = par === 'odd' ? COLORS.blue : COLORS.orange;
-        ctx.beginPath(); ctx.arc(0, 0, 0.54 * G.face.w, 0, Math.PI * 2); ctx.lineWidth = Math.max(3, 0.045 * G.w); ctx.strokeStyle = pc.base; ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 0.54 * G.face.w - 0.035 * G.w, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, 0.01 * G.w); ctx.strokeStyle = pc.dark; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 0.37 * G.face.w, 0, Math.PI * 2); ctx.lineWidth = Math.max(3, 0.04 * G.w); ctx.strokeStyle = pc.base; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 0.37 * G.face.w - 0.03 * G.w, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, 0.01 * G.w); ctx.strokeStyle = pc.dark; ctx.stroke();
       }
       drawContent(ctx, face, { cx: 0, cy: 0, w: G.face.w, h: G.face.h }, opt);
       ctx.restore();
@@ -1727,6 +1735,7 @@
       var R = siteGeom(rect || {});
       return { left: pillarSpec(R, -1).inner, right: pillarSpec(R, 1).inner, pad: R.pad, x: R.x, w: R.w };
     },
+    _lidPoly: function (w, h, open) { var G = geometry(w, h), th = lidAngle(open); return SHAPE.pts.map(function (p) { return lidPt(G, th, p[0], p[1]); }); },
     _cacheSize: function () { return cacheN + tcache.length; }
   };
 })(typeof window !== 'undefined' ? (window.SC = window.SC || {}) : (globalThis.SC = globalThis.SC || {}));

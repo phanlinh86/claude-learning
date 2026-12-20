@@ -70,7 +70,7 @@
     3: ['colors', 'shapes', 'size', 'animals', 'count'],
     4: ['colors', 'shapes', 'count', 'homes', 'animals', 'size'],
     5: ['shapes', 'count', 'letters', 'homes', 'animals', 'colors'],
-    6: ['lower', 'initial', 'add', 'count', 'letters'],
+    6: ['lower', 'initial', 'add', 'count', 'shapes'],   // 'letters' (capital ↔ picture) is the age-5 twin of 'initial'
     7: ['initial', 'add', 'sub', 'oddeven', 'count']
   };
   // easiest first (a chapter list is always sorted by this)
@@ -119,6 +119,11 @@
     return sets;
   })();
   var SAFE_MAX = SAFE_SETS[0].length;   // 3: a colour round below age 5 has at most 3 pairs
+  // age ≤ 3 (TODDLER_MAX_AGE): red + orange never together either (QA P3: the striped ball / bucket look alike in red and orange)
+  var TODDLER_MAX_AGE = 3, CLASH3 = CLASH.concat([['red', 'orange']]);
+  function clash3(cs) { for (var i = 0; i < CLASH3.length; i++) if (cs.indexOf(CLASH3[i][0]) >= 0 && cs.indexOf(CLASH3[i][1]) >= 0) return true; return false; }
+  var SAFE_SETS3 = SAFE_SETS.filter(function (set) { return !clash3(set); });   // 4 sets of 3 colours
+  function safeSets(age) { return age <= TODDLER_MAX_AGE ? SAFE_SETS3 : SAFE_SETS; }
 
   function ageOf(a) { a = Math.round(+a || 4); return a < 3 ? 3 : a > 7 ? 7 : a; }
   function langOf(l) { return l === 'vi' ? 'vi' : 'en'; }
@@ -137,7 +142,7 @@
     if (topic === 'colors') return age <= COLOR_SAFE_MAX_AGE ? SAFE_MAX : COLORS5.length;
     if (topic === 'shapes') return shapesFor(age).length;
     // initial: at least one word stays out of every round, so consecutive rounds can differ (vi: 5 words → ≤ 4 pairs)
-    if (topic === 'initial') return Math.min(initialsOf(lang).length, SC.WORDS[langOf(lang)].length - 1);
+    if (topic === 'initial' || topic === 'letters') return Math.min(initialsOf(lang).length, SC.WORDS[langOf(lang)].length - 1);
     if (topic === 'size' || topic === 'animals' || topic === 'homes') return SC.SEA.length;
     return MAX_PAIRS;
   }
@@ -168,9 +173,13 @@
     var prev = hist.length ? hist[hist.length - 1] : null;
     var N = o.pairs ? Math.max(2, Math.min(o.pairs, MAX_PAIRS, maxPairs(topic, age, lang))) : pairsFor(topic, age, lang, ri, o.pairsByAge);
     var r = null;
-    for (var attempt = 0; attempt < 40; attempt++) {     // re-roll until the faces differ from the previous round's
+    // re-roll until the faces differ from EVERY earlier round of this chapter (QA P3); after 40 tries at least from the previous one
+    var seen = function (q) { for (var k = 0; k < hist.length; k++) if (hist[k].set === q.sum.set) return true; return false; }, fallback = null;
+    for (var attempt = 0; attempt < 40; attempt++) {
       r = build(topic, age, lang, rng, ri, N, prev);
-      if (!prev || r.sum.set !== prev.set) break;
+      if (!seen(r)) break;
+      if (!fallback && (!prev || r.sum.set !== prev.set)) fallback = r;
+      if (attempt === 39 && fallback) r = fallback;
     }
     r.age = age;
     r.peek = o.peek !== undefined ? o.peek : (o.peekByAge && o.peekByAge[age] !== undefined ? o.peekByAge[age] : PEEK[age]);
@@ -188,7 +197,7 @@
         // the clash-free set sharing the fewest colours with the previous round (playtest P2-5: colours repeated too often)
         var pool;
         if (age <= COLOR_SAFE_MAX_AGE) {
-          var sets = rng.shuffle(SAFE_SETS.slice()), bestN = 99;
+          var sets = rng.shuffle(safeSets(age).slice()), bestN = 99;
           for (var si = 0; si < sets.length; si++) {
             var shared = sets[si].filter(function (v) { return pv.indexOf(v) >= 0; }).length;
             if (shared < bestN) { bestN = shared; pool = sets[si].slice(); }
@@ -272,7 +281,6 @@
         }
         break;
       }
-      case 'letters':
       case 'lower': {
         var ls = freshSample(rng, letterPool(lang, topic), N, pv);
         for (i = 0; i < N; i++) {
@@ -285,6 +293,7 @@
         }
         break;
       }
+      case 'letters':     // age 5 (REQUIREMENT): a capital letter ↔ a picture whose word starts with it
       case 'initial': {
         // one word per initial: pick N initials, then a word for each
         var W = SC.WORDS[lang], inits = freshSample(rng, initialsOf(lang), N, pv);
@@ -349,12 +358,12 @@
         if (!num || !dot || num.n !== dot.n || +num.text !== num.n) return false;
         return topic === 'count' || (num.parity === parityOf(num.n) && dot.parity === num.parity);
       }
-      case 'letters': return A.kind === 'letter' && B.kind === 'letter' && A.text === B.text && A.text === A.text.toUpperCase();
       case 'lower': {
         if (A.kind !== 'letter' || B.kind !== 'letter') return false;
         var up = A.text === A.text.toUpperCase() ? A : B, lo = up === A ? B : A;
         return up.text !== lo.text && lo.text === up.text.toLowerCase() && LOWER_SKIP.indexOf(up.text) < 0;
       }
+      case 'letters':
       case 'initial': {
         var le = A.kind === 'letter' ? a : B.kind === 'letter' ? b : null, pic = le === a ? b : a;
         if (!le || pic.face.kind !== 'animal') return false;
@@ -395,7 +404,7 @@
       if (!c.face || FACE_KINDS.indexOf(c.face.kind) < 0) return 'bad face kind';
       if (c.face.value === undefined || c.face.value === null) return 'face without value';
       if (c.face.color && !SC.PALETTE[c.face.color]) return 'bad colour ' + c.face.color;
-      if (c.face.kind === 'animal' && ((r.topic === 'initial' ? SC.ANIMALS : SC.SEA).indexOf(c.face.value) < 0 || c.face.sprite !== 'animal_' + c.face.value)) return 'bad animal';
+      if (c.face.kind === 'animal' && ((r.topic === 'initial' || r.topic === 'letters' ? SC.ANIMALS : SC.SEA).indexOf(c.face.value) < 0 || c.face.sprite !== 'animal_' + c.face.value)) return 'bad animal';
       if (c.face.kind === 'home' && (SC.SEA_HOME_LIST.indexOf(c.face.value) < 0 || c.face.sprite !== 'home_' + c.face.value)) return 'bad home';
       if (c.face.kind === 'color' && SC.THINGS.indexOf(c.face.obj) < 0) return 'colour face without a thing';
       if (c.face.kind === 'dots' && !(c.face.n >= 1 && c.face.n <= 12)) return 'dots out of 1–12';
@@ -418,6 +427,7 @@
     if (r.topic === 'colors') {
       var cs = keys.map(function (k) { return r.pairInfo[k].nameValue; });
       if (r.age <= COLOR_SAFE_MAX_AGE && (clash(cs) || cs.indexOf('pink') >= 0)) return 'colour clash';
+      if (r.age <= TODDLER_MAX_AGE && clash3(cs)) return 'colour clash (toddler: red + orange)';
       for (i = 0; i < keys.length; i++) {
         var pp = byKey[keys[i]], same = pp[0].face.obj === pp[1].face.obj;
         if (r.age <= SAME_THING_MAX_AGE ? !same : same) return 'colour pair things (' + keys[i] + ')';
@@ -447,7 +457,7 @@
    *   count    show dots face (k ≤ 5 at ages ≤ 4) → how many?      oddeven show number face → odd or even? (kind 'parity')
    *   animals  "Where is the {animal}?" params {animal}, show null, 3 animal picture choices
    *   homes    "Where does the {animal} live?" params {animal, home}, show the animal face, 3 home choices (kind 'home', sprite)
-   *   letters  show capital → which letter?   lower show small letter → which capital?   initial show animal, params {word, animal}
+   *   letters  show capital → which letter? (rounds: capital ↔ picture)   lower show small letter → which capital?   initial show animal, params {word, animal}
    *   add/sub  show text face → which number? */
   function makeTalk(topic, o) {
     o = o || {};
@@ -455,7 +465,7 @@
     var show = null, params = {}, ch, a, k;
     switch (topic) {
       case 'colors': {
-        var pool = age <= COLOR_SAFE_MAX_AGE ? rng.pick(SAFE_SETS) : COLORS5;
+        var pool = age <= COLOR_SAFE_MAX_AGE ? rng.pick(safeSets(age)) : COLORS5;
         a = rng.pick(pool); show = { kind: 'color', value: a, color: a, obj: rng.pick(SC.THINGS) };
         params = { obj: show.obj };
         ch = choicesFrom(rng, 'color', a, pool, 3);
@@ -562,6 +572,6 @@
     pairsFor: pairsFor, maxPairs: maxPairs,
     TOPICS: ALL_TOPICS, COLORS: COLORS, COLORS5: COLORS5, SHAPES: SHAPES.concat(['rect']), ANIMALS: SC.ANIMALS,
     PAIRS: PAIRS, PEEK: PEEK, MAX_PAIRS: MAX_PAIRS, SMALL_SCALE: SMALL_SCALE, COUNT_RANGE: COUNT_RANGE, LETTER_POOL: LETTER_POOL,
-    CLASH: CLASH, SAFE_SETS: SAFE_SETS, ageOf: ageOf, clash: clash, shapesFor: shapesFor, initialsOf: initialsOf, parityOf: parityOf
+    CLASH: CLASH, SAFE_SETS: SAFE_SETS, SAFE_SETS3: SAFE_SETS3, CLASH3: CLASH3, clash3: clash3, TODDLER_MAX_AGE: TODDLER_MAX_AGE, ageOf: ageOf, clash: clash, shapesFor: shapesFor, initialsOf: initialsOf, parityOf: parityOf
   };
 })(window.SC = window.SC || {});

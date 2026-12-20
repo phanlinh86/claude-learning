@@ -31,7 +31,7 @@ function sprites() {
 // --------------------------------------------------------------- in-page drawing (serialised into the page)
 function pageMain(SPR) {
   const LA = window.SC.ClamArt;
-  const imgs = {};
+  const imgs = {}; window.__imgs = imgs;
   const loads = Object.keys(SPR).map(k => new Promise(res => { const im = new Image(); im.onload = () => { imgs[k] = im; res(); }; im.onerror = res; im.src = SPR[k]; }));
   function sprite(ctx) {
     return function (name, x, y, size) {
@@ -222,6 +222,38 @@ function pageMain(SPR) {
     fs.writeFileSync(file, Buffer.from(out[k].split(',')[1], 'base64'));
     console.log('wrote', path.relative(ROOT, file));
   }
+  // fit probe (visual QA): every face's clearance from the open lid's rim, in units of w (target ≥ 0.08), and its size
+  const fit = await page.evaluate(() => {
+    const LA = window.SC.ClamArt, W = 200, S = 300, rows = [];
+    const faces = [...['fish', 'shell', 'starfish', 'boat', 'ball', 'bucket'].map(o => ({ kind: 'color', value: 'red', color: 'red', obj: o })),
+      ...['circle', 'square', 'triangle', 'star', 'heart', 'rect'].map(s => ({ kind: 'shape', value: s, shape: s, color: 'blue' })),
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => ({ kind: 'dots', value: n, n })),
+      { kind: 'number', value: 3, n: 3, text: '3' }, { kind: 'number', value: 10, n: 10, text: '10' }, { kind: 'letter', value: 'M', text: 'M' }, { kind: 'letter', value: 'Đ', text: 'Đ' },
+      { kind: 'text', value: '7 + 8', text: '7 + 8' }, { kind: 'text', value: '12 − 5', text: '12 − 5' }, { kind: 'number', value: 7, n: 7, text: '7', parity: 'odd' },
+      { kind: 'animal', value: 'octopus', sprite: 'animal_octopus' }, { kind: 'home', value: 'cave', sprite: 'home_cave' }, { kind: 'animal', value: 'turtle', sprite: 'animal_turtle' }, { kind: 'home', value: 'coral', sprite: 'home_coral' }, { kind: 'animal', value: 'crab', sprite: 'animal_crab' }];
+    const P = LA._lidPoly(W, W, 1);
+    function dseg(x, y, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1]; let t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1); t = Math.max(0, Math.min(1, t)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); }
+    function inside(x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if (((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
+    function render(face) {
+      const cv = document.createElement('canvas'); cv.width = S; cv.height = S; const ctx = cv.getContext('2d');
+      ctx.translate(S / 2, S / 2 + 20);
+      LA.drawClam(ctx, W, W, face, 1, { shadow: false, sprite: (n, x, y, sz) => { const im = window.__imgs[n]; if (im) ctx.drawImage(im, x - sz / 2, y - sz / 2, sz, sz); } });
+      return ctx.getImageData(0, 0, S, S).data;
+    }
+    const base = render(null);
+    for (const f of faces) {
+      const d = render(f); let minC = 1e9, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let y = 0; y < S; y += 1) for (let x = 0; x < S; x += 1) {
+        const i = (y * S + x) * 4; if (Math.abs(d[i] - base[i]) + Math.abs(d[i + 1] - base[i + 1]) + Math.abs(d[i + 2] - base[i + 2]) < 40) continue;
+        const lx = x - S / 2, ly = y - S / 2 - 20; x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
+        let m = 1e9; for (let k = 0; k < P.length; k++) m = Math.min(m, dseg(lx, ly, P[k], P[(k + 1) % P.length]));
+        if (!inside(lx, ly)) m = -m; minC = Math.min(minC, m);
+      }
+      rows.push((f.kind + ' ' + (f.obj || f.shape || f.text || f.n || f.value)).padEnd(16) + ' clear ' + (minC / W).toFixed(3) + '  size ' + ((x1 - x0) / W).toFixed(2) + '×' + ((y1 - y0) / W).toFixed(2));
+    }
+    return rows;
+  });
+  console.log('fit (open lid, units of w; clearance target ≥ 0.08):\n  ' + fit.join('\n  '));
   // perf probe: 12 clams per frame (mixed hinge states) at dpr 3 + one reef wall with its live crest
   const perf = await page.evaluate(() => {
     const LA = window.SC.ClamArt, cv = document.createElement('canvas'); cv.width = 1170; cv.height = 2532;

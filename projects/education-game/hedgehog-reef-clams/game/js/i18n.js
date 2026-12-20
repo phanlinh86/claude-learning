@@ -415,7 +415,7 @@
       'p.animals': ['Find two of each sea friend!', 'Find the sea friends that match!', 'Every sea friend has a twin. Find them!'],
       'p.homes': ['Who lives where? Find each sea friend’s home!', 'Find each sea friend and its home!',
         'Every sea friend has a home. Let’s find them!'],
-      'p.letters': ['Find the letter pairs!', 'Find two clams with the same letter!', 'Which letters are the same?'],
+      'p.letters': ['Find the letter and the picture that starts with it!', 'Match each letter with its picture!', 'Which picture starts with this letter?'],
       'p.lower': ['Match each big letter with its small letter!', 'Find the big and small letter pairs!', 'Every big letter has a small friend!'],
       'p.initial': ['Match each letter with an animal that starts with it!', 'Which animal starts with this letter?', 'Find the letter and its animal!'],
       'p.add': ['Match each sum with its answer!', 'Add them up and find the answer!', 'Which number is the answer?'],
@@ -592,7 +592,7 @@
       'p.animals': ['Bé ơi, tìm hai bạn dưới biển giống nhau nhé!', 'Bé tìm các bạn sinh đôi nhé!', 'Bạn nào giống bạn nào nhỉ?'],
       'p.homes': ['Ai sống ở đâu? Bé tìm nhà cho các bạn nhé!', 'Bé ghép mỗi bạn với ngôi nhà của bạn ấy nhé!',
         'Bạn nào cũng có nhà. Mình cùng tìm nhé!'],
-      'p.letters': ['Bé ơi, tìm hai chữ cái giống nhau nhé!', 'Bé tìm hai vỏ sò cùng chữ nhé!', 'Chữ nào giống chữ nào nhỉ?'],
+      'p.letters': ['Bé ơi, tìm chữ và hình bắt đầu bằng chữ đó nhé!', 'Bé ghép mỗi chữ cái với hình của nó nhé!', 'Hình nào bắt đầu bằng chữ này nhỉ?'],
       'p.lower': ['Bé ơi, ghép chữ hoa với chữ thường nhé!', 'Bé tìm cặp chữ hoa, chữ thường nhé!', 'Chữ hoa nào đi với chữ thường nào?'],
       'p.initial': ['Bé ghép chữ cái với tên con vật nhé!', 'Con vật nào bắt đầu bằng chữ này?', 'Bé tìm chữ cái và con vật nhé!'],
       'p.add': ['Bé ơi, ghép phép cộng với đáp số nhé!', 'Bé cộng lại rồi tìm đáp số nhé!', 'Đáp số là số nào nhỉ?'],
@@ -1210,7 +1210,7 @@
         if (!sz && (kind === 'size' || topic === 'size')) sz = scale != null && scale < 0.85 ? 'small' : 'big';
         s = { k: 'animal', animal: an };
         if (sz) s.size = sz;
-        if (topic === 'initial' && !sz) { s = { k: 'word', animal: an }; }
+        if ((topic === 'initial' || topic === 'letters') && !sz) { s = { k: 'word', animal: an }; }   // say the word with the letter
         break;
       }
       case 'dots': {
@@ -1429,7 +1429,7 @@
       return I18N.t(lang, 'match.count', { num: numberName(lang, n), dots: dotWord(lang, n), counted: counted(lang, n) }, rng);
     if (numb) return I18N.t(lang, 'match.number', { num: numberName(lang, numb.n) }, rng);
     // initial: letter ↔ animal picture
-    if (letter && (word || animal || topic === 'initial')) {
+    if (letter && (word || animal || topic === 'initial' || topic === 'letters')) {
       var wa = (word && word.animal) || (animal && animal.animal);
       var w = present(ev.word) && typeof rawVal(ev.word) === 'string' ? name(lang, 'word', rawVal(ev.word)) :
         word && word.word ? String(word.word) :

@@ -1,4 +1,4 @@
-// Visual QA capture for Bao's Jungle Leaf Match (report-only: never changes game code).
+// Visual QA capture for Suri's Clam Pairs (report-only: never changes game code).
 //   node tests/visual/capture.js [section ...]   sections: screens moods critters talk notch   (default: all)
 // Output: tests/out/visual/<section>/*.png + geometry.jsonl (CSS-px rects of leaves / bubble / HUD / Bao + overlap checks).
 // The world is frozen by swapping world.update for a no-op (the renderer and main's event handling keep running);
@@ -15,7 +15,7 @@ const DEV = {
   ipadL: { viewport: { width: 1180, height: 820 }, dpr: 2 }
 };
 // emulated safe areas (CSS px): iPhone 15/16 portrait / landscape, iPad Pro 11"
-const NOTCH = { P: [47, 0, 34, 0], L: [0, 47, 21, 47], PAD: [24, 0, 20, 0] };
+const NOTCH = { P: [59, 0, 34, 0], L: [0, 59, 21, 59], PAD: [24, 0, 20, 0] };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const jl = (f, o) => fs.appendFileSync(f, JSON.stringify(o) + '\n');
 const want = process.argv.slice(2);
@@ -169,7 +169,7 @@ async function moods() {
       const free = w.cards.filter(c => c.state === 'down'), a = free[0], b = a && free.find(c => c.key !== a.key);
       if (!b) return; D.tap(a); D.adv(0.4); D.tap(b); D.until(() => w._mis, 3); D.adv(0.25); D.sync(); });
     await sleep(300); await shot(page, f('4-mismatch')); await g('mismatch');
-    if (m === 0 || m === 2) {
+    if (true) {
       // Bao pointing at the farthest leaf (top-right)
       await page.evaluate(() => { const D = SC.debug, w = D.world; D.until(() => !w._mis && w.phase === 'play', 4); D.adv(0.3);
         const free = w.cards.filter(c => c.state === 'down').sort((p, q) => (q.x - q.y) - (p.x - p.y)); D.tap(free[0]); D.adv(0.9); D.sync(); });
@@ -275,6 +275,22 @@ async function scroll() {
   }
 }
 
+
+// mid-sink deal frames (clams falling with flutter)
+async function deal() {
+  const dir = mk(path.join(OUT, 'deal'));
+  for (const dev of Object.keys(DEV)) for (const m of [0, 3]) {
+    const { ctx, page } = await open(dev, 'age=4&lang=en', { seed: 11 });
+    await page.evaluate(() => { SC.debug.startGame(); SC.debug.freeze(); }); await sleep(300);   // startGame's rAF applySize() would snap a deal
+    await page.evaluate(m => { const D = SC.debug, w = D.world; w.startLevel(m); D.weather.setWeather(m, { instant: true }); D.until(() => w.phase === 'deal', 20); }, m);
+    for (const t of [0.35, 0.8, 1.3]) {
+      await page.evaluate(t => { const D = SC.debug, w = D.world; D.until(() => w.phaseTime >= t, 4); D.sync(); }, t);
+      await sleep(200); await shot(page, path.join(dir, `${dev}-m${m}-t${String(t).replace('.', '')}.png`));
+    }
+    await ctx.close(); console.log('deal', dev, m);
+  }
+}
+
 async function notch() {
   const dir = mk(path.join(OUT, 'notch')), J = path.join(dir, 'geometry.jsonl'); try { fs.unlinkSync(J); } catch (e) {}
   for (const [dev, n] of [['iphoneP', 'P'], ['iphoneL', 'L'], ['ipadP', 'PAD'], ['ipadL', 'PAD']]) for (const lang of ['en', 'vi']) {
@@ -305,6 +321,7 @@ async function notch() {
     if (on('talk')) await talk();
     if (on('notch')) await notch();
     if (on('topics')) await topics();
-    if (want.includes('scroll')) await scroll();
+    if (on('scroll')) await scroll();
+    if (on('deal')) await deal();
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

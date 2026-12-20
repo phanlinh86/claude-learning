@@ -1,7 +1,4 @@
-/* SC.Audio — every sound is synthesized with WebAudio (no files to license or download).
- * Soft toddler-friendly SFX for Suri's Candy Cards (a card flicked off the deck "fwip", a flip "fwip-tik", a sugary landing
- * "tock", lollipop "bloop", candy-bell match chime, a bluebird's tweet, a cotton-candy lamb's "baa", balloon squeak), a gentle
- * music-box / kalimba loop per season, village ambience and ducking while Suri speaks. iOS: call unlock() inside the first touchend/click. */
+/* SC.Audio — Suri's Clam Pairs: synthesized sound only (clam yawn / clack / sink thup, bubbles, glass-bell match chime, manta glide, puffer puff, crab clicks, seahorse shimmer), music per time of day and a soft reef ambience. Loud-on-phones chain (compressor + makeup gain, playback audio session); ducking while Suri speaks. iOS: call unlock() inside the first touchend/click. */
 (function (SC) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);

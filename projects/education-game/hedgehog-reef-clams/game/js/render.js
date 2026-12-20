@@ -122,11 +122,11 @@
       }
       if (num(amb.sun, 0) > 0.01) {
         const sy = Math.max(top + 70, Math.min(H * num(amb.sunY, 0.14), gy - 300 * k));
-        this._sprite('sun', W * num(amb.sunX, 0.7), sy, 170 * num(amb.sunSize, 1), 0, amb.sun);
+        this._sprite('sun', this._clearX(L, W * num(amb.sunX, 0.7), sy, 85), sy, 170 * num(amb.sunSize, 1), 0, amb.sun);
       }
       if (num(amb.moon, 0) > 0.01) {
         const my = Math.max(top + 70, Math.min(H * num(amb.moonY, 0.16), gy - 360 * k));
-        const mx = W * num(amb.moonX, 0.78);
+        const mx = this._clearX(L, W * num(amb.moonX, 0.78), my, 70);
         const gl = g.createRadialGradient(mx, my, 10, mx, my, 150);
         gl.addColorStop(0, `rgba(255,248,214,${0.35 * amb.moon})`); gl.addColorStop(1, 'rgba(255,248,214,0)');
         g.fillStyle = gl; g.fillRect(mx - 150, my - 150, 300, 300);
@@ -147,6 +147,16 @@
       }
       this._surface(amb);
       this._particles(weather.particles, 'sky');
+    }
+    _clearX(L, x, y, r) {   // slide a sun / moon disc sideways out of the HUD and the speech bubble (visual QA P2-4)
+      const rects = [L && L.hudKeep, L && L.hud, L && L.bubble].filter(q => q && q.w > 0 && q.h > 0);
+      for (let it = 0; it < 3; it++) {
+        const q = rects.find(q => x + r > q.x && x - r < q.x + q.w && y + r > q.y && y - r < q.y + q.h);
+        if (!q) break;
+        const left = q.x - r - 12, right = q.x + q.w + r + 12;
+        x = (left > r && (x - left < right - x || right > this.W - r)) ? left : (right < this.W - r ? right : left);
+      }
+      return x;
     }
     _layer(name, w, h, y, off) {
       const rs = this.rs, tw = Math.round(w * rs), th = Math.round(h * rs);
@@ -315,7 +325,7 @@
       g.restore();
       // the lollipop pops up out of the shelf (shelf-fixed), drawn after the card so its head reads
       const bloom = frozen ? num(c.bloom, c.state === 'matched' ? 1 : 0) : num(ip(c, 'bloom', a), 0);
-      if (bloom > 0.01 && art && art.drawFern) art.drawFern(g, px + 0.42 * c.w, py, 0.6 * c.h, bloom, this._mood, candyColour(c), this.time);
+      if (bloom > 0.01 && art && art.drawFern) art.drawFern(g, px + 0.36 * c.w, py, 0.5 * c.h, bloom, this._mood, candyColour(c), this.time);
       if (!frozen) this._leafRects.push({ x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h });
     }
     _pteroBaby(p, a) {   // 128 box, feet (64, 120), drawn 96 px
@@ -458,20 +468,32 @@
       this._ptero(px, py, flapping, num(V.fly, 0));
       g.restore();
     }
-    _rope(x0, y0, x1, y1, RC) {
-      const g = this.g;
-      g.lineCap = 'round'; g.strokeStyle = RC.dark; g.lineWidth = 6.5;
-      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2 + 5, (y0 + y1) / 2 + 6, x1, y1); g.stroke();
-      g.strokeStyle = RC.fill; g.lineWidth = 3.6; g.stroke();
-      g.strokeStyle = 'rgba(255,240,200,.5)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.stroke(); g.setLineDash([]);
+    _rope(x0, y0, x1, y1, RC) {   // the manta's kelp rope: a gently waving olive stalk with little leaves
+      const g = this.g, dx = x1 - x0, dy = y1 - y0, L0 = Math.hypot(dx, dy) || 1, nx = -dy / L0, ny = dx / L0, N = 14, t = this.time;
+      const pts = [];
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, wv = Math.sin(u * Math.PI) * (5 * Math.sin(u * 9 - t * 3.2));
+        pts.push([x0 + dx * u + nx * wv, y0 + dy * u + ny * wv + Math.sin(u * Math.PI) * 6]);
+      }
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i <= N; i++) g.lineTo(pts[i][0], pts[i][1]); };
+      path(); g.strokeStyle = RC.dark; g.lineWidth = 7; g.stroke();
+      path(); g.strokeStyle = RC.fill; g.lineWidth = 4; g.stroke();
+      for (let i = 2; i < N - 1; i += 3) {   // leaves alternate sides, fluttering in the current
+        const [x, y] = pts[i], sd = (i / 3) % 2 ? 1 : -1, an = Math.atan2(dy, dx) + sd * (0.9 + 0.25 * Math.sin(t * 2.4 + i));
+        g.save(); g.translate(x, y); g.rotate(an);
+        g.fillStyle = RC.fill; g.strokeStyle = RC.dark; g.lineWidth = 1.6;
+        g.beginPath(); g.ellipse(9, 0, 9, 3.6, 0, 0, TAU); g.fill(); g.stroke();
+        g.restore();
+      }
     }
     _ptero(fx, fy, flapping, fly) {   // carrier pterosaur, feet anchor (128, 158) of 256×192, drawn 170 px wide
       const AN = (KA() && KA().ANCHORS && KA().ANCHORS.ptero) || { w: 256, h: 192, feet: [128, 158] };
-      const w = 170, k = w / AN.w, h = AN.h * k;
-      const up = flapping ? Math.sin(this.time * 9) > 0 : false;
+      const w = 220, k = w / AN.w, h = AN.h * k;   // the manta glides: slow, deep wing beats
+      const up = flapping ? Math.sin(this.time * 3.2) > 0.35 : false;
       const spr = SC.Assets.sprite(up ? 'ptero_flap' : 'ptero', w * this.rs);
       if (!spr) return;
-      const g = this.g, bob = flapping ? Math.sin(this.time * 9) * 3 : 0;
+      const g = this.g, bob = flapping ? Math.sin(this.time * 3.2) * 5 : 0;
       g.save(); g.translate(fx, fy + bob); g.rotate(clamp(fly * 0.5, 0, 0.35) * -1);
       g.drawImage(spr, -AN.feet[0] * k, -AN.feet[1] * k, w, h);
       g.restore();

@@ -23,7 +23,9 @@ Units: logical px (short side 720), seconds, radians, y down; rot / angle > 0 = 
 | D6 | rock "small" | kicks: yawn 0.2, clack 0.3, waves 0.15, cheer 0.15, sink 0.25 rad/s; clamp 0.06; sign by **slot parity** (odd +1, even −1; the clack the other way; cheer +1 for all) | `fdir` is always −1 now, so the old `−fdir` rule would rock every clam the same way |
 | D7 | sink: "terminal velocity v_t ≈ 520 px/s scaled so a flight lasts 0.9–1.2 s" | `T = clamp(0.25 + D / 520, 0.9, 1.2)`; the speed profile is fixed in τ = t/T and `v_t = D / (T·I)` (I = its integral) — 520 px/s on a landscape phone, faster on tall portrait screens | the flight time stays 0.9–1.2 s on every viewport |
 | D8 | — | `dealStart` carries `order` (the slots in launch order); `deal` carries `vt` (px/s); `w.dealOrder` | renderer / audio may use them |
-| D9 | Kiki D6–D7 | unchanged (critter event `{critter, action, x, y}`, swing plan, lean, arm clamp, chapter limit 70 s after ≥ 3 rounds, surprise 3–5 s, critter-vs-clam priority, resize mid-swing, topic rotation, `baoHead`) | — |
+| D9 | manta "swing" | a **screen-space tow** (§5 "manta tow"): leap → grab → lift → glide right → dive → release at 0.8·T → drop onto the new rock | QA P1: the old world-fixed manta left the screen and Suri rode left over the old clams |
+| D10 | age 5 letters | `letters` = **capital ↔ picture** (REQUIREMENT; Kiki's code paired two equal capitals); age 6's pool swaps `letters` for `shapes` (letters would be a twin of `initial`) | QA visual P2 |
+| D11 | Kiki D6–D7 | unchanged (critter event `{critter, action, x, y}`, lean, arm clamp, chapter limit 70 s after ≥ 3 rounds, surprise 3–5 s, critter-vs-clam priority, resize mid-swing, topic rotation, `baoHead`) | — |
 
 ## 1. API
 `setViewport(W, H, ins)`, `setAge`, `setLang`, `newSession({lastTopics, lastTopics2}?)`, `startLevel(i)`, `update(dt)`, `drainEvents()`,
@@ -35,7 +37,7 @@ Statics: `SC.World.logicalSize`, `computeLayout`, `chooseGrid`, `vineY(row, x)` 
 `leafBounds(c, swing?, hop?)` (= `stoneBounds`), `hopRoom(L, g, slot, cfg)`, `hopH(air, t)` (the hop parabola; old name `floatH`),
 **`sinkSpeed(T, τ, cfg?)`**, **`sinkTable(T, cfg?)`** (the sink profile), `planSwing`, `baoHead`, `rectGap`, `overlapArea`, palettes
 `ROCKS, LEDGES, FLAGS, FERNS, KINDS` (+ old names).
-Phases: `scroll → deal (the sink) → peek → hide → play ⇄ resolve → cheer` (a chapter's first round: intro → scroll → deal).
+Statics added: `World.cardMaxOf(L, cfg?)`, `World.planSwing(L, cfg, T, crestY?)` (the tow plan). Phases: `scroll → deal (the sink) → peek → hide → play ⇄ resolve → cheer` (a chapter's first round: intro → scroll → deal).
 
 ### Events (changes vs Kiki in bold)
 | event | fields |
@@ -43,7 +45,7 @@ Phases: `scroll → deal (the sink) → peek → hide → play ⇄ resolve → c
 | `scroll` / `round` | as Kiki (`round.surprise` ∈ `ptero_baby│trike│dragonfly│null`) |
 | `dealStart` | `n, x, y` (= `w.dealFrom`), `level, round`, **`order`** (slots in launch order) — once per sink |
 | `deal` | `i, id, x0, y0` (**box centre at the start, above the screen**), `x1, y1` (box centre at rest), `T` (flight s), **`vt`** (terminal px/s) — at each launch |
-| `swing` | `leap → grab → release → land` (Suri on the manta's kelp rope; once each per scroll; resize → one `land {skipped}`) |
+| `swing` | `leap → grab → release → land` (the manta tow; once each per scroll; resize → one `land {skipped}`). `release` ≈ 0.8·T, `land` ≈ 0.9·T |
 | `flip` / `tap` | as Kiki (`flip` = a clam starts to open) |
 | **`bubbles`** | **`id, x, y`** — the lid first passes `open 0.5` on the way up (yawn, cheer clap); `(x, y) = (c.px, c.py − 0.30·h)` = the clam's mouth. Renderer: `weather.burst(x, y, {kind:'bubbles', n: 5–8, w: 0.4·c.w})` + bubble blips |
 | `land` | `i, id, x, y` (= the pivot `(c.px, c.py)`), `hard`, `kind`, `axis 'y'`, `fdir −1`. Kinds: **`over`** (yawn hop touchdown, **hard false**: soft puff) · **`back`** (the clack, hard true — sent in the same sub-step as `clack`) · **`cheer`** (clap hop, hard false) · **`deal`** (sink touchdown, hard true). **No `hint` kind any more.** Renderer: sand puff `weather.burst(x, y, {kind:'dust', w: c.w})` (smaller for soft) |
@@ -85,9 +87,17 @@ else if (c.deal < 1) {                        // sinking: shut, tilting with the
 Hit tests ignore hop / rock / sink / lid.
 
 ### 2.2 Reef wall, Suri + manta, critters
-As Kiki (rows[i].y = the ledge top = the row's clam bottoms; `thick = 0.16·cw`; top band `roofH = 0.30·cw`); the manta + kelp rope use
-the balloons' anchor numbers (`(px, py)` = rope top; after the release it glides off up-right, `flyX = 220·fly²`, `flyY = −260·fly²`);
-puffer fish / seahorse / hermit crab as Kiki's bluebird / butterfly / lamb (boxes, perches, `trikeG 980` steps).
+As Kiki (rows[i].y = the ledge top = the row's clam bottoms; `thick = 0.16·cw`; top band `roofH = 0.30·cw`).
+**Manta + kelp rope (`w.bao.vine`, all SCREEN coordinates — do not add the camera):** `(px, py)` = the manta's feet = rope top (draw
+the manta there; it never scrolls with a reef), `(hx, hy)` = Suri's paws (draw her hanging below while `w.bao.hang`), `(ex, ey)` = rope
+end (= the paws while `held`), `ang` = her body tilt, `len` = rope length (0.45·h), `phase` `wait → leap → grab → fly → done`, `low`
+(true = the low tow of tall portrait screens). While towing the rope slants forward (manta up-right of her paws, 0.8 rad). After the
+release the manta flies off up-right from where it let go (`px = feet at release + flyX`, `flyX = 220·fly²`, `flyY = −260·fly²`) with
+the rope swinging free; `alpha` fades it after the landing.
+Critters: puffer fish (`ptero_baby`) perches on the reef crest (`perchRow −1`, `y = building.y`) or, with no room there, hovers in open
+water (`perchRow −2`); its box never overlaps a clam's tap rect, the bubble, the HUD or Suri. Seahorse (`dragonfly`): state `rise` up a
+free vertical lane beside the clams (`sway` ≤ 26 px fitted to the lane) or `swim` along the sand under the clams (60 px/s, off right).
+Hermit crab (`trike`) as Kiki's lamb (`trikeG 980` steps).
 
 ## 3. Content (`SC.Content`, DESIGN §5)
 `SC.SEA = [octopus, crab, fish, seahorse, starfish, turtle]`, `SC.SEA_HOMES = {octopus: cave, crab: shell, fish: coral, seahorse: seagrass,
@@ -97,11 +107,16 @@ too. `SC.ANIMALS` / `SC.HOMES` / `SC.HOME_LIST` / `SC.WORDS` (land) stay for the
 (`SC.Content.HOMES === SC.HOMES`). `SC.THINGS = [fish, shell, starfish, boat, ball, bucket]` (colour things, `ClamArt.drawThing`).
 Card / pairInfo fields unchanged: `nameKind 'animal' | 'home'`, `nameValue`, `pairInfo.animal`, `pairInfo.home` — i18n needs names for
 `octopus crab fish seahorse starfish turtle`, `cave shell coral seagrass rockpool beach`, things `fish shell starfish boat ball bucket`.
+**Letters (age 5)**: capital ↔ picture of a `SC.WORDS[lang]` word starting with it (same builder as `initial`; card `word`, pairInfo
+`{nameKind:'letter', nameValue, animal, word}`; EN ≤ 6 pairs, VI ≤ 4). Age pools: 6 = `lower, initial, add, count, shapes`.
+**Colours**: age ≤ 3 never red + orange (`SAFE_SETS3`, 4 sets of 3), on top of the age ≤ 5 clashes. **Variety**: a round re-rolls (≤ 40×)
+until its card set differs from every earlier round of the chapter (fallback: differs from the previous one; 0 / 96 000 repeats).
 `validate()` additionally rejects: a sea table whose homes are not unique (`seaTablesOk()`), a land animal in an animals / size / homes
 round, a home that is not a sea home.
 
 ## 4. Layout (DESIGN §2)
-As Kiki: aspect 1, min 120 px (≤ 4) / 104 (5+), cap 200, gap x `max(18, 0.16·cw)`, gap y `max(30, 0.26·cw)`, pad `max(26, 0.22·cw)`,
+As Kiki: aspect 1, min 120 px (≤ 4) / 104 (5+), cap 200 (**`cardMaxTall` 264 on tall portrait phones**, H/W > 1.6: a 393×852 iPhone gets
+4 clams 258 px = 141 CSS, 6 clams 215 px; the open lid's +0.07·h and the 0.05·h hop fit in the pad / gaps), gap x `max(18, 0.16·cw)`, gap y `max(30, 0.26·cw)`, pad `max(26, 0.22·cw)`,
 roofH 0.30·cw (the box already holds the open lid). Age 4, 3 pairs: iPhone landscape 4×2 181 px · iPhone portrait 2×3 200 · iPad
 landscape 3×2 181 · iPad portrait 3×2 164 · 16:9 4×2 181. Smallest clam in a tuned round 114 px.
 
@@ -118,11 +133,12 @@ landscape 3×2 181 · iPad portrait 3×2 164 · 16:9 4×2 181. Smallest clam in 
 | rock | `swing'' = −7²·swing − 2·0.18·7·swing'`, clamp ±0.06, no breeze; kicks at landings (D6); largest rock from sink + waves 0.032 rad |
 | **sink** (phase deal) | start: box centre `(x1 + Δ, −0.62·h − 20)`, Δ = ±20–60 px (seed), tilt ±0.22; seeded launch order (never plain slot order) every 0.08 s; `T = clamp(0.25 + D/520, 0.9, 1.2)` s; vertical speed profile (τ = t/T, terminal = 1): `1 − 0.65·e^{−8τ}`, then in the last 0.12 s a smooth-step to 0.4 (water cushion); `v_t = D/(T·I)`; flutter `dealX = Δ·(1 − smooth u) + A·sin φ·(1 − u)`, `dealRot = ±0.22·cos φ·(1 − u)`, φ = 2π·(1.2–1.6)·u, A = 18–34 px (sway and tilt share the sign: it leans the way it glides); touchdown → `land {deal, hard:true}`, squash ≈ 0.08, rock 0.25; peek 0.25 s after the last landing. Last landing: 4 clams 1.44 s, 10 clams ≈ 1.85–1.92 s. Taps ignored; clams shut. Resize mid-sink → all at rest at once (no more deal / land), peek 0.25 s later |
 | idle bob | none (`bob = _pbob = 0`) |
-| scroll / rope swing | Kiki's planner unchanged (scroll 1.6 s) |
+| scroll | camera pans W in T = 1.6 s (smooth-step) |
+| **manta tow** | screen space: leap at 0.05 s (ballistic g 980, 0.2 s, straight up from the seat, apex = rope end) → grab → the manta lifts her (cubic Hermite, 0.3 s) to the tow height `yT` = max(hudH + 8, manta ≤ 15 px off the top) and ≤ min crest − 20 of both reefs (≈ 137 px on landscape phones) — or the **low** tow (0.35·h + 30 px above her seat) when that climb exceeds 650 px (tall portrait phones) → glides right (60 % of the way to the release x) → dives (≥ 0.12·T, ≈ 1500 px/s) → **release at 0.8·T** with her paws 0.35·h above the seat height, moving down 300 px/s and drifting with her incoming rock → ballistic drop (g 980) onto the new seat (≈ 0.9·T; ≤ 1.5 px off, then she rides the rock in). Rope taut while held; manta feet = paws + 0.45·h rope slanted 0.8 rad forward. Residual: on landscape phones her dangling feet pass over the top ≈ 30 px of the old reef's first-row lids for ≈ 0.05–0.4 s while she is lifted (the 150 px body cannot clear 206 px clam tops under the HUD line) |
 
 ## 6. Rules
-As Kiki: taps only in `play` / shown mismatch (never in scroll / sink / peek / hide), ≤ 2 open, third-tap reset after 0.8 s (the lids drop at
-once), 3 same taps → hint, stars, hints (2 in a row, cooldown 6 s), idle nudges 12 / 30 / 57 / 87 s, 4 reef walls per chapter (Talk after
+As Kiki: taps only in `play` / shown mismatch (never in scroll / sink / peek / hide), ≤ 2 open, third-tap reset after **1.25 s** (the lids drop
+at once; both pictures stay readable ≥ 1.4 s), 3 same taps → hint, stars, hints (2 in a row, cooldown 6 s), idle nudges 12 / 30 / 57 / 87 s, 4 reef walls per chapter (Talk after
 ≥ 3 once past 70 s), surprise round index 2 of every chapter, 3–5 s after play starts.
 
 ## 7. CONFIG changes vs Kiki
@@ -134,6 +150,9 @@ airSmall 0.22`, `cheerDip 0.3, cheerDipTime 0.14, cheerOmega 22`, `shiverAmp 0.0
 `dealV0 0.35, dealDrag 8, dealCushion 0.12, dealLandV 0.4`, `dealFlutterA [18, 34], dealFlutterCycles [1.2, 1.6], dealFlutterRot 0.22`,
 `dealPeekDelay 0.25`, `dealSquash 0.08`, `dealHand [0.22, 0.06]` (kept). Unchanged: `mismatchShow 1.6 (ages 3–4: 1.8)`, `matchAt 0.95`,
 `peekStagger 0.05`, `playAtHide 0.5`, timers of Kiki.
+**Tow / layout / critters**: `leapDelay 0.05, leapTime 0.2, towRelK 0.8, towRopeK 0.45, towAngle 0.8, towMantaAbove 105, towMantaOff 15,
+towHudGap 8, towCrestGap 20, towClimbMax 650, towLowLift 0.35, towLiftTime 0.3, towDiveSpeed 1500, towGlideK 0.6, towDrop 0.35, towDropV 300`
+(removed `swingDamp, swingDegs`); `cardMaxTall 264`; `critterGap 12, dflySwim 60, dflySwimDy 44`; `thirdTapAfter 1.25`.
 **Removed**: `hopHint, airHint, openEase, axisK, landOpenV, clackLandV, clackBounce, clackStopV, squashPeak, shakeAmp, shakeWiggles,
 shakeTime, dealRise, dealRiseK, dealTopGap, dealTurns`.
 
@@ -163,8 +182,8 @@ As Kiki: plays only via `pointerDown` (tap point ±0.25·size — it no longer m
 (scroll, sink, peek, hide) and while a pair is checked; remembers a face seen fully open or in a hint lid-lift (`open > 0.15`).
 
 ## 10. Playtest (`node tests/sim/playtest.js --n 1 --name quick`: 400 sessions, 102 s)
-Typical 4-year-old: session **377 s (p90 398, max 425)**, **chapter 94 s (79–106)**, round 22.3 s; typical all ages max 427 s; child models
-at their ages p90 425 s; careful 4-year-old p90 393 s; 400 / 400 finished, 0 stuck / NaN / errors; Suri keep-out 0 / 150 409 checks;
+Typical 4-year-old: session **365 s (p90 381, max 388)**, **chapter 91 s (79–103)**, round 22.5 s; typical all ages max 422 s; child models
+at their ages p90 422 s; careful 4-year-old p90 395 s; 400 / 400 finished, 0 stuck / NaN / errors; Suri keep-out 0 / 153 788 checks;
 smallest clam 114 px. Every verdict line PASSes. Sink cost (`pt_deal.js`, typical 3–5): ≈ 1.7 s per round incl. the 0.25 s peek delay
 (4 clams 1.7, 6 clams 1.8, 8 clams 2.0), ≈ 24 s per session. Determinism: all cases replay identically. Unit tests 47 / 47.
 
