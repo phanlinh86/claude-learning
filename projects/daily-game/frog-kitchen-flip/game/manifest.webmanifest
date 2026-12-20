@@ -1,0 +1,29 @@
+{
+  "name": "Mochi's Snowy Kitchen",
+  "short_name": "Snowy Kitchen",
+  "description": "Flip between the countertop and the shelf of a cosy winter kitchen with Mochi the tree frog and catch the snowflakes!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#4a1830",
+  "theme_color": "#4a1830",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "dawn": {
+    "wall": "#9c7f86",
+    "slab": "#9e744f",
+    "bottom": "#3a2c30",
+    "floor": "#c4925f",
+    "beam": "#a8784e",
+    "ceil": "#748784",
+    "counter": "#c4925f",
+    "cupboard": "#7f9e9a",
+    "shelf": "#a8784e",
+    "sink": "#4e5a62",
+    "light": "#ffe2b0",
+    "skyTop": "#8f82b4",
+    "skyBottom": "#f0c09e",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "rect",
+      "hw": 90,
+      "top": 170,
+      "bot": 322,
+      "r": 8
+    },
+    "windowY": [
+      170,
+      322
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 270
+  },
+  "noon": {
+    "wall": "#5f7088",
+    "slab": "#956e4d",
+    "bottom": "#2a2630",
+    "floor": "#b88a5c",
+    "beam": "#96683f",
+    "ceil": "#a4785e",
+    "counter": "#b88a5c",
+    "cupboard": "#c98f6a",
+    "shelf": "#96683f",
+    "sink": "#5a5f6e",
+    "light": "#fff0c8",
+    "skyTop": "#4c74a6",
+    "skyBottom": "#a2b8d0",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "rect",
+      "hw": 92,
+      "top": 172,
+      "bot": 320,
+      "r": 6
+    },
+    "windowY": [
+      172,
+      320
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 274
+  },
+  "sunset": {
+    "wall": "#7e5546",
+    "slab": "#896043",
+    "bottom": "#2a201c",
+    "floor": "#a8774f",
+    "beam": "#84583a",
+    "ceil": "#647766",
+    "counter": "#a8774f",
+    "cupboard": "#6d8b74",
+    "shelf": "#84583a",
+    "sink": "#4a4a52",
+    "light": "#ffd49a",
+    "skyTop": "#54447e",
+    "skyBottom": "#eaa66a",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "arch",
+      "hw": 84,
+      "top": 160,
+      "bot": 324
+    },
+    "windowY": [
+      160,
+      324
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 258
+  },
+  "night": {
+    "wall": "#2f3a5e",
+    "slab": "#5e4a41",
+    "bottom": "#141626",
+    "floor": "#6f5a4c",
+    "beam": "#5a4636",
+    "ceil": "#3e4862",
+    "counter": "#6f5a4c",
+    "cupboard": "#3f4f6e",
+    "shelf": "#5a4636",
+    "sink": "#2c3148",
+    "light": "#ffd890",
+    "skyTop": "#0b1230",
+    "skyBottom": "#2c3b76",
+    "holes": {
+      "cx": [
+        240,
+        720
+      ],
+      "kind": "rect",
+      "hw": 88,
+      "top": 172,
+      "bot": 320,
+      "r": 18
+    },
+    "windowY": [
+      172,
+      320
+    ],
+    "windowX": [
+      240,
+      720
+    ],
+    "winW": 266
+  }
+}
