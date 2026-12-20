@@ -1,4 +1,4 @@
-/* Suri's Candy Cards — SC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §6.6)
+/* Suri's Clam Pairs — SC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §6.6)
  *
  *   const bot = new SC.Bot(world, { skill: 0.8, seed: 1, critterTaps: 0.2 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
@@ -6,12 +6,12 @@
  *   bot.finger           // { x, y, down } virtual finger (debug overlay)
  *   bot.memory           // { windowId: key } what the bot remembers
  *
- * Memory model: every time a leaf's face becomes visible (the peek, its own opens, a hint crack) the bot remembers it
+ * Memory model: every time a clam's face becomes visible (the peek, its own opens, a hint lid-lift) the bot remembers it
  * with probability `skill`. It plays a known pair first; with one leaf open it taps the remembered partner, else a
  * leaf it has not seen (else any closed leaf). skill 1 = perfect memory (never a mismatch after the peek).
  * Plays ONLY through the public input API, like a finger: reaction (0.9 − 0.5·skill)·U(0.8, 1.25) s (+0.6 s before the
  * first tap of a round), eased path at 900–1300 px/s, pointerDown at the leaf ± 0.25·size (never on the critter's box),
- * pointerUp 0.06–0.12 s later. It waits out the scroll / deal / peek / hide (not interactive) and while a mismatch is shown or a
+ * pointerUp 0.06–0.12 s later (the tap point does not matter for the hinge, it just looks like a real finger). It waits out the scroll / deal / peek / hide (not interactive) and while a mismatch is shown or a
  * pair is being checked. Critters are mostly ignored:
  * a new critter is tapped once with p = critterTaps (default 0.2). Talk: answers after 1.0–2.2 s, right with p = skill.
  */
@@ -62,7 +62,7 @@
     for (var i = 0; i < w.cards.length; i++) {
       var c = w.cards[i];
       if (c.state === 'matched') { delete this.memory[c.id]; continue; }
-      var vis = c.flip > 0.9 || (c.peekT >= 0 && c.open > 0.25);
+      var vis = c.flip > 0.9 || (c.peekT >= 0 && c.open > 0.15);   // the hint lifts the lid to ≈ 0.22
       if (vis && !this._vis[c.id] && this.rng.chance(this.skill)) this.memory[c.id] = c.key;
       this._vis[c.id] = vis;
     }

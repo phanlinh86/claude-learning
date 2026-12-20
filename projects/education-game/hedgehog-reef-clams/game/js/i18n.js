@@ -1,38 +1,41 @@
-/* Suri's Candy Cards — SC.I18N (English + Vietnamese). Suri the little candy-maker penguin (vi "cánh cụt Suri") talks
- * to the child about the pictures on the sugar-cookie cards standing on the shelves of her candy shop in Candy Village
- * (vi "Làng Kẹo"), one shop per season.
+/* Suri's Clam Pairs — SC.I18N (English + Vietnamese). Suri the little hedgehog (vi "nhím Suri") in her bubble diving
+ * helmet talks to the child about the pictures inside the giant clams (vi "vỏ sò") resting on the coral reef (vi "rạn
+ * san hô"), one reef per chapter at four times of day: morning, noon, sunset, starry night.
  *
  *   SC.I18N.t(lang, key, params, rng?)     → string (variants picked with rng.next()/rng()/Math.random)
- *   SC.I18N.name(lang, kind, value)        → display + spoken name ("red"/"màu đỏ", {value:'red', obj:'butterfly'} →
- *                                            "a red butterfly"/"con bướm màu đỏ", 7 → "seven"/"bảy", dog → "dog"/"con chó",
- *                                            nest → "nest"/"tổ chim", dots 3 → "three dots"/"ba chấm tròn")
+ *   SC.I18N.name(lang, kind, value)        → display + spoken name ("red"/"màu đỏ", {value:'red', obj:'fish'} →
+ *                                            "a red fish"/"con cá màu đỏ", 7 → "seven"/"bảy", octopus → "octopus"/
+ *                                            "con bạch tuộc", cave → "rock cave"/"hang đá", dots 3 → "three dots"/"ba chấm tròn")
  *   SC.I18N.words(lang, kind, value)       → accepted spoken forms for speech recognition (lower-case, + no-diacritic forms)
- *   SC.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, dashes, "Tweet-tweet" → "Tweet tweet").
+ *   SC.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, dashes, "Click-clack" → "Click clack").
  *                                            The helper is written "Suri" in both languages; voice.js speaks it
- *                                            "Ki Ki" in Vietnamese lines (display text untouched).
+ *                                            "Su Ri" in Vietnamese lines (display text untouched).
  *
- *   Card lines (memory game). Every function copes with a missing / partial event and never returns '' or "{x}":
- *   SC.I18N.sayFlip(lang, ev, rng)         → the picture on the card that flipped over: "Red!", "A red butterfly!",
- *                                            "One, two, three dots!", "Three!", "A dog!", "A nest!", "The letter B!"
- *   SC.I18N.sayMatch(lang, ev, rng)        → "Two red butterflies — a pair!", "The bird lives in a nest!" /
- *                                            "Chú chim sống trong tổ!", "Three — one, two, three! A pair!",
- *                                            "Dog starts with the letter D! A pair!"
- *   SC.I18N.sayMismatch(lang, ev, rng)     → "A butterfly and a kite. Let's look again!",
- *                                            "A dog and a nest. Where does the dog live?" — kind, never negative
- *   SC.I18N.sayCritter(lang, type, action?, rng) → surprise lines (ptero_baby | trike | dragonfly; action 'tap' for the tap)
+ *   Clam lines (memory game; internal ids still say "card"). Every function copes with a missing / partial event and
+ *   never returns '' or "{x}":
+ *   SC.I18N.sayFlip(lang, ev, rng)         → the picture inside the clam that opened: "Red!", "A red fish!",
+ *                                            "One, two, three dots!", "Three!", "An octopus!", "A rock cave!", "The letter B!"
+ *   SC.I18N.sayMatch(lang, ev, rng)        → "Two red fish — a pair!", "The octopus lives in a rock cave!" /
+ *                                            "Bạch tuộc sống trong hang đá!", "Three — one, two, three! A pair!",
+ *                                            "The turtle lays her eggs on the sandy beach!", "Dog starts with the letter D! A pair!"
+ *   SC.I18N.sayMismatch(lang, ev, rng)     → "A fish and a starfish. Let's look again!",
+ *                                            "A crab and a rock cave. Where does the crab live?" — kind, never negative
+ *   SC.I18N.sayCritter(lang, type, action?, rng) → surprise lines (ptero_baby = puffer fish | trike = hermit crab |
+ *                                            dragonfly = seahorse; action 'tap' for the tap)
  *   SC.I18N.sayReward(lang, ev, rng)       → legacy; unknown kinds → praise
  *   SC.I18N.sayCount(lang, n, need)        → "Two!" … at need "Three! Three dots!"
- *   SC.I18N.cardPhrase(lang, card)         → "a red butterfly" / "con bướm màu đỏ", "a nest" / "tổ chim" …
+ *   SC.I18N.cardPhrase(lang, card)         → "a red fish" / "con cá màu đỏ", "the coral" / "rạn san hô" …
  *   SC.I18N.talkWrong(lang, kind, value)   → gentle "it's X" line for a missed Talk-time answer
- *                                            (home: "The bird lives in a nest! Good try!")
+ *                                            (home: "The octopus lives in a rock cave! Good try!")
  *   SC.I18N.setChild(name)                 → default {child} for every t() call
  *   SC.I18N.langs = ['en', 'vi'];  has(lang, key);  keys(lang);  raw(lang, key);  PARAMS (required params per key)
- *   SC.I18N.ANIMALS, HOMES, HOME_OF, ANIMAL_OF_HOME, THINGS, CRITTERS, TOPICS, NAME_KINDS
+ *   SC.I18N.SEA, SEA_HOMES, SEA_THINGS (this game's content, DESIGN §5), LAND_ANIMALS, LAND_HOME_OF (letter topics /
+ *   older content), ANIMALS / HOMES / THINGS (every known value), HOME_OF, ANIMAL_OF_HOME, CRITTERS, TOPICS, NAME_KINDS
  *
  * Event fields read by sayFlip / sayMatch / sayMismatch (all optional):
  *   ev.nameKind, ev.nameValue, ev.face {kind, value, color, obj, shape, sprite, text, n, scale, parity, animal},
  *   ev.topic, ev.parity, ev.size ('big'|'small'), ev.word (initial match), ev.animal + ev.home (homes match);
- *   per card: ev.nameKindA/nameValueA/faceA/sizeA + …B (what SC.World sends), or ev.cardA / ev.cardB (card objects
+ *   per clam: ev.nameKindA/nameValueA/faceA/sizeA + …B (what SC.World sends), or ev.cardA / ev.cardB (clam objects
  *   {nameKind, nameValue, face, size}), or ev.nameA / ev.nameB as {kind, value}; also ev.cards = [cardA, cardB].
  *
  * Name kinds: color, shape, size, animal, home, thing, number, dots, letter, text, sum, diff, parity, word.
@@ -42,8 +45,8 @@
  * Derived params: {letter}/{lower} from letter|text, {word} from word|animal|sprite, {expr} from expr|text|a,b,
  * {dots} ("dot"/"dots", vi "chấm tròn"), {num} (number word) and {counted} ("one, two, three") from n,
  * {thing} from obj, {animal} from a bare animal id in {sound}/{sprite},
- * {friend} (animal WITHOUT classifier: "bird" / "chim", for "Chú chim …") from animal,
- * {where} (where it lives: "in a nest" / "trong tổ", "on a web" / "trên mạng nhện") from home (or the animal).
+ * {friend} (animal WITHOUT classifier: "octopus" / "bạch tuộc", for "Bạch tuộc sống …") from animal,
+ * {where} (where it lives: "in a rock cave" / "trong hang đá", "on the sandy beach" / "trên bãi cát") from home (or the animal).
  * Keys with required params (PARAMS) fall back to a generic key when a param is missing (never "the !" on screen);
  * an unknown prompt key `p.<x>` falls back to `p.any`. {child}: if the child's name is empty, variants containing
  * {child} are skipped; if every variant has it, {child} becomes "friend" / "bé". Missing params are removed.
@@ -55,13 +58,25 @@
   'use strict';
 
   var LANGS = ['en', 'vi'];
-  var ANIMALS = ['dog', 'cat', 'bird', 'fish', 'bee', 'rabbit', 'duck', 'hen', 'spider'];
-  var HOME_OF = { dog: 'kennel', cat: 'basket', bird: 'nest', fish: 'bowl', bee: 'hive', rabbit: 'hutch', duck: 'pond',
+  // This game's sea friends, their homes and the colour things (DESIGN §5)
+  var SEA = ['octopus', 'crab', 'fish', 'seahorse', 'starfish', 'turtle'];
+  var SEA_HOMES = { octopus: 'cave', crab: 'shell', fish: 'coral', seahorse: 'seagrass', starfish: 'rockpool', turtle: 'beach' };
+  var SEA_THINGS = ['fish', 'shell', 'starfish', 'boat', 'ball', 'bucket'];
+  // Land animals stay for the letter topics (SC.WORDS) and older content; their homes stay nameable too.
+  var LAND_ANIMALS = ['dog', 'cat', 'bird', 'fish', 'bee', 'rabbit', 'duck', 'hen', 'spider'];
+  var LAND_HOME_OF = { dog: 'kennel', cat: 'basket', bird: 'nest', fish: 'bowl', bee: 'hive', rabbit: 'hutch', duck: 'pond',
     hen: 'coop', spider: 'web' };
-  var HOMES = ANIMALS.map(function (a) { return HOME_OF[a]; });
+  var OLD_THINGS = ['butterfly', 'balloon', 'flower', 'kite', 'cup', 'boot'];
+  var ANIMALS = LAND_ANIMALS.concat(SEA.filter(function (a) { return LAND_ANIMALS.indexOf(a) < 0; }));
+  // an animal's home: the sea home wins (fish ↔ coral in this game); the land home otherwise
+  var HOME_OF = {};
+  ANIMALS.forEach(function (a) { HOME_OF[a] = SEA_HOMES[a] || LAND_HOME_OF[a]; });
+  var HOMES = LAND_ANIMALS.map(function (a) { return LAND_HOME_OF[a]; })
+    .concat(SEA.map(function (a) { return SEA_HOMES[a]; }));
   var ANIMAL_OF = {};
-  ANIMALS.forEach(function (a) { ANIMAL_OF[HOME_OF[a]] = a; });
-  var THINGS = ['butterfly', 'balloon', 'flower', 'kite', 'cup', 'boot'];
+  LAND_ANIMALS.forEach(function (a) { ANIMAL_OF[LAND_HOME_OF[a]] = a; });
+  SEA.forEach(function (a) { ANIMAL_OF[SEA_HOMES[a]] = a; });
+  var THINGS = SEA_THINGS.concat(OLD_THINGS);
 
   // ---------------------------------------------------------------- names
   // Vietnamese names carry their classifier ("con chó", "con bướm", "quả bóng bay"), as a kindergarten teacher says them.
@@ -73,10 +88,13 @@
         rectangle: 'rectangle', oval: 'oval', diamond: 'diamond' },
       size: { big: 'big', small: 'little', little: 'little' },
       animal: { dog: 'dog', cat: 'cat', bird: 'bird', fish: 'fish', bee: 'bee', rabbit: 'bunny', duck: 'duck',
-        hen: 'hen', spider: 'spider' },
+        hen: 'hen', spider: 'spider',
+        octopus: 'octopus', crab: 'crab', seahorse: 'seahorse', starfish: 'starfish', turtle: 'turtle' },
       home: { kennel: 'kennel', basket: 'basket', nest: 'nest', bowl: 'fish bowl', hive: 'beehive', hutch: 'hutch',
-        pond: 'pond', coop: 'hen house', web: 'web' },
-      thing: { butterfly: 'butterfly', balloon: 'balloon', flower: 'flower', kite: 'kite', cup: 'cup', boot: 'boot' },
+        pond: 'pond', coop: 'hen house', web: 'web',
+        cave: 'rock cave', shell: 'shell', coral: 'coral', seagrass: 'seagrass', rockpool: 'rock pool', beach: 'sandy beach' },
+      thing: { fish: 'fish', shell: 'shell', starfish: 'starfish', boat: 'boat', ball: 'ball', bucket: 'bucket',
+        butterfly: 'butterfly', balloon: 'balloon', flower: 'flower', kite: 'kite', cup: 'cup', boot: 'boot' },
       parity: { odd: 'odd', even: 'even' }
     },
     vi: {
@@ -87,10 +105,13 @@
         diamond: 'hình thoi' },
       size: { big: 'to', small: 'nhỏ', little: 'nhỏ' },
       animal: { dog: 'con chó', cat: 'con mèo', bird: 'con chim', fish: 'con cá', bee: 'con ong', rabbit: 'con thỏ',
-        duck: 'con vịt', hen: 'con gà', spider: 'con nhện' },
+        duck: 'con vịt', hen: 'con gà', spider: 'con nhện',
+        octopus: 'con bạch tuộc', crab: 'con cua', seahorse: 'con cá ngựa', starfish: 'con sao biển', turtle: 'con rùa' },
       home: { kennel: 'nhà chó', basket: 'cái giỏ', nest: 'tổ chim', bowl: 'bể cá', hive: 'tổ ong', hutch: 'chuồng thỏ',
-        pond: 'cái ao', coop: 'chuồng gà', web: 'mạng nhện' },
-      thing: { butterfly: 'con bướm', balloon: 'quả bóng bay', flower: 'bông hoa', kite: 'con diều', cup: 'cái cốc',
+        pond: 'cái ao', coop: 'chuồng gà', web: 'mạng nhện',
+        cave: 'hang đá', shell: 'vỏ ốc', coral: 'rạn san hô', seagrass: 'cỏ biển', rockpool: 'vũng đá', beach: 'bãi cát' },
+      thing: { fish: 'con cá', shell: 'vỏ sò', starfish: 'sao biển', boat: 'thuyền buồm', ball: 'quả bóng', bucket: 'cái xô',
+        butterfly: 'con bướm', balloon: 'quả bóng bay', flower: 'bông hoa', kite: 'con diều', cup: 'cái cốc',
         boot: 'chiếc ủng' },
       parity: { odd: 'lẻ', even: 'chẵn' }
     }
@@ -99,23 +120,37 @@
     shape: { circle: 'circles', square: 'squares', triangle: 'triangles', star: 'stars', heart: 'hearts',
       rect: 'rectangles', rectangle: 'rectangles', oval: 'ovals', diamond: 'diamonds' },
     animal: { dog: 'dogs', cat: 'cats', bird: 'birds', fish: 'fish', bee: 'bees', rabbit: 'bunnies', duck: 'ducks',
-      hen: 'hens', spider: 'spiders' },
-    thing: { butterfly: 'butterflies', balloon: 'balloons', flower: 'flowers', kite: 'kites', cup: 'cups', boot: 'boots' }
+      hen: 'hens', spider: 'spiders',
+      octopus: 'octopuses', crab: 'crabs', seahorse: 'seahorses', starfish: 'starfish', turtle: 'turtles' },
+    thing: { fish: 'fish', shell: 'shells', starfish: 'starfish', boat: 'boats', ball: 'balls', bucket: 'buckets',
+      butterfly: 'butterflies', balloon: 'balloons', flower: 'flowers', kite: 'kites', cup: 'cups', boot: 'boots' }
   };
-  // The animal without its classifier, for "Chú chim sống trong tổ!" (vi) / "The bird lives in a nest!" (en)
+  // en home with its article (DESIGN §5: "a rock cave", "a shell", "the coral", "the seagrass", "a rock pool",
+  // "the sandy beach"); every other home is "a <name>"
+  var HOME_PHRASE_EN = { cave: 'a rock cave', shell: 'a shell', coral: 'the coral', seagrass: 'the seagrass',
+    rockpool: 'a rock pool', beach: 'the sandy beach' };
+  // The animal without its classifier, for "Bạch tuộc sống trong hang đá!" (vi) / "The octopus lives in a rock cave!" (en)
   var FRIEND = {
     en: NAMES.en.animal,
-    vi: { dog: 'chó', cat: 'mèo', bird: 'chim', fish: 'cá', bee: 'ong', rabbit: 'thỏ', duck: 'vịt', hen: 'gà', spider: 'nhện' }
+    vi: { dog: 'chó', cat: 'mèo', bird: 'chim', fish: 'cá', bee: 'ong', rabbit: 'thỏ', duck: 'vịt', hen: 'gà', spider: 'nhện',
+      octopus: 'bạch tuộc', crab: 'cua', seahorse: 'cá ngựa', starfish: 'sao biển', turtle: 'rùa biển' }
   };
-  // Where the animal lives (home lines): en "in a nest", vi "trong tổ" (REQUIREMENT: "Chú chim sống trong tổ!").
-  // vi says the short, natural place ("trong tổ", "dưới ao", "trên mạng nhện"), not the card name twice ("chim … tổ chim").
+  // Where the animal lives (home lines): en "in a rock cave", vi "trong hang đá" (REQUIREMENT: "Bạch tuộc sống trong
+  // hang đá!"). vi says the short, natural place ("quanh rạn san hô", "trên bãi cát").
   var WHERE = {
     en: { kennel: 'in a kennel', basket: 'in a basket', nest: 'in a nest', bowl: 'in a fish bowl', hive: 'in a beehive',
-      hutch: 'in a hutch', pond: 'in a pond', coop: 'in a hen house', web: 'on a web' },
+      hutch: 'in a hutch', pond: 'in a pond', coop: 'in a hen house', web: 'on a web',
+      cave: 'in a rock cave', shell: 'in a shell', coral: 'in the coral', seagrass: 'in the seagrass',
+      rockpool: 'in a rock pool', beach: 'on the sandy beach' },
     vi: { kennel: 'trong nhà chó', basket: 'trong cái giỏ', nest: 'trong tổ', bowl: 'trong bể cá', hive: 'trong tổ ong',
-      hutch: 'trong chuồng thỏ', pond: 'dưới ao', coop: 'trong chuồng gà', web: 'trên mạng nhện' }
+      hutch: 'trong chuồng thỏ', pond: 'dưới ao', coop: 'trong chuồng gà', web: 'trên mạng nhện',
+      cave: 'trong hang đá', shell: 'trong vỏ ốc', coral: 'quanh rạn san hô', seagrass: 'trong cỏ biển',
+      rockpool: 'trong vũng đá', beach: 'trên bãi cát' }
   };
-  // The dots on count cards are round coloured gems. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
+  // homes whose match line is special: the turtle does not live on the beach, she lays her eggs there
+  var HOME_KEY = { beach: 'match.homeEggs' };
+  var TALK_HOME_KEY = { beach: 'talk.wrong.homeEggs' };
+  // The dots on count clams are round coloured gems. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
   var DOT = { en: ['dot', 'dots'], vi: ['chấm tròn', 'chấm tròn'] };
 
   var NUM = {
@@ -176,8 +211,19 @@
         rabbit: ['bunny', 'rabbit', 'bunnies', 'bunny rabbit', 'rabbits'],
         duck: ['duck', 'duckling', 'ducky', 'duckie', 'ducks'],
         hen: ['hen', 'chicken', 'chick', 'hens', 'chickens'],
-        spider: ['spider', 'spiders', 'spidery', 'itsy bitsy spider'] },
+        spider: ['spider', 'spiders', 'spidery', 'itsy bitsy spider'],
+        octopus: ['octopus', 'octopuses', 'octopi', 'octo', 'octopus friend'],
+        crab: ['crab', 'hermit crab', 'crabs', 'crabby', 'little crab'],
+        seahorse: ['seahorse', 'sea horse', 'seahorses', 'sea horses', 'horse'],
+        starfish: ['starfish', 'star fish', 'sea star', 'starfishes', 'seastar'],
+        turtle: ['turtle', 'sea turtle', 'turtles', 'tortoise', 'turtley'] },
       home: {
+        cave: ['rock cave', 'cave', 'caves', 'a cave', 'rocky cave', 'hole'],
+        shell: ['shell', 'spiral shell', 'sea shell', 'seashell', 'snail shell', 'shells'],
+        coral: ['coral', 'the coral', 'coral reef', 'reef', 'corals'],
+        seagrass: ['seagrass', 'sea grass', 'grass', 'seaweed', 'sea weed', 'kelp'],
+        rockpool: ['rock pool', 'rockpool', 'tide pool', 'tidepool', 'pool', 'puddle'],
+        beach: ['sandy beach', 'beach', 'sand', 'the beach', 'nest', 'eggs', 'seaside'],
         kennel: ['kennel', 'dog house', 'doghouse', 'dog kennel', 'puppy house'],
         basket: ['basket', 'cat basket', 'cat bed', 'kitty bed'],
         nest: ['nest', 'bird nest', 'birds nest', 'birdie nest'],
@@ -187,7 +233,10 @@
         pond: ['pond', 'duck pond', 'lake', 'pool'],
         coop: ['hen house', 'henhouse', 'coop', 'chicken coop', 'chicken house'],
         web: ['web', 'spider web', 'spiderweb', 'cobweb', 'spider’s web'] },
-      thing: { butterfly: ['butterfly', 'butterflies', 'butterfy', 'flutterby'], balloon: ['balloon', 'balloons', 'baloon'],
+      thing: { fish: ['fish', 'fishy', 'fishes', 'little fish'], shell: ['shell', 'seashell', 'sea shell', 'scallop', 'shells'],
+        starfish: ['starfish', 'star fish', 'sea star', 'seastar'], boat: ['boat', 'sailboat', 'sail boat', 'ship', 'boats'],
+        ball: ['ball', 'beach ball', 'balls', 'beachball'], bucket: ['bucket', 'pail', 'sand bucket', 'buckets'],
+        butterfly: ['butterfly', 'butterflies', 'butterfy', 'flutterby'], balloon: ['balloon', 'balloons', 'baloon'],
         flower: ['flower', 'flowers', 'daisy', 'flowery'], kite: ['kite', 'kites', 'flying kite'], cup: ['cup', 'mug', 'cups'],
         boot: ['boot', 'boots', 'welly', 'wellies'] },
       parity: { odd: ['odd', 'odds'], even: ['even', 'evens'] }
@@ -212,7 +261,12 @@
         rabbit: ['con thỏ', 'thỏ', 'thỏ con', 'thỏ trắng'],
         duck: ['con vịt', 'vịt', 'vịt con', 'vịt vàng'],
         hen: ['con gà', 'gà', 'gà mái', 'gà con', 'con gà mái'],
-        spider: ['con nhện', 'nhện', 'nhện con', 'chú nhện'] },
+        spider: ['con nhện', 'nhện', 'nhện con', 'chú nhện'],
+        octopus: ['con bạch tuộc', 'bạch tuộc', 'bạch tuột', 'chú bạch tuộc'],
+        crab: ['con cua', 'cua', 'cua biển', 'ốc mượn hồn', 'con ốc mượn hồn', 'cua con'],
+        seahorse: ['con cá ngựa', 'cá ngựa', 'ngựa biển', 'chú cá ngựa'],
+        starfish: ['con sao biển', 'sao biển', 'ngôi sao biển', 'bạn sao biển'],
+        turtle: ['con rùa', 'rùa', 'rùa biển', 'con rùa biển', 'chú rùa'] },
       // bare "tổ" / "chuồng" / "nhà" are deliberately missing: they fit several homes
       home: {
         kennel: ['nhà chó', 'nhà cún', 'chuồng chó', 'nhà của chó'],
@@ -223,8 +277,18 @@
         hutch: ['chuồng thỏ', 'nhà thỏ', 'chuồng của thỏ'],
         pond: ['cái ao', 'ao', 'ao nước', 'hồ nước'],
         coop: ['chuồng gà', 'nhà gà', 'chuồng của gà'],
-        web: ['mạng nhện', 'lưới nhện', 'tơ nhện'] },
-      thing: { butterfly: ['con bướm', 'bướm', 'bươm bướm', 'con bươm bướm'],
+        web: ['mạng nhện', 'lưới nhện', 'tơ nhện'],
+        cave: ['hang đá', 'hang', 'cái hang', 'hang động', 'động đá'],
+        shell: ['vỏ ốc', 'ốc', 'cái vỏ ốc', 'vỏ ốc xoắn', 'con ốc'],
+        coral: ['rạn san hô', 'san hô', 'cây san hô', 'rặng san hô'],
+        seagrass: ['cỏ biển', 'cỏ', 'rong biển', 'đám cỏ biển', 'rong'],
+        rockpool: ['vũng đá', 'vũng nước', 'vũng', 'hồ đá', 'vũng nước nhỏ'],
+        beach: ['bãi cát', 'cát', 'bãi biển', 'bờ biển', 'trứng rùa', 'bãi cát trắng'] },
+      thing: { fish: ['con cá', 'cá', 'cá con', 'chú cá'], shell: ['vỏ sò', 'sò', 'con sò', 'vỏ sò điệp'],
+        starfish: ['sao biển', 'con sao biển', 'ngôi sao biển'], boat: ['thuyền buồm', 'thuyền', 'con thuyền', 'chiếc thuyền'],
+        ball: ['quả bóng', 'bóng', 'trái bóng', 'quả banh', 'banh', 'bóng bãi biển'],
+        bucket: ['cái xô', 'xô', 'xô nước', 'cái thùng', 'xô cát'],
+        butterfly: ['con bướm', 'bướm', 'bươm bướm', 'con bươm bướm'],
         balloon: ['quả bóng bay', 'bóng bay', 'bong bóng', 'trái bong bóng'],
         flower: ['bông hoa', 'hoa', 'cái hoa', 'đóa hoa', 'bông hoa nhỏ'], kite: ['con diều', 'diều', 'cánh diều'],
         cup: ['cái cốc', 'cốc', 'cái ly', 'ly', 'cái tách'], boot: ['chiếc ủng', 'ủng', 'đôi ủng', 'giày ủng'] },
@@ -286,11 +350,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Suri’s Candy Cards',
+      'ui.title': 'Suri’s Clam Pairs',
       'ui.logo1': 'Suri’s',
-      'ui.logo2': 'Candy Cards',
-      'ui.subtitle': 'Flip the candy cards and find the pairs with Suri!',
-      'ui.tagline': 'Flip the candy cards and find the pairs with Suri!',
+      'ui.logo2': 'Clam Pairs',
+      'ui.subtitle': 'Dive with Suri, open the clams and find the pairs!',
+      'ui.tagline': 'Dive with Suri, open the clams and find the pairs!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -312,8 +376,8 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Suri. Let’s find the candy card pairs!',
-        'Hi! I am Suri. Let’s find the candy card pairs!'],
+      'ui.welcome': ['Hi {child}! I am Suri. Let’s find the clam pairs!',
+        'Hi! I am Suri. Let’s find the clam pairs!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
@@ -328,8 +392,8 @@
       'topic.size': 'Big and Little',
       'topic.shapes': 'Shape Pairs',
       'topic.count': 'Counting Dots',
-      'topic.animals': 'Animal Friends',
-      'topic.homes': 'Animal Homes',
+      'topic.animals': 'Sea Friends',
+      'topic.homes': 'Sea Friends’ Homes',
       'topic.letters': 'Letter Pairs',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
@@ -337,22 +401,21 @@
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      // one shop per chapter, Candy Village through the seasons: 0 spring, 1 summer, 2 autumn, 3 winter
-      'weather.0': ['Spring in Candy Village — the candy-floss trees are blooming!',
-        'Hello, spring! Pink petals all over Candy Village!'],
-      'weather.1': ['Summer! Ice cream for everyone!', 'Hello, summer! The ice-cream street is so sunny!'],
-      'weather.2': ['Autumn — caramel apples and falling leaves!', 'Hello, autumn! The toffee leaves are blowing!'],
-      'weather.3': ['Winter! Peppermint snow!', 'Hello, winter! Look at the peppermint snowflakes!'],
+      // one coral reef per chapter at four times of day: 0 morning, 1 noon, 2 sunset, 3 starry night
+      'weather.0': ['Good morning, coral reef!', 'Morning on the reef! Little fish say hello!'],
+      'weather.1': ['Noon — the sun is dancing on the sand!', 'Hello, noon! The water is bright and sparkly!'],
+      'weather.2': ['Sunset — the sea is turning pink!', 'Hello, sunset! Golden light in the water!'],
+      'weather.3': ['Night time — the sea is twinkling!', 'Good night, reef! Look at the glowing lights!'],
 
-      'p.any': ['Find two cards that match!', 'Which two cards are the same?', 'Let’s find the matching pairs!'],
+      'p.any': ['Find two clams that match!', 'Which two clams are the same?', 'Let’s find the matching pairs!'],
       'p.colors': ['Find the colour pairs!', 'Find two things of the same colour!', 'Which colours go together?'],
-      'p.size': ['Find the big one and the little one!', 'Match each big animal with its little one!', 'Big and little friends go together!'],
-      'p.shapes': ['Find the shape pairs!', 'Find two cards with the same shape!', 'Which shapes go together?'],
+      'p.size': ['Find the big one and the little one!', 'Match each big sea friend with its little one!', 'Big and little friends go together!'],
+      'p.shapes': ['Find the shape pairs!', 'Find two clams with the same shape!', 'Which shapes go together?'],
       'p.count': ['Match the number with the dots!', 'Count the dots and find the number!', 'Which number goes with the dots?'],
-      'p.animals': ['Find two of each animal!', 'Find the animal friends that match!', 'Every animal has a twin. Find them!'],
-      'p.homes': ['Who lives where? Find each animal’s home!', 'Find each animal and its home!',
-        'Every animal has a home. Let’s find them!'],
-      'p.letters': ['Find the letter pairs!', 'Find two cards with the same letter!', 'Which letters are the same?'],
+      'p.animals': ['Find two of each sea friend!', 'Find the sea friends that match!', 'Every sea friend has a twin. Find them!'],
+      'p.homes': ['Who lives where? Find each sea friend’s home!', 'Find each sea friend and its home!',
+        'Every sea friend has a home. Let’s find them!'],
+      'p.letters': ['Find the letter pairs!', 'Find two clams with the same letter!', 'Which letters are the same?'],
       'p.lower': ['Match each big letter with its small letter!', 'Find the big and small letter pairs!', 'Every big letter has a small friend!'],
       'p.initial': ['Match each letter with an animal that starts with it!', 'Which animal starts with this letter?', 'Find the letter and its animal!'],
       'p.add': ['Match each sum with its answer!', 'Add them up and find the answer!', 'Which number is the answer?'],
@@ -360,27 +423,28 @@
       'p.oddeven': ['Match the number with the dots! Odd or even?', 'Count the dots and find the number!', 'Find the number pairs! Odd or even?'],
 
       // surprises (one round per chapter) — a tap is always fun, never a mistake
-      // ptero_baby = a little bluebird, trike = a cotton-candy lamb, dragonfly = a lollipop butterfly (DESIGN §1)
-      'critter.ptero_baby': ['Tweet-tweet! A little bluebird!', 'Look! A little bluebird came to say hi!'],
-      'critter.ptero_baby.tap': ['Tweet-tweet! Bye bye, little bluebird!', 'Flap, flap! Off it flies!'],
-      'critter.trike': ['Baa! A fluffy candy lamb!', 'Look! A cotton-candy lamb is trotting by!'],
-      'critter.trike.tap': ['Boing! What a big happy hop!', 'Wheee! The fluffy lamb hops so high!'],
-      'critter.dragonfly': ['Look! A lollipop butterfly!', 'Flutter, flutter! A swirly lollipop butterfly!'],
-      'critter.dragonfly.tap': ['Whee! Look at it loop!', 'Loop and sparkle! Up it goes!'],
-      // the deal: said only on a chapter's first round, while the cards fly from Suri's deck
-      'deal': ['Here come the cards!', 'Suri deals the candy cards!', 'Swish, swish! Here come the cards!',
-        'Fresh candy cards for you, {child}!', 'One by one, onto the shelf!'],
-      'peek': ['Look carefully!', 'Look at all the cards!', 'Remember the pictures!', 'Peekaboo! Look closely!',
+      // ptero_baby = a little puffer fish (tap: puffs up), trike = a hermit crab (tap: ducks in and hops out),
+      // dragonfly = a little seahorse (tap: loops) (DESIGN §1)
+      'critter.ptero_baby': ['Puff! A little puffer fish!', 'Look! A round little puffer fish says hi!'],
+      'critter.ptero_baby.tap': ['Puff! It puffed up round! Hee hee!', 'Boing! What a round, giggly puffer fish!'],
+      'critter.trike': ['Click-clack! A little hermit crab!', 'Look! A hermit crab is scuttling by!'],
+      'critter.trike.tap': ['Peekaboo! In and out of its shell!', 'Hop! The hermit crab pops out!'],
+      'critter.dragonfly': ['Look! A little seahorse!', 'Bob, bob! A curly little seahorse!'],
+      'critter.dragonfly.tap': ['Whee! Look at it loop!', 'Loop-de-loop! Bubbles everywhere!'],
+      // the deal: said only on a chapter's first round, while the clams sink down onto the reef
+      'deal': ['Here come the clams!', 'Look up! The clams are sinking down!', 'Down, down, down come the clams!',
+        'New clams for you, {child}!', 'One by one, onto the reef!'],
+      'peek': ['Look carefully!', 'Look inside all the clams!', 'Remember the pictures!', 'Peekaboo! Look closely!',
         'Watch carefully, {child}!'],
-      'hide': ['Now they flip back!', 'The cards flip back! Your turn!', 'Now find the pairs!', 'Swish! Where did they go?',
-        'All hidden! Flip two cards!'],
+      'hide': ['Now they close!', 'Clack! The clams close! Your turn!', 'Now find the pairs!', 'Clack, clack! Where did they go?',
+        'All closed! Open two clams!'],
 
       'flip.color': ['{name}!', 'It is {name}!'],
       'flip.thing': ['A {color} {thing}!', 'Look, a {color} {thing}!'],
       'flip.shape': 'A {name}!',
       'flip.shapeColor': 'A {color} {shape}!',
       'flip.animal': ['A {name}!', 'Hello, {name}!'],
-      'flip.home': ['A {name}!', 'Look, a {name}!'],
+      'flip.home': ['{name}!', 'Look, {name}!'],
       'flip.number': ['{num}!', 'Number {num}!'],
       'flip.letter': ['The letter {letter}!', 'Letter {letter}!'],
       'flip.capital': 'Big letter {letter}!',
@@ -394,6 +458,7 @@
       'match.shape': ['Two {plural}! A pair!', 'Two {plural}! They match!'],
       'match.animal': ['Two {plural}! A pair!', 'Two {plural}! Hooray!'],
       'match.home': ['The {friend} lives {where}!', 'Yes! The {friend} lives {where}!'],
+      'match.homeEggs': ['The {friend} lays her eggs {where}!', 'Yes! The {friend} lays her eggs {where}!'],
       'match.size': ['A big {beast} and a little {beast}! A pair!'],
       'match.count': ['{num} and {num} {dots}! A match!', '{num} — {counted}! A pair!'],
       'match.number': ['{num} and {num}! A pair!'],
@@ -402,35 +467,35 @@
       'match.lower': ['Big letter {letter} and small letter {lower}! A pair!'],
       'match.initial': ['{word} starts with the letter {letter}! A pair!'],
       'match.math': ['{expr} is {num}! A match!', 'Yes! {expr} makes {num}!'],
-      'match.any': ['A pair!', 'A match! Sweet!', 'You found a pair!', 'They match!', 'Two the same! Yay!'],
+      'match.any': ['A pair!', 'A match! Hooray!', 'You found a pair!', 'They match!', 'Two the same! Yay!'],
 
       'mismatch.two': ['{A} and {B}. Let’s look again!', '{A} and {B}. Let’s remember them!',
-        '{A} and {B}! Try two more cards!'],
+        '{A} and {B}! Try two more clams!'],
       'mismatch.home': ['{A} and {B}. Where does the {animal} live?', '{A} and {B}. Let’s find the {animal}’s home!'],
-      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another card!',
+      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another clam!',
         'So close! One more try!', 'Let’s think again!', 'Keep trying, you can do it!'],
-      'miss': ['Tap a card!', 'The cards are up here!', 'Try a card!', 'Touch a card to flip it!', 'Flip a candy card!'],
+      'miss': ['Tap a clam!', 'The clams are up here!', 'Try a clam!', 'Touch a clam to open it!', 'Open a clam!'],
 
       'reward.star': ['A twinkly star!', 'Look, a little star!'],
-      'reward.light': ['The cards are glowing!', 'Look, candy-gold sparkles!'],
-      'reward.bloom': ['Look, a little lollipop pops up!', 'Pop! A yummy lollipop!'],
+      'reward.light': ['The clams are glowing!', 'Look, pearly-gold sparkles!'],
+      'reward.bloom': ['Look, a little sea anemone!', 'Pop! A pearl bubble floats up!'],
       'say.countDone': '{num}! {num} {dots}!',
 
-      'praise': ['Yes!', 'Great job!', 'You got it!', 'Sweet!', 'Wonderful!', 'Yummy!', 'Hooray!', 'Well done!'],
+      'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Shiny!', 'Hooray!', 'Well done!'],
       'great': ['Great job, {child}!', 'You did it, {child}!', 'You found all the pairs!',
-        'Sweet finding!', 'Hooray! All pairs found!', 'You are so clever!'],
-      'cheer': ['Every card is sparkling!', 'Hooray! The whole candy shop is sparkling!', 'Yummy, {child}! Every card is sparkling!',
-        'Look, sprinkles! You found them all!', 'All of Candy Village is cheering for you!'],
-      'backflip': ['A belly-flop somersault! Ta-da!', 'Wheee! Suri flips over!', 'Hooray! Roly-poly!', 'Ta-da! Suri is so happy!',
-        'Look, {child}! A penguin somersault!'],
-      'swing': ['Whee! Off to the next shop!', 'Hold on tight! Up we float!', 'Off we swing to a new shop!',
-        'Come on, {child}! Next shop!', 'Whoosh! Up go the balloons!'],
-      'walk': ['Whee! Off to the next shop!', 'Hold on tight! Up we float!', 'Off we swing to a new shop!',
-        'Come on, {child}! Next shop!', 'Whoosh! Up go the balloons!'],
-      'hint': ['Psst! Look at the glowing cards!', 'Here is a clue! Peek at these two!', 'Suri will help! Look here!',
-        'Look! These cards are wiggling!', 'Try the sparkly cards!'],
-      'idle': ['Tap a card to flip it!', 'Want to play? Tap a card!', 'Suri is waiting! Your turn!',
-        'The cards are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
+        'Super finding!', 'Hooray! All pairs found!', 'You are so clever!'],
+      'cheer': ['Every clam is shining!', 'Hooray! The whole reef is shining!', 'Hooray, {child}! Every clam is shining!',
+        'Look, pearls! You found them all!', 'All the sea friends are cheering for you!'],
+      'backflip': ['A somersault in the water! Ta-da!', 'Wheee! Suri flips over!', 'Hooray! Roly-poly!', 'Ta-da! Suri is so happy!',
+        'Look, {child}! A bubbly somersault!'],
+      'swing': ['Whee! The manta ray is taking us to the next reef!', 'Hold on tight! Off we glide!', 'Off we go to a new reef!',
+        'Come on, {child}! Next reef!', 'Whoosh! Here comes the manta ray!'],
+      'walk': ['Whee! The manta ray is taking us to the next reef!', 'Hold on tight! Off we glide!', 'Off we go to a new reef!',
+        'Come on, {child}! Next reef!', 'Whoosh! Here comes the manta ray!'],
+      'hint': ['Psst! Look at the glowing clams!', 'Here is a clue! Peek at these two!', 'Suri will help! Look here!',
+        'Look! These clams are wiggling!', 'Try the sparkly clams!'],
+      'idle': ['Tap a clam to open it!', 'Want to play? Tap a clam!', 'Suri is waiting! Your turn!',
+        'The clams are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
 
       'talk.intro': 'Talk time! Suri has a question.',
       'talk.colors': 'What colour is this {thing}?',
@@ -439,7 +504,7 @@
       'talk.shapes': 'What shape is this?',
       'talk.count': 'How many dots?',
       'talk.animals': 'Where is the {animal}?',
-      'talk.animalsAny': 'Which animal is this?',
+      'talk.animalsAny': 'Which sea friend is this?',
       'talk.homes': 'Where does the {animal} live?',
       'talk.homesAny': 'Which home is this?',
       'talk.letters': 'Which letter is this?',
@@ -448,25 +513,26 @@
       'talk.add': 'What is the answer?',
       'talk.sub': 'What is the answer?',
       'talk.oddeven': 'Is it odd or even?',
-      'talk.right': ['Yes! You are right!', 'Correct! Hooray!', 'Wow, you know it!', 'That is it! Sweet!',
+      'talk.right': ['Yes! You are right!', 'Correct! Hooray!', 'Wow, you know it!', 'That is it! Super!',
         'Clever you!', 'Yes, {child}! Great answer!'],
       'talk.wrong': 'It is {answer}! Good try!',
       'talk.wrong.a': 'It is a {answer}! Good try!',
       'talk.wrong.animal': 'It is the {answer}! Good try!',
       'talk.wrong.home': 'The {friend} lives {where}! Good try!',
+      'talk.wrong.homeEggs': 'The {friend} lays her eggs {where}! Good try!',
       'talk.wrong.size': 'It is {answer}! Good try!',
       'talk.wrong.letter': 'It is the letter {letter}! Good try!',
       'talk.wrong.number': 'It is {answer}! Good try!',
 
       'session.done': ['You did it all! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'All of Candy Village is sparkling! {stars} stars!']
+        'The whole coral reef is shining! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Cánh Cụt Suri Lật Thẻ Kẹo',
-      'ui.logo1': 'Cánh Cụt Suri',
-      'ui.logo2': 'Lật Thẻ Kẹo',
-      'ui.subtitle': 'Cùng cánh cụt Suri lật thẻ kẹo, tìm đôi giống nhau nhé!',
-      'ui.tagline': 'Cùng cánh cụt Suri lật thẻ kẹo, tìm đôi giống nhau nhé!',
+      'ui.title': 'Nhím Suri Tìm Đôi Vỏ Sò',
+      'ui.logo1': 'Nhím Suri',
+      'ui.logo2': 'Tìm Đôi Vỏ Sò',
+      'ui.subtitle': 'Cùng nhím Suri lặn biển, mở vỏ sò, tìm đôi giống nhau nhé!',
+      'ui.tagline': 'Cùng nhím Suri lặn biển, mở vỏ sò, tìm đôi giống nhau nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -488,8 +554,8 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là cánh cụt Suri. Mình cùng tìm đôi thẻ kẹo nhé!',
-        'Chào bé! Mình là cánh cụt Suri. Mình cùng tìm đôi thẻ kẹo nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là nhím Suri. Mình cùng tìm đôi vỏ sò nhé!',
+        'Chào bé! Mình là nhím Suri. Mình cùng tìm đôi vỏ sò nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
@@ -504,8 +570,8 @@
       'topic.size': 'To và nhỏ',
       'topic.shapes': 'Cặp hình khối',
       'topic.count': 'Đếm chấm tròn',
-      'topic.animals': 'Bạn thú',
-      'topic.homes': 'Nhà của các con vật',
+      'topic.animals': 'Bạn dưới biển',
+      'topic.homes': 'Nhà của các bạn dưới biển',
       'topic.letters': 'Cặp chữ cái',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
@@ -513,38 +579,38 @@
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': ['Mùa xuân ở Làng Kẹo — cây kẹo bông nở hoa!', 'Chào mùa xuân! Cánh hoa hồng bay khắp Làng Kẹo!'],
-      'weather.1': ['Mùa hè! Kem cho mọi người!', 'Chào mùa hè! Phố kem nắng vàng rực rỡ!'],
-      'weather.2': ['Mùa thu — táo caramen và lá rơi!', 'Chào mùa thu! Lá vàng bay bay khắp Làng Kẹo!'],
-      'weather.3': ['Mùa đông! Tuyết kẹo bạc hà!', 'Chào mùa đông! Bé xem bông tuyết bạc hà kìa!'],
+      'weather.0': ['Chào buổi sáng, rạn san hô!', 'Buổi sáng rồi! Đàn cá nhỏ chào bé nè!'],
+      'weather.1': ['Buổi trưa — nắng nhảy múa trên cát!', 'Buổi trưa rồi! Nước biển trong veo lấp lánh!'],
+      'weather.2': ['Hoàng hôn — biển hồng rực!', 'Hoàng hôn rồi! Nắng vàng chiếu xuống biển nè!'],
+      'weather.3': ['Ban đêm — biển lấp lánh ánh sao!', 'Ban đêm rồi! Bé xem đốm sáng lung linh kìa!'],
 
-      'p.any': ['Bé ơi, tìm hai thẻ giống nhau nhé!', 'Hai thẻ nào giống nhau nhỉ?', 'Mình cùng tìm các đôi giống nhau nào!'],
-      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai thẻ cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
-      'p.size': ['Bé ơi, tìm bạn to và bạn nhỏ nhé!', 'Bé ghép bạn thú to với bạn nhỏ nhé!', 'Bạn to tìm bạn nhỏ nào!'],
-      'p.shapes': ['Bé ơi, tìm hai thẻ cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
+      'p.any': ['Bé ơi, tìm hai vỏ sò giống nhau nhé!', 'Hai vỏ sò nào giống nhau nhỉ?', 'Mình cùng tìm các đôi giống nhau nào!'],
+      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai vỏ sò cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
+      'p.size': ['Bé ơi, tìm bạn to và bạn nhỏ nhé!', 'Bé ghép bạn to với bạn nhỏ nhé!', 'Bạn to tìm bạn nhỏ nào!'],
+      'p.shapes': ['Bé ơi, tìm hai vỏ sò cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
       'p.count': ['Bé ơi, ghép số với chấm tròn nhé!', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Số nào đi với các chấm tròn nhỉ?'],
-      'p.animals': ['Bé ơi, tìm hai bạn thú giống nhau nhé!', 'Bé tìm các bạn thú sinh đôi nhé!', 'Bạn thú nào giống nhau nhỉ?'],
-      'p.homes': ['Ai sống ở đâu? Bé tìm nhà cho các bạn nhé!', 'Bé ghép con vật với ngôi nhà của nó nhé!',
+      'p.animals': ['Bé ơi, tìm hai bạn dưới biển giống nhau nhé!', 'Bé tìm các bạn sinh đôi nhé!', 'Bạn nào giống bạn nào nhỉ?'],
+      'p.homes': ['Ai sống ở đâu? Bé tìm nhà cho các bạn nhé!', 'Bé ghép mỗi bạn với ngôi nhà của bạn ấy nhé!',
         'Bạn nào cũng có nhà. Mình cùng tìm nhé!'],
-      'p.letters': ['Bé ơi, tìm hai chữ cái giống nhau nhé!', 'Bé tìm hai thẻ cùng chữ nhé!', 'Chữ nào giống chữ nào nhỉ?'],
+      'p.letters': ['Bé ơi, tìm hai chữ cái giống nhau nhé!', 'Bé tìm hai vỏ sò cùng chữ nhé!', 'Chữ nào giống chữ nào nhỉ?'],
       'p.lower': ['Bé ơi, ghép chữ hoa với chữ thường nhé!', 'Bé tìm cặp chữ hoa, chữ thường nhé!', 'Chữ hoa nào đi với chữ thường nào?'],
       'p.initial': ['Bé ghép chữ cái với tên con vật nhé!', 'Con vật nào bắt đầu bằng chữ này?', 'Bé tìm chữ cái và con vật nhé!'],
       'p.add': ['Bé ơi, ghép phép cộng với đáp số nhé!', 'Bé cộng lại rồi tìm đáp số nhé!', 'Đáp số là số nào nhỉ?'],
       'p.sub': ['Bé ơi, ghép phép trừ với đáp số nhé!', 'Bé bớt đi rồi tìm đáp số nhé!', 'Còn lại mấy nhỉ? Bé tìm đôi nhé!'],
       'p.oddeven': ['Bé ghép số với chấm tròn! Chẵn hay lẻ nhỉ?', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Bé tìm đôi số nhé! Chẵn hay lẻ?'],
 
-      'critter.ptero_baby': ['Líu lo! Một chú chim xanh nhỏ xíu!', 'Nhìn kìa! Chim xanh nhỏ đến chào bé nè!'],
-      'critter.ptero_baby.tap': ['Líu lo! Tạm biệt chim xanh nhé!', 'Vù! Chim xanh bay đi rồi!'],
-      'critter.trike': ['Be be! Chú cừu kẹo bông xinh quá!', 'Nhìn kìa! Cừu kẹo bông chạy qua nè!'],
-      'critter.trike.tap': ['Tưng! Cừu nhảy cao quá!', 'Vút! Cừu kẹo bông nhảy lên thật cao!'],
-      'critter.dragonfly': ['Nhìn kìa! Bướm kẹo mút bay qua!', 'Rập rờn! Bướm kẹo mút xinh quá!'],
-      'critter.dragonfly.tap': ['Ui! Bướm bay vòng lấp lánh!', 'Vèo! Bướm kẹo mút bay lên cao rồi!'],
-      'deal': ['Suri chia thẻ nè!', 'Thẻ kẹo bay tới rồi!', 'Vút vút! Suri chia thẻ kẹo nè!',
-        'Thẻ kẹo mới cho bé {child} nè!', 'Từng thẻ một, lên kệ nào!'],
-      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình trên thẻ nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
+      'critter.ptero_baby': ['Phồng! Một chú cá nóc nhỏ xíu!', 'Nhìn kìa! Cá nóc tròn tròn đến chào bé nè!'],
+      'critter.ptero_baby.tap': ['Phồng! Cá nóc phồng tròn vo! Hi hi!', 'Ôi! Cá nóc tròn xoe, cười khúc khích!'],
+      'critter.trike': ['Lạch cạch! Một chú ốc mượn hồn nhỏ!', 'Nhìn kìa! Ốc mượn hồn bò ngang qua nè!'],
+      'critter.trike.tap': ['Ú òa! Chui vào rồi lại ló ra!', 'Tưng! Ốc mượn hồn nhảy ra rồi!'],
+      'critter.dragonfly': ['Nhìn kìa! Một chú cá ngựa nhỏ!', 'Nhấp nhô! Cá ngựa đuôi xoăn xinh quá!'],
+      'critter.dragonfly.tap': ['Ui! Cá ngựa lộn vòng nè!', 'Vèo! Cá ngựa xoay vòng, bong bóng nước bay lên!'],
+      'deal': ['Vỏ sò chìm xuống rồi kìa!', 'Bé nhìn lên nè! Vỏ sò đang chìm xuống!', 'Xuống, xuống, xuống! Vỏ sò tới rồi!',
+        'Vỏ sò mới cho bé {child} nè!', 'Từng vỏ sò một, xuống rạn san hô nào!'],
+      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình trong vỏ sò nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
         'Bé {child} nhìn kỹ nhé!'],
-      'hide': ['Thẻ lật lại rồi!', 'Thẻ úp lại rồi! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
-        'Vút! Hình trốn đâu rồi nhỉ?', 'Úp hết rồi! Bé lật hai thẻ nhé!'],
+      'hide': ['Vỏ sò khép lại rồi!', 'Cạch! Vỏ sò khép lại! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
+        'Cạch cạch! Hình trốn đâu rồi nhỉ?', 'Khép hết rồi! Bé mở hai vỏ sò nhé!'],
 
       'flip.color': ['{name}!', '{name} nè!'],
       'flip.thing': ['{thing} {color}!', '{thing} {color} nè!'],
@@ -564,7 +630,8 @@
       'match.colorMix': ['{A} và {B} — cùng {color}!', 'Cùng {color}! {A} và {B}!'],
       'match.shape': ['Hai {name}! Một đôi rồi!', 'Hai {name} giống nhau! Giỏi quá!'],
       'match.animal': ['Hai {name}! Một đôi rồi!', 'Hai {name} giống nhau! Giỏi quá!'],
-      'match.home': ['Chú {friend} sống {where}!', 'Đúng rồi! Chú {friend} sống {where}!'],
+      'match.home': ['{friend} sống {where}!', 'Đúng rồi! {friend} sống {where}!'],
+      'match.homeEggs': ['{friend} đẻ trứng {where}!', 'Đúng rồi! {friend} đẻ trứng {where}!'],
       'match.size': ['{beast} to và {beast} nhỏ! Một đôi rồi!'],
       'match.count': ['Số {num} và {num} {dots}! Đúng một đôi!', '{num} — {counted}! Một đôi rồi!'],
       'match.number': ['Số {num} và số {num}! Một đôi rồi!'],
@@ -574,36 +641,36 @@
       'match.initial': ['{word} bắt đầu bằng chữ {letter}! Một đôi rồi!'],
       'match.math': ['{expr} bằng {num}! Đúng rồi!', 'Đúng rồi! {expr} bằng {num}!'],
       'match.any': ['Một đôi rồi!', 'Giống nhau rồi! Hoan hô!', 'Bé tìm được một đôi!', 'Đúng một đôi rồi!',
-        'Hai thẻ giống nhau! Giỏi quá!'],
+        'Hai vỏ sò giống nhau! Giỏi quá!'],
 
       'mismatch.two': ['{A} và {B}. Mình xem lại nhé!', '{A} và {B}. Bé nhớ kỹ nhé!',
         '{A} và {B}! Bé thử tiếp nào!'],
       'mismatch.home': ['{A} và {B}. {animal} sống ở đâu nhỉ?', '{A} và {B}. Mình tìm nhà cho {animal} nhé!'],
-      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai thẻ đó nhé!', 'Hì, bé thử thẻ khác nào!',
+      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai vỏ sò đó nhé!', 'Hì, bé thử vỏ sò khác nào!',
         'Suýt nữa thôi! Thử tiếp nhé!', 'Không sao đâu, thử lại nhé!', 'Bé nghĩ thêm chút nữa nhé!'],
-      'miss': ['Bé chạm vào một thẻ nhé!', 'Thẻ ở trên này nè bé!', 'Bé thử lật một thẻ nào!',
-        'Chạm vào thẻ để lật nhé!', 'Lật một thẻ kẹo nào bé ơi!'],
+      'miss': ['Bé chạm vào một vỏ sò nhé!', 'Vỏ sò ở trên này nè bé!', 'Bé thử mở một vỏ sò nào!',
+        'Chạm vào vỏ sò để mở nhé!', 'Mở một vỏ sò nào bé ơi!'],
 
       'reward.star': ['Ngôi sao lấp lánh!', 'Nhìn kìa, một ngôi sao nhỏ!'],
-      'reward.light': ['Thẻ sáng lấp lánh rồi!', 'Nhìn kìa, ánh vàng kẹo ngọt!'],
-      'reward.bloom': ['Nhìn kìa, cây kẹo mút nhỏ mọc lên!', 'Bụp! Kẹo mút ngon quá!'],
+      'reward.light': ['Vỏ sò sáng lấp lánh rồi!', 'Nhìn kìa, ánh ngọc trai vàng óng!'],
+      'reward.bloom': ['Nhìn kìa, hải quỳ nhỏ mọc lên!', 'Bụp! Bong bóng ngọc trai bay lên!'],
       'say.countDone': '{num}! {num} {dots}!',
 
-      'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Ngọt ngào quá!', 'Hay lắm!'],
+      'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Lấp lánh quá!', 'Hay lắm!'],
       'great': ['Bé {child} giỏi quá!', 'Hoan hô bé {child}!', 'Bé tìm được hết các đôi rồi!',
         'Bé tìm giỏi quá!', 'Hoan hô, tìm hết rồi!', 'Bé thông minh quá!'],
-      'cheer': ['Thẻ nào cũng lấp lánh!', 'Hoan hô! Cả cửa hàng kẹo sáng rực rồi!', 'Giỏi quá, {child}! Thẻ nào cũng lấp lánh!',
-        'Lấp lánh quá! Bé tìm hết rồi!', 'Cả Làng Kẹo reo hò cho bé đó!'],
-      'backflip': ['Lộn nhào nè! Ta-đa!', 'Vút! Suri lộn một vòng!', 'Hoan hô! Lộn vòng nè!', 'Suri vui quá, lộn một vòng!',
+      'cheer': ['Vỏ sò nào cũng lấp lánh!', 'Hoan hô! Cả rạn san hô sáng rực rồi!', 'Giỏi quá, {child}! Vỏ sò nào cũng lấp lánh!',
+        'Ngọc trai lấp lánh! Bé tìm hết rồi!', 'Các bạn dưới biển reo hò cho bé đó!'],
+      'backflip': ['Lộn nhào dưới nước nè! Ta-đa!', 'Vút! Suri lộn một vòng!', 'Hoan hô! Lộn vòng nè!', 'Suri vui quá, lộn một vòng!',
         'Bé {child} xem nè! Suri lộn nhào!'],
-      'swing': ['Vèo! Tới cửa hàng mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang cửa hàng mới nhé!',
-        'Bé {child} ơi, sang cửa hàng mới nào!', 'Vù! Bóng bay kẹo bông bay lên nào!'],
-      'walk': ['Vèo! Tới cửa hàng mới nào!', 'Bám chắc nhé! Bay lên nào!', 'Mình đu sang cửa hàng mới nhé!',
-        'Bé {child} ơi, sang cửa hàng mới nào!', 'Vù! Bóng bay kẹo bông bay lên nào!'],
-      'hint': ['Nhìn nè! Hai thẻ này đang sáng.', 'Bé thử hai thẻ lấp lánh nhé!', 'Suri gợi ý nè: nhìn hai thẻ này!',
-        'Suri giúp bé nhé, nhìn đây!', 'Thẻ đang lắc lư đó bé!'],
-      'idle': ['Bé ơi, lật thẻ tiếp nào!', 'Bé chạm vào một thẻ nhé!', 'Suri đang chờ bé nè!', 'Đến lượt bé rồi đó!',
-        'Bé {child} ơi, mình chơi tiếp nhé!', 'Các thẻ kẹo đang chờ bé nè!'],
+      'swing': ['Vèo! Cá đuối chở mình tới rạn san hô mới nào!', 'Bám chắc nhé! Mình lướt đi nào!', 'Mình sang rạn san hô mới nhé!',
+        'Bé {child} ơi, sang rạn san hô mới nào!', 'Vù! Bạn cá đuối tới rồi!'],
+      'walk': ['Vèo! Cá đuối chở mình tới rạn san hô mới nào!', 'Bám chắc nhé! Mình lướt đi nào!', 'Mình sang rạn san hô mới nhé!',
+        'Bé {child} ơi, sang rạn san hô mới nào!', 'Vù! Bạn cá đuối tới rồi!'],
+      'hint': ['Nhìn nè! Hai vỏ sò này đang sáng.', 'Bé thử hai vỏ sò lấp lánh nhé!', 'Suri gợi ý nè: nhìn hai vỏ sò này!',
+        'Suri giúp bé nhé, nhìn đây!', 'Vỏ sò đang lắc lư đó bé!'],
+      'idle': ['Bé ơi, mở vỏ sò tiếp nào!', 'Bé chạm vào một vỏ sò nhé!', 'Suri đang chờ bé nè!', 'Đến lượt bé rồi đó!',
+        'Bé {child} ơi, mình chơi tiếp nhé!', 'Các vỏ sò đang chờ bé nè!'],
 
       'talk.intro': 'Giờ trò chuyện! Suri hỏi bé nhé.',
       'talk.colors': '{thing} này màu gì nhỉ?',
@@ -621,18 +688,19 @@
       'talk.add': 'Kết quả là bao nhiêu nào?',
       'talk.sub': 'Kết quả là bao nhiêu nào?',
       'talk.oddeven': 'Số này chẵn hay lẻ nhỉ?',
-      'talk.right': ['Đúng rồi! Bé giỏi quá!', 'Chính xác! Hoan hô!', 'Oa, bé biết rồi!', 'Đúng luôn! Ngọt ngào quá!',
+      'talk.right': ['Đúng rồi! Bé giỏi quá!', 'Chính xác! Hoan hô!', 'Oa, bé biết rồi!', 'Đúng luôn! Lấp lánh quá!',
         'Bé thông minh quá!', 'Đúng rồi, bé {child} ơi!'],
       'talk.wrong': 'Là {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.a': 'Là {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.animal': 'Là {answer} đó! Bé cố gắng lắm!',
-      'talk.wrong.home': 'Chú {friend} sống {where} đó! Bé cố gắng lắm!',
+      'talk.wrong.home': '{friend} sống {where} đó! Bé cố gắng lắm!',
+      'talk.wrong.homeEggs': '{friend} đẻ trứng {where} đó! Bé cố gắng lắm!',
       'talk.wrong.size': 'Bạn này {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.letter': 'Là chữ {letter} đó! Bé cố gắng lắm!',
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
 
       'session.done': ['Bé làm xong hết rồi! {stars} ngôi sao! Hoan hô!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Cả Làng Kẹo lấp lánh! {stars} ngôi sao!']
+        'Cả rạn san hô lấp lánh! {stars} ngôi sao!']
     }
   };
   // required params → fallback key when one is missing (checked AFTER derived params are filled in)
@@ -644,6 +712,7 @@
     'flip.expr': ['expr'], 'flip.word': ['word'],
     'match.color': ['name'], 'match.thing': ['color', 'thing', 'things'], 'match.colorMix': ['A', 'B', 'color'],
     'match.shape': ['name', 'plural'], 'match.animal': ['name', 'plural'], 'match.home': ['friend', 'where'],
+    'match.homeEggs': ['friend', 'where'], 'talk.wrong.homeEggs': ['friend', 'where'],
     'match.size': ['beast'], 'match.count': ['num', 'dots', 'counted'], 'match.number': ['num'],
     'match.oddeven': ['num', 'dots', 'parity'], 'match.letter': ['letter'], 'match.lower': ['letter', 'lower'],
     'match.initial': ['word', 'letter'], 'match.math': ['expr', 'num'],
@@ -653,7 +722,7 @@
   };
   var FALLBACK = { 'talk.animals': 'talk.animalsAny', 'talk.homes': 'talk.homesAny', 'talk.colors': 'talk.colorsAny',
     'say.countDone': 'praise', 'mismatch.two': 'wrong', 'mismatch.home': 'mismatch.two', 'flip.shapeColor': 'flip.shape',
-    'talk.wrong.home': 'talk.wrong.a' };
+    'talk.wrong.home': 'talk.wrong.a', 'match.homeEggs': 'match.home', 'talk.wrong.homeEggs': 'talk.wrong.home' };
   ['flip.color', 'flip.thing', 'flip.shape', 'flip.animal', 'flip.home', 'flip.number', 'flip.letter', 'flip.capital',
     'flip.small', 'flip.expr', 'flip.word'].forEach(function (k) { FALLBACK[k] = 'praise'; });
   ['match.color', 'match.thing', 'match.colorMix', 'match.shape', 'match.animal', 'match.home', 'match.size', 'match.count',
@@ -755,6 +824,10 @@
       else if (!out.thing && thingOf(parts[i])) out.thing = parts[i];
     }
     return out;
+  }
+  function homePhrase(lang, h) {                  // "a rock cave" / "the coral" / "a nest"; vi "hang đá"
+    if (lang === 'vi') return NAMES.vi.home[h];
+    return HOME_PHRASE_EN[h] || anFix('a ' + NAMES.en.home[h]);
   }
   function thingPhrase(lang, thing, color) {      // "a red butterfly" / "con bướm màu đỏ"; no colour: "a kite" / "con diều"
     if (lang === 'vi') return NAMES.vi.thing[thing] + (color ? ' ' + NAMES.vi.color[color] : '');
@@ -1074,11 +1147,16 @@
   I18N.raw = function (lang, key) { return STR[L(lang)][key]; };
   I18N.setChild = function (nm) { I18N.child = nm ? String(nm).trim().slice(0, 24) : ''; };
   I18N.TOPICS = TOPICS.slice();
-  I18N.ANIMALS = ANIMALS.slice();
-  I18N.HOMES = HOMES.slice();
-  I18N.HOME_OF = HOME_OF;
+  I18N.SEA = SEA.slice();                 // this game's sea friends (topics animals / size / homes)
+  I18N.SEA_HOMES = SEA_HOMES;             // octopus → cave …
+  I18N.SEA_THINGS = SEA_THINGS.slice();   // this game's colour things
+  I18N.LAND_ANIMALS = LAND_ANIMALS.slice();
+  I18N.LAND_HOME_OF = LAND_HOME_OF;
+  I18N.ANIMALS = ANIMALS.slice();         // every nameable animal (land + sea)
+  I18N.HOMES = HOMES.slice();             // every nameable home (land + sea)
+  I18N.HOME_OF = HOME_OF;                 // sea home wins (fish → coral)
   I18N.ANIMAL_OF_HOME = ANIMAL_OF;
-  I18N.THINGS = THINGS.slice();
+  I18N.THINGS = THINGS.slice();           // every nameable colour thing (sea + older)
   I18N.CRITTERS = CRITTERS.slice();
   I18N.NAME_KINDS = NAME_KINDS.slice();
   I18N.PARAMS = NEEDS;           // required params per key (for tests)
@@ -1086,7 +1164,7 @@
   I18N.LETTER_VI = LETTER_VI;
   I18N.WORD_LIST = WORD_LIST;
 
-  // ---------------------------------------------------------------- cards → meaning
+  // ---------------------------------------------------------------- clams (internal: cards) → meaning
   // sem = { k: 'color'|'shape'|'animal'|'home'|'dots'|'number'|'letter'|'expr'|'word'|'parity'|null, … }
   function semOf(kind, value, face, ctx, size) {
     face = (face && typeof face === 'object') ? face : {};
@@ -1214,7 +1292,7 @@
   function ctxOf(ev, lang) {
     return { topic: ev.topic || (ev.round && ev.round.topic) || null, parity: ev.parity, animal: ev.animal, lang: lang };
   }
-  // the two cards of a match / mismatch event, as sems (0, 1 or 2 entries)
+  // the two clams of a match / mismatch event, as sems (0, 1 or 2 entries)
   function twoCards(ev, lang) {
     var ctx = ctxOf(ev, lang), out = [];
     var A = null, B = null;
@@ -1241,7 +1319,7 @@
       case 'animal':
         if (vi) return NAMES.vi.animal[s.animal] + (s.size ? ' ' + NAMES.vi.size[s.size] : '');
         return 'a ' + (s.size ? NAMES.en.size[s.size] + ' ' : '') + NAMES.en.animal[s.animal];
-      case 'home': return vi ? NAMES.vi.home[s.home] : 'a ' + NAMES.en.home[s.home];
+      case 'home': return homePhrase(lang, s.home);
       case 'dots': return numberName(lang, s.n) + ' ' + dotWord(lang, s.n);
       case 'number': return vi ? 'số ' + numberName(lang, s.n) : numberName(lang, s.n);
       case 'letter':
@@ -1275,7 +1353,7 @@
     return capFirst(head + ' ' + dotWord(lang, n) + '!');
   }
 
-  // The picture on the card that flipped over: `flip` and `tap` events { nameKind, nameValue, face, topic? }
+  // The picture inside the clam that opened: `flip` and `tap` events { nameKind, nameValue, face, topic? }
   I18N.sayFlip = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
@@ -1292,7 +1370,7 @@
         var nm = lang === 'vi' ? phrase(lang, s) : (s.size ? NAMES.en.size[s.size] + ' ' : '') + NAMES.en.animal[s.animal];
         return I18N.t(lang, 'flip.animal', { name: nm }, rng);
       }
-      case 'home': return I18N.t(lang, 'flip.home', { name: NAMES[lang].home[s.home] }, rng);
+      case 'home': return I18N.t(lang, 'flip.home', { name: homePhrase(lang, s.home) }, rng);
       case 'dots': return countLine(lang, s.n);
       case 'number': return I18N.t(lang, 'flip.number', { num: numberName(lang, s.n) }, rng);
       case 'letter':
@@ -1328,12 +1406,13 @@
     var n = dots ? dots.n : numb ? numb.n : null;
     var odd = topic === 'oddeven' || (dots && dots.parity) || (numb && numb.parity) || par ||
       ev.parity === 'odd' || ev.parity === 'even';
-    // homes: "The dog lives in the kennel!"
+    // homes: "The octopus lives in a rock cave!" · turtle: "The turtle lays her eggs on the sandy beach!"
     var evHome = homeOf(rawVal(ev.home)), evAnimal = animalOf(rawVal(ev.animal));
     if (home || evHome || (topic === 'homes' && (animal || evAnimal))) {
-      var ha = (animal && animal.animal) || evAnimal || (home && ANIMAL_OF[home.home]) || (evHome && ANIMAL_OF[evHome]);
-      var hh = (home && home.home) || evHome || (ha && HOME_OF[ha]);
-      if (ha && hh) return I18N.t(lang, 'match.home', { animal: ha, home: hh }, rng);
+      var hh = (home && home.home) || evHome;
+      var ha = (animal && animal.animal) || evAnimal || (hh && ANIMAL_OF[hh]);
+      if (!hh && ha) hh = HOME_OF[ha];
+      if (ha && hh) return I18N.t(lang, HOME_KEY[hh] || 'match.home', { animal: ha, home: hh }, rng);
     }
     // add / sub: "Two plus three is five!"
     if (expr) {
@@ -1387,7 +1466,7 @@
     return I18N.t(lang, 'match.any', null, rng);
   };
 
-  // `mismatch` event: "A red butterfly and a blue kite. Let's look again!" — names both cards, never negative.
+  // `mismatch` event: "A red fish and a blue boat. Let's look again!" — names both clams, never negative.
   I18N.sayMismatch = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
@@ -1433,7 +1512,7 @@
     return I18N.t(lang, 'say.countDone', { n: c }, rng);
   };
 
-  // Back-compat aliases for Kitten-style callers: a `correct` → the card's picture; a `wrong` → the mismatch line.
+  // Back-compat aliases for Kitten-style callers: a `correct` → the clam's picture; a `wrong` → the mismatch line.
   I18N.sayCorrect = function (lang, ev, rng) { return I18N.sayFlip(lang, ev, rng); };
   I18N.sayWrong = function (lang, ev, rng) { return I18N.sayMismatch(lang, ev, rng); };
 
@@ -1445,7 +1524,7 @@
     if (kind === 'home') {
       var h = homeOf(value);
       if (!h) return I18N.t(lang, 'talk.wrong', { answer: String(value) });
-      return I18N.t(lang, 'talk.wrong.home', { animal: ANIMAL_OF[h], home: h, answer: ans.answer });
+      return I18N.t(lang, TALK_HOME_KEY[h] || 'talk.wrong.home', { animal: ANIMAL_OF[h], home: h, answer: ans.answer });
     }
     if (kind === 'animal' || kind === 'size' && animalIn(value)) {
       var a = animalIn(value);
@@ -1475,7 +1554,9 @@
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 plus $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 minus $2')
         .replace(/\s=\s/g, ' equals ');
       s = s.replace(/\bTa-da\b/g, 'Ta da').replace(/\bBrrr\b/g, 'Brr')
-        .replace(/\b([Tt])weet-tweet\b/g, '$1weet tweet');                  // bluebird: two words, not "tweet minus tweet"
+        .replace(/\b([Tt])weet-tweet\b/g, '$1weet tweet')                   // two words, not "tweet minus tweet"
+        .replace(/\b([Cc])lick-clack\b/g, '$1lick clack')                   // hermit crab
+        .replace(/\bLoop-de-loop\b/g, 'Loop de loop');                     // seahorse
     } else {
       s = s.replace(RE_VI_LETTER, function (m, w, ch) { return w + ' ' + (LETTER_VI[ch.toUpperCase()] || ch.toLowerCase()); });
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 cộng $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 trừ $2')

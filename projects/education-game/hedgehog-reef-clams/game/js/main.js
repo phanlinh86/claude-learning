@@ -257,8 +257,14 @@
       case 'peek': SC.Audio.play('peek'); if (!SC.Voice || !SC.Voice.isSpeaking()) speak(T('peek')); break;   // never a backlog
       case 'hide': if (!SC.Voice || !SC.Voice.isSpeaking()) speak(T('hide')); break;
       case 'clack': SC.Audio.play('clack', { v: e.v }); break;
+      case 'bubbles': {   // the lid passes half-open: bubbles escape from the clam's mouth
+        const c = cardById(e.id);
+        render.burst('bubbles', e.x + (world.phase === 'scroll' ? (world.buildingDx || 0) : 0), e.y, { n: 6, w: c ? 0.4 * c.w : 40 });
+        SC.Audio.play('bubble');
+        break;
+      }
       case 'dealStart': if (world.round === 0 && quiet()) speak(T('deal')); break;   // Suri deals the first shelf of a chapter
-      case 'deal': SC.Audio.play('deal'); break;                                      // a card flicked off Suri's deck
+      case 'deal': SC.Audio.play('deal'); break;                                      // a clam starts sinking from the surface
       case 'land': {   // a stone lands on its ledge: a puff of sand and a soft stony thud
         const c = cardById(e.id);
         render.burst('dust', e.x + (world.phase === 'scroll' ? (world.buildingDx || 0) : 0), e.y, { hard: !!e.hard, w: c ? c.w : 110 });

@@ -10,12 +10,15 @@
   ['suri_title', 'ptero', 'ptero_flap', 'ptero_baby', 'ptero_baby_flap', 'trike', 'trike_hop', 'dragonfly'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
   const ANIMALS = ['dog', 'cat', 'bird', 'fish', 'bee', 'rabbit', 'duck', 'hen', 'spider'];
   const HOMES = ['kennel', 'basket', 'nest', 'bowl', 'hive', 'hutch', 'pond', 'coop', 'web'];
-  ANIMALS.forEach(a => { files['animal_' + a] = D + 'items/animal_' + a + '.svg'; });
+  const SEA = ['octopus', 'crab', 'seahorse', 'starfish', 'turtle'];
+  const SEA_HOMES = ['cave', 'shell', 'coral', 'seagrass', 'rockpool', 'beach'];
+  ANIMALS.concat(SEA).forEach(a => { files['animal_' + a] = D + 'items/animal_' + a + '.svg'; });
+  SEA_HOMES.forEach(f => { files['home_' + f] = D + 'items/home_' + f + '.svg'; });
   HOMES.forEach(f => { files['home_' + f] = D + 'items/home_' + f + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
-  ['spring', 'summer', 'autumn', 'winter'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
+  ['morning', 'noon', 'sunset', 'night'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
   ['sun', 'moon', 'cloud1', 'cloud2', 'cloud3', 'log'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });
-  ['petal_a', 'petal_b', 'leaf_a', 'leaf_b', 'pollen', 'snow', 'dragonfly_s', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b']
+  ['petal_a', 'petal_b', 'leaf_a', 'leaf_b', 'pollen', 'snow', 'dragonfly_s', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'bubble', 'plankton', 'firefly']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 
   function loadImage(src) {

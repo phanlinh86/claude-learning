@@ -13,8 +13,8 @@
   const easeOutBack = t => { const c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   const LA = () => SC.ClamArt;
   const KA = () => SC.SuriArt;
-  const MOODS = ['spring', 'summer', 'autumn', 'winter'];
-  const FLOOR = { spring: '#D6C4AE', summer: '#DCC694', autumn: '#D4B998', winter: '#C9D3E0' };
+  const MOODS = ['morning', 'noon', 'sunset', 'night'];
+  const FLOOR = { morning: '#D6CBA7', noon: '#DAC8A4', sunset: '#DDC5A1', night: '#7F898E' };
   const CANDY = ['red', 'pink', 'purple', 'blue', 'green', 'orange', 'yellow'];
   // the lollipop's colour: the pair's own colour on colour cards, otherwise a candy colour fixed per pair key
   const candyColour = c => (c.face && c.face.color) || CANDY[[...String(c.key || c.id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % CANDY.length];
@@ -145,6 +145,7 @@
         }
         g.restore();
       }
+      this._surface(amb);
       this._particles(weather.particles, 'sky');
     }
     _layer(name, w, h, y, off) {
@@ -176,21 +177,63 @@
       }
       this._layer('mid_' + m, 1200 * k, 360 * k, gy - 26 - 360 * k, scroll * 0.4);
       const rays = num(amb.rays, 0);
-      if (rays > 0.01) {   // noon sunbeams through the canopy
+      if (rays > 0.01) {   // light shafts slanting down from the surface, gently swaying (DESIGN §8)
+        const rc = /^#[0-9a-f]{6}$/i.test(amb.raysColor || '') ? amb.raysColor : '#FFF4C8';
+        const R0 = parseInt(rc.slice(1, 3), 16), G0 = parseInt(rc.slice(3, 5), 16), B0 = parseInt(rc.slice(5, 7), 16);
+        const n = W > 1100 ? 6 : 5;
         g.save(); g.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 4; i++) {
-          const x0 = W * (0.15 + i * 0.24) + Math.sin(this.time * 0.2 + i) * 20, w0 = 50 + 30 * hash(i + 1);
-          const al = rays * (0.05 + 0.03 * Math.sin(this.time * 0.6 + i * 1.7));
+        for (let i = 0; i < n; i++) {
+          const x0 = W * (-0.05 + i / (n - 0.6)) + Math.sin(this.time * 0.25 + i * 1.3) * 26, w0 = 40 + 50 * hash(i + 1);
+          const al = rays * (0.07 + 0.035 * Math.sin(this.time * 0.7 + i * 1.7));
           const gr = g.createLinearGradient(0, 0, 0, gy);
-          gr.addColorStop(0, `rgba(255,244,200,${al})`); gr.addColorStop(1, 'rgba(255,244,200,0)');
+          gr.addColorStop(0, `rgba(${R0},${G0},${B0},${al})`); gr.addColorStop(0.7, `rgba(${R0},${G0},${B0},${al * 0.35})`); gr.addColorStop(1, `rgba(${R0},${G0},${B0},0)`);
           g.fillStyle = gr;
-          g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + w0, 0); g.lineTo(x0 + w0 + 160, gy); g.lineTo(x0 + 70, gy); g.closePath(); g.fill();
+          const sl = 0.32 * gy;
+          g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + w0, 0); g.lineTo(x0 + w0 * 2.2 + sl, gy); g.lineTo(x0 + sl, gy); g.closePath(); g.fill();
         }
         g.restore();
       }
       this._layer('ground_' + m, 1200 * k, 260 * k, gy - 30 - 40 * k, scroll);
       const fillY = gy - 30 + 220 * k;
       if (fillY < this.H) { g.fillStyle = FLOOR[m]; g.fillRect(0, fillY - 1, W, this.H - fillY + 1); }
+      this._caustics(gy, num(amb.caustics, 0), scroll);
+    }
+    _caustics(gy, cs, scroll) {   // dancing net of light on the sand (noon strongest)
+      if (cs < 0.02) return;
+      const g = this.g, W = this.W, H = this.H, t = this.time, y0 = gy - 40;
+      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+      g.strokeStyle = `rgba(255,255,235,${0.16 * cs})`;
+      const step = 46;
+      for (let row = 0; y0 + row * 22 < H; row++) {
+        const y = y0 + row * 22, persp = 0.6 + 0.4 * row / 6;
+        g.lineWidth = 2 + persp * 1.5;
+        g.beginPath();
+        for (let x = -step; x < W + step; x += step * persp) {
+          const ph = (x + scroll * 0.9) * 0.05 + row * 1.7;
+          const yy = y + Math.sin(ph + t * 1.6) * 6 + Math.sin(ph * 0.6 - t * 1.1) * 4;
+          const xx = x + Math.sin(t * 0.9 + row + x * 0.01) * 8;
+          if (x === -step) g.moveTo(xx, yy); else g.quadraticCurveTo(xx - step * 0.25 * persp, yy - 7 * Math.sin(ph * 1.3 + t), xx, yy);
+        }
+        g.stroke();
+      }
+      g.restore();
+    }
+    _surface(amb) {   // the water surface: a bright wavy shimmer band along the very top
+      const sf = num(amb.surface, 0); if (sf < 0.02) return;
+      const g = this.g, W = this.W, t = this.time, night = num(amb.night, 0);
+      const gr = g.createLinearGradient(0, 0, 0, 70);
+      gr.addColorStop(0, `rgba(255,255,255,${(0.32 - 0.16 * night) * sf})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, 70);
+      g.save(); g.strokeStyle = `rgba(255,255,255,${(0.5 - 0.25 * night) * sf})`; g.lineWidth = 2.5;
+      for (let k2 = 0; k2 < 2; k2++) {
+        g.beginPath();
+        for (let x = 0; x <= W + 20; x += 20) {
+          const y = 10 + k2 * 12 + Math.sin(x * 0.025 + t * (1.4 + k2 * 0.5)) * 3 + Math.sin(x * 0.011 - t * 0.8) * 2;
+          if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.globalAlpha = k2 ? 0.5 : 1; g.stroke();
+      }
+      g.restore();
     }
 
     /* ---------- the round ---------- */
@@ -223,7 +266,7 @@
       const tree = B.building || DEF_TREE;
       const amb = this._amb || {};
       const cheer = frozen ? 1 : num(w.cheer, 0);
-      const night = 0;
+      const night = this._mood === 3 ? 0.6 : 0;
       g.fillStyle = 'rgba(20,18,50,.22)'; g.beginPath(); g.ellipse(r.x + r.w / 2, r.y + r.h, r.w * 0.55, 10, 0, 0, TAU); g.fill();
       if (art.drawTree) art.drawTree(g, r, tree, { light: frozen ? 0.5 : cheer, t: this.time, night, season: this._mood, sway: 0 });
       if (cheer > 0.01 && art.drawGarland) {
@@ -272,7 +315,7 @@
       g.restore();
       // the lollipop pops up out of the shelf (shelf-fixed), drawn after the card so its head reads
       const bloom = frozen ? num(c.bloom, c.state === 'matched' ? 1 : 0) : num(ip(c, 'bloom', a), 0);
-      if (bloom > 0.01 && art && art.drawFern) art.drawFern(g, px + 0.40 * c.w, py, 0.6 * c.h, bloom, this._mood, candyColour(c), this.time);
+      if (bloom > 0.01 && art && art.drawFern) art.drawFern(g, px + 0.42 * c.w, py, 0.6 * c.h, bloom, this._mood, candyColour(c), this.time);
       if (!frozen) this._leafRects.push({ x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h });
     }
     _pteroBaby(p, a) {   // 128 box, feet (64, 120), drawn 96 px
@@ -361,6 +404,12 @@
         g.restore();
       }
       g.restore();
+      {   // a little stream of air bubbles from the top of Suri's bubble helmet (DESIGN §3)
+        const hc = (Hd.helmet || [96, 92, 82]);
+        const ht = toWorld(sk.x + (hc[0] - Hd.joint[0]) * hs * 0.3, sk.y + (hc[1] - hc[2] - Hd.joint[1]) * hs);
+        this._helmetT = (this._helmetT || 0) - (o.dt || 0);
+        if (this._helmetT <= 0 && w.phase !== 'scroll') { this._helmetT = 1.3 + Math.random() * 1.4; this.burst('bubbles', ht.x + 4, ht.y, { n: 2 + (Math.random() * 2 | 0), w: 10, small: true }); }
+      }
       // the pointing arm (screen angle), drawn last; clamp so the hand never lands on a leaf
       if (ka && ka.drawArm) {
         const own = Math.abs(flip) > 0.05 || G.shX == null || !G.armLen;
@@ -480,7 +529,7 @@
       const L = w.layout, W = this.W, H = this.H, portrait = H > W;
       const cw = portrait ? 104 : 88;
       const cx = portrait ? W * 0.64 : W - L.ins.right - Math.max(200, W * 0.18);
-      const faces = [{ kind: 'color', value: 'red', color: 'red', obj: 'butterfly' }, { kind: 'animal', value: 'rabbit', sprite: 'animal_rabbit' }, { kind: 'shape', value: 'star', shape: 'star', color: 'blue' }];
+      const faces = [{ kind: 'color', value: 'red', color: 'red', obj: 'fish' }, { kind: 'animal', value: 'octopus', sprite: 'animal_octopus' }, { kind: 'shape', value: 'star', shape: 'star', color: 'blue' }];
       const opens = [0, 1, 2].map(i => {
         const ph = (this.time * 0.3 + i / 3) % 1;
         if (ph < 0.14) return easeOutBack(ph / 0.14);
@@ -507,7 +556,7 @@
       const L = w.layout, W = this.W, H = this.H, t = this.time, portrait = H > W;
       const all = w.collected || [], col = [];
       for (let i = 0; i < Math.min(5, all.length); i++) col.push(all[Math.floor((i + 0.5) * all.length / Math.min(5, all.length))]);
-      const faces = col.length ? col.map(p => p.faceA) : [{ kind: 'color', value: 'red', color: 'red', obj: 'balloon' }, { kind: 'animal', value: 'rabbit', sprite: 'animal_rabbit' }, { kind: 'shape', value: 'heart', shape: 'heart', color: 'purple' }];
+      const faces = col.length ? col.map(p => p.faceA) : [{ kind: 'color', value: 'red', color: 'red', obj: 'starfish' }, { kind: 'animal', value: 'seahorse', sprite: 'animal_seahorse' }, { kind: 'shape', value: 'heart', shape: 'heart', color: 'purple' }];
       const compact = !!(o && o.compact);
       const hgt = Math.min(H * (compact ? 0.5 : 0.3), 400);
       const lh = Math.min(portrait ? 230 : 180, hgt * 0.6);   // Bao's body height
@@ -587,7 +636,10 @@
         for (let i = 0; i < 5; i++) fx.push({ k: 'p', sprite: 'puff', x: x + (R() - 0.5) * 40, y: y - 6, vx: (R() - 0.5) * 110, vy: -20 - R() * 30, g: 40, t: 0, life: 0.45, size: 20 + R() * 10, rot: R() * TAU, vr: 0, grow: 1.5, a0: 0.6 });
       } else if (type === 'dust') {   // a stone lands: a soft sand puff on both sides of the contact point
         const n = opt.hard ? 6 : 3, wd = opt.w || 100;
-        for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1; fx.push({ k: 'p', sprite: 'puff', x: x + sd * (0.18 + R() * 0.22) * wd, y: y - 4, vx: sd * (40 + R() * 70), vy: -15 - R() * 30, g: 30, t: 0, life: 0.5 + R() * 0.15, size: (opt.hard ? 22 : 15) + R() * 10, rot: R() * TAU, vr: 0, grow: 1.6, a0: 0.55 }); }
+        for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1; fx.push({ k: 'p', sprite: 'puff', tint: '#EADBB8', x: x + sd * (0.18 + R() * 0.22) * wd, y: y - 4, vx: sd * (40 + R() * 70), vy: -15 - R() * 30, g: 30, t: 0, life: 0.5 + R() * 0.15, size: (opt.hard ? 22 : 15) + R() * 10, rot: R() * TAU, vr: 0, grow: 1.6, a0: 0.55 }); }
+      } else if (type === 'bubbles') {   // bubbles out of an opening clam / Suri's helmet: rise with a wobble
+        const n = opt.n || 6, wd = opt.w || 40;
+        for (let i = 0; i < n; i++) fx.push({ k: 'p', sprite: 'bubble', x: x + (R() - 0.5) * wd, y: y - R() * 8, vx: (R() - 0.5) * 20, vy: -70 - R() * 70, g: -30, drag: 0.4, t: 0, life: 1.0 + R() * 0.8, size: (opt.small ? 7 : 9) + R() * (opt.small ? 6 : 12), rot: 0, vr: 0, sway: R() * TAU, wob: 1 });
       } else if (type === 'sparkle') {
         for (let i = 0; i < 10; i++) { const an = R() * TAU, sp = 60 + R() * 160; fx.push({ k: 'p', sprite: 'sparkle', x, y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 60, g: 60, t: 0, life: 0.8, size: 18 + R() * 12, rot: 0, vr: 4 }); }
       } else if (type === 'star') {
@@ -656,7 +708,16 @@
           gr.addColorStop(0, `rgba(230,255,140,${0.45 * p.alpha})`); gr.addColorStop(1, 'rgba(230,255,140,0)');
           g.fillStyle = gr; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r); g.restore();
         }
-        this._sprite(p.sprite === 'star' ? 'pstar' : p.sprite, p.x, p.y, p.size, p.rot || 0, p.alpha, null, p.flipX === -1);
+        if (p.sprite === 'plankton') {   // bioluminescent glow
+          g.save(); g.globalCompositeOperation = 'lighter';
+          const r = p.size * 1.6, gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          gr.addColorStop(0, `rgba(150,255,240,${0.4 * p.alpha})`); gr.addColorStop(1, 'rgba(150,255,240,0)');
+          g.fillStyle = gr; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r); g.restore();
+        }
+        const upright = p.sprite === 'leaf_a' || p.sprite === 'leaf_b' || p.sprite === 'dragonfly_s' || p.sprite === 'bubble';
+        const fl = (p.sprite === 'leaf_a' || p.sprite === 'leaf_b') ? (p.flipX === -1 || (p.flipX == null && num(p.vx, 0) < 0)) : p.flipX === -1;
+        if (p.color && p.sprite === 'puff') { this._tinted('puff', p.color, p.x, p.y, p.size, p.rot || 0, p.alpha); continue; }
+        this._sprite(p.sprite === 'star' ? 'pstar' : p.sprite, p.x, p.y, p.size, upright ? 0 : (p.rot || 0), p.alpha, null, fl);
       }
     }
 

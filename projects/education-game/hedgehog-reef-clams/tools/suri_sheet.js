@@ -1,8 +1,9 @@
-// Contact sheets for Suri the penguin + cotton-candy balloons + critters + UI (artist A).
+// Contact sheets for Suri the hedgehog (bubble helmet) + manta ray + critters + UI (artist A).
 // Usage (from the game folder): node tools/suri_sheet.js [gameDir] [outDir]   (defaults: . and docs/art)
 // Composites Suri exactly as render.js does: seat line → tail (code) → body svg (feet anchor) → head svg at the socket
-// (joint anchor, tilted) → right flipper (code, last). Backgrounds: light cream, spring grass, dark.
-// Also: balloons (ptero, string from its feet anchor), bluebird (ptero_baby), candy lamb (trike), lollipop butterfly (dragonfly) at in-game size and large, stars, icon, title.
+// (joint anchor, tilted) → right arm (code, last). Backgrounds: light aqua, sand, dark navy (night water).
+// Also: manta ray (ptero, kelp rope from its feet anchor), puffer fish (ptero_baby), hermit crab (trike), seahorse (dragonfly)
+// at in-game size and large, stars, icon, title.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -21,7 +22,7 @@ const art = fs.readFileSync(path.join(ROOT, 'game/js/suri_art.js'), 'utf8');
 const page = `<html><body style="margin:0;background:#555"><canvas id="c"></canvas><script>${art}</script><script>
 const IM = ${JSON.stringify(imgs)};
 const L = {};
-const BGS = ['#F1E4C6', '#C9E7B8', '#24284F'];
+const BGS = ['#E4F4F1', '#EADBB8', '#16324A'];
 const HEADS_ = ${JSON.stringify(HEADS)};
 Promise.all(Object.keys(IM).map(k => new Promise(r => { const i = new Image(); i.onload = r; i.onerror = r; i.src = IM[k]; L[k] = i; }))).then(go);
 const LA = () => SC.SuriArt;
@@ -141,9 +142,9 @@ fs.writeFileSync(tmp, page);
   // ptero with the rope hanging from its documented feet anchor (red dot)
   const pt = (rel, w) => { const k = w / 256, F = [128, 158];
     return `<div style="position:relative;width:${w}px;height:${192 * k + 40 * k}px">${im(rel, w, 192 * k)}` +
-      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#FFF3DC;border:1px solid #B98A7A"></div>` +
+      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#7FA88A;border:1px solid #36574C"></div>` +
       `<div style="position:absolute;left:${F[0] * k - 3}px;top:${F[1] * k - 3}px;width:6px;height:6px;border-radius:3px;background:red"></div></div>`; };
-  const misc = ['#F1E4C6', '#C9E7B8', '#24284F'].map(bg => pan(bg,
+  const misc = ['#E4F4F1', '#EADBB8', '#16324A'].map(bg => pan(bg,
     pt('characters/ptero.svg', 120) + pt('characters/ptero_flap.svg', 120) + im('characters/ptero_baby.svg', 56, 56) +
     im('characters/ptero_baby_flap.svg', 56, 56) + im('characters/trike.svg', 138, 92) + im('characters/trike_hop.svg', 138, 92) +
     im('characters/dragonfly.svg', 64, 64) + pt('characters/ptero.svg', 256) + pt('characters/ptero_flap.svg', 256) +
@@ -159,7 +160,7 @@ fs.writeFileSync(tmp, page);
   console.log('suri_misc.png');
   const q2 = await b.newPage({ viewport: { width: 1200, height: 560 } });
   await q2.setContent(`<html><body style="margin:0">${pan('#FFFFFF', im('icon.svg', 512, 512, 'border-radius:112px') +
-    im('characters/suri_title.svg', 320, 480, 'background:#C9E7B8') + im('characters/suri_title.svg', 320, 480, 'background:#24284F'))}</body></html>`);
+    im('characters/suri_title.svg', 320, 480, 'background:#79CCD3') + im('characters/suri_title.svg', 320, 480, 'background:#16324A'))}</body></html>`);
   await q2.waitForTimeout(300);
   await q2.screenshot({ path: path.join(OUT, 'suri_icon_title.png'), fullPage: true });
   console.log('suri_icon_title.png');

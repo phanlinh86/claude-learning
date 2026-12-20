@@ -1,4 +1,4 @@
-/* Suri's Candy Cards — SC.RNG (seeded mulberry32, same style as the sister games)
+/* Suri's Clam Pairs — SC.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes SC.World,
  * SC.Content, SC.Weather and SC.Bot deterministic.
  *

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Suri's Candy Cards — high-speed playtest focused on WAITING vs PLAYING (report-only; game/ is never edited).
+// Suri's Clam Pairs — high-speed playtest focused on WAITING vs PLAYING (report-only; game/ is never edited).
 // Phase ledger per round (scroll / deal / peek+hide / play), deal cost per round and per session, the wait before the
 // child can tap, first-chapter difficulty, spammer taps during the deal and mid-flip, absent child, health.
 //   node tests/sim/pt_deal.js --n 3 --name deal_base

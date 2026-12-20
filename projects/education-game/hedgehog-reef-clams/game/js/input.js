@@ -1,11 +1,11 @@
-/* Suri's Candy Cards — SC.Input: one-finger tap-to-flip input + kid-proofing + parent hold-gate.
+/* Suri's Clam Pairs — SC.Input: one-finger tap-to-open input + kid-proofing + parent hold-gate.
  *
- * Flip where you touch: `down(x, y, ev)` fires SYNCHRONOUSLY inside pointerdown (no tap-vs-drag wait, no click delay),
- * so the world flips the card over on touch-down. The (x, y) it receives is the TOUCH POINT itself, unchanged apart
- * from the toLogical() mapping (no snapping to the card centre, no rounding): world.pointerDown(x, y) compares it with
- * the card centre to choose the flip axis (left/right side → sideways about the vertical axis, top/bottom → head-first
- * about the horizontal axis) and which edge lifts (DESIGN §1.1). Taps on Suri / a critter are resolved by
- * world.pointerDown too. move/up are still delivered (harmless for a tap game, useful for tests).
+ * Tap to open: `down(x, y, ev)` fires SYNCHRONOUSLY inside pointerdown (no tap-vs-drag wait, no click delay),
+ * so the world opens the clam on touch-down. The (x, y) it receives is the TOUCH POINT itself, unchanged apart
+ * from the toLogical() mapping (no snapping to the clam centre, no rounding): world.pointerDown(x, y) hit-tests the
+ * clam boxes (+ 10 px) and Suri / a critter with it. Every clam opens the same way on its hinge (DESIGN §1.1), so
+ * where inside the clam the finger lands no longer matters, but the exact point is still passed through.
+ * move/up are still delivered (harmless for a tap game, useful for tests).
  *
  *   const detach = SC.Input.attach(canvas, {
  *     toLogical(clientX, clientY) → {x, y},

@@ -1,4 +1,5 @@
-/* Suri's Candy Cards — SC.Voice: Suri the little candy-maker penguin talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Suri's Clam Pairs — SC.Voice: Suri the little hedgehog in her bubble diving helmet talks (Web Speech TTS) and
+ * listens (SpeechRecognition).
  *
  *   SC.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   SC.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -8,7 +9,7 @@
  *   SC.Voice.onStart = fn(text)  SC.Voice.onEnd = fn(text)   (Suri's talk frames, music ducking; text = display text)
  *   SC.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
  *   SC.Voice.log  — every line Suri said (also when muted): { t, lang, text }; mirrored to SC.debug.voiceLog
- *   SC.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech + vi "Suri" → "Ki Ki"); pure, unit-tested
+ *   SC.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech + vi "Suri" → "Su Ri"); pure, unit-tested
  *   SC.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *
  *   SC.Voice.canListen()  → bool (false when unsupported, iOS home-screen app, or permission denied this session)
@@ -40,18 +41,19 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Suri is a little penguin girl, cheerful and bright: pitch 1.25 sounds like a small child without turning into a
+  // Suri is a little hedgehog girl, cheerful and bright: pitch 1.25 sounds like a small child without turning into a
   // cartoon squeak (above ~1.3 iOS voices get squeaky and Samantha / Linh start to sound synthetic; 1.2 already
   // reads as a young girl, 1.25 adds a smile), and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85
   // Vietnamese tones get smeared (Linh drags the hỏi/ngã contours).
   var RATE = 0.9, PITCH = 1.25, MAXQ = 2, STALE_MS = 5000;
-  // The helper is "Suri" on screen in both languages. English voices (Samantha) say "KEE-kee" — right, no change.
-  // vi-VN voices see "Suri" as ONE unknown foreign word: Linh tends to read it as a single clipped syllable or
-  // with an English stress pattern, Google Tiếng Việt sometimes spells "K-I-K-I". "ki" IS a Vietnamese syllable
-  // (level tone, as in "ki lô"), so "Ki Ki" — two separate level-tone syllables, the same "KEE-kee" — is read
-  // naturally and evenly by every vi-VN voice. Only the SPOKEN text changes; "Suri’s" (en possessive) never
+  // The helper is "Suri" on screen in both languages. English voices (Samantha) say "SOO-ree" — right, no change.
+  // vi-VN voices see "Suri" as ONE unknown foreign word: Linh tends to read it with an English stress pattern or
+  // run it together into a clipped "Sủi"-like syllable, Google Tiếng Việt sometimes spells "S-U-R-I". "su" (as in
+  // "su hào", "su su") and "ri" (as in "ri rỉ") are both real level-tone Vietnamese syllables, so "Su Ri" — two
+  // separate, even syllables, the same "SOO-ree" — is read naturally by every vi-VN voice (the way Vietnamese
+  // write foreign names for children's books). Only the SPOKEN text changes; "Suri’s" (en possessive) never
   // appears in a vi line. Whole word only ("Suris" / "Surii" stay as they are).
-  var NAME_SPOKEN = { vi: [/\bSuri\b/g, 'Ki Ki'] };
+  var NAME_SPOKEN = { vi: [/\bSuri\b/g, 'Su Ri'] };
 
   var V = {
     log: [], onStart: null, onEnd: null, onListen: null,

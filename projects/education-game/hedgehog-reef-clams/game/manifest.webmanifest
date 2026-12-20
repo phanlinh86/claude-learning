@@ -1,16 +1,29 @@
 {
-  "name": "Suri's Candy Cards · Cánh Cụt Suri Lật Thẻ Kẹo",
-  "short_name": "Candy Cards",
-  "description": "Flip candy cards with Suri the little penguin and find matching pairs: colours, shapes, numbers, animals and their homes. English & Vietnamese.",
+  "name": "Suri's Clam Pairs · Nhím Suri Tìm Đôi Vỏ Sò",
+  "short_name": "Clam Pairs",
+  "description": "Open giant clams on a coral reef with Suri the little hedgehog and find matching pairs: colours, shapes, numbers, sea friends and their homes. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#BFE3F2",
-  "theme_color": "#BFE3F2",
+  "background_color": "#9ED7D3",
+  "theme_color": "#9ED7D3",
   "icons": [
-    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

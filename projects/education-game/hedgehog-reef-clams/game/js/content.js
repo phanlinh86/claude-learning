@@ -1,5 +1,8 @@
-/* Suri's Candy Cards — SC.PALETTE, SC.ANIMALS, SC.HOMES, SC.THINGS, SC.AGE_TOPICS, SC.WORDS, SC.Content
- * (pure + deterministic; DESIGN §6.1, docs/MECHANICS.md §2)
+/* Suri's Clam Pairs — SC.PALETTE, SC.SEA, SC.SEA_HOMES, SC.ANIMALS, SC.HOMES, SC.THINGS, SC.AGE_TOPICS, SC.WORDS, SC.Content
+ * (pure + deterministic; DESIGN §5, docs/MECHANICS.md §3)
+ *
+ *   Sea friends (DESIGN §5): topics animals / size / homes use SC.SEA and SC.SEA_HOMES (sprites animal_<a>, home_<h>);
+ *   the letter topics (initial) keep the land SC.ANIMALS / SC.WORDS; SC.HOMES / SC.HOME_LIST (land) stay for old callers.
  *
  *   SC.Content.makeRound(topic, { age, lang, rng, roundIndex, history, pairs?, peek? }) → round
  *        history (optional) = the summaries (round.sum) of the earlier rounds of THIS chapter, oldest first; the world
@@ -14,15 +17,15 @@
  *   pairInfo:{ <key>: { nameKind, nameValue, parity?, animal?, home?, word?, text?, lower?, obj? } },
  *   seed (uint32), sum:{ set, values } }
  *
- * Faces (what SC.ClamArt draws inside a stone's geode):
- *   color  {kind, value:c, color:c, obj}                 → SC.ClamArt.drawThing(obj, c): butterfly balloon flower kite cup boot
+ * Faces (what SC.ClamArt draws on a clam lid's pearly inner panel):
+ *   color  {kind, value:c, color:c, obj}                 → SC.ClamArt.drawThing(obj, c): fish shell starfish boat ball bucket
  *   shape  {kind, value:s, shape:s, color:c}             → a shape (circle square triangle star heart rect)
  *   animal {kind, value:a, sprite:'animal_<a>', scale:1|0.6, size?:'big'|'small'}
- *   home   {kind, value:h, sprite:'home_<h>', animal:a}  → the animal's home (homes topic)
+ *   home   {kind, value:h, sprite:'home_<h>', animal:a}  → the sea friend's home (homes topic: SC.SEA_HOMES)
  *   dots   {kind, value:n, n, parity?}                   → n round lights in a dice layout (≤ 12)
  *   number {kind, value:n, n, text:'7', parity?}         → numeral   (parity 'odd'|'even' → coloured geode ring, oddeven only)
  *   letter {kind, value:'A', text:'A'}                    text {kind, value:'2 + 3', text:'2 + 3'}
- * Stone names (what Bao says when it turns): color/color (+ card.obj: "a red butterfly"), shape/shape, animal/animal
+ * Clam names (what Suri says when a clam opens): color/color (+ card.obj: "a red fish"), shape/shape, animal/animal
  *   (+ card.size 'big'|'small' in size rounds), home/home, dots/dots (n — "one, two, three"), number/number, letter/letter
  *   (as shown: 'a' on a small-letter stone), sum/'2 + 3', diff/'5 − 2'. pairInfo names the PAIR for the match line
  *   (count: number n; initial: letter + animal …; homes: animal + home; colors: + obj when both stones show the same thing).
@@ -46,8 +49,13 @@
   // homes topic (age 4–5; ported from Gigi's windows): every animal has exactly one home and every home belongs to exactly one animal
   SC.HOMES = { dog: 'kennel', cat: 'basket', bird: 'nest', fish: 'bowl', bee: 'hive', rabbit: 'hutch', duck: 'pond', hen: 'coop', spider: 'web' };
   SC.HOME_LIST = SC.ANIMALS.map(function (a) { return SC.HOMES[a]; });
-  // colour things (drawn by SC.ClamArt.drawThing in an answer colour)
-  SC.THINGS = ['butterfly', 'balloon', 'flower', 'kite', 'cup', 'boot'];
+  // sea friends (DESIGN §5): the animals / size / homes topics. Every sea friend has exactly one home and every home belongs
+  // to exactly one friend (validate() re-checks it). 'fish' is also a land word (letter topics) — same sprite animal_fish.
+  SC.SEA = ['octopus', 'crab', 'fish', 'seahorse', 'starfish', 'turtle'];
+  SC.SEA_HOMES = { octopus: 'cave', crab: 'shell', fish: 'coral', seahorse: 'seagrass', starfish: 'rockpool', turtle: 'beach' };
+  SC.SEA_HOME_LIST = SC.SEA.map(function (a) { return SC.SEA_HOMES[a]; });
+  // colour things (drawn by SC.ClamArt.drawThing in an answer colour; 'fish' here is the colour thing, not the sea friend)
+  SC.THINGS = ['fish', 'shell', 'starfish', 'boat', 'ball', 'bucket'];
 
   SC.AGE_TOPICS = {
     3: ['colors', 'shapes', 'size', 'animals'],
@@ -130,7 +138,7 @@
     if (topic === 'shapes') return shapesFor(age).length;
     // initial: at least one word stays out of every round, so consecutive rounds can differ (vi: 5 words → ≤ 4 pairs)
     if (topic === 'initial') return Math.min(initialsOf(lang).length, SC.WORDS[langOf(lang)].length - 1);
-    if (topic === 'size' || topic === 'animals' || topic === 'homes') return SC.ANIMALS.length;
+    if (topic === 'size' || topic === 'animals' || topic === 'homes') return SC.SEA.length;
     return MAX_PAIRS;
   }
   function pairsFor(topic, age, lang, ri, tbl) {
@@ -219,7 +227,7 @@
       }
       case 'size':
       case 'animals': {
-        var an = freshSample(rng, SC.ANIMALS, N, pv);
+        var an = freshSample(rng, SC.SEA, N, pv);
         for (i = 0; i < N; i++) {
           var a = an[i], ka = (topic === 'size' ? 'z:' : 'a:') + a, spr = 'animal_' + a;
           if (topic === 'size') {
@@ -233,10 +241,10 @@
         break;
       }
       case 'homes': {
-        // the animal ↔ its home (dog ↔ kennel …); homes are empty pictures so the pair is a real match
-        var ah = freshSample(rng, SC.ANIMALS, N, pv);
+        // the sea friend ↔ its home (octopus ↔ cave …); homes are empty pictures so the pair is a real match
+        var ah = freshSample(rng, SC.SEA, N, pv);
         for (i = 0; i < N; i++) {
-          var an2 = ah[i], hm = SC.HOMES[an2], kh = 'h:' + an2;
+          var an2 = ah[i], hm = SC.SEA_HOMES[an2], kh = 'h:' + an2;
           add(card(kh, { kind: 'animal', value: an2, sprite: 'animal_' + an2, scale: 1 }, 'animal', an2));
           add(card(kh, { kind: 'home', value: hm, sprite: 'home_' + hm, animal: an2 }, 'home', hm));
           info[kh] = { nameKind: 'animal', nameValue: an2, animal: an2, home: hm };
@@ -331,11 +339,11 @@
       case 'colors': return A.kind === 'color' && B.kind === 'color' && A.color === B.color && SC.THINGS.indexOf(A.obj) >= 0 && SC.THINGS.indexOf(B.obj) >= 0;
       case 'homes': {
         var an = A.kind === 'animal' ? A : B.kind === 'animal' ? B : null, ho = an === A ? B : A;
-        return !!an && ho.kind === 'home' && SC.HOMES[an.value] === ho.value && ho.animal === an.value;
+        return !!an && ho.kind === 'home' && SC.SEA_HOMES[an.value] === ho.value && ho.animal === an.value;
       }
       case 'shapes': return A.kind === 'shape' && B.kind === 'shape' && A.shape === B.shape;
-      case 'animals': return A.kind === 'animal' && B.kind === 'animal' && A.sprite === B.sprite && A.scale === B.scale;
-      case 'size': return A.kind === 'animal' && B.kind === 'animal' && A.sprite === B.sprite && A.scale !== B.scale;
+      case 'animals': return A.kind === 'animal' && B.kind === 'animal' && SC.SEA.indexOf(A.value) >= 0 && A.sprite === B.sprite && A.scale === B.scale;
+      case 'size': return A.kind === 'animal' && B.kind === 'animal' && SC.SEA.indexOf(A.value) >= 0 && A.sprite === B.sprite && A.scale !== B.scale;
       case 'count': case 'oddeven': {
         var num = A.kind === 'number' ? A : B.kind === 'number' ? B : null, dot = A.kind === 'dots' ? A : B.kind === 'dots' ? B : null;
         if (!num || !dot || num.n !== dot.n || +num.text !== num.n) return false;
@@ -361,7 +369,18 @@
     return false;
   }
 
+  /** Static self-check of the sea tables: every sea friend has one home, every home is unique (DESIGN §5). */
+  function seaTablesOk() {
+    var seen = {};
+    for (var i = 0; i < SC.SEA.length; i++) {
+      var h = SC.SEA_HOMES[SC.SEA[i]];
+      if (!h || seen[h]) return false;
+      seen[h] = 1;
+    }
+    return Object.keys(SC.SEA_HOMES).length === SC.SEA.length;
+  }
   function validate(r) {
+    if (!seaTablesOk()) return 'sea homes not unique';
     if (!r || !r.cards || !r.cards.length) return 'no cards';
     if (r.cards.length !== 2 * r.pairs) return 'cards ≠ 2·pairs';
     if (r.cards.length > 2 * MAX_PAIRS) return 'too many cards';
@@ -376,8 +395,8 @@
       if (!c.face || FACE_KINDS.indexOf(c.face.kind) < 0) return 'bad face kind';
       if (c.face.value === undefined || c.face.value === null) return 'face without value';
       if (c.face.color && !SC.PALETTE[c.face.color]) return 'bad colour ' + c.face.color;
-      if (c.face.kind === 'animal' && (SC.ANIMALS.indexOf(c.face.value) < 0 || c.face.sprite !== 'animal_' + c.face.value)) return 'bad animal';
-      if (c.face.kind === 'home' && (SC.HOME_LIST.indexOf(c.face.value) < 0 || c.face.sprite !== 'home_' + c.face.value)) return 'bad home';
+      if (c.face.kind === 'animal' && ((r.topic === 'initial' ? SC.ANIMALS : SC.SEA).indexOf(c.face.value) < 0 || c.face.sprite !== 'animal_' + c.face.value)) return 'bad animal';
+      if (c.face.kind === 'home' && (SC.SEA_HOME_LIST.indexOf(c.face.value) < 0 || c.face.sprite !== 'home_' + c.face.value)) return 'bad home';
       if (c.face.kind === 'color' && SC.THINGS.indexOf(c.face.obj) < 0) return 'colour face without a thing';
       if (c.face.kind === 'dots' && !(c.face.n >= 1 && c.face.n <= 12)) return 'dots out of 1–12';
       if (NAME_KINDS.indexOf(c.nameKind) < 0 || c.nameValue === undefined || c.nameValue === null) return 'no name';
@@ -448,7 +467,7 @@
         ch = choicesFrom(rng, 'shape', a, sp, 3); break;
       }
       case 'size': {
-        a = rng.pick(['big', 'small']); var an = rng.pick(SC.ANIMALS);
+        a = rng.pick(['big', 'small']); var an = rng.pick(SC.SEA);
         show = { kind: 'animal', value: an, sprite: 'animal_' + an, scale: a === 'big' ? 1 : SMALL_SCALE, size: a };
         params = { animal: an };
         ch = choicesFrom(rng, 'size', a, ['big', 'small'], 2);
@@ -457,14 +476,14 @@
         break;
       }
       case 'animals': {
-        a = rng.pick(SC.ANIMALS); params = { animal: a };
-        ch = choicesFrom(rng, 'animal', a, SC.ANIMALS, 3); break;
+        a = rng.pick(SC.SEA); params = { animal: a };
+        ch = choicesFrom(rng, 'animal', a, SC.SEA, 3); break;
       }
       case 'homes': {
         // "Where does the {animal} live?" — show the animal, 3 home pictures
-        var an3 = rng.pick(SC.ANIMALS); a = SC.HOMES[an3];
+        var an3 = rng.pick(SC.SEA); a = SC.SEA_HOMES[an3];
         show = { kind: 'animal', value: an3, sprite: 'animal_' + an3, scale: 1 }; params = { animal: an3, home: a };
-        ch = choicesFrom(rng, 'home', a, SC.HOME_LIST, 3);
+        ch = choicesFrom(rng, 'home', a, SC.SEA_HOME_LIST, 3);
         ch.choices.forEach(function (c) { c.sprite = 'home_' + c.value; });
         break;
       }
@@ -539,6 +558,7 @@
     makeRound: makeRound, makeTalk: makeTalk, validate: validate, facesMatch: facesMatch,
     topicsFor: topicsFor, DIFFICULTY: DIFFICULTY, COLOR_SAFE_MAX_AGE: COLOR_SAFE_MAX_AGE, SAME_THING_MAX_AGE: SAME_THING_MAX_AGE,
     HOMES: SC.HOMES, HOME_LIST: SC.HOME_LIST, THINGS: SC.THINGS,
+    SEA: SC.SEA, SEA_HOMES: SC.SEA_HOMES, SEA_HOME_LIST: SC.SEA_HOME_LIST, seaTablesOk: seaTablesOk,
     pairsFor: pairsFor, maxPairs: maxPairs,
     TOPICS: ALL_TOPICS, COLORS: COLORS, COLORS5: COLORS5, SHAPES: SHAPES.concat(['rect']), ANIMALS: SC.ANIMALS,
     PAIRS: PAIRS, PEEK: PEEK, MAX_PAIRS: MAX_PAIRS, SMALL_SCALE: SMALL_SCALE, COUNT_RANGE: COUNT_RANGE, LETTER_POOL: LETTER_POOL,
