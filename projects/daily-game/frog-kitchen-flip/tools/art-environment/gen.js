@@ -375,7 +375,8 @@ function midLayer(z, P) {
       });
       return s;
     };
-    deco += wrapG(-80, 80, rack(0, 206));
+    // visual QA P2-3: faded back into the wall so it never reads like the real under-shelf hazards
+    deco += '<g opacity="0.4">' + wrapG(-80, 80, rack(0, 206)) + '</g>';
     // gingham-ish curtains: a valance over the top and tie-back panels on both sides
     const cur = '#a86a72', curL = '#c8949a';
     const ging = (id, x0, y0, w, hh) => { defs += `<clipPath id="${id}"><rect x="${f(x0)}" y="${f(y0)}" width="${f(w)}" height="${f(hh)}"/></clipPath>`; let g = ''; for (let x = x0 + 4; x < x0 + w; x += 10) g += rect(x, y0, 5, hh, curL, op(0.35)); for (let y = y0 + 4; y < y0 + hh; y += 10) g += rect(x0, y, w, 5, curL, op(0.35)); return g; };
@@ -424,7 +425,7 @@ function midLayer(z, P) {
       x = cx + 78; s += hook(x) + stk(`M${x} ${y + 12}V${y + 20}`, sil, 2) + rrect(x - 7, y + 20, 14, 52, 6, sil) + rrect(x - 3.5, y + 70, 7, 10, 3, sil) + rect(x - 4, y + 26, 2.5, 36, silL, op(0.35));
       return s;
     };
-    deco += rail(480, 192);
+    deco += '<g opacity="0.4">' + rail(480, 192) + '</g>';   // visual QA P2-3: faded, not hazard-like
     // spice shelf with jars on the tile-edge gap (x 0)
     const spice = (cx, y) => {
       const wood = '#7e5a40';

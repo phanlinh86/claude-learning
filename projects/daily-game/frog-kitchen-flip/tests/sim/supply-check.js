@@ -7,6 +7,8 @@ const L = require('./lib');
 const N = +(process.argv[2] || 40);
 // the supply-rule proposal is merged into world.js (DESIGN §10), so there is only the current build
 const builds = { current: L.makeRF({}) };
+// argv[3]: optional CONFIG overrides (JSON) for a tuning candidate, checked side by side
+if (process.argv[3]) builds.candidate = L.makeRF({ overrides: JSON.parse(process.argv[3]) });
 const rows = [];
 for (const [name, MK] of Object.entries(builds)) for (const diff of ['easy', 'normal', 'hard']) {
   let worst = 0, over = 0, n = 0, perMin = 0, mins = 0; const gaps = [];

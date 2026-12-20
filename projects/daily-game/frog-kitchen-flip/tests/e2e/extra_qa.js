@@ -1,7 +1,7 @@
 // Extra functional QA checks (2026-11-20 QA pass, updated 2026-12-05 for Mochi's Snowy Kitchen) — things the main suite (functional.js) does not cover.
 // Run: node tests/e2e/extra_qa.js          Exits 1 on any FAIL. Serves game/ over a local http server (like GitHub Pages).
 // Sections: scorecard (extras.js modal vs keyboard restart) · volume · flags (test URLs vs saved data) · rescue
-// (resize / rotate while Boo carries Mochi) · speed16 (chapter changes at ×16, ?level start, darkness + lantern bounds) ·
+// (resize / rotate while Puffy carries Mochi) · speed16 (chapter changes at ×16, ?level start, darkness + lantern bounds) ·
 // mobile (small iPhone settings, iPad Pro, simulated safe-area insets) · fairness (portrait lead time) · pictures (SVG, full storage).
 // See docs/reports/functional.md for the issues behind the FAIL lines.
 'use strict';
@@ -118,7 +118,7 @@ async function sFlags() {
   await ctx.close();
 }
 
-// ======================================================================= resize / rotate while Boo carries Mochi
+// ======================================================================= resize / rotate while Puffy carries Mochi
 async function sRescue() {
   const { p, errs, ctx } = await open({}, '?mute=1&seed=4&diff=normal');
   for (const [phaseWait, vp] of [[80, { width: 390, height: 844 }], [450, { width: 390, height: 844 }], [450, { width: 1366, height: 1024 }], [900, { width: 844, height: 390 }]]) {
@@ -133,7 +133,7 @@ async function sRescue() {
     const back = await p.waitForFunction(() => { const w = MK.debug.world; return w.hero.state === 'run' && w.hero.grounded; }, null, { timeout: 8000 }).then(() => true, () => false);
     await sleep(1200);
     const r = await p.evaluate(() => { const w = MK.debug.world, h = w.hero; return { side: h.side, y: +h.y.toFixed(1), stand: +w.standY(h.side).toFixed(1), falls: w.stats.falls, bumps: w.stats.bumps, hearts: w.hearts, mode: MK.Game.mode }; });
-    check(`rescue: resize to ${vp.width}×${vp.height} while Boo is "${mid}" → Mochi set down on a surface, one fall only, keeps running`, inRescue && back && r.falls === 1 && Math.abs(r.y - r.stand) < 0.6 && r.hearts === 4 && r.mode === 'playing', r);
+    check(`rescue: resize to ${vp.width}×${vp.height} while Puffy is "${mid}" → Mochi set down on a surface, one fall only, keeps running`, inRescue && back && r.falls === 1 && Math.abs(r.y - r.stand) < 0.6 && r.hearts === 4 && r.mode === 'playing', r);
   }
   check('rescue: no console errors', errs.length === 0 && await p.evaluate(() => MK.debug.stats.errors.length === 0), errs.slice(0, 3));
   await ctx.close();
@@ -168,8 +168,9 @@ async function sSpeed16() {
   for (const lv of [2, 3]) {
     const o = await open({}, '?mute=1&autostart=1&diff=normal&seed=3&level=' + lv);
     await o.p.waitForFunction(() => MK.Game.mode === 'playing'); await sleep(300);
-    const s = await o.p.evaluate(() => ({ lampsOn: MK.debug.world.lampsOn, lampK: MK.Game.renderer.lampK, vis: MK.Game.renderer.vis.cur, dark: MK.Game.renderer.darkAlpha() }));
-    check(`speed16: a run started with ?level=${lv} has its candles lit from the first frame`, s.lampsOn && s.lampK === 1 && s.vis === lv && s.dark > 0.2, s);
+    const s = await o.p.evaluate(() => ({ lampsOn: MK.debug.world.lampsOn, lampK: MK.Game.renderer.lampK, vis: MK.Game.renderer.vis.cur, dark: MK.Game.renderer.darkAlpha(), light: MK.debug.world.light }));
+    // kitchen re-theme: Sunset starts at light 0.80 (castle dusk was 0.74), so the darkness must match the level's own light from frame 1
+    check(`speed16: a run started with ?level=${lv} has its under-shelf lights on and its darkness from the first frame`, s.lampsOn && s.lampK === 1 && s.vis === lv && s.dark >= (1 - s.light) * 0.95 - 0.02 && s.dark > 0.15, s);
     await o.ctx.close();
   }
 }

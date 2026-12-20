@@ -66,7 +66,7 @@ Palette hints: counter dawn butcher-block `#c4925f` cupboards `#7f9e9a`; noon co
 ### 4.3 Particles — `particles/` (viewBox 0 0 32 32, centred, transparent edges; names kept, meaning new)
 `petal` = a small soft white snowflake (6 arms, slightly blurred edge), `drop` = a soft round white snow dot, `mote` = a warm flour-dust mote (soft cream glow), `sparkle` (4-point star, icy white-blue), `star` (5-point white-yellow), `puff` (soft round white puff), `bit_0`, `bit_1`, `bit_2` (tiny ice sparks in the three snowflake tints, for catch bursts), `wisp` (a soft white **steam** wisp, viewBox 0 0 64 32), `glow` (white radial dot, for halos), `ember` (a tiny icy-blue frost sparkle, for Mochi's combo burst).
 
-## 5. Code architecture (`game/js/`, classic scripts on `window.SF`)
+## 5. Code architecture (`game/js/`, classic scripts on `window.MK`)
 `rng.js` (given), `world.js`, `weather.js`, `bot.js` (mechanics engineer); `storage.js`, `assets.js`, `audio.js`, `render.js`, `ui.js`, `main.js`, `extras.js` (integrator).
 
 ### 5.1 `MK.World` (headless, deterministic for seed + inputs, fixed sub-steps 1/120 s)
@@ -82,50 +82,9 @@ Same API as the scaffold's world (`reset/setLayout/flip/update/drainEvents/solid
 - `getState()` adds `meter, comboT, comboWindow, comboPaused` (and keeps `combo, mult, maxCombo`). `stats` adds `maxMult`.
 
 #### 5.1.2 Mood darkness (kept from the scaffold, softer)
-- `world.light` per zone `lightFrom → lightTo`: dawn 1.0→0.96, noon 1.0→1.0, sunset 0.80→0.70, night 0.62→0.52; `CONFIG.light.min = 0.45`; `lampsOn = light < 0.75` (under-shelf lights = `lamps[]`).
+- `world.light` per zone `lightFrom → lightTo`: dawn 1.0→0.96, noon 1.0→1.0, sunset 0.80→0.70, night 0.62→0.52; `CONFIG.light.min = 0.45`; `lampsOn = light < CONFIG.light.lampsBelow` = 0.85 (so the lights are on for all of Sunset and Night; under-shelf lights = `lamps[]`).
 - Visibility rule unchanged: hazards lit `seeAheadUnits()` ahead (beam = Mochi's hat headlamp), beacons on every hazard while `lampsOn`, the amber "›" edge warning.
 
-#### 5.1.3 Fireflies (replace the leaf pendulum; keep the `leaves[]` array and its fields)
-`leaves[] {id, x, y, prevX, prevY, baseX, baseY, kind 0..2, r, phase, ph2, rot, prevRot, face, blink, state:'fly'|'caught'|'gone', t, sp}`.
-- **Hover motion (a snowflake's lazy figure-eight):** `x = baseX + ax·sin(ω·t + phase)`, `y = baseY + ay·sin(2ω·t + 2·phase + ph2)` with `ax ≈ 0.14·unit`, `ay ≈ 0.08·unit`, ω ≈ 1.6–2.4 rad/s per snowflake, plus a slow drift wobble; `face = sign(dx/dt)` (the renderer mirrors the sprite), `rot` = a small bank angle ∝ dy/dt (≤ 0.35 rad). `blink` 0..1 = a soft glow pulse (period 1.2–2 s per snowflake, never fully dark: ≥ 0.35), used by the renderer for the halo.
-- Catch circle `r = 0.22·unit` (×1.35 Easy). Caught: spiral into Mochi over 0.35 s (as before), then `gone`.
-- Patterns (lines along a surface, arcs along a flip path, small clusters), placement rules and `_leafOk` unchanged; the whole hover box stays clear of obstacles. The test hook `setTrack({leaves:[{…, still:true}]})` keeps a snowflake fixed at its base.
-
-#### 5.1.4 Unchanged
-Hero, flip physics, coyote/buffer, rescue (Boo; `drone` fields), obstacles, fairness, generator, levels, door bonus `500 × (zone + 1) × (loop + 1)`, +1 heart per door, `gotoLevel`, events (`flip, land, catch, combo, comboBreak, comboDrop, bump, fall, rescue, heartLost, heartGain, finish, levelUp, gameOver, lampsOn`). The first chapter must be easy for a 6-year-old.
-
-### 5.2 `MK.Weather` — same API (`setLevel/resize/update/burst/particles/ambient`). Back-layer particles are drawn **behind the back wall** (only seen through windows): Ch1 drifting pink `petal`s (tumbling, pendulum sway); Ch2 gentle `drop` rain (slanted, fast, thin; depth layers); Ch3 slow `wisp` mist drifting + a few `sparkle`s; Ch4 twinkling `star`s high up + a couple of slow `wisp`s. Front layer (sparse, small, alpha ≤ 0.45, never snowflake-coloured): Ch1/Ch2 warm `mote`s; Ch3 floating magic `sparkle`s (lilac-white); Ch4 a few tiny `sparkle`s. Bounded counts (< 140). `ambient.tint` per zone. `burst(sprite, x, y, n, opts)` keeps the scaffold's signature (render.js calls it with `bit_k`, `puff`, `sparkle`, `star`, `glow`, `ember`).
-
-### 5.3 `MK.Bot` — same as the scaffold's bot; with skill ≥ 0.6 it also makes optional flips to grab snowflakes when safe, more eagerly when the lantern timer is low.
-
-### 5.4 Test hooks
-URL `?speed=N&bot=1&skill=S&autostart=1&autorestart=1&seed=N&mute=1&debug=1&level=N&diff=easy|normal|hard&savebest=1`; `window.MK.debug` → `{ world, weather, mode, stats, getState(), setSpeed(n), startGame(), setBot(on, skill), setAutoRestart(on), gotoLevel(i), flip() }`. Test flags are never saved; a run with `?bot`, `?speed`, `?level` or `?seed` never writes the best score unless `?savebest=1`.
-
-## 6. Customisation slots
-`hero` (custom picture drawn round inside a procedural dragon ring: two little horns, teal wings that flap, the nose glow; run bob and the same flip), `leaf` (= snowflake: custom picture drawn round with two fluttering wings and a glow halo; hover motion kept), `bg_dawn`, `bg_noon`, `bg_sunset`, `bg_night` (a full-scene photo replaces sky+far+mid for that chapter).
-
-## 7. Rendering
-- Darkness: as the scaffold (half-res canvas, `destination-out` light cuts) with Mochi's nose-flame glow as the beam (warmer, shorter cone, soft), candle sconces, beacons, the door, and **each snowflake cuts a light** (r ≈ 0.45 unit × blink) — so snowflakes glow in the dark chapters.
-- Firefly: additive halo in its colour (alpha 0.35–0.6 × blink, r ≈ 0.4 unit) under the sprite, wings flutter (scaleY flicker), mirrored by `face`.
-- Mochi's glow: a warm halo whose radius/alpha grows with `mult` (×1 none … ×6 strong), a small ember trail at ×4+, a ring + ember burst on `combo`.
-- **HUD lantern (top-left, beside the hearts):** `lantern.svg` with a fill rising inside the glass (height = meter; colour = warm gold → brighter with mult, tiny snowflake dots swirling inside), a timer bar under it (`comboT / comboWindow`, turns amber < 35 %, gentle pulse < 2 s, pale blue while paused), and a big "×N" next to it (bounces on `combo`, shakes softly on `comboDrop`). Readable at 390 px wide.
-- "+N" popups, chapter banner ("Chapter 2 · The Portrait Gallery"), and a **storybook page-turn** transition: on `levelUp` a page sweeps across (a curled paper edge moving right → left over ≈0.9 s) while the scenes crossfade. Overlays never cover Mochi.
-
-## 8. Audio (WebAudio, synthesized)
-SFX: flip "swoosh" (up / down), land soft "fwump", catch snowflake "pling" (bell, pitch rising with combo), lantern tier-up chime (+ a little dragon "rawr-hiccup"), lantern tier-down soft descending blip, bump soft "boing", fall "whee" + Boo's "oooo~" (friendly) and a pop, rescue, heart lost, heart gain, candles-on "fwip", chapter door: page-turn rustle + fanfare, game over gentle tune, best score, button click. Music per chapter (music-box / celesta, pizzicato strings, warm organ-ish pad, dreamy bells), **adds a layer per multiplier tier** (×2 shaker, ×3 bass, ×4 counter-melody, ×5+ sparkle arps).
-
-## 9. Mobile — the same platform layer as the other daily games (copied with the scaffold), then `python3 shared/daily-mobile/apply.py dragon-castle-flip`.
-
-## 10. Changes after QA (2026-12-05)
-Reports: `docs/reports/functional.md`, `visual.md`, `playtest.md`.
-- **Playtest (the twist was toothless: everyone sat at ≈ ×6):** applied `tests/sim/proposal.patch` to `world.js`:
-  - **supply rule** — the generator guarantees a snowflake pattern at least every `gen.supply` (0.5) × lantern window of travel (from `gen.supplyFrom` 0.6 of a screen), so the lantern never dies from an empty track (0 % starved drops in 8,100 sim rounds);
-  - **snowflakes that cost a choice** — with chance `difficulty.away` (Easy 0.5, Normal/Hard 0.8) the guaranteed pattern sits on the surface of the hazard just dodged (flip over and back to get it);
-  - **lower background density** — `difficulty.leafK` (Easy 0.5, Normal/Hard 0.3) × line/arc chances, `gen.patternEvery` 5 → 7;
-  - **Normal window 6 → 5 s**; snowflakes use their own RNG stream (`leafRng`), so snowflake tuning never changes a seed's hazards.
-  - Result (Normal avg multiplier): careless adult 5.31 → 3.77, casual 5.45 → 4.70, bot 0.9 5.89 → 5.80; Easy stays generous (kids reach ×6 in 87–100 % of rounds); 6-year-old Easy Ch1 clear 99.5 → 99.0 % (noise).
-- **Visual:** wall lamps are now candle sconces at mid-wall (no globe that reads as a snowflake) with an orange halo; Ch2 candelabras have one candle (not like the chandelier hazard); chapter name never overlaps the time label (time hidden, then the name shrinks ≥ 11·K); saturated amber lantern fill with outlined dots; "+N" popups step away from big callouts; the page turn is a real **wipe** (the new chapter is revealed behind the curled page edge, 1.1 s; the edge is faint where it crosses Mochi); Boo drawn 1.3× bigger; softer low-timer pulse.
-- **Functional:** Game Over "Reached" line wraps on narrow phones; `attach()` resets page turn / lantern flash; custom snowflake halo cache key, "Whole picture" fit for custom hero and snowflake; lantern halo fades with the HUD panel.
 #### 5.1.3 Snowflakes (replace the firefly hover; keep the `leaves[]` array and its fields)
 `leaves[] {id, x, y, prevX, prevY, baseX, baseY, kind 0..2, r, phase, ph2, rot, prevRot, face, blink, state:'fly'|'caught'|'gone', t, sp}`.
 - **Swirl motion (a snowflake riding the warm kitchen air):** a slow, lazy drift around its base: `x = baseX + ax·sin(ω·t + phase)`, `y = baseY + ay·sin(ω·t·0.5 + ph2) ` plus a small fluttering sway `+ 0.25·ax·sin(3.1·ω·t + phase)` — i.e. a gentle sinking-and-lifting loop with flutter, like a falling-leaf pendulum that never lands; `ax ≈ 0.12·unit`, `ay ≈ 0.10·unit`, ω ≈ 1.1–1.7 rad/s per flake. `rot` = a **slow continuous spin** (±0.5–1.2 rad/s per flake, direction per flake) that speeds up a little with horizontal speed; `face` stays +1 (snowflakes are symmetric). `blink` 0..1 = a soft twinkle (period 1.4–2.2 s, ≥ 0.45), used for the halo.
@@ -133,7 +92,7 @@ Reports: `docs/reports/functional.md`, `visual.md`, `playtest.md`.
 - Patterns, placement rules, the supply rule and `_leafOk` unchanged; the whole drift box stays clear of obstacles. `setTrack({leaves:[{…, still:true}]})` keeps a flake fixed at its base.
 
 #### 5.1.4 Unchanged
-Hero, flip physics, coyote/buffer, rescue (Puffy; `drone` fields), obstacles, fairness, generator, levels, door bonus `500 × (zone + 1) × (loop + 1)`, +1 heart per door, `gotoLevel`, events. Light per zone: dawn 1.0→0.96, noon 1.0→1.0, sunset 0.80→0.70, night 0.62→0.52 (`lampsOn = light < 0.75` = under-shelf lights). The first level must be easy for a 6-year-old.
+Hero, flip physics, coyote/buffer, rescue (Puffy; `drone` fields), obstacles, fairness, generator, levels, door bonus `500 × (zone + 1) × (loop + 1)`, +1 heart per door, `gotoLevel`, events. Light per zone: dawn 1.0→0.96, noon 1.0→1.0, sunset 0.80→0.70, night 0.62→0.52 (`lampsOn = light < 0.85` = under-shelf lights). The first level must be easy for a 6-year-old.
 
 ### 5.2 `MK.Weather` — same API (`setLevel/resize/update/burst/particles/ambient`). Back-layer particles are drawn **behind the back wall** (only seen through the windows) and are **falling snow** with depth layers (size/speed/alpha by depth, a gentle sideways sway, slight per-zone wind): dawn light snow (`petal` + `drop`, sparse), noon steady snow, sunset big lazy flakes (`petal`, fewer, slower), night gentle snow + twinkling `star`s high up. Front layer (sparse, small, alpha ≤ 0.4, never snowflake-tinted): dawn/noon warm flour `mote`s drifting; sunset rising steam `wisp`s (rise, expand, fade); night a few tiny `sparkle`s. Bounded counts (< 140). `ambient.tint` per zone. `burst(sprite, x, y, n, opts)` keeps the scaffold's signature.
 
@@ -156,3 +115,12 @@ URL `?speed=N&bot=1&skill=S&autostart=1&autorestart=1&seed=N&mute=1&debug=1&leve
 SFX: flip "swoosh" (up / down), land soft "plap" (wet-ish, cute), catch snowflake icy "tink" (glass bell, pitch rising with combo), jar scoop-up chime + a tiny frog "ribbit", scoop melts: soft descending drip, bump soft "boing", fall "splish" into the sink + Puffy's "fwoo~" and a pop, rescue, heart lost, heart gain, lights-on "click-hum", level door: page rustle + fanfare, game over gentle tune, best score, button click. Music per time of day (celesta/music-box breakfast, bouncy pizzicato baking, warm Rhodes-ish teatime, dreamy bells midnight), adds a layer per multiplier tier.
 
 ## 9. Mobile — the same platform layer as the other daily games (copied with the scaffold), then `python3 shared/daily-mobile/apply.py frog-kitchen-flip`.
+
+## 10. Changes after QA (2026-12-20)
+Reports: `docs/reports/functional.md`, `visual.md`, `playtest.md`.
+- **Visual P1:** hazard warning beacons were white 4-point glints that looked exactly like snowflakes in the dark levels → now a warm amber "!" dot in a dark ring with a small amber halo. The jar tier-up callout said "Lantern glow!" with an orange ring → "Scoop of snow!" / "Jar full of snow!" with an icy `#8fe0ff` ring.
+- **Visual P2:** a bump callout replaces the tier-up callout and spacing uses the larger font (no pile-ups); the sink is a lighter steel basin with soapy water, bubbles and a small tap; the Dawn mug rack and Noon utensil rail on the back wall are faded to 40 % so they never read as the real pot-rack hazard; the snowy outdoors behind the windows is calmed inside the play band (×0.32 in portrait, ×0.16 landscape); tall portrait screens show more cupboards below and one more shelf row above instead of flat fills; the recipe-card page turn is drawn under texts and the HUD and is wider on phones. P3s applied: muted "paused" timer colour, stronger darkening behind custom background photos, HUD shows "Day N".
+- **Functional:** under-shelf lights that fall over a shelf gap no longer glow in mid-air (same `_onRail` filter for the light cut and halo); a double tap on Play / Play Again no longer flips Mochi at the start (stage taps ignored for 300 ms after a start; `canRestart()` requires `mode === 'over'`).
+- **Playtest:** on Easy the jar barely mattered (careless adult ×5.29 vs casual ×5.75) → Easy `leafK` 0.5 → 0.3 and `away` 0.5 → 0.8 (same as Normal/Hard): careless ×4.32, casual ×5.60, 6-year-old Level 1 clear 99.0 %, no empty-track drops, no paying exploits. Level pacing 62–76 s.
+- Lights-on threshold is 0.85 (mechanics engineer): sunset starts at 0.80, so 0.75 would have switched the lights on halfway through Teatime.
+- Open: P3s left in `docs/reports/visual.md` (per-tier jar colours, melt drip near the jar); a 3-year-old clears Easy Level 1 ~61 % (Easy is tuned for 4–6; `easy.hearts` 5 → 6 is the first thing to try).

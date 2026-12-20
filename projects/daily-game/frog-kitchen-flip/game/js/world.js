@@ -163,7 +163,7 @@
 
     // ---- per difficulty (Easy is tuned for a 4–6-year-old: Rooftop Flip's playtest, re-checked by tests/sim) ----
     difficulty: {
-      easy:   { speed: 0.78, hearts: 5, reaction: 1.8,  gapMin: 0.8, gapMax: 1.4, gapShare: 0.30, extra: [0.8, 2.0], catchK: 1.35, hitK: 0.6,  comboKeep: 0.5, safeStart: 3.0, leafK: 0.5, away: 0.5 },
+      easy:   { speed: 0.78, hearts: 5, reaction: 1.8,  gapMin: 0.8, gapMax: 1.4, gapShare: 0.30, extra: [0.8, 2.0], catchK: 1.35, hitK: 0.6,  comboKeep: 0.5, safeStart: 3.0, leafK: 0.3, away: 0.8 },   // playtest 2026-12-20: Easy jar must matter (careless ×5.29 → ×4.32; 6-year-old Ch1 99.0 %)
       normal: { speed: 1.0,  hearts: 3, reaction: 0.95, gapMin: 0.8, gapMax: 1.9, gapShare: 0.45, extra: [0.2, 1.1], catchK: 1.0,  hitK: 1.0,  comboKeep: 0,   safeStart: 2.0, leafK: 0.3, away: 0.8 },
       hard:   { speed: 1.15, hearts: 3, reaction: 0.7,  gapMin: 1.0, gapMax: 2.2, gapShare: 0.5,  extra: [0.05, 0.8], catchK: 1.0, hitK: 1.05, comboKeep: 0,   safeStart: 2.0, leafK: 0.3, away: 0.8 }
     },

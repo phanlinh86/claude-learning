@@ -20,6 +20,7 @@ const L = require('./lib');
 const P = require('./players');
 
 const PLAYERS = {
+  kid3: (MK, s) => P.kidPlayer(MK, s, { name: 'kid3', react: [0.9, 1.3], bias: 0.15, errSd: 0.26, forget: 0.12, distract: 0.12, randomRate: 0.15, misread: 0.12, double: 0.18, chase: 0.45 }),
   kid4: (MK, s) => P.kidPlayer(MK, s, { name: 'kid4', react: [0.8, 1.1], bias: 0.12, errSd: 0.22, forget: 0.08, randomRate: 0.12, misread: 0.10, double: 0.15 }),
   kid: (MK, s) => P.kidPlayer(MK, s),
   kid6: (MK, s) => P.kidPlayer(MK, s, { name: 'kid6', react: [0.6, 0.8], bias: 0.06, errSd: 0.14, forget: 0.03, randomRate: 0.05, misread: 0.04, double: 0.06 }),
@@ -28,9 +29,11 @@ const PLAYERS = {
   bot05: MK => P.botPlayer(MK, 0.5),
   bot07: MK => P.botPlayer(MK, 0.7),
   bot09: MK => P.botPlayer(MK, 0.9),
-  spam: (MK, s) => P.spamPlayer(MK, s, 250)
+  spam: (MK, s) => P.spamPlayer(MK, s, 250),
+  never: () => P.neverTap()
 };
 const LABEL = {
+  kid3: 'kid, 3 y (slowest model)', never: 'never-flip idler',
   kid4: 'kid, struggling 4 y', kid: 'kid 4–6 (base)', kid6: 'kid, steady 6 y', adult: 'casual adult (chases safely)',
   careless: 'careless adult (never flips for fireflies)', bot05: 'bot 0.5 (no optional flips)', bot07: 'bot 0.7', bot09: 'bot 0.9', spam: 'spam tap 4/s'
 };
@@ -40,6 +43,9 @@ const VARIANTS = {
   base: { patch: false, ov: null, label: 'BEFORE (current game)' },
   sparse: { patch: false, ov: BASE_SPARSE, label: 'sparse only (MECHANICS §7 sweep: line/arc 0.3, patternEvery 8, windows 5/4/3)' },
   prop: { patch: true, ov: null, label: 'AFTER (proposal.patch)' },
+  // the dragon-castle-flip world.js (firefly figure-eight + its smaller hover box + its light curve), same hazard
+  // and leaf RNG streams: track-for-track comparison of the snowflake swirl vs the fireflies
+  old: { old: true, ov: null, label: 'OLD fireflies (../dragon-castle-flip world.js, same seeds)' },
   propNoSupply: { patch: true, ov: { gen: { supply: 0 } }, label: 'proposal density without the supply rule' }
 };
 // extra sweep variants: --sweep "name:{json overrides}" (applied on top of the proposal code)
@@ -102,6 +108,8 @@ if (!isMainThread) {
     const o = {};
     // v.patch: the twist patch is merged into world.js (DESIGN §10), so the current source already is the patched one
     if (v.ov) o.overrides = v.ov;
+    if (v.old) o.worldSrc = fs.readFileSync(path.join(__dirname, '../../../dragon-castle-flip/game/js/world.js'), 'utf8')
+      .replace(/\bSF\b/g, 'MK');
     return (cache[v.key] = L.makeRF(o));
   };
   parentPort.on('message', job => {
@@ -120,6 +128,7 @@ if (!isMainThread) {
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
 const SEEDS = +arg('--seeds', 100), TIME = +arg('--time', 330), OUT = arg('--out', 'twist');
 Object.assign(VARIANTS, sweepVariants(arg('--sweep', null)));
+VARIANTS.base.label = 'CURRENT build (snowflake swirl)';
 const VS = arg('--variants', 'base,prop').split(',');
 const PL = arg('--players', Object.keys(PLAYERS).join(',')).split(',');
 const DF = arg('--diffs', 'easy,normal,hard').split(',');
@@ -165,16 +174,16 @@ function report() {
     out.push('## ' + VARIANTS[vk].label + ' (`' + vk + '`)', '');
     for (const d of DF) {
       out.push('### ' + d, '');
-      out.push('| player | clear Ch1/2/3/4 % | surv p50 s | score p10/50/90 | 1st pt s | Ch1 s | avg × | reach ×6 % | lit % | drops/min | starved / skipped / missed % | free % | caught % | fireflies/min | hits/min | × over time (30 s buckets) |');
-      out.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+      out.push('| player | clear Ch1/2/3/4 % | surv p50 s | score p10/50/90 | 1st pt s | level s L1/2/3/4 | avg × | max × p50 | reach ×6 % | lit % | drops/min | starved / skipped / missed % | free % | caught % | fireflies/min | hits/min | × over time (30 s buckets) | NaN/oob/stall |');
+      out.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
       for (const p of PL) {
         const ms = res[vk + '|' + p + '|' + d]; if (!ms) continue;
         const r = L.summarise(ms), e = extra(ms);
         json[vk + '|' + p + '|' + d] = Object.assign({}, r, e);
         out.push('| ' + [LABEL[p], [r.reach1, r.reach2, r.reach3, r.reach4].map(v => f(v, 0)).join('/'), f(r.surv50, 0),
-          f(r.score10, 0) + '/' + f(r.score50, 0) + '/' + f(r.score90, 0), f(r.firstPt, 1), f(r.dawnT, 0), f(r.avgMult, 2), f(r.mult6, 0), f(r.litPct, 0),
+          f(r.score10, 0) + '/' + f(r.score50, 0) + '/' + f(r.score90, 0), f(r.firstPt, 1), [r.dawnT, r.noonT, r.sunsetT, r.nightT].map(v => f(v, 0)).join('/'), f(r.avgMult, 2), f(r.maxMult50, 0), f(r.mult6, 0), f(r.litPct, 0),
           f(e.dropsPerMin, 2), f(e.starvedPct, 1) + ' / ' + f(e.skippedPct, 0) + ' / ' + f(e.missedPct, 0), f(e.freePct, 0), f(r.catchRate, 0), f(e.passPerMin, 0),
-          f(r.hitsPerMin, 2), e.overTime].join(' | ') + ' |');
+          f(r.hitsPerMin, 2), e.overTime, r.nanBad + '/' + r.oob + '/' + r.stall].join(' | ') + ' |');
       }
       out.push('');
     }

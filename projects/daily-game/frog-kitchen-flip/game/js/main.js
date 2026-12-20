@@ -94,7 +94,7 @@
       MK.Audio.play('start'); MK.Audio.setIntensity(1);
       MK.Audio.startMusic();
       this.mode = 'playing';
-      this.deadT = -1; this.runT = 0; this._dragging = false;
+      this.deadT = -1; this._inputAfter = performance.now() + 300; this.runT = 0; this._dragging = false;
       MK.UI.hideAll(); MK.UI.setHud(true);
       this.canvasFocus();
     },
@@ -115,7 +115,7 @@
       this.canvasFocus();
     },
     canvasFocus() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
-    canRestart() { return performance.now() - this.overAt > 700 && !this.scoreCardOpen(); },   // no restart behind the Score Card
+    canRestart() { return this.mode === 'over' && performance.now() - this.overAt > 700 && !this.scoreCardOpen(); },   // no restart behind the Score Card
 
     gameOver() {
       const w = this.world, key = 'best_' + (this.runDifficulty || this.difficulty());
@@ -199,7 +199,7 @@
       const onUi = e => e.target.closest && e.target.closest('button, .screen, #hud, input, label');
       stage.addEventListener('pointerdown', e => {
         if (onUi(e)) return;   // HUD/menu taps never play
-        if (this.mode !== 'playing' || e.button === 2) return;
+        if (this.mode !== 'playing' || e.button === 2 || performance.now() < (this._inputAfter || 0)) return;   // a double tap on Play must not flip at once
         e.preventDefault();
         this.flip();
       });

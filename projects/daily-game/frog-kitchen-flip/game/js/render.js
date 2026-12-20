@@ -1,8 +1,8 @@
 /* MK.Renderer — the kitchen scene: window sky / snowy outdoors / back wall, countertop and shelf, the sink,
  * under-shelf lights, props with warning beacons, Mochi the tree frog, spinning snowflakes, Puffy the steam cloud, the level
  * door, particles, the mood DARKNESS layer (DESIGN §7), juice, the storybook page turn and the HUD with the
- * firefly lantern (the combo meter, DESIGN §5.1.1). Internal names are kept from the scaffold (leaves = fireflies,
- * drone = Boo, lamp = Mochi's nose flame, 'floor' labels = chapters).
+ * firefly lantern (the combo meter, DESIGN §5.1.1). Internal names are kept from the scaffold (leaves = snowflakes,
+ * drone = Puffy, lamp = Mochi's hat headlamp, 'floor' labels = times of day).
  * Layers: sky / far / mid are pre-rendered as device-pixel tiles at screen height and blitted pixel-exact with
  * parallax (0.03 / 0.12 / 0.6 of the scroll); back-layer weather is drawn between far and mid so it only shows
  * through the window holes. Floor and ceiling spans are tiled from cached sprites in world space
@@ -189,8 +189,13 @@
     drawWall(g, b, alpha, camX) {
       const bg = this.background(b);
       if (bg.custom) {
-        if (this.world) { const L = this.world.layout, px = this.px; g.globalAlpha = alpha * 0.18; g.fillStyle = '#0a0c24'; g.fillRect(0, L.ceilY * px, this.canvas.width, L.corridorH * px); }
+        if (this.world) { const L = this.world.layout, px = this.px; g.globalAlpha = alpha * 0.28; g.fillStyle = '#0a0c24'; g.fillRect(0, L.ceilY * px, this.canvas.width, L.corridorH * px); }
         g.globalAlpha = 1; return;
+      }
+      if (this.world) {   // visual QA P2-4: calm the snowy outdoors where it shows through the windows in the play band
+        const L = this.world.layout, px = this.px;
+        g.globalAlpha = alpha * (L.portrait ? 0.32 : 0.16); g.fillStyle = '#1c2440';
+        g.fillRect(0, L.ceilY * px, this.canvas.width, L.corridorH * px); g.globalAlpha = 1;
       }
       this._blitTile(g, bg.mid, camX * 0.6, alpha);
       g.globalAlpha = 1;
@@ -285,7 +290,7 @@
       }
       // wall lamps (lit when lampsOn, fading on), beacons, the stairway door, glowing leaves
       if (this.lampK > 0.01) {
-        for (const l of w.lamps) { const p = this._lampXY(l, L); cut(sx(p.x), p.y, 1.3 * u, this.lampK); }
+        for (const l of w.lamps) { const p = this._lampXY(l, L); if (this._onRail(w, p.x)) cut(sx(p.x), p.y, 1.3 * u, this.lampK); }
         this._forBeacons(w, camX, (x, y) => cut(x, y, 0.45 * u, this.lampK));
       }
       for (const fx of this._doorXs(w)) cut(sx(fx), L.midY, 2 * u, 1);
@@ -298,7 +303,7 @@
       const px = this.px, dk = clamp(A / 0.6, 0, 1);
       g.setTransform(px, 0, 0, px, 0, 0);
       g.globalCompositeOperation = 'lighter';
-      const warm = this._radial('warm', '255,150,70', 0.3), amber = this._radial('beaconW', '236,244,255', 0.3);
+      const warm = this._radial('warm', '255,150,70', 0.3), amber = this._radial('beaconW', '255,160,60', 0.3);
       const glow = (im, x, y, r, al) => { if (x + r < 0 || x - r > VW || al <= 0.005) return; g.globalAlpha = al; g.drawImage(im, x - r, y - r, 2 * r, 2 * r); };
       {
         const wc = this._cone('255,236,170'), sc = len / 256;
@@ -307,9 +312,9 @@
         glow(warm, lp.x, lp.y, 0.22 * u, 0.7 * dk);
       }
       if (this.lampK > 0.01) {
-        for (const l of w.lamps) { const p = this._lampXY(l, L); glow(warm, sx(p.x), p.y, 0.95 * u, 0.42 * this.lampK * dk); }
+        for (const l of w.lamps) { const p = this._lampXY(l, L); if (this._onRail(w, p.x)) glow(warm, sx(p.x), p.y, 0.95 * u, 0.42 * this.lampK * dk); }
         const pulse = this._blink();
-        this._forBeacons(w, camX, (x, y) => glow(amber, x, y, 0.32 * u, 0.6 * this.lampK * dk * pulse));
+        this._forBeacons(w, camX, (x, y) => glow(amber, x, y, 0.24 * u, 0.45 * this.lampK * dk * pulse));
       }
       for (const fx of this._doorXs(w)) glow(warm, sx(fx), L.ceilY + 60 / 300 * L.corridorH, 0.9 * u, 0.5 * dk);
       for (const f of w.leaves) {
@@ -378,8 +383,8 @@
           }
           case 'combo': {
             this.multShow = 1.2; this.lanternFlash = 1;
-            this.say('×' + e.mult + (e.mult >= 6 ? ' Super glow!' : ' Lantern glow!'), null, null, '#fff2a8', 24, 'combo');
-            if (h) this.ring(L.heroX, h.y, '#ffb43a', 0.55, 70 * u, 5);
+            this.say('×' + e.mult + (e.mult >= 6 ? ' Jar full of snow!' : ' Scoop of snow!'), null, null, '#dff6ff', 24, 'combo');
+            if (h) this.ring(L.heroX, h.y, '#8fe0ff', 0.55, 70 * u, 5);
             if (wx && h) wx.burst('ember', L.heroX, h.y, 10, { speed: 170 * u, life: 0.7, size: 14 * u, gravity: -40, spin: 4, layer: 'front', scroll: 0.8 });
             break;
           }
@@ -432,7 +437,7 @@
       const dy = this.world && this.world.hero && this.world.hero.grav < 0 ? 1 : -1;
       for (let k = 0; k < 4; k++) {
         let hit = false;
-        for (const t of this.texts) if ((t.big ? t.t < 1.0 && Math.abs(t.y - y) < t.size * 1.1 && x >= t.x - size && x < t.x + t.size * 9 : t.t < 0.5 && Math.abs(t.x - x) < size * 2.6 && Math.abs(t.y - y) < size * 0.95)) { x = t.x + size * 1.6; y = t.y + dy * size * 1.2; hit = true; }
+        for (const t of this.texts) if ((t.big ? t.t < 1.0 && Math.abs(t.y - y) < t.size * 1.4 && x >= t.x - size && x < t.x + t.size * 9 : t.t < 0.5 && Math.abs(t.x - x) < size * 2.6 && Math.abs(t.y - y) < size * 0.95)) { x = t.x + size * 1.6; y = t.y + dy * size * 1.2; hit = true; }
         if (!hit) break;
       }
       this.texts.push({ txt, x, y, col, size, t: 0, life: 0.8, vy: vy == null ? -60 : vy, vx: 0, align: 'left' }); if (this.texts.length > 24) this.texts.shift();
@@ -442,8 +447,9 @@
       if (x == null) x = this._sayX();
       if (y == null) y = this._sayY();
       if (key) this.texts = this.texts.filter(t => t.key !== key);
+      if (key === 'ouch') this.texts = this.texts.filter(t => t.key !== 'combo' && t.key !== 'lamps');   // a bump replaces the happy callout (visual QA P2-1)
       const dir = this.world.hero.grav < 0 ? 1 : -1;
-      for (const t of this.texts) if (t.big && t.t < 1.0 && Math.abs(t.y - y) < size * 1.2) t.y += dir * size * 1.25;
+      for (const t of this.texts) if (t.big && t.t < 1.0 && Math.abs(t.y - y) < Math.max(size, t.size) * 1.5) t.y += dir * Math.max(size, t.size) * 1.6;
       this.texts.push({ txt, x, y, col, size, t: 0, life: 1.2, vy: dir * 14, vx: 0, big: true, key, align: 'left' }); if (this.texts.length > 24) this.texts.shift();
     }
 
@@ -534,6 +540,7 @@
       // darkness over the world, under texts / HUD / banners
       this.drawDarkness(g, w, camX);
       g.setTransform(px, 0, 0, px, 0, 0);
+      if (this.page && mode !== 'title') this.drawPageTurn(g);   // visual QA P2-6: under texts and HUD
       this.drawTexts(g);
       if (mode !== 'title') { this.drawEdgeWarn(g, w, camX, mode); this.drawHud(g, w, mode); }
       else {
@@ -541,7 +548,6 @@
         dg.addColorStop(0, 'rgba(10,12,40,.50)'); dg.addColorStop(1, 'rgba(10,12,40,.16)');
         g.fillStyle = dg; g.fillRect(0, 0, this.VW, this.VH);
       }
-      if (this.page && mode !== 'title') this.drawPageTurn(g);
       if (this.banner && mode !== 'title') this.drawBanner(g);
       if (this.flash > 0) { g.globalAlpha = Math.min(0.35, this.flash * 0.6); g.fillStyle = this.flashCol; g.fillRect(0, 0, this.VW, this.VH); g.globalAlpha = 1; }
     }
@@ -561,12 +567,16 @@
           const g0 = spans[i].x1, g1 = spans[i + 1].x0;
           if (g1 < x0v || g0 > x1v || g1 - g0 < 1) continue;
           if (floor) {   // the sink: a deep dark basin with steel sides, a light rim and a little water shine at the bottom
-            g.fillStyle = shade(P.bottom, -0.4); g.fillRect(g0, L.floorY, g1 - g0, VH - L.floorY + 2);
+            g.fillStyle = shade(P.sink, -0.1); g.fillRect(g0, L.floorY, g1 - g0, VH - L.floorY + 2);
             const sk = this._sinkGrad(g, P, L.floorY, u);
             g.fillStyle = sk; g.fillRect(g0 + sw, L.floorY, g1 - g0 - 2 * sw, 1.1 * u);
             g.fillStyle = shade(P.sink, 0.25); g.fillRect(g0, L.floorY, sw, 1.1 * u); g.fillRect(g1 - sw, L.floorY, sw, 1.1 * u);
             g.fillStyle = 'rgba(220,232,240,.85)'; g.fillRect(g0 - 0.04 * u, L.floorY - 0.03 * u, sw + 0.04 * u, 0.06 * u); g.fillRect(g1 - sw, L.floorY - 0.03 * u, sw + 0.04 * u, 0.06 * u);
-            g.fillStyle = 'rgba(150,200,230,.35)'; g.fillRect(g0 + sw, L.floorY + 0.98 * u, g1 - g0 - 2 * sw, 0.06 * u);
+            g.fillStyle = 'rgba(120,180,215,.55)'; g.fillRect(g0 + sw, L.floorY + 0.55 * u, g1 - g0 - 2 * sw, 0.55 * u);   // soapy water
+            g.fillStyle = 'rgba(255,255,255,.7)';
+            for (let bx = g0 + 0.3 * u; bx < g1 - 0.2 * u; bx += 0.45 * u) { g.beginPath(); g.arc(bx, L.floorY + 0.56 * u, 0.06 * u, 0, TAU); g.fill(); }   // bubbles
+            g.strokeStyle = '#c9d3da'; g.lineWidth = 0.08 * u; g.lineCap = 'round';   // a small steel tap on the left rim
+            g.beginPath(); g.moveTo(g0 + 0.05 * u, L.floorY); g.lineTo(g0 + 0.05 * u, L.floorY - 0.35 * u); g.quadraticCurveTo(g0 + 0.05 * u, L.floorY - 0.5 * u, g0 + 0.3 * u, L.floorY - 0.45 * u); g.stroke(); g.lineCap = 'butt';
             g.fillStyle = shade(P.slab, -0.3); g.fillRect(g0, L.floorY + 1.1 * u, sw, VH); g.fillRect(g1 - sw, L.floorY + 1.1 * u, sw, VH);
           } else {
             g.fillStyle = shade(P.bottom, -0.25); g.fillRect(g0, -2, g1 - g0, L.ceilY + 2);
@@ -589,16 +599,38 @@
           if (bim) g.drawImage(bim, 0, 0, bim.width * cw / bw, bim.height, x, top, cw, bh);
           else { g.fillStyle = P.slab; g.fillRect(x, top, cw, bh); }
         }
-        if (bot < VH) { g.fillStyle = P.bottom; g.fillRect(r.x0, bot - 1, r.x1 - r.x0, VH - bot + 1); }
+        if (bot < VH) {   // tall screens (visual QA P2-5): more rows of cupboards (building.svg y 60–400) down to the screen edge, a little darker each row
+          const sy0 = 60 / 400, sh = bh * (1 - sy0);
+          let row = 0;
+          for (let y = bot; y < VH && row < 6; y += sh, row++) {
+            for (let x = r.x0 + k * bw; x < e; x += bw) {
+              const cw = Math.min(bw, r.x1 - x); if (cw <= 0.5) break;
+              if (bim) g.drawImage(bim, 0, bim.height * sy0, bim.width * cw / bw, bim.height * (1 - sy0), x, y - 1, cw, sh + 1);
+              else { g.fillStyle = P.bottom; g.fillRect(x, y - 1, cw, sh + 1); }
+            }
+            g.globalAlpha = alpha * Math.min(0.75, 0.25 + 0.2 * row); g.fillStyle = P.bottom; g.fillRect(r.x0, y - 1, r.x1 - r.x0, sh + 1); g.globalAlpha = alpha;
+          }
+        }
       }
       // ---- ceiling beam spans (+ the ceiling above them on tall screens)
       const rw = 2.4 * u, rh = 1.6 * u, rtop = L.ceilY - 1.44 * u;
       const rim = this.spr(n + '_rail', rw, rh), cap = this.spr(n + '_rail_end', 0.4 * u, rh);
       for (const r of w.rails) {
         if (r.x1 < x0v || r.x0 > x1v) continue;
-        if (rtop > 0) { g.fillStyle = this._ceilGrad(g, b, rtop); g.fillRect(r.x0, -2, r.x1 - r.x0, rtop + 3); }
         const a = Math.max(r.x0, x0v - rw), e = Math.min(r.x1, x1v);
         const k = Math.floor((a - r.x0) / rw);
+        if (rtop > 0) {   // tall screens (visual QA P2-5): more rows of upper cabinets (rail.svg y 0–110) up to the top edge, darker each row
+          const sh = rh * 110 / 160;
+          let row = 0, y = rtop - sh;
+          if (y > 0) { g.fillStyle = this._ceilGrad(g, b, rtop); g.fillRect(r.x0, -2, r.x1 - r.x0, y + 3); }   // above one extra shelf row: the calm gradient
+          for (; y + sh > 0 && row < 1; y -= sh, row++) {
+            for (let x = r.x0 + k * rw; x < e; x += rw) {
+              const cw = Math.min(rw, r.x1 - x); if (cw <= 0.5) break;
+              if (rim) g.drawImage(rim, 0, 0, rim.width * cw / rw, rim.height * 110 / 160, x, y, cw, sh + 1);
+            }
+            g.globalAlpha = alpha * Math.min(0.75, 0.3 + 0.2 * row); g.fillStyle = this._ceilGrad(g, b, rtop); g.fillRect(r.x0, y, r.x1 - r.x0, sh + 1); g.globalAlpha = alpha;
+          }
+        }
         for (let x = r.x0 + k * rw; x < e; x += rw) {
           const cw = Math.min(rw, r.x1 - x);
           if (cw <= 0.5) break;
@@ -636,17 +668,18 @@
       }
       return gr;
     }
-    /* a little warning lamp: a white-hot lens in a dark round bezel with a 4-point glint (no leaf shape or colour) */
+    /* a little warning lamp (visual QA P1-1): a warm amber "!" dot in a dark ring — no rays, no white, nothing like a snowflake */
     _beaconSpr(u) {
-      const s = 0.32 * u;
-      return this._stamp('beacon2|' + Math.round(s), s, s, (g, w) => {
+      const s = 0.30 * u;
+      return this._stamp('beacon3|' + Math.round(s), s, s, (g, w) => {
         const c = w / 2;
-        g.fillStyle = '#2e2c40'; g.beginPath(); g.arc(c, c, c * 0.66, 0, TAU); g.fill();
-        const gr = g.createRadialGradient(c * 0.9, c * 0.85, 0, c, c, c * 0.5);
-        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.55, '#f2f6ff'); gr.addColorStop(1, '#ffd98a');
+        g.fillStyle = '#5a2a12'; g.beginPath(); g.arc(c, c, c * 0.62, 0, TAU); g.fill();
+        const gr = g.createRadialGradient(c * 0.85, c * 0.8, 0, c, c, c * 0.5);
+        gr.addColorStop(0, '#ffe0a0'); gr.addColorStop(0.6, '#ff9a2e'); gr.addColorStop(1, '#e0561c');
         g.fillStyle = gr; g.beginPath(); g.arc(c, c, c * 0.48, 0, TAU); g.fill();
-        g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(1, w * 0.06); g.lineCap = 'round';
-        g.beginPath(); g.moveTo(c, c * 0.18); g.lineTo(c, c * 1.82); g.moveTo(c * 0.18, c); g.lineTo(c * 1.82, c); g.stroke();
+        g.fillStyle = '#5a2a12';
+        g.fillRect(c - w * 0.04, c - w * 0.26, w * 0.08, w * 0.30);
+        g.beginPath(); g.arc(c, c + w * 0.17, w * 0.045, 0, TAU); g.fill();
       });
     }
 
@@ -794,7 +827,7 @@
       g.globalAlpha = 1;
     }
 
-    /* Boo the little ghost: floats in, carries Mochi on its ribbon, wafts away. */
+    /* Puffy the little steam cloud: floats in, carries Mochi on its ribbon, wafts away. */
     drawDrone(g, w, camX) {
       const d = w.drone; if (!d) return;
       const L = w.layout, u = L.unit, a = w.alpha || 0, dw = 1.3 * u, dh = 0.975 * u;   // Boo drawn 1.3× (visual QA P2-7: big enough to carry Mochi)
@@ -1054,7 +1087,7 @@
       this._panel(g, zx, zy, cw, zh, 18);
       const z = w.zone % 4, info = ZONE_INFO[z];
       {   // chapter name left, time right; drop the time and then shrink the name if they would touch (visual QA P2-3)
-        const tl = info.time + (w.loop ? ' · Round ' + (w.loop + 1) : '');
+        const tl = 'Day ' + ((w.loop || 0) + 1);
         g.font = '800 ' + Math.round(12 * K) + 'px ' + FONT; const tw = g.measureText(tl).width;
         g.font = '800 ' + Math.round(14 * K) + 'px ' + FONT; const nw = g.measureText(FLOOR_LABEL(z)).width, room = cw - 28;
         let ns = 14 * K, showT = nw + tw + 12 <= room;
@@ -1079,8 +1112,8 @@
       g.globalAlpha = 1;
       if (this.hintOn && mode === 'playing' && !this.banner) this._text(g, ZONE_INFO[0].hint, VW / 2, this._lowY(), 19 * K, '#fff', 'center', '800');
     }
-    /* The firefly lantern (DESIGN §5.1.1 / §7): lantern.svg with the glow rising inside the glass (= meter toward the
-     * next tier), little fireflies swirling in it (one per firefly of the tier), "×N" beside it and the timer bar
+    /* The snow jar (DESIGN §5.1.1 / §7): lantern.svg with the snow rising inside the glass (= meter toward the
+     * next tier), little snowflake dots swirling in it (one per catch of the tier), "×N" beside it and the timer bar
      * under it (amber when low, pulsing in the last 2 s; frozen look while the timer is paused). */
     drawLantern(g, w, box) {
       const [lx, ly, lw] = box, k = lw / 92, LWd = 44 * k, LHt = 55 * k;
@@ -1132,7 +1165,7 @@
       if (f > 0) {
         const low = f < 0.35, pulse = (w.comboT || 0) < 2 && !w.comboPaused ? 0.75 + 0.25 * Math.sin(this.time * 14) : 1;
         this._rr(g, bx, by, Math.max(bh, bw * f), bh, bh / 2);
-        g.fillStyle = w.comboPaused ? '#cfd6ff' : low ? 'rgba(255,150,60,' + pulse + ')' : '#8fe0ff'; g.fill();
+        g.fillStyle = w.comboPaused ? 'rgba(220,224,240,.55)' : low ? 'rgba(255,150,60,' + pulse + ')' : '#8fe0ff'; g.fill();
       }
     }
     /* the page edge x (logical px): sweeps from just off the right edge to just off the left in 1.1 s, eased */
@@ -1144,7 +1177,7 @@
      * scene behind (right of) the edge is already the new chapter (see draw()). Mochi stays visible: the edge is
      * drawn faint where it crosses him. */
     drawPageTurn(g) {
-      const VW = this.VW, VH = this.VH, x = this._pageEdge(), cw = Math.max(70, VW * 0.14);
+      const VW = this.VW, VH = this.VH, x = this._pageEdge(), cw = Math.max(110, VW * 0.18);
       const w = this.world, hx = w ? w.layout.heroX : -999, near = Math.abs(x + cw * 0.4 - hx) < cw;
       g.save();
       g.globalAlpha = near ? 0.45 : 1;

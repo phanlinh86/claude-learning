@@ -1,4 +1,4 @@
-module mochiscastleflip
+module mochissnowykitchen
 
 go 1.22
 

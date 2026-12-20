@@ -1,0 +1,159 @@
+{
+ "wallS": 148.952,
+ "gameS": 1193.2,
+ "speedX": 8,
+ "finalLevel": 17,
+ "score": 136550,
+ "hearts": 5,
+ "mode": "playing",
+ "levelChanges": [
+  {
+   "wall": "0",
+   "game": "2",
+   "level": 0,
+   "light": 1,
+   "lampsOn": false
+  },
+  {
+   "wall": "8",
+   "game": "66",
+   "level": 1,
+   "light": 1,
+   "lampsOn": false
+  },
+  {
+   "wall": "18",
+   "game": "146",
+   "level": 2,
+   "light": 0.78,
+   "lampsOn": true
+  },
+  {
+   "wall": "26",
+   "game": "211",
+   "level": 3,
+   "light": 0.61,
+   "lampsOn": true
+  },
+  {
+   "wall": "36",
+   "game": "291",
+   "level": 4,
+   "light": 0.99,
+   "lampsOn": false
+  },
+  {
+   "wall": "44",
+   "game": "356",
+   "level": 5,
+   "light": 1,
+   "lampsOn": false
+  },
+  {
+   "wall": "52",
+   "game": "420",
+   "level": 6,
+   "light": 0.78,
+   "lampsOn": true
+  },
+  {
+   "wall": "60",
+   "game": "485",
+   "level": 7,
+   "light": 0.62,
+   "lampsOn": true
+  },
+  {
+   "wall": "70",
+   "game": "565",
+   "level": 8,
+   "light": 0.99,
+   "lampsOn": false
+  },
+  {
+   "wall": "79",
+   "game": "630",
+   "level": 9,
+   "light": 1,
+   "lampsOn": false
+  },
+  {
+   "wall": "87",
+   "game": "694",
+   "level": 10,
+   "light": 0.79,
+   "lampsOn": true
+  },
+  {
+   "wall": "97",
+   "game": "774",
+   "level": 11,
+   "light": 0.6,
+   "lampsOn": true
+  },
+  {
+   "wall": "105",
+   "game": "839",
+   "level": 12,
+   "light": 1,
+   "lampsOn": false
+  },
+  {
+   "wall": "113",
+   "game": "903",
+   "level": 13,
+   "light": 1,
+   "lampsOn": false
+  },
+  {
+   "wall": "121",
+   "game": "968",
+   "level": 14,
+   "light": 0.8,
+   "lampsOn": true
+  },
+  {
+   "wall": "131",
+   "game": "1048",
+   "level": 15,
+   "light": 0.61,
+   "lampsOn": true
+  },
+  {
+   "wall": "141",
+   "game": "1129",
+   "level": 16,
+   "light": 0.99,
+   "lampsOn": false
+  },
+  {
+   "wall": "147",
+   "game": "1177",
+   "level": 17,
+   "light": 1,
+   "lampsOn": false
+  }
+ ],
+ "errors": [
+  "warning: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+  "warning: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+  "warning: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+  "warning: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio"
+ ],
+ "frames": 8467,
+ "frameMs": {
+  "mean": 17.65,
+  "p50": 16.7,
+  "p95": 33.3,
+  "p99": 33.4,
+  "max": 150
+ },
+ "meanFrameFirstHalfVsSecond": [
+  17.88,
+  17.47
+ ],
+ "restarts": 0,
+ "maxParticles": 97,
+ "maxLeaves": 30,
+ "maxObstacles": 7
+}

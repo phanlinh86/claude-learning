@@ -2,7 +2,7 @@
 // Run: node tests/e2e/functional.js [sectionFilter]      (LONG_RUN_S=75 real seconds at ×16 by default)
 // Prints PASS/FAIL per check, screenshots in tests/out/func_*.png, exits 1 on any FAIL.
 // Sections: static (Go wrapper + iOS) · boot · menus · input · touch · mech (flip buffer / coyote / resize, headless world) ·
-// rules (fireflies, lantern tiers ×1…×6, combo break) · lantern (meter / timer / comboDrop / HUD lantern / page turn) ·
+// rules (snowflakes, lantern tiers ×1…×6, combo break) · lantern (meter / timer / comboDrop / HUD lantern / page turn) ·
 // hearts (bump, fall, Boo rescue, chapter door, chapters) · light (evening-to-night mood darkness, candles, nose-flame glow) · pause · over (game-over screen, restart lock) · settings · best · pictures
 // (customisation) · layout (8 sizes / DPRs) · rotate · long bot run at ?speed=16.
 'use strict';
@@ -108,9 +108,22 @@ async function sStatic() {
   { const pj = fs.readFileSync(path.join(ROOT, 'game/js/assets.js'), 'utf8'), m = /PARTICLES\s*=\s*\[([^\]]*)\]/.exec(pj), list = m ? m[1].replace(/['\s]/g, '').split(',').filter(Boolean).sort().join() : '';
     check('static: assets.js PARTICLES = petal, drop, mote, sparkle, star, puff, bit_0..2, wisp, glow, ember', list === ['petal', 'drop', 'mote', 'sparkle', 'star', 'puff', 'bit_0', 'bit_1', 'bit_2', 'wisp', 'glow', 'ember'].sort().join(), list); }
   const allText = ['index.html', 'js/ui.js', 'js/main.js', 'js/render.js', 'manifest.webmanifest'].map(f => fs.readFileSync(path.join(ROOT, 'game', f), 'utf8')).join('\n');
-  { const ui = allText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1').replace(/<!--[\s\S]*?-->/g, '').replace(/'battery(_empty)?'/g, '').replace(/ollie_|'puffin'/g, ''), bad = (ui.match(/\b(Ollie|Pip|puffin|otter|[Ll]ighthouse|Greenhouse|Boot Room|Map Library|Lantern Deck|Floor \d|Leaves caught|snowball|headlamp|Bolt|Rooftop|paint arch)\b/g) || []);
+  { const ui = allText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1').replace(/<!--[\s\S]*?-->/g, '').replace(/'battery(_empty)?'/g, '').replace(/ollie_|'puffin'/g, ''), bad = (ui.match(/\b(Ollie|Pip|puffin|otter|[Ll]ighthouse|Greenhouse|Boot Room|Map Library|Lantern Deck|Floor \d|Leaves caught|snowball|Bolt|Rooftop|paint arch)\b/g) || []);   // 'headlamp' is Mochi's own word again (kitchen re-theme)
     check('static: no Ollie / Pip / Floor / leaf / lighthouse / Rooftop wording left in the UI', bad.length === 0, bad.length ? [...new Set(bad)] : undefined); }
-  check('static: How to Play explains flipping, Boo, fireflies, the lantern ×2…×6 and the chapter door', /Mochi/.test(html) && /Boo the ghost/.test(html) && /fireflies/.test(html) && /lantern/.test(html) && /×2 … ×6/.test(html) && /chapter door/.test(html) && /lantern\.svg/.test(html));
+  check('static: How to Play explains flipping, Puffy, snowflakes, the snow jar ×2…×6 and the pantry door', /Mochi/.test(html) && /Puffy the steam cloud/.test(html) && /snowflakes/.test(html) && /snow jar/.test(html) && /×2 … ×6/.test(html) && /pantry door/.test(html) && /Breakfast → Baking Time → Teatime → Midnight Snack/.test(html) && /lantern\.svg/.test(html));
+  // kitchen re-theme: no castle / dragon words in any user-facing string (visible HTML text + attributes, and every
+  // string literal in ui.js / main.js / render.js / extras.js that looks like words, comments stripped)
+  { const CASTLE = /\b(castles?|dragons?|firefl(y|ies)|lanterns?|chapters?|Boo|candles?|sconces?|courtyard|portrait gallery|spellbook|library|moonlit|tower|ghosts?|pumpkins?|trapdoors?|chandeliers?|haunted|storybook|rawr|horns?|nose[- ]flame)\b/i;
+    const vis = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, ' ');
+    const htmlWords = vis.replace(/<[^>]*>/g, ' ').split(/\s{2,}|\n/).map(t => t.trim()).filter(Boolean)
+      .concat([...vis.matchAll(/\b(?:alt|title|aria-label|placeholder|content)="([^"]*)"/g)].map(m => m[1]));
+    const lits = [];
+    for (const f of ['js/ui.js', 'js/main.js', 'js/render.js', 'js/extras.js', 'manifest.webmanifest']) {
+      const src = fs.readFileSync(path.join(ROOT, 'game', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+      for (const m of src.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`([^`]*)`/g)) { const t = m[1] || m[2] || m[3] || ''; if (/[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}|^[A-Z][a-z]+/.test(t) && !/\.svg$|^#|^rgba?\(|^\d/.test(t)) lits.push(f + ': ' + t); }
+    }
+    const bad = htmlWords.filter(t => CASTLE.test(t)).map(t => 'index.html: ' + t).concat(lits.filter(t => CASTLE.test(t.replace(/^[^:]+: /, ''))));
+    check('static/theme: no castle / dragon / firefly / lantern / chapter / Boo / candle words in user-facing strings (HTML text + JS string literals)', bad.length === 0, bad.length ? bad.slice(0, 8) : undefined); }
 }
 
 // ======================================================================= boot
@@ -178,6 +191,7 @@ async function sInput() {
   const { page: p, errs, ctx } = await open({}, '?mute=1&seed=7&diff=normal');
   await startSafe(p);
   const [sx, sy] = await stageXY(p);
+  await sleep(350);   // stage taps are ignored for 300 ms after a start (double-tap guard, functional P3-1)
   await p.mouse.click(sx, sy);
   await sleep(100);
   check('input: a mouse click on the stage flips once', await flips(p) === 1 && await p.evaluate(() => MK.debug.world.hero.grav === -1));
@@ -306,7 +320,7 @@ async function sMech() {
     w = mk({ roofs: [[-50, 1], [30, 5000]] }); run(w, 3, w => !w.hero.grounded); run(w, 0.08);
     out.coyote = { ret: w.flip(), flips: w.stats.flips };
     run(w, 1.5); out.coyote.side = w.hero.side; out.coyote.falls = w.stats.falls;
-    // past coyote (0.2 s) → no flip, he falls and Boo rescues him
+    // past coyote (0.2 s) → no flip, he falls and Puffy rescues him
     w = mk({ roofs: [[-50, 1], [12, 5000]] }); run(w, 3, w => !w.hero.grounded); run(w, 0.2);
     out.late = { ret: w.flip(), flips0: w.stats.flips };
     run(w, 0.6); out.late.falls = w.stats.falls; out.late.state = w.hero.state;
@@ -366,14 +380,14 @@ async function sRules() {
   const seq = ev.map(e => e.type).join(',');
   const catches = ev.filter(e => e.type === 'catch');
   check('rules: event order catch, combo, catch, catch, bump, comboBreak, catch', seq === 'catch,combo,catch,catch,bump,comboBreak,catch', seq);
-  check('rules: a firefly at combo 3→4 = +10×2 (lantern tier every 4 fireflies), "combo" event', catches[0] && catches[0].points === 20 && catches[0].mult === 2 && catches[0].combo === 4 && ev.some(e => e.type === 'combo' && e.mult === 2), catches[0]);
-  check('rules: catch events carry the firefly kind (lime, lime, gold, aqua)', catches.map(c => c.kind).join() === '0,0,1,2', catches.map(c => c.kind));
+  check('rules: a snowflake at combo 3→4 = +10×2 (lantern tier every 4 snowflakes), "combo" event', catches[0] && catches[0].points === 20 && catches[0].mult === 2 && catches[0].combo === 4 && ev.some(e => e.type === 'combo' && e.mult === 2), catches[0]);
+  check('rules: catch events carry the snowflake kind (lime, lime, gold, aqua)', catches.map(c => c.kind).join() === '0,0,1,2', catches.map(c => c.kind));
   const br = ev.find(e => e.type === 'comboBreak');
   check('rules: a bump on Normal resets the streak (comboBreak 6 → 0)', br && br.combo === 6 && br.to === 0, br);
-  check('rules: after the reset the next firefly is +10×1', catches[3] && catches[3].points === 10 && catches[3].combo === 1, catches[3]);
+  check('rules: after the reset the next snowflake is +10×1', catches[3] && catches[3].points === 10 && catches[3].combo === 1, catches[3]);
   check('rules: score = 20 + 20 + 20 + 10 = 70, stats counted, best streak 6', st.score === 70 && st.caught === 4 && st.bumps === 1 && st.maxCombo === 6, st);
   const left = await p.evaluate(() => MK.debug.world.leaves.map(f => f.state));
-  check('rules: no fireflies left hovering (caught ones spiral into Mochi and vanish)', left.every(s => s !== 'fly'), left);
+  check('rules: no snowflakes left hovering (caught ones spiral into Mochi and vanish)', left.every(s => s !== 'fly'), left);
   // ×6 cap
   await grounded(p);
   await p.evaluate(() => { const w = MK.debug.world; w.hero.invuln = 0; w.setTrack({ leaves: [{ x: 1.5, side: 'floor', kind: 1, still: true }] }); w.combo = 40; w._setMult(); w.comboT = w.comboWindow; w.score = 0; window._ev = []; });
@@ -385,15 +399,23 @@ async function sRules() {
   await p.evaluate(() => { const w = MK.debug.world; w.setTrack({ leaves: [{ x: 0.9, side: 'mid', kind: 0, still: true }] }); w.combo = 0; window._ev = []; MK.debug.flip(); });
   await p.waitForFunction(() => MK.debug.world.hero.grounded, null, { timeout: 3000 }).catch(() => {});
   await sleep(200);
-  check('rules: a firefly in the flight path is caught mid-flip', await p.evaluate(() => window._ev.some(e => e.type === 'catch')));
-  // hovering fireflies really move (figure-eight), bank and flip their face
+  check('rules: a snowflake in the flight path is caught mid-flip', await p.evaluate(() => window._ev.some(e => e.type === 'catch')));
+  // snowflakes swirl (DESIGN §5.1.3 kitchen): they move, spin CONTINUOUSLY in one direction (rot unwrapped, no
+  // jumps, ±0.5…1.2 rad/s up to +60 % mid-swing), face stays +1, and the renderer never mirrors the sprite
   const fl = await p.evaluate(async () => {
     const w = MK.debug.world; w.setTrack({ leaves: [{ x: 6, side: 'floor', kind: 0 }] });
-    const f = w.leaves[0], xs = [], rots = [], faces = new Set();
-    for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 50)); xs.push(f.x - w.cam.x); rots.push(f.rot); faces.add(f.face); }
-    return { dx: Math.max(...xs.map((x, i) => i ? Math.abs(x - xs[i - 1]) : 0)), rotSpan: Math.max(...rots) - Math.min(...rots), rotMax: Math.max(...rots.map(Math.abs)), faces: [...faces] };
+    const f = w.leaves[0], xs = [], rots = [], ts = [], faces = new Set();
+    for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 50)); xs.push(f.x - w.cam.x); rots.push(f.rot); ts.push(f.t); faces.add(f.face); }
+    const d = rots.slice(1).map((r, i) => r - rots[i]), dt = ts[ts.length - 1] - ts[0];
+    // mirroring probe: record every ctx.scale(sx, …) with sx < 0 while the snowflakes are drawn
+    const R = MK.Game.renderer, g = R.ctx, sc = g.scale, neg = [];
+    g.scale = function (a, b) { if (a < 0) neg.push(a); return sc.call(this, a, b); };
+    try { R.drawLeaves(g, w, w.cam.x); } finally { g.scale = sc; }
+    return { dx: Math.max(...xs.map((x, i) => i ? Math.abs(x - xs[i - 1]) : 0)), rotSpan: Math.abs(rots[rots.length - 1] - rots[0]), rate: dt > 0 ? Math.abs(rots[rots.length - 1] - rots[0]) / dt : 0,
+      oneWay: d.every(v => Math.sign(v) === Math.sign(d[0]) || v === 0), maxStep: Math.max(...d.map(Math.abs)), faces: [...faces], neg: neg.length, spinW: f.spinW };
   });
-  check('rules: a firefly hovers (moves, banks ≤ 0.35 rad, faces both ways)', fl.dx > 0.2 && fl.rotSpan > 0.05 && fl.rotMax <= 0.351 && fl.faces.length === 2, fl);
+  check('rules: a snowflake swirls (moves, spins continuously one way at 0.5…1.9 rad/s, no rot jumps, face stays +1)', fl.dx > 0.2 && fl.rotSpan > 0.3 && fl.oneWay && fl.maxStep < 0.5 && fl.rate >= 0.45 && fl.rate <= 1.95 && fl.faces.join() === '1', fl);
+  check('rules: the snowflake sprite is never mirrored (no negative ctx.scale in drawLeaves)', fl.neg === 0, fl.neg);
   // Easy: a bump halves the streak, 5 hearts
   await p.goto(GAME + '?mute=1&seed=11&diff=easy'); await instrument(p);
   await startSafe(p);
@@ -405,7 +427,7 @@ async function sRules() {
   await ctx.close();
 }
 
-// ======================================================================= the firefly lantern (the twist, DESIGN §5.1.1 / §7)
+// ======================================================================= the snowflake lantern (the twist, DESIGN §5.1.1 / §7)
 async function sLantern() {
   const { page: p, errs, ctx } = await open({}, '?mute=1&seed=11&diff=normal');
   const lum = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
@@ -426,14 +448,14 @@ async function sLantern() {
     const d = R.canvas.getContext('2d').getImageData(Math.round((gx + iw / 2) * R.px), Math.round((gy + ih * 0.85) * R.px), 1, 1).data; return [d[0], d[1], d[2]];
   });
   const g0 = await glass();
-  // nine fireflies in a row: ×1 ×1 ×1 ×2 ×2 ×2 ×2 ×3 ×3
+  // nine snowflakes in a row: ×1 ×1 ×1 ×2 ×2 ×2 ×2 ×3 ×3
   await p.evaluate(() => { const w = MK.debug.world; w.setTrack({ leaves: [1.2, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6, 4.0, 4.4].map((x, i) => ({ x, side: 'floor', kind: i % 3, still: true })) }); window._ev = []; window._meters = []; });
   await p.evaluate(() => { const h = MK.Game.handleEvents; MK.Game.handleEvents = function (ev) { for (const e of ev) if (e.type === 'catch') window._meters.push(+e.meter.toFixed(2)); return h.apply(this, arguments); }; });
   await p.waitForFunction(() => MK.debug.world.stats.caught >= 9, null, { timeout: 8000 }).catch(() => {});
   await sleep(150);
   const ev = await p.evaluate(() => window._ev.filter(e => e.type === 'catch' || e.type === 'combo').map(e => e.type === 'catch' ? 'c' + e.mult : 'X' + e.mult).join(' '));
   const ms = await p.evaluate(() => window._meters);
-  check('lantern: the multiplier grows every 4 fireflies (c1 c1 c1 c2 X2 c2 c2 c2 c3 X3 c3)', ev === 'c1 c1 c1 c2 X2 c2 c2 c2 c3 X3 c3', ev);
+  check('lantern: the multiplier grows every 4 snowflakes (c1 c1 c1 c2 X2 c2 c2 c2 c3 X3 c3)', ev === 'c1 c1 c1 c2 X2 c2 c2 c2 c3 X3 c3', ev);
   check('lantern: catch events carry the meter (0.25 0.5 0.75 0 0.25 0.5 0.75 0 0.25)', ms.join(' ') === '0.25 0.5 0.75 0 0.25 0.5 0.75 0 0.25', ms);
   st = await p.evaluate(() => { const s = MK.debug.getState(); s.intensity = MK.Audio.intensity; s.flash = MK.Game.renderer.lanternFlash; return s; });
   check('lantern: after 9: combo 9, ×3, meter 0.25, timer refilled to ~5 s (Normal), music intensity 3', st.combo === 9 && st.mult === 3 && Math.abs(st.meter - 0.25) < 1e-9 && st.comboT > 4.2 && st.comboT <= 5 && st.intensity === 3, { combo: st.combo, mult: st.mult, meter: st.meter, comboT: st.comboT, intensity: st.intensity });
@@ -441,7 +463,7 @@ async function sLantern() {
   const g1 = await glass();
   check('lantern: the glass glows when lit (×3 brighter than the empty lantern)', lum(g1) > lum(g0) + 40, { empty: g0, lit: g1 });
   await p.screenshot({ path: OUT + '/func_lantern_x3.png', clip: { x: 0, y: 0, width: 640, height: 200 } });
-  // decay: no fireflies, the timer runs out → ×3 → ×2 (combo 4, meter 0) → lantern out (combo 0)
+  // decay: no snowflakes, the timer runs out → ×3 → ×2 (combo 4, meter 0) → lantern out (combo 0)
   await p.evaluate(() => { const w = MK.debug.world; w.setTrack({}); w.comboT = w.comboWindow; window._ev = []; window._t0 = w.time; MK.debug.setSpeed(4); });
   await p.waitForFunction(() => window._ev.filter(e => e.type === 'comboDrop').length >= 1, null, { timeout: 6000 }).catch(() => {});
   const d1 = await p.evaluate(() => { const w = MK.debug.world, e = window._ev.find(e => e.type === 'comboDrop'); return e && { mult: e.mult, combo: e.combo, at: +(e.t - window._t0).toFixed(2), meter: w.meter, comboT: +w.comboT.toFixed(2), shake: MK.Game.renderer.lanternShake, intensity: MK.Audio.intensity }; });
@@ -463,7 +485,7 @@ async function sLantern() {
     const w = MK.debug.world; w.hero.invuln = 0; w.setTrack({ roofs: [[-50, 0.8], [8, 5000]] }); w.combo = 6; w._setMult(); w.comboT = 5;
     for (let i = 0; i < 80 && w.hero.state !== 'rescue'; i++) await new Promise(r => setTimeout(r, 50));
     const reset = w.combo;
-    w.combo = 6; w._setMult(); w.comboT = 4;   // a lit lantern while Boo carries Mochi
+    w.combo = 6; w._setMult(); w.comboT = 4;   // a lit lantern while Puffy carries Mochi
     await new Promise(r => setTimeout(r, 30)); const a = w.comboT; await new Promise(r => setTimeout(r, 500));
     return { state: w.hero.state, paused: w.comboPaused, reset, a, b: w.comboT };
   });
@@ -516,7 +538,7 @@ async function sLight() {
   await p.evaluate(() => { window._ev = []; MK.debug.gotoLevel(1); });
   await sleep(3000);
   d = await px();
-  check('light: Chapter 2 (twilight): 0.82 ≤ light ≤ 0.92, little darkness, candles still off', d.zone === 1 && d.light >= 0.82 && d.light <= 0.92 && d.dark < 0.18 && !d.lampsOn, d);
+  check('light: Noon · Baking Time: fully lit (light 1.0 per DESIGN §5.1.4), no darkness, under-shelf lights still off', d.zone === 1 && d.light >= 0.99 && d.dark <= 0.02 && !d.lampsOn, d);
   await p.evaluate(() => { window._ev = []; MK.debug.gotoLevel(2); });
   await sleep(200);
   const lev = await p.evaluate(() => window._ev.map(e => e.type).filter(t => t === 'levelUp' || t === 'lampsOn'));
@@ -525,7 +547,7 @@ async function sLight() {
   await p.evaluate(() => MK.debug.world.setTrack({}));
   await sleep(300);
   d = await px();
-  check('light: Chapter 3 (dusk): 0.62 ≤ light ≤ 0.74, candles on and faded in, darkness eased in from lightView', d.zone === 2 && d.light >= 0.62 && d.light <= 0.74 && d.lampsOn && d.lampK === 1 && d.dark > 0.2 && Math.abs(d.view - d.light) < 0.08, d);
+  check('light: Sunset · Teatime: 0.70 ≤ light ≤ 0.80, under-shelf lights on and faded in, darkness eased in from lightView', d.zone === 2 && d.light >= 0.70 && d.light <= 0.80 && d.lampsOn && d.lampK === 1 && d.dark >= (1 - d.light) * 0.95 - 0.03 && d.dark > 0.15 && Math.abs(d.view - d.light) < 0.08, d);
   check('light: the nose-flame beam covers what must be seen (beam = min(max(seeAhead, 3.2), screen reach))', Math.abs(d.beam - Math.min(Math.max(d.see, 3.2), d.reach)) < 0.01, d);
   check('light: dusk: the darkness layer is cut away in the beam ahead of Mochi (alpha < 50 % of an unlit spot)', d.beamA < 0.5 * d.offA && d.offA > 0.15, { beamA: d.beamA, offA: d.offA });
   await p.screenshot({ path: OUT + '/func_light_sunset.png' });
@@ -533,11 +555,11 @@ async function sLight() {
   await sleep(3500);
   d = await px();
   const lo = await p.evaluate(() => window._ev.filter(e => e.type === 'lampsOn').length);
-  check('light: Chapter 4 (night): darkest (0.48 ≤ light ≤ 0.58, CONFIG.light.min 0.45), candles already on (no second lampsOn)', d.zone === 3 && d.light <= 0.58 && d.light >= 0.48 && d.lampsOn && lo === 0 && await p.evaluate(() => MK.World.CONFIG.light.min === 0.45), { d, lo });
-  check('light: night darkness is cosy, never black (0.35 < alpha ≤ (1 − 0.45)·0.95 ≈ 0.52)', d.dark <= 0.523 && d.dark > 0.35, d.dark);
+  check('light: Night · Midnight Snack: darkest (0.52 ≤ light ≤ 0.62, CONFIG.light.min 0.45), lights already on (no second lampsOn)', d.zone === 3 && d.light <= 0.62 && d.light >= 0.52 && d.lampsOn && lo === 0 && await p.evaluate(() => MK.World.CONFIG.light.min === 0.45), { d, lo });
+  check('light: night darkness is cosy, never black (0.3 < alpha ≤ (1 − 0.45)·0.95 ≈ 0.52)', d.dark <= 0.523 && d.dark > 0.3, d.dark);
   check('light: the beam still cuts the darkness ahead at night', d.beamA < 0.5 * d.offA && d.offA > 0.3, { beamA: d.beamA, offA: d.offA });
   { const lt = await p.evaluate(() => { const w = MK.debug.world; return [0, 0.5, 1].map(q => +w.lightAt(3, q).toFixed(3)).concat([+w.lightAt(7, 1).toFixed(3)]); });
-    check('light: lightAt(night) goes 0.58 → 0.48 and stays ≥ 0.45 in later rounds', Math.abs(lt[0] - 0.58) < 1e-6 && Math.abs(lt[2] - 0.48) < 1e-6 && lt[3] >= 0.45, lt); }
+    check('light: lightAt(night) goes 0.62 → 0.52 and stays ≥ 0.45 in later rounds', Math.abs(lt[0] - 0.62) < 1e-6 && Math.abs(lt[2] - 0.52) < 1e-6 && lt[3] >= 0.45, lt); }
   // beacons: every prop carries one; the renderer lists them while lamps are on
   const bc = await p.evaluate(() => { const w = MK.debug.world; w.setTrack({ obstacles: [{ kind: 'vent', x: 3 }, { kind: 'sign', x: 5 }], roofs: [[-50, 6], [7.5, 5000]] }); const out = []; MK.Game.renderer._forBeacons(w, w.cam.x, (x, y) => out.push([Math.round(x), Math.round(y)])); return { props: w.obstacles.every(o => o.beacon), n: out.length }; });
   check('light: props have beacons and hatch edges get warning lamps (2 props + 2 span ends)', bc.props && bc.n === 4, bc);
@@ -565,7 +587,7 @@ async function sHearts() {
   await p.evaluate(() => { const w = MK.debug.world; w.hero.invuln = 0; w.setTrack({ roofs: [[-50, 1.2], [9, 5000]] }); window._ev = []; });
   await p.waitForFunction(() => window._ev.some(e => e.type === 'rescue'), null, { timeout: 8000 }).catch(() => {});
   s = await p.evaluate(() => ({ hearts: MK.debug.world.hearts, ev: window._ev.map(e => e.type).filter(t => ['fall', 'heartLost', 'rescue', 'bump'].includes(t)), hero: MK.debug.world.hero.state, inv: MK.debug.world.hero.invuln }));
-  check('hearts: an open trapdoor → fall: one heart, Boo rescues Mochi, then a safety blink', s.hearts === 1 && s.ev.join() === 'fall,heartLost,rescue' && s.hero === 'run' && s.inv > 1, s);
+  check('hearts: an open trapdoor → fall: one heart, Puffy rescues Mochi, then a safety blink', s.hearts === 1 && s.ev.join() === 'fall,heartLost,rescue' && s.hero === 'run' && s.inv > 1, s);
   await p.screenshot({ path: OUT + '/func_rescued.png' });
   // chapter door: bonus, +1 heart, next chapter
   await grounded(p);
@@ -668,7 +690,7 @@ async function sOver() {
   const { page: p, errs, ctx } = await open({}, '?mute=1&savebest=1&seed=4&diff=normal');
   await p.evaluate(() => { localStorage.clear(); MK.Storage.cache = {}; });
   await startSafe(p, null, true);
-  // finish Chapter 1 (bronze), catch fireflies to ×2, a few flips, then die with a known score
+  // finish Chapter 1 (bronze), catch snowflakes to ×2, a few flips, then die with a known score
   await p.evaluate(() => { const w = MK.debug.world; w.setTrack({ finish: 1.5 }); w.score = 1234 - MK.World.CONFIG.finishBonus; });
   await p.waitForFunction(() => MK.debug.world.level === 1, null, { timeout: 6000 }).catch(() => {});
   await grounded(p);
@@ -681,8 +703,9 @@ async function sOver() {
   check('over: score on the screen = world score (1234)', o.score === '1234' && o.ws === 1234, o);
   check('over: first game → Best 1234 and NEW!', o.best === '1234' && o.nb, o);
   check('over: one chapter finished → bronze medal', /bronze/.test(o.medal) && /Bronze/.test(o.name), o);
-  check('over: 5 fireflies = 10+10+10+20+20 (×2 from the 4th) and the lantern reached ×2', pre.caught === 5 && pre.maxMult === 2 && pre.score === 1234, pre);
-  check('over: stats show Fireflies, Best lantern ×N, Flips, Chapters, Distance and "Reached: Chapter 2 · The Portrait Gallery"', o.stats.includes('Fireflies: ' + pre.caught) && o.stats.includes('Best lantern: ×' + pre.maxMult) && o.stats.includes('Flips: ' + pre.flips) && o.stats.includes('Chapters: 1') && /Distance: \d+ m/.test(o.stats) && o.stats.includes('Reached: Chapter 2 · The Portrait Gallery') && !/Leaves|Floor/.test(o.stats), { o: o.stats, pre });
+  check('over: 5 snowflakes = 10+10+10+20+20 (×2 from the 4th) and the lantern reached ×2', pre.caught === 5 && pre.maxMult === 2 && pre.score === 1234, pre);
+  check('over: stats show Snowflakes, Best jar ×N, Flips, Times of day, Distance and "Reached: Noon · Baking Time"', o.stats.includes('Snowflakes: ' + pre.caught) && o.stats.includes('Best jar: ×' + pre.maxMult) && o.stats.includes('Flips: ' + pre.flips) && o.stats.includes('Times of day: 1') && /Distance: \d+ m/.test(o.stats) && o.stats.includes('Reached: Noon · Baking Time') && !/Leaves|Floor|Firefl|Lantern|Chapter/.test(o.stats), { o: o.stats, pre });
+  check('over: medal hint / name use the kitchen wording', /^Bronze medal$/.test(o.name), o.name);
   // restart lock 0.7 s
   let s0 = await starts(p);
   await p.keyboard.press('Enter'); await p.keyboard.press('Space'); await p.evaluate(() => document.getElementById('btnAgain').click());
@@ -833,7 +856,7 @@ async function sPictures() {
   const slotIndex = { hero: 0, leaf: 1, bg_dawn: 2, bg_noon: 3, bg_sunset: 4, bg_night: 5 };
   await p.click('#btnCustomize'); await waitUi(p, 'scrCustom');
   { const names = await p.evaluate(() => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join());
-    check('pictures: 6 slots (Mochi, Firefly, Courtyard Hall, Portrait Gallery, Spellbook Library, Moonlit Tower)', names === 'Mochi,Firefly,Courtyard Hall,Portrait Gallery,Spellbook Library,Moonlit Tower', names); }
+    check('pictures: 6 slots (Mochi, Snowflake, Dawn · Breakfast, Noon · Baking Time, Sunset · Teatime, Night · Midnight Snack)', names === 'Mochi,Snowflake,Dawn · Breakfast,Noon · Baking Time,Sunset · Teatime,Night · Midnight Snack', names); }
   async function pick(slot, file) {
     await p.evaluate(() => { const t = document.getElementById('toast'); t.classList.add('hidden'); t.textContent = ''; });
     const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click(`#slotGrid .slot:nth-child(${slotIndex[slot] + 1}) [data-act=pick]`)]);
@@ -849,9 +872,9 @@ async function sPictures() {
   let toast = await pick('hero', files.photo), s = await stored('hero');
   check('pictures: an opaque photo → Mochi, saved, made round ("circle")', /saved/i.test(toast) && s && s.shape === 'circle' && await p.evaluate(() => MK.Assets.hasCustom('hero')), { toast, s });
   toast = await pick('leaf', files.cut); s = await stored('leaf');
-  check('pictures: a transparent cut-out → Firefly, kept whole ("fit")', /saved/i.test(toast) && s && s.shape === 'fit', { toast, s });
+  check('pictures: a transparent cut-out → Snowflake, kept whole ("fit")', /saved/i.test(toast) && s && s.shape === 'fit', { toast, s });
   toast = await pick('bg_dawn', files.bg); s = await stored('bg_dawn');
-  check('pictures: a picture → Courtyard Hall background (JPEG)', /saved/i.test(toast) && s && s.type === 'image/jpeg' && s.w === 1200, { toast, s });
+  check('pictures: a picture → Dawn · Breakfast background (JPEG)', /saved/i.test(toast) && s && s.type === 'image/jpeg' && s.w === 1200, { toast, s });
   const tag = await p.textContent('#slotGrid .slot:nth-child(1) .tag');
   check('pictures: the card shows "Your picture"', /Your picture/.test(tag), tag);
   toast = await pick('bg_noon', files.txt); s = await stored('bg_noon');
@@ -859,17 +882,17 @@ async function sPictures() {
   toast = await pick('bg_noon', files.broken); s = await stored('bg_noon');
   check('pictures: a broken "PNG" → friendly error toast, nothing stored', /could not be opened/i.test(toast) && s === null, toast);
   toast = await pick('bg_night', files.huge); s = await stored('bg_night');
-  check('pictures: 6000×4000 photo → Moonlit Tower background downscaled to 1600×1067 JPEG', /saved/i.test(toast) && s && s.w === 1600 && Math.abs(s.h - 1067) <= 1 && s.type === 'image/jpeg', { toast, s });
-  // the hidden file input directly (Playwright setInputFiles), like a tap on the firefly preview
+  check('pictures: 6000×4000 photo → Night · Midnight Snack background downscaled to 1600×1067 JPEG', /saved/i.test(toast) && s && s.w === 1600 && Math.abs(s.h - 1067) <= 1 && s.type === 'image/jpeg', { toast, s });
+  // the hidden file input directly (Playwright setInputFiles), like a tap on the snowflake preview
   await p.evaluate(() => { const t = document.getElementById('toast'); t.classList.add('hidden'); t.textContent = ''; MK.UI._pickSlot = 'leaf'; });
   await p.setInputFiles('#filePick', files.photo);
   await p.waitForFunction(() => /saved/i.test(document.getElementById('toast').textContent), null, { timeout: 15000 }).catch(() => {});
   s = await stored('leaf');
-  check('pictures: setInputFiles on #filePick (slot Firefly) saves a custom firefly picture (photo → round)', s && s.shape === 'circle' && s.w > 0 && await p.evaluate(() => MK.Assets.hasCustom('leaf') && document.getElementById('filePick').value === ''), s);
+  check('pictures: setInputFiles on #filePick (slot Snowflake) saves a custom snowflake picture (photo → round)', s && s.shape === 'circle' && s.w > 0 && await p.evaluate(() => MK.Assets.hasCustom('leaf') && document.getElementById('filePick').value === ''), s);
   toast = await pick('leaf', files.huge); s = await stored('leaf');
-  check('pictures: 6000×4000 photo → Firefly downscaled to ≤ 512 px (and made round)', /saved/i.test(toast) && s && Math.max(s.w, s.h) <= 512 && s.shape === 'circle', { toast, s });
+  check('pictures: 6000×4000 photo → Snowflake downscaled to ≤ 512 px (and made round)', /saved/i.test(toast) && s && Math.max(s.w, s.h) <= 512 && s.shape === 'circle', { toast, s });
   await p.click('#slotGrid .slot:nth-child(2) .shape button[data-shape=fit]');
-  check('pictures: the shape buttons switch the Firefly to "Whole picture"', await p.evaluate(() => localStorage.getItem('fkf:shape_leaf') === 'fit' && document.querySelector('#slotGrid .slot:nth-child(2) .shape button.on').dataset.shape === 'fit'));
+  check('pictures: the shape buttons switch the Snowflake to "Whole picture"', await p.evaluate(() => localStorage.getItem('fkf:shape_leaf') === 'fit' && document.querySelector('#slotGrid .slot:nth-child(2) .shape button.on').dataset.shape === 'fit'));
   await p.screenshot({ path: OUT + '/func_pictures.png' });
   await p.click('#scrCustom .btn-back'); await waitUi(p, 'scrTitle');
   // play with the custom pictures
@@ -890,11 +913,11 @@ async function sPictures() {
   });
   await p.screenshot({ path: OUT + '/func_custom_play.png' });
   const red = c => c[0] > 150 && c[1] < 110 && c[2] < 110;
-  check('pictures: the game plays with custom Mochi / firefly / Courtyard background, fireflies still caught, no errors', play.custom && play.caught >= 3 && play.errors === 0, { custom: play.custom, caught: play.caught, errors: play.errors });
+  check('pictures: the game plays with custom Mochi / snowflake / Dawn background, snowflakes still caught, no errors', play.custom && play.caught >= 3 && play.errors === 0, { custom: play.custom, caught: play.caught, errors: play.errors });
   check('pictures: Mochi is drawn with the custom photo (red pixels at his body)', play.heroPx.filter(red).length >= 3, play.heroPx);
-  check('pictures: the firefly is drawn with the custom picture (custom firefly sprite with wings + ring rendered)', play.leaf && play.leafCached, { leaf: play.leaf, cached: play.leafCached });
+  check('pictures: the snowflake is drawn with the custom picture (custom snowflake sprite with wings + ring rendered)', play.leaf && play.leafCached, { leaf: play.leaf, cached: play.leafCached });
   { const halo = await p.evaluate(() => { const R = MK.Game.renderer; return ['c'].map(k => { const c = R._stamps['rad|fly' + k]; if (!c) return null; const d = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data; return [d[0], d[1], d[2]]; }); });
-    check('pictures: with a custom firefly every firefly halo is the custom gold (no stale lime/aqua halo cached from the default fireflies)', halo.every(c => c && (c[0] > 240 && c[1] > 190 && c[1] < 225 && c[2] < 90)), halo); }
+    check('pictures: with a custom snowflake every halo uses the one custom tint (lilac LEAF_RGB[1], no stale per-kind ice-blue / mint halo)', halo.every(c => c && Math.abs(c[0] - 201) < 8 && Math.abs(c[1] - 168) < 8 && c[2] > 245), halo); }
   { const sh = await p.evaluate(() => {
       // the hero's "Whole picture" vs "Round" shapes: draw Mochi's ring with a wide 4:1 picture (red) on a scratch canvas
       const R = MK.Game.renderer, A = MK.Assets, keep = A.custom.hero, keepShape = MK.Storage.get('shape_hero', 'fit');
@@ -906,11 +929,11 @@ async function sPictures() {
       let out; try { out = { fit: probe('fit'), circle: probe('circle') }; } catch (e) { out = { err: String(e) }; }
       A.custom.hero = keep; A._cache.clear(); MK.Storage.cache['shape_hero'] = keepShape; return out; });
     check('pictures: Mochi "Whole picture" shows the whole wide photo (letterboxed in the ring), "Round" fills the ring', sh.fit && sh.circle && !(sh.fit[0] > 200 && sh.fit[1] < 60) && sh.circle[0] > 200 && sh.circle[1] < 60, sh); }
-  check('pictures: the Courtyard Hall scene is the custom photo (blue-green behind the corridor)', play.skyPx[2] > 110 && play.skyPx[0] < 90, play.skyPx);
+  check('pictures: the Dawn · Breakfast scene is the custom photo (blue-green behind the corridor)', play.skyPx[2] > 110 && play.skyPx[0] < 90, play.skyPx);
   await p.evaluate(() => MK.debug.gotoLevel(1)); await sleep(2000);
-  check('pictures: Portrait Gallery (no custom picture) still uses the default scene', await p.evaluate(() => !MK.Game.renderer.background(1).custom));
+  check('pictures: Noon · Baking Time (no custom picture) still uses the default scene', await p.evaluate(() => !MK.Game.renderer.background(1).custom));
   await p.evaluate(() => MK.debug.gotoLevel(3)); await sleep(2000);
-  check('pictures: Moonlit Tower uses the custom 6000×4000 photo without errors', await p.evaluate(() => MK.Game.renderer.background(3).custom && MK.debug.stats.errors.length === 0));
+  check('pictures: Night · Midnight Snack uses the custom 6000×4000 photo without errors', await p.evaluate(() => MK.Game.renderer.background(3).custom && MK.debug.stats.errors.length === 0));
   await p.reload(); await instrument(p);
   check('pictures: custom pictures survive a reload', await p.evaluate(() => ['hero', 'leaf', 'bg_dawn', 'bg_night'].every(s => MK.Assets.hasCustom(s))));
   await p.click('#btnCustomize'); await waitUi(p, 'scrCustom');
@@ -986,10 +1009,13 @@ async function sLayout() {
     for (const scr of ['scrTitle', 'scrHow', 'scrSettings', 'scrCustom', 'scrPause', 'scrOver']) {
       await p.evaluate(s => {
         if (s === 'scrPause') { MK.Game.mode = 'playing'; MK.Game.deadT = -1; MK.Game.pause(); }
-        else if (s === 'scrOver') MK.UI.showGameOver({ score: 124680, best: 124680, newBest: true, cleared: 5, caught: 412, combo: 57, maxMult: 6, flips: 388, floors: 5, distance: 1840, reached: 'Chapter 3 · The Spellbook Library (round 2)' });
+        else if (s === 'scrOver') MK.UI.showGameOver({ score: 124680, best: 124680, newBest: true, cleared: 5, caught: 412, combo: 57, maxMult: 6, flips: 388, floors: 5, distance: 1840, reached: 'Sunset · Teatime (day 2)' });
         else MK.UI.show(s);
       }, scr);
       await sleep(600);
+      // let the finite entry animations (fadeIn / pop overshoot to scale 1.03) finish first: measuring mid-pop made a
+      // full-width title-wrap read 2 px wider than the screen on a busy machine (flaky, not a layout bug)
+      await p.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter(a => a.playState === 'running' && isFinite(a.effect && a.effect.getComputedTiming().endTime)).map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 1500))]));
       const pr = await p.evaluate(s => {
         const el = document.querySelector('#' + s + ' .panel') || document.querySelector('#' + s + ' .title-wrap');
         const r = el.getBoundingClientRect();
