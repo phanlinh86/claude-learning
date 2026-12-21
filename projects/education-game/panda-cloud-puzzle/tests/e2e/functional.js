@@ -462,8 +462,10 @@ T.train_in_and_stand = async ({ page, cdp, url, d }) => {
   check(dr.length > 5 && dr[0].tr < 5, 'the train did not start left of the screen: ' + JSON.stringify(dr[0]));
   const inF = dr.filter(q => q.mode === 'in');
   check(inF.length >= 3, 'too few drive frames: ' + inF.length);
-  const wrong = dr.filter(q => Math.abs((q.wa - dr[0].wa) - (q.ox - dr[0].ox) / q.wr) > 0.05);
-  check(wrong.length === 0, 'wheelA ≠ distance / wheelR: ' + JSON.stringify(wrong[0]));
+  // Cloud Land (MECHANICS §0): no wheels — wheelA is the drift phase = distance / CONFIG.driftPx (40 px)
+  const driftPx = await page.evaluate(() => PC.CONFIG.driftPx);
+  const wrong = dr.filter(q => Math.abs((q.wa - dr[0].wa) - (q.ox - dr[0].ox) / driftPx) > 0.05);
+  check(wrong.length === 0, 'wheelA (drift phase) ≠ distance / driftPx: ' + JSON.stringify(wrong[0]));
   check(Math.max(...dr.map(q => q.th)) > 0.05, 'the standing pieces never leaned in the drive (max |θ| ' + Math.max(...dr.map(q => q.th)).toFixed(3) + ')');
   check(dr.every(q => Math.abs(q.bob) <= 9.01), 'suspension bob > 9 px');
   check(dr.some(q => q.mode === 'park' && q.ox > 1), 'no braking overshoot (spring park): max ox ' + Math.max(...dr.map(q => q.ox)).toFixed(1));
@@ -655,7 +657,7 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="vi"]');
   await page.waitForTimeout(200);
   let s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, play: document.getElementById('btnPlay').getAttribute('aria-label'), saved: PC.debug.getState().settings.lang }));
-  check(s.html === 'vi' && /Hươu Mumu/.test(s.logo) && /Ghép Tranh Nông Trại/.test(s.logo) && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
+  check(s.html === 'vi' && /Gấu Trúc Mumu/.test(s.logo) && /Ghép Tranh Mây/.test(s.logo) && s.saved === 'vi', 'VI not applied on title: ' + JSON.stringify(s));
   await tapEl(page, '#btnPlay');
   await page.evaluate(() => { const w = PC.debug.world; w.levels[0] = 'colors'; w.startLevel(0); PC.debug.setSpeed(4); });
   await page.waitForFunction(() => PC.debug.world.interactive, null, { timeout: 20000 });
@@ -787,16 +789,16 @@ T.count_topic = async ({ page, cdp, url }) => {
   await setupRound(page, url, { topic: 'count', age: 4 });
   const i = await answerInfo(page);
   const info = await page.evaluate(id => { const p = PC.debug.world.pieceById(id); return { kind: p.thing.kind, n: p.thing.n, topic: PC.debug.world.topic }; }, i.a.piece);
-  check(info.topic === 'count' && info.kind === 'eggs', 'not a egg count round: ' + JSON.stringify(info));
+  check(info.topic === 'count' && info.kind === 'eggs', 'not a raindrop (kind eggs) count round: ' + JSON.stringify(info));
   const n0 = await evLen(page);
   await drag(cdp, page, i.from, i.to);
   await page.waitForTimeout(600 + 700 * info.n);
   const evs = await evSince(page, n0);
   const counts = await evCount(page, 'count', i.a.piece);
   check(evs.includes('placed'), 'count piece not placed: ' + evs.join(','));
-  check(counts >= info.n, `count events ${counts} for ${info.n} eggs`);
+  check(counts >= info.n, `count events ${counts} for ${info.n} raindrops`);
   const run = await page.evaluate(() => window.__said.slice(-6).map(s => s.text));
-  check(run.some(t => /one/i.test(t) && /egg/i.test(t)), 'no count run in the voice: ' + JSON.stringify(run));
+  check(run.some(t => /one/i.test(t) && /raindrop/i.test(t)), 'no count run in the voice: ' + JSON.stringify(run));
 };
 T.talk_time_tap = async ({ page, url, d }) => {
   await setupRound(page, url, { topic: 'colors', age: 4, seed: 9 });

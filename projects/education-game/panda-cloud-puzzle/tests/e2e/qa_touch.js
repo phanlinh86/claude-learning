@@ -199,8 +199,8 @@ TESTS.count_mode = async ({ page, cdp, url }) => {
   const ev = await evSince(page, n0), said = await page.evaluate(n => window.__said.slice(n), s0);
   const c = ev.filter(e => e.type === 'count').length;
   check(ev.some(e => e.type === 'placed') && c >= th.n, `placed? counts ${c}/${th.n}`);
-  check(said.some(t => /one/i.test(t)), 'no count words: ' + JSON.stringify(said));
-  return `${th.n} eggs, said ${JSON.stringify(said.slice(0, 3))}`;
+  check(said.some(t => /one/i.test(t) && /raindrop/i.test(t)), 'no count words: ' + JSON.stringify(said));
+  return `${th.n} raindrops (kind eggs), said ${JSON.stringify(said.slice(0, 3))}`;
 };
 TESTS.talk_tap = async ({ page, url }) => {
   await round(page, url, { seed: 9, level: 0 });
@@ -260,7 +260,7 @@ TESTS.language_switch = async ({ page, url }) => {
   await title(page, url + '?mute=1&seed=5');
   await tapEl(page, '.title-top [data-lang="vi"]'); await page.waitForTimeout(200);
   let s = await page.evaluate(() => ({ html: document.documentElement.lang, play: document.getElementById('logo2').textContent }));
-  check(s.html === 'vi' && /Nông Trại/.test(s.play), JSON.stringify(s));
+  check(s.html === 'vi' && /Tranh Mây/.test(s.play), JSON.stringify(s));
   await tapEl(page, '#btnPlay');
   await page.waitForFunction(() => PC.debug.world.interactive, null, { timeout: 40000 });
   const b = await page.evaluate(() => document.getElementById('bubbleText').textContent);
