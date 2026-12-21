@@ -1,0 +1,6 @@
+endless      adult  0% died<=10min, 0% <=15min, med surv 25.0, died<=25 0%, score med 23800, lvl med 32
+end_prop     adult  0% died<=10min, 42% <=15min, med surv 15.5, died<=25 100%, score med 13810, lvl med 18
+end_prop3    adult  0% died<=10min, 8% <=15min, med surv 16.7, died<=25 100%, score med 15570, lvl med 19
+end_k6_base  kid6   25% died<=10min, 33% <=15min, med surv 19.4, died<=25 75%, score med 12050, lvl med 19
+end_prop     kid6   25% died<=10min, 83% <=15min, med surv 11.8, died<=25 100%, score med 7140, lvl med 11
+end_prop3    kid6   17% died<=10min, 50% <=15min, med surv 16.1, died<=25 100%, score med 9450, lvl med 15

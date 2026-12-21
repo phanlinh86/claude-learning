@@ -1,0 +1,34 @@
+{
+  "cellar": {
+    "banner": "#b8762e",
+    "accent": "#ffd88a",
+    "hud": "#4a3020",
+    "sky": "#7a614c",
+    "skyTop": "#261b14",
+    "tint": "#d9a77a"
+  },
+  "banquet": {
+    "banner": "#c08a2a",
+    "accent": "#ffe08a",
+    "hud": "#4a1620",
+    "sky": "#5d3038",
+    "skyTop": "#320e15",
+    "tint": "#e0a878"
+  },
+  "clock": {
+    "banner": "#2f8e88",
+    "accent": "#ffcf7a",
+    "hud": "#1e3c44",
+    "sky": "#3e4957",
+    "skyTop": "#271e33",
+    "tint": "#c8a888"
+  },
+  "belfry": {
+    "banner": "#6656c8",
+    "accent": "#c8c0ff",
+    "hud": "#1c1844",
+    "sky": "#302b56",
+    "skyTop": "#221c3d",
+    "tint": "#b8a8d8"
+  }
+}
