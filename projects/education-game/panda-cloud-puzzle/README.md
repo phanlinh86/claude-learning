@@ -1,39 +1,41 @@
-# Mumu's Hay Wagon Puzzle · Hươu Mumu Ghép Tranh Nông Trại
+# Mumu's Cloud Puzzle · Gấu Trúc Mumu Ghép Tranh Mây
 
-A jigsaw learning game for children aged 3–7 (default 4). Mumu the little giraffe (round, chubby, in a straw sun hat) has
-painted farm pictures — and the pieces are riding in the **hay wagon**! "Toot-toot!" A friendly sage-green tractor pulls the
-wagons along the farm track; it brakes with a little rock-back and every piece standing up in the hay wobbles and settles.
-Mumu asks "Find the RED piece!": the child pulls a piece out of the hay (fwoosh — the straw puffs and the wagon springs up on
-its wheels), carries it to its shadow on the picture on the farm sign and lets go — it is pulled in, **clicks** into place and
-sparkles. Egg pieces are counted aloud ("One, two, three eggs!"). A complete picture **comes alive**, Mumu hums
-"Hum-hum-hooray!", the **page turns**, the train toots and drives away, and a pumpkin seed flies into the **pumpkin patch**,
-where a pumpkin swells up — one per finished picture. The day goes from sunshine to a breezy day (the windmill spins, hay wisps
-fly), a warm rain (Mumu holds a big leaf over her head, puddles ring) and a rainbow over the barn — and at the end the pumpkins
-wobble-hop in a wave and a **giant prize pumpkin** rises, swells and wins a blue rosette.
+A jigsaw learning game for children aged 3–7 (default 4). Mumu the baby panda explorer (round, chubby, in a little aviator
+cap with goggles) has painted pictures of **Cloud Land** — and the pieces are missing! "Whoosh!" A little smiling **hot-air
+balloon** floats in towing **fluffy cloud puffs** with the pieces standing in the fluff; it floats to a stop with a soft
+overshoot and every piece wobbles and settles. Mumu asks "Find the RED piece!": the child pulls a piece out of the cloud
+(poof — the puff springs up), carries it to its shadow on the picture in the cloud frame and lets go — it is pulled in,
+**clicks** into place and sparkles. Raindrop pieces are counted aloud ("One, two, three raindrops!"). A complete picture
+**comes alive**, Mumu cheers "Wheee! Yippee!", the **page turns**, the balloon dings and floats away, and a bamboo seed flies
+to the cloud meadow where a **bamboo shoot** grows — one per finished picture. The day goes from sunshine to a breezy day (the
+clouds race, the castle pinwheel spins), a soft cloud shower (Mumu holds a bamboo-leaf umbrella) and a rainbow over the cloud
+castle — and at the end the bamboo sways in a wave and a **giant bamboo shoot** rises and wins a gold star ribbon.
+Surprises: a **cloud lamb** hops along the sky lane (tap → it shakes its fluffy wool, "Baa!"), a **baby sky whale** peeks out of
+a cloud pool and blows bubbles.
 
-Made on 2026-12-06 with `/build-education-game random 4` (mechanic family *build*: a jigsaw — drag each piece into the shadow
-it fits; a fork of Toto's Rainy Garden Puzzle with a new theme, hay-wagon-train physics, pumpkin patch and prize-pumpkin finale).
+Made on 2026-12-21 with `/build-education-game random 4` (mechanic family *build*: a jigsaw — drag each piece into the shadow
+it fits; a fork of Nana's Hay Wagon Puzzle with a new theme, floating balloon-tug convoy, bamboo patch and giant-bamboo finale).
 
 **Play:** https://phanlinh86.github.io/claude-learning/projects/education-game/panda-cloud-puzzle/game/
 
 ## Ages and topics (4 chapters per session, easiest first)
 | age | chapters |
 |---|---|
-| 3 | colours (2 pieces) · shapes (2) · big & small (the same thing big and small) · farm animals (2) |
-| 4 (default) | colours (3) · shapes (3) · counting 1–5 (eggs) · farm animals (3) |
+| 3 | colours (2 pieces) · shapes (2) · big & small (the same thing big and small) · animals (2) |
+| 4 (default) | colours (3) · shapes (3) · counting 1–5 (raindrops) · animals (3) |
 | 5 | shapes with mixed colours (4) · counting 1–10 (dot tiles) · capital letters · animals (4) |
 | 6 | capital ↔ small letters · first letter of an animal's name · adding within 10 · counting to 12 |
 | 7+ | adding within 20 · taking away within 10 · first letter · odd & even |
 
-Things: bucket, rain boot, watering can, wheelbarrow, birdhouse, kite, milk churn, lantern; animals: cow, pig, sheep, hen,
-horse, goat, duck, rabbit.
+Things: kite, umbrella, rain boot, bucket, watering can, pinwheel, lantern, birdhouse; animals: bird, duck, rabbit, owl, cat,
+butterfly, bee, turtle.
 
 ## How to play
-- Listen to Mumu (or read the bubble), **drag** the asked piece out of the hay wagon into its shadow on the picture.
+- Listen to Mumu (or read the bubble), **drag** the asked piece out of its cloud puff into its shadow on the picture.
 - Let go near the shadow (the zone is generous, especially above it) → click! Let go elsewhere on the picture → the piece
-  flies back into the hay and its shadow pulses ("It goes here!"); the next drop anywhere on the picture fits.
-- A different piece on the picture → it wiggles and plops back into the hay; Mumu says kindly what it was and what we need.
-- A quick tap on a piece → it wobbles in the hay and Mumu says its name. Tap Mumu or the bubble to hear the question again.
+  floats back into the cloud and its shadow pulses ("It goes here!"); the next drop anywhere on the picture fits.
+- A different piece on the picture → it wiggles and floats back into the cloud; Mumu says kindly what it was and what we need.
+- A quick tap on a piece → it wobbles in the cloud and Mumu says its name. Tap Mumu or the bubble to hear the question again.
 - After two tries the right piece glows and a ghost hand shows the way; no losing, no timers. Stars: 3 / 2 / 1 per picture.
 - After each chapter: **Talk time** — one question with 2–3 picture answers (tap, or say the answer if the mic is on).
 - Surprises: a fluffy chick hops along (tap it — it flaps its little wings, "peep peep!"), or a piglet in a mud puddle blows
@@ -54,13 +56,13 @@ synthesized. If nobody plays for about 2 minutes the game pauses.
 ```bash
 cd projects/education-game/panda-cloud-puzzle
 python3 -m http.server -d game 8000        # then open http://localhost:8000
-node tests/unit/run.js                     # mechanics: layout, content, world (hay wagon train, standing wobble, drag / snap / near miss / wrong, page turn, seed, pumpkins, prize pumpkin), weather, bot
+node tests/unit/run.js                     # mechanics: layout, content, world (balloon-tug cloud convoy, standing wobble, drag / snap / near miss / wrong, page turn, seed, pumpkins, prize pumpkin), weather, bot
 node tests/unit/i18n_voice.test.js         # language + voice + drag input layer
-node tests/unit/puzzle_art.test.js         # canvas puzzle art (pieces, shadows, farm pictures, train + hay, pumpkins, prize pumpkin, seed, piglet)
+node tests/unit/puzzle_art.test.js         # canvas puzzle art (pieces, shadows, cloud-land pictures, balloon tug + cloud puffs, bamboo, giant bamboo, seed, sky whale)
 node tests/e2e/smoke.js                    # one REAL touch drag (placed) + one wrong drag + fast bot sessions, iPhone portrait/landscape
 node tests/e2e/functional.js               # full functional QA on 4 touch devices (~12 min)
 node tests/visual/moods.js                 # screenshots: title, the 4 moods, rain + leaf umbrella, surprises, finale (tests/out/visual/moods/)
-node tests/visual/pageturn_seq.js          # page turn → seed → pumpkin, frame by frame (tests/out/visual/seq/)
+node tests/visual/pageturn_seq.js          # page turn → seed → bamboo, frame by frame (tests/out/visual/seq/)
 node tests/visual/screens.js               # full visual sweep with geometry checks (~9 min per device)
 node tests/sim/hs_playtest.js --n 60       # high-speed headless playtest (child models, report in tests/sim/out/)
 ```

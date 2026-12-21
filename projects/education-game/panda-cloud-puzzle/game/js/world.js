@@ -82,7 +82,7 @@
     wagonPadK: 0.12,      // a puff reaches 0.12 × item past its outer pieces (where the row has room)
     trainSide: 6,         // the tug's nose stays ≥ 6 px inside the safe area
     perWagon: 3,          // pieces per puff (5 → 3 + 2)
-    sinkK: 0.18,          // a standing piece's bottom is 0.18 × its height deep in the fluff; it pivots at the puff surface (base)
+    sinkK: 0.12,          // a standing piece's bottom is 0.18 × its height deep in the fluff; it pivots at the puff surface (base)
     sinkCardK: 0.08, cardKinds: ['eggs', 'dots', 'glyph', 'number'],   // counting / letter / number cards sit shallower (their marks stay visible)
     umbrellaClear: 44,    // portrait: a row reaching over Mumu keeps its puff bottoms ≥ 44 px above her box (her rain leaf umbrella)
     rowPadLine: 6,        // portrait: a row's highest piece corner stays ≥ 6 px below the puff bottoms of the row above
@@ -127,7 +127,7 @@
     bloomWaveGap: 0.25, bloomAfterWave: 0.3, bloomRise: 0.8, bloomOpenAt: 1.6, bloomOmega: 4, bloomZeta: 0.8, bloomSize: 300,   // the petals unfold over ≈ 0.8 s
 
     // ---- help
-    hintAfterMisses: 2, assistAfter: 6, assistAfterYoung: 3, assistMaxAge: 4, hintTime: 3.2, hintCooldown: 6, hintCycle: 1.6,   // ages ≤ 4: assist after 3 (playtest)
+    hintAfterMisses: 2, assistAfter: 6, assistAfterYoung: 3, assistMaxAge: 4, assistLateRound: 25, hintTime: 3.2, hintCooldown: 6, hintCycle: 1.6,   // ages ≤ 4: assist after 3 (playtest)
     idleTime: 12, idleBackoff: 1.5, idleMax: 30, idleHintFrom: 2,
     wiggleEvery: [2.6, 5], wiggleKick: 0.12, wiggleOmega: 18, wiggleZeta: 0.15,
 
@@ -496,7 +496,12 @@
   P.slotById = function (id) { for (var i = 0; i < this.slots.length; i++) if (this.slots[i].id === id) return this.slots[i]; return null; };
   P._tapMove = function () { return Math.max(this.cfg.tapMovePx, +this.tapMoveMin || 0); };
   P._mumuMouth = function () { var B = this.layout.mumu; return { x: B.x + 0.18 * B.h, y: B.y - 0.62 * B.h }; };
-  P._assistAfter = function () { return this.age <= this.cfg.assistMaxAge ? this.cfg.assistAfterYoung : this.cfg.assistAfter; };
+  // ages ≤ 4: assist after 3 misses, or after 2 once the round has run > assistLateRound s (playtest v7: keeps the slowest
+  // tap-only child's session p90 ≤ 8 min with few extra fly-ins for a typical child)
+  P._assistAfter = function () {
+    if (this.age > this.cfg.assistMaxAge) return this.cfg.assistAfter;
+    return this.time - (this._rt0 || 0) > this.cfg.assistLateRound ? 2 : this.cfg.assistAfterYoung;
+  };
   P._snapping = function () { for (var i = 0; i < this.pieces.length; i++) if (this.pieces[i].state === 'snap') return true; return false; };
   P._grabbable = function (p) { return p.state === 'rest' || p.state === 'home'; };
   /** main.js: world.setWind(weather.ambient.wind) every frame (−1..1, > 0 blows right). Without it (headless) the world uses the
@@ -897,6 +902,7 @@
 
   P._beginRound = function () {
     var cfg = this.cfg, self = this, L = this.layout;
+    this._rt0 = this.time;
     var rr = new PC.RNG((this.rng.next() * 4294967296) >>> 0);
     var ST = cfg.surpriseTypes, sp = ST && ST.length && this.round === this._surpriseRound && this.round > 0 ? ST[(this.level + this._surpriseOff) % ST.length] : null;
     var el = this.time - this.levelStartTime, sb = cfg.shortBudget, short = !!(sb && this.round > 0 && el > sb[Math.min(this.round, sb.length - 1)]);

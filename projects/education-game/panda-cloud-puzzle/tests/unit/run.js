@@ -215,7 +215,7 @@ test('layout: DESIGN §2 boxes (ground, bubble, HUD, Mumu, board, tray, item siz
 });
 
 /** How far above its base a standing piece (box w × h, 18 % of it in the hay) reaches when tipped up to ±0.3 rad (sampled). */
-function reach(w, h, sink) { const a = h * (1 - (sink === undefined ? 0.18 : sink)); let m = 0; for (let t = 0; t <= 0.3 + 1e-9; t += 0.0025) m = Math.max(m, a * Math.cos(t) + w / 2 * Math.sin(t)); return m; }
+function reach(w, h, sink) { const a = h * (1 - (sink === undefined ? CFG.sinkK : sink)); let m = 0; for (let t = 0; t <= 0.3 + 1e-9; t += 0.0025) m = Math.max(m, a * Math.cos(t) + w / 2 * Math.sin(t)); return m; }
 /** Every safety rule of DESIGN §2 + §0.3 for one layout: board / tray / slots / pieces on screen, clear of Mumu, HUD, bubble;
  *  pieces ≥ 1.3 item apart; a piece STANDING in the hay at its spot (tipped to ±0.3 rad, the wagon bounced up 9 px) ≥ 44 px
  *  below the board drop zone; wheels on / above the ground line; the tractor's room (0.95 item + coupling) right of every row
@@ -601,8 +601,8 @@ test('world: cloud convoys — inside the safe area on iPhone / iPad portrait + 
       for (const p of onRow) {
         assert.ok(Math.abs(p.base.x - (p.spotX + ln.ox)) < 1e-9 && Math.abs(p.base.y - (ln.y + ln.bob)) < 1e-9, label + ': the base rides the train');
         assert.ok(Math.abs(p.x - (p.base.x + p.L * Math.sin(p.th))) < 1e-9 && Math.abs(p.y - (p.base.y - p.L * Math.cos(p.th))) < 1e-9, label + ': stands on its base');
-        const sk = ['eggs', 'dots', 'glyph', 'number'].includes(p.thing.kind) ? 0.08 : 0.18;
-        assert.ok(Math.abs(p.sink - sk * p.boxH) < 1e-9 && Math.abs(p.L - (p.boxH / 2 - p.sink)) < 1e-9, 'L = boxH / 2 − sink (cards 0.08, others 0.18)');
+        const sk = ['eggs', 'dots', 'glyph', 'number'].includes(p.thing.kind) ? 0.08 : CFG.sinkK;
+        assert.ok(Math.abs(p.sink - sk * p.boxH) < 1e-9 && Math.abs(p.L - (p.boxH / 2 - p.sink)) < 1e-9, 'L = boxH / 2 − sink (cards 0.08, others CFG.sinkK)');
         const e = standEdges(p); assert.ok(e.lo >= ins.left - 1e-6 && e.hi <= L.W - ins.right + 1e-6 && p.y - p.boxH / 2 >= ins.top, label + ': piece on screen');
       }
     }

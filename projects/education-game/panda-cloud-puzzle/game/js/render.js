@@ -35,7 +35,7 @@
   const SNAIL = { w: 160, h: 140, ax: 80, ay: 136 };
   // docs/art/mumu_hand.json `umbrella` (same for every frame): leaf_umbrella.svg (240 × 200, stem bottom (120, 196)) at Mumu
   // point (130, 240), × 1.25, rotated 8° about the stem bottom, behind Mumu
-  const UMB = { w: 240, h: 200, ax: 120, ay: 196, x: 222.2, y: 136.3, scale: 1.061, rot: -21.5 * Math.PI / 180 };
+  const UMB = { w: 240, h: 200, ax: 120, ay: 196, x: 222.2, y: 112, scale: 1.2, rot: -21.5 * Math.PI / 180 };
   const ip = (o, k, a) => { const p = o['_p' + k], v = o[k]; return p == null || v == null ? v : p + (v - p) * a; };
   const PA = () => PC.PuzzleArt;
   const TINTABLE = { dot: 1, confetti_a: 1, confetti_b: 1, mote: 1, sparkle: 1, pstar: 1 };
@@ -327,13 +327,13 @@
         g.restore();
       }
     }
-    /** straw tufts in front of a standing piece's bottom (base = the pivot at the hay surface, incl. the train) */
+    /** cloud fluff tufts in front of a standing piece's bottom (base = the pivot at the puff surface, incl. the convoy) */
     _hay(p, a, lines, w) {
       const P = PA(), B = p.base; if (!P || !P.drawHayFront || !B) return;
       const ln = lines[p.line]; const al = ln ? clamp(ln.a == null ? 1 : ln.a, 0, 1) : 1; if (al <= 0.01) return;
-      const box = P.pieceBox ? P.pieceBox(p.thing, p.size) : null, bw = box && box.w ? box.w : p.size;
+      const box = P.pieceBox ? P.pieceBox(p.thing, p.size) : null, bw = box && box.w ? box.w : p.size, bh = box && box.h ? box.h : p.size;
       const g = this.g; g.save(); g.globalAlpha *= al;
-      try { P.drawHayFront(g, ip(B, 'x', a), ip(B, 'y', a), bw, clamp(p.hay || 0, 0, 1), w.board ? w.board.season : this._season, this.time + (p.i || 0)); } catch (e) { /* skip */ }
+      try { P.drawHayFront(g, ip(B, 'x', a), ip(B, 'y', a), bw, clamp(p.hay || 0, 0, 1), w.board ? w.board.season : this._season, this.time + (p.i || 0), bh); } catch (e) { /* skip */ }
       g.restore();
     }
     /** the flower bed: one flower per finished picture (sway about the base, grow spring may overshoot, finale pulse) */
@@ -499,7 +499,7 @@
       const P = PA(); if (!P) return;
       const g = this.g, x = ip(b, 'x', a), y = ip(b, 'y', a);
       g.save(); g.translate(x, y);
-      try { P.drawBubble(g, b.r, { pop: b.pop || 0, mud: true, t: this.time + (b.r || 0) }); } catch (e) { /* skip */ }
+      try { P.drawBubble(g, b.r, { pop: b.pop || 0, t: this.time + (b.r || 0) }); } catch (e) { /* skip */ }
       g.restore();
     }
     _hintHand(H, w) {
@@ -649,22 +649,22 @@
       const s = easeOutBack(clamp(k, 0, 1));
       const bw = Math.min(620, W - 80), bh = 170, cx = W / 2, cy = H * (H > W ? 0.4 : 0.42);
       g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha = clamp(k * 1.5, 0, 1);
-      g.fillStyle = 'rgba(70,45,25,.25)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 8, bw, bh, 34); g.fill();
-      g.fillStyle = '#C98D52'; g.beginPath(); roundRect(g, -bw / 2 - 10, -bh / 2 - 10, bw + 20, bh + 20, 40); g.fill();
-      g.lineWidth = 3; g.strokeStyle = '#8E5A2C'; g.stroke();
-      g.fillStyle = '#FFF9EE'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 30); g.fill();
-      g.lineWidth = 3; g.strokeStyle = '#E6B47E'; g.stroke();
+      g.fillStyle = 'rgba(90,80,130,.22)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 8, bw, bh, 34); g.fill();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); roundRect(g, -bw / 2 - 10, -bh / 2 - 10, bw + 20, bh + 20, 40); g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#B7AECB'; g.stroke();
+      g.fillStyle = '#FBF8FF'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 30); g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#DCD3E8'; g.stroke();
       const I = PC.I18N, lang = this.lang;
       if (w.state === 'intro') {
         const top = I ? I.t(lang, 'ui.chapter', { n: (w.level | 0) + 1 }) : 'Chapter ' + ((w.level | 0) + 1);
         const name = I ? I.t(lang, 'topic.' + w.topic) : w.topic;
-        outlinedText(g, top, 0, -bh * 0.22, 30, '#7D6A4A', null, bw - 60);
-        outlinedText(g, name, 0, bh * 0.14, 58, '#8E5A2C', '#ffffff', bw - 60);
+        outlinedText(g, top, 0, -bh * 0.22, 30, '#6E6488', null, bw - 60);
+        outlinedText(g, name, 0, bh * 0.14, 58, '#5B4E86', '#ffffff', bw - 60);
       } else {
         const s1 = I ? I.t(lang, 'ui.stars') : 'Stars';
-        outlinedText(g, s1, 0, -bh * 0.24, 34, '#7D6A4A', null, bw - 60);
+        outlinedText(g, s1, 0, -bh * 0.24, 34, '#6E6488', null, bw - 60);
         this._sprite('star', -48, bh * 0.14, 84, Math.sin(this.time * 3) * 0.12);
-        outlinedText(g, '× ' + (w.levelStars || 0), 44, bh * 0.16, 62, '#8E5A2C', '#ffffff', 160);
+        outlinedText(g, '× ' + (w.levelStars || 0), 44, bh * 0.16, 62, '#5B4E86', '#ffffff', 160);
       }
       g.restore();
     }
@@ -725,7 +725,7 @@
         } else if (f.k === 'num') {
           const s = easeOutBack(clamp(u * 3, 0, 1)), al = u > 0.6 ? (1 - u) / 0.4 : 1;
           g.save(); g.globalAlpha *= al; g.translate(f.x, f.y - u * 50); g.scale(s, s);
-          outlinedText(g, f.text, 0, 0, 84, '#FFF6D8', '#8E5A2C', 200); g.restore();
+          outlinedText(g, f.text, 0, 0, 84, '#FFF6D8', '#5B4E86', 200); g.restore();
         } else if (f.k === 'drop') {
           if (!f.hit) {
             f.vy += 1500 * dt; f.y += f.vy * dt;

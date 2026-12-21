@@ -330,7 +330,8 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
   .hud-dots i { width: 16px; height: 16px; }
 }
 /* the landscape column bubble above Mumu: hugs its text, balanced lines */
-.bubble.col { padding: 8px 14px; overflow: hidden; }
+.bubble.col { padding: 8px 14px; overflow: visible; }
+.bubble.col #bubbleText { overflow: hidden; max-height: 100%; }
 .bubble.col #bubbleText { text-wrap: balance; }
 /* QA P3-13: landscape title — the subtitle pill stays right of Mumu (he stands at the left, ≈ 0–22 % of the width) */
 /* Mumu's title pose reaches ≈ 311 logical px from the left = 43vh (landscape: H = 720 logical = 100vh): the pill is centred in

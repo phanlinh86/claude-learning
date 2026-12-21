@@ -2146,14 +2146,15 @@
     ctx.restore();
   }
   /** cloud fluff tufts in front of a standing piece's bottom (see the block comment above) */
-  function drawHayFront(ctx, x, y, w, hay, season, t) {
+  function drawHayFront(ctx, x, y, w, hay, season, t, h) {
     if (!ctx) return;
     x = num(x, 0); y = num(y, 0); w = num(w, 112); if (!(w > 2)) return;
     var p = clamp01(hay), tt = num(t, 0), wet = moodIdx(season) === 2, hw = w * 0.55, n = 4, C = [], rw = Math.max(w, 90);
+    h = num(h, 0); if (h > 2) rw = Math.min(rw, 1.1 * h);   // short, wide pieces get small tufts (Visual QA P1: ≥ 75 % of a piece stays visible)
     for (var i = 0; i < n; i++) {
       var u = i / (n - 1), edge = Math.sin((0.15 + 0.7 * u) * Math.PI), wob = 1 + 0.06 * Math.sin(tt * 1.7 + i * 1.9);
-      var r = rw * (0.15 + 0.06 * edge) * (1 + 0.25 * p) * wob;
-      C.push([x - hw + r * 0.75 + (2 * hw - r * 1.5) * u, y + w * 0.1 - r * 0.95 - w * 0.02 * p + (i % 2) * w * 0.02, r]);
+      var r = rw * (0.09 + 0.04 * edge) * (1 + 0.25 * p) * wob;
+      C.push([x - hw + r * 0.75 + (2 * hw - r * 1.5) * u, y + w * 0.08 - r * 0.55 - w * 0.02 * p + (i % 2) * w * 0.02, r]);
     }
     ctx.save();
     puffs(ctx, C, { lw: Math.max(1.4, w * 0.016), dx: w * 0.012, dy: w * 0.02, k: 0.9, hl: false, base: wetC(CL.w, wet), shade: wetC(CL.s, wet), line: wetC(CL.o, wet) });

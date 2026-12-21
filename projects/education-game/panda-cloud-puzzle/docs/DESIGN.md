@@ -677,7 +677,7 @@ centre), mumuScreen(), chickScreen(), bubbleScreen(), answer() → {piece, slot}
 World supplies `pieceHit(id)` {x,y,r}, `slotDrop(id)` (a logical point inside the slot's drop zone), `mumuHit()` (box),
 `chickHit()`, `bubbleHit()` (circles or null), `answer()`.
 
-## 6. Voice, language — as the dig game §6 with helper **Mumu** (EN "Mumu", VI "Voi Mumu" in titles, "Mumu" in lines), a
+## 6. Voice, language — as the dig game §6 with helper **Mumu** (EN "Mumu", VI "Gấu Trúc Mumu" in titles, "Mumu" in lines), a
 cheerful baby elephant: pitch ≈ 1.2, rate ≈ 0.9. Piece = "piece" / "mảnh ghép". Things (VI with classifiers): car "chiếc ô tô",
 bus "chiếc xe buýt", balloon "quả bóng bay", kite "con diều", umbrella "chiếc ô", house "ngôi nhà", flower "bông hoa", hat
 "chiếc mũ"; animals "con vịt / con mèo / con chó / con bò / con heo / con ếch / con sư tử / con thỏ"; balloons "quả bóng";
