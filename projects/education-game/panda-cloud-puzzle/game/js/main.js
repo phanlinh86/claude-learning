@@ -1,6 +1,6 @@
-/* PC main (Mumu's Hay Wagon Puzzle) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop (feeds
- * the weather's wind to the world every frame) and turns world events (a piece is unpegged from the washing line, it clicks
- * into its shadow, the eggs are counted, the picture comes alive, the page turns, a seed plants a flower, Mumu oohs) into
+/* PC main (Mumu's Cloud Puzzle) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop (feeds
+ * the weather's wind to the world every frame) and turns world events (a piece is pulled out of its cloud puff, it clicks
+ * into its shadow, the raindrops are counted, the picture comes alive, the page turns, a seed grows bamboo, Mumu wheees) into
  * voice, sound, effects and UI, following the event → line table in docs/VOICE.md §1.1.
  * Touches reach the world only through PC.Input (HUD / bubble / menus never reach the canvas). */
 (function (PC) {
@@ -242,7 +242,7 @@
     if (I && I.ask) { try { return I.ask(curLang(), e.promptKey, Object.assign({ child: S.name || '' }, e.params || {}), { next: !e.first && e.step > 0 }); } catch (err) { /* fall back */ } }
     return T(e.promptKey, e.params || {});
   }
-  const colorOf = th => (th && th.color) || (th && (th.kind === 'bunch' || th.kind === 'eggs') ? 'yellow' : th && th.kind === 'animal' ? 'green' : 'orange');
+  const colorOf = th => (th && th.color) || (th && (th.kind === 'bunch' || th.kind === 'eggs') ? 'blue' : th && th.kind === 'animal' ? 'green' : 'orange');
 
   function onEvent(e) {
     switch (e.type) {
@@ -264,14 +264,14 @@
         PC.UI.say(T('enter'));   // shown, not spoken: the prompt follows in a second
         break;
       }
-      case 'boardIn': PC.Audio.play('paper'); break;               // the picture is set on the farm sign
-      case 'wave': PC.Audio.play('tractor'); break;                 // the hay wagon train drives in: putt-putt + toot-toot
+      case 'boardIn': PC.Audio.play('paper'); break;               // the picture is set in its cloud frame
+      case 'wave': PC.Audio.play('balloon'); break;                 // the balloon tug floats in: burner fwoosh + ding-ding
       case 'parked': PC.Audio.play('clunk'); break;                 // the train stops
-      case 'pieceLand': break;                                      // (the clunk covers every piece settling in the hay)
+      case 'pieceLand': break;                                      // (the clunk covers every piece settling in the cloud)
       case 'hayPuff': if (weather.burst) weather.burst(e.x, e.y, { kind: 'hay', n: e.kind === 'pickup' ? 7 : 5 }); break;
-      case 'peg': PC.Audio.play('fluff', { soft: e.kind === 'tap' }); break;   // back in the hay (never a mistake)
-      case 'trainOut': {                                            // the train toots and drives away
-        PC.Audio.play('toot');
+      case 'peg': PC.Audio.play('fluff', { soft: e.kind === 'tap' }); break;   // back in the cloud (never a mistake)
+      case 'trainOut': {                                            // the balloon dings and floats away
+        PC.Audio.play('ding');
         if (!speaking()) { const to = T('train.out'); PC.UI.say(to); speak(to); }
         break;
       }
@@ -284,10 +284,10 @@
       }
       case 'pickup': {
         stats.pickups++;
-        PC.Audio.play('pickup', { color: colorOf(e.thing) });   // straw fwoosh + pop + wagon creak
+        PC.Audio.play('pickup', { color: colorOf(e.thing) });   // cloud poof + pop + rope creak
         const now = performance.now();
         // the piece's name — not for the ASKED piece (the placed line names it a moment later; playtest P2-2), never over a protected prompt, not twice within 2 s
-        const oneEgg = e.thing && (e.thing.kind === 'eggs' || e.thing.kind === 'bunch') && e.thing.n === 1;   // 'One egg!' is said when it fits
+        const oneEgg = e.thing && (e.thing.kind === 'eggs' || e.thing.kind === 'bunch') && e.thing.n === 1;   // 'One raindrop!' is said when it fits
         if (!oneEgg && !e.asked && canInterrupt() && !correcting() && !(lastNamed.id === e.id && now - lastNamed.t < 2000)) {
           lastNamed = { id: e.id, t: now };
           speak(line('sayPickup', ev2(e)), { interrupt: true });
@@ -313,11 +313,11 @@
         const named = lastNamed.id === e.id && performance.now() - lastNamed.t < 8000;
         const txt = line('sayPlaced', Object.assign(ev2(e), { named }), 'praise');
         speak(txt, { interrupt: true });
-        // a count run ("One, two, three eggs!") is the most important line of the round: nothing may cut it
+        // a count run ("One, two, three raindrops!") is the most important line of the round: nothing may cut it
         if (e.count) promptUntil = performance.now() + Math.max(900 + 600 * (e.count.n || 1), lineMs(txt) + 600);   // VI lines run longer (playtest P2-1)
         break;
       }
-      case 'count': {   // the world lights egg / dot i: a rising chime + the numeral (the words are the placed line's run)
+      case 'count': {   // the world lights raindrop / dot i: a rising chime + the numeral (the words are the placed line's run)
         stats.counts++;
         PC.Audio.play('count', { i: e.i });
         const p = pieceOf(e.id);
@@ -393,7 +393,7 @@
       }
       case 'poof': PC.Audio.play('poof'); render.burst('puff', e.x, e.y, { n: 8 }); render.burst('sparkles', e.x, e.y, { n: 6 }); break;
       case 'boardOut': PC.Audio.play('fwip'); if (!speaking()) { const rt = T('rollup'); PC.UI.say(rt); speak(rt); } break;
-      case 'plant': {   // the pumpkin seed lands in the patch: pop + a growing chime, a few petals; the line never cuts the next prompt
+      case 'plant': {   // the bamboo seed lands on the cloud meadow: pop + a growing chime, a few petals; the line never cuts the next prompt
         PC.Audio.play('plant');
         if (weather.burst) weather.burst(e.x, e.y - 20, { kind: 'petals', n: 6 });
         render.burst('sparkles', e.x, e.y - 30, { n: 6 });
@@ -401,12 +401,12 @@
         if (!speaking()) speak(pt);
         break;
       }
-      case 'bloomWave': {   // the finale: each pumpkin wobble-hops with a chime, left → right (no words)
+      case 'bloomWave': {   // the finale: each bamboo sways with a chime, left → right (no words)
         PC.Audio.play('chime', { i: e.k || 0 });
         render.burst('sparkles', e.x, e.y - 50, { n: 4 });
         break;
       }
-      case 'bloom': PC.Audio.play('grow'); break;                   // the giant prize pumpkin starts rising
+      case 'bloom': PC.Audio.play('grow'); break;                   // the giant bamboo shoot starts rising
       case 'bloomOpen': {
         PC.Audio.play('bloom');
         const cp = render._bloomPos || { x: e.x, y: e.y };
@@ -417,17 +417,17 @@
         break;
       }
       case 'chick':
-        PC.Audio.play('peep');
+        PC.Audio.play('baa');
         if (canInterrupt()) speak(T('surprise.chick'));
         break;
       case 'chickTap':
         stats.chickTaps++;
-        PC.Audio.play('peep', { flap: true });
+        PC.Audio.play('baa', { flap: true });
         if (weather.burst) weather.burst(e.x, e.y - 40, { kind: 'sparkle', n: 8 });
         { const now = performance.now(); if (now - lastChickSay > 2000 && canInterrupt()) { lastChickSay = now; speak(T('chick.tap'), { interrupt: true }); } }
         break;
       case 'bubbles':
-        PC.Audio.play('oink'); PC.Audio.play('bubbles', { n: 3 });
+        PC.Audio.play('spout'); PC.Audio.play('bubbles', { n: 3 });
         if (canInterrupt()) speak(T('surprise.bubbles'));
         break;
       case 'bubblePop': {

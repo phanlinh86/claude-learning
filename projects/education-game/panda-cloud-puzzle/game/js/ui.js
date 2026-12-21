@@ -1,4 +1,4 @@
-/* PC.UI (Mumu's Hay Wagon Puzzle) — DOM screens: title, parent settings, HUD, Mumu's speech bubble, pause, Talk time,
+/* PC.UI (Mumu's Cloud Puzzle) — DOM screens: title, parent settings, HUD, Mumu's speech bubble, pause, Talk time,
  * celebration. Talk-time pictures are drawn with PC.PuzzleArt.drawIcon (Renderer.preview) into small canvases. */
 (function (PC) {
   'use strict';
@@ -24,7 +24,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       const sub = T(lang, 'ui.subtitle'); $('tagline').textContent = sub === 'ui.subtitle' ? '' : sub;
-      document.title = title === 'ui.title' ? "Mumu's Hay Wagon Puzzle" : title;
+      document.title = title === 'ui.title' ? "Mumu's Cloud Puzzle" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },

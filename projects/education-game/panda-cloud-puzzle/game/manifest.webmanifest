@@ -1,7 +1,7 @@
 {
-  "name": "Mumu's Hay Wagon Puzzle · Hươu Mumu Ghép Tranh Nông Trại",
-  "short_name": "Hay Wagon",
-  "description": "Jigsaw learning game with Mumu the little giraffe: pull each piece out of the hay wagon and fit it into its shadow on the farm picture — colours, shapes, counting eggs, farm animals, letters. English & Vietnamese.",
+  "name": "Mumu's Cloud Puzzle · Gấu Trúc Mumu Ghép Tranh Mây",
+  "short_name": "Cloud Puzzle",
+  "description": "Jigsaw learning game with Mumu the baby panda in Cloud Land: pull each piece out of its cloud puff and fit it into its shadow. English and Vietnamese voice.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

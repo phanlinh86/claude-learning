@@ -1,24 +1,22 @@
-/* PC.Audio (Mumu's Hay Wagon Puzzle) — every sound is synthesized with WebAudio (no files to license or download).
- * Washing line: a piece unpegged = a peg "pop" + a rope twang (a note per piece colour), pegged back = a wooden "clip", the
- * pieces slide in with a rope "zip"; a soft drag swish (rate-limited), the snap "click-clack" + sparkle chime, egg count
- * "tings", a near-miss "hm?", a friendly boing, a whoosh home, rain drips "plink", the painting set on the easel (paper
- * swish) and the page turn "fwip", the seed "whee" + plant pop + grow chime, Mumu's happy giraffe hum (formant synth), the
- * chick's "shloop", bubble pops, finale chimes per flower and the sunflower fanfare; ambience: farm birds on sunny / rainbow
- * days, wind gusts when breezy, rain patter in the rain; a little banjo-ish / marimba farm tune per mood, ducked under speech.
- * Chain: sfx / music / amb → master (mute) → compressor → user volume × 1.6 makeup → speakers (phones are quiet).
- * iOS: call unlock() inside the first touchend/click (it also switches the audio session to 'playback'). */
+/* PC.Audio (Mumu's Cloud Puzzle) — every sound is synthesized with WebAudio (no files to license or download).
+ * Cloud Land: a piece pulled out of its cloud puff = a soft cloud "poof" + a little pop in the piece's own note, back in the
+ * cloud = a fluffy "puff"; the balloon tug's burner "fwoosh" + a little bell "ding-ding" on enter / exit; a soft drag swish
+ * (rate-limited), the snap "click-clack" + sparkle chime, a raindrop "plip" per counted drop, the wrong "boing", the page turn
+ * "fwip", the seed "whee" + plant pop + bamboo "tok-tok", Mumu's happy "wheee" (formant synth), the cloud lamb's "baa", the sky
+ * whale's spout + bubble pops and the finale fanfare; ambience: birds + wind chimes on sunny / rainbow days, wind gusts when
+ * breezy, rain patter in the rain; an airy music-box / marimba tune per mood, ducked under speech. */
 (function (PC) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
   // one pentatonic "home" note per answer colour, so each piece has its own voice on pickup / snap
   const COLOR_NOTE = { red: 72, orange: 74, yellow: 76, green: 79, blue: 81, purple: 84, pink: 86 };
   const MUSIC = [
-    { root: 65, tempo: 108, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], lead: 'uke' },       // sunny: F, a bouncy ukulele farm tune
+    { root: 65, tempo: 108, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], lead: 'uke' },       // sunny: F, a bouncy ukulele cloud tune
     { root: 62, tempo: 116, prog: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-5, -1, 2]], lead: 'marimba' },  // breezy: D minor-ish, a skipping marimba
     { root: 60, tempo: 84, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], lead: 'box' },       // rain: C, a cosy music box
     { root: 67, tempo: 96, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], lead: 'bell' }       // rainbow: G, sparkly bells
   ];
-  // ambience per mood: [noise lowpass Hz, bed gain, LFO depth] — a faint farm air (sunny / rainbow: the birds carry it),
+  // ambience per mood: [noise lowpass Hz, bed gain, LFO depth] — a faint high-sky air (sunny / rainbow: the birds carry it),
   // a breathing wind when breezy, a soft steady rain hiss in the rain
   const AMB = [[700, 0.01, 0.004], [760, 0.04, 0.032], [2400, 0.04, 0.01], [700, 0.01, 0.004]];
   const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
@@ -104,7 +102,7 @@
       try { h.s.stop(); h.lfo.stop(); h.lfo2.stop(); } catch (e) {}
       this._hum = null;
     },
-    /* call every frame (real seconds): farm birds (sunny / rainbow), wind gusts (breezy), rain drops (rain) */
+    /* call every frame (real seconds): birds + wind chimes (sunny / rainbow), wind gusts (breezy), rain drops (rain) */
     tick(dt) {
       if (!this.ctx || !this._playing || this.muted || !this.sfxOn) return;
       this._bubT -= dt || 0;
@@ -112,10 +110,10 @@
       if (this.mood === 2) {          // rain: a few close drops pattering on the shed roof and the leaves
         this._bubT = 0.25 + Math.random() * 0.6;
         for (let i = 0; i < 2; i++) this.tone(1800 + Math.random() * 2200, 0.025, { type: 'sine', vol: 0.02, at: i * 0.07 * Math.random(), slideTo: 900, attack: 0.002, dest: this.amb });
-      } else if (this.mood === 1) {   // breezy: a gust sweeping through the farm trees
+      } else if (this.mood === 1) {   // breezy: a gust sweeping through the cloud trees
         this._bubT = 4 + Math.random() * 4;
         this.noise(1.8, { vol: 0.04, type: 'bandpass', f0: 380, f1: 1200, q: 0.6, attack: 0.7, dest: this.amb });
-      } else {                        // a farm bird: a little "tsee-tsee" trill or a two-note "too-wee" whistle
+      } else {                        // a sky bird (or a wind chime): a little "tsee-tsee" trill or a two-note "too-wee" whistle
         this._bubT = 3.5 + Math.random() * 5;
         const f = 2600 + Math.random() * 900;
         if (Math.random() < 0.55) {
@@ -129,9 +127,9 @@
     },
     /* a buzzy voiced hum: a buzzy voice (saw + square) through two vowel formants, pitch gliding up — "ooh" (formants ≈ 380 /
      * 900 Hz) or "aah" (≈ 850 / 1300 Hz) */
-    monkey(at = 0, f0 = 420, f1 = 640, dur = 0.22, vowel = 'oo', vol = 0.24) {
+    voiced(at = 0, f0 = 420, f1 = 640, dur = 0.22, vowel = 'oo', vol = 0.24) {
       const c = this.ctx; if (!c) return;
-      const t = c.currentTime + at, F = vowel === 'aa' ? [850, 1300] : [380, 900];
+      const t = c.currentTime + at, F = vowel === 'aa' ? [850, 1300] : vowel === 'ee' ? [320, 2300] : [380, 900];
       const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), mix = c.createGain();
       o.type = 'sawtooth'; o2.type = 'triangle';
       o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.6); o.frequency.exponentialRampToValueAtTime(f1 * 0.92, t + dur);
@@ -144,7 +142,7 @@
       g.connect(this.sfx);
       o.start(t); o2.start(t); vib.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
     },
-    /* the washing line: a low plucked rope "twang" (a damped string with a little pitch sag) */
+    /* a low plucked rope "twang" (a damped string with a little pitch sag) */
     twang(f = 130, vol = 0.16, at = 0) {
       this.tone(f, 0.38, { type: 'triangle', vol, at, slideTo: f * 0.9, attack: 0.003 });
       this.tone(f * 2.01, 0.22, { type: 'sine', vol: vol * 0.35, at, slideTo: f * 1.8, attack: 0.003 });
@@ -156,10 +154,14 @@
       this.noise(0.03, { vol: vol * 0.8, type: 'bandpass', f0: 1500, q: 5, at: at + 0.045, attack: 0.001 });
       this.tone(520, 0.05, { type: 'sine', vol: vol * 0.4, at: at + 0.045, slideTo: 380, attack: 0.001 });
     },
-    /* the little tractor's horn: two friendly "toot"s (a square + triangle pair through the brass voice) */
+    /* the balloon tug's little bell: a friendly "ding-ding" */
     horn(at = 0) {
-      this.brass(NOTE(69), 0.13, { vol: 0.1, at }); this.brass(NOTE(69), 0.2, { vol: 0.11, at: at + 0.19 });
-      this.tone(NOTE(76), 0.13, { type: 'triangle', vol: 0.05, at }); this.tone(NOTE(76), 0.2, { type: 'triangle', vol: 0.05, at: at + 0.19 });
+      this.bell(NOTE(84), 0.6, { vol: 0.12, at }); this.bell(NOTE(81), 0.8, { vol: 0.12, at: at + 0.2 });
+    },
+    /* the balloon burner: a soft breathy "fwoosh" */
+    burner(at = 0, dur = 0.55) {
+      this.noise(dur, { vol: 0.11, type: 'bandpass', f0: 500, f1: 900, q: 0.8, at, attack: 0.08 });
+      this.noise(dur * 0.8, { vol: 0.05, type: 'lowpass', f0: 300, q: 0.7, at, attack: 0.05 });
     },
     /* one bubble "bloop": a sine whose pitch rises fast (the classic bubble resonance) */
     bubble(at = 0, vol = 0.12, dest = null) {
@@ -237,31 +239,32 @@
       const r = 1 + (Math.random() - 0.5) * 0.08;
       const cn = NOTE(COLOR_NOTE[opt.color] || 76);
       switch (name) {
-        case 'pickup':   // pulled out of the hay: a straw "fwoosh" + a little pop in the piece's own note + a wagon creak
-          this.noise(0.22, { vol: 0.12, type: 'highpass', f0: 2600, q: 0.6, attack: 0.01 });
-          this.noise(0.18, { vol: 0.08, type: 'bandpass', f0: 1200, f1: 3400, q: 1.2, attack: 0.02 });
+        case 'pickup':   // pulled out of the cloud: a soft cloud "poof" + a little pop in the piece's own note + a rope creak
+          this.noise(0.24, { vol: 0.12, type: 'lowpass', f0: 1800, f1: 500, q: 0.7, attack: 0.01 });
+          this.noise(0.14, { vol: 0.05, type: 'bandpass', f0: 1100, f1: 2200, q: 1.2, attack: 0.02 });
           this.tone(cn * 0.5 * r, 0.1, { type: 'sine', vol: 0.24, slideTo: cn * 1.2 * r, attack: 0.003, at: 0.03 });
           this.tone(cn * r, 0.16, { type: 'triangle', vol: 0.09, at: 0.09 });
           this.tone(190 * r, 0.16, { type: 'sawtooth', vol: 0.025, slideTo: 150 * r, at: 0.05, attack: 0.02 }); break;
-        case 'fluff':    // back in the hay: a soft straw "fluff" + a woody bump of the wagon
-          this.noise(0.16, { vol: opt.soft ? 0.07 : 0.11, type: 'highpass', f0: 2200, q: 0.6, attack: 0.008 });
+        case 'fluff':    // back in the cloud: a soft fluffy "puff" + a gentle bump of the puff
+          this.noise(0.18, { vol: opt.soft ? 0.07 : 0.11, type: 'lowpass', f0: 1500, f1: 600, q: 0.6, attack: 0.008 });
           this.tone(150 * r, 0.09, { type: 'sine', vol: opt.soft ? 0.08 : 0.14, slideTo: 100 * r, attack: 0.003 }); break;
-        case 'tractor':  // the train drives in: a little tractor "putt-putt-putt" then a "toot-toot"
-          for (let i = 0; i < 9; i++) {
-            this.tone((78 + (i % 2) * 6) * r, 0.07, { type: 'square', vol: 0.06, at: i * 0.11, slideTo: 60 * r, attack: 0.004 });
-            this.noise(0.05, { vol: 0.05, type: 'lowpass', f0: 500, q: 0.7, at: i * 0.11, attack: 0.004 });
-          }
-          this.horn(0.25); break;
-        case 'toot': this.horn(0); break;   // the train drives away
-        case 'clunk':    // the train stops: a soft woody bump + a squeak of the brakes
+        case 'balloon':  // the balloon tug floats in: a burner "fwoosh", then a little "ding-ding"
+          this.burner(0, 0.6); this.burner(0.75, 0.35);
+          this.horn(0.4); break;
+        case 'ding': this.horn(0); this.burner(0.1, 0.4); break;   // the balloon floats away
+        case 'clunk':    // the convoy floats to a stop: a soft bump + a tiny creak of the rope
           this.tone(130 * r, 0.12, { type: 'sine', vol: 0.16, slideTo: 90 * r, attack: 0.003 });
           this.tone(1700 * r, 0.12, { type: 'sine', vol: 0.025, slideTo: 1500 * r, at: 0.02, attack: 0.02 }); break;
-        case 'peep':     // the chick: two high "peep"s (more and faster when it flaps)
-          for (let i = 0; i < (opt.flap ? 4 : 2); i++) this.tone((2400 + i * 90) * r, 0.09, { type: 'sine', vol: 0.11, at: i * (opt.flap ? 0.13 : 0.18), slideTo: 3100 * r, attack: 0.006 });
-          if (opt.flap) for (let i = 0; i < 5; i++) this.noise(0.04, { vol: 0.05, type: 'bandpass', f0: 1300, q: 1, at: i * 0.08, attack: 0.008 }); break;
-        case 'oink':     // the piglet: a short nasal "oink-oink"
-          for (let i = 0; i < 2; i++) { this.tone(260 * r, 0.11, { type: 'sawtooth', vol: 0.05, at: i * 0.18, slideTo: 200 * r, attack: 0.01 });
-            this.noise(0.1, { vol: 0.05, type: 'bandpass', f0: 700, q: 3, at: i * 0.18, attack: 0.01 }); } break;
+        case 'baa':      // the cloud lamb: a little bleat "baa" (wobbly vibrato), two when it shakes its wool
+          for (let i = 0; i < (opt.flap ? 2 : 1); i++) {
+            const at = i * 0.42;
+            this.voiced(at, 520 * r, 470 * r, 0.34, 'aa', 0.2);
+            for (let k = 0; k < 5; k++) this.tone((520 + (k % 2) * 40) * r, 0.06, { type: 'triangle', vol: 0.03, at: at + 0.05 + k * 0.055 });
+          }
+          if (opt.flap) for (let i = 0; i < 6; i++) this.noise(0.05, { vol: 0.05, type: 'lowpass', f0: 1500, q: 0.7, at: i * 0.07, attack: 0.008 }); break;
+        case 'spout':    // the baby sky whale: a soft "pfooo" spout + a happy low "mm"
+          this.noise(0.5, { vol: 0.1, type: 'bandpass', f0: 900, f1: 2400, q: 0.8, attack: 0.02 });
+          this.tone(170 * r, 0.35, { type: 'sine', vol: 0.12, slideTo: 230 * r, attack: 0.04, at: 0.1 }); break;
         case 'clip': this.clip(opt.soft ? 0.12 : 0.2); break;   // (kept) a woody click
         case 'zip':      // the pieces slide in along the washing line: a rope "zzzip" with little clicks
           this.noise(0.75, { vol: 0.09, type: 'bandpass', f0: 700, f1: 2600, q: 1.4, attack: 0.08 });
@@ -277,7 +280,7 @@
           this.tone(200 * r, 0.1, { type: 'sine', vol: 0.26, at: 0.07, slideTo: 120, attack: 0.002 });
           [0, 4, 7, 12].forEach((n, i) => this.tone(cn * Math.pow(2, n / 12), 0.32, { type: 'sine', vol: 0.1, at: 0.14 + i * 0.06, attack: 0.004 }));
           this.tone(cn * 4, 0.3, { type: 'sine', vol: 0.03, at: 0.36 }); break;
-        case 'count': { const k = Math.min(opt.i || 1, 12); const f = NOTE(SCALE_C[k] + 72); this.mallet(f, 0.4, { vol: 0.26 }); this.tone(f * 2, 0.25, { vol: 0.08, at: 0.03 }); this.tone(f * 3.01, 0.18, { type: 'triangle', vol: 0.05, at: 0.01 }); break; }   // a egg 'ting'
+        case 'count': { const k = Math.min(opt.i || 1, 12); const f = NOTE(SCALE_C[k] + 72); this.mallet(f, 0.4, { vol: 0.26 }); this.tone(f * 2, 0.25, { vol: 0.08, at: 0.03 }); this.tone(f * 3.01, 0.18, { type: 'triangle', vol: 0.05, at: 0.01 }); break; }   // a raindrop 'plip'
         case 'hm':       // the near miss: a curious rising two-note "hm?"
           this.tone(NOTE(67), 0.16, { type: 'triangle', vol: 0.16, attack: 0.02 });
           this.tone(NOTE(72), 0.22, { type: 'triangle', vol: 0.16, at: 0.16, slideTo: NOTE(74), attack: 0.02 }); break;
@@ -294,21 +297,23 @@
         case 'whee':     // the seed flies: a slide whistle up and a little down
           this.tone(520 * r, 0.42, { type: 'sine', vol: 0.12, slideTo: 1400 * r, attack: 0.03 });
           this.tone(1400 * r, 0.2, { type: 'sine', vol: 0.06, at: 0.4, slideTo: 1100 * r, attack: 0.01 }); break;
-        case 'plant':    // the seed pops into the soil, then a flower grows: a soft rising bell run
+        case 'plant':    // the seed pops into the cloud meadow, then a bamboo shoot grows: "tok-tok-tok" + a rising bell run
           this.tone(260 * r, 0.09, { type: 'sine', vol: 0.2, slideTo: 520 * r, attack: 0.003 });
-          this.noise(0.06, { vol: 0.06, type: 'lowpass', f0: 800, q: 0.7, attack: 0.003 });
+          for (let i = 0; i < 3; i++) { this.tone((600 + i * 90) * r, 0.05, { type: 'triangle', vol: 0.12, at: 0.12 + i * 0.1, attack: 0.001 });
+            this.noise(0.025, { vol: 0.06, type: 'bandpass', f0: 1800, q: 4, at: 0.12 + i * 0.1, attack: 0.001 }); }
           [0, 4, 7, 12, 16].forEach((n, i) => this.bell(NOTE(76 + n), 0.5, { vol: 0.06, at: 0.18 + i * 0.09 })); break;
-        case 'chime': { const k = (opt.i || 0) % SCALE.length; this.bell(NOTE(76 + SCALE[k]), 0.7, { vol: 0.09 }); break; }   // finale: one flower re-blooms
-        case 'grow':     // the giant sunflower rises from behind the fence: a warm swell
+        case 'chime': { const k = (opt.i || 0) % SCALE.length; this.bell(NOTE(76 + SCALE[k]), 0.7, { vol: 0.09 }); break; }   // finale: one bamboo sways and chimes
+        case 'grow':     // the giant bamboo shoot rises from behind the cloud bank: a warm swell
           this.noise(0.9, { vol: 0.07, type: 'bandpass', f0: 300, f1: 1400, q: 0.7, attack: 0.3 });
           this.tone(NOTE(55), 0.9, { type: 'triangle', vol: 0.08, slideTo: NOTE(67), attack: 0.2 }); break;
-        case 'bloom':    // the sunflower opens: a bright fanfare + sparkling bells
+        case 'bloom':    // the gold star ribbon pops on: a bright fanfare + sparkling bells
           [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => this.mallet(NOTE(72 + n), 0.45, { vol: 0.17, at: i * 0.07 }));
           [0, 7, 12].forEach((n, i) => this.bell(NOTE(84 + n), 0.9, { vol: 0.07, at: 0.5 + i * 0.12 }));
           this.brass(NOTE(72), 0.16, { vol: 0.12, at: 0.55 }); this.brass(NOTE(79), 0.45, { vol: 0.14, at: 0.72 }); break;
         case 'hop': this.tone(330 * r, 0.12, { vol: 0.12, slideTo: 620 * r, type: 'triangle' }); break;
-        case 'ooh':      // Mumu's happy giraffe hum: "hm-hm-hmmm!" (soft voiced hums, the last one sliding up)
-          this.monkey(0, 300 * r, 330 * r, 0.16, 'oo'); this.monkey(0.2, 330 * r, 360 * r, 0.16, 'oo'); this.monkey(0.42, 360 * r, 560 * r, 0.36, 'oo'); break;
+        case 'ooh':      // Mumu's happy "wheee!": a voiced glide up and a little hop down, then a giggle
+          this.voiced(0, 420 * r, 900 * r, 0.42, 'ee'); this.voiced(0.46, 900 * r, 760 * r, 0.12, 'ee', 0.16);
+          this.voiced(0.66, 640 * r, 700 * r, 0.08, 'ee', 0.12); this.voiced(0.78, 640 * r, 700 * r, 0.08, 'ee', 0.12); break;
         case 'shloop':   // the chick: a wet "shloop" (tucking into its shell: shorter, then a tiny pop)
           this.noise(opt.tuck ? 0.22 : 0.4, { vol: 0.08, type: 'lowpass', f0: 1400, f1: 300, q: 2.5, attack: 0.02 });
           this.tone(620 * r, opt.tuck ? 0.18 : 0.32, { type: 'sine', vol: 0.09, slideTo: 230 * r, attack: 0.01 });

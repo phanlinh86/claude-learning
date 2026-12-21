@@ -1,7 +1,7 @@
-/* PC.Assets (Mumu's Hay Wagon Puzzle) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
+/* PC.Assets (Mumu's Cloud Puzzle) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
  * sprite(name, px) returns a canvas whose longest side is ≥ px device pixels (rounded up to a size
  * bucket, so a handful of bitmaps serve every zoom level). exact(name, w, h) = one exact-size raster (tiled env layers).
- * Pieces, boards, the hay wagon trains, pumpkins, bubbles and the hint hand are canvas code (puzzle_art.js), not files. */
+ * Pieces, boards, the balloon tug + cloud puffs, bamboo, bubbles and the hint hand are canvas code (puzzle_art.js), not files. */
 (function (PC) {
   'use strict';
   const D = 'assets/default/';

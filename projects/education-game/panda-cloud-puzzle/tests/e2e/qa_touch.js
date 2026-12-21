@@ -269,7 +269,7 @@ TESTS.language_switch = async ({ page, url }) => {
   await page.waitForFunction(() => PC.debug.mode === 'title');
   await tapEl(page, '.title-top [data-lang="en"]'); await page.waitForTimeout(200);
   s = await page.evaluate(() => ({ html: document.documentElement.lang, play: document.getElementById('logo2').textContent }));
-  check(s.html === 'en' && /Hay Wagon/.test(s.play), JSON.stringify(s));
+  check(s.html === 'en' && /Cloud Puzzle/.test(s.play), JSON.stringify(s));
   return 'VI bubble: ' + b;
 };
 TESTS.parent_gate = async ({ page, cdp, url }) => {

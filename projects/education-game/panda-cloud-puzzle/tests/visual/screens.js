@@ -1,4 +1,4 @@
-// Visual QA sweep (Mumu's Hay Wagon Puzzle): every screen x 4 device shapes x EN/VI with emulated notch insets, every topic
+// Visual QA sweep (Mumu's Cloud Puzzle): every screen x 4 device shapes x EN/VI with emulated notch insets, every topic
 // per age (3..7), all 4 moods x the board scenes, and in-page geometry measurements (overlaps, safe area, target sizes).
 //   node tests/visual/screens.js            -> tests/out/visual/*.png + geometry[-DEV].json + issues[-DEV].txt
 //   (≈ 9 min per device; run the 4 devices in parallel with DEV=ip-p / ip-l / pad-p / pad-l)

@@ -1,4 +1,4 @@
-// Functional QA (Mumu's Hay Wagon Puzzle) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
+// Functional QA (Mumu's Cloud Puzzle) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
 // Every drag is a REAL CDP touch sequence (Input.dispatchTouchEvent → pointer events → PC.Input → World): the bot bypasses
 // the input layer, so this suite is the proof that fingers work.
 //   node tests/e2e/functional.js                 (all)
@@ -59,8 +59,8 @@ const INIT = () => {
 };
 
 // old-theme words (Toto's Rainy Garden / the washing line) that must never be shown or spoken any more (DESIGN §0)
-const OLD_EN = /\b(monkeys?|pegs?|pegged|unpegged|washing[- ]line|flower ?beds?|sunflowers?|snails?|frogs?|bananas?|rainy garden|easel)\b/i;
-const OLD_VI = /(khỉ|dây phơi|cái kẹp|kẹp phơi|luống hoa|hướng dương|ốc sên|con ếch|chuối|vườn mưa|giá vẽ)/i;
+const OLD_EN = /\b(farms?|giraffes?|hay|wagons?|tractors?|pumpkins?|eggs?|barns?|windmills?|roosters?|piglets?|pigs?|piggy|chicks?|chickens?|cows?|milk|sheep|hens?|horses?|pony|goats?|churns?|wheelbarrows?|barrows?|straw|oink|toot-toot|putt-putt|monkeys?|washing[- ]line|snails?|bananas?)\b|Hum-hum/i;
+const OLD_VI = /(nông trại|hươu|rơm|xe chở|máy cày|bí ngô|trứng|kho thóc|chuồng|cối xay|gà trống|gà con|gà mái|con gà|con heo|heo con|\blợn\b|con bò|bình sữa|con cừu|ngựa|con dê|cút kít|tút tút|bình bịch|ụt ịt|Ư-ừm|khỉ|dây phơi|ốc sên|chuối)/i;
 const oldWords = t => { const s = String(t || ''); const m = OLD_EN.exec(s) || OLD_VI.exec(s); return m ? m[0] : null; };
 
 /** in-page geometry: resting pieces' rotated boxes, parked trains (tractor + wagons), unfilled slots — all inside the screen;
@@ -674,7 +674,7 @@ T.language_switch = async ({ page, url, d }) => {
   await tapEl(page, '.title-top [data-lang="en"]');
   await page.waitForTimeout(200);
   s = await page.evaluate(() => ({ html: document.documentElement.lang, logo: document.getElementById('logo2').textContent, saved: PC.debug.getState().settings.lang }));
-  check(s.html === 'en' && /Hay Wagon/.test(s.logo) && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
+  check(s.html === 'en' && /Cloud Puzzle/.test(s.logo) && s.saved === 'en', 'EN not restored: ' + JSON.stringify(s));
   await tapEl(page, '#btnPlay');
   await page.waitForFunction(() => PC.debug.world.interactive, null, { timeout: 25000 });
   const eb = await page.evaluate(() => document.getElementById('bubbleText').textContent);

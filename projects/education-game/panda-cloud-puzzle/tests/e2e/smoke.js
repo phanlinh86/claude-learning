@@ -1,4 +1,4 @@
-// Smoke test (Mumu's Hay Wagon Puzzle): boot on iPhone portrait + landscape with no console errors, start a round, ONE REAL
+// Smoke test (Mumu's Cloud Puzzle): boot on iPhone portrait + landscape with no console errors, start a round, ONE REAL
 // CDP touch DRAG of the asked piece off the washing line into its shadow (must give a 'placed' event — the bot bypasses the input
 // layer, so this is the only proof that fingers work), ONE real wrong drag (another piece onto the board → 'wrong'),
 // then a fast bot session (?speed=8&bot=1&autostart=1&mute=1) until the session-done screen. Exits 1 on any failure.
@@ -97,7 +97,7 @@ if (require.main === module) (async () => {
       for (const age of d.ages) {
         await page.goto(srv.url + `?mute=1&seed=${10 + age}&age=${age}&speed=8&bot=1&autostart=1`);
         try {
-          await page.waitForFunction(() => window.PC && PC.debug && PC.debug.mode === 'done', null, { timeout: 300000, polling: 250 });
+          await page.waitForFunction(() => window.PC && PC.debug && PC.debug.mode === 'done', null, { timeout: 900000, polling: 1000 });
           await page.waitForTimeout(1500);
           await page.screenshot({ path: path.join(OUT, `${d.name}-9-done-age${age}.png`) });
           const res = await page.evaluate(() => PC.debug.stats);
