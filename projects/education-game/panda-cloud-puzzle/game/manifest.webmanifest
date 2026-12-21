@@ -1,0 +1,16 @@
+{
+  "name": "Mumu's Cloud Puzzle · Gấu Trúc Mumu Ghép Tranh Mây",
+  "short_name": "Cloud Puzzle",
+  "description": "Jigsaw learning game with Mumu the baby panda in Cloud Land: pull each piece out of its cloud puff and fit it into its shadow. English and Vietnamese voice.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#86CDF0",
+  "theme_color": "#86CDF0",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
