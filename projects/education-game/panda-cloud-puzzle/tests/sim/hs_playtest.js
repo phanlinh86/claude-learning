@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Mumu's Cloud Puzzle — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 120] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--patch tapassist,tapnohint] [--jobs 2] [--tag name]
 //   models also: high (drops high), near (drops beside the shadow), taponly / tapsmart / slowtap (never drag; smart = taps the asked piece)
 // Every session is simulated at full speed through the real input API (a drag = press, touchmove events along a wobbly

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — where a session's time goes (report-only): seconds per session in each world state / phase
+// Mumu's Cloud Puzzle — where a session's time goes (report-only): seconds per session in each world state / phase
 // (intro, round:enter, round:play, roundDone:alive, roundDone:turn, talk, levelDone), rounds per session, talk s per chapter.
 //   node tests/sim/time_budget.js [--n 40] [--ages 3,4] [--models typical,slow3] [--config '{…}']
 'use strict';

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — "I play it myself": the real page at speed 1 in Playwright with REAL touch drags (CDP touch events),
+// Mumu's Cloud Puzzle — "I play it myself": the real page at speed 1 in Playwright with REAL touch drags (CDP touch events),
 // reading PC.debug.pieceScreen / slotScreen. The finger presses where the piece WAS `--react` ms ago (a 4-year-old's
 // reaction lag while it bobs), drags in ≈ 0.9 s and lets go. Logs grabs missed, fits, phase timings, screenshots.
 //   node tests/sim/play_touch.js [--secs 60] [--age 4] [--lang en] [--react 350] [--vp ipad|iphone]

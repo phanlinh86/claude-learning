@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — train drive-in / wobble / drive-off pacing (report-only; never edits game/js).
+// Mumu's Cloud Puzzle — train drive-in / wobble / drive-off pacing (report-only; never edits game/js).
 //   node tests/sim/train_stats.js [--n 40] [--ages 3,4,5] [--models typical,grabber,spammer] [--lag 0.2] [--config '{…}']
 // Per round: round start → wave (train starts) → parked → first possible grab (phase 'play') = first ask; round start → the
 // train is STILL (|ox| < 1 px, |vx| < 5 px/s) and → every standing piece is still (|θ| < 1°); |θ| of the pieces at the ask;

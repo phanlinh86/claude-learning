@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — extra playtest numbers (report-only): per age, a typical child (or --model x) plays N sessions and we
+// Mumu's Cloud Puzzle — extra playtest numbers (report-only): per age, a typical child (or --model x) plays N sessions and we
 // count: asks where the asked piece is the ONLY piece left in the hay wagons (a "free" answer), surprises per session / chapter
 // (chick, bubbles) and how many the child tapped, identical rounds in a session (same key, or the same set of things),
 // train drive-in time (round start → first ask), page turn + seed flight time (alive end → next round), back-in-the-hay (peg) events

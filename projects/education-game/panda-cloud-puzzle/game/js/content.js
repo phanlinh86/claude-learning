@@ -1,4 +1,4 @@
-/* Mumu's Hay Wagon Puzzle — PC.PALETTE, PC.COLORS, PC.SHAPES, PC.ANIMALS, PC.OBJECTS, PC.AGE_TOPICS, PC.AGE_POOLS, PC.SCENES,
+/* Mumu's Cloud Puzzle — PC.PALETTE, PC.COLORS, PC.SHAPES, PC.ANIMALS, PC.OBJECTS, PC.AGE_TOPICS, PC.AGE_POOLS, PC.SCENES,
  * PC.TOY_WORDS, PC.Content (pure + deterministic; DESIGN §5.1)
  *
  *   PC.Content.makeRound(topic, { age, lang, rng, roundIndex, level, surprise, short?, prevKey?, usedKeys?, prevAns?, prevAnsRun?, prevN? })
@@ -41,8 +41,8 @@
   PC.COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var COLORS = PC.COLORS.slice(0, 6), COLORS5 = PC.COLORS.slice();
   PC.SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  PC.ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];   // DESIGN §0.2 farm animals (no chick / piglet-in-mud: they are surprises)
-  PC.OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern'];   // DESIGN §0.2 farm things
+  PC.ANIMALS = ['bird', 'duck', 'rabbit', 'owl', 'cat', 'butterfly', 'bee', 'turtle'];   // DESIGN §C.2 (no sheep = the cloud lamb, no whale = the surprise, no panda)
+  PC.OBJECTS = ['kite', 'umbrella', 'boot', 'bucket', 'can', 'pinwheel', 'lantern', 'birdhouse'];   // DESIGN §C.2 (no balloon: the tug is a balloon)
   PC.PIECE_KINDS = ['obj', 'shape', 'eggs', 'dots', 'animal', 'glyph'];
 
   PC.AGE_TOPICS = {
@@ -61,8 +61,8 @@
     7: ['count', 'initial', 'add', 'sub', 'oddeven']
   };
   /* The board picture for each topic (PuzzleArt.drawBoard scene). */
-  PC.SCENES = { colors: 'yard', shapes: 'barn', size: 'field', count: 'henhouse', animals: 'meadow', letters: 'fence',
-    lower: 'fence', initial: 'meadow', add: 'fence', sub: 'fence', oddeven: 'fence' };
+  PC.SCENES = { colors: 'castle', shapes: 'village', size: 'hill', count: 'raingarden', animals: 'meadow', letters: 'bridge',
+    lower: 'bridge', initial: 'meadow', add: 'bridge', sub: 'bridge', oddeven: 'bridge' };   // DESIGN §C.2
   var ALL_TOPICS = ['colors', 'shapes', 'size', 'animals', 'count', 'letters', 'lower', 'initial', 'add', 'sub', 'oddeven'];
 
   // ---- tables (DESIGN §5.1)
@@ -75,15 +75,15 @@
   var LOWER_PAIRS = [['m', 'w'], ['n', 'u']];
   var ADD_MAX = { 5: 10, 6: 10, 7: 20 }, SUB_MAX = 10, ODDEVEN_MAX = { 5: 10, 6: 12, 7: 20 }, DOTS_MAX = { 5: 10, 6: 12, 7: 12 };
   var SIZE_K = { big: 1.35, small: 0.9 };   // = PC.CONFIG.sizeK (world.js scales the pieces; here only the valid size names)
-  /* 'initial' words (animals). VI = the noun after the classifier "con" (con bò → bò → B). */
+  /* 'initial' words (animals). VI = the noun after the classifier "con" (con mèo → mèo → M). */
   PC.TOY_WORDS = {
-    en: { cow: 'cow', pig: 'pig', sheep: 'sheep', hen: 'hen', horse: 'horse', goat: 'goat', duck: 'duck', rabbit: 'rabbit' },
-    vi: { cow: 'bò', pig: 'heo', sheep: 'cừu', hen: 'gà mái', horse: 'ngựa', goat: 'dê', duck: 'vịt', rabbit: 'thỏ' }
+    en: { bird: 'bird', duck: 'duck', rabbit: 'rabbit', owl: 'owl', cat: 'cat', butterfly: 'butterfly', bee: 'bee', turtle: 'turtle' },
+    vi: { bird: 'chim', duck: 'vịt', rabbit: 'thỏ', owl: 'cú', cat: 'mèo', butterfly: 'bướm', bee: 'ong', turtle: 'rùa' }
   };
   function langOf(l) { return l === 'vi' ? 'vi' : 'en'; }
   /** The initial letter of the animal's word (capital, tone marks dropped), or null when it is not in that language's letter
-   *  pool. EN cow C, pig P, sheep S, hen H, horse H, goat G, duck D, rabbit R → 7 distinct initials;
-   *  VI (the noun after "con") bò B, heo H, cừu C, gà mái G, ngựa N, dê D, vịt V, thỏ T → 8 distinct initials.
+   *  pool. EN bird B, duck D, rabbit R, owl O, cat C, butterfly B, bee B, turtle T → 6 distinct initials;
+   *  VI (the noun after "con") chim C, vịt V, thỏ T, cú C, mèo M, bướm B, ong O, rùa R → 7 distinct initials.
    *  Rounds hold ≤ 5 pieces, so an 'initial' round (4 + 1) always finds distinct initials in both languages. */
   function initialOf(animal, lang) {
     var w = PC.TOY_WORDS[langOf(lang)][animal];
@@ -261,7 +261,7 @@
       }
       case 'count': {
         var vals;
-        if (age <= 4) {   // egg pieces 1–5 (separate eggs): warm-up 1–2 (1–3 with a distractor), round 1 up to 4, later up to 5
+        if (age <= 4) {   // raindrop pieces (kind 'eggs') 1–5 (separate drops): warm-up 1–2 (1–3 with a distractor), round 1 up to 4, later up to 5
           var hi = ri === 0 ? Math.max(2, n + d) : ri === 1 ? 4 : 5;
           vals = rng.sample(range(1, hi), n + d);
           for (i = 0; i < n + d; i++) (i < n ? real : extra).push(eggs(vals[i]));

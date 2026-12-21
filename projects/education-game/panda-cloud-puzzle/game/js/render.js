@@ -1,6 +1,7 @@
 /* PC.Renderer (Mumu's Hay Wagon Puzzle) — draws the cosy back garden and the jigsaw on one canvas:
- * sky gradient (ambient colours crossfading sunny → breezy → rain → rainbow), sun, rainbow arc, clouds, far hills + cottage +
- * greenhouse, the meadow fill, mid fence / shed / hedges, the lawn, garden trees bending in the wind (tools/env_scenes.js RECIPE),
+ * sky gradient (ambient colours crossfading sunny → breezy → rain → rainbow), sun, rainbow arc, clouds, far cloud mountains +
+ * floating islands + the cloud castle with its spinning pinwheel, the cloud-sea fill, the mid cloud bank (islets, cloud steps,
+ * arched bridge), the cloud meadow + sky lane, puffy cloud-land trees bending in the wind (tools/env_scenes.js RECIPE),
  * weather particles, Mumu (mood frames, blink, talk flaps, hop, lean; a leaf umbrella over his head in the rain), the flower bed,
  * the easel (legs) with the watercolour painting (paper wipe-in, jiggle, page turn — MECHANICS §3) with its shadows and placed
  * pieces, the washing line (posts, rope, pegs) with the hanging pieces, the flying seed, surprises (chick on the easel frame, a
@@ -16,17 +17,18 @@
   const easeOutBack = t => { const c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
   const MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
-  // tools/art_env.js tables (RECIPE.SKY / SEA = MEADOW (the near meadow fill) / SAND_BOTTOM (= the dirt farm track below the
-  // ground tile))
+  // tools/art_env.js tables (RECIPE.SKY / SEA = MEADOW (the lilac cloud-sea fill between far and mid) / SAND_BOTTOM (= the
+  // sky lane colour below the ground tile)) — Rainbow Cloud Land (DESIGN §C.1)
   const SKY = { sunny: [[0, '#86CDF0'], [1, '#E2F4FB']], breezy: [[0, '#9CCFEA'], [1, '#E8F4F6']],
     rain: [[0, '#8FA3B8'], [1, '#CBD6DE']], rainbow: [[0, '#86C9EE'], [1, '#FBE9D6']] };
-  const MEADOW = { sunny: { mid: '#AFD292', near: '#AAD08B' }, breezy: { mid: '#B1D296', near: '#ABCF8E' },
-    rain: { mid: '#99B18D', near: '#95AE88' }, rainbow: { mid: '#B2D494', near: '#ACD08C' } };
-  const SAND_BOTTOM = { sunny: '#D3BC92', breezy: '#D5BF96', rain: '#B6A584', rainbow: '#D5BE94' };
-  const PALM = { w: 260, h: 420, ax: 130, ay: 416 };   // the farm apple tree sprite (base anchor)
-  // RECIPE.WINDMILL / WINDMILL_SPIN: env/windmill_wheel.svg (200 × 200, centre anchor) at the far tile's tower head, as
-  // fractions of the far layer (x of w, y of h, sprite size of w); spins at base + perWind × |ambient.wind| rad/s
-  const WINDMILL = { fx: 636 / 1200, fy: 446 / 720, fs: 112 / 1200 };
+  const MEADOW = { sunny: { mid: '#EAE4F0', near: '#EDE8F1' }, breezy: { mid: '#EBE5F1', near: '#EDE9F2' },
+    rain: { mid: '#D2CFDE', near: '#D4D2DF' }, rainbow: { mid: '#EBE5F0', near: '#EEE9F0' } };
+  const SAND_BOTTOM = { sunny: '#EAE3F0', breezy: '#EBE4F1', rain: '#D2CEDE', rainbow: '#EBE4F0' };
+  const PALM = { w: 260, h: 420, ax: 130, ay: 416 };   // the puffy cloud-land tree sprite (base anchor on its little cloud)
+  // RECIPE.WINDMILL / WINDMILL_SPIN: env/windmill_wheel.svg (= the pastel PINWHEEL, 200 × 200, centre anchor) at the pole tip
+  // on the cloud castle's tallest tower, as fractions of the far layer (x of w, y of h, sprite size of w); spins at
+  // base + perWind × |ambient.wind| rad/s
+  const WINDMILL = { fx: 636 / 1200, fy: 428 / 720, fs: 80 / 1200 };
   const WINDMILL_SPIN = { base: 0.6, perWind: 3 };
   // Mumu: 300×300 frames, feet anchor (150, 292); the visible body is ≈ 236 tall (docs/art/mumu_bbox.json y 58…293)
   const POM = { w: 300, h: 300, ax: 150, ay: 292, body: 287 };
@@ -66,7 +68,7 @@
     const kf = 0.7 * kp, km = 0.86 * kp;
     const kg = Math.max(1, Math.min(1.8, (H - shoreY) / 220));
     const cx = W / 2;
-    const wmX = portrait ? ins.left + 0.38 * (W - ins.left - ins.right) : ins.left + 168;   // where the wind pump (far x 636) lands
+    const wmX = portrait ? ins.left + 0.38 * (W - ins.left - ins.right) : ins.left + 168;   // where the castle's pinwheel tower (far x 636) lands
     const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(wmX - 636 * kf), y: Math.round(horizonY - 560 * kf) };
     const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(portrait ? cx - 330 * km : ins.left + 40 - 120 * km), y: shoreY - 298 * km };
     const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(cx - 600 * kg), y: shoreY - 40 * kg };
@@ -111,7 +113,8 @@
         { x: Math.round(W - ins.right - 0.04 * W), y: Math.round(by - 10), s: s * 0.92, flip: false },
       ];
     }
-    // rainbow arc (env/rainbow.svg 1200 × 600, bottom-anchored at the horizon): drawn behind the far layer
+    // rainbow arc (env/rainbow.svg 1200 × 600, bottom-anchored at the horizon): drawn behind the far layer; portrait: it arches over
+    // the cloud castle; landscape: the right leg shows beside the board (the cloud mountains hide the rest)
     const rainbow = portrait
       ? { x: Math.round(W * 0.56), y: horizonY + 10, w: Math.round(W * 1.15), h: Math.round(horizonY - ins.top - 12) }
       : { x: Math.round(W * 0.6), y: horizonY + 10, w: Math.round(Math.min(1400, W * 0.82)), h: Math.round(horizonY - ins.top - 26) };
@@ -119,7 +122,7 @@
   }
   /** x positions to tile a layer of width tw whose reference tile starts at x0 so that [0, W) is covered. */
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
-  /** wind-pump wheels (centre x, y, sprite box size) for every far tile on screen; odd tiles are mirrored like the far layer */
+  /** castle pinwheels (centre x, y, sprite box size) for every far tile on screen; odd tiles are mirrored like the far layer */
   function windmills(L, W) {
     const F = L.far, out = [], size = WINDMILL.fs * F.w, y = F.y + WINDMILL.fy * F.h;
     for (const x of tileXs(F.x0, F.w, W)) {
@@ -197,7 +200,8 @@
       if (o.debug && !o.title && !o.done) this._debug(world);
     }
 
-    /* ---------- backdrop: sky → sun → clouds → far (+ clock hands) → mid → ground (+ fill); seasons crossfade ---------- */
+    /* ---------- backdrop: sky → sun → rainbow → clouds → far (cloud mountains, islands, castle) + cloud-sea fill → pinwheel →
+       mid (cloud bank) → ground (cloud meadow + sky lane, + fill) → trees; moods crossfade ---------- */
     _backdrop(amb, weather) {
       const g = this.g, W = this.W, H = this.H, E = this._env;
       const to = MOODS.includes(amb.env) ? amb.env : 'sunny', from = MOODS.includes(amb.envFrom) ? amb.envFrom : to;
@@ -250,7 +254,7 @@
         if (fading) { one(from, 1); one(to, mix); } else one(to, 1);
       };
       layer('far');
-      // the wind-pump wheel(s) on the far tower(s): spin faster in the wind (RECIPE.WINDMILL / WINDMILL_SPIN)
+      // the castle pinwheel(s) on the far tower(s): spin faster in the wind (RECIPE.WINDMILL / WINDMILL_SPIN)
       const windW = clamp(amb.wind || 0, -1, 1);
       this._millA = ((this._millA || 0) + (this._dt || 0) * (windW < 0 ? -1 : 1) * (WINDMILL_SPIN.base + WINDMILL_SPIN.perWind * Math.abs(windW))) % TAU;
       for (const wm of windmills(E, W)) {

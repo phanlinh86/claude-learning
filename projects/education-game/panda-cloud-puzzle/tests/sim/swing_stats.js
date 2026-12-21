@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — hay-wagon wobble playtest (report-only; never edits game/js).
+// Mumu's Cloud Puzzle — hay-wagon wobble playtest (report-only; never edits game/js).
 //   node tests/sim/swing_stats.js [--n 40] [--ages 3,4,5] [--lag 0.2] [--config '{…}'] [--model typical]
 // A typical child plays N sessions. Every frame, per mood (0 sunny, 1 breezy, 2 rain, 3 rainbow), for the STANDING pieces (in the hay):
 //  * |θ| p50 / p95 / max, how far the centre moved in the last `lag` s (reaction lag of a child's eye → finger);

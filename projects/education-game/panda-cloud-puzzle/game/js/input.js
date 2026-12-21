@@ -1,5 +1,5 @@
-/* Mumu's Hay Wagon Puzzle — PC.Input: one-finger DRAG input (pull a puzzle piece out of the hay, carry it, let go) + kid-proofing +
- * parent hold-gate.
+/* Mumu's Cloud Puzzle — PC.Input: one-finger DRAG input (pull a puzzle piece out of the cloud puffs, carry it, let go) +
+ * kid-proofing + parent hold-gate.
  *
  * ============================================================================================================
  *  CALLBACK SIGNATURE (read this first — the old pitfall: callbacks passed (x, y) while main read p.x, so no child

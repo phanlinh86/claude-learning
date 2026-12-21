@@ -1,4 +1,4 @@
-// Mumu's Hay Wagon Puzzle: sunny FARM environment RECIPE + preview scenes + seam test (Playwright + canvas).
+// Mumu's Cloud Puzzle: RAINBOW CLOUD LAND environment RECIPE + preview scenes + seam test (Playwright + canvas).
 // Run after tools/art_env.js:   node tools/env_scenes.js [filter]      (filter e.g. "rain", "720x1556", "seams", "sheet")
 // Writes docs/art/env_<1556x720|960x720|720x1556>_<mood>.png, docs/art/env_seams.png, docs/art/env_particles.png.
 //
@@ -6,42 +6,42 @@
 // render.js pastes envLayout / tileXs / windmills verbatim (pure, no DOM, no requires) plus the colour tables. The exported
 // structure and field names are UNCHANGED from the garden recipe (old names kept on purpose); only meanings / values changed:
 //   * MOODS = sunny | breezy | rain | rainbow (weather 0..3) → tiles env/{far,mid,ground,tree}_<mood>.svg.
-//   * L.shoreY = the meadow line at the foot of the rail fence (mid stands on it; streetY / sandY are aliases).
-//     L.horizonY = the foot of the far hills (far tile y 560).
-//   * SKY: gradient from y 0 to L.skyY1 (= horizonY), last stop below (the far hills cover it).
-//   * "sea" fill = the near MEADOW: right AFTER the far tiles, when L.sea.y1 > L.sea.y0 fill [0, W) × [sea.y0, sea.y1]
+//   * L.shoreY = the cloud-meadow line at the foot of the cloud bank (mid stands on it; streetY / sandY are aliases).
+//     L.horizonY = the foot of the far cloud mountains (far tile y 560).
+//   * SKY: gradient from y 0 to L.skyY1 (= horizonY), last stop below (the far cloud mountains cover it).
+//   * "sea" fill = the soft lilac CLOUD SEA: right AFTER the far tiles, when L.sea.y1 > L.sea.y0 fill [0, W) × [sea.y0, sea.y1]
 //     with a vertical gradient SEA[m].mid → SEA[m].near (RECIPE.SEA === RECIPE.MEADOW). Landscape skips it (y1 ≤ y0).
-//   * SAND_BOTTOM[m] (=== LAWN_BOTTOM) = the DIRT TRACK colour below the ground tile (the track runs to the tile bottom).
-//   * WINDMILL (NEW): the wind-pump wheel env/windmill_wheel.svg (200 × 200, centre anchor) is drawn right after the far
-//     layer (after the meadow fill) at every far tile's tower head: windmills(L, W) → [{x, y, size}] (mirrored tiles put it at
-//     (1 − fx) of the tile). WINDMILL = { fx, fy, fs } as fractions of the far layer (x of L.far.w, y of L.far.h, size of
-//     L.far.w), so it tracks the far layer's placement / scale in landscape and portrait. It spins at
+//   * SAND_BOTTOM[m] (=== LAWN_BOTTOM) = the SKY LANE colour below the ground tile (the lane runs to the tile bottom).
+//   * WINDMILL: the castle PINWHEEL env/windmill_wheel.svg (200 × 200, centre anchor) is drawn right after the far layer (after
+//     the cloud-sea fill) at the pole tip on every far tile's tallest castle tower: windmills(L, W) → [{x, y, size}] (mirrored
+//     tiles put it at (1 − fx) of the tile). WINDMILL = { fx, fy, fs } as fractions of the far layer (x of L.far.w, y of
+//     L.far.h, size of L.far.w), so it tracks the far layer's placement / scale in landscape and portrait. It spins at
 //     angle += dt × (0.6 + 3 × |ambient.wind|) rad/s (sign of the wind; same angle for every wheel).
 //   * Trees: drawn after mid and ground: translate(p.x, p.y); rotate(wind × 0.08 + idle sway); scale(p.flip ? −p.s : p.s, p.s);
-//     drawImage(tree_<m>, −PALM.ax, −PALM.ay, PALM.w, PALM.h). Round apple trees.
+//     drawImage(tree_<m>, −PALM.ax, −PALM.ay, PALM.w, PALM.h). Puffy mint cloud-land trees on little cloud bases.
 //   * Rainbow (alpha = ambient.rainbow): after the sun, before the clouds (env/rainbow.svg, bottom at L.rainbow.y).
 //   * Rain clouds: env/cloud_rain.svg (same 300×140 box).
 //
 //   L = RECIPE.envLayout(W, H, ins)           (ins = safe-area insets {top,left,right,bottom}, may be omitted)
 //   shoreY   = landscape round(0.60 H) (H=720 → 432); portrait round(0.74 H) (720×1556 → 1151, 720×960 → 710).
-//   horizonY = landscape ins.top + round(0.435 H) (313: the windmill wheel sits just below the column speech bubble);
-//              portrait ins.top + round(0.252 H) (1556 → 392: the wheel + barn roof show between the bubble and the board).
+//   horizonY = landscape ins.top + round(0.435 H) (313: the pinwheel sits just below the column speech bubble);
+//              portrait ins.top + round(0.252 H) (1556 → 392: pinwheel + castle towers show between the bubble and the board).
 //   far    : tile far_m (1200·kf × 720·kf) at x ∈ tileXs(L.far.x0, L.far.w, W), top y = horizonY − 560·kf; odd tiles are
 //            drawn mirrored by the render (no repeated landmarks side by side).
-//   sea    : meadow fill as above, y0 = far bottom, y1 = shoreY − 50·km (hidden behind the mid tile's opaque meadow, y ≥ 236).
-//   mid    : tile mid_m — its line y 298 (MID_BASE) lands on shoreY; opaque meadow from mid y 236 down.
+//   sea    : cloud-sea fill as above, y0 = far bottom, y1 = shoreY − 50·km (hidden behind the mid tile's opaque bank, y ≥ 236).
+//   mid    : tile mid_m — its line y 298 (MID_BASE) lands on shoreY; opaque cloud bank from mid y 236 down.
 //   ground : tile ground_m — its line y 40 (GROUND_LINE) = shoreY; then fillRect(0, L.ground.fillY, W, H − fillY) with
-//            SAND_BOTTOM[m] when fillY < H. The dirt farm track = ground y 196 … 260 (+ the fill): world layout.groundY
-//            (where the wagon wheels roll) lands inside it on every device.
+//            SAND_BOTTOM[m] when fillY < H. The sky lane = ground y 196 … 260 (+ the fill): world layout.groundY (the
+//            bottom of the floating cloud puffs) lands inside it on every device.
 //   Scale rule: background layers (far, mid) ×1.36 on tall portrait (H/W > 1.6), ×1.15 on other portrait (kp; far
 //   kf = 0.7·kp, mid km = 0.86·kp); ground kg = clamp((H − shoreY) / 220, 1, 1.8). Trees ×kp too. Every layer is uniformly
 //   scaled so PC.Assets.exact(name, round(w·rs), round(h·rs)) can pre-render it once. Mood crossfade: draw both moods'
 //   stacks with alpha (1 − mix) / mix (same geometry).
-//   far.x0 puts the wind-pump tower (far x 636) at landscape x = ins.left + 168 (the column left of the board, above Mumu:
-//   silo + barn + windmill read as one farmstead there) / portrait 0.38 W; barn far x 540, silo 448. The farmstead sits
-//   mid-tile, so far.x0 < 0 always and the mirrored neighbour tile never shows a second silo / barn right beside it.
+//   far.x0 puts the castle's pinwheel tower (far x 636) at landscape x = ins.left + 168 (the column left of the board, above
+//   Mumu) / portrait 0.38 W; the castle spans far x 470…730 mid-tile, so far.x0 < 0 always and the mirrored neighbour tile
+//   never shows a second castle right beside it.
 //   trees: landscape the right side only (x = 0.955 W, + a small one at 0.87 W when W/H ≥ 1.9) — the left column is the
-//   farmstead's; base on the meadow at shoreY + 40; portrait 2 small trees at the edges (crowns peek out beside the board).
+//   castle's; base on the cloud meadow at shoreY + 40; portrait 2 small trees at the edges (crowns peek out beside the board).
 // =================================================================================================================
 'use strict';
 const fs = require('fs');
@@ -58,7 +58,7 @@ function envLayout(W, H, ins) {
   const kf = 0.7 * kp, km = 0.86 * kp;
   const kg = Math.max(1, Math.min(1.8, (H - shoreY) / 220));
   const cx = W / 2;
-  const wmX = portrait ? ins.left + 0.38 * (W - ins.left - ins.right) : ins.left + 168;   // where the wind pump (far x 636) lands
+  const wmX = portrait ? ins.left + 0.38 * (W - ins.left - ins.right) : ins.left + 168;   // where the castle's pinwheel tower (far x 636) lands
   const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: Math.round(wmX - 636 * kf), y: Math.round(horizonY - 560 * kf) };
   const mid = { k: km, w: 1200 * km, h: 300 * km, x0: Math.round(portrait ? cx - 330 * km : ins.left + 40 - 120 * km), y: shoreY - 298 * km };
   const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: Math.round(cx - 600 * kg), y: shoreY - 40 * kg };
@@ -103,7 +103,8 @@ function envLayout(W, H, ins) {
       { x: Math.round(W - ins.right - 0.04 * W), y: Math.round(by - 10), s: s * 0.92, flip: false },
     ];
   }
-  // rainbow arc (env/rainbow.svg 1200 × 600, bottom-anchored at the horizon): drawn behind the far layer
+  // rainbow arc (env/rainbow.svg 1200 × 600, bottom-anchored at the horizon): drawn behind the far layer; portrait: it arches over
+  // the cloud castle; landscape: the right leg shows beside the board (the cloud mountains hide the rest)
   const rainbow = portrait
     ? { x: Math.round(W * 0.56), y: horizonY + 10, w: Math.round(W * 1.15), h: Math.round(horizonY - ins.top - 12) }
     : { x: Math.round(W * 0.6), y: horizonY + 10, w: Math.round(Math.min(1400, W * 0.82)), h: Math.round(horizonY - ins.top - 26) };
@@ -111,8 +112,8 @@ function envLayout(W, H, ins) {
 }
 /** x positions to tile a layer of width tw whose reference tile starts at x0 so that [0, W) is covered. */
 function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
-/** wind-pump wheels (centre x, y, sprite box size) for every far tile on screen; odd tiles are mirrored like the render's */
-const WINDMILL = { fx: 636 / 1200, fy: 446 / 720, fs: 112 / 1200 };
+/** castle pinwheels (centre x, y, sprite box size) for every far tile on screen; odd tiles are mirrored like the render's */
+const WINDMILL = { fx: 636 / 1200, fy: 428 / 720, fs: 80 / 1200 };   // = ENV.WINDMILL (636, 428, 80) / far tile
 function windmills(L, W) {
   const F = L.far, out = [], size = WINDMILL.fs * F.w, y = F.y + WINDMILL.fy * F.h;
   for (const x of tileXs(F.x0, F.w, W)) {
@@ -195,7 +196,7 @@ function pageScene({ mood, W, H, L, U, src, sky, sea, sandBottom, cols, tree, mi
       if (mir && (k & 1)) { g.save(); g.translate(x + Ly.w, Ly.y); g.scale(-1, 1); g.drawImage(im[name], 0, 0, Ly.w + 0.5, Ly.h); g.restore(); } else g.drawImage(im[name], x, Ly.y, Ly.w + 0.5, Ly.h); } };
     lay('env/far_' + mood, L.far, true);
     if (L.sea.y1 > L.sea.y0) { const sg = g.createLinearGradient(0, L.sea.y0, 0, L.sea.y1); sg.addColorStop(0, sea.mid); sg.addColorStop(1, sea.near); g.fillStyle = sg; g.fillRect(0, L.sea.y0, W, L.sea.y1 - L.sea.y0); }
-    // the wind-pump wheel(s) right after the far layer (a still frame: angle by mood)
+    // the castle pinwheel(s) right after the far layer (a still frame: angle by mood)
     for (const w of mills) { g.save(); g.translate(w.x, w.y); g.rotate(mood === 'breezy' ? 0.5 : 0.12); g.drawImage(im['env/windmill_wheel'], -w.size / 2, -w.size / 2, w.size, w.size); g.restore(); }
     lay('env/mid_' + mood, L.mid, true); lay('env/ground_' + mood, L.ground, false);
     if (L.ground.fillY < H) { g.fillStyle = sandBottom; g.fillRect(0, L.ground.fillY - 1, W, H - L.ground.fillY + 1); }
@@ -208,9 +209,10 @@ function pageScene({ mood, W, H, L, U, src, sky, sea, sandBottom, cols, tree, mi
     rr(U.bubble.x, U.bubble.y, U.bubble.w, U.bubble.h, 26, 'rgba(255,255,255,0.93)');
     rr(U.hud.x + 8, U.hud.y + 14, U.hud.w - 24, U.hud.h - 30, 20, 'rgba(255,255,255,0.9)');
     const b = U.board, F = 22;
-    g.save(); g.shadowColor = 'rgba(60,40,20,0.3)'; g.shadowBlur = 18; g.shadowOffsetY = 8; rr(b.x - F, b.y - F, b.w + 2 * F, b.h + 2 * F, 26 + F, '#C98D52'); g.restore();
-    rr(b.x - F, b.y - F, b.w + 2 * F, b.h + 2 * F, 26 + F, '#C98D52', '#8E5A2C', 4);
-    rr(b.x, b.y, b.w, b.h, 26, '#F3E3BF', '#C9A46A', 3);
+    g.save(); g.shadowColor = 'rgba(70,60,100,0.25)'; g.shadowBlur = 18; g.shadowOffsetY = 8; rr(b.x - F, b.y - F, b.w + 2 * F, b.h + 2 * F, 26 + F, '#FFFFFF'); g.restore();
+    rr(b.x - F, b.y - F, b.w + 2 * F, b.h + 2 * F, 26 + F, '#FFFFFF', '#B7AECB', 4);
+    rr(b.x - F + 6, b.y - F + 6, b.w + 2 * F - 12, b.h + 2 * F - 12, 20 + F, 'rgba(0,0,0,0)', '#DCD3E8', 5);
+    rr(b.x, b.y, b.w, b.h, 26, '#FBF5E8', '#C9BFD6', 3);
     g.fillStyle = 'rgba(227,205,156,0.6)'; g.beginPath(); g.ellipse(b.x + b.w * 0.3, b.y + b.h * 0.6, b.w * 0.12, b.h * 0.1, 0, 0, 7); g.fill();
     const slots = [[0.22, 0.42], [0.55, 0.58], [0.82, 0.36]];
     slots.forEach(([u, v], i) => {
@@ -219,28 +221,26 @@ function pageScene({ mood, W, H, L, U, src, sky, sea, sandBottom, cols, tree, mi
       if (i === 1) { g.fillStyle = cols[3]; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,0.25)'; g.stroke(); }
       else { g.fillStyle = 'rgba(40,36,60,0.30)'; g.fill(); g.setLineDash([10, 8]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.stroke(); g.setLineDash([]); }
     });
-    // the hay wagon train (DESIGN §0.3) rolling on the farm track: wheels on groundY; pieces stand in the hay
+    // the cloud-puff convoy (DESIGN §C.3) floating over the sky lane: puff bottoms on groundY; pieces stand in the fluff
     const gy = U.groundY, it = U.item, nW = H > W ? 3 : 4;
     const tx0 = U.mumu.x + 120, tw = Math.min(it * 1.35, (W - 40 - tx0) / (nW + 0.9));
-    const wagon = (x, i) => { const bw = tw - 12, bh = it * 0.22, by = gy - it * 0.22 - bh;
-      const s = it * 0.9; g.save(); g.translate(x + bw / 2, by - s / 2 + 8); g.rotate((i % 2 ? 1 : -1) * 0.04);
+    const puff = (x, i) => { const bw = tw - 12, by = gy - it * 0.42;
+      const s = it * 0.9; g.save(); g.translate(x + bw / 2, by - s / 2 + 10); g.rotate((i % 2 ? 1 : -1) * 0.04);
       g.beginPath(); g.roundRect(-s / 2, -s / 2, s, s, 20); g.fillStyle = cols[i % 3]; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,0.28)'; g.stroke(); g.restore();
-      g.fillStyle = '#EBCB7A'; g.beginPath(); g.ellipse(x + bw / 2, by + 2, bw / 2, 10, 0, Math.PI, 0); g.fill();
-      g.fillStyle = '#C79A64'; g.strokeStyle = '#8A6440'; g.lineWidth = 3; g.beginPath(); g.roundRect(x, by, bw, bh, 5); g.fill(); g.stroke();
-      for (const wx of [x + bw * 0.2, x + bw * 0.8]) { g.fillStyle = '#E8D6B4'; g.beginPath(); g.arc(wx, gy - it * 0.11, it * 0.11, 0, 7); g.fill(); g.stroke(); }
-      g.strokeStyle = '#8A6440'; g.beginPath(); g.moveTo(x + bw, by + bh / 2); g.lineTo(x + tw, by + bh / 2); g.stroke(); };
-    for (let i = 0; i < nW; i++) wagon(tx0 + i * tw, i);
-    const tr = tx0 + nW * tw; g.fillStyle = '#8FBF8A'; g.strokeStyle = '#5E8A5A'; g.lineWidth = 3;
-    g.beginPath(); g.roundRect(tr, gy - it * 0.62, it * 0.7, it * 0.42, 12); g.fill(); g.stroke();
-    g.fillStyle = '#F4ECD8'; g.beginPath(); g.roundRect(tr + 4, gy - it * 0.9, it * 0.36, it * 0.3, 8); g.fill(); g.stroke();
-    g.fillStyle = '#5E5A55'; g.beginPath(); g.arc(tr + it * 0.18, gy - it * 0.2, it * 0.2, 0, 7); g.fill(); g.beginPath(); g.arc(tr + it * 0.58, gy - it * 0.11, it * 0.11, 0, 7); g.fill();
-    // Mumu placeholder (buff giraffe blob with caramel patches + straw hat)
-    const P = U.mumu; g.lineWidth = 5; g.strokeStyle = '#8A5E3A';
-    g.fillStyle = '#F3DDB0'; g.beginPath(); g.ellipse(P.x - P.h * 0.05, P.y - P.h * 0.25, P.h * 0.26, P.h * 0.22, 0, 0, 7); g.fill(); g.stroke();
-    g.beginPath(); g.roundRect(P.x + P.h * 0.02, P.y - P.h * 0.72, P.h * 0.16, P.h * 0.42, 14); g.fill(); g.stroke();
-    g.beginPath(); g.ellipse(P.x + P.h * 0.12, P.y - P.h * 0.78, P.h * 0.2, P.h * 0.16, 0, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = '#C98B57'; for (const [dx, dy] of [[-0.12, -0.28], [0.08, -0.22], [0.08, -0.52]]) { g.beginPath(); g.arc(P.x + dx * P.h, P.y + dy * P.h, P.h * 0.05, 0, 7); g.fill(); }
-    g.fillStyle = '#EBD49B'; g.strokeStyle = '#B39A5C'; g.beginPath(); g.ellipse(P.x + P.h * 0.12, P.y - P.h * 0.92, P.h * 0.2, P.h * 0.05, -0.15, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#FFFFFF'; g.strokeStyle = '#B7AECB'; g.lineWidth = 3; g.beginPath();
+      for (let k = 0; k < 4; k++) g.arc(x + bw * (0.15 + k * 0.23), by + it * 0.12 + (k % 2) * 4, it * 0.17, 0, 7);
+      g.stroke(); g.fill(); g.fillStyle = '#DCD3E8'; g.beginPath(); g.ellipse(x + bw / 2, gy - it * 0.08, bw * 0.46, it * 0.06, 0, 0, 7); g.fill(); };
+    for (let i = 0; i < nW; i++) puff(tx0 + i * tw, i);
+    const tr = tx0 + nW * tw + it * 0.35; g.strokeStyle = '#B98F6A'; g.lineWidth = 3;
+    g.fillStyle = '#F4C7A6'; g.beginPath(); g.arc(tr, gy - it * 0.85, it * 0.4, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#FBF1E4'; g.beginPath(); g.ellipse(tr, gy - it * 0.85, it * 0.14, it * 0.4, 0, 0, 7); g.fill();
+    g.fillStyle = '#C9A273'; g.beginPath(); g.roundRect(tr - it * 0.15, gy - it * 0.3, it * 0.3, it * 0.24, 6); g.fill(); g.stroke();
+    // Mumu placeholder (baby panda blob with an aviator cap)
+    const P = U.mumu; g.lineWidth = 5; g.strokeStyle = '#4A4652';
+    g.fillStyle = '#FBF9F4'; g.beginPath(); g.ellipse(P.x, P.y - P.h * 0.25, P.h * 0.26, P.h * 0.24, 0, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.arc(P.x + P.h * 0.04, P.y - P.h * 0.66, P.h * 0.27, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#3B3946'; for (const [dx, dy, r] of [[-0.18, -0.88, 0.08], [0.24, -0.88, 0.08], [-0.04, -0.66, 0.06], [0.14, -0.66, 0.06], [-0.2, -0.3, 0.08], [0.2, -0.3, 0.08]]) { g.beginPath(); g.arc(P.x + dx * P.h, P.y + dy * P.h, r * P.h, 0, 7); g.fill(); }
+    g.fillStyle = '#D9B48A'; g.strokeStyle = '#9C7650'; g.beginPath(); g.ellipse(P.x + P.h * 0.04, P.y - P.h * 0.86, P.h * 0.22, P.h * 0.09, 0, Math.PI, 0); g.fill(); g.stroke();
     // a few mood particles
     const pk = { sunny: ['sparkle', 'mote'], breezy: ['hay', 'fluff'], rain: ['rain', 'rain'], rainbow: ['sparkle', 'droplet'] }[mood];
     for (let i = 0; i < 16; i++) { const p = im['particles/' + pk[i % 2]], s = 20 + (i % 4) * 6, x = (i * 0.618 % 1) * W, y = ((i * 0.37 + 0.05) % 1) * H; g.drawImage(p, x, y, s, s); }

@@ -1,9 +1,10 @@
-/* Mumu's Hay Wagon Puzzle — PC.I18N (English + Vietnamese). Mumu (EN "Mumu"; VI titles "Hươu Mumu", VI lines "Mumu") is a
- * small, round, cheerful giraffe calf — a little girl — in a straw sun hat on a sunny farm. Her happy call is a giraffe hum
- * ("Hum-hum-hooray!" / "Ư-ừm, vui quá!"). The child pulls a puzzle piece ("mảnh ghép") out of the hay of a little wagon train
- * ("xe chở rơm") pulled by a tractor ("máy cày") and drops it into its shadow on the watercolour picture on the farm sign. A
- * finished picture turns like a page, the train toots and drives off, and a pumpkin ("bí ngô") grows in the pumpkin patch.
- * TTS: both voices read "Mumu" well as written (VI: two plain syllables "na na"), so speech() leaves the name alone.
+/* Mumu's Cloud Puzzle — PC.I18N (English + Vietnamese). Mumu (EN "Mumu"; VI titles "Gấu Trúc Mumu", VI lines "Mumu") is a
+ * small, round, cheerful baby panda — a little girl explorer in an aviator cap — in Rainbow Cloud Land. Her happy call is
+ * "Wheee! Yippee!" / "Hihi, vui quá!". The child pulls a puzzle piece ("mảnh ghép") out of the fluffy cloud puffs ("cụm mây")
+ * towed by a little hot-air balloon ("khinh khí cầu") and drops it into its shadow on the watercolour picture in the cloud
+ * frame. A finished picture turns like a page, the balloon floats off, and a bamboo shoot ("măng tre") grows in the bamboo
+ * patch; at the end a giant bamboo shoot wins a gold star.
+ * TTS: both voices read "Mumu" well as written (VI: two plain syllables "mu mu"), so speech() leaves the name alone.
  *
  *   PC.I18N.t(lang, key, params, rng?)            → string (variants picked with rng.next()/rng()/Math.random)
  *   PC.I18N.ask(lang, promptKey, params, {next, rng}) → the step prompt; next:true → "Next one! Find the red piece!"
@@ -14,32 +15,33 @@
  *   PC.I18N.words(lang, kind, value)              → accepted spoken forms (lower-case, + no-diacritic forms, digits)
  *   PC.I18N.choiceWords(lang, choice)             → spoken forms for a Talk choice {id, thing:{kind, …}}
  *   PC.I18N.piecePhrase(lang, thing, opts?)       → a piece named for a sentence: "the red bucket", "the triangle",
- *                                                   "three eggs", "five dots", "the cow", "letter B", "small b",
- *                                                   "number five" / "cái xô màu đỏ", "hình tam giác", "ba quả trứng" …
+ *                                                   "three raindrops", "five dots", "the cat", "letter B", "small b",
+ *                                                   "number five" / "cái xô màu đỏ", "hình tam giác", "ba giọt mưa" …
  *   PC.I18N.phrase(lang, thing)                   → the same for any thing / icon / {nameKind, nameValue}
- *   PC.I18N.sayPickup(lang, e)                    → `pickup`: "The red bucket!", "The triangle!", "Three eggs!"
+ *   PC.I18N.sayPickup(lang, e)                    → `pickup`: "The red bucket!", "The triangle!", "Three raindrops!"
  *   PC.I18N.sayTap(lang, e, rng?)                 → `tapPiece`: "Look, the red boot!" (a quick tap names the piece)
  *   PC.I18N.sayPlaced(lang, e, rng?)              → `placed`: "Click! The red boot fits!" (e.named: "Click! It fits!");
- *                                                   counting pieces → the count run "One, two, three eggs!"; add/sub
- *                                                   "Five! 2 + 3 is five!"; oddeven "Seven is odd!"; initial "C is for cow!"
+ *                                                   counting pieces → the count run "One, two, three raindrops!";
+ *                                                   add/sub "Five! 2 + 3 is five!"; oddeven "Seven is odd!"; initial "C is for cat!"
  *   PC.I18N.sayWrong(lang, e, rng?)               → `wrong`: "That’s the blue boot. Let’s find the red one!" (names what
  *                                                   was dropped, then the goal; maths never gives the answer away)
  *   PC.I18N.sayCount(lang, i)                     → "One!" … "Twenty!"
- *   PC.I18N.sayCountRun(lang, n, kind?)           → "One, two, three eggs!" / "Một, hai, ba quả trứng!" (kind 'eggs'
- *                                                   (= 'bunch') | 'dots' | a thing; default eggs)
- *   PC.I18N.sayCountDone(lang, n, kind?, rng?)    → "Three eggs! Hooray!"
+ *   PC.I18N.sayCountRun(lang, n, kind?)           → "One, two, three raindrops!" / "Một, hai, ba giọt mưa!" (kind
+ *                                                   'eggs' (= raindrops; 'bunch' alias) | 'dots' | a thing; default eggs)
+ *   PC.I18N.sayCountDone(lang, n, kind?, rng?)    → "Three raindrops! Hooray!"
  *   PC.I18N.talkWrong(lang, choice | kind, value) → gentle "It is red! Good try!" for a missed Talk-time answer
- *   PC.I18N.speech(lang, text)                    → text tuned for TTS (letter names, + − =, " — " pause, the hum)
+ *   PC.I18N.speech(lang, text)                    → text tuned for TTS (letter names, + − =, " — " pause, "Hihi")
  *   PC.I18N.setChild(name)  has(lang, key)  keys(lang)  raw(lang, key)  langs  PARAMS  TOPICS  ANIMALS  OBJECTS  SHAPES
  *
  * Event objects `e` (main passes the world event + { topic, params (the current step's params), thing (the piece's thing),
- * promptKey }): thing = { kind 'obj'|'shape'|'eggs'|'dots'|'animal'|'glyph' ('bunch' = old name of 'eggs'), obj?, color?,
+ * promptKey }): thing = { kind 'obj'|'shape'|'eggs'|'dots'|'animal'|'glyph' ('eggs' = the RAINDROPS (internal id kept on purpose);
+ * 'bunch' = old name of 'eggs'), obj?, color?,
  * shape?, n?, animal?, text?, big?, nameKind, nameValue }.
- * Params: values may be RAW ({color:'red'}, {animal:'cow'}, {obj:'boot'}, {n:3}) — keys named like a name kind are named
+ * Params: values may be RAW ({color:'red'}, {animal:'cat'}, {obj:'boot'}, {n:3}) — keys named like a name kind are named
  * automatically; an object {kind, value} or {nameKind, nameValue} is replaced by its name / phrase; {thing: {...}} → its
  * piece phrase.
  * Derived params: {hue} (bare colour) from color, {obj} (the object noun) from obj / animal, {word} from animal, {lower}
- * from letter, {expr} from a,b / text, {num} (number word) and {items} ("eggs"/"egg"/"dots", vi "quả trứng" / "chấm")
+ * from letter, {expr} from a,b / text, {num} (number word) and {items} ("raindrops"/"raindrop"/"dots", vi "giọt mưa" / "chấm")
  * from n and kind ('eggs' default, 'bunch' = 'eggs', 'dots').
  * Keys with required params (PARAMS) fall back to a generic key when a param is missing (never "the !" on screen).
  * {child}: if the child's name is empty, variants containing {child} are skipped.
@@ -48,8 +50,9 @@
   'use strict';
 
   var LANGS = ['en', 'vi'];
-  var ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];
-  var OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern'];
+  // DESIGN §C.2 ids (= content.js PC.ANIMALS / PC.OBJECTS)
+  var ANIMALS = ['bird', 'duck', 'rabbit', 'owl', 'cat', 'butterfly', 'bee', 'turtle'];
+  var OBJECTS = ['kite', 'umbrella', 'boot', 'bucket', 'can', 'pinwheel', 'lantern', 'birdhouse'];
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
   var PIECE_KINDS = ['obj', 'shape', 'eggs', 'bunch', 'dots', 'animal', 'glyph'];
@@ -68,28 +71,33 @@
     heart: 'trái tim', rect: 'hình chữ nhật', rectangle: 'hình chữ nhật', diamond: 'hình thoi', oval: 'hình bầu dục' };
   NAMES.en.size = { big: 'big', small: 'small' };
   NAMES.vi.size = { big: 'to', small: 'nhỏ' };
-  // DESIGN §0.2 / §0.6: the farm things. EN uses the word a 4-year-old knows ("bucket", "watering can", "wheelbarrow");
-  // VI always with its classifier ("cái xô", "chiếc ủng", "chiếc đèn bão"); churn = a farm milk churn, "bình sữa".
-  // (The tractor is the train's engine, never an answer piece: "tractor" / "máy cày" appear only in train lines.)
-  NAMES.en.obj = { bucket: 'bucket', boot: 'boot', can: 'watering can', barrow: 'wheelbarrow', birdhouse: 'birdhouse',
-    kite: 'kite', churn: 'milk churn', lantern: 'lantern' };
-  NAMES.vi.obj = { bucket: 'cái xô', boot: 'chiếc ủng', can: 'bình tưới', barrow: 'xe cút kít', birdhouse: 'nhà chim',
-    kite: 'con diều', churn: 'bình sữa', lantern: 'chiếc đèn bão' };
-  NAMES.en.animal = { cow: 'cow', pig: 'pig', sheep: 'sheep', hen: 'hen', horse: 'horse', goat: 'goat', duck: 'duck',
-    rabbit: 'rabbit' };
-  NAMES.vi.animal = { cow: 'con bò', pig: 'con heo', sheep: 'con cừu', hen: 'con gà mái', horse: 'con ngựa', goat: 'con dê',
-    duck: 'con vịt', rabbit: 'con thỏ' };
+  // DESIGN §C.2 / §C.6: the Cloud Land things. EN uses the word a 4-year-old knows ("bucket", "watering can", "pinwheel");
+  // VI with its classifier ("con diều", "cái ô", "chiếc ủng", "cái xô", "chiếc đèn lồng"); "bình tưới", "chong chóng" and
+  // "nhà chim" are said as they are. (The balloon is the tug that tows the cloud puffs, never an answer piece.)
+  NAMES.en.obj = { kite: 'kite', umbrella: 'umbrella', boot: 'boot', bucket: 'bucket', can: 'watering can',
+    pinwheel: 'pinwheel', lantern: 'lantern', birdhouse: 'birdhouse' };
+  NAMES.vi.obj = { kite: 'con diều', umbrella: 'cái ô', boot: 'chiếc ủng', bucket: 'cái xô', can: 'bình tưới',
+    pinwheel: 'chong chóng', lantern: 'chiếc đèn lồng', birdhouse: 'nhà chim' };
+  NAMES.en.animal = { bird: 'bird', duck: 'duck', rabbit: 'rabbit', owl: 'owl', cat: 'cat', butterfly: 'butterfly',
+    bee: 'bee', turtle: 'turtle' };
+  NAMES.vi.animal = { bird: 'con chim', duck: 'con vịt', rabbit: 'con thỏ', owl: 'con cú', cat: 'con mèo',
+    butterfly: 'con bướm', bee: 'con ong', turtle: 'con rùa' };
   NAMES.en.word = NAMES.en.animal;
   // = PC.TOY_WORDS (content.js): the noun after the classifier "con"
-  NAMES.vi.word = { cow: 'bò', pig: 'heo', sheep: 'cừu', hen: 'gà mái', horse: 'ngựa', goat: 'dê', duck: 'vịt', rabbit: 'thỏ' };
+  NAMES.vi.word = { bird: 'chim', duck: 'vịt', rabbit: 'thỏ', owl: 'cú', cat: 'mèo', butterfly: 'bướm', bee: 'ong',
+    turtle: 'rùa' };
+  // Talk-time sounds / traits (DESIGN §C.6), for lines that want them: "The bee says buzz!"
+  var SOUNDS = { en: { bird: 'tweet tweet', duck: 'quack quack', cat: 'meow', owl: 'hoo-hoo', bee: 'buzz' },
+    vi: { bird: 'chíp chíp', duck: 'cạp cạp', cat: 'meo meo', owl: 'hú hú', bee: 'vo ve' } };
   NAMES.en.parity = { odd: 'odd', even: 'even' };
   NAMES.vi.parity = { odd: 'lẻ', even: 'chẵn' };
-  // counted things: [singular, plural]; RUN = the word used when counting aloud ("Một, hai, ba quả trứng!").
-  // 'bunch' (a sister game's balloon bunch) is kept as an alias of 'eggs' so an old caller still gets egg wording.
-  var ITEMS = { en: { eggs: ['egg', 'eggs'], dots: ['dot', 'dots'] },
-    vi: { eggs: ['quả trứng', 'quả trứng'], dots: ['chấm', 'chấm'] } };
-  var RUN = { en: { eggs: ['egg', 'eggs'], dots: ['dot', 'dots'] },
-    vi: { eggs: ['quả trứng', 'quả trứng'], dots: ['chấm', 'chấm'] } };
+  // counted things: [singular, plural]; RUN = the word used when counting aloud ("Một, hai, ba giọt mưa!").
+  // Kind id 'eggs' stays on purpose (DESIGN: internal name) but the pieces are RAINDROPS; 'bunch' (a sister game's name) is
+  // kept as an alias of 'eggs' so an old caller still gets raindrop wording.
+  var ITEMS = { en: { eggs: ['raindrop', 'raindrops'], dots: ['dot', 'dots'] },
+    vi: { eggs: ['giọt mưa', 'giọt mưa'], dots: ['chấm', 'chấm'] } };
+  var RUN = { en: { eggs: ['raindrop', 'raindrops'], dots: ['dot', 'dots'] },
+    vi: { eggs: ['giọt mưa', 'giọt mưa'], dots: ['chấm', 'chấm'] } };
   LANGS.forEach(function (l) { ITEMS[l].bunch = ITEMS[l].eggs; RUN[l].bunch = RUN[l].eggs; });
 
   var NUM = {
@@ -127,9 +135,9 @@
     'F': ['ép'], 'J': ['gi'], 'W': ['vê kép'], 'Z': ['dét'] };
 
   // extra accepted spoken forms per kind/value (names are always accepted automatically).
-  // No form is shared by two values of the same kind. When one form is inside another ("gà" / "gà mái", "chim" / "nhà
-  // chim", "đèn" / "đèn bão", "can" / "milk can", "bình" / "bình sữa", "thùng" / "thùng sữa") the matcher prefers the longer one, so both still resolve to the right value.
-  // Southern + Northern Vietnamese: heo / lợn, xô / thùng, bình sữa / thùng sữa / can sữa.
+  // No form is shared by two values of the same kind. When one form is inside another ("mèo" / "cú mèo", "đèn" / "đèn
+  // lồng", "ô" / "cái ô") the matcher prefers the longer one, so both still resolve to the right value.
+  // Southern + Northern Vietnamese: ô / dù, đèn lồng / lồng đèn, xô / thùng.
   var WORDS = {
     en: {
       color: { red: ['red', 'read', 'reds'], blue: ['blue', 'blew', 'blues'], yellow: ['yellow', 'yello'],
@@ -137,22 +145,25 @@
         pink: ['pink', 'pinks', 'pinky'] },
       shape: { circle: ['circle', 'round', 'ring', 'circles'], square: ['square', 'squares'],
         triangle: ['triangle', 'try angle', 'triangles'], star: ['star', 'stars'], heart: ['heart', 'hearts', 'hart', 'love'],
-        rect: ['rectangle', 'rectangles', 'long box'], rectangle: ['rectangle', 'rectangles'], oval: ['oval', 'ovals', 'egg shape'],
+        rect: ['rectangle', 'rectangles', 'long box'], rectangle: ['rectangle', 'rectangles'], oval: ['oval', 'ovals'],
         diamond: ['diamond', 'diamonds'] },
       size: { big: ['big', 'large', 'huge', 'bigger', 'giant'], small: ['small', 'little', 'tiny', 'smaller', 'baby'] },
-      obj: { bucket: ['bucket', 'buckets', 'pail', 'pails', 'milk pail'],
+      obj: { kite: ['kite', 'kites'],
+        umbrella: ['umbrella', 'umbrellas', 'brolly', 'parasol', 'rain umbrella'],
         boot: ['boot', 'boots', 'rain boot', 'rain boots', 'wellie', 'wellies', 'welly', 'gumboot', 'wellington'],
+        bucket: ['bucket', 'buckets', 'pail', 'pails', 'sand bucket'],
         can: ['watering can', 'watering cans', 'can', 'cans', 'sprinkler can'],
-        barrow: ['wheelbarrow', 'wheel barrow', 'wheelbarrows', 'barrow'],
-        birdhouse: ['birdhouse', 'bird house', 'birdhouses', 'bird box', 'nest box'], kite: ['kite', 'kites'],
-        churn: ['milk churn', 'churn', 'churns', 'milk churns', 'milk can', 'milk cans', 'can of milk', 'milk jug'],
-        lantern: ['lantern', 'lanterns', 'lamp', 'lamps', 'storm lantern', 'oil lamp'] },
-      animal: { cow: ['cow', 'cows', 'moo cow', 'cattle', 'moo'], pig: ['pig', 'pigs', 'piggy', 'piggie', 'hog', 'oink'],
-        sheep: ['sheep', 'sheeps', 'lamb', 'lambs', 'baa', 'little lamb'],
-        hen: ['hen', 'hens', 'chicken', 'chickens', 'mother hen', 'mama hen'],
-        horse: ['horse', 'horses', 'pony', 'ponies', 'horsey', 'neigh'],
-        goat: ['goat', 'goats', 'billy goat', 'goatie'], duck: ['duck', 'ducks', 'duckling', 'ducky', 'quack'],
-        rabbit: ['rabbit', 'rabbits', 'bunny', 'bunnies'] },
+        pinwheel: ['pinwheel', 'pinwheels', 'pin wheel', 'whirligig', 'spinner', 'paper pinwheel'],
+        lantern: ['lantern', 'lanterns', 'lamp', 'lamps', 'paper lantern'],
+        birdhouse: ['birdhouse', 'bird house', 'birdhouses', 'bird box', 'nest box'] },
+      animal: { bird: ['bird', 'birds', 'birdie', 'birdy', 'bluebird', 'robin', 'little bird', 'tweet'],
+        duck: ['duck', 'ducks', 'duckling', 'ducky', 'quack'],
+        rabbit: ['rabbit', 'rabbits', 'bunny', 'bunnies', 'bunny rabbit'],
+        owl: ['owl', 'owls', 'owlet', 'hoot', 'hoo hoo', 'hooty'],
+        cat: ['cat', 'cats', 'kitty', 'kitten', 'kitties', 'kitty cat', 'pussycat', 'meow'],
+        butterfly: ['butterfly', 'butterflies', 'butter fly', 'flutterby'],
+        bee: ['bee', 'bees', 'bumblebee', 'bumble bee', 'honeybee', 'honey bee', 'buzz', 'buzzy bee'],
+        turtle: ['turtle', 'turtles', 'tortoise', 'turtley'] },
       parity: { odd: ['odd', 'odds'], even: ['even', 'evens'] }
     },
     vi: {
@@ -164,21 +175,22 @@
         rect: ['chữ nhật', 'hình chữ nhật'], rectangle: ['chữ nhật', 'hình chữ nhật'], oval: ['bầu dục', 'hình bầu dục'],
         diamond: ['hình thoi', 'thoi'] },
       size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn'], small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon'] },
-      obj: { bucket: ['cái xô', 'xô', 'xô nước', 'chiếc xô', 'thùng', 'cái thùng', 'thùng nước', 'xô sữa'],
+      obj: { kite: ['diều', 'cái diều', 'con diều'],
+        umbrella: ['cái ô', 'ô', 'chiếc ô', 'cây ô', 'dù', 'cái dù', 'cây dù', 'ô che mưa'],
         boot: ['ủng', 'chiếc ủng', 'cái ủng', 'đôi ủng', 'ủng đi mưa', 'giày ủng'],
+        bucket: ['cái xô', 'xô', 'xô nước', 'chiếc xô', 'thùng', 'cái thùng', 'thùng nước'],
         can: ['bình tưới', 'cái bình tưới', 'bình tưới nước', 'bình tưới cây', 'bình'],
-        barrow: ['xe cút kít', 'cút kít', 'xe rùa', 'xe đẩy', 'cái xe cút kít'],
-        birdhouse: ['nhà chim', 'nhà cho chim', 'tổ chim', 'chuồng chim', 'cái nhà chim'],
-        kite: ['diều', 'cái diều', 'con diều'],
-        churn: ['bình sữa', 'cái bình sữa', 'thùng sữa', 'can sữa', 'bình đựng sữa', 'thùng đựng sữa'],
-        lantern: ['chiếc đèn bão', 'đèn bão', 'cái đèn bão', 'đèn', 'cái đèn', 'cây đèn', 'đèn dầu', 'đèn lồng'] },
-      animal: { cow: ['con bò', 'bò', 'bò sữa', 'con bò sữa', 'chú bò', 'bò con'],
-        pig: ['con heo', 'heo', 'con lợn', 'lợn', 'heo con', 'lợn con', 'chú heo', 'chú lợn'],
-        sheep: ['con cừu', 'cừu', 'cừu non', 'cừu con', 'chú cừu'],
-        hen: ['con gà mái', 'gà mái', 'con gà', 'gà', 'gà mẹ', 'cô gà mái', 'chị gà mái'],
-        horse: ['con ngựa', 'ngựa', 'ngựa con', 'chú ngựa'],
-        goat: ['con dê', 'dê', 'dê con', 'chú dê'],
-        duck: ['con vịt', 'vịt', 'vịt con', 'chú vịt'], rabbit: ['con thỏ', 'thỏ', 'thỏ con', 'chú thỏ'] },
+        pinwheel: ['chong chóng', 'cái chong chóng', 'chiếc chong chóng', 'chong chóng giấy'],
+        lantern: ['chiếc đèn lồng', 'đèn lồng', 'cái đèn lồng', 'lồng đèn', 'cái lồng đèn', 'đèn', 'cái đèn'],
+        birdhouse: ['nhà chim', 'nhà cho chim', 'tổ chim', 'cái nhà chim', 'ngôi nhà chim'] },
+      animal: { bird: ['con chim', 'chim', 'chú chim', 'chim non', 'chim nhỏ', 'chim xanh'],
+        duck: ['con vịt', 'vịt', 'vịt con', 'chú vịt'],
+        rabbit: ['con thỏ', 'thỏ', 'thỏ con', 'chú thỏ'],
+        owl: ['con cú', 'cú', 'cú mèo', 'con cú mèo', 'chú cú', 'cú con'],
+        cat: ['con mèo', 'mèo', 'mèo con', 'chú mèo', 'bé mèo'],
+        butterfly: ['con bướm', 'bướm', 'bươm bướm', 'con bươm bướm', 'chú bướm'],
+        bee: ['con ong', 'ong', 'ong mật', 'chú ong', 'con ong mật'],
+        turtle: ['con rùa', 'rùa', 'rùa con', 'chú rùa'] },
       parity: { odd: ['lẻ', 'số lẻ', 'lẽ', 'lẹ'], even: ['chẵn', 'số chẵn', 'chặn', 'chắn'] }
     }
   };
@@ -186,11 +198,13 @@
   // Default PC.WORDS for the 'initial' topic (animal pieces are the pictures) = content.js PC.TOY_WORDS. content.js may
   // replace it ({en:[{word, initial, animal}], vi:[…]}). vi words are the animal names WITHOUT the classifier "con"; the VI
   // initial keeps the letter's own marks but never a tone mark.
+  // initial = the first written letter, tone marks dropped (same rule as content.js initialOf): chim → C, cú → C, mèo → M,
+  // bướm → B, ong → O, rùa → R (VI digraphs like "ch" are not separate letters in this game's letter pool).
   var WORD_LIST = {
-    en: [['cow', 'cow', 'C'], ['pig', 'pig', 'P'], ['sheep', 'sheep', 'S'], ['hen', 'hen', 'H'], ['horse', 'horse', 'H'],
-      ['goat', 'goat', 'G'], ['duck', 'duck', 'D'], ['rabbit', 'rabbit', 'R']],
-    vi: [['bò', 'cow', 'B'], ['heo', 'pig', 'H'], ['cừu', 'sheep', 'C'], ['gà mái', 'hen', 'G'], ['ngựa', 'horse', 'N'],
-      ['dê', 'goat', 'D'], ['vịt', 'duck', 'V'], ['thỏ', 'rabbit', 'T']]
+    en: [['bird', 'bird', 'B'], ['duck', 'duck', 'D'], ['rabbit', 'rabbit', 'R'], ['owl', 'owl', 'O'], ['cat', 'cat', 'C'],
+      ['butterfly', 'butterfly', 'B'], ['bee', 'bee', 'B'], ['turtle', 'turtle', 'T']],
+    vi: [['chim', 'bird', 'C'], ['vịt', 'duck', 'V'], ['thỏ', 'rabbit', 'T'], ['cú', 'owl', 'C'], ['mèo', 'cat', 'M'],
+      ['bướm', 'butterfly', 'B'], ['ong', 'bee', 'O'], ['rùa', 'turtle', 'R']]
   };
   function defaultEntries(lang) {
     return WORD_LIST[lang].map(function (w) { return { id: w[1], word: w[0], animal: w[1], initial: w[2] }; });
@@ -214,11 +228,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Mumu’s Hay Wagon Puzzle',
+      'ui.title': 'Mumu’s Cloud Puzzle',
       'ui.logo1': 'Mumu’s',
-      'ui.logo2': 'Hay Wagon Puzzle',
-      'ui.subtitle': 'Pull a piece out of the hay wagon, fit it in its shadow and grow a pumpkin patch!',
-      'ui.tagline': 'Pull a piece out of the hay wagon, fit it in its shadow and grow a pumpkin patch!',
+      'ui.logo2': 'Cloud Puzzle',
+      'ui.subtitle': 'Pull a piece out of the cloud puffs, fit it in its shadow and grow a bamboo patch!',
+      'ui.tagline': 'Pull a piece out of the cloud puffs, fit it in its shadow and grow a bamboo patch!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -242,8 +256,8 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Mumu, a little giraffe on the farm. Hum-hum-hooray! Let’s finish my farm pictures!',
-        'Hi! I am Mumu, a little giraffe on the farm. Hum-hum-hooray! Let’s finish my farm pictures!'],
+      'ui.welcome': ['Hi {child}! I am Mumu, a little panda explorer in Cloud Land. Wheee! Let’s finish my cloud pictures!',
+        'Hi! I am Mumu, a little panda explorer in Cloud Land. Wheee! Let’s finish my cloud pictures!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
@@ -252,7 +266,7 @@
       'ui.tapMumu': 'Tap Mumu to hear it again',
       'ui.tapHint': 'Drag a piece into its shadow',
       'ui.skip': 'Skip',
-      'ui.gallery': 'Our farm pictures',
+      'ui.gallery': 'Our cloud pictures',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
@@ -260,7 +274,7 @@
       'topic.shapes': 'Shape Puzzles',
       'topic.size': 'Big and Small',
       'topic.count': 'Let’s Count',
-      'topic.animals': 'Farm Animals',
+      'topic.animals': 'Animal Friends',
       'topic.letters': 'Letter Puzzles',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
@@ -268,20 +282,21 @@
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      'weather.0': 'A sunny day on the farm!',
-      'weather.1': 'A breezy day — the windmill spins!',
-      'weather.2': 'Pitter-patter, rain on the farm!',
-      'weather.3': 'Look, a rainbow over the barn!',
+      'weather.0': 'A sunny day in Cloud Land!',
+      'weather.1': 'A breezy day — the clouds are racing!',
+      'weather.2': 'Pitter-patter, rain from the clouds!',
+      'weather.3': 'Look, a rainbow over Cloud Land!',
 
-      'enter': ['Toot-toot! The hay wagon is here!', 'Here comes the tractor — putt-putt!', 'Look, new pieces in the hay!'],
-      'train.out': ['Toot-toot! Bye-bye, hay wagon!', 'Putt-putt! Off goes the tractor!', 'Toot-toot! See you soon, wagon!'],
-      'hay.back': ['Fluff! Back in the hay!', 'Plop! Back in the hay wagon!', 'Into the hay it goes!'],
+      'enter': ['Whoosh! The little balloon brings the cloud puffs!', 'Here comes the little balloon — whoosh!',
+        'Look, new pieces in the clouds!'],
+      'train.out': ['Ding-ding! Bye-bye, little balloon!', 'Whoosh! Off goes the balloon!', 'Ding-ding! See you soon, balloon!'],
+      'hay.back': ['Poof! Back in the cloud!', 'Puff! Back in the cloud puff!', 'Into the cloud it goes!'],
       'rollup': ['Turn the page!', 'Fwip! Turn the page!', 'All done! Let’s turn the page!'],
-      'plant': ['A new pumpkin for the patch!', 'Pop! A pumpkin is growing!', 'Look, our pumpkin patch has a new pumpkin!'],
-      'bloom': ['Look — the biggest pumpkin! It won a prize!', 'Wow! A giant prize pumpkin!',
-        'Hooray! The biggest pumpkin on the farm!'],
+      'plant': ['A new bamboo shoot is growing!', 'Pop! A little bamboo is growing!', 'Look, our bamboo patch has a new bamboo!'],
+      'bloom': ['Look — a giant bamboo shoot! Yum-yum!', 'Wow! A giant bamboo shoot with a gold star!',
+        'Hooray! The biggest bamboo shoot in Cloud Land!'],
 
-      'p.any': ['Let’s do the farm puzzle!', 'Pick up a piece and find its shadow!', 'Which piece goes here?'],
+      'p.any': ['Let’s do the cloud puzzle!', 'Pick up a piece and find its shadow!', 'Which piece goes here?'],
       'p.next': ['Next one!', 'One more!', 'Now,'],
       'p.colors': ['Find the {color} piece!', 'Where is the {color} piece?', 'Can you find the {color} piece?'],
       'p.shapes': ['Find the {shape}!', 'Where is the {shape}?', 'Can you find the {shape} piece?'],
@@ -323,23 +338,23 @@
         '{word} starts with {first}! Let’s try another animal!'],
       'wrong.any': ['Let’s look again!', 'Let’s try another one!', 'Hmm, let’s think again!', 'Keep going, you can do it!'],
       'stepDone': ['Hooray!', 'Great puzzling!', 'Wonderful!', 'It fits!'],
-      'alive': ['The picture is done — look, it moves!', 'All the pieces fit! Look!', 'Hooray! The farm picture comes to life!'],
-      'ooh': ['Hum-hum-hooray!', 'Hum-hum-hooray! Great job, {child}!', 'Hum-hum-hooray! Mumu is so happy!'],
-      'surprise.chick': ['A little chick! Hop, hop, hop!', 'Look! Who is hopping along the farm track?',
-        'A fluffy chick is going for a walk!'],
-      'chick.tap': ['Peep peep! The chick flaps its little wings!', 'Peep peep! The chick goes flap, flap, flap!',
-        'Peep! The chick says hello!'],
-      'surprise.bubbles': ['A little piglet is blowing mud bubbles!', 'Bubbles! Can you pop them?',
-        'Oink! The piglet makes so many mud bubbles!'],
+      'alive': ['The picture is done — look, it moves!', 'All the pieces fit! Look!', 'Hooray! The cloud picture comes to life!'],
+      'ooh': ['Wheee! Yippee!', 'Wheee! Yippee! Great job, {child}!', 'Wheee! Yippee! Mumu is so happy!'],
+      'surprise.chick': ['A little cloud lamb! Hop, hop, hop!', 'Look! Who is hopping along the clouds?',
+        'A fluffy cloud lamb is going for a walk!'],
+      'chick.tap': ['Baa! The cloud lamb shakes its fluffy wool!', 'Baa-baa! The cloud lamb goes shake, shake, shake!',
+        'Baa! The cloud lamb says hello!'],
+      'surprise.bubbles': ['A baby sky whale is blowing bubbles!', 'Bubbles! Can you pop them?',
+        'Pfoo! The baby sky whale makes so many bubbles!'],
       'bubble.pop': ['Pop!', 'Pop, pop!', 'Pop! Sparkle!'],
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Nice one!', 'Hooray!', 'Well done!'],
-      'great': ['Great puzzling, {child}!', 'You did it, {child}!', 'What a farm puzzle star!', 'Wow, {child}, super puzzler!',
-        'Hooray! The farm picture is done!', 'You are so clever!', 'Super puzzling!'],
-      'party': ['Look at all our farm pictures!', 'Hooray! What a lovely day on the farm!', 'So many finished pictures!'],
+      'great': ['Great puzzling, {child}!', 'You did it, {child}!', 'What a cloud puzzle star!', 'Wow, {child}, super puzzler!',
+        'Hooray! The cloud picture is done!', 'You are so clever!', 'Super puzzling!'],
+      'party': ['Look at all our cloud pictures!', 'Hooray! What a lovely day in Cloud Land!', 'So many finished pictures!'],
       'hint': ['Psst! Look at the shining piece!', 'Watch the little hand!', 'Mumu will help! This one goes here!',
         'Look, this piece is sparkling!', 'The shiny one! Carry it to its shadow!'],
-      'idle': ['Let’s do the farm puzzle!', 'Mumu is waiting! Your turn!', 'Pick up a piece!', 'Hi, {child}! Let’s play!',
+      'idle': ['Let’s do the cloud puzzle!', 'Mumu is waiting! Your turn!', 'Pick up a piece!', 'Hi, {child}! Let’s play!',
         'The picture needs its pieces!', 'Which piece goes next?'],
 
       'talk.intro': 'Talk time!',
@@ -379,15 +394,15 @@
       'talk.wrong.number': 'It is {answer}! Good try!',
       'talk.wrong.any': 'Good try! Let’s keep puzzling!',
 
-      'session.done': ['What a lovely farm day! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'Our pumpkin patch is full! {stars} stars!']
+      'session.done': ['What a lovely day in Cloud Land! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
+        'Our bamboo patch is full! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Hươu Mumu Ghép Tranh Nông Trại',
-      'ui.logo1': 'Hươu Mumu',
-      'ui.logo2': 'Ghép Tranh Nông Trại',
-      'ui.subtitle': 'Bé rút mảnh ghép từ xe chở rơm, đặt vào cái bóng, cho vườn bí ngô lớn lên nhé!',
-      'ui.tagline': 'Bé rút mảnh ghép từ xe chở rơm, đặt vào cái bóng, cho vườn bí ngô lớn lên nhé!',
+      'ui.title': 'Gấu Trúc Mumu Ghép Tranh Mây',
+      'ui.logo1': 'Gấu Trúc Mumu',
+      'ui.logo2': 'Ghép Tranh Mây',
+      'ui.subtitle': 'Bé lấy mảnh ghép từ những cụm mây, đặt vào cái bóng, cho bụi tre lớn lên nhé!',
+      'ui.tagline': 'Bé lấy mảnh ghép từ những cụm mây, đặt vào cái bóng, cho bụi tre lớn lên nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -411,8 +426,8 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là Mumu, cô bé hươu cao cổ ở nông trại. Ư-ừm, vui quá! Mình cùng ghép tranh nhé!',
-        'Chào bé! Mình là Mumu, cô bé hươu cao cổ ở nông trại. Ư-ừm, vui quá! Mình cùng ghép tranh nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là Mumu, cô bé gấu trúc thám hiểm xứ sở mây. Hihi, vui quá! Mình cùng ghép tranh nhé!',
+        'Chào bé! Mình là Mumu, cô bé gấu trúc thám hiểm xứ sở mây. Hihi, vui quá! Mình cùng ghép tranh nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
@@ -421,7 +436,7 @@
       'ui.tapMumu': 'Chạm vào Mumu để nghe lại nhé',
       'ui.tapHint': 'Bé kéo mảnh ghép vào cái bóng của nó nhé',
       'ui.skip': 'Bỏ qua',
-      'ui.gallery': 'Tranh nông trại của bé',
+      'ui.gallery': 'Tranh xứ sở mây của bé',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
@@ -429,7 +444,7 @@
       'topic.shapes': 'Ghép hình khối',
       'topic.size': 'To và nhỏ',
       'topic.count': 'Cùng đếm nào',
-      'topic.animals': 'Con vật nông trại',
+      'topic.animals': 'Những bạn thú đáng yêu',
       'topic.letters': 'Ghép chữ cái',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
@@ -437,19 +452,19 @@
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': 'Nông trại hôm nay nắng đẹp quá!',
-      'weather.1': 'Gió thổi vù vù — cối xay gió quay tít!',
-      'weather.2': 'Mưa rơi tí tách trên nông trại!',
-      'weather.3': 'Nhìn kìa, cầu vồng trên kho thóc!',
+      'weather.0': 'Xứ sở mây hôm nay nắng đẹp quá!',
+      'weather.1': 'Gió thổi vù vù — mây chạy đua kìa!',
+      'weather.2': 'Mưa rơi tí tách từ những đám mây!',
+      'weather.3': 'Nhìn kìa, cầu vồng trên xứ sở mây!',
 
-      'enter': ['Tút tút! Xe chở rơm tới rồi!', 'Máy cày chạy tới rồi — bình bịch, bình bịch!',
-        'Nhìn kìa, mảnh ghép mới trong đống rơm!'],
-      'train.out': ['Tút tút! Tạm biệt xe chở rơm!', 'Bình bịch! Máy cày chạy đi rồi!', 'Tút tút! Hẹn gặp lại nhé!'],
-      'hay.back': ['Phịch! Về lại đống rơm rồi!', 'Bịch! Mảnh ghép về lại xe chở rơm!', 'Mảnh ghép nằm lại trong rơm nè!'],
+      'enter': ['Vù vù! Khinh khí cầu nhỏ kéo cụm mây tới rồi!', 'Khinh khí cầu nhỏ bay tới rồi — vù vù!',
+        'Nhìn kìa, mảnh ghép mới trong mây!'],
+      'train.out': ['Kính coong! Tạm biệt khinh khí cầu!', 'Vù vù! Khinh khí cầu bay đi rồi!', 'Kính coong! Hẹn gặp lại nhé!'],
+      'hay.back': ['Bụp! Về lại đám mây rồi!', 'Phù! Mảnh ghép về lại cụm mây!', 'Mảnh ghép nằm lại trong mây nè!'],
       'rollup': ['Lật trang nào!', 'Soạt! Mình lật trang nhé!', 'Xong rồi! Mình lật sang trang mới nhé!'],
-      'plant': ['Thêm một quả bí ngô cho vườn bí!', 'Bụp! Bí ngô đang lớn lên kìa!', 'Nhìn kìa, vườn bí có thêm một quả bí ngô!'],
-      'bloom': ['Nhìn kìa — quả bí ngô to nhất! Được giải thưởng rồi!', 'Oa! Một quả bí ngô khổng lồ đoạt giải!',
-        'Hoan hô! Quả bí ngô to nhất nông trại!'],
+      'plant': ['Một cây măng tre mới đang lớn lên!', 'Bụp! Cây tre nhỏ đang lớn kìa!', 'Nhìn kìa, bụi tre có thêm một cây tre mới!'],
+      'bloom': ['Nhìn kìa — một cây măng tre khổng lồ! Măm măm!', 'Oa! Cây măng tre khổng lồ được ngôi sao vàng!',
+        'Hoan hô! Cây măng tre to nhất xứ sở mây!'],
 
       'p.any': ['Bé ơi, mình ghép tranh nhé!', 'Bé nhặt một mảnh ghép, tìm cái bóng của nó nào!', 'Mảnh nào vào đây nhỉ?'],
       'p.next': ['Tiếp nào!', 'Thêm một mảnh nữa nhé!', 'Giờ thì'],
@@ -495,19 +510,19 @@
       'wrong.any': ['Mình tìm lại nhé!', 'Bé thử mảnh khác nào!', 'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!'],
       'stepDone': ['Hoan hô!', 'Bé ghép giỏi quá!', 'Tuyệt vời!', 'Vừa khít rồi!'],
       'alive': ['Bức tranh xong rồi — nhìn kìa, nó chuyển động!', 'Ghép đủ hết rồi! Bé nhìn nè!',
-        'Hoan hô! Bức tranh nông trại sống động quá!'],
-      'ooh': ['Ư-ừm, vui quá!', 'Ư-ừm, vui quá! Bé {child} giỏi quá!', 'Ư-ừm, vui quá! Mumu thích lắm!'],
-      'surprise.chick': ['Một bạn gà con kìa! Nhảy lon ton, lon ton!', 'Nhìn kìa! Ai đang nhảy lon ton trên đường đất thế?',
-        'Bạn gà con lông xù đi dạo kìa!'],
-      'chick.tap': ['Chíp chíp! Gà con vỗ đôi cánh nhỏ!', 'Chíp chíp! Gà con vỗ cánh phành phạch!', 'Chíp! Gà con chào bé nè!'],
-      'surprise.bubbles': ['Bạn heo con đang thổi bong bóng bùn!', 'Bong bóng nè! Bé chạm thử nhé!',
-        'Ụt ịt! Heo con thổi bao nhiêu là bong bóng bùn!'],
+        'Hoan hô! Bức tranh xứ sở mây sống động quá!'],
+      'ooh': ['Hihi, vui quá!', 'Hihi, vui quá! Bé {child} giỏi quá!', 'Hihi, vui quá! Mumu thích lắm!'],
+      'surprise.chick': ['Một chú cừu mây kìa! Nhảy lon ton, lon ton!', 'Nhìn kìa! Ai đang nhảy lon ton trên mây thế?',
+        'Chú cừu mây lông xù đi dạo kìa!'],
+      'chick.tap': ['Be be! Chú cừu mây lắc bộ lông xù!', 'Be be! Chú cừu mây lắc lắc, lắc lắc!', 'Be! Chú cừu mây chào bé nè!'],
+      'surprise.bubbles': ['Bạn cá voi con trên trời đang thổi bong bóng!', 'Bong bóng nè! Bé chạm thử nhé!',
+        'Phù phù! Cá voi con thổi bao nhiêu là bong bóng!'],
       'bubble.pop': ['Bụp!', 'Bụp, bụp!', 'Bụp! Lấp lánh quá!'],
 
-      'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Siêu quá!', 'Hay lắm!'],
-      'great': ['Bé {child} ghép giỏi quá!', 'Hoan hô bé {child}!', 'Bé là nhà ghép tranh giỏi nhất nông trại!',
-        'Oa, bé {child} ghép hình siêu giỏi!', 'Hoan hô! Bức tranh nông trại xong rồi!', 'Bé thông minh quá!', 'Bé ghép giỏi quá!'],
-      'party': ['Nhìn các bức tranh nông trại của mình nè!', 'Hoan hô! Một ngày ở nông trại vui quá!', 'Bao nhiêu là bức tranh đẹp!'],
+      'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Siêu quá!', 'Tài quá!'],
+      'great': ['Bé {child} ghép giỏi quá!', 'Hoan hô bé {child}!', 'Bé là nhà ghép tranh giỏi nhất xứ sở mây!',
+        'Oa, bé {child} ghép hình siêu giỏi!', 'Hoan hô! Bức tranh xứ sở mây xong rồi!', 'Bé thông minh quá!', 'Bé ghép giỏi quá!'],
+      'party': ['Nhìn các bức tranh xứ sở mây của mình nè!', 'Hoan hô! Một ngày ở xứ sở mây vui quá!', 'Bao nhiêu là bức tranh đẹp!'],
       'hint': ['Nhìn nè! Mảnh này đang lấp lánh.', 'Bé xem bàn tay nhỏ chỉ nè!', 'Mumu giúp bé nhé! Mảnh này vào đây nè!',
         'Nhìn kìa, mảnh này sáng lên!', 'Mảnh lấp lánh đó! Bé kéo nó vào cái bóng nhé!'],
       'idle': ['Mình ghép tranh nào!', 'Mumu đang chờ bé nè!', 'Bé nhặt một mảnh ghép nhé!', 'Bé {child} ơi, mình chơi tiếp nhé!',
@@ -538,7 +553,7 @@
       'talk.sub': '{a} − {b} bằng mấy nhỉ?',
       'talk.calc': 'Kết quả là bao nhiêu nào?',
       'talk.oddeven': 'Số nào là số {parity} nhỉ?',
-      'talk.oddevenAny': 'Số này chẵn hay lẻ nhỉ?',
+      'talk.oddevenAny': 'Số này là số chẵn hoặc số lẻ nhỉ?',
       'talk.right': ['Đúng rồi! Bé giỏi quá!', 'Chính xác! Hoan hô!', 'Oa, bé biết rồi!', 'Đúng luôn! Siêu quá!',
         'Bé thông minh quá!', 'Đúng rồi, bé {child} ơi!'],
       'talk.wrong': 'Là {answer} đó! Bé cố gắng lắm!',
@@ -550,8 +565,8 @@
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.any': 'Bé cố gắng lắm! Mình ghép tiếp nhé!',
 
-      'session.done': ['Một ngày ở nông trại tuyệt quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Vườn bí ngô đầy ắp rồi! {stars} ngôi sao!']
+      'session.done': ['Một ngày ở xứ sở mây tuyệt quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
+        'Bụi tre đầy ắp rồi! {stars} ngôi sao!']
     }
   };
   // count.0 … count.20: "One!" / "Một!"
@@ -609,7 +624,7 @@
   function stripMarks(s) {
     return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFC');
   }
-  // tone marks only (sắc huyền hỏi ngã nặng): "dê" stays "dê", "cừu" → "cưu", so the first letter keeps its own marks
+  // tone marks only (sắc huyền hỏi ngã nặng): "bướm" → "bươm", "rùa" → "rua", so the first letter keeps its own marks
   function stripTones(s) {
     return String(s).normalize('NFD').replace(/[̣̀́̃̉]/g, '').normalize('NFC');
   }
@@ -657,7 +672,8 @@
     if (v && typeof v === 'object') v = v.animal != null ? v.animal : rawVal(v);
     if (v == null) return null;
     var s = String(v).toLowerCase().replace(/\.svg$/, '').replace(/^(animal|toy)_/, '');
-    var ALIAS = { bunny: 'rabbit', chicken: 'hen', piggy: 'pig', lamb: 'sheep', pony: 'horse', duckling: 'duck' };
+    var ALIAS = { bunny: 'rabbit', kitty: 'cat', kitten: 'cat', duckling: 'duck', birdie: 'bird', owlet: 'owl',
+      bumblebee: 'bee', tortoise: 'turtle' };
     if (ALIAS[s]) s = ALIAS[s];
     return ANIMALS.indexOf(s) >= 0 ? s : null;
   }
@@ -1039,7 +1055,7 @@
       }
       case 'eggs': case 'bunch': case 'dots': {
         var n = num(t.n != null ? t.n : (t.nameKind === 'number' || t.nameKind === kind ? t.nameValue : null));
-        if (n == null) return vi ? (kind === 'dots' ? 'mảnh có chấm' : 'mảnh có quả trứng') : withArt(kind === 'dots' ? 'dot piece' : 'egg piece');
+        if (n == null) return vi ? (kind === 'dots' ? 'mảnh có chấm' : 'mảnh có giọt mưa') : withArt(kind === 'dots' ? 'dot piece' : 'raindrop piece');
         return name(lang, kind, n);
       }
       case 'animal': {
@@ -1102,11 +1118,11 @@
     var c = present(p.n) ? num(p.n) : null;
     if (!present(p.num) && c != null) p.num = numberName(lang, c);
     if (present(p.n) && typeof p.n === 'object') p.n = c != null ? c : '';
-    if (!present(p.items) || typeof p.items !== 'string' || /^(dots?|eggs?|bunch|balloons?)$/.test(p.items)) {
+    if (!present(p.items) || typeof p.items !== 'string' || /^(dots?|eggs?|raindrops?|bunch|balloons?)$/.test(p.items)) {
       var ik = present(p.items) ? p.items : (present(p.kind) ? p.kind : (pth.kind || (p.dots ? 'dots' : 'eggs')));
       p.items = itemsWord(lang, ik, c == null ? 2 : c);
     }
-    // {itemsPl}: always the plural ("How many eggs?" even when the shown piece has one egg)
+    // {itemsPl}: always the plural ("How many raindrops?" even when the shown piece has one raindrop)
     if (!present(p.itemsPl)) p.itemsPl = itemsWord(lang, present(p.kind) ? p.kind : (pth.kind || (p.dots ? 'dots' : 'eggs')), 2);
     // {got}/{want}/{label} objects → phrases; {thing} object → its piece phrase
     ['got', 'want', 'label'].forEach(function (q) {
@@ -1181,7 +1197,7 @@
     return fill(lang, v, p, child);
   };
 
-  // the step prompt; opts.next → "Next one! Find the red piece!" / "Now, where is the cow?" (main: the 2nd+ step).
+  // the step prompt; opts.next → "Next one! Find the red piece!" / "Now, where is the cat?" (main: the 2nd+ step).
   // A p.next variant without end punctuation ("Now," / "Giờ thì") runs into the prompt (its first letter lower-cased).
   I18N.ask = function (lang, key, params, opts) {
     opts = opts || {};
@@ -1236,6 +1252,7 @@
   I18N.NAME_TABLE = NAMES;
   I18N.LETTER_VI = LETTER_VI;
   I18N.WORD_LIST = WORD_LIST;
+  I18N.SOUNDS = SOUNDS;
   I18N.MAX_COUNT = MAX_COUNT;
 
   // ---------------------------------------------------------------- game lines
@@ -1261,7 +1278,7 @@
     var k = pieceKind(t.kind);
     return { size: cx.size || undefined, color: k === 'shape' ? cx.mix : (cx.size ? false : undefined) };
   }
-  // the spoken name of a piece for pickup / tap ("the red boot", "three eggs", "letter B", "five")
+  // the spoken name of a piece for pickup / tap ("the red boot", "three raindrops", "letter B", "five")
   function pickName(lang, ev) {
     var t = evThing(ev), cx = ctxOf(ev);
     var k = pieceKind(t.kind);
@@ -1275,7 +1292,7 @@
   }
 
   // `pickup {id, thing, x, y}` (+ topic, params) → "The red bucket!", "The triangle!" (shapes5 "The blue star!"),
-  // "Three eggs!", "The cow!", "Letter B!", "Five!" / "Cái xô màu đỏ!", "Ba quả trứng!", "Con bò!"
+  // "Three raindrops!", "The cat!", "Letter B!", "Five!" / "Cái xô màu đỏ!", "Ba giọt mưa!", "Con mèo!"
   I18N.sayPickup = function (lang, ev, rng) {
     lang = L(lang);
     var s = pickName(lang, ev);
@@ -1294,7 +1311,7 @@
     ev = obj(ev);
     var t = evThing(ev), cx = ctxOf(ev), k = pieceKind(t.kind), topic = cx.topic, params = cx.params;
     var cnt = obj(ev.count);
-    // counting pieces: the count run is the line ("One, two, three eggs!")
+    // counting pieces: the count run is the line ("One, two, three raindrops!")
     if (k === 'eggs' || k === 'bunch' || k === 'dots' || num(cnt.n) != null) {
       var n = num(cnt.n) != null ? num(cnt.n) : num(t.n != null ? t.n : t.nameValue);
       if (n != null) return I18N.sayCountRun(lang, n, k || params.kind);
@@ -1372,7 +1389,7 @@
       var ini = initialOf(lang, gotAnimal);
       return I18N.t(lang, 'wrong.initial', { word: capFirst(ini.word), first: ini.first }, rng);
     }
-    // counting pieces: "That one has four eggs. Let's find three eggs!"
+    // counting pieces: "That one has four raindrops. Let's find three raindrops!"
     if (k === 'eggs' || k === 'bunch' || k === 'dots' || topic === 'count') {
       var gN = num(t.n != null ? t.n : got.v), wN = num(want.v != null ? want.v : params.n);
       var ik = k || params.kind;
@@ -1397,7 +1414,7 @@
     if (STR[lang]['count.' + c]) return STR[lang]['count.' + c];
     return capFirst(numberName(lang, c)) + '!';
   };
-  // the whole count in one line: "One, two, three eggs!" / "Một, hai, ba quả trứng!" (n = 1: "One egg!")
+  // the whole count in one line: "One, two, three raindrops!" / "Một, hai, ba giọt mưa!" (n = 1: "One raindrop!")
   I18N.sayCountRun = function (lang, n, kind) {
     lang = L(lang);
     var c = num(n);
@@ -1406,7 +1423,7 @@
     for (var i = 1; i <= c; i++) list.push(numberName(lang, i));
     return capFirst(list.join(', ') + ' ' + itemsWord(lang, kind, c, true)) + '!';
   };
-  // the count is complete: "Three eggs! Hooray!"
+  // the count is complete: "Three raindrops! Hooray!"
   I18N.sayCountDone = function (lang, n, kind, rng) {
     if (rng === undefined && kind && typeof kind !== 'string' && typeof kind.kind !== 'string') { rng = kind; kind = null; }
     return I18N.t(lang, 'countDone', { n: num(n), kind: itemsKind(kind) }, rng);
@@ -1433,9 +1450,10 @@
   };
 
   // Text → TTS-friendly text (Voice.say calls this). Display text stays untouched.
-  // Mumu's name: EN voices read "Mumu" as /ˈnɑːnə/; the VI voice (Linh) reads "Mumu" as two plain syllables "na na" — both
-  // are kept as written. Mumu's giraffe hum "Hum-hum-hooray!" goes to EN TTS as "Hum, hum, hooray!" (hyphens make some
-  // voices run it together or spell it); the VI hum "Ư-ừm, vui quá!" goes as "Ư ừm, vui quá!" (one soft hum, no dash).
+  // Mumu's name: EN voices read "Mumu" as /ˈmuːmuː/; the VI voice (Linh) reads "Mumu" as two plain syllables "mu mu" — both
+  // are kept as written. Mumu's happy call "Wheee! Yippee!" is read fine as written; the VI giggle "Hihi, vui quá!" goes to
+  // TTS as "Hi hi, vui quá!" (some voices spell a run-together "Hihi"); the doubled calls "Baa-baa", "Ding-ding" and
+  // "Yum-yum" get a comma pause so no voice spells or swallows them.
   var VI_UP = 'A-ZĂÂĐÊÔƠƯ', VI_LO = 'a-zăâđêôơư';
   var RE_VI_LETTER = new RegExp('(chữ|Chữ) ([' + VI_UP + VI_LO + '])(?![\\p{L}\\p{N}])', 'gu');
   I18N.speech = function (lang, text) {
@@ -1449,11 +1467,11 @@
       s = s.replace(/(^|[\s!?.,])([A-Z]) is for\b/g, function (m, pre, ch) { return pre + LETTER_SPEECH_EN[ch] + ' is for'; });
       s = s.replace(/\bstarts with ([A-Z])\b/g, function (m, ch) { return 'starts with ' + LETTER_SPEECH_EN[ch]; });
       s = s.replace(/\bListen: ([A-Z])!/g, function (m, ch) { return 'Listen: ' + LETTER_SPEECH_EN[ch] + '!'; });
-      s = s.replace(/\b(Hum)-(hum)-(hooray)\b/gi, '$1, $2, $3');
+      s = s.replace(/\b(Baa|Ding|Yum)-(baa|ding|yum)\b/g, '$1, $2');
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 plus $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 minus $2')
         .replace(/\s=\s/g, ' equals ');
     } else {
-      s = s.replace(/Ư-ừm/g, 'Ư ừm');
+      s = s.replace(/\bHihi\b/g, 'Hi hi').replace(/\bhihi\b/g, 'hi hi');
       s = s.replace(RE_VI_LETTER, function (m, w, ch) { return w + ' ' + (LETTER_VI[ch.toUpperCase()] || ch.toLowerCase()); });
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 cộng $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 trừ $2')
         .replace(/\s=\s/g, ' bằng ');

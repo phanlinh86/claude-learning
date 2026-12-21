@@ -1,21 +1,22 @@
-// Mumu's Hay Wagon Puzzle — PC.PuzzleArt smoke test: loads game/js/puzzle_art.js in a node vm sandbox (no DOM) with a
+// Mumu's Cloud Puzzle — PC.PuzzleArt smoke test: loads game/js/puzzle_art.js in a node vm sandbox (no DOM) with a
 // fake recording 2D context and checks that every API exists and draws without throwing for every kind / object / colour /
-// shape / n (eggs, dots) / animal / glyph / scene (+ topic & old scene aliases) / mood, plus sign posts, washing-line
-// stubs, hay wagon train + hay tufts, giant prize pumpkin, patch pumpkins, seed and piglet — both without Path2D (paths rebuilt on the ctx) and
-// with a fake Path2D (cached paths); that save/restore stay balanced; that pieceBox ≤ size with the longest side == size;
-// the §4.2 proportions (rect 1.5:1, oval 1:1.35) and that n eggs stay n separate eggs whose boxes are ≥ 6 px apart
-// at size 112 (so the shadow alone is countable), one egg size for every n.
+// shape / n (raindrops = kind 'eggs', dots) / animal / glyph / scene (+ topic & old scene aliases) / mood, plus the cloud
+// pillar, washing-line stubs, balloon tug + cloud puffs + fluff tufts, giant bamboo shoot, bamboo patch, seed and baby sky
+// whale — both without Path2D (paths rebuilt on the ctx) and with a fake Path2D (cached paths); that save/restore stay
+// balanced; that pieceBox ≤ size with the longest side == size; the §4.2 proportions (rect 1.5:1, oval 1:1.35) and that n
+// raindrops stay n separate drops whose boxes are ≥ 6 px apart at size 112 (so the shadow alone is countable), one drop
+// size for every n. The ids are DESIGN §C.2 (hard-coded here: content.js must list exactly these).
 // Usage: node tests/unit/puzzle_art.test.js      (exit 1 on any failure)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'js', 'puzzle_art.js'), 'utf8');
 
 const COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
-const OBJECTS = ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern'];
+const OBJECTS = ['kite', 'umbrella', 'boot', 'bucket', 'can', 'pinwheel', 'lantern', 'birdhouse'];
 const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-const ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit'];
-const SCENES = ['yard', 'barn', 'henhouse', 'meadow', 'field', 'fence'];
-const OLD_SCENES = ['beds', 'shed', 'orchard', 'pond', 'lawn', 'street', 'shapes', 'balloons', 'park', 'letters', 'size', 'cove', 'deck', 'colors', 'count', 'animals', 'initial', 'oddeven'];
+const ANIMALS = ['bird', 'duck', 'rabbit', 'owl', 'cat', 'butterfly', 'bee', 'turtle'];
+const SCENES = ['castle', 'village', 'raingarden', 'meadow', 'hill', 'bridge'];
+const OLD_SCENES = ['yard', 'barn', 'henhouse', 'field', 'fence', 'beds', 'shed', 'orchard', 'pond', 'lawn', 'street', 'shapes', 'balloons', 'park', 'letters', 'size', 'cove', 'deck', 'colors', 'count', 'animals', 'initial', 'oddeven'];
 
 function fakeCtx() {
   const calls = {};
@@ -69,7 +70,9 @@ function run(withPath2D) {
   assert.deepStrictEqual([...A.OBJECTS], OBJECTS); assert.deepStrictEqual([...A.SHAPES], SHAPES); assert.deepStrictEqual([...A.ANIMALS], ANIMALS);
   assert.deepStrictEqual([...A.SCENES], SCENES);
   assert.strictEqual(A.drawScroll, undefined, 'drawScroll removed');
-  for (const [k, v] of Object.entries({ colors: 'yard', shapes: 'barn', count: 'henhouse', animals: 'meadow', initial: 'meadow', size: 'field', letters: 'fence', oddeven: 'fence', beds: 'yard', pond: 'meadow' })) assert.strictEqual(A.SCENE_ALIAS[k], v, 'scene alias ' + k);
+  for (const [k, v] of Object.entries({ colors: 'castle', shapes: 'village', count: 'raingarden', animals: 'meadow', initial: 'meadow', size: 'hill', letters: 'bridge', lower: 'bridge', add: 'bridge', sub: 'bridge', oddeven: 'bridge', yard: 'castle', fence: 'bridge', pond: 'meadow' })) assert.strictEqual(A.SCENE_ALIAS[k], v, 'scene alias ' + k);
+  assert.ok(A.OBJECTS.indexOf('barrow') < 0 && A.OBJECTS.indexOf('churn') < 0, 'barrow / churn removed');
+  assert.ok(['cow', 'pig', 'sheep', 'hen', 'horse', 'goat'].every(a => A.ANIMALS.indexOf(a) < 0), 'farm animals removed');
   assert.strictEqual(A.pal('red').base, '#E84A4A'); assert.strictEqual(A.pal('purple').dark, '#6840A8'); assert.strictEqual(A.pal('pink').light, '#FFCCE2');
 
   const things = [];
@@ -80,7 +83,7 @@ function run(withPath2D) {
   for (const a of ANIMALS) things.push({ kind: 'animal', animal: a });
   for (const t of ['A', 'b', 'Đ', 'g', '7', '12', 'Ă', '']) things.push({ kind: 'glyph', text: t }, { kind: 'glyph', text: t, color: 'green' });
   things.push({ kind: 'glyph', n: 9 }, { kind: 'obj', obj: 'rocket', color: 'red' }, { kind: 'obj', obj: 'can' }, { kind: 'obj', obj: 'boat', color: 'red' }, { kind: 'eggs' }, { kind: 'eggs', n: 'x' }, { kind: 'shape', shape: 'blob' },
-    { kind: 'animal', animal: 'elephant' }, { kind: 'animal', animal: 'parrot' }, { kind: 'animal' }, { kind: 'mystery' }, { kind: 'bunch' }, { kind: 'dots', n: 'x' }, { kind: 'obj', obj: 'can', color: 'red', big: true });
+    { kind: 'animal', animal: 'elephant' }, { kind: 'animal', animal: 'cow' }, { kind: 'obj', obj: 'churn', color: 'red' }, { kind: 'animal', animal: 'parrot' }, { kind: 'animal' }, { kind: 'mystery' }, { kind: 'bunch' }, { kind: 'dots', n: 'x' }, { kind: 'obj', obj: 'can', color: 'red', big: true });
 
   const opts = [{}, { glow: 1, lift: 1, dim: 1, count: 3, alive: 1, season: 3, t: 2.5 }, { count: 0, alive: 0.5, season: 1 }, { glow: 0.4, count: 99, season: 7 }];
   for (const t of things) {
@@ -122,7 +125,7 @@ function run(withPath2D) {
   // eggs: one constant egg radius for every n (a 1-egg piece is NOT one giant egg); n = 5 fills the size box
   const r5 = A.eggSpots(5, 112)[0].r;
   for (let n = 1; n <= 5; n++) assert.ok(Math.abs(A.eggSpots(n, 112)[0].r - r5) < 1e-9, 'egg size constant for n=' + n);
-  assert.ok(r5 >= 13, 'eggs not tiny at 112 (the tag is taller since the hay QA): half-height ' + r5.toFixed(1));
+  assert.ok(r5 >= 13, 'raindrops not tiny at 112 (the tag is taller since the fluff QA): half-height ' + r5.toFixed(1));
   const b5 = A.pieceBox({ kind: 'eggs', n: 5 }, 112), b1 = A.pieceBox({ kind: 'eggs', n: 1 }, 112);
   assert.ok(Math.abs(Math.max(b5.w, b5.h) - 112) < 1e-6, 'eggs 5 fills the size box');
   assert.deepStrictEqual(b1, b5, '1-egg piece is a full-size card ' + JSON.stringify(b1));
@@ -157,7 +160,7 @@ function run(withPath2D) {
       const ctx = fakeCtx(); A.drawBoard(ctx, bd, sc, s, o); balanced(ctx, 'board ' + sc + ' ' + s); checks++;
     }
   }
-  A.drawBoard(fakeCtx(), null, 'yard', 0); A.drawBoard(fakeCtx(), { w: 0, h: 0 }, 'yard', 0);
+  A.drawBoard(fakeCtx(), null, 'castle', 0); A.drawBoard(fakeCtx(), { w: 0, h: 0 }, 'castle', 0);
   for (const bd of [{ w: 900, h: 514 }, { w: 672, h: 524, frame: 22, ground: 400 }, { w: 2, h: 2 }]) { const ctx = fakeCtx(); A.drawEaselLegs(ctx, bd); balanced(ctx, 'easel'); checks++; }
   A.drawEaselLegs(fakeCtx(), null); A.drawEaselLegs(null, { w: 100, h: 100 });
   for (const sc of SCENES.concat(OLD_SCENES, ['nope'])) for (const fl of [false, true]) {
@@ -165,7 +168,7 @@ function run(withPath2D) {
     assert.ok(Array.isArray(bz) && bz.length >= 1, 'sceneBusy ' + sc);
     for (const r of bz) assert.ok([r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0, 'sceneBusy box ' + sc);
   }
-  // giant pumpkin / patch pumpkins / seed / piglet
+  // giant bamboo shoot / bamboo patch / seed / baby sky whale
   for (const sz of [0, 40, 160, 300]) for (const op of [0, 0.25, 0.5, 0.75, 1, -1, 2]) for (const tt of [0, 1.7]) {
     const ctx = fakeCtx(); A.drawBloom(ctx, sz, op, tt); balanced(ctx, 'bloom'); checks++;
   }
@@ -176,9 +179,9 @@ function run(withPath2D) {
   A.drawFlower(fakeCtx()); A.drawFlower(null, 50, 0, 'red', 1);
   for (const r of [0, 4, 12, 30]) for (const t of [0, 2.2]) { const ctx = fakeCtx(); A.drawSeed(ctx, r, t); balanced(ctx, 'seed'); checks++; }
   A.drawSeed(fakeCtx()); A.drawSeed(null, 10, 0);
-  for (const sz of [0, 30, 80]) for (const a of [0, 0.01, 0.5, 1, 3]) { const ctx = fakeCtx(); A.drawFish(ctx, sz, a); balanced(ctx, 'piglet'); checks++; }
+  for (const sz of [0, 30, 80]) for (const a of [0, 0.01, 0.5, 1, 3]) { const ctx = fakeCtx(); A.drawFish(ctx, sz, a); balanced(ctx, 'whale'); checks++; }
   A.drawFish(fakeCtx());
-  // the hay wagon train + hay tufts (edge values: no wagons, empty tractor, NaN, a = 0, negative / huge bob, mirrored tractor)
+  // the balloon tug + cloud puffs + fluff tufts (edge values: no wagons, empty tractor, NaN, a = 0, negative / huge bob, mirrored tractor)
   const wag = (x0, n) => Array.from({ length: n }, (_, i) => ({ x0: x0 + i * 330, x1: x0 + i * 330 + 310 }));
   const lines = [
     { row: 0, x0: 300, x1: 610, y: 560, groundY: 620, ox: 0, vx: 0, bob: 0, wheelA: 0, wagons: wag(300, 1), tractor: { x: 630, y: 520, w: 106, h: 98, dir: 1 }, a: 1 },

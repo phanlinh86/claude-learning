@@ -1,4 +1,36 @@
-# Mumu's Hay Wagon Puzzle — Mechanics (`PC.CONFIG`, layout, motion, render contract, events, playtest numbers)
+# Mumu's Cloud Puzzle — Mechanics (`PC.CONFIG`, layout, motion, render contract, events, playtest numbers)
+
+## 0. Cloud Land changes (DESIGN §C — read this first; the rest of this file is the inherited hay-wagon text)
+Internal names are API and stay: the "train" / `w.lines` = a **balloon tug + cloud puff convoy**, `line.wagons` = the cloud
+puffs, `line.tractor` = the balloon tug's basket box, `hay` / `hayPuff` = cloud fluff / a fluff poof, "track" = the sky lane,
+`flowers` = the bamboo patch, `bloom` = the giant bamboo shoot, `fish` = the baby sky whale, `chick` = the cloud lamb, kind
+`eggs` = raindrops. Read every "hay / wagon / tractor / wheels / pumpkin / piglet" below with that mapping.
+- **Content** (`content.js`): `PC.OBJECTS = kite, umbrella, boot, bucket, can, pinwheel, lantern, birdhouse`; `PC.ANIMALS = bird,
+  duck, rabbit, owl, cat, butterfly, bee, turtle`; `PC.SCENES` colors → castle, shapes → village, count → raingarden, animals /
+  initial → meadow, size → hill, letters / lower / add / sub / oddeven → bridge. `PC.TOY_WORDS` (initial topic): EN bird B, duck D,
+  rabbit R, owl O, cat C, butterfly B, bee B, turtle T (6 distinct initials); VI chim C, vịt V, thỏ T, cú C, mèo M, bướm B, ong O,
+  rùa R (7 distinct). An initial round (4 + 1) picks one animal per initial, so it always finds 5 distinct initials. Colour-pair
+  rules and the per-round self-check unchanged.
+- **The puffs FLOAT** (`world.js` `_stepTrain`): no wheels, no bumps (`bumpEvery / bumpPx / bumpKick` removed — no random kicks
+  on the pieces while drifting). `bob` is the same damped spring (ω 15, ζ 0.28, clamp ± 9) but its rest point bobs
+  `floatPx 3 · sin(floatW 1.6 · t + row)`; the kicks ride on top: setting off (`bobDrive` −3 px, at `wave`), the stop (`bobPark`
+  3), pickup (−6), landing back (+8), tap (3). The pieces' bases ride `y + bob`, so they float with the puffs (still upright).
+  `wheelA` = **drift phase** = distance / `driftPx 40` (render wobbles the puff scallops with it); `line.wheelR` is still filled
+  (0.14 item) but unused by the sim. Drive-in profile, park spring (overshoot = a soft float back), drive-off, events unchanged.
+- **Balloon headroom:** `balloonK 0.9` → `layout.train.balloonH = 0.9 × item`: the envelope may rise that far above the tug box
+  (`tractor.y`). The layout keeps `rows[0].y − tractorH − balloonH ≥` the drop-zone bottom (tray.y) on every viewport (already
+  true before: margin ≥ 17 px; now also enforced in `layoutTier`, a no-op on all 17 test viewports). Portrait 2-row layouts: the
+  lower tug's envelope may overlap the upper tug's basket by ≤ 16 px (iPad portrait age 5) — render draws the bottom row last.
+- **Alive motions:** umbrella twirls side to side and lifts (± 0.14 rad, −6 px); pinwheel sways on its stick (render may spin the
+  vanes with `alive`); kite / can / lantern / bucket / birdhouse / boot as before; owl / turtle a slow head bob; bird pecks; cat a
+  happy wiggle; butterfly / bee flutter up 12 px and hover in a little figure-8; duck / rabbit two hops.
+- **Weather:** particle names unchanged; `burst kind 'hay'` is now a cloud poof (bigger 12–20 px bits, strong drag, sinks ≤ 25 px/s
+  instead of falling at ≤ 90 px/s). `flowerColors` = bamboo `['#9CC98A', '#F6C9D4', '#D7E7B0']`.
+- Tests: `node tests/unit/run.js` 53 tests (new: "cloud convoy floats" — no kicks while drifting, bob ± 3 px at rest following
+  the floaty rest point, balloon top below the drop zone on 17 viewports × 5 ages). High-speed sim 2026-12-21 (`--n 40 --ages
+  3,4,5`, 7 models, 732 sessions): 0 stuck rounds, 0 stuck states, 0 NaN, 0 off screen; typical child round 22 s (p90 31–33),
+  chapter 83–85 s, session 6.0 min; slow 3-year-old round 41–43 s, session 7.1–7.4 min; perfect 12–18 s per round.
+
 
 Owner: mechanics engineer. Code: `game/js/{rng,content,world,weather,bot}.js`. Contract: `docs/DESIGN.md` §0 (overrides), §2, §5.1–5.5.
 Tests: `node tests/unit/run.js` (52 tests, ≈ 31 s: layouts on 17 named viewports × 5 ages + 400 fuzzed ones with notch insets and
@@ -68,7 +100,7 @@ cfg, sizes?)` (with the real piece sizes: neighbours ≥ max(1.3 item, mean size
 ```
 w.layout   W, H, ins, portrait, tall, phone, wide (landscape fallback: the board may be 2.5 : 1), groundY, bubble, hud, mumu {x, y (FEET), h, w},
            mumuBox, board {x, y, w, h, r 26}, frame 22, item, maxSize, slotScale 1, hitR,
-           train { bedLift (0.42 item), wheelR (0.14 item), tractorW (0.95 item), tractorH (0.82 item), couple (0.06 item), wagonPad (0.12 item),
+           train { bedLift (0.42 item), wheelR (0.14 item), tractorW (0.95 item), tractorH (0.82 item), balloonH (0.9 item: envelope room above the tug box), couple (0.06 item), wagonPad (0.12 item),
                    sinkK 0.18, bobMax 9, side 6, rowH (track → the highest corner of the biggest standing piece or a shallow card, bounced up) },
            tray {x, y (the zone line: every piece corner stays ≥ 44 px below every drop zone), w, h,
                  rows [{x0, x1 (where piece boxes may stand; the tractor's room is right of x1), y (TRACK = wheel bottoms = groundY − 2
@@ -82,7 +114,7 @@ w.lines[]  ONE HAY WAGON TRAIN per used tray row (bottom row last):
              groundY (track = wheel bottoms; wheels never bob), top (the row's highest piece corner),
              ox (drive offset px; 0 = parked; −inD … at the start, + while driving off), vx (px/s),
              bob (suspension: y offset of the wagon BODIES + hay + tractor body, px, > 0 = down, |bob| ≤ 9), vbob,
-             wheelA (rad, every wheel of this train: = distance / wheelR, so wheels roll exactly with the ground), wheelR (px),
+             wheelA (CLOUD: drift phase = distance / driftPx 40; was wheel angle = distance / wheelR), wheelR (px, unused by the sim),
              wagons [{x0, x1}] (CURRENT bed ends incl. ox, left → right; ≤ 3 pieces each, coupled ≥ couple apart),
              tractor {x (LEFT edge, CURRENT incl. ox), y (TOP, static: add bob), w, h (y + h = groundY), dir +1 (faces right / the way
                       it drives)},
@@ -95,7 +127,7 @@ w.board    { x, y, w, h, r (rest rect), ox (px slide), tilt (rad about the centr
            unroll 0..1 (ENTER: the cream paper sheet WIPES in top → bottom: ease-out 1 − (1 − u)³ over 0.7 s — draw/clip the top
              `unroll` fraction of the painting (slots + placed pieces clipped the same way)),
            turn 0..1 (PAGE TURN, smooth over 0.9 s: scale x by cos(turn·π/2) about the board's LEFT edge, darken a little; 1 = gone),
-           scene ('yard'|'barn'|'field'|'henhouse'|'meadow'|'fence'), season 0..3 (= mood), flip (mirrored picture), show }
+           scene ('castle'|'village'|'hill'|'raingarden'|'meadow'|'bridge'), season 0..3 (= mood), flip (mirrored picture), show }
            + _pox _ptilt _pjig _pturn _pshine _palive _punroll
            → translate(ox, jig) · rotate(tilt) about the centre · turn scale → PuzzleArt.drawBoard(…); slots + placed pieces inside.
 w.slots[]  { id, piece, thing, u, v, x, y (centre), size, filled, glow 0..1 } → unfilled: PuzzleArt.drawShadow(ctx, thing, size, {glow})
@@ -181,8 +213,8 @@ w.talk / w.pictures  as before (pictures: [{scene, season, flip, level, round, t
 |---|---|---|
 | paper wipe-in | `unroll` = 1 − (1 − u)³ over 0.7 s; `ox` springs 60 → 0, `tilt` = vox × 4e-4 (≤ 0.04); `boardIn` | ω 11, ζ 0.68 |
 | **train drive-in** | from 0.15 s (`wave`): from ox = −inD (the tractor's nose 20 px off the LEFT edge) a trapezoid speed profile — accelerate 36 % of T, cruise, brake 30 % — reaching the spot at T = clamp(0.9 + 0.0004·D, 1.15, 1.45) s (QA: 0.7–1.05 s was too fast to follow) (the longest train's distance; all trains of a round share T) with v_end = kickFor(12 px, ω 7, ζ 0.55) ≈ 160 px/s; then the parking spring takes over: ≈ 12 px overshoot (less when the tractor's nose would leave the safe area), a ≈ 1.4 px roll-back, settled ≈ 1 s later. `parked {row, x, y}` + `pieceLand` per piece + a 3 px suspension dip at the hand-over (= the stop). Peak speed ≈ 870–1500 px/s, accelerations ≈ 1800–3500 px/s². The ask follows at the stop: 1.33–1.62 s after the round starts (sim mean 1.40, p90 1.50; washing line 1.22–1.25) | ω 7, ζ 0.55 |
-| wheels | `wheelA += Δox / wheelR` every sub-step (exact, also for the roll-back and the drive-off) | wheelR 0.14 item |
-| suspension | `bob` damped spring (bodies only); a random bump (1–2.6 px first peak + a ± 0.025 rad wobble on its pieces) every 0.7–1.3 × 60 px of travel; clamp ± 9 | ω 15, ζ 0.28 |
+| drift phase | `wheelA += Δox / driftPx` every sub-step (exact, also for the float-back and the drive-off) | driftPx 40 |
+| float | `bob` damped spring towards `floatPx · sin(floatW · t + row)` (the puffs + the pieces on them); NO bumps; kicks: setting off −3, stop +3, pickup −6, landing +8, tap +3; clamp ± 9 | ω 15, ζ 0.28; 3 px, 1.6 rad/s |
 | **standing pieces** | inverted spring-pendulum about the base: θ'' = −k θ − c θ' + k·0.12·wind − 0.16·clamp(a_train, ± 7000)/L + kicks; L = boxH/2 − sink; \|θ\| ≤ 0.3 (reflect × −0.3); outer pieces never tip off the screen (box corners about the base inside the safe area + 2 px). ω₀ = 9.5 rad/s (period 0.68 s), ζ = 0.26 → 2–3 visible wobbles, a 0.25 rad kick < 0.01 rad in ≈ 1.3 s | k 90, c 5 |
 | lean in the drive | accelerating: tops lean back (θ ≈ −0.11 … −0.20 rad); braking: forward (≈ +0.08 … +0.23); then they wobble 2–3 times through the overshoot and roll-back and settle < 0.01 rad within 2.5 s of the stop | |
 | wind lean | steady wind w → θ = 0.12 w: breezy gusts ± 0.8 → ≈ ± 0.1 rad (measured p95 5°, max 17° incl. kicks), calm moods ≤ 0.02 | |
@@ -192,7 +224,7 @@ w.talk / w.pictures  as before (pictures: [{scene, season, flip, level, round, t
 | snap / near / wrong | as before (snap 0.16 s ease-out-back; near-miss arc apex 36 px; wrong shake ± 10 px 0.4 s then an arc, apex 120 px) — every arc home ends EXACTLY at the spot's live position (the arc is shifted smoothly onto the moving / bouncing base) | |
 | **back in the hay** | stands up at its base: wobble kick 0.22 rad (in the direction it was flying; straight down: random), the wagon dips (+8 px), neighbours wobble ± 0.05, `hay` = 1, squash 0.6 × the landing squash; `peg {id, kind, x, y}` + `hayPuff {kind:'land'}` EVERY time | |
 | tap | glides back to its spot (0.16 s, straight), wobble kick 0.25 rad (top away from the finger), wagon dip 3 px, `tapPiece` (on release) + `peg {kind:'tap'}` | |
-| counting / alive | as before; farm alive motions: the milk churn rocks on its base (± 0.1 rad, 1.2 Hz, 3 px bob), lantern swings on its handle (± 0.2 rad), bucket wobbles on its rim, barrow trundles ± 14 px, kite floats up + sways, can tips and pours, birdhouse sways, boot hops; cow / horse / goat / sheep nod (head bob), hen pecks, pig wiggles, duck / rabbit hop twice; shapes / eggs / dots / glyphs a bounce wave | alive 2.4 s |
+| counting / alive | as before; alive motions: umbrella twirls + lifts (± 0.14 rad, −6 px), pinwheel sways on its stick, lantern swings on its handle (± 0.2 rad), bucket wobbles on its rim, kite floats up + sways, can tips and pours, birdhouse sways, boot hops; owl / turtle nod (head bob), bird pecks, cat wiggles, butterfly / bee flutter up + hover, duck / rabbit hop twice; shapes / raindrops (eggs) / dots / glyphs a bounce wave | alive 2.4 s |
 | **page turn** | `boardOut`; board.turn = smooth(t / 0.9) | 0.9 s |
 | **train drive-off** | 0.6 s into the turn: `trainOut`, the empty train accelerates away to the right from rest (ox = outD·(t/0.95)², constant acceleration ≈ 3000 px/s², wheels rolling) until its last wagon is past the right edge (`mode 'gone'`, a = 0) at 1.55 s — inside the old 1.65 s turn, so the next round starts exactly as before | 0.95 s |
 | **seed → plant** | then `w.seed` flies on an arc from the board centre to pumpkin spot i (0.6 s, apex 110 px, never above ins.top + 30; the target follows a resize) → `plant {i, x, y}`, Mumu happy hop, `w.flowers[i]` grows (spring ω 6.5, ζ 0.35: ≈ 30 % overshoot = the swell, at 0.95 by ≈ 0.45 s, settled ≈ 1.2 s); the next round 0.15 s later. Turn phase total 1.65 s (unchanged) | |
@@ -203,19 +235,19 @@ w.talk / w.pictures  as before (pictures: [{scene, season, flip, level, round, t
 | bubbles + piglet | as before (4–6, r 24–34, rise 45–70 px/s, wobble ± 14 px; right of the board when there is room, else over the board; never over a piece); the piglet (`w.fish`) peeks out of its mud puddle under them, `puff` on each bubble | |
 | Mumu | as before; happy hop on `plant`, wave at `bloom`, cheer at `bloomOpen` | |
 
-### CONFIG — hay wagon train block (`game/js/world.js`)
+### CONFIG — balloon tug + cloud puffs block (`game/js/world.js`)
 ```js
-trackUp: 2, bedLiftK: 0.42, wheelRK: 0.14, tractorWK: 0.95, tractorHK: 0.82, coupleK: 0.06, wagonPadK: 0.12, trainSide: 6,
+trackUp: 2, bedLiftK: 0.42, wheelRK: 0.14, driftPx: 40, tractorWK: 0.95, tractorHK: 0.82, balloonK: 0.9, coupleK: 0.06, wagonPadK: 0.12, trainSide: 6,
 perWagon: 3, sinkK: 0.18, sinkCardK: 0.08, cardKinds: ['eggs', 'dots', 'glyph', 'number'], umbrellaClear: 44, rowPadLine: 6,
 hayK: 90, hayDamp: 5, hayMax: 0.3, windLean: 0.12, accK: 0.16, accMax: 7000,
-bobOmega: 15, bobZeta: 0.28, bobMax: 9, bobPick: -6, bobLand: 8, bobTap: 3, bobPark: 3,
-bumpEvery: 60, bumpPx: [1, 2.6], bumpKick: 0.025, landKick: 0.22, tapKick: 0.25, nearKick: 0.05, hayPuffTime: 0.5, tapBackTime: 0.16,
+bobOmega: 15, bobZeta: 0.28, bobMax: 9, floatPx: 3, floatW: 1.6, bobPick: -6, bobLand: 8, bobTap: 3, bobPark: 3, bobDrive: -3,
+landKick: 0.22, tapKick: 0.25, nearKick: 0.05, hayPuffTime: 0.5, tapBackTime: 0.16,
 driveDelay: 0.15, driveT0: 0.9, drivePerPx: 0.0004, driveTMin: 1.15, driveTMax: 1.45, driveAcc: 0.36, driveBrake: 0.3,
 parkOmega: 7, parkZeta: 0.55, parkOver: 12, outAt: 0.6, outTime: 0.95,
 spotGap: 12,   // (layout) real-size spacing: neighbours ≥ max(1.3 item, mean size + 12)
 // chick: chickStay 7, chickSpeed 70, chickStepHz 2.5, chickHopPx 12, chickPause 2.0, chickWalkMin 1.5, chickWalkMax 2.5, chickPeckHz 1.4, chickRise 20
-// flowerColors (pumpkins): ['#F2A65A', '#F4EAD2', '#C9C46A'], flowerAboveHay: 4
-// REMOVED: dropDelay, dropStagger, restRot, slide*, pegLen, pegAbove, hangPadB, lineOver, rope*, swing*, windSwing, pegKick,
+// flowerColors (bamboo patch): ['#9CC98A', '#F6C9D4', '#D7E7B0'], flowerAboveHay: 4
+// REMOVED (cloud): bumpEvery, bumpPx, bumpKick.  REMOVED (hay wagon): dropDelay, dropStagger, restRot, slide*, pegLen, pegAbove, hangPadB, lineOver, rope*, swing*, windSwing, pegKick,
 //          peg*Time, dripEvery
 ```
 

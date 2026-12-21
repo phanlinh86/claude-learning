@@ -1,4 +1,4 @@
-/* Mumu's Hay Wagon Puzzle — PC.CONFIG + PC.World (headless, deterministic drag-a-piece jigsaw simulation; DESIGN §0.3, §2, §5.2)
+/* Mumu's Cloud Puzzle — PC.CONFIG + PC.World (headless, deterministic drag-a-piece jigsaw simulation; DESIGN §C.3, §2, §5.2)
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, rot > 0 clockwise. Screen space = world space (no camera).
@@ -9,20 +9,23 @@
  *    jig (px, vertical jiggle), shine 0..1, alive 0..1, unroll 0..1 (enter: the cream paper WIPES in top → bottom),
  *    turn 0..1 (PAGE TURN: scale x by cos(turn·π/2) about the left edge), scene, season 0..3, flip, show }
  *    + _pox _ptilt _pjig _pturn _pshine _palive _punroll.  Slots + placed pieces are drawn inside the board transform.
- *  LINES  w.lines[] = one HAY WAGON TRAIN per used tray row: { row, x0, x1 (wagon bed ends, CURRENT incl. ox), y (hay top = where
- *    the pieces stand, at rest; the bodies are drawn + bob), groundY (track = wheel bottoms), ox (drive offset, 0 = parked), vx,
- *    bob (suspension y offset of the BODIES, px, > 0 = down), vbob, wheelA (wheel angle = distance / wheelR), wheelR,
- *    wagons [{x0, x1}] (CURRENT), tractor {x (left, CURRENT), y (top), w, h (y + h = groundY), dir +1 (faces right)}, a 0..1,
+ *  LINES  w.lines[] = one BALLOON TUG + CLOUD PUFF convoy per used tray row (internal names kept: lines / wagons / tractor /
+ *    wheelA): { row, x0, x1 (puff chain ends, CURRENT incl. ox), y (puff top = where the pieces stand, at rest; the puffs are
+ *    drawn + bob), groundY (puff bottom; the puffs float above the sky lane), ox (drift offset, 0 = parked), vx,
+ *    bob (float y offset of the PUFFS, px, > 0 = down: a damped spring whose rest point bobs floatPx·sin(floatW·t + row)), vbob,
+ *    wheelA (drift phase = distance / driftPx, render wobbles the puff scallops with it), wheelR (unused by the sim),
+ *    wagons [{x0, x1}] (= the cloud puffs, CURRENT), tractor {x (left, CURRENT), y (top), w, h (y + h = groundY), dir +1 (faces
+ *    right)} (= the balloon tug's basket box; its envelope may rise ≤ layout.train.balloonH above y), a 0..1,
  *    mode 'wait'|'in'|'park'|'out'|'gone' } + _pox _pbob _pwheelA (interpolate: shift every x by lerp(_pox, ox, alpha) − ox).
- *  PIECES w.pieces[] = { id, thing, slot, size, state 'drop' (riding in on the train) | 'rest' (STANDING in the hay) | 'held'
+ *  PIECES w.pieces[] = { id, thing, slot, size, state 'drop' (riding in on the convoy) | 'rest' (STANDING in the cloud) | 'held'
  *    | 'snap' | 'placed' | 'home' | 'wrong' | 'gone', x, y (centre, incl. the wobble + train), rot (= θ while standing),
- *    sx, sy, lift, glow, dim, count, ax, ay, arot, alive, pop, homeX, homeY (its rest centre in the hay NOW), homeRot (0),
- *    base {x, y (pivot at the hay surface, CURRENT incl. train ox + bob)} + base._px _py, hay 0..1 (straw puff), th, vth (wobble),
+ *    sx, sy, lift, glow, dim, count, ax, ay, arot, alive, pop, homeX, homeY (its rest centre in the cloud NOW), homeRot (0),
+ *    base {x, y (pivot at the cloud surface, CURRENT incl. convoy ox + bob)} + base._px _py, hay 0..1 (cloud fluff puff), th, vth (wobble),
  *    L (base → centre = boxH/2 − sink), sink, line (index into w.lines) }
  *    + _px _py _prot _psx _psy _plift _pax _pay _parot _ppop.  w.pieces is kept in DRAW ORDER every step:
  *    tray pieces (rest / drop / gone) → placed → moving (home / wrong / snap) → the held piece LAST.
  *    Standing: centre = base + L·(sin θ, −cos θ), rot = θ (θ > 0 = leaning RIGHT, the way the train drives).
- *  FARM   w.seed (null | {x, y, t 0..1, a}), w.flowers[] (pumpkins) {i, x, y, grow, color, kind, sway, pulse}, w.bloom (prize pumpkin).
+ *  PATCH  w.seed (null | {x, y, t 0..1, a}), w.flowers[] (the bamboo patch) {i, x, y, grow, color, kind, sway, pulse}, w.bloom (giant bamboo shoot).
  * ========================================================================
  */
 (function (PC) {
@@ -61,41 +64,44 @@
     // ---- touch
     tapTime: 0.35, tapMovePx: 24,
 
-    // ---- enter: the painting is set on the farm sign (small spring slide + the paper wipes in), then the hay wagon train drives in
+    // ---- enter: the painting is set on the board (small spring slide + the paper wipes in), then the cloud convoy drifts in
     boardOmega: 11, boardZeta: 0.68, boardSlide: 60, boardTiltK: 0.0004, boardTiltMax: 0.04,   // ≈ 5 % overshoot, settled in ≈ 0.6 s
     unrollTime: 0.7,                                   // board.unroll 0 → 1 (ease-out): the cream paper sheet wipes in top → bottom
     enterMin: 1.1, enterTail: 0.12,                    // the first ask: ≥ 1.1 s and the train parked
 
-    // ---- hay wagon train (DESIGN §0.3): one train per tray row on the farm track — a little tractor at the RIGHT end pulling
-    //      flat-bed wagons full of hay (≤ 3 pieces each); the pieces STAND in the hay as damped inverted spring-pendulums
-    trackUp: 2,           // wheel bottoms 2 px above groundY (the farm track)
-    bedLiftK: 0.42,       // wheel bottom → hay top (where the pieces stand) = 0.42 × item
-    wheelRK: 0.14,        // wheel radius = 0.14 × item; wheelA = distance / wheelR (the wheels roll exactly with the train)
-    tractorWK: 0.95, tractorHK: 0.82,   // the tractor box (× item; its wheels on the track); room for it is reserved at every row's right end
-    coupleK: 0.06,        // coupling gap wagon → wagon / wagon → tractor (× item)
-    wagonPadK: 0.12,      // the hay bed reaches 0.12 × item past the outer pieces (where the row has room)
-    trainSide: 6,         // the tractor's nose stays ≥ 6 px inside the safe area
-    perWagon: 3,          // pieces per wagon (5 → 3 + 2)
-    sinkK: 0.18,          // a standing piece's bottom is 0.18 × its height deep in the hay; it pivots at the hay surface (base)
+    // ---- balloon tug + cloud puffs (DESIGN §C.3; internal names train / wagon / tractor / hay kept): one convoy per tray row
+    //      floating above the sky lane — a little hot-air balloon tug at the RIGHT end towing fluffy cloud puffs (≤ 3 pieces
+    //      each); the pieces STAND in the cloud fluff as damped inverted spring-pendulums
+    trackUp: 2,           // puff bottoms (groundY of a line) 2 px above the layout's ground line (the sky lane)
+    bedLiftK: 0.42,       // puff bottom → puff top (where the pieces stand) = 0.42 × item
+    wheelRK: 0.14,        // legacy line.wheelR (= 0.14 × item; the puffs have no wheels, kept for the render contract)
+    driftPx: 40,          // wheelA = drift phase = distance / 40 px (render wobbles the puff scallops)
+    tractorWK: 0.95, tractorHK: 0.82,   // the balloon tug's basket box (× item, bottom on groundY); room for it is reserved at every row's right end
+    balloonK: 0.9,        // its envelope may rise ≤ 0.9 × item above the box (layout keeps that below the board drop zone)
+    coupleK: 0.06,        // rope / wisp gap puff → puff / puff → tug (× item)
+    wagonPadK: 0.12,      // a puff reaches 0.12 × item past its outer pieces (where the row has room)
+    trainSide: 6,         // the tug's nose stays ≥ 6 px inside the safe area
+    perWagon: 3,          // pieces per puff (5 → 3 + 2)
+    sinkK: 0.18,          // a standing piece's bottom is 0.18 × its height deep in the fluff; it pivots at the puff surface (base)
     sinkCardK: 0.08, cardKinds: ['eggs', 'dots', 'glyph', 'number'],   // counting / letter / number cards sit shallower (their marks stay visible)
-    umbrellaClear: 44,    // portrait: a row reaching over Mumu keeps its wheels ≥ 44 px above her box (her rain leaf umbrella)
-    rowPadLine: 6,        // portrait: a row's highest piece corner stays ≥ 6 px below the wheels of the row above
+    umbrellaClear: 44,    // portrait: a row reaching over Mumu keeps its puff bottoms ≥ 44 px above her box (her rain leaf umbrella)
+    rowPadLine: 6,        // portrait: a row's highest piece corner stays ≥ 6 px below the puff bottoms of the row above
     hayK: 90, hayDamp: 5, hayMax: 0.3,   // θ'' = −k θ − c θ' + k·windLean·wind − accK·a_train / L + kicks  (ω 9.5 rad/s, ζ 0.26 → 2–3 wobbles)
     windLean: 0.12,       // a steady wind w leans the pieces θ ≈ 0.12 w (> 0 = top to the right; breezy gusts ± 0.8 → ≈ ± 0.1 rad)
-    accK: 0.16,           // the train's acceleration tips them: back while it speeds up, forward while it brakes (≈ 0.1–0.2 rad)
+    accK: 0.16,           // the convoy's acceleration tips them: back while it speeds up, forward while it brakes (≈ 0.1–0.2 rad)
     accMax: 7000,         // px/s² (the lean never sees more)
-    bobOmega: 15, bobZeta: 0.28, bobMax: 9,            // suspension: the wagon bodies (not the wheels) bounce on a damped spring (px, > 0 = down)
-    bobPick: -6, bobLand: 8, bobTap: 3, bobPark: 3,    // first peaks (px): a pickup springs UP, a piece landing back dips it, the stop
-    bumpEvery: 60, bumpPx: [1, 2.6], bumpKick: 0.025,  // a small random bump every ≈ 60 px of travel (the bodies + a tiny wobble)
-    landKick: 0.22, tapKick: 0.25, nearKick: 0.05,     // wobble (rad, first peak): back in the hay / a tap / its wagon neighbours
-    hayPuffTime: 0.5,                                  // piece.hay 1 → 0 (straw tufts puffing at its base)
-    tapBackTime: 0.16,                                 // a tapped piece glides back to its spot in the hay
-    driveDelay: 0.15,     // s into the round: the train starts from just off the LEFT edge (behind Mumu's feet)
+    bobOmega: 15, bobZeta: 0.28, bobMax: 9,            // float: the puffs bounce on a damped spring (px, > 0 = down)
+    floatPx: 3, floatW: 1.6,                           // … whose rest point bobs floatPx · sin(floatW · t + row) (no wheels, no bumps)
+    bobPick: -6, bobLand: 8, bobTap: 3, bobPark: 3, bobDrive: -3,   // first peaks (px): a pickup springs UP, a piece landing back dips it, the stop, setting off
+    landKick: 0.22, tapKick: 0.25, nearKick: 0.05,     // wobble (rad, first peak): back in the cloud / a tap / its puff neighbours
+    hayPuffTime: 0.5,                                  // piece.hay 1 → 0 (cloud fluff puffing at its base)
+    tapBackTime: 0.16,                                 // a tapped piece glides back to its spot in the cloud
+    driveDelay: 0.15,     // s into the round: the convoy starts from just off the LEFT edge (behind Mumu's feet)
     driveT0: 0.9, drivePerPx: 0.0004, driveTMin: 1.15, driveTMax: 1.45,   // drive time by distance (every train of a round: the longest; playtest: 0.7–1.05 s was too fast)
     driveAcc: 0.36, driveBrake: 0.3,                   // speed profile: accelerate 36 % → cruise → brake 30 % of the time …
-    parkOmega: 7, parkZeta: 0.55, parkOver: 12,        // … handing over to a damped spring at the spot: 12 px overshoot (less when the tractor's nose
-                                                       //   would leave the safe area), a little roll-back
-    outAt: 0.6, outTime: 0.95,                         // round end: s into the page turn the empty train drives off to the right (≈ 0.95 s)
+    parkOmega: 7, parkZeta: 0.55, parkOver: 12,        // … handing over to a damped spring at the spot: 12 px overshoot (less when the tug's nose
+                                                       //   would leave the safe area), a soft float back
+    outAt: 0.6, outTime: 0.95,                         // round end: s into the page turn the empty convoy drifts off to the right (≈ 0.95 s)
     windEcho: [0.05, 0.36, 0.07, 0.05], windGusty: [0.07, 0.27, 0.04, 0.07],   // headless wind per mood when main never calls setWind (= Weather)
 
     // ---- drag (spring follow + pendulum)
@@ -115,9 +121,9 @@
     turnTime: 0.9,                                     // the page turns away (board.turn 0 → 1, smooth)
     seedTime: 0.6, seedApex: 110, seedGap: 0.15,       // then a seed flies from the board centre into the flower bed (arc, apex 110 px)
     flowerSlots: 16, flowerPad: 40, flowerAboveHay: 4, flowerGrowOmega: 6.5, flowerGrowZeta: 0.35, flowerSway: 0.15, flowerPulseTime: 0.5,
-    flowerColors: ['#F2A65A', '#F4EAD2', '#C9C46A'],   // pumpkins: kind 0 round orange, 1 little cream-white, 2 striped green-gold gourd (= i % 3)
+    flowerColors: ['#9CC98A', '#F6C9D4', '#D7E7B0'],   // bamboo patch (DESIGN §C.3): kind 0 tall green cluster, 1 stalk with a pale pink blossom, 2 fat young shoot (= i % 3)
 
-    // ---- session done: the pumpkins wobble-hop in a wave, then the giant prize pumpkin rises behind the fence and gets its rosette
+    // ---- session done: the bamboo patch wobble-hops in a wave, then the giant bamboo shoot rises behind the cloud bank and gets its gold star ribbon
     bloomWaveGap: 0.25, bloomAfterWave: 0.3, bloomRise: 0.8, bloomOpenAt: 1.6, bloomOmega: 4, bloomZeta: 0.8, bloomSize: 300,   // the petals unfold over ≈ 0.8 s
 
     // ---- help
@@ -241,15 +247,15 @@
     return pts.length < 2 ? 1e9 : sc;
   }
 
-  /* ---------------------------------------------------------------- tray spots (places in the hay wagons)
-   * Rows (top = nearest the board first): row.y = the track (wheel bottoms), row.line = the hay top the pieces stand in, row.top =
+  /* ---------------------------------------------------------------- tray spots (places in the cloud wagons)
+   * Rows (top = nearest the board first): row.y = the sky lane (puff bottoms), row.line = the puff top the pieces stand in, row.top =
    * the highest a piece corner can reach (the biggest piece tipped to hayMax on a body bounced up bobMax), row.x0 … x1 = where piece
-   * boxes may stand (the tractor's room is reserved right of x1). Spot x = the piece's base x. For n pieces: the fewest rows
+   * boxes may stand (the tug's room is reserved right of x1). Spot x = the piece's base x. For n pieces: the fewest rows
    * counted from the BOTTOM (nearest the child's thumb; no empty shelf above a full one) that hold n, shares in proportion to
    * capacity, spread evenly (spacing clamp(span / (c − 1), 1.3, 1.6) × item, never below 1.3 × the round's biggest piece) and
    * centred; the row ends move in by up to trayMargin (as far as the spacing allows) so tilted / wide pieces stay inside the
    * row's ends. With the round's real piece `sizes` (in piece order) a row's neighbours are spaced by their own sizes instead:
-   * max(1.3 × item, mean size + spotGap) × the same stretch (≤ 1.6 / 1.3), so the size topic's big piece fits beside the tractor.
+   * max(1.3 × item, mean size + spotGap) × the same stretch (≤ 1.6 / 1.3), so the size topic's big piece fits beside the tug.
    * → [{x (base x), y (row.y), line (row.line), row}] (row = index into rows) */
   function rowCap(r, sp, size) { var span = r.x1 - r.x0 - size; return span < 0 ? 0 : Math.floor(span / sp + 1e-9) + 1; }
   function traySpots(L, n, maxSize, cfg, sizes) {
@@ -321,7 +327,7 @@
   }
   /** The HUD's measured box among the hudKeep boxes (the one in the right half; main.js passes [HUD, bubble]). */
   function hudBox(hk, W) { var best = null; for (var i = 0; i < hk.length; i++) { var b = hk[i]; if (b.x + b.w / 2 > W / 2 && (!best || b.y + b.h > best.y + best.h)) best = b; } return best; }
-  /** How far above its base (the hay surface) a standing piece of box w × h can reach when tipped up to ±hayMax: the top corner
+  /** How far above its base (the puff surface) a standing piece of box w × h can reach when tipped up to ±hayMax: the top corner
    *  on the other side = (h − sink)·cos θ + w/2·sin θ (largest at θ = min(hayMax, atan(w/2 / (h − sink)))). */
   function standReach(cfg, w, h, sinkK) {
     var a = h * (1 - (sinkK === undefined ? cfg.sinkK : sinkK)), b = w / 2, t = Math.min(cfg.hayMax, Math.atan2(b, a));
@@ -330,7 +336,7 @@
   /** The train geometry for an item size (px). */
   function trainGeo(cfg, item) {
     return { bedLift: cfg.bedLiftK * item, wheelR: cfg.wheelRK * item, tractorW: cfg.tractorWK * item, tractorH: cfg.tractorHK * item,
-      couple: cfg.coupleK * item, wagonPad: cfg.wagonPadK * item, sinkK: cfg.sinkK, bobMax: cfg.bobMax, side: cfg.trainSide };
+      balloonH: cfg.balloonK * item, couple: cfg.coupleK * item, wagonPad: cfg.wagonPadK * item, sinkK: cfg.sinkK, bobMax: cfg.bobMax, side: cfg.trainSide };
   }
   /** Track → the highest corner of the biggest standing piece (bodies bounced up by bobMax). */
   function rowHeight(cfg, item, maxSize) { return cfg.bedLiftK * item + cfg.bobMax + Math.max(standReach(cfg, maxSize, maxSize), standReach(cfg, item, item, cfg.sinkCardK)); }   // the biggest piece, or a shallow card
@@ -363,15 +369,15 @@
     /** the lowest measured top box that reaches into the x range [a, b] (the column bubble never pushes the board down) */
     function keepIn(a, b) { var k = 0; hk.forEach(function (q) { if (q.y + q.h < H / 2 && q.x < b && q.x + q.w > a) k = Math.max(k, q.y + q.h); }); return k; }
     var tray, board, rows = [], x0, x1, by, bb;
-    // the trains: wheels on the track (groundY − trackUp); pieces stand in the hay bedLift above it; the highest piece corner
+    // the convoys: puff bottoms on the sky lane (groundY − trackUp); pieces stand in the cloud bedLift above it; the highest piece corner
     // (biggest piece tipped to hayMax on a body bounced up) rowH above the track stays ≥ zoneGap below every drop zone.
-    // Piece boxes stand right of Mumu (x0 = her box's right edge) or, above her head, from the left side; the tractor's room
+    // Piece boxes stand right of Mumu (x0 = her box's right edge) or, above her head, from the left side; the tug's room
     // (tractorW + couple) is reserved right of every row inside the safe area.
     var TG = trainGeo(cfg, item), rowH = rowHeight(cfg, item, maxSize), track = groundY - cfg.trackUp, mumuR = mumuBox.x + mumuBox.w;
     var trX1 = W - ins.right - TG.side - TG.tractorW - TG.couple;
     if (!portrait) {
       var phoneL = W / H > cfg.phoneRatio;
-      var ty = Math.min(H - ins.bottom - item - (phoneL ? cfg.trayBelowPhone : cfg.trayBelow), track - rowH - cfg.zoneGap);
+      var ty = Math.min(H - ins.bottom - item - (phoneL ? cfg.trayBelowPhone : cfg.trayBelow), track - rowH - cfg.zoneGap, track - TG.tractorH - TG.balloonH);   // … and the tug's balloon envelope below the drop zone
       x0 = ins.left + cfg.boardX0Land; x1 = W - ins.right - cfg.boardRight;
       rows.push({ x0: Math.max(mumuR, ins.left + 4), x1: trX1, y: track, line: track - TG.bedLift, top: track - rowH });
       tray = { x: rows[0].x0, y: ty, w: W - ins.right - rows[0].x0, h: H - ins.bottom - ty };
@@ -393,12 +399,12 @@
       }
     } else {
       var rx0 = Math.max(mumuR, ins.left + 4), rx1 = trX1, fx0 = ins.left + cfg.trayLeftPort;
-      var gap = Math.max(sp, rowH + cfg.rowPadLine);   // a row's pieces stay clear of the wheels above
+      var gap = Math.max(sp, rowH + cfg.rowPadLine);   // a row's pieces stay clear of the puff bottoms above
       var r0 = { x0: rx0, x1: rx1, y: track }, have = rowCap(r0, sp, item);
       rows.push(r0);
       while (have < nMax && rows.length < 4) {
         var prev = rows[rows.length - 1], ly = prev.y - gap;
-        // a row reaching over Mumu (from the left side) keeps its wheels umbrellaClear above her box (her rain leaf umbrella);
+        // a row reaching over Mumu (from the left side) keeps its puff bottoms umbrellaClear above her box (her rain leaf umbrella);
         // while a row beside her (from her right edge) is enough, it stays there
         var over = mumuBox.y - cfg.umbrellaClear, clear = ly <= over;
         var rA = { x0: rx0, x1: rx1, y: ly }, rB = { x0: fx0, x1: rx1, y: Math.min(ly, over) };
@@ -407,7 +413,7 @@
       }
       rows.reverse();   // top (nearest the board) first
       rows.forEach(function (q) { q.line = q.y - TG.bedLift; q.top = q.y - rowH; });
-      var ty2 = rows[0].top - cfg.zoneGap;
+      var ty2 = Math.min(rows[0].top - cfg.zoneGap, rows[0].y - TG.tractorH - TG.balloonH);   // the top tug's balloon envelope stays below the drop zone
       var tx0 = Math.min.apply(null, rows.map(function (q) { return q.x0; }));
       tray = { x: tx0, y: ty2, w: W - ins.right - tx0, h: H - ins.bottom - ty2 };
       by = Math.max(bubble.y + bubble.h + cfg.boardGapPort, keepTop + 12);
@@ -603,8 +609,8 @@
   };
   /** Rotation / resize mid-round (DESIGN §5.2): cancel the drag (the held piece glides home), slots re-placed from (u, v), the
    *  trains rebuilt at the new rows / spots (a train still driving in parks at once; one driving off keeps driving off), pieces
-   *  stand still in the hay at their new spots, placed pieces follow their slots, snapping pieces land, the chick re-perches,
-   *  bubbles go, the pumpkins re-spread (see _relayout). */
+   *  stand still in the cloud at their new spots, placed pieces follow their slots, snapping pieces land, the chick re-perches,
+   *  bubbles go, the bamboo patch re-spreads (see _relayout). */
   P._snapAll = function () {
     var i, L = this.layout;
     this._press = null;
@@ -617,7 +623,7 @@
         if (p.state === 'snap') this._land(p);
         if (p.state === 'placed') { var s = this.slotById(p.slot); p.x = p._px = s.x; p.y = p._py = s.y; }
         else if (p.state === 'held') { p.x = clamp(p.x, 0, L.W); p.y = clamp(p.y, 0, L.H); }
-        else if (p.state !== 'gone') {   // standing still in the hay at its new spot (a piece flying home lands there: its `peg`)
+        else if (p.state !== 'gone') {   // standing still in the cloud at its new spot (a piece flying home lands there: its `peg`)
           var flying = p.state === 'home' || p.state === 'wrong', fk = p.state === 'wrong' ? 'wrong' : (p.f && p.f.kind) || 'home';
           this._setRest(p);
           if (flying) this._emit({ type: 'peg', id: p.id, kind: fk, x: p.base.x, y: p.base.y });
@@ -657,9 +663,9 @@
     } catch (e) { return null; }
   };
   P._sizeOf = function (thing) { return this.layout.item * this.cfg.slotScale * (thing.size ? this.cfg.sizeK[thing.size] || 1 : 1); };
-  /** Spots in the hay wagons for every piece of the round (left → right, rows from the bottom) + one TRAIN per used row:
-   *  the pieces of a row are grouped into wagons of ≤ perWagon (5 → 3 + 2), each wagon's hay bed reaches wagonPad past its outer
-   *  pieces (inside the row; couplings ≥ couple apart), the tractor stands couple right of the last wagon (its room is reserved
+  /** Spots in the cloud wagons for every piece of the round (left → right, rows from the bottom) + one TRAIN per used row:
+   *  the pieces of a row are grouped into wagons of ≤ perWagon (5 → 3 + 2), each cloud puff reaches wagonPad past its outer
+   *  pieces (inside the row; couplings ≥ couple apart), the tug stands couple right of the last wagon (its room is reserved
    *  in the layout). Rest geometry is kept in _w / _tx (ox = 0); the CURRENT positions are rebuilt every step (_placeTrain).
    *  The dynamic state (ox, vx, bob, wheelA, mode) of a row's train survives a relayout. */
   P._layoutPieces = function () {
@@ -676,7 +682,7 @@
       var row = L.tray.rows[r], ps = self.pieces.filter(function (p) { return p.row === r; }).sort(function (a, b) { return a.spotX - b.spotX; });
       var c = ps.length, nW = Math.ceil(c / cfg.perWagon), per = Math.floor(c / nW), extra = c % nW, k = 0, wag = [];
       var lo = Math.max(row.x0, L.ins.left + 4), hi = row.x1;
-      for (var j = 0; j < nW; j++) {   // the hay bed: wagonPad past its outer pieces' boxes, but never past the row (Mumu / the tractor's room)
+      for (var j = 0; j < nW; j++) {   // the cloud puff: wagonPad past its outer pieces' boxes, but never past the row (Mumu / the tug's room)
         var m = per + (j < extra ? 1 : 0), a = ps[k], b = ps[k + m - 1], ea = a.spotX - a.size / 2, eb = b.spotX + b.size / 2;
         wag.push({ x0: Math.min(ea, Math.max(lo, ea - TG.wagonPad)), x1: Math.max(eb, Math.min(hi, eb + TG.wagonPad)) });
         k += m;
@@ -691,9 +697,8 @@
         ox: prev ? prev.ox : 0, vx: prev ? prev.vx : 0, acc: 0, bob: prev ? prev.bob : 0, vbob: prev ? prev.vbob : 0, wheelA: prev ? prev.wheelA : 0,
         _pox: 0, _pbob: 0, _pwheelA: 0, a: prev ? prev.a : 1, mode: prev ? prev.mode : trMode, outFrom: prev ? prev.outFrom : 0,
         _w: wag, _tx: tx, wagons: wag.map(function () { return { x0: 0, x1: 0 }; }),
-        tractor: { x: 0, y: row.y - TG.tractorH, w: TG.tractorW, h: TG.tractorH, dir: 1 },
-        _bump: prev ? prev._bump : 0, _bumpAt: prev ? prev._bumpAt : cfg.bumpEvery };
-      ln.inD = tx + TG.tractorW + 20 - L.ins.left;   // drives in from here: the tractor's nose just off the left edge
+        tractor: { x: 0, y: row.y - TG.tractorH, w: TG.tractorW, h: TG.tractorH, dir: 1 } };
+      ln.inD = tx + TG.tractorW + 20 - L.ins.left;   // drives in from here: the tug's nose just off the left edge
       ln.outD = L.W + 20 - wag[0].x0;                // drives off until the last wagon is past the right edge
       ln.over = clamp(L.W - L.ins.right - 1 - (tx + TG.tractorW), 2, cfg.parkOver);   // the overshoot never takes the nose out of the safe area
       self2._placeTrain(ln);
@@ -729,16 +734,17 @@
     var u = Math.min(t, T) - ta - tc;
     return { s: 0.5 * vc * ta + vc * tc + vc * u - 0.5 * ab * u * u, v: vc - ab * u };
   };
-  /** Trains: drive in (wait → in → park: spring to the spot), stand, drive off (out → gone); wheels, bumps, suspension. */
+  /** Convoys: drift in (wait → in → park: spring to the spot), stand, drift off (out → gone); drift phase, float bob. */
   P._stepTrain = function (h) {
-    var c = this.cfg, tr = this._train, i, k;
+    var c = this.cfg, tr = this._train, i;
     if (!tr || !this.lines.length) return;
     tr.t += h;
     var T = this._driveT(), u = tr.t - c.driveDelay, allParked = true;
     if (tr.mode === 'wait' && u >= 0) {
       tr.mode = 'in';
       var L0 = this.lines[this.lines.length - 1];
-      this._emit({ type: 'wave', x: this.layout.ins.left, y: L0.groundY });   // the tractor's putt-putt + "toot-toot"
+      this._emit({ type: 'wave', x: this.layout.ins.left, y: L0.groundY });   // the balloon tug's puff-puff + "toot-toot"
+      for (i = 0; i < this.lines.length; i++) this.lines[i].vbob += kickFor(Math.abs(c.bobDrive), c.bobOmega, c.bobZeta) * (c.bobDrive < 0 ? -1 : 1);   // setting off lifts the puffs
     }
     for (i = 0; i < this.lines.length; i++) {
       var ln = this.lines[i], ox0 = ln.ox, vx0 = ln.vx;
@@ -761,20 +767,15 @@
       if (ln.mode !== 'park') allParked = false;
       ln.acc = h > 0 ? (ln.vx - vx0) / h : 0;
       var dx = ln.ox - ox0;
-      ln.wheelA += dx / ln.wheelR;   // the wheels roll exactly with the distance
-      ln._bump += Math.abs(dx);
-      if (ln._bump >= ln._bumpAt && ln.mode !== 'gone') {   // a little bump on the farm track
-        ln._bump = 0; ln._bumpAt = this._crng.float(0.7, 1.3) * c.bumpEvery;
-        ln.vbob += kickFor(this._crng.float(c.bumpPx[0], c.bumpPx[1]), c.bobOmega, c.bobZeta);
-        for (k = 0; k < this.pieces.length; k++) { var q = this.pieces[k]; if (q.line === i && (q.state === 'rest' || q.state === 'drop')) this._kickStand(q, c.bumpKick * this._crng.float(-1, 1)); }
-      }
-      spring(ln, 'bob', 'vbob', 0, c.bobOmega, c.bobZeta, h);
+      ln.wheelA += dx / c.driftPx;   // drift phase: exactly with the distance
+      // the puffs FLOAT: no bumps; the spring's rest point bobs gently (kicks from park / pickup / landing ride on top)
+      spring(ln, 'bob', 'vbob', c.floatPx * Math.sin(c.floatW * this.time + ln.row), c.bobOmega, c.bobZeta, h);
       if (Math.abs(ln.bob) > c.bobMax) { ln.bob = clamp(ln.bob, -c.bobMax, c.bobMax); ln.vbob *= -0.3; }
       this._placeTrain(ln);
     }
     if (tr.mode === 'in' && allParked) { tr.mode = 'park'; this._parked = true; }
   };
-  /** Train i has stopped at its spot: `parked {row, x, y}` + every piece riding on it stands in the hay (`pieceLand {id, i, x, y}`). */
+  /** Train i has stopped at its spot: `parked {row, x, y}` + every piece riding on it stands in the cloud (`pieceLand {id, i, x, y}`). */
   P._parkLine = function (i) {
     var ln = this.lines[i];
     this._emit({ type: 'parked', row: ln.row, x: ln.tractor.x + ln.tractor.w / 2, y: ln.groundY });
@@ -805,7 +806,7 @@
     var Lb = this.lines[this.lines.length - 1];
     this._emit({ type: 'trainOut', x: Lb.tractor.x + Lb.tractor.w / 2, y: Lb.groundY });
   };
-  /** A piece's base (pivot at the hay surface) rides its train: CURRENT x incl. ox, y incl. the bob; homeX/homeY = its rest centre. */
+  /** A piece's base (pivot at the puff surface) rides its train: CURRENT x incl. ox, y incl. the bob; homeX/homeY = its rest centre. */
   P._baseAt = function (p) {
     var ln = this.lines[p.line], b = p.base;
     if (!ln || !b) return;
@@ -818,7 +819,7 @@
     p.x = b.x + p.L * Math.sin(p.th); p.y = b.y - p.L * Math.cos(p.th); p.rot = p.th;
     if (snap) { p._px = p.x; p._py = p.y; p._prot = p.rot; b._px = b.x; b._py = b.y; }
   };
-  /** Where a piece coming home will stand (now): upright at its spot in the hay. */
+  /** Where a piece coming home will stand (now): upright at its spot in the cloud. */
   P._restPos = function (p) { return { x: p.homeX, y: p.homeY }; };
   P._setRest = function (p) {
     p.state = 'rest'; p.f = null; p.th = 0; p.vth = 0; p.pop = p.pop > 0 ? p.pop : 1; p.hay = 0;
@@ -927,7 +928,7 @@
     });
     this.lines = [];
     this._layoutPieces();
-    // the train(s) wait just off the LEFT edge (behind Mumu's feet) with every piece standing in the hay; _stepTrain drives them in
+    // the train(s) wait just off the LEFT edge (behind Mumu's feet) with every piece standing in the cloud; _stepTrain drives them in
     this._train = { mode: 'wait', t: 0 }; this._parked = false;
     this.lines.forEach(function (ln) { ln.mode = 'wait'; ln.ox = ln._pox = -ln.inD; ln.vx = 0; ln.bob = ln.vbob = 0; ln.wheelA = 0; ln.a = 1; self._placeTrain(ln); });
     this.pieces.forEach(function (p) { p.pop = 1; self._baseAt(p); self._hang(p, true); });
@@ -1028,7 +1029,7 @@
     }
     var wasStanding = p.state === 'rest';
     p.state = 'held'; p.f = null; p.t = 0; p.th = 0; p.vth = 0;
-    if (wasStanding) {   // pulled out of the hay: a straw puff, the wagon springs UP a little, its neighbours wobble
+    if (wasStanding) {   // pulled out of the cloud: a fluff puff, the puff springs UP a little, its neighbours wobble
       p.hay = 1; this._kickBob(p, cfg.bobPick); this._nudgeTrain(p, cfg.nearKick);
       this._emit({ type: 'hayPuff', id: p.id, kind: 'pickup', x: p.base.x, y: p.base.y });
     }
@@ -1134,7 +1135,7 @@
   };
 
   // ---------------------------------------------------------------- piece motion plans
-  /** Fly home on an arc to its spot in the hay (the target rides the train: see _homeAt). */
+  /** Fly home on an arc to its spot in the cloud (the target rides the train: see _homeAt). */
   P._goHome = function (p, kind) {
     var cfg = this.cfg, r = this._restPos(p), d = hyp(r.x - p.x, r.y - p.y), T = clamp(cfg.homeTime + d * cfg.homePerPx, cfg.homeTime, cfg.homeTimeMax);
     p.f = arc(p.x, p.y, r.x, r.y, T, cfg.homeApex, clamp(p.vx * 0.15, -300, 300), this.layout.ins.top + 8);
@@ -1406,7 +1407,7 @@
   P._bed = function () {
     var L = this.layout, M = L.mumu, c = this.cfg;
     var x0 = M.x + M.w / 2 + c.flowerPad, x1 = Math.max(x0 + 10, L.W - L.ins.right - c.flowerPad), rows = L.tray && L.tray.rows;
-    // the patch grows on the grass just behind (above) the bottom train's hay — never on the track under a parked wagon
+    // the patch grows on the grass just behind (above) the bottom convoy's puffs — never on the sky lane under a parked puff
     return { x0: x0, x1: x1, y: rows && rows.length ? rows[rows.length - 1].line - c.flowerAboveHay : L.groundY - 4 };
   };
   P._flowerSpot = function (i) {
@@ -1474,8 +1475,8 @@
       B.unroll = this.phase === 'enter' ? 1 - Math.pow(1 - clamp(this.phaseTime / cfg.unrollTime, 0, 1), 3) : 1;   // ease-out wipe
     }
   };
-  // ---------------------------------------------------------------- session done: the pumpkin wave, the giant prize pumpkin
-  /** sessionDone: every pumpkin pulses (wobble-hop) in a wave left → right (bloomWave {i, x, y}, 0.25 s apart), then the prize pumpkin rises. */
+  // ---------------------------------------------------------------- session done: the bamboo wave, the giant bamboo shoot
+  /** sessionDone: every bamboo plant pulses (wobble-hop) in a wave left → right (bloomWave {i, x, y}, 0.25 s apart), then the giant bamboo shoot rises. */
   P._startFinale = function () {
     var fl = this.flowers.slice().sort(function (a, b) { return a.x - b.x; });
     this._finale = { order: fl.map(function (f) { return f.i; }), k: 0, t: 0, done: false };
@@ -1495,7 +1496,7 @@
     }
     this._stepBloom(h);
   };
-  /** The prize pumpkin's spot: the middle of the free space (the pumpkin patch), rising from behind the fence. */
+  /** The giant bamboo shoot's spot: the middle of the free space (the bamboo patch), rising from behind the cloud bank. */
   P._bloomGeo = function () {
     var c = this.bloom, L = this.layout, bd = this._bed();
     if (!c) return;
@@ -1552,8 +1553,8 @@
       if (p.hay > 0) p.hay = Math.max(0, p.hay - h / cfg.hayPuffTime);
       this._baseAt(p);
       switch (p.state) {
-        case 'drop':     // riding in on the train (standing in the hay already)
-        case 'rest': {   // STANDING in the hay: the inverted spring-pendulum about its base (wind, the train's acceleration, kicks)
+        case 'drop':     // riding in on the train (standing in the cloud already)
+        case 'rest': {   // STANDING in the cloud: the inverted spring-pendulum about its base (wind, the train's acceleration, kicks)
           var ln = this.lines[p.line];
           this._stand(p, h, ln ? ln.acc : 0);
           p.lift = Math.max(0, p.lift - h * cfg.liftRate * Math.max(0.2, p.lift));
@@ -1584,7 +1585,7 @@
           break;
         }
         case 'placed': this._stepPlaced(p, h); break;
-        case 'home': {   // flying / gliding back to its spot in the hay (near miss / off the board / cancel / tap)
+        case 'home': {   // flying / gliding back to its spot in the cloud (near miss / off the board / cancel / tap)
           var f = p.f, tt = Math.min(f.T, p.t), pt = this._homeAt(p, f, tt), v2 = tt / f.T;
           p.x = pt.x; p.y = pt.y;
           p.rot = lerp(f.rot0, 0, smooth(v2));
@@ -1624,8 +1625,8 @@
       this._scale(p);
     }
   };
-  /** Back in the hay (standing up): the wagon dips (bobLand; a tap bobTap), the piece wobbles (first peak landKick 0.22 in the
-   *  direction it was moving; a tap: tapKick 0.25 away from the finger), its neighbours wobble a little, a straw puff →
+  /** Back in the cloud (standing up): the wagon dips (bobLand; a tap bobTap), the piece wobbles (first peak landKick 0.22 in the
+   *  direction it was moving; a tap: tapKick 0.25 away from the finger), its neighbours wobble a little, a fluff puff →
    *  `peg {id, kind, x, y (its base)}` (EVERY time) + `hayPuff {id, kind: 'land', x, y}`. */
   P._arrive = function (p, squash, kind, f) {
     var cfg = this.cfg, vx = f ? f.vx0 + f.ax * f.T : 0;
@@ -1661,20 +1662,22 @@
     if (t <= 0) { p.alive = 0; p.ax = p.ay = p.arot = 0; return; }
     p.alive = env;
     var th = p.thing, k = th.kind, o = th.obj, ax = 0, ay = 0, ar = 0, idx = this.slots.indexOf(this.slotById(p.slot));
-    if (k === 'obj' && o === 'barrow') { ax = 14 * Math.sin(TAU * 0.6 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.2 * t)); ar = 0.06 * Math.sin(TAU * 1.2 * t + 0.6); }   // trundles to and fro, bumping
+    if (k === 'obj' && o === 'umbrella') { ar = 0.14 * Math.sin(TAU * 0.9 * t); ay = -6 * smooth(t / 0.5) - 2 * Math.sin(TAU * 1.8 * t); }   // twirls side to side, lifted by the breeze
     else if (k === 'obj' && o === 'kite') { ay = -10 * smooth(t / 0.6) - 2 * Math.sin(TAU * 0.9 * t); ax = 4 * Math.sin(TAU * 0.6 * t); ar = 0.12 * Math.sin(TAU * 0.9 * t); }   // floats up, sways
     else if (k === 'obj' && o === 'can') { ar = -0.22 * smooth(t / 0.5) * (0.6 + 0.4 * Math.sin(TAU * 0.8 * t)); ay = -3 * Math.sin(TAU * 0.8 * t); }   // tips forward and pours
-    else if (k === 'obj' && o === 'churn') { ar = 0.1 * Math.sin(TAU * 1.2 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.2 * t)); }   // the milk churn rocks on its base
+    else if (k === 'obj' && o === 'pinwheel') { ar = 0.06 * Math.sin(TAU * 1.0 * t); ax = 3 * Math.sin(TAU * 0.5 * t); ay = -2 * Math.abs(Math.sin(TAU * 1.0 * t)); }   // sways on its stick (render may spin the vanes with alive)
     else if (k === 'obj' && o === 'lantern') { ar = 0.2 * Math.sin(TAU * 0.8 * t); ax = 5 * Math.sin(TAU * 0.8 * t); ay = 1.5 * (1 - Math.cos(TAU * 1.6 * t)); }   // swings on its handle
     else if (k === 'obj' && o === 'bucket') { ar = 0.1 * Math.sin(TAU * 1.5 * t); ay = -3 * Math.abs(Math.sin(TAU * 1.5 * t)); }   // wobbles on its rim (slosh!)
     else if (k === 'obj' && o === 'birdhouse') { ar = 0.1 * Math.sin(TAU * 0.7 * t); ax = 3 * Math.sin(TAU * 0.7 * t); }   // sways on its post
     else if (k === 'obj' && o === 'boot') { ay = -8 * Math.abs(Math.sin(TAU * 1.2 * t)); ar = 0.05 * Math.sin(TAU * 1.2 * t); }   // hops (splish!)
-    else if (k === 'animal' && (th.animal === 'cow' || th.animal === 'horse' || th.animal === 'goat' || th.animal === 'sheep')) {   // a head bob (nods, grazing)
+    else if (k === 'animal' && (th.animal === 'owl' || th.animal === 'turtle')) {   // a slow head bob (the owl nods, the turtle peeks)
       ar = 0.08 * Math.sin(TAU * 1.1 * t); ay = 5 * Math.max(0, Math.sin(TAU * 1.1 * t));
-    } else if (k === 'animal' && th.animal === 'hen') {   // pecks: quick forward tips
+    } else if (k === 'animal' && th.animal === 'bird') {   // pecks: quick forward tips
       var pk = Math.pow(Math.max(0, Math.sin(TAU * 1.4 * t)), 3); ar = 0.22 * pk; ay = 6 * pk; ax = 3 * pk;
-    } else if (k === 'animal' && th.animal === 'pig') {   // a happy wiggle
+    } else if (k === 'animal' && th.animal === 'cat') {   // a happy wiggle
       ar = 0.09 * Math.sin(TAU * 3 * t); ax = 3 * Math.sin(TAU * 3 * t + 0.8);
+    } else if (k === 'animal' && (th.animal === 'butterfly' || th.animal === 'bee')) {   // flutters up and hovers in a little figure-8
+      ay = -12 * smooth(t / 0.5) + 4 * Math.sin(TAU * 2 * t); ax = 6 * Math.sin(TAU * 1 * t); ar = 0.1 * Math.sin(TAU * 2 * t);
     } else if (k === 'animal') {   // duck, rabbit: two hops (0.38 s each) with a squash on every landing
       var hp = t % 1.0, ht = hp / 0.38;
       if (t < 2 && ht < 1) ay = -22 * 4 * ht * (1 - ht);
@@ -1789,7 +1792,7 @@
     var L = this.layout, B = L.board, cfg = this.cfg, r = cfg.bubbleR[1];
     var bx0 = B.x + B.w + cfg.frame + 8, bx1 = L.W - L.ins.right - 10;
     if (bx1 - bx0 >= 2 * r + 2 * cfg.bubbleWob + 20) return { x0: bx0 + r + cfg.bubbleWob, x1: bx1 - r - cfg.bubbleWob, y: L.tray.y - r - 8, side: true };
-    // no room beside the board (portrait): the bubbles rise over the board's right part, blown by the piglet in a little mud
+    // no room beside the board (portrait): the bubbles rise over the board's right part, blown by the baby sky whale in a little cloud pool
     // puddle under the board's bottom-right corner (above the top train's highest piece corner: clear of every standing piece)
     var x1 = B.x + B.w - r - 20, x0 = Math.min(x1, Math.max(B.x + r + 20, B.x + B.w * 0.5));
     var top = L.tray.rows && L.tray.rows.length ? L.tray.rows[0].top : L.tray.y + cfg.zoneGap;
@@ -1861,7 +1864,7 @@
         var band = this._bubbleBand();
         this._emit({ type: 'bubbles', x: (band.x0 + band.x1) / 2, y: band.y, n: this._bubblesLeft });
         if (band.side) this.fish = { x: (band.x0 + band.x1) / 2, y0: band.y + 22, y: band.y + 22, _py: band.y + 22, a: 0, _pa: 0, t: 0, puff: 0 };
-        else if (band.frog) this.fish = { x: band.frog.x, y0: band.frog.y, y: band.frog.y, _py: band.frog.y, a: 0, _pa: 0, t: 0, puff: 0 };   // portrait: the piglet's mud puddle under the board corner (w.fish = the piglet)
+        else if (band.frog) this.fish = { x: band.frog.x, y0: band.frog.y, y: band.frog.y, _py: band.frog.y, a: 0, _pa: 0, t: 0, puff: 0 };   // portrait: the baby sky whale's cloud pool under the board corner (w.fish = the whale)
       }
     }
     if (this._bubblesLeft > 0) {
@@ -1869,7 +1872,7 @@
       if (this._bubbleT <= 0) {
         var bd = this._bubbleBand(), br = r.float(cfg.bubbleR[0], cfg.bubbleR[1]), bx = r.float(bd.x0, Math.max(bd.x0, bd.x1));
         this.bubbles.push({ x: bx, y: bd.y, _px: bx, _py: bd.y, x0: bx, r: br, wob: r.float(0, TAU), vy: r.float(cfg.bubbleRise[0], cfg.bubbleRise[1]), pop: 0, state: 'rise', pt: 0, t: 0 });
-        if (this.fish) this.fish.puff = 1;   // the piglet puffs as it blows one
+        if (this.fish) this.fish.puff = 1;   // the whale spouts as it blows one
         this._bubblesLeft--; this._bubbleT = cfg.bubbleGap;
         if (!this._bubblesLeft) this._waveEndCheck = true;
       }
@@ -1887,7 +1890,7 @@
       }
     }
     var F = this.fish;
-    if (F) {   // the piglet rises out of its mud puddle (0.3 s) while bubbles are coming, bobs, puffs, then sinks away
+    if (F) {   // the baby sky whale peeks out of its cloud pool (0.3 s) while bubbles are coming, bobs, puffs, then sinks away
       F.t += h; F.puff = Math.max(0, (F.puff || 0) - h / 0.3);
       var on = this._bubblesLeft > 0 || this.bubbles.length > 0;
       F.a = clamp(F.a + (on ? h : -h) / 0.3, 0, 1);

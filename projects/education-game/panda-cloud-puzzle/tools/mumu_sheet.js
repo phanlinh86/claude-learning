@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — contact sheets for character artist A's SVGs.
+// Mumu's Cloud Puzzle — contact sheets for character artist A's SVGs.
 // Run from the game folder root:  python3 tools/art_mumu.py && node tools/mumu_sheet.js
-//   → docs/art/mumu_sheet.png   (every Mumu frame at in-game size 230 px on light sky / lawn / dark rain)
+//   → docs/art/mumu_sheet.png   (every Mumu frame at in-game size 230 px on light sky / cloud white / dark rain)
 //     docs/art/mumu_3x.png      (every Mumu frame at 3× in-game size, light sky)
 //     docs/art/mumu_umbrella.png (rain mood: the leaf umbrella placed from mumu_hand.json behind a few frames)
 //     docs/art/mumu_chick.png   (chick + flap at in-game size and 3× on the three backgrounds)
@@ -18,7 +18,7 @@ const OUT = path.join(ROOT, 'docs', 'art');
 const POSES = ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'point', 'ooh', 'full_wave'];
 const BG = {
   sky: 'linear-gradient(#86CDF0,#E2F4FB)',
-  lawn: '#A9CF86',
+  cloud: 'linear-gradient(#FBF7F0,#E9E1EE)',
   dark: 'linear-gradient(#5E6B7C,#8FA3B8)',
 };
 const uri = f => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
@@ -59,7 +59,7 @@ async function shot(page, html, file) {
   };
   const rp = ['idle', 'talk', 'happy', 'think', 'point', 'ooh'];
   await shot(page, `<div style="display:flex;gap:10px;padding:10px;background:${BG.dark}">${rp.map(cell).join('')}</div>` +
-    row(BG.lawn, [[um, 240, 200], [um, 120, 100]]), 'mumu_umbrella.png');
+    row(BG.cloud, [[um, 240, 200], [um, 120, 100]]), 'mumu_umbrella.png');
 
   const pg = ['chick', 'chick_flap'].map(n => uri(path.join(CH, n + '.svg')));
   const html = Object.values(BG).map(bg => row(bg, [...pg.map(s => [s, 90 * 160 / 140, 90]), ...pg.map(s => [s, 480, 420])])).join('');

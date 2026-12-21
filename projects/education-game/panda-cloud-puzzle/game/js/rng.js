@@ -1,4 +1,4 @@
-/* Mumu's Hay Wagon Puzzle — PC.RNG (seeded mulberry32, same style as the sister games)
+/* Mumu's Cloud Puzzle — PC.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes PC.World,
  * PC.Content, PC.Weather and PC.Bot deterministic.
  *

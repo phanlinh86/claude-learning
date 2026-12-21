@@ -1,4 +1,4 @@
-// Mumu's Puzzle Town — loads the classic browser scripts into a node `vm` sandbox with a fake `window` (no document: headless).
+// Mumu's Cloud Puzzle — loads the classic browser scripts into a node `vm` sandbox with a fake `window` (no document: headless).
 'use strict';
 const fs = require('fs');
 const path = require('path');

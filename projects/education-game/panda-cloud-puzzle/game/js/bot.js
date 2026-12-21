@@ -1,4 +1,4 @@
-/* Mumu's Hay Wagon Puzzle — PC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Mumu's Cloud Puzzle — PC.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
  *   const bot = new PC.Bot(world, { skill: 0.8, seed: 1 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
@@ -11,7 +11,7 @@
  *   then it presses the asked piece with p = skill (always while the hint glows), else another tray piece, and drags it along
  *   a slightly curved path (8–14 moves over 0.4–0.9 s) to the asked slot (± 30 px aim error, sometimes "high": 60 px above;
  *   p 0.06 a big miss elsewhere on the board → near miss) — a wrong piece goes to a random spot on the board — and lets go.
- *   Presses always aim at world.pieceHit(id) = the piece's CURRENT centre (resting pieces STAND in the hay wagons and wobble
+ *   Presses always aim at world.pieceHit(id) = the piece's CURRENT centre (resting pieces STAND in the cloud puffs and wobble
  *   about their base; the train rolls back a little after it stops — so never homeX/homeY).
  *   Talk: answers after 1.0–2.4 s, right with p = skill (always when the answer glows). Surprises: taps the chick / one
  *   bubble with p = 0.6 per round (chickHit / bubbleHit = where they are now).

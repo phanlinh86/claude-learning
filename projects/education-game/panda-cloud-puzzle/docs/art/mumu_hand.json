@@ -1,0 +1,311 @@
+{
+ "_about": "Mumu (baby panda) per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). paw = the active paw (cheer / ooh: the raised near paw; wave / point / oops / full_wave: the raised far paw; think: the paw on the chin; else the near paw resting on the tummy); mouth = mouth centre (wheee lines start here); hatTop = y of the top of the head (cap button / ears; speech-bubble tail / stars over the head); eye = near eye centre; umbrella = where characters/leaf_umbrella.svg goes in the rain mood: its stem bottom (120,196) at (x,y) (behind her head on the far side), scaled by scale, rotated rot deg about the stem bottom, drawn behind Mumu; the bamboo leaves cover the head + cap. Same for every frame. bbox = measured opaque box (added by tools/mumu_sheet.js).",
+ "idle": {
+  "paw": [
+   133,
+   243
+  ],
+  "mouth": [
+   180,
+   153
+  ],
+  "hatTop": 7,
+  "eye": [
+   141,
+   122
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   66,
+   11,
+   245,
+   297
+  ]
+ },
+ "blink": {
+  "paw": [
+   133,
+   243
+  ],
+  "mouth": [
+   180,
+   153
+  ],
+  "hatTop": 7,
+  "eye": [
+   141,
+   122
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   66,
+   11,
+   245,
+   297
+  ]
+ },
+ "talk": {
+  "paw": [
+   133,
+   243
+  ],
+  "mouth": [
+   180,
+   153
+  ],
+  "hatTop": 7,
+  "eye": [
+   141,
+   122
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   66,
+   11,
+   245,
+   297
+  ]
+ },
+ "happy": {
+  "paw": [
+   133,
+   243
+  ],
+  "mouth": [
+   182,
+   149
+  ],
+  "hatTop": 4,
+  "eye": [
+   141,
+   120
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   63,
+   8,
+   245,
+   297
+  ]
+ },
+ "cheer": {
+  "paw": [
+   73,
+   142
+  ],
+  "mouth": [
+   182,
+   149
+  ],
+  "hatTop": 0,
+  "eye": [
+   141,
+   120
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   41,
+   4,
+   279,
+   297
+  ]
+ },
+ "think": {
+  "paw": [
+   176,
+   178
+  ],
+  "mouth": [
+   183,
+   150
+  ],
+  "hatTop": 9,
+  "eye": [
+   139,
+   126
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   53,
+   13,
+   240,
+   297
+  ]
+ },
+ "oops": {
+  "paw": [
+   241,
+   174
+  ],
+  "mouth": [
+   170,
+   157
+  ],
+  "hatTop": 6,
+  "eye": [
+   136,
+   121
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   64,
+   12,
+   261,
+   297
+  ]
+ },
+ "wave": {
+  "paw": [
+   251,
+   124
+  ],
+  "mouth": [
+   181,
+   152
+  ],
+  "hatTop": 7,
+  "eye": [
+   141,
+   123
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   64,
+   11,
+   283,
+   297
+  ]
+ },
+ "point": {
+  "paw": [
+   255,
+   157
+  ],
+  "mouth": [
+   184,
+   151
+  ],
+  "hatTop": 4,
+  "eye": [
+   148,
+   116
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   69,
+   9,
+   279,
+   297
+  ]
+ },
+ "ooh": {
+  "paw": [
+   76,
+   175
+  ],
+  "mouth": [
+   183,
+   148
+  ],
+  "hatTop": 1,
+  "eye": [
+   142,
+   120
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   55,
+   5,
+   277,
+   297
+  ]
+ },
+ "full_wave": {
+  "paw": [
+   251,
+   124
+  ],
+  "mouth": [
+   181,
+   152
+  ],
+  "hatTop": 7,
+  "eye": [
+   141,
+   123
+  ],
+  "umbrella": {
+   "x": 222.2,
+   "y": 136.3,
+   "scale": 1.061,
+   "rot": -21.5,
+   "behind": true
+  },
+  "bbox": [
+   64,
+   11,
+   283,
+   297
+  ]
+ }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — headless unit tests for rng / content / world / weather / bot.
+// Mumu's Cloud Puzzle — headless unit tests for rng / content / world / weather / bot.
 // Run from the game folder:   node tests/unit/run.js [name part]      (exit 1 on any failure)
 // (tests/unit/i18n_voice.test.js and puzzle_art.test.js are the other engineers' suites and run on their own.)
 'use strict';
@@ -22,17 +22,17 @@ assert.deepStrictEqual = ((orig) => (a, b, m) => orig(J(a), J(b), m))(assert.dee
 // independent copies of the DESIGN tables (§3, §5.1)
 const AGE_TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'shapes', 'count', 'animals'],
   5: ['shapes', 'count', 'letters', 'animals'], 6: ['lower', 'initial', 'add', 'count'], 7: ['initial', 'add', 'sub', 'oddeven'] };
-const SCENES = { colors: 'yard', shapes: 'barn', size: 'field', count: 'henhouse', animals: 'meadow', letters: 'fence',
-  lower: 'fence', initial: 'meadow', add: 'fence', sub: 'fence', oddeven: 'fence' };
+const SCENES = { colors: 'castle', shapes: 'village', size: 'hill', count: 'raingarden', animals: 'meadow', letters: 'bridge',
+  lower: 'bridge', initial: 'meadow', add: 'bridge', sub: 'bridge', oddeven: 'bridge' };   // DESIGN §C.2
 const CLASH = [['blue', 'purple'], ['red', 'green'], ['yellow', 'orange'], ['green', 'orange'], ['red', 'orange']];
 const HEX = { red: '#E84A4A', blue: '#3C8DE8', yellow: '#FFD23F', green: '#4CC26B', orange: '#FF9A2E', purple: '#8E44AD', pink: '#FF8FC0' };
 const SKY = { sunny: ['#86CDF0', '#E2F4FB'], breezy: ['#9CCFEA', '#E8F4F6'], rain: ['#8FA3B8', '#CBD6DE'], rainbow: ['#86C9EE', '#FBE9D6'] };
-// DESIGN §0.4 / §0.5 particle files (particles/<name>.svg; `hay` = golden straw wisps / puffs)
+// DESIGN §0.4 / §0.5 / §C.4 particle files (particles/<name>.svg; `hay` = drifting cloud fluff wisps / poofs)
 const SPRITES = ['sparkle', 'mote', 'leaf_a', 'leaf_b', 'hay', 'fluff', 'rain', 'splash', 'droplet', 'star', 'confetti_a', 'confetti_b', 'dot', 'dust', 'petal'];
 const ICON_KINDS = ['obj', 'shape', 'eggs', 'dots', 'animal', 'glyph', 'number', 'color', 'size'];
-// DESIGN §0.2 initials (VI: the noun after the classifier "con": con bò, con heo, con cừu, con gà mái, con ngựa, con dê, con vịt, con thỏ)
-const INITIALS = { en: { cow: 'C', pig: 'P', sheep: 'S', hen: 'H', horse: 'H', goat: 'G', duck: 'D', rabbit: 'R' },
-  vi: { cow: 'B', pig: 'H', sheep: 'C', hen: 'G', horse: 'N', goat: 'D', duck: 'V', rabbit: 'T' } };
+// DESIGN §C.2 initials (VI: the noun after the classifier "con": con chim, con vịt, con thỏ, con cú, con mèo, con bướm, con ong, con rùa)
+const INITIALS = { en: { bird: 'B', duck: 'D', rabbit: 'R', owl: 'O', cat: 'C', butterfly: 'B', bee: 'B', turtle: 'T' },
+  vi: { bird: 'C', duck: 'V', rabbit: 'T', owl: 'C', cat: 'M', butterfly: 'B', bee: 'O', turtle: 'R' } };
 const ITEM = { 3: 112, 4: 112, 5: 112, 6: 104, 7: 104 }, ITEM_MIN = { 3: 104, 4: 104, 5: 104, 6: 96, 7: 96 };
 const MAXSLOTS = { 3: 2, 4: 3, 5: 4, 6: 4, 7: 4 }, MAXPIECES = { 3: 3, 4: 4, 5: 5, 6: 5, 7: 5 };
 const VIEWPORTS = [
@@ -361,8 +361,8 @@ test('content: tables (palette hex, topics per age, scenes, shapes, animals, obj
   for (const c in HEX) assert.strictEqual(PC.PALETTE[c].base, HEX[c]);
   assert.deepStrictEqual(PC.COLORS, ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink']);
   assert.deepStrictEqual(PC.SHAPES, ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval']);
-  assert.deepStrictEqual(PC.ANIMALS, ['cow', 'pig', 'sheep', 'hen', 'horse', 'goat', 'duck', 'rabbit']);
-  assert.deepStrictEqual(PC.OBJECTS, ['bucket', 'boot', 'can', 'barrow', 'birdhouse', 'kite', 'churn', 'lantern']);
+  assert.deepStrictEqual(PC.ANIMALS, ['bird', 'duck', 'rabbit', 'owl', 'cat', 'butterfly', 'bee', 'turtle']);
+  assert.deepStrictEqual(PC.OBJECTS, ['kite', 'umbrella', 'boot', 'bucket', 'can', 'pinwheel', 'lantern', 'birdhouse']);
   for (const l of ['en', 'vi']) for (const a of PC.ANIMALS) assert.strictEqual(C.initialOf(a, l), INITIALS[l][a], l + ' ' + a);
   assert.deepStrictEqual(PC.SCENES, SCENES);
   for (const a of AGES) { assert.deepStrictEqual(PC.AGE_TOPICS[a], AGE_TOPICS[a]); assert.deepStrictEqual(C.topicsFor(a), AGE_TOPICS[a]); }
@@ -494,7 +494,7 @@ test('content: chapter topics rotate between sessions (the left-out topic comes 
 });
 
 // ---------------------------------------------------------------- world: enter
-test('world: enter — the paper wipes in (0 → 1 in 0.7 s, small spring slide), the hay wagon train drives in from the LEFT (accelerate → cruise → brake → a small overshoot + roll-back), wheels roll with the distance, pieces lean back / forward, wave / parked / pieceLand, then the ask', () => {
+test('world: enter — the paper wipes in (0 → 1 in 0.7 s, small spring slide), the cloud convoy drifts in from the LEFT (accelerate → cruise → brake → a small overshoot + float back), drift phase = distance / 40, pieces lean back / forward, wave / parked / pieceLand, then the ask', () => {
   for (const v of [VP, VIEWPORTS[0], VIEWPORTS[3]]) {
     const w = mkWorld({ age: 4, vp: v });
     w.levels = ['animals', 'animals', 'animals', 'animals']; w.startLevel(1); w.round = 2; w._beginRound(); w.setWind(0);
@@ -512,7 +512,7 @@ test('world: enter — the paper wipes in (0 → 1 in 0.7 s, small spring slide)
       minOx = Math.min(minOx, w.board.ox); maxTilt = Math.max(maxTilt, Math.abs(w.board.tilt));
       if (Math.abs(w.phaseTime - 0.35) < H / 2) unroll35 = w.board.unroll;
       w.lines.forEach((ln, i) => {
-        if (Math.abs(ln.wheelA - wa[i].a - (ln.ox - wa[i].x) / ln.wheelR) > 1e-6) wheelOk = false;
+        if (Math.abs(ln.wheelA - wa[i].a - (ln.ox - wa[i].x) / CFG.driftPx) > 1e-6) wheelOk = false;
         if (ln.mode === 'in') { if (ln.acc > 100) acc[i].pos++; else if (ln.acc < -100) acc[i].neg++; else if (ln.vx > 300) acc[i].cruise++; }
         bob = Math.max(bob, Math.abs(ln.bob));
       });
@@ -534,9 +534,9 @@ test('world: enter — the paper wipes in (0 → 1 in 0.7 s, small spring slide)
     assert.ok(parked.every(x => Number.isFinite(x.x) && x.y === w.lines.find(l => l.row === x.row).groundY));
     assert.strictEqual(lands.length, w.pieces.length, 'every piece stands at the stop (pieceLand)');
     assert.ok(lands.every(x => Math.abs(x.at - parkT) < 0.02 && Number.isFinite(x.x)), 'at the stop');
-    assert.ok(wheelOk, 'wheelA = distance / wheelR');
+    assert.ok(wheelOk, 'wheelA = distance / driftPx');
     acc.forEach((a, i) => assert.ok(a.pos > 10 && a.cruise > 5 && a.neg > 10, v.name + ' train ' + i + ': accelerate → cruise → brake ' + JSON.stringify(a)));
-    assert.ok(bob > 0.5, 'bumps on the track bounce the bodies (' + bob.toFixed(2) + ' px)');
+    assert.ok(bob > 0.5 && bob <= CFG.bobMax + 1e-9, 'the puffs float / bob (' + bob.toFixed(2) + ' px)');
     for (const p of w.pieces) assert.ok(lean[p.id].back < -0.06 && lean[p.id].fwd > 0.06, `${v.name} ${p.id}: leans back (${lean[p.id].back.toFixed(3)}) then forward (${lean[p.id].fwd.toFixed(3)})`);
     assert.strictEqual(e.type, 'ask'); assert.ok(e.first && e.promptKey === 'p.animals');
     assert.ok(w.time - t0 <= 1.65, v.name + ': the ask ≤ 1.65 s after the round starts (' + (w.time - t0).toFixed(2) + ')');
@@ -553,7 +553,30 @@ test('world: enter — the paper wipes in (0 → 1 in 0.7 s, small spring slide)
   }
 });
 
-test('world: hay wagon trains — inside the safe area on iPhone / iPad portrait + landscape (ages 3–5, up to 5 pieces, the big size piece), the tractor at every row\'s right end, wagons of ≤ 3 pieces, couplings, pieces standing on the hay', () => {
+test('world: cloud convoy floats — no bumps while drifting (pieces get no random kicks), a gentle bob ≈ floatPx · sin(floatW t + row) at rest; the balloon envelope (0.9 item over the tug box) stays below the drop zone', () => {
+  assert.ok(CFG.bumpEvery === undefined && CFG.floatPx === 3 && CFG.floatW === 1.6 && CFG.balloonK === 0.9 && CFG.driftPx === 40);
+  for (const v of VIEWPORTS) for (const age of AGES) {
+    const w = mkWorld({ age, vp: v }), L = w.layout, Z = w.boardZone();
+    assert.ok(Math.abs(L.train.balloonH - 0.9 * L.item) < 1e-9);
+    for (const r of L.tray.rows) {
+      const top = r.y - L.train.tractorH - L.train.balloonH;
+      assert.ok(top >= Z.y + Z.h - 1e-6, `${v.name} age ${age}: balloon top ${top.toFixed(1)} below the drop zone ${(Z.y + Z.h).toFixed(1)}`);
+    }
+  }
+  const w = mkWorld({ age: 4 });
+  w.levels = ['animals', 'animals', 'animals', 'animals']; w.startLevel(1); w.round = 2; w._beginRound(); w.setWind(0); w._wiggleT = 1e9;
+  let kicks = 0; const kick = w._kickStand; w._kickStand = function () { kicks++; return kick.apply(this, arguments); };
+  until(w, () => w.phase === 'play');
+  assert.strictEqual(kicks, 0, 'no bump kicks while drifting in');
+  run(w, 4);
+  const ln = w.lines[0]; let lo = 1e9, hi = -1e9, err = 0;
+  run(w, 4, () => { lo = Math.min(lo, ln.bob); hi = Math.max(hi, ln.bob); err = Math.max(err, Math.abs(ln.bob - CFG.floatPx * Math.sin(CFG.floatW * w.time + ln.row))); });
+  assert.ok(hi - lo > 5.4 && hi - lo < 6.4, 'bobs ≈ ± 3 px at rest (' + lo.toFixed(2) + ' … ' + hi.toFixed(2) + ')');
+  assert.ok(err < 0.3, 'follows the floaty rest point (' + err.toFixed(3) + ')');
+  for (const p of w.pieces) if (p.state === 'rest') assert.ok(Math.abs(p.base.y - ln.y - ln.bob) < 1e-9 && Math.abs(p.th) < 0.01, 'the pieces float with the puffs, upright');
+});
+
+test('world: cloud convoys — inside the safe area on iPhone / iPad portrait + landscape (ages 3–5, up to 5 pieces, the big size piece), the balloon tug at every row\'s right end, puffs of ≤ 3 pieces, wisps, pieces standing in the cloud', () => {
   const V = [{ W: 720, H: 1561, ins: { top: 108, right: 0, bottom: 62, left: 0 }, name: 'iPhone 393×852' }, { W: 1561, H: 720, ins: { top: 0, right: 108, bottom: 38, left: 108 }, name: 'iPhone 852×393' },
     { W: 720, H: 1036, ins: { top: 20, right: 0, bottom: 18, left: 0 }, name: 'iPad 820×1180' }, { W: 1036, H: 720, ins: { top: 18, right: 0, bottom: 14, left: 0 }, name: 'iPad 1180×820' }];
   for (const v of V) for (const [age, topic, want] of [[3, 'size', 3], [3, 'animals', 3], [4, 'animals', 4], [5, 'animals', 5]]) {
@@ -624,7 +647,7 @@ test('world: standing in the hay — damped inverted spring-pendulum about the b
   w.weather = 2; evs(w); run(w, 8); assert.ok(!evs(w).some(x => x.type === 'drip'), 'no drips any more');
 });
 
-test('world: pickup — out of the hay: a straw puff (hay 1 → 0 in 0.5 s, hayPuff), the wagon springs UP (≈ 6 px), its neighbours wobble; back in the hay: the wagon dips (≈ 8 px), the piece wobbles (≈ 0.22 rad), peg + hayPuff', () => {
+test('world: pickup — out of the cloud: a fluff puff (hay 1 → 0 in 0.5 s, hayPuff), the cloud puff springs UP (≈ 6 px above its float), its neighbours wobble; back in the cloud: the puff dips (≈ 8 px), the piece wobbles (≈ 0.22 rad), peg + hayPuff', () => {
   const w = roundWhere({ age: 5 }, 'animals', 2, r => r.pieces.length >= 4);
   w.setWind(0); w._wiggleT = 1e9; run(w, 3); evs(w);
   const p = w.pieces[1], ln = w.lines[p.line], nb = w.pieces.filter(q => q !== p && q.line === p.line);
@@ -634,18 +657,19 @@ test('world: pickup — out of the hay: a straw puff (hay 1 → 0 in 0.5 s, hayP
   assert.ok(e.some(x => x.type === 'pickup') && hp && hp.kind === 'pickup' && hp.id === p.id && Math.abs(hp.x - p.base.x) < 1e-6 && Math.abs(hp.y - p.base.y) < 1e-6);
   assert.strictEqual(p.hay, 1);
   let minBob = 0, hay25 = null, nbw = 0;
-  run(w, 0.6, i => { minBob = Math.min(minBob, ln.bob); if (i === 30) hay25 = p.hay; for (const q of nb) nbw = Math.max(nbw, Math.abs(q.th)); });
+  const rel = () => ln.bob - CFG.floatPx * Math.sin(CFG.floatW * w.time + ln.row);   // bob relative to the floaty rest point
+  run(w, 0.6, i => { minBob = Math.min(minBob, rel()); if (i === 30) hay25 = p.hay; for (const q of nb) nbw = Math.max(nbw, Math.abs(q.th)); });
   assert.ok(minBob < -4.5 && minBob > -7.5, 'springs up ' + minBob.toFixed(2)); assert.ok(hay25 > 0.4 && hay25 < 0.6 && p.hay === 0, 'the puff fades over 0.5 s');
   assert.ok(nbw > 0.005, 'its neighbours wobble ' + nbw.toFixed(3));
   run(w, 2);
   w.cancelDrag(); evs(w);
   let pe = null, he = null, maxBob = 0, sw = 0;
   until(w, () => { for (const x of evs(w)) { if (x.type === 'peg') pe = x; if (x.type === 'hayPuff') he = x; } return p.state === 'rest'; });
-  assert.ok(pe && pe.id === p.id && pe.kind === 'home' && Math.abs(pe.x - p.base.x) < 1e-9 && Math.abs(pe.y - p.base.y) < 1e-9, 'peg = back in the hay');
-  assert.ok(he && he.kind === 'land' && he.id === p.id, 'a straw puff'); assert.strictEqual(p.hay, 1);
-  run(w, 1.0, () => { sw = Math.max(sw, Math.abs(p.th)); maxBob = Math.max(maxBob, ln.bob); });
-  assert.ok(sw > 0.17 && sw <= 0.27, 'wobbles ' + sw.toFixed(3)); assert.ok(maxBob > 6.5 && maxBob <= CFG.bobMax, 'the wagon dips ' + maxBob.toFixed(2));
-  run(w, 3); assert.ok(Math.abs(ln.bob) < 0.05 && Math.abs(p.th) < 0.01, 'settles');
+  assert.ok(pe && pe.id === p.id && pe.kind === 'home' && Math.abs(pe.x - p.base.x) < 1e-9 && Math.abs(pe.y - p.base.y) < 1e-9, 'peg = back in the cloud');
+  assert.ok(he && he.kind === 'land' && he.id === p.id, 'a fluff puff'); assert.strictEqual(p.hay, 1);
+  run(w, 1.0, () => { sw = Math.max(sw, Math.abs(p.th)); maxBob = Math.max(maxBob, rel()); });
+  assert.ok(sw > 0.17 && sw <= 0.27, 'wobbles ' + sw.toFixed(3)); assert.ok(maxBob > 6.5 && maxBob <= CFG.bobMax + CFG.floatPx, 'the puff dips ' + maxBob.toFixed(2));
+  run(w, 3); assert.ok(Math.abs(rel()) < 0.3 && Math.abs(ln.bob) <= CFG.floatPx + 0.3 && Math.abs(p.th) < 0.01, 'settles into the gentle float ' + rel().toFixed(3));
 });
 
 test('world: round end — the empty train drives off to the right during the page turn (trainOut once, accelerating, wheels rolling), gone before the next round, which starts as fast as before (turn + seed + 0.15 s); the next train drives in', () => {
@@ -662,7 +686,7 @@ test('world: round end — the empty train drives off to the right during the pa
   assert.strictEqual(out.length, 1, 'trainOut once'); assert.ok(Math.abs(out[0].at - CFG.outAt) < 0.02 && Number.isFinite(out[0].x) && Number.isFinite(out[0].y));
   assert.ok(mono && vmax > 1000, 'drives off accelerating ' + vmax.toFixed(0));
   assert.ok(gone, 'off the screen before the next round');
-  assert.ok(Math.abs(ln.wheelA - wa0 - (ln.ox - ox0) / ln.wheelR) < 1e-6, 'the wheels roll with it');
+  assert.ok(Math.abs(ln.wheelA - wa0 - (ln.ox - ox0) / CFG.driftPx) < 1e-6, 'the drift phase follows it');
   assert.ok(Math.abs(nextRound - (CFG.turnTime + CFG.seedTime + CFG.seedGap)) < 0.03, 'the next round after ' + nextRound.toFixed(2) + ' s (as before)');
   assert.ok(CFG.outAt + CFG.outTime <= CFG.turnTime + CFG.seedTime + CFG.seedGap, 'the drive-off fits the old turn time');
   assert.ok(w.lines.length && w.lines.every(l => l !== ln && l.mode === 'wait' && l.tractor.x + l.tractor.w < 0), 'a new train waits on the left');

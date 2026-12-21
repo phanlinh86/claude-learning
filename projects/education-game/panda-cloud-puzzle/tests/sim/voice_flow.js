@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mumu's Hay Wagon Puzzle — SPOKEN FLOW at real speed (report-only). In the browser `?speed=8` makes speech log-only and main.js's
+// Mumu's Cloud Puzzle — SPOKEN FLOW at real speed (report-only). In the browser `?speed=8` makes speech log-only and main.js's
 // guards run on the wall clock, so the browser voice log cannot show what a child actually HEARS. This sim replays main.js's
 // speech policy (game/js/main.js onEvent: protected prompt, interrupting feedback, queued praise / hints, count-run guard,
 // pickup / tap naming rate limits, idle lines, Talk intro / re-asks) on the world clock at speed 1, through a model of the
