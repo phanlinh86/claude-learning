@@ -1,0 +1,24 @@
+kidSlow/easy level 1: 155 hits over 150 runs = 1.03 per run
+by cause: missed swipe 70 (45 %); lapse (noticed < 0.45 s before) 57 (37 %); wrong-way swipe 14 (9 %); other / slow reaction 14 (9 %)
+by kind:pattern: {"tower:tower1":155}
+first-seen → hit (s) p10/p50/p90: 0.23 2.17 2.27
+kidSlow/easy level 2: 336 hits over 150 runs = 2.24 per run
+by cause: lapse (noticed < 0.45 s before) 87 (26 %); missed swipe 55 (16 %); jumped too late (still rising) 47 (14 %); jumped too early (falling onto it) 40 (12 %); no jump (late / never) 31 (9 %); landed too early (jumped too soon) 29 (9 %); free lane 2 away (two swipes) 21 (6 %); wrong-way swipe 17 (5 %); other / slow reaction 9 (3 %)
+by kind:pattern: {"tower:tower2":73,"tower:tower1":72,"blocks:blocks1":122,"blocks:cakeArc":69}
+first-seen → hit (s) p10/p50/p90: 0.28 2.22 2.3
+kid/easy level 1: 58 hits over 150 runs = 0.39 per run
+by cause: lapse (noticed < 0.45 s before) 55 (95 %); wrong-way swipe 3 (5 %)
+by kind:pattern: {"tower:tower1":58}
+first-seen → hit (s) p10/p50/p90: 0.22 0.3 0.35
+kid/easy level 2: 154 hits over 150 runs = 1.03 per run
+by cause: lapse (noticed < 0.45 s before) 69 (45 %); jumped too early (falling onto it) 19 (12 %); jumped too late (still rising) 18 (12 %); free lane 2 away (two swipes) 15 (10 %); landed too early (jumped too soon) 13 (8 %); wrong-way swipe 11 (7 %); other / slow reaction 7 (5 %); no jump (late / never) 2 (1 %)
+by kind:pattern: {"tower:tower2":46,"blocks:blocks1":56,"blocks:cakeArc":32,"tower:tower1":20}
+first-seen → hit (s) p10/p50/p90: 0.23 1.97 2.1
+kid5/easy level 1: 108 hits over 150 runs = 0.72 per run
+by cause: lapse (noticed < 0.45 s before) 61 (56 %); missed swipe 33 (31 %); wrong-way swipe 14 (13 %)
+by kind:pattern: {"tower:tower1":108}
+first-seen → hit (s) p10/p50/p90: 0.23 0.35 1.85
+kid5/easy level 2: 262 hits over 150 runs = 1.75 per run
+by cause: lapse (noticed < 0.45 s before) 92 (35 %); jumped too early (falling onto it) 45 (17 %); jumped too late (still rising) 27 (10 %); missed swipe 25 (10 %); landed too early (jumped too soon) 25 (10 %); no jump (late / never) 18 (7 %); free lane 2 away (two swipes) 15 (6 %); wrong-way swipe 14 (5 %); other / slow reaction 1 (0 %)
+by kind:pattern: {"blocks:blocks1":110,"tower:tower2":54,"tower:tower1":51,"blocks:cakeArc":47}
+first-seen → hit (s) p10/p50/p90: 0.25 1.8 1.9

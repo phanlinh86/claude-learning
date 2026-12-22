@@ -1,0 +1,110 @@
+{
+ "easy": {
+  "magnets": 90,
+  "unreachable": 0,
+  "unreachList": [],
+  "landingChecks": 0,
+  "landingHits": 0,
+  "landingByKind": {},
+  "landingDt": [],
+  "firstArrival": {
+   "p10": 3.92,
+   "p50": 4.98,
+   "p90": 29.57
+  },
+  "gap": {
+   "min": 17.62,
+   "p10": 19.2,
+   "p50": 23.53,
+   "p90": 29.05,
+   "max": 51.15
+  },
+  "pulls": 1413,
+  "pullT": {
+   "p50": 0.6,
+   "p99": 0.617,
+   "max": 0.942
+  },
+  "relSpeedMax": 18.7,
+  "throughObstacle": {
+   "tower": 73
+  },
+  "throughPct": 5.2,
+  "nearestObstacle": {
+   "p10": 2.33,
+   "min": 0.17
+  }
+ },
+ "normal": {
+  "magnets": 90,
+  "unreachable": 0,
+  "unreachList": [],
+  "landingChecks": 0,
+  "landingHits": 0,
+  "landingByKind": {},
+  "landingDt": [],
+  "firstArrival": {
+   "p10": 3.85,
+   "p50": 10.63,
+   "p90": 30.32
+  },
+  "gap": {
+   "min": 18.15,
+   "p10": 18.75,
+   "p50": 21.38,
+   "p90": 24.78,
+   "max": 41.43
+  },
+  "pulls": 1607,
+  "pullT": {
+   "p50": 0.583,
+   "p99": 0.625,
+   "max": 0.95
+  },
+  "relSpeedMax": 19,
+  "throughObstacle": {
+   "tower": 52
+  },
+  "throughPct": 3.2,
+  "nearestObstacle": {
+   "p10": 1.87,
+   "min": 0.11
+  }
+ },
+ "hard": {
+  "magnets": 90,
+  "unreachable": 0,
+  "unreachList": [],
+  "landingChecks": 0,
+  "landingHits": 0,
+  "landingByKind": {},
+  "landingDt": [],
+  "firstArrival": {
+   "p10": 8.42,
+   "p50": 10.5,
+   "p90": 28.27
+  },
+  "gap": {
+   "min": 18.03,
+   "p10": 18.47,
+   "p50": 21.05,
+   "p90": 24.22,
+   "max": 41.68
+  },
+  "pulls": 1681,
+  "pullT": {
+   "p50": 0.575,
+   "p99": 0.867,
+   "max": 0.933
+  },
+  "relSpeedMax": 19.11,
+  "throughObstacle": {
+   "tower": 25
+  },
+  "throughPct": 1.5,
+  "nearestObstacle": {
+   "p10": 1.4,
+   "min": 0.26
+  }
+ }
+}

@@ -1,0 +1,42 @@
+[
+ {
+  "diff": "easy",
+  "seed": 31,
+  "t": 232.43,
+  "kind": "ball",
+  "level": 3,
+  "lane": 0,
+  "heroX": 0.7,
+  "heroY": 0.17,
+  "objX": 0.26,
+  "objY": 0.12,
+  "dist": 1410.5,
+  "light": 0.6,
+  "vis": 36,
+  "oracle": {
+   "lead": 2.5,
+   "avoidable": true,
+   "explored": 37920
+  }
+ },
+ {
+  "diff": "hard",
+  "seed": 57,
+  "t": 474.23,
+  "kind": "ball",
+  "level": 6,
+  "lane": 1,
+  "heroX": 0.94,
+  "heroY": 0.58,
+  "objX": 0.97,
+  "objY": 0.21,
+  "dist": 4581.3,
+  "light": 0.73,
+  "vis": 36,
+  "oracle": {
+   "lead": 2.5,
+   "avoidable": true,
+   "explored": 39096
+  }
+ }
+]

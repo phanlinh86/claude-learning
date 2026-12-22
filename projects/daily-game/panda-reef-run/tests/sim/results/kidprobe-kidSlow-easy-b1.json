@@ -1,0 +1,4032 @@
+[
+ {
+  "seed": 1,
+  "t": 64.45,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.83
+ },
+ {
+  "seed": 2,
+  "t": 6.07,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.48
+ },
+ {
+  "seed": 4,
+  "t": 41.53,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.94,
+  "vis": 36,
+  "speed": 5.69
+ },
+ {
+  "seed": 5,
+  "t": 9.85,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.5
+ },
+ {
+  "seed": 5,
+  "t": 40.17,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.32,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.93,
+  "vis": 36,
+  "speed": 5.68
+ },
+ {
+  "seed": 8,
+  "t": 60.62,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.87
+ },
+ {
+  "seed": 9,
+  "t": 16.87,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.2,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.6
+ },
+ {
+  "seed": 9,
+  "t": 58.53,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.35,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.85
+ },
+ {
+  "seed": 10,
+  "t": 7.12,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.2,
+  "need": 0,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.54
+ },
+ {
+  "seed": 10,
+  "t": 27.18,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.33,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.6
+ },
+ {
+  "seed": 10,
+  "t": 49.85,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.33,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.8
+ },
+ {
+  "seed": 10,
+  "t": 61.27,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.25,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.86
+ },
+ {
+  "seed": 10,
+  "t": 64.75,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -0.48,
+  "objX": 0,
+  "seenBefore": 2.07,
+  "need": 0,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.83
+ },
+ {
+  "seed": 13,
+  "t": 3.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 0.27,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 1,
+  "vy": -1.09,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.46
+ },
+ {
+  "seed": 14,
+  "t": 48,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.79
+ },
+ {
+  "seed": 15,
+  "t": 35.57,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.22,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 15,
+  "t": 47.95,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.78
+ },
+ {
+  "seed": 16,
+  "t": 29.5,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.67
+ },
+ {
+  "seed": 17,
+  "t": 3.05,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -0.48,
+  "objX": -1,
+  "seenBefore": 0.28,
+  "need": 0,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.46
+ },
+ {
+  "seed": 17,
+  "t": 20.5,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.88,
+  "vis": 36,
+  "speed": 5.62
+ },
+ {
+  "seed": 18,
+  "t": 17.68,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.27,
+  "need": 0,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.55
+ },
+ {
+  "seed": 19,
+  "t": 34.38,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 0.2,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.65
+ },
+ {
+  "seed": 22,
+  "t": 43.25,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.23,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.7
+ },
+ {
+  "seed": 23,
+  "t": 37.08,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.23,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.93,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 24,
+  "t": 58.65,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.8
+ },
+ {
+  "seed": 25,
+  "t": 35.73,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.22,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 25,
+  "t": 65.77,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.25,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.9
+ },
+ {
+  "seed": 31,
+  "t": 17.33,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.22,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.6
+ },
+ {
+  "seed": 31,
+  "t": 56.93,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.84
+ },
+ {
+  "seed": 31,
+  "t": 71.63,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.28,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.87
+ },
+ {
+  "seed": 33,
+  "t": 68.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.86
+ },
+ {
+  "seed": 35,
+  "t": 43.32,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 0,
+  "heroX": 0.37,
+  "objX": 1,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.79,
+  "vy": 2.63,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.7
+ },
+ {
+  "seed": 35,
+  "t": 50.93,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.25,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.87,
+  "vy": -2.19,
+  "objY": 0,
+  "light": 0.97,
+  "vis": 36,
+  "speed": 5.75
+ },
+ {
+  "seed": 35,
+  "t": 54.87,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 0,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.77
+ },
+ {
+  "seed": 35,
+  "t": 70.65,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -0.48,
+  "objX": 0,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.87
+ },
+ {
+  "seed": 36,
+  "t": 55.48,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": -0.7,
+  "objX": -1,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.78
+ },
+ {
+  "seed": 40,
+  "t": 14.12,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.58
+ },
+ {
+  "seed": 40,
+  "t": 32.35,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.33,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.69
+ },
+ {
+  "seed": 40,
+  "t": 36.53,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 44,
+  "t": 3.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.1,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.46
+ },
+ {
+  "seed": 44,
+  "t": 31.52,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.68
+ },
+ {
+  "seed": 46,
+  "t": 6.33,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.53
+ },
+ {
+  "seed": 48,
+  "t": 6.9,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.32,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.48
+ },
+ {
+  "seed": 48,
+  "t": 49.27,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 1.02,
+  "vy": 0.88,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.74
+ },
+ {
+  "seed": 49,
+  "t": 45.18,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.17,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.71
+ },
+ {
+  "seed": 51,
+  "t": 36.13,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.28,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.09,
+  "vy": -5.03,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 51,
+  "t": 58.35,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.33,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 1.05,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.85
+ },
+ {
+  "seed": 52,
+  "t": 24.73,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.22,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.59
+ },
+ {
+  "seed": 53,
+  "t": 27.53,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.98,
+  "vy": -1.31,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 53,
+  "t": 31.4,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 0.22,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.68
+ },
+ {
+  "seed": 53,
+  "t": 43.35,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.33,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.94,
+  "vis": 36,
+  "speed": 5.75
+ },
+ {
+  "seed": 53,
+  "t": 49.12,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.27,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.79
+ },
+ {
+  "seed": 55,
+  "t": 32.75,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.23,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.64
+ },
+ {
+  "seed": 57,
+  "t": 43.23,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.22,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.76
+ },
+ {
+  "seed": 58,
+  "t": 54.8,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -0.3,
+  "objX": 0,
+  "seenBefore": 2.28,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.77
+ },
+ {
+  "seed": 59,
+  "t": 26.35,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.33,
+  "need": 0,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.65
+ },
+ {
+  "seed": 60,
+  "t": 32.73,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.22,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.69
+ },
+ {
+  "seed": 61,
+  "t": 50.57,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.22,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.97,
+  "vis": 36,
+  "speed": 5.75
+ },
+ {
+  "seed": 63,
+  "t": 10.43,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.22,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.56
+ },
+ {
+  "seed": 64,
+  "t": 14.27,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.58
+ },
+ {
+  "seed": 64,
+  "t": 38.4,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.22,
+  "need": 0,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.93,
+  "vis": 36,
+  "speed": 5.73
+ },
+ {
+  "seed": 65,
+  "t": 14.77,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.53
+ },
+ {
+  "seed": 67,
+  "t": 59.8,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.28,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.8
+ },
+ {
+  "seed": 72,
+  "t": 35.77,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.25,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 74,
+  "t": 49.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.74
+ },
+ {
+  "seed": 76,
+  "t": 22.33,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 0,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.88,
+  "vis": 36,
+  "speed": 5.63
+ },
+ {
+  "seed": 76,
+  "t": 63.7,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.83
+ },
+ {
+  "seed": 76,
+  "t": 70.88,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.2,
+  "need": 0,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.87
+ },
+ {
+  "seed": 77,
+  "t": 57.78,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.85
+ },
+ {
+  "seed": 78,
+  "t": 22.12,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": -0.26,
+  "objX": 0,
+  "seenBefore": 0.27,
+  "need": 0,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.88,
+  "vis": 36,
+  "speed": 5.63
+ },
+ {
+  "seed": 78,
+  "t": 26.08,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 0.23,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.65
+ },
+ {
+  "seed": 78,
+  "t": 47.47,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.28,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0.58,
+  "vy": -3.5,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.72
+ },
+ {
+  "seed": 79,
+  "t": 24.85,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.32,
+  "vy": -4.38,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.59
+ },
+ {
+  "seed": 79,
+  "t": 45.53,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.71
+ },
+ {
+  "seed": 79,
+  "t": 56.18,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.83
+ },
+ {
+  "seed": 79,
+  "t": 68.3,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.28,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.85
+ },
+ {
+  "seed": 80,
+  "t": 51.38,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.2,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.97,
+  "vis": 36,
+  "speed": 5.75
+ },
+ {
+  "seed": 83,
+  "t": 3.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.1,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.46
+ },
+ {
+  "seed": 84,
+  "t": 60.2,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -0.63,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 0,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.81
+ },
+ {
+  "seed": 85,
+  "t": 9,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -0.48,
+  "objX": 0,
+  "seenBefore": 2.25,
+  "need": 0,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.55
+ },
+ {
+  "seed": 85,
+  "t": 46.38,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 0.2,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.72
+ },
+ {
+  "seed": 88,
+  "t": 12.37,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 0,
+  "heroX": 0.7,
+  "objX": 1,
+  "seenBefore": 2.2,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.57
+ },
+ {
+  "seed": 88,
+  "t": 19.97,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.28,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.88,
+  "vis": 36,
+  "speed": 5.56
+ },
+ {
+  "seed": 88,
+  "t": 33.35,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.64
+ },
+ {
+  "seed": 88,
+  "t": 47.32,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.72
+ },
+ {
+  "seed": 89,
+  "t": 61.58,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.23,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.82
+ },
+ {
+  "seed": 91,
+  "t": 21.58,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.23,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.88,
+  "vis": 36,
+  "speed": 5.57
+ },
+ {
+  "seed": 91,
+  "t": 32.28,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.69
+ },
+ {
+  "seed": 94,
+  "t": 3.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.1,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.87,
+  "vy": 2.19,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.46
+ },
+ {
+  "seed": 94,
+  "t": 39.17,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.32,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.93,
+  "vis": 36,
+  "speed": 5.68
+ },
+ {
+  "seed": 94,
+  "t": 50.43,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.8
+ },
+ {
+  "seed": 95,
+  "t": 34.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.7
+ },
+ {
+  "seed": 96,
+  "t": 65.17,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.32,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.89
+ },
+ {
+  "seed": 97,
+  "t": 16.8,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 0.28,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.6
+ },
+ {
+  "seed": 101,
+  "t": 48.37,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.79
+ },
+ {
+  "seed": 102,
+  "t": 65.72,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -0.12,
+  "objX": 0,
+  "seenBefore": 2.2,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.9
+ },
+ {
+  "seed": 104,
+  "t": 26.95,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.6
+ },
+ {
+  "seed": 104,
+  "t": 30.28,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.27,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.67
+ },
+ {
+  "seed": 104,
+  "t": 57.92,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.23,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.85
+ },
+ {
+  "seed": 105,
+  "t": 10.27,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.56
+ },
+ {
+  "seed": 105,
+  "t": 26.7,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.35,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0.79,
+  "vy": 2.63,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.6
+ },
+ {
+  "seed": 106,
+  "t": 3.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.1,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.83,
+  "vy": -2.41,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.46
+ },
+ {
+  "seed": 106,
+  "t": 16.73,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.22,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.59
+ },
+ {
+  "seed": 107,
+  "t": 24.8,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.28,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.64
+ },
+ {
+  "seed": 110,
+  "t": 6.88,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.3,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.54
+ },
+ {
+  "seed": 110,
+  "t": 26.92,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.23,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.6
+ },
+ {
+  "seed": 110,
+  "t": 59.37,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.35,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.8
+ },
+ {
+  "seed": 111,
+  "t": 41.3,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.28,
+  "need": 0,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.94,
+  "vis": 36,
+  "speed": 5.75
+ },
+ {
+  "seed": 111,
+  "t": 55.42,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.23,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.9,
+  "vy": -1.97,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.78
+ },
+ {
+  "seed": 114,
+  "t": 63.83,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 0.32,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.83
+ },
+ {
+  "seed": 118,
+  "t": 40.42,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.23,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.94,
+  "vis": 36,
+  "speed": 5.68
+ },
+ {
+  "seed": 119,
+  "t": 54.48,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.77
+ },
+ {
+  "seed": 119,
+  "t": 58.2,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.35,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.79
+ },
+ {
+  "seed": 120,
+  "t": 65.05,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.2,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.84
+ },
+ {
+  "seed": 121,
+  "t": 40.5,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.94,
+  "vis": 36,
+  "speed": 5.74
+ },
+ {
+  "seed": 121,
+  "t": 59.63,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.28,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.86
+ },
+ {
+  "seed": 122,
+  "t": 18.23,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 0.22,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.61
+ },
+ {
+  "seed": 122,
+  "t": 56.1,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.78
+ },
+ {
+  "seed": 123,
+  "t": 27.37,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.61
+ },
+ {
+  "seed": 123,
+  "t": 55.87,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.78
+ },
+ {
+  "seed": 124,
+  "t": 48.55,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.2,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.73
+ },
+ {
+  "seed": 124,
+  "t": 62.52,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.88
+ },
+ {
+  "seed": 125,
+  "t": 48.37,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 0,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.79
+ },
+ {
+  "seed": 126,
+  "t": 55.48,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.3,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.78
+ },
+ {
+  "seed": 127,
+  "t": 30.92,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.23,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.68
+ },
+ {
+  "seed": 127,
+  "t": 44.82,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.3,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0.96,
+  "vy": 1.53,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.71
+ },
+ {
+  "seed": 129,
+  "t": 28.17,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.61
+ },
+ {
+  "seed": 130,
+  "t": 7.07,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -0.63,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0.64,
+  "vy": -3.28,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.48
+ },
+ {
+  "seed": 130,
+  "t": 59,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.85
+ },
+ {
+  "seed": 130,
+  "t": 65.83,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.32,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0.64,
+  "vy": -3.28,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.84
+ },
+ {
+  "seed": 132,
+  "t": 50.52,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -0.3,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.97,
+  "vis": 36,
+  "speed": 5.75
+ },
+ {
+  "seed": 132,
+  "t": 57.8,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.28,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 1,
+  "vy": 1.09,
+  "objY": 0,
+  "light": 0.98,
+  "vis": 36,
+  "speed": 5.79
+ },
+ {
+  "seed": 133,
+  "t": 41.88,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.2,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.94,
+  "vis": 36,
+  "speed": 5.69
+ },
+ {
+  "seed": 134,
+  "t": 14.27,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.58
+ },
+ {
+  "seed": 134,
+  "t": 17.72,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.2,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0.87,
+  "vy": -2.19,
+  "objY": 0,
+  "light": 0.87,
+  "vis": 36,
+  "speed": 5.55
+ },
+ {
+  "seed": 134,
+  "t": 29.07,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 0.22,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.61
+ },
+ {
+  "seed": 135,
+  "t": 3.03,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.1,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.46
+ },
+ {
+  "seed": 137,
+  "t": 7.67,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.25,
+  "need": 0,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.85,
+  "vis": 36,
+  "speed": 5.54
+ },
+ {
+  "seed": 138,
+  "t": 69.2,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.18,
+  "need": 1,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.86
+ },
+ {
+  "seed": 139,
+  "t": 50.07,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.22,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.97,
+  "vis": 36,
+  "speed": 5.8
+ },
+ {
+  "seed": 140,
+  "t": 13.43,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.27,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.86,
+  "vis": 36,
+  "speed": 5.52
+ },
+ {
+  "seed": 140,
+  "t": 24,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 2.15,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.64
+ },
+ {
+  "seed": 140,
+  "t": 28.02,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 0,
+  "cause": "wrong-way swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.66
+ },
+ {
+  "seed": 141,
+  "t": 38.45,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.27,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0.69,
+  "vy": 3.06,
+  "objY": 0,
+  "light": 0.93,
+  "vis": 36,
+  "speed": 5.67
+ },
+ {
+  "seed": 142,
+  "t": 43.68,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.33,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.76
+ },
+ {
+  "seed": 143,
+  "t": 28.52,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.17,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.9,
+  "vis": 36,
+  "speed": 5.67
+ },
+ {
+  "seed": 143,
+  "t": 32.4,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 0.22,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.63
+ },
+ {
+  "seed": 144,
+  "t": 38.62,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": -0.88,
+  "objX": -1,
+  "seenBefore": 2.27,
+  "need": 1,
+  "cause": "other / slow reaction",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.93,
+  "vis": 36,
+  "speed": 5.73
+ },
+ {
+  "seed": 146,
+  "t": 45.77,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   1
+  ],
+  "free": [
+   -1,
+   0
+  ],
+  "laneAtSeen": 1,
+  "laneNow": 1,
+  "heroX": 1,
+  "objX": 1,
+  "seenBefore": 0.25,
+  "need": 1,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.95,
+  "vis": 36,
+  "speed": 5.77
+ },
+ {
+  "seed": 146,
+  "t": 60.43,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.25,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.99,
+  "vis": 36,
+  "speed": 5.81
+ },
+ {
+  "seed": 149,
+  "t": 66,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": 0,
+  "heroX": -0.26,
+  "objX": 0,
+  "seenBefore": 0.32,
+  "need": 0,
+  "cause": "lapse (noticed < 0.45 s before)",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 1,
+  "vis": 36,
+  "speed": 5.84
+ },
+ {
+  "seed": 150,
+  "t": 25.42,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": -1,
+  "heroX": -0.48,
+  "objX": 0,
+  "seenBefore": 2.23,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.89,
+  "vis": 36,
+  "speed": 5.65
+ },
+ {
+  "seed": 150,
+  "t": 32.58,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.23,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.91,
+  "vis": 36,
+  "speed": 5.69
+ },
+ {
+  "seed": 150,
+  "t": 36.28,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   -1
+  ],
+  "free": [
+   0,
+   1
+  ],
+  "laneAtSeen": -1,
+  "laneNow": -1,
+  "heroX": -1,
+  "objX": -1,
+  "seenBefore": 2.1,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.92,
+  "vis": 36,
+  "speed": 5.71
+ },
+ {
+  "seed": 150,
+  "t": 48.73,
+  "kind": "tower",
+  "pattern": "tower1",
+  "tall": [
+   0
+  ],
+  "free": [
+   -1,
+   1
+  ],
+  "laneAtSeen": 0,
+  "laneNow": 0,
+  "heroX": 0,
+  "objX": 0,
+  "seenBefore": 2.22,
+  "need": 1,
+  "cause": "missed swipe",
+  "heroY": 0,
+  "vy": 0,
+  "objY": 0,
+  "light": 0.96,
+  "vis": 36,
+  "speed": 5.79
+ }
+]
