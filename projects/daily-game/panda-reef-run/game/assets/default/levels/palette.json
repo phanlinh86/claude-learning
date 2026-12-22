@@ -1,0 +1,50 @@
+{
+  "dawn": {
+    "skyTop": "#f6d4df",
+    "skyBottom": "#86b4d0",
+    "floorFar": "#9fbfd2",
+    "floorNear": "#c2aebd",
+    "path": "#f3dccb",
+    "pathEdge": "#ad8a8e",
+    "divider": "#fff4ee",
+    "vig": "rgba(70,60,110,0.16)",
+    "haze": "#86b4d0",
+    "dark": "#2e2f66"
+  },
+  "noon": {
+    "skyTop": "#b4ecf0",
+    "skyBottom": "#4aa3c2",
+    "floorFar": "#6db1c3",
+    "floorNear": "#79ad9f",
+    "path": "#eedcb3",
+    "pathEdge": "#a88c63",
+    "divider": "#fff8e4",
+    "vig": "rgba(10,60,90,0.16)",
+    "haze": "#4aa3c2",
+    "dark": "#1b3a62"
+  },
+  "sunset": {
+    "skyTop": "#f6c9a4",
+    "skyBottom": "#7878b2",
+    "floorFar": "#8c8ab4",
+    "floorNear": "#a98ea4",
+    "path": "#ecd0b9",
+    "pathEdge": "#94717f",
+    "divider": "#fbebe0",
+    "vig": "rgba(60,30,90,0.18)",
+    "haze": "#7878b2",
+    "dark": "#2a2458"
+  },
+  "night": {
+    "skyTop": "#33599a",
+    "skyBottom": "#182f68",
+    "floorFar": "#1f3a72",
+    "floorNear": "#2b4577",
+    "path": "#8496c2",
+    "pathEdge": "#4d6196",
+    "divider": "#c9d6f3",
+    "vig": "rgba(4,10,40,0.30)",
+    "haze": "#182f68",
+    "dark": "#0a1842"
+  }
+}
