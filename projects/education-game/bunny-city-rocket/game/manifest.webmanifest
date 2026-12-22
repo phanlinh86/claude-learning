@@ -1,0 +1,29 @@
+{
+  "name": "Bibo’s City Rocket · Tên Lửa Thành Phố Của Thỏ Bibo",
+  "short_name": "City Rocket",
+  "description": "Learning game with Bibo the little bunny: tap the floating rooftop Bibo asks for and fly her tin toy rocket there over the busy city, spring to winter. Colours, shapes, counting, animal homes, letters, numbers. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#A9CFE4",
+  "theme_color": "#A9CFE4",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

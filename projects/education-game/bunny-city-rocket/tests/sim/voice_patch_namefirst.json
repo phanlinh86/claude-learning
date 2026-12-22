@@ -1,0 +1,4 @@
+{ "voice.js": [
+  ["while (at < queue.length && queue[at].prompt) at++;", "while (at < queue.length && (queue[at].prompt || queue[at].tag === 'right')) at++;"],
+  ["LIFTOFF_STALE_MS = 1600", "LIFTOFF_STALE_MS = 2500"]
+] }
