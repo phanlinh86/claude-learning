@@ -1,0 +1,10578 @@
+{
+ "name": "quick",
+ "patch": null,
+ "seeds": 2,
+ "maxT": 120,
+ "runs": 114,
+ "secs": 3.993,
+ "agg": {
+  "easy/bot0.3": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1899,
+    "p50": 2015,
+    "p90": 2131
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.94,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 32.53,
+    "p50": 35.35,
+    "p90": 38.17,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 72.53,
+      "p50": 72.63,
+      "p90": 72.74
+     },
+     "hitsPerEntered": {
+      "tower": 2.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 2.5,
+     "jumps": 0,
+     "cakes": 127.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 3,
+   "pulledShare": 49.3,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 12,
+    "takenPct": 100,
+    "pulledGrabbed": 191,
+    "pulledCaught": 189,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 46.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 88
+   },
+   "reachT": [
+    72.65,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/bot0.5": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1923,
+    "p50": 2015,
+    "p90": 2107
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.94,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 43.71,
+    "p50": 63.03,
+    "p90": 82.35,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 72,
+      "p50": 72.1,
+      "p90": 72.2
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": 0,
+     "cakes": 125,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 3,
+   "pulledShare": 53,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 12,
+    "takenPct": 100,
+    "pulledGrabbed": 206,
+    "pulledCaught": 203,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 50.4
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    72.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 2,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/bot0.7": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1877,
+    "p50": 1985,
+    "p90": 2093
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.21,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 123,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.72,
+   "maxApex": 0.95,
+   "magnetsPerMin": 3,
+   "pulledShare": 55.4,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 12,
+    "takenPct": 100,
+    "pulledGrabbed": 211,
+    "pulledCaught": 209,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 52.6
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/bot0.9": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1822,
+    "p50": 1910,
+    "p90": 1998
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.21,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 119,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.72,
+   "maxApex": 0.95,
+   "magnetsPerMin": 2.75,
+   "pulledShare": 51.7,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 11,
+    "takenPct": 91.7,
+    "pulledGrabbed": 189,
+    "pulledCaught": 187,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 49
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/bot1": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1794,
+    "p50": 1890,
+    "p90": 1986
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.21,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 118,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.72,
+   "maxApex": 0.95,
+   "magnetsPerMin": 2.75,
+   "pulledShare": 52.2,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 11,
+    "takenPct": 91.7,
+    "pulledGrabbed": 189,
+    "pulledCaught": 187,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 49.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/kid4": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1156,
+    "p50": 1260,
+    "p90": 1364
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.94,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 69.11,
+    "p50": 87.75,
+    "p90": 106.39,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 72,
+      "p50": 72.1,
+      "p90": 72.2
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": 9.5,
+     "cakes": 73.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2,
+   "pulledShare": 44.8,
+   "firstMagnet": {
+    "p50": 28.23
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 8,
+    "takenPct": 66.7,
+    "pulledGrabbed": 107,
+    "pulledCaught": 104,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 41.3
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 80,
+    "spike1sP90": 78
+   },
+   "reachT": [
+    72.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 3,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/kid": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1386,
+    "p50": 1410,
+    "p90": 1434
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 4.31,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 85.91,
+    "p50": 86.47,
+    "p90": 87.04,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 6,
+     "cakes": 87.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 1.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2,
+   "pulledShare": 51.5,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 8,
+    "takenPct": 66.7,
+    "pulledGrabbed": 137,
+    "pulledCaught": 135,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 47.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 86
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 3,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/kid5": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 928,
+    "p50": 1080,
+    "p90": 1232
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 5.25,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 72.73,
+    "p50": 93.24,
+    "p90": 113.75,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 72,
+      "p50": 72.1,
+      "p90": 72.2
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": 9.5,
+     "cakes": 65.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 1,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.25,
+   "pulledShare": 33.2,
+   "firstMagnet": {
+    "p50": 28.21
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 5,
+    "takenPct": 41.7,
+    "pulledGrabbed": 65,
+    "pulledCaught": 65,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 30.1
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 60,
+    "spike1sP90": 60
+   },
+   "reachT": [
+    72.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 2,
+    "blocks": 2,
+    "ball": 0
+   }
+  },
+  "easy/kidSlow": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1191,
+    "p50": 1235,
+    "p90": 1279
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 4.04,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 11.91,
+    "p50": 35.26,
+    "p90": 58.61,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 72.23,
+      "p50": 72.23,
+      "p90": 72.23
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1,
+     "jumps": 13.5,
+     "cakes": 75,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 1.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.5,
+   "pulledShare": 37.9,
+   "firstMagnet": {
+    "p50": 51.87
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 6,
+    "takenPct": 50,
+    "pulledGrabbed": 88,
+    "pulledCaught": 86,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 34.8
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    72.2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 5,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/adult": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1430,
+    "p50": 1470,
+    "p90": 1510
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.21,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 77.68,
+    "p50": 77.68,
+    "p90": 77.68,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 94.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.72,
+   "maxApex": 0.95,
+   "magnetsPerMin": 2,
+   "pulledShare": 45.3,
+   "firstMagnet": {
+    "p50": 28.21
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 8,
+    "takenPct": 66.7,
+    "pulledGrabbed": 124,
+    "pulledCaught": 124,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 42.2
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 80,
+    "spike1sP90": 78
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "easy/magChaser": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1384,
+    "p50": 1440,
+    "p90": 1496
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 4.31,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 78.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.72,
+   "maxApex": 0.95,
+   "magnetsPerMin": 2.25,
+   "pulledShare": 61.2,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 9,
+    "takenPct": 75,
+    "pulledGrabbed": 166,
+    "pulledCaught": 164,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 56.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/spamRandom": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 88.08,
+    "p50": 90.88,
+    "p90": 93.67
+   },
+   "score": {
+    "p10": 609,
+    "p50": 645,
+    "p90": 681
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.47,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 10.54,
+    "p50": 13.39,
+    "p90": 16.24,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73,
+      "p50": 73.02,
+      "p90": 73.03
+     },
+     "hitsPerEntered": {
+      "tower": 4,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 4,
+     "jumps": 92,
+     "cakes": 49.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 0.661,
+   "pulledShare": 35.8,
+   "firstMagnet": {
+    "p50": 42.75
+   },
+   "mag": {
+    "spawned": 9,
+    "taken": 2,
+    "takenPct": 22.2,
+    "pulledGrabbed": 39,
+    "pulledCaught": 39,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 30.2
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 50,
+    "spike1sP90": 50
+   },
+   "reachT": [
+    73,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 14,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/jumpSpam": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 112.98,
+    "p50": 116.11,
+    "p90": 119.24
+   },
+   "score": {
+    "p10": 498,
+    "p50": 570,
+    "p90": 642
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 16.27,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 10.54,
+    "p50": 13.39,
+    "p90": 16.24,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 72.55,
+      "p50": 72.77,
+      "p90": 72.98
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": 91.5,
+     "cakes": 24.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 0.535,
+   "pulledShare": 47.9,
+   "firstMagnet": {
+    "p50": 52
+   },
+   "mag": {
+    "spawned": 11,
+    "taken": 2,
+    "takenPct": 18.2,
+    "pulledGrabbed": 45,
+    "pulledCaught": 45,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 39.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 60,
+    "spike1sP90": 58
+   },
+   "reachT": [
+    72.75,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 12,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/zigzag": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 42.1,
+    "p50": 49.56,
+    "p90": 57.03
+   },
+   "score": {
+    "p10": 444,
+    "p50": 580,
+    "p90": 716
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.44,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 6.81,
+    "p50": 9.77,
+    "p90": 12.73,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 6,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 6,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 2.274,
+   "pulledShare": 50,
+   "firstMagnet": {
+    "p50": 4.65
+   },
+   "mag": {
+    "spawned": 5,
+    "taken": 4,
+    "takenPct": 80,
+    "pulledGrabbed": 60,
+    "pulledCaught": 58,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 50
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 85
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 12,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/zigJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 42.1,
+    "p50": 49.56,
+    "p90": 57.03
+   },
+   "score": {
+    "p10": 174,
+    "p50": 350,
+    "p90": 526
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.63,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 6.81,
+    "p50": 9.77,
+    "p90": 12.73,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 6,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 6,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.528,
+   "pulledShare": 68.6,
+   "firstMagnet": {
+    "p50": 4.78
+   },
+   "mag": {
+    "spawned": 5,
+    "taken": 3,
+    "takenPct": 60,
+    "pulledGrabbed": 51,
+    "pulledCaught": 48,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 68.6
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 83
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 12,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/idleMid": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 112.98,
+    "p50": 116.11,
+    "p90": 119.24
+   },
+   "score": {
+    "p10": 892,
+    "p50": 980,
+    "p90": 1068
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 15.89,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 10.54,
+    "p50": 13.39,
+    "p90": 16.24,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 72.55,
+      "p50": 72.77,
+      "p90": 72.98
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": 0,
+     "cakes": 50,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 1.552,
+   "pulledShare": 47.2,
+   "firstMagnet": {
+    "p50": 18.46
+   },
+   "mag": {
+    "spawned": 11,
+    "taken": 6,
+    "takenPct": 54.5,
+    "pulledGrabbed": 86,
+    "pulledCaught": 83,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 42.3
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 70,
+    "spike1sP90": 69
+   },
+   "reachT": [
+    72.75,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 12,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/idleSide": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 64.59,
+    "p50": 73.23,
+    "p90": 81.87
+   },
+   "score": {
+    "p10": 562,
+    "p50": 650,
+    "p90": 738
+   },
+   "reached": {
+    "ch2": 50,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 4.17,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 3.33,
+    "p50": 4.55,
+    "p90": 5.77,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 1,
+     "dur": {
+      "p10": 73.27,
+      "p50": 73.27,
+      "p90": 73.27
+     },
+     "hitsPerEntered": {
+      "tower": 5.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 5.5,
+     "jumps": 0,
+     "cakes": 58,
+     "deaths": 50
+    },
+    {
+     "ch": 2,
+     "entered": 1,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 2,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 2,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 0.838,
+   "pulledShare": 52.5,
+   "firstMagnet": {
+    "p50": 30.18
+   },
+   "mag": {
+    "spawned": 7,
+    "taken": 2,
+    "takenPct": 28.6,
+    "pulledGrabbed": 63,
+    "pulledCaught": 63,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 48.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 29,
+    "spike1sMax": 90,
+    "spike1sP90": 86
+   },
+   "reachT": [
+    73.3,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 1,
+    "tower@noon": 1
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 13,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "easy/botAlwaysJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1180,
+    "p50": 1180,
+    "p90": 1180
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.47,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 94.37,
+    "p50": 94.37,
+    "p90": 94.37,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 90,
+     "cakes": 72,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.25,
+   "pulledShare": 45.4,
+   "firstMagnet": {
+    "p50": 19.13
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 5,
+    "takenPct": 41.7,
+    "pulledGrabbed": 101,
+    "pulledCaught": 98,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 41.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 88
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "easy/botNeverJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1820,
+    "p50": 1900,
+    "p90": 1980
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.21,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 94.37,
+    "p50": 94.37,
+    "p90": 94.37,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 71.97,
+      "p50": 71.97,
+      "p90": 71.97
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 119,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 2.75,
+   "pulledShare": 51.4,
+   "firstMagnet": {
+    "p50": 4.6
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 11,
+    "takenPct": 91.7,
+    "pulledGrabbed": 188,
+    "pulledCaught": 185,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 48.7
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    72,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "normal/bot0.3": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 2061,
+    "p50": 2065,
+    "p90": 2069
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.36,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 30.34,
+    "p50": 33.82,
+    "p90": 37.3,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.38,
+      "p50": 73.48,
+      "p90": 73.59
+     },
+     "hitsPerEntered": {
+      "tower": 1.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": 0,
+     "cakes": 154,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 1,
+      "ball": 0
+     },
+     "hitsTotal": 1,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.75,
+   "pulledShare": 39.2,
+   "firstMagnet": {
+    "p50": 9.39
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 11,
+    "takenPct": 91.7,
+    "pulledGrabbed": 154,
+    "pulledCaught": 154,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 37.3
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.45,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 3,
+    "blocks": 2,
+    "ball": 0
+   }
+  },
+  "normal/bot0.5": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 2065,
+    "p50": 2125,
+    "p90": 2185
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.36,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.08,
+      "p50": 73.08,
+      "p90": 73.08
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 148.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 3,
+   "pulledShare": 39.8,
+   "firstMagnet": {
+    "p50": 9.39
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 12,
+    "takenPct": 100,
+    "pulledGrabbed": 162,
+    "pulledCaught": 161,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 37.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/bot0.7": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1998,
+    "p50": 2070,
+    "p90": 2142
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.36,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.08,
+      "p50": 73.08,
+      "p90": 73.08
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 144.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 3,
+   "pulledShare": 40.9,
+   "firstMagnet": {
+    "p50": 9.39
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 12,
+    "takenPct": 100,
+    "pulledGrabbed": 162,
+    "pulledCaught": 161,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 38.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/bot0.9": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1874,
+    "p50": 1970,
+    "p90": 2066
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.36,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.08,
+      "p50": 73.08,
+      "p90": 73.08
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 137.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 3,
+   "pulledShare": 43,
+   "firstMagnet": {
+    "p50": 9.39
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 12,
+    "takenPct": 100,
+    "pulledGrabbed": 162,
+    "pulledCaught": 161,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 40.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/bot1": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1827,
+    "p50": 1935,
+    "p90": 2043
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.36,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.08,
+      "p50": 73.08,
+      "p90": 73.08
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 135,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 3,
+   "pulledShare": 43.9,
+   "firstMagnet": {
+    "p50": 9.39
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 12,
+    "takenPct": 100,
+    "pulledGrabbed": 162,
+    "pulledCaught": 161,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 41.6
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/kid4": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 119.26,
+    "p50": 119.6,
+    "p90": 119.94
+   },
+   "score": {
+    "p10": 1232,
+    "p50": 1240,
+    "p90": 1248
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.88,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 30.75,
+    "p50": 36.24,
+    "p90": 41.73,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.35,
+      "p50": 73.35,
+      "p90": 73.35
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1,
+     "jumps": 10.5,
+     "cakes": 88,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 1,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.005,
+   "pulledShare": 51.3,
+   "firstMagnet": {
+    "p50": 9.43
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 8,
+    "takenPct": 66.7,
+    "pulledGrabbed": 117,
+    "pulledCaught": 117,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 47.2
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 98
+   },
+   "reachT": [
+    73.3,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 3,
+    "blocks": 2,
+    "ball": 0
+   }
+  },
+  "normal/kid": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 107.42,
+    "p50": 113.02,
+    "p90": 118.62
+   },
+   "score": {
+    "p10": 1282,
+    "p50": 1290,
+    "p90": 1298
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.83,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 88.02,
+    "p50": 89.69,
+    "p90": 91.36,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.08,
+      "p50": 73.08,
+      "p90": 73.08
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 6,
+     "cakes": 92.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 1.5,
+      "ball": 0
+     },
+     "hitsTotal": 2.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.132,
+   "pulledShare": 56.3,
+   "firstMagnet": {
+    "p50": 20.68
+   },
+   "mag": {
+    "spawned": 11,
+    "taken": 8,
+    "takenPct": 72.7,
+    "pulledGrabbed": 134,
+    "pulledCaught": 134,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 51.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 96
+   },
+   "reachT": [
+    73.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 2,
+    "blocks": 3,
+    "ball": 0
+   }
+  },
+  "normal/kid5": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 50.81,
+    "p50": 59.27,
+    "p90": 67.72
+   },
+   "score": {
+    "p10": 525,
+    "p50": 665,
+    "p90": 805
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 4.47,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 8.11,
+    "p50": 10.35,
+    "p90": 12.59,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.475,
+   "pulledShare": 54.1,
+   "firstMagnet": {
+    "p50": 20.81
+   },
+   "mag": {
+    "spawned": 6,
+    "taken": 3,
+    "takenPct": 50,
+    "pulledGrabbed": 72,
+    "pulledCaught": 72,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 54.1
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 87
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/kidSlow": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 103.02,
+    "p50": 110.57,
+    "p90": 118.13
+   },
+   "score": {
+    "p10": 893,
+    "p50": 1145,
+    "p90": 1397
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 6.32,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 60.28,
+    "p50": 79.49,
+    "p90": 98.7,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.13,
+      "p50": 73.35,
+      "p90": 73.57
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1,
+     "jumps": 14,
+     "cakes": 82,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 1,
+      "ball": 0
+     },
+     "hitsTotal": 2,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.436,
+   "pulledShare": 58.9,
+   "firstMagnet": {
+    "p50": 9.39
+   },
+   "mag": {
+    "spawned": 11,
+    "taken": 9,
+    "takenPct": 81.8,
+    "pulledGrabbed": 125,
+    "pulledCaught": 123,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 53.7
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 70,
+    "spike1sP90": 69
+   },
+   "reachT": [
+    73.35,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 4,
+    "blocks": 2,
+    "ball": 0
+   }
+  },
+  "normal/adult": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1661,
+    "p50": 1665,
+    "p90": 1669
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.57,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 50.42,
+    "p50": 50.42,
+    "p90": 50.42,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.11,
+      "p50": 73.22,
+      "p90": 73.32
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": 0,
+     "cakes": 118,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.5,
+   "pulledShare": 47.3,
+   "firstMagnet": {
+    "p50": 20.68
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 10,
+    "takenPct": 83.3,
+    "pulledGrabbed": 149,
+    "pulledCaught": 148,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 44.4
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 1,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "normal/magChaser": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1630,
+    "p50": 1670,
+    "p90": 1710
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.95,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 43.12,
+    "p50": 43.12,
+    "p90": 43.12,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.11,
+      "p50": 73.22,
+      "p90": 73.32
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": 0,
+     "cakes": 115.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.75,
+   "pulledShare": 47.8,
+   "firstMagnet": {
+    "p50": 20.68
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 11,
+    "takenPct": 91.7,
+    "pulledGrabbed": 151,
+    "pulledCaught": 150,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 44.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.2,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 1,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/spamRandom": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 16.81,
+    "p50": 18.94,
+    "p90": 21.07
+   },
+   "score": {
+    "p10": 85,
+    "p50": 105,
+    "p90": 125
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.16,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 2.66,
+    "p50": 3.57,
+    "p90": 4.47,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 0,
+   "pulledShare": 0,
+   "firstMagnet": {
+    "p50": null
+   },
+   "mag": {
+    "spawned": 2,
+    "taken": 0,
+    "takenPct": 0,
+    "pulledGrabbed": 0,
+    "pulledCaught": 0,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 0
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 29,
+    "spike1sMax": 40,
+    "spike1sP90": 39
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/jumpSpam": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 46.27,
+    "p50": 56.74,
+    "p90": 67.21
+   },
+   "score": {
+    "p10": 194,
+    "p50": 330,
+    "p90": 466
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 6.43,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 8.11,
+    "p50": 10.35,
+    "p90": 12.59,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.117,
+   "pulledShare": 62.1,
+   "firstMagnet": {
+    "p50": 9.52
+   },
+   "mag": {
+    "spawned": 5,
+    "taken": 2,
+    "takenPct": 40,
+    "pulledGrabbed": 41,
+    "pulledCaught": 41,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 62.1
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 60,
+    "spike1sP90": 60
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/zigzag": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 17.32,
+    "p50": 21.7,
+    "p90": 26.08
+   },
+   "score": {
+    "p10": 158,
+    "p50": 230,
+    "p90": 302
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.47,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 5.34,
+    "p50": 7.62,
+    "p90": 9.9,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 0,
+   "pulledShare": 0,
+   "firstMagnet": {
+    "p50": null
+   },
+   "mag": {
+    "spawned": 2,
+    "taken": 0,
+    "takenPct": 0,
+    "pulledGrabbed": 0,
+    "pulledCaught": 0,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 0
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 40,
+    "spike1sP90": 39
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/zigJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 17.32,
+    "p50": 21.7,
+    "p90": 26.08
+   },
+   "score": {
+    "p10": 85,
+    "p50": 105,
+    "p90": 125
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.67,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 5.34,
+    "p50": 7.62,
+    "p90": 9.9,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 0,
+   "pulledShare": 0,
+   "firstMagnet": {
+    "p50": null
+   },
+   "mag": {
+    "spawned": 2,
+    "taken": 0,
+    "takenPct": 0,
+    "pulledGrabbed": 0,
+    "pulledCaught": 0,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 0
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 29,
+    "spike1sMax": 30,
+    "spike1sP90": 29
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/idleMid": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 46.27,
+    "p50": 56.74,
+    "p90": 67.21
+   },
+   "score": {
+    "p10": 360,
+    "p50": 600,
+    "p90": 840
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 6.31,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 8.11,
+    "p50": 10.35,
+    "p90": 12.59,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 1.547,
+   "pulledShare": 47.5,
+   "firstMagnet": {
+    "p50": 9.52
+   },
+   "mag": {
+    "spawned": 5,
+    "taken": 3,
+    "takenPct": 60,
+    "pulledGrabbed": 57,
+    "pulledCaught": 57,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 47.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 70,
+    "spike1sP90": 69
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/idleSide": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 29.7,
+    "p50": 30.99,
+    "p90": 32.28
+   },
+   "score": {
+    "p10": 272,
+    "p50": 280,
+    "p90": 288
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.5,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 2.66,
+    "p50": 3.57,
+    "p90": 4.47,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 1.021,
+   "pulledShare": 14.3,
+   "firstMagnet": {
+    "p50": 9.95
+   },
+   "mag": {
+    "spawned": 4,
+    "taken": 1,
+    "takenPct": 25,
+    "pulledGrabbed": 8,
+    "pulledCaught": 8,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 14.3
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 29,
+    "spike1sMax": 70,
+    "spike1sP90": 69
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "normal/botAlwaysJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1081,
+    "p50": 1205,
+    "p90": 1329
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.36,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 94.37,
+    "p50": 94.37,
+    "p90": 94.37,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.08,
+      "p50": 73.08,
+      "p90": 73.08
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 92,
+     "cakes": 76.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.75,
+   "pulledShare": 40.7,
+   "firstMagnet": {
+    "p50": 21.52
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 7,
+    "takenPct": 58.3,
+    "pulledGrabbed": 90,
+    "pulledCaught": 90,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 37.3
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 96
+   },
+   "reachT": [
+    73.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "normal/botNeverJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 97.43,
+    "p50": 107.47,
+    "p90": 117.51
+   },
+   "score": {
+    "p10": 1679,
+    "p50": 1755,
+    "p90": 1831
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.36,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 78.36,
+    "p50": 86.39,
+    "p90": 94.42,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.08,
+      "p50": 73.08,
+      "p90": 73.08
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 137.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 2.5,
+      "ball": 0
+     },
+     "hitsTotal": 2.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 2.764,
+   "pulledShare": 42.9,
+   "firstMagnet": {
+    "p50": 9.39
+   },
+   "mag": {
+    "spawned": 11,
+    "taken": 10,
+    "takenPct": 90.9,
+    "pulledGrabbed": 142,
+    "pulledCaught": 142,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 40.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.1,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "blocks@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 5,
+    "ball": 0
+   }
+  },
+  "hard/bot0.3": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 88.66,
+    "p50": 102.59,
+    "p90": 116.53
+   },
+   "score": {
+    "p10": 2033,
+    "p50": 2165,
+    "p90": 2297
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 39.24,
+    "p50": 54.52,
+    "p90": 69.81,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.6,
+      "p50": 73.81,
+      "p90": 74.03
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1,
+     "jumps": 0,
+     "cakes": 173,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 1.5,
+      "ball": 0
+     },
+     "hitsTotal": 2,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.659,
+   "pulledShare": 38,
+   "firstMagnet": {
+    "p50": 9.35
+   },
+   "mag": {
+    "spawned": 10,
+    "taken": 9,
+    "takenPct": 90,
+    "pulledGrabbed": 157,
+    "pulledCaught": 157,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 36.3
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 98
+   },
+   "reachT": [
+    73.8,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "blocks@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 3,
+    "blocks": 3,
+    "ball": 0
+   }
+  },
+  "hard/bot0.5": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 2487,
+    "p50": 2595,
+    "p90": 2703
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 60.73,
+    "p50": 60.73,
+    "p90": 60.73,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.58,
+      "p50": 73.69,
+      "p90": 73.79
+     },
+     "hitsPerEntered": {
+      "tower": 0.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": 0,
+     "cakes": 167.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.5,
+   "pulledShare": 33.7,
+   "firstMagnet": {
+    "p50": 9.35
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 10,
+    "takenPct": 83.3,
+    "pulledGrabbed": 168,
+    "pulledCaught": 168,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 32.4
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 100,
+    "spike1sP90": 98
+   },
+   "reachT": [
+    73.65,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 1,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "hard/bot0.7": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 2361,
+    "p50": 2445,
+    "p90": 2529
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 155.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.75,
+   "pulledShare": 31.8,
+   "firstMagnet": {
+    "p50": 20.88
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 7,
+    "takenPct": 58.3,
+    "pulledGrabbed": 149,
+    "pulledCaught": 149,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 30.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 90,
+    "spike1sP90": 89
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/bot0.9": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 2190,
+    "p50": 2310,
+    "p90": 2430
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.18,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 147.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2,
+   "pulledShare": 29.9,
+   "firstMagnet": {
+    "p50": 33.02
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 8,
+    "takenPct": 66.7,
+    "pulledGrabbed": 132,
+    "pulledCaught": 132,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 28.6
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 80,
+    "spike1sP90": 80
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/bot1": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 2021,
+    "p50": 2185,
+    "p90": 2349
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.18,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 137.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.75,
+   "pulledShare": 24.2,
+   "firstMagnet": {
+    "p50": 44.05
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 7,
+    "takenPct": 58.3,
+    "pulledGrabbed": 101,
+    "pulledCaught": 101,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 23.1
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 80,
+    "spike1sP90": 80
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/kid4": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 94.14,
+    "p50": 105.64,
+    "p90": 117.14
+   },
+   "score": {
+    "p10": 1173,
+    "p50": 1345,
+    "p90": 1517
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 3.3,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 29.21,
+    "p50": 38.06,
+    "p90": 46.92,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.85,
+      "p50": 73.95,
+      "p90": 74.05
+     },
+     "hitsPerEntered": {
+      "tower": 1.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": 10.5,
+     "cakes": 105,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 1,
+      "blocks": 1,
+      "ball": 0
+     },
+     "hitsTotal": 2,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.657,
+   "pulledShare": 47.4,
+   "firstMagnet": {
+    "p50": 9.35
+   },
+   "mag": {
+    "spawned": 10,
+    "taken": 6,
+    "takenPct": 60,
+    "pulledGrabbed": 118,
+    "pulledCaught": 118,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 43.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.95,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "blocks@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 5,
+    "blocks": 2,
+    "ball": 0
+   }
+  },
+  "hard/kid": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 105.49,
+    "p50": 111.95,
+    "p90": 118.41
+   },
+   "score": {
+    "p10": 1273,
+    "p50": 1445,
+    "p90": 1617
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.18,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 87.44,
+    "p50": 87.91,
+    "p90": 88.37,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 6,
+     "cakes": 107,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 2,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 2,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.327,
+   "pulledShare": 35.7,
+   "firstMagnet": {
+    "p50": 9.35
+   },
+   "mag": {
+    "spawned": 11,
+    "taken": 5,
+    "takenPct": 45.5,
+    "pulledGrabbed": 96,
+    "pulledCaught": 96,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 33.2
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 98
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 4,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/kid5": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 1,
+   "survival": {
+    "p10": 93.02,
+    "p50": 105.02,
+    "p90": 117.02
+   },
+   "score": {
+    "p10": 1241,
+    "p50": 1245,
+    "p90": 1249
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.71,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 55.37,
+    "p50": 59.66,
+    "p90": 63.95,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.85,
+      "p50": 73.95,
+      "p90": 74.05
+     },
+     "hitsPerEntered": {
+      "tower": 1.5,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": 9.5,
+     "cakes": 97,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 1.5,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 2,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 50
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.5,
+   "pulledShare": 37.1,
+   "firstMagnet": {
+    "p50": 9.35
+   },
+   "mag": {
+    "spawned": 10,
+    "taken": 5,
+    "takenPct": 50,
+    "pulledGrabbed": 85,
+    "pulledCaught": 85,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 34.1
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    73.95,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@noon": 1
+   },
+   "overs": 1,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "hard/kidSlow": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 91.21,
+    "p50": 92.16,
+    "p90": 93.11
+   },
+   "score": {
+    "p10": 864,
+    "p50": 960,
+    "p90": 1056
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 5.83,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 83.12,
+    "p50": 84.12,
+    "p90": 85.12,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 14,
+     "cakes": 77.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 2,
+      "blocks": 1,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 0.981,
+   "pulledShare": 27.9,
+   "firstMagnet": {
+    "p50": 21.48
+   },
+   "mag": {
+    "spawned": 9,
+    "taken": 3,
+    "takenPct": 33.3,
+    "pulledGrabbed": 48,
+    "pulledCaught": 48,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 25
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 80,
+    "spike1sP90": 79
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "blocks@noon": 1,
+    "tower@noon": 1
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 4,
+    "blocks": 2,
+    "ball": 0
+   }
+  },
+  "hard/adult": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1640,
+    "p50": 1760,
+    "p90": 1880
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.18,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": null,
+    "p50": null,
+    "p90": null,
+    "never": 100
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 119,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.5,
+   "pulledShare": 34.6,
+   "firstMagnet": {
+    "p50": 9.35
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 6,
+    "takenPct": 50,
+    "pulledGrabbed": 115,
+    "pulledCaught": 115,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 32.7
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 98
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/magChaser": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1539,
+    "p50": 1615,
+    "p90": 1691
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.18,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 101.78,
+    "p50": 101.78,
+    "p90": 101.78,
+    "never": 50
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 100.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0.5,
+      "ball": 0
+     },
+     "hitsTotal": 0.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1,
+   "pulledShare": 30.4,
+   "firstMagnet": {
+    "p50": 49.09
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 4,
+    "takenPct": 33.3,
+    "pulledGrabbed": 92,
+    "pulledCaught": 92,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 28.5
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 98
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 1,
+    "ball": 0
+   }
+  },
+  "hard/spamRandom": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 24.91,
+    "p50": 25.08,
+    "p90": 25.24
+   },
+   "score": {
+    "p10": 100,
+    "p50": 100,
+    "p90": 100
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 6.03,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 2.59,
+    "p50": 4.27,
+    "p90": 5.95,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 1.206,
+   "pulledShare": 35,
+   "firstMagnet": {
+    "p50": 9.62
+   },
+   "mag": {
+    "spawned": 2,
+    "taken": 1,
+    "takenPct": 50,
+    "pulledGrabbed": 7,
+    "pulledCaught": 7,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 35
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 70,
+    "spike1sP90": 66
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/jumpSpam": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 39.14,
+    "p50": 48.02,
+    "p90": 56.9
+   },
+   "score": {
+    "p10": 266,
+    "p50": 410,
+    "p90": 554
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 6.03,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 6.84,
+    "p50": 8.7,
+    "p90": 10.56,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 2.133,
+   "pulledShare": 65.9,
+   "firstMagnet": {
+    "p50": 9.5
+   },
+   "mag": {
+    "spawned": 5,
+    "taken": 3,
+    "takenPct": 60,
+    "pulledGrabbed": 57,
+    "pulledCaught": 54,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 65.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/zigzag": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 12.37,
+    "p50": 25.23,
+    "p90": 38.09
+   },
+   "score": {
+    "p10": 133,
+    "p50": 345,
+    "p90": 557
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.28,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 4.9,
+    "p50": 8.6,
+    "p90": 12.3,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 4.731,
+   "pulledShare": 31.9,
+   "firstMagnet": {
+    "p50": 8.88
+   },
+   "mag": {
+    "spawned": 3,
+    "taken": 3,
+    "takenPct": 100,
+    "pulledGrabbed": 26,
+    "pulledCaught": 22,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 31.9
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 29,
+    "spike1sMax": 80,
+    "spike1sP90": 77
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/zigJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 12.37,
+    "p50": 25.23,
+    "p90": 38.09
+   },
+   "score": {
+    "p10": 68,
+    "p50": 180,
+    "p90": 292
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.35,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 4.9,
+    "p50": 8.6,
+    "p90": 12.3,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 0.726,
+   "pulledShare": 41.7,
+   "firstMagnet": {
+    "p50": 31.88
+   },
+   "mag": {
+    "spawned": 3,
+    "taken": 1,
+    "takenPct": 33.3,
+    "pulledGrabbed": 15,
+    "pulledCaught": 15,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 41.7
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 29,
+    "spike1sMax": 70,
+    "spike1sP90": 65
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/idleMid": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 39.14,
+    "p50": 48.02,
+    "p90": 56.9
+   },
+   "score": {
+    "p10": 415,
+    "p50": 595,
+    "p90": 775
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 6.01,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 6.84,
+    "p50": 8.7,
+    "p90": 10.56,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 2.133,
+   "pulledShare": 46.2,
+   "firstMagnet": {
+    "p50": 9.48
+   },
+   "mag": {
+    "spawned": 5,
+    "taken": 3,
+    "takenPct": 60,
+    "pulledGrabbed": 58,
+    "pulledCaught": 55,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 46.2
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 100,
+    "spike1sP90": 97
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/idleSide": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 25.14,
+    "p50": 26.2,
+    "p90": 27.26
+   },
+   "score": {
+    "p10": 272,
+    "p50": 280,
+    "p90": 288
+   },
+   "reached": {
+    "ch2": 0,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.97,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 2.26,
+    "p50": 3.02,
+    "p90": 3.78,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 3,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 2,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 0,
+   "pulledShare": 0,
+   "firstMagnet": {
+    "p50": null
+   },
+   "mag": {
+    "spawned": 2,
+    "taken": 0,
+    "takenPct": 0,
+    "pulledGrabbed": 0,
+    "pulledCaught": 0,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 0
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 29,
+    "spike1sMax": 80,
+    "spike1sP90": 80
+   },
+   "reachT": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "tower@dawn": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 6,
+    "blocks": 0,
+    "ball": 0
+   }
+  },
+  "hard/botAlwaysJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 2,
+   "survival": {
+    "p10": 120.02,
+    "p50": 120.02,
+    "p90": 120.02
+   },
+   "score": {
+    "p10": 1359,
+    "p50": 1395,
+    "p90": 1431
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.35,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 80.5,
+    "p50": 92.36,
+    "p90": 104.22,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 92,
+     "cakes": 79,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 1.5,
+      "ball": 0
+     },
+     "hitsTotal": 1.5,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 0
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0.8,
+   "maxApex": 1.05,
+   "magnetsPerMin": 0.5,
+   "pulledShare": 19.7,
+   "firstMagnet": {
+    "p50": 73.56
+   },
+   "mag": {
+    "spawned": 12,
+    "taken": 2,
+    "takenPct": 16.7,
+    "pulledGrabbed": 51,
+    "pulledCaught": 51,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 18.3
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 30,
+    "spike1sMax": 90,
+    "spike1sP90": 88
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {},
+   "overs": 0,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 3,
+    "ball": 0
+   }
+  },
+  "hard/botNeverJump": {
+   "n": 2,
+   "maxT": 120,
+   "survived": 0,
+   "survival": {
+    "p10": 101.89,
+    "p50": 107.13,
+    "p90": 112.36
+   },
+   "score": {
+    "p10": 1975,
+    "p50": 2035,
+    "p90": 2095
+   },
+   "reached": {
+    "ch2": 100,
+    "ch3": 0,
+    "ch4": 0,
+    "ch5": 0
+   },
+   "firstCake": {
+    "p50": 2.18,
+    "never": 0
+   },
+   "firstHit": {
+    "p10": 79.49,
+    "p50": 80.56,
+    "p90": 81.63,
+    "never": 0
+   },
+   "chapters": [
+    {
+     "ch": 1,
+     "entered": 2,
+     "completed": 2,
+     "dur": {
+      "p10": 73.55,
+      "p50": 73.55,
+      "p90": 73.55
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 0,
+      "ball": 0
+     },
+     "hitsTotal": 0,
+     "jumps": 0,
+     "cakes": 147.5,
+     "deaths": 0
+    },
+    {
+     "ch": 2,
+     "entered": 2,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": 0,
+      "blocks": 3,
+      "ball": 0
+     },
+     "hitsTotal": 3,
+     "jumps": null,
+     "cakes": null,
+     "deaths": 100
+    },
+    {
+     "ch": 3,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 4,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 5,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    },
+    {
+     "ch": 6,
+     "entered": 0,
+     "completed": 0,
+     "dur": {
+      "p10": null,
+      "p50": null,
+      "p90": null
+     },
+     "hitsPerEntered": {
+      "tower": null,
+      "blocks": null,
+      "ball": null
+     },
+     "hitsTotal": 0,
+     "jumps": null,
+     "cakes": null,
+     "deaths": null
+    }
+   ],
+   "maxAir": 0,
+   "maxApex": 0,
+   "magnetsPerMin": 1.95,
+   "pulledShare": 28.2,
+   "firstMagnet": {
+    "p50": 33.02
+   },
+   "mag": {
+    "spawned": 10,
+    "taken": 7,
+    "takenPct": 70,
+    "pulledGrabbed": 109,
+    "pulledCaught": 109,
+    "pulledLost": 0,
+    "failsafe": 0,
+    "pulledScoreShare": 26.8
+   },
+   "stability": {
+    "nan": 0,
+    "maxObjs": 31,
+    "spike1sMax": 80,
+    "spike1sP90": 80
+   },
+   "reachT": [
+    73.5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "deathBy": {
+    "blocks@noon": 2
+   },
+   "overs": 2,
+   "hitsByCause": {
+    "tower": 0,
+    "blocks": 6,
+    "ball": 0
+   }
+  }
+ },
+ "skill1Hits": [],
+ "kidEasy": [
+  {
+   "seed": 1,
+   "reached": 2,
+   "survival": 120.02,
+   "hits": [
+    "87.18s tower ch2"
+   ]
+  },
+  {
+   "seed": 2,
+   "reached": 2,
+   "survival": 120.02,
+   "hits": [
+    "85.77s tower ch2",
+    "111.32s tower ch2"
+   ]
+  }
+ ]
+}

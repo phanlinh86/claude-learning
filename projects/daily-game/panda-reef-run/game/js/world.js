@@ -57,7 +57,7 @@
  *                             it is ≥ 18.9 u/s, i.e. never binding — kept harmlessly so a darker zone could return
  *   lightBlend 3 s .......... light/vis/lantern ease from the previous level's end values
  *   lanternAt 0.5, lanternRamp [0.5, 0.68] … sunset progress where the head-lamp is lit and eases to full
- *   heroHalfW 0.28 u, heroH 0.7 u, hitZPad 0.2 u … collision box (a high pufferfish can pass over Suki)
+ *   heroHalfW 0.28 u, heroH 0.7 u, hitZPad 0.15 u (playtest 2026-12-22; log top 0.36 u) … collision box (a high pufferfish can pass over Suki)
  *   ballSpeed 1.2–1.8 u/s ... pufferfish sideways drift (+10 % per zone after 2); ballWake 1.5–3 s (wakes when z < speed·wake)
  *   ballV 2.35 u/s, ballKick 1.2, ballRest 0.6 … bounce under the water g: wakes with a hop (1.2·ballV = 0.30 u),
  *                             restitution 0.6, never below ballV → steady hop 0.21 u (same heights as the fork, slower
@@ -80,7 +80,7 @@
  *   magnetAccel 60 u/s², magnetSpeedAdd 10 u/s … steering acceleration cap and world-frame speed cap (speed + 10):
  *                             a believable "tug", no teleport (≤ 0.2 u per sub-step)
  *   magnetGain 12 /s ........ how quickly the velocity turns toward the desired one (under the accel cap)
- *   magnetSwirl 3 u/s, magnetLift 1.2 u/s … sideways swirl (outward first, fading inside 3 u) and a small upward arc
+ *   magnetSwirl 1.5 u/s, magnetLift 2.2 u/s (playtest 2026-12-22: fewer cakes pulled through towers) … sideways swirl (outward first, fading inside 3 u) and a small upward arc
  *                             (fading inside 1–5 u) so the paths curve in like a whirlpool, not straight lines
  */
 (function (SR) {
@@ -100,13 +100,13 @@
     maxSpeed: 13,
     visReact: 0.45, visPad: 2,
     lightBlend: 3, lanternAt: 0.5, lanternRamp: [0.5, 0.68],
-    heroHalfW: 0.28, heroH: 0.7, hitZPad: 0.2,
+    heroHalfW: 0.28, heroH: 0.7, hitZPad: 0.15,
     cakePoints: 10, comboEvery: 10, levelBonus: 100,
     ballSpeed: [1.2, 1.8], ballWake: [1.5, 3.0], ballV: 2.35, ballKick: 1.2, ballRest: 0.6,
     goal: { easy: 410, normal: 530, hard: 640 },
     magnetEvery: [18, 25], magnetFirst: [8, 12], magnetSpawnZ: 30, magnetSafe: 3, magnetAfter: 1.2, magnetWarn: 1.5,
     magnetReach: 9, magnetCatch: 0.35, magnetClose: [6, 18], magnetCloseK: 3,
-    magnetAccel: 60, magnetSpeedAdd: 10, magnetGain: 12, magnetSwirl: 3, magnetLift: 1.2,
+    magnetAccel: 60, magnetSpeedAdd: 10, magnetGain: 12, magnetSwirl: 1.5, magnetLift: 2.2,
     difficulty: {
       easy:   { hearts: 6, speed: 5.5, react: 1.35, magnetDur: 9 },
       normal: { hearts: 3, speed: 7.0, react: 0.8,  magnetDur: 7 },
@@ -130,7 +130,7 @@
     // kinds: tower = coral tower / sponge stack, blocks = barnacle log, ball = pufferfish, cake, magnet (box like a cake)
     kinds: {
       tower:  { h: 1.6,  w: 0.34, d: 0.3 },
-      blocks: { h: 0.42, w: 0.44, d: 0.18 },
+      blocks: { h: 0.36, w: 0.44, d: 0.18 },   // collision top a little under the art (0.42): kinder log jumps (playtest 2026-12-22)
       ball:   { h: 0.62, w: 0.28, d: 0.28, r: 0.31 },
       cake:   { h: 0.3,  w: 0.22, d: 0.2 },
       magnet: { h: 0.3,  w: 0.22, d: 0.2 }
@@ -636,7 +636,7 @@
   World.prototype._magnetSpawn = function () {
     var C = CONFIG;
     if (this.phase !== 'play') return;
-    var v = M.max(this.speed, 1), rem = this._magNext - this.playT;
+    var v = M.max(this.speed, this._targetSpeed(), 1), rem = this._magNext - this.playT;   // plan with the target speed: at the start speed is still ramping (playtest 2026-12-22)
     if (v * rem > C.magnetSpawnZ) return;
     if (this._magnetObj()) return;
     if (this.magnet && this.magnet.t > rem - 0.5) { this._magNext += 1; return; }   // would arrive while one is active

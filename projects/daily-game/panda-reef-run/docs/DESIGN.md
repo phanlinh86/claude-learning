@@ -158,3 +158,15 @@ strings (92); night — slow music box with bubble pops (72). Crossfade on chang
 ## 8. Mobile
 Same platform layer as the fork: swipe on threshold crossing (≥ 24 css px within 350 ms), taps by thirds, safe areas, kid-proofing,
 `visibilitychange`, home-screen manifest + icons, `shared/daily-mobile/apply.py` (Volume + Score Card).
+
+## 9. Changes after build and QA (2026-12-22)
+- Mechanics (MECHANICS.md): `jumpV` 5.25 / `g` 13.125 (apex 1.05 u, air 0.8 s), `ballV` 2.35, `speedK` 1/1/1/0.95, magnet keys
+  (`magnetFirst`, `magnetSpawnZ`, `magnetSafe`, `magnetAfter`, `magnetClose`, `magnetAccel`, `magnetGain`, …); the magnet lane must also
+  stay clear for speed·1.2 s after it.
+- Playtest: `hitZPad` 0.15, `kinds.blocks.h` 0.36 (log art unchanged), `magnetSwirl` 1.5, `magnetLift` 2.2; the first magnet is planned
+  with the target speed (it arrived at 4.8 s on Easy).
+- Renderer: big texts stack (`_bigText`); pulled catches → one running "+N", 2 sparks on the ring, every 3rd flies to the HUD; no combo
+  text during a magnet; the taken magnet is a flyer to the HUD magnet pill; pickup ring 1.5 u around Suki; pulled cakes wobble
+  (0.35·sin rot); ring = back/front half-ellipse strokes + 14 sparks + warn pulse, also around a custom hero; landscape hint at banner
+  top + 38, level bonus above the banner; path-edge shells (`divider` 70 %, x ±1.48); the dawn hint also on a fresh run.
+- Art: pearls on the party-table prop (not cupcakes), chocolate frosting `#94603c`, a bold white rim on the magnet bubble.

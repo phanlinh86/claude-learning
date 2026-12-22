@@ -403,21 +403,16 @@ function props(b) {
       g += segs.map(([x0, y0, x1, y1, w]) => stk(`M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`, gl, w)).join('');
       g += segs.filter(s => s[5] === 0).map(s => circ(s[2], s[3], 6, 'url(#ct)') + circ(s[2], s[3], 2.2, '#f2fffb')).join('');
     } else {
-      // two-tier cupcake stand with small, muted cupcakes (scenery, not pickups)
+      // two-tier party stand with pearls (scenery, never pickup-like)
       const plate = L('#eef0f4'), po = out(L('#b8c0cc'));
-      const mini = (x, y, cup, fr, top) => {
-        let s = pth(`M${f(x - 6)} ${f(y - 10)}L${f(x + 6)} ${f(y - 10)}L${f(x + 4.6)} ${f(y)}L${f(x - 4.6)} ${f(y)}Z`, muted(cup), SO(out(muted(cup)), 1.3));
-        s += stk(`M${f(x - 2)} ${f(y - 9)}L${f(x - 1.6)} ${f(y - 1)}M${f(x + 2)} ${f(y - 9)}L${f(x + 1.6)} ${f(y - 1)}`, dk(muted(cup), 0.2), 0.9);
-        s += pth(`M${f(x - 7.5)} ${f(y - 10)}C${f(x - 8)} ${f(y - 16)} ${f(x - 3)} ${f(y - 20)} ${f(x)} ${f(y - 21)}C${f(x + 3)} ${f(y - 20)} ${f(x + 8)} ${f(y - 16)} ${f(x + 7.5)} ${f(y - 10)}Z`, muted(fr), SO(out(muted(fr)), 1.3));
-        s += circ(x, y - 22.5, 2.4, muted(top), SO(out(muted(top)), 0.9));
-        return s;
-      };
+      // pearls on the stand, not cupcakes: tiny cupcakes here were mistaken for pickups (visual QA 2026-12-22)
+      const mini = (x, y, c) => circ(x, y - 7, 6.5, c, SO(out(c), 1.3)) + circ(x - 2.2, y - 9.4, 1.9, '#ffffff', op(0.85));
       g += ell(80, 148, 12, 3, plate, SO(po, 1.6)) + rrect(77.5, 120, 5, 28, 2.4, plate, SO(po, 1.6));
       g += ell(80, 121, 32, 5, plate, SO(po, 1.8));
-      g += mini(58, 119, '#6fd3b8', '#ff9ec7', '#e8384f') + mini(102, 119, '#ffc247', '#7a4a2e', '#ff8a3d');
+      g += mini(58, 119, '#f4f0ff') + mini(102, 119, '#ffe9f0');
       g += rrect(77.5, 96, 5, 24, 2.4, plate, SO(po, 1.6)) + ell(80, 97, 18, 3.6, plate, SO(po, 1.6));
-      g += mini(80, 119, '#a98bf0', '#fff7f0', '#ff9ec7');
-      g += mini(80, 95, '#6fd3b8', '#fff7f0', '#e8384f');
+      g += mini(80, 119, '#eef6ff');
+      g += mini(80, 95, '#f6eefe');
       g += ell(68, 120, 6, 1.2, '#ffffff', op(0.6));
     }
     g += scallop(124, 138, 13, shellC, shellO, -10);

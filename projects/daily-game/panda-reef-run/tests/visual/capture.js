@@ -1,10 +1,10 @@
-// Visual QA capture for Suki's Dino Cake Dash (day → night twist): every screen at 3 sizes, every time of day at
-// early / mid / late progress (dawn mist lifting, noon, sunset dimming + the lantern lighting, night), staged obstacle
-// rows to judge "seen early enough", the level change (nest gate, crossfade, banner), motion contact sheets (run cycle,
-// lane-change lean, jump, bumps on rock / log / puffball, cake pickup flyer), custom pictures and greyscale /
-// deuteranopia / protanopia checks of cakes vs trail. Report-only: writes PNGs to tests/out/visual/ (gitignored).
+// Visual QA capture for Suki's Cupcake Reef (magnet twist): every screen at 3 sizes (incl. the title bot demo), every
+// time of day (natural + staged rows), the level change (party arch, crossfade, banner, hint), the MAGNET (object
+// approaching, pickup, mid-pull sheet, warn blink, end), motion contact sheets (swim cycle, swim-hop, bumps on coral /
+// sponge / log / pufferfish, pufferfish bounce), HUD crops per time of day at phone size, custom pictures via
+// setInputFiles on Change Pictures, and deuteranopia / protanopia / greyscale checks. Report-only: PNGs to tests/out/visual/.
 // Run:  node tests/visual/capture.js [group...]
-// groups: screens tod change motion custom cvd   (default: all; cvd uses the tod_* shots)
+// groups: screens tod change magnet motion hud props custom juice cvd   (default: all; cvd uses tod_* and magnet_* shots)
 //
 // The game is frozen with SR.debug.setSpeed(0) and advanced by hand with fixed 1/120 s steps (Game.step +
 // Renderer.update), then drawn synchronously, so every frame is deterministic for the seed.
@@ -14,11 +14,11 @@ const GAME = 'file://' + path.resolve(__dirname, '../../game/index.html');
 const OUT = path.resolve(__dirname, '../out/visual'); fs.mkdirSync(OUT, { recursive: true });
 const want = process.argv.slice(2); const on = g => !want.length || want.includes(g);
 
-// device profiles (all DPR 2). `safe` = simulated safe-area insets in CSS px (Chromium has no env(safe-area-inset-*)).
+// device profiles (desktop DPR 2, phones DPR 3). `safe` = simulated safe-area insets in CSS px (Chromium has no env(safe-area-inset-*)).
 const DEV = {
   desk:   { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2, safe: [0, 0, 0, 0] },
-  phoneL: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, safe: [0, 47, 21, 47], notch: 'landscape' },
-  phone:  { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, safe: [47, 0, 34, 0], notch: 'portrait' }
+  phoneL: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, safe: [0, 47, 21, 47], notch: 'landscape' },
+  phone:  { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, safe: [47, 0, 34, 0], notch: 'portrait' }
 };
 const errs = [];
 let browser;
@@ -136,6 +136,7 @@ const STAGE = `const w = SR.Game.world; w.objects.length = 0; w.hero.invuln = 0;
     const p = await open(dev);
     await p.waitForTimeout(2500);
     await shot(p, `screen_${dev}_title`);
+    await p.waitForTimeout(4000); await shot(p, `screen_${dev}_title_later`);
     for (const [id, nm] of [['scrHow', 'how'], ['scrSettings', 'settings'], ['scrCustom', 'custom']]) {
       await p.evaluate(i => SR.UI.open(i, 'scrTitle'), id); await p.waitForTimeout(500);
       await p.screenshot({ path: path.join(OUT, `screen_${dev}_${nm}.png`) });
@@ -178,18 +179,18 @@ const STAGE = `const w = SR.Game.world; w.objects.length = 0; w.hero.invuln = 0;
     await p.context().close();
   }
 
-  // ---------------------------------------------------------------- level change: nest gate, crossfade, banner, lantern pop
+  // ---------------------------------------------------------------- level change: party arch, crossfade, banner, lantern pop
   if (on('change')) for (const dev of ['desk', 'phone', 'phoneL']) {
     const p = await open(dev);
     await freezePlay(p, { bot: 1 });
     for (const from of [0, 2]) {   // dawn → noon and sunset → night
       await p.evaluate(l => { SR.debug.gotoLevel(l); __adv(3); const w = SR.Game.world; w.levelDist = w.goal - 22; w.endS = w.dist + 22; w.levelT = 99; __clear(); __quiet(); }, from);
-      for (const [z, nm] of [[20, 'gate_far'], [10, 'gate_mid'], [4, 'gate_near'], [1.2, 'gate_through']]) {
+      for (const [z, nm] of [[20, 'arch_far'], [10, 'arch_mid'], [4, 'arch_near'], [1.2, 'arch_through']]) {
         await p.evaluate(zz => { const w = SR.Game.world; __adv(5, () => w.endS == null || w.endS - w.dist <= zz); }, z);
         await shot(p, `change${from}_${dev}_${nm}`);
       }
       await p.evaluate(l => { const w = SR.Game.world; __adv(3, () => w.level > l); }, from);
-      for (const [t, nm] of [[0.05, 't0.05'], [0.3, 't0.35'], [0.35, 't0.7'], [0.5, 't1.2'], [1.3, 't2.5'], [0.6, 't3.1']]) {
+      for (const [t, nm] of [[0.05, 't0.05'], [0.3, 't0.35'], [0.35, 't0.7'], [0.5, 't1.2'], [1.3, 't2.5'], [0.6, 't3.1'], [0.5, 't3.6_hint']]) {
         await p.evaluate(s => __adv(s), t); await shot(p, `change${from}_${dev}_xfade_${nm}`);
       }
     }
@@ -202,6 +203,74 @@ const STAGE = `const w = SR.Game.world; w.objects.length = 0; w.hero.invuln = 0;
     await p.context().close();
   }
 
+  // ---------------------------------------------------------------- the MAGNET: approach, pickup, pull, warn, end
+  if (on('magnet')) for (const dev of ['desk', 'phoneL', 'phone']) {
+    const p = await open(dev);
+    await freezePlay(p);
+    for (const lv of (dev === 'desk' ? [0, 3] : [1])) {
+      const tag = `magnet_${dev}_z${lv}`;
+      await p.evaluate(l => { SR.debug.gotoLevel(l); __adv(3.5); __progress(0.3); __clear(); __quiet(); const w = SR.Game.world; w.hero.invuln = 0;
+        w.spawn('magnet', 0, 14);
+        for (let i = 0; i < 6; i++) { w.spawn('cake', -1, 17 + i * 1.0, { variant: i % 3 }); w.spawn('cake', 1, 18 + i * 1.0, { variant: (i + 1) % 3 }); w.spawn('cake', 0, 19 + i * 1.1, { variant: (i + 2) % 3 }); }
+        w.spawn('tower', -1, 10, { variant: 0 }); w.spawn('tower', 1, 12, { variant: 1 }); __adv(0.02); }, lv);
+      await shot(p, tag + '_approach_far');
+      await p.evaluate(() => { const w = SR.Game.world; __adv(5, () => { const m = w.objects.find(o => o.kind === 'magnet'); return !m || m.z < 4; }); __quiet(); });
+      await shot(p, tag + '_approach_near');
+      await p.evaluate(() => { const w = SR.Game.world; __adv(3, () => !!w.magnet); __adv(0.05); });
+      await shot(p, tag + '_pickup');
+      // mid-pull contact sheet (wide crop around Suki and the lanes)
+      const frames = [], labels = [];
+      for (let i = 0; i < 12; i++) {
+        frames.push(await p.evaluate(() => { __draw(); const R = SR.Game.renderer; return __grab([0, R.horizonY - 20, R.VW, R.VH - R.horizonY + 20], 420); }));
+        labels.push(Math.round(i * 80) + 'ms after pickup');
+        await p.evaluate(() => __adv(0.08));
+      }
+      save(tag + '_pull_sheet', await p.evaluate(([f, l, t]) => __sheet(f, 4, l, t), [frames, labels, 'Magnet pull, 80 ms steps']));
+      await p.evaluate(() => { __quiet(); }); await shot(p, tag + '_pull_mid');
+      // warn blink: jump to t = 1.2 s left, capture both blink phases
+      await p.evaluate(() => { const w = SR.Game.world, m = w.magnet; if (m) { m.t = 1.3; } __adv(0.05); __quiet(); });
+      const wf = [], wl = [];
+      for (let i = 0; i < 6; i++) {
+        wf.push(await p.evaluate(() => { __draw(); return __grab(null, 520); })); wl.push('warn +' + i * 60 + 'ms'); await p.evaluate(() => __adv(0.06));
+      }
+      save(tag + '_warn_sheet', await p.evaluate(([f, l, t]) => __sheet(f, 3, l, t), [wf, wl, 'Magnet warn blink (last 1.5 s)']));
+      await p.evaluate(() => { const w = SR.Game.world; __adv(3, () => !w.magnet); __adv(0.1); __quiet(); });
+      await shot(p, tag + '_end');
+    }
+    // giveMagnet in the middle of a dense natural row (bot on), several cakes in flight
+    await p.evaluate(() => { SR.debug.gotoLevel(2); __adv(3.5); __progress(0.5); SR.debug.setBot(true, 1); __adv(1);
+      const w = SR.Game.world; for (let i = 0; i < 8; i++) { w.spawn('cake', -1, 3 + i * 0.8, { variant: i % 3 }); w.spawn('cake', 1, 3.4 + i * 0.8, { variant: (i + 1) % 3 }); }
+      SR.debug.giveMagnet(); __adv(0.35); __quiet(); });
+    await shot(p, `magnet_${dev}_swarm`);
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- HUD per time of day at phone size (+ magnet pill)
+  if (on('hud')) for (const dev of ['phoneL', 'phone']) {
+    const p = await open(dev);
+    await freezePlay(p, { bot: 0.95 });
+    for (const lv of [0, 1, 2, 3]) {
+      await p.evaluate(l => { SR.debug.gotoLevel(l); __adv(3.5); __progress(l === 2 ? 0.9 : 0.5); __adv(0.5); SR.debug.giveMagnet(); __adv(0.6); __quiet(); const w = SR.Game.world; w.cakes = 128; w.score = 12340; }, lv);
+      await shot(p, `hud_${dev}_z${lv}`);
+    }
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- the party-table prop (tiny cupcakes) next to real cupcakes
+  if (on('props')) {
+    const p = await open('phoneL');
+    await freezePlay(p);
+    for (const lv of [0, 1, 2, 3]) {
+      await p.evaluate(l => { SR.debug.gotoLevel(l); __adv(3.5); __clear(); __quiet(); }, lv);
+      // find a frame where a prop_3 is near; scan forward
+      await p.evaluate(() => { const R = SR.Game.renderer, w = SR.Game.world;
+        __adv(20, () => { const its = R._items(R.camX()); return its.some(it => it.t === 'prop' && it.idx === 3 && it.z > 3 && it.z < 7); });
+        __clear(); for (let i = 0; i < 4; i++) w.spawn('cake', i % 2 ? 1 : -1, 4 + i * 1.2, { variant: i % 3 }); __adv(0.02); __quiet(); });
+      await shot(p, `props_phoneL_z${lv}`);
+    }
+    await p.context().close();
+  }
+
   // ---------------------------------------------------------------- motion contact sheets
   if (on('motion')) for (const lvSet of [[1, 'noon'], [3, 'night']]) {
     const [lv, ln] = lvSet;
@@ -209,65 +278,86 @@ const STAGE = `const w = SR.Game.world; w.objects.length = 0; w.hero.invuln = 0;
     await freezePlay(p);
     await p.evaluate(l => { SR.debug.gotoLevel(l); __adv(4); __clear(); __quiet(); __progress(0.5); }, lv);
     const reset = 'const w = SR.Game.world, h = w.hero; __clear(); h.invuln = 0; w.hearts = 3; __quiet();';
-    await motion(p, `motion_${ln}_run`, `Run cycle (${ln}), 40 ms`, new Function(reset), { n: 16, dt: 0.04 });
+    await motion(p, `motion_${ln}_swim`, `Swim cycle (${ln}), 40 ms`, new Function(reset), { n: 16, dt: 0.04 });
     await motion(p, `motion_${ln}_lane_change`, `Lane change centre -> left (lean), ${ln}, 50 ms`, new Function(reset + 'SR.debug.move(-1);'), { n: 16, dt: 0.05, rect: 'wide', outW: 260 });
     await p.evaluate(() => __adv(1));
-    await motion(p, `motion_${ln}_jump`, `Jump arc (${ln}), 70 ms`, new Function(reset + 'SR.debug.jump();'), { n: 18, dt: 0.07, cols: 9 });
+    await motion(p, `motion_${ln}_hop`, `Swim-hop arc (${ln}), 60 ms`, new Function(reset + 'SR.debug.jump();'), { n: 18, dt: 0.06, cols: 9 });
     await p.evaluate(() => __adv(1));
-    await motion(p, `motion_${ln}_bump_rock`, `Bump into a rock stack (ouch), ${ln}, 60 ms`, new Function(reset + 'w.spawn("tower", Math.round(h.x), 2.4, {variant: 0});'), { n: 16, rect: 'wide', outW: 260 });
+    await motion(p, `motion_${ln}_bump_coral`, `Bump into a coral tower, ${ln}, 60 ms`, new Function(reset + 'w.spawn("tower", Math.round(h.x), 2.4, {variant: 0});'), { n: 16, rect: 'wide', outW: 260 });
     await p.evaluate(() => __adv(2.5));
-    await motion(p, `motion_${ln}_bump_log`, `Bump into a log (no jump), ${ln}, 60 ms`, new Function(reset + 'w.spawn("blocks", Math.round(h.x), 2.4);'), { n: 16, rect: 'wide', outW: 260 });
+    await motion(p, `motion_${ln}_bump_sponge`, `Bump into a sponge stack, ${ln}, 60 ms`, new Function(reset + 'w.spawn("tower", Math.round(h.x), 2.4, {variant: 1});'), { n: 16, rect: 'wide', outW: 260 });
     await p.evaluate(() => __adv(2.5));
-    await motion(p, `motion_${ln}_bump_puffball`, `Puffball rolls into Suki, ${ln}, 60 ms`, new Function(reset + 'w.spawn("ball", Math.round(h.x), 2.6, {vx: 0, y: 0, vy: 0});'), { n: 16, rect: 'wide', outW: 260 });
+    await motion(p, `motion_${ln}_bump_log`, `Bump into a barnacle log (no hop), ${ln}, 60 ms`, new Function(reset + 'w.spawn("blocks", Math.round(h.x), 2.4);'), { n: 16, rect: 'wide', outW: 260 });
     await p.evaluate(() => __adv(2.5));
-    await motion(p, `motion_${ln}_jump_log`, `Jump over a log, ${ln}, 60 ms`, new Function(reset + 'w.spawn("blocks", Math.round(h.x), 3.6); SR.debug.jump();'), { n: 16, rect: 'wide', outW: 260 });
-    await motion(p, `motion_${ln}_cakes`, `Cake pickup -> flyer to the HUD counter, ${ln}, 60 ms`, new Function(reset + 'for (let i=0;i<4;i++) w.spawn("cake", Math.round(h.x), 1.5 + i*0.9, {variant:i%3});'), { n: 16, rect: null, outW: 320 });
+    await motion(p, `motion_${ln}_bump_puffer`, `Pufferfish into Suki, ${ln}, 60 ms`, new Function(reset + 'w.spawn("ball", Math.round(h.x), 2.6, {vx: 0, y: 0, vy: 0});'), { n: 16, rect: 'wide', outW: 260 });
+    await p.evaluate(() => __adv(2.5));
+    await motion(p, `motion_${ln}_hop_log`, `Swim-hop over a log, ${ln}, 60 ms`, new Function(reset + 'w.spawn("blocks", Math.round(h.x), 3.6); SR.debug.jump();'), { n: 16, rect: 'wide', outW: 260 });
+    await motion(p, `motion_${ln}_cakes`, `Cupcake pickup -> flyer to the HUD counter, ${ln}, 60 ms`, new Function(reset + 'for (let i=0;i<4;i++) w.spawn("cake", Math.round(h.x), 1.5 + i*0.9, {variant:i%3});'), { n: 16, rect: null, outW: 320 });
     if (lv === 1) {
       await p.evaluate(() => SR.debug.gotoLevel(2)); await p.evaluate(() => { __adv(3.5); __clear(); __quiet(); __progress(0.4); });
-      await motion(p, 'motion_sunset_ball', 'Puffball bouncing across (sunset), shadow on the floor, 100 ms', new Function(reset + 'w.spawn("ball", 1, 11, {vx: -1.5}); h.x = h.prevX = -1; h.lane = -1;'), { n: 18, dt: 0.1, cols: 6, rect: null, outW: 420 });
+      await motion(p, 'motion_sunset_puffer', 'Pufferfish bouncing across (sunset), shadow on the floor, 100 ms', new Function(reset + 'w.spawn("ball", 1, 11, {vx: -1.5}); h.x = h.prevX = -1; h.lane = -1;'), { n: 18, dt: 0.1, cols: 6, rect: null, outW: 420 });
       await motion(p, 'motion_happy', 'Happy (level done) pose, 80 ms', new Function(reset + 'h.mood = "happy"; h.moodT = 1.2;'), { n: 16, dt: 0.08 });
     }
     await p.context().close();
   }
 
-  // ---------------------------------------------------------------- custom pictures
+  // ---------------------------------------------------------------- custom pictures through the real UI (setInputFiles)
   if (on('custom')) for (const dev of ['desk', 'phone']) {
     const p = await open(dev);
-    await p.evaluate(async () => {
-      const mk = (w, h, draw) => new Promise(r => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); c.toBlob(b => r(new File([b], 'x.png', { type: 'image/png' })), 'image/png'); });
-      const photo = await mk(800, 600, (g, w, h) => {   // a "photo" of a puppy-ish face on a busy garden
-        const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#3a6b35'); gr.addColorStop(1, '#c9d66b'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 40; i++) { g.fillStyle = `hsl(${i * 37 % 360},50%,${40 + i % 30}%)`; g.fillRect((i * 97) % w, (i * 53) % h, 60, 40); }
-        g.fillStyle = '#8b5a2b'; g.beginPath(); g.ellipse(400, 320, 200, 180, 0, 0, 7); g.fill();
-        g.fillStyle = '#5a3a1e'; g.beginPath(); g.ellipse(250, 180, 60, 100, -0.4, 0, 7); g.ellipse(550, 180, 60, 100, 0.4, 0, 7); g.fill();
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(330, 290, 30, 0, 7); g.arc(470, 290, 30, 0, 7); g.fill();
-        g.fillStyle = '#111'; g.beginPath(); g.arc(335, 295, 15, 0, 7); g.arc(475, 295, 15, 0, 7); g.arc(400, 380, 25, 0, 7); g.fill();
+    const files = await p.evaluate(async () => {
+      const mk = (w, h, type, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c.toDataURL(type, 0.85); };
+      const face = mk(400, 400, 'image/png', (g) => {   // a simple round face on transparent
+        g.fillStyle = '#f2c48d'; g.strokeStyle = '#8a5a2b'; g.lineWidth = 10; g.beginPath(); g.arc(200, 210, 160, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#5a3a1e'; g.beginPath(); g.arc(140, 180, 22, 0, 7); g.arc(260, 180, 22, 0, 7); g.fill();
+        g.strokeStyle = '#c0392b'; g.lineWidth = 12; g.beginPath(); g.arc(200, 240, 70, 0.2, Math.PI - 0.2); g.stroke();
+        g.fillStyle = '#6b3d1f'; g.beginPath(); g.ellipse(200, 70, 140, 50, 0, Math.PI, 0); g.fill();
       });
-      const cut = await mk(300, 300, (g) => {   // a dark-ish object as the cake (worst case for night readability)
-        g.fillStyle = '#7a3e9d'; g.strokeStyle = '#3d1a52'; g.lineWidth = 12;
-        g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 60 : 135; g.lineTo(150 + r * Math.cos(a), 155 + r * Math.sin(a)); } g.closePath(); g.fill(); g.stroke();
+      const land = mk(1600, 900, 'image/jpeg', (g, w, h) => {   // a landscape photo: sky, hills, sun, a lake
+        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4f8fd6'); gr.addColorStop(0.55, '#cde7f7'); gr.addColorStop(0.56, '#4c8c3a'); gr.addColorStop(1, '#2d5a26'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(1250, 180, 90, 0, 7); g.fill();
+        g.fillStyle = '#3f6e35'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(i * 320 + 100, 520, 260, 120, 0, Math.PI, 0); g.fill(); }
+        g.fillStyle = '#ffffff'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(200 + i * 290, 110 + (i % 2) * 60, 90, 30, 0, 0, 7); g.fill(); }
+        g.fillStyle = '#3b7fb8'; g.beginPath(); g.ellipse(800, 760, 420, 70, 0, 0, 7); g.fill();
       });
-      const bg = await mk(1600, 900, (g, w, h) => {
-        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1d4e89'); gr.addColorStop(0.6, '#f79256'); gr.addColorStop(1, '#2d6a4f'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#183a37'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(i * 150, h); g.lineTo(i * 150 + 75, h * 0.45 + (i % 3) * 60); g.lineTo(i * 150 + 150, h); g.fill(); }
-        g.fillStyle = '#fff6'; g.beginPath(); g.arc(1200, 200, 90, 0, 7); g.fill();
-      });
-      await SR.Assets.setCustom('hero', photo);
-      await SR.Assets.setCustom('cake', cut);
-      for (const s of ['bg_dawn', 'bg_noon', 'bg_sunset', 'bg_night']) await SR.Assets.setCustom(s, bg);
-      SR.Game.picturesChanged();
+      return { face, land };
     });
-    await p.evaluate(() => SR.UI.open('scrCustom', 'scrTitle')); await p.waitForTimeout(600);
+    const tmp = path.join(OUT, '_tmp'); fs.mkdirSync(tmp, { recursive: true });
+    const fp = path.join(tmp, 'face.png'), lp = path.join(tmp, 'landscape.jpg');
+    fs.writeFileSync(fp, Buffer.from(files.face.split(',')[1], 'base64')); fs.writeFileSync(lp, Buffer.from(files.land.split(',')[1], 'base64'));
+    await p.evaluate(() => SR.UI.open('scrCustom', 'scrTitle')); await p.waitForTimeout(500);
+    const slotOrder = ['hero', 'cake', 'bg_dawn', 'bg_noon', 'bg_sunset', 'bg_night'];
+    for (let i = 0; i < slotOrder.length; i++) {
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser').catch(() => null), p.locator('#slotGrid .slot').nth(i).locator('[data-act=pick]').click()]);
+      const f = i < 2 ? fp : lp;
+      if (chooser) await chooser.setFiles(f); else await p.setInputFiles('#filePick', f);
+      await p.waitForTimeout(700);
+    }
     await p.screenshot({ path: path.join(OUT, `custom_${dev}_screen.png`) });
+    await p.evaluate(() => { const el = document.querySelector('#scrCustom .panel'); if (el) el.scrollTop = 1e5; }); await p.waitForTimeout(200);
+    await p.screenshot({ path: path.join(OUT, `custom_${dev}_screen_scrolled.png`) });
     await p.evaluate(() => SR.UI.show('scrTitle'));
     await freezePlay(p, { bot: 0.95 });
     for (const [lv, pr, nm] of [[0, 0.1, 'dawn'], [1, 0.5, 'noon'], [2, 0.8, 'sunset'], [3, 0.5, 'night']]) {
       await p.evaluate(([l, pp, s]) => { SR.debug.gotoLevel(l); __adv(3.5); __progress(pp); SR.debug.setBot(false); new Function(s)(); __adv(0.05); __quiet(); }, [lv, pr, STAGE]);
       await shot(p, `custom_${dev}_play_${nm}`);
     }
+    await p.evaluate(() => { SR.debug.giveMagnet(); const w = SR.Game.world; for (let i = 0; i < 6; i++) w.spawn('cake', i % 2 ? 1 : -1, 3 + i, { variant: i % 3 }); __adv(0.4); __quiet(); });
+    await shot(p, `custom_${dev}_play_night_magnet`);
     await p.evaluate(() => { SR.debug.jump(); __adv(0.3); });
     await shot(p, `custom_${dev}_play_night_jump`);
     await p.evaluate(() => { SR.Assets.SLOTS.forEach(s => SR.Assets.clearCustom && SR.Assets.clearCustom(s.id)); SR.Game.picturesChanged(); });
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- juice texts during a magnet pull (no __quiet)
+  if (on('juice')) for (const dev of ['desk', 'phone', 'phoneL']) {
+    const p = await open(dev);
+    await freezePlay(p);
+    await p.evaluate(() => { SR.debug.gotoLevel(1); __adv(3.5); __progress(0.4); __clear(); __quiet(); const w = SR.Game.world;
+      for (let i = 0; i < 6; i++) { w.spawn('cake', -1, 3 + i, { variant: i % 3 }); w.spawn('cake', 1, 3.5 + i, { variant: (i + 1) % 3 }); w.spawn('cake', 0, 4 + i, { variant: (i + 2) % 3 }); }
+      SR.debug.giveMagnet(); __adv(0.7); });
+    await shot(p, `juice_${dev}_pull_texts`);
+    await p.evaluate(() => __adv(0.3)); await shot(p, `juice_${dev}_pull_texts2`);
     await p.context().close();
   }
 
@@ -279,7 +369,7 @@ const STAGE = `const w = SR.Game.world; w.objects.length = 0; w.hero.invuln = 0;
       prot: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
       gray: [0.299, 0.587, 0.114, 0.299, 0.587, 0.114, 0.299, 0.587, 0.114]
     };
-    const srcs = fs.readdirSync(OUT).filter(f => /^tod\d_p\d\d_(desk|phone)_staged\.png$/.test(f) && /tod0_p05|tod1_p50|tod2_p95|tod3_p50/.test(f));
+    const srcs = fs.readdirSync(OUT).filter(f => (/^tod\d_p\d\d_(desk|phone)_staged\.png$/.test(f) && /tod0_p05|tod1_p50|tod2_p95|tod3_p50/.test(f)) || /^magnet_desk_z\d_(approach_near|pull_mid)\.png$/.test(f) || /^magnet_phone_swarm\.png$/.test(f));
     for (const f of srcs) {
       const data = 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, f)).toString('base64');
       const out = await p.evaluate(async ([src, M]) => {

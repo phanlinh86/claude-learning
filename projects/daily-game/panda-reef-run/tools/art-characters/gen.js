@@ -202,7 +202,7 @@ const CAKES = [
     f: ['#fff7f0', '#e9d8d2', '#8a6a7a', '#ffffff'] },
   { cup: [40, 54, 21, 16], c: ['#ffc247', '#e09a1c', '#8a5a0a', '#ffe39a'],
     fr: smooth([[8, 42], [8, 33], [15, 24], [25, 19], [32, 18], [39, 19], [49, 24], [56, 33], [56, 42], [50, 46], [44, 42], [38, 46], [32, 43], [26, 46], [20, 42], [14, 46]]),
-    f: ['#7a4a2e', '#5a321c', '#3a1e10', '#a8714c'] },
+    f: ['#94603c', '#6e4126', '#3a1e10', '#c48d63'] },   // lighter chocolate: reads at a distance (visual QA)
 ];
 function cupcake(k, id) {
   const A = CAKES[k], [top, bot, hwT, hwB] = A.cup, cup = cupPath(top, bot, hwT, hwB);
@@ -257,7 +257,7 @@ function magnet() {
     P(`M${x - 3.5},12 L${x - 3.5},17`, st('#ffffff', 2)) + P(`M${x + 3.5},12 L${x + 3.5},17.5`, st('#a9b4c2', 2));
   s += '</g>';
   // bubble rim + highlight arc + sparkles
-  s += Ci(32, 32, 28, st('#ffffff', 2.4) + ' opacity="0.6"') + P('M12,22 A22,22 0 0 1 26,9', st('#ffffff', 3.4) + ' opacity="0.9"') +
+  s += Ci(32, 32, 28.4, st('#7a8aa0', 1.2) + ' opacity="0.7"') + Ci(32, 32, 27, st('#ffffff', 3.2) + ' opacity="0.95"') + P('M12,22 A22,22 0 0 1 26,9', st('#ffffff', 3.4) + ' opacity="0.9"') +
     Ci(15, 29, 1.8, 'fill="#ffffff" opacity="0.9"') + sparkle(50, 50, 4, '#ffffff') + sparkle(52, 14, 2.6, '#ffffff');
   return s;
 }

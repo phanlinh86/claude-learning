@@ -1,9 +1,9 @@
-// Mobile functional QA (essentials) for the iPhone / iPad platform layer of Suki's Dino Cake Dash.
+// Mobile functional QA (essentials) for the iPhone / iPad platform layer of Suki's Cupcake Reef.
 // Real touch (CDP Input.dispatchTouchEvent + page.touchscreen) in isMobile/hasTouch contexts. Covers what tests/e2e/mobile.js
 // does not: first-touch audio unlock, menu taps (How to Play / Settings / Change Pictures) that never start or steer, ghost
 // clicks, kid-proofing (pinch / double-tap / long-press blocked, panels still scroll), a finger that starts on the HUD,
 // two fingers at once, touchcancel, rotation with a finger down, visibilitychange pause + audio suspend/resume, a bot run
-// at ×8 through every time of day (light / vis / lantern), manifest + icons + iOS meta tags, zero console errors.
+// at ×8 through every time of day (light / vis 36 / head-lamp) that also picks up magnets, manifest + icons + iOS meta tags, zero console errors.
 // Usage: node tests/e2e/mobile_qa.js [--quick]   (--quick = 10 s bot runs)  → PASS/FAIL lines, exit 1 on any FAIL.
 // (adapted from ../hedgehog-moon-pop/tests/e2e/mobile_qa.js)
 const { chromium } = require('playwright');
@@ -149,8 +149,9 @@ const st = p => p.evaluate(() => { const w = SR.debug.world; return { lanes: w.s
     });
     const t0 = Date.now(); let z = 0;
     while (Date.now() - t0 < BOT_MS) { await sleep(BOT_MS / 4); await p.evaluate(z => SR.debug.gotoLevel(z), ++z % 4); await sleep(300);
-      { const lw = await p.evaluate(() => ({ z: SR.debug.world.zone, l: SR.debug.world.light, v: SR.debug.world.vis, n: SR.debug.world.lantern })); const exp = [[0.78, 20, 0], [1, 36, 0], [0.95, 34, 0], [0.32, 18, 1]][lw.z]; check(`${name}: level ${lw.z + 1} snaps light ${exp[0]} / vis ${exp[1]} / lantern ${exp[2]}`, Math.abs(lw.l - exp[0]) < 0.05 && Math.abs(lw.v - exp[1]) < 1.5 && Math.abs(lw.n - exp[2]) < 0.1, lw); } await p.screenshot({ path: `${OUT}/${name}_bot_${z}.png` }); }
-    const dr = await p.evaluate(() => ({ lv: window._lv, hearts: SR.debug.world.hearts, mode: SR.debug.mode, err: SR.debug.stats.errors, parts: SR.debug.weather.particles.length }));
+      { const lw = await p.evaluate(() => ({ z: SR.debug.world.zone, l: SR.debug.world.light, v: SR.debug.world.vis, n: SR.debug.world.lantern })); const exp = [[0.85, 36, 0], [1, 36, 0], [0.95, 36, 0], [0.6, 36, 1]][lw.z]; check(`${name}: level ${lw.z + 1} snaps light ${exp[0]} / vis ${exp[1]} / head-lamp ${exp[2]}`, Math.abs(lw.l - exp[0]) < 0.05 && lw.v === 36 && Math.abs(lw.n - exp[2]) < 0.1, lw); } await p.screenshot({ path: `${OUT}/${name}_bot_${z}.png` }); }
+    const dr = await p.evaluate(() => ({ lv: window._lv, hearts: SR.debug.world.hearts, mode: SR.debug.mode, err: SR.debug.stats.errors, parts: SR.debug.weather.particles.length, magnets: SR.debug.world.stats.magnets, pulled: SR.debug.world.stats.pulled, magObjs: SR.debug.world.objects.filter(o => o.kind === 'magnet').length }));
+    check(`${name}: bot ×8 picks up magnets (stats.magnets ≥ 1) and never has more than one magnet on the track`, dr.magnets >= 1 && dr.magObjs <= 1 ? true : (QUICK ? 'warn' : false), { magnets: dr.magnets, pulled: dr.pulled, magObjs: dr.magObjs });
     check(`${name}: bot ×8 visits every level (dawn/noon/sunset/night), still playing, particles < 160`, [0, 1, 2, 3].every(z => z === 0 || dr.lv.includes(z)) && dr.mode === 'playing' && dr.parts < 160, dr);
     check(`${name}: no console / runtime errors`, p._errs.length === 0 && dr.err.length === 0, p._errs.concat(dr.err).slice(0, 3));
     await ctx.close();

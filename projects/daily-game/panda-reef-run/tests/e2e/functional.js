@@ -1,5 +1,6 @@
-// Functional QA suite for Suki's Dino Cake Dash (lane runner, twist = day → night visibility: world.light / vis / lantern).
-// Run:  node tests/e2e/functional.js [--quick] [--only=boot,menus,input,scoring,light,best,lifecycle,focus,settings,storage,pictures,layout,soak]
+// Functional QA suite for Suki's Cupcake Reef (3-lane reef runner; twist = the MAGNET power-up that pulls cupcakes from all
+// lanes; the light of the day is ambience only: vis is a constant 36 u, no haze; head-lamp from mid-sunset).
+// Run:  node tests/e2e/functional.js [--quick] [--only=boot,menus,input,scoring,light,magnet,best,lifecycle,focus,settings,storage,pictures,layout,soak,wrapper]
 //   --quick: shorter soak runs (≈ 35 s instead of 75 s, still one full day) and fewer layout sizes.
 // Prints PASS / FAIL / WARN per check and exits non-zero when any check FAILs.
 // Screenshots + results.json go to tests/out/functional/ (gitignored).
@@ -118,14 +119,15 @@ async function waitToast(p, re, ms = 6000) {
   return 'NO MATCH, last toast: ' + last;
 }
 
-// DESIGN §4.4 / §5.1: times of day — light [start,end], vis [start,end] (u), lantern [start,end]; gk = 1 everywhere
+// DESIGN §4.4 / §5.1, MECHANICS §2: times of day — light [start,end], vis (constant 36 u), lantern (head-lamp) [start,end]; gk 1
 const TOD = [
-  { name: 'Misty Dawn', label: 'Misty', light: [0.78, 1.0], vis: [20, 34], lantern: [0, 0] },
-  { name: 'Sunny Noon', label: 'Clear', light: [1.0, 1.0], vis: [36, 36], lantern: [0, 0] },
-  { name: 'Golden Sunset', label: 'Dimming', light: [0.95, 0.55], vis: [34, 24], lantern: [0, 1] },
-  { name: 'Starry Night', label: 'Lantern', light: [0.32, 0.32], vis: [18, 18], lantern: [1, 1] }
+  { name: 'Rosy Dawn', label: 'Dawn', light: [0.85, 1.0], vis: [36, 36], lantern: [0, 0], hint: 'Swipe to change lanes! Grab the magnet!' },
+  { name: 'Sunny Noon', label: 'Noon', light: [1.0, 1.0], vis: [36, 36], lantern: [0, 0], hint: 'Swim-hop over the barnacle logs!' },
+  { name: 'Golden Sunset', label: 'Sunset', light: [0.95, 0.72], vis: [36, 36], lantern: [0, 1], hint: 'Pufferfish bounce across. Hop or swim round!' },
+  { name: 'Glowing Night', label: 'Night', light: [0.6, 0.6], vis: [36, 36], lantern: [1, 1], hint: 'Follow the glowing cupcakes!' }
 ];
-const JUMP = { apex: 1.01, air: 0.66 };   // gk 1 (MECHANICS §1)
+const JUMP = { apex: 1.05, air: 0.80 };   // the floaty swim-hop (MECHANICS §1: jumpV 5.25, g 13.125)
+const MAGDUR = { easy: 9, normal: 7, hard: 6 };   // DESIGN §5.1
 
 // ============================================================================================ groups
 const groups = {};
@@ -134,7 +136,7 @@ groups.boot = async () => {
   const G = 'boot';
   const { page: p, context } = await open('?seed=7');
   check(G, 'boots into the title screen', (await mode(p)) === 'title' && (await ui(p)) === 'scrTitle');
-  check(G, 'namespace window.SR with debug hooks', await ev(p, () => ['world', 'weather', 'mode', 'stats', 'getState', 'setSpeed', 'startGame', 'setBot', 'setAutoRestart', 'gotoLevel', 'move', 'jump'].every(k => k in SR.debug)));
+  check(G, 'namespace window.SR with debug hooks', await ev(p, () => ['world', 'weather', 'mode', 'stats', 'getState', 'setSpeed', 'startGame', 'setBot', 'setAutoRestart', 'gotoLevel', 'move', 'jump', 'giveMagnet'].every(k => k in SR.debug)));
   const d0 = (await st(p)).dist; await sleep(2500);
   const s1 = await st(p);
   const bot = await ev(p, () => !!SR.Game.bot);
@@ -142,12 +144,17 @@ groups.boot = async () => {
   check(G, 'title demo: Suki changes lanes / jumps by herself', s1.stats.lanes > 0 || s1.stats.jumps > 0, s1.stats);
   check(G, 'HUD hidden on title', await ev(p, () => document.getElementById('hud').classList.contains('hidden')));
   check(G, 'Play button focused (Enter/Space ready)', await ev(p, () => document.activeElement && document.activeElement.id === 'btnPlay'));
-  check(G, 'title starts at Misty Dawn, gk 1, lantern off, mist (vis < 36)', s1.zone === 0 && Math.abs(s1.gk - 1) < 1e-9 && s1.lantern === 0 && s1.vis >= 20 && s1.vis < 36 && s1.light >= 0.78 && s1.light <= 1, { zone: s1.zone, gk: s1.gk, light: s1.light, vis: s1.vis, lantern: s1.lantern });
+  check(G, 'title starts at Rosy Dawn, gk 1, head-lamp off, no haze (vis = 36)', s1.zone === 0 && Math.abs(s1.gk - 1) < 1e-9 && s1.lantern === 0 && s1.vis === 36 && s1.light >= 0.85 - 1e-6 && s1.light <= 1, { zone: s1.zone, gk: s1.gk, light: s1.light, vis: s1.vis, lantern: s1.lantern });
+  check(G, 'getState exposes magnet (null) and stats.magnets / stats.pulled', s1.magnet === null && 'magnets' in s1.stats && 'pulled' in s1.stats, { magnet: s1.magnet, stats: s1.stats });
   check(G, 'title demo is silent (no sfx in title mode)', await ev(p, () => SR.Game.mode === 'title' && !SR.Audio._musicPlaying));
-  check(G, 'page title / no fork names in the DOM', await ev(p, () => /Suki/.test(document.title) && !/Otto|otter|acorn|gravity|biome/i.test(document.body.innerText)), await ev(p, () => document.title));
+  check(G, 'page title is "Suki\'s Cupcake Reef"', await ev(p, () => document.title === "Suki's Cupcake Reef"), await ev(p, () => document.title));
+  { const leftovers = await ev(p, () => (document.getElementById('stage').textContent.match(/Tansy|dino|\begg|fox|Misty|Starry|lantern|Sleepy|Otto|otter|acorn|gravity|biome|mist\b/gi) || []));
+    check(G, 'no fork words in any screen (Tansy / dino / egg / fox / Misty / Starry / lantern / Sleepy …)', leftovers.length === 0, leftovers); }
+  { const meta = await ev(p, () => ({ app: (document.querySelector('meta[name=apple-mobile-web-app-title]') || {}).content, desc: (document.querySelector('meta[name=description]') || {}).content || '' }));
+    check(G, 'iOS app title + description are this game\'s (no fork names)', meta.app === 'Cupcake Reef' && /panda/i.test(meta.desc) && !/fox|dino|egg|Tansy/i.test(meta.desc), meta); }
   const imgs = await ev(p, () => Object.keys(SR.Assets.files).filter(k => !/^(noon|sunset|night)_/.test(k) && !SR.Assets.img[k]));
   check(G, 'all first-screen art loaded (suki_*, cake_*, tod_*, log, puffball, dawn)', imgs.length === 0, imgs);
-  check(G, 'asset table uses this game\'s names (tod_0..3, log, puffball; no grav_/blocks/ball)', await ev(p, () => { const k = Object.keys(SR.Assets.files), f = Object.values(SR.Assets.files).join(' '); return [0, 1, 2, 3].every(i => k.includes('tod_' + i)) && /log\.svg/.test(f) && /puffball\.svg/.test(f) && !/grav_|blocks\.svg|\/ball\.svg/.test(f); }));
+  check(G, 'asset table uses this game\'s names (tod_0..3, log, puffball, magnet, cake_0..2; no grav_/blocks/ball/egg)', await ev(p, () => { const k = Object.keys(SR.Assets.files), f = Object.values(SR.Assets.files).join(' '); return [0, 1, 2, 3].every(i => k.includes('tod_' + i)) && [0, 1, 2].every(i => k.includes('cake_' + i)) && k.includes('magnet') && /log\.svg/.test(f) && /puffball\.svg/.test(f) && /magnet\.svg/.test(f) && !/grav_|blocks\.svg|\/ball\.svg|egg/.test(f); }), await ev(p, () => Object.keys(SR.Assets.files).join(',')));
   await p.waitForFunction(() => SR.Assets.restDone, null, { timeout: 10000 }).catch(() => {});
   const later = await ev(p, () => Object.keys(SR.Assets.files).filter(k => !SR.Assets.img[k]));
   check(G, 'noon / sunset / night art streams in after the title', later.length === 0, later);
@@ -171,7 +178,8 @@ groups.menus = async () => {
     check(G, `back button on ${scr} returns to title`, (await ui(p)) === 'scrTitle');
   }
   const how = await ev(p, () => document.getElementById('scrHow').textContent);
-  check(G, 'How to Play explains lanes, cakes, jump, mist / night / lantern (no fork leftovers)', /lane/i.test(how) && /cake/i.test(how) && /jump/i.test(how) && /mist/i.test(how) && /lantern/i.test(how) && /night/i.test(how) && !/Otto|acorn|gravity|biome|pillow|foam|block/i.test(how), how.slice(0, 120));
+  check(G, 'How to Play explains lanes, cupcakes, swim-hop, magnet, the 4 times of day (no fork leftovers)', /lane/i.test(how) && /cupcake/i.test(how) && /swim-hop/i.test(how) && /magnet/i.test(how) && /Rosy Dawn/.test(how) && /Glowing Night/.test(how) && !/Otto|acorn|gravity|biome|pillow|foam|block|egg|lantern|mist|fox|dino/i.test(how), how.replace(/\s+/g, ' ').slice(0, 200));
+  check(G, 'How to Play shows the magnet picture', await ev(p, () => !![...document.querySelectorAll('#scrHow img')].find(i => /magnet\.svg/.test(i.src) && i.naturalWidth > 0)));
   check(G, 'Quit button hidden in the browser', await ev(p, () => document.getElementById('btnQuit').classList.contains('hidden')));
   await p.keyboard.press('Escape'); await sleep(100);
   check(G, 'Esc on title does nothing', (await ui(p)) === 'scrTitle' && (await mode(p)) === 'title');
@@ -211,10 +219,10 @@ groups.menus = async () => {
 
   await p.click('#btnPlay'); await sleep(300); await sandbox(p);
   await forceGameOver(p);
-  check(G, 'game over screen shows ("Sleepy time")', (await ui(p)) === 'scrOver' && /Sleepy time/.test(await ev(p, () => document.querySelector('#scrOver h2').textContent)));
+  check(G, 'game over screen shows ("The party can wait a little!")', (await ui(p)) === 'scrOver' && /The party can wait a little!/.test(await ev(p, () => document.querySelector('#scrOver h2').textContent)), await ev(p, () => document.querySelector('#scrOver h2').textContent));
   check(G, 'music stopped on game over', (await ev(p, () => SR.Audio._musicPlaying)) === false);
   const stats = await ev(p, () => document.getElementById('overStats').textContent);
-  check(G, 'game over stats: cakes, streak, jumps, longest jump, reached time of day', /Cakes/.test(stats) && /streak/.test(stats) && /Longest jump/.test(stats) && /Reached: Misty Dawn/.test(stats), stats);
+  check(G, 'game over stats: cupcakes, streak, magnets, swim-hops, longest hop, reached time of day', /Cupcakes/.test(stats) && /streak/.test(stats) && /Magnets: 0/.test(stats) && /Swim-hops/.test(stats) && /Longest hop/.test(stats) && /Reached: Rosy Dawn/.test(stats), stats);
   check(G, 'Score Card button added by extras.js', await ev(p, () => !!document.getElementById('btnScoreCard')));
   await p.screenshot({ path: OUT + '/menu_over.png' });
   await p.keyboard.press('Escape'); await sleep(100);
@@ -229,7 +237,7 @@ groups.menus = async () => {
   // Change Pictures from title has 6 slots
   await p.click('#btnCustomize'); await sleep(150);
   { const names = await ev(p, () => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent).join('|'));
-    check(G, 'Change Pictures shows 6 slots (Suki, Cake, 4 times of day)', names === 'Suki|Cake|Misty Dawn|Sunny Noon|Golden Sunset|Starry Night', names); }
+    check(G, 'Change Pictures shows 6 slots (Suki, Cupcake, 4 times of day)', names === 'Suki|Cupcake|Rosy Dawn|Sunny Noon|Golden Sunset|Glowing Night', names); }
   await p.keyboard.press('Escape');
   const e = await allErrors(p); check(G, 'no console errors in menus', e.length === 0, e);
   await context.close();
@@ -342,9 +350,9 @@ groups.input = async () => {
   await p.keyboard.down('Space'); for (let i = 0; i < 20; i++) { await sleep(40); await p.keyboard.down('Space'); } await p.keyboard.up('Space');
   await sleep(900);
   check(G, 'held Space (auto-repeat) jumps only once', (await st(p)).stats.jumps - j0 === 1, (await st(p)).stats.jumps - j0);
-  // a jump pressed shortly before landing is buffered (airtime 0.66 s at gk 1 → press at ≈ 0.56 s)
+  // a jump pressed shortly before landing is buffered (swim-hop airtime 0.80 s, jumpBuffer 0.15 s → press at ≈ 0.70 s)
   await ground(p);
-  await p.keyboard.press('Space'); await p.waitForFunction(() => SR.debug.world.hero.airT > 0.55 && !SR.debug.world.hero.onGround, null, { timeout: 2000 }).catch(() => {});
+  await p.keyboard.press('Space'); await p.waitForFunction(() => SR.debug.world.hero.airT > 0.69 && !SR.debug.world.hero.onGround, null, { timeout: 2000, polling: 'raf' }).catch(() => {});
   const jb = (await st(p)).stats.jumps; await p.keyboard.press('Space'); await sleep(400);
   check(G, 'jump pressed just before landing is buffered (fires on landing)', (await st(p)).stats.jumps === jb + 1, (await st(p)).stats.jumps - jb);
   await sleep(900);
@@ -474,7 +482,7 @@ groups.scoring = async () => {
   await sleep(150);
   s1 = await st(p);
   const lu = await events(p, 'levelUp');
-  check(G, 'level changes at the goal (Misty Dawn → Sunny Noon)', s1.level === 1 && s1.zone === 1, s1.level);
+  check(G, 'level changes at the goal (Rosy Dawn → Sunny Noon)', s1.level === 1 && s1.zone === 1, s1.level);
   check(G, 'a new level gives a heart back (heartGain event)', s1.hearts === Math.min(s0.maxHearts, s0.hearts + 1) && (await events(p, 'heartGain')).length === 1, { h0: s0.hearts, h1: s1.hearts });
   check(G, 'level bonus 100 × zone × day (level 1 → +100)', lu.length === 1 && lu[0].bonus === 100 && s1.score - s0.score >= 100, lu);
   check(G, 'happy mood on a new level', s1.hero.mood === 'happy', s1.hero.mood);
@@ -536,63 +544,53 @@ groups.scoring = async () => {
 groups.light = async () => {
   const G = 'light';
   const near = (a, b, e = 1e-3) => Math.abs(a - b) <= e;
-  // 1) headless worlds in the page: the DESIGN §5.1 table at progress 0 and 1, every time of day
+  // 1) headless worlds in the page: the MECHANICS §2 table at progress 0 and 1, every time of day; vis is a constant 36 u
   const { page: p0, context: c0 } = await open('?mute=1&seed=7');
   const tab = await ev(p0, () => [0, 1, 2, 3].map(z => {
     const W = SR.World, w = new W({ seed: 1, difficulty: 'normal', level: z });
-    const s0 = { light: w.light, vis: w.vis, lantern: w.lantern, gk: w.gk, tod: w.tod };
-    const e = W.lightCurve(z, 1);
-    return { s0, e };
+    return { s0: { light: w.light, vis: w.vis, lantern: w.lantern, gk: w.gk, tod: w.tod }, e: W.lightCurve(z, 1) };
   }));
   for (let z = 0; z < 4; z++) {
     const T = TOD[z], t = tab[z];
-    check(G, `L${z + 1} ${T.name}: start light ${T.light[0]} / vis ${T.vis[0]} / lantern ${T.lantern[0]} (gk 1, tod ${z})`, near(t.s0.light, T.light[0]) && near(t.s0.vis, T.vis[0]) && near(t.s0.lantern, T.lantern[0]) && t.s0.gk === 1 && near(t.s0.tod, z), t.s0);
-    check(G, `L${z + 1} ${T.name}: end light ${T.light[1]} / vis ${T.vis[1]} / lantern ${T.lantern[1]}`, near(t.e.light, T.light[1]) && near(t.e.vis, T.vis[1]) && near(t.e.lantern, T.lantern[1]), t.e);
+    check(G, `L${z + 1} ${T.name}: start light ${T.light[0]} / vis 36 / head-lamp ${T.lantern[0]} (gk 1, tod ${z})`, near(t.s0.light, T.light[0]) && t.s0.vis === 36 && near(t.s0.lantern, T.lantern[0]) && t.s0.gk === 1 && near(t.s0.tod, z), t.s0);
+    check(G, `L${z + 1} ${T.name}: end light ${T.light[1]} / vis 36 / head-lamp ${T.lantern[1]}`, near(t.e.light, T.light[1]) && t.e.vis === 36 && near(t.e.lantern, T.lantern[1]), t.e);
   }
-  // monotonic curves (dawn brightens + mist lifts; sunset darkens + vis shrinks + lantern only grows)
   const mono = await ev(p0, () => {
     const out = {}; for (let z = 0; z < 4; z++) { const xs = []; for (let i = 0; i <= 50; i++) xs.push(SR.World.lightCurve(z, i / 50)); out[z] = xs; }
     const inc = (a, k) => a.every((c, i) => !i || c[k] >= a[i - 1][k] - 1e-9), dec = (a, k) => a.every((c, i) => !i || c[k] <= a[i - 1][k] + 1e-9);
     const firstLit = out[2].findIndex(c => c.lantern > 0);
-    return { dawn: inc(out[0], 'light') && inc(out[0], 'vis'), sunset: dec(out[2], 'light') && dec(out[2], 'vis') && inc(out[2], 'lantern'), firstLit: firstLit / 50, full: out[2].findIndex(c => c.lantern >= 0.999) / 50 };
+    return { dawn: inc(out[0], 'light'), sunset: dec(out[2], 'light') && inc(out[2], 'lantern'), visConst: Object.values(out).every(a => a.every(c => c.vis === 36)), minLight: Math.min(...Object.values(out).flat().map(c => c.light)), firstLit: firstLit / 50, full: out[2].findIndex(c => c.lantern >= 0.999) / 50 };
   });
-  check(G, 'dawn: light rises and the mist lifts monotonically; sunset: dims, vis shrinks, lantern only grows', mono.dawn && mono.sunset, mono);
-  check(G, 'sunset lantern starts lighting at progress ≈ 0.5 and is full by ≈ 0.68', mono.firstLit > 0.48 && mono.firstLit <= 0.54 && mono.full >= 0.66 && mono.full <= 0.72, mono);
-  // fairness: every obstacle visible for ≥ react + 0.45 s at every difficulty, loop ≤ 3 and progress
-  const fair = await ev(p0, () => {
-    const W = SR.World, C = W.CONFIG, bad = [];
-    for (const d of ['easy', 'normal', 'hard']) for (let loop = 0; loop <= 3; loop++) for (let z = 0; z < 4; z++) {
-      const w = new W({ seed: 1, difficulty: d, level: loop * 4 + z });
-      for (let i = 0; i <= 20; i++) {
-        const p = i / 20, v = w._speedFor(z, loop, p), vis = Math.min(W.lightCurve(z, p).vis, z ? W.lightCurve(z - 1, 1).vis : W.lightCurve(3, 1).vis);
-        if (vis < v * (C.difficulty[d].react + 0.45) + 2 - 1e-6) bad.push([d, loop, z, p, +v.toFixed(2), +vis.toFixed(1)]);
-      }
-    }
-    return bad;
-  });
-  check(G, 'fairness: vis ≥ speed·(react + 0.45) + 2 at every difficulty / day ≤ 4 / progress (incl. the 3 s blend)', fair.length === 0, fair.slice(0, 5));
+  check(G, 'vis = 36 u at every progress of every time of day (the visibility twist is gone)', mono.visConst, mono);
+  check(G, 'dawn brightens, sunset dims monotonically; the head-lamp only grows', mono.dawn && mono.sunset, mono);
+  check(G, 'never darker than light 0.6 (darkness overlay ≤ 0.4: cosy, never scary)', mono.minLight >= 0.6 - 1e-6, mono.minLight);
+  check(G, 'sunset head-lamp starts at progress ≈ 0.5 and is full by ≈ 0.68', mono.firstLit > 0.48 && mono.firstLit <= 0.54 && mono.full >= 0.66 && mono.full <= 0.72, mono);
   await c0.close();
 
-  // 2) the live game per time of day (?level=N snaps): state, renderer, HUD label, music, jump, fade at vis
+  // 2) the live game per time of day (?level=N snaps): state, renderer, HUD label, banner, hint, music, swim-hop, no fade before 36
   for (let z = 0; z < 4; z++) {
     const T = TOD[z];
     const { page: p, context } = await open(`?mute=1&seed=7&autostart=1&diff=normal&level=${z}`);
-    await spyEvents(p); await sandbox(p); await sleep(400);
+    await spyEvents(p); await sandbox(p);
     await ev(p, () => {
       window._txt = []; const proto = CanvasRenderingContext2D.prototype, o = proto.fillText;
-      proto.fillText = function (s, ...a) { if (window._txt.length < 4000) window._txt.push(String(s)); return o.call(this, s, ...a); };
+      proto.fillText = function (s, ...a) { if (window._txt.length < 20000) window._txt.push(String(s)); return o.call(this, s, ...a); };
     });
-    await sleep(300);
+    await sleep(700);
     const s = await st(p);
-    check(G, `L${z + 1}: getState exposes light / vis / lantern / tod = start values`, near(s.light, T.light[0], 0.02) && near(s.vis, T.vis[0], 0.4) && near(s.lantern, T.lantern[0], 0.02) && s.tod >= z && s.tod < z + 0.05, { light: s.light, vis: s.vis, lantern: s.lantern, tod: s.tod });
+    check(G, `L${z + 1}: getState light / vis 36 / head-lamp / tod = start values`, near(s.light, T.light[0], 0.02) && s.vis === 36 && near(s.lantern, T.lantern[0], 0.02) && s.tod >= z && s.tod < z + 0.05, { light: s.light, vis: s.vis, lantern: s.lantern, tod: s.tod });
     check(G, `L${z + 1}: renderer, weather and music on time of day ${z}`, await ev(p, z => SR.Game.renderer.vis.cur === z && SR.Audio.zone === z, z));
     const txt = await ev(p, () => window._txt.slice());
     check(G, `L${z + 1}: HUD says "Level ${z + 1} · ${T.label}"`, txt.includes(`Level ${z + 1} · ${T.label}`), [...new Set(txt)].filter(t => /Level/.test(t)).slice(0, 4));
     check(G, `L${z + 1}: banner "Level ${z + 1}" + "${T.name}"`, txt.includes(`Level ${z + 1}`) && txt.includes(T.name), [...new Set(txt)].slice(0, 12));
-    // things beyond vis are not drawn; the last 6 u fade in
-    const fd = await ev(p, () => { const R = SR.Game.renderer, V = SR.debug.world.vis; return { V, beyond: R.fade(V + 0.2), edge: R.fade(V - 3), near: R.fade(Math.max(0, V - 6.2)) }; });
-    check(G, `L${z + 1}: objects beyond vis (${fd.V.toFixed(1)} u) are invisible, fade over the last 5–6 u`, fd.beyond === 0 && fd.edge > 0.2 && fd.edge < 0.8 && fd.near === 1, fd);
-    // jump physics: gk 1 everywhere
+    check(G, `L${z + 1}: ZONE_INFO hint is "${T.hint}"`, await ev(p, z => SR.Renderer.ZONE_INFO[z].hint, z) === T.hint, await ev(p, z => SR.Renderer.ZONE_INFO[z].hint, z));
+    if (z === 0) {   // the hint waits for the level banner (it shows once banner.t > 2.4 s)
+      await sleep(2600);
+      const t2 = await ev(p, () => window._txt.slice(-600));
+      check(G, `L1: the dawn hint "${T.hint}" is shown at the start of a run (after the banner) — the only in-game intro of the magnet`, (t2.includes(T.hint) || (T.name === 'Rosy Dawn' && t2.includes('Use ← → to change lanes! Grab the magnet!'))), [...new Set(t2)].slice(0, 16));
+    }
+    const fd = await ev(p, () => { const R = SR.Game.renderer; return { V: SR.debug.world.vis, z30: R.fade(30), z31: R.fade(31), z34: R.fade(34), beyond: R.fade(36.2) }; });
+    check(G, `L${z + 1}: no distance haze — full alpha to 31 u, the usual 5 u draw-distance fade to 36`, fd.V === 36 && fd.z30 === 1 && fd.z31 === 1 && fd.z34 > 0.2 && fd.z34 < 0.6 && fd.beyond === 0, fd);
     const meas = [];
     for (let i = 0; i < 2; i++) {
       await ground(p); await clearEvents(p);
@@ -602,24 +600,23 @@ groups.light = async () => {
       await sleep(150);
     }
     const apex = meas.reduce((a, m) => a + m[0], 0) / Math.max(1, meas.length), air = meas.reduce((a, m) => a + m[1], 0) / Math.max(1, meas.length);
-    check(G, `L${z + 1}: jump apex ${apex.toFixed(2)} u / airtime ${air.toFixed(2)} s ≈ ${JUMP.apex} / ${JUMP.air} (gk 1, no gravity twist)`, meas.length === 2 && Math.abs(apex - JUMP.apex) < 0.04 && Math.abs(air - JUMP.air) < 0.03, meas);
-    check(G, `L${z + 1}: no 'gravity' events any more`, (await events(p, 'gravity')).length === 0);
+    check(G, `L${z + 1}: swim-hop apex ${apex.toFixed(2)} u / airtime ${air.toFixed(2)} s ≈ ${JUMP.apex} / ${JUMP.air}`, meas.length === 2 && Math.abs(apex - JUMP.apex) < 0.03 && Math.abs(air - JUMP.air) < 0.03, meas);
+    check(G, `L${z + 1}: no 'gravity' events`, (await events(p, 'gravity')).length === 0);
     const top = await ev(p, a => { const R = SR.Game.renderer, pr = R.proj(0, a, 0, 0); return { top: pr.sy - 0.95 * pr.u * 120 / 128, VH: R.VH }; }, apex);
-    check(G, `L${z + 1}: Suki at the jump apex stays on screen`, top.top > 0, top);
+    check(G, `L${z + 1}: Suki at the swim-hop apex stays on screen`, top.top > 0, top);
     if (z === 3) {
       const dk = await ev(p, () => ({ lp: !!SR.Game.renderer._lanternAt, glow: SR.debug.weather.particles.filter(q => q.glow).length }));
-      check(G, 'L4 night: lantern pool drawn and glowing fireflies present', dk.lp && dk.glow > 0, dk);
+      check(G, 'L4 night: head-lamp pool drawn and glowing plankton present', dk.lp && dk.glow > 0, dk);
     }
     await p.screenshot({ path: OUT + `/light_L${z + 1}.png` });
     const e = await allErrors(p); check(G, `L${z + 1}: no console errors`, e.length === 0, e);
     await context.close();
   }
 
-  // 3) live transitions: blend at a level change, the lantern event at sunset, the next day's dawn
+  // 3) live transitions: blend at a level change, the head-lamp event at sunset, the next day's dawn
   const { page: p, context } = await open('?mute=1&seed=7&autostart=1&diff=normal');
   await spyEvents(p); await sandbox(p); await sleep(300);
   await ev(p, () => { window._snd = []; const o = SR.Audio.play.bind(SR.Audio); SR.Audio.play = (n, x) => { window._snd.push(n); return o(n, x); }; });
-  // dawn → noon: values continue from where dawn ended (no jump), then ease to noon within 3 s
   await ev(p, () => {
     window._lt = []; const w0 = SR.debug.world;
     const f = () => { const w = SR.debug.world; if (w !== w0) return; window._lt.push([w.time, w.light, w.vis, w.lantern, w.zone]); if (window._lt.length < 900) requestAnimationFrame(f); };
@@ -629,39 +626,36 @@ groups.light = async () => {
   await sleep(3500);
   const rec = await ev(p, () => window._lt);
   const iL = rec.findIndex(r => r[4] === 1);
-  let maxDL = 0, maxDV = 0; for (let i = 1; i < rec.length; i++) { maxDL = Math.max(maxDL, Math.abs(rec[i][1] - rec[i - 1][1])); maxDV = Math.max(maxDV, Math.abs(rec[i][2] - rec[i - 1][2])); }
-  check(G, 'dawn → noon: light / vis continue without a jump (per-frame step < 0.03 / 1 u)', iL > 0 && maxDL < 0.03 && maxDV < 1, { iL, maxDL, maxDV, at: rec[iL] });
+  let maxDL = 0; for (let i = 1; i < rec.length; i++) maxDL = Math.max(maxDL, Math.abs(rec[i][1] - rec[i - 1][1]));
+  check(G, 'dawn → noon: light continues without a jump (per-frame step < 0.03), vis stays 36', iL > 0 && maxDL < 0.03 && rec.every(r => r[2] === 36), { iL, maxDL, at: rec[iL] });
   const last = rec[rec.length - 1];
-  check(G, 'noon reached: light 1, vis 36 after the 3 s blend', last && near(last[1], 1, 0.01) && near(last[2], 36, 0.2), last);
-  // sunset: lantern event exactly once when progress crosses 0.5
+  check(G, 'noon reached: light 1 after the 3 s blend', last && near(last[1], 1, 0.01), last);
   await ev(p, () => SR.debug.gotoLevel(2)); await sleep(200); await clearEvents(p);
-  check(G, 'sunset start: lantern still off, no lantern event', (await st(p)).lantern === 0 && (await events(p, 'lantern')).length === 0);
+  check(G, 'sunset start: head-lamp off, no lantern event', (await st(p)).lantern === 0 && (await events(p, 'lantern')).length === 0);
   await ev(p, () => { const w = SR.debug.world; w.levelDist = w.goal * 0.49; });
   await p.waitForFunction(() => window._ev.some(e => e.type === 'lantern'), null, { timeout: 6000 }).catch(() => {});
   const lt = await events(p, 'lantern'), sp = await st(p);
   check(G, 'sunset progress 0.5 → one `lantern {on:true}` event', lt.length === 1 && lt[0].on === true && sp.progress >= 0.5 && sp.progress < 0.53, { lt, progress: sp.progress });
-  check(G, '"Lantern on!" text + lantern sound', await ev(p, () => SR.Game.renderer.texts.some(t => /Lantern on/.test(t.s)) && window._snd.includes('lantern')), await ev(p, () => window._snd.slice(-5)));
+  check(G, '"Head-lamp on!" text + its "tink" sound', await ev(p, () => SR.Game.renderer.texts.some(t => /Head-lamp on/.test(t.s)) && window._snd.includes('lantern')), await ev(p, () => [SR.Game.renderer.texts.map(t => t.s), window._snd.slice(-5)]));
   await ev(p, () => { const w = SR.debug.world; w.levelDist = w.goal * 0.75; }); await sleep(250);
-  check(G, 'lantern fully lit by progress 0.75; no second event', near((await st(p)).lantern, 1, 0.01) && (await events(p, 'lantern')).length === 1, { lantern: (await st(p)).lantern });
-  // night → next day: lantern off event, light eases up from night
+  check(G, 'head-lamp fully lit by progress 0.75; no second event', near((await st(p)).lantern, 1, 0.01) && (await events(p, 'lantern')).length === 1, { lantern: (await st(p)).lantern });
   await ev(p, () => SR.debug.gotoLevel(3)); await sleep(200); await clearEvents(p);
   await ev(p, () => { const w = SR.debug.world; w.levelDist = w.goal - 0.3; });
   await p.waitForFunction(() => SR.debug.world.level >= 4, null, { timeout: 3000 }).catch(() => {});
   await sleep(60);
   const nd = await st(p), lo = await events(p, 'lantern');
   check(G, 'next day: back to dawn (zone 0, day 2) with one `lantern {on:false}` event', nd.zone === 0 && nd.loop === 1 && lo.length === 1 && lo[0].on === false, { zone: nd.zone, loop: nd.loop, lo });
-  check(G, 'next day: light still dark right after dawn begins (eases from night)', nd.light < 0.5 && nd.lantern > 0.5, { light: nd.light, lantern: nd.lantern });
+  check(G, 'next day: light still at the night value right after dawn begins (eases from 0.6)', nd.light < 0.7 && nd.lantern > 0.5, { light: nd.light, lantern: nd.lantern });
   await sleep(3300);
   const nd2 = await st(p);
-  check(G, 'next day: after 3 s the dawn light / mist are back (light ≥ 0.78, vis ≥ 20, lantern 0)', nd2.light >= 0.78 && nd2.vis >= 20 && nd2.lantern === 0, { light: nd2.light, vis: nd2.vis, lantern: nd2.lantern });
-  // gotoLevel(3) from day snaps the lantern on with an event
+  check(G, 'next day: after 3 s the dawn light is back (light ≥ 0.85, head-lamp 0)', nd2.light >= 0.85 - 1e-6 && nd2.vis === 36 && nd2.lantern === 0, { light: nd2.light, vis: nd2.vis, lantern: nd2.lantern });
   await clearEvents(p); await ev(p, () => SR.debug.gotoLevel(3)); await sleep(100);
   const g3 = await events(p, 'lantern');
-  check(G, 'gotoLevel(3) from the day snaps light 0.32 / vis 18 / lantern 1 with `lantern {on:true}`', g3.length === 1 && g3[0].on && near((await st(p)).light, 0.32, 0.01) && near((await st(p)).vis, 18, 0.1), g3);
+  check(G, 'gotoLevel(3) from the day snaps light 0.6 / vis 36 / head-lamp 1 with `lantern {on:true}`', g3.length === 1 && g3[0].on && near((await st(p)).light, 0.6, 0.01) && (await st(p)).vis === 36 && near((await st(p)).lantern, 1, 0.01), g3);
   const e = await allErrors(p); check(G, 'no console errors (light transitions)', e.length === 0, e);
   await context.close();
 
-  // 4) bot at ×16: one natural full day (dawn → noon → sunset → night → dawn), lantern on at sunset and off at dawn
+  // 4) bot at ×16: one natural full day (dawn → noon → sunset → night → dawn)
   const n = await open('?mute=1&seed=3&autostart=1&diff=easy&bot=1&skill=1&speed=16');
   await spyEvents(n.page);
   const tB = Date.now();
@@ -669,12 +663,186 @@ groups.light = async () => {
   await sleep(300);
   const seq = (await events(n.page, 'levelUp')).map(l => l.zone), lseq = (await events(n.page, 'lantern')).map(l => l.on);
   const ns = await st(n.page);
-  console.log(`   full day at ×16: ${((Date.now() - tB) / 1000).toFixed(1)} s real, levels ${seq.join(',')}, lantern ${lseq.join(',')}, bumps ${ns.stats.bumps}`);
+  console.log(`   full day at ×16: ${((Date.now() - tB) / 1000).toFixed(1)} s real, levels ${seq.join(',')}, lantern ${lseq.join(',')}, bumps ${ns.stats.bumps}, magnets ${ns.stats.magnets}, pulled ${ns.stats.pulled}`);
   check(G, 'bot ×16 runs a full day: levelUp zones 1,2,3,0 in order', seq.slice(0, 4).join(',') === '1,2,3,0', { seq, level: ns.level, mode: await mode(n.page) });
-  check(G, 'bot ×16: lantern events on (sunset) then off (dawn)', lseq.slice(0, 2).join(',') === 'true,false', lseq);
-  check(G, 'bot skill 1 sees only inside vis and still never gets hit', ns.stats.bumps === 0 ? true : 'warn', ns.stats.bumps);
+  check(G, 'bot ×16: head-lamp events on (sunset) then off (dawn)', lseq.slice(0, 2).join(',') === 'true,false', lseq);
+  check(G, 'bot skill 1 never gets hit in a full day', ns.stats.bumps === 0 ? true : 'warn', ns.stats.bumps);
+  check(G, 'bot ×16 picks up magnets during the day (≈ 2.7 / min of play → ≥ 6 in ≈ 4.5 min)', ns.stats.magnets >= 6, ns.stats);
   const en = await allErrors(n.page); check(G, 'no console errors (×16 full day)', en.length === 0, en);
   await n.context.close();
+};
+
+// THE TWIST: the magnet power-up (DESIGN §5.1, MECHANICS §3)
+groups.magnet = async () => {
+  const G = 'magnet';
+  // 1) natural spawn in level 1 at Normal, picked up by the bot (×4 so it is quick; the cadence is in play seconds)
+  {
+    const { page: p, context } = await open('?mute=1&seed=7&autostart=1&diff=normal&bot=1&skill=1&speed=4');
+    await spyEvents(p);
+    await ev(p, () => {
+      window._mag = []; window._magSeen = {};
+      const f = () => {
+        const w = SR.debug.world;
+        for (const o of w.objects) if (o.kind === 'magnet' && !window._magSeen[o.id]) {
+          window._magSeen[o.id] = 1;
+          const near = w.objects.filter(q => (q.kind === 'tower' || q.kind === 'blocks') && Math.abs(q.x - o.x) < 0.5 && Math.abs(q.s - o.s) < 3).length;
+          const logRow = w.objects.filter(q => q.kind === 'blocks' && Math.abs(q.s - o.s) < 1.5).length;
+          window._mag.push({ id: o.id, playT: w.playT, z: o.z, lane: o.x, zone: w.zone, near, logRow, speed: w.speed, active: !!w.magnet });
+        }
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+    await p.waitForFunction(() => window._ev.some(e => e.type === 'magnetGet') || SR.debug.world.playT > 20, null, { timeout: 30000, polling: 200 }).catch(() => {});
+    const mags = await ev(p, () => window._mag), ge = await events(p, 'magnetGet'), on = await events(p, 'magnet');
+    const s = await st(p);
+    const m0 = mags[0] || {};
+    const arrive = m0.playT !== undefined ? m0.playT + m0.z / Math.max(1, m0.speed) : null;
+    console.log('   first magnet:', JSON.stringify({ m0, arrive, got: ge[0] && ge[0].t }));
+    check(G, 'a magnet spawns in level 1 (Rosy Dawn) at Normal', mags.length >= 1 && m0.zone === 0, mags);
+    check(G, `first magnet reaches Suki ≈ 8–12 s into the run (arrives at ${arrive && arrive.toFixed(1)} s)`, arrive !== null && arrive >= 7 && arrive <= 13.5, m0);
+    check(G, 'it spawns ≈ 14–30 u ahead (4–5 s warning), in a lane x ∈ {−1, 0, 1}', m0.z >= 11.9 && m0.z <= 34.6 && [-1, 0, 1].includes(m0.lane), m0);
+    check(G, 'its lane is free of towers/logs within ±3 u and it is not in a log row', m0.near === 0 && m0.logRow === 0, m0);
+    check(G, 'the bot steers into it: `magnetGet` then `magnet {on:true, dur:7}`', ge.length >= 1 && on.length >= 1 && on[0].on === true && on[0].dur === 7 && !on[0].debug, { ge: ge.length, on });
+    check(G, 'getState().magnet = {t ≤ 7, dur 7, warn} and stats.magnets = 1', s.magnet && s.magnet.dur === 7 && s.magnet.t > 0 && s.magnet.t <= 7 && s.stats.magnets === 1, { magnet: s.magnet, magnets: s.stats.magnets });
+    await sleep(120);
+    check(G, 'HUD magnet timer pill drawn while active', await ev(p, () => !!SR.Game.renderer._magPill), await ev(p, () => SR.Game.renderer._magPill));
+    check(G, 'the taken magnet object disappears within 0.35 s (no magnet stuck on screen)', await ev(p, () => !SR.debug.world.objects.some(o => o.kind === 'magnet' && o.state !== 'live')));
+    // wait for the end
+    await p.waitForFunction(() => window._ev.some(e => e.type === 'magnet' && e.on === false), null, { timeout: 15000, polling: 100 }).catch(() => {});
+    const off = await events(p, 'magnet'), cakes = await events(p, 'cake');
+    const tOn = (off.find(e => e.on) || {}).t, tOff = (off.find(e => e.on === false) || {}).t;
+    check(G, `magnet lasts ≈ 7 s of game time (measured ${tOn !== undefined && tOff !== undefined ? (tOff - tOn).toFixed(2) : '?'} s)`, tOn !== undefined && tOff !== undefined && Math.abs(tOff - tOn - 7) < 0.1, off);
+    check(G, 'pulled cupcakes were collected during it (cake events with pulled:true, inside the window)', cakes.some(c => c.pulled && c.t >= tOn && c.t <= tOff + 1), cakes.filter(c => c.pulled).length);
+    const s2 = await st(p);
+    check(G, 'after the end: getState().magnet = null, stats.pulled > 0', s2.magnet === null && s2.stats.pulled > 0, { magnet: s2.magnet, pulled: s2.stats.pulled });
+    await sleep(150);
+    check(G, 'after the end: HUD pill gone, magnet shimmer layer off', await ev(p, () => !SR.Game.renderer._magPill && !SR.Audio._mag));
+    const e = await allErrors(p); check(G, 'no console errors (natural magnet)', e.length === 0, e);
+    await context.close();
+  }
+  // 2) natural play without the bot: the first magnet still comes at 8–12 s in a lane (player just keeps the middle)
+  {
+    const { page: p, context } = await open('?mute=1&seed=11&autostart=1&diff=normal&speed=4');
+    await p.waitForFunction(() => SR.debug.world.objects.some(o => o.kind === 'magnet') || SR.debug.world.playT > 14, null, { timeout: 20000, polling: 'raf' }).catch(() => {});
+    const m = await ev(p, () => { const w = SR.debug.world, o = w.objects.find(o => o.kind === 'magnet'); return o ? { playT: w.playT, z: o.z, x: o.x, arrive: w.playT + o.z / w.speed } : { playT: w.playT }; });
+    check(G, 'without the bot a magnet also spawns in level 1 (arrival 7–13.5 s)', m.arrive >= 7 && m.arrive <= 13.5, m);
+    await context.close();
+  }
+  // 3) sandboxed checks: pickup by steering, HUD, pull from every lane, refresh, warn, pause, level change, game over
+  const { page: p, context } = await open('?mute=1&seed=7&autostart=1&diff=normal');
+  await spyEvents(p); await sandbox(p); await sleep(300); await setLane(p, 0); await sleep(200);
+  await ev(p, () => { window._snd = []; const o = SR.Audio.play.bind(SR.Audio); SR.Audio.play = (n, x) => { window._snd.push(n); return o(n, x); }; });
+  await ev(p, () => SR.debug.world.spawn('magnet', 1, 6, { test: true }));
+  await sleep(120);
+  check(G, 'a magnet floats at cakeY 0.35 (± 0.06 bob), tilted ≈ 0.35 rad', await ev(p, () => { const o = SR.debug.world.objects.find(o => o.kind === 'magnet'); return o && Math.abs(o.y - 0.35) <= 0.061 && Math.abs(o.rot - 0.35) <= 0.13; }));
+  check(G, 'a magnet in another lane is not picked up', (await st(p)).magnet === null);
+  await p.keyboard.press('ArrowRight');
+  await p.waitForFunction(() => SR.debug.world.magnet, null, { timeout: 3000 }).catch(() => {});
+  let s = await st(p);
+  const g1 = await events(p, 'magnetGet'), on1 = await events(p, 'magnet');
+  check(G, 'steering into the magnet picks it up (magnetGet + magnet on, dur 7)', s.magnet && g1.length === 1 && on1.length === 1 && on1[0].on && on1[0].dur === 7 && !on1[0].refresh, { magnet: s.magnet, g1, on1 });
+  check(G, 'pickup plays the "wom-wom" magnetOn sound, shimmer layer on', await ev(p, () => window._snd.includes('magnetOn') && SR.Audio._mag === true), await ev(p, () => window._snd));
+  check(G, '"Magnet!" text shown', await ev(p, () => SR.Game.renderer.texts.some(t => t.s === 'Magnet!')));
+  await sleep(100);
+  const pill = await ev(p, () => SR.Game.renderer._magPill);
+  check(G, 'HUD timer pill under the score while active', !!pill && pill.x1 - pill.x0 === 150, pill);
+  check(G, 'a magnet never bumps (hearts unchanged)', s.hearts === 3);
+  // pull from all three lanes, near and up in the air; a far cake is not pulled until it is within reach (9 u)
+  await clearEvents(p);
+  const c0 = await st(p);
+  await ev(p, () => { const w = SR.debug.world, g = { n: 7, taken: 0 }; [[-1, 3], [0, 5], [1, 7], [-1, 8.5, 1.2], [1, 4, 1.0], [0, 2]].forEach(([l, z, y]) => w.spawn('cake', l, z, { test: true, grp: g, y })); w.spawn('cake', 0, 20, { test: true, grp: g, tagFar: 1 }); });
+  await sleep(60);
+  const pulled = await ev(p, () => SR.debug.world.objects.filter(o => o.kind === 'cake').map(o => ({ z: +o.z.toFixed(1), x: o.x, pulled: o.pulled, far: !!o.tagFar })));
+  check(G, 'every cake within reach in ANY lane becomes pulled; the one 20 u ahead does not (yet)', pulled.filter(c => !c.far).every(c => c.pulled) && pulled.filter(c => c.far).every(c => !c.pulled), pulled);
+  // record paths to check steering: no teleport, curved side-lane paths
+  await ev(p, () => {
+    window._path = {}; const f = () => { const w = SR.debug.world; for (const o of w.objects) if (o.kind === 'cake' && o.pulled && o.state === 'live') (window._path[o.id] = window._path[o.id] || []).push([o.x, o.y, o.s - w.dist, o.s, w.time, w.speed]); if (Object.keys(window._path).length < 50 && w.magnet) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  });
+  await sleep(1000);
+  const ce = await events(p, 'cake'), c1 = await st(p);
+  check(G, 'all 6 pulled cupcakes are collected within 1 s (cake events pulled:true)', ce.filter(e => e.pulled).length === 6, ce.map(e => [e.pulled, e.x.toFixed(2)]));
+  check(G, 'pulled cupcakes score +10 each and count for the combo', c1.score - c0.score === 60 && c1.combo === c0.combo + 6 && c1.stats.pulled - c0.stats.pulled === 6, { ds: c1.score - c0.score, combo: [c0.combo, c1.combo], pulled: c1.stats.pulled - c0.stats.pulled });
+  const paths = await ev(p, () => Object.values(window._path));
+  const pa = paths.map(pt => { let maxStep = 0, maxDev = 0; for (let i = 1; i < pt.length; i++) { const dt = pt[i][4] - pt[i - 1][4]; if (dt > 1e-6) maxStep = Math.max(maxStep, Math.hypot(pt[i][0] - pt[i - 1][0], pt[i][1] - pt[i - 1][1], pt[i][3] - pt[i - 1][3]) / dt - (pt[i][5] + 10)); } const a = pt[0], b = pt[pt.length - 1]; for (const q of pt) { const t = (q[2] - a[2]) / ((b[2] - a[2]) || 1); maxDev = Math.max(maxDev, Math.abs(q[0] - (a[0] + (b[0] - a[0]) * t))); } return { n: pt.length, x0: a[0], maxStep: +maxStep.toFixed(3), maxDev: +maxDev.toFixed(3) }; });
+  check(G, 'pulled paths move smoothly (no teleport: world-frame speed between frames ≤ speed + 10 u/s)', pa.length >= 4 && pa.every(q => q.maxStep <= 0.05), pa);
+  check(G, 'side-lane paths curve (deviate > 0.05 u from the straight chord)', pa.filter(q => Math.abs(q.x0) > 0.5 && q.n > 4).some(q => q.maxDev > 0.05) ? true : 'warn', pa);
+  check(G, 'the far cake (20 u) becomes pulled once inside reach and is collected too', await p.waitForFunction(() => window._ev.filter(e => e.type === 'cake' && e.pulled).length >= 7, null, { timeout: 3000 }).then(() => true).catch(() => false));
+  // refresh
+  await clearEvents(p);
+  const tBefore = (await st(p)).magnet.t;
+  await ev(p, () => { const w = SR.debug.world; w.spawn('magnet', w.hero.lane, 3, { test: true }); });
+  await p.waitForFunction(() => window._ev.some(e => e.type === 'magnet'), null, { timeout: 3000 }).catch(() => {});
+  const rf = await events(p, 'magnet'); s = await st(p);
+  check(G, 'a second magnet refreshes the timer (t back to 7, `refresh:true`, stats.magnets 2)', rf.length === 1 && rf[0].refresh === true && s.magnet.t > tBefore && s.magnet.t > 6.5 && s.stats.magnets === 2, { tBefore, t: s.magnet && s.magnet.t, rf, magnets: s.stats.magnets });
+  check(G, '"More magnet!" text on refresh', await ev(p, () => SR.Game.renderer.texts.some(t => t.s === 'More magnet!')));
+  // giveMagnet refresh
+  await clearEvents(p);
+  check(G, 'SR.debug.giveMagnet() returns true while playing', await ev(p, () => SR.debug.giveMagnet()) === true);
+  const gm = await events(p, 'magnet');
+  check(G, 'giveMagnet emits `magnet {on:true, debug:true}` only (no magnetGet, stats.magnets unchanged)', gm.length === 1 && gm[0].debug === true && (await events(p, 'magnetGet')).length === 0 && (await st(p)).stats.magnets === 2, gm);
+  // pause freezes the timer
+  await p.keyboard.press('Escape'); await sleep(100);
+  const tp = (await st(p)).magnet.t; await sleep(600);
+  check(G, 'pause freezes the magnet timer', Math.abs((await st(p)).magnet.t - tp) < 1e-9);
+  await p.keyboard.press('Escape'); await sleep(150);
+  check(G, 'shimmer layer still on after resume', await ev(p, () => SR.Audio._mag === true));
+  // level change keeps the magnet + pulled cakes
+  await ev(p, () => { const w = SR.debug.world; w.spawn('cake', 1, 6, { test: true }); w.levelDist = w.goal - 0.05; });
+  await p.waitForFunction(() => SR.debug.world.level >= 1, null, { timeout: 3000 }).catch(() => {});
+  check(G, 'a level change keeps the active magnet', (await st(p)).magnet !== null);
+  // warn in the last 1.5 s and the end
+  await clearEvents(p);
+  await ev(p, () => { SR.debug.world.magnet.t = 1.6; });
+  await p.waitForFunction(() => SR.debug.world.magnet && SR.debug.world.magnet.warn, null, { timeout: 2000, polling: 'raf' }).catch(() => {});
+  const wn = await st(p);
+  check(G, 'warn = true in the last 1.5 s', wn.magnet && wn.magnet.warn === true && wn.magnet.t <= 1.5, wn.magnet);
+  await p.waitForFunction(() => window._ev.some(e => e.type === 'magnet' && e.on === false), null, { timeout: 4000 }).catch(() => {});
+  await sleep(100);
+  const end = await events(p, 'magnet');
+  check(G, 'end → `magnet {on:false}`, state null, magnetTick ×3 then magnetOff sounds', end.some(e => e.on === false) && (await st(p)).magnet === null && await ev(p, () => window._snd.filter(n => n === 'magnetTick').length >= 3 && window._snd.includes('magnetOff')), await ev(p, () => window._snd.slice(-8)));
+  check(G, 'HUD pill gone after the end', await ev(p, () => !SR.Game.renderer._magPill));
+  // a cake that was pulled keeps coming after the magnet ends (never freezes mid-water)
+  await ev(p, () => { SR.debug.giveMagnet(); const w = SR.debug.world; w.spawn('cake', -1, 8.8, { test: true, tagLate: 1 }); });
+  await sleep(40);
+  await ev(p, () => { SR.debug.world.magnet.t = 0.001; });
+  await sleep(1300);
+  check(G, 'a cake pulled just before the magnet ended still arrives (no frozen cake)', await ev(p, () => !SR.debug.world.objects.some(o => o.tagLate && o.state === 'live')) && (await events(p, 'cake')).some(e => e.pulled));
+  // a missed magnet (other lane) leaves the track: nothing stuck
+  await setLane(p, -1); await sleep(300);
+  await ev(p, () => SR.debug.world.spawn('magnet', 1, 4, { test: true, tagMiss: 1 }));
+  await sleep(1600);
+  check(G, 'a missed magnet is removed once behind Suki (z < −3), no pickup', await ev(p, () => !SR.debug.world.objects.some(o => o.tagMiss)) && (await st(p)).magnet === null);
+  // hopping over a magnet misses it (like a cake)
+  await setLane(p, 0); await sleep(300); await ground(p);
+  await ev(p, () => { const w = SR.debug.world; w.spawn('magnet', 0, w.speed * 0.4, { test: true }); SR.Game.act('jump'); });
+  await sleep(1000);
+  check(G, 'swim-hopping over a magnet misses it', (await st(p)).magnet === null);
+  // game over while active ends it, game-over stats show the pickups
+  await ev(p, () => SR.debug.giveMagnet()); await clearEvents(p);
+  const mg = (await st(p)).stats.magnets;
+  await forceGameOver(p);
+  const go = await events(p, 'magnet'), so = await st(p);
+  check(G, 'game over ends the magnet (`magnet {on:false}`, state null)', go.some(e => e.on === false) && so.magnet === null, { go, magnet: so.magnet });
+  await sleep(200);
+  check(G, 'no HUD pill / shimmer on the game over screen', await ev(p, () => !SR.Game.renderer._magPill && !SR.Audio._mag));
+  const ot = await ev(p, () => document.getElementById('overStats').textContent);
+  check(G, `game over stats show "Magnets: ${mg}" (= stats.magnets)`, new RegExp('Magnets: ' + mg + '(?!\\d)').test(ot), { ot, mg });
+  check(G, 'giveMagnet returns false after game over', await ev(p, () => SR.debug.giveMagnet()) === false);
+  const e = await allErrors(p); check(G, 'no console errors (magnet)', e.length === 0, e);
+  await context.close();
+  // 4) duration per difficulty + a new run starts with no magnet
+  for (const d of ['easy', 'hard']) {
+    const q = await open(`?mute=1&seed=7&autostart=1&diff=${d}`);
+    await sandbox(q.page); await sleep(200);
+    await ev(q.page, () => SR.debug.giveMagnet());
+    const m = (await st(q.page)).magnet;
+    check(G, `${d}: magnet lasts ${MAGDUR[d]} s`, m && m.dur === MAGDUR[d], m);
+    await ev(q.page, () => SR.Game.pause()); await q.page.click('#btnRestart'); await sleep(200);
+    check(G, `${d}: Restart clears the magnet (fresh run: null, stats.magnets 0)`, (await st(q.page)).magnet === null && (await st(q.page)).stats.magnets === 0 && await ev(q.page, () => !SR.Audio._mag));
+    await q.context.close();
+  }
 };
 
 groups.best = async () => {
@@ -754,8 +922,8 @@ groups.lifecycle = async () => {
   check(G, 'no pause on the death frame (blur while dying)', !modes.includes('paused') && (await mode(p)) === 'over', [...new Set(modes)]);
   // 0.7 s restart lock
   await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'btnAgain', null, { timeout: 1000 }).catch(() => {});
-  await ev(p, () => { SR.Game.overAt = performance.now(); });   // re-arm the lock: CDP round trips under load can eat the 0.7 s window
-  for (let i = 0; i < 5; i++) { await p.keyboard.press('Enter'); await sleep(40); }
+  // re-arm the lock before every press: CDP round trips under load can eat the 0.7 s window (5 presses took > 0.7 s once)
+  for (let i = 0; i < 5; i++) { await ev(p, () => { SR.Game.overAt = performance.now(); }); await p.keyboard.press('Enter'); await sleep(40); }
   check(G, 'Enter spam within 0.7 s does not restart', (await mode(p)) === 'over');
   await ev(p, () => { SR.Game.overAt = performance.now(); document.getElementById('btnAgain').click(); });
   check(G, 'Play Again click within 0.7 s is ignored', (await mode(p)) === 'over');
@@ -777,7 +945,7 @@ groups.lifecycle = async () => {
   // the title demo restarts its world after a level / death
   const w0 = await ev(p, () => { window._tw = SR.debug.world; const w = SR.debug.world; w.levelDist = w.goal - 0.2; return 1; });
   await sleep(500);
-  check(G, 'title demo restarts at Misty Dawn after reaching level 2', await ev(p, () => SR.debug.world !== window._tw && SR.debug.world.zone === 0));
+  check(G, 'title demo restarts at Rosy Dawn after reaching level 2', await ev(p, () => SR.debug.world !== window._tw && SR.debug.world.zone === 0));
   // autorestart flag
   const a = await open('?mute=1&seed=7&autostart=1&autorestart=1&diff=normal');
   await sandbox(a.page); await forceGameOver(a.page);
@@ -1135,9 +1303,10 @@ const SIZES_ALL = [
   { name: 'iPad-1024x768@2', viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   { name: 'iPadPro-1366x1024@2', viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
   { name: 'desktop-1280x720', viewport: { width: 1280, height: 720 } },
+  { name: 'desktop-1920x1080', viewport: { width: 1920, height: 1080 } },
   { name: 'iPhoneSE-667x375@2', viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 ];
-const SIZES = QUICK ? SIZES_ALL.filter(s => /1280x720|390x844|844x390|667x375/.test(s.name)) : SIZES_ALL;
+const SIZES = QUICK ? SIZES_ALL.filter(s => /1280x720|1920x1080|390x844|844x390|1024x768|1366x1024/.test(s.name)) : SIZES_ALL;
 async function screenFit(p, id) {
   return p.evaluate(id => {
     const vw = innerWidth, vh = innerHeight, out = { overflowX: document.documentElement.scrollWidth > vw + 1 || document.body.scrollWidth > vw + 1, bad: [], scroll: false };
@@ -1202,6 +1371,18 @@ groups.layout = async () => {
       return { hits, btns: btns.map(b => [Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1)]), pills };
     });
     check(G, `${S.name} canvas HUD pills do not overlap each other or the Pause/Sound buttons`, ov.hits.length === 0, ov.hits.concat([JSON.stringify(ov.btns)]));
+    // the magnet timer pill (3rd row under hearts + score) must not hit the buttons or the level pill, and sits inside the safe area
+    await ev(p, () => SR.debug.giveMagnet()); await sleep(250);
+    const mp = await ev(p, () => {
+      const R = SR.Game.renderer, c = document.getElementById('game').getBoundingClientRect(), m = R._magPill, b = R._biomePill, I = R.ins;
+      if (!m) return { none: true };
+      const toL = r => ({ x0: (r.left - c.left) / c.width * R.VW, y0: (r.top - c.top) / c.height * R.VH, x1: (r.right - c.left) / c.width * R.VW, y1: (r.bottom - c.top) / c.height * R.VH });
+      const hit = (a, q) => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0;
+      const hits = ['btnPause', 'btnMuteHud'].filter(id => hit(m, toL(document.getElementById(id).getBoundingClientRect())));
+      if (b && hit(m, b)) hits.push('level pill');
+      return { m, b, hits, inSafe: m.x0 >= I.left && m.y0 >= I.top && m.x1 <= R.VW - I.right && m.y1 <= R.VH * 0.4 };
+    });
+    check(G, `${S.name} magnet timer pill drawn, clear of the buttons / level pill, inside the safe top area`, !mp.none && mp.hits.length === 0 && mp.inSafe, mp);
     await p.screenshot({ path: OUT + `/layout_${S.name}_play.png` });
     // Suki at the jump apex in an edge lane stays on screen, at night too
     await ev(p, () => SR.debug.gotoLevel(3)); await sleep(300);
@@ -1240,30 +1421,33 @@ groups.soak = async () => {
   const G = 'soak';
   const { page: p, context } = await open('?mute=1&seed=5&autostart=1&autorestart=1&bot=1&skill=0.8&diff=normal&speed=16');
   await spyEvents(p);
-  let maxObj = 0, maxPart = 0, maxFx = 0, maxLevel = 0, maxTexts = 0, maxFly = 0;
+  let maxMagObj = 0, stuckMag = 0, maxObj = 0, maxPart = 0, maxFx = 0, maxLevel = 0, maxTexts = 0, maxFly = 0;
   const lightSeen = {}, lightBad = [];
   const t0 = Date.now(), DUR = QUICK ? 35000 : 75000;
   let shot = 0;
   while (Date.now() - t0 < DUR) {
     await sleep(1000);
-    const s = await ev(p, () => { const s = SR.debug.getState(), R = SR.Game.renderer; s.texts = R.texts.length; s.flyers = R.flyers.length; s.cache = SR.Assets._cache.size; s.spr = R._spr.size; s.bg = R._bg.size; return s; });
+    const s = await ev(p, () => { const s = SR.debug.getState(), R = SR.Game.renderer, w = SR.debug.world; s.magObjs = w.objects.filter(o => o.kind === 'magnet').length; s.magStuck = w.objects.filter(o => o.kind === 'magnet' && (o.z < -3 || (o.state !== 'live' && o.t > 0.5))).length + w.objects.filter(o => o.kind === 'cake' && o.pulled && o.pullT > 2.05).length; s.texts = R.texts.length; s.flyers = R.flyers.length; s.cache = SR.Assets._cache.size; s.spr = R._spr.size; s.bg = R._bg.size; return s; });
     maxObj = Math.max(maxObj, s.objects); maxPart = Math.max(maxPart, s.particles); maxFx = Math.max(maxFx, s.fx); maxTexts = Math.max(maxTexts, s.texts); maxFly = Math.max(maxFly, s.flyers);
-    maxLevel = Math.max(maxLevel, s.level);
+    maxLevel = Math.max(maxLevel, s.level); maxMagObj = Math.max(maxMagObj, s.magObjs); stuckMag += s.magStuck;
     { const T = TOD[s.zone], lo = Math.min(...T.light, ...(TOD[(s.zone + 3) % 4].light)) - 0.01, hi = Math.max(...T.light, ...(TOD[(s.zone + 3) % 4].light)) + 0.01;
       lightSeen[s.zone] = (lightSeen[s.zone] || 0) + 1;
-      if (s.phase === 'play' && (s.light < lo || s.light > hi || s.vis < 17.9 || s.vis > 36.1 || s.lantern < 0 || s.lantern > 1)) lightBad.push({ zone: s.zone, light: s.light, vis: s.vis, lantern: s.lantern }); }
+      if (s.phase === 'play' && (s.light < lo || s.light > hi || s.vis !== 36 || s.lantern < 0 || s.lantern > 1)) lightBad.push({ zone: s.zone, light: s.light, vis: s.vis, lantern: s.lantern }); }
     if (Date.now() - t0 > shot * 15000) { await p.screenshot({ path: OUT + `/soak_${shot}.png` }); shot++; }
     p._last = s;
   }
   const stats = await ev(p, () => SR.debug.stats);
-  const lv = await events(p, 'levelUp'), lan = await events(p, 'lantern');
+  const lv = await events(p, 'levelUp'), lan = await events(p, 'lantern'), mgE = await events(p, 'magnet'), mgG = await events(p, 'magnetGet');
   const s = p._last;
-  console.log('   soak:', JSON.stringify({ games: stats.games, scores: stats.scores, levels: stats.levels, maxLevel, levelUps: lv.length, lantern: lan.map(l => l.on), maxObj, maxPart, maxFx, maxTexts, maxFly, cache: s.cache, spr: s.spr, bg: s.bg, lightSeen }));
+  console.log('   soak:', JSON.stringify({ magnetGets: mgG.length, magnetOn: mgE.filter(e => e.on).length, magnetOff: mgE.filter(e => e.on === false).length, maxMagObj, stuckMag, games: stats.games, scores: stats.scores, levels: stats.levels, maxLevel, levelUps: lv.length, lantern: lan.map(l => l.on), maxObj, maxPart, maxFx, maxTexts, maxFly, cache: s.cache, spr: s.spr, bg: s.bg, lightSeen }));
   check(G, 'at least one full day (4 levels) reached in the long run', maxLevel >= 4, { levelUps: lv.length, maxLevel });
   check(G, 'every levelUp keeps gk 1 (no gravity twist left)', lv.every(l => l.gk === 1), lv.slice(0, 6).map(l => [l.zone, l.gk]));
   check(G, 'lantern events alternate on/off and match the level reached', lan.length >= 2 && lan.every((l, i) => !i || l.on !== lan[i - 1].on || stats.games > 0), lan.map(l => l.on));
   check(G, 'light / vis / lantern sampled per level stay inside each level\'s range', lightBad.length === 0, lightBad.slice(0, 5));
   check(G, 'objects bounded (≤ 40)', maxObj <= 40, maxObj);
+  check(G, 'magnets are picked up during the long run and every on has a matching off', mgG.length >= 3 && mgE.filter(e => e.on && !e.refresh).length - mgE.filter(e => e.on === false).length <= 1, { gets: mgG.length, on: mgE.filter(e => e.on).length, off: mgE.filter(e => e.on === false).length });
+  check(G, 'never more than one magnet object on the track; none stuck (behind Suki / taken > 0.5 s / pulled cake > 2 s)', maxMagObj <= 1 && stuckMag === 0, { maxMagObj, stuckMag });
+  check(G, 'stats.magnets / stats.pulled grow in the long run', s.stats.magnets >= 3 && s.stats.pulled > 10, s.stats);
   check(G, 'weather particles bounded (< 160)', maxPart < 160, maxPart);
   check(G, 'renderer fx/texts/flyers bounded', maxFx < 400 && maxTexts < 60 && maxFly < 60, { maxFx, maxTexts, maxFly });
   check(G, 'sprite / background caches bounded', s.cache < 600 && s.spr < 600 && s.bg < 12, { cache: s.cache, spr: s.spr, bg: s.bg });
@@ -1272,12 +1456,37 @@ groups.soak = async () => {
   const e = await allErrors(p); check(G, 'no errors during the long bot run (×16)', e.length === 0 && stats.errors.length === 0, e);
   await context.close();
   const q = await open('?mute=1&seed=9&autostart=1&autorestart=1&bot=1&skill=0.1&diff=hard&speed=16');
-  await sleep(QUICK ? 12000 : 30000);
+  // wait for two game overs (the kinder playtest CONFIG lets even a skill-0.1 bot live longer)
+  await q.page.waitForFunction(() => SR.debug.stats.games >= 2, null, { timeout: QUICK ? 45000 : 60000 }).catch(() => {});
   const qs = await ev(q.page, () => SR.debug.stats);
   check(G, 'autorestart (Hard, skill 0.1, speed 16): several games, no errors', qs.games >= 2 && qs.errors.length === 0 && q.page.errs.length === 0, { games: qs.games, scores: qs.scores, errors: qs.errors.concat(q.page.errs) });
   const best = await ev(q.page, () => localStorage.getItem('scr:best_hard'));
   check(G, 'best_hard saved from the bot games = max score', best === String(Math.max(...qs.scores, 0)), { best, scores: qs.scores });
   await q.context.close();
+};
+
+// static review of the Go/WebView2 wrapper (it cannot run here): ports, names, storage bridge contract, data folder
+groups.wrapper = async () => {
+  const G = 'wrapper';
+  const src = fs.readFileSync(path.resolve(__dirname, '../../app/main.go'), 'utf8');
+  const stor = fs.readFileSync(path.resolve(__dirname, '../../game/js/storage.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.resolve(__dirname, '../../game/js/main.js'), 'utf8');
+  const ports = (src.match(/range \[\]string\{([^}]*)\}/) || [, ''])[1].match(/\d+/g) || [];
+  check(G, 'fixed ports 47711 → 47721 → 47731 → 47741, then any free port', ports.join(',') === '47711,47721,47731,47741' && /127\.0\.0\.1:0/.test(src), ports);
+  check(G, 'port loop assigns the outer ln/err (no := shadowing)', /if ln, err = net\.Listen/.test(src) && !/ln, err := net\.Listen/.test(src));
+  check(G, 'loopback only (127.0.0.1), Cache-Control no-store, ?app=1', /"127\.0\.0\.1:"/.test(src) && /no-store/.test(src) && /index\.html\?app=1/.test(src));
+  const titles = [...src.matchAll(/"([^"]*(?:Suki|Reef|Dino|Tansy|Fox|Egg)[^"]*)"/g)].map(m => m[1]);
+  check(G, 'window title / message boxes / mutex / data folder use this game\'s names only', titles.length >= 4 && titles.every(t => /Suki'?s ?Cupcake ?Reef|SukisCupcakeReef/.test(t) && !/Dino|Tansy|Fox|Egg/i.test(t)), titles);
+  check(G, 'data in %APPDATA%\\SukisCupcakeReef\\data, WebView2 profile in %LOCALAPPDATA%', /"SukisCupcakeReef"\)\s*\n\s*st := &store\{dir: filepath\.Join\(base, "data"\)\}/.test(src) && /LOCALAPPDATA/.test(src));
+  const binds = [...src.matchAll(/w\.Bind\("(\w+)"/g)].map(m => m[1]).sort();
+  check(G, 'bound functions = the ones storage.js / main.js call (ffStoreAll/Set/Del, ffFullscreen, ffQuit)', binds.join(',') === 'ffFullscreen,ffQuit,ffStoreAll,ffStoreDel,ffStoreSet' && ['ffStoreAll', 'ffStoreSet', 'ffStoreDel'].every(f => stor.includes(f)) && ['ffFullscreen', 'ffQuit'].every(f => mainJs.includes(f)), binds);
+  const keyRe = new RegExp((src.match(/regexp\.MustCompile\(`([^`]*)`\)/) || [, '^$'])[1]);
+  const keys = ['settings', 'volume', 'best_easy', 'best_normal', 'best_hard', 'img_hero', 'img_cake', 'img_bg_dawn', 'img_bg_night', 'shape_hero', 'shape_cake'];
+  check(G, 'every storage key the game writes passes the wrapper\'s key filter', keys.every(k => keyRe.test(k)), keys.filter(k => !keyRe.test(k)));
+  const lim = (src.match(/len\(v\) > (\d+)<<20/) || [])[1];
+  check(G, 'value size cap (12 MB) ≥ the largest picture the game stores (< 2.5 MB)', +lim >= 3, lim);
+  check(G, 'writes are atomic (tmp + rename) under a mutex; delete of a missing key is OK', /\.tmp"/.test(src) && /os\.Rename/.test(src) && /IsNotExist/.test(src) && /mu\.Lock/.test(src));
+  check(G, 'single instance (named mutex), maximized start, WebView2-missing fallback to the browser', /CreateMutexW/.test(src) && /swMaximize/.test(src) && /FileProtocolHandler/.test(src));
 };
 
 (async () => {

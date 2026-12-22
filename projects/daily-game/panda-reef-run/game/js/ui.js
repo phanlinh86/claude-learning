@@ -126,7 +126,7 @@
       const m = c >= 4 ? 'platinum' : c >= 3 ? 'gold' : c >= 2 ? 'silver' : c >= 1 ? 'bronze' : 'none';
       $('medal').className = 'medal ' + m;
       $('medalName').textContent = m === 'none' ? 'Finish a level for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
-      $('overStats').innerHTML = `Cupcakes: <b>${info.cakes}</b> · Best streak: <b>${info.combo}</b> · Magnets: <b>${info.magnets}</b><br>Swim-hops: <b>${info.jumps}</b> · Longest hop: <b>${(info.maxAir || 0).toFixed(1)} s</b> · Bumps: <b>${info.bumps}</b><br>Reached: <b>${info.reached}</b>`;
+      $('overStats').innerHTML = `Cupcakes: <b>${info.cakes}</b> · Best streak: <b>${info.combo}</b> · Magnets: <b>${info.magnets}</b><br>Swim-hops: <b>${info.jumps}</b> · Longest hop: <b>${(info.maxAir || 0).toFixed(1)}&nbsp;s</b> · Bumps: <b>${info.bumps}</b><br>Reached: <b>${info.reached}</b>`;
       this.show('scrOver');
     },
 

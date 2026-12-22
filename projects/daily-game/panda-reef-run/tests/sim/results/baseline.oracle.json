@@ -1,0 +1,82 @@
+[
+ {
+  "diff": "easy",
+  "seed": 31,
+  "t": 232.43,
+  "kind": "ball",
+  "level": 3,
+  "lane": 0,
+  "heroX": 0.7,
+  "heroY": 0.17,
+  "objX": 0.26,
+  "objY": 0.12,
+  "dist": 1410.5,
+  "light": 0.6,
+  "vis": 36,
+  "oracle": {
+   "lead": 2.5,
+   "avoidable": true,
+   "explored": 37830
+  }
+ },
+ {
+  "diff": "normal",
+  "seed": 26,
+  "t": 233.8,
+  "kind": "ball",
+  "level": 3,
+  "lane": -1,
+  "heroX": -0.28,
+  "heroY": 0.64,
+  "objX": 0.24,
+  "objY": 0.15,
+  "dist": 1804.9,
+  "light": 0.6,
+  "vis": 36,
+  "oracle": {
+   "lead": 2.5,
+   "avoidable": true,
+   "explored": 34644
+  }
+ },
+ {
+  "diff": "hard",
+  "seed": 15,
+  "t": 211.05,
+  "kind": "ball",
+  "level": 3,
+  "lane": -1,
+  "heroX": -0.28,
+  "heroY": 0.52,
+  "objX": 0.17,
+  "objY": 0.07,
+  "dist": 1947.4,
+  "light": 0.6,
+  "vis": 36,
+  "oracle": {
+   "lead": 2.5,
+   "avoidable": true,
+   "explored": 37218
+  }
+ },
+ {
+  "diff": "hard",
+  "seed": 57,
+  "t": 474.23,
+  "kind": "ball",
+  "level": 6,
+  "lane": 1,
+  "heroX": 0.94,
+  "heroY": 0.58,
+  "objX": 0.97,
+  "objY": 0.21,
+  "dist": 4581.3,
+  "light": 0.73,
+  "vis": 36,
+  "oracle": {
+   "lead": 2.5,
+   "avoidable": true,
+   "explored": 39468
+  }
+ }
+]

@@ -261,17 +261,18 @@
         const z1 = Math.min(ZMAX, z0 + 0.9), zz0 = Math.max(ZMIN, z0);
         quad(-0.535, -0.465, zz0, z1); quad(0.465, 0.535, zz0, z1);
       }
-      // edge studs every 1 u
+      // edge studs (little shells) every 1 u, just inside the path edge
       const b1 = Math.floor(dist);
-      g.fillStyle = P.pathEdge;
+      g.fillStyle = P.divider; g.globalAlpha = 0.7;
       for (let i = 0; i < 38; i++) {
         const z = b1 + i - dist; if (z > ZMAX || z < ZMIN) continue;
-        for (const lx of [-1.6, 1.6]) {
-          const p = this.proj(lx, 0, z, cx), r = 0.07 * p.u;
+        for (const lx of [-1.48, 1.48]) {
+          const p = this.proj(lx, 0, z, cx), r = 0.05 * p.u;
           if (r < 0.6) continue;
           g.beginPath(); g.ellipse(p.sx, p.sy, r * 1.6, r * 0.7, 0, 0, TAU); g.fill();
         }
       }
+      g.globalAlpha = 1;
       // caustic shimmer: wavy light bands across the sand that drift and wobble (water above the path)
       const shim = this.weather && this.weather.ambient ? this.weather.ambient.shimmer : 0.6;
       if (shim > 0.05) {
@@ -324,7 +325,7 @@
       items.sort((p, q) => ((q.sz != null ? q.sz : q.z) - (p.sz != null ? p.sz : p.z)) || (p.t === 'hero' ? 1 : q.t === 'hero' ? -1 : 0));
       return items;
     }
-    /* far things fade into the mist / dusk: fully seen at z < vis − 6, gone at z ≥ vis (the world's fairness rule uses vis) */
+    /* far things fade in over the last 5 u before the draw distance (vis is a constant 36 u now) */
     fade(z) { const w = this.world, V = w && w.vis ? Math.min(ZMAX, w.vis) : ZMAX; return clamp((V - z) / (V >= ZMAX ? 5 : 6), 0, 1); }
     shadow(g, x, z, wU, cx, alpha) {
       const p = this.proj(x, 0, z, cx);
@@ -364,7 +365,7 @@
         { const hr = W * 0.56, hg = g.createRadialGradient(p.sx, p.sy + bob, 0, p.sx, p.sy + bob, hr);   // soft light halo: cakes pop on any floor
           hg.addColorStop(0, 'rgba(255,255,240,0.4)'); hg.addColorStop(0.7, 'rgba(255,255,240,0.16)'); hg.addColorStop(1, 'rgba(255,255,240,0)');
           g.globalAlpha = f; g.fillStyle = hg; g.beginPath(); g.arc(p.sx, p.sy + bob, hr, 0, TAU); g.fill(); g.globalAlpha = 1; }
-        const wob = o.pulled ? it.rot : Math.sin(this.time * 2.4 + o.id * 1.7) * 0.12;
+        const wob = o.pulled ? 0.35 * Math.sin(it.rot) : Math.sin(this.time * 2.4 + o.id * 1.7) * 0.12;
         if (SR.Assets.hasCustom('cake')) {
           const col = CAKE_COL[o.variant % 3];
           g.save(); g.globalAlpha = al; g.fillStyle = '#fff';
@@ -376,7 +377,8 @@
       }
       if (kind === 'magnet') {
         const p = this.proj(it.x, it.y, it.z, cx), W = WIDTH.magnet * p.u; if (W < 1.5) return;
-        const taken = o.state === 'taken', pulse = 1 + 0.08 * Math.sin(this.time * 6 + o.id);
+        if (o.state === 'taken') return;   // it flies to the HUD pill instead (a flyer)
+        const taken = false, pulse = 1 + 0.08 * Math.sin(this.time * 6 + o.id);
         if (!taken) {
           this.shadow(g, it.x, it.z, 0.34, cx, 0.16);
           const hr = W * 0.75 * pulse, hg = g.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, hr);   // a red-white "pick me" halo
@@ -412,16 +414,18 @@
       if (h.invuln > 0 && w.phase !== 'over') alpha = (Math.floor(this.time * 12) % 2) ? 0.4 : 1;
       const sq = h.squash || 0, st = h.stretch || 0, sx = 1 - 0.08 * st + 0.18 * sq, sy = 1 + 0.18 * st - 0.22 * sq;
       const tilt = h.tilt || 0, run = lerp(h.prevRun || 0, h.run || 0, w.alpha || 0);
+      const mg = w.magnet;
       if (SR.Assets.hasCustom('hero')) {
+        if (mg) this.drawMagnetRing(g, p, u, mg, true);
         const R = W * 0.42, bob = h.onGround ? Math.abs(Math.sin(run * Math.PI * 2)) * 0.08 * u : 0;
         g.save(); g.globalAlpha = alpha; g.translate(p.sx, p.sy - bob); g.rotate(tilt); g.scale(sx, sy);
         g.fillStyle = '#4a2a20'; g.strokeStyle = '#2a1610'; g.lineWidth = Math.max(1, u * 0.02);
         for (let i = 0; i < 2; i++) { const ph = Math.sin(run * TAU + i * Math.PI) * 0.06 * u; g.beginPath(); g.ellipse((i ? 1 : -1) * R * 0.45, -R * 0.12 + (h.onGround ? ph : -0.04 * u), R * 0.2, R * 0.16, 0, 0, TAU); g.fill(); g.stroke(); }
         g.restore();
         this.drawSpr(g, 'custom:hero', p.sx, p.sy - bob - R * 1.1 * sy, R * 2, R * 2, 0.5, 0.5, tilt, sx, sy, alpha);
+        if (mg) this.drawMagnetRing(g, p, u, mg, false);
         return;
       }
-      const mg = w.magnet;
       if (mg) this.drawMagnetRing(g, p, u, mg, true);
       let key;
       if (h.mood === 'ouch') key = 'suki_ouch';
@@ -434,20 +438,24 @@
     /* the magnet field around Suki: a soft red glow behind her (back) and a rotating ring of red/silver sparks in front;
      * it blinks in the last 1.5 s (world.magnet.warn) */
     drawMagnetRing(g, p, u, mg, back) {
-      const cy = p.sy - 0.5 * u, blink = mg.warn ? (Math.floor(this.time * 8) % 2 ? 0.25 : 1) : 1;
-      const R = 0.62 * u * (1 + 0.05 * Math.sin(this.time * 5));
+      const cy = p.sy - 0.5 * u, blink = mg.warn ? (Math.floor(this.time * 8) % 2 ? 0.3 : 1) : 1;
+      const wp = mg.warn ? 0.08 * Math.abs(Math.sin(this.time * 12)) : 0;   // a size pulse in the warning
+      const R = 0.62 * u * (1 + 0.04 * Math.sin(this.time * 5) + wp), ry = 0.42;
       g.save();
       if (back) {
         const gr = g.createRadialGradient(p.sx, cy, R * 0.3, p.sx, cy, R * 1.25);
         gr.addColorStop(0, 'rgba(255,120,150,0)'); gr.addColorStop(0.7, 'rgba(255,120,150,' + (0.22 * blink).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,120,150,0)');
         g.fillStyle = gr; g.beginPath(); g.ellipse(p.sx, cy, R * 1.25, R * 1.05, 0, 0, TAU); g.fill();
+        g.globalAlpha = 0.55 * blink; g.strokeStyle = '#ff5a78'; g.lineWidth = Math.max(1, 0.02 * u);   // the far half of the ring
+        g.beginPath(); g.ellipse(p.sx, cy, R, R * ry, 0, Math.PI, TAU); g.stroke();
       } else {
-        const n = 10, rot = this.time * 2.4;
+        g.globalAlpha = 0.75 * blink; g.strokeStyle = '#ff5a78'; g.lineWidth = Math.max(1, 0.022 * u);   // the near half, in front of Suki
+        g.beginPath(); g.ellipse(p.sx, cy, R, R * ry, 0, 0, Math.PI); g.stroke();
+        const n = 14, rot = this.time * 2.4;
         for (let i = 0; i < n; i++) {
-          const a = rot + i / n * TAU, x = p.sx + Math.cos(a) * R, y = cy + Math.sin(a) * R * 0.42, front = Math.sin(a) > 0;
-          if (!front) continue;   // only the near half of the ring passes in front of Suki
-          g.globalAlpha = 0.85 * blink; g.fillStyle = i % 2 ? '#dfe6ee' : '#ff5a78';
-          g.beginPath(); g.arc(x, y, Math.max(1.5, 0.045 * u), 0, TAU); g.fill();
+          const a = rot + i / n * TAU; if (Math.sin(a) <= 0) continue;
+          g.globalAlpha = 0.9 * blink; g.fillStyle = i % 2 ? '#ffffff' : '#ff5a78';
+          g.beginPath(); g.arc(p.sx + Math.cos(a) * R, cy + Math.sin(a) * R * ry, Math.max(1.2, 0.03 * u), 0, TAU); g.fill();
         }
       }
       g.restore();
@@ -490,14 +498,24 @@
         switch (e.type) {
           case 'cake': {
             const p = this.proj(e.x, e.y, Math.max(0, e.z), cx);
+            const yMin = this.banner ? (this.portrait ? this.ins.top + 250 : this.horizonY + 20) : this.ins.top + 140;
+            if (e.pulled) {   // a magnet catch: two small sparks out on the ring (not on Suki), one running "+N" text
+              const h = this.proj(w.hero.x, w.hero.y, 0, cx), a = Math.random() * TAU, R = 0.62 * h.u;
+              if (wx) wx.burst('sparkle', h.sx + Math.cos(a) * R, h.sy - 0.5 * h.u + Math.sin(a) * R * 0.42, 2, { speed: 90, life: 0.35, size: 0.08 * h.u + 4, spread: TAU, layer: 'front' });
+              if (SR.Game && SR.Game.mode !== 'playing') break;
+              let run = this.texts.find(t => t.run && t.t < 0.7);
+              if (!run) { run = { x: h.sx + 0.75 * h.u, y: Math.max(yMin, h.sy - 1.45 * h.u), s: '', pts: 0, t: 0, col: '#ffb3c6', run: true }; this.texts.push(run); }
+              run.pts += e.points; run.s = '+' + run.pts; run.t = Math.min(run.t, 0.12);
+              if ((this._pullN = (this._pullN || 0) + 1) % 3 === 0) this.flyers.push({ x: h.sx, y: h.sy - 0.5 * h.u, t: 0, v: e.variant % 3, small: true });
+              break;
+            }
             if (wx) { wx.burst('sparkle', p.sx, p.sy, 5, { speed: 120, life: 0.45, size: 0.12 * p.u + 6, spread: TAU, layer: 'front' }); wx.burst('ring', p.sx, p.sy, 1, { speed: 0, life: 0.3, size: 0.3 * p.u, layer: 'front' }); }
             if (SR.Game && SR.Game.mode !== 'playing') break;   // no juice text in the title demo
-            const yMin = this.banner ? (this.portrait ? this.ins.top + 250 : this.horizonY + 20) : this.ins.top + 140;
             this.texts.push({ x: p.sx + 0.45 * p.u, y: Math.max(yMin, p.sy - 1.25 * p.u), s: '+' + e.points, t: 0, col: CAKE_COL[e.variant % 3] });   // beside and above Suki's head, never on it
-            if (SR.Game && SR.Game.mode === 'playing') this.flyers.push({ x: p.sx, y: p.sy, t: 0, v: e.variant % 3 });
+            this.flyers.push({ x: p.sx, y: p.sy, t: 0, v: e.variant % 3 });
             break;
           }
-          case 'combo': this.texts.push({ x: this.VW / 2, y: this.footY - this.laneW0 * 1.9, s: e.combo + ' cupcakes in a row!', t: 0, col: '#fff3c4', big: true }); break;
+          case 'combo': if (!w.magnet) this._bigText(e.combo + ' cupcakes in a row!', '#fff3c4'); break;   // during a magnet the running +N says it
           case 'land': {
             const p = this.proj(w.hero.x, 0, 0, cx);
             if (wx) wx.burst('dust', p.sx, p.sy, e.hard ? 7 : 4, { speed: 90, life: 0.5, size: 0.22 * p.u, spread: Math.PI * 0.8, angle: -Math.PI / 2, gravity: -20, drag: 2.5, layer: 'front' });
@@ -511,22 +529,28 @@
             break;
           }
           case 'heartLost': case 'heartGain': this.heartPulse = 1; break;
-          case 'lantern': if (e.on) { this.texts.push({ x: this.VW / 2, y: this.footY - this.laneW0 * 2.1, s: 'Head-lamp on!', t: 0, col: '#ffe08a', big: true }); this.lanternPop = 1; } break;
-          case 'levelUp': this.showBanner(e.zone); this.gravPulse = 1; this.gravMsg = 2.6; this.flash = 0.3; this.flashCol = '#fffaf0'; if (e.bonus) this.texts.push({ x: this.VW / 2, y: (this.portrait ? this.ins.top + 150 : this.horizonY - 82) + 112, s: 'Level bonus +' + e.bonus, t: 0, col: '#fff3c4', big: true }); break;   // under the banner, clear of the HUD
-          case 'magnetGet': {
-            const p = this.proj(e.x, e.y, Math.max(0, e.z), cx);
-            if (wx) { wx.burst('sparkle', p.sx, p.sy, 10, { speed: 180, life: 0.6, size: 0.14 * p.u + 6, spread: TAU, layer: 'front' }); wx.burst('ring', p.sx, p.sy, 2, { speed: 0, life: 0.45, size: 0.6 * p.u, layer: 'front' }); }
+          case 'lantern': if (e.on) { this._bigText('Head-lamp on!', '#ffe08a'); this.lanternPop = 1; } break;
+          case 'levelUp': this.showBanner(e.zone); this.gravPulse = 1; this.gravMsg = 2.6; this.flash = 0.3; this.flashCol = '#fffaf0'; if (e.bonus) this.texts.push({ x: this.VW / 2, y: this.portrait ? this.ins.top + 150 + 112 : this.horizonY - 82 - 24, s: 'Level bonus +' + e.bonus, t: 0, col: '#fff3c4', big: true }); break;   // under the banner, clear of the HUD
+          case 'magnetGet': {   // a ring that goes AROUND Suki, sparks flying out, and the magnet flies to its HUD pill
+            const h = this.proj(w.hero.x, w.hero.y, 0, cx), hc = h.sy - 0.5 * h.u;
+            if (wx) { wx.burst('sparkle', h.sx, hc, 10, { speed: 260, life: 0.6, size: 0.12 * h.u + 6, spread: TAU, layer: 'front' }); wx.burst('ring', h.sx, hc, 1, { speed: 0, life: 0.45, size: 1.5 * h.u, layer: 'front' }); }
             this.flash = 0.12; this.flashCol = '#ffe0e8';
+            if (SR.Game && SR.Game.mode === 'playing') this.flyers.push({ x: h.sx, y: hc, t: 0, key: 'magnet', to: 'mag' });
             break;
           }
           case 'magnet':
-            if (e.on) { this.magPop = 1; if (SR.Game && SR.Game.mode === 'playing') this.texts.push({ x: this.VW / 2, y: this.footY - this.laneW0 * 2.1, s: e.refresh ? 'More magnet!' : 'Magnet!', t: 0, col: '#ffb3c6', big: true }); }
+            if (e.on) { this.magPop = 1; if (SR.Game && SR.Game.mode === 'playing') this._bigText(e.refresh ? 'More magnet!' : 'Magnet!', '#ffb3c6'); }
             break;
           case 'gameOver': this.shake = 0.3; break;
         }
       }
     }
 
+    /* big juice texts stack downward (never on top of each other), starting under the HUD pills */
+    _bigText(s, col) {
+      const n = this.texts.filter(t => t.big && t.t < 1.5).length;
+      this.texts.push({ x: this.VW / 2, y: Math.max(this.ins.top + 96, this.footY - this.laneW0 * 2.1) + 34 * n, s, t: 0, col, big: true });
+    }
     update(dt) {
       this.time += dt;
       if (this.vis.t < 1) this.vis.t = Math.min(1, this.vis.t + dt / 1.3);
@@ -536,8 +560,8 @@
       if (this.banner) { this.banner.t += dt; if (this.banner.t > 3.2) this.banner = null; }
       for (const t of this.texts) t.t += dt;
       this.texts = this.texts.filter(t => t.t < (t.big ? 1.8 : 0.9));
-      for (const f of this.flyers) { f.t += dt; if (f.t >= 0.55 && !f.done) { f.done = true; this.cakePulse = 1; } }
-      this.flyers = this.flyers.filter(f => f.t < 0.55);
+      for (const f of this.flyers) { f.t += dt; if (f.t >= (f.small ? 0.4 : 0.55) && !f.done) { f.done = true; if (f.to === 'mag') this.magPop = 1; else this.cakePulse = 1; } }
+      this.flyers = this.flyers.filter(f => f.t < (f.small ? 0.4 : 0.55));
       if (this.hintOn) { this._hintT += dt; if (this._hintT > 12) this.hintOn = false; }
       const w = this.world;
       if (w && w.speed > 1 && this.weather) {   // little bubbles from Suki's flippers
@@ -673,8 +697,10 @@
       g.globalAlpha = 1;
       const hp = this._hudCake || { x: 40, y: 80 };
       for (const f of this.flyers) {
-        const k = f.t / 0.55, e = k * k * (3 - 2 * k), x = lerp(f.x, hp.x, e), y = lerp(f.y, hp.y, e) - Math.sin(k * Math.PI) * 60, s = lerp(34, 22, e);
-        this.drawSpr(g, SR.Assets.hasCustom('cake') ? 'custom:cake' : 'cake_' + f.v, x, y, s, s, 0.5, 0.5);
+        const T = f.small ? 0.4 : 0.55, k = Math.min(1, f.t / T), e = k * k * (3 - 2 * k), to = f.to === 'mag' ? (this._hudMag || hp) : hp;
+        const x = lerp(f.x, to.x, e), y = lerp(f.y, to.y, e) - Math.sin(k * Math.PI) * 60, s = f.small ? lerp(24, 18, e) : lerp(34, 22, e);
+        if (f.key) this.drawSpr(g, f.key, x, y, s * 1.2, s * 1.2, 0.5, 0.5, k * TAU);
+        else this.drawSpr(g, SR.Assets.hasCustom('cake') ? 'custom:cake' : 'cake_' + f.v, x, y, s, s, 0.5, 0.5);
       }
     }
     _rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
@@ -706,7 +732,7 @@
       if (w.magnet) {
         const m = w.magnet, y2 = y1 + 46, k = clamp(m.t / Math.max(0.1, m.dur), 0, 1), bl = m.warn && Math.floor(this.time * 8) % 2;
         this._pill(g, x0, y2, 150, 34);
-        this._magPill = { x0, y0: y2, x1: x0 + 150, y1: y2 + 34 };
+        this._magPill = { x0, y0: y2, x1: x0 + 150, y1: y2 + 34 }; this._hudMag = { x: x0 + 20, y: y2 + 17 };
         const ms = 28 * (1 + 0.35 * (this.magPop || 0));
         this.drawSpr(g, 'magnet', x0 + 20, y2 + 17, ms, ms, 0.5, 0.5, Math.sin(this.time * 4) * 0.15);
         g.fillStyle = night ? 'rgba(255,255,255,.18)' : 'rgba(107,74,43,.18)'; this._rr(g, x0 + 40, y2 + 12, 98, 10, 5); g.fill();
@@ -745,8 +771,8 @@
         g.globalAlpha = 1;
       }
       if (this.gravMsg > 0 && (!this.banner || this.banner.t > 2.4)) {
-        const a = Math.min(1, this.gravMsg / 0.4), y = topY + 110;
-        const z = this.world ? this.world.zone % 4 : 0, s = ZONE_INFO[z].hint;
+        const a = Math.min(1, this.gravMsg / 0.4), y = this.portrait ? topY + 110 : topY + 38;
+        const z = this.world ? this.world.zone % 4 : 0, s = (z === 0 && !(SR.Game && SR.Game.isTouch)) ? 'Use ← → to change lanes! Grab the magnet!' : ZONE_INFO[z].hint;
         g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 ' + (VW < 700 ? 20 : 24) + 'px ' + FONT;
         g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = 'rgba(21,88,102,.9)'; g.fillStyle = '#ffe9b0';
         g.strokeText(s, VW / 2, y); g.fillText(s, VW / 2, y);

@@ -113,7 +113,17 @@ class Perceiver {
       this.intentLane = clamp(lane + dir * n, -1, 1);
     } else if (!threat && !busy) {
       // cakes / drift to the middle when nothing is coming
-      if (p.cakeChase && !ds.some(d => d.tR < 1.2)) {
+      // magnet-chaser: goes for every magnet it sees, in ANY lane (two swipes if needed), unless something tall is in the way
+      if (p.magnetChase) {
+        const mg = w.objects.find(o => o.kind === 'magnet' && o.state === 'live' && o.z > 0.5 && o.z / v < p.magnetChase && o.x !== lane && (!w.magnet || w.magnet.t < o.z / v));
+        if (mg && !this.chased.has(mg) && this._laneCost(mg.x, ds, lane) < 50) {
+          this.chased.add(mg);
+          const dir = Math.sign(mg.x - lane), n = Math.abs(mg.x - lane), delay = this._react();
+          for (let k = 0; k < n; k++) this.queue.push({ at: this.t + delay + k * 0.12, fn: () => { if (w.move(dir)) this.stats.moves++; }, move: true });
+          this.intentLane = mg.x; this.stats.magChases = (this.stats.magChases || 0) + 1;
+        }
+      }
+      if (p.cakeChase && !ds.some(d => d.tR < 1.2) && !this.queue.some(q => q.move)) {
         // the shiny magnet next door is chased like a cake run (a bit more eagerly); pulled cakes come by themselves
         const mg = w.objects.find(o => o.kind === 'magnet' && o.state === 'live' && o.z > 1 && o.z / v < p.look && Math.abs(o.x - lane) === 1);
         const sh = mg || w.objects.find(o => o.kind === 'cake' && o.state === 'live' && !o.arc && !o.pulled && o.z > 1 && o.z / v < p.look && Math.abs(o.x - lane) === 1);
@@ -165,6 +175,13 @@ const MODELS = {
   // early jumps (more at night) — the harshest model, a floor for "is the night fair for small kids?"
   kid4: { reaction: [0.7, 1.0], look: 1.8, nearestOnly: true, predictBall: false, lapse: 0.07, darkLapse: 1.0,
     wrongSwipe: 0.12, missSwipe: 0.12, jumpBias: 0.14, jumpSd: 0.18, earlyJump: [0.12, 0.25, 0.55], randomJump: 0.18, middlePull: 0.6, middleBias: true, cakeChase: 0.4, perceiveEvery: 0.15 },
+  // a 5-year-old per the playtest brief: reactions 0.9–1.2 s, 15 % of swipes not recognised, 10 % wrong way,
+  // jumps late on average with a wide spread and 12 % far too early
+  kidSlow: { reaction: [0.9, 1.2], look: 2.4, nearestOnly: true, predictBall: false, lapse: 0.08,
+    wrongSwipe: 0.10, missSwipe: 0.15, jumpBias: 0.12, jumpSd: 0.2, earlyJump: [0.12, 0.25, 0.55], randomJump: 0.15, middlePull: 0.5, middleBias: true, cakeChase: 0.35, perceiveEvery: 0.15 },
+  // a casual adult who ALWAYS goes for the magnet it sees (≤ 3 s ahead, any lane), still dodging towers
+  magChaser: { reaction: [0.3, 0.4], look: 2.0, nearestOnly: false, predictBall: true, lapse: 0.03,
+    wrongSwipe: 0.01, jumpBias: 0.02, jumpSd: 0.06, randomJump: 0, middlePull: 0.15, middleBias: false, cakeChase: 0.7, perceiveEvery: 0.1, magnetChase: 3 },
   // a casual adult: quick-ish, sees 2 s ahead and all lanes, decent timing
   adult: { reaction: [0.3, 0.4], look: 2.0, nearestOnly: false, predictBall: true, lapse: 0.03,
     wrongSwipe: 0.01, jumpBias: 0.02, jumpSd: 0.06, randomJump: 0, middlePull: 0.15, middleBias: false, cakeChase: 0.7, perceiveEvery: 0.1 }
@@ -181,6 +198,9 @@ function makePlayer(kind, world, SR, seed, opt) {
     const bot = new SR.Bot(world, { skill: opt.skill === undefined ? 0.9 : opt.skill, seed: seed * 7 + 1 });
     if (kind === 'botNeverJump') bot._checkJump = function () {};
     return { stats: bot.stats, step(dt) { bot.step(dt); if (kind === 'botAlwaysJump') world.jump(); } };
+  }
+  if (kind === 'spamRandom') {        // exploiter: a random swipe ~3 times a second + a jump every frame
+    return { stats: {}, step(dt) { world.jump(); if (rng.chance(3 * dt)) world.move(rng.chance(0.5) ? 1 : -1); } };
   }
   let t = 0, nextZ = 0, dir = 1;
   const period = opt.period || 0.25;

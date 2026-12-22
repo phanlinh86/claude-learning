@@ -1,8 +1,9 @@
-// Mobile test for Suki's Dino Cake Dash: iPhone / iPad, portrait + landscape, emulated touch (isMobile + hasTouch) and REAL
+// Mobile test for Suki's Cupcake Reef: iPhone / iPad, portrait + landscape, emulated touch (isMobile + hasTouch) and REAL
 // touch events via CDP. Checks: full-screen canvas (no black letterbox bars), backing store cap, finger-sized menus, the HUD
 // inside the safe areas (simulated notch), canvas HUD pills not under the Pause/Sound buttons, swipes (left / right / up = jump)
 // and taps by thirds, panels fit (or scroll with their main button reachable), rotate mid-game (no rotate prompt: both
-// orientations are playable), Suki's jump apex on screen in every time of day (day → night twist), zero console errors.
+// orientations are playable), Suki's swim-hop apex on screen, the magnet HUD timer pill (twist) clear of the buttons in both
+// orientations, light/head-lamp per time of day (vis is a constant 36 u), zero console errors.
 // Usage: node tests/e2e/mobile.js [--quick]   → PASS/FAIL lines, exit 1 on any FAIL; screenshots in tests/out/mobile/
 // (adapted from ../hedgehog-moon-pop/tests/e2e/mobile.js)
 const { chromium } = require('playwright');
@@ -99,11 +100,11 @@ const HUD_OVERLAP = () => {
     check(`${name}: jump apex in the edge lanes stays on screen`, ap.out.every(o => o.top > 0 && o.l > 0 && o.r < ap.VW), ap);
     // bot play screenshots in every time of day (+ light/vis/lantern per level)
     await page.evaluate(() => { clearInterval(window._sbx); SR.debug.setBot(true, 1); SR.debug.gotoLevel(0); });
-    const LV = [[0.78, 20, 0], [1, 36, 0], [0.95, 34, 0], [0.32, 18, 1]];
+    const LV = [[0.85, 36, 0], [1, 36, 0], [0.95, 36, 0], [0.6, 36, 1]];   // MECHANICS §2: light start, vis (constant), head-lamp
     for (let z = 0; z < 4; z++) {
       if (z) await page.evaluate(z => SR.debug.gotoLevel(z), z); await sleep(z ? 3300 : 2500);
       const lv = await page.evaluate(() => { const w = SR.debug.world, R = SR.Game.renderer; return { zone: w.zone, light: w.light, vis: w.vis, lantern: w.lantern, pill: R._biomePill }; });
-      check(`${name}: level ${z + 1} light/vis/lantern near the DESIGN start values`, lv.zone === z && Math.abs(lv.light - LV[z][0]) < 0.12 && Math.abs(lv.vis - LV[z][1]) < 4 && Math.abs(lv.lantern - LV[z][2]) < 0.2, lv);
+      check(`${name}: level ${z + 1} light / vis 36 / head-lamp near the DESIGN start values`, lv.zone === z && Math.abs(lv.light - LV[z][0]) < 0.12 && lv.vis === 36 && Math.abs(lv.lantern - LV[z][2]) < 0.2, lv);
       await page.screenshot({ path: `${OUT}/${name}_level${z + 1}.png` });
     }
     // pause panel
@@ -119,6 +120,22 @@ const HUD_OVERLAP = () => {
     check(`${name}: after rotating, the canvas refills the screen, run continues`, Math.abs(rot.cw - rot.vw) < 2 && Math.abs(rot.ch - rot.vh) < 2 && rot.portrait === (w > h) && rot.mode === 'playing', rot);
     const ov2 = await page.evaluate(HUD_OVERLAP);
     check(`${name}: after rotating, HUD pills still clear of the buttons`, ov2.hits.length === 0, ov2.hits);
+    // the twist's HUD: the magnet timer pill in both orientations, clear of the Pause/Sound buttons and the level pill
+    for (const [ow, oh] of [[h, w], [w, h]]) {
+      await page.setViewportSize({ width: ow, height: oh }); await sleep(500);
+      await page.evaluate(() => SR.debug.giveMagnet()); await sleep(250);
+      const mp = await page.evaluate(() => {
+        const R = SR.Game.renderer, c = document.getElementById('game').getBoundingClientRect(), m = R._magPill, b = R._biomePill, I = R.ins;
+        if (!m) return { none: true };
+        const toL = r => ({ x0: (r.left - c.left) / c.width * R.VW, y0: (r.top - c.top) / c.height * R.VH, x1: (r.right - c.left) / c.width * R.VW, y1: (r.bottom - c.top) / c.height * R.VH });
+        const hit = (a, q) => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0;
+        const hits = ['btnPause', 'btnMuteHud'].filter(id => hit(m, toL(document.getElementById(id).getBoundingClientRect())));
+        if (b && hit(m, b)) hits.push('level pill');
+        return { hits, m, inSafe: m.x0 >= I.left && m.y0 >= I.top && m.x1 <= R.VW - I.right };
+      });
+      check(`${name} ${ow}x${oh}: magnet timer pill shown, inside the safe area, clear of the buttons / level pill`, !mp.none && mp.hits.length === 0 && mp.inSafe, mp);
+      await page.screenshot({ path: `${OUT}/${name}_${ow}x${oh}_magnet.png` });
+    }
     await sleep(1200);
     await page.screenshot({ path: `${OUT}/${name}_rotated.png` });
     await page.setViewportSize({ width: w, height: h }); await sleep(500);

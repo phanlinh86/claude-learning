@@ -85,7 +85,7 @@
       const z = this.world.zone || 0;
       this.renderer.attach(this.world, this.weather);
       this._setLevelVisuals(z, this.renderer.vis.cur === z);
-      this.renderer.showBanner(z);
+      this.renderer.showBanner(z); this.renderer.gravMsg = 2.6;   // the level hint (dawn: introduces the magnet) also on a fresh run
       SR.Audio.play('start');
       SR.Audio.startMusic();
       this.mode = 'playing';
@@ -260,7 +260,7 @@
           case 'bump': if (sound) A.play('bump', { kind: e.kind }); break;
           case 'ballBounce': if (sound && (e.wall || e.z < 9)) A.play('ball', { far: Math.max(0, e.z) / 9 }); break;
           case 'lantern': if (sound && e.on) A.play('lantern'); break;
-          case 'magnet': if (sound) A.play(e.on ? 'magnetOn' : 'magnetOff'); if (A.setMagnet) A.setMagnet(!!e.on); break;
+          case 'magnet': if (sound && (e.on || this.world.phase === 'play')) A.play(e.on ? 'magnetOn' : 'magnetOff'); if (A.setMagnet) A.setMagnet(!!e.on); break;
           case 'heartLost': if (sound) A.play('heartLost'); break;
           case 'heartGain': if (sound) A.play('heartGain'); break;
           case 'levelUp': this._setLevelVisuals(e.zone, false); if (sound) setTimeout(() => A.play('level'), 200); break;
@@ -346,7 +346,7 @@
     setBot(on, skill) { Game.botMode = on; Game.bot = on ? new SR.Bot(Game.world, { skill: skill == null ? 1 : skill, seed: 11 }) : null; },
     setAutoRestart(on) { Game.autoRestart = on; },
     gotoLevel(i) { Game.world.gotoLevel(i); },   // emits levelUp → visuals, music, banner
-    giveMagnet() { return Game.world.giveMagnet(); }
+    giveMagnet() { return Game.mode === 'playing' ? Game.world.giveMagnet() : false; }
   };
 
   window.addEventListener('DOMContentLoaded', () => Game.boot().catch(e => {
