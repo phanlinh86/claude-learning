@@ -577,7 +577,7 @@ test('setPlayRange: targets only where Rivet can reach; aiming items re-aimed; s
   w.setPlayRange(400, 420); assert.ok(w.cfg.xMin <= 360 && w.cfg.xMax >= 600, 'minimum width kept');
 });
 
-test('mama: walks 22–30 px/s inside her range, eased turnarounds (no snap), stride ≈ 70 px, bob ≤ 2.5 px twice per stride, roll ±0.02, nest launch point', () => {
+test('mama: walks 22–30 px/s inside her range, eased turnarounds (no snap), stride ≈ strideLen (28 px), bob ≤ shipBob (1.8 px) twice per stride, roll ±0.02, nest launch point', () => {
   const w = world(21); hold(w, 480);
   const sr = w._shipRange(), c = w.cfg;
   let vmax = 0, maxDv = 0, turns = 0, lastDir = w.ship.dir, bobMin = 0, bobMax = -1, rollMax = 0, lastVx = w.ship.vx, xmin = 1e9, xmax = -1e9, fires = 0;
@@ -605,9 +605,9 @@ test('mama: walks 22–30 px/s inside her range, eased turnarounds (no snap), st
   assert.ok(maxDv <= c.shipAccel * H + 1e-9, 'eased (dv/step ' + maxDv + ')');
   assert.ok(turns >= 2, 'turns ' + turns);
   assert.ok(xmin >= sr[0] - 8 && xmax <= sr[1] + 8 && xmax - xmin > (sr[1] - sr[0]) * 0.9, 'range ' + xmin + '..' + xmax);
-  near(dist / Math.max(1, strideWraps), 70, 3, 'stride length');
+  near(dist / Math.max(1, strideWraps), c.strideLen, 2, 'stride length');
   near(bobPeaks / fullStrides, 2, 0.1, 'two bobs per stride');
-  assert.ok(bobMax <= 1e-9 && bobMin < -2.2 && bobMin >= -2.5 - 1e-9, 'bob up to 2.5 px (negative = up) ' + bobMin);
+  assert.ok(bobMax <= 1e-9 && bobMin < -c.shipBob * 0.85 && bobMin >= -c.shipBob - 1e-9, 'bob up to shipBob px (negative = up) ' + bobMin);
   assert.ok(rollMax > 0.015 && rollMax <= 0.02 + 1e-9, 'roll ' + rollMax);
   assert.ok(maxBodyJump < 1.15, 'body never snaps (max ' + maxBodyJump.toFixed(2) + ' px per sub-step)');
   assert.ok(fires > 20);
@@ -707,7 +707,7 @@ test('helper: never targets pinecones (a pinecone into her leaf bounces off harm
   assert.ok(ev2.some(x => x.type === 'catch' && x.id === both.id) && !ev2.some(x => x.type === 'helpercatch'), 'Pebble first');
 });
 
-test('helper: leaves on a miss (streak) and on time-out (14 s; Easy 16, Hard 12) through the nearer side; cooldown 6 s; returns only at the next multiple of 5 (combo 10)', () => {
+test('helper: leaves on a miss (streak) and on time-out (14 s; Easy 16, Hard 12) through the nearer side; cooldown helperCooldown (12 s); returns only at the next multiple of 5 (combo 10)', () => {
   const w = world(6, { jarTargets: [999, 999, 999, 999] }); quiet(w); hold(w, 200);
   const H = w.helper, c = w.cfg; feed(w, 5); run(w, 1.5, H_, () => hold(w, 200)); w.drainEvents();
   const claimEgg = w._newItem('star', 600); w._planPeek(claimEgg); w.items.push(claimEgg);
@@ -719,7 +719,7 @@ test('helper: leaves on a miss (streak) and on time-out (14 s; Easy 16, Hard 12)
   run(w, 0.3, H_, () => { hold(w, 200); for (const e of w.drainEvents()) if (e.type === 'helperleave') leave = e; });
   assert.ok(leave && leave.reason === 'streak', JSON.stringify(leave));
   deq([H.state, w.combo, claimEgg.claim], ['leave', 0, null]);
-  near(H.cooldown, 6 - 0.3, 0.3);
+  near(H.cooldown, c.helperCooldown - 0.3, 0.3);
   let maxSp = 0;
   run(w, 3, H_, () => { hold(w, 200); maxSp = Math.max(maxSp, Math.abs(H.vx)); });
   deq([H.on, H.state], [false, 'off']);
@@ -727,7 +727,7 @@ test('helper: leaves on a miss (streak) and on time-out (14 s; Easy 16, Hard 12)
   w.items.length = 0;
   // during the cooldown: combo 5 does not call her
   feed(w, 5); assert.ok(H.cooldown > 0 && !H.on, 'cooldown ' + H.cooldown);
-  run(w, 6, H_, () => hold(w, 200)); assert.strictEqual(H.cooldown, 0);
+  run(w, c.helperCooldown, H_, () => hold(w, 200)); assert.strictEqual(H.cooldown, 0);
   feed(w, 4); assert.ok(!H.on, 'combo 9: not yet');
   feed(w, 1); assert.ok(H.on && H.state === 'enter' && w.combo === 10, 'back at combo 10');
   // time-out

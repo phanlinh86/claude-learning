@@ -81,8 +81,8 @@
     shipSpeed: [24, 26, 28, 22],   // px/s walking pace per season: a slow, readable stroll (DESIGN 22–30)
     shipAccel: 12,                 // px/s², ease in/out: v²/2a ≈ 28 px of slowing down before each turn, ~2 s to pace
     muzzleDX: -12, muzzleDY: 112,  // px, nest launch point = (x − 12·dir, y − 112): the nest on her back (sprite (104, 23) × 0.75)
-    strideLen: 70,                 // px walked per full stride (two footfalls): frame = stride < 0.5 ? mama : mama_step
-    shipBob: 2.5,                  // px, body rises 2.5 px twice per stride (|sin|, between footfalls), × walking speed
+    strideLen: 28,                 // px walked per full stride (two footfalls): frame = stride < 0.5 ? mama : mama_step
+    shipBob: 1.8,                  // px, body rises 2.5 px twice per stride (|sin|, between footfalls), × walking speed
     shipRoll: 0.02,                // rad, side-to-side sway, once per stride (weight shifts from leg to leg)
     zoneSwell: [1, 1, 1, 1],       // × bob / roll per season (no sea swell on land: kept = 1 for the API)
     shipTurnRate: 3,               // 1/s, `turn` eases toward dir (render can squash-turn the sprite)
@@ -199,8 +199,8 @@
     helperSpeed: 230,              // px/s top walking speed: a casual player's pace (= fairSpeed), slower than Pebble
     helperAccel: 900,              // px/s²: 0 → 230 in 0.26 s (≈ 30 px): a small creature, eased starts and stops
     helperLeaveSpeed: 300,         // px/s trotting off the nearer side (a happy exit, ≈ 1–2 s)
-    helperCooldown: 6,             // s after she leaves before she may return (she stays a treat, not a fixture)
-    helperFar: 200,                // px, she only claims eggs whose footprint is farther than this from Pebble
+    helperCooldown: 12,            // s after she leaves before she may return (she stays a treat, not a fixture)
+    helperFar: 230,                // px, she only claims eggs whose footprint is farther than this from Pebble
     helperMinGap: 140,             // px, idle spot at least this far from Pebble (they never crowd each other)
     helperHalfW: 30,               // px, leaf basket catch half-width (+ item r × catchRFrac): smaller than Pebble's 36
     helperRimDX: 46,               // px, leaf basket rim = body x + 46·face (sprite rim (118, 10) × 0.8 from body (60, 75))

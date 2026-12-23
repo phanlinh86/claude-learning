@@ -18,8 +18,8 @@ Internal ids are kept from the scaffold: `snail` = Pebble the frog, `star` = egg
 | Walking pace | 24 / 26 / 28 / 22 px/s (spring / summer / autumn / winter) | Slow and readable; brisker in the autumn breeze |
 | Ease | accel 12 px/s², desired speed `min(pace, √(2·a·dist))` | She slows down over ≈ 28 px into each end and takes ~2 s to get back to pace: never a snap |
 | Turnaround | `dir` flips only once stopped at the end, never during a crouch telegraph | The nest never jumps while a footprint is shown. `turn` eases toward `dir` at 3/s (optional squash-turn) |
-| Stride | `stride` 0..1 advances by distance / **70 px** | Her feet never skate: the step frames follow the ground she covers. Frame = `stride < 0.5 ? mama : mama_step` |
-| Bob | `bob = −2.5·gait·|sin(2π·stride)|` px (negative = up), `gait = |vx| / pace` | The body rises between footfalls, **twice per stride**, and the bob fades out as she slows into a turn |
+| Stride | `stride` 0..1 advances by distance / **28 px** (visual QA: 70 px made the feet slide between the two frames) | Her feet never skate: the step frames follow the ground she covers. Frame = `stride < 0.5 ? mama : mama_step` |
+| Bob | `bob = −1.8·gait·|sin(2π·stride)|` px (negative = up), `gait = |vx| / pace` | The body rises between footfalls, **twice per stride**, and the bob fades out as she slows into a turn |
 | Sway | `roll = 0.02·gait·sin(2π·stride)` rad, + 0.03·crouch·dir (a little nod while crouched) | The weight shifts from leg to leg once per stride |
 | Crouch | `crouch` = smoothstep(t / peekTime) during the telegraph, then decays at 9/s (τ ≈ 0.11 s) | She gets ready gently and pushes off quickly. Render: body 6·crouch px lower, `mama_hup` frame while crouch > 0.5 |
 | *Hup* hop | `recoil = 1` at the launch, then `1 − (t / 0.34 s)²` (a gravity-like fall) | A small hop that comes down like a real body |
@@ -63,18 +63,18 @@ vx += (wind.x·windK − kx·vx)·h
 ```
 off ──(combo hits a multiple of 5, cooldown 0, playing)──▶ enter ──(60 px inside, or 1 s)──▶ help
  ▲                                                          │  streak broken → helperleave {reason:'streak'}
- └──── off-screen (cooldown 6 s starts at leave) ◀── leave ◀┤  timeLeft 0     → helperleave {reason:'time'}
+ └──── off-screen (cooldown 12 s starts at leave) ◀── leave ◀┤  timeLeft 0     → helperleave {reason:'time'}
                                                             └  level clear    → leave silently
 ```
 
 - **Enter** (`helper {x, side}`, side +1 = from the right edge, −1 = from the left): from the side farther from Pebble, starting 80 px outside the play range (off-screen) and already walking (115 px/s), facing in.
 - **Help** (up to `helperTime` 14 s; Easy 16, Hard 12, counted from her entrance): every sub-step she plans:
   1. Keep her claimed egg while it is still coming down (one claim at a time).
-  2. Otherwise claim the **soonest** egg (never a pinecone, `claim === null`, peeking or falling) whose footprint is **> 200 px from Pebble** and whose crossing of her rim height (376) she can reach in time: rest-to-rest travel time at 230 px/s and 900 px/s², a backward shuffle at 80 px/s, plus 0.05 s margin. She sets `item.claim = 'helper'`.
+  2. Otherwise claim the **soonest** egg (never a pinecone, `claim === null`, peeking or falling) whose footprint is **> 230 px from Pebble** and whose crossing of her rim height (376) she can reach in time: rest-to-rest travel time at 230 px/s and 900 px/s², a backward shuffle at 80 px/s, plus 0.05 s margin. She sets `item.claim = 'helper'`.
   3. With nothing to do she idles on her side (60 px inside the edge), facing the middle, ≥ 140 px from Pebble. If he comes close she first shuffles outward (up to 30 px past the play range); only if he really crowds her does she cross to the other side, at most once every 2 s.
 - **Walking**: eased follow `v = min(vmax, 8·d, √(2·0.8·900·d))` with the acceleration capped at 900 px/s² (no overshoot, no snaps). Of the two poses that put her rim under the egg (keep facing / turn round) she takes the one with the least walking backward, keeping her facing unless turning saves 15 px. She turns round only when nearly stopped (< 60 px/s) or already moving the new way, so she never flips mid-stride, and a backward shuffle is capped at 80 px/s (no moonwalk). `stride` advances 1 per 40 px (walk frame alternation); `frame` = `catch` for 0.45 s after a catch, else `walk` above 25 px/s, else `idle`.
 - **Catch test**: a falling item crossing y 376 within `30 + r·0.5` of her interpolated rim (`rimX = x + 46·face`). It runs **after** Pebble's; if Pebble's basket is right under the item she leaves it for him (he is only 15 px lower). An egg → `helpercatch {id, kind, x, y, value, points, combo, mult}`, the streak +1, multiplier, nest +1, `multup`, gold = 5×. The egg sinks into her basket (`claim === 'helper'`, follows her rim). A **pinecone** into her leaf bounces off harmlessly: `helperbounce {id, kind, x, y}`, a small arc away from her (vy −150, gravity 700) fading over 0.6 s, counted as popped. No heart lost, the streak is untouched.
-- **Leave**: on a streak break (a missed egg, or a pinecone bonk on Pebble) or at time-out she releases her claim and trots off the nearer side at 300 px/s. `cooldown = 6 s` starts then. She comes back the next time the combo reaches a multiple of 5 after the cooldown (e.g. leave at 7, back at 10, not at 9; combo 5 during the cooldown does not count).
+- **Leave**: on a streak break (a missed egg, or a pinecone bonk on Pebble) or at time-out she releases her claim and trots off the nearer side at 300 px/s. `cooldown = 12 s` (`helperCooldown`; 6 s in the first build made her a fixture, see docs/reports/playtest.md) starts then. She comes back the next time the combo reaches a multiple of 5 after the cooldown (e.g. leave at 7, back at 10, not at 9; combo 5 during the cooldown does not count).
 - **Clear / startLevel / reset**: on a clear she walks off without an event and the cooldown is cleared; `startLevel` and `reset` remove her instantly (state `off`, no events).
 - **Measured** (bot, 10 seeds × 400 s per cell): ≈ 1.3 eggs per visit, **0 claimed eggs dropped**, 0 claimed eggs taken by the bot; most visits (≈ 85 %) end by time-out, the rest by a broken streak. With the human kid models she catches the far eggs they would miss (2–3 % of their eggs) and lifts kid4's Normal Spring catch rate from 0.83 to 0.86.
 

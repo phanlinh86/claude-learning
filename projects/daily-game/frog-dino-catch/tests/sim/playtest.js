@@ -24,8 +24,16 @@ const HUMANS = {
   casual: { react: [0.25, 0.35], every: [0.08, 0.15], noise: 18, predict: 0.9, notice: 0.15, pick: 'soonest',
             lapse: 0.005, lapseDur: [0.3, 0.8], dodge: 0.85, chasePuff: 0, jet: 0.5, jetRandom: 0, idle: 'center' },
   spamJet: { react: [0.25, 0.35], every: [0.08, 0.15], noise: 18, predict: 0.9, notice: 0.15, pick: 'soonest',
-            lapse: 0, lapseDur: [0, 0], dodge: 0.85, chasePuff: 0, jet: 0, jetRandom: 0, idle: 'center', spamJet: true }
+            lapse: 0, lapseDur: [0, 0], dodge: 0.85, chasePuff: 0, jet: 0, jetRandom: 0, idle: 'center', spamJet: true },
+  // exploit "let Sprout do it": a casual adult who, while Sprout helps, ignores every egg she has claimed or that
+  // lands > helperFar from Pebble, and just waits where he is
+  lazy:   { react: [0.25, 0.35], every: [0.08, 0.15], noise: 18, predict: 0.9, notice: 0.15, pick: 'soonest',
+            lapse: 0.005, lapseDur: [0.3, 0.8], dodge: 0.85, chasePuff: 0, jet: 0.5, jetRandom: 0, idle: 'center', lazy: 1 },
+  // exploit "park when Sprout comes": plays like a casual adult, but stands still while she is helping
+  sproutPark: { react: [0.25, 0.35], every: [0.08, 0.15], noise: 18, predict: 0.9, notice: 0.15, pick: 'soonest',
+            lapse: 0.005, lapseDur: [0.3, 0.8], dodge: 0.85, chasePuff: 0, jet: 0, jetRandom: 0, idle: 'center', lazy: 2 }
 };
+const helperBusy = w => w.helper.on && (w.helper.state === 'enter' || w.helper.state === 'help');
 
 function Human(world, prm, seed, PD) {
   this.w = world; this.p = prm; this.rng = new PD.RNG(seed);
@@ -63,8 +71,10 @@ Human.prototype.decide = function () {
     const wc = (1 - P.predict) * u, guess = cr.x * (1 - wc) + it.x * wc;
     const info = this.info(it);
     if (it.kind === 'puff') { puffs.push({ it, t: cr.t, x: cr.x, info }); if (!info.chase) continue; }
+    if (P.lazy === 1 && helperBusy(w) && (it.claim === 'helper' || Math.abs(it.mark - s.x) > c.helperFar)) continue;
     cand.push({ it, t: cr.t, x: guess, info });
   }
+  if (P.lazy === 2 && helperBusy(w)) { this.curId = null; return { target: s.x, jet: false }; }
   let tgt = null, jet = !!P.spamJet;
   const v = c.maxSpeed * 0.85, react = (P.react[0] + P.react[1]) / 2;
   if (cand.length) {
@@ -140,7 +150,7 @@ function BotP(PD, w, skill, seed) { this.b = new PD.Bot(w, { skill, seed }); }
 BotP.prototype.step = function (dt) { this.b.step(dt); };
 BotP.prototype.why = function (id) { return this.b._seen[id] === false ? 'unseen' : null; };
 
-const ALL_MODELS = ['bot0.5', 'bot0.8', 'bot1.0', 'kid4', 'kid6', 'casual', 'spamJet', 'park', 'parkJet', 'ship', 'shipJet', 'jitter', 'mash'];
+const ALL_MODELS = ['bot0.2', 'bot0.4', 'bot0.6', 'bot0.8', 'bot1.0', 'kid4', 'kid6', 'casual', 'spamJet', 'lazy', 'sproutPark', 'park', 'parkJet', 'ship', 'shipJet', 'jitter', 'mash'];
 let MEDALS = (() => { const src = fs.readFileSync(path.join(__dirname, '../../game/js/ui.js'), 'utf8');
   const m = src.match(/MEDALS:\s*(\[\[.*?\]\])/); return JSON.parse(m[1].replace(/'/g, '"')); })();
 if (process.env.MEDALS) MEDALS = JSON.parse(process.env.MEDALS);
@@ -176,13 +186,24 @@ function runGame(job) {
     ovPuffs: 0, ov07: 0, ov12: 0, ovSame: 0,     // coconuts; ones whose X is ≤ catch half-width+10 px of a coin X crossing ≤ 0.7 s / ≤ 1.2 s; ≤ 0.35 s & ≤ 30 px
     ovPuffsL1: 0, ov07L1: 0,                      // the same, Sunny Cove loop 1 only
     // wind slide (zone 2, coins only, Rivet on the sand or not)
-    ws: []                                        // per coin: [final |cross − tx| px, remaining s when the X first left the basket width, caught 0/1, lap]
+    ws: [],                                       // per coin: [final |cross − tx| px, remaining s when the X first left the basket width, caught 0/1, lap]
+    // Sprout
+    hVisits: 0, hOn: 0, hDur: [], hLeave: {}, hCatch: 0, hGold: 0, hEggsWhileOn: 0, hPebWhileOn: 0, hMissWhileOn: 0,
+    hPts: 0, goldPts: 0, hFirst: null, hEarly: 0
   };
+  let hWas = false, hStart = 0;
   const wsRec = new Map();
   let levelStart = 0, nextMark = 60, counted = new Set();
   const recent = [];   // recent star catch/miss crossings {t, x} for 'crowded' classification
   while (w.state !== 'dead' && w.time < maxT) {
-    player.step(dt); w.update(dt);
+    player.step(dt);
+    const hPre = helperBusy(w);
+    w.update(dt);
+    const hNow = helperBusy(w);
+    if (hNow) r.hOn += dt;
+    if (hNow && !hWas) hStart = w.time;
+    if (!hNow && hWas) r.hDur.push(+(w.time - hStart).toFixed(2));
+    hWas = hNow;
     const z = w.zone;
     if (w.state === 'playing') r.zTime[z] += dt;
     if (w.time >= nextMark) { r.scoreAt[nextMark / 60] = w.score; nextMark += 60; }
@@ -231,13 +252,17 @@ function runGame(job) {
         }
       } else if (e.type === 'catch') {
         if (r.firstCatch === null) r.firstCatch = w.time;
+        if (hPre || hNow) { r.hEggsWhileOn++; r.hPebWhileOn++; }
+        if (e.kind === 'gold') r.goldPts += e.points;
         r.zc[z]++; if (w.lap === 0) r.zc0[z]++;
         if (e.kind === 'gold') { r.goldCaught++; if (w.lap === 0) r.goldCaught0++; }
         if (w.snail.hop > 0) r.jetCatches++;
         { const ci = w.items.find(q => q.id === e.id); if (ci && w.snail.hop === 0) { r.drift[z] += Math.abs(e.x - ci.tx); r.driftN[z]++; } }
         recent.push({ t: w.time, x: e.x });
-      } else if (e.type === 'helpercatch') { r.zc[z]++; if (w.lap === 0) r.zc0[z]++; if (e.kind === 'gold') { r.goldCaught++; if (w.lap === 0) r.goldCaught0++; } r.helperCatches = (r.helperCatches || 0) + 1; recent.push({ t: w.time, x: e.x });
-      } else if (e.type === 'miss') { r.zm[z]++; if (w.lap === 0) r.zm0[z]++; recent.push({ t: w.time, x: e.x }); }
+      } else if (e.type === 'helper') { r.hVisits++; if (r.hFirst === null) r.hFirst = w.time - r.firstGo;
+      } else if (e.type === 'helperleave') { r.hLeave[e.reason] = (r.hLeave[e.reason] || 0) + 1;
+      } else if (e.type === 'helpercatch') { r.hCatch++; r.hPts += e.points; if (e.kind === 'gold') { r.hGold++; r.goldPts += e.points; } if (hPre || hNow) r.hEggsWhileOn++; r.zc[z]++; if (w.lap === 0) r.zc0[z]++; if (e.kind === 'gold') { r.goldCaught++; if (w.lap === 0) r.goldCaught0++; } r.helperCatches = (r.helperCatches || 0) + 1; recent.push({ t: w.time, x: e.x });
+      } else if (e.type === 'miss') { if (hPre) { r.hEggsWhileOn++; r.hMissWhileOn++; } r.zm[z]++; if (w.lap === 0) r.zm0[z]++; recent.push({ t: w.time, x: e.x }); }
       else if (e.type === 'cleared') { r.lvT[e.level] = +(w.time - levelStart).toFixed(1); r.lvEnd[e.level] = +w.time.toFixed(1); r.lvScore[e.level] = w.score; }
       else if (e.type === 'jet') r.jets++;
       else if (e.type === 'zap') {
@@ -260,8 +285,10 @@ function runGame(job) {
     }
     while (recent.length && recent[0].t < w.time - 1.5) recent.shift();
   }
+  if (hWas) r.hDur.push(+(w.time - hStart).toFixed(2));
   r.t = +w.time.toFixed(1); r.dead = w.state === 'dead'; r.score = w.score; r.level = w.level;
   r.bestCombo = w.bestCombo; r.starsDropped = w.starsDropped; r.puffsDropped = w.puffsDropped;
+  r.medal = medalOf(r.score);
   return r;
 }
 
@@ -306,6 +333,22 @@ function summarize(rs, cap) {
   s.medals = md;
   s.at = {}; for (const m of [3, 5, 10]) s.at[m] = q(rs.map(r => r.scoreAt[m] !== undefined ? r.scoreAt[m] : r.score), 0.5);
   s.comboMed = q(rs.map(r => r.bestCombo), 0.5);
+  {
+    const eggs = sum(rs.map(r => sum(r.zc) + sum(r.zm))), caught = sum(rs.map(r => sum(r.zc)));
+    s.h = { visitsMin: sum(rs.map(r => r.hVisits)) / sum(mins), onShare: sum(rs.map(r => r.hOn)) / sum(rs.map(r => r.t)),
+      dur50: q([].concat(...rs.map(r => r.hDur)), 0.5), dur90: q([].concat(...rs.map(r => r.hDur)), 0.9),
+      first50: q(rs.map(r => r.hFirst), 0.5), neverShare: mean(rs.map(r => r.hVisits ? 0 : 1)),
+      shareAll: sum(rs.map(r => r.hCatch)) / Math.max(1, caught),
+      shareOn: sum(rs.map(r => r.hCatch)) / Math.max(1, sum(rs.map(r => r.hEggsWhileOn))),
+      pebOn: sum(rs.map(r => r.hPebWhileOn)) / Math.max(1, sum(rs.map(r => r.hEggsWhileOn))),
+      missOn: sum(rs.map(r => r.hMissWhileOn)) / Math.max(1, sum(rs.map(r => r.hEggsWhileOn))),
+      perVisit: sum(rs.map(r => r.hCatch)) / Math.max(1, sum(rs.map(r => r.hVisits))),
+      ptsShare: sum(rs.map(r => r.hPts)) / Math.max(1, sum(rs.map(r => r.score))),
+      leave: {} };
+    for (const r of rs) for (const k in r.hLeave) s.h.leave[k] = (s.h.leave[k] || 0) + r.hLeave[k];
+    s.goldPtsShare = sum(rs.map(r => r.goldPts)) / Math.max(1, sum(rs.map(r => r.score)));
+    s.eggsPerMin = eggs / sum(mins);
+  }
   const P = k => sum(rs.map(r => r[k]));
   s.ov = { puffs: P('ovPuffs'), r07: P('ov07') / Math.max(1, P('ovPuffs')), r12: P('ov12') / Math.max(1, P('ovPuffs')), same: P('ovSame') / Math.max(1, P('ovPuffs')),
            r07L1: P('ov07L1') / Math.max(1, P('ovPuffsL1')) };
@@ -339,6 +382,8 @@ function tables(S, models, diffs, title) {
     const M = s.medals, n = s.n;
     return `| ${m} | ${d} | ${f(s.zapMin, 2)} | ${c} | ${['none', 'bronze', 'silver', 'gold', 'platinum'].map(k => pct(M[k] / n)).join(' / ')} | ${f(s.at[3])} / ${f(s.at[5])} / ${f(s.at[10])} |\n`;
   });
+  md += '\n## Sprout (helper)\n\n| Model | Diff | Visits/min | Never met | 1st visit s med | Present % of time | Stay s p50/p90 | Eggs/visit | Leave: time / streak | Share of ALL eggs caught | While present: Sprout / Pebble / missed | Score from Sprout | Score from gold |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n';
+  md += each((m, d, s) => { const H = s.h; return `| ${m} | ${d} | ${f(H.visitsMin, 2)} | ${pct(H.neverShare)} | ${f(H.first50)} | ${pct(H.onShare)} | ${f(H.dur50, 1)} / ${f(H.dur90, 1)} | ${f(H.perVisit, 2)} | ${H.leave.time || 0} / ${H.leave.streak || 0} | ${pct(H.shareAll)} | ${pct(H.shareOn)} / ${pct(H.pebOn)} / ${pct(H.missOn)} | ${pct(H.ptsShare)} | ${pct(s.goldPtsShare)} |\n`; });
   md += '\n## Fairness: coconut X vs coin X (≤ catch half-width + 10 px)\n\n| Model | Diff | Coconuts | Overlap ≤0.7 s (all / Sunny L1) | ≤1.2 s | Same spot (≤30 px, ≤0.35 s) |\n|---|---|---|---|---|---|\n';
   md += each((m, d, s) => `| ${m} | ${d} | ${s.ov.puffs} | ${pct(s.ov.r07)} / ${pct(s.ov.r07L1)} | ${pct(s.ov.r12)} | ${pct(s.ov.same)} |\n`);
   md += '\n## Wind slide (Windy Point loop 1, coins): final |landing − first X| px, share whose X left the basket width, time left then, speed needed, catch rate slid vs calm\n\n| Model | Diff | Coins | Slide p50/p90/max px | Slid > half-width | Time left p50 (p10) s | Speed needed p50/p90 px/s | Catch slid / calm | Late slide (last 1 s) p50/p90/p99/max | Late > half-width (catch) |\n|---|---|---|---|---|---|---|---|---|---|\n';

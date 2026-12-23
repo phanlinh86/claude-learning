@@ -376,7 +376,7 @@ ${k === 'blue' ? `<circle cx="${cx + 3}" cy="${cy - 3}" r="1.8" fill="${c.pat}"/
 ${k === 'mint' ? `<path d="M${cx - rx + 1},${cy - 3} C${cx - 3},${cy - 1} ${cx + 3},${cy - 1} ${cx + rx - 1},${cy - 3}" fill="none" stroke="${c.pat}" stroke-width="2.2"/>` : ''}
 ${k === 'coral' ? `<path d="M${cx - rx + 1.4},${cy - 2} L${cx - 4},${cy - 5} L${cx},${cy - 2} L${cx + 4},${cy - 5} L${cx + rx - 1.4},${cy - 2}" fill="none" stroke="${c.pat}" stroke-width="2.2" ${R}/>` : ''}</g>`;
   };
-  const midEgg = hup ? eggTop('coral', 105, 13, 8.6, 11, -14) : eggTop('coral', 104, 22, 8.6, 11, 4);
+  const midEgg = eggTop('coral', 104, 22, 8.6, 11, 4);   // the real peeking item is drawn by render.js during the crouch
   const wob = hup ? `<path d="M90,8 C88,11 88,14 90,17 M120,8 C122,11 122,14 120,17" fill="none" stroke="${M.strawL}" stroke-width="2.2" ${R}/>
 <path d="M90,8 C88,11 88,14 90,17 M120,8 C122,11 122,14 120,17" fill="none" stroke="${M.line}" stroke-width="1" opacity=".5" ${R}/>` : '';
   return `<defs><clipPath id="mn"><path d="${bowl}"/></clipPath></defs>
@@ -576,13 +576,13 @@ ${petals}
 // Soft three-toed dino footprint pressed in the grass (perspective-squashed). 64x32 drawn 52x26.
 write('footprint.svg', svg(64, 32, `<defs><filter id="fb" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation=".7"/></filter></defs>
 <g filter="url(#fb)">
-  <g fill="#4f5a26" opacity=".5">
+  <g fill="#3b2f1a" opacity=".8">
     <ellipse cx="32" cy="22.4" rx="11" ry="6.4"/>
     <ellipse cx="32" cy="10.6" rx="5" ry="6.6"/>
     <ellipse cx="18.4" cy="14.2" rx="4.6" ry="6.4" transform="rotate(-56 18.4 14.2)"/>
     <ellipse cx="45.6" cy="14.2" rx="4.6" ry="6.4" transform="rotate(56 45.6 14.2)"/>
   </g>
-  <g fill="#3a3f18" opacity=".32">
+  <g fill="#2a2012" opacity=".45">
     <ellipse cx="32" cy="24" rx="7" ry="3.6"/><ellipse cx="32" cy="11.6" rx="2.6" ry="3.6"/>
     <ellipse cx="19.6" cy="15" rx="2.4" ry="3.6" transform="rotate(-56 19.6 15)"/><ellipse cx="44.4" cy="15" rx="2.4" ry="3.6" transform="rotate(56 44.4 15)"/>
   </g>

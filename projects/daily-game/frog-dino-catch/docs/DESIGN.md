@@ -132,7 +132,7 @@ Changes for this game (mechanics engineer):
     screen side farther from Pebble (start x = play-range edge ∓ 80, off-screen) and walks in (`enter`, ~1 s) → `help`.
     Event `helper {x, side}`.
   - In `help` (max `helperTime` 14 s; `timeLeft` counts down): she picks the falling or peeking egg whose `mark` is
-    **farther than 200 px from Pebble** and that she can reach in time (her speed `helperSpeed` 230 px/s, accel 900),
+    **farther than 230 px from Pebble** (`helperFar`, playtest 2026-12-23) and that she can reach in time (her speed `helperSpeed` 230 px/s, accel 900),
     sets `item.claim = 'helper'`, and walks so her rim is under the mark. She never targets pinecones; a pinecone that
     would land in her basket bounces off her leaf harmlessly (event `helperbounce`, counted as popped). If no target,
     she idles near the side of the play range farther from Pebble (but at least 140 px from him).
@@ -141,7 +141,7 @@ Changes for this game (mechanics engineer):
     gold = 5×). Her frame shows `catch` for 0.45 s.
   - She **leaves** (`leave`, walks off the nearer side at 300 px/s, event `helperleave {reason:'streak'|'time'}`) when the
     streak breaks (a missed egg or a pinecone caught by Pebble) or `timeLeft` runs out; then `cooldown` =
-    `helperCooldown` 6 s. She comes back the next time the combo reaches a **multiple of 5** after the cooldown.
+    `helperCooldown` 12 s (playtest: 6 s made her a fixture). She comes back the next time the combo reaches a **multiple of 5** after the cooldown.
   - She and Pebble never block each other (no collision), but Pebble always gets the item if both could catch it
     (test Pebble first).
   - The level clear / reset / startLevel sends her off (state off, no event spam).

@@ -267,6 +267,8 @@ body.touch .btn:focus-visible,body.touch .btn:focus{outline:none}
 }
 
 /* iPhone SE / small landscape phones: How to Play fits, and its button always stays on screen (functional QA F1) */
+#scrHow .how p{line-height:1.22}
+#scrHow .menu{position:sticky;bottom:0;background:inherit;padding-top:4px}   /* the OK button never needs scrolling (QA 2026-12-23) */
 @media (max-height:430px){
   #scrHow .how-ico{width:calc(var(--u)*6);height:calc(var(--u)*6)}
   #scrHow .how p{margin:0;line-height:1.2}

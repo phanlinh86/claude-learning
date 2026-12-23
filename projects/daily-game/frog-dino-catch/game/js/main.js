@@ -141,7 +141,7 @@
     gameOver() {
       const w = this.world, key = 'best_' + (this.runDifficulty || this.difficulty());
       const prev = parseInt(PD.Storage.get(key, '0'), 10) || 0, newBest = w.score > prev;
-      if (newBest) PD.Storage.set(key, String(w.score));
+      if (newBest && !this.botMode) PD.Storage.set(key, String(w.score));   // a ?bot=1 test run never sets a real best
       this.mode = 'over'; this.overAt = performance.now();
       PD.UI.setHud(false); this.showAction(false);
       PD.UI.showGameOver({

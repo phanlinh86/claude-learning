@@ -126,9 +126,10 @@
       this.show('scrOver');
     },
 
-    /* medals by score (playtest 2026-12-04): bronze ≈ sunny cleared, silver ≈ a child's first weather loop,
-       gold ≈ two loops for an adult on Normal, platinum ≈ a long run (top ~20 % of casual adults) */
-    MEDALS: [['bronze', 700], ['silver', 2500], ['gold', 8000], ['platinum', 13000]],
+    /* medals by score (playtest 2026-12-23, docs/reports/playtest.md): bronze ≈ spring cleared (random tapping rarely
+       gets it), silver ≈ a child's first loop of seasons, gold ≈ two loops for an adult on Normal, platinum ≈ a long run
+       (≈ 15–18 % of casual adults on Normal, 2–3 % of 4-year-olds on Easy) */
+    MEDALS: [['bronze', 700], ['silver', 3000], ['gold', 8500], ['platinum', 14000]],
     medalFor(score) { let m = 'none'; for (const [n, v] of UI.MEDALS) if (score >= v) m = n; return m; },
 
     toast(msg, ms = 2200) {

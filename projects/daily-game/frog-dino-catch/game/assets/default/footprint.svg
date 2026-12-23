@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="32" viewBox="0 0 64 32">
 <defs><filter id="fb" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation=".7"/></filter></defs>
 <g filter="url(#fb)">
-  <g fill="#4f5a26" opacity=".5">
+  <g fill="#3b2f1a" opacity=".8">
     <ellipse cx="32" cy="22.4" rx="11" ry="6.4"/>
     <ellipse cx="32" cy="10.6" rx="5" ry="6.6"/>
     <ellipse cx="18.4" cy="14.2" rx="4.6" ry="6.4" transform="rotate(-56 18.4 14.2)"/>
     <ellipse cx="45.6" cy="14.2" rx="4.6" ry="6.4" transform="rotate(56 45.6 14.2)"/>
   </g>
-  <g fill="#3a3f18" opacity=".32">
+  <g fill="#2a2012" opacity=".45">
     <ellipse cx="32" cy="24" rx="7" ry="3.6"/><ellipse cx="32" cy="11.6" rx="2.6" ry="3.6"/>
     <ellipse cx="19.6" cy="15" rx="2.4" ry="3.6" transform="rotate(-56 19.6 15)"/><ellipse cx="44.4" cy="15" rx="2.4" ry="3.6" transform="rotate(56 44.4 15)"/>
   </g>

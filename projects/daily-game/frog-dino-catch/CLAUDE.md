@@ -1,23 +1,42 @@
-# Pebble's Dino Catch (daily game, 2026-12-04)
+# Pebble's Dino Catch (daily game, 2026-12-23)
 
 ## Goal
-A family-friendly basket catcher on pirate islands: a friendly pirate ship cannons coins in real ballistic arcs over a beach, a treasure-map X on the sand shows where each lands, and Rivet the robot pup catches them in the basket on his back through four weather levels. Requirement: `REQUIREMENT.md`. Made with `/build-game random`, scaffolded from the sister catcher `../snail-cloud-catch` (same integration layer, new ship + ballistic launch mechanics, all-new art).
+A family-friendly basket catcher in a dinosaur valley: Mama Hadro walks on the far bank and bounces eggs out of the nest
+on her back in real ballistic arcs over the stream, a dino footprint on the grass shows where each lands, and Pebble the
+frog catches them in the basket on his back through four seasons. Twist: at a streak of 5, Sprout the baby long-neck
+comes to help with the far-away eggs. Requirement: `REQUIREMENT.md`. Made with `/build-game random`, scaffolded from the
+sister catcher `../pup-pirate-catch` (same integration layer, new Mama gait + helper mechanics, all-new art).
 
 ## Status
-v1.0, 2026-12-04.
-- Built by the team: character art (Rivet, basket, coins, doubloon, coconut, ship, X, HUD icons), environment art (Sunny Cove, Rainy Harbour, Windy Point, Snowy Bay; particles), mechanics (ship, launch solver, live X prediction, bot, sims), integration (render/ui/audio/main).
-- QA round 2026-12-04, reports in `docs/reports/` (functional, visual, playtest). Fixes applied:
-  - Visual: exact edge column + top row for the extended sky (no seams on iPad / phones); smaller basket (52×39, `rimOff` 39) so Rivet's head shows; custom backgrounds replace only the sky (the sea and beach stay); custom coconut = brown dashed disc (not like a coin); redraw right after an adaptive-quality resize (no black frame); "+N" popups 1.35× on phones; the ship's turn-around flip no thinner than 35 %; gold doubloon never thinner than 40 % edge-on; darker silver ring for custom coins; title tagline width cap; How to Play fits an iPhone SE in landscape (sticky OK button).
-  - Balance (`docs/reports/playtest.md`): `healLaps` 2, Normal snow `dropGap` 1.9, Easy snow 2.5; medals 700 / 2500 / 8000 / 13000. Casual adult on Normal ≈ 12.6 min.
-  - Wrapper: the window and dialogs say "Pebble's Dino Catch".
-- Tests after fixes: unit 32/32, smoke PASS, functional 406/406, mobile 104/104, mobile QA 63/63, shared extras PASS.
-- Not verified: no one has played on a real iPhone/iPad (touch emulated in Chromium) or listened to the sound; the exe was built on Linux and not run on Windows.
-- Open P3s (visual report): the Score Card leaves the Game Over panel peeking behind it (shared `extras.js`); the "Picture saved" toast can cover Change Pictures buttons; portrait phones show a lot of repeated sky; a custom hero shows no dizzy stars. Playtest idea: plan the X with the current wind so it doesn't glide at launch in Windy Point.
+v1.0, 2026-12-23.
+- Built by the team: character art (Pebble, basket, eggs, golden egg, pinecone, Mama Hadro 3 frames, Sprout 3 frames,
+  footprint, HUD icons, app icon), environment art (Spring Blossom, Summer Showers, Autumn Breeze, Winter Snow;
+  particles incl. petals and maple leaves), mechanics (Mama gait/crouch/hop, egg tumble + soft bounce, Sprout helper
+  state machine, bot, sims), integration (render/ui/audio/main).
+- QA round 2026-12-23, reports in `docs/reports/` (functional, visual, playtest). Fixes applied:
+  - Visual: iPad banner kept under the HUD; the real peeking item (egg, gold or pinecone) wobbles out of the nest during
+    Mama's crouch (her `mama_hup` frame no longer shows a fixed coral egg); `strideLen` 28 + `shipBob` 1.8 so her feet
+    don't slide; Sprout's caught eggs drawn behind her leaf lip and faded; hills mirrored on wide screens; season label
+    clamped inside the safe area; stronger footprint (+ light rim); Sprout text at y 112; big texts move up into the sky
+    on tall screens; grass-coloured hop dust (white in winter); Mama's turn never thinner than 55 %.
+  - Functional: How to Play fits at 1280×720/1920×1080 with a sticky OK button; `?bot=1` runs never save a best score;
+    helper timer in the HUD.
+  - Balance (`docs/reports/playtest.md`): `helperCooldown` 6 → 12, `helperFar` 200 → 230 (Sprout stays a treat, ≤ 23 % of
+    eggs while present); medals 700 / 3000 / 8500 / 14000.
+- Tests after fixes: unit 39/39, smoke PASS, functional 458/458, mobile 104/104, mobile QA 63/63, shared extras PASS.
+- Not verified: no one has played on a real iPhone/iPad (touch emulated in Chromium) or listened to the sound. The
+  Windows exe was **not built** in the 2026-12-23 run: the sandbox had no network for the Go module download (`rsrc`,
+  `go-webview2`); run `bash tools/build.sh` on a machine with internet.
+- Open P3s (visual report): Score Card leaves Game Over peeking behind it (shared `extras.js`); "Picture saved" toast can
+  cover Change Pictures buttons; custom hero shows no dizzy stars; portrait has lots of empty sky; maskable icon tight;
+  a 4-frame Mama walk would be smoother than the 2-frame fallback; `tests/visual/closeups.js` still uses scaffold names.
 
 ## Stack
 Same as the other games in `projects/daily-game/`:
 - HTML5 canvas + plain JS on `window.PD` in `game/`. `world.js` is headless and deterministic (fixed 1/120 s steps).
-- Internal ids are kept from the scaffold (see `docs/DESIGN.md` table): `snail` = Rivet, item kind `star` = coin, `gold` = doubloon, `puff` = coconut, `jet` = Spring Hop, `jar` = treasure chest, state `peek` = cannon aim.
+- Internal ids are kept from the scaffold (see `docs/DESIGN.md` table): `snail` = Pebble, item kind `star` = egg,
+  `gold` = golden egg, `puff` = pinecone, `jet` = Frog Hop, `jar` = the new nest, `ship` = Mama Hadro, state `peek` =
+  Mama's crouch telegraph, `helper` = Sprout; zones `sunny/rain/wind/snow` = spring/summer/autumn/winter.
 - A Go + WebView2 wrapper in `app/` builds `dist/PebblesDinoCatch.exe` (port 47700, data in `%APPDATA%\PebblesDinoCatch\data`).
 - Original SVG art generated by `tools/art-characters/gen.js` and `tools/art-environment/gen.js`; sound synthesized with WebAudio.
 - `game/js/extras.js` and the audio loudness patch come from `shared/daily-mobile/apply.py` (keep its markers in `audio.js`).
@@ -25,6 +44,6 @@ Same as the other games in `projects/daily-game/`:
 
 ## Rules
 - Keep all code inside this folder. `docs/DESIGN.md` is the contract between modules.
-- Kid-friendly content, original art and sound only (no skull-and-crossbones; the flag is a smiling sun).
+- Kid-friendly content, original art and sound only (no teeth, claws or sharp horns; eggs never crack; a bonk = dizzy stars).
 - Storage keys use the `pdc:` prefix (all games share one GitHub Pages origin).
 - `app/web/`, `build/`, `dist/` and `tests/out/` are build outputs and are gitignored.

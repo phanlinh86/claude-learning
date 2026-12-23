@@ -172,7 +172,7 @@
             break;
           case 'pop': this.puffs(e.x, e.y, 5, '#e8d3a2'); break;
           case 'helper':
-            this.texts.push({ text: 'Sprout is here to help!', x: 480, y: 150, life: 0, max: 1.6, size: 30, color: '#ffe066', big: true });
+            this.texts.push({ text: 'Sprout is here to help!', x: 480, y: 112, life: 0, max: 1.6, size: 28, color: '#ffe066', big: true });
             break;
           case 'helpercatch': {
             const gold = e.kind === 'gold';
@@ -187,8 +187,8 @@
           case 'fire': { this.ring(e.x, e.y, '#fff3d0', 0.3, false); this.puffs(e.x, e.y, 5, '#f4efe6'); if (this.world && this.world.ship) this._shipKick = 1; break; }
           case 'heal': this.texts.push({ text: '+1 heart', x: 110, y: 90, life: 0, max: 1.4, size: 22, color: '#ff8fae' }); break;
           case 'puffland': this.puffs(e.x, e.y, 6, '#e8d3a2'); break;
-          case 'jet': if (s) { const n = this.nozzle(s); this.ring(n[0], n[1], '#fff6dc', 0.35, false); this.puffs(n[0], n[1] + 2, 5, '#efdcae'); } break;
-          case 'jetland': if (s) this.puffs(s.x, 462, 6, '#efdcae'); break;
+          case 'jet': if (s) { const n = this.nozzle(s); this.ring(n[0], n[1], '#fff6dc', 0.35, false); this.puffs(n[0], n[1] + 2, 5, this.dust()); } break;
+          case 'jetland': if (s) this.puffs(s.x, 462, 6, this.dust()); break;
           case 'jetcharged': this._jetPop = 1; break;
           case 'gust': this._gustPop = 1; break;
           case 'jarfull':
@@ -211,6 +211,7 @@
     puffs(x, y, n, color) {
       for (let i = 0; i < n; i++) this.fx.push({ k: 'puff', x: x + (Math.random() - .5) * 18, y: y - 4 + (Math.random() - .5) * 6, vx: (Math.random() - .5) * 60, vy: -10 - Math.random() * 30, g: 0, life: 0, max: 0.45 + Math.random() * 0.2, size: 6 + Math.random() * 6, color });
     }
+    dust() { return (this.world && this.world.zone === 3) ? '#e9ecf6' : '#b7c98f'; }
     ring(x, y, color, max, big) { this.fx.push({ k: 'circle', x, y, life: 0, max, r0: 10, r1: big ? 90 : 44, color }); }
 
     update(dt) {
@@ -374,6 +375,15 @@
       this.sceneOn();
       // far hills (1:1 blit, centred; on wide screens the bank and stream simply continue to the sides)
       this.layer(n + '_hills', alpha, 0, 0);
+      if (this.SX > 0) {   // wide screens: mirrored copies to the sides so the hills never end in a hard edge
+        const hs = PD.Assets.sprite(n + '_hills', W, H);
+        if (hs) {
+          if (alpha < 1) g.globalAlpha = alpha;
+          g.setTransform(-1, 0, 0, 1, this._ox, this._oy); g.drawImage(hs, 0, 0);
+          g.setTransform(-1, 0, 0, 1, this._ox + 2 * hs.width, this._oy); g.drawImage(hs, 0, 0);
+          g.globalAlpha = 1; g.setTransform(this.px, 0, 0, this.px, this._ox, this._oy);
+        }
+      }
       // drifting cloud strip at y 40, tiled across the visible width; portrait gets fainter strips higher up
       const cs = PD.Assets.sprite(n + '_clouds', W, 220);
       if (cs) for (let k = 0; k < 8; k++) {
@@ -399,7 +409,7 @@
       const key = (sh.crouch || 0) > 0.5 ? 'mama_hup' : ((sh.stride || 0) < 0.5 || !(sh.gait > 0.15) ? 'mama' : 'mama_step');
       const spr = A.sprite(key, SHIP_W, SHIP_H) || A.sprite('mama', SHIP_W, SHIP_H);
       if (!spr) return;
-      const turn = sh.turn != null ? sh.turn : (sh.dir || 1), fx = Math.abs(turn) < 0.35 ? 0.35 * (turn < 0 ? -1 : 1) : turn;
+      const turn = sh.turn != null ? sh.turn : (sh.dir || 1), fx = Math.abs(turn) < 0.55 ? 0.55 * (turn < 0 ? -1 : 1) : turn;
       const dy = sh.bodyDY != null ? sh.bodyDY : (sh.bob || 0);
       // soft shadow on the far bank (stays on the ground while she bounces)
       g.fillStyle = 'rgba(40,50,40,0.16)'; g.beginPath(); g.ellipse(sh.x, (sh.y || 318) + 2, 62, 7, 0, 0, TAU); g.fill();
@@ -414,6 +424,14 @@
         g.save(); g.translate(sh.muzzleX, sh.muzzleY + dy); g.scale(r, r); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore();
         g.globalAlpha = 1;
       }
+      // the item that is about to come out wobbles up out of the nest (a pinecone looks like a pinecone: honest cue)
+      if ((sh.crouch || 0) > 0.3) for (const it of w.items) {
+        if (it.state !== 'peek') continue;
+        const d = this.itemSprite(it); if (!d.spr) continue;
+        const wob = Math.sin(this.time * 22 + it.id) * 0.25 * sh.crouch;
+        g.save(); g.translate(sh.muzzleX, sh.muzzleY + dy - 10 * sh.crouch); g.rotate(wob); g.scale(0.8, 0.8);
+        g.drawImage(d.spr, -d.w / 2, -d.h / 2, d.w, d.h); g.restore();
+      }
     }
     /* Sprout the baby long-neck (the helper): body centre (helper.x, helper.y), mirrored by face; her caught eggs ride
        in the leaf basket in her mouth (rim at helper.rimX/rimY). */
@@ -426,8 +444,8 @@
       const spr = A.sprite(key, SP_W, SP_H) || A.sprite('sprout_idle', SP_W, SP_H);
       const bob = walking ? -Math.abs(Math.sin((H.stride || 0) * TAU)) * 2 : Math.sin(this.time * 3) * 0.8;
       g.fillStyle = 'rgba(90,60,30,0.2)'; g.beginPath(); g.ellipse(H.x, 461, 40, 7, 0, 0, TAU); g.fill();
+      for (const it of w.items) if (it.state === 'caught' && it.claim === 'helper') this.drawItem(it, true);   // behind the leaf lip
       if (spr) { g.save(); g.translate(H.x, (H.y || 428) + bob); g.scale(face, 1); g.drawImage(spr, -60 * SP_K, -75 * SP_K, SP_W, SP_H); g.restore(); }
-      for (const it of w.items) if (it.state === 'caught' && it.claim === 'helper') this.drawItem(it, true);
     }
     /* Beach + mirrored copies to the sides on wide screens (seamless at the joins, pixel-exact). */
     ground(z, alpha) {
@@ -579,6 +597,7 @@
         } else {
           if (it.kind === 'gold') { g.fillStyle = this.glow('rgba(255,214,80,0.8)'); g.save(); g.scale(38, 16); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); }
           const k = (it.kind === 'gold' ? 1.2 : 1) * pulse;
+          g.fillStyle = 'rgba(255,250,225,0.35)'; g.beginPath(); g.ellipse(0, 1, 30 * k, 13 * k, 0, 0, TAU); g.fill();
           if (xm) g.drawImage(xm, -XM_W * k / 2, -XM_H * k / 2, XM_W * k, XM_H * k);
         }
         g.restore();
@@ -607,6 +626,7 @@
       g.translate(it.x, it.y);
       let k = this.cssScale < 0.8 ? 1.35 : 1;   // phones: items drawn 35 % bigger (visual only, hitboxes unchanged)
       if (inBasket) k *= 1 - 0.35 * clamp((it.t || 0) / 0.25, 0, 1);
+      if (inBasket && it.claim === 'helper') g.globalAlpha *= 1 - clamp(((it.t || 0) - 0.12) / 0.13, 0, 1);
       if (it.state === 'pop') k *= 1 + 0.6 * clamp((it.t || 0) / 0.3, 0, 1);
       g.scale(k, k);
       if (!puff) {
@@ -724,7 +744,8 @@
         const k = t.life / t.max, pop = k < 0.2 ? easeOutBack(k / 0.2) : 1;
         g.save(); g.globalAlpha = clamp(1.8 - k * 1.8, 0, 1);
         const tk = !t.big && this.cssScale < 0.8 ? 1.35 : 1;   // phones: bigger "+N" popups
-        g.translate(t.x, t.y); g.scale(pop * tk, pop * tk);
+        const ty = t.big && this.SY > 150 ? t.y - Math.min(this.SY * 0.45, 300) : t.y;   // tall screens: big texts up in the sky
+        g.translate(t.x, ty); g.scale(pop * tk, pop * tk);
         this.text(t.text, 0, 0, t.size, t.color, '#3a2550');
         g.restore();
       }
@@ -760,6 +781,15 @@
       const rk = A.sprite('lilypad', 26, 26);
       if (rk) { g.save(); g.translate(rx + 29, 35); g.scale(rp, rp); g.globalAlpha = ready ? 1 : 0.5; g.drawImage(rk, -13, -13, 26, 26); g.restore(); }
       if (wide) this.text(PD.Game && PD.Game.isTouch ? 'HOP!' : 'SPACE', rx + 52, 36, 17, '#ffd84a', null, 'left');
+      // Sprout's helper timer (under the hearts while she helps): her face + an arc that runs down
+      const Hh = w.helper;
+      if (Hh && Hh.on && (Hh.state === 'help' || Hh.state === 'enter')) {
+        const tf = clamp((Hh.timeLeft || 0) / ((w.cfg && w.cfg.helperTime) || 14), 0, 1), sp = A.sprite('sprout_idle', 34, 29);
+        g.fillStyle = pill; this.roundRect(14, 64, 58, 46, 23); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 5; g.beginPath(); g.arc(43, 87, 16, 0, TAU); g.stroke();
+        g.strokeStyle = '#ffd445'; g.beginPath(); g.arc(43, 87, 16, -Math.PI / 2, -Math.PI / 2 + TAU * tf); g.stroke();
+        if (sp) g.drawImage(sp, 26, 73, 34, 29);
+      }
       g.restore();
       // score + streak (centre of the safe area)
       const cx = (L + VW - I.right) / 2, leftEnd = L + rx + (wide ? 128 : 58);
@@ -792,7 +822,9 @@
       g.fillStyle = 'rgba(255,255,255,0.22)'; this.roundRect(jx + 44, jy + 34, 74, 8, 4); g.fill();
       if (jf > 0) { g.fillStyle = '#ffc21a'; this.roundRect(jx + 44, jy + 34, Math.max(8, 74 * jf), 8, 4); g.fill(); }
       const zi = this.zoneInfo(w.zone || 0);
-      this.text(zi.name + (w.lap > 0 ? ' · Lap ' + (w.lap + 1) : ''), jx + 60, jy + 62, this.cssScale < 0.8 ? 19 : 16, '#ffffff', '#3a2550', 'center', 4);
+      const lbl = zi.name + (w.lap > 0 ? ' · Lap ' + (w.lap + 1) : ''), ls = this.cssScale < 0.8 ? 19 : 16;
+      g.font = `900 ${ls}px ${FONT}`; const lw = g.measureText(lbl).width;
+      this.text(lbl, Math.min(jx + 60, VW - I.right - 6 - lw / 2), jy + 62, ls, '#ffffff', '#3a2550', 'center', 4);
       // windsock (autumn level): turns + stretches with the wind; pulses during a gust warning
       // (narrow portrait: if it would overlap the streak pill, it goes under the jar pill instead)
       if ((w.zone || 0) === 2 && w.wind) {
@@ -836,7 +868,7 @@
       let x;
       if (t < 0.4) x = lerp(-W, 0, easeOutBack(t / 0.4)); else if (t < 1.25) x = 0; else x = lerp(0, W, Math.pow((t - 1.25) / 0.35, 2));
       // tall screens: high in the upper sky (clear of the spring button); narrow screens: scaled to fit the visible width
-      g.save(); g.translate(x, this.SY >= 150 ? -Math.round(this.SY * 0.5) - 140 : 40);
+      g.save(); g.translate(x, this.SY >= 150 ? Math.max(-Math.round(this.SY * 0.5) - 140, -this.SY - 4) : 40);
       const k = Math.min(1, (this.VW - 32) / 660);
       if (k < 1) { g.translate(W / 2, 160); g.scale(k, k); g.translate(-W / 2, -160); }
       g.fillStyle = bi.color; g.globalAlpha = 0.94;
