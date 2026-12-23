@@ -1,0 +1,26 @@
+{
+  "sunny": {
+    "banner": "#d9668f",
+    "accent": "#ffe08a",
+    "hud": "#4e7f9e",
+    "sky": "#bbcfd3"
+  },
+  "rain": {
+    "banner": "#3f7f7a",
+    "accent": "#f4c96a",
+    "hud": "#3f5b60",
+    "sky": "#9aaaa6"
+  },
+  "wind": {
+    "banner": "#c8603a",
+    "accent": "#ffe2a8",
+    "hud": "#7a4a3a",
+    "sky": "#d6b89e"
+  },
+  "snow": {
+    "banner": "#5a49a8",
+    "accent": "#cfe0ff",
+    "hud": "#2e2c62",
+    "sky": "#8c88b2"
+  }
+}

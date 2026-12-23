@@ -1,0 +1,16 @@
+{
+  "name": "Pebble's Dino Catch",
+  "short_name": "Dino Catch",
+  "description": "Hup! Mama Hadro bounces her eggs over the stream. Watch the footprint and help Pebble the little frog catch them!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3f6e4a",
+  "theme_color": "#d9668f",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
