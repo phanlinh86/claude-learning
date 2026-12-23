@@ -176,7 +176,7 @@ kbd{display:inline-block;padding:0 .45em;border-radius:.35em;background:#fff;bor
 /* ---------- Pebble's Dino Catch theme ---------- */
 html,body{background:#1f5f80}
 canvas#game{background:#94cbdc}
-.logo .l1{color:#8fe6dd}.logo .l2{color:#ffc727}
+.logo .l1{color:#8fe07a}.logo .l2{color:#ffc727}
 .logo{font-size:calc(var(--u)*8)}
 .panel h2{color:#e0662b}
 .panel.wide{width:calc(var(--u)*80)}
