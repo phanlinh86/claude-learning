@@ -1,39 +1,43 @@
-/* Pebble's Dino Catch — PD.Weather (weather-level ambient particles + gameplay fx, headless, deterministic)
+/* Pebble's Dino Catch — PD.Weather (season ambient particles + gameplay fx, headless, deterministic)
  *
  *   const wx = new PD.Weather({ width:960, height:540, seed });
  *   wx.setZone(z, { instant:false });            // alias wx.setSeason(); smooth hand-over (~2 s)
  *   wx.update(dt, { wind: w.wind, snail: w.snail, world: w });   // all optional
  *   wx.burst(kind, x, y, n, { dir });            // 'sparkle'|'twinkle'|'dizzy'('zap')|'puff'|'cannon'|'splash'|'confetti'|'sand'
- *   wx.jet(x, y, strength, { vx, face });        // Spring Hop sand puffs at Rivet's feet (opts optional)
+ *   wx.jet(x, y, strength, { vx, face });        // Frog Hop grass bits at Pebble's feet (opts optional)
  *   wx.particles  // [{ sprite, x, y, size, rot, flipX, sy?, alpha, layer:'back'|'front', color?, kind, zone, depth }]
  *   wx.ambient    // { tint: 'rgba(..)'|null, fog: 0..1 }
  *
- * `size` = drawn width in px. 'back' = behind the ship / items (sky + sea band), 'front' = over everything.
+ * `size` = drawn width in px. 'back' = behind Mama / the reeds / items (sky + stream band), 'front' = over everything.
  * Draw with translate(x,y) → rotate(rot) → scale(flipX, sy ?? 1). Sprites = assets/default/particles/<name>.svg
- * (DESIGN §4.3: sparkle twinkle puff rain splash snowflake streak leaf dizzy mote sand), plus 'dot' (filled
+ * (DESIGN §4.3: sparkle twinkle puff rain splash snowflake streak leaf petal dizzy mote sand), plus 'dot' (filled
  * circle of diameter `size` in `color`) and 'confetti' (small rect size × size·0.55 in `color`).
- * `sy` (< 1) is only set on the flat rain rings on the sea (a 'splash' squashed into an ellipse).
+ * `sy` (< 1) is only set on the flat rain rings on the stream (a 'splash' squashed into an ellipse).
+ * flipX in −1..1 (|flipX| ≥ 0.3) is a fake 3-D tumble for petals / leaves (scale x), ±1 for streaks.
  *
- * SAND PUFFS: with env.snail given, update() kicks sand up at Rivet's feet automatically while
- * snail.flame > 0 (the Spring Hop push), so the renderer does NOT need to call jet() per frame. Call jet()
- * only for an extra burst (e.g. on 'jetland'). Disable with new PD.Weather({ autoJet:false }).
+ * GRASS BITS: with env.snail given, update() kicks grass/dirt bits ('sand' sprite) up at Pebble's feet
+ * automatically while snail.flame > 0 (the Frog Hop push), so the renderer does NOT need to call jet() per frame.
+ * Call jet() only for an extra burst (e.g. on 'jetland'). Disable with new PD.Weather({ autoJet:false }).
  *
  * update() runs fixed 1/60 s sub-steps with an accumulator, so the result is identical for any dt
  * partition (same seed + same calls + same env). Hard bound: MAX_PARTICLES = 176 (< 180).
  *
- * Motion models (docs/MECHANICS.md §7):
- *  - mote    : sunny glints of light drifting over the beach: velocity eases to wander targets, gentle pulse
- *  - glint   : sun glints on the sea (y 300–380): fixed spot, sin² life (twinkle)
+ * Motion models (docs/MECHANICS.md §8):
+ *  - petal   : spring blossom petals: slow terminal fall, pendulum sway x = x0 + A·sin φ, rocking rot + a 3-D
+ *              flip (flipX = cos of a tumble phase), faster through the bottom of the swing; follows the wind
+ *  - mote    : spring pollen drifting over the meadow: velocity eases to wander targets, gentle pulse
+ *  - glint   : sun glints on the stream (y 392–432): fixed spot, sin² life (twinkle)
  *  - rain    : straight fast streaks, slant = wind + a base lean, 2 depth layers; front drops
- *              splash on the sand (y 488–496), back drops end on the sea (y 300–400) and leave small rings
+ *              splash on the grass (y 488–496), back drops end on the stream (y 400–430) and leave small rings
  *  - flake   : snow: terminal fall, pendulum drift x = x0 + A·sin φ, tumble, 3 depth layers,
  *              follows the wind by depth (parallax)
  *  - streak  : wind wisps, speed ∝ wind level, alpha life fade, count ∝ wind level (+ preview in the
  *              telegraph direction while wind.warn > 0)
- *  - leaf    : palm-leaf bits, falling-leaf pendulum carried by the wind (velocity relaxes to wind.x)
- *  - fx      : bursts (radial, drag), confetti (ballistic + air drag + flutter), cannon smoke (rises,
- *              grows, drifts with the wind), dizzy stars (orbit above the head), sand (ballistic grains
- *              + a dust puff at the feet)
+ *  - leaf    : maple leaves: falling-leaf pendulum carried by the wind (velocity relaxes to wind.x), they spin
+ *              faster the harder they are blown, plus the 3-D flip
+ *  - fx      : bursts (radial, drag), confetti (ballistic + air drag + flutter), 'cannon' = Mama's *hup*: a
+ *              small dust puff at the nest + straw bits (ballistic), dizzy stars (orbit above the head),
+ *              sand = grass bits (ballistic grains + a dust puff at the feet)
  */
 (function (PD) {
   'use strict';
@@ -46,31 +50,33 @@
 
   // count = steady-state particles per emitter
   var ZONES = [
-    { // 0 sunny
-      ambient: { tint: [255, 240, 205, 0.03], fog: 0 },
+    { // 0 sunny = Spring Blossom: sparse petals (back + front), pollen motes, a few glints on the stream
+      ambient: { tint: [255, 236, 240, 0.03], fog: 0 },
       emitters: [
-        { kind: 'glint', layer: 'back', count: 9, size: [9, 16], alpha: [0.6, 0.95], sprite: 'sparkle', band: [300, 380], depth: 0.4 },
-        { kind: 'mote', layer: 'back', count: 6, size: [6, 10], alpha: [0.3, 0.55], sprite: 'mote', band: [140, 440], depth: 0.5 },
-        { kind: 'mote', layer: 'front', count: 1, size: [12, 16], alpha: [0.25, 0.4], sprite: 'mote', band: [160, 440], depth: 1 }
+        { kind: 'petal', layer: 'back', count: 7, size: [8, 11], alpha: [0.55, 0.8], sprite: 'petal', depth: 0.5, fall: [16, 26] },
+        { kind: 'petal', layer: 'front', count: 3, size: [13, 17], alpha: [0.8, 0.95], sprite: 'petal', depth: 1, fall: [26, 36] },
+        { kind: 'mote', layer: 'back', count: 7, size: [5, 9], alpha: [0.3, 0.55], sprite: 'mote', band: [140, 440], depth: 0.5 },
+        { kind: 'mote', layer: 'front', count: 2, size: [9, 13], alpha: [0.25, 0.4], sprite: 'mote', band: [160, 440], depth: 1 },
+        { kind: 'glint', layer: 'back', count: 4, size: [8, 13], alpha: [0.5, 0.8], sprite: 'sparkle', band: [392, 432], depth: 0.4 }
       ]
     },
-    { // 1 rain — 2 depth layers
-      ambient: { tint: [120, 130, 175, 0.07], fog: 0.06 },
+    { // 1 rain = Summer Showers — 2 depth layers
+      ambient: { tint: [110, 140, 150, 0.07], fog: 0.06 },
       emitters: [
-        { kind: 'rain', layer: 'back', count: 32, size: [9, 13], alpha: [0.3, 0.45], sprite: 'rain', depth: 0.45, fall: [470, 560], ring: 0.35 },
+        { kind: 'rain', layer: 'back', count: 32, size: [9, 13], alpha: [0.3, 0.45], sprite: 'rain', depth: 0.45, fall: [470, 560], ring: 0.4 },
         { kind: 'rain', layer: 'front', count: 16, size: [16, 22], alpha: [0.55, 0.75], sprite: 'rain', depth: 1, fall: [760, 880], splash: true }
       ]
     },
-    { // 2 wind
-      ambient: { tint: [255, 205, 170, 0.035], fog: 0.02 },
+    { // 2 wind = Autumn Breeze: streaks + many maple leaves
+      ambient: { tint: [255, 200, 150, 0.035], fog: 0.02 },
       emitters: [
-        { kind: 'streak', layer: 'back', count: 7, size: [44, 70], alpha: [0.5, 0.75], sprite: 'streak', depth: 0.5, band: [130, 420] },
-        { kind: 'streak', layer: 'front', count: 6, size: [60, 92], alpha: [0.6, 0.9], sprite: 'streak', depth: 1, band: [150, 470] },
-        { kind: 'leaf', layer: 'back', count: 6, size: [10, 14], alpha: [0.6, 0.85], sprite: 'leaf', depth: 0.55, fall: [18, 30] },
-        { kind: 'leaf', layer: 'front', count: 4, size: [15, 20], alpha: [0.8, 1], sprite: 'leaf', depth: 1, fall: [28, 40] }
+        { kind: 'streak', layer: 'back', count: 6, size: [44, 70], alpha: [0.45, 0.7], sprite: 'streak', depth: 0.5, band: [130, 420] },
+        { kind: 'streak', layer: 'front', count: 5, size: [60, 92], alpha: [0.55, 0.85], sprite: 'streak', depth: 1, band: [150, 470] },
+        { kind: 'leaf', layer: 'back', count: 12, size: [10, 14], alpha: [0.6, 0.85], sprite: 'leaf', depth: 0.55, fall: [18, 30] },
+        { kind: 'leaf', layer: 'front', count: 7, size: [15, 21], alpha: [0.8, 1], sprite: 'leaf', depth: 1, fall: [28, 40] }
       ]
     },
-    { // 3 snow — 3 depth layers (size / speed / alpha by depth)
+    { // 3 snow = Winter Snow — 3 depth layers (size / speed / alpha by depth)
       ambient: { tint: [120, 105, 200, 0.06], fog: 0.04 },
       emitters: [
         { kind: 'flake', layer: 'back', count: 28, size: [5, 8], alpha: [0.4, 0.6], sprite: 'snowflake', depth: 0.3, fall: [16, 24] },
@@ -81,6 +87,8 @@
   ];
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  // a fake 3-D tumble for flat things (scale x): cos of the phase, never thinner than 30 % (always readable)
+  function flip(ph) { var c = Math.cos(ph); return c >= 0 ? Math.max(0.3, c) : -Math.max(0.3, -c); }
 
   function Weather(opts) {
     opts = opts || {};
@@ -105,7 +113,7 @@
   }
   Weather.ZONES = ZONES;
   Weather.MAX = MAX_PARTICLES;
-  Weather.SPRITES = ['sparkle', 'twinkle', 'puff', 'rain', 'splash', 'snowflake', 'streak', 'leaf', 'dizzy', 'mote', 'sand', 'dot', 'confetti'];
+  Weather.SPRITES = ['sparkle', 'twinkle', 'puff', 'rain', 'splash', 'snowflake', 'streak', 'leaf', 'petal', 'dizzy', 'mote', 'sand', 'dot', 'confetti'];
 
   Weather.prototype.setZone = function (i, opts) {
     i = (((i | 0) % 4) + 4) % 4;
@@ -166,7 +174,7 @@
         break;
       case 'rain':
         p.vy = r.range(em.fall[0], em.fall[1]);
-        p.floor = p.depth >= 1 ? r.range(488, 496) : r.range(300, 400);   // back drops end on the sea
+        p.floor = p.depth >= 1 ? r.range(488, 496) : r.range(400, 430);   // back drops end on the stream
         p.x = r.range(-60, W + 60);
         p.y = inside ? r.range(40, p.floor) : r.range(-40, 30);
         p.splash = !!em.splash; p.ringP = em.ring || 0;
@@ -194,6 +202,15 @@
         else { p.x0 = r.range(0, W); p.y = r.range(-30, -10); }
         p.vx = this.windX * 0.9 * p.depth; p.x = p.x0;
         p.tphase = r.range(0, TAU); p.tomega = r.range(2, 4) * r.sign();
+        p.spin = r.range(0.6, 1.4) * r.sign(); p.rot0 = r.range(0, TAU);
+        break;
+      case 'petal':
+        p.fall = r.range(em.fall[0], em.fall[1]);
+        p.omega = r.range(1.0, 1.8); p.amp = r.range(12, 26) * (0.6 + 0.4 * p.depth);
+        if (inside) { p.x0 = r.range(-10, W + 10); p.y = r.range(60, 470); }
+        else { p.x0 = r.range(-10, W + 10); p.y = r.range(-30, -10); }
+        p.vx = this.windX * 0.9 * p.depth; p.x = p.x0 + p.amp * Math.sin(p.phase);
+        p.tphase = r.range(0, TAU); p.tomega = r.range(1.5, 3) * r.sign(); p.rot0 = r.range(-0.6, 0.6);
         break;
     }
   };
@@ -255,9 +272,24 @@
         p.x0 += p.vx * h;
         p.x = p.x0 + p.amp * Math.sin(p.phase);
         p.y += p.fall * (0.5 + 0.7 * Math.abs(Math.cos(p.phase))) * h;
-        p.rot = 0.6 * Math.cos(p.phase) + clamp(p.vx / 300, -0.5, 0.5);
+        // maple leaves tumble: a spin that grows with the push of the wind, on top of the pendulum rocking
+        p.rot0 += p.spin * (0.4 + Math.abs(p.vx) / 60) * h;
+        p.rot = p.rot0 + 0.6 * Math.cos(p.phase) + clamp(p.vx / 300, -0.5, 0.5);
+        p.tphase += p.tomega * (1 + Math.abs(p.vx) / 120) * h;
+        p.flipX = flip(p.tphase);
+        break;
+      case 'petal':
+        e = 1 - Math.exp(-1.0 * h);
+        p.vx += (this.windX * 0.9 * (0.5 + 0.5 * p.depth) - p.vx) * e;
+        p.phase += p.omega * h;
+        p.x0 += p.vx * h;
+        p.x = p.x0 + p.amp * Math.sin(p.phase);
+        // like a pendulum: slowest at the ends of the swing, fastest (and dropping most) through the middle
+        p.y += p.fall * (0.4 + 0.8 * Math.abs(Math.cos(p.phase))) * h;
+        p.rot = p.rot0 + 0.7 * Math.cos(p.phase);                  // the petal tilts into each swing
         p.tphase += p.tomega * h;
-        p.flipX = Math.cos(p.tphase) >= 0 ? Math.max(0.3, Math.abs(Math.cos(p.tphase))) : -Math.max(0.3, Math.abs(Math.cos(p.tphase)));
+        p.flipX = flip(p.tphase);
+        if (p.x0 < -40) p.x0 += W + 80; else if (p.x0 > W + 40) p.x0 -= W + 80;
         break;
       // ---- fx (zone −1) ----
       case 'fx':
@@ -285,6 +317,7 @@
     switch (p.kind) {
       case 'flake': return p.y > FLOOR + 10;
       case 'leaf': return p.y > FLOOR + 6 || p.x < -m - 40 || p.x > W + m + 40;
+      case 'petal': return p.y > FLOOR + 6;
       case 'streak': return p.x < -m - 140 || p.x > W + m + 140;
       default: return p.y > H + m;
     }
@@ -319,11 +352,11 @@
     if (!p) return;
     p.x = x; p.y = y - 3; p.size0 = p.size = 10 * s + this.rng.range(0, 4); p.grow = 0.7; p.life = 0.28; p.baseAlpha = 0.7;
   };
-  // a small flat ring where a back raindrop meets the sea (perspective: sy squashes it)
+  // a small flat ring where a back raindrop meets the stream (perspective: sy squashes it; nearer = bigger)
   Weather.prototype._ring = function (x, y) {
     var p = this._fx('splash', 'back');
     if (!p) return;
-    p.x = x; p.y = y; p.size0 = p.size = this.rng.range(7, 11) * (0.6 + 0.4 * (y - 300) / 100); p.grow = 1.4;
+    p.x = x; p.y = y; p.size0 = p.size = this.rng.range(7, 11) * (0.7 + 0.3 * clamp((y - 400) / 30, 0, 1)); p.grow = 1.4;
     p.life = this.rng.range(0.4, 0.6); p.baseAlpha = 0.5; p.sy = 0.35;
   };
 
@@ -342,19 +375,28 @@
           p.size0 = r.range(kind === 'sparkle' ? 10 : 7, kind === 'sparkle' ? 18 : 12); p.grow = -0.5;
           p.life = r.range(0.45, 0.85); p.spin = r.range(-4, 4); p.rot = r.range(0, TAU);
           break;
-        case 'dizzy':                                   // little stars circling above Rivet's head (a bonk, never hurt)
+        case 'dizzy':                                   // little stars circling above Pebble's head (a bonk, never hurt)
           p = this._fx('dizzy', 'front'); if (!p) return;
           p.orbit = true; p.cx = x; p.cy = y; p.amp = r.range(18, 26); p.phase = TAU * i / n + r.range(-0.2, 0.2);
           p.omega = 6.5; p.vy = -8; p.size0 = r.range(11, 16); p.grow = -0.2; p.life = r.range(0.8, 1.0);
           p.rot = r.range(0, TAU); p.spin = r.range(-3, 3);
           p.x = p.cx + p.amp * Math.cos(p.phase); p.y = p.cy + p.amp * 0.35 * Math.sin(p.phase); p.size = p.size0; p.alpha = p.baseAlpha;
           continue;
-        case 'cannon':                                  // smoke cloud at the muzzle: blown out, then rises and drifts with the wind
+        case 'cannon':                                  // Mama's *hup*: a little dust puff at the nest (rises, drifts with the wind)…
           p = this._fx('puff', 'front'); if (!p) return;
-          a = (dir ? (dir > 0 ? -0.6 : -Math.PI + 0.6) : -Math.PI / 2) + r.range(-0.5, 0.5); sp = r.range(40, 120) * (i === 0 ? 0.3 : 1);
-          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.drag = 2.2; p.g = -28; p.windK = 0.35;
-          p.size0 = r.range(16, 26); p.grow = 1.6; p.life = r.range(0.8, 1.3); p.baseAlpha = r.range(0.7, 0.9);
-          p.rot = r.range(0, TAU); p.spin = r.range(-0.8, 0.8);
+          a = -Math.PI / 2 + r.range(-1.1, 1.1); sp = r.range(25, 70) * (i === 0 ? 0.4 : 1);
+          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.drag = 1.6; p.g = -18; p.windK = 0.6;   // light dust: carried well
+          p.size0 = r.range(10, 17); p.grow = 1.1; p.life = r.range(0.55, 0.85); p.baseAlpha = r.range(0.55, 0.75);
+          p.rot = r.range(0, TAU); p.spin = r.range(-0.8, 0.8); p.color = '#e9d9a8';
+          if (i % 2 === 0) {                            // …and a straw bit flicked up out of the nest (ballistic, tumbling)
+            var q = this._fx('sand', 'front');
+            if (q) {
+              var qa = -Math.PI / 2 + r.range(-0.8, 0.8);
+              q.x = x + r.range(-8, 8); q.y = y + r.range(-3, 3); q.vx = Math.cos(qa) * r.range(50, 110); q.vy = Math.sin(qa) * r.range(80, 150);
+              q.g = 380; q.drag = 1.2; q.size0 = q.size = r.range(6, 9); q.grow = -0.2; q.life = r.range(0.5, 0.75);
+              q.baseAlpha = q.alpha = r.range(0.8, 0.95); q.rot = r.range(0, TAU); q.spin = r.range(-8, 8); q.color = '#d9b45a';
+            }
+          }
           break;
         case 'sand':
           this._sand(x, y, 0, 1, 1); continue;
@@ -402,7 +444,7 @@
     }
   };
 
-  /** Spring Hop sand at Rivet's feet (x, y = the sand under the springs): grains kicked out to both sides. */
+  /** Frog Hop grass bits at Pebble's feet (x, y = the sand under the springs): grains kicked out to both sides. */
   Weather.prototype.jet = function (x, y, strength, o) {
     var s = clamp(strength === undefined ? 1 : strength, 0, 1), n = 1 + Math.round(2 * s);
     o = o || {};

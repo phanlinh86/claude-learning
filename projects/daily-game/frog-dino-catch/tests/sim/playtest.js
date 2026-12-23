@@ -236,6 +236,7 @@ function runGame(job) {
         if (w.snail.hop > 0) r.jetCatches++;
         { const ci = w.items.find(q => q.id === e.id); if (ci && w.snail.hop === 0) { r.drift[z] += Math.abs(e.x - ci.tx); r.driftN[z]++; } }
         recent.push({ t: w.time, x: e.x });
+      } else if (e.type === 'helpercatch') { r.zc[z]++; if (w.lap === 0) r.zc0[z]++; if (e.kind === 'gold') { r.goldCaught++; if (w.lap === 0) r.goldCaught0++; } r.helperCatches = (r.helperCatches || 0) + 1; recent.push({ t: w.time, x: e.x });
       } else if (e.type === 'miss') { r.zm[z]++; if (w.lap === 0) r.zm0[z]++; recent.push({ t: w.time, x: e.x }); }
       else if (e.type === 'cleared') { r.lvT[e.level] = +(w.time - levelStart).toFixed(1); r.lvEnd[e.level] = +w.time.toFixed(1); r.lvScore[e.level] = w.score; }
       else if (e.type === 'jet') r.jets++;

@@ -166,7 +166,7 @@ function runGame(job) {
     zc: [0, 0, 0, 0, 0], zm: [0, 0, 0, 0, 0],          // catches / misses per weather on loop 1 (index 4 = later loops)
     lap0: [null, null, null, null],                    // s to clear each weather on loop 1
     multPts: [0, 0, 0], starPts: 0, goldPts: 0,        // star points earned at ×1..×3
-    zaps: 0, jets: 0, jetCatches: 0, gold: 0, starsDropped: 0, puffsDropped: 0
+    zaps: 0, jets: 0, jetCatches: 0, gold: 0, starsDropped: 0, puffsDropped: 0, helperVisits: 0, helperCatches: 0
   };
   let levelStart = 0;
   while (w.state !== 'dead' && w.time < maxT) {
@@ -179,7 +179,11 @@ function runGame(job) {
         r.zc[zi]++; r.starPts += e.points; r.multPts[e.mult - 1] += e.points;
         if (e.kind === 'gold') { r.gold++; r.goldPts += e.points; }
         if (w.snail.hop > 0) r.jetCatches++;
-      } else if (e.type === 'miss') r.zm[zi]++;
+      } else if (e.type === 'helpercatch') {             // Sprout's catches count for the streak / nest like Pebble's
+        r.zc[zi]++; r.starPts += e.points; r.multPts[e.mult - 1] += e.points; r.helperCatches++;
+        if (e.kind === 'gold') { r.gold++; r.goldPts += e.points; }
+      } else if (e.type === 'helper') r.helperVisits++;
+      else if (e.type === 'miss') r.zm[zi]++;
       else if (e.type === 'cleared') { if (e.level < 4) r.lap0[e.level] = +(w.time - levelStart).toFixed(1); }
       else if (e.type === 'zap') r.zaps++;
       else if (e.type === 'jet') r.jets++;
@@ -218,6 +222,8 @@ function summarize(rs) {
   s.jetMin = rs.reduce((a, r) => a + r.jets, 0) / mins;
   s.jetHit = rs.reduce((a, r) => a + r.jetCatches, 0) / Math.max(1, rs.reduce((a, r) => a + r.jets, 0));
   s.scorePerMin = tot / rs.reduce((a, r) => a + r.t / 60, 0);
+  s.helperMin = rs.reduce((a, r) => a + (r.helperVisits || 0), 0) / mins;
+  s.helperShare = rs.reduce((a, r) => a + (r.helperCatches || 0), 0) / Math.max(1, rs.reduce((a, r) => a + r.zc.reduce((x, y) => x + y, 0), 0));
   return s;
 }
 
@@ -233,16 +239,16 @@ function tables(out, jobs, models, diffs, title) {
   md += '\n## Weather levels (loop 1): clear rate, median s to clear (p90), catch rate\n\n| Model | Diff | Clear Z1 / Z2 / Z3 / Z4 | s per level med (p90): sunny / rain / wind / snow | Catch rate sunny / rain / wind / snow / loop≥2 |\n|---|---|---|---|---|\n';
   for (const m of models) for (const d of diffs) { const s = S[m + '|' + d]; if (!s) continue;
     md += `| ${m} | ${d} | ${s.clearZ.map(pct).join(' / ')} | ${s.secZ.map((v, k) => f(v) + ' (' + f(s.secZ90[k]) + ')').join(' / ')} | ${s.catchZ.map(v => f(v, 2)).join(' / ')} |\n`; }
-  md += '\n## Streak + gold twist\n\n| Model | Diff | Best streak med | Runs reaching ×2 / ×3 | Star points earned at ×≥2 | Star points from gold |\n|---|---|---|---|---|---|\n';
+  md += '\n## Streak + gold egg + Sprout\n\n| Model | Diff | Best streak med | Runs reaching ×2 / ×3 | Egg points earned at ×≥2 | Egg points from gold | Sprout visits/min | Eggs caught by Sprout |\n|---|---|---|---|---|---|---|---|\n';
   for (const m of models) for (const d of diffs) { const s = S[m + '|' + d]; if (!s) continue;
-    md += `| ${m} | ${d} | ${f(s.comboMed)} | ${s.reachMult.map(pct).join(' / ')} | ${pct(s.multShare)} | ${pct(s.goldShare)} |\n`; }
+    md += `| ${m} | ${d} | ${f(s.comboMed)} | ${s.reachMult.map(pct).join(' / ')} | ${pct(s.multShare)} | ${pct(s.goldShare)} | ${f(s.helperMin, 2)} | ${pct(s.helperShare)} |\n`; }
   return { md, S };
 }
 
 /* ------------------------------------------------------------------ CLI / workers */
-if (process.argv[2] === '--worker') {
+if (require.main === module && process.argv[2] === "--worker") {
   process.on('message', (m) => { if (m === 'exit') process.exit(0); process.send({ i: m.i, r: runGame(m.job) }); });
-} else {
+} else if (require.main === module) {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
   const N = +arg('n', 150), cap = +arg('cap', 15), tag = arg('tag', 'baseline');
   const models = arg('models', ALL_MODELS.join(',')).split(','), diffs = arg('diffs', 'easy,normal,hard').split(',');

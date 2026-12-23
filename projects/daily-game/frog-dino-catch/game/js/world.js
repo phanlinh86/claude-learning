@@ -9,23 +9,34 @@
  *  Render interpolation: at the START of every sub-step the previous position is saved as
  *  `_px,_py` on snail, on every item and `_px` on the ship.  drawX = _px + (x − _px) · (w._acc / w.cfg.step).
  *
- *  Internal ids (DESIGN §0): snail = Rivet the robot pup, star = coin, gold = golden doubloon,
- *  puff = coconut, jet = Spring Hop, jar = treasure chest, peek = the cannon aim telegraph.
+ *  Internal ids (DESIGN table): snail = Pebble the little frog, star = egg (color 0 blue / 1 coral / 2 mint),
+ *  gold = golden egg (worth 5), puff = pinecone, jet = Frog Hop, jar = the new nest (HUD meter),
+ *  ship = Mama Hadro (the duck-billed dinosaur walking on the far bank), peek = Mama's crouch telegraph
+ *  (dino footprint on the grass), helper = Sprout, Mama's baby long-neck (the twist, §5.1).
  *
  *  Drawing (DESIGN §2 / §4.1):
- *   - Rivet: body centre (snail.x, snail.y); y = 430 − hop (bob is render-only).
+ *   - Pebble: body centre (snail.x, snail.y); y = 430 − hop (bob is render-only).
  *            face 1 = sprite as drawn (facing right), −1 = mirrored. tilt: POSITIVE = clockwise =
- *            leaning right. squash 0..1. flame 0..1 = Spring Hop push strength (springs stretched).
- *   - Basket: rim centre (rimX, rimY) = (x + sway, y − 46); sway = damped spring offset in px.
- *   - Ship:  waterline centre (ship.x, ship.y = 318) + bob (px) + roll (rad); dir ±1 = facing / sailing
- *            (sprite faces right, mirrored for −1); turn = smooth −1..1 facing for a squash-turn (optional);
- *            recoil 0..1 (fire kick, decays ~0.4 s); aim 0..1 (cannon glow during the telegraph);
- *            muzzle (muzzleX, muzzleY) = (x + 46·dir, y − 62) (bob not included).
- *   - Items: centre (x, y), radius r, rotate(rot). 'peek' items wait invisibly at the muzzle; the X marker
- *            is drawn at (mark, 478) with alpha markA (fades in during peek, out after catch / landing).
- *            'fall' = in the air (rising = vy < 0). 'caught' items sink into the basket (draw before
- *            basket_front). 'ground': coins bounce once, sink and fade; coconuts bounce, roll, stop, fade.
- *            'pop' = coconut popping harmlessly (fade).
+ *            leaning right. squash 0..1. flame 0..1 = Frog Hop push strength (legs stretched).
+ *   - Basket: rim centre (rimX, rimY) = (x + sway, y − 39); sway = damped spring offset in px.
+ *   - Mama:  feet centre (ship.x, ship.y = 318); dir ±1 = facing / walking (sprite faces right, mirrored
+ *            for −1); turn = smooth −1..1 facing (optional squash-turn). Gait: stride 0..1 (one stride =
+ *            70 px walked; frame = stride < 0.5 ? mama : mama_step), bob ≤ 0 px ADDED to y (negative = body
+ *            up, 2.5 px twice per stride, scaled by walking speed), roll ±0.02 rad sway. crouch 0..1 eases up
+ *            during the telegraph (body down crouch·6 px; mama_hup when crouch > 0.5) and releases at the
+ *            launch; recoil 0..1 = the little *hup* hop (1 at launch, parabolic fall to 0 in hopTime; lift
+ *            the body by recoil·8·(1 − crouch) px). bodyDY = bob + 6·crouch − 8·recoil·(1 − crouch) is the
+ *            whole body offset (px, + = down): draw the body at y + bodyDY — continuous, no snap at the launch.
+ *            aim 0..1 = the telegraph progress. Nest launch point (muzzleX, muzzleY) = (x − 12·dir, y − 112).
+ *   - Items: centre (x, y), radius r, rotate(rot) — eggs TUMBLE (rotation only, never flip). 'peek' items
+ *            wait invisibly in the nest; the footprint is drawn at (mark, 478) with alpha markA (fades in
+ *            during peek, out after catch / landing). 'fall' = in the air (rising = vy < 0). 'caught' items
+ *            sink into the catcher's basket: claim === 'helper' → Sprout's leaf basket, else Pebble's (draw
+ *            before basket_front). 'ground': eggs bounce softly, roll a little, settle on their side and
+ *            fade (never crack); pinecones bounce, roll, stop, fade. 'pop' = pinecone bouncing off harmlessly.
+ *   - Sprout (helper): body centre (helper.x, helper.y = 428), face ±1 (sprite faces right), frame
+ *            'idle'|'walk'|'catch', stride 0..1 (walk frame alternation, one stride = 40 px), leaf basket rim
+ *            (rimX, rimY) = (x + 46·face, 376). on = false → not drawn.
  *
  *  Flight model (docs/MECHANICS.md §3): per item, both ways (up and down)
  *      vy += (g − k·vy)·h          (rising decelerates fast, falling approaches vT = g/k)
@@ -48,53 +59,58 @@
     // --- screen / timing
     width: 960, height: 540,
     step: 1 / 120,                 // s, fixed simulation sub-step (render interpolates)
-    introDelay: 1.4,               // s, 'ready' banner, no shots (Rivet can already move and hop)
-    clearTime: 2.2,                // s, 'cleared' celebration before the next weather
-    jarGrace: 1.0,                 // s after the chest is full: coins still flying can be caught, then 'cleared'
-    firstDropDelay: 0.4,           // s after 'go' before the first aim telegraph
+    introDelay: 1.4,               // s, 'ready' banner, no eggs (Pebble can already move and hop)
+    clearTime: 2.2,                // s, 'cleared' celebration before the next season
+    jarGrace: 1.0,                 // s after the nest is full: eggs still flying can be caught, then 'cleared'
+    firstDropDelay: 0.4,           // s after 'go' before the first crouch telegraph
 
     // --- scene geometry (DESIGN §2)
-    groundY: 492,                  // px, the beach floor (items land)
-    hoverY: 430,                   // px, Rivet body centre at rest
-    rimOff: 39,                    // px, rimY = snail.y − rimOff (391 at rest; the smaller basket sits lower on Rivet's back)
-    xMin: 70, xMax: 890,           // px, Rivet x clamp (setPlayRange changes it)
+    groundY: 492,                  // px, the meadow floor (items land)
+    hoverY: 430,                   // px, Pebble body centre at rest
+    rimOff: 39,                    // px, rimY = snail.y − rimOff (391 at rest: the basket on Pebble's back)
+    xMin: 70, xMax: 890,           // px, Pebble x clamp (setPlayRange changes it)
     dropMin: 80, dropMax: 880,     // px, target x range (∩ play range ± dropInset)
     dropInset: 10,                 // px, targets stay this far inside the play range
     catchHalfW: 36,                // px, catch half-width (+ item r × catchRFrac): a wide, forgiving basket
     catchRFrac: 0.5,
 
-    // --- the pirate ship (DESIGN §2 / §5.1)
-    shipY: 318,                    // px, waterline (world ship.y)
-    shipMin: 180, shipMax: 780,    // px, ship x range (∩ play range ∓ shipInset)
-    shipInset: 110,                // px, the ship stays this far inside the play range (its muzzle + hull)
-    shipSpeed: [24, 26, 28, 22],   // px/s cruise per zone: a slow, readable sail (DESIGN 22–30)
-    shipAccel: 12,                 // px/s², ease in/out: v²/2a ≈ 28 px braking zone, ~2 s to cruise (no snap)
-    muzzleDX: 46, muzzleDY: 62,    // px, muzzle = (x + 46·dir, y − 62)
-    shipBob: 3, shipBobHz: 0.4,    // px, Hz: the hull rides the swell
-    shipRoll: 0.03,                // rad, roll amplitude (in phase lag with the bob, like a real hull)
-    zoneSwell: [1, 1.3, 1.6, 1.15],// × bob / roll: rain and wind make the sea bouncier
+    // --- Mama Hadro walking on the far bank (internal id: ship; DESIGN §2 / §5.1)
+    shipY: 318,                    // px, her feet line (world ship.y)
+    shipMin: 180, shipMax: 780,    // px, Mama x range (∩ play range ∓ shipInset)
+    shipInset: 110,                // px, she stays this far inside the play range (her tail + head are ~90 px each side)
+    shipSpeed: [24, 26, 28, 22],   // px/s walking pace per season: a slow, readable stroll (DESIGN 22–30)
+    shipAccel: 12,                 // px/s², ease in/out: v²/2a ≈ 28 px of slowing down before each turn, ~2 s to pace
+    muzzleDX: -12, muzzleDY: 112,  // px, nest launch point = (x − 12·dir, y − 112): the nest on her back (sprite (104, 23) × 0.75)
+    strideLen: 70,                 // px walked per full stride (two footfalls): frame = stride < 0.5 ? mama : mama_step
+    shipBob: 2.5,                  // px, body rises 2.5 px twice per stride (|sin|, between footfalls), × walking speed
+    shipRoll: 0.02,                // rad, side-to-side sway, once per stride (weight shifts from leg to leg)
+    zoneSwell: [1, 1, 1, 1],       // × bob / roll per season (no sea swell on land: kept = 1 for the API)
     shipTurnRate: 3,               // 1/s, `turn` eases toward dir (render can squash-turn the sprite)
-    recoilTime: 0.13,              // s, recoil decay time constant (≈ 0.4 s to vanish)
-    recoilPush: 0.04,              // ship velocity kick = −0.04 × item launch vx (momentum-flavoured, ≈ 3 px)
-    recoilDamp: 4,                 // 1/s, the kick velocity decays in the water
+    crouchRate: 9,                 // 1/s, after the launch the crouch releases with τ ≈ 0.11 s (the push-off, ≤ 130 px/s)
+    crouchDepth: 6,                // px, body + nest lowered at crouch = 1 (render; mama_hup frame)
+    hopTime: 0.34,                 // s, the *hup* hop: recoil = 1 − (t / hopTime)² (gravity-like fall back to the feet)
+    hopHeight: 8,                  // px, body lift = 8·recoil·(1 − crouch) (rises as the legs push off): ≈ 3 px peak hop
+    recoilTime: 0.13,              // (kept for the API) s, unused by the hop model
+    recoilPush: 0,                 // no momentum kick on land (she plants her feet)
+    recoilDamp: 4,                 // 1/s (kept for the API)
 
-    // --- Rivet movement
-    maxSpeed: 380,                 // px/s: crosses the 820 px beach in ~2.2 s, quicker than any flight
+    // --- Pebble movement
+    maxSpeed: 380,                 // px/s: crosses the 820 px meadow in ~2.2 s, quicker than any flight
     accel: 2400,                   // px/s² toward the key speed (0 → max in 0.16 s: responsive but soft)
     brake: 3000,                   // px/s² when keys are released (stops in 0.13 s / ≈ 24 px drift)
     followOmega: 13,               // 1/s, pointer-follow: v_des = ω·dx near the target (exponential, no overshoot)
     followAccel: 4200,             // px/s², pointer-follow acceleration cap
     followBrake: 0.5,              // fraction of followAccel used for the √(2·a·dx) braking profile
-    snowGrip: 0.35,                // snow: accel / brake / followAccel × 0.35 → frosty sand, he slides (≈ 70 px)
-    jetAirSpeed: 1.35,             // max sideways speed × while in a Spring Hop
-    windPushK: 0.45,               // Rivet drift velocity = wind.x × k (px/s per px/s²)…
+    snowGrip: 0.35,                // winter: accel / brake / followAccel × 0.35 → frosty grass, he slides (≈ 70 px)
+    jetAirSpeed: 1.35,             // max sideways speed × while in a Frog Hop
+    windPushK: 0.45,               // Pebble drift velocity = wind.x × k (px/s per px/s²)…
     windPushMax: 0.15,             // …capped at 15 % of maxSpeed (a nudge, never a shove)
     windPushRate: 2,               // 1/s, the drift eases in (he has mass)
     tiltK: 0.22 / 380,             // rad per px/s: tilt target = vx·k (lean into motion)
     tiltMax: 0.22,                 // rad
     tiltRate: 8,                   // 1/s, exponential easing of the tilt
     faceDead: 30,                  // px/s, |vx| below this keeps the current facing (no flicker)
-    // basket sway = damped spring driven by Rivet's acceleration: s'' = −ω²·s − 2ζω·s' − drive·ax
+    // basket sway = damped spring driven by Pebble's acceleration: s'' = −ω²·s − 2ζω·s' − drive·ax
     swayFreq: 1.6,                 // Hz
     swayZeta: 0.22,                // 2–3 visible wobbles, settles in ~1 s
     swayDrive: 0.3,                // static lag ≈ 7 px on a hard start
@@ -102,58 +118,62 @@
     squashCatch: 0.6, squashZap: 1, squashLand: 0.75, squashDecay: 8,
     happyTime: 0.45, zapTime: 0.8, // s, face frames (zap = dizzy)
 
-    // --- Spring Hop: impulse + constant gravity. apex H = v²/2g, air time T = 2v/g → v = 4H/T, g = 8H/T²
+    // --- Frog Hop: impulse + constant gravity. apex H = v²/2g, air time T = 2v/g → v = 4H/T, g = 8H/T²
     jetImpulse: 570,               // px/s upward (H = 100 px, T = 0.7 s with jetG)
     jetG: 1630,                    // px/s²
     jetRecharge: 2.5,              // s from landing to a full charge
-    jetFlameTime: 0.22,            // s, spring push decay after take-off
+    jetFlameTime: 0.22,            // s, leg push decay after take-off
 
     // --- hearts
     heartsMax: 3,
-    invulnTime: 1.2,               // s after a bonk: coconuts caught now bounce off harmlessly
+    invulnTime: 1.2,               // s after a bonk: pinecones caught now bounce off harmlessly
     healOnClear: 1,
     healLaps: 2,
     clearBonusPerHeart: 100,
 
     // --- items: radius, gravity g (px/s²) and drag k (1/s), both ways
     starR: 15, goldR: 20, puffR: 19,          // px (drawn 32 / 44 / 46)
-    starG: 250, starDrag: 0.4,     // coin: ≈ 2.6 s muzzle → rim on Sunny Normal (DESIGN 2.3–2.8), lands ≈ 300 px/s
-    goldG: 300, goldDrag: 0.25,    // doubloon: heavier, less drag → ≈ 2.3 s, a faster, flatter fall
-    puffG: 210, puffDrag: 0.55,    // coconut: floaty lob (≈ 2.9 s) so it is easy to read and dodge
+    starG: 250, starDrag: 0.4,     // egg: ≈ 2.5 s nest → rim on Spring Normal (DESIGN 2.3–2.8), lands ≈ 300 px/s
+    goldG: 300, goldDrag: 0.25,    // golden egg: heavier, less drag → a faster, flatter fall
+    puffG: 210, puffDrag: 0.55,    // pinecone: floaty lob so it is easy to read and dodge
     dragX: 0.25,                   // 1/s, sideways air drag: the launch vx survives (×0.52 by landing), solver includes it
-    apexY: [120, 120, 125, 130],   // px, arc apex per zone (DESIGN 95–150; wind/snow loft a bit higher)
-    zoneFall: [1, 1.15, 1, 0.85],  // time-speed factor: rain = wet coins ×1.15, snow = cold slow air ×0.85
+    apexY: [105, 105, 110, 115],   // px, arc apex per season (DESIGN 95–150): the nest is 50 px higher than a cannon,
+                                   // so a higher apex keeps the egg's flight ≈ 2.5 s (kid-tested pace); autumn/winter loft a bit more
+    zoneFall: [1, 1.15, 1, 0.85],  // time-speed factor: summer = wet eggs ×1.15, winter = cold slow air ×0.85
     fallMul: 1,                    // difficulty factor. A factor f scales g by f² and drags by f: the SAME arc, f× faster
     lapFall: 0.12, fallCap: 1.7,   // +12 % per loop, capped
-    windK: { star: 0.35, gold: 0.2, puff: 0.45 },   // px/s² per wind px/s²: a 110 gust shifts a coin ≈ 100 px
+    windK: { star: 0.35, gold: 0.2, puff: 0.45 },   // px/s² per wind px/s²: a 110 gust shifts an egg ≈ 100 px
     swayRate: { star: 2.6, gold: 3.4, puff: 1.4 },  // rad/s, render-only shimmer phase (it.sway), no x flutter
-    zoneSway: [1, 0.9, 1.2, 1.8],  // × shimmer rate per zone
-    starSpin: [3, 5], goldSpin: [6, 8], puffSpin: [1.5, 2.5],   // rad/s (random sign): coins spin, gold faster, coconuts tumble
-    peekTime: 0.6,                 // s, cannon aim telegraph (X on the sand) before the shot
-    markEvery: 0.1,                // s, in-flight re-prediction of the X (wind-aware)
-    markRate: 10,                  // 1/s, the X glides toward each new prediction (never jumps; ≈ 0.1 s lag)
-    markFade: 0.25,                // s, X fade in (peek) / out (after catch or landing)
-    groundBounce: 0.3,             // coin restitution on the sand → a small ≈ 6 px hop
-    groundG: 900,                  // px/s², gravity for that little hop (snappy on the ground)
-    sinkSpeed: 14,                 // px/s, a missed coin sinks into the sand while fading
-    fadeTime: 0.6,                 // s, coin fades on the sand
-    puffBounce: 0.45,              // coconut restitution: one or two little bounces (≈ 10 px)…
+    zoneSway: [1, 0.9, 1.2, 1.8],  // × shimmer rate per season
+    starSpin: [2, 4], goldSpin: [4, 6], puffSpin: [1.5, 2.5],   // rad/s (random sign): eggs tumble end over end, gold faster
+    peekTime: 0.6,                 // s, Mama's crouch telegraph (footprint on the grass) before the *hup*
+    markEvery: 0.1,                // s, in-flight re-prediction of the footprint (wind-aware)
+    markRate: 10,                  // 1/s, the footprint glides toward each new prediction (never jumps; ≈ 0.1 s lag)
+    markFade: 0.25,                // s, footprint fade in (peek) / out (after catch or landing)
+    groundBounce: 0.35,            // egg restitution on the soft grass → a ≈ 6 px bounce (a second tiny one)
+    groundG: 900,                  // px/s², gravity for the hops on the ground (snappy, the grass is close)
+    eggRollKeep: 0.45,             // fraction of the egg's vx kept on the first touch (grass grabs it)
+    eggRollFriction: 220,          // px/s² egg rolling friction (an egg is not round: it stops sooner, ≈ 25 px)
+    eggSettleRate: 8,              // 1/s, a resting egg eases onto its side (rot → nearest ±π/2)
+    sinkSpeed: 0,                  // px/s (kept for the API: eggs no longer sink, they lie on the grass)
+    fadeTime: 0.7,                 // s, a resting egg fades (Mama will fetch it: it never cracks)
+    puffBounce: 0.45,              // pinecone restitution: one or two little bounces (≈ 10 px)…
     rollFriction: 160,             // px/s² …then it rolls to a stop (≈ 0.6 s from 100 px/s)
     rollKeep: 0.6,                 // fraction of vx kept on the first impact
-    puffFade: 0.8,                 // s, resting coconut fades
-    popTime: 0.35,                 // s, harmless coconut pop fade
+    puffFade: 0.8,                 // s, resting pinecone fades
+    popTime: 0.35,                 // s, harmless pinecone bounce-off fade
     caughtTime: 0.25, caughtDrop: 12,
 
-    // --- shots (index = zone)
-    dropGap: [2.2, 1.95, 1.85, 1.9],   // s between shots (lap 0); ±dropJitter
+    // --- eggs (index = season)
+    dropGap: [2.2, 1.95, 1.85, 1.9],   // s between eggs (lap 0); ±dropJitter
     dropJitter: 0.15,
     lapGap: 0.08, gapMin: 0.8,     // −8 % per loop
-    goldChance: 0.08,              // ≈ 1 in 12 coins (+ one guaranteed by mid-chest)
+    goldChance: 0.08,              // ≈ 1 in 12 eggs (+ one guaranteed by mid-nest)
     puffChance: [0.08, 0.16, 0.14, 0.18],
     lapPuff: 0.12, puffCap: 0.48,
-    puffDelay: 20,                 // s, no coconuts on sunny lap 0 before this
+    puffDelay: 20,                 // s, no pinecones on spring lap 0 before this
     maxPuffRun: 2,
-    puffAim: 0.4,                  // chance a coconut aims near Rivet (±150 px): a threat to read, never a trap
+    puffAim: 0.4,                  // chance a pinecone aims near Pebble (±150 px): a threat to read, never a trap
     // fairness
     fairSpeed: 230,                // px/s a casual player sustains (60 % of maxSpeed)
     fairSlack: 36,                 // px ≈ catch half-width
@@ -161,7 +181,7 @@
     puffKeepLap: 35,
     fairTries: 40,
 
-    // --- wind (only zones with windMax > 0)
+    // --- wind (only seasons with windMax > 0)
     windMax: [0, 0, 110, 0],       // px/s² gust strength upper bound
     windMinFrac: 0.45,
     windCalm: 0.2,
@@ -173,7 +193,27 @@
     windSame: 0.3,
     lapWind: 0.1,
 
-    // --- scoring / chest
+    // --- Sprout the helper (the twist, DESIGN §5.1)
+    helperCombo: 5,                // streak that calls her in (and every multiple of 5 after a cooldown): an early reward
+    helperTime: 14,                // s she helps at most (≈ 6 eggs: long enough to matter, short enough to stay special)
+    helperSpeed: 230,              // px/s top walking speed: a casual player's pace (= fairSpeed), slower than Pebble
+    helperAccel: 900,              // px/s²: 0 → 230 in 0.26 s (≈ 30 px): a small creature, eased starts and stops
+    helperLeaveSpeed: 300,         // px/s trotting off the nearer side (a happy exit, ≈ 1–2 s)
+    helperCooldown: 6,             // s after she leaves before she may return (she stays a treat, not a fixture)
+    helperFar: 200,                // px, she only claims eggs whose footprint is farther than this from Pebble
+    helperMinGap: 140,             // px, idle spot at least this far from Pebble (they never crowd each other)
+    helperHalfW: 30,               // px, leaf basket catch half-width (+ item r × catchRFrac): smaller than Pebble's 36
+    helperRimDX: 46,               // px, leaf basket rim = body x + 46·face (sprite rim (118, 10) × 0.8 from body (60, 75))
+    helperRimDY: 52,               // px, rim height = helperY − 52 = 376 (a little above Pebble's 391)
+    helperY: 428,                  // px, body centre on the meadow
+    helperEdge: 80,                // px, she enters / leaves this far outside the play range (off-screen)
+    helperEnterTime: 1.0,          // s, 'enter' lasts until she is 60 px inside the range or this long
+    helperStride: 40,              // px per stride (walk frame alternation)
+    helperCatchTime: 0.45,         // s, 'catch' frame after a catch
+    helperBackSpeed: 80,           // px/s, top speed of a small backward shuffle (she turns round for anything longer)
+    helperSideDwell: 2,            // s, she crosses to the other side of the meadow at most once per 2 s
+
+    // --- scoring / nest
     jarTargets: [18, 22, 26, 30],  // REQUIREMENT: 18 / 22 / 26 / 30 on Normal
     starPoints: 10,
     starValue: 1, goldValue: 5,
@@ -186,14 +226,15 @@
       heartsMax: 5, invulnTime: 1.6, jetRecharge: 2.0, healLaps: 2,
       jarTargets: [14, 17, 20, 23],
       peekTime: 0.8,
-      fallMul: 0.82,               // the same arcs, ≈ 3.2 s flights for 3–5 year olds
+      fallMul: 0.82,               // the same arcs, ≈ 3 s flights for 3–5 year olds
       catchHalfW: 44,
       puffChance: [0.05, 0.1, 0.09, 0.12], puffCap: 0.30,
       lapPuff: 0.06,
       dropGap: [2.8, 2.5, 2.35, 2.5],
       windMax: [0, 0, 75, 0],
       multThresholds: [0, 5, 12],
-      fairSpeed: 150
+      fairSpeed: 150,
+      helperTime: 16               // Sprout stays a little longer for little ones
     },
     normal: {},
     hard: {
@@ -204,7 +245,8 @@
       puffAim: 0.6, puffCap: 0.52,
       dropGap: [1.7, 1.55, 1.45, 1.35],
       windMax: [0, 0, 140, 0],
-      fairSpeed: 280
+      fairSpeed: 280,
+      helperTime: 12
     }
   };
 
@@ -254,8 +296,15 @@
     var sx = 400, dir = 1;
     this.ship = {
       x: sx, y: c.shipY, dir: dir, vx: 0, bob: 0, roll: 0, recoil: 0, aim: 0, turn: dir,
-      muzzleX: sx + c.muzzleDX * dir, muzzleY: c.shipY - c.muzzleDY, _px: sx, _kv: 0, _ph: 0
+      muzzleX: sx + c.muzzleDX * dir, muzzleY: c.shipY - c.muzzleDY, _px: sx, _kv: 0, _ph: 0,
+      stride: 0, crouch: 0, gait: 0, bodyDY: 0, _hopT: -1
     };
+    this.helper = {
+      on: false, state: 'off', x: c.xMax + c.helperEdge, y: c.helperY, vx: 0, face: -1, frame: 'idle',
+      t: 0, timeLeft: 0, cooldown: 0, rimX: c.xMax + c.helperEdge - c.helperRimDX, rimY: c.helperY - c.helperRimDY,
+      catches: 0, stride: 0, target: null, side: 1, _px: c.xMax + c.helperEdge, _prx: 0, _catchT: 0, _sideT: -1e9
+    };
+    this.helperCatches = 0; this.helperVisits = 0;
     this.jet = { charge: 1, air: false, cooldown: 0 };
     this.wind = { x: 0, target: 0, warn: 0, nextDir: 1, t: 0, level: 0 };
     this._emit({ type: 'start' });
@@ -306,6 +355,8 @@
     W.x = 0; W.target = 0; W.warn = 0; W.t = 0; W.level = 0; W.nextDir = this.rng.sign();
     this._windFrom = 0; this._windEase = 1; this._windNext = 1e9; this._warning = false;
     this.jet.charge = 1; this.jet.cooldown = 0;
+    this._helperOff();                  // Sprout is sent off silently (a new season starts clean)
+    this.helper.cooldown = 0;
     this.state = 'ready'; this._stateT = 0;
     this._emit({ type: 'zone', zone: this.zone, level: i, lap: this.lap });
     return this;
@@ -318,8 +369,8 @@
     this._target = +x;
   };
 
-  /** setPlayRange(xMin, xMax): the part of the beach Rivet can reach on this screen (mobile).
-   *  Targets stay inside (play range ∓ dropInset, ∩ 80..880); the ship sails inside (∓ shipInset);
+  /** setPlayRange(xMin, xMax): the part of the meadow Pebble can reach on this screen (mobile).
+   *  Targets stay inside (play range ∓ dropInset, ∩ 80..880); Mama walks inside (∓ shipInset);
    *  aiming items are re-aimed into the new range, flying ones are moved in. */
   World.prototype.setPlayRange = function (xMin, xMax) {
     var c = this.cfg, cx = 480;
@@ -336,6 +387,8 @@
       var r = this._shipRange();
       if (sh.x < r[0] || sh.x > r[1]) { sh.x = sh._px = clamp(sh.x, r[0], r[1]); sh.vx = 0; sh._kv = 0; this._shipMuzzle(); }
     }
+    var H = this.helper;
+    if (H && !H.on) { H.x = H._px = xMax + c.helperEdge; H.rimX = H._prx = H.x + c.helperRimDX * H.face; }
     var lo = this._dropLo(), hi = this._dropHi(), items = this.items || [];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
@@ -357,7 +410,7 @@
     return [lo, hi];
   };
 
-  /** Spring Hop if charged and on the sand. Returns true when Rivet takes off. */
+  /** Frog Hop if charged and on the ground. Returns true when Pebble takes off. */
   World.prototype.action = function () {
     if (this.state === 'dead' || this.jet.air || this.jet.charge < 1) return false;
     var c = this.cfg, s = this.snail;
@@ -381,6 +434,7 @@
     var c = this.cfg, s = this.snail, i, it;
     s._px = s.x; s._py = s.y; s._prx = s.rimX; s._pry = s.rimY;
     this.ship._px = this.ship.x;
+    this.helper._px = this.helper.x; this.helper._prx = this.helper.rimX;
     for (i = 0; i < this.items.length; i++) { it = this.items[i]; it._px = it.x; it._py = it.y; }
     this.time += h; this.levelTime += h; this._stateT += h; this.steps++;
 
@@ -389,6 +443,7 @@
     this._stepShip(h);
     this._stepSnail(h, st !== 'dead');
     this._stepJet(h);
+    this._stepHelper(h);
     if (st === 'ready') {
       if (this._stateT >= c.introDelay) {
         this.state = 'playing'; this._stateT = 0;
@@ -438,40 +493,53 @@
     W.level = info.windMax > 0 ? clamp(Math.abs(W.x) / info.windMax, 0, 1) : 0;
   };
 
-  /* ---- ship: eased back-and-forth sail, swell bob/roll, recoil, aim glow ---- */
+  /* ---- Mama Hadro: eased back-and-forth walk, gait (stride / bob / roll), crouch telegraph, *hup* hop ---- */
   World.prototype._stepShip = function (h) {
     var c = this.cfg, sh = this.ship, info = this._info, r = this._shipRange();
-    var vmax = info.shipSpeed, a = c.shipAccel, dir = sh.dir;
+    var vmax = info.shipSpeed, a = c.shipAccel, dir = sh.dir, i, it;
     var dist = dir > 0 ? r[1] - sh.x : sh.x - r[0];
-    // desired speed: cruise, braking parabola near the end of the range (never a snap)
+    // desired speed: walking pace, a braking parabola into the end of the range (she slows down, never snaps)
     var want = dir * Math.min(vmax, Math.sqrt(2 * a * Math.max(0, dist)));
     var dv = clamp(want - sh.vx, -a * h, a * h);
     sh.vx += dv;
-    // turn around once stopped at the end — but never in the middle of an aim telegraph
-    if (dist <= 0.5 && Math.abs(sh.vx) < 1) {
-      var aiming = false;
-      for (var i = 0; i < this.items.length; i++) if (this.items[i].state === 'peek') { aiming = true; break; }
-      if (!aiming) sh.dir = -dir;
+    var peek = 0, aiming = false;
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.state === 'peek') { aiming = true; peek = Math.max(peek, smooth(it.t / it._peek)); }
     }
+    // turn around once stopped at the end — but never in the middle of a crouch telegraph (the nest would jump)
+    if (dist <= 0.5 && Math.abs(sh.vx) < 1 && !aiming) sh.dir = -dir;
     sh._kv *= Math.exp(-c.recoilDamp * h);
-    sh.x += (sh.vx + sh._kv) * h;
+    var dx = (sh.vx + sh._kv) * h;
+    sh.x += dx;
     if (sh.x < r[0] - 8) { sh.x = r[0] - 8; if (sh._kv < 0) sh._kv = 0; }
     else if (sh.x > r[1] + 8) { sh.x = r[1] + 8; if (sh._kv > 0) sh._kv = 0; }
     sh.turn += (sh.dir - sh.turn) * (1 - Math.exp(-c.shipTurnRate * h));
-    sh._ph += TAU * c.shipBobHz * h;
-    if (sh._ph > TAU) sh._ph -= TAU;
-    var sw = info.swell;
-    sh.recoil *= Math.exp(-h / c.recoilTime);
-    if (sh.recoil < 1e-3) sh.recoil = 0;
-    sh.bob = c.shipBob * sw * Math.sin(sh._ph);
-    // the hull pitches with the swell (lags the bob a quarter period) and kicks back when the cannon fires
-    sh.roll = c.shipRoll * sw * Math.cos(sh._ph) - 0.05 * sh.recoil * sh.dir;
-    var aim = 0;
-    for (var k = 0; k < this.items.length; k++) {
-      var it = this.items[k];
-      if (it.state === 'peek') aim = Math.max(aim, smooth(it.t / it._peek));
-    }
-    sh.aim = aim > sh.aim ? aim : sh.aim * Math.exp(-h / 0.12);
+    // gait: the stride phase advances with the distance walked (feet never skate); the bob and sway scale with
+    // her speed, so they fade out smoothly as she slows into a turn and come back as she sets off
+    sh.stride += Math.abs(dx) / c.strideLen;
+    if (sh.stride >= 1) sh.stride -= Math.floor(sh.stride);
+    sh.gait = clamp(Math.abs(sh.vx) / Math.max(1, vmax), 0, 1);
+    var sw = info.swell, ph = TAU * sh.stride;
+    sh._ph = ph;
+    sh.bob = -c.shipBob * sw * sh.gait * Math.abs(Math.sin(ph));       // body highest between footfalls
+    // crouch: eases 0 → 1 over the telegraph (smoothstep, so it starts and ends gently), releases fast after
+    if (peek > sh.crouch) sh.crouch = peek;
+    else sh.crouch *= Math.exp(-c.crouchRate * h);
+    if (sh.crouch < 1e-3) sh.crouch = 0;
+    // *hup*: recoil = 1 at the launch, then a gravity-like parabola back to 0. The hop only lifts her as the crouch
+    // releases (legs push off): bodyDY = bob + 6·crouch − 8·recoil·(1 − crouch) is continuous at the launch
+    // (+6 px crouched → rises ≈ 3 px above standing after ≈ 0.2 s → lands at hopTime).
+    if (sh._hopT >= 0) {
+      sh._hopT += h;
+      var u = sh._hopT / c.hopTime;
+      sh.recoil = u >= 1 ? 0 : 1 - u * u;
+      if (u >= 1) sh._hopT = -1;
+    } else sh.recoil = 0;
+    // weight shifts from leg to leg (once per stride), plus a tiny nod forward while crouched
+    sh.roll = c.shipRoll * sw * sh.gait * Math.sin(ph) + 0.03 * sh.crouch * sh.dir;
+    sh.bodyDY = sh.bob + c.crouchDepth * sh.crouch - c.hopHeight * sh.recoil * (1 - sh.crouch);
+    sh.aim = peek > sh.aim ? peek : sh.aim * Math.exp(-h / 0.12);
     if (sh.aim < 1e-3) sh.aim = 0;
     this._shipMuzzle();
   };
@@ -480,7 +548,7 @@
     sh.muzzleX = sh.x + c.muzzleDX * sh.dir; sh.muzzleY = sh.y - c.muzzleDY;
   };
 
-  /* ---- Rivet: horizontal control + wind drift + basket sway ---- */
+  /* ---- Pebble: horizontal control + wind drift + basket sway ---- */
   World.prototype._stepSnail = function (h, control) {
     var c = this.cfg, s = this.snail, info = this._info, grip = info.grip, a = 0;
     if (s.invuln > 0) s.invuln = Math.max(0, s.invuln - h);
@@ -515,7 +583,7 @@
     else if (s.sway < -c.swayMax) { s.sway = -c.swayMax; if (s.swayV < 0) s.swayV *= -0.3; }
   };
 
-  /* ---- Spring Hop: vertical ballistic arc, landing, recharge ---- */
+  /* ---- Frog Hop: vertical ballistic arc, landing, recharge ---- */
   World.prototype._stepJet = function (h) {
     var c = this.cfg, s = this.snail, J = this.jet;
     if (J.air) {
@@ -625,14 +693,15 @@
       state: 'peek', t: 0, alpha: 0, mark: x, markA: 0, rising: true, _px: mx, _py: my,
       _bx: mx, _A: 0, _g: P.g, _k: P.k, _kx: P.kx, _wk: P.wk, _om: P.om, _rot0: r.range(-0.3, 0.3), _spinA: 0,
       _peek: this._info.peekTime, _off: 0, tx: x, tCross: 0,
-      _path: null, _pathT: 0, _pathW: 0, _predT: 0, _markT: x, _rest: false, _bounces: 0
+      _path: null, _pathT: 0, _pathW: 0, _predT: 0, _markT: x, _rest: false, _bounces: 0,
+      claim: null, _byHelper: false
     };
     it.rot = it._rot0;
     return it;
   };
 
   /** Forward-trace an item from state (x, y, vx, vy) at world time t0 under constant wind W.
-   *  Stores the path (every sub-step, until it reaches the sand) and returns the descending crossing of rest
+   *  Stores the path (every sub-step, until it reaches the grass) and returns the descending crossing of rest
    *  rim height { x, t (absolute) } or null. */
   World.prototype._trace = function (it, x, y, vx, vy, t0, W) {
     var c = this.cfg, h = c.step, Y = c.hoverY - c.rimOff, gy = c.groundY - it.r * 0.6, ax = W * it._wk;
@@ -666,13 +735,13 @@
     it.state = 'fall'; it.t = 0; it.alpha = 1; it.rising = true;
     it.x = it._px = it._bx = sh.muzzleX; it.y = it._py = sh.muzzleY;
     it.vy = B.vy0; it.vx = (it.tx - it.x) / B.D;
-    sh.recoil = 1; sh._kv -= c.recoilPush * it.vx;
+    sh.recoil = 1; sh._hopT = 0; sh._kv -= c.recoilPush * it.vx;
     this._predict(it);
     this._emit({ type: 'fire', id: it.id, kind: it.kind, x: it.x, y: it.y });
     this._emit({ type: 'drop', id: it.id, kind: it.kind, x: it.x });
   };
 
-  /** Re-predict the X (wind-aware) from the item's current state. */
+  /** Re-predict the footprint (wind-aware) from the item's current state. */
   World.prototype._predict = function (it) {
     var W = this._windAhead(), cr = this._trace(it, it.x, it.y, it.vx, it.vy, this.time, W);
     if (cr) { it._markT = cr.x; it.tCross = cr.t; }
@@ -780,12 +849,13 @@
   /* ---- items ---- */
   World.prototype._stepItems = function (h) {
     var c = this.cfg, s = this.snail, sh = this.ship, W = this.wind.x, i, it;
-    var canCatch = this.state === 'playing';
+    var canCatch = this.state === 'playing', Hp = this.helper, Hy = Hp.rimY;
+    var canHelp = canCatch && Hp.on && (Hp.state === 'enter' || Hp.state === 'help');
     for (i = this.items.length - 1; i >= 0; i--) {
       it = this.items[i];
       it.t += h;
       if (it.state === 'peek') {
-        it.x = it._px = it._bx = sh.muzzleX; it.y = it._py = sh.muzzleY;    // waits in the cannon
+        it.x = it._px = it._bx = sh.muzzleX; it.y = it._py = sh.muzzleY;    // waits in the nest on Mama's back
         it.markA = it.alpha = clamp(it.t / c.markFade, 0, 1);
         if (it.t >= it._peek) this._launch(it);
       } else if (it.state === 'fall') {
@@ -799,13 +869,25 @@
         it.markA = 1;
         it._predT -= h;
         if (it._predT <= 0) this._predict(it);
-        it.mark += (it._markT - it.mark) * (1 - Math.exp(-c.markRate * h));   // the X glides to the new spot
-        // catch: a FALLING item enters the basket opening from above this sub-step (rim may move: Spring Hop)
+        it.mark += (it._markT - it.mark) * (1 - Math.exp(-c.markRate * h));   // the footprint glides to the new spot
+        // catch: a FALLING item enters the basket opening from above this sub-step (rim may move: Frog Hop)
         if (canCatch && it.vy > 0) {
           var d0 = y0 - s._pry, d1 = it.y - s.rimY;
           if (d0 < 0 && d1 >= 0) {
             var f = -d0 / (d1 - d0), cx = x0 + (it.x - x0) * f, rx = s._prx + (s.rimX - s._prx) * f;
             if (Math.abs(cx - rx) <= c.catchHalfW + it.r * c.catchRFrac) { this._caught(it, cx); continue; }
+          }
+          // Sprout's leaf basket (tested AFTER Pebble: he always gets an item both could catch)
+          if (canHelp) {
+            var e0 = y0 - Hy, e1 = it.y - Hy;
+            if (e0 < 0 && e1 >= 0) {
+              var g = -e0 / (e1 - e0), hx = x0 + (it.x - x0) * g, hr = Hp._prx + (Hp.rimX - Hp._prx) * g;
+              if (Math.abs(hx - hr) <= c.helperHalfW + it.r * c.catchRFrac) {
+                if (it.kind === 'puff') { this._helperBounce(it, hx); continue; }
+                // Pebble's basket is right under it (15 px lower): leave it for him
+                if (Math.abs(hx - s.rimX) > c.catchHalfW + it.r * c.catchRFrac) { this._helperCaught(it, hx); continue; }
+              }
+            }
           }
         }
         var gy = c.groundY - it.r * 0.6;
@@ -815,22 +897,25 @@
         if (this._stepGround(it, h)) { this.items.splice(i, 1); continue; }
       } else if (it.state === 'caught') {
         it.markA = Math.max(0, it.markA - h / c.markFade);
-        var u = clamp(it.t / c.caughtTime, 0, 1);
-        it.x = s.rimX + it._off; it.y = s.rimY + c.caughtDrop * u * u;
+        var u = clamp(it.t / c.caughtTime, 0, 1), by = it._byHelper ? Hp : s;
+        it.x = by.rimX + it._off; it.y = by.rimY + c.caughtDrop * u * u;
         it.rot *= Math.exp(-10 * h);
         it.alpha = 1;
         if (it.t >= c.caughtTime) { this.items.splice(i, 1); continue; }
       } else if (it.state === 'pop') {
         it.markA = Math.max(0, it.markA - h / c.markFade);
-        it.vy *= Math.exp(-5 * h); it.vx *= Math.exp(-5 * h);
+        it.vy += (it._popG || 0) * h;
+        it.vy *= Math.exp(-(it._popG ? 1.5 : 5) * h); it.vx *= Math.exp(-(it._popG ? 1.5 : 5) * h);
         it.x += it.vx * h; it.y += it.vy * h;
-        it.alpha = clamp(1 - it.t / c.popTime, 0, 1);
+        if (it._popG) it.rot += it.spin * h;
+        it.alpha = clamp(1 - it.t / (it._popLife || c.popTime), 0, 1);
         if (it.alpha <= 0) { this.items.splice(i, 1); continue; }
       }
     }
   };
 
-  // on the sand: coins hop once, sink and fade; coconuts bounce, roll to a stop, fade. Returns true when gone.
+  // on the grass: eggs bounce softly, roll a little, settle and fade; pinecones bounce, roll to a stop, fade.
+  // Returns true when gone.
   World.prototype._stepGround = function (it, h) {
     var c = this.cfg, gy = c.groundY - it.r * 0.6;
     if (it.kind === 'puff') {
@@ -856,13 +941,29 @@
       }
       return false;
     }
+    // egg: soft bounces on the grass (restitution 0.35, the tumble slows), a little roll, then it settles on its
+    // side and fades. It never cracks.
     if (!it._rest) {
-      it.vy += c.groundG * h; it.y += it.vy * h; it.x += it.vx * h; it._spinA += it.spin * h; it.rot = it._rot0 + it._spinA;
-      if (it.y >= gy && it.vy > 0) { it.y = gy; it.vy = 0; it._rest = true; it.t = 0; }
-    } else {
-      it.vx *= Math.exp(-8 * h); it.x += it.vx * h;
-      it.y += c.sinkSpeed * h;                                    // sinks into the sand
-      it.alpha = clamp(1 - it.t / c.fadeTime, 0, 1);
+      it.vy += c.groundG * h; it.y += it.vy * h;
+      if (it.y >= gy && it.vy > 0) {
+        it.y = gy;
+        if (it.vy > 60 && it._bounces < 3) { it.vy = -it.vy * c.groundBounce; it.vx *= 0.7; it.spin *= 0.5; it._bounces++; }
+        else { it.vy = 0; it._rest = true; it._restT = it.t; }
+      }
+      it.spin *= Math.exp(-3 * h);
+      it.rot += it.spin * h;
+    }
+    var ev = Math.abs(it.vx), edec = (it._rest ? c.eggRollFriction : c.eggRollFriction * 0.3) * h;
+    it.vx = ev <= edec ? 0 : it.vx - (it.vx > 0 ? edec : -edec);
+    it.x += it.vx * h;
+    if (it.x < c.xMin - 20) { it.x = c.xMin - 20; it.vx = Math.abs(it.vx) * 0.3; }
+    else if (it.x > c.xMax + 20) { it.x = c.xMax + 20; it.vx = -Math.abs(it.vx) * 0.3; }
+    it.y += c.sinkSpeed * h;
+    if (it._rest) {
+      it.rot += it.vx / it.r * h;                                    // rolls without slipping…
+      var side = Math.round((it.rot - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2;
+      it.rot += (side - it.rot) * (1 - Math.exp(-c.eggSettleRate * h));   // …and settles on its long side
+      it.alpha = clamp(1 - (it.t - it._restT) / c.fadeTime, 0, 1);
       if (it.alpha <= 0) return true;
     }
     return false;
@@ -884,6 +985,7 @@
       this.combo = 0; this.mult = 1;
       s.invuln = c.invulnTime; s.zap = c.zapTime; s.happy = 0; s.squash = c.squashZap;
       this._emit({ type: 'zap', x: cx, y: s.rimY, hearts: this.hearts, combo: had });
+      this._helperLeave('streak');
       if (this.hearts <= 0 && this.state !== 'dead') {
         this.state = 'dead'; this._stateT = 0;
         this._emit({ type: 'dead', score: this.score, level: this.level });
@@ -891,23 +993,40 @@
       return;
     }
     it.state = 'caught'; it.t = 0; it._off = clamp(cx - s.rimX, -16, 16); it.vx = 0; it.vy = 0; it.rising = false;
+    if (it.claim === 'helper') { it.claim = null; if (this.helper.target === it.id) this.helper.target = null; }
+    it._byHelper = false;
+    var pts = this._score(it);
+    s.happy = c.happyTime; s.squash = Math.max(s.squash, c.squashCatch);
+    this._emit({ type: 'catch', x: cx, y: s.rimY, kind: it.kind, value: it.value, points: pts, combo: this.combo, mult: this.mult, id: it.id });
+    this._afterScore();
+  };
+
+  // streak + multiplier + points + totals for one caught egg (Pebble or Sprout). Returns the points.
+  World.prototype._score = function (it) {
+    var c = this.cfg;
     this.combo++;
     if (this.combo > this.bestCombo) this.bestCombo = this.combo;
     var m = 1, th = c.multThresholds;
     for (var k = th.length - 1; k >= 0; k--) if (this.combo >= th[k]) { m = k + 1; break; }
-    var up = m > this.mult;
+    this._multUp = m > this.mult;
     this.mult = m;
     var pts = it.value * c.starPoints * this.mult;
     this.score += pts;
     this.starsTotal++;
     if (it.kind === 'gold') this.goldTotal++;
-    s.happy = c.happyTime; s.squash = Math.max(s.squash, c.squashCatch);
-    this._emit({ type: 'catch', x: cx, y: s.rimY, kind: it.kind, value: it.value, points: pts, combo: this.combo, mult: this.mult, id: it.id });
-    if (up) this._emit({ type: 'multup', mult: this.mult });
+    return pts;
+  };
+  // after the catch event: multup, the nest, and Sprout's call at every multiple of helperCombo
+  World.prototype._afterScore = function () {
+    if (this._multUp) this._emit({ type: 'multup', mult: this.mult });
+    this._multUp = false;
     if (!this._jarFull) {
       this.jar = Math.min(this.jarTarget, this.jar + 1);
       if (this.jar >= this.jarTarget) this._fillJar();
     }
+    var c = this.cfg, H = this.helper;
+    if (!H.on && H.cooldown <= 0 && this.state === 'playing' && !this._jarFull &&
+        this.combo >= c.helperCombo && this.combo % c.helperCombo === 0) this._helperEnter();
   };
 
   World.prototype._hitGround = function (it, gy) {
@@ -919,13 +1038,177 @@
       this._emit({ type: 'puffland', x: it.x, y: c.groundY });
       return;
     }
-    it.vy = -Math.abs(it.vy) * c.groundBounce; it.vx *= 0.4;
+    it.vy = -Math.abs(it.vy) * c.groundBounce; it.vx *= c.eggRollKeep; it._bounces = 1; it.spin *= 0.5;
+    if (it.claim === 'helper') { it.claim = null; if (this.helper.target === it.id) this.helper.target = null; }
     if (this.state === 'playing' && !this._jarFull) {
       this.missed++;
       var had = this.combo;
       this.combo = 0; this.mult = 1;
       this._emit({ type: 'miss', x: it.x, y: c.groundY, combo: had, kind: it.kind });
+      this._helperLeave('streak');
     }
+  };
+
+  /* ================= Sprout the helper (the twist, DESIGN §5.1) =================
+   * off → enter (walks in from the screen side farther from Pebble, ≤ 1 s) → help (claims far eggs, walks her
+   * leaf basket under them) → leave (streak broken / time up: trots off the nearer side) → off (+ cooldown).
+   * No RNG is used, so she never changes the egg sequence. */
+  World.prototype._helperRim = function () {
+    var c = this.cfg, H = this.helper;
+    H.rimX = H.x + c.helperRimDX * H.face; H.rimY = c.helperY - c.helperRimDY;
+  };
+  World.prototype._clearClaims = function () {
+    for (var i = 0; i < this.items.length; i++) {
+      var it = this.items[i];
+      if (it.claim === 'helper' && (it.state === 'peek' || it.state === 'fall')) it.claim = null;
+    }
+    this.helper.target = null;
+  };
+  /** Silently remove her (reset / startLevel). */
+  World.prototype._helperOff = function () {
+    var c = this.cfg, H = this.helper;
+    if (!H) return;
+    if (this.items) this._clearClaims();
+    H.on = false; H.state = 'off'; H.vx = 0; H.t = 0; H.timeLeft = 0; H.frame = 'idle'; H._catchT = 0; H.target = null;
+    H.face = -1; H.x = H._px = c.xMax + c.helperEdge; H.y = c.helperY;
+    this._helperRim(); H._prx = H.rimX;
+  };
+  World.prototype._helperEnter = function () {
+    var c = this.cfg, H = this.helper, s = this.snail, mid = (c.xMin + c.xMax) / 2;
+    var side = s.x < mid ? 1 : -1;                           // +1 = from the right edge, −1 = from the left
+    H.on = true; H.state = 'enter'; H.t = 0; H.timeLeft = c.helperTime; H.catches = 0; H.target = null; H._catchT = 0;
+    H.side = side; H.face = -side; H.y = c.helperY; H._sideT = this.time;
+    H.x = H._px = side > 0 ? c.xMax + c.helperEdge : c.xMin - c.helperEdge;
+    H.vx = -side * c.helperSpeed * 0.5;                      // already walking as she comes on screen
+    this._helperRim(); H._prx = H.rimX;
+    this.helperVisits++;
+    this._emit({ type: 'helper', x: H.x, side: side });
+  };
+  /** reason 'streak' | 'time' (event), or null = silent (level clear). */
+  World.prototype._helperLeave = function (reason) {
+    var c = this.cfg, H = this.helper;
+    if (!H.on || H.state === 'leave') return;
+    this._clearClaims();
+    H.state = 'leave'; H.t = 0; H.cooldown = c.helperCooldown;
+    H.side = H.x < (c.xMin + c.xMax) / 2 ? -1 : 1;           // exit through the nearer side
+    if (reason) this._emit({ type: 'helperleave', reason: reason, x: H.x });
+  };
+  // minimum time for her to walk |d| px from rest to rest (accel a, top speed v)
+  function travelTime(d, v, a) {
+    d = Math.abs(d);
+    return d <= v * v / a ? 2 * Math.sqrt(d / a) : d / v + v / a;
+  }
+  // where should her body go (x) and which way should she face, to put her rim at rx: of the two poses (keep
+  // facing / turn round) take the one that needs the least walking BACKWARD (≤ ≈ 46 px, a small shuffle);
+  // keep the current facing unless turning saves 15 px of shuffling (no flicker)
+  World.prototype._helperGoal = function (rx) {
+    var c = this.cfg, H = this.helper, f = H.face, D = c.helperRimDX;
+    var xa = rx - D * f, xb = rx + D * f;
+    var backA = Math.max(0, -(xa - H.x) * f), backB = Math.max(0, (xb - H.x) * f);
+    return backB + 15 < backA ? { x: xb, face: -f } : { x: xa, face: f };
+  };
+  // walking time to a goal: forward at helperSpeed, a backward shuffle at helperBackSpeed
+  World.prototype._helperTime = function (g) {
+    var c = this.cfg, H = this.helper, d = g.x - H.x, back = d * g.face < 0;
+    return travelTime(d, back ? c.helperBackSpeed : c.helperSpeed, c.helperAccel) + Math.abs(H.vx) / c.helperAccel * 0.5;
+  };
+  World.prototype._helperPlan = function () {
+    var c = this.cfg, H = this.helper, s = this.snail, Y = c.helperY - c.helperRimDY, i, it, pr, g;
+    var lo = c.xMin, hi = c.xMax;
+    // keep the current claim while it is still coming down
+    if (H.target !== null) {
+      it = null;
+      for (i = 0; i < this.items.length; i++) if (this.items[i].id === H.target) { it = this.items[i]; break; }
+      pr = it && (it.state === 'peek' || it.state === 'fall') && it.claim === 'helper' ? this.predict(it, Y) : null;
+      if (!pr) { if (it && it.claim === 'helper' && it.state !== 'caught') it.claim = null; H.target = null; }
+      else return this._helperGoal(pr.x);
+    }
+    // claim the soonest far egg she can reach in time (never pinecones)
+    var best = null, bestT = 1e9;
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.kind === 'puff' || it.claim || (it.state !== 'peek' && it.state !== 'fall')) continue;
+      if (Math.abs(it.mark - s.x) <= c.helperFar) continue;
+      pr = this.predict(it, Y);
+      if (!pr || pr.t >= bestT) continue;
+      g = this._helperGoal(pr.x);
+      if (this._helperTime(g) > pr.t - 0.05) continue;
+      best = it; bestT = pr.t;
+    }
+    if (best) {
+      best.claim = 'helper'; H.target = best.id;
+      return this._helperGoal(this.predict(best, Y).x);
+    }
+    // idle on her side of the meadow, facing the middle, at least helperMinGap from Pebble: first shuffle outward
+    // (up to the edge of the meadow), cross to the other side only if he really crowds her, and not twice in 2 s
+    var sd = H.side, base = sd > 0 ? hi - 60 : lo + 60, edge = sd > 0 ? hi + 30 : lo - 30;
+    var idle = base;
+    if ((s.x - base) * sd > -c.helperMinGap) {
+      idle = s.x + sd * c.helperMinGap;                      // just outside Pebble, on her side
+      if ((idle - edge) * sd > 0) {
+        if (this.time - H._sideT >= c.helperSideDwell) {
+          H.side = sd = -sd; H._sideT = this.time;
+          idle = sd > 0 ? hi - 60 : lo + 60;
+        } else idle = edge;
+      }
+    }
+    return { x: idle, face: -sd };
+  };
+  World.prototype._stepHelper = function (h) {
+    var c = this.cfg, H = this.helper;
+    if (H.state !== 'enter' && H.state !== 'help' && H.cooldown > 0) H.cooldown = Math.max(0, H.cooldown - h);
+    if (!H.on) return;
+    H.t += h;
+    if (H._catchT > 0) H._catchT = Math.max(0, H._catchT - h);
+    var goal, vmax = c.helperSpeed, a = c.helperAccel;
+    if (H.state === 'enter' || H.state === 'help') {
+      H.timeLeft = Math.max(0, H.timeLeft - h);
+      if (H.state === 'enter' && (H.t >= c.helperEnterTime || (H.x > c.xMin + 60 && H.x < c.xMax - 60))) H.state = 'help';
+      if (H.timeLeft <= 0) this._helperLeave('time');
+    }
+    if (H.state === 'leave') {
+      vmax = c.helperLeaveSpeed;
+      goal = { x: H.side > 0 ? c.xMax + c.helperEdge + 10 : c.xMin - c.helperEdge - 10, face: H.side };
+    } else {
+      goal = this._helperPlan();
+      goal.x = clamp(goal.x, c.xMin - 50, c.xMax + 50);
+    }
+    // she turns round only once nearly stopped or already moving the new way (never flips mid-stride)
+    if (goal.face !== H.face && (Math.abs(H.vx) < 60 || (H.vx > 0) === (goal.face > 0))) H.face = goal.face;
+    // eased follow: v_des = min(vmax, ω·d, √(2·0.8·a·d)) toward the goal (no overshoot), acceleration capped
+    var dx = goal.x - H.x, ad = Math.abs(dx);
+    if (dx * H.face < 0) vmax = Math.min(vmax, c.helperBackSpeed);   // a backward shuffle is slow
+    var vdes = (dx < 0 ? -1 : 1) * Math.min(vmax, 8 * ad, Math.sqrt(2 * 0.8 * a * ad));
+    H.vx += clamp(vdes - H.vx, -a * h, a * h);
+    var mv = H.vx * h;
+    H.x += mv;
+    H.stride += Math.abs(mv) / c.helperStride;
+    if (H.stride >= 1) H.stride -= Math.floor(H.stride);
+    this._helperRim();
+    H.frame = H._catchT > 0 ? 'catch' : Math.abs(H.vx) > 25 ? 'walk' : 'idle';
+    if (H.state === 'leave' && (H.x <= c.xMin - c.helperEdge || H.x >= c.xMax + c.helperEdge)) {
+      var cd = H.cooldown;
+      this._helperOff();
+      H.cooldown = cd;
+    }
+  };
+  World.prototype._helperCaught = function (it, cx) {
+    var c = this.cfg, H = this.helper;
+    it.state = 'caught'; it.t = 0; it._off = clamp(cx - H.rimX, -12, 12); it.vx = 0; it.vy = 0; it.rising = false;
+    it.claim = 'helper'; it._byHelper = true;
+    if (H.target === it.id) H.target = null;
+    var pts = this._score(it);
+    H.catches++; this.helperCatches++; H._catchT = c.helperCatchTime;
+    this._emit({ type: 'helpercatch', id: it.id, kind: it.kind, x: cx, y: H.rimY, value: it.value, points: pts, combo: this.combo, mult: this.mult });
+    this._afterScore();
+  };
+  // a pinecone dropping into her leaf basket bounces off harmlessly (a little arc away from her, fading)
+  World.prototype._helperBounce = function (it, cx) {
+    var H = this.helper, out = cx >= H.x ? 1 : -1;
+    it.state = 'pop'; it.t = 0; it.alpha = 1; it.vy = -150; it.vx = out * 80; it._popG = 700; it._popLife = 0.6;
+    it.spin = out * 5;
+    this.puffsPopped++;
+    this._emit({ type: 'helperbounce', id: it.id, kind: it.kind, x: cx, y: H.rimY });
   };
 
   World.prototype._fillJar = function () {
@@ -933,7 +1216,7 @@
     this._emit({ type: 'jarfull', level: this.level });
     for (var i = this.items.length - 1; i >= 0; i--) {
       var it = this.items[i];
-      if (it.state === 'peek') this.items.splice(i, 1);                    // the cannon stops
+      if (it.state === 'peek') this.items.splice(i, 1);                    // Mama stops bouncing eggs
       else if (it.kind === 'puff' && it.state === 'fall') this._pop(it, true);
     }
   };
@@ -944,6 +1227,8 @@
     this.score += bonus;
     this.levelsCleared++;
     this.state = 'cleared'; this._stateT = 0;
+    this._helperLeave(null);            // she trots off during the celebration (no event); no cooldown carried over
+    this.helper.cooldown = 0;
     this._emit({ type: 'cleared', bonus: bonus, level: this.level });
     if (c.healOnClear > 0 && this.lap < c.healLaps && this.hearts < this.heartsMax) {
       this.hearts = Math.min(this.heartsMax, this.hearts + c.healOnClear);
@@ -961,6 +1246,7 @@
       snail: { x: +s.x.toFixed(2), y: +s.y.toFixed(2), rimX: +s.rimX.toFixed(2), rimY: +s.rimY.toFixed(2), frame: s.frame },
       ship: { x: +sh.x.toFixed(2), dir: sh.dir, aim: +sh.aim.toFixed(3), recoil: +sh.recoil.toFixed(3) },
       jet: { charge: +this.jet.charge.toFixed(3), air: this.jet.air },
+      helper: { state: this.helper.state, x: +this.helper.x.toFixed(2), timeLeft: +this.helper.timeLeft.toFixed(2), catches: this.helper.catches },
       wind: { x: +this.wind.x.toFixed(2), warn: +this.wind.warn.toFixed(2) },
       time: +this.time.toFixed(3)
     };

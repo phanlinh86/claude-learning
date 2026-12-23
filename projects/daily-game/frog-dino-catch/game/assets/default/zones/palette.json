@@ -1,26 +1,26 @@
 {
   "sunny": {
-    "banner": "#2f8fc8",
-    "accent": "#ffc93c",
-    "hud": "#24678e",
-    "sky": "#94cbdc"
+    "banner": "#d9668f",
+    "accent": "#ffe08a",
+    "hud": "#4e7f9e",
+    "sky": "#bbcfd3"
   },
   "rain": {
-    "banner": "#6c6aa6",
-    "accent": "#9fd6ff",
-    "hud": "#4a4a78",
-    "sky": "#9ca4b3"
+    "banner": "#3f7f7a",
+    "accent": "#f4c96a",
+    "hud": "#3f5b60",
+    "sky": "#9aaaa6"
   },
   "wind": {
-    "banner": "#e07a58",
-    "accent": "#2fa6aa",
-    "hud": "#2c7880",
-    "sky": "#a0c4b6"
+    "banner": "#c8603a",
+    "accent": "#ffe2a8",
+    "hud": "#7a4a3a",
+    "sky": "#d6b89e"
   },
   "snow": {
     "banner": "#5a49a8",
-    "accent": "#ffd970",
-    "hud": "#262a5e",
-    "sky": "#585892"
+    "accent": "#cfe0ff",
+    "hud": "#2e2c62",
+    "sky": "#8c88b2"
   }
 }

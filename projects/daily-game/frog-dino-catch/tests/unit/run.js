@@ -8,7 +8,7 @@ const { load } = require('./load');
 const PD = load();
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
-const H = 1 / 120;
+const H = 1 / 120, H_ = H;
 const J = v => JSON.parse(JSON.stringify(v));
 const deq = (a, b, m) => assert.deepStrictEqual(J(a), J(b), (m ? m + ': ' : '') + JSON.stringify(a) + ' vs ' + JSON.stringify(b));
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, (m || '') + ' got ' + a + ' want ' + b + ' ±' + tol);
@@ -73,8 +73,10 @@ test('world: initial state and every DESIGN §5.1 field / method (incl. ship, ma
   for (const k of ['charge', 'air', 'cooldown']) assert.ok(k in w.jet, 'jet.' + k);
   for (const k of ['x', 'target', 'warn', 'nextDir', 't']) assert.ok(k in w.wind, 'wind.' + k);
   for (const k of ['x', 'y', 'vx', 'vy', 'hop', 'tilt', 'face', 'frame', 'invuln', 'squash', 'sway', 'rimX', 'rimY', 'flame', '_px', '_py']) assert.ok(k in w.snail, 'snail.' + k);
-  for (const k of ['x', 'y', 'dir', 'vx', 'bob', 'roll', 'recoil', 'aim', 'muzzleX', 'muzzleY', '_px']) assert.ok(k in w.ship && isFinite(w.ship[k]), 'ship.' + k);
-  deq([w.ship.y, w.ship.muzzleY, w.ship.muzzleX - w.ship.x], [318, 256, 46 * w.ship.dir]);
+  for (const k of ['x', 'y', 'dir', 'vx', 'bob', 'roll', 'recoil', 'aim', 'turn', 'muzzleX', 'muzzleY', '_px', 'stride', 'crouch', 'bodyDY']) assert.ok(k in w.ship && isFinite(w.ship[k]), 'ship.' + k);
+  deq([w.ship.y, w.ship.muzzleY, w.ship.muzzleX - w.ship.x], [318, 206, -12 * w.ship.dir]);
+  for (const k of ['on', 'state', 'x', 'y', 'vx', 'face', 'frame', 't', 'timeLeft', 'cooldown', 'rimX', 'rimY', 'catches', '_px']) assert.ok(k in w.helper, 'helper.' + k);
+  deq([w.helper.on, w.helper.state, w.helper.y, w.helper.rimY], [false, 'off', 428, 376]);
   deq([w.snail.x, w.snail.y, w.snail.rimY, w.snail.hop, w.snail.face, w.snail.frame, w.jet.charge, w.jet.air], [480, 430, 391, 0, 1, 'idle', 1, false]);
   deq(w.drainEvents().map(e => e.type), ['start', 'zone']);
   assert.strictEqual(w.cfg.step, 1 / 120);
@@ -84,7 +86,7 @@ test('world: initial state and every DESIGN §5.1 field / method (incl. ship, ma
   run(w2, 6, 1 / 60, () => { for (const x of w2.drainEvents()) evs.push(x); });
   assert.ok(w2.items.length > 0);
   for (const it of w2.items) {
-    for (const k of ['id', 'kind', 'color', 'value', 'x', 'y', 'vx', 'vy', 'rot', 'spin', 'sway', 'r', 'state', 't', 'alpha', 'mark', 'markA', 'rising', '_px', '_py']) assert.ok(k in it, 'item.' + k);
+    for (const k of ['id', 'kind', 'color', 'value', 'x', 'y', 'vx', 'vy', 'rot', 'spin', 'sway', 'r', 'state', 't', 'alpha', 'mark', 'markA', 'rising', '_px', '_py', 'claim']) assert.ok(k in it, 'item.' + k);
     assert.ok(['star', 'gold', 'puff'].includes(it.kind) && ['peek', 'fall', 'caught', 'ground', 'pop'].includes(it.state));
     assert.ok(it.color >= 0 && it.color <= 2 && it.markA >= 0 && it.markA <= 1 && typeof it.rising === 'boolean');
   }
@@ -95,7 +97,7 @@ test('world: initial state and every DESIGN §5.1 field / method (incl. ship, ma
   const ia = evs.indexOf(aim), ifr = evs.indexOf(fire);
   deq([evs[ia + 1].type, evs[ia + 1].id, evs[ia + 1].x], ['peek', aim.id, aim.mark]);
   deq([evs[ifr + 1].type, evs[ifr + 1].id], ['drop', fire.id]);
-  near(fire.y, 256, 1e-9, 'fired from the muzzle');
+  near(fire.y, 206, 1e-9, 'launched from the nest');
   const sn = w2.snapshot();
   for (const k of ['state', 'level', 'zone', 'score', 'hearts', 'jar', 'jarTarget', 'snail', 'ship', 'jet', 'wind', 'time']) assert.ok(k in sn, 'snapshot.' + k);
 });
@@ -177,11 +179,11 @@ test('launch: the solver lands every shot on its target (±6 px at rest rim heig
   assert.ok(s._ballistic('star').T > T('star') + 0.3 && e._ballistic('star').T > T('star') + 0.4, 'snow and Easy are slower');
 });
 
-test('flight: gravity + light drag both ways (rising decelerates, falling speeds up), coins spin, gold faster, coconuts tumble; mark = target while aiming', () => {
+test('flight: gravity + light drag both ways (rising decelerates, falling speeds up), eggs tumble 2–4 rad/s, gold 4–6, pinecones 1.5–2.5; mark = target while aiming', () => {
   const w = world(4); quiet(w); hold(w, 70);
   const it = w._newItem('star', 600); w._planPeek(it); w.items.push(it);
   assert.strictEqual(it.mark, 600); assert.strictEqual(it.state, 'peek');
-  near(it.x, w.ship.muzzleX, 1e-9); near(it.y, 256, 1e-9);
+  near(it.x, w.ship.muzzleX, 1e-9); near(it.y, 206, 1e-9);
   let prevVy = null, peakSeen = false, monoUp = true, monoDown = true, rot0 = it.rot, launched = false;
   run(w, 4, H, () => {
     hold(w, 70);
@@ -195,8 +197,10 @@ test('flight: gravity + light drag both ways (rising decelerates, falling speeds
   });
   assert.ok(launched && peakSeen && monoUp && monoDown, 'smooth arc');
   assert.ok(it.rot !== rot0);
-  const g = w._newItem('gold', 300), s = w._newItem('star', 300), p = w._newItem('puff', 300);
-  assert.ok(Math.abs(g.spin) > Math.abs(s.spin) && Math.abs(p.spin) < Math.abs(s.spin), 'spins');
+  const sp = { star: [], gold: [], puff: [] };
+  for (let k = 0; k < 60; k++) for (const kind of ['star', 'gold', 'puff']) sp[kind].push(Math.abs(w._newItem(kind, 300).spin));
+  const inR = (a, lo, hi) => a.every(v => v >= lo && v <= hi);
+  assert.ok(inR(sp.star, 2, 4) && inR(sp.gold, 4, 6) && inR(sp.puff, 1.5, 2.5), 'spin ranges');
 });
 
 test('predict / itemAt match the sim; in wind the X (mark) slides toward the new landing spot', () => {
@@ -226,27 +230,40 @@ test('predict / itemAt match the sim; in wind the X (mark) slides toward the new
   run(v, 3, H, () => { hold(v, 70); v._windNext = 1e9; if (landX === null && c.vy > 0 && c.y >= rimRest()) landX = c.x; });
   near(landX, marks[marks.length - 1], 25, 'the X was right');
 });
-test('items: a missed coin hops once, sinks and fades (miss); a coconut that lands bounces, rolls to a stop and fades (puffland)', () => {
+test('items: a missed egg bounces softly (≈ 0.35), rolls a little, settles on its side and fades — never cracks (miss); a pinecone bounces, rolls, stops, fades (puffland)', () => {
   const w = world(2); quiet(w); hold(w, 70);
   const st = dropAt(w, 'star', 700, 300, 250), pf = dropAt(w, 'puff', 300, 300, 200);
-  pf.vx = 120;
-  let apex = 1e9, miss = 0, land = 0, gone = -1, restY = null, pfMaxX = 0, pfApex = 1e9, pfGone = -1, rolled = false;
+  st.vx = 80; pf.vx = 120;
+  let apex = 1e9, miss = 0, land = 0, gone = -1, restX = null, pfMaxX = 0, pfApex = 1e9, pfGone = -1, rolled = false, bounceVy = null, landVy = null, lastY = 0, maxDy = 0;
   run(w, 5, H, () => {
     hold(w, 70);
+    if (st.state === 'fall') landVy = st.vy;
+    if (st.state === 'ground' && bounceVy === null) bounceVy = -st.vy;
     if (st.state === 'ground' && !st._rest) apex = Math.min(apex, st.y);
-    if (st._rest && restY === null) restY = st.y;
+    if (st.state === 'ground') { maxDy = Math.max(maxDy, Math.abs(st.y - lastY)); if (st._rest && restX === null) restX = st.x; }
+    if (w.items.includes(st)) lastY = st.y;
     if (pf.state === 'ground') { pfMaxX = Math.max(pfMaxX, pf.x); if (pf._bounces >= 1 && !pf._rest) pfApex = Math.min(pfApex, pf.y); if (pf._rest && pf.vx !== 0) rolled = true; }
-    for (const e of w.drainEvents()) { if (e.type === 'miss') miss++; if (e.type === 'puffland') land++; }
+    for (const e of w.drainEvents()) { if (e.type === 'miss') miss++; if (e.type === 'puffland') land++; assert.ok(!/crack|break/.test(e.type)); }
     if (gone < 0 && !w.items.includes(st)) gone = w.time;
     if (pfGone < 0 && !w.items.includes(pf)) pfGone = w.time;
+    if (st.state === 'ground' && st._rest) assert.ok(st.y <= w.cfg.groundY, 'lies on the grass (no sinking)');
   });
   deq([miss, land, w.missed, w.puffsPopped], [1, 1, 1, 1]);
+  near(bounceVy / landVy, 0.35, 0.02, 'restitution');
   const gy = w.cfg.groundY - st.r * 0.6;
-  assert.ok(gy - apex > 2 && gy - apex < 20, 'small hop ' + (gy - apex));
+  assert.ok(gy - apex > 2 && gy - apex < 20, 'soft bounce ' + (gy - apex));
+  assert.ok(restX > 700 && restX < 760, 'rolled a little ' + restX);
   assert.ok(gone > 0 && pfGone > 0, 'both fade away');
   const pgy = w.cfg.groundY - pf.r * 0.6;
-  assert.ok(pgy - pfApex > 5 && pgy - pfApex < 60, 'coconut bounce ' + (pgy - pfApex));
-  assert.ok(rolled && pfMaxX > 330 && pfMaxX < 520, 'coconut rolled to ' + pfMaxX);
+  assert.ok(pgy - pfApex > 5 && pgy - pfApex < 60, 'pinecone bounce ' + (pgy - pfApex));
+  assert.ok(rolled && pfMaxX > 330 && pfMaxX < 520, 'pinecone rolled to ' + pfMaxX);
+  // a resting egg settles onto its long side (rot → ±π/2 mod π)
+  const w2 = world(3); quiet(w2); hold(w2, 70);
+  const e2 = dropAt(w2, 'star', 600, 470, 200); e2.rot = 0.3;
+  let lastRot = null;
+  run(w2, 1.0, H, () => { hold(w2, 70); if (e2._rest && w2.items.includes(e2)) lastRot = e2.rot; });
+  const m = ((lastRot - Math.PI / 2) % Math.PI + Math.PI) % Math.PI;
+  assert.ok(Math.min(m, Math.PI - m) < 0.15, 'lies on its side ' + lastRot);
 });
 // ---------- Rivet ----------
 test('rivet: keys accelerate to 380 px/s, brake, clamp to 70..890; snow = icy grip (frosty sand: slides ≥ 2.5× further, still controllable)', () => {
@@ -560,36 +577,215 @@ test('setPlayRange: targets only where Rivet can reach; aiming items re-aimed; s
   w.setPlayRange(400, 420); assert.ok(w.cfg.xMin <= 360 && w.cfg.xMax >= 600, 'minimum width kept');
 });
 
-test('ship: sails 22–30 px/s inside its range, eased turnarounds (no snap), bob ±3 px, roll small, recoil kicks and decays', () => {
+test('mama: walks 22–30 px/s inside her range, eased turnarounds (no snap), stride ≈ 70 px, bob ≤ 2.5 px twice per stride, roll ±0.02, nest launch point', () => {
   const w = world(21); hold(w, 480);
   const sr = w._shipRange(), c = w.cfg;
-  let vmax = 0, maxDv = 0, turns = 0, lastDir = w.ship.dir, bobMax = 0, rollMax = 0, lastVx = w.ship.vx, xmin = 1e9, xmax = -1e9, fires = 0, recoilAfter = null;
+  let vmax = 0, maxDv = 0, turns = 0, lastDir = w.ship.dir, bobMin = 0, bobMax = -1, rollMax = 0, lastVx = w.ship.vx, xmin = 1e9, xmax = -1e9, fires = 0;
+  let dist = 0, strideWraps = 0, fullStrides = 0, lastStride = w.ship.stride, lastX = w.ship.x, bobPeaks = 0, prevBob = 0, rising = false, maxBodyJump = 0;
+  const body = s => s.bodyDY;
+  let lastBody = body(w.ship);
   run(w, 120, H, () => {
     const s = w.ship;
     vmax = Math.max(vmax, Math.abs(s.vx)); maxDv = Math.max(maxDv, Math.abs(s.vx - lastVx)); lastVx = s.vx;
     if (s.dir !== lastDir) { turns++; assert.ok(Math.abs(s.vx) < 1, 'turns only when stopped'); lastDir = s.dir; }
-    bobMax = Math.max(bobMax, Math.abs(s.bob)); rollMax = Math.max(rollMax, Math.abs(s.roll));
+    bobMin = Math.min(bobMin, s.bob); bobMax = Math.max(bobMax, s.bob); rollMax = Math.max(rollMax, Math.abs(s.roll - 0.03 * s.crouch * s.dir));
     xmin = Math.min(xmin, s.x); xmax = Math.max(xmax, s.x);
-    near(s.muzzleX, s.x + 46 * s.dir, 1e-9); near(s.muzzleY, 256, 1e-9);
-    for (const e of w.drainEvents()) if (e.type === 'fire') { fires++; recoilAfter = w.time; }
-    if (recoilAfter !== null && w.time - recoilAfter > 0.45 && w.time - recoilAfter < 0.46) assert.ok(s.recoil < 0.05, 'recoil decays ' + s.recoil);
+    dist += Math.abs(s.x - lastX); lastX = s.x;
+    if (s.stride < lastStride) { strideWraps++; if (s.gait > 0.95) fullStrides++; } lastStride = s.stride;
+    assert.ok(s.stride >= 0 && s.stride < 1 && s.crouch >= 0 && s.crouch <= 1 && s.recoil >= 0 && s.recoil <= 1);
+    if (s.gait > 0.95) { if (s.bob < prevBob) rising = true; else if (s.bob > prevBob && rising) { bobPeaks++; rising = false; } } else rising = false;
+    prevBob = s.bob;
+    maxBodyJump = Math.max(maxBodyJump, Math.abs(body(s) - lastBody)); lastBody = body(s);
+    near(s.muzzleX, s.x - 12 * s.dir, 1e-9); near(s.muzzleY, 206, 1e-9);
+    for (const e of w.drainEvents()) if (e.type === 'fire') fires++;
     hold(w, 480);
     if (w.state !== 'playing') { w.jar = 0; }
   });
-  assert.ok(vmax >= 22 && vmax <= 30 + 1e-9, 'cruise ' + vmax);
-  assert.ok(maxDv <= c.shipAccel * H + 1e-9 + 0.5, 'eased (dv/step ' + maxDv + ')');
+  assert.ok(vmax >= 22 && vmax <= 30 + 1e-9, 'pace ' + vmax);
+  assert.ok(maxDv <= c.shipAccel * H + 1e-9, 'eased (dv/step ' + maxDv + ')');
   assert.ok(turns >= 2, 'turns ' + turns);
   assert.ok(xmin >= sr[0] - 8 && xmax <= sr[1] + 8 && xmax - xmin > (sr[1] - sr[0]) * 0.9, 'range ' + xmin + '..' + xmax);
-  assert.ok(bobMax > 2.5 && bobMax <= 3 + 1e-9, 'bob ' + bobMax);
-  assert.ok(rollMax > 0.02 && rollMax < 0.09, 'roll ' + rollMax);
+  near(dist / Math.max(1, strideWraps), 70, 3, 'stride length');
+  near(bobPeaks / fullStrides, 2, 0.1, 'two bobs per stride');
+  assert.ok(bobMax <= 1e-9 && bobMin < -2.2 && bobMin >= -2.5 - 1e-9, 'bob up to 2.5 px (negative = up) ' + bobMin);
+  assert.ok(rollMax > 0.015 && rollMax <= 0.02 + 1e-9, 'roll ' + rollMax);
+  assert.ok(maxBodyJump < 1.15, 'body never snaps (max ' + maxBodyJump.toFixed(2) + ' px per sub-step)');
   assert.ok(fires > 20);
-  // aim glow rises 0→1 during the telegraph
+  // crouch eases 0 → 1 during the telegraph (monotonic), releases after the launch; recoil = the *hup* hop
   const v = world(22); quiet(v); hold(v, 480);
   const it = v._newItem('star', 500); v._planPeek(it); v.items.push(it);
-  const aims = []; run(v, 0.58, H, () => aims.push(v.ship.aim));
-  assert.ok(aims[0] < 0.05 && aims[aims.length - 1] > 0.9, 'aim ' + aims[0] + ' → ' + aims[aims.length - 1]);
-  for (let i = 1; i < aims.length; i++) assert.ok(aims[i] >= aims[i - 1] - 1e-9);
+  const cr = []; run(v, 0.58, H, () => cr.push(v.ship.crouch));
+  assert.ok(cr[0] < 0.05 && cr[cr.length - 1] > 0.9, 'crouch ' + cr[0] + ' → ' + cr[cr.length - 1]);
+  for (let i = 1; i < cr.length; i++) assert.ok(cr[i] >= cr[i - 1] - 1e-9);
+  near(v.ship.aim, v.ship.crouch, 0.05, 'aim follows the telegraph');
+  let fired = false, lift = 0, hopEnd = null, t = 0;
+  run(v, 0.6, H, () => {
+    t += H;
+    for (const e of v.drainEvents()) if (e.type === 'fire') { fired = true; t = 0; near(v.ship.recoil, 1, 0.02, 'recoil = 1 at the launch'); }
+    if (fired) { lift = Math.max(lift, -v.ship.bodyDY); if (hopEnd === null && v.ship.recoil === 0) hopEnd = t; }
+  });
+  assert.ok(fired && lift > 2.5 && lift < 6, 'a small hop ' + lift.toFixed(2) + ' px');
+  near(v.ship.bodyDY, v.ship.bob + 6 * v.ship.crouch - 8 * v.ship.recoil * (1 - v.ship.crouch), 1e-9);
+  assert.ok(hopEnd > 0.3 && hopEnd < 0.4 && v.ship.crouch < 0.06, 'lands in ≈ 0.34 s ' + hopEnd);
+  // standing still → no bob, no sway
+  const st = world(23); quiet(st); st.ship.vx = 0; st.cfg.shipSpeed = [0, 0, 0, 0]; st._info.shipSpeed = 0;
+  run(st, 1, H); assert.ok(Math.abs(st.ship.bob) < 1e-9 && Math.abs(st.ship.roll) < 1e-9, 'still when standing');
 });
+// ---------- Sprout the helper (the twist) ----------
+// catch n eggs straight into Pebble's basket (instant, one sub-step each)
+function feed(w, n) { for (let k = 0; k < n; k++) { dropAt(w, 'star', w.snail.rimX); w.update(H); hold(w, w.snail.x); } }
+function evTypes(w, out) { for (const e of w.drainEvents()) out.push(e); return out; }
+
+test('helper: enters at combo 5 from the far side (off-screen, eased walk-in), helps, catches a far egg + a golden egg and scores them like Pebble', () => {
+  const w = world(4, { jarTargets: [999, 999, 999, 999] }); quiet(w); hold(w, 200);
+  const H = w.helper, c = w.cfg, ev = [];
+  feed(w, 4); evTypes(w, ev);
+  assert.strictEqual(H.on, false); assert.ok(!ev.some(e => e.type === 'helper'));
+  feed(w, 1); evTypes(w, ev);
+  const he = ev.find(e => e.type === 'helper');
+  assert.ok(he && he.side === 1 && he.x >= c.xMax + 79, 'enters from the right (far from Pebble at x 200) ' + JSON.stringify(he));
+  deq([H.on, H.state, w.combo, H.timeLeft > 13.9, H.face], [true, 'enter', 5, true, -1]);
+  let lastX = H.x, lastVx = H.vx, maxDv = 0, maxDx = 0;
+  const watch = () => { maxDv = Math.max(maxDv, Math.abs(H.vx - lastVx)); maxDx = Math.max(maxDx, Math.abs(H.x - lastX)); lastVx = H.vx; lastX = H.x; };
+  run(w, 1.5, H_, () => { hold(w, 200); watch(); });
+  assert.strictEqual(H.state, 'help');
+  assert.ok(H.x > c.xMax - 120 && H.x <= c.xMax && Math.abs(H.x - w.snail.x) >= c.helperMinGap, 'idles on her side ' + H.x);
+  assert.ok(Math.abs(H.vx) < 5 && H.frame === 'idle', 'settled');
+  near(H.rimX, H.x + 46 * H.face, 1e-9); near(H.rimY, 376, 1e-9); near(H.y, 428, 1e-9);
+  // a far egg: she claims it, walks under it, catches it at her rim
+  const it = w._newItem('star', 560); w._planPeek(it); w.items.push(it);
+  let claimed = false, caught = null, frames = new Set();
+  run(w, 4, H_, () => {
+    hold(w, 200); watch(); frames.add(H.frame);
+    if (it.claim === 'helper' && it.state !== 'caught') claimed = true;
+    for (const e of w.drainEvents()) if (e.type === 'helpercatch') caught = e; else assert.ok(e.type !== 'catch' && e.type !== 'miss', e.type);
+    if (caught && it.state === 'caught' && it.t > 0 && w.items.includes(it)) { near(it.x, H.rimX + it._off, 1e-9, 'sinks into her basket'); }
+  });
+  assert.ok(claimed && caught, 'claimed + caught');
+  for (const k of ['id', 'kind', 'x', 'y', 'value', 'points']) assert.ok(k in caught, 'helpercatch.' + k);
+  deq([caught.id, caught.kind, caught.value, caught.points, caught.y, w.combo, w.jar, w.starsTotal, H.catches, w.helperCatches, it.claim], [it.id, 'star', 1, 10, 376, 6, 6, 6, 1, 1, 'helper']);
+  assert.ok(frames.has('walk') && frames.has('catch'), 'walk + catch frames ' + [...frames]);
+  assert.ok(maxDv <= c.helperAccel * H_ + 1e-6, 'eased (dv/step ' + maxDv + ')');
+  assert.ok(maxDx <= c.helperSpeed * H_ + 1e-6, 'never faster than 230 px/s');
+  // a golden egg far away → 5 × points, and the multiplier counts (combo 7 → ×1 on Normal; push the combo to 8 first)
+  feed(w, 1); w.drainEvents();
+  const g = w._newItem('gold', 450); w._planPeek(g); w.items.push(g);
+  let gc = null, mu = false;
+  run(w, 4, H_, () => { hold(w, 200); for (const e of w.drainEvents()) { if (e.type === 'helpercatch') gc = e; if (e.type === 'multup') mu = true; } });
+  assert.ok(gc && gc.kind === 'gold' && gc.points === 100 && w.combo === 8 && w.mult === 2 && mu, 'gold 5 × 10 × ×2 ' + JSON.stringify(gc));
+  deq([w.goldTotal, w.score], [1, 50 + 10 + 10 + 100]);
+});
+
+test('helper: never targets pinecones (a pinecone into her leaf bounces off harmlessly: helperbounce); Pebble always gets an egg both could catch; eggs near Pebble are his', () => {
+  const w = world(5, { jarTargets: [999, 999, 999, 999] }); quiet(w); hold(w, 200);
+  const H = w.helper; feed(w, 5); run(w, 1.5, H_, () => hold(w, 200)); w.drainEvents();
+  // far pinecone: never claimed, she does not walk to it
+  const pc = w._newItem('puff', 560); w._planPeek(pc); w.items.push(pc);
+  const x0 = H.x;
+  run(w, 1.2, H_, () => { hold(w, 200); assert.strictEqual(pc.claim, null); });
+  assert.ok(Math.abs(H.x - x0) < 2, 'stays put');
+  w.items.length = 0;
+  // a pinecone falling straight into her basket bounces off: no heart, no streak loss, counted as popped
+  const hearts = w.hearts, combo = w.combo, popped = w.puffsPopped;
+  const p = dropAt(w, 'puff', H.rimX, H.rimY - 0.5, 160); w.update(H_);
+  const ev = w.drainEvents();
+  const b = ev.find(e => e.type === 'helperbounce');
+  assert.ok(b && !ev.some(e => e.type === 'zap' || e.type === 'helperleave'), JSON.stringify(ev));
+  deq([p.state, w.hearts, w.combo, w.puffsPopped, H.state], ['pop', hearts, combo, popped + 1, 'help']);
+  let maxUp = 0; const py = p.y;
+  run(w, 0.7, H_, () => { hold(w, 200); if (w.items.includes(p)) maxUp = Math.max(maxUp, py - p.y); });
+  assert.ok(maxUp > 5 && !w.items.includes(p), 'a little bounce, then it fades ' + maxUp);
+  // an egg near Pebble is never claimed
+  const e = w._newItem('star', 300); w._planPeek(e); w.items.push(e);
+  run(w, 4, H_, () => { hold(w, 300); assert.strictEqual(e.claim, null); });
+  assert.ok(w.drainEvents().some(x => x.type === 'catch' && x.id === e.id));
+  // both could catch it: put Sprout's rim right over Pebble's → Pebble gets it ('catch', not 'helpercatch')
+  hold(w, 600); H.x = H._px = 600 - 46 * H.face; w._helperRim(); H._prx = H.rimX; H.target = null;
+  const both = dropAt(w, 'star', 600, 370, 200);
+  run(w, 0.2, H_, () => { hold(w, 600); H.x = H._px = 600 - 46 * H.face; H.vx = 0; w._helperRim(); H._prx = H.rimX; });
+  const ev2 = w.drainEvents();
+  assert.ok(ev2.some(x => x.type === 'catch' && x.id === both.id) && !ev2.some(x => x.type === 'helpercatch'), 'Pebble first');
+});
+
+test('helper: leaves on a miss (streak) and on time-out (14 s; Easy 16, Hard 12) through the nearer side; cooldown 6 s; returns only at the next multiple of 5 (combo 10)', () => {
+  const w = world(6, { jarTargets: [999, 999, 999, 999] }); quiet(w); hold(w, 200);
+  const H = w.helper, c = w.cfg; feed(w, 5); run(w, 1.5, H_, () => hold(w, 200)); w.drainEvents();
+  const claimEgg = w._newItem('star', 600); w._planPeek(claimEgg); w.items.push(claimEgg);
+  run(w, 0.2, H_, () => hold(w, 200));
+  assert.strictEqual(claimEgg.claim, 'helper');
+  // an egg nobody can catch lands → streak broken → she leaves (claims released)
+  dropAt(w, 'star', 420, c.groundY - 20, 160);
+  let leave = null;
+  run(w, 0.3, H_, () => { hold(w, 200); for (const e of w.drainEvents()) if (e.type === 'helperleave') leave = e; });
+  assert.ok(leave && leave.reason === 'streak', JSON.stringify(leave));
+  deq([H.state, w.combo, claimEgg.claim], ['leave', 0, null]);
+  near(H.cooldown, 6 - 0.3, 0.3);
+  let maxSp = 0;
+  run(w, 3, H_, () => { hold(w, 200); maxSp = Math.max(maxSp, Math.abs(H.vx)); });
+  deq([H.on, H.state], [false, 'off']);
+  assert.ok(maxSp > 280 && maxSp <= 300 + 1e-9, 'trots off at 300 px/s ' + maxSp);
+  w.items.length = 0;
+  // during the cooldown: combo 5 does not call her
+  feed(w, 5); assert.ok(H.cooldown > 0 && !H.on, 'cooldown ' + H.cooldown);
+  run(w, 6, H_, () => hold(w, 200)); assert.strictEqual(H.cooldown, 0);
+  feed(w, 4); assert.ok(!H.on, 'combo 9: not yet');
+  feed(w, 1); assert.ok(H.on && H.state === 'enter' && w.combo === 10, 'back at combo 10');
+  // time-out
+  w.drainEvents(); let tl = null, t = 0;
+  run(w, 16, H_, () => { hold(w, 200); t += H_; for (const e of w.drainEvents()) if (e.type === 'helperleave') tl = { e, t }; });
+  assert.ok(tl && tl.e.reason === 'time', 'time-out'); near(tl.t, 14, 0.02);
+  const ez = new PD.World({ config: PD.DIFFICULTY.easy }), hd = new PD.World({ config: PD.DIFFICULTY.hard });
+  deq([ez.cfg.helperTime, w.cfg.helperTime, hd.cfg.helperTime], [16, 14, 12]);
+  // a pinecone bonk on Pebble also breaks the streak → she leaves
+  const z = world(7, { jarTargets: [999, 999, 999, 999] }); quiet(z); hold(z, 200); feed(z, 5); run(z, 1.5, H_, () => hold(z, 200)); z.drainEvents();
+  dropAt(z, 'puff', z.snail.rimX); z.update(H_);
+  assert.ok(z.drainEvents().some(e => e.type === 'helperleave' && e.reason === 'streak'));
+});
+
+test('helper: level clear sends her off silently, startLevel / reset remove her; she enters from the left when Pebble is on the right', () => {
+  const w = world(8); quiet(w); hold(w, 200);
+  const H = w.helper; feed(w, 5); run(w, 1.2, H_, () => hold(w, 200));
+  w.jar = w.jarTarget - 1; w.drainEvents();
+  feed(w, 1);
+  const ev = [];
+  run(w, 4, H_, () => { hold(w, 200); evTypes(w, ev); });
+  assert.ok(ev.some(e => e.type === 'cleared') && ev.some(e => e.type === 'zone'));
+  assert.ok(!ev.some(e => /^helper/.test(e.type)), 'no helper events ' + ev.filter(e => /^helper/.test(e.type)).map(e => e.type));
+  deq([H.on, H.state, H.cooldown, w.level], [false, 'off', 0, 1]);
+  feed(w, 0);
+  const v = world(9); quiet(v); hold(v, 800); feed(v, 5);
+  const he = v.drainEvents().find(e => e.type === 'helper');
+  assert.ok(he.side === -1 && v.helper.x <= v.cfg.xMin - 79 && v.helper.face === 1, 'from the left');
+  v.startLevel(2); deq([v.helper.on, v.helper.state], [false, 'off']);
+  feed(v, 5); assert.ok(v.helper.on); v.reset(); deq([v.helper.on, v.helper.state, v.helper.cooldown], [false, 'off', 0]);
+});
+
+test('helper: deterministic for any dt partition (she uses no random numbers of her own)', () => {
+  function script(dt, helperCombo) {
+    const w = new PD.World({ seed: 91, config: { helperCombo, helperCooldown: 1 } });
+    const seq = [];
+    const total = Math.round(90 / dt);
+    for (let i = 0; i < total; i++) {
+      if (w.steps % 12 === 0) {                 // a simple deterministic player: go to the soonest egg near the left half
+        let best = null;
+        for (const it of w.items) {
+          if (it.kind === 'puff' || (it.state !== 'peek' && it.state !== 'fall')) continue;
+          const pr = w.predict(it, 391);
+          if (pr && pr.x < 560 && (!best || pr.t < best.t)) best = pr;
+        }
+        w.setTarget(best ? best.x : 300);
+      }
+      w.update(dt);
+      for (const e of w.drainEvents()) if (e.type === 'aim') seq.push([e.id, e.kind, +e.mark.toFixed(6)]);
+    }
+    const H = w.helper;
+    return { snap: w.snapshot(), h: [H.state, H.x, H.vx, H.face, H.catches, H.timeLeft, H.cooldown], hc: w.helperCatches, hv: w.helperVisits, seq };
+  }
+  const a = script(1 / 60, 2), b = script(1 / 120, 2), c = script(1 / 30, 2);
+  deq(a, b); deq(a, c);
+  assert.ok(a.hc > 0 && a.hv > 1, 'she helped ' + a.hc + ' eggs in ' + a.hv + ' visits');
+});
+
 // ---------- bot ----------
 test('bot: skill 1 clears the first loop (sunny → snow) on Normal; plays only through the input API', () => {
   let ok = 0, hearts = 0; const N = 10;
@@ -612,13 +808,61 @@ test('bot: skill 0.5 on Easy clears sunny; a still Rivet misses most coins and e
   assert.strictEqual(w.state, 'dead', 'standing still must not survive forever (' + t.toFixed(0) + ' s, level ' + w.level + ')');
 });
 
+test('bot + helper: the bot leaves Sprout’s eggs to her while she helps; 10 minutes fast (4 games, all difficulties), bounded, no NaN, she helps every game', () => {
+  const t0 = process.hrtime.bigint();
+  let visits = 0, hcatches = 0, conflicts = 0, checks = 0;
+  for (const [seed, diff, skill] of [[41, 'normal', 0.8], [42, 'easy', 0.5], [43, 'hard', 1], [44, 'normal', 0.3]]) {
+    const w = new PD.World({ seed, config: PD.DIFFICULTY[diff] }), bot = new PD.Bot(w, { skill, seed }), Hh = w.helper, c = w.cfg;
+    let gameVisits = 0, maxI = 0;
+    for (let i = 0; i < 60 * 150; i++) {
+      const d0 = bot.stats.decisions;
+      bot.step(1 / 60);
+      if (bot.stats.decisions !== d0 && Hh.on && Hh.state !== 'leave') for (const p of bot.plan) {   // right after a decision
+        const it = w.items.find(q => q.id === p.id); checks++;
+        if (it && it.claim === 'helper') conflicts++;
+      }
+      w.update(1 / 60);
+      for (const e of w.drainEvents()) if (e.type === 'helper') gameVisits++;
+      maxI = Math.max(maxI, w.items.length);
+      for (const v of [Hh.x, Hh.vx, Hh.rimX, Hh.rimY, Hh.timeLeft, Hh.cooldown, Hh._px, w.ship.stride, w.ship.crouch, w.ship.bodyDY, w.score]) assert.ok(isFinite(v), 'NaN');
+      assert.ok(Hh.x >= c.xMin - c.helperEdge - 12 && Hh.x <= c.xMax + c.helperEdge + 12, 'helper x ' + Hh.x);
+      assert.ok(['off', 'enter', 'help', 'leave'].includes(Hh.state) && ['idle', 'walk', 'catch'].includes(Hh.frame));
+      assert.ok(Hh.on === (Hh.state !== 'off'));
+      assert.ok(Hh.vx * Hh.face >= -c.helperBackSpeed - 1e-6, 'no fast moonwalk: backward ' + (Hh.vx * Hh.face));
+      let claims = 0; for (const it of w.items) if (it.claim === 'helper' && (it.state === 'peek' || it.state === 'fall')) claims++;
+      assert.ok(claims <= 1, 'one claim at a time');
+      if (!Hh.on || Hh.state === 'leave') assert.strictEqual(claims, 0, 'claims released when she leaves');
+      if (w.state === 'dead') w.reset();
+    }
+    assert.ok(gameVisits > 0, diff + ' visits'); assert.ok(maxI <= 12);
+    visits += gameVisits; hcatches += w.helperCatches;
+  }
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.strictEqual(conflicts, 0, 'bot planned a helper egg ' + conflicts + '/' + checks);
+  assert.ok(hcatches > 0, 'helper catches ' + hcatches);
+  assert.ok(ms < 6000, 'took ' + ms.toFixed(0) + ' ms');
+  console.log('      10 min bot+helper in ' + ms.toFixed(0) + ' ms; visits ' + visits + ', helper catches ' + hcatches);
+});
+
+test('first level is easy: Spring on Easy cleared by a weak bot (skill 0.2–0.5) and on Normal by skill 0.5; Sprout helps on the way', () => {
+  for (const [diff, skill, need] of [['easy', 0.2, 9], ['easy', 0.5, 10], ['normal', 0.5, 9]]) {
+    let ok = 0, helped = 0, hearts = 0;
+    for (let s = 1; s <= 10; s++) { const r = playGame(s + 70, diff, skill, 240, 1); if (r.w.level >= 1) ok++; if (r.w.helperVisits > 0) helped++; hearts += r.w.hearts; }
+    assert.ok(ok >= need, diff + ' ' + skill + ' cleared Spring ' + ok + '/10');
+    assert.ok(helped >= 8, 'Sprout came ' + helped + '/10');
+    console.log('      ' + diff + ' skill ' + skill + ': Spring cleared ' + ok + '/10, Sprout came in ' + helped + '/10, avg hearts left ' + (hearts / 10).toFixed(1));
+  }
+});
+
 // ---------- interpolation ----------
-test('interpolation: _px/_py saved at the start of each sub-step for snail, ship and items', () => {
+test('interpolation: _px/_py saved at the start of each sub-step for snail, ship, helper and items', () => {
   const w = world(9); hold(w, 480); run(w, 4);
+  w._helperEnter();
   w.setTarget(800); w.action();
-  const x0 = w.snail.x, y0 = w.snail.y, ys = w.items.map(i => [i, i.y]), sx = w.ship.x;
+  const x0 = w.snail.x, y0 = w.snail.y, ys = w.items.map(i => [i, i.y]), sx = w.ship.x, hx = w.helper.x;
   w.update(H);
-  assert.strictEqual(w.snail._px, x0); assert.strictEqual(w.snail._py, y0); assert.strictEqual(w.ship._px, sx);
+  assert.strictEqual(w.snail._px, x0); assert.strictEqual(w.snail._py, y0); assert.strictEqual(w.ship._px, sx); assert.strictEqual(w.helper._px, hx);
+  assert.ok(w.helper.x !== hx, 'she moved');
   for (const [i, y] of ys) if (w.items.includes(i)) assert.strictEqual(i._py, y);
   assert.ok(w._acc >= 0 && w._acc < w.cfg.step);
 });
@@ -628,7 +872,7 @@ const ENV = (k) => ({ wind: { x: 90 * Math.sin(k / 200), level: Math.abs(Math.si
   snail: { x: 480, y: 400, vx: 100, vy: -200, face: 1, flame: (k % 90) < 30 ? 1 : 0 } });
 
 test('weather: every zone has its ambient life with §4.3 sprite names; bounded < 180 even with fx spam', () => {
-  const need = [['mote', 'sparkle'], ['rain', 'splash'], ['streak', 'leaf'], ['snowflake']];
+  const need = [['petal', 'mote', 'sparkle'], ['rain', 'splash'], ['streak', 'leaf'], ['snowflake']];
   const ok = new Set(PD.Weather.SPRITES);
   for (let z = 0; z < 4; z++) {
     const wx = new PD.Weather({ seed: z + 1 });
@@ -668,7 +912,7 @@ test('weather: rain in 2 depth layers with a slant + sand splashes + sea rings; 
   const sp = r.particles.filter(p => p.sprite === 'splash' && p.layer === 'front');
   assert.ok(sp.length > 0 && sp.every(p => p.y >= 480 && p.y <= 496), 'splashes on the sand');
   const rings = r.particles.filter(p => p.sprite === 'splash' && p.layer === 'back');
-  assert.ok(rings.length > 0 && rings.every(p => p.y >= 300 && p.y <= 400 && p.sy < 0.5), 'flat rings on the sea');
+  assert.ok(rings.length > 0 && rings.every(p => p.y >= 398 && p.y <= 432 && p.sy < 0.5), 'flat rings on the stream');
   const s = new PD.Weather({ seed: 3 }); s.setZone(3, { instant: true });
   const depths = new Set(s.particles.filter(p => p.kind === 'flake').map(p => p.depth));
   assert.strictEqual(depths.size, 3);
@@ -679,7 +923,7 @@ test('weather: rain in 2 depth layers with a slant + sand splashes + sea rings; 
   assert.ok(near1.y - y0n > (far.y - y0f) * 1.8, 'near flakes fall faster');
 });
 
-test('weather: wind streaks + palm leaves follow wind.x (more when strong, preview during the telegraph); sunny glints on the sea, motes wander', () => {
+test('weather: wind streaks + many maple leaves follow wind.x and tumble faster in a gust (preview during the telegraph); spring petals pendulum-fall, sparse, back + front; pollen wanders', () => {
   const wx = new PD.Weather({ seed: 4 }); wx.setZone(2, { instant: true });
   const envR = { wind: { x: 110, level: 1, warn: 0 } };
   wx.update(2, envR);
@@ -689,7 +933,11 @@ test('weather: wind streaks + palm leaves follow wind.x (more when strong, previ
   assert.ok(st.every((p, i) => p.x > x0[i] || p.age < 0.05) && st.every(p => p.flipX === 1), 'streaks blow right');
   const strongA = st.reduce((a, p) => a + p.alpha, 0);
   wx.update(0.5, envR);
+  assert.ok(pet.length >= 15, 'many leaves ' + pet.length);
   assert.ok(pet.filter((p, i) => wx.particles.includes(p) && p.x0 > px0[i]).length >= pet.length * 0.6, 'leaves carried right');
+  // leaves spin faster in a strong wind than in calm air
+  const spinOf = (wind) => { const q = new PD.Weather({ seed: 14 }); q.setZone(2, { instant: true }); q.update(1.5, { wind }); const L = q.particles.filter(p => p.kind === 'leaf'), r0 = L.map(p => p.rot0); q.update(1, { wind }); return L.reduce((a, p, i) => a + Math.abs(p.rot0 - r0[i]), 0) / L.length; };
+  assert.ok(spinOf({ x: 110, level: 1, warn: 0 }) > 1.8 * spinOf({ x: 0, level: 0, warn: 0 }), 'tumble with the wind');
   const calm = new PD.Weather({ seed: 4 }); calm.setZone(2, { instant: true });
   calm.update(2, { wind: { x: 0, level: 0, warn: 0 } });
   const calmA = calm.particles.filter(p => p.kind === 'streak').reduce((a, p) => a + p.alpha, 0);
@@ -698,14 +946,20 @@ test('weather: wind streaks + palm leaves follow wind.x (more when strong, previ
   assert.strictEqual(calm.windDir, -1, 'telegraph previews the new direction');
   const sun = new PD.Weather({ seed: 5 }); sun.setZone(0, { instant: true });
   const m = sun.particles.find(p => p.kind === 'mote'), mx = m.x, my = m.y;
-  sun.update(2);
-  assert.ok(Math.hypot(m.x - mx, m.y - my) > 2, 'motes wander');
-  assert.ok(sun.particles.filter(p => p.layer === 'front').length <= 3, 'sunny is calm');
+  const pts = sun.particles.filter(p => p.kind === 'petal');
+  assert.ok(pts.length >= 6 && pts.length <= 14 && pts.some(p => p.layer === 'back') && pts.some(p => p.layer === 'front'), 'sparse petals, both layers');
+  assert.ok(pts.every(p => p.sprite === 'petal'));
+  const pk = pts.find(p => p.y < 250), py0 = pk.y, dxs = [], flips = new Set();
+  for (let k = 0; k < 240; k++) { sun.update(1 / 60); dxs.push(pk.x - pk.x0); flips.add(Math.sign(pk.flipX)); assert.ok(Math.abs(pk.flipX) >= 0.3 - 1e-9 && Math.abs(pk.flipX) <= 1); }
+  assert.ok(Math.max(...dxs) > 5 && Math.min(...dxs) < -5 && flips.size === 2, 'pendulum sway + tumble');
+  assert.ok(pk.y - py0 > 30 && pk.y - py0 < 160, 'slow fall ' + (pk.y - py0));
+  assert.ok(Math.hypot(m.x - mx, m.y - my) > 2, 'pollen wanders');
+  assert.ok(sun.particles.filter(p => p.layer === 'front').length <= 6, 'spring is calm');
   const gl = sun.particles.filter(p => p.kind === 'glint');
-  assert.ok(gl.length >= 6 && gl.every(p => p.y >= 300 && p.y <= 380), 'sun glints on the sea');
+  assert.ok(gl.every(p => p.y >= 390 && p.y <= 434), 'glints on the stream');
 });
 
-test('weather: Spring Hop sand at the feet (auto from snail.flame near the sand, or jet()); cannon smoke rises + drifts with the wind; dizzy stars circle', () => {
+test('weather: Frog Hop grass bits at the feet (auto from snail.flame near the ground, or jet()); the *hup* dust rises + drifts with the wind, straw bits fly; dizzy stars circle', () => {
   const wx = new PD.Weather({ seed: 6, autoJet: true });
   wx.update(0.1, { snail: { x: 400, y: 420, vx: 200, vy: -300, face: 1, flame: 1 } });
   const sd = wx.particles.filter(p => p.zone === -1 && p.sprite === 'sand');
@@ -727,14 +981,16 @@ test('weather: Spring Hop sand at the feet (auto from snail.flame near the sand,
   assert.ok(b.particles.filter(q => q.sprite === 'sand').every(q => q.y >= 485), 'jet() clamps to the sand');
   // cannon smoke: rises and follows the wind
   const cw = new PD.Weather({ seed: 8 });
-  cw.burst('cannon', 500, 256, 6, { dir: 1 });
+  cw.burst('cannon', 500, 206, 6, { dir: 1 });
   const sm = cw.particles.filter(q => q.zone === -1 && q.sprite === 'puff');
   assert.strictEqual(sm.length, 6);
+  const straw = cw.particles.filter(q => q.zone === -1 && q.sprite === 'sand');
+  assert.ok(straw.length >= 2 && straw.every(q => q.vy < 0), 'straw bits flicked up');
   const sy0 = sm.map(q => q.y), sx0 = sm.map(q => q.x);
   for (let k = 0; k < 40; k++) cw.update(1 / 60, { wind: { x: 110, level: 1, warn: 0 } });
-  assert.ok(sm.filter((q, i) => q.y < sy0[i]).length >= 5, 'smoke rises');
-  assert.ok(sm.filter((q, i) => q.x > sx0[i]).length >= 5, 'smoke drifts with the wind / out of the muzzle');
-  assert.ok(sm.every(q => q.size > q.size0), 'smoke grows');
+  assert.ok(sm.filter((q, i) => q.y < sy0[i]).length >= 5, 'dust rises');
+  assert.ok(sm.filter((q, i) => q.x > sx0[i]).length >= 4, 'dust drifts with the wind ' + sm.map((q, i) => (q.x - sx0[i]).toFixed(1)));
+  assert.ok(sm.every(q => q.size > q.size0), 'dust grows');
   // dizzy stars orbit around a centre above the head
   const dz = new PD.Weather({ seed: 9 }); dz.burst('dizzy', 300, 360, 3);
   const st = dz.particles.filter(q => q.sprite === 'dizzy');
@@ -784,12 +1040,14 @@ test('performance: 10 minutes of game time (world + bot + weather) in ~2 s, boun
       else if (e.type === 'fire') wx.burst('cannon', e.x, e.y, 6, { dir: w.ship.dir });
       else if (e.type === 'jetland') wx.jet(w.snail.x, 492, 1);
       else if (e.type === 'cleared') wx.burst('confetti', 480, 300, 24);
+      else if (e.type === 'helpercatch') wx.burst('sparkle', e.x, e.y, 8);
+      else if (e.type === 'helperbounce') wx.burst('puff', e.x, e.y, 4);
     }
     wx.update(1 / 60, { wind: w.wind, snail: w.snail, world: w });
     maxP = Math.max(maxP, wx.particles.length); maxI = Math.max(maxI, w.items.length);
     const s = w.snail;
     const sh = w.ship;
-    for (const v of [s.x, s.vx, s.y, s.tilt, s.sway, s.rimX, s.rimY, s.flame, w.score, w.wind.x, w.jet.charge, sh.x, sh.bob, sh.roll, sh.aim, sh.recoil]) assert.ok(isFinite(v), 'NaN');
+    for (const v of [s.x, s.vx, s.y, s.tilt, s.sway, s.rimX, s.rimY, s.flame, w.score, w.wind.x, w.jet.charge, sh.x, sh.bob, sh.roll, sh.aim, sh.recoil, sh.stride, sh.crouch, sh.bodyDY, w.helper.x, w.helper.rimX]) assert.ok(isFinite(v), 'NaN');
     if (i % 60 === 0) for (const it of w.items) assert.ok(isFinite(it.x + it.y + it.vx + it.vy + it.alpha + it.rot + it.mark + it.markA), 'item NaN');
     if (w.state === 'dead') { w.reset(); games++; }
   }

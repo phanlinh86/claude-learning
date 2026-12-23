@@ -7,19 +7,20 @@
  * Plays only through the public input API (setTarget / setMove / action).
  * Strategy (docs/MECHANICS.md §6):
  *  1. Predict where every aiming / flying item crosses the resting rim line (y = 391) on its way DOWN
- *     with world.predict(): the cannon's planned arc while aiming (= the X), then the world's cached
- *     forward integration with the current wind (eased toward a gust that is blowing in). Rising coins
- *     simply have a later crossing: the bot waits under the X for the descent. Items are noticed after
+ *     with world.predict(): Mama's planned arc while aiming (= the footprint), then the world's cached
+ *     forward integration with the current wind (eased toward a gust that is blowing in). Rising eggs
+ *     simply have a later crossing: the bot waits under the footprint for the descent. Items are noticed after
  *     (1 − skill)·0.45 s of the aim telegraph.
- *  2. Plan: best chain of reachable coins in time order (DP; gold worth more, streak bonus),
+ *  2. Plan: best chain of reachable eggs in time order (DP; gold worth more, streak bonus),
  *     reachability |Δx| ≤ v·Δt + slack with v = maxSpeed × (0.78 + 0.15·skill) (× 0.8 on snow:
- *     frosty sand) after a reaction delay. Target = first coin of the chain, leaning toward the next.
- *  3. Coconuts: if a coconut will cross where the rim will be, side-step it (to the side of the
- *     plan) unless blinking (invulnerable). A less skilled bot overlooks some coconuts.
- *  4. Spring Hop: when a coin cannot be reached at the resting rim (blown away / too far / too soon)
- *     but a hop NOW catches it while it is FALLING (simulated hop arc vs world.itemAt() on the coin's
- *     predicted path), and no coconut meets the hop path → action(). Skill < 0.5 hops less reliably.
+ *     frosty grass) after a reaction delay. Target = first egg of the chain, leaning toward the next.
+ *  3. Pinecones: if a pinecone will cross where the rim will be, side-step it (to the side of the
+ *     plan) unless blinking (invulnerable). A less skilled bot overlooks some pinecones.
+ *  4. Frog Hop: when an egg cannot be reached at the resting rim (blown away / too far / too soon)
+ *     but a hop NOW catches it while it is FALLING (simulated hop arc vs world.itemAt() on the egg's
+ *     predicted path), and no pinecone meets the hop path → action(). Skill < 0.5 hops less reliably.
  *  5. Idle: drift toward the middle (the best spot to reach anything).
+ *  6. Sprout: eggs with claim === 'helper' are left to her while she helps (ignored unless she is leaving).
  */
 (function (PD) {
   'use strict';
@@ -55,7 +56,7 @@
   /** Crossing { t, x } of y = Y for an item (delegates to the world's physics), or null. */
   Bot.cross = function (world, it, Y) { return world.predict(it, Y); };
 
-  // a less skilled player overlooks some coconuts (decided once per coconut)
+  // a less skilled player overlooks some pinecones (decided once per pinecone)
   Bot.prototype._sees = function (it) {
     if (this._seen[it.id] === undefined) {
       if (++this._seenN > 256) { this._seen = {}; this._seenN = 0; }
@@ -78,7 +79,7 @@
         if (Math.abs(pp.y - rimY) < 22 && Math.abs(pp.x - rimX) < c.catchHalfW + 14) return false;
       }
       var p = w.itemAt(it, tau), d = p.y - rimY;
-      // only a FALLING coin can be caught (the world ignores rising ones)
+      // only a FALLING egg can be caught (the world ignores rising ones)
       if (prevD !== null && prevD < 0 && d >= 0) return p.y > prevY && Math.abs(p.x - rimX) <= lim;
       prevD = d; prevY = p.y;
     }
@@ -92,9 +93,11 @@
     var v = c.maxSpeed * (0.78 + 0.15 * sk) * (w._info.grip < 1 ? 0.8 : 1), slack = c.catchHalfW * (0.5 + 0.3 * sk);
     var Y = c.hoverY - c.rimOff, mid = (c.xMin + c.xMax) / 2;
     var stars = [], puffs = [], puffItems = [];
+    var H = w.helper, helping = H && H.on && H.state !== 'leave';
     for (i = 0; i < w.items.length; i++) {
       it = w.items[i];
       if (it.state !== 'peek' && it.state !== 'fall') continue;
+      if (helping && it.claim === 'helper') continue;           // Sprout has that egg (unless she is leaving)
       var age = it.state === 'peek' ? it.t : it._peek + it.t;
       if (age < notice) continue;
       if (it.state === 'fall' && it.y > s.rimY) continue;
@@ -127,7 +130,7 @@
       var nx = stars[next[first]], win = c.catchHalfW * 0.6 * sk;
       if (nx.t - stars[first].t < 1.2) tx = Math.max(tx - win, Math.min(tx + win, nx.x));
     }
-    // Spring Hop: a coin we cannot get at the resting rim, but a hop now would catch
+    // Frog Hop: an egg we cannot get at the resting rim, but a hop now would catch
     this._jetWish = false;
     if (w.jet.charge >= 1 && !w.jet.air && w.state === 'playing' && this.rng.chance(0.35 + 0.65 * sk)) {
       for (i = 0; i < n; i++) {
@@ -140,9 +143,9 @@
     }
     // aim noise (refreshed slowly)
     if (sk < 1) { this._noise += (this.rng.gauss() * 24 * (1 - sk) - this._noise) * 0.4; tx += this._noise; }
-    // the target is a RIM position; Rivet x = rim − sway offset
+    // the target is a RIM position; Pebble x = rim − sway offset
     tx -= (s.rimX - s.x);
-    // coconuts: side-step
+    // pinecones: side-step
     var danger = null;
     if (!this._jetWish) for (i = 0; i < puffs.length; i++) {
       var pf = puffs[i];
