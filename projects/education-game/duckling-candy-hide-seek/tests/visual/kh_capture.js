@@ -1,4 +1,4 @@
-// Visual QA capture for Pip's Camp Hide & Seek: every screen × device × language (notch insets emulated), every phase of a
+// Visual QA capture for Kem's Candy Hide & Seek: every screen × device × language (notch insets emulated), every phase of a
 // round (gather, count, ask, peek/boo, found/hop, seated, party), Talk time, chapter banner, session done; the 4 seasons;
 // every topic × age (ask frame + party frame of the biggest round).
 //   node tests/visual/kh_capture.js [section ...]   sections: screens seasons topics short  (default: all)
@@ -78,10 +78,10 @@ async function screens() {
     await sleep(500); await shot(page, f('15-chapter-stars'));
     // next chapter banner (summer)
     await page.evaluate(() => { const D = KH.debug, w = D.world; D.until(() => w.state === 'intro', 6); D.adv(0.8); D.weather.setWeather(1, { instant: true }); D.season(); });
-    await sleep(400); await shot(page, f('16-banner-summer'));
+    await sleep(400); await shot(page, f('16-banner-noon'));
     // session done: the winter-night campfire party
     await page.evaluate(() => { const D = KH.debug, w = D.world;
-      w.met = ['cat', 'dog', 'cow', 'pig', 'sheep', 'duck', 'lion', 'frog'];
+      w.met = ['cat', 'dog', 'cow', 'pig', 'sheep', 'mouse', 'lion', 'frog'];
       w.level = w.levels.length - 1; w._levelDone(); D.until(() => w.state === 'sessionDone', 4); D.thaw(); });
     await sleep(2200); await shot(page, f('17-done'));
     jl(J, { tag, screen: 'done', ...(await domRects(page, ['#scrDone .done-panel', '#doneTitle', '#btnAgain', '#btnDoneHome', '.done-stars'])) });

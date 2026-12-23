@@ -230,3 +230,16 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 
 /* the HUD keeps a visible edge over pale skies and snow */
 .hud-stars, .hud-dots, #hud .icon-btn { border: 3px solid #f3cfdc; }
+
+/* visual QA 2026-12-23: compact landscape phones — 2×2 toggle grid (every toggle visible, checkboxes never squeezed),
+   and a smaller done panel at the top-right so the party on the street stays visible */
+.toggle input { flex-shrink: 0; }
+@media (orientation: landscape) and (max-height: 430px) {
+  .set-grid { grid-template-columns: 1fr 1fr; margin: 4px 0; }
+  .toggle { font-size: 16px; padding: 4px 10px; min-height: 38px; }
+  #scrDone { padding-top: calc(var(--sa-t) + 2vh); padding-right: calc(var(--sa-r) + 2vw); }
+  #scrDone .done-panel { max-width: min(360px, 40vw); max-height: 58vh; padding: 8px 14px; }
+  #scrDone .done-panel h2, #scrDone .done-panel p { font-size: 18px; margin: 2px 0; }
+  #scrDone .done-stars { transform: scale(.7); margin: -8px 0; }
+  #scrDone .btn { min-height: 46px; font-size: 18px; }
+}

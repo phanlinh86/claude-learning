@@ -297,7 +297,7 @@
         if (nowE - lastGrabSay > 1500) { lastGrabSay = nowE; speak(line('sayEmpty', e, 'idle'), { interrupt: canInterrupt() }); }
         break;
       }
-      case 'pokeKem': repeatPrompt(); break;
+      case 'pokePip': repeatPrompt(); break;   // world event name kept from the fork (tap on Kem)
       case 'swap': {
         KH.Audio.play('swap'); KH.Audio.play('giggle');
         if (surpriseLine) { KH.UI.say(surpriseLine); speak(surpriseLine, { interrupt: true }); surpriseLine = ''; }

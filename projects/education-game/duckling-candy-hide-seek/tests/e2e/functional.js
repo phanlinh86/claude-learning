@@ -1,9 +1,9 @@
-// Functional QA suite for Pip's Camp Hide & Seek — REAL touch input (CDP) on iPhone/iPad-sized mobile contexts.
+// Functional QA suite for Kem's Candy Hide & Seek — REAL touch input (CDP) on iPhone/iPad-sized mobile contexts.
 //   node tests/e2e/functional.js                       (all groups)
 //   node tests/e2e/functional.js tap wrong rotate      (only some groups)
 //   JOBS=3 node tests/e2e/functional.js                (groups run in parallel pages; default 2–3 by CPU count)
 // Groups: boot lang gate settings flags volume tap wrong empty poke count countup talk pause visibility rotate bot done
-//         layout misc surprise
+//         layout misc surprise night sprinkles assets
 // Prints PASS/FAIL per check + a per-group summary, writes tests/out/functional/results.json (+ screenshots),
 // exits 1 on any FAIL. Never edits the game: it only reads KH.debug / world state and taps the screen.
 const { chromium } = require('playwright');
@@ -52,6 +52,7 @@ async function open(dev, q = '', opt = {}) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
   page.on('response', r => { if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url()); });
+  page.on('requestfailed', r => errors.push('request failed ' + r.url()));
   await page.goto(srv.url + (q ? '?' + q : ''));
   await waitTitle(page);
   await installEv(page);
@@ -177,8 +178,8 @@ async function gBoot(check) {
     await sleep(700);
     const st = await c.page.evaluate(() => ({ mode: KH.debug.mode, title: !document.getElementById('scrTitle').classList.contains('hidden'),
       loading: !document.getElementById('loading').classList.contains('hidden'), logo: document.querySelector('.logo').textContent.trim(),
-      play: document.getElementById('btnPlay').getBoundingClientRect().toJSON(), W: KH.debug.getState().W, H: KH.debug.getState().H, sw: document.documentElement.scrollWidth, iw: innerWidth }));
-    check(`boot/${d.name}: title shown, loader gone, logo "Pip"`, st.mode === 'title' && st.title && !st.loading && /Pip/.test(st.logo), st);
+      doc: document.title, play: document.getElementById('btnPlay').getBoundingClientRect().toJSON(), W: KH.debug.getState().W, H: KH.debug.getState().H, sw: document.documentElement.scrollWidth, iw: innerWidth }));
+    check(`boot/${d.name}: title shown, loader gone, logo "Kem"`, st.mode === 'title' && st.title && !st.loading && /Kem/.test(st.logo) && /Kem.s Candy Hide & Seek/.test(st.doc) && !/Pip|Camp/.test(st.doc + st.logo), st);
     check(`boot/${d.name}: play button on screen & ≥ 60 px`, st.play.width >= 60 && st.play.left >= 0 && st.play.right <= d.viewport.width && st.play.bottom <= d.viewport.height, st.play);
     check(`boot/${d.name}: logical short side 720`, Math.min(st.W, st.H) === 720, { W: st.W, H: st.H });
     check(`boot/${d.name}: no horizontal overflow`, st.sw <= st.iw + 1, { sw: st.sw, iw: st.iw });
@@ -205,16 +206,16 @@ async function gLang(check) {
     title: document.title, lang: document.documentElement.lang, on: [...document.querySelectorAll('.title-screen [data-lang]')].filter(b => b.classList.contains('on')).map(b => b.dataset.lang),
     tag: document.getElementById('tagline').textContent, age: document.getElementById('titleAge').textContent }));
   const a = await read();
-  check('lang: default EN title/logo', a.lang === 'en' && /Pip/.test(a.l1) && /Hide/.test(a.l2) && /Hide/.test(a.title) && a.on.join() === 'en', a);
+  check('lang: default EN title/logo', a.lang === 'en' && /Kem/.test(a.l1) && a.l2 === 'Candy Hide & Seek' && /^Kem.s Candy Hide & Seek/.test(a.title) && a.on.join() === 'en', a);
   await tapEl(c, '.title-screen [data-lang="vi"]');
   const b = await read();
-  check('lang: VI chip updates logo + document.title + html lang', b.lang === 'vi' && b.l1 === 'Cáo Pip' && /Trốn Tìm/.test(b.l2) && /Trốn Tìm/.test(b.title) && b.on.join() === 'vi', b);
+  check('lang: VI chip updates logo + document.title + html lang', b.lang === 'vi' && b.l1 === 'Vịt Kem' && b.l2 === 'Trốn Tìm Làng Kẹo' && /Trốn Tìm Làng Kẹo/.test(b.title) && b.on.join() === 'vi', b);
   check('lang: VI tagline / age translated', VI_RE.test(b.tag) && !badText(b.tag) && /Tuổi/.test(b.age), b);
   const vl = await c.page.evaluate(() => KH.debug.voiceLog.slice(-1)[0]);
   check('lang: switching says a welcome line in VI', vl && vl.lang === 'vi' && !badText(vl.text) && VI_RE.test(vl.text), vl);
   await c.page.reload(); await waitTitle(c.page);
   const r = await read();
-  check('lang: VI choice persists across reload', r.lang === 'vi' && r.l1 === 'Cáo Pip', r);
+  check('lang: VI choice persists across reload', r.lang === 'vi' && r.l1 === 'Vịt Kem', r);
   await tapEl(c, '.title-screen [data-lang="en"]');
   const e = await read();
   check('lang: back to EN', e.lang === 'en' && /Hide/.test(e.title) && !/Trốn/.test(e.title.split('·')[0]), e);
@@ -266,8 +267,8 @@ async function gSettings(check) {
   await tapEl(c, '#scrSettings label.toggle:has(#optMusic)');
   await tapEl(c, '#scrSettings [data-lang="vi"]');
   await c.page.evaluate(() => { const e = document.getElementById('optVolume'); e.value = 60; e.dispatchEvent(new Event('input', { bubbles: true })); });
-  const s1 = await c.page.evaluate(() => JSON.parse(localStorage.getItem('fc:settings') || '{}'));
-  check('settings: saved to localStorage fc:settings', s1.age === 5 && s1.name === 'Mầm' && s1.music === false && s1.lang === 'vi' && Math.abs(s1.volume - 0.6) < 1e-6, s1);
+  const s1 = await c.page.evaluate(() => JSON.parse(localStorage.getItem('kh:settings') || '{}'));
+  check('settings: saved to localStorage kh:settings', s1.age === 5 && s1.name === 'Mầm' && s1.music === false && s1.lang === 'vi' && Math.abs(s1.volume - 0.6) < 1e-6, s1);
   await tapEl(c, '#btnSettingsDone');
   check('settings: Done returns to title', await visible(c.page, 'scrTitle') && !(await visible(c.page, 'scrSettings')));
   const ageTxt = await c.page.evaluate(() => document.getElementById('titleAge').textContent);
@@ -288,22 +289,22 @@ async function gSettings(check) {
 async function gFlags(check) {
   const ctx = await browser.newContext(ctxOpts(DEV.iphoneP));
   const c = await open(DEV.iphoneP, 'mute=1&lang=vi&age=7&speed=2&seed=9', { ctx });
-  const t1 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, ls: localStorage.getItem('fc:settings') }));
-  check('flags: ?lang=vi&age=7 applied for the session', t1.l1 === 'Cáo Pip' && /7/.test(t1.age), t1);
+  const t1 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, ls: localStorage.getItem('kh:settings') }));
+  check('flags: ?lang=vi&age=7 applied for the session', t1.l1 === 'Vịt Kem' && /7/.test(t1.age), t1);
   check('flags: nothing saved just by loading with flags', t1.ls == null, t1.ls);
   await startGame(c, 3); await waitAsk(c.page);
   check('flags: ?age=7 is played', (await c.page.evaluate(() => KH.debug.world.age)) === 7);
   await c.page.evaluate(() => KH.debug.goTitle());
   await openSettingsByHold(c);
   await tapEl(c, '#scrSettings label.toggle:has(#optSfx)');
-  const s2 = await c.page.evaluate(() => JSON.parse(localStorage.getItem('fc:settings') || '{}'));
+  const s2 = await c.page.evaluate(() => JSON.parse(localStorage.getItem('kh:settings') || '{}'));
   check('flags: saving another setting does not store the flag values', s2.lang === 'en' && s2.age === 4 && s2.sfx === false && !('speed' in s2) && !('seed' in s2) && !('mute' in s2) && !('level' in s2), s2);
   const keys = await c.page.evaluate(() => Object.keys(localStorage));
-  check('flags: only fc: keys in localStorage', keys.every(k => k.startsWith('fc:')), keys);
+  check('flags: only kh: keys in localStorage', keys.every(k => k.startsWith('kh:')), keys);
   await tapEl(c, '#btnSettingsDone');
   await c.page.goto(srv.url + '?mute=1'); await waitTitle(c.page);
   const t2 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, s: KH.debug.getState().settings, sp: KH.debug.getState().speed }));
-  check('flags: without flags → saved EN, age 4, normal speed again', /Pip/.test(t2.l1) && t2.l1 !== 'Cáo Pip' && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
+  check('flags: without flags → saved EN, age 4, normal speed again', /Kem/.test(t2.l1) && t2.l1 !== 'Vịt Kem' && /4/.test(t2.age) && t2.s.sfx === false && t2.sp === 1, t2);
   check('flags: zero console errors', c.errors.length === 0, c.errors);
   await ctx.close();
 }
@@ -327,7 +328,7 @@ async function gVolume(check) {
   await openSettingsByHold(c);
   await c.page.evaluate(() => { const e = document.getElementById('optVolume'); e.value = 30; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
   await sleep(400);
-  const v = await c.page.evaluate(() => ({ S: KH.debug.getState().settings.volume, A: KH.debug.audio().volume, g: KH.debug.audio().user.gain.value, saved: JSON.parse(localStorage.getItem('fc:settings') || '{}').volume }));
+  const v = await c.page.evaluate(() => ({ S: KH.debug.getState().settings.volume, A: KH.debug.audio().volume, g: KH.debug.audio().user.gain.value, saved: JSON.parse(localStorage.getItem('kh:settings') || '{}').volume }));
   check('volume: slider 30 % → setting, saved, audio gain 0.48', Math.abs(v.S - 0.3) < 1e-6 && Math.abs(v.saved - 0.3) < 1e-6 && Math.abs(v.A - 0.3) < 1e-6 && Math.abs(v.g - 0.48) < 0.05, v);
   await tapEl(c, '#btnSettingsDone');
   await c.page.reload(); await waitTitle(c.page);
@@ -339,7 +340,7 @@ async function gVolume(check) {
   const lv0 = await c.page.evaluate(() => document.getElementById('volLevel').textContent);
   check('volume: pause menu shows the level', lv0 === '30%', lv0);
   await tapEl(c, '#btnVolUp'); await tapEl(c, '#btnVolUp');
-  const up = await c.page.evaluate(() => ({ S: KH.debug.getState().settings.volume, saved: JSON.parse(localStorage.getItem('fc:settings')).volume, lv: document.getElementById('volLevel').textContent }));
+  const up = await c.page.evaluate(() => ({ S: KH.debug.getState().settings.volume, saved: JSON.parse(localStorage.getItem('kh:settings')).volume, lv: document.getElementById('volLevel').textContent }));
   check('volume: + + in pause → 50 %, saved', Math.abs(up.S - 0.5) < 1e-6 && Math.abs(up.saved - 0.5) < 1e-6 && up.lv === '50%', up);
   for (let i = 0; i < 7; i++) await tapEl(c, '#btnVolDown');
   const dn = await c.page.evaluate(() => ({ S: KH.debug.getState().settings.volume, lv: document.getElementById('volLevel').textContent }));
@@ -478,7 +479,7 @@ async function gEmpty(check) {
   }
 }
 
-/* Short tap on Pip → pokePip, prompt repeated (voiceLog grows). Bubble tap too. */
+/* Short tap on Kem → pokePip, prompt repeated (voiceLog grows). Bubble tap too. */
 async function gPoke(check) {
   for (const d of [DEV.iphoneL, DEV.ipadP]) {
     const c = await open(d, 'mute=1&seed=61&age=4');
@@ -491,13 +492,13 @@ async function gPoke(check) {
     await tapAt(c, pp); await sleep(300);
     const ev = await evTypes(c.page);
     const lines = await vsince(c.page, n0);
-    check(`${tag}: short tap on Pip → pokePip event`, ev.includes('pokePip') && !ev.includes('peek') && !ev.includes('wrong'), ev);
+    check(`${tag}: short tap on Kem → pokePip event`, ev.includes('pokePip') && !ev.includes('peek') && !ev.includes('wrong'), ev);
     check(`${tag}: voiceLog grows with the same prompt`, lines.length >= 1 && lines.includes(prompt), { lines, prompt });
     check(`${tag}: phase still ask`, (await wstate(c.page)).phase === 'ask');
-    // long press on Pip → not a poke
+    // long press on Kem → not a poke
     await clearEv(c.page);
     await touch(c.cdp, 'touchStart', [pp]); await sleep(700); await touch(c.cdp, 'touchEnd', []); await sleep(150);
-    check(`${tag}: long press on Pip is not a poke`, !(await evTypes(c.page)).includes('pokePip'), await evTypes(c.page));
+    check(`${tag}: long press on Kem is not a poke`, !(await evTypes(c.page)).includes('pokePip'), await evTypes(c.page));
     // bubble tap repeats
     const n1 = await vlen(c.page), d0 = await downs(c.page);
     await tapEl(c, '#bubble'); await sleep(300);
@@ -505,7 +506,7 @@ async function gPoke(check) {
     check(`${tag}: tap on the bubble repeats the prompt`, l2.includes(prompt), { l2, prompt });
     check(`${tag}: bubble tap never reaches the world`, (await downs(c.page)) === d0);
     for (let i = 0; i < 8; i++) { await tapAt(c, pp); await sleep(40); }
-    check(`${tag}: rapid Pip taps → still asking`, (await wstate(c.page)).phase === 'ask');
+    check(`${tag}: rapid Kem taps → still asking`, (await wstate(c.page)).phase === 'ask');
     check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
     await c.close();
   }
@@ -612,7 +613,7 @@ async function gCountUp(check) {
     const s2 = await wstate(c2.page);
     const a2 = (await evOf(c2.page, 'ask'))[0];
     check(`${tag}: ?level=${idx} → chapter ${idx}, topic count, first ask p.count (warm-up)`, s2.level === idx && s2.topic === 'count' && a2 && a2.promptKey === 'p.count', { s2, a2: a2 && { k: a2.promptKey, p: a2.params } });
-    const ls = await c2.page.evaluate(() => JSON.parse(localStorage.getItem('fc:settings') || 'null'));
+    const ls = await c2.page.evaluate(() => JSON.parse(localStorage.getItem('kh:settings') || 'null'));
     check(`${tag}: ?level is never saved`, !ls || !('level' in ls), ls);
     check(`${tag}: ?level page: zero console errors`, c2.errors.length === 0, c2.errors);
     await c2.close();
@@ -651,10 +652,10 @@ async function gTalk(check) {
     await sleep(1500);
     await setSpeed(c.page, 2);
     await c.page.waitForFunction(() => KH.debug.world.level === 1 && KH.debug.mode === 'play', null, { timeout: 15000 }).catch(() => {});
-    check(`${tag}: next chapter (next season) starts, talk screen closed`, (await c.page.evaluate(() => KH.debug.world.level)) === 1 && !(await visible(c.page, 'scrTalk')) && (await mode(c.page)) === 'play', await wstate(c.page));
+    check(`${tag}: next chapter (next time of day) starts, talk screen closed`, (await c.page.evaluate(() => KH.debug.world.level)) === 1 && !(await visible(c.page, 'scrTalk')) && (await mode(c.page)) === 'play', await wstate(c.page));
     await waitAsk(c.page).catch(() => {});
     const kinds = await c.page.evaluate(() => [...new Set(KH.debug.world.places.map(p => p.kind))]);
-    check(`${tag}: chapter 2 uses summer places (tent/rock)`, kinds.every(k => ['tent', 'rock'].includes(k)), kinds);
+    check(`${tag}: chapter 2 (noon) uses cake/marshmallow places`, kinds.every(k => ['cake', 'marshmallow'].includes(k)), kinds);
     await sleep(800);
     const hud = await c.page.evaluate(() => +document.getElementById('hudStars').textContent);
     const ws = await c.page.evaluate(() => KH.debug.world.stars);
@@ -824,7 +825,7 @@ async function gDone(check) {
     await c.page.evaluate(() => { KH.debug.setBot(false); KH.debug.setSpeed(1); });
     await sleep(1200);
     const st = await c.page.evaluate(() => ({ mode: KH.debug.mode, title: document.getElementById('doneTitle').textContent, stars: +document.getElementById('doneStars').textContent, ws: KH.debug.world.stars }));
-    check(`${tag}: campfire party screen shown with stars`, st.mode === 'done' && await visible(c.page, 'scrDone') && st.stars === st.ws && st.stars > 0 && !badText(st.title), st);
+    check(`${tag}: starry-night candy party screen shown with stars`, st.mode === 'done' && await visible(c.page, 'scrDone') && st.stars === st.ws && st.stars > 0 && !badText(st.title), st);
     await shot(c, 'done');
     const btns = await c.page.evaluate(() => ['btnAgain', 'btnDoneHome'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return { id, w: r.width, h: r.height, b: r.bottom, r: r.right }; }));
     check(`${tag}: Play again / Home buttons ≥ 44 px & on screen`, btns.every(b => b.w >= 44 && b.h >= 44 && b.b <= d.viewport.height && b.r <= d.viewport.width), btns);
@@ -854,7 +855,7 @@ async function gDone(check) {
 }
 
 /* Every ask through a whole session (bot) on every device: places on screen, clear of the DOM HUD/bubble, hit boxes big
- * and not overlapping, the centre of each hit box resolves to that place, Pip on screen. */
+ * and not overlapping, the centre of each hit box resolves to that place, Kem on screen. */
 const askAudit = page => page.evaluate(() => {
   const w = KH.debug.world, out = [], a = KH.debug.answerId();
   const ps = (w.places || []).filter(p => !p.leaving);
@@ -903,7 +904,7 @@ const askAudit = page => page.evaluate(() => {
     }
   }
   const pp = KH.debug.pipScreen();
-  if (!pp || pp.x - pp.w / 2 < -2 || pp.x + pp.w / 2 > innerWidth + 2 || pp.y - pp.h / 2 < -2 || pp.y + pp.h / 2 > innerHeight + 2) out.push('Pip off screen ' + JSON.stringify(pp));
+  if (!pp || pp.x - pp.w / 2 < -2 || pp.x + pp.w / 2 > innerWidth + 2 || pp.y - pp.h / 2 < -2 || pp.y + pp.h / 2 > innerHeight + 2) out.push('Kem off screen ' + JSON.stringify(pp));
   return { out, n: ps.length, a, hasA: a == null || ps.some(p => p.id === a), level: w.level, round: w.round, ask: w.ask, topic: w.topic };
 });
 async function gLayout(check) {
@@ -951,10 +952,10 @@ async function gMisc(check) {
   await touch(c.cdp, 'touchEnd', [{ x: wrongP.x, y: wrongP.y, id: 2 }]); await sleep(40);
   await touch(c.cdp, 'touchEnd', []); await sleep(150);
   check('misc: second simultaneous finger on a wrong place is ignored', (await evOf(c.page, 'wrong')).length === 0 && (await evOf(c.page, 'peek')).length === 0, await evTypes(c.page));
-  // touchcancel on Pip → no poke
+  // touchcancel on Kem → no poke
   await clearEv(c.page);
   await touch(c.cdp, 'touchStart', [pp]); await sleep(40); await touch(c.cdp, 'touchCancel', []); await sleep(150);
-  check('misc: touchcancel on Pip → no pokePip', !(await evTypes(c.page)).includes('pokePip'), await evTypes(c.page));
+  check('misc: touchcancel on Kem → no pokePip', !(await evTypes(c.page)).includes('pokePip'), await evTypes(c.page));
   // grass tap (top-centre sky / far from everything) does nothing and does not reset idle
   await clearEv(c.page);
   const sky = await c.page.evaluate(() => { const v = KH.debug.view(), L = KH.debug.world.layout; return KH.debug.toScreen(L.W * 0.5, L.groundY + 10 > L.H ? L.H - 5 : L.groundY + 10); });
@@ -983,7 +984,7 @@ async function gMisc(check) {
 }
 
 /* Surprises + rotation in the other phases: rotate during gather / count / swap / leave (nothing off screen, game moves on);
- * a REAL tap on the squirrel → critterTap; taps during the swap are ignored and the asks stay right after the swap. */
+ * a REAL tap on the hamster → critterTap; taps during the swap are ignored and the asks stay right after the swap. */
 async function gSurprise(check) {
   const P = DEV.iphoneP, Lnd = DEV.iphoneL;
   const conds = {
@@ -1030,18 +1031,18 @@ async function gSurprise(check) {
     check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
     await c.close();
   }
-  // the squirrel: a real touch tap
+  // the hamster: a real touch tap
   for (const d of [DEV.ipadL, DEV.iphoneP]) {
     const c = await open(d, 'mute=1&seed=300&age=5');
     await c.page.evaluate(() => { KH.debug.setBot(true, 1); KH.debug.setSpeed(3); KH.debug.startGame(); });
     const ok = await c.page.waitForFunction(() => KH.debug.world.critter && KH.debug.world.critter.state === 'up', null, { timeout: 120000, polling: 'raf' }).then(() => true).catch(() => false);
-    check(`surprise/critter ${d.name}: the squirrel pops up in a critter round`, ok);
+    check(`surprise/critter ${d.name}: the hamster pops up in a critter round`, ok);
     if (ok) {
       await c.page.evaluate(() => { KH.debug.setBot(false); KH.debug.setSpeed(1); });
       const p = await c.page.evaluate(() => { const C = KH.debug.world.critter; return KH.debug.toScreen(C.x, C.y - C.size * 0.5); });
       const vis = p.x > 0 && p.x < d.viewport.width && p.y > 0 && p.y < d.viewport.height;
       const under = await c.page.evaluate(p => { const e = document.elementFromPoint(p.x, p.y); return e && e.id; }, p);
-      check(`surprise/critter ${d.name}: squirrel on screen and not under the DOM HUD/bubble`, vis && under === 'game', { p, under });
+      check(`surprise/critter ${d.name}: hamster on screen and not under the DOM HUD/bubble`, vis && under === 'game', { p, under });
       await clearEv(c.page);
       const n0 = await vlen(c.page);
       await tapAt(c, p); await sleep(250);
@@ -1052,6 +1053,92 @@ async function gSurprise(check) {
   }
 }
 
+/* The night chapter (?level=3): night ambient, hut/floss places, lit lamps, night particles, then the done scene. */
+async function gNight(check) {
+  for (const d of [DEV.iphoneP, DEV.ipadL]) {
+    const c = await open(d, 'mute=1&seed=55&age=5&level=3');
+    const tag = `night/${d.name}`;
+    await startGame(c, 3); await waitAsk(c.page).catch(() => {});
+    await sleep(2800 / 3 + 300);   // let the 2.5 s crossfade finish at speed 3
+    const s = await c.page.evaluate(() => { const w = KH.debug.world, wx = KH.debug.weather, a = wx.ambient || {};
+      return { level: w.level, season: w.season, kinds: [...new Set((w.places || []).map(p => p.kind))], amb: { m: a.mountains, night: a.night, moon: a.moon, stars: a.stars, lamps: a.lamps, darkness: a.darkness },
+        pk: [...new Set((wx.particles || []).map(p => p.kind))], np: (wx.particles || []).length }; });
+    check(`${tag}: ?level=3 → chapter 3 (night)`, s.level === 3, s);
+    check(`${tag}: night places are hut/floss`, s.kinds.length >= 1 && s.kinds.every(k => ['hut', 'floss'].includes(k)), s.kinds);
+    check(`${tag}: night ambient (name 'night', moon, stars, lamps lit, darkness 0.25…0.35)`, s.amb.m === 'night' && s.amb.night > 0.9 && s.amb.moon > 0.9 && s.amb.stars > 0.9 && s.amb.lamps > 0.9 && s.amb.darkness >= 0.25 && s.amb.darkness <= 0.35, s.amb);
+    check(`${tag}: night particles (stars + fireflies), ≤ 160`, s.pk.includes('twinkle') && s.pk.includes('firefly') && s.np <= 160, { pk: s.pk, np: s.np });
+    await shot(c, 'night-ask');
+    await clearEv(c.page);
+    await tapRight(c);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'found'), null, { timeout: 6000 }).catch(() => {});
+    check(`${tag}: a real tap finds at night`, (await evOf(c.page, 'found')).length === 1, await evTypes(c.page));
+    // finish the session from the last chapter with the bot → done scene
+    await c.page.evaluate(() => { KH.debug.setBot(true, 1); KH.debug.setSpeed(20); });
+    const ok = await c.page.waitForFunction(() => KH.debug.mode === 'done', null, { timeout: 240000, polling: 500 }).then(() => true).catch(() => false);
+    await c.page.evaluate(() => { KH.debug.setBot(false); KH.debug.setSpeed(1); });
+    await sleep(600);
+    const dn = await c.page.evaluate(() => { const a = KH.debug.weather.ambient || {}; return { mode: KH.debug.mode, t: document.getElementById('doneTitle').textContent, stars: +document.getElementById('doneStars').textContent, ws: KH.debug.world.stars, night: a.night, lamps: a.lamps, np: KH.debug.weather.particles.length }; });
+    check(`${tag}: session from ?level=3 ends in the done scene (stars = world stars)`, ok && dn.mode === 'done' && await visible(c.page, 'scrDone') && dn.stars === dn.ws && dn.stars > 0 && !badText(dn.t), dn);
+    check(`${tag}: done scene is a starry night (night ≥ 0.9, lamps lit)`, dn.night >= 0.9 && dn.lamps >= 0.9, dn);
+    await shot(c, 'night-done');
+    const ls = await c.page.evaluate(() => JSON.parse(localStorage.getItem('kh:settings') || 'null'));
+    check(`${tag}: ?level never saved`, !ls || !('level' in ls), ls);
+    check(`${tag}: zero console errors / 404s`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
+/* A find makes the fountain shoot 'sprinkles' particles (KH.debug.weather), coloured towards the answer. */
+async function gSprinkles(check) {
+  for (const d of [DEV.iphoneL, DEV.ipadP]) {
+    const c = await open(d, 'mute=1&seed=13&age=4');
+    const tag = `sprinkles/${d.name}`;
+    await startGame(c, 3); await waitAsk(c.page); await setSpeed(c.page, 1);
+    const n0 = await c.page.evaluate(() => KH.debug.weather.particles.filter(p => /^sprinkles?$/.test(p.kind) || p.sprite === 'sprinkle').length);
+    await clearEv(c.page);
+    await tapRight(c);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'found'), null, { timeout: 6000 }).catch(() => {});
+    await sleep(120);
+    const s = await c.page.evaluate(() => { const ps = KH.debug.weather.particles.filter(p => /^sprinkles?$/.test(p.kind) || p.sprite === 'sprinkle'), C = KH.debug.world.layout.camp, f = { x: C.x, y: C.y };   // weather space = logical px (weather.resize(view.W, view.H))
+      return { n: ps.length, total: KH.debug.weather.particles.length, xs: ps.map(p => p.x), ys: ps.map(p => p.y), fx: f.x, fy: f.y, W: innerWidth, H: innerHeight, cw: C.w, LW: KH.debug.view().W, inside: ps.filter(p => p.x >= 0 && p.x <= KH.debug.view().W).length }; });
+    check(`${tag}: no sprinkles before the find`, n0 === 0, n0);
+    check(`${tag}: found → 'sprinkles' burst in KH.debug.weather.particles`, s.n >= 8, { n: s.n, total: s.total });
+    const mx = s.xs.reduce((a, b) => a + b, 0) / Math.max(1, s.n);
+    check(`${tag}: the burst comes out of the fountain (mean x within 1.5 fountain widths)`, s.n > 0 && Math.abs(mx - s.fx) < 1.5 * Math.max(60, s.cw) && s.inside >= 0.8 * s.n, { mx, fx: s.fx, cw: s.cw, LW: s.LW, inside: s.inside, n: s.n });
+    check(`${tag}: particle cap ≤ 160 during the burst`, s.total <= 160, s.total);
+    await sleep(4000);
+    const left = await c.page.evaluate(() => KH.debug.weather.particles.filter(p => /^sprinkles?$/.test(p.kind) || p.sprite === 'sprinkle').length);
+    check(`${tag}: sprinkles fade out within ~4 s (or are re-burst by the party)`, left <= s.n, { left, was: s.n });
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
+/* Every asset referenced by the game loads: no 4xx/5xx and no failed requests across title → play → every chapter. */
+async function gAssets(check) {
+  const ctx = await browser.newContext(ctxOpts(DEV.ipadL));
+  const page = await ctx.newPage();
+  const bad = [], urls = new Set();
+  page.on('response', r => { urls.add(r.url()); if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()); });
+  page.on('requestfailed', r => bad.push('failed ' + r.url() + ' ' + (r.failure() && r.failure().errorText)));
+  const errs = []; page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(srv.url + '?mute=1&seed=4&age=4'); await waitTitle(page);
+  for (const lv of [0, 1, 2, 3]) {
+    await page.evaluate(l => { KH.debug.setSpeed(4); if (KH.debug.mode !== 'play') KH.debug.startGame(); KH.debug.gotoLevel(l); }, lv);
+    await page.waitForFunction(l => KH.debug.world.level === l && KH.debug.world.phase === 'ask', lv, { timeout: 25000 }).catch(() => {});
+    await sleep(500);
+  }
+  const svgs = [...urls].filter(u => /\.svg/.test(u));
+  check('assets: SVGs requested across all four times of day', svgs.length >= 30, { n: svgs.length });
+  const kinds = ['gumdrop', 'cupcake', 'cake', 'marshmallow', 'chocolate', 'cookie', 'hut', 'floss'];
+  const missing = kinds.filter(k => !svgs.some(u => u.includes('/spots/' + k)));
+  check('assets: every candy hiding-place kind was loaded', missing.length === 0, missing);
+  check('assets: no Pip/camp-era asset names requested', !svgs.some(u => /pip_|tent_bg|lantern|campfire|mountains_|forest_|meadow_/.test(u)), svgs.filter(u => /pip_|tent_bg|lantern|campfire|mountains_|forest_|meadow_/.test(u)));
+  check('assets: zero HTTP ≥ 400 / failed requests', bad.length === 0, bad);
+  check('assets: zero console errors', errs.length === 0, errs);
+  await ctx.close();
+}
+
 async function pool(items, n, fn) {
   const q = items.slice(); const ws = [];
   for (let i = 0; i < Math.min(n, q.length); i++) ws.push((async () => { while (q.length) await fn(q.shift()); })());
@@ -1060,16 +1147,16 @@ async function pool(items, n, fn) {
 
 const GROUPS = { boot: gBoot, lang: gLang, gate: gGate, settings: gSettings, flags: gFlags, volume: gVolume, tap: gTap, wrong: gWrong,
   empty: gEmpty, poke: gPoke, count: gCount, countup: gCountUp, talk: gTalk, pause: gPause, visibility: gVisibility, rotate: gRotate,
-  bot: gBot, done: gDone, layout: gLayout, misc: gMisc, surprise: gSurprise };
+  bot: gBot, done: gDone, layout: gLayout, misc: gMisc, surprise: gSurprise, night: gNight, sprinkles: gSprinkles, assets: gAssets };
 
 (async () => {
   const bad = ONLY.filter(g => !GROUPS[g]);
   if (bad.length) { console.error('unknown group(s): ' + bad.join(', ') + '\nknown: ' + Object.keys(GROUPS).join(' ')); process.exit(2); }
-  srv = await serve(process.env.FC_GAME_ROOT || undefined);
+  srv = await serve(process.env.KH_GAME_ROOT || undefined);
   browser = await chromium.launch();
   const T0 = Date.now();
   // heavy groups first so the pool finishes evenly
-  const order = ['layout', 'bot', 'surprise', 'rotate', 'countup', 'done', 'talk', 'misc'];
+  const order = ['layout', 'bot', 'night', 'surprise', 'rotate', 'countup', 'done', 'talk', 'misc'];
   const names = Object.keys(GROUPS).filter(g => !ONLY.length || ONLY.includes(g)).sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)));
   const time = {};
   await pool(names, JOBS, async g => {

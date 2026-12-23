@@ -6,7 +6,7 @@
 > campfire / season / squirrel means these.
 
 Owner: mechanics engineer. Code: `game/js/{rng,content,world,weather,bot}.js`. Contract: `docs/DESIGN.md` §2, §5.1–5.5.
-Tests: `node tests/unit/run.js` (43 tests, ≈ 11 s). Sims: `node tests/sim/playtest.js [--n 40] [--drivers …] [--config '{…}']`
+Tests: `node tests/unit/run.js` (47 tests, ≈ 15 s); rules audit `node tests/sim/hs_rules.js [--n 40]`. Sims: `node tests/sim/playtest.js [--n 40] [--drivers …] [--config '{…}']`
 (1 000 sessions ≈ 2 min), `node tests/sim/hs_playtest.js [--n 16] [--ages 3,4,6] [--models …] [--jobs 4]` (child models),
 `node tests/sim/determinism.js`, `node tests/sim/content_stats.js [chapters]`, `node tests/sim/hs_browser.js` (the real page in
 Playwright, needs the lead's build). Reports go to `tests/sim/out/` (JSON is git-ignored).
@@ -40,7 +40,7 @@ Statics: `KH.World.logicalSize(cssW, cssH)`, `computeLayout(W, H, ins, cfg, age)
 - **Deviation from DESIGN**: after `party` the world is in state **`roundDone`** (phase `'leave'`) while the friends hop off to
   the right and the places shrink away (≤ 2.0 s), then the next round (`gather`) or Talk time. The `roundDone` *event* fires at
   the start of `party` (stars show while the friends dance).
-- Chapter = 4 rounds; when ≥ 3 rounds are done and the chapter is > 80 s old → Talk time (`roundsPerLevel` becomes the
+- Chapter = 4 rounds; when ≥ 3 rounds are done and the chapter is > 75 s old → Talk time (`roundsPerLevel` becomes the
   rounds played so the HUD dots fill). Talk re-asks every 12 s (`talkAsk {n}`), `glowAnswer` from the 2nd re-ask.
 
 ## 3. Layout (`setViewport`, DESIGN §2)
@@ -52,7 +52,7 @@ Statics: `KH.World.logicalSize(cssW, cssH)`, `computeLayout(W, H, ins, cfg, age)
 | `groundY` | `H − ins.bottom − 28` (landscape) / `− 40` (portrait) |
 | `pip` | `{x: ins.left + 120, y: groundY − 6 (feet), h: 230 / 250 (portrait) × scale, w: 0.66·h (hit box)}` |
 | `camp` | `{x: W − ins.right − 150 (portrait − 125), y: groundY − 10, w: 200·scale}` (flames base ≈ 0.29·w above y; flame column `x ± 0.35·w`) |
-| `bench[6]` | seat feet points in columns LEFT of the flame column (flames are drawn after the friends): `x = camp.x − 0.35·camp.w − 0.5·seatSize − 8 − col·gap`, `y = camp.y + 2 + dy·seatSize`; `CONFIG.seats` = [col, dy] (0, 0) (1, 0.02) (2, 0) front row, (0.5, −0.42) (1.5, −0.42) (2.5, −0.42) back row; `gap = 0.6·seatSize`, squeezed to ≥ 0.38 so no seat overlaps Pip (portrait); `seatSize = 0.55·spotW` |
+| `bench[6]` | seat feet points in columns LEFT of the flame column (the spray is drawn after the friends): `x = camp.x − 0.35·camp.w − 0.5·seatSize − 8 − col·gap`, `y = camp.y + 2 + dy·seatSize`; `CONFIG.seats` = [col, dy] (0, 0) (1, 0.02) (2, 0) front row, (0.5, −0.75) (1.5, −0.75) (2.5, −0.75) back row; `gap` 0.75–0.8·seatSize; `seatSize = 0.55·spotW`, shrunk near Kem (portrait) so the gap stays ≥ 0.75 (see QA pass) |
 | `rows` | landscape back `0.58·H` (scale 0.86), front `groundY − 150` (1); portrait back `0.47·H` (0.88), middle `min(0.62·H, (back+front)/2)` (0.94, only > 4 places), front `groundY − 300·scale` (1) |
 | `field` | landscape front row `ins.left + 330 … W − ins.right − 330` (objects clear of Pip and the flame column, QA); every other row `± 0.6·w` from the safe edges (shrinks with the places) |
 | `spotW`, `spotH` | 220 (age ≤ 4), 200 (5+) × scale; drawn height = 200/240·w |
@@ -135,6 +135,24 @@ swap on 4 viewport sizes.
 - `pip = { x, y (feet), mood (idle | talk | happy | cheer | think | oops | cover | peek), moodT, blink (bool), blinkT, lookX (px), look −1..1 }`
   (main may set `mood`/`moodT`). `fire = { power 0..1, x, y, flares (count of bursts), flareAt (w.time of the last) }` (the sprinkle fountain). `critter = null | { x, y (bottom), size (0.42·spotW), t,
   state: in | up | tapped | out, rise 0..1.15 }` (draw rising from behind its bottom line; tap radius max(70, 0.7·size)).
+
+
+### QA pass 2026-12-23 (candy village)
+- `chapterTimeLimit` 80 → **75 s** (skill rule; checked as > 75.05 s so a frame-quantised clock never sees Talk early).
+- `foundMin` 0.8 → **0.9 s**; new `lastFoundMin` **1.3 s**: after the last find the party (its praise line) waits ≥ 1.3 s,
+  so praise lines are ≥ 1.2 s apart (hs_rules `praiseUnder1_2s` 1799 → 0 sessions).
+- Idle hints respect the hint cooldown: inside it the idle hint is **deferred** to `lastHint + 6 + 0.1 s` (never lost);
+  the 2nd-miss glow still ignores the cooldown (unit test).
+- `shapes` below age 5: flag colours from one clash-free set (`SAFE_SETS`, ≤ 3 colours; with 4 flags one colour repeats);
+  `validate()` rejects a clash (red+green, blue+purple, yellow+orange, green+orange, red+orange) or pink.
+- No identical rounds in a chapter: `Content.roundSig(r)` (topic + friends:clues + asked clues); the world passes the
+  chapter's signatures as `makeRound(…, {avoidRounds})`, which re-rolls a repeat (fixes `size` at 3–4 repeating a pair).
+- Bench: back row `dy −0.75·seat` (was −0.42), columns `seatGap` 0.8 / `seatGapMin` **0.75·seat** (was 0.6 / 0.38); when Kem
+  is near (portrait) the seat size shrinks instead: `seat = min(0.55·spotW, A/(1 + 2.5·0.75))`, A = room between Kem's
+  box and the spray column (tall iPhone portrait ≈ 0.45·spotW). Unit test over every viewport × age.
+- Solver: places of two rows whose art bands `[peekY, y]` overlap in y must be `w_A/2 + w_B/2 + 2` apart in x — exactly the
+  e2e rule (x ± w/2 and bands overlapping > 2 px = overlap); unit test over 16 viewports × ages × 2–6 places × 4 times.
+  Layouts needing smaller places 184 → 195 of 720, none cramped, all ≥ 60 px.
 
 ## 5. Content (`KH.Content`, DESIGN §5.1)
 `round = { topic, age, lang, roundIndex, season, surprise, seed, places:[{kind, friend, clue}], asks:[{promptKey, params, answer}] }`,

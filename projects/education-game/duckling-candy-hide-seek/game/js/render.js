@@ -152,17 +152,17 @@
       }
       // moon
       if ((amb.moon || 0) > 0.01 && KH.Assets.has('moon')) {
-        const mx = W * (amb.moonX == null ? 0.8 : amb.moonX), my = Math.max((this._L.ins ? this._L.ins.top : 0) + 70, Math.min(hz - 180, H * (amb.moonY == null ? 0.16 : amb.moonY)));
+        const mx = W * (amb.moonX == null ? 0.8 : amb.moonX), my = Math.max(this._skyTopY(), Math.min(hz - 130, H * (amb.moonY == null ? 0.16 : amb.moonY)));
         const rg = g.createRadialGradient(mx, my, 20, mx, my, 150);
         rg.addColorStop(0, `rgba(255,246,210,${0.35 * amb.moon})`); rg.addColorStop(1, 'rgba(255,246,210,0)');
         g.fillStyle = rg; g.beginPath(); g.arc(mx, my, 150, 0, TAU); g.fill();
-        this._sprite('moon', mx, my, 130, 0, amb.moon);
+        this._sprite('moon', mx, my, H > W ? 96 : 130, 0, amb.moon);
       }
       // sun
       const sunA = amb.sun == null ? 1 : amb.sun;
       if (sunA > 0.01) {
-        const sx = W * (amb.sunX == null ? 0.2 : amb.sunX), sy = Math.max((this._L.ins ? this._L.ins.top : 0) + 70, Math.min(hz - 180, H * (amb.sunY == null ? 0.14 : amb.sunY)));
-        if (KH.Assets.has('sun')) this._sprite('sun', sx, sy, 170, 0, sunA);
+        const sx = W * (amb.sunX == null ? 0.2 : amb.sunX), sy = Math.max(this._skyTopY(), Math.min(hz - 180, H * (amb.sunY == null ? 0.14 : amb.sunY)));
+        if (KH.Assets.has('sun')) this._sprite('sun', sx, sy, H > W ? 110 : 170, 0, sunA);
         else { g.fillStyle = `rgba(255,226,120,${0.8 * sunA})`; g.beginPath(); g.arc(sx, sy, 50, 0, TAU); g.fill(); }
       }
       // clouds (weather supplies positions)
@@ -222,6 +222,11 @@
         }
       }
     }
+    _skyTopY() {   // highest y for the sun / moon: below the HUD, and in portrait below the speech bubble (visual QA P3-6)
+      const L = this._L || {}, top = (L.ins ? L.ins.top : 0) + 70;
+      if (this.H > this.W && L.bubble) return Math.max(top, L.bubble.y + L.bubble.h + 70);
+      return top;
+    }
     _mixHex(a, b, t) {
       const p = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
       if (!a || !b || a[0] !== '#' || b[0] !== '#') return b || a;
@@ -270,17 +275,23 @@
       if (ap <= 0.001) return;
       const sc = easeOutBack(ap);
       const x = p.x, y = p.y, sh = ip(p, 'shake', a) || 0, open = clamp(p.open || 0, 0, 1);
-      // hint glow behind
-      if ((p.glow || 0) > 0.01 && CAx && CAx.drawGlow) {
-        g.save(); g.translate(x, y - p.w * 0.42); CAx.drawGlow(g, p.w * 1.35, p.w * 1.15, this.time, p.glow); g.restore();
-      }
       // evening/night: a warm lamp-light pool behind the top of every place so the clues read (DESIGN §0.2)
       const lampA = clamp(((this._amb && this._amb.lamps) || 0) - 0.3, 0, 0.7);
       if (lampA > 0.01) {
         const cy = this._peekY(p) - p.w * 0.05, r = p.w * 0.85;
         const rg = g.createRadialGradient(x, cy, 6, x, cy, r);
-        rg.addColorStop(0, `rgba(255,236,190,${0.75 * lampA})`); rg.addColorStop(1, 'rgba(255,236,190,0)');
+        rg.addColorStop(0, `rgba(255,214,150,${0.75 * lampA})`); rg.addColorStop(1, 'rgba(255,214,150,0)');
         g.fillStyle = rg; g.beginPath(); g.ellipse(x, cy, r, r * 0.8, 0, 0, TAU); g.fill();
+      }
+      // hint glow behind (after the lamp pool so it never reads as one): big, centred on the peek line, gold rim (visual QA P2-3)
+      if ((p.glow || 0) > 0.01) {
+        const gy = this._peekY(p) - p.w * 0.05, gl = clamp(p.glow, 0, 1), pul = 0.85 + 0.15 * Math.sin(this.time * 5);
+        if (CAx && CAx.drawGlow) { g.save(); g.translate(x, gy); CAx.drawGlow(g, p.w * 1.8, p.w * 1.5, this.time, Math.min(1, gl * 1.4)); g.restore(); }
+        const rg = g.createRadialGradient(x, gy, 4, x, gy, p.w * 0.8);
+        rg.addColorStop(0, `rgba(255,236,140,${0.75 * gl * pul})`); rg.addColorStop(0.7, `rgba(255,210,63,${0.35 * gl * pul})`); rg.addColorStop(1, 'rgba(255,210,63,0)');
+        g.fillStyle = rg; g.beginPath(); g.ellipse(x, gy, p.w * 0.85, p.w * 0.68, 0, 0, TAU); g.fill();
+        g.save(); g.strokeStyle = `rgba(255,196,40,${0.9 * gl})`; g.lineWidth = 6; g.setLineDash([14, 12]); g.lineDashOffset = -this.time * 40;
+        g.beginPath(); g.ellipse(x, gy - p.w * 0.05, p.w * 0.62 * pul, p.w * 0.42 * pul, 0, 0, TAU); g.stroke(); g.restore();
       }
       // hidden friends, clipped at the peek line
       if (hid.length) {
@@ -377,7 +388,7 @@
         if (KH.Assets.has(shop)) this._img(shop, C.x + cw * 0.05 - tw / 2, C.y - tw * 200 / 260 - cw * 0.25, tw, tw * 200 / 260);
         const lamp = night && KH.Assets.has('lamp_on') ? 'lamp_on' : 'lamp';
         if (KH.Assets.has(lamp)) {
-          const lh = cw * 0.95, lw = lh * 48 / 120, lx = C.x - cw * 0.62, ly = C.y - cw * 0.12;
+          const lh = cw * 0.95, lw = lh * 48 / 120, ly = C.y - cw * 0.12, lx = Math.min(C.x + cw * 0.62, this.W - ((L.ins && L.ins.right) || 0) - lw * 0.6);   // right of the shop, clear of the bench (visual QA P2-2)
           if (night) {
             const gy0 = ly - lh * (118 - 24) / 120, rg = g.createRadialGradient(lx, gy0, 4, lx, gy0, lh * 0.7);
             rg.addColorStop(0, 'rgba(255,226,160,.55)'); rg.addColorStop(1, 'rgba(255,226,160,0)');

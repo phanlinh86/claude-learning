@@ -28,7 +28,7 @@
     step: 1 / 120,             // fixed simulation sub-step (≤ 1/120 per DESIGN)
     maxFrame: 1.0,             // largest dt accepted per update() (speed mode passes big dt)
     roundsPerLevel: 4,         // rounds per chapter
-    chapterTimeLimit: 80,      // s since the chapter began: after ≥ chapterMinRounds rounds go to Talk time once exceeded
+    chapterTimeLimit: 75,      // s since the chapter began: after ≥ chapterMinRounds rounds go to Talk time once exceeded
     chapterMinRounds: 3,
     introTime: 2.5,            // chapter banner + time-of-day line (the 2.5 s weather crossfade)
     talkAfterAnswer: 1.6,
@@ -54,7 +54,8 @@
     duckTime: 0.22,            // rise 1 → 0
     booTime: 0.9,              // a wrong friend giggles + wiggles, then ducks
     wiggleAmp: 0.14, wiggleHz: 2.4,
-    foundMin: 0.8,             // phase 'found' ≥ 0.8 s (until the friend has jumped clear of its place)
+    foundMin: 0.9,             // phase 'found' ≥ 0.9 s (praise spacing)
+    lastFoundMin: 1.3,         // after the LAST find the party (its praise line) waits ≥ 1.3 s (praise lines ≥ 1.2 s apart) (until the friend has jumped clear of its place)
     partyTime: 2.2,            // party (dance) ≥ 2.2 s, and until every friend sits + 0.3 s
     partyAfterSeat: 0.3,
     leaveStagger: 0.08, leaveMax: 2.0,
@@ -99,8 +100,8 @@
     rowMinDY: 40, frontMinGround: 20,
     shrink: [1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.64, 0.58],
     hitPad: 22, pipHitPad: 20,
-    seats: [[0, 0], [1, 0.02], [2, 0], [0.5, -0.42], [1.5, -0.42], [2.5, -0.42]],   // [column, dy × seat size]: columns go LEFT from the flames
-    seatGap: 0.6, seatGapMin: 0.38,   // column spacing × seat size (squeezed down to 0.4 when Pip is near, portrait)
+    seats: [[0, 0], [1, 0.02], [2, 0], [0.5, -0.75], [1.5, -0.75], [2.5, -0.75]],   // [column, dy × seat size]: columns go LEFT from the fountain; the back row sits 0.75·seat higher (QA: ≥ 75 % visible)
+    seatGap: 0.8, seatGapMin: 0.75,   // column spacing × seat size; when Kem is near (portrait) the seats SHRINK so the gap stays ≥ 0.75
     flameHalf: 0.35,                 // the flame column is camp.x ± 0.35·camp.w: no seated friend inside it
     gatherYLand: 18,
 
@@ -123,6 +124,7 @@
     // ---- help
     hintAfterMisses: 2,        // the 2nd miss on an ask always glows the right place
     hintCooldown: 6,
+    hintCooldownPad: 0.1,      // idle hints wait cooldown + 0.1 s (so a frame-quantised clock never reads < 6 s)
     wrongLock: 0.8, wrongLock2: 1.6,   // s: place taps ignored after a wrong peek (1.6 s from the 2nd miss) → event 'locked'
     hintGlowTime: 4, hintLift: 0.16, hintBob: 0.06, hintBobHz: 1.6,
     idleTime: 12, idleBackoff: 1.5, idleMax: 30, idleHintFrom: 2,
@@ -192,9 +194,12 @@
     }
     var front = rows[rows.length - 1];
     var seat = spotW * cfg.seatFrac, fs = spotW * cfg.friendFrac;
-    // bench: columns to the LEFT of the flame column (flames are drawn after the friends), squeezed when Pip is near
-    var bx0 = camp.x - cfg.flameHalf * camp.w - 0.5 * seat - 8, room = bx0 - (pip.x + pip.w / 2 + 0.5 * seat + 4);
+    // bench: columns to the LEFT of the flame column (the spray is drawn after the friends); when Kem is near the seats
+    // shrink so the columns stay ≥ seatGapMin apart: room = A − seat ≥ maxCol·gapMin·seat
     var maxCol = Math.max.apply(null, cfg.seats.map(function (s) { return s[0]; }));
+    var A0 = camp.x - cfg.flameHalf * camp.w - 12 - (pip.x + pip.w / 2);
+    seat = Math.max(8, Math.min(seat, A0 / (1 + maxCol * cfg.seatGapMin)));
+    var bx0 = camp.x - cfg.flameHalf * camp.w - 0.5 * seat - 8, room = bx0 - (pip.x + pip.w / 2 + 0.5 * seat + 4);
     var gap = seat * clamp(maxCol > 0 ? room / (maxCol * seat) : cfg.seatGap, cfg.seatGapMin, cfg.seatGap);
     var bench = cfg.seats.map(function (s) { return { x: bx0 - s[0] * gap, y: camp.y + 2 + s[1] * seat }; });
     // the gather line: in the open meadow, clear of Pip (and of the fire in landscape)
@@ -215,7 +220,7 @@
   function rowGeo(L, cfg, row, y, k, pv, cf) {
     var w = L.spotW * row.scale * k, f = w * cfg.friendFrac, a = w / cfg.spotArtW;
     var pHi = y - (cfg.spotAnchor - pv.min) * a, pLo = y - (cfg.spotAnchor - pv.max) * a;
-    return { y: y, w: w, f: f, pHi: pHi, pLo: pLo, top: pHi - (cfg.peekRiseFrac + cf) * f, ph: f * cfg.peekHalf, oh: w * cfg.objHalf };
+    return { y: y, w: w, f: f, pHi: pHi, pLo: pLo, top: pHi - (cfg.peekRiseFrac + cf) * f, ph: f * cfg.peekHalf, oh: w * cfg.objHalf, hw: w / 2 };
   }
   /** min |dx| between places of two different rows: peek boxes (head + clue) never overlap each other or another
    * place's object; objects may overlap (depth). */
@@ -223,6 +228,7 @@
     var m = cfg.rowGap, v = cfg.vGap, d = 0;
     function ov(t1, b1, t2, b2) { return t1 < b2 + v && t2 < b1 + v; }
     if (ov(A.top, A.pLo, B.top, B.pLo)) d = Math.max(d, A.ph + B.ph + m);
+    if (A.pHi < B.y - 2 && B.pHi < A.y - 2) d = Math.max(d, A.hw + B.hw + 2);   // the whole art boxes (x ± w/2, peekY … y) of two rows never overlap (e2e rule)
     if (ov(A.top, A.pLo, B.pHi, B.y)) d = Math.max(d, A.ph + B.oh + m);
     if (ov(A.pHi, A.y, B.top, B.pLo)) d = Math.max(d, A.oh + B.ph + m);
     return d;
@@ -514,7 +520,7 @@
     this.weather = this.season = this.level % 4;
     this.round = 0; this.levelStars = 0; this.levelStartTime = this.time;
     this.roundsPerLevel = this.cfg.roundsPerLevel;
-    this.cur = null; this.talk = null; this.talkAnswered = null; this.surprise = null; this._lastAskOf = null;
+    this.cur = null; this.talk = null; this.talkAnswered = null; this.surprise = null; this._lastAskOf = null; this._roundSigs = [];
     this.places = []; this.friends = []; this.critter = null; this._press = null; this._asked = false;
     this._setState('intro'); this.phase = null;
     this._mood('idle', 0.01);
@@ -526,7 +532,8 @@
     var rr = new KH.RNG((this.rng.next() * 4294967296) >>> 0);
     var ST = cfg.surpriseTypes, sp = ST && ST.length && this.round === cfg.surpriseRound ? ST[(this.level + this._surpriseOff) % ST.length] : null;
     this.cur = KH.Content.makeRound(this.topic, { age: this.age, lang: this.lang, rng: rr, roundIndex: this.round, season: this.season,
-      surprise: sp, placesByAge: cfg.placesByAge, avoid: this._lastAskOf || null });
+      surprise: sp, placesByAge: cfg.placesByAge, avoid: this._lastAskOf || null, avoidRounds: this._roundSigs || null });
+    (this._roundSigs = this._roundSigs || []).push(KH.Content.roundSig(this.cur));
     this._lastAskOf = this.cur.asks[this.cur.asks.length - 1];
     this.surprise = sp;
     this.ask = 0; this.asks = this.cur.asks.length; this.misses = 0; this.askMisses = 0; this.streak = 0; this._asked = false;
@@ -591,7 +598,7 @@
     var a = this._askObj(), f = this._answerF();
     this._setPhase('ask');
     this._asked = true;
-    this.askMisses = 0; this._lockUntil = -1; this._softN = 0;
+    this.askMisses = 0; this._lockUntil = -1; this._softN = 0; this._idleHintAt = -1;
     this._idleT = 0; this._idleGap = this.cfg.idleTime; this._idleN = 0;
     this._emit({ type: 'ask', ask: this.ask, asks: this.asks, promptKey: a.promptKey, params: a.params, answerId: f.home, friendId: f.id });
     if (this.surprise === 'critter' && !this._critterDone && this._critterAt < 0 && (this.ask === 1 || this.asks === 1)) {
@@ -1102,7 +1109,7 @@
         if (gone || this.stateTime >= cfg.leaveMax) {
           this.friends = []; this.places = [];
           this.round++;
-          var long = this.round >= cfg.chapterMinRounds && this.time - this.levelStartTime > cfg.chapterTimeLimit;
+          var long = this.round >= cfg.chapterMinRounds && this.time - this.levelStartTime > cfg.chapterTimeLimit + 0.05;   // + 0.05 s: never early on a frame-quantised clock
           if (this.round < this.roundsPerLevel && !long) this._beginRound();
           else { if (this.round < this.roundsPerLevel) this.roundsPerLevel = this.round; this._startTalk(); }   // a cut chapter: the HUD dots fill
         }
@@ -1160,6 +1167,7 @@
         break;
       }
       case 'ask': {
+        if (this._idleHintAt > 0 && this.time >= this._idleHintAt - 1e-9) { this._idleHintAt = -1; if (this.time - this._lastHintT >= cfg.hintCooldown + cfg.hintCooldownPad - 1e-9) this._doHint(true); }
         this._idleT += h;
         if (this._idleT >= this._idleGap - 1e-9) {
           this._idleT = 0;
@@ -1168,7 +1176,11 @@
           this._mood('think');
           var a = this._askObj();
           this._emit({ type: 'idle', n: this._idleN, promptKey: a.promptKey, params: a.params });
-          if (this._idleN >= cfg.idleHintFrom) this._doHint(true);
+          if (this._idleN >= cfg.idleHintFrom) {
+            // the idle hint respects the 6 s cooldown: inside it, it is deferred to the end of the cooldown (never lost)
+            if (this.time - this._lastHintT >= cfg.hintCooldown + cfg.hintCooldownPad) this._doHint(true);
+            else this._idleHintAt = this._lastHintT + cfg.hintCooldown + cfg.hintCooldownPad;
+          }
         }
         break;
       }
@@ -1176,7 +1188,7 @@
       case 'found': {
         var F = this._foundF;
         var clear = F && F.state !== 'jump' && F.state !== 'pop';
-        if (clear && this.phaseTime >= cfg.foundMin) {
+        if (clear && this.phaseTime >= (this.ask + 1 < this.asks ? cfg.foundMin : Math.max(cfg.foundMin, cfg.lastFoundMin))) {
           if (this.ask + 1 < this.asks) {
             this.ask++;
             if (this.surprise === 'swap' && !this._swapDone) this._startSwap();

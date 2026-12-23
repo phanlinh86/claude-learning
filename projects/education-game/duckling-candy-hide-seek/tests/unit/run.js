@@ -206,11 +206,20 @@ test('content: animals — by sound from round 2 at age ≥ 4 (about half), neve
   assert.ok(snd / all > 0.4 && snd / all < 0.6, 'sound share ' + snd / all);
 });
 
-test('content: shapes ≤ 4 each flag its own colour; initial: distinct initials while hidden (en leftover sheep / vi chó ok)', () => {
+test('content: shapes ≤ 4 flags in clash-free colours (distinct up to 3); initial: distinct initials while hidden (en leftover sheep / vi chó ok)', () => {
+  for (const age of [3, 4]) for (let s = 0; s < 400; s++) {
+    const r = C.makeRound('shapes', { age, lang: 'en', rng: new KH.RNG(s + 20000), roundIndex: s % 4 });
+    const cs = r.places.map(p => p.clue.color);
+    assert.ok(!C.clash(cs) && !cs.includes('pink'), 'colour-blind pair ' + cs.join('+'));
+    assert.strictEqual(new Set(cs).size, Math.min(3, cs.length));
+    for (const [x, y] of [['red', 'green'], ['blue', 'purple'], ['yellow', 'orange'], ['green', 'orange']]) assert.ok(!(cs.includes(x) && cs.includes(y)));
+  }
+  // validate() rejects a clashing flag round
+  const bad = C.makeRound('shapes', { age: 3, lang: 'en', rng: new KH.RNG(20039), roundIndex: 2 });
+  const b2 = J(bad); b2.places[0].clue.color = 'red'; b2.places[1].clue.color = 'green';
+  assert.ok(/clash/.test(C.validate(b2)));
   for (let s = 0; s < 200; s++) {
     const r = C.makeRound('shapes', { age: 4, lang: 'en', rng: new KH.RNG(s), roundIndex: 3 });
-    const cs = r.places.map(p => p.clue.color);
-    assert.strictEqual(new Set(cs).size, cs.length);
     assert.ok(r.places.every(p => C.SHAPES4.includes(p.clue.shape)));
     for (const lang of LANGS) {
       const q = C.makeRound('initial', { age: 6, lang, rng: new KH.RNG(s), roundIndex: s % 4 });
@@ -848,6 +857,93 @@ test('world: the place opens with a back-out overshoot (openK > 1, open clamped)
   const seq = []; run(w2, 0.3, () => seq.push(p2.open));
   for (let i = 1; i < seq.length; i++) assert.ok(seq[i] <= seq[i - 1] + 1e-12, 'closing is monotone');
   assert.ok(seq[seq.length - 1] === 0);
+});
+
+test('content + world: no identical rounds in a chapter (size at 3–4 included), over many seeds', () => {
+  for (const age of AGES) for (const topic of TOPICS) for (let s = 0; s < 60; s++) {
+    const sigs = [], rng = new KH.RNG(s * 31 + age);
+    for (let ri = 0; ri < 4; ri++) {
+      const r = C.makeRound(topic, { age, lang: 'en', rng, roundIndex: ri, avoidRounds: sigs.slice() });
+      const g = C.roundSig(r);
+      assert.ok(!sigs.includes(g), topic + ' age ' + age + ' seed ' + s + ' round ' + ri + ' repeats');
+      sigs.push(g);
+    }
+  }
+  // the world passes its chapter's rounds: replay whole sessions
+  for (const seed of [20367, 20368, 20369, 5, 6]) for (const age of [3, 4]) {
+    const w = mkWorld({ age, seed }), b = new KH.Bot(w, { skill: 0.9, seed }); let sigs = new Set(), lvl = -1, t = 0;
+    while (w.state !== 'sessionDone' && t < 900) {
+      b.step(1 / 30); w.update(1 / 30); t += 1 / 30;
+      for (const e of w.drainEvents()) if (e.type === 'round') {
+        if (w.level !== lvl) { lvl = w.level; sigs = new Set(); }
+        const g = C.roundSig(w.cur); assert.ok(!sigs.has(g), 'seed ' + seed + ' age ' + age + ' ch ' + lvl + ' round ' + e.round); sigs.add(g);
+      }
+    }
+  }
+});
+
+test('world: the idle hint waits for the 6 s hint cooldown (deferred, not lost); the 2nd-miss glow ignores it', () => {
+  const w = roundOf(mkWorld({ age: 4, seed: 41 }), 'colors', 3);
+  const hints = [];
+  // soft-tap glow at t0 (3 Pip taps), then wait for the idle nudges
+  const P = w.pipHit();
+  for (let i = 0; i < 3; i++) { w.pointerDown(P.x, P.y); w.pointerUp(P.x, P.y); }
+  let t0 = -1;
+  for (const e of w.drainEvents()) if (e.type === 'hint') t0 = w.time;
+  assert.ok(t0 >= 0, 'soft-tap hint');
+  w._lastHintT = w.time; w.placeById(w.answerId())._glowT = 0;   // glow ends at once; the cooldown stays
+  w._idleN = 1; w._idleT = w._idleGap - 1.0;                    // the 2nd idle comes 1 s later (inside the cooldown)
+  run(w, 8, () => { for (const e of w.drainEvents()) if (e.type === 'hint') hints.push(w.time); });
+  assert.ok(hints.length >= 1, 'the deferred idle hint comes');
+  assert.ok(hints[0] - t0 >= CFG.hintCooldown - 1e-6, 'gap ' + (hints[0] - t0).toFixed(2));
+  // 2nd miss: always (inside the cooldown too)
+  const w2 = roundOf(mkWorld({ age: 4, seed: 42 }), 'animals', 3);
+  w2._lastHintT = w2.time;
+  const wr = hiddenWrong(w2); let got = false;
+  tapPlace(w2, wr[0]); until(w2, () => w2.phase === 'ask' && !w2._locked() && w2.friendById(w2.placeById(wr[0]).friendId).state === 'hidden');
+  tapPlace(w2, wr[0]); until(w2, () => w2.phase === 'ask');
+  for (const e of w2.drainEvents()) if (e.type === 'hint') got = true;
+  assert.ok(got, '2nd miss glows inside the cooldown');
+});
+
+test('world: party bench — back row 0.75·seat higher, columns ≥ 0.75·seat apart, seats on screen, clear of Kem and the fountain', () => {
+  for (const v of VIEWPORTS) for (const age of AGES) {
+    const L = KH.World.computeLayout(v.W, v.H, v.ins, {}, age), s = L.seatSize, ins = L.ins;
+    const front = L.bench.slice(0, 3).map(b => b.x).sort((a, b) => a - b), back = L.bench.slice(3).map(b => b.x).sort((a, b) => a - b);
+    for (const row of [front, back]) for (let i = 1; i < row.length; i++) assert.ok(row[i] - row[i - 1] >= 0.75 * s - 1e-6, v.name + ' a' + age + ': columns ' + ((row[i] - row[i - 1]) / s).toFixed(2));
+    for (let i = 3; i < 6; i++) assert.ok(Math.abs((L.bench[0].y - L.bench[i].y) / s - 0.75) < 1e-6);
+    const pr = L.pip.x + L.pip.w / 2;
+    for (const B of L.bench) {
+      assert.ok(B.x - s / 2 >= Math.max(pr, ins.left) - 1e-6 && B.x + s / 2 <= L.camp.x - CFG.flameHalf * L.camp.w + 1e-6, v.name + ': seat x');
+      assert.ok(B.y - s >= ins.top && B.y <= L.H - ins.bottom, v.name + ': seat y');
+    }
+    assert.ok(s >= 0.55 * 0.7 * L.spotW, v.name + ' a' + age + ': seats not tiny ' + (s / L.spotW).toFixed(2));
+  }
+});
+
+test('layout: no two places overlap (e2e rule: x ranges ± w/2 and bands [peekY, y] both overlap > 2 px), ≥ 60 px, on screen — every chapter', () => {
+  const vps = [{ W: 852, H: 393, ins: { top: 0, right: 59, bottom: 21, left: 59 }, name: 'iPhone 852×393' }, { W: 1180, H: 820, ins: { top: 24, right: 0, bottom: 20, left: 0 }, name: 'iPad 1180×820' },
+    { W: 393, H: 852, ins: { top: 59, right: 0, bottom: 34, left: 0 }, name: 'iPhone 393×852' }, { W: 820, H: 1180, ins: { top: 24, right: 0, bottom: 20, left: 0 }, name: 'iPad 820×1180' }].concat(VIEWPORTS);
+  let n = 0;
+  for (const v of vps) for (const age of AGES) for (let np = 2; np <= 6; np++) for (let season = 0; season < 4; season++) for (let s = 0; s < 4; s++) {
+    const sz = v.W < 960 && v.H < 960 || v.W > 1600 || v.H > 1600 ? KH.World.logicalSize(v.W, v.H) : { W: v.W, H: v.H };
+    const k = sz.W / v.W, ins = v.ins ? { top: v.ins.top * k, right: v.ins.right * k, bottom: v.ins.bottom * k, left: v.ins.left * k } : null;
+    const w = new KH.World({ seed: 200 + s + np * 7, age, config: { surpriseTypes: [], placesByAge: { [age]: [np, np, np, np] } } });
+    w.setViewport(sz.W, sz.H, ins);
+    w.newSession(); w.levels = ['letters', 'letters', 'letters', 'letters']; w.startLevel(season); w.round = 3; w._beginRound();
+    const ps = w.places, L = w.layout;
+    for (const p of ps) {
+      assert.ok(p.w >= 60 && p.h >= 60, v.name + ': small ' + p.w.toFixed(0));
+      assert.ok(p.x - p.w / 2 >= -2 && p.x + p.w / 2 <= L.W + 2 && p.y <= L.H + 2, v.name + ': off screen');
+    }
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+      const A = ps[i], B = ps[j];
+      const ox = Math.min(A.x + A.w / 2, B.x + B.w / 2) - Math.max(A.x - A.w / 2, B.x - B.w / 2), oy = Math.min(A.y, B.y) - Math.max(A.peekY, B.peekY);
+      assert.ok(!(ox > 2 && oy > 2), v.name + ' a' + age + ' n' + np + ' t' + season + ' s' + s + ': ' + A.kind + '/' + B.kind + ' overlap ' + ox.toFixed(0) + '×' + oy.toFixed(0));
+    }
+    n++;
+  }
+  assert.ok(n > 3000);
 });
 
 test('weather: 4 times of day, hex ambient, 2.5 s crossfade, night fields, starry party ≤ 0.35, cap 120, deterministic', () => {

@@ -16,7 +16,7 @@ const box = (l, t, r, b) => ({ l, t, r, b });
 const inter = (A, B) => { const w = Math.min(A.r, B.r) - Math.max(A.l, B.l), h = Math.min(A.b, B.b) - Math.max(A.t, B.t); return w > 0 && h > 0 ? { w: r1(w), h: r1(h) } : null; };
 const fromRect = R => R ? box(R.x, R.y, R.x + R.w, R.y + R.h) : null;
 const read = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
-const SEASON = ['spring', 'summer', 'autumn', 'winter'];
+const SEASON = ['morning', 'noon', 'sunset', 'night'];
 
 const issues = [], hats = {}, hidStats = [], seatStats = [];
 const add = (sev, tag, msg) => issues.push({ sev, tag, msg });

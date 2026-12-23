@@ -1,4 +1,4 @@
-// Shared helpers for the visual QA of Pip's Camp Hide & Seek (Playwright, phone/tablet contexts, hand-stepped world).
+// Shared helpers for the visual QA of Kem's Candy Hide & Seek (Playwright, phone/tablet contexts, hand-stepped world).
 // The world is "frozen" by swapping world.update for a no-op (main.js keeps drawing and draining events); D.adv(s) steps it
 // by hand. D.toRound(level, topic, ri) plays real right answers (world.pointerDown/Up on placeHit) until round ri gathers.
 const { chromium } = require('playwright');
@@ -29,7 +29,7 @@ async function stop() { await browser.close(); srv.close(); }
 
 async function open(dev, q, opts = {}) {
   const d = DEV[dev];
-  const ctx = await browser.newContext({ viewport: d.viewport, deviceScaleFactor: d.dpr, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: d.viewport, deviceScaleFactor: +(process.env.DPR || 1), isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.on('pageerror', e => console.log('  pageerror', dev, String(e)));
   page.on('console', m => { if (m.type() === 'error') console.log('  console.error', dev, m.text()); });

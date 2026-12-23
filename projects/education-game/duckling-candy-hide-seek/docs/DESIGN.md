@@ -258,7 +258,7 @@ levelDone | sessionDone`, plus:
 - **party** (≈ 2.2 s): event `roundDone {round, stars, misses}` (3 / 2 / 1 stars for 0 / 1 / ≥ 2 misses); the seated friends do a
   little dance (hop in place, staggered), Pip `cheer`, the fire flares. Then the friends `leave` (hop off to the right) and the
   next round starts (`gather`).
-- Chapter: 4 rounds (time limit 80 s after ≥ 3 rounds → Talk), Talk time, `levelDone`, next chapter = next season (places
+- Chapter: 4 rounds (time limit 75 s after ≥ 3 rounds → Talk; candy QA pass), Talk time, `levelDone`, next chapter = next season (places
   of the new season's kinds).
 - Surprise (one round per chapter, rotating): `swap` — after the first find, two still-hidden friends pop up, hop across to each
   other's place (crossing arcs, 0.9 s, event `swap {a, b}`) and hide again, then the next ask; `critter` — once during the round

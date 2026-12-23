@@ -1,17 +1,19 @@
-# Pip's Camp Hide & Seek · Cáo Pip Chơi Trốn Tìm
+# Kem's Candy Hide & Seek · Vịt Kem Trốn Tìm Ở Làng Kẹo
 
-A learning game for children aged 3–7 (default 4). Pip, a baby fox in a teal camping bandana, plays hide-and-seek with
-the animal friends at a mountain campsite. Pip covers both eyes and counts "One… two… three!" while the friends scamper
-behind bushes, tents, leaf piles and snowmen. A clue always peeks out: a woolly hat, a flag with a shape, a sign with
-stars, a pair of ears. Pip asks "Where is the friend in the RED hat?" and the child taps a hiding place: it rustles open
-and — boo! — a friend pops up. The right friend jumps out and hops to the campfire bench; a wrong one giggles, says
-what it has, and ducks back down. Find everybody and the campfire flares for a little dance. The campsite changes from
-spring blossoms to summer tents, autumn leaves and winter snow, and the session ends with a winter-night campfire party.
+A learning game for children aged 3–7 (default 4). Kem, a little cream-white duckling in a teal knitted scarf, plays
+hide-and-seek with the animal friends in a candy village. Kem covers her eyes with her wings and counts "One… two…
+three!" while the friends scamper behind giant gumdrops, cupcakes, cake slices, marshmallow stacks, chocolate walls,
+cookie fences, gingerbread huts and cotton-candy trees. A clue always peeks out: a party hat, a flag on a candy-cane
+stick, a cookie sign with stars, a pair of ears. Kem asks "Where is the friend in the RED party hat?" and the child taps
+a hiding place: the gumdrop squishes, the cupcake top lifts like a lid, the hut door swings — and boo! a friend pops up.
+The right friend hops to the gingerbread bench and the fountain bursts rainbow sprinkles; a wrong one giggles, says what
+it has, and ducks back down. The village goes from a misty pink morning to noon, a cotton-candy sunset and a starry
+night with glowing lollipop lamps, and the session ends with a starry-night candy party.
 
-Made on 2026-11-03 with `/build-education-game random 4`. Mechanic family *seek*: tap a hiding place to peek and read a
-partial clue. No dragging into containers, no popping, no card grid, no flying, so it plays differently from the last games.
+Made on 2026-12-23 with `/build-education-game random 4` (forked from `../duckling-candy-hide-seek/`). Mechanic family
+*seek*: tap a hiding place to peek and read a partial clue — a different gesture and reward from yesterday's rocket flights.
 
-**Play:** https://phanlinh86.github.io/claude-learning/projects/education-game/fox-camp-hide-seek/game/
+**Play:** https://phanlinh86.github.io/claude-learning/projects/education-game/duckling-candy-hide-seek/game/
 
 ## On iPhone / iPad
 1. Open the link in Safari and tap once (iOS only allows sound after the first tap).
@@ -21,16 +23,16 @@ partial clue. No dragging into containers, no popping, no card grid, no flying, 
 
 ## For parents
 Hold ⚙ on the title screen for 2 seconds: age (3, 4, 5, 6, 7+), language, child's name, volume, sound effects, music,
-Pip's voice, answering by talking. No losing, no timers. After two misses the right hiding place glows. Nothing leaves
+Kem's voice, answering by talking. No losing, no timers. After two misses the right hiding place glows. Nothing leaves
 the device. If nobody taps for about two minutes the game pauses itself.
 
-Topics (four per session, one per season, rotating): colours (hats), shapes (flags), counting (signs with stars; a
+Topics (four per session, one per time of day, rotating): colours (party hats), shapes (flags), counting (cookie signs with stars; a
 count-up round finds 1, 2, 3…), animals by their ears and sounds ("Who says moo?"), big & small (age 3); capital letters
 (5); small letters, first letters, adding (6); taking away, odd & even (7+).
 
 ## Develop
 ```bash
-cd projects/education-game/fox-camp-hide-seek
+cd projects/education-game/duckling-candy-hide-seek
 python3 -m http.server -d game 8000        # then open http://localhost:8000
 node tests/unit/run.js                     # mechanics unit tests
 node tests/unit/i18n_voice.test.js         # language + voice tests

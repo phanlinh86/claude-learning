@@ -158,6 +158,11 @@
   function cLetter(L) { return C('badge', L, 'letter', L, { text: L }); }
   function cNumber(n) { return C('badge', n, 'number', n, { n: n, text: String(n) }); }
   /** Identity of a clue (distinctness, "same value twice in a row"). */
+  /** Identity of a round: topic + every friend with its clue + the asked clues in order (two equal sigs = the same round). */
+  function roundSig(r) {
+    return r.topic + '|' + r.places.map(function (p) { return p.friend + ':' + clueKey(p.clue); }).sort().join(',') + '|' +
+      r.asks.map(function (a) { return clueKey(r.places[a.answer].clue); }).join(',');
+  }
   function clueKey(c) { return [c.kind, c.value, c.color || '', c.shape || '', c.animal || ''].join('|'); }
 
   function placesFor(topic, age, ri, tbl) {
@@ -201,6 +206,8 @@
       err = validate(r);
       // never open a round with the question that closed the previous one (o.avoid = that ask)
       if (!err && av && attempt < 39 && r.asks[0].promptKey + JSON.stringify(r.asks[0].params) === av) { err = 'repeats the previous ask'; continue; }
+      // never repeat a round of this chapter (o.avoidRounds = roundSig of the chapter's earlier rounds)
+      if (!err && o.avoidRounds && attempt < 39 && o.avoidRounds.indexOf(roundSig(r)) >= 0) { err = 'repeats an earlier round'; continue; }
       if (!err) break;
     }
     if (err) throw new Error('KH.Content: invalid round (' + topic + ', age ' + age + '): ' + err);
@@ -234,8 +241,10 @@
         break;
       }
       case 'shapes': {
-        var sp = rng.shuffle(shapesFor(age)), cols = rng.shuffle(COLORS.slice());
-        for (i = 0; i < n; i++) clues.push(cFlag(sp[i], age <= 4 ? cols[i] : rng.pick(COLORS5)));
+        // below age 5 the flag colours come from one clash-free set (≤ 3 colours, colour-blind pairs never together);
+        // with 4 flags one colour repeats (the shape is the answer, never the colour)
+        var sp = rng.shuffle(shapesFor(age)), cols = age < COLOR_SAFE_BELOW ? rng.shuffle(rng.pick(SAFE_SETS).slice()) : null;
+        for (i = 0; i < n; i++) clues.push(cFlag(sp[i], cols ? cols[i % cols.length] : rng.pick(COLORS5)));
         friends = friendsFor(rng, n, []);
         break;
       }
@@ -417,9 +426,10 @@
       var cs = r.places.map(function (x) { return x.clue.color; });
       if (clash(cs) || cs.indexOf('pink') >= 0) return 'colour clash ' + cs.join('+');
     }
-    if (r.topic === 'shapes' && r.age <= 4) {
-      var sc = r.places.map(function (x) { return x.clue.color; });
-      if (sc.some(function (c2, q) { return sc.indexOf(c2) !== q; })) return 'flag colours repeat below age 5';
+    if (r.topic === 'shapes' && r.age < COLOR_SAFE_BELOW) {
+      var sc = r.places.map(function (x) { return x.clue.color; }), su = sc.filter(function (c2, q) { return sc.indexOf(c2) === q; });
+      if (clash(sc) || sc.indexOf('pink') >= 0) return 'flag colour clash ' + sc.join('+');
+      if (su.length < Math.min(sc.length, SAFE_MAX)) return 'flag colours repeat below age 5';
     }
     // every ask: exactly one match among the places still hidden, and that is its answer
     var found = [], prevKey = null;
@@ -546,7 +556,7 @@
     TOPICS: ALL_TOPICS, DIFFICULTY: DIFFICULTY, COLORS: COLORS, COLORS5: COLORS5, SHAPES: KH.SHAPES, SHAPES4: SHAPES4,
     ANIMALS: KH.ANIMALS, PLACES: PLACES, MAX_PLACES: MAX_PLACES, COUNT_RANGE: COUNT_RANGE, SMALL_SCALE: SMALL_SCALE,
     LETTER_POOL: LETTER_POOL, CLASH: CLASH, SAFE_SETS: SAFE_SETS, COLOR_SAFE_BELOW: COLOR_SAFE_BELOW, CLUE_OF: CLUE_OF,
-    SEASON_SPOTS: KH.SEASON_SPOTS, TIMES: KH.TIMES, ageOf: ageOf, clash: clash, safeSetsOf: safeSetsOf, shapesFor: shapesFor,
+    SEASON_SPOTS: KH.SEASON_SPOTS, TIMES: KH.TIMES, roundSig: roundSig, ageOf: ageOf, clash: clash, safeSetsOf: safeSetsOf, shapesFor: shapesFor,
     initialsOf: initialsOf, parityOf: parityOf
   };
 })(window.KH = window.KH || {});
