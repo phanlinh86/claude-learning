@@ -1,0 +1,16 @@
+{
+  "name": "Kem's Candy Hide & Seek · Vịt Kem Trốn Tìm Làng Kẹo",
+  "short_name": "Hide & Seek",
+  "description": "Play hide-and-seek with Kem the duckling in a candy village: colours, shapes, counting and animals. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#FAD9E2",
+  "theme_color": "#FAD9E2",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
