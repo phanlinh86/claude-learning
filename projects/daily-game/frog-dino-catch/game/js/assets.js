@@ -3,33 +3,34 @@
 (function (PD) {
   'use strict';
   const SEASONS = ['sunny', 'rain', 'wind', 'snow'];   // weather levels (kept the name SEASONS for the shared helpers)
-  const LAYERS = ['sky', 'islands', 'clouds', 'waves', 'ground'];
+  const LAYERS = ['sky', 'hills', 'clouds', 'reeds', 'ground'];
   const D = 'assets/default/';
   const files = {};
-  ['icon', 'basket', 'basket_front', 'chest', 'spring', 'pennant', 'heart_full', 'heart_empty', 'coconut', 'coconut_2',
-    'ship', 'ship_fire', 'xmark', 'coin_silver', 'coin_copper', 'coin_green', 'coin_gold']
+  ['icon', 'basket', 'basket_front', 'nest', 'lilypad', 'windsock', 'heart_full', 'heart_empty', 'pinecone', 'pinecone_2',
+    'mama', 'mama_hup', 'mama_step', 'footprint', 'egg_blue', 'egg_coral', 'egg_mint', 'egg_gold',
+    'sprout_idle', 'sprout_walk', 'sprout_catch']
     .forEach(k => { files[k] = D + k + '.svg'; });
-  ['idle', 'happy', 'dizzy', 'hop'].forEach(f => { files['rivet_' + f] = D + 'rivet_' + f + '.svg'; });
-  ['sparkle', 'twinkle', 'puff', 'rain', 'splash', 'snowflake', 'streak', 'leaf', 'dizzy', 'mote', 'sand']
+  ['idle', 'happy', 'dizzy', 'hop'].forEach(f => { files['pebble_' + f] = D + 'pebble_' + f + '.svg'; });
+  ['sparkle', 'twinkle', 'puff', 'rain', 'splash', 'snowflake', 'streak', 'leaf', 'petal', 'dizzy', 'mote', 'sand']
     .forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
   SEASONS.forEach(s => LAYERS.forEach(l => { files[s + '_' + l] = D + 'zones/' + s + '/' + l + '.svg'; }));
-  const LAYER_SIZE = { sky: [960, 540], islands: [960, 540], clouds: [960, 220], waves: [960, 80], ground: [960, 540] };
+  const LAYER_SIZE = { sky: [960, 540], hills: [960, 540], clouds: [960, 220], reeds: [960, 80], ground: [960, 540] };
   /* fallback palette (zones/palette.json overrides it when present) */
   const PALETTE = {
-    sunny: { banner: '#2f8fc8', accent: '#ffc93c', hud: '#24678e', sky: '#94cbdc' },
-    rain: { banner: '#6c6aa6', accent: '#9fd6ff', hud: '#4a4a78', sky: '#9ca4b3' },
-    wind: { banner: '#e07a58', accent: '#2fa6aa', hud: '#2c7880', sky: '#a0c4b6' },
-    snow: { banner: '#5a49a8', accent: '#ffd970', hud: '#262a5e', sky: '#585892' }
+    sunny: { banner: '#d9668f', accent: '#ffe08a', hud: '#4e7f9e', sky: '#bbcfd3' },
+    rain: { banner: '#3f7f7a', accent: '#f4c96a', hud: '#3f5b60', sky: '#9aaaa6' },
+    wind: { banner: '#c8603a', accent: '#ffe2a8', hud: '#7a4a3a', sky: '#d6b89e' },
+    snow: { banner: '#5a49a8', accent: '#cfe0ff', hud: '#2e2c62', sky: '#8c88b2' }
   };
 
   const SLOTS = [
-    { id: 'hero', name: 'Rivet', kind: 'char', box: [96, 80] },
-    { id: 'star', name: 'Coin', kind: 'char', box: [32, 32] },
-    { id: 'puff', name: 'Coconut', kind: 'char', box: [46, 40] },
-    { id: 'bg_sunny', name: 'Sunny Cove', kind: 'bg', season: 0 },
-    { id: 'bg_rain', name: 'Rainy Harbour', kind: 'bg', season: 1 },
-    { id: 'bg_wind', name: 'Windy Point', kind: 'bg', season: 2 },
-    { id: 'bg_snow', name: 'Snowy Bay', kind: 'bg', season: 3 }
+    { id: 'hero', name: 'Pebble', kind: 'char', box: [96, 80] },
+    { id: 'star', name: 'Egg', kind: 'char', box: [32, 32] },
+    { id: 'puff', name: 'Pinecone', kind: 'char', box: [46, 40] },
+    { id: 'bg_sunny', name: 'Spring Blossom', kind: 'bg', season: 0 },
+    { id: 'bg_rain', name: 'Summer Showers', kind: 'bg', season: 1 },
+    { id: 'bg_wind', name: 'Autumn Breeze', kind: 'bg', season: 2 },
+    { id: 'bg_snow', name: 'Winter Snow', kind: 'bg', season: 3 }
   ];
 
   function loadImage(src) {

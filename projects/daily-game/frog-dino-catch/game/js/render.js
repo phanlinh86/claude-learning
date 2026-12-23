@@ -1,36 +1,37 @@
 /* PD.Renderer — mobile-first: the canvas fills the screen in portrait and landscape (logical VW×VH, see
- * resize()). The 960×540 "scene" (sea + pirate ship behind, beach floor at y 492) is bottom-anchored and centred
- * inside it; the sky, cloud strips, waves and beach are extended to the sides / top, and the HUD is laid out in
- * screen space around the safe-area insets (notch, home bar).
- * Draw order (DESIGN §2): sky + sea → islands → drifting clouds → back particles → ship → waves → beach →
- * X marks → shadow → items on the sand → items in the air → Rivet + basket → caught items → basket front → front particles →
- * fx → HUD → level banner. Performance rules from the sister games apply (pixel-exact layer blits, interpolation,
- * cached gradients, pre-warm, capped backing store, adaptive quality). */
+ * resize()). The 960×540 "scene" (far bank with Mama Hadro, the stream, the meadow floor at y 492) is bottom-anchored
+ * and centred inside it; the sky, cloud strips, reeds and meadow are extended to the sides / top, and the HUD is laid
+ * out in screen space around the safe-area insets (notch, home bar).
+ * Draw order (DESIGN §2): sky + stream → hills → drifting clouds → back particles → Mama → reeds → meadow →
+ * footprints → shadow → items on the grass → items in the air → Sprout → Pebble + basket → caught items → basket front →
+ * front particles → fx → HUD → level banner. Performance rules from the sister games apply (pixel-exact layer blits,
+ * interpolation, cached gradients, pre-warm, capped backing store, adaptive quality). */
 (function (PD) {
   'use strict';
   const W = 960, H = 540;   // the scene (all gameplay coordinates); the canvas is this.VW × this.VH
   const ZONE_INFO = [
-    { key: 'sunny', name: 'Sunny Cove', color: '#2f8fc8', dark: '#17496b', hint: 'Watch the X: catch the coins!' },
-    { key: 'rain', name: 'Rainy Harbour', color: '#6c6aa6', dark: '#33325f', hint: 'Wet coins fall faster. Dodge the coconuts!' },
-    { key: 'wind', name: 'Windy Point', color: '#e07a58', dark: '#7a3a24', hint: 'Whoosh! Gusts push the coins: follow the X' },
-    { key: 'snow', name: 'Snowy Bay', color: '#5a49a8', dark: '#2a2058', hint: 'Frosty sand: Rivet slides!' }
+    { key: 'sunny', name: 'Spring Blossom', color: '#d9668f', dark: '#6e2a45', hint: 'Watch the footprint: catch the eggs!' },
+    { key: 'rain', name: 'Summer Showers', color: '#3f7f7a', dark: '#1d4441', hint: 'Wet eggs fall faster. Dodge the pinecones!' },
+    { key: 'wind', name: 'Autumn Breeze', color: '#c8603a', dark: '#6b2c14', hint: 'Whoosh! Gusts push the eggs: follow the footprint' },
+    { key: 'snow', name: 'Winter Snow', color: '#5a49a8', dark: '#2a2058', hint: 'Frosty grass: Pebble slides!' }
   ];
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const lerp = (a, b, t) => a + (b - a) * t;
   const easeOutBack = t => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
-  const SH_W = 96, SH_H = 80, SK = 0.8;                 // Rivet drawn size; viewBox (120×100) → drawn scale
+  const SH_W = 96, SH_H = 80, SK = 0.8;                 // Pebble drawn size; viewBox (120×100) → drawn scale
   const SH_ANCHOR = [60 * SK, 58 * SK];                 // body centre inside the drawn sprite
-  const NOZZLE = [0, (94 - 58) * SK];                   // Rivet's spring feet relative to the body centre (sand puffs)
+  const NOZZLE = [0, (94 - 58) * SK];                   // Pebble's feet relative to the body centre (sand puffs)
   const FRAME = { idle: 'idle', happy: 'happy', zap: 'dizzy', jet: 'hop' };   // world frame → sprite
-  const SHIP_W = 180, SHIP_H = 150, SHIP_K = 0.75;      // ship drawn size; viewBox 240×200, waterline centre (120,160)
+  const SHIP_W = 180, SHIP_H = 150, SHIP_K = 0.75;      // Mama drawn size; viewBox 240×200, feet centre (120,172)
+  const SP_W = 112, SP_H = 96, SP_K = 0.8;              // Sprout drawn size; viewBox 140×120, body centre (60,75)
   const XM_W = 52, XM_H = 26, MARK_Y = 478;
   const BK_W = 52, BK_H = 39, BK = 0.65;                // basket drawn size; viewBox (80×60) → drawn scale
   const BK_RIM = [40 * BK, 14 * BK];                    // rim centre inside the drawn basket
   const STAR = 32, GOLD = 44, PUFF_W = 46, PUFF_H = 40;
-  const STAR_KEYS = ['coin_silver', 'coin_copper', 'coin_green'];
-  const STAR_COLORS = ['#8fa3b5', '#ee9a5e', '#4fcf9b'];
+  const STAR_KEYS = ['egg_blue', 'egg_coral', 'egg_mint'];
+  const STAR_COLORS = ['#2c74b8', '#ff8b77', '#16a46e'];
   const GOLD_COLOR = '#ffc727';
 
   class Renderer {
@@ -53,7 +54,7 @@
 
     /* Logical canvas size by aspect (education-game rule, adapted to a side-view scene):
      *  landscape ≥ 16:9 → height 540, width up to 1280 (iPhone ≈ 1170);  4:3-ish landscape → width 960, taller sky (iPad 960×720);
-     *  portrait → width 560 (scene cropped to its middle 560 px so Rivet stays big on a phone), height up to 1600 (sky above).
+     *  portrait → width 560 (scene cropped to its middle 560 px so Pebble stays big on a phone), height up to 1600 (sky above).
      *  Beyond the clamps the canvas letter-boxes. insets = safe-area insets in CSS px (from #safeProbe). */
     static computeView(vw, vh, insetsCss) {
       const ar = vw / Math.max(1, vh);
@@ -89,11 +90,11 @@
       const hud = document.getElementById('hud'), toast = document.getElementById('toast'), act = document.getElementById('btnAction');
       if (hud) { hud.style.top = (v.top + (I.top + 14) * S) + 'px'; hud.style.right = (v.left + (I.right + 14) * S) + 'px'; }
       if (toast) toast.style.bottom = (v.top + (I.bottom + 30) * S) + 'px';
-      // visible part of the scene and the beach Rivet may use on this screen
+      // visible part of the scene and the meadow Pebble may use on this screen
       const visL = -this.SX + I.left, visR = this.VW - this.SX - I.right;
       let playMin = Math.max(70, visL + 50), playMax = Math.min(890, visR - 50);
       // on-screen spring (Spring Hop) button (touch): in the empty sky when there is room above the scene (portrait, iPad),
-      // otherwise bottom-right, and then Rivet's range stops short of it so the button never covers him
+      // otherwise bottom-right, and then Pebble's range stops short of it so the button never covers him
       const B = Math.max(100, 66 / S);   // ≥ 66 CSS px: a small child's thumb
       let ab = null;
       if (this.SY >= 150) ab = { x: this.VW - I.right - 20 - B, y: Math.max(I.top + 150, this.SY - B - 68), w: B, h: B, place: 'sky' };
@@ -132,7 +133,7 @@
       return p && p.banner ? Object.assign({}, zi, { color: p.banner }) : zi;
     }
 
-    /* Rivet's feet in scene coordinates (also used by main.js to emit the weather's sand puffs). */
+    /* Pebble's feet in scene coordinates (also used by main.js to emit the weather's sand puffs). */
     nozzle(s) {
       const f = s.face < 0 ? -1 : 1, t = s.tilt || 0, ct = Math.cos(t), st = Math.sin(t);
       const lx = NOZZLE[0] * f, ly = NOZZLE[1];
@@ -149,10 +150,10 @@
             this.ring(e.x, e.y, gold ? '#ffe14d' : '#ffffff', gold ? 0.6 : 0.35, gold);
             this.sparks(e.x, e.y - 4, gold ? 16 : 7, col);
             if (gold) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, sp = 110 + Math.random() * 80; this.fx.push({ k: 'sprite', spr: 'p_sparkle', x: e.x, y: e.y - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, g: 160, life: -i * 0.01, max: 0.8, size: 12 + Math.random() * 8, rot: 0, vr: 4 }); }
-            // "+N" popup behind Rivet's back (his face is on the side he is looking at)
+            // "+N" popup behind Pebble's back (his face is on the side he is looking at)
             const f = s && s.face < 0 ? -1 : 1, px = clamp(e.x - f * 34, 40, 920);
             this.texts.push({ text: '+' + e.points, x: px, y: e.y - 44, life: 0, max: 0.9, size: gold ? 30 : 20 + 3 * Math.min(3, e.mult || 1), color: gold || (e.mult || 1) >= 3 ? '#ffe14d' : '#ffffff' });
-            if (gold) this.texts.push({ text: 'GOLDEN DOUBLOON!', x: 480, y: 168, life: 0, max: 1.2, size: 34, color: '#ffe14d', big: true });
+            if (gold) this.texts.push({ text: 'GOLDEN EGG!', x: 480, y: 168, life: 0, max: 1.2, size: 34, color: '#ffe14d', big: true });
             break;
           }
           case 'multup':
@@ -170,6 +171,19 @@
             this.sparks(e.x, e.y, 8, '#fff27a');
             break;
           case 'pop': this.puffs(e.x, e.y, 5, '#e8d3a2'); break;
+          case 'helper':
+            this.texts.push({ text: 'Sprout is here to help!', x: 480, y: 150, life: 0, max: 1.6, size: 30, color: '#ffe066', big: true });
+            break;
+          case 'helpercatch': {
+            const gold = e.kind === 'gold';
+            this.ring(e.x, e.y, gold ? '#ffe14d' : '#ffffff', gold ? 0.6 : 0.35, gold);
+            this.sparks(e.x, e.y - 4, gold ? 14 : 7, gold ? GOLD_COLOR : '#fff6c0');
+            this.texts.push({ text: '+' + e.points, x: clamp(e.x, 40, 920), y: e.y - 40, life: 0, max: 0.9, size: gold ? 28 : 20 + 3 * Math.min(3, e.mult || 1), color: '#ffe066' });
+            if (gold) this.texts.push({ text: 'GOLDEN EGG!', x: 480, y: 168, life: 0, max: 1.2, size: 34, color: '#ffe14d', big: true });
+            break;
+          }
+          case 'helperbounce': this.puffs(e.x, e.y, 5, '#cfe8a8'); this.texts.push({ text: 'Boing!', x: clamp(e.x, 80, 880), y: e.y - 40, life: 0, max: 0.8, size: 22, color: '#ffffff' }); break;
+          case 'helperleave': this.texts.push({ text: 'Bye, Sprout!', x: clamp(e.x, 90, 870), y: 360, life: 0, max: 1.1, size: 20, color: '#fff3c4' }); break;
           case 'fire': { this.ring(e.x, e.y, '#fff3d0', 0.3, false); this.puffs(e.x, e.y, 5, '#f4efe6'); if (this.world && this.world.ship) this._shipKick = 1; break; }
           case 'heal': this.texts.push({ text: '+1 heart', x: 110, y: 90, life: 0, max: 1.4, size: 22, color: '#ff8fae' }); break;
           case 'puffland': this.puffs(e.x, e.y, 6, '#e8d3a2'); break;
@@ -178,11 +192,11 @@
           case 'jetcharged': this._jetPop = 1; break;
           case 'gust': this._gustPop = 1; break;
           case 'jarfull':
-            this.texts.push({ text: 'Treasure chest full!', x: 480, y: 190, life: 0, max: 1.6, size: 40, color: '#ffe14d', big: true });
+            this.texts.push({ text: 'The new nest is full!', x: 480, y: 190, life: 0, max: 1.6, size: 40, color: '#ffe14d', big: true });
             this._jarPop = 1;
             break;
           case 'cleared':
-            this.texts.push({ text: 'Level clear!', x: 480, y: 240, life: 0, max: 2.2, size: 46, color: '#ffe14d', big: true });
+            this.texts.push({ text: 'Season clear!', x: 480, y: 240, life: 0, max: 2.2, size: 46, color: '#ffe14d', big: true });
             if (e.bonus) this.texts.push({ text: 'Heart bonus +' + e.bonus, x: 480, y: 292, life: 0, max: 2.2, size: 24, color: '#ffffff', big: true });
             for (let i = 0; i < 30; i++) { const a = Math.random() * TAU, sp = 120 + Math.random() * 220; this.fx.push({ k: 'sprite', spr: 'p_sparkle', x: 480, y: 230, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, g: 200, life: -i * 0.015, max: 1.4, size: 14 + Math.random() * 12, rot: 0, vr: 3 }); }
             break;
@@ -212,7 +226,7 @@
       const wx = w && w.wind && this.vis.cur === 2 ? (w.wind.x || 0) : 0;
       this._cloudOff += (6 + wx * 0.25) * dt;
       this._waveOff += (9 + wx * 0.05) * dt;
-      // golden doubloons leave a sparkle trail
+      // golden eggs leave a sparkle trail
       if (w && w.items) {
         this._trailAcc += dt;
         if (this._trailAcc > 0.06) {
@@ -267,11 +281,11 @@
     customBg(slot, alpha) {
       const c = PD.Assets.custom[slot]; if (!c) return false;
       const g = this.ctx, VW = this.VW, VH = this.VH, k = Math.max(VW / c.width, VH / c.height), dw = c.width * k, dh = c.height * k;
-      return this.customBgTall(slot, c, alpha);   // the photo is the sky; the sea, waves and beach stay
+      return this.customBgTall(slot, c, alpha);   // the photo is the sky; Mama, the reeds and the meadow stay
       this.screenOn();
       g.globalAlpha = alpha;
       g.drawImage(PD.Assets.sprite('custom:' + slot, dw, dh), (VW - dw) / 2, (VH - dh) / 2, dw, dh);
-      g.fillStyle = 'rgba(255,248,240,0.25)'; g.fillRect(0, 0, VW, VH);   // soften so Rivet and the coins stay readable
+      g.fillStyle = 'rgba(255,248,240,0.25)'; g.fillRect(0, 0, VW, VH);   // soften so Pebble and the eggs stay readable
       g.globalAlpha = 1;
       this.sceneOn();
       return true;
@@ -349,7 +363,7 @@
       this._ext.set(key, c);
       return c;
     }
-    /* sky + sea + far islands + drifting clouds (or the player's own background) */
+    /* sky + stream + far hills + drifting clouds (or the player's own background) */
     backdrop(b, alpha) {
       const n = PD.Assets.SEASONS[b], g = this.ctx;
       if (this.customBg('bg_' + n, alpha)) return;
@@ -358,8 +372,8 @@
       if (ext) { g.setTransform(1, 0, 0, 1, this._shx, this._shy); if (alpha < 1) g.globalAlpha = alpha; g.drawImage(ext, 0, 0); g.globalAlpha = 1; }
       else { const p = PD.Assets.palette[n]; g.fillStyle = (p && p.sky) || '#9fd8f5'; g.fillRect(0, 0, this.VW, this.VH); }
       this.sceneOn();
-      // far islands on the horizon (1:1 blit, centred; on wide screens the sea simply continues to the sides)
-      this.layer(n + '_islands', alpha, 0, 0);
+      // far hills (1:1 blit, centred; on wide screens the bank and stream simply continue to the sides)
+      this.layer(n + '_hills', alpha, 0, 0);
       // drifting cloud strip at y 40, tiled across the visible width; portrait gets fainter strips higher up
       const cs = PD.Assets.sprite(n + '_clouds', W, 220);
       if (cs) for (let k = 0; k < 8; k++) {
@@ -369,33 +383,51 @@
         this.tiled(cs, y, this._cloudOff * (k === 0 ? 1 : 0.6 + 0.1 * k) + 377 * k, a);
       }
     }
-    /* Foreground wave band (tileable) at y 300 → 380, over the ship's hull, scrolling slowly. */
+    /* Reeds band on the far bank (tileable) at y 300 → 380, over Mama's feet, drifting very slowly. */
     waves(z, alpha) {
       if (alpha <= 0) return;
-      const spr = PD.Assets.sprite(PD.Assets.SEASONS[z] + '_waves', W, 80);
+      const spr = PD.Assets.sprite(PD.Assets.SEASONS[z] + '_reeds', W, 80);
       if (spr) this.tiled(spr, 300, this._waveOff, alpha);
     }
-    /* The friendly pirate ship: waterline centre (ship.x, ship.y) + bob/roll; mirrored when sailing left (a quick
-       squash-turn through ship.turn); fire frame while aiming / just fired; recoil kicks it away from the beach. */
+    /* Mama Hadro: feet centre (ship.x, ship.y); body offset ship.bodyDY (gait bob + crouch + little hop, + = down) and
+       a slight sway (roll); mirrored when walking left (a quick squash-turn through ship.turn). Frames: crouched 'hup'
+       during the telegraph, otherwise the two walk frames by stride. */
     drawShip() {
       const w = this.world, sh = w && w.ship, A = PD.Assets;
       if (!sh) return;
-      const g = this.ctx, fire = (sh.aim || 0) > 0.55 || (sh.recoil || 0) > 0.25;
-      const spr = A.sprite(fire ? 'ship_fire' : 'ship', SHIP_W, SHIP_H) || A.sprite('ship', SHIP_W, SHIP_H);
+      const g = this.ctx;
+      const key = (sh.crouch || 0) > 0.5 ? 'mama_hup' : ((sh.stride || 0) < 0.5 || !(sh.gait > 0.15) ? 'mama' : 'mama_step');
+      const spr = A.sprite(key, SHIP_W, SHIP_H) || A.sprite('mama', SHIP_W, SHIP_H);
       if (!spr) return;
       const turn = sh.turn != null ? sh.turn : (sh.dir || 1), fx = Math.abs(turn) < 0.35 ? 0.35 * (turn < 0 ? -1 : 1) : turn;
-      const x = sh.x - (sh.recoil || 0) * 5 * (sh.dir || 1), y = (sh.y || 318) + (sh.bob || 0);
-      g.save(); g.translate(x, y); g.rotate((sh.roll || 0) + (sh.recoil || 0) * 0.03 * -(sh.dir || 1));
+      const dy = sh.bodyDY != null ? sh.bodyDY : (sh.bob || 0);
+      // soft shadow on the far bank (stays on the ground while she bounces)
+      g.fillStyle = 'rgba(40,50,40,0.16)'; g.beginPath(); g.ellipse(sh.x, (sh.y || 318) + 2, 62, 7, 0, 0, TAU); g.fill();
+      g.save(); g.translate(sh.x, (sh.y || 318) + dy); g.rotate(sh.roll || 0);
       g.scale(fx, 1);
-      g.drawImage(spr, -120 * SHIP_K, -160 * SHIP_K, SHIP_W, SHIP_H);
+      g.drawImage(spr, -120 * SHIP_K, -172 * SHIP_K, SHIP_W, SHIP_H);
       g.restore();
-      // aim telegraph: a warm glow at the muzzle that grows while the cannon gets ready
+      // telegraph: a warm glow over the nest that grows while she gets ready to bounce the egg out
       if ((sh.aim || 0) > 0.02 && sh.muzzleX != null) {
-        g.globalAlpha = 0.25 + 0.55 * sh.aim; g.fillStyle = this.glow('rgba(255,190,80,0.8)');
-        const r = 8 + 14 * sh.aim * (0.85 + 0.15 * Math.sin(this.time * 18));
-        g.save(); g.translate(sh.muzzleX, sh.muzzleY + (sh.bob || 0)); g.scale(r, r); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore();
+        g.globalAlpha = 0.2 + 0.45 * sh.aim; g.fillStyle = this.glow('rgba(255,236,150,0.8)');
+        const r = 10 + 14 * sh.aim * (0.85 + 0.15 * Math.sin(this.time * 18));
+        g.save(); g.translate(sh.muzzleX, sh.muzzleY + dy); g.scale(r, r); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore();
         g.globalAlpha = 1;
       }
+    }
+    /* Sprout the baby long-neck (the helper): body centre (helper.x, helper.y), mirrored by face; her caught eggs ride
+       in the leaf basket in her mouth (rim at helper.rimX/rimY). */
+    drawSprout() {
+      const w = this.world, H = w && w.helper, A = PD.Assets;
+      if (!H || !H.on) return;
+      const g = this.ctx, face = H.face < 0 ? -1 : 1;
+      const walking = Math.abs(H.vx || 0) > 12;
+      const key = H.frame === 'catch' ? 'sprout_catch' : (walking && (H.stride || 0) >= 0.5 ? 'sprout_walk' : 'sprout_idle');
+      const spr = A.sprite(key, SP_W, SP_H) || A.sprite('sprout_idle', SP_W, SP_H);
+      const bob = walking ? -Math.abs(Math.sin((H.stride || 0) * TAU)) * 2 : Math.sin(this.time * 3) * 0.8;
+      g.fillStyle = 'rgba(90,60,30,0.2)'; g.beginPath(); g.ellipse(H.x, 461, 40, 7, 0, 0, TAU); g.fill();
+      if (spr) { g.save(); g.translate(H.x, (H.y || 428) + bob); g.scale(face, 1); g.drawImage(spr, -60 * SP_K, -75 * SP_K, SP_W, SP_H); g.restore(); }
+      for (const it of w.items) if (it.state === 'caught' && it.claim === 'helper') this.drawItem(it, true);
     }
     /* Beach + mirrored copies to the sides on wide screens (seamless at the joins, pixel-exact). */
     ground(z, alpha) {
@@ -451,6 +483,7 @@
       this._a = clamp(w._acc / step, 0, 1);
       const S = this._saved || (this._saved = []); S.length = 0;
       if (w.ship) this._lerp(w.ship, 'x', '_px');
+      if (w.helper && w.helper.on) this._lerp(w.helper, 'x', '_px');
       if (w.snail) { const s = w.snail; this._lerp(s, 'x', '_px'); this._lerp(s, 'y', '_py'); this._lerp(s, 'rimX', '_prx'); this._lerp(s, 'rimY', '_pry'); }
       for (const m of w.items) { this._lerp(m, 'x', '_px'); this._lerp(m, 'y', '_py'); }
       return S.length > 0;
@@ -481,10 +514,11 @@
       if (fading) { this.ground(v.prev, Math.min(1, 2 - 2 * v.t)); this.ground(v.cur, v.t); }
       else this.ground(v.cur, 1);
       if (w) {
-        this.drawMarks();             // treasure-map X where each coin / coconut is coming down
+        this.drawMarks();             // dino footprint where each egg / pinecone is coming down
         this.drawShadow();            // Spring Hop keeps its height cue
-        this.drawItems('floor');      // coins sinking into the sand, coconuts rolling
+        this.drawItems('floor');      // eggs rolling on the grass, pinecones rolling
         this.drawItems('fall');       // in the air, behind the basket front
+        this.drawSprout();            // the helper, behind Pebble
         this.drawRivet(mode);
       }
       if (this.weather) this.particles('front');
@@ -529,10 +563,10 @@
       g.globalAlpha = 1;
     }
 
-    /* Treasure-map X on the sand under each item's predicted landing spot (it.mark, live and wind-aware).
-       Coins: the dotted rust-red X (gold gets a warm glow behind it); coconuts: a brown dashed ring, "keep away". */
+    /* Dino footprint on the grass under each item's predicted landing spot (it.mark, live and wind-aware).
+       Eggs: the footprint (gold gets a warm glow behind it); pinecones: a brown dashed ring, "keep away". */
     drawMarks() {
-      const g = this.ctx, w = this.world, A = PD.Assets, xm = A.sprite('xmark', XM_W, XM_H);
+      const g = this.ctx, w = this.world, A = PD.Assets, xm = A.sprite('footprint', XM_W, XM_H);
       for (const it of w.items) {
         const a = it.markA || 0;
         if (a <= 0.02 || it.mark == null) continue;
@@ -555,13 +589,13 @@
     itemSprite(it) {
       const A = PD.Assets;
       if (it.kind === 'puff') {
-        const fr = (Math.floor((it.rot || 0) * 1.3) % 2) ? 'coconut_2' : 'coconut';
+        const fr = (Math.floor((it.rot || 0) * 1.3) % 2) ? 'pinecone_2' : 'pinecone';
         if (A.hasCustom('puff')) { const [fw, fh] = A.fit('puff', PUFF_W, PUFF_H); return { spr: A.sprite('custom:puff', fw, fh), w: fw, h: fh, zig: true, s: PUFF_W }; }
         return { spr: A.sprite(fr, PUFF_W, PUFF_H), w: PUFF_W, h: PUFF_H, s: PUFF_W };
       }
       const gold = it.kind === 'gold', s = gold ? GOLD : STAR;
       if (A.hasCustom('star')) { const cs = gold ? 38 : STAR; const [fw, fh] = A.fit('star', cs, cs); return { spr: A.sprite('custom:star', fw, fh), w: fw, h: fh, ring: gold ? GOLD_COLOR : STAR_COLORS[it.color || 0], halo: gold, s: cs }; }
-      return { spr: A.sprite(gold ? 'coin_gold' : STAR_KEYS[it.color || 0] || 'coin_silver', s, s), w: s, h: s, s };
+      return { spr: A.sprite(gold ? 'egg_gold' : STAR_KEYS[it.color || 0] || 'egg_blue', s, s), w: s, h: s, s };
     }
     drawItem(it, inBasket) {
       const g = this.ctx, d = this.itemSprite(it);
@@ -580,8 +614,8 @@
           const ga = g.globalAlpha; g.globalAlpha = ga * (0.45 + 0.2 * Math.sin(this.time * 6 + it.id)); g.fillStyle = this.glow('rgba(255,214,80,0.7)');
           g.save(); g.scale(34, 34); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); g.globalAlpha = ga;
         }
-        // a spinning coin: its face turns edge-on and back (x-scale), with a little tilt
-        if (it.state === 'fall') { const c = Math.cos(it.rot || 0); g.rotate(0.25 * Math.sin((it.rot || 0) * 0.5)); g.scale(Math.max(it.kind === 'gold' ? 0.4 : 0.22, Math.abs(c)), 1); }
+        // a tumbling egg: it rotates end over end (never flips thin)
+        if (it.state !== 'caught') g.rotate(it.rot || 0);
       } else {
         // soft white back-glow: the only hazard must read at a glance on every sky (dark snow sky, brown sand)
         const ga = g.globalAlpha; g.globalAlpha = ga * 0.45; g.fillStyle = this.glow('rgba(255,255,255,0.6)');
@@ -596,7 +630,7 @@
       g.drawImage(d.spr, -d.w / 2, -d.h / 2, d.w, d.h);
       g.restore();
     }
-    /* which: 'fall' = items in the air (behind the basket front), 'floor' = items on the beach */
+    /* which: 'fall' = items in the air (behind the basket front), 'floor' = items on the grass */
     drawItems(which) {
       for (const it of this.world.items) {
         const st = it.state;
@@ -607,7 +641,7 @@
       }
     }
 
-    /* Rivet's shadow on the sand under his feet, shrinking and fading with hop height */
+    /* Pebble's shadow on the grass under his feet, shrinking and fading with hop height */
     drawShadow() {
       const g = this.ctx, s = this.world.snail;
       if (!s) return;
@@ -615,13 +649,13 @@
       g.fillStyle = `rgba(90,60,30,${(0.26 * sk).toFixed(3)})`; g.beginPath(); g.ellipse(s.x, 461, 34 * sk, 7 * sk, 0, 0, TAU); g.fill();
     }
 
-    drawRivet(mode) {
+    drawRivet(mode) {   // Pebble (method name kept from the scaffold)
       const g = this.ctx, w = this.world, s = w.snail, A = PD.Assets;
       if (!s) return;
       const bob = this._bob || 0, face = s.face < 0 ? -1 : 1;
       const blink = s.invuln > 0 && w.state !== 'dead' && Math.floor(this.time * 12) % 2 === 0, BA = 0.55;
       g.globalAlpha = blink ? BA : 1;
-      // Rivet
+      // Pebble
       const sq = s.squash || 0;
       g.save();
       g.translate(s.x, s.y + bob); g.rotate(s.tilt || 0); g.scale(1 + 0.16 * sq, 1 - 0.16 * sq);
@@ -633,12 +667,12 @@
         if (spr) g.drawImage(spr, -fw / 2, -fh / 2, fw, fh);
       } else {
         g.scale(face, 1);
-        const fr = A.sprite('rivet_' + (FRAME[s.frame] || 'idle'), SH_W, SH_H) || A.sprite('rivet_idle', SH_W, SH_H);
+        const fr = A.sprite('pebble_' + (FRAME[s.frame] || 'idle'), SH_W, SH_H) || A.sprite('pebble_idle', SH_W, SH_H);
         if (fr) g.drawImage(fr, -SH_ANCHOR[0], -SH_ANCHOR[1], SH_W, SH_H);
       }
       g.restore();
-      // basket on Rivet's back: back, caught items, front
-      // the basket is drawn 8 px towards his tail (visual only; the catch line stays at s.rimX)
+      // basket on Pebble's back: back, caught items, front
+      // the basket is drawn 8 px towards his back (visual only; the catch line stays at s.rimX)
       const rimX = (s.rimX != null ? s.rimX : s.x) - 8 * face, rimY = (s.rimY != null ? s.rimY : s.y - 46) + bob;
       const rot = (s.tilt || 0) + (s.sway || 0) * 0.012;
       const bk = A.sprite('basket', BK_W, BK_H), bf = A.sprite('basket_front', BK_W, BK_H);
@@ -646,7 +680,7 @@
       if (bk) g.drawImage(bk, -BK_RIM[0], -BK_RIM[1], BK_W, BK_H);
       g.restore();
       g.save(); g.translate(-8 * face, 0);
-      for (const it of w.items) if (it.state === 'caught') this.drawItem(it, true);
+      for (const it of w.items) if (it.state === 'caught' && it.claim !== 'helper') this.drawItem(it, true);
       g.restore();
       g.save(); g.globalAlpha = blink ? BA : 1; g.translate(rimX, rimY); g.rotate(rot); g.scale(1 + 0.1 * sq, 1 - 0.1 * sq);
       if (bf) g.drawImage(bf, -BK_RIM[0], -BK_RIM[1], BK_W, BK_H);
@@ -701,7 +735,7 @@
     hud() {
       const g = this.ctx, w = this.world, A = PD.Assets, hm = w.heartsMax || 3, I = this.ins, VW = this.VW;
       const s = w.snail || {};
-      if (this._act) {   // corner button: fade while Rivet is near it so he never hides behind it
+      if (this._act) {   // corner button: fade while Pebble is near it so he never hides behind it
         const op = this._actPlace === 'corner' && s.x > (this.layout ? this.layout.playMax - 70 : 780) ? '0.45' : '';
         if (this._act.style.opacity !== op) this._act.style.opacity = op;
         const j = w.jet || { charge: 1 }, rdy = j.charge >= 1 && !j.air;
@@ -716,14 +750,14 @@
       g.fillStyle = pill; this.roundRect(14, 12, 24 + 30 * hm, 46, 23); g.fill();
       const hf = A.sprite('heart_full', 28, 28), he = A.sprite('heart_empty', 28, 28);
       for (let i = 0; i < hm; i++) { const sp = i < w.hearts ? hf : he; if (sp) g.drawImage(sp, 26 + i * 30, 21, 28, 28); }
-      // Spring Hop meter (next to the hearts)
+      // Frog Hop meter (next to the hearts)
       const rx = 14 + 24 + 30 * hm + 10, j = w.jet || { charge: 1 }, ready = j.charge >= 1 && !j.air;
       const rp = 1 + 0.3 * (this._jetPop || 0), wide = ready && !narrow;
       g.fillStyle = pill; this.roundRect(rx, 12, wide ? 128 : 58, 46, 23); g.fill();
       g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 5; g.beginPath(); g.arc(rx + 29, 35, 16, 0, TAU); g.stroke();
       g.strokeStyle = ready ? '#2bd1c4' : '#9fe6df';
       g.beginPath(); g.arc(rx + 29, 35, 16, -Math.PI / 2, -Math.PI / 2 + TAU * (j.air ? 0 : clamp(j.charge, 0, 1))); g.stroke();
-      const rk = A.sprite('spring', 26, 26);
+      const rk = A.sprite('lilypad', 26, 26);
       if (rk) { g.save(); g.translate(rx + 29, 35); g.scale(rp, rp); g.globalAlpha = ready ? 1 : 0.5; g.drawImage(rk, -13, -13, 26, 26); g.restore(); }
       if (wide) this.text(PD.Game && PD.Game.isTouch ? 'HOP!' : 'SPACE', rx + 52, 36, 17, '#ffd84a', null, 'left');
       g.restore();
@@ -745,13 +779,13 @@
       this.text('streak ' + (w.combo || 0), -72, 73, this.cssScale < 0.8 ? 19 : 16, '#ffffff', '#3a2550', 'left', 4);
       g.save(); g.translate(54, 73); g.scale(mp, mp); this.text('×' + m, 0, 0, this.cssScale < 0.8 ? 20 : 17, m >= 2 ? '#ffe14d' : '#ffffff', '#3a2550', 'center', 4); g.restore();
       g.restore();
-      // treasure chest: left of the pause/sound buttons, or on a second row under them when that would hit the score
+      // the new nest: left of the pause/sound buttons, or on a second row under them when that would hit the score
       const btn = this._hudBtn || { l: VW - I.right - 130, b: T + 64 };
       let jx = btn.l - 12 - 128, jy = T + 8, second = false;
       if (jx - 8 < cx + 92) { jx = VW - I.right - 14 - 128; jy = Math.max(T + 8, btn.b + 4); second = true; }
       const jp = 1 + 0.25 * (this._jarPop || 0);
       g.fillStyle = pill; this.roundRect(jx - 8, jy + 4, 136, 46, 23); g.fill();
-      const jar = A.sprite('chest', 36, 40);
+      const jar = A.sprite('nest', 36, 40);
       const jf = clamp((w.jar || 0) / (w.jarTarget || 1), 0, 1);
       if (jar) { g.save(); g.translate(jx + 16, jy + 26); g.scale(jp, jp); g.drawImage(jar, -18, -21, 36, 40); g.restore(); }
       this.text((w.jar || 0) + '/' + (w.jarTarget || 0), jx + 44, jy + 21, 18, jf >= 1 ? '#8ff0b0' : '#ffffff', null, 'left');
@@ -759,7 +793,7 @@
       if (jf > 0) { g.fillStyle = '#ffc21a'; this.roundRect(jx + 44, jy + 34, Math.max(8, 74 * jf), 8, 4); g.fill(); }
       const zi = this.zoneInfo(w.zone || 0);
       this.text(zi.name + (w.lap > 0 ? ' · Lap ' + (w.lap + 1) : ''), jx + 60, jy + 62, this.cssScale < 0.8 ? 19 : 16, '#ffffff', '#3a2550', 'center', 4);
-      // pennant (wind level): turns + stretches with the wind; pulses during a gust warning
+      // windsock (autumn level): turns + stretches with the wind; pulses during a gust warning
       // (narrow portrait: if it would overlap the streak pill, it goes under the jar pill instead)
       if ((w.zone || 0) === 2 && w.wind) {
         if (second && jx - 64 < cx + 98) this.windsock(jx + 70, jy + 76, w);
@@ -785,7 +819,7 @@
         const p = 0.5 + 0.5 * Math.sin(this.time * 14);
         g.strokeStyle = `rgba(255,120,40,${(0.5 + 0.5 * p).toFixed(3)})`; g.lineWidth = 3 + 2 * p; this.roundRect(0, 0, 58, 46, 23); g.stroke();
       }
-      const ws = A.sprite('pennant', 46, 34);
+      const ws = A.sprite('windsock', 46, 34);
       if (ws) {
         const flap = Math.sin(this.time * (6 + 10 * str)) * 0.05 * (0.3 + str);
         const sx = 0.45 + 0.55 * (warn ? Math.max(str, 0.5 + 0.2 * Math.sin(this.time * 10)) : str);

@@ -1,12 +1,12 @@
-/* main.js — game controller: boot, loop, input (keys / horizontal pointer-follow / touch / spring (Spring Hop) button / second
+/* main.js — game controller: boot, loop, input (keys / horizontal pointer-follow / touch / lily-pad (Frog Hop) button / second
  * finger), modes, settings, test hooks (DESIGN §5.4). Modes: 'title' (bot demo) → 'playing' ⇄ 'paused' → 'over'.
  * World states live in PD.World. */
 (function (PD) {
   'use strict';
   const params = new URLSearchParams(location.search);
   const num = (k, d) => { const v = parseFloat(params.get(k)); return isFinite(v) ? v : d; };
-  const ZONES = ['Sunny Cove', 'Rainy Harbour', 'Windy Point', 'Snowy Bay'];
-  const LENGTH = { short: 0.7, normal: 1, long: 1.4 };   // level length setting: scales the treasure chest target
+  const ZONES = ['Spring Blossom', 'Summer Showers', 'Autumn Breeze', 'Winter Snow'];
+  const LENGTH = { short: 0.7, normal: 1, long: 1.4 };   // level length setting: scales the new-nest target
   const DIFFS = ['easy', 'normal', 'hard'];
   const newRun = () => ({ stars: 0, gold: 0, zaps: 0, jets: 0, cleared: 0, bestCombo: 0, combo: 0 });
   // phone / tablet (coarse pointer); a Windows touch laptop with a mouse keeps the desktop layout
@@ -39,8 +39,8 @@
       PD.UI.init(this);
       this.bindInput();
       this.relayout();
-      // rotation / resize / Safari toolbar changes: re-layout (debounced); the world keeps running and Rivet is
-      // clamped into the new play range. A finger that was steering is released so Rivet doesn't jump.
+      // rotation / resize / Safari toolbar changes: re-layout (debounced); the world keeps running and Pebble is
+      // clamped into the new play range. A finger that was steering is released so Pebble doesn't jump.
       const onResize = () => { clearTimeout(this._rsz); this._rsz = setTimeout(() => this.relayout(), 120); };
       window.addEventListener('resize', onResize);
       window.addEventListener('orientationchange', () => { this.releasePointer(); onResize(); });
@@ -59,7 +59,7 @@
       if (!forTitle) this.applyLength(w);
       return w;
     },
-    /* Level length (Short / Normal / Long) scales the treasure chest target of each level. */
+    /* Level length (Short / Normal / Long) scales the new-nest target of each level. */
     applyLength(w) {
       const k = LENGTH[this.settings.length] || 1;
       if (!w || w._lenLevel === w.level) return;   // once per level
@@ -233,26 +233,26 @@
       const stage = document.getElementById('stage');
       const setPtr = e => { this.renderer.pointer = this.renderer.toLogical(e.clientX, e.clientY); };
       stage.addEventListener('pointerdown', e => {
-        if (e.target.closest && e.target.closest('button, .screen, #hud, input, label')) return;   // HUD/menu clicks never move Rivet
+        if (e.target.closest && e.target.closest('button, .screen, #hud, input, label')) return;   // HUD/menu clicks never move Pebble
         if (this.mode !== 'playing') return;
         e.preventDefault(); PD.Audio.unlock();
         if (e.button === 2) { this.action(); return; }
         if (e.pointerType === 'touch' && this._touches && this._touches.size >= 1) { this.action(); return; }   // second finger = action
         (this._touches = this._touches || new Set()).add(e.pointerId);
-        this._steerId = e.pointerId;   // only this finger / button steers Rivet
+        this._steerId = e.pointerId;   // only this finger / button steers Pebble
         this.pointerDown = true; setPtr(e);
         try { if (e.pointerType === 'touch') stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       });
       stage.addEventListener('pointermove', e => {
         if (this.mode !== 'playing') return;
-        if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('button, .screen, #hud')) { this._mouseFollow = false; return; }   // hovering the HUD never pulls Rivet
+        if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('button, .screen, #hud')) { this._mouseFollow = false; return; }   // hovering the HUD never pulls Pebble
         if (this.pointerDown && e.pointerId !== this._steerId) return;   // a second finger (jet tap) never steers
         if (e.pointerType === 'mouse') { const p0 = this._lastMouse; this._lastMouse = [e.clientX, e.clientY]; if (p0 && Math.abs(p0[0] - e.clientX) + Math.abs(p0[1] - e.clientY) > 2) this._mouseFollow = true; }
         if (this.pointerDown || e.pointerType === 'mouse') setPtr(e);
       });
       const up = e => {
         if (this._touches) this._touches.delete(e.pointerId);
-        // the steering finger lifted: Rivet stops following, even if a second (jet) finger is still down
+        // the steering finger lifted: Pebble stops following, even if a second (jet) finger is still down
         if (e.pointerId === this._steerId || !this._touches || !this._touches.size) {
           this._steerId = null; this.pointerDown = false; if (e.pointerType !== 'mouse') this.renderer.pointer = null;
         }
@@ -318,11 +318,19 @@
             if (wx && wx.burst) wx.burst('dizzy', e.x, e.y - 40, 3);
             break;
           case 'pop': if (sound) PD.Audio.play('pop'); break;
+          case 'helper': if (sound) PD.Audio.play('helper'); run.helpers = (run.helpers || 0) + 1; break;
+          case 'helpercatch':
+            if (sound) PD.Audio.play('catch', { combo: e.combo, mult: e.mult, kind: e.kind });
+            if (e.kind === 'gold') { run.gold++; if (wx && wx.burst) wx.burst('sparkle', e.x, e.y, 10); }
+            run.stars++; run.combo = e.combo || 0; run.bestCombo = Math.max(run.bestCombo, run.combo);
+            break;
+          case 'helperbounce': if (sound) PD.Audio.play('pop'); break;
+          case 'helperleave': if (sound) PD.Audio.play('helperbye'); break;
           case 'heal': if (sound) PD.Audio.play('charged'); break;
           case 'puffland': if (sound) PD.Audio.play('pop'); if (wx && wx.burst) wx.burst('puff', e.x, e.y, 5); break;
           case 'jet': {
             if (sound) PD.Audio.play('jet'); run.jets++;
-            const s = w.snail;   // an extra burst of sand at take-off
+            const s = w.snail;   // an extra burst of grass bits at take-off
             if (s && wx && wx.jet) { const n = this.renderer.nozzle(s); for (let i = 0; i < 2; i++) wx.jet(n[0], n[1], 1, { face: s.face, vx: s.vx, vy: s.vy }); }
             break;
           }
@@ -357,7 +365,7 @@
       if (ev.length) this.handleEvents(ev);
       const wx = this.weather;
       wx.update(h, { wind: w.wind, snail: w.snail, world: w });
-      // (the weather emits the sand puffs at Rivet's feet itself while he springs)
+      // (the weather emits the sand puffs at Pebble's feet itself while he springs)
       if (this.mode === 'playing' && w.state === 'dead' && this.deadAt >= 0 && w.time - this.deadAt > 1.4) this.gameOver();
       if (this.mode === 'title' && (w.state === 'dead' || (w.level || 0) >= 2) && (this.deadAt >= 0 ? w.time - this.deadAt > 1.5 : true)) {
         this.world = this.makeWorld(null, true);

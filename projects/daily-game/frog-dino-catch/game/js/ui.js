@@ -122,7 +122,7 @@
       const m = UI.medalFor(info.score);
       $('medal').className = 'medal ' + m;
       $('medalName').textContent = m === 'none' ? 'Score ' + UI.MEDALS[0][1] + ' for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
-      $('overStats').innerHTML = `Coins caught: <b>${info.stars}</b> · Golden doubloons: <b>${info.gold}</b><br>Best streak: <b>${info.bestCombo}</b> · Coconut bonks: <b>${info.zaps}</b><br>Levels cleared: <b>${info.cleared}</b> · Reached: <b>${info.zoneName}</b>`;
+      $('overStats').innerHTML = `Eggs caught: <b>${info.stars}</b> · Golden eggs: <b>${info.gold}</b><br>Best streak: <b>${info.bestCombo}</b> · Pinecone bonks: <b>${info.zaps}</b><br>Levels cleared: <b>${info.cleared}</b> · Reached: <b>${info.zoneName}</b>`;
       this.show('scrOver');
     },
 
@@ -142,7 +142,7 @@
     renderSlots() {
       const A = PD.Assets, grid = $('slotGrid');
       grid.innerHTML = '';
-      const defaultPreview = s => s.id === 'hero' ? A.files.rivet_idle : s.id === 'star' ? A.files.coin_silver : s.id === 'puff' ? A.files.coconut : null;
+      const defaultPreview = s => s.id === 'hero' ? A.files.pebble_idle : s.id === 'star' ? A.files.egg_blue : s.id === 'puff' ? A.files.pinecone : null;
       A.SLOTS.forEach(s => {
         const custom = A.hasCustom(s.id);
         const el = document.createElement('div');
@@ -161,9 +161,9 @@
           const c = document.createElement('canvas'); c.width = 320; c.height = 180;
           c.style.width = '100%'; c.style.height = '100%';
           const g = c.getContext('2d'); const n = A.SEASONS[s.season];
-          ['sky', 'islands', 'clouds', 'waves', 'ground'].forEach(l => {
+          ['sky', 'hills', 'clouds', 'reeds', 'ground'].forEach(l => {
             const im = A.img[n + '_' + l]; if (!im) return;
-            const sz = A.LAYER_SIZE[l], k = 320 / 960, y = l === 'clouds' ? 40 : l === 'waves' ? 300 : 0;
+            const sz = A.LAYER_SIZE[l], k = 320 / 960, y = l === 'clouds' ? 40 : l === 'reeds' ? 300 : 0;
             g.drawImage(im, 0, y * k, sz[0] * k, sz[1] * k);
           });
           prev.appendChild(c);

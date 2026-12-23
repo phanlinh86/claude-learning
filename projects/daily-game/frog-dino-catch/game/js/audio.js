@@ -6,13 +6,13 @@
   const MAKEUP = 2.2;   // make-up gain after the compressor (QA loudness at 100 % volume: RMS ≈ −26 dBFS, peaks ≈ −3 dBFS)
 
   const SEASON_MUSIC = [
-    // Sunny Cove: bright G major, plucky triangle, jaunty shanty swing
+    // Spring Blossom: bright G major, plucky triangle, bouncy swing
     { root: 67, tempo: 108, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], lead: 'triangle', scale: [0, 2, 4, 7, 9], swing: 0.12, sparkle: true },
-    // Rainy Harbour: gentle lo-fi F major 7ths, soft sine lead, slow, with a soft pitter
+    // Summer Showers: gentle lo-fi F major 7ths, soft sine lead, slow, with a soft pitter
     { root: 65, tempo: 84, prog: [[0, 4, 7, 11], [-3, 0, 4, 7], [2, 5, 9, 12], [-5, -1, 2, 5]], lead: 'sine', scale: [0, 2, 4, 7, 9], swing: 0.16, pitter: true },
-    // Windy Point: airy D mixolydian, breathy pads and a wandering triangle
+    // Autumn Breeze: airy D mixolydian, breathy pads and a wandering triangle
     { root: 62, tempo: 100, prog: [[0, 4, 7], [-2, 2, 5], [5, 9, 12], [0, 4, 7]], lead: 'triangle', scale: [0, 2, 4, 7, 10], swing: 0.06, airy: true },
-    // Snowy Bay: music-box C major, high sine bells, slow
+    // Winter Snow: music-box C major, high sine bells, slow
     { root: 72, tempo: 80, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], lead: 'sine', scale: [0, 2, 4, 7, 9], swing: 0.0, musicbox: true }
   ];
 
@@ -127,7 +127,7 @@
           if (opt.kind === 'gold') this.play('gold');
           break;
         }
-        case 'gold':              // golden doubloon fanfare
+        case 'gold':              // golden egg fanfare
           [0, 4, 7, 12, 16].forEach((d, i) => this.tone(NOTE(76 + d), 0.28, { type: 'triangle', vol: 0.1, at: 0.08 + i * 0.06 }));
           [24, 28].forEach((d, i) => this.tone(NOTE(76 + d), 0.4, { type: 'sine', vol: 0.05, at: 0.4 + i * 0.05 }));
           break;
@@ -136,21 +136,31 @@
           this.noise(0.22, { vol: 0.09, type: 'lowpass', f0: 1400, f1: 300, q: 0.6 });
           this.tone(520 * r, 0.16, { type: 'sine', vol: 0.05, slideTo: 330 * r });
           break;
-        case 'zap':               // coconut bonk: a hollow wooden "tok" + a funny dizzy whistle (never scary)
+        case 'zap':               // pinecone bonk: a hollow wooden "tok" + a funny dizzy whistle (never scary)
           this.tone(330 * r, 0.12, { type: 'sine', vol: 0.16, slideTo: 210 });
           this.noise(0.08, { vol: 0.08, type: 'bandpass', f0: 900, f1: 600, q: 2 });
           this.tone(NOTE(76), 0.14, { type: 'sine', vol: 0.1, at: 0.2, slideTo: NOTE(88) });
           this.tone(NOTE(81), 0.18, { type: 'sine', vol: 0.08, at: 0.32, slideTo: NOTE(72) });
           break;
         case 'pop': this.tone(600 * r, 0.08, { type: 'sine', vol: 0.08, slideTo: 300 }); this.noise(0.1, { vol: 0.04, f0: 1500, q: 0.8 }); break;
-        case 'boom':              // the ship's cannon, far away: a soft round "pomf" (never loud or scary)
-          this.tone(95 * r, 0.32, { type: 'sine', vol: 0.18, slideTo: 48 });
-          this.noise(0.3, { vol: 0.07, type: 'lowpass', f0: 900, f1: 180, q: 0.7 });
+        case 'boom':              // Mama's "hup!": a soft rising bloop as the egg pops out of the nest
+          this.tone(150 * r, 0.16, { type: 'sine', vol: 0.15, slideTo: 330 });
+          this.tone(NOTE(67), 0.12, { type: 'triangle', vol: 0.05, at: 0.05, slideTo: NOTE(74) });
+          this.noise(0.12, { vol: 0.04, type: 'lowpass', f0: 1200, f1: 400, q: 0.7 });
           if (opt.kind === 'gold') this.tone(NOTE(88), 0.25, { type: 'sine', vol: 0.04, at: 0.05 });
           break;
-        case 'jet':               // spring "boing" + whoosh
-          this.noise(0.25, { vol: 0.07, type: 'bandpass', f0: 500, f1: 2200, q: 0.7 });
-          this.tone(200 * r, 0.3, { type: 'triangle', vol: 0.08, slideTo: 520 });
+        case 'jet':               // frog hop: a little "ribbit" croak + a springy whoosh
+          this.tone(170 * r, 0.07, { type: 'square', vol: 0.05, slideTo: 230 });
+          this.tone(210 * r, 0.09, { type: 'square', vol: 0.05, at: 0.08, slideTo: 150 });
+          this.noise(0.22, { vol: 0.05, type: 'bandpass', f0: 500, f1: 2000, q: 0.7, at: 0.05 });
+          this.tone(240 * r, 0.25, { type: 'triangle', vol: 0.07, at: 0.05, slideTo: 560 });
+          break;
+        case 'helper':            // Sprout arrives: a happy little trumpet "toot-toot" + rising chime
+          [0, 0, 7, 12].forEach((d, i) => this.tone(NOTE(67 + d), 0.14, { type: 'triangle', vol: 0.09, at: i * 0.11, slideTo: NOTE(67 + d) * 1.02 }));
+          this.tone(NOTE(91), 0.3, { type: 'sine', vol: 0.04, at: 0.45 });
+          break;
+        case 'helperbye':         // Sprout waves goodbye: two soft falling notes
+          [12, 7].forEach((d, i) => this.tone(NOTE(67 + d), 0.18, { type: 'sine', vol: 0.07, at: i * 0.14 }));
           break;
         case 'land': this.tone(260 * r, 0.18, { type: 'sine', vol: 0.12, slideTo: 140 }); this.tone(390 * r, 0.12, { type: 'sine', vol: 0.05, at: 0.07, slideTo: 300 }); break;   // boing
         case 'charged': [0, 7].forEach((d, i) => this.tone(NOTE(86 + d), 0.12, { type: 'sine', vol: 0.05, at: i * 0.07 })); break;
