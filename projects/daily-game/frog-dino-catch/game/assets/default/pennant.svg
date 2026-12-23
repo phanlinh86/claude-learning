@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48" viewBox="0 0 64 48">
+<defs><clipPath id="pc"><path d="M8,6 C26,9 44,13 60,17 C44,21 26,25 8,28 Z"/></clipPath></defs>
+<path d="M8,6 C26,9 44,13 60,17 C44,21 26,25 8,28 Z" fill="#fff4e0"/>
+<g clip-path="url(#pc)"><rect x="0" y="6" width="64" height="4.5" fill="#e8424b"/><rect x="0" y="15" width="64" height="4.5" fill="#e8424b"/><rect x="0" y="24" width="64" height="4.5" fill="#e8424b"/>
+  <path d="M0,20 C24,22 44,20 64,17 L64,34 L0,34 Z" fill="#5a1a22" opacity=".18"/></g>
+<path d="M8,6 C26,9 44,13 60,17 C44,21 26,25 8,28 Z" fill="none" stroke="#781922" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M12,10 C22,11.6 30,13 38,14.4" fill="none" stroke="#fff" stroke-width="1.8" opacity=".75" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M6,4 L6,46" stroke="#4e2c16" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M6,4 L6,46" stroke="#b07446" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="6" cy="4" r="3.2" fill="#e2b64e" stroke="#7d5a12" stroke-width="1.8"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<circle cx="24" cy="24" r="21" fill="#ee9a5e"/>
+<path d="M45,24 A21,21 0 0 1 3,24 C10,33 38,33 45,24 Z" fill="#c86c35"/>
+<circle cx="24" cy="24" r="15" fill="#e0874c" stroke="#c86c35" stroke-width="2.4"/>
+<circle cx="24" cy="24" r="21" fill="none" stroke="#6e3214" stroke-width="4.2"/>
+<path d="M24,34.6 L15,24 C14,17 18.6,12.6 24,12.6 C29.4,12.6 34,17 33,24 Z" fill="#ffd9b8" opacity=".55" transform="translate(.8,.8)"/>
+<path d="M24,34.6 L15,24 C14,17 18.6,12.6 24,12.6 C29.4,12.6 34,17 33,24 Z" fill="#ee9a5e" stroke="#8a3f18" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M24,33 L24,14.4 M24,33 L19.2,15.8 M24,33 L28.8,15.8 M24,33 L16,20.4 M24,33 L32,20.4" stroke="#8a3f18" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20.4,35.8 L27.6,35.8" stroke="#8a3f18" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M9.6,18 C11,13.4 14.4,9.8 19,8.4" fill="none" stroke="#ffd9b8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
