@@ -1,0 +1,29 @@
+{
+  "name": "Bin's Jungle Blooms · Rùa Bin Tìm Đôi Hoa Rừng",
+  "short_name": "Jungle Blooms",
+  "description": "Make flowers bloom on a giant jungle tree with Bin the little turtle and find matching pairs: colours, shapes, numbers, jungle friends and their homes. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#BFE3EE",
+  "theme_color": "#BFE3EE",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
