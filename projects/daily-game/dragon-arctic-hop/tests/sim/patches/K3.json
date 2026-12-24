@@ -1,0 +1,1 @@
+{"easy": {"kinds": [{"bed": 3, "stone": 3, "pad": 1, "bucket": 1}, {"pad": 3, "stone": 2, "bed": 2, "bucket": 0.6}, {"pot": 3, "mush": 2, "potTall": 1.5, "bucket": 1.5, "bed": 1, "stone": 1}, {"pad": 2, "stone": 2, "bed": 1.5, "bucket": 1.5, "pot": 1.5, "mush": 1.5, "potTall": 1}], "notesPerHeart": 10, "coyote": 0.2, "edgeSafe": 0.08}}

@@ -1,0 +1,1 @@
+{"easy":{"winCalm":0.5,"winEasy":0.8,"winZoneStep":0.03,"coyote":0.22,"edgeSafe":0.12,"kinds":[{ "bed": 3, "stone": 3, "pad": 1.5, "bucket": 1 },{ "pad": 3, "stone": 2, "bed": 2, "bucket": 0.6 },{ "pot": 3, "mush": 2, "potTall": 1.5, "bucket": 1.5, "bed": 1, "stone": 1 },{ "pad": 2, "stone": 2, "bed": 1.5, "bucket": 1.5, "pot": 1.5, "mush": 1.5, "potTall": 1 }]}}
