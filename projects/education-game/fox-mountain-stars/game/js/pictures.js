@@ -1,7 +1,7 @@
 /* Kiko's Star Camp — KS.Pictures: the camping pictures hidden behind the star dots (character artist B, DESIGN §0 / §3 / §4.2).
  * Pure data + pure functions, node-safe (no DOM). Every picture is authored in a 600 × 400 box, outline navy #33405E.
  * All art is original: chunky toddler-colouring-book shapes (a tent, a mountain, a pennant, a camper van, a log cabin, a canoe,
- * a lantern, a backpack, a fish, a pine, a campfire, a mug …, chibi forest animals), no brands, logos or text.
+ * a lantern, a backpack, a fish, a pine, a campfire, a mug, a watermelon slice …, chibi forest animals), no brands, logos or text.
  *   KS.Pictures.validateAll() → [] | ['id: reason'…]  every parts template + every CAMP_ANIMAL (icon + scenes) checked.
  *
  *   KS.Pictures.TEMPLATES          id → { id, kind, alive, spotName?, maxSlots?, maxN?, name?, outline?, minDots? }
@@ -40,7 +40,7 @@
   var CAMP_ANIMALS = ['bear', 'owl', 'deer', 'squirrel', 'rabbit', 'frog', 'duck', 'bird'];
   var PART_NAMES = ['canvas', 'door', 'flag', 'rock', 'snow', 'meadow', 'stripe', 'badge', 'body', 'roof', 'wheels', 'wall',
     'chimney', 'boat', 'paddle', 'tips', 'sail', 'balloon', 'stripes', 'basket', 'kite', 'tail', 'bows', 'glass', 'cap', 'base',
-    'flame', 'bag', 'flap', 'pocket', 'fin', 'top', 'middle', 'bottom', 'trunk', 'core', 'logs', 'stones', 'cup', 'handle', 'steam'];
+    'flame', 'bag', 'flap', 'pocket', 'fin', 'top', 'middle', 'bottom', 'trunk', 'core', 'logs', 'stones', 'cup', 'handle', 'steam', 'rind', 'flesh'];
   var ALIVE = ['drive', 'hop', 'fly', 'float', 'glow'];
   var MIN_PART = 70, MIN_PIECE = 26, MIN_SHAPE = 60, MIN_SPOT = 60, MIN_LABEL = 104, SAFE_MARGIN = 8, MAX_PARTS = 14, DOT_R = 28;
   var GLASS = '#E6F1F8', LIGHT = '#FFF1B8', CREAMY = '#FFF8EC', SOFT = 'rgba(51,64,94,0.45)';
@@ -311,6 +311,28 @@
       { name: 'badge', shapes: [badge], safe: [270, 196], def: '#FFF1B8' }], deco: deco };
   };
 
+  D.watermelon = function () {   // a half-moon watermelon slice: flat top, green rind, pale stripe, red flesh with seeds (hops)
+    function half(rx, ry) {   // a half ellipse hanging from the flat top edge y = 70 (corners rounded, the arc kept round)
+      var pts = [[300 - rx, 70], [300 + rx, 70]], r = [10, 10];
+      for (var a = 10; a <= 170; a += 10) { pts.push(ellPt(300, 70, rx, ry, a)); r.push(2); }
+      return R(pts, r);
+    }
+    var rind = half(260, 284), stripe = half(236, 218), flesh = half(220, 150);
+    var deco = [{ sh: L([[120, 84], [180, 84], [232, 84]], true), stroke: 'rgba(255,255,255,0.55)', width: 6, part: 'flesh' }];
+    [[120, 104, 0.9], [176, 116, 0.55], [232, 176, 0.35], [300, 196, 0], [368, 176, -0.35], [424, 116, -0.55], [480, 104, -0.9]].forEach(function (q) {
+      deco.push({ sh: E(q[0], q[1], 7, 11, q[2]), fill: '#3B2A2E', part: 'flesh' });
+      deco.push({ sh: E(q[0] - 2, q[1] - 4, 2.2, 3), fill: 'rgba(255,255,255,0.7)', part: 'flesh' });
+    });
+    [40, 64, 116, 140].forEach(function (a) {   // darker rind stripes, mid-band, away from the rind's dot
+      var pts = [-6, 0, 6].map(function (da) { var t = a + da, k = t * Math.PI / 180; return [300 + 248 * Math.cos(k), 70 + (251 + 0) * Math.sin(k)]; });
+      deco.push({ sh: L(pts, true), stroke: '#2E7D46', width: 6, part: 'rind' });
+    });
+    return { pieces: [
+      { name: 'rind', shapes: [rind], safe: [300, 321], def: '#D8EBC8' },
+      { name: 'stripe', shapes: [stripe], safe: [300, 254], def: '#F7FBEA' },
+      { name: 'flesh', shapes: [flesh], safe: [300, 140], def: '#FBD8DC' }], deco: deco, under: [shadow(300, 362, 230)] };
+  };
+
   // ---------------------------------------------------------------- camping things (drive / glow / float / hop)
   D.camper = function () {   // a rounded camper van facing right: two-tone, side door, big windscreen (drives off)
     var body = R([[40, 196], [556, 196], [556, 312], [40, 312]], [0, 0, 22, 22]);
@@ -394,21 +416,21 @@
       deco: deco, under: [{ sh: R([[0, 336], [80, 330], [160, 340], [240, 330], [320, 340], [400, 330], [480, 340], [600, 332], [600, 400], [0, 400]], [0, 30, 30, 30, 30, 30, 30, 0, 0, 0]), fill: '#DCEFF4' }] };
   };
 
-  D.lantern = function () {   // a camping lantern: red cap and base, a glowing glass globe with a flame, a wire handle (floats up)
-    var glass = rect(180, 136, 420, 304, 52);
-    var cap = R([[184, 152], [416, 152], [364, 74], [236, 74]], [10, 10, 16, 16]);
-    var base = R([[164, 292], [436, 292], [456, 372], [144, 372]], [14, 14, 16, 16]);
+  D.lantern = function () {   // a camping lantern: red cap with a top knob, a wide glowing glass globe with a flame, a narrower base, a wire bail (floats up)
+    var glass = rect(150, 130, 450, 300, 60);
+    var cap = [R([[196, 150], [404, 150], [360, 76], [240, 76]], [10, 10, 16, 16]), E(300, 62, 30, 18)];
+    var base = R([[200, 290], [400, 290], [418, 368], [182, 368]], [14, 14, 16, 16]);
     var flame = S([[300, 150], [338, 192], [348, 234], [330, 270], [300, 280], [270, 270], [252, 234], [262, 192]]);
-    var deco = [{ sh: L([[250, 78], [254, 40], [300, 22], [346, 40], [350, 78]], true), stroke: NAVY, width: 8 },
-      { sh: E(300, 70, 16, 8), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'cap' },
-      line([[200, 150], [400, 150]], 4, false, SOFT), line([[196, 294], [404, 294]], 4, false, SOFT),
-      { sh: L([[386, 176], [396, 214], [394, 256]], true), stroke: 'rgba(255,255,255,0.9)', width: 7, part: 'glass' },
-      { sh: E(214, 336, 6), fill: '#FFD23F', stroke: NAVY, width: 3, part: 'base' }, { sh: E(386, 336, 6), fill: '#FFD23F', stroke: NAVY, width: 3, part: 'base' }];
+    var deco = [{ sh: L([[236, 86], [236, 34], [300, 16], [364, 34], [364, 86]], true), stroke: NAVY, width: 8 },
+      { sh: E(300, 62, 12, 6), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'cap' },
+      line([[206, 146], [394, 146]], 4, false, SOFT), line([[206, 294], [394, 294]], 4, false, SOFT),
+      { sh: L([[414, 176], [426, 214], [422, 256]], true), stroke: 'rgba(255,255,255,0.9)', width: 7, part: 'glass' },
+      { sh: E(224, 332, 6), fill: '#FFD23F', stroke: NAVY, width: 3, part: 'base' }, { sh: E(376, 332, 6), fill: '#FFD23F', stroke: NAVY, width: 3, part: 'base' }];
     deco[0].part = 'cap'; deco[2].part = 'cap'; deco[3].part = 'base';
     return { pieces: [
-      { name: 'glass', shapes: [glass], safe: [218, 220], def: '#FFF6D8' },
-      { name: 'base', shapes: [base], safe: [300, 334], def: '#F2C9B8' },
-      { name: 'cap', shapes: [cap], safe: [300, 116], def: '#F2C9B8' },
+      { name: 'glass', shapes: [glass], safe: [196, 220], def: '#FFF6D8' },
+      { name: 'base', shapes: [base], safe: [300, 330], def: '#F2C9B8' },
+      { name: 'cap', shapes: cap, safe: [300, 116], def: '#F2C9B8' },
       { name: 'flame', shapes: [flame], safe: [300, 230], def: '#FFE3B0' }], deco: deco };
   };
 
@@ -469,7 +491,8 @@
   };
 
   D.campfire = function () {   // a campfire: a big flame with a yellow heart, two crossed logs, a ring of stones (glow)
-    var flame = S([[300, 30], [346, 96], [398, 90], [420, 180], [402, 256], [300, 298], [198, 256], [180, 180], [202, 90], [254, 96]]);
+    // three flame tongues (tall left, right, small far-left) so the 5- / 6-star outlines show flame tips over the logs
+    var flame = S([[250, 30], [296, 104], [322, 140], [372, 100], [414, 70], [446, 150], [454, 216], [420, 264], [300, 300], [180, 262], [138, 206], [140, 120], [190, 150], [214, 92]]);
     var core = S([[300, 128], [338, 186], [348, 232], [326, 268], [300, 276], [274, 268], [252, 232], [262, 186]]);
     function log(x0, y0, x1, y1, w) {
       var a = Math.atan2(y1 - y0, x1 - x0), s = Math.sin(a) * w / 2, c = Math.cos(a) * w / 2;
@@ -482,7 +505,7 @@
       { sh: L([[176, 318], [236, 330]], true), stroke: 'rgba(110,68,36,0.5)', width: 4, part: 'logs' },
       { sh: L([[424, 318], [364, 330]], true), stroke: 'rgba(110,68,36,0.5)', width: 4, part: 'logs' },
       { sh: L([[500, 332], [526, 326]], true), stroke: 'rgba(255,255,255,0.6)', width: 5, part: 'stones' },
-      { sh: E(452, 60, 8), fill: '#FFD23F' }, { sh: E(150, 84, 6), fill: '#FFD23F' }, { sh: E(474, 132, 5), fill: '#FFB02E' }];
+      { sh: E(484, 52, 8), fill: '#FFD23F' }, { sh: E(96, 92, 6), fill: '#FFD23F' }, { sh: E(500, 128, 5), fill: '#FFB02E' }];
     deco[5].part = deco[6].part = deco[7].part = 'flame';
     return { pieces: [
       { name: 'flame', shapes: [flame], safe: [216, 190], def: '#FFE3B0' },
@@ -814,9 +837,10 @@
      silhouette (validate). NAME[id] = the voice key (i18n `pic.<name>`). */
   var NAME = {};   // every camping picture's voice key is its id (i18n `pic.<id>`)
   var OUTLINE = {
-    // warm-ups: their 3-dot simplification is the thing (a tent / a mountain peak / a pennant)
+    // warm-ups: their 3-dot simplification is the thing (a tent / a mountain peak / a pennant / a watermelon slice ▽)
     tent:      [[300, 100], [370, 171], [439, 243], [530, 336], [400, 336], [300, 336], [200, 336], [70, 336], [161, 243], [230, 171]],
     mountain:  [[300, 54], [383, 149], [465, 245], [548, 340], [424, 340], [300, 340], [176, 340], [52, 340], [135, 245], [217, 149]],
+    watermelon: [[40, 70], [170, 70], [300, 70], [430, 70], [560, 70], [525, 212], [430, 316], [300, 354], [170, 316], [75, 212]],
     pennant:   [[100, 48], [201, 79], [300, 110], [398, 140], [556, 189], [398, 238], [300, 268], [201, 299], [100, 330], [100, 189]],
     camper:    [[72, 100], [188, 100], [304, 100], [420, 100], [520, 170], [556, 280], [456, 358], [300, 318], [150, 358], [40, 290], [40, 192]],
     cabin:     [[300, 44], [467, 58], [550, 190], [500, 290], [410, 360], [300, 360], [190, 360], [100, 290], [50, 190], [175, 117]],
@@ -824,11 +848,11 @@
     sailboat:  [[300, 44], [395, 70], [402, 172], [500, 256], [440, 340], [300, 342], [160, 340], [100, 262], [190, 215], [265, 141]],
     balloon:   [[245, 42], [355, 42], [442, 92], [448, 190], [375, 265], [356, 360], [244, 360], [225, 265], [152, 190], [158, 92]],
     kite:      [[300, 42], [385, 103], [470, 165], [385, 248], [560, 360], [440, 348], [300, 330], [215, 248], [130, 165], [215, 103]],
-    lantern:   [[236, 76], [364, 76], [420, 160], [420, 258], [448, 354], [350, 360], [250, 360], [152, 354], [180, 258], [180, 160]],
+    lantern:   [[300, 40], [380, 96], [456, 160], [440, 262], [416, 360], [300, 360], [184, 360], [160, 262], [144, 160], [220, 96]],
     backpack:  [[196, 108], [300, 104], [404, 108], [462, 200], [490, 300], [400, 358], [300, 360], [200, 358], [110, 300], [138, 200]],
     fish:      [[52, 92], [190, 120], [286, 56], [392, 108], [490, 206], [400, 300], [290, 318], [180, 292], [52, 320], [110, 206]],
     pine:      [[300, 42], [410, 158], [470, 248], [530, 328], [416, 332], [300, 360], [184, 332], [70, 328], [130, 248], [190, 158]],
-    campfire:  [[300, 40], [400, 94], [420, 190], [496, 252], [556, 340], [420, 360], [300, 336], [180, 360], [44, 340], [104, 252], [180, 190], [200, 94]],
+    campfire:  [[250, 40], [322, 160], [414, 76], [470, 200], [556, 340], [420, 360], [300, 336], [180, 360], [44, 340], [110, 230], [140, 124]],
     mug:       [[124, 144], [240, 140], [356, 140], [468, 166], [548, 262], [470, 352], [360, 358], [250, 358], [150, 344], [124, 246]]
   };
   /* VIVID[id][part] = the revealed picture's full colour on the indigo star map: cheerful, saturated, harmonious with the
@@ -837,6 +861,7 @@
     tent: { canvas: '#FF8C42', door: '#FFE38A', flag: '#3C8DE8' },
     mountain: { rock: '#8F8DDB', snow: '#FFFFFF', meadow: '#5CC66E' },
     pennant: { flag: '#E84A4A', stripe: '#FFF1D0', badge: '#FFD23F' },
+    watermelon: { rind: '#3FAE62', stripe: '#E6F7C8', flesh: '#FF5470' },
     camper: { body: '#3CB8C8', roof: '#FFF4DC', door: '#FFC93C', wheels: '#4A4F5C' },
     cabin: { wall: '#C98A4B', roof: '#E8574A', door: '#7A4A26', chimney: '#A8A29C' },
     canoe: { boat: '#E8574A', paddle: '#E0A85E', tips: '#FFF1D0' },
@@ -852,12 +877,15 @@
   };
   /* MIN_DOTS[id] (advisory, from the contact sheet docs/art/outlines_parts.png): the smallest N whose simplified outline
      still reads as the thing. Content may prefer templates with minDots ≤ N for small N (warm-up, age 3). */
-  var WARM_UP = ['tent', 'mountain', 'pennant'];   // kept for the 3-dot warm-up rounds (content.js)
-  var MIN_DOTS = { tent: 3, mountain: 3, pennant: 3, camper: 5, cabin: 5, canoe: 5, sailboat: 5, balloon: 5, kite: 3, lantern: 6,
-    backpack: 4, fish: 6, pine: 3, campfire: 6, mug: 5 };
-  /* ALIVE kinds (DESIGN §0): tent / mountain / cabin / pine / campfire / mug glow, pennant flies, camper drives, canoe /
+  var WARM_UP = ['tent', 'mountain', 'pennant', 'watermelon'];   // kept for the 3-dot warm-up rounds (content.js)
+  /* kite / pine 4: at 3 dots they are the same triangle as the tent / mountain. campfire 5: the 5-star outline is two flame
+     tongues (an M) over the log base, 6 adds the small left tongue. lantern 7: 5 is a house-like pentagon and 6 is lopsided;
+     7 shows the knob, the round globe and the narrower base. */
+  var MIN_DOTS = { tent: 3, mountain: 3, pennant: 3, watermelon: 3, camper: 5, cabin: 5, canoe: 5, sailboat: 5, balloon: 5, kite: 4,
+    lantern: 7, backpack: 4, fish: 6, pine: 4, campfire: 5, mug: 5 };
+  /* ALIVE kinds (DESIGN §0): watermelon hops, tent / mountain / cabin / pine / campfire / mug glow, pennant flies, camper drives, canoe /
      sailboat / balloon / kite / lantern float, backpack / fish hop. */
-  [['tent', 'glow'], ['mountain', 'glow'], ['pennant', 'fly'], ['camper', 'drive'], ['cabin', 'glow'], ['canoe', 'float'],
+  [['tent', 'glow'], ['mountain', 'glow'], ['pennant', 'fly'], ['watermelon', 'hop'], ['camper', 'drive'], ['cabin', 'glow'], ['canoe', 'float'],
    ['sailboat', 'float'], ['balloon', 'float'], ['kite', 'float'], ['lantern', 'float'], ['backpack', 'hop'], ['fish', 'hop'],
    ['pine', 'glow'], ['campfire', 'glow'], ['mug', 'glow']]
     .forEach(function (q) {

@@ -296,7 +296,7 @@
     var lo, hi, n;
     if (topic === 'count') {
       if (age <= 3) { lo = 3; hi = 4; }
-      else if (age === 4) { lo = 4; hi = 5; }
+      else if (age === 4) { lo = 5; hi = 5; }   // playtest: 5 stars read the camp pictures far better than 4
       else if (age === 5) { n = [3, 6, 8, 10][Math.min(3, ri)]; return Math.min(cap, short ? 6 : n); }   // 1–10 in steps
       else if (age === 6) { lo = 6; hi = 10; }
       else { lo = 5; hi = 7; }

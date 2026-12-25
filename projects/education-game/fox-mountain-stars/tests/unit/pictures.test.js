@@ -119,14 +119,16 @@ test('parts templates: 3–4 named parts each, every PART_NAME is used, vehicles
   for (const n of KS.PART_NAMES) assert.ok(used.has(n), 'unused part name ' + n);
   const alive = id => P.TEMPLATES[id].alive;
   // DESIGN §0: the camping set and its alive kinds; the city-only pictures are gone from the parts ORDER
-  const WANT = { tent: 'glow', mountain: 'glow', pennant: 'fly', camper: 'drive', cabin: 'glow', canoe: 'float', sailboat: 'float',
+  const WANT = { tent: 'glow', mountain: 'glow', pennant: 'fly', watermelon: 'hop', camper: 'drive', cabin: 'glow', canoe: 'float', sailboat: 'float',
     balloon: 'float', kite: 'float', lantern: 'float', backpack: 'hop', fish: 'hop', pine: 'glow', campfire: 'glow', mug: 'glow' };
   assert.deepStrictEqual(J(P.list("parts").slice().sort()), Object.keys(WANT).sort());
   for (const id of Object.keys(WANT)) { assert.strictEqual(alive(id), WANT[id], id); assert.strictEqual(P.TEMPLATES[id].name, id, id + ' name = id'); }
   for (const id of ['bus', 'taxi', 'firetruck', 'fire_truck', 'icecream', 'ice_cream', 'scooter', 'tram', 'shop', 'house', 'tree', 'partyhat', 'party_hat', 'cone', 'pizza', 'car'])
     assert.ok(!P.list('parts').includes(id), 'city picture ' + id + ' still in the parts ORDER');
   const warm = P.list('parts').filter(id => P.TEMPLATES[id].warmUp).sort();
-  assert.deepStrictEqual(J(warm), ["mountain", "pennant", "tent"]);
+  assert.deepStrictEqual(J(warm), ["mountain", "pennant", "tent", "watermelon"]);
+  // kite / pine at 3 dots are the tent / mountain triangle again
+  assert.ok(P.TEMPLATES.kite.minDots >= 4 && P.TEMPLATES.pine.minDots >= 4, "kite / pine minDots ≥ 4");
   for (const id of warm) assert.strictEqual(P.TEMPLATES[id].minDots, 3, id + ' warm-up minDots');
   for (const id of P.list('parts')) for (const p of P.build(id).parts) assert.ok(/^#[0-9A-Fa-f]{6}$/.test(p.vivid || ''), id + '/' + p.id + ' vivid');
 });

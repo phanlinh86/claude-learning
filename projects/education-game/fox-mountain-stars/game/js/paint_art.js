@@ -137,7 +137,7 @@
       ctx.lineWidth = 7; ctx.strokeStyle = rgba(c.light, 0.55 * (1 - t)); ctx.stroke();   // wet rim
       ctx.lineWidth = 2.5; ctx.strokeStyle = rgba(c.dark, 0.35 * (1 - t)); ctx.stroke();
     }
-    var k = smooth01((t - 0.72) / 0.28);
+    var k = s.flat ? 0 : smooth01((t - 0.72) / 0.28);   // flat: a sticker at full colour, no shade / shine veil
     if (k > 0) {
       var g = ctx.createLinearGradient(b[0], b[1], b[2], b[3]);
       g.addColorStop(0, rgba(c.dark, 0)); g.addColorStop(0.58, rgba(c.dark, 0)); g.addColorStop(1, rgba(c.dark, 0.2 * k));
@@ -576,9 +576,13 @@
     ctx.lineWidth = Math.max(4, fs * 0.14); ctx.strokeStyle = '#FFFFFF'; ctx.strokeText(txt, 0, fs * 0.05);
     ctx.fillStyle = NAVY; ctx.fillText(txt, 0, fs * 0.05);
   }
-  function drawAnimalIcon(ctx, animal, color, k) {
+  /* sticker colours (star-button animal stickers): the animal's own colour at full strength — the pale def colours are
+     for the paint-the-picture board and look milky on the dark felt star buttons */
+  var STICKER = { bear: '#B97A48', owl: '#B0814F', deer: '#D98E4E', squirrel: '#E8823A', rabbit: '#F4F1EE', frog: '#4CC26B',
+    duck: '#FFD23F', bird: '#4FA3E8' };
+  function drawAnimalIcon(ctx, animal, color, k, sticker) {
     var p = iconPic(animal); if (!p) return;
-    var st = {}; st[p.parts[0].id] = { color: color || p.parts[0].def, t: 1 };
+    var st = {}; st[p.parts[0].id] = { color: color || (sticker && STICKER[animal]) || p.parts[0].def, t: 1, flat: !!sticker };
     ctx.save(); ctx.scale(k, k); drawPicture(ctx, p, st, { time: 0 }); ctx.restore();
   }
   /** Talk time "How many balloons?": n party balloons (red / blue / yellow / green), each with a shine, a knot and a
@@ -641,7 +645,7 @@
         }
         break;
       }
-      case 'animal': drawAnimalIcon(ctx, thing.animal, thing.color, s * 0.92 / 220); break;
+      case 'animal': drawAnimalIcon(ctx, thing.animal, thing.color, s * 0.92 / 220, !!thing.sticker); break;
       case 'size': {
         var small = thing.size === 'small', k = s * 0.92 / 220 * (small ? 0.58 : 1);
         ctx.translate(0, small ? s * 0.18 : 0);

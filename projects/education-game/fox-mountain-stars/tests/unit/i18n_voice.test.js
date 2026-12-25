@@ -232,7 +232,7 @@ I.setChild('');
 eq(I.t('en', 'ui.welcome'), 'Hi! I am Kiko the little fox. Let’s join the stars with Glim!', 'welcome without a name');
 eq(I.t('vi', 'ui.welcome'), 'Chào bé! Mình là cáo Kiko. Mình cùng đom đóm Glim nối sao nhé!', 'vi welcome without a name');
 eq(I.t('en', 'ui.chapter', { n: 2 }), 'Chapter 2', 'ui.chapter');
-eq(I.t('vi', 'session.done', { stars: 12 }, r0), 'Khu cắm trại vui quá! 12 ngôi sao!', 'vi session.done');
+eq(I.t('vi', 'session.done', { stars: 12 }, r0).replace(/\u00a0/g, ' '), 'Khu cắm trại vui quá! 12 ngôi sao!', 'vi session.done');   // NBSPs keep "12 ngôi sao" on one line
 eq(I.t('en', 'weather.0'), 'Good morning, mountains!', 'weather.0 morning (DESIGN §0)');
 eq(I.t('en', 'weather.3'), 'Good night, stars!', 'weather.3 night (DESIGN §0)');
 eq(I.t('vi', 'weather.0'), 'Chào buổi sáng, núi ơi!', 'vi weather.0');

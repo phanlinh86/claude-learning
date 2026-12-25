@@ -51,6 +51,7 @@
   var PICS = {
     // the camping set (DESIGN §0) — warm-ups first
     tent: ['tent', 'cái lều'], mountain: ['mountain', 'ngọn núi'], pennant: ['flag', 'lá cờ'],
+    watermelon: ['watermelon', 'miếng dưa hấu'],
     camper: ['camper van', 'xe cắm trại'], cabin: ['log cabin', 'căn nhà gỗ'], canoe: ['canoe', 'chiếc xuồng'],
     sailboat: ['sailboat', 'thuyền buồm'], balloon: ['hot-air balloon', 'khinh khí cầu'], kite: ['kite', 'con diều'],
     lantern: ['lantern', 'cái đèn lồng'], backpack: ['backpack', 'ba lô'], fish: ['fish', 'con cá'],
@@ -201,6 +202,7 @@
         lantern: ['lantern', 'lamp', 'light'], backpack: ['backpack', 'back pack', 'rucksack', 'bag', 'school bag'],
         fish: ['fish', 'fishy'], pine: ['pine tree', 'pine', 'tree', 'christmas tree', 'fir tree'],
         campfire: ['campfire', 'camp fire', 'fire', 'bonfire'], mug: ['mug', 'cup', 'camp mug'],
+        watermelon: ['watermelon', 'watermelons', 'watermelon slice', 'melon'],
         bus: ['bus', 'buses'], firetruck: ['fire truck', 'fire engine'], icecream: ['ice cream', 'ice cream cart', 'ice-cream'],
         scooter: ['scooter', 'motorbike'], tram: ['tram', 'streetcar', 'trolley'], car: ['car', 'auto'], rabbit: ['bunny', 'rabbit'] },
       parity: { odd: ['odd', 'odds'], even: ['even', 'evens'] }
@@ -229,6 +231,7 @@
         kite: ['con diều', 'diều', 'cái diều'], lantern: ['cái đèn lồng', 'đèn lồng', 'cái đèn', 'đèn'],
         backpack: ['ba lô', 'cái ba lô', 'balo', 'cặp'], fish: ['con cá', 'cá'], pine: ['cây thông', 'thông', 'cái cây', 'cây'],
         campfire: ['đống lửa trại', 'lửa trại', 'đống lửa', 'lửa'], mug: ['cái ca', 'ca', 'cái cốc', 'cốc', 'cái ly', 'ly'],
+        watermelon: ['miếng dưa hấu', 'dưa hấu', 'dua hau', 'watermelon'],
         bus: ['xe buýt', 'xe bus'], car: ['xe ô tô', 'ô tô', 'xe hơi'], firetruck: ['xe cứu hỏa', 'xe chữa cháy'],
         icecream: ['xe kem', 'kem'], scooter: ['xe máy', 'xe tay ga', 'xe scooter'], tram: ['xe điện', 'tàu điện'],
         umbrella: ['cái ô', 'cái dù', 'ô', 'dù'], tree: ['cái cây', 'cây'] },
@@ -483,7 +486,7 @@
       'ui.done': 'Xong',
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
-      'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
+      'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
       'ui.welcome': ['Chào bé {child}! Mình là cáo Kiko. Mình cùng đom đóm Glim nối sao nhé!',
         'Chào bé! Mình là cáo Kiko. Mình cùng đom đóm Glim nối sao nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
@@ -639,8 +642,8 @@
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.any': 'Bé cố gắng lắm! Mình chơi tiếp nhé!',
 
-      'session.done': ['Khu cắm trại vui quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Bé làm bao nhiêu là tranh! {stars} ngôi sao!']
+      'session.done': ['Khu cắm trại vui quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
+        'Bé làm bao nhiêu là tranh! {stars} ngôi sao!']
     }
   };
   // count.0 … count.20: "One!" / "Một!" (each dot connected in a counting round)

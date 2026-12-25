@@ -80,7 +80,11 @@ talk → levelDone (1.8 s) → … → sessionDone`.
 - **reveal**: event `reveal {name}` + `dust kind 'reveal'`; `w.reveal` 0 → 1 (smoothstep) over `revealTime` 0.9 s, `w.lineAlpha`
   (dots + lines) 1 → 0.25, `pic.alpha` = 1.
 - **alive** (2.4 s): Kiki's motions on `w.pic` (drive / hop / fly / float / glow; fly / float / hop never behind the bubble /
-  HUD), `puff`, `hop`, `sparkles` events → `roundDone {stars, misses}`. The 0.25-alpha outline stays as the ghost.
+  HUD), `puff`, `hop`, `sparkles` events → `roundDone {stars, misses}`. drive / hop / fly / float leave the board to the right
+  (away from Kiko) and `_aliveClearKiko` nudges any squash / pull-back off his box. **glow** (campfire, cabin, tent, mountain,
+  pine, mug) stays on the board: lights on, a squash-and-stretch bounce scaled about the drawn picture's own centre (capped
+  at `glowMaxScale` 1.08), then a shrink to 0.9 while it fades out (a 2nd `sparkles` burst); `_glowFit` keeps the transformed
+  drawn box (`w.picBox()`, the union of the parts' bboxes under the exact render transform) inside the board − `glowInset` 8 px. The 0.25-alpha outline stays as the ghost.
 - A chapter is 4 rounds; when ≥ 3 rounds are done and it ran > `chapterTimeLimit` 78 s it goes to Talk time early. A round
   that starts after `shortBudget` [—, 34, 54, 70] s into the chapter is `short` (content: the low end of the dot band).
 
@@ -110,8 +114,7 @@ down to `kikoHPortMin` 170 on short portraits (iPhone 393×852: 164 CSS px tall,
 `layout.brush` = the chalk's home in Kiko's paw (`kiko.x + 0.3h, kiko.y − 0.5h`; render may refine with
 `docs/art/kiko_hand.json`). `layout.rail {y = canvas.y − frame/2, x0, x1 (railInset 26 inside the corners)}`. `fishY` = the
 pigeon lane (free band above the board — under the real DOM bubble too — when ≥ 120 / 110 px, else across the top of the
-board; then `layout.fishFree` is false and that round's surprise is the squirrel (`ladybug`) instead, so the owl never crosses the stars:
-iPhone / iPad landscape and iPad portrait show only the squirrel; iPhone portrait keeps the owl, which perches on the top dowel). Scale on the 15 tested
+board; `layout.fishFree` is false then — kept for compatibility; the owl no longer depends on it, see Owl below). Scale on the 15 tested
 viewports ≥ 0.85; the dot hit radius ≥ 40 screen px everywhere.
 
 ## 5. Motion (per 1/120 s sub-step)
@@ -154,20 +157,33 @@ viewports ≥ 0.85; the dot hit radius ≥ 40 screen px everywhere.
     the grip point (rail + r, r = 0.6·size) once, φ = 2π·smoothstep(u) (fastest at the bottom, like a pendulum), rot = dir·φ.
     `wing` = 1 (jump frame) in the air.
   - `land` 0.3 s: a soft **squash** sq = 1 − 0.24 (1 − u)² cos 3πu (0.76 → 1.1 → 1), then it sits a moment.
-- **Owl** (`w.pigeon`, `state 'fly'` = tappable): when there is a free band above the banner (`layout.fishFree`, iPhone
-  portrait) and a perch spot on the top dowel clear of the bubble / HUD (`_owlPerchU`: u 0.72 / 0.85 / 0.5 / 0.28 on its far
-  side first), `seg`:
-  - `glide` (1.4–4.5 s at ≈ 150 px/s): from off-screen at y0 = perch − 70 (≥ under the keep boxes) down a gentle descending
-    curve — y eases out (steep first, flattening), x slows 1.2 → 0.8 × — nose down along the path (rot = dir·0.6·atan slope),
-    wings held out (flap ±0.12);
+- **Owl** (`w.pigeon`, `state 'fly'` = tappable). `_owlPerch(dir)` → `{u, W}`: rail u 0.08–0.92 (step 0.02, nearest
+  0.72 / 0.28 on its far side first) and owl width W = `pigeonW` × 1 / 0.85 / 0.72 (smaller only where the room above the
+  board is tight, iPad landscape). A spot counts only when `_owlPathOk` **simulates the whole visit with the real motion
+  code** — glide in from off-screen, brake, perch, leave, and a tap mid-glide / on the perch (hop, loop, zoom off) — and no
+  frame's body box (±0.46 W, −0.46 W / +0.38 W: sprite + flap stretch) covers a keep box (bubble / HUD / DOM hudKeep, + `owlKeepGap`
+  8 px below), Kiko's box or any dot of the round (its disc + 6 px). The round's surprise switches to the squirrel only when
+  neither side has a spot (`_beginRound`, checked with the round's dots); at spawn the owl takes the side that has one. No
+  spot at all (squirrel not allowed) → a straight `pass` on `_owlLane()` — a lane clear of the whole board, Kiko and the keep
+  boxes — or no owl. Measured: iPhone portrait / landscape, iPad landscape 4:3 / Air: owl in every pigeon round; the real
+  pad-l (DOM HUD 330 px wide) ≈ half the rounds (W 86, perched in the 122 px gap between bubble and HUD); iPad portrait: the
+  bubble spans the whole width right over the banner → always the squirrel. `seg`:
+  - `glide` (1.4–4.5 s at ≈ 150 px/s): from off-screen at y0 = perch − 70, but never above the ceiling of its entry corridor
+    (`_owlCeil`: owlKeepGap under the keep boxes it passes) — y eases out (steep first, flattening), x slows 1.2 → 0.8 × — nose
+    down along the path (rot = dir·0.6·atan slope), wings held out (flap ±0.12);
   - `brake` 0.55 s: **two strong flaps** (flap = sin 4πu), body pitched up (−dir·0.3 sin πu), the last 34 px to the perch,
-    a small rise and drop onto the dowel;
+    a small rise and drop onto the dowel; when the corridor forced it in low (a HUD beside the perch) it **swoops up** instead
+    (level for 30 %, then up onto the dowel);
   - `perch` 4.5 s (`perch` true, flap 0): a damped landing bob (5 px · e^−6t · sin 2π·2.2 t) then a 1.2 px breathing bob and a slow
     head tilt;
-  - `leave`: flaps off at 3.2 Hz, accelerating to 180 px/s, rising 70 px; off-screen → a second pass after 5 s (2 passes).
-  - Tap → `happy`: when perched / braking first a **hop** (0.28 s, 22 px, quick wing flutter) — the "hoo" — then Kiki's
-    loop-the-loop (0.8 s, radius kept under the bubble / HUD) and it zooms off rising. No perch spot → `seg 'pass'`: Kiki's
-    straight lane flight (unchanged).
+  - `leave`: `_owlExit` picks forward, or back the way it came when the corridor ahead hangs lower; flaps off at 3.2 Hz,
+    accelerating to 180 px/s, rising ≤ 70 px but never above that corridor's ceiling (if it must go lower it drops off the
+    dowel first, 0.4 s, then flies away); off-screen → a second pass after 5 s (2 passes).
+  - Tap → `happy` (`_owlHappyStart` / `_stepOwlHappy`): when perched / braking first a **hop** (0.28 s, ≤ 22 px, quick wing
+    flutter) — the "hoo" — then Kiki's loop-the-loop (0.8 s; radius ≤ 55 px so its top stays owlKeepGap under the keep boxes
+    over the loop's span; no room → a somersault on the spot) and it zooms off along the exit corridor (rising ≤ 60 px, or
+    down to the corridor first). Rotation mid-visit: the perch is re-planned; none fits → a `pass` on a clear lane, or the
+    owl is gone.
 - **Alive** motions: unchanged from Kiki (`../koala-city-paint/docs/MECHANICS.md`).
 
 ## 6. `KS.CONFIG` highlights (tuned)
@@ -181,7 +197,8 @@ viewports ≥ 0.85; the dot hit radius ≥ 40 screen px everywhere.
 | `wipeTime` / `popStagger` / `revealTime` / `aliveTime` | 0.6 / 0.09 / 0.9 / 2.4 s | |
 | `chapterTimeLimit` / `shortBudget` | 78 s / [—, 34, 54, 70] | was 85 / [—, 36, 58, 76]: typical chapters in 60–100 s rose from 31–88 % to 73–97 % |
 | `hintAfterMisses` / `hintCooldown` / `assistAfter` (old) | 2 / 6 s / 4 (4 from age 5) | no-progress taps: wrong, notYet, empty board, sidewalk, dragCancel, off-pen stroke; was 6 / 5 (random tapper age 4: 8.5 → 7.2 min) |
-| `bugSize` / `bugMinCss` / `bugR` | 56 px / 34 CSS px / 56 px | the squirrel is ≥ 34 CSS px wide on phones (main sets `world.cssScale`); hit radius scales with it |
+| `bugSize` / `bugMinCss` / `bugMaxK` / `bugR` | 56 px / 48 CSS px / ×2.0 / 56 px | the squirrel is ≥ 48 CSS px wide on phones (iPhone ≈ 88 logical px; main sets `world.cssScale`), its whole body kept on screen; hit radius scales with it; at night render draws a cream rim-light (rgba(255,240,210,.6) × moon) behind it (was 34 CSS / ×1.5: ≈ 28 × 20 CSS px on iPhone) |
+| `owlKeepGap` / `glowMaxScale` / `glowInset` | 8 px / 1.08 / 8 px | owl body ≥ 8 px under the bubble / HUD everywhere; glow picture stays on the board |
 | `idleTime` ×`idleBackoff` → `idleMax` | 12 s ×1.5 → 30 s, hint from the 2nd | |
 | `surpriseTypes` / rounds | pigeon, ladybug / round 1 or 2 | one per chapter, rotating |
 | `bugSpeed` (average) / `bugRunSpeed` / `bugRun` / `bugSit` | 40 / 62 px/s / 1.2–2.2 s / 0.7–1.3 s | a squirrel scampers in bouts |

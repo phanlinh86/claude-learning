@@ -6,6 +6,8 @@
 //   docs/art/star_dots.png       every dot label kind × state at 1× and 3× (all 8 camp animals), on the star map.
 //   docs/art/star_board.png      drawBoard day / night / mid-wipe (+ drawWipe on top), Glim the firefly (angles, press,
 //                                wing frames), star-threads (growing, done, live), drawReveal u = 0.3 / 0.7, sparkle puffs.
+//   docs/art/star_portrait.png   iPhone portrait (390 px wide @2×) night + day: poles at the screen edges, lanterns inboard,
+//                                animal-sticker star buttons.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -168,6 +170,23 @@ async function main() {
         A.drawIcon(ctx, { kind: 'animal', animal: a }, 180); ctx.restore();
       });
       out.star_board = c.toDataURL('image/png');
+    }
+
+    // ------------------------------------------------------------ star_portrait (iPhone portrait 390 × 844 @2×)
+    {
+      const c = canvas(780 * 2 + 40, 1688), sctx = c.getContext('2d');
+      [['night', 1], ['day', 0]].forEach((m, i) => {
+        const pc = canvas(780, 1688), ctx = pc.getContext('2d');
+        ctx.setTransform(2, 0, 0, 2, 0, 0);   // the board sees a 390-px-wide screen: its poles clamp to the edges
+        sky(ctx, 0, 0, 390, 844, m[0]); meadow(ctx, 0, 640, 390, 204, m[1]);
+        label(ctx, 'iPhone portrait ' + m[0] + ' — lanterns inboard', 12, 20, m[1] ? '#FFFFFF' : '#2A3156', 15);
+        const box = { x: 14, y: 170, w: 362, h: 420, frame: 22 };
+        C.drawBoard(ctx, box, { groundY: 660, night: m[1], time: 0.5 });
+        ['bear', 'owl', 'frog', 'duck', 'bird', 'rabbit'].forEach((a, k) =>
+          C.drawDot(ctx, box.x + 60 + (k % 3) * 120, box.y + 120 + Math.floor(k / 3) * 160, { kind: 'animal', value: a }, 'active', { time: 0.2 + k }));
+        sctx.drawImage(pc, i * 820, 0);
+      });
+      out.star_portrait = c.toDataURL('image/png');
     }
     return out;
   });

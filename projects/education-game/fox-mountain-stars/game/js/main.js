@@ -253,7 +253,7 @@
         const cw = e.follow && seqCount ? seqCount : ''; seqCount = '';
         const say = cw && KS.I18N && KS.I18N.joinLines ? KS.I18N.joinLines(curLang(), cw, txt) : cw ? cw + ' … ' + txt : txt;
         KS.UI.say(say);
-        speakPrompt(say, { priority: true });
+        speakPrompt(say, { priority: true, interrupt: !!(e.follow && e.mode === 'seq') });   // counting: the newest number replaces a stale line
         break;
       }
       case 'dragStart': stats.drags++; break;
@@ -270,7 +270,7 @@
           // counting: the count word rides with the next prompt as ONE line ("Three! … Now four!", the 'ask' below), so the
           // 2-line voice queue never drops a count word; the last one is said alone
           if (e.mode === 'seq' && !e.last) { seqCount = txt; KS.UI.say(txt); }
-          else if (e.mode === 'seq') { speak(txt); promptUntil = performance.now() + 700; }
+          else if (e.mode === 'seq') { pendingPrompt = null; speak(txt, { interrupt: true }); promptUntil = performance.now() + 900; }   // the final count is the proud moment: say it now
           else { promptUntil = 0; pendingPrompt = null; speak(txt, { interrupt: true }); }
         }
         break;

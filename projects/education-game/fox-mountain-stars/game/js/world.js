@@ -115,7 +115,7 @@
     // ---- round phases
     aliveTime: 2.4, aliveMove: 2.0,
     aliveKeepGap: 6,           // fly / float / hop: the picture's top stays this far below the bubble / HUD while it leaves
-    drivePuffs: [0.05, 0.25, 0.45], hopCount: 3, hopH: 60, glowIn: 0.5,
+    drivePuffs: [0.05, 0.25, 0.45], hopCount: 3, hopH: 60, glowIn: 0.5, glowMaxScale: 1.08, glowInset: 8,
 
     // ---- help
     hintAfterMisses: 2,        // taps without progress in a step (wrong / notYet / empty board / sidewalk / dragCancel) → hint
@@ -130,9 +130,10 @@
     // the owl: glide in (descending, ease-out), two braking flaps, perch on the top dowel, fly off rising
     pigeonGlideSpeed: 150, pigeonGlideDrop: 70, pigeonBrakeTime: 0.55, pigeonBrakeDx: 34, pigeonPerchTime: 4.5,
     pigeonPerchDy: 0.34, pigeonLeaveRise: 70, pigeonHopTime: 0.28, pigeonHopH: 22,
+    owlKeepGap: 8,             // the owl's body (perch, glide, hop, loop, leave) stays ≥ this far below the bubble / HUD
     // the squirrel: scampers in hopping bouts (≈ bugSpeed on average), sits and twitches its tail, a somersault jump on tap
     bugAt: 1.5, bugSpeed: 40, bugRunSpeed: 62, bugRun: [1.2, 2.2], bugSit: [0.7, 1.3], bugHopHz: 3, bugHopH: 5,
-    bugSize: 56, bugMinCss: 34, bugR: 56, bugFlyTime: 1.0, bugCrouch: 0.1, bugJumpH: 100, bugJumpMin: 40, bugSwingR: 0.6, bugLoopR: 60,
+    bugSize: 56, bugMinCss: 48, bugMaxK: 2.0, bugR: 56, bugFlyTime: 1.0, bugCrouch: 0.1, bugJumpH: 100, bugJumpMin: 40, bugSwingR: 0.6, bugLoopR: 60,
     bugLoopDrift: 40, bugLandTime: 0.3, bugWingTime: 0.15, bugBuzzHz: 18,
 
     // ---- Kiko
@@ -142,6 +143,8 @@
   KS.CONFIG = CONFIG;
 
   var TAU = Math.PI * 2;
+  var OWL_TOP = 0.46;               // the owl's body top above its centre, in owl widths (sprite 0.375 + the flap stretch / lift)
+  var OWL_SIZES = [1, 0.85, 0.72];  // the owl shrinks a little where the room above the board is tight (iPad landscape)
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function hyp(x, y) { return Math.sqrt(x * x + y * y); }
   function lerp(a, b, u) { return a + (b - a) * u; }
@@ -342,7 +345,7 @@
     return { x: f.x, y: f.y, r: this.cfg.pigeonR };
   };
   /** Ladybug width (logical px): at least bugMinCss CSS px on screen (main sets world.cssScale = CSS px per logical px). */
-  P._bugSize = function () { var k = +this.cssScale || 1; return Math.min(this.cfg.bugSize * 1.5, Math.max(this.cfg.bugSize, this.cfg.bugMinCss / k)); };
+  P._bugSize = function () { var k = +this.cssScale || 1; return Math.min(this.cfg.bugSize * this.cfg.bugMaxK, Math.max(this.cfg.bugSize, this.cfg.bugMinCss / k)); };
   /** The ladybug's tap point while it crawls (not under the HUD / bubble), else null. */
   P.bugHit = function () {
     var b = this.bug;
@@ -380,14 +383,23 @@
     this.drag = null; this.retract = null;
     this._chalkSnap();
     if (this.pigeon) {
-      var pg = this.pigeon, L = this.layout;
+      var pg = this.pigeon, L = this.layout, cfg0 = this.cfg;
       if (pg.loop >= 0) { pg.loop = -1; pg.loopT = this.cfg.pigeonLoopTime; pg.rot = pg._prot = 0; }
-      pg.y = pg._py = pg.y0 = pg.ly = L.fishY; pg.x = clamp(pg.x, -200, L.W + 200); pg._px = pg.x;
-      if (pg.state === 'fly' && pg.seg !== 'pass') {   // glide / perch geometry is live (rail); keep it only if a perch still fits
-        if (L.fishFree && this._owlPerchU(pg.dir) != null) {
-          if (pg.seg === 'leave') { pg.lx = pg.x; pg.ly = this._owlGlide(pg).yp; }
-          else if (pg.seg === 'glide') pg.x0 = clamp(pg.x0, -200, L.W + 200);
-        } else pg.seg = 'pass';
+      pg.x = clamp(pg.x, -200, L.W + 200); pg._px = pg.x;
+      var plan = pg.state === 'fly' && pg.seg !== 'pass' ? this._owlPerch(pg.dir) : null;
+      if (plan) {   // glide / perch geometry is live (rail)
+        pg.pu = plan.u; pg.size = plan.W;
+        if (pg.seg === 'leave') { pg.lx = pg.x; pg.ly = this._owlGlide(pg).yp; pg.ey = this._owlExit(pg.x, pg.ly, pg.dir, pg.size).cy; }
+        else if (pg.seg === 'glide') pg.x0 = clamp(pg.x0, -200, L.W + 200);
+      } else {   // a straight pass on a lane clear of the board / Kiko / bubble, or it is gone (never across the dots)
+        var lane = this._owlLane();
+        if (lane == null) { this.pigeon = null; this._pigeonNext = -1; }
+        else {
+          pg.y = pg._py = pg.y0 = pg.ly = lane; pg.hopT = -1; pg.perch = false;
+          pg.size = cfg0.pigeonW;
+          if (pg.state === 'fly') pg.seg = 'pass';
+          else { pg.top = Math.min(lane, this._owlTopY(pg.size)); pg.loopTop = pg.top; pg.R = clamp((lane - pg.top) / 2, 0, cfg0.pigeonLoopR); }
+        }
       }
     }
     if (this.bug) { this._bugPos(); this.bug._px = this.bug.x; this.bug._py = this.bug.y; }
@@ -441,8 +453,6 @@
     var cfg = this.cfg, self = this;
     var rr = new KS.RNG((this.rng.next() * 4294967296) >>> 0);
     var ST = cfg.surpriseTypes, sp = ST && ST.length && this.round === this._surpriseRound && this.round > 0 ? ST[(this.level + this._surpriseOff) % ST.length] : null;
-    // no free band above the board (iPhone landscape): the pigeon would fly across the dots → the ladybug instead
-    if (sp === 'pigeon' && this.layout && !this.layout.fishFree && ST.indexOf('ladybug') >= 0) sp = 'ladybug';
     var el = this.time - this.levelStartTime, sb = cfg.shortBudget, short = !!(sb && this.round > 0 && el > sb[Math.min(this.round, sb.length - 1)]);
     var cur = KS.Content.makeRound(this.topic, { age: this.age, lang: this.lang, rng: rr, roundIndex: this.round, surprise: sp, prevPics: this._prevPics.slice(), short: short });
     this._prevPics.push(cur.templateId);
@@ -465,6 +475,8 @@
         jig: 0, _pjig: 0, jv: 0, glow: 0, _glowT: 0, alpha: 1, _palpha: 1 };
     });
     this.pen = 0; this.step = 0;
+    // no perch the owl can reach from either side without crossing a dot / Kiko / the bubble / HUD → the squirrel instead
+    if (sp === 'pigeon' && this._owlPerchU(1) == null && this._owlPerchU(-1) == null && ST.indexOf('ladybug') >= 0) { sp = 'ladybug'; this.surprise = cur.surprise = sp; }
     this._enterEnd = t0 + (cur.N - 1) * cfg.popStagger + cfg.enterTail;
     this._pigeonNext = sp === 'pigeon' ? cfg.pigeonAt : -1; this._pigeonPasses = 0;
     this._bugNext = sp === 'ladybug' ? cfg.bugAt : -1;
@@ -749,14 +761,9 @@
 
   /** Tap on the pigeon: a happy coo, a loop-the-loop (radius kept below the bubble / HUD), then it zooms off rising. */
   P._tapPigeon = function () {
-    var f = this.pigeon, cfg = this.cfg, L = this.layout, top = 0;
+    var f = this.pigeon;
     this._touch();
-    for (var i = 0; i < L.keep.length; i++) { var K = L.keep[i]; if (K.y + K.h < L.H / 2 && f.x > K.x - 80 && f.x < K.x + K.w + 80) top = Math.max(top, K.y + K.h); }
-    var hop = f.perch || f.seg === 'brake';
-    f.state = 'happy'; f.t = 0; f.loopT = hop ? -1 : 0; f.hopT = hop ? 0 : -1; f.loop = 0; f.lx = f.x; f.ly = f.y; f.perch = false;
-    top = Math.max(top, this._keepTop(-1e9, 1e9));   // it zooms off across the whole screen: stay under every keep box
-    f.top = top + 6 + 0.42 * cfg.pigeonW;              // the highest centre y (sprite half-height ≈ 0.375 W + the flap stretch)
-    f.R = clamp((f.y - f.top) / 2, 8, cfg.pigeonLoopR);
+    this._owlHappyStart(f);
     this._emit({ type: 'pigeonTap', x: f.x, y: f.y, dir: f.dir });
   };
   /** Tap on the squirrel: a crouch, then a jump arc with one forward somersault (as high as the room under the bubble / HUD
@@ -1128,6 +1135,51 @@
     this._mood('cheer', cfg.aliveTime);
     this._emit({ type: 'alive', kind: this._alive.kind, name: this.cur.name, templateId: this.cur.templateId, x: C.x + C.w / 2, y: C.y + C.h / 2 });
   };
+  /** The picture's drawn box (union of its parts' bboxes, picture coords 600 × 400), cached per picture. */
+  P._picBB = function () {
+    var pic = this.picture; if (!pic) return [0, 0, 600, 400];
+    if (this._bbFor === pic) return this._bb;
+    var b = [1e9, 1e9, -1e9, -1e9];
+    (pic.parts || []).forEach(function (q) { var a = q.bbox; if (a) { b[0] = Math.min(b[0], a[0]); b[1] = Math.min(b[1], a[1]); b[2] = Math.max(b[2], a[2]); b[3] = Math.max(b[3], a[3]); } });
+    if (!(b[2] > b[0])) b = [0, 0, 600, 400];
+    this._bbFor = pic; this._bb = b; return b;
+  };
+  /** Screen AABB {x, y, w, h} of the picture's drawn box under the w.pic transform, exactly as render._picture applies it
+   *  (pivot = the board's bottom-centre; rotate, shear by wig, scale). */
+  P.picBox = function () {
+    var C = this.layout.canvas, pc = this.pic, b = this._picBB(), s = C.s, c = Math.cos(pc.rot), n = Math.sin(pc.rot), tw = Math.tan(pc.wig);
+    var bx = C.x + pc.x + C.w / 2, by = C.y + pc.y + C.h, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var i = 0; i < 4; i++) {
+      var lx = (i & 1 ? b[2] : b[0]) * s - C.w / 2, ly = (i & 2 ? b[3] : b[1]) * s - C.h;
+      var u = pc.sx * lx - tw * pc.sy * ly, v = pc.sy * ly;
+      var X = bx + c * u - n * v, Y = by + n * u + c * v;
+      if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  /** 'glow': scale about the drawn picture's own centre (not the board's foot), capped at glowMaxScale, and keep the box
+   *  inside the board minus glowInset px (shrinking it if it would not fit). Expects rot = wig = 0. */
+  P._glowFit = function () {
+    var C = this.layout.canvas, pc = this.pic, b = this._picBB(), cfg = this.cfg, s = C.s, m = cfg.glowInset;
+    pc.sx = Math.min(pc.sx, cfg.glowMaxScale); pc.sy = Math.min(pc.sy, cfg.glowMaxScale);
+    var bw = (b[2] - b[0]) * s, bh = (b[3] - b[1]) * s;
+    pc.sx = Math.min(pc.sx, Math.max(0.5, (C.w - 2 * m) / Math.max(1, bw)));
+    pc.sy = Math.min(pc.sy, Math.max(0.5, (C.h - 2 * m) / Math.max(1, bh)));
+    var qx = ((b[0] + b[2]) / 2) * s - C.w / 2, qy = ((b[1] + b[3]) / 2) * s - C.h;   // the drawn centre, from the pivot
+    pc.x += (1 - pc.sx) * qx; pc.y += (1 - pc.sy) * qy;
+    var B = this.picBox();
+    if (B.x < C.x + m) pc.x += C.x + m - B.x; else if (B.x + B.w > C.x + C.w - m) pc.x -= B.x + B.w - (C.x + C.w - m);
+    if (B.y < C.y + m) pc.y += C.y + m - B.y; else if (B.y + B.h > C.y + C.h - m) pc.y -= B.y + B.h - (C.y + C.h - m);
+  };
+  /** The other kinds leave the board away from Kiko; a squash or pull-back must never push the picture over him. */
+  P._aliveClearKiko = function () {
+    var K = this._kikoBox(), B = this.picBox(), pc = this.pic;
+    if (B.x < K.x + K.w && B.x + B.w > K.x && B.y < K.y + K.h && B.y + B.h > K.y) {
+      var L = this.layout;
+      if (L.portrait) pc.y -= B.y + B.h - K.y;   // Kiko under the board: lift it
+      else pc.x += K.x + K.w - B.x;              // Kiko left of the board: nudge it right
+    }
+  };
   /** Kinematics per alive kind (t in s since the start of alive, T = aliveMove). Offsets about the picture's bottom-centre. */
   P._stepAlive = function (h) {
     var A = this._alive, pc = this.pic, cfg = this.cfg, t = this.phaseTime, T = cfg.aliveMove, C = this.layout.canvas, u, k, tt;
@@ -1175,17 +1227,20 @@
         pc.rot = -0.05 * Math.min(1, (t - tc) / 0.5);
         break;
       }
-      case 'glow': {   // the lights come on (pic.glow), a happy squash-and-stretch bounce, then it slides off left like a page
+      case 'glow': {   // the lights come on (pic.glow), a happy squash-and-stretch bounce, then it twinkles out in place (it
+        // stays on the board: scaled about its own centre, ≤ glowMaxScale, its box clamped inside the board − glowInset)
         var gi = cfg.glowIn;
         pc.glow = smooth(t / gi);
         if (!A.sparkled && t >= 0.35 * gi) { A.sparkled = true; this._emit({ type: 'sparkles', x: C.x + C.w / 2, y: C.y + C.h / 2, w: C.w, h: C.h, n: 14 }); }
         var tb = 0.45, te = 1.1;
         if (t > tb && t < te) { k = (t - tb) / (te - tb); pc.sy = 1 + 0.09 * Math.sin(TAU * 1.5 * k) * (1 - k); pc.sx = 1 - 0.06 * Math.sin(TAU * 1.5 * k) * (1 - k); }
-        if (t >= te) {
-          k = Math.pow((t - te) / (T - te - 0.05), 2);
-          pc.x = -A.dxL * k; pc.wig = 0.12 * Math.sin(Math.PI * Math.min(1, k * 1.3)); pc.rot = -0.04 * Math.min(1, k * 3);
-          pc.sx = 1 - 0.12 * Math.min(1, k * 2);
+        if (t >= te) {   // a soft shrink to 0.9 while it fades, a last sparkle burst as it goes
+          k = smooth((t - te) / (T - te - 0.05));
+          pc.sx = pc.sy = 1 - 0.1 * k;
+          pc.alpha = 1 - k;
+          if (!A.faded) { A.faded = true; this._emit({ type: 'sparkles', x: C.x + C.w / 2, y: C.y + C.h / 2, w: C.w, h: C.h, n: 10 }); }
         }
+        this._glowFit();
         break;
       }
       default: {   // 'float': rises and drifts off to the right with a gentle sway
@@ -1197,6 +1252,7 @@
         break;
       }
     }
+    if (A.kind !== 'glow') this._aliveClearKiko();
     if (A.kind === 'fly' || A.kind === 'float' || A.kind === 'hop') {   // never behind the bubble / HUD
       var lim = this._keepTop(C.x + pc.x, C.x + pc.x + C.w) + cfg.aliveKeepGap, top = this._picTop();
       if (top < lim) pc.y += lim - top;
@@ -1205,8 +1261,10 @@
 
   // ---------------------------------------------------------------- surprises
   P._bugPos = function () {
-    var b = this.bug, R = this.layout.rail;
-    b.x = lerp(R.x0, R.x1, b.u) + b.fx;
+    var b = this.bug, L = this.layout, R = L.rail, hw = 0.5 * (b.size || this.cfg.bugSize) + 2;
+    var x0 = Math.max(R.x0, L.ins.left + hw), x1 = Math.min(R.x1, L.W - L.ins.right - hw);   // the whole squirrel on screen
+    if (x1 < x0) x0 = x1 = (R.x0 + R.x1) / 2;
+    b.x = clamp(lerp(x0, x1, b.u) + b.fx, L.ins.left + hw, L.W - L.ins.right - hw);
     b.y = R.y + b.fy;
   };
   P._stepBug = function (h) {
@@ -1292,73 +1350,191 @@
         f = this.pigeon = { x: pd > 0 ? -cfg.pigeonW : L.W + cfg.pigeonW, y: L.fishY, y0: L.fishY, _px: 0, _py: 0, dir: pd, state: 'fly', t: 0,
           wig: 0, _pwig: 0, flap: 0, _pflap: 0, rot: 0, _prot: 0, loop: -1, loopT: -1, lx: 0, ly: 0, R: cfg.pigeonLoopR, size: cfg.pigeonW,
           seg: 'pass', st: 0, x0: 0, pu: 0.5, perch: false, hopT: -1 };
-        f.x0 = f.x;
-        var pu = this._owlPerchU(pd);
+        var plan = this._owlPerch(pd);
+        if (!plan && this._owlPerch(-pd)) { pd = -pd; plan = this._owlPerch(pd); }   // the side it can perch from
+        var pu = plan ? plan.u : null;
+        if (plan) f.size = plan.W;
+        f.dir = pd; f.x = pd > 0 ? -f.size : L.W + f.size; f.x0 = f.x;
+        var lane = pu == null ? this._owlLane() : null;
         if (pu != null) { f.seg = 'glide'; f.pu = pu; var g0 = this._owlGlide(f); f.y = f.y0 = g0.y0; }
-        f._px = f.x; f._py = f.y;
-        this._pigeonPasses++;
-        this._emit({ type: 'pigeon', x: pd > 0 ? 0 : L.W, y: f.y, dir: pd });
+        else if (lane != null) { f.y = f.y0 = lane; }
+        if (pu == null && lane == null) { this.pigeon = f = null; this._pigeonNext = -1; }   // no clear way across: skip it
+        else {
+          f._px = f.x; f._py = f.y;
+          this._pigeonPasses++;
+          this._emit({ type: 'pigeon', x: pd > 0 ? 0 : L.W, y: f.y, dir: pd });
+        }
       }
     }
     if (f) {
       f.t += h;
-      if (f.state === 'happy' && f.hopT >= 0) {   // a little hop off the dowel first ("hoo!"), then the loop
-        f.hopT += h;
-        u = clamp(f.hopT / cfg.pigeonHopTime, 0, 1);
-        f.y = f.ly - cfg.pigeonHopH * Math.sin(Math.PI * u);
-        f.rot = 0; f.perch = false;
-        if (u >= 1) { f.hopT = -1; f.y = f.ly; f.lx = f.x; f.loopT = 0; f.R = clamp((f.y - f.top) / 2, 8, cfg.pigeonLoopR); }
-      } else if (f.state === 'happy' && f.loopT >= 0 && f.loopT < cfg.pigeonLoopTime) {   // loop-the-loop: up, over and back
-        f.loopT += h;
-        u = clamp(f.loopT / cfg.pigeonLoopTime, 0, 1);
-        var th = TAU * (0.5 * u + 0.5 * smooth(u));
-        f.loop = u;
-        f.x = f.lx + f.dir * (cfg.pigeonLoopDrift * f.loopT + f.R * Math.sin(th));
-        f.y = f.ly - f.R + f.R * Math.cos(th);
-        f.rot = -f.dir * th;
-        if (u >= 1) { f.loop = -1; f.rot = 0; f.lx = f.x; f.ly = f.y; f.t = 0; }
-      } else if (f.state === 'happy') {
-        f.x += f.dir * cfg.pigeonHappySpeed * h;
-        f.y = f.ly - clamp(f.ly - (f.top != null ? f.top + 4 : -1e9), 0, 60) * smooth(f.t / 0.8) + 4 * Math.sin(TAU * 1.4 * f.t);
-        f.rot = -0.18 * f.dir * Math.sin(Math.PI * Math.min(1, f.t / 0.8));
-      } else if (f.seg !== 'pass') this._stepOwl(f, h);
-      else {   // no perch room: a straight pass along the lane (Kiki's pigeon flight)
+      if (f.state === 'happy') this._stepOwlHappy(f, h);
+      else if (f.seg !== 'pass') this._stepOwl(f, h);
+      else {   // no perch fits: a straight pass along a lane clear of the board, Kiko and the bubble / HUD
         f.x += f.dir * cfg.pigeonSpeed * h;
         f.flap = Math.sin(TAU * cfg.pigeonFlapHz * f.t);
         f.y = f.y0 + cfg.pigeonBob * Math.sin(TAU * 0.7 * f.t) - 3 * f.flap;   // each down-stroke lifts the body a little
         f.rot = 0.05 * Math.sin(TAU * 0.7 * f.t + 1);
       }
-      if (f.state === 'happy') f.flap = f.hopT >= 0 ? 0.6 * Math.sin(TAU * 4 * f.hopT) : Math.sin(TAU * cfg.pigeonHappyFlapHz * (f.t + (f.loopT || 0)));
       f.wig = f.perch ? 0.05 * Math.sin(TAU * 0.5 * f.t) : 0.2 * Math.sin(TAU * (f.state === 'happy' ? 5 : 2.4) * f.t);
-      if ((f.dir > 0 && f.x > L.W + cfg.pigeonW) || (f.dir < 0 && f.x < -cfg.pigeonW)) {
+      if ((f.dir > 0 && f.x > L.W + f.size) || (f.dir < 0 && f.x < -f.size)) {
         var again = f.state === 'fly' && this._pigeonPasses < cfg.pigeonPasses;
         this.pigeon = null;
         this._pigeonNext = again ? cfg.pigeonGapTime : -1;
       }
     }
   };
+  /** After a tap: a hop off the dowel ("hoo!"), a loop-the-loop, then a zoom off (f.t is advanced by the caller). */
+  P._stepOwlHappy = function (f, h) {
+    var cfg = this.cfg, u;
+    if (f.hopT >= 0) {   // a little hop off the dowel first, as high as the room under the bubble / HUD allows
+      f.hopT += h;
+      u = clamp(f.hopT / cfg.pigeonHopTime, 0, 1);
+      f.y = f.ly - f.hopH * Math.sin(Math.PI * u);
+      f.rot = 0; f.perch = false;
+      if (u >= 1) { f.hopT = -1; f.y = f.ly; f.lx = f.x; f.loopT = 0; f.R = clamp((f.y - f.loopTop) / 2, 0, cfg.pigeonLoopR); }
+    } else if (f.loopT >= 0 && f.loopT < cfg.pigeonLoopTime) {   // loop-the-loop: up, over and back (radius kept under the keep boxes)
+      f.loopT += h;
+      u = clamp(f.loopT / cfg.pigeonLoopTime, 0, 1);
+      var th = TAU * (0.5 * u + 0.5 * smooth(u));
+      f.loop = u;
+      f.x = f.lx + f.dir * ((f.loopDrift != null ? f.loopDrift : cfg.pigeonLoopDrift) * f.loopT + f.R * Math.sin(th));
+      f.y = f.ly - f.R + f.R * Math.cos(th);
+      f.rot = -f.dir * th;
+      if (u >= 1) { f.loop = -1; f.rot = 0; f.lx = f.x; f.ly = f.y; f.t = 0; }
+    } else {   // zoom off along the exit corridor: up to 60 px higher, never above its ceiling (or down to it, if it must)
+      var ty = Math.max(f.top + 4, f.ly - 60), drop = ty > f.ly + 0.5;   // drop: the corridor out is lower — down first, then away
+      f.x += f.dir * cfg.pigeonHappySpeed * h * (drop ? 0.15 + 0.85 * smooth((f.t - 0.15) / 0.4) : 1);
+      f.y = f.ly + (ty - f.ly) * smooth(f.t / (drop ? 0.4 : 0.8)) + 4 * Math.sin(TAU * 1.4 * f.t);
+      f.rot = -0.18 * f.dir * Math.sin(Math.PI * Math.min(1, f.t / 0.8));
+    }
+    f.flap = f.hopT >= 0 ? 0.6 * Math.sin(TAU * 4 * f.hopT) : Math.sin(TAU * cfg.pigeonHappyFlapHz * (f.t + (f.loopT || 0)));
+  };
+  /** Tap geometry: the way off (forward, or back the way it came when the corridor ahead is lower), the loop radius and the hop
+   *  height kept owlKeepGap px under the bubble / HUD over the loop's span. */
+  P._owlHappyStart = function (f) {
+    var cfg = this.cfg, W = f.size, hop = f.perch || f.seg === 'brake';
+    f.state = 'happy'; f.t = 0; f.loopT = hop ? -1 : 0; f.hopT = hop ? 0 : -1; f.loop = 0; f.lx = f.x; f.ly = f.y; f.perch = false;
+    var ex = this._owlExit(f.x, f.y, f.dir, W);
+    f.dir = ex.dir; f.top = ex.cy;
+    var span = cfg.pigeonLoopDrift * cfg.pigeonLoopTime + cfg.pigeonLoopR;
+    f.loopTop = this._owlCeil(f.x - f.dir * cfg.pigeonLoopR, f.x + f.dir * span, W);
+    f.loopDrift = cfg.pigeonLoopDrift;
+    if (f.y - f.loopTop < 16) {   // no room to loop forward under the bubble / HUD: a somersault on the spot
+      f.loopDrift = 0; f.loopTop = this._owlCeil(f.x - cfg.pigeonLoopR, f.x + cfg.pigeonLoopR, W);
+    }
+    f.hopH = clamp(f.y - f.loopTop, 0, cfg.pigeonHopH);
+    f.R = clamp((f.y - f.loopTop) / 2, 0, cfg.pigeonLoopR);
+  };
 
   // ---------------------------------------------------------------- the owl's glide → brake → perch → leave
-  /** Where the owl perches: a rail parameter u on the top dowel (the far side of its flight first), the owl's body clear of
-   *  the bubble / HUD; null when no spot fits (then it just flies past along the lane). */
-  P._owlPerchU = function (dir) {
-    var L = this.layout, R = L.rail, cfg = this.cfg, W = cfg.pigeonW, cand = dir > 0 ? [0.72, 0.85, 0.5, 0.28] : [0.28, 0.15, 0.5, 0.72];
-    if (!R || !L.fishFree) return null;
-    for (var i = 0; i < cand.length; i++) {
-      var x = lerp(R.x0, R.x1, cand[i]), y = R.y - cfg.pigeonPerchDy * W, top = y - 0.42 * W;
-      if (x < L.ins.left + 0.6 * W || x > L.W - L.ins.right - 0.6 * W) continue;
-      if (top < this._keepTop(x - 0.55 * W, x + 0.55 * W) + 4) continue;
-      return cand[i];
+  /** The highest centre y the owl (width W) may take over [x0, x1]: its body owlKeepGap px under the keep boxes there (and on
+   *  screen). */
+  P._owlCeil = function (x0, x1, W) {
+    W = W || this.cfg.pigeonW;
+    var kt = this._keepTop(Math.min(x0, x1) - 0.46 * W, Math.max(x0, x1) + 0.46 * W) + this.cfg.owlKeepGap;
+    return Math.max(kt, this.layout.ins.top + 2) + OWL_TOP * W;   // never above the screen's top either
+  };
+  P._owlTopY = function (W) { return this._owlCeil(-1e9, 1e9, W); };
+  /** The way off the screen from x: forward when the corridor's ceiling lets it stay at / above y, else whichever way needs
+   *  the smaller drop. {dir, cy = that corridor's ceiling} */
+  P._owlExit = function (x, y, dir, W) {
+    var L = this.layout, a = this._owlCeil(x, dir > 0 ? L.W + W : -W, W);
+    if (a <= y + 0.5) return { dir: dir, cy: a };
+    var b = this._owlCeil(x, dir > 0 ? -W : L.W + W, W);
+    return b < a ? { dir: -dir, cy: b } : { dir: dir, cy: a };
+  };
+  /** What the owl's body (width W, centre x, y; the flap stretch included) would cover: 'keep' (bubble / HUD / hudKeep +
+   *  owlKeepGap below), 'kiko', 'dot' (any dot of the round, its disc + 6 px) — or 'board' (the inner box) when `board` — or null. */
+  P._owlHits = function (x, y, W, board) {
+    var L = this.layout, gap = this.cfg.owlKeepGap, C = L.canvas, K, i;
+    var x0 = x - 0.46 * W, x1 = x + 0.46 * W, y0 = y - OWL_TOP * W, y1 = y + 0.38 * W;
+    for (i = 0; i < L.keep.length; i++) { K = L.keep[i]; if (x1 > K.x && x0 < K.x + K.w && y0 < K.y + K.h + gap - 0.5 && y1 > K.y) return 'keep'; }
+    K = this._kikoBox(); if (x1 > K.x && x0 < K.x + K.w && y1 > K.y && y0 < K.y + K.h) return 'kiko';
+    if (board) return x1 > C.x && x0 < C.x + C.w && y1 > C.y && y0 < C.y + C.h ? 'board' : null;
+    var r = (this.cfg.dotR + 6) * C.s, D = this.dots;
+    for (i = 0; i < D.length; i++) {
+      var px = C.x + D[i].x * C.s, py = C.y + D[i].y * C.s;
+      if (px + r > x0 && px - r < x1 && py + r > y0 && py - r < y1) return 'dot';
     }
     return null;
   };
-  /** Live glide geometry (follows rotations): perch point (xp, yp), brake start (xb, yb), glide start height y0. */
+  /** Simulates a whole visit with the real motion code (glide in from off-screen → brake → perch → leave; and a tap while
+   *  perched / mid-glide → hop, loop, zoom off): true when no frame covers a keep box, Kiko or a dot. */
+  P._owlPathOk = function (dir, pu, W) {
+    var L = this.layout, cfg = this.cfg, h = 1 / 20, self = this, n, f, k;
+    var mk = function () {
+      var x0 = dir > 0 ? -W : L.W + W, o = { x: x0, y: 0, x0: x0, dir: dir, pu: pu, size: W, seg: 'glide', st: 0, t: 0, state: 'fly', flap: 0, rot: 0,
+        perch: false, hopT: -1, loopT: -1, loop: -1, lx: 0, ly: 0, R: 0 };
+      o.y = self._owlGlide(o).y0; return o;
+    };
+    var off = function (o) { return (o.dir > 0 && o.x > L.W + W / 2) || (o.dir < 0 && o.x < -W / 2); };
+    var bad = function (o) { return o.x > -W / 2 && o.x < L.W + W / 2 && self._owlHits(o.x, o.y, W) != null; };
+    var happy = function (o) {
+      self._owlHappyStart(o);
+      for (var m = 0; m < 300; m++) { o.t += h; self._stepOwlHappy(o, h); if (bad(o)) return false; if (off(o)) return true; }
+      return false;
+    };
+    f = mk();
+    for (n = 0; n < 500; n++) {   // the visit, untouched
+      if (f.seg === 'perch' && f.st > 0.8) f.st = cfg.pigeonPerchTime;   // the bob has settled: skip to the take-off
+      this._stepOwl(f, h);
+      if (bad(f)) return false;
+      if (f.seg === 'leave' && off(f)) break;
+    }
+    if (n >= 500) return false;
+    for (k = 0; k < 2; k++) {   // tapped mid-glide, tapped on the perch
+      f = mk();
+      for (n = 0; n < 300 && !(k === 0 ? f.st > 0.6 : f.seg === 'perch' && f.st > 0.3); n++) this._stepOwl(f, h);
+      if (!happy(f)) return false;
+    }
+    return true;
+  };
+  /** Where the owl perches: {u (rail parameter), W (owl width)} — the far side of its flight first, the biggest owl that makes
+   *  the whole visit clear of the bubble / HUD / Kiko / dots (_owlPathOk); null when none fits. */
+  P._owlPerch = function (dir) {
+    var L = this.layout, R = L.rail, cfg = this.cfg, s, i, u, x, W;
+    if (!R) return null;
+    var key = this._vp + ':' + dir + ':' + (this.cur ? this.cur.templateId + '/' + this.dots.length + '/' + this.round + '/' + this.level : '-');
+    if (this._owlMemo && this._owlMemo.key === key) return this._owlMemo.v;
+    var pref = dir > 0 ? 0.72 : 0.28, cand = [];
+    for (u = 0.08; u < 0.93; u += 0.02) cand.push(+u.toFixed(2));
+    cand.sort(function (a, b) { return Math.abs(a - pref) - Math.abs(b - pref); });
+    var v = null;
+    for (s = 0; s < OWL_SIZES.length && !v; s++) {
+      W = cfg.pigeonW * OWL_SIZES[s];
+      for (i = 0; i < cand.length; i++) {
+        x = lerp(R.x0, R.x1, cand[i]);
+        if (x < L.ins.left + 0.6 * W || x > L.W - L.ins.right - 0.6 * W) continue;
+        if (this._owlHits(x, R.y - cfg.pigeonPerchDy * W, W)) continue;   // quick reject: the perch spot itself
+        if (this._owlPathOk(dir, cand[i], W)) { v = { u: cand[i], W: W }; break; }
+      }
+    }
+    this._owlMemo = { key: key, v: v };
+    return v;
+  };
+  P._owlPerchU = function (dir) { var p = this._owlPerch(dir); return p ? p.u : null; };
+  /** A straight pass (no perch fits): a lane y clear of the keep boxes, Kiko and the whole board across the screen, or null. */
+  P._owlLane = function () {
+    var L = this.layout, cfg = this.cfg, W = cfg.pigeonW, top = this._owlTopY(W), m = cfg.pigeonBob + 3, cands = [L.fishY, top + m], i, x, ok;
+    for (i = 0; i < cands.length; i++) {
+      var y = cands[i]; if (y - m < top - 0.5) continue;
+      ok = true;
+      for (x = -W / 2; x <= L.W + W / 2 && ok; x += 12) if (this._owlHits(x, y - m, W, true) || this._owlHits(x, y + m, W, true)) ok = false;
+      if (ok) return y;
+    }
+    return null;
+  };
+  /** Live glide geometry (follows rotations): perch point (xp, yp), brake start (xb, yb), glide start height y0. The owl comes
+   *  in under the keep boxes of its entry corridor; where they hang low (a HUD beside the perch) it flies in low and swoops
+   *  up onto the dowel. */
   P._owlGlide = function (f) {
     var L = this.layout, R = L.rail, cfg = this.cfg, W = f.size;
     var xp = lerp(R.x0, R.x1, f.pu), yp = R.y - cfg.pigeonPerchDy * W;
-    var xb = xp - f.dir * cfg.pigeonBrakeDx, yb = yp - 10;
-    var topY = this._keepTop(-1e9, 1e9) + 6 + 0.42 * W;
-    return { xp: xp, yp: yp, xb: xb, yb: yb, y0: Math.max(topY, Math.min(yb, yp - cfg.pigeonGlideDrop)) };
+    var xb = xp - f.dir * cfg.pigeonBrakeDx;
+    var x0 = f.x0 != null ? f.x0 : (f.dir > 0 ? -W : L.W + W), cg = this._owlCeil(x0, xb, W);
+    var yb = Math.max(yp - 10, cg);
+    return { xp: xp, yp: yp, xb: xb, yb: yb, topY: this._owlTopY(W), y0: Math.max(cg, Math.min(yb, yp - cfg.pigeonGlideDrop)) };
   };
   P._stepOwl = function (f, h) {
     var cfg = this.cfg, G = this._owlGlide(f), u;
@@ -1376,7 +1552,8 @@
     } else if (f.seg === 'brake') {   // two strong flaps, body pitched up, settling onto the dowel
       u = clamp(f.st / cfg.pigeonBrakeTime, 0, 1);
       f.x = lerp(G.xb, G.xp, easeOut2(u));
-      f.y = lerp(G.yb, G.yp, smooth(u)) - 8 * Math.sin(Math.PI * u);
+      if (G.yb > G.yp + 0.5) f.y = lerp(G.yb, G.yp, smooth((u - 0.3) / 0.7));   // the swoop up: level first, then up onto the dowel
+      else f.y = lerp(G.yb, G.yp, smooth(u)) - 8 * Math.sin(Math.PI * u);
       f.rot = -f.dir * 0.3 * Math.sin(Math.PI * u);
       f.flap = Math.sin(TAU * 2 * u) * (1 - 0.3 * u);
       if (u >= 1) { f.seg = 'perch'; f.st = 0; f.perch = true; f.flap = 0; }
@@ -1385,13 +1562,18 @@
       f.y = G.yp + 5 * Math.exp(-6 * f.st) * Math.sin(TAU * 2.2 * f.st) + 1.2 * Math.sin(TAU * 0.5 * f.st);
       f.rot = 0.04 * Math.sin(TAU * 0.35 * f.st);
       f.flap = 0; f.perch = true;
-      if (f.st >= cfg.pigeonPerchTime) { f.seg = 'leave'; f.st = 0; f.perch = false; f.lx = f.x; f.ly = f.y; }
-    } else {   // 'leave': flaps off, accelerating, rising back to the lane height
-      var sp = Math.min(cfg.pigeonSpeed * 1.2, 40 + 260 * f.st);
+      if (f.st >= cfg.pigeonPerchTime) {
+        f.seg = 'leave'; f.st = 0; f.perch = false; f.lx = f.x; f.ly = f.y;
+        var ex = this._owlExit(f.x, f.y, f.dir, f.size); f.dir = ex.dir; f.ey = ex.cy;   // forward, or back the way it came
+      }
+    } else {   // 'leave': flaps off, accelerating, rising (never above the exit corridor's ceiling; down to it if it must)
+      var sp = Math.min(cfg.pigeonSpeed * 1.2, 40 + 260 * f.st), ey = f.ey != null ? f.ey : G.topY;
+      if (ey > f.ly) sp *= 0.25 + 0.75 * smooth((f.st - 0.15) / 0.4);   // it drops off the dowel first, then flies away
       f.x += f.dir * sp * h;
       f.flap = Math.sin(TAU * cfg.pigeonFlapHz * f.st);
-      f.y = f.ly - cfg.pigeonLeaveRise * smooth(f.st / 1.2) - 3 * f.flap;
-      f.y = Math.max(f.y, G.y0 - 20);
+      if (ey > f.ly) f.y = f.ly + (ey - f.ly) * smooth(f.st / 0.4);
+      else f.y = Math.max(f.ly - cfg.pigeonLeaveRise * smooth(f.st / 1.2), ey);
+      f.y = Math.max(ey, f.y - 3 * Math.max(0, f.flap) * smooth(f.st / 0.3));   // each down-stroke lifts it a little
       f.rot = -f.dir * 0.12 * Math.min(1, f.st / 0.3);
     }
   };

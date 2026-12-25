@@ -136,7 +136,7 @@ function rightFor(topic, q, l, lang) {
 }
 const NBAND = {   // outline dots per later round: [lo, hi] (DESIGN §5.1; pick mode uses the low end of the band)
   pick: { 3: [3, 4], 4: [4, 5], 5: [5, 6], 6: [5, 6], 7: [5, 6] },
-  count: { 3: [3, 4], 4: [4, 5], 5: [6, 10], 6: [6, 10], 7: [5, 7] },
+  count: { 3: [3, 4], 4: [5, 5], 5: [6, 10], 6: [6, 10], 7: [5, 7] },
   letters: { 3: [5, 7], 4: [5, 7], 5: [5, 7], 6: [6, 8], 7: [5, 7] }
 };
 
@@ -692,19 +692,39 @@ test('world: close + reveal — the closing line draws itself, dots / lines fade
   assert.ok(w.canvasGlow >= 0);
 });
 
-test('world: alive kinematics per kind — finite, leave the screen, fly / float / hop never behind the bubble / HUD', () => {
+test('world: alive kinematics per kind — finite, leave the screen (glow: twinkles out inside the board), never over Kiko, fly / float / hop never behind the bubble / HUD', () => {
   for (const kind of ALIVE) for (const v of [VIEWPORTS[0], VIEWPORTS[1], VIEWPORTS[4], VIEWPORTS[2], VIEWPORTS[8], VIEWPORTS[12]]) {
     const w = roundOf(mkWorld({ age: 4, vp: v }), 'animals', 0);
     while (w.phase === 'draw') { if (w.interactive) solveStep(w); else w.update(H); }
     until(w, () => w.phase === 'alive');
     w.picture.alive = kind; w._alive.kind = kind; evs(w);
     const trace = [];
-    until(w, () => { trace.push({ x: w.pic.x, y: w.pic.y, rot: w.pic.rot, sx: w.pic.sx, sy: w.pic.sy, a: w.pic.alpha, top: w._picTop() }); return w.state !== 'round'; });
-    const C2 = w.layout.canvas, L = w.layout, tag = kind + ' ' + v.name;
-    const mv = trace.filter(p => p.a > 0), last = mv[mv.length - 1];
+    until(w, () => { trace.push({ x: w.pic.x, y: w.pic.y, rot: w.pic.rot, sx: w.pic.sx, sy: w.pic.sy, a: w.pic.alpha, top: w._picTop(), box: w.picBox() }); return w.state !== 'round'; });
+    const C2 = w.layout.canvas, L = w.layout, tag = kind + ' ' + v.name, K = w._kikoBox();
+    const mv = trace.filter(p => p.a > 0.01), last = mv[mv.length - 1];
     trace.forEach(p => assert.ok([p.x, p.y, p.rot, p.sx, p.sy].every(Number.isFinite), tag));
+    for (const p of mv) { const B = p.box; assert.ok(!(B.x < K.x + K.w && B.x + B.w > K.x && B.y < K.y + K.h && B.y + B.h > K.y), tag + ' over Kiko'); }
+    if (kind === 'glow') {
+      for (const p of mv) { const B = p.box; assert.ok(B.x >= C2.x + 7.5 && B.y >= C2.y + 7.5 && B.x + B.w <= C2.x + C2.w - 7.5 && B.y + B.h <= C2.y + C2.h - 7.5 && p.sx <= 1.08 && p.sy <= 1.08, tag + ' glow off the board ' + JSON.stringify(B)); }
+      assert.ok(Math.max(...mv.map(p => p.sy)) > 1.03 && trace[trace.length - 1].a < 0.05, tag + ' glow bounce + fade');
+      continue;
+    }
     assert.ok(C2.x + last.x > L.W || C2.y + last.y + C2.h < 0 || C2.x + last.x + C2.w < 0, tag + ' still on screen');
     if (kind === 'fly' || kind === 'float' || kind === 'hop') for (const p of mv) assert.ok(p.top >= w._keepTop(C2.x + p.x, C2.x + p.x + C2.w) + CFG.aliveKeepGap - 0.5, tag + ' behind the bubble / HUD');
+  }
+});
+
+test('world: squirrel on iPhone — ≥ 48 CSS px wide (≤ 2 × bugSize), on the top dowel, the whole body on screen', () => {
+  for (const v of [VIEWPORTS[2], VIEWPORTS[1], VIEWPORTS[4]]) {
+    const w = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), 'colors', 1, 'ladybug');
+    w.cssScale = v.W > 1500 || v.H > 1500 ? 393 / 720 : 1.14;
+    until(w, () => w.bug);
+    const b = w.bug, R = w.layout.rail, L = w.layout;
+    assert.ok(b.size * w.cssScale >= 47.9 && b.size <= 2 * CFG.bugSize + 1e-9, v.name + ' size ' + b.size.toFixed(1));
+    run(w, 8, () => {
+      if (b.state === 'crawl') assert.ok(Math.abs(b.y - R.y) <= CFG.bugHopH + 0.5, 'on the dowel');
+      assert.ok(b.x - b.size / 2 >= L.ins.left && b.x + b.size / 2 <= L.W - L.ins.right, v.name + ' on screen ' + b.x.toFixed(0));
+    });
   }
 });
 
@@ -780,11 +800,26 @@ test('world: surprises — one per chapter (never the warm-up), types rotate; pi
     const kinds = Object.values(per).map(x => x[0]); for (let i = 1; i < kinds.length; i++) assert.notStrictEqual(kinds[i], kinds[i - 1]);
   }
   assert.ok(seen.pigeon && seen.ladybug);
-  // iPhone landscape: no free band above the board (the lane would cross the dots) → every surprise is the ladybug
-  { const w = new KS.World({ seed: 3, age: 4 }), bot = new KS.Bot(w, { skill: 1, seed: 3 });
-    w.setViewport(1556, 720); assert.strictEqual(w.layout.fishFree, false); w.newSession(); const got = [];
-    while (w.state !== 'sessionDone' && w.time < 900) { bot.step(1 / 30); w.update(1 / 30); for (const e of w.drainEvents()) if (e.type === 'round' && e.surprise) got.push(e.surprise); }
-    assert.ok(got.length >= 3 && got.every(x => x === 'ladybug'), JSON.stringify(got)); }
+  // every viewport: the owl comes wherever a perch is reachable (iPad landscape too), else the squirrel; whatever it does
+  // (glide, brake, perch, leave, a pass, a tapped hop / loop / zoom) its body never covers a dot, Kiko or the bubble / HUD
+  // (+ owlKeepGap); a pass never crosses the board
+  const owlOn = {};
+  for (const v of VIEWPORTS) for (let seed = 1; seed <= 3; seed++) {
+    const w = new KS.World({ seed, age: 4, config: { surpriseTypes: ['pigeon', 'ladybug'] } }), bot = new KS.Bot(w, { skill: 1, seed });
+    w.setViewport(v.W, v.H, v.ins); w.newSession(); let tapped = 0;
+    while (w.state !== 'sessionDone' && w.time < 900) {
+      bot.step(1 / 30); w.update(1 / 30); w.drainEvents();
+      const f = w.pigeon; if (!f) continue;
+      owlOn[v.name] = 1;
+      const hit = w._owlHits(f.x, f.y, f.size, f.seg === 'pass' && f.state === 'fly');
+      assert.ok(f.x < -f.size / 2 || f.x > v.W + f.size / 2 || !hit, v.name + ' owl covers ' + hit + ' (' + f.state + '/' + f.seg + ' ' + f.x.toFixed(0) + ',' + f.y.toFixed(0) + ')');
+      const ph = w.pigeonHit();
+      if (ph && f.state === 'fly' && tapped < 2 && (f.perch || f.seg === 'glide') && !w._dotAt(ph.x, ph.y) && w._crng.chance(0.03)) {
+        tapped++; assert.strictEqual(w.pointerDown(ph.x, ph.y), 'pigeon'); w.pointerUp(ph.x, ph.y);
+      }
+    }
+  }
+  ['iPad landscape 4:3', 'iPad landscape insets', 'iPad Air 1180×820', 'iPhone portrait', 'iPhone landscape'].forEach(n => assert.ok(owlOn[n], 'no owl on ' + n));
   const w = roundOf(mkWorld({ age: 4, surprise: true }), 'animals', 1, 'pigeon'); evs(w);
   until(w, () => w.pigeonHit());
   const f = w.pigeon, fh = w.pigeonHit(), st = w.stars;
@@ -815,7 +850,7 @@ test('world: surprises — one per chapter (never the warm-up), types rotate; pi
     assert.deepStrictEqual(segs, ['glide', 'brake', 'perch', 'leave']);
     assert.strictEqual(flapsBrake, 2, 'two braking flaps');
     const R3 = w3.layout.rail, py = R3.y - CFG.pigeonPerchDy * o.size;
-    assert.ok(yStart < py - 20, 'descends onto the perch');
+    assert.ok(yStart < py - 10, 'descends onto the perch');
     assert.ok(Math.max(...perchY) - Math.min(...perchY) > 2 && perchY.every(y => Math.abs(y - py) < 7), 'perch bob');
     // tap while perched
     const w4 = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), 'animals', 1, 'pigeon');

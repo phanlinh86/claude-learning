@@ -237,19 +237,22 @@
       }
       case 'animal': {
         if (KS.PaintArt && KS.PaintArt.drawIcon) {
-          // wide animals (bird, duck, frog) shrink a little so the disc does not crop their beak / tail
-          var ib = KS.Pictures && KS.Pictures.animalIcon ? KS.Pictures.animalIcon(l.value).parts[0].bbox : null;
-          var isz = (ib ? Math.min(82, 13400 / Math.max(1, ib[2] - ib[0])) : 82) * s;
-          ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R0 - rimW * 0.4, 0, TAU); ctx.clip();
+          // wide animals (bird, duck, frog) shrink to 0.85 so the disc does not crop their beak / tail
+          var wide = l.value === 'bird' || l.value === 'duck' || l.value === 'frog';
+          var isz = 82 * (wide ? 0.85 : 1) * s, icon = { kind: 'animal', animal: l.value, color: l.color || null, sticker: true };
+          ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R0 - rimW * 0.2, 0, TAU); ctx.clip();
           ctx.translate(0, 3 * s);
-          // a white sticker halo under the animal so its outline reads on the slate disc (canvas filters only)
+          // a thin (1 px, 60 %) white sticker halo so the outline reads on the felt disc (canvas filters only); then the
+          // animal itself at full colour, no veil
           ctx.save(); ctx.filter = 'brightness(0) invert(1)';
-          if (ctx.filter === 'brightness(0) invert(1)') [[-2, 0], [2, 0], [0, -2], [0, 2]].forEach(function (o) {
-            ctx.save(); ctx.translate(o[0] * s, o[1] * s);
-            KS.PaintArt.drawIcon(ctx, { kind: 'animal', animal: l.value, color: l.color || null }, isz); ctx.restore();
-          });
+          if (ctx.filter === 'brightness(0) invert(1)') {
+            ctx.globalAlpha *= 0.6;
+            [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (o) {
+              ctx.save(); ctx.translate(o[0] * s, o[1] * s); KS.PaintArt.drawIcon(ctx, icon, isz); ctx.restore();
+            });
+          }
           ctx.restore();
-          KS.PaintArt.drawIcon(ctx, { kind: 'animal', animal: l.value, color: l.color || null }, isz);
+          KS.PaintArt.drawIcon(ctx, icon, isz);
           ctx.restore();
         }
         break;
@@ -260,8 +263,8 @@
       }
       default: break;   // colour discs carry no label
     }
-    // a small gloss highlight top-left
-    ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.beginPath(); ctx.ellipse(-R0 * 0.42, -R0 * 0.5, R0 * 0.2, R0 * 0.1, -0.6, 0, TAU); ctx.fill();
+    // a small gloss highlight top-left (not over an animal sticker: it would veil the ears)
+    if (kind !== 'animal') { ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.beginPath(); ctx.ellipse(-R0 * 0.42, -R0 * 0.5, R0 * 0.2, R0 * 0.1, -0.6, 0, TAU); ctx.fill(); }
     ctx.restore();
   }
   function darkHueOf(l) { return l && (l.value === 'purple' || l.value === 'blue' || l.value === 'red' || l.value === 'green'); }
@@ -593,7 +596,7 @@
     if (lit > 0) { ctx.fillStyle = 'rgba(255,150,50,' + (0.9 * lit).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x, y + s * 1.15, s * 0.12, s * 0.22, 0, 0, TAU); ctx.fill(); }
     ctx.restore();
   }
-  function pole(ctx, G, px, foot, side, night, time) {
+  function pole(ctx, G, px, foot, side, night, time, inboard) {
     var pw = G.poleW, top = G.poleTop, F = G.F;
     // guy rope from near the top, outward to a little peg in the meadow
     var gx = px + side * Math.min(F * 3.2, Math.max(F * 2, (foot - top) * 0.3)), gy = foot + Math.max(2, F * 0.15);
@@ -610,7 +613,9 @@
     ctx.strokeStyle = 'rgba(110,68,36,0.35)'; ctx.lineWidth = 1;
     for (var k = 0; k < 4; k++) { var ky = top + (foot - top) * (0.2 + k * 0.2); ctx.beginPath(); ctx.moveTo(px - pw * 0.3, ky); ctx.lineTo(px + pw * 0.15, ky + pw * 0.6); ctx.stroke(); }
     ctx.fillStyle = '#9C7A52'; ctx.beginPath(); ctx.ellipse(px, foot, pw * 0.95, Math.max(2, pw * 0.3), 0, Math.PI, 0); ctx.fill();
-    // a small arm near the top with the hanging lantern (outside the banner)
+    // a small arm near the top with the hanging lantern (outside the banner) — unless the pole stands at the screen edge:
+    // then drawBoard hangs the lantern inboard from the top dowel end instead (it would be off screen)
+    if (inboard) return;
     var ay = top + F * 0.35, ax = px + side * F * 1.1;
     ctx.lineWidth = Math.max(2, pw * 0.35); ctx.strokeStyle = WOOD.dark; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(px, ay); ctx.lineTo(ax, ay); ctx.stroke();
@@ -622,15 +627,19 @@
     var G = geo(box), F = G.F;
     var foot = opt.groundY != null ? Math.max(G.botY + F * 1.5, opt.groundY) : G.botY + Math.min(h * 0.3, 120);
     // keep both poles on screen (portrait: the banner spans the whole width, so the poles stand just inside the edges)
-    var cv = ctx.canvas, m = ctx.getTransform ? ctx.getTransform() : null;
+    var cv = ctx.canvas, m = ctx.getTransform ? ctx.getTransform() : null, inL = false, inR = false, e0 = -Infinity, e1 = Infinity;
     if (cv && m && m.a > 0 && !m.b && !m.c) {
-      var lo = (-m.e) / m.a + G.poleW * 0.9, hi = (cv.width - m.e) / m.a - G.poleW * 0.9;
+      e0 = (-m.e) / m.a; e1 = (cv.width - m.e) / m.a;
+      var lo = e0 + G.poleW * 0.9, hi = e1 - G.poleW * 0.9;
       if (hi - lo > G.bw * 0.5) { G.pl = Math.max(G.pl, lo); G.pr = Math.min(G.pr, hi); }
+      // a pole within 14 px of the screen edge (iPhone portrait: the banner fills the width): its outboard lantern would be
+      // invisible, so that lantern hangs inboard from the top dowel end, just inside the rope loop
+      inL = G.pl - G.poleW / 2 - e0 < 14; inR = e1 - (G.pr + G.poleW / 2) < 14;
     }
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     // poles behind the banner
-    pole(ctx, G, G.pl, foot, -1, night, time);
-    pole(ctx, G, G.pr, foot, 1, night, time);
+    pole(ctx, G, G.pl, foot, -1, night, time, inL);
+    pole(ctx, G, G.pr, foot, 1, night, time, inR);
     // hint glow round the whole banner
     if (opt.glow > 0) {
       ctx.beginPath(); rr(ctx, G.bx - 8, G.by - 8, G.bw + 16, G.bh + 16, F * 0.5);
@@ -670,6 +679,14 @@
       ctx.restore();
       // the bottom dowel is tied to the pole too (a short rope)
       rope(ctx, [[kx + s * G.knob * 0.6, G.botY], [px, G.botY + F * 0.15]], rw * 0.85);
+    });
+    // inboard lanterns (poles at the screen edge): hung from the top dowel, just inside the knob and its rope loop
+    var ls = Math.max(10, F * 0.8);
+    [[inL, G.dx0, -1], [inR, G.dx1, 1]].forEach(function (q) {
+      if (!q[0]) return;
+      var hx = q[1] - q[2] * (G.knob * 1.2 + ls * 0.7), hy = G.topY + G.dr * 0.4;
+      hx = q[2] < 0 ? Math.max(hx, e0 + ls * 1.1) : Math.min(hx, e1 - ls * 1.1);   // fully on screen, clear of the edge
+      lantern(ctx, hx, hy, ls, night, time, q[2]);
     });
     ctx.restore();
   }

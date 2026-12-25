@@ -18,7 +18,7 @@
   const MOODS = ['morning', 'noon', 'sunset', 'night'];
   const ROAD = { morning: '#8F8D8F', noon: '#8C8A8F', sunset: '#A08A86', night: '#4E5472' };   // tools/art_env.js
   const SKY = { morning: ['#CFE8EE', '#FFF1D9'], noon: ['#86C9EC', '#DDF2FA'], sunset: ['#F3A27E', '#FFE0AE'], night: ['#1D2550', '#3E4A7C'] };   // DESIGN §0 camp skies
-  const SUN_POS = { morning: { fx: 0.16, fy: 0.34 }, noon: { fx: 0.66, fy: 0.13 }, sunset: { fx: 0.89, fy: 0.38 }, night: { fx: 0.84, fy: 0.24 } };
+  const SUN_POS = { morning: { fx: 0.16, fy: 0.34 }, noon: { fx: 0.53, fy: 0.13 }, sunset: { fx: 0.89, fy: 0.38 }, night: { fx: 0.53, fy: 0.16 } };   // noon / night: in the gap between the bubble and the HUD
   const SUN_POS_PORT = { morning: { fx: 0.2, top: 60 }, noon: { fx: 0.2, top: 58 }, sunset: { fx: 0.44, top: 58 }, night: { fx: 0.2, top: 60 } };
   const CLOUD_ALPHA = { morning: 0.75, noon: 1, sunset: 0.6, night: 0 };
   const KIKO = { w: 300, h: 300, ax: 150, ay: 292 };
@@ -380,7 +380,15 @@
       if (rot) g.rotate(rot);
       g.scale((b.dir || 1) < 0 ? -1 : 1, 1);
       if (fly) g.scale(1 + 0.04 * Math.sin(this.time * 110), 1 - 0.04 * Math.sin(this.time * 110));   // the buzz
-      this._img(fly ? 'ladybug_fly' : 'ladybug', -size / 2, -h / 2, size, h);
+      const night = clamp((this._amb && this._amb.moon) || 0, 0, 1);
+      if (night > 0.02) {   // at night a soft cream rim-light so the brown squirrel reads on the navy sky
+        const rg = g.createRadialGradient(0, 0, size * 0.18, 0, 0, size * 0.62);
+        rg.addColorStop(0, `rgba(255,240,210,${(0.6 * night).toFixed(3)})`); rg.addColorStop(0.6, `rgba(255,240,210,${(0.3 * night).toFixed(3)})`); rg.addColorStop(1, 'rgba(255,240,210,0)');
+        g.fillStyle = rg; g.beginPath(); g.ellipse(0, 0, size * 0.62, h * 0.62, 0, 0, TAU); g.fill();
+        g.save(); g.shadowColor = `rgba(255,240,210,${(0.6 * night).toFixed(3)})`; g.shadowBlur = Math.max(2, size * 0.12 * (this.rs || 1));
+        this._img(fly ? 'ladybug_fly' : 'ladybug', -size / 2, -h / 2, size, h);
+        g.restore();
+      } else this._img(fly ? 'ladybug_fly' : 'ladybug', -size / 2, -h / 2, size, h);
       g.restore();
     }
     _hintHand(H) {
@@ -455,7 +463,7 @@
       const label = KS.I18N ? KS.I18N.t(this.lang, 'ui.gallery') : 'Our pictures';
       if (label && label !== 'ui.gallery' && topY - fy0 > 40 && pics.length) {   // "Our pictures" on a dark pill (readable over the lights)
         const fs = clamp(ph * 0.16, 26, 38), lx = (px0 + px1) / 2, ly = Math.max(fy0 + 22, topY - 20), lw = Math.min(px1 - px0 - 20, label.length * fs * 0.56 + 36);
-        g.save(); g.fillStyle = 'rgba(43,50,54,0.62)'; g.beginPath(); roundRect(g, lx - lw / 2, ly - fs * 0.78, lw, fs * 1.56, fs * 0.78); g.fill(); g.restore();
+        g.save(); g.fillStyle = 'rgba(40,48,92,0.62)'; g.beginPath(); roundRect(g, lx - lw / 2, ly - fs * 0.78, lw, fs * 1.56, fs * 0.78); g.fill(); g.restore();
         outlinedText(g, label, lx, ly, fs, '#ffffff', '#5B4636', lw - 24);
       }
       if (pics.length && CA) {
@@ -508,11 +516,12 @@
       const s = easeOutBack(clamp(k, 0, 1));
       const bw = Math.min(620, W - 80), bh = 170, cx = W / 2, cy = H * (H > W ? 0.4 : 0.42);
       g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha = clamp(k * 1.5, 0, 1);
-      // a little chalkboard: wood rim, charcoal slate, chalk lettering
+      // a little felt star-map plaque: wood rim, indigo felt with a cream running stitch
       g.fillStyle = 'rgba(30,24,18,.3)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 9, bw, bh, 26); g.fill();
       g.fillStyle = '#B9824F'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 26); g.fill();
       g.lineWidth = 3; g.strokeStyle = '#6E4424'; g.stroke();
-      g.fillStyle = '#2B3236'; g.beginPath(); roundRect(g, -bw / 2 + 14, -bh / 2 + 14, bw - 28, bh - 28, 12); g.fill();
+      g.fillStyle = '#28305C'; g.beginPath(); roundRect(g, -bw / 2 + 14, -bh / 2 + 14, bw - 28, bh - 28, 12); g.fill();
+      g.save(); g.setLineDash([10, 7]); g.lineWidth = 2.5; g.strokeStyle = '#EDE3C8'; g.beginPath(); roundRect(g, -bw / 2 + 24, -bh / 2 + 24, bw - 48, bh - 48, 8); g.stroke(); g.restore();
       g.fillStyle = 'rgba(255,255,255,0.05)'; g.beginPath(); g.ellipse(-bw * 0.18, -bh * 0.1, bw * 0.22, bh * 0.22, -0.3, 0, TAU); g.fill();
       const I = KS.I18N, lang = this.lang;
       if (w.state === 'intro') {

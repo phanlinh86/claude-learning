@@ -84,7 +84,7 @@ async function run(check, infoLog) {
     check('P1', '?lang=en&age=6 applied for the session but not saved', fl.lang === 'en' && raw.lang === 'vi' && raw.age === 3, { fl, raw });
     // language chip on the title with ?lang=en active → saving English is intended (the parent tapped it)
     await tapEl(P, '#scrTitle [data-lang="vi"]'); await sleep(200);
-    check('P2', 'title language chip switches the title to Vietnamese even when ?lang=en is in the URL', await W(P, () => document.documentElement.lang === 'vi' && /Nhím/.test(document.getElementById('logo1').textContent + document.getElementById('logo2').textContent)));
+    check('P2', 'title language chip switches the title to Vietnamese even when ?lang=en is in the URL', await W(P, () => document.documentElement.lang === 'vi' && /Nối Sao/.test(document.getElementById('logo1').textContent + document.getElementById('logo2').textContent)));
     await tapEl(P, '#scrTitle [data-lang="en"]'); await sleep(200);
     const v1 = await vlen(P);
     await tapEl(P, '#btnPlay');

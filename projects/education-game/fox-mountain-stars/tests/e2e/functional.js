@@ -157,7 +157,7 @@ const G = {
       const P = await open(d, 'seed=2&age=4');   // not muted: the real boot
       const s = await W(P, () => { const r = document.getElementById('btnPlay').getBoundingClientRect(); return { play: [r.width, r.height], title: document.title, missing: (KS.Assets && KS.Assets.missing) || [], mode: KS.debug.mode, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, titleVis: !document.getElementById('scrTitle').classList.contains('hidden'), loading: !document.getElementById('loading').classList.contains('hidden') }; });
       check(`${n} boot: title screen shown, loader gone`, s.mode === 'title' && s.titleVis && !s.loading, s);
-      check(`${n} boot: document title / logo "Kiko's Chalk Dots"`, /Kiko/.test(s.title) && /Chalk Dots/.test(s.title) && /Kiko/.test(s.logo) && /Chalk/.test(s.logo), s);
+      check(`${n} boot: document title / logo "Kiko's Star Camp"`, /Kiko/.test(s.title) && /Star Camp/.test(s.title) && /Kiko/.test(s.logo) && /Star\s+Camp/.test(s.logo), s);
       check(`${n} boot: Play button ≥ 100 px`, s.play[0] >= 100 && s.play[1] >= 100, s.play);
       check(`${n} boot: every asset loads`, s.missing.length === 0, s.missing);
       await tapEl(P, '#btnPlay');
@@ -564,6 +564,11 @@ const G = {
         await until(P, f => !!KS.debug[f](), fn, 20000).catch(() => {});
         await sleep(200);
         const p = await W(P, f => KS.debug[f](), fn);
+        if (!p && kind === 'pigeon' && await W(P, () => { const w = KS.debug.world; return w._owlPerchU(1) == null && w._owlPerchU(-1) == null; })) {
+          // by design the owl only comes where it can perch without crossing a star / Kiko / the bubble / HUD (normal play
+          // then swaps the surprise to the squirrel; this test forced the owl alone)
+          check(`${n} ${kind}: no safe perch on this layout → the owl stays away (never flies through the stars)`, true); await P.ctx.close(); continue;
+        }
         if (!p) { check(`${n} ${kind}: appears and is tappable`, false, got); await P.ctx.close(); continue; }
         const pr = await W(P, ({ src, p }) => eval(src)(p), { src: PROBE, p });
         check(`${n} ${kind}: tap point on screen and hits the canvas`, pr.ok, pr);
