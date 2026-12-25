@@ -1,30 +1,30 @@
 {
-  "sprinkle": {
-    "skyTop": "#363b7c",
-    "skyBottom": "#8a86c4",
-    "ground": "#e2cfae",
-    "ink": "#2c2a5a",
-    "bar": "#f6f2ff"
+  "shed": {
+    "skyTop": "#5f4637",
+    "skyBottom": "#a6866c",
+    "ground": "#6a4f3d",
+    "ink": "#4a3326",
+    "bar": "#fbf3e8"
   },
-  "gumdrop": {
-    "skyTop": "#1d4f63",
-    "skyBottom": "#6fb3ad",
-    "ground": "#4f9a86",
-    "ink": "#173f44",
-    "bar": "#effbf7"
+  "fern": {
+    "skyTop": "#4f7c74",
+    "skyBottom": "#a9c8ba",
+    "ground": "#8b9f92",
+    "ink": "#22453e",
+    "bar": "#f0f8f3"
   },
-  "cocoa": {
-    "skyTop": "#3e2a52",
-    "skyBottom": "#a77a78",
-    "ground": "#5c3a2c",
-    "ink": "#3a2230",
-    "bar": "#fbf1ea"
+  "pond": {
+    "skyTop": "#55687f",
+    "skyBottom": "#a9b7c0",
+    "ground": "#56717a",
+    "ink": "#25374a",
+    "bar": "#f1f5f9"
   },
-  "nebula": {
-    "skyTop": "#25235e",
-    "skyBottom": "#6f69b4",
-    "ground": "#cdb9e4",
-    "ink": "#28245a",
-    "bar": "#f3f0ff"
+  "roof": {
+    "skyTop": "#6b7290",
+    "skyBottom": "#cdc6c6",
+    "ground": "#8a867e",
+    "ink": "#33364b",
+    "bar": "#f7f4f6"
   }
 }

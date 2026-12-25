@@ -39,34 +39,34 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function pullAt(ang, L) { return { x: -Math.cos(ang) * L, y: -Math.sin(ang) * L }; }
 
 // ---------- human player models ----------
-// A human looks at the dotted preview (the game's own w.preview(), exactly what is on screen, on THIS planet's gravity).
-//  * if the dots reach the outcome (they stop on the pad / sand) the human reads the landing x off the last dot;
-//  * otherwise they EXTRAPOLATE the visible arc: 'naive' = a plain parabola with the NORMAL g = G (a kid who does not
-//    adjust for the planet), 'fit' = gravity estimated from the curvature of the last dots (an adult reading the arc).
-// They pick an angle (random range, or along the shell arc), choose the pull whose estimated landing hits their
-// target (pad now, partly led toward where it drifts), then add hand error (target σ, power σ, angle σ). Shots 1–3
-// are clumsier (learn[]). Flight: random taps, smart rescue zoom, or zoom spam every frame.
+// A human looks at the dotted preview (the game's own w.preview(), exactly what is on screen).
+//  * if the dots reach the outcome (they stop on the pot / in the puddle) the human reads the landing x off the last dot;
+//  * otherwise they EXTRAPOLATE the visible arc: 'naive' = a plain parabola with g = G (fine now: 1 g on every floor),
+//    'fit' = gravity estimated from the curvature of the last dots (an adult reading the arc).
+// They pick an angle (random range, or along the shell arc; when a magnet bubble is out they aim through it with
+// probability magAim — kids love bubbles), choose the pull whose estimated landing hits their target (pot now, partly
+// led toward where it drifts), then add hand error (target σ, power σ, angle σ). Shots 1–3 are clumsier (learn[]).
+// Flight: random umbrella taps, smart rescue umbrella, or umbrella spam every frame.
 const MODELS = {
   // ≈ 5–6 years: slow, coarse, often lets go a bit early, rarely zooms, ignores the planet's gravity when extrapolating
-  kid: { think: [2, 4.5], drag: [0.8, 1.6], ang: [25, 62], solAng: 0, sig: 1.0, learn: [1.7, 1.35, 1.1, 1], lead: 0,
+  kid: { think: [2, 4.5], drag: [0.8, 1.6], ang: [25, 62], solAng: 0, magAim: 0.5, sig: 1.0, learn: [1.7, 1.35, 1.1, 1], lead: 0,
     angSig: 6, powSig: 0.07, extrap: 'naive', weak: 0.12, weakK: [0.6, 0.85], tap: 0.12, smart: 0, cancel: 0.05 },
   // a younger / clumsier kid (≈ 4): sensitivity check
-  kid4: { think: [2.5, 5.5], drag: [0.9, 1.9], ang: [20, 66], solAng: 0, sig: 1.35, learn: [1.8, 1.4, 1.15, 1], lead: 0,
+  kid4: { think: [2.5, 5.5], drag: [0.9, 1.9], ang: [20, 66], solAng: 0, magAim: 0.3, sig: 1.35, learn: [1.8, 1.4, 1.15, 1], lead: 0,
     angSig: 8, powSig: 0.1, extrap: 'naive', weak: 0.2, weakK: [0.5, 0.85], tap: 0.2, smart: 0, cancel: 0.08 },
   // casual adult: quick, follows the shell arc half the time, half-leads the drifting pad, rescues with a zoom
-  adult: { think: [0.8, 1.8], drag: [0.4, 0.8], ang: [30, 60], solAng: 0.5, sig: 0.45, learn: [1.4, 1.1, 1], lead: 0.5,
+  adult: { think: [0.8, 1.8], drag: [0.4, 0.8], ang: [30, 60], solAng: 0.5, magAim: 0.85, sig: 0.45, learn: [1.4, 1.1, 1], lead: 0.5,
     angSig: 2, powSig: 0.025, extrap: 'fit', weak: 0, weakK: [1, 1], tap: 0, smart: 0.6, cancel: 0 },
   // spam exploiter: no thinking, drags fast, releases at once, hammers the screen in every flight
   spam: { think: [0.15, 0.3], drag: [0.12, 0.25], ang: [35, 55], solAng: 0, sig: 0.7, learn: [1, 1], lead: 0.3,
     angSig: 4, powSig: 0.05, extrap: 'fit', weak: 0, weakK: [1, 1], tap: 0, smart: 0, spam: true, cancel: 0 },
-  // "muscle memory" adult: learned the pull on the previous planet and does NOT look at the dots (gravity-blind):
-  // aims with a parabola of the PREVIOUS planet's gravity → measures how much the gravity change matters
+  // adult who never looks at the dots (plain parabola in the head): how much the preview helps
   blind: { think: [0.8, 1.8], drag: [0.4, 0.8], ang: [30, 60], solAng: 0, sig: 0.45, learn: [1, 1], lead: 0.5,
     angSig: 2, powSig: 0.025, extrap: 'prev', weak: 0, weakK: [1, 1], tap: 0, smart: 0, cancel: 0 }
 };
 
 /** where the human THINKS this pull lands, from what the preview shows. Leaves w.pull as it was.
- *  mode 'prev' = ignores the dots, plain parabola with the previous planet's gravity and launch speed. */
+ *  mode 'prev' = ignores the dots, plain parabola (no shells / cloudlets / drift in the head). */
 function estLanding(PGF, w, pull, mode) {
   const C = PGF.World.CONFIG, keep = w.pull, kp = w._pulled;
   if (mode === 'prev') {
@@ -121,12 +121,16 @@ class Human {
     const PGF = this.PGF, w = this.w, C = PGF.World.CONFIG, m = this.m, r = this.r;
     if (!final) {                                      // decide angle + personal errors once per shot
       const learn = m.learn[Math.min(this.shot, m.learn.length - 1)];
-      this.ang = w.solution && r.chance(m.solAng) ? w.solution.angle + r.gauss() * 4 * DEG : r.range(m.ang[0], m.ang[1]) * DEG;
+      const bub = w.magnetBubble && w.solution && r.chance(m.magAim || 0);
+      this.ang = bub ? w.solution.angle + r.gauss() * 2 * DEG
+        : w.solution && r.chance(m.solAng) ? w.solution.angle + r.gauss() * 4 * DEG : r.range(m.ang[0], m.ang[1]) * DEG;
+      this.aimBubble = !!bub;
       this.err = { x: r.gauss() * m.sig * learn, p: r.gauss() * m.powSig * learn, a: r.gauss() * m.angSig * DEG * learn,
         weak: r.chance(m.weak) ? r.range(m.weakK[0], m.weakK[1]) : 1 };
     }
     const wg = w.dock, future = PGF.World.dockX(wg, wg.t + 1.7);
-    const X = wg.x + (future - wg.x) * m.lead + this.err.x;
+    // aiming through the bubble: the shot that also lands on the pot along the shell arc
+    const X = (this.aimBubble ? wg.baseX : wg.x + (future - wg.x) * m.lead) + this.err.x;
     const b = pullForTarget(PGF, w, this.ang, X, m.extrap);
     this.seen = b.e.seen;
     const L = clamp(b.L * (1 + this.err.p) * this.err.weak, 0.05, C.PULL_MAX);
@@ -184,7 +188,7 @@ function play(PGF, opts) {
   const dt = 1 / 60, maxT = opts.maxT || 900;
   let t = 0, lastLv = 0, firstPoint = null, lvShots = 0, flyStart = 0, aimStart = 0, flopRun = 0, maxFlopRun = 0;
   const shots = [], levels = [], hearts = { lost: 0, gained: 0 }, bad = [];
-  let shotFlies = 0, nextCheck = 0;
+  let flying = false, shotFlies = 0, nextCheck = 0, shotMag = false, shotBubble = false, shotPulled = 0;
   while (w.phase !== 'over' && t < maxT) {
     pl.step(dt); w.update(dt); t += dt;
     if (w.phase === 'fly' && w.phaseT > PGF.World.CONFIG.MAX_FLIGHT + 1) bad.push('fly>' + PGF.World.CONFIG.MAX_FLIGHT + 's t=' + t.toFixed(1));
@@ -196,12 +200,17 @@ function play(PGF, opts) {
     for (const e of w.drainEvents()) {
       if (opts.hook) opts.hook(w, e);
       if ((e.type === 'fly' || e.type === 'land') && firstPoint === null) firstPoint = t;
-      if (e.type === 'fly') shotFlies++;
-      if (e.type === 'launch') flyStart = t;
+      if (e.type === 'fly') {
+        if (!flying && shots.length) { const ls = shots[shots.length - 1]; ls.shells++; if (e.pulled) ls.pulled++; }   // pulled shells arriving after the outcome
+        else { shotFlies++; if (e.pulled) shotPulled++; }
+      }
+      if (e.type === 'launch') { flying = true; flyStart = t; shotMag = !!e.magnet; shotBubble = !!w.magnetBubble; }
+      if (e.type === 'magnet') shotMag = true;
       if (e.type === 'land' || e.type === 'plop' || e.type === 'flop') {
+        flying = false;
         shots.push({ type: e.type, bull: !!e.bull, t, level: w.level, zone: w.zone, lvShot: lvShots++, shells: shotFlies,
-          flightT: t - flyStart, seen: pl.relSeen, idx: shots.length });
-        shotFlies = 0;
+          flightT: t - flyStart, seen: pl.relSeen, idx: shots.length, mag: shotMag, bubble: shotBubble, pulled: shotPulled });
+        shotFlies = 0; shotPulled = 0;
         if (e.type === 'flop') { flopRun++; maxFlopRun = Math.max(maxFlopRun, flopRun); } else flopRun = 0;
       }
       if (e.type === 'levelUp') { levels.push({ level: e.level - 1, t: t - lastLv, shots: lvShots }); lastLv = t; lvShots = 0; }

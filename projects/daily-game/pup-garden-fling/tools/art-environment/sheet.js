@@ -7,8 +7,8 @@
 //   parts.png          particles at 1x and 4x on dark / sky / white / snow
 // Composition (DESIGN §2 at 960x540, unit 60): surface top (world y 0) at screen y 468, sky cover-fit to y 488,
 // far bottom y 392, near bottom y 462, ground tile from y 448 (its line y 20 = 468).
-// Placeholders: gumdrop hill (left), candy-cane Y sling, jelly pad, orange circle kitten (r 30) and magenta
-// diamond shells in the flight band, HUD boxes in the top corners. Thin ticks on the left edge mark the flight band (world y 1 and 7).
+// Placeholders: crate hill (left), branch Y sling + green hose, terracotta moss pot, silver-white pup (r 30, orange ears,
+// one with the blue magnet ring), pink-coral scallop shells, a grey-lilac cloudlet in the flight band, HUD boxes in the top corners. Thin ticks on the left edge mark the flight band (world y 1 and 7).
 // Usage: node sheet.js [assetsDir] [outDir]
 'use strict';
 const { chromium } = require('playwright');
@@ -17,8 +17,8 @@ const path = require('path');
 const A = path.resolve(process.argv[2] || path.join(__dirname, '../../game/assets/default'));
 const OUT = path.resolve(process.argv[3] || path.join(__dirname, '../../docs/art'));
 fs.mkdirSync(OUT, { recursive: true });
-const Z = ['sprinkle', 'gumdrop', 'cocoa', 'nebula'];
-const PARTS = ['sparkle', 'star', 'sprinkle', 'crumb', 'fluff', 'puff', 'flame', 'dust', 'glow', 'shell', 'comet'];
+const Z = ['shed', 'fern', 'pond', 'roof'];
+const PARTS = ['drop', 'streak', 'ripple', 'splash', 'petal', 'leaf', 'mote', 'mist', 'sparkle', 'star', 'puff', 'spark', 'glow', 'shell'];
 const PAL = JSON.parse(fs.readFileSync(path.join(A, 'levels/palette.json'), 'utf8'));
 
 const common = `
@@ -35,26 +35,37 @@ async function scene(c, z, cam) {
   tileX(c, near, cam * 0.6, G - 6 - 200, 960, 200, VW);
   tileX(c, gr, cam, G - 20, 960, 240, VW);
   const sx = x => x * U, sy = y => G - y * U;
-  // placeholder gumdrop hill: left edge x 0, top at world y 1.2, right edge 4.6
-  c.fillStyle = '#7fcf8f'; c.strokeStyle = '#4e9a5e'; c.lineWidth = 3; c.beginPath(); c.roundRect(-10, sy(1.2), sx(4.6) + 10, 1.2 * U + 6, 30); c.fill(); c.stroke();
-  // placeholder candy-cane sling (Y fork) at world (2.3, 2.9)
-  c.lineCap = 'round'; c.strokeStyle = '#b0405a'; c.lineWidth = 12;
+  // placeholder crate hill (left edge x 0, top at world y 1.2, right edge 4.6)
+  c.fillStyle = '#c8a77c'; c.strokeStyle = '#8f6f4c'; c.lineWidth = 3; c.beginPath(); c.roundRect(-10, sy(1.2), sx(4.6) + 10, 1.2 * U + 6, 8); c.fill(); c.stroke();
+  // placeholder branch sling (Y fork) at world (2.3, 2.9) + green hose band
+  c.lineCap = 'round'; c.strokeStyle = '#6e4a2e'; c.lineWidth = 12;
   c.beginPath(); c.moveTo(sx(2.3), sy(1.2)); c.lineTo(sx(2.3), sy(2.3)); c.moveTo(sx(2.3), sy(2.3)); c.lineTo(sx(1.85), sy(3.0)); c.moveTo(sx(2.3), sy(2.3)); c.lineTo(sx(2.75), sy(3.0)); c.stroke();
-  c.strokeStyle = '#f4e6ea'; c.lineWidth = 7; c.stroke();
-  // placeholder raspberry jelly pad hovering (top at world y 0.55)
-  c.fillStyle = '#e0466a'; c.strokeStyle = '#9c2244'; c.lineWidth = 3; c.beginPath(); c.roundRect(sx(11.6), sy(0.55), 2.6 * U, 0.4 * U, 8); c.fill(); c.stroke();
-  // shells: saturated magenta diamonds with a cyan sparkle; hero: orange circle r 32 with a dark-orange outline
+  c.strokeStyle = '#3f9b4f'; c.lineWidth = 5; c.beginPath(); c.moveTo(sx(1.85), sy(3.0)); c.lineTo(sx(2.3), sy(2.6)); c.lineTo(sx(2.75), sy(3.0)); c.stroke();
+  // placeholder moss pot (terracotta) on the floor at world x 12.9
+  c.fillStyle = '#d27a4b'; c.strokeStyle = '#9c5530'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx(11.6), sy(0.75)); c.lineTo(sx(14.2), sy(0.75)); c.lineTo(sx(13.9), sy(0)); c.lineTo(sx(11.9), sy(0)); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#7fb85a'; c.beginPath(); c.ellipse(sx(12.9), sy(0.78), 1.25 * U, 10, 0, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(sx(12.9), sy(0.86), 9, 0, 7); c.fill(); c.fillStyle = '#f2c94c'; c.beginPath(); c.arc(sx(12.9), sy(0.86), 4, 0, 7); c.fill();
+  // shells: pink-coral scallops with a cyan sparkle and glow halo
   for (const [x, y] of [[5.0, 5.2], [7.8, 6.2], [9.6, 5.6], [11.4, 4.0], [13.6, 2.6], [8.8, 3.1], [3.6, 6.6]]) {
     const X = sx(x), Y = sy(y);
-    c.fillStyle = 'rgba(255,200,240,.3)'; c.beginPath(); c.arc(X, Y, 20, 0, 7); c.fill();
-    c.fillStyle = '#ec3fa4'; c.strokeStyle = '#9c1f68'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(X, Y - 13); c.lineTo(X + 11, Y); c.lineTo(X, Y + 13); c.lineTo(X - 11, Y); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#9ff4ff'; c.fillRect(X - 4, Y - 6, 3, 3);
+    c.fillStyle = 'rgba(255,230,240,.35)'; c.beginPath(); c.arc(X, Y, 22, 0, 7); c.fill();
+    c.fillStyle = '#ff7a9c'; c.strokeStyle = '#b8445f'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(X, Y + 13); c.lineTo(X - 13, Y - 2); c.quadraticCurveTo(X - 12, Y - 13, X, Y - 13); c.quadraticCurveTo(X + 12, Y - 13, X + 13, Y - 2); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = '#ffe9d6'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X, Y + 12); c.lineTo(X - 6, Y - 10); c.moveTo(X, Y + 12); c.lineTo(X, Y - 12); c.moveTo(X, Y + 12); c.lineTo(X + 6, Y - 10); c.stroke();
+    c.fillStyle = '#9ff4ff'; c.fillRect(X + 8, Y - 14, 3, 3);
   }
-  for (const [x, y] of [[6.4, 5.6], [12.2, 2.7], [2.3, 3.4]]) {
-    c.fillStyle = '#f39a3c'; c.strokeStyle = '#a5561c'; c.lineWidth = 3; c.beginPath(); c.arc(sx(x), sy(y), 30, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = '#ffe9cc'; c.beginPath(); c.ellipse(sx(x) + 8, sy(y) + 8, 14, 10, 0, 0, 7); c.fill();
-    c.strokeStyle = 'rgba(200,245,255,.9)'; c.lineWidth = 2; c.beginPath(); c.arc(sx(x), sy(y), 36, 0, 7); c.stroke();
+  // Tinker: silver-white round pup r 30 with orange ears, navy face, red boots; one with the blue magnet ring
+  for (const [x, y, mag] of [[6.4, 5.6, 0], [12.2, 2.7, 1], [2.3, 3.4, 0]]) {
+    const X = sx(x), Y = sy(y);
+    c.fillStyle = '#f08a2c'; c.beginPath(); c.ellipse(X - 20, Y - 22, 9, 14, -0.6, 0, 7); c.ellipse(X + 20, Y - 22, 9, 14, 0.6, 0, 7); c.fill();
+    c.fillStyle = '#eef1f4'; c.strokeStyle = '#9aa5b0'; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, 30, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#24325a'; c.beginPath(); c.roundRect(X - 14, Y - 16, 34, 20, 8); c.fill();
+    c.fillStyle = '#fff'; c.fillRect(X - 6, Y - 10, 4, 4); c.fillRect(X + 9, Y - 10, 4, 4);
+    c.fillStyle = '#e0453a'; c.beginPath(); c.ellipse(X - 10, Y + 28, 9, 6, 0, 0, 7); c.ellipse(X + 12, Y + 28, 9, 6, 0, 0, 7); c.fill();
+    c.fillStyle = '#f08a2c'; c.beginPath(); c.arc(X + 2, Y + 12, 5, 0, 7); c.fill();
+    if (mag) { c.strokeStyle = 'rgba(63,169,255,.9)'; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, 40, 0, 7); c.stroke(); }
   }
+  // grey-lilac cloudlet at world (9, 7.4)
+  c.fillStyle = '#c9cbe0'; c.strokeStyle = '#a3a6c6'; c.lineWidth = 3; c.beginPath(); c.ellipse(sx(9), sy(7.4), 36, 22, 0, 0, 7); c.fill(); c.stroke();
   // HUD placeholders (top-left 200x80, top-right 200x80)
   c.strokeStyle = 'rgba(255,255,255,.5)'; c.setLineDash([3, 3]); c.lineWidth = 1; c.strokeRect(0, 0, 200, 80); c.strokeRect(760, 0, 200, 80); c.setLineDash([]);
   c.fillStyle = PAL[z].bar; c.beginPath(); c.roundRect(12, 12, 150, 34, 17); c.fill(); c.fillStyle = PAL[z].ink; c.font = 'bold 18px sans-serif'; c.fillText('Score 12', 26, 35);
@@ -63,7 +74,7 @@ async function scene(c, z, cam) {
 }
 `;
 const page = (body, script) => `<!doctype html><html><body style="margin:0;background:#2a2a33;font:12px sans-serif;color:#ddd">${body}<script>${common}\n(async()=>{${script}\nwindow.DONE=1})().catch(e=>{console.log('ERR '+e);window.DONE=1});</script></body></html>`;
-const CAM = { sprinkle: 0, gumdrop: 1500, cocoa: 2900, nebula: 4300 };
+const CAM = { shed: 0, fern: 1500, pond: 2900, roof: 4300 };
 
 const jobs = {
   // each row: the tile drawn twice (x 0 and x 960) on the zone sky colour at 1/2 scale; then a 240-px window around the join at 4x
@@ -90,10 +101,10 @@ const jobs = {
     const c = document.getElementById('c').getContext('2d');
     const CAM = ${JSON.stringify(CAM)};
     for (let i = 0; i < 4; i++) { c.save(); c.translate((i % 2) * 970, Math.floor(i / 2) * 550); c.beginPath(); c.rect(0, 0, 960, 540); c.clip(); await scene(c, Z[i], CAM[Z[i]]); c.restore(); }`),
-  parts: page(`<canvas id="c" width="1700" height="720"></canvas>`, `
+  parts: page(`<canvas id="c" width="2120" height="720"></canvas>`, `
     const c = document.getElementById('c').getContext('2d');
-    const bgs = ['#2a2a33', PAL.sprinkle.skyTop, '#ffffff', PAL.cocoa.skyBottom];
-    for (let b = 0; b < 4; b++) { c.fillStyle = bgs[b]; c.fillRect(0, b * 180, 1700, 180); }
+    const bgs = ['#2a2a33', PAL.pond.skyTop, '#ffffff', PAL.shed.skyBottom];
+    for (let b = 0; b < 4; b++) { c.fillStyle = bgs[b]; c.fillRect(0, b * 180, 2120, 180); }
     for (let i = 0; i < PARTS.length; i++) {
       const im = await load('particles/' + PARTS[i] + '.svg');
       for (let b = 0; b < 4; b++) { const x = 10 + i * 150, y = b * 180 + 10; c.drawImage(im, x, y, 32, 32); c.drawImage(im, x, y + 40, 128, 128); }

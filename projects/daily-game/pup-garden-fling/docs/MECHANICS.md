@@ -1,191 +1,215 @@
 # Tinker's Puddle Fling — Mechanics
 
 Code: `game/js/world.js` (PGF.World), `game/js/bot.js` (PGF.Bot), `game/js/weather.js` (PGF.Weather).
-Tests: `node tests/unit/run.js` (26 tests, ≈ 5 s, no deps); `node tests/unit/run.js --stats` adds the long bot / kid
-report (§7). Playtest sims (report-only): `node tests/sim/playtest.js [bots humans first gravity reach preview exploits pacing]`
-(≈ 3 min for all), `node tests/sim/tune.js [current vexp0 vexp35 gentler stronger]`.
-All world values are in units **u** (≈ 1 m) and seconds, y UP, planet surface top y = 0 (DESIGN §2).
-The forked growth twist is gone: no size / goal / buoyancy / drag, no `grow` / `big` events, no `POINTS.big`, no
-`stats.bigShowers` / `stats.maxSize`. `tinker.size = psize = 1` always; `setSize()` is a no-op; `World.padAt()`,
-`world.sizeAfter()` and `CONFIG.SIZE_MAX = 1`, `CONFIG.R_NUBI` stay only as legacy shims for old renderer code.
+Tests: `node tests/unit/run.js` (35 tests, ≈ 13–19 s, no deps; `node tests/unit/run.js magnet` runs only tests whose
+name contains "magnet"; `--stats` adds a long bot / kid report). Playtest sim (report-only):
+`node tests/sim/playtest.js [bots humans first magnet floors reach preview exploits]` (≈ 15 CPU-min for all; run
+sections in parallel; `--n=2` doubles the seeds).
+All world values are in units **u** (≈ 1 m) and seconds, y UP, the floor/ground top line is y = 0 (DESIGN §2).
+
+The fork's gravity-per-planet twist is gone: **g = 9 u/s² on every floor**. `LEVELS[i].g = 1`, `CONFIG.LOOP_G = 0`,
+`G_MIN = G_MAX = 1`; `world.gravity()` → 9 and `world.gravityK()` → 1, `levelParams().gravName` → `'normal'` are kept
+only for old callers. `levelUp` is now `{zone, level, loop, name}` (no `g` / `gravity` / `gravName`).
+The twist is the **magnet power-up** (§4).
 
 ## 1. One step function
 
 | User | What it runs |
 |---|---|
 | live flight | `stepMovers` + `stepFlight` each 1/120 s sub-step |
-| `preview(n, dt)` | a copy of pad / cloudlets / shells + the same `stepMovers` + `stepFlight` (pickups and bumps included) |
-| `predictShot(pull, wait, puffAt)` (bot, tests) | same, after `wait` s of aiming (the pad keeps drifting) |
+| `preview(n, dt)` | a copy of pot / cloudlets / shells / bubble + magnet state, the same `stepMovers` + `stepFlight` |
+| `predictShot(pull, wait, puffAt)` (bot, tests, sim) | same, after `wait` s of aiming (the pot keeps drifting); `puffAt` pops the umbrella exactly like `puff()` |
 | `solveSpeed` / `bodyLand` (shell-arc generator, bot, kid model) | `stepBody` only (gravity, no pickups) |
-| `_arcHitsCloudlet` (shell-arc generator) | `stepBody` + the cloudlets' pure position function |
+| shell + bubble + magnet-extra placement | `_simulate` (= `stepFlight`) on a parked-pot copy |
+| after the outcome (land / plop / flop phases) | `stepPulled` — the same steering law as in flight |
 
-`stepBody(f, h, g)`: `x += vx·h; y += vy·h − ½·g·h²; vy −= g·h` — **exact** for constant gravity, so the flight is a
-pure parabola (unit test: error < 1e-9 u on every planet and loop). `g` always comes from the context (`ctx.g =
-world.g`), so the preview, the bot and the shell arcs all use the CURRENT planet's gravity. Preview == real flight to
-1e-9 u on all four planets, also with shells and a cloudlet bump on the way (unit test).
+`stepBody(f, h, g)` is exact: without the umbrella `x += vx·h; y += vy·h − ½g·h²; vy −= g·h` (unit test: error
+< 1e-9 u vs the analytic parabola). While the umbrella is open (`puffT > 0`) it adds a linear air drag k = `PUFF_DRAG`
+and uses the exact solution of `v' = −g·ŷ − k·v`:
+`e = e^{−kh}, q = (1 − e)/k, v_t = g/k: x += vx·q; y += (vy + v_t)·q − v_t·h; vx·= e; vy = (vy + v_t)·e − v_t`.
+Preview == real flight to 1e-9 u on all four floors, with shells and a cloudlet bump, with the bubble pickup step,
+with pulled shells (their positions compared step by step) and with an umbrella pop at a given flight time (unit tests).
+The magnet never moves Tinker, so it can't change where he lands — only which shells he gets.
 
-## 2. Gravity twist
-
-`gK` = `LEVELS[zone].g`, pushed a little further from 1 on every loop: `gK = clamp(1 + (g − 1)·(1 + LOOP_G·loop), G_MIN, G_MAX)`
-(loop ≤ `LOOP_CAP`). `g = CONFIG.G · gK`. `world.gravity()` → g (u/s²), `world.gravityK()` → gK.
-`levelUp` carries `{zone, level, loop, g: gK, gravity: g u/s², gravName}`; `getState()` has `g`, `gravity`, `gravName`.
-
-| Planet (zone) | gK | g u/s² | gravName | VMAX_eff u/s | pull to a mid pad (x 10.5, 45°) | flight to it | bot flight (median) | full-pull reach* |
-|---|---|---|---|---|---|---|---|---|
-| Sprinkle Moon (0) | 0.85 | 7.65 | normal | 13.55 | 1.03 u | 1.62 s | 1.77 s | 25.7 u |
-| Gumdrop Planet (1) | 0.60 | 5.40 | floaty | 12.64 | 0.92 u | 1.93 s | 2.25 s | 31.2 u |
-| Cocoa Planet (2) | 1.30 | 11.70 | heavy | 14.75 | 1.19 u | 1.31 s | 1.47 s | 20.2 u |
-| Cotton-Candy Nebula (3) | 1.00 | 9.00 | normal | 14.00 | 1.09 u | 1.50 s | 1.60 s | 23.4 u |
-| loop 1 (levels 4–7) | 0.83 / 0.55 / 1.34 / 1.0 | | | | | | | |
-| loop 3+ (levels 12+) | 0.80 / 0.50 / 1.41 / 1.0 | | | | | | | |
-
-\* farthest landing at pad height with a full pull (best angle ≈ 44°); the farthest pad edge is ≤ 16.3 u.
-
-Gentle but clearly felt: the floaty planet hangs **47 % longer** than the heavy one for the same pad, and needs a
-**23 % shorter** pull than Cocoa for the same spot (0.92 vs 1.19 u). A "blind" adult who reuses the previous
-planet's pull without looking at the dots lands 97 % on Sprinkle Moon but 36 % on Gumdrop and 0 % on Cocoa
-(`tune.js`), while the same adult reading the dots lands 97 / 94 / 86 / 77 %: the dots carry the twist.
-
-**Launch speed: `VMAX_eff = VMAX · gK^VEXP`, VEXP = 0.2.** For a fixed target and angle the needed speed is ∝ √g,
-so the pull for the same pad is ∝ gK^(0.5 − VEXP):
-
-| VEXP | pull to x 10.5: gumdrop / sprinkle / nebula / cocoa | spread | pull to the nearest pad edge, gumdrop (hard, 45°) | pull to the farthest pad edge, cocoa (hard, 45°) |
-|---|---|---|---|---|
-| 0 (fixed speed) | 0.83 / 1.00 / 1.09 / 1.26 | 52 % | 0.53 u | 1.62 u (of 1.8) |
-| **0.2 (chosen)** | **0.92 / 1.03 / 1.09 / 1.19** | **29 %** | **0.59 u** | **1.53 u** |
-| 0.35 | 1.00 / 1.06 / 1.09 / 1.14 | 14 % | 0.64 u | 1.46 u |
-| 0.5 (same pull everywhere) | 1.09 / 1.09 / 1.09 / 1.09 | 0 % | — | — |
-
-0.35 made the planets feel almost alike in the hand (blind adult still 69 % on Gumdrop); 0 made floaty pulls short
-and twitchy and heavy pulls near the limit. With 0.2 every pad x range is reachable with a full pull on every planet,
-difficulty and loop (≥ 2 u spare, unit test over 16 levels × 3 difficulties), the softest pull (`PULL_MIN` 0.3 u)
-never gets past x ≈ 4 (the nearest pad edge is ≥ 5.0), and the nearest pad centre still needs ≥ 0.68 u of pull (≥ 2.2 × PULL_MIN).
-
-**Zoom:** `vy = PUFF_VY · √gK`. Lift height `vy²/2g = PUFF_VY²/2G = 0.57 u` is the same on every planet, but the
-hang time (`vy/g` ∝ 1/√gK) is 1.47 × longer on Gumdrop than on Cocoa (unit test) — floaty feels floaty.
-
-**Flight time and preview:** dots are `PREVIEW_DT` = 0.06 s apart, count = `LEVELS.PREVIEW × DIFF.previewK × (1 − 0.08·loop)`.
-Floaty flights take longer, so Gumdrop keeps more dots (28) than Cocoa (18) and the Nebula (13).
-
-## 3. Motion and feel
-
-| Key | Value | Why |
-|---|---|---|
-| `TILT`, `ROT_RATE` | 0.7, 7 /s | rot eases toward 0.7 × the velocity angle (superman pose, nose follows the arc, ≈ ±55° max); the eased step is < 0.05 rad per sub-step (unit test) |
-| `SQUASH_W`, `SQUASH_Z` | 17 rad/s, 0.32 | `tinker.squash`: a damped spring (≈ 2.7 Hz, 2 visible wobbles). Release sets −0.35 (stretched long by the twang); touchdown sets `clamp(|vy|/SQUASH_V, 0.25, 1)` → heavy planets land with a bigger squash (unit test) |
-| `SQUASH_V` | 12 u/s | impact speed for a full squash |
-| `WOBBLE_W`, `WOBBLE_Z` | 11 rad/s, 0.18 | `dock.wobble`: the jelly pad's own spring, kicked to 0.6 × impact on a landing |
-| `BUMP_E`, `CLOUDLET_R` | 0.7, 0.42 u | cloudlet = circle bounce off a moving circle: the normal component of the relative velocity is reversed × 0.7, Tinker is pushed out to `R_TINKER + r + 0.01`, then a `BONK_T` 0.5 s tumble (`BONK_SPIN` 11 rad/s, decaying `BONK_DRAG` 4 /s) |
-| `LAND_KEEP`, `FRICTION` | 0.3, 5 u/s² | touchdown keeps 30 % of vx relative to the pad, then slides to a stop; Tinker rides the drifting pad |
-| `PLOP_SQUASH`, `PLOP_RATE` | 0.75, 6 /s | after a plop the centre eases down to `FOOT·0.75` (sitting in the sugar sand) |
-
-Suggested renderer use: `scaleY = 1 − 0.22·squash`, `scaleX = 1 + 0.15·squash` (negative = stretched), and the pad's
-`scaleY = 1 − 0.12·wobble`. Both are 0 when nothing happens; both are optional extra fields.
-
-## 4. CONFIG (everything else)
+## 2. Slingshot, umbrella, motion
 
 | Key | Value | Why |
 |---|---|---|
 | `STEP` | 1/120 s | fixed sub-step with accumulator; `alpha` = leftover fraction for render lerp |
-| `G` | 9 u/s² | base gravity (Nebula); a bit lighter than Earth: 1.3–2.3 s flights read as "wheee… boing" |
-| `VMAX`, `VEXP` | 14 u/s, 0.2 | full-pull speed at gK 1; scaling with gravity (§2) |
-| `PULL_MAX` / `PULL_MIN` | 1.8 / 0.3 u | big visible band; a smaller pull cancels |
+| `G` | 9 u/s² | a bit lighter than Earth: 1.25–1.75 s flights to the pot read as "wheee… squish" |
+| `VMAX` | 14 u/s | full-pull speed: full-pull reach 23.4 u (best angle ≈ 44°); the farthest pot edge is ≤ 15.6 u |
+| `PULL_MAX` / `PULL_MIN` | 1.8 / 0.3 u | big visible band; a smaller pull cancels. The nearest pot needs ≈ 0.87 u (2.9 × PULL_MIN), the farthest ≈ 1.35 u at 45° |
 | `PULL_DOWN` / `PULL_FWD` | 1.4 / 0 u | Tinker stays ≥ sling.y − 1.4; can't be pulled in front of the fork |
-| `PUFF_VY`, `PUFF_T` | 3.2 u/s (× √gK), 0.45 s | zoom only when vy ≤ PUFF_VY·√gK, then vy = that; a tap while still shooting up is ignored and not used up |
-| `G_MIN`, `G_MAX`, `LOOP_G` | 0.5, 1.45, 0.12 | loops push gK away from 1 by 12 % per loop, never beyond a gentle 0.5–1.45 |
-| `R_TINKER` + `R_GEM` | 0.45 + 0.35 u | generous pickup radius 0.8 u |
-| `FOOT`, `LAND_PAD` | 0.45, 0.15 u | body centre → bottom; the edge of Tinker on the pad still counts |
-| `HILL_X`, `HILL_TOP` | 4.6, 1.2 u | a weak fling that comes down on the gumdrop hill is a harmless flop (retry of the same shot) |
-| `OUT_L` / `OUT_R`, `MAX_FLIGHT` | −1 / 17.5 u, 8 s | leaving the field sideways is a plop |
-| `DOCK_TOP`, `DOCK_GLIDE` | 0.55 u, 0.9 s | pad top; the pad glides (smoothstep) to its next spot — no teleports |
-| `LAND_T` / `PLOP_T` / `FLOP_T` | 1.2 / 1.2 / 0.8 s | outcome display times (treats pop up during the landing) |
-| `SHELL_BOB` / `SHELL_BOB_T`, `GOLD_P` | 0.06 u / 2.2 s, 0.125 | shells hover gently; 1 in 8 is gold (worth 3) |
-| `CLOUDLET_SPEED`, `CLOUDLET_Y` | 0.5–0.9 u/s, 2.5–5.5 u | slow drift with wrap; cloudlets climb to y ≥ 5.2 over the slingshot (x < 5.4) |
-| `MIN_DOCK_DX` | 5 u | the pad never comes closer than 5 u to the sling |
-| `SHELL_Y`, `SHELL_MIN_X`, `SHELL_GAP` | 1.0–6.8 u, 4.4 u, 0.9 u | shells in the calm band, off the hill/sling, spaced out |
-| `ARC_ANG`, `ARC_APEX`, `ARC_WAIT` | 34°–64°, 6.5 u, 1 s | solution-arc angles, max apex, expected aim time |
-| `LANDINGS_PER_LEVEL` | 6 | fallback; `DIFF.<d>.landings` is used |
-| `HEART_EVERY` | 20 | fallback; `DIFF.<d>.heartEvery` is used |
-| `POINTS` | fly 1, gold 3, land 2, bull +3, streak +1/step (max +4) | |
-| `LOOP_CAP`, `LOOP_HW`, `LOOP_AMP`, `LOOP_PREVIEW`, `LOOP_PERIOD` | 3, 6 %, 15 %, 8 %, 6 % per loop | after planet 4: smaller, faster-drifting pads, fewer dots, Sprinkle Moon's pad drifts too, +1 cloudlet on cloudlet-free planets from loop 2 |
+| `PUFF_VY`, `PUFF_T` | 3.2 u/s, 0.45 s | umbrella: only when vy ≤ 3.2 (a tap while still shooting up is ignored and not used up), then vy = 3.2 |
+| `PUFF_DRAG` | 0.8 /s | soft float while the umbrella is open: vx keeps e^{−0.36} = 70 %; the lift is 0.48 u instead of 0.57 u, the fall after it starts slower. Still extends the flight (+0.3 u or more, unit test); the smart-umbrella adult lands 89 % vs 81 % never popping (Normal) |
+| `TILT`, `ROT_RATE` | 0.7, 7 /s | rot eases toward 0.7 × the velocity angle (nose follows the arc); < 0.05 rad per sub-step |
+| `SQUASH_W`, `SQUASH_Z`, `SQUASH_V` | 17 rad/s, 0.32, 12 u/s | `tinker.squash`: damped spring; release −0.35 (stretched by the twang), touchdown `clamp(|vy|/12, 0.25, 1)` — a high lob squashes more than a flat shot |
+| `WOBBLE_W`, `WOBBLE_Z` | 11 rad/s, 0.18 | `dock.wobble`: the moss pot's spring, kicked to 0.6 × impact |
+| `BUMP_E`, `CLOUDLET_R` | 0.7, 0.42 u | cloudlet = circle bounce off a moving circle (normal part of the relative velocity × −0.7), then a 0.5 s tumble |
+| `LAND_KEEP`, `FRICTION` | 0.3, 5 u/s² | touchdown keeps 30 % of vx relative to the pot, then slides to a stop; Tinker rides the drifting pot |
+| `PLOP_SQUASH`, `PLOP_RATE` | 0.75, 6 /s | after a puddle splash he sits down to `FOOT·0.75` |
+| `R_TINKER` + `R_GEM` | 0.45 + 0.35 u | generous shell pickup radius 0.8 u |
+| `FOOT`, `LAND_PAD` | 0.45, 0.15 u | body centre → bottom; landing counts within `hw + DIFF.landPad` (Easy 0.45 = his paw on the rim; Tinker's body radius is 0.45, so it still looks like he's on the pot) |
+| `HILL_X`, `HILL_TOP` | 4.6, 1.2 u | a weak fling that comes down on the crate stack is a harmless flop = retry of the same shot (bubble kept) |
+| `OUT_L` / `OUT_R`, `MAX_FLIGHT` | −1 / 17.5 u, 8 s | leaving the field sideways is a splash |
+| `DOCK_TOP`, `DOCK_GLIDE`, `MIN_DOCK_DX` | 0.55 u, 0.9 s, 5 u | moss top; the pot glides (smoothstep) to its next spot; never closer than 5 u to the sling. Every pot (incl. drift) keeps its left edge > `HILL_X + 0.4` (unit test) |
+| `LAND_T` / `PLOP_T` / `FLOP_T` | 1.2 / 1.2 / 0.8 s | outcome display times; still-pulled shells finish flying in during these |
+| `SHELL_BOB`, `SHELL_BOB_T`, `GOLD_P` | 0.06 u, 2.2 s, 0.125 | shells hover gently (pulled ones stop bobbing); 1 in 8 is gold (3 points) |
+| `CLOUDLET_SPEED`, `CLOUDLET_Y`, `CLOUDLET_CLEAR_*` | 0.5–0.9 u/s, 2.5–5.5 u, x 5.4 / y 5.2 | slow drift with wrap; cloudlets climb over the sling |
+| `SHELL_Y`, `SHELL_MIN_X`, `SHELL_GAP` | 1.0–6.8 u, 4.4 u, 0.9 u | shells in the calm play band, off the crates, spaced out |
+| `ARC_ANG`, `ARC_APEX`, `ARC_WAIT` | 34°–62°, 6.5 u, 1 s | solution-arc angles, max apex, expected aim time |
+| `POINTS` | shell 1, gold 3, land 2, daisy +3, streak +1/step (max +4) | |
+| `LOOP_CAP`, `LOOP_HW`, `LOOP_AMP`, `LOOP_PREVIEW`, `LOOP_PERIOD` | 3, 6 %, 15 %, 8 %, 6 % per loop | after floor 4: smaller, faster-drifting pots, fewer dots; the shed pot drifts (0.3 u × loop) over a range 2 u wider; +1 cloudlet on cloud-free floors from loop 2 |
+
+Suggested renderer use: `scaleY = 1 − 0.22·squash`, `scaleX = 1 + 0.15·squash`; pot `scaleY = 1 − 0.12·wobble`.
+
+## 3. Floors and difficulty
+
+`LEVELS` (pot centre `x` range incl. drift, `hw` half width, drift `amp` / `period`, cloudlets, preview dots):
+
+| zone | name | x | hw | bull | drift | cloudlets | PREVIEW | idea |
+|---|---|---|---|---|---|---|---|---|
+| shed | Potting Shed | 8.4–9.8 | 2.25 | 0.5 | still | 0 | 40 | a big still pot close by, the whole flight visible |
+| fern | Fern Glasshouse | 7.4–13.4 | 1.5 | 0.42 | 0.55 u / 8 s (slow) | 0 | 28 | the pot starts to drift |
+| pond | Lily Pond Balcony | 7.8–14.0 | 1.35 | 0.36 | 0.8 u / 6 s | 1 | 19 | one sleepy cloudlet |
+| roof | Rooftop Rain Garden | 8.2–14.4 | 1.15 | 0.32 | 0.95 u / 5.4 s | 2 | 14 | two cloudlets, smaller pot |
 
 `DIFF`:
 
-| | landings / planet | hearts | heart back every | pad width | bullseye | drift | preview | cloudlets |
-|---|---|---|---|---|---|---|---|---|
-| easy | 6 | 6 | 8 shells | ×1.4 | ×1.2 | ×0.5 | ×1.6 | one fewer (Cocoa 0, Nebula 1), slower (×0.8) |
-| normal | 9 | 3 | 20 shells | ×1 | ×1 | ×1 | ×1 | ×1 |
-| hard | 9 | 3 | 25 shells | ×0.85 | ×0.85 | ×1.25 | ×0.75 | +1 where cloudlets exist, ×1.2 speed |
+| | landings / floor | hearts | heart back every | pot width | daisy | drift | preview | cloudlets | landPad | magnetEvery | magR |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| easy | 6 | 6 | 8 shells | ×1.4 | ×1.2 | ×0.5 | ×1.6 | one fewer (pond 0, roof 1), ×0.8 speed | 0.45 u | 3 | 2.9 u |
+| normal | 9 | 3 | 20 shells | ×1 | ×1 | ×1 | ×1 | as table | 0.15 u | 4 | 2.5 u |
+| hard | 9 | 3 | 25 shells | ×0.85 | ×0.85 | ×1.25 | ×0.75 | +1 where cloudlets exist, ×1.2 | 0.15 u | 5 | 2.2 u |
 
-`LEVELS` (`x` range of the pad centre incl. drift, `hw` half width, `amp`/`period` drift, cloudlets, preview dots):
+Effective Easy floor 1: pot hw 3.15 u (6.6 u wide, centre 8.4–9.8 → left edge ≥ 5.25), 64 dots (3.8 s: the dots
+always reach the pot), landing window ±3.6 u. Flight time to the pot 1.28–1.52 s (floor 1), up to 1.76 s (roof).
+Tuning history (this fork): floor 1 started at x 7.0–10.5 / hw 1.9 / Easy pad 0.15 → the sim kid landed 85 % on Easy
+floor 1; x 8.4–9.8, hw 2.25 and Easy `landPad` 0.45 → **95 %** (tried in between: pad 0.4 → 90 %; + hw 2.1 → 92 %).
 
-| zone | name | g | x | hw | bull | drift | cloudlets | PREVIEW |
-|---|---|---|---|---|---|---|---|---|
-| sprinkle | Sprinkle Moon | 0.85 normal | 7.3–13.8 | 1.8 | 0.45 | parked | 0 | 34 |
-| gumdrop | Gumdrop Planet | 0.6 floaty | 7.4–14.0 | 1.45 | 0.4 | 0.6 u / 7.5 s (slow: the flight is long) | 0 | 28 |
-| cocoa | Cocoa Planet | 1.3 heavy | 7.8–14.3 | 1.3 | 0.35 | 0.85 / 5.5 s | 1 | 18 |
-| nebula | Cotton-Candy Nebula | 1.0 normal | 8.3–14.5 | 1.2 | 0.32 | 0.95 / 5.2 s | 2 | 13 |
+## 4. Magnet power-up (the twist)
 
-## 5. Shells on the current planet's arc
+State: `magnetBubble` (null or `{id, x, y, px, py, t}`), `magnetOn` (this flight / the next one is magnetised),
+`magnetShots` (flings left incl. the current one), `magR` (= `DIFF.magR`), `shotsSinceMagnet`.
+Events: `magnet {x, y, shots, id}` (bubble picked up; also emitted by `giveMagnet()`), `magnetPull {id, x, y}`,
+`magnetEnd`, `launch {power, magnet}`, `fly {…, pulled}`. Stats: `magnets`, `magnetShells`.
 
-`_makeShells` picks an angle in `ARC_ANG` and a target ±0.35·hw around the pad's spot, solves the speed with
-`solveSpeed(…, gK)` (current gravity), rejects arcs with apex > 6.5 u or > 97 % of full speed, traces the perfect shot
-(released `ARC_WAIT` = 1 s from now, parked pad) and places 3–5 shells on it (jitter ≤ 0.12 u across the arc), then
-verifies that the perfect shot takes them all and lands; then 1–2 bonus shells off the arc (a zoom or another angle).
-Cloudlets: the first 32 tries reject arcs that pass within `R_TINKER + r + 0.15` of a cloudlet for a release 0.5 / 1 / 1.5 s
-from now; tries 32–51 only check the expected 1 s release and also try flatter arcs (25°+) and the pad's ends (a
-cloudlet parked right above the pad leaves no steep arc free). Result (`playtest.js reach`, 320 shots): 0 % fallback,
-3.8–3.9 arc shells per shot, 100 % perfect, the solution bumps a cloudlet in 1 % (easy) / 7 % (hard) of cloudlet shots.
-`world.solution = {pull, angle, T, landX, wait, size: 1}`.
+**Schedule.** `shotsSinceMagnet` starts at `magnetEvery − 1`; each new shot (not a flop retry) while no magnet is
+active adds 1; a bubble is placed when `magnetShots === 0` and `shotsSinceMagnet ≥ magnetEvery`, then the counter is
+reset to 0 (also at `magnetEnd`). So the first bubble is on shot 2; a missed bubble comes back `magnetEvery` shots
+later; after a magnet ends the next bubble is `magnetEvery` shots after the last magnet fling. A missed bubble
+disappears when the shot ends (kept for a flop retry). Bubble placement never failed in the tests (0/72 due shots).
+
+**Placement.** While generating the shells, the perfect arc (release after `ARC_WAIT`, parked pot) is traced; the
+bubble goes on a random path point with arc fraction in `BUBBLE_F` = 0.15–0.4 (by flight time), x ≥ `BUBBLE_MIN_X`
+3.6 and y in the shell band; the arc shells are then placed ≥ `SHELL_GAP` from it. The perfect shot picks it up in
+100 % of the cases (unit test, 40 floors × diffs; sim: 100 %).
+
+**Pickup.** Tinker within `R_TINKER + BUBBLE_R` = 0.85 u → `magnetOn = true`, `magnetShots = MAG_SHOTS` = 3 (this
+flight included). At each flight outcome (land, splash or flop) a magnetised flight ticks `magnetShots` down; at 0
+`magnetOn = false` and `magnetEnd` is emitted right after the outcome event.
+
+**Pull.** Every step of a magnetised flight, each shell within `magR` of Tinker becomes `pulled` (`magnetPull`) and
+gets a sideways kick `MAG_KICK` = 4 u/s perpendicular to the way it is about to travel (`v_T + dir·MAG_SPEED`), on the
+side away from Tinker. Then it steers home **in Tinker's frame** (so it can catch a fast-moving pup):
+
+    u = v − v_T
+    u += (dir · MAG_SPEED − u) · (1 − e^(−MAG_STEER·h))      MAG_SPEED 6 u/s, MAG_STEER 6 /s (time constant 0.17 s)
+    v = v_T + u;   x += v·h
+
+(DESIGN wrote the law in world coordinates `v += (dir·S − v)·…`; in the world frame a shell behind Tinker would never
+catch him at 10 u/s, so the frame-relative form is used.) It is collected at the normal radius 0.8 u. Measured: pull →
+collect 0.33 / 0.38 / 0.47 s (p10 / median / p90, bot game) and 0.36–0.54 s in the unit test; every path bulges
+0.19–0.41 u away from its straight chord (a visible curve). Pulled shells carry `vx, vy` for the renderer's trail.
+
+**After the outcome.** Shells still pulled when Tinker touches down keep homing on him with the same law (his velocity
+from his p* positions) during the land / splash / flop phase and count (`fly {pulled: true}`) when they arrive; the
+few left at the end of the phase are collected before the next shot (`_collectPulled`), so nothing ever hangs in the
+air (unit test over whole bot games). `predictShot` counts them at the outcome (`res.shells`, `res.ids`,
+`res.pulled`), and the ids match what the real game collects.
+
+**Payoff.** Magnet flights (one carrying `magnetShots > 0`, or the one with a bubble out) get `MAG_EXTRA` 2–3 extra
+off-arc shells at `MAG_EXTRA_D` 1.3–min(2.3, magR − 0.3) u from the perfect arc — out of reach of a plain flight
+(≥ 1.25 u from the whole path), kept only if the perfect magnetised shot really pulls them in (2.53 per magnet flight,
+100 % taken by the perfect shot). Shells per flight: plain ≈ 2.4 (kid) / 3.4 (adult) / 4.6 (bot 1) → magnet ≈ 7.2 / 7.4 / 7.7.
+
+`preview()` points carry `magnet` (true from the step the flight is magnetised) so the renderer can colour the dots.
+`giveMagnet()` (debug): `magnetShots = 3`, `magnetOn = true` while aiming (returns false otherwise).
+
+## 5. Shells
+
+`_makeShells` picks an angle in `ARC_ANG` and a target ±0.35·hw around the pot spot, solves the speed with
+`solveSpeed`, rejects arcs with apex > 6.5 u or > 97 % of full speed or near a cloudlet, traces the perfect shot, puts
+the bubble on it if due, places 3–5 shells on it (jitter ≤ 0.12 u), verifies the perfect shot takes them all and
+lands, adds 1–2 bonus shells 0.95–1.5 u off the arc (umbrella / other angle) and the magnet extras.
+Result (`playtest.js reach`): 0 % fallback, 3.6–3.7 arc shells per shot, the solution collects all and lands 100 %,
+bumps a cloudlet in 0 % (easy) / 8 % (hard) of cloudlet shots. `world.solution = {pull, angle, T, landX, wait, size: 1}`.
 
 ## 6. Weather (screen px)
 
-`setLevel(zone, {instant, g})` — `g` = gravity factor (defaults to the planet's table value; pass `levelUp.g` to follow
-loops). Ambient fall/rise speeds × √gK, burst gravity × gK. Counts at 960×540 (× area factor):
+`setLevel(zone, {instant})` (old floors fade out over 0.7 s), `setHorizon(groundPx)`, **`setUnit(pxPerU)`** — bursts
+fall at the world's 9 u/s² (default unit = h/9; the renderer should pass its `unit`). Sprites: `p_drop p_streak
+p_ripple p_splash p_petal p_leaf p_mote p_mist p_sparkle p_star p_puff p_spark p_glow p_shell`. Cap 180 particles,
+ambient ≤ 130 (`RESERVE` 50 for bursts). Counts at 960×540 × area factor (0.7–1.4):
 
-| planet | ambient | motion |
+| floor | ambient | motion |
 |---|---|---|
-| sprinkle | 14 twinkle `star` (sky) + 12 `sprinkle` + 3 `shell` | sprinkles fall 14–24 px/s·√gK with sway and a steady tumble spin |
-| gumdrop | 18 `dust` + 10 `sparkle` + 3 `shell` | dust and sparkles RISE 7–16 px/s·√gK with a lazy sway (floaty) |
-| cocoa | 16 `crumb` + 10 `star` + 3 `shell` | crumbs fall 38–58 px/s·√gK (≈ 2.8 × the sprinkles), spinning |
-| nebula | `fluff` far 10 (16–24 px, 5–9 px/s, `sky`) / mid 7 (26–36 px, 11–17 px/s, `back`) / near 3 (40–52 px, 22–30 px/s, `front`, bottom 18 % of the sky only) + 8 `star` + 2 `shell` + a `comet` every 3–7 s | wisps drift right with a slow bob; comets streak 260–380 px/s at 12–28° below horizontal, `rot` along the velocity, ≈ 1.3 s |
+| shed | 22 `mote` + 3 drips (`drop`) + 2 `shell` | motes: a soft random-walk velocity (accel ±14 px/s², damping 0.8 /s, a slight settle), stay in the lamp beam x 42–93 %, twinkle; drips swell at a leak for 1.2–3.5 s, let go, fall with g and leave a `ripple` on the floor |
+| fern | `mist` far 7 (sky, 5–9 px/s, α ≤ 0.34) / mid 5 (back) / near 2 (front, bottom 14 %, α ≤ 0.3) + 9 creeping `drop`s (sky) + 2 `shell` | wisps drift right with a slow bob; condensation drops stick 0.3–1.6 s, then slide 18–40 px/s for 0.4–1.2 s |
+| pond | `streak` rain: back 38 (α 0.3–0.5, stops at the ground line) + front 10 (α 0.18–0.32) at 520–680 px/s, slant 0.08; 6 `ripple`; 4 `petal`; 2 `shell` | rain at terminal speed (constant velocity, `rot` along the travel); ripples grow 4 → 24–38 px and fade over 0.8–1.3 s on/below the ground line; petals fall 22–36 px/s with sway, spin and flip |
+| roof | back 52 + front 14 streaks at 640–820 px/s, slant 0.3 × gust; 7 `ripple`; 5 `leaf`; 2 `shell` | gust factor `1.05 + 0.3·sin(0.7t) + 0.15·sin(1.9t + 1.3)` tilts the rain and pushes the leaves (60–110 px/s sideways) |
+
+Front-layer rain alpha ≤ 0.32 (`FRONT_RAIN_A`, test ≤ 0.35) so it never hides Tinker or shells.
 
 Bursts (`burst(kind, x, y, n, opts)`):
-- `plop` — n `dust` grains thrown up on gravity arcs (die where they come back to `y + 4`) + n/2 soft `puff`s along the ground.
+- `plop` — a `splash` crown (pops up, grows, fades in 0.45 s) + n `drop`s thrown up (apex 0.25–0.8 u) on 9 u/s² arcs,
+  dying where they come back to the ground + 2 `ripple`s expanding along the ground.
 - `fly` — n `sparkle`s with drag + one swelling `glow`.
-- `land` — n `sprinkle`s popped up across `opts.width` px, tumbling, falling back with gravity; vanish at `y + opts.fall` (default 0.6 u). Floaty confetti hangs ≥ 15 % longer (unit test).
-- `bump` — n `star`s spinning outward.
-- `puff` — rocket zoom: 3 `flame` blobs (0.18–0.28 s, shrinking) + n smoke `puff`s, both blown **opposite to travel**. Pass Tinker's screen velocity as `opts.vx`, `opts.vy` (screen y down: `vy = −tinker.vy`); without it the exhaust goes down-left.
-- unknown kinds (e.g. the old `grow`) are ignored.
+- `land` — n `petal`s popped up across `opts.width`, 0.8 g + air drag 1.8 /s, tumbling and flipping; vanish at `y + opts.fall`.
+- `bump` — n `star`s spinning outward + n/2 `drop`s shaken off (gravity).
+- `puff` — umbrella pop: n `drop`s flicked from the umbrella rim (0.55 u above Tinker) outward over the upper half
+  circle, falling under g, tilted a little backwards by `opts.vx/vy` + one `puff` (back layer).
+- `magnet` — max(6, n) electric-blue `spark`s in an even ring, drag 4.5 /s + a `glow`.
+- `zip` — n (default 3) small quick `spark`s (0.2–0.32 s) at a pulled shell.
+- unknown kinds are ignored.
 
-Sprites: `p_sparkle p_star p_sprinkle p_crumb p_fluff p_puff p_flame p_dust p_glow p_gem p_comet` (= `particles/<name>.svg`).
-`flame` and `puff` from the zoom are layer `back` (behind Tinker); bursts otherwise `front`. Cap 160 particles, ambient ≤ 120.
+## 7. Bot
 
-## 7. Bot and results
+1 g everywhere: for angles 30°–70° (5° steps) **plus the shell-arc angle** (`world.solution.angle` — the line the shells
+and the bubble sit on, which a person can see) it solves the speed with `solveSpeed` for the pot position predicted at
+landing (3 iterations when the pot drifts; first guess 1.6 s), replays with `predictShot` (bubble pickup and magnet pull
+included) and re-aims once. Score: land +100, daisy +8, shell points ×6, **bubble +30**, cloudlet bump −40, small
+angle/centre preferences. Error σ: angle (1 − skill)·28°, power (1 − skill)·46 %. Umbrella when the prediction says
+"short" and an umbrella now would land (skill ≥ 0.3). Think 0.4–0.9 s, pull animated over 0.5 s. `stats.magnetPlans`.
 
-Gravity-aware: for angles 30°–70° (5° steps) it solves the speed with `solveSpeed(…, world.gravityK())` for the pad
-position predicted at landing (3 iterations when the pad drifts; the first guess of the flight time is 1.6 s/√gK),
-replays the shot with `predictShot` and re-aims once by the landing error. Score: land +100, bull +8, shell points ×6,
-cloudlet bump −40, small angle/centre preferences. Error σ: angle (1 − skill)·28°, power (1 − skill)·46 %. Zoom when the
-prediction says "short" and a zoom now would land (skill ≥ 0.3). Think 0.4–0.9 s, pull animated over 0.5 s.
+## 8. Playtest numbers (2026-12-25)
 
-`node tests/unit/run.js --stats` (6 seeds × 300 s, immortal; per-planet land rates sprinkle/gumdrop/cocoa/nebula):
+Unit test (`run.js`): bot land rate skill 1 / 0.85 — easy 98.5 / 97.5 %, normal 98.5 / 96 %, hard 99.5 / 85 %; skill-1
+bot takes 36/36 bubbles; casual kid (σ 0.9 u) on Easy floor 1: shot 1 97 %, shot 2 93 %, shot 3+ 98 %; 10 simulated
+minutes ≈ 2.5 s (2-core box).
 
-| Bot | easy | normal | hard | shells/shot | s per planet (e / n / h) |
-|---|---|---|---|---|---|
-| skill 1 | 99.5 % | 98.6 % | 97.5 % | 4.6 | 25 / 33 / 38 |
-| skill 0.85 | 91.1 % (95/94/92/85) | 85.3 % (94/91/83/74) | 78.6 % (86/86/68/71) | 3.5 | 28 / 39 / 49 |
-| skill 0.6 | 66 % | 63 % | 55 % | 2.5 | 38 / 53 / 67 |
+`playtest.js` (sim kid ≈ 5–6 y: thinks 2–4.5 s, σ 1.0 u, 12 % weak releases, aims through the bubble half the time;
+kid4 ≈ 4 y: σ 1.35, 20 % weak):
 
-Casual kid model of the unit test (5–6 years, aims the visible preview at the pad, hand error 0.9 u): Sprinkle Moon on
-Easy shot 1 75 %, shot 2 76 %, shot 3+ 84 %; kid time per planet on Easy: 51 / 52 / 56 / 75 s (land 77 / 78 / 65 / 51 %).
-Harsher sim kid (`playtest.js first`, 12 % weak releases): finishes Sprinkle Moon on Easy in 95 % of games (median 59 s).
-Adult model (`playtest.js humans`): 93 % (easy) / 87 % / 85 % landing, 30 / 42 / 47 s per planet.
-Zoom is worth it: smart-zoom adult 94 / 86 / 77 % vs never zooming 90 / 79 / 67 %; spamming the zoom gains nothing.
-Performance: 10 simulated minutes (bot 0.85 + world + weather + preview every other frame) ≈ 0.7 s in node.
+| Easy floor 1 (Potting Shed) | land | finishes floor 1 | game over there | time to finish |
+|---|---|---|---|---|
+| kid | **95 %** | 100 % | 0 % | 45 s (p90 54) |
+| kid4 | 90 % | 100 % | 0 % | 61 s (p90 73) |
+| kid, Normal | 81 % | 82 % | 18 % | 78 s |
 
-## Changes after the playtest (2026-12-09)
-From `docs/reports/playtest.md` (re-simulated before applying): `LEVELS[0].hw` 1.6 → 1.8, `DIFF.easy.hearts` 5 → 6,
-`DIFF.easy.heartEvery` 12 → 8, `DIFF.easy.cloudletK` 0 → −1 (cloudlet count clamped at 0), `DIFF.normal.landings` 8 → 9.
-Effect: a ~4-year-old on Easy loses on planet 1 in 3 % of games instead of 28 %; a 5–6-year-old on Easy reaches the Nebula
-in 92 % of games instead of 48 %; an adult on Normal spends 44–61 s per planet instead of 40–53 s.
+Seconds per floor, immortal (median) and landing rate shed / fern / pond / roof:
+
+| player | diff | s per floor | land |
+|---|---|---|---|
+| kid | easy | 48 / 60 / 61 / 86 | 90 / 75 / 67 / 59 % |
+| kid4 | easy | 58 / 83 / 98 / 126 | 80 / 64 / 59 / 41 % |
+| adult | easy | 28 / 28 / 28 / 29 | 100 / 100 / 99 / 94 % |
+| adult | normal | 43 / 43 / 48 / 60 | 97 / 94 / 86 / 73 % |
+| adult | hard | 46 / 46 / 60 / 72 | 92 / 91 / 75 / 61 % |
+| bot 0.85 | normal | 36 / 40 / 41 / 50 | 95 / 90 / 86 / 76 % |
+
+Mortal games: kid on Easy survives the 15-min cap in 11/12 games (median level 14); adult Normal median 801 s, level 15.
+Magnet per 10 min (immortal): kid easy 14 pickups of 17 bubbles (82 %), 53 % of flights magnetised; adult normal 21 of
+21 (98 %), 49 %; bot 1 hard 22 / 22, 43 %. Shells per flight plain → magnet: kid 2.4 → 7.2, adult 3.4 → 7.4, bot 1 4.6 → 7.7.
+Umbrella (immortal, Normal): smart 89 %, never 81 %, spamming it 38 % — spam is not an exploit (it pops too early).
+No NaN / stuck flights in any sim run.
