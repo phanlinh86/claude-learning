@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Candy Planets">
+<meta name="apple-mobile-web-app-title" content="Puddle Fling">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#363b7c">
-<meta name="description" content="Fling Tinker the rocket kitten from a candy-cane slingshot across four candy planets, each with its own gravity! Grab shells and land on the jelly pad. A family game for iPhone, iPad and the browser.">
+<meta name="theme-color" content="#2f5f63">
+<meta name="description" content="Fling Tinker the robot pup from a garden slingshot up the four rainy floors of Puddle Tower! Grab seashells, catch the magnet and land on the moss pot. A family game for iPhone, iPad and the browser.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <title>Tinker's Puddle Fling</title>
@@ -33,8 +33,8 @@
   <section id="scrTitle" class="screen">
     <div class="title-wrap">
       <img id="titleIcon" class="title-icon" src="assets/default/icon.svg" alt="">
-      <h1 class="logo"><span class="l1">Tinker's</span> <span class="l2">Candy Planets</span></h1>
-      <p class="tagline">Fling Tinker the rocket kitten, grab the shells and land on the jelly pad — every planet pulls differently!</p>
+      <h1 class="logo"><span class="l1">Tinker's</span> <span class="l2">Puddle Fling</span></h1>
+      <p class="tagline">Fling Tinker the robot pup, grab the seashells and land on the moss pot — catch the magnet and shells zip right to you!</p>
       <div class="menu">
         <button id="btnPlay" class="btn btn-big btn-green"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>&nbsp; Play</button>
         <button id="btnCustomize" class="btn btn-orange">🖼️&nbsp; Change Pictures</button>
@@ -86,12 +86,12 @@
     <div class="panel wide">
       <h2>How to Play</h2>
       <div class="how-grid">
-        <div class="how"><div class="how-ico"><img src="assets/default/tinker_pull.svg" alt=""><img src="assets/default/sling.svg" alt=""></div><p><span class="touch-only"><b>Drag back</b> anywhere on the screen</span><span class="kb-only"><b>Drag back</b> with the mouse</span> and <b>let go</b> to fling Tinker. The dots show where he will fly on <b>this</b> planet.</p></div>
+        <div class="how"><div class="how-ico"><img src="assets/default/tinker_pull.svg" alt=""><img src="assets/default/sling.svg" alt=""></div><p><span class="touch-only"><b>Drag back</b> anywhere on the screen</span><span class="kb-only"><b>Drag back</b> with the mouse</span> and <b>let go</b> to fling Tinker. The dots show where he will fly.</p></div>
         <div class="how"><div class="how-ico"><img src="assets/default/shell.svg" alt=""><img src="assets/default/shell_gold.svg" alt=""></div><p>Grab the <b>shells</b> in the air! Golden ones are worth 3. Shells also win back <b>hearts</b>.</p></div>
-        <div class="how"><div class="how-ico"><img src="assets/default/dock.svg" alt=""></div><p>Land on the <b>jelly pad</b>, on the <b>white star</b> for a bonus! Missing the pad costs a heart.</p></div>
-        <div class="how"><div class="how-ico"><img src="assets/default/grav_floaty.svg" alt=""><img src="assets/default/grav_heavy.svg" alt=""></div><p>Every planet has its own <b>gravity</b>: <b>floaty</b> = pull less, <b>heavy</b> = pull harder. <b>Tap</b> once in the air to <b>zoom</b> higher. Sleepy marshmallow cloudlets bonk you away.</p></div>
+        <div class="how"><div class="how-ico"><img src="assets/default/dock.svg" alt=""></div><p>Land on the <b>moss pot</b>, on the <b>white daisy</b> for a bonus! A puddle splash costs a heart.</p></div>
+        <div class="how"><div class="how-ico"><img src="assets/default/magnet.svg" alt=""><img src="assets/default/tinker_puff.svg" alt=""></div><p>Fly through the <b>magnet</b> bubble: for <b>3 flings</b> nearby shells <b>zip</b> to Tinker! <b>Tap</b> once in the air to pop his <b>umbrella</b> for a little lift. Sleepy rain clouds bonk you away.</p></div>
       </div>
-      <p class="small kb-only"><kbd>←</kbd><kbd>→</kbd> power · <kbd>↑</kbd><kbd>↓</kbd> angle · <kbd>Space</kbd> fling / zoom · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> sound · <kbd>F11</kbd> full screen</p>
+      <p class="small kb-only"><kbd>←</kbd><kbd>→</kbd> power · <kbd>↑</kbd><kbd>↓</kbd> angle · <kbd>Space</kbd> fling / umbrella · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> sound · <kbd>F11</kbd> full screen</p>
       <div class="menu"><button class="btn btn-green btn-back">OK, let's play!</button></div>
     </div>
   </section>
@@ -128,7 +128,7 @@
     </div>
   </section>
 
-  <div id="rotate" class="hidden"><div class="box"><div class="phone"></div><p>Turn your phone sideways<br>for bigger planets!</p><button id="btnRotateOk" class="btn btn-grey btn-small">Play upright anyway</button></div></div>
+  <div id="rotate" class="hidden"><div class="box"><div class="phone"></div><p>Turn your phone sideways<br>for a bigger garden!</p><button id="btnRotateOk" class="btn btn-grey btn-small">Play upright anyway</button></div></div>
   <div id="toast" class="toast hidden"></div>
   <input type="file" id="filePick" accept="image/*" class="hidden">
 </div>

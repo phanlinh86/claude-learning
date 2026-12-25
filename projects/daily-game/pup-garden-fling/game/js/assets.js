@@ -2,15 +2,15 @@
  * Sprites are rasterized once at (logical size × render scale) so drawing stays fast and crisp. */
 (function (PGF) {
   'use strict';
-  const SEASONS = ['sprinkle', 'gumdrop', 'cocoa', 'nebula'];   // the four planets (zones)
+  const SEASONS = ['shed', 'fern', 'pond', 'roof'];   // the four floors of Puddle Tower (zones)
   const LAYERS = ['sky', 'far', 'near', 'ground'];
   const D = 'assets/default/';
   const files = { icon: D + 'icon.svg', heart: D + 'heart.svg', heart_empty: D + 'heart_empty.svg', shell: D + 'shell.svg', shell_gold: D + 'shell_gold.svg',
     dock: D + 'dock.svg', sling: D + 'sling.svg', hill: D + 'hill.svg', cloudlet_0: D + 'cloudlet_0.svg', cloudlet_1: D + 'cloudlet_1.svg',
-    grav_floaty: D + 'grav_floaty.svg', grav_normal: D + 'grav_normal.svg', grav_heavy: D + 'grav_heavy.svg' };
+    magnet: D + 'magnet.svg' };
   ['sit', 'pull', 'fly', 'puff', 'rain', 'plop', 'bonk'].forEach(f => { files['tinker_' + f] = D + 'tinker_' + f + '.svg'; });
   SEASONS.forEach(z => { files['treat_' + z] = D + 'treat_' + z + '.svg'; });
-  ['sparkle', 'star', 'sprinkle', 'crumb', 'fluff', 'puff', 'flame', 'dust', 'glow', 'shell', 'comet']
+  ['drop', 'streak', 'ripple', 'splash', 'petal', 'leaf', 'mote', 'mist', 'sparkle', 'star', 'puff', 'spark', 'glow', 'shell']
     .forEach(p => { files['p_' + p] = D + 'particles/' + p + '.svg'; });
   SEASONS.forEach(s => LAYERS.forEach(l => { files[s + '_' + l] = D + 'levels/' + s + '/' + l + '.svg'; }));
   const LAYER_SIZE = { sky: [960, 540], far: [960, 300], near: [960, 200], ground: [960, 240] };
@@ -19,10 +19,10 @@
   const SLOTS = [
     { id: 'hero', name: 'Tinker', kind: 'char', box: [96, 96] },
     { id: 'fly', name: 'Shell', kind: 'char', box: [64, 64] },
-    { id: 'bg_sprinkle', name: 'Sprinkle Moon', kind: 'bg', season: 0 },
-    { id: 'bg_gumdrop', name: 'Gumdrop Planet', kind: 'bg', season: 1 },
-    { id: 'bg_cocoa', name: 'Cocoa Planet', kind: 'bg', season: 2 },
-    { id: 'bg_nebula', name: 'Cotton-Candy Nebula', kind: 'bg', season: 3 }
+    { id: 'bg_shed', name: 'Potting Shed', kind: 'bg', season: 0 },
+    { id: 'bg_fern', name: 'Fern Glasshouse', kind: 'bg', season: 1 },
+    { id: 'bg_pond', name: 'Lily Pond Balcony', kind: 'bg', season: 2 },
+    { id: 'bg_roof', name: 'Rooftop Rain Garden', kind: 'bg', season: 3 }
   ];
 
   function loadImage(src) {
@@ -114,7 +114,7 @@
     /* Only what the first screen needs blocks start-up; the deeper zones' art streams in behind the title. */
     async loadAll(onProgress) {
       const keys = Object.keys(files);
-      const later = k => /^(gumdrop|cocoa|nebula)_/.test(k);
+      const later = k => /^(fern|pond|roof)_/.test(k);
       let done = 0;
       const one = async k => { this.img[k] = await loadImage(files[k]); done++; if (onProgress) onProgress(done / keys.length); };
       this.restLoaded = Promise.all(keys.filter(later).map(one)).then(() => { this.restDone = true; if (PGF.Game && PGF.Game.renderer) PGF.Game.renderer.prewarm(1); });

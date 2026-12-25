@@ -123,11 +123,11 @@
       $('overScore').textContent = info.score;
       $('overBest').textContent = info.best;
       $('newBest').classList.toggle('hidden', !info.newBest);
-      const c = info.cleared;   // planets finished: 1 bronze, 2 silver, 3 gold, 4+ platinum
+      const c = info.cleared;   // floors finished: 1 bronze, 2 silver, 3 gold, 4+ platinum
       const m = c >= 4 ? 'platinum' : c >= 3 ? 'gold' : c >= 2 ? 'silver' : c >= 1 ? 'bronze' : 'none';
       $('medal').className = 'medal ' + m;
-      $('medalName').textContent = m === 'none' ? 'Finish Sprinkle Moon for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
-      $('overStats').innerHTML = `Shells: <b>${info.shells}</b>${info.gold ? ` (golden: <b>${info.gold}</b>)` : ''} · Landings: <b>${info.landings}</b> / ${info.shots} flings · Star landings: <b>${info.bulls}</b><br>Best streak: <b>${info.streak}</b> · Zooms: <b>${info.puffs || 0}</b><br>Reached: <b>${info.reached}</b>`;
+      $('medalName').textContent = m === 'none' ? 'Finish the Potting Shed for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
+      $('overStats').innerHTML = `Shells: <b>${info.shells}</b>${info.gold ? ` (golden: <b>${info.gold}</b>)` : ''} · Landings: <b>${info.landings}</b> / ${info.shots} flings · Daisy landings: <b>${info.bulls}</b><br>Best streak: <b>${info.streak}</b> · Umbrellas: <b>${info.puffs || 0}</b> · Magnets: <b>${info.magnets || 0}</b><br>Reached: <b>${info.reached}</b>`;
       this.show('scrOver');
     },
 

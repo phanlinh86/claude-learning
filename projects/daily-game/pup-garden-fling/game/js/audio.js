@@ -1,16 +1,16 @@
 /* PGF.Audio — every sound is synthesized with WebAudio (no audio files, nothing to license).
  * SFX: the band stretching (pitch rises with the pull), the fling whoosh, shell chimes (climbing the scale within a
- * flight), a rocket fwoosh, a marshmallow boing, a jelly sploing + bullseye fanfare, a soft "poof" miss; a low space hum and
- * a soft generative tune per planet, scheduled ahead with a lookahead timer. Unlocks on the first gesture (iOS). */
+ * flight), an umbrella pop, a cloud boing, a moss squish + daisy fanfare, a puddle splash, a magnet zzzip; soft rain on
+ * the roof and a gentle generative tune per floor, scheduled ahead with a lookahead timer. Unlocks on the first gesture (iOS). */
 (function (PGF) {
   'use strict';
   const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
   // per weather level: root (MIDI), bar chords (semitones), tempo (beats/min), beats per bar, lead wave, extras
   const ZONE_MUSIC = [
-    { root: 67, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], bpm: 100, beats: 4, lead: 'triangle', plink: true, bell: true },    // Sprinkle Moon: twinkly music box, G
-    { root: 65, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 80, beats: 6, lead: 'sine', whistle: true, bell: true },     // Gumdrop Planet: slow floaty waltz, F
-    { root: 62, prog: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], bpm: 120, beats: 4, lead: 'triangle', bounce: true },           // Cocoa Planet: heavy-footed stomp, D
-    { root: 69, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], bpm: 92, beats: 4, lead: 'sine', plink: true, whistle: true }      // Cotton-Candy Nebula: dreamy space glide, A
+    { root: 67, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], bpm: 100, beats: 4, lead: 'triangle', plink: true, bell: true },    // Potting Shed: cosy music box, G
+    { root: 65, prog: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], bpm: 80, beats: 6, lead: 'sine', whistle: true, bell: true },     // Fern Glasshouse: misty waltz, F
+    { root: 62, prog: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], bpm: 120, beats: 4, lead: 'triangle', bounce: true },           // Lily Pond Balcony: hoppy frog-pond bounce, D
+    { root: 69, prog: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], bpm: 92, beats: 4, lead: 'sine', plink: true, whistle: true }      // Rooftop Rain Garden: bright rainbow tune, A
   ];
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
@@ -112,13 +112,16 @@
         case 'pull': T(180, 0.35, { type: 'sawtooth', vol: 0.025, slideTo: 260 }); T(90, 0.3, { type: 'sine', vol: 0.05, slideTo: 130 }); break;   // creak of the band
         case 'launch': { const k = 0.7 + (o.power || 0.6) * 0.6; T(140 * k, 0.16, { type: 'sine', vol: 0.18, slideTo: 420 * k }); this.noise(0.4, { vol: 0.09 * k, freq: 600, slideTo: 2600, q: 0.7 }); break; }   // thwang + whoosh
         case 'fly': { const c = Math.min(7, Math.max(0, (o.count || 1) - 1)); const n = 81 + PENTA[c]; T(NOTE(n), 0.22, { type: 'sine', vol: 0.11 }); T(NOTE(n + 12), 0.16, { type: 'sine', vol: 0.035, at: 0.03 }); if (o.kind === 'gold') [19, 24].forEach((d, i) => T(NOTE(n + d), 0.35, { type: 'sine', vol: 0.05, at: 0.07 + i * 0.07 })); break; }
-        case 'puff': T(220, 0.3, { type: 'sawtooth', vol: 0.03, slideTo: 660 }); T(440, 0.25, { type: 'sine', vol: 0.06, slideTo: 880 }); this.noise(0.45, { vol: 0.1, freq: 900, slideTo: 3200, q: 0.5 }); break;   // rocket fwoosh
-        case 'bump': T(240, 0.18, { type: 'sine', vol: 0.14, slideTo: 520 }); T(700, 0.08, { type: 'sine', vol: 0.06, at: 0.02, slideTo: 1200 }); break;   // marshmallow boing
-        case 'land': T(160, 0.3, { type: 'sine', vol: 0.16, slideTo: 90 }); T(320, 0.25, { type: 'sine', vol: 0.07, at: 0.06, slideTo: 210 }); T(250, 0.2, { type: 'sine', vol: 0.05, at: 0.16, slideTo: 300 });   // jelly sploing + wobble
+        case 'puff': this.noise(0.12, { vol: 0.14, freq: 1800, q: 0.8 }); T(520, 0.12, { type: 'triangle', vol: 0.12, slideTo: 880 }); T(880, 0.2, { type: 'sine', vol: 0.06, at: 0.05, slideTo: 1040 }); break;   // umbrella pop: fwump + up-chirp
+        case 'magnet': [0, 7, 12, 19].forEach((s, i) => T(NOTE(72 + s), 0.16, { type: 'square', vol: 0.035, at: i * 0.05 })); T(300, 0.5, { type: 'sawtooth', vol: 0.03, slideTo: 1500 }); T(NOTE(91), 0.35, { type: 'sine', vol: 0.08, at: 0.22 }); break;   // magnet zzzip-ding
+        case 'magnetPull': T(900, 0.12, { type: 'sine', vol: 0.04, slideTo: 1800 }); break;   // a shell zipping in
+        case 'magnetEnd': T(NOTE(84), 0.15, { type: 'sine', vol: 0.06 }); T(NOTE(79), 0.25, { type: 'sine', vol: 0.06, at: 0.12 }); break;
+        case 'bump': T(240, 0.18, { type: 'sine', vol: 0.14, slideTo: 520 }); T(700, 0.08, { type: 'sine', vol: 0.06, at: 0.02, slideTo: 1200 }); break;   // soft cloud boing
+        case 'land': T(160, 0.3, { type: 'sine', vol: 0.16, slideTo: 90 }); T(320, 0.25, { type: 'sine', vol: 0.07, at: 0.06, slideTo: 210 }); T(250, 0.2, { type: 'sine', vol: 0.05, at: 0.16, slideTo: 300 });   // moss squish + bounce
           [0, 4, 7].forEach((s, i) => T(NOTE(76 + s), 0.16, { type: 'triangle', vol: 0.1, at: 0.08 + i * 0.06 })); break;
         case 'bull': [0, 4, 7, 12, 16].forEach((s, i) => T(NOTE(79 + s), 0.2, { type: 'triangle', vol: 0.13, at: 0.25 + i * 0.06 })); this.noise(0.35, { vol: 0.05, freq: 5000, q: 0.5, at: 0.25 }); break;
-        case 'plop': T(300, 0.22, { type: 'sine', vol: 0.14, slideTo: 120 }); this.noise(0.55, { vol: 0.11, freq: 1400, slideTo: 300, q: 0.5, type: 'lowpass' }); break;   // poof into sugar sand
-        case 'flop': T(200, 0.12, { type: 'triangle', vol: 0.1, slideTo: 120 }); this.noise(0.15, { vol: 0.05, freq: 700, q: 0.7, type: 'lowpass' }); break;   // a soft pat on the gumdrop
+        case 'plop': T(300, 0.22, { type: 'sine', vol: 0.14, slideTo: 120 }); this.noise(0.55, { vol: 0.11, freq: 1400, slideTo: 300, q: 0.5, type: 'lowpass' }); this.noise(0.25, { vol: 0.08, freq: 3000, q: 0.6, at: 0.05 }); break;   // splash in a puddle
+        case 'flop': T(200, 0.12, { type: 'triangle', vol: 0.1, slideTo: 120 }); this.noise(0.15, { vol: 0.05, freq: 700, q: 0.7, type: 'lowpass' }); break;   // a soft pat on the crates
         case 'heartLost': T(NOTE(69), 0.18, { type: 'sine', vol: 0.1 }); T(NOTE(65), 0.3, { type: 'sine', vol: 0.1, at: 0.16 }); break;
         case 'heartGain': [0, 4, 7].forEach((s, i) => T(NOTE(79 + s), 0.18, { type: 'sine', vol: 0.1, at: 0.4 + i * 0.07 })); break;
         case 'level': this.noise(0.45, { vol: 0.07, freq: 2500, slideTo: 900, q: 0.6 }); [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => T(NOTE(72 + s), 0.24, { type: 'triangle', vol: 0.18, at: 0.3 + i * 0.1 })); break;
@@ -129,11 +132,11 @@
 
     // ---------- music ----------
     setLevel(zone, loop) { this.zone = ((zone || 0) % 4 + 4) % 4; this.loop = loop || 0; },
-    _waveBed() {   // the hum of space: low noise that swells and ebbs (music bus)
+    _waveBed() {   // soft rain: filtered noise that swells and ebbs (music bus)
       const c = this.ctx; if (!c || this._waves) return;
       const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 0.4;
-      const g = c.createGain(); g.gain.value = 0.03;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.5;
+      const g = c.createGain(); g.gain.value = 0.025;
       const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 0.04;
       lfo.connect(lg); lg.connect(g.gain); lfo.start();
       s.connect(f); f.connect(g); g.connect(this.music); s.start();

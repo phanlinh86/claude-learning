@@ -62,7 +62,7 @@
     },
     makeWeather() { return new PGF.Weather({ width: this.renderer.VW, height: this.renderer.VH, seed: 5 }); },
     _setLevelVisuals(zone, instant) {
-      this.weather.setLevel(zone, { instant, g: this.world && this.world.gravityK ? this.world.gravityK() : undefined });
+      this.weather.setLevel(zone, { instant });
       this.renderer.setLevel(zone, instant);
       PGF.Audio.setLevel(zone, this.world && this.world.loop);
     },
@@ -131,7 +131,7 @@
       PGF.UI.showGameOver({
         score: w.score, best: this.botMode ? prev : Math.max(prev, w.score), newBest: newBest && w.score > 0, cleared: w.level || 0,
         shells: w.shellCount || 0, gold: s.goldShells || 0, landings: s.landings || 0, bulls: s.bulls || 0, shots: s.shots || 0,
-        streak: s.maxStreak || w.bestStreak || 0, bumps: s.bumps || 0, puffs: s.puffs || 0,
+        streak: s.maxStreak || w.bestStreak || 0, bumps: s.bumps || 0, puffs: s.puffs || 0, magnets: s.magnets || 0,
         reached: names[(w.zone || 0) % 4] + ((w.loop || 0) > 0 ? ' (round ' + (w.loop + 1) + ')' : '')
       });
       if (newBest && w.score > 0) PGF.Audio.play('best');
@@ -282,7 +282,10 @@
           case 'launch': if (sound) A.play('launch', { power: e.power }); break;
           case 'fly': if (sound) A.play('fly', { count: e.count, kind: e.kind }); break;
           case 'puff': if (sound) A.play('puff'); break;
-                    case 'bump': if (sound) A.play('bump'); break;
+          case 'magnet': if (sound) A.play('magnet'); break;
+          case 'magnetPull': if (sound) A.play('magnetPull'); break;
+          case 'magnetEnd': if (sound) A.play('magnetEnd'); break;
+          case 'bump': if (sound) A.play('bump'); break;
           case 'land': if (sound) { A.play('land', {}); if (e.bull) A.play('bull'); } break;
           case 'plop': if (sound) A.play('plop'); break;
           case 'flop': if (sound) A.play('flop'); break;
@@ -386,7 +389,8 @@
     setSize(s) { if (Game.world) Game.world.setSize(s); },
     setBot(on, skill) { Game.botMode = on; Game.bot = on ? new PGF.Bot(Game.world, { skill: skill == null ? 1 : skill, seed: 11 }) : null; },
     setAutoRestart(on) { Game.autoRestart = on; },
-    gotoLevel(i) { Game.world.gotoLevel(i); }   // emits levelUp → visuals, music, banner
+    gotoLevel(i) { Game.world.gotoLevel(i); },   // emits levelUp → visuals, music, banner
+    giveMagnet() { if (Game.world && Game.world.giveMagnet) Game.world.giveMagnet(); }
   };
 
   window.addEventListener('DOMContentLoaded', () => Game.boot().catch(e => {
