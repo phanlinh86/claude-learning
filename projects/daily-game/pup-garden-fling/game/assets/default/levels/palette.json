@@ -1,0 +1,30 @@
+{
+  "sprinkle": {
+    "skyTop": "#363b7c",
+    "skyBottom": "#8a86c4",
+    "ground": "#e2cfae",
+    "ink": "#2c2a5a",
+    "bar": "#f6f2ff"
+  },
+  "gumdrop": {
+    "skyTop": "#1d4f63",
+    "skyBottom": "#6fb3ad",
+    "ground": "#4f9a86",
+    "ink": "#173f44",
+    "bar": "#effbf7"
+  },
+  "cocoa": {
+    "skyTop": "#3e2a52",
+    "skyBottom": "#a77a78",
+    "ground": "#5c3a2c",
+    "ink": "#3a2230",
+    "bar": "#fbf1ea"
+  },
+  "nebula": {
+    "skyTop": "#25235e",
+    "skyBottom": "#6f69b4",
+    "ground": "#cdb9e4",
+    "ink": "#28245a",
+    "bar": "#f3f0ff"
+  }
+}
