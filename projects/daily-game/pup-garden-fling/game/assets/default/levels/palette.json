@@ -1,0 +1,30 @@
+{
+  "shed": {
+    "skyTop": "#5f4637",
+    "skyBottom": "#a6866c",
+    "ground": "#6a4f3d",
+    "ink": "#4a3326",
+    "bar": "#fbf3e8"
+  },
+  "fern": {
+    "skyTop": "#4f7c74",
+    "skyBottom": "#a9c8ba",
+    "ground": "#8b9f92",
+    "ink": "#22453e",
+    "bar": "#f0f8f3"
+  },
+  "pond": {
+    "skyTop": "#55687f",
+    "skyBottom": "#a9b7c0",
+    "ground": "#56717a",
+    "ink": "#25374a",
+    "bar": "#f1f5f9"
+  },
+  "roof": {
+    "skyTop": "#6b7290",
+    "skyBottom": "#cdc6c6",
+    "ground": "#8a867e",
+    "ink": "#33364b",
+    "bar": "#f7f4f6"
+  }
+}
