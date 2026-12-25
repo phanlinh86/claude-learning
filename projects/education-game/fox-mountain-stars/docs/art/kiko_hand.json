@@ -1,0 +1,60 @@
+{
+ "_about": "Tobi's right (near) paw grip point per frame, [x, y] in the 0 0 300 300 viewBox (feet anchor 150,292). '_angle' = suggested chalk direction in degrees, canvas convention (0 = pointing right, -90 = up), from the grip towards the chalk tip. full_wave already has its own chalk (held in the other paw across the chest); its entry is the waving paw.",
+ "idle": [
+  213,
+  238
+ ],
+ "blink": [
+  213,
+  238
+ ],
+ "talk": [
+  220,
+  235
+ ],
+ "happy": [
+  230,
+  227
+ ],
+ "cheer": [
+  227,
+  166
+ ],
+ "think": [
+  206,
+  170
+ ],
+ "oops": [
+  236,
+  220
+ ],
+ "wave": [
+  235,
+  171
+ ],
+ "paint": [
+  244,
+  190
+ ],
+ "point": [
+  236,
+  170
+ ],
+ "full_wave": [
+  235,
+  171
+ ],
+ "_angle": {
+  "idle": -62,
+  "blink": -62,
+  "talk": -58,
+  "happy": -48,
+  "cheer": -35,
+  "think": 20,
+  "oops": -55,
+  "wave": -28,
+  "paint": -24,
+  "point": -42,
+  "full_wave": -28
+ }
+}

@@ -1,0 +1,7 @@
+# generated test / sim / QA output (re-create with the scripts in tests/)
+tests/out/
+tests/sim/out/
+tests/sim/playtest/out/
+docs/reports/visual/
+node_modules/
+docs/reports/integration/*.png
