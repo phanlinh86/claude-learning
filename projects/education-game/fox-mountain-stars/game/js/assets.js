@@ -6,7 +6,9 @@
   const D = 'assets/default/';
   const files = {};
   ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'paint', 'point', 'full_wave'].forEach(f => { files['kiko_' + f] = D + 'characters/kiko_' + f + '.svg'; });
-  ['pigeon', 'pigeon_happy', 'ladybug', 'ladybug_fly'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
+  // internal ids stay (pigeon / ladybug); the art is the owl and the squirrel (DESIGN §0)
+  Object.entries({ pigeon: 'owl', pigeon_happy: 'owl_happy', ladybug: 'squirrel', ladybug_fly: 'squirrel_jump' })
+    .forEach(([id, f]) => { files[id] = D + 'characters/' + f + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
   ['morning', 'noon', 'sunset', 'night'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
   ['sun', 'moon', 'cloud_a', 'cloud_b', 'glow'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiko's Chalk Dots — determinism: (1) same seed + same child model + same frame dt → identical event stream (all ages, models);
+// Kiko's Star Camp — determinism: (1) same seed + same child model + same frame dt → identical event stream (all ages, models);
 // (2) inputs recorded at 1/30 s frames and replayed at 1/120 s and 1/60 s frames → identical event stream (an input lands on
 //     the same fixed sub-step, so the world must not depend on how dt is split).
 //   node tests/sim/determinism.js        (exit 1 on any difference)

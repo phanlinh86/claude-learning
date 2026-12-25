@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiko's Chalk Dots — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
+// Kiko's Star Camp — HIGH-SPEED headless playtest with child models (report-only; never edits game/js).
 //   node tests/sim/hs_playtest.js [--n 60] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 4] [--tag name]
 // Every session is simulated at full speed through the real input API (a tap = press, a few frames of hold + finger wobble,
 // lift; a drawing = press on the pen dot + a wobbly stroke at a child's speed; 1/30 s frames). Models (tests/sim/lib.js):
@@ -24,7 +24,10 @@ const VPS = Object.keys(L.VIEWPORTS);
 
 function finiteWorld(w) {
   const P = w.pic, K = w.chalk;
-  if (![P.x, P.y, P.rot, P.sx, P.sy, P.wig, K.x, K.y, K.angle, w.stars, w.wipe, w.reveal].every(Number.isFinite)) return false;
+  if (![P.x, P.y, P.rot, P.sx, P.sy, P.wig, K.x, K.y, K.angle, w.stars, w.wipe, w.reveal, w.sway || 0].every(Number.isFinite)) return false;
+  if (Math.abs(w.sway || 0) > w.cfg.swayMax + 1e-9) return false;
+  if (w.bug && ![w.bug.x, w.bug.y, w.bug.rot, w.bug.sq].every(Number.isFinite)) return false;
+  if (w.pigeon && ![w.pigeon.x, w.pigeon.y, w.pigeon.rot, w.pigeon.flap].every(Number.isFinite)) return false;
   return w.dots.every(d => Number.isFinite(d.pop) && Number.isFinite(d.jig)) && w.lines.every(l => Number.isFinite(l.t));
 }
 

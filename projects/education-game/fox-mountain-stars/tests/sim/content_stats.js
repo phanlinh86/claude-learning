@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiko's Chalk Dots — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way
+// Kiko's Star Camp — content statistics (report-only): per age × topic, over many generated chapters (4 rounds each, the way
 // the world calls makeRound): validity, dots per round, decoys per step, relaxed decoy placements, templates used + repeats
 // inside a chapter, the asked values, make time.   node tests/sim/content_stats.js [chapters=200]
 'use strict';

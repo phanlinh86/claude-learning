@@ -1,6 +1,6 @@
 /* KS.Renderer (Kiko's Chalk Dots) — draws the café street on one canvas: the sky gradient (ambient colours that crossfade by
  * time of day), stars, sun / moon, clouds, far skyline / mid café terrace / cobbled sidewalk (tools/env_scenes.js recipe),
- * night lamp glows; then the café A-frame chalkboard (KS.StarArt.drawBoard), Kiko the hedgehog in front of its legs (mood
+ * night lamp glows; then the star map on its poles (KS.StarArt.drawBoard), Kiko the baby fox in front of its poles (mood
  * frames, blink, talk flaps, a gentle bob), the previous outline (ghost) + the sponge wipe, the chalk lines, the live /
  * retracting finger line, the dots (KS.StarArt.drawDot), the full-colour picture blooming in (StarArt.drawReveal) and
  * coming alive with the w.pic transform, the ladybug, the pigeon, the chalk stick (in Kiko's paw or on the board), the hint
@@ -17,15 +17,15 @@
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
   const MOODS = ['morning', 'noon', 'sunset', 'night'];
   const ROAD = { morning: '#8F8D8F', noon: '#8C8A8F', sunset: '#A08A86', night: '#4E5472' };   // tools/art_env.js
-  const SKY = { morning: ['#BFE3F2', '#FFF0D6'], noon: ['#79C3EC', '#D8F0FA'], sunset: ['#F7A97B', '#FFE3B0'], night: ['#1F2A52', '#46527E'] };
-  const SUN_POS = { morning: { fx: 0.13, fy: 0.36 }, noon: { fx: 0.66, fy: 0.13 }, sunset: { fx: 0.89, fy: 0.38 }, night: { fx: 0.84, fy: 0.24 } };
-  const SUN_POS_PORT = { morning: { fx: 0.18, dy: 430 }, noon: { fx: 0.2, top: 58 }, sunset: { fx: 0.82, dy: 420 }, night: { fx: 0.2, top: 60 } };
+  const SKY = { morning: ['#CFE8EE', '#FFF1D9'], noon: ['#86C9EC', '#DDF2FA'], sunset: ['#F3A27E', '#FFE0AE'], night: ['#1D2550', '#3E4A7C'] };   // DESIGN §0 camp skies
+  const SUN_POS = { morning: { fx: 0.16, fy: 0.34 }, noon: { fx: 0.66, fy: 0.13 }, sunset: { fx: 0.89, fy: 0.38 }, night: { fx: 0.84, fy: 0.24 } };
+  const SUN_POS_PORT = { morning: { fx: 0.2, top: 60 }, noon: { fx: 0.2, top: 58 }, sunset: { fx: 0.44, top: 58 }, night: { fx: 0.2, top: 60 } };
   const CLOUD_ALPHA = { morning: 0.75, noon: 1, sunset: 0.6, night: 0 };
   const KIKO = { w: 300, h: 300, ax: 150, ay: 292 };
   // docs/art/kiko_hand.json (artist A): Kiko's right-paw grip point per frame (viewBox px) + the chalk direction (deg, canvas
   // convention: 0 = right, −90 = up; from the grip towards the chalk tip). Kiko spans x 23–263, y 30–292 of the 300 box.
-  const HAND = { idle: [213, 238, -62], blink: [213, 238, -62], talk: [220, 235, -58], happy: [230, 227, -48], cheer: [227, 166, -35],
-    think: [206, 170, 20], oops: [236, 220, -55], wave: [235, 171, -28], paint: [244, 190, -24], point: [236, 170, -42], full_wave: [235, 171, -28] };
+  const HAND = { idle: [219, 248, -62], blink: [219, 248, -62], talk: [226, 245, -58], happy: [236, 237, -48], cheer: [235, 170, -35],
+    think: [220, 180, 20], oops: [242, 230, -55], wave: [249, 182, -28], paint: [250, 200, -24], point: [242, 180, -42], full_wave: [249, 182, -28] };
   const ip = (o, k, a) => { const p = o['_p' + k]; return p == null || o[k] == null ? o[k] : p + (o[k] - p) * a; };
   const PA = () => KS.PaintArt;
   const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -72,11 +72,12 @@
       const p = SUN_POS_PORT[m]; return { x: p.fx * W, y: p.top != null ? p.top : wallY - p.dy, s: sz };
     };
     const lamps = (Wd = W) => {
-      const out = [], LAMPS = [{ x: 300, y: 62 }, { x: 900, y: 62 }];
+      const out = [], LAMPS = [{ x: 330, y: 258 }, { x: 40, y: 214 }, { x: 925, y: 214 }];   // camp glows: campfire + 2 lanterns (= art_env.js MID_LAMPS)
       for (const tx of tileXs(mid.x0, mid.w, Wd)) for (const l of LAMPS) { const x = tx + l.x * km; if (x > -100 && x < Wd + 100) out.push({ x, y: mid.y + l.y * km }); }
       return out;
     };
-    return { portrait, wallY, sandY: wallY, band, far, mid, ground, cloudK, clouds, sun, lamps };
+    const campfire = (Wd = W) => { const l = lamps(Wd).filter((p, i) => i % 3 === 0 && p.x > 40 && p.x < Wd - 40); return l.length ? l[0] : null; };
+    return { portrait, wallY, sandY: wallY, band, far, mid, ground, cloudK, clouds, sun, lamps, campfire };
   }
   /** x positions to tile a layer of width tw whose reference tile starts at x0 so that [0, W) is covered. */
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
@@ -194,7 +195,7 @@
         g.restore();
       };
       if (from !== to && mix < 1) { stack(from, 1); stack(to, mix); } else stack(to, 1);
-      // street lamps at night
+      // camp glows at sunset / night (campfire + lanterns)
       const la = clamp(amb.lamps || 0, 0, 1);
       if (la > 0.02 && KS.Assets.has('glow')) {
         const km = E.mid.k, py = E.wallY + 0.35 * (this._L.groundY - E.wallY);
@@ -216,13 +217,18 @@
       const night = clamp(this._amb.lamps || 0, 0, 1);
       const box = this._box(L);
       const wipe = clamp(ip(w, 'wipe', a) == null ? 1 : ip(w, 'wipe', a), 0, 1);
-      // 1. the café A-frame chalkboard (legs to the sidewalk, frame, board, tray, string lights lit at night)
-      if (CA) { try { CA.drawBoard(g, box, { groundY: L.groundY, night, glow: w.canvasGlow || 0, time: this.time }); } catch (e) { /* skip */ } }
+      // the star map sways a little on its ropes when a thread lands / the shape closes (w.sway, radians, ≤ 0.02)
+      const sw = ip(w, 'sway', a) || 0, piv = sw && w.swayPivot ? w.swayPivot() : null;
+      const swayOn = () => { if (piv) { g.translate(piv.x, piv.y); g.rotate(sw); g.translate(-piv.x, -piv.y); } };
+      this._swayOn = swayOn;
+      // 1. the star map: felt banner on two staked poles (lanterns lit at night)
+      if (CA) { g.save(); swayOn(); try { CA.drawBoard(g, box, { groundY: L.groundY, night, glow: w.canvasGlow || 0, time: this.time }); } catch (e) { /* skip */ } g.restore(); }
       // 2. Kiko in front of the board legs
       this._kiko(w.kiko, w.kiko && w.kiko.mood, L.kiko);
       // 3. the board's content in picture px (board transform)
       const showBoard = w.state === 'round' || w.state === 'roundDone' || w.state === 'intro' || w.state === 'talk' || w.state === 'levelDone';
       if (CA && showBoard) {
+        g.save(); swayOn();
         // the previous outline (ghost): during the sponge wipe only the part right of the band
         if (w.ghost && w.ghost.length) {
           g.save();
@@ -234,6 +240,7 @@
         }
         if (wipe > 0 && wipe < 1) { try { CA.drawWipe(g, box, wipe, {}); } catch (e) { /* skip */ } }
         if (w.state === 'round' || w.state === 'roundDone') this._boardContent(w, a);
+        g.restore();
       }
       // 4. the picture: blooms in (reveal), then comes alive and leaves the board (w.pic transform)
       if (w.picture && (w.state === 'round' || w.state === 'roundDone')) this._picture(w, a);
@@ -253,13 +260,13 @@
         for (const l of w.lines || []) {
           const A = D[l.a], B = D[l.b]; if (!A || !B) continue;
           const t = clamp(ip(l, 't', a) || 0, 0, 1); if (t <= 0.001) continue;
-          CA.drawChalkLine(g, A.x, A.y, B.x, B.y, t, { seed: l.seed, alpha: la });
+          CA.drawChalkLine(g, A.x, A.y, B.x, B.y, t, { seed: l.seed, alpha: la, time: this.time });
         }
         // the finger's live line / a cancelled line shrinking back
         const live = (L0, t) => {
           const A = D[L0.from]; if (!A) return;
           const fx = (L0.x - C.x) / C.s, fy = (L0.y - C.y) / C.s;
-          CA.drawLiveLine(g, A.x, A.y, lerp(A.x, fx, t), lerp(A.y, fy, t), { seed: 'live' + rseed });
+          CA.drawLiveLine(g, A.x, A.y, lerp(A.x, fx, t), lerp(A.y, fy, t), { seed: 'live' + rseed, time: this.time });
         };
         if (w.drag) live(w.drag, 1);
         if (w.retract && w.retract.t > 0.01) live(w.retract, clamp(w.retract.t, 0, 1));
@@ -346,7 +353,7 @@
       const dec = Math.exp(-(this._dt || 0.016) * (home ? 9 : 16));
       V.ox *= dec; V.oy *= dec; V.oa *= dec; V.ol *= dec;
       V.x = tx + V.ox; V.y = ty + V.oy; V.a = ta + V.oa; V.l = tl + V.ol;
-      try { CA.drawChalk(this.g, V.x, V.y, V.a, { press, len: V.l }); } catch (e) { /* skip */ }
+      try { CA.drawChalk(this.g, V.x, V.y, V.a, { press, len: V.l, time: this.time }); } catch (e) { /* skip */ }
     }
     _pigeon(f, a) {
       if (!f || f.state === 'gone') return;
@@ -403,7 +410,7 @@
       g.strokeStyle = '#5A3E1A'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.arc(300, 238, 22, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
       g.fillStyle = 'rgba(246,140,120,0.55)'; g.beginPath(); g.ellipse(246, 240, 13, 8, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(354, 240, 13, 8, 0, 0, TAU); g.fill();
       try {
-        pts.forEach((p, i) => { const q = pts[(i + 1) % 10]; CA.drawChalkLine(g, p[0], p[1], q[0], q[1], 1, { seed: 40 + i }); });
+        pts.forEach((p, i) => { const q = pts[(i + 1) % 10]; CA.drawChalkLine(g, p[0], p[1], q[0], q[1], 1, { seed: 40 + i, time: this.time }); });
         pts.forEach((p, i) => CA.drawDot(g, p[0], p[1], null, 'done', { seed: i * 13 }));
       } catch (e) { /* skip */ }
       g.restore();
@@ -487,7 +494,7 @@
         } else g.restore();
       }
       const G = this._kiko({ blink: false, look: 0.6 }, Math.sin(t * 3) > 0 ? 'cheer' : 'happy', { x: nx, y: gy - 4, h: nh });
-      if (G && CA) { const p = this._pawChalk(G); try { CA.drawChalk(g, p.x, p.y, p.ang, { len: p.len }); } catch (e) { /* skip */ } }
+      if (G && CA) { const p = this._pawChalk(G); try { CA.drawChalk(g, p.x, p.y, p.ang, { len: p.len, time: this.time }); } catch (e) { /* skip */ } }
       this._doneGeom = { kiko: { x: nx - nh * 0.4, y: gy - 4 - nh * 0.9, w: nh * 0.8, h: nh * 0.9 }, parade: { x: px0, y: topY, w: px1 - px0, h: baseY - topY }, s: sc };
       this._noteT = (this._noteT || 0) - (o.dt || 0);
       if (this._noteT <= 0) { this._noteT = 0.5; this.burst('sparkles', fx0 + Math.random() * (fx1 - fx0), fy0 + Math.random() * (gy - fy0) * 0.6, { n: 8 }); }

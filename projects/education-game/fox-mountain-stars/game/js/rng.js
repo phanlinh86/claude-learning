@@ -1,4 +1,4 @@
-/* Kiko's Chalk Dots — KS.RNG (seeded mulberry32, same style as the sister games)
+/* Kiko's Star Camp — KS.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes KS.World,
  * KS.Content, KS.Weather and KS.Bot deterministic.
  *

@@ -88,6 +88,10 @@
     world.hudKeep = measureHud();                   // the real HUD (CSS px) may reach lower than the logical keep-out
     world.setViewport(view.W, view.H, view.ins);
     weather.resize(view.W, view.H, world.layout && world.layout.groundY);
+    try {   // sunset / night embers rise from the campfire painted in the mid layer (render's env layout, logical px)
+      const E = render && world.layout && render._envFor(world.layout), f = E && E.campfire && E.campfire(view.W);
+      weather.setCampfire(f ? f.x : null, f ? f.y - 10 : null);
+    } catch (e) { /* default spot */ }
     placeBubble();
     updateHudStarTarget();
   }
@@ -229,7 +233,7 @@
         KS.Audio.setMood(e.weather != null ? e.weather : e.level); KS.Audio.play('chapter');
         KS.UI.setDots(world.roundsPerLevel || 4, 0);
         speak(T('ui.chapter', { n: e.level + 1 }) + '. ' + T('topic.' + e.topic), { interrupt: true });
-        speak(T('weather.' + ((e.weather != null ? e.weather : e.level) % 4)));   // "Good morning, city!" — queued after the chapter name
+        speak(T('weather.' + ((e.weather != null ? e.weather : e.level) % 4)));   // "Good morning, mountains!" — queued after the chapter name
         KS.UI.say(T('topic.' + e.topic));
         render.prewarm(world.layout, e.weather != null ? e.weather : e.level);
         break;
@@ -237,7 +241,7 @@
         KS.UI.fadeBubble(false);
         lastRoundEvt = e; stats.rounds++; idleSaid = 0; lastAsk = null; lastPromptText = ''; dragCancelSaid = false; startAtPenSaid = false; seqCount = '';
         KS.UI.setDots(world.roundsPerLevel || 4, e.round % (world.roundsPerLevel || 4));
-        KS.UI.say(T('enter'));   // "A new board! Let's draw!" — shown, not spoken: the prompt follows in a second
+        KS.UI.say(T('enter'));   // "A new star map! Let's draw!" — shown, not spoken: the prompt follows in a second
         break;
       }
       case 'wipe': KS.Audio.play('wipe', { T: e.T }); if (weather.addDust) weather.addDust(e.x, e.y, 3); break;

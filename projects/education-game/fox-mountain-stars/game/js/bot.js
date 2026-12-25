@@ -1,4 +1,4 @@
-/* Kiko's Chalk Dots — KS.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Kiko's Star Camp — KS.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
  *   const bot = new KS.Bot(world, { skill: 0.8, seed: 1, drawRate: 0.3 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)
@@ -12,7 +12,7 @@
  *   at world.answer() with p = skill, else a plausible wrong dot (pick: a decoy of the step; seq: another number / letter).
  *   With p = drawRate it draws instead of tapping (never through another live dot when it means to be right).
  *   A glowing hint is always followed. Talk: answers after 1.0–2.4 s, right with p = skill (always when the answer glows).
- *   Surprises: taps the pigeon / the ladybug once with p = 0.6.
+ *   Surprises: taps the owl (w.pigeon) / the squirrel (w.bug) once with p = 0.6.
  */
 (function (KS) {
   'use strict';

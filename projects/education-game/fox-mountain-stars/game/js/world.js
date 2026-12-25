@@ -1,4 +1,6 @@
-/* Kiko's Chalk Dots — KS.CONFIG + KS.World (headless, deterministic connect-the-dots simulation; DESIGN §2, §5.2)
+/* Kiko's Star Camp — KS.CONFIG + KS.World (headless, deterministic connect-the-stars simulation; DESIGN §0, §2, §5.2)
+ *  Theme names: w.chalk = Glim the firefly (the pen), w.bug = the squirrel on the star map's top dowel, w.pigeon = the owl;
+ *  the board = the star-map banner on two poles. Internal ids / events are kept from Tobi's Chalk Dots.
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, rot > 0 clockwise. Screen space = world space (no camera).
@@ -16,9 +18,15 @@
  *  DRAG: w.drag null | { from (= the pen dot id), x, y (screen px of the finger) } — the live line while drawing;
  *    w.retract null | { from, x, y, t 1 → 0 } — a cancelled live line shrinking back into its dot (render: drawLiveLine from
  *    the dot to lerp(dot, (x, y), t)).   [extra field, not in DESIGN §5.2]
- *  CHALK: w.chalk { x, y (screen tip), angle (rad, 0 = stick up-right from the tip; + clockwise), press 0..1, state
- *    'rest'|'line'|'drag'|'home', _px, _py, _pangle, _ppress } — spring-follows its target; the angle is a damped pendulum
- *    driven by the horizontal speed.
+ *  CHALK = GLIM THE FIREFLY: w.chalk { x, y (screen: the glowing tail-light), angle (rad, + clockwise; leans INTO the
+ *    direction of travel), press 0..1, state 'rest'|'line'|'drag'|'fly'|'home', _px, _py, _pangle, _ppress } — rest: hovers
+ *    over the pen star in a figure-8 (± 6 px × ± 3 px, 1.6 s) with a tiny buzz jitter; line: rides the thread tip, a small
+ *    overshoot + settle at the arrival star; drag: a near-critically-damped spring to the finger; 'fly': a curved arc (with
+ *    an apex) between Kiko's paw and the star map; home: in Kiko's paw.
+ *  SWAY: w.sway (rad, + clockwise, default 0, |sway| ≤ cfg.swayMax 0.02) + _psway — the star map swinging very slightly on
+ *    its ropes after a thread lands (a light kick per line, a bigger one when the shape closes); render may rotate the
+ *    banner AND everything in board px (dots, threads, ghost, reveal) by it about w.swayPivot() {x, y} (screen: the top
+ *    dowel's centre). Hit tests ignore it (≤ 6 px at the corners, well inside the 52 px hit radius).
  *  BOARD WIPE: w.wipe 0..1 (sponge band sweeping left → right during enter; 1 = idle), w.ghost [{x0, y0, x1, y1, seed}]
  *    (board px) = the previous picture's chalk outline at lineAlpha 0.25 that the wipe cleans (render: draw the part right of
  *    the band only, then nothing once w.ghost is empty).   [w.ghost is an extra field]
@@ -26,9 +34,14 @@
  *    (PaintArt.drawPicture full colour), w.pic = { x, y, rot, sx, sy, wig, alpha, glow } about the picture's BOTTOM-CENTRE —
  *    identity until 'alive' (ctx.translate(C.x + pic.x + C.w/2, C.y + pic.y + C.h); rotate(rot); skewX(−wig); scale(sx, sy);
  *    translate(−C.w/2, −C.h); scale(s, s)). pic.alpha = 0 before the reveal.
- *  SURPRISES: w.pigeon (as Kiki's), w.bug null | { x, y (centre), _px, _py, rot, _prot, dir ±1 (faces right when +1: draw
- *    translate → rotate(rot) → scale(dir, 1)), state 'crawl'|'fly'|'land', wing 0..1 (ladybug_fly when > 0.5), _pwing, t, size
- *    (px wide), taps }.
+ *  SURPRISES: w.pigeon = the OWL { x, y, dir, state 'fly'|'happy', seg 'glide'|'brake'|'perch'|'leave'|'pass' (while
+ *    'fly'), perch bool (sitting on the top dowel), flap −1..1 (wing beat; 0 while gliding / perched), rot, wig, size, + _p
+ *    twins } — glides in on a descending curve, two braking flaps, perches on the top dowel with a little bob, flies off;
+ *    tap → a hop + a loop ("hoo-hoo") and away. w.bug = the SQUIRREL null | { x, y (centre), _px, _py, rot, _prot, dir ±1
+ *    (faces right when +1: draw translate → rotate(rot) → scale(dir, 1) → scale(1/√sq·…, sq) if used), state
+ *    'crawl'|'fly'|'land' (crawl = scampering / sitting on the dowel, fly = the somersault jump, land = the squash),
+ *    sit bool, tail 0..1 (tail-twitch amount while sitting), sq (vertical squash/stretch scale, 1 = none) + _psq, wing 0..1
+ *    (> 0.5 → the jump frame squirrel_jump), _pwing, t, size (px wide), taps }.
  *  HINT: w.hintHand null | { target 'dot', id, x, y (fingertip now), x0, y0 (target dot), px, py (pen dot: the hand slides
  *    pen → target then presses), t 0..1 cycle, press 0..1, alpha }.
  * ========================================================================
@@ -89,10 +102,15 @@
     lineTime: 0.28, dragLineT0: 0.7, closeTime: 0.45, closeGap: 0.7, askGap: 0.45,
     revealTime: 0.9, lineAlphaEnd: 0.25, dustLine: 6, dustClose: 10, dustReveal: 16, dustDecoy: 5,
 
-    // ---- chalk (spring-follow; pendulum tilt)
-    chalkRestOmega: 14, chalkRestZeta: 0.8, chalkLineOmega: 60, chalkLineZeta: 0.9, chalkDragOmega: 34, chalkDragZeta: 0.75,
-    chalkHomeOmega: 9, chalkHomeZeta: 0.85, chalkTilt: 0.0011, chalkTiltMax: 0.7, chalkSwingOmega: 13, chalkSwingZeta: 0.3,
-    chalkBob: 5, chalkBobHz: 0.8, chalkRestAngle: 0, chalkPressRate: 14,
+    // ---- Glim the firefly (w.chalk): spring-follow, lean into the travel, figure-8 hover, arcs to / from Kiko's paw
+    chalkRestOmega: 14, chalkRestZeta: 0.8, chalkLineOmega: 80, chalkLineZeta: 0.9, chalkDragOmega: 30, chalkDragZeta: 0.95,
+    chalkHomeOmega: 9, chalkHomeZeta: 0.85, chalkTilt: 0.0011, chalkTiltMax: 0.6, chalkSwingOmega: 14, chalkSwingZeta: 0.55,
+    chalkRestAngle: 0, chalkPressRate: 14,
+    glimHoverX: 6, glimHoverY: 3, glimHoverPeriod: 1.6, glimHoverLift: 4, glimBuzz: 0.6,   // px, px, s, px (above the star), px
+    glimArriveKick: 150,       // px/s along the thread when it lands → a small overshoot past the star (≈ 4 px) and settle
+    glimFlyMin: 0.45, glimFlyMax: 0.85, glimFlyPerPx: 1 / 1400, glimArcK: 0.35, glimArcMin: 40, glimArcMax: 150,
+    // ---- the star map swaying on its ropes (w.sway, rad): a rope pendulum, lightly damped
+    swayOmega: 4.2, swayZeta: 0.12, swayLine: 0.004, swayClose: 0.012, swayMax: 0.02,
 
     // ---- round phases
     aliveTime: 2.4, aliveMove: 2.0,
@@ -109,8 +127,13 @@
     surpriseRounds: [1, 2], surpriseTypes: ['pigeon', 'ladybug'],
     pigeonAt: 2.5, pigeonSpeed: 150, pigeonHappySpeed: 420, pigeonPasses: 2, pigeonGapTime: 5, pigeonW: 120, pigeonR: 64, pigeonBob: 10,
     pigeonFlapHz: 3.2, pigeonHappyFlapHz: 7, pigeonLoopTime: 0.8, pigeonLoopR: 55, pigeonLoopDrift: 90,
-    bugAt: 1.5, bugSpeed: 40, bugSize: 56, bugMinCss: 34, bugR: 56, bugFlyTime: 1.3, bugLoopR: 60, bugLoopDrift: 40, bugLandTime: 0.3,
-    bugWingTime: 0.15, bugBuzzHz: 18,
+    // the owl: glide in (descending, ease-out), two braking flaps, perch on the top dowel, fly off rising
+    pigeonGlideSpeed: 150, pigeonGlideDrop: 70, pigeonBrakeTime: 0.55, pigeonBrakeDx: 34, pigeonPerchTime: 4.5,
+    pigeonPerchDy: 0.34, pigeonLeaveRise: 70, pigeonHopTime: 0.28, pigeonHopH: 22,
+    // the squirrel: scampers in hopping bouts (≈ bugSpeed on average), sits and twitches its tail, a somersault jump on tap
+    bugAt: 1.5, bugSpeed: 40, bugRunSpeed: 62, bugRun: [1.2, 2.2], bugSit: [0.7, 1.3], bugHopHz: 3, bugHopH: 5,
+    bugSize: 56, bugMinCss: 34, bugR: 56, bugFlyTime: 1.0, bugCrouch: 0.1, bugJumpH: 100, bugJumpMin: 40, bugSwingR: 0.6, bugLoopR: 60,
+    bugLoopDrift: 40, bugLandTime: 0.3, bugWingTime: 0.15, bugBuzzHz: 18,
 
     // ---- Kiko
     moodTime: { happy: 0.9, cheer: 1.6, oops: 0.8, think: 1.4, talk: 1.0, wave: 1.4, paint: 0.7, point: 1.2 },
@@ -234,7 +257,8 @@
     this.drag = null; this.retract = null; this.ghost = []; this.wipe = 1; this._pwipe = 1; this.reveal = 0; this._preveal = 0;
     this.lineAlpha = 1; this._plineAlpha = 1; this.talk = null; this.talkAnswered = null;
     this.pic = { x: 0, y: 0, _px: 0, _py: 0, vy: 0, rot: 0, _prot: 0, sx: 1, sy: 1, _psx: 1, _psy: 1, wig: 0, _pwig: 0, alpha: 0, _palpha: 0, glow: 0, _pglow: 0 };
-    this.chalk = { x: 0, y: 0, _px: 0, _py: 0, vx: 0, vy: 0, angle: 0, _pangle: 0, av: 0, press: 0, _ppress: 0, state: 'home' };
+    this.chalk = { x: 0, y: 0, _px: 0, _py: 0, vx: 0, vy: 0, angle: 0, _pangle: 0, av: 0, press: 0, _ppress: 0, state: 'home', fl: null, _jx: 0, _jy: 0 };
+    this.sway = 0; this._psway = 0; this.swayV = 0;
     this.kiko = { x: 0, y: 0, h: 200, mood: 'idle', moodT: 0, blinkT: 3, blink: false, look: 0, lookX: 0 };
     this.hudKeep = opts.hudKeep || null; this.lastTopics = null; this.surprise = null; this._surpriseOff = 0; this._surpriseRound = 1;
     this.pigeon = null; this.bug = null; this.hintHand = null; this.canvasGlow = 0; this.gallery = [];
@@ -276,6 +300,20 @@
   };
 
   // ---------------------------------------------------------------- coordinates + test hooks (logical px)
+  /** The star map's sway pivot (screen px): the top dowel's centre (render rotates the banner + board px by w.sway here). */
+  P.swayPivot = function () { var C = this.layout.canvas; return { x: C.x + C.w / 2, y: this.layout.rail.y }; };
+  P._kickSway = function (peak, sign) {
+    var cfg = this.cfg;
+    this.swayV += (sign < 0 ? -1 : 1) * kickFor(peak, cfg.swayOmega, cfg.swayZeta);
+  };
+  P._stepSway = function (h) {
+    var cfg = this.cfg;
+    if (!this.sway && !this.swayV) return;
+    spring(this, 'sway', 'swayV', 0, cfg.swayOmega, cfg.swayZeta, h);
+    if (this.sway > cfg.swayMax) { this.sway = cfg.swayMax; this.swayV = Math.min(0, this.swayV); }
+    else if (this.sway < -cfg.swayMax) { this.sway = -cfg.swayMax; this.swayV = Math.max(0, this.swayV); }
+    if (Math.abs(this.sway) < 1e-5 && Math.abs(this.swayV) < 1e-4) { this.sway = 0; this.swayV = 0; }
+  };
   P.boardToScreen = function (x, y) { var C = this.layout.canvas; return { x: C.x + x * C.s, y: C.y + y * C.s }; };
   P.screenToBoard = function (X, Y) { var C = this.layout.canvas; return { x: (X - C.x) / C.s, y: (Y - C.y) / C.s }; };
   P.picToScreen = P.boardToScreen; P.screenToPic = P.screenToBoard;   // compatibility names
@@ -345,6 +383,12 @@
       var pg = this.pigeon, L = this.layout;
       if (pg.loop >= 0) { pg.loop = -1; pg.loopT = this.cfg.pigeonLoopTime; pg.rot = pg._prot = 0; }
       pg.y = pg._py = pg.y0 = pg.ly = L.fishY; pg.x = clamp(pg.x, -200, L.W + 200); pg._px = pg.x;
+      if (pg.state === 'fly' && pg.seg !== 'pass') {   // glide / perch geometry is live (rail); keep it only if a perch still fits
+        if (L.fishFree && this._owlPerchU(pg.dir) != null) {
+          if (pg.seg === 'leave') { pg.lx = pg.x; pg.ly = this._owlGlide(pg).yp; }
+          else if (pg.seg === 'glide') pg.x0 = clamp(pg.x0, -200, L.W + 200);
+        } else pg.seg = 'pass';
+      }
     }
     if (this.bug) { this._bugPos(); this.bug._px = this.bug.x; this.bug._py = this.bug.y; }
     if (this.hintHand) this._hintGeo();
@@ -708,23 +752,27 @@
     var f = this.pigeon, cfg = this.cfg, L = this.layout, top = 0;
     this._touch();
     for (var i = 0; i < L.keep.length; i++) { var K = L.keep[i]; if (K.y + K.h < L.H / 2 && f.x > K.x - 80 && f.x < K.x + K.w + 80) top = Math.max(top, K.y + K.h); }
-    f.state = 'happy'; f.t = 0; f.loopT = 0; f.loop = 0; f.lx = f.x; f.ly = f.y;
+    var hop = f.perch || f.seg === 'brake';
+    f.state = 'happy'; f.t = 0; f.loopT = hop ? -1 : 0; f.hopT = hop ? 0 : -1; f.loop = 0; f.lx = f.x; f.ly = f.y; f.perch = false;
     top = Math.max(top, this._keepTop(-1e9, 1e9));   // it zooms off across the whole screen: stay under every keep box
     f.top = top + 6 + 0.42 * cfg.pigeonW;              // the highest centre y (sprite half-height ≈ 0.375 W + the flap stretch)
     f.R = clamp((f.y - f.top) / 2, 8, cfg.pigeonLoopR);
     this._emit({ type: 'pigeonTap', x: f.x, y: f.y, dir: f.dir });
   };
-  /** Tap on the ladybug: wings open, it flies a loop (above the rail when there is room under the bubble / HUD, else down
-   *  over the board) and lands back on the rail a little further on. */
+  /** Tap on the squirrel: a crouch, then a jump arc with one forward somersault (as high as the room under the bubble / HUD
+   *  allows, bugJumpMin–bugJumpH px), landing a little further along the dowel with a soft squash. With no room above (the
+   *  bubble sits right over the banner in landscape) it grips the dowel and swings one full circle round it instead (a
+   *  gymnast's giant swing: down in front of the banner, fastest at the bottom, back up on top). */
   P._tapBug = function () {
-    var b = this.bug, cfg = this.cfg, R = cfg.bugLoopR;
+    var b = this.bug, cfg = this.cfg, R = cfg.bugLoopDrift;
     this._touch();
     b.taps++;
-    var keepTop = this._keepTop(b.x - R - 30, b.x + R + 30);
-    b.vs = b.y - 2 * R - 0.5 * b.size - 12 >= keepTop ? 1 : -1;   // +1 loop above the rail, −1 below (over the board)
+    var keepTop = this._keepTop(b.x - R - 40, b.x + R + 40), room = b.y - 0.5 * b.size - 12 - keepTop;
+    b.vs = room >= cfg.bugJumpMin ? 1 : -1;   // −1: no room under the bubble / HUD (landscape) → a giant swing round the dowel
+    b.jh = b.vs > 0 ? clamp(room, cfg.bugJumpMin, cfg.bugJumpH) : 2 * cfg.bugSwingR * b.size;
     var L = this.layout.rail, len = Math.max(1, L.x1 - L.x0);
     b.drift = clamp(b.dir * cfg.bugLoopDrift, -b.u * len, (1 - b.u) * len);
-    b.state = 'fly'; b.lt = 0;
+    b.state = 'fly'; b.lt = 0; b.sit = false; b.tail = 0;
     this._emit({ type: 'bugTap', x: b.x, y: b.y, taps: b.taps, dir: b.dir });
   };
 
@@ -794,12 +842,13 @@
     var i, pc = this.pic, C = this.chalk;
     pc._px = pc.x; pc._py = pc.y; pc._prot = pc.rot; pc._psx = pc.sx; pc._psy = pc.sy; pc._pwig = pc.wig; pc._palpha = pc.alpha; pc._pglow = pc.glow;
     C._px = C.x; C._py = C.y; C._pangle = C.angle; C._ppress = C.press;
+    this._psway = this.sway;
     this._pwipe = this.wipe; this._preveal = this.reveal; this._plineAlpha = this.lineAlpha;
     for (i = 0; i < this.dots.length; i++) { var d = this.dots[i]; d._ppop = d.pop; d._pjig = d.jig; d._palpha = d.alpha; }
     for (i = 0; i < this.lines.length; i++) this.lines[i]._pt = this.lines[i].t;
     if (this.retract) this.retract._pt = this.retract.t;
     if (this.pigeon) { var f = this.pigeon; f._px = f.x; f._py = f.y; f._pwig = f.wig; f._pflap = f.flap; f._prot = f.rot; }
-    if (this.bug) { var b = this.bug; b._px = b.x; b._py = b.y; b._prot = b.rot; b._pwing = b.wing; }
+    if (this.bug) { var b = this.bug; b._px = b.x; b._py = b.y; b._prot = b.rot; b._pwing = b.wing; b._psq = b.sq; }
   };
   P._step = function (h) {
     var cfg = this.cfg;
@@ -837,6 +886,7 @@
     var gT = this.state === 'round' && (this.phase === 'close' || this.phase === 'reveal' || (this.phase === 'alive' && this.phaseTime < 0.6)) ? 1 : 0;
     this.canvasGlow += (gT - this.canvasGlow) * Math.min(1, h * 5);
     this._stepChalk(h);
+    this._stepSway(h);
     this._stepKiko(h);
   };
 
@@ -972,14 +1022,20 @@
     if (l.u >= 1) {
       l.t = 1; l.done = true;
       var p = this.dotScreen(l.b), cfg = this.cfg, close = l.kind === 'close';
+      var A = this.dots[l.a], B = this.dots[l.b];
+      if (A && B) {
+        var dx = B.x - A.x, dy = B.y - A.y, dl = hyp(dx, dy) || 1, K = this.chalk;
+        this._kickSway(close ? cfg.swayClose : cfg.swayLine, dx || 1);   // the thread tugs the banner the way it went
+        if (K.state === 'line' && h > 0) { K.vx += dx / dl * cfg.glimArriveKick; K.vy += dy / dl * cfg.glimArriveKick; }   // overshoot
+      }
       this._emit({ type: 'lineDone', a: l.a, b: l.b, close: close, x: p.x, y: p.y });
       this._emit({ type: 'dust', x: p.x, y: p.y, n: close ? cfg.dustClose : cfg.dustLine, kind: close ? 'close' : 'line' });
     }
   };
   P._stepLines = function (h) { for (var i = 0; i < this.lines.length; i++) this._stepLine(this.lines[i], h); };
 
-  // ---------------------------------------------------------------- chalk
-  /** The chalk's target now → {x, y, state, w, z}. */
+  // ---------------------------------------------------------------- Glim the firefly (w.chalk)
+  /** Glim's target now → {x, y, state, w, z}. Rest = a figure-8 hover over the pen star (Lissajous 1 : 2). */
   P._chalkTarget = function () {
     var cfg = this.cfg, L = this.layout, i;
     if (this.state === 'round' && (this.phase === 'draw' || this.phase === 'close' || this.phase === 'enter')) {
@@ -993,8 +1049,9 @@
       if (this.drag) return { x: this.drag.x, y: this.drag.y, state: 'drag', w: cfg.chalkDragOmega, z: cfg.chalkDragZeta };
       var pen = this.dots[this.pen];
       if (pen && pen.pop > 0.2) {
-        var q = this.boardToScreen(pen.x, pen.y);
-        return { x: q.x, y: q.y - cfg.chalkBob * (0.5 + 0.5 * Math.sin(TAU * cfg.chalkBobHz * this.time)), state: 'rest', w: cfg.chalkRestOmega, z: cfg.chalkRestZeta };
+        var q = this.boardToScreen(pen.x, pen.y), ph = TAU * this.time / cfg.glimHoverPeriod;
+        return { x: q.x + cfg.glimHoverX * Math.sin(ph), y: q.y - cfg.glimHoverLift + cfg.glimHoverY * Math.sin(2 * ph), state: 'rest',
+          w: cfg.chalkRestOmega, z: cfg.chalkRestZeta };
       }
     }
     return { x: L.brush.x, y: L.brush.y - 2.5 * Math.sin(TAU * 0.45 * this.time), state: 'home', w: cfg.chalkHomeOmega, z: cfg.chalkHomeZeta };
@@ -1002,17 +1059,48 @@
   P._chalkSnap = function () {
     var T = this._chalkTarget(), C = this.chalk;
     C.x = C._px = T.x; C.y = C._py = T.y; C.vx = C.vy = 0; C.state = T.state; C.angle = C._pangle = this.cfg.chalkRestAngle; C.av = 0;
+    C.fl = null; C._side = T.state === 'home'; C._jx = C._jy = 0;
+  };
+  /** A flight between Kiko's paw and the star map: a quadratic Bézier from where Glim is to the live target, its control
+   *  point above the two ends so the path has an apex (glimArcK × distance, 40–150 px, never above y = 20). */
+  P._glimArc = function (fl, T, u) {
+    var x0 = fl.x0, y0 = fl.y0, x1 = T.x, y1 = T.y, cfg = this.cfg, D = hyp(x1 - x0, y1 - y0);
+    var apex = Math.max(20, Math.min(y0, y1) - clamp(cfg.glimArcK * D, cfg.glimArcMin, cfg.glimArcMax));
+    var cx = (x0 + x1) / 2, cy = 2 * apex - 0.5 * (y0 + y1), v = 1 - u;
+    return { x: v * v * x0 + 2 * u * v * cx + u * u * x1, y: v * v * y0 + 2 * u * v * cy + u * u * y1 };
   };
   P._stepChalk = function (h) {
-    var C = this.chalk, cfg = this.cfg, T = this._chalkTarget();
-    C.state = T.state;
-    spring(C, 'x', 'vx', T.x, T.w, T.z, h);
-    spring(C, 'y', 'vy', T.y, T.w, T.z, h);
-    // pendulum: the stick trails its motion (moving right → leans back left), then swings and settles
-    var tilt = clamp(-C.vx * cfg.chalkTilt, -cfg.chalkTiltMax, cfg.chalkTiltMax);
+    var C = this.chalk, cfg = this.cfg, T = this._chalkTarget(), side = T.state === 'home';
+    C.x -= C._jx; C.y -= C._jy;   // the buzz jitter is cosmetic: take it off before the physics
+    if (C._side === undefined) C._side = side;
+    if (side !== C._side) {   // paw ↔ star map: fly an arc (a short hop just springs)
+      C._side = side;
+      var D = hyp(T.x - C.x, T.y - C.y);
+      C.fl = D > 30 ? { x0: C.x, y0: C.y, t: 0, T: clamp(cfg.glimFlyMin + D * cfg.glimFlyPerPx, cfg.glimFlyMin, cfg.glimFlyMax) } : null;
+    }
+    if (C.fl && !side && T.state !== 'rest') C.fl = null;   // a line / a drag started: the spring takes over at once
+    if (C.fl) {
+      var fl = C.fl, ox = C.x, oy = C.y;
+      fl.t += h;
+      var u = clamp(fl.t / fl.T, 0, 1), q = this._glimArc(fl, T, smooth(u));
+      C.x = q.x; C.y = q.y; C.vx = (C.x - ox) / h; C.vy = (C.y - oy) / h;
+      C.state = 'fly';
+      if (u >= 1) { C.fl = null; C.vx = C.vy = 0; C.state = T.state; }
+    } else {
+      C.state = T.state;
+      spring(C, 'x', 'vx', T.x, T.w, T.z, h);
+      spring(C, 'y', 'vy', T.y, T.w, T.z, h);
+    }
+    // lean INTO the travel (a flyer banks forward), springy so it rocks back a little when it stops
+    var tilt = clamp(C.vx * cfg.chalkTilt, -cfg.chalkTiltMax, cfg.chalkTiltMax);
     spring(C, 'angle', 'av', cfg.chalkRestAngle + tilt, cfg.chalkSwingOmega, cfg.chalkSwingZeta, h);
-    var pT = T.state === 'line' || T.state === 'drag' ? 1 : 0;
+    var pT = C.state === 'line' || C.state === 'drag' ? 1 : 0;
     C.press += (pT - C.press) * Math.min(1, h * cfg.chalkPressRate);
+    // a tiny wing-buzz jitter while hovering (two incommensurate sines: deterministic, never a pattern)
+    var j = C.state === 'rest' ? cfg.glimBuzz : 0, t = this.time;
+    C._jx = j * Math.sin(TAU * 23.3 * t) * Math.sin(TAU * 1.7 * t + 0.4);
+    C._jy = j * Math.sin(TAU * 29.1 * t + 1.1) * Math.cos(TAU * 1.3 * t);
+    C.x += C._jx; C.y += C._jy;
   };
 
   // ---------------------------------------------------------------- alive: the picture comes off the board
@@ -1122,33 +1210,64 @@
     b.y = R.y + b.fy;
   };
   P._stepBug = function (h) {
-    var b = this.bug, cfg = this.cfg, R = this.layout.rail, len = Math.max(1, R.x1 - R.x0), u, th;
+    var b = this.bug, cfg = this.cfg, R = this.layout.rail, len = Math.max(1, R.x1 - R.x0), u, v;
     b.t += h;
-    if (b.state === 'crawl') {
-      b.u += b.dir * cfg.bugSpeed * h / len;
-      if (b.u > 1) { b.u = 1; b.dir = -1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
-      else if (b.u < 0) { b.u = 0; b.dir = 1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
-      b.fx = 0; b.fy = -0.8 * Math.abs(Math.sin(TAU * 4 * b.t));   // tiny legs-scuttle bob
-      b.rot = 0.06 * Math.sin(TAU * 4 * b.t);
+    if (b.state === 'crawl') {   // scamper in hopping bouts along the top dowel; between bouts it sits and twitches its tail
+      b.gt -= h;
+      if (b.gt <= 0) {
+        b.sit = !b.sit; b.ht = 0;
+        b.gt = b.sit ? this._crng.float(cfg.bugSit[0], cfg.bugSit[1]) : this._crng.float(cfg.bugRun[0], cfg.bugRun[1]);
+      }
+      if (!b.sit) {
+        b.ht += h;
+        b.u += b.dir * cfg.bugRunSpeed * h / len;
+        if (b.u > 1) { b.u = 1; b.dir = -1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
+        else if (b.u < 0) { b.u = 0; b.dir = 1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
+        var ph = Math.PI * cfg.bugHopHz * b.ht, s1 = Math.sin(ph);   // |sin| at bugHopHz bounces per second
+        b.fy = -cfg.bugHopH * Math.abs(s1);
+        b.rot = -b.dir * 0.1 * Math.cos(ph) * (s1 >= 0 ? 1 : -1);   // nose up on the way up, down on the way down
+        b.sq = 1 + 0.06 * (Math.abs(s1) - 0.5);                      // stretched in the air, a touch squashed at each paw-fall
+        b.tail = 0;
+      } else {
+        b.fy += (0 - b.fy) * Math.min(1, h * 20);
+        b.rot += (0 - b.rot) * Math.min(1, h * 12);
+        b.sq += (1 - b.sq) * Math.min(1, h * 12);
+        b.ht += h;
+        var tw = Math.sin(TAU * 1.8 * b.ht);   // tail twitches in short flicks (≈ 1.8 per s)
+        b.tail = tw > 0 ? Math.pow(tw, 6) : 0;
+      }
+      b.fx = 0;
       b.wing += (0 - b.wing) * Math.min(1, h * 10);
-    } else if (b.state === 'fly') {
+    } else if (b.state === 'fly') {   // crouch, then a ballistic arc (y ∝ u(1 − u), x linear in time) with one somersault
       b.lt += h;
-      u = clamp(b.lt / cfg.bugFlyTime, 0, 1);
-      th = TAU * smooth(u);
-      var Rr = cfg.bugLoopR;
-      b.fx = b.drift * u + b.dir * Rr * Math.sin(th);
-      b.fy = -b.vs * Rr * (1 - Math.cos(th)) - 10 * Math.sin(Math.PI * u);
-      b.rot = -b.dir * b.vs * th;
-      var open = clamp(b.lt / cfg.bugWingTime, 0, 1);
-      b.wing = open * (0.85 + 0.15 * Math.sin(TAU * cfg.bugBuzzHz * b.lt));
-      if (u >= 1) { b.u = clamp(b.u + b.drift / len, 0, 1); b.fx = 0; b.fy = 0; b.rot = 0; b.state = 'land'; b.lt = 0; }
-    } else {   // 'land': wings fold, a little bounce on the rail
+      b.tail = 0;
+      if (b.lt < cfg.bugCrouch) {
+        u = b.lt / cfg.bugCrouch;
+        b.sq = 1 - 0.2 * Math.sin(Math.PI * 0.5 * u); b.fy = 0; b.fx = 0; b.rot = 0; b.wing = 0;
+      } else {
+        u = clamp((b.lt - cfg.bugCrouch) / (cfg.bugFlyTime - cfg.bugCrouch), 0, 1);
+        if (b.vs > 0) {
+          b.fx = b.drift * u;
+          b.fy = -4 * b.jh * u * (1 - u);
+          b.rot = b.dir * TAU * smooth(u);                   // forward flip: fastest at the apex
+        } else {   // giant swing: the centre circles the grip point (rail + r) — a pendulum, fastest at the bottom
+          var r0 = b.jh / 2, phi = TAU * smooth(u);
+          b.fx = b.drift * u + b.dir * r0 * Math.sin(phi);
+          b.fy = r0 - r0 * Math.cos(phi);
+          b.rot = b.dir * phi;
+        }
+        b.sq = 1 + 0.14 * Math.max(0, 1 - u / 0.25);         // stretched at take-off
+        b.wing = 1;                                          // the jump frame
+        if (u >= 1) { b.u = clamp(b.u + b.drift / len, 0, 1); b.fx = 0; b.fy = 0; b.rot = 0; b.state = 'land'; b.lt = 0; }
+      }
+    } else {   // 'land': a soft squash that springs back with one small overshoot
       b.lt += h;
       u = clamp(b.lt / cfg.bugLandTime, 0, 1);
-      b.wing = 1 - smooth(u);
-      b.fy = -6 * Math.sin(Math.PI * u) * (1 - u);
-      b.rot = 0;
-      if (u >= 1) { b.state = 'crawl'; b.fy = 0; b.wing = 0; }
+      v = 1 - u;
+      b.wing = 0;
+      b.sq = 1 - 0.24 * v * v * Math.cos(3 * Math.PI * u);
+      b.fy = 0; b.rot = 0;
+      if (u >= 1) { b.state = 'crawl'; b.fy = 0; b.sq = 1; b.sit = true; b.ht = 0; b.gt = cfg.bugSit[0]; }   // sits a moment after
     }
     this._bugPos();
   };
@@ -1159,7 +1278,8 @@
       if (this._bugNext < 0 && !this.bug) {
         var dir = this._crng.chance(0.5) ? 1 : -1;
         this.bug = { u: dir > 0 ? 0 : 1, dir: dir, state: 'crawl', x: 0, y: 0, _px: 0, _py: 0, fx: 0, fy: 0, rot: 0, _prot: 0, wing: 0, _pwing: 0,
-          t: 0, lt: 0, vs: 1, drift: 0, size: this._bugSize(), taps: 0 };
+          t: 0, lt: 0, vs: 1, drift: 0, jh: cfg.bugJumpH, size: this._bugSize(), taps: 0,
+          sit: false, gt: this._crng.float(cfg.bugRun[0], cfg.bugRun[1]), ht: 0, tail: 0, sq: 1, _psq: 1 };
         this._bugPos(); this.bug._px = this.bug.x; this.bug._py = this.bug.y;
         this._emit({ type: 'ladybug', x: this.bug.x, y: this.bug.y, dir: dir });
       }
@@ -1170,7 +1290,11 @@
       if (this._pigeonNext < 0 && !f) {
         var pd = this._crng.chance(0.5) ? 1 : -1;
         f = this.pigeon = { x: pd > 0 ? -cfg.pigeonW : L.W + cfg.pigeonW, y: L.fishY, y0: L.fishY, _px: 0, _py: 0, dir: pd, state: 'fly', t: 0,
-          wig: 0, _pwig: 0, flap: 0, _pflap: 0, rot: 0, _prot: 0, loop: -1, loopT: -1, lx: 0, ly: 0, R: cfg.pigeonLoopR, size: cfg.pigeonW };
+          wig: 0, _pwig: 0, flap: 0, _pflap: 0, rot: 0, _prot: 0, loop: -1, loopT: -1, lx: 0, ly: 0, R: cfg.pigeonLoopR, size: cfg.pigeonW,
+          seg: 'pass', st: 0, x0: 0, pu: 0.5, perch: false, hopT: -1 };
+        f.x0 = f.x;
+        var pu = this._owlPerchU(pd);
+        if (pu != null) { f.seg = 'glide'; f.pu = pu; var g0 = this._owlGlide(f); f.y = f.y0 = g0.y0; }
         f._px = f.x; f._py = f.y;
         this._pigeonPasses++;
         this._emit({ type: 'pigeon', x: pd > 0 ? 0 : L.W, y: f.y, dir: pd });
@@ -1178,7 +1302,13 @@
     }
     if (f) {
       f.t += h;
-      if (f.state === 'happy' && f.loopT >= 0 && f.loopT < cfg.pigeonLoopTime) {   // loop-the-loop: up, over and back
+      if (f.state === 'happy' && f.hopT >= 0) {   // a little hop off the dowel first ("hoo!"), then the loop
+        f.hopT += h;
+        u = clamp(f.hopT / cfg.pigeonHopTime, 0, 1);
+        f.y = f.ly - cfg.pigeonHopH * Math.sin(Math.PI * u);
+        f.rot = 0; f.perch = false;
+        if (u >= 1) { f.hopT = -1; f.y = f.ly; f.lx = f.x; f.loopT = 0; f.R = clamp((f.y - f.top) / 2, 8, cfg.pigeonLoopR); }
+      } else if (f.state === 'happy' && f.loopT >= 0 && f.loopT < cfg.pigeonLoopTime) {   // loop-the-loop: up, over and back
         f.loopT += h;
         u = clamp(f.loopT / cfg.pigeonLoopTime, 0, 1);
         var th = TAU * (0.5 * u + 0.5 * smooth(u));
@@ -1191,19 +1321,78 @@
         f.x += f.dir * cfg.pigeonHappySpeed * h;
         f.y = f.ly - clamp(f.ly - (f.top != null ? f.top + 4 : -1e9), 0, 60) * smooth(f.t / 0.8) + 4 * Math.sin(TAU * 1.4 * f.t);
         f.rot = -0.18 * f.dir * Math.sin(Math.PI * Math.min(1, f.t / 0.8));
-      } else {
+      } else if (f.seg !== 'pass') this._stepOwl(f, h);
+      else {   // no perch room: a straight pass along the lane (Kiki's pigeon flight)
         f.x += f.dir * cfg.pigeonSpeed * h;
         f.flap = Math.sin(TAU * cfg.pigeonFlapHz * f.t);
         f.y = f.y0 + cfg.pigeonBob * Math.sin(TAU * 0.7 * f.t) - 3 * f.flap;   // each down-stroke lifts the body a little
         f.rot = 0.05 * Math.sin(TAU * 0.7 * f.t + 1);
       }
-      if (f.state === 'happy') f.flap = Math.sin(TAU * cfg.pigeonHappyFlapHz * (f.t + (f.loopT || 0)));
-      f.wig = 0.2 * Math.sin(TAU * (f.state === 'happy' ? 5 : 2.4) * f.t);
+      if (f.state === 'happy') f.flap = f.hopT >= 0 ? 0.6 * Math.sin(TAU * 4 * f.hopT) : Math.sin(TAU * cfg.pigeonHappyFlapHz * (f.t + (f.loopT || 0)));
+      f.wig = f.perch ? 0.05 * Math.sin(TAU * 0.5 * f.t) : 0.2 * Math.sin(TAU * (f.state === 'happy' ? 5 : 2.4) * f.t);
       if ((f.dir > 0 && f.x > L.W + cfg.pigeonW) || (f.dir < 0 && f.x < -cfg.pigeonW)) {
         var again = f.state === 'fly' && this._pigeonPasses < cfg.pigeonPasses;
         this.pigeon = null;
         this._pigeonNext = again ? cfg.pigeonGapTime : -1;
       }
+    }
+  };
+
+  // ---------------------------------------------------------------- the owl's glide → brake → perch → leave
+  /** Where the owl perches: a rail parameter u on the top dowel (the far side of its flight first), the owl's body clear of
+   *  the bubble / HUD; null when no spot fits (then it just flies past along the lane). */
+  P._owlPerchU = function (dir) {
+    var L = this.layout, R = L.rail, cfg = this.cfg, W = cfg.pigeonW, cand = dir > 0 ? [0.72, 0.85, 0.5, 0.28] : [0.28, 0.15, 0.5, 0.72];
+    if (!R || !L.fishFree) return null;
+    for (var i = 0; i < cand.length; i++) {
+      var x = lerp(R.x0, R.x1, cand[i]), y = R.y - cfg.pigeonPerchDy * W, top = y - 0.42 * W;
+      if (x < L.ins.left + 0.6 * W || x > L.W - L.ins.right - 0.6 * W) continue;
+      if (top < this._keepTop(x - 0.55 * W, x + 0.55 * W) + 4) continue;
+      return cand[i];
+    }
+    return null;
+  };
+  /** Live glide geometry (follows rotations): perch point (xp, yp), brake start (xb, yb), glide start height y0. */
+  P._owlGlide = function (f) {
+    var L = this.layout, R = L.rail, cfg = this.cfg, W = f.size;
+    var xp = lerp(R.x0, R.x1, f.pu), yp = R.y - cfg.pigeonPerchDy * W;
+    var xb = xp - f.dir * cfg.pigeonBrakeDx, yb = yp - 10;
+    var topY = this._keepTop(-1e9, 1e9) + 6 + 0.42 * W;
+    return { xp: xp, yp: yp, xb: xb, yb: yb, y0: Math.max(topY, Math.min(yb, yp - cfg.pigeonGlideDrop)) };
+  };
+  P._stepOwl = function (f, h) {
+    var cfg = this.cfg, G = this._owlGlide(f), u;
+    f.st += h;
+    if (f.seg === 'glide') {   // a gentle descending curve: steeper first, flattening into the flare; slowing down
+      var Tg = clamp(Math.abs(G.xb - f.x0) / cfg.pigeonGlideSpeed, 1.4, 4.5);
+      u = clamp(f.st / Tg, 0, 1);
+      var ux = u * (1.2 - 0.2 * u), uy = 1 - (1 - u) * (1 - u);
+      f.x = lerp(f.x0, G.xb, ux); f.y = lerp(G.y0, G.yb, uy);
+      var slope = (G.yb - G.y0) * 2 * (1 - u) / Math.max(1, Math.abs(G.xb - f.x0) * (1.2 - 0.4 * u));
+      f.rot = f.dir * 0.6 * Math.atan(slope);                       // nose down along the glide path
+      f.flap = 0.12 * Math.sin(TAU * 1.2 * f.st);                   // wings held out, a little wobble
+      f.perch = false;
+      if (u >= 1) { f.seg = 'brake'; f.st = 0; }
+    } else if (f.seg === 'brake') {   // two strong flaps, body pitched up, settling onto the dowel
+      u = clamp(f.st / cfg.pigeonBrakeTime, 0, 1);
+      f.x = lerp(G.xb, G.xp, easeOut2(u));
+      f.y = lerp(G.yb, G.yp, smooth(u)) - 8 * Math.sin(Math.PI * u);
+      f.rot = -f.dir * 0.3 * Math.sin(Math.PI * u);
+      f.flap = Math.sin(TAU * 2 * u) * (1 - 0.3 * u);
+      if (u >= 1) { f.seg = 'perch'; f.st = 0; f.perch = true; f.flap = 0; }
+    } else if (f.seg === 'perch') {   // landing bob (a damped dip), then breathing; a slow head tilt
+      f.x = G.xp;
+      f.y = G.yp + 5 * Math.exp(-6 * f.st) * Math.sin(TAU * 2.2 * f.st) + 1.2 * Math.sin(TAU * 0.5 * f.st);
+      f.rot = 0.04 * Math.sin(TAU * 0.35 * f.st);
+      f.flap = 0; f.perch = true;
+      if (f.st >= cfg.pigeonPerchTime) { f.seg = 'leave'; f.st = 0; f.perch = false; f.lx = f.x; f.ly = f.y; }
+    } else {   // 'leave': flaps off, accelerating, rising back to the lane height
+      var sp = Math.min(cfg.pigeonSpeed * 1.2, 40 + 260 * f.st);
+      f.x += f.dir * sp * h;
+      f.flap = Math.sin(TAU * cfg.pigeonFlapHz * f.st);
+      f.y = f.ly - cfg.pigeonLeaveRise * smooth(f.st / 1.2) - 3 * f.flap;
+      f.y = Math.max(f.y, G.y0 - 20);
+      f.rot = -f.dir * 0.12 * Math.min(1, f.st / 0.3);
     }
   };
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiko's Chalk Dots — headless unit tests for rng / content / world / weather / bot (+ the real pictures.js, or the stub).
+// Kiko's Star Camp — headless unit tests for rng / content / world / weather / bot (+ the real pictures.js, or the stub).
 // Run from the game folder:   node tests/unit/run.js [name part]      (exit 1 on any failure)
 // (tests/unit/i18n_voice.test.js and tests/unit/pictures.test.js are the voice engineer's / artist's suites.)
 'use strict';
@@ -24,7 +24,7 @@ const AGE_TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', '
   5: ['shapes', 'count', 'letters', 'animals'], 6: ['lower', 'initial', 'add', 'count'], 7: ['initial', 'add', 'sub', 'oddeven'] };
 const CLASH = [['blue', 'purple'], ['red', 'green'], ['yellow', 'orange'], ['green', 'orange']];
 const HEX = { red: '#E84A4A', blue: '#3C8DE8', yellow: '#FFD23F', green: '#4CC26B', orange: '#FF9A2E', purple: '#8E44AD', pink: '#FF8FC0' };
-const SKY = { morning: ['#BFE3F2', '#FFF0D6'], noon: ['#79C3EC', '#D8F0FA'], sunset: ['#F7A97B', '#FFE3B0'], night: ['#1F2A52', '#46527E'] };
+const SKY = { morning: ['#CFE8EE', '#FFF1D9'], noon: ['#86C9EC', '#DDF2FA'], sunset: ['#F3A27E', '#FFE0AE'], night: ['#1D2550', '#3E4A7C'] };   // DESIGN §0
 const ALIVE = ['drive', 'hop', 'fly', 'float', 'glow'];
 const PARTICLES = ['mote', 'sparkle', 'petal', 'leaf_a', 'leaf_b', 'star', 'firefly', 'feather', 'dot', 'splash', 'puff', 'confetti_a', 'confetti_b', 'dust'];
 const SEQ = ['count', 'letters'];
@@ -116,8 +116,8 @@ function crosses(a, b, c, d) {
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
 }
 const parity = n => (n % 2 ? 'odd' : 'even');
-const WORDS = { en: { cat: 'cat', dog: 'dog', bird: 'bird', duck: 'duck', mouse: 'mouse', rabbit: 'rabbit', squirrel: 'squirrel', frog: 'frog' },
-  vi: { cat: 'mèo', dog: 'chó', bird: 'chim', duck: 'vịt', mouse: 'chuột', rabbit: 'thỏ', squirrel: 'sóc', frog: 'ếch' } };
+const WORDS = { en: { bear: 'bear', owl: 'owl', deer: 'deer', bird: 'bird', duck: 'duck', rabbit: 'rabbit', squirrel: 'squirrel', frog: 'frog' },
+  vi: { bear: 'gấu', owl: 'cú', deer: 'nai', bird: 'chim', duck: 'vịt', rabbit: 'thỏ', squirrel: 'sóc', frog: 'ếch' } };
 const initial = (a, lang) => WORDS[lang][a].normalize('NFD').charAt(0).toUpperCase();
 /** Independent re-implementation of "does this label answer the step?" (DESIGN §5.1). */
 function rightFor(topic, q, l, lang) {
@@ -260,7 +260,9 @@ test('content: outlines — simplify keeps n vertices in order (Visvalingam, tie
     assert.ok(o.length >= 3 && o.length <= 14, id + ' outline length');
     let a = 0; for (let i = 0; i < o.length; i++) { const q = o[(i + 1) % o.length]; a += o[i][0] * q[1] - q[0] * o[i][1]; }
     assert.ok(a > 0, id + ' clockwise on screen');
-    for (let n = 3; n <= o.length; n++) {
+    const mx = C.maxDots(id), T = KS.Pictures.TEMPLATES[id] || {};
+    assert.ok(mx >= Math.min(o.length, T.minDots || 3) && mx <= Math.min(12, o.length), id + ' maxDots ' + mx);
+    for (let n = 3; n <= mx; n++) {   // content caps a template at the largest n whose dots stay ≥ 96 px apart
       const d = C.outlineDots(id, null, n);
       assert.strictEqual(d.length, n);
       assert.ok(C.simplePoly(d), id + ' simple at n = ' + n);
@@ -470,9 +472,11 @@ test('world: drag — from the pen dot to the target connects (line starts at 0.
   w2.pointerUp(a2.x, a2.y); assert.strictEqual(w2.drag, null);
   // the drag never passes over a decoy here: a decoy entered = wrong
   until(w2, () => w2.interactive);
-  const dc = w2.stepInfo.decoys[0];
-  drawPath(w2, [w2.penScreen(), w2.dotScreen(dc)]);
-  assert.ok(types(evs(w2)).includes('wrong'));
+  // (a decoy whose straight stroke from the pen never comes near the target — the picture geometry decides which)
+  const tg = w2.dotScreen(w2.stepInfo.target), pS = w2.penScreen();
+  const segPt = (p, a, b) => segD([p.x, p.y], [a.x, a.y], [b.x, b.y]);
+  const dc = w2.stepInfo.decoys.find(id => segPt(tg, pS, w2.dotScreen(id)) > (CFG.dotHitR + 10) * w2.layout.canvas.s);
+  if (dc != null) { evs(w2); drawPath(w2, [pS, w2.dotScreen(dc)]); assert.ok(types(evs(w2)).includes('wrong')); }
 });
 
 test('world: forgiving input — a long still press on the target connects, a sweep that starts on the asked dot connects, off-pen strokes count toward the hint', () => {
@@ -607,31 +611,68 @@ test('world: rotation mid-drag and mid-line — drag cancelled, dots follow the 
   const a = w.answer(); assert.strictEqual(tapAt(w, a.x, a.y), 'connect');
 });
 
-test('world: chalk — rests on the pen dot (bob), rides the growing line tip, follows a drag with a pendulum tilt, goes home at the reveal', () => {
+test('world: Glim — hovers over the pen star (figure-8 + buzz), rides the thread tip with an overshoot, spring-follows a drag leaning into it, arcs home at the reveal', () => {
   const w = roundOf(mkWorld({ age: 5, seed: 9 }), 'count', 2);
   run(w, 0.6);
   const K = w.chalk; assert.strictEqual(K.state, 'rest');
-  const p0 = w.penScreen(); assert.ok(Math.abs(K.x - p0.x) < 2 && K.y <= p0.y + 1 && K.y >= p0.y - CFG.chalkBob - 1, 'on the pen dot');
+  const p0 = w.penScreen();
+  // figure-8 hover: over one period x spans ≈ ±6 px, y ≈ ±3 px around (pen.x, pen.y − 4); y swings twice per x swing
+  let xs = [], ys = [];
+  run(w, CFG.glimHoverPeriod, () => { xs.push(K.x - p0.x); ys.push(K.y - p0.y); });
+  const span = a => Math.max(...a) - Math.min(...a), mean = a => a.reduce((q, v) => q + v, 0) / a.length;
+  assert.ok(span(xs) > 8 && span(xs) < 16, 'hover x span ' + span(xs).toFixed(1));
+  assert.ok(span(ys) > 3 && span(ys) < 10, 'hover y span ' + span(ys).toFixed(1));
+  assert.ok(Math.abs(mean(xs)) < 2.5 && Math.abs(mean(ys) + CFG.glimHoverLift) < 2.5, 'centred over the star');
+  const cross = a => { let n = 0, sg = 0; const m = mean(a); for (const v of a) { const q = v - m > 1 ? 1 : v - m < -1 ? -1 : 0; if (q && sg && q !== sg) n++; if (q) sg = q; } return n; };   // ±1 px hysteresis (buzz)
+  assert.ok(cross(ys) >= cross(xs) + 1, 'figure-8: y crosses ' + cross(ys) + ' vs x ' + cross(xs));
   tapDot(w, 1); w.update(H);
   assert.strictEqual(K.state, 'line'); assert.ok(K.press > 0);
   run(w, CFG.lineTime * 0.5);
   const L0 = w.lines[0], a = w.dotScreen(L0.a), b = w.dotScreen(L0.b), tip = { x: a.x + (b.x - a.x) * L0.t, y: a.y + (b.y - a.y) * L0.t };
   assert.ok(dist(K, tip) < 25, 'rides the tip ' + dist(K, tip).toFixed(1));
+  // arrival: a small overshoot past the star along the thread, then it settles back to the hover
+  { const A = w.dotScreen(L0.a), B = w.dotScreen(L0.b), ux = (B.x - A.x) / dist(A, B), uy = (B.y - A.y) / dist(A, B);
+    let over = 0; run(w, 0.5, () => { over = Math.max(over, (K.x - B.x) * ux + (K.y - B.y) * uy); });
+    assert.ok(over > 1.5 && over < 14, 'overshoot ' + over.toFixed(1)); }
   until(w, () => w.interactive); run(w, 0.4);
-  // fast drag to the right → the stick leans (negative angle), then swings back
+  // fast drag to the right → Glim banks INTO the motion (positive angle), rocks back a little when it stops, settles
   const pen = w.penScreen(); w.pointerDown(pen.x, pen.y);
   let amin = 0, amax = 0;
-  for (let i = 1; i <= 20; i++) { w.pointerMove(pen.x + i * 8, pen.y - 60); w.update(H); amin = Math.min(amin, K.angle); }
-  assert.ok(amin < -0.15, 'tilts against the motion ' + amin.toFixed(2));
-  run(w, 1.2, () => { amax = Math.max(amax, K.angle); });
-  assert.ok(amax > 0.005, 'pendulum overshoot'); assert.ok(Math.abs(K.angle) < 0.05, 'settles');
+  for (let i = 1; i <= 20; i++) { w.pointerMove(pen.x + i * 8, pen.y - 60); w.update(H); amax = Math.max(amax, K.angle); }
+  assert.ok(amax > 0.15, 'leans into the motion ' + amax.toFixed(2));
+  run(w, 1.2, () => { amin = Math.min(amin, K.angle); });
+  assert.ok(amin < -0.002, 'rocks back ' + amin.toFixed(3)); assert.ok(Math.abs(K.angle) < 0.05, 'settles');
+  // near-critically damped follow: no big overshoot past a finger that stops
+  assert.ok(dist(K, { x: pen.x + 160, y: pen.y - 60 }) < 3, 'on the finger');
   w.pointerUp(pen.x + 160, pen.y - 60);
   solveRound(w);
-  // at the reveal / alive the chalk is home in Kiko's paw
+  // at the reveal Glim flies home on an arc (apex above both ends), then sits in Kiko's paw
   const w2 = roundOf(mkWorld({ age: 4, seed: 9 }), 'colors', 0);
   while (w2.phase === 'draw') { if (w2.interactive) solveStep(w2); else w2.update(H); }
-  until(w2, () => w2.phase === 'alive'); run(w2, 1);
-  assert.strictEqual(w2.chalk.state, 'home'); assert.ok(dist(w2.chalk, w2.layout.brush) < 8);
+  const K2 = w2.chalk; let flew = false, ymin = 1e9; const y0 = K2.y;
+  until(w2, () => { if (K2.state === 'fly') { flew = true; ymin = Math.min(ymin, K2.y); } return w2.phase === 'alive'; });
+  run(w2, 1, () => { if (K2.state === 'fly') { flew = true; ymin = Math.min(ymin, K2.y); } });
+  assert.ok(flew, 'flies home'); assert.ok(ymin < Math.min(y0, w2.layout.brush.y) - 20, 'an arc with an apex');
+  assert.strictEqual(K2.state, 'home'); assert.ok(dist(K2, w2.layout.brush) < 8);
+  // …and flies out again to the next round's pen star (an arc too), finite all the way
+  let flew2 = false; until(w2, () => { if (w2.chalk.state === 'fly') flew2 = true; assert.ok(Number.isFinite(K2.x + K2.y + K2.angle)); return w2.state === 'round' && w2.interactive; });
+  assert.ok(flew2);
+});
+
+test('world: star map sway — 0 at rest, a light kick per thread, a bigger one at the close, lightly damped, |sway| ≤ swayMax', () => {
+  const w = roundOf(mkWorld({ age: 4, seed: 5 }), 'colors', 1);
+  assert.strictEqual(w.sway, 0); assert.strictEqual(w._psway, 0);
+  const pv = w.swayPivot(); assert.ok(Math.abs(pv.y - w.layout.rail.y) < 1e-9 && Math.abs(pv.x - (w.layout.canvas.x + w.layout.canvas.w / 2)) < 1e-9);
+  let mx = 0, mxClose = 0;
+  while (w.phase === 'draw' || w.phase === 'close') {
+    if (w.interactive) solveStep(w); else w.update(H);
+    assert.ok(Math.abs(w.sway) <= CFG.swayMax + 1e-12);
+    if (w.phase === 'draw') mx = Math.max(mx, Math.abs(w.sway));
+  }
+  run(w, 0.6, () => { mxClose = Math.max(mxClose, Math.abs(w.sway)); });
+  assert.ok(mx > 0.001 && mx < 0.01, 'thread sway ' + mx.toFixed(4));
+  assert.ok(mxClose > mx * 1.3, 'close sway ' + mxClose.toFixed(4));
+  run(w, 8); assert.ok(Math.abs(w.sway) < 0.001, 'dies out');
 });
 
 test('world: close + reveal — the closing line draws itself, dots / lines fade to 0.25, the picture is fully coloured, alive moves', () => {
@@ -647,7 +688,7 @@ test('world: close + reveal — the closing line draws itself, dots / lines fade
   run(w, CFG.revealTime / 2); assert.ok(w.reveal > 0.3 && w.reveal < 0.7 && w.lineAlpha < 1 && w.lineAlpha > 0.25);
   until(w, () => w.phase === 'alive'); assert.strictEqual(w.reveal, 1); assert.strictEqual(w.lineAlpha, CFG.lineAlphaEnd);
   assert.ok(w.dots.filter(d => d.role === 'outline').every(d => d.alpha === CFG.lineAlphaEnd));
-  run(w, 1.2); assert.ok(Math.abs(w.pic.x) + Math.abs(w.pic.y) > 20, 'the picture leaves the board');
+  run(w, 2.0); assert.ok(Math.abs(w.pic.x) + Math.abs(w.pic.y) > 20, 'the picture leaves the board (' + w._alive.kind + ')');
   assert.ok(w.canvasGlow >= 0);
 });
 
@@ -667,16 +708,29 @@ test('world: alive kinematics per kind — finite, leave the screen, fly / float
   }
 });
 
-test('world: ladybug — crawls the top rail at 40 px/s and turns at the ends; tap → bugTap, wings open, a loop, lands back on the rail', () => {
+test('world: squirrel — scampers the top dowel in hopping bouts (≈ 40 px/s on average), sits + tail twitch, turns at the ends; tap → a somersault jump (or a giant swing round the dowel with no room above), a soft squash landing', () => {
+  const seenVs = new Set();
   for (const v of [VIEWPORTS[4], VIEWPORTS[1], VIEWPORTS[2]]) {
     const w = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), 'colors', 1, 'ladybug'); evs(w);
     until(w, () => w.bug);
     const lb = evs(w).find(e => e.type === 'ladybug'); assert.ok(lb);
-    const b = w.bug, R = w.layout.rail, x0 = b.x;
+    const b = w.bug, R = w.layout.rail;
     assert.ok(Math.abs(b.y - R.y) < 2 && b.x >= R.x0 - 1 && b.x <= R.x1 + 1, 'on the rail');
-    run(w, 1); assert.ok(Math.abs(Math.abs(b.x - x0) - CFG.bugSpeed) < 3, 'crawls ≈ 40 px/s');
+    // gait: bounces ≤ bugHopH at ≈ bugHopHz, pauses to sit (tail twitches), average speed ≈ bugSpeed
+    let path = 0, px = b.x, fyMin = 0, sat = 0, tail = 0, bounces = 0, prevUp = false, runT = 0;
+    run(w, 12, () => {
+      path += Math.abs(b.x - px); px = b.x; fyMin = Math.min(fyMin, b.y - R.y);
+      if (b.sit) { sat++; tail = Math.max(tail, b.tail); } else runT += H;
+      const up = R.y - b.y > CFG.bugHopH * 0.7; if (up && !prevUp) bounces++; prevUp = up;
+      assert.ok(b.state === 'crawl' && b.y <= R.y + 0.5 && Number.isFinite(b.sq));
+    });
+    const avg = path / 12;
+    assert.ok(avg > 28 && avg < 52, 'average speed ' + avg.toFixed(1));
+    assert.ok(fyMin < -CFG.bugHopH * 0.8 && fyMin >= -CFG.bugHopH - 0.5, 'hops ' + fyMin.toFixed(1));
+    assert.ok(sat > 0 && tail > 0.5, 'sits and twitches its tail');
+    assert.ok(Math.abs(bounces / runT - CFG.bugHopHz) < 0.6, 'bounce rate ' + (bounces / runT).toFixed(2));
     // turns at the end
-    b.u = b.dir > 0 ? 0.999 : 0.001; const d0 = b.dir; run(w, 0.2); assert.strictEqual(b.dir, -d0, 'turns');
+    b.sit = false; b.gt = 5; b.u = b.dir > 0 ? 0.999 : 0.001; const d0 = b.dir; run(w, 0.2); assert.strictEqual(b.dir, -d0, 'turns');
     assert.ok(types(evs(w)).includes('bugTurn'));
     // tap it (no live dot under it)
     for (let u = 0.1; u <= 0.9; u += 0.05) { b.u = u; run(w, H); if (w.bugHit() && !w._dotAt(b.x, b.y)) break; }
@@ -686,18 +740,23 @@ test('world: ladybug — crawls the top rail at 40 px/s and turns at the ends; t
     assert.strictEqual(w.pointerDown(bh.x, bh.y), 'bug'); w.pointerUp(bh.x, bh.y);
     const bt = evs(w).find(e => e.type === 'bugTap'); assert.ok(bt && bt.taps === 1);
     assert.strictEqual(b.state, 'fly'); assert.strictEqual(w.bugHit(), null);
-    let wing = 0, rot = 0, ymin = 1e9, ymax = -1e9;
-    run(w, CFG.bugFlyTime + 0.02, () => { wing = Math.max(wing, b.wing); rot = Math.max(rot, Math.abs(b.rot)); ymin = Math.min(ymin, b.y); ymax = Math.max(ymax, b.y); });
-    assert.ok(wing > 0.8 && rot > 5.5, 'wings open + a full loop ' + rot.toFixed(2));
-    assert.ok(ymax - ymin > CFG.bugLoopR * 1.5, 'a loop of r ≈ 60 px');
-    if (b.vs > 0) assert.ok(ymin - b.size * 0.42 >= w._keepTop(b.x - 100, b.x + 100) - 1, 'the loop stays under the bubble / HUD');
+    let wing = 0, rot = 0, ymin = 1e9, ymax = -1e9, sqMin = 1, x1 = b.x;
+    run(w, CFG.bugFlyTime + 0.02, () => { wing = Math.max(wing, b.wing); rot = Math.max(rot, Math.abs(b.rot)); ymin = Math.min(ymin, b.y); ymax = Math.max(ymax, b.y); sqMin = Math.min(sqMin, b.sq); });
+    assert.ok(wing > 0.8 && rot > 5.5, 'jump frame + one somersault ' + rot.toFixed(2));
+    assert.ok(b.jh >= CFG.bugJumpMin && ymax - ymin > 0.9 * b.jh, 'a jump arc of ' + b.jh.toFixed(0) + ' px, got ' + (ymax - ymin).toFixed(0));
+    assert.ok(sqMin < 0.85, 'crouch before the jump'); seenVs.add(b.vs);
+    if (b.vs > 0) assert.ok(ymin - b.size * 0.42 >= w._keepTop(b.x - 100, b.x + 100) - 1, 'the jump stays under the bubble / HUD');
+    assert.ok(Math.abs(b.x - x1) > 10, 'lands further along');
     assert.strictEqual(b.state, 'land');
-    run(w, CFG.bugLandTime + 0.05); assert.strictEqual(b.state, 'crawl'); assert.ok(Math.abs(b.y - R.y) < 2 && b.wing < 0.05, 'back on the rail');
+    let sqL = 1, sqH = 1; run(w, CFG.bugLandTime + 0.05, () => { sqL = Math.min(sqL, b.sq); sqH = Math.max(sqH, b.sq); });
+    assert.ok(sqL < 0.82 && sqH > 1.03, 'soft landing squash + spring back ' + sqL.toFixed(2) + ' ' + sqH.toFixed(2));
+    assert.strictEqual(b.state, 'crawl'); assert.ok(Math.abs(b.y - R.y) < 2 && b.wing < 0.05 && b.sq === 1, 'back on the rail');
     assert.strictEqual(w.stars, st); assert.strictEqual(w.misses, m);
     // rotation keeps it on the (new) rail
     w.setViewport(VIEWPORTS[6].W, VIEWPORTS[6].H, null); run(w, H);
-    assert.ok(Math.abs(w.bug.y - w.layout.rail.y) < 2);
+    assert.ok(Math.abs(w.bug.y - w.layout.rail.y) < CFG.bugHopH + 1);
   }
+  assert.ok(seenVs.has(1) && seenVs.has(-1), 'both the jump (portrait) and the swing (landscape)');
   // a live dot under the finger wins over the ladybug
   const w = roundOf(mkWorld({ age: 4, surprise: true }), 'colors', 1, 'ladybug'); until(w, () => w.bug);
   const s = w.stepInfo, t = w.dots[s.target], R = w.layout.rail, L = w.layout.rail;
@@ -734,9 +793,42 @@ test('world: surprises — one per chapter (never the warm-up), types rotate; pi
   if (!w._dotAt(u.x, u.y)) {
     assert.strictEqual(w.pointerDown(u.x, u.y), 'pigeon'); w.pointerUp(u.x, u.y);
     assert.ok(types(evs(w)).includes('pigeonTap')); assert.strictEqual(f.state, 'happy');
-    let rmax = 0; run(w, CFG.pigeonLoopTime + 0.02, () => { rmax = Math.max(rmax, Math.abs(f.rot)); }); assert.ok(rmax > 5.5);
+    let rmax = 0; run(w, CFG.pigeonHopTime + CFG.pigeonLoopTime + 0.04, () => { rmax = Math.max(rmax, Math.abs(f.rot)); }); assert.ok(rmax > 5.5);
   }
   assert.strictEqual(w.stars, st);
+  // the owl (portrait iPhone: a free band above the star map): glides in descending, brakes with two flaps, perches on the
+  // top dowel with a bob, flies off; never under the bubble / HUD; a tap while perched → a hop, then the loop
+  for (const v of [VIEWPORTS.find(q => q.H > q.W)]) {
+    const w3 = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), 'animals', 1, 'pigeon'); evs(w3);
+    assert.ok(w3.layout.fishFree);
+    until(w3, () => w3.pigeon);
+    const o = w3.pigeon; assert.strictEqual(o.seg, 'glide');
+    const segs = []; let yStart = o.y, flapsBrake = 0, prevF = 0, perchY = [];
+    until(w3, () => {
+      if (segs[segs.length - 1] !== o.seg) segs.push(o.seg);
+      if (o.seg === 'brake') { if (prevF <= 0 && o.flap > 0) flapsBrake++; prevF = o.flap; }
+      if (o.seg === 'perch') { perchY.push(o.y); assert.ok(o.perch && o.flap === 0); }
+      assert.ok(o.y - 0.375 * o.size >= w3._keepTop(o.x - 40, o.x + 40) - 1, 'under the bubble / HUD');
+      assert.ok(Number.isFinite(o.x + o.y + o.rot + o.flap));
+      return o.seg === 'leave' || w3.pigeon !== o;
+    });
+    assert.deepStrictEqual(segs, ['glide', 'brake', 'perch', 'leave']);
+    assert.strictEqual(flapsBrake, 2, 'two braking flaps');
+    const R3 = w3.layout.rail, py = R3.y - CFG.pigeonPerchDy * o.size;
+    assert.ok(yStart < py - 20, 'descends onto the perch');
+    assert.ok(Math.max(...perchY) - Math.min(...perchY) > 2 && perchY.every(y => Math.abs(y - py) < 7), 'perch bob');
+    // tap while perched
+    const w4 = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), 'animals', 1, 'pigeon');
+    until(w4, () => w4.pigeon && w4.pigeon.perch);
+    const o4 = w4.pigeon, h4 = w4.pigeonHit(); assert.ok(h4);
+    if (!w4._dotAt(h4.x, h4.y)) {
+      assert.strictEqual(w4.pointerDown(h4.x, h4.y), 'pigeon'); w4.pointerUp(h4.x, h4.y);
+      const y4 = o4.y; let up = 0; run(w4, CFG.pigeonHopTime, () => { up = Math.max(up, y4 - o4.y); });
+      assert.ok(up > CFG.pigeonHopH * 0.8, 'hop ' + up.toFixed(1));
+      let rm = 0; run(w4, CFG.pigeonLoopTime + 0.03, () => { rm = Math.max(rm, Math.abs(o4.rot)); }); assert.ok(rm > 5.5, 'loop');
+      until(w4, () => !w4.pigeon);
+    }
+  }
 });
 
 test('world: chapter time limit — after ≥ 3 rounds and > 78 s → Talk; re-ask every 12 s, glow after 2, give up', () => {
@@ -849,8 +941,8 @@ test('weather: times of day (DESIGN §3 skies + §5.3 ambient), crossfade 2.5 s,
   assert.deepStrictEqual(KS.Weather.SPRITES, PARTICLES);
   const keep = [{ x: 1396, y: 0, w: 160, h: 96 }, { x: 24, y: 18, w: 560, h: 122 }];
   const wx = new KS.Weather({ width: 1556, height: 720, seed: 3, groundY: 702, keep });
-  const WANT = { morning: { sun: 1, moon: 0, stars: 0, lamps: 0, kinds: ['mote'] }, noon: { sun: 1, moon: 0, stars: 0, kinds: ['glint', 'petal'] },
-    sunset: { sun: 1, moon: 0, skyLilac: 1, kinds: ['leaf', 'mote'] }, night: { sun: 0, moon: 1, stars: 1, lamps: 1, kinds: ['twinkle', 'firefly'] } };
+  const WANT = { morning: { sun: 1, moon: 0, stars: 0, lamps: 0, kinds: ['mote'] }, noon: { sun: 1, moon: 0, stars: 0, kinds: ['glint', 'fluff'] },
+    sunset: { sun: 1, moon: 0, skyLilac: 1, kinds: ['leaf', 'ember'] }, night: { sun: 0, moon: 1, stars: 1, lamps: 1, kinds: ['twinkle', 'firefly', 'ember'] } };
   ['morning', 'noon', 'sunset', 'night'].forEach((m, i) => {
     wx.setWeather(i, { instant: true });
     const A = wx.ambient;
@@ -860,16 +952,27 @@ test('weather: times of day (DESIGN §3 skies + §5.3 ambient), crossfade 2.5 s,
     const kinds = new Set(wx.particles.map(p => p.kind));
     WANT[m].kinds.forEach(k => assert.ok(kinds.has(k), m + ' ' + k));
     wx.particles.forEach(p => assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && p.alpha >= 0 && p.alpha <= 1.0001 && PARTICLES.includes(p.type), m + ' ' + p.type));
+    assert.ok(!wx.particles.some(p => p.kind === 'petal'), m + ': no city petals');
+    // embers: few, low, warm, rising from the campfire (default 0.82 W, groundY − 40)
+    const em = wx.particles.filter(p => p.kind === 'ember');
+    if (m === 'sunset' || m === 'night') {
+      assert.ok(em.length >= 2 && em.length <= 8, m + ' embers ' + em.length);
+      em.forEach(p => { assert.ok(p.sprite === 'dot' && /^#FF/.test(p.color) && p.size <= 7); assert.ok(p.y > 702 - 40 - 200 && p.y < 702 && Math.abs(p.x - 0.82 * 1556) < 160, 'ember near the fire ' + p.x.toFixed(0) + ',' + p.y.toFixed(0)); });
+    } else assert.strictEqual(em.length, 0);
   });
+  // the campfire point moves the embers
+  wx.setWeather(2, { instant: true }); wx.setCampfire(300, 600); for (let k = 0; k < 400; k++) wx.update(1 / 60);
+  wx.particles.filter(p => p.kind === 'ember').forEach(p => assert.ok(Math.abs(p.x - 300) < 160 && p.y < 600 + 1 && p.y > 600 - 200));
+  wx.setCampfire(null);
   assert.ok(wx.stars.length >= 30);
-  // chalk dust: white puffs, a soft pop out, then they sink slowly, grow and fade within ≈ 0.8 s
+  // star-sparkle puff: gold-cream sparkles, a soft pop out, then they float up a little, twinkle and fade within ≈ 0.8 s
   wx.particles = [];
   wx.addDust(500, 300, 8);
   const d = wx.particles.filter(p => p.kind === 'dust');
-  assert.strictEqual(d.length, 8); assert.ok(d.every(p => p.sprite === 'dust' && p.layer === 'front' && p.color === null));
-  const s0 = d.map(p => p.size);
-  wx.update(0.25); assert.ok(d.every((p, i) => p.size > s0[i]), 'grows');
-  wx.update(0.25); assert.ok(d.every(p => p.vy > 5 && p.vy < 40), 'sinks slowly ' + d.map(p => p.vy.toFixed(0)));
+  assert.strictEqual(d.length, 8); assert.ok(d.every(p => (p.sprite === 'dust' || p.sprite === 'sparkle') && p.layer === 'front' && /^#FF[D-F]/.test(p.color)));
+  assert.ok(d.some(p => p.sprite === 'sparkle') && d.some(p => p.sprite === 'dust'));
+  wx.update(0.25);
+  wx.update(0.25); assert.ok(d.every(p => p.vy < -5 && p.vy > -30), 'floats up slowly ' + d.map(p => p.vy.toFixed(0)));
   assert.ok(d.every(p => Math.hypot(p.x - 500, p.y - 300) < 60), 'stays near the line end');
   wx.update(0.5); assert.ok(wx.particles.every(p => p.kind !== 'dust'), 'gone after ≈ 0.8 s');
   for (let k = 0; k < 40; k++) { wx.addDust(400, 300, 10); wx.addPuffs(500, 400, 3); }

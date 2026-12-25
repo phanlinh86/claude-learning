@@ -1,4 +1,4 @@
-/* Kiko's Chalk Dots — KS.Voice: Kiko the little hedgehog talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Kiko's Star Camp — KS.Voice: Kiko the baby fox talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   KS.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   KS.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -9,7 +9,7 @@
  *   KS.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
  *   KS.Voice.log  — every line Kiko said (also when muted): { t, lang, text }; mirrored to KS.debug.voiceLog
  *   KS.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech: letter names, + − =); pure, unit-tested
- *     "Kiko" is spoken as written in English; Vietnamese voices get "Ki Cô" (I18N.speech).
+ *     "Kiko" is spoken as written in English; Vietnamese voices get "Ki Cô" and "Gờ Lim" for Glim (I18N.speech).
  *   KS.Voice.RATE / KS.Voice.PITCH  → 0.9 / 1.2 (Kiko's voice; per line overridable with opts.rate / opts.pitch)
  *   KS.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *
@@ -42,7 +42,7 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Kiko is a cheerful little hedgehog: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
+  // Kiko is a cheerful baby fox: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese tones smear.
   var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;
 

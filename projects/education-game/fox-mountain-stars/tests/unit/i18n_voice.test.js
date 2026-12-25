@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Kiko's Chalk Dots — unit tests for i18n.js, voice.js, input.js.
-// Run from projects/education-game/hedgehog-chalk-dots:   node tests/unit/i18n_voice.test.js
+// Kiko's Star Camp — unit tests for i18n.js, voice.js, input.js.
+// Run from projects/education-game/fox-mountain-stars:   node tests/unit/i18n_voice.test.js
 // Self-contained: the value lists come from docs/DESIGN.md. When game/js/pictures.js loads, every template's picture name
 // must have an EN + VI `pic` name; when the NEW content.js (connect-the-dots: it mentions 'p.seq') loads, every promptKey /
 // params / label it produces must render clean. Both are optional and failure-tolerant: another engineer may be mid-rewrite
@@ -55,13 +55,22 @@ const SPOTS = ['balloon', 'flower', 'apple', 'bun'];
 const TOPICS = ['colors', 'shapes', 'size', 'count', 'animals', 'letters', 'lower', 'initial', 'add', 'sub', 'oddeven'];
 const ALIVE = ['drive', 'hop', 'fly', 'float', 'glow'];
 // DESIGN §4.2 / task: picture names the voice must know (artist B's templates add more — checked below when pictures.js loads)
-const PIC_NAMES = ['bus', 'taxi', 'firetruck', 'icecream', 'house', 'shop', 'balloon', 'kite', 'scooter', 'tram', 'tree', 'cat', 'bird',
-  'umbrella', 'sailboat', 'car', 'truck', 'boat', 'rocket', 'flower', 'star', 'heart', 'cake'];
-const PIC_VI = { bus: 'xe buýt', taxi: 'xe taxi', firetruck: 'xe cứu hỏa', icecream: 'xe kem', house: 'ngôi nhà', shop: 'cửa hàng',
-  balloon: 'khinh khí cầu', kite: 'con diều', scooter: 'xe máy', tram: 'xe điện', tree: 'cái cây' };
+// the camping set (DESIGN §0): exactly these name keys
+const CAMP_PICS = ['tent', 'mountain', 'pennant', 'camper', 'cabin', 'canoe', 'sailboat', 'balloon', 'kite', 'lantern', 'backpack',
+  'fish', 'pine', 'campfire', 'mug'];
+const PIC_NAMES = CAMP_PICS.concat(['bird', 'umbrella', 'car', 'boat', 'flower', 'star', 'heart', 'bear', 'owl', 'deer']);
+const PIC_VI = { tent: 'cái lều', mountain: 'ngọn núi', pennant: 'lá cờ', camper: 'xe cắm trại', cabin: 'căn nhà gỗ', canoe: 'chiếc xuồng',
+  sailboat: 'thuyền buồm', balloon: 'khinh khí cầu', kite: 'con diều', lantern: 'cái đèn lồng', backpack: 'ba lô', fish: 'con cá',
+  pine: 'cây thông', campfire: 'đống lửa trại', mug: 'cái ca' };
+// the game was forked from Tobi's Chalk Dots (a hedgehog, a café chalkboard, a city street): none of that world is left.
+// Old city PICTURE names (bus, tram …) stay in PICS only while pictures.js still has those templates — they are not banned.
+const FORK_EN = /\b(chalk\w*|caf[eé]s?|hedgehogs?|ladybugs?|ladybirds?|pigeons?|city|cities|chalkboard|scarf|tobi)\b/i;
+const FORK_VI = /(phấn|cà phê|quán|nhím|bọ rùa|bồ câu|thành phố|(^|[^\p{L}])phố(?![\p{L}])|tobi)/iu;
+// every "dot" became a star: no dot / chấm word in any line
+const DOT_EN = /\bdots?\b/i, DOT_VI = /chấm/i;
 // the game was forked from Kiki Paints the City (a koala painter): no painting / koala words left
 const OLD_EN = /\b(koala|kiki|paint\w*|brush\w*|easel|paint can|splat)\b/i;
-const OLD_VI = /(koala|kiki|ki ki|gấu|tô màu|hộp sơn|sơn|(^|[^\p{L}])cọ(?![\p{L}])|giá vẽ)/iu;
+const OLD_VI = /(koala|kiki|ki ki|gấu túi|tô màu|hộp sơn|sơn|(^|[^\p{L}])cọ(?![\p{L}])|giá vẽ)/iu;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const VI_LETTERS = ['A', 'Ă', 'Â', 'B', 'C', 'D', 'Đ', 'E', 'Ê', 'G', 'H', 'I', 'K', 'L', 'M', 'N', 'O', 'Ô', 'Ơ', 'P', 'Q', 'R', 'S', 'T',
   'U', 'Ư', 'V', 'X', 'Y'];
@@ -147,6 +156,22 @@ for (const lang of I.langs) for (const k of I.keys(lang)) for (const s of [].con
   ok(!(lang === 'en' ? OLD_EN : OLD_VI).test(s), `${lang} ${k}: no koala / painting words: ${s}`);
 for (const lang of I.langs) for (const kind of ['pic', 'animal', 'spot']) for (const v of Object.keys(I.NAME_TABLE[lang][kind]))
   ok(!(lang === 'en' ? OLD_EN : OLD_VI).test(I.NAME_TABLE[lang][kind][v]), `${lang} ${kind} ${v}: no painting word`);
+// no chalk / café / hedgehog / ladybug / pigeon / city (Tobi's world) and no "dot" in any line or name
+for (const lang of I.langs) for (const k of I.keys(lang)) for (const s of [].concat(I.raw(lang, k))) {
+  ok(!(lang === 'en' ? FORK_EN : FORK_VI).test(s), `${lang} ${k}: no chalk / café / hedgehog / ladybug / pigeon / city words: ${s}`);
+  ok(!(lang === 'en' ? DOT_EN : DOT_VI).test(s), `${lang} ${k}: says "star", never "dot" / "chấm": ${s}`);
+}
+for (const lang of I.langs) for (const kind of ['pic', 'animal', 'word', 'spot', 'part', 'clue']) for (const v of Object.keys(I.NAME_TABLE[lang][kind] || {}))
+  ok(!(lang === 'en' ? FORK_EN : FORK_VI).test(I.NAME_TABLE[lang][kind][v]), `${lang} ${kind} ${v}: no Tobi-world name`);
+for (const lang of I.langs) for (const v of ANIMALS) ok(!(lang === 'en' ? FORK_EN : FORK_VI).test(I.name(lang, 'clue', v)), `${lang} clue ${v}: no Tobi-world word`);
+for (const k of ['pigeon', 'hedgehog', 'ladybug', 'cafe', 'cat', 'dog', 'mouse']) ok(!I.PICS[k] && !I.NAME_TABLE.en.animal[k], `old name "${k}" removed`);
+for (const k of CAMP_PICS) ok(I.PICS[k] && I.picKey(k) === k, `camping picture "${k}" has a pic name`);
+for (const f of ['index.html', 'manifest.webmanifest']) {
+  const src = fs.readFileSync(path.join(ROOT, 'game', f), 'utf8');
+  ok(!/chalk|hedgehog|café|phấn|Chấm|city animals/i.test(src), `${f}: static text rewritten for the star camp`);
+  ok(/Kiko(&#39;|')s Star/.test(src), `${f}: names Kiko's Star Camp / Kiko's Stars`);
+}
+ok(/"short_name": "Kiko's Stars"/.test(fs.readFileSync(path.join(ROOT, 'game', 'manifest.webmanifest'), 'utf8')), 'home-screen name "Kiko\'s Stars"');
 // instructions and frequent lines have 3 wordings
 for (const lang of I.langs) for (const k of PROMPT_KEYS.concat(['p.any', 'enter', 'wrong.dot', 'wrong.seq', 'wrong.math', 'notYet',
   'notYet.any', 'already', 'dragCancel', 'close', 'reveal', 'reveal.any', 'say.connect.color', 'say.connect.shape',
@@ -155,15 +180,17 @@ for (const lang of I.langs) for (const k of PROMPT_KEYS.concat(['p.any', 'enter'
   ok([].concat(I.raw(lang, k)).length >= 3, `${lang} ${k}: 3 wordings`);
 for (const lang of I.langs) for (const k of TOPICS.map(t => 'topic.' + t)) ok(!Array.isArray(I.raw(lang, k)), `${lang} ${k} is one banner string`);
 
-section('titles, Kiko the hedgehog, Vietnamese warmth');
-eq(I.t('en', 'ui.title'), 'Kiko\'s Chalk Dots', 'en title (DESIGN §6)');
+section('titles, Kiko the baby fox, Vietnamese warmth');
+eq(I.t('en', 'ui.title'), 'Kiko\'s Star Camp', 'en title (DESIGN §0)');
 eq(I.t('en', 'ui.logo1'), 'Kiko\'s', 'en logo line 1');
-eq(I.t('en', 'ui.logo2'), 'Chalk Dots', 'en logo line 2');
-eq(I.t('vi', 'ui.title'), 'Cáo Kiko Nối Chấm Phấn', 'vi title');
+eq(I.t('en', 'ui.logo2'), 'Star Camp', 'en logo line 2');
+eq(I.t('vi', 'ui.title'), 'Cáo Kiko Nối Sao Trên Núi', 'vi title');
 eq(I.t('vi', 'ui.logo1'), 'Cáo Kiko', 'vi logo line 1');
-eq(I.t('vi', 'ui.logo2'), 'Nối Chấm Phấn', 'vi logo line 2');
-ok(/hedgehog/.test(I.t('en', 'ui.welcome')) && /nhím Kiko/.test(I.t('vi', 'ui.welcome')), 'welcome: Kiko the hedgehog / nhím Kiko');
-ok(/chalk/i.test(I.t('en', 'ui.tagline')) && /phấn/.test(I.t('vi', 'ui.tagline')), 'tagline talks about chalk');
+eq(I.t('vi', 'ui.logo2'), 'Nối Sao Trên Núi', 'vi logo line 2');
+ok(/little fox/.test(I.t('en', 'ui.welcome')) && /cáo Kiko/.test(I.t('vi', 'ui.welcome')), 'welcome: Kiko the little fox / cáo Kiko');
+ok(/Glim/.test(I.t('en', 'ui.welcome')) && /đom đóm Glim/.test(I.t('vi', 'ui.welcome')), 'welcome introduces Glim / đom đóm Glim');
+ok(/stars/i.test(I.t('en', 'ui.tagline')) && /ngôi sao/.test(I.t('vi', 'ui.tagline')), 'tagline talks about stars');
+ok(I.raw('en', 'ui.tapHint').includes('star-thread') && I.raw('vi', 'ui.tapHint').includes('sợi chỉ sao'), 'tapHint: star-thread / sợi chỉ sao');
 ok(/Kiko/.test(I.t('en', 'ui.voice')) && /Kiko/.test(I.t('vi', 'ui.voice')), 'voice setting names Kiko');
 for (const k of PROMPT_KEYS.concat(['p.any'])) ok([].concat(I.raw('vi', k)).some(s => /Bé ơi/.test(s)), `vi ${k}: a warm "Bé ơi" wording`);
 for (const k of PROMPT_KEYS) ok([].concat(I.raw('vi', k)).some(s => /nhé|nào|nha|nè/.test(s)), `vi ${k}: "nhé / nào / nè"`);
@@ -179,8 +206,8 @@ for (const lang of I.langs) for (const k of I.keys(lang)) {
 ok(!positive('That is wrong!') && !positive('No!') && !positive('Sai rồi!') && !positive('Không đúng nhé'), 'the ban itself works');
 
 section('every string renders with every param, no "{" left');
-const SAMPLE = { n: 3, a: 2, b: 4, stars: 7, color: 'red', shape: 'star', size: 'big', animal: 'cat', spot: 'balloon',
-  letter: 'B', lower: 'b', small: 'b', word: 'cat', first: 'C', thing: 'bus', pic: 'bus', expr: '2+3', ans: 'five', num: 'seven',
+const SAMPLE = { n: 3, a: 2, b: 4, stars: 7, color: 'red', shape: 'star', size: 'big', animal: 'bear', spot: 'balloon',
+  letter: 'B', lower: 'b', small: 'b', word: 'bear', first: 'B', thing: 'tent', pic: 'tent', expr: '2+3', ans: 'five', num: 'seven',
   parity: 'odd', value: 3, start: 2, kind: 'number', label: { kind: 'color', value: 'red' },
   got: { nameKind: 'color', nameValue: 'orange' }, want: { nameKind: 'color', nameValue: 'blue' }, answer: 'red' };
 for (const lang of I.langs) for (const k of I.keys(lang)) {
@@ -198,31 +225,39 @@ for (const lang of I.langs) for (const k of I.keys(lang)) {
 I.setChild('');
 ok(!/friend|\bbé\b,/.test(I.t('en', 'great', null, r9)), 'great without a name picks a no-name variant');
 I.setChild('Mai');
-eq(I.t('en', 'ui.welcome'), 'Hi Mai! I am Kiko the hedgehog. Let’s draw with chalk!', 'welcome with the child name');
+eq(I.t('en', 'ui.welcome'), 'Hi Mai! I am Kiko the little fox. Let’s join the stars with Glim!', 'welcome with the child name');
 ok(/Mai/.test(I.t('vi', 'ui.welcome')), 'vi welcome with the child name');
 ok(/Mai/.test(I.t('en', 'great', null, r0)), 'great with the child name');
 I.setChild('');
-eq(I.t('en', 'ui.welcome'), 'Hi! I am Kiko the hedgehog. Let’s draw with chalk!', 'welcome without a name');
-eq(I.t('vi', 'ui.welcome'), 'Chào bé! Mình là nhím Kiko. Mình cùng nối chấm phấn nhé!', 'vi welcome without a name');
+eq(I.t('en', 'ui.welcome'), 'Hi! I am Kiko the little fox. Let’s join the stars with Glim!', 'welcome without a name');
+eq(I.t('vi', 'ui.welcome'), 'Chào bé! Mình là cáo Kiko. Mình cùng đom đóm Glim nối sao nhé!', 'vi welcome without a name');
 eq(I.t('en', 'ui.chapter', { n: 2 }), 'Chapter 2', 'ui.chapter');
-eq(I.t('vi', 'session.done', { stars: 12 }, r0), 'Phố vui quá! 12 ngôi sao!', 'vi session.done');
-eq(I.t('en', 'weather.0'), 'Good morning, city!', 'weather.0 morning (DESIGN)');
+eq(I.t('vi', 'session.done', { stars: 12 }, r0), 'Khu cắm trại vui quá! 12 ngôi sao!', 'vi session.done');
+eq(I.t('en', 'weather.0'), 'Good morning, mountains!', 'weather.0 morning (DESIGN §0)');
+eq(I.t('en', 'weather.3'), 'Good night, stars!', 'weather.3 night (DESIGN §0)');
+eq(I.t('vi', 'weather.0'), 'Chào buổi sáng, núi ơi!', 'vi weather.0');
 for (let w = 0; w < 4; w++) ok(clean(I.t('vi', 'weather.' + w)) && I.t('vi', 'weather.' + w) !== I.t('en', 'weather.' + w), `vi weather.${w}`);
-eq(I.t('en', 'enter', null, r0), 'A new board! Let’s draw!', 'enter (DESIGN)');
+eq(I.t('en', 'enter', null, r0), 'A new star map! Let’s join the stars!', 'enter (DESIGN §0)');
+eq(I.t('vi', 'enter', null, r0), 'Bản đồ sao mới rồi! Mình cùng nối sao nhé!', 'vi enter');
 eq(I.t('en', 'close', null, r0), 'Let’s close it up!', 'close (DESIGN)');
-eq(I.t('en', 'dragCancel', null, r0), 'Draw the line to a dot!', 'dragCancel (DESIGN)');
-eq(I.t('en', 'surprise.ladybug', null, r0), 'Look! A ladybug!', 'surprise.ladybug (DESIGN)');
-eq(I.t('en', 'bug.tap', null, r0), 'Wheee! Fly, ladybug!', 'bug.tap (DESIGN)');
-eq(I.t('en', 'hint', null, r0), 'This one! Tap the glowing dot.', 'hint (DESIGN)');
-eq(I.t('en', 'pigeon.tap', null, r0), 'Coo coo!', 'pigeon.tap kept');
-eq(I.t('vi', 'pigeon.tap', null, r0), 'Gù gù!', 'vi pigeon.tap kept');
+eq(I.t('en', 'dragCancel', null, r0), 'Draw the thread to a star!', 'dragCancel');
+// surprise keys kept from the fork: ladybug / bug.tap = the squirrel, pigeon / pigeon.tap = the owl
+for (const lang of I.langs) for (const s of [].concat(I.raw(lang, 'surprise.ladybug'), I.raw(lang, 'bug.tap')))
+  ok(/squirrel|sóc/i.test(s) || /^(Wheee|Vèo)! (Round|Quay)/.test(s), `${lang} squirrel line: ${s}`);
+for (const lang of I.langs) for (const s of [].concat(I.raw(lang, 'surprise.pigeon')))
+  ok(/owl|cú/i.test(s), `${lang} owl line: ${s}`);
+eq(I.t('en', 'surprise.ladybug', null, r0), 'Look! A squirrel on the rope!', 'surprise.ladybug → squirrel');
+eq(I.t('en', 'bug.tap', null, r0), 'Wheee! A squirrel somersault!', 'bug.tap (DESIGN §0)');
+eq(I.t('en', 'hint', null, r0), 'This one! Tap the glowing star.', 'hint');
+eq(I.t('en', 'pigeon.tap', null, r0), 'Hoo-hoo!', 'pigeon.tap → owl (DESIGN §0)');
+eq(I.t('vi', 'pigeon.tap', null, r0), 'Hù hù!', 'vi pigeon.tap → owl (DESIGN §0)');
 eq(I.t('en', 'alive.drive', null, r0), 'Beep beep! There it goes!', 'alive.drive');
 eq(I.t('en', 'p.nonsense', null, r0), I.t('en', 'p.any', null, r0), 'unknown prompt key → p.any');
 eq(I.t('en', 'no.such.key'), 'no.such.key', 'unknown key → the key');
 
-section('prompts (DESIGN §5.1 keys / params): "find the dot"');
-eq(I.t('en', 'p.colors', { color: 'red' }, r0), 'Red! Find the red dot!', 'p.colors en (DESIGN)');
-eq(I.t('vi', 'p.colors', { color: 'red' }, r0), 'Màu đỏ! Bé tìm chấm màu đỏ nhé!', 'p.colors vi (DESIGN)');
+section('prompts (DESIGN §5.1 keys / params): "find the star"');
+eq(I.t('en', 'p.colors', { color: 'red' }, r0), 'Red! Find the red star!', 'p.colors en (DESIGN §0)');
+eq(I.t('vi', 'p.colors', { color: 'red' }, r0), 'Màu đỏ! Bé tìm ngôi sao màu đỏ nhé!', 'p.colors vi (DESIGN §0)');
 eq(I.t('en', 'p.shapes', { shape: 'triangle' }, r0), 'Find the triangle!', 'p.shapes en (DESIGN)');
 eq(I.t('en', 'p.shapes', { shape: 'star', color: 'red' }, r0), 'Find the red star!', 'p.shapes with colour (age 5)');
 eq(I.t('vi', 'p.shapes', { shape: 'star', color: 'red' }, r0), 'Bé ơi, tìm hình ngôi sao màu đỏ nhé!', 'p.shapes vi with colour');
@@ -230,19 +265,24 @@ eq(I.t('vi', 'p.shapes', { shape: 'triangle' }, r0), 'Bé ơi, tìm hình tam gi
 eq(I.t('en', 'p.size', { size: 'big', shape: 'star' }, r0), 'Find the big star!', 'p.size en (DESIGN)');
 eq(I.t('vi', 'p.size', { size: 'small', shape: 'heart' }, r0), 'Bé ơi, tìm hình trái tim nhỏ nhé!', 'p.size vi');
 eq(I.t('en', 'p.size', { size: 'big' }, r0), 'Find the big one!', 'p.size without shape → p.sizeOne');
-eq(I.t('en', 'p.animals', { animal: 'cat' }, r0), 'Who says meow? Find the cat!', 'p.animals en (DESIGN)');
-eq(I.t('vi', 'p.animals', { animal: 'cat' }, r0), 'Ai kêu meo meo? Bé tìm con mèo nhé!', 'p.animals vi (DESIGN)');
+eq(I.t('en', 'p.animals', { animal: 'bear' }, r0), 'Who loves honey? Find the bear!', 'p.animals en (DESIGN §0)');
+eq(I.t('vi', 'p.animals', { animal: 'bear' }, r0), 'Ai thích ăn mật ong? Bé tìm con gấu nhé!', 'p.animals vi (DESIGN §0)');
+eq(I.t('en', 'p.animals', { animal: 'owl' }, r0), 'Who says hoo-hoo? Find the owl!', 'p.animals owl');
+eq(I.t('vi', 'p.animals', { animal: 'owl' }, r0), 'Ai kêu hù hù? Bé tìm con cú nhé!', 'p.animals owl vi');
+eq(I.t('en', 'p.animals', { animal: 'deer' }, r0), 'Who has little antlers? Find the deer!', 'p.animals deer');
+eq(I.t('vi', 'p.animals', { animal: 'deer' }, r0), 'Ai có cặp sừng nhỏ? Bé tìm con hươu nhé!', 'p.animals deer vi (DESIGN §0)');
+eq(I.t('en', 'p.animals', { animal: 'cat' }, r0), I.t('en', 'p.any', null, r0), 'a city animal no longer in the pool → p.any');
 eq(I.t('en', 'p.animals', { animal: 'rabbit' }, r9), 'Who has long ears? It’s the rabbit! Find it!', 'p.animals trait clue');
 eq(I.t('en', 'p.animals', { animal: 'unicorn' }, r0), I.t('en', 'p.any', null, r0), 'p.animals unknown animal → p.any');
 eq(I.t('en', 'p.lower', { letter: 'G', small: 'g' }, r0), 'Big G has a little friend. Find small g!', 'p.lower en');
 eq(I.t('en', 'p.lower', { letter: 'g' }, r0), 'Big G has a little friend. Find small g!', 'p.lower from a small letter');
 eq(I.t('vi', 'p.lower', { letter: 'D', small: 'd' }, r0), 'Bé ơi, chữ D hoa có một bạn nhỏ. Bé tìm chữ d thường nhé!', 'p.lower vi');
-eq(I.t('en', 'p.initial', { letter: 'B', word: 'bus' }, r0), 'Bus! Which letter does bus start with? Find the dot!', 'p.initial en (word picture)');
-eq(I.t('vi', 'p.initial', { letter: 'X', word: 'bus' }, r0), 'Bé ơi, xe buýt! Xe buýt bắt đầu bằng chữ gì? Bé tìm chấm nhé!', 'p.initial vi names the picture');
-eq(I.t('vi', 'p.initial', { letter: 'M', word: 'cat' }, r5), 'Bé nghe nè: mèo! Bé tìm chữ cái đầu tiên nào!', 'p.initial vi animal word');
-for (const lang of I.langs) for (const k of [0, 0.5, 0.99]) ok(!/(^|[\s,.!?:])B([\s,.!?]|$)|chữ B/.test(I.t(lang, 'p.initial', { letter: 'B', word: 'bus' }, () => k)), `${lang} p.initial never says the answer`);
-eq(I.t('en', 'p.add', { a: 2, b: 3 }, r0), 'What is 2 + 3? Find the answer dot!', 'p.add');
-eq(I.t('vi', 'p.sub', { a: 7, b: 2 }, r0), 'Bé ơi, 7 − 2 bằng mấy? Bé tìm chấm đáp án nhé!', 'p.sub vi');
+eq(I.t('en', 'p.initial', { letter: 'T', word: 'tent' }, r0), 'Tent! Which letter does tent start with? Find the star!', 'p.initial en (word picture)');
+eq(I.t('vi', 'p.initial', { letter: 'C', word: 'tent' }, r0), 'Bé ơi, cái lều! Cái lều bắt đầu bằng chữ gì? Bé tìm ngôi sao nhé!', 'p.initial vi names the picture');
+eq(I.t('vi', 'p.initial', { letter: 'G', word: 'bear' }, r5), 'Bé nghe nè: gấu! Bé tìm chữ cái đầu tiên nào!', 'p.initial vi animal word');
+for (const lang of I.langs) for (const k of [0, 0.5, 0.99]) ok(!/(^|[\s,.!?:])B([\s,.!?]|$)|chữ B/.test(I.t(lang, 'p.initial', { letter: 'B', word: 'backpack' }, () => k)), `${lang} p.initial never says the answer`);
+eq(I.t('en', 'p.add', { a: 2, b: 3 }, r0), 'What is 2 + 3? Find the answer star!', 'p.add');
+eq(I.t('vi', 'p.sub', { a: 7, b: 2 }, r0), 'Bé ơi, 7 − 2 bằng mấy? Bé tìm ngôi sao đáp án nhé!', 'p.sub vi');
 eq(I.t('en', 'p.add', { a: 2 }, r0), I.t('en', 'p.any', null, r0), 'p.add without b → p.any');
 eq(I.t('en', 'p.oddeven', { parity: 'even' }, r0), 'Find an even number!', 'p.oddeven (DESIGN)');
 eq(I.t('en', 'p.oddeven', { parity: 'odd' }, r0), 'Find an odd number!', 'p.oddeven odd');
@@ -276,7 +316,7 @@ for (const lang of I.langs) for (const r of [r0, r5, r9]) {
   for (const sh of SHAPES) for (const sz of ['big', 'small']) ok(clean(I.t(lang, 'p.size', { size: sz, shape: sh }, r)), `${lang} p.size ${sz} ${sh}`);
   for (const a of ANIMALS) { const s = I.t(lang, 'p.animals', { animal: a }, r); ok(clean(s) && /\?/.test(s), `${lang} p.animals ${a} with clue: ${s}`); }
   for (const L of LETTERS) ok(clean(I.t(lang, 'p.lower', { letter: L, small: L.toLowerCase() }, r)), `${lang} p.lower ${L}`);
-  for (const w of ['bus', 'cat', 'tree', 'kite', 'house']) ok(clean(I.t(lang, 'p.initial', { letter: 'X', word: w }, r)), `${lang} p.initial ${w}`);
+  for (const w of CAMP_PICS.concat(ANIMALS)) ok(clean(I.t(lang, 'p.initial', { letter: 'X', word: w }, r)), `${lang} p.initial ${w}`);
   for (let a = 0; a <= 10; a++) ok(clean(I.t(lang, 'p.add', { a, b: 10 - a }, r)) && clean(I.t(lang, 'p.sub', { a: 10, b: a }, r)), `${lang} p.add/sub ${a}`);
   for (const p of ['odd', 'even']) ok(clean(I.t(lang, 'p.oddeven', { parity: p }, r)), `${lang} p.oddeven ${p}`);
 }
@@ -287,9 +327,9 @@ const NAME_CASES = { color: COLORS, hue: COLORS, shape: SHAPES, size: ['big', 's
 const DESIGN_VI = {
   color: { red: 'màu đỏ', blue: 'màu xanh dương', yellow: 'màu vàng', green: 'màu xanh lá', orange: 'màu cam', purple: 'màu tím', pink: 'màu hồng' },
   hue: { red: 'đỏ', blue: 'xanh dương', yellow: 'vàng', green: 'xanh lá', orange: 'cam', purple: 'tím', pink: 'hồng' },
-  animal: { cat: 'con mèo', dog: 'con chó', bird: 'con chim', duck: 'con vịt', mouse: 'con chuột', frog: 'con ếch', rabbit: 'con thỏ',
-    squirrel: 'con sóc' },
-  word: { cat: 'mèo', dog: 'chó', bird: 'chim', duck: 'vịt', mouse: 'chuột', frog: 'ếch', rabbit: 'thỏ', squirrel: 'sóc' },
+  animal: { bear: 'con gấu', owl: 'con cú', deer: 'con hươu', squirrel: 'con sóc', rabbit: 'con thỏ', frog: 'con ếch', duck: 'con vịt',
+    bird: 'con chim' },
+  word: { bear: 'gấu', owl: 'cú', deer: 'hươu', squirrel: 'sóc', rabbit: 'thỏ', frog: 'ếch', duck: 'vịt', bird: 'chim' },
   size: { big: 'to', small: 'nhỏ' }, pic: PIC_VI,
   spot: { balloon: 'quả bóng bay', flower: 'bông hoa', apple: 'quả táo', bun: 'cái bánh' } };
 for (const [kind, vals] of Object.entries(NAME_CASES)) for (const v of vals) for (const lang of I.langs) {
@@ -301,10 +341,12 @@ for (const [kind, vals] of Object.entries(NAME_CASES)) for (const v of vals) for
 }
 // every pic name in the table: both languages, clean
 for (const k of Object.keys(I.PICS)) for (const lang of I.langs) ok(clean(I.name(lang, 'pic', k)) && I.NAME_TABLE[lang].pic[k], `${lang} pic ${k}: ${I.name(lang, 'pic', k)}`);
-for (const [id, want] of [['fire_truck', 'firetruck'], ['ice_cream', 'icecream'], ['hot_air_balloon', 'balloon'], ['toy_boat', 'sailboat'],
-  ['red_bus_2', 'bus'], ['Ice-Cream Cart', 'icecream'], ['tram', 'tram'], ['unicorn_xyz', null]])
+for (const [id, want] of [['pine_tree', 'pine'], ['camp_fire', 'campfire'], ['hot_air_balloon', 'balloon'], ['toy_boat', 'sailboat'],
+  ['red_tent_2', 'tent'], ['Camper Van', 'camper'], ['log_cabin', 'cabin'], ['flag', 'pennant'], ['paper_lantern', 'lantern'],
+  ['fire_truck', 'firetruck'], ['unicorn_xyz', null]])
   eq(I.picKey(id), want, `picKey ${id}`);
-eq(I.picName('vi', 'fire_truck'), 'xe cứu hỏa', 'picName vi fire_truck');
+eq(I.picName('vi', 'pine_tree'), 'cây thông', 'picName vi pine_tree');
+eq(I.picName('en', 'pennant'), 'flag', 'picName en pennant = "flag" (a word a 4-year-old knows)');
 eq(I.picName('en', 'nothing_here'), '', 'picName unknown → ""');
 for (let n = 0; n <= 20; n++) for (const lang of I.langs) {
   const s = I.name(lang, 'number', n);
@@ -319,27 +361,28 @@ for (const L of VI_LETTERS) {
 eq(I.name('vi', 'letter', 'B'), 'bờ', 'vi B = "bờ" (kindergarten phonics)');
 eq(I.name('vi', 'letter', 'k'), 'ca', 'vi K = "ca"');
 eq(I.name('vi', 'color', 'red', { bare: true }), 'đỏ', 'bare colour option');
-eq(I.name('en', 'animal', 'cat', { size: 'big' }), 'big cat', 'en animal with size');
-eq(I.name('vi', 'animal', 'cat', { size: 'big' }), 'con mèo to', 'vi animal with size');
+eq(I.name('en', 'animal', 'bear', { size: 'big' }), 'big bear', 'en animal with size');
+eq(I.name('vi', 'animal', 'bear', { size: 'big' }), 'con gấu to', 'vi animal with size');
 eq(I.name('en', 'spot', 'balloon', { n: 3 }), 'balloons', 'balloons');
-eq(I.name('vi', 'animal', 'animal_dog'), 'con chó', 'sprite id animal_dog');
+eq(I.name('vi', 'animal', 'animal_deer'), 'con hươu', 'sprite id animal_deer');
 for (const a of ANIMALS) for (const lang of I.langs) {
   const c = I.name(lang, 'clue', a);
   ok(clean(c) && /\?$/.test(c), `${lang} clue ${a}: ${c}`);
 }
 // initial-topic words: first letter without TONE marks (vi ếch → Ê)
 eq(JSON.stringify(I.initialOf('vi', 'frog')), JSON.stringify({ word: 'ếch', first: 'Ê' }), 'vi ếch → Ê');
-eq(JSON.stringify(I.initialOf('en', 'cat')), JSON.stringify({ word: 'cat', first: 'C' }), 'en cat → C');
-eq(JSON.stringify(I.initialOf('vi', 'bus')), JSON.stringify({ word: 'xe buýt', first: 'X' }), 'vi bus → xe buýt, X');
+eq(JSON.stringify(I.initialOf('en', 'owl')), JSON.stringify({ word: 'owl', first: 'O' }), 'en owl → O');
+eq(JSON.stringify(I.initialOf('vi', 'deer')), JSON.stringify({ word: 'hươu', first: 'H' }), 'vi hươu → H');
+eq(JSON.stringify(I.initialOf('vi', 'tent')), JSON.stringify({ word: 'cái lều', first: 'C' }), 'vi tent → cái lều, C');
 // dot phrases
-eq(I.dotPhrase('en', { nameKind: 'color', nameValue: 'red' }), 'the red dot', 'dotPhrase colour');
-eq(I.dotPhrase('vi', { nameKind: 'color', nameValue: 'red' }), 'chấm màu đỏ', 'dotPhrase colour vi');
+eq(I.dotPhrase('en', { nameKind: 'color', nameValue: 'red' }), 'the red star', 'dotPhrase colour');
+eq(I.dotPhrase('vi', { nameKind: 'color', nameValue: 'red' }), 'ngôi sao màu đỏ', 'dotPhrase colour vi');
 eq(I.dotPhrase('en', { kind: 'shape', value: 'star', size: 'big' }), 'the big star', 'dotPhrase sized shape label');
 eq(I.dotPhrase('vi', { kind: 'shape', value: 'star', color: 'red' }), 'hình ngôi sao màu đỏ', 'dotPhrase coloured shape vi');
 eq(I.dotPhrase('en', { kind: 'shape', value: 'oval' }), 'the oval', 'dotPhrase oval');
 eq(I.dotPhrase('en', 'number', 2), 'number two', 'dotPhrase number');
 eq(I.dotPhrase('vi', 'letter', 'b'), 'chữ b thường', 'dotPhrase small letter vi');
-eq(I.dotPhrase('en', 'animal', 'cat'), 'the cat', 'dotPhrase animal');
+eq(I.dotPhrase('en', 'animal', 'bear'), 'the bear', 'dotPhrase animal');
 eq(I.dotPhrase('en', { nameKind: 'size', nameValue: 'small', shape: 'heart' }), 'the small heart', 'dotPhrase size + shape');
 eq(I.dotPhrase('en', { nameKind: 'size', nameValue: 'small' }), 'the small one', 'dotPhrase size alone');
 
@@ -374,12 +417,28 @@ for (const a of ANIMALS) {
   eq(V.match([vi.replace(/^con /, '')], animVi), a, `vi bare "${vi.replace(/^con /, '')}" → ${a}`);
   eq(V.match(['là ' + vi + ' đó'], animVi), a, `vi "là ${vi} đó" → ${a}`);
 }
-for (const [said, want] of [['meo', 'cat'], ['con cún', 'dog'], ['chuot', 'mouse'], ['con ech', 'frog'], ['soc', 'squirrel'], ['vit', 'duck'],
-  ['tho', 'rabbit'], ['chim', 'bird'], ['meo meo', 'cat'], ['ộp ộp', 'frog']])
+for (const [said, want] of [['gau', 'bear'], ['con gấu', 'bear'], ['cu', 'owl'], ['con cu', 'owl'], ['cú mèo', 'owl'], ['hù hù', 'owl'],
+  ['huou', 'deer'], ['con nai', 'deer'], ['nai', 'deer'], ['con ech', 'frog'], ['soc', 'squirrel'], ['vit', 'duck'],
+  ['tho', 'rabbit'], ['chim', 'bird'], ['ộp ộp', 'frog'], ['là con hươu đó', 'deer']])
   eq(V.match([said], animVi), want, `vi "${said}" → ${want}`);
-for (const [said, want] of [['a kitty', 'cat'], ['puppy', 'dog'], ['bunny', 'rabbit'], ['meow', 'cat'], ['quack quack', 'duck'], ['froggy', 'frog'],
-  ['mice', 'mouse'], ['birdie', 'bird']])
+for (const [said, want] of [['a teddy bear', 'bear'], ['bear cub', 'bear'], ['hoo hoo', 'owl'], ['an owl', 'owl'], ['fawn', 'deer'],
+  ['baby deer', 'deer'], ['bunny', 'rabbit'], ['quack quack', 'duck'], ['froggy', 'frog'], ['birdie', 'bird'], ['squirrels', 'squirrel']])
   eq(V.match([said], animEn), want, `en "${said}" → ${want}`);
+// camping pictures: every accepted form maps back, with and without diacritics
+for (const lang of I.langs) {
+  const set = ch(lang, 'pic', CAMP_PICS);
+  for (const v of CAMP_PICS) {
+    eq(V.match([I.name(lang, 'pic', v)], set), v, `${lang} pic "${I.name(lang, 'pic', v)}" → ${v}`);
+    eq(V.match([I.stripMarks(I.name(lang, 'pic', v))], set), v, `${lang} pic no diacritics "${I.stripMarks(I.name(lang, 'pic', v))}" → ${v}`);
+  }
+}
+for (const [said, want] of [['leu', 'tent'], ['nui', 'mountain'], ['co', 'pennant'], ['xe cam trai', 'camper'], ['nha go', 'cabin'],
+  ['xuong', 'canoe'], ['thuyen buom', 'sailboat'], ['khinh khi cau', 'balloon'], ['dieu', 'kite'], ['den long', 'lantern'], ['ba lo', 'backpack'],
+  ['balo', 'backpack'], ['ca', 'fish'], ['cay thong', 'pine'], ['lua trai', 'campfire']])
+  eq(V.match([said], ch('vi', 'pic', CAMP_PICS.filter(p => p !== 'mug'))), want, `vi pic "${said}" → ${want}`);
+for (const [said, want] of [['a tent', 'tent'], ['flag', 'pennant'], ['camper van', 'camper'], ['log cabin', 'cabin'], ['kayak', 'canoe'],
+  ['rucksack', 'backpack'], ['pine tree', 'pine'], ['camp fire', 'campfire'], ['a mug', 'mug'], ['lantern', 'lantern']])
+  eq(V.match([said], ch('en', 'pic', CAMP_PICS)), want, `en pic "${said}" → ${want}`);
 eq(V.match(['con'], animVi), null, 'vi "con" alone matches nothing');
 eq(V.match(['xanh'], ch('vi', 'color', COLORS)), null, '"xanh" alone is ambiguous');
 eq(V.match(['màu xanh dương'], ch('vi', 'color', COLORS)), 'blue', 'vi "màu xanh dương"');
@@ -398,7 +457,7 @@ eq(V.match(['bee'], ch('en', 'letter', ['A', 'B', 'C'])), 'B', '"bee" → B');
 eq(V.match(['chữ tờ'], ch('vi', 'letter', ['B', 'C', 'T'])), 'T', '"chữ tờ" → T');
 eq(V.match(['two plus three'], ch('en', 'sum', ['2+3', '1+1'])), '2+3', 'en sum spoken');
 eq(V.match(['nhỏ xíu'], ch('vi', 'size', ['big', 'small'])), 'small', 'vi small');
-eq(V.match(['cat'], [{ id: 'c', kind: 'animal', value: 'cat' }, { id: 'p', kind: 'animal', value: 'dog' }], 'en'), 'c', '{id,kind,value} choices');
+eq(V.match(['bear'], [{ id: 'c', kind: 'animal', value: 'bear' }, { id: 'p', kind: 'animal', value: 'deer' }], 'en'), 'c', '{id,kind,value} choices');
 eq(V.match(['banana'], colEn), null, 'unrelated → null');
 eq(V.match([null, undefined], colEn), null, 'garbage transcripts → null');
 
@@ -408,8 +467,8 @@ eq(I.sayConnect('en', { label: { kind: 'color', value: 'red' } }, r0), 'Red!', '
 eq(I.sayConnect('vi', { label: { kind: 'color', value: 'red' } }, r0), 'Màu đỏ!', 'connect colour vi');
 eq(I.sayConnect('en', { label: { kind: 'number', value: 2 }, topic: 'count' }), 'Two!', 'connect number (DESIGN "Two!")');
 eq(I.sayConnect('vi', { label: { kind: 'number', value: 2 }, topic: 'count' }), 'Hai!', 'connect number vi');
-eq(I.sayConnect('en', { label: { kind: 'animal', value: 'cat' } }, r0), 'The cat!', 'connect animal (DESIGN "The cat!")');
-eq(I.sayConnect('vi', { label: { kind: 'animal', value: 'cat' } }, r0), 'Con mèo!', 'connect animal vi');
+eq(I.sayConnect('en', { label: { kind: 'animal', value: 'bear' } }, r0), 'The bear!', 'connect animal');
+eq(I.sayConnect('vi', { label: { kind: 'animal', value: 'owl' } }, r0), 'Con cú!', 'connect animal vi');
 eq(I.sayConnect('en', { label: { kind: 'shape', value: 'star', size: 'big' } }, r0), 'Big star!', 'connect sized shape (DESIGN "Big star!")');
 eq(I.sayConnect('vi', { label: { kind: 'shape', value: 'star', size: 'big' } }, r0), 'Hình ngôi sao to!', 'connect sized shape vi');
 eq(I.sayConnect('en', { label: { kind: 'shape', value: 'triangle' } }, r5), 'The triangle!', 'connect shape');
@@ -417,26 +476,28 @@ eq(I.sayConnect('en', { label: { kind: 'shape', value: 'heart', color: 'pink' } 
 eq(I.sayConnect('en', { label: { kind: 'letter', value: 'C' }, topic: 'letters' }, r0), 'C!', 'connect letter');
 eq(I.sayConnect('vi', { label: { kind: 'letter', value: 'C' }, topic: 'letters' }, r0), 'Chữ C!', 'connect letter vi');
 eq(I.sayConnect('en', { label: { kind: 'letter', value: 'b' }, topic: 'lower' }, r0), 'Small b!', 'connect small letter');
-eq(I.sayConnect('en', { label: { kind: 'letter', value: 'B' }, topic: 'initial', params: { word: 'bus' } }, r0), 'B is for bus!', 'connect initial');
-eq(I.sayConnect('vi', { label: { kind: 'letter', value: 'X' }, topic: 'initial', params: { word: 'bus' } }, r9), 'Đúng rồi! Xe buýt bắt đầu bằng chữ X!', 'connect initial vi');
+eq(I.sayConnect('en', { label: { kind: 'letter', value: 'B' }, topic: 'initial', params: { word: 'bear' } }, r0), 'B is for bear!', 'connect initial');
+eq(I.sayConnect('vi', { label: { kind: 'letter', value: 'G' }, topic: 'initial', params: { word: 'bear' } }, r9), 'Đúng rồi! Gấu bắt đầu bằng chữ G!', 'connect initial vi');
 eq(I.sayConnect('en', { label: { kind: 'number', value: 5 }, topic: 'add', params: { a: 2, b: 3 } }, r0), '2 + 3 is five!', 'connect sum');
 eq(I.sayConnect('vi', { label: { kind: 'number', value: 5 }, topic: 'sub', params: { a: 7, b: 2 } }, r0), '7 − 2 bằng năm!', 'connect diff vi');
 eq(I.sayConnect('en', { label: { kind: 'number', value: 4 }, topic: 'oddeven' }, r0), 'Four is even!', 'connect parity');
 eq(I.sayConnect('en', { dot: { label: { kind: 'color', value: 'blue' } } }, r0), 'Blue!', 'connect reads ev.dot.label');
-eq(I.sayConnect('en', { nameKind: 'animal', nameValue: 'dog' }, r0), 'The dog!', 'connect reads nameKind/nameValue');
-eq(I.sayConnect('en', { label: { kind: 'plain' } }, r0), 'Zip!', 'connect plain dot → any');
-eq(I.sayConnect('en', null, r0), 'Zip!', 'connect garbage → any');
+eq(I.sayConnect('en', { nameKind: 'animal', nameValue: 'deer' }, r0), 'The deer!', 'connect reads nameKind/nameValue');
+eq(I.sayConnect('en', { label: { kind: 'plain' } }, r0), 'Twinkle!', 'connect plain dot → any');
+eq(I.sayConnect('en', null, r0), 'Twinkle!', 'connect garbage → any');
 // wrong: names what was tapped, then the goal; maths never names the answer
 eq(I.sayWrong('en', { kind: 'dot', got: { nameKind: 'color', nameValue: 'blue' }, want: { nameKind: 'color', nameValue: 'red' } }, r0),
-  'That’s the blue dot. Let’s find the red dot!', 'wrong colour (DESIGN)');
+  'That’s the blue star. Let’s find the red star!', 'wrong colour');
 eq(I.sayWrong('vi', { kind: 'dot', got: { nameKind: 'color', nameValue: 'blue' }, want: { nameKind: 'color', nameValue: 'red' } }, r0),
-  'Đây là chấm màu xanh dương. Bé tìm chấm màu đỏ nhé!', 'wrong colour vi');
+  'Đây là ngôi sao màu xanh dương. Bé tìm ngôi sao màu đỏ nhé!', 'wrong colour vi');
 eq(I.sayWrong('en', { got: { nameKind: 'shape', nameValue: 'circle' }, want: { nameKind: 'shape', nameValue: 'triangle' } }, r0),
   'That’s the circle. Let’s find the triangle!', 'wrong shape');
 eq(I.sayWrong('en', { got: { kind: 'shape', value: 'star', size: 'small' }, want: { kind: 'shape', value: 'star', size: 'big' } }, r0),
   'That’s the small star. Let’s find the big star!', 'wrong size (labels with size)');
-eq(I.sayWrong('en', { got: { nameKind: 'animal', nameValue: 'dog' }, want: { nameKind: 'animal', nameValue: 'cat' } }, r5),
-  'Hmm, that one is the dog. Where is the cat?', 'wrong animal');
+eq(I.sayWrong('en', { got: { nameKind: 'animal', nameValue: 'deer' }, want: { nameKind: 'animal', nameValue: 'bear' } }, r5),
+  'Hmm, that one is the deer. Where is the bear?', 'wrong animal');
+eq(I.sayWrong('vi', { got: { nameKind: 'animal', nameValue: 'owl' }, want: { nameKind: 'animal', nameValue: 'squirrel' } }, r0),
+  'Đây là con cú. Bé tìm con sóc nhé!', 'wrong animal vi');
 eq(I.sayWrong('en', { got: { nameKind: 'letter', nameValue: 'd' }, want: { nameKind: 'letter', nameValue: 'b' }, topic: 'lower' }, r0),
   'That’s small d. Let’s find small b!', 'wrong small letter');
 eq(I.sayWrong('en', { got: { nameKind: 'number', nameValue: 4 }, want: { nameKind: 'number', nameValue: 2 }, topic: 'count' }, r0),
@@ -448,23 +509,26 @@ eq(I.sayWrong('en', { got: { nameKind: 'number', nameValue: 6 }, want: { nameKin
 eq(I.sayWrong('en', { got: { nameKind: 'number', nameValue: 3 }, want: { nameKind: 'number', nameValue: 4 }, topic: 'oddeven' }, r0),
   'Three is odd! Let’s look for another one!', 'wrong parity');
 eq(I.sayWrong('en', { got: { nameKind: 'letter', nameValue: 'M' }, want: { nameKind: 'letter', nameValue: 'B' }, topic: 'initial', params: { word: 'bus' } }, r0),
-  'That’s letter M. Listen again: bus!', 'wrong initial never says the answer');
+  'That’s letter M. Listen again: bus!', 'wrong initial never says the answer (old picture word still renders)');
 eq(I.sayWrong('en', { got: { nameKind: 'color', nameValue: 'red' }, want: { nameKind: 'color', nameValue: 'red' } }, r0), 'Let’s look again!', 'same phrase twice → wrong.any');
 eq(I.sayWrong('en', {}, r0), 'Let’s look again!', 'wrong without info → wrong.any');
 eq(I.sayWrong('en', null, r0), 'Let’s look again!', 'wrong garbage → wrong.any');
 // notYet / reveal / alive
-eq(I.sayNotYet('en', { want: { nameKind: 'color', nameValue: 'red' } }, r0), 'Not yet! First the red dot.', 'notYet (DESIGN)');
-eq(I.sayNotYet('vi', { want: { nameKind: 'color', nameValue: 'red' } }, r0), 'Từ từ nhé! Trước tiên là chấm màu đỏ nè!', 'notYet vi');
-eq(I.sayNotYet('en', { want: { nameKind: 'animal', nameValue: 'cat' } }, r5), 'Not yet! Let’s find the cat first!', 'notYet animal');
-eq(I.sayNotYet('en', {}, r0), 'Not yet! One dot at a time!', 'notYet without want');
-eq(I.sayReveal('en', { name: 'bus' }, r0), 'What is it? … It’s a bus!', 'reveal (DESIGN)');
-eq(I.sayReveal('vi', { name: 'bus' }, r0), 'Là gì đây? … Là xe buýt!', 'reveal vi (DESIGN)');
-eq(I.sayReveal('en', { name: 'ice_cream' }, r0), 'What is it? … It’s an ice-cream cart!', 'reveal "an"');
-eq(I.sayReveal('en', 'umbrella', r5), 'Ooh, what is it? … An umbrella!', 'reveal string arg, "An"');
-eq(I.sayReveal('en', { templateId: 'fire_truck' }, r9), 'Look! … It’s a fire truck!', 'reveal from templateId');
+eq(I.sayNotYet('en', { want: { nameKind: 'color', nameValue: 'red' } }, r0), 'Not yet! First the red star.', 'notYet');
+eq(I.sayNotYet('vi', { want: { nameKind: 'color', nameValue: 'red' } }, r0), 'Từ từ nhé! Trước tiên là ngôi sao màu đỏ nè!', 'notYet vi');
+eq(I.sayNotYet('en', { want: { nameKind: 'animal', nameValue: 'bear' } }, r5), 'Not yet! Let’s find the bear first!', 'notYet animal');
+eq(I.sayNotYet('en', {}, r0), 'Not yet! One star at a time!', 'notYet without want');
+eq(I.sayReveal('en', { name: 'tent' }, r0), 'What is it? … It’s a tent!', 'reveal (DESIGN)');
+eq(I.sayReveal('vi', { name: 'tent' }, r0), 'Là gì đây? … Là cái lều!', 'reveal vi (DESIGN)');
+eq(I.sayReveal('vi', { name: 'campfire' }, r0), 'Là gì đây? … Là đống lửa trại!', 'reveal vi campfire');
+eq(I.sayReveal('en', { name: 'lantern' }, r9), 'Look! … It’s a lantern!', 'reveal lantern');
+eq(I.sayReveal('en', 'owl', r5), 'Ooh, what is it? … An owl!', 'reveal string arg, "An"');
+eq(I.sayReveal('en', { templateId: 'pine_tree' }, r9), 'Look! … It’s a pine tree!', 'reveal from templateId');
 eq(I.sayReveal('en', { name: 'zzz' }, r0), 'What is it? … Wow, look!', 'reveal unknown → reveal.any');
-eq(I.sayAlive('en', { kind: 'drive', name: 'bus' }, r0), 'Bye-bye, bus! Beep beep!', 'alive names the picture');
-eq(I.sayAlive('vi', { kind: 'float', templateId: 'hot_air_balloon' }, r0), 'Tạm biệt khinh khí cầu! Bay lên nào!', 'alive vi from templateId');
+eq(I.sayAlive('en', { kind: 'drive', name: 'camper' }, r0), 'Bye-bye, camper van! Beep beep!', 'alive names the picture');
+eq(I.sayAlive('en', { kind: 'float', name: 'canoe' }, r0), 'Bye-bye, canoe! Off it sails!', 'alive float fits boats');
+eq(I.sayAlive('vi', { kind: 'float', templateId: 'hot_air_balloon' }, r0), 'Tạm biệt khinh khí cầu! Lướt đi nào!', 'alive vi from templateId');
+eq(I.sayAlive('en', 'float', r0), 'Off it sails!', 'alive float (DESIGN §0)');
 eq(I.sayAlive('en', 'hop', r0), 'Hop, hop, hop!', 'alive kind only');
 eq(I.sayAlive('en', { kind: 'swim' }, r0), 'Look, it’s alive!', 'alive unknown kind → alive.any');
 eq(I.sayCount('en', 3), 'Three!', 'count 3');
@@ -480,7 +544,7 @@ for (const lang of I.langs) for (const r of [r0, r5, r9]) {
   for (let n = 0; n <= 20; n++) for (const topic of ['count', 'add', 'sub', 'oddeven'])
     lines.push(I.sayConnect(lang, { label: { kind: 'number', value: n }, topic, params: { a: n, b: 0 } }, r));
   for (const L of LETTERS) for (const topic of ['letters', 'lower', 'initial'])
-    lines.push(I.sayConnect(lang, { label: { kind: 'letter', value: topic === 'lower' ? L.toLowerCase() : L }, topic, params: { word: 'cat' } }, r));
+    lines.push(I.sayConnect(lang, { label: { kind: 'letter', value: topic === 'lower' ? L.toLowerCase() : L }, topic, params: { word: 'bear' } }, r));
   for (const g of COLORS) for (const w of COLORS) if (g !== w)
     lines.push(I.sayWrong(lang, { kind: 'dot', got: { nameKind: 'color', nameValue: g }, want: { nameKind: 'color', nameValue: w } }, r));
   for (const g of ANIMALS) for (const w of ANIMALS) if (g !== w)
@@ -507,9 +571,11 @@ eq(I.t('en', 'talk.colors', { color: 'red' }), 'Which one is red?', 'talk.colors
 eq(I.t('vi', 'talk.colors', { color: 'red' }), 'Cái nào màu đỏ nhỉ?', 'talk.colors vi');
 eq(I.t('en', 'talk.colors', {}), 'What colour is this?', 'talk.colors without colour');
 eq(I.t('en', 'talk.animals', { animal: 'duck' }), 'Who says quack quack? Show me!', 'talk.animals en: the clue, not the name');
-eq(I.t('vi', 'talk.animals', { animal: 'cat' }), 'Ai kêu meo meo? Bé chỉ cho Kiko nhé!', 'talk.animals vi');
+eq(I.t('vi', 'talk.animals', { animal: 'bear' }), 'Ai thích ăn mật ong? Bé chỉ cho Kiko nhé!', 'talk.animals vi');
 eq(I.t('en', 'talk.count', { n: 1, spot: 'flower' }), 'How many flowers are there?', 'talk.count always plural');
-eq(I.t('en', 'talk.count', { n: 4 }), 'How many dots are there?', 'talk.count never says the answer');
+eq(I.t('en', 'talk.count', { n: 4 }), 'How many can you count?', 'talk.count never says the answer');
+eq(I.t('en', 'talk.count', { n: 3, spot: 'balloon' }), 'How many balloons are there?', 'talk.count says the balloons it shows');
+eq(I.t('vi', 'talk.count', { n: 3, spot: 'balloon' }), 'Có mấy quả bóng bay nào?', 'talk.count vi balloons');
 eq(I.t('en', 'talk.lower', { letter: 'G', small: 'g' }), 'Where is small g? It goes with big G!', 'talk.lower');
 eq(I.t('en', 'talk.initial', { animal: 'frog', letter: 'F' }), 'Which letter does frog start with?', 'talk.initial en from animal');
 eq(I.t('en', 'talk.add', { a: 2, b: 3 }), 'What is 2 + 3?', 'talk.add');
@@ -521,13 +587,13 @@ eq(I.talkWrong('en', blob), 'It is blue! Good try!', 'talkWrong(choice)');
 eq(I.talkWrong('vi', { id: 'c1', thing: { kind: 'number', n: 7 }, value: 7 }), 'Là số bảy đó! Bé cố gắng lắm!', 'talkWrong number choice');
 eq(I.talkWrong('en', { thing: { kind: 'letter', text: 'g' } }), 'It is small letter g! Good try!', 'talkWrong small letter choice');
 eq(I.talkWrong('en', 'shape', 'oval'), 'It is an oval! Good try!', 'talkWrong an oval');
-eq(I.talkWrong('vi', 'animal', 'cat'), 'Là con mèo đó! Bé cố gắng lắm!', 'talkWrong animal vi');
+eq(I.talkWrong('vi', 'animal', 'deer'), 'Là con hươu đó! Bé cố gắng lắm!', 'talkWrong animal vi');
 eq(I.talkWrong('en', 'pic', 'umbrella'), 'It is an umbrella! Good try!', 'talkWrong picture');
-eq(I.talkWrong('en', 'color', null), 'Good try! Let’s keep drawing!', 'talkWrong without value');
-eq(V.match(['meo meo'], [{ id: 'a', words: I.choiceWords('vi', { thing: { kind: 'animal', animal: 'dog' } }) },
-  { id: 'b', words: I.choiceWords('vi', { thing: { kind: 'animal', animal: 'cat' } }) }]), 'b', 'vi child answers with the sound');
-eq(V.match(['xe buyt'], [{ id: 'a', words: I.words('vi', 'pic', 'bus') }, { id: 'b', words: I.words('vi', 'pic', 'tram') }]), 'a', 'vi picture said without diacritics');
-for (const t of TOPICS) for (const lang of I.langs) ok(clean(I.t(lang, 'talk.' + t, { animal: 'cat', spot: 'balloon', size: 'big', n: 4, a: 1, b: 2, letter: 'B', color: 'red', shape: 'star', parity: 'odd', word: 'cat' })), `${lang} talk.${t}`);
+eq(I.talkWrong('en', 'color', null), 'Good try! Let’s keep going!', 'talkWrong without value');
+eq(V.match(['hù hù'], [{ id: 'a', words: I.choiceWords('vi', { thing: { kind: 'animal', animal: 'bear' } }) },
+  { id: 'b', words: I.choiceWords('vi', { thing: { kind: 'animal', animal: 'owl' } }) }]), 'b', 'vi child answers with the sound');
+eq(V.match(['cai leu'], [{ id: 'a', words: I.words('vi', 'pic', 'tent') }, { id: 'b', words: I.words('vi', 'pic', 'cabin') }]), 'a', 'vi picture said without diacritics');
+for (const t of TOPICS) for (const lang of I.langs) ok(clean(I.t(lang, 'talk.' + t, { animal: 'bear', spot: 'balloon', size: 'big', n: 4, a: 1, b: 2, letter: 'B', color: 'red', shape: 'star', parity: 'odd', word: 'bear' })), `${lang} talk.${t}`);
 for (const lang of I.langs) for (const k of ['talk.count', 'talk.countAny', 'talk.initial', 'talk.add', 'talk.sub'])
   ok(!/\{(n|letter|ans|answer|num)\}/.test(I.raw(lang, k)), `${lang} ${k} does not speak the answer`);
 
@@ -584,18 +650,21 @@ eq(I.speech('en', 'B is for bus!'), 'bee is for bus!', 'en "B is for"');
 eq(I.speech('en', 'Now C!'), 'Now see!', 'en lone letter "Now C!"');
 eq(I.speech('en', 'A, then … B! Where is B?'), 'ay, then, bee! Where is bee?', 'en seq letters');
 eq(I.speech('en', 'Start at one! Where is two?'), 'Start at one! Where is two?', 'en numbers untouched');
-eq(I.speech('en', 'A new board! Let’s draw!'), 'A new board! Let’s draw!', '"A new" is an article, not a letter');
-eq(I.speech('en', 'Hi! I am Kiko the hedgehog.'), 'Hi! I am Kiko the hedgehog.', '"I am" untouched; en "Kiko" as written');
-eq(I.speech('en', 'What is it? … It’s a bus!'), 'What is it? It’s a bus!', 'ellipsis → pause');
+eq(I.speech('en', 'A new star map! Let’s join the stars!'), 'A new star map! Let’s join the stars!', '"A new" is an article, not a letter');
+eq(I.speech('en', 'Hi! I am Kiko the little fox.'), 'Hi! I am Kiko the little fox.', '"I am" untouched; en "Kiko" as written');
+eq(I.speech('en', 'Glim will help!'), 'Glim will help!', 'en "Glim" as written');
+eq(I.speech('en', 'What is it? … It’s a tent!'), 'What is it? It’s a tent!', 'ellipsis → pause');
 eq(I.speech('en', 'Big B has a little friend. Find small b!'), 'Big bee has a little friend. Find small bee!', 'en big/small letters');
-eq(I.speech('en', 'What is 2 + 3? Find the answer dot!'), 'What is 2 plus 3? Find the answer dot!', 'en plus');
+eq(I.speech('en', 'What is 2 + 3? Find the answer star!'), 'What is 2 plus 3? Find the answer star!', 'en plus');
 eq(I.speech('vi', 'Bé ơi, 7 − 2 bằng mấy?'), 'Bé ơi, 7 trừ 2 bằng mấy?', 'vi minus');
 eq(I.speech('vi', 'Giờ chữ C nè!'), 'Giờ chữ cờ nè!', 'vi phonics');
 eq(I.speech('vi', 'Ếch bắt đầu bằng chữ Ê!'), 'Ếch bắt đầu bằng chữ ê!', 'vi chữ Ê');
-eq(I.speech('vi', 'Mình là nhím Kiko. Kiko nè!'), 'Mình là nhím Ki Cô. Ki Cô nè!', 'vi "Kiko" → "Ki Cô"');
+eq(I.speech('vi', 'Mình là cáo Kiko. Kiko nè!'), 'Mình là cáo Ki Cô. Ki Cô nè!', 'vi "Kiko" → "Ki Cô"');
+eq(I.speech('vi', 'Đom đóm Glim đang chờ bé nè!'), 'Đom đóm Gờ Lim đang chờ bé nè!', 'vi "Glim" → "Gờ Lim"');
+ok(/Gờ Lim/.test(I.speech('vi', I.t('vi', 'ui.welcome'))), 'vi welcome speaks Glim as "Gờ Lim"');
 ok(/Ki Cô/.test(I.speech('vi', I.t('vi', 'ui.welcome'))) && !/Kiko/.test(I.speech('vi', I.t('vi', 'ui.welcome'))), 'vi welcome is spoken "Ki Cô"');
-ok(/Ki Cô/.test(I.speech('vi', I.t('vi', 'ui.title'))), 'vi title is spoken "Nhím Ki Cô"');
-eq(I.speech('en', I.t('en', 'ui.welcome')), 'Hi! I am Kiko the hedgehog. Let’s draw with chalk!', 'en welcome keeps "Kiko"');
+eq(I.speech('vi', I.t('vi', 'ui.title')), 'Cáo Ki Cô Nối Sao Trên Núi', 'vi title is spoken "Cáo Ki Cô"');
+eq(I.speech('en', I.t('en', 'ui.welcome')), 'Hi! I am Kiko the little fox. Let’s join the stars with Glim!', 'en welcome keeps "Kiko"');
 eq(V.spoken('vi', 'Chào bé! Mình là Kiko.'), 'Chào bé! Mình là Ki Cô.', 'Voice.spoken uses I18N.speech');
 eq(I.joinLines('en', 'Three!', 'Now four!'), 'Three! … Now four!', 'joinLines: count word + next prompt as one line');
 eq(I.speech('en', I.joinLines('en', 'Three!', 'Now four!')), 'Three! Now four!', 'joinLines speaks with a pause, no "…"');
@@ -993,8 +1062,8 @@ asyncTests.push((async function () {
   ok(Math.abs(E.spoken[E.spoken.length - 1].volume - 0.4) < 1e-9, 'utterance volume = setVolume');
   E.end(); await vv; V2.setVolume(1);
   // sayKey
-  const sk = V2.sayKey('p.animals', { animal: 'cat' }, { lang: 'vi' });
-  ok(/^Ai kêu meo meo\? (Bé tìm con mèo nhé!|Bé ơi, con mèo ở đâu nhỉ\? Bé nối tới đó nhé!|Là con mèo đó! Bé tìm nào!)$/.test(sk.text), 'sayKey renders the vi line: ' + sk.text);
+  const sk = V2.sayKey('p.animals', { animal: 'bear' }, { lang: 'vi' });
+  ok(/^Ai thích ăn mật ong\? (Bé tìm con gấu nhé!|Bé ơi, con gấu ở đâu nhỉ\? Bé nối tới đó nhé!|Là con gấu đó! Bé tìm nào!)$/.test(sk.text), 'sayKey renders the vi line: ' + sk.text);
   await wait(20); E.end(); await sk;
   // disabled → nothing spoken but logged
   V2.setEnabled(false);
@@ -1039,9 +1108,9 @@ asyncTests.push((async function () {
   eq(r1.id, 'r', 'listen resolves on a final match');
   ok(R.aborted, 'recognizer aborted after match');
   // interim match waits, then resolves
-  const pr2 = V2.listen({ lang: 'en', choices: ch('en', 'animal', ['cat', 'dog', 'frog']), timeoutMs: 2000 });
-  E.rec.onresult({ resultIndex: 0, results: [result(false, 'the doggy')] });
-  eq((await pr2).id, 'dog', 'interim match resolves after a short wait');
+  const pr2 = V2.listen({ lang: 'en', choices: ch('en', 'animal', ['bear', 'deer', 'frog']), timeoutMs: 2000 });
+  E.rec.onresult({ resultIndex: 0, results: [result(false, 'the little fawn')] });
+  eq((await pr2).id, 'deer', 'interim match resolves after a short wait');
   // a fresh recognizer per listen() (iOS hangs when one is reused)
   const r2a = E.rec;
   const pr3 = V2.listen({ lang: 'en', choices: colEn, timeoutMs: 2000 });

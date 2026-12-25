@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiko's Chalk Dots — KS.Pictures + KS.StarArt unit tests (character artist B). Run from the game folder root:
+// Kiko's Star Camp — KS.Pictures + KS.StarArt unit tests (character artist B). Run from the game folder root:
 //   node tests/unit/pictures.test.js      (exit 1 on any failure)
 'use strict';
 const assert = require('assert');
@@ -47,9 +47,9 @@ function each(fn) { for (const k of KINDS) for (const id of P.list(k)) for (cons
 test('exports', () => {
   assert.deepStrictEqual(J(KS.SHAPES), ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval']);
   assert.deepStrictEqual(J(KS.CAMP_ANIMALS), ['bear', 'owl', 'deer', 'squirrel', 'rabbit', 'frog', 'duck', 'bird']);
-  assert.ok(Array.isArray(KS.PART_NAMES) && KS.PART_NAMES.length >= 10 && KS.PART_NAMES.length <= 32);
+  assert.ok(Array.isArray(KS.PART_NAMES) && KS.PART_NAMES.length >= 10 && KS.PART_NAMES.length <= 48);
   assert.strictEqual(new Set(KS.PART_NAMES).size, KS.PART_NAMES.length, 'PART_NAMES unique');
-  for (const f of ['list', 'build', 'hit', 'validate', 'shapeD', 'animalIcon', 'simplify', 'validateOutline']) assert.strictEqual(typeof P[f], 'function');
+  for (const f of ['list', 'build', 'hit', 'validate', 'shapeD', 'animalIcon', 'simplify', 'validateOutline', 'validateAll']) assert.strictEqual(typeof P[f], 'function');
   assert.strictEqual(P.DOT_R, 28);
 });
 test('template counts per kind (DESIGN §4.2)', () => {
@@ -96,7 +96,7 @@ test('the safe tap point (cx, cy) hits that part — with and without the hit pa
   });
 });
 test('hit: empty canvas → null; pad catches near misses; smallest area wins', () => {
-  const bus = P.build('bus');
+  const bus = P.build('camper');
   assert.strictEqual(P.hit(bus, 590, 20, 0), null);
   assert.strictEqual(P.hit(bus, 590, 20, PAD), null);
   const wheels = bus.parts.find(p => p.id === 'wheels');   // one part, two ellipse pieces
@@ -118,9 +118,17 @@ test('parts templates: 3–4 named parts each, every PART_NAME is used, vehicles
   }
   for (const n of KS.PART_NAMES) assert.ok(used.has(n), 'unused part name ' + n);
   const alive = id => P.TEMPLATES[id].alive;
-  for (const id of ['bus', 'car', 'fire_truck', 'ice_cream', 'scooter', 'tram']) assert.strictEqual(alive(id), 'drive', id);
-  for (const id of ['house', 'shop', 'tree']) assert.strictEqual(alive(id), 'glow', id);
-  for (const id of ['balloon', 'kite', 'toy_boat']) assert.strictEqual(alive(id), 'float', id);
+  // DESIGN §0: the camping set and its alive kinds; the city-only pictures are gone from the parts ORDER
+  const WANT = { tent: 'glow', mountain: 'glow', pennant: 'fly', camper: 'drive', cabin: 'glow', canoe: 'float', sailboat: 'float',
+    balloon: 'float', kite: 'float', lantern: 'float', backpack: 'hop', fish: 'hop', pine: 'glow', campfire: 'glow', mug: 'glow' };
+  assert.deepStrictEqual(J(P.list("parts").slice().sort()), Object.keys(WANT).sort());
+  for (const id of Object.keys(WANT)) { assert.strictEqual(alive(id), WANT[id], id); assert.strictEqual(P.TEMPLATES[id].name, id, id + ' name = id'); }
+  for (const id of ['bus', 'taxi', 'firetruck', 'fire_truck', 'icecream', 'ice_cream', 'scooter', 'tram', 'shop', 'house', 'tree', 'partyhat', 'party_hat', 'cone', 'pizza', 'car'])
+    assert.ok(!P.list('parts').includes(id), 'city picture ' + id + ' still in the parts ORDER');
+  const warm = P.list('parts').filter(id => P.TEMPLATES[id].warmUp).sort();
+  assert.deepStrictEqual(J(warm), ["mountain", "pennant", "tent"]);
+  for (const id of warm) assert.strictEqual(P.TEMPLATES[id].minDots, 3, id + ' warm-up minDots');
+  for (const id of P.list('parts')) for (const p of P.build(id).parts) assert.ok(/^#[0-9A-Fa-f]{6}$/.test(p.vivid || ''), id + '/' + p.id + ' vivid');
 });
 test('paint dots: every part of every picture holds a 28-px disc at (cx, cy) on itself; parts pictures keep deco out of it', () => {
   each((k, id, o, pic) => {
@@ -133,22 +141,22 @@ test('paint dots: every part of every picture holds a 28-px disc at (cx, cy) on 
     }
   });
   // validate() catches a disc that leaves the part and deco that covers a dot
-  const bus = J(P.build('bus')); const roof = bus.parts.find(p => p.id === 'roof'); roof.cy = 84;
+  const bus = J(P.build('camper')); const roof = bus.parts.find(p => p.id === 'roof'); roof.cy = 112;
   assert.ok(/dot disc/.test(P.validate(bus) || ''), 'disc leaves the roof');
-  const bus2 = P.build('bus'); const body = bus2.parts.find(p => p.id === 'body');
-  bus2.parts = bus2.parts.map(p => p.id === 'body' ? Object.assign({}, p, { cx: 120, cy: 212 }) : p);   // onto a window
-  assert.ok(/deco/.test(P.validate(bus2) || ''), 'a window covers the dot: ' + P.validate(bus2)); void body;
+  const bus2 = P.build('camper'); const body = bus2.parts.find(p => p.id === 'body');
+  bus2.parts = bus2.parts.map(p => p.id === 'body' ? Object.assign({}, p, { cx: 200, cy: 240 }) : p);   // onto the side stripe
+  assert.ok(/deco/.test(P.validate(bus2) || ''), 'the stripe covers the dot: ' + P.validate(bus2)); void body;
 });
 test('scene alive: a strict majority of birds flies, everything else hops', () => {
   for (const id of P.list('scene')) {
     assert.strictEqual(P.build(id, { animals: ['bird'] }).alive, 'fly');
-    assert.strictEqual(P.build(id, { animals: ['bird', 'bird', 'cat'] }).alive, 'fly');
-    assert.strictEqual(P.build(id, { animals: ['bird', 'cat'] }).alive, 'hop');
-    assert.strictEqual(P.build(id, { animals: ['cat', 'frog', 'duck', 'bird'] }).alive, 'hop');
+    assert.strictEqual(P.build(id, { animals: ['bird', 'bird', 'bear'] }).alive, 'fly');
+    assert.strictEqual(P.build(id, { animals: ['bird', 'owl'] }).alive, 'hop');
+    assert.strictEqual(P.build(id, { animals: ['deer', 'frog', 'duck', 'bird'] }).alive, 'hop');
     assert.strictEqual(P.build(id, { animals: ['bird', 'bird'], sizes: ['big', 'small'] }).alive, 'fly');
   }
 });
-test('animal icons: every city animal, readable size, one part', () => {
+test('animal icons: every camp animal (bear, owl, deer … bird), readable size, one part', () => {
   for (const a of KS.CAMP_ANIMALS) {
     const ic = P.animalIcon(a);
     assert.strictEqual(ic.parts.length, 1);
@@ -214,13 +222,13 @@ test('labels: text, nameKind from opt.kind, numbers as numbers, r ≥ 52', () =>
   }
 });
 test('validate catches broken pics', () => {
-  const pic = J(P.build('bus'));
+  const pic = J(P.build('camper'));
   assert.strictEqual(P.validate(null), 'no parts');
   const a = J(pic); a.parts[0].def = 'blue'; assert.ok(P.validate(a));
   const b = J(pic); b.parts[0].cx = 2; b.parts[0].cy = 2; assert.ok(P.validate(b));
   const c = J(pic); c.parts[1].id = c.parts[0].id; assert.ok(P.validate(c));
   const e = J(pic); e.alive = 'swim'; assert.ok(P.validate(e), 'sea alive kinds are gone');
-  const d = J(P.build('park_bench', { animals: ['cat', 'dog'] })); d.parts[1].hit = d.parts[0].hit; d.parts[1].cx = d.parts[0].cx; d.parts[1].cy = d.parts[0].cy;
+  const d = J(P.build('park_bench', { animals: ['bear', 'owl'] })); d.parts[1].hit = d.parts[0].hit; d.parts[1].cx = d.parts[0].cx; d.parts[1].cy = d.parts[0].cy;
   assert.ok(P.validate(d));
 });
 test('random opts: 3000 random builds of every kind validate', () => {
@@ -236,6 +244,13 @@ test('random opts: 3000 random builds of every kind validate', () => {
     const r = P.validate(P.build(id, o)); assert.strictEqual(r, null, id + ' ' + JSON.stringify(o) + ': ' + r); n++;
   }
   assert.strictEqual(n, 3000);
+});
+test('validateAll: every parts template, outline and all 8 camp animals pass the self-check', () => {
+  assert.deepStrictEqual(J(P.validateAll()), []);
+  for (const a of KS.CAMP_ANIMALS) for (const id of P.list('scene')) {
+    const pic = P.build(id, { animals: [a] });
+    assert.strictEqual(pic.parts[0].nameValue, a); assert.strictEqual(P.validate(pic), null, a + ' in ' + id);
+  }
 });
 test('loads in plain node with global (no window)', () => {
   const g = global; delete g.KS;
@@ -337,8 +352,8 @@ test('every simplification N = 3 … min(10, len) stays simple, clockwise, ≥ 9
   }
 });
 test('validate catches broken outlines', () => {
-  const base = J(P.build('bus')), why = o => { const p = J(base); Object.assign(p, o); return P.validate(p) || ''; };
-  assert.strictEqual(P.validate(P.build('bus')), null);
+  const base = J(P.build('camper')), why = o => { const p = J(base); Object.assign(p, o); return P.validate(p) || ''; };
+  assert.strictEqual(P.validate(P.build('camper')), null);
   assert.ok(/voice name/.test(why({ name: undefined })));
   assert.ok(/no outline/.test(why({ outline: undefined })));
   assert.ok(/vertices/.test(why({ outline: base.outline.slice(0, 8) })), 'too few');
@@ -346,9 +361,9 @@ test('validate catches broken outlines', () => {
   { const o = J(base.outline); o[1] = [o[0][0] + 50, o[0][1]]; assert.ok(/apart/.test(why({ outline: o }))); }
   assert.ok(/clockwise/.test(why({ outline: J(base.outline).reverse() })));
   { const o = J(base.outline); const t = o[3]; o[3] = o[6]; o[6] = t; assert.ok(/simple|apart|clockwise|edge|silhouette/.test(why({ outline: o })), why({ outline: o })); }
-  { const o = J(base.outline); o[6] = [300, 210]; assert.ok(/silhouette/.test(why({ outline: o })), 'a vertex deep inside the bus: ' + why({ outline: o })); }
-  const house = J(P.build('house')); house.outline[0] = [300, 200];
-  assert.ok(P.validate(house), 'house apex moved inside');
+  { const o = J(base.outline); o[6] = [220, 250]; assert.ok(/silhouette/.test(why({ outline: o })), 'a vertex deep inside the camper: ' + why({ outline: o })); }
+  const house = J(P.build('cabin')); house.outline[0] = [300, 200];
+  assert.ok(P.validate(house), 'cabin apex moved inside');
 });
 
 // ---------------------------------------------------------------- StarArt (headless: API + a recording fake context)
@@ -367,14 +382,14 @@ test('star_art loads headless (no DOM) and exposes the API', () => {
   for (const f of ['drawBoard', 'drawWipe', 'wipeEdge', 'drawDot', 'drawChalkLine', 'drawLiveLine', 'drawChalk', 'drawReveal', 'drawDust', 'clearCache'])
     assert.strictEqual(typeof S.StarArt[f], 'function', f);
   assert.strictEqual(S.StarArt.DOT_R, 34);
-  assert.strictEqual(S.StarArt.CHALK, '#F4F1E8');
-  assert.strictEqual(S.StarArt.BOARD, '#2B3236');
+  assert.strictEqual(S.StarArt.CHALK, '#FFF8E4');   // the star-thread core cream
+  assert.strictEqual(S.StarArt.BOARD, '#28305C');   // the indigo felt star map
 });
 test('star_art draws every label kind × state on a fake context without a DOM', () => {
   const S = load(['pictures.js', 'paint_art.js', 'star_art.js']), C = S.StarArt;
   const labels = [null, { kind: 'plain' }, { kind: 'color', value: 'red' }, { kind: 'shape', value: 'star' }, { kind: 'shape', value: 'heart', color: 'blue', size: 'big' },
     { kind: 'shape', value: 'circle', size: 'small' }, { kind: 'number', value: 4, pips: true }, { kind: 'number', value: 12 }, { kind: 'letter', value: 'B' },
-    { kind: 'animal', value: 'cat' }, { kind: 'sum', a: 3, b: 4, op: '+' }];
+    { kind: 'animal', value: 'bear' }, { kind: 'animal', value: 'owl' }, { kind: 'animal', value: 'deer' }, { kind: 'sum', a: 3, b: 4, op: '+' }];
   const states = ['future', 'active', 'decoy', 'done', 'pen', 'gone'];
   for (const l of labels) for (const st of states) for (const o of [{}, { mode: 'seq' }, { pop: 0.4, jig: -0.1, glow: 1, alpha: 0.5, time: 1.2 }]) {
     const ctx = fakeCtx(); C.drawDot(ctx, 100, 100, l, st, o);
@@ -395,9 +410,9 @@ test('star_art draws every label kind × state on a fake context without a DOM',
   assert.ok(C.wipeEdge(box, 0) < box.x && C.wipeEdge(box, 1) > box.x + box.w, 'the wipe crosses the whole board');
   for (const t of [0, 0.3, 1]) { ctx = fakeCtx(); C.drawChalkLine(ctx, 0, 0, 200, 100, t, { seed: 3 }); assert.ok(t ? ctx.calls.n > 0 : ctx.calls.n === 0); }
   ctx = fakeCtx(); C.drawLiveLine(ctx, 0, 0, 300, 40, {}); assert.ok(ctx.calls.n > 0);
-  ctx = fakeCtx(); C.drawChalk(ctx, 10, 10, 0.3, { press: 1 }); assert.ok(ctx.calls.n > 0);
+  for (const a of [0, 0.3, Math.PI, -2]) { ctx = fakeCtx(); C.drawChalk(ctx, 10, 10, a, { press: 1, time: 0.4 }); assert.ok(ctx.calls.n > 0); }   // Glim
   ctx = fakeCtx(); C.drawDust(ctx, 10, 10, 20, 0.7); assert.ok(ctx.calls.n > 0);
-  const pic = S.Pictures.build('bus'), st = {}; pic.parts.forEach(p => { st[p.id] = { color: p.def, t: 1 }; });
+  const pic = S.Pictures.build('camper'), st = {}; pic.parts.forEach(p => { st[p.id] = { color: p.def, t: 1 }; });
   for (const u of [0.3, 1]) { ctx = fakeCtx(); C.drawReveal(ctx, pic, st, u, { time: 0 }); assert.ok(ctx.calls.n > 0); }
   ctx = fakeCtx(); S.PaintArt.drawPicture(ctx, pic, st, { chalkRim: true, time: 0 }); assert.ok(ctx.calls.n > 0);
 });

@@ -1,13 +1,13 @@
 {
-  "name": "Kiko's Chalk Dots · Cáo Kiko Nối Chấm Phấn",
-  "short_name": "Kiko's Dots",
-  "description": "Connect the chalk dots with Kiko the little hedgehog: colours, shapes, counting, letters, city animals. English & Vietnamese.",
+  "name": "Kiko's Star Camp · Cáo Kiko Nối Sao Trên Núi",
+  "short_name": "Kiko's Stars",
+  "description": "Join the stars with Kiko the baby fox at a mountain camp: colours, shapes, counting, letters, forest animals. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#2B3236",
-  "theme_color": "#2B3236",
+  "background_color": "#28305C",
+  "theme_color": "#28305C",
   "icons": [
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

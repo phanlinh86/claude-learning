@@ -1,12 +1,12 @@
-// Kiko's Chalk Dots: café-street environment recipe + preview scenes + seam test (Playwright + canvas).
+// Kiko's Star Camp: mountain-campsite environment recipe + preview scenes + seam test (Playwright + canvas).
 // Run after tools/art_env.js:   node tools/env_scenes.js [filter]
 // Writes docs/art/env_<1556x720|960x720|720x1556>_<mood>.png, docs/art/env_seams.png, docs/art/env_particles.png.
 //
 // RECIPE (render.js reproduces it; copy envLayout() + tileXs() verbatim — pure, no DOM, no requires):
-//   L = envLayout(W, H, groundY)          (groundY = world.layout.groundY = the line Kiko / the board's A-frame legs stand on)
-//   L.wallY = groundY − L.band            (where the café walls meet the cobbles: the back edge of the sidewalk)
+//   L = envLayout(W, H, groundY)          (groundY = world.layout.groundY = the line Kiko / the star map's poles stand on)
+//   L.wallY = groundY − L.band            (where the camp's near shore meets the meadow tile: the back edge of the meadow)
 //   1 sky   : vertical linear gradient SKY[m][0] (y 0) → SKY[m][1] (y = L.wallY), fill the whole screen.
-//             sunset: then a second gradient SKY_LILAC (#B58FC4) alpha ambient.skyLilac (≈0.55) at y 0 → alpha 0 at
+//             sunset: then a second gradient SKY_LILAC (#B190C6) alpha ambient.skyLilac (≈0.55) at y 0 → alpha 0 at
 //             y = 0.45·wallY (source-over).
 //   2 stars : (night, ambient.stars) small twinkling particles/star.svg (6–14 px) in the top 45 % of the screen.
 //   3 sun / moon: L.sun = {x, y, s} per mood: drawImage(sun.svg, x − s/2, y − s/2, s, s) alpha ambient.sun;
@@ -15,14 +15,14 @@
 //   4 clouds: cloud_a / cloud_b (320×140, k = L.cloudK) at L.clouds[i] = {x (fraction of W), y (px), v 'a'|'b'};
 //             alpha ambient.clouds × CLOUD_ALPHA[m]; drift slowly (+6 px/s, wrap at W + 320k). Night: skip.
 //   5 far   : tile far_m   (L.far.w × L.far.h) at x ∈ tileXs(L.far.x0, L.far.w, W), top y = L.far.y
-//             (far base vb 720 lands at wallY + 30·kf, hidden behind the cafés). Parallax optional: x0 −= camX·0.15.
-//   6 mid   : tile far → mid_m  (L.mid ...): café bases (vb y 290) land at wallY + 3.          Parallax: camX·0.5.
+//             (far base vb 720 lands at wallY + 30·kf, hidden behind the woods). Parallax optional: x0 −= camX·0.15.
+//   6 mid   : tile far → mid_m  (L.mid ...): camp bases (vb y 290) land at wallY + 3.          Parallax: camX·0.5.
 //   7 ground: tile ground_m (L.ground ...): vb y 0 = wallY, vb y 150 = groundY; then
-//             fillRect(0, L.ground.fillY, W, H − fillY) with ROAD[m] when the screen is taller than the tile.
-//   8 night lamps (ambient.lamps 0..1): for every lamp head in L.lamps(W) (mid tiles × MID_LAMPS):
+//             fillRect(0, L.ground.fillY, W, H − fillY) with ROAD[m] (= deep meadow) when the screen is taller than the tile.
+//   8 camp glows (ambient.lamps 0..1): for every glow head in L.lamps(W) (mid tiles × MID_LAMPS = campfire + 2 lanterns):
 //             globalCompositeOperation 'lighter', alpha 0.55·lamps: glow.svg centred on the head, size 150·km;
-//             plus a light pool on the paving: glow.svg squashed, centre (lampX, wallY + 0.35·(groundY − wallY)),
-//             w 220·km, h 60·km, alpha 0.45·lamps. Restore 'source-over'. (the mid SVG already bakes a small halo)
+//             plus a light pool on the meadow: glow.svg squashed, centre (lampX, wallY + 0.35·(groundY − wallY)),
+//             w 220·km, h 60·km, alpha 0.45·lamps. Restore 'source-over'. (the mid SVG already bakes small halos, lit tents and the flames)
 //   Every layer is uniformly scaled (k) so KS.Assets.exact(name, round(w·rs), round(h·rs)) can pre-render it once.
 //   Mood crossfade: draw both moods' layer stacks with alpha (1 − mix) / mix, or crossfade per layer (geometry is
 //   identical in all moods, only colours change, so a per-layer crossfade looks clean).
@@ -32,15 +32,15 @@ const path = require('path');
 
 // sun / moon placement per mood: x = fx·W, y = fy·wallY, size s = SUN_SIZE·k (k = 1 landscape, 0.9 portrait)
 const SUN_POS = {
-  morning: { fx: 0.13, fy: 0.36, sun: 1, moon: 0 },     // low at the left, just over the skyline (Kiko's column)
+  morning: { fx: 0.16, fy: 0.34, sun: 1, moon: 0 },     // low at the left, rising over the ridges (Kiko's column)
   noon: { fx: 0.66, fy: 0.13, sun: 1, moon: 0 },        // high, a bit right of the centre (top of the board)
-  sunset: { fx: 0.89, fy: 0.38, sun: 1, moon: 0 },      // low at the right, sinking behind the towers
+  sunset: { fx: 0.89, fy: 0.38, sun: 1, moon: 0 },      // low at the right, sinking behind the ridges
   night: { fx: 0.84, fy: 0.24, sun: 0, moon: 1 },       // moon upper right, below the HUD
 };
-// portrait: the board covers the middle of the sky, so the low sun sits in the sky gap between the board and the roofs
-// (y = wallY − dy) and the high sun / moon peeks out top-left above the speech bubble (y = top px).
+// portrait: the star map covers the sky and the ridges reach right up to its bottom edge, so a low sun (y = wallY − dy)
+// would hide behind the mountains; every sun / moon peeks out at the top above the speech bubble (y = top px).
 const SUN_POS_PORT = {
-  morning: { fx: 0.18, dy: 430 }, noon: { fx: 0.2, top: 58 }, sunset: { fx: 0.82, dy: 420 }, night: { fx: 0.2, top: 60 },
+  morning: { fx: 0.2, top: 60 }, noon: { fx: 0.2, top: 58 }, sunset: { fx: 0.44, top: 58 }, night: { fx: 0.2, top: 60 },
 };
 const CLOUD_ALPHA = { morning: 0.75, noon: 1, sunset: 0.6, night: 0 };
 
@@ -56,8 +56,7 @@ function envLayout(W, H, groundY) {
   const kf = portrait ? 1.3 : 0.84;                           // far: landscape kept low so the sky stays open
   const cx = W / 2;
   const far = { k: kf, w: 1200 * kf, h: 720 * kf, x0: cx - 600 * kf, y: wallY + 30 * kf - 720 * kf };
-  // portrait: shift the row so one lamp stands at 0.72·W (lamps are 600·km apart ≈ one screen width, otherwise both
-  // would sit on the screen edges)
+  // portrait: the row is shifted so vb x ≈ −130…470 shows (sage tent, campfire, signpost, a lantern) below the star map
   const mid = { k: km, w: 1200 * km, h: 300 * km, x0: portrait ? 0.72 * W - 300 * km : cx - 600 * km, y: wallY + 3 - 290 * km };
   const ground = { k: kg, w: 1200 * kg, h: 260 * kg, x0: cx - 600 * kg, y: groundY - 150 * kg };
   ground.fillY = ground.y + 258 * kg;
@@ -72,7 +71,7 @@ function envLayout(W, H, groundY) {
     const p = SUN_POS_PORT[m]; return { x: p.fx * W, y: p.top != null ? p.top : wallY - p.dy, s };
   };
   const lamps = (Wd = W) => {
-    const out = [], LAMPS = [{ x: 300, y: 62 }, { x: 900, y: 62 }];      // = art_env.js MID_LAMPS
+    const out = [], LAMPS = [{ x: 330, y: 258 }, { x: 40, y: 214 }, { x: 925, y: 214 }];   // = art_env.js MID_LAMPS (campfire, 2 lanterns)
     for (const tx of tileXs(mid.x0, mid.w, Wd)) for (const l of LAMPS) { const x = tx + l.x * km; if (x > -100 && x < Wd + 100) out.push({ x, y: mid.y + l.y * km }); }
     return out;
   };
@@ -144,33 +143,34 @@ function pageScene({ mood, W, H, L, U, src, sky, lilac, road, dots, sunP, lamps,
       }
       g.restore();
     }
-    // ---- placeholders: bubble, HUD, chalkboard, Kiko
+    // ---- placeholders: bubble, HUD, star map, Kiko
     const rr = (x, y, w, h, r, fill, st, lw = 4) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); if (st) { g.lineWidth = lw; g.strokeStyle = st; g.stroke(); } };
     rr(U.bubble.x, U.bubble.y, U.bubble.w, U.bubble.h, 26, 'rgba(255,255,255,0.93)');
     rr(W - 160, 16, 144, 64, 20, 'rgba(255,255,255,0.9)');
-    // placeholder chalkboard on an A-frame (DESIGN §3): centred, ≈ 60 % of the width in landscape
+    // placeholder star map (DESIGN §0): indigo felt banner on two wooden poles, centred, ≈ 60 % of the width in landscape
     let cv = U.canvas;
     if (!U.portrait) { const bw = W * 0.6, bh = Math.min(bw / 1.5, U.groundY - 70 - (U.bubble.y + U.bubble.h + 30)); cv = { x: (W - bh * 1.5) / 2, y: U.bubble.y + U.bubble.h + 30, w: bh * 1.5, h: bh }; }
     const F = Math.max(14, cv.w * 0.03);
-    g.lineWidth = Math.max(10, F * 0.8); g.strokeStyle = '#8C5A30'; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(cv.x + cv.w * 0.12, cv.y + cv.h); g.lineTo(cv.x + cv.w * 0.04, U.groundY); g.moveTo(cv.x + cv.w * 0.88, cv.y + cv.h); g.lineTo(cv.x + cv.w * 0.96, U.groundY); g.stroke();
-    if (night) { const R0 = Math.max(cv.w, cv.h) * 0.8, rg = g.createRadialGradient(cv.x + cv.w / 2, cv.y + cv.h * 0.3, 10, cv.x + cv.w / 2, cv.y + cv.h * 0.3, R0); rg.addColorStop(0, 'rgba(255,217,138,0.3)'); rg.addColorStop(1, 'rgba(255,217,138,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); }
-    g.save(); g.globalAlpha = 0.25; g.fillStyle = '#223'; g.beginPath(); g.roundRect(cv.x - F + 6, cv.y - F + 10, cv.w + 2 * F, cv.h + 2 * F, 16); g.fill(); g.restore();
-    rr(cv.x - F, cv.y - F, cv.w + 2 * F, cv.h + 2 * F, 14, '#B9824F', '#8C5A30', 4);
-    rr(cv.x - F * 0.45, cv.y - F * 0.45, cv.w + F * 0.9, cv.h + F * 0.9, 8, '#D9A574');
-    rr(cv.x, cv.y, cv.w, cv.h, 6, '#2B3236', '#1E2427', 3);
-    g.fillStyle = 'rgba(255,255,255,0.05)'; g.beginPath(); g.ellipse(cv.x + cv.w * 0.3, cv.y + cv.h * 0.35, cv.w * 0.2, cv.h * 0.12, -0.3, 0, 7); g.fill();
-    rr(cv.x - F * 0.6, cv.y + cv.h + F * 0.3, cv.w + F * 1.2, F * 0.7, 4, '#8C5A30');
-    // sample: chalk lines + answer-colour dots
+    g.lineWidth = Math.max(9, F * 0.6); g.strokeStyle = '#8C5A30'; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cv.x - F * 0.4, cv.y - F * 1.6); g.lineTo(cv.x - F * 0.4, U.groundY); g.moveTo(cv.x + cv.w + F * 0.4, cv.y - F * 1.6); g.lineTo(cv.x + cv.w + F * 0.4, U.groundY); g.stroke();
+    if (night) { const R0 = Math.max(cv.w, cv.h) * 0.8, rg = g.createRadialGradient(cv.x + cv.w / 2, cv.y + cv.h * 0.3, 10, cv.x + cv.w / 2, cv.y + cv.h * 0.3, R0); rg.addColorStop(0, 'rgba(255,217,138,0.22)'); rg.addColorStop(1, 'rgba(255,217,138,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); }
+    g.save(); g.globalAlpha = 0.22; g.fillStyle = '#223'; g.beginPath(); g.roundRect(cv.x + 6, cv.y + 10, cv.w, cv.h, 10); g.fill(); g.restore();
+    rr(cv.x, cv.y, cv.w, cv.h, 10, '#28305C', '#1C2246', 3);
+    g.save(); g.setLineDash([12, 9]); g.lineWidth = 3; g.strokeStyle = '#EDE3C8'; g.beginPath(); g.roundRect(cv.x + 10, cv.y + 10, cv.w - 20, cv.h - 20, 6); g.stroke(); g.restore();
+    rr(cv.x - F * 0.8, cv.y - F * 0.5, cv.w + F * 1.6, F * 0.7, F * 0.35, '#B9824F', '#8C5A30', 2);
+    rr(cv.x - F * 0.8, cv.y + cv.h - F * 0.2, cv.w + F * 1.6, F * 0.7, F * 0.35, '#B9824F', '#8C5A30', 2);
+    // sample: star-threads + answer-colour star dots
     const s2 = cv.h / 400, ox = cv.x + cv.w / 2 - 300 * s2, oy = cv.y;
     const pts = [[150, 110], [430, 90], [500, 280], [200, 310]];
-    g.strokeStyle = '#F4F1E8'; g.lineWidth = 9 * s2; g.lineCap = 'round'; g.globalAlpha = 0.85;
-    g.beginPath(); g.moveTo(ox + pts[0][0] * s2, oy + pts[0][1] * s2); g.lineTo(ox + pts[1][0] * s2, oy + pts[1][1] * s2); g.lineTo(ox + pts[2][0] * s2, oy + pts[2][1] * s2); g.stroke(); g.globalAlpha = 1;
-    const cdot = (x, y, col) => { g.beginPath(); g.arc(ox + x * s2, oy + y * s2, 34 * s2, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 5 * s2; g.strokeStyle = '#F4F1E8'; g.stroke(); };
+    g.lineCap = 'round';
+    for (const [lw, col] of [[18, 'rgba(255,232,160,0.30)'], [9, 'rgba(255,240,190,0.65)'], [4, '#FFF8E4']]) {
+      g.strokeStyle = col; g.lineWidth = lw * s2; g.beginPath(); g.moveTo(ox + pts[0][0] * s2, oy + pts[0][1] * s2); g.lineTo(ox + pts[1][0] * s2, oy + pts[1][1] * s2); g.lineTo(ox + pts[2][0] * s2, oy + pts[2][1] * s2); g.stroke();
+    }
+    const cdot = (x, y, col) => { g.beginPath(); g.arc(ox + x * s2, oy + y * s2, 34 * s2, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 5 * s2; g.strokeStyle = '#FFF6DC'; g.stroke(); };
     cdot(pts[2][0], pts[2][1], dots[0]); cdot(pts[3][0], pts[3][1], dots[1]); cdot(320, 210, dots[2]);
-    for (const p of pts.slice(0, 2)) { g.beginPath(); g.arc(ox + p[0] * s2, oy + p[1] * s2, 12 * s2, 0, 7); g.fillStyle = '#F4F1E8'; g.fill(); }
-    const n = U.kiko; g.beginPath(); g.ellipse(n.x, n.y - n.h * 0.38, n.h * 0.34, n.h * 0.38, 0, 0, 7); g.fillStyle = '#9A6A4A'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#553624'; g.stroke();
-    g.beginPath(); g.ellipse(n.x, n.y - n.h * 0.22, n.h * 0.2, n.h * 0.18, 0, 0, 7); g.fillStyle = '#F3E3C8'; g.fill();
+    for (const p of pts.slice(0, 2)) { g.beginPath(); g.arc(ox + p[0] * s2, oy + p[1] * s2, 12 * s2, 0, 7); g.fillStyle = '#FFF6DC'; g.fill(); }
+    const n = U.kiko; g.beginPath(); g.ellipse(n.x, n.y - n.h * 0.38, n.h * 0.34, n.h * 0.38, 0, 0, 7); g.fillStyle = '#B9653F'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#5E2E1D'; g.stroke();
+    g.beginPath(); g.ellipse(n.x, n.y - n.h * 0.22, n.h * 0.2, n.h * 0.18, 0, 0, 7); g.fillStyle = '#F7E8D2'; g.fill();
     // a few particles
     const pk = { morning: ['mote', 'mote', 'sparkle'], noon: ['petal', 'sparkle', 'petal'], sunset: ['leaf_a', 'leaf_b', 'mote'], night: ['firefly', 'firefly', 'star'] }[mood];
     for (let i = 0; i < 12; i++) { const p = im['particles/' + (i % 4 === 3 ? 'dust' : pk[i % 3])], s = 16 + (i % 4) * 5, x = (i * 0.618 % 1) * W, y = 150 + ((i * 0.37) % 1) * (L.wallY - 120); g.drawImage(p, x, y, s, s); }

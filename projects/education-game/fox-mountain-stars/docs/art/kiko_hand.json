@@ -1,48 +1,48 @@
 {
- "_about": "Tobi's right (near) paw grip point per frame, [x, y] in the 0 0 300 300 viewBox (feet anchor 150,292). '_angle' = suggested chalk direction in degrees, canvas convention (0 = pointing right, -90 = up), from the grip towards the chalk tip. full_wave already has its own chalk (held in the other paw across the chest); its entry is the waving paw.",
+ "_about": "Kiko's right (near) paw grip point per frame, [x, y] in the 0 0 300 300 viewBox (feet anchor 150,292): where Glim the firefly hovers / is guided from. '_angle' = suggested direction in degrees, canvas convention (0 = pointing right, -90 = up), from the grip outwards. full_wave holds a lantern in the other paw (in the SVG); its entry is the waving paw.",
  "idle": [
-  213,
-  238
+  219,
+  248
  ],
  "blink": [
-  213,
-  238
+  219,
+  248
  ],
  "talk": [
-  220,
-  235
+  226,
+  245
  ],
  "happy": [
-  230,
-  227
+  236,
+  237
  ],
  "cheer": [
-  227,
-  166
+  235,
+  170
  ],
  "think": [
-  206,
-  170
+  220,
+  180
  ],
  "oops": [
-  236,
-  220
+  242,
+  230
  ],
  "wave": [
-  235,
-  171
+  249,
+  182
  ],
  "paint": [
-  244,
-  190
+  250,
+  200
  ],
  "point": [
-  236,
-  170
+  242,
+  180
  ],
  "full_wave": [
-  235,
-  171
+  249,
+  182
  ],
  "_angle": {
   "idle": -62,

@@ -1,4 +1,4 @@
-/* Kiko Paints the City — KS.PaintArt (character artist B), DESIGN §3 / §4.2. Everything here is drawn by code on a 2D canvas.
+/* Kiko's Star Camp — KS.PaintArt (character artist B; kept from Kiki Paints the City), DESIGN §3 / §4.2. Everything here is drawn by code on a 2D canvas.
  *
  *   drawCanvasFrame(ctx, box, opt)       the wooden easel board: warm wood frame with grain, two brass clips, a ledge, easel
  *                                        legs down to the sidewalk, a clip-lamp on top; box = {x, y, w, h} (= layout.canvas
@@ -12,8 +12,10 @@
  *       highlight upper-left + shade lower-right) → glow rims (gold halo + pulsing dashed gold outline) → paint dots (on parts
  *       with t < 0.5: a wobbly splotch r 24 at (cx, cy), 3 px white rim, 2 px navy hairline, 2 satellite drops; scales in with
  *       dotPop (overshoot), jiggles with dotJig, fades out as the fill passes t 0 → 0.5) → deco → label text → sparkles.
- *       opt {time (s), alpha, chalkRim (true | rim px, default 6: a white chalk rim outside the silhouette, for the dark
- *       chalkboard), under (false → skip pic.under ground strips / shadows)}
+ *       opt {time (s), alpha, chalkRim (true | rim px, default 6: a soft cream rim + warm glow outside the silhouette so
+ *       the picture pops on the indigo star map), under (false → skip pic.under ground strips / shadows)}
+ *       Animal icons (drawIcon 'animal') come from KS.Pictures.animalIcon, so every CAMP_ANIMAL (bear, owl, deer,
+ *       squirrel, rabbit, frog, duck, bird) draws through it.
  *   drawPaintShell(ctx, color, r, opt)   a PAINT CAN (name kept): silver tin, wire handle, a thick paint blob bulging out of the
  *                                        top, a drip down the front; origin = centre, ≈ 2r wide;
  *                                        opt {lift 0..1, wob px, glow 0..1, selected bool|0..1, dim bool|0..1, time}
@@ -184,8 +186,8 @@
     for (var i = 0; i < 8; i++) { var q = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4; if (i) ctx.lineTo(Math.cos(an) * q, Math.sin(an) * q); else ctx.moveTo(q, 0); }
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
-  /** Kiko's Chalk Dots: a white chalk rim (≈ 6 px) outside the whole silhouette so the picture pops off the dark board —
-   *  a dusty halo, the rim, then board-coloured grain gaps (the inner half is covered by the fills drawn after it). */
+  /** Kiko's Star Camp: a soft cream rim (≈ 6 px) outside the whole silhouette so the picture pops off the indigo felt —
+   *  a wide warm glow, a soft halo, then the rim (the inner half is covered by the fills drawn after it). */
   function drawChalkRim(ctx, parts, S, rimOpt) {
     var w = typeof rimOpt === 'number' ? rimOpt : 6, base = LW * 2;
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -196,12 +198,10 @@
         if (wob) { ctx.save(); ctx.translate(wob, 0); fn(path); ctx.restore(); } else fn(path);
       }
     }
-    ctx.lineWidth = base + w * 2 + 10; ctx.strokeStyle = 'rgba(244,241,232,0.16)'; each(function (q) { ctx.stroke(q); });
-    ctx.lineWidth = base + w * 2; ctx.strokeStyle = 'rgba(244,241,232,0.95)'; each(function (q) { ctx.stroke(q); });
-    if (ctx.setLineDash) {
-      ctx.setLineDash([1.5, 4, 2.5, 7]); ctx.lineWidth = base + w * 2 - 2; ctx.strokeStyle = 'rgba(43,50,54,0.32)'; each(function (q) { ctx.stroke(q); });
-      ctx.setLineDash([]);
-    }
+    // Kiko's Star Camp: a soft cream rim that pops on the indigo felt — a wide warm glow, a soft halo, the cream rim
+    ctx.lineWidth = base + w * 2 + 22; ctx.strokeStyle = 'rgba(255,236,170,0.10)'; each(function (q) { ctx.stroke(q); });
+    ctx.lineWidth = base + w * 2 + 10; ctx.strokeStyle = 'rgba(255,246,220,0.22)'; each(function (q) { ctx.stroke(q); });
+    ctx.lineWidth = base + w * 2; ctx.strokeStyle = 'rgba(255,246,220,0.96)'; each(function (q) { ctx.stroke(q); });
     ctx.restore();
   }
   function drawPicture(ctx, pic, st, opt) {

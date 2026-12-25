@@ -1,8 +1,8 @@
 /* KS.Audio (Kiko's Chalk Dots) — every sound is synthesized with WebAudio (no files to license or download).
- * Chalk scratch (band-passed noise with a gritty amplitude flutter, as long as the line grows), a dry dot "tik", a connect
+ * Star-thread swish (airy band-passed noise + twinkling sines, as long as the line grows), a glassy star "ting", a connect
  * chime that climbs with every line, a friendly boing, a soft "hm" for not-yet, the closing whoosh, the reveal shimmer
- * glissando, the sponge swish, alive sounds per kind (beep-beep, hop boings, flutter, float whoosh, glow chime), pigeon coo,
- * ladybug buzz + "wheee" whistle, a soft distant city hum (birds in the morning, crickets at night), and a marimba /
+ * glissando, the sponge swish, alive sounds per kind (beep-beep, hop boings, flutter, float whoosh, glow chime), owl hoo-hoo,
+ * squirrel chitter + "wheee" whistle, a soft mountain breeze (birds in the morning, campfire crackle at sunset, crickets at night), and a marimba /
  * music-box loop per time of day (ducked while Kiko speaks).
  * Chain: sfx / music / amb → master (mute) → compressor → user volume × 1.6 makeup → speakers (phones are quiet).
  * iOS: call unlock() inside the first touchend/click (it also switches the audio session to 'playback'). */
@@ -63,7 +63,7 @@
       this.sfx.gain.setTargetAtTime(this.sfxOn ? 0.9 : 0, t, 0.03);
       const mv = this.musicOn && this._playing ? (this.ducked ? 0.07 : 0.2) : 0;
       this.music.gain.setTargetAtTime(mv, t, this.ducked ? 0.08 : 0.5);
-      // the amb bus: the street hum + far birds / crickets, a little lower under speech
+      // the amb bus: the mountain breeze + far birds / crackle / crickets, a little lower under speech
       this.amb.gain.setTargetAtTime(this.sfxOn && this._playing ? (this.ducked ? 0.5 : 1) : 0, t, 0.3);
     },
     setVolume(v) { this.setOptions({ volume: v }); },
@@ -76,13 +76,13 @@
     },
     duck(on) { if (this.ducked !== !!on) { this.ducked = !!on; this.apply(); } },
 
-    /* ---------- street ambience: a slow low city hum (filtered noise, breathing) ---------- */
+    /* ---------- camp ambience: a soft mountain breeze (filtered noise, breathing slowly) ---------- */
     _startHum() {
       if (!this.ctx || this._hum) return;
       const c = this.ctx;
       const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 0.6;
-      const g = c.createGain(); g.gain.value = 0.05;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.5;
+      const g = c.createGain(); g.gain.value = 0.045;
       const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.025;
       lfo.connect(lg); lg.connect(g.gain);
       const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = 0.07; lg2.gain.value = 80;
@@ -107,7 +107,9 @@
       } else if (this.mood === 0 || Math.random() < 0.4) {   // a little bird far away
         const f = 2400 + Math.random() * 900;
         for (let i = 0; i < 2 + (Math.random() * 2 | 0); i++) this.tone(f, 0.07, { type: 'sine', vol: 0.03, at: i * 0.13, slideTo: f * 1.3, dest: this.amb });
-      } else this.tone(520, 0.12, { type: 'triangle', vol: 0.012, at: 0, dest: this.amb }), this.tone(415, 0.16, { type: 'triangle', vol: 0.012, at: 0.14, dest: this.amb });   // a far-away bike bell / horn
+      } else if (this.mood === 2) {   // sunset: the campfire crackles (a few tiny dry pops)
+        for (let i = 0; i < 4 + (Math.random() * 3 | 0); i++) this.noise(0.012, { vol: 0.05, type: 'highpass', f0: 1800 + Math.random() * 1500, q: 0.7, at: Math.random() * 0.8, attack: 0.001, dest: this.amb });
+      } else { const f = 1500 + Math.random() * 300; this.tone(f, 0.09, { type: 'sine', vol: 0.025, slideTo: f * 0.8, dest: this.amb }); this.tone(f * 0.8, 0.12, { type: 'sine', vol: 0.02, at: 0.16, dest: this.amb }); }   // a far cuckoo-ish call over the valley
     },
     tone(freq, dur, { type = 'sine', vol = 0.3, at = 0, slideTo = null, attack = 0.006, dest = null } = {}) {
       const c = this.ctx; if (!c) return;
@@ -142,23 +144,16 @@
       this.tone(f * 2, dur * 0.5, { type: 'triangle', vol: vol * 0.12, at, attack: 0.003, dest });
     },
 
-    /* chalk on slate: band-passed noise whose loudness flutters (gritty AM) for T seconds, with a squeaky top */
-    scratch(T, { vol = 0.16, at = 0, f0 = 2600 } = {}) {
+    /* the star-thread swish for T seconds */
+    scratch(T, { vol = 0.16, at = 0, f0 = 2600 } = {}) {   // the star-thread: a soft airy swish + a twinkling shimmer
       const c = this.ctx; if (!c) return;
-      const t = c.currentTime + at, dur = Math.max(0.08, T);
-      const s = c.createBufferSource(); s.buffer = this.noiseBuf;
-      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
-      bp.frequency.setValueAtTime(f0 * (0.9 + Math.random() * 0.2), t); bp.frequency.linearRampToValueAtTime(f0 * 1.25, t + dur);
-      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
-      const env = c.createGain(); env.gain.setValueAtTime(0.0001, t);
-      env.gain.exponentialRampToValueAtTime(vol, t + 0.015); env.gain.setValueAtTime(vol, t + dur * 0.8);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
-      const am = c.createGain(); am.gain.value = 0.55;                           // the grit: 30–55 Hz flutter
-      const lfo = c.createOscillator(), lg = c.createGain(); lfo.type = 'square'; lfo.frequency.value = 30 + Math.random() * 25; lg.gain.value = 0.45;
-      lfo.connect(lg); lg.connect(am.gain);
-      s.connect(bp); bp.connect(hp); hp.connect(am); am.connect(env); env.connect(this.sfx);
-      s.start(t, Math.random()); s.stop(t + dur + 0.08); lfo.start(t); lfo.stop(t + dur + 0.08);
-      this.tone(3400 + Math.random() * 600, Math.min(0.06, dur * 0.4), { type: 'sine', vol: vol * 0.12, at: at + 0.01 });   // a tiny squeak
+      const dur = Math.max(0.08, T);
+      this.noise(dur + 0.05, { vol: vol * 0.55, type: 'bandpass', f0: f0 * 1.4, f1: f0 * 2.2, q: 0.9, at, attack: 0.03 });
+      const n = Math.max(2, Math.min(6, Math.round(dur / 0.07)));
+      for (let i = 0; i < n; i++) {
+        const f = 2600 + Math.random() * 1800;
+        this.tone(f, 0.08, { type: 'sine', vol: vol * 0.32, at: at + (i / n) * dur, slideTo: f * 1.12, attack: 0.004 });
+      }
     },
     play(name, opt = {}) {
       if (!this.ctx || this.muted || !this.sfxOn) return;
@@ -169,9 +164,9 @@
       const r = 1 + (Math.random() - 0.5) * 0.08;
       switch (name) {
         case 'pop': this.tone(520 * r, 0.09, { vol: 0.14, slideTo: 880 * r }); break;
-        case 'tik':   // a dot pops onto the board: a dry chalky tick + a tiny pitched "tok"
-          this.noise(0.03, { vol: 0.12, type: 'highpass', f0: 3000, q: 0.7, attack: 0.002 });
-          this.tone((opt.decoy ? 980 : 1240) * r, 0.05, { type: 'triangle', vol: 0.08, attack: 0.002, slideTo: (opt.decoy ? 760 : 1500) * r }); break;
+        case 'tik':   // a star pops onto the map: a glassy "ting"
+          this.tone((opt.decoy ? 1320 : 1760) * r, 0.18, { type: 'sine', vol: 0.11, attack: 0.002 });
+          this.tone((opt.decoy ? 2640 : 3520) * r, 0.1, { type: 'sine', vol: 0.035, attack: 0.002 }); break;
         case 'scratch': this.scratch(opt.T || 0.28, { vol: opt.drag ? 0.12 : 0.16 }); break;
         case 'connect': {   // the line reached the dot: a bright mallet chime that climbs with every line of the shape
           const k = Math.max(0, Math.min((opt.n || 1) - 1, SCALE_C.length - 1)), f = NOTE(72 + SCALE_C[k]);
@@ -194,10 +189,10 @@
           [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24].forEach((n, i) => this.tone(NOTE(72 + n), 0.35, { type: 'sine', vol: 0.085, at: i * 0.055, attack: 0.01 }));
           this.noise(0.9, { vol: 0.04, type: 'highpass', f0: 5000, q: 0.5, attack: 0.25 });
           this.tone(NOTE(96), 0.8, { type: 'triangle', vol: 0.04, at: 0.5, slideTo: NOTE(103) }); break;
-        case 'wipe':   // the damp sponge: a soft swish sweeping across
+        case 'wipe':   // the star map is shaken out: a soft cloth swish sweeping across
           this.noise(Math.max(0.3, opt.T || 0.6), { vol: 0.11, type: 'bandpass', f0: 380, f1: 1100, q: 0.8, attack: 0.08 });
           this.noise(Math.max(0.3, opt.T || 0.6) * 0.8, { vol: 0.04, type: 'lowpass', f0: 500, q: 0.6, at: 0.1 }); break;
-        case 'dust': this.noise(0.12, { vol: 0.05, type: 'highpass', f0: 4200, q: 0.6, attack: 0.005 }); break;   // a puff of chalk dust
+        case 'dust': [0, 0.05, 0.11].forEach((at, i) => this.tone(3000 + i * 500 + Math.random() * 300, 0.07, { type: 'sine', vol: 0.04, at, attack: 0.003 })); break;   // a puff of sparkles
         case 'alive': {   // the picture comes alive — a sound per kind, then a happy arpeggio
           const k = opt.kind;
           if (k === 'drive') {   // beep-beep + a little engine purr
@@ -211,17 +206,19 @@
           break;
         }
         case 'hop': this.tone(330 * r, 0.12, { vol: 0.12, slideTo: 620 * r, type: 'triangle' }); break;   // a hop
-        case 'pigeon': this.noise(0.25, { vol: 0.05, type: 'lowpass', f0: 600, q: 0.6 }); this.tone(320, 0.2, { type: 'sine', vol: 0.1, at: 0.1, slideTo: 280, attack: 0.03 }); break;   // flutter + a coo
-        case 'coo':   // a pigeon: two soft low "coo-oo"s
-          [0, 0.34].forEach(at => { this.tone(330, 0.26, { type: 'sine', vol: 0.2, at, slideTo: 280, attack: 0.03 }); this.tone(660, 0.2, { type: 'sine', vol: 0.04, at, slideTo: 560 }); });
+        case 'pigeon': this.noise(0.3, { vol: 0.05, type: 'lowpass', f0: 500, q: 0.6 }); this.tone(390, 0.28, { type: 'sine', vol: 0.11, at: 0.12, slideTo: 350, attack: 0.06 }); break;   // the owl glides in: soft wings + a "hoo"
+        case 'coo':   // the owl: "hoo … hoo-hoo" (round, breathy low sines)
+          [[0, 0.36], [0.5, 0.18], [0.72, 0.3]].forEach(([at, d]) => { this.tone(400, d, { type: 'sine', vol: 0.2, at, slideTo: 360, attack: 0.05 }); this.noise(d, { vol: 0.02, type: 'bandpass', f0: 420, q: 2, at, attack: 0.05 }); });
           this.noise(0.2, { vol: 0.04, type: 'lowpass', f0: 600, q: 0.6, at: 0.7 }); break;   // + a wing flutter
-        case 'buzz': {   // ladybug wings: a short buzzing hum (a sawtooth wobbling around 150 Hz through a band-pass)
-          const c = this.ctx, t = c.currentTime, d = opt.T || 0.5;
+        case 'buzz': {   // the squirrel chitters (quick high chirps) over a tiny scamper rustle
+          for (let i = 0; i < 5; i++) this.tone(2300 + Math.random() * 500, 0.035, { type: 'triangle', vol: 0.06, at: i * 0.06, slideTo: 1900, attack: 0.002 });
+          this.noise(0.3, { vol: 0.03, type: 'bandpass', f0: 1500, q: 0.8 });
+          if (opt.hum) { const c = this.ctx, t = c.currentTime, d = opt.T || 0.5;
           const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
           o.type = 'sawtooth'; o.frequency.value = 150; l.frequency.value = 18; lg.gain.value = 18; l.connect(lg); lg.connect(o.frequency);
           f.type = 'bandpass'; f.frequency.value = 600; f.Q.value = 1.2;
           g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.04); g.gain.setValueAtTime(0.07, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-          o.connect(f); f.connect(g); g.connect(this.sfx); o.start(t); l.start(t); o.stop(t + d + 0.05); l.stop(t + d + 0.05);
+          o.connect(f); f.connect(g); g.connect(this.sfx); o.start(t); l.start(t); o.stop(t + d + 0.05); l.stop(t + d + 0.05); }
           break;
         }
         case 'wheee':   // a slide-whistle "wheee!": a sine sliding up and gently back

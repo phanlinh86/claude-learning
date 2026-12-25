@@ -1,4 +1,4 @@
-/* Kiko's Chalk Dots — KS.PALETTE, KS.AGE_TOPICS, KS.AGE_POOLS, KS.ANIMAL_WORDS, KS.Content (pure + deterministic; DESIGN §5.1)
+/* Kiko's Star Camp — KS.PALETTE, KS.AGE_TOPICS, KS.AGE_POOLS, KS.ANIMAL_WORDS, KS.Content (pure + deterministic; DESIGN §5.1)
  *
  *   KS.Content.makeRound(topic, { age, lang, rng, roundIndex, surprise, prevPics?, short? }) → round   (self-checked)
  *   KS.Content.makeTalk(topic,  { age, lang, rng }) → talk
@@ -72,11 +72,26 @@
     bandLo: 110, bandHi: 220, grid: 8
   };
 
-  /* 'initial' words (city animals). VI without the classifier "con". */
+  /* 'initial' words (camp animals = KS.CAMP_ANIMALS; the old city ones kept for any caller). VI without the classifier "con". */
   KS.ANIMAL_WORDS = {
-    en: { cat: 'cat', dog: 'dog', bird: 'bird', duck: 'duck', mouse: 'mouse', rabbit: 'rabbit', squirrel: 'squirrel', frog: 'frog' },
-    vi: { cat: 'mèo', dog: 'chó', bird: 'chim', duck: 'vịt', mouse: 'chuột', rabbit: 'thỏ', squirrel: 'sóc', frog: 'ếch' }
+    en: { bear: 'bear', owl: 'owl', deer: 'deer', squirrel: 'squirrel', rabbit: 'rabbit', frog: 'frog', duck: 'duck', bird: 'bird',
+      cat: 'cat', dog: 'dog', mouse: 'mouse' },
+    vi: { bear: 'gấu', owl: 'cú', deer: 'nai', squirrel: 'sóc', rabbit: 'thỏ', frog: 'ếch', duck: 'vịt', bird: 'chim',
+      cat: 'mèo', dog: 'chó', mouse: 'chuột' }
   };
+  // voice matching for the 'initial' topic (i18n.js default KS.WORDS): add any camp animal it lacks, never replace an entry
+  (function () {
+    if (!KS.WORDS) return;
+    ['en', 'vi'].forEach(function (l) {
+      var list = KS.WORDS[l];
+      if (!Array.isArray(list)) return;
+      KS.CAMP_ANIMALS.forEach(function (a) {
+        if (list.some(function (e) { return e && (e.animal === a || e.id === a); })) return;
+        var w = KS.ANIMAL_WORDS[l][a];
+        if (w) list.push({ id: a, word: w, animal: a, initial: w.charAt(0).normalize('NFD').charAt(0).toUpperCase() });
+      });
+    });
+  })();
   function initialOf(animal, lang) {
     var w = KS.ANIMAL_WORDS[langOf(lang)][animal];
     return w ? w.charAt(0).normalize('NFD').charAt(0).toUpperCase() : null;
@@ -212,7 +227,21 @@
     if (!OUTL[tid]) OUTL[tid] = fallbackOutline(pic || Pics().build(tid, {}));
     return OUTL[tid];
   }
-  function maxDots(tid) { return Math.min(MAX_N, outlineOf(tid).length); }
+  /** The most outline dots a template takes: ≤ its outline's vertex count and ≤ MAX_N, and only as far as every n from 3 up
+   *  keeps the dots ≥ outlineMinD apart in a simple polygon (an artist's outline with two close vertices then simply
+   *  caps the template at the largest n that still reads — validate() would reject those rounds anyway). Cached per outline. */
+  var MAXD = {};
+  function maxDots(tid) {
+    var o = outlineOf(tid), key = tid + '#' + o.length + '#' + (o[0] ? o[0][0] + ',' + o[0][1] : '');
+    if (MAXD[key] != null) return MAXD[key];
+    var m = Math.min(MAX_N, o.length), best = Math.min(3, m);
+    for (var n = 4; n <= m; n++) {
+      var d = outlineDots(tid, null, n);
+      if (d.length !== n || !simplePoly(d) || minPairD(d) < GEO.outlineMinD - 1e-6) break;
+      best = n;
+    }
+    return (MAXD[key] = best);
+  }
   /** The N outline dots of a template: simplify(outline, N) rotated so dot 0 is the top-most-left vertex (min x + y). */
   function outlineDots(tid, pic, N) {
     var p = simplify(outlineOf(tid, pic), N), k = 0;
@@ -227,11 +256,11 @@
   function minDotsOf(id) { var T = Pics().TEMPLATES[id]; return (T && T.minDots) || 3; }
   function templatesFor(n, prev, warm) {
     var all = partsTemplates().filter(function (id) { return maxDots(id) >= n; });
-    if (!warm) {   // the warm-up-only shapes (party hat, cone, pizza) stay for the warm-ups while there is other choice
+    if (!warm) {   // the warm-up-only shapes (pictures.js `warmUp: true`, e.g. tent, mountain, pennant) stay for the warm-ups while there is other choice
       var T = Pics().TEMPLATES, rest = all.filter(function (id) { return !(T[id] && T[id].warmUp); });
       if (rest.length >= 4) all = rest;
     }
-    if (warm) {   // the warm-up (3 dots): a template whose 3-dot outline reads as the thing (party hat, cone, pizza slice, kite)
+    if (warm) {   // the warm-up (3 dots): a template whose 3-dot outline reads as the thing (pictures.js `minDots` ≤ 3)
       var easy = all.filter(function (id) { return minDotsOf(id) <= n; });
       if (easy.length >= 2) {
         if (!prev || !prev.length) return easy;

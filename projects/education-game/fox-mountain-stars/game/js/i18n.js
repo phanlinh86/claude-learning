@@ -1,32 +1,34 @@
-/* Kiko's Chalk Dots · Cáo Kiko Nối Chấm Phấn — KS.I18N (English + Vietnamese).
- * Kiko (EN "Kiko"; VI titles "Cáo Kiko", lines "Kiko"; Vietnamese TTS says "Ki Cô") is a cheerful little hedgehog with
- * a striped scarf and a fat stick of white chalk. On a café chalkboard the child connects the dots (tap the next dot or
- * draw a line to it); the closing line makes the hidden picture bloom in colour and come alive.
+/* Kiko's Star Camp · Cáo Kiko Nối Sao Trên Núi — KS.I18N (English + Vietnamese).
+ * Kiko (EN "Kiko"; VI titles "Cáo Kiko", lines "cáo Kiko" / "Kiko"; Vietnamese TTS says "Ki Cô") is a cheerful baby fox
+ * (she/her) in a sage knitted beanie. At a mountain camp, on a felt star map, the child joins the stars (tap the next
+ * star or draw a star-thread to it, with Glim the firefly — VI "đom đóm Glim"); the closing thread makes the hidden
+ * picture bloom in colour and come alive.
  *
  *   KS.I18N.t(lang, key, params, rng?)          → string (variants picked with rng.next()/rng()/Math.random)
  *   KS.I18N.name(lang, kind, value, opts?)      → display + spoken name. kinds: color (vi "màu đỏ"), hue (bare colour,
  *                                                 vi "đỏ"), shape, size, animal (opts {size}), word (animal / picture
- *                                                 without classifier), pic (picture: "bus" / "xe buýt"), part, spot,
- *                                                 clue ("Who says meow?"), number, dots, letter, text, sum, diff, parity
+ *                                                 without classifier), pic (picture: "tent" / "cái lều"), part, spot,
+ *                                                 clue ("Who loves honey?"), number, dots, letter, text, sum, diff, parity
  *   KS.I18N.words(lang, kind, value)            → accepted spoken forms (lower-case, + no-diacritic forms, digits)
  *   KS.I18N.phrase(lang, thing)                 → a thing for a sentence: "the circle", "letter D", "small b", "number five"
- *   KS.I18N.dotPhrase(lang, thing)              → a DOT named for a sentence: "the red dot", "the big star", "the cat",
- *                                                 "number two", "letter C" / "chấm màu đỏ", "hình ngôi sao to", "con mèo",
- *                                                 "số hai", "chữ C".  thing = {nameKind, nameValue, size?, color?, shape?}
- *                                                 | a dot label {kind, value, size?, color?}
+ *   KS.I18N.dotPhrase(lang, thing)              → a STAR DOT named for a sentence: "the red star", "the big star", "the
+ *                                                 bear", "number two", "letter C" / "ngôi sao màu đỏ", "hình ngôi sao to",
+ *                                                 "con gấu", "số hai", "chữ C".  thing = {nameKind, nameValue, size?, color?,
+ *                                                 shape?} | a dot label {kind, value, size?, color?}
  *   Game lines (one helper per world event, DESIGN §5.2 — docs/VOICE.md has the table):
- *   KS.I18N.sayConnect(lang, ev, rng?)          → `connect {label}` names the label: "Red!", "Two!", "The cat!", "Big star!"
- *   KS.I18N.sayWrong(lang, ev, rng?)            → `wrong {got, want}`: "That’s the blue dot. Let’s find the red dot!"
- *   KS.I18N.sayNotYet(lang, ev, rng?)           → `notYet` (+ main passes want): "Not yet! First the red dot."
- *   KS.I18N.sayReveal(lang, ev|name, rng?)      → `reveal {name}`: "What is it? … It’s a bus!"
- *   KS.I18N.sayAlive(lang, {kind, name}, rng?)  → `alive {kind}`: "Bye-bye, bus! Beep beep!"
+ *   KS.I18N.sayConnect(lang, ev, rng?)          → `connect {label}` names the label: "Red!", "Two!", "The bear!", "Big star!"
+ *   KS.I18N.sayWrong(lang, ev, rng?)            → `wrong {got, want}`: "That’s the blue star. Let’s find the red star!"
+ *   KS.I18N.sayNotYet(lang, ev, rng?)           → `notYet` (+ main passes want): "Not yet! First the red star."
+ *   KS.I18N.sayReveal(lang, ev|name, rng?)      → `reveal {name}`: "What is it? … It’s a tent!"
+ *   KS.I18N.sayAlive(lang, {kind, name}, rng?)  → `alive {kind}`: "Bye-bye, camper van! Beep beep!"
  *   KS.I18N.sayCount(lang, i)                   → "One!" … "Twenty!"
  *   KS.I18N.talkWrong(lang, choice)             → gentle "It is X! Good try!" for a missed Talk-time answer
- *   KS.I18N.speech(lang, text)                  → text tuned for TTS (letter names, + − =, vi "Kiko" → "Ki Cô")
- *   KS.I18N.picName(lang, nameOrTemplateId)     → "bus" / "xe buýt" ('' when unknown)
+ *   KS.I18N.speech(lang, text)                  → text tuned for TTS (letter names, + − =, vi "Kiko" → "Ki Cô",
+ *                                                 vi "Glim" → "Gờ Lim")
+ *   KS.I18N.picName(lang, nameOrTemplateId)     → "tent" / "cái lều" ('' when unknown)
  *   KS.I18N.setChild(name)  has(lang, key)  keys(lang)  raw(lang, key)  langs  PARAMS  PROMPTS  TOPICS  CAMP_ANIMALS  PICS
  *
- * Params: values may be RAW ({color:'red'}, {animal:'cat'}, {pic:'bus'}) — keys named like a name kind are named
+ * Params: values may be RAW ({color:'red'}, {animal:'bear'}, {pic:'tent'}) — keys named like a name kind are named
  * automatically; an object {kind, value} or {nameKind, nameValue} is replaced by its name / dot phrase.
  * Derived params: {hue} from color, {word} and {clue} from animal, {lower} from letter (or {small}), {expr} from a,b,
  * {num} (number word) from n, p.seq {value}/{start} as number words or letters.
@@ -47,35 +49,42 @@
   // [en, vi] — EN without article (lines add "a"/"an"), VI with its classifier. Every pictures.js template `name` needs an
   // entry (tested). PIC_ALIAS maps template ids / spellings to these keys.
   var PICS = {
-    bus: ['bus', 'xe buýt'], taxi: ['taxi', 'xe taxi'], car: ['car', 'xe ô tô'], firetruck: ['fire truck', 'xe cứu hỏa'],
-    icecream: ['ice-cream cart', 'xe kem'], house: ['house', 'ngôi nhà'], shop: ['shop', 'cửa hàng'],
-    balloon: ['hot-air balloon', 'khinh khí cầu'], kite: ['kite', 'con diều'], scooter: ['scooter', 'xe máy'],
-    tram: ['tram', 'xe điện'], tree: ['tree', 'cái cây'], truck: ['truck', 'xe tải'], van: ['van', 'xe tải nhỏ'],
-    bike: ['bike', 'xe đạp'], train: ['train', 'tàu hỏa'], plane: ['airplane', 'máy bay'], helicopter: ['helicopter', 'máy bay trực thăng'],
-    rocket: ['rocket', 'tên lửa'], partyhat: ['party hat', 'mũ sinh nhật'], cone: ['traffic cone', 'cọc tiêu giao thông'],
-    pizza: ['pizza slice', 'miếng pizza'], boat: ['boat', 'con thuyền'], sailboat: ['sailboat', 'thuyền buồm'], ship: ['ship', 'con tàu'],
-    ambulance: ['ambulance', 'xe cứu thương'], police: ['police car', 'xe cảnh sát'],
-    cat: ['cat', 'con mèo'], dog: ['dog', 'con chó'], bird: ['bird', 'con chim'], duck: ['duck', 'con vịt'], mouse: ['mouse', 'con chuột'],
-    rabbit: ['bunny', 'con thỏ'], squirrel: ['squirrel', 'con sóc'], frog: ['frog', 'con ếch'], pigeon: ['pigeon', 'chim bồ câu'],
-    snail: ['snail', 'con ốc sên'], butterfly: ['butterfly', 'con bướm'], hedgehog: ['hedgehog', 'con nhím'], owl: ['owl', 'con cú'],
-    ladybug: ['ladybug', 'con bọ rùa'], fish: ['fish', 'con cá'], turtle: ['turtle', 'con rùa'],
-    umbrella: ['umbrella', 'cái ô'], flower: ['flower', 'bông hoa'], star: ['star', 'ngôi sao'], heart: ['heart', 'trái tim'],
-    cake: ['cake', 'bánh kem'], cupcake: ['cupcake', 'bánh bông lan'], croissant: ['croissant', 'bánh sừng bò'],
-    cup: ['cup', 'cái cốc'], mug: ['mug', 'cái ca'], teapot: ['teapot', 'ấm trà'], apple: ['apple', 'quả táo'],
-    pear: ['pear', 'quả lê'], moon: ['moon', 'mặt trăng'], sun: ['sun', 'ông mặt trời'], cloud: ['cloud', 'đám mây'],
-    mushroom: ['mushroom', 'cây nấm'], leaf: ['leaf', 'chiếc lá'], bell: ['bell', 'cái chuông'], lamp: ['street lamp', 'cột đèn'],
-    bench: ['bench', 'ghế đá'], mailbox: ['mailbox', 'hộp thư'], hat: ['hat', 'cái mũ'], crown: ['crown', 'vương miện'],
-    clock: ['clock', 'đồng hồ'], tower: ['tower', 'tòa tháp'], clocktower: ['clock tower', 'tháp đồng hồ'],
-    building: ['building', 'tòa nhà'], bakery: ['bakery', 'tiệm bánh'], cafe: ['café', 'quán cà phê'], kiosk: ['kiosk', 'quầy hàng'],
-    tent: ['tent', 'cái lều'], castle: ['castle', 'lâu đài'], gift: ['present', 'hộp quà'], key: ['key', 'chìa khóa']
+    // the camping set (DESIGN §0) — warm-ups first
+    tent: ['tent', 'cái lều'], mountain: ['mountain', 'ngọn núi'], pennant: ['flag', 'lá cờ'],
+    camper: ['camper van', 'xe cắm trại'], cabin: ['log cabin', 'căn nhà gỗ'], canoe: ['canoe', 'chiếc xuồng'],
+    sailboat: ['sailboat', 'thuyền buồm'], balloon: ['hot-air balloon', 'khinh khí cầu'], kite: ['kite', 'con diều'],
+    lantern: ['lantern', 'cái đèn lồng'], backpack: ['backpack', 'ba lô'], fish: ['fish', 'con cá'],
+    pine: ['pine tree', 'cây thông'], campfire: ['campfire', 'đống lửa trại'], mug: ['mug', 'cái ca'],
+    // forest animals + harmless extras (Talk / future templates)
+    bear: ['bear', 'con gấu'], owl: ['owl', 'con cú'], deer: ['deer', 'con hươu'], squirrel: ['squirrel', 'con sóc'],
+    rabbit: ['bunny', 'con thỏ'], frog: ['frog', 'con ếch'], duck: ['duck', 'con vịt'], bird: ['bird', 'con chim'],
+    fox: ['fox', 'con cáo'], firefly: ['firefly', 'con đom đóm'], snail: ['snail', 'con ốc sên'],
+    butterfly: ['butterfly', 'con bướm'], turtle: ['turtle', 'con rùa'],
+    flower: ['flower', 'bông hoa'], star: ['star', 'ngôi sao'], heart: ['heart', 'trái tim'], moon: ['moon', 'mặt trăng'],
+    sun: ['sun', 'ông mặt trời'], cloud: ['cloud', 'đám mây'], mushroom: ['mushroom', 'cây nấm'], leaf: ['leaf', 'chiếc lá'],
+    pinecone: ['pine cone', 'quả thông'], acorn: ['acorn', 'hạt sồi'], apple: ['apple', 'quả táo'], pear: ['pear', 'quả lê'],
+    cup: ['cup', 'cái cốc'], teapot: ['teapot', 'ấm trà'], kettle: ['kettle', 'cái ấm'], lamp: ['lamp', 'cái đèn'],
+    torch: ['flashlight', 'đèn pin'], hat: ['hat', 'cái mũ'], boot: ['boot', 'chiếc ủng'], bell: ['bell', 'cái chuông'],
+    umbrella: ['umbrella', 'cái ô'], boat: ['boat', 'con thuyền'], ship: ['ship', 'con tàu'], bike: ['bike', 'xe đạp'],
+    train: ['train', 'tàu hỏa'], plane: ['airplane', 'máy bay'], rocket: ['rocket', 'tên lửa'], car: ['car', 'xe ô tô'],
+    truck: ['truck', 'xe tải'], van: ['van', 'xe tải nhỏ'], house: ['house', 'ngôi nhà'], tree: ['tree', 'cái cây'],
+    cake: ['cake', 'bánh kem'], gift: ['present', 'hộp quà'], key: ['key', 'chìa khóa'], castle: ['castle', 'lâu đài'],
+    // the forked templates still in pictures.js until artist B replaces them (harmless picture names)
+    bus: ['bus', 'xe buýt'], taxi: ['taxi', 'xe taxi'], firetruck: ['fire truck', 'xe cứu hỏa'],
+    icecream: ['ice-cream cart', 'xe kem'], shop: ['shop', 'cửa hàng'], scooter: ['scooter', 'xe máy'],
+    tram: ['tram', 'xe điện'], partyhat: ['party hat', 'mũ sinh nhật'], cone: ['traffic cone', 'cọc tiêu giao thông'],
+    pizza: ['pizza slice', 'miếng pizza']
   };
   var PIC_ALIAS = {
+    flag: 'pennant', camp_flag: 'pennant', bunting: 'pennant', camper_van: 'camper', campervan: 'camper', caravan: 'camper',
+    rv: 'camper', log_cabin: 'cabin', hut: 'cabin', cottage: 'cabin', kayak: 'canoe', sail_boat: 'sailboat', toy_boat: 'sailboat',
+    hot_air_balloon: 'balloon', hotair: 'balloon', hotair_balloon: 'balloon', air_balloon: 'balloon', paper_lantern: 'lantern',
+    camp_lantern: 'lantern', rucksack: 'backpack', back_pack: 'backpack', bag: 'backpack', pine_tree: 'pine', fir: 'pine',
+    fir_tree: 'pine', camp_fire: 'campfire', bonfire: 'campfire', fire: 'campfire', camp_mug: 'mug', coffee: 'mug',
+    peak: 'mountain', mount: 'mountain', hill: 'mountain', pine_cone: 'pinecone', flashlight: 'torch', bunny: 'rabbit',
+    airplane: 'plane', aeroplane: 'plane', bicycle: 'bike', tea_pot: 'teapot', present: 'gift',
     fire_truck: 'firetruck', fireengine: 'firetruck', fire_engine: 'firetruck', ice_cream: 'icecream', icecream_cart: 'icecream',
-    ice_cream_cart: 'icecream', hot_air_balloon: 'balloon', hotair: 'balloon', hotair_balloon: 'balloon', air_balloon: 'balloon',
-    toy_boat: 'sailboat', sail_boat: 'sailboat', moto: 'scooter', motorbike: 'scooter', bicycle: 'bike', store: 'shop',
-    park_tree: 'tree', airplane: 'plane', aeroplane: 'plane', police_car: 'police', bunny: 'rabbit', kitty: 'cat',
-    lamppost: 'lamp', lamp_post: 'lamp', street_lamp: 'lamp', clock_tower: 'clocktower', present: 'gift', coffee: 'mug',
-    apartment: 'building', apartments: 'building', ladybird: 'ladybug', tea_pot: 'teapot', post_box: 'mailbox'
+    ice_cream_cart: 'icecream', moto: 'scooter', motorbike: 'scooter', store: 'shop', park_tree: 'tree', party_hat: 'partyhat'
   };
 
   // ---------------------------------------------------------------- part names (kept for Talk / robustness)
@@ -90,7 +99,15 @@
     stripes: ['stripes', 'mấy cái sọc'], head: ['head', 'cái đầu'], ears: ['ears', 'đôi tai'], paws: ['paws', 'bàn chân'],
     feet: ['feet', 'bàn chân'], legs: ['legs', 'cái chân'], neck: ['neck', 'cái cổ'], tuft: ['tuft', 'chỏm lông'],
     bumps: ['bumps', 'mấy cái bướu'], box: ['box', 'cái hộp'], case: ['case', 'cái tủ'],
-    pompom: ['pompom', 'quả bông'], base: ['base', 'cái đế'], crust: ['crust', 'vỏ bánh'], pepperoni: ['pepperoni', 'lát xúc xích']
+    pompom: ['pompom', 'quả bông'], base: ['base', 'cái đế'], crust: ['crust', 'vỏ bánh'], pepperoni: ['pepperoni', 'lát xúc xích'],
+    canvas: ['tent cloth', 'tấm vải lều'], flap: ['door flap', 'cửa lều'], pole: ['pole', 'cái cột'], peak: ['peak', 'đỉnh núi'],
+    snow: ['snow', 'tuyết'], cap: ['snowcap', 'chỏm tuyết'], hull: ['hull', 'thân thuyền'], paddle: ['paddle', 'mái chèo'],
+    mast: ['mast', 'cột buồm'], flame: ['flame', 'ngọn lửa'], flames: ['flames', 'ngọn lửa'], logs: ['logs', 'mấy khúc gỗ'],
+    stones: ['stones', 'mấy hòn đá'], handle: ['handle', 'cái quai'], steam: ['steam', 'làn hơi'], pocket: ['pocket', 'cái túi'],
+    straps: ['straps', 'quai đeo'], strap: ['strap', 'quai đeo'], fin: ['fin', 'cái vây'], fins: ['fins', 'mấy cái vây'],
+    needles: ['pine needles', 'lá thông'], glass: ['glass', 'tấm kính'], frame: ['frame', 'cái khung'], light: ['light', 'ánh đèn'],
+    rope: ['rope', 'sợi dây'], stick: ['stick', 'cây gậy'], porch: ['porch', 'hiên nhà'], eyes: ['eyes', 'đôi mắt'],
+    lid: ['lid', 'cái nắp'], top: ['top', 'cái chóp'], lake: ['lake', 'mặt hồ'], water: ['water', 'mặt nước']
   };
 
   // ---------------------------------------------------------------- names
@@ -106,12 +123,12 @@
     heart: 'hình trái tim', rect: 'hình chữ nhật', rectangle: 'hình chữ nhật', diamond: 'hình thoi', oval: 'hình bầu dục' };
   NAMES.en.size = { big: 'big', small: 'small' };
   NAMES.vi.size = { big: 'to', small: 'nhỏ' };
-  NAMES.en.animal = { cat: 'cat', dog: 'dog', bird: 'bird', duck: 'duck', mouse: 'mouse', rabbit: 'rabbit',
-    squirrel: 'squirrel', frog: 'frog' };
-  NAMES.vi.animal = { cat: 'con mèo', dog: 'con chó', bird: 'con chim', duck: 'con vịt', mouse: 'con chuột', rabbit: 'con thỏ',
-    squirrel: 'con sóc', frog: 'con ếch' };
+  NAMES.en.animal = { bear: 'bear', owl: 'owl', deer: 'deer', squirrel: 'squirrel', rabbit: 'rabbit', frog: 'frog',
+    duck: 'duck', bird: 'bird' };
+  NAMES.vi.animal = { bear: 'con gấu', owl: 'con cú', deer: 'con hươu', squirrel: 'con sóc', rabbit: 'con thỏ', frog: 'con ếch',
+    duck: 'con vịt', bird: 'con chim' };
   NAMES.en.word = NAMES.en.animal;
-  NAMES.vi.word = { cat: 'mèo', dog: 'chó', bird: 'chim', duck: 'vịt', mouse: 'chuột', rabbit: 'thỏ', squirrel: 'sóc', frog: 'ếch' };
+  NAMES.vi.word = { bear: 'gấu', owl: 'cú', deer: 'hươu', squirrel: 'sóc', rabbit: 'thỏ', frog: 'ếch', duck: 'vịt', bird: 'chim' };
   NAMES.en.pic = {}; NAMES.vi.pic = {};
   Object.keys(PICS).forEach(function (k) { NAMES.en.pic[k] = PICS[k][0]; NAMES.vi.pic[k] = PICS[k][1]; });
   NAMES.en.part = {}; NAMES.vi.part = {};
@@ -121,7 +138,7 @@
   NAMES.en.parity = { odd: 'odd', even: 'even' };
   NAMES.vi.parity = { odd: 'lẻ', even: 'chẵn' };
   var SPOT_PLURAL = { balloon: 'balloons', flower: 'flowers', apple: 'apples', bun: 'buns' };
-  var GENERIC_SPOT = { en: ['dot', 'dots'], vi: ['chấm', 'chấm'] };
+  var GENERIC_SPOT = { en: ['star', 'stars'], vi: ['ngôi sao', 'ngôi sao'] };
 
   var NUM = {
     en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -136,7 +153,7 @@
     vi: { 0: ['số không', '=không'], 1: ['mốt'], 2: ['hài'], 3: ['bà'], 4: ['tư'], 5: ['lăm'], 7: ['bẩy'], 10: ['chục'],
       11: ['mười mốt'], 14: ['mười tư'], 15: ['mười năm'], 17: ['mười bẩy'], 20: ['hai chục'] }
   };
-  var DOT = { en: ['dot', 'dots'], vi: ['chấm', 'chấm'] };
+  var DOT = { en: ['star', 'stars'], vi: ['ngôi sao', 'ngôi sao'] };   // name kind 'dots': "three stars"
 
   var LETTER_SPEECH_EN = { A: 'ay', B: 'bee', C: 'see', D: 'dee', E: 'ee', F: 'eff', G: 'jee', H: 'aitch', I: 'eye',
     J: 'jay', K: 'kay', L: 'ell', M: 'em', N: 'en', O: 'oh', P: 'pee', Q: 'cue', R: 'ar', S: 'ess', T: 'tee', U: 'you',
@@ -170,15 +187,22 @@
         rect: ['rectangle', 'rectangles', 'long box'], rectangle: ['rectangle', 'rectangles'], oval: ['oval', 'egg', 'ovals'],
         diamond: ['diamond', 'kite', 'diamonds'] },
       size: { big: ['big', 'large', 'huge', 'bigger', 'giant'], small: ['small', 'little', 'tiny', 'smaller', 'baby'] },
-      animal: { cat: ['cat', 'cats', 'kitty', 'kitten', 'pussycat', 'meow'], dog: ['dog', 'dogs', 'doggy', 'doggie', 'puppy', 'woof'],
-        bird: ['bird', 'birds', 'birdie', 'sparrow', 'tweet'], duck: ['duck', 'ducks', 'ducky', 'duckling', 'quack'],
-        mouse: ['mouse', 'mice', 'mousey', 'squeak'], rabbit: ['rabbit', 'rabbits', 'bunny', 'bunnies', 'hare'],
-        squirrel: ['squirrel', 'squirrels', 'squirl', 'squirrely'], frog: ['frog', 'frogs', 'froggy', 'toad', 'ribbit'] },
+      animal: { bear: ['bear', 'bears', 'teddy', 'teddy bear', 'bear cub', 'cub', 'honey bear'],
+        owl: ['owl', 'owls', 'owlet', 'hoo hoo', 'hoot'], deer: ['deer', 'deers', 'fawn', 'baby deer', 'reindeer', 'dear'],
+        squirrel: ['squirrel', 'squirrels', 'squirl', 'squirrely'], rabbit: ['rabbit', 'rabbits', 'bunny', 'bunnies', 'hare'],
+        frog: ['frog', 'frogs', 'froggy', 'toad', 'ribbit'], duck: ['duck', 'ducks', 'ducky', 'duckling', 'quack'],
+        bird: ['bird', 'birds', 'birdie', 'sparrow', 'tweet'] },
       spot: { balloon: ['balloon', 'balloons'], flower: ['flower', 'flowers'], apple: ['apple', 'apples'],
         bun: ['bun', 'buns', 'bread roll', 'roll'] },
-      pic: { bus: ['bus', 'buses'], firetruck: ['fire truck', 'fire engine'], icecream: ['ice cream', 'ice cream cart', 'ice-cream'],
-        balloon: ['balloon', 'hot air balloon'], scooter: ['scooter', 'motorbike'], tram: ['tram', 'streetcar', 'trolley'],
-        car: ['car', 'auto'], sailboat: ['sailboat', 'boat'], rabbit: ['bunny', 'rabbit'] },
+      pic: { tent: ['tent', 'tents', 'camping tent'], mountain: ['mountain', 'mountains', 'mountain top', 'hill'],
+        pennant: ['flag', 'pennant', 'camp flag'], camper: ['camper', 'camper van', 'campervan', 'van', 'caravan'],
+        cabin: ['cabin', 'log cabin', 'wooden house', 'house', 'hut'], canoe: ['canoe', 'kayak', 'boat'],
+        sailboat: ['sailboat', 'sail boat', 'boat'], balloon: ['balloon', 'hot air balloon'], kite: ['kite', 'kites'],
+        lantern: ['lantern', 'lamp', 'light'], backpack: ['backpack', 'back pack', 'rucksack', 'bag', 'school bag'],
+        fish: ['fish', 'fishy'], pine: ['pine tree', 'pine', 'tree', 'christmas tree', 'fir tree'],
+        campfire: ['campfire', 'camp fire', 'fire', 'bonfire'], mug: ['mug', 'cup', 'camp mug'],
+        bus: ['bus', 'buses'], firetruck: ['fire truck', 'fire engine'], icecream: ['ice cream', 'ice cream cart', 'ice-cream'],
+        scooter: ['scooter', 'motorbike'], tram: ['tram', 'streetcar', 'trolley'], car: ['car', 'auto'], rabbit: ['bunny', 'rabbit'] },
       parity: { odd: ['odd', 'odds'], even: ['even', 'evens'] }
     },
     vi: {
@@ -190,14 +214,22 @@
         rect: ['chữ nhật', 'hình chữ nhật'], rectangle: ['chữ nhật', 'hình chữ nhật'], oval: ['bầu dục', 'hình bầu dục'],
         diamond: ['hình thoi', 'thoi'] },
       size: { big: ['to', 'lớn', 'bự', 'to lắm', 'to hơn'], small: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon'] },
-      animal: { cat: ['con mèo', 'mèo', 'mèo con', 'meo meo', 'con miu'], dog: ['con chó', 'chó', 'con cún', 'cún', 'chó con', 'gâu gâu'],
-        bird: ['con chim', 'chim', 'chim sẻ', 'chíp chíp'], duck: ['con vịt', 'vịt', 'vịt con', 'cạp cạp'],
-        mouse: ['con chuột', 'chuột', 'chít chít'], rabbit: ['con thỏ', 'thỏ', 'thỏ con', 'thỏ trắng'],
-        squirrel: ['con sóc', 'sóc', 'sóc con'], frog: ['con ếch', 'ếch', 'ộp ộp', 'con nhái'] },
+      animal: { bear: ['con gấu', 'gấu', 'gấu con', 'gấu nâu', 'chú gấu'], owl: ['con cú', 'cú', 'cú mèo', 'chim cú', 'hù hù'],
+        deer: ['con hươu', 'hươu', 'hươu con', 'con nai', 'nai', 'nai con', 'hươu sao'],
+        squirrel: ['con sóc', 'sóc', 'sóc con'], rabbit: ['con thỏ', 'thỏ', 'thỏ con', 'thỏ trắng'],
+        frog: ['con ếch', 'ếch', 'ộp ộp', 'con nhái'], duck: ['con vịt', 'vịt', 'vịt con', 'cạp cạp'],
+        bird: ['con chim', 'chim', 'chim sẻ', 'chíp chíp'] },
       // no bare "bóng" / "bông": both become "bong" without diacritics
       spot: { balloon: ['quả bóng', 'bóng bay', 'quả bóng bay', 'trái bóng'], flower: ['bông hoa', 'hoa', 'đóa hoa'],
         apple: ['quả táo', 'táo', 'trái táo'], bun: ['cái bánh', 'bánh', 'bánh mì', 'bánh bao'] },
-      pic: { bus: ['xe buýt', 'xe bus'], car: ['xe ô tô', 'ô tô', 'xe hơi'], firetruck: ['xe cứu hỏa', 'xe chữa cháy'],
+      pic: { tent: ['cái lều', 'lều', 'lều trại', 'túp lều'], mountain: ['ngọn núi', 'núi', 'quả núi', 'đỉnh núi'],
+        pennant: ['lá cờ', 'cờ', 'cái cờ', 'cờ đuôi nheo'], camper: ['xe cắm trại', 'xe nhà', 'xe du lịch'],
+        cabin: ['căn nhà gỗ', 'nhà gỗ', 'ngôi nhà gỗ', 'cái nhà'], canoe: ['chiếc xuồng', 'xuồng', 'cái xuồng', 'thuyền', 'con thuyền'],
+        sailboat: ['thuyền buồm', 'chiếc thuyền buồm', 'thuyền', 'con thuyền'], balloon: ['khinh khí cầu', 'bóng bay', 'quả bóng bay'],
+        kite: ['con diều', 'diều', 'cái diều'], lantern: ['cái đèn lồng', 'đèn lồng', 'cái đèn', 'đèn'],
+        backpack: ['ba lô', 'cái ba lô', 'balo', 'cặp'], fish: ['con cá', 'cá'], pine: ['cây thông', 'thông', 'cái cây', 'cây'],
+        campfire: ['đống lửa trại', 'lửa trại', 'đống lửa', 'lửa'], mug: ['cái ca', 'ca', 'cái cốc', 'cốc', 'cái ly', 'ly'],
+        bus: ['xe buýt', 'xe bus'], car: ['xe ô tô', 'ô tô', 'xe hơi'], firetruck: ['xe cứu hỏa', 'xe chữa cháy'],
         icecream: ['xe kem', 'kem'], scooter: ['xe máy', 'xe tay ga', 'xe scooter'], tram: ['xe điện', 'tàu điện'],
         umbrella: ['cái ô', 'cái dù', 'ô', 'dù'], tree: ['cái cây', 'cây'] },
       parity: { odd: ['lẻ', 'số lẻ', 'lẽ', 'lẹ'], even: ['chẵn', 'số chẵn', 'chặn', 'chắn'] }
@@ -207,10 +239,10 @@
   // Default KS.WORDS for the 'initial' topic. content.js may replace it ({en:[{word, initial, animal|pic}], vi:[…]}).
   // vi words are the names WITHOUT the classifier "con"; the vi initial is the Vietnamese letter (ếch → Ê), tone marks dropped.
   var WORD_LIST = {
-    en: [['cat', 'cat', 'C'], ['dog', 'dog', 'D'], ['bird', 'bird', 'B'], ['duck', 'duck', 'D'], ['mouse', 'mouse', 'M'],
-      ['rabbit', 'rabbit', 'R'], ['squirrel', 'squirrel', 'S'], ['frog', 'frog', 'F']],
-    vi: [['mèo', 'cat', 'M'], ['chó', 'dog', 'C'], ['chim', 'bird', 'C'], ['vịt', 'duck', 'V'], ['chuột', 'mouse', 'C'],
-      ['thỏ', 'rabbit', 'T'], ['sóc', 'squirrel', 'S'], ['ếch', 'frog', 'Ê']]
+    en: [['bear', 'bear', 'B'], ['owl', 'owl', 'O'], ['deer', 'deer', 'D'], ['squirrel', 'squirrel', 'S'],
+      ['rabbit', 'rabbit', 'R'], ['frog', 'frog', 'F'], ['duck', 'duck', 'D'], ['bird', 'bird', 'B']],
+    vi: [['gấu', 'bear', 'G'], ['cú', 'owl', 'C'], ['hươu', 'deer', 'H'], ['sóc', 'squirrel', 'S'], ['thỏ', 'rabbit', 'T'],
+      ['ếch', 'frog', 'Ê'], ['vịt', 'duck', 'V'], ['chim', 'bird', 'C']]
   };
   function defaultEntries(lang) {
     return WORD_LIST[lang].map(function (w) { return { id: w[1], word: w[0], animal: w[1], initial: w[2] }; });
@@ -235,11 +267,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Kiko\'s Chalk Dots',
+      'ui.title': 'Kiko\'s Star Camp',
       'ui.logo1': 'Kiko\'s',
-      'ui.logo2': 'Chalk Dots',
-      'ui.subtitle': 'Connect the chalk dots and watch the picture come alive!',
-      'ui.tagline': 'Connect the chalk dots and watch the picture come alive!',
+      'ui.logo2': 'Star Camp',
+      'ui.subtitle': 'Join the stars and watch the picture come alive!',
+      'ui.tagline': 'Join the stars with Kiko and Glim, and watch the picture come alive!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -263,73 +295,75 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Kiko the hedgehog. Let’s draw with chalk!',
-        'Hi! I am Kiko the hedgehog. Let’s draw with chalk!'],
+      'ui.welcome': ['Hi {child}! I am Kiko the little fox. Let’s join the stars with Glim!',
+        'Hi! I am Kiko the little fox. Let’s join the stars with Glim!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
       'ui.tapOrSay': 'Tap or say the answer!',
       'ui.listening': 'Kiko is listening…',
       'ui.tapKiko': 'Tap Kiko to hear it again',
-      'ui.tapHint': 'Tap the next dot, or draw a line to it',
+      'ui.tapHint': 'Tap the next star, or draw a star-thread to it',
       'ui.skip': 'Skip',
       'ui.gallery': 'Our pictures',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
-      'topic.colors': 'Colour Dots',
-      'topic.shapes': 'Shape Dots',
+      'topic.colors': 'Colour Stars',
+      'topic.shapes': 'Shape Stars',
       'topic.size': 'Big and Small',
-      'topic.count': 'Count the Dots',
-      'topic.animals': 'City Animals',
-      'topic.letters': 'ABC Dots',
+      'topic.count': 'Count the Stars',
+      'topic.animals': 'Forest Animals',
+      'topic.letters': 'ABC Stars',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
       'topic.add': 'Adding Up',
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      'weather.0': 'Good morning, city!',
-      'weather.1': 'Sunny noon at the café!',
-      'weather.2': 'Pretty pink sunset!',
-      'weather.3': 'Good night, city lights!',
+      'weather.0': 'Good morning, mountains!',
+      'weather.1': 'Sunny noon by the lake!',
+      'weather.2': 'Pretty pink sunset at camp!',
+      'weather.3': 'Good night, stars!',
 
-      'enter': ['A new board! Let’s draw!', 'Swish, swish! A clean board. Let’s draw!', 'New dots! What will it be?'],
+      'enter': ['A new star map! Let’s join the stars!', 'Shake, shake! A fresh star map. Let’s join the stars!',
+        'New stars! What will it be?'],
 
-      // ---- prompts (ask) — every one is "find the dot"
-      'p.any': ['Let’s connect the dots!', 'Find the next dot!', 'Tap the next dot!'],
-      'p.colors': ['{color}! Find the {color} dot!', 'Where is the {color} dot? Let’s draw to it!', 'Let’s find the {color} dot!'],
-      'p.shapes': ['Find the {color} {shape}!', 'Where is the {color} {shape}? Draw a line to it!', 'Let’s find the {color} {shape} dot!'],
-      'p.size': ['Find the {size} {shape}!', 'Which {shape} is {size}? Find it!', 'Let’s find the {size} {shape} dot!'],
-      'p.sizeOne': ['Find the {size} one!', 'Which dot is {size}? Find it!', 'Let’s find the {size} one!'],
-      'p.animals': ['{clue} Find the {animal}!', '{clue} Where is the {animal} dot?', '{clue} It’s the {animal}! Find it!'],
+      // ---- prompts (ask) — every one is "find the star"
+      'p.any': ['Let’s join the stars!', 'Find the next star!', 'Tap the next star!'],
+      'p.colors': ['{color}! Find the {color} star!', 'Where is the {color} star? Let’s draw to it!', 'Let’s find the {color} star!'],
+      'p.shapes': ['Find the {color} {shape}!', 'Where is the {color} {shape}? Draw a thread to it!',
+        'Which star has the {color} {shape}? Find it!'],
+      'p.size': ['Find the {size} {shape}!', 'Which {shape} is {size}? Find it!', 'Let’s find the {size} {shape}!'],
+      'p.sizeOne': ['Find the {size} one!', 'Which star is {size}? Find it!', 'Let’s find the {size} one!'],
+      'p.animals': ['{clue} Find the {animal}!', '{clue} Where is the {animal} star?', '{clue} It’s the {animal}! Find it!'],
       'p.lower': ['Big {letter} has a little friend. Find small {lower}!', 'Find small {lower}! It goes with big {letter}.',
         'Where is small {lower}? Let’s draw to it!'],
-      'p.initial': ['{word}! Which letter does {word} start with? Find the dot!', 'Listen: {word}! Find its first letter!',
-        'What does {word} start with? Find the letter dot!'],
-      'p.add': ['What is {a} + {b}? Find the answer dot!', 'Let’s add! {a} + {b}. Find the answer!',
-        'Count it up: {a} + {b}! Which dot is the answer?'],
-      'p.sub': ['What is {a} − {b}? Find the answer dot!', 'Take away! {a} − {b}. Find the answer!',
-        'Start with {a}, take away {b}! Which dot is the answer?'],
-      'p.oddeven': ['Find an {parity} number!', 'Which dot has an {parity} number? Find it!', 'Let’s find an {parity} number!'],
+      'p.initial': ['{word}! Which letter does {word} start with? Find the star!', 'Listen: {word}! Find its first letter!',
+        'What does {word} start with? Find the letter star!'],
+      'p.add': ['What is {a} + {b}? Find the answer star!', 'Let’s add! {a} + {b}. Find the answer!',
+        'Count it up: {a} + {b}! Which star is the answer?'],
+      'p.sub': ['What is {a} − {b}? Find the answer star!', 'Take away! {a} − {b}. Find the answer!',
+        'Start with {a}, take away {b}! Which star is the answer?'],
+      'p.oddeven': ['Find an {parity} number!', 'Which star has an {parity} number? Find it!', 'Let’s find an {parity} number!'],
       'p.seq': ['Now {value}!', 'Next is {value}! Where is it?', 'And now {value}!'],
       'p.seq.first': ['Start at {start}! Where is {value}?', 'We start at {start}. Now find {value}!', 'Here is {start}! Where is {value}?'],
       'p.seq.letter': ['Now {value}!', 'Next is {value}! Where is it?', 'And now {value}!'],
       'p.seq.letterFirst': ['{start}, then … {value}! Where is {value}?', 'We start at {start}. Now find {value}!',
         'Here is {start}! Where is {value}?'],
 
-      // the animal clue spoken with p.animals / talk.animals (sound or trait)
-      'clue.cat': 'Who says meow?',
-      'clue.dog': 'Who says woof woof?',
-      'clue.bird': 'Who says tweet tweet?',
-      'clue.duck': 'Who says quack quack?',
-      'clue.mouse': 'Who says squeak squeak?',
-      'clue.frog': 'Who says ribbit?',
-      'clue.rabbit': 'Who has long ears?',
+      // the animal clue spoken with p.animals / talk.animals (sound or trait) — CAMP_ANIMALS
+      'clue.bear': 'Who loves honey?',
+      'clue.owl': 'Who says hoo-hoo?',
+      'clue.deer': 'Who has little antlers?',
       'clue.squirrel': 'Who has a big fluffy tail?',
+      'clue.rabbit': 'Who has long ears?',
+      'clue.frog': 'Who says ribbit?',
+      'clue.duck': 'Who says quack quack?',
+      'clue.bird': 'Who says tweet tweet?',
 
       // ---- connect: name the label
-      'say.connect.color': ['{color}!', '{color}! Zip!', 'Yes, {color}!'],
+      'say.connect.color': ['{color}!', '{color}! Twinkle!', 'Yes, {color}!'],
       'say.connect.shape': ['{size} {color} {shape}!', 'The {size} {color} {shape}!', 'Yes! The {size} {color} {shape}!'],
       'say.connect.animal': ['The {animal}!', 'The {animal}! Hooray!', 'Yes! The {animal}!'],
       'say.connect.letter': ['{letter}!', 'Yes, {letter}!'],
@@ -337,7 +371,7 @@
       'say.connect.initial': ['{letter} is for {word}!', 'Yes! {word} starts with {letter}!'],
       'say.connect.sum': ['{expr} is {ans}!', 'Yes! {expr} is {ans}!'],
       'say.connect.parity': ['{num} is {parity}!', 'Yes! {num} is {parity}!'],
-      'say.connect.any': ['Zip!', 'Yes!', 'Super!'],
+      'say.connect.any': ['Twinkle!', 'Yes!', 'Super!'],
 
       // ---- kind words: name what was tapped, then the goal (never "wrong")
       'wrong.dot': ['That’s {got}. Let’s find {want}!', 'Hmm, that one is {got}. Where is {want}?',
@@ -346,41 +380,43 @@
       'wrong.math': ['That’s {got}. Let’s count again!', 'Hmm, {got}. Let’s count one more time!', 'That one says {got}. Let’s think again!'],
       'wrong.parity': ['{num} is {parity}! Let’s look for another one!', '{num} is {parity}. Let’s find a different one!'],
       'wrong.initial': ['That’s letter {letter}. Listen again: {word}!', 'Hmm, letter {letter}. Let’s say it slowly: {word}!'],
-      'wrong.any': ['Let’s look again!', 'Let’s try another one!', 'Hmm, let’s think again!', 'Keep going, you can do it!'],
+      'wrong.any': ['Let’s look again!', 'Let’s try another star!', 'Hmm, let’s think again!', 'Keep going, you can do it!'],
       'notYet': ['Not yet! First {want}.', 'Not yet! Let’s find {want} first!', 'Wait a moment! First {want}.'],
-      'notYet.any': ['Not yet! One dot at a time!', 'Not yet! Let’s find the next dot first!', 'Wait a moment! One dot at a time!'],
-      'already': ['We drew that one already! Find the next dot!', 'That dot is done! Let’s find the next one!',
-        'Already done! Where is the next dot?'],
-      'dragCancel': ['Draw the line to a dot!', 'Slide your finger all the way to a dot!', 'Draw right to the dot!'],
-      'startAtPen': ['Start at the glowing dot!', 'Put your finger on the glowing dot first!', 'Begin at the shiny chalk dot!'],
-      'close': ['Let’s close it up!', 'Back to the start! Zip!', 'One more line to close it!'],
+      'notYet.any': ['Not yet! One star at a time!', 'Not yet! Let’s find the next star first!', 'Wait a moment! One star at a time!'],
+      'already': ['We joined that one already! Find the next star!', 'That star is done! Let’s find the next one!',
+        'Already done! Where is the next star?'],
+      'dragCancel': ['Draw the thread to a star!', 'Slide your finger all the way to a star!', 'Draw right to the star!'],
+      'startAtPen': ['Start at the glowing star!', 'Put your finger on the glowing star first!', 'Begin where Glim is glowing!'],
+      'close': ['Let’s close it up!', 'Back to the start! Twinkle!', 'One more thread to close it!'],
       'reveal': ['What is it? … It’s a {pic}!', 'Ooh, what is it? … A {pic}!', 'Look! … It’s a {pic}!'],
-      'reveal.any': ['What is it? … Wow, look!', 'Ta-da! Look what we drew!', 'Wow! Look at our picture!'],
+      'reveal.any': ['What is it? … Wow, look!', 'Ta-da! Look what we made!', 'Wow! Look at our star picture!'],
       'alive.drive': ['Beep beep! There it goes!', 'Vroom! Off it drives!', 'Bye-bye! Beep beep!'],
       'alive.hop': ['Hop, hop, hop!', 'Boing, boing! Bye-bye!', 'Look! Hop, hop, away!'],
       'alive.fly': ['Flap, flap! Up, up and away!', 'Whoosh! Off to the sky!', 'Bye-bye! Fly high!'],
-      'alive.float': ['Up it floats!', 'Up, up, up into the sky!', 'Bye-bye! Float away!'],
-      'alive.glow': ['Look, the lights are on!', 'Twinkle, twinkle! So bright!', 'Wow, it’s glowing!'],
+      'alive.float': ['Off it sails!', 'Float away! Bye-bye!', 'Bobbing along! Bye-bye!'],
+      'alive.glow': ['Look, it’s glowing!', 'Twinkle, twinkle! So bright!', 'Wow, what a warm glow!'],
       'alive.any': ['Look, it’s alive!', 'Wow! Look at it go!', 'Bye-bye, picture!'],
       // naming the picture: no verb right after {thing}
       'alive.drive.thing': ['Bye-bye, {thing}! Beep beep!', 'Look at your {thing} go, {child}!', 'Vroom! Bye-bye, {thing}!'],
       'alive.hop.thing': ['Bye-bye, {thing}! Hop, hop!', 'Look at your {thing} go, {child}!', 'Boing! Bye-bye, {thing}!'],
       'alive.fly.thing': ['Bye-bye, {thing}! Fly high!', 'Look at your {thing} fly, {child}!', 'Flap, flap! Bye-bye, {thing}!'],
-      'alive.float.thing': ['Bye-bye, {thing}! Up, up, up!', 'Look at your {thing} float, {child}!', 'Whoosh! Bye-bye, {thing}!'],
+      'alive.float.thing': ['Bye-bye, {thing}! Off it sails!', 'Look at your {thing} float, {child}!', 'Whoosh! Bye-bye, {thing}!'],
       'alive.glow.thing': ['Bye-bye, {thing}! So bright!', 'Look at your {thing} glow, {child}!', 'Twinkle! Bye-bye, {thing}!'],
-      'surprise.pigeon': ['Look! A little pigeon is flying by!', 'Coo! A pigeon! Can you tap it?', 'Look up! A friendly pigeon!'],
-      'pigeon.tap': ['Coo coo!', 'Coo coo! Wheee, a loop!', 'Hee hee! A little feather!'],
-      'surprise.ladybug': ['Look! A ladybug!', 'A little ladybug on the board! Can you tap it?', 'Psst! Look up! A ladybug!'],
-      'bug.tap': ['Wheee! Fly, ladybug!', 'Wheee! A little loop!', 'Hee hee! Fly and come back, ladybug!'],
+      // surprises — keys kept from the fork: surprise.pigeon / pigeon.tap = the OWL, surprise.ladybug / bug.tap = the SQUIRREL
+      'surprise.pigeon': ['Look! A little owl is gliding by!', 'Hoo! An owl! Can you tap it?', 'Look up! A sleepy little owl!'],
+      'pigeon.tap': ['Hoo-hoo!', 'Hoo-hoo! Wheee, a loop!', 'Hee hee! A soft little feather!'],
+      'surprise.ladybug': ['Look! A squirrel on the rope!', 'A little squirrel on the star map! Can you tap it?',
+        'Psst! Look up! A squirrel!'],
+      'bug.tap': ['Wheee! A squirrel somersault!', 'Wheee! Round and round!', 'Hee hee! Flip and land, squirrel!'],
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Nice one!', 'Hooray!', 'Well done!'],
-      'great': ['Great drawing, {child}!', 'You did it, {child}!', 'What a picture!', 'Wow, {child}, super chalk artist!',
-        'Hooray! The picture is done!', 'You are so clever!', 'Super dot connector!'],
-      'party': ['Look at all our pictures!', 'Hooray! What a busy city!', 'So many pictures!'],
-      'hint': ['This one! Tap the glowing dot.', 'Watch the little hand!', 'Kiko will help! This dot!',
-        'Look, this dot is glowing!', 'The shiny dot! Tap it!'],
-      'idle': ['Let’s draw!', 'Kiko is waiting! Your turn!', 'Tap a dot!', 'I am here, {child}! Let’s draw!',
-        'The board wants more lines!', 'Which dot is next?'],
+      'great': ['Great star picture, {child}!', 'You did it, {child}!', 'What a picture!', 'Wow, {child}, super star joiner!',
+        'Hooray! The picture is done!', 'You are so clever!', 'Super star connector!'],
+      'party': ['Look at all our pictures!', 'Hooray! What a happy camp!', 'So many pictures!'],
+      'hint': ['This one! Tap the glowing star.', 'Watch the little hand!', 'Glim will help! This star!',
+        'Look, this star is glowing!', 'The shiny star! Tap it!'],
+      'idle': ['Let’s join the stars!', 'Kiko is waiting! Your turn!', 'Tap a star!', 'I am here, {child}! Let’s draw!',
+        'Glim is waiting for you!', 'Which star is next?'],
 
       'talk.intro': 'Talk time!',
       'talk.colors': 'Which one is {color}?',
@@ -391,7 +427,7 @@
       'talk.sizeOne': 'Which one is {size}?',
       'talk.sizeAny': 'Which one is big?',
       'talk.count': 'How many {spot} are there?',
-      'talk.countAny': 'How many dots are there?',
+      'talk.countAny': 'How many can you count?',
       'talk.animals': '{clue} Show me!',
       'talk.animalsAny': 'Which animal is this?',
       'talk.letters': 'Where is the letter {letter}?',
@@ -414,17 +450,17 @@
       'talk.wrong.letter': 'It is the letter {letter}! Good try!',
       'talk.wrong.small': 'It is small letter {letter}! Good try!',
       'talk.wrong.number': 'It is {answer}! Good try!',
-      'talk.wrong.any': 'Good try! Let’s keep drawing!',
+      'talk.wrong.any': 'Good try! Let’s keep going!',
 
-      'session.done': ['What a busy city! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'So many pictures drawn! {stars} stars!']
+      'session.done': ['What a happy camp! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
+        'So many star pictures! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Cáo Kiko Nối Chấm Phấn',
+      'ui.title': 'Cáo Kiko Nối Sao Trên Núi',
       'ui.logo1': 'Cáo Kiko',
-      'ui.logo2': 'Nối Chấm Phấn',
-      'ui.subtitle': 'Bé nối các chấm phấn, rồi xem bức tranh hiện ra và nhảy múa nhé!',
-      'ui.tagline': 'Bé nối các chấm phấn, rồi xem bức tranh hiện ra và nhảy múa nhé!',
+      'ui.logo2': 'Nối Sao Trên Núi',
+      'ui.subtitle': 'Bé nối các ngôi sao, rồi xem bức tranh hiện ra và nhảy múa nhé!',
+      'ui.tagline': 'Bé cùng cáo Kiko và đom đóm Glim nối các ngôi sao, rồi xem bức tranh hiện ra nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -448,54 +484,57 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là nhím Kiko. Mình cùng nối chấm phấn nhé!',
-        'Chào bé! Mình là nhím Kiko. Mình cùng nối chấm phấn nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là cáo Kiko. Mình cùng đom đóm Glim nối sao nhé!',
+        'Chào bé! Mình là cáo Kiko. Mình cùng đom đóm Glim nối sao nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
       'ui.tapOrSay': 'Bé chạm hoặc nói đáp án nhé!',
       'ui.listening': 'Kiko đang nghe…',
       'ui.tapKiko': 'Chạm vào Kiko để nghe lại nhé',
-      'ui.tapHint': 'Bé chạm vào chấm tiếp theo, hoặc kéo đường phấn tới đó nhé',
+      'ui.tapHint': 'Bé chạm vào ngôi sao tiếp theo, hoặc kéo sợi chỉ sao tới đó nhé',
       'ui.skip': 'Bỏ qua',
       'ui.gallery': 'Tranh của bé',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
 
-      'topic.colors': 'Chấm màu sắc',
-      'topic.shapes': 'Chấm hình khối',
+      'topic.colors': 'Sao màu sắc',
+      'topic.shapes': 'Sao hình khối',
       'topic.size': 'To và nhỏ',
-      'topic.count': 'Đếm và nối chấm',
-      'topic.animals': 'Các con vật trong phố',
-      'topic.letters': 'Nối chữ cái',
+      'topic.count': 'Đếm và nối sao',
+      'topic.animals': 'Các con vật trong rừng',
+      'topic.letters': 'Nối sao chữ cái',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
       'topic.add': 'Phép cộng',
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': 'Chào buổi sáng, thành phố ơi!',
-      'weather.1': 'Buổi trưa nắng ấm bên quán cà phê!',
-      'weather.2': 'Hoàng hôn hồng hồng, đẹp quá!',
-      'weather.3': 'Chúc ngủ ngon, phố đêm lung linh!',
+      'weather.0': 'Chào buổi sáng, núi ơi!',
+      'weather.1': 'Buổi trưa nắng ấm bên hồ!',
+      'weather.2': 'Hoàng hôn hồng hồng ở khu cắm trại!',
+      'weather.3': 'Chúc ngủ ngon, các ngôi sao!',
 
-      'enter': ['Bảng mới rồi! Mình cùng vẽ nhé!', 'Xoẹt xoẹt! Bảng sạch rồi. Mình vẽ nào!', 'Chấm mới nè! Sẽ là hình gì nhỉ?'],
+      'enter': ['Bản đồ sao mới rồi! Mình cùng nối sao nhé!', 'Lắc lắc! Bản đồ sao mới tinh. Mình nối sao nào!',
+        'Sao mới nè! Sẽ là hình gì nhỉ?'],
 
-      'p.any': ['Bé ơi, mình nối chấm nhé!', 'Bé tìm chấm tiếp theo nào!', 'Bé chạm vào chấm tiếp theo nha!'],
-      'p.colors': ['{color}! Bé tìm chấm {color} nhé!', 'Bé ơi, chấm {color} ở đâu nhỉ? Mình vẽ tới đó nào!', 'Mình tìm chấm {color} nào!'],
-      'p.shapes': ['Bé ơi, tìm {shape} {color} nhé!', '{shape} {color} ở đâu nhỉ? Bé nối tới đó nào!', 'Mình tìm chấm có {shape} {color} nào!'],
-      'p.size': ['Bé ơi, tìm {shape} {size} nhé!', '{shape} nào {size} nhỉ? Bé tìm nào!', 'Mình tìm chấm có {shape} {size} nào!'],
-      'p.sizeOne': ['Bé ơi, tìm cái {size} nhé!', 'Chấm nào {size} nhỉ? Bé tìm nào!', 'Mình tìm cái {size} nào!'],
+      'p.any': ['Bé ơi, mình nối sao nhé!', 'Bé tìm ngôi sao tiếp theo nào!', 'Bé chạm vào ngôi sao tiếp theo nha!'],
+      'p.colors': ['{color}! Bé tìm ngôi sao {color} nhé!', 'Bé ơi, ngôi sao {color} ở đâu nhỉ? Mình vẽ tới đó nào!',
+        'Mình tìm ngôi sao {color} nào!'],
+      'p.shapes': ['Bé ơi, tìm {shape} {color} nhé!', '{shape} {color} ở đâu nhỉ? Bé nối tới đó nào!',
+        'Ngôi sao nào có {shape} {color} nhỉ? Bé tìm nào!'],
+      'p.size': ['Bé ơi, tìm {shape} {size} nhé!', '{shape} nào {size} nhỉ? Bé tìm nào!', 'Mình tìm {shape} {size} nào!'],
+      'p.sizeOne': ['Bé ơi, tìm cái {size} nhé!', 'Ngôi sao nào {size} nhỉ? Bé tìm nào!', 'Mình tìm cái {size} nào!'],
       'p.animals': ['{clue} Bé tìm {animal} nhé!', '{clue} Bé ơi, {animal} ở đâu nhỉ? Bé nối tới đó nhé!', '{clue} Là {animal} đó! Bé tìm nào!'],
       'p.lower': ['Bé ơi, chữ {letter} hoa có một bạn nhỏ. Bé tìm chữ {lower} thường nhé!',
         'Bé tìm chữ {lower} thường nào! Bạn ấy đi cùng chữ {letter} hoa đó.', 'Chữ {lower} thường ở đâu nhỉ? Mình vẽ tới đó nào!'],
-      'p.initial': ['Bé ơi, {word}! {word} bắt đầu bằng chữ gì? Bé tìm chấm nhé!', 'Bé nghe nè: {word}! Bé tìm chữ cái đầu tiên nào!',
-        '{word} bắt đầu bằng chữ gì nhỉ? Bé tìm chấm chữ cái nhé!'],
-      'p.add': ['Bé ơi, {a} + {b} bằng mấy? Bé tìm chấm đáp án nhé!', 'Mình cộng nào! {a} + {b}. Bé tìm đáp án nhé!',
-        'Bé tính nhé: {a} + {b}! Chấm nào là đáp án?'],
-      'p.sub': ['Bé ơi, {a} − {b} bằng mấy? Bé tìm chấm đáp án nhé!', 'Mình trừ nào! {a} − {b}. Bé tìm đáp án nhé!',
-        'Có {a}, bớt đi {b}! Chấm nào là đáp án nhỉ?'],
-      'p.oddeven': ['Bé ơi, tìm một số {parity} nhé!', 'Chấm nào có số {parity} nhỉ? Bé tìm nào!', 'Mình tìm số {parity} nào!'],
+      'p.initial': ['Bé ơi, {word}! {word} bắt đầu bằng chữ gì? Bé tìm ngôi sao nhé!', 'Bé nghe nè: {word}! Bé tìm chữ cái đầu tiên nào!',
+        '{word} bắt đầu bằng chữ gì nhỉ? Bé tìm ngôi sao chữ cái nhé!'],
+      'p.add': ['Bé ơi, {a} + {b} bằng mấy? Bé tìm ngôi sao đáp án nhé!', 'Mình cộng nào! {a} + {b}. Bé tìm đáp án nhé!',
+        'Bé tính nhé: {a} + {b}! Ngôi sao nào là đáp án?'],
+      'p.sub': ['Bé ơi, {a} − {b} bằng mấy? Bé tìm ngôi sao đáp án nhé!', 'Mình trừ nào! {a} − {b}. Bé tìm đáp án nhé!',
+        'Có {a}, bớt đi {b}! Ngôi sao nào là đáp án nhỉ?'],
+      'p.oddeven': ['Bé ơi, tìm một số {parity} nhé!', 'Ngôi sao nào có số {parity} nhỉ? Bé tìm nào!', 'Mình tìm số {parity} nào!'],
       'p.seq': ['Giờ số {value} nè!', 'Tiếp theo là số {value}! Ở đâu nhỉ?', 'Bé ơi, giờ tới số {value} nhé!'],
       'p.seq.first': ['Bé ơi, mình bắt đầu ở số {start}! Số {value} ở đâu nhỉ?', 'Bắt đầu từ số {start} nè! Bé tìm số {value} nhé!',
         'Đây là số {start}! Số {value} ở đâu nào?'],
@@ -503,14 +542,14 @@
       'p.seq.letterFirst': ['Bé ơi, chữ {start}, rồi tới … chữ {value}! Chữ {value} ở đâu nhỉ?',
         'Bắt đầu từ chữ {start} nè! Bé tìm chữ {value} nhé!', 'Đây là chữ {start}! Chữ {value} ở đâu nào?'],
 
-      'clue.cat': 'Ai kêu meo meo?',
-      'clue.dog': 'Ai kêu gâu gâu?',
-      'clue.bird': 'Ai hót chíp chíp?',
-      'clue.duck': 'Ai kêu cạp cạp?',
-      'clue.mouse': 'Ai kêu chít chít?',
-      'clue.frog': 'Ai kêu ộp ộp?',
-      'clue.rabbit': 'Bạn nào có đôi tai dài?',
+      'clue.bear': 'Ai thích ăn mật ong?',
+      'clue.owl': 'Ai kêu hù hù?',
+      'clue.deer': 'Ai có cặp sừng nhỏ?',
       'clue.squirrel': 'Bạn nào có cái đuôi xù to?',
+      'clue.rabbit': 'Bạn nào có đôi tai dài?',
+      'clue.frog': 'Ai kêu ộp ộp?',
+      'clue.duck': 'Ai kêu cạp cạp?',
+      'clue.bird': 'Ai hót chíp chíp?',
 
       'say.connect.color': ['{color}!', '{color} nè!', 'Đúng rồi, {color}!'],
       'say.connect.shape': ['{shape} {color} {size}!', 'Đúng rồi! {shape} {color} {size}!', '{shape} {color} {size} nè!'],
@@ -520,49 +559,51 @@
       'say.connect.initial': ['Chữ {letter}, {word}!', 'Đúng rồi! {word} bắt đầu bằng chữ {letter}!'],
       'say.connect.sum': ['{expr} bằng {ans}!', 'Đúng rồi! {expr} bằng {ans}!'],
       'say.connect.parity': ['{num} là số {parity}!', 'Đúng rồi! {num} là số {parity}!'],
-      'say.connect.any': ['Xoẹt!', 'Đúng rồi!', 'Giỏi quá!'],
+      'say.connect.any': ['Lấp lánh!', 'Đúng rồi!', 'Giỏi quá!'],
 
       'wrong.dot': ['Đây là {got}. Bé tìm {want} nhé!', 'Ồ, đây là {got}. {want} ở đâu nhỉ?', 'À, {got} đó! Mình tìm {want} nào!'],
       'wrong.seq': ['Đây là {got}! Mình tìm {want} trước nhé!', 'Ồ, {got} nè! Bé tìm {want} trước nào!', '{got} để sau nhé! {want} ở đâu nhỉ?'],
-      'wrong.math': ['Đây là {got}. Mình đếm lại nhé!', 'Ồ, {got}. Bé đếm thêm lần nữa nào!', 'Chấm này là {got}. Bé nghĩ thêm chút nhé!'],
+      'wrong.math': ['Đây là {got}. Mình đếm lại nhé!', 'Ồ, {got}. Bé đếm thêm lần nữa nào!', 'Ngôi sao này là {got}. Bé nghĩ thêm chút nhé!'],
       'wrong.parity': ['{num} là số {parity}! Mình tìm số khác nhé!', '{num} là số {parity}. Bé tìm số khác nào!'],
       'wrong.initial': ['Đây là chữ {letter}. Bé nghe lại nè: {word}!', 'Ồ, chữ {letter}. Mình đọc chậm nhé: {word}!'],
-      'wrong.any': ['Mình tìm lại nhé!', 'Bé thử chấm khác nào!', 'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!'],
-      'notYet': ['Từ từ nhé! Trước tiên là {want} nè!', 'Chấm này để sau nha! Mình tìm {want} trước nhé!',
+      'wrong.any': ['Mình tìm lại nhé!', 'Bé thử ngôi sao khác nào!', 'Bé nghĩ thêm chút nữa nhé!', 'Cố lên, bé làm được mà!'],
+      'notYet': ['Từ từ nhé! Trước tiên là {want} nè!', 'Ngôi sao này để sau nha! Mình tìm {want} trước nhé!',
         'Đợi chút nhé! Trước tiên là {want}.'],
-      'notYet.any': ['Từ từ nhé! Mình nối từng chấm một nào!', 'Chấm này để sau nha! Bé tìm chấm tiếp theo trước nhé!',
-        'Đợi chút nhé! Mình nối từng chấm một!'],
-      'already': ['Chấm này nối rồi nè! Bé tìm chấm tiếp theo nhé!', 'Chấm này xong rồi! Mình tìm chấm khác nào!',
-        'Nối rồi nè! Chấm tiếp theo ở đâu nhỉ?'],
-      'dragCancel': ['Bé kéo đường phấn tới một chấm nhé!', 'Bé trượt ngón tay tới tận chấm nào!', 'Kéo tới chấm luôn nha!'],
-      'startAtPen': ['Bắt đầu từ chấm phấn sáng nhé!', 'Bé đặt ngón tay lên chấm phấn sáng trước nha!', 'Mình bắt đầu ở chấm đang sáng nào!'],
-      'close': ['Mình nối lại cho kín nhé!', 'Quay về chấm đầu tiên nào! Xoẹt!', 'Thêm một nét nữa là xong nè!'],
+      'notYet.any': ['Từ từ nhé! Mình nối từng ngôi sao một nào!', 'Ngôi sao này để sau nha! Bé tìm ngôi sao tiếp theo trước nhé!',
+        'Đợi chút nhé! Mình nối từng ngôi sao một!'],
+      'already': ['Ngôi sao này nối rồi nè! Bé tìm ngôi sao tiếp theo nhé!', 'Ngôi sao này xong rồi! Mình tìm ngôi sao khác nào!',
+        'Nối rồi nè! Ngôi sao tiếp theo ở đâu nhỉ?'],
+      'dragCancel': ['Bé kéo sợi chỉ sao tới một ngôi sao nhé!', 'Bé trượt ngón tay tới tận ngôi sao nào!', 'Kéo tới ngôi sao luôn nha!'],
+      'startAtPen': ['Bắt đầu từ ngôi sao đang sáng nhé!', 'Bé đặt ngón tay lên ngôi sao đang sáng trước nha!',
+        'Mình bắt đầu ở chỗ đom đóm Glim đang sáng nào!'],
+      'close': ['Mình nối lại cho kín nhé!', 'Quay về ngôi sao đầu tiên nào! Lấp lánh!', 'Thêm một sợi chỉ nữa là xong nè!'],
       'reveal': ['Là gì đây? … Là {pic}!', 'Ồ, hình gì nhỉ? … Là {pic} nè!', 'Nhìn kìa! … Là {pic}!'],
-      'reveal.any': ['Là gì đây? … Oa, nhìn kìa!', 'Ta-da! Nhìn bức tranh mình vẽ nè!', 'Oa! Bức tranh đẹp quá!'],
+      'reveal.any': ['Là gì đây? … Oa, nhìn kìa!', 'Ta-da! Nhìn bức tranh sao mình làm nè!', 'Oa! Bức tranh đẹp quá!'],
       'alive.drive': ['Bíp bíp! Xe chạy rồi!', 'Brừm brừm! Chạy đi nào!', 'Tạm biệt! Bíp bíp!'],
       'alive.hop': ['Nhảy, nhảy, nhảy!', 'Tưng tưng! Tạm biệt nhé!', 'Nhìn kìa! Nhảy tưng tưng!'],
       'alive.fly': ['Vỗ cánh, vỗ cánh! Bay lên cao!', 'Vù! Bay lên trời rồi!', 'Tạm biệt! Bay cao nhé!'],
-      'alive.float': ['Bay lên, bay lên rồi!', 'Lên, lên, lên trời cao!', 'Tạm biệt! Bồng bềnh bay đi!'],
-      'alive.glow': ['Nhìn kìa, đèn sáng rồi!', 'Lấp la lấp lánh! Sáng quá!', 'Oa, sáng rực lên rồi!'],
+      'alive.float': ['Lướt đi rồi!', 'Bồng bềnh trôi đi! Tạm biệt!', 'Tạm biệt! Bồng bềnh đi nhé!'],
+      'alive.glow': ['Nhìn kìa, sáng lên rồi!', 'Lấp la lấp lánh! Sáng quá!', 'Oa, sáng ấm áp quá!'],
       'alive.any': ['Nhìn kìa, tranh sống động quá!', 'Oa! Nhìn kìa!', 'Tạm biệt bức tranh nhé!'],
       'alive.drive.thing': ['Tạm biệt {thing}! Bíp bíp!', 'Nhìn kìa bé {child}, {thing} chạy rồi!', 'Brừm brừm! Tạm biệt {thing}!'],
       'alive.hop.thing': ['Tạm biệt {thing}! Nhảy, nhảy!', 'Nhìn kìa bé {child}, {thing} nhảy đi rồi!', 'Tưng tưng! Tạm biệt {thing}!'],
       'alive.fly.thing': ['Tạm biệt {thing}! Bay cao nhé!', 'Nhìn kìa bé {child}, {thing} bay rồi!', 'Vỗ cánh! Tạm biệt {thing}!'],
-      'alive.float.thing': ['Tạm biệt {thing}! Bay lên nào!', 'Nhìn kìa bé {child}, {thing} bay lên rồi!', 'Lên, lên! Tạm biệt {thing}!'],
+      'alive.float.thing': ['Tạm biệt {thing}! Lướt đi nào!', 'Nhìn kìa bé {child}, {thing} trôi đi rồi!', 'Bồng bềnh! Tạm biệt {thing}!'],
       'alive.glow.thing': ['Tạm biệt {thing}! Sáng quá!', 'Nhìn kìa bé {child}, {thing} sáng rực!', 'Lấp lánh! Tạm biệt {thing}!'],
-      'surprise.pigeon': ['Nhìn kìa! Có bạn bồ câu bay qua!', 'Gù gù! Bạn bồ câu nè! Bé chạm vào nhé!', 'Bé nhìn lên kìa! Bạn bồ câu dễ thương!'],
-      'pigeon.tap': ['Gù gù!', 'Gù gù! Bạn bồ câu nhào lộn nè!', 'Hi hi! Một chiếc lông nhỏ xinh!'],
-      'surprise.ladybug': ['Nhìn kìa! Một bạn bọ rùa!', 'Có bạn bọ rùa nhỏ trên bảng nè! Bé chạm vào nhé!', 'Bé nhìn lên kìa! Bạn bọ rùa!'],
-      'bug.tap': ['Vù vù! Bay đi, bọ rùa ơi!', 'Vù! Bọ rùa nhào một vòng nè!', 'Hi hi! Bọ rùa bay rồi lại về!'],
+      'surprise.pigeon': ['Nhìn kìa! Có bạn cú bay qua!', 'Hù hù! Bạn cú nè! Bé chạm vào nhé!', 'Bé nhìn lên kìa! Bạn cú nhỏ buồn ngủ!'],
+      'pigeon.tap': ['Hù hù!', 'Hù hù! Bạn cú nhào lộn nè!', 'Hi hi! Một chiếc lông nhỏ xinh!'],
+      'surprise.ladybug': ['Nhìn kìa! Một bạn sóc trên sợi dây!', 'Có bạn sóc nhỏ trên bản đồ sao nè! Bé chạm vào nhé!',
+        'Bé nhìn lên kìa! Bạn sóc!'],
+      'bug.tap': ['Vèo! Bạn sóc nhào lộn nè!', 'Vèo! Quay một vòng nè!', 'Hi hi! Sóc nhảy một vòng rồi lại về!'],
 
       'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Siêu quá!', 'Hay lắm!'],
-      'great': ['Bé {child} vẽ giỏi quá!', 'Hoan hô bé {child}!', 'Bức tranh đẹp quá!', 'Oa, bé {child} là họa sĩ phấn tí hon!',
-        'Hoan hô, tranh xong rồi!', 'Bé thông minh quá!', 'Bé nối chấm siêu giỏi!'],
-      'party': ['Nhìn tranh của mình nè!', 'Hoan hô! Phố vui quá!', 'Bao nhiêu là tranh đẹp!'],
-      'hint': ['Chấm này nè! Bé chạm vào chấm đang sáng nhé.', 'Bé xem bàn tay nhỏ chỉ nè!', 'Kiko giúp bé nhé! Chấm này nè!',
-        'Nhìn kìa, chấm này đang sáng lên!', 'Chấm lấp lánh đó! Bé chạm vào nhé!'],
-      'idle': ['Mình vẽ tiếp nào!', 'Kiko đang chờ bé nè!', 'Bé chạm vào một chấm nhé!', 'Bé {child} ơi, mình nối tiếp nhé!',
-        'Bảng đang chờ thêm nét phấn nè!', 'Chấm nào tiếp theo nhỉ?'],
+      'great': ['Bé {child} nối sao giỏi quá!', 'Hoan hô bé {child}!', 'Bức tranh đẹp quá!', 'Oa, bé {child} là nhà nối sao tí hon!',
+        'Hoan hô, tranh xong rồi!', 'Bé thông minh quá!', 'Bé nối sao siêu giỏi!'],
+      'party': ['Nhìn tranh của mình nè!', 'Hoan hô! Khu cắm trại vui quá!', 'Bao nhiêu là tranh đẹp!'],
+      'hint': ['Ngôi sao này nè! Bé chạm vào ngôi sao đang sáng nhé.', 'Bé xem bàn tay nhỏ chỉ nè!',
+        'Đom đóm Glim giúp bé nhé! Ngôi sao này nè!', 'Nhìn kìa, ngôi sao này đang sáng lên!', 'Ngôi sao lấp lánh đó! Bé chạm vào nhé!'],
+      'idle': ['Mình nối sao tiếp nào!', 'Kiko đang chờ bé nè!', 'Bé chạm vào một ngôi sao nhé!', 'Bé {child} ơi, mình nối tiếp nhé!',
+        'Đom đóm Glim đang chờ bé nè!', 'Ngôi sao nào tiếp theo nhỉ?'],
 
       'talk.intro': 'Giờ trò chuyện!',
       'talk.colors': 'Cái nào {color} nhỉ?',
@@ -573,7 +614,7 @@
       'talk.sizeOne': 'Bé chỉ cái nào {size} nhé?',
       'talk.sizeAny': 'Bé chỉ cái nào to nhé?',
       'talk.count': 'Có mấy {spot} nào?',
-      'talk.countAny': 'Có mấy chấm nào?',
+      'talk.countAny': 'Bé đếm được mấy cái nào?',
       'talk.animals': '{clue} Bé chỉ cho Kiko nhé!',
       'talk.animalsAny': 'Đây là con gì nhỉ?',
       'talk.letters': 'Chữ {letter} ở đâu nhỉ?',
@@ -596,10 +637,10 @@
       'talk.wrong.letter': 'Là chữ {letter} đó! Bé cố gắng lắm!',
       'talk.wrong.small': 'Là chữ {letter} thường đó! Bé cố gắng lắm!',
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
-      'talk.wrong.any': 'Bé cố gắng lắm! Mình vẽ tiếp nhé!',
+      'talk.wrong.any': 'Bé cố gắng lắm! Mình chơi tiếp nhé!',
 
-      'session.done': ['Phố vui quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Bé vẽ bao nhiêu là tranh! {stars} ngôi sao!']
+      'session.done': ['Khu cắm trại vui quá! {stars} ngôi sao!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
+        'Bé làm bao nhiêu là tranh! {stars} ngôi sao!']
     }
   };
   // count.0 … count.20: "One!" / "Một!" (each dot connected in a counting round)
@@ -712,7 +753,7 @@
     if (/(^|[_:\-\s])(small|little)($|[_:\-\s])/.test(s)) return 'small';
     return null;
   }
-  // picture name key from a template id / name ("fire_truck" → firetruck, "red_bus_2" → bus); null when unknown
+  // picture name key from a template id / name ("pine_tree" → pine, "red_tent_2" → tent); null when unknown
   function picKey(v) {
     if (v && typeof v === 'object') v = v.name != null ? v.name : v.templateId != null ? v.templateId : rawVal(v);
     if (v == null || v === '') return null;
@@ -742,7 +783,7 @@
     s = s.replace(/s$/, '');
     return NAMES.en.spot[s] != null ? s : null;
   }
-  // the animal's clue question ("Who says meow?" / "Ai kêu meo meo?") — null for an unknown animal
+  // the animal's clue question ("Who loves honey?" / "Ai thích ăn mật ong?") — null for an unknown animal
   function clueOf(lang, v) { var a = animalOf(v); return a ? STR[lang]['clue.' + a] : null; }
   function spotName(lang, s, n) {
     if (!s) return GENERIC_SPOT[lang][n === 1 ? 0 : 1];
@@ -784,7 +825,7 @@
     }
     return null;
   }
-  // a word as said in a sentence: an entry's word, an animal without "con", a picture ("bus" / "xe buýt"), or the raw text
+  // a word as said in a sentence: an entry's word, an animal without "con", a picture ("tent" / "cái lều"), or the raw text
   function wordName(lang, v) {
     var e = findEntry(lang, v);
     if (e) return e.word;
@@ -971,7 +1012,7 @@
         var pk = picKey(value);
         if (!pk) return addForms(out, [String(value).replace(/_/g, ' ')]);
         var pn = NAMES[lang].pic[pk], pf = [pn];
-        if (lang === 'vi') pf.push(pn.replace(/^(con|cái|chiếc|quả|bông|ngôi|cây) /, ''));
+        if (lang === 'vi') pf.push(pn.replace(/^(con|cái|chiếc|quả|bông|ngôi|ngọn|căn|đống|lá|cây) /, ''));
         return addForms(out, pf.concat(WORDS[lang].pic[pk] || []));
       }
       case 'color': case 'hue': {
@@ -1062,10 +1103,10 @@
     }
     return lang === 'en' ? anFix(out) : out;
   }
-  // a DOT named for a sentence: colours say "dot" ("the red dot" / "chấm màu đỏ"), the rest as phraseOf
+  // a STAR DOT named for a sentence: colours say "star" ("the red star" / "ngôi sao màu đỏ"), the rest as phraseOf
   function dotPhrase(lang, th) {
     if ((th.k === 'color' || th.k === 'hue') && th.v != null && th.v !== '')
-      return lang === 'vi' ? 'chấm ' + name(lang, 'color', th.v) : 'the ' + name(lang, 'color', th.v) + ' dot';
+      return lang === 'vi' ? 'ngôi sao ' + name(lang, 'color', th.v) : 'the ' + name(lang, 'color', th.v) + ' star';
     return phraseOf(lang, th);
   }
   // a seq label for a sentence: EN "four" / "C", VI "số bốn" / "chữ C"
@@ -1259,7 +1300,7 @@
     return { k: ev.nameKind, v: ev.nameValue, color: ev.color, size: ev.size };
   }
 
-  // `connect {label, n, total, last}` + main adds topic / params → names the label: "Red!", "Two!", "The cat!", "Big star!"
+  // `connect {label, n, total, last}` + main adds topic / params → names the label: "Red!", "Two!", "The bear!", "Big star!"
   I18N.sayConnect = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1318,7 +1359,7 @@
     return I18N.t(lang, 'wrong.any', null, rng);
   };
 
-  // `notYet` — main passes the current target as `want` ({nameKind, nameValue} of the step) → "Not yet! First the red dot."
+  // `notYet` — main passes the current target as `want` ({nameKind, nameValue} of the step) → "Not yet! First the red star."
   I18N.sayNotYet = function (lang, ev, rng) {
     lang = L(lang);
     ev = obj(ev);
@@ -1330,7 +1371,7 @@
     return I18N.t(lang, 'notYet.any', null, rng);
   };
 
-  // `reveal {name}` → "What is it? … It’s a bus!" (unknown picture → a nameless "Ta-da!")
+  // `reveal {name}` → "What is it? … It’s a tent!" (unknown picture → a nameless "Ta-da!")
   I18N.sayReveal = function (lang, ev, rng) {
     var v = ev && typeof ev === 'object' ? (ev.name != null ? ev.name : ev.pic != null ? ev.pic : ev.templateId) : ev;
     var k = picKey(v);
@@ -1392,7 +1433,7 @@
   I18N.speech = function (lang, text) {
     lang = L(lang);
     var s = String(text == null ? '' : text);
-    // "What is it? … It’s a bus!" → a pause; "A, then … B!" → "A, then, B!"
+    // "What is it? … It’s a tent!" → a pause; "A, then … B!" → "A, then, B!"
     s = s.replace(/([!?.,])\s*…\s*/g, '$1 ').replace(/\s*…\s*/g, ', ').replace(/[›»«]/g, ',').replace(/\s+—\s+/g, ', ');
     if (lang === 'en') {
       s = s.replace(/\b(letter|Letter|big|Big|small|Small) ([A-Za-z])(?![A-Za-z’'])/g, function (m, w, ch) {
@@ -1410,6 +1451,8 @@
         .replace(/\s=\s/g, ' bằng ');
       // Vietnamese voices read the Latin "Kiko" as one clipped syllable; "Ki Cô" sounds like the name
       s = s.replace(/\bKiko\b/g, 'Ki Cô');
+      // "Glim" (the firefly) has a consonant cluster Vietnamese voices clip to "Lim" — spell it out as two syllables
+      s = s.replace(/\bGlim\b/g, 'Gờ Lim');
     }
     return s.replace(/\.\s*\./g, '.').replace(/\s{2,}/g, ' ').trim();
   };

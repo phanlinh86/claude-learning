@@ -1,0 +1,1022 @@
+{
+ "ip-l": {
+  "01-title": {
+   "mode": "title",
+   "state": "menu",
+   "phase": null,
+   "topic": null,
+   "tpl": null,
+   "mood": "sunset",
+   "bubble": null,
+   "hud": null,
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "02-pick-mid-draw": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "colors",
+   "tpl": "cabin",
+   "mood": "morning",
+   "bubble": [
+    72.1,
+    9.1,
+    310.7,
+    73.1
+   ],
+   "hud": [
+    542.4,
+    10,
+    240.6,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "03-hint": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "colors",
+   "tpl": "cabin",
+   "mood": "morning",
+   "bubble": [
+    72.1,
+    9.8,
+    305.6,
+    71.9
+   ],
+   "hud": [
+    542.4,
+    10,
+    240.6,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "04-seq-count": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    72.1,
+    9.8,
+    305.6,
+    71.9
+   ],
+   "hud": [
+    542.4,
+    10,
+    240.6,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "05-seq-counting": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    72.1,
+    9.8,
+    305.6,
+    71.9
+   ],
+   "hud": [
+    542.4,
+    10,
+    240.6,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "06-reveal": {
+   "mode": "play",
+   "state": "round",
+   "phase": "reveal",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    72.1,
+    9.8,
+    305.6,
+    71.9
+   ],
+   "hud": [
+    542.4,
+    10,
+    240.6,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "07-alive": {
+   "mode": "play",
+   "state": "round",
+   "phase": "alive",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    72.1,
+    9.8,
+    305.6,
+    71.9
+   ],
+   "hud": [
+    542.4,
+    10,
+    240.6,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "08-talk": {
+   "mode": "talk",
+   "state": "talk",
+   "phase": null,
+   "topic": "count",
+   "tpl": null,
+   "mood": "noon",
+   "bubble": null,
+   "hud": [
+    542.4,
+    10,
+    240.6,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "09-night-ladybug": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "animals",
+   "tpl": "kite",
+   "mood": "night",
+   "bubble": [
+    72.1,
+    9.8,
+    305.6,
+    71.9
+   ],
+   "hud": [
+    548,
+    10,
+    235,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "10-ladybug-fly": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "animals",
+   "tpl": "kite",
+   "mood": "night",
+   "bubble": [
+    72.1,
+    9.8,
+    305.6,
+    71.9
+   ],
+   "hud": [
+    548,
+    10,
+    235,
+    56
+   ],
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  },
+  "11-done-parade": {
+   "mode": "done",
+   "state": "sessionDone",
+   "phase": null,
+   "topic": "animals",
+   "tpl": null,
+   "mood": "night",
+   "bubble": null,
+   "hud": null,
+   "board": [
+    296.3,
+    85.2,
+    367.5,
+    250.8
+   ],
+   "kiko": [
+    188.2,
+    222.4,
+    98.2,
+    136.5
+   ],
+   "dotR": 19.8
+  }
+ },
+ "ip-p": {
+  "01-title": {
+   "mode": "title",
+   "state": "menu",
+   "phase": null,
+   "topic": null,
+   "tpl": null,
+   "mood": "sunset",
+   "bubble": null,
+   "hud": null,
+   "board": [
+    10.9,
+    249.6,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "02-pick-mid-draw": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "colors",
+   "tpl": "cabin",
+   "mood": "morning",
+   "bubble": [
+    13.1,
+    132.8,
+    370,
+    68.1
+   ],
+   "hud": [
+    131.5,
+    69,
+    251.5,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "03-hint": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "colors",
+   "tpl": "cabin",
+   "mood": "morning",
+   "bubble": [
+    13.1,
+    133,
+    367.9,
+    67.7
+   ],
+   "hud": [
+    131.5,
+    69,
+    251.5,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "04-seq-count": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    13.1,
+    133,
+    367.9,
+    67.7
+   ],
+   "hud": [
+    131.5,
+    69,
+    251.5,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "05-seq-counting": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    13.1,
+    133,
+    367.9,
+    72.7
+   ],
+   "hud": [
+    131.5,
+    69,
+    251.5,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "06-reveal": {
+   "mode": "play",
+   "state": "round",
+   "phase": "reveal",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    13.1,
+    133,
+    367.9,
+    67.7
+   ],
+   "hud": [
+    131.5,
+    69,
+    251.5,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "07-alive": {
+   "mode": "play",
+   "state": "round",
+   "phase": "alive",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    13.1,
+    133,
+    367.9,
+    67.7
+   ],
+   "hud": [
+    131.5,
+    69,
+    251.5,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "08-talk": {
+   "mode": "talk",
+   "state": "talk",
+   "phase": null,
+   "topic": "count",
+   "tpl": null,
+   "mood": "noon",
+   "bubble": null,
+   "hud": [
+    131.5,
+    69,
+    251.5,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "09-night-ladybug": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "animals",
+   "tpl": "kite",
+   "mood": "night",
+   "bubble": [
+    13.1,
+    133,
+    367.9,
+    72.7
+   ],
+   "hud": [
+    138.2,
+    69,
+    244.8,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "10-ladybug-fly": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "animals",
+   "tpl": "kite",
+   "mood": "night",
+   "bubble": [
+    13.1,
+    133,
+    367.9,
+    72.7
+   ],
+   "hud": [
+    138.2,
+    69,
+    244.8,
+    56
+   ],
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  },
+  "11-done-parade": {
+   "mode": "done",
+   "state": "sessionDone",
+   "phase": null,
+   "topic": "animals",
+   "tpl": null,
+   "mood": "night",
+   "bubble": null,
+   "hud": null,
+   "board": [
+    10.9,
+    261,
+    371.1,
+    253.3
+   ],
+   "kiko": [
+    7.7,
+    634.6,
+    117.9,
+    163.7
+   ],
+   "dotR": 20
+  }
+ },
+ "pad-l": {
+  "01-title": {
+   "mode": "title",
+   "state": "menu",
+   "phase": null,
+   "topic": null,
+   "tpl": null,
+   "mood": "sunset",
+   "bubble": null,
+   "hud": null,
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "02-pick-mid-draw": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "colors",
+   "tpl": "cabin",
+   "mood": "morning",
+   "bubble": [
+    27.4,
+    43.3,
+    647.3,
+    141
+   ],
+   "hud": [
+    918.5,
+    34,
+    251.5,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "03-hint": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "colors",
+   "tpl": "cabin",
+   "mood": "morning",
+   "bubble": [
+    27.4,
+    44.5,
+    637.8,
+    138.9
+   ],
+   "hud": [
+    918.5,
+    34,
+    251.5,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "04-seq-count": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    27.4,
+    44.5,
+    637.8,
+    138.9
+   ],
+   "hud": [
+    918.5,
+    34,
+    251.5,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "05-seq-counting": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    27.4,
+    44.5,
+    637.8,
+    138.9
+   ],
+   "hud": [
+    918.5,
+    34,
+    251.5,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "06-reveal": {
+   "mode": "play",
+   "state": "round",
+   "phase": "reveal",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    27.4,
+    44.5,
+    637.8,
+    138.9
+   ],
+   "hud": [
+    918.5,
+    34,
+    251.5,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "07-alive": {
+   "mode": "play",
+   "state": "round",
+   "phase": "alive",
+   "topic": "count",
+   "tpl": "backpack",
+   "mood": "noon",
+   "bubble": [
+    27.4,
+    44.5,
+    637.8,
+    138.9
+   ],
+   "hud": [
+    918.5,
+    34,
+    251.5,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "08-talk": {
+   "mode": "talk",
+   "state": "talk",
+   "phase": null,
+   "topic": "count",
+   "tpl": null,
+   "mood": "noon",
+   "bubble": null,
+   "hud": [
+    918.5,
+    34,
+    251.5,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "09-night-ladybug": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "animals",
+   "tpl": "kite",
+   "mood": "night",
+   "bubble": [
+    27.4,
+    44.5,
+    637.8,
+    138.9
+   ],
+   "hud": [
+    925.2,
+    34,
+    244.8,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "10-ladybug-fly": {
+   "mode": "play",
+   "state": "round",
+   "phase": "draw",
+   "topic": "animals",
+   "tpl": "kite",
+   "mood": "night",
+   "bubble": [
+    27.4,
+    44.5,
+    637.8,
+    138.9
+   ],
+   "hud": [
+    925.2,
+    34,
+    244.8,
+    56
+   ],
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  },
+  "11-done-parade": {
+   "mode": "done",
+   "state": "sessionDone",
+   "phase": null,
+   "topic": "animals",
+   "tpl": null,
+   "mood": "night",
+   "bubble": null,
+   "hud": null,
+   "board": [
+    319.5,
+    201.7,
+    766.5,
+    523.2
+   ],
+   "kiko": [
+    94,
+    487.9,
+    205,
+    284.7
+   ],
+   "dotR": 41.4
+  }
+ }
+}
