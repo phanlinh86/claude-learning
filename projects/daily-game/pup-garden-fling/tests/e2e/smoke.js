@@ -29,7 +29,7 @@ const OUT = path.resolve(__dirname, '../out'); fs.mkdirSync(OUT, { recursive: tr
   await p.mouse.up();
   const ph = await p.evaluate(() => PGF.debug.world.phase);
   if (ph !== 'fly') errs.push('release did not fling: ' + ph);
-  await p.waitForFunction(() => PGF.debug.world.tinker.vy < 3, null, { timeout: 6000 }).catch(() => {});
+  await p.waitForFunction(() => PGF.debug.world.tinker.vy < -0.2, null, { timeout: 6000 }).catch(() => {});
   await p.mouse.click(640, 300);
   const fl = await p.evaluate(() => PGF.debug.world.puffed);
   if (!fl) errs.push('tap did not puff');

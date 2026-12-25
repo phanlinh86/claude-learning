@@ -14,8 +14,8 @@
   const ZONE_INFO = [
     { key: 'shed', name: 'Potting Shed', hint: 'Drag back and let go to fling Tinker!' },
     { key: 'fern', name: 'Fern Glasshouse', hint: 'The moss pot slides — watch where it goes!' },
-    { key: 'pond', name: 'Lily Pond Balcony', hint: 'Mind the sleepy rain cloud!' },
-    { key: 'roof', name: 'Rooftop Rain Garden', hint: 'Small pot, two sleepy clouds — grab the magnet!' }
+    { key: 'pond', name: 'Lily Pond Balcony', hint: 'Lily pads and rain — watch the pot drift!' },
+    { key: 'roof', name: 'Rooftop Rain Garden', hint: 'Small pot up high — grab the magnet!' }
   ];
   ZONE_INFO.forEach(z => { const p = PAL[z.key]; z.top = p.skyTop; z.bottom = p.skyBottom; z.pal = p; });
   const FONT = '"Segoe UI Black","Segoe UI","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
@@ -23,7 +23,7 @@
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const lerp = (a, b, t) => a + (b - a) * t;
   const HERO = 1.3, FLY = 0.8;   // drawn sizes in u (× this.big in portrait; the hero also × tinker.size)
-  const CROP_X = [-0.62, -0.31, 0, 0.31, 0.62];   // treat spots along the jelly pad, as a share of the dock half width
+  const CROP_X = [-0.62, -0.31, 0, 0.31, 0.62];   // treat spots along the moss pot, as a share of the dock half width
 
   class Renderer {
     constructor(canvas) {
@@ -69,14 +69,16 @@
       this._bg.clear(); this._spr.clear();
       this.portrait = v.VH > v.VW;
       // world → screen (DESIGN §2): x = 0 at the left edge (landscape) so the beach rock is always flush left
-      if (this.portrait) { this.unit = v.VW / 16.4; this.ox = 0.2 * this.unit; this.seaPx = Math.round(v.VH * 0.58); }
+      if (this.portrait) { this.unit = v.VW / 16.4; this.ox = 0.2 * this.unit; this.seaPx = Math.round(Math.min(v.VH * 0.64, v.VH - 3.4 * this.unit)); }
       else {   // landscape: fit 9 u of height, but never cut the 16-u field on 4:3 / 16:10 screens (iPad)
-        this.unit = Math.min(v.VH / 9, v.VW / 16.4);
+        const iL = v.ins.left || 0, iR = v.ins.right || 0;   // keep the field (and pulled-back Tinker) out of the iPhone notch
+        this.unit = Math.min(v.VH / 9, (v.VW - iL - iR) / 16.4);
         const spare = v.VH - 9 * this.unit;
-        this.ox = v.VW >= 16 * this.unit + 0.4 * this.unit && this.unit < v.VH / 9 ? (v.VW - 16 * this.unit) / 2 : 0;
+        const spareW = v.VW - iL - iR - 16 * this.unit;
+        this.ox = iL > 0 ? iL + Math.max(0, Math.min(spareW / 2, 0.6 * this.unit)) : (v.VW >= 16 * this.unit + 0.4 * this.unit && this.unit < v.VH / 9 ? (v.VW - 16 * this.unit) / 2 : 0);
         this.seaPx = Math.round(v.VH - 1.2 * this.unit - spare * 0.35);
       }
-      this.big = this.portrait ? 1.35 : 1;   // portrait: Tinker, shells and dots a bit bigger than the field scale
+      this.big = this.portrait ? 1.5 : 1;   // portrait: Tinker, shells and dots a bit bigger than the field scale
       this.k = this.unit / 60;   // art scale: the art was drawn for 60 px per unit
       const hud = document.getElementById('hud'), toast = document.getElementById('toast');
       const I = v.ins, S = v.s;
@@ -160,11 +162,11 @@
         for (let x = 0; x < W; x += w) gl.drawImage(img, Math.floor(x), bottom - h, Math.ceil(w) + 1, h);
       };
       if (!custom) { tile(A.img[n + '_far'], 960, 300, sea - 76 * k); tile(A.img[n + '_near'], 960, 200, sea - 6 * k); }
-      // the surface: ground tile from the top line (art y 20), then the planet's ground colour below
+      // the surface: ground tile from the top line (art y 20), then the floor's ground colour below
       gl.fillStyle = pal.ground; gl.fillRect(0, sea + 10 * k, W, H - sea);
       const gImg = A.img[n + '_ground'];
       if (gImg) { const w = 960 * k, h = 240 * k; for (let x = 0; x < W; x += w) gl.drawImage(gImg, Math.floor(x), sea - 20 * k, Math.ceil(w) + 1, h); }
-      // gumdrop hill under the sling: left edge flush at world x 0, top surface (art y 40) at world y 1.2
+      // crate stack under the sling: left edge flush at world x 0, top surface (art y 40) at world y 1.2
       const rk = A.img.hill;
       if (rk) {
         const rw = 4.8 * this.unit, rh = 2.2 * this.unit, rx = this.sx(0), ry = this.sy(1.2) - 40 / 220 * rh;
@@ -202,8 +204,9 @@
       const W = this.dockGeom(a); if (!W) return;
       const { cx, cy, w, h, r } = W;
       const hover = 0, wob = r.wobble || 0;   // the pot stands on the floor; its moss squishes after a landing
-      this.drawSpr(g, 'dock', cx, cy + hover + h * (88 / 128), w, h, 0.5, 1, 0, 1 + 0.1 * wob, 1 - 0.14 * wob);   // anchored at its base so the moss squishes down
-      // treats that popped up after the last landing (they ride along with the pad until the next shot)
+      const feet = Math.min(cy + h * (88 / 128), this.VH - 4), dh = (feet - cy) / (88 / 128);   // never cut the pot's base off the bottom
+      this.drawSpr(g, 'dock', cx, feet + hover, w, dh, 0.5, 1, 0, 1 + 0.1 * wob, 1 - 0.14 * wob);   // anchored at its base so the moss squishes down
+      // flowers that bloomed after the last landing (they ride along with the pad until the next shot)
       const key = 'treat_' + PGF.Assets.SEASONS[this.vis.cur], cw = 0.6 * this.unit, ch = 0.9 * this.unit;
       for (const c of this.crops) {
         const t = c.t, k = t < 0 ? 0 : t < 0.5 ? 1 - Math.exp(-t * 9) * Math.cos(t * 16) : 1;   // springy pop
@@ -211,7 +214,7 @@
         const sway = Math.sin(this.time * 2.2 + c.i) * 0.05;
         this.drawSpr(g, key, cx + c.off * r.hw * this.unit, cy + hover + 3 * this.k, cw, ch * k, 0.5, 1, sway, 1, 1);
       }
-      // gently mark the star bullseye while aiming on the first planet so kids learn it
+      // gently mark the daisy bullseye while aiming on the first floor so kids learn it
       const ph = this.world.phase;
       if (ph === 'aim' || ph === 'fly') {
         const p = 0.5 + 0.5 * Math.sin(this.time * 4), strong = this.world.level === 0 && ph === 'aim';
@@ -236,10 +239,14 @@
       for (const l of w.shells) {
         const x = this.sx(lerp(l.px, l.x, a)), y = this.sy(lerp(l.py, l.y, a));
         if (l.pulled) {   // a magnet streak behind a shell that is curving in to Tinker
-          const vx = l.vx || 0, vy = l.vy || 0, L = Math.hypot(vx, vy) || 1, len = Math.min(1.1, L * 0.09) * this.unit;
-          g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(63,169,255,0.75)'; g.lineWidth = 7 * this.k;
-          g.beginPath(); g.moveTo(x, y); g.lineTo(x - vx / L * len, y + vy / L * len); g.stroke();
-          g.strokeStyle = 'rgba(220,240,255,0.9)'; g.lineWidth = 2.5 * this.k; g.stroke(); g.restore();
+          const vx = l.vx || 0, vy = l.vy || 0, L = Math.hypot(vx, vy) || 1, ux = -vx / L, uy = vy / L;
+          const r0 = 0.32 * this.unit, len = Math.min(1.6, 0.5 + L * 0.12) * this.unit, x0 = x + ux * r0, y0 = y + uy * r0;
+          g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(63,169,255,0.85)'; g.lineWidth = 9 * this.k;
+          g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + ux * len, y0 + uy * len); g.stroke();
+          g.strokeStyle = 'rgba(225,242,255,0.95)'; g.lineWidth = 3 * this.k; g.stroke();
+          g.fillStyle = 'rgba(63,169,255,0.8)';
+          for (let d = 1; d <= 3; d++) { g.globalAlpha = 1 - d * 0.25; g.beginPath(); g.arc(x0 + ux * (len + d * 9 * this.k), y0 + uy * (len + d * 9 * this.k), (4 - d) * 1.4 * this.k, 0, TAU); g.fill(); }
+          g.restore();
         }
         const rot = Math.sin(this.time * 2.3 + l.id) * 0.2, gold = l.kind === 'gold';
         // a soft halo that breathes so shells twinkle
@@ -270,8 +277,8 @@
       const L = [ax + (34 - 80) / 160 * sw, ay + (46 - 50) / 256 * sh], Rr = [ax + (126 - 80) / 160 * sw, ay + (46 - 50) / 256 * sh];
       // the band: back strand (behind Tinker) from the left prong, front strand from the right prong, to Tinker's seat
       const sz = (w.tinker.size || 1) * this.big, drop = 0.4 * u * sz;   // the pouch cups Tinker's bottom, never his face
-      let seat = [ax, ay + drop];
-      if (w.phase === 'aim') { const p = w.pull; if (p) seat = [this.sx(w.sling.x + p.x) - 0.1 * u * sz, this.sy(w.sling.y + p.y) + drop]; }
+      let seat = [ax, ay + 0.12 * u];   // resting: the hose sags a little between the prongs
+      if (w.phase === 'aim') { const p = w.pull; seat = p ? [this.sx(w.sling.x + p.x) - 0.1 * u * sz, this.sy(w.sling.y + p.y) + drop] : [ax, ay + drop]; }
       else if (w.phase === 'fly' && w.tinker.flightT < 0.18) { const k = 1 - w.tinker.flightT / 0.18; seat = [ax + Math.sin(this.time * 40) * 0.15 * u * k, ay + 0.1 * u]; }
       g.save(); g.lineCap = 'round';
       if (back) {
@@ -295,7 +302,7 @@
         const p = pts[i], fade = 1 - i / (n + 2);
         const dk = Math.max(this.k, 0.8) * this.big, r = (5 - 1.8 * i / n) * dk;
         g.globalAlpha = 0.95 * fade;
-        g.fillStyle = p.magnet ? (i % 2 ? '#bfe3ff' : '#3fa9ff') : (i % 2 ? '#ffffff' : '#ffd0dc'); g.strokeStyle = 'rgba(30,45,70,0.8)'; g.lineWidth = 2 * dk;
+        g.fillStyle = p.magnet ? (i % 2 ? '#bfe3ff' : '#3fa9ff') : (i % 2 ? '#ffffff' : '#fff1c9'); g.strokeStyle = 'rgba(30,45,70,0.8)'; g.lineWidth = 2 * dk;
         g.beginPath(); g.arc(this.sx(p.x), this.sy(p.y), r, 0, TAU); g.fill(); g.stroke();
       }
       g.restore();
@@ -326,6 +333,12 @@
         g.fillStyle = gr; g.fillRect(x - R0 * 1.5, y - R0 * 1.5, R0 * 3, R0 * 3); g.restore();
         g.save(); g.strokeStyle = 'rgba(190,230,255,0.85)'; g.lineWidth = 2.5 * this.k; g.setLineDash([3 * this.k, 7 * this.k]); g.lineDashOffset = -this.time * 40;
         g.beginPath(); g.arc(x, y, R0 * (1.05 + 0.05 * p), 0, TAU); g.stroke(); g.restore();
+      }
+      if (key === 'plop' && w.phase === 'plop') {   // the puddle Tinker splashed into
+        const k = Math.min(1, (w.phaseT || 0) / 0.15);
+        g.save(); g.globalAlpha = 0.6 * k; g.fillStyle = 'rgb(110,165,200)';
+        g.beginPath(); g.ellipse(x, this.sy(0) + 3 * this.k, 0.85 * this.unit * (0.6 + 0.4 * k), 0.16 * this.unit, 0, 0, TAU); g.fill();
+        g.globalAlpha = 0.5 * k; g.strokeStyle = '#e6f4ff'; g.lineWidth = 2 * this.k; g.stroke(); g.restore();
       }
       const custom = PGF.Assets.hasCustom('hero');
       if (custom) {
@@ -364,7 +377,7 @@
             break;
           case 'magnetPull': if (wx) wx.burst('zip', X, Y, 3); break;
           case 'magnetEnd': this.sizePulse = 0.6; break;
-          case 'bump': if (wx) wx.burst('bump', X, Y, 6); this.shake = Math.max(this.shake, 5); if (!title) this.text('Bonk!', X + 0.9 * u, Y - 1.1 * u, '#ffffff'); break;
+          case 'bump': if (wx) wx.burst('bump', X, Y, 6); this.shake = Math.max(this.shake, 5); if (!title) this.text('Bonk!', X + 1.2 * u, Y - 0.4 * u, '#ffffff'); break;
           case 'land': {
             const top = this.sy(w.dock ? w.dock.top : 0.55), W = this.dockGeom(1);
             if (wx) wx.burst('land', X, Y, 16, { width: 1.6 * u, fall: (Y < top ? top - Y : 0.5 * u) });
@@ -392,7 +405,13 @@
     text(s, x, y, col, size, life) {
       // keep pop-ups on screen and away from each other
       x = clamp(x, 120 * this.k + 40, this.VW - 120 * this.k - 40); y = clamp(y, 90, this.VH - 40);
-      for (const t of this.texts) if (Math.abs(t.y - y) < 26 && Math.abs(t.x - x) < 160 && t.t < 0.6) y -= 30;
+      const hudR = 14 + this.ins.left + 200, hudB = 12 + this.ins.top + 220 + (this.portrait ? 60 : 0);
+      if (y < hudB && x - 95 < hudR) x = hudR + 95;                             // never on the left HUD column
+      for (let n = 0, moved = true; moved && n < 8; n++) {                    // de-overlap until clear
+        moved = false;
+        for (const t of this.texts) if (Math.abs(t.y - y) < 28 * (size || 1) && Math.abs(t.x - x) < 170 && t.t < 0.7) { y -= 30 * (size || 1); moved = true; }
+      }
+      y = Math.max(y, 90);
       this.texts.push({ s, x, y, col, size: size || 1, t: 0, life: life || 1.3 });
       if (this.texts.length > 10) this.texts.shift();
     }
@@ -428,11 +447,11 @@
       if (v.t < 1) this.drawLand(g, v.prev, 1 - v.t);
       this.drawParticles(g, 'back');
       this.drawWagon(g, a);
+      this.drawCrows(g, a);
       this.drawFlies(g, a);
       this.drawMagnet(g, a);
-      this.drawCrows(g, a);
       this.drawSling(g, true);
-      if (w.phase === 'aim') this.drawSling(g, false);   // band + pouch behind Tinker's fluffy body
+      this.drawSling(g, false);   // front strand + pouch (behind Tinker)
       this.drawPreview(g);
       this.drawHero(g, a);
       this.drawParticles(g, 'front');
@@ -511,17 +530,17 @@
           for (let i = 0; i < (PGF.World.CONFIG.MAG_SHOTS || 3); i++) { g.fillStyle = i < n ? '#3fa9ff' : 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(lx + 112 + i * 14, my + 17, 5, 0, TAU); g.fill(); }
         } else { g.fillStyle = out ? '#cfeaff' : 'rgba(255,255,255,0.6)'; g.fillText(out ? 'Grab it!' : 'Magnet soon', lx + 36, my + 17); } }
       g.globalAlpha = 1;
-      // planet name + landings to the next planet (top centre)
+      // floor name + landings to the next floor (top centre)
       const cx = this.VW / 2, pal = PAL[PGF.Assets.SEASONS[w.zone]];
       const name = ZONE_INFO[w.zone].name + (w.loop ? ' ★' + (w.loop + 1) : '');
       g.font = `800 18px ${FONT}`; const tw = g.measureText(name).width;
-      const per = (w.D && w.D.landings) || PGF.World.CONFIG.LANDINGS_PER_LEVEL, pw = tw + 64 + per * 11, px = cx - pw / 2, py = y0 + (this.portrait ? 214 : 0);
+      const per = (w.D && w.D.landings) || PGF.World.CONFIG.LANDINGS_PER_LEVEL, pw = tw + 74 + per * 11, px = cx - pw / 2, py = y0 + (this.portrait ? 214 : 0);
       g.fillStyle = 'rgba(20,35,60,0.4)'; this._pill(g, px, py, pw, 40); g.fill();
       this.drawSpr(g, 'treat_' + PGF.Assets.SEASONS[w.zone], px + 22, py + 33, 16, 24, 0.5, 1);
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(name, px + 40, py + 21);
-      for (let i = 0; i < per; i++) {   // pips: landings on this planet
+      for (let i = 0; i < per; i++) {   // pips: landings on this floor
         g.fillStyle = i < w.levelLandings ? '#aaf5e0' : 'rgba(255,255,255,0.55)';
-        g.beginPath(); g.arc(px + 48 + tw + i * 11, py + 21, 4.5, 0, TAU); g.fill();
+        g.beginPath(); g.arc(px + 58 + tw + i * 11, py + 21, 4.5, 0, TAU); g.fill();
       }
       g.restore();
     }
@@ -530,7 +549,7 @@
       const t = b.t, a = t < 0.3 ? t / 0.3 : t > 2.1 ? Math.max(0, (2.6 - t) / 0.5) : 1;
       const y = (this.portrait ? 12 + this.ins.top + 214 + 40 + 64 : this.VH * 0.24) - (1 - Math.min(1, t / 0.3)) * 20;
       g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.fillStyle = 'rgba(20,35,60,0.35)'; this._pill(g, this.VW / 2 - Math.min(300, this.VW / 2 - 10), y - 56, Math.min(600, this.VW - 20), 132); g.fill();
+      g.fillStyle = 'rgba(20,35,60,0.35)'; { const half = this.portrait ? Math.min(300, this.VW / 2 - 10) : Math.max(230, Math.min(300, this.VW / 2 - (14 + this.ins.left + 212))); this._pill(g, this.VW / 2 - half, y - 56, half * 2, 132); g.fill(); }
       g.font = `800 20px ${FONT}`; g.lineWidth = 5; g.strokeStyle = 'rgba(20,35,60,0.7)';
       const sub = (b.level === 0 && !b.loop ? 'Floor 1' : 'Up to floor ' + (b.level % 4 + 1) + '!') + (b.loop ? ' · round ' + (b.loop + 1) : '');
       g.strokeText(sub, this.VW / 2, y - 30); g.fillStyle = '#fff'; g.fillText(sub, this.VW / 2, y - 30);
@@ -544,7 +563,7 @@
       const w = this.world; if (!this.hint) return;
       const touch = PGF.Game && PGF.Game.isTouch;
       g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      if (this.banner && this.banner.t < 2.2) { /* one message at a time: the planet banner first */ }
+      if (this.banner && this.banner.t < 2.2) { /* one message at a time: the floor banner first */ }
       else if (this.hint === 'drag' && w.phase === 'aim' && !w.pull) {
         // a ghost hand drags back from Tinker and lets go, on a loop
         const t = (this.time % 2.2) / 2.2, k = t < 0.15 ? 0 : t < 0.7 ? (t - 0.15) / 0.55 : 1;
@@ -556,13 +575,13 @@
         g.globalAlpha = 1;
         const msg = touch ? 'Drag back and let go!' : 'Drag back with the mouse (or ← → ↑ ↓ + Space)';
         g.font = `900 24px ${FONT}`; g.lineWidth = 6; g.strokeStyle = 'rgba(20,35,60,0.7)';
-        const y = this.portrait ? this.sy(w.sling.y) - 2.0 * this.unit : Math.min(this.VH - 22, this.seaPx + 0.62 * this.unit);
-        const x = this.portrait ? this.VW / 2 : this.sx(w.sling.x) + 3.2 * this.unit;
+        const y = this.portrait ? Math.min(this.VH - 30, this.sy(0) + 2.2 * this.unit) : 12 + this.ins.top + 72;
+        const x = this.VW / 2;
         g.strokeText(msg, x, y); g.fillStyle = '#fff'; g.fillText(msg, x, y);
       } else if (this.hint === 'flutter' && w.phase === 'fly' && !w.puffed) {
         const msg = touch ? 'Tap to pop the umbrella!' : 'Tap / Space to pop the umbrella!';
         g.font = `900 24px ${FONT}`; g.lineWidth = 6; g.strokeStyle = 'rgba(20,35,60,0.7)';
-        const hy = this.VH * 0.88; g.strokeText(msg, this.VW / 2, hy); g.fillStyle = '#fff2d8'; g.fillText(msg, this.VW / 2, hy);
+        const hy = this.portrait ? Math.min(this.VH - 30, this.sy(0) + 2.2 * this.unit) : 12 + this.ins.top + 72; g.strokeText(msg, this.VW / 2, hy); g.fillStyle = '#fff2d8'; g.fillText(msg, this.VW / 2, hy);
       }
       g.restore();
     }

@@ -424,7 +424,7 @@ test('cloudlets: per floor count, y band, never on the sling, slow drift with wr
   const cnt = (d, lv) => mk(d, 1, { level: lv }).cloudlets.length;
   assert.deepStrictEqual([0, 1, 2, 3].map(lv => cnt('normal', lv)), [0, 0, 1, 2]);
   assert.deepStrictEqual([0, 1, 2, 3].map(lv => cnt('hard', lv)), [0, 0, 2, 3]);
-  assert.deepStrictEqual([0, 1, 2, 3].map(lv => cnt('easy', lv)), [0, 0, 0, 1]);
+  assert.deepStrictEqual([0, 1, 2, 3].map(lv => cnt('easy', lv)), [0, 0, 0, 0]);
   const w = mk('normal', 3, { level: 3 }); w.hearts = 1e6;
   for (let i = 0; i < 120 * 40; i++) {
     w.update(H);
@@ -766,7 +766,7 @@ test('weather: four floor ambients (shed motes + drips, fern mist layers + creep
   assert.ok(s1.mistFar && s1.mistMid && s1.mistNear && s1.creep && !s1.rainBack, 'fern ' + Object.keys(s1));
   assert.ok(s2.rainBack && s2.rainFront && s2.ripple && s2.petal && !s2.leaf, 'pond ' + Object.keys(s2));
   assert.ok(s3.rainBack && s3.rainFront && s3.ripple && s3.leaf && !s3.petal, 'roof ' + Object.keys(s3));
-  for (const s of [s0, s1, s2, s3]) assert.ok(s.shell, 'shell twinkles everywhere');
+  for (const s of [s0, s1, s2, s3]) assert.ok(!s.shell, 'no ambient shell twinkles (visual QA: they looked like collectibles)');
   // crossfade: old floor's particles die out after a setLevel (not instant)
   const { wx } = amb(2, 2); wx.setLevel(0); for (let i = 0; i < 90; i++) wx.update(1 / 60);
   assert.ok(!wx.particles.some(p => p.kind === 'rainBack'), 'rain faded out in the shed');

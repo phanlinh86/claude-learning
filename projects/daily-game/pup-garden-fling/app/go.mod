@@ -1,4 +1,4 @@
-module tinkerscandyplanets
+module tinkerspuddlefling
 
 go 1.22
 

@@ -289,7 +289,7 @@ function farShed() {
   const potC = ['#a49c8c', '#9ea79a', '#ad9682', '#99a3a3'];
   const items = [];
   let x = 18;
-  while (x < 940) { items.push(x); x += 46 + R() * 34; }
+  while (x < 930) { items.push(x); x += 74 + R() * 40; }
   for (const ix of items) {
     const k = R();
     let m;
@@ -303,7 +303,7 @@ function farShed() {
       m = `<rect x="-10" y="${f(-h)}" width="20" height="${f(h)}" rx="5" fill="#c3cbc5" opacity=".75" ${stroke('#a9b3ad', 2)}/><rect x="-11" y="${f(-h - 5)}" width="22" height="6" rx="2" fill="#8f8577"/>` +
         `<rect x="-6" y="${f(-h * 0.55)}" width="12" height="${f(h * 0.45)}" rx="3" fill="#a99a7d" opacity=".8"/>`;
     } else { m = `<path d="M-14 0 Q-16 -18 -6 -22 L6 -22 Q16 -18 14 0 Z" fill="#b5a17f" ${stroke('#b5a17f', 2)}/><path d="M-6 -22 Q0 -30 6 -22" fill="none" stroke="#9a8667" stroke-width="2"/>`; }
-    b += wrap(ix, 192, 30, m);
+    b += wrap(ix, 192, 30, `<g opacity=".72">${m}</g>`);
   }
   // hanging tools on the wall between shelf and bench: trowel and fork silhouettes, very soft
   for (const tx of [60, 300, 540, 780]) b += wrap(tx + 40, 226, 20, `<path d="M0 0 v18" stroke="#7d6250" stroke-width="3"/><path d="M-7 18 h14 l-3 16 q-4 6 -8 0 Z" fill="#8f8a80" opacity=".8"/>`);
@@ -400,17 +400,16 @@ function nearShed() {
     `<path d="M22 -42 L56 -74" stroke="${dk(c)}" stroke-width="8" stroke-linecap="round"/><path d="M22 -42 L56 -74" stroke="${c}" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="M50 -80 l14 4 l-6 10 Z" fill="${c}" ${stroke(c, 2)}/><path d="M-16 -54 Q0 -86 16 -54" fill="none" stroke="${dk(c)}" stroke-width="4"/>`;
   const potStack = () => pot(54, 40, '#a59484') + `<g transform="translate(0 -32)">${pot(48, 34, '#ae9c8b')}</g>` + `<g transform="translate(0 -60)">${pot(42, 30, '#9fa196')}</g>`;
-  const bucket = (c) => `<path d="M-22 0 L-26 -46 L26 -46 L22 0 Z" fill="${c}" ${stroke(c, 3)}/><path d="M-26 -46 Q0 -76 26 -46" fill="none" stroke="${dk(c)}" stroke-width="3"/><path d="M-20 -30 H20" stroke="${dk(c, 0.88)}" stroke-width="2"/>` +
-    `<g transform="translate(0 -46)">${sprout(28, '#8ba47b')}</g>`;
-  const broom = `<path d="M0 0 L36 -118" stroke="#8b6c52" stroke-width="6" stroke-linecap="round"/><path d="M-16 0 L8 0 L6 -26 L-6 -26 Z" fill="#c4ad7e" ${stroke('#c4ad7e', 2)}/>`;
+  const bucket = (c) => `<path d="M-22 0 L-26 -46 L26 -46 L22 0 Z" fill="${c}" ${stroke(c, 3)}/><path d="M-26 -46 Q0 -76 26 -46" fill="none" stroke="${dk(c)}" stroke-width="3"/><path d="M-20 -30 H20" stroke="${dk(c, 0.88)}" stroke-width="2"/>`;
+  const tray = `<rect x="-34" y="-16" width="68" height="16" rx="2" fill="#9c7f66" ${stroke('#9c7f66', 2.5)}/>` + [-22, -8, 8, 22].map(x => `<g transform="translate(${x} -16)">${sprout(12, '#8ba47b')}</g>`).join('');
   b += wrap(78, 200, 60, crate('#a2846a'));
   b += wrap(214, 200, 40, sack('#bba68a'));
   b += wrap(262, 200, 40, sack('#b29e84'));
   b += wrap(410, 200, 70, can('#9ca5a1'));
-  b += wrap(548, 200, 40, broom);
+  b += wrap(548, 200, 40, tray);
   b += wrap(640, 200, 40, potStack());
   b += wrap(760, 200, 40, bucket('#97a29f'));
-  b += wrap(878, 200, 60, crate('#9a7d64') + `<g transform="translate(0 -58)">${pot(34, 26, '#a9a090')}<g transform="translate(0 -26)">${sprout(22, '#8ba47b')}</g></g>`);
+  b += wrap(878, 200, 60, crate('#9a7d64') + `<g transform="translate(0 -58)">${pot(34, 26, '#a9a090')}</g>`);
   return svg(960, NH, b);
 }
 function nearFern() {
@@ -422,9 +421,9 @@ function nearFern() {
   const spots = [[70, 'urn'], [210, 'stool'], [350, 'urn'], [500, 'stool'], [640, 'urn'], [780, 'stool'], [900, 'urn']];
   for (const [x, k] of spots) {
     let m = '';
-    if (k === 'urn') { m += `<g transform="translate(0 -40)">${fernClump(R, 74 + R() * 10, '#5f8a68', 9)}</g>` + urn(['#9aaba6', '#a3aa9c', '#8ea2a0'][Math.floor(R() * 3)]); }
-    else { m += stool(96) + `<g transform="translate(-24 -40)">${pot(28, 24, '#9fb0ab')}<g transform="translate(0 -22)">${fernClump(R, 42, '#6a9371', 6)}</g></g>` +
-      `<g transform="translate(24 -40)">${pot(26, 22, '#a8ae9f')}<g transform="translate(0 -20)">${fernClump(R, 38, '#6e9777', 6)}</g></g>`; }
+    if (k === 'urn') { m += `<g transform="translate(0 -40)">${fernClump(R, 56 + R() * 6, '#5f8a68', 9)}</g>` + urn(['#9aaba6', '#a3aa9c', '#8ea2a0'][Math.floor(R() * 3)]); }
+    else { m += stool(96) + `<g transform="translate(-24 -40)">${pot(28, 24, '#9fb0ab')}<g transform="translate(0 -22)">${fernClump(R, 36, '#6a9371', 6)}</g></g>` +
+      `<g transform="translate(24 -40)">${pot(26, 22, '#a8ae9f')}<g transform="translate(0 -20)">${fernClump(R, 32, '#6e9777', 6)}</g></g>`; }
     b += wrap(x, 200, 110, m);
   }
   // fiddleheads between
@@ -448,19 +447,16 @@ function nearPond() {
   // reeds / cattails
   for (const x of [40, 300, 560, 860]) {
     let m = '';
-    for (const [dx, h] of [[-10, 74], [0, 94], [9, 80], [16, 60]]) m += `<path d="M${dx} 0 Q${dx + 2} ${-h / 2} ${dx + 4} ${-h}" fill="none" stroke="#7d9468" stroke-width="3" stroke-linecap="round"/>`;
-    m += `<rect x="-3" y="-90" width="7" height="18" rx="3.5" fill="#8c7258"/><rect x="11" y="-76" width="7" height="16" rx="3.5" fill="#8c7258"/>`;
+    for (const [dx, h] of [[-10, 56], [0, 70], [9, 62], [16, 46]]) m += `<path d="M${dx} 0 Q${dx + 2} ${-h / 2} ${dx + 4} ${-h}" fill="none" stroke="#7d9468" stroke-width="3" stroke-linecap="round"/>`;
+    m += `<rect x="-3" y="-68" width="7" height="16" rx="3.5" fill="#8c7258"/><rect x="11" y="-58" width="7" height="14" rx="3.5" fill="#8c7258"/>`;
     b += wrap(x, 178, 30, m);
   }
   // balcony railing: weathered painted wood, posts every 240, slim balusters every 40
   const rc = '#aaa293';
-  for (let x = 20; x < 960; x += 40) if (x % 240 !== 0) b += `<rect x="${x - 3}" y="104" width="6" height="74" fill="${mix(rc, '#7d969f', 0.15)}" stroke="${dk(rc)}" stroke-width="1.5"/>`;
+  for (let x = 20; x < 960; x += 40) if (x % 240 !== 0) b += `<rect x="${x - 3}" y="118" width="6" height="60" fill="${mix(rc, '#7d969f', 0.15)}" stroke="${dk(rc)}" stroke-width="1.5"/>`;
   b += `<rect x="-10" y="172" width="980" height="9" fill="${rc}" ${stroke(rc, 2.5)}/>`;
-  for (let x = 0; x <= 960; x += 240) b += `<rect x="${x - 8}" y="88" width="16" height="112" fill="${rc}" ${stroke(rc, 2.5)}/><rect x="${x - 11}" y="84" width="22" height="8" rx="2" fill="${lt(rc, 0.1)}" ${stroke(rc, 2)}/>`;
-  b += `<rect x="-10" y="94" width="980" height="11" rx="3" fill="${lt(rc, 0.08)}" ${stroke(rc, 2.5)}/><rect x="-10" y="101" width="980" height="4" fill="${dk(rc, 0.92)}"/>`;
-  // a couple of planters hooked on the rail
-  for (const x of [120, 600]) b += wrap(x, 106, 40, `<rect x="-34" y="0" width="68" height="20" rx="3" fill="#a59a8a" ${stroke('#a59a8a', 2.5)}/>` +
-    `<g transform="translate(-18 0)">${sprout(16, '#86a17a')}</g><g transform="translate(0 0)">${sprout(22, '#7f9c74')}</g><g transform="translate(18 0)">${sprout(14, '#86a17a')}</g>`);
+  for (let x = 0; x <= 960; x += 240) b += `<rect x="${x - 8}" y="104" width="16" height="96" fill="${rc}" ${stroke(rc, 2.5)}/><rect x="${x - 11}" y="100" width="22" height="8" rx="2" fill="${lt(rc, 0.1)}" ${stroke(rc, 2)}/>`;
+  b += `<rect x="-10" y="108" width="980" height="11" rx="3" fill="${lt(rc, 0.08)}" ${stroke(rc, 2.5)}/><rect x="-10" y="115" width="980" height="4" fill="${dk(rc, 0.92)}"/>`;
   return svg(960, NH, b);
 }
 function nearRoof() {
@@ -496,7 +492,7 @@ function nearRoof() {
   b += wrap(120, 200, 100, planter(180, 71));
   b += wrap(300, 200, 34, barrel('#7d8f84'));
   b += wrap(460, 200, 90, planter(160, 72));
-  b += wrap(640, 200, 40, tepee());
+  b += wrap(640, 200, 50, `<g transform="translate(-22 0)">${pot(40, 34, '#a39a8e')}<g transform="translate(0 -34)"><circle cx="-8" cy="-8" r="11" fill="#8aa56f"/><circle cx="8" cy="-8" r="11" fill="#8aa56f"/><circle cy="-16" r="12" fill="#97b17b" ${stroke('#8aa56f', 2)}/></g></g><g transform="translate(24 0)">${pot(34, 28, '#9aa39a')}<g transform="translate(0 -28)">${[-8, -3, 2, 7].map(x => `<path d="M${x} 0 L${x * 1.6} -30" stroke="#7c9a67" stroke-width="3" stroke-linecap="round"/><circle cx="${x * 1.6}" cy="-32" r="3.5" fill="#b2a5c6"/>`).join('')}</g></g>`);
   b += wrap(820, 200, 100, planter(190, 73));
   return svg(960, NH, b);
 }

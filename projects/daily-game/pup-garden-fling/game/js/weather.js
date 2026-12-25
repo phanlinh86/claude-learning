@@ -43,10 +43,10 @@
 
   // ambient counts at 960×540 (× areaK); rain = {vy px/s at k 1, slant vx/vy}
   var ZONES = [
-    { key: 'shed', counts: { mote: 22, drip: 3, shell: 2 } },
-    { key: 'fern', counts: { mistFar: 7, mistMid: 5, mistNear: 2, creep: 9, shell: 2 } },
-    { key: 'pond', counts: { rainBack: 38, rainFront: 10, ripple: 6, petal: 4, shell: 2 }, rain: { vy: [520, 680], slant: 0.08 } },
-    { key: 'roof', counts: { rainBack: 52, rainFront: 14, ripple: 7, leaf: 5, shell: 2 }, rain: { vy: [640, 820], slant: 0.3 } }
+    { key: 'shed', counts: { mote: 22, drip: 3, shell: 0 } },
+    { key: 'fern', counts: { mistFar: 7, mistMid: 5, mistNear: 2, creep: 9, shell: 0 } },
+    { key: 'pond', counts: { rainBack: 38, rainFront: 10, ripple: 6, petal: 4, shell: 0 }, rain: { vy: [520, 680], slant: 0.08 } },
+    { key: 'roof', counts: { rainBack: 52, rainFront: 14, ripple: 7, leaf: 5, shell: 0 }, rain: { vy: [640, 820], slant: 0.3 } }
   ];
   var KINDS = ['mote', 'drip', 'mistFar', 'mistMid', 'mistNear', 'creep', 'rainBack', 'rainFront', 'ripple', 'petal', 'leaf', 'shell'];
   var SPRITE = { mote: 'p_mote', drip: 'p_drop', creep: 'p_drop', mistFar: 'p_mist', mistMid: 'p_mist', mistNear: 'p_mist',

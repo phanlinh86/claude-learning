@@ -222,16 +222,28 @@ const tail = (ax, ay, bx, by) => tube(coil(ax, ay, bx, by, 3.5, 3.4), 2.4, C.met
 const speed = (d, op = 1) => line(d, C.sparkO, 4.6, ` opacity="${op * 0.35}"`) + line(d, '#ffffff', 2.4, ` opacity="${op}"`);
 
 function umbrella() {
-  // red polka-dot umbrella popped open above-behind Tinker; canopy x 4–64, top y 4, rim y 23
-  const cx = 29, top = 5.5, rim = 24, hw = 26;
-  const canopy = P(`M${cx - hw},${rim} Q${cx - hw},${top} ${cx},${top} Q${cx + hw},${top} ${cx + hw},${rim} ` +
-    `Q${cx + hw - 7.5},${rim - 4} ${cx + hw - 15},${rim} Q${cx + hw - 22.5},${rim - 4} ${cx},${rim} Q${cx - 7.5},${rim - 4} ${cx - 15},${rim} Q${cx - 22.5},${rim - 4} ${cx - hw},${rim} Z`);
-  const ribs = line(`M${cx},${top + 1} Q${cx - 9},${top + 8} ${cx - 15},${rim - 1} M${cx},${top + 1} L${cx},${rim - 1} M${cx},${top + 1} Q${cx + 9},${top + 8} ${cx + 15},${rim - 1}`, C.umbO, 1.2, ' opacity=".5"');
-  const dots = Ci(cx - 15, 16, 2.4, ` fill="${C.dot}"`) + Ci(cx - 5, 10, 2.8, ` fill="${C.dot}"`) + Ci(cx + 8, 12, 2.6, ` fill="${C.dot}"`) + Ci(cx + 17, 17, 2.2, ` fill="${C.dot}"`) + Ci(cx - 8, 19, 1.8, ` fill="${C.dot}"`);
-  const shaft = tube(`M${cx},${rim} L${cx - 4},62`, 2.2, C.silver, C.silverO, 1.4) + limb(`M44,82 Q30,78 ${cx - 4},62`, 5) + mitt(cx - 4, 62, -60) + Ci(cx, top - 0.5, 2, ` fill="${C.silver}" stroke="${C.silverO}" stroke-width="1.2"`);
-  return shaft + shaded(canopy, C.umb, C.umbO, C.umbS, P(`M${cx + 6},${top} Q${cx + hw},${top} ${cx + hw},${rim + 2} L${cx + hw + 4},${rim + 4} L${cx + hw + 4},${top} Z`) + R(0, rim - 4, 80, 6, 0),
-    dots + ribs + P(`M${cx - 22},${rim - 6} Q${cx - 20},${top + 6} ${cx - 8},${top + 3.5}`, ' fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".8"'), 2.6) +
-    drop(3, 31, 0.65, -25) + drop(60, 30, 0.6, 25) + drop(8, 40, 0.5, -15);
+  // red polka-dot umbrella popped open over Tinker's head: canopy centre (62,29), half-width 44, top y ≈ 2,
+  // pointed rib tips / scalloped rim at y ≈ 29, tipped 6° forward. It is drawn in front of the head (over the
+  // forehead, above the screen), the thin shaft runs down the left of the face to a J-handle held by the front paw.
+  const cx = 62, top = 7, rim = 30, hw = 44, n = 8, TR = 'rotate(6 62 30)';
+  let d = `M${cx - hw},${rim} C${cx - hw + 2},${top + 9} ${cx - 24},${top} ${cx},${top} C${cx + 24},${top} ${cx + hw - 2},${top + 9} ${cx + hw},${rim} `;
+  for (let i = n - 1; i >= 0; i--) { const x0 = cx - hw + 2 * hw * (i + 1) / n, x1 = cx - hw + 2 * hw * i / n; d += `Q${r1((x0 + x1) / 2)},${rim - 6} ${r1(x1)},${rim} `; }
+  const canopy = P(d + 'Z');
+  let ribs = '';
+  for (let i = 1; i < n; i++) { const x = cx - hw + 2 * hw * i / n; ribs += `M${cx},${top + 1} Q${r1(cx + (x - cx) * 0.5)},${r1(top + 5)} ${r1(x)},${rim - 0.5} `; }
+  const dots = [[-30, 22, 2.6], [-16, 14, 3], [1, 11, 3], [17, 14, 3], [31, 21, 2.6], [-8, 20, 2.2], [9, 20, 2.2], [24, 24.5, 1.6], [-23, 25, 1.6]]
+    .map(([x, y, r]) => Ci(cx + x, y, r, ` fill="${C.dot}"`)).join('');
+  const can = shaded(canopy, C.umb, C.umbO, C.umbS, P(`M${cx + 12},0 L${cx + hw + 6},0 L${cx + hw + 6},${rim + 4} L${cx + 12},${rim + 4} Z`) + R(0, rim - 5.5, 128, 8, 0),
+    dots + line(ribs, '#a3202a', 1.5) +
+    P(`M${cx - 36},${rim - 9} Q${cx - 33},${top + 8} ${cx - 16},${top + 3}`, ' fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".75"'), 2.6) +
+    // ferrule tip + rib-end caps
+    sil(R(cx - 1.3, top - 2, 2.6, 2.8, 1), C.silver, C.silverO, 1) +
+    Array.from({ length: n + 1 }, (_, i) => Ci(cx - hw + 2 * hw * i / n, rim, 1.3, ` fill="${C.silver}" stroke="${C.silverO}" stroke-width=".8"`)).join('');
+  const shaft = tube(`M${cx - 4},${rim} L${cx - 4},84 Q${cx - 4},90 ${cx + 1},90 Q${cx + 5.5},90 ${cx + 5.5},85.5`, 2.2, C.silver, C.silverO, 1.4);
+  // front paw gripping the shaft (arm from the shoulder at the chest's left)
+  const paw = limb('M66,84 L55,78', 5.6) + mitt(52.5, 77, -20);
+  return { canopy: G(TR, can), shaft: G(TR, shaft), paw,
+    drops: drop(10, 34, 0.65, -25) + drop(116, 42, 0.6, 25) + drop(16, 44, 0.5, -15) };
 }
 
 function tinker(pose) {
@@ -254,7 +266,7 @@ function tinker(pose) {
       back = tail(38, 84, 12, 72) + limb('M46,92 L22,94') + boot(20, 98, 20, 0.95, true) + limb('M52,99 L30,106') + boot(28, 110, 24, 0.95, true);
       front = limb('M76,80 L100,70') + mitt(104, 68, -20) + limb('M78,88 L100,84') + mitt(104, 83, -10);
       if (pose === 'fly') under = speed('M4,40 L18,40', 0.9) + speed('M2,58 L12,58', 0.7) + speed('M6,72 L14,72', 0.5);
-      else under = umbrella();
+      else { const u = umbrella(); front += u.paw; over = u.drops; }
       break;
     case 'rain':
       earN = -10; earF = -12;
@@ -280,7 +292,8 @@ function tinker(pose) {
       break;
   }
   const headT = pose === 'plop' ? 'translate(0 7) rotate(-6 68 60)' : '';
-  const headG = G(headT, ear(false, earF) + antenna(pose) + headShell() + screen(pose) + ear(true, earN) +
+  const U = pose === 'puff' ? umbrella() : null;
+  const headG = G(headT, ear(false, earF) + antenna(pose) + headShell() + screen(pose) + ear(true, earN) + (U ? U.shaft + U.canopy : '') +
     (pose === 'plop' ? drop(56, 22, 0.55) + line('M36,40 Q34,46 36,50', C.waterO, 1.4, ' opacity=".7"') : ''));
   const body = under + back + torso(pose) + chestLight(pose) + headG + front + over;
   return svg(128, 128, body, glowDefs);

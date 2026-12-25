@@ -70,7 +70,7 @@
   CONFIG.R_NUBI = CONFIG.R_TINKER;        // legacy alias (render.js debug overlay)
 
   var DIFF = {
-    easy:   { landings: 6, hearts: 6, heartEvery: 8,  hwK: 1.4,  bullK: 1.2,  ampK: 0.5,  previewK: 1.6,  cloudletK: -1, cloudletSpeedK: 0.8, magnetEvery: 3, magR: 2.9, landPad: 0.45 },
+    easy:   { landings: 6, hearts: 6, heartEvery: 8,  hwK: 1.5,  bullK: 1.2,  ampK: 0.5,  previewK: 1.6,  cloudletK: -2, cloudletSpeedK: 0.8, magnetEvery: 3, magR: 2.9, landPad: 0.45 },
     normal: { landings: 9, hearts: 3, heartEvery: 20, hwK: 1.0,  bullK: 1.0,  ampK: 1.0,  previewK: 1.0,  cloudletK: 0,  cloudletSpeedK: 1.0, magnetEvery: 4, magR: 2.5, landPad: 0.15 },
     hard:   { landings: 9, hearts: 3, heartEvery: 25, hwK: 0.85, bullK: 0.85, ampK: 1.25, previewK: 0.75, cloudletK: 1,  cloudletSpeedK: 1.2, magnetEvery: 5, magR: 2.2, landPad: 0.15 }
   };
@@ -365,6 +365,7 @@
     var amp = L.amp * D.ampK * (1 + C.LOOP_AMP * lp);
     if (L.amp === 0 && lp > 0) amp = 0.3 * lp * D.ampK;                     // later loops: even the shed's pot drifts
     var xmin = M.max(L.x[0], C.SLING.x + C.MIN_DOCK_DX), xmax = M.min(L.x[1] + (lp > 0 && L.amp === 0 ? 2 : 0), C.FIELD_W - hw - 0.2);
+    xmin = M.max(xmin, C.HILL_X + 0.45 + hw + amp);                         // a wide Easy pot never overlaps the crate stack
     amp = M.min(amp, M.max(0, (xmax - xmin) / 2 - 0.3));
     var gK = levelGK(level);
     return {
@@ -607,7 +608,7 @@
   World.prototype.puff = function () {
     if (this.phase !== 'fly' || this.puffed) return false;
     var n = this.tinker, vy = puffVy(this.gK);
-    if (n.vy > vy) return false;                                            // still shooting up: tap ignored, not used up
+    if (n.vy > 0) return false;                                             // still rising: tap ignored, not used up (playtest: spam-safe)
     n.vy = vy;
     n.puffT = CONFIG.PUFF_T; if (n.bonkT <= 0) n.state = 'puff';
     this.puffed = this.fluttered = true; this.stats.puffs++;
@@ -677,7 +678,7 @@
       return res;
     }
     for (var s = 0; s < 1200; s++) {
-      if (puffAt !== undefined && puffAt !== null && !puffed && ft >= puffAt && f.vy <= pv) {
+      if (puffAt !== undefined && puffAt !== null && !puffed && ft >= puffAt && f.vy <= 0) {
         f.vy = pv; f.puffT = C.PUFF_T; if (f.bonkT <= 0) f.state = 'puff'; puffed = true;
       }
       stepMovers(ctx, h); t += h; ft += h;
