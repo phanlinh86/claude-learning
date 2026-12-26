@@ -1,0 +1,38 @@
+{
+  "beach": {
+    "skyTop": "#4f97d4",
+    "skyBottom": "#b2dcee",
+    "ink": "#1d3a56",
+    "bar": "#f2faff",
+    "glow": "#ffb44a",
+    "ground": "#d2aa70",
+    "ground2": "#b08650"
+  },
+  "jungle": {
+    "skyTop": "#4e948c",
+    "skyBottom": "#ddd49a",
+    "ink": "#203a24",
+    "bar": "#f4f8e4",
+    "glow": "#ffd25a",
+    "ground": "#3d5a32",
+    "ground2": "#2a3f24"
+  },
+  "cliffs": {
+    "skyTop": "#574a8c",
+    "skyBottom": "#f4ad86",
+    "ink": "#3a2244",
+    "bar": "#fff1ea",
+    "glow": "#ff9466",
+    "ground": "#6a4c5c",
+    "ground2": "#4a3444"
+  },
+  "frost": {
+    "skyTop": "#0c193c",
+    "skyBottom": "#2c4e86",
+    "ink": "#14244d",
+    "bar": "#eaf2ff",
+    "glow": "#8fe4ff",
+    "ground": "#97acd0",
+    "ground2": "#6a82b0"
+  }
+}
