@@ -362,7 +362,7 @@ test('world: session flow — intro → build (road pours, houses pop, cart roll
   void tRound; void tAsk;
   assert.deepStrictEqual(w.targets(), [w.orderObj.target]); assert.strictEqual(w.answer().houseId, w.orderObj.target);
 });
-test('world: drag — the boat follows the finger ALONG the canal (never off it), ≤ 900 px/s, accel ≤ 2600, paddle wheels turn by distance, wave bumps, lean ≤ 0.14', () => {
+test('world: drag — the boat follows the finger ALONG the canal (never off it), ≤ 900 px/s, accel ≤ CONFIG.accel, paddle wheels turn by distance, wave bumps, lean ≤ 0.14', () => {
   const w = mkWorld({ age: 4, seed: 3, vp: VP_PHONE_P });
   toPlay(w, 'colors', 1);
   const id = w.answer().houseId, R = w.route(id);
@@ -385,7 +385,7 @@ test('world: drag — the boat follows the finger ALONG the canal (never off it)
     maxLean = Math.max(maxLean, Math.abs(c.lean)); minFaceS = Math.min(minFaceS, c.faceS); hop = Math.max(hop, c.hop);
     void v; void prevS; void flips;
   }
-  assert.ok(maxV <= 900 + 1e-6, 'speed ' + maxV); assert.ok(maxA <= 2600 * 1.05, 'accel ' + maxA);
+  assert.ok(maxV <= 900 + 1e-6, 'speed ' + maxV); assert.ok(maxA <= KB.CONFIG.accel * 1.05, 'accel ' + maxA);
   assert.ok(maxLean <= 0.14 + 1e-9 && maxLean > 0.005, 'lean ' + maxLean);
   const wr = KB.World.bubuPoints().cart.wheels[0][2] * c.k;
   assert.ok(Math.abs(wheelAbs - dist / wr) < 0.15 * dist / wr + 0.5, 'wheels turn by distance / r'); void rot0;

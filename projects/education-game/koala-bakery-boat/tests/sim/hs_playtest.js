@@ -3,7 +3,7 @@
 //   node tests/sim/hs_playtest.js [--n 60] [--ages 3,4,5,6,7] [--models typical,slow3,...] [--config '{…}'] [--jobs 2] [--tag name]
 // Every session is simulated at full speed through the real input API (presses, drags along the road, lifts; 1/30 s frames) on the
 // 6 viewport shapes, EN / VI alternating.
-// Models (tests/sim/lib.js): typical, kid0.3 / kid0.6 / kid0.9, slow3, perfect, tapper (random), spammer, offroad (drags straight
+// Models (tests/sim/lib.js): typical, early (fast drags, lets go early), dropoff (slides the finger off the canal), kid0.3 / kid0.6 / kid0.9, slow3, perfect, tapper (random), spammer, offroad (drags straight
 // at the house, off the road), absent, bot<skill> (quick KB.Bot), botT<skill> (toddler-paced KB.Bot).
 // Output: markdown tables on stdout + tests/sim/out/hs_<tag>.md + .json (tests/sim/out/ is git-ignored).
 // Targets: typical / botT age 4 chapter 60–100 s, session ≤ 8 min (p90); 0 stuck rounds (> 120 s) for an engaged model, 0 stuck states
@@ -17,7 +17,7 @@ const L = require('./lib');
 
 const args = process.argv.slice(2), get = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +get('n', 60), config = JSON.parse(get('config', '{}'));
-const ALL = 'typical,slow3,tapper,spammer,offroad,kid0.3,kid0.6,perfect,bot1,botT0.8,bot0.5,absent';
+const ALL = 'typical,slow3,early,dropoff,tapper,spammer,offroad,kid0.3,kid0.6,perfect,bot1,botT0.8,bot0.5,absent';
 const MODELS = get('models', ALL).split(','), AGES = get('ages', '3,4,5,6,7').split(',').map(Number);
 const TAG = get('tag', 'base'), JOBS = +get('jobs', 2);
 const VPS = Object.keys(L.VIEWPORTS);

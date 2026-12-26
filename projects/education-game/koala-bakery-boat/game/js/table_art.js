@@ -94,6 +94,7 @@
       if (!L.portrait && L.bubble && L.hud) {
         const g0 = L.bubble.x + L.bubble.w, g1 = L.hud.x;
         if (g1 - g0 >= 300 * k) cx = (g0 + g1) / 2;
+        else cx = (g0 + W) / 2;   // QA-V P1-1: a narrow gap (iPad) — slide the window right of the bubble so the weather shows
       }
       const half = (CU.R[1] - CU.L[0]) / 2 * k;
       cx = Math.round(W > 2 * half ? Math.max(half, Math.min(W - half, cx)) : W / 2);
@@ -787,8 +788,8 @@
   function drawSkid(ctx, x, y, r, a) {
     if (!(a > 0) || !(r > 0)) return;
     ctx.save(); ctx.globalAlpha *= clamp(a, 0, 1);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.55, 0, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = 'rgba(214,198,170,0.55)'; ctx.lineWidth = Math.max(1, r * 0.1); ctx.beginPath(); ctx.ellipse(x, y + Math.max(0.8, r * 0.05), r, r * 0.55, 0, 0, 6.283); ctx.stroke();
+    // QA-V P2-3: a visible wake ring on the milk (no white fill)
+    ctx.strokeStyle = 'rgba(184,158,118,0.45)'; ctx.lineWidth = Math.max(2, r * 0.14); ctx.beginPath(); ctx.ellipse(x, y + Math.max(0.8, r * 0.05), r, r * 0.55, 0, 0, 6.283); ctx.stroke();
     ctx.strokeStyle = '#FFFDF6'; ctx.lineWidth = Math.max(1.2, r * 0.11); ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.55, 0, 0, 6.283); ctx.stroke();
     if (r > 8) { ctx.globalAlpha *= 0.6; ctx.lineWidth = Math.max(1, r * 0.07); ctx.beginPath(); ctx.ellipse(x, y, r * 0.55, r * 0.3, 0, 0, 6.283); ctx.stroke(); }
     ctx.restore();

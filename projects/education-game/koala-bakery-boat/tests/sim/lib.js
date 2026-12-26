@@ -149,7 +149,7 @@ class Kid {
     if (r.chance(p.pHonk)) { this.stats.honks++; const ch = w.cartHit(); this.pending = { kind: 'tap', x: ch.x, y: ch.y, t: this.rf(p.react) }; return; }
     if (r.chance(p.pTapHouse)) { const b = w.houseHit(id); if (b) { this.stats.houseTaps++; this.pending = { kind: 'tap', x: b.cx + r.float(-0.25, 0.25) * (b.x1 - b.x0), y: b.cy + r.float(-0.25, 0.25) * (b.y1 - b.y0), t: this.rf(p.react) }; return; } }
     this.stats.drags++;
-    this.pending = { kind: 'drag', id, t: this.rf(p.react), stop: r.chance(p.pStop) ? r.float(0.3, 0.8) : 2 };
+    this.pending = { kind: 'drag', id, t: this.rf(p.react), stop: r.chance(p.pStop) ? this.rf(p.stopFrac || [0.3, 0.8]) : 2 };
   }
   step(dt) {
     const w = this.w, p = this.p;
@@ -220,13 +220,37 @@ class Spammer extends Kid {
   }
 }
 /** Never touches the screen: a round waits for the child (no fail state, no auto-play); idle nudges + hints keep coming. */
+/** "Drags fast and lets go early": a quick child (600–900 px/s) who lifts the finger after only 10–55 % of the way in 85 % of drags
+ *  (then grabs the boat again 0.5–1.6 s later). Never taps houses. */
+function earlyProfile(age) { return Object.assign(typicalProfile(age), { speed: [600, 900], pStop: 0.85, stopFrac: [0.1, 0.55], pTapHouse: 0, wobble: 0.3 }); }
+/** "Drops the finger off the canal": in 60 % of drags the finger follows the canal for 25–75 % of the way, then slides 160–320 px
+ *  sideways off it (perpendicular, onto the counter) and lifts there; it grabs the boat again 0.5–1.6 s later. */
+class DropOff extends Kid {
+  wayTo(id) {
+    const pts = super.wayTo(id), r = this.r;
+    if (pts.length < 3 || !r.chance(0.6)) return pts;
+    let tot = 0; for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const cut = r.float(0.25, 0.75) * tot, out = [pts[0]]; let acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], d = Math.hypot(bx - ax, by - ay);
+      if (acc + d >= cut) {
+        const k = (cut - acc) / (d || 1), x = ax + (bx - ax) * k, y = ay + (by - ay) * k, nx = -(by - ay) / (d || 1), ny = (bx - ax) / (d || 1), sd = r.chance(0.5) ? 1 : -1, off = r.float(160, 320);
+        out.push([x, y]); out.push([x + nx * off * sd, y + ny * off * sd]); this._veerId = id; this.stats.veers = (this.stats.veers || 0) + 1;
+        return out;
+      }
+      acc += d; out.push(pts[i]);
+    }
+    return pts;
+  }
+  step(dt) { super.step(dt); if (this.f.busy && this._veerId && !this.resume) { this.resume = this._veerId; } this._veerId = null; }
+}
 class Absent { constructor(w) { this.w = w; this.stats = {}; } step() {} onEvent() {} }
 class BotModel {
   constructor(w, skill, seed, pace) { this.b = new KB.Bot(w, { skill, seed, pace }); this.stats = this.b.stats; }
   step(dt) { this.b.step(dt); } onEvent(e) { this.b.onEvent(e); }
 }
 
-/** typical · kid<skill> (e.g. kid0.3) · slow3 · perfect · tapper · spammer · offroad (drags straight at the house, off the road) ·
+/** typical · early (fast drags, lets go early) · dropoff (slides the finger off the canal) · kid<skill> (e.g. kid0.3) · slow3 · perfect · tapper · spammer · offroad (drags straight at the house, off the road) ·
  *  absent · bot<skill> (quick KB.Bot) · botT<skill> (toddler-paced KB.Bot) */
 function makeModel(name, w, age, seed) {
   if (name === 'typical') return new Kid(w, typicalProfile(age), seed);
@@ -236,10 +260,12 @@ function makeModel(name, w, age, seed) {
   if (name === 'offroad') return new Kid(w, Object.assign(typicalProfile(age), { offRoad: true, pTapHouse: 0 }), seed);
   if (name === 'tapper') return new Tapper(w, typicalProfile(age), seed);
   if (name === 'spammer') return new Spammer(w, typicalProfile(age), seed);
+  if (name === 'early') return new Kid(w, earlyProfile(age), seed);
+  if (name === 'dropoff') return new DropOff(w, Object.assign(typicalProfile(age), { pTapHouse: 0 }), seed);
   if (name === 'absent') return new Absent(w);
   if (/^botT/.test(name)) return new BotModel(w, name.length > 4 && isFinite(+name.slice(4)) ? +name.slice(4) : 0.8, seed, 'toddler');
   if (/^bot/.test(name)) return new BotModel(w, name.length > 3 && isFinite(+name.slice(3)) ? +name.slice(3) : 0.8, seed, 'quick');
   throw new Error('unknown model ' + name);
 }
 
-module.exports = { KB, VIEWPORTS, mkWorld, makeModel, Finger, Kid, clamp, mean, pct, f1, typicalProfile, slowProfile, perfectProfile };
+module.exports = { KB, VIEWPORTS, mkWorld, makeModel, Finger, Kid, clamp, mean, pct, f1, typicalProfile, slowProfile, perfectProfile, earlyProfile, DropOff };

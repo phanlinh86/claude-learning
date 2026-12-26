@@ -54,8 +54,8 @@
     mapTries: 26, mapTriesRoute: 16, mapTriesLast: 60, parkK: 1.0, parkFallback: [0.75, 0.55, 0.45], parkGap: 6, straightK: 0.2, turnBulge: 46, laneMin: 180, laneK: 1.25, laneShort: 130, max4Width: 1000, splitRoom: 180, rowTurn: 60, maxTurn: 0.5,
 
     // ---- cart motion (DESIGN §5.2)
-    vDrag: 900, kApproach: 9, vAuto: 520, vReturn: 700, vReverse: 380, vRollOut: 320, accel: 2600, brakeTime: 0.15, autoDecel: 2600,
-    followOmega: 9, followZeta: 0.6,   // the watery follow while dragging: a = ω²·D − 2ζω·v (D = path distance to the finger's point)
+    vDrag: 900, kApproach: 9, vAuto: 520, vReturn: 700, vReverse: 380, vRollOut: 320, accel: 3200, brakeTime: 0.15, autoDecel: 2600,
+    followOmega: 10, followZeta: 0.6,   // the watery follow while dragging: a = ω²·D − 2ζω·v (D = path distance to the finger's point)
     coastDecel: 2600, leanAcc: 2.4e-5, leanCurve: 0.03, leanMax: 0.14, leanOmega: 7, leanZeta: 0.45,   // lean INTO curves ∝ κ·v
     bounceOmega: 13, bounceZeta: 0.3, bumpEvery: 140, bumpPeak: 5.5, cargoOmega: 14, cargoZeta: 0.25,   // wave bumps: ride up a crest
     landSquash: 0.05, landMinV: 30, landRefV: 70,   // dropping back into the milk: squash peak 0.05 × clamp(|v| / 70, 0.3, 1)
@@ -64,7 +64,7 @@
     antennaOmega: 9, antennaZeta: 0.24, antennaMax: 0.7, antennaAcc: 1.1e-4, antennaAccMax: 6000, antennaBump: 0.16, antennaFlip: 0.25,
     antennaBrake: 0.3, antennaWind: 0.008, antennaWindMax: 0.45, antennaFlutter: 0.08,   // the straw-mast flag: + wind lean + flutter
     faceTime: 0.34, faceHop: 0, faceMinX: 0.5, faceRevPx: 24, sqOmega: 16, sqZeta: 0.35, brakeSq: 0.1, bumpSq: 0.04,
-    grabHyst: 48, projectR: 140, releaseNear: 40, tapMovePx: 24, tapTime: 0.35, autoRollFrac: 0.8, arriveTol: 6,
+    grabHyst: 16, projectR: 140, releaseNear: 40, tapMovePx: 24, tapTime: 0.35, autoRollFrac: 0.8, arriveTol: 6,
     puffCap: 60, driveOn: 40, driveOff: 10,
     wakeEvery: 22, wakeMinSpd: 40, wakeLife: 0.9, wakeR: [6, 34], wakeCap: 30,   // wake ripples behind the moving boat
     dropletN: [4, 6], dropletG: 900, dropletLife: 0.5, dropletV: [120, 230], dropletR: [3, 5],   // milk droplets of a splash
@@ -937,7 +937,7 @@
       if (f.state !== 'fall' || f.a < 0.5 || !this._clearOfKeep(f.x, f.y, 4) || !this._onScreen(f.x, f.y, 6)) continue;
       var ch = this.cartHit();
       if (hyp(f.x - ch.x, f.y - ch.y) <= ch.r) continue;
-      return { x: f.x, y: f.y, r: f.r, i: i };
+      return { x: f.x, y: f.y, r: Math.max(f.r + 16, 34), i: i };   // QA-F P3-1: padded for small fingers
     }
     return null;
   };

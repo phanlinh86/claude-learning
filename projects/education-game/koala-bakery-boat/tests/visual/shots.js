@@ -1,5 +1,5 @@
-// Visual QA screenshots for Bubu's Moon Rover (report-only QA; does not touch game code).
-// Every screen x 4 viewports x EN/VI, every chapter (4 planets) at ages 3/4/5/7, phases build/load/drive/return/arrive/
+// Visual QA screenshots for Bubu's Teacup Boat (report-only QA; does not touch game code).
+// Every screen x 4 viewports x EN/VI, every chapter (sunny/breezy/rain/rainbow) at ages 3/4/5/6, phases build/load/drive/return/arrive/
 // wrong/hint/party/wipe, surprises (robot, shooting star, snow), Talk time, pause, banner, session done, notch insets on.
 // CSS-px screenshots (deviceScaleFactor 1). Out: tests/out/visual/<device>-<lang>-<name>.png + measure-<device>-<lang>.json
 //   node tests/visual/shots.js [devices] [langs] [parts]   parts: title,play,phases,surprise,talk  (default all)
@@ -18,9 +18,9 @@ const wantL = (process.argv[3] || 'en,vi').split(',').filter(Boolean);
 const parts = (process.argv[4] || 'title,play,phases,surprise,talk').split(',');
 const DPR = +(process.env.DPR || 1);
 const waitFor = (page, fn, arg, timeout = 60000) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
-const PLANET = ['blossom', 'sunny', 'leafy', 'snowy'];
+const PLANET = ['sunny', 'breezy', 'rain', 'rainbow'];
 const TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'shapes', 'count', 'animals'],
-  5: ['shapes', 'count', 'letters', 'animals'], 7: ['initial', 'add', 'sub', 'oddeven'] };
+  5: ['shapes', 'count', 'letters', 'animals'], 6: ['lower', 'initial', 'add', 'count'] };
 
 (async () => {
   const srv = await serve(), browser = await chromium.launch();
@@ -78,7 +78,7 @@ const TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'shap
       }
     });
 
-    if (parts.includes('play')) for (const age of [3, 4, 5, 7]) for (let lv = 0; lv < 4; lv++) await step(`play${age}-${lv}`, async () => {
+    if (parts.includes('play')) for (const age of [3, 4, 5, 6]) for (let lv = 0; lv < 4; lv++) await step(`play${age}-${lv}`, async () => {
       await fresh({ seed: 10 + age * 4 + lv, age }); await start(TOPICS[age][lv], lv); await shot(`10-play-age${age}-${PLANET[lv]}-${TOPICS[age][lv]}`);
     });
     if (parts.includes('play')) for (let lv = 1; lv < 4; lv++) await step(`colors${lv}`, async () => {
@@ -125,7 +125,7 @@ const TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'shap
       await page.waitForTimeout(300); await freeze(); await shot('27-deliver');
       await page.evaluate(() => KB.debug.setSpeed(1));
       await waitFor(page, () => KB.debug.world.phase === 'return' && KB.debug.world.phaseTime > 0.3, null, 20000).catch(() => {});
-      await freeze(); await shot('28-return');   // rover driving back (left in landscape / down in portrait)
+      await freeze(); await shot('28-return');   // boat sailing back (left in landscape / down in portrait)
       await page.evaluate(() => { KB.debug.setSpeed(3); KB.debug.setBot(true, 1); });
       await waitFor(page, () => { const w = KB.debug.world; return w.phase === 'party' && (w.sprinkles || []).length > 25; }, null, 60000);
       await page.evaluate(() => KB.debug.setBot(false)); await freeze(); await shot('29-party');
@@ -155,7 +155,7 @@ const TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', 'shap
       await page.evaluate(() => { window.__talkOk = true; KB.debug.setSpeed(8); });
       await waitFor(page, () => KB.debug.mode === 'done', null, 240000);
       await page.evaluate(() => KB.debug.setSpeed(1)); await page.waitForTimeout(2500); await shot('52-done');
-      for (const [age, topic] of [[3, 'colors'], [7, 'add']]) {
+      for (const [age, topic] of [[3, 'colors'], [6, 'add']]) {
         await fresh({ seed: 12, age });
         await page.evaluate(t => { window.__talkOk = false; KB.debug.startGame(); const w = KB.debug.world; w.levels[0] = t; w.startLevel(0); KB.debug.setBot(true, 1); KB.debug.setSpeed(8);
           const b = KB.debug.bot, st = b.step.bind(b); b.step = s => { if (KB.debug.world.state === 'talk' && !window.__talkOk) return; st(s); }; }, topic);

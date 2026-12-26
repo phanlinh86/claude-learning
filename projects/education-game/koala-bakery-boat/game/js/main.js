@@ -360,7 +360,7 @@
       case 'grab': stats.grabs++; grabbedThisRound = true; KB.Audio.play('grab'); if (KB.Voice && KB.Voice.dropTagged) KB.Voice.dropTagged('drag'); break;
       case 'drive': KB.Audio.setDrive(!!e.on, 420); break;
       case 'bump': stats.bumps++; KB.Audio.play('bump'); break;
-      case 'swirl': KB.Audio.play('swish'); break;
+      case 'swirl': if (world.time - (stats._swishT || -9) > 1) { stats._swishT = world.time; KB.Audio.play('swish'); } break;   // playtest R4: no double swish
       case 'fork':
         KB.Audio.play('fork');
         if (curAge() <= 4 && world.round === 0 && forkSaid !== world.round + world.level * 10 && !speaking() && canInterrupt() && thr('fork', 8000)) { forkSaid = world.round + world.level * 10; speak(T('fork'), { tag: 'flavour' }); }

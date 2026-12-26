@@ -404,3 +404,10 @@ failed both passes (phone portrait, 3 houses, one too-sharp sample) are fixed by
   case where a short branch right after a fork could not be entered (rounds > 60 s: 48 → 0 in 3 000 sessions).
 - **R2 antenna**: ζ 0.18 → 0.24, acc 1.35e-4 → 1.1e-4, bump 0.22 → 0.16, flip 0.4 → 0.25, clamp ±0.6 → ±0.7 (pinned at the
   clamp 0.0–0.1 % of driving instead of ~40 pin entries per driving minute).
+
+## Playtest fixes (2026-12-26, Bubu's Teacup Boat)
+- R1 `grabHyst` 48 → 16: the boat no longer swings > 30 px into the neighbour branch right after a fork (11.4 % → ≈ 3 % of passes).
+- R2 `followOmega` 9 → 10, `accel` 2600 → 3200: lag at 600 / 900 px/s ≈ 66 / 132 px (was 75 / 157), still overshoots 10–15 px.
+- R4 (integrator): the swirl "swish" sound plays at most once per second (main.js); the double spin itself is unchanged.
+- QA-F P3-1: `snowHit` (milk bubbles) returns a padded radius max(r + 16, 34) for small fingers.
+- Open (not changed): R3 fork choice when the finger cuts across the counter (68 % / 83 % right house), R5 `autoRollFrac`.

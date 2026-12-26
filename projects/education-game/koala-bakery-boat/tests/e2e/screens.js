@@ -1,5 +1,5 @@
-// Visual QA screenshots (Bubu's Bakery Delivery): title, settings, play (every age-4 topic, one season each; colours in all 4
-// seasons; ages 3/5/6/7), a cart mid-drive, a delivery (door open + friend + hearts), a wrong house, the hint (glowing route +
+// Visual QA screenshots (Bubu's Teacup Boat): title, settings, play (every age-4 topic, one mood each; colours in all 4
+// moods; ages 3/5/6/7), a cart mid-drive, a delivery (door open + friend + hearts), a wrong house, the hint (glowing route +
 // ghost hand), the party sprinkle fountain, the wipe, Talk time, pause, the chapter banner and the session-done screen —
 // on iPhone portrait / landscape and iPad portrait / landscape, in EN and VI, with realistic notch / home-bar safe-area
 // insets (the --sa-* CSS variables on :root are overridden, which feeds both the CSS and the #safeProbe read by main.js).
@@ -18,7 +18,7 @@ const DEVICES = [
 const wantD = (process.argv[2] || '').split(',').filter(Boolean);
 const wantL = (process.argv[3] || 'en,vi').split(',').filter(Boolean);
 const waitFor = (page, fn, arg, timeout = 60000) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
-const SEASON = ['spring', 'summer', 'autumn', 'winter'];
+const SEASON = ['sunny', 'breezy', 'rain', 'rainbow'];   // mood names (KB.Weather.NAMES) of chapters 0..3
 
 (async () => {
   const srv = await serve(), browser = await chromium.launch();

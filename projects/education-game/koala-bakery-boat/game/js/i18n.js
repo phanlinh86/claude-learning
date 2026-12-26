@@ -518,7 +518,7 @@
       'p.shapes5': ['Màu nào cũng được! Bé chở {shape} đến nhà {shape} nhé!',
         'Bé nhìn hình nhé! Chở {shape} đến nhà {shape} nào!',
         'Nhiều màu quá! Bé tìm nhà {shape} rồi lái thuyền đến đó nhé!'],
-      'p.shapes5.first': ['Tu tu! {shape} xong rồi! Nhiều màu quá… bé nhìn hình nhé! Lái thuyền đến nhà {shape} nào!'],
+      'p.shapes5.first': ['Tu tu! Nhiều màu lắm, bé nhìn hình nhé! Lái thuyền đến nhà {shape} nào!'],
       'p.size': ['Bé chở {cargoWord} {size} đến nhà {size} nhé!', 'Tu tu! {cargoWord} {size} đi đến nhà {size} nào!',
         '{cargoWord} {size} đi đâu nhỉ? Bé chở đến nhà {size} nhé!'],
       'p.size.first': ['Tu tu! {cargoWord} {SIZE} xong rồi! Bé chở đến nhà {size} nhé!'],

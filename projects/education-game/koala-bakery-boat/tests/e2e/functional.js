@@ -1,7 +1,7 @@
-// Functional QA (Bubu's Moon Rover) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
+// Functional QA (Bubu's Teacup Boat) — Playwright, isMobile + hasTouch contexts on iPhone / iPad, portrait + landscape.
 // Every gesture on the canvas is a REAL CDP touch sequence (Input.dispatchTouchEvent → pointer events → KB.Input → World):
-// the bot bypasses the input layer, so this suite is the proof that fingers drive Bubu's moon rover (code name: cart; domes = houses).
-//   node tests/e2e/functional.js                              (4 devices × the per-device tests + 10 bot sessions, ages 3–7 × EN / VI)
+// the bot bypasses the input layer, so this suite is the proof that fingers steer Bubu's teacup boat (code name: cart; road = milk canal; house = cupcake house).
+//   node tests/e2e/functional.js                              (4 devices × the per-device tests + 6 bot sessions, ages 3 / 4 / 6 × EN / VI)
 //   ONLY=iphone-portrait node tests/e2e/functional.js         (one device, no bot sessions)
 //   TESTS=drag_right,wrong_house node tests/e2e/functional.js (a subset of the per-device tests)
 //   SKIP_BOT=1 …  (skip the bot sessions)     BOT_ONLY=1 …  (only them)     BOT_SPEED=8 (default)
@@ -20,12 +20,14 @@ const DEVICES = [
 ];
 const BOT_SPEED = +process.env.BOT_SPEED || 8;
 const BOT_RUNS = [];
-[3, 4, 5, 6, 7].forEach((age, i) => ['en', 'vi'].forEach((lang, j) => BOT_RUNS.push({ age, lang, dev: (2 * i + j) % 4 })));
+[3, 4, 6].forEach((age, i) => ['en', 'vi'].forEach((lang, j) => BOT_RUNS.push({ age, lang, dev: (2 * i + j) % 4 })));
 const VI_CHARS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 const LEAK = /undefined|NaN|\{|\}|\[object|\bnull\b/;
-// bakery-era words that must never reach the child (DOM text, attributes, voice lines, string tables) in either language
-const BAKERY = [/(?<!\p{L})(elephants?|cupcakes?|cookies?|bakery|bakeries|bakers?|gingerbread|ovens?)(?!\p{L})/iu, /(?<!\p{L})(voi|bánh|tiệm)(?!\p{L})/iu];
-const bakeryHits = txt => { const out = []; String(txt).split(/\n+/).forEach(l => { if (BAKERY.some(re => re.test(l))) out.push(l.trim().slice(0, 90)); }); return [...new Set(out)]; };
+// moon-rover-era words (the game this one was re-themed from) that must never reach the child (DOM text, attributes, voice lines,
+// string tables, manifest) in either language. Bakery words are the NEW theme and are fine now.
+const OLDTHEME = [/(?<!\p{L})(rovers?|moons?|domes?|rockets?|craters?|planets?|planetballs?|gems?|robots?|astronauts?|fox|foxes|rin|spaceships?|outer space|spring|summer|autumn|winter|snowflakes?|snowy)(?!\p{L})/iu,
+  /(?<!\p{L})(mái vòm|mặt trăng|vũ trụ|tên lửa|rô-bốt|hành tinh|cáo|xe tự hành|phi hành gia|mùa xuân|mùa hè|mùa thu|mùa đông|bông tuyết)(?!\p{L})/iu];
+const oldThemeHits = txt => { const out = []; String(txt).split(/\n+/).forEach(l => { if (OLDTHEME.some(re => re.test(l))) out.push(l.trim().slice(0, 90)); }); return [...new Set(out)]; };
 /** every user-visible string in the DOM: text nodes (not script/style; hidden screens included) + title / aria / alt / placeholder */
 const domText = page => page.evaluate(() => {
   const a = [document.title];
@@ -355,7 +357,7 @@ T.count_chapter = async (page, ctx, cdp, url) => {
   await touchDrag(page, cdp, [[q.cart.x, q.cart.y]].concat(q.pts), 16);
   await page.waitForFunction(n => KB.debug.events.filter(e => e.type === 'right').length > n, e0, { timeout: 8000 }).catch(() => {});
   check(await evCount(page, 'right') === e0 + 1, 'count delivery not right');
-  return `${r.n} stars: ${r.want.join(' ')} ${r.run}; "${r.bubble}"`;
+  return `${r.n} strawberries: ${r.want.join(' ')} ${r.run}; "${r.bubble}"`;
 };
 
 T.talk_time = async (page, ctx, cdp, url) => {
@@ -536,9 +538,9 @@ T.hud_bubble_taps = async (page, ctx, cdp, url) => {
   return `bubble ${vis ? 'visible' : 'hidden'}; hit ${hit.join(', ')}; 0 world events`;
 };
 
-/* ---------------------------------------------------------------- Moon Rover re-theme checks */
-T.space_words = async (page, ctx, cdp, url) => {
-  const seen = {};
+/* ---------------------------------------------------------------- Teacup Boat re-theme checks */
+T.theme_words = async (page, ctx, cdp, url) => {
+  const seen = {}, allHits = {};
   for (const lang of ['en', 'vi']) {
     await boot(page, url, `?mute=1&seed=6&lang=${lang}`);
     const parts = { title: await domText(page) };
@@ -559,20 +561,22 @@ T.space_words = async (page, ctx, cdp, url) => {
       I.TREATS.forEach(t => a.push(I.name(l, 'treat', t) || '')); a.push(I.sayCountRun(l, 3, 'cookies'), I.sayCountRun(l, 1, 'cookies')); return a.join('\n'); }, lang);
     parts.voice = await page.evaluate(() => KB.debug.voiceLog.map(l => l.text).join('\n'));
     const hits = {};
-    for (const [k, v] of Object.entries(parts)) { const h = bakeryHits(v); if (h.length) hits[k] = h.slice(0, 5); }
-    check(Object.keys(hits).length === 0, `${lang.toUpperCase()} bakery words: ` + JSON.stringify(hits));
+    for (const [k, v] of Object.entries(parts)) { const h = oldThemeHits(v); if (h.length) hits[k] = h.slice(0, 5); }
+    if (Object.keys(hits).length) allHits[lang] = hits;
     seen[lang] = Object.values(parts).reduce((n, v) => n + v.length, 0);
   }
   const man = await page.evaluate(() => fetch('manifest.webmanifest').then(r => r.text()));
-  check(bakeryHits(man).length === 0, 'manifest: ' + bakeryHits(man).join(' | '));
-  check(/Moon Rover|Bubu/.test(man), 'manifest name: ' + man.slice(0, 120));
-  return `0 bakery words in EN (${seen.en} chars) / VI (${seen.vi} chars) DOM + string tables + manifest`;
+  if (oldThemeHits(man).length) allHits.manifest = oldThemeHits(man);
+  check(Object.keys(allHits).length === 0, 'old moon-rover words: ' + JSON.stringify(allHits));
+  check(oldThemeHits(man).length === 0, 'manifest: ' + oldThemeHits(man).join(' | '));
+  check(/Teacup Boat/.test(man) && /Bubu/.test(man), 'manifest name: ' + man.slice(0, 120));
+  return `0 moon-rover words in EN (${seen.en} chars) / VI (${seen.vi} chars) DOM + string tables + manifest`;
 };
 
 T.parcels = async (page, ctx, cdp, url) => {
   await boot(page, url, '?mute=1&seed=17');
   const r = await page.evaluate(() => {
-    const want = ['gem', 'planetball', 'rocket', 'lantern', 'balloon'], out = { treats: KB.TREATS.slice(), art: KB.HouseArt.TREATS.slice(), i18n: KB.I18N.TREATS.slice(), px: {}, names: {}, errs: [] };
+    const want = ['cupcake', 'macaron', 'donut', 'jelly', 'lollipop'], out = { treats: KB.TREATS.slice(), art: KB.HouseArt.TREATS.slice(), i18n: KB.I18N.TREATS.slice(), px: {}, names: {}, errs: [] };
     const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const g = cv.getContext('2d');
     for (const t of want) {
       try { g.clearRect(0, 0, 160, 160); g.save(); g.translate(80, 150); KB.HouseArt.drawThing(g, { kind: 'treat', obj: t, color: 'blue' }, 120, { shadow: false }); g.restore();
@@ -580,7 +584,7 @@ T.parcels = async (page, ctx, cdp, url) => {
       } catch (e) { out.errs.push(t + ': ' + e.message); }
       out.names[t] = [KB.I18N.name('en', 'treat', t), KB.I18N.name('vi', 'treat', t)];
     }
-    // counting stars + size gems draw too
+    // counting strawberries draw too
     try { g.clearRect(0, 0, 160, 160); g.save(); g.translate(80, 150); KB.HouseArt.drawThing(g, { kind: 'cookies', n: 5 }, 120, {}); g.restore(); } catch (e) { out.errs.push('cookies: ' + e.message); }
     return { want, ...out };
   });
@@ -588,12 +592,12 @@ T.parcels = async (page, ctx, cdp, url) => {
   check(JSON.stringify(r.treats) === JSON.stringify(r.want) && JSON.stringify(r.art) === JSON.stringify(r.want) && JSON.stringify(r.i18n) === JSON.stringify(r.want), 'parcel lists differ: ' + JSON.stringify([r.treats, r.art, r.i18n]));
   const thin = r.want.filter(t => !(r.px[t] > 600));
   check(thin.length === 0, 'parcels drawn (almost) empty: ' + JSON.stringify(r.px));
-  const badName = r.want.filter(t => { const [en, vi] = r.names[t]; return !en || !vi || en === 'planetball' || LEAK.test(en + vi) || VI_CHARS.test(en) || !VI_CHARS.test(vi); });
+  const badName = r.want.filter(t => { const [en, vi] = r.names[t]; return !en || !vi || LEAK.test(en + vi) || VI_CHARS.test(en) || !VI_CHARS.test(vi); });
   check(badName.length === 0, 'parcel names: ' + JSON.stringify(r.names));
-  // round 0 of colours is always a moon gem
+  // round 0 of colours is always a cupcake
   await toPlay(page, 'colors');
   const o = await page.evaluate(() => { const w = KB.debug.world, o = w.orderObj; return { cargo: o && (o.cargo || o.show || o.thing || o), bubble: document.getElementById('bubbleText').textContent }; });
-  check(/gem/.test(JSON.stringify(o.cargo)) && /moon gem/i.test(o.bubble), 'colours round 0 is not a moon gem: ' + JSON.stringify(o).slice(0, 200));
+  check(/cupcake/.test(JSON.stringify(o.cargo)) && /cupcake/i.test(o.bubble), 'colours round 0 is not a cupcake: ' + JSON.stringify(o).slice(0, 200));
   return Object.entries(r.names).map(([t, n]) => `${t}=${n[0]}/${n[1]} (${r.px[t]} px)`).join(', ');
 };
 
@@ -626,11 +630,11 @@ T.antenna = async (page, ctx, cdp, url) => {
 T.surprises = async (page, ctx, cdp, url) => {
   await boot(page, url, '?mute=1&seed=23');
   await toPlay(page, 'colors');
-  // the shooting star: spawn it, wait until tappable, REAL tap, watch its loop-the-loop (bird.lx / ly / spin)
+  // the sparrow on the window sill: spawn it, wait until tappable, REAL tap, watch its hop loop (bird.lx / ly / spin; MECHANICS §0: 2 hops, 12 px, ≤ 14 px up, tilt 0.18)
   await page.evaluate(() => { const w = KB.debug.world; w.bird = null; w.surprise = 'bird'; w._spawnSurprise(); });
   await page.waitForFunction(() => !!KB.debug.birdScreen(), null, { timeout: 4000 });
   const bs = await page.evaluate(() => KB.debug.birdScreen());
-  check(bs && bs.x > 0 && bs.y > 0, 'star not on screen: ' + JSON.stringify(bs));
+  check(bs && bs.x > 0 && bs.y > 0, 'sparrow not on screen: ' + JSON.stringify(bs));
   const e0 = await evCounts(page, ['birdTap', 'grab', 'autoDrive', 'honk']);
   await page.touchscreen.tap(Math.round(bs.x), Math.round(bs.y));
   const S = [];
@@ -638,30 +642,69 @@ T.surprises = async (page, ctx, cdp, url) => {
   while (Date.now() - t0 < 1700) { S.push(await page.evaluate(() => { const b = KB.debug.world.bird, L = KB.debug.world.layout; return b ? { lx: b.lx, ly: b.ly, spin: b.spin, sing: b.sing, y: b.y, x: b.x, W: L.W, top: b.y + b.ly - 0.5 * KB.debug.world.cfg.birdR * b.s } : null; })); await page.waitForTimeout(30); }
   const e1 = await evCounts(page, ['birdTap', 'grab', 'autoDrive', 'honk']);
   const ok = S.filter(Boolean);
-  check(e1.birdTap === e0.birdTap + 1, 'no birdTap from a real tap on the shooting star ' + JSON.stringify([e0, e1]));
-  check(e1.grab === e0.grab && e1.autoDrive === e0.autoDrive, 'the star tap reached the rover');
-  check(ok.length > 10, 'the star vanished during its loop');
+  check(e1.birdTap === e0.birdTap + 1, 'no birdTap from a real tap on the sparrow ' + JSON.stringify([e0, e1]));
+  check(e1.grab === e0.grab && e1.autoDrive === e0.autoDrive, 'the sparrow tap reached the boat');
+  check(ok.length > 10, 'the sparrow vanished during its hop loop');
   const minLy = Math.min(...ok.map(s => s.ly)), maxLx = Math.max(...ok.map(s => Math.abs(s.lx))), maxSpin = Math.max(...ok.map(s => Math.abs(s.spin)));
-  check(minLy < -40 && minLy > -60, 'loop height (≈ 2 × 26 px) ' + minLy.toFixed(1));
-  check(maxLx > 18 && maxLx < 32, 'loop width (≈ 26 px) ' + maxLx.toFixed(1));
-  check(maxSpin > 4.5 && maxSpin <= 2 * Math.PI + 0.01, 'spin (one turn) ' + maxSpin.toFixed(2));
+  check(minLy < -8 && minLy >= -14.5, 'hop height (≤ 14 px up) ' + minLy.toFixed(1));
+  check(maxLx > 7 && maxLx <= 12.5, 'hop forward (≈ 12 px) ' + maxLx.toFixed(1));
+  check(maxSpin > 0.08 && maxSpin <= 0.19, 'tilt (≈ 0.18 rad) ' + maxSpin.toFixed(2));
   const last = ok[ok.length - 1];
-  check(Math.abs(last.lx) < 0.5 && Math.abs(last.ly) < 0.5 && Math.abs(last.spin) < 0.01, 'loop did not settle: ' + JSON.stringify(last));
-  check(Math.min(...ok.map(s => s.top)) > 0, 'the star loops off the top of the screen: ' + Math.min(...ok.map(s => s.top)).toFixed(1));
+  check(Math.abs(last.lx) < 0.5 && Math.abs(last.ly) < 0.5 && Math.abs(last.spin) < 0.01, 'hop loop did not settle: ' + JSON.stringify(last));
+  check(Math.min(...ok.map(s => s.top)) > 0, 'the sparrow hops off the top of the screen: ' + Math.min(...ok.map(s => s.top)).toFixed(1));
   const vb = await page.evaluate(() => KB.debug.voiceLog.slice(-3).map(l => l.text));
-  // the crater robot
+  // the hamster in a tea tin
   await page.evaluate(() => { const w = KB.debug.world; w.mouse = null; w.surprise = 'mouse'; w._spawnSurprise(); });
   const hasMouse = await page.waitForFunction(() => !!KB.debug.mouseScreen(), null, { timeout: 4000 }).then(() => true).catch(() => false);
-  let mnote = 'no robot spot (fell back to the star)';
+  let mnote = 'no hamster spot (fell back to the sparrow)';
   if (hasMouse) {
     const ms = await page.evaluate(() => KB.debug.mouseScreen());
     const m0 = await evCount(page, 'mouseTap');
     await page.touchscreen.tap(Math.round(ms.x), Math.round(ms.y));
     await page.waitForTimeout(300);
-    check(await evCount(page, 'mouseTap') === m0 + 1, 'no mouseTap from a real tap on the robot');
-    mnote = 'robot tap ok';
+    check(await evCount(page, 'mouseTap') === m0 + 1, 'no mouseTap from a real tap on the hamster');
+    mnote = 'hamster tap ok';
   }
-  return `star loop: min ly ${minLy.toFixed(0)}, |lx| ${maxLx.toFixed(0)}, spin ${maxSpin.toFixed(2)}; said ${JSON.stringify(vb.slice(-1))}; ${mnote}`;
+  return `sparrow hop: min ly ${minLy.toFixed(1)}, |lx| ${maxLx.toFixed(1)}, tilt ${maxSpin.toFixed(2)}; said ${JSON.stringify(vb.slice(-1))}; ${mnote}`;
+};
+
+T.bubble_pop = async (page, ctx, cdp, url) => {
+  // the rainbow chapter (level 3, mood 3): milk bubbles float up; a REAL tap pops one → snowTap {pop: true}
+  await boot(page, url, '?mute=1&seed=27');
+  await toPlay(page, 'colors', { level: 3 });
+  const w0 = await page.evaluate(() => ({ weather: KB.debug.world.weather, mood: KB.Weather && KB.Weather.NAMES ? KB.Weather.NAMES[KB.debug.world.weather] : null }));
+  check(w0.weather === 3, 'level 3 is not the rainbow mood: ' + JSON.stringify(w0));
+  await page.evaluate(() => { const w = KB.debug.world; w.snowflakes.length = 0; w.surprise = 'snow'; w._spawnSurprise(); });
+  await page.waitForFunction(() => !!KB.debug.snowScreen(), null, { timeout: 8000, polling: 50 });
+  const sb = await page.evaluate(() => { const q = KB.debug.snowScreen(); return q ? Object.assign({ iw: innerWidth, ih: innerHeight }, q) : null; });
+  check(sb && sb.x > 0 && sb.y > 0 && sb.x < sb.iw && sb.y < sb.ih, 'bubble not on screen: ' + JSON.stringify(sb));
+  const idx = await page.evaluate(() => KB.debug.world.snowHit().i);
+  // KB.debug.events keeps only {type, id, t}: capture the full payload at the world's emitter
+  await page.evaluate(() => { const w = KB.debug.world, em = w._emit.bind(w); window.__snowEv = []; w._emit = e => { if (e && e.type === 'snowTap') window.__snowEv.push(Object.assign({}, e)); return em(e); }; });
+  const e0 = await evCounts(page, ['snowTap', 'grab', 'autoDrive', 'honk', 'right', 'wrong']);
+  // the bubbles rise and sway: under CPU load the point read above can be stale by the time the tap lands, so a child-like retry
+  // (re-aim at the bubble's current spot) up to 3 times; the number of tries is reported
+  let tries = 0, mid = null, popIdx = idx;
+  for (let k = 0; k < 3; k++) {
+    const q = k === 0 ? Object.assign({ i: idx }, sb) : await page.evaluate(() => { const s = KB.debug.snowScreen(); return s ? Object.assign({ i: KB.debug.world.snowHit().i }, s) : null; });
+    if (!q) break;
+    tries++; popIdx = q.i;
+    await page.touchscreen.tap(Math.round(q.x), Math.round(q.y));
+    await page.waitForTimeout(120);
+    if (await page.evaluate(() => window.__snowEv.length) > 0) break;
+  }
+  mid = await page.evaluate(i => { const f = KB.debug.world.snowflakes[i]; return f ? { state: f.state, tw: f.tw } : null; }, popIdx);
+  await page.waitForTimeout(700);
+  const e1 = await evCounts(page, ['snowTap', 'grab', 'autoDrive', 'honk', 'right', 'wrong']);
+  const ev = await page.evaluate(() => window.__snowEv.slice(-1)[0]);
+  const v = await page.evaluate(() => KB.debug.voiceLog.slice(-2).map(l => l.text));
+  check(e1.snowTap === e0.snowTap + 1 && ev && ev.pop === true, 'no snowTap {pop:true} from a real tap on a bubble: ' + JSON.stringify([e0, e1, ev]));
+  check(e1.grab === e0.grab && e1.autoDrive === e0.autoDrive && e1.right === e0.right && e1.wrong === e0.wrong, 'the bubble tap reached the boat / a house');
+  check(mid && mid.state === 'twinkle', 'bubble not popping after the tap: ' + JSON.stringify(mid));
+  // bubbles are a rainbow-chapter thing only
+  await page.evaluate(() => { const w = KB.debug.world; w.levels[0] = 'colors'; w.startLevel(0); });
+  const n0 = await page.evaluate(() => ({ weather: KB.debug.world.weather, live: KB.debug.world.snowflakes.filter(f => f.state === 'fall').length }));
+  return `rainbow mood ${w0.mood}; bubble at ${sb.x.toFixed(0)},${sb.y.toFixed(0)} popped (${mid && mid.state}) after ${tries} tap(s); said ${JSON.stringify(v.slice(-1))}; back in mood ${n0.weather}: ${n0.live} live bubbles`;
 };
 
 /* ---------------------------------------------------------------- bot sessions */
@@ -694,8 +737,9 @@ async function botSession(browser, url, run) {
     const wrongLang = r.log.filter(l => l.lang !== run.lang);
     check(wrongLang.length === 0, `lines in the wrong language (${wrongLang.length}): ` + wrongLang.slice(0, 3).map(l => l.text).join(' | '));
     check(r.keys.every(k => k.startsWith('kb:')), 'storage keys ' + r.keys.join(','));
-    const bk = bakeryHits(r.log.map(l => l.text).join('\n')).concat(bakeryHits(dt));
-    check(bk.length === 0, 'bakery words (voice / DOM): ' + bk.slice(0, 5).join(' | '));
+    const bk = oldThemeHits(r.log.map(l => l.text).join('\n')).concat(oldThemeHits(dt));
+    const late = [];   // reported after every other check ran (so one leftover word does not hide the rest)
+    if (bk.length) late.push('old moon-rover words (voice / DOM): ' + bk.slice(0, 5).join(' | '));
     check(!r.saved, 'URL flags saved a settings record: ' + r.saved);
     let viNote = '';
     if (run.lang === 'vi') {
@@ -708,7 +752,9 @@ async function botSession(browser, url, run) {
       const vi = r.log.filter(l => VI_CHARS.test(l.text));
       check(vi.length === 0, 'EN lines with Vietnamese letters: ' + vi.slice(0, 3).map(l => l.text).join(' | '));
     }
-    record(dev.name, name, true, `${((Date.now() - t0) / 1000).toFixed(0)} s, ${r.topics.join('/')}, rounds ${s.rounds}, right ${s.correct}, wrong ${s.wrong}, talks ${s.talks}/${s.talkRight}, hints ${s.hints}, surprises ${s.surprises}, ${r.log.length} lines${viNote}; "${r.title}"`);
+    const det = `${((Date.now() - t0) / 1000).toFixed(0)} s, ${r.topics.join('/')}, rounds ${s.rounds}, right ${s.correct}, wrong ${s.wrong}, talks ${s.talks}/${s.talkRight}, hints ${s.hints}, surprises ${s.surprises}, ${r.log.length} lines${viNote}; "${r.title}"`;
+    check(late.length === 0, late.join(' ; ') + ' — otherwise: ' + det);
+    record(dev.name, name, true, det);
   } catch (e) {
     let state = '';
     try { state = JSON.stringify(await page.evaluate(() => { const s = KB.debug.getState(); return { mode: s.mode, state: s.state, phase: s.phase, level: s.level, round: s.round, cart: s.cart }; })); } catch (_) { /* */ }

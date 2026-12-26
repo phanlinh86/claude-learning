@@ -1,13 +1,13 @@
 {
   "name": "Bubu's Teacup Boat · Thuyền Tách Trà Của Koala Bubu",
-  "short_name": "Bubu Rover",
+  "short_name": "Bubu Boat",
   "description": "Learning game with Bubu the baby koala baker: steer her teacup boat along the milk river and take each treat to the right cupcake house. Colours, shapes, counting, animal homes, letters, numbers. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#1F2550",
-  "theme_color": "#1F2550",
+  "background_color": "#E9C99A",
+  "theme_color": "#E9C99A",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",
