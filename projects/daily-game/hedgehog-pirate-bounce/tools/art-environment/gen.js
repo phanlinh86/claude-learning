@@ -681,7 +681,7 @@ function brickCliffs(kind) {
 // --- frost: ice block with a frosty crate inside / thick ice ---
 function brickFrost(kind) {
   const tough = kind !== 'block';
-  const ice = tough ? '#86bce4' : '#c4e6f6', iceS = tough ? '#6a9ed0' : '#9ccce8', iceL = '#eef9fe', out = tough ? '#2e5f96' : '#5a96c4';
+  const ice = tough ? '#4f86c0' : '#c4e6f6', iceS = tough ? '#3a6aa4' : '#9ccce8', iceL = tough ? '#b8d8f0' : '#eef9fe', out = tough ? '#1e4478' : '#5a96c4';   // visual QA: tough much darker (greyscale-distinct)
   let s = rr(3, 3, 134, 44, 8, ice, stroke(out, 3.5));
   // the crate frozen inside
   const cw = '#c49a6a', co = '#7a5a3a', op = tough ? 0.42 : 0.6;
@@ -692,6 +692,8 @@ function brickFrost(kind) {
   s += pth(star4(120, 12, 5, 1.2), '#ffffff', ' opacity=".9"');
   if (tough) {
     s += rr(9, 9, 122, 32, 5, 'none', stroke('#dff2fc', 2.4) + ' opacity=".8"');
+    // two frost-iron bands so the tough block reads by shape too
+    s += rect(22, 4, 8, 42, '#5d6f86') + rect(110, 4, 8, 42, '#5d6f86') + rect(23, 4, 2.5, 42, '#9fb2c8') + rect(111, 4, 2.5, 42, '#9fb2c8');
     // a snowy cap with drips
     s += pth('M6 8 Q20 1 36 5 Q52 0 70 4 Q88 0 104 5 Q120 1 134 8 L134 11 Q120 8 112 12 Q106 17 102 11 Q86 8 70 10 Q54 8 40 11 Q34 16 30 10 Q18 8 6 12 Z', '#f2f8ff', stroke('#a8c8e4', 1.4));
     if (kind === 'crack') s += crackLines('#1e4a7a', '#ffffff') + pth('M118 30 L132 26 L134 40 L122 42 Z', '#5a8ec0', ' opacity=".7"');

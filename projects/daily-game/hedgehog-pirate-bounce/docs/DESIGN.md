@@ -102,7 +102,7 @@ State fields — everything from the fork stays (phase `'serve'|'play'|'clear'|'
   - `dir` −1/0/+1 = sign of target (0 when |target| is calm), `label` ∈ `'calm'|'breeze'|'gust'`;
   - `next` = seconds until the next change starts; when `next` reaches `WIND_WARN` (1.5 s) the next wind is rolled into `pending {ax, dir, label}` and a `windWarn` event fires; at 0 it becomes the target and a `wind` event fires.
   - Patterns per biome: mostly alternate direction, sometimes calm (never two calms in a row), magnitude 0.5…1 × max. Biome 0 starts calm for the first change interval so the child learns the game first.
-  - Max wind (Normal, tune with the playtester): beach ≈ 0.35, jungle ≈ 0.55, cliffs ≈ 0.8, frost ≈ 0.65 u/s². Difficulty factor: easy 0.6, normal 1, hard 1.25. Scale with tempo² like gravity, so the shape of an arc is tempo-independent. Aim: the windiest arc moves ≈ 2–3.5 u sideways over a full flight — noticeable, but Pip can always get there.
+  - Max wind (Normal): beach 0.45, jungle 0.7, cliffs 0.93, frost 0.85 u/s² (after the playtest; first guess 0.35/0.55/0.8/0.65). Difficulty factor: easy 0.55, normal 1, hard 1.25. Non-calm winds are 0.7…1 × max. Scale with tempo² like gravity, so the shape of an arc is tempo-independent. Aim: the windiest arc moves ≈ 2–3.5 u sideways over a full flight — noticeable, but Pip can always get there.
   - The wind clock pauses in 'clear' and 'over'. It runs during 'serve' and 'play'.
 - `ball.speed` = current |v| (informational).
 

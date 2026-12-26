@@ -670,7 +670,7 @@ test('coins: pop up, flutter down at ≈ 2.2 u/s (own fall) with sway, a small r
   assert.strictEqual(of(m.ev, 'gemMiss').length, 1); assert.strictEqual(w.stats.gemsMissed, 1);
 });
 
-test('coins and compass bubbles drift with the wind (sign follows it, ≈ 0.5–1 u/s in a strong gust, 0 in calm)', () => {
+test('coins and compass bubbles drift with the wind (sign follows it, ≈ 0.8–1.9 u/s in a strong gust, 0 in calm)', () => {
   const drift = (diff, ax, kind) => {
     const w = empty(diff, 2, { level: 2 }); hold(w); park(w, 14); w.debugWind(ax);
     if (kind === 'magnet') w._spawnBubble(8, 7.5); else w._spawnGem(8, 7.5);
@@ -688,7 +688,7 @@ test('coins and compass bubbles drift with the wind (sign follows it, ≈ 0.5–
     near(drift('normal', 0, kind).vx, 0, 1e-6, 'calm: no drift');
   }
   const strong = drift('normal', mk('normal', 1, { level: 2 })._windScale(), 'gem').vx;
-  assert.ok(strong >= 0.5 && strong <= 1.1, 'windiest Normal gust ' + strong);
+  assert.ok(strong >= 0.8 && strong <= 1.9, 'windiest Normal gust ' + strong);
   const easy = drift('easy', mk('easy', 1, { level: 2 })._windScale(), 'gem').vx;
   assert.ok(easy >= 0.35 && easy < strong, 'Easy ' + easy);
 });

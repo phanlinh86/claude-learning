@@ -126,7 +126,7 @@
       const c = info.cleared;   // biomes cleared: 1 bronze, 2 silver, 3 gold, 4+ platinum
       const m = c >= 4 ? 'platinum' : c >= 3 ? 'gold' : c >= 2 ? 'silver' : c >= 1 ? 'bronze' : 'none';
       $('medal').className = 'medal ' + m;
-      $('medalName').textContent = m === 'none' ? 'Clear the Apple Orchard for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
+      $('medalName').textContent = m === 'none' ? 'Clear ' + PWT.Renderer.ZONE_INFO[0].name + ' for a medal' : m[0].toUpperCase() + m.slice(1) + ' medal';
       $('overStats').innerHTML = `Crates: <b>${info.bricks}</b> · Coins: <b>${info.gems}</b> · Best combo: <b>${info.combo}</b><br>Compasses: <b>${info.magnets}</b> · Ball holds: <b>${info.catches}</b><br>Reached: <b>${info.reached}</b>`;
       this.show('scrOver');
     },

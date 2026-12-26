@@ -34,6 +34,7 @@
   // Pip art (240×100): sail top (bounce line) y 14 across x 6…234 (= paddle w), wheels bottom y 98, face centre (120, 57)
   const WISP_ART_W = 240, WISP_ART_H = 100, WISP_SPAN = 228, WISP_TOP = 14, WISP_BOTTOM = 98;
   const DESCEND_T = 2.3;
+  const CONFIG_Y = () => (PWT.World && PWT.World.CONFIG ? PWT.World.CONFIG.PADDLE_Y : 1.35);
 
   class Renderer {
     constructor(canvas) {
@@ -201,7 +202,10 @@
         groundFill(g, gy);
         g.fillStyle = 'rgba(220,225,255,0.35)'; g.fillRect(0, gy, W, 3 * k);
       } else {
-        if (A.img[n + '_sky']) cover(g, A.img[n + '_sky'], 960, 540, Math.max(gy + 24 * k, H * 0.9));
+        if (A.img[n + '_sky']) {
+          if (this.portrait) { const s2 = W / 960, bot = gy - 40 * k + (540 - 330) * s2 * 0.35; g.drawImage(A.img[n + '_sky'], 0, bot - 540 * s2, W, 540 * s2); }   // upright: fit the width, horizon near the field
+          else cover(g, A.img[n + '_sky'], 960, 540, Math.max(gy + 24 * k, H * 0.9));
+        }
         groundFill(g, gy + 40 * k);
         if (A.img[n + '_far']) {
           farM = Math.ceil(0.9 * this.unit);
@@ -282,6 +286,7 @@
           case 'heartLost': this.heartPulse = -1; break;
           case 'heartGain': this.heartPulse = 1; this.popup(this.sx(w.paddle.x), this.sy(2.9), '+1 ♥', '#ff8fae', 1.2); break;
           case 'levelClear':
+            if (this.gusty) this.gusty.t = Math.max(this.gusty.t, this.gusty.life - 0.8);
             this.flash = 0.45; this.flashCol = '#eef0ff';
             for (let i = 0; i < 4; i++) this.sparkle(this.sx(2 + Math.random() * 12), this.sy(4 + Math.random() * 3), 8, '#ffe36a');
             this.descend(((e.zone != null ? e.zone : w.zone) + 1) % 4, DESCEND_T);
@@ -391,10 +396,10 @@
         this.drawBricks(g, w);
         this.drawGems(g, w, a);
         this.drawMagnets(g, w, a);
+        this.drawGusty(g, w, a);
         this.drawAim(g, w, a);
         this.drawWisp(g, w, a);
         this.drawBall(g, w, a);
-        this.drawGusty(g, w);
         this.drawFlyers(g);
         if (this.debug) this.drawDebug(g, w, a);
       }
@@ -496,7 +501,8 @@
           }
           g.restore();
         }
-        this.glow(g, x, y, s * 0.8, col, 0.32 + 0.12 * Math.sin(this.time * 6 + m.id));
+        this.glow(g, x, y, s * 0.8, col, 0.45 + 0.12 * Math.sin(this.time * 6 + m.id));
+        g.save(); g.globalAlpha = 0.45; g.fillStyle = '#1c1a48'; const fl0 = m.flap != null ? m.flap : this.time * 10 + m.id, rx0 = Math.cos(fl0) > -0.2 ? 0.55 + 0.45 * Math.abs(Math.cos(fl0)) : 0.42; g.beginPath(); g.ellipse(x, y, s * 0.41 * rx0, s * 0.41, 0, 0, TAU); g.fill(); g.restore();   // a thin dark rim behind (reads on crates)
         // coin flip: face frame / edge frame from the world's flip phase, a small wobble
         const flap = m.flap != null ? m.flap : this.time * 10 + m.id, face = Math.cos(flap) > -0.2;
         const tilt = clamp(m.rot || 0, -0.4, 0.4), fx = face ? 0.55 + 0.45 * Math.abs(Math.cos(flap)) : 1;
@@ -556,9 +562,9 @@
         const k = 1 - i / n, f = i + ph;   // the dots march along the arc
         const j = Math.min(n - 2, Math.floor(f)), t = f - j, q = pts[j], r = pts[j + 1];
         const x = this.sx(lerp(q.x, r.x, t)) + dxp, y = this.sy(lerp(q.y, r.y, t));
-        g.globalAlpha = (0.3 + 0.7 * k) * (i === 1 ? ph : 1);
-        g.fillStyle = i % 2 ? '#fff1b0' : '#ffffff';
-        g.beginPath(); g.arc(x, y, (0.07 + 0.05 * k) * u, 0, TAU); g.fill();
+        g.globalAlpha = (0.45 + 0.55 * k) * (i === 1 ? ph : 1);
+        g.fillStyle = i % 2 ? '#fff1b0' : '#ffffff'; g.strokeStyle = 'rgba(28,26,72,.55)'; g.lineWidth = 0.035 * u;
+        g.beginPath(); g.arc(x, y, (0.09 + 0.05 * k) * u, 0, TAU); g.fill(); g.stroke();
       }
       const L = pts[n - 1];
       g.globalAlpha = 0.55 + 0.25 * Math.sin(this.time * 6); g.strokeStyle = '#ffffff'; g.lineWidth = 0.05 * u;
@@ -569,29 +575,35 @@
      * calm, flaps faster in a stronger wind. Mast foot on the boardwalk at x 1.7 u, top at y 3.85 (under the crates). */
     drawFlag(g, w) {
       const u = this.unit, k = this.k, X = this.sx(1.7), top = this.sy(3.85), foot = this.sy(0);
-      g.save(); g.lineCap = 'round';
+      const under = w.paddle && Math.abs(w.paddle.x - 1.7) < w.paddle.w / 2 + 0.8;   // fade while Pip skates under it
+      this._flagAl = lerp(this._flagAl == null ? 1 : this._flagAl, under ? 0.5 : 1, 0.15);
+      g.save(); g.globalAlpha *= this._flagAl * (under ? 0.8 : 1); g.lineCap = 'round';
       g.strokeStyle = '#6b4a2e'; g.lineWidth = 0.13 * u; g.beginPath(); g.moveTo(X, foot); g.lineTo(X, top - 0.12 * u); g.stroke();
       g.strokeStyle = '#a77b4f'; g.lineWidth = 0.05 * u; g.beginPath(); g.moveTo(X - 0.02 * u, foot); g.lineTo(X - 0.02 * u, top - 0.1 * u); g.stroke();
       g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(X, top - 0.16 * u, 0.09 * u, 0, TAU); g.fill();
       g.restore();
       const scale = w._windScale ? Math.max(0.05, w._windScale()) : 0.6, f = clamp(this.flagAx / scale, -1, 1), a = Math.abs(f);
       const fw = 96 * k * 1.0, fh = 64 * k * 1.0, hx = 4 / 96, hy = 8 / 64;
-      if (a < 0.12) { this.drawSpr(g, 'flag_calm', X, top, fw, fh, hx, hy, Math.sin(this.time * 1.3) * 0.03); return; }
+      const fa = 0.4 + 0.6 * clamp((this._flagAl - 0.5) / 0.5, 0, 1) * 1 + 0.2 * (1 - clamp((this._flagAl - 0.5) / 0.5, 0, 1));
+      if (a < 0.12) { this.drawSpr(g, 'flag_calm', X, top, fw, fh, hx, hy, Math.sin(this.time * 1.3) * 0.03, 1, 1, fa); return; }
       const fr = Math.sin(this.flagPh) > 0 ? 'flag_0' : 'flag_1', dir = f > 0 ? 1 : -1;
       // a weaker wind lets the cloth droop a little (rotate down from the hoist), a gust holds it straight out
       const droop = (1 - Math.min(1, a)) * 0.45;
-      this.drawSpr(g, fr, X, top, fw, fh, hx, hy, dir * droop, dir * (0.75 + 0.25 * Math.min(1, a)), 1);
+      this.drawSpr(g, fr, X, top, fw, fh, hx, hy, dir * droop, dir * (0.75 + 0.25 * Math.min(1, a)), 1, fa);
     }
     /* Gusty the wind cloud: floats in on the upwind side at a windWarn and puffs the new wind across the field (for a
      * calm he arrives sleepy in the middle and yawns), then drifts off. Low and to the side, so the ball stays clear. */
-    drawGusty(g, w) {
+    drawGusty(g, w, a) {
       const G = this.gusty; if (!G) return;
       const u = this.unit, t = G.t, dir = G.dir;
       const inK = easeOut(clamp(t / 0.6, 0, 1)), outK = clamp((t - (G.life - 0.8)) / 0.8, 0, 1);
-      const side = dir === 0 ? 0 : -dir;   // upwind side
-      const X0 = dir === 0 ? 8 : (side < 0 ? 0.9 : 15.1);
-      const X = this.sx(X0 + side * (1 - inK) * 1.6 + (dir === 0 ? 0 : dir * outK * 0.8)), Y = this.sy(2.55 + 0.6 * outK) + Math.sin(this.time * 2.2) * 0.06 * u;
-      const al = inK * (1 - outK) * 0.95; if (al <= 0.01) return;
+      // upwind side; a calm comes from the side the last wind blew from (never parks over Pip in the middle)
+      const side = dir !== 0 ? -dir : (G.prev > 0 ? -1 : 1);
+      const X0 = side < 0 ? 0.95 : 15.05, wx = X0 + side * (1 - inK) * 1.6 + (dir === 0 ? 0 : dir * outK * 0.8), wy = 3.25 + 0.6 * outK;
+      const X = this.sx(wx), Y = this.sy(wy) + Math.sin(this.time * 2.2) * 0.06 * u;
+      let al = inK * (1 - outK) * 0.95;
+      if (w.ball) { const b = w.ball; if (Math.hypot(b.x - wx, b.y - wy) < 1.4) al *= 0.35; }   // see-through when the ball is near
+      if (al <= 0.01) return;
       const puffing = dir !== 0 && t > 1.0 && t < G.life - 0.6;
       const sz = 1.6 * u * (puffing ? 1 + 0.06 * Math.sin(this.time * 9) : 1);
       this.drawSpr(g, puffing ? 'gusty_puff' : 'gusty_idle', X, Y, sz, sz * 0.75, 0.5, 0.5, 0, dir < 0 ? -1 : 1, 1, al);
@@ -628,9 +640,18 @@
         g.restore();
         this.drawMat(g, x, lineY + bob, p.w * u, k, sxk);
       } else {
+        // visual QA P1: the body keeps one size on every difficulty (1.35 u from the sail to the wheels, so the wheels
+        // always touch the boardwalk); only the sail (art y 0…26) stretches to the paddle width
         const face = p.face || 'idle';
         const key = PWT.Assets.img['pup_' + face] ? 'pup_' + face : 'pup_idle';
-        this.drawSpr(g, key, x, bottomY, W, H, 0.5, ay, lean, sxk, syk);
+        const k0 = (CONFIG_Y() * u) / (WISP_BOTTOM - WISP_TOP), W0 = WISP_ART_W * k0, H0 = WISP_ART_H * k0;
+        const by0 = lineY + (WISP_BOTTOM - WISP_TOP) * k0 + bob, cut = lineY + bob + (26 - WISP_TOP) * k0;
+        g.save(); g.beginPath(); g.rect(x - W0, cut, 2 * W0, H0); g.clip();
+        this.drawSpr(g, key, x, by0, W0, H0, 0.5, ay, lean, 1 + 0.05 * sq, 1 - 0.06 * sq);
+        g.restore();
+        g.save(); g.beginPath(); g.rect(x - W, lineY + bob - 30 * k0, 2 * W, cut - (lineY + bob - 30 * k0)); g.clip();
+        this.drawSpr(g, key, x, lineY + bob, W * sxk, H0, 0.5, WISP_TOP / WISP_ART_H, 0, 1, syk);
+        g.restore();
       }
       if (mag) this.drawMagnetRing(g, w, x, lineY + hb * 0.3 + bob, p.w * u, hb);
     }
@@ -822,11 +843,13 @@
       const x = clamp(this.sx(w.paddle.x), 3 * u, this.VW - 3 * u), y = this.sy(w.paddle.y + 1.35);
       if (w.phase === 'serve' && w.ball && !this.banner) {
         if ((w.gems || []).length) g.globalAlpha = 0.75;   // see-through while gems fall behind it
-        say(touch ? 'Tap to serve!' : 'Click or Space to serve!', x, y + bob, size, '#ffffff');
-        if (this.hint) say(touch ? '← slide to move Pip →' : '← move the mouse or use the arrow keys →', clamp(x, 4.2 * u, this.VW - 4.2 * u), y + bob - size * 1.15, size * 0.75, '#fff3c8');
+        // beside Pip, on the side away from where the dotted arc goes (visual QA: it sat on the arc)
+        const side = (w.ball.stuckOff || 0) >= 0 ? -1 : 1, hx = clamp(x + side * 3.6 * u, 3.4 * u, this.VW - 3.4 * u), hy = this.sy(w.paddle.y + 0.95);
+        say(touch ? 'Tap to serve!' : 'Click or Space to serve!', hx, hy + bob, size, '#ffffff');
+        if (this.hint) say(touch ? '← slide to move Pip →' : '← move the mouse or use the arrow keys →', clamp(hx, 4.2 * u, this.VW - 4.2 * u), hy + bob - size * 1.15, size * 0.75, '#fff3c8');
       } else if (w.ball && w.ball.stuck) {
         const side = (w.ball.stuckOff || 0) >= 0 ? -1 : 1;   // on the side away from the aim guide
-        say(touch ? 'Slide to aim · tap to let go!' : 'Aim · click or Space to let go!', clamp(x + side * 3.4 * u, 3 * u, this.VW - 3 * u), this.sy(w.paddle.y + 1.0) + bob, size * 0.85, '#ffe8b0');
+        say(touch ? 'Slide to aim · tap to let go!' : 'Aim · click or Space to let go!', clamp(x + side * 3.4 * u, 4.2 * u, this.VW - 3 * u), this.sy(w.paddle.y + 1.0) + bob, size * 0.85, '#ffe8b0');
       }
       g.restore();
       if (w.phase === 'clear') {

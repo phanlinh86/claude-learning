@@ -1,194 +1,196 @@
-# Cogsy's Firefly Farm: high-speed playtest report (2026-12-11)
+# Pip's Windy Treasure — high-speed playtest report (2026-12-26)
 
-Report only. No game code was changed. All numbers come from the headless `CFF.World`, loaded the way `tests/unit/load.js` does it, and played at 60 Hz input with 1/120 s physics steps.
+Report only: nothing in `game/` was changed. Every number comes from the headless `PWT.World` loaded through `tests/unit/load.js`, with 60 Hz input and 1/120 s physics. Each proposed change was tested by patching the vm copy of `CONFIG` / `ZONE_WIND` (`--set`), never `world.js`.
 
-- **Harness:** `tests/sim/hispeed.js` is new. It adds per-biome records, exploit detectors, runtime CONFIG/ZONE_G patches (`--patch`, `--set`) and a `--out` JSON file. `tests/sim/cmp3.js` is also new and prints per-biome before/after tables.
-- **Volume:** about 27,000 games of up to 600 simulated seconds each.
-  - Baseline: 12 models × 3 difficulties × 100 seeds = 3,600 games.
-  - 4 full patched variants at the same size.
-  - 8 smaller probes (7 models × Easy/Normal × 60 seeds).
-- **Reproduce:**
-  - `node tests/sim/hispeed.js --n 100 --out base.json`
-  - `node tests/sim/hispeed.js --n 100 --patch EASY_NET16+PATCH_G115 --set ZONE_G.1=0.75 --out rec.json`
-  - `node tests/sim/cmp3.js base.json rec.json --zones 1,2,3`
+**Harness (all in `tests/sim/`)**
+- `hispeed.js`, extended. It now has these exploit models: `park8` and `park5` (Pip parked, instant serve), `wiggle`, and `kidSpam` (kid4 hands plus `serve()` every frame). It also has new columns: first crate p50/p90 and the share within 10 s, island 1 cleared, coins caught, side-wall hits in a row, and time pinned to a wall.
+- `windfeel.js`, new. At every launch it replays the flight off-line twice from the same state: once in the real wind (current ease plus the pending change, as `Bot.windAt` does) and once in a dead calm. It also runs an aim test at every serve and hold.
+- `cmpwind.js`, new. It prints the before/after tables.
 
-## Player models
+**Volume**
+- Baseline: 17 models × 3 difficulties × 60 seeds × 600 s = 3,060 games.
+- NOWIND: 1,080 games.
+- Three tuning candidates (A, B, final): about 1,400 games each.
+- Easy island 1 check: 1,200 games per variant.
+- windfeel: 5 variants × 120 games, about 4,000 to 7,000 launches per variant.
+- Total: about 12,000 games.
+
+**Reproduce**
+- `node tests/sim/hispeed.js --n 60 --out base.json`
+- `node tests/sim/hispeed.js --n 60 --models kid5,kid4,kid3slow,bot0.35,bot0.7,adult,park8,kidSpam,spamTrack --set "$F" --out final.json`
+- `node tests/sim/windfeel.js --n 20 --cap 400 [--set "$F"] --out wf.json`
+- `node tests/sim/cmpwind.js hispeed shipped=base.json final=final.json` (or `windfeel …`)
+- `$F` is the line in §5.
+
+## 1. Player models
 | model | what it does |
 |---|---|
-| bot0.3 / 0.5 / 0.7 / 0.9 | the shipped `CFF.Bot` at that skill (predicts the parabola and aims with `previewArc`) |
-| kid5 | sees the ball 0.35–0.45 s late and puts the finger where the ball *is* (no prediction). Overshoots 30 %, hand noise σ 0.45 u, looks away for 1–3 s about every 15 s. Serves after 0.8–3 s, and 25 % of the time never serves (the auto-serve does it). 30 % of the time it waits for the lantern auto-release |
-| kid4 | 0.42–0.5 s late, overshoots 45 %, noise σ 0.6 u, looks away for 1.5–4 s about every 12 s. Serves after 1.2–3.5 s and never serves 40 % of the time. 60 % auto-release |
-| kid3slow | stress row: kid4 hands with 0.7–0.8 s eyes, looks away about every 10 s |
-| adult | `players.js` casual adult: 0.22 s late, judges where the arc lands (it does not model block bounces), no aiming |
-| spamTrack | exploit: calls `serve()` every frame, perfect eyes, finger jittering ±1.5 u around the ball |
-| spamWild | exploit: calls `serve()` every frame, finger mashing anywhere in x 4…12 (no tracking) |
-| holdAbuse | adult who never lets go of a held ball (always waits the 1.5 s auto-release) |
-| idle | never touches the screen |
+| bot0.3 … bot0.9 | the shipped `PWT.Bot`: it predicts the wind-bent arc and aims with `previewArc` |
+| kid5 | sees the ball 0.35–0.45 s late, follows where the ball *is* (no prediction), overshoots 30 %, hand noise σ 0.45 u. Looks away 1–3 s about every 15 s. In 25 % of cases it never serves (the auto-serve does it) |
+| kid4 | 0.42–0.5 s late, overshoots 45 %, σ 0.6 u, looks away 1.5–4 s about every 12 s. Never serves in 40 % of cases |
+| kid3slow | stress row: kid4 hands with eyes 0.7–0.8 s late |
+| adult | casual adult: 0.22 s late, judges the landing in the wind blowing now, does not aim |
+| spamTrack / spamWild / kidSpam | `serve()` every frame, with a perfect-eye tracker / random mashing in x 4…12 / kid4 hands |
+| park8 / park5 / wiggle / idle | Pip parked in the middle / at x 5 / swaying ±2.5 u / never touching the screen |
+| holdAbuse | an adult who never lets go of a held ball |
 
-## Key numbers: baseline (n = 100 seeds per row, cap 600 s; round 1 = the first visit to each biome)
+## 2. Baseline (shipped values; n = 60 per row, cap 600 s; R1 = the first visit to each island)
 
-| model | diff | game over | surv p50 s | score p10/p50/p90 | 1st point p50 s | clear % orch/mead/patch/pond | clear p50 s orch/mead/patch/pond | ♥ lost per visit orch/mead/patch/pond | no-block max s |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| bot0.3 | easy | 0% | 600 | 6425/6845/7395 | 1.3 | 100/100/100/100 | 61/73/66/86 | 0/0/0/0 | 14.1 |
-| bot0.5 | easy | 0% | 600 | 6835/7385/7970 | 1.2 | 100/100/100/100 | 59/70/64/79 | 0/0/0/0 | 13.9 |
-| bot0.7 | easy | 0% | 600 | 7120/7680/8225 | 1.1 | 100/100/100/100 | 56/67/58/75 | 0/0/0/0 | 12.9 |
-| bot0.9 | easy | 0% | 600 | 7655/8280/8775 | 1.0 | 100/100/100/100 | 50/64/55/74 | 0/0/0/0 | 13.7 |
-| kid5 | easy | 4% | 600 | 5745/6220/6695 | 3.0 | 100/100/**98**/100 | 73/84/72/**95** | 0.00/0.00/**0.69**/0.00 | 13.2 |
-| kid4 | easy | 20% | 600 | 5250/5965/6600 | 3.5 | 99/100/**92**/100 | 73/83/79/**92** | 0.08/0.01/**1.30**/0.00 | 13.1 |
-| kid3slow | easy | 75% | 310 | 2010/2720/5965 | 3.5 | 90/100/**54**/98 | 70/86/81/98 | 0.52/0.32/**3.19**/0.31 | 12.8 |
-| adult | easy | 0% | 600 | 5045/5665/6175 | 1.2 | 100/100/100/100 | 82/95/78/99 | 0/0/0/0 | 13.0 |
-| spamTrack | easy | 0% | 600 | 5430/5930/6420 | 0.3 | 100/100/100/100 | 72/86/76/97 | 0/0/0/0 | 14.3 |
-| spamWild | easy | 100% | 54 | 405/545/1565 | 0.3 | 23/39/0/- | 60/80/-/- | 2.48/3.04/4.00/- | 10.7 |
-| holdAbuse | easy | 0% | 600 | 4670/5385/5915 | 1.2 | 100/100/100/100 | 88/98/83/106 | 0/0/0/0 | 13.0 |
-| idle | easy | 100% | 63 | 370/520/1400 | 3.3 | 15/53/0/- | 66/88/-/- | 2.68/2.60/3.75/- | 11.4 |
-| bot0.3 | normal | 0% | 600 | 7400/8015/8625 | 1.2 | 100/100/100/100 | 51/60/55/72 | 0.12/0.26/0.16/0.27 | 11.6 |
-| bot0.5 | normal | 0% | 600 | 7945/8335/9010 | 1.1 | 100/100/100/100 | 50/60/53/68 | 0.01/0.04/0.03/0.02 | 11.4 |
-| bot0.7 | normal | 0% | 600 | 8520/9315/9825 | 1.0 | 100/100/100/100 | 45/55/48/64 | 0/0/0/0 | 11.1 |
-| bot0.9 | normal | 0% | 600 | 9390/10050/10565 | 0.9 | 100/100/100/100 | 43/51/45/57 | 0/0/0/0 | 10.4 |
-| kid5 | normal | 100% | 18 | 85/160/330 | 2.8 | 0/-/-/- | - | 3.00 | 6.7 |
-| kid4 | normal | 100% | 18 | 65/140/350 | 3.3 | 0/-/-/- | - | 3.00 | 7.5 |
-| adult | normal | **82%** | 484 | 1770/5100/6320 | 1.1 | 100/100/**68**/100 | 70/79/69/87 | 0.06/0.05/**4.07**/0.06 | 11.3 |
-| spamTrack | normal | 0% | 600 | 6015/6715/7160 | 0.3 | 100/100/100/100 | 58/70/59/81 | 0/0/0.01/0 | 11.3 |
-| holdAbuse | normal | 87% | 496 | 1685/4950/5950 | 1.1 | 100/100/62/100 | 71/82/71/86 | 0.05/0.05/4.15/0.08 | 12.6 |
-| idle | normal | 100% | 14 | 50/75/110 | 3.3 | 0/-/-/- | - | 3.00 | 1.3 |
-| bot0.3 | hard | 35% | 600 | 935/7920/8990 | 1.1 | 93/92/93/99 | 48/55/49/66 | 0.94/1.09/**1.37**/1.14 | 10.5 |
-| bot0.5 | hard | 0% | 600 | 8315/9135/9690 | 1.0 | 100/100/100/100 | 47/53/47/61 | 0.33/0.35/0.33/0.38 | 10.2 |
-| bot0.7 | hard | 0% | 600 | 9245/10030/10555 | 0.9 | 100/100/100/100 | 43/49/45/58 | 0.04/0.08/0.09/0.08 | 10.1 |
-| bot0.9 | hard | 0% | 600 | 10305/10915/11510 | 0.9 | 100/100/100/100 | 37/45/42/53 | 0/0/0/0 | 10.1 |
-| kid5/kid4 | hard | 100% | 12 | ≈40/80/270 | ≈3 | 0 | - | 3.00 | ≈6 |
-| adult | hard | 100% | 142 | 420/1455/2050 | 1.0 | 81/77/**2**/100 | 63/70/71/83 | 1.68/1.53/**3.50**/1.00 | 9.6 |
-| spamTrack | hard | 3% | 600 | 6820/7565/8440 | 0.2 | 100/100/100/100 | 51/64/45/71 | 0.15/0.03/1.57/0.00 | 10.8 |
-| idle | hard | 100% | 12 | 30/50/80 | 3.3 | 0 | - | 3.00 | 0.9 |
+### Survival, score, first 10 s
+| model | diff | game over | score p10/p50/p90 | 1st crate p50/p90 s · within 10 s | island 1 cleared | coins caught | hearts lost/min |
+|---|---|---:|---:|---:|---:|---:|---:|
+| bot0.35 | easy | 0 % | 6970/7385/8105 | 1.3/1.9 · 100 % | 100 % | 85 % | 0.00 |
+| bot0.9 | easy | 0 % | 8455/9040/9625 | 0.9/1.4 · 100 % | 100 % | 85 % | 0.00 |
+| **kid5** | **easy** | **0 %** | 6140/6560/7220 | **3.0/3.8 · 100 %** | **100 %** | 77 % | 0.00 |
+| **kid4** | **easy** | **0 %** | 6040/6465/6910 | **3.3/4.0 · 100 %** | **100 %** | 75 % | 0.01 |
+| kid3slow | easy | 8 % | 5660/6570/7215 | 3.3/4.0 · 100 % | 98 % | 79 % | 0.14 |
+| adult | easy | 0 % | 5195/5700/6270 | 1.1/1.5 · 100 % | 100 % | 84 % | 0.00 |
+| bot0.35 | normal | 0 % | 7725/8600/9285 | 1.2/1.7 · 100 % | 100 % | 73 % | 0.10 |
+| adult | normal | 98 % (p50 234 s) | 1650/2260/4840 | 1.0/1.1 · 100 % | 100 % | 67 % | 1.76 |
+| bot0.35 | hard | 18 % | 3260/8855/9835 | 1.2/1.6 · 100 % | 97 % | 69 % | 1.14 |
+| adult | hard | 100 % (p50 72 s) | 240/715/1260 | 1.0/1.1 · 100 % | 62 % | 63 % | 3.18 |
+| kid4 | normal / hard | 100 % in 17 / 14 s | 140 / 75 | 3.3 · 100 % | 0 % | 67 % | 9.9 / 12.7 |
 
-Share of round-1 biome clears that fall in 45–90 s:
+**First 10 s on Easy for a child:** the first crate breaks at 3.0–3.3 s p50 and 4.0 s p90, in 100 % of 1,200 kid games. The time is set by the 3 s auto-serve plus about 0.3 s of flight to the bottom row. The first island starts calm for 7–10 s, so the first serve and first crate always happen with no wind. Nothing to fix.
 
-| diff | bot0.3 | bot0.5 | bot0.7 | bot0.9 |
-|---|---|---|---|---|
-| Easy | 88 % | 95 % | 94 % | 90 % |
-| Normal | 89 % | 88 % | 75 % | 64 % |
-| Hard | 83 % | 74 % | 62 % | 43 % |
+### Island clears (R1): clear rate · clear time p50 [p10–p90] s · hearts lost per visit
+| model | diff | Palm Beach | Jungle Cove | Windy Cliffs | Frosty Isle | clears in 45–120 s |
+|---|---|---|---|---|---|---:|
+| bot0.35 | easy | 100 % · 64 [56–75] · 0 | 100 % · 71 [61–84] · 0 | 100 % · 61 [51–73] · 0 | 100 % · 58 [44–69] · 0 | 97 % |
+| bot0.9 | easy | 100 % · 54 · 0 | 100 % · 60 · 0 | 100 % · 50 · 0 | 100 % · 46 · 0 | 83 % |
+| kid5 | easy | 100 % · 74 [62–90] · 0 | 100 % · 76 · 0 | 100 % · 72 · 0 | 100 % · 68 · 0 | 100 % |
+| kid4 | easy | 100 % · 76 [65–92] · 0 | 100 % · 73 · 0 | 100 % · 75 · 0 | 100 % · 69 · 0 | 99 % |
+| kid3slow | easy | 98 % · 69 · 0.07 | 100 % · 77 · 0.12 | 100 % · 73 · 0.12 | 98 % · 68 · 0.19 | 100 % |
+| adult | easy | 100 % · 83 · 0 | 100 % · 95 · 0 | 100 % · 81 · 0 | 100 % · 74 · 0 | 100 % |
+| bot0.35 | normal | 100 % · 51 · 0.07 | 100 % · 60 · 0.07 | 100 % · 54 · 0.05 | 100 % · 47 · 0.10 | 81 % |
+| adult | normal | 100 % · 75 · 0.65 | 95 % · 67 · 0.83 | **72 %** · 72 · **2.96** | **27 %** · 68 · **3.29** | 99 % |
+| bot0.35 | hard | 97 % · 48 · 0.77 | 95 % · 54 · 1.03 | 100 % · 49 · 0.73 | 98 % · 45 · 0.93 | 67 % |
+| bot0.9 | hard | 100 % · 39 · 0 | 100 % · 44 · 0.02 | 100 % · 37 · 0.03 | 100 % · 34 · 0 | 18 % |
 
-On Hard the strong bots clear faster than 45 s. That is fine for experts.
+- **Pace:** island times sit in the 45–90 s target for every human-like model on Easy (p50 68–95 s). Strong bots on Hard come in under it (34–44 s), which is fine for an expert.
+- **Hearts on Easy:** about 0 per island for kids. The 16-save rope-net does the work: kid4 uses 6.6 / 6.6 / 7.3 / 8.1 net saves per minute.
+- **Normal for a casual adult:** the wall is Cliffs and Frost. That wall is **identical with the wind switched off** (NOWIND: 75 % / 29 %, 3.12 / 2.80 hearts), so the wind does not cause it.
 
-### Gravity feel: are the four biomes distinct?
-Mat-to-apex time is `sqrt(2·6.3/g)` with g = gBase · ZONE_G · tempo², and tempo is +4 % per biome. The values below agree with the measured mat-to-mat cycle medians (bot0.7 Easy: 1.53 / 1.93 / 1.07 / 1.75 s, which include block bounces).
-
-| diff | orchard | meadow | patch | pond |
-|---|---|---|---|---|
-| Easy (now) | 1.66 s | 2.05 s | 1.34 s | 2.20 s |
-| Normal (now) | 1.35 | 1.68 | 1.10 | 1.80 |
-| Hard (now) | 1.21 | 1.50 | 0.98 | 1.61 |
-
-- **Meadow and pond feel almost the same.** Their apex times differ by only 7 %. The +4 %/biome tempo eats most of the 0.6 vs 0.45 gap (effective g 0.65 vs 0.56).
-- **The patch is 19 % quicker than the orchard and the pond 33 % slower.** Those two extremes read clearly.
-- Block hits per minute follow the same order. For bot0.7 on Easy: patch 48, orchard 39, meadow 34, pond 30. For kid5 on Easy: 40 / 30 / 28 / 24.
-
-### Is the Pumpkin Patch a spike? Yes, the biggest problem in the game.
-- **For young players on Easy, nearly all heart losses happen in the patch.**
-  - kid4 loses **1.30** hearts per patch visit against ≤ 0.08 in the other biomes.
-  - kid3slow loses 3.19 against ≤ 0.52, and clears the patch only 54 % of the time while clearing the other biomes 90–100 %.
-  - kid5 loses 0.69 against 0.
-- **Why it happens on Easy:** the Easy hay-net (12 saves per biome) runs out there. kid5 uses 8.1 net saves/min in the patch against 2–4.7/min elsewhere, and the patch takes 72–81 s. A heavy ball bounced back from a low block (y 4.08) reaches the mat in about 0.4 s, which is faster than a 0.4–0.5 s reaction.
-- **For adults on Normal:** the patch causes 4.07 hearts lost per visit against ≤ 0.06 elsewhere. It is where 82 % of casual-adult Normal games end. On Hard the adult clears it 2 % of the time.
-
-### Is the moon pond boring or too slow? A bit slow for kids, not broken.
-- It is the slowest biome for every model: p50 for bots on Easy is 74–86 s, kid5 95 s, kid4 92 s, adult 99 s.
-- It has the fewest block hits per minute (24/min for kid5).
-- It is also the safest: 0 hearts lost on Easy.
-- For child models it is the one biome that misses the 45–90 s goal. Most of the slowness is the long floaty flight. The duck layout (35 blocks, the fewest) is not the cause.
-
-### Stalls and exploits: none found
-- **Longest gap without a block hit, any model, any difficulty:** 14.3 s (spamTrack, Easy). The p50 is ≈ 10.5 s on Easy and ≈ 9 s on Normal.
-  - Every game has one such drought: the hunt for the last 1–3 blocks.
-  - The anti-stall (3 s, ballistic solve) keeps it bounded. No run ever exceeded 15 s.
-- **Ball resting on a block top:** never seen.
-  - The longest time a free ball moved slower than 1 u/s is 0.77 s. That is the apex of a near-vertical Easy arc, as expected.
-  - `MIN_TOP_VY` works, and blocks break on contact anyway.
-- **Ball stuck between the ceiling and the blocks:**
-  - At most 9 ceiling hits in a row (Hard). Each of those rattles breaks top-row blocks, so it is a reward, not a trap.
-  - "Ball above every live block" lasted up to 12 s. That happens only when the last blocks are low (the orchard trunk). It is the end-of-biome hunt, not a trap, and is covered by the no-block number above.
-- **Infinite loops or NaN:** 0 NaN in about 27,000 games, and no game hung.
-- **Serve spam (spamTrack):** no advantage.
-  - It gets the first point sooner (0.3 s against about 1.2 s) and otherwise plays like the adult.
-  - Instant releases skip aiming, so clears are slightly slower than the aiming bots.
-- **Random mashing (spamWild):** dies fast on Normal/Hard (6 s / 3 s). On Easy it lasts 54 s on the net and clears the orchard 23 % of the time. Mashing is not a winning strategy.
-- **Lantern hold abuse:** no exploit.
-  - A held ball can't be lost, but the hold is capped at 1.5 s (max held = 1.52 s).
-  - Stall time doesn't run while held, and there are only 2 lanterns per biome.
-  - Never releasing is a net loss: clears are 6–12 s slower than the adult (pond 106 s).
-- **Idle child on Easy:** fair, and the game ends quickly.
-  - Game over in p50 63 s (p90 167 s).
-  - The auto-serve plus net plus anti-stall clear the orchard 15 % of the time.
-  - On Normal/Hard it ends in 12–14 s.
-
-### Difficulty verdict (baseline)
-- **Easy** (the default) works for 4–5-year-olds everywhere except the patch spike.
-  - kid5: 4 % game over in 10 minutes. kid4: 20 %. A very slow kid3: 75 %, almost all in the patch.
-- **Normal and Hard are not for young children.** Every child model loses all hearts in 12–18 s, in the orchard. This matches the design (Easy is the default for kids). The UI should keep Easy as the default and not suggest Normal to kids.
-- **Normal** suits bots and adults, apart from the patch spike.
-- **Hard** is challenging but fair for strong players (bot ≥ 0.5: 0 % game over). The patch is still the main heart drain there.
-
-## Recommended changes (most important first), each proven on a patched copy
-All "after" numbers below are n = 100 seeds with the full recommended set applied together: `EASY_NET16 + PATCH_G115 + ZONE_G.1=0.75`.
-
-### 1. `CONFIG.DIFF.easy.netSaves: 12 → 16`
-This change alone fixes the kids' patch spike on Easy. Normal and Hard are unchanged.
-
-| Easy | before | net 16 only | full rec set |
-|---|---|---|---|
-| kid4 game over in 10 min | 20 % | 4 % | **0 %** |
-| kid4 patch ♥ lost/visit · clear % | 1.30 · 92 % | 0.21 · 99 % | **0.14 · 100 %** |
-| kid5 game over · patch ♥/visit | 4 % · 0.69 | 0 % · 0.00 | 0 % · 0.04 |
-| kid3slow game over · patch clear % | 75 % · 54 % | 23 % · 92 % | **17 % · 96 %** |
-| kid3slow biomes p50 | 2 | 6 | 7 |
-| idle: survival p50 · orchard clear % | 63 s · 15 % | 170 s · 54 % | 159 s · 54 % |
-
-Cost: an idle child now plays about 2.5 minutes before game over (99 % still end) and clears the orchard about half the time with no input. I judge that acceptable, even friendly, for ages 3–5. Bots and the adult on Easy are unchanged (0 % game over).
-
-### 2. `ZONE_G[2]` (Pumpkin Patch): `1.3 → 1.15`
-This softens the patch for Normal-difficulty adults and the remaining Easy kids, and it still feels heavy (Easy apex 1.43 s against the orchard's 1.66 s, 14 % quicker).
-
-| | before | after (full rec set) |
+### Exploits and soft-locks (all 3,060 games)
+| check | worst seen | verdict |
 |---|---|---|
-| adult Normal game over | 82 % | **61 %** |
-| adult Normal patch clear % · ♥/visit | 68 % · 4.07 | 84 % · 3.33 |
-| holdAbuse Normal game over · patch clear | 87 % · 62 % | 65 % · 72 % |
-| kid3slow Easy patch ♥/visit (net 16 alone → + patch 1.15) | 1.19 | 0.68 |
-| bot0.7 Normal patch p50 | 48 s | 52 s |
-| bot0.5 Hard: 0 % game over (unchanged) | 0 % | 0 % |
+| longest stretch with no crate hit | 12.6 s (p50 per game 8–9 s; anti-stall starts at 3 s) | OK, no stall |
+| ceiling hits in a row | 2 | no ceiling loop |
+| side-wall hits in a row with no crate or sail between | 4 | **no endless wind-driven wall rally** |
+| ball pinned against a wall by the wind | 0.83 s (shipped), 0.77 s (final tuning); NOWIND had 2.7 s, so it is not the wind | OK |
+| ball resting (< 1 u/s) | 0.43 s (the apex) | OK |
+| ball above every crate | 8.2 s (it comes down by gravity, every time) | OK |
+| held ball | 1.52 s (auto-release) | OK |
+| NaN / Infinity | 0 | OK |
+| items unreachable | coins are clamped to x ≥ 0.3 and Pip's catch box reaches x ≤ 0.25 at the wall, so every coin is catchable. A perfect-eye tracker (spamTrack) catches 76 % on Easy; misses come from coins falling while Pip serves the ball | OK |
+| **park8** (park in the middle, instant serve) | Easy island 1: 62 %, game over p50 at 135 s; Normal: dead in 6 s | not an exploit: it scores 1,320 against 6,500 for a kid |
+| idle / wiggle / spamWild | Easy island 1: 53–67 % (the net and the auto-serve carry them) | not an exploit: always worse than playing |
+| rapid serve/release (kidSpam, spamTrack) | Easy: same as normal play (100 % island 1, 0 hearts). It only skips the 3 s serve wait | harmless |
+| holdAbuse | same as adult; the auto-release caps a hold at 1.5 s | harmless |
 
-- 1.2 was weaker. In the probe (n = 60) adult Normal game over went 82 → 67 % with 1.2 and 82 → 58 % with 1.15.
-- Hard adults still die in the patch (2 → 3 % clear). Hard is meant to be hard. If you want it gentler there too, the next lever would be a Hard-only change, but CONFIG has no per-difficulty ZONE_G today.
+## 3. Is the wind felt? (shipped values)
+`windfeel.js` replays each launch in the real wind and in calm. Pip width = sail width (Easy 4.2 u, Normal 2.5, Hard 2.1). Reach = w/2 + 0.22: if the landing moves further than that, a Pip who stayed where the calm ball would land misses it. n = 20 games × 400 s per row.
 
-### 3. `ZONE_G[1]` (Dandelion Meadow): `0.6 → 0.75`
-This makes the four gravities distinct and speeds up the slow meadow.
+| model | diff | island | landing moved p50/p90 u | moved > 1 u | > ½ Pip | > 1 Pip | still Pip would miss | changes WHICH crate is hit first | coin drift p50/p90 u | dotted-arc lean p50 u |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| kid4 | easy | beach | 0.10/0.61 | 4 % | 3 % | 1 % | 2 % | 2 % | 0.34/0.66 | 0.01 |
+| kid4 | easy | cliffs | 0.23/1.75 | 22 % | 7 % | 3 % | 5 % | 9 % | 0.86/1.64 | 0.02 |
+| bot0.5 | easy | beach | 0.10/0.63 | 4 % | 2 % | 1 % | 2 % | 4 % | 0.32/1.04 | 0.04 |
+| bot0.5 | easy | cliffs | 0.15/1.56 | 16 % | 5 % | 2 % | 5 % | 8 % | 0.87/2.01 | 0.05 |
+| bot0.5 | normal | beach | 0.15/0.90 | 9 % | 6 % | 3 % | 5 % | 4 % | 0.59/1.37 | 0.05 |
+| bot0.5 | normal | jungle | 0.18/1.69 | 17 % | 14 % | 7 % | 12 % | 9 % | 0.93/1.84 | 0.04 |
+| bot0.5 | normal | cliffs | 0.23/2.06 | 22 % | 18 % | 7 % | 15 % | 11 % | 1.29/2.48 | 0.05 |
+| bot0.5 | normal | frost | 0.11/1.45 | 13 % | 12 % | 6 % | 10 % | 9 % | 1.03/2.15 | 0.03 |
+| bot0.5 | hard | cliffs | 0.28/2.01 | 23 % | 22 % | 9 % | 18 % | 12 % | 1.66/2.94 | 0.06 |
 
-- **Before, Easy apex times:** orchard 1.66 / meadow 2.05 / patch 1.34 / pond 2.20 s. Meadow and pond are 7 % apart.
-- **After:** 1.66 / **1.84** / **1.43** / 2.20 s. Even steps: patch −14 %, meadow +11 %, pond +33 % against the orchard. The "floaty" meadow and the "moon" pond now feel different.
-- Meadow clear p50 (Easy) before → after:
-  - kid5: 84 → **72 s**
-  - kid4: 83 → 74 s
-  - adult: 95 → **89 s**
-  - bot0.3: 73 → 66 s
-- Meadow hearts stay at 0 on Easy. On Normal the adult's meadow ♥/visit goes 0.05 → 0.42, which is still the second-safest biome.
+Aim test: at every serve or hold, for every target crate, Pip was aimed once with the dotted arc the game shows (wind-bent) and once with a calm arc. Both shots were then flown in the real wind. Target hit rate, wind arc vs calm arc: Easy 59–99 % vs 59–98 %, Normal 87–98 % vs 87–97 %. **That is the same within 1–2 points in every cell**, and the best Pip x differs by 0.0–0.1 u.
 
-### 4. (optional, low priority) `ZONE_G[3]` (Moonlit Pond): `0.45 → 0.5`
-This shaves the slow pond a little while staying the floatiest biome (Easy apex 2.09 s).
+**Verdict: the wind is visible but barely felt.**
+1. **Most flights are too short for the wind to act.** A launch reaches the bottom row (y 4.08) in about 0.35–0.45 s. Sideways drift is ax·t²/2, which there is about 0.02 u. The full-flight drift in MECHANICS §1 (1–3 u) only happens on the rare flights that rise to the apex and come back untouched. So the landing spot moves by p50 0.10–0.28 u, and by more than 1 u in only 4 % (Palm Beach) to 23 % (Cliffs) of launches. It moves by more than one Pip width in only **1–3 % of launches on Easy** and 3–9 % on Normal/Hard.
+2. **The dotted aim arc cannot show the wind.** It stops at the first crate after about 0.4–0.8 s. Its lean from the calm arc is p50 0.01–0.06 u, about 1 px on a phone. Aiming with or without the wind gives the same hit rate.
+3. **It costs nothing, even on Easy.** Wind on/off/×1.5/×2 changes no clear rate, heart count or island time beyond seed noise for any model (§2; NOWIND rows). A child follows the ball where it is, and the 4.2 u sail plus the net absorb any drift.
+4. **Where it can be felt is the coins.** Coins fall 1.4–2 s, long enough for the wind to act. But with `ITEM_WIND_K = 3` they drift only p50 0.3–0.9 u on Easy, which is tiny against the 4.7 u catch box.
 
-- Pond clear p50: kid5 91 → 87 s, kid4 93 → 91 s, bot0.7 Normal 63 → 61 s.
-- adult Normal game over: 61 → 51 %.
-- It costs a little "moon" distinctness. I would keep 0.45 unless the pond feels dull on a real device. It is safe and calm, and only kids sit just above the 90 s goal.
+## 4. Tuning candidates (re-simulated with runtime patches)
+| variant | change | result |
+|---|---|---|
+| ×2 (`WINDx=2`) | every biome max ×2 | Normal cliffs: landing > 1 u in 35 % of launches, > 1 Pip in 15 %. But full-flight drift reaches 5.8 u on Normal cliffs, beyond DESIGN's 2–3.5 u bound. Rejected |
+| B | max 0.45/0.85/1.2/1.0, WIND_MIN 0.7, ITEM_WIND_K 4.5, easy windK 0.6 | felt about as much as ×2, but cliffs drift 4.4 u and Easy only 10 % gentler than Normal (breaks the "Easy < 0.85 × Normal" contract). Rejected |
+| A | max 0.45/0.7/0.95/0.85, WIND_MIN 0.7, ITEM_WIND_K 4.5, easy windK 0.6 | good, but Easy 0.6 breaks the "Easy ≥ 15 % gentler" contract |
+| **final** | **A with cliffs 0.93 and easy windK 0.55** | keeps every DESIGN bound (below) |
 
-### Rejected after testing
-- **`ANTI_STALL: 3 → 2`.** It cut the longest no-block gap (Easy max 12.8 → 10.8 s) and sped up the pond 3–5 s. But it **hurt** the weakest players: kid3slow Easy game over went 17 → 31 % and adult Normal 61 → 70 %, because stronger steering throws the ball wider. Keep 3 s.
-- **`ZONE_G[2]: 1.3 → 1.2`.** It is weaker than 1.15 for adults, as described above.
+## 5. Proposed changes (exact)
 
-## Summary of the recommended CONFIG (`game/js/world.js`)
+```js
+// world.js CONFIG
+WIND_MIN: 0.7,          // was 0.5 — the weakest breeze is 2× stronger on Palm Beach Easy (0.09 → 0.17 u/s²), so every non-calm wind reads
+ITEM_WIND_K: 4.5,       // was 3 — coins and bubbles drift ≈ 1.5× more: where the wind is really felt (a 1.4–2 s fall)
+DIFF.easy.windK: 0.55,  // was 0.5 — Easy feel 0.120 vs Normal 0.145 = 0.82 × (still ≥ 15 % gentler)
+
+// world.js ZONE_WIND (max only; every / calm unchanged)
+{ max: 0.45, ... },  // Palm Beach  — was 0.35
+{ max: 0.7,  ... },  // Jungle Cove — was 0.55
+{ max: 0.93, ... },  // Windy Cliffs — was 0.8  (Normal full-flight drift 3.40 u, under the 3.5 u bound)
+{ max: 0.85, ... },  // Frosty Isle — was 0.65
 ```
-DIFF.easy.netSaves: 12 → 16
-ZONE_G = [1, 0.6, 1.3, 0.45] → [1, 0.75, 1.15, 0.45]      // optional: pond 0.45 → 0.5
-```
-If these are applied, update these places to match:
-- the docs: MECHANICS §1 measured-arcs table, §6, and the REQUIREMENT biome g values (0.75 g meadow, 1.15 g patch, "12 times" → 16)
-- the unit tests that pin `ZONE_G` / `netSaves` in `tests/unit/run.js`: line 125 (ZONE_G array), line 157 (`easy: [4.2, 4.6, 12, 12]` → net 16) and line 664 (`['easy', 12]` net saves)
-- the HUD gauge labels (unchanged: floaty / heavy still fit)
+`--set` string: `ZONE_WIND.0.max=0.45,ZONE_WIND.1.max=0.7,ZONE_WIND.2.max=0.93,ZONE_WIND.3.max=0.85,WIND_MIN=0.7,ITEM_WIND_K=4.5,DIFF.easy.windK=0.55`
+
+No LAYOUTS change is needed: no island is a wall, and no crate is unreachable.
+
+### New drift table (full flight at u = 1, Δx = 4·H·windK·max/gBase), for MECHANICS §1
+| diff | beach | jungle | cliffs | frost |
+|---|---:|---:|---:|---:|
+| easy | 0.96 → **1.36** u | 1.51 → **2.11** | 2.19 → **2.80** | 1.78 → **2.56** |
+| normal | 1.28 → **1.64** | 2.01 → **2.56** | 2.92 → **3.40** | 2.37 → **3.10** |
+| hard | 1.28 → **1.65** | 2.01 → **2.56** | 2.93 → **3.41** | 2.38 → **3.11** |
+
+The order beach < jungle < frost < cliffs, Easy < 0.85 × Normal, and everything ≤ 3.5 u all still hold.
+
+### Before → after: wind felt (`windfeel.js`, n = 20 × 400 s)
+| model | diff | island | landing moved p90 u | moved > 1 u | > ½ Pip | > 1 Pip | still Pip would miss | first crate changed | coin drift p50/p90 u |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| kid4 | easy | beach | 0.61 → 1.09 | 4 → 12 % | 3 → 4 % | 1 → 2 % | 2 → 4 % | 2 → 5 % | 0.34/0.66 → 0.77/1.15 |
+| kid4 | easy | jungle | 1.45 → 2.05 | 13 → 19 % | 8 → 10 % | 5 → 7 % | 7 → 9 % | 5 → 8 % | 0.41/0.80 → 1.03/1.65 |
+| kid4 | easy | cliffs | 1.75 → 2.26 | 22 → 26 % | 7 → 13 % | 3 → 3 % | 5 → 9 % | 9 → 12 % | 0.86/1.64 → 1.54/2.48 |
+| kid4 | easy | frost | 1.32 → 2.56 | 15 → 25 % | 7 → 14 % | 4 → 6 % | 6 → 12 % | 6 → 10 % | 0.48/1.03 → 1.28/1.97 |
+| bot0.5 | normal | beach | 0.90 → 1.31 | 9 → 15 % | 6 → 12 % | 3 → 4 % | 5 → 8 % | 4 → 8 % | 0.59/1.37 → 1.15/2.00 |
+| bot0.5 | normal | jungle | 1.69 → 2.32 | 17 → 21 % | 14 → 19 % | 7 → 9 % | 12 → 17 % | 9 → 11 % | 0.93/1.84 → 1.93/3.08 |
+| bot0.5 | normal | cliffs | 2.06 → 2.91 | 22 → 28 % | 18 → 24 % | 7 → 13 % | 15 → 21 % | 11 → 12 % | 1.29/2.48 → 2.43/4.47 |
+| bot0.5 | normal | frost | 1.45 → 2.43 | 13 → 18 % | 12 → 16 % | 6 → 9 % | 10 → 15 % | 9 → 12 % | 1.03/2.15 → 2.50/4.13 |
+| bot0.5 | hard | cliffs | 2.01 → 2.87 | 23 → 31 % | 22 → 30 % | 9 → 17 % | 18 → 25 % | 12 → 14 % | 1.66/2.94 → 2.65/5.57 |
+
+What changes:
+- On Normal/Hard the wind now moves the landing past Pip's reach in 8–25 % of launches (was 5–18 %).
+- On Normal/Hard a coin drifts p50 1.2–2.9 u (was 0.6–1.7), so it has to be read.
+- On Easy the landing moves by more than 1 u 1.2–3× as often. But it rarely leaves the 4.2 u sail (> 1 Pip: 2–7 %), and the rope-net catches the rest.
+
+### Before → after: does it hurt? (`hispeed.js`, n = 60 × 600 s; Easy island 1 also n = 300)
+| model | diff | game over | island 1 cleared | R1 clear % beach/jungle/cliffs/frost | R1 clear p50 s | hearts lost per visit | coins caught |
+|---|---|---:|---:|---|---|---|---:|
+| **kid5** | **easy** | 0 → 0 % | **100 → 100 %** (n = 300: 100 → 100) | 100/100/100/100 → same | 74/76/72/68 → 76/75/75/67 | 0/0/0/0 → 0/0/0/0 | 77 → 76 % |
+| **kid4** | **easy** | 0 → 0 % | **100 → 100 %** (n = 300: 100 → 100) | 100/100/100/100 → same | 76/73/75/69 → 77/77/78/72 | 0/0/0/0 → 0/0/0/0 | 75 → 74 % |
+| kid3slow | easy | 8 → 7 % | 98 → 98 % (n = 300: 99 → 99) | 98/100/100/98 → 98/100/100/100 | 69/77/73/68 → 74/74/71/66 | 0.07/0.12/0.12/0.19 → 0.08/0.07/0.02/0.02 | 79 → 77 % |
+| kidSpam | easy | 0 → 0 % | 100 → 100 % | 100 ×4 → same | 68/69/62/60 → 67/71/64/59 | ≈ 0 → ≈ 0 | 77 → 76 % |
+| adult | easy | 0 → 0 % | 100 → 100 % | 100 ×4 → same | 83/95/81/74 → 84/92/84/73 | 0 → 0 | 84 → 84 % |
+| bot0.35 | easy | 0 → 0 % | 100 → 100 % | 100 ×4 → same | 64/71/61/58 → 65/75/61/59 | 0 → 0 | 85 → 85 % |
+| bot0.35 | normal | 0 → 0 % | 100 → 100 % | 100 ×4 → same | 51/60/54/47 → 53/60/55/46 | 0.07/0.07/0.05/0.10 → 0.08/0.17/0.07/0.03 | **73 → 69 %** |
+| bot0.7 | normal | 0 → 0 % | 100 → 100 % | 100 ×4 → same | 46/54/44/39 → 46/54/45/40 | 0 → 0 | **76 → 72 %** |
+| adult | normal | 98 → 100 % | 100 → 100 % | 100/95/72/27 → 100/98/75/43 | 75/67/72/68 → 74/67/72/66 | 0.65/0.83/2.96/3.29 → 0.53/0.80/2.92/3.05 | **67 → 63 %** |
+| bot0.35 | hard | 18 → 22 % | 97 → 95 % | 97/95/100/98 → 95/93/98/98 | 48/54/49/45 → 48/54/49/44 | 0.77/1.03/0.73/0.93 → 0.83/1.07/0.72/0.62 | **69 → 63 %** |
+| bot0.7 | hard | 0 → 0 % | 100 → 100 % | 100 ×4 → same | 44/53/40/40 → 42/50/40/37 | 0.05/0.13/0.08/0.07 → 0.05/0.07/0.07/0.08 | **72 → 64 %** |
+| adult | hard | 100 → 100 % | 62 → 50 % | 62/11/0 → 50/10/0 | – | 2.17/2.38/2.25 → 2.35/2.30/2.67 | 63 → 62 % |
+| park8 | easy | 100 → 98 % | 62 → 60 % | 62/46/53/78 → 60/42/73/73 | – | ≈ same | 63 → 61 % |
+
+- **Easy stays a sure thing for a 4–6-year-old.** Island 1 is 100 % clearable for kid5 and kid4 (600 of 600 games each), with zero hearts lost on any island. The first crate still breaks at 3.0–3.3 s p50 in calm (level 0 still starts calm). Island times stay in 67–84 s.
+- **The wind now bites a little on Normal/Hard, through the coins:** coin catch goes down 4–8 points for every competent model. Clears and hearts move only within noise. The one real drop is the casual adult on Hard, island 1: 62 → 50 %. That is a Hard-mode adult with no aiming, and it is acceptable for Hard.
+- Stalls and exploits are unchanged: no-crate max 12.6 s, side-wall run max 3, pinned to a wall max 0.77 s, no NaN.
+
+## 6. Other notes (outside CONFIG; for the integrator)
+1. **The aim arc's lean is invisible (p50 ≤ 0.1 u)** even with the new tuning, because it stops at the first crate. If the arc should *teach* the wind, the renderer could draw it on past the first contact as a fainter tail to 1.6 s, or draw a faint calm "ghost" arc beside it. That is a render change, not a world change; `previewArc` is pure and already takes `maxT`.
+2. **Unit tests to update with the tuning** (`tests/unit/run.js`):
+   - "wind strength 0.5–1 × max" becomes 0.7–1 × max.
+   - The coin-drift bound "0.5–1.1 u/s in the windiest Normal" becomes about 0.8–1.9 u/s (K·ax/k = 4.5·1.09/2.73 ≈ 1.8 u/s on round-1 cliffs).
+   - "windiest Normal 2–3.5 u" still passes (3.40).
+   - "Easy < 0.85 × Normal" still passes (0.82).
+3. Update the docs to match: the MECHANICS §1 tables, and the `ITEM_WIND_K` comment in world.js (now drift ≈ 1.4 u/s on Normal, ≈ 0.8 u/s on Easy).
+4. With `WIND_MIN 0.7` and `WIND_GUST 0.8` the "breeze" label covers only 0.7–0.8 × max, so about 2 in 3 winds will read "Gust!" (it was 3 in 5). If both words should show about equally, raise `WIND_GUST` to 0.85. This is cosmetic: it changes no physics and was not simulated.

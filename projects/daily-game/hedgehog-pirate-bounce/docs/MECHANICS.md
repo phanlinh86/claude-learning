@@ -1,5 +1,7 @@
 # Pip's Windy Treasure — mechanics
 
+> **Tuning update after the playtest (2026-12-26):** `ZONE_WIND.max` 0.35/0.55/0.8/0.65 → **0.45/0.7/0.93/0.85**, `WIND_MIN` 0.5 → **0.7**, `ITEM_WIND_K` 3 → **4.5**, `DIFF.easy.windK` 0.5 → **0.55**, `WIND_GUST` 0.8 → **0.85**. Windiest Normal full-flight drift is now 3.4 u; coin drift ≈ 1.8 u/s in the windiest Normal gust. The tables below show the first tuning; the before/after numbers are in `reports/playtest.md`.
+
 Files: `game/js/rng.js`, `world.js`, `weather.js`, `bot.js`; tests: `tests/unit/run.js` (`node tests/unit/run.js`, add `--stats` for the bot report), `tests/sim/hispeed.js` (high-speed playtest with per-biome records, wind stats and runtime patches), `tests/sim/playtest.js` (quick playtest), `tests/sim/players.js` (child / adult / bot player models).
 Contract: `docs/DESIGN.md` §2 and §5. Units: **u** and seconds, **y up**, ground line y 0, field x 0…16, ceiling 8.6, Pip's bounce line (sail top) 1.35. Wind sign: **ax > 0 blows to the right**.
 Forked from Cogsy's Firefly Farm. Kept: 1/120 s steps with px/py interpolation, swept circle-vs-box collisions, gravity arcs to a fixed apex, the tempo ramp, `previewArc`, the ballistic anti-stall, the compass (= the fork's lantern = `magnet` internally: pull, hold, release), coins (= fireflies = `gem` internally), hearts, combo, rope-net, scoring. **Removed:** per-biome gravity (`ZONE_G`, `G_LABELS`, the gravity ease, `gravity` events, `gLabel`). **New:** the wind.

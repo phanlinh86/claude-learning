@@ -110,6 +110,12 @@ function holdAbuse(PWT) {
   return (w, seed) => { const a = adultModel(PWT)(w, seed); return dt => { if (w.ball && w.ball.stuck) return; a(dt); }; };
 }
 function idle() { return () => () => {}; }
+/** exploit: finger parked at x0 forever, taps serve/release at once */
+function parked(x0) { return w => dt => { w.setPaddleTarget(x0); if (w.phase === 'serve' || (w.ball && w.ball.stuck)) w.serve(); }; }
+/** exploit: wiggle around the middle (±A u at f Hz), never taps */
+function wiggler(A, f) { return w => { let t = 0; return dt => { t += dt; w.setPaddleTarget(8 + A * Math.sin(2 * Math.PI * f * t)); }; }; }
+/** exploit: kid4 hands but taps serve()/release on EVERY frame (rapid serve/release mashing) */
+function kidSpam(PWT) { return (w, seed) => { const k = child(PWT, KID4)(w, seed); return dt => { k(dt); w.serve(); }; }; }
 
 function models(PWT) {
   const m = {};
@@ -122,6 +128,10 @@ function models(PWT) {
   m.spamWild = spamWild(PWT);
   m.holdAbuse = holdAbuse(PWT);
   m.idle = idle();
+  m.park8 = parked(8);
+  m.park5 = parked(5);
+  m.wiggle = wiggler(2.5, 0.7);
+  m.kidSpam = kidSpam(PWT);
   return m;
 }
 
@@ -135,7 +145,7 @@ function playOne(PWT, M, model, diff, seed, cap) {
   let rec = newRec(); const recs = [rec];
   let t = 0, firstPt = null, firstBlock = null, noBlock = 0, longestNoBlock = 0, nan = 0;
   let lastLaunch = null, ceilRun = 0, maxCeilRun = 0, slowT = 0, maxSlowT = 0, above = 0, maxAbove = 0, stuckT = 0, maxStuckT = 0;
-  let holdT = 0;
+  let holdT = 0, wallRun = 0, maxWallRun = 0, pinT = 0, maxPinT = 0;
   while (w.phase !== 'over' && t < cap) {
     step(dt); w.update(dt); t += dt;
     const b = w.ball;
@@ -153,22 +163,25 @@ function playOne(PWT, M, model, diff, seed, cap) {
         // "trapped above": the ball's bottom above every live block for a long time (ceiling ↔ block-top rattle)
         let top = -1; for (const k of w.bricks) if (k.alive && k.y + k.h / 2 > top) top = k.y + k.h / 2;
         if (b && top > 0 && b.y - b.r > top) { above += dt; if (above > maxAbove) maxAbove = above; } else above = 0;
+        // "pinned": a free ball sitting within 0.02 u of a side wall (the wind pressing it there)
+        if (b && (b.x <= b.r + 0.02 || b.x >= w.constructor.CONFIG.FIELD_W - b.r - 0.02)) { pinT += dt; if (pinT > maxPinT) maxPinT = pinT; } else pinT = 0;
       }
-    } else { slowT = 0; above = 0; stuckT = 0; }
+    } else { slowT = 0; above = 0; stuckT = 0; pinT = 0; }
     for (const e of w.drainEvents()) {
       switch (e.type) {
         case 'brick':
           if (firstPt === null) firstPt = t; if (firstBlock === null) firstBlock = t;
           if (rec.firstHit === null) rec.firstHit = w.zoneT;
-          rec.hits++; noBlock = 0; break;
+          rec.hits++; noBlock = 0; wallRun = 0; break;
         case 'gemCatch': if (firstPt === null) firstPt = t; break;
         case 'paddle': case 'stick':
           if (lastLaunch !== null && e.type === 'paddle') rec.cycles.push(t - lastLaunch);
-          lastLaunch = e.type === 'paddle' ? t : null; ceilRun = 0; break;
+          lastLaunch = e.type === 'paddle' ? t : null; ceilRun = 0; wallRun = 0; break;
         case 'serve': case 'release': lastLaunch = null; break;   // only sail-to-sail cycles count as "flight time"
         case 'net': rec.net++; lastLaunch = null; break;
         case 'ballLost': rec.lost++; noBlock = 0; lastLaunch = null; break;
-        case 'wall': if (e.side === 'top') { ceilRun++; if (ceilRun > maxCeilRun) maxCeilRun = ceilRun; } break;
+        case 'wall': if (e.side !== 'top') { wallRun++; if (wallRun > maxWallRun) maxWallRun = wallRun; }
+          if (e.side === 'top') { ceilRun++; if (ceilRun > maxCeilRun) maxCeilRun = ceilRun; } break;
         case 'levelClear': rec.cleared = true; rec.time = e.time; noBlock = 0; lastLaunch = null; break;
         case 'levelUp': rec = newRec(); recs.push(rec); break;
         case 'wind': if (!e.start) rec.changes++; break;
@@ -176,7 +189,8 @@ function playOne(PWT, M, model, diff, seed, cap) {
     }
   }
   return { model, diff, seed, survived: t, over: w.phase === 'over', capped: w.phase !== 'over', levels: w.level, score: w.score,
-    firstPt, firstBlock, longestNoBlock, maxCeilRun, maxSlowT, maxAbove, maxStuckT, holdT, nan, recs,
+    firstPt, firstBlock, longestNoBlock, maxCeilRun, maxWallRun, maxPinT, gemsMissed: w.stats.gemsMissed,
+    firstServe: w.stats.serves, maxSlowT, maxAbove, maxStuckT, holdT, nan, recs,
     lost: w.stats.lost, netSaves: w.stats.netSaves, gems: w.stats.gems };
 }
 
@@ -211,7 +225,12 @@ function summarize(rs) {
     ptsPerMin: sumOf(rs, r => r.score) / (sumOf(rs, r => r.survived) / 60),
     firstPtP50: q(rs.map(r => r.firstPt), 0.5), firstPtP90: q(rs.map(r => r.firstPt), 0.9), noPoint: rs.filter(r => r.firstPt === null).length,
     noBlockP50: q(rs.map(r => r.longestNoBlock), 0.5), noBlockP90: q(rs.map(r => r.longestNoBlock), 0.9), noBlockMax: Math.max(...rs.map(r => r.longestNoBlock)),
-    ceilRunMax: Math.max(...rs.map(r => r.maxCeilRun)), slowMax: Math.max(...rs.map(r => r.maxSlowT)), aboveMax: Math.max(...rs.map(r => r.maxAbove)),
+    ceilRunMax: Math.max(...rs.map(r => r.maxCeilRun)), wallRunMax: Math.max(...rs.map(r => r.maxWallRun)), pinMax: Math.max(...rs.map(r => r.maxPinT)),
+    firstBlockP50: q(rs.map(r => r.firstBlock), 0.5), firstBlockP90: q(rs.map(r => r.firstBlock), 0.9),
+    firstBlockIn10: rs.filter(r => r.firstBlock !== null && r.firstBlock <= 10).length / rs.length,
+    coinCatch: sumOf(rs, r => r.gems) / Math.max(1, sumOf(rs, r => r.gems + r.gemsMissed)),
+    r1All: (() => { const v = [].concat(...rs.map(r => r.recs)).filter(x => x.round === 0); return v.length ? v.filter(x => x.cleared).length / v.length : NaN; })(),
+    island1Clear: rs.filter(r => r.recs[0].cleared).length / rs.length, slowMax: Math.max(...rs.map(r => r.maxSlowT)), aboveMax: Math.max(...rs.map(r => r.maxAbove)),
     stuckMax: Math.max(...rs.map(r => r.maxStuckT)), holdFrac: sumOf(rs, r => r.holdT) / sumOf(rs, r => r.survived), nan: sumOf(rs, r => r.nan),
     lostPerMin: sumOf(rs, r => r.lost) / (sumOf(rs, r => r.survived) / 60),
     allIn45_90: (() => { const c = r1.filter(x => x.cleared); return c.length ? c.filter(x => x.time >= 45 && x.time <= 90).length / c.length : NaN; })(),
@@ -246,6 +265,8 @@ table('Survival and score', [
   ['game over', s => pc(s.overPct)], ['surv p10/p50/p90 s', s => `${f0(s.survP10)}/${f0(s.survP50)}/${f0(s.survP90)}`],
   ['biomes cleared p10/p50/p90', s => `${s.lvP10}/${s.lvP50}/${s.lvP90}`],
   ['score p10/p50/p90', s => `${f0(s.scoreP10)}/${f0(s.scoreP50)}/${f0(s.scoreP90)}`], ['pts/min', s => f0(s.ptsPerMin)],
+  ['1st crate p50/p90 s · ≤10 s', s => f1(s.firstBlockP50) + '/' + f1(s.firstBlockP90) + ' · ' + pc(s.firstBlockIn10)],
+  ['island 1 cleared', s => pc(s.island1Clear)], ['coins caught', s => pc(s.coinCatch)],
   ['1st point p50/p90 s', s => f1(s.firstPtP50) + '/' + f1(s.firstPtP90) + (s.noPoint ? ` (${s.noPoint} none)` : '')],
   ['hearts lost/min', s => f2(s.lostPerMin)]]);
 table('Round-1 biome clear rate (cleared / entered)', Z.map((z, i) => [z, s => pc(s.byZ[i].clearRate) + ` (${s.byZ[i].visits})`]));
@@ -255,7 +276,8 @@ table('Round-1 feel: sail-to-sail cycle p50 s · block hits/min · net saves/min
 table('Round-1 wind: max |ax| u/s² · changes/min · time windy', Z.map((z, i) => [z, s => `${f2(s.byZ[i].windMax)} · ${f1(s.byZ[i].changesPerMin)} · ${pc(s.byZ[i].windyFrac)}`]));
 table('Stalls and exploits', [
   ['no-block p50/p90/max s', s => `${f1(s.noBlockP50)}/${f1(s.noBlockP90)}/${f1(s.noBlockMax)}`],
-  ['ceiling hits in a row max', s => String(s.ceilRunMax)], ['slow ball (<1 u/s) max s', s => f2(s.slowMax)],
+  ['ceiling hits in a row max', s => String(s.ceilRunMax)], ['side-wall hits in a row max', s => String(s.wallRunMax)],
+  ['pinned to wall max s', s => f2(s.pinMax)], ['slow ball (<1 u/s) max s', s => f2(s.slowMax)],
   ['above all blocks max s', s => f1(s.aboveMax)], ['held max s', s => f2(s.stuckMax)], ['time held', s => pc(s.holdFrac)],
   ['alive at cap', s => pc(s.cappedPct)], ['NaN', s => String(s.nan)]]);
 

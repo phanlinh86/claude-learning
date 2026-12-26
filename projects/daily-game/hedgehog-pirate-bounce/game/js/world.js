@@ -77,11 +77,11 @@
     // ---- the wind ----
     WIND_WARN: 1.5,         // s — a change is announced this long before it starts (pending + windWarn)
     WIND_EASE: 1.0,         // s — ax eases (smoothstep) from the old wind to the new one over this: never a jerk
-    WIND_MIN: 0.5,          // × max — weakest non-calm wind (anything weaker would not read on the flag)
-    WIND_GUST: 0.8,         // × max — label 'gust' from here up, 'breeze' below
+    WIND_MIN: 0.7,          // × max — weakest non-calm wind (anything weaker would not read on the flag; playtest 0.5 → 0.7: the wind must be felt)
+    WIND_GUST: 0.85,        // × max — label 'gust' from here up, 'breeze' below
     WIND_SAME: 0.2,         // chance a new wind blows the same way as the last one (otherwise it swaps sides)
-    ITEM_WIND_K: 3,         // × wind.ax — sideways acceleration on coins/bubbles (vs. their drag k ≈ 2.7–3.3 /s →
-                            //     terminal drift 3·ax/k ≈ 0.9 u/s in the windiest Normal gust, ≈ 0.5 u/s on Easy)
+    ITEM_WIND_K: 4.5,       // × wind.ax — sideways acceleration on coins/bubbles (vs. their drag k ≈ 2.7–3.3 /s →
+                            //     terminal drift 4.5·ax/k ≈ 1.8 u/s in the windiest Normal gust, ≈ 0.9 u/s on Easy; playtest 3 → 4.5)
     // ---- tempo s (launch speed ×s, gravity and wind ×s²) ----
     SPEED_ZONE: 0.04,       // × — +4 % tempo per biome
     SPEED_ROUND: 0.06,      // × — +6 % per round (4 biomes) …
@@ -132,7 +132,7 @@
     // windK: × ZONE_WIND.max. Drift over a full flight is 4·H·ax/g, so what a player feels is windK·max/gBase:
     //   easy 0.5/4.6 = 0.109·max, normal 1/6.9 = 0.145·max, hard 1.25/8.6 = 0.145·max (Easy ≈ 25 % gentler)
     DIFF: {
-      easy:   { gBase: 4.6, paddleW: 4.2, netSaves: 16, magnetT: 12, windK: 0.5 },  // a 4–6-year-old: wide sail, slow arcs, a forgiving net
+      easy:   { gBase: 4.6, paddleW: 4.2, netSaves: 16, magnetT: 12, windK: 0.55 },  // a 4–6-year-old: wide sail, slow arcs, a forgiving net
       normal: { gBase: 6.9, paddleW: 2.5, netSaves: 1, magnetT: 10, windK: 1 },
       hard:   { gBase: 8.6, paddleW: 2.1, netSaves: 0, magnetT: 8, windK: 1.25 }
     },
@@ -145,10 +145,10 @@
    * changes (> WIND_WARN), calm = chance a change is a calm spell (never twice in a row). Tuned with tests/sim/hispeed.js
    * (docs/MECHANICS.md §1): Palm Beach gentle and slow-changing, Windy Cliffs the windiest and quickest to turn. */
   var ZONE_WIND = [
-    { max: 0.35, every: [7, 10], calm: 0.3 },    // Palm Beach — gentle breezes (a full-flight drift ≤ 1.3 u on Normal)
-    { max: 0.55, every: [6, 9], calm: 0.25 },    // Jungle Cove — breezier
-    { max: 0.8, every: [5, 8], calm: 0.15 },     // Windy Cliffs — the windiest island (≤ 2.9 u on Normal)
-    { max: 0.65, every: [5, 7], calm: 0.2 }      // Frosty Isle — steady cold gusts, changing often
+    { max: 0.45, every: [7, 10], calm: 0.3 },    // Palm Beach — gentle breezes (a full-flight drift ≤ 1.6 u on Normal)
+    { max: 0.7,  every: [6, 9], calm: 0.25 },    // Jungle Cove — breezier
+    { max: 0.93, every: [5, 8], calm: 0.15 },     // Windy Cliffs — the windiest island (≤ 3.4 u on Normal)
+    { max: 0.85, every: [5, 7], calm: 0.2 }      // Frosty Isle — steady cold gusts, changing often
   ];
 
   // 'b' block (1 hit), 't' tough (2 hits), 'g' treasure chest (1 hit, always a coin), 'm' compass block (drops the compass)

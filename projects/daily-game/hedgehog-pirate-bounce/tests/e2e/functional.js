@@ -45,6 +45,7 @@ async function booted(p) {
     const G = PWT.Game;
     if (!G._spied) {
       G._spied = true; window._starts = 0; window._ev = []; window._keys = [];
+      const em = PWT.World.prototype._emit; PWT.World.prototype._emit = function (e) { e.t = this.time; return em.call(this, e); };   // stamp game time on every event
       const sg = G.startGame; G.startGame = function () { window._starts++; return sg.apply(this, arguments); };
       const he = G.handleEvents; G.handleEvents = function (e) { if (window._ev.length < 5000) window._ev.push(...e.map(x => Object.assign({}, x))); return he.apply(this, arguments); };
       const S = PWT.Storage, ss = S.set, sd = S.del;
@@ -71,7 +72,7 @@ async function waitGameTime(p, sec) {
 }
 /** keep the ball on the cap (no auto-serve) — isolates tests from a ball falling by itself */
 const holdServe = p => W(p, () => { const w = PWT.debug.world; if (w.phase === 'serve') w.serveT = -1e6; });
-/** make the glow-ball drop past Cogsy right now (from below the bounce line, far from the mat) */
+/** make the ball drop past Pip right now (from below the bounce line, far from the sail) */
 const dropBall = (p, keepNet) => W(p, keep => {
   const w = PWT.debug.world;
   if (w.phase === 'serve') w.serve();
@@ -114,7 +115,7 @@ async function pickFile(p, slotIdx, file) {
   await p.waitForFunction(() => { const t = document.getElementById('toast'); return !t.classList.contains('hidden') && !/Saving/.test(t.textContent); }, null, { timeout: 15000 });
   return W(p, () => document.getElementById('toast').textContent);
 }
-const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 5, bg_pond: 6 };
+const SLOT = { hero: 0, ball: 1, gem: 2, bg_beach: 3, bg_jungle: 4, bg_cliffs: 5, bg_frost: 6 };
 
 (async () => {
   const srv = await serve(); GAME = srv.url;
@@ -285,11 +286,13 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
       const x2 = await W(p, () => PWT.debug.world.paddle.x), vx = await W(p, () => PWT.debug.world.paddle.vx);
       await sleep(250);
       const x3 = await W(p, () => PWT.debug.world.paddle.x);
-      check(key + ' moves Cogsy ' + (dir < 0 ? 'left' : 'right'), (x1 - x0) * dir > 1, x0.toFixed(2) + ' → ' + x1.toFixed(2));
-      // KEY_RESP 22/s: from 20 u/s the cap glides ≈ 0.9 u, then stands still
+      check(key + ' moves Pip ' + (dir < 0 ? 'left' : 'right'), (x1 - x0) * dir > 1, x0.toFixed(2) + ' → ' + x1.toFixed(2));
+      // KEY_RESP 22/s: from 20 u/s Pip glides ≈ 0.9 u, then stands still
       check(key + ' stops on keyup (short glide, then still)', Math.abs(x2 - x1) < 1.1 && Math.abs(x3 - x2) < 0.02 && Math.abs(vx) < 0.3, 'glide ' + (x2 - x1).toFixed(2) + ' drift ' + (x3 - x2).toFixed(3) + ' vx ' + vx.toFixed(2));
     }
-    // both keys held = stand still; one released = move
+    // both keys held = stand still; one released = move (from the middle: the last KeyD run can end at the right wall)
+    await sleep(300);
+    await W(p, () => { const w = PWT.debug.world; w.paddle.target = null; w.paddle.x = w.paddle.px = 8; w.paddle.vx = 0; });
     await p.keyboard.down('ArrowLeft'); await p.keyboard.down('ArrowRight');
     await sleep(200);   // the short glide from the moment only ← was down
     const xb0 = await W(p, () => PWT.debug.world.paddle.x); await sleep(250);
@@ -307,7 +310,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     await W(p, () => PWT.debug.startGame()); await holdServe(p);
     await p.keyboard.down('ArrowLeft'); await p.keyboard.press('Escape'); await p.keyboard.up('ArrowLeft'); await p.keyboard.press('Escape');
     const xs0 = await W(p, () => PWT.debug.world.paddle.x); await sleep(300);
-    check('a key released during pause does not keep Cogsy moving', Math.abs((await W(p, () => PWT.debug.world.paddle.x)) - xs0) < 0.15);
+    check('a key released during pause does not keep Pip moving', Math.abs((await W(p, () => PWT.debug.world.paddle.x)) - xs0) < 0.15);
     // auto-serve after 3 s
     await W(p, () => PWT.debug.startGame());
     await p.waitForFunction(() => PWT.debug.world.phase === 'play', null, { timeout: 8000 });
@@ -330,12 +333,12 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     await sleep(400);
     const want = await W(p, () => PWT.Game.renderer.toWorldX(PWT.Game.renderer.toLogical(690, 250)[0]));
     const x = await W(p, () => PWT.debug.world.paddle.x);
-    check('a finger slide moves Cogsy to the finger', Math.abs(x - want) < 0.4, 'x=' + x.toFixed(2) + ' want ' + want.toFixed(2));
+    check('a finger slide moves Pip to the finger', Math.abs(x - want) < 0.4, 'x=' + x.toFixed(2) + ' want ' + want.toFixed(2));
     check('a slide does not serve', (await phase(p)) === 'serve');
     // a short tap serves
     await p.touchscreen.tap(300, 250); await sleep(100);
     check('a tap serves', (await phase(p)) === 'play');
-    // magnet on a phone: a stuck glow-ball aims by sliding, and a tap anywhere lets go without yanking Cogsy
+    // compass on a phone: a held ball aims by sliding, and a tap anywhere lets go without yanking Pip
     await W(p, () => { PWT.debug.giveMagnet(); const w = PWT.debug.world, b = w.ball; w.paddle.target = w.paddle.x = w.paddle.px = 8; w.paddle.vx = 0; b.x = b.px = 8.5; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
     await p.waitForFunction(() => PWT.debug.world.ball && PWT.debug.world.ball.stuck, null, { timeout: 3000 }).catch(() => {});
     await W(p, () => { const b = PWT.debug.world.ball; if (b && b.stuck) b.stuckT = 6; });   // time to slide in a slow test browser
@@ -344,10 +347,10 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     for (let i = 1; i <= 6; i++) { await touch('touchMove', 420 - i * 30, 250); await sleep(30); }
     await touch('touchEnd'); await sleep(250);
     const aim = await W(p, () => ({ x: PWT.debug.world.paddle.x, stuck: !!(PWT.debug.world.ball && PWT.debug.world.ball.stuck), ev: window._ev.filter(e => /stick|release|magnet|serve/.test(e.type)).map(e => e.type + (e.auto != null ? ':' + e.auto : '')).join(' ') }));
-    check('touch: sliding while the glow-ball is stuck moves Cogsy (aims) and keeps it stuck', aim.stuck && aim.x < sx0 - 0.5, JSON.stringify([sx0, aim]));
+    check('touch: sliding while the ball is held moves Pip (aims) and keeps it held', aim.stuck && aim.x < sx0 - 0.5, JSON.stringify([sx0, aim]));
     await p.touchscreen.tap(780, 250); await sleep(80);
     const rel = await W(p, () => ({ x: PWT.debug.world.paddle.x, stuck: !!(PWT.debug.world.ball && PWT.debug.world.ball.stuck) }));
-    check('touch: a tap lets the stuck glow-ball go, Cogsy stays put', !rel.stuck && Math.abs(rel.x - aim.x) < 0.3, JSON.stringify([aim, rel]));
+    check('touch: a tap lets the held ball go, Pip stays put', !rel.stuck && Math.abs(rel.x - aim.x) < 0.3, JSON.stringify([aim, rel]));
     // HUD buttons via touch
     await W(p, () => PWT.debug.startGame()); await holdServe(p); await sleep(100);
     const xb = await W(p, () => PWT.debug.world.paddle.x);
@@ -409,58 +412,58 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     check('a tough block breaks on the 2nd hit (+10)', !t2.alive && t2.s - s1 === 10, JSON.stringify([t2, s1]));
     // gem block drops a gem; catching it scores +25 and counts
     const sb = await W(p, () => { const w = PWT.debug.world; const k = w.bricks.find(b => b.alive && b.kind === 'gem'); if (!k) return null; w.bricks.forEach(b => { if (b !== k && b.y < k.y && Math.abs(b.x - k.x) < 1.5) b.alive = false; }); return { id: k.id, n: w.gems.length }; });
-    check('layout 0 has a firefly jar', !!sb);
+    check('layout 0 has a treasure chest', !!sb);
     if (sb) {
       await hitFromBelow(sb.id); await sleep(250);
       const st = await W(p, () => PWT.debug.world.gems.length);
-      check('a firefly jar drops a falling firefly', st > sb.n, 'gems ' + sb.n + ' → ' + st);
+      check('a treasure chest drops a falling coin', st > sb.n, 'gems ' + sb.n + ' → ' + st);
     }
     await W(p, () => PWT.debug.drop('gem'));
     const c0 = await W(p, () => { const w = PWT.debug.world, s = w.gems[w.gems.length - 1]; const r = { score: w.score, count: w.gemCount }; if (w.ball) { w.ball.x = 15; w.ball.y = 3; } s.x = s.px = w.paddle.x; s.y = s.py = 1.5; s.vy = -2; return r; });
     await sleep(250);
     const c1 = await W(p, () => ({ score: PWT.debug.world.score, count: PWT.debug.world.gemCount, ev: window._ev.filter(e => e.type === 'gemCatch').pop() }));
-    check('catching a firefly scores +25 and counts it (gemCatch event)', c1.count === c0.count + 1 && c1.score - c0.score >= 25 && c1.ev && c1.ev.count === c1.count, JSON.stringify([c0, c1]));
+    check('catching a coin scores +25 and counts it (gemCatch event)', c1.count === c0.count + 1 && c1.score - c0.score >= 25 && c1.ev && c1.ev.count === c1.count, JSON.stringify([c0, c1]));
     // hearts lost when the ball falls (no vine)
     await W(p, () => PWT.debug.startGame());
     const h0 = await W(p, () => PWT.debug.world.hearts);
     await dropBall(p); await sleep(400);
     const lost = await W(p, () => ({ hearts: PWT.debug.world.hearts, phase: PWT.debug.world.phase, ev: window._ev.filter(e => e.type === 'heartLost').length }));
-    check('glow-ball past Cogsy costs a heart and goes back to serve', lost.hearts === h0 - 1 && lost.phase === 'serve' && lost.ev >= 1, JSON.stringify(lost));
-    // Easy vine
+    check('ball past Pip costs a heart and goes back to serve', lost.hearts === h0 - 1 && lost.phase === 'serve' && lost.ev >= 1, JSON.stringify(lost));
+    // Easy rope-net
     await W(p, () => PWT.debug.startGame());
     const n0 = await W(p, () => ({ saves: PWT.debug.world.net.saves, hearts: PWT.debug.world.hearts }));
     const NS = await W(p, () => PWT.World.CONFIG.DIFF.easy.netSaves);
     check('Easy starts with ' + NS + ' net saves (DIFF.easy.netSaves)', n0.saves === NS && NS >= 2);
     await dropBall(p, true); await sleep(400);
     const n1 = await W(p, () => ({ saves: PWT.debug.world.net.saves, hearts: PWT.debug.world.hearts, vy: PWT.debug.world.ball && PWT.debug.world.ball.vy, phase: PWT.debug.world.phase }));
-    check('the Easy hay-net saves the glow-ball (no heart lost, ball goes up)', n1.saves === NS - 1 && n1.hearts === n0.hearts && n1.phase === 'play', JSON.stringify(n1));
+    check('the Easy rope-net saves the ball (no heart lost, ball goes up)', n1.saves === NS - 1 && n1.hearts === n0.hearts && n1.phase === 'play', JSON.stringify(n1));
     for (let i = 1; i <= NS; i++) { await dropBall(p, true); await sleep(400); }
     const n2 = await W(p, () => ({ saves: PWT.debug.world.net.saves, hearts: PWT.debug.world.hearts }));
     check('after all net saves the next fall costs a heart', n2.saves === 0 && n2.hearts === n0.hearts - 1, JSON.stringify(n2));
     check('net saves per difficulty: easy ' + NS + ', normal 1, hard 0', await W(p, n => ['easy', 'normal', 'hard'].map(d => new PWT.World({ seed: 1, difficulty: d }).net.saves).join() === n + ',1,0', NS));
-    // the magnet: catching the bubble turns it on; gems curve toward Cogsy; the glow-ball sticks; tap/Space releases
+    // the compass: catching the bubble turns it on; coins curve toward Pip; the ball is held; tap/Space releases
     await W(p, () => PWT.debug.startGame()); await holdServe(p); await p.keyboard.press('Space');
     await W(p, () => { window._ev = []; PWT.debug.drop('magnet'); const w = PWT.debug.world, m = w.powerups[w.powerups.length - 1]; m.x = m.px = w.paddle.x; m.y = m.py = 1.6; m.vy = -2; if (w.ball) { w.ball.x = 15; w.ball.y = 6; } });
     await p.waitForFunction(() => window._ev.some(e => e.type === 'magnetGet'), null, { timeout: 5000 }).catch(() => {});
     const mg = await W(p, () => ({ t: PWT.debug.world.magnet.t, max: PWT.debug.world.magnet.max, face: PWT.debug.world.paddle.face, stat: PWT.debug.world.stats.magnets }));
-    check('catching a lantern bubble turns the lantern on (magnetGet, face magnet)', mg.t > 0 && mg.t <= mg.max && mg.stat >= 1, JSON.stringify(mg));
-    check('the lantern lasts 12 s on Easy (10 Normal, 8 Hard)', Math.abs(mg.max - 12) < 0.01 && await W(p, () => ['normal', 'hard'].map(d => { const w = new PWT.World({ seed: 1, difficulty: d }); w.debugMagnet(); return w.magnet.max; }).join() === '10,8'), JSON.stringify(mg));
-    // a gem 4 u to the side is pulled toward Cogsy (it moves sideways toward the paddle)
+    check('catching a compass bubble turns the compass on (magnetGet, face magnet)', mg.t > 0 && mg.t <= mg.max && mg.stat >= 1, JSON.stringify(mg));
+    check('the compass lasts 12 s on Easy (10 Normal, 8 Hard)', Math.abs(mg.max - 12) < 0.01 && await W(p, () => ['normal', 'hard'].map(d => { const w = new PWT.World({ seed: 1, difficulty: d }); w.debugMagnet(); return w.magnet.max; }).join() === '10,8'), JSON.stringify(mg));
+    // a gem 4 u to the side is pulled toward Pip (it moves sideways toward the paddle)
     const pull = await W(p, () => { const w = PWT.debug.world; PWT.debug.drop('gem'); const g = w.gems[w.gems.length - 1]; g.x = g.px = Math.max(1, Math.min(15, w.paddle.x + (w.paddle.x > 8 ? -4 : 4))); g.y = g.py = 3.2; g.vx = 0; g.vy = 0; return { id: g.id, d0: Math.abs(g.x - w.paddle.x) }; });
     await sleep(350);
     const pull2 = await W(p, id => { const w = PWT.debug.world, g = w.gems.find(g => g.id === id); return g ? { d: Math.abs(g.x - w.paddle.x), pulled: g.pulled } : { caught: true }; }, pull.id);
-    check('the lantern pulls a nearby firefly toward Cogsy (smoothly, gem.pulled)', pull2.caught || (pull2.pulled && pull2.d < pull.d0 - 0.2), JSON.stringify([pull, pull2]));
-    // the glow-ball sticks when it lands on Cogsy
+    check('the compass pulls a nearby coin toward Pip (smoothly, gem.pulled)', pull2.caught || (pull2.pulled && pull2.d < pull.d0 - 0.2), JSON.stringify([pull, pull2]));
+    // the ball is held when it lands on Pip
     await W(p, () => { const w = PWT.debug.world, b = w.ball; b.x = b.px = w.paddle.x + 0.7; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
     await p.waitForFunction(() => PWT.debug.world.ball && PWT.debug.world.ball.stuck, null, { timeout: 3000 }).catch(() => {});
     const sk = await W(p, () => { const b = PWT.debug.world.ball; return b && { stuck: b.stuck, onPaddle: b.onPaddle, off: b.stuckOff, t: b.stuckT, ev: window._ev.some(e => e.type === 'stick') }; });
-    check('a falling glow-ball sticks to Cogsy (stuck, stick event, offset kept)', sk && sk.stuck && sk.onPaddle && sk.ev && Math.abs(sk.off - 0.7) < 0.35, JSON.stringify(sk));
+    check('a falling ball is held on the sail (stuck, stick event, offset kept)', sk && sk.stuck && sk.onPaddle && sk.ev && Math.abs(sk.off - 0.7) < 0.35, JSON.stringify(sk));
     await W(p, () => PWT.debug.setPaddle(4)); await sleep(400);
     const follow = await W(p, () => { const w = PWT.debug.world; return { dx: w.ball.x - w.paddle.x, stuck: w.ball.stuck }; });
-    check('the stuck glow-ball follows Cogsy (aim by sliding)', follow.stuck && Math.abs(follow.dx - sk.off) < 0.05, JSON.stringify(follow));
+    check('the held ball follows Pip (aim by sliding)', follow.stuck && Math.abs(follow.dx - sk.off) < 0.05, JSON.stringify(follow));
     await p.keyboard.press('Space'); await sleep(60);
     const rl = await W(p, () => { const b = PWT.debug.world.ball; return { stuck: b.stuck, vy: b.vy, vx: b.vx, ev: window._ev.filter(e => e.type === 'release').pop() }; });
-    check('Space releases the stuck glow-ball upward (release event, auto false)', !rl.stuck && rl.vy > 0 && rl.ev && rl.ev.auto === false, JSON.stringify(rl));
+    check('Space releases the held ball upward (release event, auto false)', !rl.stuck && rl.vy > 0 && rl.ev && rl.ev.auto === false, JSON.stringify(rl));
     check('a right-of-centre release goes right', rl.vx > 0, JSON.stringify(rl));
     // auto release after ~1.5 s
     await W(p, () => { const w = PWT.debug.world, b = w.ball; b.x = b.px = w.paddle.x - 0.4; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
@@ -468,30 +471,31 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     const ts = await W(p, () => PWT.debug.world.time);
     await p.waitForFunction(() => window._ev.some(e => e.type === 'release' && e.auto), null, { timeout: 5000 }).catch(() => {});
     const tr = await W(p, () => PWT.debug.world.time);
-    check('a stuck glow-ball lets go by itself after ~1.5 s', tr - ts > 1.0 && tr - ts < 2.2 && !(await W(p, () => PWT.debug.world.ball.stuck)), (tr - ts).toFixed(2) + ' s');
-    // the magnet runs out (warn, end) and a glow-ball stuck at the end is released at once
+    check('a held ball lets go by itself after ~1.5 s', tr - ts > 1.0 && tr - ts < 2.2 && !(await W(p, () => PWT.debug.world.ball.stuck)), (tr - ts).toFixed(2) + ' s');
+    // the compass runs out (warn, end) and a ball held at the end is released at once
     await W(p, () => { PWT.debug.world.magnet.t = 2.2; PWT.debug.setSpeed(2); });
     await p.waitForFunction(() => window._ev.some(e => e.type === 'magnetEnd'), null, { timeout: 8000 }).catch(() => {});
     await W(p, () => PWT.debug.setSpeed(1));
     const me = await W(p, () => ({ warn: window._ev.some(e => e.type === 'magnetWarn'), end: window._ev.some(e => e.type === 'magnetEnd'), t: PWT.debug.world.magnet.t, stuck: !!(PWT.debug.world.ball && PWT.debug.world.ball.stuck) }));
-    check('the lantern warns at 2 s and ends (magnetWarn, magnetEnd, nothing stuck)', me.warn && me.end && me.t === 0 && !me.stuck, JSON.stringify(me));
-    // tap on touch: tested in the touch section; HUD shows the magnet timer (drawn when on)
+    check('the compass warns at 2 s and ends (magnetWarn, magnetEnd, nothing stuck)', me.warn && me.end && me.t === 0 && !me.stuck, JSON.stringify(me));
+    // tap on touch: tested in the touch section; HUD shows the compass timer (drawn when on)
     await W(p, () => { window._drawn = new Set(); const R = PWT.Game.renderer, ds = R.drawSpr; R.drawSpr = function (g, key) { window._drawn.add(key); return ds.apply(this, arguments); }; PWT.debug.giveMagnet(); });
     await sleep(200);
-    check('the HUD draws the lantern timer and the firefly counter while the lantern is on', await W(p, () => window._drawn.has('magnet') && window._drawn.has('gem_hud')));
+    check('the HUD draws the compass timer and the coin counter while the compass is on', await W(p, () => window._drawn.has('magnet') && window._drawn.has('gem_hud')));
     // zone clear → descend to the next zone (bot finishes the last block)
     await W(p, () => { const R = PWT.Game.renderer, d = R.descend; window._desc = []; R.descend = function (i, dur) { window._desc.push([i, dur]); return d.apply(this, arguments); }; PWT.debug.startGame(); window._ev = []; PWT.debug.clearBricks(1); PWT.debug.setBot(true, 1); PWT.debug.setSpeed(6); });
     await p.waitForFunction(() => window._ev.some(e => e.type === 'levelUp'), null, { timeout: 60000 });
     await W(p, () => PWT.debug.setSpeed(1));
     const lc = await W(p, () => { const c = window._ev.find(e => e.type === 'levelClear'), g = window._ev.find(e => e.type === 'heartGain' && e.why === 'zone'); const w = PWT.debug.world; return { c, g: !!g, level: w.level, zone: w.zone, left: w.bricksLeft(), phase: w.phase, saves: w.net.saves }; });
-    check('clearing the last block → levelClear, the trot, then the next biome (zone 1)', lc.c && lc.level === 1 && lc.zone === 1 && lc.left > 10, JSON.stringify(lc));
-    check('biome clear bonus = 100 + 20 per heart, +1 heart', lc.c && lc.c.pts >= 100 && (lc.c.pts - 100) % 20 === 0 && lc.g, JSON.stringify(lc.c));
-    check('net saves refill for the new biome', lc.saves === NS);
-    const gz = await W(p, () => { const i = window._ev.findIndex(e => e.type === 'levelUp'), g = window._ev.slice(i).find(e => e.type === 'gravity'); return g; });
-    check('a natural biome clear emits gravity {label floaty, mult 0.75, zone 1} after levelUp', gz && gz.label === 'floaty' && gz.mult === 0.75 && gz.zone === 1, JSON.stringify(gz));
+    check('clearing the last crate → levelClear, the sail transition, then the next island (zone 1)', lc.c && lc.level === 1 && lc.zone === 1 && lc.left > 10, JSON.stringify(lc));
+    check('island clear bonus = 100 + 20 per heart, +1 heart', lc.c && lc.c.pts >= 100 && (lc.c.pts - 100) % 20 === 0 && lc.g, JSON.stringify(lc.c));
+    check('net saves refill for the new island', lc.saves === NS);
+    const gz = await W(p, () => { const i = window._ev.findIndex(e => e.type === 'levelUp'), g = window._ev.slice(i).find(e => e.type === 'wind'); return { g, grav: window._ev.filter(e => e.type === 'gravity').length }; });
+    check('a natural island clear emits wind {start: true, zone 1, never calm} right after levelUp', gz.g && gz.g.start === true && gz.g.zone === 1 && gz.g.dir !== 0 && gz.g.label !== 'calm', JSON.stringify(gz));
+    check('no "gravity" events any more (the twist is wind)', gz.grav === 0, gz.grav);
     const trot = await W(p, () => ({ scene: PWT.Game.renderer.vis.cur, t: PWT.Game.renderer.vis.t }));
     const desc = await W(p, () => window._desc);
-    check('the trot transition starts once on levelClear and lands on the meadow scene', trot.scene === 1 && desc.length >= 1 && desc[0][0] === 1, JSON.stringify({ trot, desc }));
+    check('the sail transition starts once on levelClear and lands on the Jungle Cove scene', trot.scene === 1 && desc.length >= 1 && desc[0][0] === 1, JSON.stringify({ trot, desc }));
     await W(p, () => PWT.debug.setBot(false));
     await p.screenshot({ path: OUT + '/functional_zone2.png' });
     // game over at 0 hearts
@@ -505,42 +509,175 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     await close(o, 'rules');
   });
 
-  // ------------------------------------------------------------------ gravity twist: per-biome g, ease, event, gauge, aim arc
-  await section('gravity per biome, gravity event, HUD gauge word', async () => {
+  // ------------------------------------------------------------------ the wind twist (DESIGN §5–6)
+  await section('wind: constants, start events, setWind, getState fields', async () => {
     const o = await open('mute=1&seed=7&diff=normal'), p = o.p;
     await W(p, () => { window._ev = []; PWT.debug.startGame(); });   // spies are on now: catch the reset event too
     await holdServe(p); await sleep(300);
-    const C = await W(p, () => ({ ZG: PWT.World.ZONE_G, Z: PWT.World.ZONES, base: PWT.World.CONFIG.DIFF.normal.gBase, ease: PWT.World.CONFIG.GRAV_EASE, SZ: PWT.World.CONFIG.SPEED_ZONE, SR: PWT.World.CONFIG.SPEED_ROUND, LC: PWT.World.CONFIG.LOOP_CAP, GW: PWT.Renderer.G_WORD }));
-    check('ZONE_G is [1, 0.75, 1.15, 0.45] for orchard/meadow/patch/pond (after the playtest tuning)', C.ZG.join() === '1,0.75,1.15,0.45' && C.Z.join() === 'orchard,meadow,patch,pond', JSON.stringify(C));
-    check('GRAV_EASE ≈ 1 s', Math.abs(C.ease - 1) < 0.01, C.ease);
-    const LABEL = ['normal', 'floaty', 'heavy', 'moon'];
-    const r0 = await W(p, () => ({ ev: window._ev.filter(e => e.type === 'gravity'), g: PWT.debug.world.gravity, st: PWT.debug.getState() }));
-    check('reset emits exactly one gravity event for biome 0 {g, mult 1, label normal, zone 0}', r0.ev.length === 1 && r0.ev[0].zone === 0 && r0.ev[0].mult === 1 && r0.ev[0].label === 'normal' && Math.abs(r0.ev[0].g - C.base) < 1e-6, JSON.stringify(r0.ev));
-    check('biome 0 starts AT its target (no ease from 0), getState g/gLabel', Math.abs(r0.g.g - C.base) < 1e-6 && r0.st.gLabel === 'normal' && Math.abs(r0.st.g - C.base) < 1e-3, JSON.stringify(r0));
-    // spy on HUD / banner text
-    await W(p, () => { const g = PWT.Game.renderer.ctx; if (!g._ft) { g._ft = g.fillText; window._txt = new Set(); g.fillText = function (s) { window._txt.add(String(s)); return g._ft.apply(this, arguments); }; } });
-    for (const lv of [1, 2, 3, 4, 5]) {
-      const z = lv % 4, loop = Math.floor(lv / 4);
-      const pre = await W(p, lv => { const w = PWT.debug.world, prev = w.gravity.g; const n0 = w.events.length; PWT.debug.gotoLevel(lv); w.serveT = -1e6; const ev = w.events.slice(n0);   /* not drained yet */ return { prev, g: w.gravity.g, target: w.gravity.target, label: w.gravity.label, mult: w.gravity.mult, ev: ev.map(e => e.type), gev: ev.filter(e => e.type === 'gravity') }; }, lv);
-      const s = (1 + C.SZ * z + C.SR * Math.min(loop, C.LC)), want = C.base * C.ZG[z] * s * s;
-      const tag = 'level ' + lv + ' (' + C.Z[z] + (loop ? ', round ' + (loop + 1) : '') + ')';
-      check(tag + ': gravity event after levelUp {g target, mult, label ' + LABEL[z] + ', zone}', pre.ev.indexOf('levelUp') >= 0 && pre.ev.indexOf('gravity') > pre.ev.indexOf('levelUp') && pre.gev.length === 1 && pre.gev[0].zone === z && pre.gev[0].label === LABEL[z] && pre.gev[0].mult === C.ZG[z] && Math.abs(pre.gev[0].g - want) < 1e-6, JSON.stringify(pre));
-      check(tag + ': target g = gBase·mult·tempo² (' + want.toFixed(3) + '), g starts at the previous biome\'s g', Math.abs(pre.target - want) < 1e-6 && Math.abs(pre.g - pre.prev) < 1e-6 && pre.label === LABEL[z], JSON.stringify(pre));
-      const t0 = await W(p, () => PWT.debug.world.time);
-      await p.waitForFunction(t => PWT.debug.world.time >= t, t0 + 0.45, { timeout: 5000, polling: 'raf' });
-      const mid = await W(p, () => ({ g: PWT.debug.world.gravity.g, t: PWT.debug.world.time }));
-      const lo = Math.min(pre.prev, want), hi = Math.max(pre.prev, want);
-      check(tag + ': g eases (between old and new after ~0.5 s)', Math.abs(hi - lo) < 0.2 || (mid.g > lo + 0.02 && mid.g < hi - 0.02), JSON.stringify({ prev: pre.prev, mid, want }));
-      await p.waitForFunction(t => PWT.debug.world.time >= t, t0 + 1.05, { timeout: 5000, polling: 'raf' });
-      await W(p, () => window._txt.clear()); await sleep(150);
-      const end = await W(p, () => ({ g: PWT.debug.world.gravity.g, st: PWT.debug.getState(), txt: [...window._txt] }));
-      check(tag + ': g reaches the target after 1 s; getState g/gLabel', Math.abs(end.g - want) < 1e-6 && end.st.gLabel === LABEL[z] && Math.abs(end.st.g - want) < 1e-3, JSON.stringify({ end: end.g, want, st: end.st.gLabel }));
-      check(tag + ': HUD gauge shows "' + C.GW[LABEL[z]] + '"', end.txt.includes(C.GW[LABEL[z]]), end.txt.filter(t => t.length < 20).join('|'));
+    const C = await W(p, () => ({ ZW: PWT.World.ZONE_WIND, Z: PWT.World.ZONES, warn: PWT.World.CONFIG.WIND_WARN, ease: PWT.World.CONFIG.WIND_EASE,
+      K: PWT.World.CONFIG.ITEM_WIND_K, WW: PWT.Renderer.W_WORD, ZI: PWT.Renderer.ZONE_INFO.map(z => ({ name: z.name, wind: z.wind })),
+      zg: typeof PWT.World.ZONE_G, ge: typeof PWT.World.CONFIG.GRAV_EASE, gw: typeof PWT.Renderer.G_WORD, windK: ['easy', 'normal', 'hard'].map(d => PWT.World.CONFIG.DIFF[d].windK) }));
+    check('islands are beach/jungle/cliffs/frost', C.Z.join() === 'beach,jungle,cliffs,frost', C.Z.join());
+    check('the gravity twist is gone (no ZONE_G, GRAV_EASE, G_WORD)', C.zg === 'undefined' && C.ge === 'undefined' && C.gw === 'undefined', JSON.stringify([C.zg, C.ge, C.gw]));
+    const mx = C.ZW.map(z => z.max);
+    check('ZONE_WIND: 4 islands, cliffs the windiest, beach the gentlest, every interval > WIND_WARN', C.ZW.length === 4 && Math.max(...mx) === mx[2] && Math.min(...mx) === mx[0] && C.ZW.every(z => z.every[0] > C.warn && z.every[1] >= z.every[0]), JSON.stringify(C.ZW));
+    check('WIND_WARN = 1.5 s, WIND_EASE ≈ 1 s', C.warn === 1.5 && Math.abs(C.ease - 1) < 0.01, C.warn + ' / ' + C.ease);
+    check('wind is gentler on Easy, stronger on Hard (DIFF.windK)', C.windK[0] < C.windK[1] && C.windK[1] < C.windK[2], C.windK.join());
+    const r0 = await W(p, () => ({ wind: window._ev.filter(e => e.type === 'wind'), grav: window._ev.filter(e => e.type === 'gravity').length, st: PWT.debug.getState() }));
+    check('reset emits exactly one wind {start: true, zone 0}; Palm Beach starts calm', r0.wind.length === 1 && r0.wind[0].start === true && r0.wind[0].zone === 0 && r0.wind[0].dir === 0 && r0.wind[0].label === 'calm', JSON.stringify(r0.wind));
+    check('no gravity event at reset', r0.grav === 0, r0.grav);
+    const st = r0.st;
+    check('getState has windAx / windDir / windLabel / windNext (numbers + label)', typeof st.windAx === 'number' && [-1, 0, 1].includes(st.windDir) && ['calm', 'breeze', 'gust'].includes(st.windLabel) && typeof st.windNext === 'number' && st.windNext > 0 && !('gLabel' in st), JSON.stringify(st));
+    // setWind
+    const sw = await W(p, () => {
+      const w = PWT.debug.world, out = {}, sc = w._windScale();
+      for (const ax of [0.8, -0.8, 0.3, -0.3, 0]) { PWT.debug.setWind(ax); out[ax] = PWT.debug.getState(); }
+      out.scale = sc; out.every = PWT.World.ZONE_WIND[w.zone].every[1];
+      return out;
+    });
+    const lab = ax => Math.abs(ax) < 1e-9 ? 'calm' : Math.abs(ax) / sw.scale >= 0.8 - 1e-9 ? 'gust' : 'breeze';
+    for (const ax of [0.8, -0.8, 0.3, -0.3, 0]) {
+      const s = sw[ax];
+      check('setWind(' + ax + '): getState windAx ' + ax + ', windDir ' + Math.sign(ax) + ', label ' + lab(ax) + ', next = a full interval', Math.abs(s.windAx - ax) < 1e-4 && s.windDir === Math.sign(ax) && s.windLabel === lab(ax) && Math.abs(s.windNext - sw.every) < 1e-3, JSON.stringify(s));
     }
-    // the banner names the gravity right after a biome change
+    // the wind clock holds while paused
+    await W(p, () => PWT.debug.setWind(0.4));
+    await p.keyboard.press('Escape');
+    const n0 = await W(p, () => PWT.debug.getState().windNext); await sleep(500);
+    const n1 = await W(p, () => PWT.debug.getState().windNext);
+    await p.keyboard.press('Escape'); await sleep(300);
+    const n2 = await W(p, () => PWT.debug.getState().windNext);
+    check('the wind clock stops while paused and runs again after resume', n1 === n0 && n2 < n1, [n0, n1, n2].join(' → '));
+    // levelUp → wind {start} for every island (+ round 2), never calm, strength 0.5…1 × the island's scale
+    for (const lv of [1, 2, 3, 4, 5]) {
+      const z = lv % 4;
+      const pre = await W(p, lv => {
+        const w = PWT.debug.world, prevAx = w.wind.ax, n0 = w.events.length;
+        PWT.debug.gotoLevel(lv); w.serveT = -1e6;
+        const ev = w.events.slice(n0);   // not drained yet
+        return { prevAx, ev: ev.map(e => e.type), wev: ev.filter(e => e.type === 'wind'), scale: w._windScale(), target: w.wind.target, ax: w.wind.ax, easeT: w.wind.easeT };
+      }, lv);
+      const tag = 'level ' + lv + ' (' + C.ZI[z].name + (lv >= 4 ? ', round 2' : '') + ')';
+      const e = pre.wev[0] || {};
+      check(tag + ': wind {start: true} right after levelUp, zone ' + z + ', not calm', pre.ev.indexOf('levelUp') >= 0 && pre.ev.indexOf('wind') > pre.ev.indexOf('levelUp') && pre.wev.length === 1 && e.start === true && e.zone === z && e.dir !== 0 && e.label !== 'calm', JSON.stringify(pre));
+      const f = Math.abs(e.ax) / pre.scale;
+      check(tag + ': start wind strength is 0.5…1 × the island scale and eases in from the old wind', f >= 0.5 - 1e-6 && f <= 1 + 1e-6 && Math.abs(pre.target - e.ax) < 1e-9 && pre.easeT === 0 && Math.abs(pre.ax - pre.prevAx) < 1e-6, JSON.stringify({ f, prevAx: pre.prevAx, ax: pre.ax, target: pre.target }));
+    }
+    await close(o, 'wind basics');
+  });
+
+  await section('wind: windWarn 1.5 s ahead, change, ease, HUD / flag / Gusty / banner', async () => {
+    const o = await open('mute=1&seed=7&diff=normal&autostart=1'), p = o.p;
+    const C_WW = await W(p, () => PWT.Renderer.W_WORD), C_ZI = await W(p, () => PWT.Renderer.ZONE_INFO.map(z => ({ name: z.name, wind: z.wind })));
+    await holdServe(p); await sleep(2200);   // past the start banner
+    await W(p, () => {
+      const R = PWT.Game.renderer, g = R.ctx;
+      window._txt = new Set(); window._spr = [];
+      if (!g._ft) { g._ft = g.fillText; g.fillText = function (s) { window._txt.add(String(s)); return g._ft.apply(this, arguments); }; }
+      const ds = R.drawSpr; R.drawSpr = function (gg, key, x, y, w, h, ax, ay, rot, sx) { if (window._spr.length < 20000 && /^(flag|gusty)/.test(key)) window._spr.push([key, sx == null ? 1 : sx]); return ds.apply(this, arguments); };
+      R._errs = 0; ['drawFlag', 'drawGusty', 'drawHud'].forEach(n => { const f = R[n]; R[n] = function () { try { return f.apply(this, arguments); } catch (e) { R._errs++; throw e; } }; });
+    });
+    // HUD words for each label
+    const words = {};
+    const SC = await W(p, () => PWT.debug.world._windScale());   // u/s² for a full-strength wind on this island
+    for (const [ax, lab] of [[0, 'calm'], [0.6 * SC, 'breeze'], [0.9 * SC, 'gust']]) {
+      await W(p, ax => { PWT.debug.setWind(ax); window._txt.clear(); }, ax); await sleep(250);
+      words[lab] = await W(p, w => window._txt.has(w), C_WW[lab]);
+    }
+    check('HUD wind gauge word: Calm / Breeze / Gust! (Renderer.W_WORD)', words.calm && words.breeze && words.gust, JSON.stringify(words));
+    // the flag: calm = limp, + = blows right, − = blows left (mirrored)
+    const flag = {};
+    for (const ax of [0, 0.8, -0.8]) {
+      await W(p, ax => PWT.debug.setWind(ax), ax); await sleep(1600);   // the cloth lags ≈ 0.33 s
+      await W(p, () => { window._spr = []; }); await sleep(250);
+      flag[ax] = await W(p, () => window._spr.filter(s => /^flag/.test(s[0])));
+    }
+    check('flag hangs limp in a calm (flag_calm)', flag[0].length > 0 && flag[0].every(s => s[0] === 'flag_calm'), JSON.stringify(flag[0].slice(0, 3)));
+    check('flag blows right in a +0.8 wind (flag_0/1, not mirrored)', flag[0.8].length > 0 && flag[0.8].every(s => /flag_[01]/.test(s[0]) && s[1] > 0), JSON.stringify(flag[0.8].slice(0, 3)));
+    check('flag blows left in a −0.8 wind (mirrored)', flag[-0.8].length > 0 && flag[-0.8].every(s => /flag_[01]/.test(s[0]) && s[1] < 0), JSON.stringify(flag[-0.8].slice(0, 3)));
+    check('flag flaps (both frames drawn in a gust)', new Set(flag[0.8].map(s => s[0])).size === 2 || new Set(flag[-0.8].map(s => s[0])).size === 2);
+    // a natural change: push the clock to 1.7 s before the change and watch windWarn → wind
+    await W(p, () => { PWT.debug.setWind(0.4); window._ev = []; window._txt.clear(); window._spr = []; PWT.debug.world.wind.next = 1.7; });
+    await p.waitForFunction(() => window._ev.some(e => e.type === 'windWarn'), null, { timeout: 5000 }).catch(() => {});
+    const ww = await W(p, () => { const w = PWT.debug.world, e = window._ev.find(e => e.type === 'windWarn'); return { e, next: w.wind.next, pending: w.wind.pending && Object.assign({}, w.wind.pending), gusty: PWT.Game.renderer.gusty && Object.assign({}, PWT.Game.renderer.gusty) }; });
+    check('windWarn fires with {ax, dir, label, in: 1.5, zone}', ww.e && ww.e.in === 1.5 && typeof ww.e.ax === 'number' && [-1, 0, 1].includes(ww.e.dir) && ['calm', 'breeze', 'gust'].includes(ww.e.label) && ww.e.zone === 0, JSON.stringify(ww));
+    check('windWarn: wind.pending holds the announced wind', ww.pending && ww.e && Math.abs(ww.pending.ax - ww.e.ax) < 1e-9 && ww.pending.dir === ww.e.dir, JSON.stringify(ww.pending));
+    check('windWarn: Gusty appears (renderer.gusty with the new direction)', ww.gusty && ww.e && ww.gusty.dir === ww.e.dir, JSON.stringify(ww.gusty));
+    await sleep(500);
+    const warnTxt = await W(p, () => [...window._txt]);
+    check('HUD shows "Wind coming!" / "Calm soon" during the warning', warnTxt.includes('Wind coming!') || warnTxt.includes('Calm soon'), warnTxt.filter(t => t.length < 16).join('|'));
+    await p.waitForFunction(() => window._ev.some(e => e.type === 'wind' && !e.start), null, { timeout: 5000 }).catch(() => {});
+    const ch = await W(p, () => { const w = PWT.debug.world, a = window._ev.find(e => e.type === 'windWarn'), b = window._ev.find(e => e.type === 'wind' && !e.start); return { a, b, from: w.wind.from, ax: w.wind.ax, target: w.wind.target, pending: w.wind.pending, next: w.wind.next }; });
+    check('the change comes 1.5 s (game time) after windWarn', ch.a && ch.b && Math.abs((ch.b.t - ch.a.t) - 1.5) < 0.03, ch.a && ch.b ? (ch.b.t - ch.a.t).toFixed(3) + ' s' : JSON.stringify(ch));
+    check('the change is the announced wind (wind {start:false} = windWarn ax/dir), pending cleared', ch.a && ch.b && Math.abs(ch.b.ax - ch.a.ax) < 1e-6 && ch.b.dir === ch.a.dir && ch.pending === null && ch.next > 1.5, JSON.stringify(ch));
+    const t0 = ch.b ? ch.b.t : 0;
+    await p.waitForFunction(t => PWT.debug.world.time >= t, t0 + 0.5, { timeout: 5000, polling: 'raf' });
+    const mid = await W(p, () => ({ ax: PWT.debug.world.wind.ax, from: PWT.debug.world.wind.from, target: PWT.debug.world.wind.target, easeT: PWT.debug.world.wind.easeT }));
+    const lo = Math.min(mid.from, mid.target), hi = Math.max(mid.from, mid.target);
+    check('the new wind eases in (between old and new ≈ 0.5 s after the change)', hi - lo < 0.05 || (mid.ax > lo + 0.01 && mid.ax < hi - 0.01), JSON.stringify(mid));
+    await p.waitForFunction(t => PWT.debug.world.time >= t, t0 + 1.1, { timeout: 5000, polling: 'raf' });
+    const end = await W(p, () => ({ ax: PWT.debug.world.wind.ax, target: PWT.debug.world.wind.target }));
+    check('…and reaches it after ≈ 1 s', Math.abs(end.ax - end.target) < 1e-6, JSON.stringify(end));
+    const gs = await W(p, () => window._spr.filter(s => /^gusty/.test(s[0])).map(s => s[0]));
+    check('Gusty is drawn during the change' + (ch.a && ch.a.dir === 0 ? ' (calm: sleepy idle)' : ' (and puffs)'), gs.length > 0 && (ch.a && ch.a.dir === 0 ? true : gs.includes('gusty_puff')), [...new Set(gs)].join());
+    // force a few more warnings including a calm one: renderer never throws
+    for (let i = 0; i < 4; i++) {
+      await W(p, () => { PWT.debug.world.wind.next = 1.55; }); await sleep(400);
+      await W(p, () => PWT.debug.setSpeed(4)); await sleep(600); await W(p, () => PWT.debug.setSpeed(1));
+    }
+    check('flag / Gusty / HUD drawing never threw', (await W(p, () => PWT.Game.renderer._errs)) === 0);
+    // the island banner says the wind word
     await W(p, () => { window._txt.clear(); PWT.debug.gotoLevel(1); PWT.debug.world.serveT = -1e6; }); await sleep(700);
-    check('biome banner says "Floaty gravity!" in the meadow', await W(p, () => window._txt.has('Floaty gravity!')));
-    await close(o, 'gravity');
+    check('island banner says "' + C_ZI[1].wind + '" on Jungle Cove', await W(p, w => window._txt.has(w), C_ZI[1].wind));
+    await p.screenshot({ path: OUT + '/functional_wind.png' });
+    await close(o, 'wind warn');
+  });
+
+  await section('wind: the aim arc, coins and weather drift downwind', async () => {
+    const o = await open('mute=1&seed=7&diff=normal&autostart=1'), p = o.p;
+    await holdServe(p); await sleep(300);
+    // the preview arc bends with the wind (default args = the pending serve, and a straight-up launch)
+    const arc = await W(p, () => {
+      const w = PWT.debug.world, out = {};
+      w.paddle.vx = 0;
+      for (const ax of [0.8, -0.8, 0]) {
+        PWT.debug.setWind(ax);
+        const d = PWT.debug.world.previewArc(), s = PWT.debug.world.previewArc(0, 1.0);
+        const keep = w.bricks; w.bricks = []; let f; try { f = PWT.debug.world.previewArc(0, 1.6); } finally { w.bricks = keep; }   // no crates: the full 1.6 s flight
+        out[ax] = { d: d[d.length - 1], dn: d.length, s0: s[0], s: s[s.length - 1], f0: f[0], f: f[f.length - 1], fn: f.length };
+      }
+      return out;
+    });
+    check('previewArc() endpoint for setWind(+0.8) is downwind (right) of setWind(−0.8)', arc[0.8].d.x > arc[-0.8].d.x + 0.05, JSON.stringify([arc[0.8].d, arc[-0.8].d]));
+    check('previewArc() endpoints differ for ±0.8', Math.hypot(arc[0.8].d.x - arc[-0.8].d.x, arc[0.8].d.y - arc[-0.8].d.y) > 0.05);
+    check('a straight-up preview leans right in +0.8, left in −0.8, straight in calm (up to the first crate)', arc[0.8].s.x > arc[0.8].s0.x + 0.01 && arc[-0.8].s.x < arc[-0.8].s0.x - 0.01 && Math.abs(arc[0].s.x - arc[0].s0.x) < 1e-6, JSON.stringify(arc));
+    const lean = 0.5 * 0.8 * 1.6 * 1.6;
+    check('with no crates, a straight-up 1.6 s preview leans ax·t²/2 = ' + lean.toFixed(2) + ' u downwind', arc[0.8].fn >= 30 && Math.abs((arc[0.8].f.x - arc[0.8].f0.x) - lean) < 0.03 && Math.abs((arc[-0.8].f.x - arc[-0.8].f0.x) + lean) < 0.03, JSON.stringify([arc[0.8].f0, arc[0.8].f, arc[-0.8].f, arc[0.8].fn]));
+    // coins drift downwind (world velocity, sway excluded)
+    const coin = {};
+    for (const ax of [0.8, -0.8]) {
+      await W(p, ax => {
+        const w = PWT.debug.world; w.magnet.t = 0; w.gems = []; w.paddle.target = w.paddle.x = w.paddle.px = 1.5; w.paddle.vx = 0;
+        PWT.debug.setWind(ax); PWT.debug.drop('gem');
+        const g = w.gems[w.gems.length - 1]; g.x = g.px = 9; g.y = g.py = 7.5; g.vx = 0; g.vy = 0; window._cid = g.id;
+      }, ax);
+      const tA = await W(p, () => PWT.debug.world.time);
+      await p.waitForFunction(t => PWT.debug.world.time >= t, tA + 1.5, { timeout: 5000, polling: 'raf' });
+      coin[ax] = await W(p, () => { const w = PWT.debug.world, g = w.gems.find(g => g.id === window._cid); return g ? { x: g.x, vx: g.vx, y: g.y } : null; });
+    }
+    const K = await W(p, () => PWT.World.CONFIG.ITEM_WIND_K * 0.8 / (PWT.World.CONFIG.GEM_G / PWT.World.CONFIG.GEM_FALL));
+    check('coins drift downwind: +0.8 → vx > 0, −0.8 → vx < 0, ≈ K·ax/k (' + K.toFixed(2) + ' u/s)', coin[0.8] && coin[-0.8] && coin[0.8].vx > 0.6 * K && coin[-0.8].vx < -0.6 * K && coin[0.8].vx < 1.2 * K, JSON.stringify(coin));
+    check('coins: the +0.8 coin ends right of the −0.8 coin', coin[0.8] && coin[-0.8] && coin[0.8].x > coin[-0.8].x + 0.4, JSON.stringify(coin));
+    // weather particles drift downwind
+    const wx = {};
+    for (const ax of [0.8, -0.8]) {
+      await W(p, ax => PWT.debug.setWind(ax), ax); await sleep(2500);
+      wx[ax] = await W(p, () => { const W = PWT.debug.weather, ps = W.particles.filter(q => q.depth > 0); return { drift: W.drift, windAx: W.windAx, n: ps.length, wv: ps.reduce((a, q) => a + q.wv, 0) / Math.max(1, ps.length), k: W.k }; });
+    }
+    check('weather gets the world wind (weather.windAx = wind.ax)', Math.abs(wx[0.8].windAx - 0.8) < 1e-6 && Math.abs(wx[-0.8].windAx + 0.8) < 1e-6, JSON.stringify(wx));
+    check('weather particles drift downwind after setWind (drift and mean particle wind speed follow the sign)', wx[0.8].n > 5 && wx[0.8].drift > 100 * wx[0.8].k && wx[0.8].wv > 20 * wx[0.8].k && wx[-0.8].drift < -100 * wx[-0.8].k && wx[-0.8].wv < -20 * wx[-0.8].k, JSON.stringify(wx));
+    check('weather drift ≈ 40 px/s per 0.1 u/s² (×k)', Math.abs(wx[0.8].drift / wx[0.8].k - 320) < 40, (wx[0.8].drift / wx[0.8].k).toFixed(1));
+    await close(o, 'wind drift');
   });
 
   await section('previewArc and the real serve / release', async () => {
@@ -566,7 +703,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     });
     for (const lv of [0, 1, 2, 3]) {
       if (lv) { await W(p, lv => { PWT.debug.gotoLevel(lv); PWT.debug.world.serveT = -1e6; }, lv); await waitGameTime(p, 1.3); }
-      await still(); await sleep(150);
+      await W(p, () => PWT.debug.setWind(0)); await still(); await sleep(150);
       const pr = await prep();
       check('biome ' + lv + ': previewArc returns ≥ 5 points starting at the waiting ball', pr.n >= 5 && Math.abs(pr.pts[0].x - pr.bx) < 1e-6 && Math.abs(pr.pts[0].y - pr.by) < 1e-6, JSON.stringify({ n: pr.n, p0: pr.pts[0], bx: pr.bx, by: pr.by }));
       if (lv === 0) await p.keyboard.press('Space'); else await W(p, () => PWT.debug.serve());
@@ -574,18 +711,28 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
       const c = await compare();
       check('biome ' + lv + ': the real serve' + (lv === 0 ? ' (Space key)' : '') + ' follows the preview within 0.1 u for 0.5 s', c.cnt >= 20 && c.maxD < 0.1, JSON.stringify(c));
     }
-    // lantern-held ball: the preview is the release arc
+    // a windy serve: the preview includes the wind and the real flight follows it
+    for (const ax of [0.8, -0.8]) {
+      await W(p, () => { PWT.debug.gotoLevel(2); PWT.debug.world.serveT = -1e6; }); await waitGameTime(p, 1.3);
+      await W(p, ax => PWT.debug.setWind(ax), ax); await still(); await sleep(150);
+      await prep();
+      await W(p, () => PWT.debug.serve()); await sleep(700);
+      const c = await compare();
+      check('Windy Cliffs, setWind(' + ax + '): the real serve follows the wind-bent preview within 0.1 u for 0.5 s', c.cnt >= 20 && c.maxD < 0.1, JSON.stringify(c));
+    }
+    // compass-held ball: the preview is the release arc
     await W(p, () => { PWT.debug.gotoLevel(0); PWT.debug.world.serveT = -1e6; }); await waitGameTime(p, 1.3);
     await W(p, () => PWT.debug.serve()); await sleep(100);
     await W(p, () => { PWT.debug.giveMagnet(); const w = PWT.debug.world, b = w.ball; w.paddle.target = w.paddle.x = w.paddle.px = 8; w.paddle.vx = 0; b.x = b.px = 8.6; b.y = b.py = 2.4; b.vx = 0; b.vy = -5; });
     await p.waitForFunction(() => PWT.debug.world.ball && PWT.debug.world.ball.stuck, null, { timeout: 3000 }).catch(() => {});
     await W(p, () => { PWT.debug.world.ball.stuckT = 6; }); await still(); await sleep(150);
+    await W(p, () => PWT.debug.setWind(0.5));
     const ph = await prep();
     check('held ball: previewArc starts at the held ball', ph.n >= 5 && Math.abs(ph.pts[0].x - ph.bx) < 1e-6, JSON.stringify({ p0: ph.pts[0], bx: ph.bx }));
     await p.keyboard.press('Space'); await sleep(700);
     // a release goes through world.serve() → _release, so the serve() wrapper above sets _t0
     const c2 = await compare();
-    check('held ball: the release follows the preview within 0.1 u for 0.5 s', c2.cnt >= 20 && c2.maxD < 0.1, JSON.stringify(c2));
+    check('held ball in a 0.5 wind: the release follows the preview within 0.1 u for 0.5 s', c2.cnt >= 20 && c2.maxD < 0.1, JSON.stringify(c2));
     await close(o, 'previewArc');
   });
 
@@ -617,9 +764,9 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     const clearDrew = A.filter(a => (a.ph === 'clear' || a.ph === 'over') && a.drew).length;
     const bannerDrew = A.filter(a => a.banner && a.drew).length;
     check('aim arc drawn during serve (after the banner)', serveDrew > 5, serveDrew);
-    check('aim arc drawn while the lantern holds the ball', heldDrew > 5, heldDrew);
+    check('aim arc drawn while the compass holds the ball', heldDrew > 5, heldDrew);
     check('aim arc never drawn while the ball flies', flyDrew === 0 && A.some(a => a.ph === 'play' && !a.stuck), flyDrew);
-    check('aim arc never drawn in the biome-clear trot', clearDrew === 0 && A.some(a => a.ph === 'clear'), clearDrew + ' / clear frames ' + A.filter(a => a.ph === 'clear').length);
+    check('aim arc never drawn in the island-clear sail transition', clearDrew === 0 && A.some(a => a.ph === 'clear'), clearDrew + ' / clear frames ' + A.filter(a => a.ph === 'clear').length);
     check('aim arc hidden while the biome banner is read (first 1.2 s)', bannerDrew === 0, bannerDrew);
     await close(o, 'aim arc');
   });
@@ -637,7 +784,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     await p.click('#btnSettings'); await p.click('#setDifficulty [data-v=normal]'); await p.click('#scrSettings .btn-back');
     check('title shows the Normal best (0) after switching difficulty', (await p.textContent('#bestTitle')) === '0');
     await p.click('#btnPlay');
-    check('the run uses the chosen difficulty (normal: Cogsy narrower than on Easy)', (await W(p, () => PWT.debug.world.difficulty)) === 'normal' && (await W(p, () => PWT.debug.world.paddle.w < PWT.World.CONFIG.DIFF.easy.paddleW || PWT.debug.world.paddle.w < 3.6)));
+    check('the run uses the chosen difficulty (normal: the sail narrower than on Easy)', (await W(p, () => PWT.debug.world.difficulty)) === 'normal' && (await W(p, () => PWT.debug.world.paddle.w < PWT.World.CONFIG.DIFF.easy.paddleW || PWT.debug.world.paddle.w < 3.6)));
     await W(p, () => { PWT.debug.world.score = 50; });
     await forceGameOver(p);
     check('best_normal saved separately; best_easy untouched', await W(p, () => localStorage.getItem('pwt:best_normal') === '50' && localStorage.getItem('pwt:best_easy') === '123'));
@@ -767,18 +914,18 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     msg = await pickFile(p, SLOT.ball, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: jpg });
     const ball = await W(p, () => ({ has: PWT.Assets.hasCustom('ball'), shape: localStorage.getItem('pwt:shape_ball'), w: PWT.Assets.custom.ball && PWT.Assets.custom.ball.width, h: PWT.Assets.custom.ball && PWT.Assets.custom.ball.height }));
     check('an opaque JPEG photo → round sticker', ball.has && ball.shape === 'circle' && ball.w === ball.h, JSON.stringify(ball));
-    msg = await pickFile(p, SLOT.bg_orchard, { name: 'huge.jpg', mimeType: 'image/jpeg', buffer: huge });
-    const bg = await W(p, () => { const i = PWT.Assets.customSrc.bg_orchard; return { has: PWT.Assets.hasCustom('bg_orchard'), w: i && i.naturalWidth, h: i && i.naturalHeight, len: (localStorage.getItem('pwt:img_bg_orchard') || '').length }; });
+    msg = await pickFile(p, SLOT.bg_beach, { name: 'huge.jpg', mimeType: 'image/jpeg', buffer: huge });
+    const bg = await W(p, () => { const i = PWT.Assets.customSrc.bg_beach; return { has: PWT.Assets.hasCustom('bg_beach'), w: i && i.naturalWidth, h: i && i.naturalHeight, len: (localStorage.getItem('pwt:img_bg_beach') || '').length }; });
     check('a huge 4000×3000 background is downscaled to 1600 px and saved', bg.has && bg.w === 1600 && bg.h === 1200 && bg.len < 1.5e6, JSON.stringify(bg));
     msg = await pickFile(p, SLOT.gem, { name: 'huge2.jpg', mimeType: 'image/jpeg', buffer: huge2 });
     const star = await W(p, () => { const i = PWT.Assets.customSrc.gem; return { has: PWT.Assets.hasCustom('gem'), w: i && i.naturalWidth, h: i && i.naturalHeight }; });
     check('a huge 4000×3000 character picture is downscaled to ≤ 512 px', star.has && Math.max(star.w, star.h) === 512, JSON.stringify(star));
-    msg = await pickFile(p, SLOT.bg_meadow, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
-    check('a non-image file → friendly error, nothing saved', /picture file/i.test(msg) && !(await W(p, () => PWT.Assets.hasCustom('bg_meadow'))), msg);
-    msg = await pickFile(p, SLOT.bg_patch, { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not really a png') });
-    check('a broken image file → friendly error, nothing saved', /could not be opened/i.test(msg) && !(await W(p, () => PWT.Assets.hasCustom('bg_patch'))), msg);
+    msg = await pickFile(p, SLOT.bg_jungle, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello, not a picture') });
+    check('a non-image file → friendly error, nothing saved', /picture file/i.test(msg) && !(await W(p, () => PWT.Assets.hasCustom('bg_jungle'))), msg);
+    msg = await pickFile(p, SLOT.bg_cliffs, { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not really a png') });
+    check('a broken image file → friendly error, nothing saved', /could not be opened/i.test(msg) && !(await W(p, () => PWT.Assets.hasCustom('bg_cliffs'))), msg);
     // the other three biome backgrounds (after the error checks, which must not have saved anything there)
-    const BGCOL = { bg_meadow: '#c80000', bg_patch: '#0000c8', bg_pond: '#c800c8' };
+    const BGCOL = { bg_jungle: '#c80000', bg_cliffs: '#0000c8', bg_frost: '#c800c8' };
     for (const id of Object.keys(BGCOL)) {
       msg = await pickFile(p, SLOT[id], { name: id + '.png', mimeType: 'image/png', buffer: await makeImage(p, 1200, 700, 'image/png', BGCOL[id]) });
       check('background ' + id + ' saved', /saved/i.test(msg) && await W(p, id => PWT.Assets.hasCustom(id) && !!localStorage.getItem('pwt:img_' + id), id), msg);
@@ -791,22 +938,22 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     // reset one
     await p.locator('#slotGrid .slot').nth(SLOT.ball).locator('[data-act=reset]').click();
     check('Reset one: ball back to the original, storage keys removed', await W(p, () => !PWT.Assets.hasCustom('ball') && !localStorage.getItem('pwt:img_ball') && !localStorage.getItem('pwt:shape_ball')));
-    check('Reset one leaves the others', await W(p, () => PWT.Assets.hasCustom('hero') && PWT.Assets.hasCustom('bg_orchard') && PWT.Assets.hasCustom('gem')));
+    check('Reset one leaves the others', await W(p, () => PWT.Assets.hasCustom('hero') && PWT.Assets.hasCustom('bg_beach') && PWT.Assets.hasCustom('gem')));
     await p.locator('#slotGrid .slot').nth(SLOT.ball).locator('[data-act=pick]').evaluate(() => {});
     msg = await pickFile(p, SLOT.ball, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: jpg });
     await p.click('#scrCustom .btn-back');
     // persist across reload + show in game
     await p.reload(); await booted(p);
-    check('all 7 pictures persist after reload (Cogsy, glow-ball, firefly, 4 biome backgrounds)', await W(p, () => PWT.Assets.SLOTS.length === 7 && PWT.Assets.SLOTS.every(s => PWT.Assets.hasCustom(s.id))));
+    check('all 7 pictures persist after reload (Pip, ball, coin, 4 island backgrounds)', await W(p, () => PWT.Assets.SLOTS.length === 7 && PWT.Assets.SLOTS.every(s => PWT.Assets.hasCustom(s.id))));
     await W(p, () => { window._drawn = new Set(); const R = PWT.Game.renderer, ds = R.drawSpr; R.drawSpr = function (g, key) { window._drawn.add(key); return ds.apply(this, arguments); }; });
     await p.click('#btnPlay'); await holdServe(p);
     await sleep(500);
     const drawn = await W(p, () => [...window._drawn]);
-    check('the custom Cogsy is drawn in game (on a procedural cloud, no Cogsy art)', drawn.includes('custom:hero') && !drawn.some(k => /^pup_/.test(k)), drawn.filter(k => /hero|pup/.test(k)).join());
+    check('the custom Pip is drawn in game (no Pip art; pup_* = internal Pip keys)', drawn.includes('custom:hero') && !drawn.some(k => /^pup_/.test(k)), drawn.filter(k => /hero|pup/.test(k)).join());
     check('the custom ball is drawn in game', drawn.includes('custom:ball'), drawn.filter(k => /ball/.test(k)).join());
-    check('the custom firefly is drawn (HUD firefly counter)', drawn.includes('custom:gem'));
+    check('the custom coin is drawn (HUD coin counter)', drawn.includes('custom:gem'));
     await W(p, () => { PWT.debug.drop('gem'); window._drawn.clear(); }); await sleep(200);
-    check('the custom firefly is drawn for falling fireflies', await W(p, () => window._drawn.has('custom:gem') && ![...window._drawn].some(k => /^(gem|firefly)_\d/.test(k))));
+    check('the custom coin is drawn for falling coins', await W(p, () => window._drawn.has('custom:gem') && ![...window._drawn].some(k => /^(gem|firefly)_\d/.test(k))));
     // background pixel: our green photo with a pale veil
     const px = await W(p, () => {
       const c = document.getElementById('game'), g = c.getContext('2d');
@@ -814,9 +961,9 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
       return pts.map(([fx, fy]) => Array.from(g.getImageData(Math.round(c.width * fx), Math.round(c.height * fy), 1, 1).data));
     });
     const greenish = px.filter(([r, g, b]) => g > r + 15 && g > b + 15).length;   // under the darker photo veil (visual QA P2-7)
-    check('the custom Apple Orchard background is drawn in game', greenish >= 2, JSON.stringify(px));
+    check('the custom Palm Beach background is drawn in game', greenish >= 2, JSON.stringify(px));
     await p.screenshot({ path: OUT + '/functional_custom_ingame.png' });
-    // each biome shows its own custom background (after the trot transition)
+    // each biome shows its own custom background (after the sail transition)
     const want = { 1: ([r, g, b]) => r > g + 15 && r > b + 15, 2: ([r, g, b]) => b > r + 15 && b > g + 15, 3: ([r, g, b]) => r > g + 15 && b > g + 15 };
     for (const z of [1, 2, 3]) {
       await W(p, z => { PWT.debug.gotoLevel(z); }, z);
@@ -908,8 +1055,8 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
       } else {
         check(S.name + ' no rotate card in landscape', await isHidden(p, 'rotate'));
       }
-      // the canvas HUD (score pill + biome pill with the gravity gauge) never runs under the DOM pause / mute buttons,
-      // worst case: 5 hearts, a 6-digit score, the lantern timer, every biome name (+ round 2)
+      // the canvas HUD (score pill + island pill with the wind gauge) never runs under the DOM pause / mute buttons,
+      // worst case: 5 hearts, a 6-digit score, the compass timer, every island name (+ round 2)
       const hudFail = [], hudInfo = [];
       for (const lv of [0, 1, 2, 3, 5]) {
         const m = await W(p, lv => {
@@ -931,7 +1078,7 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
         hudInfo.push(m.lv + ':' + m.hud.join(',') + ' btnL ' + m.btnL + ' Δbricks ' + m.overBricks);
         if (m.hits.length || m.off) hudFail.push('level ' + m.lv + ': ' + (m.hits.join('; ') || 'off-screen ' + m.hud));
       }
-      check(S.name + ' HUD pills + gravity gauge clear of the pause/mute buttons (all biomes, worst case)', hudFail.length === 0, hudFail.join(' | ') + ' || ' + hudInfo.join(' | '));
+      check(S.name + ' HUD pills + wind gauge clear of the pause/mute buttons (all biomes, worst case)', hudFail.length === 0, hudFail.join(' | ') + ' || ' + hudInfo.join(' | '));
       console.log('   hud ' + S.name + ': ' + hudInfo.join(' | '));
       await W(p, () => { PWT.debug.gotoLevel(0); PWT.debug.world.serveT = -1e6; PWT.debug.world.magnet.t = 0; });
       const cv = await W(p, () => { const r = document.getElementById('game').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight, cw: document.getElementById('game').width, ch: document.getElementById('game').height }; });
@@ -984,9 +1131,34 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     check('soak: ball / score / hearts always sane', bad.length === 0, bad.slice(0, 3).join('; '));
     check('soak: the bot breaks blocks and progresses (bricks > 100 or a zone cleared)', (r.bricks + r.wb) > 100 || r.level > 0 || r.levels.some(l => l > 0), JSON.stringify(r));
     check('soak: bot runs never saved a best score', r.best.length === 0, r.best.join());
-    check('soak: the bot catches fireflies and uses lanterns', r.gems + r.wst.gems > 0 && r.magnets + r.wst.magnets > 0, JSON.stringify({ gems: r.gems + r.wst.gems, magnets: r.magnets + r.wst.magnets, catches: r.catches + r.wst.catches }));
+    check('soak: the bot catches coins and uses compasses', r.gems + r.wst.gems > 0 && r.magnets + r.wst.magnets > 0, JSON.stringify({ gems: r.gems + r.wst.gems, magnets: r.magnets + r.wst.magnets, catches: r.catches + r.wst.catches }));
     await p.screenshot({ path: OUT + '/functional_soak.png' });
     await close(o, 'soak');
+  });
+
+  // ------------------------------------------------------------------ player-facing text: no words from the farm game
+  await section('player-facing text has no farm-game words', async () => {
+    const OLD = /cogsy|firefl|lantern|gravity|farm|orchard|meadow|pumpkin|duck pond|dandelion|trot|glow-ball|glow ball|hay-net|bounce-mat|robot pup/i;
+    const strip = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+    const hits = [];
+    const html = fs.readFileSync(path.join(ROOT, 'game/index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
+    html.split('\n').forEach((l, i) => { if (OLD.test(l)) hits.push('index.html:' + (i + 1) + ' ' + l.trim().slice(0, 80)); });
+    const man = fs.readFileSync(path.join(ROOT, 'game/manifest.webmanifest'), 'utf8');
+    if (OLD.test(man)) hits.push('manifest.webmanifest: ' + man.match(OLD)[0]);
+    for (const f of fs.readdirSync(path.join(ROOT, 'game/js')).filter(f => f.endsWith('.js'))) {
+      const src = fs.readFileSync(path.join(ROOT, 'game/js', f), 'utf8').split('\n');
+      src.forEach((line, i) => {
+        const code = strip(line);
+        for (const m of code.matchAll(/'([^'\\]|\\.)*'|"([^"\\]|\\.)*"|`([^`\\]|\\.)*`/g)) if (OLD.test(m[0])) hits.push(f + ':' + (i + 1) + ' ' + m[0].slice(0, 80));
+      });
+    }
+    check('no farm-game words in index.html, manifest or JS string literals', hits.length === 0, hits.join(' | '));
+    // and on screen: the game-over medal line for a run that cleared nothing
+    const o = await open('mute=1&seed=7'), p = o.p;
+    await p.click('#btnPlay'); await forceGameOver(p);
+    const shown = await W(p, () => document.getElementById('scrOver').innerText + ' ' + document.getElementById('scrHow').innerText + ' ' + document.getElementById('scrTitle').innerText);
+    check('game over / how to play / title text on screen has no farm-game words', !OLD.test(shown), (shown.match(new RegExp('.{0,30}(' + OLD.source + ').{0,20}', 'i')) || [''])[0]);
+    await close(o, 'text');
   });
 
   // ------------------------------------------------------------------ Windows wrapper (static review)
@@ -994,11 +1166,14 @@ const SLOT = { hero: 0, ball: 1, gem: 2, bg_orchard: 3, bg_meadow: 4, bg_patch: 
     const go = fs.readFileSync(path.join(ROOT, 'app/main.go'), 'utf8');
     const js = ['storage.js', 'main.js'].map(f => fs.readFileSync(path.join(ROOT, 'game/js', f), 'utf8')).join('\n');
     const bound = [...go.matchAll(/w\.Bind\("(\w+)"/g)].map(m => m[1]).sort();
-    const used = [...new Set([...js.matchAll(/window\.(cf[A-Z]\w+)/g)].map(m => m[1]))].sort();
+    const js2 = ['storage.js', 'main.js', 'ui.js'].map(f => fs.readFileSync(path.join(ROOT, 'game/js', f), 'utf8')).join('\n');
+    const used = [...new Set([...js2.matchAll(/window\.(pw[A-Z]\w+)/g)].map(m => m[1]))].sort();
     check('Go binds every bridge the game calls (' + used.join(', ') + ')', used.every(n => bound.includes(n)), 'bound ' + bound.join() + ' used ' + used.join());
     check('bridge set is exactly pwStoreAll/pwStoreSet/pwStoreDel/pwFullscreen/pwQuit', bound.join() === 'pwFullscreen,pwQuit,pwStoreAll,pwStoreDel,pwStoreSet', bound.join());
     check('server listens on loopback only', /net\.Listen\("tcp", "127\.0\.0\.1:"/.test(go) && !/0\.0\.0\.0/.test(go));
-    check('port fallback: fixed ports, then any free port', /"50013"/.test(go) && /127\.0\.0\.1:0/.test(go));
+    check('the game calls exactly the 5 bridge functions', used.join() === 'pwFullscreen,pwQuit,pwStoreAll,pwStoreDel,pwStoreSet', used.join());
+    check('port fallback: 50013, 50023, 50033, 50043 in order, then any free port', /\[\]string\{"50013", "50023", "50033", "50043"\}/.test(go) && /127\.0\.0\.1:0/.test(go));
+    check('window title / data folder / single-instance name are the new game', /Title:\s+"Pip's Windy Treasure"/.test(go) && /PipsWindyTreasure/.test(go) && !/cogsy|firefly|farm/i.test(go));
     check('storage keys are validated before touching the disk (Set/Del)', /func \(s \*store\) Set[\s\S]{0,80}keyRe\.MatchString/.test(go) && /func \(s \*store\) Del[\s\S]{0,80}keyRe\.MatchString/.test(go));
     const keyRe = /^[a-zA-Z0-9_\-]{1,64}$/;
     const keys = [...allKeys];
