@@ -1,0 +1,54 @@
+{
+  "orchard": {
+    "skyTop": "#6aa9d8",
+    "skyBottom": "#d9ecdc",
+    "ink": "#24384c",
+    "bar": "#f6fbff",
+    "glow": "#ffd86a",
+    "ground": "#6e9a48",
+    "ground2": "#56793a",
+    "frame": "#a8774a",
+    "frameDark": "#6e4a2c",
+    "frameLight": "#d2a874",
+    "hover": "#fff1a6"
+  },
+  "burrow": {
+    "skyTop": "#6e4c34",
+    "skyBottom": "#5a3c28",
+    "ink": "#3e2616",
+    "bar": "#fff4e4",
+    "glow": "#ffb45c",
+    "ground": "#5c3f2a",
+    "ground2": "#46301f",
+    "frame": "#9a7048",
+    "frameDark": "#5e4028",
+    "frameLight": "#c49a6c",
+    "hover": "#ffe3a0"
+  },
+  "cellar": {
+    "skyTop": "#4a3324",
+    "skyBottom": "#5e5046",
+    "ink": "#3c2618",
+    "bar": "#fff2de",
+    "glow": "#ffc46a",
+    "ground": "#6a5c50",
+    "ground2": "#4e433a",
+    "frame": "#8e8478",
+    "frameDark": "#5a5048",
+    "frameLight": "#b8ad9e",
+    "hover": "#ffdc8c"
+  },
+  "grotto": {
+    "skyTop": "#1c1838",
+    "skyBottom": "#1f4a52",
+    "ink": "#22264a",
+    "bar": "#eef5ff",
+    "glow": "#7ff2dc",
+    "ground": "#2e4a4c",
+    "ground2": "#223638",
+    "frame": "#5c5488",
+    "frameDark": "#363058",
+    "frameLight": "#8a82b8",
+    "hover": "#a4fbe6"
+  }
+}

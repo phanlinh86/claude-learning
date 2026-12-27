@@ -1,0 +1,16 @@
+{
+  "name": "Drizzle's Deep Orchard",
+  "short_name": "Deep Orchard",
+  "description": "Plant three of the same together with Drizzle the cloud sprite and grow a magic orchard deeper and deeper under the farm!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#4a7a3a",
+  "theme_color": "#4a7a3a",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
