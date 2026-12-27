@@ -1,0 +1,16 @@
+{
+  "name": "Lulu's Toy Box Puzzle · Gấu Lulu Ghép Tranh Đồ Chơi",
+  "short_name": "Lulu Toy Box",
+  "description": "Jigsaw learning game with Lulu the little teddy bear in her toy room: the toy chest pops the wooden pieces out; fit each one into its hole. English and Vietnamese voice.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#F6EBDC",
+  "theme_color": "#E9C9A0",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

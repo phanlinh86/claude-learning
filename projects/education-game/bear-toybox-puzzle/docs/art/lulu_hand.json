@@ -1,0 +1,300 @@
+{
+ "_about": "Lulu (teddy bear girl) per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). paw = the active paw (cheer / ooh: the raised near paw; wave / point / oops / full_wave: the raised far paw; think: the paw on the chin; else the near paw resting on the tummy); mouth = mouth centre (hooray lines start here); hatTop = y of the top of the head (ears / crown; speech-bubble tail / stars over the head); eye = near eye centre; nightcap = where characters/nightcap.svg (200 x 180, band centre anchor (100,150)) goes in the night mood: put its band centre at (x, y), draw the whole 200-wide sprite w px wide (scale w/200), rotated rot DEGREES about the band centre, drawn IN FRONT of Lulu. It follows the head, so x / y / rot differ a little per frame (idle values are the default). bbox = measured opaque box (added by tools/lulu_sheet.js).",
+ "idle": {
+  "paw": [
+   135,
+   245
+  ],
+  "mouth": [
+   187,
+   150
+  ],
+  "hatTop": 40,
+  "eye": [
+   138,
+   116
+  ],
+  "nightcap": {
+   "x": 160,
+   "y": 72,
+   "w": 150,
+   "rot": 0
+  },
+  "bbox": [
+   65,
+   35,
+   243,
+   297
+  ]
+ },
+ "blink": {
+  "paw": [
+   135,
+   245
+  ],
+  "mouth": [
+   187,
+   150
+  ],
+  "hatTop": 40,
+  "eye": [
+   138,
+   116
+  ],
+  "nightcap": {
+   "x": 160,
+   "y": 72,
+   "w": 150,
+   "rot": 0
+  },
+  "bbox": [
+   65,
+   35,
+   243,
+   297
+  ]
+ },
+ "talk": {
+  "paw": [
+   135,
+   245
+  ],
+  "mouth": [
+   187,
+   150
+  ],
+  "hatTop": 40,
+  "eye": [
+   138,
+   116
+  ],
+  "nightcap": {
+   "x": 160,
+   "y": 72,
+   "w": 150,
+   "rot": 0
+  },
+  "bbox": [
+   65,
+   35,
+   243,
+   297
+  ]
+ },
+ "happy": {
+  "paw": [
+   135,
+   245
+  ],
+  "mouth": [
+   189,
+   145
+  ],
+  "hatTop": 34,
+  "eye": [
+   138,
+   114
+  ],
+  "nightcap": {
+   "x": 157.8,
+   "y": 68.8,
+   "w": 150,
+   "rot": -3
+  },
+  "bbox": [
+   63,
+   29,
+   243,
+   297
+  ]
+ },
+ "cheer": {
+  "paw": [
+   73,
+   144
+  ],
+  "mouth": [
+   189,
+   145
+  ],
+  "hatTop": 34,
+  "eye": [
+   138,
+   114
+  ],
+  "nightcap": {
+   "x": 157.8,
+   "y": 68.8,
+   "w": 150,
+   "rot": -3
+  },
+  "bbox": [
+   41,
+   29,
+   281,
+   297
+  ]
+ },
+ "think": {
+  "paw": [
+   178,
+   180
+  ],
+  "mouth": [
+   189,
+   146
+  ],
+  "hatTop": 33,
+  "eye": [
+   135,
+   121
+  ],
+  "nightcap": {
+   "x": 148.6,
+   "y": 73.9,
+   "w": 150,
+   "rot": -10
+  },
+  "bbox": [
+   54,
+   28,
+   238,
+   297
+  ]
+ },
+ "oops": {
+  "paw": [
+   243,
+   176
+  ],
+  "mouth": [
+   178,
+   155
+  ],
+  "hatTop": 37,
+  "eye": [
+   134,
+   114
+  ],
+  "nightcap": {
+   "x": 161.8,
+   "y": 74,
+   "w": 150,
+   "rot": 8
+  },
+  "bbox": [
+   64,
+   32,
+   263,
+   297
+  ]
+ },
+ "wave": {
+  "paw": [
+   253,
+   126
+  ],
+  "mouth": [
+   188,
+   149
+  ],
+  "hatTop": 38,
+  "eye": [
+   138,
+   117
+  ],
+  "nightcap": {
+   "x": 158.5,
+   "y": 71.9,
+   "w": 150,
+   "rot": -2
+  },
+  "bbox": [
+   64,
+   33,
+   285,
+   297
+  ]
+ },
+ "point": {
+  "paw": [
+   257,
+   159
+  ],
+  "mouth": [
+   191,
+   149
+  ],
+  "hatTop": 34,
+  "eye": [
+   146,
+   110
+  ],
+  "nightcap": {
+   "x": 172.4,
+   "y": 68.6,
+   "w": 150,
+   "rot": 6
+  },
+  "bbox": [
+   72,
+   29,
+   277,
+   297
+  ]
+ },
+ "ooh": {
+  "paw": [
+   76,
+   177
+  ],
+  "mouth": [
+   189,
+   145
+  ],
+  "hatTop": 33,
+  "eye": [
+   138,
+   114
+  ],
+  "nightcap": {
+   "x": 157.1,
+   "y": 68.8,
+   "w": 150,
+   "rot": -4
+  },
+  "bbox": [
+   55,
+   29,
+   280,
+   297
+  ]
+ },
+ "full_wave": {
+  "paw": [
+   253,
+   126
+  ],
+  "mouth": [
+   188,
+   149
+  ],
+  "hatTop": 38,
+  "eye": [
+   138,
+   117
+  ],
+  "nightcap": {
+   "x": 158.5,
+   "y": 71.9,
+   "w": 150,
+   "rot": -2
+  },
+  "bbox": [
+   20,
+   33,
+   285,
+   297
+  ]
+ }
+}
