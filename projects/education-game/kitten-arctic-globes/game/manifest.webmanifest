@@ -1,0 +1,29 @@
+{
+  "name": "Yuki's Snow Globes · Mèo Yuki Tìm Đôi Quả Cầu Tuyết",
+  "short_name": "Snow Globes",
+  "description": "Tap the snow globes on the ice wall with Yuki the little kitten and find matching pairs: colours, shapes, numbers, arctic friends and their homes. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#BFE3F5",
+  "theme_color": "#BFE3F5",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
