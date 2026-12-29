@@ -1,7 +1,7 @@
-/* Coco's Star Camp — OD.Input: one-finger TAP + DRAW input + kid-proofing + parent hold-gate.
+/* Coco's Oasis Dots — OD.Input: one-finger TAP + DRAW input + kid-proofing + parent hold-gate.
  *
- * The child joins star dots: TAP the next star, or put a finger on the pen star (where Glim glows) and DRAW a star-thread
- * to it (the world resolves a dot as soon as the finger enters its hit circle); also taps Coco / the owl / the squirrel
+ * The child joins pebble dots: TAP the next pebble, or put a finger on the pen drop (where Zip the dragonfly hovers) and DRAW
+ * a water stream to it (the world resolves a dot as soon as the finger enters its hit circle); also taps Coco / the hoopoe / the jerboa
  * (internal ids `pigeon` / `bug`).
  * Tap vs drag is decided by OD.World (its own distance / time check: < 24 px move = tap, > 18 px from the pen dot =
  * drag, DESIGN §5.2). This module only guarantees ONE active finger whose whole life reaches the world, in order,
@@ -15,7 +15,7 @@
  *     (pointer capture; without capture the window listeners deliver it, exactly once);
  *   - `cancel()`        INSTEAD of up() when the touch is taken away: pointercancel (iOS system gesture, Control Centre,
  *     a call, a scroll takeover), lost capture while down, window blur, page hidden, detach.cancel() (main: resize /
- *     rotation / pause). main maps it to world.cancelDrag() — the live star-thread retracts, never a mistake.
+ *     rotation / pause). main maps it to world.cancelDrag() — the live water stream retracts, never a mistake.
  *   Order per finger: down, move*, then exactly one of up / cancel. Nothing arrives after it.
  *
  *   const detach = OD.Input.attach(canvas, {

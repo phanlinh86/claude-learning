@@ -6,14 +6,14 @@
   const D = 'assets/default/';
   const files = {};
   ['idle', 'blink', 'talk', 'happy', 'cheer', 'think', 'oops', 'wave', 'paint', 'point', 'full_wave'].forEach(f => { files['coco_' + f] = D + 'characters/coco_' + f + '.svg'; });
-  // internal ids stay (pigeon / ladybug); the art is the owl and the squirrel (DESIGN §0)
-  Object.entries({ pigeon: 'owl', pigeon_happy: 'owl_happy', ladybug: 'squirrel', ladybug_fly: 'squirrel_jump' })
+  // internal ids stay (pigeon / ladybug); the art is the hoopoe and the jerboa (DESIGN §00)
+  Object.entries({ pigeon: 'hoopoe', pigeon_happy: 'hoopoe_happy', ladybug: 'jerboa', ladybug_fly: 'jerboa_jump' })
     .forEach(([id, f]) => { files[id] = D + 'characters/' + f + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
   ['spring', 'summer', 'autumn', 'winter'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
   ['sun', 'moon', 'cloud_a', 'cloud_b', 'glow'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });
   // particles (Weather.SPRITES); the weather's 'star' sprite is stored as 'pstar' (the HUD star is 'star')
-  ['bubble', 'mote', 'petal', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'firefly', 'feather', 'dot', 'splash', 'puff', 'confetti_a', 'confetti_b', 'dust']
+  ['bubble', 'mote', 'petal', 'leaf_a', 'leaf_b', 'sparkle', 'star', 'butterfly', 'snowflake', 'wisp', 'feather', 'dot', 'splash', 'puff', 'confetti_a', 'confetti_b', 'dust']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 
   function loadImage(src) {

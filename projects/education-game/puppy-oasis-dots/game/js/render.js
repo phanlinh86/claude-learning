@@ -1,6 +1,6 @@
 /* OD.Renderer (Coco's Chalk Dots) — draws the café street on one canvas: the sky gradient (ambient colours that crossfade by
  * time of day), stars, sun / moon, clouds, far skyline / mid café terrace / cobbled sidewalk (tools/env_scenes.js recipe),
- * night lamp glows; then the star map on its poles (OD.SandArt.drawBoard), Coco the baby fox in front of its poles (mood
+ * night lamp glows; then the tile wall on its pillars (OD.SandArt.drawBoard), Coco the puppy in front of its pillars (mood
  * frames, blink, talk flaps, a gentle bob), the previous outline (ghost) + the sponge wipe, the chalk lines, the live /
  * retracting finger line, the dots (OD.SandArt.drawDot), the full-colour picture blooming in (SandArt.drawReveal) and
  * coming alive with the w.pic transform, the ladybug, the pigeon, the chalk stick (in Coco's paw or on the board), the hint
@@ -16,8 +16,8 @@
   const easeOutBack = t => { const c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   const CONF = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#8E44AD', '#FF8FC0'];
   const MOODS = ['spring', 'summer', 'autumn', 'winter'];
-  const ROAD = { spring: '#8F8D8F', summer: '#8C8A8F', autumn: '#A08A86', winter: '#4E5472' };   // tools/art_env.js
-  const SKY = { spring: ['#CFE8EE', '#FFF1D9'], summer: ['#86C9EC', '#DDF2FA'], autumn: ['#F3A27E', '#FFE0AE'], winter: ['#1D2550', '#3E4A7C'] };   // DESIGN §0 camp skies
+  const ROAD = { spring: '#E1C493', summer: '#DEBF8A', autumn: '#E1BB86', winter: '#746D71' };   // tools/art_env.js
+  const SKY = { spring: ['#CDEBF0', '#FFF2D8'], summer: ['#7CC6EE', '#E3F4FB'], autumn: ['#F2B27E', '#FFE6B8'], winter: ['#24305E', '#5A6894'] };   // DESIGN §00 oasis skies
   const SUN_POS = { spring: { fx: 0.16, fy: 0.34 }, summer: { fx: 0.53, fy: 0.13 }, autumn: { fx: 0.89, fy: 0.38 }, winter: { fx: 0.53, fy: 0.16 } };   // noon / winter: in the gap between the bubble and the HUD
   const SUN_POS_PORT = { spring: { fx: 0.2, top: 60 }, summer: { fx: 0.2, top: 58 }, autumn: { fx: 0.44, top: 58 }, winter: { fx: 0.2, top: 60 } };
   const CLOUD_ALPHA = { spring: 0.75, summer: 1, autumn: 0.6, winter: 0 };
@@ -72,12 +72,11 @@
       const p = SUN_POS_PORT[m]; return { x: p.fx * W, y: p.top != null ? p.top : wallY - p.dy, s: sz };
     };
     const lamps = (Wd = W) => {
-      const out = [], LAMPS = [{ x: 330, y: 258 }, { x: 40, y: 214 }, { x: 925, y: 214 }];   // camp glows: campfire + 2 lanterns (= art_env.js MID_LAMPS)
+      const out = [], LAMPS = [{ x: 150, y: 262 }, { x: 40, y: 214 }, { x: 292, y: 214 }];   // oasis glows: tent door + tent lantern + well lantern (= art_env.js)
       for (const tx of tileXs(mid.x0, mid.w, Wd)) for (const l of LAMPS) { const x = tx + l.x * km; if (x > -100 && x < Wd + 100) out.push({ x, y: mid.y + l.y * km }); }
       return out;
     };
-    const campfire = (Wd = W) => { const l = lamps(Wd).filter((p, i) => i % 3 === 0 && p.x > 40 && p.x < Wd - 40); return l.length ? l[0] : null; };
-    return { portrait, wallY, sandY: wallY, band, far, mid, ground, cloudK, clouds, sun, lamps, campfire };
+    return { portrait, wallY, sandY: wallY, band, far, mid, ground, cloudK, clouds, sun, lamps };
   }
   /** x positions to tile a layer of width tw whose reference tile starts at x0 so that [0, W) is covered. */
   function tileXs(x0, tw, W) { const out = []; let x = x0 - Math.ceil((x0 + 0.01) / tw) * tw; for (; x < W; x += tw) out.push(x); return out; }
@@ -159,7 +158,7 @@
       const lil = clamp(amb.skyLilac || 0, 0, 1);
       if (lil > 0.01) {
         const lg = g.createLinearGradient(0, 0, 0, E.wallY * 0.45);
-        lg.addColorStop(0, `rgba(181,143,196,${0.55 * lil})`); lg.addColorStop(1, 'rgba(181,143,196,0)');
+        lg.addColorStop(0, `rgba(198,160,200,${0.55 * lil})`); lg.addColorStop(1, 'rgba(198,160,200,0)');
         g.fillStyle = lg; g.fillRect(0, 0, W, E.wallY * 0.45);
       }
       // stars (night)
@@ -195,7 +194,7 @@
         g.restore();
       };
       if (from !== to && mix < 1) { stack(from, 1); stack(to, mix); } else stack(to, 1);
-      // camp glows at sunset / night (campfire + lanterns)
+      // oasis glows in winter (tent door + lanterns)
       const la = clamp(amb.lamps || 0, 0, 1);
       if (la > 0.02 && OD.Assets.has('glow')) {
         const km = E.mid.k, py = E.wallY + 0.35 * (this._L.groundY - E.wallY);
@@ -217,12 +216,12 @@
       const night = clamp(this._amb.lamps || 0, 0, 1);
       const box = this._box(L);
       const wipe = clamp(ip(w, 'wipe', a) == null ? 1 : ip(w, 'wipe', a), 0, 1);
-      // the star map sways a little on its ropes when a thread lands / the shape closes (w.sway, radians, ≤ 0.02)
+      // the tile wall barely moves when a thread lands / the shape closes (w.sway, radians, ≤ 0.02)
       const sw = ip(w, 'sway', a) || 0, piv = sw && w.swayPivot ? w.swayPivot() : null;
       const swayOn = () => { if (piv) { g.translate(piv.x, piv.y); g.rotate(sw); g.translate(-piv.x, -piv.y); } };
       this._swayOn = swayOn;
-      // 1. the star map: felt banner on two staked poles (lanterns lit at night)
-      if (CA) { g.save(); swayOn(); try { CA.drawBoard(g, box, { groundY: L.groundY, night, glow: w.canvasGlow || 0, time: this.time }); } catch (e) { /* skip */ } g.restore(); }
+      // 1. the tile wall: teal tiles in a sandstone arch on two pillars (lantern lit in winter)
+      if (CA) { g.save(); swayOn(); try { CA.drawBoard(g, box, { groundY: L.groundY, night, season: (this._amb && this._amb.mood) || 'summer', glow: w.canvasGlow || 0, time: this.time }); } catch (e) { /* skip */ } g.restore(); }
       // 2. Coco in front of the board legs
       this._coco(w.coco, w.coco && w.coco.mood, L.coco);
       // 3. the board's content in picture px (board transform)
@@ -379,9 +378,10 @@
       }
       if (rot) g.rotate(rot);
       g.scale((b.dir || 1) < 0 ? -1 : 1, 1);
-      if (fly) g.scale(1 + 0.04 * Math.sin(this.time * 110), 1 - 0.04 * Math.sin(this.time * 110));   // the buzz
+      const sq = clamp(ip(b, 'sq', a) || 1, 0.5, 1.5);   // the hop gait: squash on landing, stretch at take-off (about the feet)
+      if (sq !== 1) { g.translate(0, h / 2); g.scale(1 / Math.sqrt(sq), sq); g.translate(0, -h / 2); }
       const night = clamp((this._amb && this._amb.moon) || 0, 0, 1);
-      if (night > 0.02) {   // at night a soft cream rim-light so the brown squirrel reads on the navy sky
+      if (night > 0.02) {   // at night a soft cream rim-light so the sandy jerboa reads on the winter sky
         const rg = g.createRadialGradient(0, 0, size * 0.18, 0, 0, size * 0.62);
         rg.addColorStop(0, `rgba(255,240,210,${(0.6 * night).toFixed(3)})`); rg.addColorStop(0.6, `rgba(255,240,210,${(0.3 * night).toFixed(3)})`); rg.addColorStop(1, 'rgba(255,240,210,0)');
         g.fillStyle = rg; g.beginPath(); g.ellipse(0, 0, size * 0.62, h * 0.62, 0, 0, TAU); g.fill();
@@ -403,7 +403,7 @@
     /* ---------- title: Coco waving beside a chalkboard with a finished chalk star, the café street at sunset ---------- */
     _starBoard(box) {   // a small A-frame board (box = inner area, screen px) with a connected, coloured chalk star
       const g = this.g, CA = OD.SandArt; if (!CA) return;
-      try { CA.drawBoard(g, box, { groundY: box.groundY, winter: 0, time: this.time }); } catch (e) { return; }
+      try { CA.drawBoard(g, box, { groundY: box.groundY, winter: 0, season: 'autumn', time: this.time }); } catch (e) { return; }
       const s = box.w / 600, pts = [];
       for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 66 : 158; pts.push([300 + Math.cos(an) * r, 214 + Math.sin(an) * r]); }
       g.save(); g.translate(box.x, box.y); g.scale(s, s);
@@ -516,7 +516,7 @@
       const s = easeOutBack(clamp(k, 0, 1));
       const bw = Math.min(620, W - 80), bh = 170, cx = W / 2, cy = H * (H > W ? 0.4 : 0.42);
       g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha = clamp(k * 1.5, 0, 1);
-      // a little felt star-map plaque: wood rim, indigo felt with a cream running stitch
+      // a little tile plaque: sandstone rim, teal tiles
       g.fillStyle = 'rgba(30,24,18,.3)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 9, bw, bh, 26); g.fill();
       g.fillStyle = '#B9824F'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 26); g.fill();
       g.lineWidth = 3; g.strokeStyle = '#6E4424'; g.stroke();

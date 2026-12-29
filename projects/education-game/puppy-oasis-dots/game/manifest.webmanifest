@@ -1,13 +1,13 @@
 {
-  "name": "Coco's Star Camp · Cáo Coco Nối Sao Trên Núi",
-  "short_name": "Coco's Stars",
-  "description": "Join the stars with Coco the baby fox at a mountain camp: colours, shapes, counting, letters, forest animals. English & Vietnamese.",
+  "name": "Coco's Oasis Dots · Cún Coco Nối Chấm Ốc Đảo",
+  "short_name": "Coco's Dots",
+  "description": "Join the pebbles with Coco the puppy at a desert oasis: colours, shapes, counting, letters, desert animals. English & Vietnamese.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#28305C",
-  "theme_color": "#28305C",
+  "background_color": "#1F4F5B",
+  "theme_color": "#1F4F5B",
   "icons": [
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

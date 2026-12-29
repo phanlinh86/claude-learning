@@ -1,4 +1,4 @@
-/* Coco's Star Camp — OD.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
+/* Coco's Oasis Dots — OD.Bot (autoplay for tests / demo / ?bot=1; DESIGN §5.4)
  *
  *   const bot = new OD.Bot(world, { skill: 0.8, seed: 1, drawRate: 0.3 });
  *   bot.step(dt);        // call every frame BEFORE world.update(dt) (same dt)

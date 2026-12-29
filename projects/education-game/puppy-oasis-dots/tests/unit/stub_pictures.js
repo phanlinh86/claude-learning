@@ -3,7 +3,7 @@
 (function (OD) {
   'use strict';
   OD.SHAPES = OD.SHAPES || ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  OD.OASIS_ANIMALS = OD.OASIS_ANIMALS || ['fish', 'crab', 'octopus', 'starfish', 'jellyfish', 'seahorse', 'whale', 'dolphin'];
+  OD.OASIS_ANIMALS = OD.OASIS_ANIMALS || ['camel', 'fennec', 'lizard', 'tortoise', 'meerkat', 'frog', 'duck', 'bird'];
   OD.PART_NAMES = OD.PART_NAMES || ['body', 'tail', 'fin', 'hull', 'sail', 'flag', 'shell', 'claws', 'legs'];
 
   function ell(cx, cy, rx, ry) { return { type: 'ellipse', cx: cx, cy: cy, rx: rx, ry: ry }; }

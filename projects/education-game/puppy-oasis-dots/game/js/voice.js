@@ -1,4 +1,4 @@
-/* Coco's Star Camp — OD.Voice: Coco the baby fox talks (Web Speech TTS) and listens (SpeechRecognition).
+/* Coco's Oasis Dots — OD.Voice: Coco the little puppy talks (Web Speech TTS) and listens (SpeechRecognition).
  *
  *   OD.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
  *   OD.Voice.unlock()                     call inside the FIRST touchend/click (iOS + Chrome need a gesture)
@@ -9,7 +9,7 @@
  *   OD.Voice.onVoicesChanged(fn) → off()   fn() runs whenever the voice list changes (iOS fills it late)
  *   OD.Voice.log  — every line Coco said (also when muted): { t, lang, text }; mirrored to OD.debug.voiceLog
  *   OD.Voice.spoken(lang, text) → the text actually sent to TTS (I18N.speech: letter names, + − =); pure, unit-tested
- *     "Coco" is spoken as written in English; Vietnamese voices get "Ki Cô" and "Gờ Lim" for Glim (I18N.speech).
+ *     "Coco" is spoken as written in English; Vietnamese voices get "Cô Cô", "Díp" for Zip and "mia-cát" (I18N.speech).
  *   OD.Voice.RATE / OD.Voice.PITCH  → 0.9 / 1.2 (Coco's voice; per line overridable with opts.rate / opts.pitch)
  *   OD.Voice.setVolume(0..1)    → utterance volume (follows the game's volume setting)
  *
@@ -42,7 +42,7 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Coco is a cheerful baby fox: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
+  // Coco is a cheerful little puppy: pitch 1.2 (young, bright and warm without going squeaky — iOS voices
   // above ~1.3 start to sound robotic) and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85 Vietnamese tones smear.
   var RATE = 0.9, PITCH = 1.2, MAXQ = 2, STALE_MS = 5000;
 

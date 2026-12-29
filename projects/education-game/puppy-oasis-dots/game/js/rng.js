@@ -1,4 +1,4 @@
-/* Coco's Star Camp — OD.RNG (seeded mulberry32, same style as the sister games)
+/* Coco's Oasis Dots — OD.RNG (seeded mulberry32, same style as the sister games)
  * Same seed => same sequence on every platform; this is what makes OD.World,
  * OD.Content, OD.Weather and OD.Bot deterministic.
  *

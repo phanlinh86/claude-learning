@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Coco's Star Camp — headless unit tests for rng / content / world / weather / bot (+ the real pictures.js, or the stub).
+// Coco's Oasis Dots — headless unit tests for rng / content / world / weather / bot (+ the real pictures.js, or the stub).
 // Run from the game folder:   node tests/unit/run.js [name part]      (exit 1 on any failure)
 // (tests/unit/i18n_voice.test.js and tests/unit/pictures.test.js are the voice engineer's / artist's suites.)
 'use strict';
@@ -24,9 +24,9 @@ const AGE_TOPICS = { 3: ['colors', 'shapes', 'size', 'animals'], 4: ['colors', '
   5: ['shapes', 'count', 'letters', 'animals'], 6: ['lower', 'initial', 'add', 'count'], 7: ['initial', 'add', 'sub', 'oddeven'] };
 const CLASH = [['blue', 'purple'], ['red', 'green'], ['yellow', 'orange'], ['green', 'orange']];
 const HEX = { red: '#E84A4A', blue: '#3C8DE8', yellow: '#FFD23F', green: '#4CC26B', orange: '#FF9A2E', purple: '#8E44AD', pink: '#FF8FC0' };
-const SKY = { spring: ['#CFE8EE', '#FFF1D9'], summer: ['#86C9EC', '#DDF2FA'], autumn: ['#F3A27E', '#FFE0AE'], winter: ['#1D2550', '#3E4A7C'] };   // DESIGN §0
+const SKY = { spring: ['#CDEBF0', '#FFF2D8'], summer: ['#7CC6EE', '#E3F4FB'], autumn: ['#F2B27E', '#FFE6B8'], winter: ['#24305E', '#5A6894'] };   // DESIGN §00
 const ALIVE = ['drive', 'hop', 'fly', 'float', 'glow'];
-const PARTICLES = ['mote', 'sparkle', 'petal', 'leaf_a', 'leaf_b', 'star', 'firefly', 'feather', 'dot', 'splash', 'puff', 'confetti_a', 'confetti_b', 'dust'];
+const PARTICLES = ['mote', 'sparkle', 'petal', 'leaf_a', 'leaf_b', 'star', 'butterfly', 'snowflake', 'wisp', 'feather', 'dot', 'splash', 'puff', 'confetti_a', 'confetti_b', 'dust'];
 const SEQ = ['count', 'letters'];
 const ICON_KINDS = ['blob', 'shape', 'animal', 'number', 'letter', 'dots', 'size'];
 const VIEWPORTS = [
@@ -116,9 +116,11 @@ function crosses(a, b, c, d) {
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
 }
 const parity = n => (n % 2 ? 'odd' : 'even');
-const WORDS = { en: { bear: 'bear', owl: 'owl', deer: 'deer', bird: 'bird', duck: 'duck', rabbit: 'rabbit', squirrel: 'squirrel', frog: 'frog' },
-  vi: { bear: 'gấu', owl: 'cú', deer: 'nai', bird: 'chim', duck: 'vịt', rabbit: 'thỏ', squirrel: 'sóc', frog: 'ếch' } };
-const initial = (a, lang) => WORDS[lang][a].normalize('NFD').charAt(0).toUpperCase();
+const WORDS = { en: { camel: 'camel', fennec: 'fennec fox', lizard: 'lizard', tortoise: 'tortoise', meerkat: 'meerkat', frog: 'frog', duck: 'duck', bird: 'bird' },
+  vi: { camel: 'lạc đà', fennec: 'cáo sa mạc', lizard: 'thằn lằn', tortoise: 'rùa', meerkat: 'cầy meerkat', frog: 'ếch', duck: 'vịt', bird: 'chim' } };
+const INITIALS = { en: { camel: 'C', fennec: 'F', lizard: 'L', tortoise: 'T', meerkat: 'M', frog: 'F', duck: 'D', bird: 'B' },
+  vi: { camel: 'L', fennec: 'C', lizard: 'T', tortoise: 'R', meerkat: 'C', frog: 'Ê', duck: 'V', bird: 'C' } };   // DESIGN §00 / i18n WORD_LIST
+const initial = (a, lang) => INITIALS[lang][a];
 /** Independent re-implementation of "does this label answer the step?" (DESIGN §5.1). */
 function rightFor(topic, q, l, lang) {
   switch (topic) {
@@ -283,6 +285,20 @@ test('content: Talk time for every topic × age × lang (answer in the choices, 
   }
 });
 
+test('content: oasis animals — the 8 desert animals in animals / initial rounds and Talk; VI initials keep letter marks (ếch → Ê)', () => {
+  const A8 = ['camel', 'fennec', 'lizard', 'tortoise', 'meerkat', 'frog', 'duck', 'bird'];
+  assert.deepStrictEqual(Array.from(OD.OASIS_ANIMALS), A8);
+  const seen = new Set();
+  for (let seed = 1; seed <= 30; seed++) for (const age of [3, 4, 5]) {
+    const r = OD.Content.makeRound('animals', { age, lang: 'en', rng: new OD.RNG(seed), roundIndex: 1 + (seed % 3) });
+    r.dots.forEach(d => { if (d.label.kind === 'animal') { assert.ok(A8.includes(d.label.value), d.label.value); seen.add(d.label.value); } });
+    const t = OD.Content.makeTalk('animals', { age, lang: 'vi', rng: new OD.RNG(seed) });
+    t.choices.forEach(c => assert.ok(A8.includes(c.thing.animal)));
+  }
+  assert.strictEqual(seen.size, 8, 'all 8 appear: ' + [...seen].join(','));
+  assert.strictEqual(OD.Content.initialOf('frog', 'vi'), 'Ê'); assert.strictEqual(OD.Content.initialOf('tortoise', 'vi'), 'R');
+  assert.strictEqual(OD.Content.initialOf('fennec', 'en'), 'F');
+});
 test('content: topics — AGE_TOPICS first, then the left-out topic opens; 4 distinct pool topics in order', () => {
   for (const age of AGES) {
     assert.deepStrictEqual(C.topicsFor(age), AGE_TOPICS[age]);
@@ -611,25 +627,35 @@ test('world: rotation mid-drag and mid-line — drag cancelled, dots follow the 
   const a = w.answer(); assert.strictEqual(tapAt(w, a.x, a.y), 'connect');
 });
 
-test('world: Glim — hovers over the pen star (figure-8 + buzz), rides the thread tip with an overshoot, spring-follows a drag leaning into it, arcs home at the reveal', () => {
+test('world: Zip — figure-8 hover (± 3–4 px) with a slight rock and side hops every 2.5–4 s; darts along the stream (fast start, the stream tip under it, a slight lift), brakes with an overshoot; spring-follows a drag; darts home at the reveal', () => {
   const w = roundOf(mkWorld({ age: 5, seed: 9 }), 'count', 2);
   run(w, 0.6);
   const K = w.chalk; assert.strictEqual(K.state, 'rest');
   const p0 = w.penScreen();
-  // figure-8 hover: over one period x spans ≈ ±6 px, y ≈ ±3 px around (pen.x, pen.y − 4); y swings twice per x swing
-  let xs = [], ys = [];
-  run(w, CFG.glimHoverPeriod, () => { xs.push(K.x - p0.x); ys.push(K.y - p0.y); });
+  // figure-8 hover (no side hop while measuring): x spans ≈ ±3.5 px, y ≈ ±2.5 px around (pen.x, pen.y − 4); y swings twice per x swing
+  K._hopWait = 99; run(w, 0.5);
+  let xs = [], ys = [], hmin = 1, hmax = -1;
+  run(w, CFG.glimHoverPeriod, () => { xs.push(K.x - p0.x - K._hx); ys.push(K.y - p0.y); hmin = Math.min(hmin, K.angle); hmax = Math.max(hmax, K.angle); });
   const span = a => Math.max(...a) - Math.min(...a), mean = a => a.reduce((q, v) => q + v, 0) / a.length;
-  assert.ok(span(xs) > 8 && span(xs) < 16, 'hover x span ' + span(xs).toFixed(1));
-  assert.ok(span(ys) > 3 && span(ys) < 10, 'hover y span ' + span(ys).toFixed(1));
-  assert.ok(Math.abs(mean(xs)) < 2.5 && Math.abs(mean(ys) + CFG.glimHoverLift) < 2.5, 'centred over the star');
-  const cross = a => { let n = 0, sg = 0; const m = mean(a); for (const v of a) { const q = v - m > 1 ? 1 : v - m < -1 ? -1 : 0; if (q && sg && q !== sg) n++; if (q) sg = q; } return n; };   // ±1 px hysteresis (buzz)
+  assert.ok(span(xs) > 4.5 && span(xs) < 10, 'hover x span ' + span(xs).toFixed(1));
+  assert.ok(span(ys) > 2.5 && span(ys) < 8, 'hover y span ' + span(ys).toFixed(1));
+  assert.ok(Math.abs(mean(xs)) < 2 && Math.abs(mean(ys) + CFG.glimHoverLift) < 2, 'centred over the pebble');
+  const cross = a => { let n = 0, sg = 0; const m = mean(a); for (const v of a) { const q = v - m > 0.7 ? 1 : v - m < -0.7 ? -1 : 0; if (q && sg && q !== sg) n++; if (q) sg = q; } return n; };   // hysteresis (buzz)
   assert.ok(cross(ys) >= cross(xs) + 1, 'figure-8: y crosses ' + cross(ys) + ' vs x ' + cross(xs));
+  assert.ok(hmax - hmin > 0.04 && hmax - hmin < 0.3, 'a slight hover rock ' + (hmax - hmin).toFixed(3));
+  // a side hop: a quick dart to the other side (± zipHopX) in zipHopTime with a little lift, then a 2.5–4 s wait
+  K._hopWait = 0.01; const hx0 = K._hx; let hopMax = 0, t0 = -1;
+  run(w, 0.5, () => { hopMax = Math.max(hopMax, K.hop); if (t0 < 0 && K._hopT >= 0) t0 = w.time; });
+  assert.ok(hopMax > 0.9 && Math.abs(K._hx - hx0) > CFG.zipHopX - 1e-6 && Math.abs(K._hx) <= CFG.zipHopX + 1e-9, 'side hop ' + hx0.toFixed(1) + ' → ' + K._hx.toFixed(1));
+  assert.ok(K._hopT < 0 && K._hopWait >= CFG.zipHopEvery[0] - 0.5 && K._hopWait <= CFG.zipHopEvery[1], 'next hop in ' + K._hopWait.toFixed(2));
   tapDot(w, 1); w.update(H);
   assert.strictEqual(K.state, 'line'); assert.ok(K.press > 0);
-  run(w, CFG.lineTime * 0.5);
+  run(w, CFG.lineTime * 0.3);
+  assert.ok(w.lines[0].t > 0.6, 'a dart: fast start, t ' + w.lines[0].t.toFixed(2) + ' at 30 % of the time');
+  run(w, CFG.lineTime * 0.2);
   const L0 = w.lines[0], a = w.dotScreen(L0.a), b = w.dotScreen(L0.b), tip = { x: a.x + (b.x - a.x) * L0.t, y: a.y + (b.y - a.y) * L0.t };
-  assert.ok(dist(K, tip) < 25, 'rides the tip ' + dist(K, tip).toFixed(1));
+  assert.ok(dist(K, tip) < CFG.zipLineLiftMax + 3, 'its head on the stream tip ' + dist(K, tip).toFixed(1));
+  assert.ok(tip.y - K.y > 0.5, 'a slight lift ' + (tip.y - K.y).toFixed(1));
   // arrival: a small overshoot past the star along the thread, then it settles back to the hover
   { const A = w.dotScreen(L0.a), B = w.dotScreen(L0.b), ux = (B.x - A.x) / dist(A, B), uy = (B.y - A.y) / dist(A, B);
     let over = 0; run(w, 0.5, () => { over = Math.max(over, (K.x - B.x) * ux + (K.y - B.y) * uy); });
@@ -646,20 +672,27 @@ test('world: Glim — hovers over the pen star (figure-8 + buzz), rides the thre
   assert.ok(dist(K, { x: pen.x + 160, y: pen.y - 60 }) < 3, 'on the finger');
   w.pointerUp(pen.x + 160, pen.y - 60);
   solveRound(w);
-  // at the reveal Glim flies home on an arc (apex above both ends), then sits in Coco's paw
+  // at the reveal Zip darts home: a nearly straight dash with a slight lift (fast start: > 55 % of the way in the first
+  // 30 % of the time), brakes past the paw a little, then sits in Coco's paw
   const w2 = roundOf(mkWorld({ age: 4, seed: 9 }), 'colors', 0);
   while (w2.phase === 'draw') { if (w2.interactive) solveStep(w2); else w2.update(H); }
-  const K2 = w2.chalk; let flew = false, ymin = 1e9; const y0 = K2.y;
-  until(w2, () => { if (K2.state === 'fly') { flew = true; ymin = Math.min(ymin, K2.y); } return w2.phase === 'alive'; });
-  run(w2, 1, () => { if (K2.state === 'fly') { flew = true; ymin = Math.min(ymin, K2.y); } });
-  assert.ok(flew, 'flies home'); assert.ok(ymin < Math.min(y0, w2.layout.brush.y) - 20, 'an arc with an apex');
-  assert.strictEqual(K2.state, 'home'); assert.ok(dist(K2, w2.layout.brush) < 8);
+  const K2 = w2.chalk, pts = [];
+  const rec = () => { if (K2.state === 'fly') pts.push({ x: K2.x, y: K2.y }); };
+  until(w2, () => { rec(); return w2.phase === 'alive'; });
+  run(w2, 1, rec);
+  assert.ok(pts.length > 10, 'darts home'); const B2 = w2.layout.brush, A2 = pts[0], fl = pts[pts.length - 1];
+  const chord = (p) => { const dx = fl.x - A2.x, dy = fl.y - A2.y, L = Math.hypot(dx, dy); return ((p.y - A2.y) * dx - (p.x - A2.x) * dy) / L; };
+  const dev = Math.max(...pts.map(p => Math.abs(chord(p))));
+  assert.ok(dev > 8 && dev < CFG.zipDartLiftMax + 4, 'a slight lift arc ' + dev.toFixed(1));
+  const D2 = dist(A2, fl), p30 = pts[Math.floor(pts.length * 0.3)];
+  assert.ok(dist(A2, p30) > 0.55 * D2, 'a fast start ' + (dist(A2, p30) / D2).toFixed(2));
+  assert.strictEqual(K2.state, 'home'); assert.ok(dist(K2, B2) < 8);
   // …and flies out again to the next round's pen star (an arc too), finite all the way
   let flew2 = false; until(w2, () => { if (w2.chalk.state === 'fly') flew2 = true; assert.ok(Number.isFinite(K2.x + K2.y + K2.angle)); return w2.state === 'round' && w2.interactive; });
   assert.ok(flew2);
 });
 
-test('world: star map sway — 0 at rest, a light kick per thread, a bigger one at the close, lightly damped, |sway| ≤ swayMax', () => {
+test('world: tile wall sway — ≈ 0: 0 at rest, a light kick per thread, a bigger one at the close, lightly damped, |sway| ≤ swayMax', () => {
   const w = roundOf(mkWorld({ age: 4, seed: 5 }), 'colors', 1);
   assert.strictEqual(w.sway, 0); assert.strictEqual(w._psway, 0);
   const pv = w.swayPivot(); assert.ok(Math.abs(pv.y - w.layout.rail.y) < 1e-9 && Math.abs(pv.x - (w.layout.canvas.x + w.layout.canvas.w / 2)) < 1e-9);
@@ -670,9 +703,10 @@ test('world: star map sway — 0 at rest, a light kick per thread, a bigger one 
     if (w.phase === 'draw') mx = Math.max(mx, Math.abs(w.sway));
   }
   run(w, 0.6, () => { mxClose = Math.max(mxClose, Math.abs(w.sway)); });
-  assert.ok(mx > 0.001 && mx < 0.01, 'thread sway ' + mx.toFixed(4));
+  assert.ok(mx > 0.0001 && mx < 0.0015, 'thread sway (a tile wall barely moves) ' + mx.toFixed(5));
+  assert.ok(CFG.swayMax <= 0.002);
   assert.ok(mxClose > mx * 1.3, 'close sway ' + mxClose.toFixed(4));
-  run(w, 8); assert.ok(Math.abs(w.sway) < 0.001, 'dies out');
+  run(w, 8); assert.ok(Math.abs(w.sway) < 0.0001, 'dies out');
 });
 
 test('world: close + reveal — the closing line draws itself, dots / lines fade to 0.25, the picture is fully coloured, alive moves', () => {
@@ -728,7 +762,7 @@ test('world: squirrel on iPhone — ≥ 48 CSS px wide (≤ 2 × bugSize), on th
   }
 });
 
-test('world: squirrel — scampers the top dowel in hopping bouts (≈ 40 px/s on average), sits + tail twitch, turns at the ends; tap → a somersault jump (or a giant swing round the dowel with no room above), a soft squash landing', () => {
+test('world: jerboa — bouts of small ballistic hops on the top rail (≈ 37 px/s on average, squash at each landing), pauses to look around + tail twitch, turns at the ends; tap → a boing somersault hop (or a giant swing round the rail with no room above), a soft squash landing', () => {
   const seenVs = new Set();
   for (const v of [VIEWPORTS[4], VIEWPORTS[1], VIEWPORTS[2]]) {
     const w = roundOf(mkWorld({ age: 4, surprise: true, vp: v }), 'colors', 1, 'ladybug'); evs(w);
@@ -736,21 +770,24 @@ test('world: squirrel — scampers the top dowel in hopping bouts (≈ 40 px/s o
     const lb = evs(w).find(e => e.type === 'ladybug'); assert.ok(lb);
     const b = w.bug, R = w.layout.rail;
     assert.ok(Math.abs(b.y - R.y) < 2 && b.x >= R.x0 - 1 && b.x <= R.x1 + 1, 'on the rail');
-    // gait: bounces ≤ bugHopH at ≈ bugHopHz, pauses to sit (tail twitches), average speed ≈ bugSpeed
-    let path = 0, px = b.x, fyMin = 0, sat = 0, tail = 0, bounces = 0, prevUp = false, runT = 0;
+    // gait: hops ≤ bugHopH (lower only where the bubble hangs over the rail) at ≈ bugHopHz while hopping, a squash at each
+    // landing, pauses (tail twitches, looks around, glances back in a long pause), average speed ≈ bugSpeed
+    let path = 0, px = b.x, fyMin = 0, hhMax = 0, sat = 0, tail = 0, hops = 0, prevUp = false, runT = 0, sqLand = 1, look = 0, glance = false;
     run(w, 12, () => {
-      path += Math.abs(b.x - px); px = b.x; fyMin = Math.min(fyMin, b.y - R.y);
-      if (b.sit) { sat++; tail = Math.max(tail, b.tail); } else runT += H;
-      const up = R.y - b.y > CFG.bugHopH * 0.7; if (up && !prevUp) bounces++; prevUp = up;
-      assert.ok(b.state === 'crawl' && b.y <= R.y + 0.5 && Number.isFinite(b.sq));
+      path += Math.abs(b.x - px); px = b.x; fyMin = Math.min(fyMin, b.y - R.y); hhMax = Math.max(hhMax, b.hh);
+      if (b.sit) { sat++; tail = Math.max(tail, b.tail); look = Math.max(look, Math.abs(b.look)); if (b.dir !== b.heading) glance = true; }
+      else { runT += H; if (b.y >= R.y - 1e-9) sqLand = Math.min(sqLand, b.sq); }
+      const up = R.y - b.y > 0.5 * b.hh; if (up && !prevUp) hops++; prevUp = up;
+      assert.ok(b.state === 'crawl' && b.y <= R.y + 0.5 && Number.isFinite(b.sq) && b.hh <= CFG.bugHopH);
     });
     const avg = path / 12;
-    assert.ok(avg > 28 && avg < 52, 'average speed ' + avg.toFixed(1));
-    assert.ok(fyMin < -CFG.bugHopH * 0.8 && fyMin >= -CFG.bugHopH - 0.5, 'hops ' + fyMin.toFixed(1));
-    assert.ok(sat > 0 && tail > 0.5, 'sits and twitches its tail');
-    assert.ok(Math.abs(bounces / runT - CFG.bugHopHz) < 0.6, 'bounce rate ' + (bounces / runT).toFixed(2));
+    assert.ok(avg > 26 && avg < 52, 'average speed ' + avg.toFixed(1));
+    assert.ok(fyMin < -hhMax * 0.8 && fyMin >= -CFG.bugHopH - 0.5, 'hops ' + fyMin.toFixed(1) + ' (max ' + hhMax.toFixed(1) + ')');
+    assert.ok(sat > 0 && tail > 0.5 && look > 0.5 && glance, 'pauses: tail twitch, looks around, glances back');
+    assert.ok(sqLand < 1 - 0.8 * CFG.bugHopSq, 'a squash at each landing ' + sqLand.toFixed(2));
+    assert.ok(Math.abs(hops / runT - CFG.bugHopHz) < 0.5, 'hop rate ' + (hops / runT).toFixed(2));
     // turns at the end
-    b.sit = false; b.gt = 5; b.u = b.dir > 0 ? 0.999 : 0.001; const d0 = b.dir; run(w, 0.2); assert.strictEqual(b.dir, -d0, 'turns');
+    b.sit = false; b.hn = 5; b.ht = 0; b.u = b.dir > 0 ? 0.999 : 0.001; const d0 = b.dir; run(w, 0.2); assert.strictEqual(b.dir, -d0, 'turns');
     assert.ok(types(evs(w)).includes('bugTurn'));
     // tap it (no live dot under it)
     for (let u = 0.1; u <= 0.9; u += 0.05) { b.u = u; run(w, H); if (w.bugHit() && !w._dotAt(b.x, b.y)) break; }
@@ -972,39 +1009,43 @@ test('world: setAge / setLang apply at the next session; newSession rotates chap
 });
 
 // ======================================================================= weather
-test('weather: times of day (DESIGN §3 skies + §5.3 ambient), crossfade 2.5 s, particles per mood, stars, cap 120, chalk dust', () => {
+test('weather: seasons (DESIGN §00 skies + §5.3 ambient), crossfade 2.5 s, particles per season, stars, cap 120, droplet sparkles', () => {
   assert.deepStrictEqual(OD.Weather.SPRITES, PARTICLES);
   const keep = [{ x: 1396, y: 0, w: 160, h: 96 }, { x: 24, y: 18, w: 560, h: 122 }];
   const wx = new OD.Weather({ width: 1556, height: 720, seed: 3, groundY: 702, keep });
-  const WANT = { spring: { sun: 1, moon: 0, stars: 0, lamps: 0, kinds: ['mote'] }, summer: { sun: 1, moon: 0, stars: 0, kinds: ['glint', 'fluff'] },
-    autumn: { sun: 1, moon: 0, skyLilac: 1, kinds: ['leaf', 'ember'] }, winter: { sun: 0, moon: 1, stars: 1, lamps: 1, kinds: ['twinkle', 'firefly', 'ember'] } };
+  const WANT = { spring: { sun: 1, moon: 0, stars: 0, lamps: 0, kinds: ['petal', 'flutter'] }, summer: { sun: 1, moon: 0, stars: 0, lamps: 0, kinds: ['glint', 'shimmer'] },
+    autumn: { sun: 1, moon: 0, skyLilac: 1, lamps: 0, kinds: ['leaf'] }, winter: { sun: 0, moon: 1, stars: 1, lamps: 1, kinds: ['twinkle', 'snow'] } };
   ['spring', 'summer', 'autumn', 'winter'].forEach((m, i) => {
     wx.setWeather(i, { instant: true });
     const A = wx.ambient;
     assert.strictEqual(A.mood, m); assert.strictEqual(A.skyTop, SKY[m][0]); assert.strictEqual(A.skyBottom, SKY[m][1]);
     for (const k of ['sun', 'moon', 'stars', 'lamps', 'skyLilac']) if (WANT[m][k] !== undefined) assert.strictEqual(A[k], WANT[m][k], m + ' ' + k);
-    for (let k = 0; k < 600; k++) wx.update(1 / 60);
+    const seenWisp = { n: 0 };
+    for (let k = 0; k < 600; k++) { wx.update(1 / 60); seenWisp.n += wx.particles.filter(p => p.kind === 'wisp' && p.alpha > 0.05).length; }
     const kinds = new Set(wx.particles.map(p => p.kind));
     WANT[m].kinds.forEach(k => assert.ok(kinds.has(k), m + ' ' + k));
     wx.particles.forEach(p => assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && p.alpha >= 0 && p.alpha <= 1.0001 && PARTICLES.includes(p.type), m + ' ' + p.type));
-    assert.ok(!wx.particles.some(p => p.kind === 'petal'), m + ': no city petals');
-    // embers: few, low, warm, rising from the campfire (default 0.82 W, groundY − 40)
-    const em = wx.particles.filter(p => p.kind === 'ember');
-    if (m === 'autumn' || m === 'winter') {
-      assert.ok(em.length >= 2 && em.length <= 8, m + ' embers ' + em.length);
-      em.forEach(p => { assert.ok(p.sprite === 'dot' && /^#FF/.test(p.color) && p.size <= 7); assert.ok(p.y > 702 - 40 - 200 && p.y < 702 && Math.abs(p.x - 0.82 * 1556) < 160, 'ember near the fire ' + p.x.toFixed(0) + ',' + p.y.toFixed(0)); });
-    } else assert.strictEqual(em.length, 0);
+    assert.ok(!wx.particles.some(p => p.kind === 'ember' || p.kind === 'firefly'), m + ': no camp embers / fireflies');
+    if (m !== 'spring') assert.ok(!wx.particles.some(p => p.kind === 'petal' || p.kind === 'flutter'), m + ': petals + butterflies are spring only');
+    if (m !== 'winter') assert.ok(!wx.particles.some(p => p.kind === 'snow'), m + ': snow is winter only');
+    if (m === 'autumn') {   // sand wisps skim the ground and show on the gusts
+      assert.ok(seenWisp.n > 0, 'some wisps visible on gusts');
+      wx.particles.filter(p => p.kind === 'wisp').forEach(p => assert.ok(p.y > 702 - 80 && p.y <= 702, 'wisp low ' + p.y.toFixed(0)));
+    }
+    if (m === 'summer') wx.particles.filter(p => p.kind === 'shimmer').forEach(p => assert.ok(p.alpha <= 0.46 && p.y < 702, 'shimmer faint + above the sand'));
+    if (m === 'winter') {   // a few slow snowflakes
+      const sn = wx.particles.filter(p => p.kind === 'snow');
+      assert.ok(sn.length >= 2 && sn.length <= 9, 'few flakes ' + sn.length);
+      const y0 = sn.map(p => p.y); wx.update(1); sn.forEach((p, k) => { if (wx.particles.includes(p)) assert.ok(p.y - y0[k] < 40 && p.y - y0[k] > 5, 'slow fall'); });
+    }
   });
-  // the campfire point moves the embers
-  wx.setWeather(2, { instant: true }); wx.setCampfire(300, 600); for (let k = 0; k < 400; k++) wx.update(1 / 60);
-  wx.particles.filter(p => p.kind === 'ember').forEach(p => assert.ok(Math.abs(p.x - 300) < 160 && p.y < 600 + 1 && p.y > 600 - 200));
-  wx.setCampfire(null);
+  wx.setCampfire(300, 600); wx.setCampfire(null);   // API kept (no-op)
   assert.ok(wx.stars.length >= 30);
-  // star-sparkle puff: gold-cream sparkles, a soft pop out, then they float up a little, twinkle and fade within ≈ 0.8 s
+  // droplet sparkles: aqua-white, a soft pop out, then they float up a little, twinkle and fade within ≈ 0.8 s
   wx.particles = [];
   wx.addDust(500, 300, 8);
   const d = wx.particles.filter(p => p.kind === 'dust');
-  assert.strictEqual(d.length, 8); assert.ok(d.every(p => (p.sprite === 'dust' || p.sprite === 'sparkle') && p.layer === 'front' && /^#FF[D-F]/.test(p.color)));
+  assert.strictEqual(d.length, 8); assert.ok(d.every(p => (p.sprite === 'dust' || p.sprite === 'sparkle') && p.layer === 'front' && /^#(E6FBFF|CFF4F8|F0FCFF)$/.test(p.color)));
   assert.ok(d.some(p => p.sprite === 'sparkle') && d.some(p => p.sprite === 'dust'));
   wx.update(0.25);
   wx.update(0.25); assert.ok(d.every(p => p.vy < -5 && p.vy > -30), 'floats up slowly ' + d.map(p => p.vy.toFixed(0)));

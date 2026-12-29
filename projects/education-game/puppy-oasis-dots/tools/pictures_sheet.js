@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Coco's Star Camp — contact sheets for the picture outlines and the star-map art (character artist B, DESIGN §0 / §4.2).
-// Run from the game folder root:   node tools/pictures_sheet.js
-//   docs/art/outlines_parts.png  every 'parts' template on the felt star map: the dots for N = 3, 4, 5, 8 (simplify) joined
-//                                by star-threads over a faint picture, next to the full-colour (vivid) picture with its rim.
-//   docs/art/star_dots.png       every dot label kind × state at 1× and 3× (all 8 camp animals), on the star map.
-//   docs/art/star_board.png      drawBoard day / night / mid-wipe (+ drawWipe on top), Glim the firefly (angles, press,
-//                                wing frames), star-threads (growing, done, live), drawReveal u = 0.3 / 0.7, sparkle puffs.
-//   docs/art/star_portrait.png   iPhone portrait (390 px wide @2×) night + day: poles at the screen edges, lanterns inboard,
-//                                animal-sticker star buttons.
+// Coco's Oasis Dots — contact sheets for the pictures, their outlines and the animal art (character artist B, DESIGN §00 / §4.2).
+// Run from the game folder root:   node tools/pictures_sheet.js [all]
+//   docs/art/outlines_parts.png  every 'parts' template on the deep-teal tile wall (#1F4F5B): the dots for N = 3, 4, 5, 8
+//                                (simplify, dot 0 = top-most-left) joined by water streams over a faint picture, then the
+//                                full-colour (vivid) picture with its rim.
+//   docs/art/pictures_vivid.png  every 'parts' picture big, vivid, with its rim, on the tile wall (the reveal look).
+//   docs/art/animal_icons.png    the 8 oasis animals: Talk-time icons (white disc), pebble stickers (slate-teal disc #2E5F6B),
+//                                and the 'scene' template with 4 animals + big / small pairs.
+//   with `all` also: docs/art/pebble_dots.png, tile_board.png, tile_portrait.png (SandArt dots / board / stream / Zip — those
+//   use artist A's sand_art.js and are skipped with a note if it throws).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +17,7 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const JS = path.join(ROOT, 'game', 'js');
 const OUT = path.join(ROOT, 'docs', 'art');
+const ALL = process.argv.includes('all');
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -24,19 +26,43 @@ async function main() {
   await page.setContent('<!doctype html><html><body style="margin:0"></body></html>');
   for (const f of ['pictures.js', 'paint_art.js', 'sand_art.js']) await page.addScriptTag({ path: path.join(JS, f) });
 
-  const sheets = await page.evaluate(() => {
+  const sheets = await page.evaluate((ALL) => {
     const P = OD.Pictures, A = OD.PaintArt, C = OD.SandArt;
     const COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink'];
+    const TEAL = '#1F4F5B', FRAME = '#E3C08C';
+    const ANIMALS = OD.OASIS_ANIMALS.slice();
     function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-    function sky(ctx, x, y, w, h, mood) {   // a quick campsite backdrop (sky + meadow) so the board reads in context
-      const S = { day: ['#86C9EC', '#DDF2FA'], autumn: ['#B190C6', '#FFE0AE'], winter: ['#1D2550', '#3E4A7C'], spring: ['#CFE8EE', '#FFF1D9'] }[mood || 'day'];
+    function sky(ctx, x, y, w, h, mood) {   // a quick oasis backdrop (sky gradient) so the board reads in context
+      const S = { day: ['#7CC6EE', '#E3F4FB'], autumn: ['#F2B27E', '#FFE6B8'], winter: ['#24305E', '#5A6894'], spring: ['#CDEBF0', '#FFF2D8'] }[mood || 'day'];
       const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, S[0]); g.addColorStop(1, S[1]);
       ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     }
-    function meadow(ctx, x, y, w, h, night) { ctx.fillStyle = night ? '#3C5A4A' : '#A9CF8A'; ctx.fillRect(x, y, w, h); }
+    function sand(ctx, x, y, w, h, night) { ctx.fillStyle = night ? '#5B5A6E' : '#EBD3A2'; ctx.fillRect(x, y, w, h); }
     function label(ctx, txt, x, y, col, size) {
       ctx.font = '700 ' + (size || 20) + 'px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif'; ctx.fillStyle = col || '#2A3156';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(txt, x, y);
+    }
+    function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+    function wall(ctx, x, y, w, h, F) {   // a plain tile wall: sandstone frame + deep-teal panel + faint grout (not SandArt.drawBoard)
+      ctx.save(); rr(ctx, x - F, y - F, w + 2 * F, h + 2 * F, F); ctx.fillStyle = FRAME; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#C29A62'; ctx.stroke();
+      rr(ctx, x, y, w, h, 6); ctx.fillStyle = TEAL; ctx.fill(); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let gx = x + 32; gx < x + w; gx += 32) { ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); }
+      for (let gy = y + 32; gy < y + h; gy += 32) { ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); }
+      ctx.stroke(); ctx.restore();
+    }
+    function stream(ctx, a, b, i) {   // SandArt's water stream when it works, else a plain aqua line
+      try { C.drawChalkLine(ctx, a[0], a[1], b[0], b[1], 1, { seed: i + 1, time: i * 0.7 }); return; } catch (e) { /* fall through */ }
+      ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(110,205,230,0.35)'; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.strokeStyle = '#F0FCFF'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+    }
+    function dot(ctx, p, lab, state, i) {
+      try { C.drawDot(ctx, p[0], p[1], lab, state, { mode: 'seq', time: 0.2 + i }); return; } catch (e) { /* fall through */ }
+      ctx.save(); ctx.beginPath(); ctx.arc(p[0], p[1], state === 'done' ? 12 : 34, 0, Math.PI * 2); ctx.fillStyle = state === 'done' ? '#BFEFF5' : '#5A7F86'; ctx.fill();
+      ctx.lineWidth = 5; ctx.strokeStyle = '#FFF3DA'; ctx.stroke();
+      if (lab && state !== 'done') { ctx.fillStyle = '#FFF3DA'; ctx.font = '700 36px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(lab.value), p[0], p[1] + 2); }
+      ctx.restore();
     }
     function vividSt(pic) { const st = {}; pic.parts.forEach(p => { st[p.id] = { color: p.vivid || p.def, t: 1 }; }); return st; }
     function rotateStart(pts) {   // content.js rule: dot 0 = the top-most-left vertex (min x + y)
@@ -47,38 +73,77 @@ async function main() {
 
     // ------------------------------------------------------------ outlines_parts
     {
-      const ids = P.list('parts'), NS = [3, 4, 5, 8], s = 0.5, bw = 600 * s, bh = 400 * s, F = 14, cw = bw + 150, ch = bh + 130;
-      const c = canvas(cw * 5 + 40, ch * ids.length + 30), ctx = c.getContext('2d');
+      const ids = P.list('parts'), NS = [3, 4, 5, 8], s = 0.5, bw = 600 * s, bh = 400 * s, F = 14, cw = bw + 60, ch = bh + 80;
+      const c = canvas(cw * 5 + 60, ch * ids.length + 30), ctx = c.getContext('2d');
       sky(ctx, 0, 0, c.width, c.height, 'day');
       ids.forEach((id, r) => {
         const pic = P.build(id), st = vividSt(pic);
-        meadow(ctx, 0, 30 + r * ch + 26 + bh + 40, c.width, ch - bh - 66);
         [...NS, 0].forEach((n, k) => {
-          const x = 90 + k * cw, y = 30 + r * ch + 40, box = { x, y, w: bw, h: bh, frame: F };
-          C.drawBoard(ctx, box, { groundY: y + bh + 46, time: 0 });
+          const x = 40 + k * cw, y = 30 + r * ch + 40;
+          wall(ctx, x, y, bw, bh, F);
           ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
           if (n) {
-            A.drawPicture(ctx, pic, st, { time: 0, alpha: 0.16, under: false });
+            A.drawPicture(ctx, pic, st, { time: 0, alpha: 0.2, under: false });
             const pts = rotateStart(P.simplify(pic.outline, n));
-            const nl = k === 0 ? 0 : k === 1 ? 2 : n;   // N=3: start state · N=4: two lines drawn · N=5, 8: closed
-            for (let i = 0; i < nl; i++) { const a = pts[i], b = pts[(i + 1) % n]; C.drawChalkLine(ctx, a[0], a[1], b[0], b[1], 1, { seed: i + 1, time: i * 0.7 }); }
-            pts.forEach((p, i) => {
-              let state = 'done', lab = null;
-              if (k === 0) { state = i === 0 ? 'pen' : 'active'; lab = { kind: 'number', value: i + 1, pips: true }; }
-              else if (k === 1) { state = i === 2 ? 'pen' : i < 2 ? 'done' : 'active'; lab = { kind: 'number', value: i + 1 }; }
-              C.drawDot(ctx, p[0], p[1], lab, state, { mode: 'seq', time: 0.2 + i });
-            });
+            for (let i = 0; i < n; i++) stream(ctx, pts[i], pts[(i + 1) % n], i);
+            pts.forEach((p, i) => dot(ctx, p, { kind: 'number', value: i + 1 }, i === 0 ? 'pen' : 'active', i));
           } else {
             A.drawPicture(ctx, pic, st, { time: 0, chalkRim: true, under: false });
           }
           ctx.restore();
-          label(ctx, n ? id + ' · N=' + n : id + ' (' + pic.alive + ', min ' + P.TEMPLATES[id].minDots + ', ' + pic.outline.length + ' pts)', x - F, y - F - 26, '#2A3156', 17);
+          label(ctx, n ? id + ' · N=' + n : id + ' (' + pic.alive + ', min ' + P.TEMPLATES[id].minDots + ', ' + pic.outline.length + ' pts)', x - F, y - F - 24, '#2A3156', 17);
         });
       });
       out.outlines_parts = c.toDataURL('image/png');
     }
 
-    // ------------------------------------------------------------ star_dots
+    // ------------------------------------------------------------ pictures_vivid
+    {
+      const ids = P.list('parts'), s = 0.62, bw = 600 * s, bh = 400 * s, F = 16, cols = 4, cw = bw + 70, ch = bh + 90;
+      const c = canvas(cols * cw + 40, Math.ceil(ids.length / cols) * ch + 40), ctx = c.getContext('2d');
+      sky(ctx, 0, 0, c.width, c.height, 'autumn');
+      ids.forEach((id, i) => {
+        const x = 50 + (i % cols) * cw, y = 60 + Math.floor(i / cols) * ch, pic = P.build(id);
+        wall(ctx, x, y, bw, bh, F);
+        ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+        A.drawPicture(ctx, pic, vividSt(pic), { time: 0, chalkRim: true, under: false });
+        ctx.restore();
+        label(ctx, id + ' — ' + pic.alive + (P.TEMPLATES[id].warmUp ? ' (warm-up)' : ''), x - F, y - F - 28, '#2A3156', 20);
+      });
+      out.pictures_vivid = c.toDataURL('image/png');
+    }
+
+    // ------------------------------------------------------------ animal_icons
+    {
+      const c = canvas(2000, 1500), ctx = c.getContext('2d');
+      sky(ctx, 0, 0, c.width, c.height, 'day'); sand(ctx, 0, 1150, c.width, 350);
+      label(ctx, 'Talk-time icons (drawIcon animal, white disc) · pebble stickers (slate-teal #2E5F6B, sticker colours)', 30, 16);
+      ANIMALS.forEach((a, i) => {
+        const x = 130 + i * 230, y = 170;
+        ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, 100, 0, Math.PI * 2); ctx.fill();
+        A.drawIcon(ctx, { kind: 'animal', animal: a }, 186); ctx.restore();
+        label(ctx, a, x - 40, y + 108, '#2A3156', 22);
+        // the sticker on a pebble, at 1.6× the game size
+        ctx.save(); ctx.translate(x, 430); ctx.fillStyle = TEAL; ctx.fillRect(-112, -100, 224, 200);
+        ctx.beginPath(); ctx.arc(0, 0, 34 * 1.6 * 1.25, 0, Math.PI * 2); ctx.fillStyle = '#2E5F6B'; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = '#FFF3DA'; ctx.stroke();
+        A.drawIcon(ctx, { kind: 'animal', animal: a, sticker: true }, 82 * 1.6); ctx.restore();
+      });
+      // a scene with 4 animals and big / small pairs (the 'scene' templates)
+      const sc = P.list('scene');
+      const tiles = [{ id: sc[0], animals: ANIMALS.slice(0, 4) }, { id: sc[1 % sc.length], animals: ANIMALS.slice(4, 8) },
+        { id: sc[2 % sc.length], animals: ['camel', 'camel'], sizes: ['big', 'small'] }, { id: sc[3 % sc.length], animals: ['tortoise', 'tortoise'], sizes: ['small', 'big'] },
+        { id: sc[0], animals: ['fennec', 'fennec'], sizes: ['big', 'small'] }, { id: sc[1 % sc.length], animals: ['meerkat', 'lizard', 'frog'] }];
+      tiles.forEach((t, i) => {
+        const x = 40 + (i % 3) * 650, y = 620 + Math.floor(i / 3) * 430, s = 1, pic = P.build(t.id, t);
+        ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 600 * s, 400 * s); ctx.scale(s, s);
+        A.drawPicture(ctx, pic, vividSt(pic), { time: 0 }); ctx.restore();
+        label(ctx, t.id + ': ' + t.animals.join(', ') + (t.sizes ? ' (' + t.sizes.join('/') + ')' : ''), x, y - 26, '#2A3156', 18);
+      });
+      out.animal_icons = c.toDataURL('image/png');
+    }
+    if (!ALL) return out;
+    try {
+    // ------------------------------------------------------------ pebble_dots
     {
       const c = canvas(2500, 2760), ctx = c.getContext('2d');
       sky(ctx, 0, 0, c.width, c.height, 'day');
@@ -91,8 +156,8 @@ async function main() {
         ['BIG triangle', { kind: 'shape', value: 'triangle', size: 'big' }], ['small triangle', { kind: 'shape', value: 'triangle', size: 'small' }],
         ['number 3 pips', { kind: 'number', value: 3, pips: true }], ['number 12', { kind: 'number', value: 12 }],
         ['letter B', { kind: 'letter', value: 'B' }], ['letter q', { kind: 'letter', value: 'q' }],
-        ['animal bear', { kind: 'animal', value: 'bear' }], ['animal owl', { kind: 'animal', value: 'owl' }],
-        ['animal deer', { kind: 'animal', value: 'deer' }], ['sum 3+4', { kind: 'sum', a: 3, b: 4, op: '+' }]];
+        ['animal camel', { kind: 'animal', value: 'camel' }], ['animal fennec', { kind: 'animal', value: 'fennec' }],
+        ['animal tortoise', { kind: 'animal', value: 'tortoise' }], ['sum 3+4', { kind: 'sum', a: 3, b: 4, op: '+' }]];
       const STATES = [['future (pick)', 'future', {}], ['future (seq)', 'future', { mode: 'seq' }], ['active', 'active', {}], ['decoy', 'decoy', {}],
         ['active glow', 'active', { glow: 1, time: 0 }], ['pop 0.5', 'active', { pop: 0.5 }], ['jig +0.15', 'active', { jig: 0.15 }],
         ['alpha 0.5', 'active', { alpha: 0.5 }], ['done', 'done', {}], ['pen', 'pen', { time: 0.3 }]];
@@ -111,10 +176,10 @@ async function main() {
       C.drawBoard(ctx, big, { groundY: big.y + big.h + 60, time: 0 });
       ctx.save(); ctx.translate(big.x + 10, big.y + 10); ctx.scale(3, 3);
       const L3 = [LABELS[1][1], LABELS[2][1], LABELS[3][1], LABELS[6][1], LABELS[8][1], LABELS[10][1], LABELS[13][1], LABELS[15][1]]
-        .concat(['bear', 'owl', 'deer', 'squirrel', 'rabbit', 'frog', 'duck', 'bird'].map(a => ({ kind: 'animal', value: a })), [LABELS[0][1], null, null, LABELS[9][1]]);
+        .concat(ANIMALS.map(a => ({ kind: 'animal', value: a })), [LABELS[0][1], null, null, LABELS[9][1]]);
       L3.forEach((l, i) => C.drawDot(ctx, 48 + (i % 4) * 92, 46 + Math.floor(i / 4) * 86, l, i === 17 ? 'done' : i === 18 ? 'pen' : 'active', { time: 0.2 + i * 0.4, glow: i === 3 ? 1 : 0 }));
       ctx.restore();
-      out.star_dots = c.toDataURL('image/png');
+      out.pebble_dots = c.toDataURL('image/png');
     }
 
     // ------------------------------------------------------------ star_board
@@ -164,12 +229,12 @@ async function main() {
       });
       // the 8 animal icons as Talk-time pictures
       label(ctx, 'animal icons (PaintArt.drawIcon via Pictures.animalIcon)', 1360, 760);
-      ['bear', 'owl', 'deer', 'squirrel', 'rabbit', 'frog', 'duck', 'bird'].forEach((a, i) => {
+      ANIMALS.forEach((a, i) => {
         ctx.save(); ctx.translate(1440 + (i % 4) * 220, 900 + Math.floor(i / 4) * 210);
         ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, 96, 0, Math.PI * 2); ctx.fill();
         A.drawIcon(ctx, { kind: 'animal', animal: a }, 180); ctx.restore();
       });
-      out.star_board = c.toDataURL('image/png');
+      out.tile_board = c.toDataURL('image/png');
     }
 
     // ------------------------------------------------------------ star_portrait (iPhone portrait 390 × 844 @2×)
@@ -182,14 +247,16 @@ async function main() {
         label(ctx, 'iPhone portrait ' + m[0] + ' — lanterns inboard', 12, 20, m[1] ? '#FFFFFF' : '#2A3156', 15);
         const box = { x: 14, y: 170, w: 362, h: 420, frame: 22 };
         C.drawBoard(ctx, box, { groundY: 660, winter: m[1], time: 0.5 });
-        ['bear', 'owl', 'frog', 'duck', 'bird', 'rabbit'].forEach((a, k) =>
+        ['camel', 'fennec', 'lizard', 'tortoise', 'meerkat', 'duck'].forEach((a, k) =>
           C.drawDot(ctx, box.x + 60 + (k % 3) * 120, box.y + 120 + Math.floor(k / 3) * 160, { kind: 'animal', value: a }, 'active', { time: 0.2 + k }));
         sctx.drawImage(pc, i * 820, 0);
       });
-      out.star_portrait = c.toDataURL('image/png');
+      out.tile_portrait = c.toDataURL('image/png');
     }
+    } catch (e) { out._note = 'SandArt sheets skipped: ' + e.message; }
     return out;
-  });
+  }, ALL);
+  if (sheets._note) { console.log(sheets._note); delete sheets._note; }
   for (const [name, url] of Object.entries(sheets)) {
     const f = path.join(OUT, name + '.png');
     fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64'));

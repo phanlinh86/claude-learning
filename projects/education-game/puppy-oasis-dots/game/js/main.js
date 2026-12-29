@@ -29,7 +29,7 @@
   const progress = { totalStars: 0, sessions: 0 };
 
   let world, weather, render, bot = null, inputCancel = null;
-  const TITLE_MOOD = 2;              // the title shows the café street at sunset
+  const TITLE_MOOD = 2;              // the title shows the golden autumn oasis
   let mode = 'loading';            // loading | title | play | paused | talk | done
   let speed = FLAGS.speed, autoRestart = FLAGS.autorestart;
   let view = { W: 960, H: 720, s: 1, left: 0, top: 0, ins: { top: 0, right: 0, bottom: 0, left: 0 } };
@@ -88,10 +88,6 @@
     world.hudKeep = measureHud();                   // the real HUD (CSS px) may reach lower than the logical keep-out
     world.setViewport(view.W, view.H, view.ins);
     weather.resize(view.W, view.H, world.layout && world.layout.groundY);
-    try {   // sunset / night embers rise from the campfire painted in the mid layer (render's env layout, logical px)
-      const E = render && world.layout && render._envFor(world.layout), f = E && E.campfire && E.campfire(view.W);
-      weather.setCampfire(f ? f.x : null, f ? f.y - 10 : null);
-    } catch (e) { /* default spot */ }
     placeBubble();
     updateHudStarTarget();
   }
@@ -233,7 +229,7 @@
         OD.Audio.setMood(e.weather != null ? e.weather : e.level); OD.Audio.play('chapter');
         OD.UI.setDots(world.roundsPerLevel || 4, 0);
         speak(T('ui.chapter', { n: e.level + 1 }) + '. ' + T('topic.' + e.topic), { interrupt: true });
-        speak(T('weather.' + ((e.weather != null ? e.weather : e.level) % 4)));   // "Good morning, mountains!" — queued after the chapter name
+        speak(T('weather.' + ((e.weather != null ? e.weather : e.level) % 4)));   // "Hello, spring flowers!" — queued after the chapter name
         OD.UI.say(T('topic.' + e.topic));
         render.prewarm(world.layout, e.weather != null ? e.weather : e.level);
         break;
@@ -241,7 +237,7 @@
         OD.UI.fadeBubble(false);
         lastRoundEvt = e; stats.rounds++; idleSaid = 0; lastAsk = null; lastPromptText = ''; dragCancelSaid = false; startAtPenSaid = false; seqCount = '';
         OD.UI.setDots(world.roundsPerLevel || 4, e.round % (world.roundsPerLevel || 4));
-        OD.UI.say(T('enter'));   // "A new star map! Let's draw!" — shown, not spoken: the prompt follows in a second
+        OD.UI.say(T('enter'));   // "A new tile wall! Let's join the pebbles!" — shown, not spoken: the prompt follows in a second
         break;
       }
       case 'wipe': OD.Audio.play('wipe', { T: e.T }); if (weather.addDust) weather.addDust(e.x, e.y, 3); break;

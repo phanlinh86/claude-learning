@@ -157,7 +157,7 @@ const G = {
       const P = await open(d, 'seed=2&age=4');   // not muted: the real boot
       const s = await W(P, () => { const r = document.getElementById('btnPlay').getBoundingClientRect(); return { play: [r.width, r.height], title: document.title, missing: (OD.Assets && OD.Assets.missing) || [], mode: OD.debug.mode, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, titleVis: !document.getElementById('scrTitle').classList.contains('hidden'), loading: !document.getElementById('loading').classList.contains('hidden') }; });
       check(`${n} boot: title screen shown, loader gone`, s.mode === 'title' && s.titleVis && !s.loading, s);
-      check(`${n} boot: document title / logo "Coco's Star Camp"`, /Coco/.test(s.title) && /Star Camp/.test(s.title) && /Coco/.test(s.logo) && /Star\s+Camp/.test(s.logo), s);
+      check(`${n} boot: document title / logo "Coco's Oasis Dots"`, /Coco/.test(s.title) && /Oasis Dots/.test(s.title) && /Coco/.test(s.logo) && /Oasis\s+Dots/.test(s.logo), s);
       check(`${n} boot: Play button ≥ 100 px`, s.play[0] >= 100 && s.play[1] >= 100, s.play);
       check(`${n} boot: every asset loads`, s.missing.length === 0, s.missing);
       await tapEl(P, '#btnPlay');

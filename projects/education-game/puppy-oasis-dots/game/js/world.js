@@ -1,6 +1,6 @@
-/* Coco's Star Camp — OD.CONFIG + OD.World (headless, deterministic connect-the-stars simulation; DESIGN §0, §2, §5.2)
- *  Theme names: w.chalk = Glim the firefly (the pen), w.bug = the squirrel on the star map's top dowel, w.pigeon = the owl;
- *  the board = the star-map banner on two poles. Internal ids / events are kept from Tobi's Chalk Dots.
+/* Coco's Oasis Dots — OD.CONFIG + OD.World (headless, deterministic connect-the-pebbles simulation; DESIGN §00, §0, §2, §5.2)
+ *  Theme names: w.chalk = Zip the dragonfly (the pen), w.bug = the jerboa on the tile wall's top rail, w.pigeon = the hoopoe;
+ *  the board = the tile wall in its sandstone frame; lines = water streams. Internal ids / events are kept from Tobi's Chalk Dots.
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side 720), seconds, radians, y DOWN, rot > 0 clockwise. Screen space = world space (no camera).
@@ -18,16 +18,18 @@
  *  DRAG: w.drag null | { from (= the pen dot id), x, y (screen px of the finger) } — the live line while drawing;
  *    w.retract null | { from, x, y, t 1 → 0 } — a cancelled live line shrinking back into its dot (render: drawLiveLine from
  *    the dot to lerp(dot, (x, y), t)).   [extra field, not in DESIGN §5.2]
- *  CHALK = GLIM THE FIREFLY: w.chalk { x, y (screen: the glowing tail-light), angle (rad, + clockwise; leans INTO the
- *    direction of travel), press 0..1, state 'rest'|'line'|'drag'|'fly'|'home', _px, _py, _pangle, _ppress } — rest: hovers
- *    over the pen star in a figure-8 (± 6 px × ± 3 px, 1.6 s) with a tiny buzz jitter; line: rides the thread tip, a small
- *    overshoot + settle at the arrival star; drag: a near-critically-damped spring to the finger; 'fly': a curved arc (with
- *    an apex) between Coco's paw and the star map; home: in Coco's paw.
- *  SWAY: w.sway (rad, + clockwise, default 0, |sway| ≤ cfg.swayMax 0.02) + _psway — the star map swinging very slightly on
- *    its ropes after a thread lands (a light kick per line, a bigger one when the shape closes); render may rotate the
- *    banner AND everything in board px (dots, threads, ghost, reveal) by it about w.swayPivot() {x, y} (screen: the top
- *    dowel's centre). Hit tests ignore it (≤ 6 px at the corners, well inside the 52 px hit radius).
- *  BOARD WIPE: w.wipe 0..1 (sponge band sweeping left → right during enter; 1 = idle), w.ghost [{x0, y0, x1, y1, seed}]
+ *  CHALK = ZIP THE DRAGONFLY: w.chalk { x, y (screen: Zip's HEAD), angle (rad, + clockwise; banks INTO the travel, a slight
+ *    rock while hovering), press 0..1, state 'rest'|'line'|'drag'|'fly'|'home', hop 0..1 (a side hop now: sin bump), dart
+ *    0..1 (speed / 1500 px/s: render may blur / stretch the wings), _px, _py, _pangle, _ppress } — rest: hovers over the
+ *    pen pebble in a figure-8 (± 3.5 × ± 2.5 px, 1.6 s) with a tiny buzz, and every 2.5–4 s a tiny side hop (± 4 px, 0.22 s);
+ *    line: DARTS along the stream — its head is the growing tip (t = 1 − (1 − u)^3: fast start, braking) plus a slight
+ *    lift arc (≤ 8 px), then a ≈ 5 px overshoot past the pebble and a spring settle; drag: a near-critically-damped spring
+ *    to the finger; 'fly': a nearly straight dart with a slight lift (24–48 px) between Coco's paw and the wall, braking
+ *    with the same small overshoot; home: in Coco's paw.
+ *  SWAY: w.sway (rad, + clockwise, default 0, |sway| ≤ cfg.swayMax 0.002) + _psway — kept for compatibility: a tile wall does
+ *    not swing (a barely-there settle after a stream lands); render may rotate the wall AND everything in board px about
+ *    w.swayPivot() {x, y} (screen: the top rail's centre) or ignore it (≤ 0.6 px at the corners).
+ *  BOARD WIPE: w.wipe 0..1 (the ripple rinse band sweeping left → right during enter; 1 = idle), w.ghost [{x0, y0, x1, y1, seed}]
  *    (board px) = the previous picture's chalk outline at lineAlpha 0.25 that the wipe cleans (render: draw the part right of
  *    the band only, then nothing once w.ghost is empty).   [w.ghost is an extra field]
  *  REVEAL / PICTURE: w.reveal 0..1 (SandArt.drawReveal u), w.picture (= round.pic), w.st {partId: {t:1, color: def …}}
@@ -37,11 +39,13 @@
  *  SURPRISES: w.pigeon = the OWL { x, y, dir, state 'fly'|'happy', seg 'glide'|'brake'|'perch'|'leave'|'pass' (while
  *    'fly'), perch bool (sitting on the top dowel), flap −1..1 (wing beat; 0 while gliding / perched), rot, wig, size, + _p
  *    twins } — glides in on a descending curve, two braking flaps, perches on the top dowel with a little bob, flies off;
- *    tap → a hop + a loop ("hoo-hoo") and away. w.bug = the SQUIRREL null | { x, y (centre), _px, _py, rot, _prot, dir ±1
- *    (faces right when +1: draw translate → rotate(rot) → scale(dir, 1) → scale(1/√sq·…, sq) if used), state
- *    'crawl'|'fly'|'land' (crawl = scampering / sitting on the dowel, fly = the somersault jump, land = the squash),
- *    sit bool, tail 0..1 (tail-twitch amount while sitting), sq (vertical squash/stretch scale, 1 = none) + _psq, wing 0..1
- *    (> 0.5 → the jump frame squirrel_jump), _pwing, t, size (px wide), taps }.
+ *    tap → a hop + a loop ("hoop-hoop") and away; flare 0..1 = wings spread in the braking flare (render may use a spread
+ *    pose). w.bug = the JERBOA null | { x, y (centre), _px, _py, rot, _prot, dir ±1 (faces right when +1: draw translate →
+ *    rotate(rot) → scale(dir, 1) → scale(1/√sq, sq) about the feet), state 'crawl'|'fly'|'land' (crawl = hopping / pausing
+ *    on the rail, fly = the boing somersault hop, land = the squash), sit bool (pausing), look −1..1 (head turn while
+ *    pausing, optional), heading ±1 (dir may face back for a glance in a long pause), tail 0..1 (tail twitch while
+ *    pausing), sq (vertical squash/stretch, 1 = none; < 1 at each landing) + _psq, hh (this hop's height), wing 0..1
+ *    (> 0.5 → the jump frame jerboa_jump), _pwing, t, size (px wide), taps }.
  *  HINT: w.hintHand null | { target 'dot', id, x, y (fingertip now), x0, y0 (target dot), px, py (pen dot: the hand slides
  *    pen → target then presses), t 0..1 cycle, press 0..1, alpha }.
  * ========================================================================
@@ -102,15 +106,20 @@
     lineTime: 0.28, dragLineT0: 0.7, closeTime: 0.45, closeGap: 0.7, askGap: 0.45,
     revealTime: 0.9, lineAlphaEnd: 0.25, dustLine: 6, dustClose: 10, dustReveal: 16, dustDecoy: 5,
 
-    // ---- Glim the firefly (w.chalk): spring-follow, lean into the travel, figure-8 hover, arcs to / from Coco's paw
+    // ---- Zip the dragonfly (w.chalk): darts (fast start, brake, small overshoot + settle), figure-8 hover with side hops
     chalkRestOmega: 14, chalkRestZeta: 0.8, chalkLineOmega: 80, chalkLineZeta: 0.9, chalkDragOmega: 30, chalkDragZeta: 0.95,
-    chalkHomeOmega: 9, chalkHomeZeta: 0.85, chalkTilt: 0.0011, chalkTiltMax: 0.6, chalkSwingOmega: 14, chalkSwingZeta: 0.55,
+    chalkHomeOmega: 9, chalkHomeZeta: 0.85, chalkTilt: 0.0011, chalkTiltMax: 0.45, chalkSwingOmega: 14, chalkSwingZeta: 0.55,
     chalkRestAngle: 0, chalkPressRate: 14,
-    glimHoverX: 6, glimHoverY: 3, glimHoverPeriod: 1.6, glimHoverLift: 4, glimBuzz: 0.6,   // px, px, s, px (above the star), px
-    glimArriveKick: 150,       // px/s along the thread when it lands → a small overshoot past the star (≈ 4 px) and settle
-    glimFlyMin: 0.45, glimFlyMax: 0.85, glimFlyPerPx: 1 / 1400, glimArcK: 0.35, glimArcMin: 40, glimArcMax: 150,
-    // ---- the star map swaying on its ropes (w.sway, rad): a rope pendulum, lightly damped
-    swayOmega: 4.2, swayZeta: 0.12, swayLine: 0.004, swayClose: 0.012, swayMax: 0.02,
+    glimHoverX: 3.5, glimHoverY: 2.5, glimHoverPeriod: 1.6, glimHoverLift: 4, glimBuzz: 0.4,   // px, px, s, px (above the pebble), px
+    zipHoverTilt: 0.06,        // rad: a slight rock with the figure-8's sideways drift
+    zipHopX: 4, zipHopEvery: [2.5, 4], zipHopTime: 0.22, zipHopLift: 3, zipHopTilt: 0.14,   // a tiny side hop (± 4 px) while waiting
+    zipLineEase: 3,            // the stream grows (and Zip darts) with t = 1 − (1 − u)^3: a fast start, braking into the pebble
+    zipLineLift: 0.05, zipLineLiftMax: 8,   // a slight lift arc over the stream (× length, ≤ px), screen-up
+    zipOvershoot: 5,           // px past the pebble / paw on arrival (the brake), then a spring settle (≈ 0.4 s)
+    glimFlyMin: 0.45, glimFlyMax: 0.85, glimFlyPerPx: 1 / 1400,   // paw ↔ wall dart time (s): same as the old arc
+    zipDartLiftK: 0.08, zipDartLiftMin: 24, zipDartLiftMax: 48,      // the paw ↔ wall dart's lift arc (× distance, px)
+    // ---- the tile wall does not swing: w.sway is kept (≈ 0) for compatibility — a barely-there settle after a stream lands
+    swayOmega: 4.2, swayZeta: 0.12, swayLine: 0.0004, swayClose: 0.0012, swayMax: 0.002,
 
     // ---- round phases
     aliveTime: 2.4, aliveMove: 2.0,
@@ -131,9 +140,12 @@
     pigeonGlideSpeed: 150, pigeonGlideDrop: 70, pigeonBrakeTime: 0.55, pigeonBrakeDx: 34, pigeonPerchTime: 4.5,
     pigeonPerchDy: 0.34, pigeonLeaveRise: 70, pigeonHopTime: 0.28, pigeonHopH: 22,
     owlKeepGap: 8,             // the owl's body (perch, glide, hop, loop, leave) stays ≥ this far below the bubble / HUD
-    // the squirrel: scampers in hopping bouts (≈ bugSpeed on average), sits and twitches its tail, a somersault jump on tap
-    bugAt: 1.5, bugSpeed: 40, bugRunSpeed: 62, bugRun: [1.2, 2.2], bugSit: [0.7, 1.3], bugHopHz: 3, bugHopH: 5,
-    bugSize: 56, bugMinCss: 48, bugMaxK: 2.0, bugR: 56, bugFlyTime: 1.0, bugCrouch: 0.1, bugJumpH: 100, bugJumpMin: 40, bugSwingR: 0.6, bugLoopR: 60,
+    pigeonFlare: 0.55,         // the hoopoe's brake: the first 55 % a wings-spread flare (pitched up), then one settling flap
+    // the jerboa: bouts of small ballistic hops along the top rail (squash at each landing), pauses to look around; a big
+    // boing-hop with a somersault on tap
+    bugAt: 1.5, bugSpeed: 37, bugHopTime: 0.34, bugHopContact: 0.08, bugHopDx: 26, bugHopH: 14, bugBout: [2, 5], bugSit: [0.7, 1.4],
+    bugHopHz: 1 / (0.34 + 0.08), bugHopSq: 0.18, bugLookBack: 0.9,   // derived rate (hops/s while hopping); landing squash; pauses ≥ this glance back
+    bugSize: 56, bugMinCss: 48, bugMaxK: 2.0, bugR: 56, bugFlyTime: 1.0, bugCrouch: 0.12, bugJumpH: 100, bugJumpMin: 40, bugSwingR: 0.6, bugLoopR: 60,
     bugLoopDrift: 40, bugLandTime: 0.3, bugWingTime: 0.15, bugBuzzHz: 18,
 
     // ---- Coco
@@ -762,6 +774,7 @@
   /** Tap on the pigeon: a happy coo, a loop-the-loop (radius kept below the bubble / HUD), then it zooms off rising. */
   P._tapPigeon = function () {
     var f = this.pigeon;
+    f.flare = 0;
     this._touch();
     this._owlHappyStart(f);
     this._emit({ type: 'pigeonTap', x: f.x, y: f.y, dir: f.dir });
@@ -779,7 +792,7 @@
     b.jh = b.vs > 0 ? clamp(room, cfg.bugJumpMin, cfg.bugJumpH) : 2 * cfg.bugSwingR * b.size;
     var L = this.layout.rail, len = Math.max(1, L.x1 - L.x0);
     b.drift = clamp(b.dir * cfg.bugLoopDrift, -b.u * len, (1 - b.u) * len);
-    b.state = 'fly'; b.lt = 0; b.sit = false; b.tail = 0;
+    b.state = 'fly'; b.lt = 0; b.sit = false; b.tail = 0; b.look = 0; b.heading = b.dir;
     this._emit({ type: 'bugTap', x: b.x, y: b.y, taps: b.taps, dir: b.dir });
   };
 
@@ -1025,7 +1038,7 @@
   P._stepLine = function (l, h) {
     if (l.done) return;
     l.u = Math.min(1, l.u + h / l.T);
-    l.t = l.t0 + (1 - l.t0) * easeOut2(l.u);
+    l.t = l.t0 + (1 - l.t0) * dartEase(l.u, this.cfg.zipLineEase);   // Zip's dart: fast start, braking into the pebble
     if (l.u >= 1) {
       l.t = 1; l.done = true;
       var p = this.dotScreen(l.b), cfg = this.cfg, close = l.kind === 'close';
@@ -1033,7 +1046,7 @@
       if (A && B) {
         var dx = B.x - A.x, dy = B.y - A.y, dl = hyp(dx, dy) || 1, K = this.chalk;
         this._kickSway(close ? cfg.swayClose : cfg.swayLine, dx || 1);   // the thread tugs the banner the way it went
-        if (K.state === 'line' && h > 0) { K.vx += dx / dl * cfg.glimArriveKick; K.vy += dy / dl * cfg.glimArriveKick; }   // overshoot
+        if (K.state === 'line' && h > 0) this._zipKick(K, dx / dl, dy / dl, cfg.chalkRestOmega, cfg.chalkRestZeta);   // the brake: a small overshoot
       }
       this._emit({ type: 'lineDone', a: l.a, b: l.b, close: close, x: p.x, y: p.y });
       this._emit({ type: 'dust', x: p.x, y: p.y, n: close ? cfg.dustClose : cfg.dustLine, kind: close ? 'close' : 'line' });
@@ -1041,8 +1054,8 @@
   };
   P._stepLines = function (h) { for (var i = 0; i < this.lines.length; i++) this._stepLine(this.lines[i], h); };
 
-  // ---------------------------------------------------------------- Glim the firefly (w.chalk)
-  /** Glim's target now → {x, y, state, w, z}. Rest = a figure-8 hover over the pen star (Lissajous 1 : 2). */
+  // ---------------------------------------------------------------- Zip the dragonfly (w.chalk)
+  /** Zip's target now → {x, y, state, w, z} (+ line: {l, ax, ay, bx, by}). Rest = a figure-8 hover over the pen pebble. */
   P._chalkTarget = function () {
     var cfg = this.cfg, L = this.layout, i;
     if (this.state === 'round' && (this.phase === 'draw' || this.phase === 'close' || this.phase === 'enter')) {
@@ -1050,7 +1063,8 @@
         var l = this.lines[i];
         if (!l.done) {
           var a = this.dots[l.a], b = this.dots[l.b], p = this.boardToScreen(lerp(a.x, b.x, l.t), lerp(a.y, b.y, l.t));
-          return { x: p.x, y: p.y, state: 'line', w: cfg.chalkLineOmega, z: cfg.chalkLineZeta };
+          var pa = this.boardToScreen(a.x, a.y), pb = this.boardToScreen(b.x, b.y);
+          return { x: p.x, y: p.y, state: 'line', w: cfg.chalkLineOmega, z: cfg.chalkLineZeta, l: l, ax: pa.x, ay: pa.y, bx: pb.x, by: pb.y };
         }
       }
       if (this.drag) return { x: this.drag.x, y: this.drag.y, state: 'drag', w: cfg.chalkDragOmega, z: cfg.chalkDragZeta };
@@ -1067,46 +1081,100 @@
     var T = this._chalkTarget(), C = this.chalk;
     C.x = C._px = T.x; C.y = C._py = T.y; C.vx = C.vy = 0; C.state = T.state; C.angle = C._pangle = this.cfg.chalkRestAngle; C.av = 0;
     C.fl = null; C._side = T.state === 'home'; C._jx = C._jy = 0;
+    C._line = null; C._ox = C._oy = 0; C._hx = C._hy = 0; C._hopT = -1; C._hopN = C._hopN || 0; C._hopWait = this._zipHopGap(); C.hop = 0; C.dart = 0;
   };
-  /** A flight between Coco's paw and the star map: a quadratic Bézier from where Glim is to the live target, its control
-   *  point above the two ends so the path has an apex (glimArcK × distance, 40–150 px, never above y = 20). */
-  P._glimArc = function (fl, T, u) {
+  /** The wait before Zip's next side hop: zipHopEvery[0..1] s, from a hash of the hop count (deterministic, no rng draw). */
+  P._zipHopGap = function () {
+    var r = this.cfg.zipHopEvery, n = (this.chalk._hopN || 0) + 1, f = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    return lerp(r[0], r[1], f - Math.floor(f));
+  };
+  /** The dart's easing: fast start, braking to a stop (1 − (1 − u)^k). */
+  function dartEase(u, k) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, k || 3); }
+  /** A dart between Coco's paw and the tile wall: a nearly straight dash from where Zip is to the LIVE target with a slight
+   *  lift arc (zipDartLiftK × distance, 24–48 px, never above y = 20); progress s = dartEase(u). */
+  P._glimArc = function (fl, T, s) {
     var x0 = fl.x0, y0 = fl.y0, x1 = T.x, y1 = T.y, cfg = this.cfg, D = hyp(x1 - x0, y1 - y0);
-    var apex = Math.max(20, Math.min(y0, y1) - clamp(cfg.glimArcK * D, cfg.glimArcMin, cfg.glimArcMax));
-    var cx = (x0 + x1) / 2, cy = 2 * apex - 0.5 * (y0 + y1), v = 1 - u;
-    return { x: v * v * x0 + 2 * u * v * cx + u * u * x1, y: v * v * y0 + 2 * u * v * cy + u * u * y1 };
+    var lift = clamp(cfg.zipDartLiftK * D, cfg.zipDartLiftMin, cfg.zipDartLiftMax) * Math.sin(Math.PI * clamp(s, 0, 1));
+    return { x: lerp(x0, x1, s), y: Math.max(Math.min(20, lerp(y0, y1, s)), lerp(y0, y1, s) - lift) };
+  };
+  /** Velocity that makes the (ω, ζ) spring overshoot its target by zipOvershoot px along (dx, dy): the dart's brake. */
+  P._zipKick = function (C, dx, dy, w, z) {
+    var d = hyp(dx, dy); if (d < 1e-6) return;
+    var k = kickFor(this.cfg.zipOvershoot, w, z) / d;
+    C.vx += dx * k; C.vy += dy * k;
   };
   P._stepChalk = function (h) {
-    var C = this.chalk, cfg = this.cfg, T = this._chalkTarget(), side = T.state === 'home';
-    C.x -= C._jx; C.y -= C._jy;   // the buzz jitter is cosmetic: take it off before the physics
+    var C = this.chalk, cfg = this.cfg, T = this._chalkTarget(), side = T.state === 'home', ox = C.x - C._jx, oy = C.y - C._jy;
+    C.x -= C._jx; C.y -= C._jy;   // the buzz jitter + side hop are cosmetic: take them off before the physics
     if (C._side === undefined) C._side = side;
-    if (side !== C._side) {   // paw ↔ star map: fly an arc (a short hop just springs)
+    if (side !== C._side) {   // paw ↔ tile wall: dart there (a short hop just springs)
       C._side = side;
       var D = hyp(T.x - C.x, T.y - C.y);
       C.fl = D > 30 ? { x0: C.x, y0: C.y, t: 0, T: clamp(cfg.glimFlyMin + D * cfg.glimFlyPerPx, cfg.glimFlyMin, cfg.glimFlyMax) } : null;
     }
-    if (C.fl && !side && T.state !== 'rest') C.fl = null;   // a line / a drag started: the spring takes over at once
+    if (C.fl && !side && T.state !== 'rest') C.fl = null;   // a line / a drag started: the stream dart takes over at once
+    if (T.state !== 'line') C._line = null;
     if (C.fl) {
-      var fl = C.fl, ox = C.x, oy = C.y;
+      var fl = C.fl;
       fl.t += h;
-      var u = clamp(fl.t / fl.T, 0, 1), q = this._glimArc(fl, T, smooth(u));
+      var u = clamp(fl.t / fl.T, 0, 1), q = this._glimArc(fl, T, dartEase(u, 3));
       C.x = q.x; C.y = q.y; C.vx = (C.x - ox) / h; C.vy = (C.y - oy) / h;
       C.state = 'fly';
-      if (u >= 1) { C.fl = null; C.vx = C.vy = 0; C.state = T.state; }
+      if (u >= 1) {   // braked to a stop on the target: a small overshoot past it, then the spring settles
+        C.fl = null; C.vx = C.vy = 0; C.state = T.state;
+        this._zipKick(C, T.x - fl.x0, T.y - fl.y0, T.w, T.z);
+      }
+    } else if (T.state === 'line') {   // the stream dart: Zip's head IS the growing tip (+ a slight lift arc), the stream behind
+      var l = T.l, lx = T.bx - T.ax, ly = T.by - T.ay, len = hyp(lx, ly);
+      var e = l.t0 < 1 ? clamp((l.t - l.t0) / (1 - l.t0), 0, 1) : 1;
+      var lift = Math.min(cfg.zipLineLiftMax, cfg.zipLineLift * len) * Math.sin(Math.PI * e);
+      var bx = T.x, by = T.y - lift;
+      if (C._line !== l) {   // from wherever Zip was (a hover, the finger): the offset from the stream's START fades out
+        C._line = l; C._ox = C.x - lerp(T.ax, T.bx, l.t0); C._oy = C.y - lerp(T.ay, T.by, l.t0);
+      }
+      var fade = Math.pow(1 - clamp(l.u, 0, 1), 2);
+      C.x = bx + C._ox * fade; C.y = by + C._oy * fade;
+      C.vx = (C.x - ox) / h; C.vy = (C.y - oy) / h;
+      C.state = 'line';
     } else {
       C.state = T.state;
       spring(C, 'x', 'vx', T.x, T.w, T.z, h);
       spring(C, 'y', 'vy', T.y, T.w, T.z, h);
     }
-    // lean INTO the travel (a flyer banks forward), springy so it rocks back a little when it stops
+    // the side hop (rest only): every zipHopEvery s a tiny quick dart to the other side of the hover (± zipHopX)
+    var rest = C.state === 'rest';
+    if (rest) {
+      if (C._hopT < 0) {
+        C._hopWait -= h;
+        if (C._hopWait <= 0) { C._hopT = 0; C._hopFrom = C._hx; C._hopTo = (C._hx > 0 ? -1 : 1) * cfg.zipHopX; }
+      }
+      if (C._hopT >= 0) {
+        C._hopT += h;
+        var v = clamp(C._hopT / cfg.zipHopTime, 0, 1);
+        C._hx = lerp(C._hopFrom, C._hopTo, dartEase(v, 3)); C._hy = -cfg.zipHopLift * Math.sin(Math.PI * v);
+        C.hop = Math.sin(Math.PI * v);
+        if (v >= 1) { C._hopT = -1; C._hy = 0; C.hop = 0; C._hopN = (C._hopN || 0) + 1; C._hopWait = this._zipHopGap(); }
+      }
+    } else {
+      var k2 = Math.min(1, h * 12);
+      C._hx -= C._hx * k2; C._hy -= C._hy * k2; C._hopT = -1; C.hop = 0;
+      C._hopWait = this._zipHopGap();   // a fresh 2.5–4 s wait once it hovers again
+    }
+    // bank INTO the travel (a flyer leans forward), springy so it rocks back a little when it stops; a slight rock while
+    // hovering (with the figure-8's sideways drift) and a lean into each side hop
     var tilt = clamp(C.vx * cfg.chalkTilt, -cfg.chalkTiltMax, cfg.chalkTiltMax);
+    if (rest) {
+      tilt += cfg.zipHoverTilt * Math.cos(TAU * this.time / cfg.glimHoverPeriod);
+      if (C._hopT >= 0) tilt += (C._hopTo > C._hopFrom ? 1 : -1) * cfg.zipHopTilt * C.hop;
+    }
     spring(C, 'angle', 'av', cfg.chalkRestAngle + tilt, cfg.chalkSwingOmega, cfg.chalkSwingZeta, h);
     var pT = C.state === 'line' || C.state === 'drag' ? 1 : 0;
     C.press += (pT - C.press) * Math.min(1, h * cfg.chalkPressRate);
-    // a tiny wing-buzz jitter while hovering (two incommensurate sines: deterministic, never a pattern)
-    var j = C.state === 'rest' ? cfg.glimBuzz : 0, t = this.time;
-    C._jx = j * Math.sin(TAU * 23.3 * t) * Math.sin(TAU * 1.7 * t + 0.4);
-    C._jy = j * Math.sin(TAU * 29.1 * t + 1.1) * Math.cos(TAU * 1.3 * t);
+    C.dart = clamp(hyp(C.vx, C.vy) / 1500, 0, 1);   // 0..1 how fast Zip darts now (render may blur / stretch the wings)
+    // a tiny wing-buzz jitter while hovering (two incommensurate sines: deterministic, never a pattern) + the side hop
+    var j = rest ? cfg.glimBuzz : 0, t = this.time;
+    C._jx = j * Math.sin(TAU * 23.3 * t) * Math.sin(TAU * 1.7 * t + 0.4) + C._hx;
+    C._jy = j * Math.sin(TAU * 29.1 * t + 1.1) * Math.cos(TAU * 1.3 * t) + C._hy;
     C.x += C._jx; C.y += C._jy;
   };
 
@@ -1267,32 +1335,50 @@
     b.x = clamp(lerp(x0, x1, b.u) + b.fx, L.ins.left + hw, L.W - L.ins.right - hw);
     b.y = R.y + b.fy;
   };
+  /** A new small hop of the jerboa: as high as bugHopH, lower where the bubble / HUD hangs right over the rail. */
+  P._bugHopStart = function () {
+    var b = this.bug, cfg = this.cfg, R = this.layout.rail, hw = 0.5 * (b.size || cfg.bugSize);
+    var room = R.y - hw - 4 - this._keepTop(b.x - hw - cfg.bugHopDx, b.x + hw + cfg.bugHopDx);
+    b.ht = 0; b.hh = clamp(room, 4, cfg.bugHopH);
+  };
   P._stepBug = function (h) {
     var b = this.bug, cfg = this.cfg, R = this.layout.rail, len = Math.max(1, R.x1 - R.x0), u, v;
     b.t += h;
-    if (b.state === 'crawl') {   // scamper in hopping bouts along the top dowel; between bouts it sits and twitches its tail
-      b.gt -= h;
-      if (b.gt <= 0) {
-        b.sit = !b.sit; b.ht = 0;
-        b.gt = b.sit ? this._crng.float(cfg.bugSit[0], cfg.bugSit[1]) : this._crng.float(cfg.bugRun[0], cfg.bugRun[1]);
-      }
-      if (!b.sit) {
-        b.ht += h;
-        b.u += b.dir * cfg.bugRunSpeed * h / len;
-        if (b.u > 1) { b.u = 1; b.dir = -1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
-        else if (b.u < 0) { b.u = 0; b.dir = 1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
-        var ph = Math.PI * cfg.bugHopHz * b.ht, s1 = Math.sin(ph);   // |sin| at bugHopHz bounces per second
-        b.fy = -cfg.bugHopH * Math.abs(s1);
-        b.rot = -b.dir * 0.1 * Math.cos(ph) * (s1 >= 0 ? 1 : -1);   // nose up on the way up, down on the way down
-        b.sq = 1 + 0.06 * (Math.abs(s1) - 0.5);                      // stretched in the air, a touch squashed at each paw-fall
-        b.tail = 0;
-      } else {
+    if (b.state === 'crawl') {   // bouts of small ballistic hops along the top rail; between bouts it sits and looks around
+      if (b.sit) {
+        b.gt -= h; b.ht += h;
         b.fy += (0 - b.fy) * Math.min(1, h * 20);
         b.rot += (0 - b.rot) * Math.min(1, h * 12);
         b.sq += (1 - b.sq) * Math.min(1, h * 12);
-        b.ht += h;
         var tw = Math.sin(TAU * 1.8 * b.ht);   // tail twitches in short flicks (≈ 1.8 per s)
         b.tail = tw > 0 ? Math.pow(tw, 6) : 0;
+        // looks around: a head turn (b.look, −1..1, render may use it) and, in a long pause, a glance back over its
+        // shoulder (it faces the other way for the middle third of the pause, then turns back to its heading)
+        var P0 = b.sitT || 1, f0 = b.ht / P0;
+        b.look = Math.sin(TAU * 0.9 * b.ht) * Math.min(1, b.ht / 0.2);
+        b.dir = P0 >= cfg.bugLookBack && f0 > 0.35 && f0 < 0.68 ? -b.heading : b.heading;
+        if (b.gt <= 0) { b.sit = false; b.dir = b.heading; b.look = 0; b.hn = this._crng.int(cfg.bugBout[0], cfg.bugBout[1]); this._bugHopStart(); }
+      } else {
+        b.ht += h; b.tail = 0; b.look = 0; b.dir = b.heading;
+        var Ta = cfg.bugHopTime, Tc = cfg.bugHopContact;
+        if (b.ht < Ta) {   // in the air: a real parabola (y ∝ τ(1 − τ)), x linear in time; nose up, then down; stretched
+          var tau = b.ht / Ta, du = b.dir * cfg.bugHopDx * h / Ta / len;
+          b.u += du;
+          if (b.u > 1) { b.u = 1; b.dir = b.heading = -1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
+          else if (b.u < 0) { b.u = 0; b.dir = b.heading = 1; this._emit({ type: 'bugTurn', x: b.x, y: b.y }); }
+          b.fy = -4 * b.hh * tau * (1 - tau);
+          b.rot = -b.dir * 0.22 * (1 - 2 * tau);
+          b.sq = 1 + 0.08 * Math.abs(1 - 2 * tau);
+        } else {           // paws down: a squash that springs back, ready for the next hop
+          var c = clamp((b.ht - Ta) / Tc, 0, 1);
+          b.fy = 0; b.rot = 0;
+          b.sq = 1 - cfg.bugHopSq * Math.sin(Math.PI * c);
+          if (c >= 1) {
+            b.hn--; b.sq = 1;
+            if (b.hn > 0) this._bugHopStart();
+            else { b.sit = true; b.ht = 0; b.sitT = b.gt = this._crng.float(cfg.bugSit[0], cfg.bugSit[1]); }
+          }
+        }
       }
       b.fx = 0;
       b.wing += (0 - b.wing) * Math.min(1, h * 10);
@@ -1301,7 +1387,7 @@
       b.tail = 0;
       if (b.lt < cfg.bugCrouch) {
         u = b.lt / cfg.bugCrouch;
-        b.sq = 1 - 0.2 * Math.sin(Math.PI * 0.5 * u); b.fy = 0; b.fx = 0; b.rot = 0; b.wing = 0;
+        b.sq = 1 - 0.25 * Math.sin(Math.PI * 0.5 * u); b.fy = 0;   // the boing: a deep crouch b.fx = 0; b.rot = 0; b.wing = 0;
       } else {
         u = clamp((b.lt - cfg.bugCrouch) / (cfg.bugFlyTime - cfg.bugCrouch), 0, 1);
         if (b.vs > 0) {
@@ -1314,7 +1400,7 @@
           b.fy = r0 - r0 * Math.cos(phi);
           b.rot = b.dir * phi;
         }
-        b.sq = 1 + 0.14 * Math.max(0, 1 - u / 0.25);         // stretched at take-off
+        b.sq = 1 + 0.2 * Math.max(0, 1 - u / 0.25);          // sprung: stretched at take-off
         b.wing = 1;                                          // the jump frame
         if (u >= 1) { b.u = clamp(b.u + b.drift / len, 0, 1); b.fx = 0; b.fy = 0; b.rot = 0; b.state = 'land'; b.lt = 0; }
       }
@@ -1325,7 +1411,7 @@
       b.wing = 0;
       b.sq = 1 - 0.24 * v * v * Math.cos(3 * Math.PI * u);
       b.fy = 0; b.rot = 0;
-      if (u >= 1) { b.state = 'crawl'; b.fy = 0; b.sq = 1; b.sit = true; b.ht = 0; b.gt = cfg.bugSit[0]; }   // sits a moment after
+      if (u >= 1) { b.state = 'crawl'; b.fy = 0; b.sq = 1; b.sit = true; b.ht = 0; b.sitT = b.gt = cfg.bugSit[0]; b.heading = b.dir; }   // sits a moment after
     }
     this._bugPos();
   };
@@ -1337,8 +1423,9 @@
         var dir = this._crng.chance(0.5) ? 1 : -1;
         this.bug = { u: dir > 0 ? 0 : 1, dir: dir, state: 'crawl', x: 0, y: 0, _px: 0, _py: 0, fx: 0, fy: 0, rot: 0, _prot: 0, wing: 0, _pwing: 0,
           t: 0, lt: 0, vs: 1, drift: 0, jh: cfg.bugJumpH, size: this._bugSize(), taps: 0,
-          sit: false, gt: this._crng.float(cfg.bugRun[0], cfg.bugRun[1]), ht: 0, tail: 0, sq: 1, _psq: 1 };
-        this._bugPos(); this.bug._px = this.bug.x; this.bug._py = this.bug.y;
+          sit: false, gt: 0, sitT: 0, ht: 0, hn: this._crng.int(cfg.bugBout[0], cfg.bugBout[1]), hh: cfg.bugHopH, heading: dir, look: 0,
+          tail: 0, sq: 1, _psq: 1 };
+        this._bugPos(); this.bug._px = this.bug.x; this.bug._py = this.bug.y; this._bugHopStart();
         this._emit({ type: 'ladybug', x: this.bug.x, y: this.bug.y, dir: dir });
       }
     }
@@ -1349,7 +1436,7 @@
         var pd = this._crng.chance(0.5) ? 1 : -1;
         f = this.pigeon = { x: pd > 0 ? -cfg.pigeonW : L.W + cfg.pigeonW, y: L.fishY, y0: L.fishY, _px: 0, _py: 0, dir: pd, state: 'fly', t: 0,
           wig: 0, _pwig: 0, flap: 0, _pflap: 0, rot: 0, _prot: 0, loop: -1, loopT: -1, lx: 0, ly: 0, R: cfg.pigeonLoopR, size: cfg.pigeonW,
-          seg: 'pass', st: 0, x0: 0, pu: 0.5, perch: false, hopT: -1 };
+          seg: 'pass', st: 0, x0: 0, pu: 0.5, perch: false, hopT: -1, flare: 0 };
         var plan = this._owlPerch(pd);
         if (!plan && this._owlPerch(-pd)) { pd = -pd; plan = this._owlPerch(pd); }   // the side it can perch from
         var pu = plan ? plan.u : null;
@@ -1392,7 +1479,7 @@
       u = clamp(f.hopT / cfg.pigeonHopTime, 0, 1);
       f.y = f.ly - f.hopH * Math.sin(Math.PI * u);
       f.rot = 0; f.perch = false;
-      if (u >= 1) { f.hopT = -1; f.y = f.ly; f.lx = f.x; f.loopT = 0; f.R = clamp((f.y - f.loopTop) / 2, 0, cfg.pigeonLoopR); }
+      if (u >= 1) { f.hopT = -1; f.y = f.ly; f.lx = f.x; f.loopT = f.noLoop ? cfg.pigeonLoopTime : 0; f.t = 0; f.R = clamp((f.y - f.loopTop) / 2, 0, cfg.pigeonLoopR); }
     } else if (f.loopT >= 0 && f.loopT < cfg.pigeonLoopTime) {   // loop-the-loop: up, over and back (radius kept under the keep boxes)
       f.loopT += h;
       u = clamp(f.loopT / cfg.pigeonLoopTime, 0, 1);
@@ -1413,18 +1500,48 @@
   /** Tap geometry: the way off (forward, or back the way it came when the corridor ahead is lower), the loop radius and the hop
    *  height kept owlKeepGap px under the bubble / HUD over the loop's span. */
   P._owlHappyStart = function (f) {
-    var cfg = this.cfg, W = f.size, hop = f.perch || f.seg === 'brake';
-    f.state = 'happy'; f.t = 0; f.loopT = hop ? -1 : 0; f.hopT = hop ? 0 : -1; f.loop = 0; f.lx = f.x; f.ly = f.y; f.perch = false;
-    var ex = this._owlExit(f.x, f.y, f.dir, W);
+    var cfg = this.cfg, W = f.size, hop = f.perch || f.seg === 'brake', s0 = {}, k;
+    for (k in f) s0[k] = f[k];
+    // the plan as before, then — if its simulated path (hop, loop, zoom) would cover a dot / Coco / the bubble / HUD —
+    // the safer variants in order: a somersault on the spot, no loop, away the other way (no loop / with the loop);
+    // none clear → no loop forward (the quickest way off)
+    var variants = [{}, { spot: true }, { noLoop: true }, { rev: true, noLoop: true }, { rev: true }], pick = null;
+    for (var i = 0; i < variants.length && !pick; i++) {
+      this._owlHappyPlan(f, s0, hop, W, variants[i]);
+      if (this._owlHappyClear(f)) pick = variants[i];
+    }
+    if (!pick) this._owlHappyPlan(f, s0, hop, W, { noLoop: true });
+  };
+  /** One after-tap plan for the owl from its state s0 (copied back into f). v: {spot (loop on the spot), noLoop, rev (exit the
+   *  other way)}. */
+  P._owlHappyPlan = function (f, s0, hop, W, v) {
+    var cfg = this.cfg, k;
+    for (k in s0) f[k] = s0[k];
+    f.state = 'happy'; f.t = 0; f.loopT = hop ? -1 : v.noLoop ? cfg.pigeonLoopTime : 0; f.hopT = hop ? 0 : -1; f.loop = v.noLoop ? -1 : 0;
+    f.lx = f.x; f.ly = f.y; f.perch = false; f.noLoop = !!v.noLoop;
+    var ex = this._owlExit(f.x, f.y, v.rev ? -f.dir : f.dir, W);
+    if (v.rev) ex = { dir: -f.dir, cy: this._owlCeil(f.x, f.dir > 0 ? -W : this.layout.W + W, W) };
     f.dir = ex.dir; f.top = ex.cy;
     var span = cfg.pigeonLoopDrift * cfg.pigeonLoopTime + cfg.pigeonLoopR;
     f.loopTop = this._owlCeil(f.x - f.dir * cfg.pigeonLoopR, f.x + f.dir * span, W);
     f.loopDrift = cfg.pigeonLoopDrift;
-    if (f.y - f.loopTop < 16) {   // no room to loop forward under the bubble / HUD: a somersault on the spot
+    if (v.spot || f.y - f.loopTop < 16) {   // no room to loop forward under the bubble / HUD: a somersault on the spot
       f.loopDrift = 0; f.loopTop = this._owlCeil(f.x - cfg.pigeonLoopR, f.x + cfg.pigeonLoopR, W);
     }
     f.hopH = clamp(f.y - f.loopTop, 0, cfg.pigeonHopH);
     f.R = clamp((f.y - f.loopTop) / 2, 0, cfg.pigeonLoopR);
+  };
+  /** Simulates the owl's after-tap flight (a copy, the real step code) until it is off-screen: true when no frame on screen
+   *  covers a keep box, Coco or a dot. */
+  P._owlHappyClear = function (f) {
+    var L = this.layout, W = f.size, h = 1 / 60, o = {}, k, n;
+    for (k in f) o[k] = f[k];
+    for (n = 0; n < 400; n++) {
+      o.t += h; this._stepOwlHappy(o, h);
+      if ((o.dir > 0 && o.x > L.W + W / 2) || (o.dir < 0 && o.x < -W / 2)) return true;
+      if (o.x > -W / 2 && o.x < L.W + W / 2 && this._owlHits(o.x, o.y, W) != null) return false;
+    }
+    return false;
   };
 
   // ---------------------------------------------------------------- the owl's glide → brake → perch → leave
@@ -1547,16 +1664,24 @@
       var slope = (G.yb - G.y0) * 2 * (1 - u) / Math.max(1, Math.abs(G.xb - f.x0) * (1.2 - 0.4 * u));
       f.rot = f.dir * 0.6 * Math.atan(slope);                       // nose down along the glide path
       f.flap = 0.12 * Math.sin(TAU * 1.2 * f.st);                   // wings held out, a little wobble
-      f.perch = false;
+      f.perch = false; f.flare = 0;
       if (u >= 1) { f.seg = 'brake'; f.st = 0; }
-    } else if (f.seg === 'brake') {   // two strong flaps, body pitched up, settling onto the dowel
+    } else if (f.seg === 'brake') {   // the flare: wings spread wide, body pitched up; then one settling flap onto the rail
       u = clamp(f.st / cfg.pigeonBrakeTime, 0, 1);
       f.x = lerp(G.xb, G.xp, easeOut2(u));
       if (G.yb > G.yp + 0.5) f.y = lerp(G.yb, G.yp, smooth((u - 0.3) / 0.7));   // the swoop up: level first, then up onto the dowel
       else f.y = lerp(G.yb, G.yp, smooth(u)) - 8 * Math.sin(Math.PI * u);
-      f.rot = -f.dir * 0.3 * Math.sin(Math.PI * u);
-      f.flap = Math.sin(TAU * 2 * u) * (1 - 0.3 * u);
-      if (u >= 1) { f.seg = 'perch'; f.st = 0; f.perch = true; f.flap = 0; }
+      var fa = cfg.pigeonFlare, v2 = clamp((u - fa) / (1 - fa), 0, 1);
+      if (u < fa) {   // flare: wings swept up + spread and held (flap → +0.9), pitched nose-up to brake
+        var e2 = smooth(u / (0.35 * fa));
+        f.flap = 0.9 * e2; f.flare = e2;
+        f.rot = -f.dir * 0.45 * e2;
+      } else {        // touchdown: one strong down-stroke and back to folded, the pitch eases out
+        f.flap = 0.9 * Math.cos(TAU * v2) * (1 - v2);
+        f.flare = 1 - smooth(v2);
+        f.rot = -f.dir * 0.45 * (1 - smooth(v2));
+      }
+      if (u >= 1) { f.seg = 'perch'; f.st = 0; f.perch = true; f.flap = 0; f.flare = 0; f.rot = 0; }
     } else if (f.seg === 'perch') {   // landing bob (a damped dip), then breathing; a slow head tilt
       f.x = G.xp;
       f.y = G.yp + 5 * Math.exp(-6 * f.st) * Math.sin(TAU * 2.2 * f.st) + 1.2 * Math.sin(TAU * 0.5 * f.st);

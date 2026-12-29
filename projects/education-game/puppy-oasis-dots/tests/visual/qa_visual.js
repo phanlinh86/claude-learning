@@ -78,7 +78,7 @@ async function run(browser, srv, dev, lang, geo) {
   if (HERO) {   // a handful of full-res shots
     await shot('title', `hero-${tag}-title.png`);
     await ev(() => OD.debug.startGame());
-    await level('colors', 2, 'w.round = 2;', 'camper');
+    await level('colors', 2, 'w.round = 2;', 'jeep');
     await tapAnswer(); await until(() => OD.debug.world.interactive); await sleep(400);
     await fingerHalf(0.55); await shot('draw', `hero-${tag}-draw.png`); await fingerUp();
     await ctx.close(); return errs;
@@ -114,12 +114,12 @@ async function run(browser, srv, dev, lang, geo) {
   }
   // the 4 moods with the same colours round (answer colours on the board)
   for (let m = 0; m < 4; m++) {
-    await level('colors', m, 'w.round = 3;', 'cabin');
+    await level('colors', m, 'w.round = 3;', 'well');
     await tapAnswer(); await until(() => OD.debug.world.interactive); await sleep(450);
     await shot('mood-' + ['spring', 'summer', 'autumn', 'winter'][m]);
   }
   // reveal mid-wipe + alive frames per kind
-  const ALIVES = [['drive', 'camper', null], ['float', 'balloon', null], ['float', 'lantern', null], ['glow', 'tent', null], ['glow', 'campfire', null], ['hop', 'backpack', null], ['fly', 'kite', 'fly']];
+  const ALIVES = [['drive', 'jeep', null], ['float', 'balloon', null], ['float', 'lantern', null], ['glow', 'tent', null], ['glow', 'campfire', null], ['hop', 'fish', null], ['fly', 'kite', 'fly']];
   for (let i = 0; i < ALIVES.length; i++) {
     const [kind, tpl, force] = ALIVES[i];
     await level('count', i % 4, 'w.round = 1;', tpl, force);

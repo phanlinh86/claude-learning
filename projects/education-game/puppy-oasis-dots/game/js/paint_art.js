@@ -1,4 +1,4 @@
-/* Coco's Star Camp — OD.PaintArt (character artist B; kept from Kiki Paints the City), DESIGN §3 / §4.2. Everything here is drawn by code on a 2D canvas.
+/* Coco's Oasis Dots — OD.PaintArt (character artist B; kept from Kiki Paints the City), DESIGN §3 / §4.2. Everything here is drawn by code on a 2D canvas.
  *
  *   drawCanvasFrame(ctx, box, opt)       the wooden easel board: warm wood frame with grain, two brass clips, a ledge, easel
  *                                        legs down to the sidewalk, a clip-lamp on top; box = {x, y, w, h} (= layout.canvas
@@ -14,8 +14,8 @@
  *       dotPop (overshoot), jiggles with dotJig, fades out as the fill passes t 0 → 0.5) → deco → label text → sparkles.
  *       opt {time (s), alpha, chalkRim (true | rim px, default 6: a soft cream rim + warm glow outside the silhouette so
  *       the picture pops on the indigo star map), under (false → skip pic.under ground strips / shadows)}
- *       Animal icons (drawIcon 'animal') come from OD.Pictures.animalIcon, so every CAMP_ANIMAL (bear, owl, deer,
- *       squirrel, rabbit, frog, duck, bird) draws through it.
+ *       Animal icons (drawIcon 'animal') come from OD.Pictures.animalIcon, so every OASIS_ANIMAL (camel, fennec, lizard,
+ *       tortoise, meerkat, frog, duck, bird) draws through it.
  *   drawPaintShell(ctx, color, r, opt)   a PAINT CAN (name kept): silver tin, wire handle, a thick paint blob bulging out of the
  *                                        top, a drip down the front; origin = centre, ≈ 2r wide;
  *                                        opt {lift 0..1, wob px, glow 0..1, selected bool|0..1, dim bool|0..1, time}
@@ -186,7 +186,7 @@
     for (var i = 0; i < 8; i++) { var q = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4; if (i) ctx.lineTo(Math.cos(an) * q, Math.sin(an) * q); else ctx.moveTo(q, 0); }
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
-  /** Coco's Star Camp: a soft cream rim (≈ 6 px) outside the whole silhouette so the picture pops off the indigo felt —
+  /** Coco's Oasis Dots: a soft cream rim (≈ 6 px) outside the whole silhouette so the picture pops off the indigo felt —
    *  a wide warm glow, a soft halo, then the rim (the inner half is covered by the fills drawn after it). */
   function drawChalkRim(ctx, parts, S, rimOpt) {
     var w = typeof rimOpt === 'number' ? rimOpt : 6, base = LW * 2;
@@ -198,7 +198,7 @@
         if (wob) { ctx.save(); ctx.translate(wob, 0); fn(path); ctx.restore(); } else fn(path);
       }
     }
-    // Coco's Star Camp: a soft cream rim that pops on the indigo felt — a wide warm glow, a soft halo, the cream rim
+    // Coco's Oasis Dots: a soft cream rim that pops on the indigo felt — a wide warm glow, a soft halo, the cream rim
     ctx.lineWidth = base + w * 2 + 22; ctx.strokeStyle = 'rgba(255,236,170,0.10)'; each(function (q) { ctx.stroke(q); });
     ctx.lineWidth = base + w * 2 + 10; ctx.strokeStyle = 'rgba(255,246,220,0.22)'; each(function (q) { ctx.stroke(q); });
     ctx.lineWidth = base + w * 2; ctx.strokeStyle = 'rgba(255,246,220,0.96)'; each(function (q) { ctx.stroke(q); });
@@ -578,7 +578,7 @@
   }
   /* sticker colours (star-button animal stickers): the animal's own colour at full strength — the pale def colours are
      for the paint-the-picture board and look milky on the dark felt star buttons */
-  var STICKER = { bear: '#B97A48', owl: '#B0814F', deer: '#D98E4E', squirrel: '#E8823A', rabbit: '#F4F1EE', frog: '#4CC26B',
+  var STICKER = { camel: '#C9935A', fennec: '#EDC48C', lizard: '#9DBB6A', tortoise: '#A9AE62', meerkat: '#D2B88E', frog: '#4CC26B',
     duck: '#FFD23F', bird: '#4FA3E8' };
   function drawAnimalIcon(ctx, animal, color, k, sticker) {
     var p = iconPic(animal); if (!p) return;

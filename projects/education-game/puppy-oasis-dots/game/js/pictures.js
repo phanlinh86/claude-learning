@@ -1,4 +1,4 @@
-/* Coco's Star Camp — OD.Pictures: the camping pictures hidden behind the star dots (character artist B, DESIGN §0 / §3 / §4.2).
+/* Coco's Oasis Dots — OD.Pictures: the camping pictures hidden behind the star dots (character artist B, DESIGN §0 / §3 / §4.2).
  * Pure data + pure functions, node-safe (no DOM). Every picture is authored in a 600 × 400 box, outline navy #33405E.
  * All art is original: chunky toddler-colouring-book shapes (a tent, a mountain, a pennant, a camper van, a log cabin, a canoe,
  * a lantern, a backpack, a fish, a pine, a campfire, a mug, a watermelon slice …, chibi forest animals), no brands, logos or text.
@@ -37,10 +37,10 @@
 
   var W = 600, H = 400, NAVY = '#33405E', TAU = Math.PI * 2;
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  var OASIS_ANIMALS = ['bear', 'owl', 'deer', 'squirrel', 'rabbit', 'frog', 'duck', 'bird'];
-  var PART_NAMES = ['canvas', 'door', 'flag', 'rock', 'snow', 'meadow', 'stripe', 'badge', 'body', 'roof', 'wheels', 'wall',
-    'chimney', 'boat', 'paddle', 'tips', 'sail', 'balloon', 'stripes', 'basket', 'kite', 'tail', 'bows', 'glass', 'cap', 'base',
-    'flame', 'bag', 'flap', 'pocket', 'fin', 'top', 'middle', 'bottom', 'trunk', 'core', 'logs', 'stones', 'cup', 'handle', 'steam', 'rind', 'flesh'];
+  var OASIS_ANIMALS = ['camel', 'fennec', 'lizard', 'tortoise', 'meerkat', 'frog', 'duck', 'bird'];
+  var PART_NAMES = ['canvas', 'door', 'flag', 'blocks', 'top', 'sand', 'stripe', 'badge', 'rind', 'flesh', 'body', 'glass', 'wheels',
+    'spare', 'wall', 'roof', 'bucket', 'boat', 'paddle', 'tips', 'sail', 'balloon', 'stripes', 'basket', 'kite', 'tail', 'bows',
+    'cap', 'base', 'flame', 'stem', 'arms', 'pot', 'flower', 'fin', 'leaves', 'trunk', 'dates', 'core', 'logs', 'stones', 'neck', 'handle', 'brim', 'crown', 'band', 'rug', 'pattern'];
   var ALIVE = ['drive', 'hop', 'fly', 'float', 'glow'];
   var MIN_PART = 70, MIN_PIECE = 26, MIN_SHAPE = 60, MIN_SPOT = 60, MIN_LABEL = 104, SAFE_MARGIN = 8, MAX_PARTS = 14, DOT_R = 28;
   var GLASS = '#E6F1F8', LIGHT = '#FFF1B8', CREAMY = '#FFF8EC', SOFT = 'rgba(51,64,94,0.45)';
@@ -259,41 +259,57 @@
   var D = {};
 
   // ---------------------------------------------------------------- warm-ups: the 3-dot outline IS the thing (a triangle)
-  D.tent = function () {   // an A-frame camping tent with an open, lit door flap and a little flag on the ridge pole (glow)
+  D.tent = function () {   // a striped desert tent (cream + dusty rose bands), a lit door, a little flag on the pole (glow)
     var canvas = R([[300, 96], [536, 340], [64, 340]], [16, 12, 12]);
     var door = R([[300, 168], [388, 340], [212, 340]], [10, 4, 4]);
     var flag = R([[306, 4], [434, 48], [306, 100]], [6, 10, 6]);
-    var deco = [line([[300, 100], [300, 168]], 5, false, SOFT),
+    var ROSE = '#D98A94';
+    function hw(y) { return (y - 96) * 236 / 244 - 12; }          // the canvas half-width at y, inset 12 px
+    function dw(y) { return Math.max(0, (y - 168) * 88 / 172) + 5; }   // the door half-width at y (+ a 5-px gap)
+    function band(y0, y1) {   // a dusty-rose band across the canvas, split around the door
+      var out = [];
+      [-1, 1].forEach(function (sg) {
+        var pts = [[300 + sg * hw(y0), y0], [300 + sg * dw(y0), y0], [300 + sg * dw(y1), y1], [300 + sg * hw(y1), y1]];
+        out.push({ sh: R(pts, 3), fill: ROSE, part: 'canvas' });
+      });
+      return out;
+    }
+    var deco = [].concat(band(166, 196), band(262, 292), band(318, 334), [
+      line([[300, 100], [300, 168]], 5, false, SOFT),
       line([[300, 172], [246, 334]], 4, false, SOFT), line([[300, 172], [354, 334]], 4, false, SOFT),
-      { sh: rect(296, 0, 308, 104, 4), fill: '#8C5A30', stroke: NAVY, width: 3 },
+      { sh: rect(296, 0, 308, 104, 4), fill: '#A86B3C', stroke: NAVY, width: 3 },
       line([[86, 318], [44, 372]], 4, false, 'rgba(51,64,94,0.6)'), line([[514, 318], [556, 372]], 4, false, 'rgba(51,64,94,0.6)'),
-      { sh: rect(36, 366, 54, 386, 4), fill: '#8C5A30', stroke: NAVY, width: 3 }, { sh: rect(546, 366, 564, 386, 4), fill: '#8C5A30', stroke: NAVY, width: 3 },
-      { sh: L([[262, 130], [204, 204]], true), stroke: 'rgba(255,255,255,0.75)', width: 7 },
-      line([[90, 330], [510, 330]], 3, false, 'rgba(255,255,255,0.35)')];
+      { sh: rect(36, 366, 54, 386, 4), fill: '#A86B3C', stroke: NAVY, width: 3 }, { sh: rect(546, 366, 564, 386, 4), fill: '#A86B3C', stroke: NAVY, width: 3 },
+      { sh: L([[340, 132], [384, 188]], true), stroke: 'rgba(255,255,255,0.7)', width: 7 }]);
     deco.forEach(function (d) { if (!d.part) d.part = 'canvas'; });
-    deco[3].part = 'flag';
+    deco[deco.length - 6].part = 'flag';
     return { pieces: [
-      { name: 'canvas', shapes: [canvas], safe: [172, 300], def: '#F3E6C8' },
-      { name: 'door', shapes: [door], safe: [300, 290], def: '#E9C99A' },
+      { name: 'canvas', shapes: [canvas], safe: [219, 230], def: '#F7EEDC' },
+      { name: 'door', shapes: [door], safe: [300, 290], def: '#F6E3B4' },
       { name: 'flag', shapes: [flag], safe: [340, 52], def: '#F5D5DA' }], deco: deco, under: [shadow(300, 346, 250)] };
   };
 
-  D.mountain = function () {   // a big peak with a zig-zag snow cap over a soft meadow (the snow cap twinkles: glow)
-    var rock = R([[300, 50], [550, 344], [50, 344]], [20, 10, 10]);
-    var snow = R([[300, 50], [396, 163], [358, 150], [330, 178], [300, 152], [270, 180], [242, 150], [204, 163]], [20, 6, 10, 8, 10, 8, 10, 6]);
-    var meadow = R([[40, 322], [150, 296], [300, 314], [450, 294], [560, 320], [560, 376], [40, 376]], [18, 40, 40, 40, 18, 12, 12]);
-    var deco = [{ sh: L([[360, 200], [388, 250], [376, 286]], true), stroke: 'rgba(51,64,94,0.35)', width: 5, part: 'rock' },
-      { sh: L([[214, 214], [196, 262]], true), stroke: 'rgba(51,64,94,0.35)', width: 5, part: 'rock' },
-      { sh: L([[276, 74], [236, 124]], true), stroke: 'rgba(255,255,255,0.9)', width: 6, part: 'snow' },
-      // two little pines on the meadow (deco, away from the meadow's dot)
-      { sh: R([[110, 268], [140, 330], [80, 330]], 6), fill: '#2E9A55', stroke: NAVY, width: 4, part: 'meadow' },
-      { sh: R([[488, 262], [520, 328], [456, 328]], 6), fill: '#2E9A55', stroke: NAVY, width: 4, part: 'meadow' },
-      { sh: L([[180, 352], [196, 344], [212, 352]], true), stroke: 'rgba(51,64,94,0.35)', width: 4, part: 'meadow' },
-      { sh: L([[392, 356], [408, 348], [424, 356]], true), stroke: 'rgba(51,64,94,0.35)', width: 4, part: 'meadow' }];
+  D.pyramid = function () {   // a sandstone pyramid: block rows, a shaded right face, a golden capstone that twinkles (glow)
+    var blocks = R([[300, 50], [550, 344], [50, 344]], [20, 10, 10]);
+    var top = R([[300, 50], [392, 158], [208, 158]], [20, 8, 8]);
+    var sand = R([[40, 322], [150, 296], [300, 314], [450, 294], [560, 320], [560, 376], [40, 376]], [18, 40, 40, 40, 18, 12, 12]);
+    function xl(y) { return 300 - (y - 50) * 250 / 294 + 10; }        // left face edge at y (inset)
+    function xr(y) { return 300 + (y - 50) * 250 / 294 - 10; }        // right face edge at y (inset)
+    var deco = [{ sh: R([[300, 52], [497, 294], [362, 294]], [16, 6, 4]), fill: 'rgba(150,90,30,0.22)', part: 'blocks' }];
+    [158, 220, 290].forEach(function (y) { deco.push(line([[xl(y), y], [xr(y), y]], 4, false, 'rgba(110,68,36,0.55)')); });
+    // staggered block joints (kept out of the blocks' dot disc at (200, 262))
+    [[158, 220, [250, 340, 430]], [220, 290, [140, 290, 400, 470]], [290, 330, [100, 196, 330, 480]]].forEach(function (row) {
+      row[2].forEach(function (x) { if (x > xl(row[0]) + 6 && x < xr(row[0]) - 6) deco.push(line([[x, row[0]], [x, row[1]]], 4, false, 'rgba(110,68,36,0.45)')); });
+    });
+    deco.push({ sh: L([[266, 80], [240, 110]], true), stroke: 'rgba(255,255,255,0.85)', width: 6, part: 'top' },
+      { sh: R(starPts(346, 50, 18, 6, 4), 2), fill: '#FFFFFF', stroke: 'rgba(201,154,18,0.8)', width: 2, part: 'top' },
+      { sh: L([[180, 352], [196, 344], [212, 352]], true), stroke: 'rgba(150,100,40,0.45)', width: 4, part: 'sand' },
+      { sh: L([[392, 356], [408, 348], [424, 356]], true), stroke: 'rgba(150,100,40,0.45)', width: 4, part: 'sand' });
+    deco.forEach(function (d) { if (!d.part) d.part = 'blocks'; });
     return { pieces: [
-      { name: 'rock', shapes: [rock], safe: [300, 246], def: '#D6D2E6' },
-      { name: 'snow', shapes: [snow], safe: [300, 110], def: '#FFFFFF' },
-      { name: 'meadow', shapes: [meadow], safe: [300, 346], def: '#D8EBC8' }], deco: deco };
+      { name: 'blocks', shapes: [blocks], safe: [200, 255], def: '#F3E2C0' },
+      { name: 'top', shapes: [top], safe: [284, 122], def: '#FFF1B8' },
+      { name: 'sand', shapes: [sand], safe: [300, 346], def: '#F6EBD2' }], deco: deco };
   };
 
   D.pennant = function () {   // a camp pennant on a wooden stick: hoist stripe + a star badge (flies away)
@@ -333,67 +349,225 @@
       { name: 'flesh', shapes: [flesh], safe: [300, 140], def: '#FBD8DC' }], deco: deco, under: [shadow(300, 362, 230)] };
   };
 
-  // ---------------------------------------------------------------- camping things (drive / glow / float / hop)
-  D.camper = function () {   // a rounded camper van facing right: two-tone, side door, big windscreen (drives off)
-    var body = R([[40, 196], [556, 196], [556, 312], [40, 312]], [0, 0, 22, 22]);
-    var roof = R([[40, 206], [40, 128], [72, 100], [420, 100], [474, 116], [548, 206]], [0, 18, 30, 26, 16, 0]);
-    var door = rect(300, 146, 374, 306, [12, 12, 4, 4]);
-    var wheels = [E(150, 318, 42), E(456, 318, 42)];
-    var deco = [].concat(pane(64, 128, 164, 184, 12, 'roof'),
-      [{ sh: R([[404, 124], [466, 124], [522, 194], [404, 194]], [10, 14, 6, 6]), fill: GLASS, stroke: NAVY, width: 5, part: 'roof' },
-       line([[420, 178], [442, 138]], 5, false, 'rgba(255,255,255,0.95)')],
-      pane(312, 162, 362, 212, 8, 'door'),
-      [{ sh: E(546, 268, 10), fill: LIGHT, stroke: NAVY, width: 4, part: 'body' },
-       { sh: E(50, 268, 9), fill: '#FFB0A0', stroke: NAVY, width: 4, part: 'body' },
-       { sh: rect(96, 80, 260, 100, 6), fill: '#C9CDD6', stroke: NAVY, width: 4, part: 'roof' },
-       { sh: E(364, 236, 5), fill: CREAMY, stroke: NAVY, width: 3, part: 'door' },
-       line([[42, 222], [298, 222]], 6, false, 'rgba(255,255,255,0.7)'), line([[376, 222], [554, 222]], 6, false, 'rgba(255,255,255,0.7)')],
-      wheelDeco(150, 318, 42, 'wheels'), wheelDeco(456, 318, 42, 'wheels'));
-    deco[deco.length - 3].part = deco[deco.length - 4].part = 'body';
+  // ---------------------------------------------------------------- oasis things (drive / glow / float / hop)
+  D.jeep = function () {   // a chunky little desert jeep facing right: a roll bar, a big windscreen, a spare wheel on the back (drives off)
+    var body = R([[64, 160], [330, 160], [352, 206], [520, 210], [548, 238], [548, 292], [64, 292]], [16, 10, 6, 20, 14, 14, 16]);
+    var glass = R([[326, 214], [398, 214], [424, 108], [352, 108]], 10);
+    var wheels = [E(166, 310, 46), E(448, 310, 46)];
+    var spare = E(52, 220, 40);
+    var deco = [{ sh: L([[96, 162], [112, 104], [300, 104], [316, 162]]), stroke: NAVY, width: 14, part: 'body' },
+      { sh: L([[96, 162], [112, 104], [300, 104], [316, 162]]), stroke: '#D8DCE4', width: 7, part: 'body' },
+      { sh: rect(204, 172, 312, 282, 14), stroke: 'rgba(51,64,94,0.55)', width: 5, part: 'body' },
+      { sh: rect(282, 192, 302, 202, 4), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'body' },
+      line([[72, 244], [196, 244]], 6, false, 'rgba(255,255,255,0.7)'), line([[320, 244], [540, 244]], 6, false, 'rgba(255,255,255,0.7)'),
+      { sh: E(538, 238, 11), fill: LIGHT, stroke: NAVY, width: 4, part: 'body' },
+      { sh: rect(524, 272, 562, 290, 6), fill: '#C9CDD6', stroke: NAVY, width: 4, part: 'body' },
+      line([[520, 252], [520, 270]], 4, false, SOFT), line([[506, 252], [506, 270]], 4, false, SOFT),
+      { sh: L([[404, 124], [412, 140]]), stroke: 'rgba(255,255,255,0.95)', width: 5, part: 'glass' },
+      line([[340, 214], [354, 214]], 5, false, NAVY)].concat(
+      wheelDeco(166, 310, 46, 'wheels'), wheelDeco(448, 310, 46, 'wheels'), wheelDeco(52, 220, 40, 'spare'));
+    deco.forEach(function (d) { if (!d.part) d.part = 'body'; });
     return { pieces: [
-      { name: 'body', shapes: [body], safe: [222, 266], def: '#CFE6E8' },
-      { name: 'roof', shapes: [roof], safe: [232, 156], def: '#F2EEE6' },
-      { name: 'door', shapes: [door], safe: [337, 266], def: '#F6E3B4' },
-      { name: 'wheels', shapes: wheels, safe: [150, 318], def: '#8A8F9C' }], deco: deco, under: [shadow(300, 364, 260)] };
+      { name: 'body', shapes: [body], safe: [258, 227], def: '#F6D8C8' },
+      { name: 'glass', shapes: [glass], safe: [376, 160], def: '#E6F1F8' },
+      { name: 'wheels', shapes: wheels, safe: [166, 310], def: '#8A8F9C' },
+      { name: 'spare', shapes: [spare], safe: [52, 220], def: '#8A8F9C' }], deco: deco, under: [shadow(300, 362, 260)] };
   };
 
-  D.cabin = function () {   // a log cabin: red roof, a stone chimney, a lit window, a round-top door (lights on: glow)
-    var wall = rect(100, 196, 500, 362, 8);
-    var roof = R([[40, 202], [560, 202], [300, 40]], [14, 14, 22]);
-    var chimney = [R([[434, 64], [498, 64], [498, 168], [434, 128]], [2, 2, 0, 0]), rect(424, 44, 508, 70, 8)];
-    var door = rect(262, 262, 338, 362, [34, 34, 0, 0]);
-    var deco = [].concat(pane(140, 236, 224, 304, 8, 'wall'),
-      [{ sh: rect(144, 240, 220, 300, 6), fill: 'rgba(255,214,110,0.55)', part: 'wall' },
-       line([[182, 238], [182, 302]], 4, false, NAVY), line([[142, 270], [222, 270]], 4, false, NAVY),
-       { sh: E(326, 290, 6), fill: CREAMY, stroke: NAVY, width: 3, part: 'door' }]);
-    // log lines (split around the window and the door; the wall's dot sits between two of them)
-    [[232, [[104, 136], [228, 258], [342, 496]]], [266, [[342, 496]]], [334, [[104, 258], [342, 496]]]].forEach(function (row) {
-      row[1].forEach(function (s) { deco.push({ sh: L([[s[0], row[0]], [s[1], row[0]]]), stroke: 'rgba(110,68,36,0.55)', width: 4, part: 'wall' }); });
+  D.well = function () {   // a round stone well with a little wooden roof, a crossbar with a crank and a hanging bucket (glow)
+    var wall = rect(150, 236, 450, 360, 22);
+    var roof = R([[110, 118], [490, 118], [300, 22]], [14, 14, 20]);
+    var bucket = R([[262, 140], [338, 140], [330, 216], [270, 216]], [8, 8, 12, 12]);
+    var WOODC = '#A86B3C', MORTAR = 'rgba(90,80,70,0.45)';
+    var deco = [{ sh: rect(176, 112, 196, 246, 5), fill: WOODC, stroke: NAVY, width: 4, part: 'wall' },
+      { sh: rect(404, 112, 424, 246, 5), fill: WOODC, stroke: NAVY, width: 4, part: 'wall' },
+      { sh: E(300, 240, 150, 18), fill: '#E3DDD2', stroke: NAVY, width: 4, part: 'wall' },
+      { sh: E(300, 241, 124, 10), fill: '#2F5E6E', part: 'wall' },
+      line([[154, 282], [446, 282]], 4, false, MORTAR)];
+    [[258, 282, [210, 300, 392]], [282, 356, [230, 370]]].forEach(function (row) {
+      row[2].forEach(function (x) { deco.push(line([[x, row[0] + 4], [x, row[1] - 2]], 4, false, MORTAR)); });
     });
-    [232, 266, 300, 334].forEach(function (y) {
-      deco.push({ sh: E(104, y + 17, 9), fill: '#E4B57E', stroke: 'rgba(110,68,36,0.7)', width: 3, part: 'wall' });
-      deco.push({ sh: E(496, y + 17, 9), fill: '#E4B57E', stroke: 'rgba(110,68,36,0.7)', width: 3, part: 'wall' });
-    });
-    deco.push({ sh: L([[60, 196], [540, 196]]), stroke: 'rgba(51,64,94,0.35)', width: 4, part: 'roof' },
-      { sh: L([[266, 78], [196, 132]], true), stroke: 'rgba(255,255,255,0.6)', width: 6, part: 'roof' },
-      { sh: E(486, 24, 14, 10), fill: '#F4F4F6', stroke: 'rgba(51,64,94,0.5)', width: 3 }, { sh: E(518, 12, 10, 7), fill: '#F4F4F6', stroke: 'rgba(51,64,94,0.5)', width: 3 });
+    deco.push(line([[162, 330], [176, 330]], 4, false, MORTAR), line([[424, 330], [438, 330]], 4, false, MORTAR),
+      { sh: rect(186, 122, 414, 134, 5), fill: '#C98A4B', stroke: NAVY, width: 4, part: 'roof' },
+      { sh: L([[424, 128], [446, 128], [446, 156]]), stroke: NAVY, width: 6, part: 'roof' },
+      line([[300, 134], [300, 142]], 4, false, NAVY),
+      { sh: L([[268, 144], [276, 128], [300, 122], [324, 128], [332, 144]], true), stroke: NAVY, width: 4, part: 'bucket' },
+      { sh: E(272, 150, 4), fill: '#C9CDD6', part: 'bucket' }, { sh: E(328, 150, 4), fill: '#C9CDD6', part: 'bucket' },
+      line([[300, 26], [204, 114]], 4, false, 'rgba(110,68,36,0.45)'), line([[300, 26], [396, 114]], 4, false, 'rgba(110,68,36,0.45)'),
+      { sh: L([[262, 52], [222, 86]], true), stroke: 'rgba(255,255,255,0.6)', width: 6, part: 'roof' });
+    deco.forEach(function (d) { if (!d.part) d.part = d.width === 4 && d.stroke === MORTAR ? 'wall' : 'roof'; });
     return { pieces: [
-      { name: 'wall', shapes: [wall], safe: [420, 300], def: '#EED9B8' },
-      { name: 'roof', shapes: [roof], safe: [300, 140], def: '#E8B8A0' },
-      { name: 'door', shapes: [door], safe: [300, 322], def: '#D8B48A' },
-      { name: 'chimney', shapes: chimney, safe: [466, 96], def: '#D6D2CC' }], deco: deco,
-      under: [{ sh: rect(0, 356, 600, 400, 0), fill: '#E4EED8' }, { sh: rect(286, 360, 314, 400, 0), fill: '#E9E2D6' }] };
+      { name: 'wall', shapes: [wall], safe: [300, 316], def: '#E6E1D8' },
+      { name: 'roof', shapes: [roof], safe: [300, 84], def: '#EBCFB0' },
+      { name: 'bucket', shapes: [bucket], safe: [300, 180], def: '#D2E6F4' }], deco: deco, under: [shadow(300, 364, 200)] };
   };
 
+  D.lantern = function () {   // a Moroccan lantern: an onion dome with a finial and a hanging ring, arched glowing panes, a flame, a foot (floats up)
+    var cap = [S([[300, 30], [328, 60], [390, 86], [426, 116], [436, 146], [164, 146], [174, 116], [210, 86], [272, 60]]), E(300, 32, 15)];
+    var glass = R([[170, 146], [430, 146], [468, 236], [430, 318], [170, 318], [132, 236]], [14, 14, 20, 14, 14, 20]);
+    var base = R([[190, 306], [410, 306], [384, 380], [216, 380]], [10, 10, 14, 14]);
+    var flame = S([[300, 170], [338, 210], [350, 252], [332, 288], [300, 298], [268, 288], [250, 252], [262, 210]]);
+    var BRASS = 'rgba(150,100,20,0.75)';
+    var deco = [{ sh: E(300, 12, 11), stroke: NAVY, width: 5, part: 'cap' },
+      // pointed-arch pane frames (Moroccan windows) around the flame and on both sides
+      { sh: L([[246, 314], [246, 214], [300, 156], [354, 214], [354, 314]], true), stroke: BRASS, width: 6, part: 'glass' },
+      { sh: L([[392, 304], [392, 236], [418, 186]], true), stroke: BRASS, width: 5, part: 'glass' },
+      { sh: L([[176, 160], [146, 236], [176, 304]], true), stroke: 'rgba(255,255,255,0.75)', width: 6, part: 'glass' },
+      line([[170, 150], [430, 150]], 4, false, SOFT), line([[194, 316], [406, 316]], 4, false, SOFT),
+      // little cut-out stars + dots on the dome, a band of dots on the foot
+      { sh: R(starPts(222, 124, 10, 5, 4), 2), fill: '#FFF1B8', part: 'cap' }, { sh: R(starPts(378, 124, 10, 5, 4), 2), fill: '#FFF1B8', part: 'cap' },
+      { sh: E(300, 70, 6), fill: '#FFF1B8', part: 'cap' },
+      { sh: E(232, 346, 6), fill: '#FFF1B8', part: 'base' }, { sh: E(368, 346, 6), fill: '#FFF1B8', part: 'base' },
+      { sh: L([[262, 54], [236, 80]], true), stroke: 'rgba(255,255,255,0.8)', width: 6, part: 'cap' },
+      { sh: L([[288, 196], [276, 226]], true), stroke: 'rgba(255,255,255,0.8)', width: 6, part: 'flame' }];
+    deco.forEach(function (d) { if (!d.part) d.part = 'glass'; });
+    deco[5].part = 'base';
+    return { pieces: [
+      { name: 'glass', shapes: [glass], safe: [196, 232], def: '#FFF6D8' },
+      { name: 'cap', shapes: cap, safe: [300, 116], def: '#F6E3B4' },
+      { name: 'base', shapes: [base], safe: [300, 348], def: '#F6E3B4' },
+      { name: 'flame', shapes: [flame], safe: [300, 246], def: '#FFE3B0' }], deco: deco };
+  };
+
+  D.cactus = function () {   // a saguaro cactus with two arms and a pink flower on top, in a clay pot (glow)
+    var stem = rect(248, 70, 352, 300, 52);
+    var arms = [ribbon([[262, 228], [164, 228], [134, 198], [132, 116]], 70, 70), ribbon([[338, 170], [436, 170], [466, 140], [468, 86]], 70, 70)];
+    var flower = flowerSh(300, 58, 44, 6);
+    var pot = [rect(176, 272, 424, 306, 12), R([[192, 300], [408, 300], [386, 376], [214, 376]], [6, 6, 16, 16])];
+    var RIB = 'rgba(30,90,50,0.45)';
+    var deco = [line([[272, 112], [272, 176]], 4, true, RIB), line([[328, 112], [328, 176]], 4, true, RIB),
+      line([[266, 206], [266, 266]], 4, true, RIB), line([[334, 212], [334, 266]], 4, true, RIB),
+      { sh: L([[452, 92], [452, 150]], true), stroke: RIB, width: 4, part: 'arms' },
+      { sh: L([[174, 214], [228, 214]], true), stroke: RIB, width: 4, part: 'arms' },
+      { sh: L([[262, 120], [262, 96]], true), stroke: 'rgba(255,255,255,0.55)', width: 6 },
+      { sh: E(468, 54, 13), fill: '#FF8FC0', stroke: NAVY, width: 3, part: 'arms' },
+      { sh: L([[188, 289], [216, 283], [244, 293], [272, 283], [300, 293], [328, 283], [356, 293], [384, 283], [412, 289]], true), stroke: '#FFF1D0', width: 6, part: 'pot' },
+      { sh: L([[208, 316], [222, 360]], true), stroke: 'rgba(255,255,255,0.4)', width: 6, part: 'pot' }];
+    // little spines (short ticks) along the stem's edge and the arm tips
+    [[250, 132, -1], [350, 140, 1], [250, 196, -1], [350, 238, 1], [100, 150, -1], [500, 120, 1]].forEach(function (q) {
+      deco.push({ sh: L([[q[0], q[1]], [q[0] + q[2] * 10, q[1] - 6]]), stroke: NAVY, width: 3, part: q[0] < 150 || q[0] > 450 ? 'arms' : 'stem' });
+    });
+    deco.forEach(function (d) { if (!d.part) d.part = 'stem'; });
+    return { pieces: [
+      { name: 'stem', shapes: [stem], safe: [300, 240], def: '#D8EDCA' },
+      { name: 'arms', shapes: arms, safe: [134, 160], def: '#D8EDCA' },
+      { name: 'pot', shapes: pot, safe: [300, 338], def: '#F2D2BE' },
+      { name: 'flower', shapes: [flower], safe: [300, 58], def: '#FBD8E6' }], deco: deco };
+  };
+
+  /* a palm frond: a leaf around the centre line c (crown → tip), widest about 40 % along, a rounded tip */
+  function frond(c, wmax) {
+    var pts = [], i, k, n = 10, segs = [], tot = 0;
+    for (i = 0; i + 1 < c.length; i++) { var l = Math.hypot(c[i + 1][0] - c[i][0], c[i + 1][1] - c[i][1]); segs.push(l); tot += l; }
+    function at(t) {   // point + direction at arc length fraction t
+      var d = t * tot, j = 0;
+      while (j < segs.length - 1 && d > segs[j]) { d -= segs[j]; j++; }
+      var a = c[j], b = c[j + 1], u = Math.min(1, d / segs[j]);
+      return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, dx: (b[0] - a[0]) / segs[j], dy: (b[1] - a[1]) / segs[j] };
+    }
+    var left = [], right = [];
+    for (k = 0; k <= n; k++) {
+      var t = k / n, p = at(t), w = wmax / 2 * Math.max(0.12, Math.sin(Math.PI * (0.18 + 0.78 * t)));
+      left.push([p.x - p.dy * w, p.y + p.dx * w]); right.push([p.x + p.dy * w, p.y - p.dx * w]);
+    }
+    var e = at(1);
+    pts = left.concat([[e.x + e.dx * 10, e.y + e.dy * 10]], right.reverse());
+    return S(pts);
+  }
+  D.palm = function () {   // a date palm: a curved ringed trunk, five fat fronds, a cluster of dates, on a sand mound (glow)
+    var F = [[[326, 112], [250, 82], [170, 92], [106, 136]], [[326, 108], [282, 62], [214, 42]], [[326, 106], [334, 66], [322, 36]],
+      [[328, 108], [390, 64], [454, 52]], [[330, 114], [410, 102], [474, 130], [516, 172]]];
+    var leaves = F.map(function (c, i) { return frond(c, i === 0 ? 78 : 66); });
+    var trunk = ribbon([[246, 356], [262, 286], [292, 212], [316, 152], [326, 118]], 78, 48);
+    var dates = lumpy(358, 162, 42, 40, 9, 0.15, 0.2);
+    var sand = E(300, 352, 250, 40);
+    var VEIN = 'rgba(20,80,40,0.45)';
+    var deco = [];
+    F.forEach(function (c, i) { if (i) deco.push({ sh: L(c.slice(1), true), stroke: VEIN, width: 4, part: 'leaves' }); });
+    deco.push({ sh: L([[326, 112], [262, 88]], true), stroke: VEIN, width: 4, part: 'leaves' });
+    // trunk rings (above the trunk's dot at (264, 300))
+    [[300, 196], [288, 228], [278, 256]].forEach(function (q) {
+      deco.push({ sh: L([[q[0] - 22, q[1] - 6], [q[0], q[1] + 4], [q[0] + 22, q[1] - 6]], true), stroke: 'rgba(110,68,36,0.6)', width: 4, part: 'trunk' });
+    });
+    deco.push({ sh: E(332, 140, 6), fill: 'rgba(255,255,255,0.6)', part: 'dates' },
+      { sh: L([[70, 362], [86, 356], [102, 362]], true), stroke: 'rgba(150,100,40,0.45)', width: 4, part: 'sand' },
+      { sh: L([[430, 360], [446, 352], [462, 360]], true), stroke: 'rgba(150,100,40,0.45)', width: 4, part: 'sand' });
+    return { pieces: [
+      { name: 'leaves', shapes: leaves, safe: [190, 90], def: '#D8EDCA' },
+      { name: 'sand', shapes: [sand], safe: [150, 352], def: '#F6EBD2' },
+      { name: 'trunk', shapes: [trunk], safe: [262, 300], def: '#EAD3B4' },
+      { name: 'dates', shapes: [dates], safe: [362, 166], def: '#F6D2B0' }], deco: deco };
+  };
+
+  D.jug = function () {   // a round clay water jug: a flared neck, a chunky handle, a wavy cream band (glow)
+    var body = E(290, 262, 172, 108);
+    var neck = R([[234, 156], [346, 156], [336, 88], [364, 50], [216, 50], [244, 88]], [6, 6, 10, 8, 8, 10]);
+    var handle = ribbon([[340, 96], [412, 84], [464, 118], [476, 180], [452, 238]], 70, 70);
+    var wave = [], wave2 = [];
+    for (var x = 128; x <= 452; x += 27) { var k = ((x - 128) / 27) % 2 ? 1 : -1; wave.push([x, 226 + k * 8]); wave2.push([x, 248 - k * 6]); }
+    var deco = [{ sh: L(wave, true), stroke: '#FFF1D0', width: 8, part: 'body' }, { sh: L(wave2, true), stroke: 'rgba(110,50,20,0.45)', width: 5, part: 'body' },
+      line([[224, 66], [356, 66]], 5, false, 'rgba(110,50,20,0.45)'),
+      { sh: L([[166, 214], [190, 186], [222, 172]], true), stroke: 'rgba(255,255,255,0.7)', width: 8, part: 'body' },
+      { sh: L([[160, 300], [172, 320]], true), stroke: 'rgba(255,255,255,0.4)', width: 6, part: 'body' },
+      { sh: E(264, 70, 6, 3), fill: 'rgba(255,255,255,0.6)', part: 'neck' }];
+    deco[2].part = 'neck';
+    return { pieces: [
+      { name: 'body', shapes: [body], safe: [260, 306], def: '#F2D2BE' },
+      { name: 'neck', shapes: [neck], safe: [290, 120], def: '#EFC8B0' },
+      { name: 'handle', shapes: [handle], safe: [474, 152], def: '#EFC8B0' }], deco: deco, under: [shadow(290, 372, 180)] };
+  };
+
+  D.hat = function () {   // a straw sun hat (like Coco's): a wide wavy brim, a round crown with weave lines, a dusty-teal band with a pink flower (flies off)
+    var brim = S([[40, 284], [120, 262], [300, 254], [480, 262], [560, 284], [480, 320], [300, 330], [120, 320]]);
+    var crown = S([[180, 262], [186, 180], [220, 120], [300, 96], [380, 120], [414, 180], [420, 262]]);
+    var band = R([[186, 186], [414, 186], [420, 258], [180, 258]], 8);
+    var WEAVE = 'rgba(150,100,40,0.5)';
+    var deco = [{ sh: L([[236, 120], [226, 176]], true), stroke: WEAVE, width: 4, part: 'crown' }, { sh: L([[364, 120], [374, 176]], true), stroke: WEAVE, width: 4, part: 'crown' },
+      { sh: L([[200, 174], [300, 170], [400, 174]], true), stroke: WEAVE, width: 4, part: 'crown' },
+      { sh: L([[76, 290], [120, 296], [164, 300]], true), stroke: WEAVE, width: 4, part: 'brim' },
+      { sh: L([[436, 300], [480, 296], [524, 290]], true), stroke: WEAVE, width: 4, part: 'brim' },
+      { sh: L([[250, 140], [266, 116]], true), stroke: 'rgba(255,255,255,0.75)', width: 6, part: 'crown' },
+      { sh: flowerSh(384, 222, 24, 5), fill: '#FF8FC0', stroke: NAVY, width: 3, part: 'band' },
+      { sh: E(384, 222, 7), fill: '#FFD23F', part: 'band' }];
+    return { pieces: [
+      { name: 'brim', shapes: [brim], safe: [300, 292], def: '#F6E6C4' },
+      { name: 'crown', shapes: [crown], safe: [300, 138], def: '#F6E6C4' },
+      { name: 'band', shapes: [band], safe: [290, 222], def: '#D6ECE8' }], deco: deco, under: [shadow(300, 346, 230)] };
+  };
+
+  D.carpet = function () {   // a flying carpet: deep red, golden end stripes, a blue diamond medallion, tassels on the short ends (flies)
+    var A = [110, 90], B = [530, 120], C = [470, 330], Dd = [50, 300];
+    function lerp(p, q, u) { return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; }
+    function bandAt(u0, u1) { var a = lerp(A, B, u0), b = lerp(A, B, u1), c = lerp(Dd, C, u1), d = lerp(Dd, C, u0);
+      return R([[a[0], a[1] + 12], [b[0], b[1] + 12], [c[0], c[1] - 12], [d[0], d[1] - 12]], 8); }
+    var rug = R([A, B, C, Dd], 12);
+    var stripes = [bandAt(0.03, 0.21), bandAt(0.79, 0.97)];
+    var pattern = R([[300, 166], [364, 212], [300, 258], [236, 212]], 10);
+    var deco = [];
+    for (var k = 0; k <= 6; k++) {   // tassels off the two short ends
+      var l = lerp(Dd, A, 0.08 + k * 0.14), r = lerp(C, B, 0.08 + k * 0.14);
+      deco.push(line([[l[0] - 2, l[1]], [l[0] - 22, l[1] + 4]], 5, false, '#E9B640'), line([[r[0] + 2, r[1]], [r[0] + 22, r[1] - 4]], 5, false, '#E9B640'));
+    }
+    [0.32, 0.42, 0.58, 0.68].forEach(function (u) { var q = lerp(Dd, C, u); deco.push({ sh: E(q[0], q[1] - 24, 6), fill: '#FFD23F', stroke: NAVY, width: 2, part: 'rug' }); });
+    [[376, 212], [300, 272], [224, 212]].forEach(function (q) { deco.push({ sh: E(q[0], q[1], 5), fill: '#FFF1D0', part: 'rug' }); });
+    deco.push({ sh: L([[150, 112], [240, 118]], true), stroke: 'rgba(255,255,255,0.45)', width: 6, part: 'rug' });
+    deco.forEach(function (d) { if (!d.part) d.part = 'rug'; });
+    return { pieces: [
+      { name: 'rug', shapes: [rug], safe: [300, 134], def: '#F5D5DA' },
+      { name: 'stripes', shapes: stripes, safe: [f1(lerp(lerp(A, B, 0.12), lerp(Dd, C, 0.12), 0.5)[0]), f1(lerp(lerp(A, B, 0.12), lerp(Dd, C, 0.12), 0.5)[1])], def: '#F7EBC8' },
+      { name: 'pattern', shapes: [pattern], safe: [300, 212], def: '#D2E6F4' }], deco: deco };
+  };
+
+  // ---------------------------------------------------------------- kept from the camp / city sets
   D.canoe = function () {   // a canoe with upturned ends and a paddle resting across it (floats away)
-    var hull = S([[40, 164], [110, 212], [200, 232], [300, 240], [400, 232], [490, 212], [560, 164], [540, 248], [490, 292], [400, 332], [300, 346], [200, 332], [110, 292], [60, 248]]);
+    var hull = S([[40, 164], [110, 196], [200, 204], [300, 206], [400, 204], [490, 196], [560, 164], [540, 248], [490, 292], [400, 332], [300, 346], [200, 332], [110, 292], [60, 248]]);
     var tips = [R([[42, 166], [150, 224], [138, 292], [70, 258]], [10, 6, 14, 14]), R([[558, 166], [530, 258], [462, 292], [450, 224]], [10, 14, 14, 6])];
     var a = Math.atan2(312 - 70, 372 - 176), ca = Math.cos(a), sa = Math.sin(a), hw = 14;
     var shaft = R([[176 - sa * hw, 70 + ca * hw], [176 + sa * hw, 70 - ca * hw], [372 + sa * hw, 312 - ca * hw], [372 - sa * hw, 312 + ca * hw]], 8);
     var blade = E(398, 340, 34, 58, a - Math.PI / 2);
     var paddle = [shaft, blade];
-    var deco = [{ sh: L([[154, 246], [200, 254], [300, 260], [400, 254], [446, 246]], true), stroke: 'rgba(255,255,255,0.55)', width: 6, part: 'boat' },
-      { sh: L([[164, 232], [200, 240], [300, 246], [400, 240], [436, 232]], true), stroke: 'rgba(51,64,94,0.45)', width: 4, part: 'boat' },
+    var deco = [{ sh: L([[150, 222], [200, 228], [300, 232], [400, 228], [450, 222]], true), stroke: 'rgba(255,255,255,0.55)', width: 6, part: 'boat' },
+      { sh: L([[156, 210], [200, 216], [300, 219], [400, 216], [444, 210]], true), stroke: 'rgba(51,64,94,0.45)', width: 4, part: 'boat' },
       { sh: rect(150, 58, 206, 76, 8), fill: '#B9824F', stroke: NAVY, width: 4, part: 'paddle' }];
     return { pieces: [
       { name: 'boat', shapes: [hull], safe: [236, 292], def: '#F2C9B8' },
@@ -416,44 +590,6 @@
       deco: deco, under: [{ sh: R([[0, 336], [80, 330], [160, 340], [240, 330], [320, 340], [400, 330], [480, 340], [600, 332], [600, 400], [0, 400]], [0, 30, 30, 30, 30, 30, 30, 0, 0, 0]), fill: '#DCEFF4' }] };
   };
 
-  D.lantern = function () {   // a camping lantern: red cap with a top knob, a wide glowing glass globe with a flame, a narrower base, a wire bail (floats up)
-    var glass = rect(150, 130, 450, 300, 60);
-    var cap = [R([[196, 150], [404, 150], [360, 76], [240, 76]], [10, 10, 16, 16]), E(300, 62, 30, 18)];
-    var base = R([[200, 290], [400, 290], [418, 368], [182, 368]], [14, 14, 16, 16]);
-    var flame = S([[300, 150], [338, 192], [348, 234], [330, 270], [300, 280], [270, 270], [252, 234], [262, 192]]);
-    var deco = [{ sh: L([[236, 86], [236, 34], [300, 16], [364, 34], [364, 86]], true), stroke: NAVY, width: 8 },
-      { sh: E(300, 62, 12, 6), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'cap' },
-      line([[206, 146], [394, 146]], 4, false, SOFT), line([[206, 294], [394, 294]], 4, false, SOFT),
-      { sh: L([[414, 176], [426, 214], [422, 256]], true), stroke: 'rgba(255,255,255,0.9)', width: 7, part: 'glass' },
-      { sh: E(224, 332, 6), fill: '#FFD23F', stroke: NAVY, width: 3, part: 'base' }, { sh: E(376, 332, 6), fill: '#FFD23F', stroke: NAVY, width: 3, part: 'base' }];
-    deco[0].part = 'cap'; deco[2].part = 'cap'; deco[3].part = 'base';
-    return { pieces: [
-      { name: 'glass', shapes: [glass], safe: [196, 220], def: '#FFF6D8' },
-      { name: 'base', shapes: [base], safe: [300, 330], def: '#F2C9B8' },
-      { name: 'cap', shapes: cap, safe: [300, 116], def: '#F2C9B8' },
-      { name: 'flame', shapes: [flame], safe: [300, 230], def: '#FFE3B0' }], deco: deco };
-  };
-
-  D.backpack = function () {   // a chunky hiking backpack: body, top flap with a buckle, a front pocket, a carry loop (hops)
-    var bag = R([[150, 110], [450, 110], [500, 360], [100, 360]], [60, 60, 34, 34]);
-    var flap = R([[150, 104], [450, 104], [458, 214], [300, 240], [142, 214]], [56, 56, 22, 30, 22]);
-    var pocket = rect(214, 268, 386, 350, 24);
-    var deco = [{ sh: L([[246, 108], [252, 62], [300, 46], [348, 62], [354, 108]], true), stroke: NAVY, width: 14 },
-      { sh: L([[246, 108], [252, 62], [300, 46], [348, 62], [354, 108]], true), stroke: '#8C5A30', width: 8 },
-      { sh: rect(282, 200, 318, 236, 6), fill: '#C9CDD6', stroke: NAVY, width: 4, part: 'flap' },
-      line([[300, 244], [300, 262]], 6, false, NAVY),
-      line([[232, 286], [368, 286]], 4, false, 'rgba(255,255,255,0.55)'),
-      { sh: L([[190, 136], [168, 192]], true), stroke: 'rgba(255,255,255,0.75)', width: 7, part: 'flap' },
-      { sh: L([[440, 232], [466, 340]], true), stroke: 'rgba(51,64,94,0.35)', width: 5, part: 'bag' },
-      { sh: rect(206, 230, 222, 358, 4), fill: 'rgba(20,40,90,0.40)', part: 'bag' }, { sh: rect(378, 230, 394, 358, 4), fill: 'rgba(20,40,90,0.40)', part: 'bag' },
-      { sh: rect(202, 290, 226, 306, 4), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'bag' }, { sh: rect(374, 290, 398, 306, 4), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'bag' }];
-    deco[0].part = deco[1].part = 'bag'; deco[3].part = 'bag'; deco[4].part = 'pocket';
-    return { pieces: [
-      { name: 'bag', shapes: [bag], safe: [166, 296], def: '#CFE0EE' },
-      { name: 'flap', shapes: [flap], safe: [300, 160], def: '#BFD7EA' },
-      { name: 'pocket', shapes: [pocket], safe: [300, 316], def: '#FFF1B8' }], deco: deco, under: [shadow(300, 370, 210)] };
-  };
-
   D.fish = function () {   // a round little trout facing right: forked tail, a dorsal fin, a big eye (hops / splashes)
     var body = E(300, 206, 190, 112);
     var tail = R([[176, 206], [48, 90], [92, 206], [48, 322]], [10, 16, 10, 16]);
@@ -470,24 +606,6 @@
       { name: 'body', shapes: [body], safe: [300, 222], def: '#FFE3B0' },
       { name: 'tail', shapes: [tail], safe: [128, 206], def: '#F7C2B8' },
       { name: 'fin', shapes: [fin], safe: [294, 86], def: '#F7C2B8' }], deco: deco };
-  };
-
-  D.pine = function () {   // a tall three-tier pine tree with a trunk (glow: it twinkles)
-    var top = R([[300, 38], [410, 160], [190, 160]], [14, 10, 10]);
-    var middle = R([[300, 104], [470, 250], [130, 250]], [14, 10, 10]);
-    var bottom = R([[300, 180], [530, 330], [70, 330]], [14, 10, 10]);
-    var trunk = rect(262, 308, 338, 380, 8);
-    var deco = [{ sh: L([[262, 96], [236, 132]], true), stroke: 'rgba(255,255,255,0.55)', width: 6, part: 'top' },
-      { sh: L([[392, 214], [430, 232]], true), stroke: 'rgba(255,255,255,0.35)', width: 5, part: 'middle' },
-      { sh: L([[410, 298], [462, 314]], true), stroke: 'rgba(255,255,255,0.3)', width: 5, part: 'bottom' },
-      { sh: E(356, 220, 9, 12), fill: '#A86B3C', stroke: NAVY, width: 3, part: 'middle' },
-      { sh: E(286, 304, 9, 12), fill: '#A86B3C', stroke: NAVY, width: 3, part: 'bottom' }];
-    return { pieces: [
-      { name: 'bottom', shapes: [bottom], safe: [196, 292], def: '#CFE6C0' },
-      { name: 'middle', shapes: [middle], safe: [220, 214], def: '#D8EDCA' },
-      { name: 'top', shapes: [top], safe: [300, 118], def: '#E2F2D6' },
-      { name: 'trunk', shapes: [trunk], safe: [300, 344], def: '#D8B48A' }], deco: deco,
-      under: [{ sh: E(300, 378, 200, 16), fill: 'rgba(51,64,94,0.10)' }] };
   };
 
   D.campfire = function () {   // a campfire: a big flame with a yellow heart, two crossed logs, a ring of stones (glow)
@@ -514,25 +632,6 @@
       { name: 'core', shapes: [core], safe: [300, 226], def: '#FFF1B8' }], deco: deco };
   };
 
-  D.mug = function () {   // a speckled enamel camp mug with a chunky handle and a puff of steam (glow: warm)
-    var cup = R([[120, 140], [440, 140], [424, 358], [136, 358]], [18, 18, 42, 42]);
-    var handle = ribbon([[424, 196], [488, 200], [526, 262], [488, 322], [420, 326]], 62, 62);
-    var steam = [E(236, 92, 38, 32), E(292, 70, 50, 46), E(350, 94, 36, 30)];   // a three-puff steam cloud
-    var deco = [{ sh: L([[132, 152], [428, 152]]), stroke: 'rgba(255,255,255,0.9)', width: 7, part: 'cup' },
-      { sh: L([[232, 134], [222, 120], [236, 104]], true), stroke: 'rgba(255,255,255,0.8)', width: 6, part: 'steam' },
-      { sh: L([[344, 134], [354, 120], [340, 104]], true), stroke: 'rgba(255,255,255,0.8)', width: 6, part: 'steam' },
-      { sh: L([[392, 184], [396, 240], [388, 300]], true), stroke: 'rgba(255,255,255,0.55)', width: 7, part: 'cup' }];
-    [[300, 200], [362, 250], [312, 312], [174, 196], [376, 330], [248, 334], [160, 330]].forEach(function (q) {
-      deco.push({ sh: E(q[0], q[1], 6, 5), fill: 'rgba(255,255,255,0.85)', part: 'cup' });
-    });
-    deco.push({ sh: L([[214, 84], [226, 70]], true), stroke: 'rgba(170,185,220,0.8)', width: 5, part: 'steam' });
-    return { pieces: [
-      { name: 'cup', shapes: [cup], safe: [230, 262], def: '#CFE0EE' },
-      { name: 'handle', shapes: [handle], safe: [524, 262], def: '#BFD7EA' },
-      { name: 'steam', shapes: steam, safe: [292, 72], def: '#FFFFFF' }], deco: deco };
-  };
-
-  // ---------------------------------------------------------------- floaters kept from the city set
   D.balloon = function () {
     var env = S([[300, 8], [400, 28], [452, 108], [442, 190], [384, 258], [342, 292], [258, 292], [216, 258], [158, 190], [148, 108], [200, 28]]);
     var stripes = S([[300, 12], [350, 60], [364, 150], [342, 240], [300, 290], [258, 240], [236, 150], [250, 60]]);
@@ -574,62 +673,106 @@
       { name: 'bows', shapes: bows, safe: [f1(knots[0][2]), f1(knots[0][3])], def: '#D2E6F4' }], deco: deco };
   };
 
-  // ---------------------------------------------------------------- forest animals (face RIGHT, chibi: big head)
-  D.bear = function () {   // a round bear cub: little round ears, a cream muzzle, a tummy patch
-    var body = E(150, 222, 98, 64), feet = [E(168, 280, 30, 15), E(238, 276, 28, 15)];
-    var ears = [E(128, 70, 32), E(238, 70, 32)];
-    var head = E(184, 132, 90, 76);
-    var deco = [{ sh: E(128, 70, 17), fill: 'rgba(242,170,180,0.75)' }, { sh: E(238, 70, 17), fill: 'rgba(242,170,180,0.75)' },
-      { sh: E(132, 234, 46, 34), fill: 'rgba(255,240,215,0.75)', stroke: SOFT, width: 3 }].concat(
-      eye(152, 120, 16, 0.3), eye(214, 118, 16, 0.3),
-      [{ sh: E(200, 162, 40, 28), fill: '#F7E4C4', stroke: NAVY, width: 4 },
-       { sh: R([[186, 146], [214, 146], [200, 160]], [6, 6, 6]), fill: NAVY },
-       { sh: E(195, 148, 4, 2.5), fill: '#FFFFFF' },
-       { sh: L([[184, 172], [192, 180], [200, 172], [208, 180], [216, 172]], true), stroke: NAVY, width: 4 },
-       cheek(130, 152, 13), cheek(252, 150, 12)]);
-    return { pieces: [{ name: 'body', shapes: [body], def: '#C9966A' }, { name: 'feet', shapes: feet }, { name: 'ears', shapes: ears },
-      { name: 'head', shapes: [head] }], safe: [184, 170], deco: deco };
+  // ---------------------------------------------------------------- desert animals (face RIGHT, chibi: big head)
+  var HOOF = '#7A5536', DARK = 'rgba(70,48,36,0.85)', PINK_IN = 'rgba(242,170,180,0.8)';
+  D.camel = function () {   // a camel calf: one big round hump, long legs with knobbly knees, a curved neck, a soft muzzle, a tail tuft
+    var legs = [rect(86, 228, 110, 318, 10), rect(124, 232, 148, 320, 10), rect(196, 232, 220, 320, 10), rect(232, 228, 256, 318, 10)];
+    var tail = ribbon([[74, 196], [60, 226], [62, 258]], 14, 10);
+    var body = E(170, 212, 100, 52);
+    var hump = S([[100, 188], [116, 132], [160, 104], [206, 120], [232, 180]]);
+    var neck = R([[234, 200], [262, 120], [302, 130], [280, 218]], 16);
+    var ears = [E(262, 68, 10, 16, -0.4)];
+    var head = E(298, 102, 48, 40), snout = E(336, 122, 30, 24);
+    var deco = [{ sh: E(262, 70, 5, 9, -0.4), fill: PINK_IN },
+      { sh: L([[132, 146], [158, 126], [190, 128]], true), stroke: 'rgba(255,255,255,0.55)', width: 7 },
+      { sh: E(62, 264, 9, 13), fill: DARK }].concat(
+      eye(304, 94, 14, 0.35),
+      [line([[296, 74], [292, 66]], 4), line([[308, 72], [308, 64]], 4), line([[320, 76], [324, 68]], 4),
+       { sh: E(356, 114, 4, 3), fill: NAVY },
+       { sh: L([[332, 136], [342, 142], [354, 134]], true), stroke: NAVY, width: 4 }, cheek(318, 126, 11),
+       { sh: rect(86, 304, 110, 320, 5), fill: HOOF }, { sh: rect(124, 306, 148, 322, 5), fill: HOOF },
+       { sh: rect(196, 306, 220, 322, 5), fill: HOOF }, { sh: rect(232, 304, 256, 320, 5), fill: HOOF },
+       { sh: E(136, 270, 13, 8), fill: 'rgba(51,64,94,0.14)' }, { sh: E(208, 272, 13, 8), fill: 'rgba(51,64,94,0.14)' }]);
+    return { pieces: [{ name: 'legs', shapes: legs, def: '#EED6AE' }, { name: 'tail', shapes: [tail], line: false },
+      { name: 'hump', shapes: [hump], line: false }, { name: 'body', shapes: [body], line: false }, { name: 'neck', shapes: [neck], line: false },
+      { name: 'ears', shapes: ears }, { name: 'head', shapes: [head] }, { name: 'snout', shapes: [snout], line: false }], safe: [170, 214], deco: deco };
   };
 
-  D.owl = function () {   // a round sleepy tawny owl: ear tufts, a cream face disc, big amber eyes, folded wings
-    var body = E(160, 178, 104, 116);
-    var tufts = [R([[86, 96], [80, 30], [134, 72]], [6, 10, 6]), R([[186, 72], [240, 30], [234, 96]], [6, 10, 6])];
-    var wings = [E(70, 196, 30, 66, 0.18), E(250, 196, 30, 66, -0.18)];
-    var deco = [{ sh: E(122, 136, 46, 44), fill: '#FFF4DE', stroke: SOFT, width: 3 }, { sh: E(198, 136, 46, 44), fill: '#FFF4DE', stroke: SOFT, width: 3 },
-      { sh: E(124, 136, 22), fill: '#FFC83D', stroke: NAVY, width: 4 }, { sh: E(196, 136, 22), fill: '#FFC83D', stroke: NAVY, width: 4 },
-      { sh: E(128, 138, 12), fill: NAVY }, { sh: E(200, 138, 12), fill: NAVY },
-      { sh: E(123, 132, 4.5), fill: '#FFFFFF' }, { sh: E(195, 132, 4.5), fill: '#FFFFFF' },
-      { sh: R([[146, 168], [174, 168], [160, 196]], [5, 5, 6]), fill: '#FF9A2E', stroke: NAVY, width: 4 },
-      { sh: E(160, 250, 56, 40), fill: 'rgba(255,244,222,0.55)' },
-      { sh: L([[136, 238], [146, 248], [156, 238]], true), stroke: SOFT, width: 4 }, { sh: L([[164, 238], [174, 248], [184, 238]], true), stroke: SOFT, width: 4 },
-      { sh: L([[150, 262], [160, 272], [170, 262]], true), stroke: SOFT, width: 4 },
-      line([[130, 292], [124, 304]], 6, false, '#E89A2A'), line([[146, 294], [146, 306]], 6, false, '#E89A2A'),
-      line([[174, 294], [174, 306]], 6, false, '#E89A2A'), line([[190, 292], [196, 304]], 6, false, '#E89A2A'),
-      cheek(96, 172, 11), cheek(224, 172, 11)];
-    return { pieces: [{ name: 'body', shapes: [body], def: '#BE9A72' }, { name: 'tufts', shapes: tufts, line: false },
-      { name: 'wings', shapes: wings }], safe: [160, 214], deco: deco };
+  D.fennec = function () {   // a fennec fox kit sitting: HUGE pointy ears, a bushy tail with a dark tip, a pointy muzzle, a cream chest
+    var tail = S([[100, 266], [50, 256], [24, 214], [34, 172], [64, 168], [84, 210], [122, 240]]);
+    var feet = [E(132, 292, 26, 12), E(190, 292, 26, 12)];
+    var body = E(156, 238, 68, 56);
+    var ears = [R([[140, 140], [62, 30], [184, 106]], [10, 16, 10]), R([[214, 104], [318, 36], [256, 146]], [10, 16, 10])];
+    var head = E(198, 154, 68, 56), snout = E(258, 174, 32, 20);
+    var deco = [{ sh: R([[146, 128], [86, 50], [178, 108]], [8, 12, 8]), fill: PINK_IN }, { sh: R([[220, 110], [298, 56], [250, 134]], [8, 12, 8]), fill: PINK_IN },
+      { sh: E(40, 186, 14, 18, -0.3), fill: DARK },
+      { sh: E(172, 248, 34, 34), fill: 'rgba(255,250,238,0.85)' }].concat(
+      eye(182, 148, 16, 0.35), eye(232, 146, 15, 0.4),
+      [{ sh: E(286, 170, 9, 7), fill: NAVY }, { sh: E(283, 167, 3, 2), fill: '#FFFFFF' },
+       { sh: L([[260, 186], [270, 192], [282, 184]], true), stroke: NAVY, width: 4 }, cheek(170, 178, 12), cheek(244, 176, 10),
+       { sh: L([[120, 290], [124, 280]], true), stroke: SOFT, width: 3 }, { sh: L([[198, 290], [202, 280]], true), stroke: SOFT, width: 3 }]);
+    return { pieces: [{ name: 'tail', shapes: [tail], def: '#F6E2BE' }, { name: 'body', shapes: [body] }, { name: 'feet', shapes: feet },
+      { name: 'ears', shapes: ears }, { name: 'head', shapes: [head] }, { name: 'snout', shapes: [snout], line: false }], safe: [158, 236], deco: deco };
   };
 
-  D.deer = function () {   // a fawn: white spots, a cream tummy, big ears, tiny antler nubs, slim legs, a fluffy tail
-    var legs = [rect(92, 236, 116, 312, 10), rect(132, 240, 156, 314, 10), rect(196, 240, 220, 314, 10), rect(234, 236, 258, 312, 10)];
-    var body = E(172, 214, 104, 66), tail = E(70, 188, 20, 16, -0.5);
-    var neck = R([[214, 120], [262, 120], [270, 214], [206, 214]], 16);
-    var ears = [E(206, 84, 34, 16, -0.6), E(298, 76, 34, 16, 0.5)];
-    var antlers = [R([[224, 66], [232, 22], [248, 26], [244, 68]], [6, 8, 8, 6]), R([[262, 64], [274, 20], [290, 26], [278, 66]], [6, 8, 8, 6])];
-    var head = E(254, 108, 56, 50), snout = E(298, 128, 30, 24);
-    var deco = [{ sh: E(210, 84, 18, 8, -0.6), fill: 'rgba(242,170,180,0.75)' }, { sh: E(294, 76, 18, 8, 0.5), fill: 'rgba(242,170,180,0.75)' },
-      { sh: E(178, 240, 66, 24), fill: 'rgba(255,244,222,0.75)' },
-      { sh: E(124, 202, 9), fill: '#FFF8EC' }, { sh: E(156, 192, 8), fill: '#FFF8EC' }, { sh: E(190, 200, 9), fill: '#FFF8EC' },
-      { sh: E(140, 224, 7), fill: '#FFF8EC' }, { sh: E(222, 196, 7), fill: '#FFF8EC' }, { sh: E(108, 228, 6), fill: '#FFF8EC' }]
-      .concat(eye(260, 98, 15, 0.35),
-      [{ sh: E(318, 124, 10, 8), fill: NAVY }, { sh: E(315, 121, 3, 2), fill: '#FFFFFF' },
-       { sh: L([[296, 144], [306, 150], [316, 144]], true), stroke: NAVY, width: 4 }, cheek(272, 132, 11),
-       { sh: R([[92, 304], [116, 304], [116, 316], [92, 316]], 4), fill: '#6E4A33' }, { sh: R([[132, 306], [156, 306], [156, 318], [132, 318]], 4), fill: '#6E4A33' },
-       { sh: R([[196, 306], [220, 306], [220, 318], [196, 318]], 4), fill: '#6E4A33' }, { sh: R([[234, 304], [258, 304], [258, 316], [234, 316]], 4), fill: '#6E4A33' }]);
-    return { pieces: [{ name: 'legs', shapes: legs, def: '#D9A06A' }, { name: 'body', shapes: [body] }, { name: 'tail', shapes: [tail], line: false },
-      { name: 'neck', shapes: [neck], line: false }, { name: 'antlers', shapes: antlers, line: true }, { name: 'ears', shapes: ears },
-      { name: 'head', shapes: [head] }, { name: 'snout', shapes: [snout], line: false }], safe: [172, 220], deco: deco };
+  D.lizard = function () {   // a little lizard sunbathing: a long curly tail, four splayed legs with round toes, a big smile, back spots
+    var tail = ribbon([[100, 214], [56, 214], [30, 180], [42, 140], [80, 126]], 38, 14);
+    var legs = [E(116, 238, 13, 22, 0.8), E(150, 248, 13, 20, 0.2), E(214, 248, 13, 20, -0.2), E(250, 238, 13, 22, -0.8)];
+    var body = E(172, 208, 86, 54);
+    var head = E(280, 182, 54, 46);
+    var deco = [{ sh: E(178, 228, 62, 14), fill: 'rgba(255,255,225,0.4)' },
+      { sh: E(132, 196, 11, 8), fill: 'rgba(40,90,40,0.35)' }, { sh: E(172, 188, 12, 9), fill: 'rgba(40,90,40,0.35)' }, { sh: E(212, 196, 10, 8), fill: 'rgba(40,90,40,0.35)' },
+      { sh: E(46, 196, 8, 6), fill: 'rgba(40,90,40,0.35)' },
+      { sh: L([[112, 182], [140, 170], [176, 166]], true), stroke: 'rgba(255,255,255,0.5)', width: 6 }].concat(
+      eye(286, 176, 17, 0.3),
+      [{ sh: L([[262, 212], [288, 222], [316, 210]], true), stroke: NAVY, width: 5 }, cheek(262, 202, 10),
+       { sh: E(324, 186, 3, 2.5), fill: NAVY }]);
+    return { pieces: [{ name: 'tail', shapes: [tail], def: '#D9E8BC' }, { name: 'legs', shapes: legs }, { name: 'body', shapes: [body], line: false },
+      { name: 'head', shapes: [head] }], safe: [178, 210], deco: deco };
   };
+
+  D.tortoise = function () {   // a tortoise: a high domed shell with plates (a darker overlay), stubby legs, a little head on a neck
+    var legs = [E(104, 256, 24, 22), E(150, 264, 24, 22), E(210, 264, 24, 22), E(254, 256, 24, 22)];
+    var tail = R([[66, 232], [36, 246], [64, 254]], 4);
+    var neck = R([[250, 234], [282, 196], [310, 214], [278, 250]], 12);
+    var shellPts = [[56, 242], [64, 178], [108, 128], [180, 110], [250, 128], [290, 180], [296, 242]];
+    var shell = S(shellPts), head = E(322, 204, 36, 30);
+    var PLATE = 'rgba(90,58,20,0.32)', PLINE = 'rgba(51,64,94,0.55)';
+    var deco = [{ sh: S(shellPts), fill: 'rgba(130,86,30,0.32)' },
+      { sh: R([[150, 140], [210, 140], [232, 182], [210, 222], [150, 222], [128, 182]], 10), fill: PLATE, stroke: PLINE, width: 4 },
+      { sh: R([[82, 186], [114, 150], [118, 214], [78, 226]], 10), fill: PLATE, stroke: PLINE, width: 4 },
+      { sh: R([[244, 150], [276, 188], [282, 226], [242, 214]], 10), fill: PLATE, stroke: PLINE, width: 4 },
+      { sh: R([[60, 230], [294, 230], [292, 250], [60, 250]], 8), fill: 'rgba(90,58,20,0.25)', stroke: PLINE, width: 4 },
+      { sh: L([[110, 146], [150, 124], [194, 118]], true), stroke: 'rgba(255,255,255,0.5)', width: 7 },
+      { sh: E(322, 204, 36, 30), stroke: NAVY, width: 5 }].concat(
+      eye(330, 196, 12, 0.35),
+      [{ sh: L([[320, 220], [332, 226], [346, 218]], true), stroke: NAVY, width: 4 }, cheek(316, 216, 9),
+       { sh: L([[96, 272], [100, 264]]), stroke: SOFT, width: 3 }, { sh: L([[112, 272], [110, 264]]), stroke: SOFT, width: 3 },
+       { sh: L([[246, 272], [250, 264]]), stroke: SOFT, width: 3 }, { sh: L([[262, 272], [260, 264]]), stroke: SOFT, width: 3 }]);
+    return { pieces: [{ name: 'legs', shapes: legs, def: '#E2E4BE' }, { name: 'tail', shapes: [tail], line: false }, { name: 'neck', shapes: [neck], line: false },
+      { name: 'shell', shapes: [shell] }, { name: 'head', shapes: [head], line: false }], safe: [180, 178], deco: deco };
+  };
+
+  D.meerkat = function () {   // a meerkat standing up tall on its back feet: dark eye patches, paws held in front, a thin tail
+    var tail = ribbon([[124, 300], [90, 298], [70, 270], [70, 230]], 20, 10);
+    var feet = [E(142, 314, 24, 10), E(184, 314, 24, 10)];
+    var body = S([[162, 146], [214, 170], [232, 240], [218, 302], [162, 320], [108, 302], [94, 240], [112, 170]]);
+    var ears = [E(120, 84, 13, 15), E(212, 76, 13, 15)];
+    var head = E(168, 106, 60, 50), snout = E(222, 124, 26, 18);
+    var arms = [E(140, 212, 16, 24, 0.5), E(192, 212, 16, 24, -0.5)];
+    var deco = [{ sh: E(120, 86, 6, 8), fill: DARK }, { sh: E(212, 78, 6, 8), fill: DARK },
+      { sh: E(162, 258, 42, 52), fill: 'rgba(255,250,236,0.6)' },
+      { sh: E(150, 104, 18, 20, 0.2), fill: DARK }, { sh: E(196, 100, 17, 19, -0.2), fill: DARK }].concat(
+      eye(152, 104, 13, 0.35), eye(197, 100, 12, 0.4),
+      [{ sh: E(244, 120, 8, 7), fill: NAVY }, { sh: E(242, 118, 2.5, 2), fill: '#FFFFFF' },
+       { sh: L([[212, 138], [224, 144], [236, 136]], true), stroke: NAVY, width: 4 }, cheek(140, 134, 11),
+       { sh: E(72, 228, 6, 9), fill: DARK },
+       { sh: L([[138, 160], [126, 190]], true), stroke: 'rgba(255,255,255,0.45)', width: 6 }]);
+    return { pieces: [{ name: 'tail', shapes: [tail], def: '#EFE2C8' }, { name: 'feet', shapes: feet }, { name: 'body', shapes: [body] },
+      { name: 'ears', shapes: ears }, { name: 'head', shapes: [head] }, { name: 'snout', shapes: [snout], line: false },
+      { name: 'arms', shapes: arms }], safe: [162, 244], deco: deco };
+  };
+
   D.bird = function () {
     var tail = R([[76, 160], [16, 136], [22, 196], [80, 210]], [6, 14, 14, 6]);
     var tuft = [S([[150, 72], [146, 44], [162, 26], [182, 30], [172, 42], [176, 66]])];
@@ -658,39 +801,6 @@
       { name: 'head', shapes: [head] }], safe: [150, 230], deco: deco };
   };
 
-  D.rabbit = function () {
-    var ears = [E(156, 66, 25, 68, -0.14), E(216, 62, 25, 68, 0.14)];
-    var tail = E(58, 228, 28);
-    var body = E(142, 236, 86, 52), feet = [E(170, 282, 28, 12), E(230, 278, 26, 12)];
-    var head = E(188, 150, 76, 64);
-    var deco = [{ sh: E(156, 68, 12, 48, -0.14), fill: 'rgba(242,170,180,0.75)' }, { sh: E(216, 64, 12, 48, 0.14), fill: 'rgba(242,170,180,0.75)' }].concat(
-      eye(160, 144, 15, 0.25), eye(218, 144, 15, 0.25),
-      [{ sh: E(190, 168, 9, 7), fill: '#F2A0A8', stroke: NAVY, width: 3 },
-       { sh: L([[174, 180], [182, 186], [190, 178], [198, 186], [206, 180]], true), stroke: NAVY, width: 4 },
-       { sh: rect(183, 186, 197, 200, 3), fill: '#FFFFFF', stroke: NAVY, width: 3 },
-       cheek(140, 172, 12), cheek(240, 172, 12),
-       { sh: L([[48, 214], [56, 224], [50, 236]], true), stroke: SOFT, width: 3 }]);
-    return { pieces: [{ name: 'body', shapes: [body], def: '#F2ECE6' }, { name: 'tail', shapes: [tail], line: false },
-      { name: 'feet', shapes: feet }, { name: 'ears', shapes: ears, line: false }, { name: 'head', shapes: [head] }],
-      safe: [186, 158], deco: deco };
-  };
-
-  D.squirrel = function () {
-    var tail = S([[120, 250], [62, 222], [36, 160], [48, 88], [100, 40], [164, 44], [178, 82], [138, 108], [118, 160], [148, 222]]);
-    var body = E(196, 238, 68, 56), feet = [E(170, 288, 24, 10), E(230, 288, 24, 10)];
-    var ears = [R([[180, 116], [184, 70], [210, 104]], [4, 8, 4]), R([[228, 102], [250, 66], [256, 112]], [4, 8, 4])];
-    var head = E(218, 150, 70, 60);
-    var deco = [{ sh: L([[150, 64], [110, 70], [78, 112], [72, 168], [100, 214]], true), stroke: SOFT, width: 5 }].concat(
-      eye(200, 144, 14, 0.3), eye(242, 142, 14, 0.3),
-      [{ sh: E(232, 166, 8, 6), fill: NAVY }, smile(232, 176, 24, 4), cheek(196, 170, 11), cheek(262, 166, 10),
-       { sh: E(222, 236, 22, 24), fill: '#D8B48A', stroke: NAVY, width: 4 },
-       { sh: R([[198, 226], [246, 226], [240, 210], [204, 210]], [8, 8, 10, 10]), fill: '#A88452', stroke: NAVY, width: 4 },
-       line([[222, 210], [226, 200]], 4),
-       { sh: E(194, 246, 13, 9), fill: 'rgba(255,255,255,0.6)', stroke: NAVY, width: 3 }, { sh: E(250, 246, 13, 9), fill: 'rgba(255,255,255,0.6)', stroke: NAVY, width: 3 }]);
-    return { pieces: [{ name: 'tail', shapes: [tail], def: '#E9C2A0' }, { name: 'body', shapes: [body] }, { name: 'feet', shapes: feet },
-      { name: 'ears', shapes: ears, line: false }, { name: 'head', shapes: [head] }], safe: [216, 160], deco: deco };
-  };
-
   D.frog = function () {
     var legs = [E(70, 254, 44, 30, -0.4), E(250, 254, 44, 30, 0.4)];
     var body = E(160, 228, 104, 58), feet = [E(118, 286, 28, 12), E(202, 286, 28, 12)];
@@ -705,6 +815,7 @@
     return { pieces: [{ name: 'legs', shapes: legs, def: '#CFE6C0' }, { name: 'body', shapes: [body] }, { name: 'feet', shapes: feet },
       { name: 'head', shapes: [head] }, { name: 'bumps', shapes: bumps }], safe: [160, 204], deco: deco };
   };
+
 
 
   // ---------------------------------------------------------------- figures for count / labels
@@ -837,57 +948,60 @@
      silhouette (validate). NAME[id] = the voice key (i18n `pic.<name>`). */
   var NAME = {};   // every camping picture's voice key is its id (i18n `pic.<id>`)
   var OUTLINE = {
-    // warm-ups: their 3-dot simplification is the thing (a tent / a mountain peak / a pennant / a watermelon slice ▽)
+    // warm-ups: their 3-dot simplification is the thing (a tent / a pyramid / a pennant / a watermelon slice ▽)
     tent:      [[300, 100], [370, 171], [439, 243], [530, 336], [400, 336], [300, 336], [200, 336], [70, 336], [161, 243], [230, 171]],
-    mountain:  [[300, 54], [383, 149], [465, 245], [548, 340], [424, 340], [300, 340], [176, 340], [52, 340], [135, 245], [217, 149]],
+    pyramid:   [[300, 54], [383, 149], [465, 245], [548, 340], [424, 340], [300, 340], [176, 340], [52, 340], [135, 245], [217, 149]],
     watermelon: [[40, 70], [170, 70], [300, 70], [430, 70], [560, 70], [525, 212], [430, 316], [300, 354], [170, 316], [75, 212]],
     pennant:   [[100, 48], [201, 79], [300, 110], [398, 140], [556, 189], [398, 238], [300, 268], [201, 299], [100, 330], [100, 189]],
-    camper:    [[72, 100], [188, 100], [304, 100], [420, 100], [520, 170], [556, 280], [456, 358], [300, 318], [150, 358], [40, 290], [40, 192]],
-    cabin:     [[300, 44], [467, 58], [550, 190], [500, 290], [410, 360], [300, 360], [190, 360], [100, 290], [50, 190], [175, 117]],
-    canoe:     [[44, 168], [200, 232], [300, 240], [400, 232], [556, 168], [490, 288], [400, 330], [300, 344], [200, 330], [110, 288]],
+    jeep:      [[40, 190], [170, 160], [320, 160], [424, 108], [450, 210], [556, 262], [448, 356], [307, 296], [166, 356], [60, 300]],
+    well:      [[110, 118], [205, 80], [300, 40], [395, 80], [490, 118], [446, 244], [444, 352], [300, 360], [156, 352], [154, 244]],
+    canoe:     [[44, 168], [180, 200], [300, 206], [420, 200], [556, 168], [496, 280], [400, 330], [300, 344], [200, 330], [104, 280]],
+    hat:       [[44, 282], [184, 200], [236, 104], [364, 104], [416, 200], [556, 282], [456, 312], [350, 318], [250, 318], [144, 312]],
+    carpet:    [[110, 90], [215, 98], [320, 105], [425, 112], [530, 120], [500, 225], [470, 330], [365, 322], [260, 315], [155, 308], [50, 300], [80, 195]],
     sailboat:  [[300, 44], [395, 70], [402, 172], [500, 256], [440, 340], [300, 342], [160, 340], [100, 262], [190, 215], [265, 141]],
     balloon:   [[245, 42], [355, 42], [442, 92], [448, 190], [375, 265], [356, 360], [244, 360], [225, 265], [152, 190], [158, 92]],
     kite:      [[300, 42], [385, 103], [470, 165], [385, 248], [560, 360], [440, 348], [300, 330], [215, 248], [130, 165], [215, 103]],
-    lantern:   [[300, 40], [380, 96], [456, 160], [440, 262], [416, 360], [300, 360], [184, 360], [160, 262], [144, 160], [220, 96]],
-    backpack:  [[196, 108], [300, 104], [404, 108], [462, 200], [490, 300], [400, 358], [300, 360], [200, 358], [110, 300], [138, 200]],
+    lantern:   [[300, 40], [382, 92], [444, 170], [450, 270], [400, 360], [300, 360], [200, 360], [150, 270], [156, 170], [218, 92]],
+    cactus:    [[132, 84], [200, 196], [300, 40], [390, 138], [468, 52], [500, 160], [424, 300], [300, 360], [176, 300], [100, 236]],
     fish:      [[52, 92], [190, 120], [286, 56], [392, 108], [490, 206], [400, 300], [290, 318], [180, 292], [52, 320], [110, 206]],
-    pine:      [[300, 42], [410, 158], [470, 248], [530, 328], [416, 332], [300, 360], [184, 332], [70, 328], [130, 248], [190, 158]],
+    palm:      [[100, 150], [214, 44], [330, 40], [456, 50], [526, 176], [316, 240], [520, 330], [300, 360], [80, 330], [226, 290]],
     campfire:  [[250, 40], [322, 160], [414, 76], [470, 200], [556, 340], [420, 360], [300, 336], [180, 360], [44, 340], [110, 230], [140, 124]],
-    mug:       [[124, 144], [240, 140], [356, 140], [468, 166], [548, 262], [470, 352], [360, 358], [250, 358], [150, 344], [124, 246]]
+    jug:       [[222, 54], [358, 54], [348, 156], [476, 124], [472, 236], [420, 340], [290, 360], [160, 340], [120, 250], [236, 156]]
   };
-  /* VIVID[id][part] = the revealed picture's full colour on the indigo star map: cheerful, saturated, harmonious with the
+  /* VIVID[id][part] = the revealed picture's full colour on the deep-teal tile wall: cheerful, saturated, harmonious with the
      game's answer palette (red #E84A4A, blue #3C8DE8, yellow #FFD23F, green #4CC26B, orange #FF9A2E, pink #FF8FC0). */
   var VIVID = {
-    tent: { canvas: '#FF8C42', door: '#FFE38A', flag: '#3C8DE8' },
-    mountain: { rock: '#8F8DDB', snow: '#FFFFFF', meadow: '#5CC66E' },
+    tent: { canvas: '#FFF1DA', door: '#FFD45C', flag: '#E8574A' },
+    pyramid: { blocks: '#E9B65E', top: '#FFD23F', sand: '#F7DC9A' },
     pennant: { flag: '#E84A4A', stripe: '#FFF1D0', badge: '#FFD23F' },
     watermelon: { rind: '#3FAE62', stripe: '#E6F7C8', flesh: '#FF5470' },
-    camper: { body: '#3CB8C8', roof: '#FFF4DC', door: '#FFC93C', wheels: '#4A4F5C' },
-    cabin: { wall: '#C98A4B', roof: '#E8574A', door: '#7A4A26', chimney: '#A8A29C' },
+    jeep: { body: '#EE6A45', glass: '#CDEFF7', wheels: '#4A4F5C', spare: '#4A4F5C' },
+    well: { wall: '#BFB6AA', roof: '#D9774A', bucket: '#4FA3E8' },
     canoe: { boat: '#E8574A', paddle: '#E0A85E', tips: '#FFF1D0' },
     sailboat: { boat: '#E84A4A', sail: '#FFF8EC', flag: '#3C8DE8' },
     balloon: { balloon: '#FF5F7E', stripes: '#FFD23F', basket: '#C08A4E' },
     kite: { kite: '#3C8DE8', tail: '#FFD23F', bows: '#FF6FA5' },
-    lantern: { glass: '#FFF0A8', base: '#E8574A', cap: '#E8574A', flame: '#FF9A2E' },
-    backpack: { bag: '#4FA3E8', flap: '#2F78CC', pocket: '#FFD23F' },
+    lantern: { glass: '#FFE58A', cap: '#E0A33A', base: '#E0A33A', flame: '#FF8A2E' },
+    cactus: { stem: '#4DB86A', arms: '#3FA65E', pot: '#D9774A', flower: '#FF7FB4' },
     fish: { body: '#FFB23F', tail: '#FF6F61', fin: '#FF6F61' },
-    pine: { top: '#5CCB78', middle: '#3FAE62', bottom: '#2E9655', trunk: '#A86B3C' },
+    palm: { leaves: '#3FAE62', trunk: '#B97A48', dates: '#E8782E', sand: '#F7DC9A' },
     campfire: { flame: '#FF8A2E', core: '#FFE066', logs: '#A86B3C', stones: '#9AA0AE' },
-    mug: { cup: '#3C8DE8', handle: '#2F74C9', steam: '#F2F5FF' }
+    jug: { body: '#D9774A', neck: '#C8653A', handle: '#C8653A' },
+    hat: { brim: '#E8C170', crown: '#E0B45E', band: '#5E9C96' },
+    carpet: { rug: '#C8463E', stripes: '#FFD23F', pattern: '#3C8DE8' }
   };
   /* MIN_DOTS[id] (advisory, from the contact sheet docs/art/outlines_parts.png): the smallest N whose simplified outline
      still reads as the thing. Content may prefer templates with minDots ≤ N for small N (warm-up, age 3). */
-  var WARM_UP = ['tent', 'mountain', 'pennant', 'watermelon'];   // kept for the 3-dot warm-up rounds (content.js)
-  /* kite / pine 4: at 3 dots they are the same triangle as the tent / mountain. campfire 5: the 5-star outline is two flame
-     tongues (an M) over the log base, 6 adds the small left tongue. lantern 7: 5 is a house-like pentagon and 6 is lopsided;
-     7 shows the knob, the round globe and the narrower base. */
-  var MIN_DOTS = { tent: 3, mountain: 3, pennant: 3, watermelon: 3, camper: 5, cabin: 5, canoe: 5, sailboat: 5, balloon: 5, kite: 4,
-    lantern: 7, backpack: 4, fish: 6, pine: 4, campfire: 5, mug: 5 };
-  /* ALIVE kinds (DESIGN §0): watermelon hops, tent / mountain / cabin / pine / campfire / mug glow, pennant flies, camper drives, canoe /
-     sailboat / balloon / kite / lantern float, backpack / fish hop. */
-  [['tent', 'glow'], ['mountain', 'glow'], ['pennant', 'fly'], ['watermelon', 'hop'], ['camper', 'drive'], ['cabin', 'glow'], ['canoe', 'float'],
-   ['sailboat', 'float'], ['balloon', 'float'], ['kite', 'float'], ['lantern', 'float'], ['backpack', 'hop'], ['fish', 'hop'],
-   ['pine', 'glow'], ['campfire', 'glow'], ['mug', 'glow']]
+  var WARM_UP = ['tent', 'pyramid', 'pennant', 'watermelon'];   // the 3-dot warm-up rounds (content.js)
+  /* kite 4: at 3 dots it is the same triangle as the tent / pyramid. campfire 5: the 5-dot outline is two flame tongues (an M)
+     over the log base. lantern 7: 7 shows the finial, the wide glowing body and the narrower foot. */
+  var MIN_DOTS = { tent: 3, pyramid: 3, pennant: 3, watermelon: 3, jeep: 6, well: 5, canoe: 4, sailboat: 5, balloon: 5, kite: 4,
+    lantern: 7, cactus: 6, fish: 6, palm: 8, campfire: 5, jug: 6, hat: 4, carpet: 4 };
+  /* ALIVE kinds (DESIGN §00): tent / pyramid / well / cactus / palm / campfire / jug glow, pennant / kite fly-float, watermelon / fish
+     hop, jeep drives, canoe / sailboat / balloon / lantern float. */
+  [['tent', 'glow'], ['pyramid', 'glow'], ['pennant', 'fly'], ['watermelon', 'hop'], ['jeep', 'drive'], ['well', 'glow'], ['canoe', 'float'],
+   ['sailboat', 'float'], ['balloon', 'float'], ['kite', 'float'], ['lantern', 'float'], ['cactus', 'glow'], ['fish', 'hop'],
+   ['palm', 'glow'], ['campfire', 'glow'], ['jug', 'glow'], ['hat', 'fly'], ['carpet', 'fly']]
     .forEach(function (q) {
       tpl({ id: q[0], kind: 'parts', alive: q[1], name: NAME[q[0]] || q[0], outline: OUTLINE[q[0]], minDots: MIN_DOTS[q[0]], warmUp: WARM_UP.indexOf(q[0]) >= 0, make: function () {
         var d = D[q[0]](), V = VIVID[q[0]] || {};
@@ -1312,7 +1426,7 @@
     return null;
   }
 
-  /** Coco's Star Camp self-check: every 'parts' template (build + validate incl. its outline, name = id, a vivid colour per
+  /** Coco's Oasis Dots self-check: every 'parts' template (build + validate incl. its outline, name = id, a vivid colour per
    *  part, alive kind, minDots 3..10), every CAMP_ANIMAL (its icon draws as one readable part, and it validates in every
    *  scene at 1 / 4 / big+small) → [] when all is well, else a list of 'id: reason' strings. */
   function validateAll() {
@@ -1342,7 +1456,7 @@
   }
 
   function animalIcon(animal) {   // one animal centred on (0, 0) fitting 200 × 160 (Talk time / previews)
-    var d = D[animal] && OASIS_ANIMALS.indexOf(animal) >= 0 ? D[animal]() : D.squirrel();
+    var d = D[animal] && OASIS_ANIMALS.indexOf(animal) >= 0 ? D[animal]() : D.frog();
     var f = figure(d, 'a', fitX(d, 0, 0, 200, 160, 1), { role: 'animal', nameKind: 'animal', nameValue: animal });
     return { id: 'icon_' + animal, kind: 'icon', parts: [f.part], deco: f.deco, under: [] };
   }

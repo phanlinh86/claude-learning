@@ -1,4 +1,4 @@
-/* Coco's Star Camp — OD.PALETTE, OD.AGE_TOPICS, OD.AGE_POOLS, OD.ANIMAL_WORDS, OD.Content (pure + deterministic; DESIGN §5.1)
+/* Coco's Oasis Dots — OD.PALETTE, OD.AGE_TOPICS, OD.AGE_POOLS, OD.ANIMAL_WORDS, OD.Content (pure + deterministic; DESIGN §5.1)
  *
  *   OD.Content.makeRound(topic, { age, lang, rng, roundIndex, surprise, prevPics?, short? }) → round   (self-checked)
  *   OD.Content.makeTalk(topic,  { age, lang, rng }) → talk
@@ -34,7 +34,8 @@
   var COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple'];
   var COLORS5 = COLORS.concat(['pink']);
   OD.SHAPES = OD.SHAPES || ['circle', 'square', 'triangle', 'star', 'heart', 'rect', 'diamond', 'oval'];
-  OD.OASIS_ANIMALS = OD.OASIS_ANIMALS || ['bear', 'owl', 'deer', 'squirrel', 'rabbit', 'frog', 'duck', 'bird'];
+  // DESIGN §00 desert animals (pictures.js animalIcon draws all 8; i18n.js has their names + clues). Authoritative here.
+  OD.OASIS_ANIMALS = ['camel', 'fennec', 'lizard', 'tortoise', 'meerkat', 'frog', 'duck', 'bird'];
 
   OD.AGE_TOPICS = {
     3: ['colors', 'shapes', 'size', 'animals'],
@@ -72,14 +73,22 @@
     bandLo: 110, bandHi: 220, grid: 8
   };
 
-  /* 'initial' words (camp animals = OD.OASIS_ANIMALS; the old city ones kept for any caller). VI without the classifier "con". */
+  /* 'initial' words (oasis animals = OD.OASIS_ANIMALS; older ones kept for any caller). VI without the classifier "con".
+   * Initials EN C F L T M F D B, VI L C T R C Ê V C (i18n WORD_LIST) (fennec / frog share F, and cáo / cầy / chim share C: every step asks ONE
+   * animal and its decoy letters never include that initial, so a step still has exactly one right answer). */
   OD.ANIMAL_WORDS = {
-    en: { bear: 'bear', owl: 'owl', deer: 'deer', squirrel: 'squirrel', rabbit: 'rabbit', frog: 'frog', duck: 'duck', bird: 'bird',
-      cat: 'cat', dog: 'dog', mouse: 'mouse' },
-    vi: { bear: 'gấu', owl: 'cú', deer: 'nai', squirrel: 'sóc', rabbit: 'thỏ', frog: 'ếch', duck: 'vịt', bird: 'chim',
-      cat: 'mèo', dog: 'chó', mouse: 'chuột' }
+    en: { camel: 'camel', fennec: 'fennec fox', lizard: 'lizard', tortoise: 'tortoise', meerkat: 'meerkat', frog: 'frog', duck: 'duck', bird: 'bird',
+      bear: 'bear', owl: 'owl', deer: 'deer', squirrel: 'squirrel', rabbit: 'rabbit', cat: 'cat', dog: 'dog', mouse: 'mouse' },
+    vi: { camel: 'lạc đà', fennec: 'cáo sa mạc', lizard: 'thằn lằn', tortoise: 'rùa', meerkat: 'cầy meerkat', frog: 'ếch', duck: 'vịt', bird: 'chim',
+      bear: 'gấu', owl: 'cú', deer: 'nai', squirrel: 'sóc', rabbit: 'thỏ', cat: 'mèo', dog: 'chó', mouse: 'chuột' }
   };
-  // voice matching for the 'initial' topic (i18n.js default OD.WORDS): add any camp animal it lacks, never replace an entry
+  /** The first LETTER of a word, upper case: Vietnamese letter marks kept (ê ô ơ ư ă â: ếch → Ê), tone marks dropped. */
+  function firstLetter(w) {
+    var d = w.charAt(0).normalize('NFD'), out = d.charAt(0);
+    for (var i = 1; i < d.length; i++) { var c = d.charCodeAt(i); if (c === 0x302 || c === 0x306 || c === 0x31B) out += d.charAt(i); }
+    return out.normalize('NFC').toUpperCase();
+  }
+  // voice matching for the 'initial' topic (i18n.js default OD.WORDS): add any oasis animal it lacks, never replace an entry
   (function () {
     if (!OD.WORDS) return;
     ['en', 'vi'].forEach(function (l) {
@@ -88,13 +97,13 @@
       OD.OASIS_ANIMALS.forEach(function (a) {
         if (list.some(function (e) { return e && (e.animal === a || e.id === a); })) return;
         var w = OD.ANIMAL_WORDS[l][a];
-        if (w) list.push({ id: a, word: w, animal: a, initial: w.charAt(0).normalize('NFD').charAt(0).toUpperCase() });
+        if (w) list.push({ id: a, word: w, animal: a, initial: firstLetter(w) });
       });
     });
   })();
   function initialOf(animal, lang) {
     var w = OD.ANIMAL_WORDS[langOf(lang)][animal];
-    return w ? w.charAt(0).normalize('NFD').charAt(0).toUpperCase() : null;
+    return w ? firstLetter(w) : null;
   }
 
   /* Colour-blind / toddler safety (DESIGN §3): below age 5 the choices of one step never hold blue+purple, red+green,
@@ -296,7 +305,7 @@
     var lo, hi, n;
     if (topic === 'count') {
       if (age <= 3) { lo = 3; hi = 4; }
-      else if (age === 4) { lo = 5; hi = 5; }   // playtest: 5 stars read the camp pictures far better than 4
+      else if (age === 4) { lo = 5; hi = 5; }   // playtest: 5 pebbles read the pictures far better than 4
       else if (age === 5) { n = [3, 6, 8, 10][Math.min(3, ri)]; return Math.min(cap, short ? 6 : n); }   // 1–10 in steps
       else if (age === 6) { lo = 6; hi = 10; }
       else { lo = 5; hi = 7; }
