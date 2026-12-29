@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sudoku Studio">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#F3EBDD">
+<meta name="description" content="Sudoku Studio: a calm sudoku where you choose the box width and height — from a 4×4 warm-up to a 16×16 marathon. Fresh puzzles with exactly one solution, notes, hints, undo, for iPhone, iPad and the browser.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<title>Sudoku Studio</title>
+<link rel="icon" href="assets/default/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-theme="paper">
+<div id="stage">
+  <canvas id="game" aria-hidden="true"></canvas>
+  <div id="safeProbe" aria-hidden="true"></div>
+
+  <!-- Playing -->
+  <main id="play" class="hidden" aria-label="Sudoku board">
+    <header id="topbar">
+      <button id="btnMenu" class="icon-btn" type="button" aria-label="Pause and menu" title="Pause (Esc)"><i data-icon="pause"></i></button>
+      <div class="tb-info">
+        <span id="lblSize" class="tb-size">9×9 · Easy</span>
+        <span id="lblMistakes" class="tb-mistakes hidden" aria-live="polite" title="Mistakes"></span>
+      </div>
+      <div id="timer" class="tb-timer" aria-label="Time"><i data-icon="timer"></i><span id="lblTime">0:00</span></div>
+      <button id="btnSound" class="icon-btn" type="button" aria-label="Sound on or off" title="Sound (M)"><i data-icon="sound"></i></button>
+    </header>
+    <div id="hintBar" class="hint-bar hidden" role="status"></div>
+    <div id="boardWrap"><div id="board" role="grid" aria-label="Sudoku grid"></div></div>
+    <aside id="side">
+      <div id="tools">
+        <button class="tool" id="btnUndo" type="button" title="Undo (Z)"><i data-icon="undo"></i><span>Undo</span></button>
+        <button class="tool" id="btnRedo" type="button" title="Redo (Y)"><i data-icon="redo"></i><span>Redo</span></button>
+        <button class="tool" id="btnErase" type="button" title="Erase (Backspace)"><i data-icon="erase"></i><span>Erase</span></button>
+        <button class="tool" id="btnNotes" type="button" title="Notes (N)" aria-pressed="false"><i data-icon="notes"></i><span>Notes</span><b class="tool-flag">OFF</b></button>
+        <button class="tool" id="btnHint" type="button" title="Hint (H)"><i data-icon="hint"></i><span>Hint</span></button>
+        <button class="tool hidden" id="btnZoom" type="button" title="Zoom" aria-pressed="false"><i data-icon="image"></i><span>Zoom</span></button>
+      </div>
+      <div id="pad" aria-label="Number pad"></div>
+    </aside>
+  </main>
+
+  <!-- Loading -->
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <div id="loading" class="screen hidden dim"><div class="loader"><div class="loader-grid"><i></i><i></i><i></i><i></i></div><p>Drawing your grid…</p></div></div>
+
+  <!-- Title -->
+  <section id="scrTitle" class="screen">
+    <div class="title-wrap">
+      <img id="titleIcon" class="title-icon" src="assets/default/icon.svg" alt="">
+      <h1 class="logo">Sudoku <span>Studio</span></h1>
+      <p class="tagline">Choose the shape of your puzzle — from 4×4 to 16×16.</p>
+      <div class="menu">
+        <button id="btnContinue" class="btn btn-big btn-green hidden" type="button"><i data-icon="play"></i>&nbsp; Continue <small id="lblContinue"></small></button>
+        <button id="btnPlay" class="btn btn-big btn-accent" type="button"><i data-icon="new"></i>&nbsp; New Game</button>
+        <div class="row">
+          <button id="btnHow" class="btn btn-small btn-plain" type="button">How to Play</button>
+          <button id="btnSettings" class="btn btn-small btn-plain" type="button"><i data-icon="settings"></i>&nbsp;Settings</button>
+          <button id="btnCustomize" class="btn btn-small btn-plain" type="button"><i data-icon="image"></i>&nbsp;Pictures</button>
+        </div>
+        <button id="btnQuit" class="btn btn-small btn-plain hidden" type="button">Quit</button>
+      </div>
+      <p class="best-line" id="bestTitle"></p>
+    </div>
+  </section>
+
+  <!-- New game -->
+  <section id="scrNew" class="screen hidden dim">
+    <div class="panel">
+      <h2>New Game</h2>
+      <div class="new-body">
+        <div class="new-controls">
+          <div class="stepper" id="stepW"><span class="st-label">Box width</span>
+            <button type="button" class="st-btn" data-d="-1" aria-label="Narrower boxes">−</button><b class="st-val" id="valW">3</b><button type="button" class="st-btn" data-d="1" aria-label="Wider boxes">+</button></div>
+          <div class="stepper" id="stepH"><span class="st-label">Box height</span>
+            <button type="button" class="st-btn" data-d="-1" aria-label="Shorter boxes">−</button><b class="st-val" id="valH">3</b><button type="button" class="st-btn" data-d="1" aria-label="Taller boxes">+</button></div>
+          <p class="size-line" id="sizeLine">9×9 grid · digits 1–9</p>
+          <div class="presets" id="presets"></div>
+          <div class="seg" id="segDiff" role="radiogroup" aria-label="Difficulty">
+            <button type="button" data-v="easy">Easy</button><button type="button" data-v="medium">Medium</button><button type="button" data-v="hard">Hard</button><button type="button" data-v="expert">Expert</button>
+          </div>
+          <p class="best-small" id="bestNew"></p>
+        </div>
+        <div class="preview-box"><div id="preview" aria-hidden="true"></div></div>
+      </div>
+      <div class="menu row">
+        <button class="btn btn-plain btn-back" type="button">Back</button>
+        <button id="btnStart" class="btn btn-big btn-green" type="button"><i data-icon="play"></i>&nbsp; Start</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="scrPause" class="screen hidden dim blur">
+    <div class="panel">
+      <h2>Paused</h2>
+      <p class="small" id="pauseInfo"></p>
+      <div class="menu">
+        <button id="btnResume" class="btn btn-big btn-green" type="button"><i data-icon="play"></i>&nbsp; Resume</button>
+        <button id="btnRestart" class="btn btn-plain" type="button"><i data-icon="undo"></i>&nbsp; Restart this puzzle</button>
+        <button id="btnPauseNew" class="btn btn-plain" type="button"><i data-icon="new"></i>&nbsp; New Game</button>
+        <button id="btnPauseSettings" class="btn btn-plain" type="button"><i data-icon="settings"></i>&nbsp; Settings</button>
+        <button id="btnPauseMenu" class="btn btn-plain" type="button"><i data-icon="back"></i>&nbsp; Main Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Solved (shared ids for extras.js) -->
+  <section id="scrOver" class="screen hidden dim">
+    <div class="panel over-panel">
+      <h2 class="over-title" id="overTitle">Solved!</h2>
+      <div class="over-body">
+        <div class="medal-box"><div id="medal" class="medal none"></div><div id="medalName" class="medal-name"></div></div>
+        <div class="scores">
+          <div class="sc"><span>Time</span><b id="overTime">0:00</b></div>
+          <div class="sc"><span>Score</span><b id="overScore">0</b></div>
+          <div class="sc"><span>Best</span><b id="overBest">0</b><i id="newBest" class="new-best hidden">NEW!</i></div>
+          <div class="stats" id="overStats"></div>
+        </div>
+      </div>
+      <div class="menu row">
+        <button id="btnAgain" class="btn btn-big btn-green" type="button"><i data-icon="new"></i>&nbsp; Next Puzzle</button>
+        <button id="btnOverMenu" class="btn btn-plain" type="button">Menu</button>
+      </div>
+      <p class="hint small kb-only">Press <kbd>Enter</kbd> for the next puzzle</p>
+    </div>
+  </section>
+
+  <!-- Out of strikes -->
+  <section id="scrFail" class="screen hidden dim">
+    <div class="panel">
+      <h2>Three strikes</h2>
+      <p>That was the third wrong digit. Want another go at the same puzzle?</p>
+      <div class="menu row">
+        <button id="btnRetry" class="btn btn-big btn-green" type="button"><i data-icon="undo"></i>&nbsp; Try again</button>
+        <button id="btnFailNew" class="btn btn-plain" type="button">New puzzle</button>
+        <button id="btnFailMenu" class="btn btn-plain" type="button">Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- How to play -->
+  <section id="scrHow" class="screen hidden dim">
+    <div class="panel wide">
+      <h2>How to Play</h2>
+      <div class="how-grid">
+        <div class="how"><b>The rule</b><p>Fill every empty cell so that each <b>row</b>, each <b>column</b> and each <b>box</b> (the thick outlines) holds every digit exactly once.</p></div>
+        <div class="how"><b>Your shape</b><p>Pick the <b>box width</b> and <b>height</b>. Boxes 3 wide × 2 high make a 6×6 grid with digits 1–6; 3×3 is the classic 9×9; 4×4 is a 16×16 marathon.</p></div>
+        <div class="how"><b>Placing</b><p><span class="touch-only">Tap a cell, then a number.</span><span class="kb-only">Click a cell (or use the arrow keys), then click a number or type it. Digits above 9 can be typed as <kbd>A</kbd>–<kbd>G</kbd>.</span> Tap the same number again to clear it.</p></div>
+        <div class="how"><b>Notes</b><p>Turn on <b>Notes</b> (or long-press a number) to pencil in small candidates. Placing a digit tidies away the matching notes around it.</p></div>
+        <div class="how"><b>Stuck?</b><p><b>Hint</b> shows the next logical step and explains it. <b>Undo</b> and <b>Redo</b> step through your moves. Mistake checking can be turned on in Settings.</p></div>
+      </div>
+      <p class="small kb-only"><kbd>←↑→↓</kbd> move · <kbd>1</kbd>–<kbd>9</kbd>, <kbd>A</kbd>–<kbd>G</kbd> place · <kbd>Backspace</kbd> erase · <kbd>N</kbd> notes · <kbd>Z</kbd>/<kbd>Y</kbd> undo/redo · <kbd>H</kbd> hint · <kbd>Esc</kbd> pause · <kbd>M</kbd> sound</p>
+      <div class="menu"><button class="btn btn-green btn-back" type="button">OK</button></div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section id="scrSettings" class="screen hidden dim">
+    <div class="panel">
+      <h2>Settings</h2>
+      <div class="settings">
+        <label class="set"><span>Sound effects</span><input type="checkbox" id="setSfx"><i class="tog"></i></label>
+        <label class="set"><span>Music</span><input type="checkbox" id="setMusic"><i class="tog"></i></label>
+        <div class="set"><span>Mistakes</span>
+          <div class="seg seg-small" id="setMistakes"><button type="button" data-v="off">Off</button><button type="button" data-v="show">Show</button><button type="button" data-v="strikes">3 strikes</button></div>
+        </div>
+        <label class="set"><span>Auto-remove notes</span><input type="checkbox" id="setAutoNotes"><i class="tog"></i></label>
+        <label class="set"><span>Highlight same digits</span><input type="checkbox" id="setSame"><i class="tog"></i></label>
+        <label class="set"><span>Show timer</span><input type="checkbox" id="setTimer"><i class="tog"></i></label>
+        <div class="set"><span>Digits above 9</span>
+          <div class="seg seg-small" id="setDigits"><button type="button" data-v="numbers">10–16</button><button type="button" data-v="letters">A–G</button></div>
+        </div>
+        <div class="set set-wrap"><span>Theme</span>
+          <div class="seg seg-small" id="setTheme"><button type="button" data-v="auto">Auto</button><button type="button" data-v="paper">Paper</button><button type="button" data-v="sea">Sea</button><button type="button" data-v="forest">Forest</button><button type="button" data-v="night">Night</button></div>
+        </div>
+        <label class="set" id="rowFull"><span>Full screen <small class="kb-only">(F11)</small></span><input type="checkbox" id="setFull"><i class="tog"></i></label>
+        <div class="set"><span>Best times</span><button id="btnResetBest" class="btn btn-plain btn-tiny" type="button">Reset</button></div>
+      </div>
+      <div class="menu"><button class="btn btn-green btn-back" type="button"><i data-icon="check"></i>&nbsp;Done</button></div>
+    </div>
+  </section>
+
+  <!-- Change pictures -->
+  <section id="scrCustom" class="screen hidden dim">
+    <div class="panel xwide">
+      <h2>Background Pictures</h2>
+      <p class="small">Use your own photo behind the board. <span class="kb-only">Drag a picture onto a card or click</span><span class="touch-only">Tap</span> <b>Choose…</b></p>
+      <div id="slotGrid" class="slot-grid"></div>
+      <div class="menu row">
+        <button id="btnResetAll" class="btn btn-plain" type="button">Reset all</button>
+        <button class="btn btn-green btn-back" type="button"><i data-icon="check"></i>&nbsp;Done</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <input type="file" id="filePick" accept="image/*" class="hidden">
+</div>
+
+<script src="js/icons.js"></script>
+<script src="js/rng.js"></script>
+<script src="js/sudoku.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/ambient.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/board.js"></script>
+<script src="js/main.js"></script>
+<script src="js/extras.js" data-ns="SDK" data-prefix="sdk:" data-title="Sudoku Studio"></script>
+</body>
+</html>
