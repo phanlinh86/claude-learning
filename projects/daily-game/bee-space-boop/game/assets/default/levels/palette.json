@@ -1,0 +1,26 @@
+{
+  "meadow": {
+    "sky": "#46468e",
+    "ground": "#d6cbb4",
+    "accent": "#8fd8cf",
+    "banner": "#3c3576"
+  },
+  "crystal": {
+    "sky": "#34506e",
+    "ground": "#7d9fae",
+    "accent": "#b493ee",
+    "banner": "#2c3f5e"
+  },
+  "comet": {
+    "sky": "#38498a",
+    "ground": "#cfdfee",
+    "accent": "#8ec9f0",
+    "banner": "#2b3c72"
+  },
+  "jelly": {
+    "sky": "#4a3f86",
+    "ground": "#94769f",
+    "accent": "#86dbf2",
+    "banner": "#4a2c66"
+  }
+}
