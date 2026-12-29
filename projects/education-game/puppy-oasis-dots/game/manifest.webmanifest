@@ -1,0 +1,16 @@
+{
+  "name": "Coco's Oasis Dots · Cún Coco Nối Chấm Ốc Đảo",
+  "short_name": "Coco's Dots",
+  "description": "Join the pebbles with Coco the puppy at a desert oasis: colours, shapes, counting, letters, desert animals. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1F4F5B",
+  "theme_color": "#1F4F5B",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
