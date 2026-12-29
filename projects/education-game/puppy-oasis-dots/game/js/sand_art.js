@@ -120,6 +120,7 @@
 
   // ================================================================ pebble helpers (character artist A)
   var PEBBLE_RIM = '#FFF3DA', PEBBLE_SLATE = '#2E5F6B', PEBBLE_EDGE = 'rgba(8,36,44,0.45)';
+  var ANIMAL_DISC = ['#CFEDE8', '#B4DDD6'];   // pale mint pebble for animal stickers (the tan / olive desert animals pop on it)
   var AQUA = '#BFEFF5', AQUA_MID = 'rgb(160,228,245)', AQUA_GLOW = 'rgb(110,205,230)', STREAM_CORE = '#F0FCFF';
   /** A few soft stone speckles over a disc of radius r (very subtle; deterministic from the seed). */
   function stoneSpeckles(ctx, r, n, seed, light, dark) {
@@ -156,6 +157,7 @@
     var fill = PEBBLE_SLATE;
     if (kind === 'color') { c = pal(l.value) || pal('red'); fill = c.base; }
     else if (kind === 'plain') fill = '#F3E6CC';
+    else if (kind === 'animal') fill = ANIMAL_DISC[0];
     ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, Ri, 0, TAU); ctx.fill();
     if (kind === 'color') {   // a glossy enamel pebble: lighter top-left dome, deeper lower edge
       var g = ctx.createRadialGradient(-R0 * 0.32, -R0 * 0.38, R0 * 0.05, 0, 0, R0);
@@ -172,6 +174,10 @@
       pg.addColorStop(0, '#FFFDF6'); pg.addColorStop(1, '#E6D2AC');
       ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, Ri, 0, TAU); ctx.fill();
       stoneSpeckles(ctx, R0 * 0.8, 12, seed, 'rgba(255,255,255,0.5)', 'rgba(150,120,80,0.25)');
+    } else if (kind === 'animal') {   // pale mint pebble: lighter top-left, a deeper lower edge, a darker inner edge line
+      var ag = ctx.createRadialGradient(-R0 * 0.3, -R0 * 0.35, 0, 0, 0, R0);
+      ag.addColorStop(0, '#EEFAF7'); ag.addColorStop(0.6, rgba(ANIMAL_DISC[0], 1)); ag.addColorStop(1, ANIMAL_DISC[1]);
+      ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(0, 0, Ri, 0, TAU); ctx.fill();
     } else {   // slate-teal pebble: a soft inner light and a few speckles
       var ig = ctx.createRadialGradient(-R0 * 0.3, -R0 * 0.4, 0, 0, 0, R0);
       ig.addColorStop(0, 'rgba(255,255,255,0.18)'); ig.addColorStop(0.7, 'rgba(255,255,255,0)'); ig.addColorStop(1, 'rgba(0,0,0,0.18)');
@@ -183,6 +189,7 @@
     ctx.lineWidth = 1.4 * s; ctx.strokeStyle = PEBBLE_EDGE; ctx.beginPath(); ctx.arc(0, 0, R0 + rimW * 0.5 + 0.5 * s, 0, TAU); ctx.stroke();
     ctx.lineWidth = 1.6 * s; ctx.strokeStyle = 'rgba(190,160,110,0.55)';
     ctx.beginPath(); ctx.arc(0, 0, R0 + rimW * 0.05, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();   // rim shade (lower half)
+    if (kind === 'animal') { ctx.lineWidth = 1.8 * s; ctx.strokeStyle = 'rgba(46,95,107,0.7)'; ctx.beginPath(); ctx.arc(0, 0, R0 - rimW * 0.55, 0, TAU); ctx.stroke(); }
     // label
     switch (kind) {
       case 'shape': {
@@ -233,15 +240,7 @@
           var isz = 82 * (wide ? 0.85 : 1) * s, icon = { kind: 'animal', animal: l.value, color: l.color || null, sticker: true };
           ctx.save(); ctx.beginPath(); ctx.arc(0, 0, Ri, 0, TAU); ctx.clip();
           ctx.translate(0, 3 * s);
-          // a thin white sticker halo so the outline reads on the slate disc (canvas filters only); then the animal
-          ctx.save(); ctx.filter = 'brightness(0) invert(1)';
-          if (ctx.filter === 'brightness(0) invert(1)') {
-            ctx.globalAlpha *= 0.6;
-            [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (o) {
-              ctx.save(); ctx.translate(o[0] * s, o[1] * s); OD.PaintArt.drawIcon(ctx, icon, isz); ctx.restore();
-            });
-          }
-          ctx.restore();
+          // the animal at full colour on the pale mint disc (no halo needed: the dark sticker outline reads on it)
           OD.PaintArt.drawIcon(ctx, icon, isz);
           ctx.restore();
         }

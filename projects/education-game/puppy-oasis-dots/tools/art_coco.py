@@ -673,8 +673,8 @@ def icon():
     o += f'<g transform="translate({f(tx)},{f(ty)}) scale({sc})">{kb}</g>'
     hx, hy = hand_table()['paint'][0]
     gx, gy = tx + hx * sc, ty + hy * sc
-    o += zip_fly(gx + 92, gy - 58, 1.4, -14)
-    for (x, y, r) in ((gx + 116, gy - 92, 6), (gx + 128, gy - 40, 4.4)):
+    o += zip_fly(gx + 132, gy - 58, 1.4, -14)
+    for (x, y, r) in ((gx + 156, gy - 92, 6), (gx + 168, gy - 40, 4.4)):
         o += sparkle4(x, y, r, '#F0FCFF')
     return svg(512, 512, o, ''.join(d.defs))
 

@@ -70,7 +70,7 @@
   var CONFIG = {
     // ---- timing / state machine (s)
     step: 1 / 120, maxFrame: 1.0,
-    roundsPerLevel: 4, chapterTimeLimit: 78, chapterMinRounds: 3,
+    roundsPerLevel: 4, chapterTimeLimit: 75, chapterMinRounds: 3,
     shortBudget: [1e9, 34, 54, 70],   // s into the chapter: a round starting later than this is short (content: fewer dots)
     introTime: 2.5, clearTime: 0.4, levelDoneTime: 1.8,
     talkAfterAnswer: 1.6, talkAskTime: 12, talkGlowAfterAsks: 2, talkMaxAsks: 3, talkGiveUp: 12,
@@ -128,7 +128,7 @@
 
     // ---- help
     hintAfterMisses: 2,        // taps without progress in a step (wrong / notYet / empty board / sidewalk / dragCancel) → hint
-    assistAfter: 4, assistAfterOld: 4, assistMaxAge: 4,   // … this many → the next board / sidewalk tap connects the right dot
+    assistAfter: 4, assistAfterOld: 3, assistMaxAge: 4,   // … this many → the next board / sidewalk tap connects the right dot
     hintTime: 3, hintCooldown: 6, hintCycle: 1.4,
     idleTime: 12, idleBackoff: 1.5, idleMax: 30, idleHintFrom: 2,
 
@@ -145,7 +145,7 @@
     // boing-hop with a somersault on tap
     bugAt: 1.5, bugSpeed: 37, bugHopTime: 0.34, bugHopContact: 0.08, bugHopDx: 26, bugHopH: 14, bugBout: [2, 5], bugSit: [0.7, 1.4],
     bugHopHz: 1 / (0.34 + 0.08), bugHopSq: 0.18, bugLookBack: 0.9,   // derived rate (hops/s while hopping); landing squash; pauses ≥ this glance back
-    bugSize: 56, bugMinCss: 48, bugMaxK: 2.0, bugR: 56, bugFlyTime: 1.0, bugCrouch: 0.12, bugJumpH: 100, bugJumpMin: 40, bugSwingR: 0.6, bugLoopR: 60,
+    bugSize: 60, bugMinCss: 60, bugMaxK: 2.0, bugR: 56, bugFlyTime: 1.0, bugCrouch: 0.12, bugJumpH: 100, bugJumpMin: 40, bugSwingR: 0.6, bugLoopR: 60,
     bugLoopDrift: 40, bugLandTime: 0.3, bugWingTime: 0.15, bugBuzzHz: 18,
 
     // ---- Coco
@@ -240,7 +240,7 @@
       var laneOff = cfg.fishLaneBandPort + 2 - (top - F - aboveP);
       canvas = { x: ins.left + (W - ins.left - ins.right - cw) / 2, y: top + Math.min(freeP, Math.max(freeP * cfg.portBias, laneOff)), w: cw, h: ch, s: s };
     }
-    var brush = { x: coco.x + 0.3 * coco.h, y: coco.y - 0.5 * coco.h };
+    var brush = { x: coco.x + 0.44 * coco.h, y: coco.y - 0.24 * coco.h };   // Zip flies home to the front of Coco's chest (render ZIP_HOME), never across her face
     var keep = [{ x: bubble.x, y: bubble.y, w: bubble.w, h: bubble.h, kind: 'bubble' }, { x: hud.x, y: hud.y, w: hud.w, h: hud.h, kind: 'hud' }];
     hk.forEach(function (b) { b.kind = 'hudKeep'; keep.push(b); });
     return {

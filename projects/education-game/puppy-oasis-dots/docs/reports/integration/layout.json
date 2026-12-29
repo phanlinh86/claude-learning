@@ -32,9 +32,9 @@
    "mood": "spring",
    "bubble": [
     72.1,
-    9.6,
-    307.5,
-    67
+    9.2,
+    310.7,
+    67.7
    ],
    "hud": [
     542.4,
@@ -166,7 +166,7 @@
     72.1,
     9.8,
     305.6,
-    71.9
+    66.6
    ],
    "hud": [
     542.4,
@@ -199,7 +199,7 @@
     72.1,
     9.8,
     305.6,
-    66.6
+    71.9
    ],
    "hud": [
     542.4,
@@ -254,7 +254,7 @@
    "state": "round",
    "phase": "draw",
    "topic": "animals",
-   "tpl": "kite",
+   "tpl": "sailboat",
    "mood": "winter",
    "bubble": [
     72.1,
@@ -287,7 +287,7 @@
    "state": "round",
    "phase": "draw",
    "topic": "animals",
-   "tpl": "kite",
+   "tpl": "sailboat",
    "mood": "winter",
    "bubble": [
     72.1,
@@ -372,9 +372,9 @@
    "mood": "spring",
    "bubble": [
     13.1,
-    132.8,
-    370.1,
-    68.1
+    132.3,
+    373.8,
+    68.8
    ],
    "hud": [
     131.5,
@@ -539,7 +539,7 @@
     13.1,
     133,
     367.9,
-    67.7
+    72.7
    ],
    "hud": [
     131.5,
@@ -594,13 +594,13 @@
    "state": "round",
    "phase": "draw",
    "topic": "animals",
-   "tpl": "kite",
+   "tpl": "sailboat",
    "mood": "winter",
    "bubble": [
     13.1,
     133,
     367.9,
-    67.7
+    72.7
    ],
    "hud": [
     138.2,
@@ -627,13 +627,13 @@
    "state": "round",
    "phase": "draw",
    "topic": "animals",
-   "tpl": "kite",
+   "tpl": "sailboat",
    "mood": "winter",
    "bubble": [
     13.1,
     133,
     367.9,
-    67.7
+    72.7
    ],
    "hud": [
     138.2,
@@ -712,9 +712,9 @@
    "mood": "spring",
    "bubble": [
     27.4,
-    44.5,
-    637.8,
-    138.9
+    43.4,
+    646.1,
+    140.7
    ],
    "hud": [
     918.5,
@@ -934,7 +934,7 @@
    "state": "round",
    "phase": "draw",
    "topic": "animals",
-   "tpl": "kite",
+   "tpl": "sailboat",
    "mood": "winter",
    "bubble": [
     27.4,
@@ -967,7 +967,7 @@
    "state": "round",
    "phase": "draw",
    "topic": "animals",
-   "tpl": "kite",
+   "tpl": "sailboat",
    "mood": "winter",
    "bubble": [
     27.4,

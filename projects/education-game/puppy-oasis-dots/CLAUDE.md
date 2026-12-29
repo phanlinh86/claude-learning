@@ -1,41 +1,45 @@
-# Coco's Star Camp · Cáo Coco Nối Sao Trên Núi (education game, 2026-12-25)
+# Coco's Oasis Dots · Cún Coco Nối Chấm Ốc Đảo (education game, 2026-12-29)
 
 ## Goal
-Connect-the-stars game for ages 3–7 (default 4) with Coco the baby fox (sage knitted beanie) and her indigo felt **star
-map** hung on two wooden poles in a mountain campsite, times of day (morning → noon → sunset → starry night), EN/VI voice.
-Requirement: `REQUIREMENT.md`. Mechanic family *trace*: tap the next star or draw a star-thread to it from the pen star
-(Glim the firefly flies the thread); the hidden picture's outline grows line by line, the closing thread makes it bloom
-into full colour, then it comes alive (drive / hop / fly / float / glow — glow stays on the map). Seq mode (count,
-letters): every star numbered / lettered, in order. Pick mode (all other topics): the next star shows the asked label
-among 1–3 decoys. Surprises: a squirrel on the banner's top dowel, an owl that perches when there is room.
-Play: https://phanlinh86.github.io/claude-learning/projects/education-game/fox-mountain-stars/game/
+Connect-the-dots game for ages 3–7 (default 4) with Coco the puppy (cream with cocoa patches, straw sun hat with a
+dusty-teal band) and her **tile wall** (deep-teal glazed tiles in a carved sandstone arch on two pillars) at a desert
+oasis, seasons spring → summer → autumn → winter, EN/VI voice. Requirement: `REQUIREMENT.md`. Mechanic family *trace*:
+tap the next pebble or draw a water stream to it from the pen pebble (Zip the dragonfly darts along the stream); the
+hidden picture's outline grows line by line, the closing stream makes it bloom into full colour, then it comes alive
+(drive / hop / fly / float / glow — glow stays on the wall). Seq mode (count, letters): every pebble numbered / lettered,
+in order. Pick mode (all other topics): the next pebble shows the asked label among 1–3 decoys. Surprises: a jerboa
+hopping along the top rail, a hoopoe that perches when there is room.
+Play: https://phanlinh86.github.io/claude-learning/projects/education-game/puppy-oasis-dots/game/
 
 ## Stack
 - HTML5 canvas + plain JS on `window.OD` in `game/` (classic scripts, no build step; GitHub Pages serves it as is).
-- Fork of `../hedgehog-chalk-dots/` (Tobi's Chalk Dots) — engine, rounds / chapters / Talk time, hints / idle / assist,
-  voice, input, storage, loud audio, ui, main, tests — namespace `OD`, storage prefix `od:`. Internal ids kept from the
-  fork: `w.chalk` = Glim, `w.bug` / `bugTap` / `surprise.ladybug` = squirrel, `w.pigeon` / `pigeonTap` = owl, `SandArt`
-  keeps the ChalkArt API (`drawChalk` draws Glim, `drawChalkLine` the star-thread, `drawDust` sparkles).
-- `docs/DESIGN.md` §0 is what changed versus the fork (art, palette, pictures, animals); `docs/MECHANICS.md` the tuned
-  numbers (Glim flight, star-map sway `w.sway`, owl perch planning, glow fit); `docs/VOICE.md` the line table.
+- Fork of `../fox-mountain-stars/` (Kiko's Star Camp, itself a fork of `../hedgehog-chalk-dots/`) — engine, rounds /
+  chapters / Talk time, hints / idle / assist, voice, input, storage, loud audio, ui, main, tests — namespace `OD`, storage
+  prefix `od:`. Internal ids kept from the forks: `w.chalk` = Zip, `w.bug` / `bugTap` / `surprise.ladybug` = jerboa,
+  `w.pigeon` / `pigeonTap` = hoopoe, `SandArt` keeps the ChalkArt API (`drawChalk` draws Zip, `drawChalkLine` the water
+  stream, `drawDot` the pebbles, `drawBoard` the tile wall, `drawDust` droplet sparkles). Mood ids spring|summer|autumn|winter.
+- `docs/DESIGN.md` §00 is what changed versus the fox game (art, palette, pictures, animals); `docs/MECHANICS.md` the
+  tuned numbers (Zip dart + hover, jerboa hops, hoopoe flare + safe after-tap plan); `docs/VOICE.md` the line table.
 - Script order: rng, i18n, pictures, content, world, weather, bot, storage, assets, audio, voice, input, paint_art,
   sand_art, render, ui, main.
-- Pictures (`pictures.js`, `parts` templates with outlines): warm-ups tent, mountain, pennant, watermelon; camper, cabin,
-  canoe, sailboat, balloon, kite, lantern, backpack, fish, pine, campfire, mug. Forest animals: bear, owl, deer, squirrel,
-  rabbit, frog, duck, bird.
-- Audio (`audio.js`, all synthesized): star-thread swish + twinkles, glassy star "ting", connect chime rising with n,
-  owl hoo-hoo, squirrel chitter + "wheee", mountain breeze ambience (birds by day, campfire crackle at sunset, crickets at
-  night), music per mood. Loud chain: `audioSession 'playback'`, compressor −18 dB / knee 12 / ratio 4 / 4 ms / 180 ms,
-  ×1.6 makeup × volume.
-- Art generators: `tools/art_coco.py` (Coco, squirrel, owl, icon), `tools/art_env.js` + `tools/env_scenes.js` (camp),
-  `tools/pictures_sheet.js` (outlines, star buttons, board), `tools/render_icons.js` (home-screen PNGs from icon.svg).
+- Pictures (`pictures.js`, `parts` templates with outlines): warm-ups tent, pyramid, pennant, watermelon; jeep, well,
+  canoe, sailboat, balloon, kite, lantern, cactus, fish, palm, campfire, jug, hat, carpet (readable at 4 dots: kite,
+  canoe, sailboat, hat, carpet). Desert animals: camel, fennec, lizard, tortoise, meerkat, frog, duck, bird.
+- Audio (`audio.js`, all synthesized): water-trickle stream, pebble "plip", connect chime rising with n, hoopoe
+  hoop-hoop, jerboa squeaks + boing, desert breeze + pool ripples (spring birds, summer cicadas, autumn palm rustle,
+  winter crickets), music per season. Loud chain: `audioSession 'playback'`, compressor −18 dB / knee 12 / ratio 4 /
+  4 ms / 180 ms, ×1.6 makeup × volume.
+- Art generators: `tools/art_coco.py` (Coco, jerboa, hoopoe, icon), `tools/art_env.js` + `tools/env_scenes.js` (oasis),
+  `tools/pictures_sheet.js` (outlines, vivid pictures, animal icons), `tools/render_icons.js` (home-screen PNGs).
 
 ## Rules
 - Keep all code inside this folder; `docs/DESIGN.md` is the contract, `docs/MECHANICS.md` the tuned numbers (`OD.CONFIG`),
   `docs/VOICE.md` the event → line table main.js follows (feedback interrupts, praise / hints queue, prompts protected).
 - Kid-friendly and original only; no fail states; notYet / already / dragCancel are never mistakes; a seq number out of
   order and a decoy are (they cost a star); kind words name what was tapped, then the goal.
-- Every text key in both `en` and `vi`; the helper is "Coco", a she (VI titles "Cáo Coco"; TTS says "Ki Cô", "Glim" → "Gờ Lim").
+- Every text key in both `en` and `vi`; the helper is "Coco", a she (VI titles "Cún Coco"; Vietnamese TTS says "Cô Cô",
+  "Zip" → "Díp", "meerkat" → "mia-cát"; the jeep is "xe địa hình" in VI so it never sounds like Zip).
+- Zip never rests on Coco's face: render `ZIP_HOME` (raised-paw frames) + world `layout.brush` at her chest.
 - URL test flags never saved; storage prefix `od:`. Loud audio chain + volume setting (skill rule); all sound synthesized.
 - Touches reach the world only through `OD.Input` (HUD, bubble and menus never reach the canvas).
 - `OD.debug` points (`answer()`, `dotScreen`, `penScreen`, `bugScreen`, `pigeonScreen`, `cocoScreen`) are CSS px.

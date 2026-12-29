@@ -88,7 +88,7 @@ talk → levelDone (1.8 s) → … → sessionDone`.
   pine, mug) stays on the board: lights on, a squash-and-stretch bounce scaled about the drawn picture's own centre (capped
   at `glowMaxScale` 1.08), then a shrink to 0.9 while it fades out (a 2nd `sparkles` burst); `_glowFit` keeps the transformed
   drawn box (`w.picBox()`, the union of the parts' bboxes under the exact render transform) inside the board − `glowInset` 8 px. The 0.25-alpha outline stays as the ghost.
-- A chapter is 4 rounds; when ≥ 3 rounds are done and it ran > `chapterTimeLimit` 78 s it goes to Talk time early. A round
+- A chapter is 4 rounds; when ≥ 3 rounds are done and it ran > `chapterTimeLimit` 75 s it goes to Talk time early. A round
   that starts after `shortBudget` [—, 34, 54, 70] s into the chapter is `short` (content: the low end of the dot band).
 
 ## 3. Render contract (what render.js reads)
@@ -214,9 +214,9 @@ viewports ≥ 0.85; the dot hit radius ≥ 40 screen px everywhere.
 | `touchBiasY` / `touchBiasMaxShort` | 16 / 500 CSS px | phones only, main.js; high taps: hint rounds 45 → 19 % at age 4 (playtest sim) |
 | `cocoHPort` / `portBias` / `cocoGap` | 300 (≥ 170) / 0.3 / 18 | was 210 / 0.6 / 8 (visual QA P2-5, P3-1) |
 | `wipeTime` / `popStagger` / `revealTime` / `aliveTime` | 0.6 / 0.09 / 0.9 / 2.4 s | |
-| `chapterTimeLimit` / `shortBudget` | 78 s / [—, 34, 54, 70] | was 85 / [—, 36, 58, 76]: typical chapters in 60–100 s rose from 31–88 % to 73–97 % |
+| `chapterTimeLimit` / `shortBudget` | 75 s (was 78; playtest 2026-12-29: typical age-6 chapters in band 73 → 84 %) / [—, 34, 54, 70] | was 85 / [—, 36, 58, 76]: typical chapters in 60–100 s rose from 31–88 % to 73–97 % |
 | `hintAfterMisses` / `hintCooldown` / `assistAfter` (old) | 2 / 6 s / 4 (4 from age 5) | no-progress taps: wrong, notYet, empty board, sidewalk, dragCancel, off-pen stroke; was 6 / 5 (random tapper age 4: 8.5 → 7.2 min) |
-| `bugSize` / `bugMinCss` / `bugMaxK` / `bugR` | 56 px / 48 CSS px / ×2.0 / 56 px | the squirrel is ≥ 48 CSS px wide on phones (iPhone ≈ 88 logical px; main sets `world.cssScale`), its whole body kept on screen; hit radius scales with it; at night render draws a cream rim-light (rgba(255,240,210,.6) × moon) behind it (was 34 CSS / ×1.5: ≈ 28 × 20 CSS px on iPhone) |
+| `bugSize` / `bugMinCss` / `bugMaxK` / `bugR` | 60 px / 60 CSS px / ×2.0 / 56 px (was 56 / 48: visual QA 2026-12-29 — the sandy jerboa blended into the rail) | the jerboa is ≥ 60 CSS px wide on phones (iPhone ≈ 88 logical px; main sets `world.cssScale`), its whole body kept on screen; hit radius scales with it; at night render draws a cream rim-light (rgba(255,240,210,.6) × moon) behind it (was 34 CSS / ×1.5: ≈ 28 × 20 CSS px on iPhone) |
 | `owlKeepGap` / `glowMaxScale` / `glowInset` | 8 px / 1.08 / 8 px | owl body ≥ 8 px under the bubble / HUD everywhere; glow picture stays on the board |
 | `idleTime` ×`idleBackoff` → `idleMax` | 12 s ×1.5 → 30 s, hint from the 2nd | |
 | `surpriseTypes` / rounds | pigeon, ladybug / round 1 or 2 | one per chapter, rotating |
@@ -335,3 +335,9 @@ every new field (`sway` ≤ swayMax, squirrel `sq`, owl `flap`) for NaN.
   (0 invalid across ages × topics; decoy band relaxed ≈ 9–11 % at 5+ with 3 decoys, the segment rule never).
 - Earlier changes kept from Tobi's playtest: `dragWrongR` 34 + decoys ≥ 72 px from their own line (accidental drag wrongs
   14–39 % → 0 %); pick dot ramp + age-7 pick band 5–6 + `chapterTimeLimit` 78 s; readable-first template choice (`minDots`).
+
+## Tuning pass 2026-12-29 (oasis QA)
+- `chapterTimeLimit` 78 → 75 (skill rule; typical chapters in 60–100 s: age 4 88 → 89 %, 6: 73 → 84 %).
+- `assistAfterOld` 4 → 3 (random tapper at ages 5–7: 8.5–8.9 → 7.6–7.9 min sessions).
+- `bugSize` / `bugMinCss` 56 / 48 → 60 / 60 (72 would reach the bubble on iPhone landscape) (jerboa readable on the sandstone rail).
+- Pictures readable at 4 dots (non-warm-up): kite, canoe, sailboat, hat, carpet — the kite no longer dominates round 2 at ages 3–4.

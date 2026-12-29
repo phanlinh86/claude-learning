@@ -1,8 +1,9 @@
-/* Coco's Oasis Dots — OD.Pictures: the camping pictures hidden behind the star dots (character artist B, DESIGN §0 / §3 / §4.2).
+/* Coco's Oasis Dots — OD.Pictures: the oasis pictures hidden behind the pebble dots (character artist B, DESIGN §00 / §3 / §4.2).
  * Pure data + pure functions, node-safe (no DOM). Every picture is authored in a 600 × 400 box, outline navy #33405E.
- * All art is original: chunky toddler-colouring-book shapes (a tent, a mountain, a pennant, a camper van, a log cabin, a canoe,
- * a lantern, a backpack, a fish, a pine, a campfire, a mug, a watermelon slice …, chibi forest animals), no brands, logos or text.
- *   OD.Pictures.validateAll() → [] | ['id: reason'…]  every parts template + every CAMP_ANIMAL (icon + scenes) checked.
+ * All art is original: chunky toddler-colouring-book shapes (a striped desert tent, a pyramid, a pennant, a jeep, a stone well,
+ * a canoe, a Moroccan lantern, a cactus, a date palm, a clay jug, a sun hat, a flying carpet, a watermelon slice …, chibi desert
+ * animals), no brands, logos or text.
+ *   OD.Pictures.validateAll() → [] | ['id: reason'…]  every parts template + every OASIS_ANIMAL (icon + scenes) checked.
  *
  *   OD.Pictures.TEMPLATES          id → { id, kind, alive, spotName?, maxSlots?, maxN?, name?, outline?, minDots? }
  *       'parts' templates (Coco's Chalk Dots) also carry name (voice key: i18n `pic.<name>`), outline (clockwise 10–14
@@ -248,6 +249,12 @@
   function wheelDeco(x, y, r, part) {   // tyre rim line, kept outside the 28-px paint-dot disc at the hub
     return [{ sh: E(x, y, Math.max(DOT_R + 4, r * 0.72)), stroke: SOFT, width: 4, part: part }];
   }
+  function tread(x, y, r, part) {   // a dark tyre ring + tread ticks round a (grey-hub) wheel, outside the paint-dot disc
+    var out = [{ sh: E(x, y, r - 6), stroke: '#3A3F4C', width: 10, part: part }];
+    for (var k = 0; k < 12; k++) { var a = k / 12 * TAU, c = Math.cos(a), s = Math.sin(a);
+      out.push({ sh: L([[x + c * (r - 10), y + s * (r - 10)], [x + c * (r - 2), y + s * (r - 2)]]), stroke: 'rgba(255,255,255,0.35)', width: 3, part: part }); }
+    return out;
+  }
   function ground(y, fill) { return { sh: rect(0, y, 600, 400, 0), fill: fill || '#EFE8DC' }; }
   function shadow(cx, y, rx) { return { sh: E(cx, y, rx, 10), fill: 'rgba(51,64,94,0.10)' }; }
 
@@ -365,7 +372,9 @@
       line([[520, 252], [520, 270]], 4, false, SOFT), line([[506, 252], [506, 270]], 4, false, SOFT),
       { sh: L([[404, 124], [412, 140]]), stroke: 'rgba(255,255,255,0.95)', width: 5, part: 'glass' },
       line([[340, 214], [354, 214]], 5, false, NAVY)].concat(
-      wheelDeco(166, 310, 46, 'wheels'), wheelDeco(448, 310, 46, 'wheels'), wheelDeco(52, 220, 40, 'spare'));
+      wheelDeco(166, 310, 46, 'wheels'), wheelDeco(448, 310, 46, 'wheels'), wheelDeco(52, 220, 40, 'spare'),
+      tread(166, 310, 46, 'wheels'), tread(448, 310, 46, 'wheels'), tread(52, 220, 40, 'spare'),
+      [{ sh: rect(84, 206, 104, 234, 4), fill: '#C9CDD6', stroke: NAVY, width: 3, part: 'spare' }]);
     deco.forEach(function (d) { if (!d.part) d.part = 'body'; });
     return { pieces: [
       { name: 'body', shapes: [body], safe: [258, 227], def: '#F6D8C8' },
@@ -475,28 +484,35 @@
     return S(pts);
   }
   D.palm = function () {   // a date palm: a curved ringed trunk, five fat fronds, a cluster of dates, on a sand mound (glow)
-    var F = [[[326, 112], [250, 82], [170, 92], [106, 136]], [[326, 108], [282, 62], [214, 42]], [[326, 106], [334, 66], [322, 36]],
+    var F = [[[326, 114], [250, 102], [170, 122], [108, 166]], [[326, 106], [268, 60], [196, 40]], [[326, 106], [334, 66], [322, 36]],
       [[328, 108], [390, 64], [454, 52]], [[330, 114], [410, 102], [474, 130], [516, 172]]];
     var leaves = F.map(function (c, i) { return frond(c, i === 0 ? 78 : 66); });
     var trunk = ribbon([[246, 356], [262, 286], [292, 212], [316, 152], [326, 118]], 78, 48);
-    var dates = lumpy(358, 162, 42, 40, 9, 0.15, 0.2);
+    var dates = [[338, 136], [378, 136], [316, 172], [358, 170], [400, 172], [358, 204]].map(function (q) { return E(q[0], q[1], 24); });
     var sand = E(300, 352, 250, 40);
     var VEIN = 'rgba(20,80,40,0.45)';
     var deco = [];
-    F.forEach(function (c, i) { if (i) deco.push({ sh: L(c.slice(1), true), stroke: VEIN, width: 4, part: 'leaves' }); });
-    deco.push({ sh: L([[326, 112], [262, 88]], true), stroke: VEIN, width: 4, part: 'leaves' });
+    // every frond but the dot's own gets a navy outline (so the five fronds read apart) and a vein
+    F.forEach(function (c, i) {   // (not the right frond's outline: it would reach into the dates' dot)
+      if (i && i < 4) deco.push({ sh: leaves[i], stroke: NAVY, width: 4, part: 'leaves' });
+      if (i) deco.push({ sh: L(c.slice(1), true), stroke: VEIN, width: 4, part: 'leaves' });
+    });
+    deco.push({ sh: L([[326, 114], [282, 108]], true), stroke: VEIN, width: 4, part: 'leaves' });
     // trunk rings (above the trunk's dot at (264, 300))
     [[300, 196], [288, 228], [278, 256]].forEach(function (q) {
       deco.push({ sh: L([[q[0] - 22, q[1] - 6], [q[0], q[1] + 4], [q[0] + 22, q[1] - 6]], true), stroke: 'rgba(110,68,36,0.6)', width: 4, part: 'trunk' });
     });
-    deco.push({ sh: E(332, 140, 6), fill: 'rgba(255,255,255,0.6)', part: 'dates' },
+    deco.push(line([[348, 114], [340, 104]], 4, false, '#8C5A30'), line([[368, 114], [376, 104]], 4, false, '#8C5A30'),
+      { sh: E(330, 128, 5, 4, -0.6), fill: 'rgba(255,255,255,0.7)', part: 'dates' }, { sh: E(386, 128, 5, 4, -0.6), fill: 'rgba(255,255,255,0.7)', part: 'dates' },
+      { sh: E(308, 164, 5, 4, -0.6), fill: 'rgba(255,255,255,0.7)', part: 'dates' }, { sh: E(408, 164, 5, 4, -0.6), fill: 'rgba(255,255,255,0.7)', part: 'dates' },
+      { sh: E(350, 210, 5, 4, -0.6), fill: 'rgba(255,255,255,0.7)', part: 'dates' },
       { sh: L([[70, 362], [86, 356], [102, 362]], true), stroke: 'rgba(150,100,40,0.45)', width: 4, part: 'sand' },
       { sh: L([[430, 360], [446, 352], [462, 360]], true), stroke: 'rgba(150,100,40,0.45)', width: 4, part: 'sand' });
     return { pieces: [
-      { name: 'leaves', shapes: leaves, safe: [190, 90], def: '#D8EDCA' },
+      { name: 'leaves', shapes: leaves, safe: [214, 112], def: '#D8EDCA' },
       { name: 'sand', shapes: [sand], safe: [150, 352], def: '#F6EBD2' },
       { name: 'trunk', shapes: [trunk], safe: [262, 300], def: '#EAD3B4' },
-      { name: 'dates', shapes: [dates], safe: [362, 166], def: '#F6D2B0' }], deco: deco };
+      { name: 'dates', shapes: dates, safe: [358, 162], def: '#F6D2B0' }], deco: deco };
   };
 
   D.jug = function () {   // a round clay water jug: a flared neck, a chunky handle, a wavy cream band (glow)
@@ -946,7 +962,7 @@
   /* OUTLINE[id] = the picture's outer silhouette as a clockwise (on screen) list of 10–14 vertices in picture px, first
      vertex top-left-ish; inside [40, 560] × [40, 360], every pair ≥ 96 px apart, simple, every vertex within 30 px of the
      silhouette (validate). NAME[id] = the voice key (i18n `pic.<name>`). */
-  var NAME = {};   // every camping picture's voice key is its id (i18n `pic.<id>`)
+  var NAME = {};   // every oasis picture's voice key is its id (i18n `pic.<id>`)
   var OUTLINE = {
     // warm-ups: their 3-dot simplification is the thing (a tent / a pyramid / a pennant / a watermelon slice ▽)
     tent:      [[300, 100], [370, 171], [439, 243], [530, 336], [400, 336], [300, 336], [200, 336], [70, 336], [161, 243], [230, 171]],
@@ -975,7 +991,7 @@
     pyramid: { blocks: '#E9B65E', top: '#FFD23F', sand: '#F7DC9A' },
     pennant: { flag: '#E84A4A', stripe: '#FFF1D0', badge: '#FFD23F' },
     watermelon: { rind: '#3FAE62', stripe: '#E6F7C8', flesh: '#FF5470' },
-    jeep: { body: '#EE6A45', glass: '#CDEFF7', wheels: '#4A4F5C', spare: '#4A4F5C' },
+    jeep: { body: '#EE6A45', glass: '#CDEFF7', wheels: '#A3A9B6', spare: '#A3A9B6' },
     well: { wall: '#BFB6AA', roof: '#D9774A', bucket: '#4FA3E8' },
     canoe: { boat: '#E8574A', paddle: '#E0A85E', tips: '#FFF1D0' },
     sailboat: { boat: '#E84A4A', sail: '#FFF8EC', flag: '#3C8DE8' },
@@ -995,7 +1011,7 @@
   var WARM_UP = ['tent', 'pyramid', 'pennant', 'watermelon'];   // the 3-dot warm-up rounds (content.js)
   /* kite 4: at 3 dots it is the same triangle as the tent / pyramid. campfire 5: the 5-dot outline is two flame tongues (an M)
      over the log base. lantern 7: 7 shows the finial, the wide glowing body and the narrower foot. */
-  var MIN_DOTS = { tent: 3, pyramid: 3, pennant: 3, watermelon: 3, jeep: 6, well: 5, canoe: 4, sailboat: 5, balloon: 5, kite: 4,
+  var MIN_DOTS = { tent: 3, pyramid: 3, pennant: 3, watermelon: 3, jeep: 6, well: 5, canoe: 4, sailboat: 4, balloon: 5, kite: 4,
     lantern: 7, cactus: 6, fish: 6, palm: 8, campfire: 5, jug: 6, hat: 4, carpet: 4 };
   /* ALIVE kinds (DESIGN §00): tent / pyramid / well / cactus / palm / campfire / jug glow, pennant / kite fly-float, watermelon / fish
      hop, jeep drives, canoe / sailboat / balloon / lantern float. */
@@ -1427,7 +1443,7 @@
   }
 
   /** Coco's Oasis Dots self-check: every 'parts' template (build + validate incl. its outline, name = id, a vivid colour per
-   *  part, alive kind, minDots 3..10), every CAMP_ANIMAL (its icon draws as one readable part, and it validates in every
+   *  part, alive kind, minDots 3..10), every OASIS_ANIMAL (its icon draws as one readable part, and it validates in every
    *  scene at 1 / 4 / big+small) → [] when all is well, else a list of 'id: reason' strings. */
   function validateAll() {
     var bad = [];

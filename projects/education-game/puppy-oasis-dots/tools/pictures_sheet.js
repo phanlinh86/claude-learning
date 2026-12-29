@@ -171,7 +171,7 @@ async function main() {
       });
       // the 3× sample (as on a Retina iPhone: canvas.s ≈ 1 × dpr 3)
       const bx = 1300, by = 100;
-      label(ctx, '3× (Retina) — active dots, all 8 camp animals, done / pen', bx, 60);
+      label(ctx, '3× (Retina) — active dots, all 8 oasis animals, done / pen', bx, 60);
       const big = { x: bx + 60, y: by + 20, w: 1080, h: 1420, frame: 34 };
       C.drawBoard(ctx, big, { groundY: big.y + big.h + 60, time: 0 });
       ctx.save(); ctx.translate(big.x + 10, big.y + 10); ctx.scale(3, 3);
@@ -203,7 +203,7 @@ async function main() {
         ctx.restore();
         if (b[3]) C.drawWipe(ctx, bb, b[3], { time: 0.5 });
       });
-      // Glim the firefly, threads, live line, sparkle puffs (on a plain felt board)
+      // Zip the dragonfly, threads, live line, sparkle puffs (on a plain tile wall)
       const ly = 760, lx = 120, lb = { x: lx, y: ly, w: 1100, h: 420, frame: 26 };
       label(ctx, 'Glim (angle 0, −0.5, +0.6, π, press 1; wing frames t=0/0.02/0.04) · threads t = 0.3 / 0.7 / 1 · live line · sparkle puffs', lx - 60, ly - 70);
       C.drawBoard(ctx, lb, { groundY: lb.y + lb.h + 60 });

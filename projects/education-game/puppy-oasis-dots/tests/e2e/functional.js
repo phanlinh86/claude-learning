@@ -193,7 +193,7 @@ const G = {
     await tapEl(P, '#scrTitle [data-lang="vi"]'); await sleep(200);
     const vi = await W(P, () => ({ lang: document.documentElement.lang, logo: document.getElementById('logo1').textContent + ' ' + document.getElementById('logo2').textContent, tag: document.getElementById('tagline').textContent, title: document.title }));
     check('lang: VI chip → title texts change to Vietnamese with diacritics', vi.lang === 'vi' && vi.logo !== en.logo && VI_RE.test(vi.logo + vi.tag + vi.title), { en, vi });
-    check('lang: VI logo says "Cáo Coco"', /Cáo Coco/.test(vi.logo), vi.logo);
+    check('lang: VI logo says "Cún Coco"', /Cún Coco/.test(vi.logo), vi.logo);
     await tapEl(P, '#btnPlay');
     await until(P, () => window.__ev.some(e => e.type === 'ask'), null, 15000);
     await sleep(200);

@@ -26,6 +26,8 @@
   // convention: 0 = right, −90 = up; from the grip towards the chalk tip). Coco spans x 23–263, y 30–292 of the 300 box.
   const HAND = { idle: [219, 248, -62], blink: [219, 248, -62], talk: [226, 245, -58], happy: [236, 237, -48], cheer: [235, 170, -35],
     think: [220, 180, 20], oops: [242, 230, -55], wave: [249, 182, -28], paint: [250, 200, -24], point: [242, 180, -42], full_wave: [249, 182, -28] };
+  // Zip's home point (viewBox px, head) for frames whose paw is raised near the face (muzzle ≈ x 200–265, y 95–200)
+  const ZIP_HOME = { happy: [288, 236, -12], cheer: [290, 228, -10], think: [286, 238, -14], wave: [290, 230, -10], point: [290, 230, -10], oops: [288, 238, -12] };
   const ip = (o, k, a) => { const p = o['_p' + k]; return p == null || o[k] == null ? o[k] : p + (o[k] - p) * a; };
   const PA = () => OD.PaintArt;
   const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -328,11 +330,15 @@
       g.restore();
       const hd = HAND[nm.slice(5)] || HAND.idle;
       const hx = (hd[0] - COCO.ax) * k, hy = (hd[1] - COCO.ay) * k + bob, c = Math.cos(lean), s = Math.sin(lean);
-      return (this._grip = { x: box.x + hx * c - hy * s, y: box.y + hx * s + hy * c, ang: hd[2] * Math.PI / 180 + lean, k, h: box.h, frame: nm });
+      const G = { x: box.x + hx * c - hy * s, y: box.y + hx * s + hy * c, ang: hd[2] * Math.PI / 180 + lean, k, h: box.h, frame: nm };
+      const zh = ZIP_HOME[nm.slice(5)];   // raised-paw frames: Zip hovers in front of Coco's chest, never on her face (visual QA P1)
+      if (zh) { const zx = (zh[0] - COCO.ax) * k, zy = (zh[1] - COCO.ay) * k + bob; G.zip = { x: box.x + zx * c - zy * s, y: box.y + zx * s + zy * c, ang: zh[2] * Math.PI / 180 + lean }; }
+      return (this._grip = G);
     }
     /** the chalk in Coco's paw: tip ahead of the grip along the art's direction (SandArt angle = grip dir + 225°) */
     _pawChalk(G) {
       const len = clamp(0.25 * G.h, 40, 84), d = 0.42 * len;
+      if (G.zip) return { x: G.zip.x, y: G.zip.y, ang: G.zip.ang + Math.PI * 1.25, len };
       return { x: G.x + Math.cos(G.ang) * d, y: G.y + Math.sin(G.ang) * d, ang: G.ang + Math.PI * 1.25, len };
     }
     _chalk(w, a) {
@@ -518,10 +524,15 @@
       g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha = clamp(k * 1.5, 0, 1);
       // a little tile plaque: sandstone rim, teal tiles
       g.fillStyle = 'rgba(30,24,18,.3)'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2 + 9, bw, bh, 26); g.fill();
-      g.fillStyle = '#B9824F'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 26); g.fill();
-      g.lineWidth = 3; g.strokeStyle = '#6E4424'; g.stroke();
-      g.fillStyle = '#28305C'; g.beginPath(); roundRect(g, -bw / 2 + 14, -bh / 2 + 14, bw - 28, bh - 28, 12); g.fill();
-      g.save(); g.setLineDash([10, 7]); g.lineWidth = 2.5; g.strokeStyle = '#EDE3C8'; g.beginPath(); roundRect(g, -bw / 2 + 24, -bh / 2 + 24, bw - 48, bh - 48, 8); g.stroke(); g.restore();
+      g.fillStyle = '#E3C08C'; g.beginPath(); roundRect(g, -bw / 2, -bh / 2, bw, bh, 26); g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#C29A62'; g.stroke();
+      g.fillStyle = '#1F4F5B'; g.beginPath(); roundRect(g, -bw / 2 + 14, -bh / 2 + 14, bw - 28, bh - 28, 12); g.fill();
+      g.save(); g.beginPath(); roundRect(g, -bw / 2 + 14, -bh / 2 + 14, bw - 28, bh - 28, 12); g.clip();   // faint tile grout
+      g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1.5; g.beginPath();
+      for (let x = -bw / 2 + 14 + 48; x < bw / 2 - 14; x += 48) { g.moveTo(x, -bh / 2); g.lineTo(x, bh / 2); }
+      for (let y = -bh / 2 + 14 + 48; y < bh / 2 - 14; y += 48) { g.moveTo(-bw / 2, y); g.lineTo(bw / 2, y); }
+      g.stroke(); g.restore();
+      g.lineWidth = 3; g.strokeStyle = '#F2DCB0'; g.beginPath(); roundRect(g, -bw / 2 + 11, -bh / 2 + 11, bw - 22, bh - 22, 14); g.stroke();
       g.fillStyle = 'rgba(255,255,255,0.05)'; g.beginPath(); g.ellipse(-bw * 0.18, -bh * 0.1, bw * 0.22, bh * 0.22, -0.3, 0, TAU); g.fill();
       const I = OD.I18N, lang = this.lang;
       if (w.state === 'intro') {
