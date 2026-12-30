@@ -1,0 +1,34 @@
+{
+  "barrel": {
+    "peekY": 49,
+    "season": 0
+  },
+  "palm": {
+    "peekY": 55,
+    "season": 0
+  },
+  "shell": {
+    "peekY": 55,
+    "season": 1
+  },
+  "rock": {
+    "peekY": 50,
+    "season": 1
+  },
+  "boat": {
+    "peekY": 45,
+    "season": 2
+  },
+  "crates": {
+    "peekY": 54,
+    "season": 2
+  },
+  "hut": {
+    "peekY": 38,
+    "season": 3
+  },
+  "sandcastle": {
+    "peekY": 53,
+    "season": 3
+  }
+}

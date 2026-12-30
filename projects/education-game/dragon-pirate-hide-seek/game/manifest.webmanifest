@@ -1,0 +1,16 @@
+{
+  "name": "Kai's Pirate Island Hide & Seek · Rồng Kai Trốn Tìm Đảo Hải Tặc",
+  "short_name": "Hide & Seek",
+  "description": "Play hide-and-seek with Kai the tiny dragon on a pirate island: colours, shapes, counting and animals. English & Vietnamese.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#7CC8F2",
+  "theme_color": "#7CC8F2",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
