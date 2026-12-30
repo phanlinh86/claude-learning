@@ -77,7 +77,7 @@ if (ns.length) {
     L.push(`| ${m} | ${d} | ${pc(a.ch1)} / ${pc(b.ch1)} | ${pc(a.loop)} / ${pc(b.loop)} | ${pc(a.over)} / ${pc(b.over)} | ${a.chMed.map(x => f(x)).join('/')} | ${b.chMed.map(x => f(x)).join('/')} | ${pc(a.sink)} / ${pc(b.sink)} | ${f(a.score[1])} / ${f(b.score[1])} |`); }
   L.push('');
 }
-const ex = ['idle', 'corner', 'spout', 'makerCamp', 'hugRock', 'circleTight', 'circleWide', 'spam', 'zigzag', 'hootFarm'];
+const ex = ['idle', 'corner', 'spout', 'makerCamp', 'hugRock', 'circleTight', 'circleWide', 'spam', 'jitter', 'zigzag', 'hootFarm'];
 L.push(`#### ${tag} — exploits (300 s cap)`);
 L.push('| strategy | diff | n | spring cleared | seasons med | survival med s | game over | bump/min | score med | Hoot visits / notes |');
 L.push('|---|---|---|---|---|---|---|---|---|---|');

@@ -102,8 +102,10 @@
     }
     setLevel(zone, instant) {
       zone = mod(zone, 4);
-      if (instant || zone === this.vis.cur) this.vis = { cur: zone, prev: -1, k: 1 };
-      else this.vis = { cur: zone, prev: this.vis.cur, k: 0 };
+      const obs = (this.world && this.world.obstacles) ? this.world.obstacles.slice() : [];
+      if (instant || zone === this.vis.cur) { this.vis = { cur: zone, prev: -1, k: 1 }; this._prevObs = null; }
+      else { this.vis = { cur: zone, prev: this.vis.cur, k: 0 }; this._prevObs = this._curObs || null; }
+      this._curObs = obs;   // QA: the old season's props stay on the old sheet until it lifts past them
       const keep = [zone, mod(zone + 1, 4), this.vis.prev];
       for (const k in this._bgCache) {
         const m = /^(?:ground_(\w+)|cg(\d))@/.exec(k); if (!m) continue;
@@ -253,7 +255,7 @@
             if (wx) { wx.burst('sparkle', e.x, e.y - 22, H ? 8 : 6); wx.burst(H ? 'feathers' : 'spark', e.x, e.y - 22, H ? 3 : 4); }
             this.rings.push({ x: e.x, y: e.y - 22, r: 14, t: 0, life: 0.4, col: H ? '255,214,160' : '255,232,150', w: 4 });
             // Hoot's catches are often far from Juni and close together: a little smaller, tagged with her name
-            this.texts.push({ x: e.x, y: above(e.y, 118), text: '+' + e.score + (H ? ' Hoot!' : ''), t: 0, life: H ? 0.75 : 0.8, col: H ? '#b86a2a' : col, size: H ? 22 : 28 });
+            const Ho = H && w && w.hoot; this.texts.push({ x: Ho ? e.x + ((Ho.face || 1) > 0 ? -38 : 38) : e.x, y: Ho ? Math.max(70, e.y - (Ho.z || 60) - 96) : above(e.y, 118), text: '+' + e.score + (H ? ' Hoot!' : ''), t: 0, life: H ? 0.75 : 0.8, col: H ? '#b86a2a' : col, size: H ? 22 : 28 });
             if (e.combo >= 2) { this.comboPop = 0; if (e.combo === 5 || e.combo % 10 === 0) this.texts.push({ x: e.x, y: above(e.y, 148), text: 'Combo ×' + e.combo + '!', t: 0, life: 0.95, col: '#e0662a', size: 24, delay: 0.06 }); }
             this.meterPop = 0; this.hootPop = 0;
             break;
@@ -265,7 +267,7 @@
             if (wx && e.x != null) { wx.burst('feathers', e.x, Math.max(60, e.y || 80), 6); wx.burst('sparkle', e.x, Math.max(60, e.y || 80), 8); }
             break;
           case 'hootOut': { const H = w && w.hoot; if (wx && H && e.reason !== 'over') wx.burst('feathers', H.x, Math.max(60, H.y - (H.z || 0)), 3); this.hootPop = 0; break; }
-          case 'pinch': this.shake = 0.35; this._shakeAmp = 6; this.heartPop = 0; if (wx) wx.burst('stars', e.x, e.y - 50, 7); { const M = FRN.MAKER, by = above(e.y, 120), onB = Math.abs(e.x - M.x) < 130 && by > M.y - 190 && by < M.y + 20;
+          case 'pinch': this.shake = 0.35; this._shakeAmp = 6; this.heartPop = 0; if (wx) wx.burst('stars', e.x, e.y - 50, 7); { const M = FRN.MAKER, by = above(e.y, 120), onB = Math.abs(e.x - M.x) < 130 && by > M.y - 190 && by < M.y + 60;
             // never on Grammo's face (the last bump → nap happens right in front of the basin): step sideways, away from it
             this.texts.push({ x: onB ? M.x + (e.x < M.x ? -1 : 1) * 150 : e.x, y: by, text: 'Boing!', t: 0, life: 0.8, col: '#d94a3a', size: 26 }); } break;
           case 'cocoaPop': this.rings.push({ x: e.x, y: e.y, r: 12, t: 0, life: 0.6, col: '255,150,150', w: 4, flat: true }); break;
@@ -357,7 +359,7 @@
       if (w && this.debugView) this._debug(w, a);
       // HUD + banners (no shake)
       g.setTransform(p, 0, 0, p, this.ox * p, this.oy * p);
-      if (mode !== 'title' && w) { this._hud(w); g.globalAlpha = 1; }
+      if (mode !== 'title' && w) { g.save(); this._hud(w); g.restore(); g.globalAlpha = 1; }   // QA: the upright-phone HUD scale must not leak into banners
       this._banners(mode);
       if (mode === 'over') this._napBeside();
     }
@@ -434,6 +436,7 @@
     _sorted(w, a) {
       const list = [];
       for (const o of (w.obstacles || [])) list.push({ y: o.y, k: 'obs', o });
+      if (this._prevObs && this.vis.prev >= 0 && this.vis.k < 1 && this._edgeL > -1e8) for (const o of this._prevObs) if (o.kind !== 'maker') list.push({ y: o.y, k: 'old', o });
       for (const c of w.soots) list.push({ y: iy(c, a), k: 'soot', o: c });
       const flying = [];
       for (const n of w.notes) { if (n.state === 'fly' && iz(n, a) > 24) flying.push(n); else list.push({ y: iy(n, a), k: 'note', o: n }); }
@@ -442,6 +445,7 @@
       list.sort((A, B) => A.y - B.y);
       for (const it of list) {
         if (it.k === 'obs') this._obstacle(it.o, w);
+        else if (it.k === 'old') this._oldProp(it.o);
         else if (it.k === 'soot') this._soot(it.o, a);
         else if (it.k === 'note') this._note(it.o, a, w);
         else if (it.k === 'cocoa') this._cocoa(it.o, a);
@@ -452,8 +456,8 @@
 
     /* 1 normally; lower when Juni is behind this obstacle (so a child never loses sight of her) */
     _seeThrough(o, w, halfW, height, al) {
-      const T = w.juni, dx = Math.abs(T.x - o.x), dy = o.y - T.y;
-      if (dy > 0 && dy < height && dx < halfW) return al;
+      const list = w.soots ? [w.juni].concat(w.soots) : [w.juni];   // QA: a soot behind a chimney must not vanish either
+      for (const T of list) { const dx = Math.abs(T.x - o.x), dy = o.y - T.y; if (dy > 0 && dy < height && dx < halfW) return al; }
       return 1;
     }
     _obstacle(o, w) {
@@ -464,7 +468,8 @@
         let sxk = 1, syk = 1, rot = 0;
         if (V.rumbleT > 0) { const k = V.rumbleT; rot = Math.sin(this.t * 38) * 0.015; sxk = 1 + 0.02 * Math.sin(this.t * 31); syk = 1 - 0.015 * Math.sin(this.t * 31) + 0.02 * (1 - k); }
         if (V.puffT > 0) { const k = V.puffT / 0.6; syk *= 1 + 0.06 * Math.sin(k * Math.PI); sxk *= 1 - 0.03 * Math.sin(k * Math.PI); }
-        const sp = this.vis.cur >= 3 ? 'maker_night' : 'maker';
+        const zs = (this.vis.prev >= 0 && this.vis.k < 1 && this._edgeL > FRN.MAKER.y - 120) ? this.vis.prev : this.vis.cur;   // QA: snow cap only once winter is uncovered
+        const sp = zs >= 3 ? 'maker_night' : 'maker';
         g.save(); g.translate(x, y); g.rotate(rot); g.scale(sxk, syk);
         if (!this._draw(sp, -108, -171, 216, 180) && !this._draw('maker', -108, -171, 216, 180)) { g.fillStyle = '#8a5a3a'; g.beginPath(); g.ellipse(0, -40, 96, 40, 0, 0, TAU); g.fill(); }
         g.restore();
@@ -488,10 +493,17 @@
       else this._propDraw(o, S, key);
       g.globalAlpha = 1;
     }
-    _propDraw(o, S, key) {
+    /* a prop of the season being flipped away: drawn only on the part of the old sheet that is still down */
+    _oldProp(o) {
+      const S = PROP_SIZE[o.kind] || [70, 56], el = this._edgeL, key = SEASON_INFO[this.vis.prev].key;
+      if (o.y - S[1] >= el) return;
+      const g = this.g; g.save(); g.beginPath(); g.rect(-2000, -2000, 5000, el + 2000); g.clip();
+      this._propDraw(o, S, key, this.vis.prev); g.restore();
+    }
+    _propDraw(o, S, key, zone) {
       const g = this.g;
       let rot = 0;
-      if (o.kind === 'jar' && this.vis.cur < 2) rot = Math.sin(this.t * 0.9 + o.x * 0.01) * 0.02;   // blossom trees / lamp posts sway a little (chimneys do not)
+      if (o.kind === 'jar' && (zone != null ? zone : this.vis.cur) < 2) rot = Math.sin(this.t * 0.9 + o.x * 0.01) * 0.02;   // blossom trees / lamp posts sway a little (chimneys do not)
       if (rot) { g.save(); g.translate(o.x, o.y); g.rotate(rot); this._draw(o.kind + '_' + key, -S[0] / 2, -S[1], S[0], S[1]); g.restore(); }
       else if (!this._draw(o.kind + '_' + key, o.x - S[0] / 2, o.y - S[1], S[0], S[1])) { g.fillStyle = '#7a6a80'; g.beginPath(); g.arc(o.cx || o.x, o.cy || o.y, o.r || 24, 0, TAU); g.fill(); }
     }
@@ -565,7 +577,7 @@
       if (!H.frame) key = (Math.floor((H.flap || this.t * 6) * 2) % 2) ? 'hoot_fly2' : 'hoot_fly1';
       const sp = Math.hypot(H.vx || 0, H.vy || 0), tilt = clamp((H.vy || 0) / 600, -0.2, 0.2) * ((H.face || 1) < 0 ? -1 : 1);
       g.save(); g.translate(x, y - z - 32); g.rotate(tilt + clamp(H.bank || 0, -1, 1) * 0.15 + Math.sin(this.t * 3) * 0.03);
-      { const f = H.face == null ? 1 : H.face, fs = Math.abs(f) < 0.2 ? (f < 0 ? -0.2 : 0.2) : f; g.scale(fs, 1); }   // she turns round smoothly
+      { const f = H.face == null ? 1 : H.face, fs = (f < 0 ? -1 : 1) * Math.max(0.55, Math.abs(f)); g.scale(fs, 1); }   // she turns round smoothly
       if (!this._draw(key, -32, -33.3, 64, 64) && !this._draw('hoot_fly1', -32, -33.3, 64, 64)) {
         g.fillStyle = '#c98b4f'; g.beginPath(); g.ellipse(0, 0, 20, 22, 0, 0, TAU); g.fill();
         const wf = Math.sin((H.flap || this.t * 6) * TAU) * 10;
@@ -593,7 +605,7 @@
         // a custom picture still feels alive: a trot squash-and-hop, a lean into the run and a little fox tail
         const [fw, fh] = A.fit('hero', 64, 64), mv = st === 'walk' ? 1 : 0;
         const tr = Math.sin(ph * TAU * 2) * mv, q = 1 + 0.05 * tr;
-        this._tail(-fw * 0.38, -fh * 0.3, st === 'sleep' ? 0 : Math.sin(this.t * 3 + ph * 4) * 0.35);
+        g.save(); g.translate(-fw * 0.30, -fh * 0.22); g.scale(0.85, 0.85); this._tail(0, 0, st === 'sleep' ? 0 : Math.sin(this.t * 3 + ph * 4) * 0.35); g.restore();   // QA: tail tucked against the picture
         g.save(); g.rotate(mv * 0.06); g.scale(1 / q, q);
         this._draw('custom:hero', -fw / 2, -fh - 2, fw, fh);
         g.restore();
@@ -645,7 +657,8 @@
         const y = q.y - 26 * Math.sqrt(k);
         g.globalAlpha = k > 0.6 ? Math.max(0, 1 - (k - 0.6) / 0.4) : 1;
         g.font = '900 ' + Math.round(q.size * pop) + 'px ' + this._font();
-        g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineJoin = 'round'; g.strokeText(q.text, q.x, y);
+        g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = 'rgba(30,24,50,.55)'; g.strokeText(q.text, q.x, y);   // QA: dark outer edge reads on every roof
+        g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(q.text, q.x, y);
         g.fillStyle = q.col; g.fillText(q.text, q.x, y);
       }
       g.globalAlpha = 1;
@@ -664,6 +677,7 @@
       const S = this._hudT; if (S && S.k !== 1) { x = S.left + (x - S.left) * S.k; y = S.top + (y - S.top) * S.k; ww *= S.k; hh *= S.k; }
       const T = w.juni, a = w.alpha || 0, bx = ix(T, a), by = iy(T, a) - iz(T, a);
       let hit = bx + 40 > x && bx - 40 < x + ww && by - 74 < y + hh && by + 4 > y;
+      const Hh = w.hoot; if (!hit && Hh && Hh.state !== 'off') { const hx = ix(Hh, a), hy = iy(Hh, a) - iz(Hh, a) - 32; if (hx + 30 > x && hx - 30 < x + ww && hy - 30 < y + hh && hy + 30 > y) hit = true; }   // QA P1
       if (!hit) for (const n of w.notes) { const fy = iy(n, a) - 22 - iz(n, a), fx = ix(n, a); if (fx + 20 > x && fx - 20 < x + ww && fy - 20 < y + hh && fy + 20 > y) { hit = true; break; } }
       const F = this._fades || (this._fades = {}), cur = F[id] == null ? 1 : F[id], dt = Math.min(0.05, this._dtLast || 0.016);
       F[id] = cur + ((hit ? 0.3 : 1) - cur) * Math.min(1, dt * 10);
@@ -716,12 +730,13 @@
       g.fillStyle = 'rgba(255,255,255,.28)'; rr(g, bx, by, bw, bh, 6); g.fill();
       if (fill > 0) { const grd = g.createLinearGradient(bx, 0, bx + bw, 0); grd.addColorStop(0, '#ffe066'); grd.addColorStop(1, '#ff8fb1'); g.fillStyle = grd; rr(g, bx, by, Math.max(bh, bw * fill), bh, 6); g.fill(); }
       // a dot per note of the song
-      if (goal <= 30) for (let i = 1; i < goal; i++) { const dx = bx + bw * i / goal; g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(dx - 0.75, by + 2, 1.5, bh - 4); }
+      const narrow = mw < 200;   // QA: upright iPhone — compact label, no ticks
+      if (goal <= 30 && !narrow) for (let i = 1; i < goal; i++) { const dx = bx + bw * i / goal; g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(dx - 0.75, by + 2, 1.5, bh - 4); }
       const pk = this.meterPop < 0.3 ? 1 + Math.sin(this.meterPop / 0.3 * Math.PI) * 0.3 : 1;
       g.save(); g.translate(bx + bw * fill, by + bh / 2); g.scale(pk, pk);
       const ns = FRN.Assets.sprite('note_2', 22, 22); if (ns) g.drawImage(ns, -11, -13, 22, 22); g.restore();
-      g.font = '900 15px ' + F; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.95)';
-      g.fillText(Math.min(w.got || 0, goal) + ' / ' + goal + ' notes', mx0 + mw / 2, top + 34);
+      g.font = '900 ' + (narrow ? 13 : 15) + 'px ' + F; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.95)';
+      g.fillText(Math.min(w.got || 0, goal) + ' / ' + goal + (narrow ? '' : ' notes'), mx0 + mw / 2, top + 34);
       // combo badge under the meter, with a ring that empties as the chain window runs out
       if ((w.combo || 0) >= 2 && w.comboT > 0) {
         const cx = mx0 + mw / 2, cy = top + 66, pk2 = this.comboPop < 0.3 ? 1 + Math.sin(this.comboPop / 0.3 * Math.PI) * 0.25 : 1;
@@ -752,14 +767,14 @@
           g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; rr(g, bx, by, bw, bh, 5); g.stroke();
         } else {
           const resting = !!H && (H.state === 'leave' || (H.cooldown || 0) > 0);
-          const c = (w.combo || 0) > 0 && w.comboT > 0 ? w.combo : 0, nOn = resting ? 0 : (c >= need ? need : c % need);
+          const c = (w.combo || 0) > 0 && w.comboT > 0 ? w.combo : 0, nOn = c >= need ? need : c % need;
           const step = 124 / need;
           for (let i = 0; i < need; i++) {
             const on = i < nOn, cx = left + 32 + step * (i + 0.5), cyy = sy + 13;
             g.save(); g.translate(cx, cyy); g.rotate(-0.5);
-            g.fillStyle = on ? '#f5c46a' : (resting ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.4)');
+            g.fillStyle = on ? (resting ? 'rgba(245,196,106,.45)' : '#f5c46a') : (resting ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.4)');
             g.beginPath(); g.ellipse(0, 0, on ? 8 : 6.5, on ? 4.2 : 3.4, 0, 0, TAU); g.fill();   // a little feather
-            if (on) { g.strokeStyle = '#fff'; g.lineWidth = 1.3; g.stroke(); g.strokeStyle = 'rgba(150,90,40,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-7, 0); g.lineTo(7, 0); g.stroke(); }
+            if (on && !resting) { g.strokeStyle = '#fff'; g.lineWidth = 1.3; g.stroke(); g.strokeStyle = 'rgba(150,90,40,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-7, 0); g.lineTo(7, 0); g.stroke(); }
             g.restore();
           }
         }

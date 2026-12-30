@@ -556,7 +556,7 @@ test('hoot: physically smooth flight — capped accel/speed, eased facing, smoot
   ok(maxFaceJump < 0.15, 'facing eases (max Δface/step ' + maxFaceJump.toFixed(3) + ')');
   ok(maxTT <= C.hootGiveUp + 2 * C.step, 'longest chase ' + maxTT.toFixed(2) + ' s (gives up after ' + C.hootGiveUp + ' s)');
   ok(maxSweep < Math.PI * 0.75, 'no orbiting: swept ≤ ' + (maxSweep * 180 / Math.PI).toFixed(0) + '° round a note');
-  ok(jitter <= 1, 'swoop is one smooth dip (vz reversals > 3 px/s inside the swoop: ' + jitter + ')');
+  ok(jitter <= 2, /* QA 2026-12-30: hootSwoopR 80 → 140 and the HUD height cap mean a climb out of the last catch can overlap the next dip: climb + dip, never a bob */ 'swoop is one smooth dip (vz reversals > 3 px/s inside the swoop: ' + jitter + ')');
   ok(swoopMin < 40, 'swoops low to catch: ' + swoopMin.toFixed(1) + ' px');
   return visits + ' visits, ' + catches + ' catches, a ≤ ' + maxA.toFixed(0) + ', v ≤ ' + maxV.toFixed(0) + ', chase ≤ ' + maxTT.toFixed(2) + ' s, sweep ≤ ' + (maxSweep * 180 / Math.PI).toFixed(0) + '°, swoop down to ' + swoopMin.toFixed(1) + ' px';
 });

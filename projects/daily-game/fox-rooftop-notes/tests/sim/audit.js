@@ -180,7 +180,7 @@ function jobs(N, NX) {
   const main = ['bot0', 'bot0.3', 'bot0.6', 'bot0.8', 'bot1', 'kid4', 'kid4lazy', 'kid6', 'adult', 'adultGreedy'];
   for (const m of main) for (const d of D3) for (let s = 1; s <= N; s++) J.push({ model: m, difficulty: d, seed: 7000 + s });
   for (const m of ['kid4', 'kid6', 'adult', 'bot0.6']) for (const d of D3) for (let s = 1; s <= N; s++) J.push({ model: m, difficulty: d, seed: 7000 + s, noHoot: true });
-  for (const m of ['idle', 'corner', 'spout', 'makerCamp', 'hugRock', 'circleTight', 'circleWide', 'spam', 'zigzag', 'hootFarm']) for (const d of D3) for (let s = 1; s <= NX; s++) J.push({ model: m, difficulty: d, seed: 8000 + s, maxT: 300 });
+  for (const m of ['idle', 'corner', 'spout', 'makerCamp', 'hugRock', 'circleTight', 'circleWide', 'spam', 'jitter', 'zigzag', 'hootFarm']) for (const d of D3) for (let s = 1; s <= NX; s++) J.push({ model: m, difficulty: d, seed: 8000 + s, maxT: 300 });
   const MF = process.env.MODELS && process.env.MODELS.split(','), DF = process.env.DIFFS && process.env.DIFFS.split(',');
   return J.filter(j => (!MF || MF.includes(j.model)) && (!DF || DF.includes(j.difficulty)));
 }

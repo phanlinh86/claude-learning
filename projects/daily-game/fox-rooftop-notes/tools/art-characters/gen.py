@@ -406,8 +406,8 @@ def soot_face(dizzy):
 # ------------------------------------------------------------------- notes --
 HALO_C = "#fff6e0"
 HALO = ('<radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">'
-        f'<stop offset="0" stop-color="{HALO_C}" stop-opacity="0.34"/>'
-        f'<stop offset="0.7" stop-color="{HALO_C}" stop-opacity="0.26"/>'
+        f'<stop offset="0" stop-color="{HALO_C}" stop-opacity="0.5"/>'
+        f'<stop offset="0.7" stop-color="{HALO_C}" stop-opacity="0.42"/>'
         f'<stop offset="0.86" stop-color="{HALO_C}" stop-opacity="0.5"/>'
         f'<stop offset="1" stop-color="{HALO_C}" stop-opacity="0"/></radialGradient>')
 NOTES = [  # fill, shade, highlight, outline

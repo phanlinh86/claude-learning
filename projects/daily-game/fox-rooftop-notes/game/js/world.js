@@ -125,12 +125,13 @@
     hootEnterZ: 90,         // px; height she enters at
     hootCruiseZ: 70,        // px; cruise height
     hootSwoopZ: 18,         // px; height at the bottom of a swoop …
-    hootSwoopR: 80,         // px; … reached over the last 80 px of ground distance (smoothstep: no kink, no jitter)
+    hootSwoopR: 140,        // px; … reached over the last 140 px of ground distance (smoothstep: no kink, no jitter)
     hootLeaveZ: 110,        // px; she climbs to this while leaving
-    hootZW: 7,              // rad/s; height follows its target with a critically damped spring
+    hootZW: 12,             // rad/s; height follows its target with a critically damped spring
     hootClimbMax: 140,      // px/s; |vz| cap
     hootCatchR: 24,         // px; ground distance to catch her target …
-    hootCatchZ: 60,         // px; … while the note is below this height
+    hootCatchZ: 60,         // px; … while the note is below this height …
+    hootCatchDZ: 26,        // px; … and she is at most this far above it (a visible swoop, QA 2026-12-30)
     hootCatchTime: 0.35,    // s; 'catch' frame after a catch
     hootFlapHz: [3, 6],     // Hz; wing beats gliding / climbing or turning hard
     hootFlapEase: 5,        // 1/s; wing-beat rate eases between them
@@ -199,7 +200,7 @@
       hearts: 5,
       speed: 230,                       // px/s Juni max speed
       sootSpeed: [30, 34, 38, 42],      // px/s (≈ 1/7 – 1/5 of Juni)
-      soots: [1, 1, 1, 2],
+      soots: [1, 1, 1, 1],              // playtest 2026-12-30: a 2nd Winter soot doubled bumps for slow 4-year-olds
       goal: [22, 24, 26, 28],           // notes in the song (≈ 55–70 s a season for a 4-year-old, Hoot helping)
       blow: [8, 8, 7, 7],               // s between puffs (bunches of 2–4: easy chains for Hoot)
       notesOnField: 3,                  // pop-up notes kept on the roof
@@ -1031,11 +1032,15 @@
         tx = p.x; ty = p.y; vmax = c.hootSpeed; arrive = true;
         var dn = hyp(tx - H.x, ty - H.y);
         zT = c.hootCruiseZ - (c.hootCruiseZ - c.hootSwoopZ) * smooth(1 - dn / c.hootSwoopR);   // the swoop
+        zT = Math.min(zT, Math.max(c.hootSwoopZ, H.y - 130));       // QA: stay low near the top so she is drawn below the HUD
+        if (H._zsId !== n.id) { H._zsId = n.id; H._zs = c.hootCruiseZ; }                          // a swoop only goes down:
+        zT = H._zs = Math.min(H._zs, zT);                                                          // no bobbing if she overshoots a little
       } else {
         // nothing to fetch: lazy circles above Grammo (aim a little ahead on the ellipse)
         var cx = MAKER.x, cy = MAKER_COLLIDER.y - 10, Rx = c.hootCircleR[0], Ry = c.hootCircleR[1];
         var a = Math.atan2((H.y - cy) / Ry, (H.x - cx) / Rx) + H._cdir * 0.6;
-        tx = cx + Math.cos(a) * Rx; ty = cy + Math.sin(a) * Ry; vmax = c.hootGlide;
+        tx = cx + Math.cos(a) * Rx; ty = cy + Math.sin(a) * Ry; vmax = H.state === 'enter' ? c.hootSpeed : c.hootGlide;   // QA: enter fast, don't loiter under the HUD
+        zT = Math.min(zT, Math.max(c.hootSwoopZ, H.y - 130));
       }
     }
     // ---- steer: capped acceleration towards the desired velocity
@@ -1068,7 +1073,7 @@
       return;
     }
     // ---- catch her note
-    if (n && H.state === 'help' && this.phase === 'playing' && n.z < c.hootCatchZ && hyp(n.x - H.x, n.y - H.y) < c.hootCatchR) {
+    if (n && H.state === 'help' && this.phase === 'playing' && n.z < c.hootCatchZ && H.z - n.z < c.hootCatchDZ && hyp(n.x - H.x, n.y - H.y) < c.hootCatchR) {
       this._catch(this.notes.indexOf(n), true);
     }
   };

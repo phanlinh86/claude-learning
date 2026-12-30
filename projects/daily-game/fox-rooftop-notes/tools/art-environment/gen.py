@@ -258,12 +258,11 @@ def moon_wash(gid, col, a):
 
 
 def pad_disc(fill, ring, ring_lt, r=MAKER_R + 14):
-    """Plain round pad under Grammo (flat, no texture) so the footprint looks intended."""
-    cx, cy = MAKER_C[0], MAKER_C[1] + 6
-    return [circle(cx, cy, r + 5, ring, ' opacity="0.8"'),
-            circle(cx, cy, r, fill),
-            path('M%s %sA%s %s 0 0 1 %s %s' % (f(cx - r + 4), f(cy - 6), f(r - 4), f(r - 4), f(cx + r - 4), f(cy - 6)),
-                 'none', stroke(ring_lt, 2, ' stroke-opacity="0.6"'))]
+    """Plain, squashed oval pad under Grammo (flat, no texture) so the footprint looks intended.
+    QA 2026-12-30: a full circle read like a glass dome, so it is a low ellipse under the box with a faint rim."""
+    cx, cy, rx, ry = 480, 330, 128, 74
+    return [ellipse(cx, cy, rx + 4, ry + 4, ring, ' opacity="0.25"'),
+            ellipse(cx, cy, rx, ry, fill)]
 
 
 def light_pool(gid, col, a=0.22):

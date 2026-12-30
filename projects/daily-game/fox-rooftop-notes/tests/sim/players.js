@@ -143,6 +143,13 @@ Scripted.prototype.step = function (dt) {
       if (this._t <= 0) { this._t = 0.33; this._p = { x: this.rng.range(A.x, A.x + A.w), y: this.rng.range(A.y, A.y + A.h) }; }
       w.setTarget(this._p.x, this._p.y); break;
     }
+    case 'jitter': {                                                              // shaky finger: nearest note ± 60 px tremor, lifts every other 0.1 s
+      this._t -= dt;
+      if (this._t <= 0) { this._t = 0.1; this._on = this.rng.chance(0.5); }
+      if (!this._on || !w.notes.length) { w.clearTarget(); break; }
+      let b = null, bd = Infinity; for (const n of w.notes) { const d = hyp(n.x - T.x, n.y - T.y); if (d < bd) { bd = d; b = n; } }
+      w.setTarget(b.x + this.rng.range(-60, 60), b.y + this.rng.range(-60, 60)); break;
+    }
     case 'zigzag': {                                                              // sweep the floor row by row
       if (!this._p || hyp(this._p.x - T.x, this._p.y - T.y) < 30) {
         this._a++; const row = this._a % 6, left = (this._a >> 0) % 2 === 0;

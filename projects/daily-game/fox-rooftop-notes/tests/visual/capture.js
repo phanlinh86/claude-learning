@@ -17,7 +17,8 @@ const VIEWS = {
   desk: { viewport: { width: 1280, height: 720 } },
   iphone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
   portrait: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
-  ipad: { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
+  ipad: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+  ipadland: { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 };
 
 let base, browser, tool;   // tool = a blank page for contact sheets / colour filters
@@ -47,19 +48,20 @@ async function clipOf(p, x, y, w, h) {
 async function grab(p, rect) { await frameWait(p); return p.screenshot({ clip: rect }); }
 
 // contact sheet: frames (PNG buffers) in a grid with frame numbers, built in a blank page
-async function sheet(name, frames, cols, labels) {
+async function sheet(name, frames, cols, labels, sc) {
+  sc = sc || 1;
   const data = frames.map(b => 'data:image/png;base64,' + b.toString('base64'));
-  const url = await tool.evaluate(async ({ data, cols, labels }) => {
+  const url = await tool.evaluate(async ({ data, cols, labels, sc }) => {
     const ims = await Promise.all(data.map(d => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = d; })));
-    const w = ims[0].width, h = ims[0].height, rows = Math.ceil(ims.length / cols), pad = 6;
+    const w = Math.round(ims[0].width * sc), h = Math.round(ims[0].height * sc), rows = Math.ceil(ims.length / cols), pad = 6;
     const c = document.createElement('canvas'); c.width = cols * (w + pad) + pad; c.height = rows * (h + pad + 18) + pad;
     const g = c.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, c.width, c.height);
     ims.forEach((im, i) => {
       const x = pad + (i % cols) * (w + pad), y = pad + Math.floor(i / cols) * (h + pad + 18);
-      g.drawImage(im, x, y + 18); g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.fillText((labels && labels[i]) || ('#' + i), x + 2, y + 13);
+      g.drawImage(im, x, y + 18, w, h); g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.fillText((labels && labels[i]) || ('#' + i), x + 2, y + 13);
     });
     return c.toDataURL('image/png');
-  }, { data, cols, labels });
+  }, { data, cols, labels, sc });
   fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(url.split(',')[1], 'base64'));
 }
 // colour-vision simulation (Machado et al. 2009, severity 1.0) of a saved PNG; writes name_deutan / _protan / _gray
@@ -93,7 +95,7 @@ async function cvd(srcName) {
 async function startPlaying(p) {
   await p.waitForFunction(() => FRN.debug.mode === 'playing' && FRN.debug.world.phase === 'playing', null, { timeout: 20000 });
 }
-const TPL = { z: 0, vx: 0, vy: 0, vz: 0, prevZ: 0, state: 'ground', age: 1, life: 999, src: 'pop', spin: 0, prevSpin: 0, wob: 0, bounces: 2 };
+const TPL = { z: 0, vx: 0, vy: 0, vz: 0, prevZ: 0, state: 'ground', age: 1, life: 999, src: 'pop', rot: 0, prevRot: 0, rotV: 0, claim: null, bounces: 2, _gt: 5 };
 
 async function forcePinch(p) {
   await p.evaluate(() => {
@@ -122,14 +124,14 @@ async function screens(view) {
   await p.evaluate(() => FRN.Game.pause()); await p.waitForTimeout(400);
   await shot(p, `scr_${view}_pause`);
   await p.evaluate(() => FRN.Game.resume()); await p.waitForTimeout(200);
-  // magnet meter: 7/12 dots, then the magnet on (draining bar)
-  await p.evaluate(() => { const w = FRN.debug.world; w.toMagnet = 7; w.combo = 4; w.comboT = 2; });
+  // Hoot meter: 3/5 feathers + combo badge, then Hoot helping (draining bar)
+  await p.evaluate(() => { const w = FRN.debug.world; w.hoot.cooldown = 0; w.combo = 3; w.comboT = 30; });
   await p.waitForTimeout(250);
   await shot(p, `scr_${view}_hud_meter`);
-  await p.evaluate(() => { const w = FRN.debug.world; w.magnet.on = true; w.magnet.left = 5; w.magnet.dur = 8; w.magnet.t = 3; });
-  await p.waitForTimeout(250);
-  await shot(p, `scr_${view}_hud_magnet`);
-  await p.evaluate(() => { const w = FRN.debug.world; w.magnet.on = false; w.magnet.left = 0; w.hearts = 1; w.invulnT = 0; FRN.debug.setBot(false); });
+  await p.evaluate(() => { const w = FRN.debug.world; if (w.hoot.state === 'off') w._hootEnter(); });
+  await p.waitForTimeout(1500);
+  await shot(p, `scr_${view}_hud_hoot`);
+  await p.evaluate(() => { const w = FRN.debug.world; w.hearts = 1; w.invulnT = 0; FRN.debug.setBot(false); });
   await forcePinch(p);
   await p.waitForTimeout(500);
   await shot(p, `scr_${view}_nap`);
@@ -165,7 +167,7 @@ async function zones() {
   const p = await newPage('desk', 'mute=1&seed=4&autostart=1&diff=easy');
   await startPlaying(p); await freeze(p);
   await p.evaluate(TPL => { const w = FRN.debug.world, T = w.juni; w.soots.length = 0; w._sootsLeft = 0; T.x = T.prevX = 480; T.y = T.prevY = 470; w.got = w.goal - 1;
-    w.notes.push(Object.assign({}, TPL, { id: 600, kind: 0, x: 482, y: 470, prevX: 482, prevY: 470 })); }, TPL);
+    w.notes.push(Object.assign({}, TPL, { id: 600, kind: 0, x: 482, y: 470, prevX: 482, prevY: 470, _bx: 482, _by: 470 })); }, TPL);
   const f = [], lb = [];
   for (let i = 0; i < 28; i++) {
     f.push(await grab(p, await clipOf(p, 0, 0, 960, 540)));
@@ -183,7 +185,7 @@ async function zones() {
   await p.context().close();
 }
 
-// four notes + magnet + Juni + soots + cocoa on each floor, plus colour-blind / greyscale versions
+// four notes + Hoot + Juni + soots + cocoa on each floor, plus colour-blind / greyscale versions
 async function lineups() {
   const p = await newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, 'mute=1&seed=4&autostart=1&diff=easy');
   await startPlaying(p);
@@ -194,13 +196,14 @@ async function lineups() {
       const w = FRN.debug.world;
       w.phase = 'playing';
       w.notes.length = 0;
-      [0, 1, 2, 3].forEach((k, i) => w.notes.push(Object.assign({}, TPL, { id: 900 + i, kind: k, x: 360 + i * 56, y: 470, prevX: 360 + i * 56, prevY: 470 })));
+      [0, 1, 2, 3].forEach((k, i) => w.notes.push(Object.assign({}, TPL, { id: 900 + i, kind: k, x: 360 + i * 56, y: 470, prevX: 360 + i * 56, prevY: 470, _bx: 360 + i * 56, _by: 470 })));
       const T = w.juni; T.x = T.prevX = 280; T.y = T.prevY = 470; T.state = 'idle'; T.vx = T.vy = 0; T.bank = 0;
       w.soots.length = 0; w._sootsLeft = 2; w._spawnSoot(); const c = w.soots[0]; c.state = 'wander'; c.x = c.prevX = 620; c.y = c.prevY = 472; c.z = c.prevZ = 0; c.vx = c.vy = 0; c.squash = 0;
       w._spawnSoot(); const c2 = w.soots[1]; c2.state = 'dizzy'; c2.x = c2.prevX = 662; c2.y = c2.prevY = 430; c2.z = c2.prevZ = 0; c2.vx = c2.vy = 0; c2.squash = 0.6;
       w.cocoa = { x: 706, y: 480, z: 0, vz: 0, prevX: 706, prevY: 480, prevZ: 0, age: 1, life: 999 };
-      w.magnetItem = { x: 590, y: 425, z: 8, prevX: 590, prevY: 425, prevZ: 8, vz: 0, age: 1, life: 999, state: 'ground', _b: 1, _gt: 1 };
       w.hearts = 1;
+      // Hoot hovering low over the right end of the lineup (frozen: state 'off' would hide her, so 'help' with no time passing)
+      const H = w.hoot; Object.assign(H, { state: 'help', x: 560, y: 470, z: 26, prevX: 560, prevY: 470, prevZ: 26, vx: 0, vy: 0, vz: 0, face: -1, frame: 'fly1', left: 99, dur: 99, target: null });
     }, TPL);
     await adv(p, 0.02);
     await shot(p, `lineup_${s}`, { clip: await clipOf(p, 230, 380, 510, 120) });
@@ -213,44 +216,49 @@ async function bursts() {
   const p = await newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, 'mute=1&seed=4&autostart=1&diff=normal');
   await startPlaying(p); await freeze(p);
   const clean = () => p.evaluate(() => { const w = FRN.debug.world; w.soots.length = 0; w._sootsLeft = 0; w.notes.length = 0; w.cocoa = null; w.maker.next = 999; w._cocoaT = 999; w._popTimer = 999;
-    w.magnet.on = false; w.magnet.left = 0; w.magnetItem = null; w._magnetPending = false; w.invulnT = 0; w.toMagnet = 0; });
+    const H = w.hoot; H.state = 'off'; H.cooldown = 999; H.target = null; w._hootPending = false; w.invulnT = 0; w.combo = 0; w.comboT = 0; FRN.debug.clearTarget(); FRN.debug.setAxis(0, 0); });
   await clean();
 
-  // 1. carpet ripple while flying, then a hard turn (bank)
+  // 1. Juni trotting right (trot frames + bob + tail), then a hard turn back (bank + mirror)
   await p.evaluate(() => { const T = FRN.debug.world.juni; T.x = T.prevX = 300; T.y = T.prevY = 440; FRN.debug.setAxis(1, 0); });
   await adv(p, 0.6);
   let f = [], lab = [];
-  for (let i = 0; i < 8; i++) { const tx = await p.evaluate(() => FRN.debug.world.juni.x); f.push(await grab(p, await clipOf(p, tx - 60, 340, 120, 130))); lab.push('fly ' + i); await adv(p, 1 / 30); }
+  for (let i = 0; i < 12; i++) { const r = await p.evaluate(() => { const T = FRN.debug.world.juni; return [T.x, T.y, T.state, T.z || 0, T.walk || 0]; }); f.push(await grab(p, await clipOf(p, r[0] - 60, r[1] - 100, 120, 115))); lab.push(r[2][0] + ' z' + r[3].toFixed(1) + ' w' + (r[4] % 1).toFixed(2)); await adv(p, 1 / 30); }
   await p.evaluate(() => FRN.debug.setAxis(-1, 0.6));
-  for (let i = 0; i < 12; i++) { const r = await p.evaluate(() => { const T = FRN.debug.world.juni; return [T.x, T.y, T.bank]; }); f.push(await grab(p, await clipOf(p, r[0] - 60, r[1] - 100, 120, 130))); lab.push('turn b=' + r[2].toFixed(2)); await adv(p, 1 / 15); }
+  for (let i = 0; i < 12; i++) { const r = await p.evaluate(() => { const T = FRN.debug.world.juni; return [T.x, T.y, T.bank || 0, T.face]; }); f.push(await grab(p, await clipOf(p, r[0] - 60, r[1] - 100, 120, 115))); lab.push('turn b' + r[2].toFixed(2) + ' f' + (+r[3]).toFixed(1)); await adv(p, 1 / 15); }
   await p.evaluate(() => FRN.debug.setAxis(0, 0));
-  await sheet('burst_carpet_bank', f, 10, lab);
+  await adv(p, 0.6);
+  for (let i = 0; i < 4; i++) { const r = await p.evaluate(() => { const T = FRN.debug.world.juni; return [T.x, T.y, T.state]; }); f.push(await grab(p, await clipOf(p, r[0] - 60, r[1] - 100, 120, 115))); lab.push('stop ' + r[2]); await adv(p, 0.25); }
+  await sheet('burst_juni_trot', f, 7, lab);
 
-  // 2. Grammo splash: notes leave the spout on ballistic arcs, flip, bounce, settle (+ one pop note)
+  // 2. Grammo splash: notes leave the horn on light arcs, sway, bounce, settle (+ one pop note)
   await clean(); await adv(p, 0.5);
   await p.evaluate(() => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 120; T.y = T.prevY = 490;
     w.notes.push(w._newNote('pop', 260, 420, 0, 330, 260, 420));
     w.maker.next = 0.001; });
   f = []; lab = [];
-  for (let i = 0; i < 30; i++) { f.push(await grab(p, await clipOf(p, 160, 60, 640, 460))); lab.push('t=' + (i * 0.1).toFixed(1) + ' ' + await p.evaluate(() => FRN.debug.world.notes.map(c => c.state[0]).join(''))); await adv(p, 0.1); }
-  await sheet('burst_splash', f, 6, lab);
+  for (let i = 0; i < 36; i++) { f.push(await grab(p, await clipOf(p, 160, 60, 640, 460))); lab.push('t=' + (i * 0.1).toFixed(1) + ' ' + await p.evaluate(() => FRN.debug.world.notes.map(c => c.state[0]).join(''))); await adv(p, 0.1); }
+  await sheet('burst_splash', f, 6, lab, 0.5);
 
-  // 2b. one note close-up: flip in the air → bounce → settle wobble (tracked)
-  await clean();
-  await p.evaluate(() => { const w = FRN.debug.world; const n = w._newNote('pop', 480, 470, 0, 300, 480, 470); n.kind = 0; w.notes.push(n); });
+  // 2b. one maker note tracked: sway in the air → soft bounce → hover-bob (camera follows it)
+  await clean(); await adv(p, 0.2);
+  await p.evaluate(() => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 100; T.y = T.prevY = 140; w._blowN = 1; w.maker.next = 0.001; });
+  for (let i = 0; i < 200; i++) { const n = await p.evaluate(() => FRN.debug.world.notes.length); if (n) break; await adv(p, 1 / 30); }
+  await p.evaluate(() => { const w = FRN.debug.world; w.notes.length = Math.min(1, w.notes.length); });
   f = []; lab = [];
-  for (let i = 0; i < 56; i++) { const r = await p.evaluate(() => { const c = FRN.debug.world.notes[0]; return c ? [c.z, c.spin, c.state, c.wob || 0] : [0, 0, '-', 0]; });
-    f.push(await grab(p, await clipOf(p, 420, 330, 120, 170))); lab.push(r[2][0] + ' z' + r[0].toFixed(0) + ' w' + r[3].toFixed(2)); await adv(p, 1 / 30); }
-  await sheet('burst_note_flip', f, 14, lab);
+  for (let i = 0; i < 60; i++) { const r = await p.evaluate(() => { const c = FRN.debug.world.notes[0]; return c ? [c.x, c.y, c.z, c.rot || 0, c.state] : null; });
+    if (!r) break;
+    f.push(await grab(p, await clipOf(p, r[0] - 50, r[1] - r[2] - 22 - 50, 100, 110))); lab.push(r[4][0] + ' z' + r[2].toFixed(0) + ' r' + r[3].toFixed(2)); await adv(p, 1 / 20); }
+  await sheet('burst_note_sway', f, 12, lab);
 
-  // 3. sink: a ground note in its last seconds
+  // 3. fade: a ground note in its last seconds (twinkle + shrink + sparkle bits)
   await clean();
-  await p.evaluate(TPL => { const w = FRN.debug.world; w.notes.push(Object.assign({}, TPL, { id: 500, kind: 1, x: 400, y: 450, prevX: 400, prevY: 450, age: 10, life: 12.4 })); }, TPL);
+  await p.evaluate(TPL => { const w = FRN.debug.world; const b = 2.6; w.notes.push(Object.assign({}, TPL, { id: 500, kind: 1, x: 400, y: 450, prevX: 400, prevY: 450, age: 10, life: 10 + b, _bx: 400, _by: 450 })); }, TPL);
   f = []; lab = [];
-  for (let i = 0; i < 16; i++) { f.push(await grab(p, await clipOf(p, 340, 380, 120, 100))); lab.push('left ' + (2.4 - i * 0.2).toFixed(1)); await adv(p, 0.2); }
-  await sheet('burst_sink', f, 8, lab);
+  for (let i = 0; i < 16; i++) { f.push(await grab(p, await clipOf(p, 340, 360, 120, 110))); lab.push('left ' + (2.6 - i * 0.2).toFixed(1) + ' n' + await p.evaluate(() => FRN.debug.world.notes.length)); await adv(p, 0.2); }
+  await sheet('burst_fade', f, 8, lab);
 
-  // 4. soot puff rolling + hops (chase towards a parked Juni far away; bumps a prop?)
+  // 4. soot puff rolling + hops (chase towards a parked Juni far away)
   await clean();
   await p.evaluate(() => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 860; T.y = T.prevY = 470; w._sootsLeft = 1; w._spawnSoot(); const c = w.soots[0]; c.state = 'chase'; c.stateT = 0; c.z = c.prevZ = 0; c.x = c.prevX = 200; c.y = c.prevY = 470; });
   await adv(p, 0.5);
@@ -262,39 +270,11 @@ async function bursts() {
     a.x = a.prevX = 330; a.y = a.prevY = 470; a.vx = 120; a.vy = 0; b.x = b.prevX = 420; b.y = b.prevY = 470; b.vx = -120; b.vy = 0; });
   for (let i = 0; i < 16; i++) { const r = await p.evaluate(() => FRN.debug.world.soots.map(c => (c.z || 0).toFixed(0) + '/' + (c.squash || 0).toFixed(1)).join(' ')); f.push(await grab(p, await clipOf(p, 325, 380, 100, 110))); lab.push(r); await adv(p, 0.05); }
   await sheet('burst_soot_roll', f, 8, lab);
-
-  // 5. magnet: appears (drop + bounce) → hovers → Juni grabs → aura pulls notes (ground hop + flight curve) → off
-  await clean();
-  await p.evaluate(TPL => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 300; T.y = T.prevY = 440; T.vx = T.vy = 0; w.toMagnet = 11;
-    w.notes.push(Object.assign({}, TPL, { id: 400, kind: 3, x: 304, y: 440, prevX: 304, prevY: 440 }));
-    [[460, 380, 0], [520, 470, 1], [430, 500, 2], [560, 410, 3], [180, 470, 1], [700, 460, 0]].forEach(([x, y, k], i) => w.notes.push(Object.assign({}, TPL, { id: 410 + i, kind: k, x, y, prevX: x, prevY: y }))); }, TPL);
-  await adv(p, 0.05);
-  const mi = await p.evaluate(() => { const m = FRN.debug.world.magnetItem; return m ? [m.x, m.y] : null; });
-  log('magnet item at', mi);
-  if (mi) await p.evaluate(([x, y]) => { const m = FRN.debug.world.magnetItem; m.x = m.prevX = 420; m.y = m.prevY = 440; }, mi);
+  // dizzy soot close-up
+  await p.evaluate(() => { const w = FRN.debug.world; w.soots.length = 1; const c = w.soots[0]; c.state = 'dizzy'; c.stateT = 0; c.x = c.prevX = 400; c.y = c.prevY = 470; c.vx = c.vy = 0; c.z = c.prevZ = 0; });
   f = []; lab = [];
-  for (let i = 0; i < 10; i++) { f.push(await grab(p, await clipOf(p, 140, 260, 640, 280))); lab.push('drop ' + (i * 0.1).toFixed(1) + ' ' + await p.evaluate(() => { const m = FRN.debug.world.magnetItem; return m ? m.state + ' z' + m.z.toFixed(0) : '-'; })); await adv(p, 0.1); }
-  await p.evaluate(() => FRN.debug.setTarget(430, 440));
-  for (let i = 0; i < 26; i++) { f.push(await grab(p, await clipOf(p, 140, 260, 640, 280))); lab.push('t ' + (i * 0.08).toFixed(2) + ' ' + await p.evaluate(() => { const w = FRN.debug.world; return (w.magnet.on ? 'ON' : 'off') + ' pull' + w.notes.filter(c => c.state === 'pull').length + ' n' + w.notes.length; })); await adv(p, 0.08); if (i === 6) await p.evaluate(() => FRN.debug.clearTarget()); }
-  await sheet('burst_magnet', f, 6, lab);
-  await shot(p, 'burst_magnet_hud', { clip: await clipOf(p, 0, 0, 400, 110) });
-  await shot(p, 'burst_magnet_full');
-  // a falling maker splash while the magnet is on
-  await p.evaluate(() => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 560; T.y = T.prevY = 360; w.magnet.on = true; w.magnet.left = 6; w.magnet.dur = 8; w.maker.next = 0.001; });
-  f = []; lab = [];
-  for (let i = 0; i < 18; i++) { f.push(await grab(p, await clipOf(p, 240, 60, 560, 440))); lab.push('t=' + (i * 0.1).toFixed(1)); await adv(p, 0.1); }
-  await sheet('burst_magnet_splash', f, 6, lab);
-  await p.evaluate(() => { const w = FRN.debug.world; w.magnet.left = 0.3; });
-  f = []; lab = [];
-  for (let i = 0; i < 8; i++) { f.push(await grab(p, await clipOf(p, 240, 160, 560, 340))); lab.push('off ' + (i * 0.1).toFixed(1)); await adv(p, 0.1); }
-  await sheet('burst_magnet_off', f, 4, lab);
-  // missed magnet item (gone)
-  await clean();
-  await p.evaluate(() => { const w = FRN.debug.world; w._spawnMagnetItem(); w.magnetItem.age = w.magnetItem.life - 1.6; });
-  const mp = await p.evaluate(() => { const m = FRN.debug.world.magnetItem; return [m.x, m.y]; });
-  f = []; lab = [];
-  for (let i = 0; i < 12; i++) { f.push(await grab(p, await clipOf(p, mp[0] - 70, mp[1] - 100, 140, 130))); lab.push('end ' + (i * 0.15).toFixed(2)); await adv(p, 0.15); }
-  await sheet('burst_magnet_gone', f, 6, lab);
+  for (let i = 0; i < 8; i++) { f.push(await grab(p, await clipOf(p, 340, 380, 120, 110))); lab.push('dizzy ' + i); await adv(p, 0.08); }
+  await sheet('burst_soot_dizzy', f, 8, lab);
 
   // 6. pinch: stars, Ouch!, heart pop, blink
   await clean();
@@ -312,8 +292,8 @@ async function bursts() {
   // 7. catch: "+N" placement relative to Juni's face
   await clean();
   await p.evaluate(TPL => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 360; T.y = T.prevY = 460; T.vx = T.vy = 0;
-    w.notes.push(Object.assign({}, TPL, { id: 801, kind: 1, x: 430, y: 460, prevX: 430, prevY: 460 }));
-    w.notes.push(Object.assign({}, TPL, { id: 802, kind: 2, x: 500, y: 460, prevX: 500, prevY: 460 }));
+    w.notes.push(Object.assign({}, TPL, { id: 801, kind: 1, x: 430, y: 460, prevX: 430, prevY: 460, _bx: 430, _by: 460 }));
+    w.notes.push(Object.assign({}, TPL, { id: 802, kind: 2, x: 500, y: 460, prevX: 500, prevY: 460, _bx: 500, _by: 460 }));
     FRN.debug.setAxis(1, 0); }, TPL);
   f = [];
   for (let i = 0; i < 16; i++) { f.push(await grab(p, await clipOf(p, 300, 300, 300, 200))); await adv(p, 0.07); }
@@ -348,20 +328,54 @@ async function bursts() {
   await p.context().close();
 }
 
+// Hoot the owl: enter → pick far notes → swoop → catch → leave (DPR 1 page: full-stage frames stay small)
+async function hoot() {
+  const p = await newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 }, 'mute=1&seed=4&autostart=1&diff=normal');
+  await startPlaying(p); await freeze(p);
+  await p.evaluate(() => { const w = FRN.debug.world; w.soots.length = 0; w._sootsLeft = 0; w.notes.length = 0; w.cocoa = null; w.maker.next = 999; w._cocoaT = 999; w._popTimer = 999; });
+  // 5. Hoot: enters from the top, picks far notes, swoops, catches (full stage, half size) + a tracked close-up
+  await p.evaluate(TPL => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 160; T.y = T.prevY = 470; T.vx = T.vy = 0;
+    [[700, 440, 0], [820, 300, 1], [640, 180, 2], [760, 480, 3], [300, 160, 1]].forEach(([x, y, k], i) => w.notes.push(Object.assign({}, TPL, { id: 410 + i, kind: k, x, y, prevX: x, prevY: y, _bx: x, _by: y })));
+    w.hoot.cooldown = 0; w._hootEnter(); }, TPL);
+  f = []; lab = []; const fc = [], lc = [];
+  for (let i = 0; i < 40; i++) {
+    const r = await p.evaluate(() => { const w = FRN.debug.world, H = w.hoot; return [H.x, H.y, H.z, H.state, H.frame, w.notes.length, H.target, (H.face || 0)]; });
+    f.push(await grab(p, await clipOf(p, 0, 0, 960, 540))); lab.push(i * 0.15 + 's ' + r[3] + ' ' + r[4] + ' z' + r[2].toFixed(0) + ' n' + r[5]);
+    if (r[3] !== 'off') { fc.push(await grab(p, await clipOf(p, r[0] - 50, r[1] - r[2] - 32 - 55, 100, 110))); lc.push(r[3][0] + ' ' + r[4] + ' z' + r[2].toFixed(0) + ' f' + r[7].toFixed(1)); }
+    if (i === 6) await shot(p, 'hoot_enter_full');
+    if (r[4] === 'catch' && !(await p.evaluate(() => window.__caught))) { await p.evaluate(() => { window.__caught = 1; }); await shot(p, 'hoot_catch_full'); }
+    await adv(p, 0.15);
+  }
+  await sheet('burst_hoot', f, 5, lab, 0.5);
+  await sheet('burst_hoot_close', fc, 12, lc);
+  await shot(p, 'burst_hoot_hud', { clip: await clipOf(p, 0, 0, 480, 120) });
+  // Hoot leaving
+  await p.evaluate(() => { const w = FRN.debug.world; if (w.hoot.state === 'help') w.hoot.left = 0.05; });
+  f = []; lab = [];
+  for (let i = 0; i < 10; i++) { f.push(await grab(p, await clipOf(p, 0, 0, 960, 540))); lab.push('leave ' + await p.evaluate(() => FRN.debug.world.hoot.state)); await adv(p, 0.15); }
+  await sheet('burst_hoot_leave', f, 5, lab, 0.5);
+  await shot(p, 'burst_hoot_rest_hud', { clip: await clipOf(p, 0, 0, 480, 120) });
+
+  await p.context().close();
+}
+
 // the night chapter close-up (readability) + y-sort near Grammo; overlays vs. Juni at the top
 async function overlap() {
   const p = await newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, 'mute=1&seed=4&autostart=1&diff=easy');
   await p.waitForFunction(() => FRN.debug.world && FRN.debug.world.phase === 'intro');
   await freeze(p);
   const f = [], lab = [];
-  for (const [x, y, l] of [[480, 470, 'spawn+ribbon'], [480, 140, 'top under ribbon'], [120, 100, 'top-left under score'], [140, 130, 'under magnet meter'], [780, 100, 'top-right under hearts'], [480, 225, 'behind Grammo'], [480, 400, 'front of Grammo']]) {
-    await p.evaluate(([x, y]) => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = x; T.y = T.prevY = y; T.vx = T.vy = 0; w.toMagnet = 5; }, [x, y]);
+  for (const [x, y, l] of [[480, 470, 'spawn+ribbon'], [480, 140, 'top under ribbon'], [120, 100, 'top-left under score'], [140, 130, 'under Hoot meter'], [780, 100, 'top-right under hearts'], [480, 225, 'behind Grammo'], [480, 400, 'front of Grammo']]) {
+    await p.evaluate(([x, y]) => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = x; T.y = T.prevY = y; T.vx = T.vy = 0; w.combo = 3; w.comboT = 30; }, [x, y]);
     await adv(p, 0.02);
     f.push(await grab(p, await clipOf(p, 0, 0, 960, 540))); lab.push(l);
   }
-  // magnet item spawn text near the top
-  await p.evaluate(() => { const w = FRN.debug.world; w.phase = 'playing'; const T = w.juni; T.x = T.prevX = 480; T.y = T.prevY = 300; w._spawnMagnetItem(); const m = w.magnetItem; m.x = m.prevX = 480; m.y = m.prevY = 110; FRN.Game.renderer.onEvents([{ type: 'magnetSpawn', x: 480, y: 110 }]); });
-  await adv(p, 0.3); f.push(await grab(p, await clipOf(p, 0, 0, 960, 540))); lab.push('magnet item at top');
+  // Hoot arrives (ribbon) while Juni is near the top centre: the ribbon must move away / ghost
+  await p.evaluate(() => { const w = FRN.debug.world; w.phase = 'playing'; const T = w.juni; T.x = T.prevX = 480; T.y = T.prevY = 150; w.hoot.cooldown = 0; w._hootEnter(); });
+  await p.evaluate(() => FRN.Game.handleEvents(FRN.debug.world.drainEvents()));
+  await adv(p, 0.3); f.push(await grab(p, await clipOf(p, 0, 0, 960, 540))); lab.push('hootIn ribbon, Juni top');
+  await p.evaluate(() => { const w = FRN.debug.world, T = w.juni; T.x = T.prevX = 480; T.y = T.prevY = 470; w.hoot.state = 'off'; w.hoot.cooldown = 0; w._hootEnter(); });
+  await adv(p, 0.3); f.push(await grab(p, await clipOf(p, 0, 0, 960, 540))); lab.push('hootIn ribbon, Juni bottom');
   await sheet('overlap', f, 3, lab);
   await p.context().close();
 }
@@ -381,7 +395,7 @@ async function deviceEdges() {
   await p.waitForTimeout(4000);
   await shot(p, 'edge_portrait_play');
   await p.context().close();
-  p = await newPage({ viewport: { width: 768, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, 'mute=1&seed=7&autostart=1&bot=1');
+  p = await newPage('ipad', 'mute=1&seed=7&autostart=1&bot=1');
   await p.waitForTimeout(3500);
   await shot(p, 'edge_ipad_portrait_play');
   await p.context().close();
@@ -404,16 +418,32 @@ async function customPictures() {
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 80 : 180; g.lineTo(200 + Math.cos(a) * r, 200 + Math.sin(a) * r); }
       g.closePath(); g.fill(); g.stroke();
     }, 'image/png');
-    return { photo, sticker };
+    const hero = mk(500, 500, (g) => {   // a transparent kid's drawing of a cat
+      g.lineWidth = 14; g.strokeStyle = '#3a2a6a'; g.fillStyle = '#9b7be0';
+      g.beginPath(); g.moveTo(120, 200); g.lineTo(150, 60); g.lineTo(230, 150); g.lineTo(290, 150); g.lineTo(350, 60); g.lineTo(380, 200); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(250, 290, 150, 140, 0, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; [[195, 270], [305, 270]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill(); g.stroke(); });
+      g.fillStyle = '#222'; [[200, 275], [300, 275]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); });
+      g.fillStyle = '#ff8fb1'; g.beginPath(); g.arc(250, 330, 16, 0, 7); g.fill();
+    }, 'image/png');
+    const brick = mk(800, 600, (g, w, h) => {   // a bright brick-wall photo (PNG, opaque)
+      g.fillStyle = '#c9583a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8dccc'; g.lineWidth = 6;
+      for (let y = 0; y < h; y += 50) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 50) % 2 ? 50 : 0; x < w; x += 100) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 50); g.stroke(); } }
+    }, 'image/png');
+    return { photo, sticker, hero, brick };
   });
   const jp = path.join(OUT, 'custom_photo.jpg'), pn = path.join(OUT, 'custom_sticker.png');
   fs.writeFileSync(jp, Buffer.from(imgs.photo.split(',')[1], 'base64'));
   fs.writeFileSync(pn, Buffer.from(imgs.sticker.split(',')[1], 'base64'));
+  const hp = path.join(OUT, 'custom_hero.png'), bp = path.join(OUT, 'custom_ground.png');
+  fs.writeFileSync(hp, Buffer.from(imgs.hero.split(',')[1], 'base64'));
+  fs.writeFileSync(bp, Buffer.from(imgs.brick.split(',')[1], 'base64'));
+  const PHOTO = process.env.PHOTO === '1';
   const p = await newPage('desk', 'mute=1&seed=7');
   await p.waitForTimeout(1200);
   await p.click('#btnCustomize'); await p.waitForTimeout(400);
   const n = await p.locator('#slotGrid .slot').count(); log('custom slots: ' + n);
-  for (const [i, file] of [[0, jp], [1, pn], [2, jp]]) {
+  for (const [i, file] of (PHOTO ? [[0, jp], [1, pn], [2, jp]] : [[0, hp], [1, pn], [2, bp]])) {
     if (i >= n) break;
     const btn = p.locator('#slotGrid .slot').nth(i).locator('[data-act=pick]');
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), btn.click()]);
@@ -426,10 +456,10 @@ async function customPictures() {
   await p.click('#btnPlay'); await startPlaying(p);
   await p.evaluate(() => FRN.debug.setBot(true, 0.9)); await p.waitForTimeout(4000);
   await shot(p, 'custom_play');
-  await p.evaluate(() => { const w = FRN.debug.world; w.magnet.on = true; w.magnet.left = 8; w.magnet.dur = 8; });
+  await p.evaluate(() => { const w = FRN.debug.world; w.hoot.cooldown = 0; if (w.hoot.state === 'off') w._hootEnter(); });
   await p.evaluate(() => { FRN.debug.gotoLevel(3); FRN.Game._setLevelVisuals(3, true); }); await p.waitForTimeout(4000);
   await shot(p, 'custom_play_winter');
-  await p.evaluate(() => { const w = FRN.debug.world; w.magnet.on = false; w.magnet.left = 0; w.hearts = 1; w.invulnT = 0; FRN.debug.setBot(false); });
+  await p.evaluate(() => { const w = FRN.debug.world; w.hearts = 1; w.invulnT = 0; FRN.debug.setBot(false); });
   await forcePinch(p);
   await p.waitForFunction(() => FRN.debug.mode === 'over', null, { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(700);
@@ -442,7 +472,7 @@ server.listen(0, async () => {
   browser = await chromium.launch();
   tool = await (await browser.newContext()).newPage();
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
-  const jobs = { screens: async () => { for (const v of ['desk', 'iphone', 'portrait', 'ipad']) await screens(v); }, zones, lineups, bursts, overlap, deviceEdges, customPictures };
+  const jobs = { screens: async () => { for (const v of ['desk', 'iphone', 'ipad', 'portrait', 'ipadland']) await screens(v); }, zones, lineups, bursts, hoot, overlap, deviceEdges, customPictures };
   for (const [k, fn] of Object.entries(jobs)) {
     if (only && !only.includes(k)) continue;
     const t0 = Date.now();

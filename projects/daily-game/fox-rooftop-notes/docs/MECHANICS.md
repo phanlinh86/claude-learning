@@ -84,9 +84,9 @@ All §5 names are implemented as written. Small additions / interpretations the 
 | hootAccel / hootSpeed | 700 / 260 | px/s², px/s | velocity steering limits: turn radius at full speed v²/a ≈ 97 px |
 | hootGlide / hootLeaveSpeed | 120 / 320 | px/s | lazy circling speed / flying off |
 | hootArrive | 0.7 | × | arrive profile `v ≤ √(2·a·0.7·d)`: she slows into the swoop (≈ 145 px/s at the 24 px catch radius) |
-| hootEnterZ / hootCruiseZ / hootSwoopZ / hootSwoopR / hootLeaveZ | 90 / 70 / 18 / 80 / 110 | px | heights; the swoop starts 80 px out |
-| hootZW / hootClimbMax | 7 / 140 | rad/s, px/s | height = critically damped spring towards its target (no overshoot) |
-| hootCatchR / hootCatchZ / hootCatchTime | 24 / 60 / 0.35 | px, px, s | catch rule and `'catch'` frame time |
+| hootEnterZ / hootCruiseZ / hootSwoopZ / hootSwoopR / hootLeaveZ | 90 / 70 / 18 / 140 / 110 | px | heights; the swoop starts 140 px out (QA 2026-12-30: 80 was too late, she caught from ≈ 55 px up); while on a target the swoop height only goes down (latched), and near the top of the roof her height is capped at max(18, y − 130) so she is drawn below the HUD |
+| hootZW / hootClimbMax | 12 / 140 | rad/s, px/s | height = critically damped spring towards its target (no overshoot) |
+| hootCatchR / hootCatchZ / hootCatchDZ / hootCatchTime | 24 / 60 / 26 / 0.35 | px, px, px, s | catch rule (she must be within 26 px above the note: a visible swoop) and `'catch'` frame time. `'enter'` flies at hootSpeed (not hootGlide) so she arrives in ≈ 0.3 s |
 | hootFlapHz / hootFlapEase | 3–6 / 5 | Hz, 1/s | wing-beat rate gliding / climbing or turning hard, eased |
 | hootFaceEase / hootBankEase | 7 / 6 | 1/s | smooth facing / banking |
 | hootGiveUp / hootPickEvery / hootEnterMax | 4 / 0.25 / 1.4 | s | give up a note after 4 s (never orbits), look for a new one every 0.25 s, 'enter' → 'help' after ≤ 1.4 s |
@@ -98,7 +98,7 @@ All §5 names are implemented as written. Small additions / interpretations the 
 | hearts | 5 | 3 | 3 |
 | Juni speed (px/s) | 230 | 230 | 235 |
 | sootSpeed (px/s) | 30 / 34 / 38 / 42 | 46 / 52 / 58 / 64 | 62 / 68 / 74 / 80 |
-| soots | 1 / 1 / 1 / 2 | 1 / 1 / 1 / 2 | 2 / 2 / 2 / 3 |
+| soots | 1 / 1 / 1 / 1 (playtest 2026-12-30: a 2nd Winter soot doubled bumps for slow 4-year-olds) | 1 / 1 / 1 / 2 | 2 / 2 / 2 / 3 |
 | goal (notes) | **22 / 24 / 26 / 28** | 26 / 28 / 30 / 32 | 28 / 30 / 32 / 34 |
 | blow (s) | **8 / 8 / 7 / 7** | 9 / 8 / 8 / 8 | 7 / 7 / 6 / 6 |
 | notesOnField / noteLife (s) | 3 / 26 | 2 / 11 | 2 / 9 |

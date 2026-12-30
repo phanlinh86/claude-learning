@@ -4,7 +4,14 @@
 A family-friendly top-down collector with gentle chasers. Juni the little fox trots over moonlit city rooftops catching the musical notes that Grammo, a sleepy old gramophone, puffs out of his horn (each caught note plays the next note of the season's song). Twist: **Hoot the owl**, a friendly helper who flies in at combo 5 and catches the far-away notes for Juni for 12 s (15 s on Easy). Grumpy-but-cute soot puffs roll out of the chimneys and cost a heart if they bump her. Four seasons at night (Spring · Blossom Rooftops → Summer · Lantern Terrace → Autumn · Windy Chimneys → Winter · Snowy Skyline) with a calendar page flip, then the year loops. Requirement: `REQUIREMENT.md`. Made with `/build-game random`, forked from `../panda-oasis-magnet` (same genre).
 
 ## Status
-v1.0, 2026-12-30. QA results and applied fixes: filled in by the lead after the test team (`docs/reports/`).
+v1.0, built and tested on 2026-12-30.
+- **QA results:** unit 42/42; smoke passes; functional 535/535 (`docs/reports/functional.md`); `test_extras` passes; visual review `docs/reports/visual.md` (P1 and all P2s fixed); playtest `docs/reports/playtest.md` (~11,000 simulated rounds, no stuck states).
+- **Applied after QA:**
+  - Playtest: Easy keeps one soot puff in Winter (`soots` [1,1,1,2] → [1,1,1,1]; slow 4-year-old full-year clear 52 % → 75–80 %).
+  - Functional: Hoot only catches when she is within 26 px above the note (`hootCatchDZ`; swoop starts earlier, `hootSwoopR` 140, `hootZW` 12); the upright-phone HUD scale no longer leaks into banners and the nap drawing.
+  - Visual: Hoot no longer hidden under the HUD (HUD fades for her, faster entry, lower near the top); "Boing!" off Grammo; Hoot popup beside her; props fade for soots behind them; calendar flip keeps the old props until the sheet passes; custom-hero tail anchoring; low oval pad under Grammo; compact song-meter label on upright phones; stronger note halos; popup outlines.
+- **Open (not done):** `?diff=` test flag doesn't change the Settings highlight; flat band in the letterbox; calendar binding rings peek above the HUD; nap not drawn above a wide game-over panel.
+- **Not yet verified:** a real iPhone/iPad, Safari/WebKit performance, the music by ear, and the exe on Windows (built on Linux). No dedicated performance pass (the renderer is panda-oasis-magnet's tuned renderer).
 
 ## Stack
 - HTML5 canvas + plain JavaScript on `window.FRN` in `game/`.
