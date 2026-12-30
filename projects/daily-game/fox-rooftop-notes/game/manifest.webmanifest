@@ -1,0 +1,16 @@
+{
+  "name": "Juni's Rooftop Serenade",
+  "short_name": "Rooftop Serenade",
+  "description": "Trot Juni the little fox over moonlit rooftops and catch the music notes!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#232a52",
+  "theme_color": "#232a52",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

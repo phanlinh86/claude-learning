@@ -1,0 +1,34 @@
+{
+  "spring": {
+    "banner": "#4a5c8c",
+    "accent": "#f0b0c6",
+    "tint": "#c8d4ff",
+    "tintAlpha": 0.05,
+    "sea": "#2b2a45",
+    "hud": "#2e3650"
+  },
+  "summer": {
+    "banner": "#8a5a2c",
+    "accent": "#f4c870",
+    "tint": "#ffe2b8",
+    "tintAlpha": 0.05,
+    "sea": "#2b2a45",
+    "hud": "#45301e"
+  },
+  "autumn": {
+    "banner": "#963f2a",
+    "accent": "#eaa45a",
+    "tint": "#ffd8b8",
+    "tintAlpha": 0.05,
+    "sea": "#2b2a45",
+    "hud": "#4a261c"
+  },
+  "winter": {
+    "banner": "#4a5694",
+    "accent": "#ffd27a",
+    "tint": "#d0dcff",
+    "tintAlpha": 0.06,
+    "sea": "#2b2a45",
+    "hud": "#283050"
+  }
+}
