@@ -1,0 +1,12 @@
+{
+  "e_pip5":       { "easy": { "pipsPerStep": 5 } },
+  "e_apb8":       { "easy": { "leavesPerBattery": 8 } },
+  "e_apb8_pip5":  { "easy": { "leavesPerBattery": 8, "pipsPerStep": 5 } },
+  "e_apb10":      { "easy": { "leavesPerBattery": 10 } },
+  "n_bounce500":  { "normal": { "counterBounceVy": -500 } },
+  "n_hurt2":      { "normal": { "hurtTime": 2.0 } },
+  "n_apb35":      { "normal": { "leavesPerBattery": 35 } },
+  "n_apb30":      { "normal": { "leavesPerBattery": 30 } },
+  "n_bat4":       { "normal": { "batteries": 4, "maxBatteries": 4 } },
+  "n_b500_apb30": { "normal": { "counterBounceVy": -500, "leavesPerBattery": 30 } }
+}

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120">
+<clipPath id="k1"><path d="M13,18 L87,18 L88,108 L12,108 Z"/></clipPath>
+<path d="M13,18 L87,18 L88,108 L12,108 Z" fill="#c57e48"/>
+<g clip-path="url(#k1)"><g transform="translate(-3 -2)"><path d="M13,18 L87,18 L88,108 L12,108 Z" fill="#e6a16a"/></g>
+<path d="M24,26 L24,100" fill="none" stroke="#d38c56" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M76,26 L76,100" fill="none" stroke="#d38c56" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><path d="M68.8,63 L73.8,63" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M68,62 L73,62" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M66.39,72 L70.72,74.5" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M65.59,71 L69.92,73.5" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M59.8,78.59 L62.3,82.92" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M59,77.59 L61.5,81.92" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M50.8,81 L50.8,86" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M50,80 L50,85" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M41.8,78.59 L39.3,82.92" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M41,77.59 L38.5,81.92" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M35.21,72 L30.88,74.5" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M34.41,71 L30.08,73.5" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M32.8,63 L27.8,63" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M32,62 L27,62" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M35.21,54 L30.88,51.5" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M34.41,53 L30.08,50.5" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M41.8,47.41 L39.3,43.08" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M41,46.41 L38.5,42.08" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M50.8,45 L50.8,40" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M50,44 L50,39" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M59.8,47.41 L62.3,43.08" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M59,46.41 L61.5,42.08" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M66.39,54 L70.72,51.5" fill="none" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+<path d="M65.59,53 L69.92,50.5" fill="none" stroke="#9c5a2a" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="50.8" cy="63" r="15" fill="none" stroke="#ffdcb4" stroke-width="3" opacity="0.7"/>
+<circle cx="50" cy="62" r="15" fill="#c57e48" stroke="#9c5a2a" stroke-width="3"/>
+<path d="M50.81,62.34 L50.88,62.63 L50.85,62.97 L50.7,63.31 L50.44,63.63 L50.08,63.89 L49.61,64.06 L49.08,64.1 L48.51,64.01 L47.94,63.75 L47.42,63.34 L46.99,62.78 L46.69,62.09 L46.56,61.31 L46.62,60.47 L46.89,59.63 L47.37,58.83 L48.05,58.14 L48.92,57.61 L49.93,57.27 L51.03,57.18 L52.17,57.35 L53.29,57.8 L54.3,58.52 L55.16,59.48 L55.79,60.66 L56.14,61.99 L56.19,63.41 L55.89,64.85 L55.26,66.23 L54.31,67.46 L53.06,68.47 L51.57,69.19 L49.92,69.56 L48.18,69.55 L46.44,69.13 L44.81,68.3 L43.37,67.1 L42.21,65.57 L41.41,63.77 L41.03,61.79 L41.11,59.74 L41.66,57.71 L42.68,55.81 L44.13,54.17 L45.96,52.87 L48.07,51.99 L50.37,51.61 L52.74,51.77 L55.06,52.46 L57.2,53.69" fill="none" stroke="#9c5a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M18,26 L18,98" stroke="#ffdcb4" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<path d="M13,18 L87,18 L88,108 L12,108 Z" fill="none" stroke="#723e18" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k2"><rect x="4" y="6" width="92" height="14" rx="3"/></clipPath>
+<rect x="4" y="6" width="92" height="14" rx="3" fill="#c57e48"/>
+<g clip-path="url(#k2)"><g transform="translate(-1.5 -2)"><rect x="4" y="6" width="92" height="14" rx="3" fill="#e6a16a"/></g>
+<path d="M4,13 L96,13" stroke="#d38c56" stroke-width="3"/>
+<path d="M10,9.5 L40,9.5" stroke="#ffdcb4" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<rect x="4" y="6" width="92" height="14" rx="3" fill="none" stroke="#723e18" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<clipPath id="k3"><rect x="5" y="106" width="90" height="14" rx="3"/></clipPath>
+<rect x="5" y="106" width="90" height="14" rx="3" fill="#c57e48"/>
+<g clip-path="url(#k3)"><g transform="translate(-1.5 -2)"><rect x="5" y="106" width="90" height="14" rx="3" fill="#e6a16a"/></g>
+<path d="M5,112 L95,112" stroke="#d38c56" stroke-width="3"/>
+</g>
+<rect x="5" y="106" width="90" height="14" rx="3" fill="none" stroke="#723e18" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

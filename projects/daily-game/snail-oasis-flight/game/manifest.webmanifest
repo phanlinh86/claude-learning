@@ -1,0 +1,16 @@
+{
+  "name": "Nutmeg's Oasis Orbit",
+  "short_name": "Oasis Orbit",
+  "description": "Fly Nutmeg the jetpack snail through the desert oases of four tiny planets!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#d9961c",
+  "theme_color": "#d9961c",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
