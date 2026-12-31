@@ -1,0 +1,366 @@
+{
+ "_about": "Tibu (little monkey boy in a non la) per frame, in the 0 0 300 300 viewBox (feet anchor 150,292). paw = the active hand (cheer / ooh: the raised near hand; wave / point / oops / full_wave: the raised far hand; think: the hand on the chin; else the near hand resting on the tummy); mouth = mouth centre (ooh lines start here); hatTop = y of the tip of the non la (speech-bubble tail / stars over the head); eye = near eye centre; scarf = where characters/scarf.svg (200 x 120, neck band centre anchor (100,50)) goes in winter: put its anchor at (x, y), draw the whole 200-wide sprite w px wide (scale w/200, height w*120/200), rotated rot DEGREES about the anchor, drawn IN FRONT of Tibu; the body is identical in every frame, so scarf is the same everywhere. nightcap = LEGACY (nightcap.svg is deleted): the middle of the hat cone, kept only so old readers do not break. bbox = measured opaque box (added by tools/tibu_sheet.js).",
+ "idle": {
+  "paw": [
+   134,
+   257
+  ],
+  "mouth": [
+   168,
+   178
+  ],
+  "hatTop": 27,
+  "eye": [
+   140,
+   144
+  ],
+  "nightcap": {
+   "x": 154.3,
+   "y": 77.6,
+   "w": 150,
+   "rot": -4
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   28,
+   260,
+   295
+  ]
+ },
+ "blink": {
+  "paw": [
+   134,
+   257
+  ],
+  "mouth": [
+   168,
+   178
+  ],
+  "hatTop": 27,
+  "eye": [
+   140,
+   144
+  ],
+  "nightcap": {
+   "x": 154.3,
+   "y": 77.6,
+   "w": 150,
+   "rot": -4
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   28,
+   260,
+   295
+  ]
+ },
+ "talk": {
+  "paw": [
+   134,
+   257
+  ],
+  "mouth": [
+   168,
+   178
+  ],
+  "hatTop": 27,
+  "eye": [
+   140,
+   144
+  ],
+  "nightcap": {
+   "x": 154.3,
+   "y": 77.6,
+   "w": 150,
+   "rot": -4
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   28,
+   260,
+   295
+  ]
+ },
+ "happy": {
+  "paw": [
+   134,
+   257
+  ],
+  "mouth": [
+   170,
+   174
+  ],
+  "hatTop": 25,
+  "eye": [
+   140,
+   142
+  ],
+  "nightcap": {
+   "x": 151.1,
+   "y": 74.6,
+   "w": 150,
+   "rot": -7
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   25,
+   258,
+   295
+  ]
+ },
+ "cheer": {
+  "paw": [
+   74,
+   155
+  ],
+  "mouth": [
+   170,
+   174
+  ],
+  "hatTop": 25,
+  "eye": [
+   140,
+   142
+  ],
+  "nightcap": {
+   "x": 151.1,
+   "y": 74.6,
+   "w": 150,
+   "rot": -7
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   0,
+   25,
+   283,
+   295
+  ]
+ },
+ "think": {
+  "paw": [
+   170,
+   200
+  ],
+  "mouth": [
+   170,
+   177
+  ],
+  "hatTop": 32,
+  "eye": [
+   137,
+   148
+  ],
+  "nightcap": {
+   "x": 140.8,
+   "y": 80.3,
+   "w": 150,
+   "rot": -13
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   32,
+   248,
+   295
+  ]
+ },
+ "oops": {
+  "paw": [
+   241,
+   185
+  ],
+  "mouth": [
+   159,
+   180
+  ],
+  "hatTop": 28,
+  "eye": [
+   135,
+   143
+  ],
+  "nightcap": {
+   "x": 157.7,
+   "y": 79,
+   "w": 150,
+   "rot": 3
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   29,
+   260,
+   295
+  ]
+ },
+ "wave": {
+  "paw": [
+   251,
+   129
+  ],
+  "mouth": [
+   169,
+   177
+  ],
+  "hatTop": 28,
+  "eye": [
+   140,
+   144
+  ],
+  "nightcap": {
+   "x": 152.2,
+   "y": 77.6,
+   "w": 150,
+   "rot": -6
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   28,
+   284,
+   295
+  ]
+ },
+ "point": {
+  "paw": [
+   257,
+   166
+  ],
+  "mouth": [
+   170,
+   176
+  ],
+  "hatTop": 24,
+  "eye": [
+   146,
+   140
+  ],
+  "nightcap": {
+   "x": 165.6,
+   "y": 74.8,
+   "w": 150,
+   "rot": 1
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   24,
+   279,
+   295
+  ]
+ },
+ "ooh": {
+  "paw": [
+   79,
+   182
+  ],
+  "mouth": [
+   171,
+   173
+  ],
+  "hatTop": 24,
+  "eye": [
+   140,
+   141
+  ],
+  "nightcap": {
+   "x": 150.1,
+   "y": 73.7,
+   "w": 150,
+   "rot": -8
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   27,
+   24,
+   257,
+   295
+  ]
+ },
+ "full_wave": {
+  "paw": [
+   251,
+   129
+  ],
+  "mouth": [
+   169,
+   177
+  ],
+  "hatTop": 28,
+  "eye": [
+   140,
+   144
+  ],
+  "nightcap": {
+   "x": 152.2,
+   "y": 77.6,
+   "w": 150,
+   "rot": -6
+  },
+  "scarf": {
+   "x": 152,
+   "y": 201,
+   "w": 112,
+   "rot": 0
+  },
+  "bbox": [
+   20,
+   28,
+   284,
+   295
+  ]
+ }
+}
