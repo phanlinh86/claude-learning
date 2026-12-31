@@ -1,0 +1,34 @@
+{
+  "dune": {
+    "tint": "#fff1c8",
+    "tintAlpha": 0.06,
+    "sky": "#86c3ef",
+    "music": "warm",
+    "banner": "#d9961c",
+    "title": "Honey Dune Planet"
+  },
+  "mesa": {
+    "tint": "#ffd9c2",
+    "tintAlpha": 0.08,
+    "sky": "#ffd8ad",
+    "music": "soft",
+    "banner": "#c4675a",
+    "title": "Rosy Rock Planet"
+  },
+  "ring": {
+    "tint": "#fff2c6",
+    "tintAlpha": 0.06,
+    "sky": "#fff1bf",
+    "music": "breezy",
+    "banner": "#4a86c8",
+    "title": "Ringed Sand Planet"
+  },
+  "night": {
+    "tint": "#1a2d5a",
+    "tintAlpha": 0.2,
+    "sky": "#1a3262",
+    "music": "lullaby",
+    "banner": "#3a62b0",
+    "title": "Twin-Moon Planet"
+  }
+}

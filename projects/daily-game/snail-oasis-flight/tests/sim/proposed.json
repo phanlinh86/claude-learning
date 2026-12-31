@@ -1,0 +1,5 @@
+{
+  "easy": {},
+  "normal": { "leavesPerBattery": 30 },
+  "hard": {}
+}
