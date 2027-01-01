@@ -1,13 +1,13 @@
 {
-  "name": "Toto's Snow Globes · Mèo Toto Tìm Đôi Quả Cầu Tuyết",
-  "short_name": "Snow Globes",
-  "description": "Tap the snow globes on the ice wall with Toto the little kitten and find matching pairs: colours, shapes, numbers, arctic friends and their homes. English & Vietnamese.",
+  "name": "Toto's Barn Doors · Voi Toto Tìm Đôi Cửa Nhà Kho",
+  "short_name": "Barn Doors",
+  "description": "Tap the little barn doors with Toto the baby elephant and find matching pairs: colours, shapes, numbers, farm animals and their homes. English & Vietnamese with voice.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#BFE3F5",
-  "theme_color": "#BFE3F5",
+  "background_color": "#BFE6F5",
+  "theme_color": "#BFE6F5",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

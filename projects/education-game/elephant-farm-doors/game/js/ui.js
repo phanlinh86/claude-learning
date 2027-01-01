@@ -23,7 +23,7 @@
       const parts = [T(lang, 'ui.logo1'), T(lang, 'ui.logo2')];
       $('logo1').textContent = parts[0]; $('logo2').textContent = parts[1];
       const sub = T(lang, 'ui.subtitle'); $('tagline').textContent = sub === 'ui.subtitle' ? '' : sub;
-      document.title = title === 'ui.title' ? "Toto's Snow Globes" : title;
+      document.title = title === 'ui.title' ? "Toto's Barn Doors" : title;
       $('inpName').placeholder = T(lang, 'ui.namePlaceholder');
       $('btnPlay').setAttribute('aria-label', T(lang, 'ui.play'));
     },
@@ -68,9 +68,9 @@
     /* ---------- bubble ---------- */
     say(text) {
       const b = $('bubble'), t = $('bubbleText');
-      // while the snow goose swings Toto to the next tree the bubble stays hidden (it would cover the balloons: visual QA P1)
+      // while the stork swings Toto to the next tree the bubble stays hidden (it would cover the balloons: visual QA P1)
       const wait = (this.hideBubbleUntil || 0) - performance.now();
-      if (text && wait > 0) {   // keep the newest line and show it as soon as the snow goose has gone
+      if (text && wait > 0) {   // keep the newest line and show it as soon as the stork has gone
         this._pendingSay = text; b.classList.add('hidden');
         clearTimeout(this._pendingT); this._pendingT = setTimeout(() => this.flushBubble(), wait + 20);
         return;
@@ -81,7 +81,7 @@
       b.classList.remove('hidden', 'say'); void b.offsetWidth; b.classList.add('say');
       this._fitBubble();
     },
-    flushBubble() {   // the snow goose swing is over: show the line that was held back (if any)
+    flushBubble() {   // the stork swing is over: show the line that was held back (if any)
       this.hideBubbleUntil = 0; clearTimeout(this._pendingT);
       if (this._pendingSay) { const t = this._pendingSay; this._pendingSay = null; this.say(t); }
     },
@@ -136,7 +136,7 @@
     },
     _choiceVisual(c) {   // pictures on the answer buttons (no reading needed for ages ≤ 5)
       switch (c.kind) {
-        case 'color': return { kind: 'color', value: c.value, color: c.value, obj: c.obj || 'mitten' };
+        case 'color': return { kind: 'color', value: c.value, color: c.value, obj: c.obj || 'tractor' };
         case 'home': return { kind: 'home', value: c.value, sprite: c.sprite || 'home_' + c.value, animal: c.animal };
         case 'shape': return { kind: 'shape', value: c.value, shape: c.value, color: 'blue' };
         case 'animal': return { kind: 'animal', value: c.value, sprite: 'animal_' + c.value };

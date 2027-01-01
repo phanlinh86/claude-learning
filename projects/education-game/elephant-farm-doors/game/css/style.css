@@ -1,11 +1,11 @@
-/* Toto's Snow Globes — mobile-first shell (iPhone / iPad Safari, portrait + landscape). */
+/* Toto's Barn Doors — mobile-first shell (iPhone / iPad Safari, portrait + landscape). */
 :root {
-  --ink: #2e3a4a;
+  --ink: #3a3340;
   --cream: #fbfdff;
   --green: #45b864; --green-d: #2a8343;
   --orange: #ff9a2e; --orange-d: #c4650c;
   --blue: #3c8de8; --blue-d: #1f5ba8;
-  --sky: #bfe3f5;
+  --sky: #bfe6f5;
   --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px);
   --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
   --u: min(1vw, 1vh);            /* 1 % of the short side */

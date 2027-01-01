@@ -1,11 +1,11 @@
-/* Toto's Snow Globes — FD.Input: one-finger tap-to-settle input + kid-proofing + parent hold-gate.
+/* Toto's Barn Doors — FD.Input: one-finger tap-to-open input + kid-proofing + parent hold-gate.
  *
  * Tap to open: `down(x, y, ev)` fires SYNCHRONOUSLY inside pointerdown (no tap-vs-drag wait, no click delay),
- * so the world starts settling the snow in the globe on touch-down. The (x, y) it receives is the TOUCH POINT itself,
- * unchanged apart from the toLogical() mapping (no snapping to the globe centre, no rounding): world.pointerDown(x, y)
- * hit-tests the globe boxes (+ 10 px) and Toto / a critter with it. Every globe clears the same way, frost wiping from
- * the top down (DESIGN §1), so where inside the globe the finger lands does not matter, but the exact point is still
- * passed through.
+ * so the world starts swinging the hatch doors open on touch-down. The (x, y) it receives is the TOUCH POINT itself,
+ * unchanged apart from the toLogical() mapping (no snapping to the hatch centre, no rounding): world.pointerDown(x, y)
+ * hit-tests the hatch boxes (+ 10 px) and Toto / a critter with it. Every hatch opens the same way, both doors
+ * swinging outward (DESIGN §1), so where inside the hatch the finger lands does not matter, but the exact point is
+ * still passed through.
  * move/up are still delivered (harmless for a tap game, useful for tests).
  *
  *   const detach = FD.Input.attach(canvas, {

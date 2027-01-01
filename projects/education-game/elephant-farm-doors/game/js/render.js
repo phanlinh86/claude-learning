@@ -15,7 +15,7 @@
   const LA = () => FD.DoorArt;
   const KA = () => FD.TotoArt;
   const MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
-  const FLOOR = { sunny: '#D8E5EE', breezy: '#D8E4EE', rain: '#CBD7E0', rainbow: '#D6E5F0' };
+  const FLOOR = { sunny: '#A1C682', breezy: '#A3C78B', rain: '#9FB992', rainbow: '#9CC57D' };
   const CANDY = ['red', 'pink', 'purple', 'blue', 'green', 'orange', 'yellow'];
   // the lollipop's colour: the pair's own colour on colour cards, otherwise a candy colour fixed per pair key
   const candyColour = c => (c.face && c.face.color) || CANDY[[...String(c.key || c.id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % CANDY.length];
@@ -553,7 +553,7 @@
       const L = w.layout, W = this.W, H = this.H, portrait = H > W;
       const cw = portrait ? 104 : 88;
       const cx = portrait ? W * 0.64 : W - L.ins.right - Math.max(200, W * 0.18);
-      const faces = [{ kind: 'color', value: 'red', color: 'red', obj: 'mitten' }, { kind: 'animal', value: 'bear', sprite: 'animal_bear' }, { kind: 'shape', value: 'star', shape: 'star', color: 'blue' }];
+      const faces = [{ kind: 'color', value: 'red', color: 'red', obj: 'tractor' }, { kind: 'animal', value: 'cow', sprite: 'animal_cow' }, { kind: 'shape', value: 'star', shape: 'star', color: 'blue' }];
       const opens = [0, 1, 2].map(i => {
         const ph = (this.time * 0.3 + i / 3) % 1;
         if (ph < 0.14) return easeOutBack(ph / 0.14);
@@ -580,7 +580,7 @@
       const L = w.layout, W = this.W, H = this.H, t = this.time, portrait = H > W;
       const all = w.collected || [], col = [];
       for (let i = 0; i < Math.min(5, all.length); i++) col.push(all[Math.floor((i + 0.5) * all.length / Math.min(5, all.length))]);
-      const faces = col.length ? col.map(p => p.faceA) : [{ kind: 'color', value: 'red', color: 'red', obj: 'kite' }, { kind: 'animal', value: 'parrot', sprite: 'animal_parrot' }, { kind: 'shape', value: 'heart', shape: 'heart', color: 'purple' }];
+      const faces = col.length ? col.map(p => p.faceA) : [{ kind: 'color', value: 'red', color: 'red', obj: 'kite' }, { kind: 'animal', value: 'pig', sprite: 'animal_pig' }, { kind: 'shape', value: 'heart', shape: 'heart', color: 'purple' }];
       const compact = !!(o && o.compact);
       const hgt = Math.min(H * (compact ? 0.5 : 0.3), 400);
       const lh = Math.min(portrait ? 230 : 180, hgt * 0.6);   // Bao's body height
@@ -652,7 +652,7 @@
       } else if (type === 'petals') {    // the dig site cheers: seasonal petals / sparkles drift down over it
         const n = Math.round(36 * this.quality), w0 = opt.w || 300;
         for (let i = 0; i < n; i++) {
-          fx.push({ k: 'p', sprite: R() < 0.5 ? 'flake' : 'snow', x: x + (R() - 0.5) * w0, y: y - R() * 30, vx: (R() - 0.5) * 80, vy: -60 - R() * 120,
+          fx.push({ k: 'p', sprite: R() < 0.5 ? 'petal' : 'straw', x: x + (R() - 0.5) * w0, y: y - R() * 30, vx: (R() - 0.5) * 80, vy: -60 - R() * 120,
             g: 120, drag: 0.8, t: 0, life: 2.2 + R() * 1.0, size: 16 + R() * 10, rot: R() * TAU, vr: (R() - 0.5) * 8, sway: R() * TAU });
         }
         for (let i = 0; i < 8; i++) fx.push({ k: 'p', sprite: 'sparkle', x: x + (R() - 0.5) * w0, y: y + R() * 80, vx: 0, vy: -20, g: 0, t: 0, life: 0.9, size: 20 + R() * 10, rot: 0, vr: 3 });
@@ -660,12 +660,12 @@
         for (let i = 0; i < 5; i++) fx.push({ k: 'p', sprite: 'puff', x: x + (R() - 0.5) * 40, y: y - 6, vx: (R() - 0.5) * 110, vy: -20 - R() * 30, g: 40, t: 0, life: 0.45, size: 20 + R() * 10, rot: R() * TAU, vr: 0, grow: 1.5, a0: 0.6 });
       } else if (type === 'dust') {   // a stone lands: a soft sand puff on both sides of the contact point
         const n = opt.hard ? 6 : 3, wd = opt.w || 100;
-        for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1; fx.push({ k: 'p', sprite: 'puff', tint: '#F4FAFF', x: x + sd * (0.18 + R() * 0.22) * wd, y: y - 4, vx: sd * (40 + R() * 70), vy: -15 - R() * 30, g: 30, t: 0, life: 0.5 + R() * 0.15, size: (opt.hard ? 22 : 15) + R() * 10, rot: R() * TAU, vr: 0, grow: 1.6, a0: 0.55 }); }
-      } else if (type === 'bubbles' || type === 'pollen') {   // golden pollen sparkles out of a blooming flower
+        for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1; fx.push({ k: 'p', sprite: R() < 0.3 ? 'straw' : 'puff', tint: '#F3E2B8', x: x + sd * (0.18 + R() * 0.22) * wd, y: y - 4, vx: sd * (40 + R() * 70), vy: -15 - R() * 30, g: 30, t: 0, life: 0.5 + R() * 0.15, size: (opt.hard ? 22 : 15) + R() * 10, rot: R() * TAU, vr: 0, grow: 1.6, a0: 0.55 }); }
+      } else if (type === 'bubbles' || type === 'pollen' || type === 'glitter' || type === 'straw') {   // straw bits + sparkles out of the opening doors
         const n = Math.round((opt.n || 8) * this.quality);
         for (let i = 0; i < n; i++) {
           const an = -Math.PI / 2 + (R() - 0.5) * 2.6, sp = 60 + R() * 110;
-          fx.push({ k: 'p', sprite: R() < 0.45 ? 'glint' : (R() < 0.6 ? 'sparkle' : 'snow'), x: x + (R() - 0.5) * 16, y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, g: -10, drag: 1.6, t: 0, life: 0.6 + R() * 0.3, size: 6 + R() * 6, rot: 0, vr: 0, sway: R() * TAU });
+          fx.push({ k: 'p', sprite: R() < 0.5 ? 'straw' : (R() < 0.6 ? 'sparkle' : 'glint'), x: x + (R() - 0.5) * 16, y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, g: 140, drag: 1.6, t: 0, life: 0.6 + R() * 0.3, size: 7 + R() * 7, rot: R() * TAU, vr: (R() - 0.5) * 10, sway: R() * TAU });
         }
       } else if (type === 'splash') {
         for (let i = 0; i < 4; i++) { const an = -Math.PI / 2 + (R() - 0.5) * 2; fx.push({ k: 'p', sprite: 'drip', x, y, vx: Math.cos(an) * 60, vy: Math.sin(an) * 90, g: 500, t: 0, life: 0.35, size: 6, rot: 0, vr: 0 }); }
@@ -676,7 +676,7 @@
       } else if (type === 'confetti') {   // session done: confetti + petals + dragonflies everywhere
         const n = Math.round(80 * this.quality);
         for (let i = 0; i < n; i++) {
-          fx.push({ k: 'p', sprite: i % 3 === 0 ? 'confetti_a' : (i % 3 === 1 ? 'flake' : 'confetti_b'), tint: i % 3 === 0 ? CONF[i % CONF.length] : null, x: R() * this.W, y: -20 - R() * this.H * 0.5, vx: (R() - 0.5) * 60, vy: 60 + R() * 120,
+          fx.push({ k: 'p', sprite: i % 3 === 0 ? 'confetti_a' : (i % 3 === 1 ? 'petal' : 'confetti_b'), tint: i % 3 === 0 ? CONF[i % CONF.length] : null, x: R() * this.W, y: -20 - R() * this.H * 0.5, vx: (R() - 0.5) * 60, vy: 60 + R() * 120,
             g: 30, drag: 0.6, t: 0, life: 5 + R() * 2, size: 22 + R() * 12, rot: R() * TAU, vr: (R() - 0.5) * 10, sway: R() * TAU });
         }
         for (let i = 0; i < 6 && this._mood !== 3; i++) fx.push({ k: 'bfly', x: R() * this.W, y: this.H * (0.5 + R() * 0.3), x0: 0, y0: 0, vx: (R() - 0.5) * 80, vy: -40 - R() * 40, t: -R() * 1.5, life: 6, color: BFLY[i % BFLY.length], ph: R() * TAU, size: 44 });

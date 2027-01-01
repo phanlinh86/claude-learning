@@ -1,8 +1,8 @@
-// Contact sheets for Toto the kitten (knitted beanie + scarf) + snow goose + critters + UI (artist A).
+// Contact sheets for Toto the baby elephant (straw hat + neckerchief) + stork + critters + UI (artist A).
 // Usage (from the game folder): node tools/toto_sheet.js [gameDir] [outDir]   (defaults: . and docs/art)
-// Composites Toto as render.js does: seat line → tail (code) → scarf ends (code) → body svg (feet anchor) → head svg at
-// the socket (joint anchor, tilted) → right front leg (code, last). Backgrounds: light, snow/ice blue, dark night.
-// Also: snow goose (ptero, scarf rope from its feet anchor), baby seal (ptero_baby), arctic hare (trike), puffin (dragonfly)
+// Composites Toto as render.js does: seat line → tail (code) → neckerchief tips (code) → body svg (feet anchor) → head svg at
+// the socket (joint anchor, tilted) → right front leg (code, last). Backgrounds: light, meadow grass #A9CF8A, dark night.
+// Also: stork (ptero, rope swing from its feet anchor), piglet (ptero_baby), lamb (trike), ladybird (dragonfly)
 // at in-game size and large, stars, icon, title.
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +22,7 @@ const art = fs.readFileSync(path.join(ROOT, 'game/js/toto_art.js'), 'utf8');
 const page = `<html><body style="margin:0;background:#555"><canvas id="c"></canvas><script>${art}</script><script>
 const IM = ${JSON.stringify(imgs)};
 const L = {};
-const BGS = ['#F7FAFC', '#BFDCEB', '#1F2B3A'];
+const BGS = ['#F7FAFC', '#A9CF8A', '#1F2B3A'];
 const HEADS_ = ${JSON.stringify(HEADS)};
 Promise.all(Object.keys(IM).map(k => new Promise(r => { const i = new Image(); i.onload = r; i.onerror = r; i.src = IM[k]; L[k] = i; }))).then(go);
 const LA = () => FD.TotoArt;
@@ -128,8 +128,9 @@ const tmp = path.join(OUT, '_toto_sheet.html');
 fs.writeFileSync(tmp, page);
 (async () => {
   const b = await chromium.launch();
+  const only = (process.env.SHEETS || 'poses,x3,moods,heads').split(',');
   for (const [name, hash] of [['toto_poses.png', 'poses'], ['toto_guides.png', 'guides'], ['toto_poses_3x.png', 'x3'],
-    ['toto_moods.png', 'moods'], ['toto_tilt.png', 'tilt'], ['toto_heads.png', 'heads'], ['toto_bodies.png', 'bodies']]) {
+    ['toto_moods.png', 'moods'], ['toto_tilt.png', 'tilt'], ['toto_heads.png', 'heads'], ['toto_bodies.png', 'bodies']].filter(p => only.includes(p[1]))) {
     const q = await b.newPage({ viewport: { width: 1400, height: 900 } });
     q.on('pageerror', e => console.log('[err]', e.message));
     await q.goto('file://' + tmp + '#' + hash);
@@ -144,9 +145,9 @@ fs.writeFileSync(tmp, page);
   // ptero with the rope hanging from its documented feet anchor (red dot)
   const pt = (rel, w) => { const k = w / 256, F = [128, 158];
     return `<div style="position:relative;width:${w}px;height:${192 * k + 40 * k}px">${im(rel, w, 192 * k)}` +
-      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#6FB7B4;border:1px solid #3F7E80"></div>` +
+      `<div style="position:absolute;left:${F[0] * k - 2}px;top:${F[1] * k}px;width:4px;height:${40 * k}px;background:#F4E6C8;border:1px solid #8C6A48"></div>` +
       `<div style="position:absolute;left:${F[0] * k - 3}px;top:${F[1] * k - 3}px;width:6px;height:6px;border-radius:3px;background:red"></div></div>`; };
-  const misc = ['#F7FAFC', '#BFDCEB', '#1F2B3A'].map(bg => pan(bg,
+  const misc = ['#F7FAFC', '#A9CF8A', '#1F2B3A'].map(bg => pan(bg,
     pt('characters/ptero.svg', 120) + pt('characters/ptero_flap.svg', 120) + im('characters/ptero_baby.svg', 56, 56) +
     im('characters/ptero_baby_flap.svg', 56, 56) + im('characters/trike.svg', 138, 92) + im('characters/trike_hop.svg', 138, 92) +
     im('characters/dragonfly.svg', 64, 64) + pt('characters/ptero.svg', 256) + pt('characters/ptero_flap.svg', 256) +
@@ -168,4 +169,18 @@ fs.writeFileSync(tmp, page);
   console.log('toto_icon_title.png');
   await b.close();
   fs.unlinkSync(tmp);
+  // keep the sheets small (≤ ~300 KB): palette-quantize, and shrink any sheet that is still too big (needs python3 + PIL)
+  try {
+    require('child_process').execFileSync('python3', ['-I', '-c', `
+import glob, os, sys
+from PIL import Image
+for p in glob.glob(os.path.join(sys.argv[1], 'toto_*.png')):
+    im = Image.open(p).convert('RGB')
+    for k in (1.0, 0.8, 0.66, 0.5):
+        q = (im if k == 1.0 else im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)).quantize(160, method=Image.Quantize.MEDIANCUT)
+        q.save(p, optimize=True)
+        if os.path.getsize(p) <= 300000: break
+    print(os.path.basename(p), os.path.getsize(p))
+`, OUT], { stdio: 'inherit' });
+  } catch (e) { console.log('[sheet] PNG shrink skipped:', e.message); }
 })();

@@ -1,18 +1,19 @@
-/* Toto's Snow Globes — FD.Weather (headless, deterministic sky / light / particles of the arctic coast in four weathers;
+/* Toto's Barn Doors — FD.Weather (headless, deterministic sky / light / particles of the farm in four weathers;
  * DESIGN §6, docs/MECHANICS.md §8)
  *
  *   const wx = new FD.Weather({ width, height, seed });
  *   wx.resize(W, H);
  *   wx.setWeather(i, { instant });   // 0 sunny, 1 breezy, 2 rain (a soft summer shower), 3 rainbow — 2.5 s crossfade
  *   wx.update(dt, { groundY });      // fixed 1/60 s sub-steps (accumulator) → same result for any dt split
- *   wx.burst(x, y, { kind:'confetti'|'puff'|'dust'|'bubbles'|'pollen'|'glitter'|'splash'|'sparkle'|'petals', n, color, w })   // one-shot (same cap)
- *        'dust'    = a POWDER-SNOW PUFF at a landing / pop-up (kind 'puff', sprite 'puff', colour '#F4FAFF' + 2–3 tiny
- *                    'snow' bits (kind 'snowbit') popping up and falling back; fading in 0.5–0.8 s)
- *        'bubbles' = GLITTERING SNOW SPARKLES out of a settling globe (kind 'bubbles', sprites 'glint' / 'sparkle' / 'snow',
- *                    4–10 px, spraying outward, then drifting slowly up or down; fade 0.6–0.9 s). Aliases 'pollen', 'glitter'.
+ *   wx.burst(x, y, { kind:'confetti'|'puff'|'dust'|'bubbles'|'pollen'|'glitter'|'straw'|'splash'|'sparkle'|'petals', n, color, w })
+ *        'dust'    = a HAY-DUST PUFF at a landing / pop-up (kind 'puff', sprite 'puff', colour '#F3E2B8' + 2–3 tiny
+ *                    'straw' bits (kind 'strawbit') popping up and falling back; fading in 0.5–0.8 s)
+ *        'bubbles' = STRAW BITS + SPARKLES out of opening barn doors (kind 'bubbles', sprites 'straw' / 'sparkle' / 'glint',
+ *                    4–12 px, spraying outward, then falling with light gravity and spin; fade 0.6–0.9 s).
+ *                    Aliases 'pollen', 'glitter', 'straw'.
  *        'splash'  = a small rain splash: one expanding ring (kind 'ring', sprite 'ring': draw an ellipse stroke of radius
  *                    p.r (x) × 0.35·p.r (y), line ≈ 1.5 px, white, alpha p.alpha) + 2–3 tiny droplets (kind 'droplet', sprite 'dot')
- *        'petals'  = snowflakes tossed up (sprites 'flake' / 'snow'), drifting down (name kept for old callers)
+ *        'petals'  = daisy petals + little leaves tossed up (sprites 'petal' / 'leaf'), fluttering down
  *   wx.particles[] { sprite, x, y, size, rot, flipX, alpha, layer:'sky'|'back'|'front', kind, color?, r? }
  *   wx.clouds[]    { sprite:'cloud1..3', x, y, scale, alpha, grey }   // soft clouds; grey-white rain clouds (rain); upper sky only
  *   wx.birds[]     always [] in this game (kept for the renderer)
@@ -20,19 +21,19 @@
  *   wx.kites[]     always [] (kept for an old renderer)
  *   wx.ambient     { skyTop, skyBottom, horizon, tint, raysColor, wind (px/s, + = to the right), current (= wind), gust, windBase,
  *                    sway, sun, sunSize, sunX, sunY, moon 0, moonX, moonY, stars 0, darkness, night 0, mist 0, rays (sunbeams
- *                    0..1), caustics 0, surface 0, light, snow (how snowy the air is 0..1, informational), cloudSpeed,
- *                    rain (0..1 shower), rainSlant (rad, 8° + the wind), drips (0..1 drops from the icicles), wet (0..1 wet
- *                    sheen / meltwater puddles), rainbow (0..1: the arc behind the far layer), mood, season (= mood), name }
+ *                    0..1), caustics 0, surface 0, light, straw (how much straw is blowing 0..1, informational), snow 0 (kept),
+ *                    cloudSpeed, rain (0..1 shower), rainSlant (rad, 8° + the wind), drips (0..1 drops from the eaves / sills),
+ *                    wet (0..1 wet sheen / puddles), rainbow (0..1: the arc behind the far layer), mood, season (= mood), name }
  *
  * Draw a particle: translate(x,y) → rotate(rot) → scale(flipX, 1) → sprite of width `size` centred, globalAlpha = alpha.
- * Layers: 'sky' (behind the far scenery), 'back' (in front of the scenery, behind the ice wall / Toto), 'front' (over all).
+ * Layers: 'sky' (behind the far scenery), 'back' (in front of the scenery, behind the barn wall / Toto), 'front' (over all).
  *
- *  0 sunny  : bright, sun top-left with soft rays; glints twinkling on the snow (fixed spots), a few tiny flakes drifting
- *  1 breezy : sun higher right, wind ≈ 60 px/s with gusts, fast clouds; powder snow streaming off the ridges (sprite 'drift',
- *             fast, horizontal-ish), snow flakes blown along
- *  2 rain   : greyer, a soft shower slanting ≈ 8° (rain streaks, sprite 'rain'), drops falling from the icicles (sprite 'drip'),
- *             splash rings on the ground, wet sheen
- *  3 rainbow: fresh and bright, rainbow 1, glints on the snow, last drops, sparkles in the air
+ *  0 sunny  : bright, warm, sun top-left with soft rays; glint motes floating in the air, a few daisy petals drifting slowly
+ *  1 breezy : sun higher right, wind ≈ 60 px/s with gusts, fast clouds; straw strands + little leaves tumbling on the wind
+ *             (spin, faster in a gust), a few petals
+ *  2 rain   : greyer-green, a summer shower slanting ≈ 8° (rain streaks, sprite 'rain'), drops from the eaves / sills
+ *             (sprite 'drip'), splash rings on the ground, wet sheen
+ *  3 rainbow: fresh and bright, rainbow 1, glints, the last drops, sparkles in the air, a few petals
  */
 (function (FD) {
   'use strict';
@@ -46,45 +47,47 @@
 
   // ---- the sky per weather (DESIGN §6; calmer than the answer colours: pictures sit inside clear glass anyway)
   var SKY = [
-    { top: '#9FD4F2', bottom: '#E4F4FB', horizon: '#E4F4FB', tint: 'rgba(255,240,210,0.03)', rays: '#FFF6DC' },   // 0 sunny
-    { top: '#B2DAEE', bottom: '#E8F2F7', horizon: '#E8F2F7', tint: 'rgba(200,225,240,0.03)', rays: '#F4FAFF' },   // 1 breezy
-    { top: '#A9BCC9', bottom: '#D8E2E8', horizon: '#D8E2E8', tint: 'rgba(150,170,190,0.04)', rays: '#E8EEF2' },   // 2 rain
-    { top: '#A7DAF3', bottom: '#F2F7EC', horizon: '#F2F7EC', tint: null, rays: '#FFF8E0' }                        // 3 rainbow
+    { top: '#8FD0F0', bottom: '#E8F6E8', horizon: '#E8F6E8', tint: 'rgba(255,236,190,0.04)', rays: '#FFF4D6' },   // 0 sunny (warm)
+    { top: '#A6D8EE', bottom: '#EEF5E4', horizon: '#EEF5E4', tint: 'rgba(220,235,220,0.03)', rays: '#FBF8EA' },   // 1 breezy (a bit cooler)
+    { top: '#A3B8C2', bottom: '#D9E2DA', horizon: '#D9E2DA', tint: 'rgba(150,175,170,0.04)', rays: '#E8EEEA' },   // 2 rain (greyer-green)
+    { top: '#A2D8F2', bottom: '#F4F6E2', horizon: '#F4F6E2', tint: null, rays: '#FFF8E0' }                        // 3 rainbow
   ];
   var NUM_KEYS = ['windBase', 'gusty', 'sway', 'sun', 'sunSize', 'sunX', 'sunY', 'moon', 'moonX', 'moonY', 'stars', 'darkness', 'night', 'mist', 'rays',
-    'caustics', 'surface', 'light', 'snow', 'cloudSpeed', 'rain', 'drips', 'wet', 'rainbow'];
+    'caustics', 'surface', 'light', 'snow', 'straw', 'cloudSpeed', 'rain', 'drips', 'wet', 'rainbow'];
 
   // amb: every number crossfades over 2.5 s. Particle counts at the 1280×720 reference area (scaled by area, cap 110 ambient).
   var MOODS = [
     { name: 'sunny',
-      amb: { windBase: 6, gusty: 6, sway: 0.15, sun: 1, sunSize: 1, sunX: 0.24, sunY: 0.10, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0, night: 0, mist: 0, rays: 0.5, caustics: 0, surface: 0, light: 1, snow: 0.3, cloudSpeed: 0.8, rain: 0, drips: 0, wet: 0, rainbow: 0 },
+      amb: { windBase: 6, gusty: 6, sway: 0.15, sun: 1, sunSize: 1, sunX: 0.24, sunY: 0.10, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0, night: 0, mist: 0, rays: 0.5, caustics: 0, surface: 0, light: 1, snow: 0, straw: 0, cloudSpeed: 0.8, rain: 0, drips: 0, wet: 0, rainbow: 0 },
       clouds: { n: 1, speed: [5, 9], alpha: 0.85, scale: [0.6, 0.9], y: [0.04, 0.14], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
-        { kind: 'glint', layer: 'back', count: 12, size: [8, 14], alpha: [0.7, 1], sprite: 'glint', band: 'snow' },   // sparkles on the snow
-        { kind: 'snow', layer: 'back', count: 8, size: [4, 7], alpha: [0.6, 0.9], sprite: 'snow' }                    // tiny flakes drifting
+        { kind: 'glint', layer: 'back', count: 10, size: [8, 14], alpha: [0.6, 0.95], sprite: 'glint', band: 'air', float: true },   // sunny motes floating
+        { kind: 'petal', layer: 'back', count: 6, size: [7, 11], alpha: [0.75, 0.95], sprite: 'petal', fall: [8, 16] }            // petals drifting slowly
       ] },
     { name: 'breezy',
-      amb: { windBase: 60, gusty: 25, sway: 0.5, sun: 0.7, sunSize: 1, sunX: 0.6, sunY: 0.12, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0, night: 0, mist: 0, rays: 0.2, caustics: 0, surface: 0, light: 0.97, snow: 0.6, cloudSpeed: 2.5, rain: 0, drips: 0, wet: 0, rainbow: 0 },
+      amb: { windBase: 60, gusty: 25, sway: 0.5, sun: 0.7, sunSize: 1, sunX: 0.6, sunY: 0.12, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0, night: 0, mist: 0, rays: 0.2, caustics: 0, surface: 0, light: 0.97, snow: 0, straw: 1, cloudSpeed: 2.5, rain: 0, drips: 0, wet: 0, rainbow: 0 },
       clouds: { n: 3, speed: [28, 44], alpha: 0.85, scale: [0.6, 1.0], y: [0.02, 0.16], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
-        { kind: 'drift', layer: 'back', count: 24, size: [26, 46], alpha: [0.35, 0.6], sprite: 'drift' },   // powder snow off the ridges
-        { kind: 'snow', layer: 'back', count: 14, size: [4, 8], alpha: [0.6, 0.9], sprite: 'snow' }        // flakes blown along
+        { kind: 'straw', layer: 'back', count: 18, size: [14, 24], alpha: [0.7, 0.95], sprite: 'straw' },   // straw strands on the wind
+        { kind: 'leaf', layer: 'back', count: 10, size: [10, 16], alpha: [0.8, 1], sprite: 'leaf' },        // little leaves tumbling
+        { kind: 'petal', layer: 'back', count: 6, size: [7, 11], alpha: [0.75, 0.95], sprite: 'petal', fall: [14, 24] }
       ] },
     { name: 'rain',
-      amb: { windBase: 10, gusty: 8, sway: 0.3, sun: 0.25, sunSize: 0.9, sunX: 0.8, sunY: 0.12, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0.06, night: 0, mist: 0, rays: 0, caustics: 0, surface: 0, light: 0.9, snow: 0, cloudSpeed: 1.3, rain: 1, drips: 1, wet: 1, rainbow: 0 },
+      amb: { windBase: 10, gusty: 8, sway: 0.3, sun: 0.25, sunSize: 0.9, sunX: 0.8, sunY: 0.12, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0.06, night: 0, mist: 0, rays: 0, caustics: 0, surface: 0, light: 0.9, snow: 0, straw: 0, cloudSpeed: 1.3, rain: 1, drips: 1, wet: 1, rainbow: 0 },
       clouds: { n: 3, speed: [8, 14], alpha: 0.9, scale: [0.8, 1.1], y: [0.0, 0.12], sprites: ['cloud1', 'cloud2', 'cloud3'], grey: true },
       emitters: [
-        { kind: 'rain', layer: 'back', count: 62, size: [22, 34], alpha: [0.5, 0.75], sprite: 'rain' },    // behind the ice wall
+        { kind: 'rain', layer: 'back', count: 62, size: [22, 34], alpha: [0.5, 0.75], sprite: 'rain' },    // behind the barn wall
         { kind: 'rain', layer: 'front', count: 12, size: [20, 30], alpha: [0.25, 0.38], sprite: 'rain' },  // faint, in front, so the rain reads
-        { kind: 'drip', layer: 'back', count: 8, size: [8, 12], alpha: [0.7, 0.9], sprite: 'drip' }        // drops from the icicles
+        { kind: 'drip', layer: 'back', count: 8, size: [8, 12], alpha: [0.7, 0.9], sprite: 'drip' }        // drops from the eaves / sills
       ] },
     { name: 'rainbow',
-      amb: { windBase: 5, gusty: 4, sway: 0.12, sun: 0.9, sunSize: 1, sunX: 0.8, sunY: 0.10, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0, night: 0, mist: 0, rays: 0.3, caustics: 0, surface: 0, light: 1, snow: 0, cloudSpeed: 0.7, rain: 0, drips: 0.5, wet: 0.4, rainbow: 1 },
+      amb: { windBase: 5, gusty: 4, sway: 0.12, sun: 0.9, sunSize: 1, sunX: 0.8, sunY: 0.10, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0, night: 0, mist: 0, rays: 0.3, caustics: 0, surface: 0, light: 1, snow: 0, straw: 0, cloudSpeed: 0.7, rain: 0, drips: 0.5, wet: 0.4, rainbow: 1 },
       clouds: { n: 2, speed: [4, 8], alpha: 0.8, scale: [0.6, 0.9], y: [0.04, 0.16], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
-        { kind: 'glint', layer: 'back', count: 14, size: [8, 14], alpha: [0.7, 1], sprite: 'glint', band: 'snow' },   // wet glints on the snow
-        { kind: 'drip', layer: 'back', count: 6, size: [8, 11], alpha: [0.7, 0.9], sprite: 'drip' },                  // the last drops
-        { kind: 'glint', layer: 'back', count: 8, size: [10, 16], alpha: [0.5, 0.85], sprite: 'sparkle', band: 'air' }  // sparkles in the fresh air
+        { kind: 'glint', layer: 'back', count: 12, size: [8, 14], alpha: [0.7, 1], sprite: 'glint', band: 'ground' },   // wet glints on the grass
+        { kind: 'drip', layer: 'back', count: 6, size: [8, 11], alpha: [0.7, 0.9], sprite: 'drip' },                    // the last drops
+        { kind: 'glint', layer: 'back', count: 8, size: [10, 16], alpha: [0.5, 0.85], sprite: 'sparkle', band: 'air' },  // sparkles in the fresh air
+        { kind: 'petal', layer: 'back', count: 4, size: [7, 11], alpha: [0.75, 0.95], sprite: 'petal', fall: [8, 16] }
       ] }
   ];
   function parseTint(t) {
@@ -121,11 +124,12 @@
   Weather.FADE_TIME = FADE_TIME;
   Weather.RAIN_SLANT = RAIN_SLANT;
   /** Every sprite name a weather particle can carry (the renderer / assets must provide them; 'dot' and 'ring' are drawn in code). */
-  Weather.SPRITES = ['glint', 'snow', 'drift', 'flake', 'rain', 'drip', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'dot', 'ring'];
+  // (the arctic 'snow' / 'drift' / 'flake' are dropped: their files may stay in particles/, unused)
+  Weather.SPRITES = ['glint', 'straw', 'leaf', 'petal', 'rain', 'drip', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'dot', 'ring'];
   Weather.NAMES = ['sunny', 'breezy', 'rain', 'rainbow'];
   Weather.SEASONS = Weather.NAMES;
   Weather.CLOUD_SPRITES = ['cloud1', 'cloud2', 'cloud3'];
-  Weather.PUFF = '#F4FAFF';            // the powder-snow puff colour (blue-white)
+  Weather.PUFF = '#F3E2B8';            // the hay-dust puff colour (warm straw cream)
   Weather.WIND_MAX = 90;               // |wind| px/s (breezy ≈ 60 + gusts)
   Weather.SAND = Weather.PUFF;          // old name
 
@@ -208,7 +212,7 @@
     a.sway = clamp(a._sway + 0.3 * this.gust, 0, 1);
     a.darkness = clamp(a._darkness, 0, 0.45);
     a.mist = clamp(a._mist, 0, 1); a.rain = clamp(a._rain, 0, 1); a.drips = clamp(a._drips, 0, 1); a.wet = clamp(a._wet, 0, 1);
-    a.snow = clamp(a._snow, 0, 1); a.rainbow = clamp(a._rainbow, 0, 1);
+    a.snow = clamp(a._snow, 0, 1); a.straw = clamp(a._straw, 0, 1); a.rainbow = clamp(a._rainbow, 0, 1);
     a.rainSlant = rainAngle(a.wind);
     a.gust = this.gust;
     a.mood = a.season = this.mood; a.name = Weather.NAMES[this.mood];
@@ -286,20 +290,27 @@
       dying: false, age: 0, vx: 0, vy: 0, depth: em.depth || 1 };
     p.s0 = p.size;
     switch (em.kind) {
-      case 'snow': {
-        // a tiny snowflake: falls slowly (16–30 px/s) swaying, carried by the wind; in a strong wind new flakes come in from the left
+      case 'petal': {
+        // a daisy petal: drifts down slowly (em.fall px/s) swaying and fluttering (flipX), carried by the wind; in a strong wind
+        // new petals come in from the windward edge
         var windy = Math.abs(this.ambient.wind || 0) > 30;
-        p.ph = r.float(0, TAU); p.w = r.float(0.7, 1.3); p.fall = r.float(16, 30); p.spin = r.float(-1.5, 1.5); p.rot = r.float(0, TAU);
+        p.ph = r.float(0, TAU); p.w = r.float(0.7, 1.3); p.fall = r.float(em.fall[0], em.fall[1]); p.spin = r.float(-1.5, 1.5); p.rot = r.float(0, TAU);
         if (anywhere) { p.x = r.float(-0.05, 1.05) * W; p.y = r.float(0, 1) * gY; }
         else if (windy && r.chance(0.6)) { p.x = (this.ambient.wind > 0 ? -20 : W + 20); p.y = r.float(0.02, 0.85) * gY; }
         else { p.x = r.float(-0.1, 1.05) * W; p.y = -r.float(6, 40); }
         break;
       }
-      case 'drift': {
-        // a streak of powder snow blown off a ridge: fast, horizontal-ish, low over the snow hills; lives 0.9–1.8 s
-        p.y = p.hy = gY - r.float(10, 0.55 * gY); p.x = anywhere ? r.float(-0.05, 1.05) * W : r.float(-0.25, 0.6) * W;
-        p.k = r.float(2.4, 3.6); p.lift = r.float(-14, 4); p.ph = r.float(0, TAU);
-        p.life = r.float(0.9, 1.8); p.age = anywhere ? r.float(0, p.life) : 0; p.fade = 1;
+      case 'straw':
+      case 'leaf': {
+        // blown along by the wind (vx = k × wind, faster in a gust), low over the fields, tumbling (spin; a leaf also flips);
+        // a straw strand skims nearly level, a leaf flutters up and down more. New ones blow in from the windward edge.
+        var st = em.kind === 'straw';
+        p.k = st ? r.float(1.6, 2.6) : r.float(1.1, 1.8);
+        p.y = p.hy = gY - r.float(st ? 6 : 20, (st ? 0.5 : 0.75) * gY);
+        p.x = anywhere ? r.float(-0.05, 1.05) * W : (this.ambient.wind >= 0 ? -r.float(20, 80) : W + r.float(20, 80));
+        p.ph = r.float(0, TAU); p.w = r.float(0.7, 1.3); p.bob = st ? r.float(6, 14) : r.float(18, 34);
+        p.spin = (r.chance(0.5) ? 1 : -1) * (st ? r.float(2, 5) : r.float(3, 7)); p.rot = r.float(0, TAU);
+        p.life = r.float(3, 6); p.age = anywhere ? r.float(0, p.life) : 0; p.fade = anywhere ? 1 : 0;
         break;
       }
       case 'rain':
@@ -314,11 +325,13 @@
         p.growT = r.float(0.8, 2.2); p.falling = false; p.yEnd = gY + r.float(-10, 40); p.size = 0.3 * p.s0; p.fade = 1;
         break;
       case 'glint':
-        // a twinkle at a fixed spot: on the snow band near the ground ('snow') or in the fresh air above it ('air'); 5–10 s each
+        // a twinkle: on the wet grass near the ground ('ground', fixed spot) or in the air above it ('air'); 5–10 s each.
+        // em.float: a sunny mote floating — a slow drift (4–10 px/s, up or sideways with the breeze) + a gentle bob
         p.x = p.hx = r.float(0.02, 0.98) * W;
         p.y = p.hy = em.band === 'air' ? r.float(0.12, 0.6) * gY : gY - r.float(4, 0.28 * gY) + r.float(0, Math.max(0, Math.min(60, H - gY - 10)));
         p.ph = r.float(0, TAU); p.tw = r.float(1.0, 2.4); p.spin = r.float(-0.6, 0.6);
         p.life = r.float(5, 10); p.age = anywhere ? r.float(0, p.life) : 0;
+        if (em.float) { p.float = true; p.fvx = r.float(-4, 4); p.fvy = -r.float(3, 8); p.bob = r.float(3, 7); }
         break;
     }
     this.particles.push(p);
@@ -335,7 +348,7 @@
   P.burst = function (x, y, o) {
     o = o || {};
     var kind = o.kind || 'confetti';
-    if (kind === 'pollen' || kind === 'glitter') kind = 'bubbles';
+    if (kind === 'pollen' || kind === 'glitter' || kind === 'straw') kind = 'bubbles';
     if (kind === 'splash') return this._splash(x, y, o);
     var n = o.n || (kind === 'petals' ? 18 : kind === 'dust' ? 8 : kind === 'bubbles' ? 8 : 24), r = this.rng;
     for (var i = 0; i < n && this.particles.length < HARD_CAP; i++) {
@@ -346,16 +359,16 @@
         var ang = r.float(-Math.PI * 0.95, -Math.PI * 0.05), sp = r.float(220, 560);
         p.vx = Math.cos(ang) * sp; p.vy = Math.sin(ang) * sp; p.rotV = r.float(-10, 10); p.tumbleW = r.float(6, 14); p.life = r.float(1.4, 2.2);
       } else if (kind === 'petals') {
-        // snowflakes tossed up: a gentle pop, then they drift down (air drag + sway)
-        p.sprite = r.chance(0.5) ? 'flake' : 'snow'; p.size = p.sprite === 'flake' ? r.float(12, 20) : r.float(6, 10);
+        // daisy petals + little leaves tossed up: a gentle pop, then they flutter down (air drag + sway)
+        p.sprite = r.chance(0.6) ? 'petal' : 'leaf'; p.size = p.sprite === 'petal' ? r.float(8, 12) : r.float(10, 15);
         p.x = x + r.float(-0.5, 0.5) * (o.w || 300); p.vx = r.float(-40, 40); p.vy = r.float(-160, -50);
         p.ph = r.float(0, TAU); p.w = r.float(0.7, 1.3); p.spin = r.float(-2, 2); p.fall = r.float(40, 60); p.life = r.float(2.6, 3.6);
       } else if (kind === 'dust') {
-        // a POWDER-SNOW PUFF: blue-white puffs spreading sideways along the ledge, lifting slowly, fading in 0.5–0.8 s; every
-        // third one is a tiny snow bit that pops up and falls back (gravity + air drag)
+        // a HAY-DUST PUFF: warm cream puffs spreading sideways along the sill, lifting slowly, fading in 0.5–0.8 s; every
+        // third one is a short straw bit that pops up, spins and falls back (gravity + air drag)
         var side = i % 2 ? 1 : -1;
         if (i % 3 === 2) {
-          p.sprite = 'snow'; p.kind = 'snowbit'; p.size = r.float(5, 8); p.a0 = 1;
+          p.sprite = 'straw'; p.kind = 'strawbit'; p.size = r.float(8, 12); p.a0 = 1;
           p.x = x + side * r.float(0.05, 0.25) * (o.w || 60); p.y = y - r.float(2, 8);
           p.vx = side * r.float(30, 80); p.vy = r.float(-160, -90); p.rotV = r.float(-8, 8); p.life = r.float(0.6, 0.8);
         } else {
@@ -364,13 +377,15 @@
           p.vx = side * r.float(30, 90); p.vy = r.float(-24, -6); p.life = r.float(0.5, 0.8); p.rotV = r.float(-1.5, 1.5);
         }
       } else if (kind === 'bubbles') {
-        // GLITTERING SNOW SPARKLES out of a settling globe: spray outward (mostly up), air drag, then drift slowly up (light
-        // glitter) or down (snow bits); twinkle, fade
-        p.sprite = i % 3 === 0 ? 'glint' : i % 3 === 1 ? 'sparkle' : 'snow'; p.size = r.float(4, 10); p.layer = 'front'; p.color = o.color || null;
-        var a4 = -Math.PI / 2 + r.float(-1.25, 1.25), s4 = r.float(60, 150);
+        // STRAW BITS + SPARKLES out of opening barn doors: spray outward (mostly up and sideways, like the doors fling them),
+        // air drag, then fall with light gravity (straw heavier: 240 px/s², sparkles 90 px/s²) and spin; twinkle, fade
+        p.sprite = i % 3 === 0 ? 'straw' : i % 3 === 1 ? 'sparkle' : 'glint'; p.size = p.sprite === 'straw' ? r.float(8, 12) : r.float(4, 10);
+        p.layer = 'front'; p.color = o.color || null;
+        var a4 = -Math.PI / 2 + r.float(-1.35, 1.35), s4 = r.float(70, 160);
         p.x = x + r.float(-0.25, 0.25) * (o.w || 30); p.y = y + r.float(-4, 4);
-        p.vx = Math.cos(a4) * s4; p.vy = Math.sin(a4) * s4; p.rise = p.sprite === 'snow' ? -r.float(8, 18) : r.float(6, 16); p.rotV = r.float(-4, 4);
-        p.ph = r.float(0, TAU); p.life = r.float(0.6, 0.9); p.pollen = true; p.glitter = true;
+        p.vx = Math.cos(a4) * s4; p.vy = Math.sin(a4) * s4; p.g = p.sprite === 'straw' ? 240 : 90;
+        p.rotV = (r.chance(0.5) ? 1 : -1) * (p.sprite === 'straw' ? r.float(5, 11) : r.float(1, 4)); p.rot = r.float(0, TAU);
+        p.ph = r.float(0, TAU); p.life = r.float(0.6, 0.9); p.pollen = true; p.glitter = true; p.straw = p.sprite === 'straw';
       } else if (kind === 'puff') {
         p.sprite = 'puff'; p.size = r.float(18, 28); p.layer = 'back'; p.color = o.color || null;
         var a2 = r.float(-Math.PI, 0); p.vx = Math.cos(a2) * r.float(30, 80); p.vy = Math.sin(a2) * r.float(10, 40); p.life = r.float(0.45, 0.7); p.rotV = r.float(-2, 2);
@@ -430,24 +445,27 @@
     if (p.dying) p.fade -= h / 0.8; else if (p.fade < 1) p.fade = Math.min(1, p.fade + h / 0.8);
     if (p.dying && p.fade <= 0) { this._kill(p); return; }
     switch (p.kind) {
-      case 'snow': {
-        // a light flake: the sideways speed follows the wind + a sway; falls slowly, spinning a little
-        p.vx = 0.95 * a.wind + 10 * Math.cos(p.ph + p.age * p.w * 2.0);
-        p.vy = p.fall + 6 * Math.sin(p.ph + p.age * p.w * 2.9);
-        p.x += p.vx * h; p.y += p.vy * h; p.rot += p.spin * h;
+      case 'petal': {
+        // a light petal: the sideways speed follows the wind + a sway; falls slowly, spinning and fluttering (flipX)
+        p.vx = 0.9 * a.wind + 12 * Math.cos(p.ph + p.age * p.w * 2.0);
+        p.vy = p.fall + 8 * Math.sin(p.ph + p.age * p.w * 2.9);
+        p.x += p.vx * h; p.y += p.vy * h; p.rot += p.spin * h; p.flipX = Math.cos(p.ph + p.age * p.w * 3.4);
         p.alpha = p.a0 * p.fade;
         if (p.y > gY + 30 || p.x > W + 40 || p.x < -60) { this._respawn(p); return; }
         break;
       }
-      case 'drift': {
-        // blown powder: speed = k × the wind (+ the gust), a small lift / dip wave; the streak leans along its motion
+      case 'straw':
+      case 'leaf': {
+        // carried by the wind (k × wind, + 60 % in a gust), bobbing (a leaf more), tumbling; fades in / out over its life and
+        // when the wind drops (< 15 px/s)
         u = p.age / p.life;
-        p.vx = p.k * Math.max(20, a.wind) * (1 + 0.4 * (a.gust || 0));
-        p.vy = p.lift + 10 * Math.sin(p.ph + p.age * 4);
+        p.vx = p.k * Math.max(18, Math.abs(a.wind)) * (a.wind < 0 ? -1 : 1) * (1 + 0.6 * (a.gust || 0));
+        p.vy = p.bob * p.w * 2.2 * Math.cos(p.ph + p.age * p.w * 2.2) + (p.kind === 'leaf' ? 6 : 2);
         p.x += p.vx * h; p.y += p.vy * h;
-        p.rot = Math.atan2(p.vy, p.vx);
-        p.alpha = Math.min(0.6, p.a0) * p.fade * Math.sin(Math.PI * clamp(u, 0, 1)) * clamp((a.wind - 15) / 30, 0, 1);
-        if (u >= 1 || p.x - p.size > W + 20) { this._respawn(p); return; }
+        p.rot += p.spin * (1 + 0.8 * (a.gust || 0)) * h;
+        p.flipX = p.kind === 'leaf' ? Math.cos(p.ph + p.age * 4.2) : 1;
+        p.alpha = p.a0 * p.fade * clamp(Math.min(p.age, p.life - p.age) / 0.4, 0, 1) * clamp((Math.abs(a.wind) - 15) / 30, 0, 1);
+        if (u >= 1 || p.x - p.size > W + 60 || p.x + p.size < -100 || p.y > gY + 40) { this._respawn(p); return; }
         break;
       }
       case 'rain': {
@@ -483,6 +501,10 @@
         // twinkle: a slow glint with a short bright flash at its peak; a new spot now and then
         var tw = 0.5 + 0.5 * Math.sin(p.ph + p.age * p.tw);
         p.size = p.s0 * (0.6 + 0.6 * tw * tw * tw);
+        if (p.float) {   // a floating mote: slow drift (+ a little of the breeze) and a gentle bob around it
+          p.hx += (p.fvx + 0.2 * a.wind) * h; p.hy += p.fvy * h;
+          p.x = p.hx; p.y = p.hy + p.bob * Math.sin(p.ph + p.age * 1.3);
+        }
         p.alpha = p.a0 * p.fade * (0.2 + 0.8 * tw * tw * tw) * clamp(Math.min(p.age, p.life - p.age) / 0.6, 0, 1);
         p.rot = p.spin * p.age;
         if (p.age >= p.life) { this._respawn(p); return; }
@@ -498,12 +520,12 @@
         break;
       }
       case 'bubbles': {
-        // glitter: air drag kills the spray quickly (≈ e^{−6t}), then a slow drift (up: glitter, down: snow) with a little sway
+        // straw + sparkles: air drag slows the spray (≈ e^{−4t}, sideways toward 0.4 × the wind), light gravity pulls them down
         u = p.age / p.life;
         if (u >= 1) { this._kill(p); return; }
-        var dr = Math.exp(-6 * h);
+        var dr = Math.exp(-4 * h);
         p.vx = p.vx * dr + (1 - dr) * (0.4 * a.wind + 8 * Math.sin(p.ph + p.age * 5));
-        p.vy = p.vy * dr + (1 - dr) * (-p.rise);
+        p.vy = p.vy * dr + p.g * h;
         p.x += p.vx * h; p.y += p.vy * h; p.rot += p.rotV * h;
         p.size = p.s0 * (0.8 + 0.3 * Math.sin(p.ph + p.age * 18));
         p.alpha = Math.min(1, p.age / 0.05) * (u > 0.6 ? (1 - u) / 0.4 : 1);
@@ -522,7 +544,7 @@
         p.alpha = p.a0 * (1 - p.age / p.life);
         break;
       }
-      case 'snowbit': {
+      case 'strawbit': {
         u = p.age / p.life;
         if (u >= 1) { this._kill(p); return; }
         var d2 = Math.exp(-3 * h);

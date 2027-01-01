@@ -1,7 +1,8 @@
-/* Toto's Snow Globes — FD.CONFIG + FD.World (headless, deterministic memory game on snow globes standing on the
- * ledges of a giant ice wall; DESIGN §1, §1.1, §1.2, §2; docs/MECHANICS.md is the exact API / renderer contract). Internal
- * names are still the old ones (card / stone / leaf / clam = snow globe, ledge / branch = snowy ledge, building / dig site = the ice wall,
- * Bao = Toto, pterosaur = snow goose, ptero_baby = baby seal, trike = arctic hare, dragonfly = puffin) — see DESIGN §1.
+/* Toto's Barn Doors — FD.CONFIG + FD.World (headless, deterministic memory game on little barn hatches standing on the
+ * window sills of a big red barn wall; DESIGN §1, §1.1, §2; docs/MECHANICS.md is the exact API / renderer contract). Internal
+ * names are still the old ones (card / stone / leaf / clam / globe = barn hatch, ledge / branch = window sill, building / tree =
+ * the barn wall, Bao = Toto, pterosaur = the stork, vine = the rope swing, ptero_baby = piglet, trike = lamb, dragonfly =
+ * ladybird, fern / bloom = the sunflower) — see DESIGN §1.
  *
  * ============================== CONVENTIONS ==============================
  *  Units: logical px (short side = 720), seconds, radians, y DOWN. rot > 0 = clockwise (canvas).
@@ -9,27 +10,28 @@
  *  value stores its previous value in its `_p…` partner; the renderer draws v = _v + (v − _v)·w.alpha.
  *  The result depends only on the seed and the sub-step at which inputs arrive.
  *
- *  Globe c (w.cards[], state down | up | matched; matched globes STAY clear, lit):
- *    box centre (x, y) at rest on its ledge, size w × h (aspect 1); pivot (c.px, c.py) = (c.x, c.y + c.h/2) = the ledge top.
- *    c.open 0 = a blizzard inside (frosted, picture hidden) … 1 = clear (snow settled; ≤ cfg.openMax 1.12 while it overshoots).
+ *  Hatch c (w.cards[], state down | up | matched; matched hatches STAY open, lit):
+ *    box centre (x, y) at rest on its sill, size w × h (aspect 1); pivot (c.px, c.py) = (c.x, c.y + c.h/2) = the sill top.
+ *    c.open 0 = both doors shut (picture hidden) … 1 = both doors folded flat open (≤ cfg.openMax 1.10: they bounce off the wall).
  *    c.flip = clamp(open, 0, 1). c.axis is always 'y', c.fdir always −1 (kept for old renderers).
- *    Turn over = "settle": the globe swells (squash +0.06 → −0.06 in 0.1 s), hops 0.03·h, and the settle spring (ω 14, ζ 0.6)
- *    drives open → 1 (peak ≈ 1.08); event bubbles {id, x, y, kind:'glitter', pollen:true} when open first passes 0.5. Turn back =
- *    "shake shut": event shake {id, x, y, amp, dir} and the globe rocks ±0.07 rad on its base (driven ω 18, ζ 0.2 spring for
- *    0.35 s, then rings down) while a soft spring (ω 14, ζ 0.85) whirls the snow up; at open < 0.02 → clack {id, v} + squash.
- *    Mismatch: c.droop → 1 (frost creeps back) + the shiver (c.wiggle) for the last 0.45 s, then the shake (droop → 0).
- *    c.hop ≥ 0 px the whole globe hops UP (exact parabola), c.squash −0.12..1 (< 0 = stretched tall), c.swing rad = rock on
+ *    Open ("settle"): the hatch swells (squash +0.06 → −0.06 in 0.1 s), hops 0.03·h, and the door spring (ω 17, ζ 0.45)
+ *    swings open → 1, hits the stop at 1.10 and bounces (≈ 0.97 → 1.005 → 1); event bubbles {id, x, y, kind:'straw',
+ *    pollen:true} when open first passes 0.5. Shut: a stiff spring (ω 24, ζ 0.85) swings the doors shut; at open < 0.02 →
+ *    clack {id, v} + squash + the WOBBLE: event shake {id, x, y, amp, dir} and the hatch rocks ±0.07 rad on its sill (driven
+ *    ω 18 spring for 0.35 s, then rings down).
+ *    Mismatch: c.droop → 1 (doors sag half-shut) + the shiver (c.wiggle) for the last 0.45 s, then they swing shut (droop → 0).
+ *    c.hop ≥ 0 px the whole hatch hops UP (exact parabola), c.squash −0.12..1 (< 0 = stretched tall), c.swing rad = rock on
  *    the base about the pivot (|swing| ≤ 0.08), c.stem = 0, c.bob = 0. c.light 0..1 warm gold glow (after a match); c.bloom
- *    0..≈1.2 the ice crystal growing on the ledge; c.bounce ≥ 0 px the picture hops in the dome; c.wiggle rad = the
+ *    0..≈1.2 the sunflower growing on the sill; c.bounce ≥ 0 px the picture hops in the nook; c.wiggle rad = the
  *    mismatch shiver; c.glow 0..1 hint halo; c.droop 0..1. The pop-up (phase 'deal'): c.grow 0 (not drawn) → spring with
  *    overshoot (≤ 1.12) → 1; c.deal = min(1, grow) (1 once grown ≥ 0.98); c.dealX = c.dealY = 0; c.dealRot rad = the decaying
- *    sway on the base. During phase 'scroll' the NEW ice wall is drawn offset by w.buildingDx.
- *  The ice wall: w.building = { rock, rockDark, sand, ledge, ledgeDark, flag, fern, kind, seed (+ old names) }, layout.grid.building
- *    = rect + top band (roofH, the snow cornice) + one ledge per row (rows[i].y = the ledge top = the row's globe bottoms).
+ *    sway on the base. During phase 'scroll' the NEW barn wall is drawn offset by w.buildingDx.
+ *  The barn wall: w.building = { rock, rockDark, sand, ledge, ledgeDark, flag, fern, kind, seed (+ old names) }, layout.grid.building
+ *    = rect + top band (roofH, the barn roof edge) + one sill per row (rows[i].y = the sill top = the row's hatch bottoms).
  *  Toto: w.bao { mood, moodT, hop, lean, armA, armExt, armLen, lookX/Y, blink, tail, squash, flipRot, hang, vine, dx, … };
- *    w.bao.vine = the snow goose's scarf rope during the scroll (anchor = the vine top; v.fly / flyX / flyY after the release).
- *    w.dealFrom {x, y} = Toto's front-foot tip (kept for the API; the globes pop up in place).
- *  Critter: w.critter (surprise round) { type ptero_baby (baby seal) | trike (arctic hare) | dragonfly (puffin), … }.
+ *    w.bao.vine = the stork's rope swing during the scroll (anchor = the vine top; v.fly / flyX / flyY after the release).
+ *    w.dealFrom {x, y} = Toto's front-foot tip (kept for the API; the hatches pop up in place).
+ *  Critter: w.critter (surprise round) { type ptero_baby (piglet) | trike (lamb) | dragonfly (ladybird), … }.
  *  w.traffic is always [].
  * ========================================================================
  */
@@ -116,20 +118,25 @@
     swellTime: 0.10, swellAmp: 0.06,   // squash = +0.06 (the globe crouches) at 0.025 s, −0.06 (stretches tall) at 0.075 s, then relaxes
     openDelay: 0.06,           // the snow start to part during the stretch
     hopOver: 0.03, airOver: 0.16,   // the hop: apex 0.03·h, launched at swellTime/2, lands 0.16 s later → land {kind:'over', hard:false}
-    openOmega: 14,             // settle spring ω (rad/s) — settle, hint peek, cheer
-    openZeta: 0.6,             // ζ: peak ≈ 1.095, open ≥ 0.95 ≈ 0.24 s after the tap (DESIGN's ζ 0.45 would overshoot ≈ 1.2)
-    openMax: 1.12, openStopBounce: 0.3,   // open never passes 1.12 (velocity reversed × 0.3)
-    bubblesAt: 0.5,            // event bubbles {id, x, y, kind:'glitter', pollen:true} when open first passes 0.5 on the way up …
-    bubblesDy: 0.40,           // … from the dome centre at (c.px, c.py − 0.40·h)
+    // barn doors (DESIGN §1.1): a lively hinged spring that swings the doors out past flat — they hit the soft stop at
+    // openMax (the barn wall), bounce back (× openStopBounce) and settle with 1–2 small bounces (≈ 0.97, ≈ 1.005)
+    openOmega: 17,             // settle spring ω (rad/s) — open, hint peek, cheer (Yuki: 14)
+    openZeta: 0.45,            // ζ: open ≥ 0.95 ≈ 0.19 s after the tap (Yuki 0.25 s), peak = the stop 1.10 (unclamped it would be ≈ 1.2)
+    openMax: 1.10, openStopBounce: 0.3,   // open never passes 1.10 (velocity reversed × 0.3: the doors bounce off the wall)
+    bubblesAt: 0.5,            // event bubbles {id, x, y, kind:'straw', pollen:true} when open first passes 0.5 on the way up …
+    bubblesDy: 0.40,           // … from the nook centre at (c.px, c.py − 0.40·h)
     squashOver: 0.03,          // squash peak at the hop's soft touchdown
     // fold (turn back): a soft, well-damped spring closes the snow (no bounce below 0)
-    foldOmega: 14, foldZeta: 0.85,   // half shut after ≈ 0.11 s, < foldAt after ≈ 0.32 s from fully open (DESIGN ω 10 took 0.43 s)
-    foldAt: 0.02,              // open < 0.02 while folding → clack {id, v} (the soft "shhk"), squash (+ the rock kick only without a shake)
+    foldOmega: 24, foldZeta: 0.85,   // the doors swing shut a touch faster than they open (peak speed ≈ 10.2 vs 9.9 open-units/s):
+                               // ≤ 0.05 after ≈ 0.16 s, clack ≈ 0.19 s from fully open; no bounce below 0 (Yuki ω 14: 0.31 s)
+    foldAt: 0.02,              // open < 0.02 while folding → clack {id, v} (the wooden "clack"), squash + the wobble (shake) or a rock kick
     squashBack: 0.05,          // squash peak at the fold
     clackMinV: 0,              // (kept) every fold from an open globe sends its clack; a hint peek folds silently
-    // cheer wave: each matched globe folds half-way (dips to cheerDip with a stiff spring for cheerDipTime) and settles again + a hop
+    // cheer wave = the doors CLAP (DESIGN §1.1): each matched hatch's doors swing in to ≈ cheerDip (stiff spring for
+    // cheerDipTime) and fly open again, cheerClaps times cheerClapGap s apart (1 → 0.6 → 1 → 0.6 → 1) + one hop at the 1st clap;
+    // a straw spray (bubbles {kind:'straw'}) when the first clap re-opens
     hopSmall: 0.04, airSmall: 0.2, // the cheer hop (land {kind:'cheer', hard:false})
-    cheerDip: 0.35, cheerDipTime: 0.14, cheerOmega: 22,
+    cheerDip: 0.6, cheerDipTime: 0.12, cheerOmega: 22, cheerClaps: 2, cheerClapGap: 0.26,
     // mismatch: both globes droop (c.droop → 1, spring) and shiver in the last shiverTime s before they fold
     shiverAmp: 0.05, shiverHz: 12, shiverTime: 0.45,
     droopOmega: 20, droopZeta: 0.75,   // droop rises to ≈ 1 in ≈ 0.15 s (clamped 0..1); back to 0 while folding
@@ -144,13 +151,14 @@
     swingKickBack: 0.72,       // the fold WITHOUT a shake (shakeAmp 0): a ≈ 0.06 rad rock, the other way (kept)
     swingKickWave: 0.15,       // the peek / hide waves
     swingCheer: 0.15,          // the cheer hops (same sign for all: a wave)
-    // ---- the shake (DESIGN §1.1): when a globe turns back from open it rocks on its base: for shakeTime s a stiffer rock
-    //      spring (ω shakeOmega, ζ shakeZeta) is driven in step with its own motion so it keeps rocking ±shakeAmp (2 wobbles),
-    //      then it rings down freely (a 3rd smaller wobble) and after shakeTail s hands back to the normal rock spring.
-    //      Started with swing velocity = dir·shakeAmp·ω (dir = the other way than the settle). Clamped to swingMax.
+    // ---- the wobble (DESIGN §1.1; internal name 'shake'): when the doors of an open hatch slam shut (the clack) the hatch
+    //      rocks on its sill: for shakeTime s a stiffer rock spring (ω shakeOmega, ζ shakeZeta) is driven in step with its own
+    //      motion so it keeps rocking ±shakeAmp (2 wobbles), then it rings down freely (a 3rd smaller wobble) and after
+    //      shakeTail s hands back to the normal rock spring. Started with swing velocity = dir·shakeAmp·ω (dir = the other way
+    //      than the settle). Clamped to swingMax. shakeAtClack false = Yuki's timing (at the start of the fold).
     shakeAmp: 0.07,            // rad: the play fold (mismatch, third-tap reset)
     shakeAmpWave: 0.04,        // rad: the hide wave (every globe at once: gentler)
-    shakeTime: 0.35, shakeOmega: 18, shakeZeta: 0.3, shakeTail: 0.45,
+    shakeTime: 0.35, shakeOmega: 18, shakeZeta: 0.3, shakeTail: 0.45, shakeAtClack: true,
     // ---- the pop-up (DESIGN §1.2): each globe grows out of its ledge (c.grow spring with overshoot) in a seeded order
     dealStagger: 0.09,         // s between pop-ups (seeded order, never plain left-to-right)
     growOmega: 11, growZeta: 0.59,   // grow spring: peak ≈ 1.10, ≥ 0.98 after ≈ 0.24 s, settled (±1 %) by ≈ 0.6 s (ζ 0.40 → 1.25)
@@ -787,7 +795,7 @@
         axis: 'y', fdir: -1, _lid: 'spring', _bub: false, _dip: 0, _dealK: k, deal: 0, _pdeal: 0, dealX: 0, dealY: 0, dealRot: 0, _pdealX: 0, _pdealY: 0, _pdealRot: 0, _dl: null,
         grow: 0, _pgrow: 0, _vgrow: 0, _grown: false, _vdr: 0, dealRot0: 0, droop: 0, _pdroop: 0, _vdroop: 0, _droopT: 0, _sw: -1, _hopAt: -1, _openAt: -1, _fold: false,
         light: 0, bloom: 0, _pbloom: 0, _blv: 0, bounce: 0, _pbounce: 0, _bvy: 0, _bt: 0, _bq: 0, _bT: -1, _bPx: 0, wiggle: 0,
-        glow: 0, glowT: 0, peekT: -1, waveT: -1, shakeT: -1, _shk: -1, _cheerT: -1, _mt: -1, _popA: 0, _popped: false, _ph: ar.float(0, TAU), seed: (ar.next() * 65536) | 0 };
+        glow: 0, glowT: 0, peekT: -1, waveT: -1, shakeT: -1, _shk: -1, _shkAmp: 0, _cheerT: -1, _clapT: -1, _clapN: 0, _mt: -1, _popA: 0, _popped: false, _ph: ar.float(0, TAU), seed: (ar.next() * 65536) | 0 };
       self._placeCard(c, g);
       return c;
     });
@@ -1126,7 +1134,7 @@
     var cfg = this.cfg, from = c.openT;
     c.axis = 'y'; c.fdir = -1;
     if (v === 1) {
-      c._lid = 'spring'; c._fold = false; c._droopT = 0; c._bub = c.open >= cfg.bubblesAt; c._omax = c.open;   // past half-open: no new glitter
+      c._lid = 'spring'; c._fold = false; c._droopT = 0; c._bub = c.open >= cfg.bubblesAt; c._omax = c.open; c._shkAmp = 0;   // past half-open: no new straw
       if (c._shk >= 0 && c._shk < cfg.shakeTime) c._shk = cfg.shakeTime;   // caught mid-shake: the drive stops, it rings down
       var k = kick !== undefined ? kick : cfg.swingKick;
       if (c.open < 0.05 && !c._air) {
@@ -1138,9 +1146,11 @@
     } else if (v === 0) {
       c._lid = 'fold'; c._fold = from === 1; c._openAt = -1; c._hopAt = -1; c._droopT = 0;
       c._clackKick = kick !== undefined ? kick : cfg.swingKickBack;
-      // the shake: a globe turning back from open rocks on its base (the hide wave passes a kick → the gentler wave shake)
+      // the wobble: a hatch whose doors slam shut rocks on its sill (the hide wave passes a kick → the gentler wave wobble);
+      // by default it starts at the clack (shakeAtClack), Yuki's globes shook at the start of the fold
       var amp = kick !== undefined ? cfg.shakeAmpWave : cfg.shakeAmp;
-      if (c._fold && amp > 0 && Math.max(c.open, c._omax || 0) >= 0.1) this._shake(c, amp);
+      c._shkAmp = c._fold && amp > 0 && Math.max(c.open, c._omax || 0) >= 0.1 ? amp : 0;
+      if (c._shkAmp && !cfg.shakeAtClack) { this._shake(c, c._shkAmp); c._shkAmp = 0; }
     } else {
       c._lid = 'spring'; c._fold = false; c._hopAt = -1; c._openAt = -1;
       if (c.open < 0.05 && c._sw < 0) { c._sw = 0; c._swAmp = 0.5 * cfg.swellAmp; }   // the hinted globe swells a little
@@ -1179,6 +1189,7 @@
     c._fold = false; c._omax = 0;
     this._emit({ type: 'clack', id: c.id, v: v });
     this._squashKick(c, cfg.squashBack);
+    if (c._shkAmp > 0) { var a = c._shkAmp; c._shkAmp = 0; this._shake(c, a); return; }   // the doors slam: the hatch wobbles
     c.vswing += -rockDir(c) * (c._clackKick !== undefined ? c._clackKick : cfg.swingKickBack);
   };
   /** Starts the shake of globe c (DESIGN §1.1): rock velocity dir·amp·ω (dir = −rockDir: the other way than the settle), the
@@ -1754,8 +1765,16 @@
     if (c._cheerT >= 0) {
       c._cheerT -= h;
       if (c._cheerT < 0) {
-        c._cheerT = -1; c._dip = cfg.cheerDipTime; c._bub = false;
+        c._cheerT = -1; c._dip = cfg.cheerDipTime; c._bub = false; c._clapN = 1; c._clapT = cfg.cheerClapGap;
         this._launch(c, cfg.hopSmall, cfg.airSmall, cfg.swingCheer, 1, 'cheer', 0.5 * cfg.squashOver, false);
+      }
+    }
+    // the next clap of the cheer wave
+    if (c._clapT >= 0 && c._clapN > 0) {
+      c._clapT -= h;
+      if (c._clapT < 0) {
+        if (c._clapN < cfg.cheerClaps) { c._clapN++; c._dip = cfg.cheerDipTime; c._clapT = cfg.cheerClapGap; }
+        else { c._clapN = 0; c._clapT = -1; }
       }
     }
     // the bloom's hop starts at the stretch of the swell
@@ -1794,16 +1813,23 @@
     } else {
       var dip = c._dip > 0, tgt = dip ? cfg.cheerDip : c.openT;
       w = dip ? cfg.cheerOmega : cfg.openOmega; z = cfg.openZeta;
-      if (dip) c._dip = Math.max(0, c._dip - h);
+      if (dip) {
+        c._dip = Math.max(0, c._dip - h);
+        // the first clap flies open again: a straw spray (the dip may stay above bubblesAt, so it is sent here)
+        if (c._dip === 0 && !c._bub && c._clapN === 1 && c.openT === 1) {
+          c._bub = true;
+          this._emit({ type: 'bubbles', id: c.id, x: c.px, y: c.py - cfg.bubblesDy * c.h, kind: 'straw', pollen: true });
+        }
+      }
       c._ov += (w * w * (tgt - c.open) - 2 * z * w * c._ov) * h;
       c.open += c._ov * h;
       if (c.open > cfg.openMax) { c.open = cfg.openMax; if (c._ov > 0) c._ov = -c._ov * cfg.openStopBounce; }
       if (c.open < 0) { c.open = 0; if (c._ov < 0) c._ov = 0; }
       if (c.open > (c._omax || 0)) c._omax = c.open;
-      // glitter puffs out of the centre when the snow first passes half-open on the way up
+      // straw bits + sparkles spray out of the nook when the doors first pass half-open on the way up
       if (!c._bub && c.openT === 1 && c._popen < cfg.bubblesAt && c.open >= cfg.bubblesAt) {
         c._bub = true;
-        this._emit({ type: 'bubbles', id: c.id, x: c.px, y: c.py - cfg.bubblesDy * c.h, kind: 'glitter', pollen: true });
+        this._emit({ type: 'bubbles', id: c.id, x: c.px, y: c.py - cfg.bubblesDy * c.h, kind: 'straw', pollen: true });
       }
     }
     // droop (mismatch): snow sag (spring to _droopT, 0..1)

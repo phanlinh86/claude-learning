@@ -1,4 +1,4 @@
-/* Toto's Snow Globes — FD.Voice: Toto the little kitten in her knitted beanie talks (Web Speech TTS) and
+/* Toto's Barn Doors — FD.Voice: Toto the baby elephant in his straw farmer hat talks (Web Speech TTS) and
  * listens (SpeechRecognition).
  *
  *   FD.Voice.init({ lang, enabled })      call once at boot (safe without speechSynthesis)
@@ -41,13 +41,13 @@
     'superstar', 'trinoids', 'whisper', 'wobble', 'zarvox', 'fred', 'junior', 'ralph', 'kathy', 'grandma', 'grandpa',
     'eddy', 'flo', 'reed', 'rocko', 'sandy', 'shelley', 'deranged', 'hysterical', 'pipe organ'];
 
-  // Toto is a little kitten girl, cheerful and bright: pitch 1.25 sounds like a small child without turning into a
+  // Toto is a baby elephant boy, cheerful and bright: pitch 1.25 sounds like a small child without turning into a
   // cartoon squeak (above ~1.3 iOS voices get squeaky and Samantha / Linh start to sound synthetic; 1.2 already
   // reads as a young child, 1.25 adds a smile), and an unhurried rate 0.9 so a 3–5-year-old can follow; below ~0.85
   // Vietnamese tones get smeared (Linh drags the hỏi/ngã contours).
   var RATE = 0.9, PITCH = 1.25, MAXQ = 2, STALE_MS = 5000;
   // The helper is "Toto" on screen in both languages. "Toto" is a well-known nickname in Vietnam too (bé Toto): every
-  // vi-VN voice (Linh, Google Tiếng Việt) reads it naturally ("Diu-ki"), and English voices say "you-kee" — so the
+  // vi-VN voice (Linh, Google Tiếng Việt) reads it naturally ("Tô-tô"), and English voices say "toe-toe" — so the
   // spoken text is NOT respelled in either language.
   var NAME_SPOKEN = {};          // no respelling (kept as a hook: { lang: [regex, replacement] })
 

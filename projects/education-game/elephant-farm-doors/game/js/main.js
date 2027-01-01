@@ -1,4 +1,4 @@
-/* FD main (Toto's Snow Globes) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
+/* FD main (Toto's Barn Doors) — boots the game, sizes the canvas for any phone/tablet shape, runs the loop and turns
  * world events into voice, sound, effects and UI. */
 (function (FD) {
   'use strict';

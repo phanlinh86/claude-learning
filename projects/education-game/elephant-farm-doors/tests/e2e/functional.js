@@ -240,7 +240,7 @@ async function gBoot() {
     const st = await c.page.evaluate(() => ({ mode: FD.debug.mode, title: !document.getElementById('scrTitle').classList.contains('hidden'),
       loading: !document.getElementById('loading').classList.contains('hidden'), logo: document.querySelector('.logo').textContent.trim(),
       play: document.getElementById('btnPlay').getBoundingClientRect().toJSON(), W: FD.debug.getState().W, H: FD.debug.getState().H, sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight, ih: innerHeight }));
-    check(`boot/${d.name}: title shown, loader gone, logo "Toto's Snow Globes"`, st.mode === 'title' && st.title && !st.loading && /Toto/.test(st.logo) && /Snow Globes/.test(st.logo) && !themeWord(st.logo), st);
+    check(`boot/${d.name}: title shown, loader gone, logo "Toto's Barn Doors"`, st.mode === 'title' && st.title && !st.loading && /Toto/.test(st.logo) && /Barn Doors/.test(st.logo) && !themeWord(st.logo), st);
     check(`boot/${d.name}: play button on screen & ≥ 60 px`, st.play.width >= 60 && st.play.left >= 0 && st.play.right <= d.viewport.width && st.play.bottom <= d.viewport.height, st.play);
     check(`boot/${d.name}: logical short side 720`, Math.min(st.W, st.H) === 720, { W: st.W, H: st.H });
     check(`boot/${d.name}: no page scroll`, st.sw <= st.iw + 1 && st.sh <= st.ih + 1, st);
@@ -265,18 +265,18 @@ async function gLang() {
     title: document.title, lang: document.documentElement.lang, on: [...document.querySelectorAll('#scrTitle [data-lang]')].filter(b => b.classList.contains('on')).map(b => b.dataset.lang),
     tag: document.getElementById('tagline').textContent, age: document.getElementById('titleAge').textContent, gear: (document.querySelector('.gear-tip') || {}).textContent }));
   const a = await read();
-  check('lang: default EN title / logo / document.title', a.lang === 'en' && /^Toto['’]s$/.test(a.l1.trim()) && /Snow Globes/.test(a.l2) && /Toto/.test(a.title) && a.on.join() === 'en', a);
+  check('lang: default EN title / logo / document.title', a.lang === 'en' && /^Toto['’]s$/.test(a.l1.trim()) && /Barn Doors/.test(a.l2) && /Toto/.test(a.title) && a.on.join() === 'en', a);
   check('lang: EN tagline clean', !badText(a.tag), a.tag);
   const n0 = await voiceN(c.page);
   await tapEl(c, '#scrTitle [data-lang="vi"]');
   const b = await read();
-  check('lang: VI chip → "Mèo Toto" / "Tìm Đôi Quả Cầu Tuyết", document.title, html lang', b.lang === 'vi' && b.l1 === 'Mèo Toto' && /Tìm Đôi Quả Cầu Tuyết/.test(b.l2) && /Mèo Toto/.test(b.title) && !themeWord(b.l1 + ' ' + b.l2 + ' ' + b.title) && b.lang === 'vi' && b.on.join() === 'vi', b);
+  check('lang: VI chip → "Voi Toto" / "Tìm Đôi Cửa Nhà Kho", document.title, html lang', b.lang === 'vi' && b.l1 === 'Voi Toto' && /Tìm Đôi Cửa Nhà Kho/.test(b.l2) && /Voi Toto/.test(b.title) && !themeWord(b.l1 + ' ' + b.l2 + ' ' + b.title) && b.lang === 'vi' && b.on.join() === 'vi', b);
   check('lang: VI tagline / age / gear tip translated', !badText(b.tag) && VI_RE.test(b.tag) && /Tuổi|tuổi/.test(b.age) && b.gear !== a.gear, b);
   const vl = (await voiceSince(c.page, n0)).slice(-1)[0];
   check('lang: switching says a welcome line in VI', vl && vl.lang === 'vi' && !badText(vl.text) && VI_RE.test(vl.text), vl);
   await c.page.reload(); await waitTitle(c.page);
   const r = await read();
-  check('lang: VI choice persists across reload (fd:settings)', r.lang === 'vi' && r.l1 === 'Mèo Toto', r);
+  check('lang: VI choice persists across reload (fd:settings)', r.lang === 'vi' && r.l1 === 'Voi Toto', r);
   await tapEl(c, '#scrTitle [data-lang="en"]');
   const e = await read();
   check('lang: back to EN', e.lang === 'en' && /Toto/.test(e.title) && !themeWord(e.title), e);
@@ -358,7 +358,7 @@ async function gFlags() {
   const ctx = await newCtx();
   const c = await open(DEV.iphoneP, 'mute=1&lang=vi&age=6&speed=2&seed=9&level=1', { ctx });
   const t1 = await c.page.evaluate(() => ({ l1: document.getElementById('logo1').textContent, age: document.getElementById('titleAge').textContent, ls: localStorage.getItem('fd:settings') }));
-  check('flags: ?lang=vi&age=6 applied for the session', t1.l1 === 'Mèo Toto' && /6/.test(t1.age), t1);
+  check('flags: ?lang=vi&age=6 applied for the session', t1.l1 === 'Voi Toto' && /6/.test(t1.age), t1);
   check('flags: nothing saved just by loading with flags', t1.ls == null, t1.ls);
   await openSettingsByHold(c);
   await tapEl(c, '#scrSettings label.toggle:has(#optSfx)');

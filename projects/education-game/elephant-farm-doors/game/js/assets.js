@@ -1,4 +1,4 @@
-/* FD.Assets (Toto's Snow Globes) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
+/* FD.Assets (Toto's Barn Doors) — loads the SVG art and keeps pre-rasterized copies so drawing stays fast on phones.
  * sprite(name, px) returns a canvas whose longest side is ≥ px device pixels (rounded up to a size
  * bucket, so a handful of bitmaps serve every zoom level). */
 (function (FD) {
@@ -10,15 +10,15 @@
   ['toto_title', 'ptero', 'ptero_flap', 'ptero_baby', 'ptero_baby_flap', 'trike', 'trike_hop', 'dragonfly'].forEach(f => { files[f] = D + 'characters/' + f + '.svg'; });
   const ANIMALS = ['dog', 'cat', 'bird', 'fish', 'bee', 'rabbit', 'duck', 'hen', 'spider'];
   const HOMES = ['kennel', 'basket', 'nest', 'bowl', 'hive', 'hutch', 'pond', 'coop', 'web'];
-  const SEA = ['bear', 'penguin', 'whale', 'owl'];   // arctic friends (fish, bird are in ANIMALS)
-  const SEA_HOMES = ['tree', 'cave', 'iceberg', 'sea', 'lake'];   // arctic homes (nest is in HOMES)
+  const SEA = ['cow', 'pig', 'bear', 'owl'];   // farm friends cow/pig (hen, duck, dog, rabbit are in ANIMALS); bear/owl for letter words
+  const SEA_HOMES = ['barn', 'mud', 'tree', 'cave'];   // farm homes barn/mud (coop, pond, kennel, hutch are in HOMES)
   ANIMALS.concat(SEA).forEach(a => { files['animal_' + a] = D + 'items/animal_' + a + '.svg'; });
   SEA_HOMES.forEach(f => { files['home_' + f] = D + 'items/home_' + f + '.svg'; });
   HOMES.forEach(f => { files['home_' + f] = D + 'items/home_' + f + '.svg'; });
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
   ['sunny', 'breezy', 'rain', 'rainbow'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
   ['sun', 'moon', 'cloud1', 'cloud2', 'cloud3', 'log', 'rainbow'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });
-  ['petal_a', 'petal_b', 'leaf_a', 'leaf_b', 'pollen', 'snow', 'dragonfly_s', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'bubble', 'plankton', 'firefly', 'rain', 'drip', 'mist', 'dew', 'drift', 'glint', 'flake']
+  ['petal_a', 'petal_b', 'leaf_a', 'leaf_b', 'pollen', 'snow', 'dragonfly_s', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'bubble', 'plankton', 'firefly', 'rain', 'drip', 'mist', 'dew', 'drift', 'glint', 'flake', 'straw', 'leaf', 'petal']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 
   function loadImage(src) {

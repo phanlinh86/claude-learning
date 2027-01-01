@@ -1,58 +1,65 @@
-// FD.DoorArt — code-drawn SNOW GLOBES for Toto's Snow Globes (character artist B): a round glass dome on a chunky honey-wood
-// base with a cream knitted band; closed = a blizzard behind frosted glass (identical on every globe), open = clear glass, the
-// snow settled in a soft drift and the picture inside. Also the carved ICE WALL (ice blocks, one snowy ledge per row with
-// icicles, a fluffy snow cornice), growing ice crystals (drawFern), twirling glitter snowflakes (drawButterfly), colour things
-// (mitten, hat, sled, ball, boot, kite), a knitted-flag + snowflake cheer bunting and the star.
+// FD.DoorArt — code-drawn BARN HATCHES for Toto's Barn Doors (character artist B): a cream-white painted window frame with a
+// peaked drip cap and two soft-red swing doors (cream X-braces, brass knobs, a little latch bar) standing on the sill of a big red
+// barn wall; open = the doors swing outward (foreshortened, the paler plank back shows past 90°) and show a cosy hay nook with a
+// lamp glow and the picture. Also the BARN WALL (planks, one cream sill per row with a daisy flower box, a shingle roof band with a
+// round hay-loft vent and a little rooster vane), growing sunflowers (drawFern), butterflies in the pair colour (drawButterfly),
+// colour things (tractor, bucket, boot, ball, kite, watering can), a gingham bunting and the star.
 // Contract: docs/DESIGN.md §1, §1.1, §3, §5. Classic script; safe to require() in node: document / canvases are only touched
 // lazily inside draw calls (no canvas → everything is painted directly, uncached).
 //
 // Everything is drawn CENTRED at (0,0) in the current transform unless stated:
-//   drawLeaf(ctx, w, h, face, open, opt)   (aliases drawGlobe, drawFlower, drawBud, drawCard, drawClam, drawPod, drawStone) a snow
-//                                          globe in its w × h box, its BOTTOM at y = +h/2 (it stands on the ledge). DESIGN §1:
-//                                          dome centre (0, −0.10·h), R = 0.38·w; base = bottom 0.24·h, 0.74·w wide. open 0 =
-//                                          blizzard (frost α 0.92 + ≈ 26 swirling flakes, picture hidden, identical for every
-//                                          face), 1 = clear (drift in the bottom 18 % of the dome, a few last flakes, shine).
-//                                          Between: the frost wipes away from the TOP (edge y = −R + 2R·open, soft 0.2R), the
-//                                          flakes fall toward the drift (height ∝ 1 − open), the face fades in from FACE_OPEN
-//                                          0.45 (alpha (open − 0.45)/0.35). open > 1 (≤ 1.12): the drift puffs up a little.
-//   drawFace(ctx, w, h, face, opt)          the face alone on a frosty ice tile (Talk time, title); opt.plain → no tile
-//   drawTree(ctx, rect, tree, opt)          (aliases drawIceWall, drawJungleTree, drawReef, drawShop, drawStation, drawSite) NOT
-//                                          centred: the ICE WALL in rect = layout.grid.building {x, y, w, h, roofH, pad, rows:[{y
-//                                          (= globe bottoms = ledge top), x0, x1, pods?:[x…]}], cw?, pods?}: carved ice blocks,
-//                                          one snowy ledge per row with its flat TOP at row.y + icicles under it, a snow cornice
-//                                          in the roofH band above rect.y, a snow bank at the foot. No text.
-//   drawFiddlehead(ctx, size, colour, b, t) (aliases drawCrystal, drawAnemone, drawLollipop) an ice crystal growing from the ledge:
-//                                          base (0,0) = the ledge top, grows UP on a short icy stalk; b 0..1.2; arm tips tinted
-//                                          with the pair colour (light), the centre gem in the pair colour, a white glint
+//   drawLeaf(ctx, w, h, face, open, opt)   (aliases drawHatch, drawDoor, drawGlobe, drawFlower, drawBud, drawCard, drawClam,
+//                                          drawPod, drawStone) a barn hatch in its w × h box, its BOTTOM at y = +h/2 (it stands on
+//                                          the sill). DESIGN §1: frame 0.86·w × 0.84·h (r 0.08·w) + a drip cap on top; two doors
+//                                          (half the opening each) hinged at x = ±0.38·w. open 0 = shut (latch bar across,
+//                                          identical for every face), the doors swing OUTWARD by θ = open · 115° (visible width
+//                                          = half·|cos θ|, a little perspective: the free edge grows taller as it comes toward us;
+//                                          past 90° the pale plank back shows and the door lies beside the frame: at open 1.12 it
+//                                          reaches 0.62·w from the centre, i.e. ≤ 0.12·w past the box — inside the ≥ 18 px gap).
+//                                          The latch lifts over open 0 → 0.15. The face fades in from FACE_OPEN 0.35 (alpha
+//                                          (open − 0.35)/0.35) in the hay nook (#FFF6DE → #F3DFAE, straw, lamp glow).
+//   drawFace(ctx, w, h, face, opt)          the face alone on a cream wooden tile (Talk time, title); opt.plain → no tile
+//   drawTree(ctx, rect, tree, opt)          (aliases drawBarn, drawBarnWall, drawIceWall, drawJungleTree, drawReef, drawShop,
+//                                          drawStation, drawSite) NOT centred: the BARN WALL in rect = layout.grid.building {x, y,
+//                                          w, h, roofH, pad, rows:[{y (= hatch bottoms = sill top), x0, x1, pods?:[x…]}], cw?,
+//                                          pods?}: vertical red planks, cream corner trim, one cream sill per row with its flat TOP
+//                                          at row.y and a daisy flower box under it, a shingle roof band (roofH) above rect.y with
+//                                          a round hay-loft vent and a tiny rooster vane, a stone footing + grass at the foot.
+//                                          No text.
+//   drawFiddlehead(ctx, size, colour, b, t) (aliases drawSunflower, drawCrystal, drawAnemone, drawLollipop) a sunflower growing
+//                                          from the sill: base (0,0) = the sill top, grows UP; b 0..1.2 (stalk, leaves, bud, then
+//                                          the gold head opens; b > 1 pops); the brown centre has a tiny ring in the pair colour
 //   drawFern(ctx, x, y, size, b, mood, colour, t)  (alias drawSprout) = drawFiddlehead at (x, y)
-//   drawPad(ctx, x, y, w, opt)              a soft blue contact shadow in the snow under a globe of width w (opt.light)
-//   drawThing(ctx, obj, colorKey, size)     mitten | hat | sled | ball | boot | kite (+ the old butterfly, bird, umbrella, boat,
-//                                          fish, shell, starfish, bucket, balloon, flower, cup as fallbacks), fits size × size
-//   drawButterfly(ctx, colorKey, size, ph)  (aliases drawSnowflake, drawPearl, drawBubble, drawSweet, drawSparkle, drawDragonfly)
-//                                          a glittering six-armed snowflake with a soft glow, arms tinted with the colour (light),
-//                                          ink outline; ph = spin (radians of the renderer's flap clock: it turns ≈ 0.12·ph)
-//   drawGarland(ctx, x0, y0, x1, y1, t)     absolute coords; a yarn bunting of little knitted flags + snowflakes, swaying with t
+//   drawPad(ctx, x, y, w, opt)              a soft warm contact shadow on the sill under a hatch of width w (opt.light)
+//   drawThing(ctx, obj, colorKey, size)     tractor | bucket | boot | ball | kite | can (watering can) (+ the old mitten, hat, sled,
+//                                          butterfly, bird, umbrella, boat, fish, shell, starfish, balloon, flower, cup as
+//                                          fallbacks), fits size × size, ink outline #3A3340
+//   drawButterfly(ctx, colorKey, size, ph)  (aliases drawFlutter, drawSnowflake, drawPearl, drawBubble, drawSweet, drawSparkle,
+//                                          drawDragonfly) a butterfly, wings in the pair colour (+ light tint), ink outline, dark
+//                                          body; ph = the renderer's flap clock (wing beat ≈ |cos(ph/2)|)
+//   drawGarland(ctx, x0, y0, x1, y1, t)     absolute coords; a twine bunting of little gingham flags + daisies, swaying with t
 //   drawStar(ctx, size, text, opt)          as Gigi
-//   geometry(w, h)                          the globe's parts in local coords: {C, R, dome, base, drift, face, fern…}
-//   lidTop(w, h, open)                      (alias flowerTop, globeTop) the screen y of the dome top (constant)
-//   vineY(row, x, t, i, sway)               (aliases ledgeY, shelfY, branchY) the globe bottoms of the row = ledge top = row.y
-//   railY(row, cw)                          the ledge top = row.y
+//   geometry(w, h)                          the hatch's parts in local coords: {frame, opening, doors, face, straw, fern…}
+//   lidTop(w, h, open)                      (aliases flowerTop, globeTop, hatchTop) the y of the drip-cap peak (constant)
+//   vineY(row, x, t, i, sway)               (aliases sillY, ledgeY, shelfY, branchY) the hatch bottoms of the row = sill top = row.y
+//   railY(row, cw)                          the sill top = row.y
 //
-// drawLeaf opt: { light 0..1 (match: warm gold halo + sparkles + a warm wash in the glass), glow 0..1 (hint: soft white-mint halo
-//   + mint rim), droop 0..1 (mismatch: frost creeps back from the rim ≤ 0.35R, cool tint, the picture shrinks ≤ 6 %), grow 0..1.2
-//   (pop-up scale about the bottom centre; default 1 — leave it unset when the renderer scales itself), bloom 0..1.2 (the ice
-//   crystal, unless noFern), squash 0..1 (anchored at the bottom), bounce px (the picture hops), wiggle rad (the whole globe
-//   shivers about its bottom centre), sprite(name, x, y, size), night 0..1 (a gentle cool veil), mood/season 0..3 (sunny,
-//   breezy, rain = slightly cooler glass, rainbow = a pastel glint in the shine), fern (crystal colour), noFern, t (s: flakes,
-//   sparkles), seed (flake pattern), alpha, lift 0..1 (the contact shadow shrinks), shadow:false }. axis / fdir are ignored.
+// drawLeaf opt: { light 0..1 (match: warm gold halo + sparkles + a warm wash in the nook + a gold rim), glow 0..1 (hint: soft mint
+//   halo + mint rim round the frame), droop 0..1 (mismatch: the doors sag ≤ 0.25 of open back toward shut, a cool grey tint
+//   ≤ 0.15 over the nook, the picture shrinks ≤ 6 %), grow 0..1.2 (pop-up scale about the bottom centre; default 1 — leave it unset
+//   when the renderer scales itself), bloom 0..1.2 (the sunflower, unless noFern), squash 0..1 (anchored at the bottom), bounce px
+//   (the picture hops), wiggle rad (the whole hatch shivers about its bottom centre), sprite(name, x, y, size), night 0..1 (a cool
+//   veil), mood/season 0..3 (sunny = a glint on the knobs, breezy, rain = raindrops on the doors + a cooler nook, rainbow = a pastel
+//   glint), fern (sunflower ring colour), noFern, t (s: sparkles, lamp flicker), seed, alpha, lift 0..1 (the contact shadow shrinks),
+//   shadow:false }. axis / fdir are ignored.
 // face: { kind:'color'|'shape'|'dots'|'number'|'letter'|'text'|'animal'|'home'|'food'|'parity', value, color?, obj?, shape?,
-//         sprite?, text?, n?, scale?, parity?:'odd'|'even' (a blue / orange ring round the picture in the dome) }
-// drawTree tree: the world's w.building. bark / frame / rock (+Dark) only TINT the calm ice (8 %); ledge / rail / moss tint the
-//   ledge's ice slab a touch; flag → one soft flag on the cornice; kind 'blocks' (brick courses) | 'glacier' (big uneven slabs) |
-//   'igloo' (rounded blocks) (old kinds kapok / fig / palm / block / stack / spire / quarry / mesa / cliff map to these). opt: {
-//   mood / season 0..3, light 0..1 (cheer glow), night 0..1 (cool veil), t (glints) }.
-// Bitmaps cached per (key, size bucket of 2 px, device scale): face contents, the globe base, the glass back / front, the whole
-// closed globe (per mood) and walls (≤ 4). Flakes, the frost edge, the drift, halos and sparkles are drawn live.
+//         sprite?, text?, n?, scale?, parity?:'odd'|'even' (a blue / orange ring round the picture in the nook) }
+// drawTree tree: the world's w.building. bark / frame / rock / ice (+Dark) only TINT the barn red (8 %); ledge / rail / moss tint
+//   the sills a touch; flag → one soft pennant on the roof; kind 'planks' (narrow boards) | 'boards' (board-and-batten) | 'wide'
+//   (wide boards) (old kinds blocks / glacier / igloo / kapok / fig / palm / quarry / mesa / cliff … map to these). opt: { mood /
+//   season 0..3, light 0..1 (cheer glow), night 0..1 (cool veil), t (glints) }.
+// Bitmaps cached per (key, size bucket of 2 px, device scale): face contents, the hay nook, the frame, the whole shut hatch (per
+// mood) and walls (≤ 4). The swinging doors, the latch, halos and sparkles are drawn live.
 (function (FD) {
   'use strict';
 
@@ -62,61 +69,68 @@
     green: ['#4CC26B', '#2A8343'], orange: ['#FF9A2E', '#C4650C'], purple: ['#9B6BE0', '#6840A8'],
     pink: ['#FF8FC0', '#C9558A']
   };
-  var INKC = '#2E3A4A';   // outlines: deep slate-ink (never pure black), DESIGN §3
+  var INKC = '#3A3340';   // outlines: warm deep ink (never pure black), DESIGN §3
   var FOREST = INKC, SEAINK = INKC, COCOA = INKC, NAVY = INKC;   // old names
-  // the snow globe (DESIGN §1)
-  var GLOBE = { frost: '#EEF6FB', frostA: 0.92, in0: '#F4FAFE', in1: '#DCEBF5', rim: '#9FC3D8', shine: '#FFFFFF', flake: '#FFFFFF',
-    flakeLine: '#A9C4D8', drift: '#FFFFFF', driftShade: '#D3E3EE', driftLine: '#9FBFD4', ring: '#E3EFF7', line: INKC };
-  var BASE = { wood: '#C9925E', shade: '#A8744A', light: '#E2B47E', band: '#F4E9D6', stitch: '#D9C8AE', bandShade: '#E6D7BF', line: INKC };
-  // the ice wall (DESIGN §1, §3)
-  var ICE = { ice: '#DCEEF6', shade: '#B8D6E6', light: '#F4FBFF', line: '#A9C9DB', deep: '#7FA8C2', glacier: '#A9CDE0' };
-  var SNOWC = { snow: '#FFFFFF', under: '#CFE1EC', shade: '#DCE9F2', fill: '#FBFDFF' };
+  // the hatch (DESIGN §1): cream frame, soft barn-red doors (duller / browner than answer red), cream braces, brass knobs
+  var HATCH = { frame: '#F6EEDC', frameShade: '#DCCFB4', frameLight: '#FFFBF2', door: '#C8574A', doorShade: '#A9463C', doorLight: '#DC7466',
+    back: '#E8B8A8', backShade: '#D29C8C', backLight: '#F2CDBF', brace: '#F6EEDC', braceShade: '#DCCFB4',
+    brass: '#E2B45A', brassDark: '#A47A2C', brassLight: '#F7DE9E', line: INKC };
+  // the hay nook inside
+  var NOOK = { in0: '#FFF6DE', in1: '#F3DFAE', lamp: '#FFF2C0', plank: '#E6CF9C', straw: '#E9C978', strawDark: '#C49A46', strawLight: '#F7E4A4',
+    lit: '#FFF3D2', shadow: '#8C5A3C', cool: '#9FAFBC' };
+  // the barn wall (DESIGN §1, §3)
+  var BARN = { red: '#C25A4C', plank: '#A34A3F', light: '#D4715F', sill: '#F3EAD6', sillShade: '#DCCFB4', under: '#8C5A44',
+    roof: '#6E5A52', roofDark: '#56463F', roofLight: '#857069', fascia: '#F6EEDC', box: '#A9775A', boxDark: '#85583F', boxLight: '#C08E70',
+    trim: '#F6EEDC', trimShade: '#DCCFB4', stone: '#BBAE9E', stoneDark: '#968A7A', stoneLight: '#D3C8B8' };
+  var LEAFC = { base: '#8FB573', dark: '#5E8A4A', light: '#B9D49C' };   // sage leaves / stalks / grass (never answer green)
+  var DAISY = { petal: '#FFFDF6', centre: '#EFCF72', line: '#B8A88E' };   // the flower-box daisies (white / cream, no answer colour)
+  var SUN = { petal: '#F6C445', petalShade: '#DDA32E', petalLight: '#FBDC86', centre: '#8A5A3A', centreDark: '#5E3A24', centreLight: '#A8764E' };
   var CREAM = '#FFF4E2';
-  // old names (tests / shared code): the "card" outside = the globe, its inside / panel = the clear glass
-  var FLOWER = { base: GLOBE.frost, rib: GLOBE.in1, shade: GLOBE.in1, light: GLOBE.in0, line: INKC, deep: ICE.deep, tip: GLOBE.in1,
-    inner: GLOBE.in0, disc: GLOBE.in0, wood: BASE.wood, band: BASE.band, icing: GLOBE.frost, paper: GLOBE.in0, mint: '#DDF8F4', trim: BASE.wood };
+  // old names (tests / shared code): the "card" outside = the hatch doors, its inside / panel = the hay nook
+  var GLOBE = { frost: HATCH.door, in0: NOOK.in0, in1: NOOK.in1, rim: HATCH.frameShade, line: INKC, shine: '#FFFFFF' };
+  var BASE = { wood: HATCH.frame, shade: HATCH.frameShade, light: HATCH.frameLight, band: HATCH.brace, line: INKC };
+  var FLOWER = { base: HATCH.door, rib: HATCH.doorShade, shade: HATCH.doorShade, light: HATCH.doorLight, line: INKC, deep: HATCH.doorShade, tip: HATCH.doorLight,
+    inner: NOOK.in0, disc: NOOK.in0, wood: HATCH.frame, band: HATCH.brace, icing: HATCH.frame, paper: NOOK.in0, mint: '#DDF8F4', trim: HATCH.frame };
   var CLAM = FLOWER, CARD = FLOWER, HULL = FLOWER, STONE = FLOWER;
   var PET = FLOWER, CUP = BASE;
-  var PORT = { fill: GLOBE.in0, fill2: GLOBE.in1, rim: GLOBE.rim, line: GLOBE.rim, deep: ICE.deep, hi: '#FFFFFF', lit: '#FFF3D2' };
+  var PORT = { fill: NOOK.in0, fill2: NOOK.in1, rim: HATCH.frameShade, line: HATCH.frameShade, deep: NOOK.strawDark, hi: '#FFFFFF', lit: NOOK.lit };
   var DISC = PORT, GEODE = PORT, UNDER = PORT;
   var GOLDGLOW = '#FFE08A', AMBER = GOLDGLOW, HINT = '#E4FAF2', HINTRIM = '#4FC7A6';
-  // the ice crystal (never answer blue: pale glacier ice; the tips take the pair colour)
-  var CRYSTAL = { base: '#CFE6F2', dark: '#7FA8C2', light: '#F4FBFF' };
-  var FERN = CRYSTAL, STICK = CRYSTAL;
+  var FERN = SUN, CRYSTAL = SUN, STICK = SUN;
   var SPROUT_STAR = { base: '#FFE08A', dark: '#C98F1C', light: '#FFF3C4' };
-  var STEM = { base: '#739F5E', dark: '#4F7A42' };   // old flower-thing stems
+  var STEM = { base: LEAFC.base, dark: LEAFC.dark };
   var GOLD = AMBER;
-  var INK = { ink: INKC, soft: '#C9DCE8' };
+  var INK = { ink: INKC, soft: '#E6D9C2' };
   var FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif';
   var SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'rect'];
-  var THINGS = ['mitten', 'hat', 'sled', 'ball', 'boot', 'kite'];
-  var OLD_THINGS = ['butterfly', 'bird', 'umbrella', 'boat', 'fish', 'shell', 'starfish', 'bucket', 'balloon', 'flower', 'cup'];
-  var DOT_COLORS = ['red', 'blue', 'purple', 'orange', 'red'];   // count dots by n (never yellow / green / pink on the pale glass)
-  // ice tints keyed by the wall kind [base, dark]; the wall never goes louder than these
-  var ICES = { ice: ['#DCEEF6', '#B8D6E6'], blocks: ['#DCEEF6', '#B8D6E6'], glacier: ['#D6ECF4', '#AFCFE2'], igloo: ['#E2F0F6', '#BED8E6'] };
-  var BARKS = ICES, ROCKS = ICES, GINGERS = ICES, STEELS = ICES;   // old names
-  var LEDGE = { base: ICE.glacier, top: SNOWC.snow, dark: ICE.deep, under: SNOWC.under, snow: SNOWC.snow, icicle: '#E8F5FB', icicleShade: '#A9CDE0' };
-  var WAFER = LEDGE, BRANCH = LEDGE;
-  var SAND = { base: '#C9B08A', dark: '#A68E6A', light: '#DCC8A6' };   // the old bucket thing
-  var EARTH = { base: SNOWC.fill, dark: SNOWC.shade, light: '#FFFFFF' };   // the snow bank at the foot
-  var PINES = ['#8FB3A8', '#7FA39A', '#9DBDB2'], PINE_DARK = '#5F8379';   // tiny snow pines on the cornice (calm, never answer green)
+  var THINGS = ['tractor', 'bucket', 'boot', 'ball', 'kite', 'can'];
+  var OLD_THINGS = ['mitten', 'hat', 'sled', 'butterfly', 'bird', 'umbrella', 'boat', 'fish', 'shell', 'starfish', 'balloon', 'flower', 'cup'];
+  var DOT_COLORS = ['red', 'blue', 'purple', 'orange', 'red'];   // count dots by n (never yellow / green / pink on the warm nook)
+  // barn reds keyed by the wall kind [base, plank line]; the wall never goes louder than these
+  var BARNS = { planks: ['#C25A4C', '#A34A3F'], boards: ['#BE5C4E', '#9F4A40'], wide: ['#C4584A', '#A4473D'] };
+  var ICES = BARNS, BARKS = BARNS, ROCKS = BARNS, GINGERS = BARNS, STEELS = BARNS;   // old names
+  var LEDGE = { base: BARN.sill, top: BARN.sill, dark: BARN.under, under: BARN.under, box: BARN.box };
+  var WAFER = LEDGE, BRANCH = LEDGE, SILL = LEDGE;
+  var SAND = { base: '#C9B08A', dark: '#A68E6A', light: '#DCC8A6' };
+  var EARTH = { base: BARN.stone, dark: BARN.stoneDark, light: BARN.stoneLight };   // the stone footing
+  var PINES = [LEAFC.base, LEAFC.dark, LEAFC.light], PINE_DARK = LEAFC.dark;   // old names: the grass / leaves
   var CREST = PINES, CREST_DARK = [PINE_DARK, PINE_DARK, PINE_DARK];
-  // knitted flags (pastel, much calmer than the answers) for the bunting and the cornice flag
-  var FLAGS = ['#BFDCDA', '#F4E9D6', '#EFCFD3', '#DCD3EC', '#F3E3B8', '#CFE3F0'];
+  // gingham flags (muted cream / sage / butter / rose / sky, far calmer than the answers) for the bunting and the roof pennant
+  var FLAGS = ['#F4E6C8', '#C9DDB4', '#F3E2A6', '#EBCFC6', '#D3E2E6'];
   var BLOSSOM = FLAGS, BUNTING = FLAGS;
-  var KINDS = ['blocks', 'glacier', 'igloo'];
-  var KIND_ALIAS = { kapok: 'blocks', fig: 'glacier', palm: 'igloo', block: 'blocks', stack: 'glacier', spire: 'igloo', mesa: 'blocks', quarry: 'glacier',
-    cliff: 'igloo', lattice: 'blocks', modules: 'glacier', mast: 'igloo' };
+  var KINDS = ['planks', 'boards', 'wide'];
+  var KIND_ALIAS = { blocks: 'planks', glacier: 'boards', igloo: 'wide', kapok: 'planks', fig: 'boards', palm: 'wide', block: 'planks', stack: 'boards',
+    spire: 'wide', mesa: 'planks', quarry: 'boards', cliff: 'wide', lattice: 'planks', modules: 'boards', mast: 'wide', barn: 'planks', shed: 'boards' };
   // weathers for the wall [tint, amount]: sunny warm-bright, breezy a touch cooler, rain greyer (never dark), rainbow fresh
   var MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
-  var MOOD_TINT = [['#FFF8E8', 0.08], ['#E4EEF4', 0.1], ['#B9C6CF', 0.2], ['#F2FBFF', 0.06]];
-  var WALLS = [['#E4F4FB', '#BFE3F5'], ['#E8F2F7', '#B2DAEE'], ['#D8E2E8', '#A9BCC9'], ['#F2F7EC', '#A7DAF3']];   // sky per mood
-  var YARN = { base: '#8DBFBC', dark: '#5E8F8C' };   // the bunting's yarn (soft teal)
-  var CABLE = YARN, LIANA = YARN;
-  var WOOD = { base: BASE.wood, dark: BASE.shade, rope: YARN.base, ropeDark: YARN.dark };
-  var PADGLOW = '#CFE1EC';
-  var LIGHTS = ['#FFFFFF', '#FFF6D8', '#E4FAF2'];   // glints on the snow
-  var MOSS = SNOWC.snow, SNOW = ['#FFFFFF', '#D5E2EE'];
+  var MOOD_TINT = [['#FFF1D6', 0.06], ['#D9E0E4', 0.06], ['#8E9AA3', 0.16], ['#FFF6EA', 0.07]];
+  var WALLS = [['#E8F6E8', '#8FD0F0'], ['#EEF5E4', '#A6D8EE'], ['#D9E2DA', '#A3B8C2'], ['#F4F6E2', '#A2D8F2']];   // sky per mood (DESIGN §6)
+  var TWINE = { base: '#C9A878', dark: '#8C6E4A' };   // the bunting's twine
+  var YARN = TWINE, CABLE = TWINE, LIANA = TWINE;
+  var WOOD = { base: BARN.box, dark: BARN.boxDark, rope: TWINE.base, ropeDark: TWINE.dark };
+  var PADGLOW = '#E9D6B4';
+  var LIGHTS = ['#FFFFFF', '#FFF6D8', '#FFF0C8'];   // glints on the sills / roof
+  var MOSS = BARN.sill, SNOW = ['#FFFFFF', '#F3EAD6'];
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
   function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
@@ -238,10 +252,10 @@
   }
 
   // ================================================================ things (colour faces) — unit s, fit in s × s
-  // outline colour / width factor: yellow gets the slate ink outline (1.2×) so it pops on the pale glass (DESIGN §3)
+  // outline colour / width factor: every thing, shape and dot gets the warm ink outline (DESIGN §3); yellow a touch thicker
   var YELLOW_LINE = INKC;
-  function lineCol(c) { return c.base === PALETTE.yellow[0] ? YELLOW_LINE : c.dark; }
-  function lineK(c) { return c.base === PALETTE.yellow[0] ? 1.2 : 1; }
+  function lineCol(c) { return INKC; }
+  function lineK(c) { return c.base === PALETTE.yellow[0] ? 1.15 : 1; }
   function outline(ctx, c, s, k) { ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.4, (k || 0.045) * s) * lineK(c); ctx.strokeStyle = lineCol(c); ctx.stroke(); }
   function shine(ctx, x, y, rx, ry, rot, a) { ell(ctx, x, y, rx, ry, rot); ctx.fillStyle = 'rgba(255,255,255,' + (a || 0.75) + ')'; ctx.fill(); }
 
@@ -790,13 +804,173 @@
     shine(ctx, -0.16 * s, -0.04 * s, 0.025 * s, 0.1 * s, 0, 0.7);
   }
 
-  var THING_FN = { mitten: thingMitten, hat: thingHat, sled: thingSled, ball: thingBall, boot: thingSnowBoot, kite: thingKite,
+
+  // ---- the farm colour things (DESIGN §5): tractor, bucket, boot, ball, kite, watering can — the colour is the only cue; every
+  // one chunky, ink-outlined, readable at ≈ 60 px. Neutral parts (tyres, cab glass, metal) stay grey / pale so the answer colour
+  // is by far the biggest area.
+  var TYRE = '#4B4552', TYRE_L = '#6A6372', METAL = '#9A94A2', METAL_D = '#6E6878', GLASS = '#E4F1F2';
+  function inkLine(ctx, s, k) { ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.4, (k || 0.045) * s); ctx.strokeStyle = INKC; ctx.stroke(); }
+  function tyre(ctx, x, y, r, c, s) {   // a chunky tyre with tread knobs, a hub in the answer colour with a cream cap
+    var n = Math.max(8, Math.round(r / s * 40));
+    ctx.beginPath();
+    for (var i = 0; i < n; i++) {
+      var a0 = i / n * Math.PI * 2, a1 = (i + 0.5) / n * Math.PI * 2;
+      ctx.lineTo(x + Math.cos(a0) * r * 1.06, y + Math.sin(a0) * r * 1.06); ctx.lineTo(x + Math.cos(a1) * r * 1.06, y + Math.sin(a1) * r * 1.06);
+      ctx.lineTo(x + Math.cos(a1) * r * 0.97, y + Math.sin(a1) * r * 0.97); ctx.lineTo(x + Math.cos(a0 + Math.PI * 2 / n) * r * 0.97, y + Math.sin(a0 + Math.PI * 2 / n) * r * 0.97);
+    }
+    ctx.closePath(); ctx.fillStyle = TYRE; ctx.fill(); inkLine(ctx, s, 0.035);
+    ctx.beginPath(); ctx.arc(x, y, r * 0.86, 0, Math.PI * 2); ctx.fillStyle = TYRE; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.74, Math.PI * 1.1, Math.PI * 1.6); ctx.lineWidth = Math.max(1, 0.025 * s); ctx.strokeStyle = TYRE_L; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.56, 0, Math.PI * 2); ctx.fillStyle = c.base; ctx.fill(); inkLine(ctx, s, 0.03);
+    ctx.beginPath(); ctx.arc(x, y, r * 0.56, 0.2, 1.6); ctx.lineWidth = Math.max(1, 0.03 * s); ctx.strokeStyle = rgba(c.dark, 0.45); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.24, 0, Math.PI * 2); ctx.fillStyle = CREAM; ctx.fill(); ctx.lineWidth = Math.max(1, 0.022 * s); ctx.strokeStyle = INKC; ctx.stroke();
+    for (var k = 0; k < 5; k++) { var a = k / 5 * Math.PI * 2 - 0.3; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, Math.max(0.8, 0.045 * r), 0, Math.PI * 2); ctx.fillStyle = rgba(c.dark, 0.8); ctx.fill(); }
+    shine(ctx, x - 0.3 * r, y - 0.34 * r, 0.1 * r, 0.05 * r, -0.7, 0.75);
+  }
+  // a little farm tractor, side view facing right: big back wheel, small front wheel, a round cab and a rounded bonnet, a smoke
+  // puff from the stack. Deliberately no brand look (no green + yellow, no deer, no stripes): body = answer colour, cream hubs.
+  function thingTractor(ctx, c, s) {
+    ctx.translate(0.01 * s, 0.0);
+    // the exhaust stack + a soft puff
+    rr(ctx, 0.2 * s, -0.34 * s, 0.055 * s, 0.3 * s, 0.02 * s); ctx.fillStyle = METAL; ctx.fill(); inkLine(ctx, s, 0.03);
+    rr(ctx, 0.19 * s, -0.36 * s, 0.075 * s, 0.045 * s, 0.015 * s); ctx.fillStyle = METAL_D; ctx.fill(); inkLine(ctx, s, 0.025);
+    ctx.beginPath(); ctx.arc(0.3 * s, -0.42 * s, 0.045 * s, 0, Math.PI * 2); ctx.arc(0.36 * s, -0.445 * s, 0.035 * s, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.015 * s); ctx.strokeStyle = rgba(INKC, 0.35); ctx.stroke();
+    // the cab: a rounded box with a big window, the roof overhanging
+    function cab() { ctx.beginPath(); roundPoly(ctx, [[-0.38 * s, -0.36 * s], [-0.02 * s, -0.36 * s], [0.02 * s, 0.1 * s], [-0.38 * s, 0.1 * s]], 0.06 * s); }
+    cab(); ctx.fillStyle = c.base; ctx.fill();
+    ctx.save(); cab(); ctx.clip(); ctx.fillStyle = rgba(c.dark, 0.25); ctx.fillRect(-0.1 * s, -0.4 * s, 0.2 * s, 0.6 * s); ctx.restore();
+    cab(); inkLine(ctx, s);
+    ctx.beginPath(); roundPoly(ctx, [[-0.32 * s, -0.3 * s], [-0.07 * s, -0.3 * s], [-0.05 * s, -0.08 * s], [-0.32 * s, -0.08 * s]], 0.04 * s);
+    ctx.fillStyle = GLASS; ctx.fill(); inkLine(ctx, s, 0.03);
+    ctx.beginPath(); ctx.moveTo(-0.27 * s, -0.12 * s); ctx.lineTo(-0.17 * s, -0.27 * s); ctx.moveTo(-0.21 * s, -0.11 * s); ctx.lineTo(-0.13 * s, -0.22 * s);
+    ctx.lineWidth = Math.max(1, 0.022 * s); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+    rr(ctx, -0.43 * s, -0.43 * s, 0.46 * s, 0.085 * s, 0.035 * s); ctx.fillStyle = c.shade; ctx.fill(); inkLine(ctx, s, 0.04);
+    shine(ctx, -0.3 * s, -0.405 * s, 0.07 * s, 0.014 * s, 0, 0.7);
+    // the bonnet: rounded nose to the right, a grille and a cream headlight
+    function hood() {
+      ctx.beginPath(); ctx.moveTo(-0.04 * s, -0.08 * s); ctx.lineTo(0.32 * s, -0.08 * s);
+      ctx.quadraticCurveTo(0.45 * s, -0.08 * s, 0.45 * s, 0.04 * s); ctx.lineTo(0.45 * s, 0.13 * s);
+      ctx.quadraticCurveTo(0.45 * s, 0.19 * s, 0.39 * s, 0.19 * s); ctx.lineTo(-0.04 * s, 0.19 * s); ctx.closePath();
+    }
+    hood(); ctx.fillStyle = c.base; ctx.fill();
+    ctx.save(); hood(); ctx.clip();
+    ctx.fillStyle = rgba(c.light, 0.75); ctx.fillRect(-0.05 * s, -0.065 * s, 0.42 * s, 0.045 * s);
+    ctx.fillStyle = rgba(c.dark, 0.28); ctx.fillRect(-0.05 * s, 0.12 * s, 0.52 * s, 0.08 * s);
+    ctx.lineWidth = Math.max(1, 0.02 * s); ctx.strokeStyle = rgba(c.dark, 0.7);
+    [0.09, 0.15, 0.21].forEach(function (x) { ctx.beginPath(); ctx.moveTo(x * s, -0.01 * s); ctx.lineTo(x * s, 0.1 * s); ctx.stroke(); });
+    ctx.restore();
+    hood(); inkLine(ctx, s);
+    ctx.beginPath(); ctx.arc(0.42 * s, 0.0, 0.042 * s, 0, Math.PI * 2); ctx.fillStyle = CREAM; ctx.fill(); inkLine(ctx, s, 0.025);
+    // the chassis bar between the wheels
+    rr(ctx, -0.2 * s, 0.17 * s, 0.52 * s, 0.07 * s, 0.03 * s); ctx.fillStyle = METAL_D; ctx.fill(); inkLine(ctx, s, 0.03);
+    // wheels: small front, big back (in front of the body), the back mudguard over the big wheel in the answer colour
+    tyre(ctx, 0.3 * s, 0.29 * s, 0.14 * s, c, s);
+    tyre(ctx, -0.2 * s, 0.18 * s, 0.26 * s, c, s);
+    ctx.beginPath(); ctx.arc(-0.2 * s, 0.18 * s, 0.31 * s, Math.PI * 1.02, Math.PI * 1.98); ctx.arc(-0.2 * s, 0.18 * s, 0.25 * s, Math.PI * 1.98, Math.PI * 1.02, true); ctx.closePath();
+    ctx.fillStyle = c.base; ctx.fill(); inkLine(ctx, s, 0.04);
+    ctx.beginPath(); ctx.arc(-0.2 * s, 0.18 * s, 0.285 * s, Math.PI * 1.15, Math.PI * 1.45); ctx.lineWidth = Math.max(1, 0.02 * s); ctx.strokeStyle = rgba(c.light, 0.95); ctx.stroke();
+  }
+  // a farm pail: tapered, a rim band, a wire handle, a little milk inside
+  function thingPail(ctx, c, s) {
+    ctx.translate(0, 0.05 * s);
+    ctx.beginPath(); ctx.moveTo(-0.33 * s, -0.19 * s); ctx.bezierCurveTo(-0.34 * s, -0.62 * s, 0.34 * s, -0.62 * s, 0.33 * s, -0.19 * s);
+    ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2.6, 0.065 * s); ctx.strokeStyle = INKC; ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, 0.03 * s); ctx.strokeStyle = METAL; ctx.stroke();
+    function pail() {
+      ctx.beginPath(); ctx.moveTo(-0.37 * s, -0.2 * s); ctx.lineTo(0.37 * s, -0.2 * s);
+      ctx.lineTo(0.28 * s, 0.36 * s); ctx.quadraticCurveTo(0.27 * s, 0.41 * s, 0.22 * s, 0.41 * s);
+      ctx.lineTo(-0.22 * s, 0.41 * s); ctx.quadraticCurveTo(-0.27 * s, 0.41 * s, -0.28 * s, 0.36 * s); ctx.closePath();
+    }
+    pail(); ctx.fillStyle = c.base; ctx.fill();
+    ctx.save(); pail(); ctx.clip();
+    ctx.fillStyle = rgba(c.dark, 0.26); ctx.fillRect(0.14 * s, -0.25 * s, 0.3 * s, 0.7 * s);
+    ctx.fillStyle = rgba(c.light, 0.8); ctx.fillRect(-0.4 * s, 0.03 * s, 0.8 * s, 0.05 * s);
+    ctx.fillStyle = rgba(c.dark, 0.3); ctx.fillRect(-0.4 * s, 0.25 * s, 0.8 * s, 0.045 * s);
+    ctx.restore();
+    pail(); inkLine(ctx, s);
+    // rim + the milk surface
+    ell(ctx, 0, -0.2 * s, 0.38 * s, 0.08 * s, 0); ctx.fillStyle = c.light; ctx.fill(); inkLine(ctx, s, 0.035);
+    ell(ctx, 0, -0.195 * s, 0.31 * s, 0.05 * s, 0); ctx.fillStyle = '#FFFBF3'; ctx.fill(); ctx.lineWidth = Math.max(1, 0.02 * s); ctx.strokeStyle = rgba(c.dark, 0.8); ctx.stroke();
+    ell(ctx, -0.1 * s, -0.205 * s, 0.08 * s, 0.015 * s, 0); ctx.fillStyle = 'rgba(255,255,255,1)'; ctx.fill();
+    [-1, 1].forEach(function (sd) { ctx.beginPath(); ctx.arc(sd * 0.34 * s, -0.17 * s, 0.035 * s, 0, Math.PI * 2); ctx.fillStyle = METAL; ctx.fill(); inkLine(ctx, s, 0.02); });
+    shine(ctx, -0.22 * s, 0.05 * s, 0.025 * s, 0.11 * s, 0.12, 0.7);
+  }
+  // a rubber welly boot facing right: tall shaft, a round toe, a chunky darker sole with tread, a light top band and a pull tab
+  function thingWelly(ctx, c, s) {
+    ctx.translate(-0.05 * s, 0.0);
+    function boot() {
+      ctx.beginPath(); ctx.moveTo(-0.25 * s, -0.4 * s); ctx.lineTo(0.13 * s, -0.4 * s);
+      ctx.lineTo(0.14 * s, 0.05 * s);
+      ctx.bezierCurveTo(0.26 * s, 0.07 * s, 0.46 * s, 0.1 * s, 0.47 * s, 0.26 * s);
+      ctx.quadraticCurveTo(0.48 * s, 0.34 * s, 0.4 * s, 0.34 * s);
+      ctx.lineTo(-0.22 * s, 0.34 * s); ctx.quadraticCurveTo(-0.28 * s, 0.34 * s, -0.28 * s, 0.27 * s);
+      ctx.closePath();
+    }
+    // the pull tab at the back of the top
+    ctx.beginPath(); ctx.moveTo(-0.24 * s, -0.36 * s); ctx.quadraticCurveTo(-0.38 * s, -0.36 * s, -0.36 * s, -0.24 * s); ctx.quadraticCurveTo(-0.3 * s, -0.24 * s, -0.25 * s, -0.27 * s);
+    ctx.lineWidth = Math.max(2.4, 0.07 * s); ctx.strokeStyle = INKC; ctx.stroke(); ctx.lineWidth = Math.max(1.2, 0.035 * s); ctx.strokeStyle = c.shade; ctx.stroke();
+    boot(); ctx.fillStyle = c.base; ctx.fill();
+    ctx.save(); boot(); ctx.clip();
+    ctx.fillStyle = rgba(c.dark, 0.26); ctx.fillRect(0.02 * s, -0.42 * s, 0.14 * s, 0.5 * s);
+    ctx.beginPath(); ctx.moveTo(0.14 * s, 0.14 * s); ctx.quadraticCurveTo(0.38 * s, 0.15 * s, 0.5 * s, 0.3 * s); ctx.lineTo(0.5 * s, 0.4 * s); ctx.lineTo(0.14 * s, 0.4 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rgba(c.light, 0.9); ctx.fillRect(-0.3 * s, -0.4 * s, 0.5 * s, 0.09 * s);   // the top band
+    ctx.fillStyle = rgba(c.dark, 0.35); ctx.fillRect(-0.3 * s, -0.315 * s, 0.5 * s, 0.018 * s);
+    ctx.fillStyle = c.dark; ctx.fillRect(-0.3 * s, 0.25 * s, 0.82 * s, 0.1 * s);   // sole
+    ctx.fillStyle = rgba('#FFFFFF', 0.28); for (var x = -0.24; x < 0.44; x += 0.1) ctx.fillRect(x * s, 0.285 * s, 0.045 * s, 0.03 * s);
+    ctx.restore();
+    boot(); inkLine(ctx, s);
+    ctx.beginPath(); ctx.moveTo(-0.28 * s, 0.25 * s); ctx.lineTo(0.46 * s, 0.25 * s); ctx.lineWidth = Math.max(1, 0.025 * s); ctx.strokeStyle = INKC; ctx.stroke();
+    // a cute round patch on the shaft
+    ctx.beginPath(); ctx.arc(-0.07 * s, -0.08 * s, 0.065 * s, 0, Math.PI * 2); ctx.fillStyle = rgba(c.light, 0.95); ctx.fill(); ctx.lineWidth = Math.max(1, 0.02 * s); ctx.strokeStyle = rgba(c.dark, 0.7); ctx.stroke();
+    shine(ctx, -0.17 * s, -0.12 * s, 0.025 * s, 0.13 * s, 0, 0.7);
+  }
+  // a watering can facing right: a round barrel body, a long spout with a rose, a top handle
+  function thingCan(ctx, c, s) {
+    ctx.translate(-0.04 * s, 0.04 * s);
+    // the spout (behind the body): a chunky tapered tube up to the right + a big rose
+    ctx.beginPath(); ctx.moveTo(0.1 * s, 0.16 * s); ctx.lineTo(0.36 * s, -0.2 * s); ctx.lineTo(0.44 * s, -0.14 * s); ctx.lineTo(0.16 * s, 0.32 * s); ctx.closePath();
+    ctx.fillStyle = c.base; ctx.fill(); inkLine(ctx, s, 0.04);
+    ctx.beginPath(); ctx.moveTo(0.15 * s, 0.14 * s); ctx.lineTo(0.37 * s, -0.16 * s); ctx.lineWidth = Math.max(1, 0.025 * s); ctx.strokeStyle = rgba(c.light, 0.9); ctx.stroke();
+    ctx.save(); ctx.translate(0.42 * s, -0.2 * s); ctx.rotate(-0.62);
+    ctx.beginPath(); ctx.moveTo(-0.05 * s, 0.05 * s); ctx.lineTo(-0.12 * s, -0.02 * s); ctx.lineTo(0.12 * s, -0.02 * s); ctx.lineTo(0.05 * s, 0.05 * s); ctx.closePath();
+    ctx.fillStyle = c.shade; ctx.fill(); inkLine(ctx, s, 0.03);
+    ell(ctx, 0, -0.025 * s, 0.125 * s, 0.045 * s, 0); ctx.fillStyle = c.light; ctx.fill(); inkLine(ctx, s, 0.03);
+    ctx.fillStyle = rgba(c.dark, 0.9); [-0.06, -0.02, 0.02, 0.06].forEach(function (x) { ctx.beginPath(); ctx.arc(x * s, -0.025 * s, Math.max(0.6, 0.012 * s), 0, Math.PI * 2); ctx.fill(); });
+    ctx.restore();
+    // the handle: a big loop from the top round to the back
+    ctx.beginPath(); ctx.moveTo(0.02 * s, -0.15 * s); ctx.bezierCurveTo(-0.02 * s, -0.46 * s, -0.5 * s, -0.42 * s, -0.46 * s, -0.08 * s); ctx.quadraticCurveTo(-0.45 * s, 0.06 * s, -0.34 * s, 0.12 * s);
+    ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3.4, 0.11 * s); ctx.strokeStyle = INKC; ctx.stroke();
+    ctx.lineWidth = Math.max(2, 0.06 * s); ctx.strokeStyle = c.base; ctx.stroke();
+    // body
+    function body() {
+      ctx.beginPath(); ctx.moveTo(-0.34 * s, -0.12 * s); ctx.quadraticCurveTo(-0.08 * s, -0.2 * s, 0.2 * s, -0.12 * s);
+      ctx.lineTo(0.22 * s, 0.32 * s); ctx.quadraticCurveTo(0.22 * s, 0.38 * s, 0.16 * s, 0.38 * s);
+      ctx.lineTo(-0.3 * s, 0.38 * s); ctx.quadraticCurveTo(-0.36 * s, 0.38 * s, -0.36 * s, 0.32 * s); ctx.closePath();
+    }
+    body(); ctx.fillStyle = c.base; ctx.fill();
+    ctx.save(); body(); ctx.clip();
+    ctx.fillStyle = rgba(c.dark, 0.26); ctx.fillRect(0.06 * s, -0.25 * s, 0.2 * s, 0.7 * s);
+    ctx.fillStyle = rgba(c.light, 0.85); ctx.fillRect(-0.4 * s, 0.02 * s, 0.7 * s, 0.05 * s);
+    ctx.fillStyle = rgba(c.dark, 0.3); ctx.fillRect(-0.4 * s, 0.3 * s, 0.7 * s, 0.1 * s);
+    ctx.restore();
+    body(); inkLine(ctx, s);
+    // the filler cap on top
+    ell(ctx, -0.12 * s, -0.16 * s, 0.1 * s, 0.03 * s, 0); ctx.fillStyle = c.light; ctx.fill(); inkLine(ctx, s, 0.025);
+    // a little heart sticker on the side
+    ctx.save(); ctx.translate(-0.08 * s, 0.17 * s); traceShape(ctx, 'heart', 0.16 * s); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.015 * s); ctx.strokeStyle = rgba(c.dark, 0.7); ctx.stroke(); ctx.restore();
+    shine(ctx, -0.25 * s, 0.0, 0.025 * s, 0.1 * s, 0.05, 0.7);
+  }
+
+  var THING_FN = { tractor: thingTractor, bucket: thingPail, boot: thingWelly, ball: thingBall, kite: thingKite, can: thingCan,
+    wateringcan: thingCan, watering: thingCan, pail: thingPail, welly: thingWelly, wellie: thingWelly, gumboot: thingWelly, digger: thingTractor,
+    mitten: thingMitten, hat: thingHat, sled: thingSled, snowboot: thingSnowBoot,
     butterfly: thingButterfly, bird: thingBird, umbrella: thingUmbrella, boat: thingBoat,
-    fish: thingFish, shell: thingShell, starfish: thingStarfish, bucket: thingBucket, balloon: thingBalloon, flower: thingFlower, cup: thingCup,
-    glove: thingMitten, mitt: thingMitten, beanie: thingHat, woollyhat: thingHat, toboggan: thingSled, sledge: thingSled, snowboot: thingSnowBoot,
+    fish: thingFish, shell: thingShell, starfish: thingStarfish, sandbucket: thingBucket, balloon: thingBalloon, flower: thingFlower, cup: thingCup,
+    glove: thingMitten, mitt: thingMitten, beanie: thingHat, woollyhat: thingHat, toboggan: thingSled, sledge: thingSled,
     scallop: thingShell, sailboat: thingBoat, beachball: thingBall, star: thingStarfish, parrot: thingBird, brolly: thingUmbrella };
   function drawThing(ctx, obj, colorKey, size) {
-    var fn = THING_FN[obj] || thingMitten;
+    var fn = THING_FN[obj] || THING_FN[String(obj || '').toLowerCase().replace(/[\s_-]/g, '')] || thingTractor;
     ctx.save(); fn(ctx, col(colorKey), num(size, 80)); ctx.restore();
   }
 
@@ -953,11 +1127,11 @@
     return pre + face.value;
   }
   // the face content alone, transparent background, centred in a bw × bh box (cached)
-  // picture sizes inside the 0.50·w face box in the dome (tools/door_sheet.js fit probe): everything stays inside the glass
-  var THING_FIT = { mitten: 0.94, hat: 0.94, sled: 0.98, ball: 1.0, boot: 0.94, kite: 0.9,
+  // picture sizes inside the 0.50·w face box in the nook (tools/door_sheet.js fit probe): everything stays inside the opening
+  var THING_FIT = { tractor: 1.04, bucket: 1.04, boot: 1.06, ball: 1.02, kite: 1.06, can: 1.06, mitten: 0.94, hat: 0.94, sled: 0.98,
     butterfly: 0.84, bird: 0.95, umbrella: 0.84, boat: 0.9, fish: 0.92, shell: 0.96, starfish: 0.92, bucket: 0.86 };
   var SHAPE_FIT = { circle: 0.86, square: 0.76, triangle: 0.76, star: 0.86, heart: 0.84, rect: 0.8 };
-  var STICKER_FIT = 0.98;
+  var STICKER_FIT = 1.1;
   function paintContent(ctx, bw, bh, face) {
     var k = face.scale == null ? 1 : num(face.scale, 1), kind = faceKind(face);
     if (parityOf(face)) k *= (kind === 'number' && isBigFace(face)) ? 0.72 : 0.85;   // room for the parity ring (two digits shrink more: visual QA P2-6)
@@ -965,7 +1139,7 @@
     if (kind !== 'shape') ctx.scale(k, k);
     switch (kind) {
       case 'color': {
-        var ob = face.obj || 'mitten', sz = Math.min(bw, bh) * (THING_FIT[ob] || 0.92);
+        var ob = face.obj || 'tractor', sz = Math.min(bw, bh) * (THING_FIT[ob] || 0.92);
         drawThing(ctx, ob, face.color || face.value, sz);
         break;
       }
@@ -989,13 +1163,13 @@
     ctx.restore();
     if (isSticker(kind)) {
       var A = stickerBox(bw, bh, k);
-      // a soft blue shadow in the snow under the sticker's feet
+      // a soft warm shadow in the straw under the sticker's feet
       ell(ctx, 0, A.y + 0.41 * A.size, 0.3 * A.size, 0.05 * A.size, 0);
-      ctx.fillStyle = rgba('#9FBFD4', 0.5); ctx.fill();
+      ctx.fillStyle = rgba('#B08A4E', 0.35); ctx.fill();
     }
   }
   // sticker box (animals / homes): sz = full box, the sprite centre y (stickers ≈ 110/128 of the box); the feet stand a little
-  // low so they sit on the snow drift
+  // low so they stand in the straw
   function stickerBox(bw, bh, k) {
     var sz = Math.min(bw, bh) * STICKER_FIT, ground = 0.47 * sz;
     if (ground > bh * 0.56) ground = bh * 0.56;
@@ -1030,182 +1204,244 @@
     ctx.fillStyle = 'rgba(255,255,255,' + (a == null ? 1 : a) + ')'; ctx.fill();
   }
 
-  // ================================================================ the snow globe: geometry (DESIGN §1)
-  var C_Y = -0.10, R_K = 0.38, FACE_Y = -0.13, FACE_BOX = 0.50, FACE_BIG = 0.62, BASE_H = 0.24, BASE_W = 0.74, DRIFT_K = 0.36;
-  var FACE_OPEN = 0.45, FACE_SPAN = 0.35, FACE_FULL = FACE_OPEN + FACE_SPAN, FROST_SOFT = 0.2, DROOP_MAX = 0.35, DROOP_SHRINK = 0.06;
-  var DISC_OPEN = FACE_OPEN, DISC_R = R_K, DISC_BIG = R_K;   // old names
-  var NFLAKES = 26, NLINGER = 5;
+  // ================================================================ the barn hatch: geometry (DESIGN §1)
+  var FRAME_W = 0.86, FRAME_H = 0.84, FRAME_R = 0.08, FRAME_T = 0.07, FRAME_B = 0.085, CAP_H = 0.11, DOOR_HW = 0.38, PERSP = 0.14;
+  var THETA_MAX = 115 * Math.PI / 180, OPEN_MAX = 1.12, LATCH_OPEN = 0.15, LATCH_LIFT = 1.25;
+  var FACE_BOX = 0.50, FACE_BIG = 0.62, FACE_OPEN = 0.35, FACE_SPAN = 0.35, FACE_FULL = FACE_OPEN + FACE_SPAN;
+  var DROOP_MAX = 0.25, DROOP_ANGLE = 65 * Math.PI / 180, DROOP_SHRINK = 0.06, DROOP_TINT = 0.15;
+  var DISC_OPEN = FACE_OPEN, DISC_BIG = FACE_BIG, FROST_SOFT = 0;   // old names
   function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  // all the hatch's numbers for a w × h box (bottom on +h/2)
+  function hatchDims(w, h) {
+    var fx = FRAME_W * w / 2, fb = h / 2, ft = fb - FRAME_H * h;
+    var ox = fx - FRAME_T * w, ot = ft + 0.075 * h, ob = fb - FRAME_B * h;
+    var hw = DOOR_HW * w, dt = ot - 0.018 * h, db = ob + 0.012 * h;
+    return { w: w, h: h, fx: fx, ft: ft, fb: fb, fr: FRAME_R * w, ox: ox, ot: ot, ob: ob, oc: (ot + ob) / 2, or: 0.03 * w,
+      cap: ft - CAP_H * h, capX: fx + 0.045 * w, hw: hw, dt: dt, db: db, dyc: (dt + db) / 2, dh: db - dt,
+      strawTop: ob - 0.075 * h, fcy: (ot + ob) / 2 - 0.012 * h, lw: Math.max(1.5, 0.026 * w) };
+  }
+  // open → swing angle: eased so the doors clear the picture early (0.35 → 56°, 0.5 → 75°, 1 → 115°), the overshoot linear
+  function doorAngle(open) { var o = clamp(num(open, 0), 0, OPEN_MAX); return THETA_MAX * (o <= 1 ? o + 0.6 * o * (1 - o) : o); }
+  // mismatch droop: the doors sag back toward half-shut — open reduced by ≤ DROOP_MAX and the angle eased toward ≤ 65°
+  function droopAngle(open, droop) {
+    var e = clamp(num(open, 0), 0, OPEN_MAX), d = clamp(num(droop, 0), 0, 1), th = doorAngle(Math.max(0, e - DROOP_MAX * d * Math.min(1, e)));
+    return d > 0 ? lerp(th, Math.min(th, DROOP_ANGLE), d) : th;
+  }
+  // the x-extent of one door (side −1 = left, +1 = right) at an angle: [min x, max x] in local coords
+  function doorSpan(D, side, theta) {
+    var xh = side * D.hw, d = -side, xf = xh + d * D.hw * Math.cos(theta), tk = 0.035 * D.w * Math.sin(theta);
+    var xe = xf + d * tk;
+    return [Math.min(xh, xf, xe), Math.max(xh, xf, xe)];
+  }
   function geometry(w, h) {
     w = Math.max(1, num(w, 120)); h = Math.max(1, num(h, w));
-    var R = R_K * w, C = { x: 0, y: C_Y * h }, fb = FACE_BOX * w, baseTop = h / 2 - BASE_H * h;
-    var fern = { x: 0.42 * w, y: h / 2, size: 0.6 * h };   // DESIGN §1: the ice crystal at (px + 0.42·w, py) on the ledge
-    var driftTop = C.y + R - DRIFT_K * R;
+    var D = hatchDims(w, h), fb = FACE_BOX * w;
+    var fern = { x: 0.42 * w, y: h / 2, size: 0.6 * h };   // DESIGN §1: the sunflower at (px + 0.42·w, py) on the sill
+    var open = { x: -D.ox, y: D.ot, w: 2 * D.ox, h: D.ob - D.ot, r: D.or, top: D.ot, bottom: D.ob, cx: 0, cy: D.oc };
+    var frame = { x: -D.fx, y: D.ft, w: 2 * D.fx, h: D.fb - D.ft, r: D.fr, top: D.ft, bottom: D.fb, left: -D.fx, right: D.fx, thick: FRAME_T * w };
+    var R = D.ox;
     return {
-      w: w, h: h, C: C, centre: C, R: R, r: R,
-      dome: { x: 0, y: C.y, r: R, top: C.y - R, bottom: C.y + R },
-      base: { top: baseTop, bottom: h / 2, w: BASE_W * w, h: BASE_H * h, collar: { y: baseTop - 0.025 * h, w: 0.58 * w, h: 0.075 * h } },
-      drift: { top: driftTop, h: DRIFT_K * R },
-      globeTop: C.y - R, closedTop: C.y - R, openTop: C.y - R, budW: 2 * R, shellW: 2 * R, openW: 2 * R, budBase: baseTop,
+      w: w, h: h, frame: frame, opening: open, nook: open, cap: { y: D.cap, x0: -D.capX, x1: D.capX },
+      doors: { hw: D.hw, hingeL: -D.hw, hingeR: D.hw, top: D.dt, bottom: D.db, h: D.dh, thetaMax: THETA_MAX, openMax: OPEN_MAX,
+        reach: D.hw + D.hw * Math.abs(Math.cos(OPEN_MAX * THETA_MAX)) },
+      latch: { y: D.dyc, open: LATCH_OPEN },
+      straw: { top: D.strawTop, bottom: D.ob }, drift: { top: D.strawTop, h: D.ob - D.strawTop },
+      C: { x: 0, y: D.oc }, centre: { x: 0, y: D.oc }, R: R, r: R,
+      dome: { x: 0, y: D.oc, r: R, top: D.ot, bottom: D.ob },
+      base: { top: D.ob, bottom: h / 2, w: 2 * D.fx, h: h / 2 - D.ob, collar: { y: D.ob, w: 2 * D.ox, h: FRAME_B * h } },
+      globeTop: D.cap, closedTop: D.cap, openTop: D.cap, budW: 2 * D.fx, shellW: 2 * D.fx, openW: 2 * D.ox, budBase: D.ob,
       faceOpen: FACE_OPEN, faceFull: FACE_FULL, discOpen: DISC_OPEN, discR: R,
-      // face: x / y = the picture centre in the dome (a little above the dome centre so the drift never covers it)
-      face: { x: 0, y: FACE_Y * h, v: 0, cx: 0, cy: FACE_Y * h, w: fb, h: fb, safe: 0.25 * w },
-      disc: { x: 0, y: C.y, r: R }, panel: { x: -R, y: C.y - R, w: 2 * R, h: 2 * R, r: R }, pearl: { x: 0, y: C.y, r: R },
-      hy: baseTop, hinge: { x: 0, y: baseTop }, E: 0, lidMax: 0, T0: 0, ux: 1, stem: 0, rim: 0.04 * w, thick: 0.03 * w,
-      top: -h / 2, notch: -h / 2, tip: { x: 0, y: h / 2 }, cup: { y: baseTop, top: baseTop, h: BASE_H * h },
+      face: { x: 0, y: D.fcy, v: 0, cx: 0, cy: D.fcy, w: fb, h: fb, safe: 0.25 * w },
+      disc: { x: 0, y: D.oc, r: R }, panel: { x: -D.ox, y: D.ot, w: 2 * D.ox, h: D.ob - D.ot, r: D.or }, pearl: { x: 0, y: D.oc, r: R },
+      hy: D.ob, hinge: { x: -D.hw, y: D.dyc }, E: 0, lidMax: THETA_MAX, T0: 0, ux: 1, stem: 0, rim: FRAME_T * w, thick: FRAME_T * w,
+      top: -h / 2, notch: -h / 2, tip: { x: 0, y: h / 2 }, cup: { y: D.ob, top: D.ob, h: h / 2 - D.ob },
       body: { cx: 0, cy: 0, rx: w / 2, ry: h / 2, w: w, h: h },
-      bottom: [0, h / 2], fern: fern, crystal: fern, sprout: fern, anemone: fern, lollipop: fern, orchid: { x: fern.x, y: fern.y, r: 0.12 * w },
-      shelf: { y: h / 2 }, ledge: { y: h / 2 }, branch: { y: h / 2 }, pad: { x: 0, y: h / 2, rx: 0.4 * w }, pivot: { x: 0, y: h / 2 }
+      bottom: [0, h / 2], fern: fern, sunflower: fern, crystal: fern, sprout: fern, anemone: fern, lollipop: fern, orchid: { x: fern.x, y: fern.y, r: 0.12 * w },
+      shelf: { y: h / 2 }, sill: { y: h / 2 }, ledge: { y: h / 2 }, branch: { y: h / 2 }, pad: { x: 0, y: h / 2, rx: 0.4 * w }, pivot: { x: 0, y: h / 2 }
     };
   }
-  function lidTop(w, h) { w = Math.max(1, num(w, 120)); h = Math.max(1, num(h, w)); return C_Y * h - R_K * w; }
-  // the frost edge (dome-centred, + = down): frosted below it. Shifted by half the soft band so open 0 is fully frosted and
-  // open 1 fully clear: centre = −1.1R + 2.2R·open  (≈ DESIGN's −R + 2R·open with the 0.2R soft edge)
-  function frostEdge(R, open) { return -R * (1 + FROST_SOFT / 2) + R * (2 + FROST_SOFT) * clamp(open, 0, 1); }
-  function driftH(R, open) {
-    var o = clamp(open, 0, 1.15);
-    return DRIFT_K * R * (0.3 + 0.7 * smooth(o / 0.9)) * (1 + 0.5 * Math.max(0, o - 1));
-  }
-  // a fixed table of flake parameters (seed-independent; opt.seed only shifts the phases) → identical blizzard on every globe
-  var FLK = (function () { var q = rng(20261228), out = []; for (var i = 0; i < NFLAKES; i++) out.push([q(), q(), q(), q(), q(), i % 4 === 3 ? -1 : 1]); return out; })();
-  // visits every visible flake: fn(x, y, r) in dome-centred coords
-  function eachFlake(R, open, t, seed, fn) {
-    var o = clamp(open, 0, 1), dtop = R - driftH(R, open), sp = (num(seed, 0) % 1000) * 0.618;
-    var mlin = smooth((o - 0.45) / 0.45);
-    for (var i = 0; i < NFLAKES; i++) {
-      var F = FLK[i], ph = F[0] * 6.2832 + sp, fs = R * (0.04 + 0.035 * F[3]);
-      var a = ph + t * (1.2 + 1.1 * F[1]) * F[5], rr0 = R * (0.16 + 0.68 * F[2]);
-      var sx = Math.cos(a) * rr0, sy = Math.sin(a) * rr0 * 0.82 - 0.04 * R;
-      var land = 0.3 + 0.62 * F[4], u = clamp(o / land, 0, 1), e = u * u;
-      var x = sx * (1 - 0.55 * e), y = lerp(sy, dtop + 0.15 * fs, e);
-      if (i < NLINGER) {
-        if (mlin > 0.001) {   // the last few flakes drift slowly down to the drift, looping
-          var span = dtop + R * 0.75, fr = (t * 0.07 * (1 + F[1]) + F[0] + sp * 0.1) % 1; if (fr < 0) fr += 1;
-          var lx = (F[2] * 2 - 1) * 0.62 * R + Math.sin(t * 1.3 + ph * 3) * 0.08 * R, ly = -0.75 * R + fr * span;
-          x = lerp(x, lx, mlin); y = lerp(y, ly, mlin); fs *= 1 - 0.25 * mlin;
-        }
-      } else if (u >= 1) continue;   // landed: part of the drift now
-      fn(x, y, fs);
+  function lidTop(w, h) { w = Math.max(1, num(w, 120)); h = Math.max(1, num(h, w)); return hatchDims(w, h).cap; }
+  function tintCool(c, night) { return night > 0.01 ? mix(c, '#C9D3E0', 0.25 * night) : c; }
+  function openingPath(ctx, D) { rr(ctx, -D.ox, D.ot, 2 * D.ox, D.ob - D.ot, D.or); }
+  function framePath(ctx, D) { rr(ctx, -D.fx, D.ft, 2 * D.fx, D.fb - D.ft, D.fr); }
+
+  // ---- cached parts (painted centred in a W × H box; W = w, H = h of the hatch)
+  // the hay nook: warm cream-gold back wall, lamp glow at the top, straw along the bottom (clipped to the opening)
+  var STRAW = (function () { var q = rng(20270101), out = []; for (var i = 0; i < 22; i++) out.push([q(), q(), q(), q()]); return out; })();
+  function paintNook(ctx, w, h, mood) {
+    var D = hatchDims(w, h), W2 = D.ox, lw = D.lw;
+    ctx.save(); openingPath(ctx, D); ctx.clip();
+    var g = ctx.createLinearGradient(0, D.ot, 0, D.ob); g.addColorStop(0, NOOK.in0); g.addColorStop(1, NOOK.in1);
+    ctx.fillStyle = g; ctx.fillRect(-W2, D.ot, 2 * W2, D.ob - D.ot);
+    // faint back planks
+    ctx.lineWidth = Math.max(0.8, 0.012 * w); ctx.strokeStyle = rgba(NOOK.plank, 0.75);
+    for (var x = -W2 + 0.145 * w; x < W2 - 0.02 * w; x += 0.145 * w) { ctx.beginPath(); ctx.moveTo(x, D.ot); ctx.lineTo(x, D.ob); ctx.stroke(); }
+    // the lamp glow at the top
+    var lx = 0, ly = D.ot + 0.1 * h;
+    var lg = ctx.createRadialGradient(lx, ly, 0.02 * w, lx, ly, 0.5 * w);
+    lg.addColorStop(0, 'rgba(255,250,222,0.95)'); lg.addColorStop(0.45, 'rgba(255,240,190,0.45)'); lg.addColorStop(1, 'rgba(255,240,190,0)');
+    ctx.fillStyle = lg; ctx.fillRect(-W2, D.ot, 2 * W2, D.ob - D.ot);
+    // depth: soft shade under the frame's top and sides
+    var tg = ctx.createLinearGradient(0, D.ot, 0, D.ot + 0.09 * h); tg.addColorStop(0, rgba(NOOK.shadow, 0.2)); tg.addColorStop(1, rgba(NOOK.shadow, 0));
+    ctx.fillStyle = tg; ctx.fillRect(-W2, D.ot, 2 * W2, 0.09 * h);
+    [-1, 1].forEach(function (sd) {
+      var sg = ctx.createLinearGradient(sd * W2, 0, sd * (W2 - 0.07 * w), 0); sg.addColorStop(0, rgba(NOOK.shadow, 0.25)); sg.addColorStop(1, rgba(NOOK.shadow, 0));
+      ctx.fillStyle = sg; ctx.fillRect(sd < 0 ? -W2 : W2 - 0.07 * w, D.ot, 0.07 * w, D.ob - D.ot);
+    });
+    // the little lamp hanging from the top: a cord, a brass shade and a warm bulb
+    ctx.beginPath(); ctx.moveTo(0, D.ot); ctx.lineTo(0, D.ot + 0.035 * h); ctx.lineWidth = Math.max(1, 0.012 * w); ctx.strokeStyle = INKC; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, D.ot + 0.068 * h, 0.022 * w, 0, Math.PI * 2); ctx.fillStyle = '#FFF8D8'; ctx.fill();
+    ctx.beginPath(); roundPoly(ctx, [[-0.02 * w, D.ot + 0.033 * h], [0.02 * w, D.ot + 0.033 * h], [0.045 * w, D.ot + 0.064 * h], [-0.045 * w, D.ot + 0.064 * h]], 0.008 * w);
+    ctx.fillStyle = HATCH.brass; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.012 * w); ctx.strokeStyle = INKC; ctx.stroke();
+    // the straw: a soft golden heap along the bottom + strands
+    var st = D.strawTop, ob = D.ob;
+    ctx.beginPath(); ctx.moveTo(-W2 - 2, ob + 2); ctx.lineTo(-W2 - 2, st + 0.03 * h);
+    var nb = 5;
+    for (var i = 0; i < nb; i++) {
+      var x0 = -W2 + (2 * W2) * i / nb, x1 = -W2 + (2 * W2) * (i + 1) / nb;
+      ctx.quadraticCurveTo((x0 + x1) / 2, st - (i % 2 ? 0.0 : 0.02 * h), x1, st + 0.02 * h + (i % 2 ? 0.01 * h : 0));
     }
-  }
-  function flakePath(ctx, cy, R, open, t, seed) {
-    var n = 0;
-    ctx.beginPath();
-    eachFlake(R, open, t, seed, function (x, y, r) { ctx.moveTo(x + r, cy + y); ctx.arc(x, cy + y, r, 0, Math.PI * 2); n++; });
-    return n;
-  }
-  function tintCool(c, night) { return night > 0.01 ? mix(c, '#C9DDE6', 0.25 * night) : c; }
-  function moodGlass(mood) {   // the inner gradient per weather (rain slightly cooler, still clear)
-    if (mood === 2) return [mix(GLOBE.in0, '#D3DEE6', 0.35), mix(GLOBE.in1, '#BFCFDA', 0.3), mix(GLOBE.frost, '#D9E3EA', 0.35)];
-    if (mood === 1) return [GLOBE.in0, mix(GLOBE.in1, '#D2E3EE', 0.3), GLOBE.frost];
-    return [GLOBE.in0, GLOBE.in1, GLOBE.frost];
-  }
-  // ---- cached parts (painted centred in a W × H box; W = w, H = h of the globe)
-  function paintBase(ctx, w, h) {
-    var lw = Math.max(1.5, 0.026 * w), bt = h / 2 - BASE_H * h, bb = h / 2;
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // the collar the dome sits in
-    var cy0 = bt - 0.025 * h, cwid = 0.58 * w, ch = 0.075 * h;
-    rr(ctx, -cwid / 2, cy0, cwid, ch, 0.03 * w);
-    var cg = ctx.createLinearGradient(0, cy0, 0, cy0 + ch); cg.addColorStop(0, BASE.light); cg.addColorStop(1, BASE.wood);
-    ctx.fillStyle = cg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = BASE.line; ctx.stroke();
-    // the body: a chunky rounded block, a little wider at the foot
-    var ty = bt + 0.035 * h, tw = 0.66 * w, bw = BASE_W * w;
-    function body() { ctx.beginPath(); roundPoly(ctx, [[-tw / 2, ty], [tw / 2, ty], [bw / 2, bb - lw / 2], [-bw / 2, bb - lw / 2]], 0.055 * w); }
-    body();
-    var g = ctx.createLinearGradient(0, ty, 0, bb); g.addColorStop(0, BASE.light); g.addColorStop(0.35, BASE.wood); g.addColorStop(1, BASE.shade);
-    ctx.fillStyle = g; ctx.fill();
-    ctx.save(); body(); ctx.clip();
-    var sg = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
-    sg.addColorStop(0, 'rgba(255,240,215,0.25)'); sg.addColorStop(0.45, 'rgba(255,240,215,0)'); sg.addColorStop(1, rgba(BASE.shade, 0.55));
-    ctx.fillStyle = sg; ctx.fillRect(-bw / 2, ty, bw, bb - ty);
-    // the cream knitted band with two rows of little V stitches
-    var b0 = ty + 0.04 * h, b1 = b0 + 0.085 * h;
-    ctx.fillStyle = BASE.band; ctx.fillRect(-bw / 2, b0, bw, b1 - b0);
-    ctx.fillStyle = rgba(BASE.bandShade, 0.9); ctx.fillRect(bw * 0.18, b0, bw * 0.32, b1 - b0);
-    var st = 0.07 * w;
-    knitRow(ctx, -bw / 2 + 0.02 * w, bw / 2, b0 + 0.3 * (b1 - b0), st, BASE.stitch, Math.max(1.2, 0.016 * w));
-    knitRow(ctx, -bw / 2 + 0.02 * w, bw / 2, b0 + 0.72 * (b1 - b0), st, BASE.stitch, Math.max(1.2, 0.016 * w));
-    ctx.lineWidth = Math.max(0.8, 0.01 * w); ctx.strokeStyle = rgba(BASE.shade, 0.7);
-    ctx.beginPath(); ctx.moveTo(-bw / 2, b0); ctx.lineTo(bw / 2, b0); ctx.moveTo(-bw / 2, b1); ctx.lineTo(bw / 2, b1); ctx.stroke();
-    // wood grain on the foot
-    ctx.lineWidth = Math.max(0.7, 0.008 * w); ctx.strokeStyle = rgba(BASE.shade, 0.55);
-    [0.3, 0.62].forEach(function (k, i) { var y = b1 + (bb - b1) * k; ctx.beginPath(); ctx.moveTo(-bw * 0.42, y); ctx.quadraticCurveTo(0, y + (i ? -1 : 1) * 0.012 * h, bw * 0.38, y); ctx.stroke(); });
-    ctx.restore();
-    body(); ctx.lineWidth = lw; ctx.strokeStyle = BASE.line; ctx.stroke();
-    ell(ctx, -0.2 * w, ty + 0.02 * h, 0.06 * w, 0.012 * h, 0); ctx.fillStyle = 'rgba(255,248,230,0.7)'; ctx.fill();
-  }
-  function paintGlassBack(ctx, w, h, mood) {
-    var R = R_K * w, cy = C_Y * h, G = moodGlass(mood);
-    ctx.beginPath(); ctx.arc(0, cy, R, 0, Math.PI * 2);
-    var g = ctx.createLinearGradient(0, cy - R, 0, cy + R); g.addColorStop(0, G[0]); g.addColorStop(1, G[1]);
-    ctx.fillStyle = g; ctx.fill();
-    var rg = ctx.createRadialGradient(-0.2 * R, cy - 0.25 * R, 0.2 * R, 0, cy, R);
-    rg.addColorStop(0, 'rgba(255,255,255,0.35)'); rg.addColorStop(0.62, 'rgba(255,255,255,0)'); rg.addColorStop(1, rgba(GLOBE.rim, 0.6));
-    ctx.fillStyle = rg; ctx.fill();
-    // the far side of the glass: a faint curved reflection low right
-    ctx.beginPath(); ctx.arc(0, cy, 0.62 * R, 0.35, 1.25); ctx.lineCap = 'round'; ctx.lineWidth = 0.06 * R; ctx.strokeStyle = rgba(GLOBE.rim, 0.35); ctx.stroke();
-  }
-  function paintGlassFront(ctx, w, h, mood) {
-    var R = R_K * w, cy = C_Y * h, lw = Math.max(1.5, 0.026 * w);
+    ctx.lineTo(W2 + 2, ob + 2); ctx.closePath();
+    var sg2 = ctx.createLinearGradient(0, st, 0, ob); sg2.addColorStop(0, NOOK.strawLight); sg2.addColorStop(0.5, NOOK.straw); sg2.addColorStop(1, mix(NOOK.straw, NOOK.strawDark, 0.5));
+    ctx.fillStyle = sg2; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.012 * w); ctx.strokeStyle = rgba(NOOK.strawDark, 0.9); ctx.stroke();
     ctx.lineCap = 'round';
-    // the big curved shine top-left, a small dot, a faint reflection lower right
-    ctx.beginPath(); ctx.arc(0, cy, 0.8 * R, 3.6, 4.42); ctx.lineWidth = 0.085 * R; ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(Math.cos(4.66) * 0.8 * R, cy + Math.sin(4.66) * 0.8 * R, 0.045 * R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
-    ctx.beginPath(); ctx.arc(0, cy, 0.84 * R, 0.2, 0.95); ctx.lineWidth = 0.045 * R; ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.stroke();
-    if (mood === 3) {   // rainbow: a faint pastel glint along the shine
-      ['rgba(255,170,190,0.4)', 'rgba(255,226,140,0.4)', 'rgba(150,220,190,0.4)'].forEach(function (c, i) {
-        ctx.beginPath(); ctx.arc(0, cy, (0.7 - 0.045 * i) * R, 3.75, 4.3); ctx.lineWidth = 0.035 * R; ctx.strokeStyle = c; ctx.stroke();
-      });
+    for (var k = 0; k < STRAW.length; k++) {
+      var S = STRAW[k], sx = -W2 + 2 * W2 * S[0], sy = st + (ob - st) * (0.15 + 0.7 * S[1]), a = -0.9 + 1.8 * S[2], L = (0.05 + 0.05 * S[3]) * w;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * L, sy - Math.abs(Math.sin(a)) * L * 0.55 - 0.01 * h);
+      ctx.lineWidth = Math.max(0.7, 0.011 * w); ctx.strokeStyle = k % 3 ? rgba(NOOK.strawDark, 0.85) : NOOK.strawLight; ctx.stroke();
     }
-    if (mood === 2) {   // rain: a few water droplets on the glass
-      [[0.5, -0.35, 0.06], [0.62, 0.05, 0.045], [-0.58, 0.3, 0.05]].forEach(function (d) {
-        ctx.beginPath(); ctx.arc(d[0] * R, cy + d[1] * R, d[2] * R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(200,220,235,0.55)'; ctx.fill();
-        ctx.lineWidth = Math.max(0.6, 0.012 * R); ctx.strokeStyle = 'rgba(110,140,165,0.6)'; ctx.stroke();
-        ctx.beginPath(); ctx.arc((d[0] - 0.3 * d[2]) * R, cy + (d[1] - 0.3 * d[2]) * R, 0.35 * d[2] * R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
-      });
-    }
-    if (mood === 0) { sparkle4(ctx, 0.5 * R, cy - 0.56 * R, 0.1 * R, 0.15); ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fill(); }
-    ctx.beginPath(); ctx.arc(0, cy, R, 0, Math.PI * 2); ctx.lineWidth = lw; ctx.strokeStyle = GLOBE.line; ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, cy, R - 0.9 * lw, 0, Math.PI * 2); ctx.lineWidth = Math.max(0.8, 0.45 * lw); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+    if (mood === 2) { ctx.fillStyle = rgba('#C9D3D8', 0.12); ctx.fillRect(-W2, D.ot, 2 * W2, D.ob - D.ot); }
+    ctx.restore();
   }
-  function paintFrost(ctx, w, h, mood, open, t) {   // the frosted layer (clipped by the caller), frosted below the frost edge
-    var R = R_K * w, cy = C_Y * h, G = moodGlass(mood), ye = cy + frostEdge(R, open), sb = FROST_SOFT * R / 2;
-    if (ye - sb >= cy + R) return;
-    var g = ctx.createLinearGradient(0, ye - sb, 0, ye + sb);
-    g.addColorStop(0, rgba(G[2], 0)); g.addColorStop(1, rgba(G[2], GLOBE.frostA));
-    ctx.fillStyle = g; ctx.fillRect(-R - 2, Math.max(cy - R - 2, ye - sb), 2 * R + 4, cy + R + 2 - Math.max(cy - R - 2, ye - sb));
-    // frosty mottling (soft white clouds) below the edge
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  // the cream frame (a ring round the opening), its peaked drip cap and the little bottom board
+  function paintFrame(ctx, w, h, mood) {
+    var D = hatchDims(w, h), lw = D.lw;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // the drip cap: a small peaked roof over the frame
+    var cy0 = D.ft + 0.02 * h, cx = D.capX;
+    ctx.beginPath(); roundPoly(ctx, [[-cx, cy0], [0, D.cap], [cx, cy0], [cx - 0.01 * w, cy0 + 0.045 * h], [-cx + 0.01 * w, cy0 + 0.045 * h]], [0.02 * w, 0.03 * w, 0.02 * w, 0.01 * w, 0.01 * w]);
+    var cg = ctx.createLinearGradient(0, D.cap, 0, cy0 + 0.045 * h); cg.addColorStop(0, HATCH.frameLight); cg.addColorStop(0.7, HATCH.frame); cg.addColorStop(1, HATCH.frameShade);
+    ctx.fillStyle = cg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-cx + 0.06 * w, cy0 - 0.004 * h); ctx.lineTo(-0.03 * w, D.cap + 0.03 * h); ctx.lineWidth = Math.max(1, 0.016 * w); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
+    // the frame ring (even-odd: outer minus the opening)
     ctx.beginPath();
-    for (var i = 0; i < FROSTB.length; i++) {
-      var B = FROSTB[i], by = cy + B[1] * R;
-      if (by - B[2] * R < ye) continue;
-      ctx.moveTo(B[0] * R + B[2] * R, by); ctx.ellipse(B[0] * R, by, B[2] * R, B[2] * 0.7 * R, 0, 0, Math.PI * 2);
-    }
-    ctx.fill();
-    if (open > 0.02 && ye + sb < cy + R) {   // the wiped edge: a bright frosty lip
-      ctx.beginPath(); ctx.moveTo(-R, ye + 0.4 * sb); ctx.lineTo(R, ye + 0.4 * sb);
-      ctx.lineWidth = Math.max(1, 0.05 * R); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke();
+    var fx = D.fx, ft = D.ft + 0.03 * h, fb = D.fb, fr = D.fr;
+    ctx.moveTo(-fx + fr, ft); ctx.arcTo(fx, ft, fx, fb, fr); ctx.arcTo(fx, fb, -fx, fb, fr * 0.5); ctx.arcTo(-fx, fb, -fx, ft, fr * 0.5); ctx.arcTo(-fx, ft, fx, ft, fr); ctx.closePath();
+    var ox = D.ox, ot = D.ot, ob = D.ob, orr = D.or;
+    ctx.moveTo(-ox + orr, ot); ctx.arcTo(-ox, ot, -ox, ob, orr); ctx.arcTo(-ox, ob, ox, ob, orr); ctx.arcTo(ox, ob, ox, ot, orr); ctx.arcTo(ox, ot, -ox, ot, orr); ctx.closePath();
+    var fg = ctx.createLinearGradient(0, ft, 0, fb); fg.addColorStop(0, HATCH.frameLight); fg.addColorStop(0.5, HATCH.frame); fg.addColorStop(1, mix(HATCH.frame, HATCH.frameShade, 0.6));
+    ctx.fillStyle = fg; ctx.fill('evenodd');
+    // the inner reveal (depth) and wood grain, clipped to the ring
+    ctx.save(); ctx.clip('evenodd');
+    ctx.fillStyle = rgba(HATCH.frameShade, 0.9);
+    ctx.fillRect(-ox - 0.02 * w, ot - 0.018 * h, 2 * ox + 0.04 * w, 0.018 * h);
+    ctx.fillRect(ox, ot - 0.018 * h, 0.018 * w, ob - ot + 0.03 * h);
+    ctx.lineWidth = Math.max(0.6, 0.008 * w); ctx.strokeStyle = rgba(HATCH.frameShade, 0.9);
+    [[-fx + 0.025 * w, ft + 0.08 * h, -fx + 0.028 * w, fb - 0.06 * h], [fx - 0.03 * w, ft + 0.1 * h, fx - 0.027 * w, fb - 0.08 * h], [-0.3 * w, ft + 0.03 * h, 0.2 * w, ft + 0.032 * h]].forEach(function (L) {
+      ctx.beginPath(); ctx.moveTo(L[0], L[1]); ctx.lineTo(L[2], L[3]); ctx.stroke();
+    });
+    ctx.restore();
+    ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
+    // the bottom board: a little ledge the doors close down onto
+    rr(ctx, -fx - 0.025 * w, fb - 0.055 * h, 2 * fx + 0.05 * w, 0.055 * h, 0.018 * w);
+    var bg = ctx.createLinearGradient(0, fb - 0.055 * h, 0, fb); bg.addColorStop(0, HATCH.frameLight); bg.addColorStop(1, HATCH.frameShade);
+    ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
+    // four nail heads
+    ctx.fillStyle = rgba(INKC, 0.55);
+    [[-1, 0], [1, 0], [-1, 1], [1, 1]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0] * (fx - 0.035 * w), p[1] ? fb - 0.08 * h : ft + 0.035 * h, Math.max(0.7, 0.01 * w), 0, Math.PI * 2); ctx.fill(); });
+    if (mood === 2) {   // rain: a few drops clinging under the drip cap
+      [[-0.22, 0.008], [0.16, 0.012], [0.33, 0.01]].forEach(function (d) {
+        ell(ctx, d[0] * w, cy0 + 0.05 * h + d[1] * h, 0.012 * w, 0.018 * w, 0); ctx.fillStyle = 'rgba(214,232,240,0.9)'; ctx.fill();
+        ctx.lineWidth = Math.max(0.6, 0.008 * w); ctx.strokeStyle = 'rgba(110,130,150,0.8)'; ctx.stroke();
+      });
     }
   }
-  var FROSTB = [[-0.45, -0.45, 0.3], [0.3, -0.55, 0.26], [0.5, -0.05, 0.3], [-0.55, 0.15, 0.28], [0.0, 0.05, 0.32], [-0.15, 0.55, 0.3], [0.45, 0.5, 0.26], [-0.1, -0.3, 0.22]];
-  function paintDrift(ctx, w, h, open) {   // the settled snow in the bottom of the dome (clipped by the caller)
-    var R = R_K * w, cy = C_Y * h, dh = driftH(R, open), y0 = cy + R - dh, bot = cy + R + 2;
-    var P = [[-1.05, 0.28], [-0.62, -0.05], [-0.2, 0.12], [0.22, -0.08], [0.64, 0.1], [1.05, 0.3]];
-    ctx.beginPath(); ctx.moveTo(-1.05 * R, bot); ctx.lineTo(P[0][0] * R, y0 + P[0][1] * dh);
-    for (var i = 1; i < P.length; i++) {
-      var A = P[i - 1], B = P[i];
-      ctx.quadraticCurveTo((A[0] + B[0]) / 2 * R, y0 + Math.min(A[1], B[1]) * dh - 0.22 * dh, B[0] * R, y0 + B[1] * dh);
+  // ---- one swing door, drawn live. side −1 = left (hinge at −hw), +1 = right. theta = swing angle (0 shut … ≤ 129°).
+  // Door space: px 0 (hinge) … hw (free edge), py −dh/2 … dh/2. Screen x = hinge + d·px·cos θ; the free edge grows taller by
+  // PERSP·sin θ (it comes toward the viewer). Past 90° the pale plank back shows and the door lies outside the frame.
+  function paintDoor(ctx, D, side, theta, latchA, mood, lit) {
+    var w = D.w, h = D.h, hw = D.hw, d = -side, xh = side * hw, cs = Math.cos(theta), sn = Math.sin(theta), dh = D.dh, yc = D.dyc, lw = D.lw;
+    var front = cs > -1e-6;
+    function mx(px) { return xh + d * px * cs; }
+    function my(px, py) { return yc + py * (1 + PERSP * sn * px / hw); }
+    function P(px, py) { return [mx(px), my(px, py)]; }
+    function quad(a, b) {   // a door-space polygon
+      ctx.beginPath(); for (var i = 0; i < a.length; i++) { var q = P(a[i][0], a[i][1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); } ctx.closePath();
     }
-    ctx.lineTo(1.05 * R, bot); ctx.closePath();
-    var g = ctx.createLinearGradient(0, y0 - 0.2 * dh, 0, cy + R);
-    g.addColorStop(0, GLOBE.drift); g.addColorStop(0.55, GLOBE.drift); g.addColorStop(1, GLOBE.driftShade);
+    var H2 = dh / 2, corners = [[0, -H2], [hw, -H2], [hw, H2], [0, H2]];
+    // a soft shadow on the wall while the door stands out
+    if (sn > 0.05) {
+      ctx.save(); ctx.translate(0.03 * w * sn * (front ? 0.4 : 1), 0.03 * h * sn);
+      quad(corners); ctx.fillStyle = rgba('#3C1E18', 0.2 * sn); ctx.fill(); ctx.restore();
+    }
+    // the door's thickness at the free edge (seen as it turns)
+    if (sn > 0.02) {
+      var tk = 0.035 * w * sn, a0 = P(hw, -H2), a1 = P(hw, H2);
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a0[0] + d * tk, a0[1] + 0.004 * h); ctx.lineTo(a1[0] + d * tk, a1[1] - 0.004 * h); ctx.lineTo(a1[0], a1[1]); ctx.closePath();
+      ctx.fillStyle = front ? HATCH.doorShade : HATCH.backShade; ctx.fill(); ctx.lineWidth = Math.max(1, 0.8 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+    }
+    quad(corners);
+    var g = ctx.createLinearGradient(0, yc - H2, 0, yc + H2);
+    if (front) { g.addColorStop(0, HATCH.doorLight); g.addColorStop(0.45, HATCH.door); g.addColorStop(1, HATCH.doorShade); }
+    else { g.addColorStop(0, HATCH.backLight); g.addColorStop(0.5, HATCH.back); g.addColorStop(1, HATCH.backShade); }
     ctx.fillStyle = g; ctx.fill();
-    ctx.lineWidth = Math.max(1.2, 0.026 * w); ctx.strokeStyle = GLOBE.driftLine; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    [[-0.5, 0.35], [0.12, 0.3], [0.55, 0.42]].forEach(function (d) { ctx.beginPath(); ctx.arc(d[0] * R, y0 + d[1] * dh + 0.08 * dh, Math.max(0.8, 0.025 * R), 0, Math.PI * 2); ctx.fill(); });
+    ctx.save(); quad(corners); ctx.clip();
+    ctx.lineWidth = Math.max(0.8, 0.014 * w); ctx.strokeStyle = front ? HATCH.doorShade : HATCH.backShade;
+    [hw / 3, 2 * hw / 3].forEach(function (px) { var a = P(px, -H2), b = P(px, H2); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); });
+    if (front) {
+      // the cream trim round the door + the X-brace
+      var tb = 0.05 * w, bw = 0.045 * w;
+      ctx.beginPath();
+      [[0, -H2], [hw, -H2], [hw, H2], [0, H2]].forEach(function (c0, i) { var q = P(c0[0], c0[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+      [[tb, -H2 + tb], [tb, H2 - tb], [hw - tb, H2 - tb], [hw - tb, -H2 + tb]].forEach(function (c0, i) { var q = P(c0[0], c0[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+      ctx.fillStyle = HATCH.brace; ctx.fill('evenodd');
+      var ix0 = tb * 0.6, ix1 = hw - tb * 0.6, iy0 = -H2 + tb * 0.6, iy1 = H2 - tb * 0.6;
+      [[ix0, iy0, ix1, iy1], [ix0, iy1, ix1, iy0]].forEach(function (L) {
+        var dx = L[2] - L[0], dy = L[3] - L[1], len = Math.hypot(dx, dy), nx = -dy / len * bw / 2, ny = dx / len * bw / 2;
+        quad([[L[0] + nx, L[1] + ny], [L[2] + nx, L[3] + ny], [L[2] - nx, L[3] - ny], [L[0] - nx, L[1] - ny]]);
+        ctx.fillStyle = HATCH.brace; ctx.fill(); ctx.lineWidth = Math.max(0.6, 0.008 * w); ctx.strokeStyle = HATCH.braceShade; ctx.stroke();
+      });
+      // turning away from the light: a touch darker
+      if (sn > 0.02) { quad(corners); ctx.fillStyle = rgba(HATCH.doorShade, 0.3 * sn); ctx.fill(); }
+      if (lit > 0.01) { quad(corners); ctx.fillStyle = rgba('#FFE7B0', 0.22 * lit); ctx.fill(); }
+    } else {
+      // the back: two horizontal battens and one diagonal, pale planks
+      ctx.fillStyle = HATCH.backShade;
+      [-0.3, 0.3].forEach(function (k) { quad([[0, k * dh - 0.028 * h], [hw, k * dh - 0.028 * h], [hw, k * dh + 0.028 * h], [0, k * dh + 0.028 * h]]); ctx.fill(); });
+      quad([[0.02 * w, 0.3 * dh - 0.02 * h], [hw - 0.02 * w, -0.3 * dh - 0.035 * h], [hw - 0.02 * w, -0.3 * dh + 0.02 * h], [0.02 * w, 0.3 * dh + 0.035 * h]]); ctx.fill();
+      if (sn > 0.02) { quad(corners); ctx.fillStyle = rgba('#FFFFFF', 0.12 * sn); ctx.fill(); }
+    }
+    ctx.restore();
+    quad(corners); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
+    if (front) {
+      // two little brass hinge straps, the knob near the free edge
+      var ss = Math.max(0.2, Math.abs(cs));
+      [-0.33, 0.33].forEach(function (k) {
+        quad([[0, k * dh - 0.016 * h], [0.11 * w, k * dh - 0.012 * h], [0.11 * w, k * dh + 0.012 * h], [0, k * dh + 0.016 * h]]);
+        ctx.fillStyle = HATCH.brassDark; ctx.fill(); ctx.lineWidth = Math.max(0.6, 0.008 * w); ctx.strokeStyle = INKC; ctx.stroke();
+      });
+      var kp = P(hw - 0.07 * w, 0.13 * dh), kr = 0.032 * w * (1 + PERSP * sn);
+      ell(ctx, kp[0], kp[1], kr * ss, kr, 0); ctx.fillStyle = HATCH.brass; ctx.fill(); ctx.lineWidth = Math.max(1, 0.6 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+      ell(ctx, kp[0] - 0.3 * kr * ss, kp[1] - 0.35 * kr, 0.35 * kr * ss, 0.25 * kr, 0); ctx.fillStyle = HATCH.brassLight; ctx.fill();
+      if (mood === 0 || mood === 3) { sparkle4(ctx, kp[0] + 0.5 * kr, kp[1] - 0.6 * kr, 0.55 * kr, 0); ctx.fillStyle = mood === 3 ? 'rgba(255,236,246,0.95)' : 'rgba(255,255,255,0.95)'; ctx.fill(); }
+      if (mood === 2) {   // raindrops on the door
+        [[0.3, -0.25], [0.62, 0.05], [0.45, 0.32]].forEach(function (p) {
+          var q = P(p[0] * hw, p[1] * dh); ell(ctx, q[0], q[1], 0.011 * w * ss, 0.016 * w, 0); ctx.fillStyle = 'rgba(230,240,246,0.85)'; ctx.fill();
+        });
+      }
+      if (side < 0) {   // the latch keeper on the left door
+        var kq = P(hw - 0.045 * w, 0);
+        rr(ctx, kq[0] - 0.02 * w * ss, kq[1] - 0.028 * h, 0.04 * w * ss, 0.056 * h, 0.008 * w); ctx.fillStyle = HATCH.brassDark; ctx.fill(); ctx.lineWidth = Math.max(0.6, 0.5 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+      } else {   // the latch bar on the right door: pivot near its free edge, lying across the seam, lifting over open 0 → 0.15
+        var pv = hw - 0.12 * w, L = 0.2 * w, bh = 0.02 * h, ca = Math.cos(latchA), sa = Math.sin(latchA);
+        var ex = pv + L * ca, ey = -L * sa, nx = sa * bh, ny = ca * bh;
+        quad([[pv + nx, ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [pv - nx, -ny]]);
+        ctx.fillStyle = HATCH.brass; ctx.fill(); ctx.lineWidth = Math.max(1, 0.6 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+        var e1 = P(ex, ey); ctx.beginPath(); ctx.arc(e1[0], e1[1], 0.018 * w, 0, Math.PI * 2); ctx.fillStyle = HATCH.brass; ctx.fill(); ctx.stroke();
+        var p1 = P(pv, 0); ctx.beginPath(); ctx.arc(p1[0], p1[1], 0.022 * w, 0, Math.PI * 2); ctx.fillStyle = HATCH.brassDark; ctx.fill(); ctx.stroke();
+      }
+    }
   }
   function halo(ctx, cx, cy, rx, ry, color, a) {
     a = clamp(a, 0, 1); if (a < 0.01) return;
@@ -1216,54 +1452,60 @@
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+  function paintClosed(ctx, w, h, mood) {   // frame + both doors shut + the latch down (identical for every face)
+    var D = hatchDims(w, h);
+    paintFrame(ctx, w, h, mood);
+    paintDoor(ctx, D, -1, 0, 0, mood, 0); paintDoor(ctx, D, 1, 0, 0, mood, 0);
+  }
 
-  // ================================================================ public: the snow globe
+  // ================================================================ public: the barn hatch
   var FO = {};   // the face's draw options (reused: no allocation per frame)
   function drawLeaf(ctx, w, h, face, open, opt) {
     opt = opt || {};
     w = Math.max(4, num(w, 120)); h = Math.max(4, num(h, w));
-    var e = clamp(num(open, 0), 0, 1.15);
+    var e = clamp(num(open, 0), 0, OPEN_MAX);
     var light = clamp(num(opt.light, 0), 0, 1), glow = clamp(num(opt.glow, 0), 0, 1), night = clamp(num(opt.night, 0), 0, 1);
     var bloom = clamp(num(opt.bloom, 0), 0, 1.3), squash = clamp(num(opt.squash, 0), 0, 1), lift = clamp(num(opt.lift, 0), 0, 1);
     var droop = clamp(num(opt.droop, 0), 0, 1), grow = opt.grow == null ? 1 : clamp(num(opt.grow, 1), 0, 1.2);
     var wig = clamp(num(opt.wiggle, 0), -0.5, 0.5), t = num(opt.t, 0), seed = num(opt.seed, 0);
     var mood = clamp(num(opt.mood != null ? opt.mood : opt.season, 0) | 0, 0, 3);
-    var R = R_K * w, cy = C_Y * h, lw = Math.max(1.5, 0.026 * w);
+    var D = hatchDims(w, h), lw = D.lw;
     if (grow < 0.01) return;
+    var ed = Math.max(0, e - DROOP_MAX * droop * Math.min(1, e));   // mismatch: the doors sag back toward half-shut
     ctx.save();
     if (opt.alpha != null && num(opt.alpha, 1) < 1) ctx.globalAlpha *= Math.max(0, num(opt.alpha, 1));
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (grow !== 1) { ctx.translate(0, h / 2); ctx.scale(grow, grow); ctx.translate(0, -h / 2); }
     if (wig) { ctx.translate(0, h / 2); ctx.rotate(wig); ctx.translate(0, -h / 2); }
     if (squash > 0.001) { var ky = 1 - 0.5 * squash, kq = 1 + 0.42 * squash; ctx.translate(0, h / 2); ctx.scale(kq, ky); ctx.translate(0, -h / 2); }
-    // ---- contact shadow in the snow (shrinks while the globe is in the air)
+    // ---- contact shadow on the sill (shrinks while the hatch is in the air)
     if (opt.shadow !== false) {
-      ell(ctx, 0.02 * w, h / 2 - 0.005 * h, 0.4 * w * (1 - 0.35 * lift), 0.045 * h * (1 - 0.3 * lift), 0);
-      ctx.fillStyle = 'rgba(70,100,130,' + (0.22 * (1 - 0.55 * lift)).toFixed(3) + ')'; ctx.fill();
+      ell(ctx, 0.02 * w, h / 2 - 0.005 * h, 0.46 * w * (1 - 0.35 * lift), 0.04 * h * (1 - 0.3 * lift), 0);
+      ctx.fillStyle = 'rgba(92,52,36,' + (0.24 * (1 - 0.55 * lift)).toFixed(3) + ')'; ctx.fill();
     }
-    // ---- halos behind the globe
-    if (glow > 0.01) halo(ctx, 0, cy + 0.04 * h, 0.64 * w, 0.64 * h, HINT, glow);
-    if (light > 0.01) halo(ctx, 0, cy + 0.04 * h, 0.68 * w, 0.68 * h, GOLDGLOW, 0.95 * light);
-    // ---- the dome
-    var pad = Math.ceil(0.04 * w), plain = light < 0.01 && droop < 0.01 && night < 0.01;
-    if (e < 0.001 && plain) {
-      // closed (the most common state): one cached bitmap of glass + full frost, live flakes, cached front
-      cached(ctx, 'gclosed' + mood, w, h, function (c, W, H) {
-        paintGlassBack(c, W, H, mood);
-        c.save(); c.beginPath(); c.arc(0, C_Y * H, R_K * W, 0, Math.PI * 2); c.clip(); paintFrost(c, W, H, mood, 0, 0); c.restore();
-      }, pad);
-      ctx.save(); ctx.beginPath(); ctx.arc(0, cy, R, 0, Math.PI * 2); ctx.clip();
-      paintBlizzard(ctx, R, cy, t, 1);
+    // ---- halos behind the hatch
+    if (glow > 0.01) halo(ctx, 0, D.oc - 0.03 * h, 0.7 * w, 0.7 * h, HINT, glow);
+    if (light > 0.01) { halo(ctx, 0, D.oc - 0.03 * h, 0.8 * w, 0.8 * h, GOLDGLOW, light); halo(ctx, 0, D.oc, 0.6 * w, 0.6 * h, '#FFF4C8', 0.6 * light); }
+    var pad = Math.ceil(0.05 * w);
+    if (ed < 0.001) {
+      // shut (the most common state): one cached bitmap of frame + doors + latch
+      cached(ctx, 'hshut' + mood, w, h, function (c, W, H) { paintClosed(c, W, H, mood); }, pad);
+      if (light > 0.01 || night > 0.01 || droop > 0.01) {
+        framePath(ctx, D);
+        if (light > 0.01) { ctx.fillStyle = rgba('#FFE7B0', 0.18 * light); ctx.fill(); }
+        if (droop > 0.01) { ctx.fillStyle = rgba(NOOK.cool, 0.1 * droop); ctx.fill(); }
+        if (night > 0.01) { ctx.fillStyle = rgba('#C9D3E0', 0.1 * night); ctx.fill(); }
+      }
     } else {
-      cached(ctx, 'gback' + mood, w, h, function (c, W, H) { paintGlassBack(c, W, H, mood); }, pad);
-      ctx.save(); ctx.beginPath(); ctx.arc(0, cy, R, 0, Math.PI * 2); ctx.clip();
-      if (light > 0.01) { ctx.fillStyle = rgba('#FFF3D2', 0.4 * light); ctx.fillRect(-R, cy - R, 2 * R, 2 * R); }
+      var th = droopAngle(e, droop), la = LATCH_LIFT * smooth(ed / LATCH_OPEN);
+      cached(ctx, 'hnook' + mood, w, h, function (c, W, H) { paintNook(c, W, H, mood); }, pad);
+      ctx.save(); openingPath(ctx, D); ctx.clip();
+      if (light > 0.01) { ctx.fillStyle = rgba(NOOK.lit, 0.55 * light); ctx.fillRect(-D.ox, D.ot, 2 * D.ox, D.ob - D.ot); }
       // the picture (fades in from FACE_OPEN; never before: no memory cue)
       var fa = face ? clamp((e - FACE_OPEN) / FACE_SPAN, 0, 1) : 0;
-      paintDrift(ctx, w, h, e);
       if (fa > 0) {
         ctx.save(); ctx.globalAlpha *= fa;
-        var big = isBigFace(face), fcy = FACE_Y * h, par = parityOf(face);
+        var big = isBigFace(face), fcy = D.fcy, par = parityOf(face);
         if (par) {
           var pc = par === 'odd' ? COLORS.blue : COLORS.orange, pr = 0.31 * w;
           ctx.beginPath(); ctx.arc(0, fcy, pr, 0, Math.PI * 2); ctx.lineWidth = Math.max(3, 0.035 * w); ctx.strokeStyle = pc.base; ctx.stroke();
@@ -1271,39 +1513,25 @@
         }
         var fb = (big ? FACE_BIG : FACE_BOX) * w;
         FO.bounce = opt.bounce; FO.wiggle = 0; FO.sprite = opt.sprite; FO._shrink = 1 - DROOP_SHRINK * droop;
-        drawContent(ctx, face, { cx: 0, cy: fcy + (big ? 0.02 * h : 0), w: fb, h: fb }, FO);
+        drawContent(ctx, face, { cx: 0, cy: fcy + (big ? 0.01 * h : 0), w: fb, h: fb }, FO);
         ctx.restore();
       }
-      if (e < 1) paintFrost(ctx, w, h, mood, e, t);
-      if (e < 0.35) paintBlizzard(ctx, R, cy, t, 1 - e / 0.35);
-      if (droop > 0.01) {   // mismatch: frost creeps back in from the rim, a cool tint
-        var dg = ctx.createRadialGradient(0, cy, R * (1 - DROOP_MAX * droop), 0, cy, R);
-        dg.addColorStop(0, rgba(GLOBE.ring, 0)); dg.addColorStop(0.3, rgba(GLOBE.ring, 0.75 * droop)); dg.addColorStop(1, rgba(GLOBE.frost, 0.97 * droop));
-        ctx.fillStyle = dg; ctx.fillRect(-R, cy - R, 2 * R, 2 * R);
-        ctx.fillStyle = rgba('#BFD8E8', 0.12 * droop); ctx.fillRect(-R, cy - R, 2 * R, 2 * R);
-        frostFlowers(ctx, R, cy, droop);
-      }
-      if (night > 0.01) { ctx.fillStyle = rgba('#C9DDE6', 0.12 * night); ctx.fillRect(-R, cy - R, 2 * R, 2 * R); }
+      if (droop > 0.01) { ctx.fillStyle = rgba(NOOK.cool, DROOP_TINT * droop); ctx.fillRect(-D.ox, D.ot, 2 * D.ox, D.ob - D.ot); }
+      if (night > 0.01) { ctx.fillStyle = rgba('#C9D3E0', 0.12 * night); ctx.fillRect(-D.ox, D.ot, 2 * D.ox, D.ob - D.ot); }
+      ctx.restore();   // the opening clip
+      cached(ctx, 'hframe' + mood, w, h, function (c, W, H) { paintFrame(c, W, H, mood); }, pad);
+      if (night > 0.01) { framePath(ctx, D); ctx.fillStyle = rgba('#C9D3E0', 0.08 * night); ctx.fill(); }
+      paintDoor(ctx, D, -1, th, 0, mood, light);
+      paintDoor(ctx, D, 1, th, la, mood, light);
     }
-    // ---- the flakes (one path: ≤ 26 small circles)
-    if (flakePath(ctx, cy + 0.012 * w, R, e, t, seed) > 0) {
-      ctx.fillStyle = rgba(GLOBE.flakeLine, 0.75); ctx.fill();
-      flakePath(ctx, cy, R, e, t, seed); ctx.fillStyle = GLOBE.flake; ctx.fill();
+    if (glow > 0.01 && light < glow) {   // a soft mint rim round the hint hatch
+      rr(ctx, -D.fx - 0.03 * w, D.ft - 0.0 * h, 2 * D.fx + 0.06 * w, D.fb - D.ft + 0.02 * h, D.fr + 0.03 * w);
+      ctx.lineWidth = 0.045 * w; ctx.strokeStyle = rgba(HINTRIM, Math.min(1, glow) * (0.75 + 0.2 * Math.sin(t * 5))); ctx.stroke();
     }
-    ctx.restore();   // the dome clip
-    cached(ctx, 'gfront' + mood, w, h, function (c, W, H) { paintGlassFront(c, W, H, mood); }, pad);
-    if (glow > 0.01 && light < glow) {   // a soft mint rim round the hint globe
-      ctx.beginPath(); ctx.arc(0, cy, R + 0.035 * w, 0, Math.PI * 2); ctx.lineWidth = 0.05 * w; ctx.strokeStyle = rgba(HINTRIM, Math.min(1, glow) * (0.75 + 0.2 * Math.sin(t * 5))); ctx.stroke();
-    }
-    // ---- the base (identical on every globe)
-    cached(ctx, 'gbase', w, h, function (c, W, H) { paintBase(c, W, H); }, pad);
-    if (light > 0.01) {   // the warm match light also touches the base
-      ell(ctx, 0, h / 2 - 0.13 * h, 0.34 * w, 0.08 * h, 0); ctx.fillStyle = rgba('#FFF0C4', 0.25 * light); ctx.fill();
-    }
-    if (night > 0.01) { ctx.beginPath(); ctx.arc(0, cy, R, 0, Math.PI * 2); ctx.fillStyle = rgba('#C9DDE6', 0.06 * night); ctx.fill(); }
-    // ---- match light: twinkles round the lit globe
-    if (light > 0.01) {
-      var sp = [[-0.47, -0.12], [0.46, -0.3], [-0.3, -0.46], [0.44, 0.18], [0.06, -0.55]];
+    if (light > 0.01) {   // the match: a warm gold rim + twinkles round the lit hatch
+      rr(ctx, -D.fx - 0.02 * w, D.ft, 2 * D.fx + 0.04 * w, D.fb - D.ft + 0.01 * h, D.fr + 0.02 * w);
+      ctx.lineWidth = Math.max(1.5, 0.03 * w); ctx.strokeStyle = rgba('#F2C14E', 0.85 * light); ctx.stroke();
+      var sp = [[-0.5, -0.12], [0.5, -0.3], [-0.34, -0.5], [0.48, 0.2], [0.08, -0.56]];
       for (var q = 0; q < sp.length; q++) {
         var tw2 = 0.5 + 0.5 * Math.sin(t * 5 + q * 2.1 + seed);
         sparkle4(ctx, sp[q][0] * w, sp[q][1] * h, (0.04 + 0.035 * tw2) * w * light, 0); ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * light).toFixed(3) + ')'; ctx.fill();
@@ -1311,7 +1539,7 @@
       }
     }
     ctx.restore();
-    // ---- the ice crystal on the ledge at the lower right (not squashed, not shivering)
+    // ---- the sunflower on the sill at the lower right (not squashed, not shivering)
     if (bloom > 0.01 && !opt.noFern) {
       ctx.save();
       if (opt.alpha != null && num(opt.alpha, 1) < 1) ctx.globalAlpha *= Math.max(0, num(opt.alpha, 1));
@@ -1319,43 +1547,21 @@
       ctx.restore();
     }
   }
-  function paintBlizzard(ctx, R, cy, t, k0) {   // soft swirling streaks over the frost (identical on every globe)
-    ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, 0.05 * R); ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * k0).toFixed(3) + ')';
-    for (var k = 0; k < 3; k++) {
-      var a0 = t * (1.6 - 0.3 * k) + k * 2.1;
-      ctx.beginPath(); ctx.arc(0, cy - 0.04 * R, R * (0.3 + 0.2 * k), a0, a0 + 1.5); ctx.stroke();
-    }
-  }
-  function frostFlowers(ctx, R, cy, d) {   // little frost ferns growing in from the rim (mismatch)
-    ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, 0.035 * R); ctx.strokeStyle = rgba('#A9C9DB', 0.9 * d);
-    ctx.beginPath();
-    for (var k = 0; k < 8; k++) {
-      var a = k / 8 * Math.PI * 2 + 0.3, L = DROOP_MAX * R * d * (0.75 + 0.25 * (k % 2));
-      var x0 = Math.cos(a) * R, y0 = cy + Math.sin(a) * R, x1 = Math.cos(a) * (R - L), y1 = cy + Math.sin(a) * (R - L);
-      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-      for (var j = 1; j <= 2; j++) {
-        var u = j / 3, mx = lerp(x0, x1, u), my = lerp(y0, y1, u), bl = 0.35 * L * (1 - 0.3 * j);
-        ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a + Math.PI - 0.6) * bl, my + Math.sin(a + Math.PI - 0.6) * bl);
-        ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a + Math.PI + 0.6) * bl, my + Math.sin(a + Math.PI + 0.6) * bl);
-      }
-    }
-    ctx.stroke();
-  }
 
-  // the face alone on a frosty ice tile (Talk-time pictures, title)
+  // the face alone on a cream wooden tile with a warm hay panel (Talk-time pictures, title)
   function paintTile(ctx, w, h, parity) {
-    var r = 0.2 * w, lw = Math.max(1.6, 0.026 * w);
+    var r = 0.18 * w, lw = Math.max(1.6, 0.026 * w);
     rr(ctx, -w / 2 + lw / 2, -h / 2 + lw / 2, w - lw, h - lw, r);
-    var g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g.addColorStop(0, ICE.light); g.addColorStop(0.55, ICE.ice); g.addColorStop(1, ICE.shade);
+    var g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g.addColorStop(0, HATCH.frameLight); g.addColorStop(0.55, HATCH.frame); g.addColorStop(1, HATCH.frameShade);
     ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
-    // four little snowflakes in the corners
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (p) {
-      ctx.save(); ctx.translate(p[0] * 0.4 * w, p[1] * 0.4 * h); flakeStar(ctx, 0.045 * w, '#FFFFFF', ICE.deep, Math.max(1, 0.012 * w)); ctx.restore();
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (p) {   // brass nails in the corners
+      ctx.beginPath(); ctx.arc(p[0] * 0.41 * w, p[1] * 0.41 * h, Math.max(1.2, 0.022 * w), 0, Math.PI * 2); ctx.fillStyle = HATCH.brass; ctx.fill();
+      ctx.lineWidth = Math.max(0.8, 0.01 * w); ctx.strokeStyle = INKC; ctx.stroke();
     });
     var ins = 0.08 * w, pw = w - 2 * ins, ph = h - 2 * ins;
     rr(ctx, -pw / 2, -ph / 2, pw, ph, r * 0.75);
-    var pg = ctx.createLinearGradient(0, -ph / 2, 0, ph / 2); pg.addColorStop(0, GLOBE.in0); pg.addColorStop(1, GLOBE.in1);
-    ctx.fillStyle = pg; ctx.fill(); ctx.lineWidth = Math.max(1, 0.014 * w); ctx.strokeStyle = GLOBE.rim; ctx.stroke();
+    var pg = ctx.createLinearGradient(0, -ph / 2, 0, ph / 2); pg.addColorStop(0, NOOK.in0); pg.addColorStop(1, NOOK.in1);
+    ctx.fillStyle = pg; ctx.fill(); ctx.lineWidth = Math.max(1, 0.014 * w); ctx.strokeStyle = HATCH.frameShade; ctx.stroke();
     ell(ctx, -0.26 * pw, -0.36 * ph, 0.14 * pw, 0.04 * ph, -0.3); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
     if (parity) {
       var pc = parity === 'odd' ? COLORS.blue : COLORS.orange, i2 = 0.045 * w;
@@ -1375,112 +1581,136 @@
     drawContent(ctx, face, { cx: 0, cy: 0, w: bw, h: bh }, opt);
     ctx.restore();
   }
-
-  // ================================================================ snowflake / crystal geometry
-  // a six-armed flake path (arms + 2 pairs of side branches), radius r, centred, rotated by rot
-  function flakeArms(ctx, r, rot) {
-    ctx.beginPath();
-    for (var k = 0; k < 6; k++) {
-      var a = rot + k * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a);
-      ctx.moveTo(0, 0); ctx.lineTo(ca * r, sa * r);
-      for (var j = 0; j < 2; j++) {
-        var d = r * (0.45 + 0.25 * j), bl = r * (0.32 - 0.1 * j), mx = ca * d, my = sa * d;
-        ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a - 0.9) * bl, my + Math.sin(a - 0.9) * bl);
-        ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a + 0.9) * bl, my + Math.sin(a + 0.9) * bl);
-      }
-    }
-  }
-  function flakeStar(ctx, r, fill, line, lw) {   // a small static snowflake (tiles, bunting)
-    flakeArms(ctx, r, -Math.PI / 2);
-    ctx.lineCap = 'round'; ctx.lineWidth = lw * 2.2; ctx.strokeStyle = line; ctx.stroke();
-    ctx.lineWidth = lw; ctx.strokeStyle = fill; ctx.stroke();
-  }
-
-  // ================================================================ the ice crystal (bloom)
-  // A little six-armed crystal on a short icy stalk grows out of the snow on the ledge: the stalk first, then the arms (side
-  // branches from b 0.4), arm-tip gems in the pair colour (light), a centre gem in the pair colour, a white glint; b > 1 pops.
+  // ================================================================ the sunflower (bloom)
+  // A sunflower grows out of the sill beside the hatch: the stalk first (b 0 → 0.55), two leaves unfold (0.25 → 0.65), a green bud
+  // at the top, then the gold head opens (0.45 → 1) with its brown centre and a tiny ring in the pair colour (light); b > 1 pops.
   function drawFiddlehead(ctx, size, colour, b, t) {
     b = clamp(num(b, 0), 0, 1.3); if (!(b >= 0.01)) return;
     size = Math.max(4, num(size, 60));
     t = num(t, (typeof Date !== 'undefined' ? Date.now() / 1000 : 0));
     var c = (COLORS[colour] || isHex(colour)) ? col(colour) : COLORS.pink;
     var e = 1 - Math.pow(1 - Math.min(1, b), 2), over = Math.max(0, b - 1), pop = over > 0 ? Math.sin(over / 0.2 * Math.PI) * 0.08 : 0;
-    var lw = Math.max(1, 0.03 * size), s = size;
-    var stalk = 0.22 * s * smooth(e / 0.4), cyc = -lerp(0.2, 0.5, smooth(e / 0.7)) * s;
-    var Rc = 0.29 * s * smooth((e - 0.12) / 0.75) * (1 + pop), rot = -Math.PI / 2 + 0.06 * Math.sin(t * 1.4);
+    var s = size, lw = Math.max(1, 0.03 * s);
+    var H = 0.64 * s * smooth(e / 0.55), sway = 0.035 * s * Math.sin(t * 1.6) * smooth(e / 0.5);
+    var hx = sway, hy = -H;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // a little snow mound it grows out of
-    ell(ctx, 0, 0, 0.16 * s * (0.5 + 0.5 * e), 0.04 * s, 0); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.6 * lw); ctx.strokeStyle = rgba(INKC, 0.6); ctx.stroke();
-    // the icy stalk (a tapering shard)
-    if (stalk > 0.5) {
-      poly(ctx, [[-0.075 * s, 0], [0.075 * s, 0], [0.03 * s, -stalk - 0.04 * s], [0, -stalk - 0.07 * s], [-0.03 * s, -stalk - 0.04 * s]]);
-      ctx.fillStyle = CRYSTAL.base; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-0.02 * s, -0.01 * s); ctx.lineTo(-0.008 * s, -stalk); ctx.lineWidth = Math.max(0.6, 0.5 * lw); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
-    }
-    if (Rc > 2) {
-      ctx.save(); ctx.translate(0, cyc);
-      // soft glow
-      var g = ctx.createRadialGradient(0, 0, 0, 0, 0, Rc * 1.5); g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, Rc * 1.5, 0, Math.PI * 2); ctx.fill();
-      flakeArms(ctx, Rc, rot);
-      ctx.lineWidth = Math.max(2.4, 0.12 * Rc) + 1.6 * lw; ctx.strokeStyle = INKC; ctx.stroke();
-      ctx.lineWidth = Math.max(1.4, 0.12 * Rc); ctx.strokeStyle = mix(CRYSTAL.base, c.light, 0.6); ctx.stroke();
-      ctx.lineWidth = Math.max(0.6, 0.04 * Rc); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
-      // arm-tip gems (pair colour, light) and the centre gem (pair colour)
-      var gr = Math.max(1.2, 0.13 * Rc);
-      for (var k = 0; k < 6; k++) {
-        var a = rot + k * Math.PI / 3, x = Math.cos(a) * Rc, y = Math.sin(a) * Rc;
-        poly(ctx, [[x + Math.cos(a) * gr, y + Math.sin(a) * gr], [x + Math.cos(a + 1.57) * gr * 0.7, y + Math.sin(a + 1.57) * gr * 0.7],
-          [x - Math.cos(a) * gr, y - Math.sin(a) * gr], [x + Math.cos(a - 1.57) * gr * 0.7, y + Math.sin(a - 1.57) * gr * 0.7]]);
-        ctx.fillStyle = c.light; ctx.fill(); ctx.lineWidth = Math.max(0.7, 0.4 * lw) * lineK(c); ctx.strokeStyle = lineCol(c); ctx.stroke();
+    // a little tuft of straw at the foot
+    ell(ctx, 0, 0, 0.13 * s * (0.5 + 0.5 * e), 0.03 * s, 0); ctx.fillStyle = NOOK.straw; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.5 * lw); ctx.strokeStyle = rgba(INKC, 0.55); ctx.stroke();
+    if (H > 0.5) {
+      // the stalk (ink, then sage)
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-0.04 * s, -0.5 * H, hx, hy);
+      ctx.lineWidth = Math.max(2.4, 0.075 * s) + 1.4 * lw; ctx.strokeStyle = INKC; ctx.stroke();
+      ctx.lineWidth = Math.max(1.4, 0.075 * s); ctx.strokeStyle = LEAFC.base; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-0.012 * s, -0.02 * s); ctx.quadraticCurveTo(-0.05 * s, -0.5 * H, hx - 0.015 * s, hy + 0.02 * s);
+      ctx.lineWidth = Math.max(0.6, 0.02 * s); ctx.strokeStyle = rgba(LEAFC.light, 0.9); ctx.stroke();
+      // two leaves
+      var lk = smooth((e - 0.25) / 0.4);
+      if (lk > 0.01) {
+        [[-0.3, 1, -0.55], [-0.46, -1, Math.PI + 0.5]].forEach(function (L) {
+          var yy = L[0] * s * (H / (0.64 * s)), xx = -0.03 * s * (yy / -H || 0);
+          ctx.save(); ctx.translate(xx, yy); ctx.rotate(L[2] + (1 - lk) * 0.9 * L[1]);
+          leaflet(ctx, 0.26 * s * lk, 0.42); ctx.fillStyle = LEAFC.base; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.7 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0.03 * s * lk, 0); ctx.lineTo(0.2 * s * lk, 0); ctx.lineWidth = Math.max(0.6, 0.35 * lw); ctx.strokeStyle = LEAFC.dark; ctx.stroke();
+          ctx.restore();
+        });
       }
-      var hr = Math.max(1.4, 0.2 * Rc);
-      ctx.beginPath(); for (var m = 0; m < 6; m++) { var am = rot + m * Math.PI / 3 + Math.PI / 6; ctx[m ? 'lineTo' : 'moveTo'](Math.cos(am) * hr, Math.sin(am) * hr); } ctx.closePath();
-      ctx.fillStyle = c.base; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.5 * lw) * lineK(c); ctx.strokeStyle = lineCol(c); ctx.stroke();
-      ctx.beginPath(); ctx.arc(-0.3 * hr, -0.3 * hr, 0.3 * hr, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
+    }
+    var hk = smooth((e - 0.45) / 0.5) * (1 + pop);
+    if (H > 0.2 * s) {
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(sway / s * 2);
+      var Rp = 0.27 * s * hk;
+      if (hk < 0.999) {   // the green bud
+        var br = 0.085 * s * (1 - 0.6 * hk);
+        ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI * 2); ctx.fillStyle = LEAFC.dark; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.7 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+      }
+      if (Rp > 1.2) {
+        // back petals (shade), front petals (gold), both in one path each
+        for (var pass = 0; pass < 2; pass++) {
+          var n = 12, off = pass ? 0 : Math.PI / n, pr = pass ? Rp : Rp * 1.04, pw = pass ? 0.3 : 0.34;
+          ctx.beginPath();
+          for (var i = 0; i < n; i++) {
+            var a = off + i / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), r0 = 0.32 * Rp;
+            ctx.moveTo(ca * r0, sa * r0);
+            ctx.quadraticCurveTo(ca * pr * 0.6 - sa * pr * pw, sa * pr * 0.6 + ca * pr * pw, ca * pr, sa * pr);
+            ctx.quadraticCurveTo(ca * pr * 0.6 + sa * pr * pw, sa * pr * 0.6 - ca * pr * pw, ca * r0, sa * r0);
+          }
+          ctx.fillStyle = pass ? SUN.petal : SUN.petalShade; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.6 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+        }
+        // a light streak on the top petals
+        ctx.beginPath(); ctx.arc(0, 0, 0.66 * Rp, Math.PI * 1.15, Math.PI * 1.55); ctx.lineWidth = Math.max(0.8, 0.06 * Rp); ctx.strokeStyle = rgba(SUN.petalLight, 0.9); ctx.stroke();
+        // the centre: brown disc, seed dots, the ring in the pair colour
+        var cr = 0.42 * Rp;
+        ctx.beginPath(); ctx.arc(0, 0, cr, 0, Math.PI * 2);
+        var cg = ctx.createRadialGradient(-0.3 * cr, -0.3 * cr, 0.1 * cr, 0, 0, cr); cg.addColorStop(0, SUN.centreLight); cg.addColorStop(1, SUN.centre);
+        ctx.fillStyle = cg; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.7 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 0.6 * cr, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.6, 0.3 * cr) + Math.max(0.8, 0.1 * cr); ctx.strokeStyle = c.base; ctx.stroke();
+        ctx.lineWidth = Math.max(1.2, 0.3 * cr); ctx.strokeStyle = c.light; ctx.stroke();
+        ctx.fillStyle = SUN.centreDark;
+        for (var k = 0; k < 6; k++) { var ak = k / 6 * Math.PI * 2 + 0.4; ctx.beginPath(); ctx.arc(Math.cos(ak) * 0.3 * cr, Math.sin(ak) * 0.3 * cr, Math.max(0.5, 0.07 * cr), 0, Math.PI * 2); ctx.fill(); }
+        ctx.beginPath(); ctx.arc(-0.35 * cr, -0.4 * cr, 0.14 * cr, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
+      }
       ctx.restore();
     }
     if (b > 0.6) {   // a white glint while it pops
       var tws = 0.5 + 0.5 * Math.sin(t * 4.2 + size * 0.05);
-      sparkle4(ctx, 0.2 * s, cyc - 0.2 * s, 0.08 * s * (0.4 + 0.6 * tws), 0); ctx.fillStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * tws).toFixed(3) + ')'; ctx.fill();
-      ctx.lineWidth = Math.max(0.5, 0.3 * lw); ctx.strokeStyle = rgba(ICE.deep, 0.6); ctx.stroke();
+      sparkle4(ctx, hx + 0.22 * s, hy - 0.16 * s, 0.07 * s * (0.4 + 0.6 * tws), 0); ctx.fillStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * tws).toFixed(3) + ')'; ctx.fill();
+      ctx.lineWidth = Math.max(0.5, 0.3 * lw); ctx.strokeStyle = rgba(SUN.petalShade, 0.7); ctx.stroke();
     }
     ctx.restore();
   }
-  // base (x, y) = the ledge top beside the globe
+  // base (x, y) = the sill top beside the hatch
   function drawFern(ctx, x, y, size, b, mood, colour, t) {
     b = clamp(num(b, 0), 0, 1.3); if (!(b >= 0.01)) return;
     ctx.save(); ctx.translate(num(x, 0), num(y, 0)); drawFiddlehead(ctx, size, colour, b, t); ctx.restore();
   }
 
-  // ================================================================ the glittering snowflake (drawButterfly)
+  // ================================================================ the butterfly (drawButterfly)
+  // wings in the pair colour (upper = the colour, lower = its light tint), white spots, ink outline, a dark body; ph = flap clock
   function drawFlutter(ctx, colorKey, size, phase) {
     var s = Math.max(4, num(size, 40)), f = num(phase, 0), c = col(colorKey);
-    var rot = f * 0.12, tw = 0.62 + 0.38 * Math.abs(Math.cos(f * 0.09)), r = 0.42 * s;
-    var tint = mix(c.base, '#FFFFFF', 0.45);
-    ctx.save();
-    // soft glow (tinted)
-    var g = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.62 * s);
-    g.addColorStop(0, 'rgba(255,255,255,0.8)'); g.addColorStop(0.5, rgba(c.light, 0.35)); g.addColorStop(1, rgba(c.light, 0));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 0.62 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.scale(tw, 1);   // the twirl: the flake turns in 3-D
-    flakeArms(ctx, r, rot - Math.PI / 2);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(2.6, 0.1 * s); ctx.strokeStyle = INKC; ctx.stroke();
-    ctx.lineWidth = Math.max(1.4, 0.06 * s); ctx.strokeStyle = tint; ctx.stroke();
-    ctx.lineWidth = Math.max(0.6, 0.02 * s); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
-    var hr = 0.1 * s;
-    ctx.beginPath(); for (var m = 0; m < 6; m++) { var am = rot + m * Math.PI / 3; ctx[m ? 'lineTo' : 'moveTo'](Math.cos(am) * hr, Math.sin(am) * hr); } ctx.closePath();
-    ctx.fillStyle = c.light; ctx.fill(); ctx.lineWidth = Math.max(1, 0.03 * s); ctx.strokeStyle = INKC; ctx.stroke();
-    ctx.restore();
-    // glitter: three tiny twinkles
-    for (var k = 0; k < 3; k++) {
-      var a = rot * 1.5 + k * 2.1, tk = 0.5 + 0.5 * Math.sin(f * 0.35 + k * 2);
-      sparkle4(ctx, Math.cos(a) * 0.5 * s, Math.sin(a) * 0.5 * s, 0.09 * s * tk, 0); ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.6 * tk).toFixed(3) + ')'; ctx.fill();
+    var k = 0.2 + 0.8 * Math.abs(Math.cos(f * 0.5)), tilt = 0.08 * Math.sin(f * 0.13), lw = Math.max(1.2, 0.045 * s);
+    var body = '#4A3E48';
+    function wingUp() {
+      ctx.beginPath(); ctx.moveTo(0.02 * s, -0.05 * s);
+      ctx.bezierCurveTo(0.08 * s, -0.4 * s, 0.42 * s, -0.5 * s, 0.5 * s, -0.32 * s);
+      ctx.bezierCurveTo(0.56 * s, -0.16 * s, 0.4 * s, -0.02 * s, 0.03 * s, 0.03 * s);
+      ctx.closePath();
     }
+    function wingLo() {
+      ctx.beginPath(); ctx.moveTo(0.03 * s, 0.02 * s);
+      ctx.bezierCurveTo(0.32 * s, 0.02 * s, 0.42 * s, 0.2 * s, 0.34 * s, 0.33 * s);
+      ctx.bezierCurveTo(0.26 * s, 0.44 * s, 0.08 * s, 0.34 * s, 0.02 * s, 0.11 * s);
+      ctx.closePath();
+    }
+    ctx.save(); ctx.rotate(tilt); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (var side = -1; side <= 1; side += 2) {
+      ctx.save(); ctx.scale(side * k, 1);
+      // a soft white edge behind so it reads on the sky and the red wall
+      wingLo(); ctx.lineWidth = lw * 2.6; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke();
+      wingUp(); ctx.stroke();
+      wingLo(); ctx.fillStyle = c.light; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
+      ell(ctx, 0.2 * s, 0.2 * s, 0.055 * s, 0.05 * s, 0); ctx.fillStyle = c.base; ctx.fill();
+      wingUp(); ctx.fillStyle = c.base; ctx.fill();
+      ctx.save(); wingUp(); ctx.clip();
+      ell(ctx, 0.14 * s, -0.14 * s, 0.16 * s, 0.12 * s, -0.5); ctx.fillStyle = rgba(c.light, 0.8); ctx.fill();
+      ell(ctx, 0.42 * s, -0.34 * s, 0.12 * s, 0.1 * s, -0.4); ctx.fillStyle = rgba(c.dark, 0.35); ctx.fill();
+      ctx.restore();
+      wingUp(); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
+      ell(ctx, 0.33 * s, -0.27 * s, 0.065 * s, 0.055 * s, 0); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.5 * lw); ctx.stroke();
+      ctx.restore();
+    }
+    // antennae + body
+    ctx.lineWidth = Math.max(1, 0.5 * lw); ctx.strokeStyle = INKC;
+    [-1, 1].forEach(function (sd) {
+      ctx.beginPath(); ctx.moveTo(sd * 0.02 * s, -0.2 * s); ctx.quadraticCurveTo(sd * 0.05 * s, -0.36 * s, sd * 0.14 * s, -0.4 * s); ctx.stroke();
+      ctx.beginPath(); ctx.arc(sd * 0.14 * s, -0.4 * s, Math.max(1.1, 0.03 * s), 0, Math.PI * 2); ctx.fillStyle = INKC; ctx.fill();
+    });
+    ell(ctx, 0, 0.05 * s, 0.055 * s, 0.24 * s, 0); ctx.fillStyle = body; ctx.fill(); ctx.lineWidth = Math.max(1, 0.6 * lw); ctx.strokeStyle = INKC; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -0.2 * s, 0.07 * s, 0, Math.PI * 2); ctx.fillStyle = body; ctx.fill(); ctx.stroke();
+    ell(ctx, -0.018 * s, -0.03 * s, 0.016 * s, 0.08 * s, 0); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    ctx.restore();
   }
-
-  // ================================================================ public: the ice wall
+  // ================================================================ public: the barn wall
   function isPastel(hex) { return isHex(hex) && lum(hex) > 0.45 && saturation(hex) < 0.75; }
   function firstHex() { for (var i = 0; i < arguments.length; i++) if (isHex(arguments[i])) return arguments[i]; return null; }
   function siteCols(tree, mood) {
@@ -1488,35 +1718,42 @@
     var src = firstHex(tree.ice, tree.bark, tree.frame, tree.rock);
     var keyed = [tree.ice, tree.bark, tree.frame, tree.rock].filter(function (v) { return typeof v === 'string' && !isHex(v); })[0];
     var kind = KINDS.indexOf(tree.kind) >= 0 ? tree.kind : KIND_ALIAS[tree.kind] || KINDS[Math.abs(num(tree.seed, 0) | 0) % 3];
-    var p = keyed != null && ICES[String(keyed).toLowerCase()] ? ICES[String(keyed).toLowerCase()] : ICES[kind];
+    var p = keyed != null && BARNS[String(keyed).toLowerCase()] ? BARNS[String(keyed).toLowerCase()] : BARNS[kind];
     var base = p[0], dark = p[1];
-    if (src) { base = mix(base, src, 0.08); dark = mix(dark, src, 0.08); }   // the world's colour only TINTS the calm ice
+    if (src) { base = mix(base, src, 0.08); dark = mix(dark, src, 0.08); }   // the world's colour only TINTS the barn red
     var se = clamp(num(mood, 0) | 0, 0, 3), mt = MOOD_TINT[se];
     var tint = function (cc, k) { return mix(cc, mt[0], mt[1] * (k == null ? 1 : k)); };
     var ledgeSrc = firstHex(tree.ledge, tree.rail, tree.moss);
-    var slab = tint(ledgeSrc ? mix(ICE.glacier, ledgeSrc, 0.06) : ICE.glacier);
+    var sill = tint(ledgeSrc ? mix(BARN.sill, ledgeSrc, 0.05) : BARN.sill, 0.6);
     var flag = isHex(tree.flag) ? mix(tree.flag, '#F3E6D8', 0.62) : isPastel(tree.flower) ? mix(tree.flower, '#F3E6D8', 0.3) : null;
     var T = {
-      ice: tint(base), iceLight: tint(mix(base, ICE.light, 0.75)), iceShade: tint(dark), joint: tint(mix(ICE.line, ICE.deep, 0.4)), deep: tint(ICE.deep, 0.8),
-      slab: slab, slabDark: tint(mix(ICE.glacier, ICE.deep, 0.45)), snow: tint(SNOWC.snow, 0.5), snowShade: tint(SNOWC.shade, 0.8), under: tint(SNOWC.under, 0.8),
-      icicle: tint(LEDGE.icicle, 0.6), icicleShade: tint(LEDGE.icicleShade, 0.8),
+      red: tint(base), redLight: tint(mix(base, BARN.light, 0.7)), redDark: tint(dark), streak: tint(BARN.light), plank: tint(dark),
+      sill: sill, sillShade: tint(BARN.sillShade, 0.6), under: tint(BARN.under, 0.8),
+      roof: tint(BARN.roof, 0.7), roofDark: tint(BARN.roofDark, 0.7), roofLight: tint(BARN.roofLight, 0.7), fascia: tint(BARN.fascia, 0.5),
+      box: tint(BARN.box, 0.8), boxDark: tint(BARN.boxDark, 0.8), boxLight: tint(BARN.boxLight, 0.8),
+      trim: tint(BARN.trim, 0.5), trimShade: tint(BARN.trimShade, 0.6), stone: tint(BARN.stone, 0.8), stoneDark: tint(BARN.stoneDark, 0.8), stoneLight: tint(BARN.stoneLight, 0.8),
+      leaf: tint(LEAFC.base, 0.8), leafDark: tint(LEAFC.dark, 0.8), leafLight: tint(LEAFC.light, 0.8), daisy: tint(DAISY.petal, 0.4), daisyC: tint(DAISY.centre, 0.5),
+      hay: tint('#E3C888', 0.7), hayDark: tint('#B8974E', 0.7),
       line: se === 2 ? mix(INKC, '#4A5866', 0.2) : INKC, paper: WALLS[se][0], accent: WALLS[se][1], flag: flag, pad: PADGLOW,
-      pine: PINES.map(function (cc) { return tint(cc, 0.8); }), pineDark: tint(PINE_DARK, 0.6), flags: FLAGS.map(function (cc) { return tint(cc, 0.5); }),
+      flags: FLAGS.map(function (cc) { return tint(cc, 0.5); }),
       wet: se === 2 ? 1 : se === 3 ? 0.4 : 0, kind: kind, seed: num(tree.seed, 1) >>> 0, season: se, mood: se
     };
     if (flag) T.flags[0] = tint(flag, 0.5);
     // old names (tests / shared code)
-    T.frame = T.ice; T.frameLight = T.iceLight; T.frameDark = T.iceShade; T.dark = T.iceShade; T.wall = T.ice; T.wallLight = T.iceLight; T.wallDark = T.iceShade;
-    T.rail = T.slab; T.railTop = T.snow; T.railDark = T.slabDark; T.ledge = T.slab; T.ledgeTop = T.snow; T.ledgeDark = T.slabDark;
-    T.pylon = mix(T.ice, T.iceShade, 0.4); T.pillar = T.pylon; T.pylonLight = T.iceLight; T.pylonDark = T.iceShade; T.pillarLight = T.iceLight;
-    T.bark = T.ice; T.barkDark = T.iceShade; T.branch = T.slab; T.moss = T.snow; T.liana = tint(YARN.base, 0.6);
-    T.crest = T.pine; T.crestDark = [T.pineDark]; T.blossom = T.flags;
+    T.ice = T.red; T.iceLight = T.redLight; T.iceShade = T.redDark; T.joint = T.plank; T.deep = T.under;
+    T.frame = T.red; T.frameLight = T.redLight; T.frameDark = T.redDark; T.dark = T.redDark; T.wall = T.red; T.wallLight = T.redLight; T.wallDark = T.redDark;
+    T.slab = T.sill; T.slabDark = T.sillShade; T.snow = T.sill; T.snowShade = T.sillShade;
+    T.rail = T.sill; T.railTop = T.sill; T.railDark = T.sillShade; T.ledge = T.sill; T.ledgeTop = T.sill; T.ledgeDark = T.sillShade;
+    T.pylon = T.trim; T.pillar = T.trim; T.pylonLight = T.trim; T.pylonDark = T.trimShade; T.pillarLight = T.trim;
+    T.bark = T.red; T.barkDark = T.redDark; T.branch = T.sill; T.moss = T.leaf; T.liana = tint(TWINE.base, 0.6);
+    T.pine = [T.leaf, T.leafDark, T.leafLight]; T.pineDark = T.leafDark; T.crest = T.pine; T.crestDark = [T.pineDark]; T.blossom = T.flags;
+    T.icicle = T.sill; T.icicleShade = T.sillShade;
     return T;
   }
   function inferPods(R, row, idx, rect) {
     if (row.pods) return row.pods;
     if (rect && Array.isArray(rect.pods) && Array.isArray(rect.pods[idx])) return rect.pods[idx].filter(function (x) { return isFinite(+x); }).map(Number);
-    // the world's grid: globes start at x + pad, gap = max(18, 0.16·cw)
+    // the world's grid: hatches start at x + pad, gap = max(18, 0.16·cw)
     var cw = R.cw, gap = Math.max(18, 0.16 * cw), gx0 = R.x + R.pad, gw = R.w - 2 * R.pad;
     var cols = Math.max(1, Math.round((gw + gap) / (cw + gap)));
     var step = cols > 1 ? (gw - cw) / (cols - 1) : 0, out = [];
@@ -1531,10 +1768,10 @@
     R.pad = Math.max(10, num(rect.pad, 26));
     R.cw = num(rect.cw, 0) > 10 ? num(rect.cw, 0) : Math.max(R.pad / 0.22, 118);
     R.roofH = Math.max(12, num(rect.roofH, 0.3 * R.cw));
-    R.lift = 0;                                                            // the ledge top IS row.y (globes stand on it)
-    R.th = num(rect.railH, 0) > 2 ? num(rect.railH, 0) : Math.max(8, 0.15 * R.cw);   // the snow shelf's front
-    R.back = 0.045 * R.cw; R.front = 0.015 * R.cw;                          // the flat snow top: row.y − back … row.y + front
-    R.drip = 0.11 * R.cw;                                                  // icicles under the shelf (≤ 1.5× in the gaps)
+    R.lift = 0;                                                            // the sill top IS row.y (hatches stand on it)
+    R.th = num(rect.railH, 0) > 2 ? num(rect.railH, 0) : Math.max(7, 0.13 * R.cw);   // the sill board (top + front)
+    R.back = 0.03 * R.cw; R.front = 0.015 * R.cw;                          // the flat sill top: row.y − back … row.y + front
+    R.drip = 0.09 * R.cw;                                                  // the flower box under the sill
     R.ground = R.y + R.h;
     var raw = rect.rows || [];
     R.rows = [];
@@ -1546,212 +1783,201 @@
       row.pods = inferPods(R, row, idx, rect);
       R.rows.push(row);
     });
-    // the wall top (under the cornice) and the snow cornice band (roofH) above rect.y
-    R.aTop = R.y - R.roofH; R.aBot = R.y - 0.24 * R.roofH;
-    R.wallTop = R.y - 0.5 * R.roofH;
-    R.crestH = 0.9 * R.roofH + 0.12 * R.cw;
-    R.crestTop = R.wallTop - R.crestH - 0.04 * R.cw;
+    // the roof band (roofH) above rect.y: shingles + a cream fascia at the eave; the wall starts under it
+    R.aTop = R.y - R.roofH; R.aBot = R.y + 0.02 * R.cw;
+    R.wallTop = R.y - 0.3 * R.roofH;
+    R.crestH = R.roofH;
+    R.crestTop = R.aTop - 0.2 * R.cw;   // the tip of the little rooster vane
     return R;
   }
-  function pillarSpec(R, side) {   // the wall's corner columns [outer x, inner x]; the inner edge never reaches a globe (globes start at x + pad)
-    var inner = side < 0 ? R.x + 0.62 * R.pad : R.x + R.w - 0.62 * R.pad, wd = Math.max(14, 0.85 * R.pad);
+  function pillarSpec(R, side) {   // the cream corner trim boards [outer x, inner x]; the inner edge never reaches a hatch (hatches start at x + pad)
+    var inner = side < 0 ? R.x + 0.62 * R.pad : R.x + R.w - 0.62 * R.pad, wd = Math.max(12, 0.7 * R.pad);
     return { side: side, x0: side < 0 ? inner - wd : inner, x1: side < 0 ? inner : inner + wd, inner: inner, wd: wd, top: R.wallTop };
   }
-  function blobPath(ctx, cx, cy, rx, ry, q, n, jit) {   // a lumpy rounded blob (snow lumps)
-    n = n || 9; jit = jit == null ? 0.08 : jit;
-    var P = [];
-    for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2, k = 1 + (q() - 0.5) * 2 * jit; P.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
-    ctx.beginPath(); ctx.moveTo((P[0][0] + P[n - 1][0]) / 2, (P[0][1] + P[n - 1][1]) / 2);
-    for (var j = 0; j < n; j++) { var A = P[j], Bp = P[(j + 1) % n]; ctx.quadraticCurveTo(A[0], A[1], (A[0] + Bp[0]) / 2, (A[1] + Bp[1]) / 2); }
-    ctx.closePath();
+  function daisy(ctx, x, y, r, T, lw) {   // a tiny white daisy (flower box)
+    ctx.beginPath();
+    for (var i = 0; i < 5; i++) { var a = i / 5 * Math.PI * 2 - Math.PI / 2; ctx.moveTo(x + Math.cos(a) * r * 1.5 + r * 0.55, y + Math.sin(a) * r * 1.5); ctx.arc(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.55, 0, Math.PI * 2); }
+    ctx.fillStyle = T.daisy; ctx.fill(); ctx.lineWidth = Math.max(0.5, 0.35 * lw); ctx.strokeStyle = DAISY.line; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, Math.PI * 2); ctx.fillStyle = T.daisyC; ctx.fill(); ctx.stroke();
   }
-  function icicle(ctx, x, y, wd, L, T, lw) {   // a short rounded icicle hanging from y
-    ctx.beginPath(); ctx.moveTo(x - wd / 2, y - 1);
-    ctx.quadraticCurveTo(x - wd * 0.42, y + 0.55 * L, x - wd * 0.08, y + L - 0.06 * wd);
-    ctx.quadraticCurveTo(x, y + L + 0.12 * wd, x + wd * 0.08, y + L - 0.06 * wd);
-    ctx.quadraticCurveTo(x + wd * 0.42, y + 0.55 * L, x + wd / 2, y - 1); ctx.closePath();
-    var g = ctx.createLinearGradient(x - wd / 2, 0, x + wd / 2, 0); g.addColorStop(0, T.icicle); g.addColorStop(1, T.icicleShade);
-    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.7 * lw); ctx.strokeStyle = T.line; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - wd * 0.2, y + 0.12 * L); ctx.lineTo(x - wd * 0.08, y + 0.6 * L); ctx.lineWidth = Math.max(0.6, 0.18 * wd); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
-  }
-  function snowPine(ctx, x, y, s, T, lw) {   // a tiny snow pine (three tiers, snow caps), base at (x, y)
-    ctx.fillStyle = mix(T.pineDark, '#6B5A4A', 0.5); ctx.fillRect(x - 0.05 * s, y - 0.14 * s, 0.1 * s, 0.16 * s);
-    for (var k = 0; k < 3; k++) {
-      var yb = y - 0.1 * s - k * 0.26 * s, hw = (0.4 - 0.1 * k) * s, ht = 0.42 * s;
-      ctx.beginPath(); roundPoly(ctx, [[x, yb - ht], [x + hw, yb], [x - hw, yb]], 0.05 * s);
-      ctx.fillStyle = T.pine[k % T.pine.length]; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.7 * lw); ctx.strokeStyle = T.line; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x - hw * 0.62, yb - ht * 0.32); ctx.quadraticCurveTo(x, yb - ht * 0.62, x + hw * 0.62, yb - ht * 0.32);
-      ctx.quadraticCurveTo(x + hw * 0.3, yb - ht * 0.2, x, yb - ht * 0.28); ctx.quadraticCurveTo(x - hw * 0.3, yb - ht * 0.2, x - hw * 0.62, yb - ht * 0.32);
-      ctx.fillStyle = T.snow; ctx.fill();
+  function grassTuft(ctx, x, y, s, T, q, lw) {
+    ctx.beginPath();
+    for (var i = 0; i < 4; i++) {
+      var bx = x + (i - 1.5) * 0.22 * s, tipx = bx + (q() - 0.4) * 0.4 * s, tipy = y - (0.6 + 0.5 * q()) * s;
+      ctx.moveTo(bx - 0.08 * s, y); ctx.quadraticCurveTo(bx, y - 0.4 * s, tipx, tipy); ctx.quadraticCurveTo(bx + 0.04 * s, y - 0.35 * s, bx + 0.1 * s, y);
     }
+    ctx.closePath(); ctx.fillStyle = T.leaf; ctx.fill(); ctx.lineWidth = Math.max(0.6, 0.45 * lw); ctx.strokeStyle = T.leafDark; ctx.stroke();
   }
-  function blockCourses(ctx, x0, x1, y0, y1, cw, T, q, lw) {   // carved ice blocks in a gentle brick pattern (clipped by the caller)
-    var kind = T.kind, bh = kind === 'glacier' ? 0.62 * cw : kind === 'igloo' ? 0.36 * cw : 0.46 * cw;
-    var bwMin = kind === 'glacier' ? 1.2 : kind === 'igloo' ? 0.62 : 0.85, bwVar = kind === 'glacier' ? 0.7 : 0.35, rad = kind === 'igloo' ? 0.14 * cw : 0.06 * cw;
-    var gap = Math.max(1.5, 0.022 * cw), course = 0;
-    for (var y = y0; y < y1; y += bh, course++) {
-      var x = x0 - (course % 2 ? 0.5 : 0.1) * bwMin * cw;
-      while (x < x1) {
-        var bw = (bwMin + bwVar * q()) * cw, tone = q();
-        rr(ctx, x + gap / 2, y + gap / 2, bw - gap, bh - gap, rad);
-        var bg = ctx.createLinearGradient(x, y, x + 0.4 * bw, y + bh);
-        var b0c = tone < 0.33 ? mix(T.ice, T.iceShade, 0.15) : tone < 0.66 ? mix(T.ice, T.iceShade, 0.4) : mix(T.ice, T.iceShade, 0.7);
-        bg.addColorStop(0, mix(b0c, T.iceLight, 0.35)); bg.addColorStop(1, mix(b0c, T.iceShade, 0.45));
-        ctx.fillStyle = bg; ctx.fill();
-        ctx.lineWidth = Math.max(1.4, 0.022 * cw); ctx.strokeStyle = T.joint; ctx.stroke();
-        // a lit top edge and a soft shade at the foot of each block
-        ctx.beginPath(); ctx.moveTo(x + gap + rad, y + gap * 1.4); ctx.lineTo(x + bw - gap - rad, y + gap * 1.4);
-        ctx.lineWidth = Math.max(1, 0.02 * cw); ctx.strokeStyle = rgba(T.iceLight, 0.95); ctx.stroke();
-        ctx.fillStyle = rgba(T.iceShade, 0.35); ctx.fillRect(x + gap + rad * 0.5, y + bh - gap - 0.08 * bh, bw - 2 * gap - rad, 0.06 * bh);
-        if (q() < 0.18) {   // a tiny crack
-          var cx = x + bw * (0.3 + 0.4 * q()), cy = y + bh * 0.3;
-          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 0.06 * cw, cy + 0.12 * bh); ctx.lineTo(cx + 0.02 * cw, cy + 0.3 * bh); ctx.lineTo(cx + 0.08 * cw, cy + 0.45 * bh);
-          ctx.lineWidth = Math.max(0.6, 0.008 * cw); ctx.strokeStyle = rgba(T.joint, 0.9); ctx.stroke();
-        }
-        if (q() < 0.22) {   // frozen bubbles
-          for (var b = 0; b < 3; b++) { ctx.beginPath(); ctx.arc(x + bw * (0.2 + 0.6 * q()), y + bh * (0.3 + 0.5 * q()), (0.008 + 0.01 * q()) * cw, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill(); }
-        }
-        x += bw;
-      }
-    }
+  function hayBale(ctx, x, y, bw, bh, T, lw) {   // a square hay bale, bottom-left (x, y)
+    rr(ctx, x, y - bh, bw, bh, 0.12 * bh);
+    var g = ctx.createLinearGradient(0, y - bh, 0, y); g.addColorStop(0, mix(T.hay, '#FFFFFF', 0.25)); g.addColorStop(1, T.hay);
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+    ctx.save(); rr(ctx, x, y - bh, bw, bh, 0.12 * bh); ctx.clip();
+    ctx.lineWidth = Math.max(0.6, 0.5 * lw); ctx.strokeStyle = rgba(T.hayDark, 0.8);
+    for (var k = 0; k < 9; k++) { var yy = y - bh + bh * (k + 0.5) / 9; ctx.beginPath(); ctx.moveTo(x + 0.04 * bw, yy); ctx.lineTo(x + 0.96 * bw, yy + (k % 2 ? 0.02 : -0.02) * bh); ctx.stroke(); }
+    ctx.restore();
+    ctx.lineWidth = Math.max(1.2, 0.05 * bh); ctx.strokeStyle = T.hayDark;
+    [0.3, 0.7].forEach(function (k) { ctx.beginPath(); ctx.moveTo(x + k * bw, y - bh); ctx.lineTo(x + k * bw, y); ctx.stroke(); });
   }
   function paintSite(ctx, R, T) {
     var q = rng(T.seed * 7919 + 13), lw = clamp(R.cw / 46, 1.5, 3), cw = R.cw;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     var PL = pillarSpec(R, -1), PR = pillarSpec(R, 1);
     var last = R.rows.length ? Math.max.apply(null, R.rows.map(function (r) { return r.y; })) : R.y + 0.6 * R.h;
-    var wx0 = PL.x0 + 0.15 * PL.wd, wx1 = PR.x1 - 0.15 * PR.wd, wtop = R.wallTop, wbot = R.ground + 1;
+    var wx0 = PL.x0, wx1 = PR.x1, wtop = R.wallTop, wbot = R.ground + 1;
     var W = wx1 - wx0, H = wbot - wtop, i;
-    // ---- 1. the wall: carved ice blocks
-    function wall() { rr(ctx, wx0, wtop, W, H + 0.2 * cw, 0.14 * cw); }
-    wall();
-    var fg = ctx.createLinearGradient(0, wtop, 0, wbot); fg.addColorStop(0, T.ice); fg.addColorStop(0.5, T.iceShade); fg.addColorStop(1, mix(T.iceShade, T.slab, 0.6));
-    ctx.fillStyle = fg; ctx.fill();
-    ctx.save(); wall(); ctx.clip();
-    blockCourses(ctx, wx0, wx1, wtop + 0.05 * cw, wbot, cw, T, q, lw);
-    // soft diagonal sheen (wet in the rain)
-    for (i = 0; i < Math.max(2, Math.round(W / (1.6 * cw))); i++) {
-      var sx = wx0 + (i + 0.3 + 0.4 * q()) * W / Math.max(2, Math.round(W / (1.6 * cw)));
-      ctx.beginPath(); ctx.moveTo(sx, wtop); ctx.lineTo(sx + 0.3 * cw, wtop); ctx.lineTo(sx - 0.5 * cw, wbot); ctx.lineTo(sx - 0.8 * cw, wbot); ctx.closePath();
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.14 + 0.12 * T.wet).toFixed(3) + ')'; ctx.fill();
-    }
-    // the cornice's blue shade over the top of the wall
-    var tg = ctx.createLinearGradient(0, wtop, 0, wtop + 0.5 * cw); tg.addColorStop(0, rgba(T.deep, 0.35)); tg.addColorStop(1, rgba(T.deep, 0));
-    ctx.fillStyle = tg; ctx.fillRect(wx0, wtop, W, 0.5 * cw);
-    ctx.restore();
-    // ---- 2. the corner columns (in the pad, never under a globe)
-    [PL, PR].forEach(function (P) {
-      var x0 = P.side < 0 ? wx0 : P.x0, x1 = P.side < 0 ? P.x1 : wx1;
-      rr(ctx, x0, wtop, x1 - x0, H + 0.2 * cw, 0.1 * cw);
-      var pg = ctx.createLinearGradient(x0, 0, x1, 0); pg.addColorStop(0, P.side < 0 ? T.iceShade : T.ice); pg.addColorStop(1, P.side < 0 ? T.ice : T.iceShade);
-      ctx.fillStyle = pg; ctx.fill();
-      ctx.save(); rr(ctx, x0, wtop, x1 - x0, H + 0.2 * cw, 0.1 * cw); ctx.clip();
-      ctx.lineWidth = Math.max(1, 0.016 * cw); ctx.strokeStyle = T.joint;
-      for (var yy = wtop + 0.6 * cw; yy < wbot; yy += 0.6 * cw) { ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke(); }
-      ctx.fillStyle = rgba(T.iceLight, 0.7); ctx.fillRect(P.side < 0 ? x1 - 0.18 * (x1 - x0) : x0 + 0.05 * (x1 - x0), wtop, 0.12 * (x1 - x0), H);
-      ctx.restore();
-      ctx.beginPath(); ctx.moveTo(P.side < 0 ? x1 : x0, wtop + 0.1 * cw); ctx.lineTo(P.side < 0 ? x1 : x0, wbot);
-      ctx.lineWidth = Math.max(1, 0.6 * lw); ctx.strokeStyle = rgba(T.line, 0.55); ctx.stroke();
-    });
-    wall(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-    // ---- 3. portrait: a calm little ice-cave arch fills a tall empty wall under the lowest ledge
-    var ix0 = PL.inner + 0.2 * R.pad, ix1 = PR.inner - 0.2 * R.pad;
-    var ledgeBot = R.rows.length ? last + R.front + R.th + 1.5 * R.drip : R.y, room = R.ground - ledgeBot;
-    if (R.rows.length && room > 0.75 * cw) {
-      var lq = rng(T.seed * 131 + 7), hx = ix0 + (ix1 - ix0) * (0.3 + 0.4 * lq()), ah = Math.min(0.75 * room, 0.9 * cw), aw = Math.min(0.7 * cw, 0.45 * (ix1 - ix0));
-      ctx.beginPath(); ctx.moveTo(hx - aw / 2, wbot); ctx.lineTo(hx - aw / 2, wbot - ah + aw / 2); ctx.arc(hx, wbot - ah + aw / 2, aw / 2, Math.PI, 0); ctx.lineTo(hx + aw / 2, wbot); ctx.closePath();
-      var ag = ctx.createLinearGradient(0, wbot - ah, 0, wbot); ag.addColorStop(0, T.deep); ag.addColorStop(1, mix(T.deep, T.slab, 0.5));
-      ctx.fillStyle = ag; ctx.fill(); ctx.lineWidth = lw * 1.8; ctx.strokeStyle = T.iceLight; ctx.stroke(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-      ctx.beginPath(); ctx.arc(hx, wbot - ah + aw / 2, aw / 2 + 0.06 * cw, Math.PI * 1.05, Math.PI * 1.95); ctx.lineWidth = 0.09 * cw; ctx.strokeStyle = T.snow; ctx.stroke();
-      [-0.25, 0, 0.22].forEach(function (k, j) { icicle(ctx, hx + k * aw, wbot - ah + 0.02 * cw + Math.abs(k) * 0.12 * aw, 0.06 * cw, (0.12 + 0.05 * j) * cw, T, lw); });
-    }
-    // ---- 4. the snowy ledges (top flat at row.y), one per row, icicles in the gaps between the globes
-    R.rows.forEach(function (row, ri) {
-      var e0 = Math.max(row.e0, wx0 - 0.2 * cw), e1 = Math.min(row.e1, wx1 + 0.2 * cw);
-      var yb = row.y - R.back, yf = row.y + R.front, th = R.th, y1 = yf + th, rq = rng(T.seed * 17 + ri * 101 + 3);
-      // the shelf's shadow on the wall
-      var sg = ctx.createLinearGradient(0, y1, 0, y1 + 0.24 * cw); sg.addColorStop(0, rgba(T.deep, 0.45)); sg.addColorStop(1, rgba(T.deep, 0));
-      ctx.fillStyle = sg; ctx.fillRect(e0 + 0.05 * cw, y1, e1 - e0 - 0.1 * cw, 0.24 * cw);
-      // the ice slab under the snow
-      rr(ctx, e0 + 0.04 * cw, yf + 0.25 * th, e1 - e0 - 0.08 * cw, 0.75 * th, 0.2 * th);
-      var lg = ctx.createLinearGradient(0, yf, 0, y1); lg.addColorStop(0, T.slab); lg.addColorStop(1, T.slabDark);
-      ctx.fillStyle = lg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-      // the thick rounded snow shelf: flat top at yb, rounded ends, a soft lumpy front lip, a blue-grey underside
-      var m0 = e0, m1 = e1, lip = yf + 0.8 * th;
-      function shelf() {
-        ctx.beginPath(); ctx.moveTo(m0 + 0.12 * cw, yb);
-        ctx.lineTo(m1 - 0.12 * cw, yb);
-        ctx.quadraticCurveTo(m1 + 0.02 * cw, yb, m1, yf + 0.3 * th);
-        ctx.quadraticCurveTo(m1 - 0.01 * cw, lip + 0.1 * th, m1 - 0.1 * cw, lip);
-        for (var mx = m1 - 0.1 * cw; mx > m0 + 0.2 * cw; mx -= 0.22 * cw) ctx.quadraticCurveTo(mx - 0.11 * cw, lip + (0.18 + 0.2 * rq()) * th, Math.max(m0 + 0.1 * cw, mx - 0.22 * cw), lip);
-        ctx.quadraticCurveTo(m0 + 0.01 * cw, lip + 0.1 * th, m0, yf + 0.3 * th);
-        ctx.quadraticCurveTo(m0 - 0.02 * cw, yb, m0 + 0.12 * cw, yb); ctx.closePath();
+    // ---- 1. the wall: vertical red planks
+    ctx.fillStyle = T.red; ctx.fillRect(wx0, wtop, W, H);
+    ctx.save(); ctx.beginPath(); ctx.rect(wx0, wtop, W, H); ctx.clip();
+    var pw = T.kind === 'wide' ? 0.27 * cw : T.kind === 'boards' ? 0.22 * cw : 0.17 * cw;
+    for (var x = wx0 + 0.3 * pw, k = 0; x < wx1; x += pw, k++) {
+      var tone = q();
+      if (tone < 0.3) { ctx.fillStyle = rgba(T.redDark, 0.22); ctx.fillRect(x, wtop, pw, H); }
+      else if (tone > 0.75) { ctx.fillStyle = rgba(T.redLight, 0.3); ctx.fillRect(x, wtop, pw, H); }
+      ctx.fillStyle = rgba(T.streak, 0.45); ctx.fillRect(x + 0.1 * pw, wtop, Math.max(1, 0.06 * pw), H);   // a soft light streak
+      ctx.beginPath(); ctx.moveTo(x, wtop); ctx.lineTo(x, wbot); ctx.lineWidth = Math.max(1.2, 0.02 * cw); ctx.strokeStyle = T.plank; ctx.stroke();
+      if (T.kind === 'boards') {   // a batten over the seam
+        ctx.fillStyle = T.redLight; ctx.fillRect(x - 0.025 * cw, wtop, 0.05 * cw, H);
+        ctx.fillStyle = rgba(T.redDark, 0.55); ctx.fillRect(x + 0.025 * cw, wtop, 0.012 * cw, H);
       }
-      shelf();
-      var mg = ctx.createLinearGradient(0, yb, 0, lip + 0.3 * th); mg.addColorStop(0, T.snow); mg.addColorStop(0.55, T.snow); mg.addColorStop(1, T.under);
-      ctx.fillStyle = mg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(m0 + 0.14 * cw, yb + 0.12 * th); ctx.lineTo(m1 - 0.14 * cw, yb + 0.12 * th);
-      ctx.lineWidth = Math.max(1, 0.012 * cw); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
-      // soft blue contact shadows under the globes
-      row.pods.forEach(function (px) { ell(ctx, px, row.y, 0.34 * cw, Math.max(1.5, 0.024 * cw), 0); ctx.fillStyle = rgba(T.deep, 0.28); ctx.fill(); });
-      // icicles: longer ones in the gaps between the globes, short ones near the ends
-      var pods = row.pods.slice().sort(function (a, b) { return a - b; }), spots = [];
-      for (var pi = 0; pi + 1 < pods.length; pi++) spots.push([(pods[pi] + pods[pi + 1]) / 2, 1.5]);
-      if (pods.length) { spots.push([pods[0] - 0.56 * cw, 1.1]); spots.push([pods[pods.length - 1] + 0.56 * cw, 1.1]); }
-      else spots.push([(m0 + m1) / 2, 1.2]);
-      pods.forEach(function (px, k) { if (k % 2 === 0) spots.push([px + (rq() - 0.5) * 0.4 * cw, 0.6]); });
-      spots.slice(0, 6).concat(spots.length < 3 ? [[m0 + 0.3 * cw, 0.8], [m1 - 0.3 * cw, 0.8]] : []).forEach(function (sp) {
-        if (sp[0] < m0 + 0.12 * cw || sp[0] > m1 - 0.12 * cw) return;
-        var L = R.drip * sp[1] * (0.75 + 0.25 * rq()), wd = 0.05 * cw * (0.85 + 0.3 * rq());
-        icicle(ctx, sp[0], lip + 0.15 * th, wd, L, T, lw);
-        if (sp[1] > 1.2) icicle(ctx, sp[0] + 0.07 * cw, lip + 0.12 * th, wd * 0.7, L * 0.55, T, lw);
-      });
-    });
-    // ---- 5. a soft snow bank at the foot, little snow mounds, two tiny pines beyond the wall
-    var sx0 = wx0 - 0.45 * cw, sx1 = wx1 + 0.45 * cw, sh = 0.1 * cw;
-    ctx.beginPath(); ctx.moveTo(sx0, wbot + 2);
-    ctx.quadraticCurveTo(sx0 + 0.25 * cw, wbot - sh, sx0 + 0.6 * cw, wbot - sh * 0.8);
-    for (var s2 = sx0 + 0.6 * cw; s2 < sx1 - 0.6 * cw; s2 += 0.5 * cw) ctx.quadraticCurveTo(s2 + 0.25 * cw, wbot - sh * (0.8 + 0.5 * q()), Math.min(sx1 - 0.6 * cw, s2 + 0.5 * cw), wbot - sh * 0.8);
-    ctx.quadraticCurveTo(sx1 - 0.25 * cw, wbot - sh, sx1, wbot + 2); ctx.closePath();
-    var sgd = ctx.createLinearGradient(0, wbot - sh, 0, wbot + 2); sgd.addColorStop(0, T.snow); sgd.addColorStop(1, T.snowShade);
-    ctx.fillStyle = sgd; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.6 * lw); ctx.strokeStyle = T.line; ctx.stroke();
-    snowPine(ctx, sx0 + 0.18 * cw, wbot - 0.03 * cw, 0.42 * cw, T, lw);
-    snowPine(ctx, sx1 - 0.2 * cw, wbot - 0.03 * cw, 0.34 * cw, T, lw);
-    [[sx0 + 0.5 * cw, 0.12], [sx1 - 0.55 * cw, 0.1]].forEach(function (m) {
-      ctx.beginPath(); ctx.ellipse(m[0], wbot - 0.02 * cw, m[1] * cw * 1.6, m[1] * cw, 0, Math.PI, 0); ctx.fillStyle = T.snow; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.5 * lw); ctx.strokeStyle = T.line; ctx.stroke();
-    });
-    // ---- 6. the snow cornice on top: soft lumps, a lumpy front lip with a few icicles, two tiny pines, maybe a flag
-    var cx0 = wx0 - 0.22 * cw, cx1 = wx1 + 0.22 * cw, ctop = wtop - 0.42 * R.crestH;
-    for (var k2 = 0; k2 < 3; k2++) {
-      var ic = 0.35 * cw;
-      icicle(ctx, wx0 + (0.18 + 0.32 * k2) * cw, wtop + 0.12 * cw, 0.045 * cw, ic * (0.7 + 0.3 * q()), T, lw);
-      icicle(ctx, wx1 - (0.2 + 0.3 * k2) * cw, wtop + 0.12 * cw, 0.045 * cw, ic * (0.6 + 0.3 * q()), T, lw);
+      // nail pairs + the odd knot
+      ctx.fillStyle = rgba(T.redDark, 0.9);
+      for (var ny = wtop + 0.4 * cw + q() * 0.3 * cw; ny < wbot; ny += 1.2 * cw) { ctx.beginPath(); ctx.arc(x + 0.5 * pw, ny, Math.max(0.8, 0.012 * cw), 0, Math.PI * 2); ctx.fill(); }
+      if (q() < 0.25) { ell(ctx, x + pw * (0.3 + 0.4 * q()), wtop + H * q(), 0.03 * cw, 0.055 * cw, 0); ctx.lineWidth = Math.max(0.8, 0.012 * cw); ctx.strokeStyle = rgba(T.redDark, 0.8); ctx.stroke(); }
     }
-    var nc = Math.max(4, Math.round((cx1 - cx0) / (0.42 * cw)));
-    var lumps = [];
-    for (i = 0; i < nc; i++) lumps.push([cx0 + (cx1 - cx0) * (i + 0.5) / nc + (q() - 0.5) * 0.1 * cw, (0.22 + 0.08 * q()) * cw]);
-    for (var pass = 0; pass < 2; pass++) lumps.forEach(function (L, j) {
-      var cyy = pass ? wtop + 0.02 * cw : ctop + 0.1 * cw + 0.12 * cw * ((j % 2) ? 1 : 0);
-      blobPath(ctx, L[0] + (pass ? 0.21 * cw : 0), cyy, L[1] * 1.45, L[1] * (pass ? 0.6 : 0.72), q, 10, 0.08);
-      var cg = ctx.createLinearGradient(0, cyy - L[1], 0, cyy + 0.7 * L[1]); cg.addColorStop(0, T.snow); cg.addColorStop(0.5, T.snow); cg.addColorStop(1, T.under);
-      ctx.fillStyle = cg; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.8 * lw); ctx.strokeStyle = T.line; ctx.stroke();
-      if (!pass) { ell(ctx, L[0] - 0.35 * L[1], cyy - 0.45 * L[1], 0.4 * L[1], 0.14 * L[1], -0.3); ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fill(); }
+    if (T.wet > 0) {   // rain: darker wet streaks and a sheen
+      for (i = 0; i < Math.round(W / (0.5 * cw)); i++) {
+        var sx = wx0 + q() * W, sl = (0.4 + 0.8 * q()) * cw, sy = wtop + q() * (H - sl);
+        var sg = ctx.createLinearGradient(0, sy, 0, sy + sl); sg.addColorStop(0, rgba(T.redDark, 0)); sg.addColorStop(0.5, rgba(T.redDark, 0.35 * T.wet)); sg.addColorStop(1, rgba(T.redDark, 0));
+        ctx.fillStyle = sg; ctx.fillRect(sx, sy, 0.03 * cw, sl);
+      }
+    }
+    // soft shade under the roof
+    var tg = ctx.createLinearGradient(0, wtop, 0, R.y + 0.45 * cw); tg.addColorStop(0, rgba('#3C1E18', 0.42)); tg.addColorStop(1, rgba('#3C1E18', 0));
+    ctx.fillStyle = tg; ctx.fillRect(wx0, wtop, W, R.y + 0.45 * cw - wtop);
+    ctx.restore();
+    // ---- 2. the cream corner trim boards (in the pad, never under a hatch)
+    [PL, PR].forEach(function (P) {
+      var x0 = P.x0, x1 = P.x1;
+      ctx.fillStyle = T.trim; ctx.fillRect(x0, wtop, x1 - x0, H);
+      ctx.fillStyle = rgba(T.trimShade, 0.95); ctx.fillRect(P.side < 0 ? x1 - 0.2 * (x1 - x0) : x0, wtop, 0.2 * (x1 - x0), H);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(P.side < 0 ? x0 + 0.15 * (x1 - x0) : x0 + 0.35 * (x1 - x0), wtop, 0.1 * (x1 - x0), H);
+      ctx.beginPath(); ctx.rect(x0, wtop, x1 - x0, H); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
     });
-    snowPine(ctx, cx0 + 0.35 * cw, ctop + 0.02 * cw, 0.5 * cw, T, lw);
-    snowPine(ctx, cx1 - 0.3 * cw, ctop + 0.06 * cw, 0.4 * cw, T, lw);
-    if (T.flag) {
-      var fx = cx0 + (cx1 - cx0) * 0.62, fy = ctop + 0.05 * cw;
-      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 0.5 * cw); ctx.lineWidth = Math.max(1.4, 0.025 * cw); ctx.strokeStyle = '#8A7A6A'; ctx.stroke();
-      poly(ctx, [[fx, fy - 0.5 * cw], [fx + 0.26 * cw, fy - 0.42 * cw], [fx, fy - 0.33 * cw]]); ctx.fillStyle = T.flags[0]; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.6 * lw); ctx.strokeStyle = T.line; ctx.stroke();
+    ctx.beginPath(); ctx.rect(wx0, wtop, W, H); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+    // ---- 3. the stone footing + a cream trim board above it
+    var fh = 0.14 * cw, fy = wbot - fh;
+    ctx.fillStyle = T.stone; ctx.fillRect(wx0 - 0.04 * cw, fy, W + 0.08 * cw, fh + 2);
+    ctx.save(); ctx.beginPath(); ctx.rect(wx0 - 0.04 * cw, fy, W + 0.08 * cw, fh + 2); ctx.clip();
+    for (var rowk = 0; rowk < 2; rowk++) for (var sx2 = wx0 - 0.04 * cw - (rowk ? 0.12 * cw : 0); sx2 < wx1 + 0.1 * cw; sx2 += 0.26 * cw) {
+      var sw2 = (0.2 + 0.06 * q()) * cw;
+      rr(ctx, sx2 + 0.02 * cw, fy + rowk * 0.5 * fh + 0.012 * cw, sw2, 0.5 * fh - 0.02 * cw, 0.04 * cw);
+      ctx.fillStyle = q() < 0.5 ? T.stoneLight : mix(T.stone, T.stoneLight, 0.4); ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.5 * lw); ctx.strokeStyle = T.stoneDark; ctx.stroke();
+    }
+    ctx.restore();
+    ctx.beginPath(); ctx.rect(wx0 - 0.04 * cw, fy, W + 0.08 * cw, fh + 2); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+    rr(ctx, wx0 - 0.03 * cw, fy - 0.05 * cw, W + 0.06 * cw, 0.06 * cw, 0.02 * cw); ctx.fillStyle = T.trim; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+    // ---- 4. portrait: hay bales fill a tall empty wall under the lowest sill
+    var ix0 = PL.inner + 0.2 * R.pad, ix1 = PR.inner - 0.2 * R.pad;
+    var sillBot = R.rows.length ? last + R.front + R.th + R.drip + 0.1 * cw : R.y, room = fy - 0.05 * cw - sillBot;
+    if (R.rows.length && room > 0.4 * cw) {
+      var lq = rng(T.seed * 131 + 7), bs = Math.min(0.5 * cw, 0.8 * room), bx = ix0 + (ix1 - ix0) * (0.12 + 0.2 * lq()), by = fy - 0.05 * cw;
+      hayBale(ctx, bx, by, 1.5 * bs, bs, T, lw);
+      hayBale(ctx, bx + 1.5 * bs + 0.04 * cw, by, 1.5 * bs, bs, T, lw);
+      if (room > 2.3 * bs) hayBale(ctx, bx + 0.75 * bs, by - bs - 0.02 * cw, 1.5 * bs, bs, T, lw);
+    }
+    // ---- 5. the sills (top flat at row.y), one per row, with a daisy flower box under each
+    R.rows.forEach(function (row, ri) {
+      var e0 = Math.max(row.e0, wx0 + 0.02 * cw), e1 = Math.min(row.e1, wx1 - 0.02 * cw);
+      var yb = row.y - R.back, yf = row.y + R.front, th = R.th, sb = yf + 0.62 * th, rq = rng(T.seed * 17 + ri * 101 + 3);
+      // the flower box (hangs under the sill), its shadow on the wall
+      var bx0 = e0 + 0.12 * cw, bx1 = e1 - 0.12 * cw, bt = sb + 0.1 * th, bh = R.drip;
+      var sg3 = ctx.createLinearGradient(0, bt + bh, 0, bt + bh + 0.16 * cw); sg3.addColorStop(0, rgba('#3C1E18', 0.32)); sg3.addColorStop(1, rgba('#3C1E18', 0));
+      ctx.fillStyle = sg3; ctx.fillRect(bx0, bt + bh, bx1 - bx0, 0.16 * cw);
+      // leaves + daisies peeking out along the box top (behind its front board)
+      var pods = row.pods.slice().sort(function (a, b) { return a - b; });
+      ctx.fillStyle = T.leaf;
+      for (var lx = bx0 + 0.06 * cw; lx < bx1 - 0.05 * cw; lx += 0.09 * cw) {
+        ctx.beginPath(); ell(ctx, lx, bt + 0.01 * cw, 0.05 * cw, 0.028 * cw, (rq() - 0.5) * 0.8); ctx.fillStyle = rq() < 0.5 ? T.leaf : T.leafLight; ctx.fill(); ctx.lineWidth = Math.max(0.6, 0.45 * lw); ctx.strokeStyle = T.line; ctx.stroke();
+      }
+      rr(ctx, bx0, bt, bx1 - bx0, bh, 0.02 * cw);
+      var bg = ctx.createLinearGradient(0, bt, 0, bt + bh); bg.addColorStop(0, T.boxLight); bg.addColorStop(1, T.box);
+      ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx0 + 0.02 * cw, bt + 0.5 * bh); ctx.lineTo(bx1 - 0.02 * cw, bt + 0.5 * bh); ctx.lineWidth = Math.max(0.8, 0.5 * lw); ctx.strokeStyle = T.boxDark; ctx.stroke();
+      for (var dx = bx0 + 0.09 * cw + rq() * 0.05 * cw; dx < bx1 - 0.06 * cw; dx += (0.16 + 0.06 * rq()) * cw) daisy(ctx, dx, bt + 0.005 * cw, 0.025 * cw, T, lw);
+      // the sill board: flat top (lighter), front face, brown shadow under it
+      ctx.fillStyle = rgba('#3C1E18', 0.4); ctx.fillRect(e0 + 0.03 * cw, sb, e1 - e0 - 0.06 * cw, 0.1 * th);
+      rr(ctx, e0, yb, e1 - e0, sb - yb, 0.025 * cw);
+      var lg = ctx.createLinearGradient(0, yb, 0, sb); lg.addColorStop(0, mix(T.sill, '#FFFFFF', 0.4)); lg.addColorStop(0.35, T.sill); lg.addColorStop(1, T.sillShade);
+      ctx.fillStyle = lg; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(e0 + 0.03 * cw, yf + 0.05 * th); ctx.lineTo(e1 - 0.03 * cw, yf + 0.05 * th); ctx.lineWidth = Math.max(0.8, 0.5 * lw); ctx.strokeStyle = rgba(T.sillShade, 0.9); ctx.stroke();
+      ctx.fillStyle = T.under; ctx.fillRect(e0 + 0.05 * cw, sb - 0.5, e1 - e0 - 0.1 * cw, Math.max(1.5, 0.08 * th));
+      // soft warm contact shadows under the hatches
+      pods.forEach(function (px) { ell(ctx, px, row.y, 0.4 * cw, Math.max(1.5, 0.02 * cw), 0); ctx.fillStyle = rgba('#8C5A44', 0.25); ctx.fill(); });
+      if (T.wet > 0.5) {   // drips on the sill's front edge
+        for (var dk = 0; dk < 4; dk++) { var ddx = e0 + (e1 - e0) * (0.15 + 0.23 * dk + 0.05 * rq()); ell(ctx, ddx, sb + 0.02 * cw, 0.01 * cw, 0.016 * cw, 0); ctx.fillStyle = 'rgba(220,234,242,0.85)'; ctx.fill(); }
+      }
+    });
+    // ---- 6. grass tufts along the foot, beyond the barn ends too
+    for (var gx = wx0 - 0.3 * cw; gx < wx1 + 0.3 * cw; gx += (0.3 + 0.35 * q()) * cw) grassTuft(ctx, gx, wbot + 2, (0.11 + 0.06 * q()) * cw, T, q, lw);
+    // ---- 7. the roof band (roofH above rect.y): a dark shingle band, a cream fascia at the eave, a round hay-loft vent, a vane
+    var rx0 = wx0 - 0.18 * cw, rx1 = wx1 + 0.18 * cw, rt = R.aTop, re = R.aBot, fas = Math.max(5, 0.07 * cw), inset = 0.2 * cw;
+    function roof() { ctx.beginPath(); roundPoly(ctx, [[rx0 + inset, rt], [rx1 - inset, rt], [rx1, re - fas], [rx0, re - fas]], [0.03 * cw, 0.03 * cw, 0.02 * cw, 0.02 * cw]); }
+    roof();
+    var rg = ctx.createLinearGradient(0, rt, 0, re); rg.addColorStop(0, T.roofLight); rg.addColorStop(1, T.roof);
+    ctx.fillStyle = rg; ctx.fill();
+    ctx.save(); roof(); ctx.clip();
+    var nrow = Math.max(2, Math.round((re - fas - rt) / (0.12 * cw))), rh = (re - fas - rt) / nrow, sw = 0.16 * cw;
+    for (var rk = 0; rk < nrow; rk++) {
+      var yy = rt + rh * (rk + 1);
+      ctx.beginPath(); ctx.moveTo(rx0, yy);
+      for (var xx = rx0 - (rk % 2 ? sw / 2 : 0); xx < rx1 + sw; xx += sw) ctx.quadraticCurveTo(xx + sw / 2, yy + 0.35 * rh, xx + sw, yy);
+      ctx.lineWidth = Math.max(1, 0.5 * lw); ctx.strokeStyle = T.roofDark; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx0, yy - rh + 0.2 * rh); ctx.lineTo(rx1, yy - rh + 0.2 * rh); ctx.lineWidth = Math.max(0.6, 0.3 * lw); ctx.strokeStyle = rgba(T.roofLight, 0.7); ctx.stroke();
+    }
+    if (T.wet > 0) { ctx.fillStyle = rgba('#FFFFFF', 0.08 + 0.08 * T.wet); ctx.fillRect(rx0, rt, rx1 - rx0, 0.35 * (re - rt)); }
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(rx0 + inset + 0.03 * cw, rt + Math.max(1.5, 0.025 * cw)); ctx.lineTo(rx1 - inset - 0.03 * cw, rt + Math.max(1.5, 0.025 * cw)); ctx.lineWidth = Math.max(1.2, 0.03 * cw); ctx.strokeStyle = T.roofLight; ctx.stroke();
+    roof(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+    rr(ctx, rx0 - 0.02 * cw, re - fas, rx1 - rx0 + 0.04 * cw, fas, 0.02 * cw);
+    var fg2 = ctx.createLinearGradient(0, re - fas, 0, re); fg2.addColorStop(0, mix(T.fascia, '#FFFFFF', 0.3)); fg2.addColorStop(1, T.trimShade);
+    ctx.fillStyle = fg2; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+    // the round hay-loft vent (cream ring, red louvres) in the middle of the roof band
+    var vx = (rx0 + rx1) / 2, vy = (rt + re - fas) / 2, vr = Math.min(0.42 * (re - fas - rt), 0.16 * cw);
+    if (vr > 3) {
+      ctx.beginPath(); ctx.arc(vx, vy, vr, 0, Math.PI * 2); ctx.fillStyle = T.trim; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = T.line; ctx.stroke();
+      ctx.beginPath(); ctx.arc(vx, vy, 0.72 * vr, 0, Math.PI * 2); ctx.fillStyle = mix(T.roofDark, '#3A2A26', 0.3); ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.6 * lw); ctx.stroke();
+      ctx.save(); ctx.beginPath(); ctx.arc(vx, vy, 0.72 * vr, 0, Math.PI * 2); ctx.clip();
+      ctx.lineWidth = Math.max(1, 0.14 * vr); ctx.strokeStyle = T.trimShade;
+      for (var lv = -2; lv <= 2; lv++) { ctx.beginPath(); ctx.moveTo(vx - vr, vy + lv * 0.3 * vr + 0.05 * vr); ctx.lineTo(vx + vr, vy + lv * 0.3 * vr - 0.05 * vr); ctx.stroke(); }
+      ctx.restore();
+      ell(ctx, vx - 0.35 * vr, vy - 0.55 * vr, 0.18 * vr, 0.08 * vr, -0.5); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
+    }
+    // the little rooster weather vane on the roof top (ink silhouette)
+    var wvx = rx1 - inset - 0.35 * cw, wvy = rt, vs = 0.2 * cw;
+    ctx.beginPath(); ctx.moveTo(wvx, wvy); ctx.lineTo(wvx, wvy - 0.55 * vs); ctx.lineWidth = Math.max(1.2, 0.02 * cw); ctx.strokeStyle = T.line; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wvx - 0.5 * vs, wvy - 0.42 * vs); ctx.lineTo(wvx + 0.5 * vs, wvy - 0.42 * vs); ctx.lineWidth = Math.max(1, 0.012 * cw); ctx.stroke();
+    poly(ctx, [[wvx + 0.5 * vs, wvy - 0.42 * vs], [wvx + 0.38 * vs, wvy - 0.49 * vs], [wvx + 0.38 * vs, wvy - 0.35 * vs]]); ctx.fillStyle = T.line; ctx.fill();
+    ctx.save(); ctx.translate(wvx, wvy - 0.62 * vs); ctx.scale(vs, vs);
+    ctx.beginPath(); ctx.moveTo(-0.32, 0.02); ctx.quadraticCurveTo(-0.45, -0.3, -0.28, -0.42); ctx.quadraticCurveTo(-0.22, -0.2, -0.12, -0.12);   // the tail
+    ctx.quadraticCurveTo(0.02, -0.2, 0.12, -0.16); ctx.lineTo(0.16, -0.34); ctx.quadraticCurveTo(0.2, -0.42, 0.26, -0.38); ctx.lineTo(0.34, -0.3);   // back, neck, comb
+    ctx.lineTo(0.26, -0.26); ctx.lineTo(0.26, -0.12); ctx.quadraticCurveTo(0.24, 0.06, 0.02, 0.06); ctx.lineTo(0.02, 0.12); ctx.lineTo(-0.04, 0.12); ctx.lineTo(-0.04, 0.05);
+    ctx.quadraticCurveTo(-0.22, 0.06, -0.32, 0.02); ctx.closePath();
+    ctx.fillStyle = T.line; ctx.fill();
+    ctx.restore();
+    if (T.flag) {   // one soft pennant on the roof's left end
+      var fx = rx0 + inset + 0.3 * cw, fy0 = rt;
+      ctx.beginPath(); ctx.moveTo(fx, fy0); ctx.lineTo(fx, fy0 - 0.3 * cw); ctx.lineWidth = Math.max(1.2, 0.02 * cw); ctx.strokeStyle = '#8A7A6A'; ctx.stroke();
+      poly(ctx, [[fx, fy0 - 0.3 * cw], [fx + 0.2 * cw, fy0 - 0.24 * cw], [fx, fy0 - 0.18 * cw]]); ctx.fillStyle = T.flags[0]; ctx.fill(); ctx.lineWidth = Math.max(0.8, 0.6 * lw); ctx.strokeStyle = T.line; ctx.stroke();
     }
   }
-  // live glints twinkling on the snow (sunny / rainbow bright, breezy a few, rain none)
+  // live glints twinkling on the sills and the roof (sunny / rainbow bright, breezy a few, rain none)
   function glintSpots(R, T) {
-    var q = rng(T.seed * 97 + 5), out = [], n = T.mood === 2 ? 0 : T.mood === 1 ? 4 : 8;
+    var q = rng(T.seed * 97 + 5), out = [], n = T.mood === 2 ? 0 : T.mood === 1 ? 3 : 6;
     var PL = pillarSpec(R, -1), PR = pillarSpec(R, 1), x0 = PL.x0, x1 = PR.x1;
     for (var i = 0; i < n; i++) {
-      var onLedge = R.rows.length && i % 2, row = onLedge ? R.rows[i % R.rows.length] : null;
-      out.push({ x: row ? row.e0 + (row.e1 - row.e0) * q() : x0 + (x1 - x0) * q(), y: row ? row.y - R.back + 0.05 * R.cw : R.wallTop - (0.15 + 0.35 * q()) * R.crestH, ph: q() * 6.28, r: (0.03 + 0.02 * q()) * R.cw });
+      var onSill = R.rows.length && i % 2, row = onSill ? R.rows[i % R.rows.length] : null;
+      out.push({ x: row ? row.e0 + (row.e1 - row.e0) * q() : x0 + (x1 - x0) * q(), y: row ? row.y - R.back + 0.02 * R.cw : R.aTop + (0.1 + 0.3 * q()) * R.roofH, ph: q() * 6.28, r: (0.025 + 0.02 * q()) * R.cw });
     }
     return out;
   }
@@ -1762,13 +1988,13 @@
     var top = R.crestTop - 0.1 * R.cw - 12;
     var bx = Math.floor(x0 - 12), by = Math.floor(top);
     var bot = R.ground + 10;
-    R.rows.forEach(function (r) { bot = Math.max(bot, r.y + R.front + R.th + 1.6 * R.drip + 0.3 * R.cw + 4); });
+    R.rows.forEach(function (r) { bot = Math.max(bot, r.y + R.front + R.th + R.drip + 0.3 * R.cw + 4); });
     return { x: bx, y: by, w: Math.ceil(x1 + 12 - bx), h: Math.ceil(bot - by) };
   }
   function paintSiteAt(c, R, T, night) {
     var Bd = siteBounds(R);
     c.save(); c.translate(-Bd.x, -Bd.y); paintSite(c, R, T); c.restore();
-    if (night) { c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(200,218,228,0.22)'; c.fillRect(0, 0, Bd.w, Bd.h); c.restore(); }
+    if (night) { c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(200,210,228,0.22)'; c.fillRect(0, 0, Bd.w, Bd.h); c.restore(); }
   }
   function siteBitmap(ctx, R, T, night, key) {
     var dpr = Math.min(2, Math.max(1, Math.round(ctxScale(ctx) * 2) / 2)), k = key + (night ? '|n' : '|d');
@@ -1781,10 +2007,10 @@
     tcache.unshift(e); if (tcache.length > TCACHE_MAX) tcache.length = TCACHE_MAX;
     return e;
   }
-  // the globes' bottom line of a row = the ledge top (flat)
+  // the hatches' bottom line of a row = the sill top (flat)
   function vineY(row) { return row ? num(row.y, 0) : 0; }
   function railY(row) { return row ? num(row.y, 0) : 0; }
-  function drawPad(ctx, x, y, w, opt) {   // a soft blue contact shadow in the snow under a globe
+  function drawPad(ctx, x, y, w, opt) {   // a soft warm contact shadow on the sill under a hatch
     opt = opt || {};
     x = num(x, 0); y = num(y, 0); w = Math.max(8, num(w, 120));
     var lt = clamp(num(opt.light, 0), 0, 1);
@@ -1794,7 +2020,7 @@
       g.addColorStop(0, rgba(GOLDGLOW, 0.45 * lt)); g.addColorStop(1, rgba(GOLDGLOW, 0));
       ctx.fillStyle = g; ell(ctx, x, y, 0.55 * w, 0.1 * w, 0); ctx.fill();
     }
-    ell(ctx, x, y, 0.36 * w, Math.max(1.5, 0.025 * w), 0); ctx.fillStyle = 'rgba(70,100,130,0.22)'; ctx.fill();
+    ell(ctx, x, y, 0.4 * w, Math.max(1.5, 0.025 * w), 0); ctx.fillStyle = 'rgba(92,52,36,0.24)'; ctx.fill();
     ctx.restore();
   }
   var glintCache = { key: null, items: null };
@@ -1803,7 +2029,7 @@
     var mood = clamp(num(opt.mood != null ? opt.mood : opt.season, 0) | 0, 0, 3);
     var R = siteGeom(rect), T = siteCols(tree, mood);
     var light = clamp(num(opt.light, 0), 0, 1), night = clamp(num(opt.night, 0), 0, 1), t = num(opt.t, 0);
-    var key = ['s', T.ice, T.slab, T.flag, T.kind, T.seed, mood, Math.round(R.x), Math.round(R.y), Math.round(R.w), Math.round(R.h),
+    var key = ['s', T.red, T.sill, T.flag, T.kind, T.seed, mood, Math.round(R.x), Math.round(R.y), Math.round(R.w), Math.round(R.h),
       Math.round(R.pad), Math.round(R.roofH), Math.round(R.cw), R.rows.map(function (r) { return [Math.round(r.y), Math.round(r.x0), Math.round(r.x1)].concat(r.pods.map(Math.round)).join(','); }).join(';')].join('|');
     ctx.save();
     var Bd = siteBounds(R);
@@ -1814,17 +2040,17 @@
       if (nt) { ctx.globalAlpha *= night; ctx.drawImage(nt.cv, Bd.x, Bd.y, Bd.w, Bd.h); ctx.globalAlpha /= night; }
       else if (night >= 0.999 || !day) {
         if (night >= 0.999) paintSite(ctx, R, T);
-        ctx.fillStyle = rgba('#C8DAE4', 0.15 * night); ctx.fillRect(Bd.x, Bd.y, Bd.w, Bd.h);
+        ctx.fillStyle = rgba('#C8D2E4', 0.15 * night); ctx.fillRect(Bd.x, Bd.y, Bd.w, Bd.h);
       }
     }
-    // live: glints twinkling on the snow
+    // live: glints twinkling on the sills / roof
     var gk = key + '|g';
     if (glintCache.key !== gk) { glintCache.key = gk; glintCache.items = glintSpots(R, T); }
     var G = glintCache.items;
     for (var i = 0; i < G.length; i++) {
       var a = Math.max(0, Math.sin(t * (1.4 + 0.25 * (i % 4)) + G[i].ph));
       if (a < 0.05) continue;
-      sparkle4(ctx, G[i].x, G[i].y, G[i].r * (0.5 + 0.5 * a), 0); ctx.fillStyle = rgba(LIGHTS[i % LIGHTS.length], 0.95 * a); ctx.fill();
+      sparkle4(ctx, G[i].x, G[i].y, G[i].r * (0.5 + 0.5 * a), 0); ctx.fillStyle = rgba(LIGHTS[i % LIGHTS.length], 0.9 * a); ctx.fill();
     }
     if (light > 0.01) {   // cheer: a warm sun-gold glow over the wall
       var g = ctx.createRadialGradient(R.x + R.w / 2, R.y + R.h * 0.3, 0, R.x + R.w / 2, R.y + R.h * 0.3, Math.max(R.w, R.h) * 0.8);
@@ -1834,7 +2060,7 @@
     ctx.restore();
   }
 
-  // ================================================================ the cheer bunting: knitted flags + snowflakes on a yarn
+  // ================================================================ the cheer bunting: gingham flags + daisies on a twine
   function drawGarland(ctx, x0, y0, x1, y1, t) {
     x0 = num(x0, 0); y0 = num(y0, 0); x1 = num(x1, x0 + 100); y1 = num(y1, y0); t = num(t, 0);
     var len = Math.max(1, Math.hypot(x1 - x0, y1 - y0)), sag = Math.min(len * (0.035 + 0.005 * Math.sin(t * 1.4)), 22);
@@ -1842,25 +2068,32 @@
     var fs = clamp(len / 16, 9, 26), n = Math.max(3, Math.floor(len / (fs * 1.1)));
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1);
-    ctx.lineWidth = Math.max(2.4, fs * 0.2); ctx.strokeStyle = YARN.dark; ctx.stroke();
-    ctx.lineWidth = Math.max(1.2, fs * 0.1); ctx.strokeStyle = YARN.base; ctx.stroke();
+    ctx.lineWidth = Math.max(2.4, fs * 0.2); ctx.strokeStyle = TWINE.dark; ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, fs * 0.1); ctx.strokeStyle = TWINE.base; ctx.stroke();
     var lw = Math.max(0.8, fs * 0.07);
     for (var i = 0; i < n; i++) {
       var u = (i + 0.5) / n, a = 1 - u;
       var px = a * a * x0 + 2 * a * u * mx + u * u * x1, py = a * a * y0 + 2 * a * u * my + u * u * y1;
       var sw = Math.sin(t * 2.6 + i * 0.9) * 0.18, bob = Math.sin(t * 2 + i * 1.3) * fs * 0.08;
       ctx.save(); ctx.translate(px, py + bob); ctx.rotate(sw);
-      if (i % 2 === 0) {   // a little knitted pennant
-        var fc = FLAGS[(i / 2) % FLAGS.length], fw = fs * 0.5, fh = fs * 1.05;
-        ctx.beginPath(); roundPoly(ctx, [[-fw, 0], [fw, 0], [0, fh]], fs * 0.08); ctx.fillStyle = fc; ctx.fill();
-        ctx.save(); ctx.beginPath(); roundPoly(ctx, [[-fw, 0], [fw, 0], [0, fh]], fs * 0.08); ctx.clip();
-        var stc = mix(fc, INKC, 0.2);
-        for (var r2 = 0; r2 < 3; r2++) knitRow(ctx, -fw, fw, fs * (0.18 + 0.26 * r2), fs * 0.2, stc, Math.max(0.6, fs * 0.04));
+      if (i % 3 !== 2) {   // a little gingham pennant
+        var fc = FLAGS[Math.floor(i * 2 / 3) % FLAGS.length], fw = fs * 0.5, fh = fs * 1.05;
+        var tri = function () { ctx.beginPath(); roundPoly(ctx, [[-fw, 0], [fw, 0], [0, fh]], fs * 0.08); };
+        tri(); ctx.fillStyle = mix(fc, '#FFFFFF', 0.45); ctx.fill();
+        ctx.save(); tri(); ctx.clip();
+        var gc = rgba(mix(fc, INKC, 0.22), 0.5), st = fs * 0.2;
+        ctx.fillStyle = gc;
+        for (var gx = -fw; gx < fw; gx += 2 * st) ctx.fillRect(gx, 0, st, fh);
+        for (var gy = 0; gy < fh; gy += 2 * st) ctx.fillRect(-fw, gy, 2 * fw, st);
         ctx.restore();
-        ctx.beginPath(); roundPoly(ctx, [[-fw, 0], [fw, 0], [0, fh]], fs * 0.08); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
-      } else {   // a snowflake
+        tri(); ctx.lineWidth = lw; ctx.strokeStyle = INKC; ctx.stroke();
+      } else {   // a daisy
         ctx.translate(0, fs * 0.42); ctx.rotate(t * 0.6 + i);
-        flakeStar(ctx, fs * 0.36, '#FFFFFF', INKC, Math.max(0.8, fs * 0.06));
+        var dr = fs * 0.16;
+        ctx.beginPath();
+        for (var p = 0; p < 6; p++) { var an = p / 6 * Math.PI * 2; ctx.moveTo(Math.cos(an) * dr + dr * 0.6, Math.sin(an) * dr); ctx.arc(Math.cos(an) * dr, Math.sin(an) * dr, dr * 0.6, 0, Math.PI * 2); }
+        ctx.fillStyle = DAISY.petal; ctx.fill(); ctx.lineWidth = Math.max(0.6, lw * 0.7); ctx.strokeStyle = INKC; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, dr * 0.6, 0, Math.PI * 2); ctx.fillStyle = DAISY.centre; ctx.fill(); ctx.stroke();
       }
       ctx.restore();
     }
@@ -1869,34 +2102,42 @@
 
   FD.DoorArt = {
     YELLOW_LINE: YELLOW_LINE, INK_LINE: INKC, NAVY: NAVY, COCOA: COCOA, SEAINK: SEAINK, FOREST: FOREST, INKC: INKC,
-    COLORS: COLORS, SHAPES: SHAPES, THINGS: THINGS, OLD_THINGS: OLD_THINGS, GLOBE: GLOBE, BASE: BASE, ICE: ICE, SNOW_C: SNOWC, CREAM: CREAM,
+    COLORS: COLORS, SHAPES: SHAPES, THINGS: THINGS, OLD_THINGS: OLD_THINGS, HATCH: HATCH, NOOK: NOOK, BARN: BARN, LEAFC: LEAFC, DAISY: DAISY, SUN: SUN,
+    GLOBE: GLOBE, BASE: BASE, CREAM: CREAM, TWINE: TWINE,
     PETAL: PET, DISC: DISC, CUP: CUP, FLOWER: FLOWER, CLAM: CLAM, CARD: CARD, HULL: HULL, PORT: PORT, STONE: STONE, GEODE: GEODE, UNDER: UNDER,
     AMBER: AMBER, GOLDGLOW: GOLDGLOW, HINT: HINT, HINTRIM: HINTRIM, CRYSTAL: CRYSTAL, FERN: FERN, STICK: STICK, SPROUT_STAR: SPROUT_STAR, PADGLOW: PADGLOW, LIGHTS: LIGHTS,
-    ICES: ICES, BARKS: BARKS, ROCKS: ROCKS, GINGERS: GINGERS, STEELS: STEELS, LEDGE: LEDGE, WAFER: WAFER, BRANCH: BRANCH, SAND: SAND, EARTH: EARTH,
+    BARNS: BARNS, ICES: ICES, BARKS: BARKS, ROCKS: ROCKS, GINGERS: GINGERS, STEELS: STEELS, LEDGE: LEDGE, SILL: SILL, WAFER: WAFER, BRANCH: BRANCH, SAND: SAND, EARTH: EARTH,
     PINES: PINES, CREST: CREST, CREST_DARK: CREST_DARK, BLOSSOM: BLOSSOM, WALLS: WALLS, LIANA: LIANA, YARN: YARN,
     KINDS: KINDS, FLAGS: FLAGS, BUNTING: BUNTING, CABLE: CABLE, MOSS: MOSS, GOLD: GOLD, INK: INK, STEM: STEM, WOOD: WOOD, SNOW: SNOW,
     DOT_LAYOUTS: DOTS, MOODS: MOODS, SEASONS: MOODS, FACE_OPEN: FACE_OPEN, FACE_FULL: FACE_FULL, FACE_SPAN: FACE_SPAN, DISC_OPEN: DISC_OPEN,
-    DROOP_MAX: DROOP_MAX, DROOP_SHRINK: DROOP_SHRINK, DISC_BIG: DISC_BIG, FACE_BIG: FACE_BIG, FACE_BOX: FACE_BOX, FROST_SOFT: FROST_SOFT,
-    NFLAKES: NFLAKES, isBigFace: isBigFace, LID_MAX: 0, CAMERA: 0,
-    drawLeaf: drawLeaf, drawGlobe: drawLeaf, drawFlower: drawLeaf, drawBud: drawLeaf, drawClam: drawLeaf, drawCard: drawLeaf, drawPod: drawLeaf, drawStone: drawLeaf, drawFace: drawFace,
-    drawTree: drawTree, drawIceWall: drawTree, drawJungleTree: drawTree, drawReef: drawTree, drawShop: drawTree, drawStation: drawTree, drawSite: drawTree,
-    drawThing: drawThing, drawButterfly: drawFlutter, drawSnowflake: drawFlutter, drawPearl: drawFlutter, drawBubble: drawFlutter, drawSweet: drawFlutter,
+    DROOP_MAX: DROOP_MAX, DROOP_ANGLE: DROOP_ANGLE, DROOP_SHRINK: DROOP_SHRINK, DROOP_TINT: DROOP_TINT, DISC_BIG: DISC_BIG, FACE_BIG: FACE_BIG, FACE_BOX: FACE_BOX, FROST_SOFT: FROST_SOFT,
+    THETA_MAX: THETA_MAX, OPEN_MAX: OPEN_MAX, LATCH_OPEN: LATCH_OPEN, isBigFace: isBigFace, LID_MAX: THETA_MAX, CAMERA: 0,
+    drawLeaf: drawLeaf, drawHatch: drawLeaf, drawDoor: drawLeaf, drawGlobe: drawLeaf, drawFlower: drawLeaf, drawBud: drawLeaf, drawClam: drawLeaf, drawCard: drawLeaf,
+    drawPod: drawLeaf, drawStone: drawLeaf, drawFace: drawFace,
+    drawTree: drawTree, drawBarn: drawTree, drawBarnWall: drawTree, drawIceWall: drawTree, drawJungleTree: drawTree, drawReef: drawTree, drawShop: drawTree,
+    drawStation: drawTree, drawSite: drawTree,
+    drawThing: drawThing, drawButterfly: drawFlutter, drawFlutter: drawFlutter, drawSnowflake: drawFlutter, drawPearl: drawFlutter, drawBubble: drawFlutter, drawSweet: drawFlutter,
     drawSparkle: drawFlutter, drawDragonfly: drawFlutter,
     drawGarland: drawGarland, drawStreamer: drawGarland, drawBunting: drawGarland, drawStar: drawStar,
-    drawFiddlehead: drawFiddlehead, drawCrystal: drawFiddlehead, drawAnemone: drawFiddlehead, drawLollipop: drawFiddlehead, drawFern: drawFern, drawSprout: drawFern, drawPad: drawPad,
+    drawFiddlehead: drawFiddlehead, drawSunflower: drawFiddlehead, drawCrystal: drawFiddlehead, drawAnemone: drawFiddlehead, drawLollipop: drawFiddlehead,
+    drawFern: drawFern, drawSprout: drawFern, drawPad: drawPad,
     drawShape: drawShapeSolid, traceShape: traceShape,
-    geometry: geometry, lidTop: lidTop, flowerTop: lidTop, globeTop: lidTop, vineY: vineY, ledgeY: vineY, shelfY: vineY, branchY: vineY, railY: railY,
+    geometry: geometry, lidTop: lidTop, flowerTop: lidTop, globeTop: lidTop, hatchTop: lidTop,
+    vineY: vineY, sillY: vineY, ledgeY: vineY, shelfY: vineY, branchY: vineY, railY: railY,
     clearCache: function () { cache = {}; cacheN = 0; tcache = []; glintCache = { key: null, items: null }; },
     _contrast: contrast, _saturation: saturation, _chroma: chroma, _lum: lum, _faceSig: faceSig, _mix: mix,
     _site: function (rect, tree, mood) { var R = siteGeom(rect || {}); return { R: R, T: siteCols(tree, mood), bounds: siteBounds(R) }; },
-    _pillarInner: function (rect) {   // innermost x of the wall's corner columns (tests: never under a globe)
+    _pillarInner: function (rect) {   // innermost x of the wall's corner trim (tests: never under a hatch)
       var R = siteGeom(rect || {});
       return { left: pillarSpec(R, -1).inner, right: pillarSpec(R, 1).inner, pad: R.pad, x: R.x, w: R.w };
     },
-    // tests: the frost edge (dome-centred y) and the visible flakes [{x, y, r}] (dome-centred) of a w-wide globe
-    _frostEdge: function (w, open) { return frostEdge(R_K * Math.max(1, num(w, 120)), clamp(num(open, 0), 0, 1.15)); },
-    _driftTop: function (w, open) { var R = R_K * Math.max(1, num(w, 120)); return R - driftH(R, clamp(num(open, 0), 0, 1.15)); },
-    _flakes: function (w, open, t, seed) { var out = []; eachFlake(R_K * Math.max(1, num(w, 120)), clamp(num(open, 0), 0, 1.15), num(t, 0), num(seed, 0), function (x, y, r) { out.push({ x: x, y: y, r: r }); }); return out; },
+    // tests: the door swing of a w × h hatch at open (droop): angle, the two doors' x-extents, the latch angle
+    _doors: function (w, h, open, droop) {
+      w = Math.max(1, num(w, 120)); h = Math.max(1, num(h, w));
+      var e = clamp(num(open, 0), 0, OPEN_MAX), d = clamp(num(droop, 0), 0, 1), ed = Math.max(0, e - DROOP_MAX * d * Math.min(1, e)), D = hatchDims(w, h), th = droopAngle(e, d);
+      return { open: ed, theta: th, left: doorSpan(D, -1, th), right: doorSpan(D, 1, th), latch: LATCH_LIFT * smooth(ed / LATCH_OPEN), back: Math.cos(th) < 0,
+        faceAlpha: clamp((e - FACE_OPEN) / FACE_SPAN, 0, 1) };
+    },
     _cacheSize: function () { return cacheN + tcache.length; }
   };
 })(typeof window !== 'undefined' ? (window.FD = window.FD || {}) : (globalThis.FD = globalThis.FD || {}));

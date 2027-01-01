@@ -1,30 +1,29 @@
-// Toto's Snow Globes: arctic preview scenes (4 weathers) + seam proof + particle/prop sheet + arctic-items contact sheet
+// Toto's Barn Doors: farm preview scenes (4 weathers) + seam proof + particle/prop sheet + farm-items contact sheet
 // (Playwright + canvas). Run after tools/art_env.js:   node tools/env_scenes.js [filter]
 //   filter e.g. "rain", "720x1556", "bare", "seams", "sheet", "items"; "fit" re-measures the item stickers
 //   (then run tools/art_env.js again so the fit is applied)
 // Writes docs/art/env_<1556x720|960x720|720x1556>_<sunny|breezy|rain|rainbow>.png, docs/art/env_bare_<mood>.png,
-// docs/art/env_seams.png, docs/art/env_particles.png, docs/art/env_items.png (every sticker the content tables reference, on
-// the globe's pale-blue glass gradient #F4FAFE → #DCEBF5 at 65 px and 3× = 195 px) and prints a seam score + opacity check per
-// layer, a missing-sprite check against content.js and a bbox check per item sticker.
+// docs/art/env_seams.png, docs/art/env_particles.png, docs/art/env_items.png (the six farm pairs first, then every other sticker
+// the content tables reference, inside the hatch's warm hay nook #FFF6DE → #F3DFAE at 65 px and 3× = 195 px) and prints a seam
+// score + opacity check per layer, a missing-sprite check against content.js and a bbox check per item sticker.
 //
 // ================================== DRAW RECIPE (render.js; logical px) ==================================
-// Sky (weather owner, DESIGN §6, top → bottom over 0..groundY): sunny #9FD4F2 → #E4F4FB, breezy #B2DAEE → #E8F2F7,
-//   rain #A9BCC9 → #D8E2E8, rainbow #A7DAF3 → #F2F7EC.
+// Sky (weather owner, DESIGN §6, top → bottom over 0..groundY): sunny #8FD0F0 → #E8F6E8, breezy #A6D8EE → #EEF5E4,
+//   rain #A3B8C2 → #D9E2DA, rainbow #A2D8F2 → #F4F6E2.
 // Mood names for the layer files: sunny, breezy, rain, rainbow (far_/mid_/ground_<mood>.svg).
 // Floor fill below the ground tile (render.js FLOOR) = GROUND_FILL from tools/art_env.js (printed by it):
-//   sunny #D8E5EE, breezy #D8E4EE, rain #C7D2DB, rainbow #D6E5F0.
-// Sun (200 × 200, soft disc + rounded rays, no face) at amb.sunX/Y; cloud1..3 (300 × 160) soft white clouds with a blue-grey
-//   belly; in rain draw them at alpha ≈ 0.9 tinted grey (multiply #C9D3DB) if wanted.
+//   sunny #A1C682, breezy #A3C78B, rain #9FB992, rainbow #9CC57D.
+// Sun (200 × 200, soft disc + rounded rays, no face) at amb.sunX/Y; cloud1..3 (300 × 160) soft white cumulus with a faint
+//   warm-grey belly; in rain draw them at alpha ≈ 0.9 tinted grey if wanted.
 // Rainbow (env/rainbow.svg 1000 × 500, arc centre (500, 500), outer radius 490): drawn BEFORE the far layer, centre
 //   (0.5·W, far-layer bottom y = gy − 26 − 100k), outer radius R = 0.42·max(W, H) → draw w = 2R·1000/980, h = w/2 at
 //   (0.5·W − w/2, cy − h), alpha 0.55·amb.rainbow. The arc fades out toward its open bottom by itself.
 // Layers — identical to render.js _jungle() (k = H > W·1.6 ? 1.36 : 1):
-//   far    : 1200k × 420k at y = gy − 26 − 100k − 420k, parallax 0.15  (svg y ≥ 296 opaque; sea horizon svg y 336)
-//   mid    : 1200k × 360k at y = gy − 26 − 360k,        parallax 0.4   (svg y ≥ 230 opaque; iceberg waterline svg y 206
-//            = the far sea, since mid y = far y − 160 on screen for every k)
-//   ground : 1200k × 260k at y = gy − 30 − 40k,         parallax 1     (svg y 40 = snow edge lands on gy − 30; opaque y ≥ 46)
+//   far    : 1200k × 420k at y = gy − 26 − 100k − 420k, parallax 0.15  (svg y ≥ 296 opaque)
+//   mid    : 1200k × 360k at y = gy − 26 − 360k,        parallax 0.4   (svg y ≥ 230 opaque; mid y = far y − 160 on screen)
+//   ground : 1200k × 260k at y = gy − 30 − 40k,         parallax 1     (svg y 40 = grass edge lands on gy − 30; opaque y ≥ 46)
 //   fill   : FLOOR[mood] from gy − 30 + 220k to H.
-// Snow pouf seat (env/log.svg, 320 × 140): render._log(x, y, h) draws w = 1.35h, hh = w·140/320 at (x − w/2, y − hh·34/140) →
+// Hay-bale seat (env/log.svg, 320 × 140): render._log(x, y, h) draws w = 1.35h, hh = w·140/320 at (x − w/2, y − hh·34/140) →
 //   the seat top centre (160, 34) lands on (x, y). Unchanged anchor.
 // =====================================================================================================================
 'use strict';
@@ -34,29 +33,29 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const A = path.join(ROOT, 'game/assets/default');
 const ART = path.join(ROOT, 'docs/art');
-const { GROUND_FILL, MOODS, SKY, ITEM_NAMES, ARCTIC_ITEMS, PARTICLE_NAMES, rawItem } = require('./art_env.js');
+const { GROUND_FILL, MOODS, SKY, ITEM_NAMES, FARM_ITEMS, PARTICLE_NAMES, rawItem } = require('./art_env.js');
 
 const AMB = {   // DESIGN §6 ambient
-  sunny: { sun: [0.24, 0.10, 1], rays: [0.5, '255,248,225'], clouds: 1, parts: [['glint', 12, 'snow'], ['snow', 8, 'sky']] },
-  breezy: { sun: [0.6, 0.12, 0.7], rays: [0.2, '255,250,235'], clouds: 3, parts: [['drift', 24, 'sky'], ['snow', 14, 'sky']] },
+  sunny: { sun: [0.24, 0.10, 1], rays: [0.5, '255,248,225'], clouds: 1, parts: [['glint', 10, 'grass'], ['petal', 6, 'sky']] },
+  breezy: { sun: [0.6, 0.12, 0.7], rays: [0.2, '255,250,235'], clouds: 3, parts: [['straw', 18, 'sky'], ['leaf', 10, 'sky'], ['petal', 6, 'sky']] },
   rain: { sun: [0.8, 0.12, 0.25], rays: [0, '255,255,255'], clouds: 3, grey: true, rain: 1, dark: 0.06, parts: [['drip', 8, 'sky']] },
-  rainbow: { sun: [0.8, 0.10, 0.9], rays: [0.3, '255,248,235'], clouds: 2, rainbow: 1, parts: [['glint', 14, 'snow'], ['drip', 6, 'sky'], ['sparkle', 8, 'sky']] },
+  rainbow: { sun: [0.8, 0.10, 0.9], rays: [0.3, '255,248,235'], clouds: 2, rainbow: 1, parts: [['glint', 12, 'grass'], ['drip', 6, 'sky'], ['sparkle', 8, 'sky'], ['petal', 4, 'sky']] },
 };
 const PARTS = PARTICLE_NAMES;
 
-// every sprite the content tables reference (content.js FD.ANIMALS / FD.HOMES / FD.ARCTIC / FD.ARCTIC_HOMES)
+// every sprite the content tables reference (content.js FD.ANIMALS / FD.HOMES / FD.FARM / FD.FARM_HOMES)
 function contentSprites() {
   const src = fs.readFileSync(path.join(ROOT, 'game/js/content.js'), 'utf8');
   const arr = name => { const m = src.match(new RegExp('FD\\.' + name + '\\s*=\\s*\\[([^\\]]*)\\]')); return m ? [...m[1].matchAll(/'([a-z]+)'/g)].map(x => x[1]) : []; };
   const obj = name => { const m = src.match(new RegExp('FD\\.' + name + '\\s*=\\s*\\{([^}]*)\\}')); return m ? [...m[1].matchAll(/:\s*'([a-z]+)'/g)].map(x => x[1]) : []; };
   const out = new Set();
-  arr('ANIMALS').concat(arr('ARCTIC')).forEach(a => out.add('animal_' + a));
-  obj('HOMES').concat(obj('ARCTIC_HOMES')).forEach(h => out.add('home_' + h));
+  arr('ANIMALS').concat(arr('FARM')).forEach(a => out.add('animal_' + a));
+  obj('HOMES').concat(obj('FARM_HOMES')).forEach(h => out.add('home_' + h));
   return [...out];
 }
 const REF = contentSprites();
-const OTHER_ITEMS = REF.filter(n => !ARCTIC_ITEMS.includes(n));
-const SHEET_ITEMS = ARCTIC_ITEMS.concat(OTHER_ITEMS);
+const OTHER_ITEMS = REF.filter(n => !FARM_ITEMS.includes(n));
+const SHEET_ITEMS = FARM_ITEMS.concat(OTHER_ITEMS);
 const missing = REF.filter(n => !fs.existsSync(path.join(A, 'items', n + '.svg')));
 
 const NAMES = ['env/sun', 'env/moon', 'env/cloud1', 'env/cloud2', 'env/cloud3', 'env/log', 'env/rainbow', ...PARTS.map(p => 'particles/' + p)];
@@ -98,42 +97,49 @@ function pageScene({ W, H, mood, sky, amb, src, fill, scroll, bare }) {
     }
     lay2('ground');
     if (L.fillY < H) { g.fillStyle = fill; g.fillRect(0, L.fillY - 1, W, H - L.fillY + 1); }
-    // ice-wall placeholder (DESIGN §1: ice blocks, snowy ledges, globes on wooden bases; answer colours inside)
+    // barn-wall placeholder (DESIGN §1: red plank wall, cream sills, cream hatches with red doors; answer colours inside)
     if (!bare) {
       const bx = portrait ? 150 : 300, bw = portrait ? W - 190 : W - 300 - 60, by = portrait ? 300 : 110;
       const cols = portrait ? 3 : 4, rows = portrait ? 4 : 3, cw = portrait ? 140 : 118, gapX = Math.max(18, 0.16 * cw), gapY = Math.max(30, 0.24 * cw);
       const gx0 = bx + (bw - (cols * cw + (cols - 1) * gapX)) / 2, gy0 = by + 64;
       const ANS = ['#E84A4A', '#3C8DE8', '#FFD23F', '#4CC26B', '#FF9A2E', '#9B6BE0', '#FF8FC0'];
-      g.strokeStyle = '#2E3A4A'; g.lineWidth = 3;
-      g.fillStyle = '#DCEEF6'; g.beginPath(); g.roundRect(bx, by, bw, gy + 4 - by, 18); g.fill(); g.stroke();
-      g.strokeStyle = '#A9C9DB'; g.lineWidth = 2; for (let yy = by + 40; yy < gy; yy += 46) { g.beginPath(); g.moveTo(bx + 4, yy); g.lineTo(bx + bw - 4, yy); g.stroke(); }
-      g.strokeStyle = '#2E3A4A'; g.lineWidth = 3;
-      g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(bx - 10, by - 30, bw + 20, 60, 30); g.fill(); g.stroke();
+      g.strokeStyle = '#3A3340'; g.lineWidth = 3;
+      g.fillStyle = '#C25A4C'; g.beginPath(); g.roundRect(bx, by, bw, gy + 4 - by, 10); g.fill(); g.stroke();
+      g.strokeStyle = '#A34A3F'; g.lineWidth = 2; for (let xx = bx + 26; xx < bx + bw; xx += 26) { g.beginPath(); g.moveTo(xx, by + 4); g.lineTo(xx, gy); g.stroke(); }
+      g.strokeStyle = '#3A3340'; g.lineWidth = 3;
+      g.fillStyle = '#6E5A52'; g.beginPath(); g.roundRect(bx - 14, by - 34, bw + 28, 54, 8); g.fill(); g.stroke();
+      g.fillStyle = '#F6EEDC'; g.fillRect(bx - 14, by + 14, bw + 28, 8);
       let q0 = 0;
       for (let r = 0; r < rows; r++) {
         const ry = gy0 + r * (cw + gapY);
-        g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(gx0 - 0.3 * cw, ry + cw, cols * cw + (cols - 1) * gapX + 0.6 * cw, 0.14 * cw, 10); g.fill(); g.stroke();
+        g.fillStyle = '#F3EAD6'; g.beginPath(); g.roundRect(gx0 - 0.3 * cw, ry + cw, cols * cw + (cols - 1) * gapX + 0.6 * cw, 0.12 * cw, 4); g.fill(); g.stroke();
         for (let q = 0; q < cols; q++) {
-          const cx = gx0 + q * (cw + gapX) + cw / 2, open = (r + q) % 3 !== 1, dy = ry + cw * 0.4, R = 0.38 * cw;
-          g.fillStyle = '#C9925E'; g.beginPath(); g.roundRect(cx - 0.37 * cw, ry + cw * 0.76, 0.74 * cw, 0.24 * cw, 8); g.fill(); g.stroke();
-          const gr = g.createLinearGradient(0, dy - R, 0, dy + R); gr.addColorStop(0, '#F4FAFE'); gr.addColorStop(1, '#DCEBF5');
-          g.fillStyle = open ? gr : 'rgba(238,246,251,0.95)'; g.beginPath(); g.arc(cx, dy, R, 0, 7); g.fill(); g.stroke();
-          if (open) { g.fillStyle = ANS[q0++ % ANS.length]; g.beginPath(); g.arc(cx, dy - 2, cw * 0.14, 0, 7); g.fill(); g.stroke(); }
+          const cx = gx0 + q * (cw + gapX) + cw / 2, open = (r + q) % 3 !== 1, fw = 0.86 * cw, fh = 0.84 * cw, fx = cx - fw / 2, fy = ry + cw - fh;
+          g.fillStyle = '#F6EEDC'; g.beginPath(); g.roundRect(fx, fy, fw, fh, 0.08 * cw); g.fill(); g.stroke();
+          const ix = fx + 0.08 * cw, iy = fy + 0.08 * cw, iw = fw - 0.16 * cw, ih = fh - 0.14 * cw;
+          if (open) {
+            const gr = g.createLinearGradient(0, iy, 0, iy + ih); gr.addColorStop(0, '#FFF6DE'); gr.addColorStop(1, '#F3DFAE');
+            g.fillStyle = gr; g.fillRect(ix, iy, iw, ih); g.fillStyle = ANS[q0++ % ANS.length]; g.beginPath(); g.arc(cx, iy + ih / 2, cw * 0.15, 0, 7); g.fill(); g.stroke();
+          } else {
+            g.fillStyle = '#C8574A'; g.fillRect(ix, iy, iw, ih); g.strokeRect(ix, iy, iw / 2, ih); g.strokeRect(ix + iw / 2, iy, iw / 2, ih);
+            g.strokeStyle = '#F6EEDC'; g.lineWidth = 3; g.beginPath(); g.moveTo(ix + 4, iy + 4); g.lineTo(ix + iw / 2 - 4, iy + ih - 4); g.moveTo(ix + iw - 4, iy + 4); g.lineTo(ix + iw / 2 + 4, iy + ih - 4); g.stroke();
+            g.strokeStyle = '#3A3340'; g.lineWidth = 3;
+          }
         }
       }
     }
-    // snow pouf seat + Toto stand-in
+    // hay-bale seat + Toto stand-in (blue-grey elephant blob + straw hat)
     const lo = portrait ? { x: 100, y: gy + 12, h: 140 } : { x: 110, y: gy + 10, h: 150 };
     const ls = 1.35 * lo.h / 320, li = im['env/log'];
     g.drawImage(li, lo.x - 160 * ls, lo.y - 34 * ls, 320 * ls, 140 * ls);
-    g.fillStyle = '#FBF3E8'; g.strokeStyle = '#2E3A4A'; g.lineWidth = 4;
+    g.fillStyle = '#B7C1CE'; g.strokeStyle = '#3A3340'; g.lineWidth = 4;
     g.beginPath(); g.ellipse(lo.x, lo.y - lo.h * 0.3, lo.h * 0.3, lo.h * 0.28, 0, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = '#7FC4C0'; g.beginPath(); g.arc(lo.x + 6, lo.y - lo.h * 0.72, lo.h * 0.22, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.arc(lo.x + 6, lo.y - lo.h * 0.66, lo.h * 0.22, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#E8C77A'; g.beginPath(); g.ellipse(lo.x + 6, lo.y - lo.h * 0.86, lo.h * 0.26, lo.h * 0.06, 0, 0, 7); g.fill(); g.stroke();
     if (amb.rain) { for (let i = 0; i < 80; i++) spr('particles/rain', rnd() * W, rnd() * gy, 22 + rnd() * 10, 0.7, 0.14); for (let i = 0; i < 6; i++) { const x = rnd() * W, y = gy + 6 + rnd() * 50; g.strokeStyle = 'rgba(235,245,250,.8)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, 10, 3, 0, 0, 7); g.stroke(); } }
     for (const [p, n, where] of amb.parts) for (let i = 0; i < n; i++) {
-      const x = rnd() * W, y = where === 'snow' ? gy - 20 + rnd() * 70 : rnd() * gy;
-      const sz = p === 'drift' ? 40 + rnd() * 30 : p === 'glint' ? 8 + rnd() * 8 : p === 'snow' ? 7 + rnd() * 6 : 12 + rnd() * 6;
-      spr('particles/' + p, x, y, sz, p === 'drift' ? 0.55 : 0.95, p === 'drift' ? 0.08 : 0);
+      const x = rnd() * W, y = where === 'grass' ? gy - 20 + rnd() * 70 : rnd() * gy;
+      const sz = p === 'glint' ? 8 + rnd() * 8 : p === 'straw' ? 12 + rnd() * 8 : p === 'petal' ? 7 + rnd() * 4 : 10 + rnd() * 6;
+      spr('particles/' + p, x, y, sz, 0.95, (p === 'straw' || p === 'leaf' || p === 'petal') ? rnd() * 6.28 : 0);
     }
     if (amb.dark) { g.fillStyle = `rgba(20,30,40,${amb.dark})`; g.fillRect(0, 0, W, H); }
     g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(200,0,120,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke(); g.restore();
@@ -181,9 +187,9 @@ function pageSheet({ src, parts, sky }) {
     const lgI = await load(src['env/log']); g.drawImage(lgI, 40, 280); g.drawImage(lgI, 420, 330, 160, 70);
     g.strokeStyle = 'red'; g.lineWidth = 2; g.beginPath(); g.moveTo(40 + 150, 280 + 34); g.lineTo(40 + 170, 280 + 34); g.moveTo(200, 304); g.lineTo(200, 324); g.stroke();
     const rb = await load(src['env/rainbow']); g.fillStyle = sky.rainbow.top; g.fillRect(640, 250, 520, 280); g.drawImage(rb, 650, 260, 500, 250);
-    const bgs = [sky.sunny.top, sky.rain.top, '#F4FAFE'];
+    const bgs = [sky.sunny.top, sky.rain.top, '#F3DFAE'];
     for (let r = 0; r < 3; r++) { g.fillStyle = bgs[r]; g.fillRect(0, 560 + r * 140, c.width, 140); for (let i = 0; i < parts.length; i++) { const im = await load(src['particles/' + parts[i]]); const k = 100 / Math.max(im.width, im.height); g.drawImage(im, 14 + i * 110 + (100 - im.width * k) / 2, 578 + r * 140 + (100 - im.height * k) / 2, im.width * k, im.height * k); } }
-    g.fillStyle = '#2E3A4A'; g.font = '12px sans-serif'; g.textAlign = 'center'; parts.forEach((p, i) => g.fillText(p, 64 + i * 110, 990));
+    g.fillStyle = '#3A3340'; g.font = '12px sans-serif'; g.textAlign = 'center'; parts.forEach((p, i) => g.fillText(p, 64 + i * 110, 990));
     return c.toDataURL('image/png');
   })();
 }
@@ -204,21 +210,21 @@ function pageFit({ raws }) {
   })();
 }
 
-// contact sheet: each sticker inside a globe-like pale-blue glass disc at 3× (195 px) and at the in-game 65 px
+// contact sheet: each sticker inside the hatch's warm hay nook at 3× (195 px) and at the in-game 65 px
 function pageItems({ src, items }) {
   const load = s => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error('bad svg ' + s.slice(0, 60))); i.src = s; });
   return (async () => {
     const per = 6, n = items.length, rowsN = Math.ceil(n / per), cellW = 240, cellH = 340;
     const c = document.createElement('canvas'); c.width = per * cellW + 20; c.height = rowsN * cellH + 20; const g = c.getContext('2d');
-    g.fillStyle = '#B9D3E2'; g.fillRect(0, 0, c.width, c.height);
-    const disc = (cx, cy, R) => { const gr = g.createLinearGradient(0, cy - R, 0, cy + R); gr.addColorStop(0, '#F4FAFE'); gr.addColorStop(1, '#DCEBF5'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.strokeStyle = '#2E3A4A'; g.lineWidth = 2; g.stroke(); };
+    g.fillStyle = '#C25A4C'; g.fillRect(0, 0, c.width, c.height);
+    const disc = (cx, cy, R) => { const gr = g.createLinearGradient(0, cy - R, 0, cy + R); gr.addColorStop(0, '#FFF6DE'); gr.addColorStop(1, '#F3DFAE'); g.fillStyle = gr; g.beginPath(); g.roundRect(cx - R, cy - R, 2 * R, 2 * R, R * 0.12); g.fill(); g.strokeStyle = '#F6EEDC'; g.lineWidth = 5; g.stroke(); };
     const bbox = [];
     for (let i = 0; i < n; i++) {
       const im = await load(src['items/' + items[i]]), col = i % per, row = (i / per) | 0;
       const x = 10 + col * cellW + cellW / 2, y = 10 + row * cellH;
       disc(x, y + 112, 112); g.drawImage(im, x - 97.5, y + 14.5, 195, 195);
       disc(x, y + 278, 46); g.drawImage(im, x - 32.5, y + 245.5, 65, 65);
-      g.fillStyle = '#2E3A4A'; g.font = '13px sans-serif'; g.textAlign = 'center'; g.fillText(items[i], x + 0, y + 336);
+      g.fillStyle = '#FFF4E2'; g.font = '13px sans-serif'; g.textAlign = 'center'; g.fillText(items[i], x + 0, y + 336);
       const cc = document.createElement('canvas'); cc.width = 128; cc.height = 128; const q = cc.getContext('2d'); q.drawImage(im, 0, 0, 128, 128);
       const d = q.getImageData(0, 0, 128, 128).data; let x0 = 128, y0 = 128, x1 = -1, y1 = -1;
       for (let yy = 0; yy < 128; yy++) for (let xx = 0; xx < 128; xx++) if (d[(yy * 128 + xx) * 4 + 3] > 200) { x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); }
@@ -239,7 +245,7 @@ function pageItems({ src, items }) {
     const tag = `${W}x${H}_${m}`; if (only && !tag.includes(only)) continue;
     save(await pg.evaluate(pageScene, { W, H, mood: m, sky: SKY[m], amb: AMB[m], src: SRC, fill: GROUND_FILL[m], scroll: 700 }), path.join(ART, `env_${tag}.png`));
   }
-  for (const m of MOODS) { const tag = `bare_${m}`; if (only && !tag.includes(only)) continue;   // the coast alone (no ice wall)
+  for (const m of MOODS) { const tag = `bare_${m}`; if (only && !tag.includes(only)) continue;   // the farm alone (no barn wall)
     save(await pg.evaluate(pageScene, { W: 1556, H: 720, mood: m, sky: SKY[m], amb: AMB[m], src: SRC, fill: GROUND_FILL[m], scroll: 300, bare: true }), path.join(ART, `env_${tag}.png`)); }
   if (!only || only === 'seams') { const sm = await pg.evaluate(pageSeams, { src: SRC, moods: MOODS }); save(sm.url, path.join(ART, 'env_seams.png')); console.log(sm.scores.join('\n')); }
   if (!only || only === 'sheet') save(await pg.evaluate(pageSheet, { src: SRC, parts: PARTS, sky: SKY }), path.join(ART, 'env_particles.png'));

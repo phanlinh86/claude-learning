@@ -1,53 +1,53 @@
-// Toto's Snow Globes: ONE arctic coast in four weathers — environment, particle and arctic-item art generator
+// Toto's Barn Doors: ONE sunny farm in four weathers — environment, particle and farm-item art generator
 // (100 % original, procedurally laid out flat-cartoon SVG; no traced or copied art).
 // Usage: node tools/art_env.js            Preview scenes + seam proof + sheets: node tools/env_scenes.js
 //
 // Writes
-//   game/assets/default/env/{far,mid,ground}_{sunny,breezy,rain,rainbow}.svg (deletes the old *_{spring,summer,autumn,winter}.svg
-//   and *_{morning,noon,sunset,night}.svg), env/sun.svg (soft butter sun, rounded rays, no face), env/moon.svg (kept, unused:
-//   a pale disc), env/cloud1..3.svg (soft white clouds with a blue-grey belly; cloud3 = long and low), env/rainbow.svg (1000 × 500,
-//   a soft pastel arc, centre (500, 500), outer radius 490, bands fade out toward the open bottom), env/log.svg (= Toto's seat:
-//   a round packed-snow pouf / ice-block stool with a snow cap and little icicles)
-//   game/assets/default/particles/{snow (powder flake), drift (64 × 16 wind-blown powder streak, head on the RIGHT), glint
-//   (4-point ice sparkle), flake (six-armed snowflake), rain (12 × 48 streak, falls DOWN), drip (24 × 32 fat drop), sparkle,
-//   star, puff (white-blue powder puff), confetti_a (tiny knitted pennant, white-grey for tinting), confetti_b (tiny snowflake,
-//   white-grey), bubble / pollen (icy glitter, the 'bubbles' / 'pollen' bursts), and the legacy jungle sprites kept so old
-//   weather tables still load: petal_a/b, leaf_a/b, mist, dew, plankton, firefly, dragonfly_s}
-//   game/assets/default/items/animal_{bear,penguin,whale,owl,fish,bird,bee}.svg and home_{cave,iceberg,sea,tree,lake,nest,
-//   pond,hive}.svg (128 × 128 stickers: white sticker border + a thin slate-ink outline around the whole silhouette; homes EMPTY).
-//   The other letter-topic stickers (dog, cat, rabbit, duck, hen, spider; kennel, basket, bowl, hutch, coop, web) are older
-//   static files and are left untouched.
+//   game/assets/default/env/{far,mid,ground}_{sunny,breezy,rain,rainbow}.svg, env/sun.svg (soft butter sun, rounded rays, no
+//   face), env/moon.svg (kept, unused), env/cloud1..3.svg (soft white cumulus with a faint warm-grey belly; cloud3 = long and
+//   low), env/rainbow.svg (1000 × 500, soft pastel arc, centre (500, 500), outer radius 490, bands fade toward the open bottom),
+//   env/log.svg (= Toto's seat: a round HAY BALE lying on its side, sage twine bands)
+//   game/assets/default/particles/{straw (hay strand), leaf (small green leaf), petal (white daisy petal), glint (warm
+//   sparkle), rain (12 × 48 streak, falls DOWN), drip (24 × 32 drop), sparkle, star, puff (warm hay dust #F3E2B8 + straw bits),
+//   confetti_a (tiny gingham flag, grey-white for tinting), confetti_b (tiny daisy, grey-white), bubble / pollen (golden
+//   glitter for the 'bubbles' / 'pollen' bursts), and kept legacy sprites so old tables still load: snow, drift, flake,
+//   petal_a/b, leaf_a/b, mist, dew, plankton, firefly, dragonfly_s}
+//   game/assets/default/items/: the farm friends animal_{cow,pig} + homes home_{barn,mud,coop} (NEW / redrawn here) and the
+//   older generated stickers (bear, penguin, whale, owl, fish, bird, bee; cave, iceberg, sea, tree, lake, nest, pond, hive) —
+//   128 × 128 stickers: white sticker border + a thin warm-ink line around the whole silhouette + faint drop shadow.
+//   The remaining static letter-topic stickers (dog, cat, rabbit, duck, hen, spider; kennel, basket, bowl, hutch, web) are
+//   older files; main() adds the same warm-ink silhouette line to them once (inkStatic, idempotent) so the set matches.
 //
-// References looked at (ideas only): generic layered "cartoon arctic parallax background" compositions (sky → hazy snow
-// mountains → ice shelf + sea with icebergs → snow hills → snow field), field-guide notes on the snow bunting (white body,
-// black-and-white wings, warm buff winter cap), snowy owl (white, dark bars, yellow eyes, round head) and polar bear cubs.
-// No Frozen / Pingu / Club Penguin / brand art.
+// References looked at (ideas only): generic layered "cartoon farm parallax background" compositions (sky → hazy hills →
+// patchwork fields with hedgerows, a farmhouse and a windmill → meadow with round bales, a post-and-rail fence, a pond → a
+// grassy yard with a dirt path). No brand / TV-show farm art (no Peppa Pig, no Shaun the Sheep, no tractor brands).
 //
 // Tiling: every band edge is a sum of sines with INTEGER periods over W (f(0) = f(W)); every object crossing an edge is drawn
 // again at x ± W (wrap()), so the left and right edges of each layer match exactly.
-// All 4 weathers share ONE layout (same mountains, icebergs, hills, pines, igloo, cairn); only the colour cast and a few weather
-// extras change (breezy powder streams + wind ripples, rain puddles + wet sheen, rainbow glints), so the 2.5 s crossfade is calm.
-// Colour rule (DESIGN §3): pale snow / ice / sea pastels, far layers pulled toward the sky colour near the horizon — always calmer
-// than the answer colours (#E84A4A #3C8DE8 #FFD23F #4CC26B #FF9A2E #9B6BE0 #FF8FC0).
+// All 4 weathers share ONE layout; only the colour cast and a few weather extras change (breezy: bent grass, straw strands, the
+// windmill sails turned; rain: greyer, wet path with puddles, ripples on the pond; rainbow: fresh, small puddles, glints), so
+// the 2.5 s crossfade is calm.
+// Colour rule (DESIGN §3): pale meadow greens / field golds, far layers pulled toward the sky colour — always calmer than the
+// answer colours (#E84A4A #3C8DE8 #FFD23F #4CC26B #FF9A2E #9B6BE0 #FF8FC0). The barn wall is drawn by code in the centre, so
+// the interest sits on the horizon band and the meadow edges.
 //
 // Layer geometry (svg coords) — sizes and anchors unchanged, so render.js keeps working:
-//   far    0 0 1200 420 : transparent top; hazy snow mountains (peaks y ≈ 60..150), a front glacier range (peaks ≈ 170..215),
-//                         an ice-shelf coast (top y ≈ 292..304, OPAQUE y ≥ 296), the SEA strip y 336..420 (far horizon line =
-//                         y 336) with small far icebergs floating on it (waterlines y 350..372).
-//   mid    0 0 1200 360 : transparent top; snow hills (tops y ≈ 120..228), snow pines on the hills, little icebergs floating
-//                         at the waterline y 206 in the low gaps (mid y = far y − 160 on screen for every k, so they sit on the
-//                         far sea), a snow plain y 232..360 (OPAQUE y ≥ 230) with an igloo (base y 300), a stone cairn, a frozen
-//                         inlet (ellipse at y ≈ 306).
-//   ground 0 0 1200 260 : transparent above the snow edge (edge y 37..43; little snow mounds up to y ≈ 16); opaque y ≥ 46;
-//                         the snow fades into GROUND_FILL over y 222 → 260.
-//   log    0 0 320 140  : Toto's snow pouf. Seat top centre = (160, 34) (top face y 21..51, x 64..256), bottom y ≈ 128.
+//   far    0 0 1200 420 : transparent top; hazy back hills (crest y ≈ 186..242), a patchwork hill (crest y ≈ 240..288,
+//                         OPAQUE y ≥ 296) with hedgerows, poplars, a farmhouse (x 196) and a windmill (x 900, sails to y ≈ 170),
+//                         a low hedgerow band (y ≈ 324..348) down to the bottom.
+//   mid    0 0 1200 360 : transparent top; orchard trees / a silo + shed / a big tree standing on the meadow edge
+//                         (y 202..226, OPAQUE y ≥ 230), haystacks, round bales, a post-and-rail fence (top rail y 246, posts
+//                         every 60 px, a gap for the track at x 450..510), the farm track (x ≈ 470 → 560), a pond at (700, 312).
+//   ground 0 0 1200 260 : transparent above the grass edge (y 35..45; tufts poke up to ≈ 26); opaque y ≥ 46; a dirt path
+//                         band y ≈ 96..157; the grass fades into GROUND_FILL over y ≈ 180 → 260.
+//   log    0 0 320 140  : Toto's hay bale. Seat top centre = (160, 34) (top curve y 24 over x 92..238), bottom y ≈ 128.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const A = path.join(ROOT, 'game/assets/default');
 const W = 1200;
-const INK = '#2E3A4A';   // deep slate-ink outline (DESIGN §3)
+const INK = '#3A3340';   // warm deep ink outline (DESIGN §3)
 const f = n => (Math.round(n * 10) / 10).toString();
 
 // ---------------- helpers ----------------
@@ -126,265 +126,326 @@ function flakeD(cx, cy, r) {
   return d;
 }
 
+
 // ---------------- sky + palettes ----------------
 const MOODS = ['sunny', 'breezy', 'rain', 'rainbow'];
 // DESIGN §6 sky (top → bottom/horizon over 0..groundY)
 const SKY = {
-  sunny: { top: '#9FD4F2', bottom: '#E4F4FB' },
-  breezy: { top: '#B2DAEE', bottom: '#E8F2F7' },
-  rain: { top: '#A9BCC9', bottom: '#D8E2E8' },
-  rainbow: { top: '#A7DAF3', bottom: '#F2F7EC' },
+  sunny: { top: '#8FD0F0', bottom: '#E8F6E8' },
+  breezy: { top: '#A6D8EE', bottom: '#EEF5E4' },
+  rain: { top: '#A3B8C2', bottom: '#D9E2DA' },
+  rainbow: { top: '#A2D8F2', bottom: '#F4F6E2' },
 };
-// haze = the sky colour just above the mountains (≈ 75 % down the gradient)
-const HAZE = Object.fromEntries(MOODS.map(m => [m, mix(SKY[m].top, SKY[m].bottom, 0.75)]));
-const HAZE_BASE = { farB: 0.6, farF: 0.4, farS: 0.3, sea: 0.1, mid0: 0.16, mid1: 0.06, ground: 0 };
-const HAZE_K = { sunny: [1, 0], breezy: [1.1, 0.02], rain: [1.15, 0.04], rainbow: [0.92, 0] };
+// haze = the sky colour just above the far hills (≈ 80 % down the gradient)
+const HAZE = Object.fromEntries(MOODS.map(m => [m, mix(SKY[m].top, SKY[m].bottom, 0.8)]));
+const HAZE_BASE = { far0: 0.5, far1: 0.4, far2: 0.26, mid0: 0.12, mid1: 0.05, ground: 0 };
+const HAZE_K = { sunny: [1, 0], breezy: [1.05, 0.02], rain: [1.15, 0.05], rainbow: [0.88, 0] };
 const hazeAmt = (layer, m) => Math.min(0.86, HAZE_BASE[layer] * HAZE_K[m][0] + HAZE_K[m][1]);
 // weather colour cast on every surface (before the haze): [toward, amount, desaturate]
-const CAST = { sunny: ['#FFF8E6', 0.07, 0], breezy: ['#E2ECF3', 0.1, 0.1], rain: ['#8494A2', 0.15, 0.22], rainbow: ['#F6F4FF', 0.05, 0] };
+const CAST = { sunny: ['#FFF3D2', 0.06, 0], breezy: ['#E6EFEE', 0.08, 0.06], rain: ['#8D9CA0', 0.2, 0.26], rainbow: ['#FBFBEF', 0.02, -0.04] };
 const COMMON = {
-  snow: '#FBFDFF', snowSh: '#DCE9F2', snowSh2: '#C8DAE8', snowLt: '#FFFFFF',
-  ice: '#CFE6F2', iceLt: '#EAF5FB', glacier: '#A9CDE0', deep: '#7FA8C2',
-  sea: '#8FB9CF', seaLt: '#B6D6E5', seaDk: '#7AA6BE',
-  mtn: '#C9DAE6', mtnSh: '#A9C1D3', rock: '#8E9AA6', rockSh: '#76838F', rockLt: '#AEB8C2',
-  pine: '#7FA69B', pineSh: '#668C82', pineLt: '#98BCB0', trunk: '#9C8873',
-  cream: '#FFF4E2', puddle: '#B3C9D6', puddleLt: '#DCE8EF',
-  line: '#7189A0',
+  hill: '#BFD9A8', hillLt: '#D2E6BC', hillSh: '#AACB94',
+  meadow: '#A9CF8A', meadowLt: '#BDDC9C', meadowSh: '#95BE78', grassLt: '#CFE6A8', grassDk: '#86B06C',
+  field: '#EBD9A0', field2: '#D6E3A6', field3: '#C4DA9C', field4: '#E4CF96', field5: '#DCE6B8', furrow: '#CDBB84',
+  hedge: '#8DB478', hedgeSh: '#789F65', tree: '#93C07E', treeSh: '#78A866', treeLt: '#B5D898', trunk: '#9A7258',
+  hay: '#E9C978', haySh: '#C9A55A', hayLt: '#F5DFA0', hayDk: '#B08E4C',
+  path: '#D9BE93', pathSh: '#C4A57A', pathLt: '#E8D3AE',
+  wood: '#A9775A', woodSh: '#8C5E46', woodLt: '#C49474',
+  cream: '#FFF4E2', creamSh: '#E6D8BE', roof: '#B9776A', roofSh: '#9A5E53',
+  silo: '#E4DCCB', siloSh: '#C8BCA6', metal: '#B3BCBE', metalSh: '#939DA0',
+  water: '#A8D4DA', waterLt: '#D4ECEC', waterDk: '#88BCC3', reed: '#8FAE66', cattail: '#9A7050', pad: '#8CBF78',
+  daisy: '#FFFDF6', daisyC: '#F2C94C', clover: '#8FBF7A', cloverLt: '#A8D28F', pebble: '#CFC3B2', pebbleSh: '#ADA08E',
+  apple: '#E0907E', puddle: '#BCD6DE', puddleLt: '#E4F0F2',
+  line: '#6C5A4E',
 };
 function castC(c, m) { const [to, a, ds] = CAST[m]; return mix(desat(c, ds), to, a); }
 function pal(layer, m) {
   const o = {}, h = hazeAmt(layer, m);
   for (const [k, v] of Object.entries(COMMON)) o[k] = mix(castC(v, m), HAZE[m], h);
-  o.ol = mix(castC(COMMON.line, m), HAZE[m], Math.min(0.9, h * 1.2));
+  o.ol = mix(castC(COMMON.line, m), HAZE[m], Math.min(0.9, h * 1.25));
   o.hl = mix('#FFFFFF', HAZE[m], h * 0.5);
   o.haze = HAZE[m]; o.m = m; o.h = h;
-  if (m === 'rain') { o.sea = mix(o.sea, '#7A8FA0', 0.18); o.seaDk = mix(o.seaDk, '#7A8FA0', 0.18); }
+  if (m === 'rain') { o.path = mix(o.path, '#A89478', 0.25); o.pathLt = mix(o.pathLt, '#B8A88E', 0.3); o.puddle = mix(o.puddle, SKY.rain.top, 0.3); }
+  if (m === 'rainbow') { o.puddle = mix(o.puddle, SKY.rainbow.top, 0.35); }
   return o;
 }
+const OLs = (c, w) => ` stroke="${c}" stroke-width="${f(w)}" stroke-linejoin="round" stroke-linecap="round"`;
+// deterministic per-index hash in 0..1
+const hsh = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-// ---------------- arctic props ----------------
-// a snowy mountain on `base`: apex (x + sk·w, base − h), feet x ± w. Lit left half, shaded right, snow cap with scalloped drips.
-function mtnPath(x, base, h, w, sk = 0) {
-  const ax = x + sk * w;
-  return `M${f(x - w)} ${f(base)}Q${f(x - w * 0.5)} ${f(base - h * 0.46)} ${f(ax - w * 0.1)} ${f(base - h * 0.94)}Q${f(ax)} ${f(base - h * 1.04)} ${f(ax + w * 0.1)} ${f(base - h * 0.93)}Q${f(x + w * 0.52)} ${f(base - h * 0.44)} ${f(x + w)} ${f(base)}Z`;
+// ---------------- farm props ----------------
+// a round-canopy tree (base = ground point): trunk + 3–4 overlapping blobs, lit top-left, optional fruit dots
+function roundTree(x, base, h, C, seed = 1, opt = {}) {
+  const r = rng(seed), R = h * 0.34, cy = base - h + R * 1.05, ol = opt.ol === false ? '' : OLs(C.ol, Math.max(1, h * 0.016));
+  let o = opt.shadow === false ? '' : ell(x + R * 0.15, base + 1.5, R * 0.95, R * 0.16, C.treeSh, ' opacity="0.5"');
+  o += P(`M${f(x - h * 0.05)} ${f(base)}L${f(x - h * 0.035)} ${f(cy + R * 0.4)}L${f(x + h * 0.035)} ${f(cy + R * 0.4)}L${f(x + h * 0.05)} ${f(base)}Z`, C.trunk, ol);
+  const blobs = [[-0.55, 0.25, 0.62], [0.55, 0.22, 0.64], [0, -0.28, 0.78], [0.05, 0.3, 0.7]];
+  const canopy = blobs.map(([dx, dy, s]) => circ(x + dx * R, cy + dy * R, s * R, C.tree)).join('');
+  o += `<g${ol}>${canopy}</g>` + canopy;
+  o += circ(x + R * 0.34, cy + R * 0.38, R * 0.5, C.treeSh, ' opacity="0.55"') + circ(x - R * 0.3, cy - R * 0.42, R * 0.42, C.treeLt, ' opacity="0.75"');
+  o += circ(x - R * 0.42, cy - R * 0.5, R * 0.16, '#FFFFFF', ' opacity="0.25"');
+  if (opt.fruit) for (let i = 0; i < opt.fruit; i++) { const a = r() * Math.PI * 2, d = R * (0.3 + r() * 0.55); o += circ(x + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, Math.max(1.6, R * 0.09), C.apple); }
+  return o;
 }
-function mtnLeft(x, base, h, w, sk = 0) {
-  const ax = x + sk * w;
-  return `M${f(x - w)} ${f(base)}Q${f(x - w * 0.5)} ${f(base - h * 0.46)} ${f(ax - w * 0.1)} ${f(base - h * 0.94)}Q${f(ax - w * 0.02)} ${f(base - h)} ${f(ax + w * 0.02)} ${f(base - h * 0.99)}L${f(ax + w * 0.08)} ${f(base - h * 0.7)}L${f(ax - w * 0.04)} ${f(base - h * 0.46)}L${f(ax + w * 0.1)} ${f(base - h * 0.22)}L${f(ax + w * 0.02)} ${f(base)}Z`;
+// a slim poplar (distant tree lines)
+function poplar(x, base, h, col, colS) {
+  const w = h * 0.2;
+  return P(`M${f(x)} ${f(base - h)}Q${f(x + w)} ${f(base - h * 0.6)} ${f(x + w * 0.8)} ${f(base - h * 0.12)}Q${f(x)} ${f(base + 2)} ${f(x - w * 0.8)} ${f(base - h * 0.12)}Q${f(x - w)} ${f(base - h * 0.6)} ${f(x)} ${f(base - h)}Z`, col)
+    + P(`M${f(x)} ${f(base - h)}Q${f(x + w)} ${f(base - h * 0.6)} ${f(x + w * 0.8)} ${f(base - h * 0.12)}Q${f(x + w * 0.3)} ${f(base)} ${f(x + w * 0.1)} ${f(base - h * 0.1)}Q${f(x + w * 0.35)} ${f(base - h * 0.6)} ${f(x)} ${f(base - h)}Z`, colS);
 }
-function mountain(x, base, h, w, cols, sk = 0, cap = 0.45) {
-  const [lit, shade, snow, snowS] = cols, ax = x + sk * w, ay = base - h;
-  let o = P(mtnPath(x, base, h, w, sk), shade) + P(mtnLeft(x, base, h, w, sk), lit);
-  const cb = ay + h * cap, cx = ax + (x - ax) * cap;
-  o += P(mtnPath(cx, cb, h * cap, w * cap, sk), snowS) + P(mtnLeft(cx, cb, h * cap, w * cap, sk), snow);
-  const cw = w * cap * 0.9, n = 5;
-  for (let k = 0; k < n; k++) {
-    const dx = ax - cw * 0.8 + (k + 0.5) * cw * 1.6 / n, dy = cb - h * cap * 0.06, rr = cw * 0.2 * (k % 2 ? 0.75 : 1.15), dd = rr * (k % 2 ? 1.5 : 2.3);
-    o += P(`M${f(dx - rr)} ${f(dy - 3)}Q${f(dx - rr * 0.2)} ${f(dy + dd)} ${f(dx + rr * 0.15)} ${f(dy + dd * 0.9)}Q${f(dx + rr * 0.5)} ${f(dy + dd * 0.4)} ${f(dx + rr)} ${f(dy - 3)}Z`, dx < ax + w * 0.03 ? snow : snowS);
+// a tiny far tree: one blob + a shaded blob
+const tinyTree = (x, base, r, C) => circ(x, base - r * 1.1, r, C.tree) + circ(x + r * 0.35, base - r * 0.9, r * 0.65, C.treeSh) + rect(x - r * 0.12, base - r * 0.4, r * 0.24, r * 0.45, C.trunk);
+// a little farmhouse (base = ground line, centre x, scale s): cream walls, muted roof, chimney, two windows, a door
+function farmhouse(x, base, s, C) {
+  const w = 44 * s, h = 24 * s, ol = OLs(C.ol, Math.max(0.8, 1.1 * s));
+  let o = rect(x - w / 2 - 14 * s, base - h * 0.62, 16 * s, h * 0.62, C.creamSh, 0, ol);   // side wing
+  o += P(`M${f(x - w / 2 - 16 * s)} ${f(base - h * 0.62)}L${f(x - w / 2 - 6 * s)} ${f(base - h * 0.98)}L${f(x - w / 2 + 2 * s)} ${f(base - h * 0.62)}Z`, C.roofSh, ol);
+  o += rect(x + w * 0.22, base - h - 14 * s, 5 * s, 10 * s, C.roofSh, 0, ol);   // chimney
+  o += rect(x - w / 2, base - h, w, h, C.cream, 0, ol);
+  o += P(`M${f(x - w / 2 - 4 * s)} ${f(base - h)}L${f(x)} ${f(base - h - 16 * s)}L${f(x + w / 2 + 4 * s)} ${f(base - h)}Z`, C.roof, ol);
+  o += P(`M${f(x)} ${f(base - h - 16 * s)}L${f(x + w / 2 + 4 * s)} ${f(base - h)}L${f(x + w * 0.12)} ${f(base - h)}Z`, C.roofSh, ' opacity="0.6"');
+  for (const dx of [-0.32, 0.3]) o += rect(x + dx * w - 4 * s, base - h * 0.72, 8 * s, 7 * s, mix(C.water, C.cream, 0.2), 0, ol);
+  o += rect(x - 3.5 * s, base - 11 * s, 7 * s, 11 * s, C.woodSh, 0, ol);
+  return o;
+}
+// a little tower windmill (base centre x, ground y, tower height h, sail angle deg): cream tapered tower, cap, 4 lattice sails
+function windmill(x, base, h, ang, C) {
+  const bw = h * 0.36, tw = h * 0.2, ol = OLs(C.ol, Math.max(0.9, h * 0.018));
+  let o = P(`M${f(x - bw / 2)} ${f(base)}L${f(x - tw / 2)} ${f(base - h)}L${f(x + tw / 2)} ${f(base - h)}L${f(x + bw / 2)} ${f(base)}Z`, C.silo, ol);
+  o += P(`M${f(x + bw * 0.12)} ${f(base)}L${f(x + tw * 0.1)} ${f(base - h)}L${f(x + tw / 2)} ${f(base - h)}L${f(x + bw / 2)} ${f(base)}Z`, C.siloSh, ' opacity="0.7"');
+  o += P(`M${f(x - 4 * h / 60)} ${f(base)}L${f(x - 4 * h / 60)} ${f(base - h * 0.2)}Q${f(x)} ${f(base - h * 0.27)} ${f(x + 4 * h / 60)} ${f(base - h * 0.2)}L${f(x + 4 * h / 60)} ${f(base)}Z`, C.woodSh, ol);
+  o += rect(x - 3 * h / 60, base - h * 0.62, 6 * h / 60, 7 * h / 60, mix(C.water, C.cream, 0.2), 1, ol);
+  o += P(`M${f(x - tw * 0.75)} ${f(base - h)}Q${f(x)} ${f(base - h - h * 0.3)} ${f(x + tw * 0.75)} ${f(base - h)}Z`, C.roofSh, ol);
+  const hx = x, hy = base - h - h * 0.08, L = h * 0.78, sw = h * 0.14;
+  for (let i = 0; i < 4; i++) {
+    const a = (ang + i * 90) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const T = (u, v) => `${f(hx + c * u - s * v)} ${f(hy + s * u + c * v)}`;
+    o += `<path d="M${T(0, -1)}L${T(L, -1)}L${T(L, 1)}L${T(0, 1)}Z" fill="${C.woodSh}"/>`;
+    o += `<path d="M${T(L * 0.22, 1)}L${T(L, 1)}L${T(L, sw)}L${T(L * 0.22, sw)}Z" fill="${C.cream}" fill-opacity="0.85"${ol}/>`;
+    o += `<path d="M${T(L * 0.48, 1)}L${T(L * 0.48, sw)}M${T(L * 0.74, 1)}L${T(L * 0.74, sw)}" stroke="${C.creamSh}" stroke-width="${f(Math.max(0.7, h * 0.012))}"/>`;
   }
+  o += circ(hx, hy, h * 0.045, C.woodSh, ol);
   return o;
 }
-// an iceberg on the waterline `base`: type 'tab' (flat top) or 'peak'; lit left, shaded right, a soft edge line + reflection
-function iceberg(x, base, h, w, C, type, seed = 1, refl = true) {
-  const r = rng(seed * 97 + 13), lit = C.iceLt, shade = C.glacier, edge = C.ol;
-  let pts;
-  if (type === 'tab') {
-    const j = () => (r() - 0.5) * h * 0.12;
-    pts = [[x - w, base], [x - w * 0.95, base - h * 0.55], [x - w * 0.88, base - h + j()], [x - w * 0.4, base - h * 1.03 + j()], [x + w * 0.15, base - h + j()],
-      [x + w * 0.62, base - h * 1.02 + j()], [x + w * 0.9, base - h * 0.96], [x + w * 0.98, base - h * 0.5], [x + w, base]];
-  } else {
-    pts = [[x - w, base], [x - w * 0.7, base - h * 0.42], [x - w * 0.36, base - h * 0.62], [x - w * 0.08, base - h], [x + w * 0.22, base - h * 0.8],
-      [x + w * 0.42, base - h * 0.86], [x + w * 0.72, base - h * 0.42], [x + w, base]];
-  }
-  const top = pts.reduce((b, p) => (p[1] < b[1] ? p : b), pts[0]);
-  let o = refl ? ell(x, base + h * 0.12, w * 0.95, h * 0.14, C.iceLt, ' opacity="0.35"') : '';
-  o += P(poly(pts), shade);
-  const li = pts.filter(p => p[0] <= top[0] + 0.5);
-  li.push([top[0] + w * 0.12, base - h * 0.55], [top[0] - w * 0.04, base - h * 0.2], [top[0] + w * 0.06, base]);
-  o += P(poly(li), lit);
-  if (type === 'tab') o += strokeP(line(pts.slice(2, 7).map(p => [p[0], p[1] + h * 0.07])), C.snowLt, Math.max(2, h * 0.08), ' opacity="0.9"');
-  o += strokeP(poly(pts).replace(/Z$/, ''), edge, Math.max(1.2, h * 0.025), ' opacity="0.7"');
-  o += strokeP(`M${f(x - w * 1.05)} ${f(base + 1)}L${f(x + w * 1.05)} ${f(base + 1)}`, C.hl, Math.max(1.4, h * 0.03), ' opacity="0.8"');
+// a silo (domed cylinder) with bands, a side ladder
+function silo(x, base, w, h, C) {
+  const ol = OLs(C.ol, 1.4);
+  let o = ell(x + 4, base + 1, w * 0.7, 4, C.meadowSh, ' opacity="0.6"');
+  o += rect(x - w / 2, base - h, w, h, C.silo, 0, ol);
+  o += rect(x + w * 0.12, base - h, w * 0.38, h, C.siloSh, 0, ' opacity="0.7"');
+  o += rect(x - w * 0.42, base - h, w * 0.12, h, '#FFFFFF', 0, ' opacity="0.35"');
+  for (let i = 1; i < 5; i++) o += strokeP(`M${f(x - w / 2)} ${f(base - h * i / 5)}L${f(x + w / 2)} ${f(base - h * i / 5)}`, C.siloSh, 1.4);
+  o += P(`M${f(x - w / 2 - 2)} ${f(base - h)}Q${f(x - w / 2)} ${f(base - h - w * 0.62)} ${f(x)} ${f(base - h - w * 0.62)}Q${f(x + w / 2)} ${f(base - h - w * 0.62)} ${f(x + w / 2 + 2)} ${f(base - h)}Z`, C.metal, ol);
+  o += P(`M${f(x + 2)} ${f(base - h - w * 0.62)}Q${f(x + w / 2)} ${f(base - h - w * 0.6)} ${f(x + w / 2 + 2)} ${f(base - h)}L${f(x + w * 0.1)} ${f(base - h)}Z`, C.metalSh, ' opacity="0.6"');
+  o += strokeP(`M${f(x - w * 0.22)} ${f(base)}L${f(x - w * 0.22)} ${f(base - h + 4)}M${f(x - w * 0.36)} ${f(base)}L${f(x - w * 0.36)} ${f(base - h + 4)}`, C.woodSh, 1.2);
   return o;
 }
-// a snowy pine (base = ground point): trunk, 3 tiers in muted teal-green, each with a scalloped snow cap
-function pine(x, base, h, C, seed = 1) {
-  const r = rng(seed), wd = h * 0.36;
-  let o = ell(x + 4, base + 2, wd * 0.9, 4, C.snowSh2, ' opacity="0.6"');
-  o += rect(x - h * 0.04, base - h * 0.16, h * 0.08, h * 0.17, C.trunk, h * 0.02);
-  const tiers = [[0.18, 0.56, 1], [0.42, 0.78, 0.78], [0.64, 1, 0.54]];
-  for (const [b0, t0, ws] of tiers) {
-    const yb = base - h * b0, yt = base - h * t0, hw = wd * ws;
-    const d = `M${f(x)} ${f(yt)}Q${f(x + hw * 0.4)} ${f(yt + (yb - yt) * 0.45)} ${f(x + hw)} ${f(yb)}Q${f(x)} ${f(yb + h * 0.05)} ${f(x - hw)} ${f(yb)}Q${f(x - hw * 0.4)} ${f(yt + (yb - yt) * 0.45)} ${f(x)} ${f(yt)}Z`;
-    o += P(d, C.pine, ` stroke="${C.ol}" stroke-width="${f(Math.max(1, h * 0.018))}" stroke-linejoin="round"`);
-    o += P(`M${f(x)} ${f(yt)}Q${f(x + hw * 0.4)} ${f(yt + (yb - yt) * 0.45)} ${f(x + hw)} ${f(yb)}Q${f(x + hw * 0.3)} ${f(yb + h * 0.02)} ${f(x + hw * 0.05)} ${f(yb)}Z`, C.pineSh, ' opacity="0.8"');
-    // snow cap: covers the top ~55 % of the tier, wavy lower edge
-    const cy = yt + (yb - yt) * (0.45 + r() * 0.12), cw2 = hw * ((cy - yt) / (yb - yt)) * 1.02;
-    o += P(`M${f(x)} ${f(yt - 1)}Q${f(x + cw2 * 0.5)} ${f(yt + (cy - yt) * 0.5)} ${f(x + cw2)} ${f(cy)}Q${f(x + cw2 * 0.6)} ${f(cy + h * 0.05)} ${f(x + cw2 * 0.25)} ${f(cy - h * 0.01)}Q${f(x)} ${f(cy + h * 0.05)} ${f(x - cw2 * 0.3)} ${f(cy)}Q${f(x - cw2 * 0.65)} ${f(cy + h * 0.045)} ${f(x - cw2)} ${f(cy)}Q${f(x - cw2 * 0.5)} ${f(yt + (cy - yt) * 0.5)} ${f(x)} ${f(yt - 1)}Z`, C.snow);
-  }
+// a little wooden tool shed beside the silo
+function shed(x, base, w, h, C) {
+  const ol = OLs(C.ol, 1.4);
+  let o = rect(x - w / 2, base - h, w, h, C.woodLt, 0, ol);
+  for (let i = 1; i < 5; i++) o += strokeP(`M${f(x - w / 2 + w * i / 5)} ${f(base - h + 2)}L${f(x - w / 2 + w * i / 5)} ${f(base - 1)}`, C.wood, 1.2);
+  o += rect(x - w * 0.18, base - h * 0.7, w * 0.36, h * 0.7, C.woodSh, 0, ol);
+  o += P(`M${f(x - w / 2 - 5)} ${f(base - h + 1)}L${f(x - w / 2 + 6)} ${f(base - h - 14)}L${f(x + w / 2 - 6)} ${f(base - h - 14)}L${f(x + w / 2 + 5)} ${f(base - h + 1)}Z`, C.metal, ol);
   return o;
 }
-// a little igloo (base = ground line): block dome, entrance tunnel facing the viewer-right
-function igloo(x, base, R, C) {
-  let o = ell(x + R * 0.2, base + 3, R * 1.35, R * 0.16, C.snowSh2, ' opacity="0.7"');
-  const dome = `M${f(x - R)} ${f(base)}A${f(R)} ${f(R * 0.86)} 0 0 1 ${f(x + R)} ${f(base)}Z`;
-  o += P(dome, C.snow, ` stroke="${C.ol}" stroke-width="2"`);
-  o += P(`M${f(x + R * 0.15)} ${f(base - R * 0.85)}A${f(R)} ${f(R * 0.86)} 0 0 1 ${f(x + R)} ${f(base)}L${f(x + R * 0.55)} ${f(base)}Q${f(x + R * 0.7)} ${f(base - R * 0.5)} ${f(x + R * 0.15)} ${f(base - R * 0.85)}Z`, C.snowSh, ' opacity="0.9"');
-  // block rows
-  const rows = [0.22, 0.44, 0.64, 0.8];
-  let bl = '';
-  rows.forEach((u, i) => {
-    const yy = base - R * 0.86 * u, hw = R * Math.sqrt(1 - u * u);
-    bl += `M${f(x - hw)} ${f(yy)}L${f(x + hw)} ${f(yy)}`;
-    const y0 = i ? base - R * 0.86 * rows[i - 1] : base, n = 5 - i;
-    for (let k = 0; k < n; k++) { const xx = x - hw + (k + (i % 2 ? 0.75 : 0.35)) * (2 * hw / n); bl += `M${f(xx)} ${f(yy)}L${f(xx)} ${f(y0)}`; }
-  });
-  o += strokeP(bl, C.snowSh2, 1.4);
-  // tunnel
-  const tx = x + R * 0.55, tr = R * 0.42;
-  o += P(`M${f(tx - tr)} ${f(base)}L${f(tx - tr)} ${f(base - tr * 0.75)}A${f(tr)} ${f(tr * 0.75)} 0 0 1 ${f(tx + tr * 1.3)} ${f(base - tr * 0.75)}L${f(tx + tr * 1.3)} ${f(base)}Z`, C.snow, ` stroke="${C.ol}" stroke-width="1.8"`);
-  o += P(`M${f(tx + tr * 0.05)} ${f(base)}L${f(tx + tr * 0.05)} ${f(base - tr * 0.55)}A${f(tr * 0.55)} ${f(tr * 0.5)} 0 0 1 ${f(tx + tr * 1.1)} ${f(base - tr * 0.55)}L${f(tx + tr * 1.1)} ${f(base)}Z`, C.deep, ' opacity="0.75"');
-  o += ell(x - R * 0.35, base - R * 0.58, R * 0.22, R * 0.08, C.snowLt, ' opacity="0.9" transform="rotate(-28 ' + f(x - R * 0.35) + ' ' + f(base - R * 0.58) + ')"');
+// a round hay bale on the meadow seen from the side-front: round end on the left (spiral) + body
+function bale(x, base, r, C, facing = 1) {
+  const ol = OLs(C.ol, Math.max(1, r * 0.07)), L = r * 1.25;
+  let o = ell(x + facing * L * 0.4, base + 1, r * 1.5, r * 0.22, C.meadowSh, ' opacity="0.7"');
+  o += P(`M${f(x)} ${f(base - 2 * r)}L${f(x + facing * L)} ${f(base - 2 * r)}A${f(r * 0.55)} ${f(r)} 0 0 ${facing > 0 ? 1 : 0} ${f(x + facing * L)} ${f(base)}L${f(x)} ${f(base)}Z`, C.hay, ol);
+  o += strokeP(`M${f(x + facing * L * 0.15)} ${f(base - r * 1.4)}L${f(x + facing * L * 0.9)} ${f(base - r * 1.4)}M${f(x + facing * L * 0.2)} ${f(base - r * 0.7)}L${f(x + facing * L * 0.95)} ${f(base - r * 0.7)}`, C.haySh, Math.max(0.8, r * 0.06), ' opacity="0.8"');
+  o += rect(x + facing * L * 0.55 - r * 0.06, base - 2 * r + 1, r * 0.12, 2 * r - 2, mix(C.hay, '#8FBF8A', 0.55), 0, ' opacity="0.9"');
+  o += ell(x, base - r, r * 0.6, r, C.hayLt, ol);
+  o += strokeP(`M${f(x)} ${f(base - r)}m0 -${f(r * 0.2)}a${f(r * 0.12)} ${f(r * 0.2)} 0 1 1 -${f(r * 0.01)} 0M${f(x)} ${f(base - r * 1.5)}a${f(r * 0.32)} ${f(r * 0.5)} 0 1 1 -${f(r * 0.01)} 0M${f(x)} ${f(base - r * 1.82)}a${f(r * 0.5)} ${f(r * 0.82)} 0 1 1 -${f(r * 0.01)} 0`, C.haySh, Math.max(0.7, r * 0.05), ' opacity="0.8"');
   return o;
 }
-// a stone cairn (generic stacked rounded stones) with snow caps
-function cairn(x, base, s, C) {
-  let o = ell(x + 3, base + 2, 22 * s, 4 * s, C.snowSh2, ' opacity="0.6"');
-  const st = [[0, 9, 20, 9], [-1, 24, 15, 7.5], [2, 37, 11, 6], [0, 47, 7, 5]];
-  for (const [dx, dy, rx, ry] of st) {
-    o += ell(x + dx * s, base - dy * s, rx * s, ry * s, C.rock, ` stroke="${C.ol}" stroke-width="1.6"`);
-    o += ell(x + dx * s + rx * s * 0.25, base - dy * s + ry * s * 0.25, rx * s * 0.7, ry * s * 0.55, C.rockSh, ' opacity="0.55"');
-    o += P(`M${f(x + dx * s - rx * s * 0.8)} ${f(base - dy * s - ry * s * 0.35)}Q${f(x + dx * s)} ${f(base - dy * s - ry * s * 1.35)} ${f(x + dx * s + rx * s * 0.8)} ${f(base - dy * s - ry * s * 0.35)}Q${f(x + dx * s)} ${f(base - dy * s - ry * s * 0.55)} ${f(x + dx * s - rx * s * 0.8)} ${f(base - dy * s - ry * s * 0.35)}Z`, C.snow);
-  }
+// a beehive haystack with a pole
+function haystack(x, base, h, C) {
+  const w = h * 0.5, ol = OLs(C.ol, 1.3);
+  let o = ell(x + 3, base + 1, w * 1.1, 4, C.meadowSh, ' opacity="0.6"');
+  o += strokeP(`M${f(x)} ${f(base - h - 8)}L${f(x)} ${f(base - h + 6)}`, C.woodSh, 2.2);
+  const d = `M${f(x - w)} ${f(base)}Q${f(x - w * 1.05)} ${f(base - h * 0.6)} ${f(x)} ${f(base - h)}Q${f(x + w * 1.05)} ${f(base - h * 0.6)} ${f(x + w)} ${f(base)}Z`;
+  o += P(d, C.hay, ol);
+  o += P(`M${f(x + w * 0.2)} ${f(base - h * 0.98)}Q${f(x + w * 1.05)} ${f(base - h * 0.6)} ${f(x + w)} ${f(base)}L${f(x + w * 0.3)} ${f(base)}Q${f(x + w * 0.55)} ${f(base - h * 0.5)} ${f(x + w * 0.2)} ${f(base - h * 0.98)}Z`, C.haySh, ' opacity="0.55"');
+  for (let i = 1; i < 4; i++) { const yy = base - h * i / 4.2, ww = w * (1 - Math.pow(i / 4.2, 1.6)) * 0.95; o += strokeP(`M${f(x - ww)} ${f(yy)}Q${f(x)} ${f(yy + 4)} ${f(x + ww)} ${f(yy)}`, C.haySh, 1.2, ' opacity="0.8"'); }
   return o;
 }
-// little pebbles half buried in snow
-const pebbles = (x, y, s, C, r) => { let t = ''; for (let i = 0; i < 3; i++) { const px = x + (i - 1) * 9 * s + (r() - 0.5) * 4, rx = (3.5 + r() * 3) * s, col = [C.rock, C.rockLt, C.rockSh][i]; t += ell(px + 1, y + 1.5, rx * 1.1, rx * 0.5, C.snowSh2, ' opacity="0.7"') + ell(px, y, rx, rx * 0.6, col, ` stroke="${C.ol}" stroke-width="1"`) + P(`M${f(px - rx)} ${f(y - rx * 0.1)}Q${f(px)} ${f(y - rx * 0.9)} ${f(px + rx)} ${f(y - rx * 0.1)}Q${f(px)} ${f(y - rx * 0.35)} ${f(px - rx)} ${f(y - rx * 0.1)}Z`, C.snow); } return t; };
-// a trail of little paw prints (hare / fox) from (x0, y0) along dx per step
-function prints(x0, y0, n, dx, s, col, seed) {
-  const r = rng(seed); let t = '';
-  for (let i = 0; i < n; i++) { const x = x0 + i * dx, y = y0 + Math.sin(i * 0.9) * 3 * s + (i % 2 ? 4 * s : -4 * s); t += wrap(x, 10, X => ell(X, y, 3.2 * s, 1.6 * s, col) + ell(X + 4 * s * Math.sign(dx), y - 0.6 * s, 2.2 * s, 1.2 * s, col)); }
-  return t;
+// grass blades tuft (stroke path), bend = lean to the right in px
+function tuft(x, y, h, bend, col, w = 1.6) {
+  let d = '';
+  for (const [dx, k] of [[-3, 0.7], [-1, 1], [1.5, 0.85], [3.5, 0.6]]) d += `M${f(x + dx)} ${f(y)}Q${f(x + dx + bend * 0.3)} ${f(y - h * k * 0.6)} ${f(x + dx * 1.6 + bend * k)} ${f(y - h * k)}`;
+  if (TB) { const k = col + '|' + w; TB[k] = (TB[k] || '') + d; return ''; }
+  return strokeP(d, col, w);
 }
+// batch every tuft of one colour / width into one path (TB on → tuft() collects; tuftFlush() draws them)
+let TB = null;
+const tuftFlush = () => { const o = Object.entries(TB || {}).map(([k, d]) => { const [c, w] = k.split('|'); return strokeP(d, c, +w); }).join(''); TB = null; return o; };
+// daisies and clover are <use>s of two small symbols (symDefs) so the ground file stays small
+const useAt = (id, x, y, sc) => `<use href="#${id}" xlink:href="#${id}" transform="translate(${f(x)} ${f(y)}) scale(${(Math.round(sc * 100) / 100)})"/>`;
+const daisy = (x, y, r) => useAt('dz', x, y, r / 5);
+const clover = (x, y, r) => useAt('cl', x, y, r / 4);
+function symDefs(C) {
+  let cl = ''; for (const a of [-90, 30, 150]) { const q = a * Math.PI / 180; cl += circ(Math.cos(q) * 2.2, Math.sin(q) * 2.2, 2.2, C.clover); }
+  return `<g id="dz">${blossom(0, 0, 5, C.daisy, C.daisyC, OLs(mix(C.daisy, C.ol, 0.3), 0.5))}</g><g id="cl">${cl}${circ(-0.8, -2, 0.9, C.cloverLt)}</g>`;
+}
+const pebble = (x, y, r, C) => ell(x + 0.6, y + r * 0.35, r * 1.05, r * 0.5, C.pathSh, ' opacity="0.6"') + ell(x, y, r, r * 0.62, C.pebble, OLs(C.pebbleSh, 0.8)) + ell(x - r * 0.3, y - r * 0.22, r * 0.35, r * 0.18, '#FFFFFF', ' opacity="0.55"');
+// a little straw strand lying on the ground / blown
+const strawD = (x, y, L, a) => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); return `M${f(x)} ${f(y)}Q${f(x + c * L * 0.5 - s * 2)} ${f(y + s * L * 0.5 + c * 2)} ${f(x + c * L)} ${f(y + s * L)}`; };
 const sparkles = (list, col, a = 0.9) => list.map(([x, y, s]) => wrap(x, s, X => P(star4(X, y, s), col, ` opacity="${a}"`))).join('');
 
-// ---------------- FAR: hazy snow mountains, glacier range, ice-shelf coast, sea with far icebergs (0 0 1200 420) ----------------
-const FAR_SEA = 336;
-const BACK_MTN = [[40, 270, 170, 0.05], [230, 300, 200, -0.08], [420, 250, 160, 0.1], [600, 320, 210, 0], [800, 260, 170, -0.06], [985, 290, 190, 0.08], [1160, 240, 150, -0.05]];
-const FRONT_MTN = [[130, 160, 130, 0.08], [330, 140, 120, -0.1], [510, 175, 140, 0.05], [705, 150, 125, -0.05], [890, 168, 140, 0.1], [1070, 145, 120, -0.08]];
-const FAR_BERGS = [[90, 356, 16, 34, 'tab'], [268, 364, 22, 30, 'peak'], [470, 352, 13, 40, 'tab'], [655, 370, 26, 34, 'peak'], [842, 358, 15, 28, 'tab'], [1030, 366, 20, 40, 'peak']];
-function far(m) {
-  const B = pal('farB', m), F = pal('farF', m), S = pal('farS', m), SE = pal('sea', m);
-  let o = '', defs = '';
-  // back range (hazy, tall)
-  for (const [x, h, w, sk] of BACK_MTN) o += wrap(x, w + 2, X => mountain(X, 340, h, w, [B.mtn, B.mtnSh, B.snow, B.snowSh], sk, 0.5));
-  if (m === 'breezy') for (const [x, h, w, sk] of BACK_MTN) {   // powder streaming off the peaks (to the right)
-    const ax = x + sk * w, ay = 340 - h;
-    o += wrap(ax, 120, X => P(`M${f(X - 4)} ${f(ay + 4)}Q${f(X + 40)} ${f(ay - 10)} ${f(X + 110)} ${f(ay - 4)}Q${f(X + 50)} ${f(ay + 2)} ${f(X + 6)} ${f(ay + 12)}Z`, '#FFFFFF', ' opacity="0.55"') + P(`M${f(X + 10)} ${f(ay + 14)}Q${f(X + 50)} ${f(ay + 8)} ${f(X + 90)} ${f(ay + 12)}Q${f(X + 50)} ${f(ay + 16)} ${f(X + 14)} ${f(ay + 20)}Z`, '#FFFFFF', ' opacity="0.35"'));
+// ---------------- FAR: hazy back hills, patchwork hill with farmhouse + windmill, a low hedge band (0 0 1200 420) ----------------
+const FAR_R0 = x => 214 + wave([[14, 2, 0.3], [9, 3, 1.2], [5, 7, 2.1]])(x);
+const FAR_R1 = x => 264 + wave([[12, 2, 1.9], [8, 3, 0.4], [4, 7, 1.0]])(x);   // ≤ 288 → opaque from y 296
+const FAR_R2 = x => 336 + wave([[6, 3, 0.7], [4, 5, 2.4], [2, 11, 0.9]])(x);
+const FIELD_COLS = [0, 34, -22, 18, -30, 10, 26, -14];   // column offsets (8 × 150 = 1200, periodic)
+function patchwork(C, ridge, seed) {
+  const depths = [0, 10, 24, 42, 66, 100, 150], skew = 0.7, cols = 8, rowsN = depths.length - 1;
+  const colX = i => 150 * i + FIELD_COLS[((i % cols) + cols) % cols];
+  const FC = [C.field, C.field2, C.field3, C.field4, C.field5, C.hill];
+  const pt = (xc, d) => { const x = xc + skew * d * (xc > 600 ? -1 : 1) * 0; return [xc + skew * d * 0.5, ridge(xc + skew * d * 0.5) + d]; };
+  let o = '', hedges = '';
+  for (let i = -1; i <= cols; i++) for (let r = 0; r < rowsN; r++) {
+    const x0 = colX(i), x1 = colX(i + 1), d0 = depths[r], d1 = depths[r + 1];
+    const top = [], bot = [];
+    for (let k = 0; k <= 6; k++) { const t = k / 6, x = x0 + (x1 - x0) * t; top.push([x + skew * d0 * 0.5, ridge(x + skew * d0 * 0.5) + d0]); bot.push([x + skew * d1 * 0.5, ridge(x + skew * d1 * 0.5) + d1]); }
+    const idx = ((i % cols) + cols) % cols, col = FC[Math.floor(hsh(idx * 7 + r * 13 + seed) * FC.length)];
+    o += P(poly(top.concat(bot.reverse())), col);
+    if (hsh(idx * 3 + r * 5 + seed) > 0.55 && r > 0) {   // furrow stripes
+      let d = ''; for (let q = 1; q < 4; q++) { const dd = d0 + (d1 - d0) * q / 4; d += line(Array.from({ length: 7 }, (_, k) => { const x = x0 + (x1 - x0) * k / 6; return [x + skew * dd * 0.5, ridge(x + skew * dd * 0.5) + dd]; })); }
+      o += strokeP(d, C.furrow, 0.9, ' opacity="0.55"');
+    }
   }
-  // haze veil over the back range
-  defs += lg('fh', 0, 0, 0, 1, [[0, B.haze, 0], [0.55, B.haze, 0.25], [1, B.haze, 0.7]]);
-  o += rect(0, 120, W, 220, 'url(#fh)');
-  // front glacier range
-  for (const [x, h, w, sk] of FRONT_MTN) o += wrap(x, w + 2, X => mountain(X, 330, h, w, [F.ice, F.glacier, F.snow, F.snowSh], sk, 0.55));
-  // the ice-shelf coast: opaque from y 296
-  const shelf = x => 298 + wave([[3, 2, 0.5], [2, 5, 1.7], [1.2, 11, 0.3]])(x);
-  o += P(bandD(shelf, FAR_SEA + 2), S.ice);
-  o += P(bandD(x => shelf(x) + 9, FAR_SEA + 2), S.glacier, ' opacity="0.55"');
-  o += P(bandD(shelf, shelf(0) + 0), S.snow);
-  o += strokeP(edgeLine(shelf, 1.5), S.snow, 6) + strokeP(edgeLine(shelf, 6), S.snowSh, 2.2, ' opacity="0.8"');
-  let cracks = ''; const rc = rng(5);
-  for (let x = 30; x < W; x += 55 + rc() * 40) { const y0 = shelf(x) + 12; cracks += `M${f(x)} ${f(y0)}L${f(x + 2)} ${f(FAR_SEA - 2)}`; }
-  o += strokeP(cracks, S.glacier, 1.6, ' opacity="0.8"');
-  // the sea strip
-  defs += lg('fs', 0, 0, 0, 1, [[0, SE.seaLt], [1, SE.sea]]);
-  o += rect(0, FAR_SEA, W, 420 - FAR_SEA, 'url(#fs)');
-  o += strokeP(`M0 ${FAR_SEA + 0.8}L${W} ${FAR_SEA + 0.8}`, SE.hl, 1.6, ' opacity="0.7"');
-  let sh = ''; const rs = rng(m === 'rain' ? 9 : 8);
-  for (let i = 0; i < 40; i++) { const x = rs() * W, y = FAR_SEA + 8 + rs() * 76, l = 10 + rs() * 28; sh += wrap(x, l, X => `M${f(X)} ${f(y)}L${f(X + l)} ${f(y)}`); }
-  o += strokeP(sh, m === 'rain' ? SE.seaLt : SE.hl, 1.6, ` opacity="${m === 'rain' ? 0.45 : 0.6}"`);
-  for (const [x, y, h, w, t] of FAR_BERGS) o += wrap(x, w + 4, X => iceberg(X, y, h, w, SE, t, x));
-  if (m === 'sunny' || m === 'rainbow') o += sparkles([[140, 380, 5], [380, 396, 4], [560, 384, 5], [760, 400, 4], [930, 380, 5], [1120, 392, 4]], '#FFFFFF', 0.95);
-  return svg(W, 420, `<!-- arctic far ${m}; ice shelf top y≈298 (opaque ≥ 296), sea horizon y ${FAR_SEA} -->` + o, defs);
+  for (let r = 1; r < rowsN; r++) hedges += line(Array.from({ length: 111 }, (_, k) => { const x = -60 + k * 12; return [x + skew * depths[r] * 0.5, ridge(x + skew * depths[r] * 0.5) + depths[r]]; }));
+  for (let i = 0; i <= cols; i++) { const x = colX(i); hedges += line(depths.map(d => [x + skew * d * 0.5, ridge(x + skew * d * 0.5) + d])); }
+  o += strokeP(hedges, C.hedge, 2.2, ' opacity="0.85"');
+  return o;
+}
+function far(m) {
+  const C0 = pal('far0', m), C1 = pal('far1', m), C2 = pal('far2', m);
+  let o = '';
+  // back hills: soft, very hazy, with tiny tree dots along the crest
+  o += P(bandD(FAR_R0, 420), C0.hill) + strokeP(edgeLine(FAR_R0, 1.5), C0.hillLt, 3, ' opacity="0.8"');
+  for (let x = 20; x < W; x += 46) { const y = FAR_R0(x) + 5 + hsh(x) * 6; o += wrap(x, 8, X => circ(X, y, 4 + hsh(x + 1) * 3, C0.hillSh, ' opacity="0.8"')); }
+  // patchwork hill
+  const hillD = bandD(FAR_R1, 420);
+  o += `<clipPath id="fh"><path d="${hillD}"/></clipPath>` + P(hillD, C1.hill) + `<g clip-path="url(#fh)">${patchwork(C1, FAR_R1, 3)}</g>`;
+  o += strokeP(edgeLine(FAR_R1, 1.2), C1.hillLt, 2.6, ' opacity="0.9"');
+  // poplar rows + tree clumps on the hill
+  for (const [x0, n] of [[70, 4], [410, 3], [640, 5], [1090, 3]]) for (let i = 0; i < n; i++) { const x = x0 + i * 11, b = FAR_R1(x) + 8; o += wrap(x, 8, X => poplar(X, b, 20 + hsh(x) * 8, C1.tree, C1.treeSh)); }
+  for (const x of [300, 520, 780, 1010]) { const b = FAR_R1(x) + 16; o += wrap(x, 20, X => tinyTree(X - 9, b, 7, C1) + tinyTree(X + 4, b + 2, 8.5, C1) + tinyTree(X + 15, b - 1, 6, C1)); }
+  // farmhouse + windmill landmarks
+  o += wrap(196, 40, X => tinyTree(X + 32, FAR_R1(196) + 24, 9, C1) + farmhouse(X, FAR_R1(196) + 24, 0.95, C1));
+  const wa = m === 'breezy' ? 28 : m === 'rain' ? 8 : 14;
+  o += wrap(900, 50, X => windmill(X, FAR_R1(900) + 28, 56, wa, C1));
+  // low hedge band in front (meadows + a hedgerow), opaque to the bottom
+  o += P(bandD(FAR_R2, 420), C2.meadowLt);
+  o += P(bandD(x => FAR_R2(x) + 26, 420), C2.hill, ' opacity="0.7"');
+  for (let x = 0; x < W; x += 30) { const y = FAR_R2(x) + 1; o += wrap(x, 18, X => circ(X, y, 9 + hsh(x + 5) * 5, C2.hedge)); }
+  o += strokeP(edgeLine(FAR_R2, 4), C2.hedgeSh, 5, ' opacity="0.6"');
+  for (const x of [120, 470, 735, 1005]) { const b = FAR_R2(x) + 4; o += wrap(x, 20, X => roundTree(X, b, 36 + hsh(x) * 10, C2, x, { ol: false, shadow: false })); }
+  return svg(W, 420, o);
 }
 
-// ---------------- MID: snow hills, pines, little icebergs, igloo, cairn, frozen inlet (0 0 1200 360) ----------------
-const MID_OPAQUE = 230, MID_WL = 206;
-const HILLS = [[110, 138, 105], [425, 162, 85], [760, 128, 115], [1040, 158, 90]];   // x, top y, half-width (gaps at x ≈ 270, 600, 905, 1180 show the far sea)
-const PINES = [[72, 0.85], [108, 1.1], [146, 0.8], [412, 0.9], [446, 0.75], [716, 0.9], [756, 1.15], [800, 0.85], [1026, 0.95], [1062, 0.75]];
-const MID_BERGS = [[262, 32, 40, 'peak'], [598, 22, 46, 'tab'], [910, 36, 40, 'peak'], [1185, 20, 34, 'tab']];
+// ---------------- MID: meadow with orchard trees, silo + shed, haystacks, round bales, fence, pond, track (0 0 1200 360) ----------------
+const MID_OPAQUE = 230;
+const MID_EDGE = x => 214 + wave([[6, 2, 0.8], [4, 5, 2.2], [2, 11, 0.3]])(x);   // ≤ 226
+const FENCE_Y = 246;   // top rail; posts every 60 px
+const TRACK = [[470, 212], [482, 246], [520, 300], [560, 362]];
 function mid(m) {
   const C = pal('mid0', m), N = pal('mid1', m);
-  let o = '', defs = '';
-  // the low shore band (≤ 228 everywhere → opaque from 230)
-  const shore = x => 222 + wave([[3, 3, 0.4], [2, 7, 1.9]])(x);
-  // little icebergs at the waterline, in the low gaps between hills (they float on the far layer's sea)
-  for (const [x, h, w, t] of MID_BERGS) o += wrap(x, w + 4, X => iceberg(X, MID_WL, h, w, C, t, x + 3));
-  // hills: round snow humps with a blue shadow on the right
-  const hillD = (X, top, hw) => `M${f(X - hw * 1.25)} ${f(shore(X) + 4)}C${f(X - hw * 0.8)} ${f(top + 26)} ${f(X - hw * 0.45)} ${f(top)} ${f(X)} ${f(top)}C${f(X + hw * 0.45)} ${f(top)} ${f(X + hw * 0.8)} ${f(top + 26)} ${f(X + hw * 1.25)} ${f(shore(X) + 4)}Z`;
-  for (const [x, top, hw] of HILLS) o += wrap(x, hw * 1.3, X => P(hillD(X, top, hw), C.snow, ` stroke="${C.ol}" stroke-width="1.6"`) + P(`M${f(X + hw * 0.1)} ${f(top + 2)}C${f(X + hw * 0.55)} ${f(top + 4)} ${f(X + hw * 0.85)} ${f(top + 30)} ${f(X + hw * 1.22)} ${f(shore(X) + 4)}L${f(X + hw * 0.5)} ${f(shore(X) + 4)}C${f(X + hw * 0.6)} ${f(top + 40)} ${f(X + hw * 0.45)} ${f(top + 16)} ${f(X + hw * 0.1)} ${f(top + 2)}Z`, C.snowSh, ' opacity="0.9"'));
-  if (m === 'breezy') for (const [x, top, hw] of HILLS) o += wrap(x, 140, X => P(`M${f(X - 6)} ${f(top + 2)}Q${f(X + 50)} ${f(top - 12)} ${f(X + 130)} ${f(top - 6)}Q${f(X + 60)} ${f(top + 2)} ${f(X + 4)} ${f(top + 10)}Z`, '#FFFFFF', ' opacity="0.6"'));
-  // pines on the hills
-  const hillTop = x => { let y = shore(x); for (const [hx, top, hw] of HILLS) for (const X of [hx - W, hx, hx + W]) { const u = (x - X) / (hw * 1.15); if (Math.abs(u) < 1) y = Math.min(y, top + (shore(x) - top) * u * u); } return y; };
-  PINES.forEach(([x, s], i) => { o += wrap(x, 40, X => pine(X, hillTop(x) + 10, 74 * s, C, i + 3)); });
-  // the shore / snow plain
-  defs += lg('mp', 0, 215, 0, 360, [[0, N.snow], [0.55, N.snow], [1, N.snowSh]], ' gradientUnits="userSpaceOnUse"');
-  o += P(bandD(shore, 360), 'url(#mp)');
-  o += strokeP(edgeLine(shore), N.ol, 1.4, ' opacity="0.6"') + strokeP(edgeLine(shore, 4), N.snowSh, 2, ' opacity="0.7"');
-  // soft drift shadows across the plain
-  let dr = ''; for (const [x, y, w] of [[120, 262, 170], [470, 252, 140], [760, 270, 190], [1040, 256, 150], [300, 330, 220], [880, 338, 200]]) dr += wrap(x, w, X => P(`M${f(X - w)} ${f(y)}Q${f(X)} ${f(y - 14)} ${f(X + w)} ${f(y)}Q${f(X)} ${f(y - 4)} ${f(X - w)} ${f(y)}Z`, N.snowSh, ' opacity="0.8"'));
-  o += dr;
-  // frozen inlet (flat ice with shine and cracks)
-  const inlet = X => { let t = ell(X, 306, 130, 19, N.snowSh2) + ell(X, 304, 122, 15, m === 'rain' ? N.puddle : N.ice) + ell(X - 30, 300, 70, 5, N.iceLt, ' opacity="0.85"');
-    t += strokeP(`M${f(X - 70)} ${f(306)}L${f(X - 40)} ${f(302)}L${f(X - 10)} ${f(308)}M${f(X + 20)} ${f(300)}L${f(X + 50)} ${f(307)}L${f(X + 84)} ${f(303)}`, N.snowLt, 1.6, ' opacity="0.9"');
-    if (m !== 'breezy') t += ell(X + 40, 309, 40, 3, '#FFFFFF', ' opacity="0.5"');
-    return t; };
-  o += wrap(330, 135, inlet);
-  // igloo + cairn + pebbles + a hare trail
-  o += wrap(610, 90, X => igloo(X, 302, 58, N));
-  o += wrap(1005, 36, X => cairn(X, 296, 1.3, N));
-  const rp = rng(21); for (const [x, y] of [[180, 286], [820, 300], [1120, 320], [520, 340]]) o += wrap(x, 26, X => pebbles(X, y, 1.3, N, rp));
-  o += prints(700, 336, 14, 26, 0.9, N.snowSh2, 3);
-  if (m === 'rain' || m === 'rainbow') {   // meltwater puddles with a sky reflection
-    for (const [x, y, w] of [[150, 318, 46], [800, 318, 36], [1120, 290, 30]]) o += wrap(x, w, X => ell(X, y, w, w * 0.18, N.puddle) + ell(X - w * 0.2, y - w * 0.05, w * 0.5, w * 0.06, N.puddleLt, ' opacity="0.9"'));
-    o += strokeP(edgeLine(shore, 10), '#FFFFFF', 1.4, ' opacity="0.55"');   // wet sheen
+  let o = '';
+  // trees / silo / haystacks standing on the meadow edge (drawn first; the meadow hides their feet)
+  for (const [x, s, fr] of [[64, 1.0, 5], [128, 0.78, 4], [1010, 0.92, 5], [1074, 1.1, 6], [1142, 0.74, 3]]) o += wrap(x, 50, X => roundTree(X, MID_EDGE(x) + 8, 104 * s, C, x, { fruit: fr }));
+  o += wrap(318, 40, X => silo(X, MID_EDGE(318) + 6, 38, 96, C));
+  o += wrap(366, 30, X => shed(X, MID_EDGE(366) + 6, 42, 30, C));
+  o += wrap(760, 30, X => roundTree(X, MID_EDGE(760) + 8, 124, C, 760, {}));
+  // the meadow
+  o += `<linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.meadowLt}"/><stop offset="0.5" stop-color="${C.meadow}"/><stop offset="1" stop-color="${N.meadow}"/></linearGradient>`;
+  o += P(bandD(MID_EDGE, 360), 'url(#mg)');
+  o += strokeP(edgeLine(MID_EDGE, 1.5), C.grassLt, 3);
+  o += P(bandD(x => MID_EDGE(x) + 44 + wave([[5, 2, 1.1], [3, 4, 0.2]])(x), 360), N.meadowSh, ' opacity="0.22"');   // mown stripes
+  o += P(bandD(x => 300 + wave([[6, 2, 2.6], [3, 5, 0.9]])(x), 360), N.meadowSh, ' opacity="0.18"');
+  o += P(bandD(x => 318 + wave([[6, 2, 2.6], [3, 5, 0.9]])(x), 360), N.meadowLt, ' opacity="0.25"');
+  for (const [x, y] of [[612, 236], [644, 240]]) o += wrap(x, 30, X => haystack(X, y, 40, C));
+  // the farm track (pale, fading down)
+  const tl = spline(TRACK, [12, 20, 46, 80], 10), L = [], R = [];
+  tl.forEach(([x, y, w]) => { L.push([x - w / 2, y]); R.push([x + w / 2, y]); });
+  o += P(poly(L.concat(R.reverse())), N.path, ' opacity="0.9"');
+  o += strokeP(line(tl.map(([x, y, w]) => [x - w * 0.18, y])) + line(tl.map(([x, y, w]) => [x + w * 0.18, y])), N.pathSh, 1.6, ' opacity="0.6"');
+  // round bales in the field behind the fence
+  for (const [x, y, r, fc] of [[196, 252, 13, 1], [232, 248, 10, 1], [860, 254, 14, -1], [902, 249, 10, -1]]) o += wrap(x, 30, X => bale(X, y, r, C, fc));
+  // the post-and-rail fence (gap where the track crosses)
+  const posts = []; for (let x = 30; x < W; x += 60) posts.push(x);
+  const rail = (y0, t) => { let d = ''; for (const x of posts) { if (x === 450) continue; const xa = x, xb = x + 60, ya = y0 + Math.sin(x * 0.02) * 0.6, yb = y0 + Math.sin(xb * 0.02) * 0.6; d += `M${f(xa)} ${f(ya)}L${f(xb)} ${f(yb)}`; } return d + `M-30 ${f(y0)}L30 ${f(y0)}`; };
+  for (const y of [FENCE_Y + 2, FENCE_Y + 14]) { o += strokeP(rail(y), C.ol, 6.4); o += strokeP(rail(y), N.wood, 4); o += strokeP(rail(y - 0.8), N.woodLt, 1.2, ' opacity="0.8"'); }
+  for (const x of posts) o += wrap(x, 6, X => rect(X - 3.5, FENCE_Y - 4, 7, 30, N.wood, 1.5, OLs(C.ol, 1.3)) + rect(X - 3.5, FENCE_Y - 4, 3, 30, N.woodLt, 1, ' opacity="0.6"'));
+  // the pond (in front of the fence)
+  const px = 700, py = 312;
+  o += ell(px, py + 2, 108, 24, N.meadowSh, ' opacity="0.7"');
+  o += ell(px, py, 100, 19, N.water, OLs(mix(N.waterDk, N.ol, 0.3), 1.6));
+  o += ell(px - 8, py - 5, 84, 11, N.waterLt, ' opacity="0.7"');
+  o += strokeP(`M${px - 60} ${py + 4}q14 -3 28 0M${px + 10} ${py + 8}q16 -3 30 0M${px + 30} ${py - 6}q12 -2 22 0`, '#FFFFFF', 1.6, ' opacity="0.75"');
+  o += ell(px + 52, py + 2, 11, 4, N.pad, OLs(mix(N.pad, N.ol, 0.4), 1)) + ell(px + 68, py + 7, 8, 3, N.pad, OLs(mix(N.pad, N.ol, 0.4), 1));
+  if (m === 'rain') for (const [dx, dy, r] of [[-50, 2, 9], [20, -4, 7], [60, 6, 6], [-10, 8, 5]]) o += ell(px + dx, py + dy, r, r * 0.3, 'none', ` stroke="#FFFFFF" stroke-width="1.2" opacity="0.7"`);
+  for (const [x, h, lean] of [[606, 30, -3], [614, 38, 0], [622, 26, 3], [784, 34, 2], [792, 26, 5]]) {
+    o += strokeP(`M${x} ${py}Q${x + lean * 0.5} ${py - h * 0.5} ${x + lean} ${py - h}`, N.reed, 2.2);
+    if (h > 29) o += `<path d="M${f(x + lean * 0.9)} ${f(py - h + 2)}l0 -9" stroke="${N.cattail}" stroke-width="4.4" stroke-linecap="round"/>`;
   }
-  if (m === 'sunny' || m === 'rainbow') o += sparkles([[200, 248, 4], [420, 270, 3.5], [700, 252, 4], [960, 276, 3.5], [1140, 250, 4], [60, 300, 3.5]], '#FFFFFF', 0.95);
-  return svg(W, 360, `<!-- arctic mid ${m}; waterline y ${MID_WL}, shore top ≈ ${222}±5, opaque ≥ ${MID_OPAQUE} -->` + o, defs);
+  // grass tufts + daisies along the front meadow
+  const bend = m === 'breezy' ? 7 : 1.5;
+  TB = {};
+  for (let x = 14; x < W; x += 37) { const y = 284 + hsh(x) * 60; if (Math.abs(x - px) < 120 && Math.abs(y - py) < 30) continue; o += wrap(x, 8, X => tuft(X, y, 8 + hsh(x + 2) * 5, bend, N.grassDk, 1.4)); }
+  for (let x = 40; x < W; x += 83) { const y = 290 + hsh(x + 9) * 55; if (Math.abs(x - px) < 120 && Math.abs(y - py) < 30) continue; o += wrap(x, 5, X => daisy(X, y, 4, N)); }
+  o += tuftFlush();
+  if (m === 'breezy') for (const [x, y, a] of [[150, 150, -10], [420, 120, 8], [880, 170, -20], [1120, 110, 14]]) o += strokeP(strawD(x, y, 14, a), N.hayLt, 2.2, ' opacity="0.9"');
+  if (m === 'rain' || m === 'rainbow') o += strokeP(edgeLine(MID_EDGE, 6), '#FFFFFF', 1.4, ` opacity="${m === 'rain' ? 0.35 : 0.5}"`);
+  if (m === 'rainbow') o += sparkles([[96, 300, 5], [420, 320, 4], [980, 296, 5], [1160, 330, 4], [700, 300, 6]], '#FFFFFF');
+  return svg(W, 360, o, symDefs(N), true);
 }
 
-// ---------------- GROUND: soft snow field with blue shadows, mounds, pebbles, footprints (0 0 1200 260) ----------------
+// ---------------- GROUND: soft grass yard with a dirt path, clover, daisies, pebbles (0 0 1200 260) ----------------
+const G_EDGE = x => 40 + wave([[2, 3, 0.5], [1.5, 7, 1.1], [1, 13, 2]])(x);   // ≤ 44.5
+const P_TOP = x => 104 + wave([[5, 2, 0.3], [3, 5, 1.0]])(x);
+const P_BOT = x => 150 + wave([[5, 2, 0.5], [2, 6, 2.0]])(x);
 function ground(m) {
   const C = pal('ground', m);
-  let o = '', defs = '';
-  const edge = x => 40 + wave([[2.5, 2, 0.3], [1.4, 5, 1.1], [0.8, 13, 2]])(x);
-  // snow mounds poking above the edge
-  const MOUNDS = [[90, 24, 70], [380, 18, 90], [640, 28, 60], [905, 20, 100], [1140, 26, 70]];
-  for (const [x, top, hw] of MOUNDS) o += wrap(x, hw + 2, X => P(`M${f(X - hw)} ${f(edge(X - hw) + 4)}C${f(X - hw * 0.6)} ${f(top)} ${f(X + hw * 0.5)} ${f(top - 2)} ${f(X + hw)} ${f(edge(X + hw) + 4)}Z`, C.snow, ` stroke="${C.snowSh2}" stroke-width="2"`) + P(`M${f(X + hw * 0.15)} ${f(top + 1)}C${f(X + hw * 0.6)} ${f(top + 2)} ${f(X + hw * 0.85)} ${f(top + 12)} ${f(X + hw)} ${f(edge(X + hw) + 4)}L${f(X + hw * 0.45)} ${f(edge(X) + 4)}Z`, C.snowSh, ' opacity="0.7"'));
-  defs += lg('gs', 0, 36, 0, 260, [[0, C.snow], [0.35, C.snow], [0.72, mix(C.snow, C.snowSh, 0.6)], [0.86, C.snowSh], [1, GROUND_FILL[m]]], ' gradientUnits="userSpaceOnUse"');
-  o += P(bandD(edge, 260), 'url(#gs)');
-  o += strokeP(edgeLine(edge), C.snowSh2, 2.2) + strokeP(edgeLine(edge, 3), '#FFFFFF', 2.4, ' opacity="0.9"');
-  // gentle blue shadow waves
-  let sh = ''; for (const [x, y, w] of [[160, 82, 200], [560, 96, 240], [960, 78, 210], [360, 150, 260], [820, 168, 280], [80, 200, 200], [600, 214, 220]]) sh += wrap(x, w, X => P(`M${f(X - w)} ${f(y)}Q${f(X - w * 0.2)} ${f(y - 16)} ${f(X + w)} ${f(y)}Q${f(X)} ${f(y - 5)} ${f(X - w)} ${f(y)}Z`, C.snowSh, ' opacity="0.75"'));
-  o += sh;
-  // pebbles, tiny snow tufts, footprints
-  const rp = rng(31); for (const [x, y] of [[240, 70, 1], [520, 130, 1.1], [760, 62, 0.9], [1060, 120, 1.1], [130, 160, 1], [940, 190, 1]]) o += wrap(x, 20, X => pebbles(X, y, 1, C, rp));
-  o += prints(40, 110, 22, 52, 1.3, C.snowSh2, 7) + prints(700, 196, 12, -46, 1.1, C.snowSh2, 9);
-  if (m === 'breezy') {   // wind ripples + low streaming powder
-    let wr = ''; for (const [x, y, l] of [[100, 120, 90], [420, 76, 120], [660, 150, 100], [980, 104, 110], [300, 196, 90], [860, 220, 120]]) wr += wrap(x, l, X => `M${f(X)} ${f(y)}Q${f(X + l * 0.5)} ${f(y - 6)} ${f(X + l)} ${f(y)}`);
-    o += strokeP(wr, C.snowSh2, 2, ' opacity="0.8"');
-    for (const [x, top, hw] of MOUNDS) o += wrap(x, hw + 60, X => P(`M${f(X - 4)} ${f(top + 1)}Q${f(X + 40)} ${f(top - 9)} ${f(X + hw + 50)} ${f(top - 3)}Q${f(X + 40)} ${f(top + 3)} ${f(X + 4)} ${f(top + 7)}Z`, '#FFFFFF', ' opacity="0.65"'));
+  const fill = GROUND_FILL_OF(m);
+  let o = `<linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(C.grassLt, C.meadow, 0.45)}"/><stop offset="0.28" stop-color="${C.meadow}"/><stop offset="0.7" stop-color="${mix(C.meadow, C.meadowSh, 0.5)}"/><stop offset="0.85" stop-color="${fill}"/><stop offset="1" stop-color="${fill}"/></linearGradient>`;
+  o += P(bandD(G_EDGE, 260), 'url(#gg)');
+  o += strokeP(edgeLine(G_EDGE, 2), '#FFFFFF', 2.4, ' opacity="0.35"');
+  // the dirt path
+  const pathD = (() => { const pts = []; for (let x = 0; x <= W; x += 6) pts.push([x, P_TOP(x)]); for (let x = W; x >= 0; x -= 6) pts.push([x, P_BOT(x)]); return poly(pts); })();
+  o += P(pathD, C.path);
+  o += `<clipPath id="pc"><path d="${pathD}"/></clipPath><g clip-path="url(#pc)">`;
+  o += P(bandD(x => P_BOT(x) - 9, 260), C.pathSh, ' opacity="0.55"');
+  o += strokeP(edgeLine(x => (P_TOP(x) + P_BOT(x)) / 2 - 2), C.pathLt, 14, ' opacity="0.7"');
+  o += strokeP(edgeLine(x => P_TOP(x) + 14) + edgeLine(x => P_BOT(x) - 16), C.pathSh, 2, ' opacity="0.5"');
+  for (let x = 10; x < W; x += 41) { const y = P_TOP(x) + 8 + hsh(x + 3) * (P_BOT(x) - P_TOP(x) - 16); o += wrap(x, 6, X => pebble(X, y, 2 + hsh(x) * 2.6, C)); }
+  if (m === 'rain' || m === 'rainbow') {   // puddles on the path: sky reflection, a bright rim, a ring
+    const list = m === 'rain' ? [[150, 30], [520, 24], [880, 34], [1110, 18]] : [[300, 22], [930, 26]];
+    for (const [x, rx] of list) { const y = (P_TOP(x) + P_BOT(x)) / 2 + 4; o += wrap(x, rx + 4, X => ell(X, y, rx, rx * 0.28, C.puddle, OLs(C.pathSh, 1.4)) + ell(X - rx * 0.2, y - rx * 0.08, rx * 0.55, rx * 0.1, C.puddleLt, ' opacity="0.9"') + (m === 'rain' ? ell(X + rx * 0.3, y + 1, rx * 0.25, rx * 0.08, 'none', ' stroke="#FFFFFF" stroke-width="1" opacity="0.8"') : P(star4(X + rx * 0.4, y - 3, 4), '#FFFFFF'))); }
   }
-  if (m === 'rain' || m === 'rainbow') {   // meltwater puddles
-    const PUD = m === 'rain' ? [[300, 92, 60], [700, 128, 74], [1020, 84, 50], [140, 190, 56], [880, 206, 64]] : [[700, 128, 60], [140, 190, 46]];
-    for (const [x, y, w] of PUD) o += wrap(x, w + 2, X => ell(X, y + 2, w + 3, w * 0.2 + 2, C.snowSh2, ' opacity="0.8"') + ell(X, y, w, w * 0.2, C.puddle) + ell(X - w * 0.25, y - w * 0.06, w * 0.45, w * 0.05, C.puddleLt) + (m === 'rain' ? ell(X + w * 0.25, y + 1, w * 0.18, w * 0.05, 'none', ` stroke="${C.puddleLt}" stroke-width="1.4"`) : ''));
-    o += strokeP(edgeLine(edge, 7), '#FFFFFF', 1.6, ' opacity="0.6"');
-  }
-  if (m === 'sunny' || m === 'rainbow') o += sparkles([[200, 58, 5], [470, 104, 4], [690, 70, 5], [880, 140, 4], [1110, 66, 5], [60, 132, 4], [560, 176, 4.5], [1000, 172, 4]], '#FFFFFF', 0.95)
-    + sparkles([[330, 64, 3], [790, 100, 3], [1160, 150, 3]], m === 'sunny' ? '#FFF2C8' : '#FCE6F0', 0.95);
-  return svg(W, 260, `<!-- arctic snow field ${m}; snow edge y 37..43, opaque ≥ 46, fades to GROUND_FILL 222 → 260 -->` + o, defs);
+  o += '</g>';
+  o += strokeP(edgeLine(P_TOP, -1), C.grassDk, 2, ' opacity="0.45"') + strokeP(edgeLine(P_BOT, 1), C.grassDk, 2, ' opacity="0.35"');
+  // path-edge grass fringe
+  const bend = m === 'breezy' ? 6 : 1;
+  TB = {};
+  for (let x = 8; x < W; x += 23) { o += wrap(x, 8, X => tuft(X, P_TOP(x) + 2, 6 + hsh(x) * 4, bend, C.meadowSh, 1.4)); if (hsh(x + 7) > 0.5) o += wrap(x + 11, 8, X => tuft(X, P_BOT(x + 11) + 3, 6 + hsh(x + 1) * 4, bend, C.grassDk, 1.4)); }
+  // tufts poking above the edge + clover + daisies in the top band
+  for (let x = 6; x < W; x += 29) o += wrap(x, 8, X => tuft(X, G_EDGE(x) + 3, 9 + hsh(x + 4) * 7, bend * 1.3, C.meadowSh, 1.8));
+  for (let x = 30; x < W; x += 71) { const y = 60 + hsh(x + 11) * 32; o += wrap(x, 12, X => clover(X, y, 4.4, C) + clover(X + 8, y + 3, 3.6, C) + clover(X - 6, y + 5, 3.2, C)); }
+  for (let x = 52; x < W; x += 97) { const y = 58 + hsh(x + 21) * 34; o += wrap(x, 14, X => tuft(X, y + 4, 8, bend, C.grassDk) + daisy(X, y, 5, C) + daisy(X + 11, y + 6, 4, C)); }
+  for (let x = 20; x < W; x += 89) { const y = 170 + hsh(x + 31) * 36; o += wrap(x, 14, X => clover(X, y, 4.6, C) + daisy(X + 14, y - 2, 4.6, C) + tuft(X + 6, y + 6, 8, bend, C.grassDk)); }
+  for (let x = 66; x < W; x += 113) { const y = 75 + hsh(x + 41) * 18; o += wrap(x, 6, X => pebble(X, y, 2.6, C)); }
+  o += tuftFlush();
+  if (m === 'breezy') for (const [x, y, a] of [[90, 80, -8], [260, 178, 12], [470, 70, 4], [700, 190, -14], [930, 82, 18], [1130, 175, -4]]) o += wrap(x, 16, X => strokeP(strawD(X, y, 16, a), C.haySh, 3) + strokeP(strawD(X, y, 16, a), C.hayLt, 1.6));
+  if (m === 'rain') o += strokeP(edgeLine(G_EDGE, 8), '#FFFFFF', 1.6, ' opacity="0.3"');
+  if (m === 'rainbow' || m === 'rain') o += sparkles(m === 'rain' ? [[220, 70, 3], [760, 80, 3], [1040, 66, 3]] : [[110, 66, 5], [420, 78, 4], [640, 62, 5], [1000, 74, 4], [1180, 190, 4], [350, 185, 4]], '#FFFFFF', m === 'rain' ? 0.6 : 0.9);
+  return svg(W, 260, o, symDefs(C), true);
 }
-const GROUND_FILL = Object.fromEntries(MOODS.map(m => [m, mix(pal('ground', m).snowSh, pal('ground', m).snowSh2, 0.35)]));
+function GROUND_FILL_OF(m) { const C = pal('ground', m); return mix(C.meadowSh, C.meadow, 0.3); }
+const GROUND_FILL = Object.fromEntries(MOODS.map(m => [m, GROUND_FILL_OF(m)]));
 
 // ---------------- sky props ----------------
 function sun() {
@@ -396,10 +457,10 @@ function sun() {
   return svg(200, 200, o, defs);
 }
 function moon() {   // kept for old callers (unused): a pale disc with a soft glow
-  const defs = rg('mg', [[0, '#FFFFFF', 0.7], [0.45, '#F4F8FC', 0.25], [1, '#F4F8FC', 0]]);
-  return svg(200, 200, circ(100, 100, 99, 'url(#mg)') + circ(100, 100, 38, '#F6F9FC', ' stroke="#D6E2EC" stroke-width="3"') + circ(86, 90, 7, '#E6EEF5') + circ(112, 112, 5, '#E6EEF5'), defs);
+  const defs = rg('mg', [[0, '#FFFFFF', 0.7], [0.45, '#F8F6EE', 0.25], [1, '#F8F6EE', 0]]);
+  return svg(200, 200, circ(100, 100, 99, 'url(#mg)') + circ(100, 100, 38, '#FBF8EE', ' stroke="#E4DCC6" stroke-width="3"') + circ(86, 90, 7, '#EFE8D6') + circ(112, 112, 5, '#EFE8D6'), defs);
 }
-// soft clouds (300 × 160) with a blue-grey belly
+// soft round cumulus clouds (300 × 160), a faint warm-grey belly
 function cloud(i) {
   const shapes = [
     [[78, 102, 40], [126, 78, 52], [182, 86, 46], [226, 106, 34], [150, 112, 44], [104, 116, 30]],
@@ -409,13 +470,13 @@ function cloud(i) {
   const flat = i === 2 ? 122 : 130, xs = shapes.map(q => q[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
   const clip = `<clipPath id="cc${i}"><rect x="${x0 - 60}" y="-20" width="${x1 - x0 + 120}" height="${flat + 20}" rx="18"/></clipPath>`;
   const body = (dy, col) => shapes.map(([x, y, r]) => circ(x, y + dy, r, col)).join('');
-  let o = clip + `<g clip-path="url(#cc${i})">` + body(0, '#D6E4EE') + body(-7, '#FFFFFF') + '</g>';
+  let o = clip + `<g clip-path="url(#cc${i})">` + body(0, '#DCE3E6') + body(-7, '#FFFFFF') + '</g>';
   o += shapes.slice(1, 3).map(([x, y, r]) => ell(x - r * 0.3, y - r * 0.5, r * 0.4, r * 0.18, '#FFFFFF', ' opacity="0.9"')).join('');
   return svg(300, 160, o);
 }
 // soft pastel rainbow (1000 × 500): centre (500, 500), outer radius 490, inner ≈ 382; the bands fade toward the open bottom
 function rainbow() {
-  const bands = ['#F7B7BE', '#F9CFA6', '#F8E7A8', '#C4E6C2', '#B5D8F1', '#CFC2EC'];
+  const bands = ['#F6B2B0', '#F8CDA0', '#F6E6A2', '#C6E4B6', '#B4D6EE', '#CDBFE8'];
   const bw = 18;
   let o = '', R = 490;
   o += strokeP(`M${500 - R + 3} 500A${R - 3} ${R - 3} 0 0 1 ${500 + R - 3} 500`, '#FFFFFF', 6, ' opacity="0.7"');
@@ -426,82 +487,89 @@ function rainbow() {
   return svg(1000, 500, `<g mask="url(#rm)">${o}</g>`, defs);
 }
 
-// Toto's seat (env/log.svg keeps its name): a round packed-snow pouf / ice-block stool with a puffy snow cap.
-// Seat top centre (160, 34) (top face x 64..256, y 21..51), bottom y ≈ 128.
+// Toto's seat (env/log.svg keeps its name): a round HAY BALE lying on its side (axis left–right), its round end with the
+// straw spiral facing the viewer on the left, two sage twine bands, loose straw ends and a few strands on the grass.
+// Seat top centre (160, 34) (the bale's top curve y ≈ 22..30 over x 64..256), bottom y ≈ 128.
 function log() {
-  const ice = '#CFE6F2', iceSh = '#A9CDE0', iceLt = '#EAF5FB', deep = '#7FA8C2', snow = '#FBFDFF', snowSh = '#DCE9F2', ol = INK;
-  let o = ell(162, 129, 132, 8, INK, ' opacity="0.14"');
-  // little snow mounds at the base (behind)
-  o += P('M22 128Q34 104 60 110Q76 114 80 128Z', snow, ` stroke="${ol}" stroke-width="3.4" stroke-linejoin="round"`);
-  o += P('M240 128Q248 108 272 106Q294 108 300 128Z', snow, ` stroke="${ol}" stroke-width="3.4" stroke-linejoin="round"`);
-  // the drum body of packed ice blocks
-  const body = 'M66 38C64 66 64 96 66 116Q160 136 254 116C256 96 256 66 254 38Z';
-  o += P(body, ice, ` stroke="${ol}" stroke-width="5" stroke-linejoin="round"`);
+  const hay = '#E9C978', haySh = '#C9A55A', hayLt = '#F5DFA0', hayDk = '#A8843F', twine = '#8FBF8A', twineSh = '#6E9E6A', ol = INK;
+  let o = ell(166, 128, 136, 9, INK, ' opacity="0.16"');
+  // body (cylinder side) from the round end (x ≈ 92) to the right, top at y ≈ 24
+  const body = 'M92 24L238 24C262 24 276 50 276 76C276 102 262 126 238 126L92 126Z';
+  o += P(body, hay, ` stroke="${ol}" stroke-width="5" stroke-linejoin="round"`);
   o += `<clipPath id="lc"><path d="${body}"/></clipPath><g clip-path="url(#lc)">`;
-  o += P('M206 30L270 30L270 140L214 140Q224 90 206 30Z', iceSh, ' opacity="0.75"');
-  o += P('M60 30L104 30Q88 80 98 140L60 140Z', iceLt, ' opacity="0.8"');
-  // block seams: two curved courses + offset verticals
-  o += strokeP('M60 76Q160 92 260 76M60 104Q160 122 260 104', deep, 2.6, ' opacity="0.7"');
-  o += strokeP('M112 54L110 82M178 56L178 86M232 52L232 80M86 82L86 110M146 88L146 118M212 86L212 114M120 112L118 136M190 116L190 136', deep, 2.4, ' opacity="0.65"');
-  o += strokeP('M80 60q10 -3 18 0M150 66q12 -3 20 0M96 94q10 -3 18 0M164 100q12-3 20 0', '#FFFFFF', 2.4, ' opacity="0.8"');
+  o += P('M92 92L290 92L290 140L92 140Z', haySh, ' opacity="0.55"');
+  o += P('M92 24L290 24L290 44L92 44Z', hayLt, ' opacity="0.75"');
+  // straw texture: short horizontal dashes
+  const r = rng(11); let d = '';
+  for (let i = 0; i < 70; i++) { const x = 100 + r() * 170, y = 30 + r() * 92, L = 8 + r() * 14; d += `M${f(x)} ${f(y)}q${f(L / 2)} ${f(r() * 2 - 1)} ${f(L)} 0`; }
+  o += strokeP(d, hayDk, 1.6, ' opacity="0.45"');
+  let d2 = ''; for (let i = 0; i < 30; i++) { const x = 100 + r() * 160, y = 30 + r() * 50, L = 8 + r() * 10; d2 += `M${f(x)} ${f(y)}q${f(L / 2)} -1 ${f(L)} 0`; }
+  o += strokeP(d2, '#FFF3C8', 1.6, ' opacity="0.7"');
+  // twine bands
+  for (const x of [150, 214]) o += `<path d="M${x} 20L${x} 130" stroke="${twineSh}" stroke-width="9"/><path d="M${x - 1.5} 20L${x - 1.5} 130" stroke="${twine}" stroke-width="5"/>`;
   o += '</g>';
-  // the top face (seat) of smooth snow
-  o += ell(160, 36, 96, 15, snow, ` stroke="${ol}" stroke-width="4.5"`);
-  o += ell(176, 39, 62, 7, snowSh, ' opacity="0.8"') + ell(128, 32, 30, 4, '#FFFFFF');
-  // puffy snow cap draping over the rim, with little icicles under it
-  const capD = 'M64 38C70 45 82 48 98 50C122 53 140 54 160 54C184 54 208 52 226 49C240 47 250 43 256 37C260 46 256 56 246 56Q238 66 228 60Q216 70 204 61Q192 70 180 62Q168 70 156 62Q144 70 132 62Q120 70 108 61Q96 68 88 59Q76 64 72 55Q62 52 64 38Z';
-  o += P(capD, snow, ` stroke="${ol}" stroke-width="3.6" stroke-linejoin="round"`);
-  o += strokeP('M96 58q10 4 20 1M150 63q10 3 20 0M206 58q8 3 16-1', snowSh, 2.6);
-  for (const [x, y, l] of [[90, 62, 13], [118, 66, 9], [168, 67, 15], [196, 66, 10], [236, 60, 12]]) o += P(`M${x - 4.5} ${y}L${x + 4.5} ${y}L${x} ${y + l}Z`, iceLt, ` stroke="${ol}" stroke-width="2.4" stroke-linejoin="round"`);
-  // a few sparkles
-  o += P(star4(232, 92, 7), '#FFFFFF') + P(star4(90, 100, 5), '#FFFFFF');
+  // round end (ellipse) with the spiral
+  o += ell(92, 75, 32, 51, hayLt, ` stroke="${ol}" stroke-width="5"`);
+  o += ell(96, 80, 24, 40, hay, ' opacity="0.6"');
+  o += strokeP('M92 75m0 -8a5 8 0 1 1 -0.5 0M92 75m0 -20a13 20 0 1 1 -0.5 0M92 75m0 -33a21 33 0 1 1 -0.5 0M92 75m0 -44a27 44 0 1 1 -0.5 0', haySh, 2.6, ' opacity="0.9"');
+  o += strokeP('M80 50q-4 10 -2 20M104 96q4 -8 3 -18M74 92q6 6 14 8', hayDk, 1.8, ' opacity="0.6"');
+  // loose straw ends poking out of the outline
+  o += strokeP('M112 24l-6 -10M176 24l3 -11M232 26l8 -9M276 70l11 -4M272 104l10 5M66 60l-10 -4M72 112l-9 7M200 126l4 8', hayDk, 3.6);
+  o += strokeP('M112 24l-6 -10M176 24l3 -11M232 26l8 -9M276 70l11 -4M272 104l10 5M66 60l-10 -4M72 112l-9 7M200 126l4 8', hayLt, 1.8);
+  // a few strands lying on the grass
+  o += strokeP('M30 128q14 -4 28 -1M258 130q16 -5 32 -2M286 124q8 -6 18 -4', hayDk, 3.2) + strokeP('M30 128q14 -4 28 -1M258 130q16 -5 32 -2M286 124q8 -6 18 -4', hayLt, 1.6);
   return svg(320, 140, o);
 }
 
 // ---------------- particles (0 0 32 32 unless noted) ----------------
 const S = (b, d = '') => svg(32, 32, b, d);
 const PARTICLES = {
-  // ---- arctic weather ----
-  // powder flake: a soft white glow, a white core with a faint ice-blue rim (reads on pale sky)
-  snow: () => S(circ(16, 16, 14, 'url(#sn)') + circ(16, 16, 5.4, '#FFFFFF', ' stroke="#C9DDEB" stroke-width="1"'), rg('sn', [[0, '#FFFFFF', 0.9], [0.5, '#F2F8FC', 0.35], [1, '#F2F8FC', 0]])),
-  // wind-blown powder streak (64 × 16), head on the RIGHT, thin tail to the left
-  drift: () => svg(64, 16, P('M2 9Q24 4 50 5.5Q61 6 61 9Q61 12 50 12Q26 12.5 2 9Z', 'url(#dr)', ' stroke="#C4D8E6" stroke-width="0.8" stroke-opacity="0.8"') + ell(52, 8.6, 7, 3, '#FFFFFF', ' opacity="0.95"') + circ(40, 4, 1.4, '#FFFFFF', ' opacity="0.8"') + circ(30, 13, 1.1, '#FFFFFF', ' opacity="0.7"'), lg('dr', 0, 0, 1, 0, [[0, '#FFFFFF', 0.1], [0.5, '#F4F9FD', 0.85], [1, '#FFFFFF', 1]])),
-  // 4-point ice sparkle with a pale blue edge
-  glint: () => S(circ(16, 16, 10, '#F0F8FF', ' opacity="0.6"') + P(star4(16, 16, 14, 0.16), '#FFFFFF', ' stroke="#9EC6DE" stroke-width="1.1" stroke-linejoin="round"') + P(star4(16, 16, 6, 0.2), '#FFFFFF', ' transform="rotate(45 16 16)"') + circ(16, 16, 2.4, '#FFFFFF')),
-  // six-armed snowflake: white arms over a slate-blue outline
-  flake: () => S(strokeP(flakeD(16, 16, 13), '#8DB0C8', 4.2) + strokeP(flakeD(16, 16, 13), '#FFFFFF', 2.2) + circ(16, 16, 3, '#FFFFFF', ' stroke="#8DB0C8" stroke-width="1"')),
+  // ---- farm weather ----
+  // a short hay strand (32 × 32, lies along the diagonal, ends slightly frayed)
+  straw: () => S(strokeP('M4 24Q15 15 28 8', '#B08E4C', 4.4) + strokeP('M4 24Q15 15 28 8', '#F2D58A', 2.4) + strokeP('M24 10l4 -5M22 11.5l6 0', '#B08E4C', 1.6) + strokeP('M8 21q6 -4 10 -7', '#FFF3C8', 1, ' opacity="0.9"')),
+  // a small green leaf
+  leaf: () => S(P(leafD(16, 29, 26, 17, 18), '#9CCB84', ' stroke="#5E8C4E" stroke-width="1.4" stroke-linejoin="round"') + strokeP('M16 29Q18 18 24 6', '#6F9A5E', 1.2) + P(leafD(15, 25, 10, 5, 10), '#C2E0A8', ' opacity="0.7"')),
+  // a white daisy petal (long oval, cream base)
+  petal: () => S(`<path d="M16 29C11 24 10 14 12 8C13 4 19 4 20 8C22 14 21 24 16 29Z" fill="#FFFDF6" stroke="#CFC6B0" stroke-width="1.2" stroke-linejoin="round"/>` + strokeP('M16 26L16 10', '#ECE4D0', 1.1) + ell(14.2, 11, 1.4, 3, '#FFFFFF')),
+  // a warm golden glint
+  glint: () => S(circ(16, 16, 10, '#FFF8E2', ' opacity="0.6"') + P(star4(16, 16, 14, 0.16), '#FFFFFF', ' stroke="#E2C27A" stroke-width="1.1" stroke-linejoin="round"') + P(star4(16, 16, 6, 0.2), '#FFFFFF', ' transform="rotate(45 16 16)"') + circ(16, 16, 2.4, '#FFFFFF')),
   // a raindrop streak (12 × 48), falling DOWN
   rain: () => svg(12, 48, P('M6 2C6.8 14 8.6 30 8.6 40A2.6 2.6 0 0 1 3.4 40C3.4 30 5.2 14 6 2Z', 'url(#rn)', ' stroke="#7F9CB2" stroke-width="0.9" stroke-opacity="0.9"') + circ(5.2, 40, 0.9, '#FFFFFF', ' opacity="0.9"'), lg('rn', 0, 0, 0, 1, [[0, '#E2EEF5', 0.1], [0.5, '#A8C2D4', 0.9], [1, '#F4FAFD', 1]])),
-  // a fat drop (24 × 32) falling from an icicle
+  // a fat drop (24 × 32) falling from the barn eaves
   drip: () => svg(24, 32, P('M12 2C14 9 21 15 21 21A9 9 0 0 1 3 21C3 15 10 9 12 2Z', '#DCEEF7', ' stroke="#8AAFC6" stroke-width="1.5"') + P('M8 19Q8 15 11 12', 'none', ' stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"') + circ(15.5, 24, 1.6, '#FFFFFF', ' opacity="0.8"')),
   // 4-point twinkle with a thin pale-gold edge
   sparkle: () => S(circ(16, 16, 9, '#FFF6DC', ' opacity="0.55"') + `<path d="M16 2Q18 14 30 16Q18 18 16 30Q14 18 2 16Q14 14 16 2Z" fill="#FFFFFF" stroke="#E4C680" stroke-width="1.1" stroke-linejoin="round"/>` + circ(16, 16, 3, '#FFF4D2')),
   star: () => S(`<path d="M16 3L19.8 11.2L28.4 12.2L22 18.2L23.7 27L16 22.6L8.3 27L10 18.2L3.6 12.2L12.2 11.2Z" fill="#FFE08A" stroke="#D3A245" stroke-width="1.8" stroke-linejoin="round"/><path d="M12.5 13.5L15 9" stroke="#FFF3C6" stroke-width="2" stroke-linecap="round"/>`),
-  // powder-snow puff: a soft white-blue cloud with a few powder bits (near-white, tints well to #F4FAFF)
-  puff: () => S(`<path d="M5 22a6 6 0 0 1 3-10a7 7 0 0 1 13-2.5a6 6 0 0 1 5 10a5 5 0 0 1-5 6.5H10a5 5 0 0 1-5-4Z" fill="#E2EEF6" opacity="0.9" transform="translate(0 1.5)"/><path d="M5 22a6 6 0 0 1 3-10a7 7 0 0 1 13-2.5a6 6 0 0 1 5 10a5 5 0 0 1-5 6.5H10a5 5 0 0 1-5-4Z" fill="#FFFFFF" opacity="0.95"/>`
-    + ell(13, 13, 3.4, 1.8, '#FFFFFF') + [[3, 12, 2], [28, 9, 1.6], [27, 27, 1.8], [5, 28, 1.5], [17, 3, 1.6]].map(([x, y, r]) => circ(x, y, r, '#F4F9FD', ' stroke="#D4E4EF" stroke-width="0.6"')).join('')),
-  // tiny knitted pennant (a) / tiny snowflake (b) — white/grey so the renderer can tint them
-  confetti_a: () => S(P('M6 5L27 9L9 27Z', '#FFFFFF', ' stroke="#D8D8D8" stroke-width="1.2" stroke-linejoin="round"') + strokeP('M10 10l3 3 3-3M10 15l3 3 3-3M15 11l3 3 3-3', '#DADADA', 1.2) + strokeP('M6 4L5 29', '#BDBDBD', 1.8)),
-  confetti_b: () => S(strokeP(flakeD(16, 16, 13), '#DADADA', 4) + strokeP(flakeD(16, 16, 13), '#FFFFFF', 2.2)),
-  // icy glitter (the 'bubbles' burst and the 'pollen' motes)
-  bubble: () => S(circ(16, 16, 15, 'url(#bb)') + P(star4(16, 16, 11, 0.16), '#FFFFFF', ' stroke="#A9CCE2" stroke-width="1" stroke-linejoin="round"') + circ(16, 16, 3, '#FFFFFF', ' stroke="#BFD9EA" stroke-width="0.8"'), rg('bb', [[0, '#F2FAFF', 0.9], [0.35, '#E2F1FB', 0.45], [1, '#E2F1FB', 0]])),
-  pollen: () => S(circ(16, 16, 15, 'url(#p)') + circ(16, 16, 3.6, '#FFFFFF') + circ(15, 15, 1.4, '#FFFFFF'), rg('p', [[0, '#F4FAFF', 0.95], [0.3, '#DDEEF9', 0.45], [1, '#DDEEF9', 0]])),
-  // ---- legacy jungle sprites (kept so an old weather table still loads; not used by the arctic weathers) ----
-  petal_a: () => S(`<path d="M16 29C9 25 5 18 7 11C8 6 12 4 14.5 7L16 9L17.5 7C20 4 24 6 25 11C27 18 23 25 16 29Z" fill="#F7CBD6" stroke="#D99AAE" stroke-width="1.3" stroke-linejoin="round"/>`),
-  petal_b: () => S(blossom(16, 16, 15, '#F6C6D2', '#F2D27E', ' stroke="#D99AAE" stroke-width="1.1"') + circ(16, 16, 4.4, '#F2D27E', ' stroke="#D2A84E" stroke-width="0.9"')),
+  // warm hay-dust puff (#F3E2B8) with a few straw bits
+  puff: () => S(`<path d="M5 22a6 6 0 0 1 3-10a7 7 0 0 1 13-2.5a6 6 0 0 1 5 10a5 5 0 0 1-5 6.5H10a5 5 0 0 1-5-4Z" fill="#E2CC98" opacity="0.85" transform="translate(0 1.5)"/><path d="M5 22a6 6 0 0 1 3-10a7 7 0 0 1 13-2.5a6 6 0 0 1 5 10a5 5 0 0 1-5 6.5H10a5 5 0 0 1-5-4Z" fill="#F3E2B8" opacity="0.95"/>`
+    + ell(13, 13, 3.4, 1.8, '#FBF2DA') + strokeP('M2 10l4 2M26 4l3 3M27 27l3 -2M3 28l4 -1', '#C9A55A', 1.4) + [[17, 3, 1.4], [30, 16, 1.2]].map(([x, y, r]) => circ(x, y, r, '#EED9A6')).join('')),
+  // tiny gingham flag (a) / tiny daisy (b) — white/grey so the renderer can tint them
+  confetti_a: () => S(`<clipPath id="ca"><path d="M7 5L28 11L9 27Z"/></clipPath><path d="M7 5L28 11L9 27Z" fill="#FFFFFF"/><g clip-path="url(#ca)" fill="#D2D2D2" opacity="0.85">`
+    + [0, 1, 2, 3, 4, 5].map(i => rect(6 + i * 4, 3, 2, 26, '#D2D2D2') + rect(5, 4 + i * 4, 24, 2, '#D2D2D2')).join('') + '</g>'
+    + P('M7 5L28 11L9 27Z', 'none', ' stroke="#BDBDBD" stroke-width="1.2" stroke-linejoin="round"') + strokeP('M6 4L5 29', '#A8A8A8', 1.8)),
+  confetti_b: () => S(blossom(16, 16, 15, '#FFFFFF', '#CFCFCF', ' stroke="#CFCFCF" stroke-width="1"') + circ(16, 16, 4.6, '#D8D8D8', ' stroke="#B8B8B8" stroke-width="0.9"')),
+  // golden glitter (the 'bubbles' burst) / warm pollen mote
+  bubble: () => S(circ(16, 16, 15, 'url(#bb)') + P(star4(16, 16, 11, 0.16), '#FFFFFF', ' stroke="#E2C27A" stroke-width="1" stroke-linejoin="round"') + circ(16, 16, 3, '#FFFFFF', ' stroke="#EAD39A" stroke-width="0.8"'), rg('bb', [[0, '#FFF8E2', 0.9], [0.35, '#FBEFC8', 0.45], [1, '#FBEFC8', 0]])),
+  pollen: () => S(circ(16, 16, 15, 'url(#p)') + circ(16, 16, 3.6, '#FFF6D6') + circ(15, 15, 1.4, '#FFFFFF'), rg('p', [[0, '#FFF6D8', 0.95], [0.3, '#F8E8B0', 0.45], [1, '#F8E8B0', 0]])),
+  // ---- kept (unused by the farm weathers) so old weather tables still load ----
+  snow: () => S(circ(16, 16, 14, 'url(#sn)') + circ(16, 16, 5.4, '#FFFFFF', ' stroke="#C9DDEB" stroke-width="1"'), rg('sn', [[0, '#FFFFFF', 0.9], [0.5, '#F2F8FC', 0.35], [1, '#F2F8FC', 0]])),
+  drift: () => svg(64, 16, P('M2 9Q24 4 50 5.5Q61 6 61 9Q61 12 50 12Q26 12.5 2 9Z', 'url(#dr)', ' stroke="#D8CBA8" stroke-width="0.8" stroke-opacity="0.8"') + ell(52, 8.6, 7, 3, '#FFFFFF', ' opacity="0.95"'), lg('dr', 0, 0, 1, 0, [[0, '#FFFFFF', 0.1], [0.5, '#FBF4E2', 0.85], [1, '#FFFFFF', 1]])),
+  flake: () => S(strokeP(flakeD(16, 16, 13), '#8DB0C8', 4.2) + strokeP(flakeD(16, 16, 13), '#FFFFFF', 2.2) + circ(16, 16, 3, '#FFFFFF', ' stroke="#8DB0C8" stroke-width="1"')),
+  petal_a: () => S(`<path d="M16 29C11 24 10 14 12 8C13 4 19 4 20 8C22 14 21 24 16 29Z" fill="#FFFDF6" stroke="#CFC6B0" stroke-width="1.2" stroke-linejoin="round"/>`),
+  petal_b: () => S(blossom(16, 16, 15, '#FFFDF6', '#F2C94C', ' stroke="#CFC6B0" stroke-width="1.1"') + circ(16, 16, 4.4, '#F2C94C', ' stroke="#C9A040" stroke-width="0.9"')),
   leaf_a: () => S(P(leafD(16, 30, 28, 20, 0), '#9CC388', ' stroke="#5F8A52" stroke-width="1.4" stroke-linejoin="round"') + strokeP('M16 29L16 6', '#6F9A5E', 1.2)),
-  leaf_b: () => S(P(leafD(16, 30, 28, 20, 0), '#E4B46C', ' stroke="#A97A3E" stroke-width="1.4" stroke-linejoin="round"') + strokeP('M16 29L16 6', '#BF8E4E', 1.2)),
+  leaf_b: () => S(P(leafD(16, 30, 28, 20, 0), '#E4C478', ' stroke="#A98A3E" stroke-width="1.4" stroke-linejoin="round"') + strokeP('M16 29L16 6', '#BF9E4E', 1.2)),
   mist: () => svg(64, 40, ell(32, 22, 31, 16, 'url(#mi)') + ell(24, 20, 16, 11, 'url(#mi)') + ell(42, 18, 15, 10, 'url(#mi)'), rg('mi', [[0, '#FFFFFF', 0.9], [0.5, '#FFFFFF', 0.45], [1, '#FFFFFF', 0]])),
   dew: () => S(circ(16, 16, 12, 'url(#dw)') + P('M16 9C17 12 20 14.5 20 17.5A4 4 0 0 1 12 17.5C12 14.5 15 12 16 9Z', '#EAF6FA', ' stroke="#9CC3D2" stroke-width="1"') + P(star4(22, 9, 5), '#FFFFFF'), rg('dw', [[0, '#FFFFFF', 0.6], [1, '#FFFFFF', 0]])),
   plankton: () => S(circ(16, 16, 6, '#FFFFFF', ' opacity="0.9"') + circ(16, 16, 12, 'url(#pk)'), rg('pk', [[0, '#FFFFFF', 0.6], [1, '#FFFFFF', 0]])),
   firefly: () => S(circ(16, 16, 16, 'url(#ff)') + circ(16, 16, 4.6, '#FFFBE0') + circ(16, 16, 2.4, '#FFFFFF'), rg('ff', [[0, '#FFF6C8', 0.95], [0.3, '#FFEFB0', 0.5], [1, '#FFEFB0', 0]])),
-  dragonfly_s: () => svg(64, 64, strokeP(flakeD(32, 32, 24), '#8DB0C8', 5) + strokeP(flakeD(32, 32, 24), '#FFFFFF', 2.8)),
+  dragonfly_s: () => svg(64, 64, P(leafD(32, 34, 24, 12, -70), '#E8F2F4', ' stroke="#9CB8C0" stroke-width="1.4" opacity="0.9"') + P(leafD(32, 34, 24, 12, 70), '#E8F2F4', ' stroke="#9CB8C0" stroke-width="1.4" opacity="0.9"') + P(tube([[32, 18], [32, 50]], [6, 3]), '#8FAE66', ' stroke="#5E7A44" stroke-width="1.2"')),
 };
 
-// ---------------- arctic items: 128 × 128 stickers ----------------
+// ---------------- items: 128 × 128 stickers ----------------
 // Style: every part = shade fill + the lighter fill shifted up-left and clipped (leaves a darker crescent lower-right) + an
 // outline in a darker ink tone of the fill; a white sticker border (stroke 14 around the merged silhouette) with a thin
-// slate-ink line around the whole silhouette (bold read at 65 px on the globe's pale-blue glass) and a faint drop shadow.
+// slate-ink line around the whole silhouette (bold read at 65 px in the warm hay nook) and a faint drop shadow.
 // Homes are EMPTY.
 const SP = d => `<path d="${d}"`;
 const SE = (cx, cy, rx, ry, rot = 0) => `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}"${rot ? ` transform="rotate(${rot} ${f(cx)} ${f(cy)})"` : ''}`;
@@ -749,24 +817,127 @@ const ITEMS = {
     s.part(SP('M84 106C86 112 86 118 82 120C78 118 78 112 80 106Z'), '#FFCE5A', { shade: false, ol: '#C98A20', sw: 1.8 });
     return s;
   },
+  // ================= farm friends (DESIGN §5): cow ↔ barn, pig ↔ mud puddle, hen ↔ hen house (+ static duck/dog/rabbit) =================
+  // a black-and-white calf standing, side 3/4 facing RIGHT: big head, pink muzzle, horn nubs, a little brass bell
+  // (adapted from the same repo's ../kitten-balloon-farm/tools/art_animals.py cow, redrawn in this pipeline)
+  animal_cow: () => {
+    const s = new St('cow'), w = '#FFFFFF', sh = '#E4DFDA', dk = '#6B625E', spot = '#4A4246', spotO = '#2E272B', hoof = '#6A5248';
+    s.part(SP(tube([[26, 76], [17, 81], [13, 90], [14, 97]], [5, 4.2, 3.6, 3.2])), w, { ol: dk, shade: false, sw: 2.2 });
+    s.part(SE(14, 100, 5, 6.5), spot, { shade: false, ol: spotO, sw: 2 });
+    for (const [x, h] of [[26, 24], [42, 22], [64, 22], [80, 24]]) s.part(`<rect x="${x}" y="${116 - h}" width="12" height="${h}" rx="6"`, w, { ol: dk, base: sh, off: [-2, -3], inner: rect(x - 2, 110, 16, 8, hoof) });
+    s.part(SE(52, 84, 34, 21), w, { ol: dk, base: sh, inner: P('M30 70C36 62 50 64 50 74C50 84 38 86 32 82C26 78 26 74 30 70Z', spot) + ell(66, 101, 11, 8, spot, ' transform="rotate(10 66 101)"') + circ(22, 92, 6, spot) + ell(40, 69, 9, 3.5, '#FFFFFF', ' opacity=".6" transform="rotate(-10 40 69)"') });
+    s.part(SE(70, 28, 4.5, 6.5, -20), '#F3E6C6', { shade: false, ol: '#A88E62', sw: 2 });
+    s.part(SE(95, 27, 4.5, 6.5, 20), '#F3E6C6', { shade: false, ol: '#A88E62', sw: 2 });
+    s.part(SE(52, 44, 12, 6.5, -18), spot, { shade: false, ol: spotO, inner: ell(54, 45, 7, 3.2, '#F4A9B8', ' transform="rotate(-18 54 45)"') });
+    s.part(SE(112, 42, 10, 6, 22), spot, { shade: false, ol: spotO, inner: ell(110, 43, 5.5, 3, '#F4A9B8', ' transform="rotate(22 110 43)"') });
+    s.part(SC_(70, 82, 6), '#EEC46A', { ol: '#A07A30', sw: 2, inner: circ(68, 80, 2, '#FFF1C4') });   // bell (behind the head)
+    s.part(SE(82, 52, 28, 25), w, { ol: dk, base: sh, inner: P('M56 46C56 32 66 26 76 28C80 34 78 42 72 48C66 54 58 54 56 46Z', spot) + P('M84 28C82 33 86 35 88 31C90 35 94 33 92 28Z', spot) + ell(70, 36, 7, 3.5, '#FFFFFF', ' opacity=".6" transform="rotate(-25 70 36)"') });
+    s.part(SE(88, 68, 20, 12), '#F7B7C2', { ol: '#C27585', base: '#EEA0AE', sil: false, off: [-2, -3], inner: ell(80, 62, 5, 2, '#FFFFFF', ' opacity=".55"') });
+    s.add(ell(81, 67, 2.2, 3, '#B45E70') + ell(95, 67, 2.2, 3, '#B45E70') + strokeP('M82 74Q88 78 94 74', '#9C4A5C', 2));
+    s.eye(70.8, 48, 6).eye(95.8, 47, 6).cheek(60, 60, 4.8, 3).cheek(107, 58, 4, 2.6);
+    return s;
+  },
+  // a peachy-pink piglet standing, side 3/4 facing RIGHT: round body, curly tail, flop-tip ears, round snout ON the face,
+  // a little mud splash on one leg (adapted from the same repo's kitten-balloon-farm pig; not the TV-pig profile)
+  animal_pig: () => {
+    const s = new St('pig'), p = '#FBC2C6', sh = '#EE9EA8', dk = '#B8606E', in_ = '#F29AAA', mud = '#9A6A48';
+    s.part(SP(tube([[24, 80], [15, 78], [11, 71], [15, 66], [21, 67], [21, 72], [17, 73], [14, 70]], [4.6, 4.4, 4.2, 4, 3.8, 3.6, 3.4, 3.2], 8)), p, { ol: dk, shade: false, sw: 2 });
+    for (const x of [26, 42, 64, 80]) s.part(`<rect x="${x}" y="98" width="12" height="16" rx="6"`, p, { ol: dk, base: sh, off: [-2, -3], inner: rect(x - 2, 108, 16, 8, '#D98894') + (x === 42 ? P('M40 104q4 -4 8 0q4 3 8 -1l0 14l-16 0Z', mud, ' opacity=".8"') : '') });
+    s.part(SE(54, 84, 35, 24), p, { ol: dk, base: sh, inner: ell(40, 68, 10, 4, '#FFFFFF', ' opacity=".5" transform="rotate(-12 40 68)"') + ell(32, 96, 5, 3, mud, ' opacity=".55"') });
+    s.part(SP('M62 40C58 30 56 20 60 14C68 18 76 24 80 32Z'), p, { ol: dk, base: sh, inner: P('M64 34C62 28 61 23 63 20C68 23 72 27 74 31Z', in_) });
+    s.part(SP('M90 30C94 22 100 16 106 14C108 22 108 30 104 38Z'), p, { ol: dk, base: sh, inner: P('M95 29C98 24 101 21 104 20C105 25 104 30 102 34Z', in_) });
+    s.part(SC_(84, 57, 27), p, { ol: dk, base: sh, inner: ell(72, 41, 7, 3.5, '#FFFFFF', ' opacity=".5" transform="rotate(-25 72 41)"') });
+    s.part(SE(103, 64, 11, 10), '#F7A9B4', { ol: dk, base: '#EC94A2', off: [-2, -2], sil: false, inner: ell(100, 59, 3, 1.8, '#FFFFFF', ' opacity=".6"') });
+    s.add(ell(99, 64, 2, 3.4, '#A8506A') + ell(107, 64, 2, 3.4, '#A8506A') + strokeP('M84 76Q90 81 96 77', '#A8406A', 2.2));
+    s.eye(75.8, 51, 6).eye(93.6, 49, 5.6).cheek(70, 66, 5.5, 3.4);
+    return s;
+  },
+  // a little red cow shed: gambrel roof, white trim, a big white-framed door with a white X, hay in the loft, a grass strip
+  home_barn: () => {
+    const s = new St('barn'), red = '#D2604F', redS = '#B24C40', trim = '#FFF8EC', roof = '#7A5C56', hay = '#EFCB70';
+    s.part(`<rect x="8" y="108" width="112" height="10" rx="5"`, '#8CC77A', { ol: '#4E8A48', shade: false, sw: 2.2 });
+    s.part(SP('M20 110L20 62L108 62L108 110Z'), red, { ol: '#7E3A32', base: redS, inner: strokeP('M34 64L34 108M48 64L48 108M80 64L80 108M94 64L94 108', redS, 1.8, ' opacity=".8"') });
+    s.part(SP('M12 66L26 38L64 20L102 38L116 66L108 70L96 44L64 30L32 44L20 70Z'), roof, { ol: '#4A3430', shade: false });
+    s.part(SP('M26 66L34 46L64 32L94 46L102 66Z'), red, { ol: '#7E3A32', base: redS, sil: false, inner: strokeP('M40 50L40 66M52 40L52 66M76 40L76 66M88 50L88 66', redS, 1.6, ' opacity=".8"') });
+    s.add(strokeP('M12 66L26 38L64 20L102 38L116 66', trim, 3.2));
+    // hay loft window with hay
+    s.part(`<rect x="52" y="40" width="24" height="18" rx="2"`, '#6E4A3A', { ol: trim, shade: false, sw: 3, sil: false, inner: P('M52 58L52 50Q58 44 64 48Q70 43 76 50L76 58Z', hay) + strokeP('M56 50l-2 -5M64 47l0 -5M71 48l3 -5', '#C9A040', 1.6) });
+    // big door: white frame + white X
+    s.part(`<rect x="42" y="74" width="44" height="36" rx="1"`, redS, { ol: trim, shade: false, sw: 3.4, sil: false, inner: strokeP('M44 76L84 108M84 76L44 108', trim, 4) + strokeP('M64 74L64 110', trim, 2.6) });
+    s.add(rect(18, 60, 92, 3.2, trim, 1.6) + strokeP('M20 110L20 62M108 62L108 110', trim, 3));
+    s.part(SP('M96 110C96 102 100 98 106 98C112 98 116 102 116 110Z'), hay, { ol: '#A8843F', sw: 2, inner: strokeP('M100 104l4 -2M106 102l3 2M110 106l3 -2', '#C9A040', 1.4) });
+    return s;
+  },
+  // a brown mud puddle with splashes, bubbles, a wet shine, a reed with a cattail and grass tufts at the rim
+  home_mud: () => {
+    const s = new St('mud'), mud = '#9A6A48', mudS = '#7E5338', mudL = '#B98A62', rim = '#8CC77A';
+    s.part(SP('M10 92C8 80 24 72 44 72C56 68 80 68 92 72C110 74 122 82 120 94C118 106 100 112 80 112C64 116 40 116 26 110C14 106 10 100 10 92Z'), mudL, { ol: '#6A4630', shade: false });
+    s.part(SP('M20 92C20 84 32 80 48 80C60 77 80 77 92 80C104 82 112 86 110 94C108 102 94 106 78 106C62 109 42 109 30 104C22 101 20 97 20 92Z'), mud, { ol: mudS, base: mudS, sil: false, sw: 1.6,
+      inner: ell(52, 86, 18, 3.6, '#C9A07A', ' opacity=".7"') + ell(84, 98, 10, 2.4, '#C9A07A', ' opacity=".55"') + circ(70, 92, 3.2, 'none', ' stroke="#C9A07A" stroke-width="1.4"') + circ(38, 97, 2.2, 'none', ' stroke="#C9A07A" stroke-width="1.2"') });
+    // a splash: ripple rings in the middle + round drops flying out in an arc, with little motion ticks
+    s.add(ell(64, 90, 20, 6, 'none', ' stroke="#D2AA80" stroke-width="2.4"') + ell(64, 90, 32, 10, 'none', ' stroke="#C9A07A" stroke-width="1.6" opacity=".8"'));
+    for (const [x, y, r] of [[38, 62, 3.6], [48, 46, 4.2], [64, 38, 4.6], [80, 46, 4.2], [90, 62, 3.6]]) s.part(SC_(x, y, r), '#B98A62', { ol: '#6A4630', shade: false, sw: 1.8, inner: circ(x - r * 0.35, y - r * 0.35, r * 0.38, '#E6C8A2') });
+    s.add(strokeP('M31 56l-4 -4M43 38l-2 -5M64 28l0 -5M85 38l2 -5M97 56l4 -4', '#8A6448', 2));
+    s.part(SP(tube([[16, 88], [18, 60], [22, 34]], [3.6, 3.2, 2.6])), '#8FAE66', { shade: false, ol: '#5E7A44', sw: 1.8 });
+    s.part(`<rect x="17" y="22" width="9" height="20" rx="4.5" transform="rotate(8 21.5 32)"`, '#9A7050', { shade: false, ol: '#5E4230', sw: 1.8 });
+    s.part(SP(leafD(14, 86, 26, 7, -24)), '#8FAE66', { shade: false, ol: '#5E7A44', sw: 1.8 });
+    for (const [x, y] of [[104, 76], [112, 84], [30, 108], [60, 113]]) s.add(tuft(x, y, 9, 1, '#5E9A52', 2.2));
+    return s;
+  },
+  // a little hen house: a butter-cream wooden house on stilts, a terracotta roof, a round pop-hole with straw, a slatted ramp,
+  // a side nest box with an egg (clearly NOT the red cow barn)
+  home_coop: () => {
+    const s = new St('coop'), wall = '#F6DFA2', wallS = '#DDBE78', roofC = '#DE8A5C', wood = '#A9775A';
+    s.part(SP(tube([[30, 98], [30, 116]], [5, 5])), wood, { shade: false, ol: '#6E4A36', sw: 2 });
+    s.part(SP(tube([[84, 98], [84, 116]], [5, 5])), wood, { shade: false, ol: '#6E4A36', sw: 2 });
+    s.part(SP('M66 88L108 116L118 112L78 86Z'), '#C49474', { ol: '#6E4A36', base: wood, inner: strokeP('M76 92l4 -4M86 99l4 -4M96 106l4 -4M105 112l4 -3', '#8C5E46', 2.2) });
+    s.part(SP('M18 100L18 54L64 54L94 54L94 100Z'), wall, { ol: '#9A7A3E', base: wallS, inner: strokeP('M18 66L94 66M18 78L94 78M18 90L94 90', wallS, 1.6) });
+    s.part(SP('M94 66L114 66L114 94L94 94Z'), wall, { ol: '#9A7A3E', base: wallS, inner: P('M96 80Q104 74 112 80L112 94L96 94Z', '#EFCB70') + ell(104, 84, 5, 6, '#FFFDF4', ' stroke="#C9B48A" stroke-width="1.2"') });
+    s.part(SP('M92 66L116 60L118 66L96 70Z'), roofC, { ol: '#9A4E2E', shade: false, sw: 2 });
+    s.part(SP('M10 58L56 24L102 58L96 62L56 32L16 62Z'), roofC, { ol: '#9A4E2E', base: '#C8744A' });
+    s.part(SP('M22 56L56 30L90 56Z'), wall, { ol: '#9A7A3E', base: wallS, sil: false, sw: 2, inner: circ(56, 44, 5, '#FFFFFF', ' stroke="#9A7A3E" stroke-width="1.6"') + strokeP('M56 39L56 49M51 44L61 44', '#9A7A3E', 1.4) });
+    s.part(`<rect x="52" y="70" width="22" height="26" rx="11"`, '#6E4A3A', { shade: false, ol: '#9A7A3E', sw: 2.4, sil: false, inner: P('M52 96L52 88Q58 82 63 86Q68 81 74 88L74 96Z', '#EFCB70') });
+    s.part(`<rect x="26" y="70" width="16" height="13" rx="2"`, '#CFE6F0', { shade: false, ol: '#9A7A3E', sw: 2.4, sil: false, inner: strokeP('M34 70L34 83M26 76.5L42 76.5', '#9A7A3E', 1.4) });
+    return s;
+  },
 };
+// the six farm pairs (DESIGN §5) + the older generated stickers
+const FARM_ITEMS = ['animal_cow', 'animal_pig', 'animal_hen', 'animal_duck', 'animal_dog', 'animal_rabbit', 'home_barn', 'home_mud', 'home_coop', 'home_pond', 'home_kennel', 'home_hutch'];
 const ARCTIC_ITEMS = ['animal_bear', 'animal_penguin', 'animal_whale', 'animal_owl', 'animal_fish', 'animal_bird', 'home_cave', 'home_iceberg', 'home_sea', 'home_tree', 'home_lake', 'home_nest'];
+
+// Add the warm-ink silhouette line (the St sticker look) to an older static sticker once: a copy of its <g id="X_sil"> with
+// every stroke-width reduced by 9.6 (14 → 4.4 around the geometry), drawn right after the white border <use>.
+function inkStatic(src) {
+  if (src.includes('data-ink="1"')) return src;
+  const m = src.match(/<g id="([a-z_]+)_sil">([\s\S]*?)<\/g>/);
+  const wu = src.match(/<use href="#[a-z_]+_sil"[^>]*fill="#FFFFFF"[^>]*\/>/);
+  if (!m || !wu) return src;
+  const inner = m[2].replace(/stroke-width="([\d.]+)"/g, (_, w) => `stroke-width="${f(Math.max(1, +w - 9.6))}"`);
+  const id = m[1] + '_silk';
+  return src.replace(m[0], m[0] + `<g id="${id}">${inner}</g>`)
+    .replace(wu[0], wu[0] + `\n<use data-ink="1" href="#${id}" xlink:href="#${id}" fill="${INK}" stroke="${INK}" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>`);
+}
 
 // ---------------- write ----------------
 function main() {
   const env = path.join(A, 'env'), par = path.join(A, 'particles'), items = path.join(A, 'items');
   fs.mkdirSync(env, { recursive: true }); fs.mkdirSync(par, { recursive: true }); fs.mkdirSync(items, { recursive: true });
-  for (const old of ['morning', 'noon', 'sunset', 'night', 'spring', 'summer', 'autumn', 'winter']) for (const l of ['far', 'mid', 'ground']) { const p = path.join(env, `${l}_${old}.svg`); if (fs.existsSync(p)) fs.unlinkSync(p); }
   const out = {};
   for (const m of MOODS) { out[`far_${m}`] = far(m); out[`mid_${m}`] = mid(m); out[`ground_${m}`] = ground(m); }
   out.sun = sun(); out.moon = moon(); [0, 1, 2].forEach(i => { out['cloud' + (i + 1)] = cloud(i); }); out.log = log(); out.rainbow = rainbow();
   for (const [n, s] of Object.entries(out)) fs.writeFileSync(path.join(env, n + '.svg'), s);
   for (const [n, fn] of Object.entries(PARTICLES)) fs.writeFileSync(path.join(par, n + '.svg'), fn());
   for (const [n, fn] of Object.entries(ITEMS)) fs.writeFileSync(path.join(items, n + '.svg'), fn().svg(ITEM_FIT[n]));
+  const inked = [];
+  for (const fn of fs.readdirSync(items)) {
+    if (!fn.endsWith('.svg') || ITEMS[fn.slice(0, -4)]) continue;
+    const p = path.join(items, fn), a = fs.readFileSync(p, 'utf8'), b = inkStatic(a);
+    if (a !== b) { fs.writeFileSync(p, b); inked.push(fn); }
+  }
   console.log('env:', Object.keys(out).map(n => `${n} ${(out[n].length / 1024).toFixed(1)}k`).join(', '));
   console.log('particles:', Object.keys(PARTICLES).join(', '));
-  console.log('items:', Object.keys(ITEMS).join(', '));
+  console.log('items:', Object.keys(ITEMS).join(', '), inked.length ? '| ink line added: ' + inked.join(', ') : '');
   console.log('GROUND_FILL (render.js FLOOR):', JSON.stringify(GROUND_FILL));
 }
 if (require.main === module) main();
-module.exports = { rawItem, MOODS, GROUND_FILL, HAZE, SKY, MID_OPAQUE, FAR_SEA, MID_WL, ITEM_NAMES: Object.keys(ITEMS), ARCTIC_ITEMS, PARTICLE_NAMES: Object.keys(PARTICLES) };
+module.exports = { rawItem, MOODS, GROUND_FILL, HAZE, SKY, MID_OPAQUE, ITEM_NAMES: Object.keys(ITEMS), ARCTIC_ITEMS, FARM_ITEMS, PARTICLE_NAMES: Object.keys(PARTICLES) };

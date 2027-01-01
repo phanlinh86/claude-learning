@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Toto's Snow Globes — unit tests for game/js/toto_art.js (FD.TotoArt) and artist A's SVG files (no deps).
+// Toto's Barn Doors — unit tests for game/js/toto_art.js (FD.TotoArt) and artist A's SVG files (no deps).
 // Run from projects/education-game/elephant-farm-doors:   node tests/unit/toto_art.test.js
 'use strict';
 const assert = require('assert');
@@ -76,8 +76,10 @@ test('ANCHORS match DESIGN §4.1 / §6.3', () => {
   assert.deepStrictEqual([N.head.w, N.head.h], [192, 192]);
   assert.deepStrictEqual(Array.from(N.head.joint), [96, 172]);
   assert.ok(N.headScale > 0.3 && N.headScale < 0.8 && N.head.box === N.headScale);
-  assert.deepStrictEqual([N.head.hat.cx, N.head.hat.top, N.head.hat.brimY, N.head.hat.brimRx, N.head.hat.tilt], [96, 4, 62, 70, -5], 'knitted beanie geometry');
-  // critter sprites (DESIGN §1 / §4): the snow goose's feet = where its knitted scarf rope stub ends
+  assert.deepStrictEqual([N.head.hat.cx, N.head.hat.top, N.head.hat.brimY, N.head.hat.brimRx, N.head.hat.tilt], [96, 4, 62, 70, -5], 'straw hat geometry');
+  assert.deepStrictEqual(Array.from(N.head.trunk.rest), [150, 122], 'resting trunk tip');
+  for (const k of ['rest', 'up', 'cheer']) { const [x, y] = N.head.trunk[k]; assert.ok(x > 96 && x < 192 && y > 0 && y < 172, 'trunk tip ' + k); }
+  // critter sprites (DESIGN §1 / §4): the stork's feet = where its striped rope swing stub ends
   assert.deepStrictEqual([N.ptero.w, N.ptero.h], [256, 192]);
   assert.deepStrictEqual(Array.from(N.ptero.feet), [128, 158]);
   assert.deepStrictEqual(Array.from(N.pteroBaby.feet), [64, 124]);
@@ -86,16 +88,16 @@ test('ANCHORS match DESIGN §4.1 / §6.3', () => {
   assert.deepStrictEqual(Array.from(N.dragonfly.centre), [64, 64]);
 });
 
-test('snow goose (ptero) SVGs document the feet anchor and the scarf rope stub ends there', () => {
+test('stork (ptero) SVGs document the feet anchor and the rope swing stub ends there', () => {
   for (const n of ['ptero', 'ptero_flap']) {
     const src = fs.readFileSync(path.join(ASSETS, 'characters', n + '.svg'), 'utf8');
     assert.ok(/FEET ANCHOR = \(128,158\)/.test(src), n + ': feet anchor comment');
     assert.ok(src.includes('M128,146 L128,158'), n + ': rope stub runs straight down to the anchor');
     assert.ok(src.includes('M128,156 L128,158'), n + ': rope stub end at the anchor');
-    assert.ok(/snow goose/i.test(src) && /knitted scarf rope/i.test(src), n + ': is the snow goose with its knitted scarf rope');
-    assert.ok(src.includes('#FBFCFD') && src.includes('#C9D3DC') && src.includes('#F2A65A') && src.includes('#6FB7B4'),
-      n + ': white goose, soft grey wing tips, orange-peach beak + feet, teal scarf rope');
-    assert.ok(!/manta|kelp|balloon|rocket|flame|hornbill|liana|#8A7A4E/i.test(src), n + ': no manta / kelp / hornbill / liana leftovers');
+    assert.ok(/stork/i.test(src) && /striped rope swing/i.test(src), n + ': is the stork with its striped rope swing');
+    assert.ok(src.includes('#FDFCF8') && src.includes('#35303A') && src.includes('#F2A65A') && src.includes('#F4E6C8') && src.includes('#8FBF8A'),
+      n + ': white stork, deep-ink wing tips, orange beak + legs, cream rope with sage stripes');
+    assert.ok(!/goose|scarf|knitted|manta|kelp|balloon|rocket|flame|hornbill|liana|#6FB7B4|#8A7A4E/i.test(src), n + ': no goose / scarf / manta / hornbill leftovers');
   }
   const down = fs.readFileSync(path.join(ASSETS, 'characters/ptero.svg'), 'utf8');
   const up = fs.readFileSync(path.join(ASSETS, 'characters/ptero_flap.svg'), 'utf8');
@@ -112,16 +114,16 @@ test('drawHangPaws runs balanced and finite; ignores bad input', () => {
   assert.strictEqual(s2.calls.length, 0);
 });
 
-test('drawScarf (fluttering scarf ends) runs balanced and finite for sit / hang / wind / phases; side −1 = behind', () => {
+test('drawScarf (fluttering neckerchief tips) runs balanced and finite for sit / hang / wind / phases; side −1 = behind', () => {
   for (const hang of [false, true]) for (const wind of [0, 1, 2, 9, undefined]) for (let ph = -7; ph <= 7; ph += 1.1) {
     const s = stubCtx();
     A.drawScarf(s.ctx, 0, 0, 150, ph, { hang, wind, alpha: 0.7 });
     assert.strictEqual(s.depth(), 0);
-    assert.ok(s.calls.filter(c => c === 'fill').length >= 3 && s.calls.includes('stroke'), 'two ends + the knot');
+    assert.ok(s.calls.filter(c => c === 'fill').length >= 3 && s.calls.includes('stroke'), 'two tips + the knot');
   }
   const xs = side => { const s = stubCtx(); A.drawScarf(s.ctx, 0, 0, 150, 0.4, { side }); return s.pts.map(p => p[0]); };
   const k = 150 / 256;
-  assert.ok(Math.min(...xs(-1)) < -30 * k && Math.max(...xs(-1)) < 12 * k, 'default ends stream out to the left (behind her)');
+  assert.ok(Math.min(...xs(-1)) < -30 * k && Math.max(...xs(-1)) < 12 * k, 'default tips stream out to the left (behind him)');
   assert.ok(Math.max(...xs(1)) > 30 * k, 'side +1 streams to the right');
   const s = stubCtx();
   A.drawScarf(s.ctx, NaN, 0, 150, 0); A.drawScarf(s.ctx, 0, 0, 0, 0); A.drawScarf(null, 0, 0, 150, 0);
@@ -134,19 +136,19 @@ test('armLen: rest < reach, scales with h', () => {
   assert.ok(Number.isFinite(A.armLen(150, NaN)));
 });
 
-test('drawArm (fluffy kitten leg + paw) runs on a mock ctx for many angles / lengths / options, balanced, finite', () => {
+test('drawArm (stumpy elephant leg + round foot) runs on a mock ctx for many angles / lengths / options, balanced, finite', () => {
   for (let ang = -Math.PI; ang <= Math.PI + 1e-9; ang += 0.25) for (const len of [0, 5, 44, 70, 140])
     for (const opt of [undefined, {}, { point: true }, { point: true, scale: 2, alpha: 0.5 }, { bend: 9 }]) {
       const s = stubCtx();
       A.drawArm(s.ctx, 200, 300, ang, len, opt);
       assert.strictEqual(s.depth(), 0, 'save/restore unbalanced');
-      assert.ok(s.calls.filter(c => c === 'fill').length >= 3, 'tip + blade + cap fills');
-      assert.ok(s.calls.filter(c => c === 'stroke').length >= 4, 'paw + light edge + 2 outlines');
+      assert.ok(s.calls.filter(c => c === 'fill').length >= 3, 'foot + leg + cap fills');
+      assert.ok(s.calls.filter(c => c === 'stroke').length >= 4, 'foot + light edge + 2 outlines');
     }
 });
 
-test('drawArm: paw lands len px from the shoulder; up-left angles are clamped away from the face', () => {
-  const handAt = (ang, len) => {   // the round paw = the arc call with the tip radius (ANCHORS.arm.tip·u)
+test('drawArm: foot lands len px from the shoulder; up-left angles are clamped away from the face', () => {
+  const handAt = (ang, len) => {   // the round foot = the arc call with the tip radius (ANCHORS.arm.tip·u)
     const s = stubCtx();
     A.drawArm(s.ctx, 0, 0, ang, len, { scale: 1 });
     const r = A.ANCHORS.arm.tip * 150 / 256;
@@ -168,7 +170,7 @@ test('drawArm ignores bad input', () => {
   assert.strictEqual(s.calls.length, 0);
 });
 
-test('drawTail (fluffy striped kitten tail) runs for sit / hang, both sides, many phases; side −1 sits left, +1 mirrors', () => {
+test('drawTail (thin tufted elephant tail) runs for sit / hang, both sides, many phases; side −1 sits left, +1 mirrors', () => {
   for (const hang of [false, true]) for (const side of [-1, 1, undefined]) for (let ph = -7; ph <= 7; ph += 1.3) {
     const s = stubCtx();
     A.drawTail(s.ctx, 0, 0, 150, ph, { side, hang, alpha: 0.8 });
@@ -179,7 +181,7 @@ test('drawTail (fluffy striped kitten tail) runs for sit / hang, both sides, man
   const maxX = side => { const s = stubCtx(); A.drawTail(s.ctx, 0, 0, 150, 0, { side }); return Math.max(...s.pts.map(p => p[0])); };
   const k = 150 / 256;
   assert.ok(minX(-1) < -12 * k && maxX(-1) <= 1e-9, 'default tail pokes out to the left (behind), never to the right');
-  assert.ok(minX(-1) > -64 * k, 'a kitten tail within 68 body units of the root, not a long whip');
+  assert.ok(minX(-1) > -64 * k, 'a short baby-elephant tail within 68 body units of the root, not a long whip');
   for (const hang of [false, true]) for (let ph = -7; ph <= 7; ph += 0.7) {
     const s2 = stubCtx(); A.drawTail(s2.ctx, 0, 0, 256, ph, { hang });
     for (const p of s2.pts) assert.ok(Math.hypot(p[0], p[1]) <= 68 + 1e-6, 'tail point too far from the root ' + p);
@@ -260,78 +262,89 @@ test('ids are unique across the sprites that are drawn together', () => {
   }
 });
 
-test('Toto + critters use the DESIGN §3 palette (cream fur, apricot patches, pink nose, teal-mint beanie + scarf, slate-ink outline)', () => {
+test('Toto + critters use the DESIGN §3 palette (blue-grey skin, pink inner ears, straw hat, sage band + neckerchief, warm deep-ink outline)', () => {
   const body = fs.readFileSync(path.join(ASSETS, 'characters/toto_body_sit.svg'), 'utf8');
   const head = fs.readFileSync(path.join(ASSETS, 'characters/toto_head_idle.svg'), 'utf8');
-  for (const c of ['#FBF3E8', '#F1C597', '#FFFDF8', '#EAD9C6', '#2E3A4A']) assert.ok(body.includes(c), 'body ' + c);
-  for (const c of ['#FBF3E8', '#F1C597', '#F4A7A6', '#7FC4C0', '#F4E9D6', '#FFF8EC', '#6FB7B4', '#2E3A4A']) assert.ok(head.includes(c), 'head ' + c);
+  for (const c of ['#B7C1CE', '#9AA6B6', '#D3DBE4', '#FFF4E2', '#3A3340']) assert.ok(body.includes(c), 'body ' + c);
+  for (const c of ['#B7C1CE', '#F4B6BE', '#E8C77A', '#C9A55A', '#8FBF8A', '#F2A7B0', '#3A3340']) assert.ok(head.includes(c), 'head ' + c);
   for (const rel of ['characters/toto_body_sit.svg', 'characters/toto_body_hop.svg', 'characters/toto_body_hang.svg',
     'characters/toto_head_idle.svg', 'characters/toto_head_cheer.svg', 'characters/toto_title.svg']) {
     const src = fs.readFileSync(path.join(ASSETS, rel), 'utf8').toUpperCase();
     for (const ans of ['#FF9A2E', '#E84A4A', '#3C8DE8', '#4CC26B', '#9B6BE0', '#FFD23F', '#FF8FC0']) assert.ok(!src.includes(ans), rel + ': no answer colour ' + ans);
+    for (const old of ['#FBF3E8', '#F1C597', '#7FC4C0', '#6FB7B4']) assert.ok(!src.includes(old), rel + ': no kitten fur / beanie / scarf colour ' + old);
   }
   for (const rel of SVGS.map(([r]) => r).filter(r => r.startsWith('characters/'))) {
     const src = fs.readFileSync(path.join(ASSETS, rel), 'utf8');
     assert.ok(!/#000000|#000"|"black"/i.test(src), rel + ': never pure black');
-    assert.ok(!/#24384A|#4A2E3A|#2E2A44|#2E3A2C/i.test(src), rel + ': no old sea-ink / cocoa / plum / forest-ink outline left (slate-ink #2E3A4A)');
-    assert.ok(src.includes('#2E3A4A'), rel + ': slate-ink outline');
-    assert.ok(!/hedgehog|helmet|manta|kelp|clam|pearl|reef|puffer|seahorse|penguin|candy|balloon|turtle|jungle|hornbill|liana|gecko|hummingbird/i.test(src), rel + ': no sea / candy / jungle leftovers');
-    for (const old of ['#B5CF98', '#C08A55', '#DDB077', '#EFE2C2', '#7FA06E', '#8A7A4E', '#BFE0B0', '#D9B98A', '#8FB8C8'])
-      assert.ok(!src.toUpperCase().includes(old), rel + ': no turtle / jungle colour ' + old);
+    assert.ok(!/#2E3A4A|#24384A|#4A2E3A|#2E2A44|#2E3A2C/i.test(src), rel + ': no old slate / sea / cocoa / plum / forest ink left (warm deep ink #3A3340)');
+    assert.ok(src.includes('#3A3340'), rel + ': warm deep-ink outline');
+    assert.ok(!/kitten|goose|seal|hare|puffin|scarf|beanie|snow|arctic|hedgehog|helmet|manta|kelp|clam|pearl|reef|penguin|candy|turtle|jungle|hornbill|liana|gecko|hummingbird/i.test(src), rel + ': no arctic / sea / candy / jungle leftovers');
+    for (const old of ['#B5CF98', '#C08A55', '#DDB077', '#EFE2C2', '#7FA06E', '#8A7A4E', '#BFE0B0', '#D9B98A', '#8FB8C8', '#5F93B0', '#FBFDFF'])
+      assert.ok(!src.toUpperCase().includes(old), rel + ': no turtle / jungle / ice colour ' + old);
   }
   for (const [rel] of SVGS) {
     const src = fs.readFileSync(path.join(ASSETS, rel), 'utf8');
-    assert.ok(!/#BEEBF0|#24384A/i.test(src), rel + ': no helmet glass / sea ink');
+    assert.ok(!/#BEEBF0|#24384A|#9FD4F2|#EEF5FA/i.test(src), rel + ': no helmet glass / sea ink / arctic sky / icy star');
   }
   const C = A.COLORS;
-  assert.strictEqual(C.line, '#2E3A4A'); assert.strictEqual(C.fur, '#FBF3E8'); assert.strictEqual(C.apricot, '#F1C597');
-  assert.strictEqual(C.pink, '#F4A7A6'); assert.strictEqual(C.beanie, '#7FC4C0'); assert.strictEqual(C.scarf, '#6FB7B4');
-  assert.strictEqual(C.hat, C.beanie, 'legacy hat key = beanie'); assert.strictEqual(C.belly, C.bib);
-  assert.strictEqual(C.skin, C.fur, 'legacy skin key = cream fur');
-  assert.strictEqual(C.paw, C.skin, 'the leg ends in a round cream paw'); assert.strictEqual(C.navy, C.skin, 'legacy arm key = fur');
-  assert.strictEqual(C.rope, C.scarf, 'legacy rope key = scarf rope');
-  assert.deepStrictEqual([A.ANCHORS.rope.fill, A.ANCHORS.rope.dark, A.ANCHORS.rope.leaf], ['#6FB7B4', '#3F7E80', '#F4E9D6'], 'knitted scarf rope colours');
-  const sl = fs.readFileSync(path.join(ASSETS, 'characters/ptero_baby.svg'), 'utf8');
-  assert.ok(sl.includes('#E6E2DA') && sl.includes('#5F93B0') && sl.includes('#FBFDFF'), 'baby seal pale cream-grey in a round ice hole (water + snowy rim)');
-  const sf = fs.readFileSync(path.join(ASSETS, 'characters/ptero_baby_flap.svg'), 'utf8');
-  assert.ok(sf.includes('#E6E2DA') && sf.includes('M34,102 C32,92 44,84 62,84') && sf.includes('M94,102 C96,92 84,84 66,84'), 'clapping seal = both flippers up, tips together');
-  assert.notStrictEqual(sl, sf, 'resting and clapping seal differ');
-  const hr = fs.readFileSync(path.join(ASSETS, 'characters/trike.svg'), 'utf8');
-  const hh = fs.readFileSync(path.join(ASSETS, 'characters/trike_hop.svg'), 'utf8');
-  assert.ok(hr.includes('#FBFCFD') && hr.includes('#8E9AA6') && !hr.includes('#FF9A2E'), 'arctic hare white with grey ear tips');
-  assert.notStrictEqual(hr, hh, 'sitting and hopping hare differ');
-  const pf = fs.readFileSync(path.join(ASSETS, 'characters/dragonfly.svg'), 'utf8');
-  assert.ok(pf.includes('#3A4656') && pf.includes('#FBFCFD') && pf.includes('#F2A65A') && /fill-opacity="0\.[0-9]+"/.test(pf), 'puffin dark back, white face, orange beak, blurred wings');
+  assert.strictEqual(C.line, '#3A3340'); assert.strictEqual(C.skin, '#B7C1CE'); assert.strictEqual(C.ear, '#F4B6BE');
+  assert.strictEqual(C.hat, '#E8C77A'); assert.strictEqual(C.band, '#8FBF8A'); assert.strictEqual(C.nail, '#FFF4E2');
+  assert.strictEqual(C.scarf, C.band, 'neckerchief = sage band'); assert.strictEqual(C.hatBand, C.band);
+  assert.strictEqual(C.fur, C.skin, 'legacy fur key = skin'); assert.strictEqual(C.beanie, C.hat, 'legacy beanie key = straw hat');
+  assert.strictEqual(C.paw, C.skin, 'the leg ends in a round blue-grey foot'); assert.strictEqual(C.navy, C.skin, 'legacy arm key = skin');
+  assert.strictEqual(C.rope, '#F4E6C8', 'cream rope swing');
+  assert.deepStrictEqual([A.ANCHORS.rope.fill, A.ANCHORS.rope.dark, A.ANCHORS.rope.leaf], ['#F4E6C8', '#8C6A48', '#8FBF8A'], 'striped rope swing colours');
+  const pg = fs.readFileSync(path.join(ASSETS, 'characters/ptero_baby.svg'), 'utf8');
+  assert.ok(pg.includes('#F7C6C2') && pg.includes('#E9C978') && pg.includes('#C9A24E'), 'piglet pale pink in a round hay pile');
+  const pf = fs.readFileSync(path.join(ASSETS, 'characters/ptero_baby_flap.svg'), 'utf8');
+  assert.ok(pf.includes('#F7C6C2') && pf.includes('M44,70 L24,48') && pf.includes('M84,70 L104,48'), 'hopping piglet = both front trotters raised');
+  assert.notStrictEqual(pg, pf, 'resting and hopping piglet differ');
+  const lb = fs.readFileSync(path.join(ASSETS, 'characters/trike.svg'), 'utf8');
+  const lh = fs.readFileSync(path.join(ASSETS, 'characters/trike_hop.svg'), 'utf8');
+  assert.ok(lb.includes('#FBF6EC') && lb.includes('#5A4E4A') && !lb.includes('#FF9A2E'), 'lamb: cream wool, dark face + legs');
+  assert.notStrictEqual(lb, lh, 'standing and hopping lamb differ');
+  const ld = fs.readFileSync(path.join(ASSETS, 'characters/dragonfly.svg'), 'utf8');
+  assert.ok(ld.includes('#D9534A') && ld.includes('#35303A') && /fill-opacity="0\.[0-9]+"/.test(ld), 'ladybird: red shell, dark spots, see-through wings');
   const st = fs.readFileSync(path.join(ASSETS, 'ui/star.svg'), 'utf8');
-  assert.ok(st.includes('#FFD86B') && st.includes('#2E3A4A'), 'gold star, slate-ink outline');
+  assert.ok(st.includes('#FFD86B') && st.includes('#3A3340'), 'gold star, warm-ink outline');
   const se = fs.readFileSync(path.join(ASSETS, 'ui/star_empty.svg'), 'utf8');
-  assert.ok(se.includes('#EEF5FA') && !/#9AAE94|#F2F5EC/i.test(se), 'empty star is icy pale (no jungle sage)');
+  assert.ok(se.includes('#FFF4E2') && !/#EEF5FA|#9DB4C6|#9AAE94/i.test(se), 'empty star is warm cream (no icy blue / jungle sage)');
   const ic = fs.readFileSync(path.join(ASSETS, 'icon.svg'), 'utf8');
   assert.ok(/<rect x="0" y="0" width="512" height="512"/.test(ic), 'icon is full bleed');
-  assert.ok(ic.includes('#9FD4F2') && ic.includes('#C9925E') && ic.includes('#F4E9D6') && ic.includes('#7FC4C0') && ic.includes('#FBF3E8'),
-    'icon: arctic sky, a snow globe on its honey-wood base with the knitted band, Toto in her beanie');
-  assert.ok(!/#7FA06E|#F7E3CF/i.test(ic), 'icon: no jungle green / bloom left');
+  assert.ok(ic.includes('#C25A4C') && ic.includes('#C8574A') && ic.includes('#F6EEDC') && ic.includes('#FFF6DE') && ic.includes('#B7C1CE') && ic.includes('#E8C77A'),
+    'icon: barn wall, red hatch doors, cream frame, hay nook, Toto in his straw hat');
+  assert.ok(!/#9FD4F2|#C9925E|#7FC4C0|#FBF3E8/i.test(ic), 'icon: no arctic sky / snow globe / kitten left');
 });
 
-test('knitted beanie (+ ears) and scarf wrap sit identically in every head frame (drawn over the face)', () => {
+test('straw hat and neckerchief sit identically in every head frame (hat drawn over the face); resting frames share the trunk + ears', () => {
   const grab = n => fs.readFileSync(path.join(ASSETS, `characters/toto_head_${n}.svg`), 'utf8');
-  const hatOf = src => { const i = src.indexOf('<g transform="rotate(-5 96 62)">'); assert.ok(i > 0, 'beanie group'); return src.slice(i).replace(/id="h[a-z]{2}d"|url\(#h[a-z]{2}d\)/g, ''); };
-  const scarf = /<path d="M42,158 Q96,178 152,156 Q158,168 154,182 Q96,198 40,182 Q36,170 42,158 Z" fill="#6FB7B4"/;
+  const hatOf = src => { const i = src.indexOf('<g transform="rotate(-5 96 62)">'); assert.ok(i > 0, 'hat group'); return src.slice(i).replace(/id="h[a-z]{2}[bd]"|url\(#h[a-z]{2}[bd]\)/g, ''); };
+  const nk = /<path d="M46,150 Q96,172 148,150 Q156,162 152,176 Q96,194 42,176 Q38,162 46,150 Z" fill="#8FBF8A"/;
   const ref = hatOf(grab('idle'));
   for (const n of HEADS) {
     const src = grab(n);
-    assert.ok(scarf.test(src), n + ': knitted scarf wrapped round the neck (over the joint)');
-    assert.ok(src.indexOf('M42,158 Q96,178') < src.indexOf('<g transform="rotate(-5 96 62)">'), n + ': scarf under the beanie group');
-    assert.strictEqual(hatOf(src), ref, n + ': identical beanie');
+    assert.ok(nk.test(src), n + ': sage neckerchief wrapped round the neck (over the joint)');
+    assert.ok(src.indexOf('M46,150 Q96,172') < src.indexOf('<g transform="rotate(-5 96 62)">'), n + ': neckerchief under the hat group');
+    assert.strictEqual(hatOf(src), ref, n + ': identical straw hat');
     assert.ok(src.indexOf('<g transform="rotate(-5 96 62)">') > src.lastIndexOf('clip-path="url(#h' + n.slice(0, 2) + 's)"'), n + ': hat drawn over the face');
-    assert.ok(src.includes('#7FC4C0') && src.includes('#F4E9D6') && src.includes('#FFF8EC') && src.includes('#F1C597'), n + ': teal-mint beanie, cream rib band, pompom, apricot ears');
+    assert.ok(src.includes('#E8C77A') && src.includes('#8FBF8A') && src.includes('#F4B6BE') && src.includes('#B7C1CE'), n + ': straw hat, sage band, pink inner ears, blue-grey skin');
+  }
+  // idle / blink / talk / think / oops swap quickly: the trunk and ears must not jump between them
+  const earsTrunk = src => { const a = src.indexOf('</clipPath></defs>'); const e = src.slice(a, src.indexOf('<path d="M64,146')); return e; };
+  const ear0 = earsTrunk(grab('idle'));
+  for (const n of ['blink', 'talk', 'think', 'oops']) assert.strictEqual(earsTrunk(grab(n)), ear0, n + ': same ears as idle');
+  const trunkOf = src => { const m = src.match(/<path d="M[^"]+" fill="#3A3340" stroke="#3A3340" stroke-width="7.2"/); assert.ok(m, 'trunk outline'); return m[0]; };
+  for (const n of ['blink', 'talk', 'think', 'oops']) assert.strictEqual(trunkOf(grab(n)), trunkOf(grab('idle')), n + ': same resting trunk as idle');
+  for (const n of ['happy', 'cheer']) {
+    assert.notStrictEqual(trunkOf(grab(n)), trunkOf(grab('idle')), n + ': trunk raised');
+    assert.ok(/<g transform="rotate\(-?\d+ \d+ \d+\)">/.test(grab(n).slice(0, 600)), n + ': ears flapped out');
   }
   assert.deepStrictEqual(Array.from(A.ANCHORS.head.helmet), [96, 92, 82], 'legacy bounding circle kept for old renderer code');
   const [hx, hy, hr] = A.ANCHORS.head.helmet;
   assert.ok(hx - hr >= 0 && hx + hr <= 192 && hy - hr >= 0, 'bounding circle inside the head box');
 });
 
-test('head art stays inside the 192 box (beanie, scarf, eyes, cheeks)', () => {
+test('head art stays inside the 192 box (hat, neckerchief, eyes, cheeks)', () => {
   for (const n of HEADS) {
     const src = fs.readFileSync(path.join(ASSETS, `characters/toto_head_${n}.svg`), 'utf8');
     let checked = 0;
@@ -342,7 +355,7 @@ test('head art stays inside the 192 box (beanie, scarf, eyes, cheeks)', () => {
       assert.ok(cx - rx >= 0 && cx + rx <= 192 && cy - ry >= 0 && cy + ry <= 192, `${n}: ${m[0]} outside the head box`);
       checked++;
     }
-    assert.ok(checked >= 6, n + ': shapes checked');   // blink has no eye ellipses: muzzle + cheeks + nose shine + knot
+    assert.ok(checked >= 6, n + ': shapes checked');   // blink has no eye ellipses: cheeks + brim + trunk tip + nostril
   }
 });
 

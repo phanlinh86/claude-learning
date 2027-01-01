@@ -1,7 +1,7 @@
-/* Toto's Snow Globes — FD.PALETTE, FD.ARCTIC, FD.ARCTIC_HOMES (= FD.JUNGLE* / FD.SEA* aliases), FD.ANIMALS, FD.HOMES, FD.THINGS, FD.AGE_TOPICS, FD.WORDS, FD.Content
+/* Toto's Barn Doors — FD.PALETTE, FD.FARM, FD.FARM_HOMES (= FD.ARCTIC* / FD.JUNGLE* / FD.SEA* aliases), FD.ANIMALS, FD.HOMES, FD.THINGS, FD.AGE_TOPICS, FD.WORDS, FD.Content
  * (pure + deterministic; DESIGN §5, docs/MECHANICS.md §3)
  *
- *   Arctic friends (DESIGN §5): topics animals / size / homes use FD.ARCTIC and FD.ARCTIC_HOMES (sprites animal_<a>, home_<h>);
+ *   Farm friends (DESIGN §5): topics animals / size / homes use FD.FARM and FD.FARM_HOMES (sprites animal_<a>, home_<h>);
  *   the letter topics (initial) keep the land FD.ANIMALS / FD.WORDS; FD.HOMES / FD.HOME_LIST (land) stay for old callers.
  *
  *   FD.Content.makeRound(topic, { age, lang, rng, roundIndex, history, pairs?, peek? }) → round
@@ -17,15 +17,15 @@
  *   pairInfo:{ <key>: { nameKind, nameValue, parity?, animal?, home?, word?, text?, lower?, obj? } },
  *   seed (uint32), sum:{ set, values } }
  *
- * Faces (what FD.DoorArt draws inside a clear snow globe):
- *   color  {kind, value:c, color:c, obj}                 → FD.DoorArt.drawThing(obj, c): mitten hat sled ball boot kite
+ * Faces (what FD.DoorArt draws in the hay nook behind the open barn doors):
+ *   color  {kind, value:c, color:c, obj}                 → FD.DoorArt.drawThing(obj, c): tractor bucket boot ball kite can
  *   shape  {kind, value:s, shape:s, color:c}             → a shape (circle square triangle star heart rect)
  *   animal {kind, value:a, sprite:'animal_<a>', scale:1|0.6, size?:'big'|'small'}
- *   home   {kind, value:h, sprite:'home_<h>', animal:a}  → the arctic friend's home (homes topic: FD.ARCTIC_HOMES)
+ *   home   {kind, value:h, sprite:'home_<h>', animal:a}  → the farm friend's home (homes topic: FD.FARM_HOMES)
  *   dots   {kind, value:n, n, parity?}                   → n round lights in a dice layout (≤ 12)
  *   number {kind, value:n, n, text:'7', parity?}         → numeral   (parity 'odd'|'even' → coloured geode ring, oddeven only)
  *   letter {kind, value:'A', text:'A'}                    text {kind, value:'2 + 3', text:'2 + 3'}
- * Globe names (what Toto says when a globe's snow settles): color/color (+ card.obj: "a red mitten"), shape/shape, animal/animal
+ * Door names (what Toto says when a hatch's doors swing open): color/color (+ card.obj: "a red tractor"), shape/shape, animal/animal
  *   (+ card.size 'big'|'small' in size rounds), home/home, dots/dots (n — "one, two, three"), number/number, letter/letter
  *   (as shown: 'a' on a small-letter stone), sum/'2 + 3', diff/'5 − 2'. pairInfo names the PAIR for the match line
  *   (count: number n; initial: letter + animal …; homes: animal + home; colors: + obj when both stones show the same thing).
@@ -49,16 +49,17 @@
   // homes topic (age 4–5; ported from Gigi's windows): every animal has exactly one home and every home belongs to exactly one animal
   FD.HOMES = { dog: 'kennel', cat: 'basket', bird: 'nest', fish: 'bowl', bee: 'hive', rabbit: 'hutch', duck: 'pond', hen: 'coop', spider: 'web' };
   FD.HOME_LIST = FD.ANIMALS.map(function (a) { return FD.HOMES[a]; });
-  // arctic friends (DESIGN §5): the animals / size / homes topics. Every arctic friend has exactly one home and every home belongs
-  // to exactly one friend (validate() re-checks it). 'fish' / 'bird' are also land words (letter topics) — same sprites.
-  FD.ARCTIC = ['bear', 'penguin', 'whale', 'owl', 'fish', 'bird'];
-  FD.ARCTIC_HOMES = { bear: 'cave', penguin: 'iceberg', whale: 'sea', owl: 'tree', fish: 'lake', bird: 'nest' };
-  FD.ARCTIC_HOME_LIST = FD.ARCTIC.map(function (a) { return FD.ARCTIC_HOMES[a]; });
-  // old names (Bin's / Suri's code and tests): the SAME objects, so a change to one is a change to the other
-  FD.JUNGLE = FD.ARCTIC; FD.JUNGLE_HOMES = FD.ARCTIC_HOMES; FD.JUNGLE_HOME_LIST = FD.ARCTIC_HOME_LIST;
-  FD.SEA = FD.ARCTIC; FD.SEA_HOMES = FD.ARCTIC_HOMES; FD.SEA_HOME_LIST = FD.ARCTIC_HOME_LIST;
-  // colour things (drawn by FD.DoorArt.drawThing in an answer colour)
-  FD.THINGS = ['mitten', 'hat', 'sled', 'ball', 'boot', 'kite'];
+  // farm friends (DESIGN §5): the animals / size / homes topics. Every farm friend has exactly one home and every home belongs
+  // to exactly one friend (validate() re-checks it). dog / rabbit / duck / hen are also land words (letter topics) — same sprites.
+  FD.FARM = ['cow', 'pig', 'hen', 'duck', 'dog', 'rabbit'];
+  FD.FARM_HOMES = { cow: 'barn', pig: 'mud', hen: 'coop', duck: 'pond', dog: 'kennel', rabbit: 'hutch' };
+  FD.FARM_HOME_LIST = FD.FARM.map(function (a) { return FD.FARM_HOMES[a]; });
+  // old names (Yuki's / Bin's / Suri's code and tests): the SAME objects, so a change to one is a change to the others
+  FD.ARCTIC = FD.FARM; FD.ARCTIC_HOMES = FD.FARM_HOMES; FD.ARCTIC_HOME_LIST = FD.FARM_HOME_LIST;
+  FD.JUNGLE = FD.FARM; FD.JUNGLE_HOMES = FD.FARM_HOMES; FD.JUNGLE_HOME_LIST = FD.FARM_HOME_LIST;
+  FD.SEA = FD.FARM; FD.SEA_HOMES = FD.FARM_HOMES; FD.SEA_HOME_LIST = FD.FARM_HOME_LIST;
+  // colour things (drawn by FD.DoorArt.drawThing in an answer colour); 'can' = a watering can
+  FD.THINGS = ['tractor', 'bucket', 'boot', 'ball', 'kite', 'can'];
 
   FD.AGE_TOPICS = {
     3: ['colors', 'shapes', 'size', 'animals'],
@@ -253,7 +254,7 @@
         break;
       }
       case 'homes': {
-        // the arctic friend ↔ its home (bear ↔ ice cave …); homes are empty pictures so the pair is a real match
+        // the farm friend ↔ its home (cow ↔ barn …); homes are empty pictures so the pair is a real match
         var ah = freshSample(rng, FD.SEA, N, pv);
         for (i = 0; i < N; i++) {
           var an2 = ah[i], hm = FD.SEA_HOMES[an2], kh = 'h:' + an2;
@@ -381,7 +382,7 @@
     return false;
   }
 
-  /** Static self-check of the arctic tables: every arctic friend has one home, every home is unique (DESIGN §5). */
+  /** Static self-check of the farm tables: every farm friend has one home, every home is unique (DESIGN §5). */
   function seaTablesOk() {
     var seen = {};
     for (var i = 0; i < FD.SEA.length; i++) {
@@ -392,7 +393,7 @@
     return Object.keys(FD.SEA_HOMES).length === FD.SEA.length;
   }
   function validate(r) {
-    if (!seaTablesOk()) return 'arctic homes not unique';
+    if (!seaTablesOk()) return 'farm homes not unique';
     if (!r || !r.cards || !r.cards.length) return 'no cards';
     if (r.cards.length !== 2 * r.pairs) return 'cards ≠ 2·pairs';
     if (r.cards.length > 2 * MAX_PAIRS) return 'too many cards';
@@ -571,6 +572,7 @@
     makeRound: makeRound, makeTalk: makeTalk, validate: validate, facesMatch: facesMatch,
     topicsFor: topicsFor, DIFFICULTY: DIFFICULTY, COLOR_SAFE_MAX_AGE: COLOR_SAFE_MAX_AGE, SAME_THING_MAX_AGE: SAME_THING_MAX_AGE,
     HOMES: FD.HOMES, HOME_LIST: FD.HOME_LIST, THINGS: FD.THINGS,
+    FARM: FD.FARM, FARM_HOMES: FD.FARM_HOMES, FARM_HOME_LIST: FD.FARM_HOME_LIST, farmTablesOk: seaTablesOk,
     ARCTIC: FD.ARCTIC, ARCTIC_HOMES: FD.ARCTIC_HOMES, ARCTIC_HOME_LIST: FD.ARCTIC_HOME_LIST, arcticTablesOk: seaTablesOk,
     JUNGLE: FD.JUNGLE, JUNGLE_HOMES: FD.JUNGLE_HOMES, JUNGLE_HOME_LIST: FD.JUNGLE_HOME_LIST, jungleTablesOk: seaTablesOk,
     SEA: FD.SEA, SEA_HOMES: FD.SEA_HOMES, SEA_HOME_LIST: FD.SEA_HOME_LIST, seaTablesOk: seaTablesOk,

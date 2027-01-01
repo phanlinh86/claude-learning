@@ -1,53 +1,53 @@
-/* Toto's Snow Globes — FD.I18N (English + Vietnamese). Toto the little kitten girl (vi "mèo Toto", EN she/her) in her
- * knitted beanie talks to the child about the pictures inside the snow globes (vi "quả cầu tuyết") that stand on the snowy
- * ledges of a carved ice wall (vi "bức tường băng"), one wall per chapter in four weathers: sunny, breezy, rain, rainbow.
+/* Toto's Barn Doors — FD.I18N (English + Vietnamese). Toto the baby elephant boy (vi "voi Toto", EN he/him) in his
+ * straw farmer hat talks to the child about the pictures behind the little barn doors (vi "cánh cửa") that stand on
+ * the window sills of a big red barn (vi "nhà kho"), one barn per chapter in four weathers: sunny, breezy, rain, rainbow.
  *
  *   FD.I18N.t(lang, key, params, rng?)     → string (variants picked with rng.next()/rng()/Math.random)
- *   FD.I18N.name(lang, kind, value)        → display + spoken name ("red"/"màu đỏ", {value:'red', obj:'mitten'} →
- *                                            "a red mitten"/"chiếc găng tay màu đỏ", 7 → "seven"/"bảy", bear → "polar
- *                                            bear"/"con gấu trắng", cave → "ice cave"/"hang băng", dots 3 → "three dots"/
- *                                            "ba chấm tròn")
+ *   FD.I18N.name(lang, kind, value)        → display + spoken name ("red"/"màu đỏ", {value:'red', obj:'tractor'} →
+ *                                            "a red tractor"/"chiếc máy cày màu đỏ", 7 → "seven"/"bảy", cow → "cow"/
+ *                                            "con bò", barn → "barn"/"chuồng bò", dots 3 → "three dots"/"ba chấm tròn")
  *   FD.I18N.words(lang, kind, value)       → accepted spoken forms for speech recognition (lower-case, + no-diacritic forms)
  *   FD.I18N.speech(lang, text)             → text tuned for TTS (letter names, + − =, dashes, "Pitter-patter" → "Pitter
- *                                            patter"). The helper is written and spoken "Toto" in both languages.
+ *                                            patter", "Pa-oo"). The helper is written and spoken "Toto" in both languages.
  *
- *   Snow-globe lines (memory game; internal ids still say "card"). Every function copes with a missing / partial event
+ *   Door lines (memory game; internal ids still say "card"). Every function copes with a missing / partial event
  *   and never returns '' or "{x}":
- *   FD.I18N.sayFlip(lang, ev, rng)         → the picture in the globe that cleared: "Red!", "A red mitten!",
- *                                            "One, two, three dots!", "Three!", "A penguin!", "An ice cave!", "The letter B!"
- *   FD.I18N.sayMatch(lang, ev, rng)        → "Two red mittens — a pair!", "The polar bear lives in an ice cave!" /
- *                                            "Gấu trắng sống trong hang băng!", "Three — one, two, three! A pair!",
+ *   FD.I18N.sayFlip(lang, ev, rng)         → the picture behind the door that opened: "Red!", "A red tractor!",
+ *                                            "One, two, three dots!", "Three!", "A cow!", "The barn!", "The letter B!"
+ *   FD.I18N.sayMatch(lang, ev, rng)        → "Two red tractors — a pair!", "The cow lives in the barn!" /
+ *                                            "Bò sống trong chuồng bò!", "Three — one, two, three! A pair!",
  *                                            "Dog starts with the letter D! A pair!"
  *   FD.I18N.sayMismatch(lang, ev, rng)     → "A ball and a kite. Let's look again!",
- *                                            "A whale and an ice cave. Where does the whale live?" — kind, never negative
- *   FD.I18N.sayCritter(lang, type, action?, rng) → surprise lines (ptero_baby = baby seal | trike = arctic hare |
- *                                            dragonfly = puffin; action 'tap' for the tap)
+ *                                            "A pig and the barn. Where does the pig live?" — kind, never negative
+ *   FD.I18N.sayCritter(lang, type, action?, rng) → surprise lines (ptero_baby = piglet | trike = lamb |
+ *                                            dragonfly = ladybird; action 'tap' for the tap)
  *   FD.I18N.sayReward(lang, ev, rng)       → legacy; unknown kinds → praise
  *   FD.I18N.sayCount(lang, n, need)        → "Two!" … at need "Three! Three dots!"
- *   FD.I18N.cardPhrase(lang, card)         → "a red sled" / "chiếc xe trượt tuyết màu đỏ", "the sea" / "biển" …
+ *   FD.I18N.cardPhrase(lang, card)         → "a red bucket" / "cái xô màu đỏ", "the mud puddle" / "vũng bùn" …
  *   FD.I18N.talkWrong(lang, kind, value)   → gentle "it's X" line for a missed Talk-time answer
- *                                            (home: "The polar bear lives in an ice cave! Good try!")
+ *                                            (home: "The cow lives in the barn! Good try!")
  *   FD.I18N.setChild(name)                 → default {child} for every t() call
  *   FD.I18N.langs = ['en', 'vi'];  has(lang, key);  keys(lang);  raw(lang, key);  PARAMS (required params per key)
- *   FD.I18N.ARCTIC, ARCTIC_HOMES, ARCTIC_THINGS (this game's content, DESIGN §5; JUNGLE* / SEA* are aliases kept for
- *   old callers), LAND_ANIMALS, LAND_HOME_OF (letter topics / older content), ANIMALS / HOMES / THINGS (every known
- *   value), HOME_OF, ANIMAL_OF_HOME, CRITTERS, TOPICS, NAME_KINDS
+ *   FD.I18N.FARM, FARM_HOMES, FARM_HOME_LIST, FARM_THINGS (this game's content, DESIGN §5; the older names
+ *   ARCTIC* / JUNGLE* / SEA* are aliases kept for old callers), LAND_ANIMALS, LAND_HOME_OF (letter topics / older
+ *   content), ANIMALS / HOMES / THINGS (every known value), HOME_OF, ANIMAL_OF_HOME, CRITTERS, TOPICS, NAME_KINDS
  *
  * Event fields read by sayFlip / sayMatch / sayMismatch (all optional):
  *   ev.nameKind, ev.nameValue, ev.face {kind, value, color, obj, shape, sprite, text, n, scale, parity, animal},
  *   ev.topic, ev.parity, ev.size ('big'|'small'), ev.word (initial match), ev.animal + ev.home (homes match);
- *   per globe: ev.nameKindA/nameValueA/faceA/sizeA + …B (what FD.World sends), or ev.cardA / ev.cardB (globe objects
+ *   per door: ev.nameKindA/nameValueA/faceA/sizeA + …B (what FD.World sends), or ev.cardA / ev.cardB (door objects
  *   {nameKind, nameValue, face, size}), or ev.nameA / ev.nameB as {kind, value}; also ev.cards = [cardA, cardB].
  *
  * Name kinds: color, shape, size, animal, home, thing, number, dots, letter, text, sum, diff, parity, word.
- * Params: values may be RAW ({animal:'dog'}, {color:'red'}, {home:'nest'}, {thing:'kite'}) — keys named like a name
+ * Params: values may be RAW ({animal:'dog'}, {color:'red'}, {home:'barn'}, {thing:'kite'}) — keys named like a name
  * kind (color, shape, size, animal, home, thing, parity) are named automatically; an object {kind, value} is always
  * replaced by name(lang, kind, value).
  * Derived params: {letter}/{lower} from letter|text, {word} from word|animal|sprite, {expr} from expr|text|a,b,
  * {dots} ("dot"/"dots", vi "chấm tròn"), {num} (number word) and {counted} ("one, two, three") from n,
  * {thing} from obj, {animal} from a bare animal id in {sound}/{sprite},
- * {friend} (animal WITHOUT classifier: "polar bear" / "gấu trắng", for "Gấu trắng sống trong hang băng!") from animal,
- * {where} (where it lives: "in an ice cave" / "trong hang băng", "in the sea" / "dưới biển") from home (or the animal).
+ * {friend} (animal WITHOUT classifier: "cow" / "bò", for "Bò sống trong chuồng bò!") from animal,
+ * {where} (what it does at home, verb included: "lives in the barn" / "sống trong chuồng bò", "loves the mud puddle" /
+ * "thích lăn trong vũng bùn", "swims in the pond" / "bơi dưới ao") from home (or the animal).
  * Keys with required params (PARAMS) fall back to a generic key when a param is missing (never "the !" on screen);
  * an unknown prompt key `p.<x>` falls back to `p.any`. {child}: if the child's name is empty, variants containing
  * {child} are skipped; if every variant has it, {child} becomes "friend" / "bé". Missing params are removed.
@@ -59,31 +59,31 @@
   'use strict';
 
   var LANGS = ['en', 'vi'];
-  // This game's arctic friends, their homes and the colour things (DESIGN §5)
-  var ARCTIC = ['bear', 'penguin', 'whale', 'owl', 'fish', 'bird'];
-  var ARCTIC_HOMES = { bear: 'cave', penguin: 'iceberg', whale: 'sea', owl: 'tree', fish: 'lake', bird: 'nest' };
-  var ARCTIC_THINGS = ['mitten', 'hat', 'sled', 'ball', 'boot', 'kite'];
+  // This game's farm friends, their homes and the colour things (DESIGN §5)
+  var FARM = ['cow', 'pig', 'hen', 'duck', 'dog', 'rabbit'];
+  var FARM_HOMES = { cow: 'barn', pig: 'mud', hen: 'coop', duck: 'pond', dog: 'kennel', rabbit: 'hutch' };
+  var FARM_THINGS = ['tractor', 'bucket', 'boot', 'ball', 'kite', 'can'];
   // Land animals stay for the letter topics (FD.WORDS) and older content; their homes stay nameable too.
   var LAND_ANIMALS = ['dog', 'cat', 'bird', 'fish', 'bee', 'rabbit', 'duck', 'hen', 'spider'];
   var LAND_HOME_OF = { dog: 'kennel', cat: 'basket', bird: 'nest', fish: 'bowl', bee: 'hive', rabbit: 'hutch', duck: 'pond',
     hen: 'coop', spider: 'web' };
   var OLD_THINGS = ['cup', 'umbrella', 'boat'];        // older colour things, kept nameable for old data
-  var ANIMALS = LAND_ANIMALS.concat(ARCTIC.filter(function (a) { return LAND_ANIMALS.indexOf(a) < 0; }));
-  // an animal's home: the arctic home wins (fish ↔ frozen lake in this game); the land home otherwise
+  var ANIMALS = LAND_ANIMALS.concat(FARM.filter(function (a) { return LAND_ANIMALS.indexOf(a) < 0; }));
+  // an animal's home: the farm home wins (both lists agree for hen / duck / dog / rabbit); the land home otherwise
   var HOME_OF = {};
-  ANIMALS.forEach(function (a) { HOME_OF[a] = ARCTIC_HOMES[a] || LAND_HOME_OF[a]; });
+  ANIMALS.forEach(function (a) { HOME_OF[a] = FARM_HOMES[a] || LAND_HOME_OF[a]; });
   var HOMES = [];
-  LAND_ANIMALS.map(function (a) { return LAND_HOME_OF[a]; }).concat(ARCTIC.map(function (a) { return ARCTIC_HOMES[a]; }))
+  LAND_ANIMALS.map(function (a) { return LAND_HOME_OF[a]; }).concat(FARM.map(function (a) { return FARM_HOMES[a]; }))
     .forEach(function (h) { if (HOMES.indexOf(h) < 0) HOMES.push(h); });
-  // a home's animal: the arctic friend wins (nest → bird, both lists agree); the land animal otherwise (bowl → fish)
+  // a home's animal: the farm friend wins; the land animal otherwise (nest → bird, bowl → fish)
   var ANIMAL_OF = {};
   LAND_ANIMALS.forEach(function (a) { ANIMAL_OF[LAND_HOME_OF[a]] = a; });
-  ARCTIC.forEach(function (a) { ANIMAL_OF[ARCTIC_HOMES[a]] = a; });
-  var THINGS = ARCTIC_THINGS.concat(OLD_THINGS.filter(function (t) { return ARCTIC_THINGS.indexOf(t) < 0; }));
+  FARM.forEach(function (a) { ANIMAL_OF[FARM_HOMES[a]] = a; });
+  var THINGS = FARM_THINGS.concat(OLD_THINGS.filter(function (t) { return FARM_THINGS.indexOf(t) < 0; }));
 
   // ---------------------------------------------------------------- names
-  // Vietnamese names carry their classifier ("con gấu trắng", "chiếc găng tay", "quả bóng", "con diều"), as a kindergarten
-  // teacher says them.
+  // Vietnamese names carry their classifier ("con bò", "chiếc máy cày", "cái xô", "quả bóng", "con diều"), as a
+  // kindergarten teacher says them. "heo" (Southern) for the pig; "lợn" (Northern) is accepted when listening.
   var NAMES = {
     en: {
       color: { red: 'red', blue: 'blue', yellow: 'yellow', green: 'green', orange: 'orange', purple: 'purple', pink: 'pink',
@@ -91,13 +91,11 @@
       shape: { circle: 'circle', square: 'square', triangle: 'triangle', star: 'star', heart: 'heart', rect: 'rectangle',
         rectangle: 'rectangle', oval: 'oval', diamond: 'diamond' },
       size: { big: 'big', small: 'little', little: 'little' },
-      animal: { dog: 'dog', cat: 'cat', bird: 'bird', fish: 'fish', bee: 'bee', rabbit: 'bunny', duck: 'duck',
-        hen: 'hen', spider: 'spider',
-        bear: 'polar bear', penguin: 'penguin', whale: 'whale', owl: 'snowy owl' },
+      animal: { dog: 'dog', cat: 'cat', bird: 'bird', fish: 'fish', bee: 'bee', rabbit: 'rabbit', duck: 'duck',
+        hen: 'hen', spider: 'spider', cow: 'cow', pig: 'pig' },
       home: { kennel: 'kennel', basket: 'basket', nest: 'nest', bowl: 'fish bowl', hive: 'beehive', hutch: 'hutch',
-        pond: 'pond', coop: 'hen house', web: 'web',
-        cave: 'ice cave', iceberg: 'iceberg', sea: 'sea', tree: 'pine tree', lake: 'frozen lake' },
-      thing: { mitten: 'mitten', hat: 'woolly hat', sled: 'sled', ball: 'ball', boot: 'boot', kite: 'kite',
+        pond: 'pond', coop: 'hen house', web: 'web', barn: 'barn', mud: 'mud puddle' },
+      thing: { tractor: 'tractor', bucket: 'bucket', boot: 'boot', ball: 'ball', kite: 'kite', can: 'watering can',
         cup: 'cup', umbrella: 'umbrella', boat: 'boat' },
       parity: { odd: 'odd', even: 'even' }
     },
@@ -109,46 +107,45 @@
         diamond: 'hình thoi' },
       size: { big: 'to', small: 'nhỏ', little: 'nhỏ' },
       animal: { dog: 'con chó', cat: 'con mèo', bird: 'con chim', fish: 'con cá', bee: 'con ong', rabbit: 'con thỏ',
-        duck: 'con vịt', hen: 'con gà', spider: 'con nhện',
-        bear: 'con gấu trắng', penguin: 'con chim cánh cụt', whale: 'con cá voi', owl: 'con cú tuyết' },
-      home: { kennel: 'nhà chó', basket: 'cái giỏ', nest: 'tổ chim', bowl: 'bể cá', hive: 'tổ ong', hutch: 'chuồng thỏ',
-        pond: 'cái ao', coop: 'chuồng gà', web: 'mạng nhện',
-        cave: 'hang băng', iceberg: 'tảng băng', sea: 'biển', tree: 'cây thông', lake: 'hồ băng' },
-      thing: { mitten: 'chiếc găng tay', hat: 'chiếc mũ len', sled: 'chiếc xe trượt tuyết', ball: 'quả bóng',
-        boot: 'chiếc ủng', kite: 'con diều', cup: 'cái cốc', umbrella: 'cái ô', boat: 'con thuyền' },
+        duck: 'con vịt', hen: 'con gà mái', spider: 'con nhện', cow: 'con bò', pig: 'con heo' },
+      home: { kennel: 'nhà của cún', basket: 'cái giỏ', nest: 'tổ chim', bowl: 'bể cá', hive: 'tổ ong', hutch: 'chuồng thỏ',
+        pond: 'cái ao', coop: 'chuồng gà', web: 'mạng nhện', barn: 'chuồng bò', mud: 'vũng bùn' },
+      thing: { tractor: 'chiếc máy cày', bucket: 'cái xô', boot: 'chiếc ủng', ball: 'quả bóng', kite: 'con diều',
+        can: 'bình tưới', cup: 'cái cốc', umbrella: 'cái ô', boat: 'con thuyền' },
       parity: { odd: 'lẻ', even: 'chẵn' }
     }
   };
   var PLURAL_EN = {
     shape: { circle: 'circles', square: 'squares', triangle: 'triangles', star: 'stars', heart: 'hearts',
       rect: 'rectangles', rectangle: 'rectangles', oval: 'ovals', diamond: 'diamonds' },
-    animal: { dog: 'dogs', cat: 'cats', bird: 'birds', fish: 'fish', bee: 'bees', rabbit: 'bunnies', duck: 'ducks',
-      hen: 'hens', spider: 'spiders',
-      bear: 'polar bears', penguin: 'penguins', whale: 'whales', owl: 'snowy owls' },
-    thing: { mitten: 'mittens', hat: 'woolly hats', sled: 'sleds', ball: 'balls', boot: 'boots', kite: 'kites',
+    animal: { dog: 'dogs', cat: 'cats', bird: 'birds', fish: 'fish', bee: 'bees', rabbit: 'rabbits', duck: 'ducks',
+      hen: 'hens', spider: 'spiders', cow: 'cows', pig: 'pigs' },
+    thing: { tractor: 'tractors', bucket: 'buckets', boot: 'boots', ball: 'balls', kite: 'kites', can: 'watering cans',
       cup: 'cups', umbrella: 'umbrellas', boat: 'boats' }
   };
-  // en home with its article (DESIGN §5: "an ice cave", "an iceberg", "the sea", "a pine tree", "the frozen lake",
-  // "a nest"); every other home is "a <name>"
-  var HOME_PHRASE_EN = { cave: 'an ice cave', iceberg: 'an iceberg', sea: 'the sea', tree: 'a pine tree',
-    lake: 'the frozen lake', nest: 'a nest', pond: 'the pond' };
-  // The animal without its classifier, for "Gấu trắng sống trong hang băng!" (vi) / "The polar bear lives …" (en)
+  // en home with its article (DESIGN §5: "the barn", "the mud puddle", "the hen house", "the pond", "a kennel",
+  // "a hutch"); every other home is "a <name>"
+  var HOME_PHRASE_EN = { barn: 'the barn', mud: 'the mud puddle', coop: 'the hen house', pond: 'the pond',
+    kennel: 'a kennel', hutch: 'a hutch', nest: 'a nest' };
+  // The animal without its classifier, for "Bò sống trong chuồng bò!" (vi) / "The cow lives …" (en)
   var FRIEND = {
     en: NAMES.en.animal,
-    vi: { dog: 'chó', cat: 'mèo', bird: 'chim', fish: 'cá', bee: 'ong', rabbit: 'thỏ', duck: 'vịt', hen: 'gà', spider: 'nhện',
-      bear: 'gấu trắng', penguin: 'chim cánh cụt', whale: 'cá voi', owl: 'cú tuyết' }
+    vi: { dog: 'cún', cat: 'mèo', bird: 'chim', fish: 'cá', bee: 'ong', rabbit: 'thỏ', duck: 'vịt', hen: 'gà mái',
+      spider: 'nhện', cow: 'bò', pig: 'heo' }
   };
-  // Where the animal lives (home lines, DESIGN §5): "Gấu trắng sống trong hang băng!", "Chim cánh cụt sống trên tảng
-  // băng!", "Cá voi sống dưới biển!", "Cú tuyết sống trên cây thông!", "Cá sống dưới hồ băng!", "Chim sống trong tổ!".
+  // What the animal does at home, verb included (home lines, DESIGN §5): "The cow lives in the barn!" / "Bò sống trong
+  // chuồng bò!", "The pig loves the mud puddle!" / "Heo thích lăn trong vũng bùn!", "The hen lives in the hen house!" /
+  // "Gà mái sống trong chuồng gà!", "The duck swims in the pond!" / "Vịt bơi dưới ao!", "The dog sleeps in the kennel!" /
+  // "Cún ngủ trong nhà của cún!", "The rabbit lives in the hutch!" / "Thỏ sống trong chuồng thỏ!".
   var WHERE = {
-    en: { kennel: 'in a kennel', basket: 'in a basket', nest: 'in a nest', bowl: 'in a fish bowl', hive: 'in a beehive',
-      hutch: 'in a hutch', pond: 'in the pond', coop: 'in a hen house', web: 'on a web',
-      cave: 'in an ice cave', iceberg: 'on an iceberg', sea: 'in the sea', tree: 'in a pine tree', lake: 'in the frozen lake' },
-    vi: { kennel: 'trong nhà chó', basket: 'trong cái giỏ', nest: 'trong tổ', bowl: 'trong bể cá', hive: 'trong tổ ong',
-      hutch: 'trong chuồng thỏ', pond: 'ở dưới ao', coop: 'trong chuồng gà', web: 'trên mạng nhện',
-      cave: 'trong hang băng', iceberg: 'trên tảng băng', sea: 'dưới biển', tree: 'trên cây thông', lake: 'dưới hồ băng' }
+    en: { kennel: 'sleeps in the kennel', basket: 'sleeps in a basket', nest: 'lives in a nest', bowl: 'lives in a fish bowl',
+      hive: 'lives in a beehive', hutch: 'lives in the hutch', pond: 'swims in the pond', coop: 'lives in the hen house',
+      web: 'lives on a web', barn: 'lives in the barn', mud: 'loves the mud puddle' },
+    vi: { kennel: 'ngủ trong nhà của cún', basket: 'ngủ trong cái giỏ', nest: 'sống trong tổ', bowl: 'sống trong bể cá',
+      hive: 'sống trong tổ ong', hutch: 'sống trong chuồng thỏ', pond: 'bơi dưới ao', coop: 'sống trong chuồng gà',
+      web: 'sống trên mạng nhện', barn: 'sống trong chuồng bò', mud: 'thích lăn trong vũng bùn' }
   };
-  // The dots on count globes are round coloured dots. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
+  // The dots on count doors are round coloured dots. Spoken as "dots" / "chấm tròn" (what preschool worksheets say).
   var DOT = { en: ['dot', 'dots'], vi: ['chấm tròn', 'chấm tròn'] };
 
   var NUM = {
@@ -201,40 +198,35 @@
       size: { big: ['big', 'large', 'huge', 'bigger', 'giant'], small: ['little', 'small', 'tiny', 'smaller', 'baby'],
         little: ['little', 'small', 'tiny', 'smaller', 'baby'] },
       animal: {
-        dog: ['dog', 'doggy', 'doggie', 'puppy', 'pup', 'dogs'],
-        cat: ['cat', 'kitty', 'kitten', 'cats', 'kitty cat'],
-        bird: ['bird', 'birdie', 'birds', 'songbird', 'little bird', 'snow bunting'],
+        dog: ['dog', 'doggy', 'doggie', 'puppy', 'pup', 'dogs', 'puppy dog'],
+        cat: ['cat', 'kitty', 'cats', 'kitty cat', 'pussy cat'],
+        bird: ['bird', 'birdie', 'birds', 'songbird', 'little bird'],
         fish: ['fish', 'fishy', 'goldfish', 'fishes', 'fishie'],
         bee: ['bee', 'bees', 'honey bee', 'bumblebee', 'bumble bee'],
-        rabbit: ['bunny', 'rabbit', 'bunnies', 'bunny rabbit', 'rabbits'],
+        rabbit: ['rabbit', 'bunny', 'bunnies', 'bunny rabbit', 'rabbits'],
         duck: ['duck', 'duckling', 'ducky', 'duckie', 'ducks'],
-        hen: ['hen', 'chicken', 'chick', 'hens', 'chickens'],
+        hen: ['hen', 'chicken', 'chick', 'hens', 'chickens', 'mother hen', 'chook'],
         spider: ['spider', 'spiders', 'spidery', 'itsy bitsy spider'],
-        bear: ['polar bear', 'bear', 'polar bears', 'bears', 'white bear', 'ice bear', 'bear cub', 'teddy bear'],
-        penguin: ['penguin', 'penguins', 'baby penguin', 'penguin chick', 'pengwin'],
-        whale: ['whale', 'whales', 'big whale', 'baby whale', 'beluga', 'killer whale'],
-        owl: ['snowy owl', 'owl', 'owls', 'white owl', 'hoot owl', 'owlet', 'snow owl'] },
+        cow: ['cow', 'cows', 'moo cow', 'calf', 'baby cow', 'moo moo', 'dairy cow'],
+        pig: ['pig', 'pigs', 'piggy', 'piggie', 'piglet', 'hog', 'oink oink', 'little pig'] },
       home: {
-        cave: ['ice cave', 'cave', 'a cave', 'an ice cave', 'caves', 'snow cave', 'den', 'bear den'],
-        iceberg: ['iceberg', 'an iceberg', 'icebergs', 'ice berg', 'ice floe', 'ice island'],
-        sea: ['sea', 'the sea', 'ocean', 'the ocean', 'seas', 'waves', 'deep sea'],
-        tree: ['pine tree', 'tree', 'a tree', 'trees', 'pine', 'fir tree', 'christmas tree', 'up a tree'],
-        lake: ['frozen lake', 'lake', 'the lake', 'ice hole', 'icy lake', 'hole in the ice', 'the frozen lake'],
+        barn: ['barn', 'the barn', 'cow shed', 'cowshed', 'shed', 'cow barn', 'cow house', 'stable', 'red barn'],
+        mud: ['mud puddle', 'mud', 'the mud', 'puddle', 'muddy puddle', 'mud bath', 'mud pool', 'a puddle', 'muddy'],
         kennel: ['kennel', 'dog house', 'doghouse', 'dog kennel', 'puppy house'],
         basket: ['basket', 'cat basket', 'cat bed', 'kitty bed'],
         nest: ['nest', 'bird nest', 'birds nest', 'birdie nest', 'little nest'],
         bowl: ['fish bowl', 'fishbowl', 'bowl', 'fish tank', 'aquarium', 'tank'],
         hive: ['beehive', 'bee hive', 'hive', 'bee house', 'honeycomb'],
         hutch: ['hutch', 'rabbit hutch', 'bunny house', 'rabbit house', 'bunny hutch'],
-        pond: ['pond', 'the pond', 'duck pond', 'pool', 'puddle pond'],
-        coop: ['hen house', 'henhouse', 'coop', 'chicken coop', 'chicken house'],
+        pond: ['pond', 'the pond', 'duck pond', 'pool', 'water'],
+        coop: ['hen house', 'henhouse', 'coop', 'chicken coop', 'chicken house', 'hen coop'],
         web: ['web', 'spider web', 'spiderweb', 'cobweb', 'spider’s web'] },
-      thing: { mitten: ['mitten', 'mittens', 'glove', 'gloves', 'mitt'],
-        hat: ['woolly hat', 'hat', 'hats', 'wooly hat', 'beanie', 'bobble hat', 'knitted hat'],
-        sled: ['sled', 'sleds', 'sledge', 'sleigh', 'toboggan', 'snow sled'],
+      thing: { tractor: ['tractor', 'tractors', 'farm tractor', 'little tractor', 'tracter', 'tracktor'],
+        bucket: ['bucket', 'buckets', 'pail', 'water bucket', 'bucky'],
+        boot: ['boot', 'boots', 'rain boot', 'rain boots', 'welly', 'wellies', 'wellington', 'rubber boot'],
         ball: ['ball', 'balls', 'bouncy ball', 'beach ball', 'beachball'],
-        boot: ['boot', 'boots', 'snow boot', 'snow boots', 'welly', 'wellies'],
         kite: ['kite', 'kites', 'flying kite', 'paper kite'],
+        can: ['watering can', 'can', 'watering cans', 'water can', 'watering pot', 'sprinkling can'],
         cup: ['cup', 'mug', 'cups'],
         umbrella: ['umbrella', 'umbrellas', 'brolly', 'parasol', 'umbrela'],
         boat: ['boat', 'boats', 'sailboat', 'sail boat', 'ship', 'little boat'] },
@@ -253,40 +245,35 @@
         little: ['nhỏ', 'bé', 'nhỏ xíu', 'nhỏ hơn', 'tí hon'] },
       animal: {
         dog: ['con chó', 'chó', 'cún', 'con cún', 'chó con', 'cún con'],
-        cat: ['con mèo', 'mèo', 'mèo con', 'chú mèo', 'mèo meo'],
+        cat: ['con mèo', 'mèo', 'chú mèo', 'mèo meo'],
         bird: ['con chim', 'chim', 'chim non', 'chim sẻ', 'chú chim'],
         fish: ['con cá', 'cá', 'cá vàng', 'cá con'],
         bee: ['con ong', 'ong', 'ong mật', 'chú ong'],
-        rabbit: ['con thỏ', 'thỏ', 'thỏ con', 'thỏ trắng'],
-        duck: ['con vịt', 'vịt', 'vịt con', 'vịt vàng'],
-        hen: ['con gà', 'gà', 'gà mái', 'gà con', 'con gà mái'],
+        rabbit: ['con thỏ', 'thỏ', 'thỏ con', 'thỏ trắng', 'chú thỏ'],
+        duck: ['con vịt', 'vịt', 'vịt con', 'vịt vàng', 'chú vịt'],
+        hen: ['con gà mái', 'gà mái', 'con gà', 'gà', 'gà con', 'gà mẹ', 'cô gà mái'],
         spider: ['con nhện', 'nhện', 'nhện con', 'chú nhện'],
-        bear: ['con gấu trắng', 'gấu trắng', 'gấu', 'con gấu', 'gấu bắc cực', 'gấu con', 'chú gấu'],
-        penguin: ['con chim cánh cụt', 'chim cánh cụt', 'cánh cụt', 'chim cánh cục', 'chú chim cánh cụt'],
-        whale: ['con cá voi', 'cá voi', 'cá voi xanh', 'cá voi con', 'chú cá voi'],
-        owl: ['con cú tuyết', 'cú tuyết', 'con cú', 'cú', 'cú trắng', 'chú cú'] },
-      // bare "tổ" / "chuồng" / "nhà" / "băng" are deliberately missing: they fit several homes
+        cow: ['con bò', 'bò', 'bò sữa', 'bò con', 'chú bò', 'con bê', 'bê'],
+        pig: ['con heo', 'heo', 'con lợn', 'lợn', 'heo con', 'lợn con', 'chú heo', 'ụt ịt'] },
+      // bare "tổ" / "chuồng" / "nhà" are deliberately missing: they fit several homes
       home: {
-        cave: ['hang băng', 'hang', 'cái hang', 'hang tuyết', 'trong hang', 'hang động', 'hang đá'],
-        iceberg: ['tảng băng', 'tảng băng trôi', 'băng trôi', 'núi băng', 'trên tảng băng', 'tảng băng to'],
-        sea: ['biển', 'biển xanh', 'dưới biển', 'biển cả', 'đại dương', 'nước biển'],
-        tree: ['cây thông', 'thông', 'cây', 'cái cây', 'trên cây', 'cây thông tuyết', 'cây thông xanh'],
-        lake: ['hồ băng', 'hồ', 'cái hồ', 'dưới hồ', 'lỗ băng', 'hồ nước đá'],
-        kennel: ['nhà chó', 'nhà cún', 'chuồng chó', 'nhà của chó'],
+        barn: ['chuồng bò', 'nhà bò', 'chuồng của bò', 'nhà kho', 'chuồng bò sữa', 'trong chuồng bò'],
+        mud: ['vũng bùn', 'bùn', 'vũng', 'vũng nước', 'bãi bùn', 'lăn bùn', 'trong vũng bùn'],
+        kennel: ['nhà của cún', 'nhà cún', 'nhà chó', 'chuồng chó', 'nhà của chó', 'chuồng cún'],
         basket: ['cái giỏ', 'giỏ', 'giỏ mèo', 'ổ mèo', 'cái rổ'],
         nest: ['tổ chim', 'cái tổ chim', 'tổ của chim', 'tổ chim nhỏ'],
         bowl: ['bể cá', 'bể', 'bình cá', 'hồ cá', 'chậu cá'],
         hive: ['tổ ong', 'nhà ong', 'tổ của ong'],
-        hutch: ['chuồng thỏ', 'nhà thỏ', 'chuồng của thỏ'],
-        pond: ['cái ao', 'ao', 'ao nước', 'ao sen', 'dưới ao'],
-        coop: ['chuồng gà', 'nhà gà', 'chuồng của gà'],
+        hutch: ['chuồng thỏ', 'nhà thỏ', 'chuồng của thỏ', 'nhà của thỏ'],
+        pond: ['cái ao', 'ao', 'ao nước', 'ao làng', 'dưới ao', 'hồ nước'],
+        coop: ['chuồng gà', 'nhà gà', 'chuồng của gà', 'chuồng gà mái', 'nhà của gà'],
         web: ['mạng nhện', 'lưới nhện', 'tơ nhện'] },
-      thing: { mitten: ['chiếc găng tay', 'găng tay', 'găng', 'cái găng tay', 'đôi găng tay', 'bao tay'],
-        hat: ['chiếc mũ len', 'mũ len', 'mũ', 'cái mũ', 'nón len', 'nón', 'mũ len xinh'],
-        sled: ['chiếc xe trượt tuyết', 'xe trượt tuyết', 'xe trượt', 'cái xe trượt tuyết', 'trượt tuyết'],
+      thing: { tractor: ['chiếc máy cày', 'máy cày', 'xe máy cày', 'cái máy cày', 'xe cày', 'máy kéo'],
+        bucket: ['cái xô', 'xô', 'xô nước', 'chiếc xô', 'cái thùng'],
+        boot: ['chiếc ủng', 'ủng', 'đôi ủng', 'giày ủng', 'ủng đi mưa', 'ủng cao su'],
         ball: ['quả bóng', 'bóng', 'trái bóng', 'quả banh', 'banh'],
-        boot: ['chiếc ủng', 'ủng', 'đôi ủng', 'giày ủng', 'ủng đi tuyết'],
         kite: ['con diều', 'diều', 'cánh diều'],
+        can: ['bình tưới', 'bình tưới nước', 'bình tưới cây', 'cái bình tưới', 'bình'],
         cup: ['cái cốc', 'cốc', 'cái ly', 'ly', 'cái tách'],
         umbrella: ['cái ô', 'ô', 'chiếc ô', 'cái dù', 'dù', 'ô dù'],
         boat: ['con thuyền', 'thuyền', 'chiếc thuyền', 'thuyền buồm', 'ghe', 'thuyền nhỏ'] },
@@ -348,11 +335,11 @@
 
   var STR = {
     en: {
-      'ui.title': 'Toto’s Snow Globes',
+      'ui.title': 'Toto’s Barn Doors',
       'ui.logo1': 'Toto’s',
-      'ui.logo2': 'Snow Globes',
-      'ui.subtitle': 'Visit the snowy north with Toto and find the snow globe pairs!',
-      'ui.tagline': 'Visit the snowy north with Toto and find the snow globe pairs!',
+      'ui.logo2': 'Barn Doors',
+      'ui.subtitle': 'Help Toto on the farm and find the matching doors!',
+      'ui.tagline': 'Help Toto on the farm and find the matching doors!',
       'ui.play': 'Play',
       'ui.playAgain': 'Play again',
       'ui.home': 'Home',
@@ -374,8 +361,8 @@
       'ui.stars': 'Stars',
       'ui.chapter': 'Chapter {n}',
       'ui.allDone': 'All done! {stars} stars',
-      'ui.welcome': ['Hi {child}! I am Toto the little kitten. Let’s find the snow globe pairs!',
-        'Hi! I am Toto the little kitten. Let’s find the snow globe pairs!'],
+      'ui.welcome': ['Hi {child}! I am Toto the little elephant. Let’s find the door pairs!',
+        'Hi! I am Toto the little elephant. Let’s find the door pairs!'],
       'ui.micUnsupported': 'Voice answers are not available here. Tap the pictures!',
       'ui.micDenied': 'The microphone is off. Tap the pictures instead!',
       'ui.voiceMissing': 'Tip for parents: add a voice in Settings › Accessibility › Spoken Content › Voices.',
@@ -385,16 +372,16 @@
       'ui.skip': 'Skip',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
-      'ui.board': 'Ice wall',
-      'ui.card': 'Snow globe',
+      'ui.board': 'Barn',
+      'ui.card': 'Little door',
       'ui.helper': 'Toto',
 
       'topic.colors': 'Colour Pairs',
       'topic.size': 'Big and Little',
       'topic.shapes': 'Shape Pairs',
       'topic.count': 'Counting Dots',
-      'topic.animals': 'Arctic Friends',
-      'topic.homes': 'Arctic Friends’ Homes',
+      'topic.animals': 'Farm Friends',
+      'topic.homes': 'Farm Friends’ Homes',
       'topic.letters': 'Letter Pairs',
       'topic.lower': 'Big and Small Letters',
       'topic.initial': 'First Letters',
@@ -402,20 +389,20 @@
       'topic.sub': 'Take Away',
       'topic.oddeven': 'Odd and Even',
 
-      // one ice wall per chapter in four weathers: 0 sunny, 1 breezy, 2 rain, 3 rainbow
-      'weather.0': ['A sunny day in the snow!', 'Hello, sunshine! The snow is sparkling!'],
-      'weather.1': ['Whoosh! The wind is blowing the snow!', 'A windy day! The snow is flying!'],
-      'weather.2': ['Pitter-patter, here comes the rain!', 'Drip, drop! A soft rain shower!'],
-      'weather.3': ['Look, a rainbow over the ice!', 'Hello, rainbow! What pretty colours!'],
+      // one barn per chapter in four weathers: 0 sunny, 1 breezy, 2 rain, 3 rainbow
+      'weather.0': ['A sunny day on the farm!', 'Hello, sunshine! The fields are so bright!'],
+      'weather.1': ['Whoosh! The wind is blowing the straw!', 'A windy day! The straw is flying!'],
+      'weather.2': ['Pitter-patter, here comes the rain!', 'Drip, drop! A soft rain shower on the barn!'],
+      'weather.3': ['Look, a rainbow over the farm!', 'Hello, rainbow! What pretty colours!'],
 
-      'p.any': ['Find two snow globes that match!', 'Which two snow globes are the same?', 'Let’s find the matching pairs!'],
+      'p.any': ['Find two doors that match!', 'Which two doors are the same?', 'Let’s find the matching pairs!'],
       'p.colors': ['Find the colour pairs!', 'Find two things of the same colour!', 'Which colours go together?'],
-      'p.size': ['Find the big one and the little one!', 'Match each big arctic friend with its little one!', 'Big and little friends go together!'],
-      'p.shapes': ['Find the shape pairs!', 'Find two snow globes with the same shape!', 'Which shapes go together?'],
+      'p.size': ['Find the big one and the little one!', 'Match each big farm friend with its little one!', 'Big and little friends go together!'],
+      'p.shapes': ['Find the shape pairs!', 'Find two doors with the same shape!', 'Which shapes go together?'],
       'p.count': ['Match the number with the dots!', 'Count the dots and find the number!', 'Which number goes with the dots?'],
-      'p.animals': ['Find two of each arctic friend!', 'Find the arctic friends that match!', 'Every arctic friend has a twin. Find them!'],
-      'p.homes': ['Who lives where? Find each arctic friend’s home!', 'Find each arctic friend and its home!',
-        'Every arctic friend has a home. Let’s find them!'],
+      'p.animals': ['Find two of each farm friend!', 'Find the farm friends that match!', 'Every farm friend has a twin. Find them!'],
+      'p.homes': ['Who lives where? Find each farm friend’s home!', 'Find each farm friend and its home!',
+        'Every farm friend has a home. Let’s find them!'],
       'p.letters': ['Find the letter and the picture that starts with it!', 'Match each letter with its picture!', 'Which picture starts with this letter?'],
       'p.lower': ['Match each big letter with its small letter!', 'Find the big and small letter pairs!', 'Every big letter has a small friend!'],
       'p.initial': ['Match each letter with an animal that starts with it!', 'Which animal starts with this letter?', 'Find the letter and its animal!'],
@@ -424,21 +411,21 @@
       'p.oddeven': ['Match the number with the dots! Odd or even?', 'Count the dots and find the number!', 'Find the number pairs! Odd or even?'],
 
       // surprises (one round per chapter) — a tap is always fun, never a mistake
-      // ptero_baby = a baby seal in an ice hole (tap: it claps its flippers, "arf arf"), trike = an arctic hare (tap: a big
-      // hop), dragonfly = a puffin (tap: it loops) (DESIGN §1)
-      'critter.ptero_baby': ['Arf arf! A baby seal!', 'Look! A baby seal in the ice hole!'],
-      'critter.ptero_baby.tap': ['Arf arf! It claps its flippers!', 'Clap, clap! What a happy baby seal!'],
-      'critter.trike': ['Boing! A snowy hare!', 'Look! A little arctic hare hops by!'],
-      'critter.trike.tap': ['Boing! What a big hop!', 'Hop, hop! The hare jumps so high!'],
-      'critter.dragonfly': ['A little puffin!', 'Flap, flap! A puffin flies by!'],
-      'critter.dragonfly.tap': ['Whee! Look at it loop!', 'Loop-de-loop! What a speedy puffin!'],
-      // the deal: said only on a chapter's first round, while the globes pop up out of the snow
-      'deal': ['Look, the snow globes are popping up!', 'Pop, pop, pop! Here come the snow globes!', 'Up you pop, little snow globes!',
-        'New snow globes for you, {child}!', 'One by one, the snow globes pop up!'],
-      'peek': ['Look carefully!', 'Look inside the snow globes!', 'Remember the pictures!', 'Peekaboo! Look closely!',
+      // ptero_baby = a piglet peeking out of a hay pile (tap: it hops up, "oink oink"), trike = a lamb (tap: a big
+      // boing hop, "baa"), dragonfly = a ladybird flying by (tap: it loops) (DESIGN §1)
+      'critter.ptero_baby': ['Oink oink! A little piglet!', 'Look! A piglet in the hay!'],
+      'critter.ptero_baby.tap': ['Oink oink! Up it hops!', 'Hop, hop! What a happy piglet!'],
+      'critter.trike': ['Baa! A little lamb!', 'Look! A little lamb hops by!'],
+      'critter.trike.tap': ['Boing! Baa! What a big hop!', 'Hop, hop! The lamb jumps so high!'],
+      'critter.dragonfly': ['A little ladybird!', 'Buzz, buzz! A ladybird flies by!'],
+      'critter.dragonfly.tap': ['Whee! Look at it loop!', 'Loop-de-loop! What a speedy ladybird!'],
+      // the deal: said only on a chapter's first round, while the doors pop up out of the straw
+      'deal': ['Look, the little doors are popping up!', 'Pop, pop, pop! Here come the little doors!', 'Up you pop, little doors!',
+        'New little doors for you, {child}!', 'One by one, the little doors pop up!'],
+      'peek': ['Look carefully!', 'Look behind the little doors!', 'Remember the pictures!', 'Peekaboo! Look closely!',
         'Watch carefully, {child}!'],
-      'hide': ['Now the snow swirls!', 'Shake, shake! Snow everywhere! Your turn!', 'Now find the pairs!',
-        'Whirl, whirl! Where did the pictures go?', 'All snowy! Tap two snow globes!'],
+      'hide': ['Now the doors close!', 'Clack, clack! The doors are shut! Your turn!', 'Now find the pairs!',
+        'Close up! Where did the pictures go?', 'All shut! Tap two doors!'],
 
       'flip.color': ['{name}!', 'It is {name}!'],
       'flip.thing': ['A {color} {thing}!', 'Look, a {color} {thing}!'],
@@ -458,7 +445,7 @@
       'match.colorMix': ['{A} and {B} — both {color}!', 'Both {color}! {A} and {B}!'],
       'match.shape': ['Two {plural}! A pair!', 'Two {plural}! They match!'],
       'match.animal': ['Two {plural}! A pair!', 'Two {plural}! Hooray!'],
-      'match.home': ['The {friend} lives {where}!', 'Yes! The {friend} lives {where}!'],
+      'match.home': ['The {friend} {where}!', 'Yes! The {friend} {where}!'],
       'match.size': ['A big {beast} and a little {beast}! A pair!'],
       'match.count': ['{num} and {num} {dots}! A match!', '{num} — {counted}! A pair!'],
       'match.number': ['{num} and {num}! A pair!'],
@@ -470,33 +457,33 @@
       'match.any': ['A pair!', 'A match! Hooray!', 'You found a pair!', 'They match!', 'Two the same! Yay!'],
 
       'mismatch.two': ['{A} and {B}. Let’s look again!', '{A} and {B}. Let’s remember them!',
-        '{A} and {B}! Try two more snow globes!'],
+        '{A} and {B}! Try two more doors!'],
       'mismatch.home': ['{A} and {B}. Where does the {animal} live?', '{A} and {B}. Let’s find the {animal}’s home!'],
-      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another snow globe!',
+      'wrong': ['Let’s look again!', 'Almost! Try two more!', 'Let’s remember those two!', 'Hmm, try another door!',
         'So close! One more try!', 'Let’s think again!', 'Keep trying, you can do it!'],
-      'miss': ['Tap a snow globe!', 'The snow globes are up here!', 'Try a snow globe!', 'Touch a snow globe to clear the snow!',
-        'Peek into a snow globe!'],
+      'miss': ['Tap a door!', 'The little doors are up here!', 'Try a door!', 'Touch a door to open it!',
+        'Peek behind a door!'],
 
       'reward.star': ['A twinkly star!', 'Look, a little star!'],
-      'reward.light': ['The snow globes are glowing!', 'Look, golden sparkles!'],
-      'reward.bloom': ['Look, a little ice crystal!', 'Twirl! A snowflake flies up!'],
+      'reward.light': ['The doors are glowing!', 'Look, golden sparkles!'],
+      'reward.bloom': ['Look, a sunflower is growing!', 'Flutter, flutter! A butterfly flies up!'],
       'say.countDone': '{num}! {num} {dots}!',
 
       'praise': ['Yes!', 'Great job!', 'You got it!', 'Super!', 'Wonderful!', 'Lovely!', 'Hooray!', 'Well done!'],
       'great': ['Great job, {child}!', 'You did it, {child}!', 'You found all the pairs!',
         'Super finding!', 'Hooray! All pairs found!', 'You are so clever!'],
-      'cheer': ['You found every pair!', 'Hooray! The whole ice wall is sparkling!', 'Hooray, {child}! You found every pair!',
-        'Look, snowflakes! You found them all!', 'All the arctic friends are cheering for you!'],
-      'backflip': ['Toto spins round on her toes! Ta-da!', 'Wheee! Round and round!', 'Hooray! Spin, spin, spin!',
-        'Ta-da! Toto is so happy!', 'Look, {child}! A happy kitten spin!'],
-      'swing': ['Whee! The snow goose is taking us to the next ice wall!', 'Hold on tight! Off we fly!',
-        'Off we fly to a new ice wall!', 'Come on, {child}! Next ice wall!', 'Honk honk! Here comes the snow goose!'],
-      'walk': ['Whee! The snow goose is taking us to the next ice wall!', 'Hold on tight! Off we fly!',
-        'Off we fly to a new ice wall!', 'Come on, {child}! Next ice wall!', 'Honk honk! Here comes the snow goose!'],
-      'hint': ['Psst! Look at the glowing snow globes!', 'Here is a clue! Peek at these two!', 'Toto will help! Look here!',
-        'Look! These snow globes are wiggling!', 'Try the sparkly snow globes!'],
-      'idle': ['Tap a snow globe to clear the snow!', 'Want to play? Tap a snow globe!', 'Toto is waiting! Your turn!',
-        'The snow globes are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
+      'cheer': ['You found every pair!', 'Hooray! The whole barn is cheering!', 'Hooray, {child}! You found every pair!',
+        'Pa-oo! You found them all!', 'All the farm friends are cheering for you!'],
+      'backflip': ['Toto spins round on his toes! Ta-da!', 'Wheee! Round and round!', 'Pa-oo! Spin, spin, spin!',
+        'Ta-da! Toto is so happy!', 'Look, {child}! A happy elephant spin!'],
+      'swing': ['Whee! The stork is taking us to the next barn!', 'Hold on tight! Off we swing!',
+        'Off we swing to a new barn!', 'Come on, {child}! Next barn!', 'Clack clack! Here comes the stork!'],
+      'walk': ['Whee! The stork is taking us to the next barn!', 'Hold on tight! Off we swing!',
+        'Off we swing to a new barn!', 'Come on, {child}! Next barn!', 'Clack clack! Here comes the stork!'],
+      'hint': ['Psst! Look at the glowing doors!', 'Here is a clue! Peek at these two!', 'Toto will help! Look here!',
+        'Look! These doors are wiggling!', 'Try the sparkly doors!'],
+      'idle': ['Tap a door to open it!', 'Want to play? Tap a door!', 'Toto is waiting! Your turn!',
+        'The little doors are waiting for you!', 'Let’s find a pair! Tap one!', 'I am here, {child}! Let’s play!'],
 
       'talk.intro': 'Talk time! Toto has a question.',
       'talk.colors': 'What colour is this {thing}?',
@@ -505,7 +492,7 @@
       'talk.shapes': 'What shape is this?',
       'talk.count': 'How many dots?',
       'talk.animals': 'Where is the {animal}?',
-      'talk.animalsAny': 'Which arctic friend is this?',
+      'talk.animalsAny': 'Which farm friend is this?',
       'talk.homes': 'Where does the {animal} live?',
       'talk.homesAny': 'Which home is this?',
       'talk.letters': 'Which letter is this?',
@@ -519,20 +506,20 @@
       'talk.wrong': 'It is {answer}! Good try!',
       'talk.wrong.a': 'It is a {answer}! Good try!',
       'talk.wrong.animal': 'It is the {answer}! Good try!',
-      'talk.wrong.home': 'The {friend} lives {where}! Good try!',
+      'talk.wrong.home': 'The {friend} {where}! Good try!',
       'talk.wrong.size': 'It is {answer}! Good try!',
       'talk.wrong.letter': 'It is the letter {letter}! Good try!',
       'talk.wrong.number': 'It is {answer}! Good try!',
 
       'session.done': ['You did it all! {stars} stars! Hooray!', 'Amazing, {child}! {stars} stars!',
-        'The whole ice wall is sparkling! {stars} stars!']
+        'The whole farm is cheering! {stars} stars!']
     },
     vi: {
-      'ui.title': 'Mèo Toto Tìm Đôi Quả Cầu Tuyết',
-      'ui.logo1': 'Mèo Toto',
-      'ui.logo2': 'Tìm Đôi Quả Cầu Tuyết',
-      'ui.subtitle': 'Cùng mèo Toto đến xứ tuyết, tìm hai quả cầu tuyết giống nhau nhé!',
-      'ui.tagline': 'Cùng mèo Toto đến xứ tuyết, tìm hai quả cầu tuyết giống nhau nhé!',
+      'ui.title': 'Voi Toto Tìm Đôi Cửa Nhà Kho',
+      'ui.logo1': 'Voi Toto',
+      'ui.logo2': 'Tìm Đôi Cửa Nhà Kho',
+      'ui.subtitle': 'Cùng voi Toto ra nông trại, tìm hai cánh cửa giống nhau nhé!',
+      'ui.tagline': 'Cùng voi Toto ra nông trại, tìm hai cánh cửa giống nhau nhé!',
       'ui.play': 'Chơi',
       'ui.playAgain': 'Chơi lại',
       'ui.home': 'Trang chủ',
@@ -554,8 +541,8 @@
       'ui.stars': 'Ngôi sao',
       'ui.chapter': 'Chương {n}',
       'ui.allDone': 'Hoàn thành! {stars} ngôi sao',
-      'ui.welcome': ['Chào bé {child}! Mình là mèo Toto. Mình cùng tìm đôi quả cầu tuyết nhé!',
-        'Chào bé! Mình là mèo Toto. Mình cùng tìm đôi quả cầu tuyết nhé!'],
+      'ui.welcome': ['Chào bé {child}! Mình là voi Toto. Mình cùng tìm đôi cánh cửa nhé!',
+        'Chào bé! Mình là voi Toto. Mình cùng tìm đôi cánh cửa nhé!'],
       'ui.micUnsupported': 'Máy này chưa nghe được giọng nói. Bé chạm vào hình nhé!',
       'ui.micDenied': 'Micrô đang tắt. Bé chạm vào hình nhé!',
       'ui.voiceMissing': 'Mẹo cho bố mẹ: thêm giọng tiếng Việt trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.',
@@ -565,16 +552,16 @@
       'ui.skip': 'Bỏ qua',
       'ui.langName.en': 'English',
       'ui.langName.vi': 'Tiếng Việt',
-      'ui.board': 'Bức tường băng',
-      'ui.card': 'Quả cầu tuyết',
+      'ui.board': 'Nhà kho',
+      'ui.card': 'Cánh cửa',
       'ui.helper': 'Toto',
 
       'topic.colors': 'Cặp màu sắc',
       'topic.size': 'To và nhỏ',
       'topic.shapes': 'Cặp hình khối',
       'topic.count': 'Đếm chấm tròn',
-      'topic.animals': 'Bạn ở xứ tuyết',
-      'topic.homes': 'Nhà của các bạn xứ tuyết',
+      'topic.animals': 'Bạn ở nông trại',
+      'topic.homes': 'Nhà của các bạn nông trại',
       'topic.letters': 'Cặp chữ cái',
       'topic.lower': 'Chữ hoa, chữ thường',
       'topic.initial': 'Chữ cái đầu tiên',
@@ -582,18 +569,18 @@
       'topic.sub': 'Phép trừ',
       'topic.oddeven': 'Số chẵn, số lẻ',
 
-      'weather.0': ['Trời nắng đẹp trên xứ tuyết!', 'Chào ông mặt trời! Tuyết lấp lánh nè!'],
-      'weather.1': ['Vù vù! Gió thổi tuyết bay!', 'Gió lộng quá! Tuyết bay vù vù nè!'],
-      'weather.2': ['Tí tách, tí tách, mưa rồi!', 'Mưa rơi lộp độp trên băng nè!'],
-      'weather.3': ['Nhìn kìa, cầu vồng trên băng!', 'Chào cầu vồng! Nhiều màu đẹp quá!'],
+      'weather.0': ['Trời nắng đẹp ở nông trại!', 'Chào ông mặt trời! Cánh đồng sáng rực nè!'],
+      'weather.1': ['Vù vù! Gió thổi rơm bay!', 'Gió lộng quá! Rơm bay vù vù nè!'],
+      'weather.2': ['Tí tách, tí tách, mưa rồi!', 'Mưa rơi lộp độp trên mái nhà kho nè!'],
+      'weather.3': ['Nhìn kìa, cầu vồng trên nông trại!', 'Chào cầu vồng! Nhiều màu đẹp quá!'],
 
-      'p.any': ['Bé ơi, tìm hai quả cầu tuyết giống nhau nhé!', 'Hai quả cầu tuyết nào giống nhau nhỉ?',
+      'p.any': ['Bé ơi, tìm hai cánh cửa giống nhau nhé!', 'Hai cánh cửa nào giống nhau nhỉ?',
         'Mình cùng tìm các đôi giống nhau nào!'],
-      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai quả cầu tuyết cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
+      'p.colors': ['Bé ơi, tìm hai đồ vật cùng màu nhé!', 'Bé tìm hai cánh cửa cùng màu nhé!', 'Màu nào đi cùng màu nào nhỉ?'],
       'p.size': ['Bé ơi, tìm bạn to và bạn nhỏ nhé!', 'Bé ghép bạn to với bạn nhỏ nhé!', 'Bạn to tìm bạn nhỏ nào!'],
-      'p.shapes': ['Bé ơi, tìm hai quả cầu tuyết cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
+      'p.shapes': ['Bé ơi, tìm hai cánh cửa cùng hình nhé!', 'Bé tìm hai hình giống nhau nhé!', 'Hình nào đi cùng hình nào nhỉ?'],
       'p.count': ['Bé ơi, ghép số với chấm tròn nhé!', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Số nào đi với các chấm tròn nhỉ?'],
-      'p.animals': ['Bé ơi, tìm hai bạn xứ tuyết giống nhau nhé!', 'Bé tìm các bạn sinh đôi nhé!', 'Bạn nào giống bạn nào nhỉ?'],
+      'p.animals': ['Bé ơi, tìm hai bạn nông trại giống nhau nhé!', 'Bé tìm các bạn sinh đôi nhé!', 'Bạn nào giống bạn nào nhỉ?'],
       'p.homes': ['Ai sống ở đâu? Bé tìm nhà cho các bạn nhé!', 'Bé ghép mỗi bạn với ngôi nhà của bạn ấy nhé!',
         'Bạn nào cũng có nhà. Mình cùng tìm nhé!'],
       'p.letters': ['Bé ơi, tìm chữ và hình bắt đầu bằng chữ đó nhé!', 'Bé ghép mỗi chữ cái với hình của nó nhé!', 'Hình nào bắt đầu bằng chữ này nhỉ?'],
@@ -603,18 +590,18 @@
       'p.sub': ['Bé ơi, ghép phép trừ với đáp số nhé!', 'Bé bớt đi rồi tìm đáp số nhé!', 'Còn lại mấy nhỉ? Bé tìm đôi nhé!'],
       'p.oddeven': ['Bé ghép số với chấm tròn! Chẵn hay lẻ nhỉ?', 'Bé đếm chấm tròn rồi tìm số nhé!', 'Bé tìm đôi số nhé! Chẵn hay lẻ?'],
 
-      'critter.ptero_baby': ['Áp áp! Một chú hải cẩu con!', 'Nhìn kìa! Hải cẩu con trong lỗ băng nè!'],
-      'critter.ptero_baby.tap': ['Áp áp! Hải cẩu con vỗ tay nè!', 'Bốp bốp! Hải cẩu con vui quá!'],
-      'critter.trike': ['Tưng! Một chú thỏ tuyết!', 'Nhìn kìa! Thỏ tuyết nhảy ngang qua nè!'],
-      'critter.trike.tap': ['Tưng! Thỏ tuyết nhảy cao quá!', 'Hi hi! Thỏ tuyết nhảy tưng tưng!'],
-      'critter.dragonfly': ['Một chú chim cổ rụt nhỏ!', 'Phành phạch! Chim cổ rụt bay đến chào bé nè!'],
-      'critter.dragonfly.tap': ['Ui! Chim cổ rụt lộn vòng nè!', 'Vèo! Chim cổ rụt bay vòng vòng nhanh quá!'],
-      'deal': ['Nhìn kìa, quả cầu tuyết xuất hiện rồi!', 'Bụp, bụp, bụp! Quả cầu tuyết nhô lên rồi!',
-        'Nhô lên nào, quả cầu tuyết ơi!', 'Quả cầu tuyết mới cho bé {child} nè!', 'Từng quả cầu tuyết một, nhô lên nào!'],
-      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình trong quả cầu tuyết nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
+      'critter.ptero_baby': ['Ụt ịt! Chú heo con!', 'Nhìn kìa! Heo con trong đống rơm nè!'],
+      'critter.ptero_baby.tap': ['Ụt ịt! Heo con nhảy lên nè!', 'Hi hi! Heo con vui quá!'],
+      'critter.trike': ['Be be! Chú cừu non!', 'Nhìn kìa! Cừu non nhảy ngang qua nè!'],
+      'critter.trike.tap': ['Tưng! Cừu non nhảy cao quá!', 'Be be! Cừu non nhảy tưng tưng!'],
+      'critter.dragonfly': ['Bọ rùa nhỏ kìa!', 'Vo ve! Bọ rùa bay đến chào bé nè!'],
+      'critter.dragonfly.tap': ['Ui! Bọ rùa lộn vòng nè!', 'Vèo! Bọ rùa bay vòng vòng nhanh quá!'],
+      'deal': ['Nhìn kìa, những cánh cửa nhỏ hiện ra rồi!', 'Bụp, bụp, bụp! Cánh cửa nhỏ nhô lên rồi!',
+        'Nhô lên nào, cánh cửa nhỏ ơi!', 'Cánh cửa mới cho bé {child} nè!', 'Từng cánh cửa một, nhô lên nào!'],
+      'peek': ['Bé nhìn kỹ nhé!', 'Bé nhớ hình sau cánh cửa nhé!', 'Nhìn kỹ nào bé ơi!', 'Ú òa! Bé nhìn kỹ nào!',
         'Bé {child} nhìn kỹ nhé!'],
-      'hide': ['Tuyết bay rồi!', 'Lắc lắc! Tuyết bay mù mịt! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
-        'Vù vù! Hình trốn đâu rồi nhỉ?', 'Tuyết phủ hết rồi! Bé chạm hai quả cầu nhé!'],
+      'hide': ['Cửa đóng lại rồi!', 'Cạch, cạch! Cửa đóng hết rồi! Đến lượt bé nhé!', 'Bé tìm các đôi giống nhau nhé!',
+        'Đóng cửa nào! Hình trốn đâu rồi nhỉ?', 'Cửa đóng hết rồi! Bé chạm hai cánh cửa nhé!'],
 
       'flip.color': ['{name}!', '{name} nè!'],
       'flip.thing': ['{thing} {color}!', '{thing} {color} nè!'],
@@ -634,7 +621,7 @@
       'match.colorMix': ['{A} và {B} — cùng {color}!', 'Cùng {color}! {A} và {B}!'],
       'match.shape': ['Hai {name}! Một đôi rồi!', 'Hai {name} giống nhau! Giỏi quá!'],
       'match.animal': ['Hai {name}! Một đôi rồi!', 'Hai {name} giống nhau! Giỏi quá!'],
-      'match.home': ['{friend} sống {where}!', 'Đúng rồi! {friend} sống {where}!'],
+      'match.home': ['{friend} {where}!', 'Đúng rồi! {friend} {where}!'],
       'match.size': ['{beast} to và {beast} nhỏ! Một đôi rồi!'],
       'match.count': ['Số {num} và {num} {dots}! Đúng một đôi!', '{num} — {counted}! Một đôi rồi!'],
       'match.number': ['Số {num} và số {num}! Một đôi rồi!'],
@@ -644,37 +631,37 @@
       'match.initial': ['{word} bắt đầu bằng chữ {letter}! Một đôi rồi!'],
       'match.math': ['{expr} bằng {num}! Đúng rồi!', 'Đúng rồi! {expr} bằng {num}!'],
       'match.any': ['Một đôi rồi!', 'Giống nhau rồi! Hoan hô!', 'Bé tìm được một đôi!', 'Đúng một đôi rồi!',
-        'Hai quả cầu tuyết giống nhau! Giỏi quá!'],
+        'Hai cánh cửa giống nhau! Giỏi quá!'],
 
       'mismatch.two': ['{A} và {B}. Mình xem lại nhé!', '{A} và {B}. Bé nhớ kỹ nhé!',
         '{A} và {B}! Bé thử tiếp nào!'],
       'mismatch.home': ['{A} và {B}. {animal} sống ở đâu nhỉ?', '{A} và {B}. Mình tìm nhà cho {animal} nhé!'],
-      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai quả cầu tuyết đó nhé!',
-        'Hì, bé thử quả cầu tuyết khác nào!', 'Suýt nữa thôi! Thử tiếp nhé!', 'Không sao đâu, thử lại nhé!',
+      'wrong': ['Mình xem lại nhé!', 'Gần đúng rồi! Thử lại nào!', 'Bé nhớ hai cánh cửa đó nhé!',
+        'Hì, bé thử cánh cửa khác nào!', 'Suýt nữa thôi! Thử tiếp nhé!', 'Không sao đâu, thử lại nhé!',
         'Bé nghĩ thêm chút nữa nhé!'],
-      'miss': ['Bé chạm vào một quả cầu tuyết nhé!', 'Quả cầu tuyết ở trên này nè bé!', 'Bé thử chạm một quả cầu tuyết nào!',
-        'Chạm vào quả cầu cho tuyết lắng xuống nhé!', 'Chạm một quả cầu tuyết nào bé ơi!'],
+      'miss': ['Bé chạm vào một cánh cửa nhé!', 'Cánh cửa ở trên này nè bé!', 'Bé thử chạm một cánh cửa nào!',
+        'Chạm vào cánh cửa cho cửa mở ra nhé!', 'Chạm một cánh cửa nào bé ơi!'],
 
       'reward.star': ['Ngôi sao lấp lánh!', 'Nhìn kìa, một ngôi sao nhỏ!'],
-      'reward.light': ['Quả cầu tuyết sáng lấp lánh rồi!', 'Nhìn kìa, ánh vàng lấp lánh!'],
-      'reward.bloom': ['Nhìn kìa, tinh thể băng nhỏ mọc lên!', 'Xoay xoay! Bông tuyết bay lên rồi!'],
+      'reward.light': ['Cánh cửa sáng lấp lánh rồi!', 'Nhìn kìa, ánh vàng lấp lánh!'],
+      'reward.bloom': ['Nhìn kìa, hoa hướng dương mọc lên!', 'Phấp phới! Bướm bay lên rồi!'],
       'say.countDone': '{num}! {num} {dots}!',
 
       'praise': ['Đúng rồi!', 'Giỏi quá!', 'Tuyệt vời!', 'Hoan hô!', 'Bé giỏi lắm!', 'Chính xác!', 'Đẹp quá!', 'Hay lắm!'],
       'great': ['Bé {child} giỏi quá!', 'Hoan hô bé {child}!', 'Bé tìm được hết các đôi rồi!',
         'Bé tìm giỏi quá!', 'Hoan hô, tìm hết rồi!', 'Bé thông minh quá!'],
-      'cheer': ['Bé tìm được hết rồi!', 'Hoan hô! Cả bức tường băng lấp lánh rồi!', 'Giỏi quá, {child}! Bé tìm được hết rồi!',
-        'Bông tuyết bay đầy trời! Bé tìm hết rồi!', 'Các bạn xứ tuyết reo hò cho bé đó!'],
-      'backflip': ['Toto xoay một vòng thật vui! Ta-đa!', 'Vút! Toto xoay một vòng!', 'Hoan hô! Xoay vòng nè!',
-        'Toto vui quá, xoay một vòng!', 'Bé {child} xem nè! Mèo Toto xoay tròn!'],
-      'swing': ['Vút! Ngỗng tuyết đưa mình sang bức tường băng mới nào!', 'Bám chắc nhé! Mình bay đi nào!',
-        'Mình bay sang bức tường băng mới nhé!', 'Bé {child} ơi, sang bức tường băng mới nào!', 'Quác quác! Bạn ngỗng tuyết tới rồi!'],
-      'walk': ['Vút! Ngỗng tuyết đưa mình sang bức tường băng mới nào!', 'Bám chắc nhé! Mình bay đi nào!',
-        'Mình bay sang bức tường băng mới nhé!', 'Bé {child} ơi, sang bức tường băng mới nào!', 'Quác quác! Bạn ngỗng tuyết tới rồi!'],
-      'hint': ['Nhìn nè! Hai quả cầu tuyết này đang sáng.', 'Bé thử hai quả cầu tuyết lấp lánh nhé!',
-        'Toto gợi ý nè: nhìn hai quả cầu này!', 'Toto giúp bé nhé, nhìn đây!', 'Quả cầu tuyết đang lắc lư đó bé!'],
-      'idle': ['Bé ơi, chạm quả cầu tuyết tiếp nào!', 'Bé chạm vào một quả cầu tuyết nhé!', 'Toto đang chờ bé nè!',
-        'Đến lượt bé rồi đó!', 'Bé {child} ơi, mình chơi tiếp nhé!', 'Các quả cầu tuyết đang chờ bé nè!'],
+      'cheer': ['Bé tìm được hết rồi!', 'Hoan hô! Cả nhà kho reo vui rồi!', 'Giỏi quá, {child}! Bé tìm được hết rồi!',
+        'Pa-oo! Bé tìm hết rồi!', 'Các bạn nông trại reo hò cho bé đó!'],
+      'backflip': ['Toto xoay một vòng thật vui! Ta-đa!', 'Vút! Toto xoay một vòng!', 'Pa-oo! Xoay vòng nè!',
+        'Toto vui quá, xoay một vòng!', 'Bé {child} xem nè! Voi Toto xoay tròn!'],
+      'swing': ['Vút! Cò đưa mình sang nhà kho mới nào!', 'Bám chắc nhé! Mình đu đi nào!',
+        'Mình đu sang nhà kho mới nhé!', 'Bé {child} ơi, sang nhà kho mới nào!', 'Lạch cạch! Bạn cò tới rồi!'],
+      'walk': ['Vút! Cò đưa mình sang nhà kho mới nào!', 'Bám chắc nhé! Mình đu đi nào!',
+        'Mình đu sang nhà kho mới nhé!', 'Bé {child} ơi, sang nhà kho mới nào!', 'Lạch cạch! Bạn cò tới rồi!'],
+      'hint': ['Nhìn nè! Hai cánh cửa này đang sáng.', 'Bé thử hai cánh cửa lấp lánh nhé!',
+        'Toto gợi ý nè: nhìn hai cánh cửa này!', 'Toto giúp bé nhé, nhìn đây!', 'Cánh cửa đang lắc lư đó bé!'],
+      'idle': ['Bé ơi, chạm cánh cửa tiếp nào!', 'Bé chạm vào một cánh cửa nhé!', 'Toto đang chờ bé nè!',
+        'Đến lượt bé rồi đó!', 'Bé {child} ơi, mình chơi tiếp nhé!', 'Các cánh cửa đang chờ bé nè!'],
 
       'talk.intro': 'Giờ trò chuyện! Toto hỏi bé nhé.',
       'talk.colors': '{thing} này màu gì nhỉ?',
@@ -697,13 +684,13 @@
       'talk.wrong': 'Là {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.a': 'Là {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.animal': 'Là {answer} đó! Bé cố gắng lắm!',
-      'talk.wrong.home': '{friend} sống {where} đó! Bé cố gắng lắm!',
+      'talk.wrong.home': '{friend} {where} đó! Bé cố gắng lắm!',
       'talk.wrong.size': 'Bạn này {answer} đó! Bé cố gắng lắm!',
       'talk.wrong.letter': 'Là chữ {letter} đó! Bé cố gắng lắm!',
       'talk.wrong.number': 'Là số {answer} đó! Bé cố gắng lắm!',
 
       'session.done': ['Bé làm xong hết rồi! {stars} ngôi sao! Hoan hô!', 'Bé {child} giỏi quá! {stars} ngôi sao!',
-        'Cả bức tường băng lấp lánh! {stars} ngôi sao!']
+        'Cả nông trại reo vui! {stars} ngôi sao!']
     }
   };
   // required params → fallback key when one is missing (checked AFTER derived params are filled in)
@@ -810,7 +797,7 @@
     for (var i = 0; i < parts.length; i++) { var b = animalOf(parts[i]); if (b) return b; }
     return null;
   }
-  // colour + thing from 'red', 'red:kite', 'kite_red', {value:'red', obj:'mitten'} → {color, thing}
+  // colour + thing from 'red', 'red:kite', 'kite_red', {value:'red', obj:'tractor'} → {color, thing}
   function colorThing(value, obj) {
     var out = { color: null, thing: thingOf(obj) };
     if (value && typeof value === 'object') {
@@ -827,11 +814,11 @@
     }
     return out;
   }
-  function homePhrase(lang, h) {                  // "an ice cave" / "the sea" / "a nest"; vi "hang băng"
+  function homePhrase(lang, h) {                  // "the barn" / "the mud puddle" / "a kennel"; vi "chuồng bò"
     if (lang === 'vi') return NAMES.vi.home[h];
     return HOME_PHRASE_EN[h] || anFix('a ' + NAMES.en.home[h]);
   }
-  function thingPhrase(lang, thing, color) {      // "a red mitten" / "chiếc găng tay màu đỏ"; no colour: "a kite" / "con diều"
+  function thingPhrase(lang, thing, color) {      // "a red tractor" / "chiếc máy cày màu đỏ"; no colour: "a kite" / "con diều"
     if (lang === 'vi') return NAMES.vi.thing[thing] + (color ? ' ' + NAMES.vi.color[color] : '');
     return anFix('a ' + (color ? NAMES.en.color[color] + ' ' : '') + NAMES.en.thing[thing]);
   }
@@ -1043,7 +1030,7 @@
       if (!wh && fa) wh = HOME_OF[fa];
       if (wh) p.where = WHERE[lang][wh];
     }
-    // {thing} from {obj} (colour talk: "What colour is this mitten?")
+    // {thing} from {obj} (colour talk: "What colour is this tractor?")
     if (!present(p.thing) && present(p.obj) && thingOf(rawVal(p.obj))) p.thing = rawVal(p.obj);
     if (present(p.thing) && typeof p.thing !== 'object' && !thingOf(p.thing) && !/\s/.test(String(p.thing))) delete p.thing;
     // {letter} / {lower}
@@ -1149,20 +1136,22 @@
   I18N.raw = function (lang, key) { return STR[L(lang)][key]; };
   I18N.setChild = function (nm) { I18N.child = nm ? String(nm).trim().slice(0, 24) : ''; };
   I18N.TOPICS = TOPICS.slice();
-  I18N.ARCTIC = ARCTIC.slice();           // this game's arctic friends (topics animals / size / homes)
-  I18N.ARCTIC_HOMES = ARCTIC_HOMES;       // bear → cave …
-  I18N.ARCTIC_HOME_LIST = ARCTIC.map(function (a) { return ARCTIC_HOMES[a]; });
-  I18N.ARCTIC_THINGS = ARCTIC_THINGS.slice();   // this game's colour things
-  // old names (kept for older callers): the same lists
-  I18N.JUNGLE = I18N.ARCTIC; I18N.JUNGLE_HOMES = ARCTIC_HOMES; I18N.JUNGLE_THINGS = I18N.ARCTIC_THINGS;
-  I18N.SEA = I18N.ARCTIC; I18N.SEA_HOMES = ARCTIC_HOMES; I18N.SEA_THINGS = I18N.ARCTIC_THINGS;
+  I18N.FARM = FARM.slice();               // this game's farm friends (topics animals / size / homes)
+  I18N.FARM_HOMES = FARM_HOMES;           // cow → barn …
+  I18N.FARM_HOME_LIST = FARM.map(function (a) { return FARM_HOMES[a]; });
+  I18N.FARM_THINGS = FARM_THINGS.slice(); // this game's colour things
+  // old names (kept for older callers, DESIGN §5): the same lists
+  I18N.ARCTIC = I18N.FARM; I18N.ARCTIC_HOMES = FARM_HOMES; I18N.ARCTIC_HOME_LIST = I18N.FARM_HOME_LIST;
+  I18N.ARCTIC_THINGS = I18N.FARM_THINGS;
+  I18N.JUNGLE = I18N.FARM; I18N.JUNGLE_HOMES = FARM_HOMES; I18N.JUNGLE_THINGS = I18N.FARM_THINGS;
+  I18N.SEA = I18N.FARM; I18N.SEA_HOMES = FARM_HOMES; I18N.SEA_THINGS = I18N.FARM_THINGS;
   I18N.LAND_ANIMALS = LAND_ANIMALS.slice();
   I18N.LAND_HOME_OF = LAND_HOME_OF;
-  I18N.ANIMALS = ANIMALS.slice();         // every nameable animal (land + arctic)
-  I18N.HOMES = HOMES.slice();             // every nameable home (land + arctic, each once)
-  I18N.HOME_OF = HOME_OF;                 // arctic home wins (fish → frozen lake)
-  I18N.ANIMAL_OF_HOME = ANIMAL_OF;        // arctic friend wins (cave → bear, nest → bird)
-  I18N.THINGS = THINGS.slice();           // every nameable colour thing (arctic + older)
+  I18N.ANIMALS = ANIMALS.slice();         // every nameable animal (land + farm)
+  I18N.HOMES = HOMES.slice();             // every nameable home (land + farm, each once)
+  I18N.HOME_OF = HOME_OF;                 // farm home wins (cow → barn, pig → mud)
+  I18N.ANIMAL_OF_HOME = ANIMAL_OF;        // farm friend wins (barn → cow, coop → hen)
+  I18N.THINGS = THINGS.slice();           // every nameable colour thing (farm + older)
   I18N.CRITTERS = CRITTERS.slice();
   I18N.NAME_KINDS = NAME_KINDS.slice();
   I18N.PARAMS = NEEDS;           // required params per key (for tests)
@@ -1170,7 +1159,7 @@
   I18N.LETTER_VI = LETTER_VI;
   I18N.WORD_LIST = WORD_LIST;
 
-  // ---------------------------------------------------------------- snow globes (internal: cards) → meaning
+  // ---------------------------------------------------------------- doors (internal: cards) → meaning
   // sem = { k: 'color'|'shape'|'animal'|'home'|'dots'|'number'|'letter'|'expr'|'word'|'parity'|null, … }
   function semOf(kind, value, face, ctx, size) {
     face = (face && typeof face === 'object') ? face : {};
@@ -1298,7 +1287,7 @@
   function ctxOf(ev, lang) {
     return { topic: ev.topic || (ev.round && ev.round.topic) || null, parity: ev.parity, animal: ev.animal, lang: lang };
   }
-  // the two globes of a match / mismatch event, as sems (0, 1 or 2 entries)
+  // the two doors of a match / mismatch event, as sems (0, 1 or 2 entries)
   function twoCards(ev, lang) {
     var ctx = ctxOf(ev, lang), out = [];
     var A = null, B = null;
@@ -1314,7 +1303,7 @@
     return out;
   }
 
-  // "a red mitten" / "chiếc găng tay màu đỏ", "three dots" / "ba chấm tròn", "a kennel" / "nhà chó", "letter B" / "chữ B" …
+  // "a red tractor" / "chiếc máy cày màu đỏ", "three dots" / "ba chấm tròn", "a kennel" / "nhà của cún", "letter B" / "chữ B" …
   function phrase(lang, s) {
     var vi = lang === 'vi';
     switch (s.k) {
@@ -1359,7 +1348,7 @@
     return capFirst(head + ' ' + dotWord(lang, n) + '!');
   }
 
-  // The picture in the snow globe that cleared: `flip` and `tap` events { nameKind, nameValue, face, topic? }
+  // The picture behind the door that opened: `flip` and `tap` events { nameKind, nameValue, face, topic? }
   I18N.sayFlip = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
@@ -1412,7 +1401,7 @@
     var n = dots ? dots.n : numb ? numb.n : null;
     var odd = topic === 'oddeven' || (dots && dots.parity) || (numb && numb.parity) || par ||
       ev.parity === 'odd' || ev.parity === 'even';
-    // homes: "The polar bear lives in an ice cave!" / "Gấu trắng sống trong hang băng!"
+    // homes: "The cow lives in the barn!" / "Bò sống trong chuồng bò!"
     var evHome = homeOf(rawVal(ev.home)), evAnimal = animalOf(rawVal(ev.animal));
     if (home || evHome || (topic === 'homes' && (animal || evAnimal))) {
       var hh = (home && home.home) || evHome;
@@ -1472,14 +1461,14 @@
     return I18N.t(lang, 'match.any', null, rng);
   };
 
-  // `mismatch` event: "A red sled and a blue kite. Let's look again!" — names both globes, never negative.
+  // `mismatch` event: "A red tractor and a blue kite. Let's look again!" — names both doors, never negative.
   I18N.sayMismatch = function (lang, ev, rng) {
     lang = L(lang);
     ev = (ev && typeof ev === 'object') ? ev : {};
     var cs = twoCards(ev, lang);
     if (cs.length < 2) return I18N.t(lang, 'wrong', null, rng);
     var s0 = cs[0], s1 = cs[1];
-    // two colour things: leave out what they share ("A mitten and a kite." when both are red;
+    // two colour things: leave out what they share ("A bucket and a kite." when both are red;
     // "A red kite and a blue kite." keeps the colours, which are the point)
     if (s0.k === 'color' && s1.k === 'color' && s0.thing && s1.thing && s0.color && s0.color === s1.color && s0.thing !== s1.thing) {
       s0 = { k: 'color', thing: s0.thing, color: null }; s1 = { k: 'color', thing: s1.thing, color: null };
@@ -1518,7 +1507,7 @@
     return I18N.t(lang, 'say.countDone', { n: c }, rng);
   };
 
-  // Back-compat aliases for Kitten-style callers: a `correct` → the globe's picture; a `wrong` → the mismatch line.
+  // Back-compat aliases for older callers: a `correct` → the door's picture; a `wrong` → the mismatch line.
   I18N.sayCorrect = function (lang, ev, rng) { return I18N.sayFlip(lang, ev, rng); };
   I18N.sayWrong = function (lang, ev, rng) { return I18N.sayMismatch(lang, ev, rng); };
 
@@ -1562,11 +1551,13 @@
       s = s.replace(/\bTa-da\b/g, 'Ta da').replace(/\bBrrr\b/g, 'Brr')
         .replace(/\b([Tt])weet-tweet\b/g, '$1weet tweet')                   // two words, not "tweet minus tweet"
         .replace(/\b([Pp])itter-patter\b/g, '$1itter patter')             // rain weather
-        .replace(/\bLoop-de-loop\b/g, 'Loop de loop');                     // puffin
+        .replace(/\bLoop-de-loop\b/g, 'Loop de loop')                      // ladybird
+        .replace(/\bPa-oo\b/g, 'Pa oo');                                  // Toto's trumpet
     } else {
       s = s.replace(RE_VI_LETTER, function (m, w, ch) { return w + ' ' + (LETTER_VI[ch.toUpperCase()] || ch.toLowerCase()); });
       s = s.replace(/(\d)\s*\+\s*(\d)/g, '$1 cộng $2').replace(/(\d)\s*[−\-]\s*(\d)/g, '$1 trừ $2')
-        .replace(/\s=\s/g, ' bằng ').replace(/Líu-lo/g, 'Líu lo').replace(/Ta-đa/g, 'Ta đa');
+        .replace(/\s=\s/g, ' bằng ').replace(/Líu-lo/g, 'Líu lo').replace(/Ta-đa/g, 'Ta đa')
+        .replace(/Pa-oo/g, 'Pa ù');                                       // Toto's trumpet, read as a vi syllable
     }
     return s.replace(/\s{2,}/g, ' ').replace(/,\s*([!?.])/g, '$1').trim();
   };
