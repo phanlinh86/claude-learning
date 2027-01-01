@@ -1,4 +1,4 @@
-// Visual QA capture for Toto's Candy Cards (qa.js, built on capture.js's open()/geom()) (report-only: never changes game code).
+// Visual QA capture for Toto's Barn Doors (qa.js, built on capture.js's open()/geom()) (report-only: never changes game code).
 //   node tests/visual/capture.js [section ...]   sections: screens moods critters talk notch   (default: all)
 // Output: tests/out/visual/<section>/*.png + geometry.jsonl (CSS-px rects of leaves / bubble / HUD / Bao + overlap checks).
 // The world is frozen by swapping world.update for a no-op (the renderer and main's event handling keep running);

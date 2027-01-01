@@ -570,7 +570,7 @@
         // the pterosaur hovers right above Bao, just below the language pills (≈ 84 CSS px tall, top-left corner)
         const css = Math.min(this.canvas.clientWidth || W, this.canvas.clientHeight || H) || H;
         const pillsBottom = L.ins.top + 84 * Math.min(H, W) / css;
-        const ay = pillsBottom + 112, topY = Math.max(H * 0.37, ay + 46);
+        const ay = pillsBottom + 132, topY = Math.max(H * 0.37, ay + 46);
         const hgt = Math.max(240, Math.min(H * 0.5, 380, L.groundY + 30 - topY)), sw = hgt * 320 / 480;
         const gx = L.ins.left + W * 0.03 + sw / 2;
         this._hangingBao(gx, topY, hgt, this.time, gx - sw * 0.38 + 26, ay);

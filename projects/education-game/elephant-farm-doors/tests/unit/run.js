@@ -180,7 +180,7 @@ test('content: palette, farm friends + their homes (DESIGN §5; FD.ARCTIC* / FD.
   assert.deepStrictEqual(FD.AGE_POOLS[5], ['shapes', 'count', 'letters', 'homes', 'animals', 'colors']);
   assert.deepStrictEqual(FD.AGE_POOLS[6], ['lower', 'initial', 'add', 'count', 'shapes'], 'age 6: no letters (= the age-5 twin of initial)');
   assert.deepStrictEqual(FD.Content.SAFE_SETS3.map(x => x.join()).sort(), ['blue,yellow,green', 'red,blue,yellow', 'red,yellow,purple', 'yellow,green,purple'].sort());
-  assert.strictEqual(CFG.thirdTapAfter, 1.25, 'playtest P2');
+  assert.strictEqual(CFG.thirdTapAfter, 1.45, 'playtest 2027-01-01 (was 1.25)');
   for (const a of AGES) if (FD.AGE_POOLS[a].includes('homes')) assert.strictEqual(CFG.pairsByAge[a][0], 2, 'homes warm-up 2 pairs in the game');
   for (const l of LANGS) for (const w of FD.WORDS[l]) { assert.ok(FD.ANIMALS.includes(w.animal)); assert.strictEqual(w.sprite, 'animal_' + w.animal);
     assert.strictEqual(w.word[0].toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC'), w.initial, w.word); }
@@ -1654,7 +1654,7 @@ test('weather: the farm in four weathers (NAMES sunny, breezy, rain, rainbow) �
 test('weather: particles per weather (sunny floating glint motes + slow petals; breezy straw strands + tumbling leaves + petals on the wind; rain streaks + drips from the eaves + splash rings; rainbow glints + last drops + air sparkles + petals), hay-dust puff (dust, #F3E2B8 + straw bits), straw + sparkle spray (bubbles / pollen / glitter / straw), petals, splash bursts, cap 140, no birds, deterministic, resize', () => {
   const kinds = [];
   const counts = m => { const w = new FD.Weather({ width: 1280, height: 720, seed: 2 }); w.setWeather(m, { instant: true }); const c = {}; w.particles.forEach(p => { const k = p.kind + ':' + p.sprite; c[k] = (c[k] || 0) + 1; }); return c; };
-  assert.deepStrictEqual(counts(0), { 'glint:glint': 10, 'petal:petal': 6 }); assert.deepStrictEqual(counts(1), { 'straw:straw': 18, 'leaf:leaf': 10, 'petal:petal': 6 });
+  assert.deepStrictEqual(counts(0), { 'glint:glint': 10, 'petal:petal': 6 }); assert.deepStrictEqual(counts(1), { 'straw:straw': 19, 'leaf:leaf': 10, 'petal:petal': 6 });
   const c2 = counts(2); assert.ok(c2['rain:rain'] >= 60 && c2['rain:rain'] <= 80 && c2['drip:drip'] === 8 && Object.keys(c2).length === 2, 'rain ' + JSON.stringify(c2));
   assert.deepStrictEqual(counts(3), { 'glint:glint': 12, 'drip:drip': 6, 'glint:sparkle': 8, 'petal:petal': 4 });
   assert.deepStrictEqual(FD.Weather.SPRITES.slice().sort(), ['confetti_a', 'confetti_b', 'dot', 'drip', 'glint', 'leaf', 'petal', 'puff', 'rain', 'ring', 'sparkle', 'star', 'straw'].sort());

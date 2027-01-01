@@ -46,7 +46,7 @@
     chapterTimeLimit: 75,      // s since the chapter began: after ≥ chapterMinRounds rounds go to Talk time once exceeded (skill rule)
     chapterMinRounds: 3,
     sessionSoftLimit: 330,     // s since newSession: after it, a chapter may go to Talk time after sessionMinRounds (keeps slow children ≤ 8 min; playtest P2-1)
-    sessionMinRounds: 2,
+    sessionMinRounds: 1,       // playtest 2027-01-01: 2 → 1 (slow 3-year-old p90 458 → 416 s, typical kids unchanged)
     introTime: 2.5,            // chapter banner + weather line + the 2.5 s weather crossfade
     matchCelebrate: 0.7,       // s after the LAST pair's check → the tree cheers
     cheerTime: 1.2,            // 'cheer' phase — the stones hop in a wave, sparkles, Bao somersaults
@@ -87,6 +87,7 @@
     bubbleHPort: 124, bubbleGapPort: 24,
     hudW: 160, hudH: 96,
     boardTopGap: 24,           // board (dig site incl. its top pad) starts 24 px below the bubble
+    boardTopGapPort: 78,       // portrait (visual QA 2027-01-01 P2): the barn roof band (0.30·cw) + vane stay below the bubble
     boardGroundGap: 14,        // stones end ≥ 14 px above groundY
     boardBaoGapLand: 130,     // landscape: board x ≥ bao.x + 130 (stones ≥ pad further right of baoRect)
     boardSide: 24,
@@ -108,7 +109,7 @@
                                // 393×852 iPhone); the open lid (+0.07·h above the box) and the 0.05·h hop fit in the pad / gaps
     hitPad: 10,
     sameTapHint: 3,
-    thirdTapAfter: 1.25,       // playtest P2: even the fastest third tap leaves both pictures readable ≥ 1.4 s (≈ 0.2 s to open + 1.25)
+    thirdTapAfter: 1.45,       // playtest 2027-01-01: 1.25 → 1.45 (toddler mistakes with < 1.5 s of both pictures 4–9 % → ≈ 1 %); playtest P2: even the fastest third tap leaves both pictures readable ≥ 1.4 s (≈ 0.2 s to open + 1.25)
     yellowBaoGap: 40,
 
     // ---- the settle (DESIGN §1.1). open 0 closed globe … 1 fully open globe (≤ cfg.openMax 1.12 while it overshoots)
@@ -301,7 +302,7 @@
       ? { x: bx, y: ins.top + cfg.hudH + cfg.bubbleGapPort, w: Math.min(cfg.bubbleMaxW, W - bx - ins.right - cfg.bubbleX), h: cfg.bubbleHPort }
       : { x: bx, y: ins.top + cfg.bubbleY, w: Math.min(cfg.bubbleMaxW, W - bx - ins.right - cfg.bubbleRightGap), h: cfg.bubbleH };
     var hud = { x: W - ins.right - cfg.hudW, y: 0, w: cfg.hudW + ins.right, h: ins.top + cfg.hudH };
-    var top = bubble.y + bubble.h + cfg.boardTopGap, bottom = groundY - cfg.boardGroundGap, boards;
+    var top = bubble.y + bubble.h + (portrait && cfg.boardTopGapPort != null ? cfg.boardTopGapPort : cfg.boardTopGap), bottom = groundY - cfg.boardGroundGap, boards;
     if (!portrait) {
       var lx = bao.x + cfg.boardBaoGapLand;
       boards = [{ x: lx, y: top, w: W - ins.right - cfg.boardSide - lx, h: bottom - top }];
@@ -1307,11 +1308,12 @@
     var n = Math.max(1, Math.floor((B.w - sz) / (0.75 * sz)));
     for (var i = 0; i <= n; i++) { var x = B.x + sz / 2 + (B.w - sz) * (n ? i / n : 0.5); if (clear(x, B.y)) out.push({ row: -1, x: x, y: B.y }); }
     if (out.length) return out;
-    var step = 0.5 * sz, cx = B.x + B.w / 2, water = [];
-    for (var y = L.ins.top + sz; y <= L.groundY + 1e-9; y += step)
-      for (var xx = L.ins.left + sz / 2; xx <= L.W - L.ins.right - sz / 2 + 1e-9; xx += step) if (clear(xx, y)) water.push({ row: -2, x: xx, y: y, d: Math.abs(y - B.y) + 0.25 * Math.abs(xx - cx) });
-    water.sort(function (p, q) { return p.d - q.d || p.x - q.x; });
-    if (water.length) return water.slice(0, 12).map(function (p) { return { row: -2, x: p.x, y: p.y }; });
+    var step = 0.5 * sz;
+    // (farm, visual QA P1: no hovering spots in the air any more — a piglet must stand on something) the grass line in front
+    // of the barn at groundY (row −2), then just below it (row −3)
+    var grass = [];
+    for (var xx = L.ins.left + sz / 2; xx <= L.W - L.ins.right - sz / 2 + 1e-9; xx += step) if (clear(xx, L.groundY)) grass.push({ row: -2, x: xx, y: L.groundY });
+    if (grass.length) return grass;
     // no room above / beside the globes (e.g. iPad portrait, 10 globes, a tall HUD + bubble keep-out): the little frog sits on
     // the mossy ground in front of the tree, below every globe (row −3)
     var gy = Math.min(L.H - L.ins.bottom - 2, L.groundY + 0.92 * sz), ground = [];

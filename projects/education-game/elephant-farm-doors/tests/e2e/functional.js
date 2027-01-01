@@ -1,7 +1,7 @@
-// Functional QA suite for Toto's Snow Globes (re-theme of Bin's Jungle Blooms) — REAL touch input on iPhone/iPad-sized mobile contexts.
+// Functional QA suite for Toto's Barn Doors (farm re-skin of Yuki's Snow Globes) — REAL touch input on iPhone/iPad-sized mobile contexts.
 //   node tests/e2e/functional.js                    (all groups)
 //   node tests/e2e/functional.js pair mismatch      (only some groups)
-// Groups: boot lang gate settings flags volume phases bloom sprout dealrotate pair visual tapdrop mismatch third hint tapopen ground bao critter talk talkhomes pause rotate assets theme shake rainbow bot
+// Groups: boot lang gate settings flags volume phases bloom sprout dealrotate pair visual tapdrop mismatch third hint tapopen ground bao count critter talk talkhomes pause rotate assets theme shake rainbow bot
 //   (old names 'hinge' = bloom, 'sink' = sprout, 'sand' = ground are still accepted)
 // Prints PASS/FAIL per check + a summary table, writes tests/out/functional/results.json (+ screenshots on failure),
 // exits 1 on any FAIL. Env: GW_GAME_ROOT=<dir> tests another build of game/.
@@ -39,17 +39,20 @@ function badText(s) {
   if (/[{}]/.test(s)) return 'brace';
   if (/\bundefined\b|\bNaN\b|\bnull\b|\[object/.test(s)) return 'undefined/NaN/null';
   if (/\b(p|ui|topic|talk|say|session|chapter|weather|name|match|mismatch|flip|critter|walk|peek|hide|cheer)\.[a-zA-Z]/.test(s)) return 'raw i18n key';
-  if (/\bGigi\b|giraffe|\bwindows?\b|shutter|cửa sổ|\bHươu\b|\bDee\b/i.test(s)) return 'leftover from Gigi';   // umbrella is a colour thing now (DESIGN §5)
+  if (/\bGigi\b|giraffe|\bHươu\b|\bDee\b/i.test(s)) return 'leftover from Gigi';   // "window (sill)" is fine for the barn (DESIGN §1)
   if (/\bLolo\b|Lô Lô|toucan/i.test(s)) return 'leftover from Lolo';   // the jungle words are banned via THEME_RE (DESIGN header)
   const tw = themeWord(s); if (tw) return 'forbidden word (DESIGN header): ' + tw;
   return null;
 }
-// Toto QA (DESIGN.md header): user-visible / spoken text must never say Bin, turtle, jungle, flower, bud, bloom, petal, pollen, hornbill,
-// liana, vine, monkey, parrot, tiger, frog, gecko, hummingbird, fern, butterfly, hedgehog, clam, reef, coral, manta, pearl, diving, helmet,
-// card, candy, dino, valley, spring, summer, autumn, winter, season — EN whole words (+ plurals) and their Vietnamese forms, plus older
-// fork leftovers (Suri, Kiki, Popo, lollipop, cookie, rocket, …). "sea", "tree" and "penguin" are allowed now (arctic friends / homes).
+// Toto's Barn Doors QA (DESIGN.md header): user-visible / spoken text must never say Yuki, kitten, globe, snow globe, snow, frost, ice,
+// icy, icicle, iceberg, igloo, arctic, polar, penguin, whale, seal, hare, puffin, goose, scarf, beanie, mitten, sled, Bin, turtle, jungle,
+// bud, bloom, petal, pollen, hornbill, liana, monkey, parrot, tiger, gecko, hummingbird, fern, hedgehog, clam, reef, coral, manta, pearl,
+// card, candy, dino, valley, spring, summer, autumn, winter, season — EN whole words (+ plurals) and the Vietnamese forms of VOICE.md
+// (tuyết, băng, quả cầu, găng tay, ngỗng, mèo con, hải cẩu, cánh cụt, cá voi, gấu trắng, bắc cực, khăn quàng, mũ len, xe trượt, …,
+// rùa (but "bọ rùa" = ladybird is fine), rừng, nụ, nở, cánh hoa, phấn hoa, …, mùa), plus older fork leftovers (Suri, Kiki, Popo, vine,
+// frog, dragonfly, pterosaur, …). ALLOWED now: flower / hoa, sunflower, butterfly / bướm, tree, farm, elephant, "chữ hoa", a bare "mèo".
 // Whole words, Unicode-aware.
-const THEME_RE = /(?<!\p{L})(Bin|turtles?|jungles?|flowers?|buds?|blooms?|blooming|petals?|pollen|hornbills?|lianas?|vines?|monkeys?|parrots?|tigers?|frogs?|geckos?|hummingbirds?|ferns?|butterfl(?:y|ies)|hedgehogs?|clams?|reefs?|corals?|mantas?|pearls?|diving|divers?|helmets?|cards?|cand(?:y|ies)|dinos?(?:aurs?)?|valleys?|spring|summer|autumn|winter|seasons?|Suri|Su Ri|Kiki|Ki Ki|Popo|Pô Pô|lollipops?|cookies?|rockets?|planets?|octopus(?:es)?|crabs?|seahorses?|starfish|dragonfl(?:y|ies)|pterosaurs?|astronauts?|Rùa|con rùa|rừng|rừng rậm|(?<!chữ |in )hoa|nụ hoa|cánh hoa|phấn hoa|chim mỏ sừng|dây leo|dây rừng|khỉ|vẹt|hổ|ếch|tắc kè|chim ruồi|dương xỉ|bươm bướm|con bướm|bướm|nhím|vỏ sò|sò|rạn san hô|san hô|cá đuối|ngọc trai|lặn|mũ lặn|thẻ|kẹo|khủng long|thung lũng|mùa xuân|mùa hè|mùa hạ|mùa thu|mùa đông|mùa)(?!\p{L})/iu;
+const THEME_RE = /(?<!\p{L})(Yuki|kittens?|globes?|snow(?:y|flakes?)?|frost(?:y)?|ice|icy|icicles?|icebergs?|igloos?|arctic|polar|penguins?|whales?|seals?|hares?|puffins?|goose|geese|scarf|scarves|beanies?|mittens?|sleds?|sledges?|Bin|turtles?|jungles?|buds?|blooms?|blooming|bloomed|petals?|pollen|hornbills?|lianas?|vines?|monkeys?|parrots?|tigers?|frogs?|geckos?|hummingbirds?|ferns?|hedgehogs?|clams?|reefs?|corals?|mantas?|pearls?|diving|divers?|helmets?|cards?|cand(?:y|ies)|dinos?(?:aurs?)?|valleys?|spring|summer|autumn|winter|seasons?|Suri|Su Ri|Kiki|Ki Ki|Popo|Pô Pô|lollipops?|cookies?|rockets?|planets?|octopus(?:es)?|crabs?|seahorses?|starfish|dragonfl(?:y|ies)|pterosaurs?|astronauts?|tuyết|băng|quả cầu|găng tay|ngỗng|mèo con|mèo Toto|hải cẩu|cánh cụt|cá voi|gấu trắng|bắc cực|xứ lạnh|khăn quàng|mũ len|xe trượt|chim cổ rụt|(?<!bọ )rùa|rừng|rừng rậm|nụ|nở|nụ hoa|cánh hoa|phấn hoa|chim mỏ sừng|dây leo|dây rừng|khỉ|vẹt|hổ|ếch|tắc kè|chim ruồi|dương xỉ|nhím|vỏ sò|sò|rạn san hô|san hô|cá đuối|ngọc trai|lặn|mũ lặn|thẻ|kẹo|khủng long|thung lũng|mùa xuân|mùa hè|mùa hạ|mùa thu|mùa đông|mùa)(?!\p{L})/iu;
 function themeWord(s) { const m = THEME_RE.exec(String(s == null ? '' : s)); return m ? m[1] : null;
 }
 
@@ -132,6 +135,16 @@ async function mismatchDown(page, avoid = []) {
   for (const a of cs) { const b = cs.find(x => x.key !== a.key); if (b) return [a, b]; }
   return null;
 }
+/* If one door is left open (e.g. after a third-tap reset), match it with its partner by touch, then wait for play. */
+async function solveOpen(c) {
+  await c.page.waitForFunction(() => FD.debug.world.phase === 'play', null, { timeout: 6000 }).catch(() => {});
+  const s = await wstate(c.page);
+  if (s.open.length === 1) {
+    const ws = await wins(c.page), o = ws.find(x => x.id === s.open[0]), q = o && ws.find(x => x.key === o.key && x.id !== o.id && x.state === 'down');
+    if (q) { await tapWin(c, q.id); await sleep(900); }
+  }
+  await waitPlay(c.page, 6000).catch(() => {});
+}
 /* Finish the current round by touch: match every remaining pair. */
 async function solveRound(c, timeout = 20000) {
   const t0 = Date.now();
@@ -157,8 +170,8 @@ const nanCheck = page => page.evaluate(() => {
   if (w.bao && w.bao.vine) fin(w.bao.vine, ['px', 'py', 'hx', 'hy', 'ang', 'ex', 'ey', 'fly', 'flyX', 'flyY', 'alpha'], 'rope');
   for (const c of w.cards || []) fin(c, ['swing', 'px', 'py', 'stem', 'deal', 'dealX', 'dealY', 'dealRot', '_pdealX', '_pdealY', '_pdealRot', 'grow', '_pgrow', 'droop', '_pdroop'], 'c' + c.id);
   if (w.critter) fin(w.critter, ['x', 'y', 'rot', 'sx', 'sy', 'swing', 'hy', 'flap', 'loop', 'nod'], 'critter');
-  // MECHANICS §2.1: squash −0.12..1 (< 0 = the swell stretch), |swing| ≤ 0.08, grow 0..1.12, droop 0..1, open ≤ 1.12
-  for (const c of w.cards || []) if (c.hop < -0.01 || c.squash < -0.1201 || c.squash > 1.01 || Math.abs(c.swing || 0) > 0.0801 || (c.grow != null && (c.grow < -0.001 || c.grow > 1.1201)) || (c.droop != null && (c.droop < -0.001 || c.droop > 1.001)) || c.open > 1.1201 || c.open < -0.001) bad.push('c' + c.id + ' hop/squash/swing/grow/droop/open out of range ' + [c.hop, c.squash, c.swing, c.grow, c.droop, c.open].map(v => +(+v).toFixed(3)));
+  // MECHANICS §2/§5: squash −0.12..1 (< 0 = the swell stretch), |swing| ≤ 0.08, grow 0..1.12, droop 0..1, open ≤ openMax 1.10 (doors hit the wall, D1)
+  for (const c of w.cards || []) if (c.hop < -0.01 || c.squash < -0.1201 || c.squash > 1.01 || Math.abs(c.swing || 0) > 0.0801 || (c.grow != null && (c.grow < -0.001 || c.grow > 1.1201)) || (c.droop != null && (c.droop < -0.001 || c.droop > 1.001)) || c.open > 1.1001 || c.open < -0.001) bad.push('c' + c.id + ' hop/squash/swing/grow/droop/open out of range ' + [c.hop, c.squash, c.swing, c.grow, c.droop, c.open].map(v => +(+v).toFixed(3)));
   for (const t of w.traffic || []) fin(t, ['x', 'y', 'vx'], 'car' + t.id);
   fin(w, ['stars', 'wind', 'alpha', 'time', 'scroll', 'scrollT', 'buildingDx', 'cheer'], 'w');
   const hs = document.getElementById('hudStars').textContent;
@@ -465,6 +478,8 @@ async function gPhases() {
   check('phases: every bud closed at play start (unless tapped late)', all.filter(k => k.state === 'down').every(k => k.open < 0.5), all.map(k => [k.id, k.state, +k.open.toFixed(2)]));
   check('phases: Toto swings during the scroll (leap → grab → release → land)', (await evOf(c.page, 'swing')).map(e => e.phase).join() === 'leap,grab,release,land', (await evOf(c.page, 'swing')).map(e => e.phase));
   await clearEv(c.page);
+  // cheer probe (MECHANICS D4): per matched hatch during phase 'cheer' — the min open and how many door claps (open < 0.75 after ≥ 0.9)
+  await c.page.evaluate(() => { window.__clap = {}; (function lp() { const W = FD.debug.world; if (W.phase === 'cheer') for (const k of W.cards) { const o = window.__clap[k.id] = window.__clap[k.id] || { min: 9, n: 0, hi: true }; o.min = Math.min(o.min, k.open); if (o.hi && k.open < 0.75) { o.n++; o.hi = false; } else if (!o.hi && k.open > 0.9) o.hi = true; } requestAnimationFrame(lp); })(); });
   await solveRound(c);
   await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'cheer'), null, { timeout: 5000 }).catch(() => {});
   const cs = await wins(c.page);
@@ -474,6 +489,10 @@ async function gPhases() {
   const after = await c.page.evaluate(n => window.__ev.slice(n).filter(e => e.type === 'flip' || e.type === 'mismatch').length, nb);
   check('phases: cheer after the last pair, a tap in the cheer opens nothing', (await evOf(c.page, 'cheer')).length === 1 && after === 0, after);
   await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'scroll'), null, { timeout: 8000 }).catch(() => {});
+  const clap = await c.page.evaluate(() => window.__clap), nCards = cs.length;
+  const cb = await c.page.evaluate(() => { const ch = window.__ev.find(e => e.type === 'cheer'); return ch ? window.__ev.filter(e => e.type === 'bubbles' && e.wt >= ch.wt).map(e => ({ id: e.id, kind: e.kind })) : null; });
+  check('phases: cheer — every hatch claps its doors twice (open ≈ 1 → 0.6 → 1, min 0.5–0.7; MECHANICS D4)', Object.keys(clap).length === nCards && Object.values(clap).every(o => o.n === 2 && o.min >= 0.5 && o.min <= 0.7), clap);
+  check('phases: cheer — one straw spray (bubbles {kind:straw}) per hatch at the first clap', cb && cb.length === nCards && new Set(cb.map(e => e.id)).size === nCards && cb.every(e => e.kind === 'straw'), cb);
   const order2 = (await evTypes(c.page)).filter(t => ['match', 'cheer', 'roundDone', 'scroll', 'round'].includes(t));
   check('phases: last match → cheer → roundDone → scroll (next tree)', /match,cheer,roundDone,scroll/.test(order2.join()), order2);
   const sc2 = (await evOf(c.page, 'scroll'))[0];
@@ -515,7 +534,7 @@ async function gPair() {
     const pxy = await c.page.evaluate(id => { const k = FD.debug.world.cardById(id); return { px: k.px, py: k.py, h: k.h }; }, a.id);
     check(`${tag}: one land {kind:'over', hard:false} (soft leaf-bit puff) at the bud's pivot on the branch`, ld.length === 1 && ld[0].id === a.id && ld[0].kind === 'over' && ld[0].hard === false && Math.abs(ld[0].x - pxy.px) < 1 && Math.abs(ld[0].y - pxy.py) < 1, { ld, pxy });
     const bu = (await evOf(c.page, 'bubbles')).filter(e => e.id === a.id || e.id === b.id);
-    check(`${tag}: one glitter puff (bubbles {kind:'glitter', pollen:true}) per settled globe at (px, py − 0.40·h) (MECHANICS events)`, bu.length === 2 && bu.every(e => e.kind === 'glitter' && e.pollen === true) && bu.some(e => e.id === a.id) && bu.some(e => e.id === b.id) && bu.filter(e => e.id === a.id).every(e => Math.abs(e.x - pxy.px) < 1 && Math.abs(e.y - (pxy.py - 0.40 * pxy.h)) < 1), { bu, pxy });
+    check(`${tag}: one straw spray (bubbles {kind:'straw', pollen:true}) per opened hatch at the nook centre (px, py − 0.40·h) (MECHANICS §1 events)`, bu.length === 2 && bu.every(e => e.kind === 'straw' && e.pollen === true) && bu.some(e => e.id === a.id) && bu.some(e => e.id === b.id) && bu.filter(e => e.id === a.id).every(e => Math.abs(e.x - pxy.px) < 1 && Math.abs(e.y - (pxy.py - 0.40 * pxy.h)) < 1), { bu, pxy });
     const ab = (await wins(c.page)).filter(x => x.id === a.id || x.id === b.id);
     check(`${tag}: both buds stay "matched" and open, glowing, ferns unfurled`, ab.length === 2 && ab.every(x => x.state === 'matched' && x.light > 0.9 && x.bloom > 0.5 && x.open > 0.9), ab);
     const bl = await evOf(c.page, 'bloom');
@@ -699,6 +718,61 @@ async function gBao() {
   }
 }
 
+/* The count topic (ages 4–7): number doors ↔ dot doors, matched by real touch; Toto counts aloud and names the number. */
+async function findTopic(d, q, topic) {   // first chapter index with this topic for the seed (fresh storage = deterministic)
+  const c = await open(d, q);
+  await c.page.evaluate(() => { FD.debug.setSpeed(4); FD.debug.startGame(); });
+  await c.page.waitForFunction(() => FD.debug.world.levels && FD.debug.world.levels.length === 4, null, { timeout: 8000 });
+  const lv = await c.page.evaluate(() => FD.debug.world.levels.slice());
+  await c.close();
+  return { i: lv.indexOf(topic), levels: lv };
+}
+async function gCount() {
+  const NUMW = { en: /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i, vi: /(^|[^\p{L}])(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?![\p{L}])/iu };
+  const DOTW = { en: /\bdots?\b/i, vi: /chấm tròn/i };
+  for (const [d, lang, age] of [[DEV.iphoneP, 'en', 4], [DEV.ipadL, 'vi', 5]]) {
+    const tag = `count/${d.name} ${lang} age${age}`;
+    let seed = 0, f = null;
+    for (const sd of [401, 402, 403, 404, 405, 406]) { f = await findTopic(d, `mute=1&seed=${sd}&age=${age}&lang=${lang}`, 'count'); if (f.i >= 0) { seed = sd; break; } }
+    if (!seed) { check(`${tag}: a session with the count topic`, false, f); continue; }
+    const c = await open(d, `mute=1&seed=${seed}&age=${age}&lang=${lang}&level=${f.i}`);
+    await startGame(c, 1); await waitPlay(c.page);
+    const info = await c.page.evaluate(() => { const w = FD.debug.world; return { topic: w.topic, faces: w.cards.map(k => ({ id: k.id, key: k.key, kind: k.face && k.face.kind, n: k.face && k.face.n })), prompt: document.getElementById('bubbleText').textContent }; });
+    check(`${tag}: chapter ${f.i + 1} is the count topic`, info.topic === 'count', { topic: info.topic, levels: f.levels });
+    const byKey = {}; info.faces.forEach(x => (byKey[x.key] = byKey[x.key] || []).push(x));
+    const maxN = { 4: 5, 5: 10 }[age];
+    check(`${tag}: every pair = one number door + one dot door with the same n (1..${maxN})`, Object.values(byKey).every(p => p.length === 2 && p.map(x => x.kind).sort().join() === 'dots,number' && p[0].n === p[1].n && p[0].n >= 1 && p[0].n <= maxN), byKey);
+    check(`${tag}: prompt clean and about dots / numbers`, !badText(info.prompt) && (lang === 'en' ? /dot|number/i.test(info.prompt) : /chấm tròn|số/i.test(info.prompt)), info.prompt);
+    // a mismatch (two different numbers) by touch, then a pair (dots door first)
+    const mm = await mismatchDown(c.page);
+    await clearEv(c.page);
+    await tapWin(c, mm[0].id); await sleep(150); await tapWin(c, mm[1].id);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'mismatch'), null, { timeout: 3000 }).catch(() => {});
+    check(`${tag}: two different numbers by touch → mismatch`, (await evOf(c.page, 'mismatch')).length === 1);
+    await waitPlay(c.page, 6000).catch(() => {});
+    const ws = await wins(c.page), faces = await c.page.evaluate(() => Object.fromEntries(FD.debug.world.cards.map(k => [k.id, k.face && k.face.kind])));
+    const dot = ws.find(x => x.state === 'down' && faces[x.id] === 'dots'), num = dot && ws.find(x => x.state === 'down' && x.key === dot.key && x.id !== dot.id);
+    const n = info.faces.find(x => x.id === dot.id).n;
+    await clearEv(c.page);
+    const n0 = await voiceN(c.page);
+    await tapWin(c, dot.id); await sleep(900);
+    const l1 = await voiceSince(c.page, n0);
+    check(`${tag}: opening a dot door → Toto counts the dots (number word + ${lang === 'en' ? '"dots"' : '"chấm tròn"'})`, l1.length >= 1 && l1.some(l => l.lang === lang && NUMW[lang].test(l.text) && (n === 1 || DOTW[lang].test(l.text))) && l1.every(l => !badText(l.text)), { n, l1 });
+    const n1 = await voiceN(c.page);
+    await tapWin(c, num.id);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'match'), null, { timeout: 3000 }).catch(() => {});
+    await sleep(900);
+    const m = await evOf(c.page, 'match'), l2 = await voiceSince(c.page, n1);
+    check(`${tag}: dots door + its number door by touch → match`, m.length === 1 && [m[0].a, m[0].b].sort().join() === [dot.id, num.id].sort().join(), m);
+    check(`${tag}: the match line names the number (${n}) in ${lang}, clean`, l2.length >= 1 && l2.some(l => l.lang === lang && NUMW[lang].test(l.text)) && l2.every(l => !badText(l.text)), l2);
+    await c.page.evaluate(() => FD.debug.setSpeed(3));
+    check(`${tag}: the count round finishes by touch`, await solveRound(c));
+    check(`${tag}: no NaN`, (await nanCheck(c.page)).length === 0, await nanCheck(c.page));
+    check(`${tag}: zero console errors`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+}
+
 /* Surprise round (round index 2): find each critter type, tap it with a real finger. */
 async function gCritter() {
   const found = {};
@@ -740,15 +814,15 @@ async function gCritter() {
     check(`${tag}: a tap reaction line`, lines.length >= 1 && lines.every(l => !badText(l.text)), lines);
     if (type === 'ptero_baby') {
       await sleep(300);
-      check(`${tag}: tapped baby seal (ptero_baby) dives back / leaves (away / gone)`, await c.page.evaluate(() => { const k = FD.debug.world.critter; return !k || k.state === 'away' || k.state === 'gone'; }), await c.page.evaluate(() => FD.debug.world.critter && FD.debug.world.critter.state));
+      check(`${tag}: tapped piglet (ptero_baby) ducks back into the hay / leaves (away / gone)`, await c.page.evaluate(() => { const k = FD.debug.world.critter; return !k || k.state === 'away' || k.state === 'gone'; }), await c.page.evaluate(() => FD.debug.world.critter && FD.debug.world.critter.state));
     } else if (type === 'dragonfly') {
       await sleep(300);
-      check(`${tag}: tapped puffin (dragonfly) does its loop-the-loop (loop / away / gone)`, await c.page.evaluate(() => { const k = FD.debug.world.critter; return !k || ['loop', 'away', 'gone'].includes(k.state); }), await c.page.evaluate(() => FD.debug.world.critter && FD.debug.world.critter.state));
+      check(`${tag}: tapped ladybird (dragonfly) does its loop-the-loop (loop / away / gone)`, await c.page.evaluate(() => { const k = FD.debug.world.critter; return !k || ['loop', 'away', 'gone'].includes(k.state); }), await c.page.evaluate(() => FD.debug.world.critter && FD.debug.world.critter.state));
     } else {
       await sleep(900);
       const hy = await c.page.evaluate(() => window.__hyMax);
       const hb = (await evOf(c.page, 'critter')).filter(e => e.action === 'hop' && e.big);
-      check(`${tag}: tapped arctic hare (trike) does a big happy hop (hop {big:true}, hy > 40 px)`, hb.length === 1 && hy > 40, { hy, hb });
+      check(`${tag}: tapped lamb (trike) does a big happy hop (hop {big:true}, hy > 40 px)`, hb.length === 1 && hy > 40, { hy, hb });
     }
     // play continues: open a pair with touch
     await waitPlay(c.page, 5000).catch(() => {});
@@ -965,8 +1039,8 @@ async function gTalkHomes() {
     const topic = await c.page.evaluate(() => FD.debug.world.topic);
     check(`talkhomes/${lang}: age 4 chapter 4 is the homes topic`, topic === 'homes', topic);
     const faces = await c.page.evaluate(() => FD.debug.world.cards.map(k => k.face && k.face.sprite));
-    const seaSprites = await c.page.evaluate(() => (FD.ARCTIC || []).map(a => 'animal_' + a).concat((FD.ARCTIC_HOME_LIST || []).map(h => 'home_' + h)));
-    check(`talkhomes/${lang}: globes show arctic friends ↔ arctic homes (animal_<FD.ARCTIC> / home_<FD.ARCTIC_HOME_LIST>)`, faces.length >= 4 && faces.every(f => seaSprites.includes(f)) && faces.some(f => /^home_/.test(f)), faces);
+    const seaSprites = await c.page.evaluate(() => (FD.FARM || []).map(a => 'animal_' + a).concat((FD.FARM_HOME_LIST || []).map(h => 'home_' + h)));
+    check(`talkhomes/${lang}: hatches show farm friends ↔ farm homes (animal_<FD.FARM> / home_<FD.FARM_HOME_LIST>)`, faces.length >= 4 && faces.every(f => seaSprites.includes(f)) && faces.some(f => /^home_/.test(f)), faces);
     await toTalk(c);
     const tk = await c.page.evaluate(() => {
       const t = FD.debug.world.talk;
@@ -976,7 +1050,7 @@ async function gTalkHomes() {
         show: ink(document.getElementById('talkShow')), showHidden: document.getElementById('talkShow').classList.contains('hidden') };
     });
     check(`talkhomes/${lang}: question "Where does the {animal} live?" clean`, /homes/.test(tk.promptKey) && !badText(tk.q) && (lang === 'en' ? /live/.test(tk.q) : /sống ở đâu|nhà của ai/.test(tk.q)), tk.q);
-    check(`talkhomes/${lang}: 3 arctic-home choices with home_* sprites, buttons ≥ 64 px`, tk.choices.length === 3 && tk.choices.every(x => x.kind === 'home' && seaSprites.includes(x.sprite || 'home_' + x.value)) && tk.btns.every(b => b.w >= 64 && b.h >= 64), tk);
+    check(`talkhomes/${lang}: 3 farm-home choices with home_* sprites, buttons ≥ 64 px`, tk.choices.length === 3 && tk.choices.every(x => x.kind === 'home' && seaSprites.includes(x.sprite || 'home_' + x.value)) && tk.btns.every(b => b.w >= 64 && b.h >= 64), tk);
     check(`talkhomes/${lang}: every choice button draws its home picture + a clean label`, tk.btns.every(b => b.ink > 0.02 && !badText(b.label)), tk.btns);
     check(`talkhomes/${lang}: the animal picture is shown`, !tk.showHidden && tk.show > 0.02, { show: tk.show, hidden: tk.showHidden });
     await clearEv(c.page);
@@ -1009,17 +1083,20 @@ async function gAssets() {
   });
   check('assets: every FD.Assets image loaded (naturalWidth > 0)', r.missing.length === 0 && r.n > 40, r);
   check('assets: every <link>/<img>/<script> + manifest icon is HTTP 200', r.bad.length === 0, r.bad);
-  const need = await c.page.evaluate(() => ({ sea: (FD.ARCTIC || []).map(a => 'animal_' + a).concat((FD.ARCTIC_HOME_LIST || []).map(h => 'home_' + h)),
-    land: (FD.ANIMALS || []).map(a => 'animal_' + a), alias: FD.SEA === FD.ARCTIC && FD.SEA_HOMES === FD.ARCTIC_HOMES && FD.JUNGLE === FD.ARCTIC && FD.JUNGLE_HOMES === FD.ARCTIC_HOMES,
-    seaOk: (FD.ARCTIC || []).join() === 'bear,penguin,whale,owl,fish,bird' && (FD.ARCTIC_HOME_LIST || []).slice().sort().join() === 'cave,iceberg,lake,nest,sea,tree' && JSON.stringify(FD.ARCTIC_HOMES) === JSON.stringify({ bear: 'cave', penguin: 'iceberg', whale: 'sea', owl: 'tree', fish: 'lake', bird: 'nest' }),
+  const need = await c.page.evaluate(() => ({ sea: (FD.FARM || []).map(a => 'animal_' + a).concat((FD.FARM_HOME_LIST || []).map(h => 'home_' + h)),
+    land: (FD.ANIMALS || []).map(a => 'animal_' + a),
+    alias: !!FD.FARM && ['ARCTIC', 'JUNGLE', 'SEA'].every(p => FD[p] === FD.FARM && FD[p + '_HOMES'] === FD.FARM_HOMES && FD[p + '_HOME_LIST'] === FD.FARM_HOME_LIST),
+    farmOk: (FD.FARM || []).join() === 'cow,pig,hen,duck,dog,rabbit' && (FD.FARM_HOME_LIST || []).join() === 'barn,mud,coop,pond,kennel,hutch' && JSON.stringify(FD.FARM_HOMES) === JSON.stringify({ cow: 'barn', pig: 'mud', hen: 'coop', duck: 'pond', dog: 'kennel', rabbit: 'hutch' }),
     things: (FD.THINGS || []).join() }));
-  check('assets: FD.ARCTIC / FD.ARCTIC_HOMES are the 6 arctic friends and their 6 homes, FD.JUNGLE* / FD.SEA* are aliases (DESIGN §5)', need.seaOk && need.alias, need);
-  check('assets: FD.THINGS = mitten, hat, sled, ball, boot, kite (DESIGN §5)', need.things === 'mitten,hat,sled,ball,boot,kite', need.things);
-  check('assets: a sprite for every arctic friend and arctic home (animal_bear … home_nest)', need.sea.length === 12 && need.sea.every(n => r.sprites.includes(n)), need.sea.filter(n => !r.sprites.includes(n)));
+  check('assets: FD.FARM / FD.FARM_HOMES / FD.FARM_HOME_LIST are the 6 farm friends and their 6 homes, FD.ARCTIC* / FD.JUNGLE* / FD.SEA* are the same objects (DESIGN §5, MECHANICS §3)', need.farmOk && need.alias, need);
+  check('assets: FD.THINGS = tractor, bucket, boot, ball, kite, can (DESIGN §5)', need.things === 'tractor,bucket,boot,ball,kite,can', need.things);
+  check('assets: a sprite for every farm friend and farm home (animal_cow … home_hutch)', need.sea.length === 12 && need.sea.every(n => r.sprites.includes(n)), need.sea.filter(n => !r.sprites.includes(n)));
   check('assets: a sprite for every land animal still used by the letter topics', need.land.length >= 6 && need.land.every(n => r.sprites.includes(n)), need.land.filter(n => !r.sprites.includes(n)));
-  const env = await c.page.evaluate(() => { const ks = Object.keys(FD.Assets.files); const want = []; for (const m of ['sunny', 'breezy', 'rain', 'rainbow']) for (const l of ['far', 'mid', 'ground']) want.push(l + '_' + m); return { miss: want.filter(n => !ks.some(k => k.endsWith(n) || k.endsWith(n + '.svg'))).concat(['rainbow', 'log'].filter(n => !ks.some(k => k.endsWith(n)))), old: ks.filter(k => /morning|noon|sunset|night|spring|summer|autumn|winter/.test(k)), parts: ['snow', 'drift', 'glint', 'flake', 'rain', 'drip', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b'].filter(n => !ks.some(k => k.endsWith(n))), wsp: (FD.Weather.SPRITES || []).filter(n => !['dot', 'ring'].includes(n) && !ks.some(k => k.endsWith(n))) }; });
+  const env = await c.page.evaluate(() => { const ks = Object.keys(FD.Assets.files); const want = []; for (const m of ['sunny', 'breezy', 'rain', 'rainbow']) for (const l of ['far', 'mid', 'ground']) want.push(l + '_' + m); return { miss: want.filter(n => !ks.some(k => k.endsWith(n) || k.endsWith(n + '.svg'))).concat(['rainbow', 'log'].filter(n => !ks.some(k => k.endsWith(n)))), old: ks.filter(k => /morning|noon|sunset|night|spring|summer|autumn|winter/.test(k)), parts: ['straw', 'leaf', 'petal', 'glint', 'rain', 'drip', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b'].filter(n => !ks.some(k => k.endsWith(n))), wsp: (FD.Weather.SPRITES || []).filter(n => !['dot', 'ring'].includes(n) && !ks.some(k => k.endsWith(n))) }; });
   check('assets: env layers far/mid/ground × sunny/breezy/rain/rainbow + rainbow.svg + log.svg, no old season / time-of-day files', env.miss.length === 0 && env.old.length === 0, env);
-  check('assets: particles snow, drift, glint, flake, rain, drip, sparkle, star, puff, confetti + every Weather.SPRITES sprite loaded', env.parts.length === 0 && env.wsp.length === 0, env);
+  check('assets: particles straw, leaf, petal, glint, rain, drip, sparkle, star, puff, confetti + every Weather.SPRITES sprite loaded (MECHANICS §8)', env.parts.length === 0 && env.wsp.length === 0, env);
+  const wsp = await c.page.evaluate(() => (FD.Weather.SPRITES || []).join());
+  check('assets: Weather.SPRITES = glint straw leaf petal rain drip sparkle star puff confetti_a confetti_b dot ring (snow / drift / flake dropped)', wsp === 'glint,straw,leaf,petal,rain,drip,sparkle,star,puff,confetti_a,confetti_b,dot,ring', wsp);
   check('assets: zero console errors / failed requests / missing-image warnings', c.errors.length === 0, c.errors);
   await c.close();
 }
@@ -1082,7 +1159,10 @@ async function tapAt(c, k, fx, fy) { const x = k.sx + fx * k.sw, y = k.sy + fy *
 async function installLidProbe(page) {
   await page.evaluate(() => {
     window.__lid = { max: {}, t95: {}, sqMin: {} };
-    (function lp() { const W = FD.debug.world; for (const k of W.cards || []) { const L = window.__lid; if (k.state !== 'down') { L.max[k.id] = Math.max(L.max[k.id] || 0, k.open); L.sqMin[k.id] = Math.min(L.sqMin[k.id] == null ? 0 : L.sqMin[k.id], k.squash || 0); if (k.open >= 0.95 && L.t95[k.id] == null) L.t95[k.id] = W.time; } } requestAnimationFrame(lp); })();
+    // the peak open is sampled after EVERY 1/120 s world sub-step (the stop at openMax lasts one step — rAF frames miss it)
+    const W0 = FD.debug.world, st = W0._step;
+    W0._step = function (h) { const r = st.call(this, h); const L = window.__lid; for (const k of this.cards || []) if (k.state !== 'down') L.max[k.id] = Math.max(L.max[k.id] || 0, k.open); return r; };
+    (function lp() { const W = FD.debug.world; for (const k of W.cards || []) { const L = window.__lid; if (k.state !== 'down') { L.sqMin[k.id] = Math.min(L.sqMin[k.id] == null ? 0 : L.sqMin[k.id], k.squash || 0); if (k.open >= 0.95 && L.t95[k.id] == null) L.t95[k.id] = W.time; } } requestAnimationFrame(lp); })();
   });
 }
 const resetLid = page => page.evaluate(() => { window.__lid = { max: {}, t95: {}, sqMin: {} }; });
@@ -1105,11 +1185,11 @@ async function gBloom() {
     check(`${tag}: tap on the BOTTOM part opens the bud (axis 'y', fdir −1)`, x1.axis === 'y' && x1.fdir === -1 && x1.state === 'up', x1);
     await sleep(200);
     const a2 = await cardAx(c.page, A.id);
-    check(`${tag}: the flower is open (> 0.9) shortly after the tap`, a2.open > 0.9 && a2.open <= 1.121, a2);
+    check(`${tag}: the doors are open (> 0.9, ≤ openMax 1.10) shortly after the tap`, a2.open > 0.9 && a2.open <= 1.1001, a2);
     const fl = await evOf(c.page, 'flip'), L = await c.page.evaluate(() => window.__lid);
     const tt = [A.id, X.id].map(id => { const f = fl.find(e => e.id === id); return f && L.t95[id] != null ? +(L.t95[id] - f.wt).toFixed(3) : null; });
-    check(`${tag}: petal spring: open ≥ 0.95 ≈ 0.25 s after the flip (frame-sampled, 0.15–0.32 s)`, tt.every(t => t != null && t >= 0.15 && t <= 0.32), tt);
-    check(`${tag}: springy overshoot past 1 (≈ 1.08), never beyond openMax 1.12`, [A.id, X.id].every(id => L.max[id] > 1.0 && L.max[id] <= 1.1201), [A.id, X.id].map(id => L.max[id]));
+    check(`${tag}: door spring: open ≥ 0.95 ≈ 0.19 s after the flip (MECHANICS D2; frame-sampled, 0.12–0.28 s)`, tt.every(t => t != null && t >= 0.12 && t <= 0.28), tt);
+    check(`${tag}: the doors bang open past flat (per-sub-step peak > 1.04) and stop at openMax 1.10 (MECHANICS D1)`, [A.id, X.id].every(id => L.max[id] > 1.04 && L.max[id] <= 1.1001), [A.id, X.id].map(id => L.max[id]));
     check(`${tag}: the bud swells first (squash < −0.03 = stretched tall, ≥ −0.12)`, [A.id, X.id].every(id => L.sqMin[id] < -0.03 && L.sqMin[id] >= -0.1201), [A.id, X.id].map(id => L.sqMin[id]));
     await c.page.waitForFunction(([a, b]) => window.__ev.filter(e => e.type === 'clack' && (e.id === a || e.id === b)).length >= 2, [A.id, X.id], { timeout: 6000 }).catch(() => {});
     await sleep(100);
@@ -1117,7 +1197,7 @@ async function gBloom() {
     check(`${tag}: one soft bloom-hop landing per bud (land {over, hard:false, axis 'y', fdir −1})`, lo.length === 2 && lo.every(e => e.hard === false && e.axis === 'y' && e.fdir === -1) && new Set(lo.map(e => e.id)).size === 2, lo.map(e => [e.id, e.hard, e.axis, e.fdir]));
     const bu = (await evOf(c.page, 'bubbles')).filter(e => e.wt >= t0 && (e.id === A.id || e.id === X.id));
     const fw = id => (fl.find(e => e.id === id) || {}).wt;
-    check(`${tag}: one glitter puff per settled globe when open passes 0.5 (≈ 0.16 s after its flip)`, bu.length === 2 && bu.every(e => e.kind === 'glitter' && e.pollen === true && e.wt - fw(e.id) > 0.08 && e.wt - fw(e.id) < 0.26), bu.map(e => [e.id, e.kind, +(e.wt - fw(e.id)).toFixed(3)]));
+    check(`${tag}: one straw spray (bubbles {kind:'straw'}) per hatch when open passes 0.5 (0.05–0.22 s after its flip)`, bu.length === 2 && bu.every(e => e.kind === 'straw' && e.pollen === true && e.wt - fw(e.id) > 0.05 && e.wt - fw(e.id) < 0.22), bu.map(e => [e.id, e.kind, +(e.wt - fw(e.id)).toFixed(3)]));
     const cl = (await evOf(c.page, 'clack')).filter(e => e.wt >= t0 && (e.id === A.id || e.id === X.id));
     const lb = (await evOf(c.page, 'land')).filter(e => e.kind === 'back' && e.wt >= t0 && (e.id === A.id || e.id === X.id));
     check(`${tag}: mismatch → both flowers fold shut softly (one clack each, v soft < 2 open/s), no land {back}`, cl.length === 2 && new Set(cl.map(e => e.id)).size === 2 && lb.length === 0 && cl.every(e => e.v > 0.05 && e.v < 2), { cl, lb });
@@ -1360,8 +1440,11 @@ async function gVisual() {
     for (const x of ds) { const y = ds.find(q => q.id !== x.id && q.key !== x.key && Math.abs(q.sy - x.sy) < 1); if (y) { duo = [x, y]; break; } }
     if (!duo) console.log(`      (${tag}: no two closed buds with different pictures in one row)`);
     else {
-      const pa = await boxPixels(c.page, duo[0].id), pb = await boxPixels(c.page, duo[1].id);
-      check(`${tag}: two closed buds with different pictures look the same (mean |Δ| ${pxDiff(pa, pb).toFixed(1)} — no memory cue)`, pxDiff(pa, pb) < 12, pxDiff(pa, pb));
+      // a memory cue would be there in EVERY frame; drifting motes / petals / sub-pixel brace lines are transient → min over 5 samples
+      const dd = [];
+      for (let t = 0; t < 5; t++) { const pa = await boxPixels(c.page, duo[0].id), pb = await boxPixels(c.page, duo[1].id); dd.push(+pxDiff(pa, pb).toFixed(1)); await sleep(150); }
+      const dmin = Math.min(...dd);
+      check(`${tag}: two closed hatches with different pictures look the same (min mean |Δ| ${dmin} over 5 frames — no memory cue)`, dmin < 12, dd);
     }
     const [a, b] = await mismatchDown(c.page);
     const closed0 = await boxPixels(c.page, a.id); await sleep(200);
@@ -1432,9 +1515,10 @@ async function gTapDrop() {
   }
 }
 
-/* ---------- Toto: the shake (DESIGN §1.1, MECHANICS D1–D5) ----------
- * Every fold of a clear globe (mismatch, third-tap reset, hide wave) emits shake {id, x, y = pivot, amp, dir} once, before its clack;
- * the hint peek folds silently. Sound: an UNMUTED session (audio unlocked by the real Play tap) plays 'shake' through FD.Audio with no errors. */
+/* ---------- Toto: the wobble on shut (internal event 'shake'; DESIGN §1.1, MECHANICS D3 + §1 events) ----------
+ * Every slam of an open hatch (mismatch, third-tap reset, hide wave) emits shake {id, x, y = pivot, amp, dir} once, AT its clack (same
+ * sub-step: same world time, right after the clack event — shakeAtClack); a re-tap before the clack gives no wobble; the hint peek
+ * closes silently. Sound: an UNMUTED session (audio unlocked by the real Play tap) sends 'shake' to FD.Audio with no errors. */
 async function gShake() {
   for (const d of [DEV.iphoneP, DEV.ipadL]) {
     const tag = `shake/${d.name}`;
@@ -1452,10 +1536,10 @@ async function gShake() {
     await sleep(900);
     const n = await c.page.evaluate(() => FD.debug.world.cards.length);
     const hw = await c.page.evaluate(() => { const h = window.__ev.find(e => e.type === 'hide'); return window.__ev.filter(e => e.type === 'shake' && h && e.at >= h.at); });
-    check(`${tag}: the hide wave shakes every globe once (amp shakeAmpWave 0.04)`, hw.length === n && new Set(hw.map(e => e.id)).size === n && hw.every(e => Math.abs(e.amp - 0.04) < 1e-9 && Math.abs(e.dir) === 1), { n, hw: hw.map(e => [e.id, e.amp, e.dir]) });
-    const hc = await c.page.evaluate(() => { const h = window.__ev.find(e => e.type === 'hide'); return window.__ev.filter(e => e.type === 'clack' && h && e.at >= h.at).map(e => e.id); });
-    check(`${tag}: every hide-wave fold that clacks was shaken first`, hc.every(id => hw.some(e => e.id === id)), { hc, hw: hw.map(e => e.id) });
-    // a mismatch: both shake once, at their pivot, amp 0.07, before the clack; the globe really rocks (|swing| ≥ 0.05, ≤ 0.08)
+    check(`${tag}: the hide wave wobbles every hatch once (amp 0.04)`, hw.length === n && new Set(hw.map(e => e.id)).size === n && hw.every(e => Math.abs(e.amp - 0.04) < 1e-9 && Math.abs(e.dir) === 1), { n, hw: hw.map(e => [e.id, e.amp, e.dir]) });
+    const hc = await c.page.evaluate(() => { const h = window.__ev.find(e => e.type === 'hide'); return window.__ev.filter(e => e.type === 'clack' && h && e.at >= h.at).map(e => ({ id: e.id, wt: e.wt })); });
+    check(`${tag}: every hide-wave wobble fires at its own clack (same world time)`, hw.length > 0 && hw.every(e => hc.some(k => k.id === e.id && Math.abs(k.wt - e.wt) < 1e-9)) && hc.every(k => hw.some(e => e.id === k.id)), { hc, hw: hw.map(e => ({ id: e.id, wt: e.wt })) });
+    // a mismatch: both wobble once, at their pivot, amp 0.07, at the clack; the hatch really rocks (|swing| ≥ 0.05, ≤ 0.08)
     const [a, b] = await mismatchDown(c.page);
     await clearEv(c.page);
     await c.page.evaluate(() => { window.__plays = []; window.__swMax = {}; });
@@ -1465,14 +1549,14 @@ async function gShake() {
     const ev = await c.page.evaluate(() => window.__ev.filter(e => ['shake', 'clack', 'mismatch'].includes(e.type)));
     const piv = await c.page.evaluate(ids => ids.map(i => { const k = FD.debug.world.cardById(i); return { id: i, px: k.px, py: k.py }; }), [a.id, b.id]);
     const sh = ev.filter(e => e.type === 'shake');
-    check(`${tag}: mismatch fold → exactly one shake per globe (amp 0.07, ±1 dir) at its pivot`, sh.length === 2 && new Set(sh.map(e => e.id)).size === 2 && sh.every(e => Math.abs(e.amp - 0.07) < 1e-9 && Math.abs(e.dir) === 1 && piv.some(p => p.id === e.id && Math.abs(p.px - e.x) < 1 && Math.abs(p.py - e.y) < 1)), { sh, piv });
+    check(`${tag}: mismatch slam → exactly one wobble (shake) per hatch (amp 0.07, ±1 dir) at its pivot`, sh.length === 2 && new Set(sh.map(e => e.id)).size === 2 && sh.every(e => Math.abs(e.amp - 0.07) < 1e-9 && Math.abs(e.dir) === 1 && piv.some(p => p.id === e.id && Math.abs(p.px - e.x) < 1 && Math.abs(p.py - e.y) < 1)), { sh, piv });
     const order = ev.map(e => e.type + (e.id != null ? ':' + e.id : ''));
-    check(`${tag}: each shake comes before its own clack`, [a.id, b.id].every(id => { const i = order.indexOf('shake:' + id), j = order.indexOf('clack:' + id); return i >= 0 && j > i; }), order);
+    check(`${tag}: each wobble fires at its own clack (same world time, right after the clack — MECHANICS D3)`, [a.id, b.id].every(id => { const i = order.indexOf('clack:' + id), j = order.indexOf('shake:' + id); return i >= 0 && j > i && Math.abs(ev[i].wt - ev[j].wt) < 1e-9; }), ev.map(e => e.type + ':' + e.id + '@' + (+e.wt).toFixed(4)));
     const sw = await c.page.evaluate(() => window.__swMax);
-    check(`${tag}: the shaken globes visibly rock (max |swing| 0.05..0.0801)`, [a.id, b.id].every(id => sw[id] >= 0.05 && sw[id] <= 0.0801), sw);
+    check(`${tag}: the slammed hatches visibly wobble (max |swing| 0.05..0.0801)`, [a.id, b.id].every(id => sw[id] >= 0.05 && sw[id] <= 0.0801), sw);
     const pl = await c.page.evaluate(() => ({ plays: window.__plays, err: window.__playErr, st: FD.Audio.ctx && FD.Audio.ctx.state }));
     const shp = pl.plays.filter(p => p.n === 'shake');
-    check(`${tag}: each shake reaches FD.Audio.play('shake') with a live, unmuted context`, shp.length >= 1 && shp.every(p => p.ok) && pl.err.length === 0, pl);
+    check(`${tag}: each wobble reaches FD.Audio.play('shake') with a live, unmuted context`, shp.length >= 1 && shp.every(p => p.ok) && pl.err.length === 0, pl);
     // third-tap reset: the reset fold shakes too
     await waitPlay(c.page, 6000).catch(() => {});
     const mm = await mismatchDown(c.page);
@@ -1481,12 +1565,34 @@ async function gShake() {
       await tapWin(c, mm[0].id); await sleep(60); await tapWin(c, mm[1].id);
       await c.page.waitForFunction(() => window.__ev.filter(e => e.type === 'mismatch').length >= 2, null, { timeout: 3000 }).catch(() => {});
       await clearEv(c.page);
-      await sleep(1550); await tapWin(c, k3.id); await sleep(200);
+      await sleep(1550); await tapWin(c, k3.id);
+      await c.page.waitForFunction(ids => ids.every(i => window.__ev.some(e => e.type === 'clack' && e.id === i)), [mm[0].id, mm[1].id], { timeout: 3000 }).catch(() => {});
+      await sleep(50);
       const s3 = (await evOf(c.page, 'shake')).map(e => e.id).sort();
-      check(`${tag}: third-tap reset → the two reset globes shake`, s3.join() === [mm[0].id, mm[1].id].sort().join(), s3);
+      check(`${tag}: third-tap reset → the two reset hatches slam and wobble`, s3.join() === [mm[0].id, mm[1].id].sort().join(), s3);
     }
     check(`${tag}: no NaN`, (await nanCheck(c.page)).length === 0, await nanCheck(c.page));
     check(`${tag}: zero console errors (unmuted)`, c.errors.length === 0, c.errors);
+    await c.close();
+  }
+  // a re-tap while the doors are still swinging shut (before the clack) → the doors open again, no clack, no wobble (MECHANICS D3)
+  for (const d of [DEV.iphoneP, DEV.ipadL]) {
+    const tag = `shake/${d.name}`;
+    const c = await open(d, 'mute=1&seed=18&age=4');
+    await startGame(c, 1); await waitPlay(c.page); await sleep(700);
+    const mr = await mismatchDown(c.page);
+    if (!check(`${tag}: a mismatch is available for the re-tap test`, !!mr)) { await c.close(); continue; }
+    await tapWin(c, mr[0].id); await sleep(60); await tapWin(c, mr[1].id);
+    await c.page.waitForFunction(() => window.__ev.some(e => e.type === 'mismatch'), null, { timeout: 3000 }).catch(() => {});
+    await clearEv(c.page);
+    await sleep(1100); await c.page.evaluate(() => FD.debug.setSpeed(0.1));   // the mismatch shows 1.6 s (age 4), then the doors swing shut
+    await c.page.waitForFunction(id => { const k = FD.debug.world.cardById(id); return k.state === 'down' && k.open < 0.8 && k.open > 0.15; }, mr[0].id, { timeout: 8000 }).catch(() => {});
+    const o0 = await c.page.evaluate(id => { const k = FD.debug.world.cardById(id); return { state: k.state, open: +k.open.toFixed(3) }; }, mr[0].id);
+    await tapWin(c, mr[0].id);
+    await c.page.evaluate(() => FD.debug.setSpeed(1)); await sleep(700);
+    const rt = await c.page.evaluate(id => window.__ev.filter(e => e.id === id && ['flip', 'clack', 'shake'].includes(e.type)).map(e => e.type), mr[0].id);
+    check(`${tag}: re-tap while the doors swing shut (open ${o0.open}) → the doors open again, no clack, no wobble`, o0.state === 'down' && o0.open > 0.15 && rt.includes('flip') && !rt.includes('clack') && !rt.includes('shake'), { o0, rt });
+    check(`${tag}: zero console errors (re-tap)`, c.errors.length === 0, c.errors);
     await c.close();
   }
   // the hint peek folds silently (no shake)
@@ -1501,7 +1607,7 @@ async function gShake() {
   await sleep(1500);
   const hev = (await evOf(c.page, 'hint'))[0];
   const hs = hev ? await c.page.evaluate(h => { const ids = FD.debug.world.cards.filter(k => k.glowT > 0 && k.state === 'down').map(k => k.id); return window.__ev.filter(e => e.type === 'shake' && ids.includes(e.id) && e.wt > h.wt); }, hev) : null;
-  check('shake: the hint peek (open ≈ 0.2) folds without a shake', hev && hs.length === 0, { hev, hs });
+  check('shake: the hint peek (doors crack open ≈ 0.2) closes without a wobble', hev && hs.length === 0, { hev, hs });
   check('shake: zero console errors (hint)', c.errors.length === 0, c.errors);
   await c.close();
 }
@@ -1562,9 +1668,11 @@ async function gBot() {
     check(`${tag}: a surprise in round index 2 of every chapter`, evs.surprises.length === 4 && evs.surprises.every(x => x.startsWith('2:')), evs.surprises);
     check(`${tag}: no NaN`, nan.length === 0, nan);
     const sk = await c.page.evaluate(() => { const ev = window.__ev, miss = []; let n = 0;
-      ev.forEach((e, i) => { if (e.type !== 'clack') return; n++; let ok = false; for (let j = i - 1; j >= 0 && ev[j].wt > e.wt - 1.2; j--) if (ev[j].type === 'shake' && ev[j].id === e.id) { ok = true; break; } if (!ok) miss.push(e.id + '@' + e.wt.toFixed(2)); });
+      const same = (a, b) => a.id === b.id && Math.abs(a.wt - b.wt) < 1e-9;
+      ev.forEach(e => { if (e.type !== 'clack') return; n++; if (!ev.some(q => q.type === 'shake' && same(q, e))) miss.push('clack w/o wobble ' + e.id + '@' + e.wt.toFixed(2)); });
+      ev.forEach(e => { if (e.type === 'shake' && !ev.some(q => q.type === 'clack' && same(q, e))) miss.push('wobble w/o clack ' + e.id + '@' + e.wt.toFixed(2)); });
       return { clacks: n, shakes: ev.filter(e => e.type === 'shake').length, miss: miss.slice(0, 8), nMiss: miss.length }; });
-    check(`${tag}: every fold (clack) is preceded by its shake`, sk.clacks > 0 && sk.nMiss === 0, sk);
+    check(`${tag}: every slam (clack) has its wobble (shake) in the same sub-step and vice versa`, sk.clacks > 0 && sk.nMiss === 0, sk);
     const badLines = res.lines.filter(l => badText(l.split('|')[1]));
     check(`${tag}: all bubble / voice text clean`, bad.length === 0 && badLines.length === 0, bad.concat(badLines).slice(0, 5));
     check(`${tag}: every voice line in ${j.lang}`, res.lines.every(l => l.startsWith(j.lang + '|')), res.lines.filter(l => !l.startsWith(j.lang + '|')).slice(0, 4));
@@ -1589,7 +1697,7 @@ async function gBot() {
     if (!done) await shot(c, `bot-age${j.age}-${j.lang}-stuck`);
     await c.close();
   }
-  const PAR = 5;
+  const PAR = Math.max(1, +process.env.BOT_PAR || 2);   // 2-core box: BOT_PAR=1 if Chromium struggles
   for (let i = 0; i < jobs.length; i += PAR) await Promise.all(jobs.slice(i, i + PAR).map(run));
   console.table(table);
 }
@@ -1598,7 +1706,7 @@ async function gBot() {
   srv = await serve(process.env.GW_GAME_ROOT || undefined);
   browser = await chromium.launch();
   const groups = [['boot', gBoot], ['lang', gLang], ['gate', gGate], ['settings', gSettings], ['flags', gFlags], ['volume', gVolume],
-    ['phases', gPhases], ['bloom', gBloom], ['sprout', gSprout], ['dealrotate', gDealRotate], ['pair', gPair], ['visual', gVisual], ['tapdrop', gTapDrop], ['mismatch', gMismatch], ['third', gThird], ['hint', gHint], ['tapopen', gTapOpen], ['ground', gGround], ['bao', gBao],
+    ['phases', gPhases], ['bloom', gBloom], ['sprout', gSprout], ['dealrotate', gDealRotate], ['pair', gPair], ['visual', gVisual], ['tapdrop', gTapDrop], ['mismatch', gMismatch], ['third', gThird], ['hint', gHint], ['tapopen', gTapOpen], ['ground', gGround], ['bao', gBao], ['count', gCount],
     ['critter', gCritter], ['talk', gTalk], ['talkhomes', gTalkHomes], ['pause', gPause], ['rotate', gRotate], ['assets', gAssets], ['theme', gTheme], ['shake', gShake], ['rainbow', gRainbow], ['bot', gBot]];
   const unknown = ONLYN.filter(g => !groups.some(x => x[0] === g));
   if (unknown.length) { console.log('unknown group(s): ' + unknown.join(', ') + '\ngroups: ' + groups.map(g => g[0]).join(' ')); process.exit(2); }

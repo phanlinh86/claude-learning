@@ -1,18 +1,19 @@
-# Toto's Snow Globes · Mèo Toto Tìm Đôi Quả Cầu Tuyết (education game, 2026-12-28)
+# Toto's Barn Doors · Voi Toto Tìm Đôi Cửa Nhà Kho (education game, 2027-01-01)
 
 ## Goal
-Memory learning game for ages 3–7 (default 4): snow globes stand on the snowy ledges of a carved arctic ice wall. Every round the
-globes POP UP out of the snow (springy overshoot, powder puff). A tapped globe hops and its snow SETTLES (frost clears top-down,
-the picture shows inside the dome); on a mismatch both shiver, frost creeps back and they SHAKE shut ("shhk-shhk"). Found pairs glow
-gold, an ice crystal grows beside each and a glittering snowflake twirls up; a finished wall → a snow goose swings Toto (a kitten in a
-teal knitted beanie) on a scarf rope to the next wall; sunny → breezy → rain → rainbow. EN/VI voice. Requirement: `REQUIREMENT.md`.
+Memory learning game for ages 3–7 (default 4): little barn hatches with two swing doors stand on the window sills of a big red
+barn wall. Every round the hatches POP UP out of the straw (springy overshoot, hay puff). A tapped hatch hops, the latch lifts and
+BOTH DOORS SWING OPEN (overshoot + creak) to show the picture in a warm hay nook; on a mismatch both droop half-shut and shiver,
+then swing shut with a wooden clack. Found pairs glow gold, a sunflower grows beside each and a butterfly flutters up; a finished
+barn → the doors clap, Toto (a baby elephant in a straw hat) trumpets "Pa-oo!" and a stork swings him on a rope swing to the next
+barn; sunny → breezy → rain → rainbow. EN/VI voice. Requirement: `REQUIREMENT.md`.
 
 ## Stack
 - HTML5 canvas + plain JS on `window.FD` in `game/` (classic scripts, no build step; GitHub Pages serves it as is).
-- Forked from `../turtle-jungle-blooms/` (namespace `JB → FD`, storage prefix `fd:`); internal ids keep old names
-  (card/clam/stone/leaf/bud = snow globe, ledge/branch = snowy ledge, tree/building = ice wall, fern = ice crystal, butterfly =
-  twirling snowflake, bao = Toto, ptero = snow goose, vine/liana = scarf rope, ptero_baby = baby seal, trike = arctic hare,
-  dragonfly = puffin, JUNGLE/SEA = ARCTIC). Script order: rng, i18n, content, world, weather, bot, storage, assets, audio, voice,
+- Forked from `../kitten-arctic-globes/` (namespace `YG → FD`, storage prefix `fd:`); internal ids keep old names
+  (card/clam/globe/leaf/bud = barn hatch, ledge/branch = window sill, tree/building = barn wall, fern = sunflower, butterfly =
+  butterfly, bao = Toto, ptero = stork, vine/liana = rope swing, ptero_baby = piglet, trike = lamb, dragonfly = ladybird,
+  ARCTIC/JUNGLE/SEA = aliases of FARM). Script order: rng, i18n, content, world, weather, bot, storage, assets, audio, voice,
   input, toto_art, door_art, render, ui, main.
 - Owners (DESIGN §4): mechanics `rng/content/world/weather/bot` (+ `MECHANICS.md`, `tests/unit/run.js`, `tests/sim/*`);
   voice & input `i18n/voice/input` (+ `VOICE.md`); artist A `toto_art.js` + `characters/*`, `ui/*`, `icon.svg`
@@ -23,16 +24,17 @@ teal knitted beanie) on a scarf rope to the next wall; sunny → breezy → rain
 ## Rules
 - Keep all code inside this folder; `docs/DESIGN.md` is the contract, `docs/MECHANICS.md` (wins where they differ) the
   world's real API / `FD.CONFIG` / events / renderer contract, `docs/VOICE.md` the event → line table.
-- Kid-friendly and original only; no fail states; every round solvable (content self-checks). Toto never covers a globe; closed
-  globes are pixel-identical (no memory cue); the picture only shows once the snow settles.
+- Kid-friendly and original only; no fail states; every round solvable (content self-checks). Toto never covers a hatch; closed
+  hatches are pixel-identical (no memory cue); the picture only shows once the doors are open (open ≥ 0.35).
 - Every text key in both `en` and `vi` with identical `{params}`; "Toto" is spoken unchanged in both languages; no user-visible
-  word from the DESIGN header ban list (Bin, turtle, jungle, flower, bud, bloom, hornbill, card, season names …; unit + functional
-  tests check this). "sea" and "tree" are allowed (whale ↔ sea, owl ↔ pine tree).
-- Arctic friends (`FD.ARCTIC`, `FD.ARCTIC_HOMES`; `FD.JUNGLE*` / `FD.SEA*` are aliases) for the animals / size / homes topics;
-  the land `FD.ANIMALS` / `FD.WORDS` only for the letter topics. Moods are `sunny, breezy, rain, rainbow` (env file names too).
+  word from the DESIGN header ban list (Yuki, kitten, globe, snow, ice, arctic, penguin, card, season names …; unit + functional
+  tests check this). "flower", "sunflower", "butterfly", "tree" are allowed.
+- Farm friends (`FD.FARM` cow, pig, hen, duck, dog, rabbit; `FD.FARM_HOMES` barn, mud, coop, pond, kennel, hutch) for the animals /
+  size / homes topics; `FD.THINGS` tractor, bucket, boot, ball, kite, can; `FD.ANIMALS` / `FD.WORDS` only for the letter topics.
+  Moods are `sunny, breezy, rain, rainbow` (env file names too).
 - URL test flags never saved; storage prefix `fd:`. Loud audio chain + volume setting; all sound synthesized.
-- Session soft limit 330 s (`sessionSoftLimit`, playtest 2026-12-28) so a slow 3-year-old stays ≤ 8 min.
-- A tap on a globe that can't open right now (mismatch display, peek, deal) still gets a tiny squash + "tk" (main.js `busyNudge`).
+- Session soft limit 330 s with `sessionMinRounds 1` and `thirdTapAfter 1.45` (playtest 2027-01-01).
+- Critters stand on something: the piglet perches on the barn roof, else on the grass line (no spots in the air; visual QA P1).
 - Tests: `node tests/unit/run.js && node tests/unit/i18n_voice.test.js && node tests/unit/door_art.test.js &&
   node tests/unit/toto_art.test.js && node tests/e2e/smoke.js`; full `node tests/e2e/functional.js`; visual
-  `node tests/visual/capture.js <section>`; playtest `node tests/sim/pt_toto.js`.
+  `node tests/visual/capture.js <section>`; playtest `node tests/sim/pt_toto.js`, reveal timing `node tests/sim/pt_reveal.js`.

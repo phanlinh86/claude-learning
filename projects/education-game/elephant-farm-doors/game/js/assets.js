@@ -18,7 +18,7 @@
   files.star = D + 'ui/star.svg'; files.star_empty = D + 'ui/star_empty.svg'; files.icon = D + 'icon.svg';
   ['sunny', 'breezy', 'rain', 'rainbow'].forEach(m => ['far', 'mid', 'ground'].forEach(l => { files[l + '_' + m] = D + 'env/' + l + '_' + m + '.svg'; }));
   ['sun', 'moon', 'cloud1', 'cloud2', 'cloud3', 'log', 'rainbow'].forEach(e => { files[e] = D + 'env/' + e + '.svg'; });
-  ['petal_a', 'petal_b', 'leaf_a', 'leaf_b', 'pollen', 'snow', 'dragonfly_s', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'bubble', 'plankton', 'firefly', 'rain', 'drip', 'mist', 'dew', 'drift', 'glint', 'flake', 'straw', 'leaf', 'petal']
+  ['petal_a', 'petal_b', 'leaf_a', 'leaf_b', 'pollen', 'dragonfly_s', 'sparkle', 'star', 'puff', 'confetti_a', 'confetti_b', 'bubble', 'plankton', 'firefly', 'rain', 'drip', 'mist', 'dew', 'glint', 'straw', 'leaf', 'petal']
     .forEach(p => { files[p === 'star' ? 'pstar' : p] = D + 'particles/' + p + '.svg'; });
 
   function loadImage(src) {

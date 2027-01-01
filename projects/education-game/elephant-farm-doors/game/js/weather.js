@@ -68,7 +68,8 @@
       amb: { windBase: 60, gusty: 25, sway: 0.5, sun: 0.7, sunSize: 1, sunX: 0.6, sunY: 0.12, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0, night: 0, mist: 0, rays: 0.2, caustics: 0, surface: 0, light: 0.97, snow: 0, straw: 1, cloudSpeed: 2.5, rain: 0, drips: 0, wet: 0, rainbow: 0 },
       clouds: { n: 3, speed: [28, 44], alpha: 0.85, scale: [0.6, 1.0], y: [0.02, 0.16], sprites: ['cloud1', 'cloud2', 'cloud3'] },
       emitters: [
-        { kind: 'straw', layer: 'back', count: 18, size: [14, 24], alpha: [0.7, 0.95], sprite: 'straw' },   // straw strands on the wind
+        { kind: 'straw', layer: 'back', count: 12, size: [14, 24], alpha: [0.7, 0.95], sprite: 'straw' },   // straw strands on the wind
+        { kind: 'straw', layer: 'front', count: 7, size: [14, 22], alpha: [0.6, 0.85], sprite: 'straw' },  // a few in front of the barn (visual QA P2)
         { kind: 'leaf', layer: 'back', count: 10, size: [10, 16], alpha: [0.8, 1], sprite: 'leaf' },        // little leaves tumbling
         { kind: 'petal', layer: 'back', count: 6, size: [7, 11], alpha: [0.75, 0.95], sprite: 'petal', fall: [14, 24] }
       ] },
@@ -76,8 +77,8 @@
       amb: { windBase: 10, gusty: 8, sway: 0.3, sun: 0.25, sunSize: 0.9, sunX: 0.8, sunY: 0.12, moon: 0, moonX: 0.7, moonY: 0.14, stars: 0, darkness: 0.06, night: 0, mist: 0, rays: 0, caustics: 0, surface: 0, light: 0.9, snow: 0, straw: 0, cloudSpeed: 1.3, rain: 1, drips: 1, wet: 1, rainbow: 0 },
       clouds: { n: 3, speed: [8, 14], alpha: 0.9, scale: [0.8, 1.1], y: [0.0, 0.12], sprites: ['cloud1', 'cloud2', 'cloud3'], grey: true },
       emitters: [
-        { kind: 'rain', layer: 'back', count: 62, size: [22, 34], alpha: [0.5, 0.75], sprite: 'rain' },    // behind the barn wall
-        { kind: 'rain', layer: 'front', count: 12, size: [20, 30], alpha: [0.25, 0.38], sprite: 'rain' },  // faint, in front, so the rain reads
+        { kind: 'rain', layer: 'back', count: 50, size: [22, 34], alpha: [0.5, 0.75], sprite: 'rain' },    // behind the barn wall
+        { kind: 'rain', layer: 'front', count: 28, size: [20, 30], alpha: [0.40, 0.50], sprite: 'rain' },  // in front too, so the rain reads over a portrait barn (visual QA P2)
         { kind: 'drip', layer: 'back', count: 8, size: [8, 12], alpha: [0.7, 0.9], sprite: 'drip' }        // drops from the eaves / sills
       ] },
     { name: 'rainbow',

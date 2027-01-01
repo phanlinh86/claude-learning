@@ -511,7 +511,10 @@ function log() {
   // round end (ellipse) with the spiral
   o += ell(92, 75, 32, 51, hayLt, ` stroke="${ol}" stroke-width="5"`);
   o += ell(96, 80, 24, 40, hay, ' opacity="0.6"');
-  o += strokeP('M92 75m0 -8a5 8 0 1 1 -0.5 0M92 75m0 -20a13 20 0 1 1 -0.5 0M92 75m0 -33a21 33 0 1 1 -0.5 0M92 75m0 -44a27 44 0 1 1 -0.5 0', haySh, 2.6, ' opacity="0.9"');
+  // one continuous rolled-straw spiral (visual QA P3: concentric rings read as tree rings)
+  let sp = 'M92 75';
+  for (let i = 1; i <= 140; i++) { const t = i / 140 * 3.6 * Math.PI * 2, k = t / (3.6 * Math.PI * 2); sp += `L${f(92 + 27 * k * Math.cos(t))} ${f(75 + 44 * k * Math.sin(t))}`; }
+  o += strokeP(sp, haySh, 2.6, ' opacity="0.9"');
   o += strokeP('M80 50q-4 10 -2 20M104 96q4 -8 3 -18M74 92q6 6 14 8', hayDk, 1.8, ' opacity="0.6"');
   // loose straw ends poking out of the outline
   o += strokeP('M112 24l-6 -10M176 24l3 -11M232 26l8 -9M276 70l11 -4M272 104l10 5M66 60l-10 -4M72 112l-9 7M200 126l4 8', hayDk, 3.6);

@@ -95,7 +95,7 @@
   var PET = FLOWER, CUP = BASE;
   var PORT = { fill: NOOK.in0, fill2: NOOK.in1, rim: HATCH.frameShade, line: HATCH.frameShade, deep: NOOK.strawDark, hi: '#FFFFFF', lit: NOOK.lit };
   var DISC = PORT, GEODE = PORT, UNDER = PORT;
-  var GOLDGLOW = '#FFE08A', AMBER = GOLDGLOW, HINT = '#E4FAF2', HINTRIM = '#4FC7A6';
+  var GOLDGLOW = '#FFE08A', AMBER = GOLDGLOW, HINT = '#EEF7E2', HINTRIM = '#79B86E';
   var FERN = SUN, CRYSTAL = SUN, STICK = SUN;
   var SPROUT_STAR = { base: '#FFE08A', dark: '#C98F1C', light: '#FFF3C4' };
   var STEM = { base: LEAFC.base, dark: LEAFC.dark };

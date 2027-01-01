@@ -1,4 +1,4 @@
-// Visual QA capture for Toto's Snow Globes (report-only: never changes game code).
+// Visual QA capture for Toto's Barn Doors (report-only: never changes game code).
 //   node tests/visual/capture.js [section ...]   sections: screens moods critters talk notch   (default: all)
 // Output: tests/out/visual/<section>/*.png + geometry.jsonl (CSS-px rects of leaves / bubble / HUD / Bao + overlap checks).
 // The world is frozen by swapping world.update for a no-op (the renderer and main's event handling keep running);
@@ -308,6 +308,21 @@ async function weathers() {
   }
 }
 
+// farm checks: piglet (ptero_baby) on a 3-row board (does the speech bubble hide it?), the hint glow, the lamb, age-7 peek
+async function farm() {
+  const dir = mk(path.join(OUT, 'farm')), J = path.join(dir, 'geometry.jsonl'); try { fs.unlinkSync(J); } catch (e) {}
+  for (const dev of ['iphoneP', 'ipadP', 'iphoneL']) for (const lang of ['en', 'vi']) {
+    const { ctx, page } = await open(dev, `age=4&lang=${lang}`, { seed: 9 });
+    await page.evaluate(() => { const D = FD.debug, w = D.world; D.toRound(2, 'count', 2); D.toPlay(); w.surprise = 'ptero_baby'; w._critterAt = -2; w._spawnCritter();
+      D.until(() => w.critter && w.critter.state === 'sit', 8); D.adv(0.3); D.sync(); });
+    await sleep(300); await shot(page, path.join(dir, `${dev}-${lang}-piglet6.png`));
+    jl(J, { tag: `${dev}-${lang}`, shot: 'piglet6', n: await page.evaluate(() => FD.debug.world.cards.length), ...(await geom(page)) });
+    await page.evaluate(() => { const D = FD.debug, w = D.world; w.critter = null; w._lastHintT = -99; w.hint(); D.adv(0.45); D.sync(); });
+    await sleep(300); await shot(page, path.join(dir, `${dev}-${lang}-hint.png`));
+    await ctx.close(); console.log('farm', dev, lang);
+  }
+}
+
 async function notch() {
   const dir = mk(path.join(OUT, 'notch')), J = path.join(dir, 'geometry.jsonl'); try { fs.unlinkSync(J); } catch (e) {}
   for (const [dev, n] of [['iphoneP', 'P'], ['iphoneL', 'L'], ['ipadP', 'PAD'], ['ipadL', 'PAD']]) for (const lang of ['en', 'vi']) {
@@ -341,5 +356,6 @@ async function notch() {
     if (on('scroll')) await scroll();
     if (on('deal')) await deal();
     if (on('weathers')) await weathers();
+    if (on('farm')) await farm();
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
