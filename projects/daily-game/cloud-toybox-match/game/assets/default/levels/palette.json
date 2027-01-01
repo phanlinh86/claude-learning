@@ -1,0 +1,53 @@
+{
+  "shelf": {
+    "tint": "#fff0c8",
+    "tintAlpha": 0.05,
+    "bench": "#dcae7e",
+    "accent": "#b86f3c"
+  },
+  "blocks": {
+    "tint": "#ffe2c4",
+    "tintAlpha": 0.04,
+    "bench": "#dfad84",
+    "accent": "#cf6650"
+  },
+  "plush": {
+    "tint": "#ffdcec",
+    "tintAlpha": 0.05,
+    "bench": "#d8a98a",
+    "accent": "#b86c8a"
+  },
+  "treasure": {
+    "tint": "#6a5aa8",
+    "tintAlpha": 0.03,
+    "bench": "#d9ad74",
+    "accent": "#c9962e"
+  },
+  "gears": [
+    {
+      "x": 228,
+      "y": 42,
+      "r": 18
+    },
+    {
+      "x": 588,
+      "y": 40,
+      "r": 16
+    },
+    {
+      "x": 940,
+      "y": 342,
+      "r": 15
+    },
+    {
+      "x": 1010,
+      "y": 44,
+      "r": 20
+    },
+    {
+      "x": 1112,
+      "y": 44,
+      "r": 18
+    }
+  ]
+}

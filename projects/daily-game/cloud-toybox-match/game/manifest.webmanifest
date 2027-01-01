@@ -1,0 +1,16 @@
+{
+  "name": "Nimbi's Toybox Tunes",
+  "short_name": "Toybox Tunes",
+  "description": "Find the twin notes with Nimbi the cloud sprite!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#b97b3a",
+  "theme_color": "#b97b3a",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
