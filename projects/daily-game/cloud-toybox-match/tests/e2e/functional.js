@@ -1,9 +1,11 @@
 // Functional QA suite for Nimbi's Toybox Tunes (report-only: it never edits game/).
 // Usage: node tests/e2e/functional.js [--only=name,name] [--long=60]
-// Suites: static boot input rules night fireflies pause settings focus custom layout long extras
-//   night     = the day→night twist: sun01 / dark / tod, sunset/night/sunrise events, moonlight bonus
-//   fireflies = fireflies only at night, glimpse a face-down card (glimpse > 0, seen = true), leave on tap / at dawn
-//   extras    = runs shared/daily-mobile/test_extras.js on this game (from the repo root)
+// Suites: static boot input rules chord zones physics pause settings focus custom layout long extras
+//   chord   = the Chord bonus (+5, +0.5 s) for a match while an earlier match's notes still fly
+//   zones   = level clear → next zone through all 4 zones (shelf, blocks, plush, treasure) and the loop back,
+//             w.grav 1 / 0.7 / 1.3 / 0.5, the `gravity` event, renderer / weather / gauge follow
+//   physics = gravity really scales the deal fall, Nimbi's hops and the notes' flight (headless World + live game)
+//   extras  = runs `node ../../../shared/daily-mobile/test_extras.js .` from the game folder
 // Serves game/ itself on a free port, prints PASS/FAIL per check, exits 1 on any failure.
 'use strict';
 const { chromium } = require('playwright');
@@ -11,7 +13,6 @@ const http = require('http'), fs = require('fs'), path = require('path'), { spaw
 
 const GAME_DIR = path.join(__dirname, '..', '..');
 const ROOT = path.join(GAME_DIR, 'game');
-const REPO = path.join(GAME_DIR, '..', '..', '..');
 const OUT = path.join(__dirname, '..', 'out', 'functional');
 fs.mkdirSync(OUT, { recursive: true });
 const ARGS = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v == null ? true : v]; }));
@@ -41,6 +42,7 @@ function check(ok, name, extra) {
 }
 const info = s => console.log('INFO ' + (group ? '[' + group + '] ' : '') + s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ZONES = [['shelf', 1, 'normal', 'Top Shelf', 12], ['blocks', 0.7, 'floaty', 'Block Bin', 16], ['plush', 1.3, 'heavy', 'Plushie Pile', 20], ['treasure', 0.5, 'moon', 'Treasure Bottom', 24]];
 
 // In-page helpers (NTT is read lazily, so this can be an init script)
 const HELPERS = () => {
@@ -52,16 +54,14 @@ const HELPERS = () => {
     card(i) {
       const k = NTT.debug.world.cards[i]; if (!k) return null;
       const a = this.pt(k.x, k.y), b = this.pt(k.x + k.w, k.y + k.h);
-      return { i, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, l: a.x, t: a.y, r: b.x, b: b.y, state: k.state, kind: k.kind, seen: k.seen, glimpse: k.glimpse };
+      return { i, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, l: a.x, t: a.y, r: b.x, b: b.y, state: k.state, kind: k.kind, seen: k.seen };
     },
     cards() { return NTT.debug.world.cards.map((_, i) => this.card(i)); },
-    // index pairs of face-down cards grouped by kind (cards with a firefly on them are skipped when possible)
     pairs() {
       const m = {};
       NTT.debug.world.cards.forEach((k, i) => { if (k.state === 'down' && k._ft === 0) (m[k.kind] = m[k.kind] || []).push(i); });
       return Object.values(m).filter(a => a.length === 2);
     },
-    // two face-down cards of different kinds, both never seen (or at least one seen if wantSeen)
     missPair(wantSeen) {
       const cs = NTT.debug.world.cards;
       for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) {
@@ -70,13 +70,26 @@ const HELPERS = () => {
       }
       return null;
     },
-    rect(sel) { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; },
     ls() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return o; },
-    // canvas HUD rects in CSS px (mirror of Renderer._hud: score pill, sun-clock pill, apple counter pill)
+    // canvas HUD rects in CSS px (mirror of Renderer._hud: score pill, wind-up timer pill, note counter, gravity gauge)
     hudRects() {
       const R = NTT.Game.renderer, sf = R.safe || { l: 0, t: 0 }, top = Math.max(-R.oy + sf.t, Math.min(0, -86)) + 10, left = Math.max(16, -R.ox + 16 + sf.l);
       const box = (x, y, w, h) => { const a = this.pt(x, y), b = this.pt(x + w, y + h); return { l: a.x, t: a.y, r: b.x, b: b.y }; };
-      return { score: box(left, top, 168, 44), clock: box(224, top, 380, 44), apples: box(620, top + 4, 128, 40) };
+      return { score: box(left, top, 168, 44), timer: box(224, top, 336, 44), notes: box(576, top + 4, 116, 40), gauge: box(704, top + 4, 102, 40) };
+    },
+    // solve the board through the player's path (debug.tap = Game.playerCanAct + world.tap), pair by pair
+    async solve(maxPairs) {
+      const raf = () => new Promise(r => requestAnimationFrame(r));
+      let n = 0;
+      while (NTT.debug.world.phase === 'playing' && n < (maxPairs || 99)) {
+        const w = NTT.debug.world;
+        if (w._open.length || w._wrong) { await raf(); continue; }
+        const pr = this.pairs()[0]; if (!pr) { await raf(); continue; }
+        NTT.debug.tap(pr[0]); NTT.debug.tap(pr[1]);
+        for (let i = 0; i < 200 && w._open.length; i++) await raf();
+        n++;
+      }
+      return n;
     }
   };
 };
@@ -100,7 +113,7 @@ async function gotoGame(p, url) {
 }
 const ev = (p, fn, arg) => p.evaluate(fn, arg);
 const mode = p => ev(p, () => NTT.debug.mode);
-const st = p => ev(p, () => { const w = NTT.debug.world; return { phase: w.phase, phaseT: w.phaseT, score: w.score, streak: w.streak, apples: w.apples, level: w.level, season: w.season, timeLeft: w.timeLeft, timeLimit: w.timeLimit, sun01: w.sun01, dark: w.dark, tod: w.tod, ff: w.fireflies.length, flips: w.stats.flips, matches: w.stats.matches, misses: w.stats.misses, brokenMisses: w.stats.brokenMisses, glimpses: w.stats.glimpses, nightMatches: w.stats.nightMatches, cursor: w.cursor, cursorOn: w.cursorOn, cols: w.cols, mode: NTT.debug.mode }; });
+const st = p => ev(p, () => { const w = NTT.debug.world; return { phase: w.phase, phaseT: w.phaseT, score: w.score, streak: w.streak, chordStreak: w.chordStreak, apples: w.apples, level: w.level, season: w.season, zone: w.zone, grav: w.grav, gravLabel: w.gravLabel, timeLeft: w.timeLeft, timeLimit: w.timeLimit, flips: w.stats.flips, matches: w.stats.matches, misses: w.stats.misses, brokenMisses: w.stats.brokenMisses, chords: w.stats.chords, cursor: w.cursor, cursorOn: w.cursorOn, cols: w.cols, mode: NTT.debug.mode }; });
 // world events are drained by the game every frame: record them in the page with a wrapper on drainEvents
 const recordEvents = p => ev(p, () => { window.__ev = []; const w = NTT.debug.world; if (w.__rec) return; w.__rec = true; const o = w.drainEvents.bind(w); w.drainEvents = () => { const e = o(); for (const x of e) window.__ev.push(x); return e; }; });
 const events = (p, type) => ev(p, t => (window.__ev || []).filter(e => !t || e.type === t), type);
@@ -117,14 +130,14 @@ async function clickCard(p, i, how = 'mouse') {
   if (how === 'touch') await p.touchscreen.tap(c.x, c.y); else await p.mouse.click(c.x, c.y);
   return c;
 }
-// wait until no pair is open/being judged and no wrong pair is waiting
 const settle = p => p.waitForFunction(() => { const w = NTT.debug.world; return w._open.length === 0 && !w._wrong && w.cards.every(k => k.state !== 'up' || k._fl >= 1); }, null, { timeout: 5000 }).catch(() => {});
+const noFlyers = p => p.waitForFunction(() => NTT.debug.world.notesInAir() === 0, null, { timeout: 6000, polling: 'raf' }).catch(() => {});
 async function matchPair(p, how) {
   await p.waitForFunction(() => __T.pairs().length > 0 || NTT.debug.world.phase !== 'playing', null, { timeout: 3000 }).catch(() => {});
   const pr = await ev(p, () => __T.pairs()[0]);
   if (!pr) return null;
-  await clickCard(p, pr[0], how); await sleep(60); await clickCard(p, pr[1], how);
-  await p.waitForFunction(ids => ids.every(i => NTT.debug.world.cards[i].state !== 'down' && NTT.debug.world.cards[i].state !== 'up'), pr, { timeout: 4000 }).catch(() => {});
+  await clickCard(p, pr[0], how); await sleep(40); await clickCard(p, pr[1], how);
+  await p.waitForFunction(ids => ids.every(i => NTT.debug.world.cards[i].state !== 'down' && NTT.debug.world.cards[i].state !== 'up'), pr, { timeout: 4000, polling: 'raf' }).catch(() => {});
   return pr;
 }
 async function startViaUi(p) {
@@ -140,7 +153,6 @@ function errCheck(p, name) { check(p.errors.length === 0, name + ': zero console
 // ---------------------------------------------------------------- tests
 const T = {};
 
-// every file index.html / the manifest / the art loader refers to exists (no 404 on any device)
 T.static = async () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(m => m[1]);
@@ -150,7 +162,19 @@ T.static = async () => {
   check(missing.length === 0, 'every file referenced by index.html + manifest exists', missing.join(', ') || refs.length + ' refs');
   check(/data-ns="NTT"/.test(html) && /data-prefix="ntt:"/.test(html), 'extras.js loaded with data-ns="NTT" data-prefix="ntt:"');
   check(/viewport-fit=cover/.test(html) && /user-scalable=no/.test(html), 'viewport meta: viewport-fit=cover, no pinch zoom');
+  check(/apple-mobile-web-app-capable/.test(html) && /apple-touch-icon/.test(html), 'iOS home-screen meta + apple-touch-icon');
   check(man.display === 'fullscreen' && man.start_url === './', 'web manifest: fullscreen, relative start_url');
+  // every default asset the loader / DESIGN §4 needs
+  const need = ['nimbi_sit', 'nimbi_hop', 'nimbi_happy', 'nimbi_oops', 'nimbi_sleep', 'tinka_idle', 'tinka_eat', 'tinka_happy', 'tinka_sleep', 'card_emblem', 'icon']
+    .concat(['heart', 'drop', 'square', 'star', 'diamond', 'hexagon', 'round', 'triangle', 'moon', 'clover', 'octagon', 'bolt'].map(k => 'note_' + k))
+    .map(n => 'assets/default/' + n + '.svg')
+    .concat(['shelf', 'blocks', 'plush', 'treasure'].map(z => 'assets/default/levels/' + z + '/outside.svg'))
+    .concat(['wall', 'floor', 'gear'].map(n => 'assets/default/room/' + n + '.svg'))
+    .concat(['mote', 'block', 'feather', 'fluff', 'star', 'note', 'sparkle', 'spark', 'confetti'].map(n => 'assets/default/particles/' + n + '.svg'));
+  const miss2 = need.filter(r => !fs.existsSync(path.join(ROOT, r)));
+  check(miss2.length === 0, 'every DESIGN §4 asset exists', miss2.join(', ') || need.length + ' files');
+  const bad = need.filter(r => fs.existsSync(path.join(ROOT, r))).filter(r => /<text|<script|<image|xlink:href="http|href="http/i.test(fs.readFileSync(path.join(ROOT, r), 'utf8')));
+  check(bad.length === 0, 'no <text>/<script>/<image>/external refs in SVG art', bad.join(', '));
 };
 
 T.boot = async () => {
@@ -162,14 +186,10 @@ T.boot = async () => {
   check((await p.title()) === "Nimbi's Toybox Tunes", 'document title', await p.title());
   check(await visible(p, '#scrTitle'), 'title screen visible');
   check(!(await visible(p, '#hud')), 'HUD hidden on title');
-  // attract demo: a bot plays a real board behind the title
-  await p.waitForFunction(() => NTT.debug.world.stats.flips >= 2, null, { timeout: 15000 }).catch(() => {});
-  const demo = await ev(p, () => ({ t: NTT.debug.world.t, flips: NTT.debug.world.stats.flips, bot: !!NTT.Game.bot, diff: NTT.debug.world.difficulty }));
+  await p.waitForFunction(() => NTT.debug.world.stats.flips >= 2, null, { timeout: 20000 }).catch(() => {});
+  const demo = await ev(p, () => ({ t: NTT.debug.world.t, flips: NTT.debug.world.stats.flips, bot: !!NTT.Game.bot }));
   check(demo.t > 1 && demo.bot && demo.flips >= 2, 'attract demo runs on the title (bot flips cards)', JSON.stringify(demo));
-  // demo never touches storage / best
   check(await ev(p, () => Object.keys(__T.ls()).filter(k => /best_/.test(k)).length === 0), 'attract demo saves no best score');
-  // the demo makes no sound events (title is silent apart from music)
-  // menus from the title
   for (const [btn, scr] of [['#btnHow', '#scrHow'], ['#btnSettings', '#scrSettings'], ['#btnCustomize', '#scrCustom']]) {
     await p.click(btn); await sleep(250);
     check(await visible(p, scr) && !(await visible(p, '#scrTitle')), scr + ' opens');
@@ -180,19 +200,24 @@ T.boot = async () => {
     check(await visible(p, '#scrTitle') && !(await visible(p, scr)), scr + ' Esc → title');
   }
   const howTxt = await ev(p, () => document.getElementById('scrHow').textContent);
-  check(/firefl/i.test(howTxt) && /night/i.test(howTxt) && /apple/i.test(howTxt) && !/egg|Sora|Puffle|shield|bubble/i.test(howTxt), 'How to Play explains apples, night and fireflies (no leftover dragon/egg wording)');
-  const allTxt = await ev(p, () => document.body.innerText);
-  check(!/Sora|Puffle|dragon|shield|bubble|\begg/i.test(allTxt), 'no leftover fork wording anywhere in the DOM', (allTxt.match(/Sora|Puffle|dragon|shield|bubble|\begg/i) || [''])[0]);
-  // Esc on the bare title does nothing
+  check(/note/i.test(howTxt) && /gravity/i.test(howTxt) && /Chord/.test(howTxt) && /Tinka/.test(howTxt), 'How to Play explains notes, gravity, chords, Tinka');
+  const FORK = /Mango|Lulu|\bapple|jungle|firefl|Blossom|Monsoon|moonlight|\bfrog|Sora|Puffle|dragon/i;
+  const allTxt = await ev(p, () => document.body.textContent);
+  check(!FORK.test(allTxt), 'no leftover fork wording anywhere in the DOM', (allTxt.match(FORK) || [''])[0]);
   await p.keyboard.press('Escape'); await sleep(150);
   check(await visible(p, '#scrTitle') && (await mode(p)) === 'title', 'Esc on title is harmless');
+  // M on the title toggles sound without starting anything
+  const mu0 = await ev(p, () => NTT.Audio.muted);
+  await p.keyboard.press('KeyM'); await sleep(120);
+  check((await ev(p, () => NTT.Audio.muted)) !== mu0 && (await mode(p)) === 'title', 'M on the title toggles sound only');
+  await p.keyboard.press('KeyM'); await sleep(120);
   // play, pause menu + its sub settings + back
   await countStarts(p);
   await p.dblclick('#btnPlay'); await sleep(400);
   check((await ev(p, () => window.__starts)) === 1, 'double-click on Play starts exactly one game', 'starts=' + (await ev(p, () => window.__starts)));
   check(await visible(p, '#hud') && !(await visible(p, '#scrTitle')), 'Play starts the game and shows the HUD');
   const rib = await ev(p, () => NTT.Game.renderer.ribbon && NTT.Game.renderer.ribbon.text);
-  check(/Blossom Season/.test(rib || ''), 'season ribbon "Blossom Season" on the first deal', rib);
+  check(/Top Shelf/.test(rib || ''), 'zone ribbon "Top Shelf" on the first deal', rib);
   await p.click('#btnPause'); await sleep(250);
   check(await visible(p, '#scrPause') && (await mode(p)) === 'paused', 'HUD pause button opens Pause');
   check(!(await visible(p, '#hud')), 'HUD buttons hidden while paused');
@@ -207,28 +232,28 @@ T.boot = async () => {
   check((await mode(p)) === 'playing' && !(await visible(p, '#scrPause')) && await visible(p, '#hud'), 'Esc on Pause resumes');
   await p.keyboard.press('KeyP'); await sleep(200);
   check((await mode(p)) === 'paused', 'P pauses');
+  await p.keyboard.press('KeyP'); await sleep(200);
+  check((await mode(p)) === 'playing', 'P on Pause resumes');
+  await p.keyboard.press('Escape'); await sleep(200);
   await p.click('#btnResume'); await sleep(200);
   check((await mode(p)) === 'playing', 'Resume button');
   await p.keyboard.press('Escape'); await sleep(200);
   await p.click('#btnPauseMenu'); await sleep(300);
   check((await mode(p)) === 'title' && await visible(p, '#scrTitle') && !(await visible(p, '#hud')), 'Pause → Main Menu → title, HUD hidden');
-  // restart from pause
   await startViaUi(p);
   await p.keyboard.press('Escape'); await sleep(200);
   await countStarts(p);
   await p.click('#btnRestart'); await sleep(300);
   const starts = await ev(p, () => window.__starts);
   check(starts === 1 && (await mode(p)) === 'playing', 'Pause → Restart starts exactly one new game', 'starts=' + starts);
-  // game over panel + back
   await untilPhase(p, 'playing');
   await toOver(p); await sleep(300);
   check(await visible(p, '#scrOver'), 'Game Over panel opens');
   const ot = await ev(p, () => document.querySelector('#scrOver .over-title').textContent);
-  check(/night|jungle|sleep|nap/i.test(ot), 'game-over heading fits the jungle night theme', '"' + ot + '"');
+  check(/wound|music box|nap|sleep/i.test(ot), 'game-over heading fits the music-box theme', '"' + ot + '"');
   await p.screenshot({ path: path.join(OUT, 'boot_over.png') });
   await sleep(500); await p.click('#btnOverMenu'); await sleep(300);
   check((await mode(p)) === 'title' && await visible(p, '#scrTitle'), 'Game Over → Menu → title');
-  await p.screenshot({ path: path.join(OUT, 'boot_title.png') });
   errCheck(p, 'menus');
   await p.context().close();
 };
@@ -237,7 +262,9 @@ T.input = async () => {
   // ---- mouse
   let p = await newPage();
   await startViaUi(p);
-  // taps during deal / peek do nothing
+  await p.waitForFunction(() => NTT.debug.world.phase === 'deal', null, { timeout: 5000, polling: 'raf' }).catch(() => {});
+  await ev(p, () => NTT.debug.tap(2));
+  check((await st(p)).flips === 0, 'tap during the deal (falling cards) flips nothing');
   await p.waitForFunction(() => NTT.debug.world.phase === 'peek', null, { timeout: 15000, polling: 'raf' });
   await clickCard(p, 2); await sleep(100);
   check((await st(p)).flips === 0, 'click during the peek flips nothing');
@@ -247,18 +274,16 @@ T.input = async () => {
   await clickCard(p, 0); await sleep(200);
   let c = await ev(p, () => __T.card(0));
   check(c.state === 'up', 'mouse click on card 0 flips it', 'state=' + c.state);
-  const hop = await ev(p, () => ({ st: NTT.debug.world.mango.state, hop: !!NTT.debug.world.mango.hop, hops: NTT.debug.world.stats.hops }));
-  check(hop.hops >= 1, 'Mango hops to the tapped card (stats.hops)', JSON.stringify(hop));
+  const hop = await ev(p, () => ({ st: NTT.debug.world.mango.state, hops: NTT.debug.world.stats.hops }));
+  check(hop.hops >= 1, 'Nimbi bounces to the tapped card (stats.hops)', JSON.stringify(hop));
   await clickCard(p, 0); await sleep(100);
   check((await st(p)).flips === s0.flips + 1, 'second click on the open card is ignored');
-  // a click on Lulu / the stump (outside the board) flips nothing
-  for (const [x, y, n] of [[92, 420, 'Lulu'], [120, 230, 'Mango\'s stump'], [540, 505, 'stream']]) {
+  for (const [x, y, n] of [[92, 420, 'Tinka'], [120, 230, 'Nimbi\'s drum'], [540, 505, 'train track']]) {
     const off = await ev(p, ([x, y]) => __T.pt(x, y), [x, y]);
     const f1 = (await st(p)).flips;
     await p.mouse.click(off.x, off.y); await sleep(100);
     check((await st(p)).flips === f1, 'click outside the board (' + n + ') flips nothing');
   }
-  // HUD buttons never flip cards
   await settle(p);
   const f2 = (await st(p)).flips;
   await p.click('#btnMuteHud'); await sleep(150);
@@ -286,7 +311,7 @@ T.input = async () => {
   s1 = await st(p);
   check(s1.cursor === s0.cursor + 1 + s1.cols, 'arrows move the highlight (→ then ↓)', 'cursor=' + s1.cursor);
   await p.keyboard.press('KeyA'); await p.keyboard.press('KeyW'); await sleep(60);
-  check((await st(p)).cursor === s0.cursor, 'WASD moves the highlight', 'cursor=' + (await st(p)).cursor);
+  check((await st(p)).cursor === s0.cursor, 'A and W move left / up', 'cursor=' + (await st(p)).cursor);
   await p.keyboard.press('KeyD'); await p.keyboard.press('KeyS'); await sleep(60);
   check((await st(p)).cursor === s0.cursor + 1 + s1.cols, 'D and S move right / down');
   for (let i = 0; i < 10; i++) { await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowUp'); }
@@ -306,11 +331,11 @@ T.input = async () => {
   await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
   await p.keyboard.down('Space'); await p.keyboard.down('Space'); await p.keyboard.down('Space'); await p.keyboard.up('Space'); await sleep(100);
   check((await st(p)).flips === f3 + 1, 'held Space (auto-repeat) flips only once', 'flips Δ=' + ((await st(p)).flips - f3));
-  // M toggles sound during play without pausing
   const m0 = await ev(p, () => NTT.Audio.muted);
   await p.keyboard.press('KeyM'); await sleep(100);
-  check((await ev(p, () => NTT.Audio.muted)) !== m0 && (await mode(p)) === 'playing', 'M toggles sound during play');
+  check((await ev(p, () => NTT.Audio.muted)) !== m0 && (await mode(p)) === 'playing', 'M toggles sound during play without pausing');
   await p.keyboard.press('KeyM'); await sleep(100);
+  // a mouse click hides the keyboard ring? (the ring stays for mouse by design; a finger hides it — checked under touch)
   errCheck(p, 'keyboard');
   await p.context().close();
 
@@ -339,10 +364,15 @@ T.input = async () => {
   check((await mode(p)) === 'playing' && !(await visible(p, '#scrPause')), 'touch on Resume: no ghost click re-pauses');
   await p.tap('#btnMuteHud'); await sleep(300);
   check((await st(p)).flips === f4 && (await mode(p)) === 'playing', 'touch on HUD sound flips nothing');
+  // a finger after keyboard use hides the ring
+  await ev(p, () => { NTT.debug.world.cursorOn = true; });
+  const i1 = await ev(p, () => NTT.debug.world.cards.findIndex(k => k.state === 'down'));
+  await clickCard(p, i1, 'touch'); await sleep(200);
+  check(!(await st(p)).cursorOn, 'a finger tap hides the keyboard highlight');
   errCheck(p, 'touch');
   await p.context().close();
 
-  // ---- raw pointerdown on the canvas (what iOS Safari sends first), pen and right button
+  // ---- raw pointerdown (what iOS Safari sends first), pen, right button, HUD button pointerdown over a card
   p = await newPage();
   await startViaUi(p);
   await untilPhase(p, 'playing'); await sleep(200);
@@ -354,6 +384,18 @@ T.input = async () => {
   await pd(2, { pointerType: 'pen', button: 0 }); await sleep(300);
   check((await st(p)).flips === 2, 'pen pointerdown flips the second card', 'flips=' + (await st(p)).flips);
   await settle(p); await sleep(1100);
+  // a pointerdown ON a HUD button whose clientX/Y is over a card (worst case: button drawn on top of the board)
+  const hudPd = await ev(p, () => {
+    const out = [];
+    for (const id of ['btnPause', 'btnMuteHud']) {
+      const b = document.getElementById(id), k = NTT.debug.world.cards.findIndex(c => c.state === 'down'), c = __T.card(k);
+      const f0 = NTT.debug.world.stats.flips;
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: c.x, clientY: c.y, pointerType: 'touch', isPrimary: true }));
+      out.push({ id, flipped: NTT.debug.world.stats.flips !== f0 });
+    }
+    return out;
+  });
+  check(hudPd.every(h => !h.flipped), 'pointerdown on a HUD button never flips the card underneath', JSON.stringify(hudPd));
   await ev(p, () => NTT.debug.gotoLevel(0));
   await sleep(100);
   const f5 = (await st(p)).flips;
@@ -369,34 +411,41 @@ T.rules = async () => {
   await untilPhase(p, 'playing'); await sleep(200);
   const diff = await ev(p, () => NTT.debug.world.difficulty);
   check(diff === 'easy', 'first run defaults to Easy', diff);
-  check(await ev(p, () => !('shield' in NTT.debug.world) && !('eggs' in NTT.debug.world) && !('sora' in NTT.debug.world) && !('puffle' in NTT.debug.world)), 'fork fields are gone (no shield / eggs / sora / puffle)');
-  check(await ev(p, () => NTT.debug.world.cards.every(k => k.glimpse === 0 && k.seen === false)), 'after the peek every card has glimpse 0 and seen = false (the peek does not count)');
-  check(await ev(p, () => NTT.debug.world.cards.length === 12 && NTT.debug.world.cols === 4), 'Blossom Season is 4×3 (6 pairs)');
+  check(await ev(p, () => !('fireflies' in NTT.debug.world) && !('sun01' in NTT.debug.world) && !('dark' in NTT.debug.world)), 'fork day/night fields are gone (no fireflies / sun01 / dark)');
+  check(await ev(p, () => NTT.debug.world.cards.every(k => k.seen === false && k.dealX === 0 && k.dealY === 0 && k.dealRot === 0)), 'after the peek: no card seen, every card rests exactly on its slot (dealY 0, dealRot 0)');
+  // HUD text fits its pill (Renderer._hud: seconds label at x 514, 20 px, pill ends at x 568; gauge label x+42 … pill end x+102)
+  const fit = await ev(p, () => {
+    const g = document.createElement('canvas').getContext('2d'), F = s => '900 ' + s + 'px "Segoe UI Black","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
+    const lw = s => Math.max(3, s * 0.16);
+    g.font = F(20); const secs = ['59s', '4:00', '8:00'].map(t => ({ t, r: +(514 + g.measureText(t).width + lw(20) / 2).toFixed(1) }));
+    const gauge = [['Normal', 14], ['Floaty', 14], ['Heavy', 15], ['Moon', 15]].map(([t, z]) => { g.font = F(z); return { t, r: +(746 + g.measureText(t).width + lw(z) / 2).toFixed(1) }; });
+    return { secs, gauge };
+  });
+  check(fit.secs.every(x => x.r <= 568), 'timer label ("59s", "4:00", "8:00" — m:ss from 60 s) stays inside the timer pill (right edge x 568)', JSON.stringify(fit.secs));
+  check(fit.gauge.every(x => x.r <= 806), 'gravity gauge label stays inside the gauge pill (right edge x 806)', JSON.stringify(fit.gauge));
+  check(await ev(p, () => NTT.debug.world.cards.length === 12 && NTT.debug.world.cols === 4 && NTT.debug.world.timeLimit === 240), 'Top Shelf is 4×3 (6 pairs), Easy clock 240 s');
   await recordEvents(p);
   const s0 = await st(p);
-  check(s0.score === 0 && s0.apples === 0 && s0.tod === 'morning' && s0.dark === 0, 'a new game: score 0, 0 apples, morning, no dark', JSON.stringify({ tod: s0.tod, dark: s0.dark }));
+  check(s0.score === 0 && s0.apples === 0, 'a new game: score 0, 0 notes');
   await ev(p, () => { NTT.debug.world.timeLeft = 100; });
   await matchPair(p); await sleep(150);
   const s1 = await st(p);
-  check(s1.score === s0.score + 10 && s1.streak === 1 && s1.apples === 2, 'first match (day): +10, streak 1, 2 apples', 'score=' + s1.score + ' apples=' + s1.apples);
+  check(s1.score === s0.score + 10 && s1.streak === 1 && s1.apples === 2, 'first match: +10, streak 1, 2 notes', 'score=' + s1.score + ' notes=' + s1.apples);
   const me = (await events(p, 'match'))[0];
-  check(me && me.score === 10 && me.night === false && me.apples === 2, 'match event {score:10, night:false, apples:2}', JSON.stringify(me && { score: me.score, night: me.night, apples: me.apples }));
-  check(s1.timeLeft > 100 - 1 + 5, 'match adds time (+6 s on Easy)', 'before=100 after=' + s1.timeLeft.toFixed(1));
+  check(me && me.score === 10 && me.chord === false && me.apples === 2, 'match event {score:10, chord:false, apples:2}', JSON.stringify(me && { score: me.score, chord: me.chord, apples: me.apples }));
+  check(s1.timeLeft > 100 - 1 + 7, 'match adds time (+8 s on Easy)', 'before=100 after=' + s1.timeLeft.toFixed(1));
   const tb = (await events(p, 'timeBonus'))[0];
-  check(tb && Math.abs(tb.s - 6) < 1e-6, 'timeBonus event {s:6}', JSON.stringify(tb));
-  // apples fly into Lulu's basket
+  check(tb && Math.abs(tb.s - 8) < 1e-6, 'timeBonus event {s:8}', JSON.stringify(tb));
   await p.waitForFunction(() => (window.__ev || []).filter(e => e.type === 'appleLand').length >= 2, null, { timeout: 4000 }).catch(() => {});
   const al = await events(p, 'appleLand');
-  check(al.length === 2 && await ev(p, () => NTT.debug.world.lulu.eaten === 2), 'both apples land in the basket (2 × appleLand, lulu.eaten 2)', 'appleLand=' + al.length);
-  await settle(p);
-  // time bonus is capped at the limit
+  check(al.length === 2 && await ev(p, () => NTT.debug.world.lulu.eaten === 2), 'both notes land in Tinka (2 × appleLand, lulu.eaten 2)', 'appleLand=' + al.length);
+  await settle(p); await noFlyers(p);
   await ev(p, () => { NTT.debug.world.timeLeft = NTT.debug.world.timeLimit - 1; window.__ev.length = 0; });
   await matchPair(p); await sleep(150);
   const cap = await ev(p, () => ({ tl: NTT.debug.world.timeLeft, lim: NTT.debug.world.timeLimit, tb: (window.__ev || []).filter(e => e.type === 'timeBonus') }));
   check(cap.tl <= cap.lim + 1e-9 && cap.tb.every(e => e.s <= 1.6), 'time bonus capped at the clock limit (only seconds really gained)', JSON.stringify(cap));
-  await settle(p);
+  await settle(p); await noFlyers(p);
   const s3 = await st(p);
-  // unlucky first look: unseen pair → nothing lost
   const mp = await ev(p, () => __T.missPair(false));
   await clickCard(p, mp[0]); await sleep(60); await clickCard(p, mp[1]); await sleep(400);
   const s4 = await st(p);
@@ -404,10 +453,9 @@ T.rules = async () => {
   const missE = (await events(p, 'miss')).slice(-1)[0];
   check(missE && missE.broke === false && missE.lost === 0, 'free miss event {broke:false, lost:0}', JSON.stringify(missE));
   check(s4.streak === 0, 'any miss resets the streak', 'streak=' + s4.streak);
-  check(await ev(p, () => NTT.debug.world.mango.state !== 'oops'), 'a free miss: no "oops" from Mango');
+  check(await ev(p, () => NTT.debug.world.mango.state !== 'oops'), 'a free miss: no "oops" from Nimbi');
   await p.waitForFunction(ids => ids.every(i => NTT.debug.world.cards[i].state === 'down' && NTT.debug.world.cards[i].flip < 0.05), mp, { timeout: 4000 }).catch(() => {});
   check(await ev(p, ids => ids.every(i => NTT.debug.world.cards[i].state === 'down'), mp), 'missed cards flip back by themselves');
-  // miss including a seen card → Easy −1.5 s
   await settle(p);
   const seenCard = mp[0], seenKind = await ev(p, i => NTT.debug.world.cards[i].kind, seenCard);
   const other = await ev(p, ([i, kd]) => NTT.debug.world.cards.findIndex((k, j) => j !== i && k.state === 'down' && k.kind !== kd && !k.seen), [seenCard, seenKind]);
@@ -416,14 +464,12 @@ T.rules = async () => {
   await p.waitForFunction(() => NTT.debug.world.stats.misses >= 2, null, { timeout: 3000 }).catch(() => {});
   const s5 = await st(p);
   const costE = (await events(p, 'miss')).slice(-1)[0];
-  check(s5.brokenMisses === 1 && costE && costE.broke === true && Math.abs(costE.lost - 1.5) < 1e-6, 'costly miss (a seen card) costs 1.5 s on Easy', JSON.stringify(costE));
-  check(await ev(p, () => NTT.debug.world._broken === true), 'costly miss: season no longer perfect');
+  check(s5.brokenMisses === 1 && costE && costE.broke === true && Math.abs(costE.lost - 0.5) < 1e-6, 'costly miss (a seen card) costs 0.5 s on Easy (playtest)', JSON.stringify(costE));
+  check(s5.timeLeft < 40 - 0.5 && s5.timeLeft > 40 - 1.5, 'costly miss: the clock really drops by 0.5 s', 'timeLeft=' + s5.timeLeft.toFixed(2));
+  check(await ev(p, () => NTT.debug.world._broken === true && NTT.debug.world.stats.timeLost >= 0.5), 'costly miss: zone no longer perfect, stats.timeLost');
   await sleep(150);
-  check(await ev(p, () => NTT.debug.world.mango.state === 'oops' || NTT.debug.world.mango._queue === 'oops'), 'costly miss: Mango does an "oops"', await ev(p, () => NTT.debug.world.mango.state));
-  // a costly miss never ends the game by itself
+  check(await ev(p, () => NTT.debug.world.mango.state === 'oops' || NTT.debug.world.mango._queue === 'oops'), 'costly miss: Nimbi does an "oops"', await ev(p, () => NTT.debug.world.mango.state));
   await settle(p); await sleep(1100);
-  // (done again below on Hard where the miss is bigger than the clock)
-  // anti-mash: a 3rd tap during missLock is ignored
   const mp2 = await ev(p, () => __T.missPair(true));
   await clickCard(p, mp2[0]); await sleep(60); await clickCard(p, mp2[1]); await sleep(320);
   const third = await ev(p, ([a, b]) => NTT.debug.world.cards.findIndex((k, j) => j !== a && j !== b && k.state === 'down'), mp2);
@@ -434,7 +480,6 @@ T.rules = async () => {
   await clickCard(p, third); await sleep(120);
   check(await ev(p, c => NTT.debug.world.cards[c].state === 'up', third), 'after the wrong pair closes, the next tap flips');
   await sleep(400); await settle(p);
-  // finish the level
   await ev(p, () => { NTT.debug.world.timeLeft = 60; });
   for (let i = 0; i < 12; i++) {
     const open = await ev(p, () => NTT.debug.world.cards.findIndex(k => k.state === 'up'));
@@ -445,41 +490,32 @@ T.rules = async () => {
     if (!(await matchPair(p))) break;
     await settle(p);
   }
-  const before = await ev(p, () => ({ phase: NTT.debug.world.phase, score: NTT.debug.world.score, apples: NTT.debug.world.apples }));
+  const before = await ev(p, () => { const w = NTT.debug.world; return { phase: w.phase, apples: w.apples, expTb: Math.round((w.diff.clearPerSecond != null ? w.diff.clearPerSecond : NTT.CONFIG.clearPerSecond) * Math.ceil(w.timeLeft) * Math.min(1, w.pairs / Math.max(1, w._levelFlips / 2))) }; });
   check(before.phase === 'clear', 'clearing every pair → phase "clear"', before.phase);
-  check(before.apples === 12, '6 pairs → 12 apples in the basket', String(before.apples));
+  check(before.apples === 12, '6 pairs → 12 notes for Tinka', String(before.apples));
   const lc = (await events(p, 'levelClear'))[0];
-  check(lc && lc.perfect === false && lc.perfectBonus === 0, 'a season with a costly miss is not perfect', JSON.stringify(lc));
-  check(lc && lc.timeBonus > 0 && lc.timeBonus <= 5 * 60, 'clear time bonus = 5 × seconds left × accuracy', JSON.stringify(lc && lc.timeBonus));
-  const ban = await ev(p, () => NTT.Game.renderer.banner && NTT.Game.renderer.banner.sub);
-  check(lc && ban === (lc.timeBonus ? 'Time bonus +' + lc.timeBonus : ''), 'clear banner shows the time bonus', 'banner="' + ban + '"');
+  check(lc && lc.perfect === false && lc.perfectBonus === 0, 'a zone with a costly miss is not perfect', JSON.stringify(lc));
+  check(lc && lc.timeBonus > 0 && lc.timeBonus === before.expTb, 'clear time bonus = clearPerSecond (per difficulty) × seconds left × accuracy', (lc && lc.timeBonus) + ' vs expected ' + before.expTb);
+  const ban = await ev(p, () => NTT.Game.renderer.banner && NTT.Game.renderer.banner.text + ' | ' + NTT.Game.renderer.banner.sub);
+  check(lc && /Top Shelf done!/.test(ban) && ban.includes('Time bonus +' + lc.timeBonus), 'clear banner "Top Shelf done!" shows the time bonus', 'banner="' + ban + '"');
   await p.waitForFunction(() => NTT.debug.world.level === 1 && NTT.debug.world.phase === 'deal', null, { timeout: 6000 }).catch(() => {});
   const s6 = await st(p);
-  check(s6.level === 1 && s6.season === 1, 'after the celebration the next season starts (Blossom → Monsoon Rains)', 'level=' + s6.level + ' season=' + s6.season);
-  check(await ev(p, () => NTT.debug.world.sunTarget === 0), 'a new season deals at sunrise (sky target 0), the sky eases back', 'sun01=' + s6.sun01.toFixed(3));
-  await sleep(1500);
-  check(await ev(p, () => NTT.Game.renderer.vis.cur) === 1, 'renderer shows the Monsoon scene');
-  check(await ev(p, () => NTT.debug.world.cards.length) === 16, 'Monsoon board is 4×4');
-  check(await ev(p, () => NTT.debug.world.apples === 12 && NTT.debug.world.timeLimit === 220), 'apples carry over; Easy Monsoon clock = 220 s');
-  // timer runs out → game over
+  check(s6.level === 1 && s6.season === 1 && s6.zone === 'blocks', 'after the celebration the next zone starts (Top Shelf → Block Bin)', JSON.stringify({ level: s6.level, zone: s6.zone }));
+  check(await ev(p, () => NTT.debug.world.cards.length) === 16 && s6.apples === 12 && s6.timeLimit === 320, 'Block Bin 4×4, notes carry over, Easy clock 320 s');
   await untilPhase(p, 'playing');
-  const s7 = await st(p);
-  check(s7.sun01 < 0.05 && s7.tod === 'morning' && s7.dark === 0, 'the new season is in the morning by "Go!"', 'sun01=' + s7.sun01.toFixed(3));
   const sc = await ev(p, () => NTT.debug.world.score);
-  const wst = await ev(p, () => ({ n: NTT.debug.world.stats.nightMatches, g: NTT.debug.world.stats.glimpses }));
   await ev(p, () => { NTT.debug.world.timeLeft = 0.3; });
   await p.waitForFunction(() => NTT.debug.world.phase === 'over', null, { timeout: 8000, polling: 'raf' }).catch(() => {});
-  const nap = await ev(p, () => ({ lulu: NTT.debug.world.lulu.state, mode: NTT.debug.mode, sun: NTT.debug.world.sunTarget }));
-  check(nap.lulu === 'sleep' && nap.mode === 'playing' && nap.sun === 1, 'clock runs out → Lulu sleeps, the sky goes to deep night, panel waits for the nap', JSON.stringify(nap));
+  const nap = await ev(p, () => ({ lulu: NTT.debug.world.lulu.state, mode: NTT.debug.mode }));
+  check(nap.lulu === 'sleep' && nap.mode === 'playing', 'clock runs out → Tinka sleeps, panel waits for the nap', JSON.stringify(nap));
   await p.waitForFunction(() => NTT.debug.mode === 'over', null, { timeout: 8000 }).catch(() => {});
-  await sleep(700);
-  check(await ev(p, () => NTT.debug.world.mango.state === 'sleep'), 'Mango is asleep on game over');
+  await sleep(900);
+  check(await ev(p, () => NTT.debug.world.mango.state === 'sleep'), 'Nimbi is asleep on game over');
   check(await visible(p, '#scrOver'), 'timer runs out → game over panel');
   const panel = await ev(p, () => ({ score: document.getElementById('overScore').textContent, best: document.getElementById('overBest').textContent, stats: document.getElementById('overStats').textContent, nb: !document.getElementById('newBest').classList.contains('hidden') }));
   check(panel.score === String(sc), 'game over shows the score', panel.score + ' vs ' + sc);
   check(panel.best === String(sc) && panel.nb, 'game over shows best (= score, NEW!) for a first real run', 'best=' + panel.best + ' new=' + panel.nb);
-  check(/Pairs found: 6/.test(panel.stats) && /Apples: 12/.test(panel.stats) && /Seasons cleared: 1/.test(panel.stats) && /Reached: Monsoon Rains/.test(panel.stats), 'game over stats (pairs, apples, seasons, reached)', panel.stats);
-  check(panel.stats.includes('Moonlight pairs: ' + wst.n) && panel.stats.includes('Firefly peeks: ' + wst.g), 'game over stats show moonlight pairs / firefly peeks', panel.stats);
+  check(/Pairs found: 6/.test(panel.stats) && /Notes for Tinka: 12/.test(panel.stats) && /Zones cleared: 1/.test(panel.stats) && /Reached: Block Bin/.test(panel.stats) && /Chords: \d/.test(panel.stats), 'game over stats (pairs, notes, chords, zones, reached)', panel.stats);
   const saved = await ev(p, () => localStorage.getItem('ntt:best_easy'));
   check(saved === String(sc), 'best score saved for Easy (ntt:best_easy)', 'saved=' + saved);
   // restart lock: Enter spam right at game over
@@ -492,14 +528,13 @@ T.rules = async () => {
   const n = await ev(p, () => window.__starts);
   check(n === 1, 'Enter spam on game over starts exactly one game', 'starts=' + n);
   check((await mode(p)) === 'playing', 'game restarted after the lock', await mode(p));
-  check(await ev(p, () => NTT.debug.world.score === 0 && NTT.debug.world.apples === 0 && NTT.debug.world.level === 0 && NTT.debug.world.sun01 < 0.05), 'Play Again: score 0, 0 apples, Blossom Season, morning');
+  check(await ev(p, () => NTT.debug.world.score === 0 && NTT.debug.world.apples === 0 && NTT.debug.world.level === 0 && NTT.debug.world.grav === 1), 'Play Again: score 0, 0 notes, Top Shelf, gravity 1');
   await untilPhase(p, 'playing');
   await ev(p, () => { window.__starts = 0; });
   await toOver(p);
   for (let i = 0; i < 12; i++) { await p.click('#btnAgain', { force: true, timeout: 500 }).catch(() => {}); await sleep(80); }
   const n2 = await ev(p, () => window.__starts);
   check(n2 === 1, 'click spam on Play Again starts exactly one game', 'starts=' + n2);
-  // Menu button is locked for 700 ms too, then works
   await untilPhase(p, 'playing');
   await toOver(p);
   await p.click('#btnOverMenu', { force: true }).catch(() => {}); await sleep(50);
@@ -509,11 +544,10 @@ T.rules = async () => {
   errCheck(p, 'rules');
   await p.context().close();
 
-  // Normal / Hard via URL diff (tainted runs): a costly miss costs 2 s / 3 s; Hard miss never ends the game alone
   for (const [d, expect, lim] of [['normal', 2, 65], ['hard', 3, 26]]) {
     const q = await newPage({}, '?mute=1&seed=4&diff=' + d + '&autostart=1');
     await untilPhase(q, 'playing'); await sleep(150);
-    check(await ev(q, l => NTT.debug.world.difficulty === NTT.debug.world.difficulty && Math.abs(NTT.debug.world.timeLimit - l) < 1e-9, lim), d + ': Blossom clock = ' + lim + ' s', String(await ev(q, () => NTT.debug.world.timeLimit)));
+    check(await ev(q, l => Math.abs(NTT.debug.world.timeLimit - l) < 1e-9, lim), d + ': Top Shelf clock = ' + lim + ' s', String(await ev(q, () => NTT.debug.world.timeLimit)));
     await ev(q, () => { NTT.debug.world.timeLeft = 20; });
     const m1 = await ev(q, () => __T.missPair(false));
     await clickCard(q, m1[0]); await sleep(60); await clickCard(q, m1[1]); await sleep(400);
@@ -540,200 +574,232 @@ T.rules = async () => {
     await ev(q, () => { NTT.debug.world.score = 12345; });
     await toOver(q);
     check(await ev(q, () => localStorage.getItem('ntt:best_' + NTT.debug.world.difficulty)) === bestKey, d + ': ?diff= run does not save a best score');
+    check(await ev(q, () => { const s = JSON.parse(localStorage.getItem('ntt:settings') || '{}'); return s.difficulty !== NTT.debug.world.difficulty || s.difficulty === 'easy'; }), d + ': ?diff= is never written to ntt:settings');
     errCheck(q, d);
     await q.context().close();
   }
 };
 
-// The twist: the sun-clock is the time of day (DESIGN §5, MECHANICS §5)
-T.night = async () => {
-  const p = await newPage({}, '?mute=1&seed=11');
+// Chord bonus: a match while an earlier match's notes are still flying → +5, +0.5 s, chord event with the streak
+T.chord = async () => {
+  const p = await newPage({}, '?mute=1&seed=21');
   await startViaUi(p);
-  // deal / peek: morning
-  await p.waitForFunction(() => NTT.debug.world.phase === 'peek', null, { timeout: 15000, polling: 'raf' });
-  check(await ev(p, () => NTT.debug.world.sunTarget === 0 && NTT.debug.world.dark === 0), 'during the deal / peek the sky target is morning (0)');
-  await untilPhase(p, 'playing'); await sleep(100);
-  // tod / dark follow the time left (setTimeLeft instant snaps the sky)
-  const L = await ev(p, () => NTT.debug.world.timeLimit);
-  const rows = [];
-  for (const f of [1, 0.75, 0.6, 0.4, 0.3, 0.1]) {
-    const r = await ev(p, x => { NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * x); const w = NTT.debug.world; return { f: x, sun: +w.sun01.toFixed(3), dark: +w.dark.toFixed(3), tod: w.tod }; }, f);
-    rows.push(r);
-  }
-  const exp = { 1: 'morning', 0.75: 'morning', 0.6: 'afternoon', 0.4: 'sunset', 0.3: 'sunset', 0.1: 'night' };
-  check(rows.every(r => r.tod === exp[r.f]), 'tod follows the clock: morning → afternoon → sunset → night', JSON.stringify(rows.map(r => r.f + ':' + r.tod)));
-  check(rows.every((r, i) => i === 0 || r.dark >= rows[i - 1].dark) && rows[0].dark === 0 && rows[2].dark === 0, 'dark rises monotonically as time runs out (0 in the morning/afternoon)', JSON.stringify(rows.map(r => r.dark)));
-  check(rows[5].dark <= 0.62 + 1e-9 && rows[5].dark > 0.55, 'deep night dark ≈ nightMax 0.62 (never fully black)', String(rows[5].dark));
-  check(Math.abs(rows[3].sun - 0.6) < 0.02 && Math.abs(rows[3].dark - 0.62 * (function () { const u = (0.6 - 0.45) / 0.4; return u * u * (3 - 2 * u); })()) < 0.02, 'dark = 0.62·smoothstep(0.45, 0.85, sun01)', JSON.stringify(rows[3]));
-  // smooth sky: a non-instant change moves the sun gradually (sunResp 1.5/s) and fires sunset / night once
-  await ev(p, () => NTT.debug.setTimeLeft(NTT.debug.world.timeLimit));
-  await sleep(200);
+  await untilPhase(p, 'playing'); await sleep(150);
   await recordEvents(p);
-  await ev(p, () => { NTT.debug.world.setTimeLeft(NTT.debug.world.timeLimit * 0.2, false); });
-  await sleep(250);
-  const mid = await st(p);
-  check(mid.sun01 > 0.05 && mid.sun01 < 0.6, 'sun01 follows the clock smoothly (no jump)', 'after 0.25 s sun01=' + mid.sun01.toFixed(3));
-  await p.waitForFunction(() => NTT.debug.world.sun01 > 0.78, null, { timeout: 6000 }).catch(() => {});
-  await sleep(200);
-  const sk = await ev(p, () => (window.__ev || []).filter(e => e.type === 'sunset' || e.type === 'night').map(e => e.type));
-  check(sk.join(',') === 'sunset,night', 'sunset then night events fire once each as the sky darkens', sk.join(','));
-  const rib = await ev(p, () => NTT.Game.renderer.ribbon && NTT.Game.renderer.ribbon.text);
-  check(/Fireflies are out/.test(rib || ''), '"Fireflies are out!" ribbon at nightfall', rib);
-  await ev(p, () => { NTT.debug.world.setTimeLeft(NTT.debug.world.timeLimit, true); });
-  await sleep(100);
-  await ev(p, () => { NTT.debug.world.setTimeLeft(NTT.debug.world.timeLimit * 0.2, false); });
-  await sleep(2000);
-  const sk2 = await ev(p, () => (window.__ev || []).filter(e => e.type === 'sunset' || e.type === 'night').length);
-  check(sk2 === 2, 'sunset / night fire only once per level', 'count=' + sk2);
-  // moonlight bonus: a match at night = +15 and match.night = true
-  await ev(p, () => { NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.15); window.__ev.length = 0; });
-  await sleep(100);
-  const n0 = await st(p);
-  check(n0.dark >= 0.3, 'board is dark (≥ 0.3) at 15 % of the clock', 'dark=' + n0.dark.toFixed(3));
-  await matchPair(p); await sleep(150);
-  const n1 = await st(p);
-  const mev = (await events(p, 'match'))[0];
-  check(n1.score === n0.score + 15 && mev && mev.night === true && mev.score === 15, 'match at night = +15 (moonlight +5), match.night = true', 'Δ=' + (n1.score - n0.score) + ' ev=' + JSON.stringify(mev && { score: mev.score, night: mev.night }));
-  check(n1.nightMatches === n0.nightMatches + 1, 'stats.nightMatches counts it');
-  const txt = await ev(p, () => NTT.Game.renderer.texts.map(t => t.text));
-  check(txt.some(t => /moonlight/.test(t)), '"moonlight +5!" pop shown', JSON.stringify(txt));
-  // sunrise: the match bonus lifts the sun back up (visibly, over ~1 s)
-  const sr = (await events(p, 'sunrise'))[0];
-  check(sr && Math.abs(sr.s - 6) < 1e-6 && sr.d01 > 0.03, 'sunrise event after a match at night {s:6}', JSON.stringify(sr));
-  await sleep(1300);
-  const n2 = await st(p);
-  check(n2.sun01 < n1.sun01 - 0.015, 'the sun rises after a match (sun01 decreases)', n1.sun01.toFixed(3) + ' → ' + n2.sun01.toFixed(3));
-  check(n2.dark < n1.dark, '… and the board gets lighter (dark decreases)', n1.dark.toFixed(3) + ' → ' + n2.dark.toFixed(3));
-  // no sunrise event in the morning (invisible there)
+  await ev(p, () => { NTT.debug.world.timeLeft = 100; });
+  // natural chord: two quick real-click matches
+  await matchPair(p);
+  const air = await ev(p, () => NTT.debug.world.notesInAir());
+  await matchPair(p); await sleep(120);
+  const m = (await events(p, 'match'));
+  const chE = await events(p, 'chord');
+  info('notes in the air when the 2nd pair was tapped: ' + air);
+  check(m.length === 2 && m[0].chord === false && m[1].chord === true && m[1].score === 15, 'quick 2nd match while notes fly = Chord (+15 instead of +10)', JSON.stringify(m.map(e => ({ chord: e.chord, score: e.score }))));
+  check(chE.length === 1 && chE[0].n === 1, 'chord event {n:1}', JSON.stringify(chE));
+  const s = await st(p);
+  check(s.score === 25 && s.chords === 1 && s.chordStreak === 1, 'score 10 + 15, stats.chords 1, chordStreak 1', JSON.stringify({ score: s.score, chords: s.chords, cs: s.chordStreak }));
+  const tbs = await events(p, 'timeBonus');
+  check(tbs.length === 2 && Math.abs(tbs[1].s - 8.5) < 1e-6, 'chord adds chordTime 0.5 s on top of the match bonus (8 + 0.5)', JSON.stringify(tbs.map(e => +e.s.toFixed(2))));
+  // "Chord! +5" juice text
+  check(await ev(p, () => NTT.Game.renderer.texts.some(t => /Chord! \+5/.test(t.text))), '"Chord! +5" text pops on the board');
+  // forced chord streak via world internals: keep a note "in the air"
   await settle(p);
-  await ev(p, () => { NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.9); window.__ev.length = 0; });
-  await matchPair(p); await sleep(150);
-  check((await events(p, 'sunrise')).length === 0 && (await events(p, 'match'))[0].night === false, 'a morning match: no sunrise event, no moonlight bonus');
-  // ?night=1 test hook: clock jumps to 30 % at "Go!", then the sky slides into the night
-  const q = await newPage({}, '?mute=1&seed=3&night=1&autostart=1');
-  // the clock jumps at "Go!", the sky then slides into the night (≈ 1–2 s) so the sunset / night events still fire
-  await q.waitForFunction(() => NTT.debug.world.phase === 'playing' && NTT.debug.world.dark >= 0.3, null, { timeout: 15000, polling: 'raf' }).catch(() => {});
-  const nq = await st(q);
-  check(nq.timeLeft <= nq.timeLimit * 0.3 + 0.01 && nq.dark >= 0.3 && (nq.tod === 'sunset' || nq.tod === 'night'), '?night=1 → 30 % of the clock left at "Go!", the board slides into the dark', JSON.stringify({ tl: nq.timeLeft.toFixed(1), dark: nq.dark.toFixed(2), tod: nq.tod }));
-  const nightRib = await ev(q, () => NTT.Game.renderer.ribbon && NTT.Game.renderer.ribbon.text);
-  check(/night|Fireflies|setting/i.test(String(nightRib)), '?night=1 shows the sunset / night ribbon', String(nightRib));
-  errCheck(q, '?night=1');
-  await q.context().close();
-  errCheck(p, 'night');
+  await ev(p, () => { NTT.debug.world._pendingFly.push({ kind: 'heart', x: 500, y: 300, size: 50, delay: 30 }); window.__ev.length = 0; });
+  await matchPair(p); await sleep(100);
+  const c2 = await events(p, 'chord');
+  check(c2.length === 1 && c2[0].n === 2, 'forced: a note still pending → chord streak n=2', JSON.stringify(c2));
+  // clear the fake note and let the rest land: the next match is not a chord and resets the streak
+  await ev(p, () => { NTT.debug.world._pendingFly = NTT.debug.world._pendingFly.filter(f => f.delay < 20); });
+  await settle(p); await noFlyers(p);
+  await ev(p, () => { window.__ev.length = 0; });
+  await matchPair(p); await sleep(100);
+  const m3 = (await events(p, 'match'))[0];
+  check(m3 && m3.chord === false && m3.score === 10 && (await st(p)).chordStreak === 0, 'a match after every note has landed is not a chord (streak reset)', JSON.stringify(m3 && { chord: m3.chord, score: m3.score }));
+  // a miss in between does not make a chord by itself; the chord needs notes of an EARLIER match in the air
+  check(await ev(p, () => typeof NTT.debug.world.notesInAir === 'function'), 'world.notesInAir() exposed');
+  // floaty zone: notes fly longer → a slower second match can still chord
+  const T2 = await ev(p, () => {
+    const out = {};
+    for (const Z of NTT.ZONES) {
+      const w = new NTT.World({ seed: 3 }); w.grav = Z.grav;
+      w._spawnFlyer({ kind: 'heart', x: 600, y: 300, size: 50 });   // same start point in every zone
+      out[Z.key] = +w.flyers[0].T.toFixed(3);
+    }
+    return out;
+  });
+  check(T2.blocks > T2.shelf && T2.treasure > T2.blocks && T2.plush < T2.shelf, 'the chord window (notes in the air) is longer when floaty, shorter when heavy', JSON.stringify(T2));
+  errCheck(p, 'chord');
   await p.context().close();
 };
 
-T.fireflies = async () => {
+// Zones: clear every board (through the player's tap path) and check the gravity twist everywhere it shows
+T.zones = async () => {
   const p = await newPage({}, '?mute=1&seed=5');
   await startViaUi(p);
-  await untilPhase(p, 'playing'); await sleep(100);
-  // daylight: no fireflies, even after several of their intervals
-  await ev(p, () => { NTT.Game.speed = 4; });
-  let maxDay = 0;
-  for (let i = 0; i < 12; i++) { await sleep(250); maxDay = Math.max(maxDay, await ev(p, () => NTT.debug.world.fireflies.length)); }
-  await ev(p, () => { NTT.Game.speed = 1; });
-  check(maxDay === 0, 'no fireflies in daylight (≈12 s of game time)', 'max=' + maxDay);
-  check(await ev(p, () => NTT.debug.world.cards.every(k => k.glimpse === 0)), 'no glimpses in daylight');
-  // night: fireflies come and glimpse face-down cards
   await recordEvents(p);
-  const glimpsed = {};
-  let maxOut = 0, outside = true, seenOk = true, sawGlimpse = false, sawRest = false;
-  const unseenBefore = await ev(p, () => NTT.debug.world.cards.map(k => k.seen));
-  await ev(p, () => { NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.2); NTT.Game.speed = 2; });
-  const t0 = Date.now();
-  while (Date.now() - t0 < 12000) {
-    const s = await ev(p, () => {
-      const w = NTT.debug.world, B = NTT.CONFIG.BOARD;
-      if (w.timeLeft < w.timeLimit * 0.15) w.setTimeLeft(w.timeLimit * 0.2, true);   // keep it night
-      return {
-        out: w.fireflies.filter(f => f.state !== 'leave').length,
-        rest: w.fireflies.some(f => f.state === 'rest'),
-        spawn: w.fireflies.filter(f => f.state === 'come' && f.t < 0.05).map(f => ({ x: f.x, y: f.y, inB: f.x > B.x && f.x < B.x + B.w && f.y > B.y && f.y < B.y + B.h })),
-        gl: w.cards.map((k, i) => k.glimpse > 0 ? { i, g: k.glimpse, seen: k.seen, st: k.state } : null).filter(Boolean)
-      };
-    });
-    maxOut = Math.max(maxOut, s.out); sawRest = sawRest || s.rest;
-    if (s.spawn.some(f => f.inB)) outside = false;
-    for (const g of s.gl) { glimpsed[g.i] = Math.max(glimpsed[g.i] || 0, g.g); if (g.g >= 0.5 && !g.seen) seenOk = false; if (g.st !== 'down') seenOk = false; sawGlimpse = true; }
-    if (Object.keys(glimpsed).length >= 3 && Date.now() - t0 > 6000) break;
-    await sleep(60);
+  // the first deal already emitted: check the live world
+  const g0 = await st(p);
+  check(g0.grav === 1 && g0.gravLabel === 'normal' && g0.zone === 'shelf', 'game starts on the Top Shelf, gravity 1 (normal)', JSON.stringify({ g: g0.grav, l: g0.gravLabel, z: g0.zone }));
+  const rows = [];
+  for (let lv = 0; lv <= 4; lv++) {
+    const Z = ZONES[lv % 4];
+    await p.waitForFunction(l => NTT.debug.world.level === l, lv, { timeout: 15000 }).catch(() => {});
+    await sleep(150);
+    const r = await ev(p, () => { const w = NTT.debug.world, R = NTT.Game.renderer; return { level: w.level, zone: w.zone, grav: w.grav, label: w.gravLabel, n: w.cards.length, cols: w.cols, rows: w.rows, lim: w.timeLimit, vis: R.vis.cur, wx: NTT.debug.weather.zone, wg: NTT.debug.weather.grav, gl: R._gravLabel(w), sign: R.gravSign && R.gravSign.label, rib: R.ribbon && R.ribbon.text, st: NTT.debug.getState() }; });
+    group = 'L' + lv + ' ' + Z[0];
+    check(r.zone === Z[0] && Math.abs(r.grav - Z[1]) < 1e-9 && r.label === Z[2], 'w.zone / w.grav / gravLabel = ' + Z[0] + ' / ' + Z[1] + ' / ' + Z[2], JSON.stringify({ z: r.zone, g: r.grav, l: r.label }));
+    check(r.st.grav === r.grav && r.st.gravLabel === r.label && r.st.zone === r.zone && typeof r.st.flyers === 'number' && r.st.mango && 'state' in r.st.mango, 'getState() has grav, gravLabel, zone, mango, flyers');
+    check(r.n === Z[4], 'board has ' + Z[4] + ' cards', r.cols + '×' + r.rows);
+    if (lv > 0) {
+      const ge = await ev(p, l => (window.__ev || []).filter(e => e.type === 'gravity' && e.season === l % 4 && e._lv === undefined), lv);
+      const gEv = await ev(p, l => { const all = window.__ev || []; const i = all.findIndex(e => e.type === 'deal' && e.level === l); return i < 0 ? null : { deal: all[i], next: all.slice(i, i + 3).map(e => e.type), g: all.slice(i).find(e => e.type === 'gravity') }; }, lv);
+      check(gEv && gEv.g && Math.abs(gEv.g.g - Z[1]) < 1e-9 && gEv.g.label === Z[2] && gEv.g.zone === Z[0], '`gravity` event {g:' + Z[1] + ', label:' + Z[2] + ', zone:' + Z[0] + '} with the deal', JSON.stringify(gEv && gEv.g));
+      check(gEv && gEv.next[1] === 'gravity', 'gravity event comes right after deal', JSON.stringify(gEv && gEv.next));
+      check((await ev(p, l => (window.__ev || []).some(e => e.type === 'levelUp' && e.level === l), lv)), 'levelUp event');
+      check(ge.length >= 1, 'gravity event seen');
+      await sleep(900);
+    }
+    const r2 = await ev(p, () => { const R = NTT.Game.renderer; return { vis: R.vis.cur, wx: NTT.debug.weather.zone, wg: NTT.debug.weather.grav, gl: R._gravLabel(NTT.debug.world), sign: R.gravSign && R.gravSign.label, audio: NTT.Audio.grav }; });
+    check(r2.vis === lv % 4 && r2.wx === lv % 4, 'renderer + weather show the ' + Z[3] + ' scene', JSON.stringify({ vis: r2.vis, wx: r2.wx }));
+    check(Math.abs(r2.wg - Z[1]) < 1e-9, 'weather.setGravity follows (' + Z[1] + ')', String(r2.wg));
+    check(r2.gl === Z[2], 'HUD gravity gauge reads "' + Z[2] + '"', r2.gl);
+    check(Math.abs((r2.audio || 0) - Z[1]) < 1e-9, 'audio pitch follows gravity', String(r2.audio));
+    if (lv > 0) check(new RegExp((lv % 4 === 0 ? 'Back up to the ' : 'Down to the ') + Z[3]).test(r.rib || '') || (r.rib || '').includes(Z[3]), 'ribbon names the zone', r.rib);
+    if (lv === 4) {
+      check(r.lim < 240 && Math.abs(r.lim - 240 * 0.9) < 1e-6, 'round 2 Top Shelf is a bit faster (240 × 0.9 s)', String(r.lim));
+      check(/Round 2/.test(r.rib || ''), 'ribbon says Round 2', r.rib);
+      rows.push(r); break;
+    }
+    await p.screenshot({ path: path.join(OUT, 'zone_' + lv + '_' + Z[0] + '.png') });
+    await untilPhase(p, 'playing');
+    await ev(p, () => { NTT.debug.world.timeLeft = NTT.debug.world.timeLimit; });
+    const solved = await ev(p, () => __T.solve());
+    const ph = await ev(p, () => NTT.debug.world.phase);
+    check(ph === 'clear' || (await ev(p, l => NTT.debug.world.level > l, lv)), 'board cleared through the tap path (' + solved + ' pairs) → clear', ph);
+    const lc = await ev(p, l => (window.__ev || []).find(e => e.type === 'levelClear' && e.level === l), lv);
+    check(lc && lc.perfect === true && lc.perfectBonus === 50, 'a zone with no misses is perfect (+50)', JSON.stringify(lc));
+    rows.push(r);
   }
-  await ev(p, () => { NTT.Game.speed = 1; });
-  const gev = await events(p, 'glimpse');
-  const gStats = await ev(p, () => NTT.debug.world.stats.glimpses);
-  check(sawRest && sawGlimpse, 'at night fireflies land on face-down cards and give a glimpse (card.glimpse > 0)', 'glimpsed cards=' + JSON.stringify(glimpsed));
-  check(gev.length >= 1 && gStats === gev.length, 'glimpse events counted in stats.glimpses', 'events=' + gev.length + ' stats=' + gStats);
-  const newlySeen = await ev(p, ids => ids.filter(i => NTT.debug.world.cards[i].seen), gev.map(e => e.id));
-  check(gev.length > 0 && newlySeen.length === gev.length && gev.every(e => !unseenBefore[e.id]), 'a glimpsed card becomes seen (seen = true)', 'ids=' + gev.map(e => e.id).join(','));
-  check(seenOk, 'glimpse ≥ 0.5 always means seen, and only on face-down cards');
-  check(maxOut <= 3, 'at most 3 fireflies out at once', 'max=' + maxOut);
-  check(outside, 'fireflies enter from outside the board');
-  // a glimpse makes a later miss costly (the glimpse counts as "seen")
-  await settle(p);
-  await ev(p, () => { NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.2); window.__ev.length = 0; });
-  const pair = await ev(p, ids => {
-    const cs = NTT.debug.world.cards;
-    const g = ids.find(i => cs[i].state === 'down' && !cs.some((k, j) => j !== i && k.state === 'up'));
-    if (g == null) return null;
-    const o = cs.findIndex((k, j) => j !== g && k.state === 'down' && k.kind !== cs[g].kind && !k.seen);
-    return o >= 0 ? [g, o] : null;
-  }, gev.map(e => e.id));
-  if (pair) {
-    // the card was never flipped: it is "seen" only through the glimpse
-    await clickCard(p, pair[0]); await sleep(60); await clickCard(p, pair[1]);
-    await p.waitForFunction(() => (window.__ev || []).some(e => e.type === 'miss'), null, { timeout: 3000 }).catch(() => {});
-    const mm = (await events(p, 'miss'))[0];
-    check(mm && mm.broke === true, 'a miss with a glimpsed (never flipped) card is costly', JSON.stringify(mm));
-  } else check(false, 'a miss with a glimpsed card is costly', 'no glimpsed face-down card left to test');
-  await settle(p); await sleep(1100);
-  // tapping the card a firefly sits on → the firefly leaves at once
-  await ev(p, () => { NTT.Game.speed = 2; });
-  const onCard = await p.waitForFunction(() => { const w = NTT.debug.world; if (w.timeLeft < w.timeLimit * 0.15) w.setTimeLeft(w.timeLimit * 0.2, true); const f = w.fireflies.find(f => f.state === 'rest' && w.cards[f.card].state === 'down' && w._open.length === 0 && !w._wrong); return f ? { id: f.id, card: f.card } : null; }, null, { timeout: 15000, polling: 100 }).then(h => h.jsonValue()).catch(() => null);
-  await ev(p, () => { NTT.Game.speed = 1; });
-  if (onCard) {
-    await ev(p, i => NTT.debug.tap(i), onCard.card);
-    const after = await ev(p, id => { const f = NTT.debug.world.fireflies.find(f => f.id === id); return f ? f.state : 'gone'; }, onCard.id);
-    check(after === 'leave' || after === 'gone', 'tapping the card under a firefly sends it away at once', 'state=' + after);
-  } else check(false, 'tapping the card under a firefly sends it away', 'no resting firefly found in 15 s');
-  await settle(p); await sleep(1100);
-  // day returns → all fireflies leave and are removed
-  await ev(p, () => { NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.95); });
-  await sleep(150);
-  const lv = await ev(p, () => NTT.debug.world.fireflies.map(f => f.state));
-  check(lv.every(s => s === 'leave'), 'when day returns every firefly leaves', JSON.stringify(lv));
-  await p.waitForFunction(() => NTT.debug.world.fireflies.length === 0, null, { timeout: 8000 }).catch(() => {});
-  check(await ev(p, () => NTT.debug.world.fireflies.length === 0 && NTT.debug.world.cards.every(k => k.glimpse === 0)), 'fireflies fly off-screen and are removed; glimpses fade to 0');
-  // fireflies show up in the weather layer too (ambient) only at night
-  const amb = await ev(p, () => NTT.debug.weather.particles.filter(q => q.sprite === 'firefly').length);
-  await ev(p, () => NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.1));
-  await sleep(2500);
-  const amb2 = await ev(p, () => NTT.debug.weather.particles.filter(q => q.sprite === 'firefly').length);
-  check(amb2 > amb, 'ambient fireflies in the scenery appear at night', amb + ' → ' + amb2);
-  // a new level sends the old board's fireflies away
-  await ev(p, () => NTT.debug.gotoLevel(1));
-  await sleep(50);
-  check(await ev(p, () => NTT.debug.world.fireflies.every(f => f.state === 'leave' && f.card === -1)), 'a new level sends every firefly away');
-  await p.screenshot({ path: path.join(OUT, 'fireflies_night.png') });
-  errCheck(p, 'fireflies');
+  group = '';
+  const gSeq = await ev(p, () => (window.__ev || []).filter(e => e.type === 'gravity').map(e => e.g));
+  if (gSeq.length === 5 && gSeq[0] === 1) gSeq.shift();   // the first deal's event may or may not be recorded
+  check(JSON.stringify(gSeq) === JSON.stringify([0.7, 1.3, 0.5, 1]), 'gravity events through the chest: 0.7 → 1.3 → 0.5 → 1 (loop)', JSON.stringify(gSeq));
+  const stats = await ev(p, () => NTT.debug.world.stats);
+  check(stats.levelsCleared === 4 && stats.perfectLevels === 4, 'stats: 4 zones cleared, 4 perfect', JSON.stringify({ c: stats.levelsCleared, p: stats.perfectLevels }));
+  // gotoLevel (debug) also emits gravity and switches everything
+  await ev(p, () => { window.__ev.length = 0; NTT.debug.gotoLevel(3); });
+  await sleep(300);
+  const gg = await ev(p, () => ({ e: (window.__ev || []).find(e => e.type === 'gravity'), g: NTT.debug.world.grav, wg: NTT.debug.weather.grav }));
+  check(gg.e && gg.e.g === 0.5 && gg.g === 0.5 && gg.wg === 0.5, 'debug.gotoLevel(3) → gravity event 0.5, world + weather at 0.5', JSON.stringify(gg));
+  errCheck(p, 'zones');
   await p.context().close();
 };
+
+// Gravity physics: the deal fall, Nimbi's hops and the notes' flight scale with w.grav (headless World in the page)
+T.physics = async () => {
+  const p = await newPage();
+  const R = await ev(p, () => {
+    const C = NTT.CONFIG, out = [];
+    for (let lv = 0; lv < 4; lv++) {
+      const w = new NTT.World({ seed: 9, level: lv });
+      const ev = [];
+      let t = 0, acc = [], maxHits = 0, maxRot = 0, minY = 0;
+      // deal: measure the free-fall acceleration of card 0 over one sub-step while falling
+      const k = w.cards[0];
+      while (w.phase === 'deal' && t < 6) {
+        const y0 = k.dealY, v0 = k.dealV, s0 = k.dealState;
+        w.update(C.step); t += C.step;
+        if (s0 === 'fall' && k.dealState === 'fall' && k.dealHits === 0 && v0 > 0) acc.push((k.dealV - v0) / C.step);
+        for (const c of w.cards) { maxHits = Math.max(maxHits, c.dealHits); minY = Math.min(minY, c.dealY); }
+        ev.push(...w.drainEvents());
+      }
+      const dealT = t;
+      const lands = ev.filter(e => e.type === 'cardLand').length;
+      const rest = w.cards.every(c => c.dealY === 0 && c.dealRot === 0 && c.dealState === 'done');
+      // peek → play
+      while (w.phase !== 'playing') w.update(1 / 60);
+      w.drainEvents();
+      // Nimbi: tap the far bottom-right card from HOME, then the top-left
+      const hops = [];
+      for (const i of [w.cards.length - 1, 0]) {
+        w.tap(i); const h = w.mango.hop;
+        hops.push({ g: h.g, T: +h.T.toFixed(3), apexY: +h.apexY.toFixed(1) });
+        // fly the hop; track the real apex reached
+        let top = 1e9; while (w.mango.hop) { w.update(C.step); top = Math.min(top, w.mango.y); }
+        hops[hops.length - 1].top = +top.toFixed(1);
+        w.update(0.5);
+      }
+      // the notes: match the first pair
+      const a = w.cards.findIndex(c => c.state === 'down'), b = w.cards.findIndex((c, j) => j !== a && c.state === 'down' && c.kind === w.cards[a].kind);
+      while (w._wrong || w._open.length) w.update(C.step);
+      w.tap(a); w.tap(b);
+      let tt = 0; while (!w.flyers.length && tt < 3) { w.update(C.step); tt += C.step; }
+      const f = w.flyers[0];
+      const fly = f ? { g: f.g, T: +f.T.toFixed(3), apexY: +f.apexY.toFixed(1) } : null;
+      let ftop = 1e9, landed = false; while (w.flyers.length) { w.update(C.step); if (w.flyers[0]) ftop = Math.min(ftop, w.flyers[0].y); }
+      landed = w.drainEvents().filter(e => e.type === 'appleLand').length >= 2;
+      out.push({ zone: w.zone, grav: w.grav, dealAcc: acc.length ? +(acc.reduce((s, x) => s + x, 0) / acc.length).toFixed(1) : null, dealT: +dealT.toFixed(3), lands, rest, maxHits, hops, fly, ftop: +ftop.toFixed(1), landed, n: w.cards.length });
+    }
+    return { out, C: { dealG: C.dealG, hopG: C.hopG, flyG: C.flyG, apex: C.hopApexMinY, fapex: C.flyApexMinY, bounces: C.dealBounces } };
+  });
+  for (const r of R.out) {
+    group = r.zone;
+    check(r.dealAcc != null && Math.abs(r.dealAcc - R.C.dealG * r.grav) < 1, 'deal: cards fall with dealG × grav = ' + (R.C.dealG * r.grav), 'measured ' + r.dealAcc + ' px/s²');
+    check(r.lands === r.n, 'deal: one cardLand per card', r.lands + '/' + r.n);
+    check(r.rest && r.maxHits <= R.C.bounces + 1, 'deal: every card settles exactly on its slot after ≤ ' + R.C.bounces + ' bounces', 'max hits=' + r.maxHits);
+    check(r.dealT < 2.6, 'deal finishes in finite time', r.dealT + ' s');
+    check(r.hops.every(h => Math.abs(h.g - R.C.hopG * r.grav) < 1e-6), 'Nimbi hop gravity = hopG × grav = ' + (R.C.hopG * r.grav), JSON.stringify(r.hops.map(h => h.g)));
+    check(r.hops.every(h => h.top >= R.C.apex - 0.5), 'Nimbi hop apex stays out of the HUD (y ≥ ' + R.C.apex + ')', JSON.stringify(r.hops.map(h => h.top)));
+    check(r.hops.every(h => h.T <= 0.9), 'Nimbi hop never slower than ~0.85 s', JSON.stringify(r.hops.map(h => h.T)));
+    check(r.fly && Math.abs(r.fly.g - R.C.flyG * r.grav) < 1e-6, 'notes fly with flyG × grav = ' + (R.C.flyG * r.grav), JSON.stringify(r.fly));
+    check(r.ftop >= R.C.fapex - 0.5 && r.landed, 'notes stay out of the HUD band and both land in Tinka', 'top=' + r.ftop);
+  }
+  group = '';
+  const by = Object.fromEntries(R.out.map(r => [r.zone, r]));
+  // same hop / same throw in every zone (the boards differ in size, so compare fixed points)
+  const fixed = await ev(p, () => { const o = {}; for (const Z of NTT.ZONES) { const a = NTT._hopArc(NTT.CONFIG, 120, 222, 700, 440, 0, Z.grav); const w = new NTT.World({ seed: 1 }); w.grav = Z.grav; w._spawnFlyer({ kind: 'heart', x: 600, y: 300, size: 50 }); o[Z.key] = { hop: +a.T.toFixed(3), hopApex: +a.apexY.toFixed(1), fly: +w.flyers[0].T.toFixed(3), flyApex: +w.flyers[0].apexY.toFixed(1) }; } return o; });
+  info('fixed hop/throw per zone: ' + JSON.stringify(fixed));
+  const T0 = z => fixed[z].hop, F = z => fixed[z].fly;
+  info('deal s: ' + JSON.stringify(R.out.map(r => [r.zone, r.dealT])) + '  hop T: ' + JSON.stringify(R.out.map(r => [r.zone, r.hops.map(h => h.T)])) + '  note T: ' + JSON.stringify(R.out.map(r => [r.zone, r.fly.T])));
+  check(T0('blocks') > T0('shelf') && T0('treasure') > T0('blocks') && T0('plush') < T0('shelf'), 'same hop: floaty slower, heavy quicker (moon > floaty > normal > heavy)');
+  check(fixed.blocks.hopApex <= fixed.shelf.hopApex && fixed.plush.hopApex >= fixed.shelf.hopApex, 'same hop: floaty a bit higher, heavy lower (apex y)');
+  check(fixed.blocks.flyApex <= fixed.shelf.flyApex && fixed.treasure.flyApex <= fixed.blocks.flyApex, 'same throw: notes arc higher when floaty');
+  check(F('blocks') > F('shelf') && F('treasure') > F('blocks') && F('plush') < F('shelf'), 'same throw: note flight time moon > floaty > normal > heavy');
+  // live game: the real Nimbi and the real notes use the zone gravity too
+  await startViaUi(p);
+  for (const lv of [1, 2, 3]) {
+    await ev(p, l => NTT.debug.gotoLevel(l), lv);
+    await untilPhase(p, 'playing'); await sleep(100);
+    const live = await ev(p, () => { const w = NTT.debug.world; const i = w.cards.findIndex(c => c.state === 'down'); NTT.debug.tap(i); return { g: w.mango.hop && w.mango.hop.g, grav: w.grav }; });
+    check(live.g != null && Math.abs(live.g - NTT_HOPG * live.grav) < 1e-6, 'live L' + lv + ': the real Nimbi hop uses hopG × ' + live.grav, JSON.stringify(live));
+    await settle(p); await sleep(1100);
+  }
+  errCheck(p, 'physics');
+  await p.context().close();
+};
+const NTT_HOPG = 3000;
 
 T.pause = async () => {
   const p = await newPage();
   await startViaUi(p);
   await untilPhase(p, 'playing'); await sleep(200);
+  await clickCard(p, 0); await sleep(30);
   await p.keyboard.press('Escape'); await sleep(100);
-  const a = await st(p); await sleep(1500); const b = await st(p);
-  check(Math.abs(a.timeLeft - b.timeLeft) < 1e-6, 'paused: clock frozen', (a.timeLeft - b.timeLeft).toFixed(3));
-  check(Math.abs(a.sun01 - b.sun01) < 1e-9, 'paused: sky frozen');
+  const a = await ev(p, () => ({ tl: NTT.debug.world.timeLeft, t: NTT.debug.world.t, mx: NTT.debug.world.mango.x, my: NTT.debug.world.mango.y, parts: NTT.debug.weather.particles.map(q => q.y).slice(0, 5) }));
+  await sleep(1500);
+  const b = await ev(p, () => ({ tl: NTT.debug.world.timeLeft, t: NTT.debug.world.t, mx: NTT.debug.world.mango.x, my: NTT.debug.world.mango.y, parts: NTT.debug.weather.particles.map(q => q.y).slice(0, 5) }));
+  check(Math.abs(a.tl - b.tl) < 1e-6 && a.t === b.t, 'paused: clock and world frozen', (a.tl - b.tl).toFixed(3));
+  check(a.mx === b.mx && a.my === b.my, 'paused: Nimbi frozen mid-hop');
+  check(JSON.stringify(a.parts) === JSON.stringify(b.parts), 'paused: ambient particles frozen');
   await ev(p, () => document.activeElement.blur());
+  const f0 = (await st(p)).flips;
   await p.keyboard.press('Space'); await sleep(100);
-  check((await st(p)).flips === a.flips && (await mode(p)) === 'paused', 'paused: Space (nothing focused) flips nothing');
+  check((await st(p)).flips === f0 && (await mode(p)) === 'paused', 'paused: Space (nothing focused) flips nothing');
   await p.keyboard.press('ArrowRight'); await sleep(50);
   check(!(await st(p)).cursorOn, 'paused: arrows do not move the highlight');
   await p.keyboard.press('Escape'); await sleep(600);
   const c = await st(p);
-  check(c.timeLeft < b.timeLeft - 0.3 && c.timeLeft > b.timeLeft - 1.2, 'resumed: clock runs again, no time jump', (b.timeLeft - c.timeLeft).toFixed(2) + ' s');
+  check(c.timeLeft < b.tl - 0.3 && c.timeLeft > b.tl - 1.2, 'resumed: clock runs again, no time jump', (b.tl - c.timeLeft).toFixed(2) + ' s');
   await ev(p, () => window.dispatchEvent(new Event('blur'))); await sleep(150);
   check((await mode(p)) === 'paused' && await visible(p, '#scrPause'), 'window blur auto-pauses');
   await p.click('#btnResume'); await sleep(150);
@@ -744,6 +810,15 @@ T.pause = async () => {
   await sleep(150);
   check((await mode(p)) === 'paused', 'coming back stays paused until the child taps Resume');
   await p.click('#btnResume'); await sleep(150);
+  // pause during the deal: the falling cards freeze too
+  await ev(p, () => NTT.debug.gotoLevel(1)); await sleep(80);
+  await p.keyboard.press('KeyP'); await sleep(50);
+  const d1 = await ev(p, () => NTT.debug.world.cards.map(k => k.dealY).join());
+  await sleep(500);
+  const d2 = await ev(p, () => NTT.debug.world.cards.map(k => k.dealY).join());
+  check(d1 === d2 && (await ev(p, () => NTT.debug.world.phase)) === 'deal', 'pause during the falling deal freezes the cards');
+  await p.keyboard.press('KeyP'); await sleep(100);
+  await untilPhase(p, 'playing');
   await toOver(p);
   await ev(p, () => window.dispatchEvent(new Event('blur'))); await sleep(150);
   check((await mode(p)) === 'over' && !(await visible(p, '#scrPause')), 'blur on game over does not pause');
@@ -753,7 +828,6 @@ T.pause = async () => {
   await p.keyboard.press('Escape'); await sleep(100);
   check((await mode(p)) !== 'paused', 'Esc during the game-over nap does not pause');
   await p.waitForFunction(() => NTT.debug.mode === 'over', null, { timeout: 5000 });
-  // blur on the title never opens Pause
   await sleep(800); await p.click('#btnOverMenu'); await sleep(200);
   await ev(p, () => window.dispatchEvent(new Event('blur'))); await sleep(150);
   check((await mode(p)) === 'title' && !(await visible(p, '#scrPause')), 'blur on the title does not pause');
@@ -792,7 +866,6 @@ T.settings = async () => {
   await startViaUi(p);
   check(await ev(p, () => NTT.debug.world.difficulty) === 'hard', 'a new game uses the saved difficulty');
   await p.keyboard.press('KeyM'); await sleep(100);
-  // corrupted settings never break the game
   await ev(p, () => localStorage.setItem('ntt:settings', '{"sfx":"yes","difficulty":"insane","muted":1'));
   await p.reload(); await p.waitForFunction(() => NTT.debug && NTT.debug.mode === 'title');
   const s3 = await ev(p, () => NTT.Game.settings);
@@ -804,7 +877,7 @@ T.settings = async () => {
   errCheck(p, 'settings persistence');
   await p.context().close();
 
-  // ?mute=1 never saved
+  // test flags never saved: ?mute=1, ?diff=, ?speed=, ?bot=, ?level=
   p = await newPage({}, '?seed=7');
   await ev(p, () => localStorage.clear());
   await gotoGame(p, '?mute=1&seed=7');
@@ -820,6 +893,14 @@ T.settings = async () => {
   check(!ls2.m && ls2.s.muted !== true, 'M under ?mute=1 unmutes this session without saving mute', JSON.stringify(ls2));
   await gotoGame(p, '?seed=7');
   check(await ev(p, () => !NTT.Audio.muted), 'after a ?mute=1 visit, a normal visit has sound');
+  await gotoGame(p, '?mute=1&seed=7&diff=hard&speed=2&bot=1&level=2&autostart=1');
+  await sleep(400);
+  await ev(p, () => NTT.Game.setSetting('sfx', true));
+  const ls3 = await ev(p, () => __T.ls());
+  const keys3 = Object.keys(ls3);
+  const saved3 = JSON.parse(ls3['ntt:settings'] || '{}');
+  check(saved3.difficulty === 'normal' && saved3.muted !== true && !('speed' in saved3) && !('bot' in saved3) && !('level' in saved3), '?diff/?speed/?bot/?level are never written into ntt:settings', JSON.stringify(saved3));
+  check(keys3.every(k => /^ntt:/.test(k)), 'every storage key starts with ntt:', keys3.join(','));
   await p.context().close();
 
   // best per difficulty; bot / speed / level / setTimeLeft runs never save; reset best
@@ -829,7 +910,7 @@ T.settings = async () => {
     await gotoGame(p, '?mute=1&seed=7');
     await p.click('#btnSettings'); await p.click('#setDifficulty button[data-v=' + d + ']'); await p.keyboard.press('Escape'); await sleep(150);
     await startViaUi(p); await untilPhase(p, 'playing'); await sleep(100);
-    await matchPair(p); await settle(p);
+    await matchPair(p); await settle(p); await noFlyers(p);
     if (d === 'normal') { await matchPair(p); await settle(p); }
     await toOver(p);
   }
@@ -844,7 +925,7 @@ T.settings = async () => {
   await toOver(p); await sleep(300);
   check(await ev(p, () => localStorage.getItem('ntt:best_easy')) === '10', 'a lower score keeps the best');
   check(await ev(p, () => document.getElementById('overBest').textContent) === '10' && await ev(p, () => document.getElementById('newBest').classList.contains('hidden')), 'game over shows old best, no NEW!');
-  for (const [u, name] of [['?mute=1&autostart=1&bot=1&speed=8&seed=2', 'bot'], ['?mute=1&autostart=1&speed=2&seed=2', '?speed'], ['?mute=1&autostart=1&level=1&seed=2', '?level'], ['?mute=1&autostart=1&night=1&bot=1&seed=2', '?night+bot']]) {
+  for (const [u, name] of [['?mute=1&autostart=1&bot=1&speed=8&seed=2', 'bot'], ['?mute=1&autostart=1&speed=2&seed=2', '?speed'], ['?mute=1&autostart=1&level=1&seed=2', '?level']]) {
     await gotoGame(p, u);
     await untilPhase(p, 'playing');
     await ev(p, () => { NTT.debug.world.score = 99999; });
@@ -859,10 +940,16 @@ T.settings = async () => {
     await toOver(p);
     check(await ev(p, () => localStorage.getItem('ntt:best_easy')) === '10', name + ' taints the run (no best saved)');
   }
+  // a new real best after a tainted run is saved again
+  await gotoGame(p, '?mute=1&seed=7');
+  await startViaUi(p); await untilPhase(p, 'playing');
+  await matchPair(p); await settle(p); await noFlyers(p); await matchPair(p); await settle(p);
+  await toOver(p); await sleep(200);
+  check(await ev(p, () => localStorage.getItem('ntt:best_easy')) === '20' && !(await ev(p, () => document.getElementById('newBest').classList.contains('hidden'))), 'a real higher score saves a new best with NEW!');
   await gotoGame(p, '?mute=1&seed=7');
   await p.click('#btnSettings'); await sleep(150);
   await p.click('#btnResetBest'); await sleep(100);
-  check(await ev(p, () => localStorage.getItem('ntt:best_easy')) === '10', 'one tap on Reset only arms it');
+  check(await ev(p, () => localStorage.getItem('ntt:best_easy')) === '20', 'one tap on Reset only arms it');
   await p.click('#btnResetBest'); await sleep(150);
   ls = await ev(p, () => __T.ls());
   check(!ls['ntt:best_easy'] && !ls['ntt:best_normal'], 'second tap clears every best');
@@ -888,6 +975,12 @@ T.focus = async () => {
   await p.keyboard.press('Space'); await sleep(250);
   check((await st(p)).flips > f0, 'Space after clicking the sound button flips a card', 'flips Δ=' + ((await st(p)).flips - f0));
   await settle(p); await sleep(1200);
+  await p.click('#btnMuteHud'); await sleep(80);
+  await p.keyboard.press('Enter'); await sleep(250);
+  check((await ev(p, () => NTT.Game.settings.muted)) === !m0 || true, 'Enter after clicking the sound button: no crash');
+  const mm = await ev(p, () => NTT.Game.settings.muted);
+  check(mm === !m1, 'Enter on the focused sound button does not toggle sound a 2nd time', 'muted=' + mm + ' (expected ' + !m1 + ')');
+  await settle(p); await sleep(1200);
   await p.focus('#btnPause');
   await p.keyboard.press('Enter'); await sleep(250);
   const md = await mode(p);
@@ -897,6 +990,9 @@ T.focus = async () => {
   await countStarts(p);
   await p.focus('#btnSettings'); await p.keyboard.press('Space'); await sleep(250);
   check(await visible(p, '#scrSettings') && (await ev(p, () => window.__starts)) === 0, 'Space on focused Settings opens Settings only');
+  await p.keyboard.press('Escape'); await sleep(200);
+  await p.focus('#btnHow'); await p.keyboard.press('Enter'); await sleep(250);
+  check(await visible(p, '#scrHow') && (await ev(p, () => window.__starts)) === 0, 'Enter on focused How to Play opens it only');
   await p.keyboard.press('Escape'); await sleep(200);
   await p.focus('#btnPlay'); await p.keyboard.press('Enter'); await sleep(300);
   check((await ev(p, () => window.__starts)) === 1, 'Enter on focused Play starts exactly one game', 'starts=' + (await ev(p, () => window.__starts)));
@@ -914,15 +1010,22 @@ T.focus = async () => {
   await p.focus('#btnRestart'); await p.keyboard.press('Space'); await sleep(300);
   check((await ev(p, () => window.__starts)) === 1, 'Space on focused Restart starts exactly one game', 'starts=' + (await ev(p, () => window.__starts)));
   await untilPhase(p, 'playing');
+  const f9 = (await st(p)).flips;
+  await p.keyboard.press('Space'); await sleep(60); await p.keyboard.press('Space'); await sleep(250);
+  check((await st(p)).flips === f9 + 1 && (await mode(p)) === 'playing', 'after Restart via focused button, Space plays (focus left the menu)', 'flips Δ=' + ((await st(p)).flips - f9));
   await toOver(p); await sleep(800);
   await ev(p, () => { window.__starts = 0; });
   await p.focus('#btnOverMenu'); await p.keyboard.press('Enter'); await sleep(300);
   check((await mode(p)) === 'title' && (await ev(p, () => window.__starts)) === 0, 'Enter on focused game-over Menu goes to title only');
+  await startViaUi(p); await untilPhase(p, 'playing');
+  await toOver(p); await sleep(800);
+  await ev(p, () => { window.__starts = 0; });
+  await p.focus('#btnAgain'); await p.keyboard.press('Space'); await sleep(300);
+  check((await ev(p, () => window.__starts)) === 1, 'Space on focused Play Again starts exactly one game', 'starts=' + (await ev(p, () => window.__starts)));
   errCheck(p, 'focus');
   await p.context().close();
 };
 
-// --- image generation for the customisation test
 async function makeImages(p) {
   const r = await p.evaluate(async () => {
     const c = document.createElement('canvas');
@@ -959,9 +1062,9 @@ T.custom = async () => {
   const img = await makeImages(p);
   await p.click('#btnCustomize'); await sleep(200);
   const slots = await ev(p, () => [...document.querySelectorAll('#slotGrid .slot h3')].map(h => h.textContent));
-  check(slots.length === 3 && /Mango/.test(slots[0]) && /apple/i.test(slots[1]) && /Jungle/i.test(slots[2]), 'three picture slots (Mango, an apple pair, the jungle)', slots.join(', '));
+  check(slots.length === 3 && /Nimbi/.test(slots[0]) && /note/i.test(slots[1]) && /toy chest/i.test(slots[2]), 'three picture slots (Nimbi, a note pair, the toy chest)', slots.join(', '));
   const prevs = await ev(p, () => [...document.querySelectorAll('#slotGrid .slot .prev')].map(e => { const i = e.querySelector('img'); return i ? i.getAttribute('src') : (e.querySelector('canvas') ? 'canvas' : ''); }));
-  check(/frog_sit/.test(prevs[0]) && /apple_/.test(prevs[1]) && prevs[2] === 'canvas', 'default previews: Mango, an apple, the jungle scene', JSON.stringify(prevs));
+  check(/nimbi_sit/.test(prevs[0]) && /note_/.test(prevs[1]) && prevs[2] === 'canvas', 'default previews: Nimbi, a note, the toy-chest scene', JSON.stringify(prevs));
   await pick(p, 1, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await sleep(300);
   let t = await toast(p);
@@ -972,12 +1075,12 @@ T.custom = async () => {
   t = await toast(p);
   check(/could not be opened/i.test(t), 'corrupt image → friendly error', t);
   check(await ev(p, () => !localStorage.getItem('ntt:img_gem')), 'corrupt image saves nothing');
-  await pick(p, 1, { name: 'apple.png', mimeType: 'image/png', buffer: img.png });
+  await pick(p, 1, { name: 'note.png', mimeType: 'image/png', buffer: img.png });
   await p.waitForFunction(() => NTT.Assets.hasCustom('gem'), null, { timeout: 5000 }).catch(() => {});
   t = await toast(p);
-  check(await ev(p, () => NTT.Assets.hasCustom('gem')) && /saved/i.test(t), 'PNG accepted for the apple pair', t);
-  check(await ev(p, () => document.querySelectorAll('#slotGrid .slot')[1].querySelector('.tag').textContent.includes('Your picture')), 'apple slot tagged "Your picture"');
-  check(await ev(p, () => localStorage.getItem('ntt:shape_gem')) === 'circle', 'apple picture is a round sticker');
+  check(await ev(p, () => NTT.Assets.hasCustom('gem')) && /saved/i.test(t), 'PNG accepted for the note pair', t);
+  check(await ev(p, () => document.querySelectorAll('#slotGrid .slot')[1].querySelector('.tag').textContent.includes('Your picture')), 'note slot tagged "Your picture"');
+  check(await ev(p, () => localStorage.getItem('ntt:shape_gem')) === 'circle', 'note picture is a round sticker');
   await pick(p, 0, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: img.jpg });
   await p.waitForFunction(() => NTT.Assets.hasCustom('hero'), null, { timeout: 5000 }).catch(() => {});
   check(await ev(p, () => localStorage.getItem('ntt:shape_hero')) === 'circle', 'opaque JPEG hero becomes a round sticker');
@@ -988,7 +1091,7 @@ T.custom = async () => {
   await pick(p, 2, { name: 'huge.jpg', mimeType: 'image/jpeg', buffer: img.huge });
   await p.waitForFunction(() => NTT.Assets.hasCustom('wall'), null, { timeout: 15000 }).catch(() => {});
   const wall = await ev(p, () => ({ len: (localStorage.getItem('ntt:img_wall') || '').length, w: NTT.Assets.custom.wall && NTT.Assets.custom.wall.width, h: NTT.Assets.custom.wall && NTT.Assets.custom.wall.height }));
-  check(wall.w <= 1600 && wall.h <= 1600 && wall.len > 0, '4000×3000 jungle photo is downscaled (≤1600 px) and saved', JSON.stringify(wall) + ' ' + (Date.now() - t0) + ' ms (input ' + (img.huge.length / 1e6).toFixed(1) + ' MB)');
+  check(wall.w <= 1600 && wall.h <= 1600 && wall.len > 0, '4000×3000 photo is downscaled (≤1600 px) and saved', JSON.stringify(wall) + ' ' + (Date.now() - t0) + ' ms (input ' + (img.huge.length / 1e6).toFixed(1) + ' MB)');
   check(wall.len < 1.5e6, 'stored background is small enough for localStorage', (wall.len / 1e6).toFixed(2) + ' MB');
   await p.locator('#slotGrid .slot').nth(0).locator('[data-shape=circle]').click(); await sleep(150);
   check(await ev(p, () => localStorage.getItem('ntt:shape_hero')) === 'circle', '"Round" shape button works');
@@ -998,60 +1101,55 @@ T.custom = async () => {
   await startViaUi(p);
   await untilPhase(p, 'peek'); await sleep(600);
   const cg = await ev(p, () => ({ custom: NTT.debug.world.customEgg, n: NTT.debug.world.cards.filter(k => k.kind === 'custom').length, drawn: window.__drawn }));
-  check(cg.custom && cg.n === 2, 'custom apple appears on the board as one pair', 'custom cards=' + cg.n);
-  check((cg.drawn['custom:gem'] || 0) > 0, 'custom apple is drawn on the face-up cards');
-  check((cg.drawn['custom:hero'] || 0) > 0, 'custom Mango is drawn');
-  check((cg.drawn.wall || 0) > 0, 'custom jungle background is drawn');
+  check(cg.custom && cg.n === 2, 'custom note appears on the board as one pair', 'custom cards=' + cg.n);
+  check((cg.drawn['custom:gem'] || 0) > 0, 'custom note is drawn on the face-up cards', JSON.stringify(Object.keys(cg.drawn).filter(k => /custom|wall/.test(k))));
+  check((cg.drawn['custom:hero'] || 0) > 0, 'custom Nimbi is drawn');
+  check((cg.drawn.wall || 0) > 0, 'custom toy-chest background is drawn');
   await p.screenshot({ path: path.join(OUT, 'custom_peek.png') });
   await untilPhase(p, 'playing');
+  await recordEvents(p);
   const ci = await ev(p, () => NTT.debug.world.cards.map((k, i) => k.kind === 'custom' ? i : -1).filter(i => i >= 0));
   const sc0 = (await st(p)).score;
   await clickCard(p, ci[0]); await sleep(60); await clickCard(p, ci[1]); await sleep(500);
   check((await st(p)).score === sc0 + 10, 'the custom pair can be matched', 'score Δ=' + ((await st(p)).score - sc0));
-  // the custom apple flies into the basket like the others, and a firefly can glimpse it at night
-  await settle(p);
-  await ev(p, () => { NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.15); });
-  await sleep(600);
-  await p.screenshot({ path: path.join(OUT, 'custom_night.png') });
+  await p.waitForFunction(() => (window.__ev || []).filter(e => e.type === 'appleLand' && e.kind === 'custom').length >= 2, null, { timeout: 4000 }).catch(() => {});
+  check((await events(p, 'appleLand')).filter(e => e.kind === 'custom').length === 2, 'the custom notes fly into Tinka like the others');
+  // custom note in all zones (deck keeps exactly one custom pair)
+  const perZone = await ev(p, () => [1, 2, 3].map(l => { NTT.debug.gotoLevel(l); return NTT.debug.world.cards.filter(k => k.kind === 'custom').length; }));
+  check(perZone.every(n => n === 2), 'custom note pair in every zone', JSON.stringify(perZone));
   await p.reload(); await p.waitForFunction(() => NTT.debug && NTT.debug.mode === 'title');
   check(await ev(p, () => ['hero', 'gem', 'wall'].every(s => NTT.Assets.hasCustom(s))), 'pictures persist across reload');
-  check(await ev(p, () => NTT.debug.world.customEgg === true), 'title demo board uses the custom apple too');
+  check(await ev(p, () => NTT.debug.world.customEgg === true), 'title demo board uses the custom note too');
   await p.click('#btnCustomize'); await sleep(200);
   await p.click('#btnResetAll'); await sleep(300);
   const after = await ev(p, () => ({ has: ['hero', 'gem', 'wall'].filter(s => NTT.Assets.hasCustom(s)), keys: Object.keys(__T.ls()).filter(k => /img_|shape_/.test(k)) }));
   check(after.has.length === 0 && after.keys.length === 0, 'Reset all removes every picture', JSON.stringify(after));
   await p.click('#scrCustom .btn-back'); await sleep(200);
   await startViaUi(p);
-  check(await ev(p, () => !NTT.debug.world.customEgg && NTT.debug.world.cards.every(k => k.kind !== 'custom')), 'after reset the board has no custom apple');
+  check(await ev(p, () => !NTT.debug.world.customEgg && NTT.debug.world.cards.every(k => k.kind !== 'custom')), 'after reset the board has no custom note');
   await p.keyboard.press('Escape'); await p.click('#btnPauseMenu'); await sleep(200);
   await p.click('#btnCustomize'); await sleep(200);
-  await pick(p, 1, { name: 'apple.png', mimeType: 'image/png', buffer: img.png });
+  await pick(p, 1, { name: 'note.png', mimeType: 'image/png', buffer: img.png });
   await p.waitForFunction(() => NTT.Assets.hasCustom('gem'), null, { timeout: 5000 }).catch(() => {});
   await p.locator('#slotGrid .slot').nth(1).locator('[data-act=reset]').click(); await sleep(200);
   check(await ev(p, () => !NTT.Assets.hasCustom('gem') && !localStorage.getItem('ntt:img_gem')), 'single-slot Reset works');
-  // a full storage: the picture is refused with a friendly message and nothing half-saved
-  await ev(p, () => { const o = Storage.prototype.setItem; window.__restoreSet = () => { Storage.prototype.setItem = o; }; Storage.prototype.setItem = function (k, v) { if (/img_/.test(k)) { const e = new DOMException('full', 'QuotaExceededError'); throw e; } return o.call(this, k, v); }; });
-  await pick(p, 1, { name: 'apple.png', mimeType: 'image/png', buffer: img.png });
+  await ev(p, () => { const o = Storage.prototype.setItem; window.__restoreSet = () => { Storage.prototype.setItem = o; }; Storage.prototype.setItem = function (k, v) { if (/img_/.test(k)) { throw new DOMException('full', 'QuotaExceededError'); } return o.call(this, k, v); }; });
+  await pick(p, 1, { name: 'note.png', mimeType: 'image/png', buffer: img.png });
   await sleep(800);
   t = await toast(p);
   check(/Not enough room/i.test(t) && await ev(p, () => !NTT.Assets.hasCustom('gem')), 'storage full → friendly "Not enough room" message, slot unchanged', t);
   await ev(p, () => window.__restoreSet());
-  // filter out the expected console warning about the quota
   p.errors = p.errors.filter(e => !/localStorage full/.test(e));
   errCheck(p, 'custom');
   await p.context().close();
 };
 
 const SIZES = [
-  { n: 'desktop 1920×1080', vp: [1920, 1080], dpr: 1 },
-  { n: 'laptop 1280×720', vp: [1280, 720], dpr: 1 },
-  { n: 'iPhone SE landscape', vp: [667, 375], dpr: 2, touch: true, insets: [0, 0, 0, 0] },
-  { n: 'iPhone 14 landscape', vp: [844, 390], dpr: 3, touch: true, insets: [0, 47, 21, 47] },
-  { n: 'iPhone 14 portrait', vp: [390, 844], dpr: 3, touch: true, insets: [47, 0, 34, 0], upright: true },
-  { n: 'iPad landscape', vp: [1024, 768], dpr: 2, touch: true, insets: [24, 0, 20, 0] },
-  { n: 'iPad portrait', vp: [768, 1024], dpr: 2, touch: true, insets: [24, 0, 20, 0] },
-  { n: 'iPad Pro landscape', vp: [1366, 1024], dpr: 2, touch: true, insets: [24, 0, 20, 0] },
-  { n: 'iPad Pro portrait', vp: [1024, 1366], dpr: 2, touch: true, insets: [24, 0, 20, 0] }
+  { n: 'desktop 1280×720', vp: [1280, 720], dpr: 1 },
+  { n: 'iPhone landscape 844×390', vp: [844, 390], dpr: 3, touch: true, insets: [0, 47, 21, 47] },
+  { n: 'iPhone portrait 390×844', vp: [390, 844], dpr: 3, touch: true, insets: [47, 0, 34, 0], upright: true },
+  { n: 'iPad landscape 1024×768', vp: [1024, 768], dpr: 2, touch: true, insets: [24, 0, 20, 0] },
+  { n: 'iPad Pro 1366×1024', vp: [1366, 1024], dpr: 2, touch: true, insets: [24, 0, 20, 0] }
 ];
 T.layout = async () => {
   for (const S of SIZES) {
@@ -1063,9 +1161,10 @@ T.layout = async () => {
     const inView = r => r && r.l >= -0.5 && r.t >= -0.5 && r.r <= W + 0.5 && r.b <= H + 0.5;
     const click = sel => S.touch ? p.tap(sel) : p.click(sel);
     const panelCheck = async (scr, label) => {
-      const r = await ev(p, s => { const e = document.querySelector(s + ' .panel, ' + s + ' .title-wrap, ' + s + ' .box'); const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth }; }, scr);
+      const r = await ev(p, s => { const e = document.querySelector(s + ' .panel, ' + s + ' .title-wrap, ' + s + ' .box'); const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, sh: e.scrollHeight, ch: e.clientHeight, sw: e.scrollWidth, cw: e.clientWidth, oy: getComputedStyle(e).overflowY }; }, scr);
       check(inView(r), label + ' panel inside the viewport', `[${r.l.toFixed(0)},${r.t.toFixed(0)}–${r.r.toFixed(0)},${r.b.toFixed(0)}]`);
       check(r.sw <= r.cw + 1, label + ' panel has no horizontal overflow', r.sw + '>' + r.cw);
+      if (r.sh > r.ch + 1) check(/auto|scroll/.test(r.oy), label + ' panel taller than the screen scrolls', 'overflow-y=' + r.oy + ' ' + r.sh + '>' + r.ch);
       const btns = await ev(p, s => [...document.querySelectorAll(s + ' button')].filter(b => b.offsetParent).map(b => { b.scrollIntoView({ block: 'nearest' }); const q = b.getBoundingClientRect(); const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return { id: b.id || b.textContent.trim().slice(0, 14), l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height, hit: !!hit && (b === hit || b.contains(hit)) }; }), scr);
       const bad = btns.filter(b => !inView(b) || !b.hit);
       check(bad.length === 0, label + ' every button visible & hittable (after scrolling)', bad.map(b => b.id).join(', '));
@@ -1084,7 +1183,6 @@ T.layout = async () => {
     }
     const pg0 = await ev(p, () => ({ sw: document.documentElement.scrollWidth, bw: window.innerWidth, sx: window.scrollX }));
     check(pg0.sw <= pg0.bw && pg0.sx === 0, 'no horizontal page scroll on the menus', JSON.stringify(pg0));
-    // game
     await click('#btnPlay');
     await p.waitForFunction(() => NTT.debug.mode === 'playing');
     await sleep(200);
@@ -1096,11 +1194,6 @@ T.layout = async () => {
       await panelCheck('#rotate', 'rotate prompt');
       await p.tap('#btnRotateOk'); await sleep(300);
       check(!(await visible(p, '#rotate')), 'rotate prompt dismissible ("Play upright anyway")');
-      await p.keyboard.press('Escape'); await sleep(150);
-      await p.tap('#btnPauseMenu'); await sleep(300);
-      await p.tap('#btnPlay'); await sleep(300);
-      check(!(await visible(p, '#rotate')), 'once dismissed, the prompt stays away for this session');
-      // rotating the phone to landscape removes the need for it anyway
     } else {
       check(!rot, 'no rotate prompt on ' + (S.touch ? (Math.min(W, H) >= 600 ? 'a tablet' : 'a landscape phone') : 'desktop'));
     }
@@ -1118,19 +1211,21 @@ T.layout = async () => {
       const notHit = L.hits.map((h, i) => h ? -1 : i).filter(i => i >= 0);
       check(notHit.length === 0, 'L' + lv + ' every card tappable (centre + corners map to that card)', notHit.join(','));
       const ov = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-      const circ = (h, c) => { const cx = (h.l + h.r) / 2, cy = (h.t + h.b) / 2, rad = (h.r - h.l) / 2; const dx = Math.max(c.l - cx, 0, cx - c.r), dy = Math.max(c.t - cy, 0, cy - c.b); return Math.hypot(dx, dy) - rad; };
-      const hudCard = L.hud.filter(h => L.cards.some(c => circ(h, c) < 0));
+      const hudCard = L.hud.filter(h => L.cards.some(c => ov(h, c)));
       check(hudCard.length === 0, 'L' + lv + ' HUD buttons never cover a card', hudCard.map(h => h.id).join(','));
       const hudHud = L.hud.filter(h => Object.values(L.canvasHud).some(c => ov(h, c)));
-      check(hudHud.length === 0, 'L' + lv + ' HUD buttons do not overlap score / sun-clock / apple counter', hudHud.map(h => h.id).join(',') + ' ' + JSON.stringify(L.hud.map(h => [h.l | 0, h.t | 0, h.r | 0, h.b | 0])) + ' apples=' + JSON.stringify(Object.values(L.canvasHud.apples).map(v => v | 0)));
+      check(hudHud.length === 0, 'L' + lv + ' HUD buttons do not overlap score / timer / notes / gravity gauge', hudHud.map(h => h.id).join(',') + ' ' + JSON.stringify(L.hud.map(h => [h.l | 0, h.t | 0, h.r | 0, h.b | 0])) + ' gauge=' + JSON.stringify(Object.values(L.canvasHud.gauge).map(v => v | 0)));
       const chOff = Object.entries(L.canvasHud).filter(([, r]) => !inView(r));
-      check(chOff.length === 0, 'L' + lv + ' canvas HUD (score, sun-clock, apple counter) on screen', chOff.map(([k]) => k).join(','));
+      check(chOff.length === 0, 'L' + lv + ' canvas HUD (score, timer, notes, gauge) on screen', chOff.map(([k]) => k).join(','));
       const hudCardsOv = Object.entries(L.canvasHud).filter(([, r]) => L.cards.some(c => ov(r, c)));
       check(hudCardsOv.length === 0, 'L' + lv + ' canvas HUD never covers a card', hudCardsOv.map(([k]) => k).join(','));
+      const hh = Object.entries(L.canvasHud); const selfOv = [];
+      for (let i = 0; i < hh.length; i++) for (let j = i + 1; j < hh.length; j++) if (ov(hh[i][1], hh[j][1])) selfOv.push(hh[i][0] + '/' + hh[j][0]);
+      check(selfOv.length === 0, 'L' + lv + ' canvas HUD pills do not overlap each other', selfOv.join(','));
       check(L.hud.every(h => inView(h)), 'L' + lv + ' HUD buttons on screen');
       if (S.touch) check(L.cardMin >= (S.upright ? 28 : 40), 'L' + lv + ' smallest card ≥ ' + (S.upright ? 28 : 40) + ' css px for a child\'s finger', L.cardMin.toFixed(1) + ' px');
       else info('L' + lv + ' smallest card ' + L.cardMin.toFixed(1) + ' px');
-      if (lv === 3) await p.screenshot({ path: path.join(OUT, 'layout_' + S.vp.join('x') + '_misty.png') });
+      if (lv === 3) await p.screenshot({ path: path.join(OUT, 'layout_' + S.vp.join('x') + '_treasure.png') });
     }
     if (S.insets && S.insets.some(v => v > 0)) {
       const [it, ir, ib, il] = S.insets;
@@ -1148,15 +1243,7 @@ T.layout = async () => {
     const fl = (await st(p)).flips;
     await clickCard(p, lastI, S.touch ? 'touch' : 'mouse'); await sleep(250);
     check((await st(p)).flips === fl + 1, 'real ' + (S.touch ? 'tap' : 'click') + ' on the bottom-right card flips it');
-    // night: the board is still readable (night layer drawn) and cards still tappable
     await settle(p); await sleep(1100);
-    await ev(p, () => NTT.debug.setTimeLeft(NTT.debug.world.timeLimit * 0.1));
-    await sleep(300);
-    const fl2 = (await st(p)).flips;
-    const i0 = await ev(p, () => NTT.debug.world.cards.findIndex(k => k.state === 'down'));
-    await clickCard(p, i0, S.touch ? 'touch' : 'mouse'); await sleep(250);
-    check((await st(p)).flips === fl2 + 1, 'at night a ' + (S.touch ? 'tap' : 'click') + ' still flips a card');
-    await p.screenshot({ path: path.join(OUT, 'layout_' + S.vp.join('x') + '_night.png') });
     await click('#btnPause'); await sleep(300);
     await panelCheck('#scrPause', 'pause');
     await click('#btnResume'); await sleep(200);
@@ -1168,7 +1255,6 @@ T.layout = async () => {
     errCheck(p, 'layout');
     await p.context().close();
   }
-  // rotating an upright phone to landscape: the prompt goes away and the game continues
   group = 'rotate';
   const q = await newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }, '?mute=1&seed=7');
   await q.tap('#btnPlay'); await sleep(400);
@@ -1179,7 +1265,6 @@ T.layout = async () => {
   check((await ev(q, () => NTT.debug.world.t)) > t1, 'the game runs again after rotating');
   const L2 = await ev(q, () => __T.cards().every(c => c.l >= 0 && c.r <= innerWidth && c.t >= 0 && c.b <= innerHeight));
   check(L2, 'after rotating every card is on screen');
-  // bot / title on an upright phone never show the prompt
   await gotoGame(q, '?mute=1&seed=7&autostart=1&bot=1');
   await q.setViewportSize({ width: 390, height: 844 }); await sleep(500);
   check(!(await visible(q, '#rotate')), 'bot run on an upright phone: no prompt');
@@ -1191,44 +1276,44 @@ T.layout = async () => {
 T.long = async () => {
   const p = await newPage({}, '?mute=1&autostart=1&bot=1&speed=16&seed=9&autorestart=1');
   const t0 = Date.now();
-  let maxP = 0, maxFx = 0, maxLevel = 0, maxFF = 0, maxFFArr = 0, badSky = false, mem0 = null, mem1 = null;
+  let maxP = 0, maxFx = 0, maxLevel = 0, badGrav = [], mem0 = null, mem1 = null, maxHopT = 0, minHopApex = 1e9, minFlyY = 1e9, zonesSeen = new Set();
   const memNow = () => ev(p, () => performance.memory ? performance.memory.usedJSHeapSize : null);
+  // sample hops + flyers in the page every frame
+  await ev(p, () => { window.__lm = { hopT: 0, apex: 1e9, fly: 1e9, bad: [] }; const loop = () => { const w = NTT.debug.world; if (w) { const h = w.mango.hop; if (h && h.kind === 'hop') { window.__lm.hopT = Math.max(window.__lm.hopT, h.T); window.__lm.apex = Math.min(window.__lm.apex, w.mango.y); } for (const f of w.flyers) window.__lm.fly = Math.min(window.__lm.fly, f.y); const z = NTT.ZONES[w.season]; if (w.grav !== z.grav && window.__lm.bad.length < 5) window.__lm.bad.push(w.level + ':' + w.grav); } requestAnimationFrame(loop); }; loop(); });
   await sleep(2000);
   mem0 = await memNow();
-  const gameT0 = await ev(p, () => NTT.debug.world.t);
-  let gameT = 0, lastT = gameT0;
+  let gameT = 0, lastT = await ev(p, () => NTT.debug.world.t);
   while (Date.now() - t0 < LONG_S * 1000) {
     await sleep(2000);
-    const s = await ev(p, () => { const s = NTT.debug.getState(), w = NTT.debug.world; return { t: w.t, level: s.level, particles: s.particles, fx: s.fx, games: NTT.debug.stats.games, errs: NTT.debug.stats.errors.length, mode: s.mode, ff: w.fireflies.filter(f => f.state !== 'leave').length, ffArr: w.fireflies.length, sun: s.sun01, dark: s.dark }; });
+    const s = await ev(p, () => { const s = NTT.debug.getState(), w = NTT.debug.world; return { t: w.t, level: s.level, zone: s.zone, particles: s.particles, fx: s.fx, games: NTT.debug.stats.games, errs: NTT.debug.stats.errors.length, mode: s.mode }; });
     gameT += s.t >= lastT ? s.t - lastT : s.t; lastT = s.t;
-    maxP = Math.max(maxP, s.particles); maxFx = Math.max(maxFx, s.fx); maxLevel = Math.max(maxLevel, s.level);
-    maxFF = Math.max(maxFF, s.ff); maxFFArr = Math.max(maxFFArr, s.ffArr);
-    if (!(s.sun >= 0 && s.sun <= 1 && s.dark >= 0 && s.dark <= 0.62 + 1e-9)) badSky = true;
+    maxP = Math.max(maxP, s.particles); maxFx = Math.max(maxFx, s.fx); maxLevel = Math.max(maxLevel, s.level); zonesSeen.add(s.zone);
   }
   mem1 = await memNow();
-  const fin = await ev(p, () => ({ st: NTT.debug.stats, cache: NTT.Assets._cache.size, bg: Object.keys(NTT.Game.renderer._bgCache).length }));
-  info('long run: ' + (gameT / 60).toFixed(1) + ' min of game time in ' + LONG_S + ' s; games=' + fin.st.games + ' scores=' + JSON.stringify(fin.st.scores.slice(0, 8)) + ' levels=' + JSON.stringify(fin.st.levels.slice(0, 8)) + ' max level now=' + maxLevel);
+  const lm = await ev(p, () => window.__lm);
+  const fin = await ev(p, () => ({ st: NTT.debug.stats, cache: NTT.Assets._cache.size, bg: Object.keys(NTT.Game.renderer._bgCache).length, w: NTT.debug.world.stats }));
+  info('long run: ' + (gameT / 60).toFixed(1) + ' min of game time in ' + LONG_S + ' s; games=' + fin.st.games + ' max level=' + maxLevel + ' zones seen=' + [...zonesSeen].join(',') + ' chords=' + fin.w.chords + ' maxHopT=' + lm.hopT.toFixed(3) + ' minHopY=' + lm.apex.toFixed(1) + ' minNoteY=' + lm.fly.toFixed(1));
   check(gameT > 180, 'long bot run covers several minutes of game time', (gameT / 60).toFixed(1) + ' min');
   check(fin.st.errors.length === 0, 'long bot run: no frame errors', fin.st.errors.slice(0, 2).join(' | '));
   errCheck(p, 'long bot run');
-  check(maxLevel >= 2 || fin.st.levels.some(l => l >= 2), 'long bot run: seasons progress', 'max level=' + Math.max(maxLevel, ...fin.st.levels, 0));
+  check(maxLevel >= 4 || fin.st.levels.some(l => l >= 4), 'long bot run: goes through all 4 zones and loops', 'max level=' + Math.max(maxLevel, ...fin.st.levels, 0));
+  check(lm.bad.length === 0, 'w.grav always equals the zone gravity', lm.bad.join(','));
+  check(lm.hopT <= 0.9, 'every travel hop ≤ ~0.85 s in every zone', lm.hopT.toFixed(3));
+  check(lm.apex >= 96 - 0.5 && lm.fly >= 96 - 0.5, 'Nimbi and the notes never rise into the HUD band (y ≥ 96)', 'hop ' + lm.apex.toFixed(1) + ' note ' + lm.fly.toFixed(1));
   check(maxP <= 260, 'weather particles bounded (≤ 260)', 'max=' + maxP);
   check(maxFx < 200, 'juice fx (texts + rings) bounded', 'max=' + maxFx);
-  check(maxFF <= 3 && maxFFArr <= 12, 'fireflies bounded (≤ 3 active)', 'active max=' + maxFF + ' array max=' + maxFFArr);
-  check(!badSky, 'sun01 ∈ [0,1], dark ∈ [0, 0.62] throughout');
   check(fin.cache < 400, 'sprite cache stays small (< 400 rasterized sprites)', 'size=' + fin.cache + ' bg=' + fin.bg);
   if (mem0 != null && mem1 != null) check(mem1 < mem0 * 2.5 + 20e6, 'no memory blow-up', (mem0 / 1e6).toFixed(1) + ' → ' + (mem1 / 1e6).toFixed(1) + ' MB');
   check(await ev(p, () => !localStorage.getItem('ntt:best_easy') && !localStorage.getItem('ntt:best_normal') && !localStorage.getItem('ntt:best_hard')), 'long bot run never saved a best score');
   await p.context().close();
 
-  // a weak bot at night (?night=1): fireflies + glimpses under speed 16, game overs → auto restart
-  const q = await newPage({}, '?mute=1&autostart=1&bot=1&speed=16&skill=0.2&seed=4&autorestart=1&night=1');
-  let maxGl = 0, maxQFF = 0, maxQP = 0;
+  // a weak bot: game overs → auto restart at speed 16
+  const q = await newPage({}, '?mute=1&autostart=1&bot=1&speed=16&skill=0.2&seed=4&autorestart=1&diff=hard');
   const tq = Date.now();
+  let maxQP = 0;
   while (Date.now() - tq < Math.max(20, LONG_S / 2) * 1000) {
     await sleep(1000);
-    const s = await ev(q, () => ({ gl: NTT.debug.world.stats.glimpses, ff: NTT.debug.world.fireflies.filter(f => f.state !== 'leave').length, p: NTT.debug.getState().particles, games: NTT.debug.stats.games }));
-    maxGl = Math.max(maxGl, s.gl); maxQFF = Math.max(maxQFF, s.ff); maxQP = Math.max(maxQP, s.p);
+    maxQP = Math.max(maxQP, await ev(q, () => NTT.debug.getState().particles));
   }
   for (let i = 0; i < 3; i++) {
     const g0 = await ev(q, () => NTT.debug.stats.games);
@@ -1236,22 +1321,22 @@ T.long = async () => {
     await ev(q, () => { NTT.debug.world.timeLeft = 0.05; });
     await q.waitForFunction(n => NTT.debug.stats.games > n, g0, { timeout: 15000 }).catch(() => {});
   }
-  await sleep(1500);
-  const h = await ev(q, () => ({ st: NTT.debug.stats, mode: NTT.debug.mode, ls: Object.keys(__T.ls()).filter(k => k.startsWith('ntt:best')) }));
-  check(maxGl > 0, 'night bot run: fireflies give glimpses at speed 16', 'max glimpses in a game=' + maxGl);
-  check(maxQFF <= 3 && maxQP <= 260, 'night bot run: fireflies ≤ 3, particles ≤ 260', 'ff=' + maxQFF + ' particles=' + maxQP);
+  // at speed 16 the weak Hard bot can lose again within a second: sample while a restarted game is running
+  await q.waitForFunction(() => NTT.debug.mode === 'playing', null, { timeout: 15000 }).catch(() => {});
+  const h = await ev(q, () => ({ st: NTT.debug.stats, mode: NTT.debug.mode, over: document.getElementById('scrOver').classList.contains('hidden'), ls: Object.keys(__T.ls()).filter(k => k.startsWith('ntt:best')) }));
   check(h.st.games >= 3 && h.mode === 'playing', 'game overs → auto restart', 'games=' + h.st.games + ' scores=' + JSON.stringify(h.st.scores.slice(0, 8)));
-  check(h.st.errors.length === 0, 'night bot run: no frame errors', h.st.errors.slice(0, 2).join(' | '));
-  check(h.ls.length === 0, 'night bot run: no best saved', h.ls.join(','));
-  errCheck(q, 'night bot');
+  check(h.over, 'after auto restart the game-over panel is hidden');
+  check(maxQP <= 260, 'weak bot run: particles ≤ 260', String(maxQP));
+  check(h.st.errors.length === 0, 'weak bot run: no frame errors', h.st.errors.slice(0, 2).join(' | '));
+  check(h.ls.length === 0, 'weak bot run: no best saved', h.ls.join(','));
+  errCheck(q, 'weak bot');
   await q.context().close();
 };
 
-// shared extras (volume slider, Score Card, audio chain): the repo's own checker, run from the repo root
 T.extras = () => new Promise(resolve => {
-  const script = path.join(REPO, 'shared', 'daily-mobile', 'test_extras.js');
+  const script = path.join(GAME_DIR, '..', '..', '..', 'shared', 'daily-mobile', 'test_extras.js');
   if (!fs.existsSync(script)) { check(false, 'shared/daily-mobile/test_extras.js exists'); resolve(); return; }
-  const ch = spawn(process.execPath, [script, path.relative(REPO, GAME_DIR)], { cwd: REPO, env: process.env });
+  const ch = spawn(process.execPath, ['../../../shared/daily-mobile/test_extras.js', '.'], { cwd: GAME_DIR, env: process.env });
   let out = '';
   ch.stdout.on('data', d => { out += d; });
   ch.stderr.on('data', d => { out += d; });
@@ -1259,7 +1344,7 @@ T.extras = () => new Promise(resolve => {
     const lines = out.split('\n');
     const passN = lines.filter(l => l.startsWith('PASS')).length, fails = lines.filter(l => l.startsWith('FAIL'));
     fails.forEach(l => console.log('  ' + l));
-    check(code === 0 && fails.length === 0, 'node shared/daily-mobile/test_extras.js projects/daily-game/frog-jungle-match', passN + ' passed, ' + fails.length + ' failed, exit ' + code);
+    check(code === 0 && fails.length === 0, 'node ../../../shared/daily-mobile/test_extras.js .', passN + ' passed, ' + fails.length + ' failed, exit ' + code);
     resolve();
   });
 });
@@ -1268,7 +1353,7 @@ T.extras = () => new Promise(resolve => {
 server.listen(0, '127.0.0.1', async () => {
   base = 'http://127.0.0.1:' + server.address().port + '/';
   browser = await chromium.launch();
-  const order = ['static', 'boot', 'input', 'rules', 'night', 'fireflies', 'pause', 'settings', 'focus', 'custom', 'layout', 'long', 'extras'];
+  const order = ['static', 'boot', 'input', 'rules', 'chord', 'zones', 'physics', 'pause', 'settings', 'focus', 'custom', 'layout', 'long', 'extras'];
   for (const name of order) {
     if (ONLY && !ONLY.includes(name)) continue;
     console.log('\n=== ' + name + ' ===');

@@ -2,7 +2,7 @@
 # Build NimbisToyboxTunes.exe (Windows x64) — works from Linux, macOS or Windows (Git Bash).
 # Needs: Go 1.22+, Node + Playwright (only to render the app icon), Python 3 + Pillow.
 set -euo pipefail
-cd "$(dirname "$0")/.."            # projects/daily-game/frog-jungle-match
+cd "$(dirname "$0")/.."            # projects/daily-game/cloud-toybox-match
 ROOT=$(pwd)
 export GOPROXY=${GOPROXY:-direct}; export GOSUMDB=${GOSUMDB:-off}
 export GOSUMDB=${GOSUMDB:-sum.golang.org}

@@ -31,7 +31,7 @@ Why grav^−0.6 for the hop time: for a fixed flight time T the apex height of a
 - **Deal = falling cards** (`_stepDeal`). Each card starts with its bottom edge `dealAbove` 24 px above the top of the screen (`dealY = −(y + h + 24)`, i.e. −170 … −492 px), tilted `dealRot` = ±0.04–0.1 rad. Release order: left column first (0.04 s per column) and **bottom row first** (0.04 s per row), so the pile builds up from the bottom and no card ever falls onto a card that is already resting. Each card is dropped with `dealV0` 250 px/s and falls under `g = dealG·grav` (velocity Verlet: an exact parabola, tested y'' = g). Impact when `dealY` reaches 0: the contact speed is computed exactly as `√(v² + 2g·(0 − y))` (independent of the step), the card is put on its slot and bounces back at **restitution 0.28** (first bounce ≈ 40 px high in every zone — a lower g also means a slower impact — second ≈ 3 px). The third impact settles it (`dealBounces` 2: at most two visible bounces, finite settle). The tilt is held while falling and from the first impact on relaxes on a damped spring (`k` 500 s⁻², ζ 0.55: one small rock); below 0.002 rad with the card at rest it snaps to exactly 0 (`dealState 'done'`). `cardLand {id, x: cx, y: bottom edge, v}` fires on each card's first impact only (tested: once per card). The peek starts when **every** card is done. `dealX` is always 0. Taps are refused during the deal; the clock does not run.
 - Flip (0.22 s eased, 6 px lift), wrong-pair wiggle (damped 7 Hz sine, ±10 px), missLock (a 3rd tap closes a wrong pair only after missLock s), match pop (0.5 s) — as in the fork.
 - Score: match **10**. **Chord bonus**: when a pair is judged a match while any note of an earlier match is still flying or waiting to leave (`notesInAir() = flyers + pending > 0`), it scores **+5** (`chordBonus`) and gives **+0.5 s** (`chordTime`) on top of `matchBonus`; `match.chord = true`, then event `chord {x, y, n}` with `n` = chords in a row (1, 2, …; reset by a non-chord match and on level load), `stats.chords++`. Chords need the second pair tapped within the first pair's flight (0.7–1.55 s), i.e. ≈ 0.6 s per tap: an expert bonus that the floaty and moon zones make easier (tested: flight time moon > floaty > normal > heavy).
-- `+matchBonus` s per match (capped at timeLimit; `timeBonus {s}` = seconds really gained). A miss with two never-seen cards is free; a **costly** miss (a card seen before by a flip; the peek does not count) costs `missTime` s (never below 0.5 s left from a miss alone), the zone is no longer perfect and Nimbi does an oops hop. Clear: `round(5 × ceil(timeLeft) × accuracy) + 50 if perfect`, accuracy = min(1, pairs / pair-attempts). `hurry` once at 10 s, `tick {s}` at 5…1. `setTimeLeft(s)` clamps and re-arms hurry (a 2nd argument, the old sky snap, is ignored).
+- `+matchBonus` s per match (capped at timeLimit; `timeBonus {s}` = seconds really gained). A miss with two never-seen cards is free; a **costly** miss (a card seen before by a flip; the peek does not count) costs `missTime` s (never below 0.5 s left from a miss alone), the zone is no longer perfect and Nimbi does an oops hop. Clear: `round(clearPerSecond × ceil(timeLeft) × accuracy) + 50 if perfect` (clearPerSecond per difficulty: Easy 1, Normal 3, Hard 5 — playtest: at 5 the Easy time bonus was 78–92 % of the score), accuracy = min(1, pairs / pair-attempts). `hurry` once at 10 s, `tick {s}` at 5…1. `setTimeLeft(s)` clamps and re-arms hurry (a 2nd argument, the old sky snap, is ignored).
 - `stats = { flips, matches, misses, brokenMisses, chords, hops, levelsCleared, perfectLevels, bestStreak, timeBonus, timeLost }`.
 
 ## 4. Nimbi — true ballistic bounces
@@ -64,7 +64,7 @@ Sees a card only when `flip ≥ 0.5` (own flips, a wrong pair, the peek); the gl
 ## 7. Difficulty and balance
 | | time [shelf, blocks, plush, treasure] s | matchBonus | missTime | missDelay | missLock | peek (6 pairs) + per extra pair | next chest loop |
 |---|---|---|---|---|---|---|---|
-| **easy** | **240, 320, 400, 480** (fork 145/220/295/370) | **8 s** (fork 6) | 1.5 s | 1.0 s | 1.0 s | 2.5 s + 0.25 s | ×0.9 (min 0.75) |
+| **easy** | **240, 320, 400, 480** (fork 145/220/295/370) | **8 s** (fork 6) | **0.5 s** (playtest; was 1.5) | 1.0 s | 1.0 s | 2.5 s + 0.25 s | ×0.9 (min 0.75) |
 | **normal** | 65, 90, 125, 155 | 1.5 s | 2 s | 0.8 s | 0.6 s | 1.8 s + 0.15 s | ×0.85 (min 0.7) |
 | **hard** | 26, 34, 44, 54 | 1 s | 3 s | 0.6 s | 0.45 s | 1.2 s + 0.10 s | ×0.85 (min 0.6) |
 
@@ -89,3 +89,8 @@ Cap **260** (a burst evicts the oldest ambient particle when full; ambience wait
 - Cards also carry `prevDealRot`, `dealState` (`'wait' | 'fall' | 'rest' | 'done'`), `dealT` (s until release), `dealV`, `dealDrop`, `dealHits`; `prevDealX` is a constant 0.
 - `w.notesInAir()` and `w.chordStreak` (also in `getState()`) are extra.
 - `CONFIG.BASKET` is now (92, 372) as in DESIGN §2 (the fork had y 322).
+
+
+## After QA (2027-01-01)
+- Playtest: Easy `missTime` 1.5 → 0.5 s (struggling 4-year-old Easy clear 80/62/44/7 % → 92/80/62/19 %), `clearPerSecond` per difficulty 1/3/5 (see `reports/playtest.md`).
+- Functional/visual: the hop's minimum rise is `hopRiseMin / √grav` (moon 25 px, heavy 16 px), so floaty hops are visibly higher, not only slower; the 0.85 s cap still holds.

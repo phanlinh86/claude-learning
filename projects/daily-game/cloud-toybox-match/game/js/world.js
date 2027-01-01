@@ -142,9 +142,9 @@
    * free glimpses; without them that child cleared the first zone only 40 % of the time (sim), now ≈ 82 %.
    * The deal (falling cards) does not run the clock; chords need ≈ 0.6 s per tap, so they don't change kids' balance. */
   var DIFFICULTY = {
-    easy:   { time: [240, 320, 400, 480], matchBonus: 8,   missDelay: 1.0, missTime: 1.5, peek: 2.5, peekPerPair: 0.25, missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75 },
-    normal: { time: [65, 90, 125, 155],   matchBonus: 1.5, missDelay: 0.8, missTime: 2,   peek: 1.8, peekPerPair: 0.15, missLock: 0.6,  loopMul: 0.85, loopMin: 0.7 },
-    hard:   { time: [26, 34, 44, 54],     matchBonus: 1,   missDelay: 0.6, missTime: 3,   peek: 1.2, peekPerPair: 0.10, missLock: 0.45, loopMul: 0.85, loopMin: 0.6 }
+    easy:   { time: [240, 320, 400, 480], matchBonus: 8,   missDelay: 1.0, missTime: 0.5, peek: 2.5, peekPerPair: 0.25, missLock: 1.0,  loopMul: 0.9,  loopMin: 0.75, clearPerSecond: 1 },
+    normal: { time: [65, 90, 125, 155],   matchBonus: 1.5, missDelay: 0.8, missTime: 2,   peek: 1.8, peekPerPair: 0.15, missLock: 0.6,  loopMul: 0.85, loopMin: 0.7,  clearPerSecond: 3 },
+    hard:   { time: [26, 34, 44, 54],     matchBonus: 1,   missDelay: 0.6, missTime: 3,   peek: 1.2, peekPerPair: 0.10, missLock: 0.45, loopMul: 0.85, loopMin: 0.6,  clearPerSecond: 5 }
   };
 
   // note kinds (internal name EGGS kept from the fork; DESIGN §4)
@@ -186,7 +186,7 @@
       var v0 = dy / T0 - 0.5 * g * T0, ta = -v0 / g;
       var Ya0 = (ta > 0 && ta < T0) ? fy - v0 * v0 / (2 * g) : Infinity;   // Infinity: no apex inside the hop
       Ya = Math.max(Ya0, c.hopApexMinY);
-      Ya = Math.min(Ya, hi - c.hopRiseMin);
+      Ya = Math.min(Ya, hi - c.hopRiseMin / Math.sqrt(grav));   // min rise ∝ 1/√grav: floaty hops visibly higher (QA)
       // a retarget from high up in the air (above hopApexMinY + riseMin): the min rise would lift the apex into the
       // HUD (and chained fast taps would climb further) → no extra rise, he floats on from where he is (apex = start)
       Ya = Math.max(Ya, Math.min(c.hopApexMinY, hi));
@@ -454,7 +454,8 @@
     var perfect = !this._broken;
     // tidy bonus: the time bonus is scaled by accuracy (pairs / pair-attempts), so a random sweep can't out-score memory
     var acc = Math.min(1, this.pairs / Math.max(1, this._levelFlips / 2));
-    var tb = Math.round(c.clearPerSecond * Math.ceil(Math.max(0, this.timeLeft)) * acc);
+    var cps = this.diff.clearPerSecond != null ? this.diff.clearPerSecond : c.clearPerSecond;   // per difficulty (playtest)
+    var tb = Math.round(cps * Math.ceil(Math.max(0, this.timeLeft)) * acc);
     var bonus = tb + (perfect ? c.perfectBonus : 0);
     this.score += bonus;
     this.stats.levelsCleared++;

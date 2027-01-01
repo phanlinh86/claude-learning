@@ -276,8 +276,8 @@ function costlyMiss(w) {                         // a seen card + a fresh card o
   return { tl: tl - el, ev: w.drainEvents() };
 }
 
-test('costly miss loses missTime (easy 1.5, normal 2, hard 3), breaks perfect, Nimbi oops; never below 0.5 s', () => {
-  const want = { easy: 1.5, normal: 2, hard: 3 };
+test('costly miss loses missTime (easy 0.5, normal 2, hard 3), breaks perfect, Nimbi oops; never below 0.5 s', () => {
+  const want = { easy: 0.5, normal: 2, hard: 3 };
   for (const d of ['easy', 'normal', 'hard']) {
     eq(D[d].missTime, want[d], d + ' missTime');
     const w = world({ level: 2, difficulty: d }); toPlaying(w);
@@ -366,7 +366,7 @@ test('clear bonus (5 × ceil(timeLeft)) + perfect bonus (+50); not perfect after
   for (const [a, b] of pairIdx(w)) { tapPair(w, a, b); ev.push(...w.drainEvents()); if (w.phase === 'playing') { waitNotes(w); ev.push(...w.drainEvents()); } }
   const lc = ev.find(e => e.type === 'levelClear');
   ok(lc && lc.perfect === true); eq(lc.level, 0);
-  eq(lc.bonus, 5 * Math.ceil(w.timeLeft) + 50); eq(w.score, 60 + lc.bonus);
+  eq(lc.bonus, NTT.DIFFICULTY.easy.clearPerSecond * Math.ceil(w.timeLeft) + 50); eq(w.score, 60 + lc.bonus);
   eq(w.stats.perfectLevels, 1); eq(w.stats.levelsCleared, 1); eq(w.stats.chords, 0);
   const w2 = world(); toPlaying(w2);
   costlyMiss(w2); run(w2, 1.2); ev = [];
@@ -466,7 +466,7 @@ test('nimbi: hopArc per zone — lands exactly at T, apex ≥ hopRiseMin above b
       near(a.g, g, 1e-9);
       near(fx + a.vx * a.T, tx, 1e-9); near(fy + a.vy0 * a.T + 0.5 * g * a.T * a.T, ty, 1e-6, 'lands on ty');
       ok(a.vy0 < 0, 'takes off upward'); ok(a.vy0 + g * a.T > 0, 'comes down onto the target');
-      ok(a.apexY <= Math.min(fy, ty) - C.hopRiseMin + 1e-6, 'apex above both ends');
+      ok(a.apexY <= Math.min(fy, ty) - Math.min(C.hopRiseMin / Math.sqrt(G), Math.min(fy, ty) - C.hopApexMinY) + 1e-6, 'apex above both ends');
       ok(a.apexY >= C.hopApexMinY - 1e-6, 'apex below the HUD ' + a.apexY);
       tMin = Math.min(tMin, a.T); tMax = Math.max(tMax, a.T); hSum += Math.min(fy, ty) - a.apexY;
       n++;

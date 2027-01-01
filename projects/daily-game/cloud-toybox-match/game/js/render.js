@@ -88,7 +88,8 @@
     }
     setLevel(season, instant) {
       season = mod(season, 4);
-      if (instant || season === this.vis.cur) this.vis = { cur: season, prev: -1, k: 1 };
+      if (!instant && season === this.vis.cur) return;      // already there (or sliding there): don't cancel the slide
+      if (instant) this.vis = { cur: season, prev: -1, k: 1 };
       else this.vis = { cur: season, prev: this.vis.cur, k: 0 };
       this.prewarm(season); this.prewarm((season + 1) % 4);
     }
@@ -202,7 +203,7 @@
           case 'miss': if (e.broke && e.lost > 0.05) { const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '−' + (Math.round(e.lost * 10) / 10) + 's', t: 0, life: 0.9, col: '#e5483c', size: 20, hud: true, slot: n }); this.hurryT = 0; } break;
           case 'appleLand': this.comboPop = 0; this.rings.push({ x: BASKET.x, y: BASKET.y, r: 12, t: 0, life: 0.35, col: '255,236,170', w: 4 }); if (wx) wx.burst('spark', BASKET.x, BASKET.y - 6, 4); break;
           case 'land': if (e.v > 500 && wx && e.y < FLOOR_Y) { if (wx.puff) wx.puff(e.x, e.y + 22); else wx.burst('spark', e.x, e.y + 22, 3); } break;
-          case 'timeBonus': { if (!(Math.round(e.s) >= 1)) break; const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#2e9e5a', size: 22, hud: true, slot: n }); break; }
+          case 'timeBonus': { if (!(Math.round(e.s) >= 1)) break; const n = this.texts.filter(q => q.hud).length; this.texts.push({ x: 0, y: 0, text: '+' + Math.round(e.s) + 's', t: 0, life: 0.9, col: '#1f5fb0', size: 22, hud: true, slot: n }); break; }
           case 'hurry': this.hurryT = 0; this.ribbon = { text: 'Hurry, hurry!', t: 0, life: 1.4, col: '#e0662a' }; break;
           case 'tick': this.hurryT = 0; break;
           case 'levelClear':
@@ -625,16 +626,16 @@
       const onBoard = x > BOARD.x - 10 && y < FLOOR_Y && st !== 'sleep';
       // the scale eases between the perch (1) and the board (0.62) so he never hides an apple
       let minW = 1e9; for (const c of (w.cards || [])) minW = Math.min(minW, c.w);
-      const tgtS = onBoard ? clamp((minW < 1e9 ? minW : 105) / 170, 0.45, 0.62) : 1, dt = this._dtLast || 1 / 60;
+      const tgtS = onBoard ? clamp((minW < 1e9 ? minW : 105) / 150, 0.55, 0.66) : 1, dt = this._dtLast || 1 / 60;
       this.mangoS = this.mangoS == null ? tgtS : this.mangoS + (tgtS - this.mangoS) * Math.min(1, dt * 10);
       const small = this.mangoS;
       let over = false;
       for (const c of (w.cards || [])) if ((c.state === 'up' || c.flip > 0.5) && c.state !== 'gone' && Math.abs(x - c.cx) < c.w * 0.5 + 14 && Math.abs(y - c.cy) < c.h * 0.5 + 14) { over = true; break; }
-      const tgt = over ? 0.32 : 1;
+      const tgt = over ? 0.6 : 1;
       this.mangoA = this.mangoA == null ? 1 : this.mangoA + (tgt - this.mangoA) * Math.min(1, dt * 18);
       // shadow on what is below him (the card he will land on, the perch, or the bank)
       const gy = m.hop ? m.hop.ty + 26 * small : y + 26 * small, air = m.hop ? clamp((gy - y) / 160, 0, 1) : 0;
-      g.fillStyle = 'rgba(20,50,30,' + (0.18 * (1 - air * 0.6)).toFixed(3) + ')';
+      g.fillStyle = 'rgba(30,40,90,' + (0.32 * (1 - air * 0.6)).toFixed(3) + ')';
       g.beginPath(); g.ellipse(m.hop ? x : x, gy, 20 * small * (1 - air * 0.4), 5 * small, 0, 0, TAU); g.fill();
       g.globalAlpha = this.mangoA;
       const feet = 26.6;   // body centre → feet line (px at drawn size)
@@ -677,7 +678,7 @@
       const g = this.g, sf = this.safe || { l: 0, r: 0, t: 0 };
       const top = Math.max(-this.oy + sf.t, Math.min(0, -86)) + 10;   // tall screens: the HUD hugs the top of the chest, clear of the HTML buttons
       const pill = (x, y, ww, hh, fill) => {
-        g.fillStyle = fill || 'rgba(255,247,230,.88)'; g.strokeStyle = 'rgba(46,52,120,.4)'; g.lineWidth = 2.5;
+        g.fillStyle = fill || '#fff7e6'; g.strokeStyle = 'rgba(46,52,120,.4)'; g.lineWidth = 2.5;
         rr(g, x, y, ww, hh, hh / 2); g.fill(); g.stroke();
       };
       // score (left)
@@ -692,7 +693,7 @@
       const low = tl < 10 && w.phase === 'playing', vlow = tl < 5 && w.phase === 'playing';
       const pulse = low ? 1 + 0.06 * Math.max(0, 1 - this.hurryT / 0.4) : 1;
       g.save(); g.translate(gx + gw / 2, gy + gh / 2); g.scale(pulse, pulse); g.translate(-(gx + gw / 2), -(gy + gh / 2));
-      pill(gx - 46, gy - 8, gw + 100, gh + 16);
+      pill(gx - 46, gy - 8, gw + 108, gh + 16);   // +8: room for an "m:ss" label (QA)
       // the wind-up key icon: it turns while the clock runs (and stops when it has wound down)
       { const kx = gx - 22, ky = gy + gh / 2, run = w.phase === 'playing' && tl > 0;
         this._keyAng = (this._keyAng || 0) + (run ? (this._dtLast || 0) * (low ? 5 : 1.6) : 0);
@@ -708,7 +709,7 @@
       const col = vlow ? (Math.floor(this.t * 4) % 2 ? '#ff4d4d' : '#e5483c') : low ? '#ff9f43' : k < 0.5 ? '#f2c230' : '#5cc65a';
       if (k > 0.001) { g.fillStyle = col; rr(g, gx + 2, gy + 2, Math.max(gh - 4, (gw - 4) * k), gh - 4, (gh - 4) / 2); g.fill();
         g.fillStyle = 'rgba(255,255,255,.35)'; rr(g, gx + 8, gy + 5, Math.max(4, (gw - 16) * k), 6, 3); g.fill(); }
-      this._textL(Math.ceil(tl) + 's', gx + gw + 8, gy + gh / 2 + 1, 20, low ? '#e5483c' : '#2e3478');
+      this._textL((tl >= 60 ? Math.floor(Math.ceil(tl) / 60) + ':' + String(Math.ceil(tl) % 60).padStart(2, '0') : Math.ceil(tl) + 's'), gx + gw + 8, gy + gh / 2 + 1, 20, low ? '#e5483c' : '#2e3478');
       g.restore();
       // season dots under the gauge
       for (let i = 0; i < 4; i++) {
@@ -745,7 +746,7 @@
     _gauge(w, x, y) {
       const g = this.g, lb = this._gravLabel(w), col = { normal: '#d9722a', floaty: '#2f7fd0', heavy: '#c2508a', moon: '#6a4fc8' }[lb] || '#2e3478';
       const sgn = this.gravSign, wob = sgn && sgn.t < 0.6 ? 1 + 0.12 * Math.sin(sgn.t / 0.6 * Math.PI) : 1;
-      g.fillStyle = 'rgba(255,247,230,.88)'; g.strokeStyle = 'rgba(46,52,120,.4)'; g.lineWidth = 2.5; rr(g, x, y, 102, 40, 20); g.fill(); g.stroke();
+      g.fillStyle = '#fff7e6'; g.strokeStyle = 'rgba(46,52,120,.4)'; g.lineWidth = 2.5; rr(g, x, y, 102, 40, 20); g.fill(); g.stroke();
       const cx = x + 22, cy = y + 27, R = 16;
       g.save(); g.translate(cx, cy - 6); g.scale(wob, wob); g.translate(-cx, -(cy - 6));
       g.lineWidth = 5; g.lineCap = 'round';

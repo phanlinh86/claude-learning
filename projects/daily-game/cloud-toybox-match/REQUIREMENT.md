@@ -26,8 +26,8 @@ The cards drop onto the board (they fall with the zone's gravity and bounce to r
 ## Score and lose
 - A match is worth 10 points.
 - **Chord bonus:** a match made while the last pair's notes are still flying scores +5 ("Chord!"). In floaty zones the notes stay in the air longer, so chords are easier.
-- A wrong pair costs nothing if neither card had been seen before. If one had been seen, it costs a few seconds (Easy 1.5 s, Normal 2 s, Hard 3 s) and the zone is no longer perfect.
-- Clearing the board gives 5 points per second left, and +50 for a perfect zone.
+- A wrong pair costs nothing if neither card had been seen before. If one had been seen, it costs a few seconds (Easy 0.5 s, Normal 2 s, Hard 3 s — Easy lowered after the playtest so struggling 4-year-olds can still finish) and the zone is no longer perfect.
+- Clearing the board gives points per second left (Easy 1, Normal 3, Hard 5 — per difficulty after the playtest, so the time bonus doesn't dwarf the matches), and +50 for a perfect zone.
 - The wind-up key runs down (timer at 0): Nimbi and Tinka fall asleep → game over.
 
 ## The twist: gentle gravity changes per zone
