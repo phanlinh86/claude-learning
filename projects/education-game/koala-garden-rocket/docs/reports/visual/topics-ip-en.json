@@ -1,0 +1,1061 @@
+{
+ "dev": "ip",
+ "lang": "en",
+ "topics": {
+  "t-ip-en-a3-colors": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Where is the purple one? Let’s fly there!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "purple",
+     "nameKind": "color",
+     "nameValue": "purple"
+    },
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "green",
+     "nameKind": "color",
+     "nameValue": "green"
+    }
+   ]
+  },
+  "t-ip-en-a3-shapes": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Where is the star? Let’s fly there!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "shape",
+     "shape": "star",
+     "color": "blue",
+     "nameKind": "shape",
+     "nameValue": "star"
+    },
+    {
+     "kind": "shape",
+     "shape": "square",
+     "color": "blue",
+     "nameKind": "shape",
+     "nameValue": "square"
+    }
+   ]
+  },
+  "t-ip-en-a3-size": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the little one!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "ball",
+     "color": "orange",
+     "nameKind": "size",
+     "nameValue": "big",
+     "big": true
+    },
+    {
+     "kind": "obj",
+     "obj": "ball",
+     "color": "orange",
+     "nameKind": "size",
+     "nameValue": "small",
+     "big": false
+    }
+   ]
+  },
+  "t-ip-en-a3-animals": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the sheep!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "sheep",
+     "home": "farm",
+     "nameKind": "animal",
+     "nameValue": "sheep"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "animal",
+     "nameValue": "duck"
+    }
+   ]
+  },
+  "t-ip-en-a3-count": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the sign with 4 strawberries!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 2,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 2
+    },
+    {
+     "kind": "dots",
+     "n": 4,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 4
+    }
+   ]
+  },
+  "t-ip-en-a4-colors": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the orange one!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "flower",
+     "color": "orange",
+     "nameKind": "color",
+     "nameValue": "orange"
+    },
+    {
+     "kind": "obj",
+     "obj": "flower",
+     "color": "purple",
+     "nameKind": "color",
+     "nameValue": "purple"
+    },
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "purple",
+     "nameKind": "color",
+     "nameValue": "purple"
+    }
+   ]
+  },
+  "t-ip-en-a4-size": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the big one!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "red",
+     "nameKind": "size",
+     "nameValue": "small",
+     "big": false
+    },
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "red",
+     "nameKind": "size",
+     "nameValue": "big",
+     "big": true
+    }
+   ]
+  },
+  "t-ip-en-a4-shapes": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the square!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "shape",
+     "shape": "star",
+     "color": "purple",
+     "nameKind": "shape",
+     "nameValue": "star"
+    },
+    {
+     "kind": "shape",
+     "shape": "square",
+     "color": "purple",
+     "nameKind": "shape",
+     "nameValue": "square"
+    }
+   ]
+  },
+  "t-ip-en-a4-count": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Which sign has 3 strawberries? Let’s fly there!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 1,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 1
+    },
+    {
+     "kind": "dots",
+     "n": 3,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 3
+    }
+   ]
+  },
+  "t-ip-en-a4-animals": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the one who lives in the sea!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "fishbowl",
+     "home": "sea",
+     "nameKind": "home",
+     "nameValue": "sea"
+    },
+    {
+     "kind": "animal",
+     "animal": "penguin",
+     "home": "ice",
+     "nameKind": "home",
+     "nameValue": "ice"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "home",
+     "nameValue": "farm"
+    }
+   ]
+  },
+  "t-ip-en-a5-colors": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Where is the yellow one? Let’s fly there!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "can",
+     "color": "green",
+     "nameKind": "color",
+     "nameValue": "green"
+    },
+    {
+     "kind": "obj",
+     "obj": "boot",
+     "color": "blue",
+     "nameKind": "color",
+     "nameValue": "blue"
+    },
+    {
+     "kind": "obj",
+     "obj": "boot",
+     "color": "yellow",
+     "nameKind": "color",
+     "nameValue": "yellow"
+    }
+   ]
+  },
+  "t-ip-en-a5-shapes": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Any colour is fine! Find the triangle and fly!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "shape",
+     "shape": "heart",
+     "color": "purple",
+     "nameKind": "shape",
+     "nameValue": "heart"
+    },
+    {
+     "kind": "shape",
+     "shape": "rect",
+     "color": "orange",
+     "nameKind": "shape",
+     "nameValue": "rect"
+    },
+    {
+     "kind": "shape",
+     "shape": "triangle",
+     "color": "pink",
+     "nameKind": "shape",
+     "nameValue": "triangle"
+    }
+   ]
+  },
+  "t-ip-en-a5-count": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Which sign has 8 strawberries? Let’s fly there!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 2,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 2
+    },
+    {
+     "kind": "dots",
+     "n": 8,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 8
+    },
+    {
+     "kind": "dots",
+     "n": 4,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 4
+    }
+   ]
+  },
+  "t-ip-en-a5-letters": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Fly to letter R!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "E",
+     "nameKind": "letter",
+     "nameValue": "E"
+    },
+    {
+     "kind": "tile",
+     "text": "R",
+     "nameKind": "letter",
+     "nameValue": "R"
+    },
+    {
+     "kind": "tile",
+     "text": "G",
+     "nameKind": "letter",
+     "nameValue": "G"
+    }
+   ]
+  },
+  "t-ip-en-a5-animals": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Find who lives on the farm and fly!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "lion",
+     "home": "savanna",
+     "nameKind": "home",
+     "nameValue": "savanna"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "home",
+     "nameValue": "farm"
+    },
+    {
+     "kind": "animal",
+     "animal": "monkey",
+     "home": "jungle",
+     "nameKind": "home",
+     "nameValue": "jungle"
+    }
+   ]
+  },
+  "t-ip-en-a6-letters": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Find letter B and fly!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "G",
+     "nameKind": "letter",
+     "nameValue": "G"
+    },
+    {
+     "kind": "tile",
+     "text": "B",
+     "nameKind": "letter",
+     "nameValue": "B"
+    },
+    {
+     "kind": "tile",
+     "text": "U",
+     "nameKind": "letter",
+     "nameValue": "U"
+    }
+   ]
+  },
+  "t-ip-en-a6-lower": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Fly to big C or small c!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "p",
+     "nameKind": "letter",
+     "nameValue": "P"
+    },
+    {
+     "kind": "tile",
+     "text": "e",
+     "nameKind": "letter",
+     "nameValue": "E"
+    },
+    {
+     "kind": "tile",
+     "text": "c",
+     "nameKind": "letter",
+     "nameValue": "C"
+    }
+   ]
+  },
+  "t-ip-en-a6-initial": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Listen: H! Fly to the one that starts with H!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "D",
+     "letter": "D"
+    },
+    {
+     "kind": "animal",
+     "animal": "pig",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "P",
+     "letter": "P"
+    },
+    {
+     "kind": "animal",
+     "animal": "horse",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "H",
+     "letter": "H"
+    }
+   ]
+  },
+  "t-ip-en-a6-add": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Let’s add! Fly to the one that makes 7!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "6+1",
+     "a": 6,
+     "b": 1,
+     "op": "+",
+     "n": 7,
+     "nameKind": "sum",
+     "nameValue": 7
+    },
+    {
+     "kind": "tile",
+     "text": "6+3",
+     "a": 6,
+     "b": 3,
+     "op": "+",
+     "n": 9,
+     "nameKind": "sum",
+     "nameValue": 9
+    },
+    {
+     "kind": "tile",
+     "text": "2+2",
+     "a": 2,
+     "b": 2,
+     "op": "+",
+     "n": 4,
+     "nameKind": "sum",
+     "nameValue": 4
+    }
+   ]
+  },
+  "t-ip-en-a6-count": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Count the strawberries! Find 6 strawberries and fly!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 6,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 6
+    },
+    {
+     "kind": "dots",
+     "n": 1,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 1
+    },
+    {
+     "kind": "dots",
+     "n": 8,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 8
+    }
+   ]
+  },
+  "t-ip-en-a7-count": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Fly to the sign with 4 strawberries!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 4,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 4
+    },
+    {
+     "kind": "dots",
+     "n": 8,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 8
+    },
+    {
+     "kind": "dots",
+     "n": 3,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 3
+    }
+   ]
+  },
+  "t-ip-en-a7-initial": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "What starts with P? Let’s fly there!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "goat",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "G",
+     "letter": "G"
+    },
+    {
+     "kind": "animal",
+     "animal": "penguin",
+     "home": "ice",
+     "nameKind": "letter",
+     "nameValue": "P",
+     "letter": "P"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "D",
+     "letter": "D"
+    }
+   ]
+  },
+  "t-ip-en-a7-add": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Let’s add! Fly to the one that makes 6!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "5+1",
+     "a": 5,
+     "b": 1,
+     "op": "+",
+     "n": 6,
+     "nameKind": "sum",
+     "nameValue": 6
+    },
+    {
+     "kind": "tile",
+     "text": "3+2",
+     "a": 3,
+     "b": 2,
+     "op": "+",
+     "n": 5,
+     "nameKind": "sum",
+     "nameValue": 5
+    },
+    {
+     "kind": "tile",
+     "text": "1+8",
+     "a": 1,
+     "b": 8,
+     "op": "+",
+     "n": 9,
+     "nameKind": "sum",
+     "nameValue": 9
+    }
+   ]
+  },
+  "t-ip-en-a7-sub": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Take away! Fly to the one that makes 4!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "10−3",
+     "a": 10,
+     "b": 3,
+     "op": "−",
+     "n": 7,
+     "nameKind": "diff",
+     "nameValue": 7
+    },
+    {
+     "kind": "tile",
+     "text": "6−2",
+     "a": 6,
+     "b": 2,
+     "op": "−",
+     "n": 4,
+     "nameKind": "diff",
+     "nameValue": 4
+    },
+    {
+     "kind": "tile",
+     "text": "9−3",
+     "a": 9,
+     "b": 3,
+     "op": "−",
+     "n": 6,
+     "nameKind": "diff",
+     "nameValue": 6
+    }
+   ]
+  },
+  "t-ip-en-a7-oddeven": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Which number is even? Let’s fly there!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "13",
+     "n": 13,
+     "nameKind": "parity",
+     "nameValue": "odd"
+    },
+    {
+     "kind": "tile",
+     "text": "4",
+     "n": 4,
+     "nameKind": "parity",
+     "nameValue": "even"
+    },
+    {
+     "kind": "tile",
+     "text": "1",
+     "n": 1,
+     "nameKind": "parity",
+     "nameValue": "odd"
+    }
+   ]
+  }
+ },
+ "contrast": [
+  {
+   "mood": "spring",
+   "out": [
+    {
+     "id": "m0_0",
+     "kind": "obj",
+     "color": "pink",
+     "obj": "ball",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      241,
+      145,
+      187
+     ],
+     "col": {
+      "hex": "#FF8FC0",
+      "n": 1149
+     }
+    },
+    {
+     "id": "m0_1",
+     "kind": "obj",
+     "color": "purple",
+     "obj": "ball",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      139,
+      67,
+      172
+     ],
+     "col": {
+      "hex": "#8E44AD",
+      "n": 1080
+     }
+    }
+   ]
+  },
+  {
+   "mood": "spring",
+   "out": [
+    {
+     "id": "m0_0",
+     "kind": "obj",
+     "color": "blue",
+     "obj": "can",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      52,
+      128,
+      216
+     ],
+     "col": {
+      "hex": "#3C8DE8",
+      "n": 798
+     }
+    },
+    {
+     "id": "m0_1",
+     "kind": "obj",
+     "color": "green",
+     "obj": "boot",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      76,
+      194,
+      107
+     ],
+     "col": {
+      "hex": "#4CC26B",
+      "n": 672
+     }
+    },
+    {
+     "id": "m0_2",
+     "kind": "obj",
+     "color": "purple",
+     "obj": "boot",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      141,
+      68,
+      173
+     ],
+     "col": {
+      "hex": "#8E44AD",
+      "n": 769
+     }
+    }
+   ]
+  },
+  {
+   "mood": "summer",
+   "out": [
+    {
+     "id": "m0_0",
+     "kind": "obj",
+     "color": "green",
+     "obj": "flower",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      73,
+      189,
+      104
+     ],
+     "col": {
+      "hex": "#4CC26B",
+      "n": 659
+     }
+    },
+    {
+     "id": "m0_1",
+     "kind": "obj",
+     "color": "yellow",
+     "obj": "flower",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      255,
+      210,
+      63
+     ],
+     "col": {
+      "hex": "#FFD23F",
+      "n": 465
+     }
+    },
+    {
+     "id": "m0_2",
+     "kind": "obj",
+     "color": "purple",
+     "obj": "flower",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      137,
+      67,
+      167
+     ],
+     "col": {
+      "hex": "#8E44AD",
+      "n": 736
+     }
+    }
+   ]
+  },
+  {
+   "mood": "autumn",
+   "out": [
+    {
+     "id": "m0_0",
+     "kind": "obj",
+     "color": "green",
+     "obj": "umbrella",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      68,
+      175,
+      97
+     ],
+     "col": {
+      "hex": "#4CC26B",
+      "n": 707
+     }
+    },
+    {
+     "id": "m0_1",
+     "kind": "obj",
+     "color": "pink",
+     "obj": "umbrella",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      235,
+      137,
+      180
+     ],
+     "col": {
+      "hex": "#FF8FC0",
+      "n": 746
+     }
+    },
+    {
+     "id": "m0_2",
+     "kind": "obj",
+     "color": "orange",
+     "obj": "umbrella",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      255,
+      162,
+      64
+     ],
+     "col": {
+      "hex": "#FF9A2E",
+      "n": 639
+     }
+    }
+   ]
+  },
+  {
+   "mood": "winter",
+   "out": [
+    {
+     "id": "m0_0",
+     "kind": "obj",
+     "color": "blue",
+     "obj": "ball",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      54,
+      130,
+      218
+     ],
+     "col": {
+      "hex": "#3C8DE8",
+      "n": 1210
+     }
+    },
+    {
+     "id": "m0_1",
+     "kind": "obj",
+     "color": "yellow",
+     "obj": "ball",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      250,
+      204,
+      58
+     ],
+     "col": {
+      "hex": "#FFD23F",
+      "n": 1095
+     }
+    },
+    {
+     "id": "m0_2",
+     "kind": "obj",
+     "color": "red",
+     "obj": "ball",
+     "pad": [
+      242,
+      227,
+      184
+     ],
+     "thingPx": [
+      213,
+      63,
+      65
+     ],
+     "col": {
+      "hex": "#E84A4A",
+      "n": 1221
+     }
+    }
+   ]
+  }
+ ],
+ "fails": []
+}
