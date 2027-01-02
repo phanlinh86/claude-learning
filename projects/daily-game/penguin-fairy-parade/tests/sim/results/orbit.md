@@ -1,0 +1,52 @@
+# Finger-on-the-gem probe (20 starts per row, 10 s limit)
+
+| Variant | Diff | Gem | Level | Speed px/s (no tail) | Turn radius / targetDead px | Never reached in 10 s | Reach s p50 / p90 |
+|---|---|---|---|---|---|---|---|
+| current | easy | open | lap 1 level 1 | 105 | 25 / 48 | 0.0 % | 1.03 / 2.10 |
+| current | easy | open | lap 1 level 4 | 117 | 28 / 48 | 0.0 % | 1.05 / 1.90 |
+| current | easy | open | lap 2 level 1 | 113 | 27 / 48 | 0.0 % | 1.08 / 1.95 |
+| current | easy | open | lap 2 level 4 | 126 | 30 / 48 | 0.0 % | 1.10 / 1.77 |
+| current | easy | open | lap 3 level 1 | 122 | 29 / 48 | 0.0 % | 1.07 / 1.82 |
+| current | easy | open | lap 3 level 4 | 136 | 32 / 48 | 0.0 % | 1.17 / 1.62 |
+| current | easy | open | lap 4 level 1 | 132 | 31 / 48 | 0.0 % | 1.15 / 1.68 |
+| current | easy | open | lap 4 level 4 | 147 | 35 / 48 | 0.0 % | 1.12 / 1.57 |
+| current | easy | bank | lap 1 level 1 | 105 | 25 / 48 | 0.0 % | 0.93 / 1.92 |
+| current | easy | bank | lap 1 level 4 | 117 | 28 / 48 | 0.0 % | 0.88 / 1.82 |
+| current | easy | bank | lap 2 level 1 | 113 | 27 / 48 | 0.0 % | 0.88 / 1.83 |
+| current | easy | bank | lap 2 level 4 | 126 | 30 / 48 | 0.0 % | 0.88 / 1.75 |
+| current | easy | bank | lap 3 level 1 | 122 | 29 / 48 | 0.0 % | 0.88 / 1.78 |
+| current | easy | bank | lap 3 level 4 | 136 | 32 / 48 | 0.0 % | 0.88 / 1.83 |
+| current | easy | bank | lap 4 level 1 | 132 | 31 / 48 | 0.0 % | 0.88 / 1.72 |
+| current | easy | bank | lap 4 level 4 | 147 | 35 / 48 | 0.0 % | 0.90 / 1.57 |
+| current | normal | open | lap 1 level 1 | 150 | 36 / 56 | 0.0 % | 1.23 / 1.78 |
+| current | normal | open | lap 1 level 4 | 168 | 40 / 56 | 0.0 % | 1.07 / 1.58 |
+| current | normal | open | lap 2 level 1 | 162 | 39 / 56 | 0.0 % | 1.10 / 1.60 |
+| current | normal | open | lap 2 level 4 | 181 | 43 / 56 | 0.0 % | 1.03 / 1.55 |
+| current | normal | open | lap 3 level 1 | 175 | 42 / 56 | 0.0 % | 1.07 / 1.57 |
+| current | normal | open | lap 3 level 4 | 196 | 47 / 56 | 0.0 % | 1.17 / 1.53 |
+| current | normal | open | lap 4 level 1 | 189 | 45 / 56 | 0.0 % | 1.13 / 1.53 |
+| current | normal | open | lap 4 level 4 | 212 | 50 / 56 | 0.0 % | 1.22 / 1.73 |
+| current | normal | bank | lap 1 level 1 | 150 | 36 / 56 | 0.0 % | 1.02 / 1.73 |
+| current | normal | bank | lap 1 level 4 | 168 | 40 / 56 | 0.0 % | 1.12 / 1.70 |
+| current | normal | bank | lap 2 level 1 | 162 | 39 / 56 | 0.0 % | 1.30 / 1.73 |
+| current | normal | bank | lap 2 level 4 | 181 | 43 / 56 | 0.0 % | 1.23 / 1.67 |
+| current | normal | bank | lap 3 level 1 | 175 | 42 / 56 | 0.0 % | 1.17 / 1.67 |
+| current | normal | bank | lap 3 level 4 | 196 | 47 / 56 | 0.0 % | 1.20 / 1.63 |
+| current | normal | bank | lap 4 level 1 | 189 | 45 / 56 | 0.0 % | 1.20 / 1.65 |
+| current | normal | bank | lap 4 level 4 | 212 | 50 / 56 | 0.0 % | 1.23 / 1.62 |
+| current | hard | open | lap 1 level 1 | 185 | 51 / 56 | 0.0 % | 1.42 / 1.98 |
+| current | hard | open | lap 1 level 4 | 206 | 57 / 56 | 0.0 % | 1.47 / 1.82 |
+| current | hard | open | lap 2 level 1 | 213 | 59 / 56 | 0.0 % | 1.48 / 2.05 |
+| current | hard | open | lap 2 level 4 | 237 | 66 / 56 | 0.0 % | 1.43 / 2.03 |
+| current | hard | open | lap 3 level 1 | 245 | 68 / 56 | 0.0 % | 1.47 / 1.97 |
+| current | hard | open | lap 3 level 4 | 272 | 76 / 56 | 0.0 % | 1.55 / 1.95 |
+| current | hard | open | lap 4 level 1 | 281 | 78 / 56 | 0.0 % | 1.57 / 2.00 |
+| current | hard | open | lap 4 level 4 | 313 | 87 / 56 | 0.0 % | 1.50 / 1.93 |
+| current | hard | bank | lap 1 level 1 | 185 | 51 / 56 | 0.0 % | 1.43 / 1.87 |
+| current | hard | bank | lap 1 level 4 | 206 | 57 / 56 | 0.0 % | 1.43 / 1.85 |
+| current | hard | bank | lap 2 level 1 | 213 | 59 / 56 | 0.0 % | 1.42 / 1.85 |
+| current | hard | bank | lap 2 level 4 | 237 | 66 / 56 | 0.0 % | 1.48 / 1.85 |
+| current | hard | bank | lap 3 level 1 | 245 | 68 / 56 | 0.0 % | 1.48 / 1.83 |
+| current | hard | bank | lap 3 level 4 | 272 | 76 / 56 | 0.0 % | 1.48 / 1.78 |
+| current | hard | bank | lap 4 level 1 | 281 | 78 / 56 | 0.0 % | 1.50 / 1.80 |
+| current | hard | bank | lap 4 level 4 | 313 | 87 / 56 | 0.0 % | 1.58 / 2.18 |

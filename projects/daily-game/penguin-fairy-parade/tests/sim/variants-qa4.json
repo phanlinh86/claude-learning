@@ -1,0 +1,4 @@
+{
+  "A_current": { "hard": {} },
+  "R_gold": { "hard": { "goldLead": 0.8, "goldMinDist": 240 } }
+}

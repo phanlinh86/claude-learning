@@ -1,0 +1,8 @@
+{
+  "A_current": { "normal": {} },
+  "P1_3eggs": { "normal": { "notesOnField": 3 } },
+  "P2_3eggs_far": { "normal": { "notesOnField": 3, "spawnMinDist": 200 } },
+  "G1_lead0.9": { "normal": { "goldLead": 0.9 } },
+  "G2_far240": { "normal": { "goldMinDist": 240 } },
+  "C_combo": { "normal": { "notesOnField": 3, "spawnMinDist": 200, "goldMinDist": 240, "goldLead": 0.9, "goldLife": 10 } }
+}

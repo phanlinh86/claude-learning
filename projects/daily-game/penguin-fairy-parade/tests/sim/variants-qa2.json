@@ -1,0 +1,4 @@
+{
+  "A_current": { "easy": {}, "normal": {} },
+  "R_gold": { "easy": { "goldLife": 13, "goldSpeed": 0.28 }, "normal": { "goldLead": 0.9, "goldMinDist": 240, "goldLife": 10 } }
+}

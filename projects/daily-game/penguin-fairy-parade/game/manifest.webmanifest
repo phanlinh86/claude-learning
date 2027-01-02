@@ -1,0 +1,16 @@
+{
+  "name": "Tuck's Egg Parade",
+  "short_name": "Egg Parade",
+  "description": "Waddle with Tuck the little penguin through a fairy forest, gather lost eggs into a wobbly egg parade and catch the rolling golden egg!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3b6b38",
+  "theme_color": "#3b6b38",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
