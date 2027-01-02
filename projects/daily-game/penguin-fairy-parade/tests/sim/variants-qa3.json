@@ -1,0 +1,5 @@
+{
+  "A_current": { "normal": {} },
+  "L1_lap1.12": { "normal": { "speedLapMul": 1.12 } },
+  "L2_lap1.15_max260": { "normal": { "speedLapMul": 1.15, "speedMax": 260 } }
+}
