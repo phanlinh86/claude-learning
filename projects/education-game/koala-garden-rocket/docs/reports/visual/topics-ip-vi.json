@@ -1,0 +1,755 @@
+{
+ "dev": "ip",
+ "lang": "vi",
+ "topics": {
+  "t-ip-vi-a3-colors": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Cái nào màu tím nhỉ? Mình bay tới đó nào!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "purple",
+     "nameKind": "color",
+     "nameValue": "purple"
+    },
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "green",
+     "nameKind": "color",
+     "nameValue": "green"
+    }
+   ]
+  },
+  "t-ip-vi-a3-shapes": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Ngôi sao ở đâu nhỉ? Mình bay tới đó nào!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "shape",
+     "shape": "star",
+     "color": "blue",
+     "nameKind": "shape",
+     "nameValue": "star"
+    },
+    {
+     "kind": "shape",
+     "shape": "square",
+     "color": "blue",
+     "nameKind": "shape",
+     "nameValue": "square"
+    }
+   ]
+  },
+  "t-ip-vi-a3-size": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến cái nhỏ nhé!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "ball",
+     "color": "orange",
+     "nameKind": "size",
+     "nameValue": "big",
+     "big": true
+    },
+    {
+     "kind": "obj",
+     "obj": "ball",
+     "color": "orange",
+     "nameKind": "size",
+     "nameValue": "small",
+     "big": false
+    }
+   ]
+  },
+  "t-ip-vi-a3-animals": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Bé tìm con cừu rồi mình cùng bay nhé!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "sheep",
+     "home": "farm",
+     "nameKind": "animal",
+     "nameValue": "sheep"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "animal",
+     "nameValue": "duck"
+    }
+   ]
+  },
+  "t-ip-vi-a3-count": {
+   "issues": [],
+   "S": 218,
+   "hitR": 125.17999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến tấm biển có 4 quả dâu tây nhé!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 2,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 2
+    },
+    {
+     "kind": "dots",
+     "n": 4,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 4
+    }
+   ]
+  },
+  "t-ip-vi-a4-colors": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến thứ màu cam nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "flower",
+     "color": "orange",
+     "nameKind": "color",
+     "nameValue": "orange"
+    },
+    {
+     "kind": "obj",
+     "obj": "flower",
+     "color": "purple",
+     "nameKind": "color",
+     "nameValue": "purple"
+    },
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "purple",
+     "nameKind": "color",
+     "nameValue": "purple"
+    }
+   ]
+  },
+  "t-ip-vi-a4-size": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến cái to nhé!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "red",
+     "nameKind": "size",
+     "nameValue": "small",
+     "big": false
+    },
+    {
+     "kind": "obj",
+     "obj": "umbrella",
+     "color": "red",
+     "nameKind": "size",
+     "nameValue": "big",
+     "big": true
+    }
+   ]
+  },
+  "t-ip-vi-a4-shapes": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Bé tìm hình vuông rồi mình cùng bay nhé!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "shape",
+     "shape": "star",
+     "color": "purple",
+     "nameKind": "shape",
+     "nameValue": "star"
+    },
+    {
+     "kind": "shape",
+     "shape": "square",
+     "color": "purple",
+     "nameKind": "shape",
+     "nameValue": "square"
+    }
+   ]
+  },
+  "t-ip-vi-a4-count": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Tấm biển nào có 3 quả dâu tây? Mình bay tới đó nào!",
+   "n": 2,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 1,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 1
+    },
+    {
+     "kind": "dots",
+     "n": 3,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 3
+    }
+   ]
+  },
+  "t-ip-vi-a4-animals": {
+   "issues": [],
+   "S": 212,
+   "hitR": 122.11999999999999,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến bạn sống ở biển nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "fishbowl",
+     "home": "sea",
+     "nameKind": "home",
+     "nameValue": "sea"
+    },
+    {
+     "kind": "animal",
+     "animal": "penguin",
+     "home": "ice",
+     "nameKind": "home",
+     "nameValue": "ice"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "home",
+     "nameValue": "farm"
+    }
+   ]
+  },
+  "t-ip-vi-a5-colors": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé tìm cái màu vàng rồi mình cùng bay nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "can",
+     "color": "green",
+     "nameKind": "color",
+     "nameValue": "green"
+    },
+    {
+     "kind": "obj",
+     "obj": "boot",
+     "color": "blue",
+     "nameKind": "color",
+     "nameValue": "blue"
+    },
+    {
+     "kind": "obj",
+     "obj": "boot",
+     "color": "yellow",
+     "nameKind": "color",
+     "nameValue": "yellow"
+    }
+   ]
+  },
+  "t-ip-vi-a5-shapes": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé nhìn kỹ hình dáng nhé! Bay đến hình tam giác nào!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "shape",
+     "shape": "heart",
+     "color": "purple",
+     "nameKind": "shape",
+     "nameValue": "heart"
+    },
+    {
+     "kind": "shape",
+     "shape": "rect",
+     "color": "orange",
+     "nameKind": "shape",
+     "nameValue": "rect"
+    },
+    {
+     "kind": "shape",
+     "shape": "triangle",
+     "color": "pink",
+     "nameKind": "shape",
+     "nameValue": "triangle"
+    }
+   ]
+  },
+  "t-ip-vi-a5-count": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Mình đếm dâu tây rồi bay nhé! Biển nào có 8 quả dâu tây nhỉ?",
+   "n": 3,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 2,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 2
+    },
+    {
+     "kind": "dots",
+     "n": 8,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 8
+    },
+    {
+     "kind": "dots",
+     "n": 4,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 4
+    }
+   ]
+  },
+  "t-ip-vi-a5-letters": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến chữ T nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "E",
+     "nameKind": "letter",
+     "nameValue": "E"
+    },
+    {
+     "kind": "tile",
+     "text": "D",
+     "nameKind": "letter",
+     "nameValue": "D"
+    },
+    {
+     "kind": "tile",
+     "text": "T",
+     "nameKind": "letter",
+     "nameValue": "T"
+    }
+   ]
+  },
+  "t-ip-vi-a5-animals": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bạn nào sống ở nông trại nhỉ? Mình bay tới đó nào!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "lion",
+     "home": "savanna",
+     "nameKind": "home",
+     "nameValue": "savanna"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "home",
+     "nameValue": "farm"
+    },
+    {
+     "kind": "animal",
+     "animal": "monkey",
+     "home": "jungle",
+     "nameKind": "home",
+     "nameValue": "jungle"
+    }
+   ]
+  },
+  "t-ip-vi-a6-letters": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến chữ B nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "X",
+     "nameKind": "letter",
+     "nameValue": "X"
+    },
+    {
+     "kind": "tile",
+     "text": "H",
+     "nameKind": "letter",
+     "nameValue": "H"
+    },
+    {
+     "kind": "tile",
+     "text": "B",
+     "nameKind": "letter",
+     "nameValue": "B"
+    }
+   ]
+  },
+  "t-ip-vi-a6-lower": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Chữ C hoa, chữ c thường ở đâu nhỉ? Mình bay tới đó nào!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "s",
+     "nameKind": "letter",
+     "nameValue": "S"
+    },
+    {
+     "kind": "tile",
+     "text": "e",
+     "nameKind": "letter",
+     "nameValue": "E"
+    },
+    {
+     "kind": "tile",
+     "text": "c",
+     "nameKind": "letter",
+     "nameValue": "C"
+    }
+   ]
+  },
+  "t-ip-vi-a6-initial": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé nghe nè: chữ C! Bé tìm bạn bắt đầu bằng chữ C rồi mình cùng bay nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "obj",
+     "obj": "boot",
+     "color": "pink",
+     "nameKind": "letter",
+     "nameValue": "U",
+     "letter": "U"
+    },
+    {
+     "kind": "animal",
+     "animal": "crab",
+     "home": "sea",
+     "nameKind": "letter",
+     "nameValue": "C",
+     "letter": "C"
+    },
+    {
+     "kind": "animal",
+     "animal": "duck",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "V",
+     "letter": "V"
+    }
+   ]
+  },
+  "t-ip-vi-a6-add": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Phép tính nào bằng 7 nhỉ? Mình bay tới đó nào!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "6+1",
+     "a": 6,
+     "b": 1,
+     "op": "+",
+     "n": 7,
+     "nameKind": "sum",
+     "nameValue": 7
+    },
+    {
+     "kind": "tile",
+     "text": "6+3",
+     "a": 6,
+     "b": 3,
+     "op": "+",
+     "n": 9,
+     "nameKind": "sum",
+     "nameValue": 9
+    },
+    {
+     "kind": "tile",
+     "text": "2+2",
+     "a": 2,
+     "b": 2,
+     "op": "+",
+     "n": 4,
+     "nameKind": "sum",
+     "nameValue": 4
+    }
+   ]
+  },
+  "t-ip-vi-a6-count": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Mình đếm dâu tây rồi bay nhé! Biển nào có 6 quả dâu tây nhỉ?",
+   "n": 3,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 6,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 6
+    },
+    {
+     "kind": "dots",
+     "n": 1,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 1
+    },
+    {
+     "kind": "dots",
+     "n": 8,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 8
+    }
+   ]
+  },
+  "t-ip-vi-a7-count": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé ơi, bay đến tấm biển có 4 quả dâu tây nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "dots",
+     "n": 4,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 4
+    },
+    {
+     "kind": "dots",
+     "n": 8,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 8
+    },
+    {
+     "kind": "dots",
+     "n": 3,
+     "numeral": false,
+     "nameKind": "number",
+     "nameValue": 3
+    }
+   ]
+  },
+  "t-ip-vi-a7-initial": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé nghe nè: chữ B! Bé tìm bạn bắt đầu bằng chữ B rồi mình cùng bay nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "animal",
+     "animal": "hen",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "G",
+     "letter": "G"
+    },
+    {
+     "kind": "obj",
+     "obj": "boot",
+     "color": "orange",
+     "nameKind": "letter",
+     "nameValue": "U",
+     "letter": "U"
+    },
+    {
+     "kind": "animal",
+     "animal": "cow",
+     "home": "farm",
+     "nameKind": "letter",
+     "nameValue": "B",
+     "letter": "B"
+    }
+   ]
+  },
+  "t-ip-vi-a7-add": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Mình cộng nào! Bé ơi, bay đến phép tính bằng 6 nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "5+1",
+     "a": 5,
+     "b": 1,
+     "op": "+",
+     "n": 6,
+     "nameKind": "sum",
+     "nameValue": 6
+    },
+    {
+     "kind": "tile",
+     "text": "3+2",
+     "a": 3,
+     "b": 2,
+     "op": "+",
+     "n": 5,
+     "nameKind": "sum",
+     "nameValue": 5
+    },
+    {
+     "kind": "tile",
+     "text": "1+8",
+     "a": 1,
+     "b": 8,
+     "op": "+",
+     "n": 9,
+     "nameKind": "sum",
+     "nameValue": 9
+    }
+   ]
+  },
+  "t-ip-vi-a7-sub": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Mình trừ nào! Bé ơi, bay đến phép tính bằng 4 nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "10−3",
+     "a": 10,
+     "b": 3,
+     "op": "−",
+     "n": 7,
+     "nameKind": "diff",
+     "nameValue": 7
+    },
+    {
+     "kind": "tile",
+     "text": "6−2",
+     "a": 6,
+     "b": 2,
+     "op": "−",
+     "n": 4,
+     "nameKind": "diff",
+     "nameValue": 4
+    },
+    {
+     "kind": "tile",
+     "text": "9−3",
+     "a": 9,
+     "b": 3,
+     "op": "−",
+     "n": 6,
+     "nameKind": "diff",
+     "nameValue": 6
+    }
+   ]
+  },
+  "t-ip-vi-a7-oddeven": {
+   "issues": [],
+   "S": 184,
+   "hitR": 107.84,
+   "scale": 0.5458039718129404,
+   "text": "Bé tìm số chẵn rồi mình cùng bay nhé!",
+   "n": 3,
+   "things": [
+    {
+     "kind": "tile",
+     "text": "13",
+     "n": 13,
+     "nameKind": "parity",
+     "nameValue": "odd"
+    },
+    {
+     "kind": "tile",
+     "text": "4",
+     "n": 4,
+     "nameKind": "parity",
+     "nameValue": "even"
+    },
+    {
+     "kind": "tile",
+     "text": "1",
+     "n": 1,
+     "nameKind": "parity",
+     "nameValue": "odd"
+    }
+   ]
+  }
+ },
+ "contrast": [],
+ "fails": []
+}

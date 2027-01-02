@@ -1,0 +1,94 @@
+{
+ "ip-en": {
+  "n": 306,
+  "minFont": 17.5955,
+  "worst": "Let’s fly! Lots of colours… but look at the shape! Fly to the rectangle!",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "18": 1,
+   "21": 2,
+   "23": 1,
+   "25": 302
+  }
+ },
+ "ip-vi": {
+  "n": 305,
+  "minFont": 16.1878,
+  "worst": "Mình cùng bay nào! Nhiều màu quá… nhưng bé nhìn hình nhé! Bé ơi, bay đến hình chữ nhật nhé!",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "16": 3,
+   "18": 1,
+   "19": 4,
+   "21": 9,
+   "23": 10,
+   "25": 278
+  }
+ },
+ "il-en": {
+  "n": 306,
+  "minFont": 20.186,
+  "worst": "Hello spring in the garden! Pitter-patter, a spring shower!",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "20": 35,
+   "22": 271
+  }
+ },
+ "il-vi": {
+  "n": 305,
+  "minFont": 15.7186,
+  "worst": "Mình cùng bay nào! Nhiều màu quá… nhưng bé nhìn hình nhé! Bé ơi, bay đến hình chữ nhật nhé!",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "16": 1,
+   "20": 79,
+   "22": 225
+  }
+ },
+ "ap-en": {
+  "n": 306,
+  "minFont": 34,
+  "worst": "Colour Flight",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "34": 306
+  }
+ },
+ "ap-vi": {
+  "n": 305,
+  "minFont": 31.28,
+  "worst": "Mình cùng bay nào! Nhiều màu quá… nhưng bé nhìn hình nhé! Bé ơi, bay đến hình chữ nhật nhé!",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "31": 1,
+   "34": 304
+  }
+ },
+ "al-en": {
+  "n": 306,
+  "minFont": 34,
+  "worst": "Colour Flight",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "34": 306
+  }
+ },
+ "al-vi": {
+  "n": 305,
+  "minFont": 34,
+  "worst": "Bay theo sắc màu",
+  "bad": [],
+  "nBad": 0,
+  "fontHist": {
+   "34": 305
+  }
+ }
+}

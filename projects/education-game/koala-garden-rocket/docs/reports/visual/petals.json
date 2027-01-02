@@ -1,0 +1,236 @@
+{
+ "ip": {
+  "frames": 217,
+  "issues": {
+   "rest × robin": {
+    "max": 50,
+    "where": [
+     "a3s1:50",
+     "a4s1:22",
+     "a4s2:37",
+     "a5s1:22",
+     "a5s2:38",
+     "a6s2:38"
+    ]
+   },
+   "petals off left edge": {
+    "max": 19,
+    "where": [
+     "a3s1:19",
+     "a3s2:19",
+     "a4s1:14",
+     "a4s2:14",
+     "a5s1:7",
+     "a6s1:7"
+    ]
+   },
+   "petals off right edge": {
+    "max": 19,
+    "where": [
+     "a3s1:19",
+     "a3s2:19",
+     "a4s1:14",
+     "a4s2:14",
+     "a5s1:7",
+     "a5s2:7"
+    ]
+   },
+   "rest × vine": {
+    "max": 27,
+    "where": [
+     "a3s1:27",
+     "a3s2:27",
+     "a4s1:22",
+     "a4s2:22",
+     "a6s2:15"
+    ]
+   },
+   "rest × rest": {
+    "max": 46,
+    "where": [
+     "a3s1:6",
+     "a3s2:30",
+     "a4s1:42",
+     "a4s2:44",
+     "a5s1:30",
+     "a6s1:30"
+    ]
+   },
+   "stone × rest": {
+    "max": 50,
+    "where": [
+     "a4s2:5",
+     "a6s1:50",
+     "a6s2:50"
+    ]
+   },
+   "rest × home": {
+    "max": 4,
+    "where": [
+     "a5s1:4",
+     "a5s2:3",
+     "a6s1:3",
+     "a6s2:2"
+    ]
+   }
+  },
+  "errors": []
+ },
+ "il": {
+  "frames": 218,
+  "issues": {
+   "rest × rest": {
+    "max": 81,
+    "where": [
+     "a3s1:15",
+     "a4s2:46",
+     "a5s1:65",
+     "a5s2:81",
+     "a6s1:54",
+     "a6s2:2"
+    ]
+   },
+   "rest × home": {
+    "max": 16,
+    "where": [
+     "a3s1:12",
+     "a4s1:7",
+     "a4s2:7",
+     "a5s1:16",
+     "a6s1:3",
+     "a7s2:3"
+    ]
+   },
+   "stone × rest": {
+    "max": 50,
+    "where": [
+     "a3s2:26",
+     "a4s1:50",
+     "a5s1:40",
+     "a5s2:24",
+     "a6s2:37",
+     "a7s1:21"
+    ]
+   },
+   "petals off right edge": {
+    "max": 16,
+    "where": [
+     "a5s1:16",
+     "a6s1:2",
+     "a7s1:2"
+    ]
+   }
+  },
+  "errors": []
+ },
+ "ap": {
+  "frames": 164,
+  "issues": {
+   "petals off left edge": {
+    "max": 4,
+    "where": [
+     "a3s1:4",
+     "a4s1:3",
+     "a4s2:3",
+     "a5s1:3",
+     "a5s2:3",
+     "a7s1:3"
+    ]
+   },
+   "rest × vine": {
+    "max": 4,
+    "where": [
+     "a3s1:4",
+     "a3s2:4",
+     "a4s2:3",
+     "a5s1:3",
+     "a5s2:3",
+     "a6s2:3"
+    ]
+   },
+   "rest × robin": {
+    "max": 18,
+    "where": [
+     "a3s1:15",
+     "a3s2:15",
+     "a4s1:18",
+     "a4s2:14",
+     "a5s1:14",
+     "a5s2:14"
+    ]
+   },
+   "rest × home": {
+    "max": 10,
+    "where": [
+     "a4s1:9",
+     "a4s2:9",
+     "a5s1:9",
+     "a5s2:9",
+     "a6s1:9",
+     "a6s2:10"
+    ]
+   },
+   "rest × rest": {
+    "max": 38,
+    "where": [
+     "a4s1:38",
+     "a5s2:33"
+    ]
+   },
+   "stone × rest": {
+    "max": 24,
+    "where": [
+     "a5s2:24"
+    ]
+   }
+  },
+  "errors": []
+ },
+ "al": {
+  "frames": 141,
+  "issues": {
+   "rest × home": {
+    "max": 13,
+    "where": [
+     "a3s1:13",
+     "a3s2:13",
+     "a4s1:13",
+     "a6s1:3",
+     "a6s2:3",
+     "a7s2:3"
+    ]
+   },
+   "rest × rest": {
+    "max": 51,
+    "where": [
+     "a3s1:33",
+     "a3s2:35",
+     "a4s1:10",
+     "a4s2:16",
+     "a5s1:51",
+     "a5s2:19"
+    ]
+   },
+   "petals off right edge": {
+    "max": 7,
+    "where": [
+     "a3s1:1",
+     "a3s2:1",
+     "a4s1:1",
+     "a5s1:6",
+     "a5s2:6",
+     "a6s1:7"
+    ]
+   },
+   "stone × rest": {
+    "max": 36,
+    "where": [
+     "a4s2:36",
+     "a5s1:18",
+     "a7s2:21"
+    ]
+   }
+  },
+  "errors": []
+ }
+}
